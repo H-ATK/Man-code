@@ -1,7 +1,7 @@
 {
     "kind":  "man-contract-all/1",
-    "generated_at":  "2026-12-22T13:04:58.1789778+08:00",
-    "git_head":  "30b947d8",
+    "generated_at":  "2026-12-22T13:18:36.3042618+08:00",
+    "git_head":  "711d8f2a",
     "root":  "C:\\Users\\20823\\Desktop\\Man语言开发",
     "areas":  {
                   "diagnostics":  {
@@ -77,7 +77,7 @@
                                   },
                   "attrs":  {
                                 "kind":  "man-contract-attrs/1",
-                                "generated_at":  "2026-12-22T13:04:54.5759001+08:00",
+                                "generated_at":  "2026-12-22T13:18:32.9619882+08:00",
                                 "root":  "C:\\Users\\20823\\Desktop\\Man语言开发",
                                 "source":  {
                                                "file":  "crates/l-hir/src/resolve.rs",
@@ -323,7 +323,7 @@
                                                             {
                                                                 "id":  "AT-30",
                                                                 "attr":  "test",
-                                                                "status":  "⛔ v1 不做"
+                                                                "status":  "✅ 函数级：`lanc test` 收集并运行（`crates/lanc/src/test_runner.rs:86`；示例 `docs/manual/examples/16-tests.man` 实测 2 passed）；普通编译/`--run` 不执行测试入口"
                                                             },
                                                             {
                                                                 "id":  "AT-31",
@@ -341,30 +341,30 @@
                                                {
                                                    "id":  "attr_table_total_rows",
                                                    "what":  "heading \"属性总表索引（N 条）\" vs AT rows",
-                                                   "claimed":  31,
+                                                   "claimed":  30,
                                                    "actual":  30,
-                                                   "ok":  false
+                                                   "ok":  true
                                                },
                                                {
                                                    "id":  "attr_registered_count",
                                                    "what":  "heading \"已登记 N 项\" vs KNOWN_ATTRS count (definition ambiguous; Lead to confirm)",
-                                                   "claimed":  26,
+                                                   "claimed":  27,
                                                    "actual":  27,
-                                                   "ok":  false
+                                                   "ok":  true
                                                },
                                                {
                                                    "id":  "known_attrs_claim",
                                                    "what":  "hard-rule sentence \"KNOWN_ATTRS **N** 项\" vs source",
-                                                   "claimed":  25,
+                                                   "claimed":  27,
                                                    "actual":  27,
-                                                   "ok":  false
+                                                   "ok":  true
                                                },
                                                {
                                                    "id":  "known_attrs_coverage_claim",
                                                    "what":  "counting note \"覆盖 KNOWN_ATTRS N 个名字\" vs source",
-                                                   "claimed":  26,
+                                                   "claimed":  27,
                                                    "actual":  27,
-                                                   "ok":  false
+                                                   "ok":  true
                                                },
                                                {
                                                    "id":  "unsupported_literal_claim",
@@ -396,40 +396,15 @@
                                                   "id":  "special_cased_attr_in_unsupported",
                                                   "severity":  "info",
                                                   "detail":  "attr \u0027repr\u0027 is in UNSUPPORTED_ATTRS but handled before that check (repr(C)/packed/align); effective-unsupported excludes it"
-                                              },
-                                              {
-                                                  "id":  "test_attr_status_conflict",
-                                                  "severity":  "fail",
-                                                  "detail":  "18 section 5 marks #[test] as not-done, but \u0027test\u0027 is in KNOWN_ATTRS, accepted on fns, and used by \u0027lanc test\u0027 (crates/lanc/src/test_runner.rs:86); status text is stale"
-                                              },
-                                              {
-                                                  "id":  "attr_table_total_rows",
-                                                  "severity":  "fail",
-                                                  "detail":  "count claim in 18 section 5: heading \"属性总表索引（N 条）\" vs AT rows says 31, computed 30"
-                                              },
-                                              {
-                                                  "id":  "attr_registered_count",
-                                                  "severity":  "fail",
-                                                  "detail":  "count claim in 18 section 5: heading \"已登记 N 项\" vs KNOWN_ATTRS count (definition ambiguous; Lead to confirm) says 26, computed 27"
-                                              },
-                                              {
-                                                  "id":  "known_attrs_claim",
-                                                  "severity":  "fail",
-                                                  "detail":  "count claim in 18 section 5: hard-rule sentence \"KNOWN_ATTRS **N** 项\" vs source says 25, computed 27"
-                                              },
-                                              {
-                                                  "id":  "known_attrs_coverage_claim",
-                                                  "severity":  "fail",
-                                                  "detail":  "count claim in 18 section 5: counting note \"覆盖 KNOWN_ATTRS N 个名字\" vs source says 26, computed 27"
                                               }
                                           ],
-                                "ok":  false,
-                                "fail_count":  5,
+                                "ok":  true,
+                                "fail_count":  0,
                                 "info_count":  3
                             },
                   "keywords":  {
                                    "kind":  "man-contract-keywords/1",
-                                   "generated_at":  "2026-12-22T13:04:56.2152568+08:00",
+                                   "generated_at":  "2026-12-22T13:18:34.5663654+08:00",
                                    "root":  "C:\\Users\\20823\\Desktop\\Man语言开发",
                                    "source":  {
                                                   "file":  "crates/l-frontend/src/token.rs",
@@ -586,15 +561,15 @@
                                },
                   "cli":  {
                               "kind":  "man-contract-cli/1",
-                              "generated_at":  "2026-12-22T13:04:57.9999461+08:00",
+                              "generated_at":  "2026-12-22T13:18:36.1338376+08:00",
                               "root":  "C:\\Users\\20823\\Desktop\\Man语言开发",
                               "lanc":  {
                                            "path":  "C:\\Users\\20823\\Desktop\\Man语言开发\\target\\debug\\lanc.exe",
-                                           "mtime":  "2026-12-22T12:41:09.8517446+08:00",
+                                           "mtime":  "2026-12-22T13:12:11.3294195+08:00",
                                            "help_exit":  0,
                                            "test_help_exit":  0,
                                            "binary_stale":  false,
-                                           "newest_crate_rs":  "2026-12-22T12:30:11.3031010+08:00"
+                                           "newest_crate_rs":  "2026-12-22T13:11:20.4197062+08:00"
                                        },
                               "source":  {
                                              "main_rs":  "crates/lanc/src/main.rs",
@@ -648,9 +623,10 @@
                                                                "pkg",
                                                                "run",
                                                                "target",
-                                                               "termcheck"
+                                                               "termcheck",
+                                                               "test"
                                                            ],
-                                          "count_claim":  14,
+                                          "count_claim":  15,
                                           "count_list":  [
                                                              "audit",
                                                              "build",
@@ -665,7 +641,8 @@
                                                              "pkg",
                                                              "run",
                                                              "target",
-                                                             "termcheck"
+                                                             "termcheck",
+                                                             "test"
                                                          ],
                                           "long_flags":  [
                                                              "--at",
@@ -676,20 +653,31 @@
                                                              "--emit-asm",
                                                              "--emit-ir",
                                                              "--emit-mir",
+                                                             "--exact",
+                                                             "--fail-fast",
+                                                             "--file",
+                                                             "--filter",
+                                                             "--format",
                                                              "--freestanding",
                                                              "--help",
                                                              "--hints",
                                                              "--hover",
                                                              "--image-base",
+                                                             "--jobs",
                                                              "--json",
                                                              "--kernel-only",
                                                              "--keys",
+                                                             "--list",
                                                              "--loop-vec-width",
+                                                             "--out",
                                                              "--overflow-checks",
                                                              "--param-attrs",
+                                                             "--retry",
                                                              "--run",
                                                              "--script",
+                                                             "--shuffle",
                                                              "--target",
+                                                             "--timeout",
                                                              "--version"
                                                          ]
                                       },
@@ -780,23 +768,13 @@
                                        },
                               "diff":  {
                                            "subcommands_missing_in_doc":  [
-                                                                              "test"
+
                                                                           ],
                                            "doc_subcommands_not_shipped":  [
 
                                                                            ],
                                            "flags_help_only":  [
-                                                                   "--exact",
-                                                                   "--fail-fast",
-                                                                   "--file",
-                                                                   "--filter",
-                                                                   "--format",
-                                                                   "--jobs",
-                                                                   "--list",
-                                                                   "--out",
-                                                                   "--retry",
-                                                                   "--shuffle",
-                                                                   "--timeout"
+
                                                                ],
                                            "flags_doc_only":  [
 
@@ -808,29 +786,9 @@
                                        },
                               "drift":  [
                                             {
-                                                "id":  "subcommands_missing_in_doc",
-                                                "severity":  "fail",
-                                                "detail":  "shipped subcommands absent from 18 section 8.1 table: test"
-                                            },
-                                            {
-                                                "id":  "subcommand_count_claim",
-                                                "severity":  "fail",
-                                                "detail":  "18 says \u0027子命令共 14 个\u0027, main.rs dispatches 15: audit, build, dap, doc, doctor, edit, env, fmt, lsp, new, pkg, run, target, termcheck, test"
-                                            },
-                                            {
-                                                "id":  "subcommand_count_list_missing",
-                                                "severity":  "fail",
-                                                "detail":  "18 count sentence omits shipped subcommands: test"
-                                            },
-                                            {
                                                 "id":  "shipped_not_in_help_termcheck",
                                                 "severity":  "warn",
                                                 "detail":  "termcheck is shipped (main.rs) but absent from --help; 18 section 8.1 already marks it \"未写 usage\" -- either add to help or keep documented gap"
-                                            },
-                                            {
-                                                "id":  "flags_missing_in_doc",
-                                                "severity":  "fail",
-                                                "detail":  "long flags in --help but not in 18 section 8: --exact, --fail-fast, --file, --filter, --format, --jobs, --list, --out, --retry, --shuffle, --timeout"
                                             },
                                             {
                                                 "id":  "subcommand_help_table_gaps",
@@ -838,8 +796,8 @@
                                                 "detail":  "no cli::subcommand_help entry (may print help elsewhere): termcheck, test"
                                             }
                                         ],
-                              "ok":  false,
-                              "fail_count":  4,
+                              "ok":  true,
+                              "fail_count":  0,
                               "warn_count":  1,
                               "info_count":  1
                           }
@@ -870,64 +828,10 @@
                       "detail":  "attr \u0027repr\u0027 is in UNSUPPORTED_ATTRS but handled before that check (repr(C)/packed/align); effective-unsupported excludes it"
                   },
                   {
-                      "area":  "attrs",
-                      "id":  "test_attr_status_conflict",
-                      "severity":  "fail",
-                      "detail":  "18 section 5 marks #[test] as not-done, but \u0027test\u0027 is in KNOWN_ATTRS, accepted on fns, and used by \u0027lanc test\u0027 (crates/lanc/src/test_runner.rs:86); status text is stale"
-                  },
-                  {
-                      "area":  "attrs",
-                      "id":  "attr_table_total_rows",
-                      "severity":  "fail",
-                      "detail":  "count claim in 18 section 5: heading \"属性总表索引（N 条）\" vs AT rows says 31, computed 30"
-                  },
-                  {
-                      "area":  "attrs",
-                      "id":  "attr_registered_count",
-                      "severity":  "fail",
-                      "detail":  "count claim in 18 section 5: heading \"已登记 N 项\" vs KNOWN_ATTRS count (definition ambiguous; Lead to confirm) says 26, computed 27"
-                  },
-                  {
-                      "area":  "attrs",
-                      "id":  "known_attrs_claim",
-                      "severity":  "fail",
-                      "detail":  "count claim in 18 section 5: hard-rule sentence \"KNOWN_ATTRS **N** 项\" vs source says 25, computed 27"
-                  },
-                  {
-                      "area":  "attrs",
-                      "id":  "known_attrs_coverage_claim",
-                      "severity":  "fail",
-                      "detail":  "count claim in 18 section 5: counting note \"覆盖 KNOWN_ATTRS N 个名字\" vs source says 26, computed 27"
-                  },
-                  {
-                      "area":  "cli",
-                      "id":  "subcommands_missing_in_doc",
-                      "severity":  "fail",
-                      "detail":  "shipped subcommands absent from 18 section 8.1 table: test"
-                  },
-                  {
-                      "area":  "cli",
-                      "id":  "subcommand_count_claim",
-                      "severity":  "fail",
-                      "detail":  "18 says \u0027子命令共 14 个\u0027, main.rs dispatches 15: audit, build, dap, doc, doctor, edit, env, fmt, lsp, new, pkg, run, target, termcheck, test"
-                  },
-                  {
-                      "area":  "cli",
-                      "id":  "subcommand_count_list_missing",
-                      "severity":  "fail",
-                      "detail":  "18 count sentence omits shipped subcommands: test"
-                  },
-                  {
                       "area":  "cli",
                       "id":  "shipped_not_in_help_termcheck",
                       "severity":  "warn",
                       "detail":  "termcheck is shipped (main.rs) but absent from --help; 18 section 8.1 already marks it \"未写 usage\" -- either add to help or keep documented gap"
-                  },
-                  {
-                      "area":  "cli",
-                      "id":  "flags_missing_in_doc",
-                      "severity":  "fail",
-                      "detail":  "long flags in --help but not in 18 section 8: --exact, --fail-fast, --file, --filter, --format, --jobs, --list, --out, --retry, --shuffle, --timeout"
                   },
                   {
                       "area":  "cli",
@@ -937,9 +841,9 @@
                   }
               ],
     "summary":  {
-                    "fail":  9,
+                    "fail":  0,
                     "warn":  1,
                     "info":  5,
-                    "ok":  false
+                    "ok":  true
                 }
 }

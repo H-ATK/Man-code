@@ -8,7 +8,7 @@
 
 | 项 | 结论 | 一句话 |
 |---|---|---|
-| COMMON-01-1 开源许可证 | 🟡 有 LICENSE，但**口径需对齐** | 10 个仓库均有同一 `MITNC-1.0` LICENSE（D92）；三环仍写“最终 MIT”，且 MITNC 属 source-available、非 OSI 开源 |
+| COMMON-01-1 开源许可证 | 🟡 LICENSE 10 仓一致；**口径已由 Lead 统一为 D92 MITNC-1.0**（2026-12-22） | 10 个仓库均有同一 `MITNC-1.0` LICENSE；三环 COMMON-01-1 已由 Lead 改为“MITNC-1.0 / source-available（非 OSI 开源）”；签核待发布前最终确认 |
 | COMMON-01-2 不圈钱/不锁定 | 🟡 源码级证据齐；无发布物可审 | 无网络/遥测/账号/收费/广告代码；唯一非 workspace 依赖是原型 `man-lsp` 的 `serde_json`；无发布物/服务端/第三方审计 |
 | COMMON-01-3 可自持/可复现 | 🟡 有历史证据；本轮未复跑 | 离线可用；`linux-elf-repro.json` 两次构建同 SHA256；`dist/sbom.ps1`、`SHA256SUMS`、SPDX-2.3 有历史验收记录；干净环境复现/签名/哈希覆盖需复核 |
 | COMMON-01-4 实际使用 | ⬜ 未达成 | 无已发布版本、无外部用户、dogfood 未开始；无“市场用户按文档可复现/可用”证据链 |
@@ -23,11 +23,11 @@
 - 源码可构建/可分支：仓库公开在 `origin git@gh-man-code:H-ATK/Man-code.git`（本轮未联网核对远端可见性）；CI/安装/构建文档见 `docs/l7/`、`README`。
 
 **缺口/冲突**
-1. **三环 COMMON-01-1 写“最终 MIT；发布前落地”**，与 D92 的 `MITNC-1.0` **不一致**；三环同段“全部开源、不圈钱”与“MITNC 非 OSI 开源”的表述也需统一（属 Lead 共享文档，见 R-07）。
+1. ~~三环 COMMON-01-1 写“最终 MIT”，与 D92 的 `MITNC-1.0` 不一致~~ → **2026-12-22 Lead 已改**：`规划清单/Man三环Gate清单.md` §0.1 现写 “COMMON-01-1 许可证（MITNC-1.0 / source-available）… D92：MITNC-1.0；10 仓 LICENSE 已一致；发布前最终确认”，同段“全部开放源码（MITNC-1.0 / source-available；除 Anthropic 外 MIT 风格，不是 OSI 开源）”。**R-07 由 Lead 处理完毕**（仍需发布前最终确认）。
 2. 其余 9 仓的 LICENSE 只核对了“存在且一致”；各仓 README/第三方依赖许可清单（SBOM）本轮未逐仓核对。
-3. 发布前是否要求逐仓 LICENSE 一致/是否允许 MITNC：需用户/Lead 决策并写入 COMMON-01 口径。
+3. 发布前是否要求逐仓 LICENSE 一致/是否允许 MITNC：已按 D92 落定（MITNC-1.0）；若用户改回纯 MIT 属决策变更。
 
-**建议**：Lead 在 `三环`/`COMMON-01` 明确：COMMON-01-1 = “各仓有 LICENSE（当前按 D92 = MITNC-1.0，source-available；不称 OSI 开源）”；如需回归纯 MIT，属决策变更。
+**建议**：按当前口径写签核：“各仓有 LICENSE（D92 = MITNC-1.0，source-available，非 OSI 开源）；10 仓 LICENSE 哈希一致；发布前最终确认”。
 
 ## 2. COMMON-01-2 不圈钱/不锁定
 
@@ -96,7 +96,14 @@
 - **COMMON-01-4**：明确标 ⬜，待发布与外部使用；不以 dogfood 替代。
 - **COMMON-01-5**：随 18 章修复、教程迁移、README/Lead 文档更新后复核；本清单可作为“已知不实/陈旧项”台账。
 
-## 7. 复现/核对命令（只读）
+## 7. 二期更新（2026-12-22 下午；R-07 / R-02 / R-01）
+
+- **R-07（许可证口径）**：Lead 已把三环 COMMON-01-1 从“最终 MIT”改为 **MITNC-1.0（D92；source-available，非 OSI 开源）**；本文件 §0/§1 已同步。无剩余冲突；发布前仍按“逐仓 LICENSE/依赖许可/SBOM 最终确认”。
+- **R-02（诊断码 extras 分诊）**：28 个 extras 已分诊并写入 18 §4.5（10 前缀 / 11 工具级 / 1 运行期 `E-CAP-REVOKED` / 6 规划·占位）；`codes::ALL` 仍 102，未改源码；`gen-diag-list.ps1 -CheckOnly` 仍 0（extras 作为 info 记录）。
+- **R-01（18 章对齐）**：18 §5/§8/§9/§10/§11 已由 `docs-delivery`（Lead 授权）对齐；`contract-all -CheckOnly` 0 fail；证据 `gl-07-contract-diff-2026-12-22.*`（`git_head=711d8f2a`）；待 Lead 评审 18 diff 后合并。
+- **COMMON-01-1..5 状态未变**：1 🟡（LICENSE 一致+口径已统一，待发布前确认）；2 🟡（源码级证据；无发布物审计）；3 🟡（历史证据；未复跑）；4 ⬜（无发布/无外部用户）；5 🟡（18 漂移已修；教程/README 已更新；仍待 Lead 文档统一）。
+
+## 8. 复现/核对命令（只读）
 
 ```powershell
 # LICENSE 一致性（10 仓）

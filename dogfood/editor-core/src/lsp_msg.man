@@ -1,0 +1,216 @@
+// dogfood/editor-core/src/lsp_msg.man -- GL-06 D0：LSP 消息帧模型（纯内存；不接 stdio/进程）
+// 状态：🟡 D0 模块（2026-12-22；并行 AI-1 docs-delivery）。只验证语言/工具链，不是编辑器产品。
+// 验证：lanc test dogfood\editor-core\src\lsp_msg.man
+//
+// 设计（D0 边界，如实）：
+// - 只做 LSP 基础帧：`Content-Length: N\r\n\r\n<body>` 的**构造**与**头部长度/声明长度/正文长度**校验。
+// - **不**做 JSON 解析/序列化、请求 id 关联、stdio 读写、initialize 握手（需 GL-08 G8-2/3 进程/stdio + JSON 库；
+//   D0 只验证“协议帧”的内存模型；D4 才接真实 `lanc lsp` 闭环）。
+// - 头部字段只认 `Content-Length`（LSP 必需）；不解析 Content-Type 等可选头。
+
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+
+// 构造一帧：头 + 正文（body 原样复制进 String）
+fn frame(body: &str) String {
+    let n: i64 = body.len as i64
+    let mut out: String = format("Content-Length: @{n}\r\n\r\n")
+    string_push_str(out, body)
+    return out
+}
+
+// 头部结束位置（`\r\n\r\n` 之后第一个正文字节的下标）；找不到返回 -1
+fn header_end(s: &str) i64 {
+    let at: i64 = str_find(s, "\r\n\r\n")
+    if at < 0i64 {
+        return -1i64
+    }
+    return at + 4i64
+}
+
+// 单字符数字值；非数字返回 -1
+fn digit_value(c: &str) i64 {
+    if str_eq(c, "0") { return 0i64 }
+    if str_eq(c, "1") { return 1i64 }
+    if str_eq(c, "2") { return 2i64 }
+    if str_eq(c, "3") { return 3i64 }
+    if str_eq(c, "4") { return 4i64 }
+    if str_eq(c, "5") { return 5i64 }
+    if str_eq(c, "6") { return 6i64 }
+    if str_eq(c, "7") { return 7i64 }
+    if str_eq(c, "8") { return 8i64 }
+    if str_eq(c, "9") { return 9i64 }
+    return -1i64
+}
+
+// 解析 s[from..to) 的十进制非负整数；空/含非数字/溢出（> 2^31-1）返回 -1
+fn parse_uint(s: &str, from: usize, to: usize) i64 {
+    if to <= from {
+        return -1i64
+    }
+    let mut v: i64 = 0i64
+    let mut i: usize = from
+    while i < to {
+        let c = s[i..i + 1usize]
+        let d: i64 = digit_value(c)
+        if d < 0i64 {
+            return -1i64
+        }
+        v = v * 10i64 + d
+        if v > 2147483647i64 {
+            return -1i64
+        }
+        i += 1usize
+    }
+    return v
+}
+
+// 读取 `Content-Length: N` 的 N；头不合法/非数字/空返回 -1
+fn declared_length(frame_text: &str) i64 {
+    if !str_starts_with(frame_text, "Content-Length: ") {
+        return -1i64
+    }
+    let at: i64 = str_find(frame_text, "\r\n")
+    if at < 0i64 || at < 16i64 {
+        return -1i64
+    }
+    return parse_uint(frame_text, 16usize, at as usize)
+}
+
+// 帧的正文长度（= 总长 - 头部结束位置）；没有完整头返回 -1
+fn body_len(frame_text: &str) i64 {
+    let he: i64 = header_end(frame_text)
+    if he < 0i64 {
+        return -1i64
+    }
+    return (frame_text.len as i64) - he
+}
+
+// 帧自洽：有头、声明长度 = 实际正文长度
+fn is_well_formed(frame_text: &str) bool {
+    if header_end(frame_text) < 0i64 {
+        return false
+    }
+    let d: i64 = declared_length(frame_text)
+    if d < 0i64 {
+        return false
+    }
+    return d == body_len(frame_text)
+}
+
+// ---------------------------------------------------------------- tests
+
+#[test]
+fn frame_roundtrip_for_empty_object() i64 {
+    let f: String = frame("{}")
+    if string_len(f) != 23usize {
+        return 1
+    }
+    if header_end(f[0..23]) != 21i64 {
+        return 2
+    }
+    if declared_length(f[0..23]) != 2i64 {
+        return 3
+    }
+    if body_len(f[0..23]) != 2i64 {
+        return 4
+    }
+    if !is_well_formed(f[0..23]) {
+        return 5
+    }
+    if !string_eq_str(f, "Content-Length: 2\r\n\r\n{}") {
+        return 6
+    }
+    return 0
+}
+
+#[test]
+fn frame_for_empty_body() i64 {
+    let f: String = frame("")
+    if string_len(f) != 21usize {
+        return 1
+    }
+    if !string_eq_str(f, "Content-Length: 0\r\n\r\n") {
+        return 2
+    }
+    if !is_well_formed(f[0..21]) {
+        return 3
+    }
+    return 0
+}
+
+#[test]
+fn two_digit_declared_length() i64 {
+    let body: &str = "0123456789"
+    let f: String = frame(body)
+    if string_len(f) != 32usize {
+        return 1
+    }
+    if declared_length(f[0..32]) != 10i64 {
+        return 2
+    }
+    if body_len(f[0..32]) != 10i64 {
+        return 3
+    }
+    if header_end(f[0..32]) != 22i64 {
+        return 4
+    }
+    if !is_well_formed(f[0..32]) {
+        return 5
+    }
+    return 0
+}
+
+#[test]
+fn malformed_frames_are_rejected() i64 {
+    if header_end("no header") != -1i64 {
+        return 1
+    }
+    if body_len("no header") != -1i64 {
+        return 2
+    }
+    if declared_length("no header") != -1i64 {
+        return 3
+    }
+    if declared_length("Content-Length: abc\r\n\r\n{}") != -1i64 {
+        return 4
+    }
+    if declared_length("Content-Length: \r\n\r\n{}") != -1i64 {
+        return 5
+    }
+    // 声明 5 但正文只有 2 字节：不自洽
+    if is_well_formed("Content-Length: 5\r\n\r\n{}") {
+        return 6
+    }
+    // 声明 2 但正文有 4 字节：不自洽
+    if is_well_formed("Content-Length: 2\r\n\r\nabcd") {
+        return 7
+    }
+    if is_well_formed("garbage") {
+        return 8
+    }
+    return 0
+}
+
+#[test]
+fn parse_uint_bounds() i64 {
+    if parse_uint("123", 0usize, 3usize) != 123i64 {
+        return 1
+    }
+    if parse_uint("123", 1usize, 3usize) != 23i64 {
+        return 2
+    }
+    if parse_uint("123", 2usize, 2usize) != -1i64 {
+        return 3
+    }
+    if parse_uint("12x", 0usize, 3usize) != -1i64 {
+        return 4
+    }
+    // 超过 2^31-1 的声明长度视为非法（D0 保守；真实 LSP 消息不会这么大）
+    if parse_uint("9999999999", 0usize, 10usize) != -1i64 {
+        return 5
+    }
+    return 0
+}

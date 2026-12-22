@@ -1,0 +1,84 @@
+{
+    "kind":  "man-dogfood-d0/1",
+    "generated_at":  "2026-12-22T13:20:04.5118597+08:00",
+    "git_head":  "711d8f2a",
+    "root":  "C:\\Users\\20823\\Desktop\\Man语言开发",
+    "scope":  "GL-06 D0 only: pure in-memory modules under dogfood/editor-core/src; lanc test directory discovery; no GL-08 file/process I/O, no QEMU, no cargo",
+    "lanc":  {
+                 "path":  "C:\\Users\\20823\\Desktop\\Man语言开发\\target\\debug\\lanc.exe",
+                 "mtime":  "2026-12-22T13:12:11.3294195+08:00"
+             },
+    "test_run":  {
+                     "exit":  0,
+                     "passed":  23,
+                     "failed":  0,
+                     "ok_lines":  23,
+                     "failed_lines":  0,
+                     "elapsed_seconds":  11.23,
+                     "output_tail":  [
+                                         "test highlight.man::all_27_keywords_are_recognized ... ok",
+                                         "test lsp_msg.man::frame_roundtrip_for_empty_object ... ok",
+                                         "test lsp_msg.man::frame_for_empty_body ... ok",
+                                         "test lsp_msg.man::two_digit_declared_length ... ok",
+                                         "test lsp_msg.man::malformed_frames_are_rejected ... ok",
+                                         "test lsp_msg.man::parse_uint_bounds ... ok",
+                                         "test text_buffer.man::push_and_count ... ok",
+                                         "test text_buffer.man::insert_take_and_reinsert ... ok",
+                                         "test text_buffer.man::delete_and_undo_roundtrip ... ok",
+                                         "test text_buffer.man::undo_is_lifo_for_two_deletes ... ok",
+                                         "test text_buffer.man::pop_and_clear ... ok",
+                                         "test result: ok. 23 passed; 0 failed"
+                                     ]
+                 },
+    "modules":  [
+                    {
+                        "file":  "command.man",
+                        "lines":  134,
+                        "blank":  11,
+                        "tests":  3,
+                        "test_lines":  67,
+                        "code_lines_approx":  56
+                    },
+                    {
+                        "file":  "file_tree.man",
+                        "lines":  239,
+                        "blank":  19,
+                        "tests":  4,
+                        "test_lines":  102,
+                        "code_lines_approx":  118
+                    },
+                    {
+                        "file":  "highlight.man",
+                        "lines":  329,
+                        "blank":  21,
+                        "tests":  6,
+                        "test_lines":  138,
+                        "code_lines_approx":  170
+                    },
+                    {
+                        "file":  "lsp_msg.man",
+                        "lines":  216,
+                        "blank":  14,
+                        "tests":  5,
+                        "test_lines":  114,
+                        "code_lines_approx":  88
+                    },
+                    {
+                        "file":  "text_buffer.man",
+                        "lines":  196,
+                        "blank":  18,
+                        "tests":  5,
+                        "test_lines":  122,
+                        "code_lines_approx":  56
+                    }
+                ],
+    "totals":  {
+                   "modules":  5,
+                   "lines":  1114,
+                   "blank":  83,
+                   "test_lines":  543,
+                   "code_lines_approx":  488,
+                   "tests":  23
+               },
+    "ok":  true
+}

@@ -1,24 +1,29 @@
 # dogfood/ — Gate-L Dogfood 预演（GL-06）
 
-> 状态：⬜ **未开始**（2026-12-22）。本目录目前只有说明，**没有可运行代码**；请勿把计划当成果。
-> 计划与依赖：`docs/l7/dogfood-plan.md`；Gate 清单：`规划清单/Man三环Gate清单.md` GL-06。
+> 状态：🟡 **D0 已落地（2026-12-22 二期）；GL-06 未完成**。`dogfood/editor-core/` 有 5 个纯内存模块 / 23 个 `#[test]`（1,114 行；`lanc test` 23 passed / 0 failed）；**≥5k 行、文件 I/O、LSP stdio、Win/Linux 闭环、报告均未做**。
+> 计划与依赖：`docs/l7/dogfood-plan.md`；证据：`docs/l9.5/gl-06-dogfood-d0-2026-12-22.md` / `.json`；Gate 清单：`规划清单/Man三环Gate清单.md` GL-06。
 > 纪律：只做语言/工具链验证，**不是编辑器产品**；不复制 `Man编辑器开发` 代码；不写 Rust/TS/Python 运行时替代。
 
-## 当前为什么还没写代码
+## 当前状态
 
-- GL-06 要求用 Man 写 **≥5k 行非平凡程序**（建议编辑器核心：文本缓冲 + 高亮 + 文件树 + LSP 客户端），并在 Windows/Linux 跑通 `lanc` + LSP/DAP/fmt/pkg。
-- 其中“打开/保存文件”与“LSP stdio 客户端”依赖 **GL-08 host std（文件/进程/环境/线程/时间/stdio）**，该门当前 **⬜ 未实现**（见 `docs/l9.5/gl-08-platform-contract-plan.md`）。因此完整闭环被 GL-08 阻塞，不能假装可用。
-- 可先行的是 **D0 纯内存核心**（行缓冲/undo、词法高亮、文件树模型、命令表、LSP 消息模型），用 `lanc test` 在本机验证；D0 代码留第二阶段（本轮优先交付 GL-05 示例集 / GL-07 契约脚本）。
+- **已做 D0**：`editor-core/src/` 的 `text_buffer`（行缓冲/删除-撤销）、`highlight`（词法级高亮）、`file_tree`（内存树模型）、`command`（命令/快捷键表）、`lsp_msg`（LSP 帧模型，不接 stdio）；验证 `dogfood\editor-core\verify.ps1`。
+- **未做 / 阻塞**：GL-06 要求用 Man 写 **≥5k 行非平凡程序**（编辑器核心）并跑通 `lanc`+LSP/DAP/fmt/pkg；其中“打开/保存文件”与“LSP stdio 客户端”依赖 **GL-08 host std（文件/进程/环境/线程/时间/stdio）**，当前 **⬜ 未实现**（见 `docs/l9.5/gl-08-platform-contract-plan.md`）。因此完整闭环仍被 GL-08 阻塞，不能假装可用。
+- **不把 D0 当 GL-06**：D0 仅 ~1.1k 行、纯内存、无文件/进程；`docs/l7/dogfood-report.md` 未写。
 
-## 计划中的目录（尚未创建代码）
+## 目录（当前）
 
 ```text
 dogfood/
   README.md                 # 本文件（现状/依赖/规则）
   editor-core/
-    src/                    # D0：text_buffer / highlight / file_tree / command / lsp_msg（纯内存）
-    tests/ 或内联 #[test]    # lanc test
-    README.md               # 模块边界/验证命令/行数统计口径
+    README.md               # 模块/验证/边界/D0 发现
+    verify.ps1              # 只读验证：lanc test 目录 + 行数/测试统计 + JSON
+    src/
+      text_buffer.man       # 行缓冲 + 删除/撤销
+      highlight.man         # 词法级高亮（27 关键字/注释/字符串/数字/属性）
+      file_tree.man         # 文件树模型（纯内存）
+      command.man           # 命令表/快捷键模型
+      lsp_msg.man           # LSP Content-Length 帧模型（不接 stdio/JSON）
 ```
 
 ## 验证方式（D0 起）

@@ -141,7 +141,7 @@ if ($OutDir) {
     W ('# GL-07 契约差异报告（自动生成：' + $Label + '）')
     W ''
     W ('> 生成时间：' + $combined.generated_at + '；基线 git HEAD：`' + $gitHead + '`（工作树含并行 AI 文件；非发布/Gate 声明）。')
-    W '> 由 `scripts/contract-all.ps1` 只读生成；**不修改** `设计文档/18`（Lead 所有）；差异需 Lead/主线修复或明确 waiver。'
+    W '> 由 `scripts/contract-all.ps1` 只读生成（脚本本身不写 18）；2026-12-22 二期 R-01 已由 Lead 特批对齐 18 §5/§8/§4.5/§9/§10/§11（见 `gl-07-contract-review-2026-12-22.md` §0.0）；后续差异需 Lead/主线修复或明确 waiver。'
     W '> 说明：这是**当前工作树**的快照（含 B4 WIP 构建的 `lanc`），不是 Gate 通过/发布声明；机器可读数据见同名 `.json`。'
     W ''
     W '## 1. 总览'
@@ -192,7 +192,7 @@ if ($OutDir) {
         W '|---|---:|---:|---|'
         foreach ($c in $aj.claims) { W ("| {0} | {1} | {2} | {3} |" -f $c.what, $c.claimed, $c.actual, $(if ($c.ok) { 'OK' } else { 'DRIFT' })) }
         W ''
-        W '> 差异分析、候选修复表与请求见 `docs/l9.5/gl-07-contract-review-2026-12-22.md`（人工整理，供 Lead 更新 18）。'
+        W '> 差异分析、候选修复、已应用改动与请求见 `docs/l9.5/gl-07-contract-review-2026-12-22.md`（§0.0=R-01 已应用；旧分析保留为历史）。'
     } else { W '（属性脚本未产生 JSON，见命令输出）' }
     W ''
     W '## 5. 关键字（KEYWORDS ↔ 18 §6 ↔ contract.rs）'
@@ -221,7 +221,7 @@ if ($OutDir) {
     W 'powershell -NoProfile -ExecutionPolicy Bypass -File scripts\contract-all.ps1 -CheckOnly'
     W '```'
     W ''
-    W '> 限制（如实）：① 属性/关键字/CLI 差异是**只读对照**，脚本不写 `设计文档/18`；② CLI 需要已构建的 `lanc`（当前 `target/debug/lanc.exe`，B4 WIP 树），版本漂移时 `binary_stale` 告警；③ 短选项（`-o`/`-g`/`-O*`）与子命令级选项未逐项纳入；④ 诊断码「18 多出」项含正则前缀（如 `E-ATTR-`）与工具级码，尚未逐项分诊；⑤ 未接入 CI（`check.ps1`/workflow 未改，属请求）。'
+    W '> 限制（如实）：① 属性/关键字/CLI 差异是**只读对照**，脚本不写 `设计文档/18`；② CLI 需要已构建的 `lanc`（当前 `target/debug/lanc.exe`，B4 WIP 树），版本漂移时 `binary_stale` 告警；③ 短选项（`-o`/`-g`/`-O*`）与子命令级选项未逐项纳入；④ 诊断码「18 多出」28 项已在 18 §4.5 分诊（脚本仍按 info 列出；不改 `codes::ALL`）；⑤ 未接入 CI（`check.ps1`/workflow 未改，属请求 R-06）。'
     $mdPath = Join-Path $dir ($Label + '.md')
     [IO.File]::WriteAllText($mdPath, $sb.ToString(), (New-Object Text.UTF8Encoding($false)))
     [IO.File]::WriteAllText($jsonPath, ($combined | ConvertTo-Json -Depth 12), (New-Object Text.UTF8Encoding($false)))

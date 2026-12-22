@@ -282,7 +282,7 @@
 | `E-DOCTOR-DISK` | 14 章 D14（目标形态） | 磁盘空间检查；D14 当前 skip | 同上 |
 | `E-DOCTOR-NET` | 14 章 D15（目标形态） | 网络检查（仅 component install 前）；D15 默认 skip | 同上 |
 
-> **口径**：`codes::ALL` 的 102 条是**编译器诊断码**；工具级码（`E-PKG-*`/`E-UNSAFE-REASON`/上述 `E-DOCTOR-*`）不在 99（E-*）内，单独登记于本节。不要用 98 当“工具输出码总数”。
+> **口径**：`codes::ALL` 的 102 条是**编译器诊断码**（`E-*` 99 + `W-*` 3）；工具级码（`E-PKG-*`/`E-UNSAFE-REASON`/上述 `E-DOCTOR-*`）不在 102 内，单独登记于本节。不要用 98/100 等旧值；当前以 `codes::ALL` 与 `status/manifest.json` 为准。
 
 ### 4.3 建议/规划码（历史：第 2 轮清单；状态按 2026-12-14 核对）
 
@@ -300,14 +300,27 @@
 | 文档说法 | 实际 | 处理 |
 |---|---|---|
 | `#[repr(Rust)]` → `E-REPR-UNKNOWN`（D17） | 无此码；`repr` 走 `E-ATTR-UNSUPPORTED` | 实现 repr 时加码或改文档 |
-| `E-CAP-REVOKED`（D15，syscall 返回） | **R34（OQ-U-10）登记为运行期错误码**：Cap 撤销后/旧世代/越权/越界/槽耗尽 → `@__man_cap_panic` → `call void @l.panic()`（有定义失败；`cap_valid` 可先查询）；**不加入 `codes::ALL`（编译诊断码仍 100）**；系统 syscall 返回码仍属系统侧 ABI（未实现） | 运行期 `E-CAP-REVOKED` 已登记；见 `docs/l9.5/gap-07-cap-lifecycle-2026-12-19.md`、10 §3.6.4 |
+| `E-CAP-REVOKED`（D15，syscall 返回） | **R34（OQ-U-10）登记为运行期错误码**：Cap 撤销后/旧世代/越权/越界/槽耗尽 → `@__man_cap_panic` → `call void @l.panic()`（有定义失败；`cap_valid` 可先查询）；**不加入 `codes::ALL`（编译诊断码仍 102）**；系统 syscall 返回码仍属系统侧 ABI（未实现） | 运行期 `E-CAP-REVOKED` 已登记；见 `docs/l9.5/gap-07-cap-lifecycle-2026-12-19.md`、10 §3.6.4 |
 | `E-UNSAFE-REASON` | 未注册（见 §4.2） | 进码表或明确工具级 |
 | `E-ITEM-INTERNAL` | 已注册未发射（见 §4.1） | 补发射 |
 | `E-BORROW-ESCAPE`（10/11 章） | ✅ 已定义并发射（第 133 轮） | — |
 | `E-MOVE-*` 家族（09 章/AGENTS 计划） | **只存在 `E-MOVE-OUT-OF-REF`**（新批 R4，2026-12-20；从引用/解引用后移出 owned = E0507）；其余计划 `E-MOVE-*` 不存在；move 违规用 `E-USE-AFTER-MOVE`/`E-DOUBLE-DROP`/`E-MOVE-OUT-OF-REF` | 文档按实际改写，不臆造 |
 | `E-NO-ALLOC`（D68/09 §5.4） | **不存在**：`#[no_alloc]` 违规走 `E-UNSUPPORTED` | 文档按实际改写，不臆造 |
 
-## 5. 属性总表索引（31 条：已登记 26 项 + 规划/不做项；语义见 03 章 §4）
+### 4.5 自动对照 extras 分诊（2026-12-22）
+
+`scripts/gen-diag-list.ps1 -CheckOnly` 报告 18 正文出现、但 `codes::ALL` 没有的 28 个 token；**不是缺码**（102/102 全覆盖），是正文里的前缀/工具级/运行期/占位写法。分诊如下（脚本按 `(E|W)-[A-Z0-9-]+` 提取，故会把家族前缀与占位符也算进来）：
+
+| 类别 | 数量 | 项 | 处理 |
+|---|---:|---|---|
+| 家族/正则前缀（非独立码） | 10 | `E-ABI-`、`E-ATTR-`、`E-CFG-`、`E-DOCTOR-`、`E-FORMAT`、`E-LINK-`、`E-MOD-`、`E-MOVE-`、`E-PKG-`、`E-TARGET-` | 文档写法/测试断言前缀；不是独立诊断码（§4.2/§4.3 已说明） |
+| 工具级/审计级/包管理（不在 `codes::ALL`） | 11 | `E-ASM-OPERAND-UNSUPPORTED`、`E-DOCTOR-DISK`、`E-DOCTOR-NET`、`E-DOCTOR-STD`、`E-DOCTOR-TARGET-PKG`、`E-PKG-CYCLE`、`E-PKG-LOCK`、`E-PKG-MANIFEST`、`E-PKG-NAME`、`E-PKG-TOML`、`E-UNSAFE-REASON` | §4.2/§4.3 登记；工具码表（D37）待评审；不进 `codes::ALL` |
+| 运行期码（不入 `codes::ALL`） | 1 | `E-CAP-REVOKED` | R34 登记（§4.4 / 10 §3.6.4） |
+| 规划/历史/占位 | 6 | `E-MIR-PATH-SENSITIVE`（未加专用码，§4.3）、`E-NO-ALLOC`（不存在）、`E-REPR-UNKNOWN`（不存在）、`E-XXX`、`W-05`、`W-XXX`（示例占位） | 仅文档；不加入 `codes::ALL`；旧占位符后续可清理 |
+
+> 结论：当前“18 有而 `codes::ALL` 无”的 28 项**均为已说明/非独立码**，不需要为消 extras 改 `codes::ALL`；`gen-diag-list.ps1 -CheckOnly` 只对“缺”失败（102/102 通过），extras 由本表 + `scripts/contract-all.ps1`（info）记录。
+
+## 5. 属性总表索引（30 条：AT-01..AT-27 + AT-30..AT-32；已登记 27 项 = `KNOWN_ATTRS`，另有规划 `no_std` 1 项；语义见 03 章 §4）
 
 | 编号 | 属性 | 状态 |
 |---|---|---|
@@ -338,12 +351,14 @@
 | AT-25 | `#[driver]`（SDK） | ⬜（有效未实现 8 项） |
 | AT-26 | `#[task]`（SDK） | ⬜（有效未实现 8 项） |
 | AT-27 | `#[fault_handler]`（SDK） | ⬜（有效未实现 8 项） |
-| AT-30 | `#[test]`（规划） | ⛔ v1 不做 |
+| AT-30 | `#[test]` | ✅ 函数级：`lanc test` 收集并运行（`crates/lanc/src/test_runner.rs:86`；示例 `docs/manual/examples/16-tests.man` 实测 2 passed）；普通编译/`--run` 不执行测试入口 |
 | AT-31 | `#![no_std]`（规划） | ⬜/⚠️ |
 | AT-32 | `#[blocking]`（第 151 轮） | ✅ 函数级；ISR 调用图不得调到（`E-ISR-BLOCKING`，23 章 ISR-4）；只影响静态检查、不改代码生成 |
 
-**属性契约（硬规则）**：`KNOWN_ATTRS` **25** 项 + `UNSUPPORTED_ATTRS` **字面量 11 项（有效未实现 8 项）**；未知 → `E-ATTR-UNKNOWN`；认得出未实现 → `E-ATTR-UNSUPPORTED`。任何"接受但无效果"都是 P0。
-**计数口径**：AT-01..AT-27 + AT-30..AT-32 覆盖 `KNOWN_ATTRS` 26 个名字（`repr` 占 3 行）；AT-30/AT-31 为规划/不做项，不与已登记 26 项混数（AT-32 `#[blocking]` 已登记）；**； `.so`/；AT-29 已删除**（与 AT-18 `#[used]` 重复）。
+**属性契约（硬规则）**：`KNOWN_ATTRS` **27** 项 + `UNSUPPORTED_ATTRS` **字面量 11 项（有效未实现 8 项）**；未知 → `E-ATTR-UNKNOWN`；认得出未实现 → `E-ATTR-UNSUPPORTED`。任何“接受但无效果”都是 P0。
+**计数口径**：AT-01..AT-27 + AT-30..AT-32 共 **30 行**，覆盖 `KNOWN_ATTRS` 27 个名字（`repr` 占 3 行：AT-01/02/03）；AT-30 `#[test]` 已实现（函数级；`lanc test` 收集），AT-31 `#![no_std]` 为规划/未实现（不在 `KNOWN_ATTRS`、不计入 27），AT-32 `#[blocking]` 已登记；AT-29 已删除（与 AT-18 `#[used]` 重复）。
+**`UNSUPPORTED_ATTRS` 字面量 11 的构成**：`repr`（特殊处理：`repr(C)`/`repr(packed)`/`repr(align(N))` 允许，不落到 `E-ATTR-UNSUPPORTED`）+ `packed`/`align`（`repr(...)` 的参数名，不是顶层属性；顶层写会先报 `E-ATTR-UNKNOWN`）+ 8 个有效未实现（AT-11/12/17/23/24/25/26/27，均标 ⬜）。
+**自动对照**：`scripts/contract-attrs.ps1`（只读）从 `crates/l-hir/src/resolve.rs` 解析 `KNOWN_ATTRS`/`UNSUPPORTED_ATTRS` 对照本节；2026-12-22 对齐后 0 fail（证据 `docs/l9.5/gl-07-contract-diff-2026-12-22.md`）。
 
 ## 6. 关键字总表索引（1.0 = 27；L9 目标 29，语义见 03 章）
 
@@ -373,7 +388,7 @@
 
 ## 8. CLI 总表（已实现 vs 计划）
 
-### 8.1 已实现子命令（14 个）与全局命令（`crates/lanc/src/main.rs`）
+### 8.1 已实现子命令（15 个）与全局命令（`crates/lanc/src/main.rs`）
 
 | 命令 | 作用 | 状态 | 测试 |
 |---|---|---|---|
@@ -384,36 +399,43 @@
 | `lanc new <名字>` | 生成 `mans.toml` + `src/main.man` | ✅ | `checks.rs::new_generates_a_project_that_checks` |
 | `lanc build` | 编当前包 → `target/<name>` | ✅ | `checks.rs::build_*` |
 | `lanc run` | 编当前包并执行产物 | ✅ | `checks.rs::run_*` |
-| `lanc doctor` | 自检 D1–D16 | ✅ | `checks.rs::doctor_*` |
+| `lanc test [--list] [--filter <子串>] [--exact] [--jobs <N>] [--timeout <秒>] [--retry <N>] [--shuffle[=<种子>]] [--fail-fast] <文件或目录>...` | 跑 `#[test]` 函数（返回 `i64` 0/`()` = 通过；断言 `assert`/`assert_eq`/`assert_ne`；失败 exit 9；目录递归发现；`test --help` 有详细选项） | ✅ | `lanc/tests/test_cmd.rs`；示例 `docs/manual/examples/16-tests.man` |
+| `lanc doctor [--json] [--target T]` | 自检 D1–D16 | ✅ | `checks.rs::doctor_*` |
 | `lanc env --json` | 10 字段环境 JSON | ✅ | `checks.rs` |
-| `lanc target list\|add\|remove` | 交叉目标登记/离线装包（仅本地登记，无 std/sysroot/交叉工具链） | ✅ | `checks.rs::target_*` |
+| `lanc target list\|add\|remove`（`add --file <目录\|.tar>` 离线装包） | 交叉目标登记/离线装包（仅本地登记，无 std/sysroot/交叉工具链） | ✅ | `checks.rs::target_*` |
 | `lanc pkg lock\|verify [dir]` | 包锁/校验 | ✅ | `pkg.rs` 单元 5 条；⚠️ 无集成 |
 | `lanc lsp` | stdio JSON-RPC LSP | ✅ | `lsp.rs` 4 条 + `checks.rs::lsp_publishes_diagnostics_on_did_open` |
 | `lanc dap` | stdio DAP（Windows x64；第 162 轮起标量局部变量/参数） | ✅（局部） | `dap.rs` 单元 5 条；`checks.rs::dap_shows_scalar_locals_and_params_at_breakpoint` |
-| `lanc doc` | 从 `///` 生成文档 | ✅ | `checks.rs::doc_*` |
+| `lanc doc [--out 目录] [--format html\|md]` | 从 `///` 生成文档 | ✅ | `checks.rs::doc_*` |
 | `lanc fmt [--check] <file>` | 只动空白的格式化 | ✅ | `fmt.rs` 6 条 |
 | `lanc edit <file> [--script\|--keys]` | TUI 编辑骨架 | ✅ | `checks.rs::edit_*` |
 | `lanc audit unsafe <file>` | unsafe 理由审计 | ✅ | `checks.rs::audit_*` |
-| `lanc termcheck` | 终端能力探针（内部） | ✅（未写 usage） | ⚠️ 无测试 |
+| `lanc termcheck` | 终端能力探针（内部；**未写进 `--help`/usage**） | ✅（未写 usage） | ⚠️ 无测试 |
 
-> 子命令共 **14 个**：`lsp`、`termcheck`、`audit unsafe`、`edit`、`pkg`、`fmt`、`env`、`doctor`、`new`、`target`、`build`、`run`、`doc`、`dap`；表内其余行是全局命令/默认编译入口。
+> 子命令共 **15 个**：`test`、`lsp`、`termcheck`、`audit unsafe`、`edit`、`pkg`、`fmt`、`env`、`doctor`、`new`、`target`、`build`、`run`、`doc`、`dap`；表内其余行是全局命令/默认编译入口。
+> `termcheck` 出厂但不在 `--help`（`scripts/contract-cli.ps1` 记 warn；是否补 help 见 `docs/l9.5/parallel-docs-requests-2026-12-22.md` R-03）；`test` 的详细选项由 `lanc test --help` 打印（不在 `cli::subcommand_help` 表）。
 
-### 8.2 已实现编译选项（从 `main.rs`/各测试抽取）
+### 8.2 已实现编译选项（从 `main.rs`/`--help` 抽取；2026-12-22 复核）
 
 `--boot-image`、`--check`、`--diag-format human|json`、`--emit-asm`、`--emit-ir`、`--emit-mir`、
-`--freestanding`、`--image-base`、`--kernel-only`、`--keys`、`--loop-vec-width N|auto`、`--param-attrs on|off`、`--run`、
-`--script`、`--target`、`-g`/`--debug-info`、`--hover`+`--at`、`--hints`、`--overflow-checks on|off`、
-`-o`、`-O0/-O1/-O2/-O3/-Os`
+`--freestanding`、`--image-base`、`--kernel-only`、`--keys`、`--loop-vec-width N|auto`、`--param-attrs=on|off`、`--run`、
+`--script`、`--target`、`-g`/`--debug-info`、`--hover`+`--at`、`--hints`、`--overflow-checks=on|off`、
+`-o`、`-O0/-O1/-O2/-O3/-Os`、`--version`、`--help`
 
-> **CLI 事实（2026-12-14 实测，与 14 章一致）**：
-> - **没有 `--emit` 聚合参数**：只有 `--emit-ir`/`--emit-mir`/`--emit-asm`；`--emit=ir`、`--bogus` 等未知全局 flag 被**静默忽略**（退出码 0）。
-> - `--overflow-checks on|off`：D70 语义，默认**所有 `-O` 级别都检查**；`off` 才是显式回绕（`lanc --help` 文本仍写已撤销的 F-4 语义，见 22 章 GAP-16）。
+`lanc test` 选项：`--list`、`--filter <子串>`、`--exact`、`--jobs <N>`、`--timeout <秒>`、`--retry <N>`、`--shuffle[=<种子>]`、`--fail-fast`；
+子命令选项：`target add --file <目录|.tar>`、`doc --out/--format`、`edit --script/--keys`、`doctor --json/--target`、`env --json`、`audit unsafe`。
+（`lanc --help` + `lanc test --help` 共 **34** 个长选项；`scripts/contract-cli.ps1` 双向对照本节，2026-12-22 对齐后 0 fail。）
+
+> **CLI 事实（2026-12-22 用现有 `lanc` 只读探测复核；与 14 章一致）**：
+> - **没有 `--emit` 聚合参数**：只有 `--emit-ir`/`--emit-mir`/`--emit-asm`；**未知 flag 现在报错 exit 2**（实测 `--bogus`、`--emit=ir` 均 exit 2；旧“静默忽略 exit 0”描述已过时）。未知 `--target` 仍原样接受（`--target bogus-target --check` 实测 exit 0）。
+> - `--overflow-checks=on|off`（空格写法 `--overflow-checks on|off` 实测也可）：D70 语义，默认**所有 `-O` 级别都检查**；`off` 才是显式回绕；`lanc --help` 已改为 D70/“F-4 已撤销”措辞（旧“help 仍写 F-4”已修）。
 > - `--loop-vec-width <N|auto>`：**默认 4**，`0` 关闭，`auto` 按 target 原生位宽推。
-> - `--param-attrs <on|off>`：借用参数属性 `noalias`/`nonnull`/`dereferenceable`；**默认 off**（第 134 轮起；GAP-02 已关闭，等独立复核/基准；`on` 为实验性）。
+> - `--param-attrs=on|off`：借用参数属性 `noalias`/`nonnull`/`dereferenceable`；**默认 off**（第 134 轮起；GAP-02 已关闭，等独立复核/基准；`on` 为实验性）。
 > - `--diag-format human|json`：默认 human；json 为 0 基行/UTF-16 列 + startByte/endByte。
 > - `-g`/`--debug-info`：产 DWARF 行表；`--hover --at <字节偏移>`/`--hints`：LSP hover / inlay hint 后端。
-> - `--version`：三行（`lanc 0.1.0 (commit unknown)` / `LLVM 23.1.7` / `host <triple>`）；commit 来自构建期 `MAN_COMMIT`，本地构建为 `unknown`。
+> - `--version`：三行（`lanc 0.1.0 (commit unknown)` / `LLVM 23.1.7` / `host x86_64-pc-windows-msvc`）；commit 来自构建期 `MAN_COMMIT`，本地构建为 `unknown`。
 > - `--target <triple>`：任意字符串原样接受，**无 Tier 表 / triple 白名单**；`DATALAYOUT` 硬编码 x86_64 —— 见 22 章 GAP-16。
+> - `lanc test` 选项见上/`lanc test --help`；`termcheck` 出厂但**未写进 `--help`**（内部探针；`contract-cli.ps1` 记 warn；R-03 待主线/Lead 决定是否补 help）。
 
 ### 8.3 计划命令（未实现，按 14/17 章）
 
@@ -429,7 +451,7 @@
 | 警告输出 | `W-*` 单独通道，不影响退出码 | ✅ |
 | 机器可读 | 一次编译只产出一个 JSON 对象 | ✅ |
 
-> **已知缺口（22 章 GAP-16）**：无 `--emit`、未知 flag/target 静默接受、`--help` 的 `--overflow-checks` 旧语义、`DATALAYOUT` 硬编码 x86_64、`--version` commit unknown。关闭条件见 22 章。
+> **已知缺口（22 章 GAP-16，2026-12-22 复核）**：无 `--emit` 聚合参数（未知 flag 已改为 exit 2，不再静默）；未知 `--target` 仍静默接受（`--target bogus-target` exit 0）；`DATALAYOUT` 硬编码 x86_64；本地 `--version` `commit unknown`（release 构建注入 `MAN_COMMIT`）；`--help` 的旧 F-4 语义已修。关闭条件见 22 章。
 
 ## 9. 契约测试清单
 
@@ -437,26 +459,30 @@
 |---|---|---|---|
 | 诊断码契约 | `crates/l-frontend/tests/contract.rs` | 遍历 `codes::ALL`：格式/重复/文档一致/级别 | ✅ |
 | 旧原型契约 | `crates/man-frontend/tests/contract.rs` | `ALL` + `PLANNED` 对照 | 🟡 原型 |
-| 属性契约 | `crates/l-hir/tests/visibility.rs`、`lanc/tests/checks.rs` | 未知属性/未实现属性/r`align` 值 | ✅（未生成化） |
-| 关键字契约 | `crates/l-frontend/tests/contract.rs` | 27 个 `KEYWORDS` 逐条 + 顺序固定；`self`/`Self` 不在 lexer 的断言（`:85-115`） | ✅ |
-| CLI 契约 | `crates/lanc/tests/cli.rs` + `checks.rs::help_lists_every_shipped_command` | 主要 flags + `--help` 子命令清单 | ✅ |
-| 文档-代码双向 diff | `.github/workflows` 已存在但**未在 GitHub 实跑** | `scripts/check.cmd` 只跑 fmt/clippy/test；CI 需补文档/状态 diff | 🟡 |
+| 属性契约 | `crates/l-hir/tests/visibility.rs`、`lanc/tests/checks.rs`；`scripts/contract-attrs.ps1` | 未知属性/未实现属性/`align` 值；`KNOWN_ATTRS`/`UNSUPPORTED_ATTRS` ↔ §5 只读对照（集合/计数/`#[test]` 状态/有效未实现） | ✅（脚本 `-CheckOnly` 0 fail，2026-12-22；未接 CI） |
+| 关键字契约 | `crates/l-frontend/tests/contract.rs`；`scripts/contract-keywords.ps1` | 27 个 `KEYWORDS` 逐条 + 顺序固定；`self`/`Self` 不在 lexer；18 §6 顺序三方对照 | ✅（脚本 0 fail） |
+| CLI 契约 | `crates/lanc/tests/cli.rs` + `checks.rs::help_lists_every_shipped_command`；`scripts/contract-cli.ps1` | 主要 flags + `--help` 子命令清单；`--help`/`main.rs`/`cli.rs` ↔ §8（15 子命令/34 长选项）只读对照 | ✅（脚本 0 fail；`termcheck` 为 warn） |
+| 手册示例实测 | `scripts/manual-verify.ps1` | `docs/manual/examples/` 正例 `--run`/`lanc test`、负例 `--check`/audit；逐行 stdout/错误码 | ✅ 本地 26/26（2026-12-22）；未接 CI |
+| 文档-代码双向 diff | `scripts/contract-all.ps1` + `.github/workflows` | `scripts/check.cmd` 仍只跑 fmt/clippy/test/evidence；`contract-all -CheckOnly` 已可本地跑；CI/`check.ps1` 接入待 R-06 | 🟡 脚本已备，CI 未接 |
 
 ## 10. 现状与差距
 
 | 项 | 状态 | 说明 |
 |---|---|---|
 | 诊断码单一源（编译器） | ✅ | `diag.rs` + `codes::ALL` + contract.rs |
-| 诊断码总数 | ✅ **100** | `codes::ALL`（`E-*` 97 + `W-*` 3；2026-12-19 主线 R7 新增 `E-ASSERT-FAILED`）；§3.0 为全量清单，旧表 58 条仅历史 |
+| 诊断码总数 | ✅ **102** | `codes::ALL`（`E-*` 99 + `W-*` 3；2026-12-19 主线 R7 新增 `E-ASSERT-FAILED`；2026-12-22 仍 102，以 `diag.rs`/`status/manifest.json` 为准）；§3.0 为全量清单，旧表 58 条仅历史 |
 | 未发出的码 | ⚠️ 1 | `E-ITEM-INTERNAL`；`E-CAP-COPY` P0-21 已修 |
-| 未注册的工具级码 | ⚠️ 6+ | `E-UNSAFE-REASON`、`E-PKG-*` |
-| 文档提到但不存在的码 | ⚠️ | `E-REPR-UNKNOWN`、`E-CAP-REVOKED`、`E-MOVE-*`（除已落地 `E-MOVE-OUT-OF-REF` 外的计划码）、`E-NO-ALLOC`（见 §4.4；对应 22 章 GAP-06 等） |
+| 未注册的工具级码 | ⚠️ 11（§4.5 分诊） | `E-UNSAFE-REASON`、`E-PKG-*`（5）、`E-DOCTOR-STD/TARGET-PKG/DISK/NET`（4）、`E-ASM-OPERAND-UNSUPPORTED`（1）；不进 `codes::ALL`；D37 工具码表待评审 |
+| 文档提到但不存在的码 | ⚠️ | `E-REPR-UNKNOWN`、`E-NO-ALLOC` 不存在；`E-MOVE-*` 除已落地 `E-MOVE-OUT-OF-REF` 外的计划码；`E-CAP-REVOKED` 为运行期码（不入 `codes::ALL`）；见 §4.4/§4.5（对应 22 章 GAP-06 等） |
 | 文本诊断无行列/caret | ⚠️ P1 | 影响人读与 CI 断言 |
-| CLI/target 契约 | ⚠️ GAP-16 | 无 `--emit`、未知 flag/target 静默接受、`--help` 旧 F-4 语义、`DATALAYOUT` 硬编码、`commit unknown` |
-| 关键字/属性/CLI 生成化 | ⬜ | 手写双源，靠评审（关键字已有契约锁 27；诊断码以 `codes::ALL` 为源） |
+| CLI/target 契约 | ⚠️ GAP-16 | 无 `--emit` 聚合；未知 flag 已报错 exit 2（2026-12-22 复核）；未知 target 仍静默接受；`DATALAYOUT` 硬编码；本地 `commit unknown`；`--help` 旧 F-4 语义已修 |
+| 关键字/属性/CLI 生成化 | 🟡 | 属性/关键字/CLI 已有只读对照脚本（`scripts/contract-*.ps1`）+ 统一 `contract-all`；2026-12-22 将 §5/§8 与源码/`--help` 对齐（`-CheckOnly` 0 fail）；**CI 未接（R-06）**；BI 未契约化（R-04）；诊断码以 `codes::ALL` 为源生成 |
+| 手册示例实测 | 🟡 | `scripts/manual-verify.ps1` 26/26（本地；`docs/manual/examples/`）；QEMU/干净 VM/Linux/CI 未做（`docs/l9.5/gl-05-06-07-common-01-plan-2026-12-22.md`） |
 | 每码正/负例强制 | ⬜ | 原设计要求，现未逐码强制（22 章 GAP-08） |
 
 ## 11. 待办（历史：第 3 轮起；2026-12-14 核对）
+
+> 2026-12-22（并行 AI-1 `docs-delivery`，Lead 授权 R-01）：§5 属性计数/`#[test]` 状态、§8 CLI（`test`/长选项/`termcheck` 现状/未知 flag 行为）、§4.5 extras 分诊、§9/§10 已对齐当前源码与只读探测；`contract-all.ps1 -CheckOnly` 0 fail。TODO-18-05 仍余：CI 接入（R-06）、BI 单一源（R-04）、生成写入模式；TODO-18-02/03/04/06/07 未动。
 
 | 编号 | 事项 | 依赖 |
 |---|---|---|

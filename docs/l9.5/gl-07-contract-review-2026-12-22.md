@@ -6,21 +6,40 @@
 > **边界**：`设计文档/18` 属 Lead，本文件只给“差在哪 + 候选改法 + 建议”，**未修改 18 章**；请 Lead 决定直接修或授权我改（见 `parallel-docs-requests-2026-12-22.md` R-01）。
 > **不宣称**：本文件不代表 Gate-L 通过；`-CheckOnly` 目前会因下方 fail 退出 1；差异修完前不应接入“必须绿”的 CI。
 
-## 0. 当次结果（实测）
+## 0.0 R-01 已应用（二期，2026-12-22；Lead 特批，仅改 18 章）
 
-| 契约面 | 结果 | fail | warn | info | 来源 |
-|---|---|---:|---:|---:|---|
-| 诊断码（`codes::ALL` ↔ 18 §3） | PASS（102/102 覆盖；28 extras 待分诊） | 0 | 0 | 1 | `gen-diag-list.ps1 -CheckOnly` |
-| 属性（`KNOWN_ATTRS`/`UNSUPPORTED_ATTRS` ↔ 18 §5） | **DRIFT** | 5 | 0 | 3 | `contract-attrs.ps1` |
-| 关键字（`KEYWORDS` ↔ 18 §6 ↔ `contract.rs`） | PASS | 0 | 0 | 0 | `contract-keywords.ps1` |
-| CLI（`lanc --help` + `main.rs`/`cli.rs` ↔ 18 §8） | **DRIFT** | 4 | 1 | 1 | `contract-cli.ps1` |
-| **合计** | **DRIFT** | **9** | **1** | **5** | `contract-all.ps1` |
+> **结果：`contract-all -CheckOnly` fail 9 → 0**（warn=1 `termcheck`、info=5 保留且已说明）；证据已重新生成 `gl-07-contract-diff-2026-12-22.md/.json`（`git_head=711d8f2a`；`-CheckOnly` exit 0）。
+> 改动仅 `设计文档/18-附录：诊断码、属性、关键字、CLI总表.md`（+57/−31 行），**未改核心/CLI 源码**；Lead 评审 diff 后合并。
+> 下方 §1–§5 保留“修复前”分析与候选改法作为历史；实际应用如下：
+
+| 项 | 18 章改动（已应用） |
+|---|---|
+| A1–A4 属性计数 | §5 标题改“30 条：AT-01..AT-27 + AT-30..AT-32；已登记 27 项 = `KNOWN_ATTRS`，另有规划 `no_std` 1 项”；硬规则 `KNOWN_ATTRS` **27**；计数口径 30 行 / 覆盖 `KNOWN_ATTRS` 27 个名字；补 `UNSUPPORTED_ATTRS` 字面量 11 = repr + packed/align + 8 有效未实现的构成说明 |
+| A5 `#[test]` | AT-30 由“⛔ v1 不做”改为“✅ 函数级：`lanc test` 收集并运行（`test_runner.rs:86`；`16-tests.man` 实测）；普通编译/`--run` 不执行测试入口”；计数口径注明 AT-30 已实现、AT-31 `no_std` 规划不计入 27 |
+| C1–C4 CLI | §8.1 标题 15 个、新增 `lanc test` 行、计数句 15 个并补 `test`；`doctor`/`doc`/`target` 行补选项；§8.2 增 11 个长选项（test 8 + `--file`/`--out`/`--format`）与 `--version/--help`；新增“`lanc --help` + `lanc test --help` 共 34 长选项”对照说明 |
+| CLI 事实 | §8.2 改 2026-12-22 复核：未知 flag 现报错 exit 2（实测 `--bogus`、`--emit=ir`）；未知 `--target` 仍接受；`--overflow-checks` 空格/= 两种写法实测均可；`--help` 旧 F-4 语义已修；§8.4 GAP-16 同步；`termcheck` 未进 help 如实保留（warn） |
+| R-02 extras | 新增 §4.5：28 个“18 多出”分诊（10 前缀 / 11 工具级 / 1 运行期 `E-CAP-REVOKED` / 6 规划·占位）；结论=不需改 `codes::ALL`；修正 §4.2 口径 100→102（E 99 + W 3）、§4.4“仍 100”→102 |
+| §9/§10/§11 | §9 增属性/CLI/关键字只读对照、`manual-verify`、文档-代码双向 diff 行；§10 诊断码 100→102（E-* 97→99）、CLI/target 契约、生成化 🟡、手册示例行；§11 加 2026-12-22 更新说明 |
+
+**保留的 warn/info（非 fail，已如实）**：
+- warn：`termcheck` 出厂但不在 `--help`（18 已标“未写 usage”；是否补 help 见 requests R-03，需主线/Lead 决定）。
+- info：28 extras（已分诊入 18 §4.5）；`no_std` 规划；`packed`/`align`/`repr` 在 `UNSUPPORTED_ATTRS` 的特殊构成；`termcheck`/`test` 不在 `cli::subcommand_help` 表（`test` 由 `test_runner` 自己打印 help）。
+
+## 0. 结果对照（修复前 → 修复后）
+
+| 契约面 | 修复前 fail | 修复后 fail | 修复后 warn | info | 来源 |
+|---|---:|---:|---:|---:|---|
+| 诊断码（`codes::ALL` ↔ 18 §3） | 0 | 0 | 0 | 1 | `gen-diag-list.ps1 -CheckOnly`（102/102；28 extras 已分诊） |
+| 属性（`KNOWN_ATTRS`/`UNSUPPORTED_ATTRS` ↔ 18 §5） | 5 | **0** | 0 | 3 | `contract-attrs.ps1` |
+| 关键字（`KEYWORDS` ↔ 18 §6 ↔ `contract.rs`） | 0 | 0 | 0 | 0 | `contract-keywords.ps1` |
+| CLI（`lanc --help` + `main.rs`/`cli.rs` ↔ 18 §8） | 4 | **0** | 1 | 1 | `contract-cli.ps1` |
+| **合计** | **9** | **0** | **1** | **5** | `contract-all.ps1 -CheckOnly` → **exit 0 / PASS** |
 
 复现（需已构建 `target/debug/lanc`；不跑 cargo）：
 
 ```powershell
 powershell -NoProfile -ExecutionPolicy Bypass -File scripts\contract-all.ps1 -OutDir docs\l9.5 -Label gl-07-contract-diff-2026-12-22
-powershell -NoProfile -ExecutionPolicy Bypass -File scripts\contract-all.ps1 -CheckOnly   # 当前 exit 1
+powershell -NoProfile -ExecutionPolicy Bypass -File scripts\contract-all.ps1 -CheckOnly   # 修复后 exit 0
 ```
 
 ## 1. 属性契约（18 §5）

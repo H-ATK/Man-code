@@ -1,6 +1,7 @@
 # Gate-L Dogfood 预演计划（GL-06）
 
-> 状态：⬜ **未开始**（2026-12-22 复核：`dogfood/` 尚无代码；≥5k 行、Win/Linux 跑通、指标、报告均未做）；这是语言出口验收，不是编辑器产品开发。
+> 状态：🟡 **D0 已落地（2026-12-22 二期：`dogfood/editor-core/` 纯内存 5 模块 / 23 测试；1,114 行）；≥5k 行、文件 I/O、LSP stdio、Win/Linux 闭环、报告均未做 → GL-06 未完成**；这是语言出口验收，不是编辑器产品开发。
+> D0 证据：`docs/l9.5/gl-06-dogfood-d0-2026-12-22.md` / `.json`；验证：`dogfood\editor-core\verify.ps1`。
 > Gate 清单：`C:\Users\20823\Desktop\Man语言开发\规划清单\Man三环Gate清单.md` GL-06。
 > 纪律：dogfood 程序只用于验证语言/工具链；不把编辑器产品源码提前写进 `Man编辑器开发`（D72）。
 
@@ -12,7 +13,9 @@
   - **GL-11c 完整 std/async/TLS/threads** 🟡；`String`/`Vec`/`HashMap<i64,i64>`/`Box` 当前是子集；`Vec<String>` 非 Copy 元素/下标、`for` owned 元素等仍有限制（GAP-03 余项）。
   - **用户泛型（GL-04b）**未实现；D0 数据结构需用具体类型/内建容器，不能依赖泛型抽象。
   - 可用的：`lanc test`（`#[test]` + `assert*`；示例 `docs/manual/examples/16-tests.man` 实测 2 passed）、`lanc --check/--run`、`lanc audit unsafe`、`fmt`/`doc`/`pkg lock|verify` 等宿主工具链。
-- **可先行的切片 D0（纯内存，不依赖 GL-08）**：文本/行模型（插入/删除/undo 的内存表示）、词法级高亮（关键字/注释/字符串/数字）、文件树模型（内存树，不扫盘）、命令表/快捷键、LSP 消息的纯内存编解码/协议模型（**不接 stdio**）；每个模块用 `lanc test` 验证。**D0 代码留第二阶段**（本轮优先交付 GL-05 示例集 + GL-07 契约脚本；不写空壳充数）。
+- **可先行的切片 D0（纯内存，不依赖 GL-08）**：文本/行模型（插入/删除/undo 的内存表示）、词法级高亮（关键字/注释/字符串/数字）、文件树模型（内存树，不扫盘）、命令表/快捷键、LSP 消息的纯内存协议模型（**不接 stdio**）；每个模块用 `lanc test` 验证。
+  - **D0 已落地（二期 2026-12-22）**：`text_buffer`（5 测试）、`highlight`（6）、`file_tree`（4）、`command`（3）、`lsp_msg`（5）= **23 测试，`lanc test` 23 passed / 0 failed**；1,114 行；证据 `docs/l9.5/gl-06-dogfood-d0-2026-12-22.md` / `.json`；`dogfood/editor-core/README.md`。**仍远未达 ≥5k 行/GL-06**。
+  - D0 发现 F1–F5（含 `&str` 字段结构体不能返回 `E-BORROW-ESCAPE`、`Vec<String>` 非 Copy 不可读、Vec 内建 place 写法等）见 evidence §4 与 requests R-10；未改核心/测试。
 - **重排阶段**（以依赖为准；不写工期）：
 
 | 阶段 | 内容 | 前置 | 出口 |

@@ -1,0 +1,134 @@
+// dogfood/editor-core/src/command.man -- GL-06 D0：命令表/快捷键模型（纯内存）
+// 状态：🟡 D0 模块（2026-12-22；并行 AI-1 docs-delivery）。只验证语言/工具链，不是编辑器产品。
+// 验证：lanc test dogfood\editor-core\src\command.man
+//
+// 设计（D0 边界，如实）：
+// - 命令 = id + 名字 + 快捷键文本；名字/键为 &str（D0 字面量借用；D1 起可改 owned）。
+// - 查找：线性扫描（D0 命令数几十个足够；不做哈希/排序/前缀匹配/命令面板 UI）。
+// - 重名：find 返回第一个注册项（first-wins）；不做重复检测/覆盖策略（D1+）。
+// - D0 实测发现：含 `&str` 引用字段的结构体不能从函数返回（`fn command_table_new() CommandTable` 报
+//   `E-BORROW-ESCAPE`，v1 无生命周期）→ 测试里内联构造 `CommandTable(vec_new(), vec_new(), vec_new())`。
+
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+
+struct CommandTable {
+    ids: Vec<i64>,
+    names: Vec<&str>,
+    keys: Vec<&str>,
+}
+
+impl CommandTable {
+    fn register(&mut self, id: i64, name: &str, keys: &str) {
+        vec_push(self.ids, id)
+        vec_push(self.names, name)
+        vec_push(self.keys, keys)
+    }
+
+    fn count(&self) i64 {
+        return vec_len(self.names) as i64
+    }
+
+    // 找到返回 id；未找到返回 -1（first-wins：重名取先注册的）
+    fn find(&self, name: &str) i64 {
+        let n = vec_len(self.names)
+        let mut i: usize = 0usize
+        while i < n {
+            let nm: &str = vec_get(self.names, i)
+            if str_eq(nm, name) {
+                return vec_get(self.ids, i)
+            }
+            i += 1usize
+        }
+        return -1i64
+    }
+
+    fn has(&self, name: &str) bool {
+        return self.find(name) >= 0i64
+    }
+
+    // 该命令的快捷键是否等于 expect（存在且匹配）
+    fn has_binding(&self, name: &str, expect: &str) bool {
+        let n = vec_len(self.names)
+        let mut i: usize = 0usize
+        while i < n {
+            let nm: &str = vec_get(self.names, i)
+            if str_eq(nm, name) {
+                let k: &str = vec_get(self.keys, i)
+                return str_eq(k, expect)
+            }
+            i += 1usize
+        }
+        return false
+    }
+}
+
+// ---------------------------------------------------------------- tests
+
+#[test]
+fn register_find_and_count() i64 {
+    let mut c: CommandTable = CommandTable(vec_new(), vec_new(), vec_new())
+    c.register(1i64, "open", "Ctrl+O")
+    c.register(2i64, "save", "Ctrl+S")
+    c.register(3i64, "undo", "Ctrl+Z")
+    if c.count() != 3i64 {
+        return 1
+    }
+    if c.find("open") != 1i64 || c.find("save") != 2i64 || c.find("undo") != 3i64 {
+        return 2
+    }
+    if c.find("nope") != -1i64 {
+        return 3
+    }
+    if !c.has("save") || c.has("nope") {
+        return 4
+    }
+    return 0
+}
+
+#[test]
+fn bindings_match_exact_text() i64 {
+    let mut c: CommandTable = CommandTable(vec_new(), vec_new(), vec_new())
+    c.register(1i64, "open", "Ctrl+O")
+    c.register(2i64, "save", "Ctrl+S")
+    if !c.has_binding("undo", "Ctrl+Z") {
+        // undo 未注册：应返回 false
+        if c.has("undo") {
+            return 1
+        }
+    } else {
+        return 2
+    }
+    if !c.has_binding("open", "Ctrl+O") {
+        return 3
+    }
+    if c.has_binding("open", "Ctrl+S") {
+        return 4
+    }
+    if c.has_binding("save", "Ctrl+S ") {
+        return 5
+    }
+    return 0
+}
+
+#[test]
+fn duplicate_name_uses_first_registration() i64 {
+    let mut c: CommandTable = CommandTable(vec_new(), vec_new(), vec_new())
+    c.register(1i64, "open", "Ctrl+O")
+    c.register(2i64, "open", "Ctrl+Shift+O")
+    if c.count() != 2i64 {
+        return 1
+    }
+    if c.find("open") != 1i64 {
+        return 2
+    }
+    if !c.has_binding("open", "Ctrl+O") {
+        return 3
+    }
+    if c.has_binding("open", "Ctrl+Shift+O") {
+        return 4
+    }
+    return 0
+}

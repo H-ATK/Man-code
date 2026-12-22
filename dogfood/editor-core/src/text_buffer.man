@@ -1,0 +1,196 @@
+// dogfood/editor-core/src/text_buffer.man -- GL-06 D0：行缓冲 + 删除/撤销（纯内存）
+// 状态：🟡 D0 首个模块（2026-12-22；并行 AI-1 docs-delivery）。只验证语言/工具链，不是编辑器产品。
+// 依赖：仅当前语言子集（Vec<String> 的 push/pop/remove/insert/clear/len + String 内建）；不依赖 GL-08 文件/进程/线程/时间。
+// 验证：lanc test dogfood\editor-core\src\text_buffer.man
+//
+// 设计（D0 边界，如实）：
+// - 行以 owned String 存 Vec<String>；Vec<String> 不能 vec_get/下标（非 Copy，见 GAP-03 边界），
+//   所以“读一行”用 take_line（移出并返回）或 pop_line；编辑器里需要显示时用 take + 再 insert 回写（D0 简化）。
+// - 撤销只覆盖“删除行”：delete_into_undo 把移出的行压入 undo 栈；undo_delete(index) 取回并插回 index。
+// - 没有文件 I/O、没有光标/选区/多行替换；这些属 D1/D2（需 GL-08 G8-1 或后续轮）。
+
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+
+struct TextBuffer {
+    lines: Vec<String>,
+    undo: Vec<String>,
+}
+
+fn text_buffer_new() TextBuffer {
+    return TextBuffer(vec_new(), vec_new())
+}
+
+impl TextBuffer {
+    // 在末尾追加一行（复制传入的 &str 到堆上）
+    fn push_line(&mut self, text: &str) {
+        vec_push(self.lines, string_from(text))
+    }
+
+    // 在 index 处插入一行（0 <= index <= len；越界由 vec_insert panic）
+    fn insert_line(&mut self, index: usize, text: &str) {
+        vec_insert(self.lines, index, string_from(text))
+    }
+
+    fn line_count(&self) i64 {
+        return vec_len(self.lines) as i64
+    }
+
+    fn undo_count(&self) i64 {
+        return vec_len(self.undo) as i64
+    }
+
+    // 移出并返回 index 处的一行（所有权交给调用者；用于读取/移动）
+    fn take_line(&mut self, index: usize) String {
+        let s: String = vec_remove(self.lines, index)
+        return s
+    }
+
+    // 移出并返回最后一行
+    fn pop_line(&mut self) String {
+        let s: String = vec_pop(self.lines)
+        return s
+    }
+
+    // 删除 index 处一行并压入撤销栈（不返回内容）
+    fn delete_into_undo(&mut self, index: usize) {
+        let s: String = vec_remove(self.lines, index)
+        vec_push(self.undo, s)
+    }
+
+    // 撤销最近一次删除：从撤销栈取出，插回 index
+    fn undo_delete(&mut self, index: usize) {
+        let s: String = vec_pop(self.undo)
+        vec_insert(self.lines, index, s)
+    }
+
+    fn clear(&mut self) {
+        vec_clear(self.lines)
+        vec_clear(self.undo)
+    }
+}
+
+// ---------------------------------------------------------------- tests
+
+#[test]
+fn push_and_count() i64 {
+    let mut b = text_buffer_new()
+    b.push_line("alpha")
+    b.push_line("beta")
+    b.push_line("gamma")
+    if b.line_count() != 3i64 {
+        return 1
+    }
+    if b.undo_count() != 0i64 {
+        return 2
+    }
+    return 0
+}
+
+#[test]
+fn insert_take_and_reinsert() i64 {
+    let mut b = text_buffer_new()
+    b.push_line("alpha")
+    b.push_line("gamma")
+    b.insert_line(1usize, "beta")
+    if b.line_count() != 3i64 {
+        return 1
+    }
+    let mid: String = b.take_line(1usize)
+    if string_len(mid) != 4usize {
+        return 2
+    }
+    if b.line_count() != 2i64 {
+        return 3
+    }
+    b.insert_line(1usize, "beta")
+    if b.line_count() != 3i64 {
+        return 4
+    }
+    let first: String = b.take_line(0usize)
+    if string_len(first) != 5usize {
+        return 5
+    }
+    return 0
+}
+
+#[test]
+fn delete_and_undo_roundtrip() i64 {
+    let mut b = text_buffer_new()
+    b.push_line("alpha")
+    b.push_line("beta")
+    b.push_line("gamma")
+    b.delete_into_undo(1usize)
+    if b.line_count() != 2i64 {
+        return 1
+    }
+    if b.undo_count() != 1i64 {
+        return 2
+    }
+    b.undo_delete(1usize)
+    if b.line_count() != 3i64 {
+        return 3
+    }
+    if b.undo_count() != 0i64 {
+        return 4
+    }
+    let restored: String = b.take_line(1usize)
+    if string_len(restored) != 4usize {
+        return 5
+    }
+    return 0
+}
+
+#[test]
+fn undo_is_lifo_for_two_deletes() i64 {
+    let mut b = text_buffer_new()
+    b.push_line("alpha")
+    b.push_line("beta")
+    b.push_line("gamma")
+    b.delete_into_undo(0usize)
+    b.delete_into_undo(0usize)
+    if b.line_count() != 1i64 {
+        return 1
+    }
+    if b.undo_count() != 2i64 {
+        return 2
+    }
+    b.undo_delete(0usize)
+    b.undo_delete(0usize)
+    if b.line_count() != 3i64 {
+        return 3
+    }
+    if b.undo_count() != 0i64 {
+        return 4
+    }
+    let first: String = b.take_line(0usize)
+    if string_len(first) != 5usize {
+        return 5
+    }
+    return 0
+}
+
+#[test]
+fn pop_and_clear() i64 {
+    let mut b = text_buffer_new()
+    b.push_line("alpha")
+    b.push_line("gamma")
+    let last: String = b.pop_line()
+    if string_len(last) != 5usize {
+        return 1
+    }
+    if b.line_count() != 1i64 {
+        return 2
+    }
+    b.delete_into_undo(0usize)
+    b.clear()
+    if b.line_count() != 0i64 {
+        return 3
+    }
+    if b.undo_count() != 0i64 {
+        return 4
+    }
+    return 0
+}

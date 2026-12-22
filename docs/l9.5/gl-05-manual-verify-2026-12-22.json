@@ -1,11 +1,11 @@
 {
     "kind":  "man-manual-verify/1",
-    "generated_at":  "2026-12-22T13:05:17.4776691+08:00",
-    "git_head":  "be3de1cb",
+    "generated_at":  "2026-12-22T13:20:18.7142515+08:00",
+    "git_head":  "711d8f2a",
     "root":  "C:\\Users\\20823\\Desktop\\Man语言开发",
     "lanc":  {
                  "path":  "C:\\Users\\20823\\Desktop\\Man语言开发\\target\\debug\\lanc.exe",
-                 "mtime":  "2026-12-22T13:05:11.8542769+08:00"
+                 "mtime":  "2026-12-22T13:12:11.3294195+08:00"
              },
     "manifest":  "C:\\Users\\20823\\Desktop\\Man语言开发\\docs\\manual\\examples\\examples.json",
     "totals":  {

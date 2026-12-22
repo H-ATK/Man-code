@@ -1,0 +1,239 @@
+// dogfood/editor-core/src/file_tree.man -- GL-06 D0：文件树模型（纯内存；不扫盘）
+// 状态：🟡 D0 模块（2026-12-22；并行 AI-1 docs-delivery）。只验证语言/工具链，不是编辑器产品。
+// 验证：lanc test dogfood\editor-core\src\file_tree.man
+//
+// 设计（D0 边界，如实）：
+// - 节点：名字（Vec<&str>，D0 用字面量/借用的名字；D1 落盘后改为 owned）、parent 下标、depth、展开标记。
+// - 无文件系统读取/目录扫描（GL-08 未实现）；无重命名/移动子树（D2+）。
+// - 名字用 &str 存在 Vec<&str>（Copy 元素，可 vec_get 读取）；不存储地址/指针。
+// - D0 实测发现（已记录到 evidence）：含 `&str` 引用字段的结构体**不能从函数返回**（`fn file_tree_new() FileTree`
+//   报 `E-BORROW-ESCAPE`；v1 无生命周期）；所以测试里直接内联构造 `FileTree(vec_new(), ...)`。
+//   这是 D0 的真实语言边界，不是绕过；D1 若需返回/持久化树，应改 owned `String` 或等生命周期/GL-04b。
+
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+
+struct FileTree {
+    names: Vec<&str>,
+    parents: Vec<i64>,
+    depths: Vec<i64>,
+    open_flags: Vec<i64>,
+}
+
+impl FileTree {
+    fn node_count(&self) i64 {
+        return vec_len(self.names) as i64
+    }
+
+    // 加根节点；返回下标（0 起）
+    fn add_root(&mut self, name: &str) i64 {
+        let idx = vec_len(self.names) as i64
+        vec_push(self.names, name)
+        vec_push(self.parents, -1i64)
+        vec_push(self.depths, 0i64)
+        vec_push(self.open_flags, 0i64)
+        return idx
+    }
+
+    // 加子节点；parent 非法返回 -1（不 panic，便于调用方处理）
+    fn add_child(&mut self, parent: i64, name: &str) i64 {
+        let n = vec_len(self.names) as i64
+        if parent < 0i64 || parent >= n {
+            return -1i64
+        }
+        let idx = n
+        let pd: i64 = vec_get(self.depths, parent as usize)
+        vec_push(self.names, name)
+        vec_push(self.parents, parent)
+        vec_push(self.depths, pd + 1i64)
+        vec_push(self.open_flags, 0i64)
+        return idx
+    }
+
+    fn valid(&self, idx: i64) bool {
+        if idx < 0i64 {
+            return false
+        }
+        return idx < self.node_count()
+    }
+
+    fn depth_of(&self, idx: i64) i64 {
+        if !self.valid(idx) {
+            return -1i64
+        }
+        return vec_get(self.depths, idx as usize)
+    }
+
+    fn parent_of(&self, idx: i64) i64 {
+        if !self.valid(idx) {
+            return -2i64
+        }
+        return vec_get(self.parents, idx as usize)
+    }
+
+    fn has_name(&self, idx: i64, expect: &str) bool {
+        if !self.valid(idx) {
+            return false
+        }
+        let n: &str = vec_get(self.names, idx as usize)
+        return str_eq(n, expect)
+    }
+
+    // 直接子节点数
+    fn child_count(&self, parent: i64) i64 {
+        if !self.valid(parent) {
+            return -1i64
+        }
+        let n = vec_len(self.parents)
+        let mut i: usize = 0usize
+        let mut c: i64 = 0i64
+        while i < n {
+            let p: i64 = vec_get(self.parents, i)
+            if p == parent {
+                c += 1i64
+            }
+            i += 1usize
+        }
+        return c
+    }
+
+    fn is_leaf(&self, idx: i64) bool {
+        if !self.valid(idx) {
+            return false
+        }
+        return self.child_count(idx) == 0i64
+    }
+
+    fn is_open(&self, idx: i64) bool {
+        if !self.valid(idx) {
+            return false
+        }
+        return vec_get(self.open_flags, idx as usize) != 0i64
+    }
+
+    fn toggle_open(&mut self, idx: i64) {
+        if !self.valid(idx) {
+            return
+        }
+        let cur: i64 = vec_get(self.open_flags, idx as usize)
+        if cur == 0i64 {
+            vec_set(self.open_flags, idx as usize, 1i64)
+        } else {
+            vec_set(self.open_flags, idx as usize, 0i64)
+        }
+    }
+
+    fn close_all(&mut self) {
+        let n = vec_len(self.open_flags)
+        let mut i: usize = 0usize
+        while i < n {
+            vec_set(self.open_flags, i, 0i64)
+            i += 1usize
+        }
+    }
+}
+
+// ---------------------------------------------------------------- tests
+
+#[test]
+fn build_tree_with_depths_and_children() i64 {
+    let mut t: FileTree = FileTree(vec_new(), vec_new(), vec_new(), vec_new())
+    let src = t.add_root("src")
+    if src != 0i64 {
+        return 1
+    }
+    let main = t.add_child(src, "main.man")
+    let ui = t.add_child(src, "ui")
+    let tb = t.add_child(ui, "text_buffer.man")
+    if main != 1i64 || ui != 2i64 || tb != 3i64 {
+        return 2
+    }
+    if t.node_count() != 4i64 {
+        return 3
+    }
+    if t.depth_of(src) != 0i64 || t.depth_of(main) != 1i64 || t.depth_of(ui) != 1i64 || t.depth_of(tb) != 2i64 {
+        return 4
+    }
+    if t.parent_of(src) != -1i64 || t.parent_of(main) != 0i64 || t.parent_of(tb) != 2i64 {
+        return 5
+    }
+    if t.child_count(src) != 2i64 || t.child_count(ui) != 1i64 || t.child_count(main) != 0i64 {
+        return 6
+    }
+    if !t.is_leaf(main) || !t.is_leaf(tb) || t.is_leaf(src) {
+        return 7
+    }
+    if !t.has_name(tb, "text_buffer.man") || t.has_name(tb, "nope.man") {
+        return 8
+    }
+    return 0
+}
+
+#[test]
+fn invalid_parent_is_rejected_without_mutation() i64 {
+    let mut t: FileTree = FileTree(vec_new(), vec_new(), vec_new(), vec_new())
+    let _root = t.add_root("src")
+    if t.add_child(-1i64, "x") != -1i64 {
+        return 1
+    }
+    if t.add_child(5i64, "x") != -1i64 {
+        return 2
+    }
+    if t.node_count() != 1i64 {
+        return 3
+    }
+    return 0
+}
+
+#[test]
+fn invalid_index_queries_are_safe() i64 {
+    let mut t: FileTree = FileTree(vec_new(), vec_new(), vec_new(), vec_new())
+    if t.node_count() != 0i64 {
+        return 1
+    }
+    if t.depth_of(0i64) != -1i64 {
+        return 2
+    }
+    if t.parent_of(0i64) != -2i64 {
+        return 3
+    }
+    if t.has_name(0i64, "x") {
+        return 4
+    }
+    if t.child_count(0i64) != -1i64 {
+        return 5
+    }
+    if t.is_leaf(0i64) || t.is_open(0i64) {
+        return 6
+    }
+    t.toggle_open(0i64)
+    t.close_all()
+    return 0
+}
+
+#[test]
+fn open_flags_toggle_and_close_all() i64 {
+    let mut t: FileTree = FileTree(vec_new(), vec_new(), vec_new(), vec_new())
+    let src = t.add_root("src")
+    let ui = t.add_child(src, "ui")
+    let _tb = t.add_child(ui, "text_buffer.man")
+    if t.is_open(src) || t.is_open(ui) {
+        return 1
+    }
+    t.toggle_open(src)
+    t.toggle_open(ui)
+    if !t.is_open(src) || !t.is_open(ui) {
+        return 2
+    }
+    t.toggle_open(ui)
+    if t.is_open(ui) {
+        return 3
+    }
+    t.close_all()
+    if t.is_open(src) {
+        return 4
+    }
+    return 0
+}

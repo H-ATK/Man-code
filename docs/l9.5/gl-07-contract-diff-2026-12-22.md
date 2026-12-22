@@ -1,7 +1,7 @@
 # GL-07 契约差异报告（自动生成：gl-07-contract-diff-2026-12-22）
 
-> 生成时间：2026-12-22T13:04:58.1789778+08:00；基线 git HEAD：`30b947d8`（工作树含并行 AI 文件；非发布/Gate 声明）。
-> 由 `scripts/contract-all.ps1` 只读生成；**不修改** `设计文档/18`（Lead 所有）；差异需 Lead/主线修复或明确 waiver。
+> 生成时间：2026-12-22T13:18:36.3042618+08:00；基线 git HEAD：`711d8f2a`（工作树含并行 AI 文件；非发布/Gate 声明）。
+> 由 `scripts/contract-all.ps1` 只读生成（脚本本身不写 18）；2026-12-22 二期 R-01 已由 Lead 特批对齐 18 §5/§8/§4.5/§9/§10/§11（见 `gl-07-contract-review-2026-12-22.md` §0.0）；后续差异需 Lead/主线修复或明确 waiver。
 > 说明：这是**当前工作树**的快照（含 B4 WIP 构建的 `lanc`），不是 Gate 通过/发布声明；机器可读数据见同名 `.json`。
 
 ## 1. 总览
@@ -9,10 +9,10 @@
 | 契约面 | 结果 | fail | warn | info |
 |---|---|---:|---:|---:|
 | diagnostics | PASS | 0 | 0 | 1 |
-| attrs | DRIFT | 5 | 0 | 3 |
+| attrs | PASS | 0 | 0 | 3 |
 | keywords | PASS | 0 | 0 | 0 |
-| cli | DRIFT | 4 | 1 | 1 |
-| **合计** | **DRIFT** | **9** | **1** | **5** |
+| cli | PASS | 0 | 1 | 1 |
+| **合计** | **PASS** | **0** | **1** | **5** |
 
 ## 2. 差异明细
 
@@ -22,16 +22,7 @@
 | attrs | info | `planned_attr_in_doc_only` | doc-only planned attr (expected, not in KNOWN_ATTRS): no_std |
 | attrs | info | `unsupported_dead_entries` | UNSUPPORTED_ATTRS entries not in KNOWN_ATTRS (rejected earlier as E-ATTR-UNKNOWN; clarify contract): packed, align |
 | attrs | info | `special_cased_attr_in_unsupported` | attr 'repr' is in UNSUPPORTED_ATTRS but handled before that check (repr(C)/packed/align); effective-unsupported excludes it |
-| attrs | fail | `test_attr_status_conflict` | 18 section 5 marks #[test] as not-done, but 'test' is in KNOWN_ATTRS, accepted on fns, and used by 'lanc test' (crates/lanc/src/test_runner.rs:86); status text is stale |
-| attrs | fail | `attr_table_total_rows` | count claim in 18 section 5: heading "属性总表索引（N 条）" vs AT rows says 31, computed 30 |
-| attrs | fail | `attr_registered_count` | count claim in 18 section 5: heading "已登记 N 项" vs KNOWN_ATTRS count (definition ambiguous; Lead to confirm) says 26, computed 27 |
-| attrs | fail | `known_attrs_claim` | count claim in 18 section 5: hard-rule sentence "KNOWN_ATTRS **N** 项" vs source says 25, computed 27 |
-| attrs | fail | `known_attrs_coverage_claim` | count claim in 18 section 5: counting note "覆盖 KNOWN_ATTRS N 个名字" vs source says 26, computed 27 |
-| cli | fail | `subcommands_missing_in_doc` | shipped subcommands absent from 18 section 8.1 table: test |
-| cli | fail | `subcommand_count_claim` | 18 says '子命令共 14 个', main.rs dispatches 15: audit, build, dap, doc, doctor, edit, env, fmt, lsp, new, pkg, run, target, termcheck, test |
-| cli | fail | `subcommand_count_list_missing` | 18 count sentence omits shipped subcommands: test |
 | cli | warn | `shipped_not_in_help_termcheck` | termcheck is shipped (main.rs) but absent from --help; 18 section 8.1 already marks it "未写 usage" -- either add to help or keep documented gap |
-| cli | fail | `flags_missing_in_doc` | long flags in --help but not in 18 section 8: --exact, --fail-fast, --file, --filter, --format, --jobs, --list, --out, --retry, --shuffle, --timeout |
 | cli | info | `subcommand_help_table_gaps` | no cli::subcommand_help entry (may print help elsewhere): termcheck, test |
 
 ## 3. 诊断码（codes::ALL ↔ 18 §3）
@@ -47,14 +38,14 @@
 
 | 计数声明 | 18 写法 | 源码/表格实际 | 结果 |
 |---|---:|---:|---|
-| heading "属性总表索引（N 条）" vs AT rows | 31 | 30 | DRIFT |
-| heading "已登记 N 项" vs KNOWN_ATTRS count (definition ambiguous; Lead to confirm) | 26 | 27 | DRIFT |
-| hard-rule sentence "KNOWN_ATTRS **N** 项" vs source | 25 | 27 | DRIFT |
-| counting note "覆盖 KNOWN_ATTRS N 个名字" vs source | 26 | 27 | DRIFT |
+| heading "属性总表索引（N 条）" vs AT rows | 30 | 30 | OK |
+| heading "已登记 N 项" vs KNOWN_ATTRS count (definition ambiguous; Lead to confirm) | 27 | 27 | OK |
+| hard-rule sentence "KNOWN_ATTRS **N** 项" vs source | 27 | 27 | OK |
+| counting note "覆盖 KNOWN_ATTRS N 个名字" vs source | 27 | 27 | OK |
 | UNSUPPORTED_ATTRS literal count vs source | 11 | 11 | OK |
 | effective unsupported count (literal minus repr/packed/align) vs computed | 8 | 8 | OK |
 
-> 差异分析、候选修复表与请求见 `docs/l9.5/gl-07-contract-review-2026-12-22.md`（人工整理，供 Lead 更新 18）。
+> 差异分析、候选修复、已应用改动与请求见 `docs/l9.5/gl-07-contract-review-2026-12-22.md`（§0.0=R-01 已应用；旧分析保留为历史）。
 
 ## 5. 关键字（KEYWORDS ↔ 18 §6 ↔ contract.rs）
 
@@ -63,11 +54,11 @@
 
 ## 6. CLI（`lanc --help` / `main.rs` ↔ 18 §8）
 
-- `lanc`：`C:\Users\20823\Desktop\Man语言开发\target\debug\lanc.exe`（mtime 2026-12-22T12:41:09.8517446+08:00；binary_stale=False）；`--help` exit=0，`test --help` exit=0。
+- `lanc`：`C:\Users\20823\Desktop\Man语言开发\target\debug\lanc.exe`（mtime 2026-12-22T13:12:11.3294195+08:00；binary_stale=False）；`--help` exit=0，`test --help` exit=0。
 - 源码派发子命令 **15** 个：audit、build、dap、doc、doctor、edit、env、fmt、lsp、new、pkg、run、target、termcheck、test。
-- 18 §8.1 表 **14** 个；18 声称「子命令共 14 个」。
-- 18 缺：test；18 多：无。
-- `--help` 长选项 **34** 个 vs 18 长选项 **23** 个；help 有而 18 无：`--exact`、`--fail-fast`、`--file`、`--filter`、`--format`、`--jobs`、`--list`、`--out`、`--retry`、`--shuffle`、`--timeout`；18 有而 help 无：无。
+- 18 §8.1 表 **15** 个；18 声称「子命令共 15 个」。
+- 18 缺：无；18 多：无。
+- `--help` 长选项 **34** 个 vs 18 长选项 **34** 个；help 有而 18 无：无；18 有而 help 无：无。
 
 ## 7. 复现
 
@@ -76,4 +67,4 @@ powershell -NoProfile -ExecutionPolicy Bypass -File scripts\contract-all.ps1 -Ou
 powershell -NoProfile -ExecutionPolicy Bypass -File scripts\contract-all.ps1 -CheckOnly
 ```
 
-> 限制（如实）：① 属性/关键字/CLI 差异是**只读对照**，脚本不写 `设计文档/18`；② CLI 需要已构建的 `lanc`（当前 `target/debug/lanc.exe`，B4 WIP 树），版本漂移时 `binary_stale` 告警；③ 短选项（`-o`/`-g`/`-O*`）与子命令级选项未逐项纳入；④ 诊断码「18 多出」项含正则前缀（如 `E-ATTR-`）与工具级码，尚未逐项分诊；⑤ 未接入 CI（`check.ps1`/workflow 未改，属请求）。
+> 限制（如实）：① 属性/关键字/CLI 差异是**只读对照**，脚本不写 `设计文档/18`；② CLI 需要已构建的 `lanc`（当前 `target/debug/lanc.exe`，B4 WIP 树），版本漂移时 `binary_stale` 告警；③ 短选项（`-o`/`-g`/`-O*`）与子命令级选项未逐项纳入；④ 诊断码「18 多出」28 项已在 18 §4.5 分诊（脚本仍按 info 列出；不改 `codes::ALL`）；⑤ 未接入 CI（`check.ps1`/workflow 未改，属请求 R-06）。

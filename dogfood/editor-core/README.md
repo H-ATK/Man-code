@@ -1,0 +1,52 @@
+# dogfood/editor-core — GL-06 D0（纯内存核心）
+
+> 状态：🟡 **D0 已落地并可测**（2026-12-22；并行 AI-1 `docs-delivery`）；**不是 ≥5k 行 dogfood，不是 GL-06 完成**。
+> 计划/依赖：`docs/l7/dogfood-plan.md`；证据：`docs/l9.5/gl-06-dogfood-d0-2026-12-22.md` / `.json`；总览 `dogfood/README.md`。
+> 纪律：只做语言/工具链验证，**不是编辑器产品**；不依赖 GL-08 文件/进程/线程/时间；不写 Rust/TS/Python 运行时替代。
+
+## 当前模块（D0；全部 pure in-memory）
+
+| 文件 | 内容 | 依赖 | 测试（`#[test]`） |
+|---|---|---|---:|
+| `src/text_buffer.man` | 行缓冲：追加/插入/移出/pop/删除入撤销栈/撤销/清空 | `Vec<String>` + `String` 内建 | 5 |
+| `src/highlight.man` | 词法级高亮：27 关键字/行注释/字符串（含 `\"` 转义、串内 `//`）/数字/属性 → 每字节 kind | `&str` 字节切片 + `str_*` + `Vec<i64>` | 6 |
+| `src/file_tree.man` | 文件树模型：根/子节点、depth/parent、child_count、leaf、open/toggle/close_all | `Vec<&str>` + `Vec<i64>` | 4 |
+| `src/command.man` | 命令表/快捷键模型：注册、find(first-wins)、has、has_binding | `Vec<&str>` + `Vec<i64>` | 3 |
+| `src/lsp_msg.man` | LSP 帧模型：`Content-Length` 帧构造、头部结束/声明长度/正文长度/自洽校验（**不接 stdio、不解析 JSON**） | `String`/`format`/`str_*` | 5 |
+
+合计：5 模块，**23 个 `#[test]`**；行数/测试/耗时以 `verify.ps1` 输出与 `gl-06-dogfood-d0-2026-12-22.json` 为准（本轮 1,114 行，其中测试段 543 行，代码+注释约 488 行；`lanc test` 23 passed / 0 failed）。
+
+## 验证
+
+```powershell
+# 只跑 D0 测试（需已构建 lanc；不跑 cargo/QEMU）
+powershell -NoProfile -ExecutionPolicy Bypass -File dogfood\editor-core\verify.ps1 -JsonOut docs\l9.5\gl-06-dogfood-d0-2026-12-22.json
+
+# 等价直接命令
+lanc test dogfood\editor-core\src
+# 单模块
+lanc test dogfood\editor-core\src\text_buffer.man
+```
+
+`verify.ps1` 用现有 `target/debug/lanc`（或 `-Lanc`）跑 `lanc test` 目录发现，解析 `test result: ...`，统计各模块行数/测试数并写 JSON；**不跑 cargo/QEMU/文件 I/O**。
+
+## D0 边界（如实）
+
+- **没有**文件 I/O（打开/保存/目录扫描）→ 需 GL-08 G8-1；**没有**进程/stdio/LSP 客户端 → 需 GL-08 G8-2/3；**没有** DAP/fmt/pkg 闭环（D0 范围）。
+- **没有**光标/选区/多行替换/语法树/真实渲染；高亮只做单行词法级、按字节 kind。
+- **没有**持久化/重命名/移动子树/文件监听；`Vec<String>` 读一行需移出（见下）。
+- 总量 **1,114 行**，**远未达 ≥5k 行**；不得把 D0 当作 GL-06 完成。
+
+## D0 实测发现（已写入 evidence / requests R-10）
+
+1. **含 `&str` 字段的结构体不能从函数返回**（`fn file_tree_new() FileTree` → `E-BORROW-ESCAPE`，v1 无生命周期）→ 测试内联构造 `FileTree(vec_new(), ...)`；D1 若要返回/持久化需 owned `String` 或等生命周期/GL-04b。
+2. **`Vec<String>` 非 Copy 元素不可读**（`vec_get`/下标 → `E-UNSUPPORTED`；只能 `vec_pop`/`vec_remove` 移出）→ `TextBuffer` 的读取用 `take_line`/`pop_line`（移出返回）；D1 若要“读一行不销毁”，需 API/语言侧支持或改容器设计。
+3. **Vec 内建要 place 写法**：`vec_push(self.lines, x)`、`vec_len(self.lines)`、`vec_get(v, i)`；`&mut self.lines`/`&self.lines` 会被拒（类型错误，不是安全错）→ 人体工学候选（GL-04f/GAP-19）。
+4. `string_push_char(s, 65 as char)` → `E-CAST-INVALID`（`i32` 不能 `as char`）；D0 未用到。
+5. `print`/`format` 必须含真插值 `@`；`@@` 单独不满足（`print("@@\n")` → `E-FORMAT-MISUSE`）；教程已按此修正。
+6. 借用检查误报：**0 例**（D0 未发现误报；上述为 v1 边界/人体工学限制）。
+
+## 下一步（不是本轮）
+
+- **D0.5**：如需再扩：多级 undo/redo、按行号范围删除、高亮跨行状态、命令前缀匹配、LSP 帧解析（header 字段/错误码）。
+- **D1（阻塞）**：文件打开/保存 → 需 GL-08 G8-1；**D4**：LSP 客户端 → 需 GL-08 G8-2/3；**≥5k 行 + Win/Linux 闭环** → D1–D4 之后；不伪造。
