@@ -42,3 +42,9 @@
 - 禁止：compat 项被应用/ISO/嵌入式/driver 模式越权导入；默认运行时翻译/VM 回退；把 host std/Pure App SDK/系统 UI/应用 UI 带入嵌入/驱动；8/16 位；把兼容特判塞 core。
 - 负例：compat 项缺 `supported_modes`/`targets`、模式不支持仍导入、嵌入使用 app-only compat、D94 AOT/VM 默认回退、D95 烧录不识别仍写、8/16 目标 → 必须拒绝；与 26.10 D97-N01..N24 一起验收。
 - 当前所有 compat 项均为 `planned`/README 占位；D97 完整落地前不得宣称“模式隔离已保证”。
+
+## D98/D99 增补（2026-12-22 用户批准：单文件库包 + 全量验证/模式强制）
+
+- 库/驱动/UI 发布物 = **单文件 `.manpkg`**（不是文件夹/通用 `.so`；静态链接；源码仓不提交构建产物；发 Releases/registry）；具体见 19 §4.21、14 §3.7.6。
+- 安装/编译/链接前全量验证：签名/哈希/整包内容/所有模块与依赖/预编译符号/ABI/target/模式/禁用 API/宿主 libc/CRT；编辑器只是前端，包管理器/编译器/链接器/CI 同规则；跑测试只补充；见 19 §4.22、24 §5.7、26.11。
+- compat 项发布也按 `.manpkg`/验证规则（声明 `supported_modes`/`supported_targets`/`requires`）；不得借 compat 绕过模式/验证；当前 planned/未实现。

@@ -360,6 +360,17 @@ trait io::Write { fn write_all(&mut self, bytes: &[u8]) -> Result<(), io::Error>
 
 **阶段/归属**：GL-08/PlatformSpec + GAP-20；GAP-16/D94 profile；GAP-22/GL-04e 包元数据；编辑器 26.10/26.7.3；D95 post-Gate-E；D97 设计/验收，**不是 Gate-L must、不新开 Gate**；未实现，不宣称当前已保证。
 
+### 5.7 库包 `.manpkg` 的验证/目标/模式契约（D98/D99；规划）
+
+> 见 19 §4.21/§4.22、14 §3.7.6/§3.7.7、编辑器 26.11；**规划，不改变当前 §5.2/§5.4/§5.6**。
+
+- **库包是单文件 `.manpkg`**：manifest + 源码/IR + 可选目标静态对象 + assets/docs + 许可/SBOM/签名；不是 `.so`/`.dll`/文件夹；静态链接进应用/编辑器/ISO/固件；Pure 应用 `.pck`/`.gm`、系统 ISO、嵌入固件另属产物；Android `.so` 可选未实现；第三方运行兼容 C ABI/WASM/RZ/VM。
+- **目标/模式契约**：包 manifest 记录 `kind`/`supported_modes`/`requires`，与 D97 目标 profile（platform/modes/capabilities/pointer_bits/ABI/endian/compiler/edition）匹配；嵌入不得使用 ISO/Pure/系统 UI/应用库/宿主 API/宿主 libc/CRT/动态库；不满足 fail-closed；未知/多候选拒绝；无静默回退。
+- **验证（D99）**：包/文件哈希+签名+发布者信任；manifest 签名（不靠明文说明）；逐文件完整/无未列/无穿越；**整包内容**（所有模块/依赖/预编译对象，不只样例/被调用函数）在 mode+target 下验证；预编译对象符号/重定位/节/动态依赖/ABI/target/指针宽度/CPU/endian/编译器检查；禁止被禁子系统/宿主 libc/CRT/`.so`/混合对象；递归依赖；C/asm/unsafe 审计；编译器/链接器/包管理器/CI 多层拒绝；手改 manifest/CLI 同规则。
+- **“跑一遍库”**：无独立入口/需硬件/OS；宿主运行不能证明目标；可能只触发部分路径；不能证明无禁用调用/安全；可选自检/QEMU/板卡/D95 仅补充；不默认在宿主跑不可信库；不把跑通当 supported。
+- **信任边界**：签名=发布者/完整性，不等于安全；预编译不能完全语义证明；C/asm/unsafe/硬件/无 MMU 边界；恶意发布者需 registry/审计/SBOM/撤销；不承诺零漏洞；本地未签名包仅显式开发模式、不得进发布。
+- **阶段**：D98/D99 设计/验收，非 Gate-L/Gate-E must、不新开 Gate；实现按 GL-08/GAP-09/11/12/22/D97 + 编辑器/包管理/驱动/UI 发布阶段；当前无 `.manpkg`/验证器/registry；不宣称已防护。见 26.11 负例/验收。
+
 ---
 
 ## 6. 语义细则与边界
