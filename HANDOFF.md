@@ -9,7 +9,8 @@
 - **现象**：`dist/out` 的 `ManLang-Setup-0.1.0/0.1.1-x64.exe` 被替换为 **2.01MB 夹具**（20:17–20:19）；**真候选 Inno 85.56MB/`788f5538…` 本地缺失**（Man大文件/备份均未找到）；`SHA256SUMS` 仍为旧（19:32）；full/portable 仍一致（commit 0c7224aa）；`Man大文件\构建产物\Man语言开发\dist-out` 副本也污染。
 - **根因**：旧 `inno-upgrade-smoke.ps1` 移动真实 stage、写真实 `dist/out`；修复 475 `81cdbc9a` 已改 TEMP 布局 + 恢复 `dist/stage`（448/0，commit 0c7224aa；verify `-Strict` OK），但**真 Inno 未恢复、夹具仍在**；修复 476 WIP。
 - **处置**：**本地 F-03 pre-audit 立即失效，不得作 F-01/F-03 关闭依据；F-01 保持 `FIXED_AWAITING_REVIEW`/OPEN**。已通知修复 AI：① 从已恢复 stage 重建真 Inno（核对 85.56MB/`788f5538…`；若不可复现则重记 hash/SHA/provenance 并重跑 Strict/安装 smoke）；② 清理 `dist/out` + Man大文件副本夹具；③ smoke 永不写真实 dist/out（475 已改，加守卫/断言）；④ 记录事件；⑤ verify 复审。候选 C 以**重发一致 CI/dev-latest 集**为准；本地恢复仍需做以清账。
-- **verify** 有 7 文件待门后提交（污染 MD/stage recheck/readiness p12/P5 §12/事实索引/preaudit §3.2/readiness script）；**independent task-18 P5** 只读复核中。
+- **verify** 有 7 文件待门后提交（污染 MD/stage recheck/readiness p12/P5 §12/事实索引/preaudit §3.2/readiness script）；**independent task-18 P5** 文件就绪、等锁提交（独立核对：run 51055034344 success/12 步/audit notice；artifact 匿名 401；dist/out Strict FINDINGS(1)、stage OK；dev-latest 20:38 仍无 provenance/portable 旧）。
+- **Lead 决策**：**IR-05/IR-15 = FIXED_AWAITING_REVIEW**（接受 run 3 绿/check-run notice/skip 对账/源码审计/API；artifact 401 限制记录；最终关闭待 C 绑定+日志归档/限制接受+independent 签核；GAP-25 整体不关）；**IR-20 本地 pre-audit 标废**（不得作 F-01/F-03 依据；修复重建/清理/守卫=卫生与证据修复；最终以候选 C 一致 CI 集为准）；F-01 保持 OPEN；F-05/候选 C 条件不变；L2、P0 不 waiver。
 
 ## ▶ 用户恢复（2026-12-22 18:50；重启后）
 
