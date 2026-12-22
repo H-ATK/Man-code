@@ -34,3 +34,11 @@
 - 三平台分层（PC/桌面、嵌入式、服务器）共用语言核心；平台差异走 target/BSP/驱动/SDK/`compat/`，不在 core 加平台特判。
 - 服务器完整栈 GAP-27 1.x，不进 Gate-L/1.0/BOMB must；嵌入式 post-Gate-E；PC Gate-S；D94/D95 按 D93 1.0 兼容批次；8/16 仍非目标。
 - 详见 `设计文档/19 §4.19 D96`、`17 §5.4`、`22 GAP-27`、`24 §5.5`。
+
+## D97 增补（2026-12-22 用户批准：五模式/目标能力/库使用矩阵与负例测试）
+
+- **D97 不是 compat 层**；模式隔离规则见 19 §4.20、24 §5.6、编辑器 26.10/26.7.3。`compat/` 是可选兼容层源码隔离区，不得成为绕过模式/目标/库限制的通道。
+- 每个 compat 项必须在 README/清单声明：`supported_modes`、`supported_targets`（仅 32/64）、`requires`（目标能力/平台/BSP）、默认关闭、移除边界；**未声明的项默认不允许任何模式**。
+- 禁止：compat 项被应用/ISO/嵌入式/driver 模式越权导入；默认运行时翻译/VM 回退；把 host std/Pure App SDK/系统 UI/应用 UI 带入嵌入/驱动；8/16 位；把兼容特判塞 core。
+- 负例：compat 项缺 `supported_modes`/`targets`、模式不支持仍导入、嵌入使用 app-only compat、D94 AOT/VM 默认回退、D95 烧录不识别仍写、8/16 目标 → 必须拒绝；与 26.10 D97-N01..N24 一起验收。
+- 当前所有 compat 项均为 `planned`/README 占位；D97 完整落地前不得宣称“模式隔离已保证”。

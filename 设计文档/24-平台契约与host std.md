@@ -324,6 +324,42 @@ trait io::Write { fn write_all(&mut self, bytes: &[u8]) -> Result<(), io::Error>
 - **不做**：8/16、XT/AT/8086、Windows 内核驱动/反作弊、完整 server 栈进 1.0、平台 API 塞 core、语言方言/领域关键字、所有 DIY/板卡承诺。
 - 详见 19 §4.19、17 §5.4、22 GAP-27、GAP-16/D94/D95、Pure 设计文档与 D95 编辑器文档。
 
+### 5.6 五模式/目标能力/库使用矩阵与负例测试（D97；规划）
+
+> 决策见 19 §4.20 D97；模式/库矩阵见编辑器 26.10；**规划，不改当前平台矩阵/§5.2**，不新增模式/语法。
+
+**目标 profile 增补（D97 规划字段，与 24 §5.4/D94 对齐）**：
+
+| 字段 | 说明 |
+|---|---|
+| `platform` | `pure` / `linux` / `windows` / `baremetal` / `rtos` / `custom`；Pure 系统/Pure 应用/宿主/裸机/RTOS 区分 |
+| `modes` | 该目标允许的项目模式子集（ISO/应用/嵌入式/驱动/库；库可跨目标）；项目 mode 必须 ∈ modes |
+| `capabilities` | `has_os`/`has_threads`/`has_fs`/`has_alloc`/`has_stdio`/`has_time`；1.x 服务器可增 `network`/`tls`/`server`；Pure 可增 `pure_api`/`pure_app_sdk`；未声明=false |
+| `bsp`/`toolchain`/`board` | BSP/工具链/板卡标识；D95 使用 probe/flash 信息 |
+| `requires`（库侧） | 能力/平台/服务契约（如 `has_os`、`has_alloc`、`has_threads`、`pure_api`、`pure_app_sdk`、`pure_system_ui`、`embedded_ui`、`server_sdk`）；缺失即拒绝 |
+
+**能力门控（必须 fail-closed）**：
+
+- 应用/嵌入式/驱动/ISO/库只能使用 `requires` 满足的目标能力；目标 `has_os=false` 时 FS/网络/线程/TLS/宿主进程 API 不可用；`has_alloc=false` 时 String/Vec/malloc 不可用，除非显式注入 allocator；`has_threads=false` 时线程/阻塞 API 不可用；无 MMU 目标不提供页表/用户态隔离，仅 Cap/域/审计/板级约束；
+- `use std` 只对 `std` 允许的 target/profile；裸机/无 host 目标报 `E-PLATFORM-STD-UNAVAILABLE`（规划）；无 host libc/CRT；`#[no_alloc]` 覆盖调用图；交叉 `--run` 拒绝；
+- **Pure 专属**（内核/DriverOps/AppReg/系统 UI/App SDK）只在 `platform=pure` + 对应 mode/官方库；**Win32/COM/POSIX** 五模式均禁（兼容层另隔离）；**server host API** 1.x 只在 `network`/`tls`/`server` + 支持 modes；嵌入/驱动禁止；**无静默回退宿主/VM/模拟器**；目标/板卡未知 fail-closed；
+- 库 `kind`/`supported_modes`/`requires` 与项目 mode/目标/能力不符 → 包管理器/编译器/链接器拒绝；传递依赖同样检查；UI/驱动/应用 SDK 按 26.8；官方 UI 库特例；未声明/空 `supported_modes` 无效；8/16 拒绝；32/64 由 D94 profile/pointer_bits 校验；
+- 交叉目标/产物：不链宿主 libc/CRT、不混模式产物、无 host 符号 fallback；链接失败即失败；产物类型按模式（ISO/应用 `.pck`/嵌件固件/驱动库/库包）；D95 烧录不猜目标。
+
+**负例（目标/能力/链接子集；完整见编辑器 26.10 D97-N01..N24）**：
+
+1. 嵌入目标 `has_os=false` 使用 FS/线程/网络/TLS/host std → 编译/包校验拒绝；
+2. 嵌入目标 `has_alloc=false` 用 String/Vec/malloc 或 `#[no_alloc]` 被破坏 → 拒绝；
+3. 嵌入/交叉目标 `--run`、或静默起宿主进程 → 拒绝；
+4. 应用/ISO/Pure 专属 API 在非 `pure`/非对应 mode 目标 → 拒绝；
+5. 目标无 BSP/profile/未知板卡/模式不在 `modes` → fail-closed；
+6. 8/16 位、64 位二进制塞 32 位目标、AOT 目标不匹配 → 拒绝；
+7. 嵌入/驱动链接到 host libc/CRT/未声明 C 库或混合产物 → 链接/包校验失败；
+8. 服务器 API 在嵌入/驱动/无 network/tls 目标 → 拒绝；不得新增第六模式；
+9. C/asm/unsafe 绕过被禁子系统 → 包/链接/审计拒绝（允许模式内的显式出口除外）。
+
+**阶段/归属**：GL-08/PlatformSpec + GAP-20；GAP-16/D94 profile；GAP-22/GL-04e 包元数据；编辑器 26.10/26.7.3；D95 post-Gate-E；D97 设计/验收，**不是 Gate-L must、不新开 Gate**；未实现，不宣称当前已保证。
+
 ---
 
 ## 6. 语义细则与边界

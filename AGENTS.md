@@ -10,6 +10,8 @@
 
 > **D96（2026-12-22 用户批准：一套语言核心 + PC/嵌入式/服务器三平台分层）**：PC/桌面 = Pure+Man-App（Gate-S/P1–P5）；嵌入式 = post-Gate-E + BSP/驱动/UI + D94/D95；服务器 = 1.0 公共基础（GL-11c async/线程/TLS、GL-08 host std、C ABI/Cap/UserPtr 等）+ **完整 GAP-27 1.x**（不进 Gate-L/1.0/BOMB must）。**不新增语法/关键字/方言；不把三平台提前到 Gate-L；不改 D72/D90/ED-53/ED-55；不新开 Gate；不把服务器/嵌入式塞进 1.0 核心**；性能/安全/简洁/易用硬约束；详见 19 §4.19、17 §5.4、22 GAP-27、24 §5.5。D96 仅战略/边界，不产生代码/验收数。
 
+> **D97（2026-12-22 用户批准：五模式/目标能力/库使用矩阵 + 负例测试）**：模式隔离不靠自觉/目录；项目 mode 锁定 + 库 `kind`/`supported_modes`/`requires` + 目标 profile（`platform`/`modes`/能力）+ 编译器/包管理器/链接器/编辑器/CI 多层强制；嵌入不得误用应用/系统 UI/Pure App SDK/host std/宿主 OS API；目标能力不足/未知/8-16/模式不匹配 fail-closed；负例 D97-N01..N24；**不是新 Gate/Gate-L must、不新增第六模式/语法**；实现按 GL-08/GAP-16/GAP-20/GAP-22 + 编辑器五模式；当前未实现、不宣称已保证；详见 19 §4.20、24 §5.6、26.10/26.7.3、compat README。
+
 > 给 AI 助手的常驻提醒。**每次开工前先读完这一页。**
 >
 > **源码边界**：只写本目录 `C:\Users\20823\Desktop\Man语言开发`。  
