@@ -48,3 +48,10 @@
 - **环境来源**：GHA `windows-latest`/`ubuntu-latest` clean runners（自动、无 gh/token 时回填受限）；本机 QEMU + Linux cloud image（需下载镜像/网络，无 KVM 时序风险）；本机 Hyper-V/WSL 需管理员+重启（当前未启用）；Windows clean VM 需 Windows ISO/许可或 Hyper-V/WSL；远端 10.88.0.1 需腾讯云微信扫码。
 - **仍不可替代**：x86_64 物理真机+物理 UEFI、Cortex-M/SBC、SMP/DMA/IOMMU 真机、真实驱动/内核/Pure dogfood、NPU 真机、多机/RSS、认证；这些保持 ENV_BLOCKED/硬件后续（GAP-31/GAP-32b）。
 - **执行**：verify-release task-12 出 VM/clean-env 矩阵与可行落地；先 GHA clean runners + F-03 后脚本化安装/升级/回滚；本地 QEMU Linux 镜像/Windows ISO 需用户同意/提供；不改 CI/核心；不把 VM 写成真机。
+
+## 6. 重启后实况（2026-12-22 18:5x）
+
+- **已启用**：Hyper-V/HypervisorPlatform/VirtualMachinePlatform/WSL 功能 **Enabled**；HypervisorPresent=True；vmms/vmcompute Running；WSL 3.0.5 已装；**Ubuntu 2 已安装并 Running**（首次启动/用户名初始化待用户确认；WSL 检测到 localhost 代理未镜像，NAT 下网络可能受影响，必要时 `.wslconfig` mirrored/代理配置）。
+- **探针**：QEMU TCG Alpine PASS 58.9s（18:17）；WHPX Alpine PASS 37.9s（18:53；串口正常，非致命 MSI 注入 warning；TCG 为回退）；仅探针，不等于 clean full/真机。
+- **VM 证据口径（IR-16）**：GHA clean runner + 本地 QEMU/Hyper-V Linux VM 可作 **clean VM/VM-offline 部分证据**（标虚拟；待实跑）；**WSL 是轻量 VM，不是 clean OS**；Fedora/RHEL VM 需真镜像；Windows VM 需 ISO/许可；**真机/物理 UEFI/板卡/NPU/arm64/物理 air-gap 仍 ENV_BLOCKED**。
+- **待资源**：Linux cloud image（Debian/Ubuntu ~0.3–0.7GB；Fedora/Rocky）用户批准；Windows ISO/许可；gh/token（E-11）；F-03 后 clean VM 安装/升级/回滚/离线。

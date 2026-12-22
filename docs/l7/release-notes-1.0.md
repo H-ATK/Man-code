@@ -29,9 +29,9 @@
 
 ## 4. 平台与验收实况（2026-12-22；**不写“真机全验”**）
 
-- **Windows x86_64**：全量测试门最近通过（数值以 `manifest`/`HANDOFF` 为准）；Inno/deb/rpm 等安装器由 CI 构建（历史验收见 `docs/l7/acceptance-18.8.md`）；**干净 Windows VM 双击/UAC/升级-回滚 未验（ENV_BLOCKED）**。
-- **Linux x86_64**：GHA `linux-full` job 处于**观察期**（`continue-on-error`；首跑 preflight 缺 `qemu-system-riscv64/32` 已修，新 run 待回填）——**未连续绿前不计 GAP-25 / L-01 / 1.0 通过**；deb/rpm 在 runner 构建/验证属历史记录；**Fedora/RHEL 实机 未验**。
-- **真机 / 干净 Linux VM / 离线 / arm64 / 网络隔离 / Windows arm64**：`ENV_BLOCKED`（未验；未跑不写通过）。
+- **Windows x86_64**：全量测试门最近通过（数值以 `manifest`/`HANDOFF` 为准）；Inno/deb/rpm 等安装器由 CI 构建（历史验收见 `docs/l7/acceptance-18.8.md`）；**干净 Windows VM 双击/UAC/升级-回滚 未验（需 Windows ISO/VM；GHA clean runner 脚本化已自动化）**。
+- **Linux x86_64**：GHA `linux-full` job 处于**观察期**（`continue-on-error`；首跑 preflight 缺 `qemu-system-riscv64/32` 已修，新 run 待回填）——**未连续绿前不计 GAP-25 / L-01 / 1.0 通过**；deb/rpm 在 runner 构建/验证属历史记录；**Fedora/RHEL 实机 未验；Fedora/RHEL VM 需真镜像/待实跑**。
+- **真机 / 物理 UEFI / 板卡 / NPU / arm64 / 物理 air-gap**：`ENV_BLOCKED`；**干净 VM / GHA clean runner 可作 clean VM/VM-offline 部分证据（标虚拟；待实跑）**；WSL 非 clean OS；Fedora/RHEL VM 需镜像；Windows VM 需 ISO/许可；未跑不写通过。
 - **独立评审**：L2 只读首期已出（结论 **NOT PASSED / 1.0 NOT COMPLETE**；13 项发现，0 项关闭；`docs/l9.5/independent-review-*`）；审计级复评待候选冻结后（L2/L3 定级由用户）。
 
 ## 5. 性能（GAP-13 / GL-11d）
@@ -55,7 +55,7 @@
 - **`lanc test`**：参数化/断言宏/失败消息/shuffle/跨文件 fixture 等保持非目标（OQ-22）；`assert`/`assert_eq`/`--filter`/`--exact`/`--jobs`/`--timeout` 已做。
 - **发布线（F 组）**：F-02（升级/降级/回滚/离线/Inno 升级/P0 故障注入 smoke）、F-03（候选资产重建）、F-04（干净环境实跑回填）、F-05（provenance）、F-06（候选审计步骤）**未完成**；本文件 F-07 为发布说明修订。
 - **回滚**：**无自动化回滚脚本/演练（R-11）**，见 §9。
-- **平台**：真机/干净 VM/Fedora/RHEL/离线/arm64 仍 `ENV_BLOCKED`；Linux full 观察期未绿；干净 Windows VM 端到端未验。
+- **平台**：真机/物理 UEFI/板卡/NPU/arm64/物理 air-gap 仍 `ENV_BLOCKED`；VM/GHA clean runner 部分可承接、待实跑；Linux full 观察期未绿；干净 Windows VM 端到端未验（需 ISO/VM）。
 - **未实现范围**：D103 清单内除已落项外的全部（宏/L10、GPU/NPU、嵌入式/编辑器/Pure/服务器完整栈等按 D72 阶段后置）。
 
 ## 8. 兼容性与迁移
