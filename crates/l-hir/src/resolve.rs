@@ -4104,6 +4104,9 @@ impl Resolver<'_> {
                         return Callee::HashMap(crate::hir::HashMapBuiltin::TryReserve)
                     }
                     "hashmap_values" => return Callee::HashMap(crate::hir::HashMapBuiltin::Values),
+                    "hashmap_entries" => {
+                        return Callee::HashMap(crate::hir::HashMapBuiltin::Entries)
+                    }
                     // GAP-07 R27：用户地址句柄构造/取地址（不能直接解引用/索引）
                     "user_ptr_from" => return Callee::UserPtrFrom,
                     "user_ptr_addr" => return Callee::UserPtrAddr,

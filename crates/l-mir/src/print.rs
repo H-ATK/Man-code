@@ -398,6 +398,9 @@ fn print_rvalue(rv: &Rvalue, f: &MirFn, types: &TypeTable) -> String {
         Rvalue::HashMapValues { map, .. } => {
             format!("hashmap_values({})", print_place(map, f, types))
         }
+        Rvalue::HashMapEntries { map, .. } => {
+            format!("hashmap_entries({})", print_place(map, f, types))
+        }
         Rvalue::HashMapGetOrInsert {
             map, key, default, ..
         } => format!(

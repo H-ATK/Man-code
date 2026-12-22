@@ -872,6 +872,9 @@ fn cs_transfer_impl(
                         Rvalue::HashMapValues { .. } => {
                             msgs.push("`hashmap_values` 可能分配".to_string());
                         }
+                        Rvalue::HashMapEntries { .. } => {
+                            msgs.push("`hashmap_entries` 可能分配".to_string());
+                        }
                         // B2-R2：Entry-lite/shrink/try_reserve 都可能 malloc；CS 内禁止。
                         Rvalue::HashMapGetOrInsert { .. } => {
                             msgs.push("`hashmap_get_or_insert` 可能分配".to_string());
@@ -1954,6 +1957,7 @@ fn rvalue_ty(f: &MirFn, rv: &Rvalue, types: &TypeTable) -> Option<TyId> {
         | Rvalue::HashMapReserve { ret, .. }
         | Rvalue::HashMapKeys { ret, .. }
         | Rvalue::HashMapValues { ret, .. }
+        | Rvalue::HashMapEntries { ret, .. }
         | Rvalue::HashMapGetOrInsert { ret, .. }
         | Rvalue::HashMapShrinkToFit { ret, .. }
         | Rvalue::HashMapTryReserve { ret, .. } => Some(*ret),
@@ -2341,7 +2345,8 @@ fn collect_used_locals(rv: &Rvalue, out: &mut Vec<l_hir::LocalId>) {
         Rvalue::HashMapWithCapacity { n, .. } => collect_operand(n, out),
         Rvalue::HashMapCapacity { map, .. }
         | Rvalue::HashMapKeys { map, .. }
-        | Rvalue::HashMapValues { map, .. } => {
+        | Rvalue::HashMapValues { map, .. }
+        | Rvalue::HashMapEntries { map, .. } => {
             out.push(map.local);
         }
         Rvalue::HashMapReserve {
@@ -2555,6 +2560,7 @@ fn alloc_usage(mir: &Mir, types: &TypeTable) -> Vec<bool> {
                         | Rvalue::HashMapReserve { .. }
                         | Rvalue::HashMapKeys { .. }
                         | Rvalue::HashMapValues { .. }
+                        | Rvalue::HashMapEntries { .. }
                         | Rvalue::HashMapGetOrInsert { .. }
                         | Rvalue::HashMapShrinkToFit { .. }
                         | Rvalue::HashMapTryReserve { .. } => uses[i] = true,

@@ -840,6 +840,11 @@ pub enum Rvalue {
         map: Place,
         ret: TyId,
     },
+    /// B5-R15：`hashmap_entries(m) -> Vec<(i64, i64)>`（只读键值对快照；分配；owned Vec；顺序未定义）。
+    HashMapEntries {
+        map: Place,
+        ret: TyId,
+    },
     /// B2-R2：`hashmap_get_or_insert(m, key, default) -> i64`（Entry-lite；缺键插入；可能增长/分配）。
     HashMapGetOrInsert {
         map: Place,

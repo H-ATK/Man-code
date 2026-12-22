@@ -7765,6 +7765,10 @@ impl<'a> FnBuilder<'a> {
                             map: self.lower_place(&args[0])?,
                             ret: ty,
                         }),
+                        l_hir::HashMapBuiltin::Entries => Some(Rvalue::HashMapEntries {
+                            map: self.lower_place(&args[0])?,
+                            ret: ty,
+                        }),
                         // B2-R2（GL-11c 第三刀）：Entry-lite + shrink_to_fit + try_reserve
                         l_hir::HashMapBuiltin::GetOrInsert => Some(Rvalue::HashMapGetOrInsert {
                             map: self.lower_place(&args[0])?,

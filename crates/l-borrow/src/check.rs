@@ -1228,7 +1228,8 @@ fn check_reads_in_rvalue(
         }
         Rvalue::HashMapCapacity { map, .. }
         | Rvalue::HashMapKeys { map, .. }
-        | Rvalue::HashMapValues { map, .. } => {
+        | Rvalue::HashMapValues { map, .. }
+        | Rvalue::HashMapEntries { map, .. } => {
             if let Some(d) = check_place_read(f, map, BorrowKind::Shared, facts, state) {
                 out.push(d);
             }
@@ -1747,6 +1748,7 @@ fn collect_operands<'a>(rv: &'a Rvalue, out: &mut Vec<&'a Operand>) {
         Rvalue::HashMapCapacity { .. }
         | Rvalue::HashMapKeys { .. }
         | Rvalue::HashMapValues { .. }
+        | Rvalue::HashMapEntries { .. }
         | Rvalue::HashMapShrinkToFit { .. } => {}
         Rvalue::HashMapGetOrInsert { key, default, .. } => {
             out.push(key);
@@ -1982,6 +1984,7 @@ fn collect_refs(rv: &Rvalue, out: &mut Vec<Borrow>, f: &MirFn) {
         Rvalue::HashMapCapacity { .. }
         | Rvalue::HashMapKeys { .. }
         | Rvalue::HashMapValues { .. }
+        | Rvalue::HashMapEntries { .. }
         | Rvalue::HashMapShrinkToFit { .. } => {}
         Rvalue::HashMapGetOrInsert { key, default, .. } => {
             collect_operand_refs(key, out, f);

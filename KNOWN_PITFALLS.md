@@ -157,6 +157,15 @@
 - **回归**：`crates/lanc/tests/const_array_len.rs`（17 负例）、`crates/lanc/tests/const_len_expr.rs`（表达式正例 + 22 负例）、`l-types` 单测、`const_eval_ops.rs`/`const_eval_float_cast.rs`（共享语义）、`grammar_contract`（G-S-27..30）。
 - **证据**：`docs/l9.5/gl-11a-const-array-len-2026-12-19.md`、`docs/l9.5/gl-11a-const-len-expr-2026-12-19.md`、21 §253/§254。
 
+## P-153 GL-11c `hashmap_entries(m) -> Vec<(i64,i64)>` 键值对快照（B5-R15/2026-12-23 凌晨）：`@__man_hashmap_entries` + `Rvalue::HashMapEntries`
+
+- **背景**：R38 有 `hashmap_keys`/`hashmap_values` 快照；无键值对快照 → 无法 `for (k,v)` 遍历。本轮：`hashmap_entries(m) -> Vec<(i64,i64)>`（只读；owned Vec；顺序=探查序；**跳过空槽/墓碑**：`state==1` 才收）；配 `for (k, v) in hashmap_entries(m)` 元组解构。
+- **实现**：hir `HashMapBuiltin::Entries`；resolve `"hashmap_entries"`；l-hir check 返回 `Vec<(i64,i64)>`（`types.tuple([i64,i64])` → `vec_ty`；`hashmap_receiver(..., false)`）；mir `Rvalue::HashMapEntries{map,ret}`；lower `Entries → HashMapEntries`；emit：`uses_hashmap` 计入 + helper `@__man_hashmap_entries`（16B 元素 key@0/val@8；len==0 → `{null,0,0}`；`malloc(len*16)` 失败 panic；扫 `0..cap` 只收 `state==1`）+ Rvalue arm；l-borrow check/move_check 读 map；dce/verify（rvalue_ty/操作数/分配效果三处）/print；03 BI-30 加名。
+- **允许**：`let e: Vec<(i64,i64)> = hashmap_entries(m)`；`for (k, v) in e`；`r: &HashMap`/`mr: &mut HashMap` 局部直接传 `hashmap_entries(r)`（R9 自动解引用接收者）；`vec_len(e)`/`vec_get(e,i)` + `let (a,b)=p`；空表 0 项；墓碑跳过。
+- **坑/注意**：① `hashmap_entries(&m)` 直接传 `&m` **仍拒**（`E-TYPE-MISMATCH`「第一个参数必须是 HashMap，这里是 &HashMap」；`&m` 不是 place 解引用）——先 `let r: &HashMap = &m; hashmap_entries(r)` 或直接 `hashmap_entries(m)`；② `hashmap_remove` 返回 bool → 作语句须 `let _r = ...`（E-UNUSED-RESULT）；③ 顺序未定义（探查序）→ 测试只断言和/计数；④ `Vec<(i64,i64)>` 元素 16B 与 helper stride 一致；⑤ 测试数 1761→**1762**（1766/6/1760/1762）；B2-R30 `checks` 393→394（2 处）；03 BI-30 加 `hashmap_entries`。
+- **测试**：`checks.rs` 新 `hashmap_entries_snapshot_run`（`--run` 242 = 498%256；4 负例）；`hashmap` 5/5；borrow/method/box 65/0。
+- **仍开放**：`Entry`/`or_insert_with`、直接 `for (k,v) in m` 迭代器协议、非 i64 键值、`map.0` 字段访问。
+
 ## P-152 GAP-03 unsized 胖指针共享重借用 `&mut [T]`→`&[T]` / `&mut str`→`&str`（B5-R14/2026-12-23 凌晨）：`coerce_mut_ref_to_shared` 对 Slice/Str 产出 `Cast`（与显式 `as` 同形）
 
 - **背景**：R4 把 `&mut [T]`→`&[T]`/`&mut str`→`&str` 排除（`&*arg` 对胖指针地点 `ref _n.*` len 语义错）；`mut_slice_shared_let` 曾为负例。但显式 `ms as &[T]`/`mstr as &str` 已可用（Ref→Ref bitcast）。本轮：unsized 共享重借用改走 **Cast 节点**（= 显式 `as`），不再走 `&*`。

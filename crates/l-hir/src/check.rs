@@ -2984,6 +2984,24 @@ impl Checker<'_> {
                                 }
                                 Some(want)
                             }
+                            // B5-R15（GL-11c）：`hashmap_entries(m) -> Vec<(i64, i64)>`（键值对快照；只读；分配）。
+                            HashMapBuiltin::Entries => {
+                                let pair = self.types.tuple(vec![i64_ty, i64_ty]);
+                                let want = self.types.vec_ty(pair);
+                                if args.len() != 1 {
+                                    self.diags.push(Diagnostic::error(
+                                        codes::WRONG_ARITY,
+                                        expr.span,
+                                        "`hashmap_entries` 需要 1 个参数：`hashmap_entries(m)`",
+                                    ));
+                                    return Some(want);
+                                }
+                                self.hashmap_receiver(args, "hashmap_entries", false);
+                                if let Some(exp) = expected {
+                                    self.expect(want, exp, expr.span, "`hashmap_entries` 的结果");
+                                }
+                                Some(want)
+                            }
                             // B2-R2（GL-11c 第三刀）：Entry-lite + shrink_to_fit + try_reserve
                             HashMapBuiltin::GetOrInsert => {
                                 if args.len() != 3 {

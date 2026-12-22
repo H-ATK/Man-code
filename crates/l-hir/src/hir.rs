@@ -676,6 +676,9 @@ pub enum HashMapBuiltin {
     Keys,
     /// R38：`hashmap_values(m) -> Vec<i64>`（值快照；只读；分配；owned Vec）
     Values,
+    /// B5-R15（GL-11c）：`hashmap_entries(m) -> Vec<(i64, i64)>`（键值对快照；顺序未定义；只读；分配；owned Vec；
+    /// 可配 `for (k, v) in hashmap_entries(m)` 迭代；只含 state==1 的活项，跳过空槽与墓碑）
+    Entries,
     /// B2-R2（GL-11c 第三刀）：`hashmap_get_or_insert(m, key, default) -> i64`
     /// （Entry-lite：键存在→返回旧值、不覆盖；缺键→插入 default 并返回 default；`let mut`；可能分配）
     GetOrInsert,

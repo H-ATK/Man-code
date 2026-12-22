@@ -996,7 +996,8 @@ fn check_rvalue(
         Rvalue::HashMapWithCapacity { n, .. } => check_operand(n, dropped, f, span, report, types),
         Rvalue::HashMapCapacity { map, .. }
         | Rvalue::HashMapKeys { map, .. }
-        | Rvalue::HashMapValues { map, .. } => check_place(map, dropped, f, span, report, types),
+        | Rvalue::HashMapValues { map, .. }
+        | Rvalue::HashMapEntries { map, .. } => check_place(map, dropped, f, span, report, types),
         Rvalue::HashMapReserve {
             map, additional, ..
         } => {

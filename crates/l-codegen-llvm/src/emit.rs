@@ -4308,6 +4308,7 @@ fn uses_hashmap(mir: &Mir) -> bool {
                             | l_mir::Rvalue::HashMapReserve { .. }
                             | l_mir::Rvalue::HashMapKeys { .. }
                             | l_mir::Rvalue::HashMapValues { .. }
+                            | l_mir::Rvalue::HashMapEntries { .. }
                             | l_mir::Rvalue::HashMapGetOrInsert { .. }
                             | l_mir::Rvalue::HashMapShrinkToFit { .. }
                             | l_mir::Rvalue::HashMapTryReserve { .. },
@@ -4320,6 +4321,67 @@ fn uses_hashmap(mir: &Mir) -> bool {
 }
 
 fn emit_hashmap_helpers(out: &mut String) {
+    // B5-R15：`hashmap_entries(map) -> Vec<(i64,i64)>`（`{ptr,len,cap=len}`；len==0 不分配；顺序未定义；
+    // 只收 state==1 活项（空槽 0/墓碑 2 跳过）；元素 16B：key@0、val@8——与 `Vec<(i64,i64)>` 布局一致）。
+    out.push_str(
+        r#"
+; entries(map) -> Vec<(i64,i64)> {ptr, len, cap=len}；len==0 不分配；顺序未定义（探查序）
+define internal { ptr, i64, i64 } @__man_hashmap_entries(ptr %map) {
+entry:
+  %lenp = getelementptr i8, ptr %map, i64 8
+  %len = load i64, ptr %lenp
+  %zero = icmp eq i64 %len, 0
+  br i1 %zero, label %empty, label %alloc
+empty:
+  ret { ptr, i64, i64 } { ptr null, i64 0, i64 0 }
+alloc:
+  %bytes = mul i64 %len, 16
+  %buf = call ptr @malloc(i64 %bytes)
+  %isnull = icmp eq ptr %buf, null
+  br i1 %isnull, label %fail, label %scan
+scan:
+  %tab = load ptr, ptr %map
+  %capp = getelementptr i8, ptr %map, i64 16
+  %cap = load i64, ptr %capp
+  br label %loop
+loop:
+  %i = phi i64 [ 0, %scan ], [ %i1, %next ]
+  %j = phi i64 [ 0, %scan ], [ %j1, %next ]
+  %ic = icmp ult i64 %i, %cap
+  br i1 %ic, label %body, label %done
+body:
+  %off = mul i64 %i, 24
+  %p = getelementptr i8, ptr %tab, i64 %off
+  %stp = getelementptr i8, ptr %p, i64 16
+  %st = load i64, ptr %stp
+  %used = icmp eq i64 %st, 1
+  br i1 %used, label %store, label %next
+store:
+  %k = load i64, ptr %p
+  %vp = getelementptr i8, ptr %p, i64 8
+  %v = load i64, ptr %vp
+  %joff = mul i64 %j, 16
+  %dst = getelementptr i8, ptr %buf, i64 %joff
+  store i64 %k, ptr %dst
+  %dstv = getelementptr i8, ptr %dst, i64 8
+  store i64 %v, ptr %dstv
+  %jnext = add i64 %j, 1
+  br label %next
+next:
+  %j1 = phi i64 [ %j, %body ], [ %jnext, %store ]
+  %i1 = add i64 %i, 1
+  br label %loop
+done:
+  %r0 = insertvalue { ptr, i64, i64 } { ptr null, i64 0, i64 0 }, ptr %buf, 0
+  %r1 = insertvalue { ptr, i64, i64 } %r0, i64 %len, 1
+  %r2 = insertvalue { ptr, i64, i64 } %r1, i64 %len, 2
+  ret { ptr, i64, i64 } %r2
+fail:
+  call void @l.panic() noreturn
+  unreachable
+}
+"#,
+    );
     out.push_str(
         r#"
 ; ---- GL-11c R36：HashMap<i64, i64> 第一刀（开放寻址；表项 24B：key@0 value@8 state@16）----
@@ -7241,6 +7303,14 @@ fn emit_rvalue(ctx: &mut FnCtx, rv: &Rvalue) -> (String, String) {
             let t = ctx.tmp();
             ctx.out.push_str(&format!(
                 "  {t} = call {{ ptr, i64, i64 }} @__man_hashmap_snapshot(ptr {m}, i1 true)\n"
+            ));
+            (t, "{ ptr, i64, i64 }".to_string())
+        }
+        Rvalue::HashMapEntries { map, .. } => {
+            let m = ctx.place_addr(map);
+            let t = ctx.tmp();
+            ctx.out.push_str(&format!(
+                "  {t} = call {{ ptr, i64, i64 }} @__man_hashmap_entries(ptr {m})\n"
             ));
             (t, "{ ptr, i64, i64 }".to_string())
         }
