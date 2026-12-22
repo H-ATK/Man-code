@@ -362,9 +362,16 @@ jobs:
           echo "---- tail ----"
           tail -n 80 linux-full-test.log || true
           echo "---- failures ----"
-          grep -E 'FAILED|panicked at|^failures:|^error(\[|:)' linux-full-test.log | head -n 60 || true
+          grep -E 'FAILED|panicked at|^failures:|^error(\[|:)|^ *--> |^error\[E[0-9]+\]' linux-full-test.log | head -n 80 || true
           echo "---- skip audit (grep -c 跳过) ----"
           grep -c '跳过' linux-full-test.log || true
+          # 首跑（run 51027014642）失败但日志 API 需 token → 把关键失败行发成 ::error:: 注解（check-run 注解
+          # 可匿名读；每行截 280 字符；最多 40 行），便于主线/评审在无 GH token 下定位；完整日志在 artifact。
+          if [ "$code" -ne 0 ]; then
+            grep -E '^error(\[|:)|error\[E[0-9]+\]|panicked at|^test .* FAILED|^failures:|^ *--> ' linux-full-test.log | head -n 40 | while IFS= read -r line; do
+              echo "::error::${line:0:280}"
+            done || true
+          fi
           exit $code
 
       # 与 Windows gate 对齐的最小附加步骤：ignored 的 QEMU 全局地址测试（串行）+ H1 结构 fuzz 120（串行）。
