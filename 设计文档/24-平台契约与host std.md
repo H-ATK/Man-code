@@ -316,12 +316,12 @@ trait io::Write { fn write_all(&mut self, bytes: &[u8]) -> Result<(), io::Error>
 |---|---|---|
 | **PC/桌面** | Pure 内核/驱动宿主/FS/合成器/系统 UI/AppReg/进程/用户/桌面；Man-App/应用 UI；Windows 旧应用 W0/W1 桥接（非 TCB/可选）；GPU/W2 后置 | Gate-S/P1–P5；不新增语言特性；不替代 Windows 内核/反作弊 |
 | **嵌入式** | Man System/no_std + BSP/板卡 profile/驱动/嵌入式 UI/probe/烧录/真机；D94 目标/AOT + D95 烧录 | post-Gate-E 非阻塞；仅 32/64；8/16 非目标；不承诺所有板卡/无线 |
-| **服务器** | 1.0 公共基础（GL-11c async/event loop/threads/TLS、GL-08 host std/allocator、C ABI/FFI、Cap/UserPtr/syscall/页表、诊断/测试）；完整 server 系统软件（GAP-27 1.x：网络/FS/存储/TLS/HTTP/DB C ABI/可观测/服务监管/部署回滚；Pure 服务器 profile） | **1.0 基础；完整栈 1.x，不进 Gate-L/1.0 核心/BOMB must**；不新增领域关键字；server API 走 std/SDK/C ABI |
+| **服务器** | 1.0 公共基础（GL-11c async/event loop/threads/TLS、GL-08 host std/allocator、C ABI/FFI、Cap/UserPtr/syscall/页表、诊断/测试）；完整 server 系统软件（GAP-27：网络/FS/存储/TLS/HTTP/DB C ABI/可观测/服务监管/部署回滚；Pure 服务器 profile） | **1.0 基础；完整栈按 D102 纳入 1.0（不进 Gate-L；BOMB 既有清单不变）**；不新增领域关键字；server API 走 std/SDK/C ABI |
 
 - **公共核心**：一套 Man System（Gate-L）+ C ABI/FFI + Cap/域/UserPtr + 并发/异步/线程/TLS + host std/allocator + 诊断/工具链 + 目标 profile/AOT；不在 core 写平台特判。
 - **四要求**：无 GC/隐藏分配/运行时；安全默认/不静默错值；语言核心/27 关键字不膨胀；平台 API 放独立 SDK/驱动/BSP/`compat/`；不承诺“一份代码/一个二进制通吃所有平台”。
-- **顺序**：Gate-L → Gate-E → Gate-S；嵌入式 post-Gate-E；服务器完整栈 1.x；D94/D95 按 D93 1.0 兼容批次；不改 D72/D90/ED-53/ED-55；不新开 Gate。
-- **不做**：8/16、XT/AT/8086、Windows 内核驱动/反作弊、完整 server 栈进 1.0、平台 API 塞 core、语言方言/领域关键字、所有 DIY/板卡承诺。
+- **顺序**：Gate-L → Gate-E → Gate-S；嵌入式 post-Gate-E；服务器完整栈按 D102 纳入 1.0；D94/D95 按 D93 1.0 兼容批次；不改 D72/D90/ED-53/ED-55；不新开 Gate。
+- **不做**：8/16、XT/AT/8086、Windows 内核驱动/反作弊、平台 API 塞 core、语言方言/领域关键字、所有 DIY/板卡承诺；完整 server 栈按 D102 纳入 1.0。
 - 详见 19 §4.19、17 §5.4、22 GAP-27、GAP-16/D94/D95、Pure 设计文档与 D95 编辑器文档。
 
 ### 5.6 五模式/目标能力/库使用矩阵与负例测试（D97；规划）
@@ -334,7 +334,7 @@ trait io::Write { fn write_all(&mut self, bytes: &[u8]) -> Result<(), io::Error>
 |---|---|
 | `platform` | `pure` / `linux` / `windows` / `baremetal` / `rtos` / `custom`；Pure 系统/Pure 应用/宿主/裸机/RTOS 区分 |
 | `modes` | 该目标允许的项目模式子集（ISO/应用/嵌入式/驱动/库；库可跨目标）；项目 mode 必须 ∈ modes |
-| `capabilities` | `has_os`/`has_threads`/`has_fs`/`has_alloc`/`has_stdio`/`has_time`；1.x 服务器可增 `network`/`tls`/`server`；Pure 可增 `pure_api`/`pure_app_sdk`；未声明=false |
+| `capabilities` | `has_os`/`has_threads`/`has_fs`/`has_alloc`/`has_stdio`/`has_time`；D102 服务器可增 `network`/`tls`/`server`；Pure 可增 `pure_api`/`pure_app_sdk`；未声明=false |
 | `bsp`/`toolchain`/`board` | BSP/工具链/板卡标识；D95 使用 probe/flash 信息 |
 | `requires`（库侧） | 能力/平台/服务契约（如 `has_os`、`has_alloc`、`has_threads`、`pure_api`、`pure_app_sdk`、`pure_system_ui`、`embedded_ui`、`server_sdk`）；缺失即拒绝 |
 
@@ -501,7 +501,7 @@ cargo test -p lanc --test checks -- no_alloc            # #[no_alloc] 调用图
 | **GAP-17** OOM/分配边界 | 要求失败可见（abort/`Result`）、`try_alloc`、freestanding 分配器注入、null 负例 | CRT 直映射；`String::from` 静默空串；`push_str` 不查 null；无 `try_*` | OOM 语义三选一写死 + codegen 检查 + freestanding 禁止/注入 + 注入测试 | 11/12/13 |
 | **GAP-20** 平台契约/host std | **本章即其规范正文**（17 章 **GL-08**；GL-09 的“生命周期/分配”地基项）：host std 最小 API + allocator/freestanding + `PlatformSpec` + 分层/`#[no_alloc]` 闭环 + 五项验收 | 全部 ⬜（无 std/allocator/`PlatformSpec`；OOM 另见 GAP-17） | 22 章 GAP-20 的 6 条关闭条件 | 13/14/24 |
 | **GAP-23** 地址空间/syscall/`UserPtr` | 本章 §4.8-c 定义 `Cap`/`UserPtr` 安全边界（`UserPtr` 不可直接解引用、必须“校验+拷贝”）；GL-09“能力/地址空间”地基项；独立页表/CR3/syscall ABI 形状归 10/12 章 | 仅契约，`UserPtr` 类型与 syscall ABI 均未实现 | 22 章 GAP-23 关闭条件（三章联动） | 10/12/24 |
-| **GAP-27** 服务器系统软件扩展（1.x） | 本章当前 1.0 定义 host std 最小集 + **GL-11c 系统服务 std（线程/TLS/async/事件循环）**；**服务器网络/FS/TLS/HTTP/可观测/部署**属 1.x 生态，登记 GAP-27 | 网络/FS/TLS/可观测/部署 ⬜（非当前 1.0）；GL-11c 基础 ⬜（当前 1.0） | 22 章 GAP-27 的关闭条件；GL-11c/GAP-30；不改语言核心 | 24/14/17 |
+| **GAP-27** 服务器系统软件扩展（D102 纳入 1.0） | 本章当前 1.0 定义 host std 最小集 + **GL-11c 系统服务 std（线程/TLS/async/事件循环）**；**服务器网络/FS/TLS/HTTP/可观测/部署**按 D102 纳入 1.0，登记 GAP-27 | 网络/FS/TLS/可观测/部署 ⬜（D102 纳入 1.0）；GL-11c 基础 ⬜（当前 1.0） | 22 章 GAP-27 的关闭条件；GL-11c/GAP-30；不改语言核心 | 24/14/17 |
 | GAP-01/02/18（已关闭）及 GAP-03/07/12/16（相邻） | handler 发散（已关闭）；借用（已关闭）；线程语义（23 章）；`Cap`/`UserPtr` 隔离；安装/full 包；target 白名单；启动/ISR（已关闭） | 分别见 §4.4-d、§7.1、§4.8、§7.1、§3.3、§4.4-a | 见 22 章各条 | 见 22 章 |
 
 ### 9.2 为什么"现在写不了编辑器"
@@ -516,18 +516,18 @@ cargo test -p lanc --test checks -- no_alloc            # #[no_alloc] 调用图
 
 **结论**：本章定义的 host std 最小集**一条都未实现**；`String`/`Vec` 只是编译器内建子集且 OOM 不满足"安全默认"。按 **D72**，编辑器代码本身也要等 Gate-L；**"现在写不了编辑器"是能力事实，不是排期问题**。现在真实可用的只有：`print`/`format`/`format_into`/`kprint`（✅ 编译期内建）、`String`/`Vec` 子集与 `malloc/free` 直映射（🟡，GAP-17）、`extern "C"` 最小 ABI（🟡，GAP-10）、`--freestanding` 启动（✅ x86_64）、`#[no_alloc]` 调用图（✅ 限内建）、工具链 `lanc fmt/lsp/dap/doc/pkg`（✅，工具侧）。
 
-### 9.3 服务器系统软件扩展（1.x 生态，非当前系统核心；GAP-27）
+### 9.3 服务器系统软件扩展（D102 纳入 1.0；非 Gate-L；GAP-27）
 
-> 服务器 **系统软件**（init/服务管理、设备服务、网络数据面、存储/安全服务、嵌入式服务器）是 1.x 的扩展方向；**不是当前 1.0 采用承诺，不新增服务器专用关键字/语法，不改语言核心**。**async/事件循环库、线程/TLS 基础已按 D88 进当前 1.0 GL-11c（GAP-30）**；本节的服务器网络/FS/TLS/可观测/部署仍属 1.x GAP-27，不重复计算。
+> 服务器 **系统软件**（init/服务管理、设备服务、网络数据面、存储/安全服务、嵌入式服务器）按 D102 纳入 1.0 完整交付；**不是 Gate-L 核心，不新增服务器专用关键字/语法，不改语言核心**。**async/事件循环库、线程/TLS 基础已按 D88 进当前 1.0 GL-11c（GAP-30）**；本节的服务器网络/FS/TLS/可观测/部署按 D102 纳入 1.0（GAP-27），不重复计算。
 
 | 需要补的层 | 内容 | 归属 |
 |---|---|---|
-| host 网络最小 API | TCP/UDP socket、listen/connect/accept、非阻塞/超时/取消/背压；与事件循环库对接 | GAP-27（1.x） |
+| host 网络最小 API | TCP/UDP socket、listen/connect/accept、非阻塞/超时/取消/背压；与事件循环库对接 | GAP-27（D102 纳入 1.0） |
 | 异步/事件循环 | 作为 **Man 库**实现，不新增 async 关键字；库方案不可行再按 D74 评估 edition 语法；**当前 1.0 GL-11c（GAP-30）** | GL-11c / GAP-30（当前 1.0） |
-| FS/存储 | 最小 FS/存储 API；服务器服务/日志/持久化 | GAP-27（1.x） |
-| TLS/HTTP/DB | 先用 C ABI 绑定 + Man 包装，后续可 Man 化 | GAP-27（1.x） |
-| 可观测性 | 日志/指标/追踪 hook、崩溃转储/多帧栈（与 GAP-24 联动） | GAP-27（1.x） |
-| 服务监管/部署 | 打包/部署/升级/回滚（与 GL-10 稳定性门联动） | GAP-27（1.x） |
+| FS/存储 | 最小 FS/存储 API；服务器服务/日志/持久化 | GAP-27（D102 纳入 1.0） |
+| TLS/HTTP/DB | 先用 C ABI 绑定 + Man 包装，后续可 Man 化 | GAP-27（D102 纳入 1.0） |
+| 可观测性 | 日志/指标/追踪 hook、崩溃转储/多帧栈（与 GAP-24 联动） | GAP-27（D102 纳入 1.0） |
+| 服务监管/部署 | 打包/部署/升级/回滚（与 GL-10 稳定性门联动） | GAP-27（D102 纳入 1.0） |
 
 **非目标**：通用 Web/后端业务、控制面/API、云原生平台/Serverless、大数据平台——不是 Man 的生态优势，不作为方向。
 
