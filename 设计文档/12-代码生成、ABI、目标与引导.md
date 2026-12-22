@@ -1018,7 +1018,7 @@ cargo test -p l-codegen-llvm
 | `E-ABI-*` | 没有 | `E-ABI-NO-ENTRY`（要镜像但无 `#[entry]`）、`E-ABI-PANIC-NO-RETURN`（handler 不是 `!`）、`E-ABI-EXTERN-NO-DECL` |
 | `E-TARGET-*` | 没有 | `E-TARGET-UNKNOWN`（triple 不在白名单）、`E-TARGET-NO-DATALAYOUT`、`E-TARGET-NO-BACKEND` |
 | `E-LINK-*` | 没有 | `E-LINK-UNDEFINED`（链接器报 `undefined symbol`）、`E-LINK-SCRIPT-ASSERT`（链接期 ASSERT 失败） |
-| `E-ASM-CLOBBER` | 没有（`clobber` 曾静默丢弃，P0-12 后改为显式 `E-UNSUPPORTED`） | `~{memory}` 已实现（第 146 轮默认带）；其它 clobber 仍显式 `E-UNSUPPORTED`（专用码可选，1.x） |
+| `E-ASM-CLOBBER` | 没有（`clobber` 曾静默丢弃，P0-12 后改为显式 `E-UNSUPPORTED`） | `~{memory}` 已实现（第 146 轮默认带）；其它 clobber 仍显式 `E-UNSUPPORTED`（专用码可选，1.0 内（D103）） |
 
 **契约要求**：新增任何后端码必须 ① 加进 `codes::ALL`；② 本章加行；③ 15 章的"诊断码 ↔ 文档双向一致"测试会检查。**同一个码只能在一个地方定义**。
 
@@ -1347,7 +1347,7 @@ scripts\check.cmd                       # 质量门（fmt/clippy/test）
 | 11 | `--check` 与全量编译退出码对照 | L7 | 一组"只剩 codegen 会失败"的用例集 |
 | 12 | DWARF 行表 + `-g` | L7/L8 | ✅ 行表已通（DI\*，`llvm-dwarfdump` 可看）；⬜ 变量/参数位置表（属调试完备性，GAP-24） |
 | 13 | LLVM-C 迁移 | v0.5 | text 后端保留为 `--emit-ir`，object 由 LLVM-C 出 |
-| 14 | LTO / PGO | 1.x | 有 profile 与跨模块内联的度量 |
+| 14 | LTO / PGO | 1.0 内（D103）| 有 profile 与跨模块内联的度量 |
 
 ### 12.8.4 P0/P1 台账（可直接开工）
 

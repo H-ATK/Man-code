@@ -24,7 +24,7 @@
 | ✅ | 有测试或 IR/指令证据，且与实现一致 |
 | 🟡 | 部分实现，或规则已写但只有间接证据；缺口编号附在单元格里 |
 | ⬜ | 未实现（规范可先写死，但**不得**当作能力对外承诺） |
-| **目标（L9.5/1.x）** | 规范先写死的目标形态；实现未做，必须能追到 22 章 GAP 编号 |
+| **目标（L9.5/1.0 内（D103））** | 规范先写死的目标形态；实现未做，必须能追到 22 章 GAP 编号 |
 
 **规则 ID**：`CONC-*` 不变量、`CTX-*` 执行上下文、`HB-*` happens-before、`RACE-*` 数据竞争、`ATO-*` 原子/内存序、`SS-*` Send/Sync、`ISR-*` 中断、`SYN-*` 同步原语、`BOOT-*` 启动、`BAR-*` 屏障。**失败类别**沿用 01 章 §6：报错 / 有定义 / 错值 / UB；**错值一律禁止**（INV-09）。
 
@@ -94,8 +94,8 @@
 
 | 上下文 | 进入方式 | 可被谁抢占 | v1 现状 |
 |---|---|---|---|
-| **主上下文（main）** | `#[entry]`/`main` 进入；单核只有一个 | ISR、线程调度（1.x） | ✅ 有入口；无"上下文"类型概念 |
-| **线程（1.x）** | `thread::spawn`（暂定，`std` 层，1.x） | 调度器 | ⬜ 无线程 API |
+| **主上下文（main）** | `#[entry]`/`main` 进入；单核只有一个 | ISR、线程调度（1.0 内（D103）） | ✅ 有入口；无"上下文"类型概念 |
+| **线程（1.0 内（D103））** | `thread::spawn`（暂定，`std` 层，1.0 内（D103）） | 调度器 | ⬜ 无线程 API |
 | **ISR** | `#[interrupt(N)]` 生成的 `<name>_isr` 桩调用 handler | 更高优先级 ISR（若未屏蔽） | 🟡 桩已实现；**无任何语义检查**（10 §3.9） |
 | **启动上下文（BSP boot）** | `_start` 桩 → `#[entry]`，早于主循环 | 中断（首次 `enable()` 后） | ✅ 桩/入口已有；启动状态契约见 12 §12.3.5.1 / 24 章（GAP-18 已关闭） |
 | **AP 上下文（SMP，目标）** | BSP 发 INIT-SIPI → AP 入口 | 本核 ISR/调度 | ⬜ 未实现（无 AP 启动） |
@@ -168,7 +168,7 @@
 
 ### 4.4 `Send`/`Sync` 规则（目标形态，v1 未做）
 
-> **状态（2026-12-14 第 150 轮）**：类型级自动推导**已落地**——`l-types` 的 `TyData::is_send`/`is_sync` 按 SS-1..SS-8 推导（矩阵测试 `crates/l-types/tests/send_sync.rs` + 类型矩阵 `matrix.rs`）；**强制点**：不可变 `static` 的类型必须 `Sync`（否则 `E-STATIC-NOT-SYNC`，`l-hir/src/resolve.rs`；`static mut` 不强制，访问本就要 `unsafe` + 理由并由 ISR-7 检查，与 Rust 一致）。**未做**：`thread::spawn`/`join`、跨上下文 API 的 `Send` 约束、`Shared`/`SpinLock`/`Mutex`/`Once`（SYN-3..6）、`Cell`/`RefCell`；**`CriticalSection` 令牌已落（第 150 轮：非 Copy/非 Send/非 Sync + RAII 恢复先前 IF）**；跨上下文共享仍只能 `unsafe` + 理由。名称与自动推导规则按 OQ-23-01；**线程/TLS/共享/锁进当前 1.0（GL-11c/GL-04c，D88）**，不再等 1.x。
+> **状态（2026-12-14 第 150 轮）**：类型级自动推导**已落地**——`l-types` 的 `TyData::is_send`/`is_sync` 按 SS-1..SS-8 推导（矩阵测试 `crates/l-types/tests/send_sync.rs` + 类型矩阵 `matrix.rs`）；**强制点**：不可变 `static` 的类型必须 `Sync`（否则 `E-STATIC-NOT-SYNC`，`l-hir/src/resolve.rs`；`static mut` 不强制，访问本就要 `unsafe` + 理由并由 ISR-7 检查，与 Rust 一致）。**未做**：`thread::spawn`/`join`、跨上下文 API 的 `Send` 约束、`Shared`/`SpinLock`/`Mutex`/`Once`（SYN-3..6）、`Cell`/`RefCell`；**`CriticalSection` 令牌已落（第 150 轮：非 Copy/非 Send/非 Sync + RAII 恢复先前 IF）**；跨上下文共享仍只能 `unsafe` + 理由。名称与自动推导规则按 OQ-23-01；**线程/TLS/共享/锁进当前 1.0（GL-11c/GL-04c，D88）**，不再等 1.0 内（D103）。
 
 | 编号 | 规则（目标） | 说明 |
 |---|---|---|
@@ -179,7 +179,7 @@
 | **SS-5** | `Cap<T>`/`Cap<Mmio<T>>`：**默认既非 `Send` 也非 `Sync`**——能力绑定授权上下文；跨上下文转移只能走显式能力转移 API（`Endpoint`，**当前 1.0 GL-11g/GL-04d**；撤销/在途 DMA 见 GAP-07） | 撤销/在途 DMA 见 GAP-07 |
 | **SS-6** | `Mmio<T>`：`Send`（可转移所有权），**非 `Sync`**；`&Mmio<T>` 只在同上下文内共享，跨上下文访问寄存器由设备契约（`unsafe`）规定 | GAP-07/18 |
 | **SS-7** | `AtomicU32`/`AtomicU64`：`Send + Sync`；`Cell<T>`/`RefCell<T>`：`T: Send` 时 `Send`、**非 `Sync`**（13 R-13.3.4-i）；`Volatile<T>` 非 `Sync` | 原子是安全共享的唯一安全基元 |
-| **SS-8** | 无捕获函数指针：`Send + Sync`；闭包/`dyn Trait`：默认不自动，需 `+ Send`/`+ Sync` 约束语法（1.x 目标，尚无） | — |
+| **SS-8** | 无捕获函数指针：`Send + Sync`；闭包/`dyn Trait`：默认不自动，需 `+ Send`/`+ Sync` 约束语法（1.0 内目标（D103），尚无） | — |
 | **SS-9** | 负例（目标要拒绝）：`static mut` 跨上下文共享、`&mut` 跨上下文、裸指针跨线程、`Cap` 共享、`RefCell` 跨线程 | 🟡 不可变 `static` 非 `Sync` → `E-STATIC-NOT-SYNC` ✅（第 147 轮）；ISR 碰非原子 `static mut` → `E-ISR-STATIC-MUT` ✅（第 143 轮）；线程/`&mut` 跨上下文/`RefCell` 无 API，未实现 |
 
 ### 4.5 中断/ISR 契约
@@ -196,7 +196,7 @@
 | **ISR-8** | 嵌套中断允许，但（a）共享状态操作必须单原子或持令牌；（b）**MUST NOT** 获取"低优先级已持有且未被本优先级屏蔽"的锁（死锁）；目标 `CriticalSection` 携带屏蔽优先级 | 有定义（死锁）/报错 | 🟡 第 148 轮：**嵌套软件中断**（`int 0x81` 在 `int 0x80` 的 ISR 内）QEMU 验证外层 GP 局部与 `f64`/XMM 现场原样可用（`isr_async.rs`，串口 `BLIOD`）；(a) 的共享状态仍靠 ISR-7/ISR-9；**第 151 轮 ISR-8 静态检查**：ISR 调用图（直接/经 helper）内创建 `CriticalSection` 令牌（`critical_section_enter()` 或等价 `pushfq; pop; cli`）→ `E-ISR-CS`；**第 154 轮**：ISR 调用图内间接调用 → `E-ISR-INDIRECT`（无法证明不建令牌/不加锁）；优先级屏蔽/锁序/死锁检查仍 ⬜ |
 | **ISR-9** | `#[interrupt(N)]` 目前**只是 codegen 桩**（ABI 见 12 §12.3.5-c，保存集见 12 §12.3.5.1），**无语义检查**；函数体仍受域/`unsafe` 规则。每个 ISR 修改的静态状态必须在 `#[unsafe(reason)]` 写明"谁保证不并发访问"（单核关中断/优先级/原子） | 报错（目标/工具级） | ✅ 第 148 轮：ISR 调用图（含经 helper）碰**任何可变静态状态**（`static mut` + `AtomicU32/U64`）而 handler 没有 `#[unsafe(reason = "...")]` → `E-ISR-REASON`；只读 `static`、不碰静态状态的 ISR 不要求；理由可被 `lanc audit unsafe` 列出。ISR-1/2/3/6/7 已由 `l-mir` verify 检查（第 142–143 轮） |
 
-### 4.6 同步原语目标形态（L9.5/1.x；SYN-2/SYN-3 已落（第 156 轮补临界区效果检查），其余 ⬜）
+### 4.6 同步原语目标形态（L9.5/1.0 内（D103）；SYN-2/SYN-3 已落（第 156 轮补临界区效果检查），其余 ⬜）
 
 | 编号 | 原语（暂定名） | 语义（目标） | 禁止 |
 |---|---|---|---|
@@ -259,10 +259,10 @@
 | `Mmio<T>` | ✅ | ⛔ | SS-6；✅ 第 147 轮 |
 | `Volatile<T>` | 随 `T` | ⛔ | SS-7；✅ 第 147 轮 |
 | `AtomicU32` / `AtomicU64` | ✅ | ✅ | SS-7；✅ 第 147 轮（`Send+Sync`） |
-| `Cell<T>` / `RefCell<T>` | `T: Send` | ⛔ | SS-7；类型未实现（1.x） |
+| `Cell<T>` / `RefCell<T>` | `T: Send` | ⛔ | SS-7；类型未实现（1.0 内（D103）） |
 | `String` / `Vec<T>` | `String` ✅；`Vec<T>` 随 `T` | `String` ✅；`Vec<T>` 随 `T` | 实现补充（沿用 Rust 语义）；✅ 第 147 轮 |
 | `fn(T) -> R`（无捕获） | ✅ | ✅ | SS-8；✅ 第 147 轮 |
-| 闭包 / `dyn Trait` / `dyn Fn` | ⛔ | ⛔ | SS-8；✅ 第 147 轮（默认不自动）；`+ Send + Sync` 语法 1.x |
+| 闭包 / `dyn Trait` / `dyn Fn` | ⛔ | ⛔ | SS-8；✅ 第 147 轮（默认不自动）；`+ Send + Sync` 语法 1.0 内（D103）|
 | `Shared<T>` | ✅ | ✅ | SYN-3；✅ 第 152 轮第一刀：只能凭 `&CriticalSection` 令牌访问（`shared_read`/`shared_write`；无令牌 `E-TYPE-MISMATCH`）；Send/Sync ⇒ `T: Send`；第 155 轮起 T = Copy 纯数据（标量/裸指针/Copy 结构体/数组/元组） |
 | `CriticalSection` 令牌 | ⛔ | ⛔ | SYN-2；✅ 第 150 轮类型已落（隐藏 `$CriticalSection` 令牌；非 Copy/Send/Sync） |
 
@@ -305,7 +305,7 @@
 | ISR 分配 | 实际 `E-ISR-ALLOC`（第 142 轮） | — | — | —（若真分配可能重入/失败） | ✅ `isr_handler_must_not_allocate`（直接 + 经 helper） |
 | ISR 借用主栈 | 目标 `E-RACE-ISR-BORROW` | — | ⛔ | UB | 🟡 签名含引用/切片 → `E-ISR-REF-SIGNATURE`（第 142 轮）；深层借用（`'static` 约束）未查 |
 | ISR 用浮点（上下文已保存，检查未做） | 目标 `E-ISR-FLOAT`（未注册） | 目标：非 x86 目标破坏被中断上下文 | ⛔ | — | ⬜ 无检查 |
-| 锁重入 / 两锁逆序 / `Once` 重入 | 目标 `E-ONCE-REENTRANT`（未注册） | 死锁（永久等待） | ⛔ | — | 目标 1.x 不检查 |
+| 锁重入 / 两锁逆序 / `Once` 重入 | 目标 `E-ONCE-REENTRANT`（未注册） | 死锁（永久等待） | ⛔ | — | 目标 1.0 内不检查 |
 | 启动序违规（未初始化就开中断/启 AP） | 静态不可判定 | — | ⛔ | UB | ⬜ 审计 + QEMU（§8.2） |
 | 无锁算法 ABA/回收错误 | — | — | ⛔ | UB（`unsafe` 契约） | `unsafe` 责任（§6.3） |
 
@@ -315,7 +315,7 @@
 
 ### 6.3 无锁算法只能 `unsafe`
 
-**MUST**：lock-free/wait-free 代码（手写 `cmpxchg` 循环、无锁队列、RCU 风格回收）**必须** `unsafe` + `#[unsafe(reason)]`，理由写清 ABA/回收/初始化三件事。安全子集**不承诺**任何无锁数据结构 API；`AtomicU*` 只保证单个原子操作语义，不保证算法正确。内存回收（hazard pointer/epoch）是 1.x 目标（OQ-23-07）。
+**MUST**：lock-free/wait-free 代码（手写 `cmpxchg` 循环、无锁队列、RCU 风格回收）**必须** `unsafe` + `#[unsafe(reason)]`，理由写清 ABA/回收/初始化三件事。安全子集**不承诺**任何无锁数据结构 API；`AtomicU*` 只保证单个原子操作语义，不保证算法正确。内存回收（hazard pointer/epoch）是 1.0 内目标（D103）（OQ-23-07）。
 
 ### 6.4 边界
 
@@ -452,13 +452,13 @@
 
 | 编号 | 问题 | 影响 | 建议 |
 |---|---|---|---|
-| **OQ-23-01** | `Atomic<T, Ordering>` 泛型形态 vs v1 的按宽度内建函数（`atomic_load_u64` 等） | API 冻结/单态化 | 1.x 统一为 `Atomic<T>` 泛型，v1 内建保留为兼容层；先确认 06 章 `TyData::Atomic` 是否扩成泛型 |
+| **OQ-23-01** | `Atomic<T, Ordering>` 泛型形态 vs v1 的按宽度内建函数（`atomic_load_u64` 等） | API 冻结/单态化 | 1.0 内统一（D103）为 `Atomic<T>` 泛型，v1 内建保留为兼容层；先确认 06 章 `TyData::Atomic` 是否扩成泛型 |
 | **OQ-23-02** | 数据竞争检查的判定边界（全数据流分析不可判定） | 能否关闭 GAP-03 的"安全子集无竞争" | 采用"显式共享"模型：跨上下文共享必须有 `Shared<T>`/原子/`unsafe` 标注；纯数据流只做保守提示 |
 | **OQ-23-03** | ISR 浮点：保存 x87/XMM 还是语言禁止 ISR 用浮点 | GAP-18 二选一 | **已决**：保存上下文（第 140/141 轮落地；x86_64 ✅） |
 | **OQ-23-04** | 单核 ISR 是否需要硬件屏障（x86 编译器屏障是否足够；ARM 上 `dmb` 要求） | 单核性能/正确性 | 按目标分别规定：x86 编译器屏障；弱序目标 `dmb ish`（需实测） |
-| **OQ-23-05** | 线程 API 归属（`std` 层 `spawn/join` vs `core::task`）与最小面；与 24 章 OQ-24-03（1:1 OS 线程 vs green thread）对齐 | 编辑器/应用 1.x | 先做 `std` 层最小面；`'static` 语法是前置；结论同步 24 章 |
-| **OQ-23-06** | `Cap` 跨上下文转移语义（`Endpoint` 转移 vs 一律禁止） | 驱动模型/能力安全 | 1.x 只允许显式 `Endpoint` 转移；`Cap<Mmio>` 不跨上下文 |
-| **OQ-23-07** | 死锁静态检测（锁序检查）与无锁算法内存回收（hazard pointer/epoch/RCU）是否进 1.x | 工具链/驱动数据结构 | 死锁不做语言语义（可选 lint）；回收 1.x 只给 `unsafe` 契约，等 dogfood 需求 |
+| **OQ-23-05** | 线程 API 归属（`std` 层 `spawn/join` vs `core::task`）与最小面；与 24 章 OQ-24-03（1:1 OS 线程 vs green thread）对齐 | 编辑器/应用 1.0 内（D103）| 先做 `std` 层最小面；`'static` 语法是前置；结论同步 24 章 |
+| **OQ-23-06** | `Cap` 跨上下文转移语义（`Endpoint` 转移 vs 一律禁止） | 驱动模型/能力安全 | 1.0 内只允许显式 `Endpoint` 转移；`Cap<Mmio>` 不跨上下文 |
+| **OQ-23-07** | 死锁静态检测（锁序检查）与无锁算法内存回收（hazard pointer/epoch/RCU）是否进 1.0 内（D103）| 工具链/驱动数据结构 | 死锁不做语言语义（可选 lint）；回收 1.0 内（D103）只给 `unsafe` 契约，等 dogfood 需求 |
 
 ## 11. 交叉引用
 

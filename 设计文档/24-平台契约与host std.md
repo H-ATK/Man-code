@@ -150,7 +150,7 @@ struct Duration;  // 纯算术类型；秒/纳秒；溢出口径写死一种（�
 fn Instant::now() -> Instant;  fn Instant::elapsed(self) -> Duration;
 fn sleep(d: Duration);          // 可被信号/中断打断：重试到满足（写死）
 ```
-`Instant` 必须**单调**（不受墙钟跳变影响）；墙钟（`SystemTime`）属 1.x（OQ-24-04）；`sleep` 是阻塞点，必须写入 API 契约。注：13 章 §13.3.2-c 规定 `core` 不设 `core::time`，时间类型全部在 `std` 层。
+`Instant` 必须**单调**（不受墙钟跳变影响）；墙钟（`SystemTime`）属 1.0 内（D103）（OQ-24-04）；`sleep` 是阻塞点，必须写入 API 契约。注：13 章 §13.3.2-c 规定 `core` 不设 `core::time`，时间类型全部在 `std` 层。
 
 **R-24.3-e（必须）标准输出/错误（`has_stdio`）。**
 ```man
@@ -342,7 +342,7 @@ trait io::Write { fn write_all(&mut self, bytes: &[u8]) -> Result<(), io::Error>
 
 - 应用/嵌入式/驱动/ISO/库只能使用 `requires` 满足的目标能力；目标 `has_os=false` 时 FS/网络/线程/TLS/宿主进程 API 不可用；`has_alloc=false` 时 String/Vec/malloc 不可用，除非显式注入 allocator；`has_threads=false` 时线程/阻塞 API 不可用；无 MMU 目标不提供页表/用户态隔离，仅 Cap/域/审计/板级约束；
 - `use std` 只对 `std` 允许的 target/profile；裸机/无 host 目标报 `E-PLATFORM-STD-UNAVAILABLE`（规划）；无 host libc/CRT；`#[no_alloc]` 覆盖调用图；交叉 `--run` 拒绝；
-- **Pure 专属**（内核/DriverOps/AppReg/系统 UI/App SDK）只在 `platform=pure` + 对应 mode/官方库；**Win32/COM/POSIX** 五模式均禁（兼容层另隔离）；**server host API** 1.x 只在 `network`/`tls`/`server` + 支持 modes；嵌入/驱动禁止；**无静默回退宿主/VM/模拟器**；目标/板卡未知 fail-closed；
+- **Pure 专属**（内核/DriverOps/AppReg/系统 UI/App SDK）只在 `platform=pure` + 对应 mode/官方库；**Win32/COM/POSIX** 五模式均禁（兼容层另隔离）；**server host API** 1.0 内（D103）只在 `network`/`tls`/`server` + 支持 modes；嵌入/驱动禁止；**无静默回退宿主/VM/模拟器**；目标/板卡未知 fail-closed；
 - 库 `kind`/`supported_modes`/`requires` 与项目 mode/目标/能力不符 → 包管理器/编译器/链接器拒绝；传递依赖同样检查；UI/驱动/应用 SDK 按 26.8；官方 UI 库特例；未声明/空 `supported_modes` 无效；8/16 拒绝；32/64 由 D94 profile/pointer_bits 校验；
 - 交叉目标/产物：不链宿主 libc/CRT、不混模式产物、无 host 符号 fallback；链接失败即失败；产物类型按模式（ISO/应用 `.pck`/嵌件固件/驱动库/库包）；D95 烧录不猜目标。
 
@@ -533,40 +533,40 @@ cargo test -p lanc --test checks -- no_alloc            # #[no_alloc] 调用图
 
 **边界**：GL-08/GL-09/GL-10 是前置；GAP-27 是地基上的建筑，不进 Gate-L；服务器方向不得反向给语言加领域关键字。
 
-### 9.4 本地 AI 小模型与事件代理（1.x，非 1.0；Pure A 轨道）
+### 9.4 本地 AI 小模型与事件代理（1.0 内（D103），非 1.0；Pure A 轨道）
 
 > 用户 2026-12-15 想法：Pure 集成**本地小模型**，在特定路径的新图片/文档变动时做识别/分类/打标；**路径限定、事件驱动、低资源、默认关、不联网、不进 TCB**。不是 1.0 承诺，**不改语言核心**；详见 Pure `08-本地AI小模型与事件代理.md`。
 
 | 需要补的层 | 内容 | 归属 |
 |---|---|---|
-| FS 变化通知（A-API-01） | 目录/卷的 create/rename/move-in 事件；授权根白名单；去抖/过滤/去重；无通知时仅显式扫描、不默认周期全盘扫 | **1.x host API**（**不在 1.0 host std**；24 章后续扩展） |
+| FS 变化通知（A-API-01） | 目录/卷的 create/rename/move-in 事件；授权根白名单；去抖/过滤/去重；无通知时仅显式扫描、不默认周期全盘扫 | **1.0 内（D103）host API**（**不在 1.0 host std**；24 章后续扩展） |
 | 线程/定时器/有界队列 | 低优先级 worker；按需加载/空闲卸载；暂停/恢复；资源上限 | GL-08 扩展 + GL-04c |
-| 模型运行时（C ABI） | 本地小模型推理库的 C ABI 绑定；Man 侧服务/包装；不新增 AI 关键字/张量类型 | GAP-10 + 1.x 生态 |
+| 模型运行时（C ABI） | 本地小模型推理库的 C ABI 绑定；Man 侧服务/包装；不新增 AI 关键字/张量类型 | GAP-10 + 1.0 内（D103；阶段后置） |
 | allocator/内存上限 | 模型内存/索引缓存上限；不 overcommit；超限停 AI 不拖系统 | GL-08/GAP-17 |
 | 服务/IPC/权限 | AI 服务用户态；只拿授权路径读 + AI 卷/索引写；无网络能力；不进 TCB | 24 章 + Pure 08 |
-| 模型槽/硬件档 | 固定槽位（image-classify/doc-classify/assistant）；manifest（任务/格式/算子/资源/许可/hash/版本）；导入校验/未签名警告/回滚；双层模型（小任务默认 + 4B/8B 可选）；S/M/L 硬件档 | 1.x 生态 + Pure 08 §7 |
-| 安全/残余风险 | 开源=可审计≠绝对安全；路径逃逸/解析器/模型/提示注入/资源耗尽负例；不执行模型代码；不宣称绝对安全/100% 准确 | 1.x + Pure 08 §6.1 |
-| 可观测/配额 | CPU/内存/队列/暂停/错误计数；**空闲/事件/峰值/长期平均四口径**；本地日志；无遥测 | 1.x 生态 |
+| 模型槽/硬件档 | 固定槽位（image-classify/doc-classify/assistant）；manifest（任务/格式/算子/资源/许可/hash/版本）；导入校验/未签名警告/回滚；双层模型（小任务默认 + 4B/8B 可选）；S/M/L 硬件档 | 1.0 内（D103；阶段后置） + Pure 08 §7 |
+| 安全/残余风险 | 开源=可审计≠绝对安全；路径逃逸/解析器/模型/提示注入/资源耗尽负例；不执行模型代码；不宣称绝对安全/100% 准确 | 1.0 内（D103）+ Pure 08 §6.1 |
+| 可观测/配额 | CPU/内存/队列/暂停/错误计数；**空闲/事件/峰值/长期平均四口径**；本地日志；无遥测 | 1.0 内（D103；阶段后置） |
 
 **边界**：AI 是用户态服务，不进内核；**不加 `model`/`tensor` 关键字、不改编译器核心**；A0–A4（A1a/A1b/A1c）为可选产品门（默认关），不阻塞 Gate-L/P1–P5；A3 GPU 依赖 guest/直通或后续 FFI；A1a CPU 路径不依赖 GPU；**4B/8B 默认关、不是低占用默认；开源≠绝对安全**。
 
-### 9.5 多语言运行时区（1.x，非 1.0；Pure MR 轨道/RZ）
+### 9.5 多语言运行时区（1.0 内（D103），非 1.0；Pure MR 轨道/RZ）
 
 > 用户 2026-12-15 明确：**不在 Man 语言核心/编译器内置其他语言**；而是让 Pure 能安装语言运行时并被应用/游戏调用。详见 Pure `10-多语言运行时区.md`；19 D85。
 
 | 需要补的层 | 内容 | 归属 |
 |---|---|---|
-| C ABI/FFI、回调、符号导出/导入 | Man 调 C 库/被 C 调；运行时 C API；C++/COM 用 C shim/适配 | GAP-10 + 1.x 强化（G8 扩展） |
-| 动态加载/原生链接 | 运行时加载、版本化库、符号解析；不建全局 DLL 搜索/PATH | GAP-10 + 1.x host API |
-| 线程/TLS/原子/同步 | 运行时线程/GC/JIT 线程；TLS；事件循环 | GL-04c + 23 章 + 1.x 扩展 |
-| JIT/可执行内存 | W^X/能力化；按 provider 授权/审计；只在运行时沙箱；**不进内核** | 1.x Host API（安全审计） |
-| FS/网络/时间/事件 | 文件门户/配额、网络能力/取消、事件/定时器/看门狗 | GL-08 + 1.x 扩展 |
+| C ABI/FFI、回调、符号导出/导入 | Man 调 C 库/被 C 调；运行时 C API；C++/COM 用 C shim/适配 | GAP-10 + 1.0 内（D103）强化（G8 扩展） |
+| 动态加载/原生链接 | 运行时加载、版本化库、符号解析；不建全局 DLL 搜索/PATH | GAP-10 + 1.0 内（D103）host API |
+| 线程/TLS/原子/同步 | 运行时线程/GC/JIT 线程；TLS；事件循环 | GL-04c + 23 章 + 1.0 内扩展（D103） |
+| JIT/可执行内存 | W^X/能力化；按 provider 授权/审计；只在运行时沙箱；**不进内核** | 1.0 内（D103）Host API（安全审计） |
+| FS/网络/时间/事件 | 文件门户/配额、网络能力/取消、事件/定时器/看门狗 | GL-08 + 1.0 内扩展（D103） |
 | UI/GPU/音频/输入 | 窗口/合成器、2D Canvas、GPU（U4/可选）、音频/输入/剪贴板/通知 | UI 规划 + Pure Host API |
 | 进程/服务/沙箱 | runtime 进程/沙箱、能力、配额、崩溃隔离、更新/回滚 | Pure 10（MR 轨道） |
-| 供应链/许可 | 签名/hash/SBOM/许可/版本；不全局安装 | 1.x 生态 |
+| 供应链/许可 | 签名/hash/SBOM/许可/版本；不全局安装 | 1.0 内（D103；阶段后置） |
 | 运行时提供者 | hosted/embedded/WASM/VM-backed；VM 显式标注 | Pure 10 + MR0–MR4 |
 
-**边界**：**不改 Man 语言核心、不加 per-language 关键字、不把 POSIX/Win32/COM/注册表放进语言/内核**；Host API 是通用能力，不解释语言语义；运行时区可选、用户态、不进 TCB、无全局 PATH/注册表；**MR 属 P4 后/1.x 可选，不进 Gate-L/Gate-S/P1–P4，不阻塞 P1–P5**；不承诺全语言/现有应用/反作弊/DRM；**MR0–MR1/MR3 不依赖 VM；MR2 才需要 VM**。
+**边界**：**不改 Man 语言核心、不加 per-language 关键字、不把 POSIX/Win32/COM/注册表放进语言/内核**；Host API 是通用能力，不解释语言语义；运行时区可选、用户态、不进 TCB、无全局 PATH/注册表；**MR 属 P4 后/1.0 内（D103；阶段后置），不进 Gate-L/Gate-S/P1–P4，不阻塞 P1–P5**；不承诺全语言/现有应用/反作弊/DRM；**MR0–MR1/MR3 不依赖 VM；MR2 才需要 VM**。
 
 ---
 
@@ -579,10 +579,10 @@ cargo test -p lanc --test checks -- no_alloc            # #[no_alloc] 调用图
 | **OQ-24-01** | host std 错误模型：统一 `io::Error` 还是每 API 专用枚举？ | A 统一 `io::Error{kind,code}`（无堆）；B 每模块专用 | A（可组合、无堆、可比较） | 13/24 |
 | **OQ-24-02** | 规划 crate/包命名与分工：`l-core`/`l-alloc`/`l-std` 与 `lib/*.mans` 谁是权威实现？ | A Rust 实现；B `.mans` 实现、Rust 只做胶水；C 双轨到自举 | B（D75：std 用 Man 写）；命名进 16 章 OQ-16-01 | 13/16/17 |
 | **OQ-24-03** | 线程模型：1:1 OS 线程还是 green thread？`join` 返回与 panic 交互 | A 1:1（host）；B green；C 两套 | A 先做；`Send`/`Sync` 以 23 章为准 | 23/24 |
-| **OQ-24-04** | 时间 API：只给单调钟还是同时给墙钟？`Duration` 溢出策略 | A 单调钟 + 1.x 墙钟；B 两者；C 只墙钟 | A；溢出 panic（与 D70 一致） | 13/23/24 |
+| **OQ-24-04** | 时间 API：只给单调钟还是同时给墙钟？`Duration` 溢出策略 | A 单调钟 + 1.0 内（D103）墙钟；B 两者；C 只墙钟 | A；溢出 panic（与 D70 一致） | 13/23/24 |
 | **OQ-24-05** | `PlatformSpec` 来源与优先级（编译器 triple 表 / target 包 `target.json` / `mans.toml`，冲突谁优先）；UEFI 这类"有 fs/console/time 但无进程/线程"的目标是能力子集还是单独层？ | A 编译器权威、target 包只能收紧，能力子集；B target 包权威；C 源码声明/单独 uefi 层 | A（防伪造；矩阵已按能力表达）；冲突报 `E-PLATFORM-SPEC-CONFLICT` | 12/14/24 |
 | **OQ-24-06** | freestanding 分配器注入形式：`#[global_allocator]` 静态 vs `#[entry]` 传参 `Region`；多 Region 如何选 | A 静态；B 进入点注入；C 两者 | A 做默认，B 做内核 `Region`（并存由 13 章定） | 13/24 |
-| **OQ-24-07** | C 回调 ABI 何时进当前 1.0：函数指针类型 + 上下文指针；与 `dyn Fn` 的关系 | A 1.x 随 GAP-10；B 当前 1.0（GL-11h）；C 不做 | **B（D88 GL-11h 当前 1.0 必过）**；`dyn Fn` 不能替代 C 回调 | 07/12/24 |
+| **OQ-24-07** | C 回调 ABI 何时进当前 1.0：函数指针类型 + 上下文指针；与 `dyn Fn` 的关系 | A 1.0 内（D103）随 GAP-10；B 当前 1.0（GL-11h）；C 不做 | **B（D88 GL-11h 当前 1.0 必过）**；`dyn Fn` 不能替代 C 回调 | 07/12/24 |
 | **OQ-24-08** | OS 字符串/路径与 Unicode 版本：`Path`/`OsStr` 表示；Unicode 表版本；是否做 NFC | A `Path` 不透明 + `to_str` 失败；B 强制 UTF-8；C 字节串 | A；版本随工具链并在 04 章写清（GAP-08）；不隐式 NFC | 04/06/24 |
 
 ---

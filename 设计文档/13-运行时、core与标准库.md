@@ -1040,7 +1040,7 @@ llvm-readelf -s out\kernel64.elf  # 不应有 printf/malloc/__libc_start_main
 | **OQ-13-09** | core 包的**名字** | A `core`（与 Rust 冲突但语义清晰）；B `man_core` | A（这是 Man 的命名空间，不是 Rust 的） | 03、13 |
 | **OQ-13-10** | `size_of`/`align_of`/`offset_of` 在 L 线的形态 | A 内建函数（原型风格）；B `core::mem::size_of::<T>()`（泛型） | 过渡期 A，L8 后 B | 03、12、13 |
 | **OQ-13-11** | 栈 guard 的实现 | A 页表 guard 页；B 哨兵值 + 检查；C 两者 | 内核 A、MCU B | 12、13 |
-| **OQ-13-12** | `Rc`/`Arc` 是否进 1.x | A 进 `std`；B 只做 `Arc`；C 都不做 | A（UI/编辑器需要），但必须写清循环泄漏 | 13、17 |
+| **OQ-13-12** | `Rc`/`Arc` 是否进 1.0 内（D103）| A 进 `std`；B 只做 `Arc`；C 都不做 | A（UI/编辑器需要），但必须写清循环泄漏 | 13、17 |
 
 ---
 

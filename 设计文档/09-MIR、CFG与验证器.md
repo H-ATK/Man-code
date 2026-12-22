@@ -316,12 +316,12 @@ pub enum Terminator {
 
 | 层 | 现状 | 证据 |
 |---|---|---|
-| 语言表面 API `a.checked_add(b)` / `wrapping_*` / `overflowing_*` / `saturating_*` | ⬜ **不存在**（没有这些内建名；方法调用语法已存在，但 `checked_*` 未接进语言层） | 无 `checked_add` 内建名；`docs/l0/01-failure-model.md` §2.2 只是**目标**；`Wrapping<T>`/`wrapping_*` 属 1.x |
+| 语言表面 API `a.checked_add(b)` / `wrapping_*` / `overflowing_*` / `saturating_*` | ⬜ **不存在**（没有这些内建名；方法调用语法已存在，但 `checked_*` 未接进语言层） | 无 `checked_add` 内建名；`docs/l0/01-failure-model.md` §2.2 只是**目标**；`Wrapping<T>`/`wrapping_*` 属 1.0 内（D103）|
 | MIR 的 `BinOp::Checked*` / `Wrapping*` | 🟡 枚举在、**无生产者**、codegen 当普通运算 | `mir.rs:153-160`、`print.rs:277-282`、`emit.rs:908-910` |
 | 实际做检查的通道 | ✅ `OverflowFlag`（乘法）+ 位技巧（加减，`lower_checked_arith`）+ 比较块（除零/移位/MIN÷-1/数组越界/`f as iN`）；**D70：默认所有 `-O` 级别都开** | `lower.rs:1801-1812` 选路 |
 | `Rvalue::OverflowFlag` | ✅ 已实现，用于**乘法溢出检查**（加法/减法用位技巧）；检查开关是 `overflow_checks`（默认 `true`，与 `-O` 无关），`--overflow-checks=off` 才不生成 | `lower.rs:3193-3255`；回归 `overflow_checks_follow_opt_level_and_can_be_overridden`、`overflow_traps_in_release_builds` |
 
-**规范（目标形态，`D19+（待评审）`）**：一旦语言层支持 `checked_add`，**MUST** 降级成 `BinOp::CheckedAdd` + 失败块（而不是 `OverflowFlag` + 手写比较），这样 `--emit-mir` 能直接读出用户意图；`Wrapping*`（对应 1.x 的 `Wrapping<T>`/`wrapping_*`）则**不生成任何检查**，是有定义的显式回绕，不得受 `debug`/`-O` 影响。注意 `unchecked {}` **不是** wrap API：它是"假设不溢出"的性能承诺（溢出=UB，发 `nsw`/`nuw`），要 wrap 写 `Wrapping<T>`。
+**规范（目标形态，`D19+（待评审）`）**：一旦语言层支持 `checked_add`，**MUST** 降级成 `BinOp::CheckedAdd` + 失败块（而不是 `OverflowFlag` + 手写比较），这样 `--emit-mir` 能直接读出用户意图；`Wrapping*`（对应 1.0 内的 `Wrapping<T>`/`wrapping_*`）则**不生成任何检查**，是有定义的显式回绕，不得受 `debug`/`-O` 影响。注意 `unchecked {}` **不是** wrap API：它是"假设不溢出"的性能承诺（溢出=UB，发 `nsw`/`nuw`），要 wrap 写 `Wrapping<T>`。
 
 #### 4.2.8 失败检查通道对照表（哪条运算走哪条路）
 
@@ -678,7 +678,7 @@ emit_return(value):
 
 **MUST**：在 Drop **完全**落地（Drop trait / 泛型 move / `panic=abort` 规则）之前，**任何**"用户自定义析构会跑"的假设都不得写进优化或借用检查；当前只有编译器内建的 drop glue 是可依赖的。
 
-**D68（GL-04a 部分落地，整体 1.x）`drop(v)`**：形态是内建函数，**不是关键字**；语义是移动 + 跑析构 + drop 后变量不可用；有借用时拒绝、`Copy` 标量拒绝；只对拥有堆/资源的值有实际释放。**已落地**：`drop(v)` + `E-DROP-*` + `E-USE-AFTER-MOVE`/`E-DOUBLE-DROP` + 函数返回 / 词法块 / `match` arm 临时值隐式 Drop（`String`/`Vec`）。**未落地**：Drop trait、pattern binding、泛型 move、`panic=abort`（GAP-06）。另有作用域、`clear`、`shrink_to_fit`、`Option::take`、`unsafe free` 可用。
+**D68（GL-04a；已落地，1.0）`drop(v)`**：形态是内建函数，**不是关键字**；语义是移动 + 跑析构 + drop 后变量不可用；有借用时拒绝、`Copy` 标量拒绝；只对拥有堆/资源的值有实际释放。**已落地**：`drop(v)` + `E-DROP-*` + `E-USE-AFTER-MOVE`/`E-DOUBLE-DROP` + 函数返回 / 词法块 / `match` arm 临时值隐式 Drop（`String`/`Vec`）。**未落地**：Drop trait、pattern binding、泛型 move、`panic=abort`（GAP-06）。另有作用域、`clear`、`shrink_to_fit`、`Option::take`、`unsafe free` 可用。
 
 **D68 编译器强制规则（部分可执行；整体见 GAP-06）：**
 
