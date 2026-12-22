@@ -21,6 +21,7 @@
 > 用户：“**都允许。我准备睡觉了。后面自行做决定。解决不了的就先搁置明早上我起来弄。**”Lead 已建夜间 goal（20 轮上限）；B5-R2 门后 independent 提交 P6；解决不了/缺资源项留明早。
 
 - **已批准**：云镜像下载（Debian/Ubuntu 及必要 Fedora/Rocky，~0.3–0.7GB；`Man大文件`、不入库、优先代理）用于 F-04 clean Linux VM；F-03/EV 在 C 上推进；GHA clean runner 脚本化。
+- **管理员权限/UAC/提权：用户睡前要求一律先搁置**——夜间不申请、不尝试提权、不绕过；需要管理员/UAC 的步骤（Hyper-V 管理/VM 创建、Windows 安装/交互 UAC/升级、驱动/系统级安装等）标 blocked 留明早；非提权项（QEMU Linux VM、ISO 下载、F-03/EV/repair 脚本、B5 主线）继续。
 - **Windows ISO 下载中**：用户授权下载官方 ISO；已选 **Windows 11 Enterprise LTSC 2024 Evaluation x64**（5,112,850,432B；90-day；无需 key；官方直链），单连接直连到 `Man大文件\iso\win11-ltsc-eval`（8 段并发挂起已弃；约 90–180KB/s，可能明早才完；完成/失败通知）；**非盗版**；完成后准备 Hyper-V/QEMU VM；交互 UAC/安装验收等 ISO/明早；GHA clean runner 脚本化已有。
 - **C 固定 = `b1d569b8`**；**主线夜间不停、继续 B5-R3+**；B5-R1 `8e24c6b7`、B5-R2 `8367cf96` 及后续 B5 均不入 C（IR-23）；dev-latest 可能被 post-C release 覆盖 → **C 9 项已归档 `Man大文件\candidate-C-b1d569b8` + `ARCHIVE-SHA256.json`**（F-04/F-03/EV 用归档）；若需 C+1 由 Lead 决定。
 - **夜间任务**：① P6 已提交 `beeeb604`（关闭9）；② verify：F-03 在 C 全量审计完成（9项；Linux LICENSE MITNC；**Linux tar/deb 无 SBOM=IR-22**）、EV p11（ok6/stale7/missing1/drift5）、readiness canonical C、F-04 Ubuntu 24.04 cloud image 已下 + QEMU clean Linux VM 在跑；③ **IR-22 决定选项①**：Lead 已派只修子智能体 **`repair`（团队 task-20，post-C）** 为 Linux tar/deb 补 SBOM/LICENSE，目标 **C+1**；不碰 C/归档/B5/CI/核心；失败/明早再议选项②；**independent 的最终收口复核 = task-21**（任务板 task-20 是 repair；不要混淆）；④ **C+1 载体/范围未定（明早 Lead 定）**：纯 C+1 需 **从 C=`b1d569b8` 只加 Linux SBOM 修复**（分支/cherry-pick；B5-R1/R2/R3+ 不入，IR-23）；若 C+1 带上 post-C B5 代码则属 Lead 新决定并需重新审计；**repaire 修保持最小可挑选**；C 仍为 F-04 载体，b1d569b8 归档保留；⑤ **tree-equiv** 只接受逐项证据（evidence commit、diff 路径/是否触及输入、tree hash、逐项适用性），verify 准备、independent 复核；H3-overnight missing 保持 OPEN；⑥ F-04 Windows 官方 LTSC 2024 Eval ISO 下载中（22:58 已 ~28MB/5.11GB，约 150KB/s，可能明早；到后 VM/交互项）；F-01/F-03/F-04 保持 OPEN；⑦ 晨间摘要。
@@ -45,7 +46,7 @@
 - **independent**：task-17/task-18 完成；P5 5 文件随 a2443e97 入库（same=True；归属混合、内容无损）；21 发现、关闭 4（IR-13/14/17+IR-20 P1）、FIXED 4、OPEN 18/19/21；P0 全 OPEN、P1 仅 IR-20；L2。**Lead 决定**：IR-05/15 接受 401 限制+notice/API/源码级+skip 对账，待 C 绑定+独立签核终关；**候选 C 目标更新为 `b1d569b8`**（含 f32dc2ca+404c0fe9+34ce4f98+9f5383d7+0e955da6+3b28db3e+a2443e97 F-05 hook+b1d569b8），须 **run 51068716346 绿+dev-latest 9 项一致+Lead 指示** 才复评；若失败/仍非一致→目标后移；F-04 在 C 上；F-01/F-03 关闭待 C/F-04/independent；不宣告候选 C/Gate-L。
 - **Lead 决策**：**GAP-33**（F1/F2/F4/F8/**F10 mod 未实现**；非 Gate-L 阻塞；F3→GL-04f、F5 文档化、F6/F7 正面）；**IR-16** VM/GHA clean runner 作 clean VM/VM-offline 部分证据（标虚拟、待实跑），真机/物理 UEFI/板卡/NPU/arm64/物理 air-gap ENV_BLOCKED；**IR-15** 交主线修 CI；F-01 等 F-03+Strict；L2 保持；R-09/GAP-31 不签核；P0 不 waiver；候选 C 待 F-03/Linux/证据/复评。
 - **NPU（D104/D105/D106）**：1.0 NPU 按 D105 模拟/契约基线（GAP-32a，不要求硬件）；真实卡只做**华为 Ascend**（其他品牌不承诺/不实现/不测试；首选 **PCIe 推理卡 Atlas 300I 系列**，开发板非必需；Linux+PCIe 槽/供电/散热+CANN；硬件数月后）；CANN 2025-08 起开源但卡/驱动/固件专有；当前仅设计 v0.1；**用户 2026-12-22 晚：无卡，NPU 实机测试先不做/GAP-32b 延后；D105 模拟基线继续**；**不得宣称已支持华为/任何 NPU**。
-- **环境待资源**：Linux cloud image（Debian/Ubuntu/Fedora/Rocky）需用户批准；Windows ISO/许可；gh/token（E-11）；F-03 后 clean VM 安装/升级/回滚/离线。
+- **环境/权限**：cloud image 已批准（Ubuntu 已下，QEMU Linux VM 在跑）；Windows ISO 下载中；**管理员/UAC/提权项一律搁置留明早**；真机/物理/板卡/NPU/arm64/air-gap 仍 ENV_BLOCKED；L2/L3、R-09/GAP-31 留用户。
 - **锁/工作树（20:0x）**：主线 R6 已收口（门/锁已释放）；repair AI 持锁（F-02）后已由主线释放？以当前 lock owner 为准；docs/verify/independent 有 WIP；**只 add 自己 / `git commit --only`；勿夹带他人 WIP**；HANDOFF 单份。**lock 由 repair AI F-02 持有（19:39）**；无 Windows gate；verify/independent 有 WIP（未提交）；docs 已停；**只 add 自己 / `git commit --only`；勿夹带他人 WIP**；HANDOFF 单份。
 
 ## 下一步（优先级）
@@ -55,7 +56,7 @@
 3. **docs**：task-16 已完成；待命（GL-08→D1/D4/最终报告；QEMU CI Stage1 待主线；IR-13 增量 P4/候选 C）；不堆模块；不宣称 GL-05/06 关闭/≥5k 达标。
 4. **verify**：Linux full **首绿（`51049235501`/`a7ae78bf`）**——skip 审计/连续绿/观察期退出核对；F-03 Linux 资产预审（后台下载完成）；F-05/dev-latest 一致集由主线/Lead；F-04 clean VM；readiness 分层。Linux 第7跑日志/skip；F-03 Linux 资产预审（后台下载完成）；F-05/dev-latest 一致集由主线/Lead；F-04 clean VM；readiness 分层。
 5. **independent**：待 F-03/Linux/证据后候选 C 复评；IR-15/16/17 复核；L2；P0 不 waiver。
-6. **用户**：完成 Ubuntu 首次用户名/密码；批准 cloud image/Windows ISO；gh/token；L2/L3、R-09/GAP-31、候选 C 时点。
+6. **用户醒后**：管理员/UAC 项、Windows 交互 VM/ISO、C+1 口径（选项①/②）、F-04/F-01/F-03 最终签核、L2/L3、R-09/GAP-31、gh/token（可选）；其余见晨间摘要。
 
 ## 关键索引
 
