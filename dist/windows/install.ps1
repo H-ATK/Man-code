@@ -343,11 +343,23 @@ function Record-Dir([string]$Full) {
     if (-not $dirs.Contains($rel)) { $dirs.Add($rel) }
 }
 
+# F-02 (2026-12-22, round 477): record EVERY newly created directory component, not just the leaf.
+# `New-Item -Force` creates missing ancestors (lib, lib\man, lib\man\llvm, ...) in one call; the old
+# code only recorded the leaf, so uninstall left empty intermediate directories behind for nested
+# payloads (full package: lib/man/llvm/..., msvc/lib/...). Deepest-first removal then removes the skeleton.
 function Ensure-Dir([string]$Full) {
-    if (-not (Test-Path -LiteralPath $Full)) {
-        New-Item -ItemType Directory -Path $Full -Force | Out-Null
-        Record-Dir $Full
+    if (Test-Path -LiteralPath $Full) { return }
+    $rootNorm = $Root.TrimEnd($sep)
+    $missing = New-Object System.Collections.Generic.List[string]
+    $cur = $Full
+    while ($cur -and -not (Test-Path -LiteralPath $cur)) {
+        if ($cur.Length -gt $rootNorm.Length) { $missing.Add($cur) }
+        $parent = Split-Path -Parent $cur
+        if (-not $parent -or $parent -eq $cur -or $parent.Length -lt $rootNorm.Length) { break }
+        $cur = $parent
     }
+    New-Item -ItemType Directory -Path $Full -Force | Out-Null
+    foreach ($d in ($missing | Sort-Object { $_.Length })) { Record-Dir $d }
 }
 
 function Add-File([string]$Source, [string]$Destination) {

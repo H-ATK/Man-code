@@ -52,6 +52,14 @@
 - **验证（第 471 轮）**：新安装器 × `install-upgrade-smoke.ps1` → **ALL PASS**（含 4h；1/2/3/4a–4g/5/6 全回归）；既有 `install-smoke.ps1`、`install-snapshot.ps1` → **ALL PASS**；**旧安装器（HEAD）× 新 smoke → FAILED**（4h：无 `previous install restored`，A 被毁：version 空、README/lanc/嵌套载荷变 B、A-only 丢失、B-only 残留）；无 `man-upgrade-backup-*` 残留。
 - **仍未覆盖（F-02 余项，如实）**：**硬断电/强杀**（无 journal/事务日志，进程被杀可能停在半途；备份目录可能残留；未验）；**磁盘不足**（备份先失败 → 中止安全；但备份占旧安装同等空间；复制期满 → 回滚需先删新文件再恢复，若仍不足则走「AUTOMATIC RESTORE FAILED + 保留备份」路径，未实测）；Inno 卸载器损坏；离线；Linux deb/rpm/tar 升级回滚；clean VM。
 
+## 3d. 追加（第 477 轮）：卸载空中间目录残留修复 + 硬杀（TerminateProcess）探针
+
+- **发现（旧 `install.ps1`）**：`Ensure-Dir` 用 `New-Item -Force` 创建缺失祖先（`lib`、`lib\man`、`lib\man\llvm`…），但 `Record-Dir` 只记叶子（如 `lib\man\llvm\bin`）→ 卸载后残留空中间目录（旧安装器 × 新 smoke：`\lib, \sub, \lib\man, \lib\man\llvm`；真实 full 包会留 `lib\man\llvm`、`lib\man\msvc\lib\x64` 等骨架）→ D61「零残留」不成立。
+- **修**：`Ensure-Dir` 先收集 root 内缺失的各级目录，`New-Item -Force` 后按浅→深逐一 `Record-Dir`；manifest `dirs` 含中间层，卸载最深先删。`install-upgrade-smoke.ps1` 步骤 5 后新增断言：卸载后 `Get-ChildItem -Recurse -Force` 恰为 1 项且为 `my-notes.txt`。
+- **验证**：新安装器 × upgrade smoke **ALL PASS**（含新断言）；旧安装器（HEAD）× 新 smoke **FAILED**（residue 列表见上）；`install-smoke`/`install-snapshot` **ALL PASS**（回归）。
+- **硬杀探针（`-Force` 升级中途强杀）**：B 夹具含 200MB `blob.bin`；升级启动 ~2.3s `Stop-Process -Force`（TerminateProcess，catch/EXIT trap 不执行）→ 旧 manifest 已删、`README` 缺、`lanc`=B、`blob` 存在、`A-only` 缺、用户文件在；**自动回滚不发生**；**备份目录保留** `%TEMP%\man-upgrade-backup-*`（旧 manifest + 旧文件 8 个）。**手工恢复实测**：备份 `files\*`+manifest 覆盖回 → A hash 全对（problems=[]）；删 B 残留 `blob.bin`（保留用户文件）；补回 PATH；`-Uninstall` → exit 0、仅剩用户文件、PATH 恢复。
+- **边界**：硬杀=无自动恢复（仅备份+手工步骤，需知道备份惯例；备份在 `%TEMP%`）；未做硬杀时间点矩阵/断电；磁盘不足/只读回滚未实测；rpm/离线/clean VM/arm64 未做。
+
 ## 4. 验证（2026-12-22 本机；`powershell` 5.1）
 
 | 运行 | 结果 |

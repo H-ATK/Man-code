@@ -298,6 +298,9 @@ try {
     $up = Get-TestPath
     if ($up -eq 'C:\Existing') { Ok 'PATH restored exactly' } else { Bad "PATH not restored: $up" }
 
+    $leftProd = @(Get-ChildItem -LiteralPath $prefix -Recurse -Force -ErrorAction SilentlyContinue)
+    if ($leftProd.Count -eq 1 -and $leftProd[0].Name -eq 'my-notes.txt') { Ok 'uninstall leaves only the user file (no empty product dirs)' } else { Bad "residue after uninstall: $(@($leftProd | ForEach-Object { $_.FullName.Substring($prefix.Length) }) -join ', ')" }
+
     Write-Host '== 6. recovery: reinstall A, uninstall again, idempotent =='
     $r = Run-Stage $stageA @('-ModifyPath')
     if ($r.code -eq 0) { Ok 'reinstall A after uninstall exit 0' } else { Bad "reinstall failed: $($r.out)" }
