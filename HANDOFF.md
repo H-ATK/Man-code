@@ -29,6 +29,15 @@
 - **修复 AI 已暂停（用户 22:5x）**：需要修时由 **Lead 派只修子智能体**（`repair`）；只修不推新特性；**候选 C=`b1d569b8` 固定，任何修复不得静默改 C；post-C 修复是否进候选由 Lead 决定 C+1**。当前无待修代码缺陷：F-05 完成；F-02 余项（rpm 本地/断电/磁盘/离线/clean VM）由 verify/F-04 验证；F-03/F-04 缺陷出现时 Lead 派 repair 并留证（验证线不改 dist/代码/CI）。
 - **不改**：CI/核心/dist/资产；不提前关闭 IR-06/F-01/F-03/F-04；不宣告 Gate-L/1.0/发布；P0 不 waiver。
 
+## 🌙 23:35–23:40 更新：B5-R4/提交窗口/C+1 基线
+
+- **主线 B5-R4 `5c7dcd92`**：GAP-03（P0）`&mut T→&T` 共享重借用到 let/赋值/数组元素（unsized 排除）；测试 1751→1752；门尝试1失败→尝试2 **1752/0/6/146/830.2s + QEMU 8/8**；B5-R1–R4 均 **不入 C/C+1**（IR-23）。
+- **stale lock 已释放**（23:35；owner=`mainline B5-R4 gate attempt2`；确认无 cargo/check/qemu；B5-R4 已提交）；**repair/verify 立即提交**（repair 2 commits：dist/linux + docs；verify 11 文件；各自只 add 自己文件、push 后报 commit/hash）。
+- **C+1 基线确认（independent 已确认）**：**C+1 = `b1d569b8` + repair 481（Linux tar/deb SBOM/LICENSE）+ manifest/EV/counts 对齐 commit**；**不得从 B5 head 构建**；`git diff b1d569b8..C+1` 仅 dist/linux、SBOM/LICENSE、manifest/EV/counts/docs/证据；**C+1 counts 实测于 C+1**（不抄 C 1749 / B5 1751/1752）；manifest.commit=C+1；C+1 重新 release/9 项一致集/审计/归档、载体切换；b1d569b8 归档保留；纯分支/`workflow_dispatch` 口径明早定。
+- **EV/证据**：C counts 固定旧快照 1749/0/6/146（34ce4f98/f2cc0638）；post-C 不入 C；EV-MANIFEST 不覆盖/OPEN（C manifest.commit=34ce4f98/1749；REL-06/GL11D-06 DEFECT）；tree-equiv 逐项（CONFORMANCE/REALBENCH×2/ELF 适用 C 代码树，待 independent；H2 新批 OK；COUNTS 旧快照；H3 missing）。
+- **F-04**：clean Linux VM 一轮 41P/12F（环境/CPU/工具限制；hello PARTIAL）；**F-04 OPEN**；Windows 官方 LTSC 2024 Eval ISO 下载中（23:35 约 239MB/4.9GB，~100KB/s，可能明早/更晚；到后 VM；管理员/UAC 留明早）；VM≠真机；F-01/F-03 保持 OPEN。
+- **管理员/UAC** 一律搁置；**repair/verify 提交后**：C+1 明早 + independent task-21；当前 C 固定/归档。
+
 ## 🌙 夜间进展（23:35，F-04/EV/C+1 口径）
 
 - **F-04 clean Linux VM 一轮（待门后提交）**：Ubuntu 24.04.5 cloud img 607,831,552B（sha256 8b30889c…=TUNA）；QEMU TCG、fresh overlay、`-nic none` 离线；**41 PASS / 12 FAIL**；PASS：C tar 安装/`--version` C/LLVM 23.1.7/doctor 0/0/new hello、升级 A→B、回滚 B→A、失败自动回滚、卸载零残留/幂等/保留用户文件、C deb、C rpm --root；FAIL：**QEMU CPU 限制**（TCG bundled lld segfault；WHPX 缺 avx/fma → llvm-as SIGILL）致 `lanc run hello` 构建失败（**非 C 资产缺陷**；GHA 证据保留）；rpm2cpio >4GB 工具限制；**F-04 保持 OPEN**（clean VM hello=PARTIAL/环境阻塞；Windows 交互/UAC/ISO 明早；Fedora/RHEL/arm64/物理 ENV_BLOCKED）；VM≠真机。
