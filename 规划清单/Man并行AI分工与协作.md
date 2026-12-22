@@ -1,15 +1,16 @@
 # Man 语言开发 · 并行 AI 分工与协作（2026-12-22 Lead）
 
-> 用户 2026-12-22 授权：**直接派两个 AI 共同推语言主线**；现有修复 AI **只负责修**。本文件是并行 AI 的唯一分工/协作入口；规则仍以 `AGENTS.md`、`19`、`三环`、`待修` 为准。
+> 用户 2026-12-22 授权：**直接派两个 AI 共同推语言主线**；现有修复 AI **只负责修**（同日已放行 F-01 开工）；随后批准**再派一只独立评审 AI**（L2/L3）。本文件是并行 AI 的唯一分工/协作入口；规则仍以 `AGENTS.md`、`19`、`三环`、`待修` 为准。
 
 ## 0. 当前团队
 
 | AI | 角色 | 当前任务 | 可写范围 | 不写/不做 |
 |---|---|---|---|---|
-| **主线 AI**（外部，现有） | Gate-L 核心主线 | **B4-R1/40**：GAP-25 lowering body 临时槽/快速路径（`gate` 进行中）；继续 P0 GAP-03/07/25 与 GL-11 核心 | `crates/**`、主线测试/scripts、`status/manifest.json`、`docs/l9.5/mainline-*`、`gap-*`、`KNOWN_PITFALLS.md` | 不被新 AI 抢核心/文件；不被抢 gate |
-| **修复 AI**（外部，现有） | **只负责修** | 待修清单内：DAP flake、临时目录卫生、安装验收等；当前待命 | 待修范围内自己文件 | 不推新特性、不抢主线、不接新功能任务 |
+| **主线 AI**（外部，现有） | Gate-L 核心主线 | **B4-R2/40**：GAP-25 resolve 快路径（`gate` 进行中）；后续 R-06 CI 接入 + Linux full/可移植性 spike（用户已批准）；继续 P0 GAP-03/07/25 与 GL-11 核心 | `crates/**`、主线测试/scripts、`status/manifest.json`、`docs/l9.5/mainline-*`、`gap-*`、`KNOWN_PITFALLS.md` | 不被新 AI 抢核心/文件；不被抢 gate |
+| **修复 AI**（外部，现有） | **只负责修** | F-01 优先（SBOM/许可 MIT→MITNC）；F-02/F-03；DAP/临时目录/安装；门中只读、门后开工 | 待修范围内自己文件 | 不推新特性、不抢主线、不接新功能任务 |
 | **并行 AI-1 `docs-delivery`** | GL-05/06/07 + COMMON-01 文档/交付线 | **task-1**：手册/教程、dogfood、契约生成、COMMON-01 证据 | 见 task-1 / 本文件 §2 | `crates/**`、共享规则/状态、主线 WIP、产品线 |
 | **并行 AI-2 `verify-release`** | GL-09/10/11d + 安装/CI/Linux/真机验证线 | **task-2**：验证矩阵、可复现脚本/证据、稳定/发布/环境缺口 | 见 task-2 / 本文件 §2 | `crates/**`、共享规则/状态、主线 WIP、产品线、改 `.github` |
+| **独立评审 AI `independent-review`**（用户 2026-12-22 批准；`task-6`） | L2/L3 独立审计 | Gate-L/1.0 就绪度与证据审计；只读；独立于实现/验证 | 仅 `docs/l9.5/independent-review-*` | 不改被审对象/核心/共享/CI/台账；不实现 |
 | **Lead**（本会话） | 协调/设计/评审/集成/文档 | 分工、共享文档、冲突裁决、合并/验收、向用户汇报 | `AGENTS.md`、`HANDOFF.md`、`三环`、`待修`、`规划清单/**`、`设计文档/**`（评审） | 不写 Man 代码 |
 
 **并行 AI 不新增产品线任务**：编辑器/Pure/嵌入式/服务器/UI/驱动/兼容/包验证等仍按 D103“主线先、其他后”；新 AI 只推 **Gate-L 语言主线及其交付/验证支撑**。
@@ -62,5 +63,7 @@
 ## 6. 任务板
 
 - `task-1`：GL-05/06/07 + COMMON-01 文档/交付线（`docs-delivery`）。
-- `task-2`：GL-09/10/11d + 安装/CI/Linux/真机验证线（`verify-release`）。
+- `task-2` / `task-3`：GL-09/10/11d + 安装/CI/Linux/真机验证线（`verify-release`；二期等待门后提交）。
+- `task-4` / `task-5`：GL-05/06/07 + COMMON-01 文档/交付线（`docs-delivery`；三期进行中）。
+- `task-6`：L2/L3 独立评审（`independent-review`；只读，门后提交）。
 - 首期交付后由 Lead 补第二期任务；主线/修复任务仍走 `HANDOFF.md`、`待修清单` 与主线台账。

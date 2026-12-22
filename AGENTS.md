@@ -39,14 +39,16 @@
 ## 2. 角色与写入规则
 
 - **Lead**：计划/设计/评审/验收/文档；**不写 Man 代码**。当前 Lead 负责 AI 规则/交接/规划文档整理与 D93–D103 文档落地。
-- **主线 AI**：Gate-L 主线代码/测试/证据；当前轮次见 HANDOFF/台账（当前 B4-R1）；**主线优先**。**修复 AI**：**只负责修**（待修清单/回归/待修小修）；不推新特性、不抢主线、不接新功能任务；当前待命。
+- **主线 AI**：Gate-L 主线代码/测试/证据；当前轮次见 HANDOFF/台账（当前 B4-R1）；**主线优先**。**修复 AI**：**只负责修**（待修清单/回归/待修小修）；不推新特性、不抢主线、不接新功能任务；**用户 2026-12-22 已放行 F-01..F-04 开工（F-01 优先；主线门中只读、门后开工）**。
 - **并行 AI-1 `docs-delivery`**（用户 2026-12-22 批准；`task-1`）：GL-05/06/07 + COMMON-01 文档/交付；只写 `docs/manual/**`、`docs/l7/dogfood-*`、`dogfood/**`、`docs/l9.5/gl-05/06/07/common-01/parallel-docs-*`、`scripts/manual-*`/`contract-*`；不碰核心/共享/主线 WIP；需要核心/CI 改动写请求给 Lead。
 - **并行 AI-2 `verify-release`**（`task-2`）：GL-09/10/11d + 安装/CI/Linux/真机验证；只写 `docs/l9.5/gl-09/10/11d/verify/release/parallel-verify-*`、`scripts/verify-*`/`linux-verify-*`/`install-verify-*`；不碰核心/共享/CI workflow；需要核心/CI 改动写请求给 Lead。
-- **并行 AI 共同规则**：主线优先；主线全量门/锁中只读、不跑 cargo/check.cmd、不抢全量门；只 add 自己文件、不碰主线 WIP；不修改共享文档/状态/台账；只清自己启动的进程；分工/写范围/任务见 `规划清单/Man并行AI分工与协作.md`；**当前并行 AI 只有这两个**（旧 inactive 子智能体不属于团队）。
+- **独立评审 AI `independent-review`**（用户 2026-12-22 批准；`task-6`）：Gate-L/1.0 就绪度与证据 L2/L3 独立审计；**只读**，只写 `docs/l9.5/independent-review-*`；不实现、不改被审对象；独立于主线/docs/verify；向 Lead 汇报。
+- **并行 AI 共同规则**：主线优先；主线全量门/锁中只读、不跑 cargo/check.cmd、不抢全量门；只 add 自己文件、不碰主线 WIP；不修改共享文档/状态/台账；只清自己启动的进程；分工/写范围/任务见 `规划清单/Man并行AI分工与协作.md`；**当前并行 AI 为 `docs-delivery`、`verify-release`、`independent-review` 三个**（旧 inactive 子智能体不属于团队）。
 - **源码边界**：只写本目录 `Man语言开发`；UI/编辑器/Pure/驱动各在自己仓库，不混放、不复制、不用路径依赖互相编译。
 - **锁**：共享文件/提交/全量门前抢 `C:\Users\20823\Desktop\Man本地文件\ai-write.lock`；释放后再离开。
 - **只提交自己的文件**：禁止 `git add -A`/`git add .`/整目录盲加；提交前核对 staged；不提交他人 WIP；不 force push/不改 remote/不 reset --hard/clean；push 只推 `main`。**不要把主线 WIP 代码/文档夹带进文档提交**。
 - **全量门**：同一时间只允许一个 `scripts\check.cmd`；主线门中修复 AI 只读/待命；D91。
+- **环境/CI 决定（2026-12-22 用户批准）**：Linux 全量走 **GitHub Actions Linux full + 主线可移植性 spike**（本机无 WSL/Docker/Linux VM；QEMU 在 `C:\Program Files\qemu`）；CI 增项已批准，R-06 最小接入先做、其余分阶段；真机/干净 VM/Fedora/RHEL/离线/arm64 仍 ENV_BLOCKED；详见 `docs/l9.5/env-audit-and-ci-decision-2026-12-22.md`。
 - **轮末清孤儿**：只清本轮/自己启动的测试进程；先查 PID/命令行/父进程，禁止全局按名杀；具体规则见旧版 AGENTS（git 历史）与 HANDOFF；清不掉报告并阻塞下一轮。
 
 ## 3. 顺序与门（D72/D103）
