@@ -1,0 +1,40 @@
+{
+  "schema": "man-h2-nightly/v1",
+  "date": "2026-12-22",
+  "round": "B4-R8/40",
+  "command": "powershell -NoProfile -ExecutionPolicy Bypass -File scripts/fuzz-long.ps1 -H2SeedBase 2026122201",
+  "config": {
+    "frontend_cases": 50000,
+    "hir_cases": 20000,
+    "mir_cases": 10000,
+    "h1_cases": 2000,
+    "h2_cases": 30,
+    "h2_seed_base": 2026122201
+  },
+  "results": {
+    "lex_parse": "50000 passed (fuzz_smoke l-frontend)",
+    "resolve_check": "20000 passed (fuzz_smoke l-hir)",
+    "lower_verify": "10000 passed (fuzz_smoke l-mir)",
+    "h1_structural": {
+      "cases": 2000,
+      "tests": 2,
+      "passed": 2,
+      "failed": 0,
+      "seconds": 307.02
+    },
+    "h2_differential": {
+      "cases": 30,
+      "seed_base": 2026122201,
+      "tests": 2,
+      "passed": 2,
+      "failed": 0,
+      "seconds": 295.65,
+      "diff": "Man -O0/-O2 vs C clang -O0/-O2 (stdout/exit/generated)"
+    }
+  },
+  "started_at": "2026-12-22T20:45:32+08:00",
+  "ended_at": "2026-12-22T20:56:22+08:00",
+  "total_seconds": 650.0,
+  "exit_code": 0,
+  "note": "单批 30 例新种子基（非连续多晚/多批）；H1 2000 同步跑；日志在本机 %TEMP%\\b4r8_h2.log（不入库）；候选 C 未冻结，C 冻结后按 m01-evidence-refresh §3 重跑。"
+}

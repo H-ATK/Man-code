@@ -14,7 +14,7 @@
 | EV-H3-SOAK-1 | `docs/l9.5/h3-soak-report.json` | 无 git 字段（generated_at 20:34:25） | scale 1.0 × **5** 轮：**5 passed / 0 failed**；total 30.5s；5 workloads（10k-fields-struct/10k-functions/...） |
 | EV-H3-SOAK-2 | `docs/l9.5/h3-soak-report-scale2.json` | 无 git 字段（20:34:59） | scale 2.0 × **3** 轮：**3 passed / 0 failed**；total 33.01s |
 | EV-ELF-REPRO | `docs/l9.5/linux-elf-repro.json` | `f4b61818`（20:45:02；代码树=34ce4f98） | x86_64-unknown-linux-musl；两次 clean rebuild：**equal=true**；hash `de2842ba04dc7dbb519ecad271a6c1e4cfcda59cc929f5099673b02f499a13c1`；size **4,334,976**；build1/2 = 32.52s/24.53s；**smoke ok=true**（`linux-smoke.ps1 -Quick`：QEMU Alpine；exit 0）；**诚实：Windows 宿主交叉构建，不是 Linux 宿主原生全量** |
-| EV-H2-NIGHTLY | `docs/l9.5/h2-nightly-2026-12-22.json` | （回填） | 单批 30 例新种子基（fuzz-long.ps1 -H2SeedBase 2026122201） |
+| EV-H2-NIGHTLY | `docs/l9.5/h2-nightly-2026-12-22.json` | 无 git 字段（20:45:32–20:56:22） | `fuzz-long.ps1 -H2SeedBase 2026122201`：FUZZ SMOKE 50000+20000+10000 通过；**H1 2000 例 2/2 通过（307.02s）**；**H2 差分 30 例 2/2 通过（295.65s，seed base 2026122201）**；总 650s；exit 0；**单批，非多晚/多批** |
 | EV-H3-OVERNIGHT | `docs/l9.5/h3-soak-night.json` | — | **未跑**（需 8h 夜间窗口；不写通过） |
 
 **未在主线段（保持 verify/fix 归属）**：EV-LINUX-AUDIT（verify：`linux-host-audit.ps1`；本机 Linux 宿主全量已有 GHA blocking 证据，见 `linux-full-ci-job-2026-12-22.md`）、EV-VERIFY-AUDIT（verify：`verify-release-readiness.ps1`；其工作树脚本有 WIP，主线不代跑）、EV-ARTIFACTS / EV-SBOM-LICENSE（F-03/F-01）。
@@ -39,11 +39,11 @@ powershell -NoProfile -ExecutionPolicy Bypass -File scripts\stress-h3-soak.ps1 -
 powershell -NoProfile -ExecutionPolicy Bypass -File scripts\linux-elf-repro.ps1 -RunSmoke
 powershell -NoProfile -ExecutionPolicy Bypass -File scripts\fuzz-long.ps1 -H2SeedBase 2026122201   # H2 nightly（~10min）
 ```
-- 实测耗时：evidence-counts ≈1min；conformance ≈4min（wall 243.3s）；release build+real-bench×2 ≈2min；H3 soak×2 ≈1.5min；elf-repro -RunSmoke ≈10min（2 次 musl 构建 + QEMU Alpine smoke）；H2 ≈（回填）。
+- 实测耗时：evidence-counts ≈1min；conformance ≈4min（wall 243.3s）；release build+real-bench×2 ≈2min；H3 soak×2 ≈1.5min；elf-repro -RunSmoke ≈10min（2 次 musl 构建 + QEMU Alpine smoke）；fuzz-long H1 2000 + H2 30 ≈10.8min（650s）。
 - 经验：`real-bench` 要 debug 报告必须显式 `MAN_LANC=target\debug\lanc.exe`（否则缺省 release）；`linux-elf-repro` 的 smoke 走 QEMU Alpine（`%TEMP%\alpine-virt.iso` + `alpine-boot\boot`），约 5–8min；PowerShell 生成的 JSON 可能带 BOM（读取用 `utf-8-sig`）。
 
 ## 4. 边界/剩余（如实）
-- **未重生成/未跑**：H3 overnight 8h（未跑）；H2 多批连续（本文件单批 30 例；多晚仍缺）；EV-LINUX-AUDIT / EV-VERIFY-AUDIT（verify）；EV-ARTIFACTS / EV-SBOM-LICENSE（F-01/F-03）；`verify-release-readiness` 的 drift 清零留 verify 复跑。
+- **未重生成/未跑**：H3 overnight 8h（未跑）；H2 多批/多晚（本文件单批 30 例、新种子基 2026122201；连续多晚仍缺）；EV-LINUX-AUDIT / EV-VERIFY-AUDIT（verify）；EV-ARTIFACTS / EV-SBOM-LICENSE（F-01/F-03）；`verify-release-readiness` 的 drift 清零留 verify 复跑。
 - **候选 C 未冻结**：本刷新不构成「候选证据包冻结」；C 冻结后按 §3 重跑并更新 manifest/report commit；IR-04 仍待 C。
 - **不改判**：GAP-25/L-01 等状态已由 R6/R7 处理（Linux full 转 blocking）；本文件不改变 GAP-25 整体未关闭；H3 8h/H2 多批/真机/clean VM/Fedora/离线/arm64 仍开放。
 - 并行/修复 AI WIP 未动；lock 本轮由主线持有（证据运行期间）；无并行全量门。
