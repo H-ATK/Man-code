@@ -28,6 +28,7 @@ $Stage = $PSScriptRoot
 $ManifestPath = Join-Path $Root 'install-manifest.json'
 $BinDir = Join-Path $Root 'bin'
 $PathKey = if ($env:MAN_INSTALL_PATH_KEY) { $env:MAN_INSTALL_PATH_KEY } else { 'HKCU:\Environment' }
+$sep = [IO.Path]::DirectorySeparatorChar
 
 function Fail([string]$Message) {
     Write-Host "error: $Message" -ForegroundColor Red
@@ -202,6 +203,68 @@ if (-not (Test-Path -LiteralPath $StageManifest)) {
     Fail "$StageManifest missing -- the package is incomplete"
 }
 
+# --- F-02: package integrity preflight (fail-closed; runs BEFORE any existing install is touched) ---
+# A corrupted/truncated/incomplete package must never overwrite a working install, and must never
+# be installed half-way. Checks: manifest parses, product=man-lang, version present, files list
+# non-empty with sha256 for each, every listed file exists inside the package dir with matching
+# sha256, bin/lanc.exe is listed and looks like a PE binary (MZ), and no path escapes the package.
+try {
+    $pkg = [IO.File]::ReadAllText($StageManifest, [Text.Encoding]::UTF8) | ConvertFrom-Json
+} catch {
+    Fail "manifest.json is not valid JSON -- package is corrupt; refusing to install (existing install untouched)"
+}
+if ($null -eq $pkg -or "$($pkg.product)" -ne 'man-lang') {
+    Fail "manifest.json product is not 'man-lang' -- refusing to install (existing install untouched)"
+}
+if ([string]::IsNullOrWhiteSpace("$($pkg.version)")) {
+    Fail "manifest.json has no version -- package is incomplete; refusing to install (existing install untouched)"
+}
+$stageFiles = @($pkg.files)
+if ($stageFiles.Count -eq 0) {
+    Fail "manifest.json lists no files -- package is incomplete; refusing to install (existing install untouched)"
+}
+$sep = [IO.Path]::DirectorySeparatorChar
+$stagePrefix = ([IO.Path]::GetFullPath($Stage)).TrimEnd($sep) + $sep
+$hasLanc = $false
+foreach ($sf in $stageFiles) {
+    $rel = [string]$sf.path
+    if ([string]::IsNullOrWhiteSpace($rel)) {
+        Fail "manifest.json has a file entry without path -- refusing to install (existing install untouched)"
+    }
+    $candidate = $rel.Replace('/', $sep)
+    if ([IO.Path]::IsPathRooted($candidate)) {
+        Fail "manifest.json entry is absolute (escapes package dir): $rel -- refusing to install (existing install untouched)"
+    }
+    $fullAbs = [IO.Path]::GetFullPath((Join-Path $Stage $candidate))
+    if (-not $fullAbs.StartsWith($stagePrefix, [StringComparison]::OrdinalIgnoreCase)) {
+        Fail "manifest.json entry escapes the package dir: $rel -- refusing to install (existing install untouched)"
+    }
+    if (-not (Test-Path -LiteralPath $fullAbs)) {
+        Fail "package file missing: $rel -- refusing to install (existing install untouched)"
+    }
+    $exp = ([string]$sf.sha256).ToLower()
+    if ($exp.Length -ne 64 -or ($exp -notmatch '^[0-9a-f]{64}$')) {
+        Fail "manifest.json entry has no valid sha256: $rel -- refusing to install (existing install untouched)"
+    }
+    $act = (Get-FileHash -LiteralPath $fullAbs -Algorithm SHA256).Hash.ToLower()
+    if ($act -ne $exp) {
+        Fail "package file corrupted (sha256 mismatch): $rel -- refusing to install (existing install untouched)"
+    }
+    if ($rel -eq 'bin/lanc.exe' -or $rel -eq 'bin\lanc.exe') { $hasLanc = $true }
+}
+if (-not $hasLanc) {
+    Fail "manifest.json does not list bin/lanc.exe -- package is incomplete; refusing to install (existing install untouched)"
+}
+$fsHead = [IO.File]::OpenRead($StageLanc)
+try {
+    $magic = New-Object byte[] 2
+    $nRead = $fsHead.Read($magic, 0, 2)
+} finally { $fsHead.Close() }
+if ($nRead -lt 2 -or $magic[0] -ne 0x4D -or $magic[1] -ne 0x5A) {
+    Fail "bin/lanc.exe is not a PE executable (missing MZ header) -- package is corrupt; refusing to install (existing install untouched)"
+}
+Write-Host "package preflight ok: version=$($pkg.version) files=$($stageFiles.Count) sha256+PE verified"
+
 if ((Test-Path -LiteralPath $ManifestPath) -or (Test-Path -LiteralPath (Join-Path $BinDir 'lanc.exe'))) {
     if (-not $Force) {
         Fail "$Root already exists (use -Force to upgrade, -Uninstall to remove)"
@@ -214,17 +277,14 @@ if ((Test-Path -LiteralPath $ManifestPath) -or (Test-Path -LiteralPath (Join-Pat
     }
 }
 
-$version = 'unknown'
-try {
-    $pkg = [IO.File]::ReadAllText($StageManifest, [Text.Encoding]::UTF8) | ConvertFrom-Json
-    if ($null -ne $pkg.version -and "$($pkg.version)" -ne '') { $version = [string]$pkg.version }
-} catch { }
+$version = [string]$pkg.version
 
 $dirs = New-Object System.Collections.Generic.List[string]
 $files = New-Object System.Collections.Generic.List[object]
+$installedDest = @{}
 
 function Record-Dir([string]$Full) {
-    $rel = $Full.Substring($Root.TrimEnd('\').Length).TrimStart('\')
+    $rel = $Full.Substring($Root.TrimEnd($sep).Length).TrimStart($sep)
     if ($rel -eq '') { return }
     if (-not $dirs.Contains($rel)) { $dirs.Add($rel) }
 }
@@ -237,25 +297,29 @@ function Ensure-Dir([string]$Full) {
 }
 
 function Add-File([string]$Source, [string]$Destination) {
-    $rel = $Destination.Substring($Root.TrimEnd('\').Length).TrimStart('\')
+    $rel = $Destination.Substring($Root.TrimEnd($sep).Length).TrimStart($sep)
     $dir = Split-Path -Parent $Destination
     if ($dir) { Ensure-Dir $dir }
     Copy-Item -LiteralPath $Source -Destination $Destination -Force
     $hash = (Get-FileHash -LiteralPath $Destination -Algorithm SHA256).Hash.ToLower()
-    $files.Add([ordered]@{ path = ($rel -replace '\\', '/'); sha256 = $hash; kind = 'file' })
+    $files.Add([ordered]@{ path = ($rel.Replace($sep, '/')); sha256 = $hash; kind = 'file' })
+    $script:installedDest[$Destination.ToLower()] = $true
 }
 
 $rootCreated = -not (Test-Path -LiteralPath $Root)
 Ensure-Dir $Root
 Ensure-Dir $BinDir
 
-Add-File $StageLanc (Join-Path $BinDir 'lanc.exe')
-foreach ($name in @('README.md', 'mans.toml', 'manifest.json', 'LICENSE', 'sbom.spdx.json')) {
-    $src = Join-Path $Stage $name
-    if (Test-Path -LiteralPath $src) {
-        Add-File $src (Join-Path $Root $name)
-    }
+# F-02: copy EVERY file listed in the validated package manifest (manifest-driven) so that
+# nested payloads (full packages: lib/man/llvm/..., MSVC sysroot libs, targets, ...) are not
+# silently dropped by a hardcoded list (previous behavior missed lib/**, mans.lock, ...).
+foreach ($sf in $stageFiles) {
+    $rel = ([string]$sf.path).Replace('/', $sep)
+    if ($rel -eq 'manifest.json') { continue }
+    Add-File (Join-Path $Stage $rel) (Join-Path $Root $rel)
 }
+# manifest.json itself is the package metadata (not self-listed): copy after the payload.
+Add-File $StageManifest (Join-Path $Root 'manifest.json')
 
 $stageTargets = Join-Path $Stage 'targets'
 if (Test-Path -LiteralPath $stageTargets) {
@@ -267,7 +331,7 @@ if (Test-Path -LiteralPath $stageTargets) {
         if ($_.PSIsContainer) {
             Ensure-Dir $dest
         } else {
-            Add-File $_.FullName $dest
+            if (-not $installedDest.ContainsKey($dest.ToLower())) { Add-File $_.FullName $dest }
         }
     }
 }

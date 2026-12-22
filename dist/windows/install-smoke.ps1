@@ -48,15 +48,23 @@ function Run-Installer([string[]]$CliArgs) {
 
 try {
     # ---- fake portable package ------------------------------------------------
+    # F-02: install.ps1 now validates the package manifest (product/version/files+sha256/PE MZ)
+    # before touching any install; the fixture must therefore be a *valid* manifest package.
     New-Item -ItemType Directory -Path (Join-Path $stage 'bin') -Force | Out-Null
     New-Item -ItemType Directory -Path (Join-Path $stage 'targets\x86_64') -Force | Out-Null
-    Set-Content -LiteralPath (Join-Path $stage 'bin\lanc.exe') -Value 'fake exe' -Encoding ASCII
+    Set-Content -LiteralPath (Join-Path $stage 'bin\lanc.exe') -Value 'MZfake exe' -Encoding ASCII
     Set-Content -LiteralPath (Join-Path $stage 'README.md') -Value 'readme' -Encoding ASCII
     Set-Content -LiteralPath (Join-Path $stage 'mans.toml') -Value 'name = "x"' -Encoding ASCII
-    Set-Content -LiteralPath (Join-Path $stage 'manifest.json') -Value '{"version":"9.9.9"}' -Encoding ASCII
     Set-Content -LiteralPath (Join-Path $stage 'LICENSE') -Value 'MITNC-1.0 fixture' -Encoding ASCII
     Set-Content -LiteralPath (Join-Path $stage 'sbom.spdx.json') -Value '{}' -Encoding ASCII
     Set-Content -LiteralPath (Join-Path $stage 'targets\x86_64\y.txt') -Value 'target' -Encoding ASCII
+    $fx = @()
+    foreach ($rel in @('bin/lanc.exe', 'README.md', 'mans.toml', 'LICENSE', 'sbom.spdx.json')) {
+        $full = Join-Path $stage ($rel -replace '/', '\')
+        $fx += [ordered]@{ path = $rel; bytes = (Get-Item -LiteralPath $full).Length; sha256 = (Get-FileHash -LiteralPath $full -Algorithm SHA256).Hash.ToLower() }
+    }
+    $fxManifest = [ordered]@{ schema = 1; product = 'man-lang'; version = '9.9.9'; commit = 'fixture'; files = $fx } | ConvertTo-Json -Depth 6
+    [IO.File]::WriteAllText((Join-Path $stage 'manifest.json'), $fxManifest, (New-Object System.Text.UTF8Encoding($false)))
     Copy-Item -LiteralPath $InstallSrc -Destination (Join-Path $stage 'install.ps1')
 
     # ---- isolated user PATH ---------------------------------------------------

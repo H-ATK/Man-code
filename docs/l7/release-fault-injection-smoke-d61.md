@@ -1,0 +1,54 @@
+# D61 Windows 安装器：包完整性 preflight + 升级/降级/回滚/故障注入 smoke（F-02 第一片；2026-12-22）
+
+> 口径：**Gate-L 未过、无已发布版本、1.0 未完成**；本页描述已执行的本地 smoke 与仍开放项；**不写“发布就绪/已发布/真机全验”**。
+> 关联：`docs/l9.5/release-fault-injection-2026-12-22.md`（29 例 FI 目录；本页覆盖 B 组 D61/Windows 安装器子集）、`docs/l9.5/release-checklist-2026-12-22.md`（REL-04/REL-07、R-11）、`dist/windows/install.ps1`、`dist/windows/install-upgrade-smoke.ps1`、`dist/windows/install-smoke.ps1`、`dist/windows/install-snapshot.ps1`。
+
+## 1. 本轮修复的真实缺口（旧 `dist/windows/install.ps1`）
+
+1. **包完整性未校验（fail-open）**：安装器只检查 `bin\lanc.exe` 与 `manifest.json` **存在**；manifest 不解析也不校验 `sha256`、不校验 PE 魔数。→ 损坏/截断/缺件的包可被安装；且 `-Force` 升级时**先删旧安装再装新包**，坏包会让旧版被删、换成坏包（实测旧安装器：坏包 `exit 0`、既有 v9.9.8 被覆盖为 v9.9.7、README/lanc 被替换）→ 「无法启动/无法回滚」风险（P0 类）。
+2. **硬编码复制清单漏装真实载荷**：旧代码只复制 `bin\lanc.exe` + `README.md/mans.toml/manifest.json/LICENSE/sbom.spdx.json`（+ `targets/`）：**`manifest.json` 列出的 `mans.lock`、`lib/man/llvm/**`（full 自包含的私有 LLVM/LLD）、MSVC sysroot libs、其它嵌套载荷全部漏装**→ full 便携包经 D61 安装器安装后缺 LLVM/缺文件，与包 manifest 不一致（旧安装器实测：嵌套载荷/manifest 中 4 个文件缺失）。
+
+## 2. 修（`dist/windows/install.ps1`；仅发布线安装器；不碰语言核心/CI）
+
+- **新增 preflight（在任何既有安装被触碰之前；fail-closed）**：
+  - manifest 必须可解析；`product == 'man-lang'`；`version` 非空；`files` 非空；
+  - 每个条目：有 `path`、`sha256` 为 64 位 hex、路径非绝对且不逃逸包目录（`GetFullPath` + 前缀校验，覆盖 `../`、绝对路径、UNC）；
+  - 每个列出文件存在且 **sha256 与 manifest 一致**；
+  - 必须列出 `bin/lanc.exe`，且其文件头为 **PE `MZ`**；
+  - 失败时 `Fail`（exit 1）且**既有安装完全不动**（可继续启动/可回滚）。
+- **manifest 驱动复制**：按校验过的 `files` 逐项复制到安装根（保留相对路径/建目录）；`manifest.json` 自身最后复制；`targets/` 兜底只补未安装文件（旧布局兼容）。
+- 既有 D61 行为保留（install-manifest、`-Force` 升级清理旧清单、`-Uninstall` 只删清单内、PATH 精确增删、不跟随 reparse point、重复卸载 no-op）。
+
+## 3. 新 smoke：`dist/windows/install-upgrade-smoke.ps1`
+
+隔离环境（临时 prefix + HKCU 测试键 `MAN_INSTALL_PATH_KEY`；不触碰真实用户 PATH）；夹具为**合法 manifest 包**（product/version/files+sha256、PE `MZ` 假 lanc、嵌套 `lib/man/llvm/bin/fake-llvm.txt` 与 `sub/data/nested.txt`、A/B 两版）：
+
+| # | 场景 | 断言 |
+|---|---|---|
+| 1 | 新装 A（9.9.8） | exit 0；manifest 版本；嵌套载荷/manifest 列出的全部文件已装且 hash 一致；PATH 恰一次 |
+| 2 | 升级 A→B（`-Force`） | 版本/README/嵌套载荷变 B；A-only 旧文件被清；B-only 装入；hash 全对；PATH 不重复；用户文件（prefix 内 `my-notes.txt`）与外部工程目录保留 |
+| 3 | 降级/回滚 B→A（`-Force`） | 回到 9.9.8；B-only 清；A-only 回；嵌套载荷回 A；hash 全对；PATH 一次；数据保留 |
+| 4 | 故障注入（`-Force` 均须 exit≠0 且**既有 A 原样**：版本/README/lanc/嵌套载荷/A-only/hash/PATH 全查） | 4a 载荷字节篡改（sha 不符）；4b 非 PE `lanc.exe`（manifest hash 自洽但无 MZ）；4c manifest 非法 JSON；4d manifest 列出缺失文件；4e manifest 路径逃逸 `../`；4f 既有安装未加 `-Force` |
+| 5 | 回滚后卸载 | 清单内文件（含嵌套/`manifest.json`/`install-manifest.json`）删除；**用户文件与外部工程保留**；PATH 精确恢复 `C:\Existing` |
+| 6 | 恢复与幂等 | 卸载后可重装 A（版本+PATH 正常）；再卸 PATH 恢复；第三次卸载 `nothing to uninstall` |
+
+## 4. 验证（2026-12-22 本机；`powershell` 5.1）
+
+| 运行 | 结果 |
+|---|---|
+| 新安装器 × `install-upgrade-smoke.ps1` | **ALL PASS**（exit 0；6 组 + 6 个故障注入） |
+| 新安装器 × `install-smoke.ps1`（既有 D61 验收入口，夹具已升级为合法 manifest 包） | **ALL PASS**（exit 0） |
+| 新安装器 × `install-snapshot.ps1`（零残留快照） | **ALL PASS**（exit 0） |
+| **旧安装器（`HEAD:dist/windows/install.ps1`）× `install-upgrade-smoke.ps1 -InstallSrc <old>`** | **FAILED（exit 1）**：嵌套载荷/manifest 4 文件漏装；**损坏包被接受（exit 0）→ 既有 v9.9.8 被覆盖为坏包 v9.9.7** → 证明 fail-closed preflight 与 manifest 驱动复制是真实修复 |
+
+> 边界：smoke 用**夹具包**（非真实 full 载荷）；真实 full 包重建/校验属 F-03；Inno 安装器走独立 `inno.iss`（不受本次 `install.ps1` 改动影响，其升级/回滚仍未覆盖）。
+
+## 5. F-02 仍开放（未做，不宣称完成）
+
+- **Inno 升级/降级/回滚**（`inno.iss` 旧→新、新→旧、卸载器损坏/install-manifest 损坏）；
+- **Linux deb/rpm/tar 升级/降级/回滚**（clean env）；
+- **离线**（Linux `unshare -n` / 隔离环境）；
+- **断电/中断/磁盘不足/权限/只读目录**（FI-B04/B08）、**卸载器损坏**（FI-B09）、**`install-manifest.json` 损坏**；
+- **clean Windows VM / Fedora-RHEL / 干净 Linux VM / arm64 / 网络隔离** 实跑（F-04；`ENV_BLOCKED`）；
+- 真实候选资产集上的完整 FI 执行（需 F-03 + 隔离环境 E-13）。
+- 本页只是「F-02 第一片（D61/Windows 安装器）」的已执行证据；**P0 损失（无法回滚/无法启动/数据损坏）仍需在隔离环境完成全量 FI 后才能判定**。

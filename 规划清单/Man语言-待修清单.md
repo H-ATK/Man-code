@@ -19,7 +19,7 @@
 ## 当前待修（修复 AI；按用户/Lead 派单）
 
 > **2026-12-22 新增（verify-release 首期+二期发现；用户已放行开工：F-01 优先、F-02/F-03 随后、F-04 需环境；F-05..F-07 发布线新增；B4-R2 已提交、锁空闲可开工；若 B4-R3 开 gate 则只读；只修不推新特性）**
-- [ ] **F-02 发布/安装 smoke 缺口**：升级/降级/回滚/离线/Inno 升级/P0 故障注入 smoke（首期标 MISSING `REL-04`/`REL-07`）；以脚本/清单+可复现证据补齐；破坏性用例只在隔离环境；先写计划/夹具。
+- [ ] **F-02 发布/安装 smoke 缺口（余项）**：**D61 Windows 安装器片已落**（`install.ps1` 包完整性 fail-closed + manifest 驱动复制；`dist/windows/install-upgrade-smoke.ps1` 升级/降级/回滚/数据保持/6 故障注入；旧安装器对照 FAILED；见 `docs/l7/release-fault-injection-smoke-d61.md`）；**剩**：Inno 升级/降级/回滚（独立 `inno.iss`）、离线、Linux deb/rpm/tar 升级/回滚、断电/中断/磁盘不足/权限/只读目录、卸载器损坏、install-manifest 损坏、clean VM（F-04/环境）。
 - [ ] **F-03 候选发布资产集重建**：`dist/out` full/portable 与 `SHA256SUMS` 不一致、Inno 未列、zip manifest commit 旧；候选 commit 上重建并逐项校验（`scripts/install-verify-artifacts.ps1` 可复用）。
 - [ ] **F-04 干净环境实跑回填**：干净 Windows VM / Fedora-RHEL / 干净 Linux VM / 离线 / 升级-降级-回滚；按 `docs/l9.5/verify-clean-vm-playbook-2026-12-22.md` 执行后回填 `docs/l7/acceptance-18.8.md`；需环境 E-01..E-12；未跑不写通过。
 - 说明：F-01 最紧急（D92 许可元数据一致性）；F-02..F-04 需按环境/窗口排；**不抢主线 P0/全量门**；需要核心/CI 改动先提 Lead。

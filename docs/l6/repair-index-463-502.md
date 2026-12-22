@@ -12,6 +12,8 @@
 | 464 | [`repair-464-f07-release-notes-2026-12-22.md`](repair-464-f07-release-notes-2026-12-22.md) | **F-07 发布说明重写**：`docs/l7/release-notes-1.0.md` 旧 12-12 草案（MIT/1.0 冻结/L8-L9 列 1.x/slim-only/935 测试）→ 2026-12-22 草案（非发布公告）：MITNC-1.0/D48 不签名/Gate-L 未过无发布/1.0 未完成/Linux full 观察期/ENV_BLOCKED/L2 NOT PASSED/真实负载 6 项+`shifts` waiver/候选资产不自洽→F-03/回滚未演练/不写“已发布、可用、真机全验、1.0 完成”；删 F-07 行；只改文档 |
 | 465 | [`repair-465-f05-f06-provenance-audit-2026-12-22.md`](repair-465-f05-f06-provenance-audit-2026-12-22.md) | **F-05 provenance 生成器 + F-06 候选审计步骤**：`dist/provenance.ps1`（commit/run id/ref/LLVM/assets/SHA256SUMS 逐行校验/audit digest/`is_signed=false`/`is_release=false`；`-Strict` sums 坏→exit 2）+ `docs/l7/release-candidate-audit.md`（4 步 SOP + 决策表：任何 finding→不合格不进 VM/发布）；实测 good/bad/dist-out 旧产物（sums_ok=false、Inno unlisted）；删 F-06；F-05 留余项（release.yml 挂接→Lead/verify） |
 | 466 | [`repair-466-dap-recv-timeout-flake-2026-12-22.md`](repair-466-dap-recv-timeout-flake-2026-12-22.md) | **DAP 测试偶发超时 flake**：`tests/dap.rs` harness `recv_timeout(20s)`→默认 **60s** + `MAN_DAP_RECV_TIMEOUT_SECS` 覆盖 + 失败消息带秒数（适配器无 20s 等待→非产品死锁）；全量 dap 107/107（29.1s）；env=1 实证消息显示 1s；16 路并行旧 20s/新 60 均 16/16（本机未复现门满载 flake，如实）；删待修该行；`dap` 107 不变 |
+| 467 | [`repair-467-f02-d61-upgrade-rollback-integrity-2026-12-22.md`](repair-467-f02-d61-upgrade-rollback-integrity-2026-12-22.md) | **F-02 第一片（D61 Windows 安装器）**：`install.ps1` 包完整性 fail-closed（manifest/product/version/sha256/PE MZ/路径逃逸；失败不动既有安装）+ manifest 驱动复制（修 `mans.lock`/`lib/man/llvm/**` 漏装）；新 `install-upgrade-smoke.ps1`（升级/降级/回滚/数据保持/6 故障注入/卸载恢复/幂等）；新安装器 ALL PASS（upgrade/install-smoke/install-snapshot），**旧安装器对照 FAILED**（坏包被接受覆盖旧版+漏装）；`docs/l7/release-fault-injection-smoke-d61.md`；F-02 留余项（Inno/离线/Linux/中断/权限/clean VM） |
+
 
 
 
