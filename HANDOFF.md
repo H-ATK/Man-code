@@ -29,6 +29,15 @@
 - **修复 AI 已暂停（用户 22:5x）**：需要修时由 **Lead 派只修子智能体**（`repair`）；只修不推新特性；**候选 C=`b1d569b8` 固定，任何修复不得静默改 C；post-C 修复是否进候选由 Lead 决定 C+1**。当前无待修代码缺陷：F-05 完成；F-02 余项（rpm 本地/断电/磁盘/离线/clean VM）由 verify/F-04 验证；F-03/F-04 缺陷出现时 Lead 派 repair 并留证（验证线不改 dist/代码/CI）。
 - **不改**：CI/核心/dist/资产；不提前关闭 IR-06/F-01/F-03/F-04；不宣告 Gate-L/1.0/发布；P0 不 waiver。
 
+## 🌙 00:25 更新：B5-R6 / verify 19 文件已提交；ISO 提速
+
+- **B5-R6 `e35b22e2`**（GAP-03 非 Copy 元素切片视图；测试 1753→1754；门尝试1失败→尝试2 **1754/0/6/146/716.5s + QEMU 8/8**）；B5-R1–R6 均不入 C/C+1；**stale lock（B5-R6 attempt2）已释放**（00:24；确认无 cargo/check/qemu；B5-R6 已提交）；B5-R7 待起。
+- **verify `b2fbe549`**：19 文件已提交（post-C 实验 51097922868 证据 5 件；WSL rpm 载荷 C 23 PASS/无 SBOM；`verify-linux-rpm-wsl.sh`；F-04/F-03/EV-SBOM/attestation；P5 §19/事实索引）；HEAD `b2fbe549`；工作树仅 `docs/l9.5/gl-05-qemu-verify`（非本线）；`dist/linux/__pycache__` 已清。
+- **B5-R5 release `51102549043` success**（5528a7b7；dev-latest 现=B5-R5 集，非 47ae162e）；47ae162e Linux3 已归档 `postc-release-51097922868{,-linux}`；post-C 仅实验不入 C/C+1。
+- **ISO**：约 **2.16GB/4.9GB**（00:24；约 1MB/s，ETA ~01:10）；完成后可准备 Windows VM（管理员/UAC 项留明早/搁置）。
+- **C+1 明早定**：C + cherry-pick 95052050/47ae162e + manifest/EV/counts；纯分支/`workflow_dispatch`；C+1 counts 实测、manifest.commit=C+1；C+1 release/9 项/审计/归档；C 归档不变；independent task-21 后。
+- **F-04/F-01/F-03/IR-22/F-02 保持 OPEN**；EV-MANIFEST 不覆盖；H3 missing；管理员/UAC 搁置；P0 不 waiver；不宣告 Gate-L/1.0/发布。
+
 ## 🌙 00:10 更新：post-C 实验成功/归档；B5-R5/B5-R6；C+1 明早
 
 - **post-C 实验 `51097922868`（47ae162e = B5-R4 5c7d92 + repair 481 95052050 + docs）完成/success**：Linux tar/deb/rpm 真实构建成功；verify 只读审计：`install-verify-artifacts -Strict -AuditLinuxInternals` findings 0；`audit-packages.py` 0（tar/deb SBOM 9,762B/SPDX-2.3/LicenseRef-MITNC、manifest commit=47ae162e/files=15、LICENSE）；WSL rpm 23 PASS/0 FAIL（30 路径、%{LICENSE}、SBOM 两路径一致、doctor 0/0、--root 零残留）；provenance commit=47ae162e/run=51097922868/sums_ok/audit0；**仅 post-C 实验，不记入 C/C+1**；C 固定 b1d569b8/归档不动。
