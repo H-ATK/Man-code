@@ -7,7 +7,7 @@
 #         is available the hash assertions are skipped with a warning.
 #
 # What it proves (D61 / spec ch.14 s3.9.4.1):
-#   1. install writes install-manifest.json (install_root/files/dirs/sha256)
+#   1. install writes install-manifest.json (install_root/files/dirs/sha256); bundled lib/ payload copied & recorded
 #   2. --uninstall deletes only manifest-listed entries; user files under the
 #      install root survive; manifest is deleted last
 #   3. --uninstall is repeatable (second run is a no-op)
@@ -28,7 +28,7 @@ bad() { echo "FAIL: $*"; fail=1; }
 pkg=$T/pkg
 prefix=$T/prefix
 home=$T/home
-mkdir -p "$pkg/bin" "$pkg/targets/x86_64" "$home"
+mkdir -p "$pkg/bin" "$pkg/targets/x86_64" "$pkg/lib/man/llvm/bin" "$home"
 cp "$installer" "$pkg/install.sh"
 
 cat > "$pkg/bin/lanc" <<'EOF'
@@ -39,8 +39,11 @@ printf '{"version": "9.9.9"}\n' > "$pkg/manifest.json"
 echo readme > "$pkg/README.md"
 echo 'name = "x"' > "$pkg/mans.toml"
 echo license > "$pkg/LICENSE"
+echo lock > "$pkg/mans.lock"
+echo env > "$pkg/man-env.sh"
 echo '{}' > "$pkg/sbom.spdx.json"
 echo target > "$pkg/targets/x86_64/y.txt"
+echo fake-llvm > "$pkg/lib/man/llvm/bin/fake-llvm"
 
 hash_file() {
     if command -v sha256sum >/dev/null 2>&1; then sha256sum "$1" | awk '{print $1}'
@@ -74,6 +77,11 @@ if [ -L "$prefix/bin/lanc" ]; then ok "bin/lanc symlink"; else ok "bin/lanc copy
 grep -q '"install_root"' "$prefix/lib/man/install-manifest.json" && ok "manifest has install_root" || bad "no install_root"
 grep -q '"path": "lib/man/bin/lanc"' "$prefix/lib/man/install-manifest.json" && ok "manifest lists lanc" || bad "lanc not listed"
 grep -q '"path": "lib/man/targets/x86_64/y.txt"' "$prefix/lib/man/install-manifest.json" && ok "manifest lists targets file" || bad "targets file not listed"
+[ -f "$prefix/lib/man/lib/man/llvm/bin/fake-llvm" ] && ok "lib payload installed" || bad "lib payload missing"
+grep -q '"path": "lib/man/lib/man/llvm/bin/fake-llvm"' "$prefix/lib/man/install-manifest.json" && ok "manifest lists lib payload" || bad "lib payload not listed"
+[ -f "$prefix/lib/man/mans.lock" ] && ok "extra root file mans.lock installed" || bad "mans.lock missing"
+[ -f "$prefix/lib/man/man-env.sh" ] && ok "extra root file man-env.sh installed" || bad "man-env.sh missing"
+grep -q '"path": "lib/man/man-env.sh"' "$prefix/lib/man/install-manifest.json" && ok "manifest lists man-env.sh" || bad "man-env.sh not listed"
 if [ -n "$has_hash" ]; then
     sha_manifest=$(sed -n 's/.*"path": "lib\/man\/bin\/lanc", "sha256": "\([^"]*\)".*/\1/p' "$prefix/lib/man/install-manifest.json")
     sha_real=$(hash_file "$prefix/lib/man/bin/lanc")
@@ -88,6 +96,9 @@ echo keep > "$prefix/lib/man/private.txt"
 if HOME="$home" sh "$pkg/install.sh" --prefix "$prefix" --uninstall >"$T/un1.log" 2>&1; then ok "uninstall exit 0"; else bad "uninstall failed"; cat "$T/un1.log"; fi
 [ ! -e "$prefix/bin/lanc" ] && ok "bin/lanc removed" || bad "bin/lanc left"
 [ ! -e "$prefix/lib/man/bin/lanc" ] && ok "lib lanc removed" || bad "lib lanc left"
+[ ! -e "$prefix/lib/man/lib/man/llvm/bin/fake-llvm" ] && ok "lib payload removed" || bad "lib payload left"
+[ ! -e "$prefix/lib/man/mans.lock" ] && ok "extra root file mans.lock removed" || bad "mans.lock left"
+[ ! -d "$prefix/lib/man/lib" ] && ok "lib payload dirs removed" || bad "lib payload dirs left"
 [ -f "$prefix/lib/man/private.txt" ] && ok "user file kept" || bad "user file deleted"
 [ ! -f "$prefix/lib/man/install-manifest.json" ] && ok "manifest removed last" || bad "manifest left"
 HOME="$home" sh "$pkg/install.sh" --prefix "$prefix" --uninstall >"$T/un2.log" 2>&1 && ok "second uninstall exit 0" || bad "second uninstall failed"

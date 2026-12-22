@@ -16,7 +16,7 @@
 #
 # What it does:
 #   1. copies bin/lanc, README.md, mans.toml, manifest.json (package manifest), targets/,
-#      LICENSE and sbom.spdx.json (when present) under <prefix>/lib/man
+#      lib/ (D53 bundled LLVM/CRT payload when present), LICENSE and sbom.spdx.json under <prefix>/lib/man
 #   2. symlinks <prefix>/bin/lanc -> <prefix>/lib/man/bin/lanc (copy if `ln` is unavailable)
 #   3. writes <prefix>/lib/man/install-manifest.json (the uninstall whitelist)
 #   4. prints the PATH line to add (only --modify-path edits a profile, as a marked block)
@@ -300,6 +300,51 @@ if [ -d "$root_pkg/targets" ]; then
         done
     fi
 fi
+
+# F-03/F-02 (2026-12-22): D53 full packages bundle the private LLVM/LLD under lib/man/llvm/.
+# The installed lanc looks for it exe-relative ($libdir/lib/man/llvm/bin). Copy the whole
+# lib/ tree; without this a full .tar.gz install silently fell back to a system LLVM (or
+# failed) and `doctor` reported D4/D16 errors (observed in WSL with a clean env: installed
+# lanc showed LLVM 21.1.8 + 1 error/1 warning, while the package dir itself showed 23.1.7/0+0).
+if [ -d "$root_pkg/lib" ]; then
+    cp -R "$root_pkg/lib" "$libdir/lib"
+    # Record every directory / file / symlink under lib/ so uninstall leaves no residue.
+    if command -v find >/dev/null 2>&1; then
+        find "$libdir/lib" -type d | while IFS= read -r d; do record_dir "$d"; done
+        find "$libdir/lib" -type f | while IFS= read -r f; do
+            record_file file "$f" "$f"
+        done
+        find "$libdir/lib" -type l | while IFS= read -r f; do
+            record_file symlink "$f" "$f"
+        done
+    fi
+fi
+
+# F-03/F-02 (2026-12-22): copy any OTHER package root files (e.g. mans.lock, man-env.sh) and
+# non-bin/targets/lib directories, so the installed tree matches the package manifest (D16).
+# Fixed-list copy left mans.lock/man-env.sh behind -> installed `doctor` reported
+# "[FAIL] D16 ... man-env.sh (文件不见了)、mans.lock (文件不见了)" (observed in WSL).
+for entry in "$root_pkg"/*; do
+    [ -f "$entry" ] || continue
+    base=$(basename "$entry")
+    case "$base" in
+        README.md|mans.toml|manifest.json|LICENSE|sbom.spdx.json|install.sh) continue ;;
+    esac
+    cp "$entry" "$libdir/$base"
+    record_file file "$entry" "$libdir/$base"
+done
+for entry in "$root_pkg"/*; do
+    [ -d "$entry" ] || continue
+    base=$(basename "$entry")
+    case "$base" in
+        bin|targets|lib) continue ;;
+    esac
+    cp -R "$entry" "$libdir/$base"
+    if command -v find >/dev/null 2>&1; then
+        find "$libdir/$base" -type d | while IFS= read -r d; do record_dir "$d"; done
+        find "$libdir/$base" -type f | while IFS= read -r f; do record_file file "$f" "$f"; done
+    fi
+done
 
 # bin/lanc: symlink when possible, otherwise a copy (both recorded).
 if ln -sf "$libdir/bin/lanc" "$bindir/lanc" 2>/dev/null; then

@@ -54,3 +54,10 @@ powershell -NoProfile -ExecutionPolicy Bypass -File scripts\install-verify-artif
 powershell -NoProfile -ExecutionPolicy Bypass -File dist\provenance.ps1 -ArtifactsDir dist\out -Commit $C -AuditJson <audit.json> -Out <provenance.json> -Strict
 ```
 Linux 资产：GitHub Actions `release.yml`（ubuntu-latest）在 C 上构建 `tar.gz/deb/rpm`（见 workflow）；本地 WSL 重建需先装 Rust 1.100.1 + LLVM 23.1.7/clang/lld/rpmbuild（当前 WSL 未装）。
+
+## 5. 第 473 轮：Linux 预审（Lead 下载集 = run 503/`8a7c77e5`）与 `install.sh` 修复
+
+- **Lead 下载集来源校正**：`Man大文件\f03-linux-0c7224aa`（19:49–19:50）digest = tar `44352886…` / deb `45fa32cf…` / rpm `bc9c9196…` → **run 503（head `8a7c77e5`，success 11:48:15Z）** 的 Linux 产物；**不是 `0c7224aa`**（run 502：`1e25dd6d…`/`c3d0e2b1…`/`e00d2d6a…`）。下载窗口内 dev-latest 已 503→**run 506（head `a7ae78bf`，12:02Z）**：Linux `16d0475a…`/`80432b9d…`/`596f18d0…`、full `c16bbe2a…`、Inno `14a0f63f…`、portable 仍 `baee3aba…` 旧 → **仍非一致集**。rolling dev-latest 是移动靶；Lead 集仅作 `8a7c77e5` 预审、**不得当候选**。
+- **Linux 本机 Strict 预审**：Lead 集 3 资产 + 重算 `SHA256SUMS-linux` → `install-verify-artifacts -Strict` **exit 0、findings=[]、sums_ok=true（3 行）**；JSON `docs/l6/repair-473-f03-linux-preaudit-2026-12-22.json`（无 zip → 无 commit 断言；`expect_commit` 不适用）。
+- **WSL 实装发现并修复 `dist/linux/install.sh`**：full `lib/` 载荷漏装（→ 系统 LLVM 21.1.8 / doctor 1e1w）+ `mans.lock`/`man-env.sh` 漏装（→ D16 1e）；修后 run-503 tar：`--version`=commit `8a7c77e5`+LLVM 23.1.7、`doctor` 0/0、hello 通过、卸载仅留用户文件；`install-smoke.sh` 夹具 ALL PASS。详见 `docs/l7/release-fault-injection-smoke-linux.md`。
+- **候选状态（D107）**：仍**未冻结**；当前 dev-latest（run 506/`a7ae78bf`）非一致集（portable 旧、provenance 缺）；independent 记 C 需 `> a7ae78bf` 且含 `f32dc2ca` 等；候选 = 重发的一致 CI 集。

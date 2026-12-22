@@ -1,0 +1,99 @@
+{
+    "schema":  "man-install-artifacts-audit/v1",
+    "generated_at":  "2026-12-22T20:04:54+08:00",
+    "tool":  "scripts/install-verify-artifacts.ps1",
+    "basis":  "只读：文件哈希/zip 条目/manifest/SBOM/魔数；未运行安装器/未联网/未构建",
+    "mode":  "artifacts",
+    "target_dir":  "C:\\tmp\\f03-linux-audit",
+    "expect_commit":  "72633457",
+    "expect_commit_source":  "git HEAD",
+    "expected_license_spdx":  "LicenseRef-MITNC-1.0",
+    "git_head":  "72633457",
+    "artifacts":  {
+                      "dir":  "C:\\tmp\\f03-linux-audit",
+                      "files":  [
+                                    {
+                                        "name":  "man-lang_0.1.0_amd64.deb",
+                                        "size_bytes":  172845304,
+                                        "mtime":  "2026-12-22 19:50",
+                                        "sha256":  "45fa32cfed2942abe232f053d3e89a22df7675ac425a82198e863150715c8592",
+                                        "magic_hex":  "213C6172",
+                                        "magic_kind":  "ar/deb",
+                                        "listed_in_sums":  true
+                                    },
+                                    {
+                                        "name":  "man-lang-0.1.0-1.x86_64.rpm",
+                                        "size_bytes":  129303741,
+                                        "mtime":  "2026-12-22 19:49",
+                                        "sha256":  "bc9c91964509b3014dd717a266e205e3f75bca089bb20eed93967a8347b3efd9",
+                                        "magic_hex":  "EDABEEDB",
+                                        "magic_kind":  "rpm",
+                                        "listed_in_sums":  true
+                                    },
+                                    {
+                                        "name":  "man-lang-0.1.0-linux-x86_64-full.tar.gz",
+                                        "size_bytes":  174033158,
+                                        "mtime":  "2026-12-22 19:49",
+                                        "sha256":  "44352886b17938044ff05a3e0010a73fe8eea91197ea15c8b616fb5bef8375f4",
+                                        "magic_hex":  "1F8B0800",
+                                        "magic_kind":  "gzip",
+                                        "listed_in_sums":  true
+                                    },
+                                    {
+                                        "name":  "SHA256SUMS-linux",
+                                        "size_bytes":  294,
+                                        "mtime":  "2026-12-22 20:04",
+                                        "sha256":  "e372c91f0ae6f2bd91944a3ff631ba6acddb80e97d2e468c8dbfe2a75ca43b9c",
+                                        "magic_hex":  "34343335",
+                                        "magic_kind":  "unknown",
+                                        "listed_in_sums":  false
+                                    }
+                                ],
+                      "sums":  [
+                                   {
+                                       "file":  "SHA256SUMS-linux",
+                                       "entries":  [
+                                                       {
+                                                           "name":  "man-lang-0.1.0-linux-x86_64-full.tar.gz",
+                                                           "expected_sha256":  "44352886b17938044ff05a3e0010a73fe8eea91197ea15c8b616fb5bef8375f4",
+                                                           "actual_sha256":  "44352886b17938044ff05a3e0010a73fe8eea91197ea15c8b616fb5bef8375f4",
+                                                           "present":  true,
+                                                           "match":  true
+                                                       },
+                                                       {
+                                                           "name":  "man-lang_0.1.0_amd64.deb",
+                                                           "expected_sha256":  "45fa32cfed2942abe232f053d3e89a22df7675ac425a82198e863150715c8592",
+                                                           "actual_sha256":  "45fa32cfed2942abe232f053d3e89a22df7675ac425a82198e863150715c8592",
+                                                           "present":  true,
+                                                           "match":  true
+                                                       },
+                                                       {
+                                                           "name":  "man-lang-0.1.0-1.x86_64.rpm",
+                                                           "expected_sha256":  "bc9c91964509b3014dd717a266e205e3f75bca089bb20eed93967a8347b3efd9",
+                                                           "actual_sha256":  "bc9c91964509b3014dd717a266e205e3f75bca089bb20eed93967a8347b3efd9",
+                                                           "present":  true,
+                                                           "match":  true
+                                                       }
+                                                   ],
+                                       "mismatches":  [
+
+                                                      ],
+                                       "missing":  [
+
+                                                   ],
+                                       "ok":  true
+                                   }
+                               ],
+                      "all_sums_ok":  true,
+                      "unlisted_local":  [
+
+                                         ]
+                  },
+    "findings":  [
+
+                 ],
+    "notes":  [
+
+              ],
+    "verdict":  "OK (self-consistent for stated expect; not a clean-VM/install pass)"
+}
