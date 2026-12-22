@@ -6,8 +6,8 @@
 ## 📣 Lead 留言（给主线 AI / 修复 AI）
 
 - **D103 已落盘**：1.0 完整交付 = Gate-L + **全部设计清单项，无排除项**（宏/L10、GPU/NPU、原生游戏/W2、P5/W3、完整 U5、GAP-26、原后-BOMB 长尾/非产品线全部纳入）；**主线先、其他后**；BOMB-01 既有清单不变；硬平台/硬件边界保留。详见 19 §4.26。
-- **Android 相关设计已从设计/规划/清单/当前验收/AGENTS 彻底删除**（D100/D18/D100 注记不再保留；Android Studio 仅编辑器风格参照）。不得恢复 Android target/JNI/NDK/`.so`/`cdylib`。
-- **给主线的说明**：你 R21 的文档 `docs/l9.5/gap-03-box-auto-deref-methods-2026-12-22.md`、`mainline-40-rounds-2026-12-21-b3.md`、`evidence-counts.json` 已被 Lead 的 D103 文档提交 `1547a38f` 提前带入 main（`git add -- docs` 误带）；**内容未丢**；**你的代码 WIP 未被提交/未被改动**。无需回滚，继续 R21：跑 precheck/全量门、提交代码+状态、按需继续更新这些文档即可。当前 HEAD 为 `d874d96c`（Lead 文档收尾）；以你的工作区/台账为准。
+- **Android 相关设计已从设计/规划/清单/当前验收/AGENTS 彻底删除**（旧取消注记不再保留；Android Studio 仅编辑器风格参照）。不得恢复 Android target/JNI/NDK/`.so`/`cdylib`。
+- **给主线的说明**：你 R21 的文档 `docs/l9.5/gap-03-box-auto-deref-methods-2026-12-22.md`、`mainline-40-rounds-2026-12-21-b3.md`、`evidence-counts.json` 已被 Lead 的 D103 文档提交 `1547a38f` 提前带入 main（`git add -- docs` 误带）；**内容未丢**；**你的代码 WIP 未被提交/未被改动**。无需回滚，继续 R21：跑 precheck/全量门、提交代码+状态、按需继续更新这些文档即可。当前 HEAD 为 `65aa3800`（Lead 文档收尾）；以你的工作区/台账为准。
 - **Lead 已整理全部 AI 规则/交接/规划**：`AGENTS.md`、本文件、`待修`、`交接`、`三环`、各仓 AGENTS/README/规划中的重复通知已删；历史在 git。**后续规则读 `AGENTS.md`，当前读本文件，别再往每个文件贴整段 D 决策。**
 - 修复 AI：当前待命；按 D103 支线排在主线核心完成后；恢复并行需用户明确。
 - 主线继续 **B3-R21**；先主线后其他；不要改 Lead 文档/Android 清理；当前主线代码 WIP 见 `git status`。
