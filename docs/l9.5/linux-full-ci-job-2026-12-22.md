@@ -84,3 +84,16 @@
 - **R6 本机全量门（Windows oracle，同 `a7ae78bf`）**：`19:46:42–20:02:17`（**935s**；exit 0 / **1749 passed / 0 failed / 6 ignored / 146 行**；`QUALITY GATE PASSED`；`EVIDENCE COUNTS OK`；docs Step PASS：contract-all fail=0 warn=1 info=5、manual-verify 26/26、manual-tutorial PASS；QEMU smoke + H1 120；门后孤儿 0）；门期间 Lead `56cf527a`（docs）仅 docs、`crates`/`scripts`/`Cargo.*` 零改动。
 - **仍未关闭/待办**：Linux ELF `-g` 可复现（Phase 2）、Linux fmt/clippy 对齐、Linux H2/H3（nightly/发布前）、真机/clean VM/Fedora/离线/arm64（ENV_BLOCKED/VM 部分证据）、DAP Linux 后端（非 v1）；GAP-25 其余项（parse/verify1/moves、night soak、multi-machine、entry_alloca 等）不因本绿关闭。
 - **仍未绿/未关闭**：不计 GAP-25/L-01/1.0；不写“Linux 全量通过”；忽略测试（QEMU 全局地址 + H1 120）尚未在 Linux 完整跑到（需第 7 跑测试全过才执行）；Linux ELF `-g` 可复现（Phase 2）、Linux fmt/clippy、Linux conformance/H2/H3 仍待。
+
+## 2.4 观察期退出（B4-R7，2026-12-22 晚）：连续 2 绿 + skip 审计 → `linux-full` 转 blocking
+
+| # | run | head | 结果 | 审计（`Skip/count audit` notice） |
+|---|---|---|---|---|
+| 7 | 51049235501 | `a7ae78bf` | **全绿**（compile check + cargo test + ignored + upload；ci 四 job + release success） | 尚未加 audit 步 |
+| 8 | 51052629058 | `f32dc2ca` | **全绿**（四 job 全 success；audit 步 success） | **`passed=1636 failed=0 ignored=6 rows=144 failed_lines=0 skip_lines=0`** |
+
+- **连续 2 绿**：run `51049235501` + run `51052629058`；`ci` 四 job（windows / ubuntu / ubuntu-24.04-arm / linux-full）均 success；`release` 亦 success。
+- **skip 审计结论（expected）**：`skip_lines=0`（无任何「跳过：…」——preflight 保证工具齐，OVMF/`lld-link` 命中，UEFI/工具类测试实跑）；`failed=0` / `failed_lines=0`；`ignored=6` 与 Windows 相同（`global_address_is_valid_at_runtime` QEMU + `fuzz_h1` 2 + `fuzz_h2` 2 + `stress_h3` 1；其中 QEMU 与 H1 120 由 ignored 步显式复跑并 success）。
+- **覆盖差额核对**：Windows `1749 passed + 6 ignored = 1755`（146 行）vs Linux `1636 + 6 = 1642`（144 行）= **少 113**：DAP 107（`tests/dap.rs` `#![cfg(windows)]`）+ 6 项 Windows 条件测试（`checks.rs` 4：`link_section_survives_host_pe`、`doctor_d16_accepts_backslash_manifest_paths`、`doctor_d16_accepts_case_variant_manifest_paths`、`dap_shows_scalar_locals_and_params_at_breakpoint`（cfg windows 块）+ 2 项平台条件）；test-result 行 146→144（少 2 个测试二进制）。**无异常覆盖差额**。
+- **R7 动作**：`ci.yml` 移除 `continue-on-error: true`；job 更名 `linux-full (ubuntu; full workspace v1)`；**转 blocking**（失败即 CI 红）；注释记录 2 绿 + 审计 + 历史。下一 run 验证 blocking 绿（第 3 绿）。
+- **计入口径（R7）**：Linux 宿主原生全量构建/测试（GAP-25 子项 / L-01 / M-03 / IR-05 的主线证据）= **连续 2 绿 + skip 审计通过 + 转 blocking**；**不**关闭 GAP-25 整体（parse/verify1/moves、night soak、multi-machine、entry_alloca 等仍开放）；**不**写“1.0/Linux 全量通过”；IR-05 → 主线 RESOLVED，待 Lead/独立评审核对；Linux ELF `-g` 可复现（Phase 2）、fmt/clippy、H2/H3、真机/clean VM/Fedora/离线/arm64 仍待。

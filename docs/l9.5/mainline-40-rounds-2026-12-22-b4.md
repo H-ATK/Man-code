@@ -19,7 +19,8 @@
 | B4-R4 | 2026-12-22 | **Linux full v1（GHA `linux-full` job；观察期 continue-on-error）** + 测试可移植性 A-02/A-03/A-04/A-06（宿主产物名/PE `#[cfg(windows)]`/OVMF 平台候选）；`ci.yml` 新 job（LLVM 23.1.7 + QEMU/OVMF + preflight fail-fast + `cargo test --workspace --no-fail-fast` + ignored QEMU/H1 + skip 计数 + 日志 artifact）；`crates` 语义/Windows 测试数不变 **1749** | 定向 cli+checks 449/0/1；全量门 17:26:11–17:41:24（912.6s；1749/0/6/146；docs Step PASS）；YAML `jobs=[test,linux-full]`；Linux 首跑待回填 | **Linux 首跑 run 51025163299 失败在 Preflight（缺 riscv qemu）→ 已修；第二跑 51027014642 / 第三跑 51030744259：Preflight 通过、`cargo test` exit 101（细节待 TAIL 注解定位）；未绿** | `afd2f32f` + 状态提交 |
 | B4-R5 | 2026-12-22 | **Linux full 首跑迭代（进行中→18:17 用户暂停收口）**：preflight 缺 riscv qemu→修（qemu-system-riscv）；第二/三跑 preflight 通过、`cargo test --workspace` exit 101；失败细节需鉴权不可读 → 加 `::error::TAIL:` 末 15 行注解（`efe1b0f0` + 本提交）→ 下一跑定位；**未绿，不计 GAP-25/L-01/1.0**；`crates` 语义/测试数 1749 未变 | 首跑/二跑/三跑 CI 记录（run 51025163299 / 51027014642 / 51030744259）；无新增本机门（R4 门已绿 1749/0/6/146/912.6s） | ⏸ 暂停（18:17 用户：重启前） | 本提交 |
 | B4-R6 | 2026-12-22 | **Linux full 首跑迭代定位/修复**：注解失效根因（`shell: bash` 默认 `-e`→`set +e`）+ `--no-run` 编译检查步 + 失败注解（summary+FAILNAMES+panicked）；修 `find_tool_tests`（平台无关路径）、`manc/audit` 不可写路径、`checks` target host triple、宿主 ELF `-lm`（`frem`→`fmod`）；改动 `ci.yml`/`main.rs`/2 测试；Windows 测试数 1749 不变 | **Linux 第 7 跑 `51049235501`（a7ae78bf）全绿**（compile/test/ignored/upload；ci 四 job + release success）；本机全量门 19:46:42–20:02:17（935s；1749/0/6/146；docs Step PASS；evidence OK）；find_tool 5、audit 1、checks 1、const_eval 3 passed | ✅ 首绿（观察期未退出） | `8a7c77e5` + `a7ae78bf` + 状态提交 |
-| B4-R7–R40 | — | 待续（**暂停中**：用户 2026-12-22 14:00 暂停指令；R3 收口后不自动开 R4；晚上恢复后按 B4 台账/优先级继续：GAP-25 parse/verify1/moves、GAP-03/GAP-07/GL-11c/GAP-28、R-06 后续 Linux full/可移植性 spike、M-01 证据重生成） | — | — | — |
+| B4-R7 | 2026-12-22 | **Linux full 观察期退出**：第 8 跑 `51052629058`（`f32dc2ca`）第 2 绿（四 job 全 success）；`Skip/count audit`：passed=1636 failed=0 ignored=6 rows=144 failed_lines=0 **skip_lines=0**；覆盖差额 113=DAP 107+6 Windows 条件（无异常）；`ci.yml` 移除 `continue-on-error`、`linux-full` 转 **blocking**；无 crates 代码改动；Windows 1749 不变 | 第 7/8 跑连续绿 + audit notice；第 3 绿（blocking）待回填 | ✅ 观察期退出（blocking 验证中） | 本提交 |
+| B4-R8–R40 | — | 待续（**暂停中**：用户 2026-12-22 14:00 暂停指令；R3 收口后不自动开 R4；晚上恢复后按 B4 台账/优先级继续：GAP-25 parse/verify1/moves、GAP-03/GAP-07/GL-11c/GAP-28、R-06 后续 Linux full/可移植性 spike、M-01 证据重生成） | — | — | — |
 
 ## 每轮记录
 
@@ -67,3 +68,10 @@
 - 修复：`8a7c77e5`（find_tool_tests 平台无关 + 注解升级）；`a7ae78bf`（`-lm`、audit 不可写路径、checks host triple、FAILNAMES 精确）。
 - 验证：Windows：find_tool 5、audit 1、checks 1、const_eval 3 passed；fmt 干净；YAML OK；全量门 19:46:42–20:02:17（935s；1749/0/6/146；docs Step PASS：contract-all fail=0 warn=1 info=5、manual 26/26；evidence OK；QEMU smoke + H1 120；门后孤儿 0；门期间 Lead 56cf527a docs-only、crates/scripts/Cargo.* 零改动）。**Linux 第 7 跑 `51049235501`（a7ae78bf）全绿**：compile check + cargo test + ignored QEMU/H1 + upload；ci 四 job + release `51049235290` success；**Linux 全量首绿**。`linux-full` 仍 `continue-on-error` 观察期（需第 2 绿 + skip 审计 + 归档 + 评审）。
 - 文档：证据 §2.3、P-135、21 §368、三环 CI/GL-11j 行、17 编译器正确性行、HANDOFF、manifest、台账 R6。
+
+### B4-R7（2026-12-22 晚）— Linux full 观察期退出：连续 2 绿 + skip 审计 → `continue-on-error` 移除、转 blocking
+- 起点 HEAD `d8dcdd98`（R6 收口 `f32dc2ca` 之后，verify docs）；无 crates 代码改动；只改 `ci.yml` + 文档/状态。
+- 第 8 跑 `51052629058`（head `f32dc2ca`）：`ci` 四 job 全 success；`linux-full` 全步 success；`Skip/count audit` notice：**passed=1636 failed=0 ignored=6 rows=144 failed_lines=0 skip_lines=0**；6 ignored 与 Windows 同（QEMU 全局地址 + fuzz_h1 2 + fuzz_h2 2 + stress_h3 1）；差额 113 = DAP 107 + 6 项 Windows 条件测试；行 146→144；无异常。
+- 动作：`ci.yml` 移除 `continue-on-error: true`；job 更名 `linux-full (ubuntu; full workspace v1)`；**转 blocking**（失败即 CI 红）；下一 run 验证 blocking 绿（第 3 绿）。
+- 口径：计 GAP-25「Linux 宿主原生全量构建/测试」子项（连续 2 绿 + skip 审计 + blocking）；**不关 GAP-25 整体、不写 1.0/Linux 全量通过**；IR-05 主线 RESOLVED 待 Lead/独立评审核对；Linux ELF `-g` 复现/fmt/clippy/H2/H3/真机/clean VM 待。
+- 文档：证据 §2.4、P-135、21 §369、三环 CI/GL-11j 行、17 编译器正确性行、HANDOFF、manifest、台账 R7。

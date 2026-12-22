@@ -260,16 +260,21 @@ jobs:
   # Linux 宿主原生全量（GAP-25 / L-01 / M-03）：ubuntu-latest + Rust 1.100.1 + LLVM 23.1.7（与 release.yml
   # 同版）+ QEMU/OVMF；cargo test --workspace --no-fail-fast + ignored 门测试（QEMU 串行 + H1 120）。
   #
-  # v1 **观察期**：continue-on-error=true —— 首跑尚无 Linux 实跑记录；本 job 红/绿均不阻塞 Windows oracle
-  # 与既有 matrix。**在 Linux full 连续绿、跳过审计/日志归档并由 Lead/独立评审核对前，不计入 GAP-25/L-01/1.0，
-  # 不写“Linux 全量通过”**；首跑后由主线逐项修复测试可移植性，稳定后移除 continue-on-error 再计入门禁。
+  # **R7（2026-12-22 晚）转 blocking**：经历 R5–R6 首跑迭代后，已**连续 2 绿**——
+  #   run 51049235501（a7ae78bf）+ run 51052629058（f32dc2ca）；skip 审计（`Skip/count audit` notice）：
+  #   passed=1636 failed=0 ignored=6 rows=144 failed_lines=0 **skip_lines=0**（无跳过；6 ignored 与 Windows 同）；
+  #   Windows 1749+6=1755 vs Linux 1636+6=1642，差 113 = DAP 107（dap.rs `#![cfg(windows)]`）+ 6 项 Windows 条件测试
+  #   （PE link_section / doctor 反斜杠+大小写路径 / DAP 断点用例等）；test-result 行 146→144。
+  #   → 移除 `continue-on-error`，本 job 失败即 CI 红（不再是观察期）。仍不写“Linux 全量通过”为 1.0 结论；
+  #   GAP-25 其他项、Linux ELF `-g` 可复现（Phase 2）、fmt/clippy、H2/H3、真机/clean VM/Fedora/离线/arm64 不因此关闭。
+  # 历史：R4 落地时 `continue-on-error=true` 观察期（首跑 preflight 缺 riscv qemu → 修）；R6 定位注解 `-e` 根因 +
+  #   3 项 Linux 专属测试修复 + 宿主 ELF `-lm`（frem→fmod）→ 第 7 跑首绿。详见 docs/l9.5/linux-full-ci-job-2026-12-22.md。
   # 依据：docs/l9.5/linux-test-portability-spike-2026-12-22.md（A-02/A-03/A-04/A-06 已做；A-01/A-07/A-09 已门控；
   #       A-05/A-08/A-10/A-11/A-12 首跑实测）、docs/l9.5/env-audit-and-ci-decision-2026-12-22.md。
   # ---------------------------------------------------------------------------
   linux-full:
-    name: linux-full (ubuntu; observing v1)
+    name: linux-full (ubuntu; full workspace v1)
     runs-on: ubuntu-latest
-    continue-on-error: true
     steps:
       - uses: actions/checkout@v6.0.3
 
@@ -430,7 +435,7 @@ jobs:
           [ "$c2" -ne 0 ] && code=$c2
           exit $code
 
-      # 观察期 L-01 跳过/计数审计：logs/artifact 需 GH token，主线/评审只能看 check-run 注解 →
+      # L-01 跳过/计数审计：logs/artifact 需 GH token，主线/评审只能看 check-run 注解 →
       # 用 `::notice::` 把「test result 汇总（passed/failed/ignored/行数）+ 跳过行计数 + 跳过原因 top」发出来。
       - name: Skip/count audit (notices; logs need auth)
         if: always()

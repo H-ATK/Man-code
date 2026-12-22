@@ -3,7 +3,7 @@
 > ▶ **2026-12-22 18:50 用户恢复（重启后）**：修复 AI 恢复 **F-03 优先**（候选资产重建+Strict），F-02 余项/F-04 随后；门中只读、门后开工；不再自动暂停。
 
 > 2026-12-22 Lead 整理：只保留修复 AI 范围/当前待修；旧 GL-11 列表、历史 Lead 留言、已重复规则已删（见 AGENTS/三环/19 与 git 历史）。
-> 当前：主线 **B4-R6 完成（2026-12-22 晚；Linux full 首绿 `51049235501`/`a7ae78bf`；全量门 1749/0/6/146/935s；观察期未退出）→ B4-R7 继续**（Linux 观察期收口：第 2 绿 + skip 审计 + 移除 `continue-on-error`；随后 GAP-25 parse/verify1/moves、M-01 证据重生成；B4 台账 `docs/l9.5/mainline-40-rounds-2026-12-22-b4.md`）；修复 AI
+> 当前：主线 **B4-R7 完成（2026-12-22 晚；Linux full 观察期退出：连续 2 绿 + skip 审计；`continue-on-error` 已移除，`linux-full` 转 blocking；第 3 绿待回填）→ B4-R8 继续**（回填 blocking 绿；随后主线核心：M-01 证据重生成 / GAP-25 parse/verify1/moves / QEMU CI Stage1；B4 台账 `docs/l9.5/mainline-40-rounds-2026-12-22-b4.md`）；修复 AI
 > 许可证：**MITNC-1.0（MIT + NO CLAUDE，SPDX `LicenseRef-MITNC-1.0`）**，见根目录 `LICENSE`；属 source-available，不是 OSI 开源/FSF 自由软件；排除 Anthropic。
 
 ## 规则（修复 AI）
