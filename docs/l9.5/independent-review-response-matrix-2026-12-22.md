@@ -47,6 +47,32 @@
 
 **P3-Linux full 四跑**：① `51025163299`/`afd2f32f` preflight 失败（缺 riscv qemu）；② `51027014642`/`d78d3c94` preflight 通过、cargo test exit 101（≈7min）；③ `51030744259`/`23a6f005` preflight 通过、exit 101（≈6.7min）；④ `51033858287`/`6aa0b1c5` preflight 通过、exit 101、TAIL 注解未出现（仅 exit 101）；均非绿；不计 GAP-25/L-01/1.0；日志 403/401；B4-R5 暂停收口、B4-R6 恢复后先定位首因。详见 delta §4。
 
+### P4 状态表（2026-12-22 19:40 后；task-17 targeted；HEAD `a7ae78bf`；详证 `independent-review-p4-recheck-2026-12-22.md`）
+
+> **D107（Lead 19:45，`42c45a33`）+ dev-latest 部分更新/Linux 3 下载完成（`56cf527a`）+ 余 3 Linux 修复（`a7ae78bf`）+ F-02 471（`7b038ba0`）+ verify P8（`4d3d0af0`）已并入 P4**：候选 C 必须是一致 CI/dev-latest 发布集（同 C Windows full/portable/Inno + Linux tar/deb/rpm + 两 sums + `release-provenance.json`）；本地 Windows 重建+stage 仅 **pre-audit**、不得与 CI Linux 混用；**dev-latest 19:43/19:48 已部分更新**（Linux 3 新 digest + Windows full `17c79c2a…`/Inno `b1f9177e…` 新 hash），但 **portable 仍 12-12 旧、无 provenance → 仍非一致集**；**Linux 3 已下载 `Man大文件\f03-linux-0c7224aa`**（与当前 sums 一致；旧预期过时；verify pre-audit 待）；F-04 用一致集待做；**F-01 保持 `FIXED_AWAITING_REVIEW`**。`a7ae78bf`、`7b038ba0`、Linux 下载/pre-audit、第 7 跑均**未独立审**。
+
+| ID | 严重度 | P4 状态 | P4 要点 |
+|---|---|---|---|
+| IR-01/02/03 | P0 | **OPEN** | p7 open_p0 3、ready=false；29/29 executed=0；F-02 局部（`e6456fa6`；快照后 `7b038ba0` 事务化 471 未独立审）；无 P0 关闭；P0 不 waiver |
+| IR-04 | P1 | **PARTIAL** | EV p7：stale 11/ok 1（EV-ARTIFACTS）/missing 2（EV-H3-OVERNIGHT、EV-SBOM-LICENSE）/drift 8；M-01 未做；原日志未归档 |
+| IR-05 | P1 | **OPEN** | 第 6 跑 51041842451（35110f54）：preflight 过、--no-run 过、cargo test exit 101；8a7c77e5 修 2 测试；a7ae78bf 修余 3（未审/未跑）；第 7 跑待；skip 审计未做；观察期 |
+| IR-06 | P1 | **OPEN** | WHPX 37.0s postWSL；WSL Ubuntu 26.04 工具链未成；clean VM/Fedora/离线/回滚未跑；readiness ENV 4；真机/物理 ENV_BLOCKED |
+| IR-07 | P1 | **FIXED_AWAITING_REVIEW** | F-01 `0ad68c9d` + F-03 本地 Windows 4 资产+stage Strict 独立复核 OK；Linux 3 资产/dev-latest/F-04 待；**最小关闭条件见 P4 文件 §3**；未关闭、不代签 |
+| IR-08 | P1 | **OPEN**（F-03 Windows 子集通过） | Linux 3 资产未本地 Strict；dev-latest portable 旧 12-12；provenance 未上传；F-04/F-05/F-02 余项；IR-18/IR-19 |
+| IR-09 | P1 | **PARTIAL** | P4 targeted；L2；无候选 C 复评/L3；R-09/GAP-31 未签 |
+| IR-10 | P2 | **PARTIAL** | F-03 本地审计补齐；R-06 CI/原始门日志/失败 artifact 仍待；dev-latest 未验（无 gh）；F-05 hook |
+| IR-11 | P2 | **PARTIAL** | 18/BI/R-06 落盘；R-06 CI 实跑回填待；R-03/BI 单一源；第 6 跑注解生效（主线程记录，未读日志） |
+| IR-12 | P2 | **PARTIAL** | 17 #3/L807/RN L33 已清；仍陈旧：manifest 027fb10f/runs 1–4/gate_l 2530/open_p1 22、22 GAP-07（无 R13/32 位）、GAP-31 ⬜、17 L277、RN L69、历史标签；HANDOFF 单份 |
+| IR-13 | P2 | **CLOSED_BY_REVIEW** | P7 HTML 307,605/`c32f8156…` = committed-md（71e69cb9）重建 → MATCH；P8 未改；GL-05/06 未完成 |
+| IR-14 | P2 | **CLOSED_BY_REVIEW** | HANDOFF 37 行/4,243 字符/1 H1；无旧副本 |
+| **IR-15** | P1 | **OPEN**（根因确认/注解修复/2 测试修；余 3 修于 a7ae78bf 未跑；第7跑+skip 待） | 35110f54 修 `-e`；第 6 跑注解生效；8a7c77e5 仅 `#[cfg(test)]` 2 测试；a7ae78bf 修余 3（-lm/manc audit/checks/FAILNAMES；未独立审/未跑）；未绿；不计通过 |
+| **IR-16** | P2 | **FIXED_AWAITING_REVIEW** | 文案对齐（AGENTS/env §6/17/RN/HANDOFF）；残余：probe JSON 仍 ANSI/空 net（postwsl）、readiness ENV 未分层、17 L277、RN L69 |
+| **IR-17** | P2 | **CLOSED_BY_REVIEW** | GAP-33 F1/F2/F4/F8/F10 已登记（22 L74）；F9 修；路由更新；非 Gate-L；不改行为 |
+| **IR-18** | P2（新） | **OPEN** | F-03 余项/发布面不一致：D107 一致集；dev-latest 19:43/19:48 更新 Linux 3 + Windows full/Inno，但 **portable 仍 12-12 旧/无 provenance → 仍非一致集**；Linux 3 已下载 `Man大文件\f03-linux-0c7224aa`（当前 sums 一致；旧预期过时；verify pre-audit 待）；F-04 用一致集；F-02 471 未审 |
+| **IR-19** | P2（新） | **OPEN** | 候选 C/资产版本漂移：C=`0c7224aa` 后 4+ 输入文件变更（8a7c77e5/e6456fa6/7b038ba0/a7ae78bf/ci）；D107 一致集；本地 Windows 4 与 dev-latest Windows full/Inno hash/size 不同（不得混用）；C 须 >a7ae78bf；最终一致集须重发/重建 |
+
+**P4 计数**：`CLOSED_BY_REVIEW` 3 项（IR-13、IR-14、IR-17，均 P2）；**首期 13 项仅 IR-13 关闭；P0/P1 0 项关闭**；未关闭 16 项；**结论不变：Gate-L NOT PASSED / 1.0 未完成 / NOT READY TO RELEASE / P0 不 waiver / 候选 C 未就绪**。
+
 | ID | 严重度 | 首期结论（摘要） | 当前状态 | 本轮复核要点（2026-12-22 17:2x） | Owner | 关闭条件（摘要） |
 |---|---|---|---|---|---|---|
 | IR-01 | P0 | Gate-L/1.0 不具备通过条件 | **OPEN** | readiness 31 项仍 `0/17/5/2/6/1`；open P0 三项；Gate-L `NOT_PASSED`；`release_gate_ready=false`；B4-R2/R3 仅增量 | 主线+Lead；用户定发布 | §7.1 全部满足 + 候选 C 复评 |

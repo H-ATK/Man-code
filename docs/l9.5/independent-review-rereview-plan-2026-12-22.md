@@ -155,3 +155,12 @@
 - **触发更新（按优先级）**：① Linux full 可读完整日志/exit 101 根因修复 + job 绿 + skip 审计 + 观察期退出（前置：WSL 更新或 cloud image 同意/CI 诊断修复）；② F-03 候选资产重建 + `install-verify-artifacts -Strict`（F-01 关闭前置）；③ 候选 C 冻结 + 证据重生成（stale/missing/drift 清零、绑定 C） + R-06 CI/原始门日志归档；④ IR-12/IR-16 刷新（22/manifest/17/AGENTS/env/release notes/HANDOFF/probe parser）与 F8/F1/F2/F4 路由；⑤ IR-13 七期 HTML 增量提交后复核（当前 WIP 未重建）；⑥ 真机/物理环境证据或如实记录（候选 C 之后/Gate-L 未过时）；⑦ NPU GAP-32a 模拟基线属 1.0 后续，不阻塞 Gate-L 候选 C 但 1.0 前必须完成/不宣称。
 - **L2 限制/升级不变**：本评审仍 L2 只读（无 cargo/QEMU/VM/构建/安装器/gh）；候选 C 若需执行级 L2/L3，由用户定；无 gh/token 时需主线/Lead 提供可读日志/证据存档或现场只读窗口；不得以 L2 局限或“已有人审”替代 P0/环境/证据。
 - **P3 停点状态**：候选 C 未冻结/未就绪；Gate-L NOT PASSED；1.0 未完成；P0 不 waiver；首期 13 项仅 IR-13（P2）关闭 + IR-14（P2）；P0/P1 0 项关闭；HANDOFF 单份（再追加即重开 IR-14）；不宣告候选 C/发布。
+
+## 11. P4 更新（2026-12-22 19:40–20:0x；task-17 targeted）
+
+> 详证：`independent-review-p4-recheck-2026-12-22.md`；候选 C 检查表 §6 P4 更新；矩阵/状态 P4。
+
+- **范围扩至 IR-01..IR-19**：新增 IR-18（F-03 余项/发布面：Linux 3 资产未本地 Strict、dev-latest portable 旧+provenance 未上传、F-04；P2）、IR-19（候选 C/资产版本漂移：C=`0c7224aa` 后 4 输入文件变更；P2）；IR-17 关闭（GAP-33）；IR-16 FIXED_AWAITING_REVIEW；IR-15 OPEN（根因确认/注解修复/2 测试修；3 二进制+第 7 跑+skip 待）。
+- **触发更新**：① Linux 第 7/新 run（`a7ae78bf` 后）验证余 3 修复 + skip 审计 + 观察期退出（候选 C 前置）；② Lead 选定候选 C（> `a7ae78bf`，含 8a7c77e5/e6456fa6/7b038ba0）+ **D107 一致 CI/dev-latest 发布集**按新 C 重建（Windows full/portable/Inno + Linux 3 + sums + provenance）+ F-03/F-05/F-01 证据重审；③ F-03 Linux 3 资产预审（Lead 后台下载已完成 `56cf527a`→`Man大文件\f03-linux-0c7224aa`；verify 用当前 sums 做 pre-audit）→ 解包/Strict 或 CI artifact/日志核对；dev-latest 19:43/19:48 部分更新但 portable 仍旧/无 provenance → 仍非一致集 → F-05/CI 重发（portable+provenance）；F-04 用一致集；④ **F-01 按 D107 关闭**（一致集+Linux 3 预审+F-05 重发+独立复评；不代签）；⑤ EV 全清绑定 C + R-06 CI/原始门日志归档；⑥ IR-12/IR-16 残余（manifest/22/17 L277/RN L69/probe parser/readiness ENV 分层）；⑦ 候选 C 冻结 + 证据包 + 复评；⑧ 真机/物理如实记录；NPU GAP-32a（1.0 后续）/GAP-32b 延后（用户无卡）。
+- **重点抽样新增**：F-03 本地 Windows 4+stage+provenance（独立只读复跑）；zip manifest/LICENSE/SBOM；候选 C 与 HEAD 输入差异（`git diff --stat 0c7224aa..HEAD -- crates dist ci.yml`）；Linux 6th run 注解/首因/8a7c77e5 范围（`#[cfg(test)]`）；readiness p7/EV p7；GAP-33 22 L74 + 路由；HTML 307,605 committed-md 重建；F-02 e6456fa6 范围。
+- **L2 限制/升级不变**：候选 C 复评仍 L2（或用户定 L2/L3）；无 gh/token 时需可读日志/证据存档或现场只读窗口；不宣告候选 C/Gate-L/1.0/发布；P0 不 waiver。
