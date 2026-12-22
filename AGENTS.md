@@ -2,6 +2,8 @@
 
 > **许可证（2026-12-21 用户决定）**：本仓库采用 **MIT + NO CLAUDE License（MITNC-1.0；SPDX `LicenseRef-MITNC-1.0`）**，全文见根目录 `LICENSE`：对除 Anthropic, PBC 及其关联方/代表/爬虫/训练评估管线外的所有人保留 MIT 风格权利，并明确排除 Anthropic。**属 source-available，不是 OSI 开源/FSF 自由软件**；此前文档中“MIT/开源”为历史口径，以 `LICENSE` 与 19 章 D92 为准。
 
+> **D93（2026-12-22 用户决定：主线优先 + 1.0 兼容最大化 + 兼容隔离）**：先完成当前 Gate-L 核心主线（不因 ESP/其他兼容改顺序/挤占 P0）；主线核心完成后、1.0/BOMB-01 前做 **1.0 兼容批次**，尽量最大化但必须走独立 target/BSP/PlatformSpec/适配层（可选、非 TCB、可卸载、有支持矩阵与真机证据）；不改语言核心/不加设备特判、不把兼容债推给 1.x；**兼容源码统一放 `compat/<item>/`，一个兼容项一个目录，禁止混入 `crates/l-*`/内核/UI/驱动 core**（见 `compat/README.md`）；ESP32 RISC-V IMAC（C6/H2/C5/P4）为候选但需 BSP；Xtensa/8-16 位/XT/AT 默认不做；详见 `设计文档/19 §4.16`。
+
 > 给 AI 助手的常驻提醒。**每次开工前先读完这一页。**
 >
 > **源码边界**：只写本目录 `C:\Users\20823\Desktop\Man语言开发`。  

@@ -89,6 +89,7 @@ fn color_code(c: Color) i32 {
 ## 仓库结构
 
 ```text
+compat/        兼容层隔离区（D93：一个兼容项一个目录；默认不编译；见 compat/README.md）
 crates/
   l-frontend/      词法、语法、AST
   l-types/         类型表与布局

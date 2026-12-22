@@ -4,6 +4,8 @@
 
 > **D91（2026-12-20 用户批准：质量不降提速）**：**P0/安全/ABI/借用/codegen 轮仍全量门+完整 conformance**；非 P0 轮 precheck+定向、每 2 轮/里程碑全量；**主线开始 precheck/全量门前标记“门中”，修复 AI 只读/待命：不跑 Cargo、不提交、不改共享文件**；门结束再恢复；一轮只跑一次稳定树门；CI/release 异步不逐轮等；证据精简；详见 `设计文档/19 §4.14`。**不降质量：不删覆盖、不跳 Gate、不把预期写通过。**
 
+> **D93（2026-12-22 用户决定：主线优先 + 1.0 兼容最大化 + 兼容隔离）**：先完成当前 Gate-L 核心主线（不因 ESP/其他兼容改顺序/挤占 P0）；主线核心完成后、1.0/BOMB-01 前做 1.0 兼容批次，尽量最大化但必须走独立 target/BSP/PlatformSpec/适配层（可选/非 TCB/可卸载/有支持矩阵与真机证据）；**兼容源码统一放 `compat/<item>/`，一个兼容项一个目录，禁止混入核心**（见 `compat/README.md`）；不改语言核心、不做设备特判、不把兼容债推给 1.x；详见 19 §4.16。
+
 > 更新：**2026-12-22 09:4x**（双 AI；同仓库同路径、不拆 worktree；**主线新一批 B3 40 轮：B3-R20 完成；用户要求本轮结束后先暂停、不自动开 B3-R21（B3 进度 20/40）**；恢复时由用户指示继续 R21）——**GAP-03 P0 修复：按值 `self` 方法在 owned 值上的 move 语义**（`crates/l-mir/src/lower.rs` 方法调用 Static 分支：owned 按值 `self` 接收者调用时按地点路径 `mark_operand_moved`——旧只 `Copy` 地点未标 moved → 调用方作用域末又 drop、callee owned `self` 参数也 drop → `E-DOUBLE-DROP`；move_check 早已把 owned 接收者当按值实参、borrow 早已按「移动即写」查冲突，缺的只是 lowering 的 `moved` 集；callee `self` 仍函数末 `drop(_0)` 一次；`needs_drop` 门槛（Copy 结构体不标）；引用接收者 `r.byval()` 仍 `E-MOVE-OUT-OF-REF` 不标）；`s.take()`/`drop(self)`/`h.inner.take()` 后 `h.k` 可读/`into_s(self)->String`/条件移动 `if c { r = s.take() }`/数组元素 `a[0].take()`/Copy 结构体 `c.get()`×2 全过（`--check` 0 + `--run` 真跑 0）；负例保持：二次调用/`drop` 后 → `E-USE-AFTER-MOVE`、借用冲突 → `E-BORROW-CONFLICT`、`(&s).take()` → `E-MOVE-OUT-OF-REF`、未初始化 → `E-UNINIT-USE`；`method_receiver.rs` 2→4（`by_value_self_moves_owned_receiver`、`by_value_self_move_rules`）；测试 1741→**1743**；H3 仍过；precheck + 全量门 + 完整 conformance；当前 HEAD `140506b9`；诊断码 102；Gate-L 未过、无发布；P0 GAP-03/07/25 仍 🟡；GL-11c/GAP-30、GAP-28/GL-11a、GAP-19/GL-04f 仍 🟡）。
 > 本文件只写**当前**；历史实测见 `设计文档/21-实测记录（第5轮）.md` 与 Git 历史。
 > 数字/门禁最终真源：`status/manifest.json`；本文件与其冲突时先核对 CI/实测再改。
