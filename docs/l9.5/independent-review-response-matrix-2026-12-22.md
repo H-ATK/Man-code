@@ -1,0 +1,164 @@
+# 独立评审发现响应矩阵（IR-01..IR-13 + IR-14；2026-12-22 恢复后复核）
+
+> 角色：独立评审 AI `independent-review`（`task-9`；L-02/L2 只读；用户 2026-12-22 17:20 恢复）。
+> 依据：首期报告 `docs/l9.5/independent-review-report-2026-12-22.md`（`bf31096b`；结论 **Gate-L NOT PASSED / 1.0 NOT COMPLETE / NOT READY TO RELEASE**）与 `independent-review-findings-2026-12-22.json`；本矩阵**不改首期结论**，只跟踪发现状态与关闭条件。
+> 快照：2026-12-22 17:20–17:3x（Asia/Shanghai）；HEAD `d965d547`（恢复文档）；其后 `33489e7d`（docs 四期停点）、`c66d3ec9`（verify 三期 spike）、`fd97a71b`/`66f84b78`/`e7249d7e`/`45c11e59`（18/BI、R-06、B4-R3）已落盘；**B4-R4 已恢复**（写此矩阵时 cargo/lanc 在跑、`crates/lanc/tests/{checks,cli}.rs` 与 `ci.yml`（linux-full 观察期 job）为未提交 WIP；`target/debug/lanc` mtime 13:12:11 已旧于 WIP 源 17:22:11）。
+> 独立性/边界：本矩阵不替代被评方响应；**不替任何线宣布“已修/已关闭”**；`已修待复评` 仅表示有落盘变更待独立核验；**未验证不写通过**；**P0（GAP-03/07/25、P0 损失/故障注入）不得 waiver**；无 gh/token 不写 live CI 通过；本次未跑 cargo/check/QEMU/VM/构建；只读复核细节见 `independent-review-recheck-2026-12-22.md`，复评步骤见 `independent-review-rereview-plan-2026-12-22.md`。
+
+## 0. 状态词与总览
+
+| 状态 | 含义 |
+|---|---|
+| `OPEN` | 未修/未提供新证据，或环境仍阻塞；验收条件未满足 |
+| `PARTIAL` | 有落盘进展或部分子项处理；仍不满足关闭条件 |
+| `FIXED_AWAITING_REVIEW` | 有修复提交/声明与本地证据，**待独立复评**；不得称已关闭 |
+| `CLOSED_BY_REVIEW` | 独立复评确认关闭（**本次 0 项**） |
+| `ENV_BLOCKED` | 需真机/干净 VM/Fedora/Linux 宿主/离线/arm64 等环境，未跑 |
+| `WAIVED` / `ACCEPTED_RISK` | **P0 与 P0 损失不允许**；P1 仅 Lead/用户书面 waiver + 影响面/补救才可记，不能由评审员代记 |
+
+**总览（17:20–18:0x 复核；提交前最终状态）**：**首期 13 项中 1 项 `CLOSED_BY_REVIEW`（IR-13，P2）**；**P0（IR-01/02/03）全部 `OPEN`**；**P1 无关闭**：IR-04 `PARTIAL`、IR-05 `OPEN`（Linux full 首跑 `51025163299` 失败在 Preflight、未进测试；`d78d3c94` 修复后新 run 待回填）、IR-06 `OPEN`（ENV_BLOCKED）、**IR-07 `FIXED_AWAITING_REVIEW`**（F-01 `0ad68c9d` 已提交并独立复核：sbom/rpm/夹具/stage MITNC、stage LICENSE=仓库 LICENSE、stage SBOM MITNC、MIT findings 清零；残余 file-hash LICENSE/sbom + commit-mismatch = F-03/IR-08；**未关闭**，待候选资产与 Lead/用户接受）、IR-08 `OPEN`、IR-09 `PARTIAL`；P2：IR-10 `PARTIAL`、IR-11 `PARTIAL`（18/BI 已落盘；R-06 已落；R4 CI 首跑 Windows/ubuntu/arm 记录绿、linux-full 失败 preflight，未独立核验；CI 回填待续）、IR-12 `PARTIAL`、**IR-13 `CLOSED_BY_REVIEW`（P2；docs `604a927f`；committed-md 重建 303,194/`fa3dd66f…` = 桌面 HTML；证据 26/26、19/19；QEMU 3/3）**；新增 **IR-14 [P2] HANDOFF 重副本**：`a98a3839` 去重 → `d78d3c94` 又追加 4 份（5 份/265 行）→ Lead `60742ee8` + `cd285e26` 再次去重 **57 行/4,490 字符/1 个 H1**，17:57 只读复核 → **`CLOSED_BY_REVIEW`（P2）**（F-01 状态行为 17:56 前快照，建议刷新；再追加旧副本即重开）。**P0/P1 0 项关闭；Gate-L NOT PASSED 不变**。
+**结论不变**：Gate-L 未过/1.0 未完成/不满足发布/无正式发布；P0 不得 waiver。
+
+| ID | 严重度 | 首期结论（摘要） | 当前状态 | 本轮复核要点（2026-12-22 17:2x） | Owner | 关闭条件（摘要） |
+|---|---|---|---|---|---|---|
+| IR-01 | P0 | Gate-L/1.0 不具备通过条件 | **OPEN** | readiness 31 项仍 `0/17/5/2/6/1`；open P0 三项；Gate-L `NOT_PASSED`；`release_gate_ready=false`；B4-R2/R3 仅增量 | 主线+Lead；用户定发布 | §7.1 全部满足 + 候选 C 复评 |
+| IR-02 | P0 | GAP-03/07/25 仍 PARTIAL，证据不足，不得 waiver | **OPEN** | `22`/readiness 仍 `PARTIAL`；无新关闭证据；GAP-07 余项清单仍陈旧；B4-R4 WIP 未关闭 | 主线+Lead | 按 `22` 逐项关闭 + 候选 C 证据 |
+| IR-03 | P0 | 29 例故障注入未执行；P0 损失无安装级证据 | **OPEN** | `verify-fault-injection-cases -NoWrite`：29 例/18 破坏性/11 只读、**executed=0**、覆盖桶不变；F-02 未交 | 修复/发布+Lead/用户（E-13/L-10） | 隔离环境执行 + P0 损失四类证据 + 回填 |
+| IR-04 | P1 | 证据过期/未绑定候选 C；manifest 漂移；门日志未归档 | **PARTIAL** | M-02 已刷（manifest 66f84b78：69/95/226、conformance 块标 stale）；`regen -NoWrite`：14 项 **stale 12/ok 0/missing 2/drift 8**；conformance 仍 `4dd21e9`（65/77）；real-bench 仍 `30c05ef6`；elf `cde047e`；B4-R3 门 996.5s 仅记录、原始日志未归档；候选 C 未冻结 | 主线（M-01/M-07）+Lead（C/E-14）+verify | C 冻结 + 重生成（report commit==C；drift=0；stale=0）+ 原始日志/哈希归档 |
+| IR-05 | P1 | Linux 宿主原生全量未跑；CI Windows-only；需 spike | **OPEN**（spike 静态已交；R4 首跑失败在 Preflight；新 run 待回填） | `afd2f32f` 提交 `linux-full` job（观察期 `continue-on-error: true`；LLVM 23.1.7/QEMU/OVMF/preflight/`cargo test --workspace`/skip 审计）+ A-02/A-03/A-04/A-06；**首跑 run `51025163299`（afd2f32f）：`linux-full` 失败在 Preflight——缺 `qemu-system-riscv64/32`（新版 Ubuntu/QEMU 拆包）；未进测试阶段（cargo test/ignored/上传 skipped），非绿**；`d78d3c94` 已修 apt 追加 `qemu-system-riscv` 并推送新 run（待回填）；B4-R5 继续；spike `c66d3ec9` 静态（76/924 + 45/657）；**无 Linux full 成功运行/测试结果** | 主线（新 run/剩余 A-*）+Lead/CI | Linux full job 在候选 C 实际跑绿（看 job 自身 conclusion + 无 FAILED/panicked + 跳过审计 + 工具版本 + 日志 artifact/run id）；观察期结束并复评；**preflight 失败/观察期 job 均不计通过** |
+| IR-06 | P1 | 真机/干净 VM/Fedora/RHEL/离线/arm64 ENV_BLOCKED；GL-11d/GAP-31 OPEN | **OPEN / ENV_BLOCKED** | 环境未变（无板卡/干净 VM/Linux VM/离线/arm64）；readiness `GL11D-01/02/03/07/08`、`REL-05` ENV_BLOCKED；`GL11D-04` BLOCKED；GAP-31 OPEN；QEMU WIP 3/3 仅目标机 | 用户/Lead（环境/口径）+修复（干净 VM） | 实跑证据或明确记录 Gate-L 未过+后续环依赖；**不得写通过/真机** |
+| IR-07 | P1 | F-01 SBOM/许可元数据仍 MIT（应 MITNC） | **FIXED_AWAITING_REVIEW**（F-01 `0ad68c9d` 已提交并独立复核；候选资产/Lead 接受待续；**未关闭**） | `0ad68c9d`：`sbom.ps1`→`LicenseRef-MITNC-1.0`（三处）；`make-rpm.py`→`License: LicenseRef-MITNC-1.0`；夹具→`MITNC-1.0 fixture`；`dist/stage/LICENSE` 复制仓库 LICENSE（hash `9D9CA130…` 相同）；stage SBOM concluded/declared=`LicenseRef-MITNC-1.0`。**独立复核**：`install-verify-artifacts -PackageDir dist/stage -NoWrite` → FINDINGS(3)：`file-hash-mismatch` LICENSE/sbom.spdx.json + `commit-mismatch`（manifest 9ccf705≠HEAD）；**无 license/sbom-license mismatch → F-01 MIT findings 清零**；残余属 F-03/IR-08。verify postf01（参考，非结论）：readiness `EVIDENCE_PRESENT=1`、DEFECT 5→4（REL-01 清除）、`license_sbom.mismatch=False`。**候选资产未重建、旧 dist/out 仍旧；未关闭** | 修复 AI（F-01 已交）+Lead/发布+verify | **候选资产重建/审计（F-03/IR-08）后**或 Lead/用户明确接受“F-01 以脚本+本地 stage 交付”后关闭；本评审不替其接受；`-Strict` 对候选资产无 mismatch；独立复评 |
+| IR-08 | P1 | F-03 `dist/out` 与 `SHA256SUMS` 不一致/过期 | **OPEN** | `dist/out` 仍 12-12/13 旧文件；`SHA256SUMS` 12-19 3 行；无重建/新候选资产；上一轮独立哈希结论仍适用（deb 匹配、full/portable 不符、Inno 未列） | 修复/发布（F-03/F-05）+Lead | 候选 C 重建资产 + sums/provenance + `-ExpectCommit C -Strict` OK |
+| IR-09 | P1 | 独立评审未闭环；本次 L2 受限只读；R-09/GAP-31 | **PARTIAL** | 本任务交付响应矩阵+复评计划+recheck（L2 只读）；仍无候选 C 复评、无各 owner 正式响应、无 L3；`GAP-31=OPEN`、`GL09-11 PARTIAL`/`GL11D-06 DEFECT` | Lead/用户（定级/接受）+评审员；各线响应 | Lead/用户接受 L2 范围；响应矩阵→候选 C 复评；发布级声明前补执行级 L2/L3 |
+| IR-10 | P2 | 当前候选 CI/Release/门运行不可独立核验 | **PARTIAL** | R-06 已落盘（`66f84b78`/`e7249d7e`）；B4-R4 门 912.6s/1749/0/6/146 记录；**R4 CI run `51025163299`（afd2f32f）**：`linux-full` 失败 Preflight；`mainline` 文档记 Windows/ubuntu/arm matrix 首跑绿（含 R-06 docs step）——**未独立核验（无 gh/token）**；新 run 待回填；原始门日志未归档；F-05 provenance 未做 | Lead/主线（回填/归档）+用户（E-11） | 候选 C 的 CI/release run id/commit/结论 + 原始日志/工件归档 + 独立核对；Linux full 自身 conclusion 绿才算 |
+| IR-11 | P2 | 18 §1 BI 25 vs 32；R-06/termcheck/CI 未收 | **PARTIAL**（18/BI/R-06 已落盘，待复评） | `18 §1` 已修（`fd97a71b`）；18 §7 补 6 `user_*`（`33489e7d`）；独立复跑 `contract-bi` **0 fail/0 warn/3 info PASS**；R-06 已落 `check.ps1`/`ci.yml`（`66f84b78`）；`contract-all -CheckOnly` **fail=0/warn=2/info=5**（warn=`termcheck` + `binary_stale`，后者因 B4-R4 WIP 源 17:22 新于 lanc 13:12；已提交 HEAD 下为 warn=1）；BI 单一源仍只读对照；R-03 未决；R-06 CI 实跑未回填 | Lead（18/BI 决策）+主线（CI/termcheck） | 18/BI 一致保持；R-06 CI 实跑通过并回填；`contract-all` 复跑；R-03/BI 单一源决策；复评 |
+| IR-12 | P2/P3 | 22 GAP-07 余项、manifest gate 文本、release notes、历史标签口径滞后 | **PARTIAL** | **F-07 已修**：`3a46d68e` 重写 `release-notes-1.0.md` 为 2026-12-22 草案（MITNC/D48/Gate-L 未过/无发布/1.0 未完成/观察期未绿/ENV_BLOCKED/L2 NOT PASSED/F-03/回滚未演练/不写已发布可用；删待修 F-07）；`manifest` 已随 `d78d3c94`/`72b245ad` 更新 round B4-R5、stage、`linux_full_ci` 块；**仍陈旧**：`gates.gate_l`（2530 字，仍含“第 157 轮…撤销/派生/UserPtr…⬜”“仍缺机器可读文法…”）、`open_p0` 长文本（GAP-07 仍写缺 UserPtr 等）/`open_p1`=22、`22` GAP-07 余项（仍含 `user_slice_addr`/32 位/重叠检测；无 R13–R16）、`22` GAP-31 ⬜、历史 v0.x/dev-latest 标签未在发布说明说明 | Lead（22/17/manifest/口径）+主线（22/manifest） | 刷新 22 GAP-07/GAP-31、manifest `gate_l`/`open_*`；历史标签说明；复评 diff |
+| IR-13 | P2 | 桌面 HTML 落后于提交后教程（重建 292,758 vs 桌面 292,608） | **CLOSED_BY_REVIEW**（P2；docs `604a927f`） | docs `604a927f` 已提交：教程/`14`/README、HTML 记录、`gl-05-manual-verify` 26/26、`gl-05-tutorial-blocks` 19/19、QEMU 3/3、D0.5（8 模块/42 tests/2,287 行）。**独立复评（17:57）**：从 `604a927f` 取出教程 md 临时重建 → **303,194 B / `fa3dd66fc5689719…`**；桌面 HTML **303,194 B / `fa3dd66f…` @17:26:28** → **MATCH**；docs 记录写 303,194/`fa3dd66f…`。证据生成于 17:26（git_head `d965d547`，早于 docs 提交）但内容与提交 md 一致；候选 C 建议重跑绑定 commit | docs-delivery（已交）+Lead 复核 | **已满足**（hash/记录/提交复评通过；P2 文档项）；GL-05/06 仍未完成（≠关闭 GL-05/06）；候选 C 重跑证据绑定 commit 为佳 |
+| IR-14（新增） | P2 | **HANDOFF 出现 8 份重复副本**；`a98a3839` 去重后又于 `d78d3c94` **二次复现**（5 份/265 行） | **CLOSED_BY_REVIEW**（P2；二次复核 17:57） | `d78d3c94` 追加 4 份旧副本后：265 行/5 H1/19,821 字符（已报 Lead）；Lead `60742ee8` 再次去重 + `cd285e26` AGENTS 规则（禁止追加旧副本）；现 **57 行/4,490 字符/1 个 H1**，含 R4 收口/Linux 首跑/IR-05/07/13/14；F-01 状态行为 17:56 前快照（“正在修/持锁”；`0ad68c9d` 已提交）→ 建议 Lead 刷新；17:57 只读复核通过 | Lead（已修）+主线遵守规则 | 已满足结构/去重/当前轮一致；**再追加旧副本即重开 IR-14** |
+
+## 1. 逐条明细（结论/证据/关闭条件/复评方式/依赖）
+
+### IR-01 [P0] Gate-L/1.0 不具备通过条件 — `OPEN`
+- **首期结论**：17 §3.6.2 #4 未满足；#1/#3/#5/#6/#7/#8/#9 部分/未验；Gate-L 组成（GL-04b/e/f、GL-08、GL-09/10/11、GL-05/06/07、COMMON-01、§18.8、独立评审）未全过；结论 **NOT PASSED / NOT COMPLETE / NOT READY**。
+- **复核**：`verify-release-readiness -NoWrite`（17:22）head=`d965d547`：`open P0: GAP-25, GAP-07, GAP-03`；`GAP-31: OPEN`；checks `total=31 EVIDENCE_PRESENT=0 PARTIAL=17 MISSING=2 ENV_BLOCKED=6 BLOCKED=1 NOT_RUN=0 DEFECT=5`；`release_gate_ready=false`；`17 §3.6.2 #4` 仍“P0 未关闭”；`manifest.gates.gate_l=NOT_PASSED`。B4-R2（`a76930d7`+`008a7da8`；1749/0/6/146/913.2s）与 B4-R3（`66f84b78`+`e7249d7e`+`45c11e59`；含新步骤 996.5s；crates 零改动）是增量/非 P0 轮，**不改变 P0/Gate-L 结论**。
+- **关闭条件**：`independent-review-report-2026-12-22.md` §7.1 全部满足；候选 C 上 17 §3.6.2 九条全过；P0 关闭；GL 组成逐项证据；复评确认。**P0 不得 waiver**。
+- **复评方式**：候选 C 冻结后全量复核（see `independent-review-rereview-plan-2026-12-22.md`）；不因 B4 轮次推进/文档刷新关闭。
+- **依赖**：主线、修复、docs、verify、Lead、用户（环境/定级/发布）。
+
+### IR-02 [P0] P0 GAP-03/07/25 仍 PARTIAL；关闭证据不足 — `OPEN`
+- **复核**：`verify-release-readiness` 仍 `GAP-25/07/03 = PARTIAL`、`open_p0=[GAP-25,GAP-07,GAP-03]`；`22` L43/L47/L65 仍“🟡 部分”；`22` GAP-07 余项仍含已完成项（`user_slice_addr`/32 位/重叠检测；未反映 R13–R16）；GAP-31 仍 ⬜；B4-R4 WIP 未形成关闭证据；**未发现把 PARTIAL 写成已关闭**。
+- **关闭条件**：按 `22` 各 GAP 关闭条件逐项（GAP-03 并发/ISR/SMP/litmus 等；GAP-07 页表/CR3/validate/EFAULT/DMA/解映射/任务重启等；GAP-25 Linux 全量/parser 等价/真机/独立评审/H2、H3 长跑）提供候选 C 上代码/测试/证据；`22` 状态更新为关闭并复核。**P0 不得 waiver**。
+- **复评方式**：逐 GAP 关闭证据矩阵 + 抽样复跑（独立环境/窗口）+ 审计；候选 C。
+- **依赖**：主线、Lead、用户（环境/排期，不含 waiver）。
+
+### IR-03 [P0] P0 损失未验证；29 例故障注入未执行 — `OPEN`
+- **复核**：`verify-fault-injection-cases -NoWrite`（17:22）：`cases=29 destructive=18 read_only=11 executed=0`；覆盖桶同首期（`NONE=9`、`MANUAL_PLAYBOOK_ONLY=5`、`PARTIAL_D61_SMOKE_ONLY=1`、`PARTIAL_SCRIPT=4`、`PARTIAL=2`、`PARTIAL_TEST_SUITE=2`、`READONLY_AUDIT_AVAILABLE=6`）；F-02 未交；无 clean VM/回滚/离线/升级证据。
+- **关闭条件**：隔离 VM/快照（E-13/L-10）执行故障注入（至少 P0 损失四类：数据损坏/静默错值/无法启动/无法回滚）；证据（环境/资产/命令/输出/结论）归档；失败即阻断；未执行不写通过；P0 损失不得 waiver。
+- **复评方式**：核对执行记录/日志/资产 commit；独立抽检；候选 C。
+- **依赖**：修复/发布线、Lead/用户（窗口/环境）、verify（复核）。
+
+### IR-04 [P1] 证据过期/未绑定候选 C；manifest 漂移；门日志未归档 — `PARTIAL`
+- **进展（已落盘）**：`66f84b78`/`e7249d7e` M-02 刷新：manifest commit `66f84b78`、tests 1749、grammar 69/17/11/5/95（85+10）、groups 226、新增 conformance 块（108+118=226；标注 stale/M-01 待重生成）、`evidence_reports` 标 stale；`r06` 文档记录全量门（含新步骤）996.5s/1749/0/6/146/EVIDENCE OK。
+- **复核（17:22 `-NoWrite`）**：`verify-evidence-regen-plan`：items=14、**stale=12、ok=0、missing=2**（EV-H3-OVERNIGHT/EV-SBOM-LICENSE）、**drift=8**：manifest grammar 69 vs conformance 65；samples 95 vs 77；conformance commit `4dd21e9`；real-bench/release `30c05ef6`；linux-host-audit `30c05ef6`；elf `cde047e`；manifest.commit `66f84b78` vs candidate `d965d547`。**证据仍全部早于当前树；候选 C 未冻结；原始门日志仍未归档（仅台账/commit/文档记录）；未重跑门**。
+- **关闭条件**：Lead/主线冻结候选 C；重生成 conformance/real-bench/H2/H3/elf-repro/linux-audit/evidence-counts 等（报告 `commit/git_head==C`；drift=0；stale=0；missing 清零）；manifest 与报告一致；门/CI 原始日志归档（路径/哈希）；M-07 脚本绑定；复评核对。
+- **复评方式**：核对 C、文件 commit/时间/字段；抽样重跑（独立环境/窗口）；`verify-evidence-regen-plan -CandidateCommit C -NoWrite`；`readiness` 复跑。
+- **依赖**：主线（M-01/M-07）、Lead（C/E-14）、verify（复核）、修复（F-01/F-03 资产）。
+
+### IR-05 [P1] Linux 宿主原生全量未执行 — `OPEN`（spike 静态已交）
+- **进展**：verify 三期 `c66d3ec9`：`linux-test-portability-spike-2026-12-22.md` + scan JSON（76 lanc 测试文件/924 tests + 45 其他/657 tests + 单元；A-01..A-14 适配清单；Linux full v1 最小定义）——**静态、未执行**；B4-R4 WIP：`ci.yml` 新增 `linux-full`（ubuntu、Rust 1.100.1、LLVM 23.1.7、QEMU/OVMF、preflight、`cargo test --workspace`；**观察期 `continue-on-error: true`；未提交/未跑；注释自述“不计入 GAP-25/L-01/1.0”**）；`crates/lanc/tests/{checks,cli}.rs` 小适配（A-02/A-03）WIP。
+- **复核**：无任何 Linux 宿主原生全量运行/日志/run id；`readiness` `GL11D-07` ENV_BLOCKED、`REL-03` PARTIAL、`linux_full_suite=false`；本地 QEMU/Alpine/cross-build ≠ Linux full。
+- **关闭条件**：Linux full job 在候选 C 上实际运行并绿（或等价独立 Linux 环境）；A-02..A-06 等适配提交；**显式 skip/跳过计数审计**；日志/工具版本/commit/run id 归档；观察期结束并复评；GAP-25 余项一并关闭。**不得用观察期/continue-on-error 或静态扫描充“通过”**。
+- **复评方式**：核对 CI run/日志/跳过审计；独立环境抽样；候选 C。
+- **依赖**：主线（适配/首跑）、Lead/CI、verify。
+
+### IR-06 [P1] 真机/干净 VM/Fedora/RHEL/离线/arm64 未验；GL-11d/GAP-31 OPEN — `OPEN`（ENV_BLOCKED）
+- **复核**：环境未变（`env-audit`：无 WSL/Docker/Linux VM/板卡/干净 VM/离线/arm64；QEMU 在 `C:\Program Files\qemu`）；`readiness`：`GL11D-01/02/03/07/08`、`REL-05` ENV_BLOCKED，`GL11D-04` BLOCKED；`GAP-31=OPEN`；`22` L71 仍 ⬜；QEMU 示例验证（WIP 3/3，目标机）不改变此边界。
+- **关闭条件**：环境实跑（x86_64 真机+UEFI、Cortex-M/SBC、SMP/DMA/IOMMU、干净 Windows VM、Fedora/RHEL、干净 Linux、离线、arm64、多机）证据；或用户/Lead **明确记录** Gate-L 未过 + 后续环依赖（不写“真机全验/环境通过”）；QEMU/UEFI 仿真仅补充，**不得称真机**。
+- **复评方式**：核对环境实跑记录/日志；或核对 Lead/用户书面口径；**P0 不 waiver、未验不写通过**。
+- **依赖**：用户/Lead（环境/口径）、修复/发布（干净 VM）、主线（仅 QEMU 补充）、verify（审计）。
+
+### IR-07 [P1] F-01 SBOM/许可元数据仍 MIT — `FIXED_AWAITING_REVIEW`（F-01 `0ad68c9d`；未关闭）
+- **修复**：`0ad68c9d`（修复 AI 463）：`dist/sbom.ps1` 三处 → `LicenseRef-MITNC-1.0`；`make-rpm.py:67` → `License: LicenseRef-MITNC-1.0`；`install-smoke.ps1:57` → `MITNC-1.0 fixture`；`dist/stage/LICENSE` 复制仓库 LICENSE（SHA256 `9D9CA130…` 相同）；stage SBOM concluded/declared=`LicenseRef-MITNC-1.0`；删 `待修` F-01；证据 `docs/l6/repair-463-*`、`acceptance-18.8` §0.4。
+- **独立复核（17:56–17:57，只读）**：直读上述文件均已 MITNC；stage LICENSE hash = 仓库 LICENSE；stage SBOM = MITNC；`scripts/install-verify-artifacts.ps1 -PackageDir dist/stage -NoWrite` → **FINDINGS(3)：`file-hash-mismatch` LICENSE/sbom.spdx.json + `commit-mismatch`（stage manifest 9ccf705≠HEAD）；无 `license-mismatch`/`sbom-license-mismatch` → F-01 MIT findings 清零**；残余 hash/commit = 旧 stage/未重建 → F-03/IR-08。参考（verify 非结论）：`verify-release-readiness-postf01.json` `EVIDENCE_PRESENT=1`、DEFECT 5→4（REL-01 清除）、`license_sbom.mismatch=False`。
+- **未关闭原因**：候选资产未重建（旧 `dist/out` 仍旧 MIT/旧 commit）；`-Strict` 对候选资产未跑；Lead 指示“未由你复评前仍按已修待复评、不要直接关”；F-01 元数据核心已修，是否以“脚本+本地 stage”范围接受关闭由 Lead/用户决定（本评审不代签）。
+- **关闭条件**：F-03/IR-08 候选资产重建与 `-Strict` 审计后（或 Lead/用户明确接受 F-01 范围）；独立复评；候选 C。
+- **复评方式**：直读 dist/解包候选资产 + `install-verify-artifacts -Strict` + readiness 复跑。
+- **依赖**：修复 AI（已交）、Lead/发布（候选资产）、verify。
+
+### IR-08 [P1] F-03 `dist/out` 与 `SHA256SUMS` 不一致/过期 — `OPEN`
+- **复核**：`dist/out` 文件仍 12-12/12-13；`SHA256SUMS` 12-19（3 行/324 B）；无候选资产重建/新 sums；上一轮独立哈希（deb 匹配；full `8dfcfb91…` vs `ac758e5f…`；portable `f0f7f60f…` vs `baee3aba…`；Inno 未列）对象未变，结论仍适用；`REL-02` DEFECT。
+- **关闭条件**：候选 C 重建 full/portable/deb/rpm/Inno/tar 与 `SHA256SUMS*` 一致；`install-verify-artifacts -ExpectCommit C -Strict` OK；provenance（F-05）/审计步骤（F-06）；清理/归档旧 `dist/out`；复评。
+- **复评方式**：独立复算哈希 + 审计脚本 + 解包/禁用内容检查；候选 C。
+- **依赖**：修复/发布（F-03/F-05/F-06）、Lead（C）、verify。
+
+### IR-09 [P1] 独立评审未闭环；R-09/GAP-31 — `PARTIAL`
+- **进展**：本任务（task-9）交付：响应矩阵（本文件）、复评计划、recheck（L2 只读独立核验）；首期报告 `bf31096b` 已提交；verify 事实索引 `c66d3ec9` 提供（非结论）。
+- **复核**：仍无候选 C；无各 owner 正式响应（本矩阵尚未由被评方填写）；无复评；无外部 L3；`GAP-31=OPEN`、`GL09-11 PARTIAL`、`GL11D-06 DEFECT`；L2 局限未变（本评审未跑 cargo/QEMU/VM/构建；无独立环境构建/全量复现；非第三方）。
+- **关闭条件**：Lead/用户明确接受本次 L2-read-only 范围（或不接受→补执行级 L2/L3）；各 owner 填响应矩阵；候选 C 冻结后复评；发布级/对外“独立验证完成”声明前建议 L3 或执行级 L2；`GAP-31`/R-09 由 Lead/用户签核。
+- **复评方式**：按 `independent-review-rereview-plan-2026-12-22.md` 执行；复评报告注明级别/限制/未覆盖；**不得把 L2 受限写成审计级完成**。
+- **依赖**：Lead/用户（定级/接受）、各线（响应）、评审员。
+
+### IR-10 [P2] 当前候选 CI/Release/门运行不可独立核验 — `PARTIAL`
+- **进展**：R-06 已落盘（`66f84b78`/`e7249d7e`）：`check.ps1` blocking Step + `ci.yml` Windows step；`r06` 文档/commit 记录全量门 996.5s/1749/0/6/146/EVIDENCE OK；B4-R3 状态/21/台账回填。
+- **复核**：**CI 实跑未回填**（`r06` 自述“CI 实跑未回填前不宣称 CI 已绿”；HANDOFF：B4-R1/R2/R3 等推送后 CI 待回填；无 gh/token）；B4-R4 门在跑（cargo/lanc/QEMU；快照时未出）；B4-R1/R2/R3 原始门日志未归档；`release.yml`/`ci.yml` 当前候选未核验；F-05 provenance 未做。
+- **关闭条件**：候选 C 的 CI run id/commit/结果（Windows 全量 + 新 docs step；Linux full 观察期另计）与 release run/dev-latest digest 记录；门/CI 原始日志归档；E-11（gh/token）或 Lead 提供等价核验；复评。
+- **复评方式**：核对 run 记录/日志/哈希；无 gh 时不写“live CI 通过”。
+- **依赖**：Lead/主线（回填/归档）、用户（E-11）。
+
+### IR-11 [P2] 18/BI/R-06/termcheck 收口 — `PARTIAL`（18/BI/R-06 已落盘，待复评）
+- **已落盘**：`fd97a71b` 修 18 §1 25→32；`33489e7d` 18 §7 补 6 `user_*`；独立复跑 `contract-bi -CheckOnly` = **0 fail/0 warn/3 info PASS**（17:22，2.4s）；`66f84b78` R-06 最小 CI 接入（`check.ps1` blocking Step：contract-all -CheckOnly + manual-verify + manual-tutorial-check；`ci.yml` Windows step）；全量门含新步骤 996.5s（记录值）；`33489e7d` D0/QEMU 未提交 WIP（D0 8 文件/2,287 行/42 tests 为 WIP 静态计数；QEMU 3/3 为 WIP 未提交；均未复评/未验证）。
+- **复核**：独立复跑 `contract-all -CheckOnly`：**fail=0 / warn=2 / info=5**（17:22，9s）——warn=`shipped_not_in_help_termcheck`（R-03 开放）+ `binary_stale`（`target/debug/lanc` 13:12:11 旧于 B4-R4 WIP `crates` 源 17:22:11；已提交 HEAD `d965d547` 下为 warn=1）；`contract-cli`：15 子命令/34 长选项一致，`termcheck` 仍不在 help；R-04 BI 单一源仍“只读对照 + 人工维护 03/18”（未生成化）；R-06 **CI 实跑待回填**；`contract-ci.ps1` 聚合/`-StrictBi` 未接入。
+- **关闭条件**：保持 18/BI 一致（`contract-bi` 0 fail/0 warn 保持；`contract-all` 复跑记录）；R-06 CI 实跑通过并回填（含新 step）；R-03（termcheck help 或白名单+文档）/R-04（BI 单一源方案）由 Lead/主线决策落地；候选 C 复评。
+- **复评方式**：只读复跑 contract-all/contract-bi；核对 CI run/日志；核对 18/BI 一致性；候选 C。
+- **依赖**：Lead（18/BI/R-03 决策）、主线（CI/termcheck）、docs（脚本/证据）。
+
+### IR-12 [P2/P3] 状态/文档滞后与历史记录口径 — `PARTIAL`
+- **复核（17:2x）**：`manifest.gates.gate_l`（2530 字）仍含“第 157 轮…撤销/派生/UserPtr…⬜”“仍缺机器可读文法/判定规则/失败最小化归档/目标机运行/CI 实跑/Linux/ELF 宿主产物哈希…”等陈旧/自相矛盾表述；`open_p0` 长文本仍写 GAP-07“仍缺撤销/派生、UserPtr/UserSlice…”（R27/R34 等已落）与 GAP-25 旧余项；`open_p1`=22；`stage=B4-R3/40`（未随恢复更新 B4-R4）；`22` GAP-07“仍缺”列表仍含已完成项（`user_slice_addr`/32 位/重叠检测；无 R13–R16）；`22` GAP-31 仍“⬜”；`release-notes-1.0.md` 仍 2026-12-12 草案；历史 tags `v0.1.0`–`v0.5.0`/`dev-latest` 未在发布说明区分。
+- **新增**：IR-14（HANDOFF 8 重副本）见下。
+- **关闭条件**：Lead/主线按当前事实刷新 22 GAP-07 余项/GAP-31、manifest `gate_l`/`open_*`/stage、release notes（F-07）、历史标签口径；复评 diff/一致性。
+- **复评方式**：只读 diff/字段核对；候选 C 收口时复核。
+- **依赖**：Lead、主线、docs（F-07 发布说明）。
+
+### IR-13 [P2] GL-05 桌面 HTML 落后于提交后教程 — `CLOSED_BY_REVIEW`（P2；docs `604a927f`）
+- **修复**：docs `604a927f`（17:56 前）：教程 §9.2/§9.4/§11/§12 + `14`/README 更新；桌面 HTML 重建 **303,194 B/`fa3dd66fc5689719…` @17:26:28**；`gl-05-manual-verify` 26/26、`gl-05-tutorial-blocks` 19/19、QEMU 3/3（`BLM`/`BLASM`/`BLBV`，目标机）、GL-06 D0.5（8 模块/42 tests/2,287 行）同提交；docs 记录写 303,194/`fa3dd66f…`。
+- **独立复评（17:57）**：从提交 `604a927f` 取出 `docs/manual/00-零基础教程.md`（内容 md）临时重建 → **303,194 B / `fa3dd66fc5689719…`**；桌面 HTML → **303,194 B / `fa3dd66f…`** → **MATCH=True**；核对 docs 记录/证据/提交。**证据生成于 17:26（`git_head=d965d547`，早于 docs 提交）但内容与提交 md 一致**；建议候选 C 重跑绑定 commit（不阻断 IR-13 关闭）。
+- **判定**：**关闭（P2 文档项）**；不代表 GL-05/06 完成（仍缺干净环境/≥5k/生成式等；GL-05/06 未关闭）。**不改变 Gate-L/P0**。
+- **Owner**：docs-delivery（已交）、Lead 复核。**复评方式**：committed-md 重建 hash 比对（已做）；候选 C 复核。
+
+### IR-14（新增，task-9 复核）[P2] HANDOFF 重复副本 — 两次复现、两次去重后 `CLOSED_BY_REVIEW`（P2）
+- **第一次（17:2x）**：`HANDOFF.md` 472 行/81,318 字符/8 个 H1；副本含 “B4-R2 进行中/B4-R3 进行中/暂停中”等旧状态。Lead `a98a3839` 去重 → 52 行/1 H1（17:35 复核通过）。
+- **第二次（17:52 `d78d3c94`）**：主线 B4-R4 收口又追加 4 份 17:31 旧副本 → **265 行/5 H1/19,821 字符**（第 1 份含 R4 收口/Linux 首跑，后 4 份仍写“B4-R4 恢复/WIP”“截至 17:31 未见修复提交”）；已报 Lead（17:56）。Lead `60742ee8` 再次去重 + `cd285e26` 在 AGENTS 加“禁止追加/复制旧副本、整份替换”规则；`72b245ad` 后仍单份。
+- **复核（17:57–17:58）**：`HANDOFF.md` **57 行 / 4,795 字符 / 1 个 H1**；含 17:20 恢复、R4 收口/Linux 首跑/新 run 待回填、IR-05/07/13/14、L2、F-01 状态（17:56 前“正在修/持锁”快照；`0ad68c9d` 已提交，建议刷新）、维护约定；旧副本仅 git 历史；**只读复核通过**。
+- **判定**：**`CLOSED_BY_REVIEW`（仅 P2 文档项）**；**再追加旧副本即重开**；不代表 P0/P1/Gate-L 进展。
+- **Owner**：Lead（已两次去重）+ 主线（须遵守 AGENTS 规则）。**复评方式**：只读行数/H1/状态一致性核对（已做）。
+
+## 2. 不做/不能做（边界）
+
+- **不 waiver**：P0 GAP-03/07/25、P0 损失/故障注入**不得 waiver**；本矩阵不记录任何 P0 waiver/接受风险。
+- **不替被评线宣布**：`FIXED_AWAITING_REVIEW`/`PARTIAL` 不等于关闭；本矩阵 **2 项** `CLOSED_BY_REVIEW`：**IR-13（P2，桌面 HTML 同步）、IR-14（P2，HANDOFF 去重）**；**首期 13 项中仅 IR-13（P2）关闭；全部 P0/P1 与其余首期项均未关闭**（IR-07 F-01 为 `FIXED_AWAITING_REVIEW`，未关闭）。
+- **不写未验证**：未跑环境（Linux full/真机/干净 VM/Fedora/RHEL/离线/arm64/故障注入）保持未验/ENV_BLOCKED；无 gh/token 不写 live CI 通过；QEMU/观察期 job 不写成 Linux full/真机。
+- **不改被审对象**：本矩阵为独立评审文件；未修改 HANDOFF/manifest/22/18/dist/docs/manual/dogfood/ci/check 等。
+- **级别**：本矩阵/recheck 为 L2 只读后续；非执行级 L2、非 L3；不由本评审关闭 GAP-31/R-09。
+
+## 3. 待被评方响应（供填写；复评前必须）
+
+| 发现 | Owner | 响应（修复 commit/证据/边界/拒绝理由） | 状态 | 复评结论 |
+|---|---|---|---|---|
+| IR-01..IR-14 | 主线/修复/docs/verify/Lead | 待填 | 本矩阵状态 | 待候选 C 复评 |
+
+> 建议 Lead 在下一轮/窗口把本矩阵分发给各 owner 逐条响应；响应需带 commit/证据/命令；拒绝需写理由与影响面。P0/P1 未闭环前不得签核 R-09/Gate-L。
+
+## 4. 需 Lead/用户决策（与首期 §9 一致 + 本轮新增）
+
+1. **L2/L3 定级**：接受本次独立评审为 **L2 只读**（含本矩阵/复评计划/recheck）并记录限制，还是补执行级 L2/外部 L3（对外发布前建议 L3 或执行级 L2）？R-09/GAP-31 如何签核？
+2. **P0 不 waiver**：GAP-03/07/25、P0 损失/故障注入保持不得 waiver；是否同意复评前不签核任何“Gate-L 通过/1.0 完成/可发布”？
+3. **F-01 优先**：修复 AI 已恢复；F-01 何时交？F-02/F-03/F-05..F-07 顺序；F-04/故障注入需 L-10/E-13 环境。
+4. **Linux full/CI**：B4-R4 的 linux-full 观察期 job 何时首跑？观察期转门禁条件（连续绿/跳过审计/日志）；R-06 CI 实跑回填；gh/token（E-11）。
+5. **候选 C 冻结 + 证据重生成窗口（E-14）** + 复评触发（见复评计划）。
+6. **文档卫生**：Lead 是否去重 HANDOFF（IR-14）并在候选收口刷新 22/manifest/release notes（IR-12）；docs 重建 HTML（IR-13）。
+7. **环境**：真机/干净 VM/Fedora/RHEL/离线/arm64/多机（用户提供或记录 Gate-L 未过+后续环依赖）；**不得写通过**。
+8. **BI 单一源/R-03 termcheck**：接受“只读对照+人工维护”还是做生成式/白名单；BI 是否纳入 `-StrictBi`/CI。
+
+## 5. 关联
+
+`independent-review-recheck-2026-12-22.md`（只读复核记录）、`independent-review-rereview-plan-2026-12-22.md`（候选 C 复评计划）、`independent-review-response-status-2026-12-22.json`（机读状态）、首期 `independent-review-report-2026-12-22.md`/`independent-review-findings-2026-12-22.json`/`independent-review-plan-2026-12-22.md`；verify 事实索引 `docs/l9.5/verify-evidence-package-index-2026-12-22.md`（事实/路径；结论以本评审为准）。
