@@ -8,6 +8,7 @@
 - `q = r`（`q: &T`、`r: &mut T`；含字段赋值 `h.p = r`）→ 共享重借用；
 - 数组字面量 `[r, r]` → `[&T; 2]`（元素类型由期望数组类型给定）→ 共享重借用；
 - **仍拒绝**：`&T`→`&mut T`（`let m: &mut C = q` → `E-TYPE-MISMATCH`「`m` 的初始值需要 `&mut C`，却得到 `&C`」，m6 改反向负例）；返回引用本身被 GAP-01 拒绝（与 `let`/赋值无关）；`&mut T` 与活跃 `&mut` 借用并存仍按借用规则报错。
+- **（B5-R14 更新：unsized `&mut [T]`→`&[T]`/`&mut str`→`&str` 共享重借用已支持——改走 Cast bitcast，与显式 `as` 同形，不走 `&*`；`mut_slice_shared_let` 负例已改判/替换，见 `gap-03-mut-ref-unsized-shared-reborrow-2026-12-23.md`）**
 - **unsized 排除（门失败后修）**：`coerce_mut_ref_to_shared` 只对**定大小** inner 生效；`&mut [T]`→`&[T]`、`&mut str`→`&str`、`&mut dyn Trait`→`&dyn Trait` **不做**——`&*` 对胖指针地点（`ref _3.*`，`_3: &mut [i64]`）的 len 语义有误（实测 `let s: &[i64] = &mut a[1..4]` 得到 `s.len=1` 而非 3 → 退出码错），仍保持旧 `E-TYPE-MISMATCH`。`checks.rs::mut_slice_views_run_and_borrow` 的 `mut_slice_shared_let` 负例保留（仅文档/注释更新）；`&mut String`→`&str` 由既有 `coerce_ref_string_to_str` 处理，不受影响。
 
 ## 2. 实现

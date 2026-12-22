@@ -7548,12 +7548,29 @@ impl Checker<'_> {
         if actual_inner != want_inner {
             return false;
         }
-        // 只做**定长/定大小** inner：`&mut [T]`→`&[T]`、`&mut str`→`&str`、`&mut dyn Trait`→`&dyn Trait`
-        // 的 unsized 重借用不在本项（`ref _n.*` 对胖指针地点的 len 语义未验证/会错；`&mut [T]`→`&[T]`
-        // 保持旧 E-TYPE-MISMATCH 边界，如 checks.rs `mut_slice_shared_let`）。`&mut String`→`&str` 由既有 coerce 处理。
+        // B5-R14：**unsized 胖指针共享重借用**——`&mut [T]`→`&[T]`、`&mut str`→`&str` 走与显式 `as`
+        // 相同的 Ref→Ref bitcast（`ms as &[T]`/`mstr as &str` 既有可用；`{ptr,len}` 表示不变），不再走
+        // `&*arg`（R4 发现胖指针地点 `ref _n.*` 的 len 语义会错）。`&mut dyn Trait`→`&dyn Trait` 仍不作隐式
+        // （保持旧边界；显式 `as` 另论）；`&mut String`→`&str` 由既有 coerce_ref_string_to_str 处理。
         if matches!(
             self.types.data(want_inner),
-            l_types::TyData::Slice(_) | l_types::TyData::Str | l_types::TyData::TraitObject { .. }
+            l_types::TyData::Slice(_) | l_types::TyData::Str
+        ) {
+            let span = arg.span;
+            let inner = std::mem::replace(arg, HirExpr::new(HirExprKind::Bool(false), span));
+            *arg = HirExpr {
+                kind: HirExprKind::Cast {
+                    expr: Box::new(inner),
+                    ty: want,
+                },
+                ty: Some(want),
+                span,
+            };
+            return true;
+        }
+        if matches!(
+            self.types.data(want_inner),
+            l_types::TyData::TraitObject { .. }
         ) {
             return false;
         }

@@ -9451,6 +9451,55 @@ fn vec_slice_coercion_positions() {
     let _ = std::fs::remove_dir_all(&home);
 }
 
+/// B5-R14（GAP-03）：**unsized 胖指针共享重借用**——`&mut [T]`→`&[T]`、`&mut str`→`&str`（与显式 `as` 同形
+/// 的 Ref→Ref bitcast；不走 `&*`，避免胖指针地点 `ref _n.*` len 语义错）。覆盖：`let s: &[i64] = ms`、
+/// 实参 `sum(ms)`、`let s2: &[i64] = match true { true => ms, _ => s }`、赋值 `t = ms`、`let s3: &[i64] = &mut q[1..3]`、
+/// 实参 `sum(&mut q[0..2])`；`&mut str`→`&str` 的 let/实参/赋值；`ms` 经 `&[i64]` 视图后仍可读（c0+c3）。
+/// 负例：元素不符（`&[i32] = ms`）、`&mut [i64]` 不转 `&str`、赋值类型不符 → `E-TYPE-MISMATCH`。
+/// `--run` 期望 20（3+3+1+2+5+3+1+1+1）。
+#[test]
+fn mut_ref_unsized_shared_reborrow() {
+    let home = target_home("mut-ref-unsized");
+    let ok = source(
+        "mut_ref_unsized.man",
+        "#[panic_handler]\nfn on_panic() ! {\n    loop { }\n}\n\nfn sum(s: &[i64]) i64 {\n    return s[0] + s[1]\n}\n\nfn eq(t: &str) i64 {\n    if str_eq(t, \"ab\") {\n        return 1i64\n    }\n    return 0i64\n}\n\nfn main() i64 {\n    let mut a = [1i64, 2i64, 3i64]\n    let ms: &mut [i64] = &mut a\n    let s: &[i64] = ms\n    let c0 = s[0] + s[1]\n    let c1 = sum(ms)\n    let s2: &[i64] = match true { true => ms, _ => s }\n    let c2 = s2[0]\n    let mut b = [7i64, 8i64]\n    let mb: &mut [i64] = &mut b\n    let mut t: &[i64] = mb\n    t = ms\n    let c3 = t[1]\n    let mut q = [1i64, 2i64, 3i64]\n    let s3: &[i64] = &mut q[1..3]\n    let c4 = s3[0] + s3[1]\n    let c5 = sum(&mut q[0..2])\n    let mut x = string_from(\"ab\")\n    let mstr: &mut str = &mut x\n    let ts: &str = mstr\n    let c6 = match str_eq(ts, \"ab\") { true => 1i64, _ => 0i64 }\n    let c7 = eq(mstr)\n    let mut y = string_from(\"cd\")\n    let my: &mut str = &mut y\n    let mut t2: &str = my\n    t2 = mstr\n    let c8 = match str_eq(t2, \"ab\") { true => 1i64, _ => 0i64 }\n    return c0 + c1 + c2 + c3 + c4 + c5 + c6 + c7 + c8\n}\n",
+    );
+    let (code, out, err) = run_in(&home, &["--run", ok.to_str().expect("utf8")]);
+    assert_eq!(
+        code,
+        Some(20),
+        "unsized &mut→& 共享重借用应返回 20（3+3+1+2+5+3+1+1+1）：{out}{err}"
+    );
+
+    let negatives = [
+        (
+            "unsized_reborrow_neg_elem.man",
+            "fn f() i64 {\n    let mut a = [1i64, 2i64]\n    let ms: &mut [i64] = &mut a\n    let s: &[i32] = ms\n    return 0i64\n}\n",
+            "初始值",
+        ),
+        (
+            "unsized_reborrow_neg_str.man",
+            "fn f() i64 {\n    let mut a = [1i64, 2i64]\n    let ms: &mut [i64] = &mut a\n    let t: &str = ms\n    return 0i64\n}\n",
+            "初始值",
+        ),
+        (
+            "unsized_reborrow_neg_assign.man",
+            "fn f() i64 {\n    let mut a = [1i64, 2i64]\n    let b = [3i32, 4i32]\n    let ms: &mut [i64] = &mut a\n    let mut t = &b as &[i32]\n    t = ms\n    return 0i64\n}\n",
+            "赋值的右值",
+        ),
+    ];
+    for (name, body, where_txt) in negatives {
+        let src = source(name, body);
+        let (ok, stderr) = compile(&["--check"], &src);
+        assert!(!ok, "{name} 必须报错");
+        assert!(
+            stderr.contains("E-TYPE-MISMATCH") && stderr.contains(where_txt),
+            "{name} 诊断不对：{stderr}"
+        );
+    }
+    let _ = std::fs::remove_dir_all(&home);
+}
+
 /// 第 243 轮：数组 `[T; N]`、`&[T; N]`、`&[T]`/`&mut [T]` 的切片（含 `&[T]` 再切片）。
 /// `a[1..3]`/`r[2..4]`（&数组）/`xs[1..4]`（&[T]）/`xs2[0..2]`（&mut [T]）/`vs[1..3]`（Vec 切片的
 /// 切片）；运行期 `a<=b<=len` 否则 trap；借用：数组切片活着时写 `a[0]`、`&mut [T]` 切片活着时写
@@ -10024,8 +10073,9 @@ fn string_slicing_runs_and_borrows() {
 /// `&base[a..b]` 与 `base[a..b]` 同义（`&[T]`/`&str`，不套 `&&`）；独占借用（活着时改/读基、再取
 /// `&mut` 切片、`vec_push(v)` 均报 `E-BORROW-CONFLICT`；`&mut r[1..3]` 活着时写 `r` 也报冲突）；
 /// 非可变基 `E-ASSIGN-IMMUTABLE`；`&str`/`String` 可变切片 `E-TYPE-MISMATCH`；越界/逆序 trap。
-/// B5-R3/R4（GAP-03）：`&mut T`→`&T` 共享重借用只做**定大小** T；`&mut [T]`→`&[T]` 等 unsized 重借用
-/// 仍 `E-TYPE-MISMATCH`（`mut_slice_shared_let` 负例保留；unsized `&*` 胖指针 len 语义待后续）。
+/// B5-R3/R4（GAP-03）：`&mut T`→`&T` 共享重借用（定大小 T 走 `&*`；**B5-R14 起 unsized `&mut [T]`→`&[T]`/
+/// `&mut str`→`&str` 走 Ref→Ref bitcast（与显式 `as` 同形）**，见 `mut_ref_unsized_shared_reborrow`；
+/// 旧 `mut_slice_shared_let` 负例（`&mut a[1..3]` 赋 `&[i64]`）已改判正例/替换为 `mut_slice_shared_from_shared`）。
 #[test]
 fn mut_slice_views_run_and_borrow() {
     let home = target_home("mut-slice");
@@ -10111,7 +10161,7 @@ fn mut_slice_views_run_and_borrow() {
     }
 
     // 负例：非可变基 / `&mut [T]` 基只读 → E-ASSIGN-IMMUTABLE；字符串可变切片 → E-TYPE-MISMATCH；
-    // `&mut [T]` 不能直接当 `&[T]` 用（B5-R3/R4 共享重借用只做定大小 T；unsized 边界保留）。
+    // 共享切片不能当 `&mut [T]` 用（B5-R14 起反向 `&mut [T]`→`&[T]` 允许，旧 `mut_slice_shared_let` 已替换）。
     let cases: &[(&str, &str, &str, &str)] = &[
         (
             "mut_slice_immut.man",
@@ -10132,10 +10182,10 @@ fn mut_slice_views_run_and_borrow() {
             "只读的",
         ),
         (
-            "mut_slice_shared_let.man",
-            "fn f() {\n    let mut a: [i64; 3] = [1i64, 2i64, 3i64]\n    let s: &[i64] = &mut a[1..3]\n}\n",
+            "mut_slice_shared_from_shared.man",
+            "fn f() {\n    let mut a: [i64; 3] = [1i64, 2i64, 3i64]\n    let s: &mut [i64] = &a[1..3]\n}\n",
             "E-TYPE-MISMATCH",
-            "却得到 `&mut [i64]`",
+            "却得到 `&[i64]`",
         ),
     ];
     for (name, body, code_want, needle) in cases {

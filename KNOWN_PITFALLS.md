@@ -157,6 +157,16 @@
 - **回归**：`crates/lanc/tests/const_array_len.rs`（17 负例）、`crates/lanc/tests/const_len_expr.rs`（表达式正例 + 22 负例）、`l-types` 单测、`const_eval_ops.rs`/`const_eval_float_cast.rs`（共享语义）、`grammar_contract`（G-S-27..30）。
 - **证据**：`docs/l9.5/gl-11a-const-array-len-2026-12-19.md`、`docs/l9.5/gl-11a-const-len-expr-2026-12-19.md`、21 §253/§254。
 
+## P-152 GAP-03 unsized 胖指针共享重借用 `&mut [T]`→`&[T]` / `&mut str`→`&str`（B5-R14/2026-12-23 凌晨）：`coerce_mut_ref_to_shared` 对 Slice/Str 产出 `Cast`（与显式 `as` 同形）
+
+- **背景**：R4 把 `&mut [T]`→`&[T]`/`&mut str`→`&str` 排除（`&*arg` 对胖指针地点 `ref _n.*` len 语义错）；`mut_slice_shared_let` 曾为负例。但显式 `ms as &[T]`/`mstr as &str` 已可用（Ref→Ref bitcast）。本轮：unsized 共享重借用改走 **Cast 节点**（= 显式 `as`），不再走 `&*`。
+- **实现**：`l-hir/check.rs::coerce_mut_ref_to_shared`：want `&T`、actual `&mut T`、`actual_inner == want_inner`；`want_inner` 为 `Slice(_)`/`Str` → `arg = Cast { expr: 原 arg, ty: want }`；`TraitObject` 仍拒；其余定大小 T 仍 `&*arg`。lowering 未改（`Cast` Ref→Ref bitcast，`{ptr,len}` 不变）。
+- **允许**：`let s: &[i64] = ms`、`&mut q[1..3]`→`&[i64]`、`sum(ms)`、`match` 期望 `&[i64]`、`t = ms`；`&mut str`→`&str` let/实参/赋值。
+- **仍拒**：`&[i32] = ms`、`&mut [i64]`→`&str`、赋值不符、`&mut [i64]` 反向（`&a[1..3]`→`&mut [i64]`）、`&mut dyn`→`&dyn`。
+- **坑/注意**：① `Cast` bitcast **不新建借用事实**（与显式 `as` 现状一致；Rust 式 reborrow loan 未做）——`mut_slice_shared_let` 旧负例改判正例、替换为 `mut_slice_shared_from_shared`（`&a[1..3]` 赋 `&mut [i64]` 仍拒）；② 测试里别把 `&a as &[i64]` 与 `ms: &mut [i64]=&mut a` 混用（借用检查 `&mut a` 与 `&a` 冲突）——分开数组/顺序；③ `&mut [T]`→`&[T]` 后 `ms[0]` 仍可读（c0+c3）；④ 测试数 1760→**1761**（1765/6/1759/1761）；B2-R30 `checks` 392→393（2 处）。
+- **测试**：`checks.rs` 新 `mut_ref_unsized_shared_reborrow`（`--run` 20；3 负例）；R4 `mut_slice_views_run_and_borrow` 1/1（负例替换）；`checks slice_*` 17/17；borrow/method/box 65/0。
+- **仍开放**：`&mut dyn`→`&dyn` 隐式、reborrow loan 模型、`if` 分支、元组/字段、GAP-03 其余项。
+
 ## P-151 GL-11c/GAP-03 `&Vec<T>`→`&[T]` / `&mut Vec<T>`→`&mut [T]` unsizing 强转（B5-R13/2026-12-23 凌晨）：`coerce_ref_to_slice` 识 `Ref{Vec}`；新 HIR `SliceFromVec`
 
 - **背景**：R12 补齐了数组/String 的强转位置，但 `&Vec<T>`→`&[T]` 全位置都缺（`fn sum(s: &[i64])` 传 `&v` → E-TYPE-MISMATCH「实参需要 &[i64]，却得到 &Vec<i64>」）。本轮：`&Vec`→`&[T]`、`&mut Vec`→`&mut [T]`（`&mut Vec`→`&[T]` 共享允许）；数组/String 既有行为不变。

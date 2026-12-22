@@ -13,7 +13,7 @@
 - 回归：`checks vec_slice_*` 2/2；`checks slice_*` 17/17（原 16 + 新 1）；`borrow_soundness` 44 + `method_receiver` 9 + `box_heap` 7 + `move_borrow` 3 + `closure_owned_capture` 2 = 65/0；`l-hir`/`l-mir`/`l-borrow` 过（gate）。
 - `evidence-counts -Update` → bins 129 / tests **1764** / ignored 6 / cargo-passed **1758** / 门预期 **1760**；`-CheckOnly` OK（31 处声明；含 B2-R30 更新）。
 - **全量门（含 QEMU 8/8）`2026-12-23 02:30:31–02:42:06`（695.7s ≈11.6min；exit 0；**1760 passed / 0 failed / 6 ignored / 146 行**；`manual QEMU examples + lanc new flow (GL-05)` → **8/8 PASS**；`QUALITY GATE PASSED`；`EVIDENCE COUNTS OK`；docs Step PASS：contract-all fail=0 warn=2 info=5、manual-verify 26/26；QEMU boot smoke + H1 120；门后孤儿 0）**。门期间 HEAD 保持 `7e0e9685`（无提交；`crates`/`Cargo.toml`/`Cargo.lock`/`check.ps1`/`ci.yml` 零改动）→ 门所测代码/测试树 = 本提交树；P-51 无需；**最终 1760 = 门 1760 + 0**。
-- CI/release：R11（`86afea6e`）ci/release success；**R12（`7e0e9685`）ci success + release success**（dev-latest=R12 提交；C 仍 b1d569b8 归档）；R13 推送后待回填；候选 C 仍 `b1d569b8`（B5 不入 C）。
+- CI/release：R11（`86afea6e`）ci/release success；**R12（`7e0e9685`）ci success + release success**（dev-latest=R12 提交；C 仍 b1d569b8 归档）；**R13（`c5af9bd4`）ci success + release success**（dev-latest=R13 提交；C 仍 b1d569b8 归档）；R14 推送后待回填；候选 C 仍 `b1d569b8`（B5 不入 C）。
 
 ## 3. 边界/后续
 - 未做：`&Vec<T>`→`&[T]` 在 `for`/内建实参（`vec_sort(&v)` 等）——内建参数若走 `coerce_ref_to_slice` 自动生效，未逐一测；`&mut Vec<T>`→`&mut [T]` 写穿冲突（借用检查按 `VecSlice mutable=true` 既有语义，未专门负例）；`v[..]` 全区间语法；`&mut [T]`→`&[T]` unsized reborrow；`if` 分支；元组/结构体字段；GAP-03 其余项（FnOnce、`*r` 引用 T、自定义迭代器、线程/锁/SMP、泛型 move、Drop trait、流敏感、`Shared`）仍开放；GL-11c 未关闭。
