@@ -157,6 +157,15 @@
 - **回归**：`crates/lanc/tests/const_array_len.rs`（17 负例）、`crates/lanc/tests/const_len_expr.rs`（表达式正例 + 22 负例）、`l-types` 单测、`const_eval_ops.rs`/`const_eval_float_cast.rs`（共享语义）、`grammar_contract`（G-S-27..30）。
 - **证据**：`docs/l9.5/gl-11a-const-array-len-2026-12-19.md`、`docs/l9.5/gl-11a-const-len-expr-2026-12-19.md`、21 §253/§254。
 
+## P-137 GAP-25 负结果：检查算术「值 + 溢出位」IR 融合无收益（LLVM 已 CSE）→ 回退；A/B 与微基准方法教训（B4-R9/2026-12-22 晚）
+
+- **尝试**：`l-codegen-llvm` 在块级预扫描相邻 `t = add/sub/mul(l,r)` + `flag = overflow_flag(op,l,r)`，融合为单条 `@llvm.{s,u}{add,sub,mul}.with.overflow`（+ 在 flag 语句处只 store 溢出位）；只改 IR，MIR/语义不变；约 +160 行。
+- **实测（同机交替，base=HEAD `emit.rs` / cand=融合）**：IR **16.37MB→15.45MB（−5.6%）**、`load` **100,009→80,007（−20%）**（每处 checked 算术省 1 次 `add` + 2 次操作数 load）；但：readall40k `-O2` 编译 18.66/18.38/18.55s vs 18.92/18.56/19.68s（无收益）；`-O0` 编译 3.73–4.03 vs 3.73–3.99s（无差异）；30M 次 checked-add 循环 `-O2` 15–17ms vs 14–15ms、`-O0` 85–88 vs 86–87ms（无差异）；real-bench 交替 2 轮噪声 ±20%（median_c_over_man base 0.906/0.832 vs cand 0.881/0.867，不可归因）。
+- **根因**：LLVM 在 -O2/-O0 的 DAG/CSE 已把重复 `add` 与 `sadd.with.overflow` 合并（`sadd.with.overflow` 展开为 `add`+`seto`，独立 `add` 与之 CSE）→ 融合只减少 IR 文本，不改变机器码/编译成本（-O2 编译瓶颈是 20k+ 块/60k allocas 的 CFG/内存优化，不是指令数）。
+- **决定**：按 D91（质量不降提速）**回退**，不保留无收益的 160 行复杂度（`emit.rs` 恢复 HEAD，`git diff crates/` 为空）；负结果留档防重做。
+- **方法教训**：① 做 codegen 微优化前先确认目标 pass/优化级是否已 CSE（看生成码/基准，而非只看 IR 文本）；② 微基准要防被优化掉：`let mut a; while i<N { a=a+i; i=i+1 } return 0` 会被 LLVM 删/向量化（30M 迭代 15ms 即信号）→ 返回依赖值/加可观察副作用；③ 噪声大的 bench 需同窗口交替 + 多轮 + 中位，不据单轮下结论（本轮 real-bench 单 workload 波动 ±20%）；④ 编译时间 A/B 要看同一瓶颈（readall40k -O2 18.5s 属 LLVM 后端，前端小改动无感）。
+- **仍开放**：GAP-25 readall40k 编译瓶颈（`-O2` 18.5s 主要在 LLVM 处理 20k 块/60k allocas/16MB IR）未解；后续若要提速应减少 CFG 块/局部槽（如 checked 算术的 `not`+`switch` 合并、结果/溢出局部复用）或降低 LLVM 优化成本，并以可测 A/B 验证。
+
 ## P-136 M-01 证据刷新（B4-R8/2026-12-22 晚）：11 项 stale 中主线段 8 项在当前代码树重生成（conformance/real-bench×2/H3×2/elf-repro/counts/H2）；候选 C 未冻结 → 报告 commit=生成时 HEAD（34ce4f98/f4b61818），IR-04 仍需 C 冻结后重跑
 
 - **背景**：verify `verify-evidence-regen-plan-2026-12-22-p7.json`：14 项中 stale 11 / missing 2 / ok 1；IR-04 要求候选 C 上重生成证据；候选 C 未冻结。B4-R8 先刷新**主线段**证据，消除 manifest↔报告漂移（grammar 69/95、groups 226 等）。
