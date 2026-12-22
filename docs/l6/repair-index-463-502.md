@@ -10,4 +10,6 @@
 |---|---|---|
 | 463 | [`repair-463-f01-release-license-mitnc-2026-12-22.md`](repair-463-f01-release-license-mitnc-2026-12-22.md) | **F-01 发布元数据 D92 修复**：`dist/sbom.ps1`、`dist/linux/make-rpm.py`、`dist/windows/install-smoke.ps1` 夹具、本地 `dist/stage/{LICENSE,sbom.spdx.json}` 的许可统一为 **`LicenseRef-MITNC-1.0`**；旧代码对照 MIT→新 MITNC；`install-verify-artifacts.ps1` 旧 MIT findings 清零（残余仅旧 stage 的 hash/commit mismatch→F-03）；删 F-01 行；不碰核心/CI |
 | 464 | [`repair-464-f07-release-notes-2026-12-22.md`](repair-464-f07-release-notes-2026-12-22.md) | **F-07 发布说明重写**：`docs/l7/release-notes-1.0.md` 旧 12-12 草案（MIT/1.0 冻结/L8-L9 列 1.x/slim-only/935 测试）→ 2026-12-22 草案（非发布公告）：MITNC-1.0/D48 不签名/Gate-L 未过无发布/1.0 未完成/Linux full 观察期/ENV_BLOCKED/L2 NOT PASSED/真实负载 6 项+`shifts` waiver/候选资产不自洽→F-03/回滚未演练/不写“已发布、可用、真机全验、1.0 完成”；删 F-07 行；只改文档 |
+| 465 | [`repair-465-f05-f06-provenance-audit-2026-12-22.md`](repair-465-f05-f06-provenance-audit-2026-12-22.md) | **F-05 provenance 生成器 + F-06 候选审计步骤**：`dist/provenance.ps1`（commit/run id/ref/LLVM/assets/SHA256SUMS 逐行校验/audit digest/`is_signed=false`/`is_release=false`；`-Strict` sums 坏→exit 2）+ `docs/l7/release-candidate-audit.md`（4 步 SOP + 决策表：任何 finding→不合格不进 VM/发布）；实测 good/bad/dist-out 旧产物（sums_ok=false、Inno unlisted）；删 F-06；F-05 留余项（release.yml 挂接→Lead/verify） |
+
 

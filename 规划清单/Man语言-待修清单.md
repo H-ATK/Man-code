@@ -23,8 +23,7 @@
 - [ ] **F-03 候选发布资产集重建**：`dist/out` full/portable 与 `SHA256SUMS` 不一致、Inno 未列、zip manifest commit 旧；候选 commit 上重建并逐项校验（`scripts/install-verify-artifacts.ps1` 可复用）。
 - [ ] **F-04 干净环境实跑回填**：干净 Windows VM / Fedora-RHEL / 干净 Linux VM / 离线 / 升级-降级-回滚；按 `docs/l9.5/verify-clean-vm-playbook-2026-12-22.md` 执行后回填 `docs/l7/acceptance-18.8.md`；需环境 E-01..E-12；未跑不写通过。
 - 说明：F-01 最紧急（D92 许可元数据一致性）；F-02..F-04 需按环境/窗口排；**不抢主线 P0/全量门**；需要核心/CI 改动先提 Lead。
-- [ ] **F-05 发布 provenance 工件**：随 dev-latest 归档 commit/run id/LLVM 版本/资产 digest/SHA256 校验；来源可复核，不写发布完成。
-- [ ] **F-06 候选资产审计步骤**：候选 commit 上运行 `scripts/install-verify-artifacts.ps1 -ArtifactsDir <dir> -ExpectCommit <sha> -Strict` 并存档；不合格不进入 VM/发布。
+- [ ] **F-05 发布 provenance 工件（余项）**：生成器 `dist/provenance.ps1` + 审计步骤 `docs/l7/release-candidate-audit.md` 已落（修复 AI 465；good/bad 实测）；**剩：`release.yml` 在 dev-latest 发布时生成并上传 `release-provenance.json`**（CI 改动需 Lead/verify-release；不写发布完成）。
 - 说明：F-05..F-07 来自 verify-release 二期；F-01 最紧急；均只修/发布线，不碰语言核心；F-04/F-07 平台环境部分待环境。
 
 - [ ] **DAP 测试偶发超时 flake**：`dap_exception_step_in_then_continue_ends_process`（`recv_timeout(20s)`）与 `dap_pause_during_step_in_into_long_call_then_continue` 在高负载下偶发超时；建议提高等待/预热或重试；不阻塞主线。
