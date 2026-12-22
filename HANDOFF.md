@@ -7,7 +7,7 @@
 ## ▶ 用户恢复（2026-12-22 18:50；重启后）
 
 - Hyper-V/WHPX/WSL Enabled；WSL 3.0.5 + **Ubuntu 2 已装并初始化**（用户 `gumeng`；仓库/外网 200；localhost 代理 warning 未阻断；**Linux 工具链 Rust 1.100.1/clang/lld/llvm/QEMU 后台安装中**）；QEMU TCG 58.9s / WHPX 37.9s 探针 PASS（仅 Alpine 探针；非 clean/真机）。
-- **主线 B4-R6**：IR-15 进展——第 6 跑首因：`find_tool_tests` + `manc/audit` + `const_eval_float_cast` + `lanc/checks`；`8a7c77e5` 修 find_tool_tests；**`a7ae78bf`** 修剩余 3 项（宿主 ELF 链接补 `-lm`、manc audit 不可写输出路径按平台、checks host triple/FAILNAMES 精确匹配）；**第 7/8 跑待回填**；skip/覆盖审计未做；未绿前不计 GAP-25/L-01/1.0。WSL Rust 仍缺（不重装；非关键路径）。
+- **主线 B4-R6（完成；Linux 全量首绿）**：第 7 跑 `51049235501`（`a7ae78bf`）**全绿**（compile check + cargo test + ignored QEMU/H1 + upload；ci 四 job + release success）；本机全量门 19:46:42–20:02:17（935s；1749/0/6/146；docs Step PASS；evidence OK）；修复：`shell: bash` `-e` 注解失效（`set +e`）、`find_tool_tests`、manc audit 不可写路径、target host triple、宿主 ELF `-lm`；`ci.yml` 加 `Skip/count audit` notice；**观察期未退出**（需第 2 绿 + skip 审计 + 归档 + 评审）；**R7 继续**。IR-15 进展——第 6 跑首因：`find_tool_tests` + `manc/audit` + `const_eval_float_cast` + `lanc/checks`；`8a7c77e5` 修 find_tool_tests；**`a7ae78bf`** 修剩余 3 项（宿主 ELF 链接补 `-lm`、manc audit 不可写输出路径按平台、checks host triple/FAILNAMES 精确匹配）；**第 7/8 跑待回填**；skip/覆盖审计未做；未绿前不计 GAP-25/L-01/1.0。WSL Rust 仍缺（不重装；非关键路径）。
 - **修复**：**F-03 `cbd5d1b1`**（C=`0c7224aa`）本地重建 Windows 4 资产+stage Strict OK（pre-audit）；**F-03 Linux 3 资产已下载到 `Man大文件\f03-linux-0c7224aa`**（rpm bc9c9196…/tar 44352886…/deb 45fa32cf…），与**当前** dev-latest 新 sums/API 一致（旧 e00d…/1e25…/c3d0… 已过时）；verify 待做 Linux 预审。**dev-latest 19:43/19:48 已更新**：Linux 新、Windows full 17c79c2a…/Inno b1f9177e… 新，但 **portable 仍 12-12 旧 baee3aba…、无 provenance** → **仍非一致集**；D107 不变；F-05/CI 重发待做。**F-02 `7b038ba0`**（D61 升级事务化备份/回滚）+ `e6456fa6`；余项仍在；**F-01 仍 `FIXED_AWAITING_REVIEW`/OPEN**；F-04 未做；candidate C 未冻结。
 - **docs**：**task-16 验收 `71e69cb9`**（`docs/l7/dogfood-report.md`：18 模块/91 tests/5,355 行/91 pass/借用误报 0/F1–F10；**GL-06 未完成**：缺文件 I/O/LSP stdio/双端/性能内存/DAP/最终报告，D1/D4 等 GL-08；GL-05 33 片段 22+1+1+9、0 未验；教程 19/19；QEMU 8/8；F9/F10；QEMU CI Stage1 **仍未接入**；HTML 307,605/`c32f8156…` 增量）；**docs 暂时待命**（等 GL-08/QEMU CI/IR-13 P4/候选 C，不再硬堆模块）。
 - **verify**：task-14 继续（`4d3d0af0`：F-03 Linux 资产下载 **BLOCKED**——API/sums 摘要核对 OK，但 454MB≈2.08MB/min→3.6–3.8h；未下载；dev-latest 非候选一致集事实；F-01/F-04/F-05 保持）；Lead 已用 Windows 代理后台重下 C Linux 3 资产（~1h；`Man大文件03-linux-0c7224aa`）供预审；7th run 待；F-03/F-04 写清；不写通过。
@@ -15,14 +15,14 @@
 - **Lead 决策**：**GAP-33**（F1/F2/F4/F8/**F10 mod 未实现**；非 Gate-L 阻塞；F3→GL-04f、F5 文档化、F6/F7 正面）；**IR-16** VM/GHA clean runner 作 clean VM/VM-offline 部分证据（标虚拟、待实跑），真机/物理 UEFI/板卡/NPU/arm64/物理 air-gap ENV_BLOCKED；**IR-15** 交主线修 CI；F-01 等 F-03+Strict；L2 保持；R-09/GAP-31 不签核；P0 不 waiver；候选 C 待 F-03/Linux/证据/复评。
 - **NPU（D104/D105/D106）**：1.0 NPU 按 D105 模拟/契约基线（GAP-32a，不要求硬件）；真实卡只做**华为 Ascend**（其他品牌不承诺/不实现/不测试；首选 **PCIe 推理卡 Atlas 300I 系列**，开发板非必需；Linux+PCIe 槽/供电/散热+CANN；硬件数月后）；CANN 2025-08 起开源但卡/驱动/固件专有；当前仅设计 v0.1；**用户 2026-12-22 晚：无卡，NPU 实机测试先不做/GAP-32b 延后；D105 模拟基线继续**；**不得宣称已支持华为/任何 NPU**。
 - **环境待资源**：Linux cloud image（Debian/Ubuntu/Fedora/Rocky）需用户批准；Windows ISO/许可；gh/token（E-11）；F-03 后 clean VM 安装/升级/回滚/离线。
-- **锁/工作树**：**lock 由 repair AI F-02 持有（19:39）**；无 Windows gate；verify/independent 有 WIP（未提交）；docs 已停；**只 add 自己 / `git commit --only`；勿夹带他人 WIP**；HANDOFF 单份。
+- **锁/工作树（20:0x）**：主线 R6 已收口（门/锁已释放）；repair AI 持锁（F-02）后已由主线释放？以当前 lock owner 为准；docs/verify/independent 有 WIP；**只 add 自己 / `git commit --only`；勿夹带他人 WIP**；HANDOFF 单份。**lock 由 repair AI F-02 持有（19:39）**；无 Windows gate；verify/independent 有 WIP（未提交）；docs 已停；**只 add 自己 / `git commit --only`；勿夹带他人 WIP**；HANDOFF 单份。
 
 ## 下一步（优先级）
 
-1. **主线 B4-R6**：第 7 跑日志 → 余下失败（manc/audit、const_eval_float_cast、checks）→ 连续绿 + skip 审计 + 观察期退出；R-06 CI 回填；QEMU CI Stage1（观察）。
+1. **主线 B4-R7**：Linux 观察期收口——等含 `Skip/count audit` 的新 run → 核对 skip 仅 expected + 连续第 2 绿 → 归档 → 移除 `continue-on-error` 计 L-01/M-03/IR-05；随后回主线核心（GAP-25 parse/verify1/moves、M-01 证据重生成、QEMU CI Stage1、R-06 回填）。第 7 跑日志 → 余下失败（manc/audit、const_eval_float_cast、checks）→ 连续绿 + skip 审计 + 观察期退出；R-06 CI 回填；QEMU CI Stage1（观察）。
 2. **修复**：F-03 余项（Linux 3 资产 Strict、dev-latest portable/provenance）→ F-01 关闭；F-02 余项/F-04/F-05 release.yml hook。
 3. **docs**：task-16 已完成；待命（GL-08→D1/D4/最终报告；QEMU CI Stage1 待主线；IR-13 增量 P4/候选 C）；不堆模块；不宣称 GL-05/06 关闭/≥5k 达标。
-4. **verify**：Linux 第7跑日志/skip；F-03 Linux 资产预审（后台下载完成）；F-05/dev-latest 一致集由主线/Lead；F-04 clean VM；readiness 分层。
+4. **verify**：Linux full **首绿（`51049235501`/`a7ae78bf`）**——skip 审计/连续绿/观察期退出核对；F-03 Linux 资产预审（后台下载完成）；F-05/dev-latest 一致集由主线/Lead；F-04 clean VM；readiness 分层。Linux 第7跑日志/skip；F-03 Linux 资产预审（后台下载完成）；F-05/dev-latest 一致集由主线/Lead；F-04 clean VM；readiness 分层。
 5. **independent**：待 F-03/Linux/证据后候选 C 复评；IR-15/16/17 复核；L2；P0 不 waiver。
 6. **用户**：完成 Ubuntu 首次用户名/密码；批准 cloud image/Windows ISO；gh/token；L2/L3、R-09/GAP-31、候选 C 时点。
 

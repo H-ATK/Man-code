@@ -157,6 +157,16 @@
 - **回归**：`crates/lanc/tests/const_array_len.rs`（17 负例）、`crates/lanc/tests/const_len_expr.rs`（表达式正例 + 22 负例）、`l-types` 单测、`const_eval_ops.rs`/`const_eval_float_cast.rs`（共享语义）、`grammar_contract`（G-S-27..30）。
 - **证据**：`docs/l9.5/gl-11a-const-array-len-2026-12-19.md`、`docs/l9.5/gl-11a-const-len-expr-2026-12-19.md`、21 §253/§254。
 
+## P-135 Linux full 首跑迭代（B4-R5/R6）：注解失效根因（`shell: bash` 默认 `-e`）+ Linux 专属测试/链接 5 修（`find_tool_tests`、audit 不可写路径、target host triple、`frem`→`fmod` 需 `-lm`）；观察期未退出（2026-12-22 晚）
+
+- **背景**：R4 落地 `linux-full` 后四跑 `cargo test --workspace` exit 101，但 logs API 403/artifact 401 不可匿名读、注解却只有 `exit 101`；R6 定位到「注解代码根本没跑」+ 3 个 Linux 专属失败。
+- **P-135a 注解失效根因**：GitHub Actions `shell: bash` 用 `bash --noprofile --norc -eo pipefail`；脚本里 `set -uo pipefail` **不会关掉 `-e`** → `cargo test ... > log` 一失败（exit 101）脚本立即退出，后面的 `tail`/`::error::` 注解/`grep`/ignored 聚合全部不执行 → 检查注解永远只有 runner 自动加的 `Process completed with exit code 101`。**修**：需要收集失败后续的 bash 步显式 `set +e`（再 `code=$?`、`exit $code`）；并拆 `--no-run` 编译检查步区分编译/链接 vs 运行期失败（`35110f54`）。附带：GitHub 单 step 注解上限约 9–10 条 → 注解布局 `summary + FAILNAMES + ≤7 panicked 对`（`8a7c77e5`）；`FAILNAMES` 用 `^test .* \.\.\. FAILED` 避免把 `test result: FAILED.` 算入。
+- **P-135b `find_tool_tests`（`crates/lanc/src/main.rs`）**：2 个 d53 单测硬编码 `C:\llvm-private` 等；Unix 上 `"C:\pkg\bin".parent()` 为空 → 期望不符。改用平台无关相对根（`llvm-private`/`man-home`/`pkg.join("bin")`/`man.join("bin")`）验证同一顺序/布局（`8a7c77e5`）。
+- **P-135c `manc/tests/audit.rs::unwritable_output_path_fails_cleanly`**：硬编码 `Z:\no-such-drive\out.exe`；Linux 上只是可写的相对文件名 → manc 成功。按平台取必然写不进去的路径（Unix `/no-such-drive-manc/out`）（`a7ae78bf`）。
+- **P-135d `lanc/tests/checks.rs::target_add_list_remove_roundtrip`**：删 `x86_64-pc-windows-msvc` 当 host；Linux host=`x86_64-unknown-linux-gnu` → 报「没装过」。host triple 按平台取（`a7ae78bf`）。
+- **P-135e `frem`→`fmod` 需要 `-lm`（`crates/lanc/src/main.rs` 宿主 ELF 链接）**：`--run`/宿主构建带 `f64 % f64` 时 LLVM `frem` 在 x86 降级为 libm `fmod`；**clang 默认不链 libm**（Windows msvcrt 自带 fmod 所以只在 Linux 暴露；`const_eval_float_cast::float_const_ops_match_runtime` 实测 `--run` 失败，`casts` 无 frem 通过）。修：非 Windows 宿主链接追加 `-lm`（`a7ae78bf`；Windows/freestanding 不变）；Linux 宿主链接 A-11 补漏。
+- **结果（R6）**：第 7 跑 `51049235501`（head `a7ae78bf`）**全绿**（compile check + `cargo test --workspace` + ignored QEMU/H1 + artifact；`ci` 四 job 全 success）；**Linux 全量首绿**；本机同 head Windows 全量门 `19:46:42–20:02:17`（935s；1749/0/6/146；docs Step PASS；evidence OK）。**观察期未退出**：还需再 1 绿 + skip 审计（新增 `Skip/count audit` 的 `::notice::` 注解）+ 日志归档 + Lead/独立评审核对，才移除 `continue-on-error` 并计 L-01/M-03/IR-05；GAP-25 其他项不因此关闭；Linux ELF `-g` 复现/fmt/clippy/H2/H3 待；见 `docs/l9.5/linux-full-ci-job-2026-12-22.md` §2.3。
+
 ## P-134 Linux full v1 接入：`ci.yml` 新 `linux-full` job（GHA ubuntu + LLVM 23.1.7 + QEMU/OVMF + preflight + `cargo test --workspace` + ignored QEMU/H1；**观察期 continue-on-error**）+ 测试可移植性 A-02/A-03/A-04/A-06（宿主产物名 `demo(.exe)`、PE 测试 `#[cfg(windows)]`、OVMF 平台候选路径）；Windows 测试数不变 1749（B4-R4/2026-12-22）
 
 - **背景（B4-R4；非 P0 CI/测试可移植性轮；用户 17:20 恢复后首轮；起点 HEAD `a98a3839`；用户已批准 Linux 全量走 GHA + 主线 spike；IR-05/M-03/L-01；verify-release `linux-test-portability-spike-2026-12-22.md` A-01..A-14）**：`.github/workflows/ci.yml` 的 `cargo test --workspace` 仅 Windows oracle；Linux 只 build+smoke；Linux 宿主原生全量（GAP-25/L-01）缺；本机无 WSL/Docker/Linux VM。

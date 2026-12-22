@@ -54,3 +54,33 @@
 - 复用 `release.yml` 的 LLVM 23.1.7 Linux 安装（同 URL/大小/工具断言），避免版差；QEMU/OVMF 用 apt。
 - 门中 Lead 提交 docs：核对 `git diff <gate-start>..HEAD -- crates scripts Cargo.*` 为空并记录；不重做已绿门。
 - 恢复（17:20）/暂停规则：HANDOFF 去重后只改当前内容，不追加旧副本（IR-14）。
+
+## 2.3 Linux full 首跑迭代（B4-R5 → B4-R6，2026-12-22 晚；观察期未退出）
+
+> 触发：R4 落地后 GHA `linux-full` 连续失败（exit 101），但 logs API 403 / artifact 401 不可匿名读、TAIL 注解又没出现。R6 定位并修复「注解不生效」根因 + 3 个 Linux 专属测试失败。
+
+| # | run | head | Preflight | `--no-run` | `cargo test` | 要点 |
+|---|---|---|---|---|---|---|
+| 1 | 51025163299 | `afd2f32f` | **FAIL** | — | skipped | 缺 `qemu-system-riscv64/32`（新版 Ubuntu/QEMU 拆包）→ apt 追加 `qemu-system-riscv` |
+| 2 | 51027014642 | `d78d3c94` | PASS | — | exit 101 | 进测试；logs 不可读、注解仅 exit 101 |
+| 3 | 51030744259 | `23a6f005` | PASS | — | exit 101 | 同上（含 `efe1b0f0` 注解改动仍无 TAIL） |
+| 4 | 51033858287 | `6aa0b1c` | PASS | — | exit 101 | 同上（`027fb10f` TAIL 改动仍无 TAIL） |
+| 5 | 51041842451 | `35110f54` | PASS | **PASS** | exit 101 | **注解生效**（`set +e` 修复）：`find_tool_tests` 2 项硬编码 `C:\`；失败二进制 `manc/audit`、`lanc/const_eval_float_cast`、`lanc/checks` |
+| 6 | 51047261782 | `8a7c77e5` | PASS | PASS | exit 101 | 余 3 项：`manc/audit.rs::unwritable_output_path_fails_cleanly`（`Z:\` 路径在 Linux 可写）、`lanc/checks.rs::target_add_list_remove_roundtrip`（删 Windows host triple）、`lanc/const_eval_float_cast.rs::float_const_ops_match_runtime`（`--run` 宿主链接 `clang 失败`：`frem`→`fmod` 无 `-lm`） |
+| 7 | `51049235501` | `a7ae78bf` | PASS | PASS | **PASS** | **首次全绿**：cargo test 全过 + ignored QEMU 串行/H1 120 过 + artifact；`ci` run 全绿（windows/ubuntu/arm/linux-full）；`release` run `51049235290` success |
+
+### 根因与修复（R6）
+1. **注解一直不生效的根因**：GitHub `shell: bash` 默认 `bash --noprofile --norc -eo pipefail`，脚本里 `set -uo pipefail` 没关 `-e` → `cargo test` 一失败立刻退出，后面的 tail/`::error::` 注解/ignored 聚合从未执行（所以 2/3/4 跑永远只有 `Process completed with exit code 101`）。修复：`cargo test` 步与 ignored 步显式 `set +e`，失败后汇总再 `exit $code`（`35110f54`）。另拆 `cargo test --workspace --no-run` 编译检查步，把编译/链接失败与运行期失败分开。
+2. **`find_tool_tests` 2 项**（`crates/lanc/src/main.rs`）：测试硬编码 `C:\llvm-private` / `C:\man-home` / `C:\pkg\bin` / `C:\man\bin`；Unix 上 `"C:\pkg\bin".parent()` 为空 → 与期望不符。修：改用平台无关相对根（`llvm-private`、`man-home`、`pkg.join("bin")`、`man.join("bin")`）验证同一顺序/布局（`8a7c77e5`）。
+3. **`manc/tests/audit.rs::unwritable_output_path_fails_cleanly`**：硬编码 `Z:\no-such-drive\out.exe`（Windows 不存在盘符）；Linux 上只是当前目录下一个合法可写文件名 → manc 成功 exit 0。修：按平台取必然写不进去的路径（Unix `/no-such-drive-manc/out`，父目录不存在）（`a7ae78bf`）。
+4. **`lanc/tests/checks.rs::target_add_list_remove_roundtrip`**：删 `x86_64-pc-windows-msvc` 期望「host 不能删」；Linux host 是 `x86_64-unknown-linux-gnu` → 报「没装过」而非 host。修：host triple 按平台取（`a7ae78bf`）。
+5. **`lanc/tests/const_eval_float_cast.rs::float_const_ops_match_runtime`**：`--run` 宿主 ELF 链接失败（`clang 失败`）——FLOAT_SRC 运行期 `f64 %` 的 LLVM `frem` 在 x86 降级为 libm `fmod`；**clang 默认不链 libm**（Windows msvcrt 自带 fmod 故未暴露；CAST_SRC 无 `frem` 故通过）。修：`crates/lanc/src/main.rs` 宿主链接 `if !cfg!(windows) { cmd.arg("-lm"); }`（`a7ae78bf`；Windows 行为不变；freestanding 路径不动；登记为 Linux 宿主链接 A-11 实测补漏）。
+- 附带：CI `FAILNAMES`/计数 grep 改 `^test .* \.\.\. FAILED`（旧 `^test .* FAILED` 把 `test result: FAILED.` 也算进去 → 6 vs 3）。
+
+### 验证
+- 本机 Windows（行为保持）：`cargo test -p lanc --bin lanc find_tool_tests` → 5 passed；`cargo test -p manc --test audit unwritable_output_path_fails_cleanly` → 1 passed；`cargo test -p lanc --test checks target_add_list_remove_roundtrip` → 1 passed；`cargo test -p lanc --test const_eval_float_cast` → 3 passed；`cargo fmt` 干净；YAML OK；Window 测试数 1749 不变。
+- **Linux 第 7 跑（`51049235501`，head `a7ae78bf`，2026-12-22 19:45:50 UTC 触发）**：**全绿**——Preflight PASS → `--no-run` PASS → `cargo test --workspace --no-fail-fast` **PASS** → Ignored gate tests（QEMU 全局地址串行 + H1 120 串行）**PASS** → Skip/count audit/Upload 完成；`ci` run **completed/success**（windows-latest / ubuntu-latest / ubuntu-24.04-arm / linux-full 四 job 全绿）；`release` run `51049235290` success。**这是 Linux 全量首绿**。另：`ci` run `51050338478`（head `56cf527a`，Lead docs-only）与本次审计步加入后的 run 作为「连续绿」观察（第 8+ 跑）。
+- **观察期退出条件（R7 起）**：① 再获 1 次 `linux-full` 绿（连续 ≥2 绿）；② `Skip/count audit` 注解核对——passed/failed/ignored 行数、`跳过` 仅 expected（预期：`host_debug_executable_build_is_reproducible` 非 Windows 跳过 1；`tier2_uefi_pe_link`/`tier2_uefi_boots_in_ovmf` 若工具/OVMF 命中应实跑；DAP 107 为 `#![cfg(windows)]` 排除非跳过；A-04 PE 1 项 Windows-only 排除）；③ 日志/artifact 归档；④ Lead/独立评审核对。满足后**移除 `continue-on-error`** 并计 L-01/M-03/IR-05（GAP-25 的 Linux 宿主全量项；GAP-25 其他项不因此关闭）。
+- **R6 本机全量门（Windows oracle，同 `a7ae78bf`）**：`19:46:42–20:02:17`（**935s**；exit 0 / **1749 passed / 0 failed / 6 ignored / 146 行**；`QUALITY GATE PASSED`；`EVIDENCE COUNTS OK`；docs Step PASS：contract-all fail=0 warn=1 info=5、manual-verify 26/26、manual-tutorial PASS；QEMU smoke + H1 120；门后孤儿 0）；门期间 Lead `56cf527a`（docs）仅 docs、`crates`/`scripts`/`Cargo.*` 零改动。
+- **仍未关闭/待办**：Linux ELF `-g` 可复现（Phase 2）、Linux fmt/clippy 对齐、Linux H2/H3（nightly/发布前）、真机/clean VM/Fedora/离线/arm64（ENV_BLOCKED/VM 部分证据）、DAP Linux 后端（非 v1）；GAP-25 其余项（parse/verify1/moves、night soak、multi-machine、entry_alloca 等）不因本绿关闭。
+- **仍未绿/未关闭**：不计 GAP-25/L-01/1.0；不写“Linux 全量通过”；忽略测试（QEMU 全局地址 + H1 120）尚未在 Linux 完整跑到（需第 7 跑测试全过才执行）；Linux ELF `-g` 可复现（Phase 2）、Linux fmt/clippy、Linux conformance/H2/H3 仍待。

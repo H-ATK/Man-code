@@ -430,6 +430,26 @@ jobs:
           [ "$c2" -ne 0 ] && code=$c2
           exit $code
 
+      # 观察期 L-01 跳过/计数审计：logs/artifact 需 GH token，主线/评审只能看 check-run 注解 →
+      # 用 `::notice::` 把「test result 汇总（passed/failed/ignored/行数）+ 跳过行计数 + 跳过原因 top」发出来。
+      - name: Skip/count audit (notices; logs need auth)
+        if: always()
+        shell: bash
+        run: |
+          set +e
+          f=linux-full-test.log
+          [ -f "$f" ] || { echo "no linux-full-test.log (test step did not run)"; exit 0; }
+          rows=$(grep -c '^test result:' "$f")
+          agg=$(grep -E '^test result:' "$f" | awk '{p+=$4; fa+=$6; ig+=$8} END {print "passed="p" failed="fa" ignored="ig" rows="'"$rows"'}')
+          skipn=$(grep -c '跳过' "$f")
+          fails=$(grep -cE '^test .* \.\.\. FAILED' "$f")
+          echo "LINUX-FULL AUDIT: $agg failed_lines=$fails skip_lines=$skipn"
+          echo "::notice::LINUX-FULL AUDIT: $agg failed_lines=$fails skip_lines=$skipn"
+          grep -oE '跳过[^"`]*' "$f" | sed 's/[[:space:]]*$//' | sort | uniq -c | sort -rn | head -n 6 | while IFS= read -r line; do
+            echo "::notice::SKIP: ${line:0:200}"
+          done
+          exit 0
+
       - name: Upload linux-full logs
         if: always()
         uses: actions/upload-artifact@v4
