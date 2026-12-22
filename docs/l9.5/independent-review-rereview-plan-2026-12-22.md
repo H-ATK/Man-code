@@ -146,3 +146,12 @@
 - L2 只读不能替代执行级 L2/L3、P0 关闭证据、环境实跑；本计划不授予任何 waiver。
 - 若候选 C 不存在/证据未绑定/响应缺失/环境未验，复评可**提前终止**并写“未复评/不通过 + 缺项”；不因时间/进度降低标准；安全 > 性能 > 简洁 > 易用；D91 质量不降。
 - 14:00 暂停教训：在途小步做到可提交边界即停；恢复后先读 HANDOFF（去重）/manifest/台账/响应矩阵，不启动未授权新审项；不抢门；P0 不 waiver；不宣称 Gate-L/1.0/发布通过。
+
+## 10. P3 更新（2026-12-22 18:50 恢复后；task-15）
+
+> 本节为复评计划 P3 增补；不改 §1–§9；候选 C 冻结前检查表见 `independent-review-candidate-c-readiness-2026-12-22.md`；delta 事实/新发现见 `independent-review-p3-delta-2026-12-22.md`。
+
+- **监督范围扩至 IR-01..IR-17**：新增 IR-15（Linux full exit 101/日志与注解链失效；P1）、IR-16（VM/ENV 口径与证据边界；P2）、IR-17（F8 与 F1/F2/F4 未入 22/GAP；P2）。抽样/必抽项同步覆盖：Linux full 四跑与修复/日志、VM 探针/WHPX/WSL/glibc VM、F-02 两片/F-05/F-06/F-07/DAP、D0.7/QEMU 8/8/F1–F8、D105/D106、R-06 CI 回填与原始门日志。
+- **触发更新（按优先级）**：① Linux full 可读完整日志/exit 101 根因修复 + job 绿 + skip 审计 + 观察期退出（前置：WSL 更新或 cloud image 同意/CI 诊断修复）；② F-03 候选资产重建 + `install-verify-artifacts -Strict`（F-01 关闭前置）；③ 候选 C 冻结 + 证据重生成（stale/missing/drift 清零、绑定 C） + R-06 CI/原始门日志归档；④ IR-12/IR-16 刷新（22/manifest/17/AGENTS/env/release notes/HANDOFF/probe parser）与 F8/F1/F2/F4 路由；⑤ IR-13 七期 HTML 增量提交后复核（当前 WIP 未重建）；⑥ 真机/物理环境证据或如实记录（候选 C 之后/Gate-L 未过时）；⑦ NPU GAP-32a 模拟基线属 1.0 后续，不阻塞 Gate-L 候选 C 但 1.0 前必须完成/不宣称。
+- **L2 限制/升级不变**：本评审仍 L2 只读（无 cargo/QEMU/VM/构建/安装器/gh）；候选 C 若需执行级 L2/L3，由用户定；无 gh/token 时需主线/Lead 提供可读日志/证据存档或现场只读窗口；不得以 L2 局限或“已有人审”替代 P0/环境/证据。
+- **P3 停点状态**：候选 C 未冻结/未就绪；Gate-L NOT PASSED；1.0 未完成；P0 不 waiver；首期 13 项仅 IR-13（P2）关闭 + IR-14（P2）；P0/P1 0 项关闭；HANDOFF 单份（再追加即重开 IR-14）；不宣告候选 C/发布。

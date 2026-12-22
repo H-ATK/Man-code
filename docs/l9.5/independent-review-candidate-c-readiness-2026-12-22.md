@@ -1,0 +1,152 @@
+# 候选 C 准备清单（Gate-L 复评前置；2026-12-22 P3；**未宣告候选 C**）
+
+> 角色：独立评审 AI `independent-review`（L2 只读；task-15 P3）。
+> 性质：**准备清单/冻结前检查表**，不是候选 C 宣告；不替 Lead 冻结、不替用户/Lead 签核 R-09/GAP-31、不宣告 Gate-L/1.0/发布。
+> 依据：`independent-review-report-2026-12-22.md` §7 签署条件；`independent-review-rereview-plan-2026-12-22.md`；`17` §3.6.2 九条（**1.0 门唯一权威清单**）；`22` GAP；当前 P3 快照（HEAD `3879f705` + 在途）。
+> 同批：`independent-review-p3-delta-2026-12-22.md`（delta 事实/新发现 IR-15/16/17）。
+
+---
+
+## 0. 先定边界：Gate-L 候选 C ≠ 1.0 发布候选
+
+| 概念 | 含义 | 当前 |
+|---|---|---|
+| **Gate-L 候选 C** | 一个**冻结 commit C** 上的语言核心/Gate-L 证据复评对象（Gate-L = 语言环总验收；D82/D88；含 L8/L9/L9.5/GL-08/09/10/11、GAP-03/07/25 等） | **未冻结**；**不具备**（见 §2 阻塞） |
+| **1.0 发布候选** | D103：1.0 = Gate-L + **全部设计清单项**（含 NPU 模拟基线 GAP-32a、编辑器/Pure/UI/驱动/服务器栈/宏 L10/认证 GAP-26…） | **远未具备**；NPU GAP-32a 仅设计 v0.1/无实现；1.0 未完成 |
+| **本清单** | 候选 C 冻结前“必须做完/必须给出证据或明确决定”的检查表 | 供 Lead 编排；**不是通过声明** |
+
+- **GAP-32a（NPU 1.0 模拟基线）** 不属 Gate-L，但属 1.0；D105 已定模拟/契约基线；当前无实现/契约证据 → **1.0 不得宣告完成**；勿把 Gate-L 候选 C 与 1.0 发布混为一谈。
+- **VM≠真机**：VM 可作 clean-env/离线/升级回滚/Linux full 的部分证据（标 VM），不替代真机/物理 UEFI/板卡/NPU/物理 air-gap；真机等仍 ENV_BLOCKED（IR-06/IR-16）。
+- **L2/L3**：默认 L2 只读（本评审）；是否 L3/执行级 L2 由用户定；L2 不替代外部/执行级审计。
+
+---
+
+## 1. 冻结前必须满足（Checklist；全过才建议 Lead 宣告 C）
+
+### A. 候选封存（冻结）
+- [ ] Lead 明确**候选 C 的 commit SHA**（含全部修复/证据/文档；不是“HEAD 随时变”）；工作树干净；冻结后不再改代码/证据（仅允许记录性回填且须标注、不改变树/哈希）。
+- [ ] `status/manifest.json`：`commit=C`；测试数/诊断码/文法/样本/组数等与 C 一致；`mainline_round`/`stage`/`pause` 等状态准确。
+- [ ] 候选资产由 **C** 重建（不是旧 `dist/out`）；`dist/out`/`SHA256SUMS`/`SHA256SUMS-linux`/manifest/Inno 一致；资产入发布归档（不入库）并留哈希/位置。
+- [ ] 候选 C 的**冻结记录**（Lead 公告/commit/tag 或文档记录；不要求正式 Release/tag；遵守“开发期不打版本 tag/不发正式 Release”边界；可只记 SHA）。
+
+### B. P0（不可 waiver）
+- [ ] **GAP-03 / GAP-07 / GAP-25** 在 C 上按 `22` 的关闭条件逐条关闭，有**可复现证据**；`22` GAP 行、`manifest.open_p0`、`gate_l` 同步；非“部分/计划/声明”。
+- [ ] **P0 损失 4 类**（数据损坏/静默错值/不可启动/不可回滚）有隔离环境执行证据；**29 例故障注入目录**（`verify-fault-injection-cases`）有执行结果（当前 executed=0/29）；F-02 余项、F-03、F-04、clean VM/离线/Linux 升级回滚等覆盖；P0 不 waiver。
+- [ ] **GAP-31（真机/性能/独立验证）**：真机/物理 UEFI/板卡/NPU/物理 air-gap 等证据，或 Lead/用户明确“Gate-L 未过+后续环依赖”的如实记录（不得写成通过）；R-09/GAP-31 签核。
+- [ ] 无开放 P0；P1 清零或**逐项正式 waiver**（P0 不得 waiver）；硬规则 3 矩阵过。
+
+### C. 17 §3.6.2 九条（当前状态；候选 C 时须刷新）
+| # | 条件 | 当前（P3） | C 前必须 |
+|---:|---|---|---|
+| 1 | 性能门：22 对 -Release 绿/逐项 waiver（D73/GAP-13：微基准/改基准/waiver 不算） | 🟡 未按 D73 关闭；需真实负载 + D70 后复采 | 真实负载证据 + 单一结论；不得拿微基准充数 |
+| 2 | 体积 ≤110%；编译 ≤2× rustc | ✅ 历史实测 | C 上复采/确认 |
+| 3 | 安装验收：Win/Linux 安装/doctor/run/lsp/卸载/升级 | 🟡 旧文本仍写 LICENSE=MIT/slim/full 未完成；Linux/VM/arm64 未跑；F-03/F-04 未做 | 刷新 17 文案；F-03 资产 + clean VM/GHA + Linux 安装/升级/回滚；**不可写 ENV_BLOCKED 而跳过**（VM 可用待跑） |
+| 4 | 无 P0；P1 清零或 waiver；硬规则 3 矩阵 | 🟡 GAP-03/07/25 未关；P1 在 | P0 关闭；P1 清零/waiver；矩阵 |
+| 5 | 安全负例全绿；H0/H1/H2/H3 按 D66（H4 1.0 内） | 🟡 已落地；1.0 门复核待做 | C 上执行/归档证据；安全负例全绿 |
+| 6 | Tier 1：x86_64 完整（Win+Linux）；aarch64/riscv64 至少 QEMU/交叉 smoke | 🟡 仅 Windows x86_64 完整；Linux full **exit 101 未绿**；arm64 未跑/仅 CI build+smoke 记录 | **Linux full 连续绿**（job conclusion=success/日志/skip 审计/观察期退出）；arm64/riscv64 smoke 证据（QEMU/交叉）；不得以观察期/continue-on-error 计 |
+| 7 | 文档/诊断/关键字/语法/CLI 一致 | 🟡 契约/锁部分；F8/F1/F2/F4 未入 22；17 §3.6.2 旧文案 | IR-12/IR-17 刷新；F8/F1/F2/F4 决策；契约/文档/CLI 一致 |
+| 8 | §17.10 契约全过 | ✅ | C 上确认 |
+| 9 | 迁移/edition 说明 | ✅ | C 上确认 |
+- 另：**Gate-L 组成**（L8/L9/L9.5/GL-04a..f/GL-05/06/07/COMMON-01/§18.8/GL-08/09/10/11、GAP-03/07/25、R-06/CI、独立评审）逐项有 C 上证据（见报告 §7/矩阵）；GL-05/06/07/09/10/11 仍未关闭者需有结论/决定。
+
+### D. Linux full（IR-05 / IR-15）
+- [ ] 先解决 **exit 101**（完整日志/分 crate/`set +e`/step summary/不重定向）；定位首因并修复（若核心/测试/cfg/工具）；不可把“preflight 通过/exit 101”当通过。
+- [ ] `linux-full` job 在 **C** 上 **conclusion=success**；无 FAILED/panicked；跳过仅 expected（skip audit，`linux-verify-skip-audit.sh` 有日志）；工具版本/run id/日志 artifact 归档且**可读**（token 或存档）；观察期退出/转 blocking 后再计 L-01/M-03。
+- [ ] 本地 WSL 或 QEMU glibc VM 完整日志（WHPX 已实测可用；WSL 未装/cloud image 需同意）——作为定位/复现证据；Alpine musl 不可替代 glibc full/cargo test。
+- [ ] Linux 专属剩余适配 A-05/A-08/A-10/A-11/A-12 等按首跑结果处理；H1/QEMU ignored 在 Linux 的实跑结果。
+- [ ] **不写**“Linux full 通过/L-01 关闭/GAP-25 关闭”，直到以上满足。
+
+### E. F 线（发布/安装/资产）
+- [ ] **F-03**：由 C 重建 `dist/out`（full/portable/deb/rpm/tar/Inno）+ `SHA256SUMS`/`SHA256SUMS-linux` + manifest commit=C + stage/LICENSE/SBOM MITNC；旧资产/哈希错/Inno 未列清零。
+- [ ] **F-01 关闭**：`scripts/install-verify-artifacts.ps1 -ArtifactsDir <候选资产> -ExpectCommit C -Strict` → exit 0/findings 空/license/sbom/commit/sums 全过；或 Lead/用户明确接受 F-01 以“脚本+本地 stage”范围关闭（当前默认等 F-03+Strict；本评审不代签）。
+- [ ] **F-05**：`release.yml` 挂接 provenance 生成/上传（Lead/verify/主线）；候选 C 的 provenance 绑定 run id/commit/audit digest；is_signed=false/is_release=false；F-06 SOP 应用（4 步/归档）。
+- [ ] **F-02 余项**：断电/权限/离线/Linux 升级回滚/卸载器损坏/clean VM；真实候选资产上的完整 FI（非仅夹具）；旧/新升级回滚负对照保留。
+- [ ] **F-04**：按 `verify-clean-vm-playbook` 回填 clean Windows VM/clean Linux VM/Fedora-RHEL/离线/升级回滚（VM 可，标 VM；真机仍 ENV_BLOCKED）；GHA clean runner 步骤；未跑不写通过。
+- [ ] **F-07**：发布说明随 C 更新（F-02 回滚/VM/CI 现状/候选资产；不写已发布/可用/真机全验/1.0 完成）；DAP harness 缓解已记（非产品修复根因）。
+
+### F. CI / 门 / 原始证据
+- [ ] **R-06 CI 实跑**：Windows/docs step 与 matrix 在 C 上的 run id/结果/日志/artifact 回填并独立可核（无 gh 时由主线/Lead 提供可读存档）；Linux full 自身绿；观察期规则明确。
+- [ ] **原始门日志归档**：全量门/定向/预检的输出或可复现命令+哈希（当前仅记录值 912.6s/1749/0/6/146；无原始日志）；H2/H3/fuzz/realbench/conformance 等证据可复现/归档。
+- [ ] **R-06 注解/CI 诊断**修复（IR-15：`-e`/TAIL/step summary/不重定向/分 crate）；当前注解链失效不得再作定位依赖。
+- [ ] `scripts/check.ps1`/CI 与 C 一致；门期间无夹带 WIP；锁定窗口/可复现说明。
+
+### G. 证据重生成（M-01/M-02/M-07；IR-04）
+- [ ] `verify-evidence-regen-plan` 在 C 上：**stale=0、ok=全部、missing=0、drift=0**（当前 stale 12/ok 0/missing 2/drift 8）。
+- [ ] 具体：`conformance-report`（当前 `4dd21e9`/rules 65/samples 77）、`real-bench-report`/`real-bench-report-release`（`30c05ef6`）、`linux-host-audit`（`30c05ef6`）、`linux-elf-repro`（`cde047e`）、`evidence-counts`、H2/H3、语法/样本计数（manifest 69/95/226 与报告一致）等由 C 重生成并绑定 C。
+- [ ] 清单/计数/证据与 `manifest`/`22`/17 一致；不手写数字；历史/旧证据标注（不冒充 C）。
+- [ ] 证据包索引（`verify-evidence-package-index`）含 C 的全部证据位置/哈希/复现命令；P5/in-flight 不可当 C 证据。
+
+### H. 状态/文档/口径一致性（IR-12/IR-16/IR-17）
+- [ ] `22` GAP-07 余项（当前含 `user_slice_addr`/32 位/重叠检测；无 R13–R16）、GAP-31、GAP-32a/b 等按事实更新；GAP-03/07/25 关闭状态与证据一致。
+- [ ] `manifest.gates.gate_l`（当前 2530 字旧文本）、`open_p0`/`open_p1`（GAP-07 仍写缺 UserPtr 等；open_p1=22）刷新。
+- [ ] `17` §3.6.2 #3（LICENSE=MIT 等旧文案）/ #6 与当前事实一致；L7p 行；历史标签/口径说明。
+- [ ] `AGENTS.md`/`env-audit` §1–2/`release-notes`/`HANDOFF`/readiness 的 **VM/ENV 分层**统一（IR-16）：VM 可行/待实跑；真机/物理 ENV_BLOCKED；release notes 回滚/F-02 陈述更新；探针 JSON 解析修复。
+- [ ] `HANDOFF` 单份（当前 64 行/1 H1；行 41/42 重复、IR-05/F-02/增量描述滞后需清理）；**禁止追加旧副本**（IR-14；再追加即重开）。
+- [ ] F8/F1/F2/F4 路由（说明/登记 22/GAP；IR-17）；D105/D106 口径（NPU 模拟基线/华为目标；GAP-32a/b 开放；不宣称）。
+- [ ] QEMU CI 提案（docs 已提/Lead 原则批准；是否入 C 或后续）；QEMU 8/8 为 x86_64 目标机（非真机）；GL-05/06 未完成。
+
+### I. 独立评审闭环（IR-09 / 报告 §7 / R-09）
+- [ ] 首期报告 13 项 + IR-14 + P3 新发现（IR-15/16/17）：逐项 `CLOSED_BY_REVIEW` 或有 Lead/用户明确的**接受/waiver 记录**（P0 不 waiver；P1 只能逐项正式 waiver）；响应矩阵由被评线/Lead 填写响应/证据。
+- [ ] 候选 C 上独立复评（L2 或执行级 L2/L3，按用户决定）；**无 gh 时**需可读日志/证据存档或现场只读复跑安排；L2 限制如实记录；L3 由用户定。
+- [ ] R-09/GAP-31 签核（Lead/用户）；L2/L3 范围确认；复评结论（Pass/Fail/条件）由独立评审在 C 上给出；**不预设通过**。
+- [ ] 外部/安全/性能/真机审计（如用户要求）；不作为默认阻塞项但须明确范围；不得用“已有人审过”替代。
+
+### J. 环境/硬件/NPU（1.0 范围）
+- [ ] 真机/物理 UEFI/板卡/NPU/物理 air-gap/多机：证据或明确“Gate-L 未过 + 后续环依赖”的如实记录（不得写通过；P0 不 waiver）。
+- [ ] VM 证据（Win/Linux/Fedora/离线/升级回滚）按 IR-16 标签执行并回填；WSL/cloud image/Windows ISO 决策与窗口；GHA clean runners。
+- [ ] NPU：GAP-32a 模拟/契约基线（设计+C ABI+mock/backend+契约/安全负例/回退）——1.0 项；当前仅设计 v0.1/无实现；**候选 C/Gate-L 不带 NPU 通过声明**；GAP-32b 华为真实卡不阻塞 1.0 模拟基线、不宣称；预算/购买用户定。
+- [ ] 1.0 其他 D103 项（编辑器 Gate-E、Pure Gate-S、UI/驱动/服务器栈/宏 L10/认证等）不得在 Gate-L 候选 C 中被误报为完成；1.0 未完成。
+
+---
+
+## 2. 当前阻塞（P3 快照；候选 C 未就绪）
+
+| 阻塞 | 证据/现状 | Owner | 关闭条件 |
+|---|---|---|---|
+| P0 GAP-03/07/25 未关 | 22 PARTIAL；无关闭证据；B4-R5 仅 Linux CI 迭代 | 主线/Lead | 22 条件 + C 证据；P0 不 waiver |
+| P0 损失/29 例未执行 | `verify-fault-injection-cases` executed=0/29；F-02 仅本机夹具 FI | 修复/主线/verify | 隔离 VM/批准窗口执行 + 覆盖 P0 四类 + F-02 余项 |
+| Linux full exit 101（IR-05/IR-15） | 4 跑；2–4 跑 exit 101；TAIL 未出现；日志 403/401；WSL 未装；glibc VM 需镜像 | 主线/Lead/verify | 完整日志 → 定位修复 → job 绿 + skip 审计 + 观察期退出 |
+| F-03 未做 | dist/out 8 findings；stage 3；SHA 12-19；Inno unlisted | 修复（优先）+Lead | C 重建资产 + sums/manifest/Inno + `-Strict` |
+| F-01 待 F-03/Strict | `FIXED_AWAITING_REVIEW` | 修复/verify/Lead | F-03 + `install-verify-artifacts -Strict` exit 0 或 Lead/用户接受范围 |
+| F-05 hook / F-02 余项 / F-04 | `release.yml` 未挂接；F-02 余项；F-04 未回填 | 修复/Lead/verify/主线 | 挂接 + 余项 + clean VM 回填（VM 标 VM） |
+| 证据重生成（IR-04） | stale 12/ok 0/missing 2/drift 8；报告旧 commit | 主线/verify | C 上 regen 全 0 + 归档 |
+| R-06 CI 实跑/日志（IR-10/11） | 主线程记 R4 matrix 绿（含 docs step）；无 gh/日志/回填；Linux run 失败日志不可读 | 主线/Lead/verify | C 上 CI run/日志/artifact 可读；R-06 实跑核验 |
+| 22/manifest/17/AGENTS/env/release notes/HANDOFF（IR-12/16） | gate_l 2530 旧；GAP-07 旧；17 #3 LICENSE=MIT；AGENTS/env 旧；HANDOFF 重复/滞后；probe JSON 失真 | Lead/主线 | 按 §1.H 刷新；口径统一 |
+| F8/F1/F2/F4 未登记（IR-17） | F1–F7 暂不改 22；F8 待 Lead | Lead | 登记或明确接受限制（C 前） |
+| 真机/物理/VM 环境（IR-06） | VM 最小探针/WHPX 可用；WSL 未装；clean VM/glibc/Fedora/离线未跑；真机 ENV_BLOCKED | 用户/Lead/verify | VM 实跑回填（标 VM）或明确记录；真机 ENV_BLOCKED 如实 |
+| L2/L3、R-09/GAP-31 | L2 保持；无候选 C 复评/L3；R-09 未签 | 用户/Lead | 用户定级 + 签核 + C 上复评 |
+| NPU GAP-32a（1.0） | 仅设计 v0.1；无实现/契约 | 后续（1.0，不属 Gate-L） | 模拟基线实现/证据（1.0 前）；不宣称 |
+| 1.0 其余 D103 项 | 编辑器/Pure/UI/驱动/服务器栈/宏/认证等未做 | 后续环 | 按 D72/D103；不影响 Gate-L，但 1.0 不得宣告 |
+
+---
+
+## 3. 候选 C 证据包建议（冻结时一次备齐）
+
+1. **候选标识**：C SHA、冻结时间、manifest（commit=C、tests/grammar/groups/round/stage、open_p0/open_p1、gate_l、CI/pause 状态）；工作树干净证明；变更清单。
+2. **门/测试**：全量门/预检原始日志或可复现命令+退出码+计数（1749/0/6/146 等）+ 哈希；H2/H3/fuzz/性能/安全负例；Linux full 日志+skip 审计+工具版本+run id；Windows/ubuntu/arm matrix run id。
+3. **资产/发布**：`dist/out` 候选资产清单+SHA256SUMS(-linux)+manifest commit=C；`install-verify-artifacts -Strict` JSON（exit 0）；`provenance.json`（run id/audit digest/is_signed=false/is_release=false）；Inno/deb/rpm/tar/portable/full 验证；旧/新对照；F-01/F-03/F-05/F-06/F-07/F-02/F-04 证据。
+4. **P0/GAP**：22 行 GAP-03/07/25 关闭证据（测试/工具/审计/复现）；GAP-31/环境/真机；29 例 FI 执行结果；P0 损失 4 类证据；clean VM/离线/升级回滚（标 VM）。
+5. **证据重生成**：regen plan（stale 0/ok 全部/missing 0/drift 0）；conformance/realbench/audit/elf/H2/H3/counts 绑 C；清单；不手写数字。
+6. **文档/状态**：22/17/manifest/gate_l/open_*/release notes/HANDOFF/AGENTS/env/verify 索引；F8/F1/F2/F4 路由；D105/D106/NPU 口径。
+7. **评审闭环**：矩阵响应（每项证据/状态/关闭条件/复评方式）；首期报告 §7 条件逐项；R-09/GAP-31 签核；L2/L3 范围；未覆盖/限制。
+8. **可读性/独立性**：无 gh 时日志/artifact 存档或现场只读窗口；证据哈希/路径；复现命令；评审只读窗口/锁协调（不抢门/不抢锁）。
+9. **不宣称**：Gate-L/1.0/发布/真机/clean full（未满足者）；P0 不 waiver；候选 C 未就绪时不得对外写“候选中/即将通过”。
+
+---
+
+## 4. 冻结流程建议（供 Lead；不代 Lead 决定）
+
+1. **前置**：§1 A–J 完成（或明确“不阻塞候选 C 的已接受项/后续环”，如真机/1.0 其他项），阻塞清零（至少 P0/Linux full/F-03/证据重生成/R-06 CI/IR-12 关键项）。
+2. **宣告冻结**：Lead 公布 C SHA/冻结规则/证据窗口；禁止窗口内改代码/证据（记录性回填另标；不改树）。
+3. **证据生成**：门/CI/资产/审计/重生成在 C 上执行；原始日志/哈希/位置入证据包；verify 只读审计；修复/主线只填证据不改树（如需改→新 commit→重新冻结/复评）。
+4. **独立复评**：本评审按 `rereview-plan` 预检→证据核验→只读复跑/抽样→矩阵关闭/新发现→结论（Pass/Fail/条件）；L2 限制；L3/执行级由用户定；**不预设通过**。
+5. **签核**：Lead + 用户按 17 §3.6.2/Gate-L 签核（R-09/GAP-31）；未过则记录失败项/下一轮；不得以“候选 C 已冻结/CI 绿”替代 P0/证据。
+6. **不自动推进**：用户/Lead 决定是否冻结/复评；本评审不自动开新项、不宣告候选 C。
+
+---
+
+## 5. 诚实边界/不宣告
+
+- 本清单为 L2 只读准备清单；未运行 cargo/check/QEMU/VM/构建/安装器；未读 GHA 日志/资产（无 gh/token）；未改被审对象；未替 Lead 冻结/签核；不宣告候选 C、Gate-L、1.0、发布、真机、clean full、NPU 支持。
+- 当前 **Gate-L NOT PASSED；1.0 NOT COMPLETE；NOT READY TO RELEASE；P0 不 waiver；候选 C 未就绪**。
+- 本清单随 delta/矩阵/状态更新；候选 C 冻结时以当时事实为准。

@@ -1,4 +1,6 @@
-# 独立评审发现响应矩阵（IR-01..IR-13 + IR-14；2026-12-22 恢复后复核）
+# 独立评审发现响应矩阵（IR-01..IR-17；2026-12-22 P3 恢复后更新）
+
+> **P3 更新（task-15；18:50 重启后恢复）**：本文件在 task-9 快照（17:20–18:00）基础上新增 **IR-15/16/17** 与 P3 状态；**首期 13 项仍仅 IR-13（P2）关闭，IR-14（P2）关闭；P0/P1 0 项关闭**；IR-05 Linux full 四跑（2–4 跑 exit 101）；IR-06 VM 部分 vs 真机 ENV_BLOCKED；F-01 待 F-03；F-02 两片/F-05/F-06/F-07/DAP 已落；详见 `independent-review-p3-delta-2026-12-22.md` 与 `independent-review-candidate-c-readiness-2026-12-22.md`。下方 task-9 表格保留作历史快照。
 
 > 角色：独立评审 AI `independent-review`（`task-9`；L-02/L2 只读；用户 2026-12-22 17:20 恢复）。
 > 依据：首期报告 `docs/l9.5/independent-review-report-2026-12-22.md`（`bf31096b`；结论 **Gate-L NOT PASSED / 1.0 NOT COMPLETE / NOT READY TO RELEASE**）与 `independent-review-findings-2026-12-22.json`；本矩阵**不改首期结论**，只跟踪发现状态与关闭条件。
@@ -18,6 +20,32 @@
 
 **总览（17:20–18:0x 复核；提交前最终状态）**：**首期 13 项中 1 项 `CLOSED_BY_REVIEW`（IR-13，P2）**；**P0（IR-01/02/03）全部 `OPEN`**；**P1 无关闭**：IR-04 `PARTIAL`、IR-05 `OPEN`（Linux full 首跑 `51025163299` 失败在 Preflight、未进测试；`d78d3c94` 修复后新 run 待回填）、IR-06 `OPEN`（ENV_BLOCKED）、**IR-07 `FIXED_AWAITING_REVIEW`**（F-01 `0ad68c9d` 已提交并独立复核：sbom/rpm/夹具/stage MITNC、stage LICENSE=仓库 LICENSE、stage SBOM MITNC、MIT findings 清零；残余 file-hash LICENSE/sbom + commit-mismatch = F-03/IR-08；**未关闭**，待候选资产与 Lead/用户接受）、IR-08 `OPEN`、IR-09 `PARTIAL`；P2：IR-10 `PARTIAL`、IR-11 `PARTIAL`（18/BI 已落盘；R-06 已落；R4 CI 首跑 Windows/ubuntu/arm 记录绿、linux-full 失败 preflight，未独立核验；CI 回填待续）、IR-12 `PARTIAL`、**IR-13 `CLOSED_BY_REVIEW`（P2；docs `604a927f`；committed-md 重建 303,194/`fa3dd66f…` = 桌面 HTML；证据 26/26、19/19；QEMU 3/3）**；新增 **IR-14 [P2] HANDOFF 重副本**：`a98a3839` 去重 → `d78d3c94` 又追加 4 份（5 份/265 行）→ Lead `60742ee8` + `cd285e26` 再次去重 **57 行/4,490 字符/1 个 H1**，17:57 只读复核 → **`CLOSED_BY_REVIEW`（P2）**（F-01 状态行为 17:56 前快照，建议刷新；再追加旧副本即重开）。**P0/P1 0 项关闭；Gate-L NOT PASSED 不变**。
 **结论不变**：Gate-L 未过/1.0 未完成/不满足发布/无正式发布；P0 不得 waiver。
+
+### P3 状态表（2026-12-22 18:50 恢复后 → 19:0x 快照；HEAD `3879f705` + 在途；详证见 `independent-review-p3-delta-2026-12-22.md`）
+
+| ID | 严重度 | P3 状态 | P3 要点（只读复核） |
+|---|---|---|---|
+| IR-01 | P0 | **OPEN** | P5 审计（in-flight，参考）1/17/4/6/1/2、ready=false；P0 三 GAP 未关；无 Gate-L 通过变化 |
+| IR-02 | P0 | **OPEN** | 22 GAP-03/07/25 仍 PARTIAL，无关闭证据；B4-R5 仅 Linux CI 迭代；P0 不 waiver |
+| IR-03 | P0 | **OPEN** | 29/29 executed=0；F-02 两片仅本机夹具局部 FI/升级回滚；P0 损失无隔离/clean-VM 验证 |
+| IR-04 | P1 | **PARTIAL** | P4/P5（P5 in-flight）：stale 12/ok 0/missing 2/drift 8；conformance `4dd21e9`；realbench/linux-audit `30c05ef6`；elf `cde047e`；候选 C 未冻结；原始门日志未归档 |
+| IR-05 | P1 | **OPEN** | Linux 4 跑（见 §P3-Linux）；2–4 跑 preflight 通过、cargo test exit 101；TAIL 未出现；日志 403/401；未绿；观察期；WSL 未装/glibc VM 待镜像；新 IR-15 |
+| IR-06 | P1 | **OPEN（VM 部分 vs 真机 ENV_BLOCKED）** | Hyper-V/WHPX/WSL 功能 Enabled；Alpine TCG 探针 PASS（58.9s）；WHPX 探针成功（37.9s，in-flight）；WSL 未装；clean VM/glibc/Fedora/RHEL/离线/回滚未跑；真机/物理 ENV_BLOCKED；新 IR-16 |
+| IR-07 | P1 | **FIXED_AWAITING_REVIEW** | F-01 `0ad68c9d` 已核；**F-03 未做**（dist/out 8 findings、stage 3）；F-05 hook 未做；默认等 F-03+Strict；**未关闭** |
+| IR-08 | P1 | **OPEN** | F-03 未做（dist/out 旧/Inno unlisted/SHA 12-19）；F-02 余项；F-05 hook；F-04 未回填；F-06/F-07 done；F-01 等 F-03 |
+| IR-09 | P1 | **PARTIAL** | 本 P3 交付；仍 L2 只读、无候选 C 复评/响应闭环/L3；R-09/GAP-31 未签核；GL-09/10/11 未关 |
+| IR-10 | P2 | **PARTIAL** | R-06 已落；R4 门 912.6s 记录；R4 run `51025163299` matrix 绿（含 R-06 step）为主线程记录、无 gh 未独立核验；R5 四跑仅 linux-full 记录；日志 403/401；原始门日志未归档；F-05 hook 未做 |
+| IR-11 | P2 | **PARTIAL** | 18/BI/R-06 已落；`contract-bi` 0 fail/0 warn（task-9 独立）；R-06 CI 实跑/日志待回填；R-03/BI 单一源未决；注解链失效（IR-15） |
+| IR-12 | P2 | **PARTIAL** | F-07 release notes 已重写但回滚/VM 陈述滞后；manifest 更新（B4-R5/runs/commit 027fb10f）；仍陈旧：`gate_l` 2530 字、`open_p0`/`open_p1`（22）、22 GAP-07/GAP-31、17 §3.6.2 #3/#6、AGENTS/env、HANDOFF 行 41/42 重复；历史标签 |
+| IR-13 | P2 | **CLOSED_BY_REVIEW**（六期增量已核） | 六期 `2b11e209`：committed-md 重建 306,698/`10f743b9…` = 桌面 HTML → MATCH；五期增量随六期 md 覆盖；docs 七期 WIP（tutorial md 18:52:28 未重建）→ 待复评增量，不重开 |
+| IR-14 | P2 | **CLOSED_BY_REVIEW** | HANDOFF 64 行/7,041 字符/1 H1；无旧副本；F-02/F-05/F-07 行已更新；行 41/42 重复/IR-05/增量滞后 → IR-12/IR-16；再追加旧副本即重开 |
+| **IR-15** | **P1（新）** | **OPEN** | Linux full exit 101 未定位；日志不可读/TAIL 未生效；静态根因候选：GHA `shell: bash` 默认 `-e` 使 `set -uo pipefail` 脚本在 cargo test 101 处直接退出、注解不可达；详见 delta §3 |
+| **IR-16** | **P2（新）** | **OPEN** | VM/ENV 证据/口径混合：VM 可用（探针/WHPX）vs AGENTS/env §1–2/release notes/readiness 仍写干净 VM/Fedora/RHEL/离线 ENV_BLOCKED；探针≠clean full/真机；probe JSON 解析 ANSI 失真；详见 delta §3 |
+| **IR-17** | **P2（新）** | **OPEN** | D0.7 F8（`s[i..]` 不支持，E-PARSE-EXPR）待 Lead 路由；F1/F2/F4/F8 未登记 22/GAP（F1–F7 暂不改 22）；已知限制与权威 GAP 表一致性风险；详见 delta §3 |
+
+**P3 计数**：`CLOSED_BY_REVIEW` 2 项（IR-13、IR-14，均 P2）；**首期 13 项仅 IR-13 关闭；P0/P1 0 项关闭**；其余 15 项未关闭；**结论不变：Gate-L NOT PASSED / 1.0 未完成 / 不满足发布 / 无正式发布 / P0 不得 waiver**。
+
+**P3-Linux full 四跑**：① `51025163299`/`afd2f32f` preflight 失败（缺 riscv qemu）；② `51027014642`/`d78d3c94` preflight 通过、cargo test exit 101（≈7min）；③ `51030744259`/`23a6f005` preflight 通过、exit 101（≈6.7min）；④ `51033858287`/`6aa0b1c5` preflight 通过、exit 101、TAIL 注解未出现（仅 exit 101）；均非绿；不计 GAP-25/L-01/1.0；日志 403/401；B4-R5 暂停收口、B4-R6 恢复后先定位首因。详见 delta §4。
 
 | ID | 严重度 | 首期结论（摘要） | 当前状态 | 本轮复核要点（2026-12-22 17:2x） | Owner | 关闭条件（摘要） |
 |---|---|---|---|---|---|---|

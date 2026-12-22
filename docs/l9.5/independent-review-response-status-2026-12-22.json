@@ -1,96 +1,102 @@
 {
-  "kind": "man-independent-review-status/1",
+  "kind": "man-independent-review-status/2",
   "reviewer": "independent-review",
-  "task": "task-9 (L-02 follow-up; L2 read-only)",
-  "generated_at": "2026-12-22T18:06:00+08:00",
+  "task": "task-15 (P3 post-restart delta; L2 read-only)",
+  "generated_at": "2026-12-22T19:05:00+08:00",
   "snapshot": {
-    "window": "2026-12-22 17:20-18:06 +08:00",
-    "final_head": "afbceb14 (this review 4 files; on top of 38562e14/3a46d68e/72b245ad/3d902d7c/604a927f/0ad68c9d)",
-    "post_commit_recheck": "18:00: HANDOFF 57 lines/4,795 chars/1 H1 and F-01 line refreshed by 72b245ad ('F-01 已提交 0ad68c9d … 待 verify/independent 复评'); desktop HTML 303,194 B/fa3dd66fc5689719 @17:26:28, tutorial md latest commit 604a927f; dist sbom.ps1/make-rpm.py -> LicenseRef-MITNC-1.0, stage/LICENSE MITNC-1.0, stage SBOM MITNC; release-notes-1.0 rewritten by 3a46d68e (2026-12-22 draft; no release claims; old assets -> F-03); F-02/F-03/F-05/F-06 not done; docs QEMU examples WIP (interrupt/user_uart, examples.json, manual-qemu-verify.ps1) uncommitted/not audited; lock absent at post-commit check",
+    "window": "2026-12-22 18:50-19:05 +08:00 (post-restart resume; snapshot HEAD 3879f705; in-flight WIP noted below)",
     "first_report": "docs/l9.5/independent-review-report-2026-12-22.md @ bf31096b",
-    "recent_commits": [
-      "0ad68c9d F-01 fix (SBOM/RPM/fixture/stage -> MITNC-1.0; independent rechecked; residual stage hash/commit = F-03)",
-      "604a927f docs P4 (GL-06 D0.5 8 modules/42 tests/2287 lines; QEMU 3/3; tutorial/HTML 303,194 B/fa3dd66f; IR-13 fixed; independent rechecked CLOSED)",
-      "60742ee8 + cd285e26 HANDOFF second dedupe (5->1; 57 lines; AGENTS no-old-copies rule) + 72b245ad (still single H1; Lead note: wrongly carried verify staged files, content intact)",
-      "d78d3c94 B4-R4 closeout (Linux full first run 51025163299 failed at Preflight; fix apt qemu-system-riscv; new run pending; B4-R5)",
-      "afd2f32f B4-R4 (linux-full observing job continue-on-error + A-02/A-03/A-04/A-06; Windows tests 1749; full gate 912.6s)",
-      "3d902d7c verify P3-resume (Linux full handoff/preflight+skip scripts/postf01 audits/fact index)",
-      "3a46d68e F-07 release notes rewrite (2026-12-22 draft; no release claims; F-07 removed from 待修); 38562e14 repair index"
+    "task9_commits": ["afbceb14 (4 files: matrix/rereview-plan/recheck/status)", "dc8b5415 (post-commit recheck update)"],
+    "final_head": "3879f705 (docs(resume): 18:50 restart resume); latest committed before snapshot: b4608abb (Linux run 4 backfill), 3879f705",
+    "delta_commits_reviewed": [
+      "0ad68c9d F-01 (prior; FIXED_AWAITING_REVIEW, F-03 pending)",
+      "604a927f docs P4 (IR-13 closed; prior)",
+      "3a46d68e F-07 release notes; d34a9985 DAP harness; 20b3299e F-05/F-06; c79e4db3 + 0c7224aa F-02 slices",
+      "2b11e209 docs P6 (D0.7 16 modules/81 tests/4,631 lines; QEMU 8/8; F1-F8 routing; HTML 306,698/10f743b9)",
+      "efe1b0f0 + 027fb10f + b4608abb mainline B4-R5 Linux full iterations/run4 backfill",
+      "6042dd14 + 5d3b88f3 verify VM minimal probe (Alpine TCG PASS) / VM matrix / P4",
+      "be157e1d/6aa0b1c5/6e3d4795/71000039 D106; 23a6f005 D105/VM",
+      "3879f705 resume instructions (18:50)"
     ],
-    "wip_not_audited": [
-      "F-02/F-03/F-05/F-06 not done; dist/out old assets unchanged; F-03 residual",
-      "mainline B4-R5 active; docs F-01/F-07 done; any post-3a46d68e WIP not audited"
+    "in_flight_not_audited_at_snapshot": [
+      "verify P5: WHPX probe (untracked; 18:53:33 success=True, 37.9s; in-flight), postrestart env audit (untracked; features Enabled, WSL not installed), verify-linux-full-run4, parallel-verify-requests-p5, P5 audit JSONs, verify-vm-env-plan/evidence-index/scripts modified",
+      "docs P7: tutorial md mtime 18:52:28 (not yet rebuilt into HTML; HTML remains 306,698/10f743b9 @18:16:54), gl-05-fragments/check, fragments-templates, manual-fragments-verify, dogfood multi_cursor.man/path_util.man",
+      "fix F-03: no commit or WIP at snapshot; dist/out unchanged",
+      "mainline B4-R6: WSL/glibc VM Linux-log attempt in flight (hardwarecheck/lanc/wsl processes seen); no new commit at snapshot",
+      "F-04/F-05 hook not done"
     ],
-    "gate": "B4-R4 gate 17:26-17:41 (912.6s/1749/0/6/146/EVIDENCE OK; recorded only; not rerun; raw log not archived); R4 CI run 51025163299: linux-full failed Preflight (not tests); new run pending; Windows/ubuntu/arm matrix green per mainline record (not independently verified; no gh/token); R-06 docs step passed in local gate; CI actual run/backfill pending",
-    "candidate_commit": null,
-    "audit_level": "L2-read-only (static + read-only scripts + existing-binary checks; no cargo/QEMU/VM/build; not L3; no candidate-C re-review yet)",
-    "lock_note": "commit by independent-review at 17:58:51-18:0x; not stale; no reviewed objects modified"
+    "audit_level": "L2 read-only (static/git/docs/JSON/transcript/static counts + committed-md HTML rebuild + read existing audits; no cargo/check/QEMU/VM/build/installers; no gh/token)",
+    "lock_note": "no lock held by independent-review during audit; lock released/absent at snapshot; not taking others' lock; reviewed objects not modified"
   },
   "verdict": {
     "gate_l": "NOT PASSED",
     "language_1_0": "NOT COMPLETE",
     "release_ready": false,
     "released_version": "none (no 1.0/formal release)",
-    "statement": "Gate-L NOT PASSED; 1.0 NOT COMPLETE; NOT READY TO RELEASE; no formal release. P0 GAP-03/07/25 and P0-loss/fault-injection are non-waivable.",
-    "closed_this_recheck": 2,
-    "closed_ids": ["IR-13 (P2, docs 604a927f: committed-md rebuild 303,194/fa3dd66f == desktop HTML; evidence 26/26,19/19; QEMU 3/3)", "IR-14 (P2, HANDOFF 60742ee8+cd285e26: 57 lines/4,795 chars/1 H1; F-01 status line pre-commit; reopen if old copies appended)"],
-    "closed_note": "Only 2 P2 items closed (IR-13 among first-report 13; IR-14 new). All P0/P1 and all other first-report findings remain unclosed; IR-07 F-01 is FIXED_AWAITING_REVIEW (not closed); Gate-L/P0 unchanged.",
-    "p0_status": "IR-01/02/03 all OPEN; P0 GAP-03/07/25 PARTIAL; open_p0=[GAP-25,GAP-07,GAP-03]; GAP-31 OPEN"
+    "candidate_c": "NOT FROZEN / NOT READY (see independent-review-candidate-c-readiness-2026-12-22.md)",
+    "statement": "Gate-L NOT PASSED; 1.0 NOT COMPLETE; NOT READY TO RELEASE; no formal release; P0 GAP-03/07/25 and P0-loss/fault-injection are non-waivable; L2 maintained; R-09/GAP-31 not signed; no candidate C declared.",
+    "closed_total": 2,
+    "closed_ids": [
+      "IR-13 (P2; docs 604a927f; increment for 2b11e209 verified: committed-md rebuild 306,698/10f743b9 == desktop HTML; P7 WIP increment pending)",
+      "IR-14 (P2; HANDOFF single 64 lines/7,041 chars/1 H1; no copy append; minor dup sentences noted)"
+    ],
+    "closed_note": "Only 2 P2 items closed. All P0/P1 and 15 other items remain unclosed. P3 added IR-15 (P1), IR-16 (P2), IR-17 (P2), all OPEN. No gates/claims changed."
   },
   "findings": [
-    {"id": "IR-01", "severity": "P0", "state": "OPEN", "summary": "Gate-L/1.0 not passable", "recheck": "readiness postf01 (verify ref): 31 checks EVIDENCE_PRESENT=1/PARTIAL=17/DEFECT=4/ENV_BLOCKED=6/BLOCKED=1/MISSING=2; open P0 3; GAP-31 OPEN; release_gate_ready=false; B4-R2/R3/R4 incremental only (full gates 914.2/913.2/912.6s recorded; not rerun)", "close": "report sec7.1 all met + candidate C re-review"},
-    {"id": "IR-02", "severity": "P0", "state": "OPEN", "summary": "P0 GAP-03/07/25 PARTIAL; closure evidence insufficient; no waiver", "recheck": "22 L43/47/65 PARTIAL; GAP-07 remaining list stale; no new closure evidence; B4-R5 active; no waiver", "close": "per-22 closure criteria on candidate C; no waiver"},
-    {"id": "IR-03", "severity": "P0", "state": "OPEN", "summary": "P0 loss unverified; 29/29 fault injection NOT_EXECUTED", "recheck": "verify-fault-injection-cases -NoWrite: cases=29 executed=0; F-02 not done; coverage buckets unchanged", "close": "isolated-env execution + P0-loss four classes + evidence; non-waivable"},
-    {"id": "IR-04", "severity": "P1", "state": "PARTIAL", "summary": "Evidence stale/unbound; drift remains; raw gate logs not archived", "recheck": "manifest refreshed (M-02: 69/95/226, conformance block stale); regen postf01: stale=12 ok=0 missing=2 drift=8 (grammar 69 vs 65; samples 95 vs 77; report old commits); conformance 4dd21e9; realbench/audit 30c05ef6; elf cde047e; candidate C not frozen; raw gate logs not archived; not rerun", "close": "candidate C freeze + regenerate (report commit==C; drift=0; stale=0; missing=0) + raw logs/hashes archived + re-review"},
-    {"id": "IR-05", "severity": "P1", "state": "OPEN", "summary": "Linux native full not executed; first run failed at Preflight; new run pending", "recheck": "afd2f32f linux-full observing job (continue-on-error) + A-02/A-03/A-04/A-06; first run 51025163299 failed at Preflight (missing qemu-system-riscv64/32; not tests); d78d3c94 fix apt qemu-system-riscv + new run pending; observing period not counted; verify P3 spike static (76/924 + 45/657); no Linux full green run", "close": "linux-full job self conclusion=success on candidate C (+ no FAILED/panicked + skip audit + tool versions + logs/run id); observing period ended; remaining A-*; GAP-25 items closed"},
-    {"id": "IR-06", "severity": "P1", "state": "OPEN_ENV_BLOCKED", "summary": "Real hardware/clean VM/Fedora/RHEL/offline/arm64 unverified; GL-11d/GAP-31 OPEN", "recheck": "env unchanged; readiness GL11D-01/02/03/07/08 + REL-05 ENV_BLOCKED; GL11D-04 BLOCKED; GAP-31 OPEN; QEMU 3/3 target-only WIP/committed docs do not change boundary", "close": "env evidence or explicit Gate-L-not-passed + later-ring dependency record; QEMU != real hardware; no waiver"},
-    {"id": "IR-07", "severity": "P1", "state": "FIXED_AWAITING_REVIEW", "summary": "F-01 metadata MIT -> MITNC committed 0ad68c9d; verified at scripts/stage/fixture; candidate assets/F-03 pending; not closed", "recheck": "0ad68c9d: sbom.ps1/make-rpm.py/fixture -> MITNC; stage/LICENSE hash = repo LICENSE (9D9CA130...); stage SBOM MITNC; 待修 F-01 removed. Independent: install-verify-artifacts -PackageDir dist/stage -NoWrite -> FINDINGS(3): file-hash-mismatch LICENSE/sbom.spdx.json + commit-mismatch (9ccf705); NO license/sbom-license mismatch -> MIT findings cleared; residual = F-03. verify postf01 (ref): EVIDENCE_PRESENT=1, DEFECT 5->4 (REL-01 cleared), license_sbom.mismatch=False. Old dist/out/candidate assets not rebuilt. Not closed per Lead ('fixed awaiting review') + residual F-03/candidate assets.", "close": "F-03/IR-08 candidate assets rebuilt + install-verify-artifacts -Strict no mismatch + independent re-review; or Lead/user explicitly accept F-01 closure at script+local-stage scope"},
-    {"id": "IR-08", "severity": "P1", "state": "OPEN", "summary": "F-03 dist/out vs SHA256SUMS mismatch/stale; F-03/F-05/F-06 not done", "recheck": "dist/out old (12-12/13); SHA256SUMS 12-19; no rebuild/new candidate assets; stage manifest hashes mismatch LICENSE/sbom + commit 9ccf705; earlier independent hashes still apply (deb match; full/portable mismatch; Inno unlisted)", "close": "candidate C assets rebuilt + sums/provenance (F-05) + install-verify-artifacts -ExpectCommit C -Strict OK + old dist/out archived + independent recheck"},
-    {"id": "IR-09", "severity": "P1", "state": "PARTIAL", "summary": "Independent review not closed; L2 read-only limits; R-09/GAP-31", "recheck": "task-9 delivers response matrix + rereview plan + recheck (L2 read-only); no candidate C re-review, no owner responses filled, no L3; GAP-31 OPEN; GL09-11 PARTIAL; GL11D-06 DEFECT", "close": "Lead/user accept L2-read-only scope; responses filled; candidate C re-review; execution-L2/L3 before release-level claims; R-09 signed by Lead/user"},
-    {"id": "IR-10", "severity": "P2", "state": "PARTIAL", "summary": "Current-candidate CI/Release/gate runs not independently verifiable", "recheck": "B4-R4 gate 912.6s/1749/0/6/146 recorded; R-06 docs step passed in local gate (contract-all fail=0 warn=2 info=5; manual 26/26; tutorial PASS); R4 CI run 51025163299: linux-full failed Preflight, Windows/ubuntu/arm matrix green per mainline record (not independently verified; no gh); new run pending; CI/release backfill pending; raw gate logs not archived; F-05 provenance not done", "close": "candidate C CI/release run id/commit/conclusion + raw logs/artifacts archived + independent check; linux-full itself green; no live CI pass claim without gh"},
-    {"id": "IR-11", "severity": "P2", "state": "PARTIAL", "summary": "18/BI/R-06 landed; termcheck/BI single-source/CI actual-run verification pending", "recheck": "18 sec1 32 (fd97a71b); sec7 user_* (33489e7d); contract-bi 0 fail/0 warn/3 info PASS; R-06 committed 66f84b78/e7249d7e (check.ps1 blocking Step + ci.yml Windows step); full gate with new steps 996.5s recorded; R4 CI Windows matrix green incl. docs step per mainline record (not independently verified; no gh); contract-all fail=0 warn=2 info=5 (termcheck + binary_stale due WIP at 17:22; committed HEAD warn=1); R-03 termcheck open; R-04 BI single-source still read-only cross-check", "close": "R-06 CI actual run verified/backfilled; contract-all/bi re-run at C; R-03 + BI single-source decisions; re-review"},
-    {"id": "IR-12", "severity": "P2", "state": "PARTIAL", "summary": "F-07 release notes fixed; manifest gate_l/open_*/22 GAP-07/historical tags still stale", "recheck": "3a46d68e F-07 rewrite (2026-12-22 draft; MITNC/D48/Gate-L not passed/no release/1.0 incomplete/observing not green/ENV_BLOCKED/L2 NOT PASSED/F-03; no 'released/usable' claims; F-07 removed from 待修); manifest round B4-R5/stage/linux_full_ci refreshed; still stale: gates.gate_l 2530 chars (old 'still missing grammar'/R157 Cap/UserPtr...), open_p0 long text (GAP-07 says missing UserPtr etc.) / open_p1=22, 22 GAP-07 remaining list (user_slice_addr/32-bit/overlap; no R13-R16), 22 GAP-31 blank, v0.x/dev-latest tags not explained", "close": "refresh 22 GAP-07/GAP-31 + manifest gate_l/open_* + historical-tag wording; re-review diff"},
-    {"id": "IR-13", "severity": "P2", "state": "CLOSED_BY_REVIEW", "summary": "Desktop tutorial HTML synced with tutorial (docs 604a927f); CLOSED P2", "recheck": "docs 604a927f committed; independent temp rebuild from committed md 604a927f -> 303,194 B/fa3dd66fc5689719...; desktop HTML -> 303,194 B/fa3dd66fc5689719... -> MATCH; docs records 303,194/fa3dd66f; manual 26/26, tutorial 19/19, QEMU 3/3, D0.5 8/42/2287 committed. Evidence generated 17:26 (git_head d965d547, pre-commit) content-identical; recommend candidate-C re-run for commit binding. GL-05/06 remain incomplete.", "close": "met (P2 doc sync); GL-05/06 not closed"},
-    {"id": "IR-14", "severity": "P2", "state": "CLOSED_BY_REVIEW", "summary": "HANDOFF duplicates: first 8 copies (a98a3839), second recurrence 5 copies after d78d3c94, re-deduped 60742ee8+cd285e26; CLOSED P2", "recheck": "d78d3c94 re-appended 4 stale copies -> 265 lines/5 H1/19,821 chars (reported 17:56); Lead 60742ee8 dedupe + cd285e26 AGENTS rule -> 57 lines/4,795 chars/1 H1; 72b245ad still single H1 and refreshed F-01 line to '已提交 0ad68c9d … 待 verify/independent 复评'; post-commit recheck 18:00 confirms 57 lines/1 H1. Reopen if old copies appended again.", "close": "met (P2 doc hygiene; second dedupe verified 17:57-17:58 and post-commit 18:00)"}
+    {"id": "IR-01", "severity": "P0", "state": "OPEN", "summary": "Gate-L/1.0 not passable", "recheck": "P5 audit (in-flight, ref): 1/17/4/6/1/2, ready=false; P0 three GAPs open; no Gate-L change; B4-R5 only Linux CI iteration; B4-R6 resumed", "close": "report sec7.1 all met + candidate C re-review"},
+    {"id": "IR-02", "severity": "P0", "state": "OPEN", "summary": "P0 GAP-03/07/25 PARTIAL; closure evidence insufficient; no waiver", "recheck": "22 GAP rows still PARTIAL; no closure evidence; B4-R5 only Linux CI; no waiver", "close": "per-22 closure criteria on candidate C; no waiver"},
+    {"id": "IR-03", "severity": "P0", "state": "OPEN", "summary": "P0 loss/fault-injection unverified; 29/29 NOT_EXECUTED", "recheck": "verify-fault-injection-cases: cases=29 executed=0; F-02 slices c79e4db3/0c7224aa add local fixture FI (6) + upgrade/downgrade/rollback smokes; not isolated/clean VM; not real full; P0-loss classes not verified", "close": "isolated-env execution of catalog + P0 loss four classes + F-02 remainder; non-waivable"},
+    {"id": "IR-04", "severity": "P1", "state": "PARTIAL", "summary": "Evidence stale/unbound; drift remains; raw gate logs not archived", "recheck": "P4/P5 (P5 in-flight): stale=12 ok=0 missing=2 drift=8; conformance-4dd21e9; realbench/linux-audit-30c05ef6; elf-cde047e; candidate C not frozen; raw gate logs not archived; not rerun", "close": "candidate C freeze + regen (report commit==C; stale/ok/missing/drift all clean) + raw logs/hashes archived + re-review"},
+    {"id": "IR-05", "severity": "P1", "state": "OPEN", "summary": "Linux native full not green; 4 runs, runs 2-4 exit 101; TAIL/log unavailable", "recheck": "run1 51025163299 preflight fail (riscv qemu); run2 51027014642 preflight pass/exit 101 (~7min); run3 51030744259 preflight pass/exit 101 (~6.7min); run4 51033858287 (6aa0b1c5, contains TAIL) preflight pass/exit 101, TAIL absent (only exit 101); logs 403/artifact 401; observing continue-on-error; not green; WSL not installed; glibc VM needs image; B4-R6 resumed", "close": "linux-full job conclusion=success on C + no FAILED/panicked + expected-only skips (skip audit) + readable logs/run id + observing period ended; A-* remaining; IR-15 resolved"},
+    {"id": "IR-06", "severity": "P1", "state": "OPEN_ENV_BLOCKED_PARTIAL_VM", "summary": "VM partial (Alpine TCG/WHPX probes; features Enabled; WSL not installed) vs real hardware ENV_BLOCKED; clean VM/Fedora/RHEL/offline/rollback not run", "recheck": "Hyper-V/HypervisorPlatform/VirtualMachinePlatform/WSL features Enabled; HypervisorPresent=True; vmms/vmcompute Running; Alpine TCG probe PASS (58.9s, 18:17); WHPX probe success (37.9s, 18:53, in-flight); WSL not installed/update slow; glibc VM needs cloud image approval; Windows VM needs ISO/license; GHA clean runners possible (no gh backfill); clean full/install/upgrade/rollback/offline/glibc/Fedora/RHEL/Linux-full not run; real hardware/physical UEFI/boards/NPU/physical air-gap ENV_BLOCKED; VM != real", "close": "VM runs filled (labeled VM) + real-hardware evidence or explicit Gate-L-not-passed/later-ring record; per IR-16 wording unified; no QEMU/VM-as-real pass"},
+    {"id": "IR-07", "severity": "P1", "state": "FIXED_AWAITING_REVIEW", "summary": "F-01 metadata fixed 0ad68c9d; F-03 not done; awaiting F-03+Strict; not closed", "recheck": "F-01 files verified MITNC (prior); P5 audit: dist/out 8 findings, stage 3 (hash/commit 9ccf705); F-03 not done; F-05 hook pending; per Lead default wait for F-03+Strict; not closed", "close": "F-03/IR-08 candidate assets rebuilt + install-verify-artifacts -Strict exit 0 + independent re-review; or Lead/user explicitly accept script+local-stage scope"},
+    {"id": "IR-08", "severity": "P1", "state": "OPEN", "summary": "F-03 not done; F-02 remainder/F-04/F-05 hook pending; F-06/F-07 done; F-01 waits F-03", "recheck": "dist/out unchanged (full zip 12-12, portable 12-13, deb 12-12, Inno exe 18:16 unlisted, SHA256SUMS 12-19); P5: dist/out 8 findings, stage 3; F-02 slices local fixture only; F-05 release.yml hook not done; F-04 not backfilled; F-06 SOP done; F-07 release notes rewritten (may need F-02/VM updates)", "close": "candidate C assets rebuilt + sums/provenance + -ExpectCommit C -Strict OK + F-02 remainder/F-04/F-05; old dist/out archived; independent recheck"},
+    {"id": "IR-09", "severity": "P1", "state": "PARTIAL", "summary": "Independent review not closed; L2 read-only; no candidate C/L3; R-09/GAP-31", "recheck": "P3 deliverables delta + candidate C readiness + matrix/status/rereview updates (L2 read-only); no candidate C re-review, owner responses not filled, no L3; GAP-31 OPEN; GL09-11 PARTIAL; GL11D-06 DEFECT", "close": "Lead/user accept L2 scope; responses filled; candidate C re-review; execution-L2/L3 before release claims; R-09 signed by Lead/user"},
+    {"id": "IR-10", "severity": "P2", "state": "PARTIAL", "summary": "Current-candidate CI/Release/gate runs not independently verifiable", "recheck": "R-06 landed; R4 gate 912.6s/1749/0/6/146 recorded; R4 run 51025163299 Windows/ubuntu/arm matrix green incl R-06 docs step per mainline record (not independently verified; no gh); R5 4 runs recorded only for linux-full; Linux failure logs 403/401; raw gate logs not archived; F-05 provenance hook not done", "close": "candidate C CI/release run ids/commits/conclusions + readable logs/artifacts archived + independent check; linux-full itself green"},
+    {"id": "IR-11", "severity": "P2", "state": "PARTIAL", "summary": "18/BI/R-06 landed; CI actual-run verification/R-03/BI single-source pending; annotation chain broken", "recheck": "18 sec1/sec7 + BI + R-06 landed; contract-bi 0 fail/0 warn (task-9 independent; not re-run in P3); R-06 CI actual run/logs pending backfill; R-03 termcheck + BI single-source open; Linux annotation chain ineffective (IR-15); P5 README/manifest refresh pending", "close": "R-06 CI actual run verified/backfilled; contract-all/bi re-run at C; R-03 + BI single-source decisions; re-review"},
+    {"id": "IR-12", "severity": "P2", "state": "PARTIAL", "summary": "F-07 rewrite done; manifest partially refreshed; gate_l/open_*/22/17/AGENTS/env/release notes/HANDOFF stale or mixed", "recheck": "F-07 3a46d68e rewrite (honest); but release notes L32/34/58 still clean-VM/Fedora/offline ENV_BLOCKED, L69 still says rollback/F-02 pending; manifest: round B4-R5, linux_full_ci.runs, commit 027fb10f, tests 1749; still stale: gate_l 2530 chars, open_p0 (GAP-07 old UserPtr), open_p1=22, 22 GAP-07 (no R13-R16/32-bit old list) & GAP-31, 17 sec3.6.2 #3 (LICENSE=MIT; slim/full) & #6 (Linux/VM), AGENTS env bullet, HANDOFF line 41/42 duplicate+stale; historical tags", "close": "refresh 22/manifest gate_l/open_*/17/AGENTS/env/release notes/HANDOFF; unify VM/ENV wording; re-review diff"},
+    {"id": "IR-13", "severity": "P2", "state": "CLOSED_BY_REVIEW", "summary": "Tutorial HTML sync: P4 closed; P6 increment verified; P7 WIP pending", "recheck": "P6 2b11e209: committed-md rebuild from 2b11e209 = 306,698 B/10f743b9b4470d14 == desktop HTML 306,698/10f743b9 (mtime 18:16:54); QEMU 8/8; D0.7 16/4631/81; P7 WIP tutorial md mtime 18:52:28 (HTML not yet rebuilt) -> increment pending review; do not reopen; re-verify at P7 commit", "close": "met (P2 doc sync); GL-05/06 remain incomplete; P7 increment to verify"},
+    {"id": "IR-14", "severity": "P2", "state": "CLOSED_BY_REVIEW", "summary": "HANDOFF duplicates fixed twice; now single copy (64 lines/7,041 chars/1 H1); no reopen", "recheck": "HANDOFF 64 lines/7,041 chars/1 H1; no old-copy append; F-02/F-05/F-07 lines updated; minor issues: line 41/42 repeated clauses, IR-05/F-02/IR-13 increment descriptions lagging; tracked under IR-12/IR-16; reopen only if old copies appended", "close": "met (P2); monitor append risk"},
+    {"id": "IR-15", "severity": "P1", "state": "OPEN", "summary": "Linux full runs 2-4 exit 101 undiagnosed; failure logs unreadable; TAIL annotations not emitted; static root-cause candidate: GHA default bash -e makes annotation/tail unreachable", "recheck": "4 runs; 2-4 preflight pass + cargo test exit 101; logs 403/artifact 401; check-run only exit 101; ci.yml@6aa0b1c5 includes TAIL; step shell:bash (GHA default -e) with set -uo pipefail only -> cargo 101 exits before code=$?/tail/annotations; ignored step same; unverified against runner (no gh); blocks IR-05/GAP-25; not a product defect", "close": "readable full log (local WSL/glibc VM or archived/GHA token/step summary/unredirected/per-crate); root cause identified/fixed; linux-full green + skip audit + logs; observation ended"},
+    {"id": "IR-16", "severity": "P2", "state": "OPEN", "summary": "VM/ENV evidence and wording mixed: VM usable/partial vs several docs still say clean VM/Fedora/RHEL/offline ENV_BLOCKED; probe != clean full/real; probe JSON parse corrupt", "recheck": "post-restart features Enabled, HypervisorPresent=True, vmms/vmcompute Running; Alpine TCG probe PASS 58.9s; WHPX probe success 37.9s (in-flight); WSL not installed; glibc VM needs cloud image; Windows VM needs ISO/license; clean full/offline/rollback/glibc/Fedora/RHEL/Linux full not run; real hardware ENV_BLOCKED; AGENTS/env-audit sec1-2/release notes/17 sec3.6.2 #3/#6/readiness still lump clean VM/Fedora/offline ENV_BLOCKED; HANDOFF line 41 mixes old/new; probe JSON parsed net_interfaces empty/root ANSI (transcript authoritative)", "close": "unify env wording (VM pending/partially capable vs real blocked); decide which VM evidence counts for IR-06/F-04 (labeled VM); fix probe parser; fill VM runs; no VM-as-real/clean full claims"},
+    {"id": "IR-17", "severity": "P2", "state": "OPEN", "summary": "D0.7 F8 open-interval slice unsupported (E-PARSE-EXPR); F1/F2/F4/F8 routing not registered in 22/GAP; F8 awaits Lead", "recheck": "gl-06-d0-findings-routing: F1 (&str struct return), F2 (Vec<String> read), F4 (i32 as char), F8 (s[i..]) boundaries; Lead decided F1-F7 not in 22 for now; F8 pending routing; borrowed-check false positives 0 (4,631 lines); known limitations vs authoritative 22/GAP; not P0/regression; tutorial uses explicit end", "close": "Lead routes F8 (and F1/F2/F4) into 22/GL-04f/GAP-19 or explicitly accepts documented-limitation; tutorial/14 sync; candidate C decision recorded"}
   ],
   "new_findings": [
-    {"id": "IR-14", "severity": "P2", "owner": "Lead", "title": "HANDOFF duplicated copies (8 -> 5 after R4 closeout -> 1)", "state": "CLOSED_BY_REVIEW", "fix_commits": ["a98a3839", "60742ee8", "cd285e26"], "note": "reopen if old copies appended again"}
+    {"id": "IR-15", "severity": "P1", "owner": "mainline + Lead + verify", "title": "Linux full exit 101 undiagnosed; failure log unavailable; TAIL/annotation chain ineffective (-e candidate)", "state": "OPEN"},
+    {"id": "IR-16", "severity": "P2", "owner": "Lead + mainline + verify", "title": "VM/ENV evidence/wording mixed; VM partial vs clean full/real; probe JSON parse", "state": "OPEN"},
+    {"id": "IR-17", "severity": "P2", "owner": "Lead + mainline + docs", "title": "F8/F1/F2/F4 known limitations not registered in 22/GAP; F8 routing pending", "state": "OPEN"}
   ],
-  "signoff_conditions_unchanged": [
-    "P0 GAP-03/07/25 closed per 22 criteria on candidate C; no waiver",
-    "17 sec3.6.2 9/9 met on candidate C with current evidence",
-    "Linux native full green on candidate C (+ skip audit/logs); observing job not counted",
-    "P0-loss classes verified via executed fault injection in isolated env; F-02 + upgrade/rollback/offline/clean VM",
-    "GL-04b/e/f, GL-08, GL-09, GL-10, GL-11a..k (GL-11d honest), GL-05/06/07, COMMON-01, sec18.8 closed or explicitly recorded with Gate-L not passed",
-    "Real hardware/clean VM/Fedora/RHEL/offline/arm64: evidence or explicit Gate-L-not-passed/subsequent-ring record",
-    "F-01 (candidate assets)/F-03/F-05/F-06/F-07 fixed; candidate assets audited; SBOM/license MITNC; provenance; checksums; release notes honest",
-    "Independent review accepted (L2-read-only or execution-L2/L3); responses; candidate-C re-review; no open P0/P1",
-    "CI/release current-candidate runs recorded; raw logs archived; manifest/docs/status refreshed; Lead+user sign-off"
-  ],
-  "uncovered": [
-    "cargo/check.cmd/full gate/QEMU/VM/build/clean-env/real-hardware/fault-injection execution",
-    "GitHub live CI/release/asset verification (no gh/token)",
-    "candidate C freeze and re-review; owner responses; external L3",
-    "B4-R5 ongoing WIP; F-02/F-03/F-05/F-06; candidate assets",
-    "R4 CI matrix/linux-full new run not independently verified; B4-R4 gate 912.6s recorded only (raw log not archived; not rerun)"
+  "candidate_c_blockers": [
+    "P0 GAP-03/07/25 not closed; 29/29 fault injection executed=0; P0 loss unverified",
+    "Linux full exit 101 (runs 2-4); logs unavailable; TAIL/annotation chain broken; observing continue-on-error",
+    "F-03 not done (dist/out 8 findings; stage 3; SHA 12-19; Inno unlisted); F-01 waits F-03+Strict",
+    "F-05 release.yml hook; F-02 remainder; F-04 clean VM/offline/rollback backfill",
+    "Evidence regen: stale 12/ok 0/missing 2/drift 8; reports unbound to C",
+    "R-06 CI actual run/logs/artifact backfill; raw gate logs not archived; no gh/token",
+    "22/manifest gate_l/open_*/17 sec3.6.2 #3/#6/AGENTS env/release notes/HANDOFF refresh; VM/ENV wording unify",
+    "F8/F1/F2/F4 routing decision; NPU GAP-32a simulated baseline (1.0, not Gate-L); real hardware ENV_BLOCKED",
+    "IR-06 real/VM boundary; R-09/GAP-31 signoff; L2/L3 scope; candidate C freeze + re-review"
   ],
   "decision_items": [
-    {"id": "L2/L3", "question": "Accept L2-read-only follow-up (with limits) or require execution-L2/external L3? R-09/GAP-31 sign-off?", "owner": "Lead/user"},
-    {"id": "P0", "question": "Confirm P0 GAP-03/07/25 and P0-loss/fault-injection remain non-waivable; no Gate-L/1.0/release sign-off before re-review", "owner": "Lead/user"},
-    {"id": "F-01", "question": "Accept F-01 closure at script+local-stage scope, or require candidate-asset rebuild/Strict audit (F-03) first? (F-01 metadata fix verified; residual stage hash/commit + old dist/out = F-03/IR-08)", "owner": "Lead/user + fix + verify"},
-    {"id": "F-03/F-02/F-05/F-06", "question": "F-03/F-05/F-06 candidate assets/provenance/audit + F-02 fault injection/upgrade-rollback-offline; L-10/E-13 window", "owner": "fix/Lead/user"},
-    {"id": "R-06/Linux", "question": "R-06 CI actual run backfill/verification; Linux full new run result; observing-to-gating criteria; E-11 gh/token", "owner": "Lead/mainline/user"},
-    {"id": "CandidateC", "question": "Freeze candidate C + evidence regeneration (E-14: conformance/realbench/H2/H3/elf/audit/counts; regen drift 8, stale 12) + re-review", "owner": "Lead/mainline/verify"},
-    {"id": "Docs/status", "question": "Refresh 22 GAP-07/GAP-31 + manifest gate_l/open_*/historical tags; HANDOFF F-01 line; IR-14 reopen if old copies appended; candidate-C evidence commit binding (IR-13 evidence git_head pre-commit)", "owner": "Lead/mainline"},
-    {"id": "Env", "question": "Provide real hardware/clean VM/Fedora/RHEL/offline/arm64/multi-machine env or record Gate-L not passed + later-ring dependency; never write pass", "owner": "Lead/user"}
+    {"id": "Linux/WSL/VM", "owner": "user/Lead/verify", "question": "WSL update continue/cancel/MSI; approve cloud image download (Debian/Ubuntu/Fedora/Rocky ~0.3-0.7GB) for local QEMU glibc VM; Windows ISO/license; CI diagnostics fix (set +e/step summary/unredirected/per-crate) and E-11 token"},
+    {"id": "VM evidence", "owner": "Lead/independent", "question": "Confirm IR-16 layering: VM runs labeled VM may count for clean-env/offline/upgrade-rollback (candidate C/F-04) but not real hardware; unify AGENTS/env-audit/release notes/17/readiness/HANDOFF; fix probe parser"},
+    {"id": "F items", "owner": "fix/Lead/verify", "question": "F-03 rebuild window (priority); F-01 closure scope (default F-03+Strict); F-02 remainder; F-04 env; F-05 release.yml hook owner/approval"},
+    {"id": "F8/F1/F2/F4", "owner": "Lead", "question": "Route F8 (open-interval slice) and F1/F2/F4 into 22/GL notes or accept as documented limitations; candidate C decision"},
+    {"id": "IR-12 refresh", "owner": "Lead/mainline", "question": "Refresh 22 GAP-07/GAP-31, manifest gate_l/open_*, 17 sec3.6.2 #3/#6, AGENTS env, release notes (VM/rollback), HANDOFF dup/lag, historical tags"},
+    {"id": "R-06/CI", "owner": "Lead/mainline/verify", "question": "R-06 CI actual run/log backfill; Linux diagnostics; raw gate logs archive"},
+    {"id": "D105/D106", "owner": "Lead/user", "question": "NPU 1.0 simulated baseline (GAP-32a) in 1.0 scope after Gate-L; Huawei Ascend real cards GAP-32b later; budget/purchase user; no NPU claims"},
+    {"id": "Candidate C/L2-L3", "owner": "Lead/user", "question": "Candidate C freeze timing/orchestration/evidence pack; L2 vs execution-L2/L3; R-09/GAP-31 signoff; see candidate-c-readiness"},
+    {"id": "HANDOFF", "owner": "Lead/mainline", "question": "Keep single; no old-copy append (reopen IR-14 if appended); clean duplicated clauses"}
   ],
   "next_triggers": [
-    "Candidate C freeze + evidence regeneration",
-    "F-03/F-02/F-05/F-06 commits",
-    "Linux full new run result + R-06 CI backfill/logs",
-    "real hardware/clean VM/Fedora/RHEL/offline/arm64 evidence or explicit Gate-L-not-passed wording",
-    "22/manifest/status refresh; HANDOFF re-append (reopen IR-14)",
+    "Linux full readable log/fix + green run (candidate C)",
+    "WSL/glibc VM run + VM evidence label decisions; clean VM/Fedora/RHEL/offline/rollback",
+    "F-03 rebuild + Strict; F-02 remainder; F-04/F-05",
+    "Candidate C freeze + evidence regen + R-06 CI backfill",
+    "22/manifest/17/AGENTS/env/release notes/HANDOFF refresh",
+    "F8/F1/F2/F4 routing",
+    "HANDOFF old-copy append (reopen IR-14) or P7 HTML increment commit (IR-13)",
     "P0 GAP closure evidence"
   ],
-  "honesty": "This follow-up does not change the first report's conclusion: Gate-L NOT PASSED, 1.0 NOT COMPLETE, NOT READY TO RELEASE. It does not close GAP-31/GL-09/GL-11d or any P0/P1. Closed items are only IR-13 (P2 HTML sync) and IR-14 (P2 HANDOFF dedupe); IR-07 is FIXED_AWAITING_REVIEW, not closed. No fix is declared beyond independently verified facts; unverified/unexecuted items remain not verified. Reviewed objects were not modified; only docs/l9.5/independent-review-* were added."
+  "honesty": "P3 does not change the first report's conclusion: Gate-L NOT PASSED, 1.0 NOT COMPLETE, NOT READY TO RELEASE. Only IR-13 and IR-14 (P2) are closed; all P0/P1 and other items remain unclosed; IR-07 is FIXED_AWAITING_REVIEW (F-03+Strict pending); IR-15/16/17 are new OPEN findings. No cargo/check/QEMU/VM/build/installers/gh run; no reviewed objects modified; only docs/l9.5/independent-review-* written; P5/WHPX/docs P7/F-03/B4-R6 in-flight items are not evidence. No candidate C/Gate-L/1.0/release/NPU/real-hardware claims."
 }
