@@ -16,6 +16,11 @@
 # （`SHA256SUMS-linux` = full tar + full deb 两行；Windows SHA256SUMS 由资产 digest
 # 重建，自动覆盖新 deb）。
 #
+# F-05/F-03 (2026-12-22 晚，B4-R10；请求 docs/l7/release-ci-hook-request-2026-12-22.md)：Windows job 增
+# portable（slim）构建/上传 + 重 stage full 供 Inno；上传步骤纳入 portable 并在 dev-latest 资产汇总中排除
+# release-provenance.json；末尾新步骤「下载全套 → install-verify-artifacts -Strict → provenance → 上传
+# release-provenance.json」。provenance ≠ 签名（D48）≠ 发布声明；dev-latest 仍是滚动预发布（非 1.0）。
+#
 # 290 (修复 AI): Linux full .rpm（§18.8 #6）：`make-rpm.py --full-tree` 生成 spec 并
 # `rpmbuild -bb`（同一 `/usr/lib/man-lang` 布局 + `/usr/bin/lanc` 启动器；`Requires: glibc`、
 # `AutoReqProv: no`）；linux-full job 构建 + `rpm -qpl` 断言 + `rpm2cpio|cpio` 解包跑
@@ -325,6 +330,27 @@ jobs:
           if ($LASTEXITCODE -ne 0) { throw "package.ps1 -Full failed (exit $LASTEXITCODE)" }
           Get-ChildItem dist/out | Format-Table Name, Length
 
+      # F-05（B4-R10）：同一 commit 再出 portable（slim，无 LLVM）——dev-latest 旧 portable 是 12-12 的旧产物；
+      # 非 -Full 会改写 dist/stage 为 slim 并在 zip 后删 stage，故紧接一步重新 stage full 供 Inno 使用。
+      - name: Build portable zip (same commit; slim, no LLVM)
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          # 复用上一步刚构建的 release lanc（MAN_COMMIT=GITHUB_SHA）；非 -Full：slim stage → portable zip
+          ./dist/package.ps1 -SkipBuild -OutDir dist/out -Commit $env:GITHUB_SHA
+          if ($LASTEXITCODE -ne 0) { throw "portable package.ps1 failed (exit $LASTEXITCODE)" }
+          Get-ChildItem dist/out | Format-Table Name, Length
+
+      - name: Re-stage full payload for Inno (same commit; reuses release lanc)
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          # 上一步非 -Full 会改写 dist/stage 为 slim 并在 zip 后删除；Inno 需要 full stage：
+          # 重新 -Full -SkipBuild -KeepStage（复用同一 release lanc；full zip 重新生成，~2 分钟）
+          ./dist/package.ps1 -Full -SkipBuild -KeepStage -LlvmBin $env:LLVM_BIN -OutDir dist/out -Commit $env:GITHUB_SHA
+          if ($LASTEXITCODE -ne 0) { throw "full re-stage package.ps1 failed (exit $LASTEXITCODE)" }
+          Get-ChildItem dist/out | Format-Table Name, Length
+
       - name: Inno Setup (for the full Windows installer, D53)
         shell: pwsh
         run: |
@@ -418,18 +444,22 @@ jobs:
           if (-not $zip) { throw 'no *-full.zip' }
           $setup = Get-ChildItem dist/out -Filter 'ManLang-Setup-*.exe' | Select-Object -First 1
           if ($setup) { Write-Host ("Inno full installer: {0} ({1} bytes)" -f $setup.Name, $setup.Length) } else { Write-Host 'WARNING: no ManLang-Setup-*.exe (inno-smoke did not produce it)' }
+          $portable = Get-ChildItem dist/out -Filter '*-portable.zip' | Select-Object -First 1
+          if (-not $portable) { throw 'no *-portable.zip produced' }
+          Write-Host ("portable zip: {0} ({1} bytes)" -f $portable.Name, $portable.Length)
           & gh release view dev-latest *> $null
           if ($LASTEXITCODE -ne 0) {
             & gh release create dev-latest --prerelease --title "Development build (rolling)" --notes "开发期滚动构建产物；每次构建覆盖附件，不按版本发布。"
             if ($LASTEXITCODE -ne 0) { throw "gh release create failed: $LASTEXITCODE" }
           }
           # 1) upload artifacts first so their asset digests exist for the sums rebuild
-          $paths = @($zip.FullName)
+          $paths = @($zip.FullName, $portable.FullName)
           if ($setup) { $paths += $setup.FullName }
           & gh release upload dev-latest @paths --clobber
           if ($LASTEXITCODE -ne 0) { throw "gh release upload (artifacts) failed: $LASTEXITCODE" }
           # 2) rebuild SHA256SUMS from the dev-latest Windows asset digests
-          #    (full/portable/deb/Inno); keep existing sums as fallback.
+          #    (full/portable/deb/rpm/Inno); keep existing sums as fallback.
+          #    release-provenance.json 自身不进 SHA256SUMS（自引用；F-05）。
           $tmp = Join-Path $env:RUNNER_TEMP 'man-win-sums'
           if (Test-Path $tmp) { Remove-Item $tmp -Recurse -Force }
           New-Item -ItemType Directory -Path $tmp | Out-Null
@@ -443,10 +473,11 @@ jobs:
           }
           $rel = Invoke-RestMethod -Uri "https://api.github.com/repos/$env:GITHUB_REPOSITORY/releases/tags/dev-latest" -Headers @{ Authorization = "Bearer $env:GH_TOKEN"; 'User-Agent' = 'man-release'; 'Accept' = 'application/vnd.github+json' } -TimeoutSec 30
           foreach ($a in $rel.assets) {
-            if ($a.name -match 'SHA256SUMS|linux') { continue }
+            if ($a.name -match 'SHA256SUMS|linux|release-provenance') { continue }
             if ($a.digest -match '^sha256:([0-9a-f]{64})$') { $map[$a.name] = $Matches[1] }
           }
           $map[$zip.Name] = (Get-FileHash $zip.FullName -Algorithm SHA256).Hash.ToLower()
+          $map[$portable.Name] = (Get-FileHash $portable.FullName -Algorithm SHA256).Hash.ToLower()
           if ($setup) { $map[$setup.Name] = (Get-FileHash $setup.FullName -Algorithm SHA256).Hash.ToLower() }
           $lines = @($map.Keys | Sort-Object | ForEach-Object { "$($map[$_])  $_" })
           $outSums = Join-Path (Get-Location) 'dist\out\SHA256SUMS'
@@ -460,4 +491,31 @@ jobs:
           }
           & gh release upload dev-latest $outSums --clobber
           if ($LASTEXITCODE -ne 0) { throw "gh release upload (SHA256SUMS) failed: $LASTEXITCODE" }
+          & gh release view dev-latest --json assets --jq '.assets[].name'
+
+      # F-05/F-06（B4-R10）：下载 dev-latest 全套 → `install-verify-artifacts -Strict -ExpectCommit` →
+      # 生成 release-provenance.json → 上传。provenance 在 SHA256SUMS 重建之后上传（不进 sums）；不含签名
+      # （is_signed=false/is_release=false），不是发布声明；候选 C 未冻结时如实为 pre-audit 资产集。
+      - name: "Audit dev-latest set + generate/upload release-provenance.json (F-05/F-06)"
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $dir = Join-Path $env:RUNNER_TEMP 'dev-latest-assets'
+          if (Test-Path $dir) { Remove-Item $dir -Recurse -Force }
+          New-Item -ItemType Directory -Path $dir | Out-Null
+          & gh release download dev-latest --dir $dir
+          if ($LASTEXITCODE -ne 0) { throw "gh release download failed: $LASTEXITCODE" }
+          # 上一轮 provenance 不属于本轮资产集：先移除（audit 不深查它，但避免混淆/被 sums 污染）
+          Remove-Item (Join-Path $dir 'release-provenance.json') -ErrorAction SilentlyContinue
+          $audit = Join-Path $env:RUNNER_TEMP 'install-verify-artifacts.json'
+          ./scripts/install-verify-artifacts.ps1 -ArtifactsDir $dir -ExpectCommit $env:GITHUB_SHA -Strict -Json $audit
+          if ($LASTEXITCODE -ne 0) { throw "candidate asset audit failed (-Strict): $LASTEXITCODE" }
+          $prov = Join-Path $env:RUNNER_TEMP 'release-provenance.json'
+          ./dist/provenance.ps1 -ArtifactsDir $dir -Commit $env:GITHUB_SHA -RunId $env:GITHUB_RUN_ID -Ref $env:GITHUB_REF_NAME -Workflow $env:GITHUB_WORKFLOW -AuditJson $audit -Out $prov -Strict
+          if ($LASTEXITCODE -ne 0) { throw "provenance generation failed: $LASTEXITCODE" }
+          & gh release upload dev-latest $prov --clobber
+          if ($LASTEXITCODE -ne 0) { throw "gh release upload (provenance) failed: $LASTEXITCODE" }
+          Get-Content $prov
           & gh release view dev-latest --json assets --jq '.assets[].name'

@@ -75,6 +75,36 @@
 
 **P4 计数**：`CLOSED_BY_REVIEW` 3 项（IR-13、IR-14、IR-17，均 P2）；**首期 13 项仅 IR-13 关闭；P0/P1 0 项关闭**；未关闭 16 项；**结论不变：Gate-L NOT PASSED / 1.0 未完成 / NOT READY TO RELEASE / P0 不 waiver / 候选 C 未就绪**。
 
+### P5 状态表（2026-12-22 20:3x；task-18 targeted；HEAD `88c78972`/`34ce4f98`；详证 `independent-review-p5-recheck-2026-12-22.md`）
+
+> **P5 事实**：① **F-03 本地 Windows 候选集被 F-02 Inno smoke 夹具污染**——真 Inno 85.56MB/`788f5538…` 缺失；`dist/out` 被 2.01MB 夹具 `0.1.0`（2,104,303B/`eb2f7d9b…`）/`0.1.1`（2,104,309B/`bf70cc40…`）替换；SHA256SUMS 旧；Man大文件副本污染；**stage 已恢复 448/0（独立 Strict OK）**；full/portable OK；旧 smoke 写真实 dist/out/移动 stage 为根因；475 改 TEMP/守卫；修复 476 WIP（仅 CI 请求+仿真+临时卫生）；**本地 pre-audit 失效、F-01 保持 OPEN**（IR-20）。② **Linux 3 连绿 + blocking + 观察期退出 + skip 审计**（本评审匿名 GitHub API 独立核对 run 7/8/9、jobs、check-run 注解、artifacts、dev-latest）：7=51049235501/a7ae78bf；8=51052629058/f32dc2ca；**9=51055034344/404c0fe9 blocking 首跑全绿**（audit notice=1636/0/6/144/0/0）；artifact `linux-full-logs` 29,860B/`76e008c5…` 存在但匿名下载 401；skip 对账 111/113 无异常；**IR-05/IR-15 → FIXED_AWAITING_REVIEW**。③ **F-05 未挂接**（release.yml 无 portable/provenance）；dev-latest 独立 API：full/Inno/Linux 已更新至 `7f994150`（release 508 success），portable 仍 12-12、`SHA256SUMS` 514B、**无 provenance**；release 509 `81cdbc9a` in_progress → **仍非一致集/移动中**（IR-21）。④ B4-R8 M-01 在途（conformance=34ce4f98@20:29、realbench/h3/counts 未提交；EV 未重生成；readiness p12=1/19/4/4/1/2 污染态；p10 曾 1/21/2/4/1/2）。⑤ F-02 473/474/475 已落；余项 rpm/硬断电/磁盘不足/离线/clean VM；29 例 FI executed=0；F-02 未全关。
+
+| ID | 严重度 | P5 状态 | P5 要点 |
+|---|---|---|---|
+| IR-01/02/03 | P0 | **OPEN** | P0 三 GAP 未关；29/29 executed=0；F-02 局部；readiness open_p0 3/ready=false；不 waiver |
+| IR-04 | P1 | **PARTIAL**（M-01 9f5383d7 + H2 nightly 0e955da6；EV 未重生成） | M-01：conformance 15/0/226、realbench checksum、H3、elf、counts 1753/6/1747/1749、drift 消除；H2 nightly 0e955da6（单批 30 例；H1 2000 2/2；650s；非多晚）；EV 仍 p7（11/1/2/8）；证据绑 34ce4f98（非 C）；p13/p14 1/21/2/4/1/2；原日志未归档 |
+| IR-05 | P1 | **FIXED_AWAITING_REVIEW**（未关闭/RESOLVED） | 7/8/9 连绿+blocking+观察期退出+skip 审计（API 独立核对）；**Lead 20:49：维持 FIXED_AWAITING_REVIEW、不写 CLOSED；接受 3 绿/blocking+audit notice+skip 对账+源码级+匿名 API 为技术证据；artifact 401/无 token 记录；最终关闭待 C 绑定+原始日志归档（有 token）/限制接受+独立签核；GAP-25 整体不关** |
+| IR-06 | P1 | **OPEN** | readiness ENV 4；VM/GHA；F-04 待；真机/物理 ENV_BLOCKED |
+| IR-07 | P1 | **FIXED_AWAITING_REVIEW**（F-01 保持 OPEN） | 本地 pre-audit 失效（IR-20）；D107 走 C 一致集；最小条件 P5 §3；不代签 |
+| IR-08 | P1 | **OPEN**（本地 pre-audit 失效；stage OK） | 真 Inno 缺失/夹具/SHA 旧；Linux 8a7c77e5 预审仅 pre-audit；dev-latest 非一致/移动；F-04/F-05/F-02 余项；IR-20/21 |
+| IR-09 | P1 | **PARTIAL** | P5 targeted；L2；无候选 C 复评/L3；R-09/GAP-31 未签 |
+| IR-10 | P2 | **PARTIAL**（CI 7/8/9 API 已核；日志待） | run 7/8/9 success + jobs/annotations/artifacts 列表独立 API 核；artifact zip 401；原日志未归档；dev-latest API 核；R-06/F-05 |
+| IR-11 | P2 | **PARTIAL**（R-06 CI 实跑已核） | run 9 windows job：Tests/Conformance/Docs contracts/Portable/Smoke 全 success（API）→ R-06 docs step CI 通过；R-03/BI 单一源/contract-all 重跑待 |
+| IR-12 | P2 | **PARTIAL** | manifest 更新（404c0fe9/B4-R8/runs 9/blocking/first_green）；仍：gate_l 2530 旧、open_p1=22、22 GAP-07 旧、GAP-31 ⬜、历史标签；HANDOFF 44 行/1 H1；17/RN 部分已清 |
+| IR-13 | P2 | **CLOSED_BY_REVIEW** | HTML 307,605/`c32f8156…` 未变；P8 未改；GL-05/06 未完成 |
+| IR-14 | P2 | **CLOSED_BY_REVIEW** | HANDOFF 44 行/6,902 字符/1 H1；无旧副本 |
+| IR-15 | P1 | **FIXED_AWAITING_REVIEW** | 根因修；注解/audit notice API 独立核对生效；3 连绿+skip 审计；待原日志归档、C 绑定、Lead/独立签核 |
+| IR-16 | P2 | **FIXED_AWAITING_REVIEW** | 残余：probe JSON ANSI/空 net、readiness ENV 分级、17 L277、RN L69 |
+| IR-17 | P2 | **CLOSED_BY_REVIEW** | GAP-33（含 F10）；F9 修；路由更新；非 Gate-L |
+| IR-18 | P2 | **OPEN** | 本地 pre-audit 污染失效；Linux 预审 8a7c77e5 仅 pre-audit；dev-latest 非一致/移动（7f994150/509）；F-05/F-04；IR-20/21 |
+| IR-19 | P2 | **OPEN** | C 须 **>a7ae78bf 且含 f32dc2ca+404c0fe9/34ce4f98+9f5383d7+0e955da6（B4-R8 证据）**（+ F-05 hook 提交）；dev-latest 多快照（7f994150/509）；本地恢复但标废；最终 C 重建/重审 |
+| **IR-20** | **P1（新）** | **CLOSED_BY_REVIEW**（P1 证据完整性事件；本地 pre-audit 仍非 F-01/F-03 依据） | 20:46 恢复：真 Inno 89,712,234B/`788f5538…`（字节一致）、SHA256SUMS 恢复、0.1.1 清除、Man大文件副本恢复；本评审独立 Strict OK；stage OK；**verify 复审 OK（`c6641c86`；p13/p14=1/21/2/4/1/2）**；`52ec9af5` status 确认；476 含恢复+审计/provenance+CI 请求；475 守卫；p11/p12 作污染记录；**Lead 20:49：本地 pre-audit 标废 invalid、不作 F-01/F-03 依据；F-01/F-03 以 C 一致集为准**；再污染/不可复现即重开 |
+| **IR-21** | **P2（新）** | **OPEN** | F-05 未挂接 + dev-latest 多快照/移动中（508/7f994150→509/81cdbc9a；portable 旧；无 provenance） |
+
+**P5 计数**：`CLOSED_BY_REVIEW` **4**（IR-13/14/17 P2 + **IR-20 P1 证据完整性事件**）；**P0 0 项关闭；P1 1 项关闭（IR-20；非 Gate-L/P0/产品缺陷）**；`FIXED_AWAITING_REVIEW` 4（IR-05/07/15/16）；未关闭：IR-01..04、06、08..12、18、19、21 + 上述 FIXED 未关闭项；**新发现 IR-20 [P1]（已关闭）、IR-21 [P2]（OPEN）**；**结论不变：Gate-L NOT PASSED / 1.0 未完成 / NOT READY TO RELEASE / P0 不 waiver / 候选 C 未就绪**。
+
+> **P5 写稿中更新（20:46–21:00；已独立核）**：① **IR-20 恢复+复审**：真 Inno 从 stage 重建回 **89,712,234B/`788f5538…`（字节一致）@20:46:12**；SHA256SUMS 20:46:16；0.1.1 清除；Man大文件副本恢复；本评审独立 `dist/out` Strict OK；stage OK；**verify 复审 OK（`c6641c86`；p13/p14=1/21/2/4/1/2）**；`52ec9af5` status 确认；修复 476 含恢复+审计/provenance+CI 请求+临时卫生；p11/p12 污染记录；**Lead 20:49：本地 pre-audit 标废 invalid、不作 F-01/F-03 依据；F-01/F-03 以 C 一致集为准** → **IR-20 `CLOSED_BY_REVIEW`（P1 证据完整性事件）**。② **M-01 已提交 `9f5383d7`**（conformance 15/0/226、realbench checksum、H3、elf、counts 1753/6/1747/1749；drift 消除；绑 34ce4f98）+ **H2 nightly `0e955da6`**（单批 30 例；H1 2000 2/2；650s）；EV 计划仍 p7（11/1/2/8）→ IR-04 PARTIAL；manifest 34ce4f98、round=B4-R9/40（B4-R9 perf 在途）。③ **候选 C**：须 **>a7ae78bf 且含 f32dc2ca+404c0fe9/34ce4f98+9f5383d7+0e955da6（B4-R8 证据）**（+ F-05 hook 提交）；本地恢复但标废；F-01/F-03 以 C 为准；dev-latest 仍非一致（7f994150/509 移动中）；IR-21 OPEN。
+
 | ID | 严重度 | 首期结论（摘要） | 当前状态 | 本轮复核要点（2026-12-22 17:2x） | Owner | 关闭条件（摘要） |
 |---|---|---|---|---|---|---|
 | IR-01 | P0 | Gate-L/1.0 不具备通过条件 | **OPEN** | readiness 31 项仍 `0/17/5/2/6/1`；open P0 三项；Gate-L `NOT_PASSED`；`release_gate_ready=false`；B4-R2/R3 仅增量 | 主线+Lead；用户定发布 | §7.1 全部满足 + 候选 C 复评 |
