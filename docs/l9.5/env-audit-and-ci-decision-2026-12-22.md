@@ -41,3 +41,10 @@
 - 本文件是**Lead 环境盘点与路线决定**，不是验收证据；环境未跑的项在 `acceptance-18.8`/verify 矩阵里保持 ENV_BLOCKED。
 - Linux full 即使在 GitHub Actions 通过，也只是 **Linux 宿主 CI 证据**，不等于真机/干净 VM/Fedora/arm64 全部通过。
 - 主线 B4-R2 门优先；新路线不抢当前门，不修改用户/主线 WIP。
+
+## 5. VM 虚拟机口径（2026-12-22 用户“环境问题 vm 虚拟机行不行”）
+
+- **可行**：clean Windows 安装/卸载/升级/回滚/离线（**脚本化**；交互式 UAC/GUI 另标）、clean Linux/Fedora/RHEL 宿主、Linux full、离线/回滚/升级；**必须标 VM/虚拟环境**。VM 结果不冒充真机/物理 UEFI/Cortex-M/SBC/真实驱动/NPU/多机/RSS/认证。
+- **环境来源**：GHA `windows-latest`/`ubuntu-latest` clean runners（自动、无 gh/token 时回填受限）；本机 QEMU + Linux cloud image（需下载镜像/网络，无 KVM 时序风险）；本机 Hyper-V/WSL 需管理员+重启（当前未启用）；Windows clean VM 需 Windows ISO/许可或 Hyper-V/WSL；远端 10.88.0.1 需腾讯云微信扫码。
+- **仍不可替代**：x86_64 物理真机+物理 UEFI、Cortex-M/SBC、SMP/DMA/IOMMU 真机、真实驱动/内核/Pure dogfood、NPU 真机、多机/RSS、认证；这些保持 ENV_BLOCKED/硬件后续（GAP-31/GAP-32b）。
+- **执行**：verify-release task-12 出 VM/clean-env 矩阵与可行落地；先 GHA clean runners + F-03 后脚本化安装/升级/回滚；本地 QEMU Linux 镜像/Windows ISO 需用户同意/提供；不改 CI/核心；不把 VM 写成真机。

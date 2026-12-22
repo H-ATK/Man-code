@@ -22,13 +22,13 @@
   - P2：IR-10/11/12 PARTIAL；**IR-13 CLOSED_BY_REVIEW**（四期 303,194/`fa3dd66f…`）；**IR-14 CLOSED_BY_REVIEW**（HANDOFF 单份；再追加即重开）。
   - **IR-13 增量**：五期 `cf7d149e` 又重建 HTML **305,529/`323069ea…`**（对应新 md）；标“待 independent/候选 C 复评”，不自行重开/关闭。
   - **L2/L3**：L2 只读接受（限制已记录）；L3 由用户定；R-09/GAP-31 暂不签核；P0 不 waiver；候选 C 冻结后复评。
-- **修复（F）**：F-01 `0ad68c9d`（SBOM/RPM/stage→MITNC）；F-07 `3a46d68e`（release notes 重写）；F-05/F-06 `20b3299e`（`dist/provenance.ps1` + 候选审计 SOP）；DAP flake `d34a9985`；**F-03 候选资产重建、F-02 升级/回滚/离线 smoke、F-04 环境回填待做**。**F-01 默认等 F-03 重建+Strict 后关**（用户可改）；F-03 开放；F-05 留 release.yml 挂接（Lead/verify）。
+- **修复（F）**：F-01 `0ad68c9d`、F-07 `3a46d68e`、F-05/F-06 `20b3299e`、DAP flake `d34a9985` 已提交；**F-02 WIP**（`dist/windows/install*.ps1`、`install-upgrade-smoke.ps1`）；**F-03 候选资产重建、F-04 环境回填待做**。**F-01 默认等 F-03 重建+Strict 后关**；F-05 留 release.yml 挂接（Lead/verify）。
 - **并行**：
-  - docs：task-8 `604a927f`、task-10 `cf7d149e` 已验收；**D0.6 = 12 模块/61 tests/3,464 行**；**QEMU 6/6**（BLM/BLASM/BLBV/BLSOD/BLGUTPKUTPK + `lanc new`→QEMU）；教程/HTML；QEMU CI 提案（Lead **原则批准**：先观察/一轮绿后 blocking；owner 主线；docs 不改 CI）；F1–F7 路由（**暂不改 22 章**）；**task-11 六期进行中**。
-  - verify：task-7 完成（`3d902d7c` Linux v1 交接包/补丁建议/GHA 草案/preflight+skip audit/F-01 postf01 审计/事实索引）；等 Linux 新 run/F-03 后复核。
+  - docs：task-8 `604a927f`、task-10 `cf7d149e` 已验收；**D0.6 = 12 模块/61 tests/3,464 行**；**QEMU 6/6**（BLM/BLASM/BLBV/BLSOD/BLGUTPKUTPK + `lanc new`→QEMU）；教程/HTML；QEMU CI 提案（Lead **原则批准**：先观察/一轮绿后 blocking；owner 主线；docs 不改 CI）；F1–F7 路由（**暂不改 22 章**）；**task-11 六期进行中**（`nested_irq`/`timer_irq` WIP）。
+  - verify：task-7 完成（`3d902d7c`）；**task-12 四期进行中**（VM/clean-env 矩阵：GHA clean runners + 本地 QEMU Linux/Windows VM；不冒充实机；F-03 后 clean VM 安装/升级/回滚；不改 CI）。
   - independent：task-9 完成（矩阵/复评计划）；待候选 C 复评。
-- **NPU**：D104/25/GAP-32（`06970eb3`）；仅设计 v0.1；无实现/真实硬件/性能/认证；**不得宣称已支持 NPU**；OQ-NPU-01 待用户。
-- **环境/CI**：Linux 全量 = GHA Linux full + 主线可移植性 spike；本机无 WSL/Docker/Linux VM；QEMU `C:\Program Files\qemu`；真机/干净 VM/Fedora/RHEL/离线/arm64 ENV_BLOCKED；CI 回填缺 gh/token（E-11）。
+- **NPU（D104/D105）**：`25` + GAP-32a/32b（`06970eb3`；D105 模拟/契约基线）：**1.0 NPU 项按模拟/契约验收（设计+C ABI+mock backend+契约/安全负例/回退；不要求真实硬件）**；真实硬件/性能/认证另列 GAP-32b（不宣称）；当前仅设计 v0.1，实现/证据未做；**不得宣称已支持 NPU**；OQ-NPU-01 仅真实支持/GAP-32b 需要。
+- **环境/CI**：Linux 全量 = GHA Linux full + 主线可移植性 spike；**VM 可用于 clean OS/安装/升级/回滚/离线/Linux full（标 VM；不冒充实机）**；GHA clean runners + 本地 QEMU Linux（需镜像同意）/Windows VM（需 ISO/许可或 Hyper-V/WSL 提权重启）；真机/物理 UEFI/板卡/NPU 仍 ENV_BLOCKED；CI 回填缺 gh/token（E-11）；verify task-12 出 VM 矩阵。
 - **锁/工作树（18:08）**：锁空闲；无 cargo/check/QEMU；docs/verify/independent 均已停；修复/主line可能有后续 WIP；**只 add 自己文件 / `git commit --only`，勿带他人 staged/WIP**。
 
 ## 2. 下一步
@@ -38,8 +38,8 @@
 3. **docs**：task-11（D0.7、GL-05 `#[naked]`/PIT/PIC/顶层片段、QEMU CI 提案、F1–F7 路由、IR-13 增量）。
 4. **verify**：Linux 新 run 日志/skip-audit；F-03 后只读审计/证据刷新；F/M/L/E 更新。
 5. **independent**：候选 C 冻结后按 rereview-plan 复评；F-01/F-03/IR-13 增量/证据重生成/Linux 首跑；**L2 保持，L3 由用户定**；P0 不 waiver。
-6. **Lead**：22/manifest 陈旧项/IR-12 刷新；候选 C 冻结编排；R-09/GAP-31 签核；F1–F7 是否入 22；环境/硬件。
-7. **用户待定**：L2/L3；F-01 关闭范围；真机/NPU 硬件；CI/环境；候选 C 时点。
+6. **Lead**：D105 模拟基线/VM 口径已定；22/manifest 陈旧项/IR-12 刷新；候选 C 冻结编排；R-09/GAP-31 签核；F1–F7 是否入 22；环境/硬件。
+7. **用户待定**：L2/L3；真机/NPU 硬件；CI/环境；候选 C 时点；F-01 默认等 F-03（可改）。
 
 ## 3. 关键索引
 
