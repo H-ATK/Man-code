@@ -13,7 +13,7 @@
 - **verify**：task-14 继续（WIP：WSL env/WHPX post-WSL 探针、readiness p6、F-03/F-04；前序 P5 `5323b7a9` 已验收）；WSL 工具链就绪后复扫，配合主线 exit 101；F-03 clean VM 待；readiness/ENV_BLOCKED 分层对齐中。
 - **independent**：task-15 `594a34cd` 已验收、**待命**（候选 C 前不新审）；IR-15/16/17；IR-13/14 关闭；IR-07 FIXED_AWAITING_REVIEW；P0 全 OPEN、0 项 P1 关闭；L2；候选 C 未就绪。
 - **Lead 决策**：**GAP-33**（F1/F2/F4/F8/**F10 mod 未实现**；非 Gate-L 阻塞；F3→GL-04f、F5 文档化、F6/F7 正面）；**IR-16** VM/GHA clean runner 作 clean VM/VM-offline 部分证据（标虚拟、待实跑），真机/物理 UEFI/板卡/NPU/arm64/物理 air-gap ENV_BLOCKED；**IR-15** 交主线修 CI；F-01 等 F-03+Strict；L2 保持；R-09/GAP-31 不签核；P0 不 waiver；候选 C 待 F-03/Linux/证据/复评。
-- **NPU（D104/D105/D106）**：1.0 NPU 按 D105 模拟/契约基线（GAP-32a，不要求硬件）；真实卡只做**华为 Ascend**（其他品牌不承诺/不实现/不测试；首选 **PCIe 推理卡 Atlas 300I 系列**，开发板非必需；Linux+PCIe 槽/供电/散热+CANN；硬件数月后）；CANN 2025-08 起开源但卡/驱动/固件专有；当前仅设计 v0.1；**不得宣称已支持华为/任何 NPU**。
+- **NPU（D104/D105/D106）**：1.0 NPU 按 D105 模拟/契约基线（GAP-32a，不要求硬件）；真实卡只做**华为 Ascend**（其他品牌不承诺/不实现/不测试；首选 **PCIe 推理卡 Atlas 300I 系列**，开发板非必需；Linux+PCIe 槽/供电/散热+CANN；硬件数月后）；CANN 2025-08 起开源但卡/驱动/固件专有；当前仅设计 v0.1；**用户 2026-12-22 晚：无卡，NPU 实机测试先不做/GAP-32b 延后；D105 模拟基线继续**；**不得宣称已支持华为/任何 NPU**。
 - **环境待资源**：Linux cloud image（Debian/Ubuntu/Fedora/Rocky）需用户批准；Windows ISO/许可；gh/token（E-11）；F-03 后 clean VM 安装/升级/回滚/离线。
 - **锁/工作树**：锁空闲、无 gate；verify task-14 有 WIP（`scripts/verify-*`、`docs/l9.5/verify-*`，未提交）；docs/independent 已停；**只 add 自己 / `git commit --only`；勿夹带他人 WIP**；HANDOFF 单份。
 
