@@ -39,7 +39,10 @@
 ## 2. 角色与写入规则
 
 - **Lead**：计划/设计/评审/验收/文档；**不写 Man 代码**。当前 Lead 负责 AI 规则/交接/规划文档整理与 D93–D103 文档落地。
-- **主线 AI**：Gate-L 主线代码/测试/证据；当前轮次见 HANDOFF/台账（当前 B4-R1）。**修复 AI**：待修清单/支线；按 D103 **排在主线核心完成后**，当前待命；恢复并行需用户明确。
+- **主线 AI**：Gate-L 主线代码/测试/证据；当前轮次见 HANDOFF/台账（当前 B4-R1）；**主线优先**。**修复 AI**：**只负责修**（待修清单/回归/待修小修）；不推新特性、不抢主线、不接新功能任务；当前待命。
+- **并行 AI-1 `docs-delivery`**（用户 2026-12-22 批准；`task-1`）：GL-05/06/07 + COMMON-01 文档/交付；只写 `docs/manual/**`、`docs/l7/dogfood-*`、`dogfood/**`、`docs/l9.5/gl-05/06/07/common-01/parallel-docs-*`、`scripts/manual-*`/`contract-*`；不碰核心/共享/主线 WIP；需要核心/CI 改动写请求给 Lead。
+- **并行 AI-2 `verify-release`**（`task-2`）：GL-09/10/11d + 安装/CI/Linux/真机验证；只写 `docs/l9.5/gl-09/10/11d/verify/release/parallel-verify-*`、`scripts/verify-*`/`linux-verify-*`/`install-verify-*`；不碰核心/共享/CI workflow；需要核心/CI 改动写请求给 Lead。
+- **并行 AI 共同规则**：主线优先；主线全量门/锁中只读、不跑 cargo/check.cmd、不抢全量门；只 add 自己文件、不碰主线 WIP；不修改共享文档/状态/台账；只清自己启动的进程；分工/写范围/任务见 `规划清单/Man并行AI分工与协作.md`；**当前并行 AI 只有这两个**（旧 inactive 子智能体不属于团队）。
 - **源码边界**：只写本目录 `Man语言开发`；UI/编辑器/Pure/驱动各在自己仓库，不混放、不复制、不用路径依赖互相编译。
 - **锁**：共享文件/提交/全量门前抢 `C:\Users\20823\Desktop\Man本地文件\ai-write.lock`；释放后再离开。
 - **只提交自己的文件**：禁止 `git add -A`/`git add .`/整目录盲加；提交前核对 staged；不提交他人 WIP；不 force push/不改 remote/不 reset --hard/clean；push 只推 `main`。**不要把主线 WIP 代码/文档夹带进文档提交**。
