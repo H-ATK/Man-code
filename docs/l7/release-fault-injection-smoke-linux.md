@@ -50,3 +50,13 @@
 - **卸** `dpkg -r`：exit 0；`/usr/bin/lanc` 与 `/usr/lib/man-lang` 均不存在、`dpkg -l` 无包、用户文件保留。
 - **rpm**：**未测（环境阻塞）**：WSL 无 `rpm/rpmbuild/rpm2cpio/cpio` 且 `sudo` 需密码无法装；CI run 503 `linux-full` job 有 `rpm2cpio|cpio` + `rpm --root` 安装/查询/卸载断言（本地未验）。
 - 余项：真实系统 deb 安装；真实两版 deb 升级/回滚；rpm 装/升/回滚；debian/rpm 卸载残留深测；clean Linux VM/离线/arm64。
+
+## 7. 第 481 轮（post-C；F-01/IR-22）：Linux 包内 SBOM/许可一致性（与安装器相关部分）
+
+> 口径：C=`b1d569b8` 已冻结、未动；本修复在 post-C `dist/linux/*`（**不是 C、不是发布**）；C+1 载体由 Lead 明早定。详见 `docs/l7/release-linux-sbom-2026-12-22.md`、`docs/l6/repair-481-linux-sbom-2026-12-22.md`。
+
+- **缺口**：C 的 Linux tar/deb 有 `LICENSE`（MITNC-1.0）但**无 `sbom.spdx.json`**（IR-22/F-03/F-01 余项）；Windows full/portable 有 SBOM+LICENSE。根因：`package-full.sh` 不生成 SBOM；`make-deb.py` full 允许列表不含 sbom；`make-rpm.py` 只 `cp -a`（stage 无）；无元数据 fail-closed。
+- **落点**：tar 根 `sbom.spdx.json` + `manifest.files` 含 sbom；deb `/usr/lib/man-lang/sbom.spdx.json` + `/usr/share/man-lang/sbom.spdx.json`（LICENSE 同两路径）；rpm 同（stage `cp -a` + compat）。格式与 Windows `dist/sbom.ps1` 逐字段一致（SPDX-2.3、`LicenseRef-MITNC-1.0`、`host/commit/llvm`、files=manifest−sbom、DESCRIBES+CONTAINS；name `…-portable` 同规则）。
+- **安装器无需改**：`install.sh` 473 起已复制并记录 `sbom.spdx.json`（固定列表 + 其它根文件），安装后 `$prefix/lib/man/sbom.spdx.json` 与包 manifest 相对路径一致（D16 口径；真包 doctor 由 C+1 CI/F-04 实跑验证）。安装清单/卸载/升级回滚/`--force` 事务逻辑不变。
+- **夹具更新（本轮）**：`install-smoke.sh`、`install-snapshot.sh`、`install-upgrade-smoke.sh`：LICENSE → MITNC 文本；SBOM → 真实 SPDX 形状（非 `{}`；upgrade 夹具 A=0.1.0/B=0.1.1 版本化）。新增断言：安装含 sbom 且 install-manifest 列出；升级 A→B 后 SBOM=B；回滚/中段故障回滚后 SBOM=A；卸载/快照后 sbom+LICENSE 清除/零残留。
+- **验证（WSL；TEMP 夹具；非 clean OS/非真包/非候选）**：3 个 smoke **ALL PASS**（install-smoke 37 PASS；snapshot 14 PASS；upgrade 50 PASS）；`docs/l6/repair-481-*` 记录。**未**在真实 full tar/deb 上重跑安装（WSL 无真实新包；C+1 release + F-04 做）；**未**跑 rpm 安装（WSL 无 rpm）。

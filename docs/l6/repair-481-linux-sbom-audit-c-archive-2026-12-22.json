@@ -1,0 +1,172 @@
+{
+  "schema": "man-linux-package-audit/v1",
+  "generated_at": "2026-12-22T15:14:02Z",
+  "tool": "dist/linux/audit-packages.py",
+  "basis": "read-only: hash/member decode of tar.gz/deb/rpm; no extraction to the source tree, no install, no build, no network",
+  "expect_commit": "b1d569b8",
+  "packages": [
+    {
+      "kind": "tar.gz",
+      "path": "C:\\Users\\20823\\Desktop\\Man大文件\\candidate-C-b1d569b8\\man-lang-0.1.0-linux-x86_64-full.tar.gz",
+      "size_bytes": 174031668,
+      "sha256": "802addbf63ab2b546c37c0415c432bb6ec214d0d6aa12503aa0e1e46812ce6f5",
+      "findings": [
+        "manifest-no-sbom: manifest.files does not list sbom.spdx.json",
+        "sbom-missing: package does not contain sbom.spdx.json",
+        "sbom-unreadable: sbom.spdx.json missing or not valid JSON",
+        "required-missing: sbom.spdx.json"
+      ],
+      "limits": [],
+      "manifest": {
+        "schema": 1,
+        "product": "man-lang",
+        "version": "0.1.0",
+        "commit": "b1d569b8545131db54d76f730e8bdebe52209d3d08fdab420fbbbd1bc71a19b2",
+        "llvm": "23.1.7",
+        "host": "linux-x86_64",
+        "kind": "portable-tar-full",
+        "llvm_bundled": true,
+        "llvm_dir": "lib/man/llvm/bin",
+        "crt": "bundled-non-system-so (sysroot gap: libc/CRT provided by the host)",
+        "n_files": 14
+      },
+      "sbom": {},
+      "payload_files": 15,
+      "info": {
+        "name": "man-lang-0.1.0-linux-x86_64-portable",
+        "version": "0.1.0",
+        "commit": "b1d569b8545131db54d76f730e8bdebe52209d3d08fdab420fbbbd1bc71a19b2",
+        "host": "linux-x86_64",
+        "llvm": "23.1.7",
+        "n_declared": 14,
+        "n_payload": 14,
+        "sbom_sha256": "",
+        "sbom_bytes": 0,
+        "license_sha256": "9d9ca1304a6dc11c92d4df7ad0c38c2575bfc911d98ba864a9e81f170292f2bc",
+        "license_bytes": 5165
+      },
+      "commit_matches_expect": true
+    },
+    {
+      "kind": "deb",
+      "path": "C:\\Users\\20823\\Desktop\\Man大文件\\candidate-C-b1d569b8\\man-lang_0.1.0_amd64.deb",
+      "size_bytes": 172845354,
+      "sha256": "9eeb81ae32eb8f2641f6eb06295a4a5c1c74faf9ffcc8a2608847b8ca415e970",
+      "findings": [
+        "required-missing: usr/lib/man-lang/sbom.spdx.json",
+        "required-missing: usr/share/man-lang/sbom.spdx.json",
+        "manifest-no-sbom: manifest.files does not list sbom.spdx.json",
+        "sbom-missing: package does not contain sbom.spdx.json",
+        "sbom-unreadable: sbom.spdx.json missing or not valid JSON",
+        "compat-missing: usr/share/man-lang/sbom.spdx.json"
+      ],
+      "limits": [],
+      "manifest": {
+        "schema": 1,
+        "product": "man-lang",
+        "version": "0.1.0",
+        "commit": "b1d569b8545131db54d76f730e8bdebe52209d3d08fdab420fbbbd1bc71a19b2",
+        "llvm": "23.1.7",
+        "host": "linux-x86_64",
+        "kind": "portable-tar-full",
+        "llvm_bundled": true,
+        "llvm_dir": "lib/man/llvm/bin",
+        "crt": "bundled-non-system-so (sysroot gap: libc/CRT provided by the host)",
+        "n_files": 14
+      },
+      "sbom": {},
+      "ar_members": [
+        "debian-binary",
+        "control.tar.gz",
+        "data.tar.gz"
+      ],
+      "control": {
+        "Package": "man-lang",
+        "Version": "0.1.0",
+        "Architecture": "amd64",
+        "Maintainer": "Man Project <dev@localhost>",
+        "Installed-Size": "552608",
+        "Depends": "libc6",
+        "Section": "devel",
+        "Priority": "optional",
+        "Description": "Man language toolchain (full: lanc + private LLVM/LLD)"
+      },
+      "payload_files": 19,
+      "info": {
+        "name": "man-lang-0.1.0-linux-x86_64-portable",
+        "version": "0.1.0",
+        "commit": "b1d569b8545131db54d76f730e8bdebe52209d3d08fdab420fbbbd1bc71a19b2",
+        "host": "linux-x86_64",
+        "llvm": "23.1.7",
+        "n_declared": 14,
+        "n_payload": 14,
+        "sbom_sha256": "",
+        "sbom_bytes": 0,
+        "license_sha256": "9d9ca1304a6dc11c92d4df7ad0c38c2575bfc911d98ba864a9e81f170292f2bc",
+        "license_bytes": 5165
+      },
+      "commit_matches_expect": true
+    },
+    {
+      "kind": "rpm",
+      "path": "C:\\Users\\20823\\Desktop\\Man大文件\\candidate-C-b1d569b8\\man-lang-0.1.0-1.x86_64.rpm",
+      "size_bytes": 129310021,
+      "sha256": "e4415cf149784aad61b1d51985406ee539e66cdd518a21d5dfed0c0044395570",
+      "findings": [],
+      "limits": [
+        "rpm payload not locally read: rpm2cpio/cpio unavailable; only magic/sums checked here (use a host with rpm tools, or rely on CI)"
+      ],
+      "manifest": {},
+      "sbom": {},
+      "magic_hex": "edabeedb",
+      "payload_read": false
+    }
+  ],
+  "sums": {
+    "file": "C:\\Users\\20823\\Desktop\\Man大文件\\candidate-C-b1d569b8\\SHA256SUMS-linux",
+    "entries": [
+      {
+        "name": "man-lang-0.1.0-1.x86_64.rpm",
+        "expected_sha256": "e4415cf149784aad61b1d51985406ee539e66cdd518a21d5dfed0c0044395570",
+        "present": true,
+        "actual_sha256": "e4415cf149784aad61b1d51985406ee539e66cdd518a21d5dfed0c0044395570",
+        "match": true,
+        "audited": true
+      },
+      {
+        "name": "man-lang-0.1.0-linux-x86_64-full.tar.gz",
+        "expected_sha256": "802addbf63ab2b546c37c0415c432bb6ec214d0d6aa12503aa0e1e46812ce6f5",
+        "present": true,
+        "actual_sha256": "802addbf63ab2b546c37c0415c432bb6ec214d0d6aa12503aa0e1e46812ce6f5",
+        "match": true,
+        "audited": true
+      },
+      {
+        "name": "man-lang_0.1.0_amd64.deb",
+        "expected_sha256": "9eeb81ae32eb8f2641f6eb06295a4a5c1c74faf9ffcc8a2608847b8ca415e970",
+        "present": true,
+        "actual_sha256": "9eeb81ae32eb8f2641f6eb06295a4a5c1c74faf9ffcc8a2608847b8ca415e970",
+        "match": true,
+        "audited": true
+      }
+    ],
+    "ok": true,
+    "findings": []
+  },
+  "findings": [
+    "[tar.gz] manifest-no-sbom: manifest.files does not list sbom.spdx.json",
+    "[tar.gz] sbom-missing: package does not contain sbom.spdx.json",
+    "[tar.gz] sbom-unreadable: sbom.spdx.json missing or not valid JSON",
+    "[tar.gz] required-missing: sbom.spdx.json",
+    "[deb] required-missing: usr/lib/man-lang/sbom.spdx.json",
+    "[deb] required-missing: usr/share/man-lang/sbom.spdx.json",
+    "[deb] manifest-no-sbom: manifest.files does not list sbom.spdx.json",
+    "[deb] sbom-missing: package does not contain sbom.spdx.json",
+    "[deb] sbom-unreadable: sbom.spdx.json missing or not valid JSON",
+    "[deb] compat-missing: usr/share/man-lang/sbom.spdx.json"
+  ],
+  "limits": [
+    "[rpm] rpm payload not locally read: rpm2cpio/cpio unavailable; only magic/sums checked here (use a host with rpm tools, or rely on CI)"
+  ],
+  "verdict": "FINDINGS (10): package metadata is NOT consistent"
+}

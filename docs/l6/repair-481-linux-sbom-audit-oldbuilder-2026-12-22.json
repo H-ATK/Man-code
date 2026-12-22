@@ -1,0 +1,80 @@
+{
+  "schema": "man-linux-package-audit/v1",
+  "generated_at": "2026-12-22T15:05:28Z",
+  "tool": "dist/linux/audit-packages.py",
+  "basis": "read-only: hash/member decode of tar.gz/deb/rpm; no extraction to the source tree, no install, no build, no network",
+  "expect_commit": "4814814814814814814814814814814814814814",
+  "packages": [
+    {
+      "kind": "deb",
+      "path": "/mnt/c/Users/20823/AppData/Local/Temp/repair481/oldout/man-lang_0.1.0_amd64.deb",
+      "size_bytes": 10870,
+      "sha256": "eeab755f55032b4804ddd8b58d9f90fe2aea2fe1d27da3444ec3ba35f011e018",
+      "findings": [
+        "required-missing: usr/lib/man-lang/sbom.spdx.json",
+        "required-missing: usr/share/man-lang/sbom.spdx.json",
+        "file-missing: sbom.spdx.json (declared in manifest, absent from package)",
+        "sbom-missing: package does not contain sbom.spdx.json",
+        "sbom-unreadable: sbom.spdx.json missing or not valid JSON",
+        "compat-missing: usr/share/man-lang/sbom.spdx.json"
+      ],
+      "limits": [],
+      "manifest": {
+        "schema": 1,
+        "product": "man-lang",
+        "version": "0.1.0",
+        "commit": "4814814814814814814814814814814814814814",
+        "llvm": "23.1.7",
+        "host": "linux-x86_64",
+        "kind": "portable-tar-full",
+        "llvm_bundled": true,
+        "llvm_dir": "lib/man/llvm/bin",
+        "crt": "bundled-non-system-so (sysroot gap: libc/CRT provided by the host)",
+        "n_files": 12
+      },
+      "sbom": {},
+      "ar_members": [
+        "debian-binary",
+        "control.tar.gz",
+        "data.tar.gz"
+      ],
+      "control": {
+        "Package": "man-lang",
+        "Version": "0.1.0",
+        "Architecture": "amd64",
+        "Maintainer": "Man Project <dev@localhost>",
+        "Installed-Size": "25",
+        "Depends": "libc6",
+        "Section": "devel",
+        "Priority": "optional",
+        "Description": "Man language toolchain (full: lanc + private LLVM/LLD)"
+      },
+      "payload_files": 16,
+      "info": {
+        "name": "man-lang-0.1.0-linux-x86_64-portable",
+        "version": "0.1.0",
+        "commit": "4814814814814814814814814814814814814814",
+        "host": "linux-x86_64",
+        "llvm": "23.1.7",
+        "n_declared": 12,
+        "n_payload": 11,
+        "sbom_sha256": "",
+        "sbom_bytes": 0,
+        "license_sha256": "9d9ca1304a6dc11c92d4df7ad0c38c2575bfc911d98ba864a9e81f170292f2bc",
+        "license_bytes": 5165
+      },
+      "commit_matches_expect": true
+    }
+  ],
+  "sums": null,
+  "findings": [
+    "[deb] required-missing: usr/lib/man-lang/sbom.spdx.json",
+    "[deb] required-missing: usr/share/man-lang/sbom.spdx.json",
+    "[deb] file-missing: sbom.spdx.json (declared in manifest, absent from package)",
+    "[deb] sbom-missing: package does not contain sbom.spdx.json",
+    "[deb] sbom-unreadable: sbom.spdx.json missing or not valid JSON",
+    "[deb] compat-missing: usr/share/man-lang/sbom.spdx.json"
+  ],
+  "limits": [],
+  "verdict": "FINDINGS (6): package metadata is NOT consistent"
+}

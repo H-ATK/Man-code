@@ -158,3 +158,16 @@
 - **未完成**：本地 WSL（未装）；本地 glibc VM/Fedora（镜像未下载）；Windows 本地 VM（ISO/许可）；Linux full 完整日志/skip 审计（无 gh/token，WSL 未就绪）；F-03 重建后 clean VM/升级/回滚/离线；F-04 回填；F-05 release.yml 挂接；F-02 余项；独立评审结论（不归本线）。
 - **已做**：重启后环境审计；WHPX 实测（37.9s；串口正常；无回退）；P5 只读审计（F-03 未做写清）；Linux 第4跑事实+诊断建议；P5 追踪/事实索引更新。
 - **边界**：VM≠真机；WHPX/TCG 探针 ≠ WSL/clean full/安装验收；Alpine=musl；`-nic none`=VM 层隔离（非物理 air-gap）；GHA runner=Azure VM；无 gh/token 不写 live CI；不宣称 Gate-L/Linux full/1.0/发布/真机通过；P0 GAP-03/07/25 不 waiver；IR 结论归 independent/Lead。
+
+## 18. repair 481（task-20；post-C；C+1 候选）：Linux tar/deb/rpm 补 SBOM/许可 → verify 复审请求（2026-12-22 夜）
+
+> 来源：Lead 夜间 **IR-22 选项①**；repair 只修子智能体（task-20）；**C=`b1d569b8` 已冻结、未动**；本修复仅在 post-C `dist/linux/*` + 文档；**C+1 载体/范围由 Lead 明早定**；**F-01/F-03/IR-22 保持 OPEN**。证据：`docs/l7/release-linux-sbom-2026-12-22.md`、`docs/l6/repair-481-linux-sbom-2026-12-22.md`。
+
+- **修复摘要（待 C+1 真实构建后复审）**：`package-full.sh` 生成 `sbom.spdx.json` 并回填 `manifest.files`（tar 根）；`make-deb.py`/`make-rpm.py` fail-closed 校验 stage，并把 SBOM+LICENSE 落到 `/usr/lib/man-lang/` 与 `/usr/share/man-lang/`；格式与 Windows `dist/sbom.ps1` 逐字段一致（SPDX-2.3、`LicenseRef-MITNC-1.0`、host/commit/llvm、files=manifest−sbom、`DESCRIBES`+`CONTAINS`）；新增 `dist/linux/audit-packages.py`（只读审计 tar/deb/rpm/树/sums）。本地 TEMP 夹具验证（合成 commit）通过，见 repair-481；**真实 full/rpm 构建/真包 doctor 尚未跑（C+1 release）**。
+- **V-481-1（F-03/F-06 复审；owner verify；C+1 后）**：C+1 一致集出后：① `install-verify-artifacts -ExpectCommit <C+1> -Strict`（同前）；② 在 Linux 宿主（或 WSL/GHA ubuntu；rpm 需 `rpm2cpio`+`cpio`）运行
+  `python3 dist/linux/audit-packages.py --tar <tar> --deb <deb> --rpm <rpm> --sums SHA256SUMS-linux --expect-commit <C+1> --json <audit.json>`
+  核对 tar/deb/rpm 内部 `sbom.spdx.json`/`LICENSE`/`manifest.json`（commit/llvm/bytes/sha、`LicenseRef-MITNC-1.0`、兼容拷贝一致）与 sums；③ 更新 `verify-f03-*`/EV-SBOM-LICENSE/readiness 到 C+1；rpm 无工具时如实记 limitation（**不写通过**）。
+- **V-481-2（F-06 增强；owner verify）**：`scripts/install-verify-artifacts.ps1` 目前不读 tar/deb/rpm 内部（IR-22）；建议增加 Linux 包内审计（可调用/移植 `dist/linux/audit-packages.py` 逻辑），使 F-06 审计深度覆盖 Linux 内部；**repair 未改 scripts/**，是否采纳/如何接由 verify/Lead 定。
+- **V-481-3（C 与 C+1 区分）**：C 的 Linux tar/deb 仍**无 SBOM**（冻结，不重建）；C 证据按 `verify-f03-candidate-c-full-audit`/`verify-sbom-license-audit` 记录限制；**不得把 C+1 的 Linux SBOM 回填成 C 的证据**；C+1 另建一致集/审计/EV/readiness。
+- **给 independent（task-21/后续复评）**：IR-22 复审点 = Linux SBOM 落点/格式与 Windows 对齐（含 `-portable` 命名 quirk、creator 工具名）、C 与 C+1 区分、rpm 本地未读/真实 CI 自检证据、审计为 self-consistency（非构建来源/非 clean-VM）、F-01/F-03 关闭条件不变（F-04、F-02 余项、EV/readiness、独立/Lead 签核）；本修复**不代签**。
+- **边界**：repair 未改 C/归档/B5/crates/CI/release.yml；未跑 cargo/check/QEMU/VM/真实 full 构建（WSL 夹具、TEMP 布局）；未发布/未宣告 C+1；C+1 载体/完整/发布/是否含 B5 归 Lead/用户。

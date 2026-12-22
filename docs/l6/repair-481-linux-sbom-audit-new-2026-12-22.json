@@ -1,0 +1,155 @@
+{
+  "schema": "man-linux-package-audit/v1",
+  "generated_at": "2026-12-22T15:05:28Z",
+  "tool": "dist/linux/audit-packages.py",
+  "basis": "read-only: hash/member decode of tar.gz/deb/rpm; no extraction to the source tree, no install, no build, no network",
+  "expect_commit": "4814814814814814814814814814814814814814",
+  "packages": [
+    {
+      "kind": "tar.gz",
+      "path": "/mnt/c/Users/20823/AppData/Local/Temp/repair481/out/man-lang-0.1.0-linux-x86_64-full.tar.gz",
+      "size_bytes": 8322,
+      "sha256": "09835c613d538a2248bbae8044cbf65ef2f0660b2e8144358916cefa97dd183b",
+      "findings": [],
+      "limits": [],
+      "manifest": {
+        "schema": 1,
+        "product": "man-lang",
+        "version": "0.1.0",
+        "commit": "4814814814814814814814814814814814814814",
+        "llvm": "23.1.7",
+        "host": "linux-x86_64",
+        "kind": "portable-tar-full",
+        "llvm_bundled": true,
+        "llvm_dir": "lib/man/llvm/bin",
+        "crt": "bundled-non-system-so (sysroot gap: libc/CRT provided by the host)",
+        "n_files": 12
+      },
+      "sbom": {
+        "spdxVersion": "SPDX-2.3",
+        "dataLicense": "CC0-1.0",
+        "name": "man-lang-0.1.0-linux-x86_64-portable",
+        "created": "2026-12-22T15:05:27Z",
+        "creators": [
+          "Tool: dist/linux/make-sbom.py"
+        ],
+        "package": "man-lang",
+        "licenseConcluded": "LicenseRef-MITNC-1.0",
+        "licenseDeclared": "LicenseRef-MITNC-1.0",
+        "package_comment": "host=linux-x86_64 commit=4814814814814814814814814814814814814814 llvm=23.1.7",
+        "n_files": 11,
+        "n_relationships": 12
+      },
+      "payload_files": 13,
+      "info": {
+        "name": "man-lang-0.1.0-linux-x86_64-portable",
+        "version": "0.1.0",
+        "commit": "4814814814814814814814814814814814814814",
+        "host": "linux-x86_64",
+        "llvm": "23.1.7",
+        "n_declared": 12,
+        "n_payload": 12,
+        "n_sbom_files": 11,
+        "sbom_sha256": "5066981e341e669ec7d37a1c7f524b3d0561e42831aa52d4f126fa8e0f013642",
+        "sbom_bytes": 7773,
+        "license_sha256": "9d9ca1304a6dc11c92d4df7ad0c38c2575bfc911d98ba864a9e81f170292f2bc",
+        "license_bytes": 5165
+      },
+      "commit_matches_expect": true
+    },
+    {
+      "kind": "deb",
+      "path": "/mnt/c/Users/20823/AppData/Local/Temp/repair481/out/man-lang_0.1.0_amd64.deb",
+      "size_bytes": 12606,
+      "sha256": "54d5b9ec134bca0215d057985433e283bdd491294a720acdbb871f88c715360e",
+      "findings": [],
+      "limits": [],
+      "manifest": {
+        "schema": 1,
+        "product": "man-lang",
+        "version": "0.1.0",
+        "commit": "4814814814814814814814814814814814814814",
+        "llvm": "23.1.7",
+        "host": "linux-x86_64",
+        "kind": "portable-tar-full",
+        "llvm_bundled": true,
+        "llvm_dir": "lib/man/llvm/bin",
+        "crt": "bundled-non-system-so (sysroot gap: libc/CRT provided by the host)",
+        "n_files": 12
+      },
+      "sbom": {
+        "spdxVersion": "SPDX-2.3",
+        "dataLicense": "CC0-1.0",
+        "name": "man-lang-0.1.0-linux-x86_64-portable",
+        "created": "2026-12-22T15:05:27Z",
+        "creators": [
+          "Tool: dist/linux/make-sbom.py"
+        ],
+        "package": "man-lang",
+        "licenseConcluded": "LicenseRef-MITNC-1.0",
+        "licenseDeclared": "LicenseRef-MITNC-1.0",
+        "package_comment": "host=linux-x86_64 commit=4814814814814814814814814814814814814814 llvm=23.1.7",
+        "n_files": 11,
+        "n_relationships": 12
+      },
+      "ar_members": [
+        "debian-binary",
+        "control.tar.gz",
+        "data.tar.gz"
+      ],
+      "control": {
+        "Package": "man-lang",
+        "Version": "0.1.0",
+        "Architecture": "amd64",
+        "Maintainer": "Man Project <dev@localhost>",
+        "Installed-Size": "41",
+        "Depends": "libc6",
+        "Section": "devel",
+        "Priority": "optional",
+        "Description": "Man language toolchain (full: lanc + private LLVM/LLD)"
+      },
+      "payload_files": 18,
+      "info": {
+        "name": "man-lang-0.1.0-linux-x86_64-portable",
+        "version": "0.1.0",
+        "commit": "4814814814814814814814814814814814814814",
+        "host": "linux-x86_64",
+        "llvm": "23.1.7",
+        "n_declared": 12,
+        "n_payload": 12,
+        "n_sbom_files": 11,
+        "sbom_sha256": "5066981e341e669ec7d37a1c7f524b3d0561e42831aa52d4f126fa8e0f013642",
+        "sbom_bytes": 7773,
+        "license_sha256": "9d9ca1304a6dc11c92d4df7ad0c38c2575bfc911d98ba864a9e81f170292f2bc",
+        "license_bytes": 5165
+      },
+      "commit_matches_expect": true
+    }
+  ],
+  "sums": {
+    "file": "/mnt/c/Users/20823/AppData/Local/Temp/repair481/out/SHA256SUMS-linux",
+    "entries": [
+      {
+        "name": "man-lang-0.1.0-linux-x86_64-full.tar.gz",
+        "expected_sha256": "09835c613d538a2248bbae8044cbf65ef2f0660b2e8144358916cefa97dd183b",
+        "present": true,
+        "actual_sha256": "09835c613d538a2248bbae8044cbf65ef2f0660b2e8144358916cefa97dd183b",
+        "match": true,
+        "audited": true
+      },
+      {
+        "name": "man-lang_0.1.0_amd64.deb",
+        "expected_sha256": "54d5b9ec134bca0215d057985433e283bdd491294a720acdbb871f88c715360e",
+        "present": true,
+        "actual_sha256": "54d5b9ec134bca0215d057985433e283bdd491294a720acdbb871f88c715360e",
+        "match": true,
+        "audited": true
+      }
+    ],
+    "ok": true,
+    "findings": []
+  },
+  "findings": [],
+  "limits": [],
+  "verdict": "OK (metadata self-consistent for the stated scope; not build provenance, not a signature, not a clean-VM install pass)"
+}

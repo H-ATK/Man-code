@@ -29,6 +29,24 @@ powershell -NoProfile -ExecutionPolicy Bypass -File scripts\install-verify-artif
 - 期望：`exit 0`、`findings` 为空、`expected_license_spdx = LicenseRef-MITNC-1.0`、`license_matches_repo=true`、`sbom_license_matches=true`、`commit_matches_expect=true`、`SHA256SUMS`/`SHA256SUMS-linux` 逐行 `ok`、无非预期额外文件/禁用内容。
 - 任一 finding → **STOP**：记录 JSON，资产回 F-03/F-01 修；`-Strict` 非 0 即不合格。
 - 说明：审计器只读；不运行安装器、不联网、不构建；允许的历史/旧资产差异（如 old stage manifest commit）不算候选证据。
+- **限制（IR-22）**：`install-verify-artifacts.ps1` 只读 zip 内部与包目录；**不读 tar.gz/deb/rpm 内部**（仅校验 magic/sums）。Linux 包内部 SBOM/许可/manifest 用 2.1b 补审。
+
+### 2.1b Linux 包内部 SBOM/许可/manifest 审计（IR-22 / F-06 增强；481 起）
+
+> 2026-12-22（repair 481，post-C）：Linux tar/deb/rpm 现含 `sbom.spdx.json` + `LICENSE`（MITNC-1.0）；`dist/linux/audit-packages.py` 只读审计其内部元数据。**C 的 tar/deb 无 SBOM**（旧包会被本步骤判 findings；C 冻结不重建，C+1 起适用）。**不是**构建来源/签名/clean-VM 证据。
+
+```bash
+# Linux 宿主（或 WSL/GHA ubuntu）；rpm 内部读取需 rpm2cpio + cpio
+python3 dist/linux/audit-packages.py \
+  --tar man-lang-0.1.0-linux-x86_64-full.tar.gz \
+  --deb man-lang_0.1.0_amd64.deb \
+  --rpm man-lang-0.1.0-1.x86_64.rpm \
+  --sums SHA256SUMS-linux --expect-commit <C> --json <归档目录>/linux-package-audit.json
+# 仅解包树（如 stage-full）：--tree <dir>
+```
+
+- 期望：`exit 0`、`findings=[]`；`manifest.commit` 匹配 `--expect-commit`；`LICENSE` 含 MITNC-1.0 标记；SBOM SPDX-2.3、`LicenseRef-MITNC-1.0`、`host/commit/llvm` 与 manifest 一致、`files = manifest.files − sbom`、`DESCRIBES+CONTAINS` 齐全；deb/rpm 兼容拷贝（`/usr/share/man-lang/{sbom.spdx.json,LICENSE}`）与 `/usr/lib/man-lang` 字节一致；`SHA256SUMS-linux` 逐行 OK。
+- 限制：`audit-packages.py` 是 **self-consistency** 只读审计；**不证明**构建来源（需 CI run id/日志/provenance），**不是签名/发布**，**不证明 clean-VM 安装**（F-04）。rpm 载荷在无 `rpm2cpio`+`cpio` 的宿主上记为 limitation（非通过）；Inno 内部仍只由 CI acceptance + digest 间接覆盖。`--tree` 模式可在解包后直接审 stage。
 
 ### 2.2 Provenance 工件（F-05；必需）
 
@@ -61,4 +79,4 @@ powershell -NoProfile -ExecutionPolicy Bypass -File dist\provenance.ps1 `
 - 本步骤**只读**、可复现；**不证明**构建来自候选 commit（需 CI run id + 构建日志/attestation）；**不是签名**、**不是发布**、**不宣称 1.0 完成/可用/真机全验**。
 - 干净 Windows VM / Fedora-RHEL / 干净 Linux VM / 离线 / 升级-降级-回滚 仍 `ENV_BLOCKED`（F-04；未跑不写通过）。
 - 当前（2026-12-22）：**尚未在候选 commit 上执行本步骤**（候选资产未重建 F-03；本地 `dist/out` 为旧产物——实测 `sums_ok=false`、`unlisted=[ManLang-Setup-0.1.0-x64.exe]`、full/portable 与 `SHA256SUMS` 不符；见 `docs/l6/repair-465-f05-f06-provenance-audit-2026-12-22.md`）。
-- 版本历史：2026-12-22 初版（修复 AI，F-06/F-05 同轮）。
+- 版本历史：2026-12-22 初版（修复 AI，F-06/F-05 同轮）；2026-12-22 晚（repair 481，post-C）加 §2.1b Linux 包内 SBOM/许可/manifest 只读审计（`dist/linux/audit-packages.py`）；C 的 tar/deb 无 SBOM，C+1 待 Lead 明早定。
