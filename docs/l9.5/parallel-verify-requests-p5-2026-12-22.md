@@ -41,6 +41,17 @@
 - **F-03/F-04**：**F-03 未做**（dist/out 仍旧：full 12-12/portable 12-13/deb 12-12/Inno 18:16 但 manifest 旧/sums 12-19；p6 审计 8 findings、stage 3；F-01 待 F-03+Strict）；F-04 未回填；F-05 release.yml 挂接未做；F-02 两片已落（本机夹具）；F-03 后 clean VM/升级/回滚/离线未执行。
 - **需 Lead/用户**：WSL 工具链就绪结果（Lead 同步后复扫）；WSL 复现窗口/执行归属；cloud image 下载批准；Windows ISO/许可；F-03 重建窗口；CI 诊断/F-05 挂接（主线/Lead）；VM 证据计入 F-04/IR-06 关闭归 independent/Lead。
 
+## 6. 19:3x 更新（F-03 已提交+本线只读复核；Linux 第 6 跑首因定位；readiness/EV p7；F-01/F-04/F-05）
+
+- **F-03 已提交 `cbd5d1b1`（修复 AI 469；C=`0c7224aa`；`docs/l7/release-candidate-assets-2026-12-22.md`、`docs/l6/repair-469-*`）**；**本线只读复核（19:3x，资产稳定后）**：
+  - `install-verify-artifacts -ArtifactsDir dist\out -ExpectCommit 0c7224aa -Strict` → **exit 0 / verdict OK（self-consistent；findings 0）**；`-PackageDir dist\stage -ExpectCommit 0c7224aa -Strict` → **exit 0 / OK**；`dist\provenance.ps1 -ArtifactsDir dist\out -Commit 0c7224aa -Strict` → **exit 0（assets=4、sums_ok=True、unlisted=0）**；产物 `docs/l9.5/verify-f03-{artifacts,stage,provenance}-2026-12-22.json`、`verify-f03-candidate-audit-2026-12-22.md`。
+  - 候选 C 本地 Windows 资产：full zip 143.03MB、portable 1.69MB、Inno 85.56MB、SHA256SUMS（旧 12-12/12-13 已替换）；**Linux 3 资产不在本地**（dev-latest/CI run 502@C；未下载/未本地全量 Strict）；**dev-latest portable 仍 12-12 旧 + provenance 未挂接上传**（F-03/F-05 余项；需 CI 改动）。
+  - **F-01**：许可/SBOM 修复 + F-03 候选本地 Windows Strict 已具备；**F-01 仍待 F-03 全量/余项 + independent/Lead 复评（本线不自行关闭）**。**F-04**：clean VM 安装/升级/回滚/离线**未执行**（无 Windows 交互 VM/ISO、无 glibc cloud image、WSL Rust 未成、GHA 日志无 token）→ 候选资产已可作输入，未跑不写通过。**F-05**：生成器/审计步骤已落；`release.yml` 挂接上传未做。**F-02**：两片已落（本机夹具）；余项（断电/权限/离线/Linux/卸载器损坏/clean VM）未做。**F-06/F-07** 已落。
+- **Linux full 首因（`8a7c77e5`；主线回填，本机无 gh/token 未核日志）**：第 6 跑 `51041842451`（head `35110f54`，含 set +e/--no-run/注解）：Preflight 通过；**`--no-run` 通过（Linux 编译/链接 OK）**；`cargo test` 仍 exit 101；**注解生效**：`find_tool_tests` 2 项（硬编码 `C:\` 在 Unix parent() 语义）+ 失败二进制含 `manc/audit`、`lanc/const_eval_float_cast`、`lanc/checks`。已修 find_tool_tests 平台无关 + 注解升级（summary+FAILNAMES+panicked 对）；**其余失败待第 7 跑定位**；`linux-full` 观察期未绿；**skip/覆盖审计仍未做**（无新 run 日志/artifact）；IR-15 仍 OPEN。
+- **readiness p7（HEAD `cbd5d1b1`）**：**EVIDENCE_PRESENT 1 / PARTIAL 21 / MISSING 2 / ENV_BLOCKED 4 / BLOCKED 1 / DEFECT 2**（较 p6：DEFECT 4→2；GL10-S4→PARTIAL、REL-02→PARTIAL；余 DEFECT=GL11D-06、REL-06；REL-01 EVIDENCE_PRESENT；ENV_BLOCKED=GL11D-01/02/03、REL-05）；readiness 已按候选 C 判定（`REL-02` PARTIAL，gaps：Linux 资产未本地化 + dev-latest portable 旧/provenance 未上传；不等于 clean-VM/安装通过）；EV p7：**stale 11 / ok 1（EV-ARTIFACTS）/ missing 2（EV-H3-OVERNIGHT、EV-SBOM-LICENSE）/ drift 8**。
+- **WSL**：Rust 两路并发 + static 慢；Lead 取消 root 路后无 rustup 进程、无 toolchain；**决定暂不重装/换镜像**；`--no-run` 等 Lead 通知；最快日志来源=主线新 CI run。
+- **需 Lead/用户**：新 run（第 7 跑）日志/TAIL/artifact → skip/覆盖审计；Linux 资产本地化/全量 Strict（下载需批准/或 WSL 重建）；F-03 余项/F-05 release.yml 挂接（CI，Lead/主线/verify 协作）；F-01/F-03 关闭由 Lead/independent；F-04 环境（Windows ISO/许可、glibc cloud image）；readiness/EV 重生成（M-01）。
+
 ## 4. 未完成 / 停点 / 边界
 
 - **未完成**：本地 WSL（未装）；本地 glibc VM/Fedora（镜像未下载）；Windows 本地 VM（ISO/许可）；Linux full 完整日志/skip 审计（无 gh/token，WSL 未就绪）；F-03 重建后 clean VM/升级/回滚/离线；F-04 回填；F-05 release.yml 挂接；F-02 余项；独立评审结论（不归本线）。

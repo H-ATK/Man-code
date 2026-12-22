@@ -41,3 +41,14 @@
 - **WSL 已初始化**（Lead + 本线只读复扫）：Ubuntu 26.04.1 LTS、`Ubuntu Running 2`、仓库挂载 OK；后台装 clang/ld.lld/llvm-* 21.1.8、gcc/make、QEMU x86_64 10.2.1、Rust 1.100.1（19:05 时 rustc/cargo 仍未齐）；**LLVM 21.1.8 ≠ CI 23.1.7**。
 - **复现脚本已备**：`scripts/verify-wsl-linux-diag.sh`（`--no-run` → `--full` → `--crate`；target 放 WSL ext4；日志 `$HOME/man-wsl-logs/*.txt`；不跑 check.cmd/fmt/clippy/conformance/H1/H2/H3；不改源码/CI/核心）；**待工具链就绪 + Lead 窗口/与主线协调**（避免与主线重复；已向 Lead 请示执行归属）。
 - **skip/覆盖审计**：仍**未做**（无新 run 日志/artifact；无 gh/token）；WSL 完整日志取到后可用 `scripts/linux-verify-skip-audit.sh` 做覆盖差额/跳过核对；不写通过；WSL 结果需标注"Ubuntu 26.04 + LLVM 21.1.8（非 CI 23.1.7）"。
+
+## 5. 19:3x 更新：第 6 跑首因已定位（`8a7c77e5`；未修完/未绿）
+
+> 来源：主线提交 `8a7c77e5` 提交信息（本机无 gh/token，未独立核 job 日志/artifact）；`run 51041842451`（head `35110f54`，含 `set +e` + `--no-run` + 注解修复）。
+
+- **第 6 跑结果（主线回填）**：Preflight 通过；**`cargo test --workspace --no-run` 通过**（Linux 编译/链接 OK）；`cargo test` 失败 **exit 101**；**注解生效**：
+  - `find_tool_tests::{d53_search_dirs_order..., d53_exe_relative_dir...}` FAILED（`main.rs:2415/2445`：硬编码 `C:\` 路径在 Unix `parent()` 语义不同）；
+  - token 显示失败二进制含 **`-p manc --test audit`、`-p lanc --test const_eval_float_cast`、`-p lanc --test checks`**（具体失败名/消息待下一跑注解）。
+- **`8a7c77e5` 已修**：`crates/lanc/src/main.rs` 2 个 d53 测试改平台无关（`llvm-private`/`man-home`/`pkg.join("bin")`/`man.join("bin")`）；本机 `cargo test -p lanc --bin lanc find_tool_tests` → 5 passed；CI 注解升级（summary：exit+failed_tests 数+失败二进制；FAILNAMES 全部失败名；`panicked at`+断言消息 7 对；≤9 条）→ 下一跑可定位 `checks`/`const_eval_float_cast` 失败名与消息。`crates` 语义/Windows 测试数 1749 未变。
+- **仍未绿**：`linux-full` 观察期；`manc/audit`、`lanc/const_eval_float_cast`、`lanc/checks` 仍失败/待定位（未修或未验证）；**第 7 跑待回填**；**skip/覆盖审计仍未做**（无新 run 日志/artifact；无 gh/token）；IR-15 仍 OPEN（直到 Linux full 绿 + skip 审计 + 观察期退出）；不计 GAP-25/L-01/1.0。
+- **WSL 复现**：Lead 决定暂不重装/换镜像折腾 WSL Rust（两路并发 + static 慢；无 toolchain；partials ~54MB）；`--no-run` 等工具链就绪后由 Lead 通知；当前最快日志来源 = 主线新 CI run（已定位首因）。

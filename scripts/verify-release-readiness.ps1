@@ -250,6 +250,11 @@ try {
     $d61WinUpgrade = [bool]($winInstallSmoke -and $winInstallSmoke -match '(?i)upgrade')
     $d61LinUpgrade = [bool]($linInstallSmoke -and $linInstallSmoke -match '(?i)upgrade')
     $anyRollback = [bool]($innoRollback -or ($winInstallSmoke -and $winInstallSmoke -match '(?i)rollback|downgrade') -or ($linInstallSmoke -and $linInstallSmoke -match '(?i)rollback|downgrade'))
+    # F-02 两片：D61/inno 升级回滚 smoke（本机夹具；仍非 clean VM/GHA 实跑）
+    $d61UpgradeSmoke = Read-Text 'dist\windows\install-upgrade-smoke.ps1'
+    $innoUpgradeSmoke = Read-Text 'dist\windows\inno-upgrade-smoke.ps1'
+    $anyRollbackNew = [bool](($d61UpgradeSmoke -and $d61UpgradeSmoke -match '(?i)rollback|downgrade') -or ($innoUpgradeSmoke -and $innoUpgradeSmoke -match '(?i)rollback|downgrade'))
+    if ($anyRollbackNew) { $anyRollback = $true }
     $anyOffline = [bool](($innoSmoke -and $innoSmoke -match '(?i)offline') -or ($winInstallSmoke -and $winInstallSmoke -match '(?i)offline') -or ($linInstallSmoke -and $linInstallSmoke -match '(?i)offline'))
     $innoScript = Read-Text 'dist\windows\inno.iss'
     $innoLowest = [bool]($innoScript -and $innoScript -match 'PrivilegesRequired=lowest')
@@ -362,13 +367,26 @@ try {
             try { $zipInfos += (Inspect-Zip $f.FullName) } catch { $zipInfos += [ordered]@{ file = $f.Name; error = $_.Exception.Message } }
         }
     }
+    # F-03 候选资产：从 release-candidate-assets 文档读取候选 commit C（首选），无则退回 HEAD
+    $candDoc = Read-Text 'docs\l7\release-candidate-assets-2026-12-22.md'
+    $candCommit = ''
+    if ($candDoc -and $candDoc -match '候选 commit C\s*=\s*`?([0-9a-f]{7,40})') { $candCommit = Short8 $Matches[1] }
+    $artExpectedCommit = if ($candCommit) { $candCommit } else { $headShort }
     $zipStale = @()
     foreach ($zi in $zipInfos) {
         $mc = Short8 ([string](Prop $zi 'manifest_commit' ''))
-        if ($mc -and $headShort -and $mc -ne $headShort) { $zipStale += "$($zi.file) manifest.commit=$mc != HEAD $headShort" }
+        if ($mc -and $artExpectedCommit -and $mc -ne $artExpectedCommit) { $zipStale += "$($zi.file) manifest.commit=$mc != expected $artExpectedCommit（候选 C/HEAD）" }
     }
     $artSumsConsistent = ($sumsMismatch.Count -eq 0 -and $sumsMissing.Count -eq 0 -and $unlistedLocal.Count -eq 0)
     $artStale = ($zipStale.Count -gt 0)
+    $linuxAssetsLocal = (@($artFiles | Where-Object { $_.Name -match '\.deb$|\.rpm$|linux-x86_64-full\.tar\.gz$' }).Count -ge 3)
+    $devLatestPortableOld = [bool]($candDoc -and $candDoc -match 'dev-latest 仍非候选状态|dev-latest 的 portable 仍是|portable 仍是[^\r\n]*12-12')
+    $rel02Gaps = @()
+    if (-not $artSumsConsistent) { $rel02Gaps += '本地 dist/out 与 SHA256SUMS 不一致：' + (($sumsMismatch + $sumsMissing + $unlistedLocal) -join '；') }
+    if ($artStale) { $rel02Gaps += 'zip manifest.commit 与预期不符：' + ($zipStale -join '; ') }
+    if (-not $linuxAssetsLocal) { $rel02Gaps += 'Linux 资产（tar/deb/rpm）未本地化/未并入本地全量 Strict（F-03 余项；CI run 502@C，digest 已核；本地未下载）' }
+    if ($devLatestPortableOld) { $rel02Gaps += 'dev-latest portable 仍为旧 12-12 资产；release-provenance 未挂接上传（F-03/F-05 余项；需 CI 改动 Lead/verify）' }
+    if ($rel02Gaps.Count -eq 0) { $rel02Gaps += '无缺口（仍不等于 clean-VM/安装通过；F-04 未验）' }
 
     # ---------------- environment blockers (read-only detection) ----------------
     function Cmd-Exists([string]$name) { return [bool](Get-Command $name -ErrorAction SilentlyContinue) }
@@ -811,12 +829,12 @@ try {
     Add-Check 'REL-01' 'release' '发布物许可证/SBOM 元数据一致（D92 MITNC-1.0 vs 打包/SBOM）' $(if ($licenseMismatch) { 'DEFECT' } else { 'EVIDENCE_PRESENT' }) @(
         'LICENSE', 'dist/sbom.ps1', 'dist/linux/make-rpm.py', 'dist/stage/LICENSE', 'dist/stage/sbom.spdx.json'
     ) ([ordered]@{ repo_license_spdx = $repoSpdx; sbom_ps1_mit = $sbomSrcMit; rpm_py_mit = $rpmMit; stage_license_old_mit = $stageLicenseOld; stage_sbom_license = $stageSbomLic; mismatch_reasons = $licenseReasons }) @(
-        '可复核缺陷：' + ($licenseReasons -join '；'),
-        '影响：新构建的 full zip 会复制新 LICENSE（MITNC）但 SBOM 仍声明 MIT；rpm 元数据 License: MIT；旧 dist/stage 仍含 MIT；与 D92/COMMON-01 不一致',
-        '修复范围 dist/** 不属本线写入范围 → 已写入 docs/l9.5/parallel-verify-requests-2026-12-22.md'
-    ) '请求修复 AI/Lead 更新 dist/sbom.ps1、dist/linux/make-rpm.py、dist/stage 与文档，并重生成产物/SBOM；加一致性断言防回归'
+        $(if ($licenseMismatch) { '可复核缺陷：' + ($licenseReasons -join '；') } else { '许可/SBOM 元数据一致（F-01 0ad68c9d；候选 C 重建资产；mismatch_reasons 为空）' }),
+        $(if ($licenseMismatch) { '影响：新构建 full zip 的 LICENSE 与 SBOM/rpm 元数据不一致；与 D92/COMMON-01 不一致' } else { '仍不等于发布/clean-VM 通过（F-04 未验）；候选资产完整性见 REL-02' }),
+        'dist/** 属发布/修复线；本线不改，只审计'
+    ) '保持许可/SBOM 一致性断言（install-verify-artifacts -Strict）；候选 C 重建后 F-01 关闭仍由 Lead/independent 复评'
 
-    Add-Check 'REL-02' 'release' '本地产物集（dist/out）与 SHA256SUMS 完整性/新鲜度' $(if ($artSumsConsistent -and -not $artStale) { 'EVIDENCE_PRESENT' } else { 'DEFECT' }) @(
+    Add-Check 'REL-02' 'release' '本地产物集（dist/out）与 SHA256SUMS 完整性/新鲜度（候选 C；F-03 余项）' $(if (-not ($artSumsConsistent -and -not $artStale)) { 'DEFECT' } elseif ($linuxAssetsLocal -and -not $devLatestPortableOld) { 'EVIDENCE_PRESENT' } else { 'PARTIAL' }) @(
         'dist/out', 'dist/out/SHA256SUMS'
     ) ([ordered]@{
             artifacts_dir           = 'dist/out'
@@ -830,11 +848,14 @@ try {
             zip_stale_vs_head       = $zipStale
             forbidden_entries_total = @($zipInfos | ForEach-Object { @(Prop $_ 'forbidden_entries' @()).Count } | Measure-Object -Sum).Sum
             local_artifacts_stale   = $artStale
-            note                    = 'dist/out 为历史本地产物（2026-12-12/13）；本地 SHA256SUMS 是 release 资产摘要（2026-12-19）→ 两者不是同一发布集'
+            candidate_commit        = $candCommit
+            expected_commit         = $artExpectedCommit
+            linux_assets_local      = $linuxAssetsLocal
+            dev_latest_portable_old = $devLatestPortableOld
+            note                    = 'F-03 候选 C=0c7224aa：本地 dist/out 重建 Windows 候选集（full/portable/Inno+SHA256SUMS）Strict OK；Linux 资产未本地化（dev-latest run 502@C；未下载）；dev-latest portable 仍旧 12-12 + provenance 未上传（F-03/F-05 余项）'
         }) @(
-            '本地 dist/out 与本地 SHA256SUMS 不一致：full/portable hash 不匹配、Inno 未列、zip manifest commit 旧（' + ($zipStale -join '; ') + '）',
-            '干净 VM/安装验收必须使用 CI dev-latest 上"同一 commit"的资产（记录 run id + digest），不能用本机旧 dist/out'
-        ) '候选发布前用 dist/package.ps1 -Full 在候选 commit 重建 full 产物并生成匹配的 SHA256SUMS；clean-VM playbook 要求记录来源 commit/run/digest'
+            $rel02Gaps
+        ) 'F-03 余项：Linux 3 资产本地化+全量 Strict；dev-latest portable/传播+provenance 挂接（CI，Lead/verify）；F-04 clean VM/安装/升级/回滚/离线另按 playbook；未跑不写通过'
 
     Add-Check 'REL-03' 'release' 'CI 覆盖：Windows 全量 oracle / Linux 全量 / 干净环境 / Fedora / 回滚 / arm64 / nightly' 'PARTIAL' @(
         '.github/workflows/ci.yml', 'docs/l9.5/ci-runs-2026-12-16.md', 'docs/l9.5/linux-host-audit.json'
