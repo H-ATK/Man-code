@@ -398,12 +398,15 @@ jobs:
           # 第 2/3/4 跑只看到 exit 101 的根因：GitHub `shell: bash` 默认带 -e → cargo 一失败脚本立即退出，
           # 后续 tail/注解代码从未执行；已 `set +e`。GitHub 单 step 注解有上限 → 只发 ≤9 条：exit + 5 失败行 + 3 尾行。
           if [ "$code" -ne 0 ]; then
-            echo "::error::cargo test --workspace exit=$code (see artifact linux-full-logs / log tail)"
-            grep -E '^error(\[|:)|error\[E[0-9]+\]|panicked at|^test .* FAILED|^failures:|^ *--> ' linux-full-test.log | head -n 5 | while IFS= read -r line; do
-              echo "::error::${line:0:240}"
-            done || true
-            tail -n 3 linux-full-test.log | while IFS= read -r line; do
-              [ -n "$line" ] && echo "::error::TAIL: ${line:0:220}"
+            # 第 6 跑（51041842451）起注解生效，但要拿到「失败测试名 + 断言消息」：单 step 注解上限 ~9 条。
+            # 布局：summary(1) + FAILNAMES(1) + panicked 对（≤7）= 9。
+            nfail=$(grep -c '^test .* FAILED' linux-full-test.log || true)
+            bins=$(grep -E '^error: test failed, to rerun pass' linux-full-test.log | sed 's/^error: test failed, to rerun pass //' | tr '\n' ';' | cut -c1-400)
+            echo "::error::cargo test exit=$code; failed_tests=$nfail; binaries=$bins"
+            names=$(grep -E '^test .* FAILED' linux-full-test.log | sed 's/^test //; s/ \.\.\. FAILED//' | tr '\n' ',' | cut -c1-900)
+            [ -n "$names" ] && echo "::error::FAILNAMES: $names"
+            grep -A 1 'panicked at' linux-full-test.log | grep -v '^--$' | paste - - 2>/dev/null | head -n 7 | while IFS= read -r line; do
+              echo "::error::PANIC: ${line:0:420}"
             done || true
           fi
           exit $code

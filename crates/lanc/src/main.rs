@@ -2407,21 +2407,19 @@ mod find_tool_tests {
 
     #[test]
     fn d53_search_dirs_order_is_man_llvm_then_man_home_then_exe() {
-        let dirs = tool_search_dirs(
-            Some(PathBuf::from("C:\\llvm-private")),
-            Some(PathBuf::from("C:\\man-home")),
-            Some(PathBuf::from("C:\\pkg\\bin")),
-        );
+        // Linux full（B4-R6）：旧测试硬编码 `C:\\...` 路径——在 Unix 上 `"C:\\pkg\\bin".parent()` 无分隔符
+        // → 父目录为空，与期望不符（2 测试只在 Linux 失败）。改用平台无关的相对根（`PathBuf::from("pkg").join("bin")`），
+        // Windows/Linux 都按同一 join/parent 语义验证顺序与布局。
+        let llvm = PathBuf::from("llvm-private");
+        let home = PathBuf::from("man-home");
+        let exe = PathBuf::from("pkg").join("bin");
+        let dirs = tool_search_dirs(Some(llvm.clone()), Some(home.clone()), Some(exe));
         assert_eq!(
             dirs,
             vec![
-                PathBuf::from("C:\\llvm-private").join("bin"),
-                PathBuf::from("C:\\man-home")
-                    .join("lib")
-                    .join("man")
-                    .join("llvm")
-                    .join("bin"),
-                PathBuf::from("C:\\pkg")
+                llvm.join("bin"),
+                home.join("lib").join("man").join("llvm").join("bin"),
+                PathBuf::from("pkg")
                     .join("lib")
                     .join("man")
                     .join("llvm")
@@ -2441,10 +2439,15 @@ mod find_tool_tests {
 
     #[test]
     fn d53_exe_relative_dir_is_used_for_portable_zip() {
-        let dirs = tool_search_dirs(None, None, Some(PathBuf::from("C:\\man\\bin")));
+        // 平台无关（同 test1；Unix 上 `C:\\man\\bin` 的 parent() 为空）。
+        let dirs = tool_search_dirs(None, None, Some(PathBuf::from("man").join("bin")));
         assert_eq!(
             dirs,
-            vec![PathBuf::from("C:\\man").join("lib/man/llvm/bin")]
+            vec![PathBuf::from("man")
+                .join("lib")
+                .join("man")
+                .join("llvm")
+                .join("bin")]
         );
     }
 
