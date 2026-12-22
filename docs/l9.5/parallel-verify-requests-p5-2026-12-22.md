@@ -153,6 +153,28 @@
 - **F-02 余项**：rpm 只读核对可尝试 WSL 装 rpm 后 `rpm --root`（否则 blocked/留明早）；硬断电/磁盘不足/离线/clean VM 如实；不改 dist/夹具。
 - **未做/待**：clean Linux VM 实跑；Windows ISO/交互 VM；真机/物理 ENV_BLOCKED；主线 EV 项重生成/树等价决定；H2/H3 夜间；F-01/F-03/F-04 关闭归 independent/Lead；不写通过。
 
+## 19. C+1 复审 runbook 与 post-C release 实验（verify-release 就绪；2026-12-22 夜/明早）
+
+> 来源：Lead 决策（23:5x）：C+1 = C(`b1d569b8`) + cherry-pick repair 481（fix `95052050` + docs `47ae162e`）+ manifest/EV/counts 对齐 commit；**不含 B5-R1–R4**；C+1 需重新 release/9 项一致集/审计/归档；C+1 counts **实测于 C+1**（不抄 1749 或 B5 1751/1752）；C+1 载体（纯分支/`workflow_dispatch`）与 manifest/EV/counts owner 明早定。post-C release **`51097922868`**（head `47ae162e` = B5-R4+repair 481）**仅作 post-C 实验**，不记入 C/C+1。
+> C 固定/归档不变（`Man大文件\candidate-C-b1d569b8`）；不回填 C+1 到 C；F-01/F-03/IR-22/F-04 保持 OPEN；不改 CI/核心/归档；不写通过。
+
+### 19.1 verify 已就绪工具（V-481-2）
+- `scripts/install-verify-artifacts.ps1` 新增 **`-AuditLinuxInternals`**（+ `-LinuxAuditJson <path>`）：artifacts 模式下调用 `dist/linux/audit-packages.py`，只读审计 **tar/deb/rpm 内部 `sbom.spdx.json`/`LICENSE`/`manifest`/`SHA256SUMS-linux`/expect-commit**，结果写入 `linux_internals`（含 `findings`/`limits`/`packages`/`verdict`/exit），有 findings → 记 `linux-internals-findings`（`-Strict` → exit 2）；C 树无 `audit-packages.py` 时记 `linux-internals-audit-unavailable`（C 的 Linux 无 SBOM 已由 verify-f03/verify-sbom 记录为限制）。
+- 已做回归：C 归档无开关 → `-Strict` OK（与既有审计一致）；C 归档 + `-AuditLinuxInternals` → 检出 tar/deb 无 SBOM 10 项 findings + rpm limitation（预期；证明集成可用；C 仍按旧证据，不入 C+1）；**默认关闭，不改变既有行为**。
+- WSL：已尝试装 `rpm`+`cpio`（供 `rpm -qpl`/`%{LICENSE}`/`rpm2cpio`/`audit-packages.py --rpm` 本地核对）；若 WSL 安装/网络失败 → rpm 内部证据用 CI step 12/`rpm --root`/`rpm -qpl`（GHA）记录 limitation。
+
+### 19.2 C+1 复审步骤（V-481-1/2/3；C+1 一致集出后）
+1. **来源/绑定**：C+1 commit/full、release run id、dev-latest 9 项（或 C+1 归档）→ 下载/归档 `Man大文件\candidate-cplus1-<sha>`；**先核对归档 hash = 9 项**；不重下大资产（若 dev-latest 被后续覆盖，记录；C+1 固定）。
+2. **Strict 审计**：`install-verify-artifacts -ArtifactsDir <C+1 archive> -ExpectCommit <C+1> -Strict -AuditLinuxInternals -Json docs\l9.5\verify-f03-candidate-cplus1-audit-...json`（Windows 可读 tar/deb/rpm 外部 + provenance；rpm payload 本地 limitation）。
+3. **内部审计**：`python dist/linux/audit-packages.py --tar <tar> --deb <deb> --rpm <rpm> --sums SHA256SUMS-linux --expect-commit <C+1> --json <audit.json>`（tar/deb 本地；rpm 若 WSL rpm+cpio 可用则本地，否则 limitation + CI step 12/`rpm -qpl`/`%{LICENSE}`）；核对：tar 根 `sbom.spdx.json`、deb 两路径 sbom/LICENSE、rpm `%{LICENSE}`/`rpm -qpl` 两路径 sbom/LICENSE、manifest 列 sbom、`LicenseRef-MITNC-1.0`、commit/llvm/bytes/sha、sums 3 行、provenance。
+4. **F-01/IR-22/EV**：EV-SBOM-LICENSE 更新到 C+1（C=old limitation；C+1=Linux SBOM 落位）；EV/readiness/manifest 对齐 C+1（**counts 实测于 C+1**；manifest.commit=C+1；EV 重生成或逐项 attestation；H3-overnight 仍 OPEN）；F-01/F-03/F-04 仍不自行关（交 independent/Lead）。
+5. **文档**：`verify-f03-candidate-cplus1-*`、`verify-sbom-license-audit-<C+1>-*`、EV p13+、readiness p19+、P5 §20、事实索引 §5.17；**C 与 C+1 分开**（C 的 Linux tar/deb 仍无 SBOM）；不写通过。
+
+### 19.3 post-C release `51097922868`（head 47ae162e）只读实验审阅（不是 C/C+1）
+- 内容：post-C（B5-R4 `5c7dcd92` + repair 481 `95052050/47ae162e`）真实 GHA 构建；Linux full/rpm 真实构建；tar/deb/rpm 内部 SBOM/LICENSE；`rpm -qpl`/`%{LICENSE}`；provenance；Strict。
+- 规则：**只读；不记入 C/C+1**；成功 → 作为 repair 481 真实构建证据（C+1 可 cherry-pick 已由 repair 实测 + 该 run 佐证）；失败 → 写清（不掩盖）；不改 CI/核心/归档；不写通过。
+- 产出：`docs/l9.5/verify-postc-release-51097922868-2026-12-22.*`（+ 下载归档 `Man大文件\postc-release-51097922868` 不入库）；若 dev-latest 被覆盖/移动 → 记录；不等同 C+1。
+
 ## 4. 未完成 / 停点 / 边界
 
 - **未完成**：本地 WSL（未装）；本地 glibc VM/Fedora（镜像未下载）；Windows 本地 VM（ISO/许可）；Linux full 完整日志/skip 审计（无 gh/token，WSL 未就绪）；F-03 重建后 clean VM/升级/回滚/离线；F-04 回填；F-05 release.yml 挂接；F-02 余项；独立评审结论（不归本线）。

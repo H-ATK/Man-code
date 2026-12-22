@@ -26,9 +26,18 @@
   },
   "assets": {
     "C_archive": "Man大文件/candidate-C-b1d569b8 (9 items; same hashes as C)",
-    "tar": {"bytes": 174031668, "sha256": "802addbf63ab2b546c37c0415c432bb6ec214d0d6aa12503aa0e1e46812ce6f5"},
-    "deb": {"bytes": 172845354, "sha256": "9eeb81ae32eb8f2641f6eb06295a4a5c1c74faf9ffcc8a2608847b8ca415e970"},
-    "rpm": {"bytes": 129310021, "sha256": "e4415cf149784aad61b1d51985406ee539e66cdd518a21d5dfed0c0044395570"},
+    "tar": {
+      "bytes": 174031668,
+      "sha256": "802addbf63ab2b546c37c0415c432bb6ec214d0d6aa12503aa0e1e46812ce6f5"
+    },
+    "deb": {
+      "bytes": 172845354,
+      "sha256": "9eeb81ae32eb8f2641f6eb06295a4a5c1c74faf9ffcc8a2608847b8ca415e970"
+    },
+    "rpm": {
+      "bytes": 129310021,
+      "sha256": "e4415cf149784aad61b1d51985406ee539e66cdd518a21d5dfed0c0044395570"
+    },
     "fixtures": {
       "B_0.1.1": "C tar payload + manifest/mans.toml version 0.1.1 (installer/binary still C); NOT a candidate asset; used for upgrade/rollback smoke",
       "B_broken": "B minus bin/lanc (failure injection for auto-rollback)"
@@ -45,7 +54,10 @@
     "started_utc": "2026-12-22T15:19:21Z",
     "host": "man-c-vm; kernel 6.8.0-155-generic",
     "network": "NET ifaces: lo; ISOLATION: -nic none",
-    "summary": {"pass": 41, "fail": 12},
+    "summary": {
+      "pass": 41,
+      "fail": 12
+    },
     "pass_41": [
       "A tar (C): install exit 0; lanc --version commit C + LLVM 23.1.7; doctor 0 errors 0 warnings; lanc new hello exit 0",
       "B fixtures: A->B(0.1.1) --force exit 0 / manifest 0.1.1; B->A rollback exit 0 / manifest 0.1.0; broken-B --force fails rc=1 then auto-rollback: A runnable, manifest=0.1.0, user file kept",
@@ -90,5 +102,75 @@
     "rpm payload direct run / rpm2cpio extraction not done locally; rpm --root + CI step 12 indirect evidence",
     "GHA clean runner != persistent clean VM; WSL not clean OS; -nic none = VM-only offline",
     "no CI/core/dist/fixture/archive edits; no pass claims; F-01/F-03/F-04 OPEN; C fixed b1d569b8; B5 not in C; C+1 by Lead"
-  ]
+  ],
+  "fail_attribution": {
+    "product_or_asset_defects": 0,
+    "environment_qemu_cpu": [
+      {
+        "fail": "lanc run hello exit 1 (linker command failed)",
+        "cause": "TCG: bundled ld.lld --version segfault rc=139 (smp1/2, max/Haswell); WHPX: bundled llvm-as SIGILL rc=132 (guest lacks avx/fma)",
+        "attribution": "environment/hypervisor CPU emulation; NOT product defect",
+        "counter_evidence": "C GHA run 51068716346 linux-full package doctor 0/0 + hello; deb clean-env hello; WSL repair 475 hello pass"
+      }
+    ],
+    "tooling": [
+      {
+        "fail": "rpm2cpio exit0",
+        "cause": "Ubuntu 24.04 rpm 4.18 rpm2cpio: files over 4GB not supported by cpio, use rpm2archive instead (exit 1)",
+        "attribution": "tooling limitation; rpm --root install/query/erase PASS; rpm -qpl lists payload; CI step 12 rpm payload extract + clean-env doctor/hello pass"
+      },
+      {
+        "fail": "cpio extract rpm payload",
+        "cause": "rpm.cpio empty from rpm2cpio failure",
+        "attribution": "tooling cascade"
+      },
+      {
+        "fail": "rpm payload lanc --version",
+        "cause": "payload not extracted",
+        "attribution": "tooling cascade"
+      },
+      {
+        "fail": "rpm payload commit C",
+        "cause": "payload not extracted",
+        "attribution": "tooling cascade"
+      },
+      {
+        "fail": "rpm payload LLVM 23.1.7",
+        "cause": "payload not extracted",
+        "attribution": "tooling cascade"
+      },
+      {
+        "fail": "rpm payload doctor exit0",
+        "cause": "payload not extracted",
+        "attribution": "tooling cascade"
+      },
+      {
+        "fail": "rpm payload doctor 0/0",
+        "cause": "payload not extracted",
+        "attribution": "tooling cascade"
+      },
+      {
+        "fail": "rpm payload LICENSE present",
+        "cause": "payload not extracted; rpm -qpl already lists /usr/lib/man-lang/LICENSE",
+        "attribution": "tooling cascade"
+      },
+      {
+        "fail": "rpm payload LICENSE MITNC-1.0",
+        "cause": "payload not extracted",
+        "attribution": "tooling cascade"
+      },
+      {
+        "fail": "rpm manifest commit=C",
+        "cause": "payload not extracted",
+        "attribution": "tooling cascade"
+      },
+      {
+        "fail": "rpm manifest llvm 23.1.7",
+        "cause": "payload not extracted",
+        "attribution": "tooling cascade"
+      }
+    ],
+    "total_fail": 12,
+    "lead_decision": "accepted; F-04 OPEN; no product defect; Windows interactive/ISO, Fedora/RHEL, arm64, physical, clean-VM hello, rpm payload direct run remain environment/morning"
+  }
 }

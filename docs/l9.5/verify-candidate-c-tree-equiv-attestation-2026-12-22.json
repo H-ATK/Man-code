@@ -332,5 +332,15 @@
     "git diff --name-only 34ce4f98..b1d569b8 -- crates Cargo.toml Cargo.lock targets dist/linux scripts .github",
     "git show b1d569b8:status/manifest.json",
     "git show 34ce4f98:docs/l9.5/evidence-counts.json"
-  ]
+  ],
+  "lead_decision_2": {
+    "tree_equiv": "accepted per-item: CONFORMANCE/REALBENCH-DEBUG/REALBENCH-RELEASE/ELF-REPRO apply to C code tree; pending independent re-review; not generalized",
+    "ev_counts": "C fixed = 1749 passed / 0 failed / 6 ignored / 146 rows (old snapshot 34ce4f98/f2cc0638); old-snapshot attestation (NOT tree-equiv); post-C counts (bed8fdb6/HEAD) MUST NOT be recorded as C (IR-23)",
+    "ev_manifest": "NOT COVERED -> OPEN; C tree manifest.commit=34ce4f98/tests=1749 inconsistent with C; REL-06/GL11D-06 still DEFECT; C+1 scope adds manifest/EV/counts alignment (C+1 counts measured at C+1)",
+    "h2": "new batch h2-nightly-2026-12-22.json in C tree OK (not tree-equiv)",
+    "h3_overnight": "missing stays OPEN/time",
+    "ev_sbom_license": "C = OK-with-limitation (Windows SBOM MITNC; Linux tar/deb LICENSE MITNC, no SBOM; rpm/Inno internals unread); C+1 via repair 481 + Lead",
+    "postc_release": "run 51097922868 (head 47ae162e = B5-R4 + repair 481) is post-C experiment only; NOT C and NOT C+1",
+    "f_status": "F-01/F-03/F-04 OPEN; C fixed b1d569b8/archive unchanged; post-C not in C; no pass claims"
+  }
 }

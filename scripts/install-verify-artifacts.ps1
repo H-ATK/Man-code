@@ -32,7 +32,11 @@ param(
     [string]$Json = '',
     [switch]$SkipFileHashes,
     [switch]$Strict,
-    [switch]$NoWrite
+    [switch]$NoWrite,
+    # C+1（repair 481）起：调用 dist/linux/audit-packages.py 只读审计 Linux tar/deb/rpm 内部 SBOM/LICENSE/manifest/sums
+    # （V-481-2；C 树无 audit-packages.py；C 仍按 verify-f03 记录 Linux 无 SBOM 限制；rpm 在无 rpm2cpio 的宿主上记 limitation）
+    [switch]$AuditLinuxInternals,
+    [string]$LinuxAuditJson = ''
 )
 
 $ErrorActionPreference = 'Stop'
@@ -311,6 +315,49 @@ try {
         $unlisted = @($files | Where-Object { $_.Name -notmatch '^SHA256SUMS(-linux)?$' -and -not $allListed.ContainsKey($_.Name) } | ForEach-Object { $_.Name })
         if ($unlisted.Count -gt 0) { $notes += "未列入任何 SHA256SUMS 的本地文件：$($unlisted -join ', ')" }
         $doc.artifacts = [ordered]@{ dir = $artDirAbs; files = $artItems; sums = $sumsResults; all_sums_ok = $allSumsOk; unlisted_local = $unlisted }
+    }
+
+    if ($AuditLinuxInternals -and $mode -eq 'artifacts') {
+        $ap = Join-Path $root 'dist\linux\audit-packages.py'
+        if (-not (Test-Path -LiteralPath $ap)) {
+            Add-Finding 'linux-internals-audit-unavailable' '未找到 dist/linux/audit-packages.py（C 树无此脚本；C+1 起可用；C 的 Linux tar/deb 无 SBOM 已由 verify-f03/verify-sbom-license 记录为限制）'
+        } else {
+            $tarF = @($files | Where-Object { $_.Name -match 'linux.*full.*\.tar\.gz$' } | Select-Object -First 1)
+            $debF = @($files | Where-Object { $_.Name -match '\.deb$' } | Select-Object -First 1)
+            $rpmF = @($files | Where-Object { $_.Name -match '\.rpm$' } | Select-Object -First 1)
+            $sumsL = Join-Path $artDirAbs 'SHA256SUMS-linux'
+            $outJson = if ($LinuxAuditJson) { if ([System.IO.Path]::IsPathRooted($LinuxAuditJson)) { $LinuxAuditJson } else { Join-Path $root $LinuxAuditJson } } else { Join-Path $env:TEMP ("verify-linux-internals-$expect-$(Get-Date -Format 'HHmmss').json") }
+            $aargs = @($ap)
+            if ($tarF.Count -gt 0) { $aargs += @('--tar', $tarF[0].FullName) }
+            if ($debF.Count -gt 0) { $aargs += @('--deb', $debF[0].FullName) }
+            if ($rpmF.Count -gt 0) { $aargs += @('--rpm', $rpmF[0].FullName) }
+            if (Test-Path -LiteralPath $sumsL) { $aargs += @('--sums', $sumsL) }
+            $aargs += @('--expect-commit', $expect, '--json', $outJson)
+            $pyOut = @(); $pyCode = -1
+            try { $pyOut = @(& python @aargs 2>&1 | ForEach-Object { "$_" }); $pyCode = $LASTEXITCODE } catch { $pyOut = @("$($_.Exception.Message)"); $pyCode = -1 }
+            $aj = $null
+            if (Test-Path -LiteralPath $outJson) { $aj = Read-JsonAny $outJson }
+            $lfind = @(); $llim = @(); $lpks = @(); $lverdict = ''; $lexpect = ''
+            if ($aj) {
+                $lfind = @(Prop $aj 'findings' @()); $llim = @(Prop $aj 'limits' @()); $lpks = @(Prop $aj 'packages' @())
+                $lverdict = [string](Prop $aj 'verdict' ''); $lexpect = [string](Prop $aj 'expect_commit' '')
+            }
+            $relJson = if ([System.IO.Path]::IsPathRooted($outJson) -and $outJson.StartsWith($root, [System.StringComparison]::OrdinalIgnoreCase)) { ($outJson.Substring($root.Length).TrimStart('\') -replace '\\', '/') } else { $outJson }
+            $doc.linux_internals = [ordered]@{
+                script = 'dist/linux/audit-packages.py'
+                exit_code = $pyCode
+                json = $relJson
+                verdict = $lverdict
+                expect_commit = $lexpect
+                findings = $lfind
+                limits = $llim
+                packages = $lpks
+                stdout_tail = @($pyOut | Select-Object -Last 12)
+            }
+            if ($null -eq $aj) { Add-Finding 'linux-internals-audit-error' "audit-packages.py 未产生可读 JSON（exit=$pyCode）" }
+            elseif ($pyCode -ne 0 -or $lfind.Count -gt 0) { Add-Finding 'linux-internals-findings' "audit-packages.py exit=$pyCode；findings=$($lfind.Count)（tar/deb/rpm 内部 SBOM/LICENSE/manifest/sums；详见 linux_internals）" }
+            foreach ($lim in $llim) { $notes += "linux internals limitation: $lim" }
+        }
     }
 
     $doc.findings = $findings

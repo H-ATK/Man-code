@@ -49,6 +49,16 @@ git show b1d569b8:status/manifest.json   # commit=34ce4f98/tests=1749
 git show 34ce4f98:docs/l9.5/evidence-counts.json   # 1753/6/1747/1749（C 口径）
 ```
 
+## 6. Lead 决策（23:5x，记录；attestation 待 independent 复核）
+
+- **接受逐项 tree-equiv**：EV-CONFORMANCE / EV-REALBENCH-DEBUG / EV-REALBENCH-RELEASE / EV-ELF-REPRO 适用 C 代码树（crates/Cargo.toml/Cargo.lock/dist-linux 相同）；**待 independent 复核**；非泛化。
+- **EV-COUNTS**：**C 口径固定 = 1749 passed / 0 failed / 6 ignored / 146 rows**（旧快照 34ce4f98/f2cc0638）；**保持旧快照 attestation（不做 tree-equiv）**；post-C counts（bed8fdb6/HEAD）**不得入 C**（IR-23）。
+- **EV-MANIFEST**：**不覆盖 → OPEN**（C 树 manifest.commit=34ce4f98/1749 与 C 不一致；REL-06/GL11D-06 仍 DEFECT）；C+1 范围加入 **manifest/EV/counts 对齐 C+1**（C+1 counts 实测于 C+1，不抄 1749 或 B5 1751/1752）。
+- **EV-H2-NIGHTLY**：新批（`h2-nightly-2026-12-22.json`，C 树内）OK；非 tree-equiv。
+- **EV-H3-OVERNIGHT**：missing 保持 OPEN/time。
+- **EV-SBOM-LICENSE**：C = OK-with-limitation（Windows SBOM MITNC；Linux tar/deb LICENSE MITNC、无 SBOM；rpm/Inno 内部未读）；C+1 由 repair 481 + Lead 决定后复审。
+- **F-01/F-03/F-04 保持 OPEN**；C 固定 `b1d569b8`/归档不变；post-C 不入 C；**post-C release `51097922868`（head 47ae162e = B5-R4+repair 481）仅作 post-C 实验审阅，不记入 C/C+1**。
+
 ## 5. 边界（不写通过）
 
 只读 Git attestation；未重生成/未改主线证据、manifest、CI、核心、dist、归档；未跑 cargo/构建/QEMU（VM 见 F-04 独立证据）；接受与否归 independent/Lead；**不**宣告 EV 全清、F-01/F-03/F-04/F-05 关闭、Gate-L/Linux full/1.0/发布通过；C 固定 b1d569b8；H3-overnight 保持 OPEN；C+1 待 Lead 决定与 repair task-20；post-C（B5）不混入 C。

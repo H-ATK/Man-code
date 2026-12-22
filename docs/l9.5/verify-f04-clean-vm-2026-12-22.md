@@ -52,6 +52,27 @@
 | Fedora/RHEL、Windows arm64、Linux arm64、物理机/真机、物理 air-gap | **未做/ENV_BLOCKED** | 不在本轮范围/无环境；真机仍 ENV_BLOCKED |
 | 缺陷报告 | **无已证实 C 缺陷** | 本轮 VM 失败均为 hypervisor/工具链限制（WHPX ISA、TCG lld、rpm2cpio/工具）；如后续证实真实缺陷 → 只读取证报 Lead（不自行改 dist/CI/核心；修复由 Lead 派 repair；C 固定，C+1 由 Lead 决定） |
 
+## 7. 12 FAIL 逐项归因（Lead 决策：产品/资产缺陷 0 项；环境/工具限制 12 项；C 不受影响）
+
+| # | FAIL 断言 | 归因 | 依据/备注 |
+|---|---|---|---|
+| 1 | `lanc run hello` exit 1（`clang: error: linker command failed`） | **环境（QEMU CPU 仿真）** | TCG：bundled `ld.lld --version` Segfault(139)（smp1/2、`-cpu max`/Haswell 均复现）；WHPX：bundled `llvm-as` SIGILL(132)（guest 仅 `bmi1 avx2 bmi2`，缺 `avx/fma`）；非 C 资产缺陷：C GHA run 51068716346 linux-full 包内 doctor 0/0+hello 通过、deb clean-env hello 通过；WSL 主机 CPU repair 475 hello 通过 |
+| 2 | `rpm2cpio exit0` FAIL(1) | **工具（Ubuntu 24.04 rpm 4.18 的 rpm2cpio）** | `rpm2cpio.err` = `files over 4GB not supported by cpio, use rpm2archive instead`；`rpm --root` 安装/查询/卸载正常；`rpm -qpl` 正常；CI step 12 有 rpm payload 提取+clean-env doctor/hello+`rpm --root`（GHA runner 通过） |
+| 3 | `cpio extract rpm payload` FAIL(2) | **工具（同上连带）** | `rpm.cpio` 为空（#2 连带）；非 rpm 包内容断言 |
+| 4 | `rpm payload lanc --version` FAIL(127) | **工具（同上连带）** | payload 未解包；CI step 12 + provenance digest 为间接证据 |
+| 5 | `rpm payload commit C` FAIL(1) | **工具（同上连带）** | 同上 |
+| 6 | `rpm payload LLVM 23.1.7` FAIL(1) | **工具（同上连带）** | 同上 |
+| 7 | `rpm payload doctor exit0` FAIL(127) | **工具（同上连带）** | 同上 |
+| 8 | `rpm payload doctor 0/0` FAIL(1) | **工具（同上连带）** | 同上 |
+| 9 | `rpm payload LICENSE present` FAIL(1) | **工具（同上连带）** | `rpm -qpl` 已列 `/usr/lib/man-lang/LICENSE`（C 归档 rpm 载荷）；C 无 SBOM 为已知限制；C+1 起补 SBOM |
+| 10 | `rpm payload LICENSE MITNC-1.0` FAIL(2) | **工具（同上连带）** | 同上 |
+| 11 | `rpm manifest commit=C` FAIL(1) | **工具（同上连带）** | 同上 |
+| 12 | `rpm manifest llvm 23.1.7` FAIL(1) | **工具（同上连带）** | 同上 |
+
+- **产品/资产缺陷：0 项**（本轮所有失败均可在环境/工具层复现并解释；C 的 GHA/CI/WSL 证据与 clean VM 的 tar/deb/`rpm --root`/doctor 结果一致）。
+- **F-04 保持 OPEN**；Lead 决策：接受本轮证据（不重跑）；Windows 交互/UAC/ISO、Fedora/RHEL/arm64/物理、clean VM hello、rpm payload 直接运行留环境/明早；管理员项搁置；不写通过。
+- **配置/脚本注**：`run-offline.sh` 由 root 串口触发（自动 systemd 服务串口捕获异常未作证据）；资产/镜像/overlay 不入库；B/B-broken 为标注夹具（非候选资产）。
+
 ## 6. 边界
 
 VM ≠ 真机/物理；QEMU TCG/WHPX 均非物理 CPU；GHA runner ≠ 持久 clean VM；WSL 非 clean OS；`-nic none` 仅 VM 离线；未使用管理员/UAC/提权；未改 CI/核心/dist/夹具/归档；C 固定 `b1d569b8`；B5 不入 C；F-01/F-03/F-04 保持 OPEN；不写通过；不宣告 Gate-L/Linux full/1.0/发布通过；C+1 待 Lead 决定（repair 481 Linux SBOM，post-C）。
