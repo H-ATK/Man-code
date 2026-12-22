@@ -3,10 +3,8 @@
 > ⏸ **2026-12-22 14:00 起暂停（用户）**：当前在途修复小步完成+提交后停；不再开新 F/新任务；门中仍只读；晚上由用户恢复。F-01 若已开做，做完当前可提交小步即停；未开做则等晚上恢复。
 
 > 2026-12-22 Lead 整理：只保留修复 AI 范围/当前待修；旧 GL-11 列表、历史 Lead 留言、已重复规则已删（见 AGENTS/三环/19 与 git 历史）。
-> 当前：主线 **B4-R3 进行中**（B4 新批 R1–R40；B4-R1 lower 临时复用、B4-R2 resolve 快路径完成 2026-12-22，测试 1749；新台账 `docs/l9.5/mainline-40-rounds-2026-12-22-b4.md`）；修复 AI **已放行开工（F-01 优先；门中只读、门后开工；只修不推新特性）**；F-01..F-04 已放行（F-01 优先；B4-R2 已提交、锁空闲；若 B4-R3 开 gate 则只读）；并行验证/手册/契约工作（非主线）见 `规划清单/Man并行AI分工与协作.md`。
+> 当前：主线 **B4-R3 完成（2026-12-22；R-06 最小 CI 接入 + M-02 manifest 刷新）→ 暂停**（用户 14:00 暂停指令：不自动开 B4-R4；晚上等用户恢复；B4 新批 R1–R40，测试 1749；台账 `docs/l9.5/mainline-40-rounds-2026-12-22-b4.md`）；修复 AI **已放行开工（F-01 优先；门中只读、门后开工；只修不推新特性）**；F-01..F-04 已放行（F-01 优先；B4-R2 已提交、锁空闲；若 B4-R3 开 gate 则只读）；并行验证/手册/契约工作（非主线）见 `规划清单/Man并行AI分工与协作.md`。
 > 许可证：**MITNC-1.0（MIT + NO CLAUDE，SPDX `LicenseRef-MITNC-1.0`）**，见根目录 `LICENSE`；属 source-available，不是 OSI 开源/FSF 自由软件；排除 Anthropic。
-
-> **主线门中（B4-R3，2026-12-22 15:5x）**：主线正在全量门（B4-R3 R-06 最小 CI 接入：`scripts/check.ps1` 新增 `docs contracts + manual examples (GL-05/07)` Step + `ci.yml` Windows step（contract-all -CheckOnly / manual-verify / manual-tutorial-check，blocking）+ M-02 manifest 计数/D103 刷新；不新增核心代码/测试数不变 1749；**全量 `scripts\check.cmd` ~15–20min**）。**修复 AI 只读；并行 AI 只读、不跑 cargo/check.cmd、不抢全量门；门结束主线提交/释放锁后再恢复。**
 
 ## 规则（修复 AI）
 
