@@ -352,9 +352,39 @@ jobs:
           fi
           echo "preflight OK: $(clang --version | head -n1); $(qemu-system-x86_64 --version | head -n1)"
 
+      # 先把编译错误与运行期失败分开：`--no-run` 只编译全部测试二进制；失败时把 error/--> 行发成注解。
+      # 若此步失败 → Linux 专属编译/链接问题（如 #[cfg(unix)] 分支从未在 Windows 编译过）；通过后再跑测试。
+      - name: cargo test --workspace --no-run (compile check)
+        shell: bash
+        run: |
+          set +e
+          set -uo pipefail
+          cargo test --workspace --no-run > linux-full-build.log 2>&1
+          code=$?
+          echo "cargo test --no-run exit=$code"
+          if [ "$code" -ne 0 ]; then
+            echo "---- build errors ----"
+            grep -E '^error(\[|:)|error\[E[0-9]+\]|^ *--> ' linux-full-build.log | head -n 60 || true
+            echo "---- tail ----"
+            tail -n 40 linux-full-build.log || true
+            # ≤9 条 ::error:: 注解（GitHub 单 step 注解有上限）：exit + 5 错误行 + 3 尾行
+            echo "::error::cargo test --workspace --no-run exit=$code (Linux compile/link failure; see artifact)"
+            grep -E '^error(\[|:)|error\[E[0-9]+\]|^ *--> ' linux-full-build.log | head -n 5 | while IFS= read -r line; do
+              echo "::error::${line:0:240}"
+            done || true
+            tail -n 3 linux-full-build.log | while IFS= read -r line; do
+              [ -n "$line" ] && echo "::error::TAIL: ${line:0:220}"
+            done || true
+          fi
+          exit $code
+
       - name: cargo test --workspace (linux full v1)
         shell: bash
         run: |
+          # 注意：GitHub `shell: bash` 默认带 `-e`（bash --noprofile --norc -eo pipefail）——
+          # 第 2/3/4 跑 cargo test 一失败就整个脚本立即退出，后续 tail/注解代码从未执行（所以只有 exit 101）！
+          # 显式 `set +e`：让失败后仍能收集 code/tail/注解/artifact，最后再 exit $code。
+          set +e
           set -uo pipefail
           cargo test --workspace --no-fail-fast > linux-full-test.log 2>&1
           code=$?
@@ -365,17 +395,15 @@ jobs:
           grep -E 'FAILED|panicked at|^failures:|^error(\[|:)|^ *--> |^error\[E[0-9]+\]' linux-full-test.log | head -n 80 || true
           echo "---- skip audit (grep -c 跳过) ----"
           grep -c '跳过' linux-full-test.log || true
-          # 首跑（run 51027014642）失败但日志 API 需 token → 把关键失败行发成 ::error:: 注解（check-run 注解
-          # 可匿名读；每行截 280 字符；最多 40 行），便于主线/评审在无 GH token 下定位；完整日志在 artifact。
+          # 第 2/3/4 跑只看到 exit 101 的根因：GitHub `shell: bash` 默认带 -e → cargo 一失败脚本立即退出，
+          # 后续 tail/注解代码从未执行；已 `set +e`。GitHub 单 step 注解有上限 → 只发 ≤9 条：exit + 5 失败行 + 3 尾行。
           if [ "$code" -ne 0 ]; then
-            # 第二/三跑（51027014642 / 51030744259）：cargo test exit 101，但只靠 error/FAILED 行没发出注解
-            # （日志/产物需鉴权，无法匿名定位）→ 除失败行外，**固定把日志最后 15 行也发成 ::error::TAIL 注解**，
-            # 保证下一跑无论失败形态（编译/链接/OOM/被杀/测试挂）都能看到结尾。
-            grep -E '^error(\[|:)|error\[E[0-9]+\]|panicked at|^test .* FAILED|^failures:|^ *--> ' linux-full-test.log | head -n 25 | while IFS= read -r line; do
-              echo "::error::${line:0:280}"
+            echo "::error::cargo test --workspace exit=$code (see artifact linux-full-logs / log tail)"
+            grep -E '^error(\[|:)|error\[E[0-9]+\]|panicked at|^test .* FAILED|^failures:|^ *--> ' linux-full-test.log | head -n 5 | while IFS= read -r line; do
+              echo "::error::${line:0:240}"
             done || true
-            tail -n 15 linux-full-test.log | while IFS= read -r line; do
-              [ -n "$line" ] && echo "::error::TAIL: ${line:0:260}"
+            tail -n 3 linux-full-test.log | while IFS= read -r line; do
+              [ -n "$line" ] && echo "::error::TAIL: ${line:0:220}"
             done || true
           fi
           exit $code
@@ -384,6 +412,8 @@ jobs:
       - name: Ignored gate tests (QEMU serial + H1 120)
         shell: bash
         run: |
+          # 同上：`shell: bash` 默认 -e → 显式 set +e，聚合两个 ignored 测试的退出码后再 exit。
+          set +e
           set -uo pipefail
           code=0
           cargo test -p lanc --test checks global_address_is_valid_at_runtime -- --ignored --test-threads=1 --quiet > linux-full-ignored.log 2>&1
@@ -403,6 +433,7 @@ jobs:
         with:
           name: linux-full-logs
           path: |
+            linux-full-build.log
             linux-full-test.log
             linux-full-ignored.log
           if-no-files-found: warn
