@@ -308,6 +308,22 @@ trait io::Write { fn write_all(&mut self, bytes: &[u8]) -> Result<(), io::Error>
 - **D95 烧录助手**消费 profile/probe/容量/自检/烧录服务；其流程和安全约束见 19 §4.18、编辑器 26.4.3/22 ED-61/13 §8.1.1。
 - **源码分离**：profile/后端/烧录相关代码放 `compat/` 与 BSP/嵌入式仓；core 不加设备特判/厂商名；未实现/未验证不得标 supported。**规划，未实现**；不影响当前 §5.2 状态。
 
+### 5.5 三平台层（PC/嵌入式/服务器）与公共核心（D96；规划）
+
+> 决策见 19 §4.19 D96；**规划/边界，不改变当前 §5.2 矩阵与 Gate-L**。不改语言语法/关键字；平台差异走 target/profile/BSP/驱动/SDK/`compat/`。
+
+| 平台层 | 组成 | 阶段/边界 |
+|---|---|---|
+| **PC/桌面** | Pure 内核/驱动宿主/FS/合成器/系统 UI/AppReg/进程/用户/桌面；Man-App/应用 UI；Windows 旧应用 W0/W1 桥接（非 TCB/可选）；GPU/W2 后置 | Gate-S/P1–P5；不新增语言特性；不替代 Windows 内核/反作弊 |
+| **嵌入式** | Man System/no_std + BSP/板卡 profile/驱动/嵌入式 UI/probe/烧录/真机；D94 目标/AOT + D95 烧录 | post-Gate-E 非阻塞；仅 32/64；8/16 非目标；不承诺所有板卡/无线 |
+| **服务器** | 1.0 公共基础（GL-11c async/event loop/threads/TLS、GL-08 host std/allocator、C ABI/FFI、Cap/UserPtr/syscall/页表、诊断/测试）；完整 server 系统软件（GAP-27 1.x：网络/FS/存储/TLS/HTTP/DB C ABI/可观测/服务监管/部署回滚；Pure 服务器 profile） | **1.0 基础；完整栈 1.x，不进 Gate-L/1.0 核心/BOMB must**；不新增领域关键字；server API 走 std/SDK/C ABI |
+
+- **公共核心**：一套 Man System（Gate-L）+ C ABI/FFI + Cap/域/UserPtr + 并发/异步/线程/TLS + host std/allocator + 诊断/工具链 + 目标 profile/AOT；不在 core 写平台特判。
+- **四要求**：无 GC/隐藏分配/运行时；安全默认/不静默错值；语言核心/27 关键字不膨胀；平台 API 放独立 SDK/驱动/BSP/`compat/`；不承诺“一份代码/一个二进制通吃所有平台”。
+- **顺序**：Gate-L → Gate-E → Gate-S；嵌入式 post-Gate-E；服务器完整栈 1.x；D94/D95 按 D93 1.0 兼容批次；不改 D72/D90/ED-53/ED-55；不新开 Gate。
+- **不做**：8/16、XT/AT/8086、Windows 内核驱动/反作弊、完整 server 栈进 1.0、平台 API 塞 core、语言方言/领域关键字、所有 DIY/板卡承诺。
+- 详见 19 §4.19、17 §5.4、22 GAP-27、GAP-16/D94/D95、Pure 设计文档与 D95 编辑器文档。
+
 ---
 
 ## 6. 语义细则与边界
