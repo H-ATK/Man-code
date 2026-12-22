@@ -103,6 +103,21 @@ impl Drop for TempDir {
     }
 }
 
+/// 第 466 轮：DAP 测试「等一条消息」的超时（默认 60s，可用 `MAN_DAP_RECV_TIMEOUT_SECS` 覆盖）。
+///
+/// 旧值固定 20s：在满载门/并行测试（107 个 dap 测试 + QEMU + 其它 crate 同时跑）下，
+/// `dap_exception_step_in_then_continue_ends_process` 与
+/// `dap_pause_during_step_in_into_long_call_then_continue` 偶发 `recv_timeout(20s)` 超时
+/// （待修「DAP 测试偶发超时 flake」；非产品逻辑错误——适配器侧无 20s 等待，只有 20ms 轮询）。
+/// 提到 60s 并允许环境变量覆盖；失败消息带实际秒数，便于区分"真卡死"与"负载慢"。
+fn recv_timeout_secs() -> u64 {
+    std::env::var("MAN_DAP_RECV_TIMEOUT_SECS")
+        .ok()
+        .and_then(|s| s.trim().parse::<u64>().ok())
+        .filter(|s| *s > 0)
+        .unwrap_or(60)
+}
+
 struct Dap {
     child: Child,
     stdin: ChildStdin,
@@ -170,9 +185,12 @@ impl Dap {
     }
 
     fn recv(&self) -> String {
+        let secs = recv_timeout_secs();
         self.rx
-            .recv_timeout(Duration::from_secs(20))
-            .expect("等 DAP 消息超时")
+            .recv_timeout(Duration::from_secs(secs))
+            .unwrap_or_else(|_| {
+                panic!("等 DAP 消息超时（{secs}s；可用 MAN_DAP_RECV_TIMEOUT_SECS 覆盖）")
+            })
     }
 
     /// 一直读到包含 `needle` 的消息；中间的消息（事件/别的响应）丢掉。

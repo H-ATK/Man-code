@@ -26,7 +26,6 @@
 - [ ] **F-05 发布 provenance 工件（余项）**：生成器 `dist/provenance.ps1` + 审计步骤 `docs/l7/release-candidate-audit.md` 已落（修复 AI 465；good/bad 实测）；**剩：`release.yml` 在 dev-latest 发布时生成并上传 `release-provenance.json`**（CI 改动需 Lead/verify-release；不写发布完成）。
 - 说明：F-05..F-07 来自 verify-release 二期；F-01 最紧急；均只修/发布线，不碰语言核心；F-04/F-07 平台环境部分待环境。
 
-- [ ] **DAP 测试偶发超时 flake**：`dap_exception_step_in_then_continue_ends_process`（`recv_timeout(20s)`）与 `dap_pause_during_step_in_into_long_call_then_continue` 在高负载下偶发超时；建议提高等待/预热或重试；不阻塞主线。
 - [ ] **临时目录卫生巡检**：强杀/退出残留清理（`lanc lsp`/`lanc dap`/`lanc doctor`/编译/`lanc test`/boot-image 等）；已有多轮清扫，仍开放边界：非 Windows/Linux 平台 `pid_alive` 保守不删、`--emit-asm` 无 `-o` 产物 >15min 可能被清；轮末查残留。
 - [ ] **§18.8 安装验收（外部环境）**：干净 Windows VM 双击/UAC/升级；Fedora/RHEL 实机 `rpm`/`dnf`；arm64/网络隔离/target 包 §18.4b/干净 Linux full 独立 VM；已 PASS/PARTIAL 见 `docs/l7/acceptance-18.8.md`；需用户/环境提供。
 - [ ] **DAP 长期剩余（GAP-24，主线范围，修复 AI 不单列）**：DWARF CFI/内联帧、跨平台/裸机 DAP、行表回跳等；由主线按 Gate-L 收口（不在本清单开工；列此仅防重复登记）。
