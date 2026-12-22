@@ -1,8 +1,10 @@
-# Man 语言开发 · 待修清单（修复 AI / 支线）
+﻿# Man 语言开发 · 待修清单（修复 AI / 支线）
 
 > 2026-12-22 Lead 整理：只保留修复 AI 范围/当前待修；旧 GL-11 列表、历史 Lead 留言、已重复规则已删（见 AGENTS/三环/19 与 git 历史）。
-> 当前：主线 **B4-R3 进行中**（B4 新批 R1–R40；B4-R1 lower 临时复用、B4-R2 resolve 快路径完成 2026-12-22，测试 1749；新台账 `docs/l9.5/mainline-40-rounds-2026-12-22-b4.md`）；修复 AI **已放行开工（F-01 优先；门中只读、门后开工；只修不推新特性）**；F-01..F-04 已登记（**待用户放行**；按 D103 支线排在主线核心完成后；恢复并行需用户明确）；并行验证/手册/契约工作（非主线）见 `规划清单/Man并行AI分工与协作.md`。
+> 当前：主线 **B4-R3 进行中**（B4 新批 R1–R40；B4-R1 lower 临时复用、B4-R2 resolve 快路径完成 2026-12-22，测试 1749；新台账 `docs/l9.5/mainline-40-rounds-2026-12-22-b4.md`）；修复 AI **已放行开工（F-01 优先；门中只读、门后开工；只修不推新特性）**；F-01..F-04 已放行（F-01 优先；B4-R2 已提交、锁空闲；若 B4-R3 开 gate 则只读）；并行验证/手册/契约工作（非主线）见 `规划清单/Man并行AI分工与协作.md`。
 > 许可证：**MITNC-1.0（MIT + NO CLAUDE，SPDX `LicenseRef-MITNC-1.0`）**，见根目录 `LICENSE`；属 source-available，不是 OSI 开源/FSF 自由软件；排除 Anthropic。
+
+> **主线门中（B4-R3，2026-12-22 15:5x）**：主线正在全量门（B4-R3 R-06 最小 CI 接入：`scripts/check.ps1` 新增 `docs contracts + manual examples (GL-05/07)` Step + `ci.yml` Windows step（contract-all -CheckOnly / manual-verify / manual-tutorial-check，blocking）+ M-02 manifest 计数/D103 刷新；不新增核心代码/测试数不变 1749；**全量 `scripts\check.cmd` ~15–20min**）。**修复 AI 只读；并行 AI 只读、不跑 cargo/check.cmd、不抢全量门；门结束主线提交/释放锁后再恢复。**
 
 ## 规则（修复 AI）
 
@@ -16,7 +18,7 @@
 
 ## 当前待修（修复 AI；按用户/Lead 派单）
 
-> **2026-12-22 新增（verify-release 首期发现；用户 2026-12-22 已放行开工：F-01 优先、F-02/F-03 随后、F-04 需环境；门中只读、门后开工；只修不推新特性）**
+> **2026-12-22 新增（verify-release 首期+二期发现；用户已放行开工：F-01 优先、F-02/F-03 随后、F-04 需环境；F-05..F-07 发布线新增；B4-R2 已提交、锁空闲可开工；若 B4-R3 开 gate 则只读；只修不推新特性）**
 - [ ] **F-01 发布元数据 D92 修复**：`dist/sbom.ps1`、`dist/linux/make-rpm.py`、`dist/stage/LICENSE` 与旧 zip 内 LICENSE/SBOM 仍写 MIT；应统一 **LicenseRef-MITNC-1.0 / MITNC-1.0**（仓库 `LICENSE` 已是 MITNC），重生成并校验 SBOM/包元数据；不碰语言核心；门中只读。
 - [ ] **F-02 发布/安装 smoke 缺口**：升级/降级/回滚/离线/Inno 升级/P0 故障注入 smoke（首期标 MISSING `REL-04`/`REL-07`）；以脚本/清单+可复现证据补齐；破坏性用例只在隔离环境；先写计划/夹具。
 - [ ] **F-03 候选发布资产集重建**：`dist/out` full/portable 与 `SHA256SUMS` 不一致、Inno 未列、zip manifest commit 旧；候选 commit 上重建并逐项校验（`scripts/install-verify-artifacts.ps1` 可复用）。

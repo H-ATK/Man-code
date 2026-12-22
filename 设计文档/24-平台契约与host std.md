@@ -314,7 +314,7 @@ trait io::Write { fn write_all(&mut self, bytes: &[u8]) -> Result<(), io::Error>
 
 | 平台层 | 组成 | 阶段/边界 |
 |---|---|---|
-| **PC/桌面** | Pure 内核/驱动宿主/FS/合成器/系统 UI/AppReg/进程/用户/桌面；Man-App/应用 UI；Windows 旧应用 W0/W1 桥接（非 TCB/可选）；GPU/W2 后置 | Gate-S/P1–P5；不新增语言特性；不替代 Windows 内核/反作弊 |
+| **PC/桌面** | Pure 内核/驱动宿主/FS/合成器/系统 UI/AppReg/进程/用户/桌面；Man-App/应用 UI；Windows 旧应用 W0/W1 桥接（非 TCB/可选）；GPU/W2 按 D103 纳入 1.0（阶段后置） | Gate-S/P1–P5；不新增语言特性；不替代 Windows 内核/反作弊 |
 | **嵌入式** | Man System/no_std + BSP/板卡 profile/驱动/嵌入式 UI/probe/烧录/真机；D94 目标/AOT + D95 烧录 | post-Gate-E 非阻塞；仅 32/64；8/16 非目标；不承诺所有板卡/无线 |
 | **服务器** | 1.0 公共基础（GL-11c async/event loop/threads/TLS、GL-08 host std/allocator、C ABI/FFI、Cap/UserPtr/syscall/页表、诊断/测试）；完整 server 系统软件（GAP-27：网络/FS/存储/TLS/HTTP/DB C ABI/可观测/服务监管/部署回滚；Pure 服务器 profile） | **1.0 基础；完整栈按 D102 纳入 1.0（不进 Gate-L；BOMB 既有清单不变）**；不新增领域关键字；server API 走 std/SDK/C ABI |
 
