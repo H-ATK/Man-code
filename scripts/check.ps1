@@ -48,6 +48,19 @@ if ($linuxTargets -contains $linuxTarget) {
 # 证据/台账只能引用与快照一致的逐二进制计数；改测试后跑 `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\evidence-counts.ps1 -Update`。
 Step 'evidence counts (claims vs snapshot)' { powershell -NoProfile -ExecutionPolicy Bypass -File (Join-Path $PSScriptRoot 'evidence-counts.ps1') -CheckOnly }
 Step 'cargo test' { cargo test --quiet }
+# R-06 (GL-05/GL-07 docs gate; user-approved CI addition 2026-12-22): read-only contract diff +
+# manual examples + tutorial complete blocks. Blocking; no cargo/QEMU/network; needs the lanc built
+# by cargo test above and clang on PATH. contract-all is fail-only (warn/info do not fail).
+Step 'docs contracts + manual examples (GL-05/07)' {
+    $code = 0
+    powershell -NoProfile -ExecutionPolicy Bypass -File (Join-Path $PSScriptRoot 'contract-all.ps1') -CheckOnly
+    if ($LASTEXITCODE -ne 0) { $code = $LASTEXITCODE }
+    powershell -NoProfile -ExecutionPolicy Bypass -File (Join-Path $PSScriptRoot 'manual-verify.ps1')
+    if ($LASTEXITCODE -ne 0 -and $code -eq 0) { $code = $LASTEXITCODE }
+    powershell -NoProfile -ExecutionPolicy Bypass -File (Join-Path $PSScriptRoot 'manual-tutorial-check.ps1')
+    if ($LASTEXITCODE -ne 0 -and $code -eq 0) { $code = $LASTEXITCODE }
+    $global:LASTEXITCODE = $code
+}
 # D66 H1：结构化 fuzz 必须**串行**跑（并发会和 QEMU/计时敏感测试抢资源，造成假失败）。
 # 默认 120 例；长跑用 scripts/fuzz-long.ps1。
 Step 'QEMU boot smoke (serial: global address)' {

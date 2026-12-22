@@ -187,6 +187,23 @@ jobs:
           path: docs/l9.5/conformance-report.json
           if-no-files-found: error
 
+      # R-06（2026-12-22 用户批准 CI 增项；第一批最小接入）：GL-05/GL-07 只读契约 + 手册示例/教程完整块。
+      # 与本地 scripts/check.ps1 同三步（contract-all -CheckOnly / manual-verify / manual-tutorial-check）；
+      # blocking；需已构建 lanc + clang（上方 LLVM 23.1.7 已装）；不跑 cargo/QEMU/网络。
+      - name: Docs contracts + manual examples (GL-05/07)
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Continue'
+          $code = 0
+          powershell -NoProfile -ExecutionPolicy Bypass -File scripts\contract-all.ps1 -CheckOnly
+          if ($LASTEXITCODE -ne 0) { $code = $LASTEXITCODE }
+          powershell -NoProfile -ExecutionPolicy Bypass -File scripts\manual-verify.ps1
+          if ($LASTEXITCODE -ne 0 -and $code -eq 0) { $code = $LASTEXITCODE }
+          powershell -NoProfile -ExecutionPolicy Bypass -File scripts\manual-tutorial-check.ps1
+          if ($LASTEXITCODE -ne 0 -and $code -eq 0) { $code = $LASTEXITCODE }
+          if ($code -ne 0) { exit $code }
+
       - name: Build lanc
         run: cargo build -p lanc
 

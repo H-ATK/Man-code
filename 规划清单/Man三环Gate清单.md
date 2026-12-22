@@ -72,7 +72,7 @@
 
 - [ ] 性能门（**真实负载；D73/GAP-13：微基准/waiver/改基准不算证据**；D70 后需复采）、安装验收、无 P0（P0-* 队列 + GAP P0）、文档/诊断/CLI 一致、Tier 1
 - [ ] 安装：干净 Windows VM、Linux 全量测试、§18.8
-- [ ] CI 实跑（不是只有 workflow 文本）
+- [ ] CI 实跑（不是只有 workflow 文本）；**B4-R3（2026-12-22）**：R-06 最小 CI 接入——`scripts/check.ps1` 新增 `docs contracts + manual examples (GL-05/07)` Step + `ci.yml` Windows step（contract-all -CheckOnly / manual-verify 26/26 / manual-tutorial-check；blocking；本地全量门实跑通过）；Linux full/真机/CI 实跑回填仍待，CI 仍非全量
 - 状态：以 `status/manifest.json` + 语言 17 章为准；**未过**。
 
 ### GL-02 L8 核心
@@ -125,7 +125,7 @@
 - [ ] `KNOWN_ATTRS`/`UNSUPPORTED_ATTRS` → 属性表
 - [ ] `--help` → CLI 表
 - [ ] CI `git diff --exit-code`
-- 状态：诊断码表已生成；关键字契约测试已锁；属性/CLI/生成式对照/CI 未做。
+- 状态：诊断码表已生成；关键字契约测试已锁；属性/CLI/生成式对照/CI 未做。；**B4-R3 补记（2026-12-22）**：属性/CLI/诊断码只读对照已由 `contract-all` 覆盖（fail=0 warn=1 info=5），R-06 已把 contract-all/manual-verify/manual-tutorial-check 纳入 `check.ps1` + `ci.yml`（blocking；本地门通过）；生成式对照/BI 对齐（Lead 已修 18 §1 25→32）/CI 实跑回填仍待
 
 ### GL-08 平台契约 / host std（GAP-20，语言 24 章）
 
