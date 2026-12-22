@@ -2369,6 +2369,10 @@ struct FnBuilder<'a> {
     /// 当前活着的局部（`StorageLive` 之后为 true）。
     /// 用来在返回前配平 `StorageDead`——借用检查靠它划作用域边界。
     live: Vec<bool>,
+    /// B3-R18（GAP-25 P0）：`needs_drop` 的局部（`new_local` 时记录）。
+    /// 供 `release_all_locals`/`release_scope` 做**无 owned 局部快速路径**（readall main 的 320k 局部全是 i64：
+    /// 旧释放循环每局部查 `needs_drop`/flag/`should_auto_drop` × 2 轮 → `emit_return` 65ms）。
+    owned_locals: Vec<u32>,
 
     /// 枚举 tag 的 `TyId`（固定 u32），由 `lower` 一次算好
     tag_ty: TyId,
@@ -2528,6 +2532,7 @@ impl<'a> FnBuilder<'a> {
             current_span: f.span,
             is_panic_handler: f.attrs.iter().any(|a| a == "panic_handler"),
             live: Vec::new(),
+            owned_locals: Vec::new(),
             diags: Vec::new(),
         }
     }
@@ -2583,6 +2588,22 @@ impl<'a> FnBuilder<'a> {
         } else {
             0
         };
+        // B3-R18（GAP-25 P0）：**无 owned 局部快速路径**——没有 Drop/flag 要处理，只配平 StorageDead。
+        // readall 40k main：320k 局部全 i64 → 旧循环每局部查 `needs_drop`/`is_drop_flag_local`/`should_auto_drop`
+        // ×2 轮 + `needs_drop` 类型查询 → `emit_return` 65ms；快速路径只 `live` 检查 + `emit(StorageDead)`。
+        if self.owned_locals.is_empty() {
+            for i in (start..self.locals.len()).rev() {
+                if Some(i) == skip || i < self.params.len() {
+                    continue;
+                }
+                if self.live.get(i).copied() != Some(true) {
+                    continue;
+                }
+                self.live[i] = false;
+                self.emit(Statement::StorageDead(LocalId(i as u32)));
+            }
+            return;
+        }
         for i in (start..self.locals.len()).rev() {
             if Some(i) == skip {
                 continue;
@@ -2655,6 +2676,20 @@ impl<'a> FnBuilder<'a> {
     /// 下一层再补作用域栈）。
     fn release_scope(&mut self, mark: usize) {
         if self.current.is_none() {
+            return;
+        }
+        // B3-R18（GAP-25 P0）：无 owned 局部 → 无 Drop/flag；只配平 StorageDead（同 release_all_locals）。
+        if self.owned_locals.is_empty() {
+            for i in (mark..self.locals.len()).rev() {
+                if i < self.params.len() {
+                    continue;
+                }
+                if self.live.get(i).copied() != Some(true) {
+                    continue;
+                }
+                self.live[i] = false;
+                self.emit(Statement::StorageDead(LocalId(i as u32)));
+            }
             return;
         }
         for i in (mark..self.locals.len()).rev() {
@@ -4917,6 +4952,9 @@ impl<'a> FnBuilder<'a> {
 
     fn new_local(&mut self, ty: TyId, name: &str, mutable: bool) -> LocalId {
         let id = LocalId(self.locals.len() as u32);
+        if self.types.data(ty).needs_drop(self.types) {
+            self.owned_locals.push(id.0);
+        }
         self.live.push(false);
         // R7：默认视为「已初始化」——参数/捕获/for·match 绑定/临时都由 lowering 自己赋值；
         // 只有用户写的 `let mut x: T`（无初值）由 Let 分支显式置 false（`let x = ..` 有初值仍 true）。
@@ -9842,90 +9880,29 @@ impl<'a> FnBuilder<'a> {
             self.branch_on(Operand::Copy(Place::local(ok)), trap);
             return Some(Rvalue::Use(Place::local(t)));
         }
-        let signed = self.types.signedness(ty).unwrap_or(false);
-        let cond = if signed {
-            let x1 = self.new_live_temp(ty);
-            self.emit(Statement::Assign {
-                place: Place::local(x1),
-                value: Rvalue::Binary {
-                    op: BinOp::BitXor,
-                    lhs: l.clone(),
-                    rhs: Operand::Copy(Place::local(t)),
-                    ty,
-                },
-            });
-            // 有符号溢出判定：`(a ^ t) & (b ^ t) < 0`，其中：
-            //   加法 t = a + b → 第二项是 `b ^ t`
-            //   减法 t = a - b → 第二项是 `a ^ b`（**不是** `b ^ t`！）
-            //
-            // 减法曾经写成 `l ^ t`（等于第一项），于是 `x3 = x1 & x1 = x1`，
-            // 只要 `a ^ t` 为负就判溢出 → `5 - 6` 被误 panic（P0-23）。
-            // 回归：`subtraction_overflow_check_uses_the_right_formula`。
-            let (x2_lhs, x2_rhs) = if matches!(op, B::Add) {
-                (r.clone(), Operand::Copy(Place::local(t)))
-            } else {
-                (l.clone(), r.clone())
-            };
-            let x2 = self.new_live_temp(ty);
-            self.emit(Statement::Assign {
-                place: Place::local(x2),
-                value: Rvalue::Binary {
-                    op: BinOp::BitXor,
-                    lhs: x2_lhs,
-                    rhs: x2_rhs,
-                    ty,
-                },
-            });
-            let x3 = self.new_live_temp(ty);
-            self.emit(Statement::Assign {
-                place: Place::local(x3),
-                value: Rvalue::Binary {
-                    op: BinOp::BitAnd,
-                    lhs: Operand::Copy(Place::local(x1)),
-                    rhs: Operand::Copy(Place::local(x2)),
-                    ty,
-                },
-            });
-            let zero = self.new_live_temp(ty);
-            self.emit(Statement::Assign {
-                place: Place::local(zero),
-                value: Rvalue::Const(ConstValue::Int { value: 0, ty }),
-            });
-            let c = self.new_live_temp(self.bool_ty);
-            self.emit(Statement::Assign {
-                place: Place::local(c),
-                value: Rvalue::Binary {
-                    op: BinOp::Lt,
-                    lhs: Operand::Copy(Place::local(x3)),
-                    rhs: Operand::Copy(Place::local(zero)),
-                    ty: self.bool_ty,
-                },
-            });
-            c
-        } else {
-            let c = self.new_live_temp(self.bool_ty);
-            let (lh, rh) = if matches!(op, B::Add) {
-                (Operand::Copy(Place::local(t)), l)
-            } else {
-                (l, r)
-            };
-            self.emit(Statement::Assign {
-                place: Place::local(c),
-                value: Rvalue::Binary {
-                    op: BinOp::Lt,
-                    lhs: lh,
-                    rhs: rh,
-                    ty: self.bool_ty,
-                },
-            });
-            c
-        };
+        // B3-R18（GAP-25 P0）：`+`/`-` 也直接用 LLVM `*.with.overflow` 溢出位（`Rvalue::OverflowFlag`）。
+        // emit.rs 的 OverflowFlag 本来就按 `op` 选 `llvm.{s,u}{add,sub,mul}.with.overflow`（Add/Sub/CheckedAdd/
+        // CheckedSub/Mul 都支持；有符号/无符号由 `ty` 的 signedness 决定）。
+        // 旧位技巧要 6 个临时 + 7 条 MIR 语句（xor×2/and/const/lt/not/switch），readall 40k 的 `sum += v_i`
+        // RHS 186ms 里约 170ms 在这；现在 = 结果 `Binary` + `OverflowFlag` + `Not` + `switch`（2 个新临时、2 条新语句）。
+        // 语义等价：sadd/ssub 的溢出位 = 旧 `(a^t)&(b^t)<0` / `(a^t)&(a^b)<0`；uadd/usub = 旧 `t<a` / `a<b`；
+        // 溢出都走同一个共享 trap 块（`branch_on`），`--overflow-checks=off`/`unchecked` 早在前面返回。
+        let flag = self.new_live_temp(self.bool_ty);
+        self.emit(Statement::Assign {
+            place: Place::local(flag),
+            value: Rvalue::OverflowFlag {
+                op: lower_binop(op),
+                lhs: l,
+                rhs: r,
+                ty,
+            },
+        });
         let ok = self.new_live_temp(self.bool_ty);
         self.emit(Statement::Assign {
             place: Place::local(ok),
             value: Rvalue::Unary {
                 op: crate::mir::UnOp::Not,
-                operand: Operand::Copy(Place::local(cond)),
+                operand: Operand::Copy(Place::local(flag)),
                 ty: self.bool_ty,
             },
         });

@@ -6,7 +6,7 @@
 //! 覆盖：
 //! - P0-13 浮点取负 → `fneg`（不能是 `sub double 0`）；
 //! - P0-19 浮点→整数 → `fptosi` + 范围/符号检查（`@l.panic` + `switch`）；
-//! - P0-23 有符号减法溢出 → `sub` + `icmp slt` + panic（不能漏检）；
+//! - P0-23 有符号减法溢出 → `sub` + `ssub.with.overflow` + panic（不能漏检；B3-R18 起改 LLVM 溢出位，旧位技巧 `icmp slt` 不再生成）；
 //! - P0-26 乘法溢出 → `llvm.smul.with.overflow` + panic（所有 O 级）；
 //! - P0-11 `&&`/`||` 短路 → 右侧副作用不得求值（运行级计数）；
 //! - P0-14/161 数组越界检查在地点/操作数路径（`return a[i]` / `a[i] = v` / `g(a[i])`）→ `icmp`+panic；
@@ -106,6 +106,8 @@ fn float_neg_and_cast_emit_safe_ir() {
 }
 
 /// P0-23 / P0-26：减/乘溢出检查在 `-O0/-O2/-O3/-Os` 都不能被优化掉。
+/// B3-R18（GAP-25 P0）起 `-` 与 `*` 同走 LLVM `*.with.overflow` 溢出位（旧位技巧 `icmp slt` 不再生成）——
+/// 断言改为 `ssub.with.overflow` + panic + switch；乘法仍 `smul.with.overflow`。值探针（5-6=-1 等）不变。
 #[test]
 fn integer_overflow_probes_keep_checks_at_all_optimization_levels() {
     let src = source(
@@ -120,8 +122,8 @@ fn integer_overflow_probes_keep_checks_at_all_optimization_levels() {
             "{opt} P0-23：应有 sub i64：\n{sub}"
         );
         assert!(
-            sub.contains("icmp slt") && sub.contains("l.panic") && sub.contains("switch"),
-            "{opt} P0-23：减法溢出检查不能丢（icmp slt + panic + switch）：\n{sub}"
+            sub.contains("ssub.with.overflow") && sub.contains("l.panic") && sub.contains("switch"),
+            "{opt} P0-23：减法溢出检查不能丢（ssub.with.overflow + panic + switch）：\n{sub}"
         );
         let mul = fn_block(&ir, "mul");
         assert!(

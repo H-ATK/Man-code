@@ -186,3 +186,68 @@ fn lowering_produces_verified_mir() {
     let vdiags = l_mir::verify(&out.mir, &hir.types);
     assert!(vdiags.is_empty(), "降级产物必须通过验证:\\n{vdiags:#?}");
 }
+
+/// B3-R18（GAP-25 P0）：`+`/`-` 溢出检查改用 LLVM `*.with.overflow` 溢出位（`Rvalue::OverflowFlag`）——
+/// 旧实现是有符号 `(a^t)&(b^t)<0` / 无符号 `t<a` 的 7 条位技巧 MIR 序列（6 个临时）；现在与乘法同路：
+/// `overflow_flag(copy _0 Add copy _1)` + `not` + `switch`。断言：add/sub/mul/u64 add 都出现 `overflow_flag`，
+/// 且 add/sub 不再出现位技巧 `bitxor`/`bitand`（`sub` 旧式为 `(a^t)&(a^b)`，add 为 `(a^t)&(b^t)`）。
+#[test]
+fn checked_add_sub_use_overflow_flag() {
+    let add = mir_of("fn f(a: i64, b: i64) i64 {\n    return a + b\n}\n");
+    assert!(
+        add.contains("overflow_flag(copy _0 Add copy _1)"),
+        "i64 add 应发 overflow_flag(Add)：\n{add}"
+    );
+    assert!(
+        !add.contains("bitxor") && !add.contains("bitand"),
+        "i64 add 不应再用位技巧：\n{add}"
+    );
+    let sub = mir_of("fn f(a: i64, b: i64) i64 {\n    return a - b\n}\n");
+    assert!(
+        sub.contains("overflow_flag(copy _0 Sub copy _1)"),
+        "i64 sub 应发 overflow_flag(Sub)：\n{sub}"
+    );
+    assert!(
+        !sub.contains("bitxor") && !sub.contains("bitand"),
+        "i64 sub 不应再用位技巧：\n{sub}"
+    );
+    let uadd = mir_of("fn f(a: u64, b: u64) u64 {\n    return a + b\n}\n");
+    assert!(
+        uadd.contains("overflow_flag(copy _0 Add copy _1)"),
+        "u64 add 应发 overflow_flag(Add)：\n{uadd}"
+    );
+    let mul = mir_of("fn f(a: i64, b: i64) i64 {\n    return a * b\n}\n");
+    assert!(
+        mul.contains("overflow_flag(copy _0 Mul copy _1)"),
+        "i64 mul 仍应发 overflow_flag(Mul)：\n{mul}"
+    );
+    // `unchecked`：假设不溢出 → 不发 overflow_flag、不 panic 分支。
+    let unc =
+        mir_of("fn f(a: i64, b: i64) i64 {\n    unchecked {\n        return a + b\n    }\n}\n");
+    assert!(
+        !unc.contains("overflow_flag"),
+        "unchecked 内 add 不应发 overflow_flag：\n{unc}"
+    );
+}
+
+/// B3-R18（GAP-25 P0）：无 owned 局部的函数走 `release_all_locals`/`release_scope` 快速路径——
+/// 仍配平 `StorageDead`、不误发 `drop`；含 owned 局部（String）时仍正常析构（快速路径未误用）。
+#[test]
+fn scalar_only_function_releases_without_drop_scan() {
+    let text =
+        mir_of("fn f() i64 {\n    let a: i64 = 1\n    let b: i64 = 2\n    return a + b\n}\n");
+    assert!(
+        text.contains("storage_dead("),
+        "标量函数返回前仍应配平 StorageDead：\n{text}"
+    );
+    assert!(
+        !text.contains("drop("),
+        "无 owned 局部不应发 drop：\n{text}"
+    );
+    let owned =
+        mir_of("fn g() i64 {\n    let s: String = string_from(\"x\")\n    return 0i64\n}\n");
+    assert!(
+        owned.contains("drop("),
+        "含 owned 局部（String）仍应析构：\n{owned}"
+    );
+}

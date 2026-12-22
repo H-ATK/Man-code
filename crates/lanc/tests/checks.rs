@@ -2989,10 +2989,13 @@ fn overflow_checks_follow_opt_level_and_can_be_overridden() {
         "ovf.man",
         "#[panic_handler]\nfn on_panic() ! { loop { } }\n\nfn f(a: i64, b: i64) i64 {\n    return a + b\n}\n",
     );
+    // B3-R18（GAP-25 P0）：`+`/`-` 溢出检查改用 LLVM `*.with.overflow` 溢出位（与 `*` 同路）；
+    // 旧实现是位技巧（`xor i64`），readall 40k 的 `sum += v_i` RHS 186ms 里约 170ms 在那——
+    // 这里以 IR 里的 `with.overflow` 作为「溢出检查存在」的判据（add/sub/mul 统一）。
     let count = |args: &[&str]| -> usize {
         let (ok, out) = compile_stdout(args, &src);
         assert!(ok, "emit-ir 应该成功：{out}");
-        out.matches(" xor i64").count()
+        out.matches("with.overflow").count()
     };
     assert!(
         count(&["--emit-ir", "-O0"]) > 0,
