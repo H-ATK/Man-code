@@ -14,6 +14,7 @@
 #   5. mid-copy failure (conflict dir at new-only z-conflict.txt): upgrade exit != 0, reports
 #      "previous install restored", A intact (transactional rollback)
 #   6. uninstall after rollback: product files gone, user file kept, second uninstall no-op
+#   7. 481: sbom.spdx.json + MITNC LICENSE are installed/upgraded/rolled back/uninstalled with the payload
 #
 # NOT covered: real full tar (see docs/l7/release-fault-injection-smoke-linux.md), deb/rpm,
 # clean VM/offline/arm64, hard power loss. No claim of release readiness.
@@ -40,8 +41,15 @@ make_pkg() { # dir version readme llvm onlyfile extra
     chmod 755 "$d/bin/lanc"
     printf '%s\n' "$readme" > "$d/README.md"
     printf 'name = "x"\n' > "$d/mans.toml"
-    printf 'license\n' > "$d/LICENSE"
-    printf '{}\n' > "$d/sbom.spdx.json"
+    printf 'MIT + NO CLAUDE License (MITNC-1.0)\nSPDX-License-Identifier: LicenseRef-MITNC-1.0\n' > "$d/LICENSE"
+    # 481 (F-01/IR-22): per-version SBOM so upgrade/rollback also proves sbom.spdx.json tracks the payload.
+    cat > "$d/sbom.spdx.json" <<EOF
+{"spdxVersion":"SPDX-2.3","dataLicense":"CC0-1.0","SPDXID":"SPDXRef-DOCUMENT",
+ "name":"man-lang-$ver-fixture-portable",
+ "packages":[{"name":"man-lang","SPDXID":"SPDXRef-Package-man-lang","versionInfo":"$ver",
+   "licenseConcluded":"LicenseRef-MITNC-1.0","licenseDeclared":"LicenseRef-MITNC-1.0"}],
+ "files":[],"relationships":[]}
+EOF
     printf 'lock\n' > "$d/mans.lock"
     printf 'env\n' > "$d/man-env.sh"
     printf '%s\n' "$llvmv" > "$d/lib/man/llvm/bin/fake-llvm"
@@ -71,6 +79,8 @@ run_inst "$T/pkgA"; rc=$?
 [ "$(val README.md)" = "A readme" ] && ok "README=A" || bad "README != A"
 [ "$(val lib/man/llvm/bin/fake-llvm)" = "llvm-A" ] && ok "bundled lib payload installed" || bad "lib payload missing"
 [ "$(val man-env.sh)" = "env" ] && ok "extra root file man-env.sh installed" || bad "man-env.sh missing"
+grep -q '"versionInfo":"0.1.0"' "$prefix/lib/man/sbom.spdx.json" 2>/dev/null && ok "A SBOM installed (versionInfo=0.1.0)" || bad "A SBOM missing/wrong"
+grep -q 'MITNC-1.0' "$prefix/lib/man/LICENSE" 2>/dev/null && ok "A LICENSE is MITNC-1.0" || bad "A LICENSE wrong"
 [ -f "$prefix/lib/man/A-only.txt" ] && ok "A-only installed" || bad "A-only missing"
 [ -x "$prefix/bin/lanc" ] && ok "bin/lanc present" || bad "bin/lanc missing"
 printf 'user notes\n' > "$prefix/lib/man/my-notes.txt"
@@ -80,6 +90,7 @@ run_inst "$T/pkgB" --force; rc=$?
 [ "$rc" = "0" ] && ok "upgrade A->B exit 0" || { bad "upgrade exit $rc"; cat "$T/out.log"; }
 [ "$(val README.md)" = "B readme" ] && ok "README=B" || bad "README not replaced"
 [ "$(val lib/man/llvm/bin/fake-llvm)" = "llvm-B" ] && ok "lib payload=B" || bad "lib payload not replaced"
+grep -q '"versionInfo":"0.1.1"' "$prefix/lib/man/sbom.spdx.json" 2>/dev/null && ok "B SBOM installed (versionInfo=0.1.1)" || bad "B SBOM not upgraded"
 [ ! -e "$prefix/lib/man/A-only.txt" ] && ok "A-only cleaned on upgrade" || bad "A-only left"
 [ -f "$prefix/lib/man/B-only.txt" ] && ok "B-only installed" || bad "B-only missing"
 [ -f "$prefix/lib/man/z-conflict.txt" ] && ok "z-conflict installed (B)" || bad "z-conflict missing (B)"
@@ -90,6 +101,7 @@ run_inst "$T/pkgA" --force; rc=$?
 [ "$rc" = "0" ] && ok "rollback B->A exit 0" || { bad "rollback exit $rc"; cat "$T/out.log"; }
 [ "$(val README.md)" = "A readme" ] && ok "README=A again" || bad "README not rolled back"
 [ "$(val lib/man/llvm/bin/fake-llvm)" = "llvm-A" ] && ok "lib payload back to A" || bad "lib payload not rolled back"
+grep -q '"versionInfo":"0.1.0"' "$prefix/lib/man/sbom.spdx.json" 2>/dev/null && ok "SBOM rolled back to A (versionInfo=0.1.0)" || bad "SBOM not rolled back"
 [ ! -e "$prefix/lib/man/B-only.txt" ] && ok "B-only cleaned on rollback" || bad "B-only left"
 [ ! -e "$prefix/lib/man/z-conflict.txt" ] && ok "z-conflict cleaned on rollback" || bad "z-conflict left"
 [ -f "$prefix/lib/man/A-only.txt" ] && ok "A-only back" || bad "A-only missing"
@@ -116,6 +128,7 @@ if [ "$rc" != "0" ] && grep -q 'previous install restored' "$T/out.log"; then ok
 [ "$(val lib/man/llvm/bin/fake-llvm)" = "llvm-A" ] && ok "rollback: bundled payload=A" || bad "rollback: payload wrong"
 [ -f "$prefix/bin/lanc" ] && ok "rollback: bin/lanc present" || bad "rollback: bin/lanc missing"
 [ -f "$prefix/lib/man/A-only.txt" ] && ok "rollback: A-only restored" || bad "rollback: A-only missing"
+grep -q '"versionInfo":"0.1.0"' "$prefix/lib/man/sbom.spdx.json" 2>/dev/null && ok "rollback: SBOM=A" || bad "rollback: SBOM not restored to A"
 [ ! -e "$prefix/lib/man/B-only.txt" ] && ok "rollback: no B-only leaked" || bad "rollback: B-only leaked"
 [ "$(val my-notes.txt)" = "user notes" ] && ok "rollback: user file kept" || bad "rollback: user file lost"
 grep -q 'B readme' "$prefix/lib/man/README.md" 2>/dev/null && bad "rollback: README still B" || ok "rollback: no B README residue"
@@ -129,6 +142,8 @@ run_inst "$T/pkgA" --uninstall; rc=$?
 [ ! -e "$prefix/bin/lanc" ] && ok "bin/lanc removed" || bad "bin/lanc left"
 [ ! -e "$prefix/lib/man/bin/lanc" ] && ok "lib lanc removed" || bad "lib lanc left"
 [ ! -e "$prefix/lib/man/README.md" ] && ok "README removed" || bad "README left"
+[ ! -e "$prefix/lib/man/sbom.spdx.json" ] && ok "sbom.spdx.json removed" || bad "sbom.spdx.json left"
+[ ! -e "$prefix/lib/man/LICENSE" ] && ok "LICENSE removed" || bad "LICENSE left"
 [ ! -e "$prefix/lib/man/install-manifest.json" ] && ok "install-manifest removed" || bad "manifest left"
 [ "$(val my-notes.txt)" = "user notes" ] && ok "user file kept by uninstall" || bad "user file deleted"
 left=$(find "$prefix/lib/man" -mindepth 1 2>/dev/null | wc -l | tr -d ' ')

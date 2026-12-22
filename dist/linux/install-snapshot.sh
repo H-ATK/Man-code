@@ -33,8 +33,16 @@ EOF
 printf '{"version": "9.9.9"}\n' > "$pkg/manifest.json"
 echo readme > "$pkg/README.md"
 echo 'name = "x"' > "$pkg/mans.toml"
-echo license > "$pkg/LICENSE"
-echo '{}' > "$pkg/sbom.spdx.json"
+printf 'MIT + NO CLAUDE License (MITNC-1.0)\nSPDX-License-Identifier: LicenseRef-MITNC-1.0\n' > "$pkg/LICENSE"
+# 481 (F-01/IR-22): realistic SBOM shape (SPDX-2.3 + LicenseRef-MITNC-1.0) so the
+# zero-residue snapshot covers sbom.spdx.json too.
+cat > "$pkg/sbom.spdx.json" <<'EOF'
+{"spdxVersion":"SPDX-2.3","dataLicense":"CC0-1.0","SPDXID":"SPDXRef-DOCUMENT",
+ "name":"man-lang-9.9.9-fixture-portable",
+ "packages":[{"name":"man-lang","SPDXID":"SPDXRef-Package-man-lang","versionInfo":"9.9.9",
+   "licenseConcluded":"LicenseRef-MITNC-1.0","licenseDeclared":"LicenseRef-MITNC-1.0"}],
+ "files":[],"relationships":[]}
+EOF
 echo target > "$pkg/targets/x86_64/y.txt"
 
 snapshot_env() { env | grep '^MAN_' | sort; }
@@ -55,6 +63,7 @@ else
     ok "HOME changed after install (marker block added)"
 fi
 grep -qxF '# >>> man-lang >>>' "$home/.bashrc" && ok "marker block present" || bad "marker block missing"
+[ -f "$prefix/lib/man/sbom.spdx.json" ] && ok "sbom.spdx.json installed (snapshot will prove removal)" || bad "sbom.spdx.json missing after install"
 
 echo "== 2. uninstall restores the exact pre-install tree =="
 if HOME="$home" sh "$pkg/install.sh" --prefix "$prefix" --uninstall >"$T/un1.log" 2>&1; then

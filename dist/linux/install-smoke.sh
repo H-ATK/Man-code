@@ -7,7 +7,8 @@
 #         is available the hash assertions are skipped with a warning.
 #
 # What it proves (D61 / spec ch.14 s3.9.4.1):
-#   1. install writes install-manifest.json (install_root/files/dirs/sha256); bundled lib/ payload copied & recorded
+#   1. install writes install-manifest.json (install_root/files/dirs/sha256); bundled lib/ payload copied & recorded;
+#      LICENSE + sbom.spdx.json (MITNC-1.0 / LicenseRef-MITNC-1.0) copied & listed
 #   2. --uninstall deletes only manifest-listed entries; user files under the
 #      install root survive; manifest is deleted last
 #   3. --uninstall is repeatable (second run is a no-op)
@@ -38,10 +39,17 @@ EOF
 printf '{"version": "9.9.9"}\n' > "$pkg/manifest.json"
 echo readme > "$pkg/README.md"
 echo 'name = "x"' > "$pkg/mans.toml"
-echo license > "$pkg/LICENSE"
+printf 'MIT + NO CLAUDE License (MITNC-1.0)\nSPDX-License-Identifier: LicenseRef-MITNC-1.0\n' > "$pkg/LICENSE"
 echo lock > "$pkg/mans.lock"
 echo env > "$pkg/man-env.sh"
-echo '{}' > "$pkg/sbom.spdx.json"
+# 481 (F-01/IR-22): realistic SBOM shape (SPDX-2.3 + LicenseRef-MITNC-1.0), not '{}'.
+cat > "$pkg/sbom.spdx.json" <<'EOF'
+{"spdxVersion":"SPDX-2.3","dataLicense":"CC0-1.0","SPDXID":"SPDXRef-DOCUMENT",
+ "name":"man-lang-9.9.9-fixture-portable",
+ "packages":[{"name":"man-lang","SPDXID":"SPDXRef-Package-man-lang","versionInfo":"9.9.9",
+   "licenseConcluded":"LicenseRef-MITNC-1.0","licenseDeclared":"LicenseRef-MITNC-1.0"}],
+ "files":[],"relationships":[]}
+EOF
 echo target > "$pkg/targets/x86_64/y.txt"
 echo fake-llvm > "$pkg/lib/man/llvm/bin/fake-llvm"
 
@@ -82,6 +90,10 @@ grep -q '"path": "lib/man/lib/man/llvm/bin/fake-llvm"' "$prefix/lib/man/install-
 [ -f "$prefix/lib/man/mans.lock" ] && ok "extra root file mans.lock installed" || bad "mans.lock missing"
 [ -f "$prefix/lib/man/man-env.sh" ] && ok "extra root file man-env.sh installed" || bad "man-env.sh missing"
 grep -q '"path": "lib/man/man-env.sh"' "$prefix/lib/man/install-manifest.json" && ok "manifest lists man-env.sh" || bad "man-env.sh not listed"
+[ -f "$prefix/lib/man/sbom.spdx.json" ] && ok "sbom.spdx.json installed" || bad "sbom.spdx.json missing"
+grep -q '"path": "lib/man/sbom.spdx.json"' "$prefix/lib/man/install-manifest.json" && ok "manifest lists sbom.spdx.json" || bad "sbom not listed"
+grep -q 'LicenseRef-MITNC-1.0' "$prefix/lib/man/sbom.spdx.json" && ok "installed SBOM declares LicenseRef-MITNC-1.0" || bad "installed SBOM license wrong"
+grep -q 'MITNC-1.0' "$prefix/lib/man/LICENSE" && ok "installed LICENSE is MITNC-1.0" || bad "installed LICENSE not MITNC"
 if [ -n "$has_hash" ]; then
     sha_manifest=$(sed -n 's/.*"path": "lib\/man\/bin\/lanc", "sha256": "\([^"]*\)".*/\1/p' "$prefix/lib/man/install-manifest.json")
     sha_real=$(hash_file "$prefix/lib/man/bin/lanc")
@@ -98,6 +110,8 @@ if HOME="$home" sh "$pkg/install.sh" --prefix "$prefix" --uninstall >"$T/un1.log
 [ ! -e "$prefix/lib/man/bin/lanc" ] && ok "lib lanc removed" || bad "lib lanc left"
 [ ! -e "$prefix/lib/man/lib/man/llvm/bin/fake-llvm" ] && ok "lib payload removed" || bad "lib payload left"
 [ ! -e "$prefix/lib/man/mans.lock" ] && ok "extra root file mans.lock removed" || bad "mans.lock left"
+[ ! -e "$prefix/lib/man/sbom.spdx.json" ] && ok "sbom.spdx.json removed" || bad "sbom.spdx.json left"
+[ ! -e "$prefix/lib/man/LICENSE" ] && ok "LICENSE removed" || bad "LICENSE left"
 [ ! -d "$prefix/lib/man/lib" ] && ok "lib payload dirs removed" || bad "lib payload dirs left"
 [ -f "$prefix/lib/man/private.txt" ] && ok "user file kept" || bad "user file deleted"
 [ ! -f "$prefix/lib/man/install-manifest.json" ] && ok "manifest removed last" || bad "manifest left"

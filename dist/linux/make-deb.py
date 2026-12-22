@@ -8,18 +8,25 @@ A .deb is an `ar` archive with exactly three members, in order:
 
 Two payload modes:
 
-* slim (default, developer package): ./usr/bin/lanc + docs. clang/ld.lld are
-  runtime dependencies taken from the system (system LLVM required).
+* slim (default, developer package, NOT a release asset): ./usr/bin/lanc + docs.
+  clang/ld.lld are runtime dependencies taken from the system (system LLVM
+  required).  Slim has no manifest/SBOM; release deb is always --full-tree.
 * full (--full-tree <stage>, D53 default): a self-contained toolchain.
       ./usr/bin/lanc                              launcher (sets LD_LIBRARY_PATH)
       ./usr/lib/man-lang/bin/lanc                 the compiler driver
       ./usr/lib/man-lang/lib/man/llvm/bin/*       private clang/ld.lld/llvm-*
       ./usr/lib/man-lang/lib/man/llvm/lib/*.so*   bundled non-system shared libs
-      ./usr/lib/man-lang/{README.md,mans.toml,mans.lock,LICENSE,manifest.json,man-env.sh}
-      ./usr/share/doc/man-lang/README.md, ./usr/share/man-lang/{mans.toml,LICENSE}
+      ./usr/lib/man-lang/{README.md,mans.toml,mans.lock,LICENSE,manifest.json,man-env.sh,sbom.spdx.json}
+      ./usr/share/doc/man-lang/README.md, ./usr/share/man-lang/{mans.toml,LICENSE,sbom.spdx.json}
   lanc resolves tools exe-relative (<exe>/../lib/man/llvm/bin), so the launcher
   simply execs /usr/lib/man-lang/bin/lanc with LD_LIBRARY_PATH pointing at the
   bundled libs. The host libc/CRT is used (sysroot gap documented in manifest).
+
+481 (2026-12-22, F-01/IR-22): the full deb carries sbom.spdx.json (SPDX-2.3,
+LicenseRef-MITNC-1.0) in /usr/lib/man-lang plus a compatibility copy in
+/usr/share/man-lang, same as /usr/lib/man-lang/LICENSE.  The stage is validated
+fail-closed before building (manifest/SBOM/LICENSE/commit/llvm consistency) and
+the written data.tar.gz is re-checked by an independent read path below.
 
 Why Python: this machine has no dpkg-deb, and Windows bsdtar records every file
 as 0777/0666 (no real Unix modes). Python's tarfile lets us write exact modes
@@ -43,6 +50,11 @@ import tarfile
 import time
 
 REPO = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+HERE = os.path.dirname(os.path.abspath(__file__))
+if HERE not in sys.path:
+    sys.path.insert(0, HERE)
+import package_meta  # noqa: E402
+
 FIXED_MTIME = int(os.environ.get("SOURCE_DATE_EPOCH", "1734000000"))  # 2024-12-12, deterministic
 
 LAUNCHER = """#!/bin/sh
@@ -119,12 +131,18 @@ def walk_files(root):
 def full_data_entries(tree):
     """Build the data.tar entries for the self-contained (D53 full) layout."""
     req = ["bin/lanc", "lib/man/llvm/bin/clang", "lib/man/llvm/bin/ld.lld",
-           "lib/man/llvm/bin/llvm-as", "manifest.json"]
+           "lib/man/llvm/bin/llvm-as", "manifest.json", "LICENSE", "sbom.spdx.json"]
     for r in req:
         if not os.path.isfile(os.path.join(tree, r)):
-            raise SystemExit("full stage missing required file: %s (tree=%s)" % (r, tree))
+            raise SystemExit("full stage missing required file: %s (tree=%s; run package-full.sh)" % (r, tree))
     if not os.path.isdir(os.path.join(tree, "lib/man/llvm/lib")):
         raise SystemExit("full stage missing lib/man/llvm/lib (tree=%s)" % tree)
+
+    # F-01/IR-22 fail-closed: manifest/SBOM/LICENSE/commit/llvm must agree before
+    # we package anything (a stage without sbom.spdx.json cannot become a deb).
+    findings, _info = package_meta.validate_stage_tree(tree)
+    if findings:
+        raise SystemExit("full stage metadata is inconsistent (F-01/SBOM): " + "; ".join(findings))
 
     entries = [("./usr/bin/lanc", 0o755, LAUNCHER.encode("utf-8"))]
     for rel in walk_files(tree):
@@ -133,14 +151,15 @@ def full_data_entries(tree):
             mode = 0o755 if rel.startswith("lib/man/llvm/bin/") else 0o644
             entries.append((arc, mode, read_file(os.path.join(tree, rel))))
         elif rel in ("bin/lanc", "README.md", "mans.toml", "mans.lock", "LICENSE",
-                     "manifest.json", "man-env.sh"):
+                     "manifest.json", "man-env.sh", "sbom.spdx.json"):
             arc = "./usr/lib/man-lang/" + rel
             mode = 0o755 if rel in ("bin/lanc", "man-env.sh") else 0o644
             entries.append((arc, mode, read_file(os.path.join(tree, rel))))
     # Compatibility copies for distro-style paths.
     for src, dst in (("README.md", "./usr/share/doc/man-lang/README.md"),
                      ("mans.toml", "./usr/share/man-lang/mans.toml"),
-                     ("LICENSE", "./usr/share/man-lang/LICENSE")):
+                     ("LICENSE", "./usr/share/man-lang/LICENSE"),
+                     ("sbom.spdx.json", "./usr/share/man-lang/sbom.spdx.json")):
         p = os.path.join(tree, src)
         if os.path.isfile(p):
             entries.append((dst, 0o644, read_file(p)))
@@ -160,6 +179,9 @@ def main():
     full = bool(a.full_tree)
     if full:
         data_entries = full_data_entries(a.full_tree)
+        stage_manifest, _merr = package_meta.read_json(os.path.join(a.full_tree, "manifest.json"))
+        stage_sbom_bytes = read_file(os.path.join(a.full_tree, "sbom.spdx.json"))
+        stage_license = read_file(os.path.join(a.full_tree, "LICENSE"))
         total = sum(len(d) for _, _, d in data_entries)
         installed_kb = total // 1024 + 1
         control = (
@@ -256,11 +278,37 @@ def main():
                     for req in ("./usr/lib/man-lang/bin/lanc",
                                 "./usr/lib/man-lang/lib/man/llvm/bin/clang",
                                 "./usr/lib/man-lang/lib/man/llvm/bin/ld.lld",
-                                "./usr/lib/man-lang/manifest.json"):
+                                "./usr/lib/man-lang/manifest.json",
+                                "./usr/lib/man-lang/LICENSE",
+                                "./usr/lib/man-lang/sbom.spdx.json",
+                                "./usr/share/man-lang/LICENSE",
+                                "./usr/share/man-lang/sbom.spdx.json"):
                         e = m.get(req)
                         assert e is not None, "missing " + req
                         if req.endswith("/lanc") or req.endswith("/clang") or req.endswith("/ld.lld"):
                             assert e.mode == 0o755, (req, oct(e.mode))
+                    # 481 (F-01/IR-22): independent read-path checks for SBOM/LICENSE/manifest.
+                    lib_sbom = tf.extractfile(m["./usr/lib/man-lang/sbom.spdx.json"]).read()
+                    share_sbom = tf.extractfile(m["./usr/share/man-lang/sbom.spdx.json"]).read()
+                    assert lib_sbom == stage_sbom_bytes, "payload SBOM differs from stage sbom.spdx.json"
+                    assert share_sbom == stage_sbom_bytes, "compat SBOM copy differs from stage sbom.spdx.json"
+                    lib_lic = tf.extractfile(m["./usr/lib/man-lang/LICENSE"]).read()
+                    share_lic = tf.extractfile(m["./usr/share/man-lang/LICENSE"]).read()
+                    assert lib_lic == stage_license and share_lic == stage_license, "LICENSE copy differs from stage LICENSE"
+                    data_manifest = json.loads(
+                        tf.extractfile(m["./usr/lib/man-lang/manifest.json"]).read().decode("utf-8"))
+                    assert data_manifest == stage_manifest, "payload manifest differs from stage manifest.json"
+                    sbom_doc = json.loads(lib_sbom.decode("utf-8"))
+                    assert sbom_doc.get("spdxVersion") == "SPDX-2.3", sbom_doc.get("spdxVersion")
+                    pk = (sbom_doc.get("packages") or [{}])[0]
+                    assert pk.get("licenseConcluded") == package_meta.LICENSE_SPDX, pk.get("licenseConcluded")
+                    assert pk.get("licenseDeclared") == package_meta.LICENSE_SPDX, pk.get("licenseDeclared")
+                    assert ("commit=" + str(stage_manifest.get("commit"))) in str(pk.get("comment", "")), pk.get("comment")
+                    assert ("llvm=" + str(stage_manifest.get("llvm"))) in str(pk.get("comment", "")), pk.get("comment")
+                    assert any(f.get("path") == "sbom.spdx.json" for f in data_manifest.get("files", [])), \
+                        "manifest.files does not list sbom.spdx.json"
+                    for f in data_manifest.get("files", []):
+                        assert ("./usr/lib/man-lang/" + f["path"]) in m, "manifest file missing in deb: " + f["path"]
                     assert not any(".." in n for n in m), "unsafe entry in data.tar"
                 else:
                     assert tf.extractfile(entry).read() == lanc
@@ -272,6 +320,10 @@ def main():
     print("size:", len(blob), "sha256:", sha)
     print("entries:", len(data_entries))
     print("ar members:", " ".join(members))
+    if full:
+        print("sbom: sbom.spdx.json + LICENSE under /usr/lib/man-lang and /usr/share/man-lang")
+    else:
+        print("sbom: none (slim dev package; not a release asset)")
     print("STRUCT_OK")
 
 
