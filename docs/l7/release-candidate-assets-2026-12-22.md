@@ -5,6 +5,8 @@
 
 ## 1. 候选标识
 
+> **D107 口径（2026-12-22 19:50，Lead；`设计文档/19` §4.30）**：**候选 C = 一套一致的 CI/dev-latest 发布集**（同 C 的 Windows full/portable/Inno + Linux tar/deb/rpm + `SHA256SUMS` + `release-provenance.json`）；**本地重建 Windows 4 资产 + stage 仅作 pre-audit**，不得与 CI Linux 集混合成候选；dev-latest 当前 portable 旧 12-12、provenance 缺 → **当前不合格**（需 F-05/CI 挂接 portable+provenance 后重发一致集）；`0c7224aa` 之后 crates/dist/ci 已漂移（`8a7c77e5` 等 crates、`e6456fa6` dist、`ci.yml`）→ 新候选 C 需 Lead 冻结后重发。**本页 §1–§2 的 `0c7224aa` 本地重建结果 = pre-audit（Strict findings=0），不是候选资产集。**
+
 - **候选 commit C = `0c7224aa3618085e933c881c4608ae00812c53102a775d0180f9d4aca8420c51`**（短 `0c7224aa`）。
   - 该 commit 含 F-01（MITNC 许可/SBOM 元数据）、F-07（发布说明）、F-05/F-06（provenance/审计步骤）、DAP flake 修复、F-02 两片（D61 安装器 fail-fast/Inno 升级清理）。
   - 与当前 `main`（`c8f525e5`）在 `crates/**`、`Cargo.toml`、`Cargo.lock`、`targets/**`、`dist/**` 上**无差异**（`git log 0c7224aa..HEAD -- crates Cargo.toml Cargo.lock targets dist` 为空）→ 本地重建输入与 C 一致；树内其它 WIP（`.github/ci.yml`、`scripts/verify-*`、docs）不是构建输入。
@@ -30,8 +32,8 @@
 
 ## 3. 未完成 / 边界（如实）
 
-1. **Linux 资产未在本地**：CI run 502（head=C）产物在 dev-latest；`SHA256SUMS-linux` 与 GitHub API 的资产 `digest` 逐行一致（rpm/tar/deb 均 OK）；CI job 内有 `manifest.commit == GITHUB_SHA` 断言（`--version` 含 commit、doctor 0/0、hello、deb/rpm 安装卸载）。但**本轮未下载到本地**（GitHub release 下载在本机约 2.8MB/min/流，455MB 约 40+ 分钟，超本轮窗口）→ **未做本地 Strict 全量审计/未解包核对**。待：下载到本地或 WSL 重建后并入 `-ArtifactsDir` 全量 Strict（F-03 余项）。
-2. **dev-latest 仍非候选状态**：`release.yml` 的 Windows job **不上传 portable** → dev-latest 的 portable 仍是 **12-12 旧文件**（digest `baee3aba…`，旧 commit/旧许可），而 `SHA256SUMS` 把它列为当前行；`release-provenance.json` 也尚未挂接上传（F-05 余项）。修复需 CI 改动（`release.yml` 构建/上传 portable + provenance）→ **Lead/verify-release**（修复 AI 未改 workflow）。
+1. **Linux 资产未在本地（D107）**：CI run 502（head=C）产物在 dev-latest；`SHA256SUMS-linux` 与 GitHub API 资产 `digest` 逐行一致（rpm/tar/deb 均 OK）；CI job 内有 `manifest.commit == GITHUB_SHA` 断言。本机下载过慢（直连约 2.8MB/min/流；本机代理 `127.0.0.1:60721` 实测约 66KB/s → 455MB ≈ 2h），**本轮放弃且不重复下载**；Lead 已起后台经 Windows 代理下载 C 资产到 `Man大文件\f03-linux-0c7224aa` 供**预审**（19:45 起）。本地全量 Strict 以 Lead 下载完成/一致重发集为准（F-03 余项）。
+2. **dev-latest 仍非候选状态（D107 不合格）**：`release.yml` 的 Windows job **不上传 portable** → dev-latest 的 portable 仍是 **12-12 旧文件**（digest `baee3aba…`，旧 commit/旧许可），而 `SHA256SUMS` 把它列为当前行；`release-provenance.json` 也尚未挂接上传（F-05 余项）；且 dev-latest 的 full/Inno 与本地重建 hash/size 不同（同一 C 本地/CI 构建不同，不能混合成候选）。修复需 CI 改动（`release.yml` 构建/上传 portable + provenance）→ **Lead/verify-release**（修复 AI 未改 workflow）；新候选 C 冻结后重发一致集。
 3. **未做**：clean Windows VM / Fedora-RHEL / 干净 Linux VM / WSL clean / 离线 / 升级-降级-回滚实跑（F-04；`ENV_BLOCKED`/待实跑）；PE/Inno 签名（D48 不签）；`deb/rpm` 内部文件清单与依赖（审计器不做；CI 有 `dpkg-deb -c`/`rpm -qpl` 断言）；真机/物理 UEFI/NPU/arm64。
 4. 本资产集**不是发布**；候选 C 的冻结、证据重生成（R-03/R-06）、独立评审（R-09/L2）、Lead/用户签核仍未完成；**Gate-L 未过、无发布、1.0 未完成**。
 
