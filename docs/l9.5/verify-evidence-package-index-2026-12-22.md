@@ -52,3 +52,19 @@ powershell -NoProfile -ExecutionPolicy Bypass -File scripts\install-verify-artif
 - 本索引只列事实/路径/已知缺口；**不做 supported/unsupported 判定、不评级、不替代独立评审**；评审发现与处置以 `independent-review` 报告 + 被评方响应 + Lead/用户决定为准。
 - 未声称 Gate-L 通过/1.0 完成/发布；未把未执行环境写通过；**14:00 暂停**：F-01/F-05/F-06 复核、Linux full 首跑、候选证据重生成等留待恢复后按 Lead 窗口执行。
 - 相关：`verify-evidence-package-index` 配套 `release-independent-review-plan-2026-12-22.md`、`release-checklist-2026-12-22.md`、`evidence-regeneration-plan-2026-12-22.md`、`parallel-verify-requests-p3-2026-12-22.md`。
+
+## 6. 17:22 恢复后快照事实（2026-12-22 晚；只读；不跑 cargo/QEMU/VM）
+
+> 审计文件：`verify-release-readiness-2026-12-22-evening.json`、`verify-evidence-regen-plan-2026-12-22-evening.json`、`verify-install-artifacts-2026-12-22-evening.json`、`verify-install-artifacts-stage-2026-12-22-evening.json`（HEAD `d965d547`；`generated_at` 见各 JSON；只读）。
+
+- **F 状态（修复 AI 17:20 恢复，F-01 优先；截至 17:22 未见 F 提交）**：`dist` 最近提交仍为修复 AI 290/287（`a3ed0f08`/`49049ceb`）；`install-verify-artifacts`：`dist/out` **8 findings**、`dist/stage` **3 findings**；`license_sbom.mismatch=true`；`artifacts.sums_consistent=false`/`stale=true`；`REL-01/REL-02` 仍 `DEFECT`。→ **F-01/F-03/F-05/F-06 未落地**；F 修复提交后需按窗口复跑上述审计并更新本索引。
+- **M-02 已落（`e7249d7e`）**：manifest grammar **69 规则/95 样本**、groups **226**、tests **1749**、conformance 108+118=226、报告 commit 标 stale；`REL-06` 仍 DEFECT 因报告旧/commit 漂移。
+- **M-01 未做**：readiness drift **10 条**（grammar 69/95 vs 报告 65/77；conformance `4dd21e9`；real-bench/linux-audit `30c05ef6`；elf `cde047e`；h3 2026-12-21；h2 2026-12-20；manifest commit `66f84b78` vs HEAD）；EV 计划 14 项 **stale 12 + missing 2**（`EV-H3-OVERNIGHT`/`EV-SBOM-LICENSE`）、drift **8**（groups 已对齐）。
+- **R-06 已落**（`66f84b78`：check.ps1 新 blocking Step + ci.yml Windows step；CI 实跑待回填）；**Linux full job 未落/未跑**（本线草案：`ci-linux-full-job-draft-2026-12-22.yml` + `linux-test-portability-handoff-2026-12-22.md`；未在 Linux 实跑）。
+- **独立评审**：`bf31096b` 已提交（`independent-review` 报告/发现；结论/级别/处置归评审员/Lead；本线未改其文件、不代判）。
+- **未验不变**：Linux 宿主全量、clean VM/Fedora/离线/升级回滚、真机/SBC/SMP/多机、arm64、target 包 §18.4b、真实驱动/Pure dogfood；Gate-L `NOT_PASSED`；P0 GAP-25/07/03 `PARTIAL`；GAP-31 `OPEN`；无发布。
+- **本轮新增事实**（供评审参考）：Linux 可移植性静态分类（76/45 文件）、A-02..A-06 补丁建议、GHA 草案、preflight/skip-audit 脚本（均草案/未执行）；`scripts/linux-verify-portability-scan.ps1` 只读复现。
+- **B4-R4 `afd2f32f` + 首跑修复 `d78d3c94`（Linux job 未绿，不作为 Linux 证据）**：`ci.yml` 新增 `linux-full` job（`continue-on-error: true` 观察期）+ `checks.rs`/`cli.rs` A-02/A-03/A-04/A-06；Windows 门 1749/0/6/146 行/912.6s + evidence OK（见提交信息）；**Linux 首跑未进测试阶段**：preflight 缺 `qemu-system-riscv64/riscv32`（Ubuntu 24.04 需 `qemu-system-riscv`；已修 apt 追加）；**新 run 待回填；无测试阶段日志**；观察期口径见 handoff §1.5。不计入 L-01/GAP-25/1.0。
+- **F-01 进展（用户 17:48 确认修复 AI 正在修 F-01）**：截至本快照仍无 F 修复提交；F-01/F-03 保持开放，待修复提交+证据后本线复跑 `install-verify-artifacts`/`verify-release-readiness` 核对 SBOM/license/资产（不重复修、不抢门）。
+- **独立评审 L2 / task-9（引自评审文件与 HANDOFF，非本线结论）**：`independent-review` 报告（`bf31096b`）结论 `Gate-L NOT PASSED / 1.0 NOT COMPLETE / NOT READY TO RELEASE`，13 项发现（P0×3/P1×6/P2×4）、0 项关闭；task-9 响应矩阵/复评进行中；IR-14 HANDOFF 去重已由 Lead 完成（`a98a3839`）。评审结论/处置归评审员/Lead；本线仅提供事实索引。
+- **HANDOFF 17:31 状态**：F-01 仍开放（未见修复提交）；B4-R4 WIP = A-02..A-06 + Linux full job（观察期）；修复/主线门中只读、门后开工。**F 修复提交后本线须重新审计（当前 evening 审计为 WIP 之前快照）。**

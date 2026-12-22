@@ -1,0 +1,149 @@
+# DRAFT ONLY — Linux full v1 GHA job 配置草案（GAP-25 / L-01；verify-release task-7；2026-12-22）
+#
+# 位置：本文件在 docs/l9.5/ 下，**不是** `.github/workflows/` 生效配置；由主线/Lead 评审后决定：
+#   * 方案 A：作为独立 workflow 放到 `.github/workflows/linux-full.yml`（推荐：不拉长现有 ci.yml Windows oracle job；可单独触发/并发控制/超时）；
+#   * 方案 B：作为新 job 并入 `.github/workflows/ci.yml`（与 matrix 并行；共享 concurrency/触发）。
+# 触发/成本由 Lead 决定：默认 push(main)+PR+workflow_dispatch；若成本敏感可仅 main+dispatch 或 paths 过滤（crates/**, Cargo.*, scripts/check/evidence, scripts/linux-verify-*, .github/workflows/**）。
+#
+# 依赖（均未在 Linux 实跑验证；见 docs/l9.5/linux-test-portability-handoff-2026-12-22.md）：
+#   - 主线先落 A-02..A-04（及 A-06 可选）测试适配（docs/l9.5/linux-test-portability-patch-proposals-2026-12-22.md），否则 cli/checks 的 demo.exe 断言会失败、PE test 可能失败；
+#   - 工具：LLVM 23.1.7 Linux 官方 tar.xz（同 release.yml；含 clang/ld.lld/llvm-*；lld-link 视 tar 包内容/可选）+ QEMU x86_64/aarch64/riscv64/riscv32 + ovmf；
+#   - scripts/linux-verify-preflight.sh / linux-verify-skip-audit.sh（本线草案，未在 Linux 执行验证；主线/Lead 首跑核对工具名/包名）。
+#   - 本草案不包含 Windows 专属步（DAP 107 已 cfg 排除、PE/MSVC 测试 Windows gate 覆盖）；不包含 R-06（Windows PowerShell 契约/手册步骤）。
+#
+# Linux full v1 定义（详见 docs/l9.5/linux-test-portability-spike-2026-12-22.md §2）：
+#   preflight 工具 → cargo test --workspace --no-fail-fast（DAP 107 cfg 排除；fuzz/stress #[ignore] 不进默认）
+#   → ignored 复跑（QEMU smoke + H1 120）→ skip/覆盖审计 → 工件。
+# 通过 ≠ Gate-L 通过/1.0 完成/真机/Clean VM/Fedora/arm64；GAP-25 其余项另行关闭。
+
+name: linux-full
+
+on:
+  push:
+    branches: [main]
+  pull_request: {}
+  workflow_dispatch: {}
+
+permissions:
+  contents: read
+
+concurrency:
+  group: linux-full-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  linux-full:
+    name: linux-full (ubuntu-latest; GAP-25/L-01)
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    env:
+      RUST_BACKTRACE: "1"
+      CARGO_TERM_COLOR: always
+      # 说明：MAN_LLVM 在 LLVM 安装步骤写入 GITHUB_ENV（= LLVM bin 目录，与 release.yml 一致）
+    steps:
+      # SHA-256 仓库需 actions/checkout >= v6.0.3（同 ci.yml/release.yml）。
+      - uses: actions/checkout@v6.0.3
+
+      - name: Rust toolchain (pinned 1.100.1)
+        uses: dtolnay/rust-toolchain@1.100.1
+
+      - name: Verify pinned Rust 1.100.1
+        shell: bash
+        run: |
+          set -euo pipefail
+          v=$(rustc --version)
+          echo "$v"
+          echo "$v" | grep -q '1\.100\.1' || { echo "Rust toolchain is not pinned 1.100.1: $v" >&2; exit 1; }
+
+      # 与 release.yml 同一份 LLVM 23.1.7 Linux 包（大小断言 2014889512）；含 clang/ld.lld/llvm-*。
+      # 若 tar 包内无 lld-link / 缺某个 llvm-* 工具：preflight 会告警（不静默）；缺关键工具则失败。
+      - name: LLVM 23.1.7 (Linux x64 official tar.xz)
+        shell: bash
+        run: |
+          set -euo pipefail
+          url="https://github.com/llvm/llvm-project/releases/download/llvmorg-23.1.7/LLVM-23.1.7-Linux-X64.tar.xz"
+          arc="$RUNNER_TEMP/llvm23-linux.tar.xz"
+          dest="$RUNNER_TEMP/llvm23-linux"
+          expect=2014889512
+          curl -fL --retry 3 --retry-delay 5 -o "$arc" "$url"
+          len=$(stat -c %s "$arc")
+          echo "downloaded bytes: $len"
+          [ "$len" = "$expect" ] || { echo "LLVM archive size mismatch: $len (expected $expect)" >&2; exit 1; }
+          mkdir -p "$dest"
+          tar -xf "$arc" -C "$dest"
+          bin=$(find "$dest" -type f -path '*/bin/llvm-as' -printf '%h\n' | head -n1)
+          [ -n "$bin" ] || { echo "llvm-as not found under $dest" >&2; exit 1; }
+          echo "LLVM bin: $bin"
+          for t in clang ld.lld llvm-as llvm-dwarfdump llvm-readobj llvm-readelf llvm-nm llvm-objcopy llvm-objdump; do
+            if [ -x "$bin/$t" ]; then echo "  [ok] $t"; else echo "  [MISS] $t（preflight 将报缺失）"; fi
+          done
+          if [ -x "$bin/lld-link" ]; then echo "  [ok] lld-link (UEFI PE link)"; else echo "  [warn] lld-link not in LLVM bin（UEFI PE 测试将跳过；可查 tar 内容/或接受 expected skip）"; fi
+          "$bin/clang" --version | head -n1
+          "$bin/ld.lld" --version | head -n1
+          "$bin/llvm-as" --version | head -n1
+          echo "$bin" >> "$GITHUB_PATH"
+          echo "MAN_LLVM=$bin" >> "$GITHUB_ENV"
+          echo "LLVM_BIN=$bin" >> "$GITHUB_ENV"
+
+      - name: QEMU (x86_64/aarch64/riscv64/riscv32) + OVMF
+        shell: bash
+        run: |
+          set -euo pipefail
+          sudo apt-get update -qq
+          # 注：Ubuntu 24.04 的 riscv64/riscv32 QEMU 在 qemu-system-riscv（B4-R4 首跑 d78d3c94 实测缺该包 → preflight 失败）
+          sudo apt-get install -y -qq qemu-system-x86 qemu-system-arm qemu-system-misc qemu-system-riscv ovmf
+          for q in qemu-system-x86_64 qemu-system-aarch64 qemu-system-riscv64 qemu-system-riscv32; do
+            command -v "$q" >/dev/null || { echo "missing $q after apt install" >&2; exit 1; }
+            "$q" --version | head -n1
+          done
+
+      - name: Preflight tools (fail-fast; no silent skips)
+        shell: bash
+        run: |
+          set -euo pipefail
+          bash scripts/linux-verify-preflight.sh --github-env 2>&1 | tee linux-full-preflight.txt
+          # 注：--github-env 把发现的 OVMF 路径写入 GITHUB_ENV（MAN_OVMF_CODE/MAN_OVMF_VARS；A-06 适配后 tests 使用）
+
+      # 说明：--nocapture 让通过测试的 eprintln!("跳过：…") 可见，供 skip audit（若日志过大/干扰，可去掉 `-- --nocapture`；
+      #      skip-audit 会提示"默认 capture，early-return skip 不可见"，此时依赖 preflight + 覆盖差额 + expected skip 清单）。
+      - name: cargo test --workspace (Linux full)
+        shell: bash
+        run: |
+          set -o pipefail
+          cargo test --workspace --no-fail-fast -- --nocapture 2>&1 | tee linux-full-test.log
+
+      # 与 Windows gate 对齐的 ignored 复跑（QEMU 串行 + H1 结构 fuzz 120 例）。
+      - name: "Ignored: QEMU boot smoke (serial) + H1 fuzz 120"
+        shell: bash
+        run: |
+          set -euo pipefail
+          cargo test -p lanc --test checks global_address_is_valid_at_runtime -- --ignored --test-threads=1 --nocapture 2>&1 | tee linux-full-ignored-qemu.log
+          MAN_H1_CASES=120 cargo test -p lanc --test fuzz_h1 fuzz_h1_structural_smoke -- --ignored --test-threads=1 --nocapture 2>&1 | tee linux-full-h1.log
+          # H2 夜间（30 例/批；非 v1 阻塞；nightly/发布前另跑）：MAN_H2_CASES=30 MAN_H2_SEED_BASE=<seed> cargo test -p lanc --test fuzz_h2 -- --ignored --test-threads=1 --nocapture
+
+      - name: Skip / coverage audit
+        if: always()
+        shell: bash
+        run: |
+          set -o pipefail
+          bash scripts/linux-verify-skip-audit.sh --log linux-full-test.log --counts docs/l9.5/evidence-counts.json --max-skip 5 2>&1 | tee linux-full-skip-audit.txt || true
+          # 注：首跑后按实测基线收紧 --max-skip（期望 skip：host_debug... 1 + 缺 OVMF/lld-link 时的 UEFI 测试；正常应 ≤3）；
+          #     `|| true` 仅为保证工件上传；失败判定请看 audit 输出与 cargo 步骤（后续可改严格）。
+
+      - name: Upload Linux full evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: linux-full-evidence
+          path: |
+            linux-full-preflight.txt
+            linux-full-test.log
+            linux-full-ignored-qemu.log
+            linux-full-h1.log
+            linux-full-skip-audit.txt
+          if-no-files-found: error
+
+      # 通过口径（Lead/主线核定）：
+      #   - 本 job 全绿（cargo test 无 failed；ignored 复跑通过）；
+      #   - preflight 无 required missing；skip audit 无异常覆盖差额/无超预期 skip；
+      #   - 记录 commit/run id/工具版本/跳过行；作为 Linux 宿主原生全量证据（GAP-25/L-01），不替代真机/clean VM/Fedora/arm64/1.0。

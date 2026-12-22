@@ -1,0 +1,66 @@
+{
+    "schema":  "man-install-artifacts-audit/v1",
+    "generated_at":  "2026-12-22T17:22:33+08:00",
+    "tool":  "scripts/install-verify-artifacts.ps1",
+    "basis":  "只读：文件哈希/zip 条目/manifest/SBOM/魔数；未运行安装器/未联网/未构建",
+    "mode":  "package",
+    "target_dir":  "C:\\Users\\20823\\Desktop\\Man语言开发\\dist\\stage",
+    "expect_commit":  "d965d547",
+    "expect_commit_source":  "git HEAD",
+    "expected_license_spdx":  "LicenseRef-MITNC-1.0",
+    "git_head":  "d965d547",
+    "package":  {
+                    "manifest_present":  true,
+                    "manifest_kind":  "portable-zip",
+                    "manifest_commit":  "9ccf705",
+                    "manifest_version":  "0.1.0",
+                    "manifest_llvm":  "23.1.7",
+                    "manifest_crt":  "system",
+                    "manifest_llvm_bundled":  false,
+                    "manifest_host":  "x86_64-pc-windows-msvc",
+                    "files_manifest":  6,
+                    "files_verified":  6,
+                    "files_missing":  [
+
+                                      ],
+                    "files_hash_mismatch":  [
+
+                                            ],
+                    "extra_files":  [
+
+                                    ],
+                    "forbidden":  [
+
+                                  ],
+                    "required_missing":  [
+
+                                         ],
+                    "license_old_mit":  true,
+                    "license_matches_repo":  false,
+                    "sbom_present":  true,
+                    "sbom_license":  [
+                                         "MIT"
+                                     ],
+                    "sbom_license_matches":  false,
+                    "commit_matches_expect":  false,
+                    "total_bytes":  2397157
+                },
+    "findings":  [
+                     {
+                         "code":  "license-mismatch",
+                         "detail":  "包内 LICENSE 与仓库 LICENSE（LicenseRef-MITNC-1.0）不一致（旧 MIT / 非 MITNC）"
+                     },
+                     {
+                         "code":  "sbom-license-mismatch",
+                         "detail":  "SBOM 声明 [MIT] 与仓库 LICENSE（LicenseRef-MITNC-1.0）不一致"
+                     },
+                     {
+                         "code":  "commit-mismatch",
+                         "detail":  "manifest.commit=9ccf705 != expected d965d547 (git HEAD)；该包不是候选 commit 的产物（clean-VM 证据不可用）"
+                     }
+                 ],
+    "notes":  [
+
+              ],
+    "verdict":  "FINDINGS (3): asset set is NOT a valid release/clean-VM evidence set"
+}

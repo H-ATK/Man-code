@@ -48,3 +48,17 @@
 - 本文件是追踪/状态；**未宣称 Linux full 通过**（仅静态 spike）；未宣称 Gate-L 通过/1.0 完成/发布；未能跑/未提供环境保持未验/`ENV_BLOCKED`；GAP-03/07/25（P0）不得 waiver（当前仍 PARTIAL）。
 - 本线仅新增/更新自有文件（`linux-test-portability-*`、`verify-*`、`parallel-verify-*`、`scripts/linux-verify-*`）；未改测试/核心/CI/共享/状态；`independent-review` 结论归其报告；`A-*`/CI 为建议，由主线/Lead 实施。
 - **14:00 暂停**：本文件与 spike 为在途可提交边界；实跑/适配/CI 留待恢复后（见 §4）。
+
+---
+
+## 6. 恢复后更新（2026-12-22 17:2x；用户 17:20 恢复；task-7 继续）
+
+- **本轮交付（Linux full v1 交接包）**：`linux-test-portability-patch-proposals-2026-12-22.md`（A-02..A-06 精确 before/after 补丁 + A-08/A-10/A-11/A-12 首跑验证项）、`ci-linux-full-job-draft-2026-12-22.yml`（GHA job 草案）、`scripts/linux-verify-preflight.sh`（工具 preflight + `--github-env` OVMF）、`scripts/linux-verify-skip-audit.sh`（跳过/覆盖审计）、`linux-test-portability-handoff-2026-12-22.md`（交接步骤/预期 skip/验收/决策）；**全部草案，未改测试/核心/CI，未在 Linux/GHA 实跑**。
+- **F 追踪（17:22 只读复核；HEAD `d965d547`）**：F-01/F-03/F-05/F-06 **尚未落地**（`dist` 无修复提交，最近仍 290/287；`install-verify-artifacts` 对 `dist/out` 仍 8 findings、`dist/stage` 仍 3 findings；`license_sbom.mismatch=true`；`artifacts.sums_consistent=false/stale=true`）。F-01 优先（修复已恢复）；**修复提交后本线按窗口复跑** `install-verify-artifacts` + `verify-release-readiness` 核 `license_sbom`/`REL-01/02`，并更新事实索引。
+- **M 追踪**：M-02 已落（`e7249d7e`：grammar 69/95、groups 226、tests 1749、conformance 108+118=226）；**M-01 仍未做** → readiness drift 10 条（grammar 69/95 vs 报告 65/77；conformance `4dd21e9`；real-bench/linux-audit `30c05ef6`；elf `cde047e`；h3/h2 日期；manifest commit `66f84b78` vs HEAD）；EV 计划 14 项 stale 12 + missing 2、drift 8（groups 已对齐）；M-08 本轮交补丁/GHA/preflight/skip-audit；M-07 待主线；M-03 待 GHA 首跑；M-04/M-05/M-06 待续。
+- **CI**：R-06 已落 `66f84b78`（CI 实跑待回填；Windows job）；Linux full job 草案待 Lead/主线落（批次 2）；批次 3（clean/install/rollback/arm64/Fedora）仍待环境/决策。
+- **独立评审**：`bf31096b` 已提交（评审报告/发现；结论/处置归评审员/Lead）；本线只提供事实索引（`verify-evidence-package-index-2026-12-22.md` 已加 17:22 快照），不代读/不代判。
+- **L/E**：L-01（GHA Linux full + spike）、L-02（评审已派/已出报告）、L-05（CI 批准、R-06 已落）按 Lead；**新增待决**：LLVM 版本（23.1.7 tar vs apt）、`lld-link`/OVMF 是否 v1 阻断、GHA 触发/成本、`--nocapture`、H2/H3 是否 v1、legacy `manc`、DAP 107 预期排除、Linux fmt/clippy、Linux `-g` 可复现扩展（详见 handoff §4）；L-03/04/06..L-11 仍待；E-14（证据重生成窗口）为 M-01 前置；E-13/E-01.. 仍 `ENV_BLOCKED`。
+- **未完成（恢复后继续）**：Linux/GHA 实跑（待主线落地 job；本机不可）；A-02..A-06 实施（主线测试范围）；F 修复提交后复核；M-01 证据重生成（待候选冻结/窗口）；独立评审后续事实补充；`conformance-report`/`real-bench` 等重生成。**未宣称 Linux full 通过 / Gate-L 通过 / 1.0 完成 / 发布。**
+- **B4-R4 已提交 `afd2f32f` + 首跑修复 `d78d3c94`（Linux job 未绿/未进测试阶段，不计通过）**：A-02（`cli.rs`）、A-03/A-04/A-06（`checks.rs`）与 `.github/workflows/ci.yml` 新增 `linux-full` job（+131 行；方案 B、`continue-on-error: true` 观察期、内联 preflight、默认 capture + `grep -c 跳过`、ignored QEMU+H1、artifact）；Windows 门 1749/0/6/146 行/912.6s。**Linux 首跑（`d78d3c94` 回填）未进测试阶段**：preflight 缺 `qemu-system-riscv64/riscv32`（Ubuntu 24.04 需 `qemu-system-riscv` 包；已修 apt 追加）；**新 run 待回填**。本线交接包可作对照/首跑审计；3 点建议（skip 可见性：默认 capture 下 `grep 跳过`≈0 → `--nocapture` 或覆盖差额；记录 UEFI expected skip + env 回退；观察期绿后经 Lead/评审再移除 continue-on-error）已写入 handoff §1.5；工具包修正已同步（含 `qemu-system-riscv`）。**F 仍开放**（用户 17:48 确认修复 AI 正在修 F-01；本线 17:22 审计 `license_sbom.mismatch=true`；**待修复提交后按窗口复跑审计，F-01/F-03 保持开放直到提交+证据**）。
+- **独立评审 L2 事实（引自 `independent-review-*`/HANDOFF；非本线结论）**：`bf31096b` 报告结论 `NOT PASSED / NOT READY TO RELEASE`；13 项发现（P0×3：GAP-03/07/25 未关、29/29 故障注入未执行；P1×6 含证据过期/Linux full/真机环境/F-01/F-03/L2 限制；P2×4）；0 项关闭；task-9 响应矩阵/复评进行中；IR-14 HANDOFF 去重已由 Lead 完成（`a98a3839`）。本线仅做事实索引。
