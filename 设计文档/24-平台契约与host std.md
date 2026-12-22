@@ -261,6 +261,8 @@ trait io::Write { fn write_all(&mut self, bytes: &[u8]) -> Result<(), io::Error>
 
 > 本表是**目标能力设计**，现状列才是实现状态。"真"= 规范上该目标族拥有该能力；"仅注入"= 只有显式提供分配器才为真；"std 可用"= 目标形态允许 `use std`（当前无 std crate，全部 ⛔）。UEFI 归 freestanding 家族（固件环境，无进程/线程模型），能力按固件协议单列。
 
+> **D94 兼容目标不改变本表**：32/64 位冷门/DIY 架构的 AOT 兼容（MIR→C/LLVM/胖包）是 1.0 兼容批次（19 §4.17），需目标 profile/BSP/证据；未实现/未验证不计入支持。8/16 位仍非目标。
+
 ### 5.3 allocator 失败策略表
 
 | 构造 | 默认（不可恢复） | 显式可恢复（`try_*`） | `#[no_alloc]` 内 | 当前实现 |
@@ -270,6 +272,41 @@ trait io::Write { fn write_all(&mut self, bytes: &[u8]) -> Result<(), io::Error>
 | `String::from`/`push_str` | abort/panic | `String::try_from`/`try_reserve` → `Err` | 编译错误 | 🟡 失败返回空串/不查 null = GAP-17 |
 | `format` | abort/panic | `try_format` → `Err` | 编译错误 | 🟡 内建；`try_format` 不存在（13 章 §13.3.5-i） |
 | `Region::try_alloc` / `Pool::alloc` | —（没有不可恢复版） | `Err(OutOfMemory)` / `None` | 允许（预分配） | ⬜ 无 `Region`/`Pool` |
+
+### 5.4 多架构目标 profile 与目标解析（D94；规划，未实现）
+
+> 决策见 19 §4.17 D94；12 §12.4.4-C、14 §3.8.6。**规划；不改变当前平台矩阵/现状**。范围仅 32/64 位；8/16 位不做。
+
+**目标 profile 字段（语义）**：
+
+| 字段 | 含义 |
+|---|---|
+| `id`/`name` | 板卡/平台标识（用户可见板卡名/产品名，优先于裸架构名） |
+| `triple`/`arch` | 目标三元组/ISA；只接受 32/64 位目标 |
+| `pointer_bits` | 32 或 64；决定 `usize`/指针/ABI/布局 |
+| `endian`/`abi` | 字节序、C ABI/调用约定/符号/入口 |
+| `layout` | data layout/对齐/链接脚本/内存布局 |
+| `memory` | Flash/RAM/栈/加载地址/分区/容量 |
+| `flash` | 容量/擦除/保护/烧录协议（D95 使用） |
+| `probe_id` | SWD/JTAG/UART/USB/ROM bootloader 等只读身份匹配规则 |
+| `toolchain` | C 编译器/LLVM/SDK/BSP 来源与版本 |
+| `support` | native Tier / AOT 兼容 / planned/partial/unsupported + 证据 |
+| `capabilities` | `has_os`/`has_threads`/`has_fs`/`has_alloc`/`has_stdio`/`has_time` 等（§5.2） |
+
+**目标解析（必须 fail-closed）**：
+
+1. 显式 `--board`/`--target`；
+2. 项目/板卡清单（`mans.toml` 等声明）；
+3. **本机宿主**（仅目标=宿主/显式 host；freestanding/嵌入式项目不得默认宿主）；
+4. 连接的设备探针（D95；只读识别 + 用户确认）；
+5. 显式的胖/可移植模式（D94；胖包选择/VM 运行时）；
+6. 仍无法确定 → **报错并列出候选/指引**。
+
+- **禁止静默回退**：不得在目标不明时默认宿主、VM、模拟器、旧架构或“先烧测试镜像猜架构”；目标与板卡 profile 不一致必须拒绝。
+- **架构 ≠ 板卡**：同架构不同 Flash/RAM/时钟/引脚/启动/分区/烧录算法，必须用 profile；仅选架构不足以嵌入式烧录。
+- **执行路径**：原生 AOT（现有 Tier）/构建期 AOT（MIR→C/LLVM）/胖二进制/可选应用级 VM；运行时机器码翻译仅 PC/旧二进制兼容，不是默认；系统级 BSP/驱动/ISR/MMIO/DMA 仍需目标平台实现；8/16 不支持。
+- **D95 烧录助手**消费 profile/probe/容量/自检/烧录服务；其流程和安全约束见 19 §4.18、编辑器 26.4.3/22 ED-61/13 §8.1.1。
+- **源码分离**：profile/后端/烧录相关代码放 `compat/` 与 BSP/嵌入式仓；core 不加设备特判/厂商名；未实现/未验证不得标 supported。**规划，未实现**；不影响当前 §5.2 状态。
 
 ---
 

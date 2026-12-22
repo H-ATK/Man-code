@@ -1,32 +1,30 @@
-# `compat/` — 兼容层源码隔离区（D93）
+# `compat/` — 兼容层源码隔离区（D93 / D94 / D95）
 
 > 本目录只放**可选的兼容层**；主线核心代码在 `crates/`、`lanc`、内核/UI/驱动 core 中。
-> 用户 2026-12-22 决定：主线核心完成后，在 1.0 周期内尽量把兼容做到最大；**兼容源码必须分开放**，便于区分“核心”与“兼容”。
+> 用户 2026-12-22：主线核心完成后，在 1.0 周期内尽量把兼容做到最大；**兼容源码必须分开放**，便于区分“核心”与“兼容”。
 
 ## 目录规则
 
-- **一个兼容项 = 一个顶层目录**：`compat/<name>/`
-  - 硬件目标/BSP：`compat/esp32-c6/`、`compat/esp32-h2/`、`compat/esp32-c5/`、`compat/esp32-p4/`、`compat/<board>/`
-  - 第三方 SDK/ABI：`compat/<sdk-name>/`
-  - 旧格式/旧平台：`compat/legacy-<feature>/`
-- 每个兼容项目录必须有 `README.md`：类型（target/BSP/SDK/legacy）、状态（planned/partial/supported/blocked）、支持矩阵、QEMU/真机证据、构建开关、移除边界、依赖/许可；
-- 第三方源码放在 `compat/<item>/third_party/`，保留上游许可证；
-- 禁止把厂商/板卡/兼容特判写进核心 crates、内核、UI、驱动 core；核心只允许加通用扩展点（target spec / PlatformSpec / ABI hook / driver host）并配通用测试；
+- **一个兼容项 = 一个顶层目录**：`compat/<item>/`；
+- 每个兼容项目录必须有 `README.md`：类型、状态（planned/partial/supported/blocked）、范围、支持矩阵、QEMU/真机证据、构建开关、移除边界、依赖/许可；
+- 第三方源码放 `compat/<item>/third_party/`，保留上游许可证；
+- **禁止**把厂商/板卡/兼容特判写进核心 crates、内核、UI、驱动 core；核心只允许加通用扩展点（target spec / PlatformSpec / ABI hook / driver host / backend trait）并配通用测试；
 - 默认构建/发布**不编译** `compat/`；通过 target/feature/显式开关 opt-in；
 - 移除兼容 = 删除对应 `compat/<item>/` + 关闭开关，不得牵动核心；
-- 未实现/未验证的项只能标 `planned`/`partial`，不得标 `supported`；"写了就算支持"禁止。
+- 未实现/未验证的项只能标 `planned`/`partial`，不得标 `supported`；“写了就算支持”禁止。
 
-## 当前状态
+## 当前状态（2026-12-22）
 
-**尚无可运行兼容层**（计划阶段）。候选（全部 `planned`，按 D93 主线核心完成后再排）：
+**尚无可运行兼容层**（计划阶段）。D93 兼容批次在主线核心完成后、1.0/BOMB-01 前；D94 是 32/64 位多架构 AOT 兼容（非运行时翻译默认）；D95 是编辑器嵌入式烧录助手（post-Gate-E）。
 
-| 兼容项 | 类型 | 状态 | 备注 |
+| 兼容项 | 类型 | 状态 | 说明 |
 |---|---|---|---|
-| `esp32-c6` / `esp32-h2` / `esp32-c5` | target/BSP | planned | RV32IMAC，目标最接近；需新 BSP/驱动 |
-| `esp32-p4` | target/BSP | planned | 高性能 RISC-V；非当前目标 |
-| `esp32-c3` | target/BSP | planned（不建议） | RV32IMC 无 A，与当前 riscv32imac 目标不匹配 |
-| `win32` / `legacy-*` | SDK/legacy | planned | 按成本/价值/隔离/验证排序，另行评审 |
+| `portable-aot` | AOT 后端 (D94) | planned | MIR→C / MIR→LLVM / 目标 profile；覆盖有 C/LLVM 的 32/64 冷门/DIY CPU |
+| `fat-binary` | 打包 (D94) | planned | 多目标原生镜像 + manifest；无运行时翻译；体积可大；裸机多镜像包 |
+| `portable-vm` | VM/JIT (D94) | planned（可选） | 仅应用级/沙箱，非默认、非系统级；性能/TCB 有代价 |
+| `embedded-flash` | 编辑器/工具链 (D95) | planned | probe-first、板卡 profile、容量/自检/烧录/校验；跨编辑器/嵌入式仓 |
+| `esp32-*`（如 C6/H2/C5/P4、Xtensa 经 C 工具链） | target/BSP (D93/D94) | planned | 32/64 位；需板卡 profile/BSP/证据；8/16 仍不做 |
 
-**默认不做（不因兼容最大化重开）**：Xtensa（ESP8266/ESP32/S2/S3）、8/16 位、XT/AT、8086。
-**平台顺序不变**：主线核心 →（Gate-L）→ 1.0 兼容批次（尽量最大化）→ BOMB-01。
-**详见**：`设计文档/19-风险登记册与决策记录.md` §4.16 D93。
+**默认不做（不因兼容最大化重开）**：8/16 位、XT/AT、8086；**Xtensa 原生后端**不做（可通过 C 工具链/VM 做应用级兼容，不承诺 native Tier）。
+**平台顺序不变**：主线核心 →（Gate-L）→ 1.0 兼容批次（尽量最大化）→ BOMB-01；D95 post-Gate-E。
+**详见**：`设计文档/19-风险登记册与决策记录.md` §4.16 D93 / §4.17 D94 / §4.18 D95；`12 §12.4.4-C`、`14 §3.8.6`、`24 §5.4`。
