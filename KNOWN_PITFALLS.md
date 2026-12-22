@@ -157,6 +157,14 @@
 - **回归**：`crates/lanc/tests/const_array_len.rs`（17 负例）、`crates/lanc/tests/const_len_expr.rs`（表达式正例 + 22 负例）、`l-types` 单测、`const_eval_ops.rs`/`const_eval_float_cast.rs`（共享语义）、`grammar_contract`（G-S-27..30）。
 - **证据**：`docs/l9.5/gl-11a-const-array-len-2026-12-19.md`、`docs/l9.5/gl-11a-const-len-expr-2026-12-19.md`、21 §253/§254。
 
+## P-141 GAP-03 `&mut T` 实参 → `&T` 形参共享重借用（B5-R3/2026-12-22 晚）：check HIR 改写 `&*arg` + 6 处实参点；仅实参位置
+
+- **背景**：B3-R13/R21、B5-R2 后 m5 边界「`read(r)`（`r: &mut C` 给 `&C` 形参）→ E-TYPE-MISMATCH（Man 不做隐式转换）」；Rust 允许 `&mut T` 传给 `&T`。本轮由**实参位置**共享重借用补齐（安全：callee 只读；借用规则仍生效）。
+- **实现**：`l-hir/src/check.rs` 新 `coerce_mut_ref_to_shared(arg, want)`：want `&T`、actual `&mut T` 且 inner 相同 → 把 arg 替换为 HIR `&*arg`（`Unary{Ref, Unary{Deref, arg}}`，`ty=&T`）；lowering 走既有路径 → MIR `ref _n.*`（零运行时变化；与 `r.get()` 同形）。调用点：普通函数/关联函数/结构体构造器/枚举 payload/trait `dyn` 方法/固有方法/闭包间接调用实参（后者的 `expect` 前先做 array/string/mut-ref 强转）。
+- **坑/注意**：① **只做实参位置**——`let q: &C = r`、赋值、`return r` 给 `&C` 仍 `E-TYPE-MISMATCH`（m6 边界测试；help 仍是通用「Man 不做隐式转换」，别误以为全局）；② `&T`→`&mut T` 仍拒绝（m5 改反向负例）；③ 临时 `read(&mut c)` 可，但若 `c` 已被别的活跃 `&mut` 借用 → 仍 `E-BORROW-CONFLICT`（如 `let r: &mut C = &mut c; read(&mut c)`；借用规则不变，不是本项 bug）；④ 闭包语法要写返回类型 `|p: &C| -> i64 { ... }`（否则 E-PARSE-TYPE「闭包必须写返回类型」）；⑤ 改测试数后 `evidence-counts -Update` + manifest.tests + 声明（1749→1750→**1751**；本轮 bins 129/ignored 6/cargo-passed 1749/门预期 1751）。
+- **测试**：`method_receiver.rs` 8/8（新 `mut_ref_arg_reborrows_as_shared` `--run` 51、MIR `ref _`+`.*`；m5 反向负例；m6 let 边界）；6 二进制 71/0；`l-hir`/`l-mir`/`l-borrow` 过；探针 `--run` 29/20/51。
+- **仍开放**：GAP-03 其余项（见 R3 证据 §4）；let/赋值/返回的 `&mut`→`&` 隐式重借用；`&mut T` 实参给 `&T` 的重借用生命周期语义与 NLL 交互后续可扩展；GAP-03 未关闭。
+
 ## P-140 GAP-03 任意层 `Ref`/`Box` 接收者链方法自动解引用（B5-R2/2026-12-22 晚）：check 逐层剥层 + lower `deref_chain` 任意层 + 共享层沿链判定
 
 - **背景**：B3-R13（`&mut T` 上调 `&self`/按值 `r.byval()`）、B3-R21（`Box` 自动解引用）后边界为「一层 `Ref` + `Box` 链；嵌套 `&mut &mut T` 仍 `E-METHOD-NOT-FOUND`」（`method_receiver.rs` m4/b4 负例、注释边界）。

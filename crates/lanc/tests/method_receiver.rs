@@ -12,7 +12,12 @@
 //! - Value：取 `*r` 作实参（`Operand::Copy(place + Deref)`）——Copy 纯数据按值拷贝；owned（needs_drop）由
 //!   move_check 报 `E-MOVE-OUT-OF-REF`。
 //!
-//! 未改：`&T` 调 `&mut self`（仍 `E-TYPE-MISMATCH`）、`&mut T` 实参→`&T` 形参不隐式强转（仍 `E-TYPE-MISMATCH`）。
+//! 未改：`&T` 调 `&mut self`（仍 `E-TYPE-MISMATCH`）。
+//!
+//! **B5-R3（GAP-03 P0）**：**`&mut T` 实参 → `&T` 形参共享重借用**（旧 m5 边界「不隐式强转」补齐；Rust 式）——
+//! check 把实参改写为 `&*arg`（HIR `Unary{Ref, Unary{Deref, arg}}`；lowering `ref _n.*`，与 `r.get()` 重借用同形，
+//! 零运行时变化）；覆盖函数/方法/关联函数/闭包间接调用/构造器实参；`&T`→`&mut T` 仍 `E-TYPE-MISMATCH`；
+//! `let q: &T = r`、赋值、返回仍不隐式（边界 m6）。见 `mut_ref_arg_reborrows_as_shared` 与边界 m5/m6。
 //!
 //! **B5-R2（GAP-03 P0）**：**任意层 `Ref`/`Box` 接收者链自动解引用**——旧「一层 `Ref` + `Box` 链」→ 嵌套
 //! `&mut &mut T` / `& &T` / `&mut &mut Box<T>` 曾 `E-METHOD-NOT-FOUND`；现 check/lowering 逐层剥到最内层 impl
@@ -171,7 +176,8 @@ fn main() i64 {{
 /// R13 边界/负例：① `&T` 调 `&mut self` → `E-TYPE-MISMATCH`「不能通过 `&T` 调用」；
 /// ② owned 值（含 String）经 `&mut`/`&` 调按值 `self` 方法 → `E-MOVE-OUT-OF-REF`（`*r` 不拥有值）；
 /// ③ 嵌套 `&mut &C` 调 `&mut self` → `E-TYPE-MISMATCH`「不能通过 `&T` 调用」（B5-R2：共享层在引用链内也拒绝）；
-/// ④ `read(r)`（`&mut C` 实参给 `&C` 形参）→ `E-TYPE-MISMATCH`（不隐式强转，边界未改）。
+/// ④ `mutate(q)`（`&C` 实参给 `&mut C` 形参）→ `E-TYPE-MISMATCH`（反向不隐式；B5-R3 起 `&mut T`→`&T` 实参允许）；
+/// ⑤ `let q: &C = r`（`&mut C` 初始化 `&C`）→ `E-TYPE-MISMATCH`（let 位置仍不隐式；仅实参重借用，B5-R3 边界）。
 #[test]
 #[allow(clippy::vec_init_then_push)]
 fn method_receiver_boundaries() {
@@ -204,10 +210,16 @@ fn method_receiver_boundaries() {
         "不能通过 `&T` 调用 `&mut self` 方法 `inc`",
     ));
     cases.push((
-        "m5_mutref_arg_coerce.man",
-        "struct C {\n    n: i64\n}\nimpl C {\n    fn get(&self) i64 {\n        return self.n\n    }\n}\nfn read(p: &C) i64 {\n    return p.n\n}\nfn main() i64 {\n    let mut c = C(5i64)\n    let r: &mut C = &mut c\n    return read(r)\n}\n".to_string(),
+        "m5_shared_arg_to_mut.man",
+        "struct C {\n    n: i64\n}\nfn mutate(p: &mut C) {\n    p.n = p.n + 1i64\n}\nfn main() i64 {\n    let c = C(5i64)\n    let q: &C = &c\n    mutate(q)\n    return 0i64\n}\n".to_string(),
         "E-TYPE-MISMATCH",
-        "实参需要 `&C`，却得到 `&mut C`",
+        "实参需要 `&mut C`，却得到 `&C`",
+    ));
+    cases.push((
+        "m6_mutref_let_boundary.man",
+        "struct C {\n    n: i64\n}\nfn read(p: &C) i64 {\n    return p.n\n}\nfn main() i64 {\n    let mut c = C(5i64)\n    let mut r: &mut C = &mut c\n    let q: &C = r\n    return read(q)\n}\n".to_string(),
+        "E-TYPE-MISMATCH",
+        "`q` 的初始值需要 `&C`，却得到 `&mut C`",
     ));
     for (name, body, code, needle) in cases {
         let src = source("mneg", name, &format!("{hdr}{body}"));
@@ -488,6 +500,80 @@ fn main() i64 {{
     assert!(
         mir.contains("ref mut "),
         "`rr.bump()` 应发 `ref mut`（重借用最内层 `&mut C`）：\n{mir}"
+    );
+    let _ = std::fs::remove_dir_all(&home);
+}
+
+/// B5-R3（GAP-03 P0）：**`&mut T` 实参 → `&T` 形参共享重借用**（Rust 式；m5 旧边界补齐）——
+/// ① 普通函数实参 `read(r)`、多实参 `read2(r, 1, r)`；② 方法实参 `C(2).take_shared(r)`；③ 关联函数实参
+/// `C::sum(r, r)`；④ 闭包间接调用实参 `g(r)`；⑤ 临时 `&mut` 实参 `read(&mut c)`；⑥ 调用后 `r` 仍可用
+/// （`r.bump(); r.get()`）；MIR 应出现共享重借用 `ref _n.*`（与 `r.get()` 同形）。`--run` 期望 51。
+#[test]
+fn mut_ref_arg_reborrows_as_shared() {
+    prepare("mreborrow");
+    let home = target_home("mreborrow");
+    let text = format!(
+        r#"{HDR}
+struct C {{
+    n: i64
+}}
+impl C {{
+    fn get(&self) i64 {{
+        return self.n
+    }}
+    fn take_shared(&self, p: &C) i64 {{
+        return self.n + p.n
+    }}
+    fn bump(&mut self) {{
+        self.n = self.n + 1i64
+    }}
+    fn sum(a: &C, b: &C) i64 {{
+        return a.n + b.n
+    }}
+}}
+fn read(p: &C) i64 {{
+    return p.n
+}}
+fn read2(p: &C, k: i64, q: &C) i64 {{
+    return p.n + k + q.n
+}}
+fn temp_case() i64 {{
+    let mut c = C(4i64)
+    return read(&mut c)
+}}
+fn read_closure() i64 {{
+    let mut c = C(3i64)
+    let mut r: &mut C = &mut c
+    let g = |p: &C| -> i64 {{ return p.n + 1i64 }}
+    let a = g(r)
+    r.bump()
+    return a + r.get()
+}}
+fn main() i64 {{
+    let mut c = C(5i64)
+    let mut r: &mut C = &mut c
+    let a = read(r)
+    let b = read2(r, 1i64, r)
+    let d = C(2i64).take_shared(r)
+    let f = C::sum(r, r)
+    r.bump()
+    let e = r.get()
+    return a + b + d + f + e + temp_case() + read_closure()
+}}
+"#
+    );
+    let src = source("mreborrow", "mut_ref_arg.man", &text);
+    let (c, o, e) = run_in(&home, &["--run", src.to_str().expect("utf8")]);
+    assert_eq!(
+        c,
+        Some(51),
+        "&mut 实参共享重借用应返回 51（5+11+7+10+6+4+8）：out={o} err={e}"
+    );
+    let (mc, mir, me) = run_in(&home, &["--emit-mir", src.to_str().expect("utf8")]);
+    assert_eq!(mc, Some(0), "emit-mir 应成功：{me}");
+    assert!(
+        mir.contains("ref _") && mir.contains(".*"),
+        "`&mut T` 实参→`&T` 应发共享重借用 `ref _n.*`（不能直接传 `&mut` 指针）：\n{mir}"
     );
     let _ = std::fs::remove_dir_all(&home);
 }

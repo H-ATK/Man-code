@@ -971,6 +971,7 @@ impl Checker<'_> {
                                     if let Some(want) = expected {
                                         self.coerce_ref_array_to_slice(arg, want);
                                         self.coerce_ref_string_to_str(arg, want);
+                                        self.coerce_mut_ref_to_shared(arg, want);
                                     }
                                 }
                                 if !arity_ok {
@@ -1053,6 +1054,7 @@ impl Checker<'_> {
                                     // 否则关联函数实参的切片/String 强转会被 `expect` 误报。
                                     self.coerce_ref_array_to_slice(arg, want);
                                     self.coerce_ref_string_to_str(arg, want);
+                                    self.coerce_mut_ref_to_shared(arg, want);
                                     if let Some(actual) = arg.ty {
                                         self.expect(actual, want, arg.span, "实参");
                                     }
@@ -1082,6 +1084,7 @@ impl Checker<'_> {
                                     if let Some(want) = expected {
                                         self.coerce_ref_array_to_slice(arg, want);
                                         self.coerce_ref_string_to_str(arg, want);
+                                        self.coerce_mut_ref_to_shared(arg, want);
                                     }
                                 }
                                 if fields.len() != args.len() {
@@ -1200,6 +1203,7 @@ impl Checker<'_> {
                                     if let Some(want) = expected {
                                         self.coerce_ref_array_to_slice(arg, want);
                                         self.coerce_ref_string_to_str(arg, want);
+                                        self.coerce_mut_ref_to_shared(arg, want);
                                     }
                                 }
                                 if fields.len() != args.len() {
@@ -1378,8 +1382,13 @@ impl Checker<'_> {
                         }
                         for (index, arg) in args.iter_mut().enumerate() {
                             let expected = params.get(index).copied();
-                            let actual = self.infer(arg, expected);
-                            if let (Some(a), Some(w)) = (actual, expected) {
+                            let _ = self.infer(arg, expected);
+                            if let Some(want) = expected {
+                                self.coerce_ref_array_to_slice(arg, want);
+                                self.coerce_ref_string_to_str(arg, want);
+                                self.coerce_mut_ref_to_shared(arg, want);
+                            }
+                            if let (Some(a), Some(w)) = (arg.ty, expected) {
                                 self.expect(a, w, arg.span, "间接调用实参");
                             }
                         }
@@ -5276,6 +5285,7 @@ impl Checker<'_> {
                             // 第 210 轮：`&[T;N]`→`&[T]`、`&String`→`&str` 实参隐式强转。
                             self.coerce_ref_array_to_slice(arg, *want);
                             self.coerce_ref_string_to_str(arg, *want);
+                            self.coerce_mut_ref_to_shared(arg, *want);
                             if let Some(actual) = arg.ty {
                                 self.expect(actual, *want, arg.span, "实参");
                             }
@@ -5418,6 +5428,7 @@ impl Checker<'_> {
                         // 第 210 轮：`&[T;N]`→`&[T]`、`&String`→`&str` 实参隐式强转。
                         self.coerce_ref_array_to_slice(arg, expected);
                         self.coerce_ref_string_to_str(arg, expected);
+                        self.coerce_mut_ref_to_shared(arg, expected);
                         if let Some(actual) = arg.ty {
                             self.expect(actual, expected, arg.span, "方法实参");
                         }
@@ -7383,6 +7394,52 @@ impl Checker<'_> {
             kind: HirExprKind::StrFromString {
                 string: Box::new(inner),
                 ty: want,
+            },
+            ty: Some(want),
+            span,
+        };
+        true
+    }
+
+    /// B5-R3（GAP-03 P0）：**`&mut T` 实参 → `&T` 形参的共享重借用**（m5 边界「不隐式强转」补齐；
+    /// Rust 式 `&mut T` 可传给 `&T`）。成功时把实参改写成 `&*arg`（HIR `Unary{Ref, Unary{Deref, expr}}`，
+    /// 类型 `&T`）；lowering 生成 MIR `ref _n.*`（与 `r.get()` 接收者重借用同形，零运行时变化）。
+    /// **只做共享重借用**：`&T`→`&mut T` 仍拒绝；`let`/赋值/返回位置暂不隐式（仍 `E-TYPE-MISMATCH`）。
+    fn coerce_mut_ref_to_shared(&mut self, arg: &mut HirExpr, want: TyId) -> bool {
+        let want_inner = match self.types.data(want) {
+            l_types::TyData::Ref {
+                mutable: false,
+                inner,
+            } => *inner,
+            _ => return false,
+        };
+        let Some(actual) = arg.ty else {
+            return false;
+        };
+        let actual_inner = match self.types.data(actual) {
+            l_types::TyData::Ref {
+                mutable: true,
+                inner,
+            } => *inner,
+            _ => return false,
+        };
+        if actual_inner != want_inner {
+            return false;
+        }
+        let span = arg.span;
+        let inner = std::mem::replace(arg, HirExpr::new(HirExprKind::Bool(false), span));
+        let deref = HirExpr {
+            kind: HirExprKind::Unary {
+                op: UnOp::Deref,
+                expr: Box::new(inner),
+            },
+            ty: Some(want_inner),
+            span,
+        };
+        *arg = HirExpr {
+            kind: HirExprKind::Unary {
+                op: UnOp::Ref,
+                expr: Box::new(deref),
             },
             ty: Some(want),
             span,
