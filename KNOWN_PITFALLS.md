@@ -157,6 +157,15 @@
 - **回归**：`crates/lanc/tests/const_array_len.rs`（17 负例）、`crates/lanc/tests/const_len_expr.rs`（表达式正例 + 22 负例）、`l-types` 单测、`const_eval_ops.rs`/`const_eval_float_cast.rs`（共享语义）、`grammar_contract`（G-S-27..30）。
 - **证据**：`docs/l9.5/gl-11a-const-array-len-2026-12-19.md`、`docs/l9.5/gl-11a-const-len-expr-2026-12-19.md`、21 §253/§254。
 
+## P-142 GAP-03 `&mut T`→`&T` 共享重借用到 `let`/赋值/数组元素（B5-R4/2026-12-22 夜）：三处 check 调用；返回不适用（GAP-01）
+
+- **背景**：R3 只做实参位置（m6 let 边界仍 `E-TYPE-MISMATCH`）；R4 把 `coerce_mut_ref_to_shared` 扩到 `let` 初值、赋值（含字段赋值）、数组字面量元素（期望数组类型给元素类型时）。
+- **实现**：`l-hir/src/check.rs`：`Let`（infer 后强转，`actual` 改 mut）、`Assign`（`place_ty` 已知时强转 RHS，在 `forbid_cap_copy`/`expect` 前）、`ArrayLit`（`want_elem` 循环内）；helper 注释更新。返回位置不做：**GAP-01 禁止函数返回引用**（`ty_contains_ref`），所以 `return r` 给 `&T` 天然不适用；`let q: &C = r` 可以，随后 `r.bump()` 仍可用（q 的共享借用随最后使用结束——NLL 边界现状，测试覆盖）。
+- **坑/注意**：① `let m: &mut C = q`（`&C`→`&mut C`）仍拒绝（m6 改反向负例，别把 m6 写成旧正向）；② 借用规则不变：共享 q 仍活跃时改 `r` 可能 `E-BORROW-CONFLICT`（按 NLL 最后使用判；如需测试构造，先用 q 再 `r.bump()`）；③ 数组字面量只在**有期望数组类型**时逐元素强转（`[r, r]` 无标注则元素类型 `&mut C`/推断，不是本项）；④ 测试数 1751→**1752**（bins 129/ignored 6/cargo-passed 1750/门预期 1752）。
+- **测试**：`method_receiver.rs` 9/9（新 `mut_ref_reborrows_at_let_and_assign` `--run` 39；m6 反向负例）；6 二进制 72/0；`l-hir`/`l-mir`/`l-borrow` 过；探针 `--run` 39、负例 E-TYPE-MISMATCH。
+- **unsized 排除（重要）**：共享重借用只做**定大小** inner（`C`/`i64`/`String`? 后者走 str coerce 等）；`&mut [T]`→`&[T]`、`&mut str`→`&str`、`&mut dyn`→`&dyn` **不做**——MIR `ref _3.*`（`_3: &mut [i64]`）对胖指针地点 len 语义错（`let s: &[i64] = &mut a[1..4]` 得 `s.len=1` 误值，首轮门 `checks::mut_slice_views_run_and_borrow` 抓到）；已在 helper 排除（`TyData::Slice/Str/TraitObject`），`mut_slice_shared_let` 负例保留；后续若做 unsized 重借用需专门 lower/emit（按 ptr+len 拷贝胖指针）而非 `&*`。`&mut String`→`&str` 仍走既有 coerce。
+- **仍开放**：GAP-03 其余项；元组字面量/闭包返回等位置未做；函数返回引用 GAP-01；unsized 重借用；GAP-03 未关闭。
+
 ## P-141 GAP-03 `&mut T` 实参 → `&T` 形参共享重借用（B5-R3/2026-12-22 晚）：check HIR 改写 `&*arg` + 6 处实参点；仅实参位置
 
 - **背景**：B3-R13/R21、B5-R2 后 m5 边界「`read(r)`（`r: &mut C` 给 `&C` 形参）→ E-TYPE-MISMATCH（Man 不做隐式转换）」；Rust 允许 `&mut T` 传给 `&T`。本轮由**实参位置**共享重借用补齐（安全：callee 只读；借用规则仍生效）。

@@ -17,7 +17,12 @@
 //! **B5-R3（GAP-03 P0）**：**`&mut T` 实参 → `&T` 形参共享重借用**（旧 m5 边界「不隐式强转」补齐；Rust 式）——
 //! check 把实参改写为 `&*arg`（HIR `Unary{Ref, Unary{Deref, arg}}`；lowering `ref _n.*`，与 `r.get()` 重借用同形，
 //! 零运行时变化）；覆盖函数/方法/关联函数/闭包间接调用/构造器实参；`&T`→`&mut T` 仍 `E-TYPE-MISMATCH`；
-//! `let q: &T = r`、赋值、返回仍不隐式（边界 m6）。见 `mut_ref_arg_reborrows_as_shared` 与边界 m5/m6。
+//! `let`/赋值/数组元素位置：**B5-R4 起也走同一共享重借用**（见下）；返回位置不适用（GAP-01：v1 函数不能返回引用）。
+//! 见 `mut_ref_arg_reborrows_as_shared`、`mut_ref_reborrows_at_let_and_assign` 与边界 m5/m6。
+//!
+//! **B5-R4（GAP-03 P0）**：`coerce_mut_ref_to_shared` 扩到 **`let` 初值**（`let q: &T = r`）、**赋值**（`q = r`/
+//! 字段赋值）与**数组字面量元素**（`[r, r]` → `[&T; 2]`）；`&T`→`&mut T` 仍 `E-TYPE-MISMATCH`（m6 改
+//! `let m: &mut C = q`）；`let` 后 `r` 仍可 `r.bump()`（q 的共享借用随最后使用结束，NLL 边界现状）。
 //!
 //! **B5-R2（GAP-03 P0）**：**任意层 `Ref`/`Box` 接收者链自动解引用**——旧「一层 `Ref` + `Box` 链」→ 嵌套
 //! `&mut &mut T` / `& &T` / `&mut &mut Box<T>` 曾 `E-METHOD-NOT-FOUND`；现 check/lowering 逐层剥到最内层 impl
@@ -177,7 +182,7 @@ fn main() i64 {{
 /// ② owned 值（含 String）经 `&mut`/`&` 调按值 `self` 方法 → `E-MOVE-OUT-OF-REF`（`*r` 不拥有值）；
 /// ③ 嵌套 `&mut &C` 调 `&mut self` → `E-TYPE-MISMATCH`「不能通过 `&T` 调用」（B5-R2：共享层在引用链内也拒绝）；
 /// ④ `mutate(q)`（`&C` 实参给 `&mut C` 形参）→ `E-TYPE-MISMATCH`（反向不隐式；B5-R3 起 `&mut T`→`&T` 实参允许）；
-/// ⑤ `let q: &C = r`（`&mut C` 初始化 `&C`）→ `E-TYPE-MISMATCH`（let 位置仍不隐式；仅实参重借用，B5-R3 边界）。
+/// ⑤ `let m: &mut C = q`（`&C` 初始化 `&mut C`）→ `E-TYPE-MISMATCH`（反向不隐式；B5-R4 起 `let` 位置允许 `&mut T`→`&T`）。
 #[test]
 #[allow(clippy::vec_init_then_push)]
 fn method_receiver_boundaries() {
@@ -216,10 +221,10 @@ fn method_receiver_boundaries() {
         "实参需要 `&mut C`，却得到 `&C`",
     ));
     cases.push((
-        "m6_mutref_let_boundary.man",
-        "struct C {\n    n: i64\n}\nfn read(p: &C) i64 {\n    return p.n\n}\nfn main() i64 {\n    let mut c = C(5i64)\n    let mut r: &mut C = &mut c\n    let q: &C = r\n    return read(q)\n}\n".to_string(),
+        "m6_shared_to_mut_let.man",
+        "struct C {\n    n: i64\n}\nfn main() i64 {\n    let c = C(5i64)\n    let q: &C = &c\n    let m: &mut C = q\n    return 0i64\n}\n".to_string(),
         "E-TYPE-MISMATCH",
-        "`q` 的初始值需要 `&C`，却得到 `&mut C`",
+        "`m` 的初始值需要 `&mut C`，却得到 `&C`",
     ));
     for (name, body, code, needle) in cases {
         let src = source("mneg", name, &format!("{hdr}{body}"));
@@ -574,6 +579,73 @@ fn main() i64 {{
     assert!(
         mir.contains("ref _") && mir.contains(".*"),
         "`&mut T` 实参→`&T` 应发共享重借用 `ref _n.*`（不能直接传 `&mut` 指针）：\n{mir}"
+    );
+    let _ = std::fs::remove_dir_all(&home);
+}
+
+/// B5-R4（GAP-03 P0）：**`&mut T` → `&T` 共享重借用到 `let`/赋值/数组元素**——
+/// ① `let q: &C = r`（`r: &mut C`），`read(q)` 后 `r.bump()` 仍可用（q 的共享借用随最后使用结束）；
+/// ② 赋值 `q = r`（`q: &C`、`r: &mut C`）；③ 数组字面量 `[r, r]` → `[&C; 2]`；MIR 应出现 `ref _n.*`。
+/// `--run` 期望 39 = let_case 13（6+7）+ assign_case 8 + array_case 18（9+9）。
+#[test]
+fn mut_ref_reborrows_at_let_and_assign() {
+    prepare("mletassign");
+    let home = target_home("mletassign");
+    let text = format!(
+        r#"{HDR}
+struct C {{
+    n: i64
+}}
+impl C {{
+    fn get(&self) i64 {{
+        return self.n
+    }}
+    fn bump(&mut self) {{
+        self.n = self.n + 1i64
+    }}
+}}
+fn read(p: &C) i64 {{
+    return p.n
+}}
+fn let_case() i64 {{
+    let mut c = C(6i64)
+    let mut r: &mut C = &mut c
+    let q: &C = r
+    let a = read(q)
+    r.bump()
+    return a + r.get()
+}}
+fn assign_case() i64 {{
+    let mut c1 = C(2i64)
+    let mut c2 = C(8i64)
+    let mut q: &C = &c1
+    let mut r: &mut C = &mut c2
+    q = r
+    return read(q)
+}}
+fn array_case() i64 {{
+    let mut c = C(9i64)
+    let mut r: &mut C = &mut c
+    let arr: [&C; 2] = [r, r]
+    return read(arr[0]) + read(arr[1])
+}}
+fn main() i64 {{
+    return let_case() + assign_case() + array_case()
+}}
+"#
+    );
+    let src = source("mletassign", "mut_ref_let_assign.man", &text);
+    let (c, o, e) = run_in(&home, &["--run", src.to_str().expect("utf8")]);
+    assert_eq!(
+        c,
+        Some(39),
+        "let/赋值/数组元素共享重借用应返回 39（13+8+18）：out={o} err={e}"
+    );
+    let (mc, mir, me) = run_in(&home, &["--emit-mir", src.to_str().expect("utf8")]);
+    assert_eq!(mc, Some(0), "emit-mir 应成功：{me}");
+    assert!(
+        mir.contains("ref _") && mir.contains(".*"),
+        "`let q: &C = r`/`q = r`/`[r, r]` 应发共享重借用 `ref _n.*`：\n{mir}"
     );
     let _ = std::fs::remove_dir_all(&home);
 }

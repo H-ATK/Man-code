@@ -9543,6 +9543,8 @@ fn string_slicing_runs_and_borrows() {
 /// `&base[a..b]` 与 `base[a..b]` 同义（`&[T]`/`&str`，不套 `&&`）；独占借用（活着时改/读基、再取
 /// `&mut` 切片、`vec_push(v)` 均报 `E-BORROW-CONFLICT`；`&mut r[1..3]` 活着时写 `r` 也报冲突）；
 /// 非可变基 `E-ASSIGN-IMMUTABLE`；`&str`/`String` 可变切片 `E-TYPE-MISMATCH`；越界/逆序 trap。
+/// B5-R3/R4（GAP-03）：`&mut T`→`&T` 共享重借用只做**定大小** T；`&mut [T]`→`&[T]` 等 unsized 重借用
+/// 仍 `E-TYPE-MISMATCH`（`mut_slice_shared_let` 负例保留；unsized `&*` 胖指针 len 语义待后续）。
 #[test]
 fn mut_slice_views_run_and_borrow() {
     let home = target_home("mut-slice");
@@ -9628,7 +9630,7 @@ fn mut_slice_views_run_and_borrow() {
     }
 
     // 负例：非可变基 / `&mut [T]` 基只读 → E-ASSIGN-IMMUTABLE；字符串可变切片 → E-TYPE-MISMATCH；
-    // `&mut [T]` 不能直接当 `&[T]` 用（无隐式降级）。
+    // `&mut [T]` 不能直接当 `&[T]` 用（B5-R3/R4 共享重借用只做定大小 T；unsized 边界保留）。
     let cases: &[(&str, &str, &str, &str)] = &[
         (
             "mut_slice_immut.man",

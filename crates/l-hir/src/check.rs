@@ -318,10 +318,16 @@ impl Checker<'_> {
                 let mutable = *mutable;
                 let declared = *ty;
                 let diags_before = self.diags.len();
-                let actual = match init {
+                let mut actual = match init {
                     Some(expr) => self.infer(expr, declared),
                     None => None,
                 };
+                // B5-R4（GAP-03）：`let q: &T = r`（`r: &mut T`）→ 共享重借用（R3 实参之外的 let 位置）。
+                if let (Some(expr), Some(d)) = (init.as_mut(), declared) {
+                    if self.coerce_mut_ref_to_shared(expr, d) {
+                        actual = Some(d);
+                    }
+                }
                 // B2-R6：元组解构合成临时名 `__man_tup$<id>_<arity>`——校验「模式元数 == 元组元数」；
                 // 非元组值给出清晰错误（字段读的「这个类型没有字段」可能作为后续噪声再出现）。
                 if let Some(arity) = name
@@ -481,7 +487,13 @@ impl Checker<'_> {
 
             HirStmt::Assign { place, value } => {
                 let place_ty = self.infer(place, None);
-                let value_ty = self.infer(value, place_ty);
+                let mut value_ty = self.infer(value, place_ty);
+                // B5-R4（GAP-03）：`q = r`（`q: &T`、`r: &mut T`）→ 共享重借用（赋值位置；含字段赋值）。
+                if let Some(pt) = place_ty {
+                    if self.coerce_mut_ref_to_shared(value, pt) {
+                        value_ty = Some(pt);
+                    }
+                }
                 self.forbid_cap_copy(value, "赋值会复制它");
 
                 if let (Some(pt), Some(vt)) = (place_ty, value_ty) {
@@ -5682,6 +5694,7 @@ impl Checker<'_> {
                                 if self.infer(e, Some(want_elem)).is_some() {
                                     self.coerce_ref_array_to_slice(e, want_elem);
                                     self.coerce_ref_string_to_str(e, want_elem);
+                                    self.coerce_mut_ref_to_shared(e, want_elem);
                                     if let Some(actual) = e.ty {
                                         self.expect(actual, want_elem, e.span, "数组元素");
                                     }
@@ -7404,7 +7417,8 @@ impl Checker<'_> {
     /// B5-R3（GAP-03 P0）：**`&mut T` 实参 → `&T` 形参的共享重借用**（m5 边界「不隐式强转」补齐；
     /// Rust 式 `&mut T` 可传给 `&T`）。成功时把实参改写成 `&*arg`（HIR `Unary{Ref, Unary{Deref, expr}}`，
     /// 类型 `&T`）；lowering 生成 MIR `ref _n.*`（与 `r.get()` 接收者重借用同形，零运行时变化）。
-    /// **只做共享重借用**：`&T`→`&mut T` 仍拒绝；`let`/赋值/返回位置暂不隐式（仍 `E-TYPE-MISMATCH`）。
+    /// **只做共享重借用**：`&T`→`&mut T` 仍拒绝；B5-R4 起 `let` 初值/赋值/数组元素位置也走同一强转；
+    /// 返回位置不适用（GAP-01：v1 函数不能返回引用）；结构体/枚举构造器与实参已覆盖。
     fn coerce_mut_ref_to_shared(&mut self, arg: &mut HirExpr, want: TyId) -> bool {
         let want_inner = match self.types.data(want) {
             l_types::TyData::Ref {
@@ -7424,6 +7438,15 @@ impl Checker<'_> {
             _ => return false,
         };
         if actual_inner != want_inner {
+            return false;
+        }
+        // 只做**定长/定大小** inner：`&mut [T]`→`&[T]`、`&mut str`→`&str`、`&mut dyn Trait`→`&dyn Trait`
+        // 的 unsized 重借用不在本项（`ref _n.*` 对胖指针地点的 len 语义未验证/会错；`&mut [T]`→`&[T]`
+        // 保持旧 E-TYPE-MISMATCH 边界，如 checks.rs `mut_slice_shared_let`）。`&mut String`→`&str` 由既有 coerce 处理。
+        if matches!(
+            self.types.data(want_inner),
+            l_types::TyData::Slice(_) | l_types::TyData::Str | l_types::TyData::TraitObject { .. }
+        ) {
             return false;
         }
         let span = arg.span;
