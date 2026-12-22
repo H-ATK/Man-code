@@ -368,8 +368,14 @@ jobs:
           # 首跑（run 51027014642）失败但日志 API 需 token → 把关键失败行发成 ::error:: 注解（check-run 注解
           # 可匿名读；每行截 280 字符；最多 40 行），便于主线/评审在无 GH token 下定位；完整日志在 artifact。
           if [ "$code" -ne 0 ]; then
-            grep -E '^error(\[|:)|error\[E[0-9]+\]|panicked at|^test .* FAILED|^failures:|^ *--> ' linux-full-test.log | head -n 40 | while IFS= read -r line; do
+            # 第二/三跑（51027014642 / 51030744259）：cargo test exit 101，但只靠 error/FAILED 行没发出注解
+            # （日志/产物需鉴权，无法匿名定位）→ 除失败行外，**固定把日志最后 15 行也发成 ::error::TAIL 注解**，
+            # 保证下一跑无论失败形态（编译/链接/OOM/被杀/测试挂）都能看到结尾。
+            grep -E '^error(\[|:)|error\[E[0-9]+\]|panicked at|^test .* FAILED|^failures:|^ *--> ' linux-full-test.log | head -n 25 | while IFS= read -r line; do
               echo "::error::${line:0:280}"
+            done || true
+            tail -n 15 linux-full-test.log | while IFS= read -r line; do
+              [ -n "$line" ] && echo "::error::TAIL: ${line:0:260}"
             done || true
           fi
           exit $code

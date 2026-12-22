@@ -34,7 +34,11 @@
 ### 2.2 GHA 首跑（观察期；推送后回填）
 - `ci` workflow 在 push 后运行：Windows `test`（oracle，含 R-06 docs step）+ `linux-full`（观察期，continue-on-error）。
 - **首跑（run `51025163299`，commit `afd2f32f`，2026-12-22 17:42 推送）**：`linux-full` **失败在 Preflight（fail-fast 生效）**——check-run 注解：`preflight missing required tools: qemu-system-riscv64 qemu-system-riscv32`；此前步骤全过（checkout / Rust 1.100.1 / **LLVM 23.1.7 下载+解包+版本** / apt qemu-system-x86+arm+misc+ovmf）；`cargo test`/ignored/上传均 skipped（未跑测试）。**根因**：新版 Ubuntu/QEMU 把 RISC-V 系统模拟器从 `qemu-system-misc` 拆到独立包 `qemu-system-riscv`。**修复**：`ci.yml` apt 步骤在缺 `qemu-system-riscv64/32` 时追加 `apt-get install -y qemu-system-riscv || true`（旧发行版无此包名忽略；可用性仍由 preflight fail-fast 判定）+ 打印 `/usr/bin/qemu-system-*`；已推送触发下一 run。**首跑未进入测试阶段；windows/ubuntu/arm matrix 首跑均绿（除 linux-full 观察期）**。
-- **首跑后续**：（回填：新 run id / preflight 是否通过 / `cargo test --workspace` 结果 / 失败项 / `跳过` 计数 / artifact；连续绿后再移除 `continue-on-error`）。
+- **第二跑（run `51027014642`，commit `d78d3c94`）**：**Preflight 通过**（LLVM 23.1.7 / QEMU x86+arm+riscv（`qemu-system-riscv` 修复生效）/ OVMF / 13 工具齐）；**`cargo test --workspace` 失败（exit 101，job 09:52:38–09:59:36 UTC ≈7min）**；ignored/QEMU/H1 步骤 skipped（前置失败）；`linux-full-logs` artifact 已上传（27,028 B）。**失败细节不可匿名读取**：job logs API 403、artifact 下载 401（需 GH token）；check-run 注解只有 `Process completed with exit code 101`。
+- **第三跑（run `51030744259`，HEAD `23a6f005`，含 `efe1b0f0` 失败注解）**：Preflight 通过；**`cargo test --workspace` 仍 exit 101**（job 10:11:27–10:18:09 UTC ≈6.7min）；注解仍只有 exit 101（`::error::` 失败行 grep 无命中 → 失败形态不是常见 `error[..]/FAILED/panicked` 行，或输出形态与预期不同；**原因待下一跑 TAIL 注解确认**）。
+- **诊断改进（`ci.yml`，本轮末提交）**：失败时除 `error/FAILED/-->` 行外**固定把日志最后 15 行发成 `::error::TAIL:` 注解**（每行 ≤260 字符）→ 下一跑可直接从 check-run 注解看到结尾（区分编译/链接/OOM/被杀/测试挂/构建脚本失败）；完整日志仍在 artifact。
+- **下一步（恢复后）**：看新 run 的 `TAIL` 注解定位首因 → 修复（若为 Linux 专属编译/cfg 问题改测试；若为 QEMU TCG/工具差异按 spike §4；若为 A-08/A-10/A-11 按实测分支）→ 重复至 `linux-full` job conclusion=success 且 `跳过` 仅 expected → 再移除 `continue-on-error` 并计 L-01/M-03。**当前未绿：不计 GAP-25/L-01/1.0、不写 Linux 全量通过**；**2026-12-22 18:17 用户暂停（重启前）→ 本轮收口后停、不自动开新轮，恢复后继续**。
+
 - **判读规则（先定，避免“绿掩盖失败”）**：观察期 workflow 绿色 ≠ Linux full 通过；必须看 `linux-full` job 自身 conclusion=`success` + 无 `FAILED`/`panicked` + `跳过` 仅 expected（DAP 107 cfg 排除、`-g` 1、A-04 PE 1、缺 OVMF/lld-link 时 UEFI）→ 才可进入“连续绿”观察；随后移除 `continue-on-error` 并回填 L-01/M-03。
 
 ## 3. 边界与后续（如实）
