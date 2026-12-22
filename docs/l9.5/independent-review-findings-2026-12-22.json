@@ -1,0 +1,353 @@
+{
+  "kind": "man-independent-review-findings/1",
+  "reviewer": "independent-review",
+  "generated_at": "2026-12-22T14:08:00+08:00",
+  "task": "task-6 (L-02)",
+  "snapshot": {
+    "window": "2026-12-22 13:27-14:08 +08:00",
+    "head": "e83d78a7 (audit snapshot)",
+    "final_head_at_commit": "45c11e59 (B4-R3 closeout: 66f84b78 R-06 minimal CI integration + M-02 manifest refresh; e7249d7e status; 06970eb3 D104 NPU; B4-R3 stopped, no B4-R4)",
+    "head_history": ["7a4fc56e", "480a2aec", "a76930d7 (B4-R2 code)", "008a7da8 (B4-R2 closeout)", "8951e5c3 (verify-release P2)", "e83d78a7 (docs-delivery P3)"],
+    "code_baseline": "a76930d7 (B4-R2 closeout; tests 1749; manifest commit=a76930d7, round=B4-R3/40, updated 13:46:14)",
+    "worktree": "clean for mainline at snapshot e83d78a7; docs-delivery P3 committed e83d78a7; verify-release P2 committed 8951e5c3; after ~13:48:57 uncommitted Lead/mainline WIP (not audited by this review): .github/workflows/ci.yml, scripts/check.ps1 (R-06 integration; check.ps1 running), docs/l9.5/independent? no; 18 sec1 BI 25->32 fix, AGENTS/HANDOFF/manifest/待修/三环/17/19/22/24/BOMB-01/全栈 doc edits",
+    "gate": "B4-R2 full gate PASSED during window: precheck 13:22:18-13:30:06 (468.5s), full gate 13:30:06-13:45:20 (913.2s), 1749/0/6/146 rows, QUALITY GATE PASSED, EVIDENCE COUNTS OK, full conformance; commits a76930d7 + 008a7da8; recorded in ledger/HANDOFF/commit; raw gate log not archived in repo; reviewer did NOT rerun full gate",
+    "post_gate_checks": "13:47:40-13:48 lock-free window, existing target/debug/lanc.exe, read-only: lanc test dogfood/editor-core/src -> 23 passed/0 failed (5.1s); manual-verify.ps1 -CheckOnly -> 26 passed/0 failed (10.8s); manual-tutorial-check.ps1 -CheckOnly -> 19/19 PASS (4s, current committed md); contract-bi.ps1 -CheckOnly -> exit 1, fail=1 (18 sec1 25 vs 32)/warn=1/info=3 (1.5s); contract-all -CheckOnly -> exit 0, fail=0/warn=1/info=5 (8.9s); build_html temp rebuild -> 292,758 B vs desktop 292,608 B mismatch (IR-13)",
+    "pre_commit_recheck": "13:54-13:56: HEAD advanced to e45db80a (fd97a71b Lead acceptance + 18 sec1 25->32 + NPU/GPU/L10 cleanup; 431fcf93 F-05..F-07; e45db80a 14:00 pause). Re-ran contract-bi -CheckOnly -> PASS 0 fail/0 warn/3 info. At 14:08 (HEAD 45c11e59): B4-R3 closeout 66f84b78 landed R-06 minimal CI integration in check.ps1 (blocking Step: contract-all -CheckOnly + manual-verify + manual-tutorial-check) and ci.yml Windows step, plus M-02 manifest refresh (grammar 69 rules/17 decisions/11 precedence/5 tests/95 samples=85 accept+10 reject; groups 226; conformance 108+118=226; report commit marked stale/M-01 pending; tests 1749; commit=66f84b78; updated 14:07:33); full gate with new steps 1749/0/6/146/996.5s + EVIDENCE OK (recorded only, not rerun); CI for new ci.yml step pending backfill; B4-R3 stopped, no B4-R4. IR-11 18-sec1/BI count and R-06 integration addressed; BI single-source generator decision and R-03 termcheck remain; conformance-report.json still old 65/77/226 @4dd21e9 so evidence regeneration (IR-04) still required; HTML still 292,608 B @13:16:21 (IR-13); dist F-01 unchanged (IR-07); docs-delivery WIP (dogfood modules, qemu examples, 18 sec7 user_* names) and verify-release P3 (Linux portability scan/spike, evidence index) uncommitted and not audited; pause from 14:00; remaining items suspended until evening resume.",
+    "candidate_commit": null,
+    "audit_level": "L2-read-only (independent, read-only; static re-computation + post-gate targeted checks with existing binary; no cargo/build/full gate/QEMU/VM/clean-environment reproduction; not L3; no response/re-review loop yet)",
+    "not_audit_grade_under_plan_sec2": true,
+    "reason": "release-independent-review-plan 2026-12-22 sec2 requires independent environment reproduction/personally running key commands and response closure; this review ran only read-only static checks and existing-binary targeted checks, no clean-clone build/full gate/QEMU/VM, is an AI reviewer not external L3, and has no response loop yet"
+  },
+  "verdict": {
+    "gate_l": "NOT PASSED",
+    "language_1_0": "NOT COMPLETE",
+    "release_ready": false,
+    "released_version": "none (no 1.0/formal release; historical tags v0.1.0-v0.5.0 and dev-latest prerelease exist; GitHub Releases not queryable)",
+    "statement": "Gate-L NOT PASSED; 1.0 NOT COMPLETE; NOT READY TO RELEASE; no formal release. P0 GAP-03/07/25 remain PARTIAL and may not be waived.",
+    "gate_1_0_sec_3_6_2": "NOT PASSED: #4 unmet (P0 GAP-03/07/25 open; P1 open); #1/#3/#5/#6/#7/#8/#9 partial or unverified on candidate; #2 historical only",
+    "incremental_note": "B4-R2 full gate passed during the review window (a76930d7+008a7da8; precheck 468.5s; full gate 1749/0/6/146 rows/913.2s; full conformance; EVIDENCE COUNTS OK; tests 1747->1749; manifest round B4-R3). This is GAP-25 performance/correctness incremental progress and does not change P0 GAP not closed / Gate-L NOT PASSED / 1.0 NOT COMPLETE. Recorded only; raw gate log not archived; reviewer did not rerun the gate."
+  },
+  "findings": [
+    {
+      "id": "IR-01",
+      "severity": "P0",
+      "blocking": true,
+      "area": "Gate-L / 1.0 readiness",
+      "title": "Gate-L and 1.0 do not meet pass conditions",
+      "evidence": [
+        "设计文档/17-路线图、里程碑与验收.md L620-L632 (3.6.2 nine conditions; #4 L625)",
+        "docs/l9.5/verify-release-readiness-2026-12-22.json: gate.open_p0=[GAP-25,GAP-07,GAP-03], gap_31=OPEN, release_gate_ready=false, 31 checks: 0 EVIDENCE_PRESENT / 17 PARTIAL / 5 DEFECT / 2 MISSING / 6 ENV_BLOCKED / 1 BLOCKED",
+        "规划清单/Man三环Gate清单.md L185-L187, L295 (Gate-L 未过; P0 未关闭)",
+        "设计文档/22-规范缺口与冻结条件.md L43, L47, L65, L71; L428 (P0 不得 waiver)",
+        "status/manifest.json gates.gate_l=NOT_PASSED; release_status=NO_RELEASED_VERSION",
+        "HANDOFF.md L21"
+      ],
+      "assessment": "supported (status documents are honest; no overclaim of Gate-L pass/1.0 complete/release found)",
+      "impact": "Any claim of Gate-L passed, 1.0 complete, releasable or usable is false at this snapshot.",
+      "owner": "mainline + Lead (status/gate); user (release decision)",
+      "recommendation": "Keep NOT PASSED; do not sign; re-review after candidate C and evidence regeneration."
+    },
+    {
+      "id": "IR-02",
+      "severity": "P0",
+      "blocking": true,
+      "area": "P0 GAP-03/07/25",
+      "title": "P0 GAP-03/07/25 remain PARTIAL; closure evidence insufficient; no waiver allowed",
+      "evidence": [
+        "设计文档/22-规范缺口与冻结条件.md L43 (GAP-03), L47 (GAP-07), L65 (GAP-25), L365-L370 (GAP-25 closure conditions), L428 (no waiver)",
+        "docs/l9.5/gap-03-remaining-oq-2026-12-19.md L24 (GAP-03 closure criteria 1-6; OQ-U-08 open; ISR-1/2/4/8(b), SYN-4..7, HB/SMP/litmus)",
+        "docs/l9.5/verify-release-readiness-2026-12-22.json gap_summary: gap_03/gap_07/gap_25=PARTIAL, open_p0=[GAP-25,GAP-07,GAP-03]",
+        "docs/l9.5/gap-25-compiler-correctness-plan.md: GAP-25 未关闭; missing Linux host full, parser equivalence, real hardware, audit-grade review, H2 long-run, H3 overnight",
+        "GAP-07 row still missing page tables/CR3, validate/EFAULT, TOCTOU, in-flight DMA/IOMMU, MMIO unmap, cross-package domains, syscall boundary, task restart",
+        "No overclaim found: grep in docs/l9.5 found no GAP-03/07/25 marked closed; gap docs end with '仍 🟡/未关闭'"
+      ],
+      "assessment": "supported (PARTIAL is accurate); closure evidence insufficient for all three; no evidence found of PARTIAL/plan being written as resolved/complete; stale remaining list in 22 GAP-07 noted under IR-12",
+      "impact": "17 sec3.6.2 #4 unmet; GL-09/Gate-L not passed; P0 cannot be waived; D103 forbids closing via later/optional labels.",
+      "owner": "mainline (code/tests/evidence); Lead (status/closeout); user cannot waive P0",
+      "recommendation": "Build closure evidence matrix per 22 criteria on candidate C; keep PARTIAL until met; re-audit."
+    },
+    {
+      "id": "IR-03",
+      "severity": "P0",
+      "blocking": true,
+      "area": "GL-10 / P0 loss / release",
+      "title": "P0 loss unverified; all 29 fault-injection cases NOT_EXECUTED; no upgrade/rollback/offline/clean-VM evidence",
+      "evidence": [
+        "docs/l9.5/verify-fault-injection-cases-2026-12-22.json: total=29, destructive=18, read_only=11, executed=0, not_executed=29; all cases execution_status=NOT_EXECUTED",
+        "docs/l9.5/release-fault-injection-2026-12-22.md L9-L14, L81-L90, L120-L124",
+        "docs/l9.5/release-checklist-2026-12-22.md L88",
+        "docs/l9.5/verify-release-readiness-2026-12-22.json: REL-04 MISSING, REL-07 MISSING, GL10-S4 DEFECT, GL11D-08 ENV_BLOCKED",
+        ".github/workflows/release.yml, ci.yml, dist/windows/install-smoke.ps1, dist/windows/inno-smoke.ps1, dist/linux/install-smoke.sh: no rollback/offline/Fedora/clean-VM/arm64 steps",
+        "docs/l9.5/parallel-verify-requests-p2-2026-12-22.md F-02/F-04"
+      ],
+      "assessment": "supported (claim is accurate; design/coverage buckets are not execution)",
+      "impact": "Cannot exclude data corruption, silent wrong values, unbootable installs or unrollbackable upgrades; GL-10 S-4/S-5 and sec18.8 open; release blocked; P0 loss non-waivable.",
+      "owner": "fix/release line (F-02 scripts, F-04 backfill); Lead/user (L-10 destructive window, E-13 isolated env); verify-release (re-check)",
+      "recommendation": "Execute in isolated VM/snapshot; cover P0-loss classes first; fail = block; do not write pass for unexecuted."
+    },
+    {
+      "id": "IR-04",
+      "severity": "P1",
+      "blocking": true,
+      "area": "Evidence integrity / candidate binding / P0 closure",
+      "title": "Evidence is stale and not bound to a candidate commit; manifest fields drift; raw gate logs not archived",
+      "evidence": [
+        "docs/l9.5/conformance-report.json: commit=4dd21e9, generated_at=2026-12-20T21:57:05, positive=108, negative=118, total=226, grammar 65 rules/77 samples, target_machine_runs=15 (QEMU, not real hardware)",
+        "docs/l9.5/real-bench-report.json & real-bench-report-release.json: git_head=30c05ef6, 2026-12-21T00:30/00:31",
+        "docs/l9.5/linux-host-audit.json: git_head=30c05ef6, 2026-12-21T01:16:32",
+        "docs/l9.5/linux-elf-repro.json: commit=cde047e, 2026-12-15T19:43:16",
+        "docs/l9.5/h2-nightly-2026-12-20.json (2026-12-20); h3-soak-report*.json (2026-12-21)",
+        "status/manifest.json: commit=0f19c1d7, grammar rules=64/samples=26, conformance_groups.total=211 vs conformance-report 65/77 and 226",
+        "docs/l9.5/verify-evidence-regen-plan-2026-12-22.json: 14 items, stale=12, missing=2 (EV-H3-OVERNIGHT, EV-SBOM-LICENSE), ok=0; consistency_drift=9",
+        "docs/l9.5/verify-release-readiness-2026-12-22.json: 11 drift; GL11D-06 DEFECT; REL-06 DEFECT",
+        "No B4-R1/R2 raw full-gate log in repo (QUALITY GATE PASSED only in older docs/l6/repair-* and ledger/HANDOFF/commit summaries); B4-R1 1747/0/6/146/914.2s (0f19c1d7+10600767) and B4-R2 precheck 468.5s + full gate 1749/0/6/146/913.2s (a76930d7+008a7da8, 13:45:20) recorded only; reviewer did not rerun",
+        "after B4-R2 closeout, manifest (008a7da8) still has grammar 64/26 and groups 211 vs conformance report 65/77 and 226; evidence-counts.json remains commit=e143a7c4, generated 13:21:53 (tests 1753 / gate_expected 1749), earlier than R2 closeout",
+        "post-snapshot WIP (13:56): manifest WIP refreshed to grammar 69/95 and groups 226; independent count of current spec = 69 EBNF rules / 95 samples, so manifest now matches current spec, while conformance-report.json remains 65/77/226 from 4dd21e9 - report must still be regenerated at candidate C; manifest.gates.gate_l still stale"
+      ],
+      "assessment": "supported (stale/drift confirmed by independent JSON parsing; after R2 closeout drift persists); B4-R1/R2 gate records consistent with ledger/commits/timeline but not independently re-run and raw logs not archived",
+      "impact": "Evidence cannot support GAP-25/GL-09/GL-10/GL-11d closure or sec3.6.2 #1/#5/#8; auditability of B4 gate limited.",
+      "owner": "mainline (M-01/M-02/M-07; regen at C; archive logs); Lead (freeze C, E-14, archive); verify-release (re-run readiness/install audits)",
+      "recommendation": "Freeze candidate C; regenerate all evidence at C; drift=[], stale=0; refresh manifest; archive raw gate/CI logs with hash; re-review."
+    },
+    {
+      "id": "IR-05",
+      "severity": "P1",
+      "blocking": true,
+      "area": "GAP-25 P0 / Linux full / GL-11e",
+      "title": "Linux native full test suite not executed; CI is Windows-only; approved GH Actions + portability spike route not yet implemented",
+      "evidence": [
+        ".github/workflows/ci.yml L153-L159: cargo test --workspace gated by runner.os == 'Windows'",
+        "docs/l9.5/verify-release-readiness-2026-12-22.json: REL-03 PARTIAL, GL11D-07 ENV_BLOCKED; linux_full_suite=false",
+        "docs/l9.5/ci-gap-recommendations-2026-12-22.md sec3: 76/76 lanc test files use CARGO_BIN_EXE_lanc (184), .exe assumptions ~300/21 files, clang ~114/7, qemu-system-x86_64 61/12; std::os::windows=0; needs portability spike",
+        "independent rough recount: 76 files, CARGO_BIN_EXE_lanc 184, qemu-system-x86_64 61/12, .exe 310, clang 129 (ci-gap counts are rough, include comments/strings)",
+        "docs/l9.5/env-audit-and-ci-decision-2026-12-22.md: no WSL distro/Docker/Linux VM; route = GitHub Actions Linux full + mainline test portability spike; user approved (480a2aec)",
+        "docs/l9.5/linux-elf-repro.json scope: Windows host cross-build for x86_64-unknown-linux-musl + Alpine quick smoke, not native Linux host full suite"
+      ],
+      "assessment": "supported (Linux full not run; spike direction valid); route approved but not implemented at snapshot",
+      "impact": "GAP-25 P0 remains open; 17 sec3.6.2 #6 (Tier 1 x86_64 Win+Linux) unmet; GL-11e; QEMU/Alpine/cross-build cannot substitute.",
+      "owner": "mainline (spike/test portability); Lead/mainline (CI Linux full job); verify-release (audit); user approved route",
+      "recommendation": "Spike core subset (checks/conformance/cli); add Ubuntu cargo test --workspace job + smoke; run at candidate C; archive raw logs; Linux full green required for GAP-25."
+    },
+    {
+      "id": "IR-06",
+      "severity": "P1",
+      "blocking": true,
+      "area": "GL-11d / GAP-31 / environment",
+      "title": "Real hardware, clean VM, Fedora/RHEL, offline and arm64 unverified; GL-11d/GAP-31 OPEN; QEMU is not real hardware",
+      "evidence": [
+        "docs/l9.5/env-audit-and-ci-decision-2026-12-22.md: QEMU installed (C:\\Program Files\\qemu); no WSL distro/Docker/VirtualBox/VMware/Hyper-V/gh/local Linux VM image/boards; remote SSH needs Tencent Cloud QR; clean Windows VM/Fedora/RHEL/offline/arm64/real hardware ENV_BLOCKED",
+        "docs/l9.5/verify-release-readiness-2026-12-22.json: GL11D-01,02,03,07,08 and REL-05 ENV_BLOCKED; GL11D-04 BLOCKED; environment: no clean VM/Fedora/arm64/real hardware",
+        "设计文档/22-规范缺口与冻结条件.md L71 GAP-31 OPEN; readiness gap_31=OPEN",
+        "规划清单/Man三环Gate清单.md L175 GL-11d includes x86_64 real hardware+UEFI, Cortex-M/SBC, SMP/DMA/IOMMU, real driver/kernel/Pure dogfood",
+        "docs/l9.5/conformance-report.json target_machine_scope: QEMU ... not real hardware",
+        "docs/l9.5/release-checklist-2026-12-22.md L125: Gate-L pass != real machine/post-ring; if language core first, must record Gate-L not passed + later-ring dependency"
+      ],
+      "assessment": "supported as NOT VERIFIED (ENV_BLOCKED); documents state this honestly; no QEMU-as-real-machine overclaim found",
+      "impact": "Gate-L composition includes GL-11d; cannot be written passed; cannot be silently waived; user/Lead must provide environment or explicitly record Gate-L not passed + later-ring dependency.",
+      "owner": "user/Lead (hardware/VM/board/scope decision); fix/release (clean VM/Fedora runs and backfill); mainline (QEMU/UEFI smoke only, not real)",
+      "recommendation": "Keep ENV_BLOCKED; do not claim real machine; define honest Gate-L closeout/sequence; provide environments or record as subsequent-ring dependency without calling Gate-L passed."
+    },
+    {
+      "id": "IR-07",
+      "severity": "P1",
+      "blocking": true,
+      "area": "GL-10 / COMMON-01 / sec18.8 / release",
+      "title": "F-01 still open at snapshot: SBOM/license metadata says MIT while repo LICENSE is MITNC-1.0",
+      "evidence": [
+        "LICENSE: 'MIT + NO CLAUDE License (MITNC-1.0)' / 'SPDX-License-Identifier: LicenseRef-MITNC-1.0'",
+        "dist/sbom.ps1 L7 comment 'LICENSE is MIT', L37, L66-L67 licenseConcluded/licenseDeclared = 'MIT'",
+        "dist/linux/make-rpm.py L67 'License: MIT'",
+        "dist/stage/LICENSE first line 'MIT License'; dist/windows/install-smoke.ps1 L57 fixture '-Value MIT'",
+        "docs/l9.5/verify-release-readiness-2026-12-22.json license_sbom.mismatch=true; REL-01 DEFECT; GL10-S4 DEFECT",
+        "Fix AI released 2026-12-22 with F-01 priority (480a2aec, HANDOFF); dist/** had no changes at snapshot (latest mtime 2026-12-19)"
+      ],
+      "assessment": "supported at snapshot; fix pending after user release",
+      "impact": "Blocks GL-10 S-4, COMMON-01-1, sec18.8 #14 and release assets; new full zip would carry new LICENSE but MIT SBOM; rpm metadata MIT.",
+      "owner": "fix AI (F-01); Lead/release line (rebuild/verify); verify-release (install-verify-artifacts re-check)",
+      "recommendation": "Unify to LicenseRef-MITNC-1.0 (sbom/rpm/stage/fixtures/assertions); rebuild assets/SBOM; install-verify-artifacts -Strict no mismatch."
+    },
+    {
+      "id": "IR-08",
+      "severity": "P1",
+      "blocking": true,
+      "area": "Release assets / F-03",
+      "title": "dist/out assets do not match SHA256SUMS and are stale; cannot be candidate/clean-VM evidence",
+      "evidence": [
+        "independent Get-FileHash: deb ce80dae4... MATCH; full actual 8dfcfb91... vs SHA256SUMS ac758e5f... MISMATCH; portable actual f0f7f60f... vs SHA256SUMS baee3aba... MISMATCH",
+        "SHA256SUMS: 324 B, 3 lines (deb/full/portable); Inno (ManLang-Setup-0.1.0-x64.exe, 2772637 B) not listed",
+        "dist/out files dated 2026-12-12/12-13; SHA256SUMS dated 2026-12-19; zip manifest commit 47dc7a0 (full) / 9ccf705 (portable) per readiness and acceptance-18.8",
+        "docs/l9.5/verify-release-readiness-2026-12-22.json REL-02 DEFECT; docs/l7/acceptance-18.8.md L60 records full actual 8dfcfb91... not in SHA256SUMS"
+      ],
+      "assessment": "supported by independent hash recomputation",
+      "impact": "Local assets cannot support release/clean-VM; candidate asset set/sums/provenance missing; release blocked.",
+      "owner": "fix/release line (F-03/F-05); Lead (candidate C); verify-release (audit)",
+      "recommendation": "Rebuild full/portable/deb/rpm/Inno/tar at C; regenerate sums; install-verify-artifacts -ExpectCommit C -Strict; provenance; archive old dist/out."
+    },
+    {
+      "id": "IR-09",
+      "severity": "P1",
+      "blocking": true,
+      "area": "GAP-31 / R-09 independent review",
+      "title": "Independent review not closed: prior review was R1-R20 non-audit; this review is L2-read-only; no response/re-review; cannot close GAP-31",
+      "evidence": [
+        "docs/l9.5/independent-review-2026-12-20.md L8-L10: 'partly trustworthy', 'not yet audit-grade evidence'",
+        "docs/l9.5/release-independent-review-plan-2026-12-22.md sec2: 8 audit-grade criteria; L2 requires personally running key commands/independent environment; L3 external/third-party",
+        "R21-current tree had no independent review before this one; readiness GL09-11 PARTIAL, GL11D-06 DEFECT, GAP-31 OPEN",
+        "this review: independent read-only; ran static checks only; no cargo/QEMU/VM/clean clone; not external L3; no response matrix filled yet"
+      ],
+      "assessment": "supported (gap exists); this review is L2-read-only, not audit-grade under strict sec2; does not close GAP-31",
+      "impact": "R-09 cannot be signed; 'independent verification complete' cannot be claimed; final release claim needs candidate-C re-review and ideally execution-L2/L3.",
+      "owner": "Lead/user (level/acceptance/resources); independent reviewer (this report + candidate-C re-review); reviewed lines (responses)",
+      "recommendation": "Accept as L2-read-only with recorded limits, or commission execution-L2/L3; freeze C; response matrix; re-review; external L3 before final 1.0 release claims."
+    },
+    {
+      "id": "IR-10",
+      "severity": "P2",
+      "blocking": false,
+      "area": "CI/release/gate verification",
+      "title": "Current-candidate CI/release/gate runs cannot be independently verified",
+      "evidence": [
+        "docs/l9.5/verify-release-readiness-2026-12-22.json: live_ci_status='not queryable (gh missing)'; E-11",
+        "HANDOFF.md L28: 27afe491 ci success; 2e337df0/abc64eb6/342062b2/0f19c1d7 CI pending backfill; no current candidate run verified (B4-R2 a76930d7/008a7da8 CI also not backfilled)",
+        "docs/l9.5/ci-runs-2026-12-16.md latest records 2026-12-19/20",
+        "no gh/token; no B4-R1/R2 raw full-gate log archived; B4-R2 full gate PASSED during review window (1749/0/6/146/913.2s, a76930d7+008a7da8) but recorded only; B4-R3 auto-started"
+      ],
+      "assessment": "not verified (not a failure finding; do not write CI green/verified for current candidate)",
+      "impact": "GL-01 'CI actual run' and release R-08 not met for candidate; audit cannot confirm green state.",
+      "owner": "Lead/mainline (CI backfill, archive logs, E-11); user (gh/token/network)",
+      "recommendation": "After candidate C: record CI run id/commit/result, release run, dev-latest asset digests; archive raw gate/CI logs; verify at re-review."
+    },
+    {
+      "id": "IR-11",
+      "severity": "P2",
+      "blocking": false,
+      "area": "GL-07 / 18 chapter",
+      "title": "18 alignment is narrow (4 contract surfaces); BI count still 25 vs 32; contract-bi fail=1; termcheck/CI remain open",
+      "evidence": [
+        "independent re-run: scripts/contract-all.ps1 -CheckOnly exit 0; diagnostics PASS (102 codes, 28 extras, 0 missing), attrs PASS, keywords PASS, cli PASS; fail=0 warn=1 info=5; 8.9s",
+        "设计文档/18-附录：诊断码、属性、关键字、CLI总表.md L14: '内建名索引（25）' vs L377 '内建名索引（32 条：BI-01..BI-32）'",
+        "docs/l9.5/gl-07-bi-contract-2026-12-22.md: fail=1 (bi18_sec1_vs_sec7), warn=1 (6 user_* names only in 03), info=3 (e.g. BI-30 row 4 cells); not part of contract-all",
+        "Lead 7a4fc56e corrected 18 header/§1 attrs 30/27 and CLI 15 only; BI count not corrected",
+        "termcheck not in --help (contract-cli warn; R-03)",
+        "R-06 timeline: docs-delivery proposal + runner + gl-07-ci-gate-2026-12-22.json committed in e83d78a7 (ci-gate: contracts exit 0 7.44s; bi exit 1 1.47s WARN non-blocking; manual-examples exit 0 12.61s; tutorial-blocks exit 0 4.17s; 3 pass/1 warn; required_fail=0; ~26s total); after 13:48 Lead/mainline uncommitted WIP edits ci.yml and scripts/check.ps1 to integrate contract-all/manual-verify/manual-tutorial-check (blocking) - not audited/not verified in CI by this review; at 13:46 check.ps1/ci.yml had no such step",
+        "post-snapshot: fd97a71b (13:54) fixed 18 sec1 'nei jian ming (25)' -> 32; re-ran contract-bi -CheckOnly at 13:54 -> PASS 0 fail/0 warn/3 info; working tree also has uncommitted docs-delivery WIP adding 6 user_* names to 18 sec7; R-04 single-source generator decision, R-03 termcheck, R-06 CI verification remain open"
+      ],
+      "assessment": "four-surface 'fail 9->0' supported; full 18/GL-07 consistency not achieved at snapshot e83d78a7; docs-delivery honestly reports R-04 fail=1; not an overclaim except scope ambiguity; post-snapshot (13:48:57+) uncommitted WIP fixes 18 sec1 25->32 and wires R-06 in check.ps1/ci.yml, not audited/verified by this review",
+      "impact": "17 sec3.6.2 #7 still partial; GL-07 generation/CI not closed; 18 internal contradiction (fixed post-snapshot in fd97a71b; contract-bi now PASS on working tree).",
+      "owner": "Lead (18 §1 25->32: DONE in fd97a71b; BI single-source decision); mainline (R-06 CI WIP, R-03 termcheck); docs-delivery (scripts/evidence; 6 user_* WIP)",
+      "recommendation": "18 §1 fixed; run contract-bi -StrictBi/dual-source decision; land R-06 and verify in gate/CI; decide termcheck; state 18 alignment scope explicitly."
+    },
+    {
+      "id": "IR-12",
+      "severity": "P2",
+      "blocking": false,
+      "area": "Status/documentation accuracy",
+      "title": "Status/document drift: stale GAP-07 remaining list, stale manifest gate_l text, stale release notes, historical version tags ambiguity",
+      "evidence": [
+        "设计文档/22 L47 GAP-07 '仍缺' still lists 32-bit target, overlap detection, user_slice_addr, byte-level checked (delivered in R13-R16; row has no R13/R16); stale remaining list (understates progress; not false pass)",
+        "status/manifest.json gates.gate_l: 'GL-04d 部分（第 157 轮...撤销/派生/UserPtr/解映射/跨包域 ⬜）' despite R27/R34 UserPtr/Cap lifecycle; '仍缺机器可读文法/判定规则/失败最小化归档/目标机运行/CI 实跑/Linux/ELF 宿主产物哈希/证据进 CI' contradicted by 22/21 updates; overall still NOT_PASSED",
+        "设计文档/22 L71 GAP-31 '⬜' while QEMU target runs/real bench/partial review exist (understates; should be partial/open with evidence)",
+        "docs/l7/release-notes-1.0.md status 2026-12-12 (old perf 1.002 etc.); docs/l7/acceptance-18.8.md latest record 2026-12-20; F-07 not done",
+        "git tags: v0.1.0-v0.5.0 (2026-12-08/09; messages e.g. '第一个可用的 Man 编译器'), dev-latest (2026-12-12); no v1.0 tag; GitHub Releases not queryable; policy says no version tags during development / no released version",
+        "post-snapshot recheck 13:56: 22 GAP-07 remaining list unchanged (still lists user_slice_addr/32-bit/overlap etc.; no R13-R16); manifest.gates.gate_l still stale long text; manifest WIP refreshed tests=1749/round=B4-R3/grammar=69-95/groups=226 - independent count of docs/spec/man-grammar.ebnf = 69 rules and grammar-samples.json = 95 samples matches WIP manifest; but conformance-report.json still old 65/77/226, so evidence drift remains (IR-04); release-notes still 2026-12-12; 18 sec1 fixed in fd97a71b"
+      ],
+      "assessment": "no false Gate-L pass claim found; these are underclaim/consistency/record-clarity issues; manifest is the current-values source and should not contradict 22/21; some WIP refresh underway (manifest grammar/groups) but gate_l/22 GAP-07/release-notes/history-tag wording still pending",
+      "impact": "Reduces auditability and may mislead readers on progress/closures; historical tags may confuse 'no released version' wording.",
+      "owner": "Lead (22/17/README/release notes/tag wording); mainline (22 GAP rows, manifest gate text)",
+      "recommendation": "Refresh at candidate closeout: structured GAP status; concise manifest gate; release notes; distinguish historical v0.x tags/dev-latest prerelease from formal 1.0 release."
+    },
+    {
+      "id": "IR-13",
+      "severity": "P2",
+      "blocking": false,
+      "area": "GL-05 deliverable consistency",
+      "title": "Desktop tutorial HTML lags the tutorial as committed; 'HTML rebuilt' timestamp is true but does not cover the final edit",
+      "evidence": [
+        "desktop C:\\Users\\20823\\Desktop\\Man语言-零基础教程.html: 292,608 B, SHA256 9D00933A..., mtime 2026-12-22 13:16:21",
+        "docs/manual/00-零基础教程.md mtime 2026-12-22 13:19:01, committed in e143a7c4 at 13:20:50 (98 insertions / 53 deletions vs a8de69bb)",
+        "independent temp rebuild using docs/manual/build_html.py on the committed md (output to %TEMP%; desktop/repo untouched): 292,758 B, SHA256 99C2D1ED...",
+        "line diff: exactly one paragraph differs: desktop still has old '--check 只查语义，不需要链接。' vs current md/rebuilt '--check 不做链接，但若程序含检查算术等需要 panic 的路径，缺 handler 也会在检查阶段报 E-NO-PANIC-HANDLER（本教程完整代码块都已补上）。'",
+        "gl-05-tutorial-blocks-2026-12-22.json generated 13:16:20 (before md final mtime 13:19:01); diff shows code blocks unchanged by the later prose edit",
+        "post-gate rerun on the current committed md: manual-tutorial-check.ps1 -CheckOnly -> 19/19 [PASS] (exit 0, 4s, 13:47), confirming code blocks are unaffected and only the desktop HTML paragraph is stale"
+      ],
+      "assessment": "supported: desktop HTML is stale relative to the committed tutorial; claim 'HTML rebuilt at 13:16, 292,608 B' is true for that build but not the final committed content; GL-05 deliverable inconsistency (not Gate-L/P0); tutorial-block evidence timestamp issue resolved by current-md rerun (19/19)",
+      "impact": "Delivered desktop HTML contradicts current tutorial semantics (one paragraph); reproducibility/consistency of GL-05 artifacts; tutorial-block evidence was generated before final md edit (code blocks unaffected per diff, but evidence should be regenerated for clean binding).",
+      "owner": "docs-delivery (rebuild HTML + regenerate tutorial-blocks evidence); Lead (review)",
+      "recommendation": "Rebuild desktop HTML from current md (expect 292,758 B / 99C2D1ED... or record new hash), regenerate gl-05-tutorial-blocks evidence, bind evidence to md commit/mtime; consider read-only HTML-vs-md check in CI."
+    }
+  ],
+  "verified_claims": [
+    {"id": "S1", "claim": "Gate-L not passed / 1.0 not complete / no formal release", "verdict": "supported", "note": "historical tags need wording clarification (IR-12)"},
+    {"id": "S2", "claim": "17 sec3.6.2 condition 4 unmet (verify-release)", "verdict": "supported", "note": "other conditions also not fully met on candidate"},
+    {"id": "S3", "claim": "P0 GAP-03/07/25 still PARTIAL (status, 22, 三环, readiness)", "verdict": "supported", "note": "closure evidence insufficient; no overclaim found"},
+    {"id": "S4", "claim": "29 fault-injection cases unexecuted; P0 losses unverified", "verdict": "supported", "note": "JSON: executed=0, not_executed=29"},
+    {"id": "S5", "claim": "Evidence stale and manifest fields drift (verify-release)", "verdict": "supported", "note": "regen 14 items: stale 12 + missing 2; drift 9/11"},
+    {"id": "S6", "claim": "18 chapter alignment fail 9->0 (docs-delivery/Lead)", "verdict": "supported (4 contract surfaces only)", "note": "independent contract-all -CheckOnly fail=0; BI 25 vs 32 remains (IR-11)"},
+    {"id": "S7", "claim": "GL-06 D0 1,114 lines / 23 tests", "verdict": "supported (static + evidence JSON + post-gate rerun: 23 passed/0 failed, 5.1s)", "note": "D0 << 5k; GL-06 incomplete; docs honest"},
+    {"id": "S8", "claim": "GL-05 26/26 examples, 19/19 tutorial blocks, HTML rebuilt, old print 27->0", "verdict": "supported (scope-limited; post-gate rerun: 26/26 10.8s, 19/19 4s on current md; HTML stale per IR-13)", "note": "19/19 = --check only; QEMU/asm/Cap not auto-verified; GL-05 incomplete; desktop HTML misses final tutorial edit (292,608 vs rebuilt 292,758 B)"},
+    {"id": "S9", "claim": "F-01 SBOM/license still MIT", "verdict": "supported at snapshot", "note": "fix released, pending; blocks release/GL-10/COMMON-01"},
+    {"id": "S10", "claim": "F-03 dist/out vs SHA256SUMS mismatch/stale", "verdict": "supported by independent hashes", "note": "deb matches; full/portable mismatch; Inno unlisted"},
+    {"id": "S11", "claim": "Linux full not executed; needs portability spike", "verdict": "supported", "note": "ci.yml Windows-only; 76/76 test files, 184 CARGO_BIN_EXE_lanc; qemu 61/12; cross-build != Linux full"},
+    {"id": "S12", "claim": "Real machine/clean VM/Fedora/RHEL/offline/arm64 unverified; ENV_BLOCKED", "verdict": "supported (not verified)", "note": "QEMU != real hardware; GAP-31 OPEN"},
+    {"id": "S13", "claim": "Prior independent review only R1-R20, non-audit; current tree needs L2/L3", "verdict": "supported", "note": "this review is L2-read-only; not L3; no closure"},
+    {"id": "S14", "claim": "B4-R1 closeout / gate 1747/0/6/146/914.2s", "verdict": "partly (records consistent; not independently re-run; no raw gate log archived)", "note": "0f19c1d7+10600767"},
+    {"id": "S15", "claim": "B4-R2 closeout / gate 1749/0/6/146/913.2s (precheck 468.5s; full conformance; evidence OK; a76930d7+008a7da8; manifest tests=1749/B4-R3)", "verdict": "supported as recorded (commit/ledger/HANDOFF/manifest consistent; not independently re-run; raw log not archived)", "note": "incremental GAP-25 progress; does not change P0/Gate-L; manifest grammar 64/26 and groups 211 drift persists"},
+    {"id": "S16", "claim": "R21 fixes for 2026-12-20 review (drop leak/counts/alloca cap/true median)", "verdict": "supported by code/test spot-check (not re-run)", "note": "init_flow.rs:866, emit.rs:6192, real_bench.rs:289-306"},
+    {"id": "S17", "claim": "COMMON-01-1: 10 repos have identical LICENSE (MITNC-1.0)", "verdict": "supported by independent hash recomputation", "note": "10 repo LICENSE SHA256 = 9D9CA1304A6DC11C...92F2BC; COMMON-01 still unsigned; COMMON-01-4 actual use not achieved; F-01 metadata mismatch"}
+  ],
+  "p0_assessment": {
+    "gap_03": {"status": "PARTIAL", "closed": false, "waivable": false, "evidence_sufficient_to_close": false, "key_gaps": ["ISR-1/2/4/8(b)", "SYN-4..7 / OQ-U-08", "HB/SMP/litmus", "fn-once/generic move/Drop trait", "concurrency borrow"], "overclaim_found": false},
+    "gap_07": {"status": "PARTIAL", "closed": false, "waivable": false, "evidence_sufficient_to_close": false, "key_gaps": ["page tables/CR3/independent address space", "validate/EFAULT", "TOCTOU", "in-flight DMA/IOMMU", "MMIO unmap", "cross-package domains/sections", "syscall boundary", "task restart"], "overclaim_found": false, "note": "remaining list in 22 is stale (understates)"},
+    "gap_25": {"status": "PARTIAL", "closed": false, "waivable": false, "evidence_sufficient_to_close": false, "key_gaps": ["Linux host native full", "parser equivalence", "real hardware", "audit-grade independent review", "H2 multi-batch/H3 overnight", "candidate-C evidence regeneration"], "overclaim_found": false}
+  },
+  "release_risks": [
+    {"risk": "P0 GAP-03/07/25 open", "class": "Gate-L must; non-waivable", "blocking": true, "owner": "mainline+Lead"},
+    {"risk": "P0 losses unverified; fault injection 29/29 unexecuted", "class": "Gate-L (GL-10)/release must; non-waivable", "blocking": true, "owner": "fix/release + Lead/user"},
+    {"risk": "F-01 SBOM/license MIT vs MITNC", "class": "Gate-L (COMMON-01/GL-10)/release must", "blocking": true, "owner": "fix AI"},
+    {"risk": "F-03 asset/SHA mismatch", "class": "release must", "blocking": true, "owner": "fix/release + Lead"},
+    {"risk": "Fault injection/upgrade/rollback/offline missing", "class": "Gate-L (GL-10 S-4/S-5)/release", "blocking": true, "owner": "fix/release + Lead"},
+    {"risk": "Evidence stale/drift/unbound", "class": "Gate-L P0 evidence must", "blocking": true, "owner": "mainline+Lead"},
+    {"risk": "Linux full not run", "class": "Gate-L P0 (GAP-25/GL-01/GL-11e) must", "blocking": true, "owner": "mainline+Lead/CI"},
+    {"risk": "Real hardware/clean VM/Fedora/RHEL/offline/arm64 ENV_BLOCKED", "class": "Gate-L (GL-11d/GL-01/sec18.8) composition; some post-ring", "blocking": true, "owner": "user/Lead + fix"},
+    {"risk": "Independent review not closed", "class": "Gate-L (GL-09/GL-11d/GAP-31); R-09", "blocking": true, "owner": "Lead/user + reviewer"},
+    {"risk": "CI/release current candidate unverified", "class": "release/evidence must", "blocking": false, "owner": "Lead/mainline"},
+    {"risk": "Docs/status drift (18 BI, 22 GAP-07, manifest gate text, release notes, tags)", "class": "GL-07 / honesty / closeout", "blocking": false, "owner": "Lead/mainline/docs-delivery"},
+    {"risk": "GL-05 desktop HTML lags committed tutorial (IR-13)", "class": "GL-05 deliverable consistency (not Gate-L P0)", "blocking": false, "owner": "docs-delivery + Lead"},
+    {"risk": "COMMON-01 unsigned; actual use not achieved", "class": "Gate-L common gate", "blocking": true, "owner": "Lead/user"}
+  ],
+  "signoff_conditions": [
+    "P0 GAP-03/07/25 closed per 22 criteria on candidate C; no waiver",
+    "17 sec3.6.2 9/9 met on candidate C with current evidence (#4 cleared; #1 real-load; #2 re-measured; #5 H0-H4/H2/H3; #6 Linux native full; #7 docs/diag/CLI; #8 contract; #9 edition)",
+    "Linux native full green (CI or equivalent) at C; raw logs/hashes archived",
+    "P0-loss classes verified via executed fault injection in isolated env; upgrade/rollback/offline/clean VM; F-02/F-04 completed",
+    "GL-04b/e/f, GL-08, GL-09, GL-10, GL-11a..k (GL-11d honest), GL-05/06/07, COMMON-01, sec18.8 closed or explicitly recorded as not verified with Gate-L not passed",
+    "Real hardware/clean VM/Fedora/RHEL/offline/arm64: evidence or explicit Gate-L-not-passed/subsequent-ring record; QEMU not real hardware",
+    "F-01/F-02/F-03/F-05/F-06/F-07 fixed; candidate assets at C audited; SBOM/license MITNC; provenance; checksums; release notes honest",
+    "Independent review accepted (L2-read-only or execution-L2/L3); findings response matrix; candidate-C re-review; no open P0/P1",
+    "CI/release current-candidate runs recorded; raw gate/CI logs archived; manifest/docs/status refreshed; Lead+user sign-off"
+  ],
+  "uncovered": [
+    "cargo/tests/full gate/conformance/bench/soak/H2/H3/H4 reruns",
+    "QEMU/VM/installer/clean environment/real hardware/offline/upgrade-rollback/fault injection execution",
+    "GitHub live CI/release/asset queries (no gh/token)",
+    "Full compiler semantic/security code audit; per-line R21..B4 diff review",
+    "Product lines (editor/Pure/embedded/UI/drivers/server/compat/pkg, per D72 post-Gate)",
+    "GAP-26 certification; external human/third-party L3",
+    "Post-gate targeted reruns were performed at 13:47:40-13:48 (dogfood 23/23, manual-verify 26/26, tutorial-check 19/19, contract-bi fail=1); full gate/CI/QEMU/VM/build/clean-env reruns were not performed"
+  ],
+  "decision_items": [
+    {"id": "D-1", "question": "Accept this L2-read-only review or commission execution-L2/L3? R-09/GAP-31 disposition", "suggestion": "Accept as L2-read-only with recorded limits; candidate-C re-review; execution-L2/L3 before final release claims", "owner": "Lead/user"},
+    {"id": "D-2", "question": "Gate-L closeout scope/sequence for GL-11d real hardware vs D72 post-Gate rings", "suggestion": "Do not call Gate-L passed; either provide env/evidence or record Gate-L not passed + later-ring dependency", "owner": "user/Lead"},
+    {"id": "D-3", "question": "Fix/release AI priority and window", "suggestion": "F-01 first, then F-02/F-03/F-05/F-06/F-07; F-04 when env; destructive cases only in isolated VM (L-10/E-13)", "owner": "user/Lead/fix"},
+    {"id": "D-4", "question": "Linux full + CI landing and CI verification access", "suggestion": "Mainline portability spike + GH Actions Linux full; R-06 minimal integration (owner mainline); gh/token E-11; archive logs", "owner": "Lead/mainline/user"},
+    {"id": "D-5", "question": "18/status/GL-05 closeout", "suggestion": "Fix 18 sec1 BI 25->32; decide BI single source; refresh 22 GAP-07, manifest gate text, release notes; clarify historical tags; rebuild desktop HTML from current tutorial and regenerate tutorial-blocks evidence (IR-13)", "owner": "Lead/mainline/docs-delivery"},
+    {"id": "D-6", "question": "Environment provision for real hardware/clean VM/Fedora/RHEL/offline/arm64", "suggestion": "Provide or keep ENV_BLOCKED/not verified; no pass", "owner": "user/Lead"},
+    {"id": "D-7", "question": "Candidate C freeze + evidence regeneration window + re-review", "suggestion": "Freeze C; E-14 window; regenerate evidence/refresh manifest; re-review findings", "owner": "Lead/mainline/verify-release"}
+  ],
+  "response_matrix": {
+    "note": "Reviewed lines (mainline/fix/docs-delivery/verify-release/Lead) should respond per finding: fix commit/evidence/locked boundary/rejection reason; then candidate-C re-review.",
+    "open": ["IR-01", "IR-02", "IR-03", "IR-04", "IR-05", "IR-06", "IR-07", "IR-08", "IR-09", "IR-10", "IR-11", "IR-12", "IR-13"]
+  },
+  "pause_note": "User instruction: pause AI rounds/tasks from 14:00 on 2026-12-22; resume in the evening. Mainline B4-R3 closed (66f84b78 + e7249d7e; 45c11e59 backfill) and stopped; no B4-R4. This independent review is committed at a committable boundary; remaining items (candidate-C re-review, execution-L2/L3, response matrix, env runs, evidence regeneration, F-01/F-02/F-03/F-04/F-07, R-06 CI actual-run verification, HTML rebuild, BI single-source, R-03, real hardware/clean VM) are suspended until evening resume. Committed/completed content is retained.",
+  "honesty": "This report is an independent read-only review. It does not declare Gate-L passed, 1.0 complete, or release ready. It does not close GAP-31/GL-09/GL-11d. Unexecuted/unverified items are marked NOT VERIFIED and must not be written as passed. The reviewed objects were not modified."
+}
