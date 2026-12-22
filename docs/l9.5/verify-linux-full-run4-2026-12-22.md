@@ -34,3 +34,10 @@
 - **未做**：本地 WSL（未装）；glibc VM（需镜像同意）；CI 日志/artifact 读取（无 gh/token）；skip 审计（无日志）；Linux 专属修复（主线范围）；未跑 cargo/check/构建/全量门（本线仅只读 + WHPX/TCG 探针）。
 - **待 Lead/用户**：WSL 更新/发行版（继续/取消/换 MSI）；cloud image 下载批准；CI 诊断改动（主线/Lead）；新 run 回填；`linux-full` 观察期退出判据。
 - **边界**：VM≠真机；WHPX/TCG 探针 ≠ Linux full；本文件是事实记录+建议，不是通过声明；IR 结论归 independent/Lead。
+
+## 4. 19:0x 更新：IR-15 根因候选 + WSL 复现准备（事实；未跑）
+
+- **IR-15 静态根因候选（评审/Lead；未实跑验证）**：GHA `shell: bash` 默认 `-e`，step 只 `set -uo pipefail` → `cargo test` exit 101 时 shell 立即终止，`code=$?` 与后续 TAIL/error 注解代码**不可达** → 第 2/3/4 跑 check-run 只有 exit 101 / 无 TAIL。主线 B4-R6 修 CI（`set +e`/`$GITHUB_STEP_SUMMARY`/分 crate/不重定向）；**ci.yml 截至 19:0x 仍未见对应改动（在途）**；新 run/日志待。
+- **WSL 已初始化**（Lead + 本线只读复扫）：Ubuntu 26.04.1 LTS、`Ubuntu Running 2`、仓库挂载 OK；后台装 clang/ld.lld/llvm-* 21.1.8、gcc/make、QEMU x86_64 10.2.1、Rust 1.100.1（19:05 时 rustc/cargo 仍未齐）；**LLVM 21.1.8 ≠ CI 23.1.7**。
+- **复现脚本已备**：`scripts/verify-wsl-linux-diag.sh`（`--no-run` → `--full` → `--crate`；target 放 WSL ext4；日志 `$HOME/man-wsl-logs/*.txt`；不跑 check.cmd/fmt/clippy/conformance/H1/H2/H3；不改源码/CI/核心）；**待工具链就绪 + Lead 窗口/与主线协调**（避免与主线重复；已向 Lead 请示执行归属）。
+- **skip/覆盖审计**：仍**未做**（无新 run 日志/artifact；无 gh/token）；WSL 完整日志取到后可用 `scripts/linux-verify-skip-audit.sh` 做覆盖差额/跳过核对；不写通过；WSL 结果需标注"Ubuntu 26.04 + LLVM 21.1.8（非 CI 23.1.7）"。

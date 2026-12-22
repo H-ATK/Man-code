@@ -94,6 +94,15 @@
 - **需用户/Lead**：WSL 更新继续/取消/换 MSI；cloud image 下载批准；Windows ISO/许可；F-03 重建窗口（修复优先）；CI 诊断/F-05 挂接（主线/Lead；本线不改 CI）；VM 证据计入 F-04/IR-06 关闭归 independent/Lead。
 - **边界不变**：VM≠真机；WHPX/TCG 探针 ≠ WSL/clean full/安装验收；`-nic none` 仅 VM 层隔离（非物理 air-gap）；未下载镜像；未跑 cargo/check/构建/全量门；未改 CI/核心。
 
+## 9. 19:0x 更新：WSL 初始化 + IR-16 对齐（task-14 续）
+
+- **WSL 已可用**（Lead 确认 + 本线只读复扫 `verify-wsl-env-2026-12-22.{md,json}`；`scripts/verify-wsl-env.ps1/.sh`）：WSL 3.0.5.0 / kernel 6.18.58.1-1；**Ubuntu 26.04.1 LTS**；`wsl -l -v`：`* Ubuntu Running 2`；用户 `gumeng`（uid 1000，sudo）/root；仓库挂载 OK（`/mnt/c/.../Man语言开发`；只读 HEAD 快照 `431975d3`）；19:05 瞬时工具链：已装 clang/ld.lld/llvm-* 21.1.8、lld-link、gcc/g++/make、git/python3/curl（QEMU x86_64 10.2.1 在探测间装上）；rustc/cargo 等仍在后台安装（**未齐**）；**LLVM 为 Ubuntu 21.1.8，非 CI 23.1.7**；localhost 代理未镜像/NAT warning 未阻断外网。
+- **WHPX post-WSL 复测**：WSL2 Running 时 WHPX 仍可用（37.0s，PID 26592；`verify-vm-whpx-probe-2026-12-22-postwsl.*`）→ WHPX 与 WSL2 共存；TCG 仍可回退；仅探针，非 clean full/真机。
+- **IR-16 对齐（readiness/plan/P5）**：`scripts/verify-release-readiness.ps1` 环境块/blockers 分层（VM/GHA 部分证据、WSL 轻量 VM 非 clean OS、真机/物理 ENV_BLOCKED）；**GL11D-07/GL11D-08 ENV_BLOCKED→PARTIAL**；GL11D-01/02/03 + REL-05 仍 ENV_BLOCKED；`verify-release-readiness-2026-12-22-p6.json`：`EVIDENCE_PRESENT=1/PARTIAL=19/MISSING=2/ENV_BLOCKED=4/BLOCKED=1/DEFECT=4`（DEFECT 不变：GL10-S4/GL11D-06/REL-02/REL-06）；未写通过。
+- **WSL 用于 exit 101 复现**：`scripts/verify-wsl-linux-diag.sh` 已备（`--no-run` 编译定向 → `--full` 复现 → `--crate` 定位；`CARGO_TARGET_DIR=$HOME/man-target-linux`；日志 `$HOME/man-wsl-logs/*.txt`；不跑 check.cmd/fmt/clippy/conformance/H1/H2/H3；不改源码/不碰 CI/核心）；**待工具链就绪 + Lead 窗口/与主线协调**；Ubuntu 26.04 + LLVM 21.1.8 与 CI 23.1.7 差异需标注；不写通过。
+- **IR-15/F-03 状态**：ci.yml 截至 19:0x 仍未见 `set +e`/summary/分 crate 改动（B4-R6 主线在途）；新 run/日志待，skip 审计待；**F-03 未做**（dist/out 仍旧；p6 审计 8/3 findings）；F-01 待 F-03+Strict；F-04 待；F-05 release.yml 挂接待。
+- **边界**：WSL≠clean OS/真机；Ubuntu 26.04+LLVM 21.1.8 ≠ CI 环境；探针/环境扫描 ≠ Linux full/安装验收；未跑 cargo/构建；不写通过；IR 结论归 independent/Lead。
+
 ## 7. 未做/未验/边界
 
 - **未做**：任何镜像下载；Hyper-V/WSL 重启后能力重审计；本地 QEMU glibc VM；本地 Windows VM；GHA clean-env 新步骤（需主线/Lead）；F-03 重建后的 clean install/upgrade/rollback/offline；F-02 Inno/Linux/离线余项；Fedora/RHEL；真机/物理；Linux 新 run 日志/跳过审计。

@@ -1,0 +1,136 @@
+{
+    "schema":  "man-vm-minimal-probe/v1",
+    "generated_at":  "2026-12-22T19:03:17+08:00",
+    "operator":  "并行 AI-2 verify-release (task-12/task-14)",
+    "approval":  "Lead 2026-12-22 批准 QEMU Alpine 探针窗口（约 2–3 分钟；仅现有本地资产；不下载；-nic none；-accel whpx；不跑 cargo/构建/全量门；WSL 更新 PID 不碰）",
+    "window":  {
+                   "started_at":  "2026-12-22T19:02:40+08:00",
+                   "ended_at":  "2026-12-22T19:03:17+08:00",
+                   "duration_sec":  37,
+                   "lock_held_by":  "parallel AI-2 verify-release",
+                   "lock_file":  "C:\\Users\\20823\\Desktop\\Man本地文件\\ai-write.lock"
+               },
+    "environment":  {
+                        "host_os":  "Windows 11 Pro 10.0.26300 (x64)",
+                        "host_hypervisor_features":  "post-restart (18:50): Hyper-V/HypervisorPlatform/VirtualMachinePlatform/WSL Enabled; HypervisorPresent=True; vmms Running; QEMU accel compiled: tcg, whpx",
+                        "qemu_exe":  "C:\\Program Files\\qemu\\qemu-system-x86_64.exe",
+                        "qemu_version":  "QEMU emulator version 9.2.94 (v10.0.0-rc4-12079-g40c5e0066d)",
+                        "accel":  "whpx",
+                        "nic":  "none",
+                        "memory_mb":  1024,
+                        "smp":  1,
+                        "qemu_stderr_file":  "C:\\Users\\20823\\AppData\\Local\\Temp\\verify-vm-minimal-probe-whpx-qemu.err",
+                        "guest":  "Alpine live (kernel+initrd from local alpine-boot; CDROM alpine-virt.iso)",
+                        "assets":  [
+                                       {
+                                           "path":  "C:\\Users\\20823\\AppData\\Local\\Temp\\alpine-virt.iso",
+                                           "bytes":  68157440,
+                                           "sha256":  "93ccf2243ee4fc19c78063774f92ff3d328390bae76bda5bfeaf42db46ce5059"
+                                       },
+                                       {
+                                           "path":  "C:\\Users\\20823\\AppData\\Local\\Temp\\alpine-boot\\boot\\vmlinuz-virt",
+                                           "bytes":  11838464,
+                                           "sha256":  "8ce908a8cb28d55adcacacf8a16609fa400e07a8826f0084ae5b13b8cb91b9ab"
+                                       },
+                                       {
+                                           "path":  "C:\\Users\\20823\\AppData\\Local\\Temp\\alpine-boot\\boot\\initramfs-virt",
+                                           "bytes":  9368108,
+                                           "sha256":  "e0e1b8ea4612f065cfc4c475c69e846d52039f2a08609d2205b882cb413c6ac2"
+                                       }
+                                   ],
+                        "serial":  "tcp:127.0.0.1:4641"
+                    },
+    "result":  {
+                   "success":  true,
+                   "error":  "",
+                   "transcript_log":  "C:\\Users\\20823\\AppData\\Local\\Temp\\verify-vm-whpx-probe-2026-12-22-postwsl.log",
+                   "own_qemu_pid":  26592,
+                   "still_other_qemu_after":  [
+
+                                              ],
+                   "killed_only_own_pid":  true,
+                   "qemu_exit_code":  null,
+                   "qemu_stderr_head":  "whpx: injection failed, MSI (0, 0) delivery: 0, dest_mode: 0, trigger mode: 0, vector: 0, lost (c0350005)",
+                   "downloads":  "none",
+                   "cargo_or_build_run":  false,
+                   "ci_or_core_touched":  false
+               },
+    "parsed":  {
+                   "os_release":  {
+                                      "NAME":  "Alpine Linux",
+                                      "ID":  "alpine",
+                                      "VERSION_ID":  "3.22.8",
+                                      "PRETTY_NAME":  "Alpine Linux v3.22",
+                                      "HOME_URL":  "https://alpinelinux.org/",
+                                      "BUG_REPORT_URL":  "https://gitlab.alpinelinux.org/alpine/aports/-/issues"
+                                  },
+                   "uname":  "Linux localhost 6.12.115-0-virt #1-Alpine SMP PREEMPT_DYNAMIC 2026-11-01 10:34:06 x86_64 Linux",
+                   "pid1_comm":  "init",
+                   "id":  "uid=0(root) gid=0(root) groups=0(root),0(root),1(bin),2(daemon),3(sys),4(adm),6(disk),10(wheel),11(floppy),20(dialout),26(tape),27(video)",
+                   "path":  "/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin",
+                   "tools_present":  [
+                                         "wget"
+                                     ],
+                   "tools_missing":  [
+                                         "cargo",
+                                         "clang",
+                                         "curl",
+                                         "g++",
+                                         "gcc",
+                                         "git",
+                                         "ld.lld",
+                                         "llvm-as",
+                                         "make",
+                                         "python3",
+                                         "rustc"
+                                     ],
+                   "net_interfaces":  [
+
+                                      ],
+                   "cmdline":  "console=ttyS0",
+                   "root_entries":  [
+                                        "\u001b[1;34mbin\u001b[m",
+                                        "\u001b[1;34metc\u001b[m",
+                                        "\u001b[1;34mlib\u001b[m",
+                                        "\u001b[1;34mmnt\u001b[m",
+                                        "\u001b[1;34mproc\u001b[m",
+                                        "\u001b[1;34mrun\u001b[m",
+                                        "\u001b[1;34msrv\u001b[m",
+                                        "\u001b[1;34mtmp\u001b[m",
+                                        "\u001b[1;34mvar\u001b[m",
+                                        "\u001b[1;34mdev\u001b[m",
+                                        "\u001b[1;34mhome\u001b[m",
+                                        "\u001b[1;34mmedia\u001b[m",
+                                        "\u001b[1;34mopt\u001b[m",
+                                        "\u001b[1;34mroot\u001b[m",
+                                        "\u001b[1;34msbin\u001b[m",
+                                        "\u001b[1;34msys\u001b[m",
+                                        "\u001b[1;34musr\u001b[m",
+                                        "localhost:~#",
+                                        "\u001b[6n"
+                                    ],
+                   "probe_done":  true,
+                   "boot_ok":  true
+               },
+    "labels":  [
+                   "QEMU VM (x86_64, whpx, -nic none) — Alpine live minimal probe",
+                   "NOT clean Windows VM",
+                   "NOT Fedora/RHEL",
+                   "NOT a clean Linux full install test",
+                   "NOT Linux full cargo test / GAP-25 evidence",
+                   "NOT real hardware / physical UEFI / board / NPU",
+                   "NOT physical air-gap (only VM -nic none isolation)",
+                   "NOT an install/upgrade/rollback test",
+                   "NOT WSL / NOT a clean full OS VM (Alpine live, musl)"
+               ],
+    "not_verified":  [
+                         "clean Linux full/glibc package install/doctor/hello (Alpine is musl; glibc full tar/deb/rpm not runnable here)",
+                         "deb/rpm install/upgrade/rollback/offline; Fedora/RHEL",
+                         "clean Windows VM (needs ISO/license or Hyper-V/WSL enable+reboot; GHA windows-latest VM is alternative)",
+                         "real hardware / physical UEFI / boards / NPU / physical air-gap"
+                     ],
+    "next":  [
+                 "需 F-03 重建 + F-02 余项后，在 GHA clean runners / 本地 QEMU glibc VM（需镜像同意）做 clean 安装/升级/回滚/离线；本探针只证明本地 QEMU/Alpine 最小 VM 可跑 + 干净访客无宿主工具链。"
+             ],
+    "boundary":  "未下载镜像；未跑 cargo/check/构建/全量门；未改 CI/核心；仅清本脚本启动的 QEMU PID；未宣称 Gate-L/Linux full/1.0/发布/真机；VM≠真机；accel=whpx；≠ WSL/clean full OS。"
+}

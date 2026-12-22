@@ -1,0 +1,67 @@
+{
+    "schema":  "man-install-artifacts-audit/v1",
+    "generated_at":  "2026-12-22T19:07:11+08:00",
+    "tool":  "scripts/install-verify-artifacts.ps1",
+    "basis":  "只读：文件哈希/zip 条目/manifest/SBOM/魔数；未运行安装器/未联网/未构建",
+    "mode":  "package",
+    "target_dir":  "C:\\Users\\20823\\Desktop\\Man语言开发\\dist\\stage",
+    "expect_commit":  "a58f5c2d",
+    "expect_commit_source":  "git HEAD",
+    "expected_license_spdx":  "LicenseRef-MITNC-1.0",
+    "git_head":  "a58f5c2d",
+    "package":  {
+                    "manifest_present":  true,
+                    "manifest_kind":  "portable-zip",
+                    "manifest_commit":  "9ccf705",
+                    "manifest_version":  "0.1.0",
+                    "manifest_llvm":  "23.1.7",
+                    "manifest_crt":  "system",
+                    "manifest_llvm_bundled":  false,
+                    "manifest_host":  "x86_64-pc-windows-msvc",
+                    "files_manifest":  6,
+                    "files_verified":  6,
+                    "files_missing":  [
+
+                                      ],
+                    "files_hash_mismatch":  [
+                                                "LICENSE",
+                                                "sbom.spdx.json"
+                                            ],
+                    "extra_files":  [
+
+                                    ],
+                    "forbidden":  [
+
+                                  ],
+                    "required_missing":  [
+
+                                         ],
+                    "license_old_mit":  false,
+                    "license_matches_repo":  true,
+                    "sbom_present":  true,
+                    "sbom_license":  [
+                                         "LicenseRef-MITNC-1.0"
+                                     ],
+                    "sbom_license_matches":  true,
+                    "commit_matches_expect":  false,
+                    "total_bytes":  2402392
+                },
+    "findings":  [
+                     {
+                         "code":  "file-hash-mismatch",
+                         "detail":  "文件 sha256 与 manifest 不符: LICENSE"
+                     },
+                     {
+                         "code":  "file-hash-mismatch",
+                         "detail":  "文件 sha256 与 manifest 不符: sbom.spdx.json"
+                     },
+                     {
+                         "code":  "commit-mismatch",
+                         "detail":  "manifest.commit=9ccf705 != expected a58f5c2d (git HEAD)；该包不是候选 commit 的产物（clean-VM 证据不可用）"
+                     }
+                 ],
+    "notes":  [
+
+              ],
+    "verdict":  "FINDINGS (3): asset set is NOT a valid release/clean-VM evidence set"
+}

@@ -31,6 +31,16 @@
 5. **F-03**：修复重建 `dist/out`+sums+Inno → 本线 `install-verify-artifacts -ExpectCommit -Strict` + `provenance` 审计；之后按窗口做 clean VM/升级/回滚/离线（隔离 VM + 批准破坏性用例）。
 6. **F-04 环境回填**：待 F-03 后按 `verify-clean-vm-playbook` 回填 `acceptance-18.8`（归属 Lead/修复/主线程定；本线提证据/事实；未跑不写通过）。
 
+## 5. 19:0x–19:1x 更新（task-14 续；IR-16 对齐 / WSL 初始化 / post-WSL WHPX / readiness p6 / IR-15 / F-03 未做）
+
+- **WSL 复扫（只读；`verify-wsl-env-2026-12-22.{md,json}` + `scripts/verify-wsl-env.ps1/.sh`）**：WSL 3.0.5.0 / kernel 6.18.58.1-1；**Ubuntu 26.04.1 LTS**；`Ubuntu Running 2`；`gumeng`/root；仓库挂载 OK（只读 HEAD `431975d3` 快照）；19:05 瞬时：clang/ld.lld/llvm-* 21.1.8、lld-link、gcc/g++/make、git/python3/curl 已有；rustc/cargo 等后台安装中（**未齐**）；**LLVM 21.1.8 ≠ CI 23.1.7**；localhost 代理 warning 未阻断。**未跑 cargo/构建/安装/下载**。
+- **post-WSL WHPX 复测**：WSL2 Running 下 WHPX 可用（37.0s；`verify-vm-whpx-probe-2026-12-22-postwsl.*`）；与 WSL2 共存；TCG 回退仍可用；仅探针。
+- **IR-16 对齐**：`verify-release-readiness.ps1` 环境分层 + `GL11D-07/08 → PARTIAL`（有 VM/GHA 部分证据未通过）；`GL11D-01/02/03 + REL-05` 仍 ENV_BLOCKED；`verify-release-readiness-2026-12-22-p6.json`：`EVIDENCE_PRESENT=1/PARTIAL=19/MISSING=2/ENV_BLOCKED=4/BLOCKED=1/DEFECT=4`（DEFECT：GL10-S4/GL11D-06/REL-02/REL-06）；`verify-vm-env-audit-2026-12-22-wsl.json`（WSL installed、Ubuntu Running、Enabled、vmms Running）；plan §9、事实索引 §5.3 同步。
+- **exit 101 复现**：`scripts/verify-wsl-linux-diag.sh` 已备（`--no-run` 编译定向 → `--full` 复现 → `--crate` 定位；`CARGO_TARGET_DIR=$HOME/man-target-linux`；日志 `$HOME/man-wsl-logs/*.txt`；不跑 check.cmd/fmt/clippy/conformance/H1/H2/H3；不改源码/CI/核心）；**待工具链就绪 + Lead 窗口/与主线协调**；已向 Lead 询问由 verify 先跑 `--no-run` 还是主线已跑（避免重复）；Ubuntu 26.04+LLVM 21.1.8 ≠ CI 23.1.7 需标注；不写通过。
+- **IR-15**：静态根因候选（GHA `shell: bash` 默认 `-e`；step 只 `set -uo pipefail` → cargo 101 立即终止 → `code=$?`/TAIL 不可达）；ci.yml 截至 19:0x 仍未见 `set +e`/summary/分 crate 改动（B4-R6 主线在途）；新 run/日志待，skip 审计待。
+- **F-03/F-04**：**F-03 未做**（dist/out 仍旧：full 12-12/portable 12-13/deb 12-12/Inno 18:16 但 manifest 旧/sums 12-19；p6 审计 8 findings、stage 3；F-01 待 F-03+Strict）；F-04 未回填；F-05 release.yml 挂接未做；F-02 两片已落（本机夹具）；F-03 后 clean VM/升级/回滚/离线未执行。
+- **需 Lead/用户**：WSL 工具链就绪结果（Lead 同步后复扫）；WSL 复现窗口/执行归属；cloud image 下载批准；Windows ISO/许可；F-03 重建窗口；CI 诊断/F-05 挂接（主线/Lead）；VM 证据计入 F-04/IR-06 关闭归 independent/Lead。
+
 ## 4. 未完成 / 停点 / 边界
 
 - **未完成**：本地 WSL（未装）；本地 glibc VM/Fedora（镜像未下载）；Windows 本地 VM（ISO/许可）；Linux full 完整日志/skip 审计（无 gh/token，WSL 未就绪）；F-03 重建后 clean VM/升级/回滚/离线；F-04 回填；F-05 release.yml 挂接；F-02 余项；独立评审结论（不归本线）。

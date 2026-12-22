@@ -10,14 +10,17 @@
 #   - status 是"证据审计状态"，不是门状态；gate_l / release 状态从
 #     status/manifest.json（HEAD 提交版）与 设计文档/22 的 GAP 表读取（不手写）。
 #   - 本脚本不运行任何环境类验收（真机/干净 VM/Fedora/Linux 全量）；这些如实标为
-#     ENV_BLOCKED / BLOCKED / 未执行。
+#     ENV_BLOCKED / BLOCKED / 未执行。**IR-16（2026-12-22）口径**：VM/GHA clean runner 可作
+#     clean VM/VM-offline 部分证据（标虚拟、待实跑；WSL 是轻量 VM 非 clean OS）；真机/物理 UEFI/
+#     板卡/NPU/arm64/物理 air-gap 仍 ENV_BLOCKED；干净 VM/离线/升级回滚/Fedora-RHEL 未实跑前
+#     不得写通过（GL11D-07/08 由 ENV_BLOCKED 调整为 PARTIAL：有 VM/GHA 部分证据但未通过）。
 #   - 输出里的数字全部来自被读取文件或脚本自身计算（不手写当前测试/诊断数字）。
 #
 # 状态词：
 #   EVIDENCE_PRESENT = 该项存在可复核证据且本次静态审计核对通过（仍不等于门通过）
 #   PARTIAL          = 有部分证据，缺项已在 gaps 列出
 #   MISSING          = 未找到证据 / 必需项缺失
-#   ENV_BLOCKED      = 需真机/VM/宿主环境/硬件，本机不可执行（未跑，不写通过）
+#   ENV_BLOCKED      = 需真机/物理环境/硬件或未提供资源（未跑，不写通过）；VM/GHA 可做部分证据的项见 PARTIAL（IR-16）
 #   BLOCKED          = 被前置门/阶段顺序阻塞（如真实驱动/Pure dogfood 需 Gate-E→Gate-S）
 #   NOT_RUN          = 有脚本/方案但当前树尚未运行
 #   DEFECT           = 可复核的不一致/缺陷（如 SBOM 许可证与 LICENSE 不一致、证据元数据漂移）
@@ -392,20 +395,25 @@ try {
         fedora_rhel_host    = 'none on this machine'
         windows_arm64_host  = 'none'
         network_isolation   = 'not configured in this session'
-        clean_windows_vm    = 'none configured; requires external VM/host'
-        clean_linux_vm      = 'none configured; requires external VM/host'
-        note                = '只读探测：仅检查命令/路径是否存在（WSL 做了 `wsl -l -q` 可用性探测）；未启动 Docker/QEMU/VM/安装器。环境类验收一律未执行。'
+        clean_windows_vm    = 'GHA windows-latest VM（GitHub-hosted Azure VM，脚本化 Inno/zero-residue/deb 等）可作 clean-runner 部分证据；本地交互 UAC Windows VM 需 ISO/许可（未配置）'
+        clean_linux_vm      = 'GHA ubuntu-latest/ubuntu-24.04-arm VM + 本地 QEMU Alpine 探针（musl）/WSL Ubuntu 轻量 VM 可用（部分证据，待实跑）；干净 glibc VM 需 cloud image（未下载/待批准）'
+        hypervisor_features = 'Hyper-V/HypervisorPlatform/VirtualMachinePlatform/WSL Enabled；HypervisorPresent=True；vmms/vmcompute Running'
+        wsl_state           = 'WSL 3.0.5 + Ubuntu（VERSION=2）已装并 Running；首次启动/用户名初始化待用户确认；localhost 代理未镜像/NAT 警告；WSL=轻量 VM（共享内核）非 clean OS'
+        qemu_accel          = 'TCG + WHPX；Alpine TCG 探针 58.9s/18:17、WHPX 探针 37.9s/18:53 与 post-WSL 37s 均 PASS（仅探针，非 clean full/真机）'
+        vm_partial_evidence = @('GHA clean-runner VM（release.yml：Inno/zero-residue/clean-PATH/deb/tar/rpm--root）', 'GHA Linux full 观察期（ci.yml linux-full；四跑 exit 101 未绿）', '本地 QEMU Alpine TCG/WHPX 探针（musl live；无宿主工具链；-nic none）', 'F-02 升级/降级/回滚 smoke（D61 + Inno；本机夹具 ALL PASS；未 clean VM/GHA）')
+        real_hw_env_blocked = @('真机 x86_64 + 物理 UEFI/Secure Boot', 'Cortex-M/SBC/板卡', 'SMP/DMA/IOMMU 真机', '真实驱动/内核/Pure dogfood', '真实 NPU（D105 模拟基线/ GAP-32b 硬件另列）', '多机/RSS 真机口径', '认证 GAP-26', '物理 air-gap（VM -nic none 仅 VM 层隔离）', 'Windows arm64 真机/target 包 §18.4b', 'Fedora/RHEL 真机/真镜像（需订阅/镜像）')
+        note                = '只读探测：仅检查命令/路径是否存在（WSL 做了 `wsl -l -q` 可用性探测 + 一次非交互只读尝试：Ubuntu 初始化待用户确认，60s 超时未取到 env）；未启动 Docker/QEMU/VM/安装器。**IR-16：VM/GHA 部分证据已列入 vm_partial_evidence；环境类验收（clean full/升级/回滚/离线/Fedora-RHEL/真机）仍未执行，未跑不写通过。**'
     }
     $envBlockers = @()
-    if (-not $wslUsable) { $envBlockers += 'WSL 不可用（wsl.exe 存在但未安装/未启用 Linux 发行版）→ 无 Linux 宿主原生全量测试环境' }
-    if (-not $envInfo.docker_command) { $envBlockers += 'Docker 不可用 → 无容器化 Linux/Fedora/Ubuntu 干净环境' }
-    if (-not $envInfo.gh_cli) { $envBlockers += 'gh CLI 不可用 → 本次审计无法查询 live CI/release 运行状态（仅读仓库内证据）' }
-    $envBlockers += '干净 Windows VM：未配置/未运行'
-    $envBlockers += '干净 Linux VM：未配置/未运行'
-    $envBlockers += 'Fedora/RHEL 实机（dnf/rpm 真实依赖解析/SELinux）：无宿主'
+    if (-not $wslUsable) { $envBlockers += 'WSL 不可用（wsl.exe 存在但未安装/未启用 Linux 发行版）→ 无 Linux 宿主原生全量测试环境' } else { $envBlockers += 'WSL Ubuntu 已 Running（轻量 VM；首次启动/用户名初始化待用户确认；非 clean OS；未用于 Linux full 实跑）' }
+    if (-not $envInfo.docker_command) { $envBlockers += 'Docker 不可用 → 无容器化 Linux/Fedora/Ubuntu 干净环境（GHA container 待批准/主线）' }
+    if (-not $envInfo.gh_cli) { $envBlockers += 'gh CLI 不可用 → 本次审计无法查询 live CI/release 运行状态（仅读仓库内证据；无 gh/token）' }
+    $envBlockers += '本地交互 UAC Windows VM：需 Windows ISO/许可（未提供）；GHA windows-latest VM 仅脚本化部分（非交互 UAC/非物理）'
+    $envBlockers += '干净 glibc Linux VM：需 cloud image（未下载/待批准）；GHA ubuntu-latest/ubuntu-24.04-arm VM 可作部分证据（待实跑）'
+    $envBlockers += 'Fedora/RHEL 实机或真镜像（dnf/SELinux/真 RHEL 订阅）：无宿主/无镜像；GHA container 待批准'
     $envBlockers += 'Windows arm64 宿主/runner：无'
-    $envBlockers += 'x86_64 真机 + UEFI 裸机、Cortex-M 开发板、SBC（RISC-V/ARM）：无硬件/无板卡'
-    $envBlockers += '网络隔离/离线安装环境：未配置'
+    $envBlockers += 'x86_64 真机 + 物理 UEFI、Cortex-M 开发板、SBC（RISC-V/ARM）：无硬件/无板卡（VM 不替代；ENV_BLOCKED）'
+    $envBlockers += '离线安装/物理 air-gap：未配置（VM `-nic none` 仅 VM 层隔离；离线 smoke 未实跑）'
 
     # ---------------- independent review evidence ----------------
     $reviewFiles = @()
@@ -667,8 +675,8 @@ try {
             'SBOM/许可元数据不一致：' + ($licenseReasons -join '；'),
             '本地 dist/out 产物集与本地 SHA256SUMS 不一致（full/portable hash 不匹配、Inno 未列、zip manifest commit 旧）；不能作为发布/干净 VM 证据',
             '整包可复现（两次 clean build 同哈希）证据仅旧 commit 的 Linux ELF（' + (Short8 ([string](Prop $elf 'commit' ''))) + ' / ' + (Prop $elf 'generated_at' '') + '）；Windows full zip/deb/rpm/Inno 无"两次构建同哈希"证据',
-            '升级仅 D61 install-smoke 的 `-Force` 清理旧文件；Inno 安装器无升级 smoke；回滚/降级/离线安装无任何 smoke',
-            '无干净 Windows VM / Fedora-RHEL 实机 / 干净 Linux VM 验收（见 GL11D-08 / ENV）',
+            '升级/降级/回滚：D61 install-upgrade-smoke + Inno inno-upgrade-smoke 已落（F-02 两片；本机夹具 ALL PASS；未在 clean VM/GHA 实跑）；离线安装无 smoke；断电/权限/卸载器损坏未覆盖',
+            'clean VM / Fedora-RHEL：GHA clean-runner VM 部分证据（Inno/deb/tar/rpm--root）+ 本地 QEMU Alpine 探针（IR-16）；干净 glibc VM/离线/交互 UAC/真机仍待实跑/ENV_BLOCKED（见 GL11D-08 / ENV）',
             '无"无强制自动更新/遥测"的正式审计记录（本次 grep telemetry/auto-update 命中 ' + $telemetryHits + ' 处）',
             '无发布回滚/故障注入演练与发布检查表签核（S-5）'
         ) '修复 SBOM/许可元数据（dist/** 属发布/修复线，不在本线写入范围 → 见 requests）；补 SBOM/许可证一致性检查 + 升级/降级/回滚/离线 smoke；候选 commit 重采可复现证据'
@@ -752,21 +760,23 @@ try {
         '独立验证需要"从干净 clone/VM 按文档重跑得到同结果"；当前无该演练记录'
     ) '建立"候选 commit 证据重生成清单"（conformance/bench/soak/elf-repro/linux-audit）+ 干净环境复现演练；Lead 可在门后/候选发布前统一触发'
 
-    Add-Check 'GL11D-07' 'GL-11d' 'Linux 宿主原生全量构建/测试' 'ENV_BLOCKED' @(
-        'docs/l9.5/linux-host-audit.json', 'scripts/linux-host-audit.ps1', 'docs/l9.5/gap-25-h3-rss-linux-2026-12-20.md', '.github/workflows/ci.yml'
+    Add-Check 'GL11D-07' 'GL-11d' 'Linux 宿主原生全量构建/测试' 'PARTIAL' @(
+        'docs/l9.5/linux-host-audit.json', 'scripts/linux-host-audit.ps1', 'docs/l9.5/gap-25-h3-rss-linux-2026-12-20.md', '.github/workflows/ci.yml', 'docs/l9.5/verify-linux-full-run4-2026-12-22.md', 'docs/l9.5/verify-vm-whpx-probe-2026-12-22-postwsl.json'
     ) ([ordered]@{ audit_verdict = (Prop $lha 'verdict' ''); audit_git_head = (Short8 ([string](Prop $lha 'git_head' ''))); ci_matrix = $ciMatrix; ci_linux_full_suite = $ciHasLinuxFull; ci_full_suite_windows_gated = $ciHasWindowsFull; wsl = (Prop (Prop $lha 'local_linux_options' $null) 'wsl' ''); docker = (Prop (Prop $lha 'local_linux_options' $null) 'docker' ''); cfg_test_files = (Prop (Prop $lha 'counts' $null) 'test_files' $null); cfg_gates = (Prop (Prop $lha 'counts' $null) 'cfg_gates' $null) }) @(
-        'Linux 宿主原生全量测试未执行：CI Linux job 仅 build/CLI/install smoke；本机 WSL/Docker 不可用',
-        '测试驱动假设 Windows PE/QEMU x86_64/DAP 断点/lanc test（OQ-U-01 历史决定）；移植测试驱动或 Linux runner 需主线/Lead 立项',
-        '这是 GAP-25 余项与 GL-01 安装验收「Linux 全量测试」的硬缺口；不得以 Alpine smoke 代替'
-    ) '需 Lead/用户决策：① 移植测试驱动（host triple/PE-ELF 参数化）并在 CI Linux 跑全量；或 ② 提供 Linux 宿主 runner 做原生全量；在完成前如实标未执行'
+        'Linux 宿主原生全量：GHA linux-full 观察期（ci.yml）四跑——首跑 preflight 失败（已修 qemu-system-riscv），2/3/4 跑 exit 101 未定位/未绿；未进 ignored/QEMU/H1；观察期 continue-on-error；不计 GAP-25/L-01/1.0',
+        '本机：WSL 3.0.5 + Ubuntu Running（首次启动/用户名初始化待确认；轻量 VM 非 clean OS）；QEMU TCG/WHPX 探针 PASS（仅探针，非 Linux full）；本地 Linux full 完整日志/复现待 WSL 初始化或 glibc cloud image（需用户同意）',
+        '移植测试驱动 A-02/A-03/A-04/A-06 已落（B4-R4 afd2f32f）；A-05/A-08/A-10/A-11/A-12 待首跑验证；GAP-25 余项与 GL-01「Linux 全量测试」仍硬缺口；不得以 Alpine 探针/Preflight 通过代替'
+    ) '需主线/Lead：修 IR-15 CI 诊断（set +e/summary/分 crate）→ 取得完整日志定位 exit 101 → 修 Linux 专属失败 → 连续绿 + skip 审计 + 观察期退出；WSL/glibc VM 可作本地复现（WSL 待初始化；cloud image 需用户批准）；通过前如实标 PARTIAL/未通过（IR-16）'
 
-    Add-Check 'GL11D-08' 'GL-11d/§18.8' '安装验收尾项：干净 Windows VM / Fedora-RHEL 实机 / 干净 Linux VM / 离线 / 升级-降级-回滚 / Windows arm64 / target 包' 'ENV_BLOCKED' @(
-        'docs/l7/acceptance-18.8.md', '.github/workflows/release.yml', 'dist/windows/inno-smoke.ps1', 'dist/linux/install-smoke.sh', 'dist/windows/install-smoke.ps1'
+    Add-Check 'GL11D-08' 'GL-11d/§18.8' '安装验收尾项：干净 Windows VM / Fedora-RHEL 实机 / 干净 Linux VM / 离线 / 升级-降级-回滚 / Windows arm64 / target 包' 'PARTIAL' @(
+        'docs/l7/acceptance-18.8.md', '.github/workflows/release.yml', 'dist/windows/inno-smoke.ps1', 'dist/linux/install-smoke.sh', 'dist/windows/install-smoke.ps1', 'docs/l9.5/verify-vm-env-plan-2026-12-22.md', 'docs/l9.5/verify-vm-whpx-probe-2026-12-22.md'
     ) ([ordered]@{
             acceptance_doc            = 'docs/l7/acceptance-18.8.md'
             clean_windows_vm          = $false
             fedora_rhel_real          = $false
             clean_linux_vm            = $false
+            vm_partial_evidence       = $envInfo.vm_partial_evidence
+            real_hw_still_env_blocked = $true
             offline_install           = $false
             windows_arm64             = $false
             target_pkg_18_4b          = $false
@@ -788,13 +798,14 @@ try {
             release_jobs              = $relJobs
             release_deb_rpm_inno      = ($relHasDeb -and $relHasRpm -and $relHasInno)
         }) @(
-            '干净 Windows VM 双击/免 UAC/升级/卸载未验（runner 上的 inno-smoke 不是干净 VM）',
-            'Fedora/RHEL 实机 dnf/rpm 未验（ubuntu runner 仅 rpm --root --nodeps --noscripts）',
-            '干净 Linux VM（独立于 ubuntu runner）+ 离线安装未验（Alpine QEMU 安装脚本往返不是完整干净 VM 验收）',
-            '升级仅 D61 install-smoke 覆盖；Inno 安装器无升级 smoke；回滚/降级无任何脚本或证据',
-            'Windows arm64 无宿主/runner；target 包 §18.4b 未交付；网络隔离未验',
-            'CI/release 工作流无 Fedora/干净 VM/回滚/离线步骤（.github 不在本线写范围）'
-        ) '需环境 + 脚本：按 docs/l9.5/verify-clean-vm-playbook-2026-12-22.md 执行并回填 acceptance-18.8；新增 CI 步骤需 Lead/主线改 .github'
+            'GHA clean-runner VM 部分证据（IR-16；标虚拟/脚本化/待实跑）：windows-latest（Inno -Full/zero-residue/clean-PATH）、ubuntu-latest（full tar/deb/rpm--root）；本地 QEMU Alpine TCG/WHPX 探针（musl；无宿主工具链）；F-02 升级/降级/回滚 smoke（D61+Inno）本机夹具 ALL PASS——非 clean full/非真机',
+            '干净 Windows VM 交互 UAC/双击：GHA runner 仅脚本化；本地 Windows VM 需 ISO/许可（未提供）→ 未验',
+            'Fedora/RHEL 真镜像 dnf/SELinux/真 RHEL：无宿主/无镜像（GHA container 待批准）→ 未验；ubuntu runner 仅 rpm --root --nodeps',
+            '干净 glibc Linux VM + 离线安装：未验（Alpine 为 musl；cloud image 未下载；VM -nic none 仅 VM 层隔离；离线 smoke 未跑）',
+            '升级/降级/回滚：F-02 片本机夹具 PASS；未在 GHA clean runner/候选 C 实跑；断电/权限/卸载器损坏未覆盖',
+            'Windows arm64 无宿主/runner；target 包 §18.4b 未交付；物理 air-gap 未验',
+            'CI/release 工作流无 Fedora/干净 VM/离线步骤（.github 不在本线写范围）；F-03 候选资产未重建（dist/out 仍旧）'
+        ) '需环境+脚本+Lead：F-03 重建→Strict→GHA clean-runner 步骤（F-02 升级/回滚、F-05 provenance、Fedora/Rocky container）→本地 glibc VM（cloud image 需用户批准）/Windows ISO；按 playbook 回填 acceptance-18.8；真机/物理项保持 ENV_BLOCKED；未跑不写通过（IR-16）'
 
     # ---- release / integrity / consistency ----
     Add-Check 'REL-01' 'release' '发布物许可证/SBOM 元数据一致（D92 MITNC-1.0 vs 打包/SBOM）' $(if ($licenseMismatch) { 'DEFECT' } else { 'EVIDENCE_PRESENT' }) @(
@@ -855,9 +866,9 @@ try {
     Add-Check 'REL-04' 'release' '升级/降级/回滚/离线 smoke 覆盖' 'MISSING' @(
         'dist/windows/install-smoke.ps1', 'dist/windows/inno-smoke.ps1', 'dist/linux/install-smoke.sh', '.github/workflows/release.yml', 'docs/l7/stability-gate-plan.md'
     ) ([ordered]@{ d61_windows_upgrade = $d61WinUpgrade; d61_linux_upgrade = $d61LinUpgrade; inno_upgrade = $innoUpgrade; inno_rollback = $innoRollback; any_rollback = $anyRollback; any_offline = $anyOffline; ci_upgrade = $ciHasUpgrade; ci_rollback = $ciHasRollback; ci_offline = $ciHasOffline; release_upgrade = $relHasUpgrade; release_rollback = $relHasRollback; release_offline = $relHasOffline }) @(
-        '回滚/降级无任何 smoke；离线安装无 smoke（§18.8 #11 仍 SKIP）',
-        'Inno 安装器升级未纳入 inno-smoke；D61 install-smoke 的 `-Force` 升级不是安装器升级路径',
-        '无故障注入（制品损坏/SHA 不匹配/安装中断/回滚失败）',
+        'F-02 两片已落：D61 install-upgrade-smoke（升级/降级/回滚/数据保持/6 故障注入/卸载恢复）+ Inno inno-upgrade-smoke（装 A→升级→回滚→卸载；本机夹具 ALL PASS；未在 clean VM/GHA 实跑）',
+        '离线安装仍无 smoke（§18.8 #11 仍 SKIP）；断电/磁盘不足/权限/只读目录/卸载器损坏未覆盖；Linux deb/rpm/tar 升级/回滚未做',
+        '故障注入已有本机夹具 6 类（坏包/非 PE/非法 manifest/缺件/路径逃逸/无 -Force）；clean VM 故障注入/回滚演练未做',
         '这些是 GL-10 S-4/S-5 与 §18.8 的硬缺口'
     ) '需补 smoke（dist/** 属发布/修复线，不在本线写范围）；本线提供 clean-VM/升级-回滚-离线 playbook 与验收清单；环境就绪后执行'
 

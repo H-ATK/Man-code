@@ -63,6 +63,7 @@ try {
     $wslVer = Run-Wsl @('--version')
     $wslSt = Run-Wsl @('--status')
     $wslList = Run-Wsl @('-l', '-q')
+    $wslListV = Run-Wsl @('-l', '-v')
     $wslInstalled = ($wslVer.exit -eq 0 -and $wslList.exit -eq 0 -and $wslList.out_len -gt 2)
     $hvSvc = [ordered]@{}
     foreach ($s in @('vmms', 'vmcompute', 'LxssManager')) { $svc = Get-Service -Name $s -ErrorAction SilentlyContinue; if ($svc) { $hvSvc[$s] = "$($svc.Status) ($($svc.StartType))" } else { $hvSvc[$s] = 'absent' } }
@@ -86,8 +87,8 @@ try {
             optional_features = $feats
             hypervisor_present = $cs.HypervisorPresent
             hyperv_services = $hvSvc
-            wsl = [ordered]@{ installed = $wslInstalled; version = $wslVer; status = $wslSt; list = $wslList }
-            note = '2026-12-22 18:50 重启后审计：Hyper-V/HypervisorPlatform/VirtualMachinePlatform/WSL 功能均 Enabled；HypervisorPresent=True；vmms Running；WSL 3.0.5 在线更新慢/未完成、发行版未装（wsl --version/status 报需要 install）；WHPX 编入 QEMU，需实测（-accel whpx；串口问题回退 TCG）。Hyper-V/WSL 与 QEMU 共存：WHPX 走 Windows Hypervisor Platform；TCG 已验证可用。'
+            wsl = [ordered]@{ installed = $wslInstalled; version = $wslVer; status = $wslSt; list = $wslList; list_verbose = $wslListV; ubuntu_noninteractive_probe = 'attempted read-only `wsl -d Ubuntu -u root -e sh <script>` (os-release/uname/PATH/tools); TIMED OUT 60s (likely first-run/username init pending; user to open Ubuntu; do not force); no cargo/build; WSL is lightweight VM (shared kernel), NOT clean OS' }
+            note = '2026-12-22 19:0x 重启后/ WSL 安装后审计（IR-16 对齐）：Hyper-V/HypervisorPlatform/VirtualMachinePlatform/WSL 功能均 Enabled；HypervisorPresent=True；vmms/vmcompute Running；WSL 3.0.5 + Ubuntu（VERSION=2）已装并 Running（首次启动/用户名初始化待用户确认；localhost 代理未镜像/NAT 警告）；WHPX 已实测（37.9s，串口正常；post-WSL 复测见 verify-vm-whpx-probe-2026-12-22-postwsl）；TCG 亦可用（58.9s）。**VM/GHA clean runner 可作 clean VM/VM-offline 部分证据（标虚拟、待实跑）；WSL 是轻量 VM 非 clean OS；真机/物理 UEFI/板卡/NPU/arm64/物理 air-gap 仍 ENV_BLOCKED（IR-16）。**'
         }
         qemu = [ordered]@{ exe = $qemu; version = $qemuVer; accel_compiled = $accel; note = 'accel 编入 ≠ 可用：WHPX 需 Windows Hypervisor Platform 启用（当前 Disabled）；当前可用 TCG（已实测 Alpine 探针 -accel tcg）' }
         assets = [ordered]@{
