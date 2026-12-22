@@ -129,10 +129,31 @@ function Remove-PathEntry([string]$Entry, [bool]$PreviousExisted) {
     }
 }
 
+# F-02 (2026-12-22): read an *installed* manifest defensively. A corrupt/truncated/hostile
+# install-manifest.json must never be partially trusted: uninstall/upgrade refuse before
+# deleting anything (fail-closed, clear message) instead of throwing a bare JSON error.
+function Read-InstalledManifest([string]$ManifestFile) {
+    if (-not (Test-Path -LiteralPath $ManifestFile)) { return $null }
+    try {
+        $m = [IO.File]::ReadAllText($ManifestFile, [Text.Encoding]::UTF8) | ConvertFrom-Json
+    } catch { return $null }
+    return $m
+}
+
+function Test-InstalledManifestShape($m) {
+    if ($null -eq $m) { return $false }
+    if ($m.schema -ne 1) { return $false }
+    if ("$($m.product)" -ne 'man-lang') { return $false }
+    if ($null -eq $m.files) { return $false }
+    return $true
+}
+
 function Uninstall-FromManifest([string]$ManifestFile) {
     if (-not (Test-Path -LiteralPath $ManifestFile)) { return }
-    $raw = [IO.File]::ReadAllText($ManifestFile, [Text.Encoding]::UTF8)
-    $m = $raw | ConvertFrom-Json
+    $m = Read-InstalledManifest $ManifestFile
+    if (-not (Test-InstalledManifestShape $m)) {
+        Fail "$ManifestFile is corrupt or not a Man install manifest (schema=1 / product=man-lang / files expected); refusing to guess or delete anything. Remove manually: $Root"
+    }
 
     # 1) user PATH entries this installer added
     foreach ($pe in @($m.path_entries)) {

@@ -32,6 +32,14 @@
 | 5 | 回滚后卸载 | 清单内文件（含嵌套/`manifest.json`/`install-manifest.json`）删除；**用户文件与外部工程保留**；PATH 精确恢复 `C:\Existing` |
 | 6 | 恢复与幂等 | 卸载后可重装 A（版本+PATH 正常）；再卸 PATH 恢复；第三次卸载 `nothing to uninstall` |
 
+## 3b. 追加（第 470 轮）：`install-manifest.json` 损坏 / 部分旧安装（fail-closed）
+
+- **缺口**：旧 `install.ps1` 对**已安装**的 `install-manifest.json` 直接 `ConvertFrom-Json`：损坏时抛裸 JSON 解析错误（`Invalid object passed in, ':' or '}' expected`），`-Uninstall` 与 `-Force` 升级都不给明确原因；虽在删除前中止（旧代码实测文件未被删），但诊断不可行动、且行为未在清单/测试中固化。
+- **修**：`install.ps1` 新增 `Read-InstalledManifest` + `Test-InstalledManifestShape`（可解析 + `schema=1` + `product=man-lang` + `files` 存在）；`Uninstall-FromManifest` 校验失败即 `Fail "… corrupt or not a Man install manifest …; refusing to guess or delete anything. Remove manually: <root>"`（exit 1），**不删任何文件/不删 manifest**；`-Uninstall` 与 `-Force` 升级同路径生效（升级在删旧前中止，旧安装原样）。
+- **smoke 新增 4g**：装入 A(9.9.8) → 备份 manifest → 写坏 `{broken json` → `-Uninstall` 须 exit≠0 且消息含 corrupt/not a Man install manifest/refusing、产品文件未删、坏 manifest 仍在 → `-Force` 升级 B 须 exit≠0 同消息且 A 原样（版本/README/lanc/嵌套载荷/hash/PATH 全查）→ 还原 manifest 后 A 完好；**步骤 5** 先删一个清单内文件（`targets/A-only.txt`）模拟部分旧安装 → 卸载仍 exit 0、零残留。
+- **验证（第 470 轮）**：新安装器 × `install-upgrade-smoke.ps1` → **ALL PASS**（含 4g、部分安装卸载）；既有 `install-smoke.ps1`、`install-snapshot.ps1` → **ALL PASS**（回归）；**旧安装器（HEAD）× 新 smoke → FAILED**（4g：`ConvertFrom-Json` 裸错误，无明确 corrupt/refusing 消息；升级虽中止但无清晰诊断）。
+- **仍未覆盖（F-02 余项）**：断电/中断、磁盘不足、权限/只读目录（升级中复制失败的事务性回滚）、卸载器损坏（Inno）、离线、Linux deb/rpm/tar 升级/回滚、clean VM。
+
 ## 4. 验证（2026-12-22 本机；`powershell` 5.1）
 
 | 运行 | 结果 |

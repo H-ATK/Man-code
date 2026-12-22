@@ -258,7 +258,24 @@ try {
     if ($r.code -ne 0 -and $r.out -match 'already exists') { Ok 'no -Force on existing install refused' } else { Bad "no-Force accepted: exit=$($r.code) $($r.out)" }
     Assert-A-Intact 'after no-Force refusal'
 
+    Write-Host '== 4g. fault injection: corrupt install-manifest.json must fail closed =='
+    $imPath = Join-Path $prefix 'install-manifest.json'
+    Copy-Item -LiteralPath $imPath -Destination (Join-Path $T 'install-manifest.bak') -Force
+    Set-Content -LiteralPath $imPath -Value '{broken json' -Encoding ASCII
+    $r = Run-Stage $stageA @('-Uninstall')
+    if ($r.code -ne 0 -and $r.out -match 'corrupt|not a Man install manifest|refusing') { Ok 'corrupt installed manifest: uninstall refused with clear message' } else { Bad "corrupt manifest uninstall: exit=$($r.code) $($r.out)" }
+    if (Test-Path -LiteralPath (Join-Path $prefix 'bin\lanc.exe')) { Ok 'corrupt manifest: product files untouched by refused uninstall' } else { Bad 'corrupt manifest: lanc.exe deleted by refused uninstall' }
+    if (Test-Path -LiteralPath (Join-Path $T 'install-manifest.bak')) { } # backup exists
+    if (Test-Path -LiteralPath $imPath) { Ok 'corrupt manifest file itself left in place (not silently removed)' } else { Bad 'corrupt manifest was removed' }
+    $r = Run-Stage $stageB @('-Force', '-ModifyPath')
+    if ($r.code -ne 0 -and $r.out -match 'corrupt|not a Man install manifest|refusing') { Ok 'corrupt installed manifest: upgrade refused with clear message' } else { Bad "corrupt manifest upgrade: exit=$($r.code) $($r.out)" }
+    Assert-A-Intact 'after corrupt installed manifest'
+    Copy-Item -LiteralPath (Join-Path $T 'install-manifest.bak') -Destination $imPath -Force
+    $bak = Get-Content -LiteralPath $imPath -Raw -Encoding UTF8 | ConvertFrom-Json
+    if ($bak.version -eq '9.9.8' -and (Get-Value 'bin\lanc.exe') -eq 'MZ A exe') { Ok 'restored manifest + A files intact after corrupt-manifest tests' } else { Bad 'restore after corrupt-manifest tests failed' }
+
     Write-Host '== 5. uninstall after rollback (data kept, PATH restored) =='
+    Remove-Item -LiteralPath (Join-Path $prefix 'targets\A-only.txt') -Force -ErrorAction SilentlyContinue
     $r = Run-Stage $stageA @('-Uninstall')
     if ($r.code -eq 0) { Ok 'uninstall exit 0' } else { Bad "uninstall failed: $($r.out)" }
     if (-not (Test-Path -LiteralPath (Join-Path $prefix 'bin\lanc.exe'))) { Ok 'bin/lanc.exe removed' } else { Bad 'lanc.exe left' }
