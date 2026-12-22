@@ -25,7 +25,7 @@
 - 说明：F-01 最紧急（D92 许可元数据一致性）；F-02..F-04 需按环境/窗口排；**不抢主线 P0/全量门**；需要核心/CI 改动先提 Lead。
 - 说明：F-05..F-07 来自 verify-release 二期；F-01 最紧急；均只修/发布线，不碰语言核心；F-04/F-07 平台环境部分待环境。
 
-- [ ] **临时目录卫生（余项）**：已清扫 **840 项/≈834.8MB**（>24h 陈旧 597 项 829.7MB + >1h 门残留目录 41 项 2.5MB + >24h 旧日志 202 项 2.6MB；余 32 项均为当日/在跑门产生）；新增可重复 **`scripts/temp-hygiene.ps1`**（模式+年龄阈值+活跃构建守卫+`-WhatIf`/`-Json`；证据 `docs/l6/repair-472-temp-hygiene-2026-12-22.{md,json}`）；**剩**：集成测试固定名 `lanc-<name>`/`man-*` 目录跑测后仍残留（`lanc` 自动清扫仅覆盖 `<pid>` 模式；未逐个改测试清理）→ 跑测后重跑脚本即可（**476 复扫**：`-MinAgeHours 0.5 -DirsOnly` 清 14 项/0.5MB 门残留目录；余 67 项为当日/在跑；JSON `docs/l6/repair-476-temp-hygiene-2026-12-22.json`；**477 复扫**：`-MinAgeHours 0.5 -DirsOnly` 清 60 项/3.1MB 当日门残留目录，余 10 项文件日志；JSON `docs/l6/repair-477-temp-hygiene-2026-12-22.json`）。
+- [ ] **临时目录卫生（余项）**：已清扫 **840 项/≈834.8MB**（>24h 陈旧 597 项 829.7MB + >1h 门残留目录 41 项 2.5MB + >24h 旧日志 202 项 2.6MB；余 32 项均为当日/在跑门产生）；新增可重复 **`scripts/temp-hygiene.ps1`**（模式+年龄阈值+活跃构建守卫+`-WhatIf`/`-Json`；证据 `docs/l6/repair-472-temp-hygiene-2026-12-22.{md,json}`）；**剩**：集成测试固定名 `lanc-<name>`/`man-*` 目录跑测后仍残留（`lanc` 自动清扫仅覆盖 `<pid>` 模式；未逐个改测试清理）→ 跑测后重跑脚本即可（**476 复扫**：`-MinAgeHours 0.5 -DirsOnly` 清 14 项/0.5MB 门残留目录；余 67 项为当日/在跑；JSON `docs/l6/repair-476-temp-hygiene-2026-12-22.json`；**477 复扫**：`-MinAgeHours 0.5 -DirsOnly` 清 60 项/3.1MB 当日门残留目录，余 10 项文件日志；JSON `docs/l6/repair-477-temp-hygiene-2026-12-22.json`；**480 复查**：`-MinAgeHours 0.5 -DirsOnly` targets=0（83 项为 B5-R1 门刚产生的目录/日志，均 <30min；跑门后重跑即可））。
 - [ ] **§18.8 安装验收（外部环境）**：干净 Windows VM 双击/UAC/升级；Fedora/RHEL 实机 `rpm`/`dnf`；arm64/网络隔离/target 包 §18.4b/干净 Linux full 独立 VM；已 PASS/PARTIAL 见 `docs/l7/acceptance-18.8.md`；需用户/环境提供。
 - [ ] **DAP 长期剩余（GAP-24，主线范围，修复 AI 不单列）**：DWARF CFI/内联帧、跨平台/裸机 DAP、行表回跳等；由主线按 Gate-L 收口（不在本清单开工；列此仅防重复登记）。
 
