@@ -87,7 +87,7 @@
 ## 6. 仍待修（下一轮起）
 
 - **deb full**（D53：带私有 LLVM/sysroot；或书面 waiver）；rpm（无 rpmbuild/Fedora）；WiX（可选）；
-- §18.8 平台/宿主类：干净 Windows VM 双击/免 UAC/升级、Debian/Ubuntu `dpkg -i`、Windows arm64、Android（可选）、网络隔离、target 包 §18.4b、干净 Linux full 端到端；
+- §18.8 平台/宿主类：干净 Windows VM 双击/免 UAC/升级、Debian/Ubuntu `dpkg -i`、Windows arm64、；、网络隔离、target 包 §18.4b、干净 Linux full 端到端；
 - DAP：CFI/多帧、pause、跨平台/裸机、词法块隐藏、move 状态不显示（观察用边界）、已知调试信息限制、`jmp` 链；
 - `lanc test` 设计门（`String`/聚合断言 OQ-22；断言宏/参数化/跨文件 fixture）；
 - Vec/String/str 小缺口（`vec_iter`/`vec_concat`、`str_split`/`str_replace`、`i64 as char`）；

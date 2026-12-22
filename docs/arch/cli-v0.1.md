@@ -13,7 +13,7 @@
 | 源文件 | `*.man` | |
 | 编译器 | `manc`（Man Compiler） | 避让 Unix 的 `man` 命令，这是硬性理由 |
 | 语言服务 | `man-lsp` | |
-| 运行时库 | `libman_runtime.a` / `man_runtime.lib` | |
+| 运行时库 | `
 | 编辑器 | ManStudio | |
 | 包管理器 | `man-pm` | 阶段五之后再实现 |
 
@@ -53,7 +53,7 @@ man-lsp [--stdio] [--log <path>]  # LSP，默认 stdio 传输
 | `--no-unused` | flag | 关 | 关闭 W0301 |
 | `-Werror` | flag | 关 | 所有 warning 视作 error |
 | `-g` | flag | 关 | 生成调试信息 |
-| `--rt <path>` | 路径 | 内置 | 指定 `libman_runtime` 位置 |
+| `--rt <path>` | 路径 | 内置 | 指定 `
 | `-v, --verbose` | flag | 关 | 打印各阶段耗时到 stderr |
 | `-h, --help` / `-V, --version` | | | |
 

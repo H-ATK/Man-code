@@ -37,7 +37,7 @@
                                                                         ▼
                                                         ┌──────────────────────────┐
                                                         │  链接器 (lld / link.exe)  │
-                                                        │  + libman_runtime.a      │
+                                                        │  + 
                                                         └────────────┬─────────────┘
                                                                      ▼
                                                               ./app(.exe)
@@ -108,7 +108,7 @@ main.man
                                     ▼                    └──► ② 文本/JSON 输出
                           [codegen-llvm] ──LLVM IR──► [优化 pass] ──► object
                                                                       │
-                                                          ③ link + libman_runtime
+                                                          ③ link + 
                                                                       ▼
                                                                    可执行文件
 ```

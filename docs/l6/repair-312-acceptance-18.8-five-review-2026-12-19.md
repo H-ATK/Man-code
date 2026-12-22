@@ -13,7 +13,7 @@
   - 主线/测试：R36 `f45bf32`+`5af7b17`（门 1491；P-51 最终 1493）；R37 进行中（GAP-07 第五刀/HashMap 第二刀/Box）；Gate-L 未过、无发布。
   - dev-latest：23:41 一致（`SHA256SUMS` 514 B/5 行 5/5、`SHA256SUMS-linux` 291 B/3 行 3/3；updated 15:37:31Z；310 `1b7ee4e` release）；23:51 起 R36 收口 release 覆盖中（linux 15:46:57；windows/`SHA256SUMS` 15:37:31）→ 以最终为准（下一轮复核）；release 并发取消≠失败（R35 `3ca50ca` CI success/release cancelled；`1a562ca` 更正；R34 `8b3e472` CI/release success）。
   - 近期修复对重复运行稳定性的支撑（308 D11 pid 隔离、310 D10 优雅收尾、311 LSP 启动清扫死 PID 目录、309 子命令 `--help` 统一含 `new --help` 不再建目录与 doctor `D1–D16`）——不改 §18.8 判据/包内容。
-  - 仍开放（未变）：干净 Windows VM 端到端；rpm 的 Fedora/RHEL 实机；Windows arm64；Android（可选）；网络隔离；target 包 §18.4b；干净 Linux full 独立 VM；1.0 冻结前须全绿或 waiver。
+  - 仍开放（未变）：干净 Windows VM 端到端；rpm 的 Fedora/RHEL 实机；Windows arm64；网络隔离；target 包 §18.4b；干净 Linux full 独立 VM；1.0 冻结前须全绿或 waiver。
 
 ## 2. 验证 / 诚实边界
 

@@ -70,7 +70,7 @@ bp 在 `return r` 行；`evaluate`/Locals/子 ref：
 - DAP：CFI/多帧回溯、运行中 `pause`、跨平台/裸机、词法块结束隐藏；payload 不可表示（仅不可命名的闭包值）；move 状态不显示（观察用边界，不伪造）；已知调试信息限制（第 273 轮行表回跳，LLVM 常量物化）；`jmp` 链/优化尾调不识别；
 - 明确不做（观察用求值边界）：`*p.f()`/函数调用求值；`&dyn Fn` 字段/Vec 元素直接调用（先 `let cb = hh.cb`）；
 - 发布/打包（交主线/后续）：Windows full 进 `release.yml` + `dist/package-full.ps1`；Inno/deb 默认 full（D53）或 waiver；full `--version` 带 commit；`SHA256SUMS` 覆盖 full/deb/Inno；
-- §18.8 剩余：干净 Windows VM、Debian/Ubuntu `dpkg -i`、rpm、Windows arm64、网络隔离、Android（可选）、target 包 §18.4b、干净 Linux full 端到端；
+- §18.8 剩余：干净 Windows VM、Debian/Ubuntu `dpkg -i`、rpm、Windows arm64、网络隔离、；、target 包 §18.4b、干净 Linux full 端到端；
 - `lanc test`：`String`/聚合断言设计门（OQ-22）；断言宏/参数化/跨文件 fixture（非 v1/设计门）；
 - 性能 GAP-13、签名（D48 1.0 不做）；Vec/String/str 小缺口；
 - 主线 GL-11a §6.2/GL-11b、P0 GAP-03（R15 第二刀）/07/25、§18.4b 交叉 target 包。

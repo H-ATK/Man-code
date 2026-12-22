@@ -56,6 +56,6 @@
 - Vec/String/str 小缺口（`vec_iter`/`vec_concat`、`str_split`/`str_replace`、`i64 as char`）；
 - DAP：CFI/多帧回溯、运行中 `pause`、跨平台/裸机、词法块结束隐藏；payload 不可表示（仅不可命名的闭包值）；move 状态不显示（观察用，不伪造）；已知调试信息限制（第 273 轮行表回跳）；`jmp` 链/优化尾调不识别；明确不做：`*p.f()`/函数调用求值、`&dyn Fn` 字段/索引直接调用；
 - 发布/打包（交主线/后续）：Windows full 进 release.yml + `dist/package-full.ps1`；Inno/deb 默认 full（D53）或 waiver；full `--version` 带 commit；`SHA256SUMS` 覆盖 full/deb/Inno；
-- §18.8 剩余：干净 Windows VM、Debian/Ubuntu `dpkg -i`、rpm、Windows arm64、网络隔离、Android（可选）、target 包 §18.4b、干净 Linux full 端到端；
+- §18.8 剩余：干净 Windows VM、Debian/Ubuntu `dpkg -i`、rpm、Windows arm64、网络隔离、；、target 包 §18.4b、干净 Linux full 端到端；
 - 性能 GAP-13、签名（D48 1.0 不做）；UEFI 服务表/驱动；
 - 主线 GL-11a §6.2/GL-11b、P0 GAP-03（R15 第二刀）/07/25、§18.4b 交叉 target 包。

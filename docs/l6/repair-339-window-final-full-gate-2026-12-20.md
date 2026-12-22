@@ -33,7 +33,7 @@
 
 - **真实 bug 修复（旧代码实测 FAILED）**：326 `next` 越调用命中被调函数断点后 continue 假停；328 `stepIn` 落到被调入口断点报 reason=step；329 运行中 `terminate`/`disconnect` 无响应（preempt）；331 运行中 `setBreakpoints` 无响应/丢失；333 运行中查询（`threads`/`stackTrace`/`evaluate`）挂起；334 异常停住缺 `exceptionInfo` + 第一次/第二次机会不区分；337 `doctor` 探针固定名并发互踩（CI 50523152361/50523592396 失败根因）；另 327 同源 line/same-line 边界、328② bp 更新、332/335 覆盖、336 主帮助（F-4 撤销后 overflow 默认纠正）、325/330 静态/旧构建目录清扫、321/322 `lanc test` 选项校验。
 - **测试/稳定性**：`checks` 364→365、`dap` ~78→91、`cli` ~19→23、`test_cmd` 22→24；临时目录从 18MB→0.66MB 级稳定；doctor 并发竞态消除。
-- **未做/边界（如实）**：`stepOut` 返回地址已有用户断点守护仍未加（未复现危害）；异常停住后 `stepIn` 未单测；多线程/CFI/内联/行表回跳/间接返回行 `stepIn` 等长期边界；§18.8 外部开放项（干净 Windows VM、Fedora/RHEL rpm、arm64/Android/网络隔离、干净 Linux 全 VM）仍依赖外部环境；`lanc test` 剩余项（参数化/失败消息/shuffle 全量等）与 `Wrapping`/`Box` 等属主线/1.x。
+- **未做/边界（如实）**：`stepOut` 返回地址已有用户断点守护仍未加（未复现危害）；异常停住后 `stepIn` 未单测；多线程/CFI/内联/行表回跳/间接返回行 `stepIn` 等长期边界；§18.8 外部开放项（干净 Windows VM、Fedora/RHEL rpm、arm64//网络隔离、干净 Linux 全 VM）仍依赖外部环境；`lanc test` 剩余项（参数化/失败消息/shuffle 全量等）与 `Wrapping`/`Box` 等属主线/1.x。
 
 ## 5. 计数 / 额度 / 下一步
 

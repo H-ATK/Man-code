@@ -54,7 +54,7 @@
 - **#13**：deb 由 11 条目/857KB 变为 **34 行（19 文件）/172.5MB**，无编辑器/UI/Pure/.git。
 - **#14**：`SHA256SUMS` 4 行（419 B）+ `SHA256SUMS-linux` 2 行（197 B），与资产 digest 一致；签名 D48 不做。
 - **#15**：deb **172,532,446 B（~164.5MB）<800MB** ✓；Inno 89.5MB；full zip 153.1MB；linux tar 173.7MB。
-- 仍开放（非打包形态）：干净 Windows VM 双击/免 UAC/升级、rpm（无 rpmbuild/Fedora）、Windows arm64、Android（可选）、网络隔离、target 包 §18.4b、干净 Linux full 端到端（tar 安装脚本 QEMU+Alpine PASS #8；deb 已 ubuntu-latest 实测）、DAP 剩余、`lanc test` 设计门、Vec/String 小缺口、GAP-13、UEFI 等。
+- 仍开放（非打包形态）：干净 Windows VM 双击/免 UAC/升级、rpm（无 rpmbuild/Fedora）、Windows arm64、；、网络隔离、target 包 §18.4b、干净 Linux full 端到端（tar 安装脚本 QEMU+Alpine PASS #8；deb 已 ubuntu-latest 实测）、DAP 剩余、`lanc test` 设计门、Vec/String 小缺口、GAP-13、UEFI 等。
 
 ## 5. 待修/验收更新
 

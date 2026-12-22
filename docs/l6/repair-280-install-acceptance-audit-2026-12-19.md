@@ -38,7 +38,7 @@
 
 - **PASS**：#7（Linux arm64 runner：build+CLI；产物构建=§18.4b）、#8（QEMU+Alpine tar.zst/install.sh）、#10（交叉 target）、#13（包内容审计）；
 - **PARTIAL**：#2/#12（full 干净 PATH 实测绿，但 full 是 12-12 旧构建、当前 HEAD full 不存在、Windows full 未进发布流程；slim 报错可行动；installer/deb slim）、#14（portable hash 有 SHA256SUMS；full/deb 只有 asset digest；SBOM/LICENSE 齐；签名 D48 不做）、#15（full 149MB<800MB、slim 0.92MB<80MB；target 包 §18.4b 未产）、#5（deb 已打、未在 Debian/Ubuntu 实跑）、#1/#3/#16（Inno 静默装/卸 ALL PASS；干净 VM 双击/免 UAC/升级未验；安装器 slim）；
-- **SKIP**：#4（Windows arm64 无宿主）、#6（无 rpmbuild/Fedora 宿主）、#9（Android 未做）、#11（无网络隔离）。
+- **SKIP**：#4（Windows arm64 无宿主）、#6（无 rpmbuild/Fedora 宿主）、#9（； 未做）、#11（无网络隔离）。
 - 未做/阻塞：WSL 未安装（`wsl.exe -l -v` 报未安装）；GitHub release 资产下载本机受限（curl 连接重置；173MB Linux full 无法在本机复测）；无 Docker；本机无 Debian/Ubuntu/rpm 宿主 → #5/#6 实跑、干净 Linux full 端到端仍缺。
 
 ## 4. 验证 / 提交 / 协作纪律
@@ -50,7 +50,7 @@
 ## 5. 仍待修（下一轮起，待修清单 §3.2）
 
 - 发布/打包（交主线/后续）：Windows full 进 `release.yml` + `dist/package-full.ps1`；Inno/deb 默认 full（D53）或明确 waiver；full `--version` 带 commit；`SHA256SUMS` 覆盖 full/deb/Inno；
-- §18.8 剩余：干净 Windows VM（#1/#3/#16）、Debian/Ubuntu `dpkg -i`（#5）、rpm（#6）、Windows arm64（#4）、网络隔离（#11）、Android（#9，可选）、target 包（§18.4b）、干净 Linux full 端到端；
+- §18.8 剩余：干净 Windows VM（#1/#3/#16）、Debian/Ubuntu `dpkg -i`（#5）、rpm（#6）、Windows arm64（#4）、网络隔离（#11）、；（#9，可选）、target 包（§18.4b）、干净 Linux full 端到端；
 - 主线（交主线）：`&dyn Trait` 字段/payload 解析；`Vec<&dyn Trait>` `.方法()` 误报 `E-DOUBLE-DROP`；§18.4b 交叉 target 包/arm64 宿主产物；
 - DAP：CFI/多帧回溯、运行中 `pause`、跨平台/裸机、词法块结束隐藏；payload 不可表示（仅不可命名闭包 + 编译器缺口）；已知调试信息限制（第 273 轮行表回跳）；`jmp` 链/优化尾调不识别；
 - 明确不做（观察用求值边界）：`*p.f()`/函数调用求值；

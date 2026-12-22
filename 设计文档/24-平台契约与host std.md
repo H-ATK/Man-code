@@ -364,7 +364,7 @@ trait io::Write { fn write_all(&mut self, bytes: &[u8]) -> Result<(), io::Error>
 
 > 见 19 §4.21/§4.22、14 §3.7.6/§3.7.7、编辑器 26.11；**规划，不改变当前 §5.2/§5.4/§5.6**。
 
-- **库包是单文件 `.manpkg`**：manifest + 源码/IR + 可选目标静态对象 + assets/docs + 许可/SBOM/签名；不是 `.so`/`.dll`/文件夹；静态链接进应用/编辑器/ISO/固件；Pure 应用 `.pck`/`.gm`、系统 ISO、嵌入固件另属产物；Android `.so`/JNI 已取消（D100）；第三方运行兼容 C ABI/WASM/RZ/VM。
+- **库包是单文件 `.manpkg`**：manifest + 源码/IR + 可选目标静态对象 + assets/docs + 许可/SBOM/签名；不是 `.so`/`.dll`/文件夹；静态链接进应用/编辑器/ISO/固件；Pure 应用 `.pck`/`.gm`、系统 ISO、嵌入固件另属产物第三方运行兼容 C ABI/WASM/RZ/VM。
 - **目标/模式契约**：包 manifest 记录 `kind`/`supported_modes`/`requires`，与 D97 目标 profile（platform/modes/capabilities/pointer_bits/ABI/endian/compiler/edition）匹配；嵌入不得使用 ISO/Pure/系统 UI/应用库/宿主 API/宿主 libc/CRT/动态库；不满足 fail-closed；未知/多候选拒绝；无静默回退。
 - **验证（D99）**：包/文件哈希+签名+发布者信任；manifest 签名（不靠明文说明）；逐文件完整/无未列/无穿越；**整包内容**（所有模块/依赖/预编译对象，不只样例/被调用函数）在 mode+target 下验证；预编译对象符号/重定位/节/动态依赖/ABI/target/指针宽度/CPU/endian/编译器检查；禁止被禁子系统/宿主 libc/CRT/`.so`/混合对象；递归依赖；C/asm/unsafe 审计；编译器/链接器/包管理器/CI 多层拒绝；手改 manifest/CLI 同规则。
 - **“跑一遍库”**：无独立入口/需硬件/OS；宿主运行不能证明目标；可能只触发部分路径；不能证明无禁用调用/安全；可选自检/QEMU/板卡/D95 仅补充；不默认在宿主跑不可信库；不把跑通当 supported。
@@ -556,7 +556,7 @@ cargo test -p lanc --test checks -- no_alloc            # #[no_alloc] 调用图
 
 | 需要补的层 | 内容 | 归属 |
 |---|---|---|
-| C ABI/FFI、回调、符号导出/导入 | Man 调 C 库/被 C 调；运行时 C API；C++/COM 用 C shim/适配（JNI 随 Android `.so` 取消，D100） | GAP-10 + 1.x 强化（G8 扩展） |
+| C ABI/FFI、回调、符号导出/导入 | Man 调 C 库/被 C 调；运行时 C API；C++/COM 用 C shim/适配 | GAP-10 + 1.x 强化（G8 扩展） |
 | 动态加载/原生链接 | 运行时加载、版本化库、符号解析；不建全局 DLL 搜索/PATH | GAP-10 + 1.x host API |
 | 线程/TLS/原子/同步 | 运行时线程/GC/JIT 线程；TLS；事件循环 | GL-04c + 23 章 + 1.x 扩展 |
 | JIT/可执行内存 | W^X/能力化；按 provider 授权/审计；只在运行时沙箱；**不进内核** | 1.x Host API（安全审计） |
@@ -600,3 +600,9 @@ cargo test -p lanc --test checks -- no_alloc            # #[no_alloc] 调用图
 | **22** GAP 台账 | **GAP-20/GAP-23（本章即规范正文）** + GAP-06/10/11/17（本章要求）+ GAP-01/02/18（已关闭）/GAP-03/07/12/16（相邻）；§1 承诺-前置表 |
 | **23** 并发/内存模型/ISR 契约 | 线程 API 语义（数据竞争/happens-before/ISR 借用/`Send`/`Sync`）；本章只给 `has_threads` 与 API 形状 |
 | 07/11/15/16/18/19 | 07 包/可见性；11 失败三分类；15 四层验证；16 crate 映射；18 诊断码单一源（`E-PLATFORM-*` 须登记）；19 D73–D75/D69 |
+
+### 5.8 D103：全部设计清单项纳入 1.0（2026-12-22 用户决定）
+
+- D102 的 7 类排除项（宏/L10、GPU/NPU/加速器、原生游戏/W2、P5/W3、完整 U5、GAP-26、原后-BOMB 长尾/非产品线）**全部纳入 1.0**；无排除项；1.0 完整交付 = Gate-L + 全部设计清单项；主线先、其他后；D72 阶段不变；BOMB-01 既有清单不变。
+- 硬平台/硬件边界保留：8/16 位、Xtensa/XT/AT、macOS host/target、Windows 内核驱动/反作弊、WebView/Electron、C++ ABI/动态加载；通用宏/L10 纳入 1.0 但作为 L10 层、不塞入语言核心。
+- C ABI/WASM/RZ/VM 不变；详见 19 §4.26。

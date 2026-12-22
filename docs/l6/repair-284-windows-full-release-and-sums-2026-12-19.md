@@ -65,7 +65,7 @@
 ## 8. 仍待修（下一轮起，待修清单 §3.2）
 
 - 发布/打包遗留：Inno/deb 默认 full（D53）或 waiver；deb/Inno 行进 `SHA256SUMS`（自动）；`--version`/manifest commit 在本地 ad hoc 构建也可选（`-Commit` 已有）；release 资产保留策略；
-- §18.8 剩余：干净 Windows VM、Debian/Ubuntu `dpkg -i`、rpm、Windows arm64、网络隔离、Android（可选）、target 包 §18.4b、干净 Linux full 端到端（QEMU+Alpine tar.zst/install.sh 已 PASS；release 资产本机下载受限）；
+- §18.8 剩余：干净 Windows VM、Debian/Ubuntu `dpkg -i`、rpm、Windows arm64、网络隔离、；、target 包 §18.4b、干净 Linux full 端到端（QEMU+Alpine tar.zst/install.sh 已 PASS；release 资产本机下载受限）；
 - DAP：CFI/多帧、pause、跨平台/裸机、词法块隐藏、move 状态不显示（观察用边界）、已知调试信息限制、`jmp` 链；
 - `lanc test` 设计门（`String`/聚合断言 OQ-22；断言宏/参数化/跨文件 fixture）；
 - Vec/String/str 小缺口（`vec_iter`/`vec_concat`、`str_split`/`str_replace`、`i64 as char`）；

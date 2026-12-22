@@ -11,7 +11,7 @@
 - 新增 **§0.3 发布流程补齐**：`release.yml` `windows-full` + `linux-full`；release run 表（`50455598540`/`50456358839`/`50456898785` 双绿）；dev-latest 当前资产（R16 构建：Windows full **153,097,601 B** / digest `ac758e5f…`；Linux full **173,713,357 B** / `262d904e…`；`SHA256SUMS` 324 B 3 行；`SHA256SUMS-linux` 106 B）；本机新 full（`ddd33e7`）449 文件 bad=0、干净 PATH 通过。
 - 15 条表更新：**#12 → PASS**（full 干净 PATH 由 release 每轮 sanity + slim 可行动错误；边界：installer/deb 仍 slim）；**#14 → PASS**（`SHA256SUMS` 3 行覆盖 deb+full+portable 且与资产 digest 一致；签名按 D48 不做）；#2/#13/#15/#16 文案按现状更新。
 - §2 CI 矩阵：加入**发布矩阵**（`linux-full` + `windows-full`，run 证据）。
-- §3 结论：PASS = #7/#8/#10/#12/#13/#14；PARTIAL = #1/#2/#3/#5/#15/#16；SKIP = #4/#6/#9/#11；**发布/打包缺口**：①④⑤ 已修（284）；② 更正（`package.ps1 -Full` 已有）；③ Inno/deb slim **仍开放**；仍开放平台/宿主类（干净 Windows VM、Debian dpkg、rpm、Windows arm64、Android、网络隔离、target 包 §18.4b、干净 Linux full E2E）。
+- §3 结论：PASS = #7/#8/#10/#12/#13/#14；PARTIAL = #1/#2/#3/#5/#15/#16；SKIP = #4/#6/#9/#11；**发布/打包缺口**：①④⑤ 已修（284）；② 更正（`package.ps1 -Full` 已有）；③ Inno/deb slim **仍开放**；仍开放平台/宿主类（干净 Windows VM、Debian dpkg、rpm、Windows arm64、；、网络隔离、target 包 §18.4b、干净 Linux full E2E）。
 - 诚实口径：full 现由 release 构建并随 dev-latest 发布，**不是 1.0/发布**（滚动预发布）；**Gate-L 未过**；installer/deb 仍 slim；干净 Windows VM 等未做；不把“命令层/发布层能跑”写成“安装验收全过”。
 
 ## 2. `scripts/publish-artifacts.ps1`：`-UpdateSums`（285）
@@ -30,7 +30,7 @@
 ## 4. 仍待修（下一轮起，待修清单 §3.2）
 
 - **Inno/deb 默认 full（D53）或 waiver**：Inno 打 `dist\stage`（slim）、deb 无私有 LLVM；需 full 安装器（Inno 打 full stage / deb 带私有 LLVM）或书面 waiver；
-- §18.8 平台/宿主类：干净 Windows VM 双击/免 UAC/升级、Debian/Ubuntu `dpkg -i`、rpm、Windows arm64、Android（可选）、网络隔离、target 包 §18.4b、干净 Linux full 端到端；
+- §18.8 平台/宿主类：干净 Windows VM 双击/免 UAC/升级、Debian/Ubuntu `dpkg -i`、rpm、Windows arm64、；、网络隔离、target 包 §18.4b、干净 Linux full 端到端；
 - DAP：CFI/多帧、pause、跨平台/裸机、词法块隐藏、move 状态不显示（观察用边界）、已知调试信息限制、`jmp` 链；
 - `lanc test` 设计门（`String`/聚合断言 OQ-22；断言宏/参数化/跨文件 fixture）；
 - Vec/String/str 小缺口（`vec_iter`/`vec_concat`、`str_split`/`str_replace`、`i64 as char`）；

@@ -343,7 +343,7 @@
 | AT-32 | `#[blocking]`（第 151 轮） | ✅ 函数级；ISR 调用图不得调到（`E-ISR-BLOCKING`，23 章 ISR-4）；只影响静态检查、不改代码生成 |
 
 **属性契约（硬规则）**：`KNOWN_ATTRS` **25** 项 + `UNSUPPORTED_ATTRS` **字面量 11 项（有效未实现 8 项）**；未知 → `E-ATTR-UNKNOWN`；认得出未实现 → `E-ATTR-UNSUPPORTED`。任何"接受但无效果"都是 P0。
-**计数口径**：AT-01..AT-27 + AT-30..AT-32 覆盖 `KNOWN_ATTRS` 26 个名字（`repr` 占 3 行）；AT-30/AT-31 为规划/不做项，不与已登记 26 项混数（AT-32 `#[blocking]` 已登记）；**AT-28 已随 Android `.so`/JNI 取消（D100）删除；AT-29 已删除**（与 AT-18 `#[used]` 重复）。
+**计数口径**：AT-01..AT-27 + AT-30..AT-32 覆盖 `KNOWN_ATTRS` 26 个名字（`repr` 占 3 行）；AT-30/AT-31 为规划/不做项，不与已登记 26 项混数（AT-32 `#[blocking]` 已登记）；**； `.so`/；AT-29 已删除**（与 AT-18 `#[used]` 重复）。
 
 ## 6. 关键字总表索引（1.0 = 27；L9 目标 29，语义见 03 章）
 
