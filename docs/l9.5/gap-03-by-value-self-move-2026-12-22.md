@@ -66,11 +66,11 @@
 
 ## 5. 测试 / 门 / 提交（回填）
 - 测试数：1741 → **1743**；`method_receiver.rs` 2→4（`by_value_self_moves_owned_receiver`、`by_value_self_move_rules`）；诊断码 **102**；内建名 **32 行**；文法 69/95/17；bins 129。
-- H3（B3-R20 后）：（回填）
+- H3（B3-R20 后）：10k-fn 1.32s/151.1MB；10k-fields 0.26s/4.7MB；100k-lines 2.18s/260.1MB；200-deep 0.26s exit1；many-blocks-4k 0.53s/4.7MB；H3 STRESS PASSED。
 - precheck（D91 P0 轮：1 次通过）——2026-12-22 09:16:32–09:23:41（≈428.7s；开跑 HEAD `9ebafc0d`（B3-R19 收口）+B3-R20；`CARGO_INCREMENTAL=0`）：musl 0、crates 0、lanc 定向 0（71 行/**1102** passed/0 failed/1 ignored：`method_receiver` **4**（2→4）、`l-mir/verify` **26**、`l-mir/lower` **19**、`l-frontend/lexer` **23**、`cli` **65**、`move_borrow` **3**、`init_flow` **11**、`checks` 384/1 ignored、`dap` 107 等；未含 conformance 15）、clippy 0、fmt 0、evidence-counts 0（`EVIDENCE COUNTS OK`）。
 - **官方门尝试 1 通过（稳定树；2026-12-22 09:23:41–09:37:28，≈827.3s；开跑 HEAD `9ebafc0d`（B3-R19 收口；树含 B3-R20 未提交改动；D91 门中 → 窗内无提交 `9ebafc0d..HEAD` 空）**：**exit 0 / 1743 passed / 0 failed / 6 ignored / 146 行 / 827.3s / `QUALITY GATE PASSED` / 门后孤儿 0**；fmt 0、clippy 0、Linux musl 过；QEMU boot smoke + H1 fuzz；`method_receiver` **4**、`l-mir/verify` **26**、`l-mir/lower` **19**、`l-frontend/lexer` **23**、`cli` **65**、`move_borrow` **3**、`init_flow` **11**、`method_receiver` 4、`closure_owned_capture` 7、`const_strings` 18、`checks` 384/1 ignored、`box_heap` 7、`box_field_move` 6、`borrow_soundness` 44、`replace_swap` 4、`for_borrow` 4、`array_elem_flags` 14、`array_init` 2、`tuple_syntax` 6、`tuple_struct` 2、`real_bench` 5、`miscompile_probes` 8、`conformance` 15（完整）、`grammar_contract` 5、`nll` 2、`dap` 107 等；`evidence counts` 门内 `EVIDENCE COUNTS OK`。**P-51**：窗内无提交（`9ebafc0d..HEAD` 空）→ 无需 P-51 重跑（门即稳定树）；**最终 1743 = 门 1743 + 0**（R19 1741 + `method_receiver` 2→4）。**D91 实测**：precheck 1 次通过 + 门 1 次；无失败/flake；门 827.3s（~13.8min；本机当时负载较高）。
 - **P-51**：窗内无提交（`9ebafc0d..HEAD` 空）→ 无需 P-51 重跑（门即稳定树）；见上。
-- 最终：**1743 = 门 1743 + 0**；**提交**：**`<H>`**（`crates/l-mir/src/lower.rs` 方法调用 Static 分支：owned 按值 `self` 接收者标 moved、`crates/lanc/tests/method_receiver.rs` 2→4、B3-R20 证据、P-129、21 §362、22 GAP-03、`evidence-counts.json`（tests 1747）、B3 台账 + 状态提交）；**门后孤儿 0**；**用户要求：本轮结束后暂停，不自动开 B3-R21（B3 进度 20/40；恢复时由用户指示）**。
+- 最终：**1743 = 门 1743 + 0**；**提交**：**`140506b9`**（`crates/l-mir/src/lower.rs` 方法调用 Static 分支：owned 按值 `self` 接收者标 moved、`crates/lanc/tests/method_receiver.rs` 2→4、B3-R20 证据、P-129、21 §362、22 GAP-03、`evidence-counts.json`（tests 1747）、B3 台账 + 状态提交）；**门后孤儿 0**；**用户要求：本轮结束后暂停，不自动开 B3-R21（B3 进度 20/40；恢复时由用户指示）**。
 
 ## 6. 边界（如实）与后续
 - **本轮范围**：`crates/l-mir/src/lower.rs`（方法调用 Static 分支：owned 按值 `self` 接收者标 moved）；`crates/lanc/tests/method_receiver.rs`（模块文档 + 2 测试）；其余零改动。
