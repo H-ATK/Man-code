@@ -15,7 +15,7 @@
 - 回归：`checks unsized_*` 1/1；`checks slice_*` 16/16；`borrow_soundness` 44 + `method_receiver` 9 + `box_heap` 7 + `move_borrow` 3 + `closure_owned_capture` 2 = 65/0；`l-hir`/`l-mir`/`l-borrow` 过（gate）。
 - `evidence-counts -Update` → bins 129 / tests **1763** / ignored 6 / cargo-passed **1757** / 门预期 **1759**；`-CheckOnly` OK（31 处声明；含 B2-R30 更新）。
 - **全量门（含 QEMU 8/8）`2026-12-23 02:08:44–02:20:01`（676.8s ≈11.3min；exit 0；**1759 passed / 0 failed / 6 ignored / 146 行**；`manual QEMU examples + lanc new flow (GL-05)` → **8/8 PASS**；`QUALITY GATE PASSED`；`EVIDENCE COUNTS OK`；docs Step PASS：contract-all fail=0 warn=2 info=5、manual-verify 26/26；QEMU boot smoke + H1 120；门后孤儿 0）**。门期间 HEAD 保持 `86afea6e`（无提交；`crates`/`Cargo.toml`/`Cargo.lock`/`check.ps1`/`ci.yml` 零改动）→ 门所测代码/测试树 = 本提交树；P-51 无需；**最终 1759 = 门 1759 + 0**。
-- CI/release：R10（`dfca3d84`）ci/release success；**R11（`86afea6e`）ci success + release success**（dev-latest=R11 提交；C 仍 b1d569b8 归档）；R12 推送后待回填；候选 C 仍 `b1d569b8`（B5 不入 C）。
+- CI/release：R10（`dfca3d84`）ci/release success；**R11（`86afea6e`）ci success + release success**（dev-latest=R11 提交；C 仍 b1d569b8 归档）；**R12（`7e0e9685`）ci success + release success**（dev-latest=R12 提交；C 仍 b1d569b8 归档）；R13 推送后待回填；候选 C 仍 `b1d569b8`（B5 不入 C）。
 
 ## 3. 边界/后续
 - 未做：`if` 分支强转（`if` 非子表达式）；`while` 条件；`return` 位置强转（返回引用被 `E-BORROW-ESCAPE` 拒，非引用强转无意义）；元组/结构体字段字面量逐字段强转（数组字面量已有）；`&Vec<T>`→`&[T]` 不隐式（用 `&v[..]`/`&v` 需显式？）——未做；`&[T;N]`→`&[T]` 作为 `for` 源/内建实参已有路径未动；`&mut [T]`→`&[T]` 的 unsized 重借用仍拒（R4 边界：胖指针长度；显式 `as`/`&a` 可用）；GAP-03 其余项（FnOnce、`*r` 引用 T、自定义迭代器、线程/锁/SMP、泛型 move、Drop trait、流敏感、`Shared`）仍开放；GL-11c 未关闭。

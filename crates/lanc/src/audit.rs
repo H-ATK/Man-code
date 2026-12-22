@@ -230,6 +230,7 @@ fn walk_expr(e: &HirExpr, c: &mut Counts) {
         }
         HirExprKind::Repeat { value, .. }
         | HirExprKind::SliceFromArray { array: value, .. }
+        | HirExprKind::SliceFromVec { vec: value, .. }
         | HirExprKind::StrFromString { string: value, .. } => {
             walk_expr(value, c);
         }

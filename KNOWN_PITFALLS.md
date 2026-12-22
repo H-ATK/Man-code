@@ -157,6 +157,14 @@
 - **回归**：`crates/lanc/tests/const_array_len.rs`（17 负例）、`crates/lanc/tests/const_len_expr.rs`（表达式正例 + 22 负例）、`l-types` 单测、`const_eval_ops.rs`/`const_eval_float_cast.rs`（共享语义）、`grammar_contract`（G-S-27..30）。
 - **证据**：`docs/l9.5/gl-11a-const-array-len-2026-12-19.md`、`docs/l9.5/gl-11a-const-len-expr-2026-12-19.md`、21 §253/§254。
 
+## P-151 GL-11c/GAP-03 `&Vec<T>`→`&[T]` / `&mut Vec<T>`→`&mut [T]` unsizing 强转（B5-R13/2026-12-23 凌晨）：`coerce_ref_to_slice` 识 `Ref{Vec}`；新 HIR `SliceFromVec`
+
+- **背景**：R12 补齐了数组/String 的强转位置，但 `&Vec<T>`→`&[T]` 全位置都缺（`fn sum(s: &[i64])` 传 `&v` → E-TYPE-MISMATCH「实参需要 &[i64]，却得到 &Vec<i64>」）。本轮：`&Vec`→`&[T]`、`&mut Vec`→`&mut [T]`（`&mut Vec`→`&[T]` 共享允许）；数组/String 既有行为不变。
+- **实现**：hir 新 `SliceFromVec { vec, ty, len_ty }`；checker `coerce_ref_array_to_slice` 更名 **`coerce_ref_to_slice`** 并识别 `Ref{Array}`/`Ref{Vec}` 两种源（全部原调用点随更名生效：实参/方法实参/内建实参/let/赋值/match/数组元素）；lower：`SliceFromVec` → `lower_place(vec)` + `Deref{Vec}` → `VecLen` 临时 → `Rvalue::VecSlice{base:Vec, start:0, end:len, mutable:want_mut}`（emit 复用 `@__man_vec_slice_{elem}`）；audit/lower walkers 加臂。
+- **坑/注意**：① 用 `VecSlice` 全区间必须 `start=0、end=len`（用 `VecLen` 临时，不要传 `usize` 最大值）；② `mutable` 取**目标**引用可变性（`&mut Vec`→`&[T]` 为 false，`&mut [T]` 为 true）；③ **测试程序别越界**：`sum2(s: &[i64]) { s[0]+s[1] }` 对 len=1 的 Vec 调 `sum2(&mut v5)` 会 panic → panic handler `loop {}` 会让 a.out 挂死（本次踩坑：探针挂 10s+ 误以为编译器死循环；实为测试程序越界进 panic handler）；④ 测试数 1759→**1760**（1764/6/1758/1760）；B2-R30 `checks` 391→392（2 处）；⑤ `v[..]` 全区间语法仍未支持。
+- **测试**：`checks.rs` 新 `vec_slice_coercion_positions`（`--run` 40；5 负例）；`checks vec_slice_*` 2/2；`checks slice_*` 17/17；borrow/method/box 65/0。
+- **仍开放**：`&mut [T]`→`&[T]` unsized reborrow、`v[..]`、`if` 分支、元组/字段、GAP-03/GL-11c 其余项。
+
 ## P-150 GAP-03/GL-11c unsized/重借用强转补齐 let/赋值/match 分支（B5-R12/2026-12-23 凌晨）：三 helper 三连
 
 - **背景**：`&[T;N]`→`&[T]`、`&String`→`&str`、`&mut T`→`&T` 原先只在实参/方法实参/数组字面量（及部分内建实参）生效；`let s: &[i64] = &a`、`s = &a`、`match c { true => &a, _ => &b }`（期望 `&[i64]`）都报 E-TYPE-MISMATCH。本轮补齐三位置。

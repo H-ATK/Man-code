@@ -9393,6 +9393,64 @@ fn unsized_coercions_let_assign_match() {
     let _ = std::fs::remove_dir_all(&home);
 }
 
+/// B5-R13（GL-11c/GAP-03）：**`&Vec<T>` → `&[T]` / `&mut Vec<T>` → `&mut [T]` unsizing 强转**（与 `&[T;N]`→`&[T]` 同一套位置）——
+/// 实参 `sum2(&v)`/`bump(&mut v4)`、方法实参 `w.add(&v6)`、`let s: &[i64] = &v`、`let ms: &mut [i64] = &mut v3`（写穿）、
+/// 赋值 `ss = &a`（`ss: &[i64]`）、`match` 分支（期望 `&[i64]`）、`&mut Vec`→`&[T]`（共享借用：`sum1(&mut v5)`）。
+/// 负例：元素类型不符（`&[i32]` 实参）、共享→可变（`let s: &mut [i64] = &v`）、`&Vec` 不转 `&str`、赋值/分支不符 → `E-TYPE-MISMATCH`。
+/// `--run` 期望 40（1+3+2+11+1+1+4+17）。
+#[test]
+fn vec_slice_coercion_positions() {
+    let home = target_home("vec-slice-coerce");
+    let ok = source(
+        "vec_slice_coerce.man",
+        "#[panic_handler]\nfn on_panic() ! {\n    loop { }\n}\n\nfn sum2(s: &[i64]) i64 {\n    return s[0] + s[1]\n}\n\nfn sum1(s: &[i64]) i64 {\n    return s[0]\n}\n\nfn bump(s: &mut [i64]) {\n    s[0] = s[0] + 10i64\n}\n\nstruct W {\n    n: i64,\n}\n\nimpl W {\n    fn add(&self, s: &[i64]) i64 {\n        return s[0] + self.n\n    }\n}\n\nfn main() i64 {\n    let mut v: Vec<i64> = vec_new()\n    vec_push(v, 1i64)\n    let s: &[i64] = &v\n    let c0 = s[0]\n    let mut v2: Vec<i64> = vec_new()\n    vec_push(v2, 1i64)\n    vec_push(v2, 2i64)\n    let c1 = sum2(&v2)\n    let mut v3: Vec<i64> = vec_new()\n    vec_push(v3, 0i64)\n    let ms: &mut [i64] = &mut v3\n    ms[0] = 2i64\n    let c2 = vec_get(v3, 0usize)\n    let mut v4: Vec<i64> = vec_new()\n    vec_push(v4, 1i64)\n    bump(&mut v4)\n    let c3 = vec_get(v4, 0usize)\n    let mut a: Vec<i64> = vec_new()\n    let mut b: Vec<i64> = vec_new()\n    vec_push(a, 1i64)\n    vec_push(b, 2i64)\n    let mut ss: &[i64] = &b\n    ss = &a\n    let c4 = ss[0]\n    let c5 = match true { true => s[0], _ => 0i64 }\n    let mut v5: Vec<i64> = vec_new()\n    vec_push(v5, 3i64)\n    let c6 = sum1(&mut v5) + s[0]\n    let mut v6: Vec<i64> = vec_new()\n    vec_push(v6, 7i64)\n    let w = W(10i64)\n    let c7 = w.add(&v6)\n    return c0 + c1 + c2 + c3 + c4 + c5 + c6 + c7\n}\n",
+    );
+    let (code, out, err) = run_in(&home, &["--run", ok.to_str().expect("utf8")]);
+    assert_eq!(
+        code,
+        Some(40),
+        "Vec→slice 强转应返回 40（1+3+2+11+1+1+4+17）：{out}{err}"
+    );
+
+    let negatives = [
+        (
+            "vec_slice_neg_elem.man",
+            "fn sum(s: &[i32]) i64 {\n    return 0i64\n}\nfn f() i64 {\n    let mut v: Vec<i64> = vec_new()\n    return sum(&v)\n}\n",
+            "实参",
+        ),
+        (
+            "vec_slice_neg_mut.man",
+            "fn f() i64 {\n    let mut v: Vec<i64> = vec_new()\n    let s: &mut [i64] = &v\n    return 0i64\n}\n",
+            "初始值",
+        ),
+        (
+            "vec_slice_neg_str.man",
+            "fn f() i64 {\n    let mut v: Vec<i64> = vec_new()\n    let t: &str = &v\n    return 0i64\n}\n",
+            "初始值",
+        ),
+        (
+            "vec_slice_neg_assign.man",
+            "fn f() i64 {\n    let mut a: Vec<i64> = vec_new()\n    let x = string_from(\"ab\")\n    let mut s: &[i64] = &a\n    s = &x\n    return 0i64\n}\n",
+            "赋值的右值",
+        ),
+        (
+            "vec_slice_neg_match.man",
+            "fn f() i64 {\n    let mut a: Vec<i64> = vec_new()\n    let x = string_from(\"ab\")\n    let s: &[i64] = match true { true => &a, _ => &x }\n    return 0i64\n}\n",
+            "match 分支的返回值",
+        ),
+    ];
+    for (name, body, where_txt) in negatives {
+        let src = source(name, body);
+        let (ok, stderr) = compile(&["--check"], &src);
+        assert!(!ok, "{name} 必须报错");
+        assert!(
+            stderr.contains("E-TYPE-MISMATCH") && stderr.contains(where_txt),
+            "{name} 诊断不对：{stderr}"
+        );
+    }
+    let _ = std::fs::remove_dir_all(&home);
+}
+
 /// 第 243 轮：数组 `[T; N]`、`&[T; N]`、`&[T]`/`&mut [T]` 的切片（含 `&[T]` 再切片）。
 /// `a[1..3]`/`r[2..4]`（&数组）/`xs[1..4]`（&[T]）/`xs2[0..2]`（&mut [T]）/`vs[1..3]`（Vec 切片的
 /// 切片）；运行期 `a<=b<=len` 否则 trap；借用：数组切片活着时写 `a[0]`、`&mut [T]` 切片活着时写

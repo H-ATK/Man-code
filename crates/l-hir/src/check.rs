@@ -329,7 +329,7 @@ impl Checker<'_> {
                 // B5-R4（GAP-03）：`let q: &T = r`（`r: &mut T`）→ 共享重借用（R3 实参之外的 let 位置）。
                 // B5-R12：`let s: &[T] = &a`（`&[T; N]`）/`let t: &str = &s`（`&String`）——unsized 强转与实参位置一致。
                 if let (Some(expr), Some(d)) = (init.as_mut(), declared) {
-                    let mut coerced = self.coerce_ref_array_to_slice(expr, d);
+                    let mut coerced = self.coerce_ref_to_slice(expr, d);
                     coerced |= self.coerce_ref_string_to_str(expr, d);
                     coerced |= self.coerce_mut_ref_to_shared(expr, d);
                     if coerced {
@@ -501,7 +501,7 @@ impl Checker<'_> {
                 // B5-R4（GAP-03）：`q = r`（`q: &T`、`r: &mut T`）→ 共享重借用（赋值位置；含字段赋值）。
                 // B5-R12：`s = &a`（`&[T; N]`→`&[T]`）/`t = &s`（`&String`→`&str`）与 let/实参一致。
                 if let Some(pt) = place_ty {
-                    let mut coerced = self.coerce_ref_array_to_slice(value, pt);
+                    let mut coerced = self.coerce_ref_to_slice(value, pt);
                     coerced |= self.coerce_ref_string_to_str(value, pt);
                     coerced |= self.coerce_mut_ref_to_shared(value, pt);
                     if coerced {
@@ -1005,7 +1005,7 @@ impl Checker<'_> {
                                     // L8 C3b2：`&[T; N]` 实参 → `&[T]` 形参的 unsizing 强转。
                                     // 第 210 轮：`&String`/`&mut String` 实参 → `&str` 形参同样隐式强转。
                                     if let Some(want) = expected {
-                                        self.coerce_ref_array_to_slice(arg, want);
+                                        self.coerce_ref_to_slice(arg, want);
                                         self.coerce_ref_string_to_str(arg, want);
                                         self.coerce_mut_ref_to_shared(arg, want);
                                     }
@@ -1088,7 +1088,7 @@ impl Checker<'_> {
                                 if let Some(want) = expected {
                                     // 第 210 轮：先强转再 `expect`（`&[T;N]`→`&[T]` 与 `&String`→`&str`），
                                     // 否则关联函数实参的切片/String 强转会被 `expect` 误报。
-                                    self.coerce_ref_array_to_slice(arg, want);
+                                    self.coerce_ref_to_slice(arg, want);
                                     self.coerce_ref_string_to_str(arg, want);
                                     self.coerce_mut_ref_to_shared(arg, want);
                                     if let Some(actual) = arg.ty {
@@ -1118,7 +1118,7 @@ impl Checker<'_> {
                                     // 第 212 轮：构造器字段也做 `&String`/`&mut String`→`&str`
                                     // 与 `&[T;N]`→`&[T]` 隐式强转（与函数实参一致，第 210 轮）。
                                     if let Some(want) = expected {
-                                        self.coerce_ref_array_to_slice(arg, want);
+                                        self.coerce_ref_to_slice(arg, want);
                                         self.coerce_ref_string_to_str(arg, want);
                                         self.coerce_mut_ref_to_shared(arg, want);
                                     }
@@ -1215,7 +1215,7 @@ impl Checker<'_> {
                             ));
                         } else if let (Some(actual), Some(want_ty)) = (arg_ty, payload.first()) {
                             // 第 212 轮：prelude 变体 payload 也做 `&String`→`&str` 隐式强转。
-                            self.coerce_ref_array_to_slice(&mut args[0], *want_ty);
+                            self.coerce_ref_to_slice(&mut args[0], *want_ty);
                             self.coerce_ref_string_to_str(&mut args[0], *want_ty);
                             let actual = args[0].ty.unwrap_or(actual);
                             self.expect(actual, *want_ty, args[0].span, "变体 payload");
@@ -1237,7 +1237,7 @@ impl Checker<'_> {
                                     // 第 212 轮：枚举变体 payload 字段也做 `&String`/`&mut String`→`&str`
                                     // 与 `&[T;N]`→`&[T]` 隐式强转（与函数实参/结构体构造器一致）。
                                     if let Some(want) = expected {
-                                        self.coerce_ref_array_to_slice(arg, want);
+                                        self.coerce_ref_to_slice(arg, want);
                                         self.coerce_ref_string_to_str(arg, want);
                                         self.coerce_mut_ref_to_shared(arg, want);
                                     }
@@ -1420,7 +1420,7 @@ impl Checker<'_> {
                             let expected = params.get(index).copied();
                             let _ = self.infer(arg, expected);
                             if let Some(want) = expected {
-                                self.coerce_ref_array_to_slice(arg, want);
+                                self.coerce_ref_to_slice(arg, want);
                                 self.coerce_ref_string_to_str(arg, want);
                                 self.coerce_mut_ref_to_shared(arg, want);
                             }
@@ -1625,7 +1625,7 @@ impl Checker<'_> {
                         let want = self.types.reference(true, slice_ty);
                         let dst_actual = self.infer(&mut args[0], Some(want));
                         if let Some(t) = dst_actual {
-                            if t != want && !self.coerce_ref_array_to_slice(&mut args[0], want) {
+                            if t != want && !self.coerce_ref_to_slice(&mut args[0], want) {
                                 self.expect(t, want, args[0].span, "`user_copy_in` 的缓冲区");
                             }
                         }
@@ -1693,7 +1693,7 @@ impl Checker<'_> {
                         let want = self.types.reference(false, slice_ty);
                         let src_actual = self.infer(&mut args[1], Some(want));
                         if let Some(t) = src_actual {
-                            if t != want && !self.coerce_ref_array_to_slice(&mut args[1], want) {
+                            if t != want && !self.coerce_ref_to_slice(&mut args[1], want) {
                                 self.expect(t, want, args[1].span, "`user_copy_out` 的源");
                             }
                         }
@@ -2061,7 +2061,7 @@ impl Checker<'_> {
                                 let v = self.infer(&mut args[2], Some(elem));
                                 if v.is_some() {
                                     // 第 215 轮：`vec_set(v, i, &s)` 的值也做隐式强转。
-                                    self.coerce_ref_array_to_slice(&mut args[2], elem);
+                                    self.coerce_ref_to_slice(&mut args[2], elem);
                                     self.coerce_ref_string_to_str(&mut args[2], elem);
                                     if let Some(t) = args[2].ty {
                                         self.expect(t, elem, args[2].span, "vec_set 的值");
@@ -2133,7 +2133,7 @@ impl Checker<'_> {
                                 let v = self.infer(&mut args[2], Some(elem));
                                 if v.is_some() {
                                     // 与 vec_push/vec_set 一致：插入值也做 `&String`→`&str` 等隐式强转。
-                                    self.coerce_ref_array_to_slice(&mut args[2], elem);
+                                    self.coerce_ref_to_slice(&mut args[2], elem);
                                     self.coerce_ref_string_to_str(&mut args[2], elem);
                                     if let Some(t) = args[2].ty {
                                         self.expect(t, elem, args[2].span, "vec_insert 的值");
@@ -2645,7 +2645,7 @@ impl Checker<'_> {
                                 let v_actual = self.infer(&mut args[1], Some(elem));
                                 if v_actual.is_some() {
                                     // 第 215 轮：`vec_push(v, &s)` 的元素也做 `&String`→`&str` 等隐式强转。
-                                    self.coerce_ref_array_to_slice(&mut args[1], elem);
+                                    self.coerce_ref_to_slice(&mut args[1], elem);
                                     self.coerce_ref_string_to_str(&mut args[1], elem);
                                     if let Some(t) = args[1].ty {
                                         self.expect(t, elem, args[1].span, "vec_push 的元素");
@@ -3125,8 +3125,7 @@ impl Checker<'_> {
                         }
                         let actual = self.infer(&mut args[0], Some(buf_ty));
                         if let Some(t) = actual {
-                            if t != buf_ty && !self.coerce_ref_array_to_slice(&mut args[0], buf_ty)
-                            {
+                            if t != buf_ty && !self.coerce_ref_to_slice(&mut args[0], buf_ty) {
                                 self.expect(t, buf_ty, args[0].span, "`format_into` 的缓冲区");
                             }
                         }
@@ -5128,7 +5127,7 @@ impl Checker<'_> {
                 // 第 202 轮：`&[T; N] as &[T]` / `&mut [T; N] as &mut [T]` 显式切片强转，
                 // 与函数实参同一 `SliceFromArray` 路径（`{ptr,len}` 胖指针）；否则会落到
                 // 通用 Ref→Ref bitcast，生成非法 IR（clang: invalid cast from ptr to { ptr, i64 }）。
-                if self.coerce_ref_array_to_slice(inner, target) {
+                if self.coerce_ref_to_slice(inner, target) {
                     return Some(target);
                 }
                 // 第 207 轮：`&String`/`&mut String as &str` 显式 unsizing 强转（读 ptr/len 构造 `{ptr,len}`；
@@ -5321,7 +5320,7 @@ impl Checker<'_> {
                         for (arg, want) in args.iter_mut().zip(tm.params.iter()) {
                             let _ = self.infer(arg, Some(*want));
                             // 第 210 轮：`&[T;N]`→`&[T]`、`&String`→`&str` 实参隐式强转。
-                            self.coerce_ref_array_to_slice(arg, *want);
+                            self.coerce_ref_to_slice(arg, *want);
                             self.coerce_ref_string_to_str(arg, *want);
                             self.coerce_mut_ref_to_shared(arg, *want);
                             if let Some(actual) = arg.ty {
@@ -5464,7 +5463,7 @@ impl Checker<'_> {
                 for (arg, expected) in args.iter_mut().zip(m.params.iter().copied()) {
                     if self.infer(arg, Some(expected)).is_some() {
                         // 第 210 轮：`&[T;N]`→`&[T]`、`&String`→`&str` 实参隐式强转。
-                        self.coerce_ref_array_to_slice(arg, expected);
+                        self.coerce_ref_to_slice(arg, expected);
                         self.coerce_ref_string_to_str(arg, expected);
                         self.coerce_mut_ref_to_shared(arg, expected);
                         if let Some(actual) = arg.ty {
@@ -5644,6 +5643,22 @@ impl Checker<'_> {
                     _ => None,
                 }
             }
+            // B5-R13：内部强转节点（checker 自己插入）。`vec` 应为 `&Vec<T>`/`&mut Vec<T>`；目标 `ty` 已由
+            // `coerce_ref_to_slice` 填好（`&[T]`/`&mut [T]`）。
+            HirExprKind::SliceFromVec { vec, ty, len_ty } => {
+                let vty = self.infer(vec, None)?;
+                let ok = match self.types.data(vty) {
+                    l_types::TyData::Ref { inner, .. } => {
+                        matches!(self.types.data(*inner), l_types::TyData::Vec(_))
+                    }
+                    _ => false,
+                };
+                if !ok {
+                    return None;
+                }
+                *len_ty = self.types.usize();
+                Some(*ty)
+            }
             // 第 207 轮：内部强转节点（checker 自己插入）。`string` 应为 `&String`/`&mut String`。
             HirExprKind::StrFromString { string, ty } => {
                 let src = self.infer(string, None)?;
@@ -5720,7 +5735,7 @@ impl Checker<'_> {
                         if len == elems.len() as u64 {
                             for e in elems.iter_mut() {
                                 if self.infer(e, Some(want_elem)).is_some() {
-                                    self.coerce_ref_array_to_slice(e, want_elem);
+                                    self.coerce_ref_to_slice(e, want_elem);
                                     self.coerce_ref_string_to_str(e, want_elem);
                                     self.coerce_mut_ref_to_shared(e, want_elem);
                                     if let Some(actual) = e.ty {
@@ -6564,7 +6579,7 @@ impl Checker<'_> {
                     // B5-R12：match 分支的 unsized/重借用强转（`match c { true => &a, _ => &b }` → `&[T]`；
                     // `&String`→`&str`；`&mut T`→`&T`）与实参/let/赋值一致。
                     if let Some(want) = want_arm {
-                        let mut coerced = self.coerce_ref_array_to_slice(&mut arm.body, want);
+                        let mut coerced = self.coerce_ref_to_slice(&mut arm.body, want);
                         coerced |= self.coerce_ref_string_to_str(&mut arm.body, want);
                         coerced |= self.coerce_mut_ref_to_shared(&mut arm.body, want);
                         if coerced {
@@ -7192,7 +7207,7 @@ impl Checker<'_> {
         };
         let buf_actual = self.infer(&mut args[3], Some(want));
         if let Some(t) = buf_actual {
-            if t != want && !self.coerce_ref_array_to_slice(&mut args[3], want) {
+            if t != want && !self.coerce_ref_to_slice(&mut args[3], want) {
                 self.expect(
                     t,
                     want,
@@ -7295,7 +7310,7 @@ impl Checker<'_> {
         };
         let buf_actual = self.infer(&mut args[buf_idx], Some(want));
         if let Some(t) = buf_actual {
-            if t != want && !self.coerce_ref_array_to_slice(&mut args[buf_idx], want) {
+            if t != want && !self.coerce_ref_to_slice(&mut args[buf_idx], want) {
                 self.expect(
                     t,
                     want,
@@ -7396,7 +7411,7 @@ impl Checker<'_> {
     /// 成功时把实参替换成 `SliceFromArray`（按两字段胖指针 `{ptr,len}` 构造），
     /// 并把 `arg.ty` 改成目标切片引用类型；返回是否发生强转。
     /// `&mut [T]` 目标要求实参本身也是可变借用（`&mut 数组`）。
-    fn coerce_ref_array_to_slice(&mut self, arg: &mut HirExpr, want: TyId) -> bool {
+    fn coerce_ref_to_slice(&mut self, arg: &mut HirExpr, want: TyId) -> bool {
         let want_info = match self.types.data(want) {
             l_types::TyData::Ref { mutable, inner } => match self.types.data(*inner) {
                 l_types::TyData::Slice(e) => Some((*e, *mutable)),
@@ -7410,15 +7425,22 @@ impl Checker<'_> {
         let Some(actual) = arg.ty else {
             return false;
         };
-        let arr = match self.types.data(actual) {
+        // B5-R12/R13：源为 `&[T; N]`（SliceFromArray，带长度）或 `&Vec<T>`（SliceFromVec，全区间）。
+        let (ae, al) = match self.types.data(actual) {
             l_types::TyData::Ref { mutable, inner } => match self.types.data(*inner) {
-                l_types::TyData::Array { elem, len } => Some((*elem, *len, *mutable)),
-                _ => None,
+                l_types::TyData::Array { elem, len } => (*elem, Some((*len, *mutable))),
+                l_types::TyData::Vec(e) => (*e, None),
+                _ => return false,
             },
-            _ => None,
+            _ => return false,
         };
-        let Some((ae, al, actual_mut)) = arr else {
-            return false;
+        let is_vec = matches!(
+            self.types.data(actual),
+            l_types::TyData::Ref { inner, .. } if matches!(self.types.data(*inner), l_types::TyData::Vec(_))
+        );
+        let actual_mut = match self.types.data(actual) {
+            l_types::TyData::Ref { mutable, .. } => *mutable,
+            _ => false,
         };
         if ae != we || (want_mut && !actual_mut) {
             return false;
@@ -7428,15 +7450,28 @@ impl Checker<'_> {
         let slice = self.types.slice(we);
         let ty = self.types.reference(want_mut, slice);
         let len_ty = self.types.usize();
-        *arg = HirExpr {
-            kind: HirExprKind::SliceFromArray {
-                array: Box::new(inner),
-                len: al,
-                ty,
-                len_ty,
-            },
-            ty: Some(ty),
-            span,
+        *arg = if is_vec {
+            HirExpr {
+                kind: HirExprKind::SliceFromVec {
+                    vec: Box::new(inner),
+                    ty,
+                    len_ty,
+                },
+                ty: Some(ty),
+                span,
+            }
+        } else {
+            let len = al.map(|(l, _)| l).unwrap_or(0);
+            HirExpr {
+                kind: HirExprKind::SliceFromArray {
+                    array: Box::new(inner),
+                    len,
+                    ty,
+                    len_ty,
+                },
+                ty: Some(ty),
+                span,
+            }
         };
         true
     }

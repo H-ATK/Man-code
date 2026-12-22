@@ -9148,6 +9148,50 @@ impl<'a> FnBuilder<'a> {
                     ],
                 ))
             }
+            // B5-R13：`&Vec<T>` → `&[T]`（`&mut Vec<T>` → `&mut [T]`）= `{ptr, len}`：`VecLen` 取 len +
+            // `VecSlice` 基 `Vec` 全区间（start=0、end=len；不发生越界/逆序）。`vec` 是 `&Vec`/`&mut Vec`（或
+            // 指向它的引用局部），lower_place 后 push `Deref{Vec}` 得到 Vec 地点。
+            HirExprKind::SliceFromVec { vec, ty, len_ty } => {
+                let raw = vec.ty?;
+                let (vty, elem) = match self.types.data(raw).clone() {
+                    l_types::TyData::Ref { inner, .. } => match self.types.data(inner) {
+                        l_types::TyData::Vec(e) => (inner, *e),
+                        _ => return None,
+                    },
+                    _ => return None,
+                };
+                let want_mut = matches!(
+                    self.types.data(*ty),
+                    l_types::TyData::Ref { mutable: true, .. }
+                );
+                let mut place = self.lower_place(vec)?;
+                if !self.uninit_read_ok(&place, vec.span) {
+                    return None;
+                }
+                place.projections.push(Projection::Deref { ty: vty });
+                let len_tmp = self.new_live_temp(*len_ty);
+                self.emit(Statement::Assign {
+                    place: Place::local(len_tmp),
+                    value: Rvalue::VecLen {
+                        value: Operand::Copy(place.clone()),
+                        ret: *len_ty,
+                    },
+                });
+                let start = Operand::Constant(ConstValue::Int {
+                    value: 0,
+                    ty: *len_ty,
+                });
+                let end = Operand::Copy(Place::local(len_tmp));
+                Some(Rvalue::VecSlice {
+                    vec: place,
+                    base: SliceBase::Vec,
+                    start,
+                    end,
+                    elem,
+                    mutable: want_mut,
+                    ret: *ty,
+                })
+            }
             // 第 207 轮：`&String`/`&mut String` → `&str`：读 String 的 ptr/len 构造 `{ptr,len}`。
             HirExprKind::StrFromString { string, ty } => {
                 let s = self.lower_operand(string)?;
@@ -11164,6 +11208,7 @@ fn dynamic_shapes(f: &HirFn, types: &TypeTable) -> HashMap<u32, Vec<DynShape>> {
             }
             HirExprKind::Repeat { value, .. } => walk_expr(value, cand, types, out),
             HirExprKind::SliceFromArray { array, .. } => walk_expr(array, cand, types, out),
+            HirExprKind::SliceFromVec { vec, .. } => walk_expr(vec, cand, types, out),
             HirExprKind::StrFromString { string, .. } => walk_expr(string, cand, types, out),
             HirExprKind::ArrayLit { elems, .. } | HirExprKind::Tuple { elems } => {
                 for x in elems {
@@ -11621,6 +11666,7 @@ impl<'a> FlagScan<'a> {
             }
             HirExprKind::Repeat { value, .. } => self.scan_value(value, cf),
             HirExprKind::SliceFromArray { array, .. } => self.scan_value(array, cf),
+            HirExprKind::SliceFromVec { vec, .. } => self.scan_value(vec, cf),
             HirExprKind::StrFromString { string, .. } => self.scan_value(string, cf),
             HirExprKind::ArrayLit { elems, .. } => {
                 for x in elems {

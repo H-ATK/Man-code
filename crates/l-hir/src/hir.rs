@@ -445,6 +445,16 @@ pub enum HirExprKind {
         /// 长度常量的整数类型（通常 usize）
         len_ty: TyId,
     },
+    /// B5-R13：`&Vec<T>` → `&[T]` / `&mut Vec<T>` → `&mut [T]` 的 unsizing 强转（**由 checker 插入**，用户语法写不出）。
+    /// `vec` 是原 `&Vec<T>`/`&mut Vec<T>` 表达式；lowering 取 `Vec` 的 `{ptr,len}` 构造 `{ptr,len}` 胖指针
+    /// （`VecLen` 取 len + `VecSlice` 基 `Vec` 全区间；start=0，end=len，不发生越界）。
+    SliceFromVec {
+        vec: Box<HirExpr>,
+        /// 目标类型 `&[T]`/`&mut [T]`（checker 填好，lowering 不再 intern 类型）
+        ty: TyId,
+        /// 长度/下标的整数类型（通常 usize）
+        len_ty: TyId,
+    },
     /// 第 207 轮：`&String` → `&str` 的 unsizing 强转（**由 checker 插入**，用户语法写不出）。
     /// `string` 是原 `&String`/`&mut String` 表达式（指向 String 的 `{ptr,len,cap}`），
     /// lowering 读 ptr/len 构造 `{ptr,len}`（`&str`）。
