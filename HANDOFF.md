@@ -4,23 +4,22 @@
 > 许可证：**MITNC-1.0（MIT + NO CLAUDE，SPDX `LicenseRef-MITNC-1.0`）**，见根目录 `LICENSE`；source-available，非 OSI 开源/FSF 自由软件；排除 Anthropic。
 > ⚠️ **维护约定**：更新 HANDOFF 必须**整份替换当前内容**，禁止追加/复制旧副本（IR-14 已两次复现；ROI）；历史在 git；脚本更新先截断再写。
 
-## ⏸ 用户暂停（2026-12-22 18:17）——为启用 Hyper-V/WSL 重启
+## ▶ 用户恢复（2026-12-22 18:50；重启后）
 
-> 用户：**重启前先让各 AI 本轮结束后暂停**。各线完成当前在途/本轮并提交、释放锁、清自己进程后**停**；不自动开新轮/新任务；不自动重启；等用户重启后恢复。
-- **主线**：完成 B4-R5 当前轮/当前门 → 提交/状态/证据/孤儿清理后停；**不自动开 B4-R6**；不启动新门。
-- **修复 AI**：当前 F 项（F-02 Inno 等）提交/证据后停；F-03/F-04 下一轮；不新开。
-- **docs**：task-11 当前 WIP 收口到可提交边界并提交后停；不再开新阶段/新任务。
-- **verify**：task-12 当前探针/矩阵/审计提交后停；不再跑新 QEMU/VM；释放锁。
-- **independent**：待命，不新审；等候选 C 恢复。
-- **重启准备**：各线已停（mainline `027fb10f`、docs `2b11e209`、repair `0c7224aa`、verify `6042dd14`/`5d3b88f3`）；锁空闲、无 cargo/check/QEMU；**Hyper-V/WSL 尚未启用**（UAC 未点/日志未出现，features Disabled）；用户点 UAC/管理员运行 `C:\Users\20823\Desktop\Man本地文件\enable-hyperv-wsl.ps1` 后重启；不自动重启。
-- **Lead**：协调停点；确认无锁/无 cargo/check/QEMU 后通知用户可重启；**不自动重启**。
+> 用户已重启；**Hyper-V/HypervisorPlatform/VirtualMachinePlatform/WSL 功能已 Enabled**；HypervisorPresent=True；QEMU TCG 可用；WHPX 待实跑；**WSL 3.0.5 在线更新慢/未完成，发行版未装（不阻塞工作）**；不再自动暂停。
+- **主线**：**B4-R6 恢复**；优先 **Linux full exit 101 定位**（WSL/Linux VM 完整日志、step summary、分 crate；第4跑 `b4608abb` preflight 过、exit 101、TAIL 注解未出现）；R-06 CI 回填；QEMU CI step；不重做已绿轮。
+- **修复 AI**：**F-03 候选资产重建 + Strict 优先**（F-01 关闭前置）；F-02 余项（断电/权限/离线/Linux/卸载器/clean VM）、F-04 VM 回填；F-05 release.yml 挂接（Lead/verify）。
+- **docs**：**task-13 七期**（GL-05 片段逐例口径/模板、QEMU CI Stage1 跟进、F8 路由、IR-13 增量；不堆 GL-06 行数）；task-11 `2b11e209` 已验收。
+- **verify**：**task-14 P5**（重启后环境审计 Hyper-V/WSL/WHPX、WSL/Linux 日志、F-03 clean VM、Linux run）；task-12 `6042dd14`/`5d3b88f3` 已验收。
+- **independent**：**task-15 P3**（恢复后 delta 复核/候选 C 准备；L2；P0 不 waiver）；task-9 `afbceb14`/`dc8b5415` 已交。
+- **WSL 慢**：可后台继续/取消换 MSI/Store，或先不装（Hyper-V/QEMU TCG 可用）；不阻塞各线。
 
-## ▶ 用户恢复（2026-12-22 17:20；18:17 起暂停）
+## ▶ 用户恢复历史（17:20）
 
-- 17:20 恢复；**18:17 起按用户指令暂停（重启前）**；恢复时间由用户定；重启后继续。
+- 17:20 曾恢复；18:17 暂停用于启用 Hyper-V/WSL；18:50 已按用户重启后恢复（见上）。
 - 主line **B4-R5** 继续；修复 AI 正在收尾发布线 F 项；并行/评审任务继续；不抢门。
 
-## 1. 当前状态（2026-12-22 18:08）
+## 1. 当前状态（2026-12-22 18:50）
 
 - **Gate-L 未过；无已发布版本；1.0 未完成**（D103：1.0 = Gate-L + 全部设计清单项、无排除项；主线先/其他后；BOMB-01 既有清单不变）。
 - **主线 B4**（`docs/l9.5/mainline-40-rounds-2026-12-22-b4.md`）：
