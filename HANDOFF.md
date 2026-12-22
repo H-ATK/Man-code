@@ -15,19 +15,19 @@
 ## 1. 当前状态（2026-12-22）
 
 - **Gate-L 未过；无任何已发布版本；1.0 未完成**（D103 包含全部设计清单项，范围以 19 §4.26 为准）。
-- **主线新批 B4 R1–R40 进行中**（用户 2026-12-22 12:2x：清后台目标、重开 40 轮、按清单继续；旧批 B3 终止于 R21（`cc359043`+`27afe491`）；起点 HEAD `2e337df0`；新台账 `docs/l9.5/mainline-40-rounds-2026-12-22-b4.md`；B4-R1 进行中）。
+- **主线新批 B4 R1–R40 进行中**（用户 2026-12-22 12:2x：清后台目标、重开 40 轮、按清单继续；旧批 B3 终止于 R21（`cc359043`+`27afe491`）；新台账 `docs/l9.5/mainline-40-rounds-2026-12-22-b4.md`）。**B4-R1 完成**（`0f19c1d7` + 状态提交）：GAP-25 P0 lowering body 临时/分配/快速路径（溢出检查复用同一 bool 临时；容量预留；赋值快速路径）——readall 4k MIR **84,061→72,057 行（−14.3%）**、局部 160,006→120,005（−25%）、storage_live 16,006→12,005；插桩 lower body 227→191ms；readall 40k 同窗口 A/B 1.64→1.62s 中位（≈−1–2%，噪声内；**不宣称大幅提速**）；H3 仍过；`l-mir/tests/lower.rs` 19→21；测试 1745→**1747**；precheck 1 次通过（419.6s）+ 全量门 **1747/0/6/146 行/914.2s** + 完整 conformance + evidence OK；记录 `docs/l9.5/gap-25-lower-body-temp-reuse-2026-12-22.md`、P-131、21 §364、22 GAP-25、17 编译器正确性行、三环 GAP-25 行。**B4-R2 自动开始**（下一轮：GAP-25 resolve/verify1/moves 或功能缺口）。
 - **B3-R21 完成**（2026-12-22；代码/测试/文档 `cc359043` + 状态提交 `27afe491`）
-- **工作区**：干净（B4 重置提交后；`status/manifest.json` tests=1745；B3-R21 已提交/推送）。**门期间 Lead 文档提交**（`1547a38f`/`d874d96c`/`65aa3800`/`e26c9177`）仅 docs/规则/规划 + 把 R21 文档入库；`crates`/`scripts`/`Cargo.*` 零改动 → 门所测代码树稳定。、`KNOWN_PITFALLS.md`、`status/manifest.json`。Lead 未改/未提交。
+- **工作区**：主线干净（`status/manifest.json` tests=1747；B4-R1 已提交/推送）。**注意并行 AI WIP（非主线、未动）**：`docs/manual/00-零基础教程.md`（改）、`docs/manual/14/15/examples`、`docs/l9.5/gl-07-contract-diff-*`、`gl-09-10-11d-verify-plan-*`、`parallel-verify-requests-*`、`verify-clean-vm-playbook-*`、`verify-install-artifacts*`、`verify-release-readiness-*`、`scripts/contract-*.ps1`、`install-verify-artifacts.ps1`、`manual-verify.ps1`、`verify-release-readiness.ps1`、`规划清单/Man并行AI分工与协作.md` —— 属其他 AI 的并行验证/手册/契约工作；主线不 add、不提交、不回滚。**门期间 Lead 文档提交**（`1547a38f`/`d874d96c`/`65aa3800`/`e26c9177`）仅 docs/规则/规划 + 把 R21 文档入库；`crates`/`scripts`/`Cargo.*` 零改动 → 门所测代码树稳定。、`KNOWN_PITFALLS.md`、`status/manifest.json`。Lead 未改/未提交。
 - **修复 AI**：待命；无新派单（见 `待修清单`）。**Lead**：D93–D103 文档、Android 清理、AI 规则整理已完成。
 - **锁**：`C:\Users\20823\Desktop\Man本地文件\ai-write.lock`（当前空闲；R21 门中已释放）。
 - **D93–D103 核对（2026-12-22，R21 后；用户要求）**：`docs/l9.5/design-docs-reconcile-2026-12-22.md`——D93–D103 决策本体一致（19 §4.16–§4.26、22/24/17/三环/compat/README 已更新；Android 在当前验收/CI/scripts 0 残留）；遗留见上「给主线的说明」：`1.x` 标签未扫全（~148 处/16 文件，13 处高优先）、Android 设计残留 2 处、19/AGENTS 状态行滞后；**均属 Lead 文档，主线未改**。
-- **R21/B4 提交/CI**：`cc359043`（R21 代码/测试/文档/证据/台账）+ 状态提交 `27afe491` + `2e337df0`（D93–D103 核对报告）+ B4 重置提交；`27afe491` ci **success**、release 状态待回填（`2e337df0`/B4 提交 CI 待回填）；R20 `9fdc3295` ci success、`99abc355` ci+release success。
+- **B4 提交/CI**：`0f19c1d7`（B4-R1 代码/测试/文档/证据/台账）+ 状态提交；`27afe491` ci **success**；`2e337df0`/`abc64eb6`/`342062b2`/`0f19c1d7` 推送后 CI **待回填**（恢复后统一回填）；R20 `9fdc3295` ci success、`99abc355` ci+release success。
 - **Android**：相关设计/清单/历史条目已删除；不再保留 D100/D18；不得恢复。
 
 ## 2. 下一步
 
-1. **主线**：**B4 R1–R40 进行中**（按 D93–D103 清单；主线核心先：P0 GAP-03/07/25 → GL-11c → GAP-28/GL-11a → GL-04f/GAP-19 → GL-11b/d/f–k、GL-08/09/10、手册/dogfood/契约/COMMON-01；其他线路/支线在主线上线后按 D72 阶段推进；修复 AI 待命）。每轮：实现+测试+证据/文档+状态/manifest+提交推送+孤儿清理；D91 门策略；轮末自动下一轮（B4-R40 后收口）。
-2. **主线**：D93–D103 核对已完成（`docs/l9.5/design-docs-reconcile-2026-12-22.md`）；遗留（1.x 标签 ~148 处/16 文件、Android 2 处设计残留、19/AGENTS 状态行）**由 Lead/用户处置**（主线不改 Lead 文档/Android 清理）；如用户/Lead 授权可批量修。
+1. **主线**：**B4 R1–R40 进行中**（B4-R1 完成；**B4-R2 自动开始**；按 D93–D103 清单；主线核心先：P0 GAP-03/07/25 → GL-11c → GAP-28/GL-11a → GL-04f/GAP-19 → GL-11b/d/f–k、GL-08/09/10、手册/dogfood/契约/COMMON-01；其他线路/支线在主线上线后按 D72 阶段推进）。每轮：实现+测试+证据/文档+状态/manifest+提交推送+孤儿清理；D91 门策略（P0 → 全量门 + 完整 conformance；非 P0 → precheck+定向、每 2 轮/里程碑全量）；轮末自动下一轮（B4-R40 后收口）。
+2. **主线**：D93–D103 核对已完成（`docs/l9.5/design-docs-reconcile-2026-12-22.md` + §5 补记）：Lead `342062b2` 已清 1.x 标签（真残留 0；14 L790 为 RPM 文件名）、Android/JNI（03/19/compat 已清）、19/AGENTS 状态行；**仅剩 `14` L1057 `android/` 1 行**（Lead 文档，待 Lead/用户处置；主线未改）。
 3. **修复 AI**：等用户/Lead 派单（主线核心完成后、或用户明确并行）；只做 `待修` 范围。
 4. **Lead**：文档/设计/评审；D103 全范围跟踪；其他线路（嵌入式/编辑器/Pure/服务器/UI/驱动/兼容/包验证）按 D72 阶段后置。
 5. 所有 AI：开工读 `AGENTS.md`；新决策写 19；**不要再复制整段决策到多个文件**；共享文件写前抢锁；只 add 自己文件；轮末清孤儿。
