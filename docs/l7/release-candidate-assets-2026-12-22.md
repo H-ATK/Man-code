@@ -61,3 +61,11 @@ Linux 资产：GitHub Actions `release.yml`（ubuntu-latest）在 C 上构建 `t
 - **Linux 本机 Strict 预审**：Lead 集 3 资产 + 重算 `SHA256SUMS-linux` → `install-verify-artifacts -Strict` **exit 0、findings=[]、sums_ok=true（3 行）**；JSON `docs/l6/repair-473-f03-linux-preaudit-2026-12-22.json`（无 zip → 无 commit 断言；`expect_commit` 不适用）。
 - **WSL 实装发现并修复 `dist/linux/install.sh`**：full `lib/` 载荷漏装（→ 系统 LLVM 21.1.8 / doctor 1e1w）+ `mans.lock`/`man-env.sh` 漏装（→ D16 1e）；修后 run-503 tar：`--version`=commit `8a7c77e5`+LLVM 23.1.7、`doctor` 0/0、hello 通过、卸载仅留用户文件；`install-smoke.sh` 夹具 ALL PASS。详见 `docs/l7/release-fault-injection-smoke-linux.md`。
 - **候选状态（D107）**：仍**未冻结**；当前 dev-latest（run 506/`a7ae78bf`）非一致集（portable 旧、provenance 缺）；independent 记 C 需 `> a7ae78bf` 且含 `f32dc2ca` 等；候选 = 重发的一致 CI 集。
+
+## 6. 第 476 轮：Inno 夹具污染 `dist/out` 事故与恢复（如实）
+
+- **事故（20:17–20:22）**：`inno-upgrade-smoke.ps1` 旧实现把夹具安装器编译到 `dist/out`（输出 `..\out` 相对其真实 `inno.iss` 位置）→ **覆盖了真实候选 `ManLang-Setup-0.1.0-x64.exe`（85.56MB/`788f5538…`）为 2.01MB 夹具**，并留下 `ManLang-Setup-0.1.1-x64.exe` 夹具；`SHA256SUMS` 仍列旧 `788f5538…` → **本地 pre-audit 失效**（Lead/verify 20:36 发现：`88c78972`/HANDOFF；F-01 保持）。
+- **恢复（20:44–20:47）**：删夹具 `ManLang-Setup-0.1.1-x64.exe`；从已恢复 full stage（448 文件，`0c7224aa`）**重新 ISCC 编译** Inno（122s）→ `ManLang-Setup-0.1.0-x64.exe` **85.56MB、sha256 `788f55381eedf986…` 与事故前完全一致**（构建确定性）；full `c0c73c49…`（143.03MB）/portable `a377b477…`（1.69MB）未受影响；重算 `SHA256SUMS` 3 行。
+- **复审**：`install-verify-artifacts.ps1 -ArtifactsDir dist\out -ExpectCommit 0c7224aa -Strict` → **exit 0、findings=[]**（`docs/l6/repair-476-f03-candidate-audit-restored-2026-12-22.json`）；`dist/provenance.ps1 … -AuditJson <restored audit> -Strict` → **exit 0、assets=4、sums_ok=true、audit findings=0**（`docs/l6/repair-476-f03-candidate-provenance-restored-2026-12-22.json`）。
+- **守卫**：`inno-upgrade-smoke.ps1` 已改 **TEMP 布局**（475；永不触碰真实 `dist\stage`/`dist\out`）+ 本轮加断言「真实 `dist\out\ManLang-Setup-0.1.0-x64.exe` hash 运行前后不变」（实测 unchanged、smoke **ALL PASS**）；`install-upgrade-smoke.ps1` 一直用 `%TEMP%`；`inno-smoke.ps1`/`package.ps1` 是**真实构建**脚本（按设计写 `dist/out`、读 `dist/stage`），不在夹具之列。
+- **状态**：本地 pre-audit 已恢复有效（仍只是 **pre-audit**；候选=一致 CI/dev-latest 集，D107，见 §1/§5）；F-01 保持 `FIXED_AWAITING_REVIEW`，待 verify 复审；F-05/CI 请求见 `docs/l7/release-ci-hook-request-2026-12-22.md`。

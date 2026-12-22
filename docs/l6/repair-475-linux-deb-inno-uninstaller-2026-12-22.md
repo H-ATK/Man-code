@@ -51,3 +51,5 @@
 ## 7. 主线 / 锁 / 清理
 
 - 主线 B4-R6 完成（观察期未退出）；本轮无门/锁冲突；提交按 owner 校验取/放；未触碰主线/并行 WIP；`C:\tmp\ilayout`、`wsl-deb.sh`、`inno-corrupt-uninst.ps1`、日志已清；`Man大文件` 只读未改。
+
+> **补记（476）**：475 期间（TEMP 布局修复前）`inno-upgrade-smoke.ps1` 旧版曾把夹具 Inno 编译进真实 `dist/out`，覆盖了真实 `ManLang-Setup-0.1.0-x64.exe`（85.56MB→2.01MB 夹具）并留下 0.1.1 夹具；已在 476 恢复（Inno 重建 sha256 `788f5538…` 一致、full/portable 未变、Strict audit findings=0、provenance 重生成；见 `docs/l6/repair-476-*.md` §8 与 `docs/l7/release-candidate-assets-2026-12-22.md` §6）。475 的 `dist/stage` 事故与本事故同源（脚本触碰真实构建目录）；TEMP 布局 + 真实资产 hash 守卫已防止再发。

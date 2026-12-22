@@ -171,6 +171,11 @@ Copy-Item -LiteralPath (Join-Path (Split-Path -Parent $repoDist) 'LICENSE') -Des
 $iss = Join-Path $winDir 'inno.iss'
 $prefix = Join-Path $T 'ManTest'
 $group = Join-Path $env:APPDATA 'Microsoft\Windows\Start Menu\Programs\Man Language'
+# Guard (round 476): this smoke must never write into the real dist\out or dist\stage. Record the
+# real candidate installer digest (if present) and assert it is unchanged at the end.
+$realInno = Join-Path $repoDist 'out\ManLang-Setup-0.1.0-x64.exe'
+$realInnoBefore = ''
+if (Test-Path -LiteralPath $realInno) { $realInnoBefore = (Get-FileHash -LiteralPath $realInno -Algorithm SHA256).Hash.ToLower() }
 
 try {
     $stageA = Join-Path $T 'stageA'
@@ -281,4 +286,10 @@ finally {
 }
 
 Write-Host ''
+# Guard: the real candidate installer (dist\out) must be untouched by this fixture smoke.
+if ($realInnoBefore) {
+    $realInnoAfter = ''
+    if (Test-Path -LiteralPath $realInno) { $realInnoAfter = (Get-FileHash -LiteralPath $realInno -Algorithm SHA256).Hash.ToLower() }
+    if ($realInnoAfter -eq $realInnoBefore) { Ok 'real dist\out installer untouched (hash unchanged)' } else { Bad "real dist\out installer CHANGED by smoke ($realInnoBefore -> $realInnoAfter)" }
+}
 if ($fail -eq 0) { Write-Host 'ALL PASS'; exit 0 } else { Write-Host 'SOME FAILED'; exit 1 }

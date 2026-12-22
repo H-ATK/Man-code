@@ -1,0 +1,95 @@
+{
+    "tool":  "scripts/temp-hygiene.ps1",
+    "generated_at":  "2026-12-22T12:24:01Z",
+    "temp_dir":  "C:\\Users\\20823\\AppData\\Local\\Temp",
+    "min_age_hours":  0.5,
+    "dirs_only":  true,
+    "include_logs":  false,
+    "what_if":  false,
+    "guard_processes":  [
+
+                        ],
+    "guard_refused":  false,
+    "scanned":  69985,
+    "matched":  81,
+    "targets":  14,
+    "deleted":  14,
+    "skipped":  0,
+    "freed_bytes":  539488,
+    "deleted_top":  [
+                        {
+                            "name":  "lanc-tests",
+                            "mb":  0.13,
+                            "kind":  "dir"
+                        },
+                        {
+                            "name":  "lanc-25916",
+                            "mb":  0.11,
+                            "kind":  "dir"
+                        },
+                        {
+                            "name":  "lanc-13624",
+                            "mb":  0.11,
+                            "kind":  "dir"
+                        },
+                        {
+                            "name":  "lanc-boot",
+                            "mb":  0.05,
+                            "kind":  "dir"
+                        },
+                        {
+                            "name":  "lanc-array-elem-flags",
+                            "mb":  0.04,
+                            "kind":  "dir"
+                        },
+                        {
+                            "name":  "lanc-atomics",
+                            "mb":  0.02,
+                            "kind":  "dir"
+                        },
+                        {
+                            "name":  "lanc-box-field-move",
+                            "mb":  0.01,
+                            "kind":  "dir"
+                        },
+                        {
+                            "name":  "lanc-closure-owned",
+                            "mb":  0.01,
+                            "kind":  "dir"
+                        },
+                        {
+                            "name":  "lanc-cap-qemu",
+                            "mb":  0.01,
+                            "kind":  "dir"
+                        },
+                        {
+                            "name":  "lanc-cap-lifecycle",
+                            "mb":  0.01,
+                            "kind":  "dir"
+                        },
+                        {
+                            "name":  "lanc-array-init",
+                            "mb":  0.01,
+                            "kind":  "dir"
+                        },
+                        {
+                            "name":  "lanc-audit-cap",
+                            "mb":  0,
+                            "kind":  "dir"
+                        },
+                        {
+                            "name":  "lanc-doc-out",
+                            "mb":  0,
+                            "kind":  "dir"
+                        },
+                        {
+                            "name":  "lanc-pkg-build",
+                            "mb":  0,
+                            "kind":  "dir"
+                        }
+                    ],
+    "skipped_list":  [
+
+                     ],
+    "remaining_matching":  67
+}
