@@ -60,6 +60,13 @@
 - **硬杀探针（`-Force` 升级中途强杀）**：B 夹具含 200MB `blob.bin`；升级启动 ~2.3s `Stop-Process -Force`（TerminateProcess，catch/EXIT trap 不执行）→ 旧 manifest 已删、`README` 缺、`lanc`=B、`blob` 存在、`A-only` 缺、用户文件在；**自动回滚不发生**；**备份目录保留** `%TEMP%\man-upgrade-backup-*`（旧 manifest + 旧文件 8 个）。**手工恢复实测**：备份 `files\*`+manifest 覆盖回 → A hash 全对（problems=[]）；删 B 残留 `blob.bin`（保留用户文件）；补回 PATH；`-Uninstall` → exit 0、仅剩用户文件、PATH 恢复。
 - **边界**：硬杀=无自动恢复（仅备份+手工步骤，需知道备份惯例；备份在 `%TEMP%`）；未做硬杀时间点矩阵/断电；磁盘不足/只读回滚未实测；rpm/离线/clean VM/arm64 未做。
 
+## 3e. 追加（第 478 轮）：只读/权限失败与回滚失败路径（备份保留 + 手工恢复）
+
+- 探针：装 A → `icacls <prefix> /deny "<user>:(W)"`（实测写入被拒）→ `-Force` 升级 B。
+- 结果：**exit 1**；`backed up previous install (8 files)` → `upgrade failed: Access to the path 'bin' is denied.` → `rolling back...` → `rollback error: Access to the path '…\A-only.txt' is denied.` → **`AUTOMATIC RESTORE FAILED. Previous files kept at: %TEMP%\man-upgrade-backup-*`**；失败后 prefix 无产品文件（旧已卸、新未拷）、用户文件保留、PATH=`C:\Existing`（无悬空）、**备份保留（8 文件）**。
+- **恢复**：`icacls <prefix> /remove:d <user>` → 备份 `files\*` + manifest 复制回 → 9.9.8、hash problems=[]、无 B 残留；补 PATH；`-Uninstall` → exit 0、**仅剩用户文件**、PATH 恢复。
+- 结论：只读/权限 **fail-closed**；自动回滚在目标仍不可写时**必然失败** → 保留备份、修权限后手工恢复可行；备份在 `%TEMP%`（若该处也受限则不可用，未测）。**磁盘真满未实测**；硬杀（477：无自动回滚+手工恢复）；断电/时间点矩阵未做。
+
 ## 4. 验证（2026-12-22 本机；`powershell` 5.1）
 
 | 运行 | 结果 |
