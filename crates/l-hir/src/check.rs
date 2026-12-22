@@ -5299,26 +5299,20 @@ impl Checker<'_> {
                 let mut dispatch_ty = recv_ty;
                 let mut found = self.find_method(recv_ty, method);
                 if found.is_none() {
+                    // B5-R2（GAP-03）：**任意层 `Ref`/`Box` 链**自动解引用（旧：一层 `Ref` + `Box` 链；
+                    // 嵌套 `&mut &mut T`/`&&T`/`&mut Box<T>` 曾 `E-METHOD-NOT-FOUND`）。逐层剥并查更内层
+                    // impl；找不到时 `dispatch_ty` 保持原接收者类型（诊断显示用户写的类型）。
                     let mut probe = recv_ty;
-                    if let l_types::TyData::Ref { inner, .. } = self.types.data(probe).clone() {
-                        probe = inner;
-                        found = self.find_method(probe, method);
-                        if found.is_some() {
+                    loop {
+                        probe = match self.types.data(probe).clone() {
+                            l_types::TyData::Ref { inner, .. } => inner,
+                            l_types::TyData::Box(inner) => inner,
+                            _ => break,
+                        };
+                        if let Some(m) = self.find_method(probe, method) {
+                            found = Some(m);
                             dispatch_ty = probe;
-                        }
-                    }
-                    if found.is_none() {
-                        let mut t = probe;
-                        let mut stepped = false;
-                        while let l_types::TyData::Box(inner) = self.types.data(t).clone() {
-                            t = inner;
-                            stepped = true;
-                        }
-                        if stepped {
-                            found = self.find_method(t, method);
-                            if found.is_some() {
-                                dispatch_ty = t;
-                            }
+                            break;
                         }
                     }
                 }
@@ -5370,12 +5364,25 @@ impl Checker<'_> {
                 };
                 // `&mut self`：接收者要么本来就是 `&mut T`，要么必须是可变地点
                 // （和普通 `&mut x` 一样的要求；D65 S3 自动解引用后要区分这两种）
+                //
+                // B5-R2（GAP-03）：沿 `Ref`/`Box` 接收者链检查**任意层**共享 `&T`——旧只看最外层，
+                // 嵌套 `&mut &T`/`&mut &mut &T` 会漏判“经共享引用调 `&mut self`”。链上全为可变引用（或
+                // Box）时再按地点可写性判定（`&mut &mut C` 非 `let mut` 局部：经 `&mut` 写允许 → Yes）。
                 if receiver == HirReceiver::RefMut && recv_ty != m.recv_ty {
-                    let is_shared_ref = matches!(
-                        self.types.data(recv_ty),
-                        l_types::TyData::Ref { mutable: false, .. }
-                    );
-                    if is_shared_ref {
+                    let mut shared_ref = false;
+                    let mut chain_ty = recv_ty;
+                    loop {
+                        match self.types.data(chain_ty).clone() {
+                            l_types::TyData::Ref { mutable: false, .. } => {
+                                shared_ref = true;
+                                break;
+                            }
+                            l_types::TyData::Ref { inner, .. } => chain_ty = inner,
+                            l_types::TyData::Box(inner) => chain_ty = inner,
+                            _ => break,
+                        }
+                    }
+                    if shared_ref {
                         self.diags.push(
                             Diagnostic::error(
                                 codes::TYPE_MISMATCH,

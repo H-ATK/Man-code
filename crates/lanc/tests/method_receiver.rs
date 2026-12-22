@@ -12,8 +12,13 @@
 //! - Value：取 `*r` 作实参（`Operand::Copy(place + Deref)`）——Copy 纯数据按值拷贝；owned（needs_drop）由
 //!   move_check 报 `E-MOVE-OUT-OF-REF`。
 //!
-//! 未改：`&T` 调 `&mut self`（仍 `E-TYPE-MISMATCH`）、单层自动解引用（嵌套 `&mut &mut T` 仍 `E-METHOD-NOT-FOUND`）、
-//! `&mut T` 实参→`&T` 形参不隐式强转（仍 `E-TYPE-MISMATCH`）。
+//! 未改：`&T` 调 `&mut self`（仍 `E-TYPE-MISMATCH`）、`&mut T` 实参→`&T` 形参不隐式强转（仍 `E-TYPE-MISMATCH`）。
+//!
+//! **B5-R2（GAP-03 P0）**：**任意层 `Ref`/`Box` 接收者链自动解引用**——旧「一层 `Ref` + `Box` 链」→ 嵌套
+//! `&mut &mut T` / `& &T` / `&mut &mut Box<T>` 曾 `E-METHOD-NOT-FOUND`；现 check/lowering 逐层剥到最内层 impl
+//! （与显式 `(**r).m()` 同形；MIR 连续 `Deref` 投影 `ref mut _n.*.*`）。`&mut self` 的共享层检查沿链逐层：
+//! 链上有 `&T`（如 `&mut &T`、`&mut &mut &T`）→ `E-TYPE-MISMATCH`「不能通过 `&T` 调用」；`&mut &T` 调 `&self` 允许。
+//! 见 `nested_ref_methods_auto_deref` 与边界测试（旧 m4/b4 负例改为共享内层负例/不存在方法）。
 //!
 //! **B3-R20（GAP-03 P0 第二刀）**：按值 `self` 方法在 **owned 值** 上的 move 语义已补齐——`s.take()` 把接收者
 //! 整体搬进被调函数（callee `self` 是 owned 参数、函数末 drop 一次），lowering 按地点路径标 moved（含字段/
@@ -23,7 +28,7 @@
 //!
 //! **B3-R21（GAP-03/GL-11c）**：**`Box` 自动解引用方法调用**——`b.m()`（`b: Box<T>`/`Box<Box<T>>`）、
 //! `(&b).m()`、`(&mut b).m()` 与显式 `(*b).m()`/`(**b).m()` 同形（MIR `ref b.*`/`copy b.*`）：
-//! check 按「一层 `Ref` + 任意层 `Box`」找最内层 `T` 的方法（`&mut &mut T` 仍 `E-METHOD-NOT-FOUND`）；
+//! check 按「任意层 `Ref`/`Box`」找最内层 `T` 的方法（B5-R2 起含嵌套 `&mut &mut T`/`& &T`/`&mut &mut Box<T>`）；
 //! lowering 按 `Ref`/`Box` 解引用链取 `&`/`&mut` 或按 `*b` 取值；`Box` 上按值 `self` 的 owned 值
 //! （`b.take()`）等价 `(*b).take()`——内容搬进 callee（callee drop 一次），调用方标 moved → Box 释放
 //! 只 `free` 外壳；`r.take()`（`r: &mut Box<S>`/`&Box<S>`）仍 `E-MOVE-OUT-OF-REF`；
@@ -165,7 +170,7 @@ fn main() i64 {{
 
 /// R13 边界/负例：① `&T` 调 `&mut self` → `E-TYPE-MISMATCH`「不能通过 `&T` 调用」；
 /// ② owned 值（含 String）经 `&mut`/`&` 调按值 `self` 方法 → `E-MOVE-OUT-OF-REF`（`*r` 不拥有值）；
-/// ③ 嵌套 `&mut &mut C` 方法查找 → `E-METHOD-NOT-FOUND`（单层自动解引用未做）；
+/// ③ 嵌套 `&mut &C` 调 `&mut self` → `E-TYPE-MISMATCH`「不能通过 `&T` 调用」（B5-R2：共享层在引用链内也拒绝）；
 /// ④ `read(r)`（`&mut C` 实参给 `&C` 形参）→ `E-TYPE-MISMATCH`（不隐式强转，边界未改）。
 #[test]
 #[allow(clippy::vec_init_then_push)]
@@ -193,10 +198,10 @@ fn method_receiver_boundaries() {
         "不能通过引用/解引用移出 owned 值",
     ));
     cases.push((
-        "m4_nested_mutref.man",
-        "struct C {\n    n: i64\n}\nimpl C {\n    fn get(&self) i64 {\n        return self.n\n    }\n}\nfn main() i64 {\n    let mut c = C(5i64)\n    let mut r: &mut C = &mut c\n    let rr: &mut &mut C = &mut r\n    return rr.get()\n}\n".to_string(),
-        "E-METHOD-NOT-FOUND",
-        "没有方法 `get`",
+        "m4_nested_shared_inner.man",
+        "struct C {\n    n: i64\n}\nimpl C {\n    fn inc(&mut self) {\n        self.n = self.n + 1i64\n    }\n}\nfn main() i64 {\n    let mut c = C(5i64)\n    let mut q: &C = &c\n    let rq: &mut &C = &mut q\n    rq.inc()\n    return 0i64\n}\n".to_string(),
+        "E-TYPE-MISMATCH",
+        "不能通过 `&T` 调用 `&mut self` 方法 `inc`",
     ));
     cases.push((
         "m5_mutref_arg_coerce.man",
@@ -344,7 +349,7 @@ fn box_receiver_method_calls() {
 /// ① `b.bump()`（`&mut self`）但 `b` 非 `let mut` → `E-TYPE-MISMATCH`「要求接收者可写」；
 /// ② `&Box<S>` 上调 `&mut self` → `E-TYPE-MISMATCH`「不能通过 `&T` 调用」；
 /// ③ `r.take()`（`r: &mut Box<S>`，按值 owned）→ `E-MOVE-OUT-OF-REF`（不能搬出引用里的 Box 内容）；
-/// ④ 嵌套 `&mut &mut C` → 仍 `E-METHOD-NOT-FOUND`（R13 单层解引用边界不变）；
+/// ④ 嵌套 `&mut &mut C` 调不存在的方法 → `E-METHOD-NOT-FOUND`（B5-R2：嵌套链会逐层剥；正例见 `nested_ref_methods_auto_deref`）；
 /// ⑤ `b.nope()` → `E-METHOD-NOT-FOUND`；⑥ `let r=&b; b.bump()` → `E-BORROW-CONFLICT`；
 /// ⑦ 未初始化 `Box` 调方法 → `E-UNINIT-USE`；⑧ `b.take()` 后再 `b.len2()` → `E-USE-AFTER-MOVE`。
 #[test]
@@ -373,10 +378,10 @@ fn box_receiver_method_boundaries() {
             "不能通过引用/解引用移出 owned 值",
         ),
         (
-            "b4_nested_mutref.man",
-            format!("{hdr}struct C {{\n    n: i64\n}}\nimpl C {{\n    fn get(&self) i64 {{\n        return self.n\n    }}\n}}\nfn main() i64 {{\n    let mut a = C(1i64)\n    let mut r: &mut C = &mut a\n    let rr: &mut &mut C = &mut r\n    return rr.get()\n}}\n"),
+            "b4_nested_mutref_nope.man",
+            format!("{hdr}struct C {{\n    n: i64\n}}\nimpl C {{\n    fn get(&self) i64 {{\n        return self.n\n    }}\n}}\nfn main() i64 {{\n    let mut a = C(1i64)\n    let mut r: &mut C = &mut a\n    let rr: &mut &mut C = &mut r\n    return rr.nope()\n}}\n"),
             "E-METHOD-NOT-FOUND",
-            "没有方法 `get`",
+            "没有方法 `nope`",
         ),
         (
             "b5_no_method.man",
@@ -410,5 +415,79 @@ fn box_receiver_method_boundaries() {
         assert!(err.contains(code), "[{name}] 应含 `{code}`：{err}");
         assert!(err.contains(needle), "[{name}] 应含 `{needle}`：{err}");
     }
+    let _ = std::fs::remove_dir_all(&home);
+}
+
+/// B5-R2（GAP-03 P0）：**任意层 `Ref`/`Box` 接收者链自动解引用**——
+/// ① `rr: &mut &mut C` 调 `&mut self`（`rr.bump()`；MIR 连续 Deref：`ref mut _n.*.*`）与 `&self`（`rr.get()`）；
+/// ② `& &C` 调 `&self`；③ `&mut &mut Box<C>` 调 `&mut self` 再经 `rb.get()`；④ `&mut &C` 调 `&self` 允许
+/// （`&mut &C` 调 `&mut self` → 边界测试拒绝）。
+/// `--run` 期望 21 = nested_mut 7 + nested_shared 7 + nested_mut_box 3 + nested_mut_shared_get 4。
+#[test]
+fn nested_ref_methods_auto_deref() {
+    prepare("mnested");
+    let home = target_home("mnested");
+    let text = format!(
+        r#"{HDR}
+struct C {{
+    n: i64
+}}
+impl C {{
+    fn get(&self) i64 {{
+        return self.n
+    }}
+    fn bump(&mut self) {{
+        self.n = self.n + 1i64
+    }}
+}}
+fn nested_mut() i64 {{
+    let mut c = C(5i64)
+    let mut r: &mut C = &mut c
+    let rr: &mut &mut C = &mut r
+    rr.bump()
+    rr.bump()
+    return rr.get()
+}}
+fn nested_shared() i64 {{
+    let c = C(7i64)
+    let q: &C = &c
+    let qq: & &C = &q
+    return qq.get()
+}}
+fn nested_mut_box() i64 {{
+    let mut b: Box<C> = box_new(C(2i64))
+    let mut rb: &mut Box<C> = &mut b
+    let rbb: &mut &mut Box<C> = &mut rb
+    rbb.bump()
+    return rb.get()
+}}
+fn nested_mut_shared_get() i64 {{
+    let c = C(4i64)
+    let mut q: &C = &c
+    let rq: &mut &C = &mut q
+    return rq.get()
+}}
+fn main() i64 {{
+    return nested_mut() + nested_shared() + nested_mut_box() + nested_mut_shared_get()
+}}
+"#
+    );
+    let src = source("mnested", "nested_ref_methods.man", &text);
+    let (c, o, e) = run_in(&home, &["--run", src.to_str().expect("utf8")]);
+    assert_eq!(
+        c,
+        Some(21),
+        "嵌套引用方法自动解引用应返回 21（7+7+3+4）：out={o} err={e}"
+    );
+    let (mc, mir, me) = run_in(&home, &["--emit-mir", src.to_str().expect("utf8")]);
+    assert_eq!(mc, Some(0), "emit-mir 应成功：{me}");
+    assert!(
+        mir.contains(".*.*"),
+        "嵌套 `&mut &mut C` 调 `bump()` 应经连续 Deref（`ref mut _n.*.*`）：\n{mir}"
+    );
+    assert!(
+        mir.contains("ref mut "),
+        "`rr.bump()` 应发 `ref mut`（重借用最内层 `&mut C`）：\n{mir}"
+    );
     let _ = std::fs::remove_dir_all(&home);
 }

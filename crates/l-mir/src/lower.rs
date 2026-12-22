@@ -8672,7 +8672,7 @@ impl<'a> FnBuilder<'a> {
                 // （`b: Box<T>`/`Box<Box<T>>`）、`(&b).m()`、`(&mut b).m()`：接收者地点先按「**一层 `Ref` +
                 // 任意层 `Box`**」剥到 `self` 值类型（`recv_ty` 解掉一层 `&`/`&mut` = `self_ty`），再取 `&`/`&mut`
                 // 或按 `*b` 取值——与显式 `(*b).m()`/`(**b).m()` 同形（MIR `ref _1.*` / `copy _1.*`）。
-                // `Ref` 仍只剥一层（嵌套 `&mut &mut` 由 check 报 `E-METHOD-NOT-FOUND`，不会到 lowering）。
+                // B5-R2：`Ref`/`Box` 任意层（嵌套 `&mut &mut T` 等由 check 同样逐层剥层找到 impl；见下 deref_chain）。
                 let self_ty = match *self.types.data(recv_ty) {
                     l_types::TyData::Ref { inner, .. } => inner,
                     _ => recv_ty,
@@ -8683,15 +8683,26 @@ impl<'a> FnBuilder<'a> {
                 if !already {
                     if let Some(rt) = recv.ty {
                         let mut t = rt;
-                        if let l_types::TyData::Ref { inner, .. } = *self.types.data(t) {
-                            deref_chain.push(inner);
-                            chain_has_ref = true;
-                            t = inner;
-                        }
-                        while let l_types::TyData::Box(inner) = *self.types.data(t) {
-                            deref_chain.push(inner);
-                            chain_has_box = true;
-                            t = inner;
+                        // B5-R2（GAP-03）：剥**任意层** `Ref`/`Box` 链直到 `self_ty`（旧：`Ref` 一层 + `Box` 链；
+                        // 嵌套 `&mut &mut C`/`&&C`/`&mut &mut Box<C>` 现与显式 `(**r).m()` 同形：
+                        // MIR 投影为连续 `Deref`，再按 receiver 取 `&*…`/`&mut *…` 或按值 `*…`）。
+                        loop {
+                            if t == self_ty {
+                                break;
+                            }
+                            match *self.types.data(t) {
+                                l_types::TyData::Ref { inner, .. } => {
+                                    deref_chain.push(inner);
+                                    chain_has_ref = true;
+                                    t = inner;
+                                }
+                                l_types::TyData::Box(inner) => {
+                                    deref_chain.push(inner);
+                                    chain_has_box = true;
+                                    t = inner;
+                                }
+                                _ => break,
+                            }
                         }
                     }
                 }

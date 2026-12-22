@@ -11,7 +11,8 @@
 
 | 轮 | 日期 | 增量 | 验证 | 状态 | 提交 |
 |---|---|---|---|---|---|
-| B5-R1 | 2026-12-22 | **QEMU CI Stage 2（blocking）**：`ci.yml` 去 `continue-on-error`、QEMU step 更名去 `[observe]`、artifact `if-no-files-found: error`；`check.ps1` 加 `Step 'manual QEMU examples + lanc new flow (GL-05)'`（`manual-qemu-verify.ps1 -FailOnBlocked`；docs Step 后、QEMU boot smoke 前；~52s） | 独立 Step 8/8（51.6s）；全量门（含新 Step）待跑；CI blocking 待回填 | ✅ 门绿（1749/0/6/146；QEMU 8/8；1072.6s）；CI blocking 待回填 | 本提交 |
+| B5-R1 | 2026-12-22 | **QEMU CI Stage 2（blocking）**：`ci.yml` 去 `continue-on-error`、QEMU step 更名去 `[observe]`、artifact `if-no-files-found: error`；`check.ps1` 加 `Step 'manual QEMU examples + lanc new flow (GL-05)'`（`manual-qemu-verify.ps1 -FailOnBlocked`；docs Step 后、QEMU boot smoke 前；~52s） | 独立 Step 8/8（51.6s）；全量门（含新 Step）待跑；**CI blocking run 51082097182（8e24c6b7）success**（QEMU step success + artifact gl-05-qemu-verify 1,841B；四 job 全 success） | ✅ 门绿（1749/0/6/146；QEMU 8/8；1072.6s）；**CI blocking run 51082097182（8e24c6b7）success**（QEMU step success + artifact gl-05-qemu-verify 1,841B；四 job 全 success） | 本提交 |
+| B5-R2 | 2026-12-22 | **GAP-03（P0）任意层 Ref/Box 接收者链方法自动解引用**：check 逐层剥层找 impl + 共享层沿链判定（`&mut &T` 调 `&mut self` 拒绝）+ lower `deref_chain` 任意层；`rr: &mut &mut C` bump/get、`& &C` get、`&mut &mut Box<C>` bump；测试 1749→**1750**（新 `nested_ref_methods_auto_deref`；m4/b4 边界改判） | 定向 method_receiver 7/7、6 二进制 70/0、l-hir/l-mir/l-borrow 过；evidence 1754/6/1748/1750；**全量门 22:35:55–22:49:37（821.8s；1750/0/6/146；QEMU 8/8；QUALITY GATE PASSED；evidence OK；孤儿 0）**；门期间 Lead 冻结候选 C=b1d569b8（B5 不入 C） | ✅ 门绿；CI/release 待回填 | 本提交 |
 | B5-R2–R40 | — | 待续（见下方计划） | — | — | — |
 
 ## 计划（按优先级滚动调整；D103）
@@ -23,4 +24,10 @@
 ## B5-R1（2026-12-22 晚）— QEMU CI Stage 2（blocking）
 - 起点 HEAD `f0c1d330`（B4-R10 收口）；依据 `docs/l9.5/ci-qemu-examples-proposal-2026-12-22.md` §10 阶段 2 + 观察轮绿（run `51066915785` / `3b28db3e`：QEMU step success + artifact `gl-05-qemu-verify` 1,841B）。
 - 改动：`.github/workflows/ci.yml`（QEMU step 去 `continue-on-error`、去 `[observe]`、artifact `if-no-files-found: warn→error`、注释记 Stage 2）；`scripts/check.ps1` 加 Step（docs Step 后、QEMU boot smoke 前；`-FailOnBlocked`；默认 OutDir 刷新 `docs/l9.5/gl-05-qemu-verify-2026-12-22.json`）；无 crates 改动。
-- 验证：check.ps1 解析 0 错；独立 Step 8/8（51.6s）；**全量门 22:07:57–22:25:50（1072.6s；exit 0；1749/0/6/146；QEMU 8/8 PASS；QUALITY GATE PASSED；EVIDENCE COUNTS OK；docs Step PASS；QEMU boot smoke + H1 120；门后孤儿 0）**；门期间 HEAD f0c1d330 不变；门刷新 `gl-05-qemu-verify-2026-12-22.json`（git_head f0c1d330、22:25:29、8 例）随提交入库；CI blocking 待回填。
+- 验证：check.ps1 解析 0 错；独立 Step 8/8（51.6s）；**全量门 22:07:57–22:25:50（1072.6s；exit 0；1749/0/6/146；QEMU 8/8 PASS；QUALITY GATE PASSED；EVIDENCE COUNTS OK；docs Step PASS；QEMU boot smoke + H1 120；门后孤儿 0）**；门期间 HEAD f0c1d330 不变；门刷新 `gl-05-qemu-verify-2026-12-22.json`（git_head f0c1d330、22:25:29、8 例）随提交入库；**CI blocking run `51082097182`（`8e24c6b7`）completed/success**（四 job 全 success；Windows QEMU step success + artifact `gl-05-qemu-verify` 1,841B）。
+
+### B5-R2（2026-12-22 晚）— GAP-03（P0）：任意层 `Ref`/`Box` 接收者链方法自动解引用
+- 起点 HEAD `8e24c6b7`（B5-R1 收口；R2 工作树）；改 `l-hir/src/check.rs`、`l-mir/src/lower.rs`、`lanc/tests/method_receiver.rs` + 证据/文档/状态；诊断码 102；测试 1749→**1750**。
+- 实现：check `find_method` 未命中时 loop 逐层剥 `Ref`/`Box` 查更内层 impl；`&mut self` 沿链检查共享 `Ref{mutable:false}`（`&mut &T` 拒绝）；lower `deref_chain` 逐层剥到 `self_ty`（任意层 `Ref`/`Box`），MIR 连续 `Deref` + `Ref`/`Copy`；move_check 仍按 `chain_has_ref` 拒绝经引用搬 owned。
+- 测试：`method_receiver.rs` m4 改 `&mut &C` 调 `&mut self` → `E-TYPE-MISMATCH`；b4 改嵌套调不存在方法 → `E-METHOD-NOT-FOUND`；新 `nested_ref_methods_auto_deref`（`--run` 21；MIR `.*.*`/`ref mut`）→ 7/7；定向 70/0；`l-hir`/`l-mir`/`l-borrow` 单测过；evidence-counts 1754/6/1748/1750，`-CheckOnly` OK。
+- 全量门：22:35:55–22:49:37（821.8s；exit 0；1750/0/6/146；QEMU 8/8 PASS；QUALITY GATE PASSED；EVIDENCE COUNTS OK；docs Step PASS contract-all fail=0 warn=2 info=5、manual 26/26；QEMU boot smoke + H1 120；孤儿 0）；门期间 HEAD 8e24c6b7→7068e732（Lead 候选 C 冻结 f2cc0638 / 夜间授权 7068e732；crates/Cargo/check.ps1/ci.yml 零改动）；**最终 1750 = 门 1750 + 0**。CI：（回填）；文档：gap-03-nested-ref-method-deref-2026-12-22.md、P-140、21 §374、B5 台账 R2、17/三环、HANDOFF、manifest。

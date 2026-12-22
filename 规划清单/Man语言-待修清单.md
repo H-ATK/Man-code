@@ -3,10 +3,8 @@
 > ▶ **2026-12-22 18:50 用户恢复；22:5x 告知修复 AI 暂停**：需要修时由 Lead 派只修子智能体；F-02 余项/F-03/F-04 由 verify/F-04 验证；候选 C=`b1d569b8` 固定，修复不得静默改 C（post-C 是否进候选由 Lead 定 C+1）。
 
 > 2026-12-22 Lead 整理：只保留修复 AI 范围/当前待修；旧 GL-11 列表、历史 Lead 留言、已重复规则已删（见 AGENTS/三环/19 与 git 历史）。
-> 当前：主线 **B5-R1 完成（QEMU CI Stage 2 blocking：ci.yml 去 continue-on-error + check.ps1 Step；全量门 1749/0/6/146/1072.6s、QEMU 8/8；CI blocking 待回填）→ B5-R2 继续**（回主线核心 GAP-03/07/25；F-05/F-03 复评与候选 C 支持；B5 台账 `docs/l9.5/mainline-40-rounds-2026-12-22-b5.md`）；修复 AI
+> 当前：主线 **B5-R2 完成（GAP-03 任意层 Ref/Box 方法自动解引用；全量门 1750/0/6/146/821.8s、QEMU 8/8；测试 1749→1750；候选 C 冻结 b1d569b8，B5 不入 C；R1 CI blocking 已验）→ B5-R3 继续**（GAP-03/07/25 下一刀；C 上证据由 verify/Lead）；修复 AI
 > 许可证：**MITNC-1.0（MIT + NO CLAUDE，SPDX `LicenseRef-MITNC-1.0`）**，见根目录 `LICENSE`；属 source-available，不是 OSI 开源/FSF 自由软件；排除 Anthropic。
-
-> **主线门中（B5-R2，2026-12-22 22:5x）**：主线全量门（GAP-03 任意层 Ref/Box 接收者链方法自动解引用；`method_receiver` m4/b4 改判 + 新测试；测试 1749→1750；**全量门 ~18min，含 QEMU 8/8 Step**）。修复 AI/并行 AI 只读、不跑 cargo/check.cmd、不抢门；门后主线提交/释放锁。
 
 ## 规则（修复 AI）
 

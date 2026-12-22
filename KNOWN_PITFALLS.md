@@ -157,11 +157,20 @@
 - **回归**：`crates/lanc/tests/const_array_len.rs`（17 负例）、`crates/lanc/tests/const_len_expr.rs`（表达式正例 + 22 负例）、`l-types` 单测、`const_eval_ops.rs`/`const_eval_float_cast.rs`（共享语义）、`grammar_contract`（G-S-27..30）。
 - **证据**：`docs/l9.5/gl-11a-const-array-len-2026-12-19.md`、`docs/l9.5/gl-11a-const-len-expr-2026-12-19.md`、21 §253/§254。
 
+## P-140 GAP-03 任意层 `Ref`/`Box` 接收者链方法自动解引用（B5-R2/2026-12-22 晚）：check 逐层剥层 + lower `deref_chain` 任意层 + 共享层沿链判定
+
+- **背景**：B3-R13（`&mut T` 上调 `&self`/按值 `r.byval()`）、B3-R21（`Box` 自动解引用）后边界为「一层 `Ref` + `Box` 链；嵌套 `&mut &mut T` 仍 `E-METHOD-NOT-FOUND`」（`method_receiver.rs` m4/b4 负例、注释边界）。
+- **实现**：① `l-hir/src/check.rs`：`find_method` 未命中时 loop 逐层剥 `Ref`/`Box` 查更内层 impl（命中设 `dispatch_ty`；未命中保留原接收者类型用于诊断）；`&mut self` 接收者沿 `Ref`/`Box` 链扫描任意层 `Ref{mutable:false}` → `E-TYPE-MISMATCH`「不能通过 `&T` 调用」（旧只看最外层，`&mut &T` 会漏判）；链上无共享层时 `place_mutability`（局部 `&mut …` → Yes；`Box` 非 `let mut` → 要求可写，旧行为保留）。② `l-mir/src/lower.rs`：`deref_chain` 从 `recv.ty` 逐层剥 `Ref`/`Box` 直到 `self_ty`（`m.recv_ty` 去一层 `&`/`&mut` 或按值），MIR 连续 `Deref`；再按 receiver 发 `Rvalue::Ref`/`Copy`；`chain_has_ref` 仍阻止经引用按值搬 owned（`E-MOVE-OUT-OF-REF`）。
+- **坑/注意**：① 嵌套引用类型写法是 `& &C`（**带空格**）——`&&C` 在类型位置是 parse error（E-PARSE-TYPE：需要类型却看到 `&&`），写测试别踩；`&mut &mut C` 可连写；② `let mut q: &C = &c; let rq: &mut &C = &mut q` 中 `q` 必须 `let mut`（对 `q` 取 `&mut` 是 E-ASSIGN-IMMUTABLE）——但 `let rr: &mut &mut C` 里的 `rr` 不必 `let mut`（经 `&mut` 写允许；place_mutability 局部 `&mut …` = Yes）；③ `&mut &T` 调 `&self` 允许、调 `&mut self` 拒绝（共享层在链内）；④ MIR 断言用 `.*.*`/`ref mut` 而非固定局部号（局部编号随程序微调）；⑤ 改测试数后必须 `evidence-counts -Update` + 更新 manifest.tests + 相关声明（本轮 1749→1750；bins 129/ignored 6/cargo-passed 1748/门预期 1750）。
+- **测试**：`method_receiver.rs` 7/7（新 `nested_ref_methods_auto_deref`；m4 改共享内层负例、b4 改嵌套不存在方法）；定向 6 二进制 70/0；`l-hir`/`l-mir`/`l-borrow` 单测过；探针 `--run` 17/3、负例 E-TYPE-MISMATCH。
+- **仍开放**：GAP-03 其余项（FnOnce、`&mut` match/if-let 绑定、`*r` 引用 T、自定义迭代器、方法 auto-mutation 余项、线程/锁/SMP/litmus、泛型 move、Drop trait、流敏感、`Shared` 引用 T）；`&mut T` 实参→`&T` 形参不隐式强转（m5 边界保留；可做后续 GL-04f/重借）；GAP-03 未关闭。
+
 ## P-139 QEMU CI 接入两阶段（GL-05）：Stage 1 观察 → Stage 2 blocking + check.ps1 Step（B4-R9 / B5-R1，2026-12-22 晚）
 
 - **Stage 1（观察；B4-R9）**：`ci.yml` Windows job 在 `Build lanc` 后加 `manual-qemu-verify.ps1 -FailOnBlocked -OutDir docs\l9.5 -Label gl-05-qemu-verify-2026-12-22`（`continue-on-error: true`）+ artifact `gl-05-qemu-verify`；观察轮 run `51066915785`（`3b28db3e`）：QEMU step success、artifact 1,841B、四 job success → 绿。
 - **Stage 2（blocking；B5-R1）**：`ci.yml` 去 `continue-on-error`/`[observe]`、artifact `if-no-files-found: error`；`check.ps1` 在 docs Step 后加 blocking Step（同脚本/同参数 `-FailOnBlocked`）。
 - **坑/注意**：① `manual-qemu-verify.ps1` 默认 `-OutDir docs\l9.5 -Label gl-05-qemu-verify-2026-12-22` → **本地门每次会改写 tracked `docs/l9.5/gl-05-qemu-verify-2026-12-22.json`**（git_head/generated_at/结果）；门后要么提交刷新证据（本批做法：证据随门更新），要么在 check.ps1 传 `-OutDir $env:TEMP\...` 避免脏树——两种都可，规则要一致并记录；② 脚本约 **52s**（QEMU 8 例：uart/asm/cap_mmio/interrupt/timer_irq/nested_irq/user_uart/new_flow + 每次 lanc build + TCG boot 5–7s/例）→ 门 +~55–65s；③ `-FailOnBlocked` 必须保留：缺 QEMU/lanc 时 step 必须失败（否则“跳过=绿”）；④ 依赖 `target\debug\lanc.exe`（门里 `cargo test` 已构建；CI Windows job 在 `Build lanc` 之后）；⑤ 8/8 是 QEMU x86_64 目标机示例证据（非真机）；GL-05/06 未关闭；⑥ 回滚：删 `ci.yml` 两步 + `check.ps1` Step（无核心/状态改动）。
+- **结果（B5-R1）**：全量门 22:07:57–22:25:50（1072.6s；1749/0/6/146；QEMU 8/8）；CI blocking 实跑 run `51082097182`（`8e24c6b7`）**success**：Windows `Manual QEMU examples + lanc new flow (GL-05)` step success + artifact `gl-05-qemu-verify`（1,841 B）；四 job 全 success。**QEMU CI Stage 2 = 已接入并验证**（GL-05/06 仍未关闭）。
 - **证据**：`docs/l9.5/qemu-ci-stage1-2026-12-22.md`（§1–§3）、本 §、`docs/l9.5/gl-05-qemu-verify-2026-12-22.json`（门跑刷新）；提案 `docs/l9.5/ci-qemu-examples-proposal-2026-12-22.md` §10。
 
 ## P-138 release.yml 接入 F-05（portable + provenance）与 release 并发取消坑（B4-R10/2026-12-22 晚）
