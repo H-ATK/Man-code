@@ -364,7 +364,7 @@ trait io::Write { fn write_all(&mut self, bytes: &[u8]) -> Result<(), io::Error>
 
 > 见 19 §4.21/§4.22、14 §3.7.6/§3.7.7、编辑器 26.11；**规划，不改变当前 §5.2/§5.4/§5.6**。
 
-- **库包是单文件 `.manpkg`**：manifest + 源码/IR + 可选目标静态对象 + assets/docs + 许可/SBOM/签名；不是 `.so`/`.dll`/文件夹；静态链接进应用/编辑器/ISO/固件；Pure 应用 `.pck`/`.gm`、系统 ISO、嵌入固件另属产物；Android `.so` 可选未实现；第三方运行兼容 C ABI/WASM/RZ/VM。
+- **库包是单文件 `.manpkg`**：manifest + 源码/IR + 可选目标静态对象 + assets/docs + 许可/SBOM/签名；不是 `.so`/`.dll`/文件夹；静态链接进应用/编辑器/ISO/固件；Pure 应用 `.pck`/`.gm`、系统 ISO、嵌入固件另属产物；Android `.so`/JNI 已取消（D100）；第三方运行兼容 C ABI/WASM/RZ/VM。
 - **目标/模式契约**：包 manifest 记录 `kind`/`supported_modes`/`requires`，与 D97 目标 profile（platform/modes/capabilities/pointer_bits/ABI/endian/compiler/edition）匹配；嵌入不得使用 ISO/Pure/系统 UI/应用库/宿主 API/宿主 libc/CRT/动态库；不满足 fail-closed；未知/多候选拒绝；无静默回退。
 - **验证（D99）**：包/文件哈希+签名+发布者信任；manifest 签名（不靠明文说明）；逐文件完整/无未列/无穿越；**整包内容**（所有模块/依赖/预编译对象，不只样例/被调用函数）在 mode+target 下验证；预编译对象符号/重定位/节/动态依赖/ABI/target/指针宽度/CPU/endian/编译器检查；禁止被禁子系统/宿主 libc/CRT/`.so`/混合对象；递归依赖；C/asm/unsafe 审计；编译器/链接器/包管理器/CI 多层拒绝；手改 manifest/CLI 同规则。
 - **“跑一遍库”**：无独立入口/需硬件/OS；宿主运行不能证明目标；可能只触发部分路径；不能证明无禁用调用/安全；可选自检/QEMU/板卡/D95 仅补充；不默认在宿主跑不可信库；不把跑通当 supported。
@@ -427,7 +427,7 @@ trait io::Write { fn write_all(&mut self, bytes: &[u8]) -> Result<(), io::Error>
 |---|---|---|
 | 13 章 §13.3.1/§13.3.2/§13.3.3/§13.3.5/§13.4.1/§13.6.2 | 分层、默认 core-only、无 libc 符号、分配器契约、能力×层矩阵、目标布局 | 契约已写；crate 不存在（13 章 §13.6.1）；符号审计缺测试 |
 | 12 章 §12.3.4/§12.4.3/§12.3.6/§12.4.4 | C ABI/符号/入口；`TargetSpec`/Tier；`PlatformSpec` 从 `TargetSpec` 投影 | `extern "C"` 最小；版本化/回调 ⬜ GAP-10；`--target` 无白名单 GAP-16 |
-| 14 章 §3.8.4/§3.9.5/§3.9.6/§3.9.9 | `MAN_STD`/`env --json`/doctor D3；full 包带 std；target 包带 std/sysroot/link.ld/target.json | `std` 字段存在但路径不存在；D3 skip；full/target 包未交付（GAP-12） |
+| 14 章 §3.8.4/§3.9.5/§3.9.6/§3.9.8 | `MAN_STD`/`env --json`/doctor D3；full 包带 std；target 包带 std/sysroot/link.ld/target.json | `std` 字段存在但路径不存在；D3 skip；full/target 包未交付（GAP-12） |
 | 07 章 §3.4/§4.2 | `mans.toml` std 开关、包可见性、`lib::f` | 只解析 package/dependencies/edition；`[workspace]` 被拒；`lib::f` 不可用 |
 | 23 章（并发/内存模型/ISR 契约） | 线程 API 语义底座：数据竞争、happens-before、ISR 借用、`Send`/`Sync` | 未实现（GAP-03）；本章只定义 `has_threads` 与 API 形状 |
 
@@ -485,7 +485,7 @@ cargo test -p lanc --test checks -- no_alloc            # #[no_alloc] 调用图
 | 检查 | 判据 | 当前 |
 |---|---|---|
 | file / thread / time / process+env | `fs::*` 读写；`spawn`+`join`（与 23 章一致）；`Instant`/`sleep`；`args`/`env::var`/`exit`；可展示的 `io::Error`（无堆） | ⬜ |
-| string/text；安装 | `String` 增长 + `chars`/`get` 边界安全；`lanc doctor` D3 + `std` 路径有效 | 🟡 `String` 内建、文本 API ⬜；D3 现为 skip（14 章 §3.9.9） |
+| string/text；安装 | `String` 增长 + `chars`/`get` 边界安全；`lanc doctor` D3 + `std` 路径有效 | 🟡 `String` 内建、文本 API ⬜；D3 现为 skip（14 章 §3.9.8） |
 
 ---
 
@@ -556,7 +556,7 @@ cargo test -p lanc --test checks -- no_alloc            # #[no_alloc] 调用图
 
 | 需要补的层 | 内容 | 归属 |
 |---|---|---|
-| C ABI/FFI、回调、符号导出/导入 | Man 调 C 库/被 C 调；运行时 C API；C++/COM/JNI 用 C shim/适配 | GAP-10 + 1.x 强化（G8 扩展） |
+| C ABI/FFI、回调、符号导出/导入 | Man 调 C 库/被 C 调；运行时 C API；C++/COM 用 C shim/适配（JNI 随 Android `.so` 取消，D100） | GAP-10 + 1.x 强化（G8 扩展） |
 | 动态加载/原生链接 | 运行时加载、版本化库、符号解析；不建全局 DLL 搜索/PATH | GAP-10 + 1.x host API |
 | 线程/TLS/原子/同步 | 运行时线程/GC/JIT 线程；TLS；事件循环 | GL-04c + 23 章 + 1.x 扩展 |
 | JIT/可执行内存 | W^X/能力化；按 provider 授权/审计；只在运行时沙箱；**不进内核** | 1.x Host API（安全审计） |
@@ -595,7 +595,7 @@ cargo test -p lanc --test checks -- no_alloc            # #[no_alloc] 调用图
 | **02** 执行模型 | §4.3 内存区域（栈/静态/堆/Region/MMIO）、§7 四产品边界（本章不写 UI/驱动） |
 | **12** 代码生成/ABI/目标 | §12.3.4 C ABI、§12.4.3 符号表、§12.3.6 `TargetSpec`、§12.4.4 Tier 矩阵；`PlatformSpec` 是 `TargetSpec` 的能力投影 |
 | **13** 运行时/core/std | §13.3.1 分层、§13.3.2 默认 no_std、§13.3.3 无 libc 边界、§13.3.5 分配、§13.3.6 panic、§13.6.2 目标布局 |
-| **14** 工具链/安装 | §3.8.4 `MAN_STD`/`env --json`、§3.9.5 full 包、§3.9.6 target 包、§3.9.9 doctor D3；§4.3 环境变量表 |
+| **14** 工具链/安装 | §3.8.4 `MAN_STD`/`env --json`、§3.9.5 full 包、§3.9.6 target 包、§3.9.8 doctor D3；§4.3 环境变量表 |
 | **17** 路线图/Gate | L8（std 集合/字符串）、L9.5（GL-04a..f）、**GL-08 平台契约 + GL-09 地基硬化（24 章）**、Gate-L 与 1.0 门（§3.6.2）；D72 串行 |
 | **22** GAP 台账 | **GAP-20/GAP-23（本章即规范正文）** + GAP-06/10/11/17（本章要求）+ GAP-01/02/18（已关闭）/GAP-03/07/12/16（相邻）；§1 承诺-前置表 |
 | **23** 并发/内存模型/ISR 契约 | 线程 API 语义（数据竞争/happens-before/ISR 借用/`Send`/`Sync`）；本章只给 `has_threads` 与 API 形状 |

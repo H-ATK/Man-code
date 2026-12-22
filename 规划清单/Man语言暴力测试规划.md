@@ -54,7 +54,7 @@
 
 - L8/L9：`String`/`Vec`/`Result`/`?`/泛型/trait/方法/切片/dyn/闭包。
 - L5b 剩余：`static mut`/`#[interrupt]`/IDT/除零硬件捕获（测试当天若未完成）。
-- Android `.so`/JNI；macOS；自举 L11（可选）。
+- macOS；自举 L11（可选）。
 - Pure 系统、编辑器 GUI、GPU/AI/T 轨道。
 - `#[link_section]`/完整 C ABI 导出（未实现就跳过）。
 
@@ -352,7 +352,7 @@ Suggested regression: ...
 - `String`/`Vec`/`Result`/`?`/泛型/trait/方法/切片/dyn/闭包（L8/L9）。
 - `str` 布局、`print`/`format` B–E。
 - L5b-4 除零捕获（若测试当天未完成）；`static mut`/`#[interrupt]`/IDT/`lidt` 已通。
-- Android `.so`/JNI；macOS；自举 L11（可选）。
+- macOS；自举 L11（可选）。
 - Pure 系统、编辑器 GUI、GPU/AI/T。
 - 完整 C ABI 导出、`#[link_section]`、shared library（若未实现）。
 - **属性契约**：未实现属性现在应报 `E-ATTR-UNSUPPORTED`（`df19dae`）；测试要确认不再静默接受，已实现属性要验效果。

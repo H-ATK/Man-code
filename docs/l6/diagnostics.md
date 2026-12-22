@@ -3,7 +3,7 @@
 > **单一源**：与 `crates/l-frontend/src/diag.rs` 的 `codes` 双向一致，
 > 由 `crates/l-frontend/tests/contract.rs` 强制。
 >
-> 这些码**只由 `lanc doctor` 产生**（14 章 §3.9.9），不走源码编译路径——
+> 这些码**只由 `lanc doctor` 产生**（14 章 §3.9.8），不走源码编译路径——
 > 所以它们没有 span/行列，只有 `id`（D1…D15）、`code`、`message`、`advice`。
 
 | 码 | 级别 | 含义 | 怎么办 |
@@ -20,7 +20,7 @@
 | E-DOCTOR-PKG | error | 当前目录的 `mans.toml` / `mans.lock` 不一致 | 跑 `lanc pkg lock` 重新生成并提交 |
 | E-DOCTOR-MANIFEST | error | 便携包的 `manifest.json` 与内容不一致（sha256 不符/文件缺失） | 重装便携包，或重跑 `dist/package.ps1` |
 
-**输出契约**（14 章 §3.9.9）：
+**输出契约**（14 章 §3.9.8）：
 
 - 每项一行 `[ok]` / `[warn]` / `[FAIL]` / `[skip]` + 可行动建议；
 - 末尾 `N errors, M warnings`；**只有 `[FAIL]` 影响退出码**（1）；

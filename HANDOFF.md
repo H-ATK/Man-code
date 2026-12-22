@@ -1,5 +1,7 @@
 # Man 语言开发 · 交接文档（新窗口第一读）
 
+> **📣 Lead 留言（2026-12-22，给主线 AI / 修复 AI）**：**D100 已定：Android native `.so`/JNI/NDK target 彻底取消**，已从设计/规划/清单/当前验收/CI/TODO 移除（19 §4.23；01/02/03/14/18/24；暴测/待修/验收）。**不得再恢复/排期/测试/写回 Android `.so`/JNI**；发现残留请删除并在下轮汇报/交接中确认已读。历史实测/修复记录中的 Android 可选条目仅作历史证据，不再作为计划/承诺。主线仍按用户要求暂停在 B3-R20，等用户指示恢复 R21；修复 AI 支线照旧，不碰 Android `.so`/JNI。详见 `设计文档/19 §4.23 D100`。
+
 > **Lead 复核已解（2026-12-20，R21）**：R20 真实负载原报「中位 C/Man 0.88」为上中位（6 项取第 4 个 0.884；R20 原数据真中位 0.786）；R21 已把 `scripts/real-bench.ps1` 改为**真中位**（偶数取两中值平均）、重生成报告（R21 重测 **0.75**；加原始样本/版本/git head）、`real_bench.rs` 数值校验真中位/逐行 checksum_match；R20 证据/§21/HANDOFF/交接/manifest/P-77/台账已更正并注明评审更正；待修条目已删除（修复即删）。独立评审 `docs/l9.5/independent-review-2026-12-20.md`、R21 证据 `docs/l9.5/gap-25-r21-independent-review-nightly-2026-12-20.md`。
 
 > **D91（2026-12-20 用户批准：质量不降提速）**：**P0/安全/ABI/借用/codegen 轮仍全量门+完整 conformance**；非 P0 轮 precheck+定向、每 2 轮/里程碑全量；**主线开始 precheck/全量门前标记“门中”，修复 AI 只读/待命：不跑 Cargo、不提交、不改共享文件**；门结束再恢复；一轮只跑一次稳定树门；CI/release 异步不逐轮等；证据精简；详见 `设计文档/19 §4.14`。**不降质量：不删覆盖、不跳 Gate、不把预期写通过。**
@@ -17,6 +19,8 @@
 > **D97（2026-12-22 用户批准：五模式/目标能力/库使用矩阵 + 负例测试）**：模式隔离不靠自觉/目录；项目 mode 锁定 + 库 `kind`/`supported_modes`/`requires` + 目标 profile（`platform`/`modes`/能力）+ 编译器/包管理器/链接器/编辑器/CI 多层强制；嵌入不得误用应用/系统 UI/Pure App SDK/host std/宿主 OS API；目标能力不足/未知/8-16/模式不匹配 fail-closed；负例 D97-N01..N24；**不是新 Gate/Gate-L must、不新增第六模式/语法**；实现按 GL-08/GAP-16/GAP-20/GAP-22 + 编辑器五模式；当前未实现、不宣称已保证；详见 19 §4.20、24 §5.6、26.10/26.7.3、compat README。
 
 > **D98/D99（2026-12-22 用户批准：单文件库包 `.manpkg` + 全量验证/模式强制）**：UI/驱动/库发布 = **单文件 `.manpkg`**（源码/IR + 可选目标静态对象 + manifest/签名/SBOM；**不是文件夹、不是通用 `.so`**；静态链接进应用/编辑器/ISO/固件；源码仓不提交构建产物；发 Releases/registry）；**安装/编译/链接强制**：签名/哈希/整包内容（所有模块/依赖，不只样例/被调用函数）/预编译符号/ABI/target/模式/禁用 API/宿主 libc/CRT/动态库，编辑器只是前端，包管理器/编译器/链接器/CI 同规则；**“跑一遍库”只作补充、不是主验证**（无独立入口/硬件/OS/安全副作用）；**不是 Gate-L/Gate-E must、不新开 Gate、不改语言语法**；当前无 `.manpkg`/验证器/registry；详见 19 §4.21/§4.22、14 §3.7.6/§3.7.7、24 §5.7、编辑器 26.11、驱动/UI 规划。
+
+> **D100（2026-12-22 用户决定：Android native `.so`/JNI/NDK target 彻底取消）**：从设计/规划/清单/当前验收/CI/TODO 移除；不进 1.0/Gate-L/GL-11/1.x；不新开 Gate/语法；不排期/不测试；未来恢复需新决定；历史记录仅历史；详见 19 §4.23；C ABI/WASM/RZ/VM 不变，D98 `.manpkg` 不是 `.so`。
 
 > 更新：**2026-12-22 09:4x**（双 AI；同仓库同路径、不拆 worktree；**主线新一批 B3 40 轮：B3-R20 完成；用户要求本轮结束后先暂停、不自动开 B3-R21（B3 进度 20/40）**；恢复时由用户指示继续 R21）——**GAP-03 P0 修复：按值 `self` 方法在 owned 值上的 move 语义**（`crates/l-mir/src/lower.rs` 方法调用 Static 分支：owned 按值 `self` 接收者调用时按地点路径 `mark_operand_moved`——旧只 `Copy` 地点未标 moved → 调用方作用域末又 drop、callee owned `self` 参数也 drop → `E-DOUBLE-DROP`；move_check 早已把 owned 接收者当按值实参、borrow 早已按「移动即写」查冲突，缺的只是 lowering 的 `moved` 集；callee `self` 仍函数末 `drop(_0)` 一次；`needs_drop` 门槛（Copy 结构体不标）；引用接收者 `r.byval()` 仍 `E-MOVE-OUT-OF-REF` 不标）；`s.take()`/`drop(self)`/`h.inner.take()` 后 `h.k` 可读/`into_s(self)->String`/条件移动 `if c { r = s.take() }`/数组元素 `a[0].take()`/Copy 结构体 `c.get()`×2 全过（`--check` 0 + `--run` 真跑 0）；负例保持：二次调用/`drop` 后 → `E-USE-AFTER-MOVE`、借用冲突 → `E-BORROW-CONFLICT`、`(&s).take()` → `E-MOVE-OUT-OF-REF`、未初始化 → `E-UNINIT-USE`；`method_receiver.rs` 2→4（`by_value_self_moves_owned_receiver`、`by_value_self_move_rules`）；测试 1741→**1743**；H3 仍过；precheck + 全量门 + 完整 conformance；当前 HEAD `140506b9`；诊断码 102；Gate-L 未过、无发布；P0 GAP-03/07/25 仍 🟡；GL-11c/GAP-30、GAP-28/GL-11a、GAP-19/GL-04f 仍 🟡）。
 > 本文件只写**当前**；历史实测见 `设计文档/21-实测记录（第5轮）.md` 与 Git 历史。

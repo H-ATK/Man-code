@@ -1,5 +1,7 @@
 # Man 语言开发 · 每轮交接清单（规划清单；2026-12-19 已迁入项目仓）
 
+> **📣 Lead 留言（2026-12-22，给主线 AI / 修复 AI）**：**D100 已定：Android native `.so`/JNI/NDK target 彻底取消**，已从设计/规划/清单/当前验收/CI/TODO 移除（19 §4.23；01/02/03/14/18/24；暴测/待修/验收）。**不得再恢复/排期/测试/写回 Android `.so`/JNI**；发现残留请删除并在下轮汇报/交接中确认已读。历史实测/修复记录中的 Android 可选条目仅作历史证据，不再作为计划/承诺。主线仍按用户要求暂停在 B3-R20，等用户指示恢复 R21；修复 AI 支线照旧，不碰 Android `.so`/JNI。详见 `设计文档/19 §4.23 D100`。
+
 > **📣 Lead 留言（2026-12-22，给主线 AI / 修复 AI）**：D93（主线优先 + 1.0 兼容最大化 + 兼容隔离/源码分开放）已落盘 `设计文档/19 §4.16`、`AGENTS.md`、`compat/README.md`，并同步全部 10 仓。**请开工先看 19 §4.16 + `compat/README.md` + AGENTS 顶部 D93**：主线继续当前 Gate-L 核心，不因 ESP/其他兼容插队或挤占 P0；修复 AI 支线同样不得把兼容代码混入核心；后续所有兼容源码统一 `compat/<item>/`（一个兼容项一个目录、隔离/可选/非 TCB/可卸载、支持矩阵+真机证据），1.0 兼容批次排在主线核心完成后、BOMB-01 前，不推给 1.x。**收到请在下一轮汇报/交接中确认已读**；主线仍按用户要求暂停在 B3-R20，等用户指示恢复 R21。
 
 > **📢 2026-12-19 设计文档/规划清单已迁入项目仓（所有 AI 必读）**：本清单新路径=`Man语言开发\规划清单\Man语言-待修清单.md`（旧 Desktop 根路径失效）；语言设计文档=`Man语言开发\设计文档\`；三环/暴力/交接同目录；编辑器/Pure 设计文档在各自 `设计文档\`；UI/驱动规划在各自仓 `docs\`；`workspace/design|gates|planning` 镜像已删除。双 AI 规则/锁不变（`Man本地文件\ai-write.lock`）；继续按本清单顶部“双 AI 简化规则”使用。
@@ -235,7 +237,7 @@ H0 确定性 smoke（`check.cmd` 必跑）、H1 结构化语法 fuzz（check 串
 - [ ] **DAP 长期剩余（主体已实现：断点/单步/pause/栈帧/局部变量/输出转发/stepIn-pause 竞态/stepOut 返回地址用户断点守护，`dap` 107 测试；**以下均属 GAP-24/GL-11 主线范围**，修复 AI 不再单列）**：DWARF CFI / 内联帧（当前仅 PE `.pdata` 展开、单线程）；跨平台/裸机 DAP；行表回跳（273；LLVM 同值常量物化调试行，GAP-24 质量）；`next`/`stepOut` 对 `jmp`/优化尾调不识别（当前 `-g -O2` 内联不可达）；词法块结束隐藏启发式边界。
 - [ ] **DAP 测试偶发超时 flake（修复 AI 范围；测试稳健性）**：`dap_exception_step_in_then_continue_ends_process`（`recv_timeout(20s)`，`dap.rs:175`）与 `dap_pause_during_step_in_into_long_call_then_continue`（`dap.rs:15980`）在机器高负载时偶发超时（R26 precheck 尝试 2、R27 门尝试 1、R29 门尝试 1 各 1 次；低负载 `dap` 107/107 通过；三轮均未改 DAP）。建议提高该等待超时/对慢启动预热或重试；不阻塞主线。；**B3-R5 precheck 尝试 2（2026-12-22 00:45:24–00:49:56）又现 1 次（第 4 次；该次 precheck 仅此 1 失败，重试尝试 3 通过；主线改动无关）**
 - [ ] **临时目录卫生（巡检项；403/406/423/425 清扫已补齐）**：强杀/退出残留已有启动清扫——`lanc lsp` 清 `man_lsp-<pid>`（311）、`lanc dap` 清 `lanc-dap-<pid>`/`man-dap-*-<pid>`（403）、`lanc doctor` 清 `lanc-doctor-smoke-<pid>`（403）、编译清「死 PID 且最新文件 >15min」`lanc-<pid>`（406；最近 15 分钟保留）、`lanc test` 清死 `man-test-<pid>`（406）、boot-image 清死 `lanc-boot-image-<pid>`（406）；只删已死 PID/非自己；**第 425 轮起任一真实子命令启动都会跨命令统一清所有已知模式**（`lanc-<pid>` 仍 >15min；含 `lanc-dap-<pid>.{stdout,stderr}.log`）。**仍开放**：非 Windows/Linux 平台 `pid_alive` 保守不删；`--emit-asm` 无 `-o` 产物 >15min 后可能被清（既有语义）。轮末查残留（`%TEMP%`/孤儿进程），有则清。
-- [ ] **§18.8 安装验收（仍开放项；外部环境/主线）**：干净 Windows VM 双击/UAC/升级；Fedora/RHEL 实机 `rpm`/`dnf`；arm64/Android/网络隔离/target 包 §18.4b/干净 Linux full 独立 VM。已 PASS/PARTIAL 见 `docs/l7/acceptance-18.8.md` §1。
+- [ ] **§18.8 安装验收（仍开放项；外部环境/主线）**：干净 Windows VM 双击/UAC/升级；Fedora/RHEL 实机 `rpm`/`dnf`；arm64/网络隔离/target 包 §18.4b/干净 Linux full 独立 VM。已 PASS/PARTIAL 见 `docs/l7/acceptance-18.8.md` §1。
 - [ ] **UEFI 服务表/驱动（D90：1.0 必做，不后置；主线）**：只证明固件加载 + 一条 out；UEFI 服务调用未做。
 - [ ] **性能门（GAP-13 / GL-11d，主线）**：R20/R21 已落真实负载 6 项（`bench/real/`）+ 真中位 0.75 + 原始样本/来源 + 独立评审 + `scripts/real-bench.ps1`；仍缺：更大真实应用/多机/统计显著性/RSS、release 编译器基准、自动证据计数；`shifts` 仍 <0.95（OQ-17-01 waiver，不是修复）。
 - [ ] **签名**：按 D48 **1.0 不做**（sha256/SBOM 不是签名；发布说明写明未签名；LICENSE=MITNC-1.0（MIT+NO CLAUDE，source-available；2026-12-21 D92）已加，非 OSI 开源）。

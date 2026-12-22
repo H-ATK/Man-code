@@ -1,5 +1,7 @@
 # §18.8 安装验收：逐条可执行化（L7p）
 
+> **D100（2026-12-22 用户决定）**：Android native `.so`/JNI/NDK target 彻底取消；原 #9 及 Android 相关 open/SKIP 项已移除；历史修复记录如仍提 Android 仅作历史证据，不再作为设计/计划/承诺。详见语言 19 §4.23。
+
 > 来源：`14-工具链与发布安装.md` §7.2（原文档 §18.8 的 **15 条**；release 文档写
 > 16 条是误计——多出来的一条是 CI 矩阵，单列在最后）。
 >
@@ -101,7 +103,7 @@ powershell -File dist\package.ps1
 
 **Linux full `.rpm`（290）**：`make-rpm.py` 生成 spec + `rpmbuild -bb`：`/usr/lib/man-lang/…` 同一布局 + `/usr/bin/lanc` 启动器；`Requires: glibc`、`AutoReqProv: no`、`__os_install_post %{nil}`；linux job 实跑（`ubuntu-latest`）：`rpm -qp --qf`、`rpm -qp --requires`（`glibc`）、`rpm -qpl`（28 条；`/usr/bin/lanc`、bundled clang、无 `.git`）、`rpm2cpio | cpio` 解包 → 干净 env `--version` LLVM 23.1.7+commit / `doctor` 0/0 / hello → `rpm --root` `--initdb`/`-i --nodeps --noscripts`/`-q`/`-e`（装/查/卸，`/usr/bin/lanc` 与 `/usr/lib/man-lang` 无残留）→ **`RPM SANITY OK`**；run `50474888945` 双绿；`man-lang-0.1.0-1.x86_64.rpm` **129,137,226 B**（~123MB），`SHA256SUMS` 5 行含 rpm、`SHA256SUMS-linux` 3 行（rpm+tar+deb）。**发布竞态修复（290b/290c）**：首跑 `50473767542` 与 R24 收口 release `50473886658` 重叠（同一 push 含 crates+docs），Windows job 在 Linux 上传新 deb/rpm 前重建 `SHA256SUMS` → 旧 deb 行、缺 rpm；改 `windows-full: needs: linux-full` + workflow `concurrency`（`release-dev-latest`, `cancel-in-progress: false`）→ 验证 run 双绿、sums 逐行与资产 digest 一致。首跑日志另见 `rpmbuild` ~3m22s、`rpm size: 129120134`（该次构建；最终资产以 `75597f4` 为准）。
 
-**仍未做（§18.8 剩余）**：干净 Windows VM 双击/免 UAC/升级未验；**rpm 在 Fedora/RHEL 实机 `dnf`/`rpm -i` 安装未验**（已在 ubuntu runner 以 `rpm --root --nodeps --noscripts` 验装/查/卸 + 解包运行）；Windows arm64；Android（可选）；网络隔离；target 包 §18.4b；干净 Linux full 端到端（tar 安装脚本 QEMU+Alpine 已 PASS；deb 已 ubuntu-latest runner 实跑；独立 Linux VM/裸机仍未验）。
+**仍未做（§18.8 剩余）**：干净 Windows VM 双击/免 UAC/升级未验；**rpm 在 Fedora/RHEL 实机 `dnf`/`rpm -i` 安装未验**（已在 ubuntu runner 以 `rpm --root --nodeps --noscripts` 验装/查/卸 + 解包运行）；Windows arm64；网络隔离；target 包 §18.4b；干净 Linux full 端到端（tar 安装脚本 QEMU+Alpine 已 PASS；deb 已 ubuntu-latest runner 实跑；独立 Linux VM/裸机仍未验）。
 
 ## 0.4 2026-12-19 五次复核（312 轮）：R36 收口/dev-latest/CI 核对（**未重跑打包/安装器**）
 
@@ -147,7 +149,7 @@ powershell -File dist\package.ps1
 - 309：子命令 `--help`/`-h` 统一——`lanc new --help` 不再创建 `--help/` 目录；`lsp`/`dap --help` 不再起服务；`--help` 的 doctor 项数改 **D1–D16**（实际含 D16 便携包校验）。
 - 上述均不影响安装器/包内容/安装往返；安装验收证据仍以 270–290 轮为准。
 
-**仍开放（与 §3 一致，未变）**：干净 Windows VM 端到端（双击/免 UAC/升级/卸载）；**rpm 的 Fedora/RHEL 实机**（已打 full rpm + runner `rpm --root` 验证）；Windows arm64；Android（可选）；网络隔离；target 包 §18.4b；干净 Linux full 独立 VM。**1.0 冻结前须全部变绿或逐条 waiver**；当前剩余均为平台/宿主/安装器形态类。
+**仍开放（与 §3 一致，未变）**：干净 Windows VM 端到端（双击/免 UAC/升级/卸载）；**rpm 的 Fedora/RHEL 实机**（已打 full rpm + runner `rpm --root` 验证）；Windows arm64；网络隔离；target 包 §18.4b；干净 Linux full 独立 VM。**1.0 冻结前须全部变绿或逐条 waiver**；当前剩余均为平台/宿主/安装器形态类。
 
 ## 1. 15 条逐条表
 
@@ -161,7 +163,6 @@ powershell -File dist\package.ps1
 | 6 | Fedora/RHEL `rpm -i` | `rpm -i man-*.rpm`；`lanc doctor` | 0 errors | **PARTIAL（290；不再 SKIP）**：**full rpm 已打并进发布**（`man-lang-0.1.0-1.x86_64.rpm` 129,137,226 B；`Requires: glibc`；`rpm -qpl` 28 条含 `/usr/bin/lanc`+bundled clang、无 `.git`）；`ubuntu-latest` 实跑 `rpm2cpio|cpio` 解包 → 干净 env `--version`（LLVM 23.1.7+commit）/`doctor` 0/0/hello；`rpm --root` `--initdb`/`-i --nodeps --noscripts`/`-q`/`-e` 装/查/卸通过（`RPM SANITY OK`）；**边界：构建与安装验证在 Ubuntu（非 Fedora/RHEL 宿主）；`--root` 用 `--nodeps --noscripts`（无真实依赖解析/脚本/SELinux）；Fedora 实机 `dnf`/`rpm -i` 仍未验** |
 | 7 | Linux aarch64 | aarch64 Linux runner | 全绿 | **PASS（runner 已接入，build+CLI；边界见右）**：CI `ubuntu-24.04-arm` job 实跑 green（run `50448348753`/`50448592567`：Rust 1.100.1/LLVM+LLD/Format/Build lanc/`new`/`--check`/`--emit-ir`/`fmt --check`）；`lanc build`/产物运行在 arm64 宿主=§18.4b 未交付（跳过）；Linux 全量测试按 OQ-U-01 不适用（Windows oracle） |
 | 8 | `tar.zst` + `install.sh --prefix` 无 root | `tar -tf`；`sh install.sh --prefix $HOME/.local`；卸载 | 非 root 可装；卸载干净 | **PASS（QEMU+Alpine，分两段实测）**：`dist/package.sh` 产 `tar.zst` + `SHA256SUMS` + manifest（28 断言，含解包/可执行/`--version`/`--check`）→ 解包目录 `sh install.sh --prefix /tmp/inst` → 安装后 `bin/lanc --version` → `--uninstall` 清净（`docs/l7/linux-package-sh-smoke-2026-12-15.md`）；D61 安装/卸载 31 断言（`scripts/linux-install-smoke.ps1`） |
-| 9 | Android `.so`（可选） | `file` / `readelf -h` / `nm -D` | 是 ELF .so、符号可见 | SKIP：L7d 未做 Android 目标，不能假装 |
 | 10 | `lanc target add` + `lanc build --target` | 见 §0 | target 列表出现；产物机器类型正确（`.elf`） | **PASS（本机）**：aarch64 ELF `EM_AARCH64` |
 | 11 | 离线安装可用 | 断网；`lanc target add --file <目录|.tar>`；重跑 | 成功；`doctor --target` 绿 | SKIP：本机无网络隔离环境；`--file` 单测已覆盖 |
 | 12 | 不依赖系统 LLVM（全量）；slim 缺 LLVM 报错 | 全量包在无 LLVM 的 PATH 跑 `doctor`；slim 包同跑 | 全量绿；slim 给出可行动错误码 | **PASS（285 复核；边界：installer/deb 仍 slim）**：full 包由 `release.yml` 构建，CI 每轮在**干净 PATH**（System32/Windows、无 MAN_LLVM/MAN_HOME）sanity：manifest `crt=bundled`/`llvm_bundled`、`doctor` 0 errors/0 warnings（D4/D5/D6 → 包内 LLVM）、hello 构建+运行 exit 0（§0.3，run `50455598540`/`50456358839`/`50456898785`）；本机快照新 full 同环境实测通过；slim portable 同环境 `E-DOCTOR-LLVM`/`E-DOCTOR-LLD`/`E-DOCTOR-CLANG` 3 errors + 建议（`--check` 仍 0；`build` 报“跑不了 clang”）；**边界**：Inno/deb 仍是 slim（#1/#16/D53 缺口），非 full 包 |
@@ -315,7 +316,7 @@ powershell -File dist\package.ps1
   - #2：full/干净 PATH 已由 release 持续验证；**安装器装完的环境/干净 VM 双击/免 UAC** 未验；安装器已 full（Inno 286 / deb 287）；
   - #1/#3/#16：Inno 静默装/卸 ALL PASS（`inno-smoke -Full`）；**干净 VM 双击/免 UAC/升级**未验；安装器已 full（Inno 286）；
   - #15：full/deb/Inno 实测达标（full 153.1MB、deb 172.5MB、Inno 89.5MB）；**target 包未产**（§18.4b）。
-- **SKIP**：#4（Windows arm64 无宿主）、#9（Android 目标未做）、#11（无网络隔离环境）。**#6 已从 SKIP 升为 PARTIAL**（rpm 已打并在 runner 验证装/查/卸 + 解包运行；Fedora/RHEL 实机未验）。
+- **SKIP**：#4（Windows arm64 无宿主）、#11（无网络隔离环境）。**#6 已从 SKIP 升为 PARTIAL**（rpm 已打并在 runner 验证装/查/卸 + 解包运行；Fedora/RHEL 实机未验）。
 - **发布/打包缺口（280 发现 → 284–287 收口）**：① Windows full 未进 `release.yml` → **已修**（`windows-full` job，双绿）；② 记“无 `dist/package-full.ps1`” → **更正**（`dist/package.ps1 -Full` 已有，284 补 `-Commit`/PATH/合并）；③ **Inno（286）+ deb（287）全修**：Inno full 89,545,854 B、**deb full 172,532,446 B** 均进 release 并在 runner 实跑通过；`portable.zip`（slim）明确为开发者便携包、不再作默认；`make-deb.py` 默认 slim 仅本地开发；④ full `--version` commit unknown → **已修**（构建注入 `MAN_COMMIT`；两 full/deb 均校验）；⑤ `SHA256SUMS` 未覆盖 full/deb/Inno → **已修**（Windows 4 行 + Linux 2 行，与资产 digest 一致；`publish-artifacts.ps1 -UpdateSums` 维持）。 **290 追加**：rpm 进入发布（§18.8 #6）；修复两次 release 重叠 + Windows 先于 Linux 重建 `SHA256SUMS` 的竞态（`windows-full: needs: linux-full`；workflow `concurrency` 串行化；首跑 `50473767542` 与 R24 收口 `50473886658` 重叠，验证 run `50474888945` 双绿且 sums 5 行/3 行逐行一致）。
-- **仍开放（平台/宿主类）**：干净 Windows VM 端到端；**rpm 的 Fedora/RHEL 实机安装**（已打 rpm + runner `rpm --root` 验证；真实 Fedora 未验）；Windows arm64；Android（可选）；网络隔离；target 包 §18.4b；干净 Linux full 端到端（tar 安装脚本 QEMU+Alpine 已 PASS；deb/rpm 已 ubuntu-latest runner 实测；独立 Linux VM/裸机仍未验）。
+- **仍开放（平台/宿主类）**：干净 Windows VM 端到端；**rpm 的 Fedora/RHEL 实机安装**（已打 rpm + runner `rpm --root` 验证；真实 Fedora 未验）；Windows arm64；网络隔离；target 包 §18.4b；干净 Linux full 端到端（tar 安装脚本 QEMU+Alpine 已 PASS；deb/rpm 已 ubuntu-latest runner 实测；独立 Linux VM/裸机仍未验）。
 - 1.0 冻结前要把上表 **全部变绿**，或逐条写 waiver（写进发布说明）；当前剩余均为平台/宿主/安装器形态类。以上缺口已同步 `Man语言开发\规划清单\Man语言-待修清单.md`（§3.2 §18.8 条 + 交主线发现）。

@@ -293,7 +293,6 @@
 | `E-ASM-OPERAND-UNSUPPORTED` | 12（P0-12） | `inout/lateout/clobber` 未实现必须报错，不许静默 | 已由 `E-UNSUPPORTED` 覆盖（P0-12 已实现）；专用码未加 |
 | `E-ABI-*` / `E-TARGET-*` / `E-LINK-*` | 12/13（一个都不存在） | ABI/目标/链接契约失败 | 目标形态；当前链接受限于 `E-UNSUPPORTED`（见 22 章 GAP-16） |
 | `E-BORROW-ESCAPE` | 10/11（P1-03） | 返回引用（v1 保守拒绝） | ✅ 已发射（第 133 轮，22 章 GAP-01 关闭） |
-| `E-JNI-*` | 14（L7c 可选） | JNI 导出校验 | L7c 规划 |
 | `E-MOD-*` / `E-CFG-*` | 03/05/07 | 模块/条件编译专码（当前并入通用码） | 待评审 |
 
 ### 4.4 文档提到但代码不存在的诊断（需加码或改文档）
@@ -339,13 +338,12 @@
 | AT-25 | `#[driver]`（SDK） | ⬜（有效未实现 8 项） |
 | AT-26 | `#[task]`（SDK） | ⬜（有效未实现 8 项） |
 | AT-27 | `#[fault_handler]`（SDK） | ⬜（有效未实现 8 项） |
-| AT-28 | `#[jni(export="...")]`（L7c） | ⬜ L7c 可选；不属于已登记 26 项 |
 | AT-30 | `#[test]`（规划） | ⛔ v1 不做 |
 | AT-31 | `#![no_std]`（规划） | ⬜/⚠️ |
 | AT-32 | `#[blocking]`（第 151 轮） | ✅ 函数级；ISR 调用图不得调到（`E-ISR-BLOCKING`，23 章 ISR-4）；只影响静态检查、不改代码生成 |
 
 **属性契约（硬规则）**：`KNOWN_ATTRS` **25** 项 + `UNSUPPORTED_ATTRS` **字面量 11 项（有效未实现 8 项）**；未知 → `E-ATTR-UNKNOWN`；认得出未实现 → `E-ATTR-UNSUPPORTED`。任何"接受但无效果"都是 P0。
-**计数口径**：AT-01..AT-28 + AT-30..AT-32 覆盖 `KNOWN_ATTRS` 26 个名字（`repr` 占 3 行）；AT-28/AT-30/AT-31 为规划/不做项，不与已登记 26 项混数（AT-32 `#[blocking]` 已登记）；**AT-29 已删除**（与 AT-18 `#[used]` 重复）。
+**计数口径**：AT-01..AT-27 + AT-30..AT-32 覆盖 `KNOWN_ATTRS` 26 个名字（`repr` 占 3 行）；AT-30/AT-31 为规划/不做项，不与已登记 26 项混数（AT-32 `#[blocking]` 已登记）；**AT-28 已随 Android `.so`/JNI 取消（D100）删除；AT-29 已删除**（与 AT-18 `#[used]` 重复）。
 
 ## 6. 关键字总表索引（1.0 = 27；L9 目标 29，语义见 03 章）
 
