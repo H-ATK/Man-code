@@ -38,6 +38,26 @@
       "boot_seconds": 6
     },
     {
+      "id": "timer_irq",
+      "file": "timer_irq.man",
+      "title": "PIT(1000Hz)/8259 PIC async IRQ0 + irqsave critical section + nested irq_save",
+      "mode": "freestanding",
+      "expect": "BLSACNRD",
+      "match": "prefix",
+      "require_alive": true,
+      "boot_seconds": 6
+    },
+    {
+      "id": "nested_irq",
+      "file": "nested_irq.man",
+      "title": "nested interrupts: int 0x80 ISR -> int 0x81 ISR (f64/local preservation)",
+      "mode": "freestanding",
+      "expect": "BLIOD",
+      "match": "prefix",
+      "require_alive": true,
+      "boot_seconds": 6
+    },
+    {
       "id": "user_uart",
       "file": "user_uart.man",
       "title": "ring3 user-mode UART driver + port capability + crash/restart",

@@ -1,0 +1,199 @@
+// docs/manual/examples/qemu/timer_irq.man -- GL-05 异步中断示例：PIT(1000Hz)/8259 PIC + IRQ0 + irqsave 临界区 + 嵌套 irq_save
+// 来源：crates/lanc/tests/isr_async.rs 的 TIMER_KERNEL（同一逻辑；夹具/测试为准）
+// 验证：scripts\manual-qemu-verify.ps1（现有 lanc --freestanding + QEMU x86_64；只读临时镜像）
+// 预期串口（timer 规则）：前缀 BLSACNRD（S=装好门；A=异步计数增长 0→>0；C=cli 期间计数不变；N=嵌套 irqsave 保持关中断；R=恢复后计数恢复；D=收尾）；QEMU 存活。
+// 边界：QEMU 目标机验证；单核 PIT/PIC 定时器中断；不是 SMP/弱序 litmus，也不是真机/干净 VM/Linux；irq_save/restore 是测试内核 asm 模式，不是语言内置原语。
+#[repr(align(16))]
+static mut IDT: [u8; 4096] = [0u8; 4096]
+
+#[repr(align(16))]
+static mut IDTR: [u8; 16] = [0u8; 16]
+
+// ISR 与主上下文只经原子共享（ISR-7）。
+static mut TICKS: AtomicU64 = 0
+
+fn putc(ch: u8) {
+    let port: u16 = 0x3F8
+    unsafe { asm!("outb $0, $1", in(reg) ch, in("dx") port) }
+}
+
+fn outb(port: u16, val: u8) {
+    unsafe { asm!("outb $0, $1", in(reg) val, in("dx") port) }
+}
+
+fn gate_u16(vector: usize, off: usize, v: u16) {
+    unsafe { *((IDT as usize + vector * 16 + off) as *mut u16) = v }
+}
+
+fn gate_u32(vector: usize, off: usize, v: u32) {
+    unsafe { *((IDT as usize + vector * 16 + off) as *mut u32) = v }
+}
+
+fn gate_u8(vector: usize, off: usize, v: u8) {
+    unsafe { *((IDT as usize + vector * 16 + off) as *mut u8) = v }
+}
+
+fn set_gate(vector: usize, handler: usize) {
+    gate_u16(vector, 0, (handler & 0xFFFF) as u16)
+    gate_u16(vector, 2, 0x18)
+    gate_u8(vector, 4, 0)
+    gate_u8(vector, 5, 0x8E)
+    gate_u16(vector, 6, ((handler >> 16) & 0xFFFF) as u16)
+    gate_u32(vector, 8, (handler >> 32) as u32)
+    gate_u32(vector, 12, 0)
+}
+
+fn isr_addr() usize {
+    let mut p: usize = 0
+    unsafe { asm!("leaq timer_isr(%rip), $0", out(reg) p) }
+    return p
+}
+
+fn idtr_byte(off: usize, v: u8) {
+    unsafe { *((IDTR as usize + off) as *mut u8) = v }
+}
+
+fn lidt() {
+    unsafe { asm!("lidt ($0)", in(reg) IDTR as usize) }
+}
+
+// 8259 PIC：标准重映射到 0x20..0x2F，只放开 IRQ0（定时器）。
+fn pic_init() {
+    outb(0x20u16, 0x11u8)
+    outb(0xA0u16, 0x11u8)
+    outb(0x21u16, 0x20u8)
+    outb(0xA1u16, 0x28u8)
+    outb(0x21u16, 0x04u8)
+    outb(0xA1u16, 0x02u8)
+    outb(0x21u16, 0x01u8)
+    outb(0xA1u16, 0x01u8)
+    outb(0x21u16, 0xFEu8)
+    outb(0xA1u16, 0xFFu8)
+}
+
+// PIT 通道 0：模式 3（方波），1193182 / 1193 ≈ 1000 Hz。
+fn pit_init() {
+    outb(0x43u16, 0x36u8)
+    let div: u16 = 1193u16
+    outb(0x40u16, (div & 0xFFu16) as u8)
+    outb(0x40u16, (div >> 8u16) as u8)
+}
+
+// irqsave / irqrestore（SYN-2 的原始模式）：保存先前 RFLAGS 再 cli；恢复用 popfq（不是无条件 sti）。
+fn irq_save() u64 {
+    let mut f: u64 = 0
+    unsafe { asm!("pushfq\npopq $0\ncli", out(reg) f) }
+    return f
+}
+
+fn irq_restore(f: u64) {
+    unsafe { asm!("pushq $0\npopfq", in(reg) f) }
+}
+
+// 向量 32（IRQ0 重映射后）：原子计数 + EOI。
+// ISR-9：碰静态状态（TICKS）必须声明并发理由。
+#[unsafe(reason = "单核：定时器 ISR 与主上下文只经 AtomicU64 TICKS 共享（fetch_add/load），无锁不阻塞")]
+#[interrupt(32)]
+fn timer() {
+    unsafe { let _ = atomic_fetch_add_u64(TICKS, 1u64, 0u32) }
+    outb(0x20u16, 0x20u8)
+}
+
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+
+#[entry]
+fn _start() {
+    let mut idt_addr: usize = 0
+    unsafe { idt_addr = IDT as usize }
+    set_gate(32, isr_addr())
+
+    idtr_byte(0, 0xFF)
+    idtr_byte(1, 0x0F)
+    let mut i: usize = 0
+    while i < 8 {
+        idtr_byte(i + 2, ((idt_addr >> (i * 8)) & 0xFF) as u8)
+        i = i + 1
+    }
+    lidt()
+    pic_init()
+    pit_init()
+    putc(0x53) // 'S' 设置完成
+    unsafe { asm!("sti") }
+
+    // 1) 异步 IRQ：等定时器至少 2 次（有界轮询，防死等）
+    let mut t: u64 = 0
+    let mut spins: u64 = 0
+    while spins < 20000000u64 {
+        unsafe { t = atomic_load_u64(TICKS, 0u32) }
+        if t >= 2u64 {
+            break
+        }
+        spins = spins + 1u64
+    }
+    if t >= 2u64 {
+        putc(0x41) // 'A'
+    } else {
+        putc(0x58) // 'X'
+    }
+
+    // 2) 关中断临界区：定时器计数必须冻结
+    let flags = irq_save()
+    let mut c1: u64 = 0
+    let mut c2: u64 = 0
+    unsafe { c1 = atomic_load_u64(TICKS, 0u32) }
+    let mut k: u64 = 0
+    while k < 2000000u64 {
+        k = k + 1u64
+    }
+    unsafe { c2 = atomic_load_u64(TICKS, 0u32) }
+    if c2 == c1 {
+        putc(0x43) // 'C'
+    } else {
+        putc(0x58) // 'X'
+    }
+
+    // 3) 嵌套 irqsave：内层恢复的是"先前 IF=0"，不能提前开中断
+    let flags2 = irq_save()
+    let mut c3: u64 = 0
+    unsafe { c3 = atomic_load_u64(TICKS, 0u32) }
+    let mut k2: u64 = 0
+    while k2 < 2000000u64 {
+        k2 = k2 + 1u64
+    }
+    let mut c4: u64 = 0
+    unsafe { c4 = atomic_load_u64(TICKS, 0u32) }
+    irq_restore(flags2)
+    let mut k3: u64 = 0
+    while k3 < 2000000u64 {
+        k3 = k3 + 1u64
+    }
+    let mut c5: u64 = 0
+    unsafe { c5 = atomic_load_u64(TICKS, 0u32) }
+    if c3 == c4 && c5 == c4 {
+        putc(0x4E) // 'N'
+    } else {
+        putc(0x58) // 'X'
+    }
+
+    // 4) 外层恢复后中断重新可用
+    irq_restore(flags)
+    let mut t2: u64 = 0
+    let mut spins2: u64 = 0
+    while spins2 < 20000000u64 {
+        unsafe { t2 = atomic_load_u64(TICKS, 0u32) }
+        if t2 > c5 {
+            break
+        }
+        spins2 = spins2 + 1u64
+    }
+    if t2 > c5 {
+        putc(0x52) // 'R'
+    } else {
+        putc(0x58) // 'X'
+    }
+    putc(0x44) // 'D'
+    loop { }
+}

@@ -1,0 +1,112 @@
+// docs/manual/examples/qemu/nested_irq.man -- GL-05 嵌套中断示例：int 0x80 的 ISR 内再 int 0x81（两层 f64/局部值保真）
+// 来源：crates/lanc/tests/isr_async.rs 的 NESTED_KERNEL（同一逻辑；夹具/测试为准）
+// 验证：scripts\manual-qemu-verify.ps1（现有 lanc --freestanding + QEMU x86_64；只读临时镜像）
+// 预期串口（nested 规则）：前缀 BLIOD（I=外层入口；O=内层/外层值保真通过；D=收尾）；QEMU 存活。
+// 边界：QEMU 目标机验证；单核软件中断嵌套；不是 SMP/弱序 litmus/真机/干净 VM/Linux；页表/IOMMU 等 GAP-07 其余项不在此例。
+#[repr(align(16))]
+static mut IDT: [u8; 4096] = [0u8; 4096]
+
+#[repr(align(16))]
+static mut IDTR: [u8; 16] = [0u8; 16]
+
+fn putc(ch: u8) {
+    let port: u16 = 0x3F8
+    unsafe { asm!("outb $0, $1", in(reg) ch, in("dx") port) }
+}
+
+fn gate_u16(vector: usize, off: usize, v: u16) {
+    unsafe { *((IDT as usize + vector * 16 + off) as *mut u16) = v }
+}
+
+fn gate_u32(vector: usize, off: usize, v: u32) {
+    unsafe { *((IDT as usize + vector * 16 + off) as *mut u32) = v }
+}
+
+fn gate_u8(vector: usize, off: usize, v: u8) {
+    unsafe { *((IDT as usize + vector * 16 + off) as *mut u8) = v }
+}
+
+fn set_gate(vector: usize, handler: usize) {
+    gate_u16(vector, 0, (handler & 0xFFFF) as u16)
+    gate_u16(vector, 2, 0x18)
+    gate_u8(vector, 4, 0)
+    gate_u8(vector, 5, 0x8E)
+    gate_u16(vector, 6, ((handler >> 16) & 0xFFFF) as u16)
+    gate_u32(vector, 8, (handler >> 32) as u32)
+    gate_u32(vector, 12, 0)
+}
+
+fn outer_addr() usize {
+    let mut p: usize = 0
+    unsafe { asm!("leaq outer_isr(%rip), $0", out(reg) p) }
+    return p
+}
+
+fn inner_addr() usize {
+    let mut p: usize = 0
+    unsafe { asm!("leaq inner_isr(%rip), $0", out(reg) p) }
+    return p
+}
+
+fn idtr_byte(off: usize, v: u8) {
+    unsafe { *((IDTR as usize + off) as *mut u8) = v }
+}
+
+fn lidt() {
+    unsafe { asm!("lidt ($0)", in(reg) IDTR as usize) }
+}
+
+// 内层：用 f64 + 普通局部变量，再把结果打印；主上下文/外层不应被它破坏。
+#[interrupt(129)]
+fn inner() {
+    let a: f64 = 100.25f64
+    let b: f64 = a + 0.5f64
+    let mut n: u64 = 0x1234u64
+    n = n + 1u64
+    if b == 100.75f64 && n == 0x1235u64 {
+        putc(0x49) // 'I'
+    } else {
+        putc(0x59) // 'Y'
+    }
+}
+
+// 外层：计算 → 触发内层 → 回来继续用**之前**的 xmm/GP 值。
+#[interrupt(128)]
+fn outer() {
+    let a: f64 = 1.5f64
+    let x: f64 = a * 2.0f64
+    let mut n: u64 = 0x1111u64
+    unsafe { asm!("int $$0x81") }
+    let y: f64 = a * 3.0f64
+    n = n + 2u64
+    if x == 3.0f64 && y == 4.5f64 && n == 0x1113u64 {
+        putc(0x4F) // 'O'
+    } else {
+        putc(0x58) // 'X'
+    }
+}
+
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+
+#[entry]
+fn _start() {
+    let mut idt_addr: usize = 0
+    unsafe { idt_addr = IDT as usize }
+    set_gate(128, outer_addr())
+    set_gate(129, inner_addr())
+
+    idtr_byte(0, 0xFF)
+    idtr_byte(1, 0x0F)
+    let mut i: usize = 0
+    while i < 8 {
+        idtr_byte(i + 2, ((idt_addr >> (i * 8)) & 0xFF) as u8)
+        i = i + 1
+    }
+    lidt()
+    unsafe { asm!("int $$0x80") }
+    putc(0x44) // 'D'
+    loop { }
+}

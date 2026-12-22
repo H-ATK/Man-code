@@ -1,7 +1,7 @@
 {
     "kind":  "man-manual-qemu-verify/1",
-    "generated_at":  "2026-12-22T18:01:00.2298116+08:00",
-    "git_head":  "afbceb14",
+    "generated_at":  "2026-12-22T18:10:18.5347839+08:00",
+    "git_head":  "b526ddb1",
     "root":  "C:\\Users\\20823\\Desktop\\Man语言开发",
     "manifest":  "docs/manual/examples/qemu/examples.json",
     "scope":  "GL-05 QEMU examples (UART / inline asm / Cap MMIO / interrupt / ring3 UART driver) + lanc new -\u003e lanc build --freestanding -\u003e QEMU flow; built with existing lanc, booted on qemu-system-x86_64; QEMU target only, NOT real hardware/clean VM/Linux/arm64; no cargo/check/network; not a Gate-L/GL-05 pass declaration",
@@ -25,7 +25,7 @@
                          "alive":  true,
                          "pass":  true,
                          "status":  "PASS",
-                         "elapsed_build_s":  0.39,
+                         "elapsed_build_s":  0.42,
                          "error":  ""
                      },
                      {
@@ -42,7 +42,7 @@
                          "alive":  true,
                          "pass":  true,
                          "status":  "PASS",
-                         "elapsed_build_s":  0.41,
+                         "elapsed_build_s":  0.45,
                          "error":  ""
                      },
                      {
@@ -59,7 +59,7 @@
                          "alive":  true,
                          "pass":  true,
                          "status":  "PASS",
-                         "elapsed_build_s":  0.36,
+                         "elapsed_build_s":  0.46,
                          "error":  ""
                      },
                      {
@@ -76,7 +76,41 @@
                          "alive":  true,
                          "pass":  true,
                          "status":  "PASS",
-                         "elapsed_build_s":  0.38,
+                         "elapsed_build_s":  0.43,
+                         "error":  ""
+                     },
+                     {
+                         "id":  "timer_irq",
+                         "title":  "PIT(1000Hz)/8259 PIC async IRQ0 + irqsave critical section + nested irq_save",
+                         "file":  "timer_irq.man",
+                         "mode":  "freestanding",
+                         "expect":  "BLSACNRD",
+                         "match":  "prefix",
+                         "build_exit":  0,
+                         "boot_seconds":  6,
+                         "serial_text":  "BLSACNRD",
+                         "serial_bytes":  8,
+                         "alive":  true,
+                         "pass":  true,
+                         "status":  "PASS",
+                         "elapsed_build_s":  0.45,
+                         "error":  ""
+                     },
+                     {
+                         "id":  "nested_irq",
+                         "title":  "nested interrupts: int 0x80 ISR -\u003e int 0x81 ISR (f64/local preservation)",
+                         "file":  "nested_irq.man",
+                         "mode":  "freestanding",
+                         "expect":  "BLIOD",
+                         "match":  "prefix",
+                         "build_exit":  0,
+                         "boot_seconds":  6,
+                         "serial_text":  "BLIOD",
+                         "serial_bytes":  5,
+                         "alive":  true,
+                         "pass":  true,
+                         "status":  "PASS",
+                         "elapsed_build_s":  0.4,
                          "error":  ""
                      },
                      {
@@ -93,7 +127,7 @@
                          "alive":  true,
                          "pass":  true,
                          "status":  "PASS",
-                         "elapsed_build_s":  0.46,
+                         "elapsed_build_s":  0.43,
                          "error":  ""
                      },
                      {
@@ -110,7 +144,7 @@
                          "alive":  true,
                          "pass":  true,
                          "status":  "PASS",
-                         "elapsed_build_s":  0.54,
+                         "elapsed_build_s":  0.58,
                          "error":  ""
                      }
                  ],
@@ -128,13 +162,13 @@
                      "alive":  true,
                      "pass":  true,
                      "status":  "PASS",
-                     "elapsed_build_s":  0.54,
+                     "elapsed_build_s":  0.58,
                      "error":  ""
                  },
     "summary":  {
-                    "total":  6,
-                    "examples":  5,
-                    "passed":  6,
+                    "total":  8,
+                    "examples":  7,
+                    "passed":  8,
                     "failed":  0,
                     "blocked":  0,
                     "new_flow":  "PASS"

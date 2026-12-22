@@ -115,3 +115,63 @@ powershell -NoProfile -ExecutionPolicy Bypass -File scripts\manual-qemu-verify.p
 # 单例
 powershell -NoProfile -ExecutionPolicy Bypass -File scripts\manual-qemu-verify.ps1 -Only interrupt -BootSeconds 6
 ```
+
+## 10. 跟进（2026-12-22 18:1x；Lead 原则批准）
+
+**Lead 决定（2026-12-22 晚）**：① **原则批准** QEMU 示例进 Windows CI/`check.ps1`（`manual-qemu-verify.ps1 -FailOnBlocked`；**先观察/一轮绿后再转 blocking**；owner 主线；docs-delivery 不改 CI/check.ps1）；② `contract-bi -StrictBi` 可选；③ Linux/真机/干净 VM 仍 ENV_BLOCKED/第二批。
+
+**当前状态（本线核对，18:1x）**
+- `scripts/check.ps1` / `.github/workflows/ci.yml` **尚未包含** `manual-qemu-verify`（grep 无命中；R-06 第一批仍为 `contract-all`/`manual-verify`/`manual-tutorial-check`）；主线尚未接入本项。
+- 本线脚本已扩到 **8/8**（7 示例 + `new_flow`；新增 `timer_irq`→`BLSACNRD`、`nested_irq`→`BLIOD`；`user_uart` 覆盖 `#[naked]`；`-FailOnBlocked`/`-SkipNewFlow`/`-Only` 可用）；成本由 ≈45s 更新为 **≈55–60s**（boot 45s + build ~3s + new_flow ~5.5s + 收尾；当前门 912–996s → +~6%）。
+- 示例来源/边界不变：`interrupt.man`←`tests/isr_shared.rs`、`timer_irq.man`/`nested_irq.man`←`tests/isr_async.rs`、`user_uart.man`←`tests/fixtures/uart_driver.man`；**QEMU 仅 x86_64 目标机**，夹具为准。
+
+**建议两阶段落地（精确 diff；未改 CI/check.ps1）**
+
+阶段 1（观察一轮；`ci.yml` Windows job，不阻塞 job）：
+```yaml
+      - name: Manual QEMU examples + lanc new flow (GL-05) [observe]
+        if: runner.os == 'Windows'
+        continue-on-error: true          # 第一轮观察；失败可见但不阻塞 job
+        shell: pwsh
+        run: |
+          powershell -NoProfile -ExecutionPolicy Bypass -File scripts\manual-qemu-verify.ps1 -FailOnBlocked -OutDir docs\l9.5 -Label gl-05-qemu-verify-2026-12-22
+
+      - name: Upload QEMU examples evidence artifact
+        if: runner.os == 'Windows'
+        uses: actions/upload-artifact@v4
+        with:
+          name: gl-05-qemu-verify
+          path: docs/l9.5/gl-05-qemu-verify-2026-12-22.json
+          if-no-files-found: warn
+```
+- 观察判据：step 结论为 success（artifact `summary.passed=8, failed=0, new_flow=PASS`）；若失败，看 step log 的 `serial=`/`err=` 与 artifact（serial 文本已记录）。
+- 仍用 `-FailOnBlocked`：无 QEMU/lanc 时 step 失败（可见），只是 `continue-on-error` 不阻塞 job；**不可**改成 exit 2 被忽略。
+
+阶段 2（一轮绿后转 blocking；`check.ps1` + 保留 `ci.yml` step）：
+```powershell
+# scripts/check.ps1：Step 'docs contracts + manual examples (GL-05/07)' 之后、QEMU boot smoke 之前（串行）
+Step 'manual QEMU examples + lanc new flow (GL-05)' {
+    powershell -NoProfile -ExecutionPolicy Bypass -File (Join-Path $PSScriptRoot 'manual-qemu-verify.ps1') -FailOnBlocked
+}
+```
+```yaml
+      - name: Manual QEMU examples + lanc new flow (GL-05)
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          powershell -NoProfile -ExecutionPolicy Bypass -File scripts\manual-qemu-verify.ps1 -FailOnBlocked -OutDir docs\l9.5 -Label gl-05-qemu-verify-2026-12-22
+      - name: Upload QEMU examples evidence artifact
+        if: runner.os == 'Windows'
+        uses: actions/upload-artifact@v4
+        with:
+          name: gl-05-qemu-verify
+          path: docs/l9.5/gl-05-qemu-verify-2026-12-22.json
+          if-no-files-found: error
+```
+- 观察轮数：建议 1 轮 Windows CI 绿（或 Lead 指定 1–2 轮）；之后去掉 `continue-on-error` 并把 Step 放进 `check.ps1`（blocking）；CI 与本地门同脚本。
+- 回滚：删 `ci.yml` 两 step（+ `check.ps1` Step）；无核心/状态改动；脚本独立。
+- 若门时长压力：先 `-Only uart`（约 8–10s）作为 smoke、全量放 nightly；或暂时 `-SkipNewFlow`（省 ~11s）；**不要静默跳过**（`-FailOnBlocked`）。
+- Linux full：`linux-full` 观察期已装 QEMU/OVMF；待 Windows 稳定后评估在 Ubuntu 加 `qemu-system-x86_64` + `pwsh` 跑同一脚本（第二批；`-FailOnBlocked`；先 `continue-on-error`）；不改变“QEMU≠真机/干净 VM”。
+- 需主线/Lead：按上表落地（或告知希望我提供 patch 文本给主线）；在 HANDOFF M 项记录“QEMU CI 接入：阶段 1 观察/阶段 2 blocking”；观察轮结果回填本文件/证据。
+
+> 本节为跟进建议，**未改 CI/check.ps1**；8/8 仅本机 QEMU 目标机实测（`gl-05-qemu-verify-2026-12-22.*`）；不宣称 CI 已通过/GL-05 关闭。

@@ -12,12 +12,12 @@
 | R-02 | 28 个“18 多出”诊断码分诊 | Lead/主线 | ✅ **已分诊**：写入 18 §4.5（10 前缀/11 工具级/1 运行期/6 规划·占位）；不改 `codes::ALL` |
 | R-03 | `termcheck` 是否补进 `--help`（或明确“内部探针、不进契约”） | 主线/Lead | ⬜ 未决（`contract-cli` 仅 warn；不影响 `-CheckOnly` 0 fail） |
 | R-04 | BI-01..32 单一源（契约化） | 主线/Lead | ✅ **清零**：Lead 修 18 §1 25→32；本线补 18 §7 的 6 个 `user_*` 索引（2026-12-22 四期）→ `contract-bi` **0 fail / 0 warn / 3 info（PASS）**；BI 单一源按“只读对照 + 人工维护 03/18” |
-| R-05 | QEMU/干净 Windows VM/Linux 宿主验证窗口 | Lead/环境 | 🟡 **QEMU 目标机 6/6 已实测**（5 示例 + `lanc new` 流程：`BLM`/`BLASM`/`BLBV`/`BLSOD`/`BLGUTPKUTPK` + new_flow `BLM`）；**干净 Windows VM / Linux 宿主 / 真机仍 ENV_BLOCKED**；CI 提案见 `ci-qemu-examples-proposal-2026-12-22.md` |
+| R-05 | QEMU/干净 Windows VM/Linux 宿主验证窗口 | Lead/环境 | 🟡 **QEMU 目标机 8/8 已实测**（7 示例 + `lanc new` 流程；含 PIT/PIC 异步、嵌套中断、ring3 驱动+`#[naked]`）；**顶层片段清点/不变量 PASS（34 片段未逐例 `--check`）**；**干净 Windows VM / Linux 宿主 / 真机仍 ENV_BLOCKED**；CI 提案/跟进见 `ci-qemu-examples-proposal-2026-12-22.md` |
 | R-06 | `check.ps1`/CI 接入 `contract-all -CheckOnly`、`manual-verify`、`manual-tutorial-check`、`contract-bi` | 主线/Lead | ✅ **第一批已落地**（主线 B4-R3 `66f84b78`：`check.ps1` blocking Step docs contracts + manual examples + `ci.yml` Windows step；全量门含新步骤 996.5s）；`contract-all` 0 fail；BI 已 0 fail/0 warn（可开 `-StrictBi`）；Linux full 属第二批 |
 | R-07 | COMMON-01-1 “最终 MIT” vs D92 `MITNC-1.0` | Lead/用户 | ✅ **Lead 已处理**：三环 COMMON-01-1 改为 MITNC-1.0/source-available；common-01 evidence 已同步；发布前最终确认 |
 | R-08 | 旧状态对齐：`设计文档/README.md` + `docs/l7/contract-generation-plan.md` | docs-delivery（Lead 授权） | ✅ **本线已改**（2026-12-22 三期；仅这两文件；Lead 评审 diff）；其他 Lead 文档旧标签仍列请求 |
 | R-09 | GL-08 host std 排期（文件/进程/stdio） | 主线/Lead | ⬜ 未决（GL-06 D1/D4 仍阻塞；D0 已做） |
-| R-10 | GL-06 D0–D0.6 发现的语言/人体工学边界（F1–F7） | 主线/Lead | ✅ **已分诊+路由建议**（F1/F2 GAP、F3 设计、F4 GAP、F5 文档、F6/F7 正面证据；见 §R-10 与 `gl-06-d0-findings-routing-2026-12-22.md`）；不改核心；**待 Lead 决定登记 22/待修** |
+| R-10 | GL-06 D0–D0.7 发现的语言/人体工学边界（F1–F8） | 主线/Lead | ✅ **已分诊+路由建议**（F1/F2 GAP、F3 设计、F4 GAP、F5 文档、F6/F7 正面证据、**F8 开区间切片解析**；见 §R-10 与 `gl-06-d0-findings-routing-2026-12-22.md`）；**Lead 决定：F1–F7 暂不改 22 章；F8 待定**；不改核心/待修 |
 
 ## 二期结果速览（2026-12-22 下午；详见各节历史 + 新证据）
 
@@ -58,6 +58,16 @@
 - **教程/HTML**：教程 §9.3 中断/§9.2 asm/§9.4 Cap/§11.2 `BLM`+`lanc new` 流程/§11.3 Cap/§11.4 驱动/§12；`14` §14.3.1（5 例+new_flow）/§14.6/§14.7/§14.8；README；**桌面 HTML 18:06:10 / 305,529 B / SHA256 `323069ea…`**（对应 md 130,135 B@18:04:58）；教程完整块 **19/19**（`gl-05-tutorial-blocks` 刷新）。
 - **仍待**：干净 Windows VM / Linux 宿主 / 真机 / UEFI / `#[naked]`/PIT/PIC 异步中断示例 / 顶层片段逐例 / QEMU 示例进 CI（Lead 批准）/ GL-08（D1/D4）/ F 路由；GL-05/06/07 未关闭、≥5k 未达、Gate-L 未过。
 
+## 六期结果（2026-12-22 18:1x；task-11；门/锁空窗口）
+
+- **GL-06 D0.7**：新增 `search_replace`（单行查找替换，5 测试）、`command_palette`（命令面板过滤/排序，5）、`lsp_session`（LSP 会话状态机+pending 表，5）、`outline`（顶层符号大纲，5）→ **16 模块 / 81 测试 / 4,631 行**（测试 2,364 / 代码+注释 ~1,973 / 空行 294）；`lanc test` **81 passed / 0 failed**（20.42s；首次 80/81 为测试断言写反，修正后 81/81）；**F8**（开区间切片 `s[i..]` 报 `E-PARSE-EXPR`，需显式终点）；借用误报 0；**仍差约 369 行达 5k 且缺文件/LSP/双端闭环——不为凑行数继续堆模块**。证据 `gl-06-dogfood-d0-2026-12-22.{md,json}`（`git_head=c79e4db3`）。
+- **GL-05 余项**：`examples/qemu/{timer_irq,nested_irq}.man`（←`tests/isr_async.rs` `TIMER_KERNEL`/`NESTED_KERNEL`）+ `examples/qemu/user_uart.man` 覆盖 **`#[naked]`** → **8/8**（7 示例 + `new_flow`；`BLM`/`BLASM`/`BLBV`/`BLSOD`/`BLSACNRD`/`BLIOD`/`BLGUTPKUTPK` + `BLM`）；证据 `gl-05-qemu-verify-2026-12-22.{md,json}`（`git_head=b526ddb1`）；**仅 QEMU x86_64 目标机**。
+- **顶层片段**：`scripts/manual-fragments-check.ps1` + `gl-05-fragments-2026-12-22.{json,md}`：66 块（19 完整 `fn main`、2 entry/QEMU、7 命令、4 规划、34 片段）；**不变量 6/6 PASS**；**34 片段逐例 `--check` 未做**（缺上下文/模板；不把清点当逐例验证）。
+- **QEMU CI 跟进**：Lead **原则批准**（先观察/一轮绿后 blocking；owner 主线；本线不改 CI）；`ci-qemu-examples-proposal-2026-12-22.md` §10 更新两阶段精确 diff/成本（8/8 ≈55–60s）/回滚/判据；当前 `check.ps1`/`ci.yml` **尚未接入**（待主线）。
+- **F1–F7/F8 路由**：Lead 决定 **F1–F7 暂不改 22 章**；F8（D0.7 新）待路由；`gl-06-d0-findings-routing-2026-12-22.md` 更新（F1–F8+决定记录）。
+- **教程/HTML/IR-13**：教程 §9.2 `#[naked]`、§9.3 PIT/PIC+嵌套、§11.2 8/8、§11.4 驱动；`14` §14.3.1（7 例+new_flow）/§14.6/§14.7；README；**桌面 HTML 18:16:54 / 306,698 B / SHA256 `10f743b9…`**（md 130,992 B@18:15:05）；**IR-13 增量标注**：四期 303,194 已关；五期 305,529 与六期 306,698 待 independent/候选 C 复评（不自行关闭）；教程块 19/19 复测。
+- **仍待**：干净 Windows VM / Linux 宿主 / 真机/UEFI / 34 顶层片段逐例 / QEMU CI 落地（Stage 1 观察→Stage 2 blocking；主线）/ GL-08（D1/D4）/ F8 及 F1/F2/F4 登记决定 / IR-13 增量复评 / R-03 / R-09；GL-05/06/07 未关闭、≥5k 未达、Gate-L 未过。
+
 ## R-01（P0）：18 章属性/CLI 表修复（或授权我改）
 
 - **现象**（证据：`gl-07-contract-diff-2026-12-22.md`，`-CheckOnly` exit 1）：
@@ -96,7 +106,8 @@
 - **本轮**：未跑 QEMU/clean VM/Linux；仅在门结束后用现有 `target/debug/lanc.exe` 做宿主 `--check/--run/test/audit`（不跑 cargo/check.cmd）。
 - **四期结果（17:2x，门/锁空窗口）**：`scripts/manual-qemu-verify.ps1` + `examples/qemu/{uart,asm,cap_mmio}.man` + `examples.json` 实测 **3/3 PASS**（`BLM`/`BLASM`/`BLBV`；QEMU x86_64 目标机；QEMU 9.2.94；`lanc` mtime 13:12:11）；证据 `gl-05-qemu-verify-2026-12-22.{md,json}`（`git_head=d965d547`）。教程 §11.2 预期改 `BLM`、§11.3 换已实测 Cap、§14.3.1/§14.6/§14.7 更新；桌面 HTML 重建（IR-13 修复）。**仅目标机**；干净 VM/Linux/真机/中断驱动示例仍 ENV_BLOCKED（见下）。
 - **五期结果（18:0x）**：QEMU 扩到 **6/6**（+`interrupt`→`BLSOD`、`user_uart`→`BLGUTPKUTPK`、`new_flow`=`lanc new`→`lanc build --freestanding`→QEMU `BLM`）；`examples/qemu/` 5 例 + `new_flow`；证据 `gl-05-qemu-verify-2026-12-22.*`；CI 接入提案 `ci-qemu-examples-proposal-2026-12-22.md`（未改 CI）。**仅目标机**；干净 VM/Linux/真机/`#[naked]`/PIT/PIC 异步中断示例仍 ENV_BLOCKED/未做。
-- **请求**：Lead/verify-release 给 QEMU 窗口与 Linux full 排期；批准是否把 `manual-qemu-verify.ps1 -FailOnBlocked` 接入 CI（Windows job；≈45s；见提案）；保持“未跑不写通过”。
+- **六期结果（18:1x）**：QEMU 扩到 **8/8**（+`timer_irq`→`BLSACNRD`、`nested_irq`→`BLIOD`；`user_uart` 覆盖 `#[naked]`）；顶层片段清点/不变量 PASS（66 块；34 片段未逐例 `--check`）；QEMU CI 跟进（Lead 原则批准；先观察/一轮绿后 blocking；owner 主线；未改 CI；≈55–60s；提案 §10）；**18:17 暂停**：本轮提交后停。
+- **请求**：Lead/verify-release 给 QEMU 窗口与 Linux full 排期；主线按提案 §10 落 QEMU CI（Stage 1 观察→Stage 2 blocking）；保持“未跑不写通过”。
 
 ## R-06（P1）：CI/`check.ps1` 接入（**用户已批准；提案已备；仅提案，未改 CI/共享**）
 
@@ -146,7 +157,9 @@
 
 **D0.6 更新（2026-12-22 五期）**：新增 **F7 正面证据**（自递归 `json_scan` 递归下降、深层嵌套、`&str` 字段可变结构体 `UndoRedo.current`、D0.6 四模块一次通过）；F1–F6 不变；D0–D0.6 共 3,464 行借用误报 0。**完整路由表/最小复现/请求动作见 `docs/l9.5/gl-06-d0-findings-routing-2026-12-22.md`**（F1/F2 GAP→22 章/GL-04b/GL-11c；F3 设计→GL-04f/GAP-19；F4 GAP；F5 文档；F6/F7 正面证据）。
 
-**建议路由**：F1/F2 → 主线/Lead 决定是否写入 22 章（GAP-01/03/GL-11c 备注；不改行为）；F3/F4 → GL-04f/GL-11c 输入（可选）；F5 → 已文档化，放宽与否留 GL-11c；F6/F7 → 记录为正面边界/设计参考。**D0–D0.6 不因此阻塞**；D1 仍需 GL-08。
+**D0.7 / Lead 决定更新（2026-12-22 晚）**：新增 **F8**（开区间切片 `s[i..]` → `E-PARSE-EXPR`，需显式终点 `s[i..n]`；路由 GL-04f/GAP-19 候选；D0.7 两模块遇到并改显式终点）；**Lead 决定：F1–F7 暂不改 22 章**（保留路由文档；F1/F2/F4 后续再定）；F8 待 Lead 路由；D0–D0.7 共 4,631 行借用误报 0。**完整表见 `gl-06-d0-findings-routing-2026-12-22.md`（F1–F8 + 决定记录）**。
+
+**建议路由**：F1/F2 → 主线/Lead 决定是否写入 22 章（GAP-01/03/GL-11c 备注；不改行为）；F3/F4 → GL-04f/GL-11c 输入（可选）；F5 → 已文档化，放宽与否留 GL-11c；F6/F7 → 记录为正面边界/设计参考；F8 → GL-04f/GAP-19 候选（是否支持 `s[i..]`）。**D0–D0.7 不因此阻塞**；D1 仍需 GL-08。
 
 ## 附：本轮未触碰/未做的确认（五期更新，2026-12-22）
 

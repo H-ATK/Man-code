@@ -1,7 +1,7 @@
 {
     "kind":  "man-manual-tutorial-check/1",
-    "generated_at":  "2026-12-22T18:06:09.6472231+08:00",
-    "git_head":  "d34a9985",
+    "generated_at":  "2026-12-22T18:16:52.4371869+08:00",
+    "git_head":  "c79e4db3",
     "root":  "C:\\Users\\20823\\Desktop\\Man语言开发",
     "doc":  "docs/manual/00-零基础教程.md",
     "lanc":  {
@@ -187,7 +187,7 @@
                         "detail":  ""
                     },
                     {
-                        "block":  "L1396-L1411",
+                        "block":  "L1400-L1415",
                         "first_line":  "fn read_reg(c: \u0026Cap\u003cMmio\u003cu32\u003e\u003e) u32 {",
                         "exit":  0,
                         "ok":  true,
@@ -197,7 +197,7 @@
                         "detail":  ""
                     },
                     {
-                        "block":  "L1423-L1433",
+                        "block":  "L1427-L1437",
                         "first_line":  "fn main() i64 {",
                         "exit":  0,
                         "ok":  true,

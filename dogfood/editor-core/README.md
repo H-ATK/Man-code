@@ -1,6 +1,6 @@
 # dogfood/editor-core — GL-06 D0（纯内存核心）
 
-> 状态：🟡 **D0 + D0.5 + D0.6 已落地并可测**（2026-12-22；并行 AI-1 `docs-delivery`；D0.6 五期 18:0x 实测）；**不是 ≥5k 行 dogfood，不是 GL-06 完成**。
+> 状态：🟡 **D0–D0.7 已落地并可测**（2026-12-22；并行 AI-1 `docs-delivery`；D0.7 六期 18:1x 实测）；**不是 ≥5k 行 dogfood，不是 GL-06 完成**。
 > 计划/依赖：`docs/l7/dogfood-plan.md`；证据：`docs/l9.5/gl-06-dogfood-d0-2026-12-22.md` / `.json`；总览 `dogfood/README.md`。
 > 纪律：只做语言/工具链验证，**不是编辑器产品**；不依赖 GL-08 文件/进程/线程/时间；不写 Rust/TS/Python 运行时替代。
 
@@ -20,8 +20,12 @@
 | `src/range_edit.man`（D0.6 新） | 整行范围编辑：`LineList { lines: Vec<&str> }`；insert_at（夹取返回位置）、replace_at、delete_range（夹取返回移除数）、truncate、clear | `Vec<&str>` | 5 |
 | `src/json_scan.man`（D0.6 新） | JSON 子集校验/扫描（递归下降）：object/array/string（转义/`\uXXXX`）/number（严格前导 0/小数/指数）/true/false/null；`valid_json` + `root_kind`（不建 DOM/不分配） | `&str` 切片 + 递归 | 5 |
 | `src/dispatch.man`（D0.6 新） | LSP/消息分派表：register、find（first-wins）、kind_of（request/notification）、is_notification、prefix_count、handler_at/method_eq、clear | `Vec<&str>` + `Vec<i64>` | 4 |
+| `src/search_replace.man`（D0.7 新） | 单行字面量替换：`count_occurrences`/`replace_first`/`replace_all`/`replace_count`；String 构建；非重叠/空 needle 原样/替换不递归 | `&str` 切片 + String 内建 | 5 |
+| `src/command_palette.man`（D0.7 新） | 命令面板：`score`（exact/prefix/contains/空/不匹配）、`best`（同分先注册）、`ranked`（分高在前、同分注册序）、`match_count`、enable/disable、clear | `Vec<&str>` + `Vec<i64>` | 5 |
+| `src/lsp_session.man`（D0.7 新） | LSP 会话状态机（new→init_sent→ready→shutdown_sent→exited）+ pending 请求表（id→method）；initialize/shutdown/response 转换；drop_pending；非法操作拒绝 | `Vec<&str>` + `Vec<i64>` | 5 |
+| `src/outline.man`（D0.7 新） | 顶层符号大纲：fn/unsafe fn/struct/enum/trait；跳缩进/注释/属性；泛型/元组/naked 名字；find/count_kind/kind_at/line_at | `&str` 切片扫描 | 5 |
 
-合计：**12 模块，61 个 `#[test]`**；行数/测试/耗时以 `verify.ps1` 输出与 `gl-06-dogfood-d0-2026-12-22.json` 为准（D0.6 当次 **3,464 行**，其中测试段 1,757 行，代码+注释约 1,484 行，空行 223；`lanc test` **61 passed / 0 failed**，耗时 28.42s；D0.5 8 模块/42 测试/2,287 行；D0 首期 5 模块/23 测试/1,114 行，见 git 历史）。
+合计：**16 模块，81 个 `#[test]`**；行数/测试/耗时以 `verify.ps1` 输出与 `gl-06-dogfood-d0-2026-12-22.json` 为准（D0.7 当次 **4,631 行**，其中测试段 2,364 行，代码+注释约 1,973 行，空行 294；`lanc test` **81 passed / 0 failed**，耗时 20.42s；D0.6 12/61/3,464；D0.5 8/42/2,287；D0 首期 5/23/1,114，见 git 历史）。**仍差约 369 行达 5k 且缺文件/LSP/双端闭环——不为凑行数继续堆模块**。
 
 ## 验证
 
@@ -40,9 +44,9 @@ lanc test dogfood\editor-core\src\text_buffer.man
 ## D0 边界（如实）
 
 - **没有**文件 I/O（打开/保存/目录扫描）→ 需 GL-08 G8-1；**没有**进程/stdio/LSP 客户端 → 需 GL-08 G8-2/3；**没有** DAP/fmt/pkg 闭环（D0/D0.5 范围）。
-- **没有**字符级编辑/搜索替换/语法树/真实渲染/鼠标拖拽；高亮只做单行词法级、按字节 kind；**没有**跨行高亮/块注释/Unicode 列宽；JSON 只做语法校验+根类型（无 DOM/重复键/深度上限/错误定位）；分派表不调 handler；undo 不做差量/合并/事务。
+- **没有**字符级编辑/正则/大小写折叠/多行替换/语法树/真实渲染/鼠标拖拽；高亮只做单行词法级、按字节 kind；**没有**跨行高亮/块注释/Unicode 列宽；JSON 只做语法校验+根类型（无 DOM/重复键/深度上限/错误定位）；分派表不调 handler；会话不做超时/重试/响应正文校验；大纲不解析字符串内伪造声明/嵌套/const/static/impl；undo 不做差量/合并/事务。
 - **没有**持久化/重命名/移动子树/文件监听；`Vec<String>` 读一行需移出（见下）。
-- 总量 **3,464 行**（12 模块/61 测试），**仍远未达 ≥5k 行**；不得把 D0/D0.5/D0.6 当作 GL-06 完成。
+- 总量 **4,631 行**（16 模块/81 测试），**仍差约 369 行达 5k 且缺文件/LSP/双端闭环**；不得把 D0–D0.7 当作 GL-06 完成。
 
 ## D0 实测发现（已写入 evidence / requests R-10）
 
@@ -53,10 +57,11 @@ lanc test dogfood\editor-core\src\text_buffer.man
 5. `print`/`format` 必须含真插值 `@`；`@@` 单独不满足（`print("@@\n")` → `E-FORMAT-MISUSE`）；教程已按此修正。
 6. 借用检查误报：**0 例**（D0 + D0.5 共 2,287 行未发现误报；上述为 v1 边界/人体工学限制）。
 7. **D0.5 正面证据**：仅含 `i64`/`bool` 字段的结构体可从函数返回（`selection_at`）；`Vec<i64>` 可作方法返回值（`visible_rows`/`find_all`）；`Vec<&str>` 可 `vec_get`；`&str` 切片/索引 + `str_find`/`str_contains`/`str_starts_with` 正常；`f[0..n]` 局部切片正常。**F1 是“含引用字段的结构体”边界，不是所有结构体/容器**。D0.5 三个新模块 + 两处扩展**一次编译/测试通过**（42/42），未绕过检查。
-8. **D0.6 正面证据**：自递归函数（`json_scan` 的 `scan_value` 递归下降）可编译运行；深层嵌套 object/array 正常；`Vec<&str>`/`Vec<i64>` 字段 + 嵌套循环解析正常；`&str` 字段可变结构体（`UndoRedo.current`）赋值/入栈正常；D0.6 四模块（undo_redo/range_edit/json_scan/dispatch）**一次编译/测试通过**（61/61）。未新增语言边界；JSON 无深度上限/错误定位。
+8. **D0.6 正面证据**：自递归函数（`json_scan` 的 `scan_value` 递归下降）可编译运行；深层嵌套 object/array 正常；`Vec<&str>`/`Vec<i64>` 字段 + 嵌套循环解析正常；`&str` 字段可变结构体（`UndoRedo.current`）赋值/入栈正常；D0.6 四模块**一次编译/测试通过**（61/61）。未新增语言边界；JSON 无深度上限/错误定位。
+9. **D0.7 新发现 F8（解析器/人体工学）**：**开区间切片 `s[i..]` 报 `E-PARSE-EXPR: 这里需要表达式，却看到 ]`**；需显式终点 `s[i..n]`（`s[i..3usize]` 通过）。`search_replace`/`outline` 初次编译遇到，改显式终点后通过。建议归 GL-04f/GAP-19 候选（支持 `s[i..]`）；**不改核心**；教程可注明“切片写显式终点”。D0.7 其余通过；初次 80/81 是测试断言写反（非语言问题）。
 
 ## 下一步（不是本轮）
 
-- **D0.6 已做（2026-12-22 五期）**：多级 undo/redo、整行范围编辑、JSON 子集校验、LSP 消息分派表；测试 42→61、行数 2,287→3,464。**仍 <5k**。
-- **D0.7（可选，低优先；不为凑行数堆模块）**：跨行高亮、搜索替换、JSON 错误定位/深度上限、命令面板过滤；需 GL-08 的 D1/D4 仍优先。
-- **D1（阻塞）**：文件打开/保存 → 需 GL-08 G8-1；**D4**：LSP 客户端 → 需 GL-08 G8-2/3；**≥5k 行 + Win/Linux 闭环** → D1–D4 之后；不伪造。F1–F7 路由见 `docs/l9.5/gl-06-d0-findings-routing-2026-12-22.md`。
+- **D0.7 已做（2026-12-22 六期）**：单行查找替换、命令面板过滤/排序、LSP 会话状态机+pending 表、顶层符号大纲；测试 61→81、行数 3,464→4,631。**仍差约 369 行达 5k，且缺文件/LSP/双端闭环——不为凑行数继续堆模块**。
+- **D0.8（可选；GL-08 到位前低优先）**：多行/大小写替换、JSON 错误定位/深度上限、补全模型、窗口布局；需 GL-08 的 D1/D4 仍优先。
+- **D1（阻塞）**：文件打开/保存 → 需 GL-08 G8-1；**D4**：LSP 客户端 → 需 GL-08 G8-2/3；**≥5k 行 + Win/Linux 闭环** → D1–D4 之后；不伪造。F1–F8 路由见 `docs/l9.5/gl-06-d0-findings-routing-2026-12-22.md`。

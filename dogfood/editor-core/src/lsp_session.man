@@ -1,0 +1,341 @@
+// dogfood/editor-core/src/lsp_session.man -- GL-06 D0.7：LSP 会话状态机 + pending 请求表（纯内存、零文件 I/O）
+// 状态：🟡 D0.7 扩展（2026-12-22；并行 AI-1 docs-delivery）。只验证语言/工具链，不是编辑器产品。
+// 验证：lanc test dogfood\editor-core\src\lsp_session.man
+//
+// 设计（D0.7 边界，如实）：
+// - 状态机：0 new → 1 init_sent（已发 initialize）→ 2 ready → 3 shutdown_sent → 4 exited；
+//   非法转换返回 -1/false（不 panic、不静默吞掉）；
+// - pending 表：只跟踪 request（id → method）；notification 不跟踪；id 从 1 递增、单调不复用；
+//   on_response 找到就移除；initialize 的响应把 1→2，shutdown 的响应把 3→4；
+// - 只做协议状态/ID/pending 记账；不做 JSON/帧编解码（lsp_msg/json_scan）、不接 stdio/进程、不调度 handler
+//   （dispatch）、不做超时/重试/并发（D4 再扩）；不检查响应正文/错误码；
+// - 不返回 &str；含 &str 字段结构体不能从函数返回 → 测试内联构造 LspSession(...)。
+
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+
+struct LspSession {
+    state: i64,
+    next_id: i64,
+    pending_ids: Vec<i64>,
+    pending_methods: Vec<&str>,
+}
+
+impl LspSession {
+    fn state(&self) i64 {
+        return self.state
+    }
+
+    fn is_ready(&self) bool {
+        return self.state == 2i64
+    }
+
+    fn next_request_id(&self) i64 {
+        return self.next_id
+    }
+
+    fn pending_count(&self) i64 {
+        return vec_len(self.pending_ids) as i64
+    }
+
+    fn pending_id_at(&self, idx: i64) i64 {
+        if idx < 0i64 || idx >= self.pending_count() {
+            return -1i64
+        }
+        return vec_get(self.pending_ids, idx as usize)
+    }
+
+    // pending 中是否有该 id，且 method 等于 expect
+    fn pending_method_eq(&self, id: i64, expect: &str) bool {
+        let n: usize = vec_len(self.pending_ids)
+        let mut i: usize = 0usize
+        while i < n {
+            if vec_get(self.pending_ids, i) == id {
+                let m: &str = vec_get(self.pending_methods, i)
+                return str_eq(m, expect)
+            }
+            i += 1usize
+        }
+        return false
+    }
+
+    fn has_pending(&self, id: i64) bool {
+        return self.pending_id_at(self.find_pending(id)) >= 0i64
+    }
+
+    fn find_pending(&self, id: i64) i64 {
+        let n: usize = vec_len(self.pending_ids)
+        let mut i: usize = 0usize
+        while i < n {
+            if vec_get(self.pending_ids, i) == id {
+                return i as i64
+            }
+            i += 1usize
+        }
+        return -1i64
+    }
+
+    fn push_pending(&mut self, method: &str) i64 {
+        let id: i64 = self.next_id
+        self.next_id = self.next_id + 1i64
+        vec_push(self.pending_ids, id)
+        vec_push(self.pending_methods, method)
+        return id
+    }
+
+    // 仅 state=0：发 initialize 请求 → state=1；返回 id；否则 -1
+    fn begin_initialize(&mut self) i64 {
+        if self.state != 0i64 {
+            return -1i64
+        }
+        let id: i64 = self.push_pending("initialize")
+        self.state = 1i64
+        return id
+    }
+
+    // 仅 state=2：发普通请求（id 入 pending）；否则 -1
+    fn send_request(&mut self, method: &str) i64 {
+        if self.state != 2i64 {
+            return -1i64
+        }
+        return self.push_pending(method)
+    }
+
+    // 仅 state=2 允许通知；通知不跟踪（无 id）
+    fn send_notification(&self, method: &str) bool {
+        let _m: &str = method
+        return self.state == 2i64
+    }
+
+    // 仅 state=2：发 shutdown 请求 → state=3；返回 id；否则 -1
+    fn begin_shutdown(&mut self) i64 {
+        if self.state != 2i64 {
+            return -1i64
+        }
+        let id: i64 = self.push_pending("shutdown")
+        self.state = 3i64
+        return id
+    }
+
+    // 响应到达：从 pending 移除；initialize 响应 1→2；shutdown 响应 3→4；未知 id 返回 false
+    fn on_response(&mut self, id: i64) bool {
+        let idx: i64 = self.find_pending(id)
+        if idx < 0i64 {
+            return false
+        }
+        let _gone_id: i64 = vec_remove(self.pending_ids, idx as usize)
+        let _gone_method: &str = vec_remove(self.pending_methods, idx as usize)
+        if self.state == 1i64 {
+            self.state = 2i64
+        } else if self.state == 3i64 {
+            self.state = 4i64
+        }
+        return true
+    }
+
+    // 取消/超时：只移除 pending，不改变状态；找到返回 true
+    fn drop_pending(&mut self, id: i64) bool {
+        let idx: i64 = self.find_pending(id)
+        if idx < 0i64 {
+            return false
+        }
+        let _gone_id: i64 = vec_remove(self.pending_ids, idx as usize)
+        let _gone_method: &str = vec_remove(self.pending_methods, idx as usize)
+        return true
+    }
+}
+
+// ---------------------------------------------------------------- tests
+
+#[test]
+fn initialize_lifecycle() i64 {
+    let mut s: LspSession = LspSession(0i64, 1i64, vec_new(), vec_new())
+    if s.state() != 0i64 || s.is_ready() || s.pending_count() != 0i64 {
+        return 1
+    }
+    if s.next_request_id() != 1i64 {
+        return 2
+    }
+    // 未 ready：普通请求/通知被拒
+    if s.send_request("textDocument/hover") != -1i64 || s.send_notification("initialized") {
+        return 3
+    }
+    if s.begin_initialize() != 1i64 {
+        return 4
+    }
+    if s.state() != 1i64 || s.is_ready() || s.pending_count() != 1i64 {
+        return 5
+    }
+    if !s.pending_method_eq(1i64, "initialize") || s.next_request_id() != 2i64 {
+        return 6
+    }
+    // 初始化未完成前不能重复 initialize / 普通请求
+    if s.begin_initialize() != -1i64 || s.send_request("x") != -1i64 || s.send_notification("x") {
+        return 7
+    }
+    if !s.on_response(1i64) {
+        return 8
+    }
+    if s.state() != 2i64 || !s.is_ready() || s.pending_count() != 0i64 {
+        return 9
+    }
+    // 已消费的响应再次到达：false
+    if s.on_response(1i64) {
+        return 10
+    }
+    return 0
+}
+
+#[test]
+fn ready_requests_are_tracked() i64 {
+    let mut s: LspSession = LspSession(0i64, 1i64, vec_new(), vec_new())
+    let init_id: i64 = s.begin_initialize()
+    if !s.on_response(init_id) {
+        return 11
+    }
+    if !s.is_ready() {
+        return 1
+    }
+    let h: i64 = s.send_request("textDocument/hover")
+    let d: i64 = s.send_request("textDocument/definition")
+    if h != 2i64 || d != 3i64 {
+        return 2
+    }
+    if s.pending_count() != 2i64 {
+        return 3
+    }
+    if s.pending_id_at(0i64) != 2i64 || s.pending_id_at(1i64) != 3i64 || s.pending_id_at(2i64) != -1i64 {
+        return 4
+    }
+    if !s.pending_method_eq(2i64, "textDocument/hover") || !s.pending_method_eq(3i64, "textDocument/definition") {
+        return 5
+    }
+    if s.pending_method_eq(2i64, "textDocument/definition") || !s.has_pending(2i64) || s.has_pending(99i64) {
+        return 6
+    }
+    // 响应可以乱序：先回 3
+    if !s.on_response(3i64) {
+        return 7
+    }
+    if s.pending_count() != 1i64 || s.pending_id_at(0i64) != 2i64 {
+        return 8
+    }
+    if s.on_response(3i64) || s.on_response(99i64) {
+        return 9
+    }
+    if !s.on_response(2i64) || s.pending_count() != 0i64 || s.state() != 2i64 {
+        return 10
+    }
+    return 0
+}
+
+#[test]
+fn notifications_only_when_ready() i64 {
+    let mut s: LspSession = LspSession(0i64, 1i64, vec_new(), vec_new())
+    if s.send_notification("initialized") {
+        return 1
+    }
+    let id: i64 = s.begin_initialize()
+    if s.send_notification("initialized") {
+        return 2
+    }
+    if !s.on_response(id) {
+        return 6
+    }
+    if !s.send_notification("initialized") || !s.send_notification("textDocument/didOpen") {
+        return 3
+    }
+    // 通知不产生 pending
+    if s.pending_count() != 0i64 {
+        return 4
+    }
+    let sd: i64 = s.begin_shutdown()
+    if sd != 2i64 {
+        return 7
+    }
+    if s.send_notification("exit") {
+        return 5
+    }
+    return 0
+}
+
+#[test]
+fn shutdown_and_exit() i64 {
+    let mut s: LspSession = LspSession(0i64, 1i64, vec_new(), vec_new())
+    let init_id: i64 = s.begin_initialize()
+    if !s.on_response(init_id) {
+        return 10
+    }
+    if s.begin_shutdown() != 2i64 {
+        return 1
+    }
+    if s.state() != 3i64 || s.is_ready() || s.pending_count() != 1i64 {
+        return 2
+    }
+    if !s.pending_method_eq(2i64, "shutdown") {
+        return 3
+    }
+    // shutdown 发出后：不能再发请求/通知/重复 shutdown
+    if s.begin_shutdown() != -1i64 || s.send_request("x") != -1i64 || s.send_notification("x") {
+        return 4
+    }
+    if !s.on_response(2i64) {
+        return 5
+    }
+    if s.state() != 4i64 || s.pending_count() != 0i64 {
+        return 6
+    }
+    // exited 后全部拒绝
+    if s.begin_initialize() != -1i64 || s.begin_shutdown() != -1i64 {
+        return 7
+    }
+    if s.send_request("x") != -1i64 || s.send_notification("x") {
+        return 8
+    }
+    if s.on_response(2i64) {
+        return 9
+    }
+    return 0
+}
+
+#[test]
+fn drop_pending_and_invalid_queries() i64 {
+    let mut s: LspSession = LspSession(0i64, 1i64, vec_new(), vec_new())
+    if s.pending_id_at(0i64) != -1i64 || s.has_pending(1i64) || s.pending_method_eq(1i64, "x") {
+        return 1
+    }
+    if s.drop_pending(1i64) {
+        return 2
+    }
+    let init_id: i64 = s.begin_initialize()
+    if !s.on_response(init_id) {
+        return 10
+    }
+    let a: i64 = s.send_request("textDocument/hover")
+    let b: i64 = s.send_request("textDocument/completion")
+    if a != 2i64 || b != 3i64 || s.pending_count() != 2i64 {
+        return 3
+    }
+    // 取消 a：移除 pending，但状态仍 ready；之后到达的 a 响应不被接受
+    if !s.drop_pending(a) {
+        return 4
+    }
+    if s.pending_count() != 1i64 || s.pending_id_at(0i64) != b || s.state() != 2i64 {
+        return 5
+    }
+    if s.drop_pending(a) {
+        return 6
+    }
+    if s.on_response(a) {
+        return 7
+    }
+    if s.has_pending(a) || !s.has_pending(b) {
+        return 8
+    }
+    if !s.on_response(b) || s.pending_count() != 0i64 {
+        return 9
+    }
+    return 0
+}

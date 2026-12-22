@@ -1,0 +1,319 @@
+// dogfood/editor-core/src/command_palette.man -- GL-06 D0.7：命令面板过滤/排序（纯内存、零文件 I/O）
+// 状态：🟡 D0.7 扩展（2026-12-22；并行 AI-1 docs-delivery）。只验证语言/工具链，不是编辑器产品。
+// 验证：lanc test dogfood\editor-core\src\command_palette.man
+//
+// 设计（D0.7 边界，如实）：
+// - 面板项 = (命令名, id, enabled)；过滤按**字面子串**打分：exact=100、prefix=80、contains=50、空查询=10、不匹配=-1；
+// - 只对 enabled 项匹配；`best` 取最高分（同分取注册靠前）；`ranked` 返回 id 列表（分高在前；同分按注册顺序）；
+// - 不做模糊匹配/拼写/权重/分组/最近使用（最近用 command_history）；不渲染；不执行命令；
+// - 与 command_history 的区别：历史是“已执行记录/前缀”；本模块是“候选过滤/打分排序”；
+// - 不返回 &str；名字用 &str（Copy 可 vec_get）；含 &str 字段结构体不能从函数返回 → 测试内联构造。
+
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+
+// 匹配分：exact 100 / prefix 80 / contains 50 / 空查询 10 / 不匹配 -1（区分大小写）
+fn score(name: &str, query: &str) i64 {
+    if query.len == 0usize {
+        return 10i64
+    }
+    if str_eq(name, query) {
+        return 100i64
+    }
+    if str_starts_with(name, query) {
+        return 80i64
+    }
+    if str_contains(name, query) {
+        return 50i64
+    }
+    return -1i64
+}
+
+struct Palette {
+    names: Vec<&str>,
+    ids: Vec<i64>,
+    enabled: Vec<i64>,
+}
+
+impl Palette {
+    fn count(&self) i64 {
+        return vec_len(self.names) as i64
+    }
+
+    fn register(&mut self, name: &str, id: i64, enabled: i64) {
+        vec_push(self.names, name)
+        vec_push(self.ids, id)
+        vec_push(self.enabled, enabled)
+    }
+
+    fn enabled_at(&self, idx: i64) i64 {
+        if idx < 0i64 || idx >= self.count() {
+            return -1i64
+        }
+        return vec_get(self.enabled, idx as usize)
+    }
+
+    fn set_enabled(&mut self, idx: i64, on: bool) bool {
+        if idx < 0i64 || idx >= self.count() {
+            return false
+        }
+        if on {
+            vec_set(self.enabled, idx as usize, 1i64)
+        } else {
+            vec_set(self.enabled, idx as usize, 0i64)
+        }
+        return true
+    }
+
+    fn name_eq(&self, idx: i64, expect: &str) bool {
+        if idx < 0i64 || idx >= self.count() {
+            return false
+        }
+        let s: &str = vec_get(self.names, idx as usize)
+        return str_eq(s, expect)
+    }
+
+    fn id_at(&self, idx: i64) i64 {
+        if idx < 0i64 || idx >= self.count() {
+            return -1i64
+        }
+        return vec_get(self.ids, idx as usize)
+    }
+
+    // 最高分项的下标（仅 enabled；同分取注册靠前）；无匹配 -1
+    fn best(&self, query: &str) i64 {
+        let n: usize = vec_len(self.names)
+        let mut best_idx: i64 = -1i64
+        let mut best_score: i64 = -1i64
+        let mut i: usize = 0usize
+        while i < n {
+            if vec_get(self.enabled, i) != 0i64 {
+                let s: &str = vec_get(self.names, i)
+                let sc: i64 = score(s, query)
+                if sc > best_score {
+                    best_score = sc
+                    best_idx = i as i64
+                }
+            }
+            i += 1usize
+        }
+        return best_idx
+    }
+
+    // 匹配的 enabled 项数
+    fn match_count(&self, query: &str) i64 {
+        let n: usize = vec_len(self.names)
+        let mut c: i64 = 0i64
+        let mut i: usize = 0usize
+        while i < n {
+            if vec_get(self.enabled, i) != 0i64 {
+                let s: &str = vec_get(self.names, i)
+                if score(s, query) >= 0i64 {
+                    c += 1i64
+                }
+            }
+            i += 1usize
+        }
+        return c
+    }
+
+    // 按“分高在前、同分注册顺序”返回匹配的 enabled 项 id
+    fn ranked(&self, query: &str) Vec<i64> {
+        let mut out: Vec<i64> = vec_new()
+        let n: usize = vec_len(self.names)
+        let mut used: Vec<i64> = vec_new()
+        let mut i: usize = 0usize
+        while i < n {
+            vec_push(used, 0i64)
+            i += 1usize
+        }
+        let mut round: usize = 0usize
+        while round < n {
+            let mut pick: i64 = -1i64
+            let mut pick_score: i64 = -1i64
+            let mut k: usize = 0usize
+            while k < n {
+                let taken: i64 = vec_get(used, k)
+                if taken == 0i64 && vec_get(self.enabled, k) != 0i64 {
+                    let s: &str = vec_get(self.names, k)
+                    let sc: i64 = score(s, query)
+                    if sc > pick_score {
+                        pick_score = sc
+                        pick = k as i64
+                    }
+                }
+                k += 1usize
+            }
+            if pick < 0i64 {
+                break
+            }
+            vec_set(used, pick as usize, 1i64)
+            vec_push(out, vec_get(self.ids, pick as usize))
+            round += 1usize
+        }
+        return out
+    }
+
+    fn clear(&mut self) {
+        vec_clear(self.names)
+        vec_clear(self.ids)
+        vec_clear(self.enabled)
+    }
+}
+
+// ---------------------------------------------------------------- tests
+
+#[test]
+fn score_rules() i64 {
+    if score("open", "open") != 100i64 {
+        return 1
+    }
+    if score("open_file", "open") != 80i64 {
+        return 2
+    }
+    if score("reopen", "open") != 50i64 {
+        return 3
+    }
+    if score("save", "open") != -1i64 {
+        return 4
+    }
+    if score("anything", "") != 10i64 {
+        return 5
+    }
+    // 区分大小写
+    if score("Open", "open") != -1i64 {
+        return 6
+    }
+    return 0
+}
+
+#[test]
+fn best_prefers_exact_then_prefix() i64 {
+    let mut p: Palette = Palette(vec_new(), vec_new(), vec_new())
+    p.register("open", 1i64, 1i64)
+    p.register("open_file", 2i64, 1i64)
+    p.register("reopen", 3i64, 1i64)
+    p.register("save", 4i64, 1i64)
+    let b: i64 = p.best("open")
+    if b != 0i64 || p.id_at(b) != 1i64 {
+        return 1
+    }
+    // "o" 前缀：open(80) 先于 open_file(80)，reopen 只是 contains(50)
+    let c: i64 = p.best("o")
+    if c != 0i64 || p.id_at(c) != 1i64 {
+        return 2
+    }
+    // 禁用 open 后选到 open_file
+    p.set_enabled(0i64, false)
+    let d: i64 = p.best("open")
+    if d != 1i64 || p.id_at(d) != 2i64 {
+        return 3
+    }
+    // 空查询：第一个 enabled
+    let e: i64 = p.best("")
+    if e != 1i64 {
+        return 4
+    }
+    // 无匹配
+    if p.best("zzz") != -1i64 {
+        return 5
+    }
+    return 0
+}
+
+#[test]
+fn ranked_orders_by_score_then_registration() i64 {
+    let mut p: Palette = Palette(vec_new(), vec_new(), vec_new())
+    p.register("a", 1i64, 1i64)
+    p.register("ab", 2i64, 1i64)
+    p.register("ba", 3i64, 1i64)
+    p.register("b", 4i64, 1i64)
+    let r: Vec<i64> = p.ranked("a")
+    if vec_len(r) != 3usize {
+        return 1
+    }
+    if vec_get(r, 0usize) != 1i64 || vec_get(r, 1usize) != 2i64 || vec_get(r, 2usize) != 3i64 {
+        return 2
+    }
+    let r2: Vec<i64> = p.ranked("b")
+    if vec_len(r2) != 3usize {
+        return 3
+    }
+    // b(100) -> ba(80) -> ab(50)
+    if vec_get(r2, 0usize) != 4i64 || vec_get(r2, 1usize) != 3i64 || vec_get(r2, 2usize) != 2i64 {
+        return 4
+    }
+    if p.match_count("a") != 3i64 || p.match_count("b") != 3i64 || p.match_count("z") != 0i64 {
+        return 5
+    }
+    return 0
+}
+
+#[test]
+fn enabled_filtering_and_mutation() i64 {
+    let mut p: Palette = Palette(vec_new(), vec_new(), vec_new())
+    p.register("open", 1i64, 1i64)
+    p.register("open_file", 2i64, 0i64)
+    p.register("reopen", 3i64, 1i64)
+    if p.enabled_at(1i64) != 0i64 || p.enabled_at(-1i64) != -1i64 || p.enabled_at(9i64) != -1i64 {
+        return 1
+    }
+    if p.match_count("open") != 2i64 {
+        return 2
+    }
+    let r: Vec<i64> = p.ranked("open")
+    if vec_len(r) != 2usize || vec_get(r, 0usize) != 1i64 || vec_get(r, 1usize) != 3i64 {
+        return 3
+    }
+    if !p.set_enabled(1i64, true) {
+        return 4
+    }
+    if p.match_count("open") != 3i64 || p.best("open") != 0i64 {
+        return 5
+    }
+    if p.set_enabled(-1i64, true) || p.set_enabled(99i64, false) {
+        return 6
+    }
+    if !p.set_enabled(0i64, false) || !p.set_enabled(2i64, false) || p.best("open") != 1i64 {
+        return 7
+    }
+    return 0
+}
+
+#[test]
+fn empty_and_clear_and_ties() i64 {
+    let mut p: Palette = Palette(vec_new(), vec_new(), vec_new())
+    if p.count() != 0i64 || p.best("x") != -1i64 || p.match_count("") != 0i64 {
+        return 1
+    }
+    if vec_len(p.ranked("x")) != 0usize {
+        return 2
+    }
+    if p.name_eq(0i64, "x") || p.id_at(0i64) != -1i64 {
+        return 3
+    }
+    // 同分按注册顺序（两个 contains）
+    p.register("xaa", 10i64, 1i64)
+    p.register("yaa", 11i64, 1i64)
+    let r: Vec<i64> = p.ranked("aa")
+    if vec_len(r) != 2usize || vec_get(r, 0usize) != 10i64 || vec_get(r, 1usize) != 11i64 {
+        return 4
+    }
+    // 空查询：按注册顺序返回所有 enabled
+    let all: Vec<i64> = p.ranked("")
+    if vec_len(all) != 2usize || vec_get(all, 0usize) != 10i64 || vec_get(all, 1usize) != 11i64 {
+        return 5
+    }
+    p.clear()
+    if p.count() != 0i64 || p.match_count("") != 0i64 {
+        return 6
+    }
+    // clear 后可重新注册
+    p.register("z", 20i64, 1i64)
+    if p.best("z") != 0i64 || p.id_at(0i64) != 20i64 {
+        return 7
+    }
+    return 0
+}

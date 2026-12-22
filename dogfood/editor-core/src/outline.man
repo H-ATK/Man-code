@@ -1,0 +1,296 @@
+// dogfood/editor-core/src/outline.man -- GL-06 D0.7：源码大纲/符号扫描（纯内存、零文件 I/O）
+// 状态：🟡 D0.7 扩展（2026-12-22；并行 AI-1 docs-delivery）。只验证语言/工具链，不是编辑器产品。
+// 验证：lanc test dogfood\editor-core\src\outline.man
+//
+// 设计（D0.7 边界，如实）：
+// - 只扫**顶层**声明：fn / unsafe fn / struct / enum / trait；kind：1 fn、2 struct、3 enum、4 trait；
+// - 跳过缩进行（impl 内方法/函数体局部）、`//` 注释行、`#[...]` 属性行；不解析泛型约束/参数/返回类型；
+// - 名字 = 声明关键字后到首个分隔符（空格/`(`/`{`/`:`/`<`/`\r`）之间的切片；支持 `struct Pair(...)`、`fn max<T>`；
+// - 不建 AST、不做作用域/重名消解/嵌套符号/`const`/`static`/`impl` 符号；不处理字符串里伪造的声明（行扫描启发式）；
+// - 不返回 &str；名字借用输入 text 的切片（&str，Copy）；结果存 `Vec<&str>`（可 vec_get）；扫描用 `scan(&mut self, text)` 写入，
+//   不返回含 &str 字段的结构体（D0 发现 F1）。
+
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+
+struct Outline {
+    kinds: Vec<i64>,
+    names: Vec<&str>,
+    lines: Vec<i64>,
+}
+
+impl Outline {
+    fn count(&self) i64 {
+        return vec_len(self.names) as i64
+    }
+
+    fn kind_at(&self, idx: i64) i64 {
+        if idx < 0i64 || idx >= self.count() {
+            return -1i64
+        }
+        return vec_get(self.kinds, idx as usize)
+    }
+
+    fn line_at(&self, idx: i64) i64 {
+        if idx < 0i64 || idx >= self.count() {
+            return -1i64
+        }
+        return vec_get(self.lines, idx as usize)
+    }
+
+    fn name_eq(&self, idx: i64, expect: &str) bool {
+        if idx < 0i64 || idx >= self.count() {
+            return false
+        }
+        let s: &str = vec_get(self.names, idx as usize)
+        return str_eq(s, expect)
+    }
+
+    fn count_kind(&self, kind: i64) i64 {
+        let n: usize = vec_len(self.kinds)
+        let mut c: i64 = 0i64
+        let mut i: usize = 0usize
+        while i < n {
+            if vec_get(self.kinds, i) == kind {
+                c += 1i64
+            }
+            i += 1usize
+        }
+        return c
+    }
+
+    // 按名字找第一个符号下标；找不到 -1
+    fn find(&self, name: &str) i64 {
+        let n: usize = vec_len(self.names)
+        let mut i: usize = 0usize
+        while i < n {
+            let s: &str = vec_get(self.names, i)
+            if str_eq(s, name) {
+                return i as i64
+            }
+            i += 1usize
+        }
+        return -1i64
+    }
+
+    fn clear(&mut self) {
+        vec_clear(self.kinds)
+        vec_clear(self.names)
+        vec_clear(self.lines)
+    }
+
+    fn scan(&mut self, text: &str) {
+        let n: i64 = text.len as i64
+        let mut start: i64 = 0i64
+        let mut line_no: i64 = 1i64
+        while start < n {
+            let rel: i64 = str_find(text[(start as usize)..(n as usize)], "\n")
+            let mut end: i64 = n
+            if rel >= 0i64 {
+                end = start + rel
+            }
+            let line: &str = text[(start as usize)..(end as usize)]
+            self.scan_line(line, line_no)
+            if rel < 0i64 {
+                break
+            }
+            start = end + 1i64
+            line_no += 1i64
+        }
+    }
+
+    fn scan_line(&mut self, line: &str, line_no: i64) {
+        let len: i64 = line.len as i64
+        if len == 0i64 {
+            return
+        }
+        let c0 = line[0..1]
+        // 缩进行（impl 内方法/函数体局部）跳过
+        if str_eq(c0, " ") || str_eq(c0, "\t") {
+            return
+        }
+        // 注释/属性行跳过
+        if str_starts_with(line, "//") || str_starts_with(line, "#[") {
+            return
+        }
+        let mut kind: i64 = 0i64
+        let mut from: i64 = 0i64
+        if str_starts_with(line, "fn ") {
+            kind = 1i64
+            from = 3i64
+        } else if str_starts_with(line, "unsafe fn ") {
+            kind = 1i64
+            from = 10i64
+        } else if str_starts_with(line, "struct ") {
+            kind = 2i64
+            from = 7i64
+        } else if str_starts_with(line, "enum ") {
+            kind = 3i64
+            from = 5i64
+        } else if str_starts_with(line, "trait ") {
+            kind = 4i64
+            from = 6i64
+        } else {
+            return
+        }
+        let end: i64 = name_end(line, from)
+        if end <= from {
+            return
+        }
+        let name: &str = line[(from as usize)..(end as usize)]
+        vec_push(self.kinds, kind)
+        vec_push(self.names, name)
+        vec_push(self.lines, line_no)
+    }
+}
+
+// 名字结束位置：空格 / '(' / '{' / ':' / '<' / '\r' / 行尾
+fn name_end(s: &str, from: i64) i64 {
+    let n: i64 = s.len as i64
+    let mut i: i64 = from
+    while i < n {
+        let c = s[i as usize..(i + 1i64) as usize]
+        if str_eq(c, " ") || str_eq(c, "(") || str_eq(c, "{") || str_eq(c, ":") || str_eq(c, "<") || str_eq(c, "\r") {
+            return i
+        }
+        i += 1i64
+    }
+    return n
+}
+
+// ---------------------------------------------------------------- tests
+
+#[test]
+fn scan_basic_top_level_symbols() i64 {
+    let mut o: Outline = Outline(vec_new(), vec_new(), vec_new())
+    let src: &str = "struct Point {\n    x: i64,\n}\n\nfn area(p: Point) i64 {\n    return 0\n}\n\nenum Shape {\n}\n\ntrait Show {\n}\n"
+    o.scan(src)
+    if o.count() != 4i64 {
+        return 1
+    }
+    if o.kind_at(0i64) != 2i64 || !o.name_eq(0i64, "Point") || o.line_at(0i64) != 1i64 {
+        return 2
+    }
+    if o.kind_at(1i64) != 1i64 || !o.name_eq(1i64, "area") || o.line_at(1i64) != 5i64 {
+        return 3
+    }
+    if o.kind_at(2i64) != 3i64 || !o.name_eq(2i64, "Shape") || o.line_at(2i64) != 9i64 {
+        return 4
+    }
+    if o.kind_at(3i64) != 4i64 || !o.name_eq(3i64, "Show") || o.line_at(3i64) != 12i64 {
+        return 5
+    }
+    if o.count_kind(1i64) != 1i64 || o.count_kind(2i64) != 1i64 || o.count_kind(3i64) != 1i64 || o.count_kind(4i64) != 1i64 {
+        return 6
+    }
+    return 0
+}
+
+#[test]
+fn skips_indented_comments_and_attrs() i64 {
+    let mut o: Outline = Outline(vec_new(), vec_new(), vec_new())
+    let src: &str = "// fn fake_comment() {\n#[naked]\nfn real_one() {\n}\nstruct S {\n}\nimpl S {\n    fn method(&self) {\n    }\n    unsafe fn inner() {\n    }\n}\n// struct Fake {\nfn after_impl() {\n}\n"
+    o.scan(src)
+    if o.count() != 3i64 {
+        return 1
+    }
+    if !o.name_eq(0i64, "real_one") || o.line_at(0i64) != 3i64 {
+        return 2
+    }
+    if !o.name_eq(1i64, "S") || o.kind_at(1i64) != 2i64 || o.line_at(1i64) != 5i64 {
+        return 3
+    }
+    if !o.name_eq(2i64, "after_impl") || o.line_at(2i64) != 14i64 {
+        return 4
+    }
+    if o.find("method") != -1i64 || o.find("inner") != -1i64 || o.find("fake_comment") != -1i64 {
+        return 5
+    }
+    if o.find("Fake") != -1i64 {
+        return 6
+    }
+    return 0
+}
+
+#[test]
+fn generics_tuples_unsafe_and_naked() i64 {
+    let mut o: Outline = Outline(vec_new(), vec_new(), vec_new())
+    let src: &str = "struct Pair(i64, i64)\nfn max<T: Ord>(a: T, b: T) T {\nunsafe fn raw() {\n#[naked]\nfn _start_stub() {\nfn _start() ! {\n"
+    o.scan(src)
+    if o.count() != 5i64 {
+        return 1
+    }
+    if !o.name_eq(0i64, "Pair") || o.kind_at(0i64) != 2i64 || o.line_at(0i64) != 1i64 {
+        return 2
+    }
+    if !o.name_eq(1i64, "max") || o.kind_at(1i64) != 1i64 || o.line_at(1i64) != 2i64 {
+        return 3
+    }
+    if !o.name_eq(2i64, "raw") || o.kind_at(2i64) != 1i64 || o.line_at(2i64) != 3i64 {
+        return 4
+    }
+    if !o.name_eq(3i64, "_start_stub") || o.kind_at(3i64) != 1i64 || o.line_at(3i64) != 5i64 {
+        return 5
+    }
+    if !o.name_eq(4i64, "_start") || o.line_at(4i64) != 6i64 {
+        return 6
+    }
+    if o.count_kind(1i64) != 4i64 || o.count_kind(2i64) != 1i64 || o.count_kind(3i64) != 0i64 {
+        return 7
+    }
+    return 0
+}
+
+#[test]
+fn find_queries_and_duplicates() i64 {
+    let mut o: Outline = Outline(vec_new(), vec_new(), vec_new())
+    let src: &str = "fn dup() {\n}\nfn other() {\n}\nfn dup() {\n}\nstruct dup {\n}\n"
+    o.scan(src)
+    if o.count() != 4i64 {
+        return 1
+    }
+    if o.find("dup") != 0i64 {
+        return 2
+    }
+    if o.find("other") != 1i64 || o.find("missing") != -1i64 {
+        return 3
+    }
+    if o.kind_at(3i64) != 2i64 || !o.name_eq(3i64, "dup") || o.line_at(3i64) != 7i64 {
+        return 4
+    }
+    if o.kind_at(-1i64) != -1i64 || o.kind_at(4i64) != -1i64 {
+        return 5
+    }
+    if o.line_at(-1i64) != -1i64 || o.line_at(4i64) != -1i64 || o.name_eq(9i64, "x") {
+        return 6
+    }
+    if o.count_kind(1i64) != 3i64 || o.count_kind(2i64) != 1i64 {
+        return 7
+    }
+    o.clear()
+    if o.count() != 0i64 || o.find("dup") != -1i64 || o.count_kind(1i64) != 0i64 {
+        return 8
+    }
+    return 0
+}
+
+#[test]
+fn empty_and_non_declaration_text() i64 {
+    let mut o: Outline = Outline(vec_new(), vec_new(), vec_new())
+    o.scan("")
+    if o.count() != 0i64 {
+        return 1
+    }
+    o.scan("let x = 1\n// fn fake() {\nimpl Foo {\n}\nconst K: i64 = 1\nstatic mut S: i64 = 0\n")
+    if o.count() != 0i64 {
+        return 2
+    }
+    // 无尾随换行/空行
+    o.scan("\n\nfn last() {\n}\n\n")
+    if o.count() != 1i64 || !o.name_eq(0i64, "last") || o.line_at(0i64) != 3i64 {
+        return 3
+    }
+    return 0
+}
