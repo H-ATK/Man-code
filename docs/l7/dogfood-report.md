@@ -1,0 +1,136 @@
+# Gate-L Dogfood 报告（GL-06）— 阶段收口：D0–D0.8；**结论：GL-06 未完成**
+
+> 角色：并行 AI-1 `docs-delivery`（task-4/5/8/10/11/13/16；2026-12-22）｜**状态：🟡 阶段收口报告；GL-06 未完成；不得作为 Gate-L 通过证据**。
+> 位置：`docs/l7/dogfood-report.md`（`docs/l7/dogfood-plan.md` 约定的 Gate-L 证据位置；本文件为 **D0–D0.8 阶段收口**，D1–D4 之后需出**最终版**）。
+> 关联：`docs/l7/dogfood-plan.md`、`dogfood/editor-core/README.md`、`dogfood/editor-core/verify.ps1`、`docs/l9.5/gl-06-dogfood-d0-2026-12-22.{md,json}`、`docs/l9.5/gl-06-d0-findings-routing-2026-12-22.md`、`docs/l9.5/parallel-docs-requests-2026-12-22.md` R-09/R-10。
+> 证据基线：`339f4383`（七期 D0.8/HTML 307,605/片段逐例）；`4ae932a4`（Lead GAP-33 纳入 F10）；详见 `gl-06-dogfood-d0-2026-12-22.json`（`git_head=3879f705`）。
+
+## 0. 结论（先看这里）
+
+- **GL-06 未完成**。行数数值（5,355）虽已过 5k，但 Gate-L 的 dogfood 判定要求的是**可运行编辑器核心 + Win/Linux 双端 + 真实文件/LSP/DAP 闭环 + 性能/内存 + 报告**；本阶段只完成了**纯内存核心切片（D0–D0.8）**。
+- **已完成**：`dogfood/editor-core/` **18 个纯内存模块 / 91 个 `#[test]` / 5,355 行**（测试 2,667 / 代码+注释 ~2,359 / 空行 329）；`lanc test` **91 passed / 0 failed**（21.38s）；**借用检查误报 0**（D0–D0.8 共 5,355 行）；崩溃/错值/UB 在测试中 0；语言边界与文档发现已分诊（F1–F10 → GAP-33/GL-04f/文档修复）。
+- **未完成（阻塞 GL-06）**：
+  1. **文件打开/保存**（D1）→ 被 **GL-08 G8-1 文件 I/O** 阻塞（语言当前无文件 API）；
+  2. **LSP stdio 客户端/诊断闭环**（D4）→ 被 **GL-08 G8-2/3 进程/stdio** 阻塞；当前只有内存帧/会话/分派/JSON 校验；
+  3. **真实 10k 行文件性能/内存/输入延迟** → 无文件 I/O，未测；
+  4. **Windows + Linux 双端各跑通** → 本阶段仅 Windows 单机 `lanc test`；Linux 未跑（Linux full 属 CI/verify 线，且当前另有 exit 101 等，不属本报告）；
+  5. **DAP 行断点、`fmt`/`pkg`/`lsp` 工具链卡点** → 未在 dogfood 中使用/未测；
+  6. **真实编辑/保存 `.man`、交互 smoke、打开真实源码文件** → 未做；
+  7. **最终版报告**（D5）→ 本文件是阶段收口；GL-06 通过需 D1–D4 后出最终版。
+- **为什么停在这里**：语言当前缺 GL-08（文件/进程/stdio），继续在纯内存里加模块不会推进 GL-06 判定；**不再为行数加模块**（D0.8 已明确“行数过 5k 但未完成”；D0.9 仅在有真正新能力时考虑，否则停）。
+- **下一步**：主线排 **GL-08 G8-1/G8-2** → D1 文件 I/O → D4 LSP/stdio → 双端/性能内存 → 本报告出**最终版**；在此之前 **Gate-L 不能标过、GL-06 不关闭**。
+
+## 1. 范围与方法
+
+- **对象**：`dogfood/editor-core/`（仅语言验证，不是编辑器产品；不复制 `Man编辑器开发` 代码；不依赖 Rust/TS/Python 运行时；测试/工具用宿主 PowerShell 脚本仅做统计/只读验证）。
+- **方法**：在主线门/锁空窗口，用现有 `target/debug/lanc.exe`（mtime 2026-12-22 13:12:11；**未重建、未跑 cargo/check**）执行 `lanc test dogfood\editor-core\src`（目录递归发现；每个 `.man` 独立编译/运行）；`verify.ps1` 统计行数/测试并写 JSON。
+- **阶段**：D0（5 模块/23 测试/1,114 行）→ D0.5（8/42/2,287）→ D0.6（12/61/3,464）→ D0.7（16/81/4,631）→ **D0.8（18/91/5,355）**；每期均在门/锁空窗口验证。
+- **不做的验证**：未跑 cargo/check.cmd/QEMU/VM/真机；未跑 `lanc build/run/fmt/pkg/lsp/dap`（dogfood 未用到）；未做 fuzz/属性测试/真实输入；未做性能/内存基准。
+- **GAP-33（Lead IR-17 + F10 补充）**：D0 发现 F1/F2/F4/F8/F10 已登记 `设计文档/22-规范缺口与冻结条件.md` GAP-33（已知语言边界、**非 Gate-L 阻塞**、D1/GL-04f 设计输入、不改行为）；F3→GL-04f、F5→已文档化、F6/F7 正面；F9 教程已修。**不改核心/22**。
+
+## 2. 模块与规模（D0–D0.8；`verify.ps1` 当次）
+
+| 模块 | 行数 | 测试 | 内容 |
+|---|---:|---:|---|
+| `text_buffer.man` | 196 | 5 | 行缓冲：push/insert/take/pop/delete_into_undo/undo_delete/clear |
+| `highlight.man` | 329 | 6 | 词法级高亮：27 关键字、行注释、字符串（`\"`/串内 `//`）、数字、属性 |
+| `file_tree.man` | 358 | 6 | 文件树：根/子/depth/parent/child_count/leaf/open/toggle/expand_all/visible_rows |
+| `command.man` | 134 | 3 | 命令表/快捷键：register/find(first-wins)/has/has_binding |
+| `lsp_msg.man` | 310 | 7 | LSP 帧：Content-Length 帧、header_end/declared_length/body_len/is_well_formed、typed 帧/body 查询 |
+| `selection.man` | 293 | 5 | 选区/光标：anchor+cursor、方向无关 start/end、line_span、contains（终点开）、extend/collapse/clear |
+| `search.man` | 306 | 5 | 行集合 `Vec<&str>` 字面量搜索：find_next/prev（夹取）/count/find_all/find_col/line_len/line_eq |
+| `command_history.man` | 361 | 5 | 命令历史：record（连续去重/limit 淘汰）、prev/next、prefix_count/first_prefix/reset |
+| `undo_redo.man` | 246 | 5 | 多级 undo/redo 快照：set/undo/redo/depth/reset（新分支清 redo） |
+| `range_edit.man` | 257 | 5 | 整行范围编辑：insert_at/replace_at/delete_range/truncate/clear（夹取） |
+| `json_scan.man` | 443 | 5 | JSON 子集扫描/校验：递归下降 object/array/string/number/literal；valid_json/root_kind |
+| `dispatch.man` | 231 | 4 | LSP/消息分派表：register/find(first-wins)/kind_of/prefix_count/handler_at/clear |
+| `search_replace.man` | 211 | 5 | 单行字面量替换：count/replace_first/replace_all/replace_count；String 构建；非重叠/不递归 |
+| `command_palette.man` | 319 | 5 | 命令面板：score（exact/prefix/contains/空/不匹配）、best、ranked（分高在前、同分注册序）、enable/disable |
+| `lsp_session.man` | 341 | 5 | LSP 会话状态机（new→init_sent→ready→shutdown_sent→exited）+ pending 请求表（id→method） |
+| `outline.man` | 296 | 5 | 顶层符号大纲：fn/unsafe fn/struct/enum/trait；跳缩进/注释/属性；泛型/元组/naked 名字 |
+| `multi_cursor.man` | 386 | 5 | 多光标：去重/首光标 auto-primary、删 primary→最后剩余、整体原子移动、稳定排序且 primary 跟随值 |
+| `path_util.man` | 338 | 5 | 纯字符串路径：base_eq/dir_eq/ext_eq、is_absolute、normalize（`.`/`..`/盘符/反斜杠）→ String |
+| **合计** | **5,355** | **91** | **18 模块**；测试段 2,667 行、代码+注释约 2,359 行、空行 329 |
+
+- 证据：`docs/l9.5/gl-06-dogfood-d0-2026-12-22.json`（逐模块行数/测试/耗时、`git_head=3879f705`）；`verify.ps1` 输出可复现。
+- 说明：行数按 `verify.ps1` 口径（含注释/空行/测试）；**非生成代码**；18 个模块均为真实编辑器核心数据/算法切片（不是为凑行数堆的占位）。
+
+## 3. 指标（`docs/l7/dogfood-plan.md` §4 必记项）
+
+| 指标 | 结果 | 说明 |
+|---|---|---|
+| 代码行数（总/测试/非生成） | **5,355** / 2,667 / 全部手写非生成 | 18 文件；口径见 §2/JSON |
+| 借用检查误报/千行 | **0 / 5,355 行（0.0/千行）**；最小复现：无 | 未发现误报；**F1/F2/F4/F8/F10 是语言边界/限制（GAP-33），F9 是文档**，不是误报；F6/F7 为正面证据 |
+| 缺失标准库/语言能力 | 文件 I/O、进程/stdio、时间、线程/Unicode、std 容器/字符串等（GL-08 等） | 本阶段只用现有子集；`Vec<String>` 读取/`&str` 字段返回/开区间切片/`mod` 等边界见 F1–F10 |
+| 编译时间（冷/热） | **未分别测**；`lanc test` 18 文件编译+运行共 **21.38s** | 单机 Windows；不是冷/热基准；不伪造 |
+| 产物大小 | **未测**（纯内存测试；未做 `lanc build` 单产物） | D1 有文件/产物后再记 |
+| 运行时性能：打开 1 万行文件/输入延迟/内存 | **未测** | 无文件 I/O（GL-08）；不伪造 |
+| 工具链卡点 | 仅用 `lanc test`；`fmt`/`pkg`/`lsp`/`dap` 未用于 dogfood | D4/D5 再测；`lanc test` 目录发现可用 |
+| 崩溃/错值/UB | 测试中 **0**（91/91 通过；无 panic） | 范围仅测试输入；未 fuzz/未真实输入；不宣称全局 0 |
+| Windows/Linux 双端 | **仅 Windows 单机**；Linux 未跑 | GL-06 双端项未达 |
+| 真实文件打开/编辑/保存 | **未做**（无文件 I/O） | D1 阻塞于 GL-08 G8-1 |
+| LSP 诊断闭环 / DAP 行断点 | **未做**（LSP 仅内存帧/会话/分派/JSON 校验；无 stdio/进程；DAP 未做） | D4 阻塞于 GL-08 G8-2/3 |
+| 测试/构建可复现 | 是（现有 `lanc` + `verify.ps1`） | 见 §7 |
+
+## 4. 发现 F1–F10 与路由（Lead 已裁决）
+
+> 完整最小复现/证据：`docs/l9.5/gl-06-d0-findings-routing-2026-12-22.md`；GAP-33：`设计文档/22-规范缺口与冻结条件.md` L74（Lead 登记；本线未改 22/核心）。
+
+| ID | 现象（摘要） | 分类/路由 | 状态 |
+|---|---|---|---|
+| F1 | 含 `&str` 字段的结构体不能从函数返回（`E-BORROW-ESCAPE`；v1 无生命周期） | **GAP-33**（→GAP-01/GL-04b）；非 Gate-L 阻塞；D1 设计输入 | 已登记；内联构造规避 |
+| F2 | `Vec<String>` 非 Copy 不能 `vec_get`/索引（`E-UNSUPPORTED`）；只能 pop/remove 移出 | **GAP-33**（→GAP-03/GL-11c）；D1 设计输入 | 已登记；D0 用移出/`Vec<&str>` |
+| F3 | Vec 内建要求 place 写法（`vec_push(self.lines, x)` 而非 `&mut self.lines`） | **→ GL-04f**（设计/人体工学；非安全错） | 教程/示例已文档化 |
+| F4 | `string_push_char(s, 65 as char)` → `E-CAST-INVALID`（i32 不能 as char） | **GAP-33**（→GL-04f） | 已登记；低优先 |
+| F5 | `print`/`format` 必须含真插值 `@`；纯 `@@` 报 `E-FORMAT-MISUSE` | **→ 已文档化**（GL-05/GL-11c） | 教程/示例已修 |
+| F6 | 正面：仅含 `i64`/`bool` 的结构体可返回；`Vec<i64>` 可返回；`Vec<&str>` 可 get；`&str` 切片/`str_*` 正常 | 正面证据（D1 设计参考） | 记录；无需修 |
+| F7 | 正面：自递归（JSON 递归下降）、深层嵌套、`Vec<&str>`/`Vec<i64>` 字段、`&str` 字段可变结构体；D0.6 一次通过 | 正面证据 | 记录；无需修 |
+| F8 | 开区间切片 `s[i..]` → `E-PARSE-EXPR`；需显式终点 `s[i..n]`（`s[i..3usize]` 通过） | **GAP-33**（→GL-04f/GAP-19） | 已登记；工作区/教程按显式终点 |
+| F9 | 教程 §6.5 `Result::Err(1)` 未后缀 i32 → `E-TYPE-MISMATCH` | 文档/易用性（教程已修 `1i64`；GL-11c 输入） | **已修教程**；GAP-33 注“F9 教程已修” |
+| F10 | 教程 §10.1 旧文称 inline `mod` 可用；实际 `mod` **整体未实现**（07 §3.2/OQ-25；`E-PARSE-ITEM`） | **GAP-33**（→GL-04f；07 已如实记未实现）；教程已标 ⬜/改说明 | **已修教程**；已登记 GAP-33（Lead 4ae932a4） |
+
+- 借用误报：**0/5,355**；F1–F10 中无“误报”类；F9/F10 为文档发现（已修教程，不改核心）。
+- 教程/片段检查（GL-05 交叉）：33 片段逐例 = 22 自包含 + 1 上下文 + 1 反例 + 9 非代码；0 失败；19 完整 `fn main` 块 19/19；见 `gl-05-fragments-2026-12-22.md`。**D0.8 无新语言边界**。
+
+## 5. 已知限制（本阶段不做/做不到）
+
+- **文件/目录/持久化**：无文件 I/O、目录扫描、保存/另存、重命名/移动子树；`file_tree` 仅内存模型。
+- **进程/stdio/LSP 客户端/DAP**：无进程/管道/stdio；`lsp_msg`/`lsp_session`/`dispatch`/`json_scan` 仅内存；无真实 `lanc lsp` 闭环、无 DAP。
+- **编辑交互**：无真实渲染/鼠标/键盘/光标交互；无字符级编辑/选区联动/多光标撤销；高亮仅单行词法级（无跨行/块注释/Unicode 列宽）；无正则/大小写折叠/多行替换；JSON 无 DOM/重复键/深度上限/错误定位；无补全模型/窗口布局/事务。
+- **工具链**：未用 `lanc fmt`/`pkg`/`lsp`/`dap`/`doctor`；仅 `lanc test`；未测冷/热编译与产物大小。
+- **性能/内存**：未打开 1 万行文件（无文件 I/O）；无输入延迟/内存/基准。
+- **平台**：仅 Windows 单机；Linux 未跑；不涉及 arm64/真机；dogfood 不替代真机/双端/干净环境验证。
+- **范围性**：测试输入小且可控；无 fuzz/属性测试/真实语料；0 崩溃仅指测试范围。
+- **GL-06 之外**：GL-05/07 的关闭仍各自待证；本报告不声明其完成。
+
+## 6. Gate-L 判定对照（GL-06；`docs/l7/dogfood-plan.md` §5）
+
+| 判据 | 结果 | 说明 |
+|---|---|---|
+| ≥5,000 行，非玩具 | 🟡 **行数数值达到（5,355）**；整项 **未达** | 18 个真实模块/91 测试；但仅为纯内存切片，无可运行编辑器/文件/LSP；整项 Gate-L 判定不满足 |
+| Windows + Linux 至少各跑通一次 | ⬜ 未达 | 仅 Windows `lanc test`；Linux 未跑 |
+| 真实打开/编辑/保存 `.man` 文件 | ⬜ 未达 | 无文件 I/O（GL-08 G8-1） |
+| LSP 诊断闭环；DAP 行断点 | ⬜ 未达 | 无 stdio/进程；DAP 未做 |
+| 借用误报量化 | 🟢 已量化 | 0/5,355 行（未发现；边界见 F1–F10） |
+| 缺口清单回流 GL-04/GL-05 | 🟢 已回流 | F1/F2/F4/F8/F10→GAP-33；F3→GL-04f；F5 文档化；F6/F7 正面；F9/F10 教程已修 |
+| 报告落盘 `docs/l7/dogfood-report.md` | 🟡 **阶段收口报告已落盘**（本文件） | 明确 GL-06 未完成；D1–D4 后出最终版；**不得标 Gate-L 通过** |
+
+**判定**：**GL-06 未完成**；Gate-L 不能标过；需要 GL-08（文件/进程/stdio）解锁 D1/D4，再补双端/性能/最终报告。
+
+## 7. 复现与证据
+
+```powershell
+# 1) 91 测试 + 行数统计 + JSON（只读；现有 lanc；不跑 cargo/QEMU）
+powershell -NoProfile -ExecutionPolicy Bypass -File dogfood\editor-core\verify.ps1 -JsonOut docs\l9.5\gl-06-dogfood-d0-2026-12-22.json
+# 2) 直接跑测试
+lanc test dogfood\editor-core\src
+```
+
+- 证据：`docs/l9.5/gl-06-dogfood-d0-2026-12-22.json`（当次 18 模块/91 测试/5,355 行/21.38s；`git_head=3879f705`）；`docs/l9.5/gl-06-dogfood-d0-2026-12-22.md`；`dogfood/editor-core/README.md`；`docs/l9.5/gl-06-d0-findings-routing-2026-12-22.md`；`设计文档/22` GAP-33（Lead 登记）。
+- 本报告：`docs/l7/dogfood-report.md`（阶段收口；**最终版待 D1–D4**）。
+
+## 8. 与计划/请求的关系
+
+- `docs/l7/dogfood-plan.md`：D0–D0.8 已落地；D1/D4 被 GL-08 阻塞；D5 报告阶段收口（本文件）；**Gate-L 判定未过**。
+- 请求：**GL-08 G8-1（文件）/G8-2/3（进程/stdio）排期**（R-09）；GL-06 解锁后按 D1→D4→双端/性能→最终报告推进；**不再为行数加模块**。
+- 不宣称：GL-06 完成、≥5k 达标（行数过 5k 但整项未完成）、Gate-L 通过、1.0 完成/发布、Windows+Linux 双端、LSP/DAP 闭环；dogfood ≠ 真机/干净环境。

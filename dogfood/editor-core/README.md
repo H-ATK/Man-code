@@ -1,6 +1,6 @@
 # dogfood/editor-core — GL-06 D0（纯内存核心）
 
-> 状态：🟡 **D0–D0.8 已落地并可测**（2026-12-22；并行 AI-1 `docs-delivery`；D0.8 七期 18:5x 实测）；**行数数值已过 5k（5,355）但不是 GL-06 完成**（缺文件/LSP/双端/报告）。
+> 状态：🟡 **D0–D0.8 已落地并可测**（2026-12-22；并行 AI-1 `docs-delivery`；D0.8 七期 18:5x 实测）；**行数数值已过 5k（5,355）但不是 GL-06 完成**（缺文件/LSP/双端/性能内存；**阶段收口报告 `docs/l7/dogfood-report.md` 已落盘、明确未完成**；最终版待 D1–D4）。
 > 计划/依赖：`docs/l7/dogfood-plan.md`；证据：`docs/l9.5/gl-06-dogfood-d0-2026-12-22.md` / `.json`；总览 `dogfood/README.md`。
 > 纪律：只做语言/工具链验证，**不是编辑器产品**；不依赖 GL-08 文件/进程/线程/时间；不写 Rust/TS/Python 运行时替代。
 

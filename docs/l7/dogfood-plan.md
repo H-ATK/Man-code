@@ -1,6 +1,6 @@
 # Gate-L Dogfood 预演计划（GL-06）
 
-> 状态：🟡 **D0–D0.8 已落地（2026-12-22 二/四/五/六/七期：`dogfood/editor-core/` 纯内存 18 模块 / 91 测试；5,355 行；行数数值已过 5k）；文件 I/O、LSP stdio、Win/Linux 闭环、报告均未做 → GL-06 未完成**；不再为行数加模块；这是语言出口验收，不是编辑器产品开发。
+> 状态：🟡 **D0–D0.8 已落地（2026-12-22 二/四/五/六/七期：`dogfood/editor-core/` 纯内存 18 模块 / 91 测试；5,355 行；行数数值已过 5k）；文件 I/O、LSP stdio、Win/Linux 闭环、性能内存未做；阶段收口报告已落盘（`docs/l7/dogfood-report.md`；明确 GL-06 未完成）→ GL-06 未完成**；不再为行数加模块；这是语言出口验收，不是编辑器产品开发。
 > D0 证据：`docs/l9.5/gl-06-dogfood-d0-2026-12-22.md` / `.json`；验证：`dogfood\editor-core\verify.ps1`。
 > Gate 清单：`C:\Users\20823\Desktop\Man语言开发\规划清单\Man三环Gate清单.md` GL-06。
 > 纪律：dogfood 程序只用于验证语言/工具链；不把编辑器产品源码提前写进 `Man编辑器开发`（D72）。
@@ -29,7 +29,7 @@
 | D2 编辑 | 字符级编辑/搜索替换 + 真实渲染/光标交互（D0.6 已有内存多级 undo/redo、选区/范围/JSON/分派切片） | D1 | 2.5k 行；交互 smoke |
 | D3 语法 | 词法高亮 + 文件树 + 命令 | D0 + D1 | 4k 行；打开真实 `.man` 文件 |
 | D4 LSP | LSP 客户端 + 诊断显示 | **GL-08 G8-2/3 进程/stdio** | 5k 行；真实 `lanc lsp` 闭环 |
-| D5 报告 | 指标 + 缺口 + 结论 | D1–D4 | Gate-L 证据 `docs/l7/dogfood-report.md` |
+| D5 报告 | 指标 + 缺口 + 结论 | D1–D4 | Gate-L 证据 `docs/l7/dogfood-report.md`；**阶段收口已落盘（D0–D0.8；明确未完成）；最终版待 D1–D4** |
 
 - **否决**：不写 Rust/TS/Python 运行时替代 Man；不复制编辑器产品代码；不把“能跑内存测试”写成“文件/LSP 已通”；不把计划/行数估算写成已完成。
 - **请求**：GL-08 host std 排期（文件/进程/stdio）是 GL-06 的解锁条件；见 `docs/l9.5/parallel-docs-requests-2026-12-22.md` R-09。
@@ -81,13 +81,16 @@ Man语言开发/dogfood/editor-core/   # 仅语言验证，不是产品
 
 ## 5. Gate-L 判定
 
-- [ ] ≥5,000 行，非玩具；
-- [ ] Windows + Linux 至少各跑通一次；
-- [ ] 真实打开/编辑/保存 `.man` 文件；
-- [ ] LSP 诊断闭环；DAP 至少行断点（Windows x64 可）；
-- [ ] 借用误报有量化，不是“感觉还行”；
-- [ ] 缺口清单回流到 GL-04/GL-05；
-- [ ] 报告落盘 `docs/l7/dogfood-report.md`。
+> **当前判定（2026-12-22，D0–D0.8 阶段收口）：GL-06 未完成 / Gate-L 不能标过。** 详见 `docs/l7/dogfood-report.md`（阶段收口报告；明确未完成）。
+> 行数数值 5,355 已过 5k，但**行数过 5k ≠ GL-06 完成**：缺文件 I/O、LSP stdio、Win/Linux 双端、性能内存、DAP/fmt/pkg、最终报告。
+
+- [ ] ≥5,000 行，非玩具；——**行数数值已达（5,355）；整项未达**（仅纯内存切片，无可运行编辑器/文件/LSP）
+- [ ] Windows + Linux 至少各跑通一次；——本阶段仅 Windows `lanc test`；Linux 未跑
+- [ ] 真实打开/编辑/保存 `.man` 文件；——未做（GL-08 G8-1 阻塞）
+- [ ] LSP 诊断闭环；DAP 至少行断点（Windows x64 可）；——未做（GL-08 G8-2/3 阻塞；DAP 未做）
+- [ ] 借用误报有量化，不是“感觉还行”；——**已量化：0/5,355 行**（未发现；边界见 F1–F10）
+- [ ] 缺口清单回流到 GL-04/GL-05；——**已回流**：F1/F2/F4/F8/F10→GAP-33（22 L74）、F3→GL-04f、F5→文档化、F6/F7 正面、F9/F10 教程已修
+- [x] 报告落盘 `docs/l7/dogfood-report.md`。——**D0–D0.8 阶段收口报告已落盘**（明确 GL-06 未完成）；**最终版待 D1–D4**；不得据此标 Gate-L 通过
 
 ## 6. 失败处理
 

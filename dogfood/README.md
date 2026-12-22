@@ -8,7 +8,7 @@
 
 - **已做 D0–D0.8**：`editor-core/src/` 的 `text_buffer`（行缓冲/删除-撤销）、`highlight`（词法级高亮）、`file_tree`（内存树；可见行/expand_all）、`command`（命令/快捷键表）、`lsp_msg`（LSP 帧；Content-Type 帧/body 查询）、`selection`（选区/光标）、`search`（行搜索）、`command_history`（命令历史/前缀）、`undo_redo`（多级 undo/redo）、`range_edit`（整行范围编辑）、`json_scan`（JSON 子集校验）、`dispatch`（消息分派表）、`search_replace`（单行查找替换）、`command_palette`（命令面板过滤/排序）、`lsp_session`（LSP 会话状态机+pending 表）、`outline`（顶层符号大纲）、**`multi_cursor`**（多光标）、**`path_util`**（纯字符串路径）；验证 `dogfood\editor-core\verify.ps1`。
 - **未做 / 阻塞**：GL-06 要求用 Man 写 **≥5k 行非平凡程序**（编辑器核心）并跑通 `lanc`+LSP/DAP/fmt/pkg；其中“打开/保存文件”与“LSP stdio 客户端”依赖 **GL-08 host std（文件/进程/环境/线程/时间/stdio）**，当前 **⬜ 未实现**（见 `docs/l9.5/gl-08-platform-contract-plan.md`）。因此完整闭环仍被 GL-08 阻塞，不能假装可用。
-- **不把 D0–D0.8 当 GL-06**：5,355 行（行数过 5k）、纯内存、无文件/进程；`docs/l7/dogfood-report.md` 未写；D1/D4 等 GL-08。
+- **不把 D0–D0.8 当 GL-06**：5,355 行（行数过 5k）、纯内存、无文件/进程；**阶段收口报告已落盘 `docs/l7/dogfood-report.md`（明确 GL-06 未完成；最终版待 D1–D4）**；D1/D4 等 GL-08。
 
 ## 目录（当前）
 
@@ -51,7 +51,7 @@ lanc --run dogfood\editor-core\src\main.man
 ## 必须记录的指标（D0 起，逐阶段累计）
 
 - 行数（总/测试/非生成）；借用检查误报：每千行次数 + 最小复现；缺库/缺语言能力（按 GL-04/GL-11 分类）；编译时间/产物大小；打开 1 万行文件/输入延迟/内存（D1 后）；工具链卡点（fmt/pkg/LSP/DAP/doctor）；崩溃/错值/UB 必须为 0。
-- 最终报告：`docs/l7/dogfood-report.md`（Gate-L 判定项；未做不得标过）。
+- 报告：`docs/l7/dogfood-report.md`（**D0–D0.8 阶段收口已落盘；明确 GL-06 未完成**；最终版待 D1–D4；不得标 Gate-L 过）。
 
 ## 相关证据
 

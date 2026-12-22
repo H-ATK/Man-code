@@ -1,6 +1,6 @@
 # Man 语言参考手册（GL-05 骨架）
 
-> 状态：🟡 **v0.2.2 草稿（2026-12-22；七期 19:0x 更新）**：零基础教程 + 可运行示例集（第 14 章）+ 不变量清单（第 15 章）；01–13 章仍只有骨架；**QEMU x86_64 目标机 7 示例 + `lanc new` 流程 8/8 已实测**（UART `BLM`/asm `BLASM`/Cap `BLBV`/软件中断 `BLSOD`/PIT-PIC 异步 `BLSACNRD`/嵌套中断 `BLIOD`/ring3 驱动 `BLGUTPKUTPK` + new_flow `BLM`）；**顶层片段 33 个按模板逐例 `--check`：22 自包含通过 + 1 上下文模板 + 1 反例 + 9 非代码（0 失败；F9/F10 已修教程）**；Gate-L 要求“只读文档能写代码”，**当前未达标**（干净 VM/Linux/真机等未做）。
+> 状态：🟡 **v0.2.2 草稿（2026-12-22；八期 19:0x 最终一致）**：零基础教程 + 可运行示例集（第 14 章）+ 不变量清单（第 15 章）；01–13 章仍只有骨架；**QEMU x86_64 目标机 7 示例 + `lanc new` 流程 8/8 已实测**（UART `BLM`/asm `BLASM`/Cap `BLBV`/软件中断 `BLSOD`/PIT-PIC 异步 `BLSACNRD`/嵌套中断 `BLIOD`/ring3 驱动 `BLGUTPKUTPK` + new_flow `BLM`；保留自六期，八期未重跑）；**顶层片段 33 个按模板逐例 `--check`：22 自包含通过 + 1 上下文模板 + 1 反例 + 9 非代码（0 失败；F9 教程已修；F10 → GAP-33；八期未改教程/HTML）**；Gate-L 要求“只读文档能写代码”，**当前未达标**（干净 VM/Linux/真机等未做）。
 > 用途：语言环出口的**用户文档**，不是设计规范；设计冲突以 `Man语言开发\设计文档/` 为准。
 > 纪律：Gate-L 未过，不写编辑器/Pure 实现；本手册先定章节与验收。
 
@@ -65,7 +65,8 @@
 - [x] **`#[naked]`/PIT/PIC 异步中断/嵌套中断示例**：`user_uart.man`（`#[naked] fn driver_main`）、`timer_irq.man`（PIT 1000Hz/8259 PIC 异步 IRQ0 + irqsave）、`nested_irq.man`（嵌套 ISR+f64）→ 均 QEMU 目标机实测
 - [x] **顶层片段清点+不变量**：`scripts/manual-fragments-check.ps1` → `gl-05-fragments-2026-12-22.*`（66 块：19 完整 `fn main`、2 entry/QEMU、7 命令、5 规划、33 片段；不变量 6/6 PASS）
 - [x] **顶层片段逐例（模板口径）**：`scripts/manual-fragments-verify.ps1` + `fragments-templates.json` → `gl-05-fragments-check-2026-12-22.json`：**22 自包含 + 1 上下文模板 + 1 反例 + 9 非代码；0 失败**；**F9**（`Result::Err(1)`→`1i64`）、**F10**（教程称 inline `mod` 可用但实际整体未实现→标 ⬜/改说明，与 07 章一致）已修教程；非代码 9 块不适用 `--check`
-- [ ] 中断/驱动示例的**真机/干净 VM/Linux** 验证（仅 QEMU 目标机）；F9/F10 是否登记 22/待修（已修教程）；IR-13 增量复评（independent/候选 C）；QEMU CI Stage 1（待主线）
+- [x] **GL-05 最终一致（八期 19:0x）**：QEMU 8/8（保留自六期，未重跑）、33 片段（22+1+1+9）、教程 19/19、HTML 307,605/`c32f8156…`（八期未改教程/HTML）；F9 教程已修、F10 → GAP-33（22 L74）；QEMU CI Stage 1 仍未接（19:03）；IR-13 增量 307,605 待 P4/候选 C
+- [ ] 中断/驱动示例的**真机/干净 VM/Linux** 验证（仅 QEMU 目标机）；IR-13 增量复评（independent P4/候选 C）；QEMU CI Stage 1（待主线 B4-R6）
 - [x] **CI 接入**（R-06 第一批）：主线 B4-R3 已把 `contract-all -CheckOnly`/`manual-verify`/`manual-tutorial-check` 加入 `check.ps1` 与 `ci.yml`（`66f84b78`）；本线脚本已被调用；Linux full 第二批待做
-- [ ] 干净 Windows VM + Linux 宿主实跑；真机/UEFI；F9/F10 登记（已修教程）；IR-13 增量复评（independent/候选 C）；QEMU CI Stage 1（待主线）；9 非代码块不适用 `--check`
+- [ ] 干净 Windows VM + Linux 宿主实跑；真机/UEFI；IR-13 增量复评（independent P4/候选 C）；QEMU CI Stage 1（待主线）；9 非代码块不适用 `--check`（F9 教程已修/GAP-33 注；F10→GAP-33 已登记）
 - [ ] 与 `status/manifest.json` 的 1.0 边界一致（当前 1.0 / 不另设冻结 / GL-11 纳入当前 1.0）。

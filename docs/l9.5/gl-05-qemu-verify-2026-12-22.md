@@ -1,6 +1,7 @@
 # GL-05 QEMU 示例验证（UART / asm / Cap / 中断 / 异步 PIT/PIC / 嵌套中断 / ring3 驱动 + `lanc new`）— 2026-12-22
 
-> 角色：并行 AI-1 `docs-delivery`（task-8/10/11/13，四/五/六/七期；门/锁空窗口实测）｜**状态：🟡 QEMU x86_64 目标机 8/8 通过（7 示例 + `lanc new` 流程）；GL-05 未关闭**。
+> 角色：并行 AI-1 `docs-delivery`（task-8/10/11/13/16，四/五/六/七/八期；门/锁空窗口实测）｜**状态：🟡 QEMU x86_64 目标机 8/8 通过（7 示例 + `lanc new` 流程）；GL-05 未关闭**。
+> 八期最终一致（2026-12-22 19:0x）：**8/8 保留自六期（18:1x），八期未重跑**；33 片段逐例与教程 19/19 已验（见 `gl-05-fragments-*`）；F10 `mod` 已登记 GAP-33（22 L74；不影响 QEMU 示例）；QEMU CI Stage 1 仍未接（19:03）；IR-13 增量 307,605 待 P4/候选 C。
 > 边界：**QEMU 目标机验证 ≠ 真机 / 干净 Windows VM / Linux 宿主 / arm64**；其余仍 ENV_BLOCKED（见 §6）。未跑 cargo/check.cmd/重建 `lanc`；用现有 `target/debug/lanc.exe` + `C:\Program Files\qemu\qemu-system-x86_64.exe`。
 > 关联：`scripts/manual-qemu-verify.ps1`、`docs/manual/examples/qemu/`、`docs/manual/00-零基础教程.md` §9/§11、`docs/manual/14-可运行示例集.md`、`docs/l9.5/ci-qemu-examples-proposal-2026-12-22.md`、`docs/l9.5/gl-05-fragments-2026-12-22.md`、`docs/l9.5/parallel-docs-requests-2026-12-22.md` R-05。
 
