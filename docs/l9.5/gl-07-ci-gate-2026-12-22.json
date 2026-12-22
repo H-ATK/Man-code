@@ -1,0 +1,57 @@
+{
+    "kind":  "man-contract-ci/1",
+    "generated_at":  "2026-12-22T13:47:51.0078119+08:00",
+    "git_head":  "8951e5c3",
+    "root":  "C:\\Users\\20823\\Desktop\\Man语言开发",
+    "scope":  "read-only contract/manual checks (no cargo/QEMU/VM/install/full gate); not a gate-pass or release declaration",
+    "skip_run":  false,
+    "strict_bi":  false,
+    "steps":  [
+                  {
+                      "name":  "contracts",
+                      "script":  "contract-all.ps1",
+                      "required":  true,
+                      "exit":  0,
+                      "elapsed":  7.44,
+                      "status":  "PASS",
+                      "detail":  "== contract-all (GL-07) == | diagnostics: PASS (102 codes, 28 extras, 0 missing) | attrs:       PASS | keywords:    PASS | cli:         PASS | TOTAL: fail=0 warn=1 info=5  -\u003e  PASS",
+                      "matched":  true
+                  },
+                  {
+                      "name":  "bi",
+                      "script":  "contract-bi.ps1",
+                      "required":  false,
+                      "exit":  1,
+                      "elapsed":  1.47,
+                      "status":  "WARN",
+                      "detail":  "  [INFO] bi03_row_cells: 03 BI rows without 5 cells (编号|名称|类别|规则|状态): BI-30(4 cells) |   [FAIL] bi18_sec1_vs_sec7: 18 §1 says 内建名索引（25） but §7 says 32 条（BI-01..BI-32） |   [WARN] names_only_in_03: names in 03 BI table but not in 18 §7: user_ptr_addr, user_ptr_from, user_read_bytes_checked, user_slice_addr, user_slice_from, user_write_bytes_checked |   [INFO] names_not_found_in_source: 03 BI names not found by the parsed source sets (planned / not implemented / or extraction gap): Arc, Cell, CStr, c-str, fmt::write, log, MaybeUninit, Rc, RefCell |   [INFO] source_only_functions: builtin function names in resolve.rs/parser not listed in 03 BI table (BI is a 32-item concept index, not a full function list): alloc, atomic_cmpxchg_u32, atomic_cmpxchg_u64, atomic_fetch_add_u32, atomic_fetch_add_u64, atomic_load_u32, atomic_load_u64, atomic_store_u32, atomic_store_u64, atomic_xchg_u32, atomic_xchg_u64, cap_derive, cap_revoke, cap_valid, drop, fence, free, kprint, mmio_new, mmio_read, mmio_write, str_contains, str_ends_with, str_eq, str_find, str_rfind, str_starts_with, str_trim, string_capacity, string_clear, string_eq, string_eq_str, string_free, string_from, string_insert, string_len, string_new, string_pop, string_push_char, string_push_str, string_remove, string_reserve, string_shrink_to_fit, string_truncate, string_try_reserve, user_copy_in, user_copy_in_checked, user_copy_out, user_copy_out_checked, user_ptr_in_range, user_read_checked, user_slice_in_range, user_write_checked, vec_capacity, vec_clear, vec_contains, vec_drain, vec_free, vec_get, vec_insert, vec_len, vec_new, vec_pop, vec_position, vec_push, vec_remove, vec_reserve, vec_retain, vec_reverse, vec_set, vec_shrink_to_fit, vec_sort, vec_swap_remove, vec_truncate, vec_try_reserve, vec_with_capacity, volatile_new, volatile_read, volatile_write | RESULT: 1 fail, 1 warn, 3 info  -\u003e  DRIFT",
+                      "matched":  false
+                  },
+                  {
+                      "name":  "manual-examples",
+                      "script":  "manual-verify.ps1",
+                      "required":  true,
+                      "exit":  0,
+                      "elapsed":  12.61,
+                      "status":  "PASS",
+                      "detail":  "  [PASS] neg-interp-assign        check | expect E-PARSE-EXPR |   [PASS] neg-index-oob            check | expect E-INDEX-OOB |   [PASS] neg-match-non-exhaustive check | expect E-MATCH-NON-EXHAUSTIVE |   [PASS] neg-const-assert         check | expect E-ASSERT-FAILED |   [PASS] neg-unsafe-reason        audit | expect E-UNSAFE-REASON | TOTAL: 26 passed, 0 failed  -\u003e  PASS",
+                      "matched":  true
+                  },
+                  {
+                      "name":  "tutorial-blocks",
+                      "script":  "manual-tutorial-check.ps1",
+                      "required":  true,
+                      "exit":  0,
+                      "elapsed":  4.17,
+                      "status":  "PASS",
+                      "detail":  "  [PASS] L1215-L1241   |   [PASS] L1249-L1278   |   [PASS] L1288-L1303   |   [PASS] L1394-L1409   |   [PASS] L1420-L1430   | RESULT: PASS  -\u003e  all complete blocks type-check",
+                      "matched":  true
+                  }
+              ],
+    "totals":  {
+                   "passed":  3,
+                   "warn":  1,
+                   "required_fail":  0,
+                   "ok":  true
+               }
+}

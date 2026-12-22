@@ -11,13 +11,13 @@
 | R-01 | 修 18 章属性/CLI 表（Lead 特批我改 18 + Lead 评审） | Lead | ✅ **已改**：18 §5/§8/§9/§10/§11 + §4.5；`contract-all -CheckOnly` **0 fail**；待 Lead 评审 diff 后合并 |
 | R-02 | 28 个“18 多出”诊断码分诊 | Lead/主线 | ✅ **已分诊**：写入 18 §4.5（10 前缀/11 工具级/1 运行期/6 规划·占位）；不改 `codes::ALL` |
 | R-03 | `termcheck` 是否补进 `--help`（或明确“内部探针、不进契约”） | 主线/Lead | ⬜ 未决（`contract-cli` 仅 warn；不影响 `-CheckOnly` 0 fail） |
-| R-04 | BI-01..32 单一源（契约化） | 主线/Lead | ⬜ 未决（本轮未做 BI 自动对照） |
+| R-04 | BI-01..32 单一源（契约化） | 主线/Lead | 🟡 **只读对照已落地**：`scripts/contract-bi.ps1` + `gl-07-bi-contract-2026-12-22.*`；当前 **1 fail**（18 §1 “内建名索引（25）” vs §7 32）+ **1 warn**（6 个 `user_*` 未列 18 §7）+ 3 info；**待 Lead 修 18 §1**；BI 单一源仍缺（本脚本为只读对照，不臆造生成） |
 | R-05 | QEMU/干净 Windows VM/Linux 宿主验证窗口 | Lead/环境 | ⬜ 未做（本轮未跑 QEMU/VM/Linux；教程 19 个完整块仅 `--check`） |
-| R-06 | `check.ps1`/CI 接入 `contract-all -CheckOnly`、`manual-verify`、`manual-tutorial-check` | 主线/Lead | ⬜ 待接（现在 `contract-all -CheckOnly` 已可 0 fail；脚本属共享/CI，我未改） |
+| R-06 | `check.ps1`/CI 接入 `contract-all -CheckOnly`、`manual-verify`、`manual-tutorial-check`、`contract-bi` | 主线/Lead | 🟡 **提案 + `scripts/contract-ci.ps1` 已备**（不改 check.ps1/.github）；当前 `contract-all -CheckOnly` 0 fail；BI 待 18 §1 修后 `-StrictBi`；见 `ci-integration-proposal-2026-12-22.md` |
 | R-07 | COMMON-01-1 “最终 MIT” vs D92 `MITNC-1.0` | Lead/用户 | ✅ **Lead 已处理**：三环 COMMON-01-1 改为 MITNC-1.0/source-available；common-01 evidence 已同步；发布前最终确认 |
-| R-08 | `设计文档/README.md:99/159`、`docs/l7/contract-generation-plan.md` 等旧状态统一 | Lead | 🟡 我范围内已做（教程/手册 README/dogfood-plan/HTML）；`设计文档/README.md` 与 `contract-generation-plan.md` 待 Lead 改或授权 |
+| R-08 | 旧状态对齐：`设计文档/README.md` + `docs/l7/contract-generation-plan.md` | docs-delivery（Lead 授权） | ✅ **本线已改**（2026-12-22 三期；仅这两文件；Lead 评审 diff）；其他 Lead 文档旧标签仍列请求 |
 | R-09 | GL-08 host std 排期（文件/进程/stdio） | 主线/Lead | ⬜ 未决（GL-06 D1/D4 仍阻塞；D0 已做） |
-| R-10 | GL-06 D0 发现的语言/人体工学边界（供主线/待修/22 章登记） | 主线/Lead | 🆕 见文末 §R-10（不要求本轮改核心） |
+| R-10 | GL-06 D0 发现的语言/人体工学边界（F1–F5） | 主线/Lead | ✅ **已分诊**（见文末 §R-10：最小复现/分类/归属/建议）；不改核心；待 Lead 路由 |
 
 ## 二期结果速览（2026-12-22 下午；详见各节历史 + 新证据）
 
@@ -27,6 +27,14 @@
 - **GL-06 D0 已做**（5 模块 / 23 测试；见 `gl-06-dogfood-d0-2026-12-22.md`）；**未做 ≥5k/文件/LSP**；D0 发现见 R-10。
 - **GL-05 收尾**：教程旧 `print "..."` 代码块已迁移（27→0）；19 个完整 `fn main` 代码块 `--check` 全过（`gl-05-tutorial-blocks-2026-12-22.json`）；桌面 HTML 已重建（2026-12-22 13:16，292,608 B）；QEMU/asm/Cap 未自动验证（R-05）。
 - **仍待**：R-03/R-04/R-05/R-06/R-08/R-09/R-10。
+
+## 三期结果速览（2026-12-22 傍晚；task-5；详见各节与独立文档）
+
+- **R-08 已改（本线；Lead 授权仅两文件；待 Lead 评审）**：`设计文档/README.md`（校准日 2026-12-22；D103 指针；诊断码 102；参考手册/GL-05 现状；CLI/未知 flag；CI/安装；GL-06 D0；GL-07 契约；1.x 旧计数；范围/决策未改）+ `docs/l7/contract-generation-plan.md`（102、属性/CLI 0 fail、BI 1 fail 待修、CI 未接；不再写 99/未做）。其他 Lead 文档旧标签仍列 R-08。
+- **R-04 BI 只读对照已落地**：`scripts/contract-bi.ps1` + `docs/l9.5/gl-07-bi-contract-2026-12-22.md/.json`；**1 fail**（18 §1 “内建名索引（25）” vs §7 32；Lead 修 18 §1 即可）+ **1 warn**（6 个 `user_*` 未列 18 §7）+ 3 info（BI-30 缺状态列；9 个规划/未实现；源码-only 函数清单）。**不改 03/18/源码**；BI 单一源仍缺。
+- **R-10 F1–F5 已分诊**：最小复现/分类（GAP/设计/文档）/影响/归属见 §R-10；**不改核心**；待 Lead 路由。
+- **R-06 CI 提案 + runner 已备**：`docs/l9.5/ci-integration-proposal-2026-12-22.md` + `scripts/contract-ci.ps1`（不改 `check.ps1`/`.github`）；BI 默认非阻塞，18 §1 修后 `-StrictBi`。
+- **仍待**：R-03（termcheck help）、R-04 的 18 §1 修复与 BI 单一源、R-05（环境）、R-06（Lead/主线批准并改共享/CI）、R-08 其他 Lead 文档、R-09（GL-08）。
 
 ## R-01（P0）：18 章属性/CLI 表修复（或授权我改）
 
@@ -51,38 +59,43 @@
 
 ## R-04（P2）：BI-01..32 单一源
 
-- **现状**：BI 表在 18 §7/教程附录 C 手写；内建名分散在 `crates/l-hir/src/{resolve,hir}.rs`/`check.rs`/`lower.rs` 等（本轮未找到单一可 diff 的 BI 列表）；GL-07 的“生成式对照”目前覆盖诊断码/属性/关键字/CLI，未覆盖 BI。
-- **请求**：主线确认是否存在/愿否提供 BI 名称的单一源（如 `const BUILTINS` 或从 `Callee` 枚举/`resolve` 映射导出）；否则第二阶段只能人工逐项核对 18 §7 与教程附录 C（可作为 GL-05 完整清单的人工证据，但非生成化）。
+- **现状**：BI 表在 03 §5/18 §7/教程附录 C 手写；内建名分散在 `crates/l-hir/src/{resolve,hir}.rs`/`check.rs`/`parser.rs`/`crates/l-frontend/src/ast.rs`/`crates/l-types` 等；无单一“BI 列表”。
+- **三期结果（2026-12-22）**：新增只读 `scripts/contract-bi.ps1`（03 §5 ↔ 18 §7/§1 ↔ 源码内建表）；证据 `docs/l9.5/gl-07-bi-contract-2026-12-22.md/.json`。
+  - **FAIL（1）**：18 §1 写“内建名索引（**25**）”，而 18 §7 为“**32 条：BI-01..BI-32**”，03/18 §7 与源码一致；**请 Lead 把 18 §1 的 25 改 32**（18 属 Lead；本轮未改）；修后 `contract-bi -CheckOnly` → 0 fail。
+  - **WARN（1）**：03 的 6 个 `user_*`（`user_ptr_from`/`user_ptr_addr`/`user_slice_from`/`user_slice_addr`/`user_read_bytes_checked`/`user_write_bytes_checked`）未列 18 §7（18 是压缩索引）；可补到 18 §7 或注明“以 03 为准”。
+  - **INFO（3）**：03 BI-30 行只有 4 列（缺状态列）；源码覆盖 75/84（9 个规划/未实现：`Arc/Cell/CStr/c-str/fmt::write/log/MaybeUninit/Rc/RefCell`，与 03 状态一致）；源码有 121 个内建函数名、BI 是 32 条概念索引（`vec_*`/`string_*`/`str_*`/`atomic_*`/`volatile_*`/`mmio_*` 等不在 BI 表，非 drift）。
+- **请求**：① Lead 修 18 §1 25→32（+可选补 `user_*`）；② BI 单一源：若接受“只读对照 + 人工维护 03/18”，无需改源码；若要生成化，需主线提供/确认 BI 单一源（或接受以 03 为源、18 §7 生成写入——属 Lead 决策）；③ 修完后可把 `contract-bi -CheckOnly` 并入 `contract-ci` 的 `-StrictBi`/CI。
 
 ## R-05（P1）：验证环境/窗口
 
-- **需要**：① QEMU 窗口跑 UART/asm/Cap 类教程示例（`manual-qemu-*`，第二阶段做）；② 干净 Windows VM + Linux 宿主各跑一次教程/示例（GL-05 验收）；③ COMMON-01 复现/SBOM/SHA256/安装复跑（与 AI-2/发布线合并）。
+- **Lead 环境决定（2026-12-22，`docs/l9.5/env-audit-and-ci-decision-2026-12-22.md`）**：本机 **QEMU 可用**（`C:\Program Files\qemu\qemu-system-*.exe`；`scripts/boot-m3.ps1` 已查该路径）→ 可继续做 QEMU 目标机/UEFI 冒烟；**无 WSL/Docker/Linux VM**（Linux 宿主全量走 GitHub Actions Linux full + 主线测试可移植性 spike）；**无外接板/真机**；干净 Windows VM/Fedora/arm64/回滚/离线等 = **ENV_BLOCKED**（不写通过）；远端服务器需扫码不可自动化。
+- **本线仍需要**：① **QEMU 窗口**跑 UART/asm/Cap 教程示例（`manual-qemu-*`；门后/非主线门窗口；QEMU 路径已知）；② **干净 Windows VM + Linux 宿主**各跑一次教程/示例（GL-05 验收；Linux 可随 CI Linux full 第二批；干净 Windows VM 仍 ENV_BLOCKED）；③ COMMON-01 复现/SBOM/SHA256/安装复跑（与 AI-2/发布线合并）。
 - **本轮**：未跑 QEMU/clean VM/Linux；仅在门结束后用现有 `target/debug/lanc.exe` 做宿主 `--check/--run/test/audit`（不跑 cargo/check.cmd）。
-- **请求**：Lead 给窗口/环境；如与主线 B4-R2 冲突，优先主线。
+- **请求**：Lead/verify-release 给 QEMU 窗口与 Linux full 排期；保持“未跑不写通过”。
 
-## R-06（P1）：CI/`check.ps1` 接入（18 修完后）
+## R-06（P1）：CI/`check.ps1` 接入（**用户已批准；提案已备；仅提案，未改 CI/共享**）
 
-- **建议步骤**（属共享脚本/CI，我未改）：
-  1. `scripts/check.ps1` 的 `evidence counts` 附近加：`contract-all.ps1 -CheckOnly`（18 修完、0 fail 后再接；当前会红）；`gen-diag-list.ps1 -CheckOnly` 可保留/加入（已 0）；
-  2. `manual-verify` 需要已构建 `lanc` 与 clang；建议在 `cargo test` 之后（`check.ps1` 里 `cargo test` 后、QEMU/H1 前）加 `manual-verify.ps1 -CheckOnly`（只跑宿主示例；约 30–40s）；若担心时间可放 CI 单独 job；
-  3. CI `ci.yml` 加对应步骤/工件（`gl-07-contract-diff-*.json`、`gl-05-manual-verify-*.json`）——需主线/Lead 改 `.github`。
-- **注意**：`contract-cli.ps1` 依赖 `target/debug/lanc`（`cargo test` 会构建）；Linux 宿主需 `lanc` 无 `.exe`（脚本已兼容 `target/debug/lanc`）；CI 若跑 Linux 需确认 `powershell`/`pwsh` 可用（workflow 现有 Windows job 最稳）。
+- **授权/路线**：用户 2026-12-22 批准 CI 增项；Lead 路线（`env-audit-and-ci-decision-2026-12-22.md`）：**第一批** = `contract-all -CheckOnly` + `manual-verify` + `manual-tutorial-check` 进 `check.ps1`/CI（owner 主线）；第二批 = Linux full job/nightly；第三批 = 干净 runner/安装回滚/arm64。**本线只写提案 + runner，不改 `check.ps1`/`.github`**。
+- **提案**：`docs/l9.5/ci-integration-proposal-2026-12-22.md`（最小第一批成本/owner/失败策略/插入点/YAML 片段/回滚/边界）；**runner**：`scripts/contract-ci.ps1`（单入口；`contract-all -CheckOnly` → `contract-bi -CheckOnly`（默认非阻塞，`-StrictBi` 阻塞）→ `manual-verify` → `manual-tutorial-check`；`-SkipRun` 仅契约；`-OutDir` 聚合 JSON）。
+- **失败策略**：三项 **blocking**（失败即 job/门失败）；`contract-bi` 默认非阻塞（当前 1 fail = 18 §1 25 vs 32；Lead 修后 `-StrictBi` 转 blocking）；clang 缺失不静默通过（CI Windows job 已装 LLVM 23.1.7）。
+- **放置建议**：`check.ps1` 在 `Step 'cargo test'` 之后加 1 个 Step 调 `contract-ci.ps1`；`ci.yml` Windows `test` job 在 `Conformance report` 之后加一步 + artifact 上传（JSON 证据）；**BI 不进第一批 blocking**。
+- **成本（门后实测，`gl-07-ci-gate-2026-12-22.json`，`git_head=8951e5c3`）**：contracts 7.44s + BI 1.47s + manual-verify 12.61s + tutorial 4.17s ≈ **25.7s**（4 步；含 clang；不跑 cargo/QEMU/网络；冷/热与负载有波动）；远低于 `cargo test` 量级；若 CI 时长有压力，可把 `manual-verify` 放 nightly（需 Lead 决策）。
+- **需 Lead/主线**：批准并改 `check.ps1`/`ci.yml`（owner 主线）；评审 `contract-ci.ps1`；修 18 §1 后开 `-StrictBi`；Linux full 第二批按环境决定排期（verify-release + 主线）。
+- **注意**：`contract-cli.ps1` 依赖 `target/debug/lanc`（`cargo test` 会构建）；Linux 宿主脚本已兼容无 `.exe`，但第二批需确认 `pwsh`/clang/LLVM；`check.ps1` ASCII-only、新 `.ps1` BOM 约定。
 
 ## R-07（P1，决策）：COMMON-01-1 许可证口径
 
-- **冲突**：`规划清单/Man三环Gate清单.md` §0.1 COMMON-01-1：“最终 MIT；发布前落地”；`AGENTS.md`/D92：**MITNC-1.0**（MIT + NO CLAUDE；`LicenseRef-MITNC-1.0`；source-available，非 OSI 开源）。
+- **已解决（Lead，2026-12-22）**：`规划清单/Man三环Gate清单.md` §0.1 已把 COMMON-01-1 从“最终 MIT”改为 **MITNC-1.0 / source-available（D92；非 OSI 开源）**，并写明“10 仓 LICENSE 已一致；发布前最终确认”；同段“全部开放源码（MITNC-1.0 / source-available）”已同步。`common-01-evidence-2026-12-22.md` §0/§1/§7 已更新。
 - **事实**：10 个仓库 LICENSE 已一致（SHA256 `9D9CA130…92F2BC`），内容为 MITNC-1.0。
-- **请求**：Lead/用户裁决并在三环/COMMON-01 统一措辞（例如：“各仓有 LICENSE；当前按 D92 = MITNC-1.0；不称 OSI 开源”）；是否保留“最终 MIT”作为未来目标请明示。此项不阻塞代码，但阻塞 COMMON-01-1 签核。
+- **剩余**：发布前最终确认（逐仓 LICENSE/依赖许可/SBOM）；无需再决策“MIT vs MITNC”（已按 D92 定）。
 
-## R-08（P2）：旧状态/旧标签统一（Lead 文档；精确位置）
+## R-08（P2）：旧状态/旧标签统一（Lead 授权仅两文件；**本线已改，待 Lead 评审**）
 
-- **已做（我范围内，二期）**：`docs/manual/00-零基础教程.md`（`#` 注释、旧 `print "..."`、`static`、`const assert`、`@@`、`unsafe` 写法、`Wrapping<T>` 1.x 措辞、`E-FORMAT` → `E-FORMAT-MISUSE`、补 `#[panic_handler]`）；`docs/manual/README.md`（v0.2.2/章节/HTML 重建）；`docs/l7/dogfood-plan.md`（D0 状态）；`docs/l7/contract-generation-plan.md` **不在我写范围**，未改。
-- **待 Lead（精确位置；`设计文档/**` 除 18 外不在我范围）**：
-  - `设计文档/README.md:99`：`| 参考手册 | docs/manual 仅 52 行骨架（GL-05 未做） |` → 已过时（现 00 教程 v0.2.2 + 14/15 章 + examples + 脚本；01–13 仍骨架）。
-  - `设计文档/README.md:159`：`手册（未完成）：…docs/manual/README.md（GL-05 骨架）` → 可更新为“v0.2.2 草稿；GL-05 未达标”。
-  - `docs/l7/contract-generation-plan.md`：写“99 条”“属性/CLI/生成式/CI 未做”“状态 🟡”——现 102 条 + `scripts/contract-*` 只读对照 + 18 已对齐（R-01）；可更新为当前状态/链接（**需 Lead 授权我改或 Lead 自改**）。
-  - `docs/l7/release-notes-1.0.md`、`设计文档/17/22/24` 等历史/状态行按 Lead 口径；`1.x` 标签 Lead 已清大部分。
-- **请求**：Lead 统一；如授权我改 `docs/l7/contract-generation-plan.md` + `设计文档/README.md` 两处旧状态，可在下一轮一并处理（不改其他设计文档）。
+- **本线三期已改（仅这两文件；范围/决策未改）**：
+  - `设计文档/README.md`：校准日 2026-12-22；D103 指针（1.0 范围按 D103，替换旧“宏/应用/服务器…非当前/可选或非目标”句）；LICENSE 10 仓已一致（D92）；诊断码 99→**102**（E 99 + W 3，以 status/diag 为准）；`Wrapping<T>` 标“规划中，未实现”；安全子集加“历史摘要”提示；Drop/并发 GL-04c 🟡 部分；平台契约 GL-08 未过；性能 GAP-13 真实负载已落地；CLI 未知 flag exit 2/未知 target 仍接受/help F-4 已修；安装/CI 实跑记录+干净 VM/Linux 未做；参考手册 → v0.2.2+14/15+19/19+26/26；新增 **GL-07/GL-06** 行；`87 码/21 内建名`→ BI-01..32/诊断码表；D1–D81→D1–D103；手册交叉引用；版本表加 2026-12-22 行。
+  - `docs/l7/contract-generation-plan.md`：重写为当前状态（102、属性/关键字/CLI 0 fail、BI 1 fail 待修、extras 已分诊、CI 未接、BI 单一源仍缺、生成式对照另线、exit 清单/证据/限制）。
+- **仍未改（其他 Lead/文档；列请求）**：`docs/l7/release-notes-1.0.md`、`docs/l7/acceptance-18.8.md` 历史数字（历史证据快照，建议只加日期/commit 指针或标注历史）；`设计文档/17/22/24` 状态行/`1.x` 残留按 Lead 口径（Lead 已清大部分）；`docs/l7/contract-generation-plan.md` 已由本线更新；`设计文档/README.md` 旧 `1.x` 已按 D92/D103 修正。
+- **请求**：Lead 评审本线两文件 diff；其他旧标签按 Lead 节奏统一。
 
 ## R-09（P1）：GL-08 host std 排期（GL-06 解锁）
 
@@ -90,23 +103,26 @@
 - **影响**：GL-06 dogfood 的 D1/D4 与“Win/Linux 跑通 LSP 闭环”被阻塞；`docs/l7/dogfood-plan.md` 已按依赖重排 D0→D5。
 - **请求**：主线在 B4 后续轮次安排 GL-08（至少 G8-1/G8-2）；在此之前我们只做 D0 内存核心，不把 dogfood 标为进行中/完成。
 
-## R-10（新，P2/记录）：GL-06 D0 发现的语言/人体工学边界
+## R-10（已分诊，P2/记录）：GL-06 D0 发现 F1–F5
 
-D0 用当前语言写 5 个内存模块时遇到（不是本轮要改核心；请 Lead 决定是否登记到 22 章/待修或作为 GL-04b/GL-11c 输入）：
+> 来源：`docs/l9.5/gl-06-dogfood-d0-2026-12-22.md` §4；D0 实测（`dogfood/editor-core/src/*.man`；23 tests）；**未改核心/测试**；D0 未发现借用检查**误报**（0 例）。
+> 分类：**bug**=与规范/预期不符；**GAP**=已知缺口/边界；**设计**=需决策/新能力；**文档**=现状正确但易误用/文档已修。**均非本轮阻塞**；请 Lead 决定是否登记 22 章/待修/后续 GL。
 
-| # | 现象（最小复现/证据） | 影响 | 建议归类 |
-|---|---|---|---|
-| D0-F1 | 含 `&str` 字段的结构体**不能从函数返回**：`fn file_tree_new() FileTree` → `E-BORROW-ESCAPE`（v1 无生命周期）；`command_table_new` 同。测试改为内联构造 `FileTree(vec_new(), ...)` | 构造器/工厂函数无法返回带借用字段的模型；D1 要返回/持久化树需改 owned `String` 或等生命周期/GL-04b | 已知 v1 限制（22 章 GAP-01/GL-04b）；D0 记录，不阻塞 |
-| D0-F2 | `Vec<String>` 元素非 Copy：`vec_get(v, i)` / `v[i]` → `E-UNSUPPORTED`；只能 `vec_pop`/`vec_remove` **移出**读取 | 行缓冲“读一行不销毁”没有安全接口；D0 用 `take_line`（移除返回）或 pop；编辑器显示需 take+insert 回写 | GAP-03/GL-11c 边界；D1 前若要更好用可考虑只读借用接口或 owned-string 容器 API |
-| D0-F3 | Vec 内建对字段/借用语法敏感：`vec_push(&mut self.lines, x)` → “第一个参数必须是 Vec<T>”，必须写 `vec_push(self.lines, x)`；`vec_len(&self.lines)` 同样要 `vec_len(self.lines)`（`vec_get(&v, i)` 也要 `vec_get(v, i)`） | 直观的 `&mut`/`&` 写法被拒，学习成本/人体工学问题（不影响安全） | GL-04f/GAP-19 语法人体工学候选；教程/示例应写清 place 形式（`14` 章已列同类） |
-| D0-F4 | `string_push_char(s, 65 as char)` → `E-CAST-INVALID`（`i32` 不能 `as char`） | 动态构造字符需字面量/其他路径；D0 未用到 | 已记录；GL-11c/GL-04f 输入 |
-| D0-F5 | `print`/`format` 必须含真插值 `@`；`@@` 单独不满足（`print("@@\n")` → `E-FORMAT-MISUSE`）；要输出纯 `@` 文本需再加一个真插值 | 教程已修（§3.2/§2.3.4 示例带 `n=@n`；§14.5 已列）；可考虑后续放宽（GL-11c 格式化） | 已在 GL-05 教程/示例处理；是否改语言=后续 |
+| ID | 最小复现（实测） | 实际结果 | 分类 | 影响 / 建议归属 | 本轮动作 |
+|---|---|---|---|---|---|
+| **F1** | `struct T { names: Vec<&str> }`（`file_tree.man`/`command.man`）；`fn make() T { let mut v: Vec<&str> = vec_new(); vec_push(v, "src"); return T(v) }` | `E-BORROW-ESCAPE`：函数不能返回引用（含结构体/枚举/容器/闭包里的引用） | **GAP**（v1 无生命周期；GAP-01/GL-04b 边界） | 工厂函数不能返回带借用字段的模型；D1 要返回/持久化树需 owned `String` 或等生命周期/GL-04b；**主线/22 章记录** | D0 测试内联构造 `T(vec_new(), ...)`；**不改** |
+| **F2** | `let mut v: Vec<String> = vec_new(); vec_push(v, string_from("a")); let s: String = vec_get(v, 0usize)`（或 `v[0]`） | `E-UNSUPPORTED`：`Vec<String>` 元素非 Copy，`vec_get`/下标会复制 owned 元素 | **GAP**（GAP-03/GL-11c 边界） | 编辑器“读一行不销毁”无安全接口；D0 `take_line`/`pop`（移出）；GL-11c 可考虑只读借用/owned-string 容器 API | D0 按边界设计；**不改** |
+| **F3** | `vec_push(&mut self.lines, x)`；`vec_len(&self.lines)`；`vec_get(&v, i)` | `E-TYPE-MISMATCH`：“第一个参数必须是 `Vec<T>`”/“需要 `Vec<T>`，这里是 `&Vec<…>`” | **设计/人体工学**（GL-04f/GAP-19；非安全错） | 直观 `&mut`/`&` 写法被拒；教程/`14` §14.5 已写清 place 写法；是否放宽内建接收者需决策 | 文档化；**不改** |
+| **F4** | `string_push_char(s, 65 as char)` | `E-CAST-INVALID`：`i32` 不能 `as` 成 `char` | **GAP/设计**（GL-11c/GL-04f） | 动态构造字符需字面量/其他路径；D0 未依赖；低优先 | 记录；**不改** |
+| **F5** | `print("@@\n")`（`@@` 单独；或 `format("@@")`） | `E-FORMAT-MISUSE`：`print`/`format` 参数必须是含 `@`（真插值）的格式字面量 | **文档/格式规范**（GL-05 已修；GL-11c 格式化后续） | 纯 `@` 文本需再加一个真插值（`@@x, n=@n`）；教程 §3.2/§2.3.4 与 `14` §14.5 已改；是否放宽“纯字面量可 print”留 GL-11c | 已修教程/示例；**不改** |
 
-> 以上均为 **D0 实测**（`dogfood/editor-core/src/*.man` + `docs/l9.5/gl-06-dogfood-d0-2026-12-22.md`）；**未改任何核心/测试**。D0 未发现借用检查**误报**（0 例）；F1/F2 属 v1 已知边界，F3/F4/F5 属人体工学/格式化限制。
+**建议路由**：F1/F2 → 主线/Lead 决定是否写入 22 章（GAP-01/03/GL-11c 备注；不改行为）；F3/F4 → GL-04f/GL-11c 输入（可选）；F5 → 已文档化，放宽与否留 GL-11c。**D0 不因此阻塞**；D1 仍需 GL-08。
 
-## 附：本轮未触碰/未做的确认（二期更新）
+## 附：本轮未触碰/未做的确认（三期更新，2026-12-22）
 
-- **已改（授权范围内）**：`设计文档/18-附录…md`（R-01，Lead 特批，待评审）；`docs/manual/**`、`docs/l9.5/gl-05/06/07/common-01/parallel-docs-*`、`dogfood/**`、`scripts/manual-*`、`scripts/contract-*`。
-- **未改**：`crates/**`、`status/**`、`AGENTS.md`、`HANDOFF.md`、`规划清单/**`、其他 `设计文档/**`、`.github/**`、`KNOWN_PITFALLS.md`、主线 `mainline-*`/`gap-*`、`docs/l7/acceptance-18.8.md`、AI-2 的 `gl-09/10/11d/verify-*`/`parallel-verify-*`。
-- **未跑**：cargo、`scripts/check.cmd`、QEMU、clean VM、Linux 宿主全量、重建 `lanc`、SBOM/SHA256/复现构建；`lanc test`/`--check`/`--run` 仅用现有 `target/debug/lanc` 做定向验证（门后/无 gate 时）。
-- **未做**：≥5k 行 dogfood、文件 I/O/LSP stdio、COMMON-01 实际使用证据、CI 接入、QEMU/asm/Cap 自动验证。
+- **已改（授权范围内）**：
+  - 二期：`设计文档/18-附录…md`（R-01，Lead 特批，已评审/合并 `7a4fc56e`）；`docs/manual/**`、`docs/l9.5/gl-05/06/07/common-01/parallel-docs-*`、`dogfood/**`、`scripts/manual-*`、`scripts/contract-*`。
+  - 三期：`设计文档/README.md` + `docs/l7/contract-generation-plan.md`（R-08，Lead 授权仅两文件，待评审）；`scripts/contract-bi.ps1`、`scripts/contract-ci.ps1`；`docs/l9.5/gl-07-bi-contract-2026-12-22.*`、`ci-integration-proposal-2026-12-22.md`、`gl-07-ci-gate-2026-12-22.json`（门后生成）；`docs/l9.5/parallel-docs-requests-2026-12-22.md`。
+- **未改**：`crates/**`、`status/**`、`AGENTS.md`、`HANDOFF.md`、`规划清单/**`、其他 `设计文档/**`、`.github/**`、`scripts/check.ps1`、`KNOWN_PITFALLS.md`、主线 `mainline-*`/`gap-*`、`docs/l7/acceptance-18.8.md`、AI-2 的 `gl-09/10/11d/verify-*`/`parallel-verify-*`、`docs/l9.5/env-audit-and-ci-decision-2026-12-22.md`（Lead 文件）。
+- **未跑**：cargo、`scripts/check.cmd`、QEMU、clean VM、Linux 宿主全量、重建 `lanc`、SBOM/SHA256/复现构建；`lanc test`/`--check`/`--run` 仅用现有 `target/debug/lanc` 做定向验证（门后/无 gate 时）；`contract-ci` 全量仅在门后跑一次（记录见 JSON）。
+- **未做**：≥5k 行 dogfood、文件 I/O/LSP stdio、COMMON-01 实际使用证据、CI 落地（仅提案 + runner；未改 check.ps1/.github）、QEMU/asm/Cap 自动验证、BI 单一源生成、18 §1 修复（Lead）。
