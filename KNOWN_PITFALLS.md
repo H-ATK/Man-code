@@ -157,6 +157,16 @@
 - **回归**：`crates/lanc/tests/const_array_len.rs`（17 负例）、`crates/lanc/tests/const_len_expr.rs`（表达式正例 + 22 负例）、`l-types` 单测、`const_eval_ops.rs`/`const_eval_float_cast.rs`（共享语义）、`grammar_contract`（G-S-27..30）。
 - **证据**：`docs/l9.5/gl-11a-const-array-len-2026-12-19.md`、`docs/l9.5/gl-11a-const-len-expr-2026-12-19.md`、21 §253/§254。
 
+## P-150 GAP-03/GL-11c unsized/重借用强转补齐 let/赋值/match 分支（B5-R12/2026-12-23 凌晨）：三 helper 三连
+
+- **背景**：`&[T;N]`→`&[T]`、`&String`→`&str`、`&mut T`→`&T` 原先只在实参/方法实参/数组字面量（及部分内建实参）生效；`let s: &[i64] = &a`、`s = &a`、`match c { true => &a, _ => &b }`（期望 `&[i64]`）都报 E-TYPE-MISMATCH。本轮补齐三位置。
+- **实现**：`l-hir/check.rs`：Let/Assign/Match 臂体 infer 后调 `coerce_ref_array_to_slice` + `coerce_ref_string_to_str` + `coerce_mut_ref_to_shared`（任一成功 → 实际类型置为目标）；仅改写 HIR（`SliceFromArray`/`StrFromString`/`&*`），lowering/borrow/move/emit 复用既有路径。Match 臂体用 `want_arm = result_ty.or(expected)`（首个无期望分支不定型；`let m = match ..; let s: &[i64] = m` 整体强转）。
+- **允许**：`let &[i64]=&a`、`let &str=&x`、`let &mut [i64]=&mut a`、`let &mut str=&mut x`、`s=&a`、`t=&x`、`match` 期望 `&[i64]`/`&str` 分支、`let m = match` 后整体强转。
+- **仍拒**：元素不符（`&[i32]=&a`）、共享→可变（`&mut [i64]=&a`）、`&String` 不转 `&[T]`、`s=&x`、match 分支不符 → E-TYPE-MISMATCH；`if` 非子表达式（`let x = if ..` 解析错）；返回引用 E-BORROW-ESCAPE；`&mut [T]`→`&[T]` unsized 重借用仍拒（R4 边界；显式 `&a`/`as` 可用）。
+- **坑/注意**：① Match 首个分支若无 `result_ty`/`expected` 不套用强转——`let m = match c { true => &a, _ => &b }` 得 `&[i64;2]`，需再 `let s: &[i64] = m`；② `let x = if ...` 是解析错（Man `if` 非子表达式）——测试别写；③ `str_eq(tz, "ab")` 对 `tz: &mut str` 走实参 `&mut str`→`&str` 重借用（`&mut`→`&` 实参强转）；④ 测试数 1758→**1759**（1763/6/1757/1759）；B2-R30 `checks` 390→391（2 处）。
+- **测试**：`checks.rs` 新 `unsized_coercions_let_assign_match`（`--run` 20；5 负例）；`checks slice_*` 16/16；borrow/method/box 65/0。
+- **仍开放**：`if` 分支/`while` 条件/元组字段强转；`&Vec<T>`→`&[T]`；`&mut [T]`→`&[T]` unsized reborrow；GAP-03/GL-11c 其余项。
+
 ## P-149 GAP-03 引用 `match` 增强：Copy 载荷绑定按值拷贝 + 任意层引用（B5-R11/2026-12-23 凌晨）：`element_copyable` 判绑定；循环剥 Ref
 
 - **背景**：R10 引用 scrutinee 只解一层、载荷绑定一律拒。本轮：① Copy/纯数据载荷绑定按值拷贝（`match &e { E::B(v) => v + 1 }`、`&mut e` 同；不搬走/不写回）；② 任意层引用（≤8）：`& &e`、`rr: &mut &mut E` 直接 `match rr`、`&rr`（3 层）、`& &x`。

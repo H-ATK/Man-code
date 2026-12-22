@@ -9333,6 +9333,66 @@ fn match_ref_payload_copy_and_multilayer() {
     let _ = std::fs::remove_dir_all(&home);
 }
 
+/// B5-R12（GAP-03/GL-11c）：**unsized/重借用隐式强转补齐到 `let`/赋值/match 分支位置**（与实参/方法实参/数组字面量一致）——
+/// `let s: &[i64] = &a`（`&[T;N]`→`&[T]`）、`let t: &str = &x`（`&String`→`&str`）、`s = &a`、`t = &x`、
+/// `match c { true => &a, _ => &b }`（期望 `&[T]`）/`match c { true => &x, _ => &y }`（期望 `&str`）、
+/// 无期望 `let m = match ..` 后 `let s: &[i64] = m`（整体强转）、`let s: &mut [i64] = &mut a`、`let t: &mut str = &mut x`。
+/// 负例：元素类型不符（`&[i32] = &a`）/共享到可变（`&mut [i64] = &a`）/String→slice、match 分支类型不符仍 `E-TYPE-MISMATCH`。
+/// `--run` 期望 20（3+1+2+1+1+1+1+9+1）。
+#[test]
+fn unsized_coercions_let_assign_match() {
+    let home = target_home("unsized-coerce-pos");
+    let ok = source(
+        "unsized_coerce_pos.man",
+        "#[panic_handler]\nfn on_panic() ! {\n    loop { }\n}\n\nfn main() i64 {\n    let a = [1i64, 2i64]\n    let s: &[i64] = &a\n    let c0 = s[0] + s[1]\n    let x = string_from(\"ab\")\n    let y = string_from(\"cd\")\n    let t: &str = &x\n    let c1 = match str_eq(t, \"ab\") { true => 1i64, _ => 0i64 }\n    let b = [3i64, 4i64]\n    let mut ms: &[i64] = &b\n    ms = &a\n    let c2 = ms[1]\n    let mut ts: &str = \"hi\"\n    ts = &x\n    let c3 = match str_eq(ts, \"ab\") { true => 1i64, _ => 0i64 }\n    let s4: &[i64] = match true { true => &a, _ => &b }\n    let c4 = s4[0]\n    let m = match true { true => &a, _ => &b }\n    let s5: &[i64] = m\n    let c5 = s5[0]\n    let s6: &str = match true { true => &x, _ => &y }\n    let c6 = match str_eq(s6, \"ab\") { true => 1i64, _ => 0i64 }\n    let mut am = [1i64, 2i64]\n    let s7: &mut [i64] = &mut am\n    s7[0] = 9i64\n    let c7 = am[0]\n    let mut z = string_from(\"ab\")\n    let tz: &mut str = &mut z\n    let c8 = match str_eq(tz, \"ab\") { true => 1i64, _ => 0i64 }\n    return c0 + c1 + c2 + c3 + c4 + c5 + c6 + c7 + c8\n}\n",
+    );
+    let (code, out, err) = run_in(&home, &["--run", ok.to_str().expect("utf8")]);
+    assert_eq!(
+        code,
+        Some(20),
+        "unsized/重借用强转在 let/赋值/match 位置应返回 20（3+1+2+1+1+1+1+9+1）：{out}{err}"
+    );
+
+    // 负例：不适用的强转仍报 E-TYPE-MISMATCH
+    let negatives = [
+        (
+            "unsized_neg_elem.man",
+            "fn f() i64 {\n    let a = [1i64, 2i64]\n    let s: &[i32] = &a\n    return 0i64\n}\n",
+            "初始值",
+        ),
+        (
+            "unsized_neg_mut.man",
+            "fn f() i64 {\n    let a = [1i64, 2i64]\n    let s: &mut [i64] = &a\n    return 0i64\n}\n",
+            "初始值",
+        ),
+        (
+            "unsized_neg_str_from_vec.man",
+            "fn f() i64 {\n    let mut v: Vec<i64> = vec_new()\n    let t: &str = &v\n    return 0i64\n}\n",
+            "初始值",
+        ),
+        (
+            "unsized_neg_assign.man",
+            "fn f() i64 {\n    let b = [3i64, 4i64]\n    let x = string_from(\"ab\")\n    let mut s: &[i64] = &b\n    s = &x\n    return 0i64\n}\n",
+            "赋值的右值",
+        ),
+        (
+            "unsized_neg_match_arm.man",
+            "fn f() i64 {\n    let a = [1i64, 2i64]\n    let x = string_from(\"ab\")\n    let s: &[i64] = match true { true => &a, _ => &x }\n    return 0i64\n}\n",
+            "match 分支的返回值",
+        ),
+    ];
+    for (name, body, where_txt) in negatives {
+        let src = source(name, body);
+        let (ok, stderr) = compile(&["--check"], &src);
+        assert!(!ok, "{name} 必须报错");
+        assert!(
+            stderr.contains("E-TYPE-MISMATCH") && stderr.contains(where_txt),
+            "{name} 诊断不对：{stderr}"
+        );
+    }
+    let _ = std::fs::remove_dir_all(&home);
+}
+
 /// 第 243 轮：数组 `[T; N]`、`&[T; N]`、`&[T]`/`&mut [T]` 的切片（含 `&[T]` 再切片）。
 /// `a[1..3]`/`r[2..4]`（&数组）/`xs[1..4]`（&[T]）/`xs2[0..2]`（&mut [T]）/`vs[1..3]`（Vec 切片的
 /// 切片）；运行期 `a<=b<=len` 否则 trap；借用：数组切片活着时写 `a[0]`、`&mut [T]` 切片活着时写

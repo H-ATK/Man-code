@@ -327,8 +327,12 @@ impl Checker<'_> {
                     None => None,
                 };
                 // B5-R4（GAP-03）：`let q: &T = r`（`r: &mut T`）→ 共享重借用（R3 实参之外的 let 位置）。
+                // B5-R12：`let s: &[T] = &a`（`&[T; N]`）/`let t: &str = &s`（`&String`）——unsized 强转与实参位置一致。
                 if let (Some(expr), Some(d)) = (init.as_mut(), declared) {
-                    if self.coerce_mut_ref_to_shared(expr, d) {
+                    let mut coerced = self.coerce_ref_array_to_slice(expr, d);
+                    coerced |= self.coerce_ref_string_to_str(expr, d);
+                    coerced |= self.coerce_mut_ref_to_shared(expr, d);
+                    if coerced {
                         actual = Some(d);
                     }
                 }
@@ -495,8 +499,12 @@ impl Checker<'_> {
                 let place_ty = self.infer_place(place);
                 let mut value_ty = self.infer(value, place_ty);
                 // B5-R4（GAP-03）：`q = r`（`q: &T`、`r: &mut T`）→ 共享重借用（赋值位置；含字段赋值）。
+                // B5-R12：`s = &a`（`&[T; N]`→`&[T]`）/`t = &s`（`&String`→`&str`）与 let/实参一致。
                 if let Some(pt) = place_ty {
-                    if self.coerce_mut_ref_to_shared(value, pt) {
+                    let mut coerced = self.coerce_ref_array_to_slice(value, pt);
+                    coerced |= self.coerce_ref_string_to_str(value, pt);
+                    coerced |= self.coerce_mut_ref_to_shared(value, pt);
+                    if coerced {
                         value_ty = Some(pt);
                     }
                 }
@@ -6551,7 +6559,18 @@ impl Checker<'_> {
                         }
                     }
 
-                    let body_ty = self.infer(&mut arm.body, result_ty.or(expected));
+                    let want_arm = result_ty.or(expected);
+                    let mut body_ty = self.infer(&mut arm.body, want_arm);
+                    // B5-R12：match 分支的 unsized/重借用强转（`match c { true => &a, _ => &b }` → `&[T]`；
+                    // `&String`→`&str`；`&mut T`→`&T`）与实参/let/赋值一致。
+                    if let Some(want) = want_arm {
+                        let mut coerced = self.coerce_ref_array_to_slice(&mut arm.body, want);
+                        coerced |= self.coerce_ref_string_to_str(&mut arm.body, want);
+                        coerced |= self.coerce_mut_ref_to_shared(&mut arm.body, want);
+                        if coerced {
+                            body_ty = Some(want);
+                        }
+                    }
                     match (result_ty, body_ty) {
                         (None, Some(t)) => result_ty = Some(t),
                         (Some(want), Some(got)) => {
