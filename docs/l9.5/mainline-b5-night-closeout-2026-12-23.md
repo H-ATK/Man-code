@@ -58,4 +58,4 @@
 
 ## 6. 本轮终验（B5-R20，无代码改动）
 - **全量门** `2026-12-23 04:25:24–04:36:46`（681.3s ≈11.4min；exit 0；**1766 passed / 0 failed / 6 ignored / 146 行**；`manual QEMU examples + lanc new flow (GL-05)` → **8/8 PASS**；`QUALITY GATE PASSED`；`EVIDENCE COUNTS OK`；docs Step PASS：contract-all fail=0 warn=1 info=5、manual-verify 26/26；QEMU boot smoke + H1 120；门后孤儿 0）；门期间 HEAD 保持 `1a4112eb`（无提交；`crates`/`Cargo.toml`/`Cargo.lock`/`check.ps1`/`ci.yml` 零改动）；`gl-05-qemu-verify-2026-12-22.json` 由本轮门刷新（`git_head=1a4112eb`；8/8 PASS）；**最终 1766 = 门 1766 + 0**。
-- CI/release：R19（`1a4112eb`）release success / ci linux-full+ubuntu+arm 过、windows-latest 进行中（收口时）；R20 推送后待回填；候选 C 仍 `b1d569b8` 归档未动。
+- CI/release：**R19（`1a4112eb`）ci success（四 job 全绿）+ release success**；**R20（`f48c7220`）ci success（linux-full/ubuntu/ubuntu-arm/windows-latest 全绿；仅文档改动 → 不触发 release，符合预期）**；候选 C 仍 `b1d569b8` 归档未动。
