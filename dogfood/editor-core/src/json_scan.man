@@ -1,0 +1,443 @@
+// dogfood/editor-core/src/json_scan.man -- GL-06 D0.6：JSON 子集扫描/校验（纯内存、零文件 I/O）
+// 状态：🟡 D0.6 扩展（2026-12-22；并行 AI-1 docs-delivery）。只验证语言/工具链，不是编辑器产品。
+// 验证：lanc test dogfood\editor-core\src\json_scan.man
+//
+// 设计（D0.6 边界，如实）：
+// - 只做**语法校验 + 根值类型识别**：RFC 8259 的 JSON 值（object/array/string/number/true/false/null）；
+//   不建 DOM、不分配、不做转义解码（\uXXXX 只校验 4 位十六进制）、不接 stdio/网络；
+// - 递归下降（scan_value 自递归）；嵌套深度受调用栈限制（D0.6 不设深度上限/不做流式）；
+// - 严格要点：数字不允许前导 0/小数点后无数字/指数无数字/"+1"；字符串必须闭合、合法转义；
+//   object 必须 string 键 + 冒号 + 值；array/object 不允许尾逗号；根值后不允许尾随内容（空白除外）；
+// - 不做重复键检测、UTF-8 校验、深度限制、错误定位/错误码（返回 -1/ false）；LSP D4 的 JSON 解析另做。
+// - 用途：为 D4 LSP 消息（JSON-RPC）先落一个可测试的纯内存校验内核；不代表已有完整 JSON 库。
+
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+
+fn is_digit(c: &str) bool {
+    return str_contains("0123456789", c)
+}
+
+fn is_hex(c: &str) bool {
+    return str_contains("0123456789abcdefABCDEF", c)
+}
+
+fn is_ws(c: &str) bool {
+    if str_eq(c, " ") {
+        return true
+    }
+    if str_eq(c, "\t") {
+        return true
+    }
+    if str_eq(c, "\r") {
+        return true
+    }
+    if str_eq(c, "\n") {
+        return true
+    }
+    return false
+}
+
+// 跳过空白，返回第一个非空白下标（或 len）
+fn skip_ws(s: &str, from: i64) i64 {
+    let n: i64 = s.len as i64
+    let mut i: i64 = from
+    while i < n {
+        let c = s[i as usize..(i + 1i64) as usize]
+        if is_ws(c) {
+            i += 1i64
+        } else {
+            break
+        }
+    }
+    return i
+}
+
+// 扫描字符串：at 指向起始 `"`；返回闭合 `"` 之后下标；非法/未闭合返回 -1
+fn scan_string(s: &str, at: i64) i64 {
+    let n: i64 = s.len as i64
+    if at < 0i64 || at >= n {
+        return -1i64
+    }
+    if !str_eq(s[at as usize..(at + 1i64) as usize], "\"") {
+        return -1i64
+    }
+    let mut i: i64 = at + 1i64
+    while i < n {
+        let c = s[i as usize..(i + 1i64) as usize]
+        if str_eq(c, "\"") {
+            return i + 1i64
+        }
+        if str_eq(c, "\\") {
+            if i + 1i64 >= n {
+                return -1i64
+            }
+            let e = s[(i + 1i64) as usize..(i + 2i64) as usize]
+            if str_eq(e, "\"") || str_eq(e, "\\") || str_eq(e, "/") || str_eq(e, "b") || str_eq(e, "f") || str_eq(e, "n") || str_eq(e, "r") || str_eq(e, "t") {
+                i += 2i64
+            } else if str_eq(e, "u") {
+                if i + 6i64 > n {
+                    return -1i64
+                }
+                let mut k: i64 = 0i64
+                while k < 4i64 {
+                    let h = s[(i + 2i64 + k) as usize..(i + 3i64 + k) as usize]
+                    if !is_hex(h) {
+                        return -1i64
+                    }
+                    k += 1i64
+                }
+                i += 6i64
+            } else {
+                return -1i64
+            }
+        } else {
+            i += 1i64
+        }
+    }
+    return -1i64
+}
+
+// 匹配字面量 true/false/null；返回结束下标或 -1
+fn scan_literal(s: &str, at: i64, lit: &str) i64 {
+    let n: i64 = s.len as i64
+    let m: i64 = lit.len as i64
+    if at < 0i64 || at + m > n {
+        return -1i64
+    }
+    if !str_eq(s[at as usize..(at + m) as usize], lit) {
+        return -1i64
+    }
+    return at + m
+}
+
+// 扫描数字（严格 JSON：无前导 0、无 +、小数/指数必须有数字）；返回结束下标或 -1
+fn scan_number(s: &str, at: i64) i64 {
+    let n: i64 = s.len as i64
+    let mut i: i64 = at
+    if i < 0i64 || i >= n {
+        return -1i64
+    }
+    if str_eq(s[i as usize..(i + 1i64) as usize], "-") {
+        i += 1i64
+    }
+    if i >= n {
+        return -1i64
+    }
+    let c = s[i as usize..(i + 1i64) as usize]
+    if str_eq(c, "0") {
+        i += 1i64
+    } else if is_digit(c) {
+        i += 1i64
+        while i < n {
+            let d = s[i as usize..(i + 1i64) as usize]
+            if !is_digit(d) {
+                break
+            }
+            i += 1i64
+        }
+    } else {
+        return -1i64
+    }
+    if i < n {
+        if str_eq(s[i as usize..(i + 1i64) as usize], ".") {
+            i += 1i64
+            if i >= n {
+                return -1i64
+            }
+            if !is_digit(s[i as usize..(i + 1i64) as usize]) {
+                return -1i64
+            }
+            while i < n {
+                let d = s[i as usize..(i + 1i64) as usize]
+                if !is_digit(d) {
+                    break
+                }
+                i += 1i64
+            }
+        }
+    }
+    if i < n {
+        let e = s[i as usize..(i + 1i64) as usize]
+        if str_eq(e, "e") || str_eq(e, "E") {
+            i += 1i64
+            if i < n {
+                let sg = s[i as usize..(i + 1i64) as usize]
+                if str_eq(sg, "+") || str_eq(sg, "-") {
+                    i += 1i64
+                }
+            }
+            if i >= n {
+                return -1i64
+            }
+            if !is_digit(s[i as usize..(i + 1i64) as usize]) {
+                return -1i64
+            }
+            while i < n {
+                let d = s[i as usize..(i + 1i64) as usize]
+                if !is_digit(d) {
+                    break
+                }
+                i += 1i64
+            }
+        }
+    }
+    return i
+}
+
+// 扫描一个值（自递归；object/array 内联处理）；返回结束下标或 -1
+fn scan_value(s: &str, at: i64) i64 {
+    let n: i64 = s.len as i64
+    let mut i: i64 = skip_ws(s, at)
+    if i < 0i64 || i >= n {
+        return -1i64
+    }
+    let c = s[i as usize..(i + 1i64) as usize]
+    if str_eq(c, "\"") {
+        return scan_string(s, i)
+    }
+    if str_eq(c, "t") {
+        return scan_literal(s, i, "true")
+    }
+    if str_eq(c, "f") {
+        return scan_literal(s, i, "false")
+    }
+    if str_eq(c, "n") {
+        return scan_literal(s, i, "null")
+    }
+    if str_eq(c, "-") || is_digit(c) {
+        return scan_number(s, i)
+    }
+    if str_eq(c, "{") {
+        i = skip_ws(s, i + 1i64)
+        if i < n {
+            if str_eq(s[i as usize..(i + 1i64) as usize], "}") {
+                return i + 1i64
+            }
+        }
+        while i < n {
+            i = scan_string(s, i)
+            if i < 0i64 {
+                return -1i64
+            }
+            i = skip_ws(s, i)
+            if i >= n {
+                return -1i64
+            }
+            if !str_eq(s[i as usize..(i + 1i64) as usize], ":") {
+                return -1i64
+            }
+            i = scan_value(s, i + 1i64)
+            if i < 0i64 {
+                return -1i64
+            }
+            i = skip_ws(s, i)
+            if i >= n {
+                return -1i64
+            }
+            let d = s[i as usize..(i + 1i64) as usize]
+            if str_eq(d, "}") {
+                return i + 1i64
+            }
+            if !str_eq(d, ",") {
+                return -1i64
+            }
+            i = skip_ws(s, i + 1i64)
+        }
+        return -1i64
+    }
+    if str_eq(c, "[") {
+        i = skip_ws(s, i + 1i64)
+        if i < n {
+            if str_eq(s[i as usize..(i + 1i64) as usize], "]") {
+                return i + 1i64
+            }
+        }
+        while i < n {
+            i = scan_value(s, i)
+            if i < 0i64 {
+                return -1i64
+            }
+            i = skip_ws(s, i)
+            if i >= n {
+                return -1i64
+            }
+            let d = s[i as usize..(i + 1i64) as usize]
+            if str_eq(d, "]") {
+                return i + 1i64
+            }
+            if !str_eq(d, ",") {
+                return -1i64
+            }
+            i = skip_ws(s, i + 1i64)
+        }
+        return -1i64
+    }
+    return -1i64
+}
+
+// 整个文本是否为合法 JSON（允许前后空白；不允许尾随内容/空文本）
+fn valid_json(s: &str) bool {
+    let n: i64 = s.len as i64
+    let start: i64 = skip_ws(s, 0i64)
+    if start >= n {
+        return false
+    }
+    let end: i64 = scan_value(s, start)
+    if end < 0i64 {
+        return false
+    }
+    let tail: i64 = skip_ws(s, end)
+    return tail == n
+}
+
+// 根值类型：0 非法 / 1 object / 2 array / 3 string / 4 number / 5 literal
+fn root_kind(s: &str) i64 {
+    if !valid_json(s) {
+        return 0i64
+    }
+    let i: i64 = skip_ws(s, 0i64)
+    let c = s[i as usize..(i + 1i64) as usize]
+    if str_eq(c, "{") {
+        return 1i64
+    }
+    if str_eq(c, "[") {
+        return 2i64
+    }
+    if str_eq(c, "\"") {
+        return 3i64
+    }
+    if str_eq(c, "-") || is_digit(c) {
+        return 4i64
+    }
+    return 5i64
+}
+
+// ---------------------------------------------------------------- tests
+
+#[test]
+fn valid_primitives() i64 {
+    if !valid_json("true") || !valid_json("false") || !valid_json("null") {
+        return 1
+    }
+    if !valid_json("0") || !valid_json("-12") || !valid_json("3.14") {
+        return 2
+    }
+    if !valid_json("1e3") || !valid_json("-0.5E-2") || !valid_json("1E+9") {
+        return 3
+    }
+    if !valid_json("\"hi\"") || !valid_json("\"\"") || !valid_json("\"a\\\"b\\\\c\"") {
+        return 4
+    }
+    if !valid_json("\"\\u0041\\u00af\"") || !valid_json("\"a/b\"") {
+        return 5
+    }
+    if root_kind("true") != 5i64 || root_kind("-3") != 4i64 || root_kind("\"s\"") != 3i64 {
+        return 6
+    }
+    return 0
+}
+
+#[test]
+fn valid_containers() i64 {
+    if !valid_json("{}") || !valid_json("[]") {
+        return 1
+    }
+    if !valid_json("[1,2,3]") || !valid_json("[\"a\",true,null]") {
+        return 2
+    }
+    if !valid_json("{\"a\":1,\"b\":[true,false,null]}") {
+        return 3
+    }
+    if !valid_json("{\"a\":{\"b\":{\"c\":[1,{\"d\":\"e\"}]}}}") {
+        return 4
+    }
+    if !valid_json(" \n\t { \"k\" : \"v\" } \r\n") {
+        return 5
+    }
+    if !valid_json("[{},[],{\"x\":[]}]") {
+        return 6
+    }
+    if root_kind("{}") != 1i64 || root_kind("[]") != 2i64 {
+        return 7
+    }
+    return 0
+}
+
+#[test]
+fn rejects_bad_containers() i64 {
+    if valid_json("{") || valid_json("[") {
+        return 1
+    }
+    if valid_json("[1,]") || valid_json("{\"a\":1,}") {
+        return 2
+    }
+    if valid_json("{\"a\"}") || valid_json("{\"a\":}") {
+        return 3
+    }
+    if valid_json("[1 2]") || valid_json("{\"a\":1 \"b\":2}") {
+        return 4
+    }
+    if valid_json("{a:1}") || valid_json("[1,2") || valid_json("{\"a\":1") {
+        return 5
+    }
+    if valid_json("]") || valid_json("}") || valid_json("[,]") {
+        return 6
+    }
+    return 0
+}
+
+#[test]
+fn rejects_bad_tokens() i64 {
+    if valid_json("") || valid_json("   ") {
+        return 1
+    }
+    if valid_json("tru") || valid_json("nul") || valid_json("TRUE") {
+        return 2
+    }
+    if valid_json("01") || valid_json("+1") || valid_json(".5") || valid_json("1.") {
+        return 3
+    }
+    if valid_json("1e") || valid_json("1e+") || valid_json("--1") {
+        return 4
+    }
+    if valid_json("\"unterminated") || valid_json("\"bad\\x\"") || valid_json("\"bad\\u12\"") {
+        return 5
+    }
+    if valid_json("[1]x") || valid_json("1 2") || valid_json("true false") {
+        return 6
+    }
+    if valid_json("{}[]") || valid_json("\"a\"\"b\"") {
+        return 7
+    }
+    return 0
+}
+
+#[test]
+fn nested_and_kind_edges() i64 {
+    if !valid_json("{\"a\":{\"b\":{\"c\":[true]}}}") {
+        return 1
+    }
+    if root_kind("{\"a\":{\"b\":1}}") != 1i64 {
+        return 2
+    }
+    if root_kind("[1]") != 2i64 || root_kind("\"\"") != 3i64 {
+        return 3
+    }
+    if root_kind("  null  ") != 5i64 || root_kind("  -1.5e2 ") != 4i64 {
+        return 4
+    }
+    if root_kind("bad") != 0i64 || root_kind("") != 0i64 {
+        return 5
+    }
+    // 字符串里的转义引号/斜杠不影响闭合判断
+    if !valid_json("{\"a\":\"x\\\"y\",\"b\":\"c/d\"}") {
+        return 6
+    }
+    if valid_json("{\"a\":\"x\\\"}") {
+        return 7
+    }
+    return 0
+}

@@ -1,0 +1,427 @@
+// docs/manual/examples/qemu/user_uart.man -- GL-05 驱动示例：用户态 UART 驱动（ring3 + 端口能力 + 崩溃重启）
+// 来源：crates/lanc/tests/fixtures/uart_driver.man（同一逻辑；夹具/测试为准：crates/lanc/tests/usermode.rs）
+// 验证：scripts\manual-qemu-verify.ps1（现有 lanc --freestanding + QEMU x86_64；只读临时镜像）
+// 预期串口（driver 规则）：前缀 BLG；UT 出现 2 次、P 2 次、K 2 次；首个 UT 在首个 P 之前；QEMU 存活。
+// 边界：QEMU 目标机验证；不是真机/干净 VM/Linux；页表/IOMMU/validate 等 GAP-07 其余项不在此例。
+// L5c-3 fixture: **用户态 UART 驱动**（I/O 权限位图授权）+ 崩溃后重启。
+//
+// 由 tests/l5c3_driver.rs 用 include_str! 编译并跑 QEMU。串口期望：
+//
+//   BLG            加载器 + 自建 GDT（sgdt 回读 limit==231：TSS 带 I/O 位图）
+//   UT             **ring3 的驱动自己**往 0x3F8 写 'U' 'T'（内核只授了这几个端口）
+//   P             驱动去写未授权的 COM2(0x2F8) → #GP
+//   K             内核杀掉驱动
+//   UT             内核把驱动**重启**，它又打印了一次
+//   P, K           再崩、再杀（到轮次上限就停）
+//
+// 这条验收对应规划的两句话：「用户态 UART 驱动」+「驱动崩溃可重启」。
+
+struct Frame5 {
+    rip: u64,
+    cs: u64,
+    rflags: u64,
+    rsp: u64,
+    ss: u64,
+}
+
+#[repr(align(16))]
+static mut IDT: [u8; 4096] = [0u8; 4096]
+#[repr(align(16))]
+static mut IDTR: [u8; 16] = [0u8; 16]
+#[repr(align(16))]
+static mut IDTR2: [u8; 16] = [0u8; 16]
+
+// GDT：前 5 项与加载器逐字节一致（CS/SS 不用重载），后面追加用户段与 TSS
+#[repr(align(8))]
+static mut GDT: [u8; 80] = [0u8; 80]
+#[repr(align(8))]
+static mut GDTR: [u8; 16] = [0u8; 16]
+#[repr(align(8))]
+static mut GDTR2: [u8; 16] = [0u8; 16]
+
+// TSS = 104 字节本体 + 128 字节 I/O 位图（1024 个端口）
+//   位图里 bit=1 表示**拒绝**；只把 0x3F8..0x3FF（字节 127）清 0 放行。
+#[repr(align(8))]
+static mut TSS: [u8; 240] = [0u8; 240]
+
+#[repr(align(4096))]
+static mut USTACK: [u8; 4096] = [0u8; 4096]
+#[repr(align(4096))]
+static mut PT: [u8; 4096] = [0u8; 4096]
+#[repr(align(4096))]
+static mut UCODE: [u8; 4096] = [0u8; 4096]
+#[repr(align(16))]
+static mut KSTACK: [u8; 8192] = [0u8; 8192]
+
+// 驱动被重启了几轮
+static mut ROUND: u64 = 0
+
+// ---------------------------------------------------------------- 输出（内核态）
+
+fn putc(ch: u8) {
+    let port: u16 = 0x3F8
+    unsafe { asm!("outb $0, $1", in(reg) ch, in("dx") port) }
+}
+
+fn put4(a: u8, b: u8, c: u8, d: u8) {
+    putc(a)
+    putc(b)
+    putc(c)
+    putc(d)
+}
+
+fn put_hex_digit(d: u8) {
+    if d < 10 {
+        putc(0x30 + d)
+    } else {
+        putc(0x37 + d)
+    }
+}
+
+fn put_hex16(v: u64) {
+    let mut i: u64 = 4
+    while i > 0 {
+        i = i - 1
+        put_hex_digit(((v >> (i * 4)) & 0xF) as u8)
+    }
+}
+
+// ---------------------------------------------------------------- 门
+
+fn gate_u16(vector: usize, off: usize, v: u16) {
+    unsafe {
+        *((IDT as usize + vector * 16 + off) as *mut u16) = v
+    }
+}
+
+fn gate_u32(vector: usize, off: usize, v: u32) {
+    unsafe {
+        *((IDT as usize + vector * 16 + off) as *mut u32) = v
+    }
+}
+
+fn gate_u8(vector: usize, off: usize, v: u8) {
+    unsafe {
+        *((IDT as usize + vector * 16 + off) as *mut u8) = v
+    }
+}
+
+fn set_gate_flags(vector: usize, handler: usize, flags: u8) {
+    gate_u16(vector, 0, (handler & 0xFFFF) as u16)
+    gate_u16(vector, 2, 0x18)
+    gate_u8(vector, 4, 0)
+    gate_u8(vector, 5, flags)
+    gate_u16(vector, 6, ((handler >> 16) & 0xFFFF) as u16)
+    gate_u32(vector, 8, (handler >> 32) as u32)
+    gate_u32(vector, 12, 0)
+}
+
+fn isr(which: usize) usize {
+    let mut p: usize = 0
+    if which == 0 {
+        unsafe { asm!("leaq divide_error_isr(%rip), $0", out(reg) p) }
+    } else {
+        if which == 1 {
+            unsafe { asm!("leaq double_fault_isr(%rip), $0", out(reg) p) }
+        } else {
+            if which == 2 {
+                unsafe { asm!("leaq general_protection_isr(%rip), $0", out(reg) p) }
+            } else {
+                unsafe { asm!("leaq page_fault_isr(%rip), $0", out(reg) p) }
+            }
+        }
+    }
+    return p
+}
+
+fn idtr_byte(off: usize, v: u8) {
+    unsafe {
+        *((IDTR as usize + off) as *mut u8) = v
+    }
+}
+
+fn lidt() {
+    unsafe {
+        unsafe { asm!("lidt ($0)", in(reg) IDTR as usize) }
+    }
+}
+
+// ---------------------------------------------------------------- GDT / TSS
+
+fn gdt_set(slot: usize, v: u64) {
+    unsafe {
+        *((GDT as usize + slot * 8) as *mut u64) = v
+    }
+}
+
+fn gdt_build() {
+    gdt_set(0, 0x0000000000000000)
+    gdt_set(1, 0x00CF9A000000FFFF)   // 0x08 32 位代码
+    gdt_set(2, 0x00CF92000000FFFF)   // 0x10 32 位数据
+    gdt_set(3, 0x00AF9A000000FFFF)   // 0x18 64 位代码 ← 当前 CS
+    gdt_set(4, 0x00CF92000000FFFF)   // 0x20 数据
+    gdt_set(5, 0x00AFFA000000FFFF)   // 0x28 用户代码（DPL3）
+    gdt_set(6, 0x00AFF2000000FFFF)   // 0x30 用户数据（DPL3）
+
+    // TSS 描述符：limit = 232-1 = 231（**必须覆盖 I/O 位图**，否则访问端口 #GP）
+    let mut base: u64 = 0
+    unsafe {
+        base = TSS as usize as u64
+    }
+    let lo: u64 = 0xEFu64 | ((base & 0xFFFFFFu64) << 16) | (0x89u64 << 40) | (((base >> 24) & 0xFFu64) << 56)
+    let hi: u64 = (base >> 32) & 0xFFFFFFFFu64
+    gdt_set(7, lo)
+    gdt_set(8, hi)
+
+    // GDTR：limit = 9*8-1 = 71
+    let mut gdtr: usize = 0
+    unsafe {
+        gdtr = GDTR as usize
+        *(gdtr as *mut u16) = 71
+        let mut i: usize = 0
+        let b: u64 = GDT as usize as u64
+        while i < 8 {
+            *((gdtr + 2 + i) as *mut u8) = ((b >> (i * 8)) & 0xFF) as u8
+            i = i + 1
+        }
+    }
+}
+
+fn lgdt() {
+    unsafe {
+        unsafe { asm!("lgdt ($0)", in(reg) GDTR as usize) }
+    }
+}
+
+fn sgdt() {
+    unsafe {
+        unsafe { asm!("sgdt ($0)", in(reg) GDTR2 as usize) }
+    }
+}
+
+fn ltr() {
+    let sel: u16 = 0x38
+    unsafe { asm!("ltr $0", in(reg) sel) }
+}
+
+fn tss_build() {
+    let mut tss: usize = 0
+    let mut top: u64 = 0
+    unsafe {
+        tss = TSS as usize
+        top = KSTACK as usize as u64 + 8192
+    }
+    // RSP0 在偏移 4（未对齐，按字节写）
+    let mut i: usize = 0
+    unsafe {
+        while i < 8 {
+            *((tss + 4 + i) as *mut u8) = ((top >> (i * 8)) & 0xFF) as u8
+            i = i + 1
+        }
+        // I/O 位图从偏移 104 开始；1024 个端口全拒绝
+        let mut b: usize = 104
+        while b < 232 {
+            *((tss + b) as *mut u8) = 0xFF
+            b = b + 1
+        }
+        // **只放行 0x3F8..0x3FF**（字节 127，也就是 tss+104+127 = tss+231）
+        *((tss + 231) as *mut u8) = 0x00
+        // iomap_base = 104
+        *(tss as *mut u16 + 51) = 104
+    }
+}
+
+// ---------------------------------------------------------------- 页表 / 用户代码页
+
+fn cr3_read() u64 {
+    let mut v: u64 = 0
+    unsafe { asm!("movq %cr3, $0", out(reg) v) }
+    return v
+}
+
+fn cr3_write(v: u64) {
+    unsafe { asm!("movq $0, %cr3", in(reg) v) }
+}
+
+fn split_kernel_pages() {
+    unsafe {
+        let pml4 = (cr3_read() & 0x000FFFFFFFFFF000u64) as usize
+        let pml4e0 = pml4 as *mut u64
+        *pml4e0 = *pml4e0 | 0x4
+
+        let pdpt = ((*pml4e0) & 0x000FFFFFFFFFF000u64) as usize
+        let pdpte0 = pdpt as *mut u64
+        *pdpte0 = *pdpte0 | 0x4
+
+        let pd = ((*pdpte0) & 0x000FFFFFFFFFF000u64) as usize
+        let pde1 = (pd + 8) as *mut u64
+
+        // 内核那 2MiB 铺成 4KiB 页：恒等、默认 supervisor
+        let pt = PT as usize
+        let mut i: usize = 0
+        while i < 512 {
+            *((pt + i * 8) as *mut u64) = (0x200000u64 + (i as u64) * 4096u64) | 0x3
+            i = i + 1
+        }
+
+        // 用户代码页：只读（P|U）；用户栈页：可读写（P|RW|U）
+        let ucode = (UCODE as usize) & 0xFFFFFFFFFFFFF000u64 as usize
+        let spage = (USTACK as usize) & 0xFFFFFFFFFFFFF000u64 as usize
+        let ci = (ucode - 0x200000) / 4096
+        let si = (spage - 0x200000) / 4096
+        let mut pte = *((pt + ci * 8) as *mut u64)
+        pte = (pte & 0xFFFFFFFFFFFFFFFDu64) | 0x4
+        *((pt + ci * 8) as *mut u64) = pte
+        let mut ste = *((pt + si * 8) as *mut u64)
+        ste = ste | 0x4
+        *((pt + si * 8) as *mut u64) = ste
+
+        *pde1 = (pt as u64) | 0x7
+    }
+    cr3_write(cr3_read())
+}
+
+// 把驱动代码复制到独立的 UCODE 页（ring3 不执行内核 .text）
+fn copy_user_code() {
+    let mut src: usize = 0
+    let mut dst: usize = 0
+    unsafe { asm!("leaq l.driver_main(%rip), $0", out(reg) src) }
+    unsafe {
+        dst = UCODE as usize
+        let mut i: usize = 0
+        while i < 256 {
+            *((dst + i) as *mut u8) = *((src + i) as *const u8)
+            i = i + 1
+        }
+    }
+}
+
+// ---------------------------------------------------------------- handler
+
+#[interrupt(0)]
+fn divide_error() {
+    putc(0x44)   // 'D'
+    loop { }
+}
+
+#[interrupt(8)]
+fn double_fault() {
+    putc(0x46)   // 'F'
+    loop { }
+}
+
+// 驱动写了没授权的端口 → #GP
+#[unsafe(reason = "ISR 经 kill_user 切到 ISR 独占的 KSTACK（不与主上下文共享数据）")]
+#[interrupt(13)]
+fn general_protection() {
+    putc(0x50)   // 'P'
+    kill_user()
+}
+
+#[unsafe(reason = "ISR 经 kill_user 切到 ISR 独占的 KSTACK（不与主上下文共享数据）")]
+#[interrupt(14)]
+fn page_fault() {
+    putc(0x46)   // 'F'
+    kill_user()
+}
+
+// 杀任务：换栈 + 跳转（不 iretq；两条 asm 会让跳转地址落到旧栈上，必须一条）
+// ISR-7 显式豁免：KSTACK 是 ring0/ISR 独占的栈（不跟主上下文共享数据），
+// 换栈必须在 ISR 里读它的地址；理由写明，`lanc audit unsafe` 可查。
+#[unsafe(reason = "kill_user 在 ISR 里切换到 KSTACK（ISR 独占的 ring0 栈），不与主上下文共享数据")]
+fn kill_user() {
+    let mut kp: usize = 0
+    let mut ks: u64 = 0
+    unsafe { asm!("leaq l.user_killed(%rip), $0", out(reg) kp) }
+    unsafe {
+        ks = KSTACK as usize as u64 + 8192 - 64
+    }
+    unsafe { asm!("movq $0, %rsp; jmp *$1", in(reg) ks, in(reg) kp) }
+}
+
+// 驱动被杀了 → 收尸 + 重启（最多两轮）
+fn user_killed() {
+    putc(0x4B)   // 'K'
+    let mut r: u64 = 0
+    unsafe {
+        *ROUND = *ROUND + 1
+        r = *ROUND
+    }
+    if r < 2 {
+        launch_user()
+    }
+    loop { }
+}
+
+fn launch_user() {
+    let mut rip: usize = 0
+    let mut top: u64 = 0
+    unsafe {
+        rip = UCODE as usize
+        top = (USTACK as usize as u64) + 4096 - 16
+    }
+    let ss: u64 = 0x33
+    let cs: u64 = 0x2B
+    let flags: u64 = 0x2
+    unsafe { asm!("pushq $0; pushq $1; pushq $2; pushq $3; pushq $4; iretq",
+        in(reg) ss, in(reg) top, in(reg) flags, in(reg) cs, in(reg) rip) }
+}
+
+// ---------------------------------------------------------------- 用户态 UART 驱动
+
+// 在 ring3 直接写 UART：内核通过 TSS 的 I/O 位图**只授权 0x3F8..0x3FF**。
+// 写完两个字符后故意去碰 COM2(0x2F8)——没授权 → #GP → 内核杀掉并重启它。
+#[naked]
+fn driver_main() {
+    unsafe { asm!("movw $$0x3F8, %dx; movb $$0x55, %al; outb %al, %dx; movb $$0x54, %al; outb %al, %dx; movw $$0x2F8, %dx; movb $$0x21, %al; outb %al, %dx; 1: jmp 1b") }
+}
+
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+
+#[entry]
+fn _start() {
+    // 1) GDT + TSS（含 I/O 位图）
+    gdt_build()
+    lgdt()
+    tss_build()
+    ltr()
+
+    // 2) sgdt 回读：limit 必须是 231（TSS 含 128 字节位图）
+    sgdt()
+    let mut limit: u16 = 0
+    unsafe {
+        limit = *(GDTR2 as usize as *const u16)
+    }
+    if limit == 71 {
+        putc(0x47)   // 'G'
+    }
+
+    // 3) IDT
+    let mut idt_addr: usize = 0
+    unsafe {
+        idt_addr = IDT as usize
+    }
+    set_gate_flags(0, isr(0), 0x8E)
+    set_gate_flags(8, isr(1), 0x8E)
+    set_gate_flags(13, isr(2), 0x8E)
+    set_gate_flags(14, isr(3), 0x8E)
+    idtr_byte(0, 0xFF)
+    idtr_byte(1, 0x0F)
+    let mut i: usize = 0
+    while i < 8 {
+        idtr_byte(i + 2, ((idt_addr >> (i * 8)) & 0xFF) as u8)
+        i = i + 1
+    }
+    lidt()
+
+    // 4) 页表 + 用户代码页
+    copy_user_code()
+    split_kernel_pages()
+
+    // 5) 拉起用户态驱动
+    launch_user()
+    loop { }
+}

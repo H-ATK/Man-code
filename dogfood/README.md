@@ -1,14 +1,14 @@
 # dogfood/ — Gate-L Dogfood 预演（GL-06）
 
-> 状态：🟡 **D0 + D0.5 已落地（2026-12-22 二/四期）；GL-06 未完成**。`dogfood/editor-core/` 有 8 个纯内存模块 / 42 个 `#[test]`（**2,287 行**；`lanc test` **42 passed / 0 failed**，53.76s）；**≥5k 行、文件 I/O、LSP stdio、Win/Linux 闭环、报告均未做**。
+> 状态：🟡 **D0 + D0.5 + D0.6 已落地（2026-12-22 二/四/五期）；GL-06 未完成**。`dogfood/editor-core/` 有 12 个纯内存模块 / 61 个 `#[test]`（**3,464 行**；`lanc test` **61 passed / 0 failed**，28.42s）；**≥5k 行、文件 I/O、LSP stdio、Win/Linux 闭环、报告均未做**。
 > 计划与依赖：`docs/l7/dogfood-plan.md`；证据：`docs/l9.5/gl-06-dogfood-d0-2026-12-22.md` / `.json`；Gate 清单：`规划清单/Man三环Gate清单.md` GL-06。
 > 纪律：只做语言/工具链验证，**不是编辑器产品**；不复制 `Man编辑器开发` 代码；不写 Rust/TS/Python 运行时替代。
 
 ## 当前状态
 
-- **已做 D0 + D0.5**：`editor-core/src/` 的 `text_buffer`（行缓冲/删除-撤销）、`highlight`（词法级高亮）、`file_tree`（内存树模型；D0.5 可见行/expand_all）、`command`（命令/快捷键表）、`lsp_msg`（LSP 帧模型；D0.5 带 Content-Type 帧/body 查询，不接 stdio）、**`selection`**（选区/光标）、**`search`**（行搜索）、**`command_history`**（命令历史/前缀匹配）；验证 `dogfood\editor-core\verify.ps1`。
+- **已做 D0 + D0.5 + D0.6**：`editor-core/src/` 的 `text_buffer`（行缓冲/删除-撤销）、`highlight`（词法级高亮）、`file_tree`（内存树；可见行/expand_all）、`command`（命令/快捷键表）、`lsp_msg`（LSP 帧；Content-Type 帧/body 查询）、`selection`（选区/光标）、`search`（行搜索）、`command_history`（命令历史/前缀）、**`undo_redo`**（多级 undo/redo）、**`range_edit`**（整行范围编辑）、**`json_scan`**（JSON 子集校验）、**`dispatch`**（消息分派表）；验证 `dogfood\editor-core\verify.ps1`。
 - **未做 / 阻塞**：GL-06 要求用 Man 写 **≥5k 行非平凡程序**（编辑器核心）并跑通 `lanc`+LSP/DAP/fmt/pkg；其中“打开/保存文件”与“LSP stdio 客户端”依赖 **GL-08 host std（文件/进程/环境/线程/时间/stdio）**，当前 **⬜ 未实现**（见 `docs/l9.5/gl-08-platform-contract-plan.md`）。因此完整闭环仍被 GL-08 阻塞，不能假装可用。
-- **不把 D0/D0.5 当 GL-06**：2,287 行、纯内存、无文件/进程；`docs/l7/dogfood-report.md` 未写。
+- **不把 D0–D0.6 当 GL-06**：3,464 行、纯内存、无文件/进程；`docs/l7/dogfood-report.md` 未写。
 
 ## 目录（当前）
 
@@ -27,6 +27,10 @@ dogfood/
       selection.man         # D0.5：选区/光标模型
       search.man            # D0.5：行搜索（字面量）
       command_history.man   # D0.5：命令历史/前缀匹配
+      undo_redo.man         # D0.6：多级 undo/redo 快照
+      range_edit.man        # D0.6：整行范围编辑
+      json_scan.man         # D0.6：JSON 子集校验/根类型
+      dispatch.man          # D0.6：LSP/消息分派表
 ```
 
 ## 验证方式（D0 起）

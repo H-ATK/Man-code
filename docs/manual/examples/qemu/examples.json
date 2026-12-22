@@ -26,6 +26,37 @@
       "expect": "BLBV",
       "match": "prefix",
       "require_alive": true
+    },
+    {
+      "id": "interrupt",
+      "file": "interrupt.man",
+      "title": "software int 0x80 + ISR/shared atomic state ([interrupt(128)])",
+      "mode": "freestanding",
+      "expect": "BLSOD",
+      "match": "prefix",
+      "require_alive": true,
+      "boot_seconds": 6
+    },
+    {
+      "id": "user_uart",
+      "file": "user_uart.man",
+      "title": "ring3 user-mode UART driver + port capability + crash/restart",
+      "mode": "freestanding",
+      "expect": "BLG",
+      "match": "prefix",
+      "require_alive": true,
+      "boot_seconds": 7,
+      "counts": { "UT": 2, "P": 2, "K": 2 },
+      "order": ["UT", "P"]
     }
-  ]
+  ],
+  "new_flow": {
+    "id": "new_flow",
+    "name": "qdemo",
+    "base_example": "uart.man",
+    "expect": "BLM",
+    "match": "exact",
+    "boot_seconds": 5,
+    "title": "lanc new -> replace src/main.man -> lanc build --freestanding -> QEMU BLM"
+  }
 }

@@ -1,7 +1,7 @@
 {
     "kind":  "man-dogfood-d0/1",
-    "generated_at":  "2026-12-22T17:23:40.0602628+08:00",
-    "git_head":  "d965d547",
+    "generated_at":  "2026-12-22T18:03:32.9840210+08:00",
+    "git_head":  "6b40e066",
     "root":  "C:\\Users\\20823\\Desktop\\Man语言开发",
     "scope":  "GL-06 D0 only: pure in-memory modules under dogfood/editor-core/src; lanc test directory discovery; no GL-08 file/process I/O, no QEMU, no cargo",
     "lanc":  {
@@ -10,24 +10,24 @@
              },
     "test_run":  {
                      "exit":  0,
-                     "passed":  42,
+                     "passed":  61,
                      "failed":  0,
-                     "ok_lines":  42,
+                     "ok_lines":  61,
                      "failed_lines":  0,
-                     "elapsed_seconds":  53.76,
+                     "elapsed_seconds":  28.42,
                      "output_tail":  [
-                                         "test search.man::line_queries_and_empty_set ... ok",
-                                         "test selection.man::new_selection_is_empty_and_extends ... ok",
-                                         "test selection.man::forward_multiline_selection_normalizes ... ok",
-                                         "test selection.man::backward_selection_gives_same_range ... ok",
-                                         "test selection.man::same_line_selection_half_open ... ok",
                                          "test selection.man::collapse_and_clear_make_empty ... ok",
                                          "test text_buffer.man::push_and_count ... ok",
                                          "test text_buffer.man::insert_take_and_reinsert ... ok",
                                          "test text_buffer.man::delete_and_undo_roundtrip ... ok",
                                          "test text_buffer.man::undo_is_lifo_for_two_deletes ... ok",
                                          "test text_buffer.man::pop_and_clear ... ok",
-                                         "test result: ok. 42 passed; 0 failed"
+                                         "test undo_redo.man::set_records_undo_depth ... ok",
+                                         "test undo_redo.man::undo_walks_back_and_redo_walks_forward ... ok",
+                                         "test undo_redo.man::new_set_after_undo_clears_redo_branch ... ok",
+                                         "test undo_redo.man::same_text_and_reset_behaviour ... ok",
+                                         "test undo_redo.man::empty_and_short_texts ... ok",
+                                         "test result: ok. 61 passed; 0 failed"
                                      ]
                  },
     "modules":  [
@@ -48,6 +48,14 @@
                         "code_lines_approx":  135
                     },
                     {
+                        "file":  "dispatch.man",
+                        "lines":  231,
+                        "blank":  17,
+                        "tests":  4,
+                        "test_lines":  125,
+                        "code_lines_approx":  89
+                    },
+                    {
                         "file":  "file_tree.man",
                         "lines":  358,
                         "blank":  24,
@@ -64,12 +72,28 @@
                         "code_lines_approx":  170
                     },
                     {
+                        "file":  "json_scan.man",
+                        "lines":  443,
+                        "blank":  17,
+                        "tests":  5,
+                        "test_lines":  126,
+                        "code_lines_approx":  300
+                    },
+                    {
                         "file":  "lsp_msg.man",
                         "lines":  310,
                         "blank":  20,
                         "tests":  7,
                         "test_lines":  176,
                         "code_lines_approx":  114
+                    },
+                    {
+                        "file":  "range_edit.man",
+                        "lines":  257,
+                        "blank":  16,
+                        "tests":  5,
+                        "test_lines":  151,
+                        "code_lines_approx":  90
                     },
                     {
                         "file":  "search.man",
@@ -94,15 +118,23 @@
                         "tests":  5,
                         "test_lines":  122,
                         "code_lines_approx":  56
+                    },
+                    {
+                        "file":  "undo_redo.man",
+                        "lines":  246,
+                        "blank":  18,
+                        "tests":  5,
+                        "test_lines":  158,
+                        "code_lines_approx":  70
                     }
                 ],
     "totals":  {
-                   "modules":  8,
-                   "lines":  2287,
-                   "blank":  155,
-                   "test_lines":  1197,
-                   "code_lines_approx":  935,
-                   "tests":  42
+                   "modules":  12,
+                   "lines":  3464,
+                   "blank":  223,
+                   "test_lines":  1757,
+                   "code_lines_approx":  1484,
+                   "tests":  61
                },
     "ok":  true
 }

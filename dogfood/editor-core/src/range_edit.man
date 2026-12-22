@@ -1,0 +1,257 @@
+// dogfood/editor-core/src/range_edit.man -- GL-06 D0.6：整行范围编辑（纯内存、零文件 I/O）
+// 状态：🟡 D0.6 扩展（2026-12-22；并行 AI-1 docs-delivery）。只验证语言/工具链，不是编辑器产品。
+// 验证：lanc test dogfood\editor-core\src\range_edit.man
+//
+// 设计（D0.6 边界，如实）：
+// - 行集合 = Vec<&str>（D0.6 借用；Copy 元素）；做整行范围的删除/插入/替换/截断，不做字符级编辑；
+// - 下标全部 clamp（不 panic）：insert_at 夹到 0..=count；delete_range/truncate 夹到有效范围；
+//   非法 replace_at 返回 false；删除返回真实移除行数；替换不改变行数；
+// - 没有撤销/重做（撤销用 UndoRedo 快照模块，D0.6 分开）；没有行内搜索替换；没有文件 I/O；
+// - 与 text_buffer 的区别：TextBuffer 是 owned String + 单级删除撤销；本模块是借用 &str 的批量行范围操作。
+
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+
+struct LineList {
+    lines: Vec<&str>,
+}
+
+impl LineList {
+    fn count(&self) i64 {
+        return vec_len(self.lines) as i64
+    }
+
+    fn push(&mut self, line: &str) {
+        vec_push(self.lines, line)
+    }
+
+    fn line_eq(&self, idx: i64, expect: &str) bool {
+        if idx < 0i64 || idx >= self.count() {
+            return false
+        }
+        let s: &str = vec_get(self.lines, idx as usize)
+        return str_eq(s, expect)
+    }
+
+    // 在 idx 处插入一行；idx 夹到 0..=count；返回实际插入位置
+    fn insert_at(&mut self, idx: i64, line: &str) i64 {
+        let n: i64 = self.count()
+        let mut at: i64 = idx
+        if at < 0i64 {
+            at = 0i64
+        }
+        if at > n {
+            at = n
+        }
+        vec_insert(self.lines, at as usize, line)
+        return at
+    }
+
+    // 替换 idx 处一行（行数不变）；非法返回 false
+    fn replace_at(&mut self, idx: i64, line: &str) bool {
+        if idx < 0i64 || idx >= self.count() {
+            return false
+        }
+        vec_set(self.lines, idx as usize, line)
+        return true
+    }
+
+    // 从 start 起删除 count 行；全部 clamp；返回真实移除行数
+    fn delete_range(&mut self, start: i64, count: i64) i64 {
+        let n: i64 = self.count()
+        let mut s: i64 = start
+        if s < 0i64 {
+            s = 0i64
+        }
+        if s >= n {
+            return 0i64
+        }
+        let mut want: i64 = count
+        if want < 0i64 {
+            want = 0i64
+        }
+        if want > n - s {
+            want = n - s
+        }
+        let mut removed: i64 = 0i64
+        while removed < want {
+            let _gone: &str = vec_remove(self.lines, s as usize)
+            removed += 1i64
+        }
+        return removed
+    }
+
+    // 只保留前 keep 行（keep 夹到 0..=count）；返回新行数
+    fn truncate(&mut self, keep: i64) i64 {
+        let n: i64 = self.count()
+        let mut k: i64 = keep
+        if k < 0i64 {
+            k = 0i64
+        }
+        if k > n {
+            k = n
+        }
+        while self.count() > k {
+            let _gone: &str = vec_pop(self.lines)
+        }
+        return self.count()
+    }
+
+    fn clear(&mut self) {
+        vec_clear(self.lines)
+    }
+}
+
+// ---------------------------------------------------------------- tests
+
+#[test]
+fn delete_range_removes_middle_block() i64 {
+    let mut ls: LineList = LineList(vec_new())
+    ls.push("a")
+    ls.push("b")
+    ls.push("c")
+    ls.push("d")
+    if ls.delete_range(1i64, 2i64) != 2i64 {
+        return 1
+    }
+    if ls.count() != 2i64 {
+        return 2
+    }
+    if !ls.line_eq(0i64, "a") || !ls.line_eq(1i64, "d") {
+        return 3
+    }
+    if ls.line_eq(2i64, "d") {
+        return 4
+    }
+    return 0
+}
+
+#[test]
+fn delete_range_clamps_bounds() i64 {
+    let mut ls: LineList = LineList(vec_new())
+    ls.push("a")
+    ls.push("b")
+    ls.push("c")
+    // 负起点夹到 0：删 2 行（a,b）
+    if ls.delete_range(-5i64, 2i64) != 2i64 {
+        return 1
+    }
+    if ls.count() != 1i64 || !ls.line_eq(0i64, "c") {
+        return 2
+    }
+    // 起点越界 / 负数 count / 0 count
+    if ls.delete_range(99i64, 3i64) != 0i64 {
+        return 3
+    }
+    if ls.delete_range(0i64, 0i64) != 0i64 || ls.delete_range(0i64, -3i64) != 0i64 {
+        return 4
+    }
+    // count 大于剩余：只删剩余
+    if ls.delete_range(0i64, 100i64) != 1i64 {
+        return 5
+    }
+    if ls.count() != 0i64 {
+        return 6
+    }
+    return 0
+}
+
+#[test]
+fn insert_at_clamps_and_returns_position() i64 {
+    let mut ls: LineList = LineList(vec_new())
+    if ls.insert_at(0i64, "a") != 0i64 {
+        return 1
+    }
+    if ls.insert_at(0i64, "b") != 0i64 {
+        return 2
+    }
+    if ls.insert_at(99i64, "c") != 2i64 {
+        return 3
+    }
+    if ls.insert_at(1i64, "x") != 1i64 {
+        return 4
+    }
+    if ls.count() != 4i64 {
+        return 5
+    }
+    if !ls.line_eq(0i64, "b") || !ls.line_eq(1i64, "x") || !ls.line_eq(2i64, "a") || !ls.line_eq(3i64, "c") {
+        return 6
+    }
+    if ls.insert_at(-7i64, "z") != 0i64 {
+        return 7
+    }
+    if !ls.line_eq(0i64, "z") || ls.count() != 5i64 {
+        return 8
+    }
+    return 0
+}
+
+#[test]
+fn replace_at_keeps_count() i64 {
+    let mut ls: LineList = LineList(vec_new())
+    ls.push("a")
+    ls.push("b")
+    ls.push("c")
+    if !ls.replace_at(1i64, "B") {
+        return 1
+    }
+    if ls.count() != 3i64 {
+        return 2
+    }
+    if !ls.line_eq(0i64, "a") || !ls.line_eq(1i64, "B") || !ls.line_eq(2i64, "c") {
+        return 3
+    }
+    if ls.replace_at(-1i64, "x") {
+        return 4
+    }
+    if ls.replace_at(3i64, "x") {
+        return 5
+    }
+    if ls.count() != 3i64 || !ls.line_eq(1i64, "B") {
+        return 6
+    }
+    if !ls.replace_at(0i64, "A") || !ls.replace_at(2i64, "C") {
+        return 7
+    }
+    if !ls.line_eq(0i64, "A") || !ls.line_eq(2i64, "C") {
+        return 8
+    }
+    return 0
+}
+
+#[test]
+fn truncate_clear_and_empty_list() i64 {
+    let mut ls: LineList = LineList(vec_new())
+    // 空集合上的安全操作
+    if ls.count() != 0i64 || ls.line_eq(0i64, "x") || ls.delete_range(0i64, 2i64) != 0i64 {
+        return 1
+    }
+    if ls.truncate(5i64) != 0i64 || ls.replace_at(0i64, "x") {
+        return 2
+    }
+    ls.push("a")
+    ls.push("b")
+    ls.push("c")
+    ls.push("d")
+    if ls.truncate(2i64) != 2i64 {
+        return 3
+    }
+    if !ls.line_eq(0i64, "a") || !ls.line_eq(1i64, "b") || ls.count() != 2i64 {
+        return 4
+    }
+    // 负数/超过 count 都夹取
+    if ls.truncate(-3i64) != 0i64 || ls.count() != 0i64 {
+        return 5
+    }
+    ls.push("x")
+    if ls.truncate(99i64) != 1i64 || !ls.line_eq(0i64, "x") {
+        return 6
+    }
+    ls.clear()
+    if ls.count() != 0i64 {
+        return 7
+    }
+    return 0
+}

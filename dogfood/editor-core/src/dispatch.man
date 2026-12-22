@@ -1,0 +1,231 @@
+// dogfood/editor-core/src/dispatch.man -- GL-06 D0.6：LSP/消息分派表（纯内存、零文件 I/O）
+// 状态：🟡 D0.6 扩展（2026-12-22；并行 AI-1 docs-delivery）。只验证语言/工具链，不是编辑器产品。
+// 验证：lanc test dogfood\editor-core\src\dispatch.man
+//
+// 设计（D0.6 边界，如实）：
+// - 分派表 = (method 名 → handler id, kind)；kind：0=request（需要响应）、1=notification（不需要响应）；
+// - first-wins（同名方法先注册者生效；不覆盖/不报错）；线性扫描（D0 方法数几十个足够）；
+// - 只做“方法名 → handler/kind”的内存表；不解析 JSON-RPC envelope（见 json_scan.man / lsp_msg.man）、
+//   不接 stdio/进程、不调 handler、不做参数校验/并发/超时；D4 才接真实 LSP 客户端；
+// - 不返回 &str；名字用 &str（Copy 元素可 vec_get）；含 &str 字段结构体不能从函数返回 → 测试内联构造。
+
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+
+struct Dispatcher {
+    methods: Vec<&str>,
+    handlers: Vec<i64>,
+    kinds: Vec<i64>,
+}
+
+impl Dispatcher {
+    fn count(&self) i64 {
+        return vec_len(self.methods) as i64
+    }
+
+    fn register(&mut self, method: &str, handler: i64, kind: i64) {
+        vec_push(self.methods, method)
+        vec_push(self.handlers, handler)
+        vec_push(self.kinds, kind)
+    }
+
+    fn method_eq(&self, idx: i64, expect: &str) bool {
+        if idx < 0i64 || idx >= self.count() {
+            return false
+        }
+        let s: &str = vec_get(self.methods, idx as usize)
+        return str_eq(s, expect)
+    }
+
+    fn handler_at(&self, idx: i64) i64 {
+        if idx < 0i64 || idx >= self.count() {
+            return -1i64
+        }
+        return vec_get(self.handlers, idx as usize)
+    }
+
+    // 找到 method 对应的 handler id；未注册返回 -1（first-wins）
+    fn find(&self, method: &str) i64 {
+        let n: usize = vec_len(self.methods)
+        let mut i: usize = 0usize
+        while i < n {
+            let s: &str = vec_get(self.methods, i)
+            if str_eq(s, method) {
+                return vec_get(self.handlers, i)
+            }
+            i += 1usize
+        }
+        return -1i64
+    }
+
+    fn has(&self, method: &str) bool {
+        return self.find(method) >= 0i64
+    }
+
+    // kind：0=request / 1=notification；未注册返回 -1
+    fn kind_of(&self, method: &str) i64 {
+        let n: usize = vec_len(self.methods)
+        let mut i: usize = 0usize
+        while i < n {
+            let s: &str = vec_get(self.methods, i)
+            if str_eq(s, method) {
+                return vec_get(self.kinds, i)
+            }
+            i += 1usize
+        }
+        return -1i64
+    }
+
+    fn is_notification(&self, method: &str) bool {
+        return self.kind_of(method) == 1i64
+    }
+
+    // 前缀匹配的方法数（空 prefix = 全部；区分大小写）
+    fn prefix_count(&self, prefix: &str) i64 {
+        let n: usize = vec_len(self.methods)
+        let mut c: i64 = 0i64
+        let mut i: usize = 0usize
+        while i < n {
+            let s: &str = vec_get(self.methods, i)
+            if str_starts_with(s, prefix) {
+                c += 1i64
+            }
+            i += 1usize
+        }
+        return c
+    }
+
+    fn clear(&mut self) {
+        vec_clear(self.methods)
+        vec_clear(self.handlers)
+        vec_clear(self.kinds)
+    }
+}
+
+// ---------------------------------------------------------------- tests
+
+#[test]
+fn register_find_first_wins() i64 {
+    let mut d: Dispatcher = Dispatcher(vec_new(), vec_new(), vec_new())
+    if d.count() != 0i64 || d.has("initialize") || d.find("initialize") != -1i64 {
+        return 1
+    }
+    d.register("initialize", 1i64, 0i64)
+    d.register("initialized", 0i64, 1i64)
+    d.register("textDocument/hover", 2i64, 0i64)
+    if d.count() != 3i64 {
+        return 2
+    }
+    if d.find("initialize") != 1i64 || d.find("textDocument/hover") != 2i64 {
+        return 3
+    }
+    if d.find("nope") != -1i64 || d.has("nope") {
+        return 4
+    }
+    if !d.has("initialized") || d.has("textDocument/didOpen") {
+        return 5
+    }
+    // 重名：first-wins
+    d.register("initialize", 99i64, 0i64)
+    if d.count() != 4i64 {
+        return 6
+    }
+    if d.find("initialize") != 1i64 {
+        return 7
+    }
+    return 0
+}
+
+#[test]
+fn request_vs_notification_kinds() i64 {
+    let mut d: Dispatcher = Dispatcher(vec_new(), vec_new(), vec_new())
+    d.register("initialize", 1i64, 0i64)
+    d.register("initialized", 0i64, 1i64)
+    d.register("textDocument/didOpen", 0i64, 1i64)
+    d.register("textDocument/hover", 2i64, 0i64)
+    if d.kind_of("initialize") != 0i64 || d.is_notification("initialize") {
+        return 1
+    }
+    if d.kind_of("initialized") != 1i64 || !d.is_notification("initialized") {
+        return 2
+    }
+    if d.kind_of("textDocument/didOpen") != 1i64 || !d.is_notification("textDocument/didOpen") {
+        return 3
+    }
+    if d.kind_of("textDocument/hover") != 0i64 || d.is_notification("textDocument/hover") {
+        return 4
+    }
+    if d.kind_of("missing") != -1i64 || d.is_notification("missing") {
+        return 5
+    }
+    return 0
+}
+
+#[test]
+fn table_queries_and_prefix() i64 {
+    let mut d: Dispatcher = Dispatcher(vec_new(), vec_new(), vec_new())
+    d.register("initialize", 1i64, 0i64)
+    d.register("textDocument/hover", 2i64, 0i64)
+    d.register("textDocument/didOpen", 3i64, 1i64)
+    d.register("textDocument/didChange", 4i64, 1i64)
+    d.register("workspace/symbol", 5i64, 0i64)
+    if d.count() != 5i64 {
+        return 1
+    }
+    if d.handler_at(0i64) != 1i64 || d.handler_at(2i64) != 3i64 || d.handler_at(4i64) != 5i64 {
+        return 2
+    }
+    if d.handler_at(-1i64) != -1i64 || d.handler_at(5i64) != -1i64 {
+        return 3
+    }
+    if !d.method_eq(1i64, "textDocument/hover") || d.method_eq(1i64, "initialize") {
+        return 4
+    }
+    if d.method_eq(-1i64, "x") || d.method_eq(9i64, "x") {
+        return 5
+    }
+    if d.prefix_count("textDocument/") != 3i64 {
+        return 6
+    }
+    if d.prefix_count("workspace/") != 1i64 || d.prefix_count("x") != 0i64 {
+        return 7
+    }
+    if d.prefix_count("") != 5i64 {
+        return 8
+    }
+    // 区分大小写
+    if d.prefix_count("TextDocument/") != 0i64 {
+        return 9
+    }
+    return 0
+}
+
+#[test]
+fn clear_and_empty_dispatcher() i64 {
+    let mut d: Dispatcher = Dispatcher(vec_new(), vec_new(), vec_new())
+    if d.count() != 0i64 || d.prefix_count("") != 0i64 {
+        return 1
+    }
+    if d.handler_at(0i64) != -1i64 || d.method_eq(0i64, "x") {
+        return 2
+    }
+    if d.kind_of("x") != -1i64 || d.is_notification("x") {
+        return 3
+    }
+    d.register("a", 7i64, 1i64)
+    if d.find("a") != 7i64 || !d.is_notification("a") {
+        return 4
+    }
+    d.clear()
+    if d.count() != 0i64 || d.find("a") != -1i64 || d.has("a") {
+        return 5
+    }
+    // clear 后可重新注册
+    d.register("a", 8i64, 0i64)
+    if d.find("a") != 8i64 || d.kind_of("a") != 0i64 {
+        return 6
+    }
+    return 0
+}

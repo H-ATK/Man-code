@@ -1,0 +1,128 @@
+// docs/manual/examples/qemu/interrupt.man -- GL-05 中断示例：软件中断 0x80 + ISR 与主上下文共享状态（原子/RMW）
+// 来源：crates/lanc/tests/isr_shared.rs 的 KERNEL（同一逻辑；夹具/测试为准：isr_shared.rs）
+// 验证：scripts\manual-qemu-verify.ps1（现有 lanc --freestanding + QEMU x86_64；只读临时镜像）
+// 预期串口（interrupt 规则）：前缀 BLSOD（S=装门；O=发布-获取 10/10 且 COUNT==30；D=收尾）；QEMU 存活。
+// 边界：QEMU 目标机验证；单核软件中断，不是 SMP/弱序 litmus，也不是真机/干净 VM/Linux；页表/IOMMU 等 GAP-07 其余项不在此例。
+#[repr(align(16))]
+static mut IDT: [u8; 4096] = [0u8; 4096]
+
+#[repr(align(16))]
+static mut IDTR: [u8; 16] = [0u8; 16]
+
+// 共享状态只能是原子类型（ISR-7）；第 143 轮起编译器会拒绝 ISR 碰非原子 static mut。
+static mut DATA: AtomicU64 = 0
+static mut FLAG: AtomicU64 = 0
+static mut COUNT: AtomicU64 = 0
+
+fn putc(ch: u8) {
+    let port: u16 = 0x3F8
+    unsafe { asm!("outb $0, $1", in(reg) ch, in("dx") port) }
+}
+
+fn gate_u16(vector: usize, off: usize, v: u16) {
+    unsafe { *((IDT as usize + vector * 16 + off) as *mut u16) = v }
+}
+
+fn gate_u32(vector: usize, off: usize, v: u32) {
+    unsafe { *((IDT as usize + vector * 16 + off) as *mut u32) = v }
+}
+
+fn gate_u8(vector: usize, off: usize, v: u8) {
+    unsafe { *((IDT as usize + vector * 16 + off) as *mut u8) = v }
+}
+
+fn set_gate(vector: usize, handler: usize) {
+    gate_u16(vector, 0, (handler & 0xFFFF) as u16)
+    gate_u16(vector, 2, 0x18)
+    gate_u8(vector, 4, 0)
+    gate_u8(vector, 5, 0x8E)
+    gate_u16(vector, 6, ((handler >> 16) & 0xFFFF) as u16)
+    gate_u32(vector, 8, (handler >> 32) as u32)
+    gate_u32(vector, 12, 0)
+}
+
+fn isr80_addr() usize {
+    let mut p: usize = 0
+    unsafe { asm!("leaq soft_int_isr(%rip), $0", out(reg) p) }
+    return p
+}
+
+fn idtr_byte(off: usize, v: u8) {
+    unsafe { *((IDTR as usize + off) as *mut u8) = v }
+}
+
+fn lidt() {
+    unsafe { asm!("lidt ($0)", in(reg) IDTR as usize) }
+}
+
+// 0x80 软件中断：发布数据（Relaxed 写 DATA + Release 写 FLAG），并给共享计数器 +1。
+// ISR-9：碰静态状态必须声明并发理由（单核：与主上下文只用原子共享，无锁）。
+#[unsafe(reason = "单核：ISR 与主上下文只经 AtomicU64 DATA/FLAG/COUNT 共享，全部原子操作，无锁无阻塞")]
+#[interrupt(128)]
+fn soft_int() {
+    unsafe {
+        atomic_store_u64(DATA, 0x1234u64, 0u32)
+        atomic_store_u64(FLAG, 1u64, 2u32)
+        let _ = atomic_fetch_add_u64(COUNT, 1u64, 0u32)
+    }
+}
+
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+
+#[entry]
+fn _start() {
+    let mut idt_addr: usize = 0
+    unsafe { idt_addr = IDT as usize }
+    set_gate(128, isr80_addr())
+
+    idtr_byte(0, 0xFF)
+    idtr_byte(1, 0x0F)
+    let mut i: usize = 0
+    while i < 8 {
+        idtr_byte(i + 2, ((idt_addr >> (i * 8)) & 0xFF) as u8)
+        i = i + 1
+    }
+    lidt()
+    putc(0x53)   // 'S'
+
+    // 1) 发布-获取：10 轮软件中断，每次 acquire 读 FLAG 后读 DATA。
+    let mut ok: u64 = 0
+    let mut i2: u64 = 0
+    while i2 < 10 {
+        unsafe { asm!("int $$0x80") }
+        let mut f: u64 = 0
+        let mut d: u64 = 0
+        unsafe {
+            f = atomic_load_u64(FLAG, 1u32)
+            d = atomic_load_u64(DATA, 0u32)
+            if f == 1u64 && d == 0x1234u64 {
+                ok = ok + 1u64
+            }
+            atomic_store_u64(FLAG, 0u64, 2u32)
+        }
+        i2 = i2 + 1
+    }
+
+    // 2) 原子 RMW：主上下文每轮自增一次，随后软件中断里再自增一次。
+    let mut j: u64 = 0
+    while j < 10 {
+        unsafe {
+            let _ = atomic_fetch_add_u64(COUNT, 1u64, 0u32)
+            asm!("int $$0x80")
+        }
+        j = j + 1
+    }
+
+    let mut c: u64 = 0
+    unsafe { c = atomic_load_u64(COUNT, 4u32) }
+    if ok == 10u64 && c == 30u64 {
+        putc(0x4F)   // 'O'
+    } else {
+        putc(0x58)   // 'X'
+    }
+    putc(0x44)       // 'D'
+    loop { }
+}

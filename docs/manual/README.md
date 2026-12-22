@@ -1,10 +1,10 @@
 # Man 语言参考手册（GL-05 骨架）
 
-> 状态：🟡 **v0.2.2 草稿（2026-12-22；四期 17:2x 更新）**：零基础教程 + 可运行示例集（第 14 章）+ 不变量清单（第 15 章）；01–13 章仍只有骨架；**QEMU x86_64 目标机 3 例已实测**（UART `BLM`/asm `BLASM`/Cap `BLBV`，`examples/qemu/` + `scripts/manual-qemu-verify.ps1`）；Gate-L 要求“只读文档能写代码”，**当前未达标**（干净 VM/Linux/真机/顶层片段等未做）。
+> 状态：🟡 **v0.2.2 草稿（2026-12-22；五期 18:0x 更新）**：零基础教程 + 可运行示例集（第 14 章）+ 不变量清单（第 15 章）；01–13 章仍只有骨架；**QEMU x86_64 目标机 5 示例 + `lanc new` 流程 6/6 已实测**（UART `BLM`/asm `BLASM`/Cap `BLBV`/中断 `BLSOD`/ring3 驱动 `BLGUTPKUTPK` + new_flow `BLM`；`examples/qemu/` + `scripts/manual-qemu-verify.ps1`）；Gate-L 要求“只读文档能写代码”，**当前未达标**（干净 VM/Linux/真机/顶层片段等未做）。
 > 用途：语言环出口的**用户文档**，不是设计规范；设计冲突以 `Man语言开发\设计文档/` 为准。
 > 纪律：Gate-L 未过，不写编辑器/Pure 实现；本手册先定章节与验收。
 
-> **2026-12-22（并行 AI-1 `docs-delivery`）新增**：`14-可运行示例集.md`（`examples/*.man` + `examples.json` + `scripts/manual-verify.ps1`；17 个 ✅ 正例 + 9 个负例，实测 26/26 通过，证据 `docs/l9.5/gl-05-manual-verify-2026-12-22.json`）与 `15-不变量清单.md`。教程修正：代码块内 `#` 注释 → `//`（51 行；**`#` 是属性开头，不是注释**）、旧式 `print "..."` → `print("...\n")` 并补 `@`（代码块内 27 行已迁完；`@@` 单独不满足格式串“含插值”要求）、`print`/`format` 必须含 `@`（报错码 `E-FORMAT-MISUSE`）、`static` 读取需 `unsafe` 解引用、`const assert`/`size_of` 过时描述、`Wrapping<T>` 的 `1.x` 措辞、`unsafe` 字面量/裸指针 `as` 写法、`fn main` 块补 `#[panic_handler]`。**教程 19 个含 `fn main() i64` 的完整代码块已逐块 `lanc --check` 通过**（`scripts/manual-tutorial-check.ps1`；证据 `docs/l9.5/gl-05-tutorial-blocks-2026-12-22.json`）；顶层/片段未纳入自动验证；**QEMU 类（UART/asm/Cap）已由 `examples/qemu/` + `scripts/manual-qemu-verify.ps1` 实测 3/3**（`gl-05-qemu-verify-2026-12-22.*`；仅 QEMU x86_64 目标机，非真机/干净 VM/Linux）。**注意**：`docs/manual/examples/` 是当前语法完整示例；仓库根 `examples/*.man` 是旧原型写法（`budget 8KB`/`print "..."`/`fn main -> i32`），不要照抄。**桌面 HTML 已于 2026-12-22 17:26:28 重建**（303,194 B；`python docs/manual/build_html.py`；仅含 00 教程，不含 14/15 章；已核对含 `BLM`/`BLASM`/`BLBV`/`cap_mmio.man`/`manual-qemu-verify` 新内容，修复 IR-13“桌面 HTML 过期”）。
+> **2026-12-22（并行 AI-1 `docs-delivery`）新增**：`14-可运行示例集.md`（`examples/*.man` + `examples.json` + `scripts/manual-verify.ps1`；17 个 ✅ 正例 + 9 个负例，实测 26/26 通过，证据 `docs/l9.5/gl-05-manual-verify-2026-12-22.json`）与 `15-不变量清单.md`。教程修正：代码块内 `#` 注释 → `//`（51 行；**`#` 是属性开头，不是注释**）、旧式 `print "..."` → `print("...\n")` 并补 `@`（代码块内 27 行已迁完；`@@` 单独不满足格式串“含插值”要求）、`print`/`format` 必须含 `@`（报错码 `E-FORMAT-MISUSE`）、`static` 读取需 `unsafe` 解引用、`const assert`/`size_of` 过时描述、`Wrapping<T>` 的 `1.x` 措辞、`unsafe` 字面量/裸指针 `as` 写法、`fn main` 块补 `#[panic_handler]`。**教程 19 个含 `fn main() i64` 的完整代码块已逐块 `lanc --check` 通过**（`scripts/manual-tutorial-check.ps1`；证据 `docs/l9.5/gl-05-tutorial-blocks-2026-12-22.json`）；顶层/片段未纳入自动验证；**QEMU 类（UART/asm/Cap/中断/ring3 驱动）+ `lanc new` 流程已由 `examples/qemu/` + `scripts/manual-qemu-verify.ps1` 实测 6/6**（`gl-05-qemu-verify-2026-12-22.*`；仅 QEMU x86_64 目标机，非真机/干净 VM/Linux）。**注意**：`docs/manual/examples/` 是当前语法完整示例；仓库根 `examples/*.man` 是旧原型写法（`budget 8KB`/`print "..."`/`fn main -> i32`），不要照抄。**桌面 HTML 已于 2026-12-22 18:06:10 重建**（**305,529 B**；SHA256 `323069ea…`；对应 md 130,135 B@18:04:58；`python docs/manual/build_html.py`；仅含 00 教程，不含 14/15 章；已核对含 `BLM`/`BLASM`/`BLBV`/`BLSOD`/`BLGUTPKUTPK`/`lanc new`/`cap_mmio.man`；IR-13 保持修复）。
 > **零基础教程 v0.2.2**（v0.2.1 内容保留）：维护源 `00-零基础教程.md`（**桌面只保留 HTML：`C:\Users\20823\Desktop\Man语言-零基础教程.html`**；用户已删除桌面 md）；在 v0.1 上补：**预备课（完全零基础）、完整类型总表、String/str/&str 专章、硬件零基础、FAQ、术语表**；按“当前可用/1.0 规划中”标记，不把规划当现状；**示例集已逐例实测（第 14 章）；教程正文尚未逐例 CI 校验**。**HTML 生成**：改本目录 md 后运行 `python build_html.py`（输出桌面 HTML）；已修目录错位、列表、代码双重转义、**白底/浅色代码块**（去 CSS 变量依赖 + html/body 内联深色 + Pygments monokai + 覆盖 `.highlight`）；**代码块为编辑器风格（顶部三点/语言标签）并用 `ManLexer` 做语法高亮**（关键字/类型/函数/字符串/注释/数字/属性；`text` fence 按内容自动识别 Man）；**代码字体直接设在 `pre`（Pygments 输出无 `<code>`，之前落到默认 Courier 类字体）→ Consolas / Cascadia Mono 15.5px、antialias、禁 ligature/合成粗体**。**v0.2.1 增补 3.2.1 `@{}` 完整可运行演示 + 不能放赋值/语句/尾随 token 的完整表**；检查时发现并修复 `parse_expr_only` 不检查尾随 token 的 P0（旧 `@{a += b}` 会静默输出 `a`）；已加解析器 + 端到端回归测试。**手机适配（2026-12-15）**：≤900px 用顶部粘性栏 + 抽屉目录（遮罩/关闭按钮/Esc/点链接自动关）、内容 `min-width:0` 防横向裁切、代码块与表格在自身内部横向滚动、移动端字号/间距/安全区（`viewport-fit=cover`、`env(safe-area-inset-*)`）与回到顶部按钮；桌面侧栏布局不变。**QQ/微信内置“文件预览”会去掉 CSS/JS**（白底、无目录按钮、代码不排版），这是预览器行为；手机系统浏览器/Chrome/Safari 打开正常。HTML 顶部有 `.qqhint`（浏览器里 `display:none`，样式被剥掉时才显示）提示用户改用浏览器打开。**桌面侧栏 sticky 回归**：`html/body` 的 `overflow-x:hidden` 会让 body 成为滚动容器，导致 `position:sticky` 侧栏跟着页面滚走；已移除该声明，横向溢出由 `#layout/main{min-width:0}` + 代码块/表格内部横滑控制（桌面滚到 900px 时侧栏 top 仍为 0；手机无整页横向溢出）。
 
 ## 1. 目标读者
@@ -31,7 +31,7 @@
 | 11 | **第一个 UART 驱动教程**（x86 freestanding/QEMU） | 🟡 教程 §11 + `examples/qemu/uart.man` → `BLM`（QEMU x86_64 目标机实测；真机/干净 VM 未做） |
 | 12 | 系统子集：no_std/no_alloc、内核/驱动约束 | ⬜ |
 | 13 | 从 C/Rust 迁移与常见坑 | ⬜ |
-| 14 | **可运行示例集**（17 个 ✅ 宿主正例 + 9 个负例 + **QEMU 3 例**；`examples/` + `examples.json` + `scripts/manual-verify.ps1`；`examples/qemu/` + `scripts/manual-qemu-verify.ps1`；逐例实测） | 🟡 宿主 26/26 + QEMU 3/3 已实测（QEMU 仅目标机） |
+| 14 | **可运行示例集**（17 个 ✅ 宿主正例 + 9 个负例 + **QEMU 5 例 + `lanc new` 流程**；`examples/` + `examples.json` + `scripts/manual-verify.ps1`；`examples/qemu/` + `scripts/manual-qemu-verify.ps1`；逐例实测） | 🟡 宿主 26/26 + QEMU 6/6 已实测（QEMU 仅目标机） |
 | 15 | **不变量清单**（INV-01..10 用户视角 + 四条红线 + 已知边界 + 验证入口） | 🟡 首期整理 |
 
 ## 3. 写作规则
@@ -44,7 +44,7 @@
 
 ## 4. 第一个 UART 教程验收
 
-- [x] 教程 §11 示例经 **QEMU x86_64 目标机**实测：`uart.man` → `BLM`（`examples/qemu/uart.man` + `scripts/manual-qemu-verify.ps1`；证据 `gl-05-qemu-verify-2026-12-22.*`）；`asm.man` → `BLASM`、`cap_mmio.man` → `BLBV`；**非真机/干净 VM/Linux**；
+- [x] 教程 §11 示例经 **QEMU x86_64 目标机**实测：`uart.man` → `BLM`、`asm.man` → `BLASM`、`cap_mmio.man` → `BLBV`、`interrupt.man` → `BLSOD`、`user_uart.man` → `BLGUTPKUTPK`（5 示例 + `lanc new` 流程 `BLM` = 6/6；`examples/qemu/` + `scripts/manual-qemu-verify.ps1`；证据 `gl-05-qemu-verify-2026-12-22.*`）；**非真机/干净 VM/Linux**；
 - [ ] 从空目录 `lanc new` 到 QEMU 串口输出（未单独录；当前直接构建 `uart.man`）；
 - [x] 解释 `#[entry]`/`panic_handler`/`asm!`/MMIO（§11.1–§11.3）；
 - [x] 不依赖 libc/CRT（freestanding 镜像，`--boot-image`/`--freestanding`）；
@@ -59,8 +59,10 @@
 - [x] **首期可验证示例集**：17 个 ✅ 正例 + 9 个负例逐例实测（`scripts/manual-verify.ps1`；证据 `docs/l9.5/gl-05-manual-verify-2026-12-22.json`；宿主 Windows，26/26）
 - [x] **不变量清单**：`15-不变量清单.md`
 - [x] **教程完整代码块校验**：19 个含 `fn main() i64` 的块 `lanc --check` 全过（`scripts/manual-tutorial-check.ps1`；`gl-05-tutorial-blocks-2026-12-22.json`）；旧式 `print "..."` 代码块已迁移（残余仅说明/历史引文）
-- [x] **桌面 HTML 重建**：2026-12-22 **17:26:28**（**303,194 B**；含新 QEMU/asm/Cap 内容，修复 IR-13 过期；13:16 旧版 292,608 B 已替换）
-- [x] **QEMU/asm/Cap/UART 示例自动验证**：`scripts/manual-qemu-verify.ps1` + `examples/qemu/` 实测 **3/3**（`BLM`/`BLASM`/`BLBV`；QEMU x86_64 目标机；**非真机/干净 VM/Linux**；R-05 剩余环境项仍开放）
+- [x] **桌面 HTML 重建**：2026-12-22 **18:06:10**（**305,529 B**；SHA256 `323069ea…`；对应 md 130,135 B@18:04:58；含 QEMU 6/6/`lanc new` 新内容；IR-13 保持修复；旧版 303,194 B@17:26 已替换）
+- [x] **QEMU 示例 + `lanc new` 流程自动验证**：`scripts/manual-qemu-verify.ps1` + `examples/qemu/` 实测 **6/6**（5 示例 + `new_flow`；`BLM`/`BLASM`/`BLBV`/`BLSOD`/`BLGUTPKUTPK`；QEMU x86_64 目标机；**非真机/干净 VM/Linux**；R-05 剩余环境项仍开放）
+- [x] **`lanc new`→QEMU 全流程**：`new_flow` 实测 `BLM`（`lanc new qdemo` → 覆盖 `src/main.man` → `lanc build --freestanding` → QEMU；QEMU 目标机）
+- [ ] 中断/驱动示例的**真机/干净 VM/Linux** 验证（`interrupt.man`/`user_uart.man` 仅 QEMU 目标机）；`#[naked]`/PIT/PIC 异步中断未收为教程示例
 - [x] **CI 接入**（R-06 第一批）：主线 B4-R3 已把 `contract-all -CheckOnly`/`manual-verify`/`manual-tutorial-check` 加入 `check.ps1` 与 `ci.yml`（`66f84b78`）；本线脚本已被调用；Linux full 第二批待做
 - [ ] 顶层片段/非完整块逐例校验；干净 Windows VM + Linux 宿主实跑；真机/UEFI/中断/驱动示例
 - [ ] 与 `status/manifest.json` 的 1.0 边界一致（当前 1.0 / 不另设冻结 / GL-11 纳入当前 1.0）。

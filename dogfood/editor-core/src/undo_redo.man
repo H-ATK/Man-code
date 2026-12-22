@@ -1,0 +1,246 @@
+// dogfood/editor-core/src/undo_redo.man -- GL-06 D0.6：多级 undo/redo 快照历史（纯内存、零文件 I/O）
+// 状态：🟡 D0.6 扩展（2026-12-22；并行 AI-1 docs-delivery）。只验证语言/工具链，不是编辑器产品。
+// 验证：lanc test dogfood\editor-core\src\undo_redo.man
+//
+// 设计（D0.6 边界，如实）：
+// - 文本快照用 &str（D0.6 借用；Copy 元素），整份快照入栈 → 多级 undo/redo，不做差量/合并/事务；
+// - set(new)：与当前相同 → 无操作；否则把旧值压入 undo、清空 redo、current=new（新分支）；
+// - undo()/redo()：一步成功返回 true、到端返回 false（不 panic）；redo 栈与 undo 栈互转；
+// - reset(text)：清空两栈并设当前（用于“打开文件/重新载入”）；history 不在快照之外保存内容；
+// - 没有文件 I/O、没有 diff/patch、没有撤销合并（连续输入合并）、没有原子事务；D1/D2 再扩。
+// - D0 发现 F1：含 &str 字段结构体不能从函数返回 → 测试内联构造 UndoRedo("a", vec_new(), vec_new())。
+
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+
+struct UndoRedo {
+    current: &str,
+    undo: Vec<&str>,
+    redo: Vec<&str>,
+}
+
+impl UndoRedo {
+    fn current_eq(&self, expect: &str) bool {
+        return str_eq(self.current, expect)
+    }
+
+    fn current_len(&self) i64 {
+        return self.current.len as i64
+    }
+
+    fn can_undo(&self) bool {
+        return vec_len(self.undo) > 0usize
+    }
+
+    fn can_redo(&self) bool {
+        return vec_len(self.redo) > 0usize
+    }
+
+    fn undo_depth(&self) i64 {
+        return vec_len(self.undo) as i64
+    }
+
+    fn redo_depth(&self) i64 {
+        return vec_len(self.redo) as i64
+    }
+
+    // 设置新文本：旧值入 undo、清空 redo（形成新分支）；相同文本不产生历史
+    fn set(&mut self, text: &str) {
+        if str_eq(self.current, text) {
+            return
+        }
+        vec_push(self.undo, self.current)
+        vec_clear(self.redo)
+        self.current = text
+    }
+
+    // 撤销一步；成功 true，已到最旧 false
+    fn undo(&mut self) bool {
+        if vec_len(self.undo) == 0usize {
+            return false
+        }
+        let prev: &str = vec_pop(self.undo)
+        vec_push(self.redo, self.current)
+        self.current = prev
+        return true
+    }
+
+    // 重做一步；成功 true，已到最新 false
+    fn redo(&mut self) bool {
+        if vec_len(self.redo) == 0usize {
+            return false
+        }
+        let next: &str = vec_pop(self.redo)
+        vec_push(self.undo, self.current)
+        self.current = next
+        return true
+    }
+
+    // 重新载入：清空历史并把当前设为 text
+    fn reset(&mut self, text: &str) {
+        vec_clear(self.undo)
+        vec_clear(self.redo)
+        self.current = text
+    }
+}
+
+// ---------------------------------------------------------------- tests
+
+#[test]
+fn set_records_undo_depth() i64 {
+    let mut h: UndoRedo = UndoRedo("a", vec_new(), vec_new())
+    if !h.current_eq("a") || h.current_len() != 1i64 {
+        return 1
+    }
+    if h.can_undo() || h.can_redo() || h.undo_depth() != 0i64 {
+        return 2
+    }
+    h.set("ab")
+    if !h.current_eq("ab") || h.current_len() != 2i64 {
+        return 3
+    }
+    if !h.can_undo() || h.undo_depth() != 1i64 || h.can_redo() {
+        return 4
+    }
+    h.set("abc")
+    if !h.current_eq("abc") || h.undo_depth() != 2i64 {
+        return 5
+    }
+    return 0
+}
+
+#[test]
+fn undo_walks_back_and_redo_walks_forward() i64 {
+    let mut h: UndoRedo = UndoRedo("a", vec_new(), vec_new())
+    h.set("ab")
+    h.set("abc")
+    if !h.undo() {
+        return 1
+    }
+    if !h.current_eq("ab") || h.undo_depth() != 1i64 || h.redo_depth() != 1i64 {
+        return 2
+    }
+    if !h.undo() {
+        return 3
+    }
+    if !h.current_eq("a") || h.undo_depth() != 0i64 || h.redo_depth() != 2i64 {
+        return 4
+    }
+    // 到最旧端：undo 返回 false，状态不变
+    if h.undo() {
+        return 5
+    }
+    if !h.current_eq("a") || h.redo_depth() != 2i64 {
+        return 6
+    }
+    if !h.redo() {
+        return 7
+    }
+    if !h.current_eq("ab") || h.undo_depth() != 1i64 || h.redo_depth() != 1i64 {
+        return 8
+    }
+    if !h.redo() {
+        return 9
+    }
+    if !h.current_eq("abc") || h.undo_depth() != 2i64 || h.redo_depth() != 0i64 {
+        return 10
+    }
+    // 到最新端：redo 返回 false
+    if h.redo() {
+        return 11
+    }
+    if !h.current_eq("abc") {
+        return 12
+    }
+    return 0
+}
+
+#[test]
+fn new_set_after_undo_clears_redo_branch() i64 {
+    let mut h: UndoRedo = UndoRedo("a", vec_new(), vec_new())
+    h.set("b")
+    h.set("c")
+    if !h.undo() {
+        return 1
+    }
+    if !h.current_eq("b") || !h.can_redo() {
+        return 2
+    }
+    // 在 b 上写入新分支 d：redo 栈应被清空
+    h.set("d")
+    if !h.current_eq("d") || h.can_redo() || h.redo_depth() != 0i64 {
+        return 3
+    }
+    if h.undo_depth() != 2i64 {
+        return 4
+    }
+    if !h.undo() || !h.current_eq("b") {
+        return 5
+    }
+    if !h.redo() || !h.current_eq("d") {
+        return 6
+    }
+    return 0
+}
+
+#[test]
+fn same_text_and_reset_behaviour() i64 {
+    let mut h: UndoRedo = UndoRedo("a", vec_new(), vec_new())
+    h.set("a")
+    if h.undo_depth() != 0i64 {
+        return 1
+    }
+    h.set("b")
+    h.set("b")
+    if h.undo_depth() != 1i64 {
+        return 2
+    }
+    h.set("c")
+    if h.undo_depth() != 2i64 {
+        return 3
+    }
+    h.reset("x")
+    if !h.current_eq("x") || h.can_undo() || h.can_redo() {
+        return 4
+    }
+    if h.undo() || h.redo() {
+        return 5
+    }
+    // reset 后可重新积累历史
+    h.set("xy")
+    if !h.can_undo() || h.undo_depth() != 1i64 {
+        return 6
+    }
+    if !h.undo() || !h.current_eq("x") {
+        return 7
+    }
+    return 0
+}
+
+#[test]
+fn empty_and_short_texts() i64 {
+    let mut h: UndoRedo = UndoRedo("", vec_new(), vec_new())
+    if h.current_len() != 0i64 || h.current_eq("x") {
+        return 1
+    }
+    h.set("a")
+    if !h.current_eq("a") || h.undo_depth() != 1i64 {
+        return 2
+    }
+    h.set("")
+    if !h.current_eq("") || h.current_len() != 0i64 || h.undo_depth() != 2i64 {
+        return 3
+    }
+    if !h.undo() || !h.current_eq("a") {
+        return 4
+    }
+    if !h.undo() || !h.current_eq("") {
+        return 5
+    }
+    if !h.redo() || !h.current_eq("a") {
+        return 6
+    }
+    return 0
+}
