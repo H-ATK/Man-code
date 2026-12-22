@@ -1673,9 +1673,11 @@ fn bom_in_mans_toml_lock_and_build_is_tolerated() {
         Some(0),
         "BOM mans.toml 的 `lanc build` 应 exit 0：out={out} err={err}"
     );
+    // A-03（Linux full）：宿主产物名按平台取（Windows `demo.exe`；Linux `demo`）。
+    let host_exe = if cfg!(windows) { "demo.exe" } else { "demo" };
     assert!(
-        proj.join("target/demo.exe").is_file(),
-        "应产出 target/demo.exe"
+        proj.join("target").join(host_exe).is_file(),
+        "应产出 target/{host_exe}"
     );
     let (code, out, err) = run(&["pkg", "lock"]);
     assert_eq!(
@@ -3766,6 +3768,10 @@ fn repr_align_on_struct_overrides_layout() {
 }
 
 /// 宿主 PE 也要保留自定义 section（否则 `#[link_section]` 只停在 IR）。
+/// A-04（Linux full）：本测试的断言与产物名是 **PE 语义**（`link_section_pe.exe` + PE `.mydata`），
+/// 仅 Windows 宿主适用；Linux 宿主 ELF 由 `link_section_survives_freestanding_elf` 覆盖
+/// （Linux full v1 预期跳过 1 项，见 `docs/l9.5/linux-full-ci-job-2026-12-22.md`）。
+#[cfg(windows)]
 #[test]
 fn link_section_survives_host_pe() {
     let Some(readobj) = find_tool("llvm-readobj") else {
@@ -6873,12 +6879,39 @@ fn tier2_uefi_boots_in_ovmf() {
         eprintln!("跳过：没有 lld-link");
         return;
     };
-    let ovmf = PathBuf::from(r"C:\Program Files\qemu\share\edk2-x86_64-code.fd");
-    let vars_src = PathBuf::from(r"C:\Program Files\qemu\share\edk2-i386-vars.fd");
-    if !ovmf.is_file() || !vars_src.is_file() {
+    // A-06（Linux full）：OVMF 固件路径按平台探测——Windows 用 QEMU 安装目录的 edk2-*.fd；
+    // Linux 用发行版的 OVMF 包（优先 4M 变体，回退旧名）。找不到 → 预期跳过（不静默假通过）。
+    let mut ovmf_candidates: Vec<(PathBuf, PathBuf)> = Vec::new();
+    if cfg!(windows) {
+        ovmf_candidates.push((
+            PathBuf::from(r"C:\Program Files\qemu\share\edk2-x86_64-code.fd"),
+            PathBuf::from(r"C:\Program Files\qemu\share\edk2-i386-vars.fd"),
+        ));
+    } else {
+        for (code, vars) in [
+            (
+                "/usr/share/OVMF/OVMF_CODE_4M.fd",
+                "/usr/share/OVMF/OVMF_VARS_4M.fd",
+            ),
+            (
+                "/usr/share/OVMF/OVMF_CODE.fd",
+                "/usr/share/OVMF/OVMF_VARS.fd",
+            ),
+            (
+                "/usr/share/edk2/x64/OVMF_CODE.4m.fd",
+                "/usr/share/edk2/x64/OVMF_VARS.4m.fd",
+            ),
+        ] {
+            ovmf_candidates.push((PathBuf::from(code), PathBuf::from(vars)));
+        }
+    }
+    let Some((ovmf, vars_src)) = ovmf_candidates
+        .into_iter()
+        .find(|(code, vars)| code.is_file() && vars.is_file())
+    else {
         eprintln!("跳过：没有 OVMF 固件");
         return;
-    }
+    };
 
     let root = dir().join("uefi-boot");
     let _ = std::fs::remove_dir_all(&root);
@@ -6935,7 +6968,7 @@ fn tier2_uefi_boots_in_ovmf() {
         "-m",
         "256",
         "-drive",
-        "if=pflash,format=raw,readonly=on,file=C:\\Program Files\\qemu\\share\\edk2-x86_64-code.fd",
+        &format!("if=pflash,format=raw,readonly=on,file={}", ovmf.display()),
         "-drive",
     ])
     .arg(format!("if=pflash,format=raw,file={}", vars.display()))

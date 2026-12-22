@@ -1893,18 +1893,20 @@ fn lanc_new_project_build_run_end_to_end() {
         "main.man 应是可运行的最小 main：{main_text}"
     );
 
-    // ② 项目内 lanc build：产出 demo/target/demo.exe。
+    // ② 项目内 lanc build：产出 demo/target/demo（Windows 为 demo.exe）。
+    // A-02（Linux full）：宿主产物名按平台取——Windows `demo.exe`，Linux `demo`。
+    let exe_name = if cfg!(windows) { "demo.exe" } else { "demo" };
     let (c2, o2, e2) = run(&proj, &["build"]);
     assert_eq!(
         c2,
         Some(0),
         "`lanc build`（项目内）应 exit 0：out={o2} err={e2}"
     );
-    let exe = proj.join("target").join("demo.exe");
-    assert!(exe.is_file(), "应产出 demo/target/demo.exe：out={o2}");
+    let exe = proj.join("target").join(exe_name);
+    assert!(exe.is_file(), "应产出 demo/target/{exe_name}：out={o2}");
     assert!(
-        o2.contains("已构建") && o2.contains("demo.exe"),
-        "build 输出应说明已构建到 demo.exe：{o2}"
+        o2.contains("已构建") && o2.contains(exe_name),
+        "build 输出应说明已构建到 {exe_name}：{o2}"
     );
 
     // ③ 项目内 lanc run：exit 0（main 返回 0）。

@@ -254,3 +254,134 @@ jobs:
             "$GITHUB_WORKSPACE/target/debug/lanc" build
             ./target/hello; echo "run exit=$?"
           fi
+
+  # ---------------------------------------------------------------------------
+  # R-06 后续 / IR-05（用户 2026-12-22 批准：Linux 全量走 GH Actions Linux full + 主线可移植性 spike）
+  # Linux 宿主原生全量（GAP-25 / L-01 / M-03）：ubuntu-latest + Rust 1.100.1 + LLVM 23.1.7（与 release.yml
+  # 同版）+ QEMU/OVMF；cargo test --workspace --no-fail-fast + ignored 门测试（QEMU 串行 + H1 120）。
+  #
+  # v1 **观察期**：continue-on-error=true —— 首跑尚无 Linux 实跑记录；本 job 红/绿均不阻塞 Windows oracle
+  # 与既有 matrix。**在 Linux full 连续绿、跳过审计/日志归档并由 Lead/独立评审核对前，不计入 GAP-25/L-01/1.0，
+  # 不写“Linux 全量通过”**；首跑后由主线逐项修复测试可移植性，稳定后移除 continue-on-error 再计入门禁。
+  # 依据：docs/l9.5/linux-test-portability-spike-2026-12-22.md（A-02/A-03/A-04/A-06 已做；A-01/A-07/A-09 已门控；
+  #       A-05/A-08/A-10/A-11/A-12 首跑实测）、docs/l9.5/env-audit-and-ci-decision-2026-12-22.md。
+  # ---------------------------------------------------------------------------
+  linux-full:
+    name: linux-full (ubuntu; observing v1)
+    runs-on: ubuntu-latest
+    continue-on-error: true
+    steps:
+      - uses: actions/checkout@v6.0.3
+
+      - name: Rust toolchain
+        uses: dtolnay/rust-toolchain@1.100.1
+        with:
+          components: rustfmt, clippy
+
+      - name: Verify pinned Rust 1.100.1
+        shell: bash
+        run: |
+          set -euo pipefail
+          v=$(rustc --version)
+          echo "$v"
+          [[ "$v" == *1.100.1* ]] || { echo "Rust toolchain is not pinned 1.100.1: $v" >&2; exit 1; }
+
+      # LLVM 23.1.7（Linux x64 官方 tar.xz，与 release.yml / Windows 同版；约 2.0GB）。
+      - name: LLVM 23.1.7 (host tools)
+        shell: bash
+        run: |
+          set -euo pipefail
+          url="https://github.com/llvm/llvm-project/releases/download/llvmorg-23.1.7/LLVM-23.1.7-Linux-X64.tar.xz"
+          arc="$RUNNER_TEMP/llvm23-linux.tar.xz"
+          dest="$RUNNER_TEMP/llvm23-linux"
+          expect=2014889512
+          curl -fL --retry 3 --retry-delay 5 -o "$arc" "$url"
+          len=$(stat -c %s "$arc")
+          echo "downloaded bytes: $len"
+          [ "$len" = "$expect" ] || { echo "LLVM archive size mismatch: $len (expected $expect)" >&2; exit 1; }
+          mkdir -p "$dest"
+          tar -xf "$arc" -C "$dest"
+          bin=$(find "$dest" -type f -path '*/bin/llvm-as' -printf '%h\n' | head -n1)
+          [ -n "$bin" ] || { echo "llvm-as not found under $dest" >&2; exit 1; }
+          echo "$bin" >> "$GITHUB_PATH"
+          echo "MAN_LLVM=$bin" >> "$GITHUB_ENV"
+          echo "LLVM_BIN=$bin" >> "$GITHUB_ENV"
+          "$bin/llvm-as" --version
+          "$bin/clang" --version | head -n1
+
+      - name: QEMU + OVMF (apt)
+        shell: bash
+        run: |
+          set -euo pipefail
+          sudo apt-get update
+          sudo apt-get install -y qemu-system-x86 qemu-system-arm qemu-system-misc ovmf
+
+      # fail-fast：缺关键工具即失败，不静默跳过（A-14）。lld-link 缺失只告警（UEFI PE 链接测试自会跳过）。
+      - name: Preflight (fail-fast; missing tools never silently skip)
+        shell: bash
+        run: |
+          set -euo pipefail
+          missing=""
+          for t in clang ld.lld llvm-as llvm-dwarfdump llvm-readobj llvm-readelf llvm-nm llvm-objcopy llvm-objdump \
+                   qemu-system-x86_64 qemu-system-aarch64 qemu-system-riscv64 qemu-system-riscv32; do
+            if ! command -v "$t" >/dev/null 2>&1; then missing="$missing $t"; fi
+          done
+          if [ -n "$missing" ]; then
+            echo "::error::preflight missing required tools:$missing"
+            exit 1
+          fi
+          if ! command -v lld-link >/dev/null 2>&1; then
+            echo "::warning::lld-link not found (UEFI PE-link test will self-skip; expected-skip)"
+          fi
+          ovmf=""
+          for f in /usr/share/OVMF/OVMF_CODE_4M.fd /usr/share/OVMF/OVMF_CODE.fd /usr/share/edk2/x64/OVMF_CODE.4m.fd; do
+            [ -f "$f" ] && ovmf="$f"
+          done
+          if [ -z "$ovmf" ]; then
+            echo "::warning::OVMF firmware not found (tier2_uefi_boots_in_ovmf will self-skip; expected-skip)"
+          else
+            echo "OVMF: $ovmf"
+          fi
+          echo "preflight OK: $(clang --version | head -n1); $(qemu-system-x86_64 --version | head -n1)"
+
+      - name: cargo test --workspace (linux full v1)
+        shell: bash
+        run: |
+          set -uo pipefail
+          cargo test --workspace --no-fail-fast > linux-full-test.log 2>&1
+          code=$?
+          echo "cargo test exit=$code"
+          echo "---- tail ----"
+          tail -n 80 linux-full-test.log || true
+          echo "---- failures ----"
+          grep -E 'FAILED|panicked at|^failures:|^error(\[|:)' linux-full-test.log | head -n 60 || true
+          echo "---- skip audit (grep -c 跳过) ----"
+          grep -c '跳过' linux-full-test.log || true
+          exit $code
+
+      # 与 Windows gate 对齐的最小附加步骤：ignored 的 QEMU 全局地址测试（串行）+ H1 结构 fuzz 120（串行）。
+      - name: Ignored gate tests (QEMU serial + H1 120)
+        shell: bash
+        run: |
+          set -uo pipefail
+          code=0
+          cargo test -p lanc --test checks global_address_is_valid_at_runtime -- --ignored --test-threads=1 --quiet > linux-full-ignored.log 2>&1
+          c1=$?
+          echo "ignored QEMU test exit=$c1"
+          MAN_H1_CASES=120 cargo test -p lanc --test fuzz_h1 fuzz_h1_structural_smoke -- --ignored --test-threads=1 --quiet >> linux-full-ignored.log 2>&1
+          c2=$?
+          echo "H1 120 exit=$c2"
+          tail -n 30 linux-full-ignored.log || true
+          [ "$c1" -ne 0 ] && code=$c1
+          [ "$c2" -ne 0 ] && code=$c2
+          exit $code
+
+      - name: Upload linux-full logs
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: linux-full-logs
+          path: |
+            linux-full-test.log
+            linux-full-ignored.log
+          if-no-files-found: warn
