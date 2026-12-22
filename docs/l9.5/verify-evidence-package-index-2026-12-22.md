@@ -1,0 +1,54 @@
+# 验证证据/事实索引（供独立评审与 Lead 核对；2026-12-22 三期草稿）
+
+> 角色：并行 AI-2 `verify-release`（task-7）。**只提供事实/路径/原始数据索引，不做评审结论、不代替 `independent-review`**；独立评审的结论/级别/发现处置由其报告与 Lead 决定。
+> 快照：2026-12-22 三期（HEAD 以 `git rev-parse HEAD` 为准；本轮分析时 HEAD `e45db80a`，随后 Lead 提交 `06970eb3`；B4-R3 门中只读，未跑 cargo/QEMU/VM/构建）。**14:00 暂停**：本文件为在途可提交边界。
+> 用法：评审员按"证据 → 生成 commit/日期 → 复现命令 → 已知漂移/未验"核对；任何"通过/未过"请以原始文件与独立复跑为准，本索引不作结论。
+
+## 1. 证据文件与事实（快照值；以文件/JSON 实际读取为准）
+
+| 事实域 | 文件 | 生成时 commit/日期（来自文件） | 内容/口径 | 复现/核对 |
+|---|---|---|---|---|
+| 当前状态 | `status/manifest.json`、`HANDOFF.md`、`规划清单/Man三环Gate清单.md` | 以 HEAD/主线每轮更新为准 | Gate-L `NOT_PASSED`；无发布；P0 GAP-03/07/25；tests/round | 只读；`verify-release-readiness` 读 HEAD 版 manifest |
+| 权威 GAP 表 | `设计文档/22-规范缺口与冻结条件.md` | 2026-12-22 主线/Lead 更新 | GAP-01..32 状态；P0=GAP-03/07/25（`PARTIAL`）；GAP-31 `OPEN` | 只读解析（`verify-release-readiness` 的 `gap_summary`） |
+| 编译器正确性 | `docs/l9.5/conformance-report.json` | `commit=4dd21e9` / 2026-12-20T21:57 | 15 tests、正 108/负 118、目标机 15（QEMU 仿真）、H2 差分 5 档、退出码 12/stdout 8/生成式 6/随机 4、探针 8/归档 10、文法 65 规则/77 样本、groups 226/226 | `scripts/conformance-report.ps1`（需 LLVM/QEMU；候选重生成未做） |
+| 真实负载性能 | `docs/l9.5/real-bench-report.json`、`real-bench-report-release.json` | `git_head=30c05ef6` / 2026-12-21 | 6 负载、reps 5、真中位（debug 0.974 / release 1.007）、RSS 字段、checksum 一致 | `scripts/real-bench.ps1`（debug/release；需 clang；候选重生成未做） |
+| H3 压测 soak | `h3-soak-report.json`、`h3-soak-report-scale2.json` | 2026-12-21T07:22/07:23（无 git_head） | scale1×5（32.14s）、scale2×3（33.29s）；`hours_requested=0` | `scripts/stress-h3-soak.ps1`；过夜 `-Hours 8` 未跑 |
+| H2 夜间 | `h2-nightly-2026-12-20.json` | 2026-12-20 | 单批 30 例（H1 2000、smoke 80k、642.3s） | `scripts/fuzz-long.ps1`；多批/连续夜间未跑 |
+| Linux ELF 可复现 | `linux-elf-repro.json` | `commit=cde047e` / 2026-12-15 | 两次 clean build 同哈希（cde047e 树）；smoke；**仅交叉构建** | `scripts/linux-elf-repro.ps1 -RunSmoke`（需 musl/QEMU） |
+| Linux 宿主可移植性 | `linux-host-audit.json` | `git_head=30c05ef6` / 2026-12-21 | `cargo test --workspace` 仅 Windows；WSL/Docker 不可用；风险登记 | `scripts/linux-host-audit.ps1`（只读） |
+| Linux 测试可移植性 spike | `docs/l9.5/linux-test-portability-scan-2026-12-22.json` + `linux-test-portability-spike-2026-12-22.md` | 快照 `e45db80a`（计数取 evidence-counts `e143a7c4` 快照） | 76/45 文件分类、工具/行号/适配 A-01..A-14、Linux full v1 建议；**静态未执行** | `scripts/linux-verify-portability-scan.ps1`（只读） |
+| 测试计数快照 | `docs/l9.5/evidence-counts.json` | `commit=e143a7c4` / 13:21:53（快照 totals 1753/ignored 6） | 逐 bin tests/ignored | `scripts/evidence-counts.ps1 -Update`（需 cargo）；`-CheckOnly` |
+| 安装/发布历史证据 | `docs/l7/acceptance-18.8.md`、`docs/l9.5/ci-runs-2026-12-16.md`、`docs/l6/repair-28x-*`、`repair-408-*` | 至 2026-12-20（acceptance）；ci-runs 至 2026-12-19/20 | runner full deb/rpm/Inno/tar、D61/Inno smoke、历史 CI | 只读；未重跑；clean VM/Fedora/回滚/离线未验 |
+| 独立评审 | `docs/l9.5/independent-review-plan-2026-12-22.md`、`independent-review-report-2026-12-22.md`、`independent-review-findings-2026-12-22.json`（`independent-review` 产出；本线未审/未改） | 2026-12-22 三期（WIP/提交以 git/Lead 为准） | 独立评审自述级别（L2 受限/只读等）与发现；**结论归评审员/Lead** | 阅读其文件；本线不代写结论 |
+| 本线审计 | `verify-release-readiness-2026-12-22.json`、`verify-evidence-regen-plan-2026-12-22.json`、`verify-fault-injection-cases-2026-12-22.json`、`verify-install-artifacts-*.json` | 快照 2026-12-22（见各自 `generated_at`/`git.head`） | 31 项审计/证据新鲜度/29 故障用例/产物审计 | `scripts/verify-release-readiness.ps1`、`verify-evidence-regen-plan.ps1`、`verify-fault-injection-cases.ps1`、`install-verify-artifacts.ps1`（均只读；不跑 cargo/QEMU/VM） |
+
+## 2. 已知漂移/未验（事实，不是评审结论）
+
+- **证据过期**：conformance（`4dd21e9`）、real-bench/linux-audit（`30c05ef6`）、elf-repro（`cde047e`）、h3/h2（2026-12-21/20）均早于当前树（2026-12-22）；候选 commit 重生成未做（`verify-evidence-regen-plan-2026-12-22.json`：14 项，stale 12 + missing 2；drift 9；首期审计 drift 11 条，口径不同）。
+- **清单/证据不一致**：首期审计（快照 `30b947d8`）见 manifest grammar `64/26` vs 报告 `65/77`、groups `211` vs `226`；**主线 B4-R3 已刷新 M-02**（`e7249d7e`：grammar 69/17/11、groups 226、conformance 108+118=226、报告 commit 标 stale）；**conformance 报告仍为 `4dd21e9`（stale；M-01 待候选重生成）**；`manifest.commit` 随轮变化；`linux_elf_repro` 指旧 commit。→ `REL-06`/`M-01`/`M-02`。
+- **发布元数据**：`dist/sbom.ps1`/`make-rpm.py`/`dist/stage` 旧 MIT（仓库 `LICENSE=LicenseRef-MITNC-1.0`）；`dist/out` 与本地 `SHA256SUMS` 不一致/旧（`REL-01/REL-02`；F-01/F-03）。**修复 AI 已放行（F-01 优先）；本线未复核修复结果**（门中只读；恢复后按窗口复跑 `install-verify-artifacts`/`verify-release-readiness`）。
+- **未执行环境**（不写通过）：clean Windows VM、Fedora/RHEL、干净 Linux VM、离线、升级/降级/回滚（Inno/回滚无 smoke）、Windows arm64、x86_64 真机+UEFI、Cortex-M/SBC、SMP/DMA/IOMMU、多机/RSS、Linux 宿主全量（GHA Linux full 未跑；spike 仅静态）、真实驱动/Pure dogfood（D72 后置）。
+- **独立评审**：R1–R20 单评审员只读（非审计级）；当前树评审由 `independent-review` 进行（自述级别/发现见其报告）；**不把 L2 受限/只读视作 L3/审计级完成**（由 Lead/用户定）。
+- **CI/release live 状态**：本机无 `gh`/token，未核验候选 run；历史记录见 `ci-runs-2026-12-16.md`/`acceptance-18.8`。
+
+## 3. 不可当作证据的内容
+
+- 手写文档/台账里的数字（仅作索引；以 `status/manifest.json`、证据 JSON、门日志为准）；本索引/审计 JSON 的静态分类（未执行）；`docs/l9.5` 的旧报告（过期 commit）；runner smoke 当作 clean VM；QEMU 当作真机；`rpm --root --nodeps` 当作 Fedora dnf；Alpine QEMU 当作干净 Linux；dev-latest 当作正式发布；GitHub-hosted 上的 Linux/QEMU 当作 clean VM/真机。
+- 本线 `EVIDENCE_PRESENT`/`PARTIAL` 等状态是**证据审计状态**，不是门状态；Gate-L 以 `status/manifest.json`+三环为准（当前 `NOT_PASSED`）。
+
+## 4. 快速复核命令（只读；不跑 cargo/QEMU/VM；门/锁中可运行）
+
+```powershell
+powershell -NoProfile -ExecutionPolicy Bypass -File scripts\verify-release-readiness.ps1
+powershell -NoProfile -ExecutionPolicy Bypass -File scripts\verify-evidence-regen-plan.ps1
+powershell -NoProfile -ExecutionPolicy Bypass -File scripts\verify-fault-injection-cases.ps1
+powershell -NoProfile -ExecutionPolicy Bypass -File scripts\linux-verify-portability-scan.ps1
+powershell -NoProfile -ExecutionPolicy Bypass -File scripts\install-verify-artifacts.ps1   # 本地 dist/out（预期 findings）
+```
+> 需要 cargo/构建/QEMU/VM 的复现（conformance/real-bench/soak/elf-repro/安装）必须由 Lead 安排窗口；本线未运行；见 `evidence-regeneration-plan-2026-12-22.md` 与 `release-independent-review-plan-2026-12-22.md` §5。
+
+## 5. 边界
+
+- 本索引只列事实/路径/已知缺口；**不做 supported/unsupported 判定、不评级、不替代独立评审**；评审发现与处置以 `independent-review` 报告 + 被评方响应 + Lead/用户决定为准。
+- 未声称 Gate-L 通过/1.0 完成/发布；未把未执行环境写通过；**14:00 暂停**：F-01/F-05/F-06 复核、Linux full 首跑、候选证据重生成等留待恢复后按 Lead 窗口执行。
+- 相关：`verify-evidence-package-index` 配套 `release-independent-review-plan-2026-12-22.md`、`release-checklist-2026-12-22.md`、`evidence-regeneration-plan-2026-12-22.md`、`parallel-verify-requests-p3-2026-12-22.md`。
