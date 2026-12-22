@@ -6,7 +6,7 @@
 
 ## ⚠ 紧急事件（2026-12-22 20:3x）：本地 F-03 候选 Windows 集被 F-02 Inno smoke 夹具污染
 
-- **现象**：`dist/out` 的 `ManLang-Setup-0.1.0/0.1.1-x64.exe` 被替换为 **2.01MB 夹具**（20:17–20:19）；**真候选 Inno 85.56MB/`788f5538…` 本地缺失**（Man大文件/备份均未找到）；`SHA256SUMS` 仍为旧（19:32）；full/portable 仍一致（commit 0c7224aa）；`Man大文件\构建产物\Man语言开发\dist-out` 副本也污染。
+- **已恢复（20:46）**：修复 AI 从已恢复 stage（448/0；`0c7224aa`）重建真 Inno → **85.56MB/89,712,234B/`788f5538…`（与污染前同 hash，可复现）**；夹具 0.1.1 清除；`SHA256SUMS` 20:46:16 重算；Man大文件副本恢复。verify **20:50 复审 OK**：`dist/out -Strict` findings 0、provenance assets=4/sums_ok、stage Strict OK；readiness p13/p14 回 **EVIDENCE 1/PARTIAL 21/MISSING 2/ENV_BLOCKED 4/BLOCKED 1/DEFECT 2**；**p11/p12 DEFECT 4（20:17–20:18）保留为事件证据**。本地集仍 **pre-audit only**；F-01 保持 OPEN；F-03 未全关；IR-20 由 independent/Lead 复核；修复 476 WIP（smoke 守卫/事件/CI hook request）。
 - **根因**：旧 `inno-upgrade-smoke.ps1` 移动真实 stage、写真实 `dist/out`；修复 475 `81cdbc9a` 已改 TEMP 布局 + 恢复 `dist/stage`（448/0，commit 0c7224aa；verify `-Strict` OK），但**真 Inno 未恢复、夹具仍在**；修复 476 WIP。
 - **处置**：**本地 F-03 pre-audit 立即失效，不得作 F-01/F-03 关闭依据；F-01 保持 `FIXED_AWAITING_REVIEW`/OPEN**。已通知修复 AI：① 从已恢复 stage 重建真 Inno（核对 85.56MB/`788f5538…`；若不可复现则重记 hash/SHA/provenance 并重跑 Strict/安装 smoke）；② 清理 `dist/out` + Man大文件副本夹具；③ smoke 永不写真实 dist/out（475 已改，加守卫/断言）；④ 记录事件；⑤ verify 复审。候选 C 以**重发一致 CI/dev-latest 集**为准；本地恢复仍需做以清账。
 - **verify** 有 7 文件待门后提交（污染 MD/stage recheck/readiness p12/P5 §12/事实索引/preaudit §3.2/readiness script）；**independent task-18 P5** 文件就绪、等锁提交（独立核对：run 51055034344 success/12 步/audit notice；artifact 匿名 401；dist/out Strict FINDINGS(1)、stage OK；dev-latest 20:38 仍无 provenance/portable 旧）。
