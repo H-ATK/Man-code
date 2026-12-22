@@ -164,7 +164,8 @@
 - **portable 重 stage 顺序**：`package.ps1` 非 `-Full` 会把 `dist/stage` 改成 slim 并在 zip 后删除；Inno 需要 full stage → 在 portable 后必须 `-Full -SkipBuild -KeepStage -LlvmBin` 重新 stage（`dist/out` 的 portable zip 不受影响，full zip 同名覆盖）。`-SkipBuild` 复用首次 `-Full` 用 `MAN_COMMIT=GITHUB_SHA` + `+crt-static` 构建的 release lanc。
 - **审计集合**：dev-latest 现有 8 资产（full/portable/Setup/tar/deb/rpm/SHA256SUMS/SHA256SUMS-linux）；新 run 覆盖全部同名资产后 `-Strict -ExpectCommit $GITHUB_SHA` 才能 findings=0；旧 `release-provenance.json` 必须在 audit 前删除（否则可能被 `$a.name` 汇总/审计混淆）；`SHA256SUMS` 重建排除 `release-provenance`（自引用）；provenance 在 sums 重建后上传。
 - **提交卫生教训**：`git add <own files>` 后必须 `git diff --cached --name-only` 逐项核对（不能只看 `--stat`）；本轮独立评审已 staged 的 5 个 P5 文档被误带进 `a2443e97`（Lead/independent 已验收 same=True；不重写历史）。他人 staged 内容共用一个 index，commit 会一并带走 → 需要时用 `git commit --only <paths>` 或先 `git restore --staged` 他人项（不得改动他人内容）。
-- **仍开放**：release run 端到端结果（#51068716346 等）；F-05/F-03 复评；候选 C 冻结；F-04 clean VM；provenance 非签名；dev-latest 滚动预发布非 1.0。
+- **结果（R10 末，已回填）**：head 含 F-05 的 release **#51068716346（`b1d569b8`）端到端成功**——dev-latest 出现 `release-provenance.json`（6,205B；`commit=b1d569b8`、`ci.run_id=51068716346`、audit `findings=0`/`verdict=OK`、`is_signed=false`/`is_release=false`）、portable 新 digest `cb3280e8…`（旧 `baee3aba…`）、`SHA256SUMS` 5 行含 portable 且不含 provenance、`SHA256SUMS-linux` 3 行；证据存档 `docs/l9.5/f05-dev-latest-provenance-b1d569b8-2026-12-22.json`；**匿名 GitHub API 限额用尽时可用 release 原始下载（`/releases/download/dev-latest/<file>`）+ `releases/expanded_assets/dev-latest` 核对**（不要只依赖 API）。
+- **仍开放**：F-05/F-03 复评（verify/independent）；候选 C 冻结（Lead/用户）；F-04 clean VM；provenance 非签名；dev-latest 滚动预发布非 1.0。
 
 ## P-137 GAP-25 负结果：检查算术「值 + 溢出位」IR 融合无收益（LLVM 已 CSE）→ 回退；A/B 与微基准方法教训（B4-R9/2026-12-22 晚）
 

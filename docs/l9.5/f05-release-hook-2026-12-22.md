@@ -27,10 +27,16 @@
 |---|---|---|---|
 | #51067213893 | `934c502a`（修复 AI 476；**不含 F-05**） | 我的 push 前 7 秒由修复 AI 的 `dist/**` 改动触发；先占并发组 | 进行中（抢占；完成后 dev-latest 为 934c502a 集，pre-F-05） |
 | #51067275135 | `a2443e97`（**F-05**） | 我的 F-05 提交触发；因并发组已有 pending/新 push 被**取消** | **cancelled**（`cancel-in-progress: false` 下 pending 运行会被后续新 run 替换） |
-| #51068716346 | `b1d569b8`（修复 AI 477；**含 F-05**，descendant of a2443e97） | 新 push 触发的 release run；F-05 验证实际落在此 run | **（待回填）** |
+| #51068716346 | `b1d569b8`（修复 AI 477；**含 F-05**，descendant of a2443e97） | 新 push 触发的 release run；F-05 验证实际落在此 run | **成功**（F-05 端到端通过；见 §2.3） |
 
 - 预期验收（沿用请求 §3）：run 全 success；`Build portable zip` / `Re-stage full` / `Audit … provenance` 三步 success；dev-latest：portable zip 新 digest（≠ 旧 `baee3aba…`）、`release-provenance.json` 出现、`SHA256SUMS` 含 portable 新行；重新下载全套 `install-verify-artifacts -Strict -ExpectCommit <run head>` → findings=0；provenance `commit=<run head>`、`ci.run_id=<run id>`、`is_signed=false`、`is_release=false`。
-- **结果回填**：（待回填）。
+- **结果回填（2026-12-22 21:39–21:42 本地核对；GitHub API 匿名限额用尽 → 以 release 原始下载 + 资产页为证据）**：
+  - **run #51068716346（head `b1d569b8`）端到端成功**：`release-provenance.json` 已生成并上传（`generated_at=2026-12-22T13:39:52Z`；`ci.run_id=51068716346`；`commit=b1d569b8545131db54d76f730e8bdebe52209d3d08fdab420fbbbd1bc71a19b2`/short `b1d569b8`/source `GITHUB_SHA`；`workflow=release`、`ref=main`）；**audit：`findings=0`、`verdict="OK (self-consistent for stated expect; not a clean-VM/install pass)"`、`expect_commit=b1d569b8`**；`is_signed=false`、`is_release=false`、note="Provenance is NOT a signature and NOT a release. 1.0 is unsigned (D48); Gate-L not passed; no released version."。
+  - **dev-latest 资产（9 项）**：full.zip（153,457,027 B）、**portable.zip（1.75 MB；新 digest `cb3280e846754e7b4b6acce6f76defcfe920cada530f5dbe6158208db870cbae`，旧 `baee3aba…` 834KB 已替换）**、ManLang-Setup-0.1.0-x64.exe（85.6MB）、tar.gz（166MB）、deb（165MB）、rpm（123MB）、`SHA256SUMS`（514B）、`SHA256SUMS-linux`（291B）、**`release-provenance.json`（6.06KB）**。
+  - **`SHA256SUMS`（5 行）**：deb `9eeb81ae…`、rpm `e4415cf1…`、full.zip `71f1f384…`、**portable `cb3280e8…`**、Setup `94a8c480…`；**不含 `release-provenance.json`**（自引用排除生效）；`SHA256SUMS-linux` 3 行（rpm/tar/deb，digest 与 provenance.assets 一致）。provenance.assets 列出 7 个资产及其 bytes/sha256（与 sums 一致）。
+  - 证据存档：`docs/l9.5/f05-dev-latest-provenance-b1d569b8-2026-12-22.json`（下载自 dev-latest 的 provenance 原文，6,205B）；sums 行见上。
+  - **F-05 验收对照**：构建/上传 portable ✓；重 stage full（Inno 仍成功产出 Setup 并过 acceptance——Setup 85.6MB/新 digest）✓；审计 `-Strict -ExpectCommit` findings=0 ✓；provenance 生成/上传且 `is_signed=false/is_release=false` ✓；SHA256SUMS 含 portable 且排除 provenance ✓。
+- **注意**：`release-provenance.json` 上传在 sums 重建之后，**不在 SHA256SUMS 内**（设计如此）；dev-latest 的 SHA256SUMS 是 5 行（不含 Linux 专属摘要——Linux 摘要在 `SHA256SUMS-linux`；两文件与旧行为一致）。F-05 关闭待 verify/independent 复评 + Lead 确认；候选 C 冻结由 Lead/用户；本文件不宣告发布/候选 C 冻结。
 
 ## 3. 事故/边界（如实）
 - **提交误带独立评审已 staged 文件**：`a2443e97` 除 `release.yml` 外还含 5 个 `docs/l9.5/independent-review-*`（P5 复评等，独立评审 AI 已 `git add` 的 WIP）；我 `git add` 后只看了 `--stat` 未逐行核对 staged 清单即 commit（教训：commit 前必须 `git diff --cached --name-only` 逐项确认）。这些是独立评审的完整 P5 文档；Lead/independent 已确认验收（`3b779ee8`：P5 随 `a2443e97` 入库、same=True；IR-20 CLOSED）→ 未造成内容损坏，但流程上应避免。按 Git 规则**不重写历史**。

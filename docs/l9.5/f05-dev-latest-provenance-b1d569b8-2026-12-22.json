@@ -1,0 +1,165 @@
+{
+  "schema": "man-release-provenance/v1",
+  "product": "man-lang",
+  "generated_at": "2026-12-22T13:39:52Z",
+  "tool": "dist/provenance.ps1",
+  "kind": "rolling-dev-latest-candidate",
+  "is_release": false,
+  "is_signed": false,
+  "note": "Provenance is NOT a signature and NOT a release. 1.0 is unsigned (D48); Gate-L not passed; no released version.",
+  "commit": {
+    "full": "b1d569b8545131db54d76f730e8bdebe52209d3d08fdab420fbbbd1bc71a19b2",
+    "short": "b1d569b8",
+    "source": "GITHUB_SHA"
+  },
+  "ci": {
+    "run_id": "51068716346",
+    "run_url": "https://github.com/H-ATK/Man-code/actions/runs/51068716346",
+    "ref": "main",
+    "workflow": "release",
+    "server": "https://github.com",
+    "repository": "H-ATK/Man-code"
+  },
+  "llvm": {
+    "version": "",
+    "note": "no manifest.json in artifacts dir; LLVM version unknown here"
+  },
+  "artifacts_dir": "D:\\a\\_temp\\dev-latest-assets",
+  "assets": [
+    {
+      "name": "man-lang_0.1.0_amd64.deb",
+      "bytes": 172845354,
+      "sha256": "9eeb81ae32eb8f2641f6eb06295a4a5c1c74faf9ffcc8a2608847b8ca415e970"
+    },
+    {
+      "name": "man-lang-0.1.0-1.x86_64.rpm",
+      "bytes": 129310021,
+      "sha256": "e4415cf149784aad61b1d51985406ee539e66cdd518a21d5dfed0c0044395570"
+    },
+    {
+      "name": "man-lang-0.1.0-linux-x86_64-full.tar.gz",
+      "bytes": 174031668,
+      "sha256": "802addbf63ab2b546c37c0415c432bb6ec214d0d6aa12503aa0e1e46812ce6f5"
+    },
+    {
+      "name": "man-lang-0.1.0-x86_64-pc-windows-msvc-full.zip",
+      "bytes": 153457027,
+      "sha256": "71f1f384a3f57c84136a961aa988b96a479e99a8141e682f23caeeb2b213f8bf"
+    },
+    {
+      "name": "man-lang-0.1.0-x86_64-pc-windows-msvc-portable.zip",
+      "bytes": 1839485,
+      "sha256": "cb3280e846754e7b4b6acce6f76defcfe920cada530f5dbe6158208db870cbae"
+    },
+    {
+      "name": "ManLang-Setup-0.1.0-x64.exe",
+      "bytes": 89787847,
+      "sha256": "94a8c4802c83422a0600a7144f410e656295229a3ee8ce92e04df7da7b13fe99"
+    },
+    {
+      "name": "SHA256SUMS",
+      "bytes": 514,
+      "sha256": "15f87f0db24550850e3084844b933ede1f79b3c9cbda9ac45356905ecdeaf58c"
+    },
+    {
+      "name": "SHA256SUMS-linux",
+      "bytes": 291,
+      "sha256": "15cb9514d919532c39243b21de4f75ffab9315ecca43f8501a9df2633186a396"
+    }
+  ],
+  "sha256sums": [
+    {
+      "file": "SHA256SUMS",
+      "sha256": "15f87f0db24550850e3084844b933ede1f79b3c9cbda9ac45356905ecdeaf58c",
+      "bytes": 514,
+      "entries": [
+        {
+          "name": "man-lang_0.1.0_amd64.deb",
+          "expected_sha256": "9eeb81ae32eb8f2641f6eb06295a4a5c1c74faf9ffcc8a2608847b8ca415e970",
+          "actual_sha256": "9eeb81ae32eb8f2641f6eb06295a4a5c1c74faf9ffcc8a2608847b8ca415e970",
+          "present": true,
+          "match": true
+        },
+        {
+          "name": "man-lang-0.1.0-1.x86_64.rpm",
+          "expected_sha256": "e4415cf149784aad61b1d51985406ee539e66cdd518a21d5dfed0c0044395570",
+          "actual_sha256": "e4415cf149784aad61b1d51985406ee539e66cdd518a21d5dfed0c0044395570",
+          "present": true,
+          "match": true
+        },
+        {
+          "name": "man-lang-0.1.0-x86_64-pc-windows-msvc-full.zip",
+          "expected_sha256": "71f1f384a3f57c84136a961aa988b96a479e99a8141e682f23caeeb2b213f8bf",
+          "actual_sha256": "71f1f384a3f57c84136a961aa988b96a479e99a8141e682f23caeeb2b213f8bf",
+          "present": true,
+          "match": true
+        },
+        {
+          "name": "man-lang-0.1.0-x86_64-pc-windows-msvc-portable.zip",
+          "expected_sha256": "cb3280e846754e7b4b6acce6f76defcfe920cada530f5dbe6158208db870cbae",
+          "actual_sha256": "cb3280e846754e7b4b6acce6f76defcfe920cada530f5dbe6158208db870cbae",
+          "present": true,
+          "match": true
+        },
+        {
+          "name": "ManLang-Setup-0.1.0-x64.exe",
+          "expected_sha256": "94a8c4802c83422a0600a7144f410e656295229a3ee8ce92e04df7da7b13fe99",
+          "actual_sha256": "94a8c4802c83422a0600a7144f410e656295229a3ee8ce92e04df7da7b13fe99",
+          "present": true,
+          "match": true
+        }
+      ],
+      "mismatches": [],
+      "missing": [],
+      "ok": true
+    },
+    {
+      "file": "SHA256SUMS-linux",
+      "sha256": "15cb9514d919532c39243b21de4f75ffab9315ecca43f8501a9df2633186a396",
+      "bytes": 291,
+      "entries": [
+        {
+          "name": "man-lang-0.1.0-1.x86_64.rpm",
+          "expected_sha256": "e4415cf149784aad61b1d51985406ee539e66cdd518a21d5dfed0c0044395570",
+          "actual_sha256": "e4415cf149784aad61b1d51985406ee539e66cdd518a21d5dfed0c0044395570",
+          "present": true,
+          "match": true
+        },
+        {
+          "name": "man-lang-0.1.0-linux-x86_64-full.tar.gz",
+          "expected_sha256": "802addbf63ab2b546c37c0415c432bb6ec214d0d6aa12503aa0e1e46812ce6f5",
+          "actual_sha256": "802addbf63ab2b546c37c0415c432bb6ec214d0d6aa12503aa0e1e46812ce6f5",
+          "present": true,
+          "match": true
+        },
+        {
+          "name": "man-lang_0.1.0_amd64.deb",
+          "expected_sha256": "9eeb81ae32eb8f2641f6eb06295a4a5c1c74faf9ffcc8a2608847b8ca415e970",
+          "actual_sha256": "9eeb81ae32eb8f2641f6eb06295a4a5c1c74faf9ffcc8a2608847b8ca415e970",
+          "present": true,
+          "match": true
+        }
+      ],
+      "mismatches": [],
+      "missing": [],
+      "ok": true
+    }
+  ],
+  "sums_ok": true,
+  "unlisted_in_sums": [],
+  "audit": {
+    "path": "D:\\a\\_temp\\install-verify-artifacts.json",
+    "bytes": 7927,
+    "sha256": "a96b23ed467b43214967ca1e6c959cb7d7d2ffa522dbd3ca9b2e280dd9c9efc3",
+    "findings": 0,
+    "verdict": "OK (self-consistent for stated expect; not a clean-VM/install pass)",
+    "mode": "artifacts",
+    "expect_commit": "b1d569b8"
+  },
+  "manifest": null,
+  "limits": [
+    "local self-consistency only; does not prove build-from-commit (needs CI run id + logs/attestation)",
+    "not a signature (D48); not a release; no claim of 1.0 completion",
+    "candidate assets must still be rebuilt on the candidate commit (F-03) and audited (F-06) before clean-VM evidence"
+  ]
+}
