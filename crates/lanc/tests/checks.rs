@@ -8074,9 +8074,10 @@ fn vec_index_rules_are_enforced() {
 
 /// B5-R5（GAP-03）：`Vec<S>` 非 Copy 元素的**地点访问**——`&v[0]`/`&mut v[0]`、Copy 字段读 `v[0].n`、
 /// `&mut v[0].n`、owned 字段借用 `(&v[0].t) as &str`、`&self`/`&mut self` 方法 `v[1].get()`/`v[0].bump()`、
-/// 嵌套 `Vec<Vec<i64>>` 的 `vv[0][1]`/`&vv[0][0]`；值位置搬出/整体赋元素/借用冲突仍拒绝
-/// （`let x = v[0]` E-UNSUPPORTED、`let t: String = v[0].t` E-MOVE-OUT-OF-REF、`v[0] = S(...)`
-/// E-UNSUPPORTED、`&mut v[0]` 活时 `vec_push(v)` E-BORROW-CONFLICT）。`--run` 期望 47。
+/// 嵌套 `Vec<Vec<i64>>` 的 `vv[0][1]`/`&vv[0][0]`；值位置搬出/借用冲突仍拒绝
+/// （`let x = v[0]` E-UNSUPPORTED、`let t: String = v[0].t` E-MOVE-OUT-OF-REF、`&mut v[0]` 活时
+/// `vec_push(v)` E-BORROW-CONFLICT）。**B5-R7 起 `v[0] = S(...)` 整体写允许**（旧负例改判正例；旧值 Drop 见
+/// `vec_noncopy_element_assign_drops_old`）。`--run` 期望 47。
 #[test]
 fn vec_noncopy_place_access_runs_and_borrows() {
     let home = target_home("vec-noncopy-place");
@@ -8115,16 +8116,15 @@ fn vec_noncopy_place_access_runs_and_borrows() {
         "owned 字段搬出诊断不对：{stderr}"
     );
 
-    // ③ 整体赋元素 `v[0] = S(...)` 仍 E-UNSUPPORTED（须先 `vec_remove`/`vec_set` 或改 Copy 元素；不静默丢旧元素）
+    // ③ B5-R7 起整体写 `v[0] = S(...)` 允许（旧负例改判正例；旧值 Drop 由 R7 测试覆盖）
     let whole_assign = source(
         "vec_noncopy_assign.man",
-        "struct S {\n    t: String,\n    n: i64,\n}\nfn f() {\n    let mut v: Vec<S> = vec_new()\n    vec_push(v, S(string_from(\"ab\"), 5i64))\n    v[0] = S(string_from(\"xyz\"), 6i64)\n}\n",
+        "#[panic_handler]\nfn on_panic() ! {\n    loop { }\n}\nstruct S {\n    t: String,\n    n: i64,\n}\nfn f() i64 {\n    let mut v: Vec<S> = vec_new()\n    vec_push(v, S(string_from(\"ab\"), 5i64))\n    v[0] = S(string_from(\"xyz\"), 6i64)\n    return v[0].n\n}\n",
     );
     let (ok, stderr) = compile(&["--check"], &whole_assign);
-    assert!(!ok, "`v[0] = S(...)`（非 Copy 整体赋值）必须报错");
     assert!(
-        stderr.contains("E-UNSUPPORTED") && stderr.contains("不是 Copy"),
-        "整体赋值诊断不对：{stderr}"
+        ok,
+        "`v[0] = S(...)`（非 Copy 整体写）B5-R7 起应通过 --check：{stderr}"
     );
 
     // ④ `&mut v[0]` 活着时 `vec_push(v)` → E-BORROW-CONFLICT（元素借用按 `v.ptr.*[…]` 跟踪，防 realloc 悬垂）
@@ -9106,6 +9106,100 @@ fn noncopy_slice_views_run_and_borrow() {
     assert!(
         stderr.contains("E-ASSIGN-IMMUTABLE") && stderr.contains("不能通过 `&T` 写"),
         "共享视图写诊断不对：{stderr}"
+    );
+    let _ = std::fs::remove_dir_all(&home);
+}
+
+/// B5-R7（GAP-03）：`Vec<S>` 非 Copy 元素**整体写/字段写**——`v[0] = S(...)`、`v[i] = S(...)`（动态下标）、
+/// `v[0].n = 10`、`v[0].t = string_from(...)`、循环内 `v[1] = S(...)` 每轮覆盖；旧值由 lowering
+/// `drop_old_for_assign` 通用 Drop-place 析构（MIR：`drop(_1.ptr.*[…])` / `drop(_1.ptr.*[…].t)`）；
+/// 拒绝：非 Copy 值搬出（`v[0] = v[1]`/`v[0] = v[0]` → E-UNSUPPORTED）、共享借用活时写/整体赋（E-BORROW-CONFLICT）、
+/// 类型不符（E-TYPE-MISMATCH）、不可变 Vec（E-ASSIGN-IMMUTABLE）。`--run` 期望 21（10+2+5+4）。
+#[test]
+fn vec_noncopy_element_assign_drops_old() {
+    let home = target_home("vec-noncopy-assign");
+    let ok = source(
+        "vec_noncopy_assign_old.man",
+        "#[panic_handler]\nfn on_panic() ! {\n    loop { }\n}\n\nstruct S {\n    t: String,\n    n: i64,\n}\n\nfn main() i64 {\n    let mut v: Vec<S> = vec_new()\n    vec_push(v, S(string_from(\"a\"), 1i64))\n    vec_push(v, S(string_from(\"bb\"), 2i64))\n    v[0] = S(string_from(\"xyz\"), 6i64)\n    let i: usize = 1usize\n    v[i] = S(string_from(\"pqrs\"), 7i64)\n    v[0].n = 10i64\n    v[0].t = string_from(\"hello\")\n    let mut k: usize = 0usize\n    while k < 3usize {\n        v[1] = S(string_from(\"loop\"), k as i64)\n        k = k + 1usize\n    }\n    let s1: &str = (&v[0].t) as &str\n    let s2: &str = (&v[1].t) as &str\n    return v[0].n + v[1].n + s1.len as i64 + s2.len as i64\n}\n",
+    );
+    let (code, out, err) = run_in(&home, &["--run", ok.to_str().expect("utf8")]);
+    assert_eq!(
+        code,
+        Some(21),
+        "非 Copy 元素整体写/字段写应返回 21（10+2+5+4）：{out}{err}"
+    );
+    let (mc, mir, me) = run_in(&home, &["--emit-mir", ok.to_str().expect("utf8")]);
+    assert_eq!(mc, Some(0), "emit-mir 应成功：{me}");
+    let elem_drops = mir.matches("drop(_1.ptr.*[").count();
+    assert!(
+        elem_drops >= 4,
+        "旧元素/旧字段应按 Drop-place 析构（期望 ≥4 处 `drop(_1.ptr.*[…])`：v[0]/v[i]/v[0].t/循环 v[1]）：{elem_drops}\n{mir}"
+    );
+    assert!(
+        mir.contains(".t)"),
+        "`v[0].t = new` 应先 `drop(_1.ptr.*[…].t)`：\n{mir}"
+    );
+
+    // ① 非 Copy 值搬出到元素（`v[0] = v[1]` / 自赋值）→ E-UNSUPPORTED（RHS 仍值上下文）
+    for (name, body) in [
+        (
+            "nc_assign_from_elem.man",
+            "struct S {\n    t: String,\n    n: i64,\n}\nfn f() {\n    let mut v: Vec<S> = vec_new()\n    vec_push(v, S(string_from(\"a\"), 1i64))\n    vec_push(v, S(string_from(\"b\"), 2i64))\n    v[0] = v[1]\n}\n",
+        ),
+        (
+            "nc_assign_self.man",
+            "struct S {\n    t: String,\n    n: i64,\n}\nfn f() {\n    let mut v: Vec<S> = vec_new()\n    vec_push(v, S(string_from(\"a\"), 1i64))\n    v[0] = v[0]\n}\n",
+        ),
+    ] {
+        let src = source(name, body);
+        let (ok, stderr) = compile(&["--check"], &src);
+        assert!(!ok, "{name} 应从 Vec 搬出非 Copy 元素而报错");
+        assert!(
+            stderr.contains("E-UNSUPPORTED") && stderr.contains("不是 Copy"),
+            "{name} 诊断不对：{stderr}"
+        );
+    }
+
+    // ② 共享借用活时整体赋/字段写 → E-BORROW-CONFLICT（防悬垂/别名）
+    for (name, body) in [
+        (
+            "nc_assign_while_shared.man",
+            "struct S {\n    t: String,\n    n: i64,\n}\nfn f() {\n    let mut v: Vec<S> = vec_new()\n    vec_push(v, S(string_from(\"a\"), 1i64))\n    let r: &S = &v[0]\n    v[0] = S(string_from(\"bb\"), 2i64)\n    let _ = r.n\n}\n",
+        ),
+        (
+            "nc_field_write_while_shared.man",
+            "struct S {\n    t: String,\n    n: i64,\n}\nfn f() {\n    let mut v: Vec<S> = vec_new()\n    vec_push(v, S(string_from(\"a\"), 1i64))\n    let r: &S = &v[0]\n    v[0].n = 9i64\n    let _ = r.n\n}\n",
+        ),
+    ] {
+        let src = source(name, body);
+        let (ok, stderr) = compile(&["--check"], &src);
+        assert!(!ok, "{name} 应报借用冲突");
+        assert!(
+            stderr.contains("E-BORROW-CONFLICT"),
+            "{name} 诊断不对：{stderr}"
+        );
+    }
+
+    // ③ 类型不符 / 不可变 Vec
+    let bad_ty = source(
+        "nc_assign_bad_ty.man",
+        "struct S {\n    t: String,\n    n: i64,\n}\nfn f() {\n    let mut v: Vec<S> = vec_new()\n    v[0] = 5i64\n}\n",
+    );
+    let (ok, stderr) = compile(&["--check"], &bad_ty);
+    assert!(!ok, "`v[0] = 5i64` 应报类型不符");
+    assert!(
+        stderr.contains("E-TYPE-MISMATCH") && stderr.contains("赋值的右值"),
+        "类型不符诊断不对：{stderr}"
+    );
+    let immut = source(
+        "nc_assign_immut.man",
+        "struct S {\n    t: String,\n    n: i64,\n}\nfn f() {\n    let v: Vec<S> = vec_new()\n    v[0] = S(string_from(\"a\"), 1i64)\n}\n",
+    );
+    let (ok, stderr) = compile(&["--check"], &immut);
+    assert!(!ok, "不可变 Vec 写元素应报错");
+    assert!(
+        stderr.contains("E-ASSIGN-IMMUTABLE"),
+        "不可变 Vec 诊断不对：{stderr}"
     );
     let _ = std::fs::remove_dir_all(&home);
 }

@@ -157,6 +157,14 @@
 - **回归**：`crates/lanc/tests/const_array_len.rs`（17 负例）、`crates/lanc/tests/const_len_expr.rs`（表达式正例 + 22 负例）、`l-types` 单测、`const_eval_ops.rs`/`const_eval_float_cast.rs`（共享语义）、`grammar_contract`（G-S-27..30）。
 - **证据**：`docs/l9.5/gl-11a-const-array-len-2026-12-19.md`、`docs/l9.5/gl-11a-const-len-expr-2026-12-19.md`、21 §253/§254。
 
+## P-145 GAP-03 `Vec<S>` 非 Copy 元素整体写/字段写 + 旧值 Drop-place（B5-R7/2026-12-23 凌晨）：Assign 左边 infer_place；lower 未改
+
+- **背景**：B5-R5/R6 放开非 Copy 元素读/借/字段/方法/切片；**写**仍 `E-UNSUPPORTED`（`v[0] = S(...)`）。本轮：Assign 左边按地点上下文（`infer_place`）→ 允许整体写；旧值由既有 `drop_old_for_assign` 通用 Drop-place 析构（Vec 元素 place 退化为 `Statement::Drop { place }`，按运行时地址析构，无需静态 flag）。
+- **实现**：`l-hir/src/check.rs` Assign：`place_ty = self.infer_place(place)`（RHS 仍普通 `infer` → `v[0] = v[1]`/自赋值仍 `E-UNSUPPORTED`）；lowering 未改。MIR 实测：`drop(_1.ptr.*[_10 x 32]); _1.ptr.*[_10 x 32] = _15`（动态 index）、`drop(_1.ptr.*[…].t)`（字段写）、循环内每轮 drop。
+- **坑/注意**：① `v[0] = v[1]`/`v[0] = v[0]`（非 Copy 搬出/自赋值）仍 `E-UNSUPPORTED`（RHS 值上下文）；需要搬移用 `vec_remove`/`vec_set`/`mem_replace`；② `v[0] = S(...)` 与 `v[0].t = new` 现在都需要 `#[panic_handler]`（`v[0]` 边界检查）；测试程序记得带头，否则 `E-NO-PANIC-HANDLER`；③ 共享借用活时写 → `E-BORROW-CONFLICT`（`无法写入 v.ptr.*[…]`，整体赋还有 `无法析构`）；④ 旧负例改判连锁：R5 测试 `vec_noncopy_place_access_runs_and_borrows` 的「整体写 E-UNSUPPORTED」断言改成正例（并补 panic handler）；R5/R6 证据/P-143/P-144 的「整体写未做」已更新；⑤ 测试数 1754→**1755**（1759/6/1756-1/1755）；B2-R30 `checks` 386→387（2 处）。
+- **测试**：`checks.rs` 新 `vec_noncopy_element_assign_drops_old`（`--run` 21；MIR `drop(_1.ptr.*[` ≥4 + `.t)`；6 负例）；`checks vec_noncopy` 2/2；borrow/method/box 63/0；`l-hir`/`l-mir`/`l-borrow` 过。
+- **仍开放**：元素间搬移/自赋值、值搬出/解构、`vec_get` 非 Copy、GAP-03 其余项；GAP-03 未关闭。
+
 ## P-144 GAP-03 非 Copy 元素切片视图（B5-R6/2026-12-22 夜）：Slice 臂去 Copy 限制；视图不搬元素；三旧负例改判
 
 - **背景**：`v[a..b]`/`a[a..b]`/`&[T]` 再切三处 checker 旧限制「仅 Copy 元素」（`vec_slice_noncopy`/`arr_slice_noncopy`/`slice_slice_noncopy` 负例）；但切片只是 `&[T]`/`&mut [T]` 视图（不搬元素），非 Copy 元素应可切。

@@ -490,7 +490,9 @@ impl Checker<'_> {
             }
 
             HirStmt::Assign { place, value } => {
-                let place_ty = self.infer(place, None);
+                // B5-R7（GAP-03）：赋值左边按地点上下文（`v[i] = S(...)` 非 Copy 元素整体写允许；旧值由
+                // lowering `drop_old_for_assign` 通用 Drop-place 析构；RHS 仍值上下文 → `v[i] = v[j]` 搬出拒绝）。
+                let place_ty = self.infer_place(place);
                 let mut value_ty = self.infer(value, place_ty);
                 // B5-R4（GAP-03）：`q = r`（`q: &T`、`r: &mut T`）→ 共享重借用（赋值位置；含字段赋值）。
                 if let Some(pt) = place_ty {
