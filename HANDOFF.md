@@ -7,10 +7,10 @@
 ## ▶ 用户恢复（2026-12-22 18:50；重启后）
 
 - Hyper-V/WHPX/WSL Enabled；WSL 3.0.5 + **Ubuntu 2 已装并初始化**（用户 `gumeng`；仓库/外网 200；localhost 代理 warning 未阻断；**Linux 工具链 Rust 1.100.1/clang/lld/llvm/QEMU 后台安装中**）；QEMU TCG 58.9s / WHPX 37.9s 探针 PASS（仅 Alpine 探针；非 clean/真机）。
-- **主线 B4-R6**：**IR-15 P1**——Linux full 第 2–4 跑 preflight 过、`cargo test --workspace` **exit 101**、TAIL 注解未出现；静态根因候选：`shell: bash` 默认 `-e` + 仅 `set -uo pipefail` → `code=$?`/tail/`::error::`/`exit` 不可达；**修法** `set +e`/`|| code=$?` + `$GITHUB_STEP_SUMMARY` + 分 crate/不重定向；WSL Ubuntu 可用于本地复现；未绿前不计 GAP-25/L-01/1.0。
+- **主线 B4-R6**：**IR-15 修复已提交 `35110f54`**——`set +e` + 拆 `--no-run` 编译检查步 + ≤9 条 `::error::` 注解 + build log artifact（四跑只有 exit 101 的根因：`shell: bash` 默认 `-e`，tail/注解不可达）；新 CI run 待回填；WSL 工具链就绪后 verify 先 `--no-run` 编译定向→`--full`/`--crate`；未绿前不计 GAP-25/L-01/1.0。
 - **修复**：F-01/F-07/F-05/F-06/DAP、F-02 两片已提交；**F-03 候选资产重建+Strict 为下一优先**（F-01 关闭前置）；F-02 余项/F-04/F-05 release.yml 挂接待做。
 - **docs**：**task-16 验收 `71e69cb9`**（`docs/l7/dogfood-report.md`：18 模块/91 tests/5,355 行/91 pass/借用误报 0/F1–F10；**GL-06 未完成**：缺文件 I/O/LSP stdio/双端/性能内存/DAP/最终报告，D1/D4 等 GL-08；GL-05 33 片段 22+1+1+9、0 未验；教程 19/19；QEMU 8/8；F9/F10；QEMU CI Stage1 **仍未接入**；HTML 307,605/`c32f8156…` 增量）；**docs 暂时待命**（等 GL-08/QEMU CI/IR-13 P4/候选 C，不再硬堆模块）。
-- **verify**：task-14 继续（WIP：WSL env/WHPX post-WSL 探针、readiness p6、F-03/F-04；前序 P5 `5323b7a9` 已验收）；WSL 工具链就绪后复扫，配合主线 exit 101；F-03 clean VM 待；readiness/ENV_BLOCKED 分层对齐中。
+- **verify**：task-14 继续（WSL 复扫完成：WSL 3.0.5.0/kernel 6.18.58.1/Ubuntu 26.04.1；WHPX post-WSL **37.0s PASS**；readiness p6：EVIDENCE 1/PARTIAL 19/MISSING 2/ENV_BLOCKED 4/BLOCKED 1/DEFECT 4；F-03 未做）；apt 工具链已装（clang/lld/LLVM 21.1.8/QEMU 10.2.1），Rust 1.100.1 安装中；就绪后 verify 先 `--no-run` 编译定向→`--full`/`--crate`（抢锁、WSL 独立 target/log、不改源码、不跑 Windows gate）；F-03 clean VM/F-04 待。
 - **independent**：task-15 `594a34cd` 已验收、**待命**（候选 C 前不新审）；IR-15/16/17；IR-13/14 关闭；IR-07 FIXED_AWAITING_REVIEW；P0 全 OPEN、0 项 P1 关闭；L2；候选 C 未就绪。
 - **Lead 决策**：**GAP-33**（F1/F2/F4/F8/**F10 mod 未实现**；非 Gate-L 阻塞；F3→GL-04f、F5 文档化、F6/F7 正面）；**IR-16** VM/GHA clean runner 作 clean VM/VM-offline 部分证据（标虚拟、待实跑），真机/物理 UEFI/板卡/NPU/arm64/物理 air-gap ENV_BLOCKED；**IR-15** 交主线修 CI；F-01 等 F-03+Strict；L2 保持；R-09/GAP-31 不签核；P0 不 waiver；候选 C 待 F-03/Linux/证据/复评。
 - **NPU（D104/D105/D106）**：1.0 NPU 按 D105 模拟/契约基线（GAP-32a，不要求硬件）；真实卡只做**华为 Ascend**（其他品牌不承诺/不实现/不测试；首选 **PCIe 推理卡 Atlas 300I 系列**，开发板非必需；Linux+PCIe 槽/供电/散热+CANN；硬件数月后）；CANN 2025-08 起开源但卡/驱动/固件专有；当前仅设计 v0.1；**用户 2026-12-22 晚：无卡，NPU 实机测试先不做/GAP-32b 延后；D105 模拟基线继续**；**不得宣称已支持华为/任何 NPU**。
