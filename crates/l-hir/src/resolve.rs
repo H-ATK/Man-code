@@ -2431,7 +2431,18 @@ impl Resolver<'_> {
         let id = LocalId(self.next_local);
         self.next_local += 1;
 
-        let already = self.scopes.last().is_some_and(|s| s.contains_key(name));
+        // B4-R2（GAP-25 P0）：旧先 `contains_key` 再 `insert`（每 let 2 次 HashMap 查询/哈希）→
+        // 合并成一次 `entry`：占用=重名（保留首个、报错），空位=插入；语义与旧一致（同作用域重复定义
+        // 报 `E-DUPLICATE-ITEM` 且不覆盖；作用域为空时不登记）。
+        let mut already = false;
+        if let Some(scope) = self.scopes.last_mut() {
+            match scope.entry(name.to_string()) {
+                std::collections::hash_map::Entry::Occupied(_) => already = true,
+                std::collections::hash_map::Entry::Vacant(v) => {
+                    v.insert(id);
+                }
+            }
+        }
 
         if already {
             self.diags.push(
@@ -2442,8 +2453,6 @@ impl Resolver<'_> {
                 )
                 .with_help("换个名字，或者用 `{}` 开新作用域"),
             );
-        } else if let Some(scope) = self.scopes.last_mut() {
-            scope.insert(name.to_string(), id);
         }
 
         id
@@ -2451,18 +2460,28 @@ impl Resolver<'_> {
 
     /// 带作用域下标的查找（闭包捕获检测用）。
     fn lookup_scoped(&self, name: &str) -> Option<(usize, LocalId)> {
-        self.scopes
-            .iter()
-            .enumerate()
-            .rev()
-            .find_map(|(i, scope)| scope.get(name).map(|id| (i, *id)))
+        // B4-R2（GAP-25 P0）：名字查找最热（readall 40k：120k 次）——手写逆序循环，省 `enumerate().rev()`
+        // + 闭包/`find_map` 的每层迭代开销；语义同旧（由内向外，首个命中）。
+        let mut i = self.scopes.len();
+        while i > 0 {
+            i -= 1;
+            if let Some(&id) = self.scopes[i].get(name) {
+                return Some((i, id));
+            }
+        }
+        None
     }
 
     fn lookup(&self, name: &str) -> Option<LocalId> {
-        self.scopes
-            .iter()
-            .rev()
-            .find_map(|scope| scope.get(name).copied())
+        // B4-R2（GAP-25 P0）：同 `lookup_scoped`，手写逆序循环。
+        let mut i = self.scopes.len();
+        while i > 0 {
+            i -= 1;
+            if let Some(&id) = self.scopes[i].get(name) {
+                return Some(id);
+            }
+        }
+        None
     }
 
     // ------------------------------------------------------------------
@@ -3026,7 +3045,14 @@ impl Resolver<'_> {
 
     fn resolve_block(&mut self, block: &ast::Block) -> HirBlock {
         self.push_scope();
-        let mut stmts = Vec::new();
+        // B4-R2（GAP-25 P0）：按块语句数预留作用域 HashMap / read_locals / declared / HIR 语句表——
+        // readall main 块 80k 语句：旧作用域 HashMap 逐次扩容 + 多处 rehash；HIR Vec 20+ 次扩容。
+        if let Some(scope) = self.scopes.last_mut() {
+            scope.reserve(block.stmts.len() + 4);
+        }
+        self.read_locals.reserve(block.stmts.len());
+        self.declared.reserve(block.stmts.len());
+        let mut stmts = Vec::with_capacity(block.stmts.len() + 4);
 
         for stmt in &block.stmts {
             // B2-R6：元组解构 `let (a, b) = e` → 单个 `let` 语句降级成多条 HIR Let（临时 + 逐字段绑定）。
@@ -3182,7 +3208,11 @@ impl Resolver<'_> {
                     ast::Pat::Tuple { .. } => (LocalId(u32::MAX), "<tuple>".to_string(), false),
                     ast::Pat::Error => (LocalId(u32::MAX), "<error>".to_string(), false),
                 };
-                if local.0 != u32::MAX {
+                // B4-R2（GAP-25 P0）：`local_hints` 只被闭包 `&mut self` 自动判写消费，且判定是
+                // `h.mutable && !h.is_ref`——缺省（不存在）与 `{mutable:false,is_ref:false}` 完全等价。
+                // 旧每次 `let` 都 String clone + HashMap insert（readall 40k：40k 分配 + 40k 项的表扩容）；
+                // 现在只登记真正可能触发判写的 `let mut` / 引用类绑定。
+                if local.0 != u32::MAX && (mutable || hint_is_ref) {
                     self.local_hints.insert(
                         name.clone(),
                         LocalHint {
@@ -3853,6 +3883,14 @@ impl Resolver<'_> {
     /// `counts_as_read = false` 只用于赋值目标（裸局部）：写不算读。
     fn resolve_path_ctx(&mut self, name: &str, span: Span, counts_as_read: bool) -> HirExprKind {
         if let Some((depth, local)) = self.lookup_scoped(name) {
+            // B4-R2（GAP-25 P0）：无闭包（`capture_stack` 空）= 最常见（readall 40k 全部 120k 查找）——
+            // 直接登记 read 并返回 `Local`，省 `closure_floor`/`capture_stack.get` 两次判断。
+            if self.capture_stack.is_empty() {
+                if counts_as_read {
+                    self.read_locals.insert(local);
+                }
+                return HirExprKind::Local(local);
+            }
             if let Some(floor) = self.closure_floor.last().copied() {
                 if depth < floor {
                     // D67 S3：捕获——默认把值复制进 env（快照）；多层闭包时逐层穿透捕获。
