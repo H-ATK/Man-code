@@ -286,16 +286,49 @@ if ($nRead -lt 2 -or $magic[0] -ne 0x4D -or $magic[1] -ne 0x5A) {
 }
 Write-Host "package preflight ok: version=$($pkg.version) files=$($stageFiles.Count) sha256+PE verified"
 
+$upgrade = $false
+$backupDir = ''
+$backupFiles = @()
+$oldManifestObj = $null
 if ((Test-Path -LiteralPath $ManifestPath) -or (Test-Path -LiteralPath (Join-Path $BinDir 'lanc.exe'))) {
     if (-not $Force) {
         Fail "$Root already exists (use -Force to upgrade, -Uninstall to remove)"
     }
-    if (Test-Path -LiteralPath $ManifestPath) {
-        Write-Host "upgrade: removing the previous manifest-listed install"
-        Uninstall-FromManifest $ManifestPath
-    } else {
+    if (-not (Test-Path -LiteralPath $ManifestPath)) {
         Fail "existing install has no install-manifest.json; refusing to guess. Remove manually: $Root"
     }
+    $oldManifestObj = Read-InstalledManifest $ManifestPath
+    if (-not (Test-InstalledManifestShape $oldManifestObj)) {
+        Fail "$ManifestPath is corrupt or not a Man install manifest (schema=1 / product=man-lang / files expected); refusing to guess or delete anything. Remove manually: $Root"
+    }
+    # F-02 (2026-12-22): transactional upgrade. Copy the old install (manifest + all listed
+    # files that still exist) to a temp backup BEFORE deleting anything. If removing the old
+    # install or copying the new payload fails (disk full / permission / read-only / conflict /
+    # interrupt), roll back to the backup so a failed upgrade never leaves the user without the
+    # previous working version. (Hard power-loss is still not journaled -- see F-02 remainder.)
+    $upgrade = $true
+    $backupDir = Join-Path $env:TEMP ("man-upgrade-backup-" + [Guid]::NewGuid().ToString('N').Substring(0, 8))
+    New-Item -ItemType Directory -Path (Join-Path $backupDir 'files') -Force | Out-Null
+    Copy-Item -LiteralPath $ManifestPath -Destination (Join-Path $backupDir 'install-manifest.json') -Force
+    foreach ($of in @($oldManifestObj.files)) {
+        if ($null -eq $of) { continue }
+        $relO = ([string]$of.path).Replace('/', $sep)
+        if ([string]::IsNullOrWhiteSpace($relO)) { continue }
+        $srcO = Join-Path $Root $relO
+        if (Test-Path -LiteralPath $srcO -PathType Leaf) {
+            $dstO = Join-Path (Join-Path $backupDir 'files') $relO
+            $pdirO = Split-Path -Parent $dstO
+            if ($pdirO -and -not (Test-Path -LiteralPath $pdirO)) { New-Item -ItemType Directory -Path $pdirO -Force | Out-Null }
+            try {
+                Copy-Item -LiteralPath $srcO -Destination $dstO -Force -ErrorAction Stop
+                $backupFiles += $relO
+            } catch {
+                Remove-Item -LiteralPath $backupDir -Recurse -Force -ErrorAction SilentlyContinue
+                Fail "could not back up the existing install ($relO); upgrade aborted, nothing changed: $($_.Exception.Message)"
+            }
+        }
+    }
+    Write-Host "upgrade: backed up previous install ($($backupFiles.Count) files) to $backupDir"
 }
 
 $version = [string]$pkg.version
@@ -328,59 +361,112 @@ function Add-File([string]$Source, [string]$Destination) {
 }
 
 $rootCreated = -not (Test-Path -LiteralPath $Root)
-Ensure-Dir $Root
-Ensure-Dir $BinDir
 
-# F-02: copy EVERY file listed in the validated package manifest (manifest-driven) so that
-# nested payloads (full packages: lib/man/llvm/..., MSVC sysroot libs, targets, ...) are not
-# silently dropped by a hardcoded list (previous behavior missed lib/**, mans.lock, ...).
-foreach ($sf in $stageFiles) {
-    $rel = ([string]$sf.path).Replace('/', $sep)
-    if ($rel -eq 'manifest.json') { continue }
-    Add-File (Join-Path $Stage $rel) (Join-Path $Root $rel)
-}
-# manifest.json itself is the package metadata (not self-listed): copy after the payload.
-Add-File $StageManifest (Join-Path $Root 'manifest.json')
+$installErr = ''
+try {
+    if ($upgrade) {
+        Write-Host "upgrade: removing the previous manifest-listed install"
+        Uninstall-FromManifest $ManifestPath
+    }
 
-$stageTargets = Join-Path $Stage 'targets'
-if (Test-Path -LiteralPath $stageTargets) {
-    $destTargets = Join-Path $Root 'targets'
-    Ensure-Dir $destTargets
-    Get-ChildItem -LiteralPath $stageTargets -Recurse -Force | ForEach-Object {
-        $rel = $_.FullName.Substring($stageTargets.Length).TrimStart('\')
-        $dest = Join-Path $destTargets $rel
-        if ($_.PSIsContainer) {
-            Ensure-Dir $dest
-        } else {
-            if (-not $installedDest.ContainsKey($dest.ToLower())) { Add-File $_.FullName $dest }
+    Ensure-Dir $Root
+    Ensure-Dir $BinDir
+
+    # F-02: copy EVERY file listed in the validated package manifest (manifest-driven) so that
+    # nested payloads (full packages: lib/man/llvm/..., MSVC sysroot libs, targets, ...) are not
+    # silently dropped by a hardcoded list (previous behavior missed lib/**, mans.lock, ...).
+    foreach ($sf in $stageFiles) {
+        $rel = ([string]$sf.path).Replace('/', $sep)
+        if ($rel -eq 'manifest.json') { continue }
+        Add-File (Join-Path $Stage $rel) (Join-Path $Root $rel)
+    }
+    # manifest.json itself is the package metadata (not self-listed): copy after the payload.
+    Add-File $StageManifest (Join-Path $Root 'manifest.json')
+
+    $stageTargets = Join-Path $Stage 'targets'
+    if (Test-Path -LiteralPath $stageTargets) {
+        $destTargets = Join-Path $Root 'targets'
+        Ensure-Dir $destTargets
+        Get-ChildItem -LiteralPath $stageTargets -Recurse -Force | ForEach-Object {
+            $rel = $_.FullName.Substring($stageTargets.Length).TrimStart('\')
+            $dest = Join-Path $destTargets $rel
+            if ($_.PSIsContainer) {
+                Ensure-Dir $dest
+            } else {
+                if (-not $installedDest.ContainsKey($dest.ToLower())) { Add-File $_.FullName $dest }
+            }
         }
+    }
+
+    $pathEntries = @()
+    if ($ModifyPath) {
+        $existed = Add-PathEntry $BinDir
+        $pathEntries = @([ordered]@{ scope = 'user'; value = $BinDir; previous_existed = $existed })
+    }
+
+    $manifest = [ordered]@{
+        schema = 1
+        product = 'man-lang'
+        version = $version
+        install_root = $Root
+        created_root = $rootCreated
+        files = $files.ToArray()
+        dirs = $dirs.ToArray()
+        path_entries = @($pathEntries)
+        env = @()
+        registry = @()
+        shortcuts = @()
+        associations = @()
+        cache_roots = @()
+        uninstaller = ''
+    }
+    $json = $manifest | ConvertTo-Json -Depth 8
+    [IO.File]::WriteAllText($ManifestPath, $json, (New-Object System.Text.UTF8Encoding($false)))
+}
+catch {
+    $installErr = $_.Exception.Message
+    if ($upgrade -and $backupDir) {
+        Write-Host "upgrade failed: $installErr"
+        Write-Host "rolling back to the previous install..."
+        $rbOk = $false
+        try {
+            # 1) remove files copied by this failed attempt (best effort)
+            foreach ($k in @($installedDest.Keys)) {
+                if (Test-Path -LiteralPath $k -PathType Leaf) { Remove-Item -LiteralPath $k -Force -ErrorAction SilentlyContinue }
+            }
+            # 2) remove directories created by this attempt (deepest first, non-recursive)
+            foreach ($d in (@($dirs) | Sort-Object { ([string]$_).Length } -Descending)) {
+                try { [IO.Directory]::Delete((Join-Path $Root ([string]$d)), $false) } catch { }
+            }
+            # 3) restore old files + old manifest from the backup
+            foreach ($relO in $backupFiles) {
+                $dstO = Join-Path $Root $relO
+                $pd = Split-Path -Parent $dstO
+                if ($pd -and -not (Test-Path -LiteralPath $pd)) { New-Item -ItemType Directory -Path $pd -Force | Out-Null }
+                Copy-Item -LiteralPath (Join-Path (Join-Path $backupDir 'files') $relO) -Destination $dstO -Force -ErrorAction Stop
+            }
+            Copy-Item -LiteralPath (Join-Path $backupDir 'install-manifest.json') -Destination $ManifestPath -Force -ErrorAction Stop
+            # 4) restore the PATH entries the old install had added (idempotent; no duplicates)
+            foreach ($pe in @($oldManifestObj.path_entries)) {
+                if ($null -eq $pe) { continue }
+                if ($pe.scope -eq 'user' -and -not [string]::IsNullOrEmpty([string]$pe.value)) { Add-PathEntry ([string]$pe.value) | Out-Null }
+            }
+            $rbOk = $true
+        } catch {
+            Write-Host "rollback error: $($_.Exception.Message)"
+        }
+        if ($rbOk) {
+            Remove-Item -LiteralPath $backupDir -Recurse -Force -ErrorAction SilentlyContinue
+            Fail "upgrade failed: $installErr; previous install restored (v$($oldManifestObj.version))."
+        } else {
+            Fail "upgrade failed: $installErr; AUTOMATIC RESTORE FAILED. Previous files kept at: $backupDir -- restore manually (copy files\* back to $Root and install-manifest.json)."
+        }
+    } else {
+        Fail "install failed: $installErr"
     }
 }
 
-$pathEntries = @()
-if ($ModifyPath) {
-    $existed = Add-PathEntry $BinDir
-    $pathEntries = @([ordered]@{ scope = 'user'; value = $BinDir; previous_existed = $existed })
-}
-
-$manifest = [ordered]@{
-    schema = 1
-    product = 'man-lang'
-    version = $version
-    install_root = $Root
-    created_root = $rootCreated
-    files = $files.ToArray()
-    dirs = $dirs.ToArray()
-    path_entries = @($pathEntries)
-    env = @()
-    registry = @()
-    shortcuts = @()
-    associations = @()
-    cache_roots = @()
-    uninstaller = ''
-}
-$json = $manifest | ConvertTo-Json -Depth 8
-[IO.File]::WriteAllText($ManifestPath, $json, (New-Object System.Text.UTF8Encoding($false)))
+if ($upgrade -and $backupDir) { Remove-Item -LiteralPath $backupDir -Recurse -Force -ErrorAction SilentlyContinue }
 
 Write-Host "installed:"
 Write-Host "  $BinDir\lanc.exe"

@@ -40,6 +40,18 @@
 - **验证（第 470 轮）**：新安装器 × `install-upgrade-smoke.ps1` → **ALL PASS**（含 4g、部分安装卸载）；既有 `install-smoke.ps1`、`install-snapshot.ps1` → **ALL PASS**（回归）；**旧安装器（HEAD）× 新 smoke → FAILED**（4g：`ConvertFrom-Json` 裸错误，无明确 corrupt/refusing 消息；升级虽中止但无清晰诊断）。
 - **仍未覆盖（F-02 余项）**：断电/中断、磁盘不足、权限/只读目录（升级中复制失败的事务性回滚）、卸载器损坏（Inno）、离线、Linux deb/rpm/tar 升级/回滚、clean VM。
 
+## 3c. 追加（第 471 轮）：升级事务化（备份→失败回滚）——针对复制期故障/权限/只读/冲突
+
+- **缺口（旧代码实测）**：`install.ps1 -Force` 先按旧清单卸载、再复制新包；若复制阶段失败（权限/只读/磁盘不足/路径冲突），旧安装已被删，用户既无旧版也无完整新版（旧安装器 × 4h 实测：升级失败后 manifest 消失、README/lanc 变 B、A-only 丢失、B-only 残留 → **A 被毁/混合状态**，属 P0 类「无法启动/无法回滚」）。
+- **修**（`install.ps1`；仅升级路径）：
+  1. **先备份**：旧 `install-manifest.json` + 旧清单内仍存在的全部文件 → `%TEMP%\man-upgrade-backup-<guid>`（备份失败 → 中止且**未改任何东西**）；旧 manifest 先校验（损坏则拒绝，见 §3b）。
+  2. 再卸载旧安装、复制新载荷、写新 manifest（原流程）。
+  3. **任何一步异常 → 回滚**：删除本次已复制的新文件/新建目录 → 从备份恢复旧文件与旧 manifest → 补回旧 PATH 条目（幂等）→ 删除备份 → `Fail "upgrade failed: …; previous install restored (v<old>)"`（exit 1）。若回滚本身失败 → `Fail "… AUTOMATIC RESTORE FAILED … Previous files kept at: <backupDir>"`（**保留备份目录**供手工恢复）。
+  4. 成功 → 删除备份目录；正常升级/回滚语义不变。
+- **smoke 新增 4h**（真实故障注入，无测试钩子）：在 `{prefix}\z-conflict.txt` 放一个**目录**（B 包新增根文件同名冲突），`-Force` 升级 B → 中途复制失败 → 断言 exit≠0 + 输出含 `previous install restored` + **A 原样**（版本 9.9.8/README/lanc/嵌套载荷/A-only/无 B-only/manifest hash/PATH 恰一次）→ 清理冲突目录。B 夹具新增 `z-conflict.txt`（升级后存在、回滚后清除）。
+- **验证（第 471 轮）**：新安装器 × `install-upgrade-smoke.ps1` → **ALL PASS**（含 4h；1/2/3/4a–4g/5/6 全回归）；既有 `install-smoke.ps1`、`install-snapshot.ps1` → **ALL PASS**；**旧安装器（HEAD）× 新 smoke → FAILED**（4h：无 `previous install restored`，A 被毁：version 空、README/lanc/嵌套载荷变 B、A-only 丢失、B-only 残留）；无 `man-upgrade-backup-*` 残留。
+- **仍未覆盖（F-02 余项，如实）**：**硬断电/强杀**（无 journal/事务日志，进程被杀可能停在半途；备份目录可能残留；未验）；**磁盘不足**（备份先失败 → 中止安全；但备份占旧安装同等空间；复制期满 → 回滚需先删新文件再恢复，若仍不足则走「AUTOMATIC RESTORE FAILED + 保留备份」路径，未实测）；Inno 卸载器损坏；离线；Linux deb/rpm/tar 升级回滚；clean VM。
+
 ## 4. 验证（2026-12-22 本机；`powershell` 5.1）
 
 | 运行 | 结果 |

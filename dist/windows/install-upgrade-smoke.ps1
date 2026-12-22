@@ -145,7 +145,7 @@ try {
     $stageA = Join-Path $T 'stageA'
     $stageB = Join-Path $T 'stageB'
     New-Stage $stageA '9.9.8' 'MZ A exe' 'A readme' @{ 'A-only.txt' = 'onlyA'; 'sub\data\nested.txt' = 'nested-A' }
-    New-Stage $stageB '9.9.9' 'MZ B exe' 'B readme' @{ 'B-only.txt' = 'onlyB'; 'sub\data\nested.txt' = 'nested-B' }
+    New-Stage $stageB '9.9.9' 'MZ B exe' 'B readme' @{ 'B-only.txt' = 'onlyB'; 'z-conflict.txt' = 'z'; 'sub\data\nested.txt' = 'nested-B' }
 
     if (Test-Path $testKey) { Remove-Item -Path $testKey -Recurse -Force }
     New-Item -Path $testKey -Force | Out-Null
@@ -188,6 +188,7 @@ try {
     if ((Get-Value 'lib\man\llvm\bin\fake-llvm.txt') -eq 'llvm-9.9.9') { Ok 'nested payload=B' } else { Bad 'nested payload not replaced' }
     if (-not (Test-Path -LiteralPath (Join-Path $prefix 'A-only.txt'))) { Ok 'A-only file removed on upgrade' } else { Bad 'A-only file left' }
     if ((Get-Value 'B-only.txt') -eq 'onlyB') { Ok 'B-only file installed' } else { Bad 'B-only missing' }
+    if ((Get-Value 'z-conflict.txt') -eq 'z') { Ok 'z-conflict.txt installed (B)' } else { Bad 'z-conflict.txt missing (B)' }
     $probs = @(Get-InstalledManifestProblems)
     if ($probs.Count -eq 0) { Ok 'installed manifest files all hash-match' } else { Bad "manifest problems: $($probs -join ', ')" }
     if (Test-PathOnce) { Ok 'PATH still once after upgrade' } else { Bad "PATH: $(Get-TestPath)" }
@@ -201,6 +202,7 @@ try {
     if ((Get-Value 'README.md') -eq 'A readme') { Ok 'README=A again' } else { Bad 'README not rolled back' }
     if (-not (Test-Path -LiteralPath (Join-Path $prefix 'B-only.txt'))) { Ok 'B-only file removed on rollback' } else { Bad 'B-only file left' }
     if ((Get-Value 'A-only.txt') -eq 'onlyA') { Ok 'A-only file back' } else { Bad 'A-only missing after rollback' }
+    if (-not (Test-Path -LiteralPath (Join-Path $prefix 'z-conflict.txt'))) { Ok 'z-conflict.txt removed on rollback (A)' } else { Bad 'z-conflict.txt left on rollback' }
     if ((Get-Value 'lib\man\llvm\bin\fake-llvm.txt') -eq 'llvm-9.9.8') { Ok 'nested payload back to A' } else { Bad 'nested payload not rolled back' }
     $probs = @(Get-InstalledManifestProblems)
     if ($probs.Count -eq 0) { Ok 'installed manifest files all hash-match' } else { Bad "manifest problems: $($probs -join ', ')" }
@@ -257,6 +259,14 @@ try {
     $r = Run-Stage $stageB @()
     if ($r.code -ne 0 -and $r.out -match 'already exists') { Ok 'no -Force on existing install refused' } else { Bad "no-Force accepted: exit=$($r.code) $($r.out)" }
     Assert-A-Intact 'after no-Force refusal'
+
+    Write-Host '== 4h. fault injection: mid-copy failure -> old install restored (transactional upgrade) =='
+    New-Item -ItemType Directory -Path (Join-Path $prefix 'z-conflict.txt') -Force | Out-Null
+    $r = Run-Stage $stageB @('-Force', '-ModifyPath')
+    if ($r.code -ne 0 -and $r.out -match 'previous install restored') { Ok 'mid-copy failure: upgrade exit!=0 and reported rollback' } else { Bad "mid-copy failure: exit=$($r.code) $($r.out)" }
+    Assert-A-Intact 'after failed upgrade (restored)'
+    Remove-Item -LiteralPath (Join-Path $prefix 'z-conflict.txt') -Recurse -Force -ErrorAction SilentlyContinue
+    if (-not (Test-Path -LiteralPath (Join-Path $prefix 'z-conflict.txt'))) { Ok 'injected conflict dir cleaned' } else { Bad 'conflict dir left' }
 
     Write-Host '== 4g. fault injection: corrupt install-manifest.json must fail closed =='
     $imPath = Join-Path $prefix 'install-manifest.json'
