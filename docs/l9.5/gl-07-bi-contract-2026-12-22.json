@@ -1,7 +1,7 @@
 {
     "kind":  "man-contract-bi/1",
-    "generated_at":  "2026-12-22T13:48:02.9899542+08:00",
-    "git_head":  "8951e5c3",
+    "generated_at":  "2026-12-22T13:54:24.7237369+08:00",
+    "git_head":  "e45db80a",
     "root":  "C:\\Users\\20823\\Desktop\\Man语言开发",
     "scope":  "read-only BI diff: 03 §5 BI-01..32 \u003c-\u003e 18 §7/§1 \u003c-\u003e source builtin tables; not a single-source generator; BI is a concept index, source function list is larger",
     "doc03":  {
@@ -447,7 +447,7 @@
                   "file":  "设计文档/18-附录：诊断码、属性、关键字、CLI总表.md",
                   "section7_count_claim":  32,
                   "section7_max_id":  32,
-                  "section1_claim":  25,
+                  "section1_claim":  32,
                   "referenced_ids":  [
                                          1,
                                          2,
@@ -556,6 +556,12 @@
                                 "u32",
                                 "u64",
                                 "u8",
+                                "user_ptr_addr",
+                                "user_ptr_from",
+                                "user_read_bytes_checked",
+                                "user_slice_addr",
+                                "user_slice_from",
+                                "user_write_bytes_checked",
                                 "UserPtr",
                                 "UserSlice",
                                 "usize",
@@ -825,12 +831,7 @@
                },
     "diff":  {
                  "only_in_03":  [
-                                    "user_ptr_addr",
-                                    "user_ptr_from",
-                                    "user_read_bytes_checked",
-                                    "user_slice_addr",
-                                    "user_slice_from",
-                                    "user_write_bytes_checked"
+
                                 ],
                  "only_in_18":  [
 
@@ -849,16 +850,6 @@
                       "detail":  "03 BI rows without 5 cells (编号|名称|类别|规则|状态): BI-30(4 cells)"
                   },
                   {
-                      "id":  "bi18_sec1_vs_sec7",
-                      "severity":  "fail",
-                      "detail":  "18 §1 says 内建名索引（25） but §7 says 32 条（BI-01..BI-32）"
-                  },
-                  {
-                      "id":  "names_only_in_03",
-                      "severity":  "warn",
-                      "detail":  "names in 03 BI table but not in 18 §7: user_ptr_addr, user_ptr_from, user_read_bytes_checked, user_slice_addr, user_slice_from, user_write_bytes_checked"
-                  },
-                  {
                       "id":  "names_not_found_in_source",
                       "severity":  "info",
                       "detail":  "03 BI names not found by the parsed source sets (planned / not implemented / or extraction gap): Arc, Cell, CStr, c-str, fmt::write, log, MaybeUninit, Rc, RefCell"
@@ -869,8 +860,8 @@
                       "detail":  "builtin function names in resolve.rs/parser not listed in 03 BI table (BI is a 32-item concept index, not a full function list): alloc, atomic_cmpxchg_u32, atomic_cmpxchg_u64, atomic_fetch_add_u32, atomic_fetch_add_u64, atomic_load_u32, atomic_load_u64, atomic_store_u32, atomic_store_u64, atomic_xchg_u32, atomic_xchg_u64, cap_derive, cap_revoke, cap_valid, drop, fence, free, kprint, mmio_new, mmio_read, mmio_write, str_contains, str_ends_with, str_eq, str_find, str_rfind, str_starts_with, str_trim, string_capacity, string_clear, string_eq, string_eq_str, string_free, string_from, string_insert, string_len, string_new, string_pop, string_push_char, string_push_str, string_remove, string_reserve, string_shrink_to_fit, string_truncate, string_try_reserve, user_copy_in, user_copy_in_checked, user_copy_out, user_copy_out_checked, user_ptr_in_range, user_read_checked, user_slice_in_range, user_write_checked, vec_capacity, vec_clear, vec_contains, vec_drain, vec_free, vec_get, vec_insert, vec_len, vec_new, vec_pop, vec_position, vec_push, vec_remove, vec_reserve, vec_retain, vec_reverse, vec_set, vec_shrink_to_fit, vec_sort, vec_swap_remove, vec_truncate, vec_try_reserve, vec_with_capacity, volatile_new, volatile_read, volatile_write"
                   }
               ],
-    "ok":  false,
-    "fail_count":  1,
-    "warn_count":  1,
+    "ok":  true,
+    "fail_count":  0,
+    "warn_count":  0,
     "info_count":  3
 }
