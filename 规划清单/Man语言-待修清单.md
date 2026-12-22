@@ -19,7 +19,6 @@
 ## 当前待修（修复 AI；按用户/Lead 派单）
 
 > **2026-12-22 新增（verify-release 首期+二期发现；用户已放行开工：F-01 优先、F-02/F-03 随后、F-04 需环境；F-05..F-07 发布线新增；B4-R2 已提交、锁空闲可开工；若 B4-R3 开 gate 则只读；只修不推新特性）**
-- [ ] **F-01 发布元数据 D92 修复**：`dist/sbom.ps1`、`dist/linux/make-rpm.py`、`dist/stage/LICENSE` 与旧 zip 内 LICENSE/SBOM 仍写 MIT；应统一 **LicenseRef-MITNC-1.0 / MITNC-1.0**（仓库 `LICENSE` 已是 MITNC），重生成并校验 SBOM/包元数据；不碰语言核心；门中只读。
 - [ ] **F-02 发布/安装 smoke 缺口**：升级/降级/回滚/离线/Inno 升级/P0 故障注入 smoke（首期标 MISSING `REL-04`/`REL-07`）；以脚本/清单+可复现证据补齐；破坏性用例只在隔离环境；先写计划/夹具。
 - [ ] **F-03 候选发布资产集重建**：`dist/out` full/portable 与 `SHA256SUMS` 不一致、Inno 未列、zip manifest commit 旧；候选 commit 上重建并逐项校验（`scripts/install-verify-artifacts.ps1` 可复用）。
 - [ ] **F-04 干净环境实跑回填**：干净 Windows VM / Fedora-RHEL / 干净 Linux VM / 离线 / 升级-降级-回滚；按 `docs/l9.5/verify-clean-vm-playbook-2026-12-22.md` 执行后回填 `docs/l7/acceptance-18.8.md`；需环境 E-01..E-12；未跑不写通过。

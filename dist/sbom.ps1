@@ -4,7 +4,7 @@
 # Output: sbom.spdx.json (UTF-8, no BOM)
 #
 # Honest boundaries:
-#   - LICENSE is MIT (user decision 2026-12-12); SPDX uses MIT.
+#   - LICENSE is MITNC-1.0 (D92, 2026-12-21; MIT + NO CLAUDE); SPDX uses LicenseRef-MITNC-1.0.
 #   - This is an SBOM, NOT a signature. 1.0 is unsigned by decision (D48).
 #
 # ASCII-only on purpose (Windows PowerShell 5.1 reads BOM-less .ps1 as ANSI).
@@ -34,7 +34,7 @@ foreach ($f in $m.files) {
         fileName           = $f.path
         SPDXID             = $id
         checksums          = @(@{ algorithm = 'SHA256'; checksumValue = $f.sha256 })
-        licenseConcluded   = 'MIT'
+        licenseConcluded   = 'LicenseRef-MITNC-1.0'
         copyrightText      = 'Copyright (c) 2026 Man Language contributors'
         comment            = 'sha256 from package manifest'
     }
@@ -63,8 +63,8 @@ $doc = [ordered]@{
             versionInfo      = [string]$m.version
             downloadLocation = 'NOASSERTION'
             filesAnalyzed    = $true
-            licenseConcluded = 'MIT'
-            licenseDeclared  = 'MIT'
+            licenseConcluded = 'LicenseRef-MITNC-1.0'
+            licenseDeclared  = 'LicenseRef-MITNC-1.0'
             copyrightText    = 'Copyright (c) 2026 Man Language contributors'
             comment          = "host=$($m.host) commit=$($m.commit) llvm=$($m.llvm)"
         }

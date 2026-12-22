@@ -54,7 +54,7 @@ try {
     Set-Content -LiteralPath (Join-Path $stage 'README.md') -Value 'readme' -Encoding ASCII
     Set-Content -LiteralPath (Join-Path $stage 'mans.toml') -Value 'name = "x"' -Encoding ASCII
     Set-Content -LiteralPath (Join-Path $stage 'manifest.json') -Value '{"version":"9.9.9"}' -Encoding ASCII
-    Set-Content -LiteralPath (Join-Path $stage 'LICENSE') -Value 'MIT' -Encoding ASCII
+    Set-Content -LiteralPath (Join-Path $stage 'LICENSE') -Value 'MITNC-1.0 fixture' -Encoding ASCII
     Set-Content -LiteralPath (Join-Path $stage 'sbom.spdx.json') -Value '{}' -Encoding ASCII
     Set-Content -LiteralPath (Join-Path $stage 'targets\x86_64\y.txt') -Value 'target' -Encoding ASCII
     Copy-Item -LiteralPath $InstallSrc -Destination (Join-Path $stage 'install.ps1')

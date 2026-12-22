@@ -64,7 +64,7 @@ def make_spec(tree, version, release, arch, launcher_path, date_str):
         "Version: %s" % version,
         "Release: %s" % release,
         "Summary: Man language toolchain (full: lanc + private LLVM/LLD)",
-        "License: MIT",
+        "License: LicenseRef-MITNC-1.0",
         "URL: https://github.com/H-ATK/Man-code",
         "BuildArch: %s" % arch,
         "AutoReqProv: no",
