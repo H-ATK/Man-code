@@ -1,0 +1,677 @@
+{
+  "total_count": 4,
+  "jobs": [
+    {
+      "id": 157616817091,
+      "run_id": 51049235501,
+      "workflow_name": "ci",
+      "head_branch": "main",
+      "run_url": "https://api.github.com/repos/H-ATK/Man-code/actions/runs/51049235501",
+      "run_attempt": 1,
+      "node_id": "CR_kwDOWN2tWM8AAAAksrHDww",
+      "head_sha": "a7ae78bfdf25311e4d97a5729742e16439803a30d2111dbeb6fcd51c42154917",
+      "url": "https://api.github.com/repos/H-ATK/Man-code/actions/jobs/157616817091",
+      "html_url": "https://github.com/H-ATK/Man-code/actions/runs/51049235501/job/157616817091",
+      "status": "completed",
+      "conclusion": "success",
+      "created_at": "2026-12-22T11:45:51Z",
+      "started_at": "2026-12-22T11:45:56Z",
+      "completed_at": "2026-12-22T11:46:40Z",
+      "name": "test (ubuntu-24.04-arm)",
+      "steps": [
+        {
+          "name": "Set up job",
+          "status": "completed",
+          "conclusion": "success",
+          "number": 1,
+          "started_at": "2026-12-22T11:45:57Z",
+          "completed_at": "2026-12-22T11:45:58Z"
+        },
+        {
+          "name": "Run actions/checkout@v6.0.3",
+          "status": "completed",
+          "conclusion": "success",
+          "number": 2,
+          "started_at": "2026-12-22T11:45:58Z",
+          "completed_at": "2026-12-22T11:45:59Z"
+        },
+        {
+          "name": "Rust toolchain",
+          "status": "completed",
+          "conclusion": "success",
+          "number": 3,
+          "started_at": "2026-12-22T11:45:59Z",
+          "completed_at": "2026-12-22T11:46:05Z"
+        },
+        {
+          "name": "Verify pinned Rust 1.100.1",
+          "status": "completed",
+          "conclusion": "success",
+          "number": 4,
+          "started_at": "2026-12-22T11:46:05Z",
+          "completed_at": "2026-12-22T11:46:11Z"
+        },
+        {
+          "name": "LLVM / LLD (Linux)",
+          "status": "completed",
+          "conclusion": "success",
+          "number": 5,
+          "started_at": "2026-12-22T11:46:11Z",
+          "completed_at": "2026-12-22T11:46:29Z"
+        },
+        {
+          "name": "LLVM 23.1.7 + QEMU (Windows test oracle)",
+          "status": "completed",
+          "conclusion": "skipped",
+          "number": 6,
+          "started_at": "2026-12-22T11:46:29Z",
+          "completed_at": "2026-12-22T11:46:29Z"
+        },
+        {
+          "name": "Format",
+          "status": "completed",
+          "conclusion": "success",
+          "number": 7,
+          "started_at": "2026-12-22T11:46:29Z",
+          "completed_at": "2026-12-22T11:46:30Z"
+        },
+        {
+          "name": "Toolchain diagnostics (Windows)",
+          "status": "completed",
+          "conclusion": "skipped",
+          "number": 8,
+          "started_at": "2026-12-22T11:46:30Z",
+          "completed_at": "2026-12-22T11:46:30Z"
+        },
+        {
+          "name": "Clippy",
+          "status": "completed",
+          "conclusion": "skipped",
+          "number": 9,
+          "started_at": "2026-12-22T11:46:30Z",
+          "completed_at": "2026-12-22T11:46:30Z"
+        },
+        {
+          "name": "Tests",
+          "status": "completed",
+          "conclusion": "skipped",
+          "number": 10,
+          "started_at": "2026-12-22T11:46:30Z",
+          "completed_at": "2026-12-22T11:46:30Z"
+        },
+        {
+          "name": "Conformance report (GAP-25 evidence)",
+          "status": "completed",
+          "conclusion": "skipped",
+          "number": 11,
+          "started_at": "2026-12-22T11:46:30Z",
+          "completed_at": "2026-12-22T11:46:30Z"
+        },
+        {
+          "name": "Upload conformance report artifact",
+          "status": "completed",
+          "conclusion": "skipped",
+          "number": 12,
+          "started_at": "2026-12-22T11:46:30Z",
+          "completed_at": "2026-12-22T11:46:30Z"
+        },
+        {
+          "name": "Docs contracts + manual examples (GL-05/07)",
+          "status": "completed",
+          "conclusion": "skipped",
+          "number": 13,
+          "started_at": "2026-12-22T11:46:30Z",
+          "completed_at": "2026-12-22T11:46:30Z"
+        },
+        {
+          "name": "Build lanc",
+          "status": "completed",
+          "conclusion": "success",
+          "number": 14,
+          "started_at": "2026-12-22T11:46:30Z",
+          "completed_at": "2026-12-22T11:46:36Z"
+        },
+        {
+          "name": "Portable package (Windows)",
+          "status": "completed",
+          "conclusion": "skipped",
+          "number": 15,
+          "started_at": "2026-12-22T11:46:36Z",
+          "completed_at": "2026-12-22T11:46:36Z"
+        },
+        {
+          "name": "Smoke (Windows)",
+          "status": "completed",
+          "conclusion": "skipped",
+          "number": 16,
+          "started_at": "2026-12-22T11:46:36Z",
+          "completed_at": "2026-12-22T11:46:36Z"
+        },
+        {
+          "name": "Smoke (Linux)",
+          "status": "completed",
+          "conclusion": "success",
+          "number": 17,
+          "started_at": "2026-12-22T11:46:36Z",
+          "completed_at": "2026-12-22T11:46:38Z"
+        },
+        {
+          "name": "Post Run actions/checkout@v6.0.3",
+          "status": "completed",
+          "conclusion": "success",
+          "number": 34,
+          "started_at": "2026-12-22T11:46:38Z",
+          "completed_at": "2026-12-22T11:46:38Z"
+        },
+        {
+          "name": "Complete job",
+          "status": "completed",
+          "conclusion": "success",
+          "number": 35,
+          "started_at": "2026-12-22T11:46:38Z",
+          "completed_at": "2026-12-22T11:46:38Z"
+        }
+      ],
+      "check_run_url": "https://api.github.com/repos/H-ATK/Man-code/check-runs/157616817091",
+      "labels": [
+        "ubuntu-24.04-arm"
+      ],
+      "runner_id": 1000003824,
+      "runner_name": "GitHub Actions 1000003824",
+      "runner_group_id": 0,
+      "runner_group_name": "GitHub Actions"
+    },
+    {
+      "id": 157616817488,
+      "run_id": 51049235501,
+      "workflow_name": "ci",
+      "head_branch": "main",
+      "run_url": "https://api.github.com/repos/H-ATK/Man-code/actions/runs/51049235501",
+      "run_attempt": 1,
+      "node_id": "CR_kwDOWN2tWM8AAAAksrHFUA",
+      "head_sha": "a7ae78bfdf25311e4d97a5729742e16439803a30d2111dbeb6fcd51c42154917",
+      "url": "https://api.github.com/repos/H-ATK/Man-code/actions/jobs/157616817488",
+      "html_url": "https://github.com/H-ATK/Man-code/actions/runs/51049235501/job/157616817488",
+      "status": "completed",
+      "conclusion": "success",
+      "created_at": "2026-12-22T11:45:51Z",
+      "started_at": "2026-12-22T11:46:17Z",
+      "completed_at": "2026-12-22T11:57:45Z",
+      "name": "test (windows-latest)",
+      "steps": [
+        {
+          "name": "Set up job",
+          "status": "completed",
+          "conclusion": "success",
+          "number": 1,
+          "started_at": "2026-12-22T11:46:18Z",
+          "completed_at": "2026-12-22T11:46:19Z"
+        },
+        {
+          "name": "Run actions/checkout@v6.0.3",
+          "status": "completed",
+          "conclusion": "success",
+          "number": 2,
+          "started_at": "2026-12-22T11:46:19Z",
+          "completed_at": "2026-12-22T11:46:25Z"
+        },
+        {
+          "name": "Rust toolchain",
+          "status": "completed",
+          "conclusion": "success",
+          "number": 3,
+          "started_at": "2026-12-22T11:46:25Z",
+          "completed_at": "2026-12-22T11:46:40Z"
+        },
+        {
+          "name": "Verify pinned Rust 1.100.1",
+          "status": "completed",
+          "conclusion": "success",
+          "number": 4,
+          "started_at": "2026-12-22T11:46:40Z",
+          "completed_at": "2026-12-22T11:46:41Z"
+        },
+        {
+          "name": "LLVM / LLD (Linux)",
+          "status": "completed",
+          "conclusion": "skipped",
+          "number": 5,
+          "started_at": "2026-12-22T11:46:41Z",
+          "completed_at": "2026-12-22T11:46:41Z"
+        },
+        {
+          "name": "LLVM 23.1.7 + QEMU (Windows test oracle)",
+          "status": "completed",
+          "conclusion": "success",
+          "number": 6,
+          "started_at": "2026-12-22T11:46:41Z",
+          "completed_at": "2026-12-22T11:48:42Z"
+        },
+        {
+          "name": "Format",
+          "status": "completed",
+          "conclusion": "success",
+          "number": 7,
+          "started_at": "2026-12-22T11:48:42Z",
+          "completed_at": "2026-12-22T11:48:46Z"
+        },
+        {
+          "name": "Toolchain diagnostics (Windows)",
+          "status": "completed",
+          "conclusion": "success",
+          "number": 8,
+          "started_at": "2026-12-22T11:48:46Z",
+          "completed_at": "2026-12-22T11:49:00Z"
+        },
+        {
+          "name": "Clippy",
+          "status": "completed",
+          "conclusion": "success",
+          "number": 9,
+          "started_at": "2026-12-22T11:49:00Z",
+          "completed_at": "2026-12-22T11:49:12Z"
+        },
+        {
+          "name": "Tests",
+          "status": "completed",
+          "conclusion": "success",
+          "number": 10,
+          "started_at": "2026-12-22T11:49:12Z",
+          "completed_at": "2026-12-22T11:56:00Z"
+        },
+        {
+          "name": "Conformance report (GAP-25 evidence)",
+          "status": "completed",
+          "conclusion": "success",
+          "number": 11,
+          "started_at": "2026-12-22T11:56:00Z",
+          "completed_at": "2026-12-22T11:56:55Z"
+        },
+        {
+          "name": "Upload conformance report artifact",
+          "status": "completed",
+          "conclusion": "success",
+          "number": 12,
+          "started_at": "2026-12-22T11:56:55Z",
+          "completed_at": "2026-12-22T11:56:57Z"
+        },
+        {
+          "name": "Docs contracts + manual examples (GL-05/07)",
+          "status": "completed",
+          "conclusion": "success",
+          "number": 13,
+          "started_at": "2026-12-22T11:56:57Z",
+          "completed_at": "2026-12-22T11:57:03Z"
+        },
+        {
+          "name": "Build lanc",
+          "status": "completed",
+          "conclusion": "success",
+          "number": 14,
+          "started_at": "2026-12-22T11:57:03Z",
+          "completed_at": "2026-12-22T11:57:04Z"
+        },
+        {
+          "name": "Portable package (Windows)",
+          "status": "completed",
+          "conclusion": "success",
+          "number": 15,
+          "started_at": "2026-12-22T11:57:04Z",
+          "completed_at": "2026-12-22T11:57:39Z"
+        },
+        {
+          "name": "Smoke (Windows)",
+          "status": "completed",
+          "conclusion": "success",
+          "number": 16,
+          "started_at": "2026-12-22T11:57:39Z",
+          "completed_at": "2026-12-22T11:57:40Z"
+        },
+        {
+          "name": "Smoke (Linux)",
+          "status": "completed",
+          "conclusion": "skipped",
+          "number": 17,
+          "started_at": "2026-12-22T11:57:40Z",
+          "completed_at": "2026-12-22T11:57:40Z"
+        },
+        {
+          "name": "Post Run actions/checkout@v6.0.3",
+          "status": "completed",
+          "conclusion": "success",
+          "number": 34,
+          "started_at": "2026-12-22T11:57:40Z",
+          "completed_at": "2026-12-22T11:57:42Z"
+        },
+        {
+          "name": "Complete job",
+          "status": "completed",
+          "conclusion": "success",
+          "number": 35,
+          "started_at": "2026-12-22T11:57:42Z",
+          "completed_at": "2026-12-22T11:57:42Z"
+        }
+      ],
+      "check_run_url": "https://api.github.com/repos/H-ATK/Man-code/check-runs/157616817488",
+      "labels": [
+        "windows-latest"
+      ],
+      "runner_id": 1000003826,
+      "runner_name": "GitHub Actions 1000003826",
+      "runner_group_id": 0,
+      "runner_group_name": "GitHub Actions"
+    },
+    {
+      "id": 157616817507,
+      "run_id": 51049235501,
+      "workflow_name": "ci",
+      "head_branch": "main",
+      "run_url": "https://api.github.com/repos/H-ATK/Man-code/actions/runs/51049235501",
+      "run_attempt": 1,
+      "node_id": "CR_kwDOWN2tWM8AAAAksrHFYw",
+      "head_sha": "a7ae78bfdf25311e4d97a5729742e16439803a30d2111dbeb6fcd51c42154917",
+      "url": "https://api.github.com/repos/H-ATK/Man-code/actions/jobs/157616817507",
+      "html_url": "https://github.com/H-ATK/Man-code/actions/runs/51049235501/job/157616817507",
+      "status": "completed",
+      "conclusion": "success",
+      "created_at": "2026-12-22T11:45:51Z",
+      "started_at": "2026-12-22T11:46:19Z",
+      "completed_at": "2026-12-22T11:46:58Z",
+      "name": "test (ubuntu-latest)",
+      "steps": [
+        {
+          "name": "Set up job",
+          "status": "completed",
+          "conclusion": "success",
+          "number": 1,
+          "started_at": "2026-12-22T11:46:20Z",
+          "completed_at": "2026-12-22T11:46:21Z"
+        },
+        {
+          "name": "Run actions/checkout@v6.0.3",
+          "status": "completed",
+          "conclusion": "success",
+          "number": 2,
+          "started_at": "2026-12-22T11:46:21Z",
+          "completed_at": "2026-12-22T11:46:23Z"
+        },
+        {
+          "name": "Rust toolchain",
+          "status": "completed",
+          "conclusion": "success",
+          "number": 3,
+          "started_at": "2026-12-22T11:46:23Z",
+          "completed_at": "2026-12-22T11:46:32Z"
+        },
+        {
+          "name": "Verify pinned Rust 1.100.1",
+          "status": "completed",
+          "conclusion": "success",
+          "number": 4,
+          "started_at": "2026-12-22T11:46:32Z",
+          "completed_at": "2026-12-22T11:46:36Z"
+        },
+        {
+          "name": "LLVM / LLD (Linux)",
+          "status": "completed",
+          "conclusion": "success",
+          "number": 5,
+          "started_at": "2026-12-22T11:46:36Z",
+          "completed_at": "2026-12-22T11:46:45Z"
+        },
+        {
+          "name": "LLVM 23.1.7 + QEMU (Windows test oracle)",
+          "status": "completed",
+          "conclusion": "skipped",
+          "number": 6,
+          "started_at": "2026-12-22T11:46:45Z",
+          "completed_at": "2026-12-22T11:46:45Z"
+        },
+        {
+          "name": "Format",
+          "status": "completed",
+          "conclusion": "success",
+          "number": 7,
+          "started_at": "2026-12-22T11:46:45Z",
+          "completed_at": "2026-12-22T11:46:46Z"
+        },
+        {
+          "name": "Toolchain diagnostics (Windows)",
+          "status": "completed",
+          "conclusion": "skipped",
+          "number": 8,
+          "started_at": "2026-12-22T11:46:46Z",
+          "completed_at": "2026-12-22T11:46:46Z"
+        },
+        {
+          "name": "Clippy",
+          "status": "completed",
+          "conclusion": "skipped",
+          "number": 9,
+          "started_at": "2026-12-22T11:46:46Z",
+          "completed_at": "2026-12-22T11:46:46Z"
+        },
+        {
+          "name": "Tests",
+          "status": "completed",
+          "conclusion": "skipped",
+          "number": 10,
+          "started_at": "2026-12-22T11:46:46Z",
+          "completed_at": "2026-12-22T11:46:46Z"
+        },
+        {
+          "name": "Conformance report (GAP-25 evidence)",
+          "status": "completed",
+          "conclusion": "skipped",
+          "number": 11,
+          "started_at": "2026-12-22T11:46:46Z",
+          "completed_at": "2026-12-22T11:46:46Z"
+        },
+        {
+          "name": "Upload conformance report artifact",
+          "status": "completed",
+          "conclusion": "skipped",
+          "number": 12,
+          "started_at": "2026-12-22T11:46:46Z",
+          "completed_at": "2026-12-22T11:46:46Z"
+        },
+        {
+          "name": "Docs contracts + manual examples (GL-05/07)",
+          "status": "completed",
+          "conclusion": "skipped",
+          "number": 13,
+          "started_at": "2026-12-22T11:46:46Z",
+          "completed_at": "2026-12-22T11:46:46Z"
+        },
+        {
+          "name": "Build lanc",
+          "status": "completed",
+          "conclusion": "success",
+          "number": 14,
+          "started_at": "2026-12-22T11:46:46Z",
+          "completed_at": "2026-12-22T11:46:53Z"
+        },
+        {
+          "name": "Portable package (Windows)",
+          "status": "completed",
+          "conclusion": "skipped",
+          "number": 15,
+          "started_at": "2026-12-22T11:46:53Z",
+          "completed_at": "2026-12-22T11:46:53Z"
+        },
+        {
+          "name": "Smoke (Windows)",
+          "status": "completed",
+          "conclusion": "skipped",
+          "number": 16,
+          "started_at": "2026-12-22T11:46:53Z",
+          "completed_at": "2026-12-22T11:46:53Z"
+        },
+        {
+          "name": "Smoke (Linux)",
+          "status": "completed",
+          "conclusion": "success",
+          "number": 17,
+          "started_at": "2026-12-22T11:46:53Z",
+          "completed_at": "2026-12-22T11:46:57Z"
+        },
+        {
+          "name": "Post Run actions/checkout@v6.0.3",
+          "status": "completed",
+          "conclusion": "success",
+          "number": 34,
+          "started_at": "2026-12-22T11:46:57Z",
+          "completed_at": "2026-12-22T11:46:57Z"
+        },
+        {
+          "name": "Complete job",
+          "status": "completed",
+          "conclusion": "success",
+          "number": 35,
+          "started_at": "2026-12-22T11:46:57Z",
+          "completed_at": "2026-12-22T11:46:57Z"
+        }
+      ],
+      "check_run_url": "https://api.github.com/repos/H-ATK/Man-code/check-runs/157616817507",
+      "labels": [
+        "ubuntu-latest"
+      ],
+      "runner_id": 1000003825,
+      "runner_name": "GitHub Actions 1000003825",
+      "runner_group_id": 0,
+      "runner_group_name": "GitHub Actions"
+    },
+    {
+      "id": 157616817529,
+      "run_id": 51049235501,
+      "workflow_name": "ci",
+      "head_branch": "main",
+      "run_url": "https://api.github.com/repos/H-ATK/Man-code/actions/runs/51049235501",
+      "run_attempt": 1,
+      "node_id": "CR_kwDOWN2tWM8AAAAksrHFeQ",
+      "head_sha": "a7ae78bfdf25311e4d97a5729742e16439803a30d2111dbeb6fcd51c42154917",
+      "url": "https://api.github.com/repos/H-ATK/Man-code/actions/jobs/157616817529",
+      "html_url": "https://github.com/H-ATK/Man-code/actions/runs/51049235501/job/157616817529",
+      "status": "completed",
+      "conclusion": "success",
+      "created_at": "2026-12-22T11:45:51Z",
+      "started_at": "2026-12-22T11:46:23Z",
+      "completed_at": "2026-12-22T11:54:04Z",
+      "name": "linux-full (ubuntu; observing v1)",
+      "steps": [
+        {
+          "name": "Set up job",
+          "status": "completed",
+          "conclusion": "success",
+          "number": 1,
+          "started_at": "2026-12-22T11:46:23Z",
+          "completed_at": "2026-12-22T11:46:24Z"
+        },
+        {
+          "name": "Run actions/checkout@v6.0.3",
+          "status": "completed",
+          "conclusion": "success",
+          "number": 2,
+          "started_at": "2026-12-22T11:46:24Z",
+          "completed_at": "2026-12-22T11:46:26Z"
+        },
+        {
+          "name": "Rust toolchain",
+          "status": "completed",
+          "conclusion": "success",
+          "number": 3,
+          "started_at": "2026-12-22T11:46:26Z",
+          "completed_at": "2026-12-22T11:46:35Z"
+        },
+        {
+          "name": "Verify pinned Rust 1.100.1",
+          "status": "completed",
+          "conclusion": "success",
+          "number": 4,
+          "started_at": "2026-12-22T11:46:35Z",
+          "completed_at": "2026-12-22T11:46:36Z"
+        },
+        {
+          "name": "LLVM 23.1.7 (host tools)",
+          "status": "completed",
+          "conclusion": "success",
+          "number": 5,
+          "started_at": "2026-12-22T11:46:36Z",
+          "completed_at": "2026-12-22T11:47:46Z"
+        },
+        {
+          "name": "QEMU + OVMF (apt)",
+          "status": "completed",
+          "conclusion": "success",
+          "number": 6,
+          "started_at": "2026-12-22T11:47:46Z",
+          "completed_at": "2026-12-22T11:49:06Z"
+        },
+        {
+          "name": "Preflight (fail-fast; missing tools never silently skip)",
+          "status": "completed",
+          "conclusion": "success",
+          "number": 7,
+          "started_at": "2026-12-22T11:49:06Z",
+          "completed_at": "2026-12-22T11:49:06Z"
+        },
+        {
+          "name": "cargo test --workspace --no-run (compile check)",
+          "status": "completed",
+          "conclusion": "success",
+          "number": 8,
+          "started_at": "2026-12-22T11:49:06Z",
+          "completed_at": "2026-12-22T11:49:23Z"
+        },
+        {
+          "name": "cargo test --workspace (linux full v1)",
+          "status": "completed",
+          "conclusion": "success",
+          "number": 9,
+          "started_at": "2026-12-22T11:49:23Z",
+          "completed_at": "2026-12-22T11:53:54Z"
+        },
+        {
+          "name": "Ignored gate tests (QEMU serial + H1 120)",
+          "status": "completed",
+          "conclusion": "success",
+          "number": 10,
+          "started_at": "2026-12-22T11:53:54Z",
+          "completed_at": "2026-12-22T11:53:59Z"
+        },
+        {
+          "name": "Upload linux-full logs",
+          "status": "completed",
+          "conclusion": "success",
+          "number": 11,
+          "started_at": "2026-12-22T11:53:59Z",
+          "completed_at": "2026-12-22T11:54:00Z"
+        },
+        {
+          "name": "Post Run actions/checkout@v6.0.3",
+          "status": "completed",
+          "conclusion": "success",
+          "number": 22,
+          "started_at": "2026-12-22T11:54:00Z",
+          "completed_at": "2026-12-22T11:54:01Z"
+        },
+        {
+          "name": "Complete job",
+          "status": "completed",
+          "conclusion": "success",
+          "number": 23,
+          "started_at": "2026-12-22T11:54:01Z",
+          "completed_at": "2026-12-22T11:54:01Z"
+        }
+      ],
+      "check_run_url": "https://api.github.com/repos/H-ATK/Man-code/check-runs/157616817529",
+      "labels": [
+        "ubuntu-latest"
+      ],
+      "runner_id": 1000003827,
+      "runner_name": "GitHub Actions 1000003827",
+      "runner_group_id": 0,
+      "runner_group_name": "GitHub Actions"
+    }
+  ]
+}

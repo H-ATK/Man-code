@@ -37,6 +37,10 @@
 
 → **D107 不合格**：候选 C 必须一致 CI/dev-latest 发布集；当前 dev-latest 不满足；**候选 C 未冻结**（`0c7224aa` 已被 dev-latest 更新覆盖；`8a7c77e5` 为当前快照；`a7ae78bf` 在途）；需 **F-05/CI 挂接 portable+provenance** 一致重发（主线/Lead）；最终一致集确定后需**重新预审**（届时 sums/digests 会再变）。
 
+## 3.1 20:1x 过时声明（IR-19）
+
+- `a7ae78bf` release `51049235290`（success，12:02:16Z）已再次更新 dev-latest：Linux `596f18d0…`/`16d0475a…`/`80432b9d…`、Windows full `c16bbe2a…`、Inno `14a0f63f…`、portable 仍旧 `baee3aba…`、`SHA256SUMS` `77636b27…`、`SHA256SUMS-linux` `3f2891af…`、无 provenance；20:14:48Z dev-latest 又在变动（assets=5；release `51053611357`@`35f94e98` in_progress、`51054349749`@`7f994150` pending）。→ **本文件预审的 `8a7c77e5` 快照已过时**（仅 pre-audit 历史）；**候选 C 须 >`a7ae78bf` 且含 `f32dc2ca`（IR-19）**；候选 C 未冻结；**按 Lead 不重下资产**；最终一致集确定后**重新预审**；**F-05/CI 挂 portable+provenance=头号卡点**；**F-01 保持 OPEN**；**F-04 待**。
+
 ## 4. 边界
 
 - 本次仅**只读预审** Lead 下载快照；未下载云镜像/Windows ISO；未跑 cargo/构建/安装器/clean VM；未改 CI/核心/dist；未改 Lead 下载目录（仅硬链接到独立预审目录）；未写通过；VM≠真机；WSL 非 clean OS；F-01 保持 FIXED_AWAITING_REVIEW/OPEN；F-03 未全关；F-04 待；候选 C 未冻结；IR 结论归 independent/Lead。

@@ -1,0 +1,197 @@
+{
+    "schema":  "man-linux-full-skip-count-audit/v1",
+    "generated_at":  "2026-12-22T20:15:00+08:00",
+    "operator":  "并行 AI-2 verify-release (task-14)",
+    "method":  "只读：公开 GitHub API（anonymous）+ check-run 注解 + 步骤结论 + 源码/文档对账；未下载日志/artifact（401/403）；未跑 cargo/构建；未改 CI/核心",
+    "runs":  {
+                 "run7":  {
+                              "id":  51049235501,
+                              "head":  "a7ae78bf",
+                              "workflow":  "ci",
+                              "status":  "completed",
+                              "conclusion":  "success",
+                              "linux_full_job":  {
+                                                     "id":  157616817529,
+                                                     "name":  "linux-full (ubuntu; observing v1)",
+                                                     "status":  "completed",
+                                                     "conclusion":  "success",
+                                                     "started_at":  "2026-12-22T11:46:23Z",
+                                                     "completed_at":  "2026-12-22T11:54:04Z",
+                                                     "annotations":  1,
+                                                     "annotation_note":  "仅 Node.js 20 warning；无计数 notice（audit 步在 f32dc2ca 加入）"
+                                                 },
+                              "other_jobs_success":  [
+                                                         "test (ubuntu-24.04-arm)",
+                                                         "test (windows-latest)",
+                                                         "test (ubuntu-latest)"
+                                                     ],
+                              "release_run":  {
+                                                  "id":  51049235290,
+                                                  "head":  "a7ae78bf",
+                                                  "status":  "completed",
+                                                  "conclusion":  "success",
+                                                  "updated_at":  "2026-12-22T12:02:16Z"
+                                              }
+                          },
+                 "run8":  {
+                              "id":  51052629058,
+                              "head":  "f32dc2ca",
+                              "workflow":  "ci",
+                              "status":  "completed",
+                              "conclusion":  "success",
+                              "completed_at":  "2026-12-22T12:14:04Z",
+                              "linux_full_job":  {
+                                                     "id":  157628322433,
+                                                     "name":  "linux-full (ubuntu; observing v1)",
+                                                     "started_at":  "2026-12-22T12:03:49Z",
+                                                     "completed_at":  "2026-12-22T12:10:39Z",
+                                                     "duration_sec":  410,
+                                                     "status":  "completed",
+                                                     "conclusion":  "success",
+                                                     "steps_all_success":  [
+                                                                               "Preflight (fail-fast)",
+                                                                               "cargo test --workspace --no-run (compile check)",
+                                                                               "cargo test --workspace (linux full v1)",
+                                                                               "Ignored gate tests (QEMU serial + H1 120)",
+                                                                               "Skip/count audit (notices; logs need auth)",
+                                                                               "Upload linux-full logs"
+                                                                           ],
+                                                     "annotations":  [
+                                                                         {
+                                                                             "level":  "warning",
+                                                                             "msg":  "Node.js 20 is deprecated ..."
+                                                                         },
+                                                                         {
+                                                                             "level":  "notice",
+                                                                             "msg":  "LINUX-FULL AUDIT: passed=1636 failed=0 ignored=6 rows=144 failed_lines=0 skip_lines=0"
+                                                                         }
+                                                                     ],
+                                                     "skip_notices":  [
+
+                                                                      ],
+                                                     "lld_link_missing_warning":  false,
+                                                     "ovmf_missing_warning":  false
+                                                 },
+                              "other_jobs_success":  [
+                                                         "test (ubuntu-24.04-arm)",
+                                                         "test (windows-latest)",
+                                                         "test (ubuntu-latest)"
+                                                     ],
+                              "windows_test_annotations":  [
+                                                               "Node.js 20 warning",
+                                                               "doctor: 0 errors, 0 warnings"
+                                                           ],
+                              "artifact":  {
+                                               "name":  "linux-full-logs",
+                                               "id":  17544582020,
+                                               "size_in_bytes":  29827,
+                                               "anonymous_zip_download":  "401 Unauthorized",
+                                               "job_logs_anonymous":  "403 Must have admin rights to Repository."
+                                           }
+                          }
+             },
+    "windows_oracle":  {
+                           "head":  "a7ae78bf",
+                           "gate":  "B4-R6 本机全量门 19:46:42-20:02:17 (935s)",
+                           "passed":  1749,
+                           "failed":  0,
+                           "ignored":  6,
+                           "test_result_rows":  146,
+                           "note":  "check.ps1: cargo test --quiet (工作区) + 2 个 ignored 复跑行 (L67 checks global_address_is_valid_at_runtime; L71 fuzz_h1_structural_smoke) =\u003e 146 行 = 144 工作区行 + 2 ignored-run 行; 工作区 = 1747 passed / 6 ignored / 144 行"
+                       },
+    "linux_workspace":  {
+                            "source":  "run8 Skip/count audit notice (cargo test --workspace --no-fail-fast log)",
+                            "passed":  1636,
+                            "failed":  0,
+                            "ignored":  6,
+                            "rows":  144,
+                            "failed_lines":  0,
+                            "skip_lines":  0,
+                            "ignored_gate_tests_step":  "PASS（QEMU 全局地址串行 + H1 120 串行；单独步骤，不计入 audit notice）"
+                        },
+    "reconciliation":  {
+                           "passed_diff_workspace":  111,
+                           "explained_by":  [
+                                                {
+                                                    "count":  107,
+                                                    "reason":  "crates/lanc/tests/dap.rs #![cfg(windows)]（107 个 #[test]；Linux 上仍运行该测试目标但 0 tests -\u003e 行数不变）",
+                                                    "type":  "excluded_not_skipped"
+                                                },
+                                                {
+                                                    "count":  4,
+                                                    "reason":  "crates/lanc/tests/checks.rs #[cfg(windows)] 测试：dap_shows_scalar_locals_and_params_at_breakpoint / link_section_survives_host_pe / doctor_d16_accepts_backslash_manifest_paths / doctor_d16_accepts_case_variant_manifest_paths",
+                                                    "type":  "excluded_not_skipped"
+                                                }
+                                            ],
+                           "rows_diff":  0,
+                           "ignored_diff":  0,
+                           "failed_diff":  0,
+                           "expected_skips":  [
+                                                  {
+                                                      "test":  "host_debug_executable_build_is_reproducible",
+                                                      "platform":  "non-Windows",
+                                                      "mechanism":  "early-return + eprintln 跳过（cargo 捕获 passing 输出 -\u003e 日志不可见）",
+                                                      "observable_in_notice":  false
+                                                  },
+                                                  {
+                                                      "test":  "tier2_uefi_pe_link / tier2_uefi_boots_in_ovmf",
+                                                      "platform":  "Linux",
+                                                      "mechanism":  "工具/OVMF 命中应实跑；本跑无 lld-link/OVMF 缺失告警 -\u003e 实跑",
+                                                      "observable_in_notice":  "indirect (无告警)"
+                                                  },
+                                                  {
+                                                      "test":  "DAP 107",
+                                                      "platform":  "Linux",
+                                                      "mechanism":  "#![cfg(windows)] 排除（非跳过）",
+                                                      "observable_in_notice":  true
+                                                  },
+                                                  {
+                                                      "test":  "A-04 PE 1",
+                                                      "platform":  "Linux",
+                                                      "mechanism":  "Windows-only 排除（非跳过）",
+                                                      "observable_in_notice":  true
+                                                  }
+                                              ],
+                           "verdict":  "PASS（无未解释的 passed/ignored/rows/failed/skip 差额；基于 notice+注解+步骤结论+源码对账；非日志逐行）"
+                       },
+    "observation_exit_checklist":  {
+                                       "1_consecutive_2_green":  "✓ 第7跑 51049235501 (a7ae78bf) + 第8跑 51052629058 (f32dc2ca) linux-full 均 success",
+                                       "2_skip_count_audit":  "✓ 本审计完成（1636/0/6/144；failed_lines=0；skip_lines=0；111=107+4；ignored 6=6）",
+                                       "3_log_artifact_archive":  "✗ 本线未取得（artifact zip 401；job logs 403）；需 Lead/主线 token 归档",
+                                       "4_lead_independent_review_plus_remove_continue_on_error":  "待 Lead/independent；观察期未退出；IR-15 仍 OPEN；不计 GAP-25/L-01/1.0"
+                                   },
+    "candidate_asset_state":  {
+                                  "ir19":  "候选 C 须 \u003e a7ae78bf 且含 f32dc2ca；候选 C 未冻结；8a7c77e5 预审快照过时（pre-audit only）",
+                                  "dev_latest_2006_snapshot":  {
+                                                                   "updated_at":  "2026-12-22T12:02:10Z",
+                                                                   "linux":  {
+                                                                                 "rpm":  "596f18d0...",
+                                                                                 "tar":  "16d0475a...",
+                                                                                 "deb":  "80432b9d..."
+                                                                             },
+                                                                   "windows_full":  "c16bbe2a...",
+                                                                   "windows_inno":  "14a0f63f...",
+                                                                   "portable":  "baee3aba... (12-12 旧)",
+                                                                   "sha256sums":  "77636b27...",
+                                                                   "sha256sums_linux":  "3f2891af...",
+                                                                   "provenance_asset":  "absent"
+                                                               },
+                                  "dev_latest_2014_flux":  {
+                                                               "updated_at":  "2026-12-22T12:14:48Z",
+                                                               "assets_count":  5,
+                                                               "note":  "Linux 3 资产移出/重传中；release run 51053611357 (head 35f94e98) in_progress；51054349749 (head 7f994150) pending"
+                                                           },
+                                  "conclusion":  "dev-latest 仍非一致集；按 Lead 不重下资产；F-05/CI 挂 portable+provenance 一致重发 = 头号卡点（主线/Lead）；F-01 保持 FIXED_AWAITING_REVIEW/OPEN；F-04 待"
+                              },
+    "limits":  [
+                   "未下载 artifact/日志（401/403），ignored 6 名单/tier2 运行输出/host_debug early-return 跳过行未逐行核对",
+                   "公开 API 匿名读取；无 gh/token；未跑 cargo/构建/全量门；未改 CI/核心/资产",
+                   "不替 Lead/independent 宣告观察期退出/IR-15 关闭/L-01/GAP-25/1.0；不写通过；VM≠真机；候选 C 未冻结"
+               ],
+    "mainline_b4r7_exit":  {
+                               "commit":  "404c0fe9",
+                               "repo_head_at_audit":  "404c0fe9",
+                               "facts":  "第8跑 51052629058(f32dc2ca) 第2绿 + Skip/count audit → 移除 continue-on-error；linux-full 转 blocking 并更名 full workspace v1；计 GAP-25 Linux 宿主全量子项（不关 GAP-25 整体）；IR-05 主线 RESOLVED 待评审；B4-R8 看 blocking 第3绿 run 51055034344 (head 404c0fe9, in_progress)"
+                           },
+    "reconciliation_mainline_note":  "主线口径 113=DAP 107+6 Windows 条件；本线细化：Windows gate 1749 = 工作区 1747 + 2 ignored 复跑行；1747−1636=111=107+4(checks.rs cfg(windows))；余2=ignored 复跑行（Linux 单独步骤 PASS）；数值一致、结论一致（无异常）"
+}

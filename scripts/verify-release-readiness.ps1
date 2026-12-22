@@ -386,9 +386,9 @@ try {
     if (-not $artSumsConsistent) { $rel02Gaps += '本地 dist/out 与 SHA256SUMS 不一致：' + (($sumsMismatch + $sumsMissing + $unlistedLocal) -join '；') }
     if ($artStale) { $rel02Gaps += 'zip manifest.commit 与预期不符：' + ($zipStale -join '; ') }
     $linuxPreauditDoc = Read-Text 'docs\l9.5\verify-f03-linux-preaudit-2026-12-22.md'
-    if ($linuxPreauditDoc) { $rel02Gaps += 'Linux 3 资产已 Lead 代理下载并 pre-audit（快照=release run 51047261667 head=8a7c77e5；**非 0c7224aa**；sums d2e636c6；tar/deb manifest=8a7c77e5；预审目录 Strict OK/provenance OK；rpm 仅魔数/sums/API）；候选 C 未冻结；最终一致集确定后需重新预审' }
+    if ($linuxPreauditDoc) { $rel02Gaps += 'Linux 3 资产（8a7c77e5 快照）预审仅 pre-audit（Strict OK/provenance OK；tar/deb manifest=8a7c77e5）；dev-latest 已由 a7ae78bf release 更新（Linux 596f18d0…/16d0475a…/80432b9d…、full c16bbe2a…、Inno 14a0f63f…），20:14:48Z 又在变动（assets=5；release 51053611357@35f94e98 in_progress、51054349749@7f994150 pending）→ 8a7c77e5 快照过时；按 Lead 不重下；**候选 C 须 >a7ae78bf 且含 f32dc2ca（IR-19）**；确定后需重新预审' }
     elseif (-not $linuxAssetsLocal) { $rel02Gaps += 'Linux 资产（tar/deb/rpm）未本地化/未并入本地全量 Strict（F-03 余项）' }
-    if ($devLatestPortableOld) { $rel02Gaps += 'dev-latest 当前不合格：Linux+Windows full/Inno 来自 run 51047261667@8a7c77e5（19:43/19:48 更新）；portable 仍旧 12-12、无 release-provenance.json、SHA256SUMS 混合；a7ae78bf release 在途 → 需 F-05/CI 重发一致集（主线/Lead；F-03/F-05 余项）' }
+    if ($devLatestPortableOld) { $rel02Gaps += 'dev-latest 当前不合格：portable 仍为旧 12-12 + 无 release-provenance.json + 混合/在变动（20:14:48Z assets=5；release 51053611357@35f94e98 in_progress、51054349749@7f994150 pending、51054349617/51055034344 等 ci 在跑）；**F-05/CI 挂接 portable+provenance 一致重发=头号卡点（主线/Lead）**；候选 C 未冻结；F-03 未全关' }
     if ($rel02Gaps.Count -eq 0) { $rel02Gaps += '无缺口（仍不等于 clean-VM/安装通过；F-04 未验）' }
 
     # ---------------- environment blockers (read-only detection) ----------------
@@ -697,7 +697,7 @@ try {
             '本地 dist/out 产物集与本地 SHA256SUMS 不一致（full/portable hash 不匹配、Inno 未列、zip manifest commit 旧）；不能作为发布/干净 VM 证据',
             '整包可复现（两次 clean build 同哈希）证据仅旧 commit 的 Linux ELF（' + (Short8 ([string](Prop $elf 'commit' ''))) + ' / ' + (Prop $elf 'generated_at' '') + '）；Windows full zip/deb/rpm/Inno 无"两次构建同哈希"证据',
             '升级/降级/回滚：D61 install-upgrade-smoke + Inno inno-upgrade-smoke 已落（F-02 两片；本机夹具 ALL PASS；未在 clean VM/GHA 实跑）；离线安装无 smoke；断电/权限/卸载器损坏未覆盖',
-            'clean VM / Fedora-RHEL：GHA clean-runner VM 部分证据（Inno/deb/tar/rpm--root）+ 本地 QEMU Alpine 探针（IR-16）；干净 glibc VM/离线/交互 UAC/真机仍待实跑/ENV_BLOCKED（见 GL11D-08 / ENV）；候选一致集待 F-05/CI 重发（D107：本地重建仅 pre-audit）',
+            'clean VM / Fedora-RHEL：GHA clean-runner VM 部分证据（Inno/deb/tar/rpm--root）+ 本地 QEMU Alpine 探针（IR-16）；干净 glibc VM/离线/交互 UAC/真机仍待实跑/ENV_BLOCKED（见 GL11D-08 / ENV）；候选一致集待 F-05/CI 重发（D107：本地重建仅 pre-audit）；Linux full 第7/8跑绿 + 主线 B4-R7 `404c0fe9` 已退出观察期转 blocking（IR-05 待评审；日志归档/Lead/independent 待）',
             '无"无强制自动更新/遥测"的正式审计记录（本次 grep telemetry/auto-update 命中 ' + $telemetryHits + ' 处）',
             '无发布回滚/故障注入演练与发布检查表签核（S-5）'
         ) '修复 SBOM/许可元数据（dist/** 属发布/修复线，不在本线写入范围 → 见 requests）；补 SBOM/许可证一致性检查 + 升级/降级/回滚/离线 smoke；候选 commit 重采可复现证据'
@@ -784,10 +784,10 @@ try {
     Add-Check 'GL11D-07' 'GL-11d' 'Linux 宿主原生全量构建/测试' 'PARTIAL' @(
         'docs/l9.5/linux-host-audit.json', 'scripts/linux-host-audit.ps1', 'docs/l9.5/gap-25-h3-rss-linux-2026-12-20.md', '.github/workflows/ci.yml', 'docs/l9.5/verify-linux-full-run4-2026-12-22.md', 'docs/l9.5/verify-vm-whpx-probe-2026-12-22-postwsl.json'
     ) ([ordered]@{ audit_verdict = (Prop $lha 'verdict' ''); audit_git_head = (Short8 ([string](Prop $lha 'git_head' ''))); ci_matrix = $ciMatrix; ci_linux_full_suite = $ciHasLinuxFull; ci_full_suite_windows_gated = $ciHasWindowsFull; wsl = (Prop (Prop $lha 'local_linux_options' $null) 'wsl' ''); docker = (Prop (Prop $lha 'local_linux_options' $null) 'docker' ''); cfg_test_files = (Prop (Prop $lha 'counts' $null) 'test_files' $null); cfg_gates = (Prop (Prop $lha 'counts' $null) 'cfg_gates' $null) }) @(
-        'Linux 宿主原生全量：GHA linux-full 观察期（ci.yml）四跑——首跑 preflight 失败（已修 qemu-system-riscv），2/3/4 跑 exit 101 未定位/未绿；未进 ignored/QEMU/H1；观察期 continue-on-error；不计 GAP-25/L-01/1.0',
-        '本机：WSL 3.0.5 + Ubuntu Running（首次启动/用户名初始化待确认；轻量 VM 非 clean OS）；QEMU TCG/WHPX 探针 PASS（仅探针，非 Linux full）；本地 Linux full 完整日志/复现待 WSL 初始化或 glibc cloud image（需用户同意）',
-        '移植测试驱动 A-02/A-03/A-04/A-06 已落（B4-R4 afd2f32f）；A-05/A-08/A-10/A-11/A-12 待首跑验证；GAP-25 余项与 GL-01「Linux 全量测试」仍硬缺口；不得以 Alpine 探针/Preflight 通过代替'
-    ) '需主线/Lead：修 IR-15 CI 诊断（set +e/summary/分 crate）→ 取得完整日志定位 exit 101 → 修 Linux 专属失败 → 连续绿 + skip 审计 + 观察期退出；WSL/glibc VM 可作本地复现（WSL 待初始化；cloud image 需用户批准）；通过前如实标 PARTIAL/未通过（IR-16）'
+        'Linux 宿主原生全量：**第 7 跑 51049235501（a7ae78bf）首绿 + 第 8 跑 51052629058（f32dc2ca，含 Skip/count audit）绿 = 连续 2 绿**；ci 四 job success；**主线 B4-R7 `404c0fe9` 已提交观察期退出**：移除 `continue-on-error`、linux-full 转 **blocking** 并更名 `linux-full (ubuntu; full workspace v1)`；计 GAP-25 Linux 宿主全量子项（不关 GAP-25 整体）；**IR-05 主线 RESOLVED 待评审**；blocking 第 3 绿 run `51055034344`（head 404c0fe9）in_progress',
+        '本线 skip/count 审计完成（`verify-linux-full-run8-skip-audit-2026-12-22.{md,json}`）：AUDIT notice `passed=1636 failed=0 ignored=6 rows=144 failed_lines=0 skip_lines=0`；对账：Windows gate 1749/0/6/146 = 工作区 1747/6/144 + 2 ignored 复跑行；Linux 工作区 1636/0/6/144；**1747−1636=111=107 DAP(`#![cfg(windows)]`)+4 checks.rs cfg(windows)**；余 2=ignored 复跑行（Linux 单独步骤 PASS）；主线口径 113=DAP 107+6 Windows 条件，数值一致无异常；ignored gate tests PASS；无 lld-link/OVMF 缺失告警（UEFI 实跑）',
+        '**日志/artifact 归档**：`linux-full-logs`（29,827B）匿名 zip 401、job logs 403 → 本线未取得（需 Lead/主线 token）；**IR-15/IR-05 关闭、观察期退出复核、L-01/M-03 计入归 Lead/independent**；不写“Linux 全量通过”/不计 1.0；候选 C 须 >a7ae78bf 含 f32dc2ca（IR-19），未冻结；8a7c77e5 预审快照过时；dev-latest 仍非一致集（portable 旧/无 provenance；20:14Z 在变动）；Linux ELF -g 复现/fmt/clippy/H2/H3/真机/clean VM/Fedora/离线仍待'
+    ) '需 Lead/independent/主线：日志归档（token）、IR-05/IR-15 与观察期退出复核（B4-R7 `404c0fe9` 已转 blocking）、blocking 第 3 绿核对、候选 C 冻结（>a7ae78bf 含 f32dc2ca）+ F-05/CI 一致重发；通过前如实标 PARTIAL（IR-16/IR-19）'
 
     Add-Check 'GL11D-08' 'GL-11d/§18.8' '安装验收尾项：干净 Windows VM / Fedora-RHEL 实机 / 干净 Linux VM / 离线 / 升级-降级-回滚 / Windows arm64 / target 包' 'PARTIAL' @(
         'docs/l7/acceptance-18.8.md', '.github/workflows/release.yml', 'dist/windows/inno-smoke.ps1', 'dist/linux/install-smoke.sh', 'dist/windows/install-smoke.ps1', 'docs/l9.5/verify-vm-env-plan-2026-12-22.md', 'docs/l9.5/verify-vm-whpx-probe-2026-12-22.md'
@@ -857,7 +857,7 @@ try {
             dev_latest_portable_old = $devLatestPortableOld
             d107_candidate_rule     = 'D107：候选 C 必须是一致 CI/dev-latest 发布集（同 C Windows full/portable/Inno + Linux tar/deb/rpm + SHA256SUMS + release-provenance.json）；本地重建仅 pre-audit、不得与 CI Linux 混用；dev-latest 当前不合格（portable 旧 12-12 + provenance 缺），需 F-05/CI 重发（主线/Lead）'
             local_windows_preaudit  = 'pre-audit only（本地 F-03 重建 4 资产 Strict OK；非候选一致集；不得与 CI Linux 混用）'
-            note                    = 'D107：候选 C 未冻结（0c7224aa 已被 dev-latest 覆盖；当前 dev-latest 快照=8a7c77e5；a7ae78bf release 在途）。本地 Windows 重建（pre-audit）Strict OK；Linux 3 资产 Lead 代理下载快照=8a7c77e5（非 C），预审目录 Strict OK/provenance OK（tar/deb manifest=8a7c77e5；rpm 仅 sums/魔数）；dev-latest 非一致集（portable 旧 12-12 + provenance 缺 + SHA256SUMS 混合）→ 不合格；F-01 保持 FIXED_AWAITING_REVIEW/OPEN；F-03 未全关；F-04 待'
+            note                    = 'D107/IR-19：候选 C 未冻结，须 >a7ae78bf 且含 f32dc2ca；8a7c77e5 预审快照过时（pre-audit only；Linux 596f18d0… 等已被 a7ae78bf release 更新；dev-latest 20:14Z 在变动 assets=5）；本地 Windows 重建仅 pre-audit；dev-latest 仍非一致集（portable 旧 12-12 + 无 provenance）→ F-05/CI 重发=头号卡点（主线/Lead）；F-01 保持 FIXED_AWAITING_REVIEW/OPEN；F-03 未全关；F-04 待'
         }) @(
             $rel02Gaps
         ) 'F-03 余项：Linux 3 资产本地化+全量 Strict；dev-latest portable/传播+provenance 挂接（CI，Lead/verify）；F-04 clean VM/安装/升级/回滚/离线另按 playbook；未跑不写通过'

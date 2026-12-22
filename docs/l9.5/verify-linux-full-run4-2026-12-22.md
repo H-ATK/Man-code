@@ -53,6 +53,24 @@
 - **仍未绿**：`linux-full` 观察期；`manc/audit`、`lanc/const_eval_float_cast`、`lanc/checks` 仍失败/待定位（未修或未验证）；**第 7 跑待回填**；**skip/覆盖审计仍未做**（无新 run 日志/artifact；无 gh/token）；IR-15 仍 OPEN（直到 Linux full 绿 + skip 审计 + 观察期退出）；不计 GAP-25/L-01/1.0。
 - **WSL 复现**：Lead 决定暂不重装/换镜像折腾 WSL Rust（两路并发 + static 慢；无 toolchain；partials ~54MB）；`--no-run` 等工具链就绪后由 Lead 通知；当前最快日志来源 = 主线新 CI run（已定位首因）。
 
+## 7. 20:0x–20:1x 更新：第 7 跑首绿（`51049235501`/`a7ae78bf`）+ 第 8 跑绿（`51052629058`/`f32dc2ca`）+ Skip/count 审计（本线）
+
+> 来源：Lead 消息 + 公开 GitHub API/check-run 注解/步骤结论（anonymous；无 gh/token；**artifact/日志 401/403 不可读**）；证据 `verify-linux-full-run8-skip-audit-2026-12-22.{md,json}` + `verify-linux-full-run{7,8}-*-snapshot-*.json`。
+
+- **第 7 跑（首绿）`51049235501`（`a7ae78bf`）**：Preflight → `--no-run` → `cargo test --workspace --no-fail-fast` → Ignored gate tests → Upload 全成功；linux-full 观察 job **completed/success**（11:46:23Z–11:54:04Z）；ci 四 job + release `51049235290` success。**Linux 全量首绿**。
+- **B4-R6 收口 `f32dc2ca`**：加 **Skip/count audit notice**（`::notice::LINUX-FULL AUDIT: passed/failed/ignored/rows + failed_lines + skip_lines`）；观察期**未退出**（B4-R7）；**不计 GAP-25/L-01/1.0**；不写“Linux 全量通过”。
+- **第 8 跑 `51052629058`（`f32dc2ca`）**：ci 四 job 全 success（linux-full 12:03:49Z–12:10:39Z；步骤 1–12 全 success，含 Ignored gate tests、Skip/count audit、Upload；windows test 注解 `doctor: 0 errors, 0 warnings`）；run completed/success（12:14:04Z）。**AUDIT notice：`passed=1636 failed=0 ignored=6 rows=144 failed_lines=0 skip_lines=0`**；无 `SKIP:` 注解；无 lld-link/OVMF 缺失告警（UEFI 测试实跑）。**第 7+8 跑连续 2 绿**。
+- **本线 Skip/count 审计（对账）**：Windows oracle（同 `a7ae78bf`，R6 门）1749/0/6/146 = 工作区 1747/6/144 + 2 个 ignored 复跑行（check.ps1 L67/L71）；Linux 工作区 1636/0/6/144；**1747−1636 = 111 = 107 DAP（`tests/dap.rs` `#![cfg(windows)]`，行仍在但 0 tests）+ 4 个 `checks.rs` `#[cfg(windows)]` 测试**；ignored 6=6、failed 0=0、rows 144=144 ✓；ignored gate tests 步骤单独 PASS；`skip_lines=0`（无 `跳过` 行）与捕获输出/早退一致；**无未解释差额 → count/skip 对账通过**（基于 notice/注解/步骤/源码；**非日志逐行**）。
+- **观察期退出清单**：① 连续 2 绿 **✓**；② skip/count 审计 **✓（本线）**；③ 日志/artifact 归档 **✗ 本线未取得**（`linux-full-logs` artifact zip 401、job logs 403；需 Lead/主线 token）；④ Lead/independent 核对 + 移除 `continue-on-error` + 计 L-01/M-03/IR-05 **待 Lead/independent** → **观察期未退出；IR-15 仍 OPEN；不计 GAP-25/L-01/1.0**。
+- **候选/资产（IR-19/D107）**：候选 C 须 >`a7ae78bf` 且含 `f32dc2ca`；**候选 C 未冻结**；`8a7c77e5` 预审快照过时（pre-audit only）；dev-latest 经 `a7ae78bf` release 更新（20:06：Linux `596f18d0…`/`16d0475a…`/`80432b9d…`、full `c16bbe2a…`、Inno `14a0f63f…`、portable 旧 `baee3aba…`、无 provenance），20:14:48Z 又在变动（assets=5；release `51053611357`@`35f94e98` in_progress、`51054349749`@`7f994150` pending）→ **仍非一致集**；**不重下资产**；**F-05/CI 挂 portable+provenance 一致重发=头号卡点**；**F-01 保持 OPEN**；**F-04 待一致集**。
+
+## 8. 20:1x 更新：主线 B4-R7 `404c0fe9` 观察期退出（linux-full 转 blocking；IR-05 待评审）
+
+- **主线 `404c0fe9`（B4-R7/40）**：依据第 8 跑 `51052629058`（`f32dc2ca`）第 2 绿 + Skip/count audit（`passed=1636 failed=0 ignored=6 rows=144 failed_lines=0 skip_lines=0`；差额 113=DAP 107+6 Windows 条件；无异常）→ **移除 `continue-on-error`、`linux-full` 转 blocking 并更名 `linux-full (ubuntu; full workspace v1)`**；计 **GAP-25 Linux 宿主全量子项**（不关 GAP-25 整体）；**IR-05 主线 RESOLVED 待评审**；B4-R8 看 blocking 第 3 绿（run `51055034344` head `404c0fe9` in_progress）。
+- **本线 skip/count 审计（独立；`verify-linux-full-run8-skip-audit-2026-12-22.*`）**：与主线结论一致；细化：Windows gate 1749 = 工作区 1747 + 2 ignored 复跑行；1747−1636=111=107 DAP+4 checks.rs `cfg(windows)`；余 2=ignored 复跑行（Linux 单独步骤 PASS）；ignored 6=6、failed 0=0、rows 144=144；`skip_lines=0`；无 lld-link/OVMF 缺失告警（UEFI 实跑）。
+- **仍未**：日志/artifact 归档本线未取得（`linux-full-logs` 29,827B：zip 401、jobs logs 403；需 Lead/主线 token）；**IR-15/IR-05 关闭、观察期退出复核、L-01/M-03 计入归 Lead/independent**；**不写“Linux 全量通过”/不计 1.0**；Linux ELF `-g` 复现/fmt/clippy/H2/H3/真机/clean VM/Fedora/离线仍待。
+- **候选/资产（IR-19/D107；不重下）**：候选 C 须 >`a7ae78bf` 且含 `f32dc2ca`，**未冻结**；`8a7c77e5` 预审快照过时；dev-latest 20:14:48Z 在变动（assets=5；release `51053611357`@`35f94e98` in_progress、`51054349749`@`7f994150` pending；`a7ae78bf` 更新快照见 20:06 API）→ 仍非一致集；**F-05/CI 挂 portable+provenance=头号卡点**；**F-01 保持 OPEN**；**F-04 待一致集**。
+
 ## 6. 19:4x 更新：剩余 3 项失败已修（`a7ae78bf`）；第 7 跑待回填（未绿）
 
 > 来源：主线提交 `a7ae78bf`（`fix(gap-25)`）+ `e6456fa6`/`7b038ba0`（F-02 余项）；本机无 gh/token，未核 job 日志。
