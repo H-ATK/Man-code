@@ -1,0 +1,141 @@
+{
+    "schema":  "man-f03-linux-assets-attempt/v1",
+    "generated_at":  "2026-12-22T19:43:14+08:00",
+    "operator":  "并行 AI-2 verify-release (task-14)",
+    "approval":  "Lead 2026-12-22 批准尝试下载 Linux 3 资产（tar/deb/rpm；C=0c7224aa/run 502）做本地 Strict/provenance；仅这 3 个资产；公开不可达/超时写 blocked、不阻塞",
+    "candidate":  "0c7224aa",
+    "release":  {
+                    "tag":  "dev-latest",
+                    "release_id":  479127198,
+                    "published_at":  "2026-12-12T03:32:57Z",
+                    "target":  "main",
+                    "assets":  [
+                                   {
+                                       "name":  "man-lang-0.1.0-1.x86_64.rpm",
+                                       "size":  129346875,
+                                       "digest":  "sha256:e00d2d6ad194efc659d54211432802daa6ed7d13b4d39369af422a8b6974055d"
+                                   },
+                                   {
+                                       "name":  "man-lang-0.1.0-linux-x86_64-full.tar.gz",
+                                       "size":  174044716,
+                                       "digest":  "sha256:1e25dd6d0b191c208ab0902d3b515e48e088c2f47bedcd9fbb5d98e44a731e59"
+                                   },
+                                   {
+                                       "name":  "man-lang-0.1.0-x86_64-pc-windows-msvc-full.zip",
+                                       "size":  153457626,
+                                       "digest":  "sha256:d72e2895f9e5e2bfd17e43355d4fc29f991de00ab9ad7c845b445f6741056b11"
+                                   },
+                                   {
+                                       "name":  "man-lang-0.1.0-x86_64-pc-windows-msvc-portable.zip",
+                                       "size":  834480,
+                                       "digest":  "sha256:baee3aba074477cba8ef67f87e29af3c1d40cae3f3d6df0e6ab341ced48807c7"
+                                   },
+                                   {
+                                       "name":  "man-lang_0.1.0_amd64.deb",
+                                       "size":  172845318,
+                                       "digest":  "sha256:c3d0e2b18402818886edc5bfe5c37e412cfa48220e59f703cc8c6558d584b44c"
+                                   },
+                                   {
+                                       "name":  "ManLang-Setup-0.1.0-x64.exe",
+                                       "size":  89791039,
+                                       "digest":  "sha256:be3812f4b68da901388b2cb5ddbe2b8ec971691230698953207a713d0e834754"
+                                   },
+                                   {
+                                       "name":  "SHA256SUMS",
+                                       "size":  514,
+                                       "digest":  "sha256:1465466777bf06e3f552bd0fef0c45395ed71ded3f132536b807a1043ed266b6"
+                                   },
+                                   {
+                                       "name":  "SHA256SUMS-linux",
+                                       "size":  291,
+                                       "digest":  "sha256:40c0a7c2e3ee5da078a22a29317446c7c460612d487dac277d0a3ad82c64c220"
+                                   }
+                               ]
+                },
+    "expected_sha256sums_linux":  {
+                                      "rpm":  "e00d2d6ad194efc659d54211432802daa6ed7d13b4d39369af422a8b6974055d",
+                                      "tar":  "1e25dd6d0b191c208ab0902d3b515e48e088c2f47bedcd9fbb5d98e44a731e59",
+                                      "deb":  "c3d0e2b18402818886edc5bfe5c37e412cfa48220e59f703cc8c6558d584b44c"
+                                  },
+    "sums_download":  {
+                          "SHA256SUMS-linux":  {
+                                                   "bytes":  291,
+                                                   "sha256":  "40c0a7c2e3ee5da078a22a29317446c7c460612d487dac277d0a3ad82c64c220",
+                                                   "api_digest":  "sha256:40c0a7c2e3ee5da078a22a29317446c7c460612d487dac277d0a3ad82c64c220",
+                                                   "digest_matches":  true,
+                                                   "saved_as":  "docs/l9.5/verify-f03-devlatest-SHA256SUMS-linux-2026-12-22.txt"
+                                               },
+                          "SHA256SUMS":  {
+                                             "bytes":  514,
+                                             "sha256":  "1465466777bf06e3f552bd0fef0c45395ed71ded3f132536b807a1043ed266b6",
+                                             "api_digest":  "sha256:1465466777bf06e3f552bd0fef0c45395ed71ded3f132536b807a1043ed266b6",
+                                             "digest_matches":  true,
+                                             "saved_as":  "docs/l9.5/verify-f03-devlatest-SHA256SUMS-2026-12-22.txt"
+                                         }
+                      },
+    "crosscheck":  {
+                       "linux_sums_lines_match_api_digests":  true,
+                       "linux_sums_lines_match_expected":  true,
+                       "note":  "SHA256SUMS-linux 3 行与 API digest 逐行一致；rpm/tar/deb 与候选文档期望一致；未下载大资产，故未做本地文件 SHA256 校验/全量 Strict"
+                   },
+    "download_attempt":  {
+                             "public_api_reachable":  true,
+                             "api_http":  200,
+                             "api_time_sec":  0.67,
+                             "asset_host":  "release-assets.githubusercontent.com",
+                             "head_without_ssl_no_revoke":  "timeout 20s (schannel CRYPT_E_REVOCATION_OFFLINE)",
+                             "ssl_no_revoke_required":  true,
+                             "range_test":  {
+                                                "url":  ".../man-lang_0.1.0_amd64.deb",
+                                                "range":  "0-2097151 (2MB)",
+                                                "max_time_sec":  90,
+                                                "result_http":  206,
+                                                "bytes":  2097152,
+                                                "time_sec":  60.6,
+                                                "speed_Bps":  34591,
+                                                "speed_MB_per_min":  2.08
+                                            },
+                             "full_assets":  {
+                                                 "rpm_bytes":  129346875,
+                                                 "tar_bytes":  174044716,
+                                                 "deb_bytes":  172845318,
+                                                 "total_bytes":  476236909,
+                                                 "total_MB":  454.2,
+                                                 "eta_at_measured_speed_min":  219,
+                                                 "note":  "约 3.6–3.8 小时（单流；修复 AI 469 先前测 ~2.8MB/min，同样超一轮）"
+                                             },
+                             "anomalies":  [
+                                               "无 --ssl-no-revoke 时 schannel 吊销检查离线 → HEAD 超时（20s）",
+                                               "带 --ssl-no-revoke 后 2MB range 成功但吞吐 ~34.6KB/s",
+                                               "另两次定向探测（-4 / --http1.1）对 rpm URL 返回 404（未下载 rpm）；不影响 deb 成功与 API/sums 核对"
+                                           ]
+                         },
+    "result":  "BLOCKED/TIMEOUT（按 Lead：公开不可达/超时写 blocked、不阻塞）：Linux 3 资产未下载；本地全量 6 资产 + 两 sums 的 Strict 未做；provenance 仍仅 Windows 4 资产；F-03 余项保持",
+    "local_f03_windows":  {
+                              "note":  "本机 F-03 重建（Strict OK）与 dev-latest CI run 502 构建产物不同（同 C 输入，构建环境/打包差异）；dev-latest SHA256SUMS 列 full=d72e2895.../Inno=be3812f4...（CI run 502）+ portable=baee3aba...（旧 12-12）→ dev-latest 仍非候选一致集",
+                              "local":  [
+                                            {
+                                                "name":  "man-lang-0.1.0-x86_64-pc-windows-msvc-portable.zip",
+                                                "bytes":  1772132,
+                                                "sha256":  "a377b477907b078e8239757593471b9f9ae03733749a3116e79ba9d547dc89b1"
+                                            },
+                                            {
+                                                "name":  "ManLang-Setup-0.1.0-x64.exe",
+                                                "bytes":  89712234,
+                                                "sha256":  "788f55381eedf986ad25ac29197f3b4fa64a2446958b6fd004f2f790b031c835"
+                                            },
+                                            {
+                                                "name":  "man-lang-0.1.0-x86_64-pc-windows-msvc-full.zip",
+                                                "bytes":  149973531,
+                                                "sha256":  "c0c73c49129894c225fc592dc63d1d88ddc80f1878dd9c1ab800558c865d3dd9"
+                                            }
+                                        ]
+                          },
+    "boundary":  "未下载 Linux 大资产；仅下载 2 个小 sums（291B/514B）；未跑 cargo/构建/安装器；未改 CI/核心/dist；VM≠真机；不写通过；F-01 保持 FIXED_AWAITING_REVIEW/OPEN；F-03 余项未关；IR 结论归 independent/Lead",
+    "next":  [
+                 "更快网络/镜像或 CI artifact+token（本机无 gh/token）",
+                 "后台多时窗口断点续传（476MB @ ~2MB/min ≈ 3.6-3.8h）",
+                 "WSL 重建（需 Rust/LLVM/rpmbuild；WSL 当前无 toolchain）",
+                 "Lead/independent 明确候选集口径（本地重建 Windows 集 vs CI-run-502 集；dev-latest 非一致集）"
+             ]
+}

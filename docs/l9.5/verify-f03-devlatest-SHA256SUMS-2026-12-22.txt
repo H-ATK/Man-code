@@ -1,0 +1,5 @@
+c3d0e2b18402818886edc5bfe5c37e412cfa48220e59f703cc8c6558d584b44c  man-lang_0.1.0_amd64.deb
+e00d2d6ad194efc659d54211432802daa6ed7d13b4d39369af422a8b6974055d  man-lang-0.1.0-1.x86_64.rpm
+d72e2895f9e5e2bfd17e43355d4fc29f991de00ab9ad7c845b445f6741056b11  man-lang-0.1.0-x86_64-pc-windows-msvc-full.zip
+baee3aba074477cba8ef67f87e29af3c1d40cae3f3d6df0e6ab341ced48807c7  man-lang-0.1.0-x86_64-pc-windows-msvc-portable.zip
+be3812f4b68da901388b2cb5ddbe2b8ec971691230698953207a713d0e834754  ManLang-Setup-0.1.0-x64.exe

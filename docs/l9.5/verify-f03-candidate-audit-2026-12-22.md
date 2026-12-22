@@ -31,6 +31,11 @@
 6. **F-02**：两片已落（D61/Inno 升级-降级-回滚-故障注入 smoke；本机夹具 ALL PASS）；余项（断电/权限/离线/Linux/卸载器损坏/clean VM）未做；离线 smoke 仍缺（REL-04 MISSING）。
 7. **F-06/F-07**：已落（审计 SOP；发布说明重写）。
 
+## 3.1 Linux 3 资产下载尝试（19:4x；Lead 批准；**BLOCKED/超时**）
+
+- 详见 `verify-f03-linux-assets-attempt-2026-12-22.md` + `.json`：GitHub API 匿名可达（HTTP 200；dev-latest release 479127198）；`SHA256SUMS-linux`（291B）已下载并与 **API digest 逐行一致**（rpm `e00d2d6a…`、tar `1e25dd6d…`、deb `c3d0e2b1…`）；大资产吞吐 ~34.6KB/s（2MB/60.6s ≈ 2.08MB/min）→ 总 476MB 约 3.6–3.8h → **按 Lead：超时写 blocked、不阻塞；未下载**；本地 6 资产全量 Strict/provenance 仍未做 → **F-03 余项保持；F-01 保持 FIXED_AWAITING_REVIEW/OPEN**。
+- **发现（供 Lead/独立评审核对）**：dev-latest `SHA256SUMS` 列 full `d72e2895…`/Inno `be3812f4…`（CI run 502@C）+ **portable `baee3aba…`（旧 12-12）**；本地 F-03 重建 full `c0c73c49…`/Inno `788f5538…`/portable `a377b477…` —— **同 C 的两个 Windows 构建集合不同**；dev-latest 仍非候选一致集（portable 旧 + provenance 未上传）。候选集口径（本地重建 vs CI-run-502；F-04 用哪套/是否重发 dev-latest）需 Lead/independent 明确。
+
 ## 4. 边界
 
 - 本审计为**候选资产自洽性**（commit/license/SBOM/sums/zip 结构/exe 清单/provenance）**只读复核**；**不证明**构建来源、**不证明** clean-VM/安装/升级/回滚/离线通过、**不证明**真机/物理 UEFI/板卡/NPU；**不替代** independent 复评与 Lead 验收；**不是发布**（D48 不签名；`is_release=false`）。

@@ -90,6 +90,13 @@ powershell -NoProfile -ExecutionPolicy Bypass -File scripts\install-verify-artif
 - **WSL**：Rust 两路并发 + static 慢；Lead 取消 root 路后无 rustup 进程/toolchain（partials ~54MB）；**决定暂不重装/换镜像**；`--no-run` 待 Lead 通知；最快日志来源=主线新 CI run。
 - **未验不变**：clean VM 安装/升级/回滚/离线、Fedora/RHEL、Windows 本地 VM、glibc cloud VM、交互 UAC、物理 UEFI/真机/板卡/NPU/物理 air-gap、Linux full 通过、第 7 跑；Gate-L `NOT_PASSED`；P0 GAP-25/07/03 `PARTIAL`；无发布；P0 不 waiver；IR 结论归 independent/Lead。
 
+## 5.5 19:4x 快照事实：F-03 Linux 资产下载尝试（BLOCKED/超时）+ dev-latest 非候选集（只读；非评审结论）
+
+- **尝试（Lead 批准；仅 Linux tar/deb/rpm；C=0c7224aa/run 502；不下载 cloud image/Windows ISO）**：GitHub API 匿名可达（HTTP 200；dev-latest release 479127198；assets=8）；`SHA256SUMS-linux`（291B，sha256 `40c0a7c2…`）与 `SHA256SUMS`（514B，`14654667…`）已下载并核对 API digest；**API digest ↔ SHA256SUMS-linux 逐行一致**（rpm `e00d2d6a…` 129,346,875B；tar `1e25dd6d…` 174,044,716B；deb `c3d0e2b1…` 172,845,318B；即候选文档期望）。大资产：无 `--ssl-no-revoke` 时 HEAD 20s 超时（schannel `CRYPT_E_REVOCATION_OFFLINE`）；加后 2MB range HTTP 206、60.6s（**34,591 B/s ≈ 2.08MB/min**）；总 **476,236,909B（454.2MB）** → 约 3.6–3.8h → **BLOCKED/超时（按 Lead 不阻塞）**；未下载大资产；`-4`/`--http1.1` 探测 rpm 返回 404（异常）。证据：`verify-f03-linux-assets-attempt-2026-12-22.{md,json}`、`verify-f03-devlatest-SHA256SUMS{,-linux}-2026-12-22.txt`。
+- **F-03 余项保持**：Linux 3 资产未本地化/未本地全量 Strict；本地 6 资产+两 sums Strict/provenance 未做；**F-03 未全关**；**F-01 保持 FIXED_AWAITING_REVIEW/OPEN**；F-04 未执行；F-05 release.yml 挂接未做。
+- **dev-latest 非候选一致集（事实）**：dev-latest `SHA256SUMS`：full `d72e2895…`（153,457,626B）、Inno `be3812f4…`（89,791,039B）、**portable `baee3aba…`（834,480B；旧 12-12）**；无 `release-provenance.json`。本地 F-03 重建：full `c0c73c49…`（149,973,531B）、portable `a377b477…`（1,772,132B）、Inno `788f5538…`（89,712,234B）→ **同 C 两个 Windows 构建集不同**；候选集口径（本地重建 vs CI-run-502；F-04 用哪套/是否重发 dev-latest）需 Lead/independent 明确；dev-latest 上传/portable/provenance = F-05/CI（主线/Lead）。
+- **未验不变**：Linux 资产本地 Strict/provenance；F-04 clean VM/安装/升级/回滚/离线；Fedora/RHEL；Windows 本地 VM；WSL Rust 未成；第 7 跑日志/skip 审计未做；IR-15 仍 OPEN；Gate-L `NOT_PASSED`；P0 `PARTIAL`；无发布；IR 结论归 independent/Lead。
+
 ## 6. 17:22 恢复后快照事实（2026-12-22 晚；只读；不跑 cargo/QEMU/VM）
 
 > 审计文件：`verify-release-readiness-2026-12-22-evening.json`、`verify-evidence-regen-plan-2026-12-22-evening.json`、`verify-install-artifacts-2026-12-22-evening.json`、`verify-install-artifacts-stage-2026-12-22-evening.json`（HEAD `d965d547`；`generated_at` 见各 JSON；只读）。

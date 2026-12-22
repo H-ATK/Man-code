@@ -52,6 +52,14 @@
 - **WSL**：Rust 两路并发 + static 慢；Lead 取消 root 路后无 rustup 进程、无 toolchain；**决定暂不重装/换镜像**；`--no-run` 等 Lead 通知；最快日志来源=主线新 CI run。
 - **需 Lead/用户**：新 run（第 7 跑）日志/TAIL/artifact → skip/覆盖审计；Linux 资产本地化/全量 Strict（下载需批准/或 WSL 重建）；F-03 余项/F-05 release.yml 挂接（CI，Lead/主线/verify 协作）；F-01/F-03 关闭由 Lead/independent；F-04 环境（Windows ISO/许可、glibc cloud image）；readiness/EV 重生成（M-01）。
 
+## 7. 19:4x 更新（F-03 Linux 3 资产下载尝试：BLOCKED/超时；API/sums 摘要核对；dev-latest 非候选集；F-01/F-04/F-05 保持）
+
+- **Lead 批准尝试下载 Linux 3 资产（仅 tar/deb/rpm；C=0c7224aa/run 502；不下载 cloud image/Windows ISO）** → **BLOCKED/超时（未下载）**：GitHub API 匿名可达（HTTP 200；dev-latest release 479127198；assets=8）；`SHA256SUMS-linux`（291B，sha256 `40c0a7c2…`）与 `SHA256SUMS`（514B，`14654667…`）已下载（1–2s）并核对 API digest；**API digest ↔ SHA256SUMS-linux 逐行一致**（rpm `e00d2d6a…` 129,346,875B；tar `1e25dd6d…` 174,044,716B；deb `c3d0e2b1…` 172,845,318B）。大资产：无 `--ssl-no-revoke` 时 HEAD 超时（schannel 吊销离线）；加后 2MB range 成功但 **34,591 B/s ≈ 2.08MB/min**（60.6s/2MB）；总 476,236,909B（454.2MB）→ 约 3.6–3.8h → **按 Lead 写 blocked、不阻塞**；`-4`/`--http1.1` 探测 rpm 返回 404（异常）。证据：`verify-f03-linux-assets-attempt-2026-12-22.{md,json}` + `verify-f03-devlatest-SHA256SUMS-linux-2026-12-22.txt` + `-SHA256SUMS-2026-12-22.txt`。
+- **F-03 余项保持**：Linux 3 资产未本地化/未本地全量 Strict；本地 6 资产+两 sums 的 Strict/provenance 未做；**F-03 未全关**；**F-01 保持 FIXED_AWAITING_REVIEW/OPEN**（等 F-03 余项 + independent task-17 + F-04；不提前关）。
+- **发现（供 Lead/independent）**：**dev-latest 仍非候选一致集**——dev-latest `SHA256SUMS` 列 full `d72e2895…`（153,457,626B）/Inno `be3812f4…`（89,791,039B）+ **portable `baee3aba…`（834,480B，旧 12-12）**；本地 F-03 重建 full `c0c73c49…`（149,973,531B）/portable `a377b477…`（1,772,132B）/Inno `788f5538…`（89,712,234B）→ **同 C 的两个 Windows 构建集不同**；dev-latest 缺 `release-provenance.json`；候选集口径需 Lead/independent 明确；dev-latest 上传/portable = F-05/CI（主线/Lead，不在本线范围）。
+- **F-04/F-05/IR-15**：F-04 clean VM 仍未执行；F-05 release.yml 挂接未做；IR-15 等第 7 跑日志/TAIL/artifact；skip/覆盖审计未做；WSL Rust 暂不重装。
+- **解除阻塞选项**：更快网络/镜像；CI artifact+token；后台 3.6–3.8h 断点续传；WSL 重建（需 toolchain）；或 Lead 明确以本地 Windows 集 + CI-run-502 Linux 资产为候选口径（未擅自执行）。
+
 ## 4. 未完成 / 停点 / 边界
 
 - **未完成**：本地 WSL（未装）；本地 glibc VM/Fedora（镜像未下载）；Windows 本地 VM（ISO/许可）；Linux full 完整日志/skip 审计（无 gh/token，WSL 未就绪）；F-03 重建后 clean VM/升级/回滚/离线；F-04 回填；F-05 release.yml 挂接；F-02 余项；独立评审结论（不归本线）。
