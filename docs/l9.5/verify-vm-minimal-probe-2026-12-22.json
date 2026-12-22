@@ -42,7 +42,7 @@
     "result":  {
                    "success":  true,
                    "error":  "",
-                   "transcript_log":  "C:\\Users\\20823\\AppData\\Local\\Temp\\verify-vm-minimal-probe-2026-12-22.log",
+                   "transcript_log":  "docs/l9.5/verify-vm-minimal-probe-2026-12-22.transcript.txt",
                    "own_qemu_pid":  29136,
                    "still_other_qemu_after":  [
 

@@ -2,7 +2,7 @@
 
 > 角色：并行 AI-2 `verify-release`（task-12；Lead 2026-12-22 18:14 批准窗口；18:17 用户暂停前完成）。
 > 执行：`scripts/verify-vm-minimal-probe.ps1`（只读；**不下载**；**`-nic none`**；**`-accel tcg`**；无 cargo/构建/全量门；不碰 CI/核心；只清本脚本启动的 QEMU PID；持 `ai-write.lock` 运行后释放）。
-> 机器可读：`docs/l9.5/verify-vm-minimal-probe-2026-12-22.json`；原始串口 transcript：`docs/l9.5/verify-vm-minimal-probe-2026-12-22.log`（64 行，**权威**）；环境审计：`docs/l9.5/verify-vm-env-audit-2026-12-22.json`。
+> 机器可读：`docs/l9.5/verify-vm-minimal-probe-2026-12-22.json`；原始串口 transcript：`docs/l9.5/verify-vm-minimal-probe-2026-12-22.transcript.txt`（64 行，**权威**）；环境审计：`docs/l9.5/verify-vm-env-audit-2026-12-22.json`。
 > **口径**：本证据只证明「本机 QEMU x86_64 + 既有本地 Alpine 资产 + TCG + `-nic none` 可启动一个干净 Alpine 访客，且访客内无宿主工具链」。**不是** clean Windows/Fedora/RHEL、**不是** 干净 Linux full 安装、**不是** Linux full cargo 测试、**不是** 离线安装验收（仅 VM `-nic none` 隔离）、**不是** 真机/物理 UEFI/板卡/NPU；不宣称任何门/发布通过。
 
 ## 1. 结果（最终一次成功跑；18:17:14 起，58.9s；PID 29136）
@@ -23,9 +23,9 @@
 | 根目录 | 原始日志 L48-49：`bin etc lib mnt proc run srv tmp var dev home media opt root sbin sys usr`（Alpine live 标准布局） |
 | 清理 | `poweroff` + 仅对自有 PID `Stop-Process`；`still_other_qemu_after=[]`；未杀任何其他进程；锁已释放 |
 
-> 说明：① 首次试跑（18:14:48 起，105.4s，PID 32000）因探针里 `ls /sys/class/net | tr` 输出与标记同行导致 45s 等待；已修正命令后重跑（58.9s，PID 29136）为最终证据，两次均 `ok=True`、均无下载/无 cargo、均只清自有 PID。② 当前 JSON 的 `parsed.net_interfaces`/`root_entries` 解析受 ANSI 转义/echo 影响（`net=[]`、root 含 ANSI 片段）；**原始日志为权威**（L48-49、L59）；脚本解析后续可再修，不影响本证据事实（日志原文已入库 `docs/l9.5/verify-vm-minimal-probe-2026-12-22.log`）。
+> 说明：① 首次试跑（18:14:48 起，105.4s，PID 32000）因探针里 `ls /sys/class/net | tr` 输出与标记同行导致 45s 等待；已修正命令后重跑（58.9s，PID 29136）为最终证据，两次均 `ok=True`、均无下载/无 cargo、均只清自有 PID。② 当前 JSON 的 `parsed.net_interfaces`/`root_entries` 解析受 ANSI 转义/echo 影响（`net=[]`、root 含 ANSI 片段）；**原始日志为权威**（L48-49、L59）；脚本解析后续可再修，不影响本证据事实（日志原文已入库 `docs/l9.5/verify-vm-minimal-probe-2026-12-22.transcript.txt`）。
 
-## 2. 原始日志摘录（`verify-vm-minimal-probe-2026-12-22.log`）
+## 2. 原始日志摘录（`verify-vm-minimal-probe-2026-12-22.transcript.txt`）
 
 ```
 ### cat /etc/os-release; echo OS_OK

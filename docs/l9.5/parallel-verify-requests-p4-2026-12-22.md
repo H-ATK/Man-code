@@ -20,7 +20,7 @@
 
 - 命令：`scripts\verify-vm-minimal-probe.ps1`（`-accel tcg -m 1024 -smp 1 -nic none -kernel/-initrd 本地 alpine-boot -cdrom 本地 alpine-virt.iso -serial tcp -display none -no-reboot`）；持 `ai-write.lock`（内容 `parallel AI-2 …`）；全程无 cargo/check/其他 QEMU。
 - 事实：Alpine Linux v3.22（3.22.8）；Linux 6.12.115-0-virt x86_64；PID1 init；root；PATH `/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin`；工具缺失列表见 §1；`/sys/class/net` 仅 `lo`；cmdline `console=ttyS0`；根目录标准 Alpine 布局。
-- 原始日志：`verify-vm-minimal-probe-2026-12-22.log`（64 行，权威；L59 `lo NET_OK`）；JSON `parsed.net_interfaces/root_entries` 受 ANSI/echo 影响（日志为准；脚本解析后续修）。
+- 原始日志：`verify-vm-minimal-probe-2026-12-22.transcript.txt`（64 行，权威；L59 `lo NET_OK`；`.log` 被 `.gitignore` 忽略故以 `.transcript.txt` 入库）；JSON `parsed.net_interfaces/root_entries` 受 ANSI/echo 影响（日志为准；脚本解析后续修）。
 - 口径：**QEMU VM（Alpine live/musl/TCG/`-nic none`）**；**≠** clean Windows/Fedora/RHEL/干净 Linux full 安装/Linux full cargo 测试/离线安装验收/真机/物理 UEFI/板卡/NPU/物理 air-gap；不关闭 IR/F；不写通过。
 - 首次试跑 105.4s（PID 32000；net 命令无换行导致 45s 等待；已修正后重跑 58.9s 为最终证据）；两次均只清自有 PID、无下载/无 cargo。
 

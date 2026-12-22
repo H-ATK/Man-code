@@ -1,0 +1,65 @@
+
+### cat /etc/os-release; echo OS_OK
+cat /etc/os-release; echo OS_OK
+NAME="Alpine Linux"
+ID=alpine
+VERSION_ID=3.22.8
+PRETTY_NAME="Alpine Linux v3.22"
+HOME_URL="https://alpinelinux.org/"
+BUG_REPORT_URL="https://gitlab.alpinelinux.org/alpine/aports/-/issues"
+OS_OK
+localhost:~# [6n
+### uname -a; echo UNAME_OK
+uname -a; echo UNAME_OK
+Linux localhost 6.12.115-0-virt #1-Alpine SMP PREEMPT_DYNAMIC 2026-11-01 10:34:06 x86_64 Linux
+UNAME_OK
+localhost:~# [6n
+### cat /proc/1/comm; id; echo PROC_OK
+cat /proc/1/comm; id; echo PROC_OK
+init
+uid=0(root) gid=0(root) groups=0(root),0(root),1(bin),2(daemon),3(sys),4(adm),6(disk),10(wheel),11(floppy),20(dialout),26(tape),27(video)
+PROC_OK
+localhost:~# [6n
+### echo PATH=$PATH; echo PATH_OK
+echo PATH=$PATH; echo PATH_OK
+PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
+PATH_OK
+localhost:~# [6n
+### for t in rustc cargo clang gcc g++ make git python3 curl wget ld.lld llvm-as; do if command -v $t >/dev/null 2>&1; then echo TOOL_PRESENT:$t; else echo TOOL_MISSING:$t; fi; done; echo TOOLS_OK
+for t in rustc cargo clang gcc g++ make git python3 curl wget ld.ll
+d llvm-as; do if command -v $t >/dev/null 2>&1; then echo TOOL_PRESENT:$t; else 
+echo TOOL_MISSING:$t; fi; done; echo TOOLS_OK
+TOOL_MISSING:rustc
+TOOL_MISSING:cargo
+TOOL_MISSING:clang
+TOOL_MISSING:gcc
+TOOL_MISSING:g++
+TOOL_MISSING:make
+TOOL_MISSING:git
+TOOL_MISSING:python3
+TOOL_MISSING:curl
+TOOL_PRESENT:wget
+TOOL_MISSING:ld.lld
+TOOL_MISSING:llvm-as
+TOOLS_OK
+localhost:~# [6n
+### ls /; echo LS_OK
+ls /; echo LS_OK
+[1;34mbin[m    [1;34metc[m    [1;34mlib[m    [1;34mmnt[m    [1;34mproc[m   [1;34mrun[m    [1;34msrv[m    [1;34mtmp[m    [1;34mvar[m
+[1;34mdev[m    [1;34mhome[m   [1;34mmedia[m  [1;34mopt[m    [1;34mroot[m   [1;34msbin[m   [1;34msys[m    [1;34musr[m
+LS_OK
+localhost:~# [6n
+### cat /proc/cmdline; echo CMDLINE_OK
+cat /proc/cmdline; echo CMDLINE_OK
+console=ttyS0
+CMDLINE_OK
+localhost:~# [6n
+### ls /sys/class/net; echo NET_OK
+ls /sys/class/net; echo NET_OK
+[1;36mlo[m
+NET_OK
+localhost:~# [6n
+### echo PROBE_DONE
+echo PROBE_DONE
+PROBE_DONE
+localhost:~# [6n
