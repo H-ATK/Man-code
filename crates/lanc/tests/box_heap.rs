@@ -507,7 +507,8 @@ fn box_owned_element_rules() {
 /// `box_new(hashmap_new())`/`box_new(box_new(vec_new()))` 推断（期望类型递归传给实参）；内建接收者自动解引用
 /// （`vec_push(b, x)`/`vec_len(b)`/`vec_get(b, i)`/`vec_clear(b)`/`string_len(b)`/`hashmap_insert(b, k, v)`/
 /// `hashmap_get(b, k)`/`hashmap_len(b)`/`hashmap_take` 走 `*b`）；`box_take` 取回 Map；`for x in b`（Box<Vec>）；
-/// `Box<Box<Vec>>` 只读 `vec_len(**bb)`；`Box<Vec<String>>` push 后 `vec_len`；显式 `*b` 仍可用。`--run` exit 0。
+/// `Box<Box<Vec>>` 读 `vec_len(**bb)`、**写** `vec_push(*bb, ..)`（B3-R21 起 `place_mutability` 递归：需 `let mut bb`）；
+/// `Box<Box<HashMap>>` 写 `hashmap_insert(*mm, ..)`；`Box<Vec<String>>` push 后 `vec_len`；显式 `*b` 仍可用。`--run` exit 0。
 #[test]
 fn boxed_containers_auto_deref_and_inference() {
     let hdr = "#[panic_handler]\nfn on_panic() ! { loop { } }\n";
@@ -530,6 +531,18 @@ fn boxed_containers_auto_deref_and_inference() {
     vec_push(inner, 5i64)
     let bb: Box<Box<Vec<i64>>> = box_new(box_new(inner))
     assert_eq(vec_len(**bb), 1usize)
+    let mut bbw: Box<Box<Vec<i64>>> = box_new(box_new(vec_new()))
+    vec_push(*bbw, 7i64)
+    vec_push(*bbw, 8i64)
+    assert_eq(vec_len(*bbw), 2usize)
+    assert_eq(vec_len(**bbw), 2usize)
+    let mut sum2: i64 = 0i64
+    for x in **bbw { sum2 = sum2 + x }
+    assert_eq(sum2, 15i64)
+    let mut mm: Box<Box<HashMap<i64, i64>>> = box_new(box_new(hashmap_new()))
+    hashmap_insert(*mm, 5i64, 6i64)
+    assert_eq(hashmap_len(*mm), 1usize)
+    assert_eq(hashmap_get(*mm, 5i64), 6i64)
     let mut m: Box<HashMap<i64, i64>> = box_new(hashmap_new())
     hashmap_insert(m, 1i64, 2i64)
     hashmap_insert(m, 3i64, 4i64)
@@ -567,7 +580,8 @@ fn boxed_containers_auto_deref_and_inference() {
 /// B3-R4 续（边界/负例）：自动解引用只对 `Box<Vec|String|HashMap>` 一层生效——不可变绑定写 `E-TYPE-MISMATCH`；
 /// 元素类型不符；`string_len` 对 `Box<Vec>` / `vec_len` 对 `Box<i64>` 不解引用（报原类型）；`Box<&i64>` 仍
 /// `E-UNSUPPORTED`；无类型上下文 `box_new(hashmap_new())` 仍 `E-INFER-AMBIGUOUS`；`Box<HashMap>` 不可变插入拒绝；
-/// 多层 `Box<Box<Vec>>` 写（`vec_push(*bb, ..)`）拒绝（只读 `**bb` 支持）。
+/// **B3-R21 起**多层 `Box<Box<Vec>>` 写（`vec_push(*bb, ..)`/`hashmap_insert(*mm, ..)`）**放开**（`place_mutability`
+/// 递归内部地点，需 `let mut bb`；旧 R4 边界「只读 `**bb`、写拒绝」）；`let bb` 非 mut 仍 `E-TYPE-MISMATCH`。
 #[test]
 fn boxed_container_boundaries() {
     let hdr = "#[panic_handler]\nfn on_panic() ! { loop { } }\n";
@@ -615,8 +629,8 @@ fn boxed_container_boundaries() {
             "hashmap_insert` 要修改 HashMap，第一参必须是可变地点",
         ),
         (
-            "box_multi_nested_write.man",
-            "fn main() i64 {\n    let mut bb: Box<Box<Vec<i64>>> = box_new(box_new(vec_new()))\n    vec_push(*bb, 1i64)\n    return 0i64\n}\n",
+            "box_multi_nested_write_immut.man",
+            "fn main() i64 {\n    let bb: Box<Box<Vec<i64>>> = box_new(box_new(vec_new()))\n    vec_push(*bb, 1i64)\n    return 0i64\n}\n",
             "E-TYPE-MISMATCH",
             "vec_push` 要修改这个 Vec，第一参必须是可变地点",
         ),

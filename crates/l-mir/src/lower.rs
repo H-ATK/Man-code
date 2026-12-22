@@ -8623,21 +8623,38 @@ impl<'a> FnBuilder<'a> {
                 //    由 move_check 报 `E-MOVE-OUT-OF-REF`）。
                 // 旧代码对引用变量本身取地址/传引用值：`&r`（`&(&mut C)`）被当成 `&C` 传给 `&self` 方法、
                 // 或把 `&mut C` 的指针字节当 `C` 传给按值方法 → **静默错值**（d4/e1/e2/e3/e4/f4 实测垃圾值）。
-                let recv_ref_inner = if matches!(
-                    recv.ty.map(|t| self.types.data(t)),
-                    Some(l_types::TyData::Ref { .. })
-                ) {
-                    match recv.ty.map(|t| self.types.data(t)) {
-                        Some(l_types::TyData::Ref { inner, .. }) => Some(*inner),
-                        _ => None,
-                    }
-                } else {
-                    None
+                //
+                // B3-R21（GAP-03/GL-11c）：**`Box` 自动解引用方法调用**——`b.len2()`/`b.bump()`/`b.take()`
+                // （`b: Box<T>`/`Box<Box<T>>`）、`(&b).m()`、`(&mut b).m()`：接收者地点先按「**一层 `Ref` +
+                // 任意层 `Box`**」剥到 `self` 值类型（`recv_ty` 解掉一层 `&`/`&mut` = `self_ty`），再取 `&`/`&mut`
+                // 或按 `*b` 取值——与显式 `(*b).m()`/`(**b).m()` 同形（MIR `ref _1.*` / `copy _1.*`）。
+                // `Ref` 仍只剥一层（嵌套 `&mut &mut` 由 check 报 `E-METHOD-NOT-FOUND`，不会到 lowering）。
+                let self_ty = match *self.types.data(recv_ty) {
+                    l_types::TyData::Ref { inner, .. } => inner,
+                    _ => recv_ty,
                 };
+                let mut deref_chain: Vec<TyId> = Vec::new();
+                let mut chain_has_ref = false;
+                let mut chain_has_box = false;
+                if !already {
+                    if let Some(rt) = recv.ty {
+                        let mut t = rt;
+                        if let l_types::TyData::Ref { inner, .. } = *self.types.data(t) {
+                            deref_chain.push(inner);
+                            chain_has_ref = true;
+                            t = inner;
+                        }
+                        while let l_types::TyData::Box(inner) = *self.types.data(t) {
+                            deref_chain.push(inner);
+                            chain_has_box = true;
+                            t = inner;
+                        }
+                    }
+                }
                 let recv_operand = if already {
                     self.lower_operand(recv)?
                 } else {
-                    let needs_place = recv_ref_inner.is_some()
+                    let needs_place = !deref_chain.is_empty()
                         || matches!(
                             receiver,
                             l_hir::HirReceiver::Ref | l_hir::HirReceiver::RefMut
@@ -8672,17 +8689,27 @@ impl<'a> FnBuilder<'a> {
                                 Place::local(tmp)
                             }
                         };
+                        // 统一按解引用链剥到 `self` 值（空链 = 接收者本身就是 `self` 值；Ref 仅一层 + Box 任意层）
+                        for ty_ in &deref_chain {
+                            place.projections.push(Projection::Deref { ty: *ty_ });
+                        }
                         if matches!(receiver, l_hir::HirReceiver::Value) {
-                            // `r.byval()`：取 `*r`（Copy 按值拷贝；owned → move_check E-MOVE-OUT-OF-REF）
-                            place.projections.push(Projection::Deref {
-                                ty: recv_ref_inner.expect("Value 分支只给引用接收者"),
-                            });
-                            Operand::Copy(place)
-                        } else {
-                            // Ref/RefMut：引用接收者 → 先解引用到被指对象，再取 `&`/`&mut` 重借用（`&*r`）
-                            if let Some(inner) = recv_ref_inner {
-                                place.projections.push(Projection::Deref { ty: inner });
+                            // `r.byval()`/`b.take()`：取解引用后的值（Copy 按值拷贝；owned 见下）
+                            let op = Operand::Copy(place);
+                            // B3-R21：`b.take()`（owned `Box` 链、无 `Ref`）等价 `(*b).take()`——内容整体搬进
+                            // callee（callee 的 owned `self` 函数末 drop 一次）；这里按地点路径标 moved →
+                            // Box 释放走 B2-R10 守卫（`*` 子树 moved → 只 `free` 外壳、不 drop 内容）。
+                            // 链含 `Ref`（`r.take()`，`r: &mut Box<S>`/`&Box<S>`）或纯 Ref（`r.byval()`）→
+                            // **不标** → move_check 报 `E-MOVE-OUT-OF-REF`（R13 边界）。
+                            if chain_has_box
+                                && !chain_has_ref
+                                && self.types.data(self_ty).needs_drop(self.types)
+                            {
+                                self.mark_operand_moved(&op);
                             }
+                            op
+                        } else {
+                            // Ref/RefMut：解引用链后取 `&`/`&mut` 重借用（`&*r`/`&*b`/`&mut **b`）
                             let tmp = self.new_live_temp(recv_ty);
                             self.stmt_dead.push(tmp);
                             self.emit(Statement::Assign {
@@ -8697,16 +8724,16 @@ impl<'a> FnBuilder<'a> {
                         }
                     }
                 };
-                // B3-R20（GAP-03 P0 修复）：**按值 `self` 方法**（`s.take()`，接收者类型 == 目标 `self` 参数类型、
-                // 且 owned/needs_drop）→ 调用把接收者**整体搬进**被调函数：callee 的 `self` 是 owned 参数，
-                // 函数末会 `drop(_0)` 一次。旧 lowering 只 `Copy` 地点、**没标 moved** → 调用方作用域末又 drop
-                // 一次 → `E-DOUBLE-DROP`（`let s = S(..); s.take()`；`a.byval()` 含 drop 字段的旧边界）。
-                // 这里与 `mark_user_call_args_moved` 对齐：按地点路径标 moved（字段/动态下标由
-                // `mark_place_moved` 清 flag/通配；Copy 类型不标也不需要）。move_check 早已把 owned 接收者
-                // 当按值实参（`Callee::Fn` args[0]）标 moved/查 use-after-move；borrow 早已按「移动即写」查冲突——
-                // 缺的只是 lowering 自己的 moved 集（决定调用方是否再发 Drop）。
-                // 注：`r.byval()`（`r: &S/&mut S` → `*r`）走上面的 `recv_ref_inner` 分支：owned 由 move_check
-                // 报 `E-MOVE-OUT-OF-REF`，**不**在这里标 moved（否则会误清借用的根 flag）。
+                // B3-R20（GAP-03 P0 修复）：**按值 `self` 方法**（`s.take()` / `(*b).take()`：接收者类型 ==
+                // 目标 `self` 参数类型、且 owned/needs_drop）→ 调用把接收者**整体搬进**被调函数：callee 的
+                // `self` 是 owned 参数，函数末会 `drop(_0)` 一次。旧 lowering 只 `Copy` 地点、**没标 moved** →
+                // 调用方作用域末又 drop 一次 → `E-DOUBLE-DROP`。这里与 `mark_user_call_args_moved` 对齐：
+                // 按地点路径标 moved（字段/动态下标由 `mark_place_moved` 清 flag/通配；Copy 类型不标也不需要）。
+                // move_check 早已把 owned 接收者当按值实参（`Callee::Fn` args[0]）标 moved/查 use-after-move；
+                // borrow 早已按「移动即写」查冲突——缺的只是 lowering 自己的 moved 集。
+                // 注：`r.byval()`（`r: &S/&mut S` → `*r`）与 `b.take()`（`Box` 链，见上）走 `deref_chain` 分支：
+                // 前者 owned 由 move_check 报 `E-MOVE-OUT-OF-REF`（**不**在 `already` 这里标 moved）；
+                // 后者已在上面标 moved。
                 if already
                     && matches!(receiver, l_hir::HirReceiver::Value)
                     && self.types.data(recv_ty).needs_drop(self.types)

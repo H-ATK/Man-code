@@ -5291,13 +5291,34 @@ impl Checker<'_> {
                 }
                 // D65 S3：先按接收者类型精确找；找不到再剥一层引用
                 // （`self` / `r` 是 `&T` 时，方法按 `T` 的 impl 解析）
+                //
+                // B3-R21（GAP-03/GL-11c）：**`Box` 自动解引用方法调用**——`b.m()`（`b: Box<T>`/`Box<Box<T>>`）、
+                // `(&b).m()`、`(&mut b).m()` 按最内层 `T` 找方法（`Box` 链任意层）；`Ref` 仍**只剥一层**
+                // （嵌套 `&mut &mut T` 仍 `E-METHOD-NOT-FOUND`，R13 边界不变）。lowering 对应做
+                // `Ref`/`Box` 解引用链（见 `lower.rs` 方法调用 Static 分支）。
                 let mut dispatch_ty = recv_ty;
                 let mut found = self.find_method(recv_ty, method);
                 if found.is_none() {
-                    if let l_types::TyData::Ref { inner, .. } = self.types.data(recv_ty).clone() {
-                        found = self.find_method(inner, method);
+                    let mut probe = recv_ty;
+                    if let l_types::TyData::Ref { inner, .. } = self.types.data(probe).clone() {
+                        probe = inner;
+                        found = self.find_method(probe, method);
                         if found.is_some() {
-                            dispatch_ty = inner;
+                            dispatch_ty = probe;
+                        }
+                    }
+                    if found.is_none() {
+                        let mut t = probe;
+                        let mut stepped = false;
+                        while let l_types::TyData::Box(inner) = self.types.data(t).clone() {
+                            t = inner;
+                            stepped = true;
+                        }
+                        if stepped {
+                            found = self.find_method(t, method);
+                            if found.is_some() {
+                                dispatch_ty = t;
+                            }
                         }
                     }
                 }
@@ -7768,15 +7789,22 @@ impl Checker<'_> {
                 // GL-11c R25/R26：`*b = …` 需要 `let mut b`；R26 起非 Copy 有析构元素（String/Vec/Box/含堆聚合）
                 // 不能直接写回（旧值需要先析构；第一刀用 `box_take` 取回后重新 `box_new`）。
                 Some(TyData::Box(_elem)) => {
+                    // B3-R21（GAP-03/GL-11c）：`Box` 链/引用上的可写性递归——`(*b)`/`(**b)`（`let mut b`）、
+                    // `*r`/`**r`（`r: &mut Box<…>`）都按内部地点可写判定（旧实现只认「`*b` 的 `b` 是
+                    // `let mut` 局部」→ `(**b).bump()`/`b.bump()`（`Box<Box<S>>`）误报「要求接收者可写」）。
                     let bind_mut = match &inner.kind {
                         HirExprKind::Local(id) => match self.muts.get(id) {
                             Some(true) => Ok(true),
                             Some(false) => Ok(false),
                             None => Err(PlaceMut::NotAPlace),
                         },
-                        _ => Err(PlaceMut::No(
-                            "Box 元素写只支持 `*b = …`（`b` 是 `let mut` 局部）".to_string(),
-                        )),
+                        _ => match self.place_mutability(inner) {
+                            PlaceMut::Yes => Ok(true),
+                            PlaceMut::No(m) => {
+                                Err(PlaceMut::No(format!("Box 元素写需要内部地点可写（{m}）")))
+                            }
+                            PlaceMut::NotAPlace => Err(PlaceMut::NotAPlace),
+                        },
                     };
                     match bind_mut {
                         Ok(false) => PlaceMut::No(

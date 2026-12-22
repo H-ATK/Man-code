@@ -20,6 +20,14 @@
 //! 数组元素/条件分支 flag 清），调用方不再二次 Drop（旧：`E-DOUBLE-DROP`）。引用接收者（`r.byval()`，`r: &S/&mut S`）
 //! 仍拒绝 owned（`E-MOVE-OUT-OF-REF`）；`Box<S>` 上方法调用整体未做（`E-METHOD-NOT-FOUND`，GAP-03 余项）；
 //! `Vec<S>`（非 Copy 元素）下标仍不支持（`E-UNSUPPORTED`）。见 `by_value_self_*` 两测试。
+//!
+//! **B3-R21（GAP-03/GL-11c）**：**`Box` 自动解引用方法调用**——`b.m()`（`b: Box<T>`/`Box<Box<T>>`）、
+//! `(&b).m()`、`(&mut b).m()` 与显式 `(*b).m()`/`(**b).m()` 同形（MIR `ref b.*`/`copy b.*`）：
+//! check 按「一层 `Ref` + 任意层 `Box`」找最内层 `T` 的方法（`&mut &mut T` 仍 `E-METHOD-NOT-FOUND`）；
+//! lowering 按 `Ref`/`Box` 解引用链取 `&`/`&mut` 或按 `*b` 取值；`Box` 上按值 `self` 的 owned 值
+//! （`b.take()`）等价 `(*b).take()`——内容搬进 callee（callee drop 一次），调用方标 moved → Box 释放
+//! 只 `free` 外壳；`r.take()`（`r: &mut Box<S>`/`&Box<S>`）仍 `E-MOVE-OUT-OF-REF`；
+//! `place_mutability` 支持 `Box` 链递归（`(**b).bump()`/`b.bump()` 需 `let mut b`）。见 `box_receiver_*` 两测试。
 //! 配套（同轮）：`resolve.rs` 闭包内 `&mut self` 方法调用自动判写（见 `closure_owned_capture.rs`）。
 
 use std::path::PathBuf;
@@ -289,6 +297,114 @@ fn by_value_self_move_rules() {
     ];
     for (name, body, code, needle) in cases {
         let src = source("byvalneg", name, &body);
+        let (c, _o, err) = run_in(&home, &["--check", src.to_str().expect("utf8")]);
+        assert_eq!(c, Some(1), "[{name}] 应报错 exit 1：{err}");
+        assert!(err.contains(code), "[{name}] 应含 `{code}`：{err}");
+        assert!(err.contains(needle), "[{name}] 应含 `{needle}`：{err}");
+    }
+    let _ = std::fs::remove_dir_all(&home);
+}
+
+/// B3-R21（GAP-03/GL-11c）：**`Box` 自动解引用方法调用**——`b.len2()`/`b.bump()`/`b.take()`（`b: Box<S>`）、
+/// `Box<Box<S>>` 链同形、`(&b).len2()`、`(&mut b).bump()`、`Box<C>`（Copy）按值 `self`、trait impl 方法经
+/// `Box<S>` 调用。断言：`--check` 0、`--run` 真跑 exit 0（内容搬出 + Box 外壳 free 不发生双 free/崩）；
+/// MIR 出现 `= ref _N.*`（`&self`/`&mut self` 经 Box 解引用重借用）与嵌套 `.*.*`（Box 链）。
+#[test]
+fn box_receiver_method_calls() {
+    let home = target_home("boxrecvpos");
+    std::fs::create_dir_all(dir("boxrecvpos")).expect("建目录");
+    let src = source(
+        "boxrecvpos",
+        "box_recv_pos.man",
+        "#[panic_handler]\nfn on_panic() ! {\n    loop { }\n}\ntrait Show {\n    fn show(&self) i64\n}\nstruct S {\n    s: String\n}\nimpl S {\n    fn len2(&self) i64 {\n        return string_len(self.s) as i64\n    }\n    fn bump(&mut self) {\n        self.s = string_from(\"xyz\")\n    }\n    fn take(self) i64 {\n        return string_len(self.s) as i64\n    }\n}\nimpl Show for S {\n    fn show(&self) i64 {\n        return string_len(self.s) as i64 + 100i64\n    }\n}\nstruct C {\n    x: i64\n}\nimpl C {\n    fn get(self) i64 {\n        return self.x\n    }\n}\nfn main() i64 {\n    let b: Box<S> = box_new(S(string_from(\"ab\")))\n    if b.len2() != 2i64 {\n        return 1i64\n    }\n    if b.show() != 102i64 {\n        return 2i64\n    }\n    let mut m: Box<S> = box_new(S(string_from(\"ab\")))\n    m.bump()\n    if m.len2() != 3i64 {\n        return 3i64\n    }\n    let t: Box<S> = box_new(S(string_from(\"abcd\")))\n    if t.take() != 4i64 {\n        return 4i64\n    }\n    let bb: Box<Box<S>> = box_new(box_new(S(string_from(\"abc\"))))\n    if bb.len2() != 3i64 {\n        return 5i64\n    }\n    let mut mb: Box<Box<S>> = box_new(box_new(S(string_from(\"ab\"))))\n    mb.bump()\n    if mb.len2() != 3i64 {\n        return 6i64\n    }\n    let tb: Box<Box<S>> = box_new(box_new(S(string_from(\"abcde\"))))\n    if tb.take() != 5i64 {\n        return 7i64\n    }\n    let rb: Box<S> = box_new(S(string_from(\"ab\")))\n    let r: &Box<S> = &rb\n    if r.len2() != 2i64 {\n        return 8i64\n    }\n    let mut qb: Box<S> = box_new(S(string_from(\"ab\")))\n    let rm: &mut Box<S> = &mut qb\n    rm.bump()\n    if rm.len2() != 3i64 {\n        return 9i64\n    }\n    let bx: Box<C> = box_new(C(5i64))\n    if bx.get() != 5i64 {\n        return 10i64\n    }\n    return 0i64\n}\n",
+    );
+    let (c, out, err) = run_in(&home, &["--check", src.to_str().expect("utf8")]);
+    assert_eq!(c, Some(0), "--check 应通过：{out}{err}");
+    let (c, out, err) = run_in(&home, &["--run", src.to_str().expect("utf8")]);
+    assert_eq!(
+        c,
+        Some(0),
+        "--run 应 exit 0（Box 内容搬出/重借用不得双 free/垃圾值）：{out}{err}"
+    );
+    let (c, mir, err) = run_in(&home, &["--emit-mir", src.to_str().expect("utf8")]);
+    assert_eq!(c, Some(0), "--emit-mir 应通过：{err}");
+    assert!(
+        mir.lines()
+            .any(|l| l.contains("= ref ") && l.contains(".*")),
+        "经 Box 的 `&self`/`&mut self` 调用应取 `ref _N.*`（解引用后重借用）：\n{mir}"
+    );
+    assert!(
+        mir.contains(".*.*"),
+        "`Box<Box<S>>` 链应出现两层解引用 `.*.*`：\n{mir}"
+    );
+    let _ = std::fs::remove_dir_all(&home);
+}
+
+/// B3-R21（GAP-03/GL-11c）`Box` 自动解引用方法调用的规则/边界：
+/// ① `b.bump()`（`&mut self`）但 `b` 非 `let mut` → `E-TYPE-MISMATCH`「要求接收者可写」；
+/// ② `&Box<S>` 上调 `&mut self` → `E-TYPE-MISMATCH`「不能通过 `&T` 调用」；
+/// ③ `r.take()`（`r: &mut Box<S>`，按值 owned）→ `E-MOVE-OUT-OF-REF`（不能搬出引用里的 Box 内容）；
+/// ④ 嵌套 `&mut &mut C` → 仍 `E-METHOD-NOT-FOUND`（R13 单层解引用边界不变）；
+/// ⑤ `b.nope()` → `E-METHOD-NOT-FOUND`；⑥ `let r=&b; b.bump()` → `E-BORROW-CONFLICT`；
+/// ⑦ 未初始化 `Box` 调方法 → `E-UNINIT-USE`；⑧ `b.take()` 后再 `b.len2()` → `E-USE-AFTER-MOVE`。
+#[test]
+fn box_receiver_method_boundaries() {
+    prepare("boxrecvneg");
+    let home = target_home("boxrecvneg");
+    let hdr = "#[panic_handler]\nfn on_panic() ! { loop { } }\n";
+    let head = "struct S {\n    s: String\n}\nimpl S {\n    fn len2(&self) i64 {\n        return string_len(self.s) as i64\n    }\n    fn bump(&mut self) {\n        self.s = string_from(\"xyz\")\n    }\n    fn take(self) i64 {\n        return string_len(self.s) as i64\n    }\n}\n";
+    let cases: Vec<(&str, String, &str, &str)> = vec![
+        (
+            "b1_nonmut.man",
+            format!("{hdr}{head}fn main() i64 {{\n    let b: Box<S> = box_new(S(string_from(\"ab\")))\n    b.bump()\n    return b.len2()\n}}\n"),
+            "E-TYPE-MISMATCH",
+            "要求接收者可写（`let mut`）",
+        ),
+        (
+            "b2_shared_ref_bump.man",
+            format!("{hdr}{head}fn main() i64 {{\n    let mut b: Box<S> = box_new(S(string_from(\"ab\")))\n    let r: &Box<S> = &b\n    r.bump()\n    return r.len2()\n}}\n"),
+            "E-TYPE-MISMATCH",
+            "不能通过 `&T` 调用 `&mut self` 方法 `bump`",
+        ),
+        (
+            "b3_mutref_take.man",
+            format!("{hdr}{head}fn main() i64 {{\n    let mut b: Box<S> = box_new(S(string_from(\"ab\")))\n    let r: &mut Box<S> = &mut b\n    return r.take()\n}}\n"),
+            "E-MOVE-OUT-OF-REF",
+            "不能通过引用/解引用移出 owned 值",
+        ),
+        (
+            "b4_nested_mutref.man",
+            format!("{hdr}struct C {{\n    n: i64\n}}\nimpl C {{\n    fn get(&self) i64 {{\n        return self.n\n    }}\n}}\nfn main() i64 {{\n    let mut a = C(1i64)\n    let mut r: &mut C = &mut a\n    let rr: &mut &mut C = &mut r\n    return rr.get()\n}}\n"),
+            "E-METHOD-NOT-FOUND",
+            "没有方法 `get`",
+        ),
+        (
+            "b5_no_method.man",
+            format!("{hdr}{head}fn main() i64 {{\n    let b: Box<S> = box_new(S(string_from(\"ab\")))\n    return b.nope()\n}}\n"),
+            "E-METHOD-NOT-FOUND",
+            "没有方法 `nope`",
+        ),
+        (
+            "b6_borrow_conflict.man",
+            format!("{hdr}{head}fn main() i64 {{\n    let mut b: Box<S> = box_new(S(string_from(\"ab\")))\n    let r: &Box<S> = &b\n    b.bump()\n    return b.len2() + r.len2()\n}}\n"),
+            "E-BORROW-CONFLICT",
+            "冲突",
+        ),
+        (
+            "b7_uninit.man",
+            format!("{hdr}{head}fn main() i64 {{\n    let b: Box<S>\n    return b.len2()\n}}\n"),
+            "E-UNINIT-USE",
+            "不能调用未初始化的局部 `b` 的方法",
+        ),
+        (
+            "b8_use_after_move.man",
+            format!("{hdr}{head}fn main() i64 {{\n    let b: Box<S> = box_new(S(string_from(\"ab\")))\n    let n: i64 = b.take()\n    return n + b.len2()\n}}\n"),
+            "E-USE-AFTER-MOVE",
+            "`b` 已 move/drop",
+        ),
+    ];
+    for (name, body, code, needle) in cases {
+        let src = source("boxrecvneg", name, &body);
         let (c, _o, err) = run_in(&home, &["--check", src.to_str().expect("utf8")]);
         assert_eq!(c, Some(1), "[{name}] 应报错 exit 1：{err}");
         assert!(err.contains(code), "[{name}] 应含 `{code}`：{err}");
