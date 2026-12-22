@@ -123,8 +123,13 @@ impl Parser {
         false
     }
 
+    /// B5-R16（GAP-25）：`bump` 改为**移动**当前 token 的 `kind`（`mem::replace` 占位 `Eof`，`span` 保留给
+    /// `prev_span`）——旧实现每次 `self.peek().clone()`：readall 40k ≈ 数十万 token，其中 `Ident(String)` 每次
+    /// 消费都克隆一份堆串。解析器只前进/不回溯（`self.pos` 仅 `+= 1`；`peek_at(n)` 只看 `n>=1` 的未来 token；
+    /// 进度守卫用 `before = self.pos` 比较），故已消费 token 的 kind 之后不会再读。错误计数/诊断/输入校验不变。
     fn bump(&mut self) -> TokenKind {
-        let kind = self.peek().clone();
+        let idx = self.pos.min(self.tokens.len() - 1);
+        let kind = std::mem::replace(&mut self.tokens[idx].kind, TokenKind::Eof);
         if self.pos < self.tokens.len() - 1 {
             self.pos += 1;
         }
@@ -211,10 +216,13 @@ impl Parser {
     }
 
     fn ident(&mut self, what: &str) -> Option<String> {
-        if let TokenKind::Ident(name) = self.peek().clone() {
-            self.bump();
-            Some(name)
-        } else {
+        // B5-R17：先判种类再 `bump()` 移动（避免克隆 `Ident(String)`）。
+        if matches!(self.peek(), TokenKind::Ident(_)) {
+            if let TokenKind::Ident(name) = self.bump() {
+                return Some(name);
+            }
+        }
+        {
             let span = self.span();
             let got = self.peek().describe();
             self.diags.push(Diagnostic::error(
@@ -1420,32 +1428,51 @@ impl Parser {
 
     fn parse_stmt(&mut self) -> Stmt {
         let start = self.span();
-        match self.peek().clone() {
+        // B5-R17：先判「消费型语句起始 token」再 `bump()` 移动匹配（旧 `match self.peek().clone()` 对每个
+        // 语句克隆当前 token；`v_i = ...` 的 `Ident(String)` 每次克隆堆串）。非消费型走表达式/赋值尾部。
+        let take = matches!(
+            self.peek(),
+            TokenKind::Let
+                | TokenKind::Unsafe
+                | TokenKind::If
+                | TokenKind::While
+                | TokenKind::For
+                | TokenKind::Loop
+                | TokenKind::Break
+                | TokenKind::Continue
+                | TokenKind::Return
+        ) || (matches!(self.peek(), TokenKind::Ident(n) if n == "unchecked")
+            && matches!(self.peek_at(1), TokenKind::LBrace));
+        if !take {
+            return self.parse_stmt_expr_tail(start);
+        }
+        let stmt_tok = self.bump();
+        match stmt_tok {
             TokenKind::Let => {
-                self.bump();
                 let mutable = self.eat(&TokenKind::Mut);
                 // B2-R6：元组解构 `let (a, b) = ...`（可嵌套、元素可 `mut`）；顶层/元素 `mut` 都生效。
                 let pat = if self.at(&TokenKind::LParen) {
                     self.parse_tuple_pat(mutable)
                 } else {
-                    match self.peek().clone() {
-                        TokenKind::Ident(n) if n == "_" => {
-                            self.bump();
-                            Pat::Wild
-                        }
-                        TokenKind::Ident(n) => {
-                            self.bump();
-                            Pat::Ident { name: n, mutable }
-                        }
-                        other => {
-                            let span = self.span();
-                            self.diags.push(Diagnostic::error(
-                                codes::EXPECTED_TOKEN,
-                                span,
-                                format!("`let` 后面需要变量名，却看到{}", other.describe()),
-                            ));
+                    if matches!(self.peek(), TokenKind::Ident(_)) {
+                        if let TokenKind::Ident(n) = self.bump() {
+                            if n == "_" {
+                                Pat::Wild
+                            } else {
+                                Pat::Ident { name: n, mutable }
+                            }
+                        } else {
                             Pat::Error
                         }
+                    } else {
+                        let got = self.peek().describe();
+                        let span = self.span();
+                        self.diags.push(Diagnostic::error(
+                            codes::EXPECTED_TOKEN,
+                            span,
+                            format!("`let` 后面需要变量名，却看到{got}"),
+                        ));
+                        Pat::Error
                     }
                 };
 
@@ -1471,24 +1498,19 @@ impl Parser {
             }
 
             TokenKind::Unsafe => {
-                self.bump();
                 let body = self.parse_block();
                 let span = start.merge(self.prev_span());
                 Stmt::Unsafe { body, span }
             }
 
-            // 上下文关键字：只有 `unchecked {` 才当块，`let unchecked = 1` 不受影响。
-            TokenKind::Ident(n)
-                if n == "unchecked" && matches!(self.peek_at(1), TokenKind::LBrace) =>
-            {
-                self.bump();
+            // 上下文关键字：只有 `unchecked {` 才当块（`take` 已判定 Ident+LBrace；`let unchecked = 1` 走尾部）。
+            TokenKind::Ident(_) => {
                 let body = self.parse_block();
                 let span = start.merge(self.prev_span());
                 Stmt::Unchecked { body, span }
             }
 
             TokenKind::If => {
-                self.bump();
                 let cond = self.parse_expr();
                 let then = self.parse_block();
                 self.skip_newlines();
@@ -1525,7 +1547,6 @@ impl Parser {
             }
 
             TokenKind::While => {
-                self.bump();
                 let cond = self.parse_expr();
                 let body = self.parse_block();
                 let span = start.merge(self.prev_span());
@@ -1534,7 +1555,6 @@ impl Parser {
 
             // `for i in <start>..<end> { }`（D21：v1 = 整数范围内建遍历）
             TokenKind::For => {
-                self.bump();
                 // B2-R13（GL-04f）：`for (a, b) in xs` 元组解构遍历——解析元组模式，遍历体前插入
                 // `let (a, b) = __man_for$<file>_<start>_<end>`（复用 R6 元组解构 resolve 去糖）。
                 let target_pat = if self.at(&TokenKind::LParen) {
@@ -1652,24 +1672,16 @@ impl Parser {
             }
 
             TokenKind::Loop => {
-                self.bump();
                 let body = self.parse_block();
                 let span = start.merge(self.prev_span());
                 Stmt::Loop { body, span }
             }
 
-            TokenKind::Break => {
-                self.bump();
-                Stmt::Break(start)
-            }
+            TokenKind::Break => Stmt::Break(start),
 
-            TokenKind::Continue => {
-                self.bump();
-                Stmt::Continue(start)
-            }
+            TokenKind::Continue => Stmt::Continue(start),
 
             TokenKind::Return => {
-                self.bump();
                 let value = if self.at(&TokenKind::Newline)
                     || self.at(&TokenKind::RBrace)
                     || self.at(&TokenKind::Semi)
@@ -1683,40 +1695,43 @@ impl Parser {
                 Stmt::Return { value, span }
             }
 
-            _ => {
-                let expr = self.parse_expr();
-                // `=` / `+=` 是语句级的（不支持 `a = b = c` 链式）
-                let compound = match self.peek() {
-                    TokenKind::PlusEq => Some(BinOp::Add),
-                    TokenKind::MinusEq => Some(BinOp::Sub),
-                    TokenKind::StarEq => Some(BinOp::Mul),
-                    TokenKind::SlashEq => Some(BinOp::Div),
-                    TokenKind::PercentEq => Some(BinOp::Rem),
-                    _ => None,
-                };
-                if let Some(op) = compound {
-                    self.bump();
-                    let value = self.parse_expr();
-                    let span = start.merge(self.prev_span());
-                    Stmt::AssignOp {
-                        place: expr,
-                        op,
-                        value,
-                        span,
-                    }
-                } else if self.at(&TokenKind::Eq) {
-                    self.bump();
-                    let value = self.parse_expr();
-                    let span = start.merge(self.prev_span());
-                    Stmt::Assign {
-                        place: expr,
-                        value,
-                        span,
-                    }
-                } else {
-                    Stmt::Expr(expr)
-                }
+            _ => self.parse_stmt_expr_tail(start),
+        }
+    }
+
+    /// B5-R17：表达式/赋值语句尾部（旧 `parse_stmt` 的 `_` 分支；不消费语句起始 token；逻辑原样搬出）。
+    fn parse_stmt_expr_tail(&mut self, start: Span) -> Stmt {
+        let expr = self.parse_expr();
+        // `=` / `+=` 是语句级的（不支持 `a = b = c` 链式）
+        let compound = match self.peek() {
+            TokenKind::PlusEq => Some(BinOp::Add),
+            TokenKind::MinusEq => Some(BinOp::Sub),
+            TokenKind::StarEq => Some(BinOp::Mul),
+            TokenKind::SlashEq => Some(BinOp::Div),
+            TokenKind::PercentEq => Some(BinOp::Rem),
+            _ => None,
+        };
+        if let Some(op) = compound {
+            self.bump();
+            let value = self.parse_expr();
+            let span = start.merge(self.prev_span());
+            Stmt::AssignOp {
+                place: expr,
+                op,
+                value,
+                span,
             }
+        } else if self.at(&TokenKind::Eq) {
+            self.bump();
+            let value = self.parse_expr();
+            let span = start.merge(self.prev_span());
+            Stmt::Assign {
+                place: expr,
+                value,
+                span,
+            }
+        } else {
+            Stmt::Expr(expr)
         }
     }
 
@@ -1794,9 +1809,16 @@ impl Parser {
 
     fn parse_unary(&mut self) -> Expr {
         let start = self.span();
-        match self.peek().clone() {
+        // B5-R17：一元运算前缀先判再移动 token 匹配（旧 `peek().clone()` 对每个表达式克隆当前 token）。
+        if !matches!(
+            self.peek(),
+            TokenKind::Bang | TokenKind::Minus | TokenKind::Star | TokenKind::Amp
+        ) {
+            return self.parse_postfix();
+        }
+        let tok = self.bump();
+        match tok {
             TokenKind::Bang => {
-                self.bump();
                 let expr = self.parse_unary();
                 let span = start.merge(self.prev_span());
                 Expr::Unary {
@@ -1806,7 +1828,6 @@ impl Parser {
                 }
             }
             TokenKind::Minus => {
-                self.bump();
                 let expr = self.parse_unary();
                 let span = start.merge(self.prev_span());
                 Expr::Unary {
@@ -1816,7 +1837,6 @@ impl Parser {
                 }
             }
             TokenKind::Star => {
-                self.bump();
                 let expr = self.parse_unary();
                 let span = start.merge(self.prev_span());
                 Expr::Unary {
@@ -1826,7 +1846,6 @@ impl Parser {
                 }
             }
             TokenKind::Amp => {
-                self.bump();
                 let op = if self.eat(&TokenKind::Mut) {
                     UnOp::RefMut
                 } else {
@@ -1848,9 +1867,17 @@ impl Parser {
         let mut expr = self.parse_primary();
 
         loop {
-            match self.peek().clone() {
+            // B5-R17：先判继续符再移动 token 匹配（旧实现每轮 `peek().clone()`：表达式原子 token 被克隆
+            // 多次（unary/postfix/primary），`Ident(String)` 每次克隆堆串）。
+            if !matches!(
+                self.peek(),
+                TokenKind::LParen | TokenKind::Dot | TokenKind::LBracket | TokenKind::Question
+            ) {
+                break;
+            }
+            let tok = self.bump();
+            match tok {
                 TokenKind::LParen => {
-                    self.bump();
                     let mut args = Vec::new();
                     loop {
                         self.skip_newlines();
@@ -1872,11 +1899,13 @@ impl Parser {
                 }
 
                 TokenKind::Dot => {
-                    self.bump();
                     // B2-R5：`t.0`/`t.1` 元组字段——`.` 后是整数字面量时按数字字段名（`Field{name:"0"}`）。
                     let mut is_numeric = false;
-                    let name = if let TokenKind::Int { value, .. } = self.peek().clone() {
-                        self.bump();
+                    let name = if matches!(self.peek(), TokenKind::Int { .. }) {
+                        let value = match self.bump() {
+                            TokenKind::Int { value, .. } => value,
+                            _ => 0,
+                        };
                         is_numeric = true;
                         value.to_string()
                     } else {
@@ -1918,7 +1947,6 @@ impl Parser {
                 }
 
                 TokenKind::LBracket => {
-                    self.bump();
                     let index = self.parse_expr();
                     // 第 237 轮：`v[a..b]` —— Vec 切片（`..` 后解析结束表达式）。
                     if self.eat(&TokenKind::DotDot) {
@@ -1944,7 +1972,6 @@ impl Parser {
 
                 // L8c G3：`expr?` —— 错误提前返回
                 TokenKind::Question => {
-                    self.bump();
                     let span = expr.span().merge(self.prev_span());
                     expr = Expr::Try {
                         expr: Box::new(expr),
@@ -2104,44 +2131,58 @@ impl Parser {
 
     fn parse_primary(&mut self) -> Expr {
         let start = self.span();
-        match self.peek().clone() {
+        // B5-R17：不消费 token 的入口先判（闭包 `|`/`||`、`asm`、`match`）；其余 `bump()` 移动 token 匹配，
+        // 避免每原子 `peek().clone()` 克隆 `Ident(String)`/`Str(String)`（readall 40k 解析主要开销之一）。
+        if matches!(self.peek(), TokenKind::Pipe | TokenKind::PipePipe) {
+            return self.parse_closure();
+        }
+        if matches!(self.peek(), TokenKind::Asm) {
+            return self.parse_asm();
+        }
+        if matches!(self.peek(), TokenKind::Match) {
+            return self.parse_match();
+        }
+        let known = matches!(
+            self.peek(),
+            TokenKind::Str(_)
+                | TokenKind::Int { .. }
+                | TokenKind::Float { .. }
+                | TokenKind::Char(_)
+                | TokenKind::True
+                | TokenKind::False
+                | TokenKind::Ident(_)
+                | TokenKind::LBracket
+                | TokenKind::LParen
+        );
+        if !known {
+            let got = self.peek().describe();
+            self.diags.push(Diagnostic::error(
+                codes::EXPECTED_EXPR,
+                start,
+                format!("这里需要表达式，却看到{got}"),
+            ));
+            return Expr::Error(start);
+        }
+        let tok = self.bump();
+        match tok {
             // L9b：闭包 `|x: i64| -> i64 { ... }`（v1 只支持不捕获环境的闭包）
             TokenKind::Pipe | TokenKind::PipePipe => self.parse_closure(),
-            TokenKind::Str(s) => {
-                self.bump();
-                self.string_literal(s, start)
-            }
-            TokenKind::Int { value, suffix } => {
-                self.bump();
-                Expr::Int {
-                    value,
-                    suffix,
-                    span: start,
-                }
-            }
-            TokenKind::Float { value, suffix } => {
-                self.bump();
-                Expr::Float {
-                    value,
-                    suffix,
-                    span: start,
-                }
-            }
-            TokenKind::Char(c) => {
-                self.bump();
-                Expr::Char(c, start)
-            }
+            TokenKind::Str(s) => self.string_literal(s, start),
+            TokenKind::Int { value, suffix } => Expr::Int {
+                value,
+                suffix,
+                span: start,
+            },
+            TokenKind::Float { value, suffix } => Expr::Float {
+                value,
+                suffix,
+                span: start,
+            },
+            TokenKind::Char(c) => Expr::Char(c, start),
 
-            TokenKind::True => {
-                self.bump();
-                Expr::Bool(true, start)
-            }
-            TokenKind::False => {
-                self.bump();
-                Expr::Bool(false, start)
-            }
+            TokenKind::True => Expr::Bool(true, start),
+            TokenKind::False => Expr::Bool(false, start),
             TokenKind::Ident(name) => {
-                self.bump();
                 // GL-11a 主线 R8（2026-12-19）：布局内建（BI-12/13/14；06 §3.3.6）。
                 // `size_of::<T>()` / `align_of::<T>()`：`::<` 是内建形式的 turbofish（不是路径）。
                 if matches!(name.as_str(), "size_of" | "align_of")
@@ -2202,7 +2243,6 @@ impl Parser {
                 }
             }
             TokenKind::LBracket => {
-                self.bump();
                 let mut elems = Vec::new();
                 let mut first: Option<Expr> = None;
                 loop {
@@ -2242,7 +2282,6 @@ impl Parser {
             }
 
             TokenKind::LParen => {
-                self.bump();
                 let first = self.parse_expr();
                 // B2-R5/R15：`(a, b, ...)` 元组字面量（允许尾逗号）；`(a,)` 单元素元组；`(e)` 仍是括号。
                 if self.eat(&TokenKind::Comma) {
@@ -2267,11 +2306,11 @@ impl Parser {
             }
             TokenKind::Asm => self.parse_asm(),
             TokenKind::Match => self.parse_match(),
-            other => {
+            _ => {
                 self.diags.push(Diagnostic::error(
                     codes::EXPECTED_EXPR,
                     start,
-                    format!("这里需要表达式，却看到{}", other.describe()),
+                    "这里需要表达式",
                 ));
                 Expr::Error(start)
             }

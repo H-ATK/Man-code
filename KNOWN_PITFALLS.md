@@ -157,6 +157,16 @@
 - **回归**：`crates/lanc/tests/const_array_len.rs`（17 负例）、`crates/lanc/tests/const_len_expr.rs`（表达式正例 + 22 负例）、`l-types` 单测、`const_eval_ops.rs`/`const_eval_float_cast.rs`（共享语义）、`grammar_contract`（G-S-27..30）。
 - **证据**：`docs/l9.5/gl-11a-const-array-len-2026-12-19.md`、`docs/l9.5/gl-11a-const-len-expr-2026-12-19.md`、21 §253/§254。
 
+## P-155 GAP-25 解析器 token 移动 + clone 消除（B5-R17/2026-12-23 凌晨）：`bump()` 移动；parse 0.168→0.150–0.154
+
+- **背景**：readall 40k parse 段 0.168（R7 树 0.174）；每消费/窥视 token 都 `peek().clone()`，`Ident(String)` 在 unary/postfix/primary/stmt/ident 每次堆串克隆。
+- **实现**（只改 `l-frontend/src/parser.rs` 内部）：`bump()` 用 `mem::replace(kind, Eof)` 移动（span 保留）；`ident()`/`parse_unary`/`parse_postfix`（先判继续符 `(`/`.`/`[`/`?`）/`parse_primary`（先处理 `|`/`||`/`asm`/`match` 非消费入口 + `known` 判定）/`parse_stmt`（先判消费型起始 + 搬出 `parse_stmt_expr_tail`）改「先判种类/集合 → `bump()` 移动 → match」。
+- **结果**：parse **0.150/0.151/0.154**（R16 树 0.168；R7 树 0.174；−8~−14%）；readall 总 0.730→0.712–0.725；resolve 累计 0.353→0.331–0.336（含噪声）。测试数不变 1764。
+- **安全论证**：解析器只前进不回溯（`pos += 1`；`peek_at` 只读 `pos+n≥1`；进度守卫 `before = pos`）；`prev_span` 读 span（保留）；未知 token 路径不消费、诊断同文案；`unchecked {` 上下文关键字条件保持；AST/span 顺序等价（移动代替克隆）。
+- **坑/注意**：① 若将来加**回溯/保存恢复 pos**，必须改回克隆或复制 token（已消费位置 kind 变 Eof）；② 新加 `peek_at(0)` 会读到 Eof（当前只有 `n≥1`）；③ 只动 parser、未动 lexer；`parse_type`/`parse_match_pat`/`parse_asm` 等仍有 `peek().clone()`（低频）；④ 测试数不变 1764（无新 test；解析语义由 l-frontend + 全量门覆盖）；⑤ R15 的 `gl-11c-hashmap-entries` CI 回填随本轮补提交。
+- **验证**：`cargo test -p l-frontend` 全过；`checks match_*` 8/8；`checks vec_*` 32/32；全量门（回填）。
+- **仍开放**：lexer、resolve/lower/verify1 段、AST 容量、`-O2` compile、多机。
+
 ## P-154 GL-11c `vec_extend` + 修 R13 切片视图借用根（B5-R16/2026-12-23 凌晨）：extend helper 增长+源重定位；`&v` 直接以 `v` 为基
 
 - **① `vec_extend(v, xs)`**（`xs: &[T]`）：`&[..]`/`&arr`/`&Vec`/`&mut Vec`/切片/空 Vec 经 `coerce_ref_to_slice`；仅 Copy/纯数据元素；helper `@__man_vec_extend_{elem}`：预扩容（gcap≥len+n；malloc 失败 panic；memcpy 旧元素）→ **源指针重定位**（data∈[oldp,oldp+len*size) 则 data2=buf+(data-oldp)）→ 循环 load + `push_{elem}`（elem 并入 pushes）；自扩展 `vec_extend(v,&v)`（含增长）安全=快照语义；别名自扩展 `let s=&v; vec_extend(v,s)` 仍 E-BORROW-CONFLICT。

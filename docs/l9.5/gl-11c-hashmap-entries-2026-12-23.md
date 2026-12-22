@@ -13,7 +13,7 @@
 - 回归：`checks hashmap_*`（含新 test）1/1；`hashmap` 5/5；`borrow_soundness` 44 + `method_receiver` 9 + `box_heap` 7 + `move_borrow` 3 + `closure_owned_capture` 2 = 65/0；`l-hir`/`l-mir`/`l-borrow` 过（gate）。
 - `evidence-counts -Update` → bins 129 / tests **1766** / ignored 6 / cargo-passed **1760** / 门预期 **1762**；`-CheckOnly` OK（31 处声明；含 B2-R30 更新）。
 - **全量门（含 QEMU 8/8）`2026-12-23 03:02:13–03:13:38`（684.7s ≈11.4min；exit 0；**1762 passed / 0 failed / 6 ignored / 146 行**；`manual QEMU examples + lanc new flow (GL-05)` → **8/8 PASS**；`QUALITY GATE PASSED`；`EVIDENCE COUNTS OK`；docs Step PASS：contract-all fail=0 warn=2 info=5、manual-verify 26/26；QEMU boot smoke + H1 120；门后孤儿 0）**。门期间 HEAD 保持 `fdbc690a`（无提交；`crates`/`Cargo.toml`/`Cargo.lock`/`check.ps1`/`ci.yml` 零改动）→ 门所测代码/测试树 = 本提交树；P-51 无需；**最终 1762 = 门 1762 + 0**。
-- CI/release：R13（`c5af9bd4`）ci/release success；**R14（`fdbc690a`）ci success + release success**（dev-latest=R14 提交；C 仍 b1d569b8 归档）；R15 推送后待回填；候选 C 仍 `b1d569b8`（B5 不入 C）。
+- CI/release：R13（`c5af9bd4`）ci/release success；**R14（`fdbc690a`）ci success + release success**（dev-latest=R14 提交；C 仍 b1d569b8 归档）；**R15（`dfb05d06`）ci success + release success**（dev-latest=R15 提交；C 仍 b1d569b8 归档）；R16 推送后待回填；候选 C 仍 `b1d569b8`（B5 不入 C）。
 
 ## 3. 边界/后续
 - 未做：`Entry` 枚举 / `or_insert_with` 闭包；直接 `for (k, v) in m` / `&m` 迭代器协议（当前快照式：`hashmap_entries(m)` + `for` 元组解构）；`HashMap` 非 i64 键/值；快照后表侧 `shrink_to_fit` 释放不影响快照（独立缓冲）；`map.0` 元组字段访问未测（用 `vec_get` + `let (a,b) = p` 解构）。
