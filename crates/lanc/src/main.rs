@@ -1676,6 +1676,12 @@ fn run_main() -> ExitCode {
         cmd.arg("-L").arg(libdir);
     }
     cmd.arg(&ll).arg("-o").arg(&exe).arg(&opt);
+    // Linux full（B4-R6）：宿主 ELF 链接时 `f64 % f64` 等 LLVM `frem` 会降级为 libm 的 `fmod`（x86 无 frem 指令）；
+    // clang 默认**不**链 libm → 运行期 `%` 的宿主程序在 Linux 上链接失败（const_eval_float_cast 实测；Windows msvcrt
+    // 自带 fmod 所以没暴露）。非 Windows 显式 `-lm`；Windows 不加（避免找 libm）。
+    if !cfg!(windows) {
+        cmd.arg("-lm");
+    }
     // GAP-25/GAP-12（第 160 轮）：**可复现构建**。
     // Windows PE 的 COFF TimeDateStamp 默认写构建时间：实测同一源码相隔 1 秒构建两次，
     // 111104 字节里**只有 1 个字节**不同（偏移 0x80 的时间戳），其余逐字节相同。

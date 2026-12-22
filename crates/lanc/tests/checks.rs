@@ -1438,8 +1438,13 @@ fn target_add_list_remove_roundtrip() {
     assert_eq!(code, Some(0));
     assert!(out.contains("已经装过"), "重复 add 要幂等：{out}");
 
-    // host 不能删
-    let (code, _, err) = run_in(&home, &["target", "remove", "x86_64-pc-windows-msvc"]);
+    // host 不能删（B4-R6：host triple 按平台取——Windows x86_64-pc-windows-msvc；Linux x86_64-unknown-linux-gnu）
+    let host = if cfg!(windows) {
+        "x86_64-pc-windows-msvc"
+    } else {
+        "x86_64-unknown-linux-gnu"
+    };
+    let (code, _, err) = run_in(&home, &["target", "remove", host]);
     assert_eq!(code, Some(2), "删 host 必须拒绝");
     assert!(err.contains("host"), "要说明原因：{err}");
 

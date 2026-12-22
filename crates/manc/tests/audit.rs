@@ -1362,7 +1362,14 @@ fn unwritable_output_path_fails_cleanly() {
         return;
     }
 
-    let bogus = Path::new("Z:\\no-such-drive\\out.exe");
+    // Linux full（B4-R6）：旧测试硬编码 Windows 不存在的盘符 `Z:\...`；Linux 上它只是当前目录下一个合法文件名
+    // （`Z:\no-such-drive\out.exe` 可写）→ manc 成功 exit 0，断言失败。按平台取「必然写不进去的路径」。
+    let bogus = if cfg!(windows) {
+        Path::new("Z:\\no-such-drive\\out.exe")
+    } else {
+        // 父目录不存在 → 链接器写输出失败（与 Windows 的 Z: 盘同语义：不是静默成功）。
+        Path::new("/no-such-drive-manc/out")
+    };
     let out = manc()
         .args([&examples("hello.man"), "-o", bogus.to_str().unwrap()])
         .output()
