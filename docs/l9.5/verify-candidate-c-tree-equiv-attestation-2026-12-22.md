@@ -56,7 +56,7 @@ git show 34ce4f98:docs/l9.5/evidence-counts.json   # 1753/6/1747/1749（C 口径
 - **EV-MANIFEST**：**不覆盖 → OPEN**（C 树 manifest.commit=34ce4f98/1749 与 C 不一致；REL-06/GL11D-06 仍 DEFECT）；C+1 范围加入 **manifest/EV/counts 对齐 C+1**（C+1 counts 实测于 C+1，不抄 1749 或 B5 1751/1752）。
 - **EV-H2-NIGHTLY**：新批（`h2-nightly-2026-12-22.json`，C 树内）OK；非 tree-equiv。
 - **EV-H3-OVERNIGHT**：missing 保持 OPEN/time。
-- **EV-SBOM-LICENSE**：C = OK-with-limitation（Windows SBOM MITNC；Linux tar/deb LICENSE MITNC、无 SBOM；rpm/Inno 内部未读）；C+1 由 repair 481 + Lead 决定后复审。
+- **EV-SBOM-LICENSE**：C = OK-with-limitation（Windows SBOM MITNC；Linux tar/deb LICENSE MITNC、无 SBOM；**rpm 载荷现已本地读（WSL rpm 6.0.1；非 clean）：manifest commit=C/llvm 23.1.7、LICENSE MITNC、`rpm -qpl` 28 路径、**无 `sbom.spdx.json`**、payload `--version`=C+LLVM 23.1.7、doctor 0/0**；Inno 内部仍未读；见 `verify-f02-rpm-payload-wsl-2026-12-22.*`）；C+1 由 repair 481 + Lead 决定后复审（C+1 rpm 应含 SBOM，用 WSL `rpm --root`+`rpm -qpl`/`%{LICENSE}` 复审）。
 - **F-01/F-03/F-04 保持 OPEN**；C 固定 `b1d569b8`/归档不变；post-C 不入 C；**post-C release `51097922868`（head 47ae162e = B5-R4+repair 481）仅作 post-C 实验审阅，不记入 C/C+1**。
 
 ## 5. 边界（不写通过）

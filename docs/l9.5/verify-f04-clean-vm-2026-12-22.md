@@ -33,7 +33,8 @@
 
 - 已确认（clean VM、离线）：`rpm --root -i/-q/-e` 通过，payload 安装与清除正确（§3 E）；`rpm -qpl` 列出 payload：`/usr/bin/lanc`、`/usr/lib/man-lang/{LICENSE,README.md,bin/lanc,man-env.sh,lib/man/llvm/bin/{clang,ld.lld,llvm-as,llvm-dwarfdump,llvm-objcopy},lib/man/llvm/lib/{libgcc_s.so.1,libstdc++.so.6,libz.so.1},…}`。
 - **rpm2cpio 失败原因**（已取到 `rpm2cpio.err`）：Ubuntu 24.04 `rpm` 4.18 的 `rpm2cpio` 输出 `files over 4GB not supported by cpio, use rpm2archive instead`（exit 1）→ `rpm.cpio` 为空 → 载荷解包组 11 项断言失败。**属 Ubuntu rpm2cpio 工具限制**（`rpm --root` 用 librpm 解包正常；CI run `51068716346` linux-full step 12 在 GHA runner 上做过 rpm payload 提取 + clean-env doctor/hello + `rpm --root` 安装/查询/卸载并通过）；**不是 rpm 包内容断言失败**。
-- **载荷内容直接运行/doctor（`rpm --root` 安装后直接运行 `/opt/rpmroot/.../bin/lanc`）**：本轮 TCG VM 会话未完成（工具/时间限制）；**记为本地 gap**；`rpm --root` 安装/查询/卸载已在 clean VM 本地验证；payload 语义/doctor/hello 证据为 CI step 12（间接）+ provenance digest；**不伪造**；明早如需要可用 `rpm2archive`/Fedora/RHEL VM 或 WSL rpm 补测。
+- **载荷内容直接运行/doctor（clean VM）**：TCG VM 会话未完成（rpm2cpio 工具限制/时间）；**clean VM 内 payload 直接运行仍为 gap**；`rpm --root` 安装/查询/卸载已在 clean VM 本地验证；payload 语义/doctor/hello 证据为 CI step 12（间接）+ provenance digest。
+- **WSL 补测（非 clean OS；Lead 授权装 rpm）**：WSL Ubuntu 26.04.1 + **rpm 6.0.1**；C rpm：`rpm -qpl` 28 路径、`%{LICENSE}`=LicenseRef-MITNC-1.0、`rpm --root -i` rc=0、payload `--version`=commit C+LLVM 23.1.7、`doctor` **0/0**、LICENSE MITNC、manifest commit=C/llvm 23.1.7/files=14/has_sbom=false、**无 sbom.spdx.json**、`--root -q`/`-e` rc=0 零残留 → **payload 直接运行/doctor 在 WSL 本地已验证**；clean VM 的 rpm2cpio 限制仍为环境/工具项；详见 `verify-f02-rpm-payload-wsl-2026-12-22.{md,json}` + raw；C+1 复审用同法（WSL rpm --root + `rpm -qpl`/`%{LICENSE}`）。
 - **WSL** 未用于本轮 clean-VM 结论（非 clean OS）；未安装 WSL rpm（时间/非必要）。
 - **F-02 rpm 口径**：clean VM 已本地验 `rpm --root` 安装/查询/卸载（F-02 本地 rpm gap 缩小）；payload 直接运行仍 gap；整体 F-02 不自行关闭（Lead/independent）。
 
@@ -44,7 +45,7 @@
 | clean Linux VM 安装 tar/doctor/new | **PASS（VM；离线；TCG；41 项）** | clean Ubuntu 24.04 cloud VM；`-nic none`；C 资产；非物理机 |
 | clean Linux VM 升级/回滚（夹具）/失败回滚/卸载零残留 | **PASS（VM；离线）** | A↔B fixture；broken-B 自动回滚；二次卸载幂等 |
 | clean Linux VM deb 安装/doctor/卸载 | **PASS（VM；离线）** | C deb；用户文件保留、零残留 |
-| clean Linux VM rpm `--root` 安装/查询/卸载 | **PASS（VM；离线）** | `rpm --root` 本地验证；payload 直接运行/doctor 为 gap（rpm2cpio >4GB 工具限制；CI step 12 间接；见 §4） |
+| clean Linux VM rpm `--root` 安装/查询/卸载 | **PASS（VM；离线）** | `rpm --root` 本地验证；clean VM 内 payload 直接运行受 rpm2cpio >4GB 工具限制（CI step 12 间接）；**WSL rpm 6.0.1 补测 payload --version/doctor 0/0/LICENSE/manifest（非 clean OS）** → `verify-f02-rpm-payload-wsl-2026-12-22.*` |
 | clean Linux VM hello 构建/运行 | **PARTIAL/环境阻塞** | QEMU WHPX（缺 AVX/FMA→llvm-as SIGILL）与 TCG（ld.lld segfault）限制；非 C 缺陷；真实 CPU/GHA 证据另见 CI |
 | clean VM 离线（`-nic none`） | **PASS（VM；仅 lo）** | 仅 VM 离线；非物理 air-gap |
 | 交互式 UAC / Windows 安装 / Windows 升级回滚 | **待 ISO/明早** | Windows LTSC 2024 Eval ISO 下载中（Lead 维护；5.11GB；无管理员/UAC/提权，不申请不绕过）；GHA clean-runner 脚本化 C 证据已有（step 9/10） |

@@ -1,0 +1,48 @@
+=== verify-linux-rpm-wsl START 2026-12-22T15:44:03Z host=x86_64 kernel=6.18.58.1-microsoft-standard-WSL2 rpm=RPM version 6.0.1 ===
+rpm=/mnt/c/Users/20823/AppData/Local/Temp/f04-vm/c0.1.0.rpm expect_commit=b1d569b8 expect_llvm=23.1.7 allow_no_sbom=1
+rpm_bytes=129310021 rpm_sha256=e4415cf149784aad61b1d51985406ee539e66cdd518a21d5dfed0c0044395570
+--- A. rpm -qpl / %{LICENSE} / info ---
+PASS: rpm -qpl exit0 (28 paths)
+PASS: qpl contains /usr/bin/lanc
+PASS: qpl contains /usr/lib/man-lang/LICENSE
+PASS: qpl contains /usr/lib/man-lang/manifest.json
+PASS: qpl contains /usr/lib/man-lang/bin/lanc
+PASS: qpl contains bundled LLVM clang
+rpm_license_field=[LicenseRef-MITNC-1.0]
+PASS: rpm %{LICENSE}=LicenseRef-MITNC-1.0
+--- B. rpm --root install ---
+PASS: rpm --root --initdb
+PASS: rpm --root -i exit0
+warning: private mounts in chroot not implemented
+PASS: payload bin/lanc executable
+PASS: payload LICENSE present
+--- C. payload lanc --version / doctor ---
+PASS: payload lanc --version exit0
+lanc 0.1.0 (commit b1d569b8545131db54d76f730e8bdebe52209d3d08fdab420fbbbd1bc71a19b2)
+LLVM 23.1.7
+host x86_64-unknown-linux-gnu
+PASS: payload --version contains expect commit b1d569b8
+PASS: payload --version LLVM 23.1.7
+PASS: payload lanc doctor exit0
+
+0 errors, 0 warnings
+PASS: payload doctor 0 errors, 0 warnings
+--- D. payload LICENSE / manifest / SBOM ---
+MIT + NO CLAUDE License (MITNC-1.0)
+SPDX-License-Identifier: LicenseRef-MITNC-1.0
+PASS: payload LICENSE LicenseRef-MITNC-1.0
+PASS: payload LICENSE NO CLAUDE
+manifest: commit=b1d569b8545131db54d76f730e8bdebe52209d3d08fdab420fbbbd1bc71a19b2 llvm=23.1.7 version=0.1.0 kind=portable-tar-full files=14
+PASS: manifest.commit starts with b1d569b8
+PASS: manifest.llvm == 23.1.7
+sbom present: [('/tmp/man-rpm-root.5xLcZd/usr/lib/man-lang/sbom.spdx.json', False), ('/tmp/man-rpm-root.5xLcZd/usr/lib/man-lang/../../share/man-lang/sbom.spdx.json', False)]
+SKIP: no sbom.spdx.json (C frozen rpm; --allow-no-sbom)
+PASS: python payload manifest/SBOM checks
+--- E. rpm --root -q / -e / residue ---
+man-lang-0.1.0-1.x86_64
+PASS: rpm --root -q man-lang
+warning: private mounts in chroot not implemented
+PASS: rpm --root -e exit0
+PASS: erase: /usr/lib/man-lang absent
+PASS: erase: /usr/bin/lanc absent
+=== verify-linux-rpm-wsl SUMMARY: pass=23 fail=0 skip=0 ===

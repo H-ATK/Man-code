@@ -1,0 +1,69 @@
+=== WSL Ubuntu 26.04.1 LTS kernel=6.18.58.1-microsoft-standard-WSL2 rpm=RPM version 6.0.1 arch=x86_64 ===
+=== rpm -qpl (28 paths) ===
+/usr/bin/lanc
+/usr/lib/man-lang
+/usr/lib/man-lang/LICENSE
+/usr/lib/man-lang/README.md
+/usr/lib/man-lang/bin
+/usr/lib/man-lang/bin/lanc
+/usr/lib/man-lang/lib
+/usr/lib/man-lang/lib/man
+/usr/lib/man-lang/lib/man/llvm
+/usr/lib/man-lang/lib/man/llvm/bin
+/usr/lib/man-lang/lib/man/llvm/bin/clang
+/usr/lib/man-lang/lib/man/llvm/bin/ld.lld
+/usr/lib/man-lang/lib/man/llvm/bin/llvm-as
+/usr/lib/man-lang/lib/man/llvm/bin/llvm-dwarfdump
+/usr/lib/man-lang/lib/man/llvm/bin/llvm-objcopy
+/usr/lib/man-lang/lib/man/llvm/lib
+/usr/lib/man-lang/lib/man/llvm/lib/libgcc_s.so.1
+/usr/lib/man-lang/lib/man/llvm/lib/libstdc++.so.6
+/usr/lib/man-lang/lib/man/llvm/lib/libz.so.1
+/usr/lib/man-lang/man-env.sh
+/usr/lib/man-lang/manifest.json
+/usr/lib/man-lang/mans.lock
+/usr/lib/man-lang/mans.toml
+/usr/share/doc/man-lang
+/usr/share/doc/man-lang/README.md
+/usr/share/man-lang
+/usr/share/man-lang/LICENSE
+/usr/share/man-lang/mans.toml
+=== rpm -qp LICENSE ===
+LicenseRef-MITNC-1.0
+=== rpm -qpi ===
+Name        : man-lang
+Version     : 0.1.0
+Release     : 1
+Architecture: x86_64
+Install Date: (not installed)
+Group       : Unspecified
+Size        : 565869936
+License     : LicenseRef-MITNC-1.0
+Signature   : (none)
+Source RPM  : man-lang-0.1.0-1.src.rpm
+initdb_rc=0
+warning: private mounts in chroot not implemented
+inst_rc=0
+=== payload --version ===
+lanc 0.1.0 (commit b1d569b8545131db54d76f730e8bdebe52209d3d08fdab420fbbbd1bc71a19b2)
+LLVM 23.1.7
+host x86_64-unknown-linux-gnu
+ver_rc=0
+=== payload doctor tail ===
+[skip] D15 doctor 默认不联网（§3.9.9）；联网检查只在 `component install` 前做
+
+0 errors, 0 warnings
+=== payload LICENSE ===
+MIT + NO CLAUDE License (MITNC-1.0)
+SPDX-License-Identifier: LicenseRef-MITNC-1.0
+=== payload manifest ===
+=== payload sbom present? ===
+ls: cannot access '/tmp/man-c-rpmroot/usr/lib/man-lang/sbom.spdx.json': No such file or directory
+ls: cannot access '/tmp/man-c-rpmroot/usr/share/man-lang/sbom.spdx.json': No such file or directory
+=== rpm --root -q / -e ===
+man-lang-0.1.0-1.x86_64
+warning: private mounts in chroot not implemented
+erase_rc=0
+ls: cannot access '/tmp/man-c-rpmroot/usr/lib/man-lang': No such file or directory
+ls: cannot access '/tmp/man-c-rpmroot/usr/bin/lanc': No such file or directory
+RPM_CHECK_DONE

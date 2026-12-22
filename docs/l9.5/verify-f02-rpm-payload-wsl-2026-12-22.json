@@ -1,0 +1,69 @@
+{
+  "schema": "man-f02-rpm-payload-wsl-verification/v1",
+  "generated_at": "2026-12-22T23:45:00+08:00",
+  "operator": "并行 AI-2 verify-release (task-14)",
+  "candidate": "b1d569b8",
+  "asset": {
+    "name": "man-lang-0.1.0-1.x86_64.rpm",
+    "bytes": 129310021,
+    "sha256": "e4415cf149784aad61b1d51985406ee539e66cdd518a21d5dfed0c0044395570",
+    "source": "Man大文件/candidate-C-b1d569b8 (C archive)"
+  },
+  "environment": {
+    "wsl": "Ubuntu 26.04.1 LTS",
+    "rpm": "6.0.1",
+    "clean_os": false,
+    "note": "WSL non-clean OS (host CPU/libc); not clean VM; not physical; rpm installed in WSL per Lead authorization; no host admin/UAC/elevation"
+  },
+  "checks": {
+    "rpm_qpl_paths": 28,
+    "rpm_qpl_has_sbom": false,
+    "rpm_license_field": "LicenseRef-MITNC-1.0",
+    "rpm_qpi": {
+      "name": "man-lang",
+      "version": "0.1.0",
+      "release": "1",
+      "arch": "x86_64",
+      "size": 565869936,
+      "build_date": "Tue Dec 22 21:32:41 2026",
+      "signed": false
+    },
+    "rpm_root_install": {
+      "initdb_rc": 0,
+      "install_rc": 0,
+      "warning": "private mounts in chroot not implemented (non-fatal)"
+    },
+    "payload_version": {
+      "output": "lanc 0.1.0 (commit b1d569b8...) + LLVM 23.1.7 + host x86_64-unknown-linux-gnu",
+      "commit_matches_C": true,
+      "llvm": "23.1.7"
+    },
+    "payload_doctor": "0 errors, 0 warnings",
+    "payload_license": "MIT + NO CLAUDE License (MITNC-1.0); SPDX-License-Identifier: LicenseRef-MITNC-1.0",
+    "payload_manifest": {
+      "commit": "b1d569b8545131db54d76f730e8bdebe52209d3d08fdab420fbbbd1bc71a19b2",
+      "llvm": "23.1.7",
+      "version": "0.1.0",
+      "kind": "portable-tar-full",
+      "files_count": 14,
+      "has_sbom": false
+    },
+    "payload_sbom_present": false,
+    "rpm_root_query": "man-lang-0.1.0-1.x86_64",
+    "rpm_root_erase": {
+      "rc": 0,
+      "residue": "none (/usr/lib/man-lang and /usr/bin/lanc absent)"
+    }
+  },
+  "conclusion": "C rpm payload locally verified in WSL (non-clean): rpm -qpl/%{LICENSE}, rpm --root install, payload lanc --version commit C + LLVM 23.1.7, doctor 0/0, LICENSE MITNC, manifest commit=C/llvm 23.1.7, NO sbom.spdx.json (C fixed limitation), erase zero residue. F-02 rpm local gap narrowed; clean VM payload direct run still blocked by Ubuntu rpm2cpio >4GB tool limitation; F-02 overall not closed by verify; F-01/IR-22 OPEN; C+1 (repair 481) will add rpm SBOM and be re-audited by same method.",
+  "links": [
+    "verify-f02-rpm-wsl-raw-2026-12-22.txt",
+    "verify-f04-clean-vm-2026-12-22.md",
+    "verify-sbom-license-audit-b1d569b8-2026-12-22.md",
+    "verify-f03-candidate-c-full-audit-2026-12-22.md"
+  ],
+  "limits": [
+    "WSL non-clean OS; rpm --root not real system install; no physical/clean VM",
+    "C fixed; C+1 not included; no CI/core/dist/archive edits; no admin/UAC/elevation; no pass claims"
+  ]
+}

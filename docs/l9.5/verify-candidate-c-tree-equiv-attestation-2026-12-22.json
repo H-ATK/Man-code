@@ -304,7 +304,7 @@
     "old_batch": "docs/l9.5/h2-nightly-2026-12-20.json"
   },
   "ev_sbom_license": {
-    "C": "Windows full/portable SBOM=LicenseRef-MITNC-1.0; LICENSE MITNC; Linux tar/deb LICENSE MITNC (5,245B) but NO SBOM in tar/deb; rpm/Inno internals unread (CI+provenance indirect); EV-SBOM-LICENSE on C = OK-with-limitation; F-01 OPEN; evidence verify-sbom-license-audit-b1d569b8-2026-12-22.*",
+    "C": "Windows full/portable SBOM=LicenseRef-MITNC-1.0; LICENSE MITNC; Linux tar/deb LICENSE MITNC (5,245B) but NO SBOM in tar/deb; rpm payload NOW locally read in WSL (rpm 6.0.1; non-clean): manifest commit=C/llvm 23.1.7, LICENSE MITNC, NO sbom.spdx.json, qpl 28 paths, %{LICENSE}=LicenseRef-MITNC-1.0; Inno internals still unread; EV-SBOM-LICENSE on C = OK-with-limitation; F-01 OPEN; evidence verify-sbom-license-audit-b1d569b8 + verify-f02-rpm-payload-wsl",
     "C_plus_1": "repair task-20 (post-C; Linux tar/deb add SBOM/LICENSE; HEAD fbc73002 says done TEMP/WSL, waiting gate commit; C+1 not created; Lead decides); if C+1: re-audit new Linux packages (manifest/SBOM/LICENSE) + new release/EV binding; C fixed b1d569b8; keep C and C+1 separate; F-01 not closed early"
   },
   "not_covered": [

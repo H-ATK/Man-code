@@ -11,12 +11,12 @@
 | Windows **portable zip** | `sbom.spdx.json`：**LicenseRef-MITNC-1.0**（无旧 MIT-only） | **MITNC-1.0 + NO CLAUDE**（5,245B） | entries 7；`manifest.commit=C`；slim 无 LLVM（预期） |
 | Linux **tar.gz** | **包内无 `sbom.spdx.json`** | **`./LICENSE` = MITNC-1.0 + NO CLAUDE**（5,245B） | `manifest.commit=C`、llvm 23.1.7 |
 | Linux **deb** | **包内无 `sbom.spdx.json`** | **`usr/lib/man-lang/LICENSE` 与 `usr/share/man-lang/LICENSE` = MITNC-1.0 + NO CLAUDE**（各 5,245B） | `manifest.commit=C`、llvm 23.1.7 |
-| Linux **rpm** | 载荷未本地读（无 rpm 工具；CI step 12 `rpm --root install/erase` + payload clean-env doctor/hello success） | 载荷未读；CI/发行元数据未本地复核（F-01 修复含 `make-rpm.py` License: MITNC 记录） | strict 审计仅魔数/sums/API/provenance |
+| Linux **rpm** | **载荷已本地读（WSL rpm 6.0.1 `rpm --root` 安装；非 clean OS；`verify-f02-rpm-payload-wsl-2026-12-22.*`）：`rpm -qpl` 28 路径，**无 `sbom.spdx.json`**；manifest commit=C/llvm 23.1.7/files=14/has_sbom=false** | **`%{LICENSE}`=LicenseRef-MITNC-1.0**；载荷 `/usr/lib/man-lang/LICENSE`=MITNC；payload `--version`=C+LLVM 23.1.7、doctor 0/0；`rpm --root -q/-e` rc=0 零残留 | 原「未读」限制已由 WSL 补测缩小；**rpm 无 SBOM（C 冻结限制）**；Inno 内部仍未读；CI step 12 仍为间接证据 |
 | Windows **Inno exe** | 内部未本地读（CI step 9 FULL Inno acceptance + step 10 clean-PATH success） | 同上 | provenance digest/CI run 绑定 |
 | **provenance** | `commit=C`、`run_id=51068716346`、`sums_ok=true`、`audit.findings=0`、`is_signed=false`、`is_release=false` | — | 与仓库存档字节一致；非签名/非发布 |
 | **sums** | `SHA256SUMS` 5 行 + `SHA256SUMS-linux` 3 行 = API = 下载 hash = provenance entries | — | provenance 不进 sums（设计） |
 
-- **一致结论**：C 资产集中 **Windows 包 SBOM/License 均统一为 MITNC-1.0**（`LicenseRef-MITNC-1.0`；含 NO CLAUDE）；**Linux tar/deb LICENSE 统一 MITNC-1.0；但 Linux tar/deb 包内无 SBOM**（rpm 载荷未本地读，不能断言其内部 SBOM/许可；CI 断言与 provenance digest 为间接证据）。F-01 修复在 C 资产的**Windows 侧已闭合、Linux 侧许可已闭合但无 SBOM**。
+- **一致结论**：C 资产集中 **Windows 包 SBOM/License 均统一为 MITNC-1.0**（`LicenseRef-MITNC-1.0`；含 NO CLAUDE）；**Linux tar/deb/rpm LICENSE 均 MITNC-1.0；但 Linux tar/deb/rpm 包内均无 SBOM**（tar/deb 本地读；rpm 经 WSL rpm 6.0.1 `--root` 安装本地读确认无 `sbom.spdx.json`、`%{LICENSE}`=MITNC；Inno 内部仍未读；CI 断言与 provenance digest 为间接证据）。F-01 修复在 C 资产的**Windows 侧已闭合、Linux 侧许可已闭合但无 SBOM（tar/deb/rpm 均无）**。
 - **F-01 状态**：**保持 `FIXED_AWAITING_REVIEW`/OPEN**；关闭建议（交 Lead/independent）：F-01 最小条件已满足「许可/SBOM 元数据统一 MITNC + C 一致集 + strict findings=0 + provenance」；如 Lead/independent 接受「Linux tar/deb 不内嵌 SBOM（SBOM 以 provenance/Windows zip 为准/或另立余项）」→ 可关 F-01；否则需 Linux 包内 SBOM 作为余项/后续（本线不改 dist 打包）。**不自行关闭。**
 
 ## 2. 与 EV-SBOM-LICENSE 的关系

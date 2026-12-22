@@ -74,7 +74,13 @@
   "rpm_payload": {
     "local_clean_vm": "rpm --root install/query/erase PASS; rpm -qpl payload listing PASS; direct payload run/doctor (via rpmroot files) NOT completed in time; rpm2cpio extraction blocked by Ubuntu rpm2cpio '>4GB cpio' limitation",
     "indirect_evidence": "CI release run 51068716346 linux-full step 12: rpm payload extract + clean-env doctor/hello + rpm --root install/erase (job success); provenance digest; not independently re-run locally",
-    "F02_status": "rpm --root verified locally in clean VM; payload direct run remains gap; F-02 residual not closed by verify"
+    "F02_status": "rpm --root verified locally in clean VM; payload direct run remains gap; F-02 residual not closed by verify",
+    "wsl_followup": {
+      "environment": "WSL Ubuntu 26.04.1 LTS; rpm 6.0.1; non-clean OS; Lead-authorized rpm install",
+      "result": "C rpm payload locally verified: rpm -qpl 28 paths; %{LICENSE}=LicenseRef-MITNC-1.0; rpm --root install rc=0; payload lanc --version commit C + LLVM 23.1.7; doctor 0/0; LICENSE MITNC; manifest commit=C/llvm 23.1.7; NO sbom.spdx.json (C fixed); rpm --root -e rc=0 zero residue",
+      "evidence": "verify-f02-rpm-payload-wsl-2026-12-22.{md,json} + verify-f02-rpm-wsl-raw-2026-12-22.txt",
+      "note": "clean VM (Ubuntu 24.04) rpm2cpio >4GB limitation remains environment/tool item; payload direct run gap closed in WSL (non-clean), not in clean VM"
+    }
   },
   "f04_status": {
     "clean_linux_vm_install_tar_doctor_new": "PASS (VM; offline; TCG; 41 assertions)",
@@ -117,7 +123,8 @@
       {
         "fail": "rpm2cpio exit0",
         "cause": "Ubuntu 24.04 rpm 4.18 rpm2cpio: files over 4GB not supported by cpio, use rpm2archive instead (exit 1)",
-        "attribution": "tooling limitation; rpm --root install/query/erase PASS; rpm -qpl lists payload; CI step 12 rpm payload extract + clean-env doctor/hello pass"
+        "attribution": "tooling limitation; rpm --root install/query/erase PASS; rpm -qpl lists payload; CI step 12 rpm payload extract + clean-env doctor/hello pass",
+        "note_wsl": "WSL rpm 6.0.1 --root install can read payload (C rpm verified); Ubuntu 24.04 rpm 4.18 rpm2cpio >4GB message is tool-specific"
       },
       {
         "fail": "cpio extract rpm payload",

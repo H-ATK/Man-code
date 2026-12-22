@@ -1,0 +1,215 @@
+{
+  "schema": "man-postc-release-experiment-review/v1",
+  "generated_at": "2026-12-23T00:20:00+08:00",
+  "operator": "并行 AI-2 verify-release (task-14)",
+  "scope": "post-C experiment only (NOT candidate C; NOT candidate C+1); repair 481 real-build evidence",
+  "release": {
+    "run_id": 51097922868,
+    "workflow": "release.yml",
+    "event": "push",
+    "head": "47ae162ee885bb9f8c858a6f941e9aaa861bb037fe46dccde97d4cf04677743a",
+    "head_short": "47ae162e",
+    "status": "completed",
+    "conclusion": "success",
+    "created_at": "2026-12-22T15:36:43Z",
+    "updated_at": "2026-12-22T16:01:39Z",
+    "composition": "B5-R4 5c7dcd92 (GAP-03; 1752/0/6/146/830.2s + QEMU 8/8; post-C) + repair 481 95052050 (dist/linux SBOM/license) + docs 47ae162e; NOT C+1 (no manifest/EV/counts alignment); NOT candidate C (C fixed b1d569b8)"
+  },
+  "assets_linux": {
+    "tar": {
+      "name": "man-lang-0.1.0-linux-x86_64-full.tar.gz",
+      "bytes": 174040342,
+      "sha256": "9b38a18a6c787df613e83d46e356a99970028d25ba530ce8678967d4ab88c967",
+      "candidate_C": {
+        "bytes": 174031668,
+        "sha256": "802addbf63ab2b546c37c0415c432bb6ec214d0d6aa12503aa0e1e46812ce6f5",
+        "differs": true
+      }
+    },
+    "deb": {
+      "name": "man-lang_0.1.0_amd64.deb",
+      "bytes": 172850518,
+      "sha256": "a6c0e92259be404fb627f30a6a0fa1b79e21d7bf33696eebc54f14ee76fc47df",
+      "candidate_C": {
+        "bytes": 172845354,
+        "sha256": "9eeb81ae32eb8f2641f6eb06295a4a5c1c74faf9ffcc8a2608847b8ca415e970",
+        "differs": true
+      }
+    },
+    "rpm": {
+      "name": "man-lang-0.1.0-1.x86_64.rpm",
+      "bytes": 129364732,
+      "sha256": "e42295162a03b791689c0d3f1258f1680bb69fe51a073c5c80293b5c9bf496ab",
+      "candidate_C": {
+        "bytes": 129310021,
+        "sha256": "e4415cf149784aad61b1d51985406ee539e66cdd518a21d5dfed0c0044395570",
+        "differs": true
+      }
+    },
+    "windows_inno_not_downloaded": {
+      "full_zip_sha256": "b290566664439209eb84a6eae5de1ad7577e7a5b6fb6d002142582a33505b77b",
+      "portable_zip_sha256": "78402e03789aaafe35c8907cec8d6e15a81ba62d89da8e29c68c1b79b47033c4",
+      "inno_sha256": "18c2d8098881d2683453e94f9848f27cfe116498d10d771c0d245b5f77995619",
+      "note": "Linux 3 + sums + provenance only per Lead agreement; full 9-set strict and Inno internals not run"
+    }
+  },
+  "sha256sums": {
+    "SHA256SUMS_lines": 5,
+    "SHA256SUMS_linux_lines": 3,
+    "linux3_match": true,
+    "full9_provenance_sums_ok": true
+  },
+  "provenance": {
+    "file": "release-provenance-47ae162e.json (also Man大文件/postc-release-51097922868-linux/release-provenance.json)",
+    "commit": "47ae162ee885bb9f8c858a6f941e9aaa861bb037fe46dccde97d4cf04677743a",
+    "ci_run_id": 51097922868,
+    "ci_run_url": "https://github.com/H-ATK/Man-code/actions/runs/51097922868",
+    "generated_at": "2026-12-22T16:01:30Z",
+    "is_signed": false,
+    "is_release": false,
+    "sums_ok": true,
+    "unlisted_in_sums": [],
+    "audit": {
+      "findings": 0,
+      "verdict": "OK (self-consistent for stated expect; not a clean-VM/install pass)",
+      "expect_commit": "47ae162e",
+      "mode": "artifacts"
+    },
+    "assets_count": 8,
+    "sha256sums_count": 2,
+    "note": "Archive normalized (Lead): canonical postc-release-51097922868/release-provenance.json now = 47ae162e (run 51097922868; SHA256SUMS/SHA256SUMS-linux also 47ae162e); old 5c7 copy kept as release-provenance-5c7dcd92.json; ARCHIVE-README.md marks non-C/non-C+1 and Windows/Inno not downloaded; Lead old poller stopped; verify copies *-47ae162e retained; -linux clean dir provenance = 47ae162e"
+  },
+  "strict_audit": {
+    "tool": "scripts/install-verify-artifacts.ps1 -Strict -AuditLinuxInternals",
+    "artifacts_dir": "Man大文件/postc-release-51097922868-linux",
+    "expect_commit": "47ae162e",
+    "verdict": "OK",
+    "findings": 0,
+    "exit": 0,
+    "sums": "SHA256SUMS-linux 3 lines match",
+    "notes": [
+      "unlisted: release-provenance.json, SHA256SUMS-47ae162e-full9 (non-finding extras)",
+      "linux internals limitation: rpm payload not locally read on Windows (rpm2cpio/cpio unavailable); rpm covered by WSL audit"
+    ],
+    "json": "docs/l9.5/verify-postc-release-51097922868-strict.json"
+  },
+  "audit_packages": {
+    "tool": "dist/linux/audit-packages.py",
+    "verdict": "OK (metadata self-consistent for the stated scope; not build provenance, not a signature, not a clean-VM install pass)",
+    "expect_commit": "47ae162e",
+    "findings": 0,
+    "limits": [
+      "[rpm] rpm payload not locally read: rpm2cpio/cpio unavailable; only magic/sums checked here (use a host with rpm tools, or rely on CI)"
+    ],
+    "tar": {
+      "findings": 0,
+      "manifest_commit": "47ae162e...",
+      "llvm": "23.1.7",
+      "version": "0.1.0",
+      "kind": "portable-tar-full",
+      "n_declared": 15,
+      "n_payload": 15,
+      "n_sbom_files": 14,
+      "sbom_bytes": 9762,
+      "sbom_sha256": "c5c985013b0c07b69c955fe331309419019b4a898b9a59c3ca38f7392905fe2f",
+      "spdx_version": "SPDX-2.3",
+      "data_license": "CC0-1.0",
+      "license_declared": "LicenseRef-MITNC-1.0",
+      "creators": [
+        "Tool: dist/linux/make-sbom.py"
+      ],
+      "n_files": 14,
+      "n_relationships": 15,
+      "license_sha256": "9d9ca1304a6dc11c92d4df7ad0c38c2575bfc911d98ba864a9e81f170292f2bc",
+      "license_bytes": 5165,
+      "payload_files": 16
+    },
+    "deb": {
+      "findings": 0,
+      "manifest_commit": "47ae162e...",
+      "llvm": "23.1.7",
+      "n_declared": 15,
+      "n_payload": 15,
+      "n_sbom_files": 14,
+      "sbom_sha256": "c5c985013b0c07b69c955fe331309419019b4a898b9a59c3ca38f7392905fe2f",
+      "sbom_bytes": 9762,
+      "license_sha256": "9d9ca1304a6dc11c92d4df7ad0c38c2575bfc911d98ba864a9e81f170292f2bc",
+      "license_bytes": 5165,
+      "payload_files": 21,
+      "sbom_paths": [
+        "/usr/lib/man-lang/sbom.spdx.json",
+        "/usr/share/man-lang/sbom.spdx.json"
+      ]
+    },
+    "rpm": {
+      "local": "not read by audit-packages.py on Windows (rpm2cpio/cpio unavailable)",
+      "covered_by": "WSL verify-linux-rpm-wsl.sh (23 PASS/0 FAIL)"
+    },
+    "json": "docs/l9.5/verify-postc-release-51097922868-audit-packages.json"
+  },
+  "wsl_rpm_audit": {
+    "tool": "scripts/verify-linux-rpm-wsl.sh (WSL Ubuntu 26.04.1; rpm 6.0.1; NON-clean OS; Lead-authorized rpm)",
+    "expect_commit": "47ae162e",
+    "result": "23 PASS / 0 FAIL / 0 SKIP",
+    "rpm_qpl_paths": 30,
+    "rpm_qpl_has_sbom": true,
+    "rpm_qpl_sbom_paths": [
+      "/usr/lib/man-lang/sbom.spdx.json",
+      "/usr/share/man-lang/sbom.spdx.json"
+    ],
+    "rpm_license_field": "LicenseRef-MITNC-1.0",
+    "payload_version": "lanc 0.1.0 (commit 47ae162e...) + LLVM 23.1.7",
+    "payload_doctor": "0 errors, 0 warnings",
+    "payload_license": "MITNC-1.0 (NO CLAUDE; LicenseRef-MITNC-1.0)",
+    "payload_manifest": {
+      "commit": "47ae162ee885bb9f8c858a6f941e9aaa861bb037fe46dccde97d4cf04677743a",
+      "llvm": "23.1.7",
+      "version": "0.1.0",
+      "kind": "portable-tar-full",
+      "files": 15,
+      "lists_sbom": true
+    },
+    "sbom": {
+      "both_paths_present": true,
+      "copies_identical": true,
+      "spdx_version": "SPDX-2.3",
+      "license": "LicenseRef-MITNC-1.0",
+      "files": 14,
+      "file_hash_size_checked": 14,
+      "bad": []
+    },
+    "rpm_root_query": "man-lang-0.1.0-1.x86_64",
+    "rpm_root_erase": {
+      "rc": 0,
+      "residue": "none"
+    },
+    "raw": "docs/l9.5/verify-postc-release-51097922868-rpm-wsl-raw.txt",
+    "comparison_C_rpm": "C rpm (WSL --allow-no-sbom): 23 PASS/0 FAIL; 28 paths; no sbom; post-C rpm adds 2 SBOM paths and passes"
+  },
+  "conclusion": {
+    "repair_481_real_build_linux": "SUCCESS / consistent (post-C release 51097922868, head 47ae162e): tar/deb/rpm contain sbom.spdx.json + LICENSE MITNC; manifest commit=47ae162e/llvm 23.1.7/files=15; SBOM SPDX-2.3/LicenseRef-MITNC, 14 files with matching sha256/bytes; rpm -qpl 30 paths with 2 SBOM paths; %{LICENSE}=LicenseRef-MITNC-1.0; payload lanc --version commit 47ae162e + LLVM 23.1.7; doctor 0/0; Strict (Linux subset) OK findings=0; audit-packages OK findings=0; provenance fields consistent (run/commit/sums_ok/audit findings=0/is_signed=false/is_release=false)",
+    "defects_found": "none in repair 481 real build (Linux)",
+    "not_C_not_C1": "post-C only; assets differ from C; head includes B5-R4; NOT C+1 (C+repair481+manifest/EV/counts alignment, no B5; decided in morning); C fixed b1d569b8; C Linux tar/deb/rpm remain without SBOM (frozen; no backfill)",
+    "limitations": [
+      "Windows full/portable/Inno not downloaded; full 9-set strict and Inno internals not run",
+      "rpm internals via WSL non-clean OS (not clean VM)",
+      "no clean-VM/physical install of post-C assets",
+      "GitHub raw job logs not read (anonymous 403); job/check conclusions + local assets/internals/provenance are direct evidence",
+      "Inno internals unread",
+      "post-C assets archived only Linux 3 + sums + provenance (not full 9)"
+    ],
+    "next": "C+1 (morning) -> V-481-1/2/3 on C+1 9-item set: strict all 9 + audit-packages (tar/deb) + WSL rpm audit + manifest/EV/counts alignment (counts measured at C+1) + clean VM/archive; F-01/F-03/F-04/IR-22/F-02 stay OPEN; no pass claims"
+  },
+  "boundaries": [
+    "read-only experiment review; post-C assets in Man大文件 not in repo; no CI/core/dist/archive/C/mainline-evidence edits",
+    "no admin/UAC/elevation; WSL non-clean OS",
+    "post-C not C/C+1; C fixed b1d569b8",
+    "F-01/F-03/F-04/IR-22/F-02 OPEN; no Gate-L/Linux full/1.0/release/real-hw/clean-VM pass claims"
+  ],
+  "archive": {
+    "raw_dir": "Man大文件/postc-release-51097922868 (32 files incl. Linux 3 assets, canonical 47ae162e provenance/sums, ARCHIVE-README.md, old 5c7 provenance, logs, verify copies)",
+    "clean_linux_dir": "Man大文件/postc-release-51097922868-linux (tar/deb/rpm + SHA256SUMS-linux + 47ae162e provenance + full9 sums copy)",
+    "not_in_repo": true,
+    "note": "non-C/non-C+1; Windows/Inno not downloaded; C archive Man大文件/candidate-C-b1d569b8 unchanged"
+  }
+}
