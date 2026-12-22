@@ -33,7 +33,8 @@
 
 ### 2.2 GHA 首跑（观察期；推送后回填）
 - `ci` workflow 在 push 后运行：Windows `test`（oracle，含 R-06 docs step）+ `linux-full`（观察期，continue-on-error）。
-- **首跑结果**：（回填：run id / commit / `linux-full` conclusion / 失败项 / preflight 工具版本 / `跳过` 计数 / 日志 artifact）。
+- **首跑（run `51025163299`，commit `afd2f32f`，2026-12-22 17:42 推送）**：`linux-full` **失败在 Preflight（fail-fast 生效）**——check-run 注解：`preflight missing required tools: qemu-system-riscv64 qemu-system-riscv32`；此前步骤全过（checkout / Rust 1.100.1 / **LLVM 23.1.7 下载+解包+版本** / apt qemu-system-x86+arm+misc+ovmf）；`cargo test`/ignored/上传均 skipped（未跑测试）。**根因**：新版 Ubuntu/QEMU 把 RISC-V 系统模拟器从 `qemu-system-misc` 拆到独立包 `qemu-system-riscv`。**修复**：`ci.yml` apt 步骤在缺 `qemu-system-riscv64/32` 时追加 `apt-get install -y qemu-system-riscv || true`（旧发行版无此包名忽略；可用性仍由 preflight fail-fast 判定）+ 打印 `/usr/bin/qemu-system-*`；已推送触发下一 run。**首跑未进入测试阶段；windows/ubuntu/arm matrix 首跑均绿（除 linux-full 观察期）**。
+- **首跑后续**：（回填：新 run id / preflight 是否通过 / `cargo test --workspace` 结果 / 失败项 / `跳过` 计数 / artifact；连续绿后再移除 `continue-on-error`）。
 - **判读规则（先定，避免“绿掩盖失败”）**：观察期 workflow 绿色 ≠ Linux full 通过；必须看 `linux-full` job 自身 conclusion=`success` + 无 `FAILED`/`panicked` + `跳过` 仅 expected（DAP 107 cfg 排除、`-g` 1、A-04 PE 1、缺 OVMF/lld-link 时 UEFI）→ 才可进入“连续绿”观察；随后移除 `continue-on-error` 并回填 L-01/M-03。
 
 ## 3. 边界与后续（如实）

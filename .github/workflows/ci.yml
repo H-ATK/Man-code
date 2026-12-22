@@ -315,6 +315,14 @@ jobs:
           set -euo pipefail
           sudo apt-get update
           sudo apt-get install -y qemu-system-x86 qemu-system-arm qemu-system-misc ovmf
+          # Linux full 首跑（run 51025163299）：preflight 报 qemu-system-riscv64/riscv32 缺失——
+          # 新版 Ubuntu/QEMU 把 RISC-V 系统模拟器从 qemu-system-misc 拆到独立包 qemu-system-riscv。
+          # 旧发行版无此包名 → 安装失败忽略；是否可用由 preflight（fail-fast）判定，不静默。
+          if ! command -v qemu-system-riscv64 >/dev/null 2>&1 || ! command -v qemu-system-riscv32 >/dev/null 2>&1; then
+            sudo apt-get install -y qemu-system-riscv || true
+          fi
+          echo "---- qemu-system binaries ----"
+          ls /usr/bin/qemu-system-* 2>/dev/null || true
 
       # fail-fast：缺关键工具即失败，不静默跳过（A-14）。lld-link 缺失只告警（UEFI PE 链接测试自会跳过）。
       - name: Preflight (fail-fast; missing tools never silently skip)
