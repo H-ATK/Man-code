@@ -1,0 +1,54 @@
+# 候选发布资产集（F-03；2026-12-22；**不是发布声明**）
+
+> 口径：**Gate-L 未过、无已发布版本、1.0 未完成**。本页记录在**候选 commit** 上重建/校验的候选资产集与结果；**不是发布、不是签名（D48）、不证明 clean-VM/真机安装**。clean VM/安装/升级回滚实跑仍属 F-04（未跑不写通过）。
+> 关联：`docs/l6/repair-469-f03-candidate-assets-rebuild-2026-12-22.md`（本轮证据）、`docs/l7/release-candidate-audit.md`（F-06 SOP）、`docs/l7/release-fault-injection-smoke-{d61,inno}.md`（F-02）、`docs/l9.5/release-checklist-2026-12-22.md`（R-03/R-06/R-12）、`docs/l9.5/evidence-regeneration-plan-2026-12-22.md`（EV-ARTIFACTS）。
+
+## 1. 候选标识
+
+- **候选 commit C = `0c7224aa3618085e933c881c4608ae00812c53102a775d0180f9d4aca8420c51`**（短 `0c7224aa`）。
+  - 该 commit 含 F-01（MITNC 许可/SBOM 元数据）、F-07（发布说明）、F-05/F-06（provenance/审计步骤）、DAP flake 修复、F-02 两片（D61 安装器 fail-fast/Inno 升级清理）。
+  - 与当前 `main`（`c8f525e5`）在 `crates/**`、`Cargo.toml`、`Cargo.lock`、`targets/**`、`dist/**` 上**无差异**（`git log 0c7224aa..HEAD -- crates Cargo.toml Cargo.lock targets dist` 为空）→ 本地重建输入与 C 一致；树内其它 WIP（`.github/ci.yml`、`scripts/verify-*`、docs）不是构建输入。
+  - 候选冻结时点由 Lead/用户定；若冻结为别的 commit，按 §4 步骤在新 C 上重建（manifest/`--version` 会绑定新 C）。
+- **CI 参照**：release workflow run **502**（id `51032470153`）head=`0c7224aa`，success，2026-12-22 10:19:47–10:36:31 UTC；其 Linux 资产（tar.gz/deb/rpm）与 Windows full/Inno 已发 dev-latest（10:31/10:36 UTC）。
+
+## 2. 候选资产集（`dist/out`，2026-12-22 19:2x 本机重建；旧 12-12/12-13 资产已替换）
+
+| 资产 | 来源 | 字节 | SHA256 | 备注 |
+|---|---|---|---|---|
+| `man-lang-0.1.0-x86_64-pc-windows-msvc-portable.zip` | **本机按 C 重建**（`package.ps1 -Commit C`，release build） | 1,772,132 | `a377b477…dc89b1` | 旧 12-13 0.9MB（旧 commit）已被替换；slim（不含 LLVM；`--version` 仍显示 commit C） |
+| `man-lang-0.1.0-x86_64-pc-windows-msvc-full.zip` | **本机按 C 重建**（`package.ps1 -Full -SkipBuild -LlvmBin C:\Users\20823\llvm\bin -KeepStage -Commit C`） | 149,973,531 | `c0c73c49…5d3dd9` | 旧 12-12 142MB（旧 commit）已替换；捆绑 LLVM 23.1.7（6 文件 280.6MB）+ MSVC/UCRT/SDK（436 文件 142.5MB）；SBOM 447 文件 |
+| `ManLang-Setup-0.1.0-x64.exe` | **本机按 C 重建**（ISCC 6.7.3 编译 `inno.iss`，stage=full） | ~85.6MB | `788f5538…`（见 `SHA256SUMS`） | 旧 2MB slim（18:16）已替换；full 自包含安装器 |
+| `SHA256SUMS` | 本机按上三资产重算 | — | — | 3 行（full/portable/Inno；**含 Inno**；旧 `SHA256SUMS` 12-19 已替换） |
+| Linux `*-full.tar.gz` / `.deb` / `.rpm` | **CI run 502（head=C）→ dev-latest**；**未下载到本地** | 166MB / 164.8MB / 123.4MB | 见 `SHA256SUMS-linux`：`1e25dd6d…` / `c3d0e2b1…` / `e00d2d6a…` | 见 §3；待本地下载/WSL 重建后并入全量 Strict |
+
+- 审计证据：`docs/l6/repair-469-f03-candidate-audit-2026-12-22.json`（`-Strict`，**findings=[]**，`verdict=OK (self-consistent for stated expect; not a clean-VM/install pass)`；`expected_license_spdx=LicenseRef-MITNC-1.0`；`expect_commit=0c7224aa`；`sums_ok=true`；`unlisted_local=[]`；两个 zip 的 manifest commit 均= C、`LICENSE`=MITNC、SBOM=`LicenseRef-MITNC-1.0`）。
+- Provenance 工件：`docs/l6/repair-469-f03-candidate-provenance-2026-12-22.json`（`man-release-provenance/v1`；`is_release=false`、`is_signed=false`；assets 4、sums_ok true、`unlisted_in_sums=[]`、`audit.findings=0`、sha256 `4e179a9b…`；**仅覆盖本地 Windows 子集**，Linux 不在内）。
+- 二进制/安装实跑（**本机，非 clean VM**）：
+  - full zip 解压 + 干净 PATH/`MAN_LLVM`/`MAN_HOME` 清空：`lanc --version` = `lanc 0.1.0 (commit 0c7224aa3618…0c51)` + `LLVM 23.1.7`；`doctor` = `0 errors, 0 warnings`。
+  - portable zip 解压：`--version` commit=C（slim 无内置 LLVM，`LLVM 未找到` 属预期）。
+  - 候选 `ManLang-Setup-0.1.0-x64.exe` 静默安装到临时 prefix（`MAN_INNO_ENV_KEY` 隔离 PATH 键）：exit 0（23.1s）、`bin/lanc.exe`+`lib/man/llvm/bin/clang.exe`+`install-manifest.json`（version 0.1.0、450 文件）就位、PATH 恰一次、卸载项 `Man Language 0.1.0`；干净 PATH `--version`=commit C+LLVM 23.1.7、`doctor` 0/0；卸载 exit 0、**residue=0**、PATH 精确恢复、真实用户 PATH 未动。
+
+## 3. 未完成 / 边界（如实）
+
+1. **Linux 资产未在本地**：CI run 502（head=C）产物在 dev-latest；`SHA256SUMS-linux` 与 GitHub API 的资产 `digest` 逐行一致（rpm/tar/deb 均 OK）；CI job 内有 `manifest.commit == GITHUB_SHA` 断言（`--version` 含 commit、doctor 0/0、hello、deb/rpm 安装卸载）。但**本轮未下载到本地**（GitHub release 下载在本机约 2.8MB/min/流，455MB 约 40+ 分钟，超本轮窗口）→ **未做本地 Strict 全量审计/未解包核对**。待：下载到本地或 WSL 重建后并入 `-ArtifactsDir` 全量 Strict（F-03 余项）。
+2. **dev-latest 仍非候选状态**：`release.yml` 的 Windows job **不上传 portable** → dev-latest 的 portable 仍是 **12-12 旧文件**（digest `baee3aba…`，旧 commit/旧许可），而 `SHA256SUMS` 把它列为当前行；`release-provenance.json` 也尚未挂接上传（F-05 余项）。修复需 CI 改动（`release.yml` 构建/上传 portable + provenance）→ **Lead/verify-release**（修复 AI 未改 workflow）。
+3. **未做**：clean Windows VM / Fedora-RHEL / 干净 Linux VM / WSL clean / 离线 / 升级-降级-回滚实跑（F-04；`ENV_BLOCKED`/待实跑）；PE/Inno 签名（D48 不签）；`deb/rpm` 内部文件清单与依赖（审计器不做；CI 有 `dpkg-deb -c`/`rpm -qpl` 断言）；真机/物理 UEFI/NPU/arm64。
+4. 本资产集**不是发布**；候选 C 的冻结、证据重生成（R-03/R-06）、独立评审（R-09/L2）、Lead/用户签核仍未完成；**Gate-L 未过、无发布、1.0 未完成**。
+
+## 4. 复现步骤（在新候选 C 上重建）
+
+```powershell
+# 0) 环境：cargo 1.100.1、LLVM 23.1.7 bin（-LlvmBin）、ISCC 6.7.3、VS/UCRT/SDK libs 可用
+$C = '<full 40-char candidate sha>'
+# 1) portable（release build + slim zip）
+powershell -NoProfile -ExecutionPolicy Bypass -File dist\package.ps1 -Commit $C -OutDir dist\out -KeepStage
+# 2) full（复用 release lanc；捆绑 LLVM+MSVC；full zip + stage）
+powershell -NoProfile -ExecutionPolicy Bypass -File dist\package.ps1 -Full -SkipBuild -KeepStage -LlvmBin <llvm bin> -Commit $C -OutDir dist\out
+# 3) Inno full installer（stage 为 full）
+& "<ISCC.exe>" /DAppVersion=0.1.0 dist\windows\inno.iss
+# 4) 重算 Windows SHA256SUMS（full/portable/Inno；Inno 必须在列）
+# 5) Strict 审计 + provenance + 文件/安装验证
+powershell -NoProfile -ExecutionPolicy Bypass -File scripts\install-verify-artifacts.ps1 -ArtifactsDir dist\out -ExpectCommit $C -Strict -Json <audit.json>
+powershell -NoProfile -ExecutionPolicy Bypass -File dist\provenance.ps1 -ArtifactsDir dist\out -Commit $C -AuditJson <audit.json> -Out <provenance.json> -Strict
+```
+Linux 资产：GitHub Actions `release.yml`（ubuntu-latest）在 C 上构建 `tar.gz/deb/rpm`（见 workflow）；本地 WSL 重建需先装 Rust 1.100.1 + LLVM 23.1.7/clang/lld/rpmbuild（当前 WSL 未装）。

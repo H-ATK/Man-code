@@ -20,10 +20,10 @@
 
 > **2026-12-22 新增（verify-release 首期+二期发现；用户已放行开工：F-01 优先、F-02/F-03 随后、F-04 需环境；F-05..F-07 发布线新增；B4-R2 已提交、锁空闲可开工；若 B4-R3 开 gate 则只读；只修不推新特性）**
 - [ ] **F-02 发布/安装 smoke 缺口（余项）**：**D61/Windows 安装器片 + Inno 升级/回滚片已落**（`install.ps1` fail-closed 包校验 + manifest 驱动复制；`inno.iss` `[InstallDelete]` 升级清理；smoke `install-upgrade-smoke.ps1`/`inno-upgrade-smoke.ps1`；旧代码对照均 FAILED；见 `docs/l7/release-fault-injection-smoke-{d61,inno}.md`）；**剩**：断电/中断/磁盘不足/权限/只读目录、卸载器损坏、install-manifest 损坏、离线、Linux deb/rpm/tar 升级/回滚、clean VM（F-04/环境）。
-- [ ] **F-03 候选发布资产集重建**：`dist/out` full/portable 与 `SHA256SUMS` 不一致、Inno 未列、zip manifest commit 旧；候选 commit 上重建并逐项校验（`scripts/install-verify-artifacts.ps1` 可复用）。
+- [ ] **F-03 候选发布资产集重建（余项）**：**候选 C=`0c7224aa` 上 Windows 集已重建+审计**（portable/full/Inno 本机按 C 重建、`SHA256SUMS` 含 Inno；`install-verify-artifacts -Strict` findings=0；full/Inno `--version`=commit C+LLVM 23.1.7、`doctor` 0/0；候选 Inno 本机装/卸 residue=0；provenance 已生成；见 `docs/l7/release-candidate-assets-2026-12-22.md`）；**剩**：① Linux tar/deb/rpm（CI run 502 同 C 构建、dev-latest API digest 与 `SHA256SUMS-linux` 一致）**未下载/未并入本地全量 Strict**（网络 ~2.8MB/min；待下载或 WSL 重建）；② dev-latest portable 旧 12-12 + provenance 未上传（`release.yml` 改→Lead/verify；F-05 余项）。
 - [ ] **F-04 干净环境实跑回填**：干净 Windows VM / Fedora-RHEL / 干净 Linux VM / 离线 / 升级-降级-回滚；按 `docs/l9.5/verify-clean-vm-playbook-2026-12-22.md` 执行后回填 `docs/l7/acceptance-18.8.md`；需环境 E-01..E-12；未跑不写通过。
 - 说明：F-01 最紧急（D92 许可元数据一致性）；F-02..F-04 需按环境/窗口排；**不抢主线 P0/全量门**；需要核心/CI 改动先提 Lead。
-- [ ] **F-05 发布 provenance 工件（余项）**：生成器 `dist/provenance.ps1` + 审计步骤 `docs/l7/release-candidate-audit.md` 已落（修复 AI 465；good/bad 实测）；**剩：`release.yml` 在 dev-latest 发布时生成并上传 `release-provenance.json`**（CI 改动需 Lead/verify-release；不写发布完成）。
+- [ ] **F-05 发布 provenance 工件（余项）**：生成器 `dist/provenance.ps1` + 审计步骤 `docs/l7/release-candidate-audit.md` 已落（修复 AI 465；good/bad 实测）；**剩：`release.yml` 在 dev-latest 发布时生成并上传 `release-provenance.json`**（CI 改动需 Lead/verify-release；不写发布完成）；同时：dev-latest **portable 仍 12-12 旧**（`release.yml` Windows job 不上传 portable）→ 发布时构建/上传 portable + provenance（CI 改动→Lead/verify）。
 - 说明：F-05..F-07 来自 verify-release 二期；F-01 最紧急；均只修/发布线，不碰语言核心；F-04/F-07 平台环境部分待环境。
 
 - [ ] **临时目录卫生巡检**：强杀/退出残留清理（`lanc lsp`/`lanc dap`/`lanc doctor`/编译/`lanc test`/boot-image 等）；已有多轮清扫，仍开放边界：非 Windows/Linux 平台 `pid_alive` 保守不删、`--emit-asm` 无 `-o` 产物 >15min 可能被清；轮末查残留。
