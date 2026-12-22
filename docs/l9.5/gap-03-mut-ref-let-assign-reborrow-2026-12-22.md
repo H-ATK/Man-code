@@ -23,7 +23,7 @@
 - `evidence-counts -Update` → bins 129 / tests **1756** / ignored 6 / cargo-passed **1750** / 门预期 **1752**；`-CheckOnly` OK（31 处声明）。
 - **全量门（含 QEMU 8/8）尝试 1（失败，抓到真 bug）**：`2026-12-22 23:14:54–23:19:50`（295.4s；exit 1；`checks::mut_slice_views_run_and_borrow` 失败：`mut_slice_shared_let.man 应报错`）——根因：共享重借用扩到 `&mut [T]`→`&[T]` 时，MIR `ref _3.*`（`_3: &mut [i64]` 胖指针地点）len 语义错（`let s: &[i64] = &mut a[1..4]` 得 `s.len=1` 而非 3）；修：`coerce_mut_ref_to_shared` **排除 unsized inner**（`TyData::Slice/Str/TraitObject`），恢复 `mut_slice_shared_let` 负例并保留（`checks.rs` 仅注释更新）；复测该 test 1/1 + `method_receiver` 9/9。
 - **全量门（含 QEMU 8/8）尝试 2（通过）`2026-12-22 23:21:21–23:35:11`（830.2s ≈13.8min；exit 0；**1752 passed / 0 failed / 6 ignored / 146 行**；`manual QEMU examples + lanc new flow (GL-05)` → **8/8 PASS**；`QUALITY GATE PASSED`；`EVIDENCE COUNTS OK`；docs Step PASS：contract-all fail=0 warn=1 info=5、manual-verify 26/26；QEMU boot smoke + H1 120；门后孤儿 0）**。门期间 HEAD `bed8fdb6`→`fbc73002`（Lead docs：repair task-20 Linux SBOM 修复待门后提交；`crates`/`Cargo.toml`/`Cargo.lock`/`check.ps1`/`ci.yml` 零改动）→ 门所测代码/测试树 = 本提交树；P-51 无需；**最终 1752 = 门 1752 + 0**。
-- CI/release：R3（`bed8fdb6`）ci/release 进行中；R4 推送后待回填；候选 C 仍 `b1d569b8`（B5 不入 C）。
+- CI/release：R3（`bed8fdb6`）ci/release success；**R4（`5c7d92`）ci/release success**（dev-latest=R4 提交；候选 C 仍 `b1d569b8` 且归档）；R5 推送后待回填；候选 C 仍 `b1d569b8`（B5 不入 C）。
 
 ## 4. 边界/后续
 - GAP-03 仍开放：FnOnce、`&mut` match/if-let 绑定、`*r` 引用 T、自定义迭代器、方法 auto-mutation 余项、线程/锁/SMP/litmus、泛型 move/Vec 元素级 move、Drop trait、流敏感、`Shared` 引用 T；元组字面量/`return`（GAP-01 不可返回引用）等位置未做；GAP-03 未关闭。

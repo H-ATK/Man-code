@@ -8072,6 +8072,75 @@ fn vec_index_rules_are_enforced() {
     );
 }
 
+/// B5-R5（GAP-03）：`Vec<S>` 非 Copy 元素的**地点访问**——`&v[0]`/`&mut v[0]`、Copy 字段读 `v[0].n`、
+/// `&mut v[0].n`、owned 字段借用 `(&v[0].t) as &str`、`&self`/`&mut self` 方法 `v[1].get()`/`v[0].bump()`、
+/// 嵌套 `Vec<Vec<i64>>` 的 `vv[0][1]`/`&vv[0][0]`；值位置搬出/整体赋元素/借用冲突仍拒绝
+/// （`let x = v[0]` E-UNSUPPORTED、`let t: String = v[0].t` E-MOVE-OUT-OF-REF、`v[0] = S(...)`
+/// E-UNSUPPORTED、`&mut v[0]` 活时 `vec_push(v)` E-BORROW-CONFLICT）。`--run` 期望 47。
+#[test]
+fn vec_noncopy_place_access_runs_and_borrows() {
+    let home = target_home("vec-noncopy-place");
+    let ok = source(
+        "vec_noncopy_place.man",
+        "#[panic_handler]\nfn on_panic() ! {\n    loop { }\n}\n\nstruct S {\n    t: String,\n    n: i64,\n}\n\nimpl S {\n    fn get(&self) i64 {\n        return self.n\n    }\n    fn bump(&mut self) {\n        self.n = self.n + 1i64\n    }\n}\n\nfn nested_vec() i64 {\n    let mut vv: Vec<Vec<i64>> = vec_new()\n    let mut inner: Vec<i64> = vec_new()\n    vec_push(inner, 3i64)\n    vec_push(inner, 4i64)\n    vec_push(vv, inner)\n    let x = vv[0][1]\n    let s: &i64 = &vv[0][0]\n    return x + *s\n}\n\nfn main() i64 {\n    let mut v: Vec<S> = vec_new()\n    vec_push(v, S(string_from(\"ab\"), 5i64))\n    vec_push(v, S(string_from(\"cde\"), 7i64))\n    let r: &S = &v[0]\n    let a = r.n\n    let c = v[1].get()\n    let d = v[0].n\n    let m: &mut S = &mut v[0]\n    m.n = 9i64\n    v[0].bump()\n    let e = v[0].n\n    let s: &str = (&v[0].t) as &str\n    let tl = s.len as i64\n    let mn: &mut i64 = &mut v[0].n\n    *mn = 11i64\n    let f = v[0].n\n    return a + c + d + e + tl + f + nested_vec()\n}\n",
+    );
+    let (code, out, err) = run_in(&home, &["--run", ok.to_str().expect("utf8")]);
+    assert_eq!(
+        code,
+        Some(47),
+        "非 Copy Vec 元素地点访问应返回 47（5+7+5+10+2+11+7）：{out}{err}"
+    );
+
+    // ① 值位置搬出非 Copy 元素 → E-UNSUPPORTED（仍拒绝）
+    let value_move = source(
+        "vec_noncopy_value.man",
+        "struct S {\n    t: String,\n    n: i64,\n}\nfn f() {\n    let mut v: Vec<S> = vec_new()\n    vec_push(v, S(string_from(\"ab\"), 5i64))\n    let x = v[0]\n}\n",
+    );
+    let (ok, stderr) = compile(&["--check"], &value_move);
+    assert!(!ok, "`let x = v[0]`（非 Copy 值搬出）必须报错");
+    assert!(
+        stderr.contains("E-UNSUPPORTED") && stderr.contains("不是 Copy"),
+        "值搬出诊断不对：{stderr}"
+    );
+
+    // ② 搬出 owned 字段 → E-MOVE-OUT-OF-REF
+    let owned_field = source(
+        "vec_noncopy_owned_field.man",
+        "struct S {\n    t: String,\n    n: i64,\n}\nfn f() {\n    let mut v: Vec<S> = vec_new()\n    vec_push(v, S(string_from(\"ab\"), 5i64))\n    let t: String = v[0].t\n}\n",
+    );
+    let (ok, stderr) = compile(&["--check"], &owned_field);
+    assert!(!ok, "`let t: String = v[0].t` 必须报错");
+    assert!(
+        stderr.contains("E-MOVE-OUT-OF-REF"),
+        "owned 字段搬出诊断不对：{stderr}"
+    );
+
+    // ③ 整体赋元素 `v[0] = S(...)` 仍 E-UNSUPPORTED（须先 `vec_remove`/`vec_set` 或改 Copy 元素；不静默丢旧元素）
+    let whole_assign = source(
+        "vec_noncopy_assign.man",
+        "struct S {\n    t: String,\n    n: i64,\n}\nfn f() {\n    let mut v: Vec<S> = vec_new()\n    vec_push(v, S(string_from(\"ab\"), 5i64))\n    v[0] = S(string_from(\"xyz\"), 6i64)\n}\n",
+    );
+    let (ok, stderr) = compile(&["--check"], &whole_assign);
+    assert!(!ok, "`v[0] = S(...)`（非 Copy 整体赋值）必须报错");
+    assert!(
+        stderr.contains("E-UNSUPPORTED") && stderr.contains("不是 Copy"),
+        "整体赋值诊断不对：{stderr}"
+    );
+
+    // ④ `&mut v[0]` 活着时 `vec_push(v)` → E-BORROW-CONFLICT（元素借用按 `v.ptr.*[…]` 跟踪，防 realloc 悬垂）
+    let conflict = source(
+        "vec_noncopy_conflict.man",
+        "struct S {\n    t: String,\n    n: i64,\n}\nfn f() {\n    let mut v: Vec<S> = vec_new()\n    vec_push(v, S(string_from(\"ab\"), 5i64))\n    let m: &mut S = &mut v[0]\n    vec_push(v, S(string_from(\"cde\"), 7i64))\n    let _ = m.n\n}\n",
+    );
+    let (ok, stderr) = compile(&["--check"], &conflict);
+    assert!(!ok, "`&mut v[0]` 活时 vec_push 必须报冲突");
+    assert!(
+        stderr.contains("E-BORROW-CONFLICT") && stderr.contains("`v`"),
+        "借用冲突诊断不对：{stderr}"
+    );
+    let _ = std::fs::remove_dir_all(&home);
+}
+
 /// 第 224 轮：`&Vec<T>` / `&mut Vec<T>` 下标——函数里 `v[i]` 读、`v[i] = x`/`v[i] += x` 写；
 /// `&Vec` 写元素报 `E-ASSIGN-IMMUTABLE`；非 Copy 元素仍拒绝；越界 trap。
 #[test]

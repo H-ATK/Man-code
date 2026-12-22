@@ -157,6 +157,15 @@
 - **回归**：`crates/lanc/tests/const_array_len.rs`（17 负例）、`crates/lanc/tests/const_len_expr.rs`（表达式正例 + 22 负例）、`l-types` 单测、`const_eval_ops.rs`/`const_eval_float_cast.rs`（共享语义）、`grammar_contract`（G-S-27..30）。
 - **证据**：`docs/l9.5/gl-11a-const-array-len-2026-12-19.md`、`docs/l9.5/gl-11a-const-len-expr-2026-12-19.md`、21 §253/§254。
 
+## P-143 GAP-03 `Vec<S>` 非 Copy 元素地点访问（B5-R5/2026-12-22 夜）：checker `place_ctx` + `infer_place`；lower 未改（try_place 已支持）
+
+- **背景**：`v[i]` 非 Copy 元素下标长期 `E-UNSUPPORTED`（防值搬出双 free）；但 `&v[i]`/`&mut v[i]`/`v[i].field`/`v[i].method()`/嵌套 `v[i][j]` 只需地点/借用，不应被值读取限制。
+- **实现**：`l-hir/src/check.rs`：`Checker.place_ctx: bool` + `infer_place(expr)`（保存→true→infer→恢复）；`Vec<S>` 非 Copy 两个分支（`TyData::Vec` 直接 & 引用链）改为 `element_copyable || self.place_ctx`；调用点：Unary `&`/`&mut` 操作数、`Field` 基、`MethodCall` 接收者、`Index` 基（`v[i][j]` 嵌套）；**赋值左边**保持普通 `infer`（`v[0] = S` 仍拒绝）。lowering **未改**：`try_place` 已有 Vec 元素地点（`ptr → Deref → Index` + 运行期边界检查）、步长 `layout_of`；move/borrow 按 MIR 地点通用。
+- **语义边界（测试断言）**：`let x = v[0]` → `E-UNSUPPORTED`；`let t: String = v[0].t` → `E-MOVE-OUT-OF-REF`；`v[0] = S(...)` → `E-UNSUPPORTED`（旧元素析构未做，不静默丢）；`&mut v[0]` 活时 `vec_push(v)` → `E-BORROW-CONFLICT`（`v.ptr.*[…]` 借用跟踪）。
+- **坑/注意**：① `(&v[0].t) as &str` 可读 owned 字段长度（`String` 无 `.len` 字段；`string_len` 吃 `String` 值，`&String` 不行）；② 嵌套 `Vec<Vec<i64>>` 的 `vv[0][1]`/`&vv[0][0]` 因 Index 基 `infer_place` 顺带可用（内层容器不搬出）；③ 非 Copy 元素**整体写**未做（如需要先做旧元素析构/flag，别直接放行 assign）；④ 测试数 1752→**1753**（1757/6/1751/1753）；加 `checks` 测试会触发 B2 台账末行 `checks` 声明（脚本只查 B2 最后一行）→ 按旧约定同步 B2-R30 行 `checks 384/1 ignored`→`385/1 ignored`（2 处）。
+- **测试**：`checks.rs` 新 `vec_noncopy_place_access_runs_and_borrows`（`--run` 47；4 负例）；`checks vec_*` 28/28；borrow/method/box 63/0；`l-hir`/`l-mir`/`l-borrow` 过。
+- **仍开放**：非 Copy 整体写、值搬出/解构、`Vec<S>` 切片非 Copy 元素、GAP-03 其余项；GAP-03 未关闭。
+
 ## P-142 GAP-03 `&mut T`→`&T` 共享重借用到 `let`/赋值/数组元素（B5-R4/2026-12-22 夜）：三处 check 调用；返回不适用（GAP-01）
 
 - **背景**：R3 只做实参位置（m6 let 边界仍 `E-TYPE-MISMATCH`）；R4 把 `coerce_mut_ref_to_shared` 扩到 `let` 初值、赋值（含字段赋值）、数组字面量元素（期望数组类型给元素类型时）。

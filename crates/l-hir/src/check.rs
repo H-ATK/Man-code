@@ -42,6 +42,7 @@ pub fn check(hir: &mut Hir, types: &mut TypeTable) -> Vec<Diagnostic> {
         static_ptr_coercion: false,
         static_muts: hir.statics.iter().map(|s| s.mutable).collect(),
         const_tys: hir.consts.iter().map(|c| c.ty).collect(),
+        place_ctx: false,
     };
 
     // 先记下所有函数签名（调用点要查）
@@ -211,6 +212,9 @@ struct Checker<'a> {
     /// 常量初值的类型在 resolve 阶段已确定；读常量时直接查表，
     /// 不再返回 `None` 让 `let x = N` 报 `E-INFER-AMBIGUOUS`。
     const_tys: Vec<TyId>,
+    /// B5-R5（GAP-03）：**地点上下文**——`&v[i]`/`&mut v[i]`/`v[i].field`/`v[i].method()`/嵌套 `v[i][j]` 的
+    /// 基/操作数允许 `Vec<S>` 非 Copy 元素（只取地点/读 Copy/借用，不按值搬出）；值位置仍 `E-UNSUPPORTED`。
+    place_ctx: bool,
 }
 
 impl Checker<'_> {
@@ -808,6 +812,16 @@ impl Checker<'_> {
             expr.ty = t;
         }
         t
+    }
+
+    /// B5-R5（GAP-03）：地点上下文推断——为 true 时 `Vec<S>` 非 Copy 元素的下标/字段/方法/嵌套下标按地点放行
+    /// （不按值搬出）；仅在 `infer` 内部用于 Index 非 Copy 分支判定，调用后立即恢复。
+    fn infer_place(&mut self, expr: &mut HirExpr) -> Option<TyId> {
+        let saved = self.place_ctx;
+        self.place_ctx = true;
+        let r = self.infer(expr, None);
+        self.place_ctx = saved;
+        r
     }
 
     fn infer_inner(&mut self, expr: &mut HirExpr, expected: Option<TyId>) -> Option<TyId> {
@@ -4941,7 +4955,8 @@ impl Checker<'_> {
                             return Some(t);
                         }
                     }
-                    let t = self.infer(inner, None)?;
+                    // B5-R5（GAP-03）：`&v[i]`/`&mut v[i]` 等取引用操作数按地点上下文（非 Copy Vec 元素可借）。
+                    let t = self.infer_place(inner)?;
                     // B2-R30（GAP-03）：`&mut` 的基必须是可写地点——`let mut` 局部/`&mut T`/`*mut T`
                     // 解引用及其字段/下标；不可变局部/参数（`let x = …`）、`&T`/`*const T` 解引用、
                     // 不可变聚合字段 → `E-ASSIGN-IMMUTABLE`（此前 `let x: i64 = 5; let p: &mut i64 =
@@ -5226,7 +5241,8 @@ impl Checker<'_> {
                 target,
             } => {
                 // D65 S2b：静态分派——按接收者的**具体类型**找 trait impl 方法。
-                let recv_ty = self.infer(recv, None);
+                // B5-R5（GAP-03）：接收者按地点上下文（`v[i].method()` 允许非 Copy 元素；`&mut self` 需基可写）。
+                let recv_ty = self.infer_place(recv);
                 let Some(recv_ty) = recv_ty else {
                     for a in args.iter_mut() {
                         let _ = self.infer(a, None);
@@ -5458,7 +5474,9 @@ impl Checker<'_> {
             }
 
             HirExprKind::Field { base, name } => {
-                let base_ty = self.infer(base, None)?;
+                // B5-R5（GAP-03）：字段基按地点上下文（`v[i].field`/`&v[i].t` 允许非 Copy 元素；值位置搬 owned 由
+                // move_check 报 `E-MOVE-OUT-OF-REF`）。
+                let base_ty = self.infer_place(base)?;
                 // L8 C3b3：切片的 `len` 是**内建字段读**（不引入 trait）。
                 // 切片与 `str` 都是内建胖指针：`.len` 读第 2 字段
                 let is_slice = match self.types.data(base_ty) {
@@ -5727,7 +5745,9 @@ impl Checker<'_> {
             }
 
             HirExprKind::Index { base, index } => {
-                let base_ty = self.infer(base, None)?;
+                // B5-R5（GAP-03）：基按地点上下文推断——`v[i][j]`（`Vec<Vec<T>>`）等嵌套下标/借用不搬出内层容器；
+                // 值位置的非 Copy 元素仍由下方 `place_ctx` 判定拒绝（`let x = v[i]` E-UNSUPPORTED）。
+                let base_ty = self.infer_place(base)?;
                 // B2-R14：`Box<[T;N]>` / `Box<Vec<T>>` 下标——先剥 `Box` 链；引用链按下方既有规则。
                 let mut idx_base = base_ty;
                 while let l_types::TyData::Box(inner) = self.types.data(idx_base) {
@@ -5798,7 +5818,7 @@ impl Checker<'_> {
                     // 只允许 Copy 元素：`v[i]` 是复制；非 Copy 元素（String/Vec/带 String 的
                     // 结构体/枚举）搬出会与 Vec 自身析构双 free，v1 明确拒绝（用 vec_get/vec_set）。
                     TyData::Vec(elem) => {
-                        if element_copyable(self.types, elem, 0) {
+                        if element_copyable(self.types, elem, 0) || self.place_ctx {
                             Some(elem)
                         } else {
                             self.diags.push(
@@ -5834,7 +5854,7 @@ impl Checker<'_> {
                         }
                         match self.types.data(t).clone() {
                             TyData::Vec(elem) => {
-                                if element_copyable(self.types, elem, 0) {
+                                if element_copyable(self.types, elem, 0) || self.place_ctx {
                                     Some(elem)
                                 } else {
                                     self.diags.push(
