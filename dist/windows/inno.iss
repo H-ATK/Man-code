@@ -120,6 +120,26 @@ Type: dirifempty; Name: "{app}\lib\man"
 Type: dirifempty; Name: "{app}\lib"
 Type: dirifempty; Name: "{app}"
 
+; F-02 (2026-12-22): upgrade / rollback cleanup. Inno does not run the previous version's
+; uninstaller on an in-place upgrade; without this, files that only the OLD version shipped
+; (e.g. targets\*, lib\man\** payloads) stay behind -> mixed-version install, stale entries in
+; install-manifest.json and residue after uninstall. Delete ONLY product-managed payload dirs and
+; package root files (all of which are re-created by [Files]/[Code] below); user files in {app}
+; are never touched.
+[InstallDelete]
+Type: filesandordirs; Name: "{app}\bin"
+Type: filesandordirs; Name: "{app}\targets"
+Type: filesandordirs; Name: "{app}\lib\man"
+Type: files; Name: "{app}\README.md"
+Type: files; Name: "{app}\mans.toml"
+Type: files; Name: "{app}\mans.lock"
+Type: files; Name: "{app}\LICENSE"
+Type: files; Name: "{app}\manifest.json"
+Type: files; Name: "{app}\sbom.spdx.json"
+Type: files; Name: "{app}\manifest-helper.ps1"
+Type: files; Name: "{app}\install-manifest.json"
+Type: dirifempty; Name: "{app}\lib"
+
 [Code]
 { Add/remove the bin directory on the USER PATH (HKCU\Environment).
   We deliberately do NOT touch the system PATH and do NOT edit any shell profile. }
