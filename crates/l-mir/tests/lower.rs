@@ -251,3 +251,88 @@ fn scalar_only_function_releases_without_drop_scan() {
         "含 owned 局部（String）仍应析构：\n{owned}"
     );
 }
+
+/// B4-R1（GAP-25 P0）：**`+`/`-`/`*` 溢出检查复用同一个 bool 临时放 `Not`**——旧形：`flag = overflow_flag(...)`、
+/// `ok = not(copy flag)`、`switch copy ok`（2 个 bool 临时 + 2 条 StorageLive/Dead）；现在：
+/// `flag = overflow_flag(...)` → `flag = not(copy flag)` → `switch copy flag`（1 个 bool 临时，省 1 局部 +
+/// 80k 语句/40k add）。断言：`not` 目标与 `overflow_flag` 目标同一局部、不出现第二个 bool 临时；
+/// `switch` 仍按取反后的 flag 分支到 panic 块（语义不变：溢出→panic）。
+#[test]
+fn checked_arith_reuses_one_bool_temp_for_flag_and_not() {
+    let text = mir_of("fn f(a: i64, b: i64) i64 {\n    return a + b\n}\n");
+    assert!(
+        text.contains("_4 = overflow_flag(copy _0 Add copy _1)"),
+        "f 的溢出位应写进 bool 临时 `_4`：\n{text}"
+    );
+    assert!(
+        text.contains("_4 = not(copy _4) -> bool"),
+        "`not` 应复用同一个 bool 临时 `_4`（B4-R1 旧形是 `_5 = not(copy _4)`）：\n{text}"
+    );
+    assert!(
+        !text.contains("_5 = not("),
+        "不应再为 `not` 造第二个 bool 临时：\n{text}"
+    );
+    assert!(
+        text.contains("switch copy _4 { 1 -> bb2, otherwise -> bb1 }"),
+        "溢出检查仍应按取反后的 flag 分支（真→继续；假→panic 块）：\n{text}"
+    );
+    // 只需一个 bool 局部：`let _4: bool;` 存在、没有第二个 bool 局部。
+    assert_eq!(
+        text.matches(": bool;").count(),
+        1,
+        "每个被检查的加减乘只应有一个 bool 临时：\n{text}"
+    );
+}
+
+/// B4-R1（GAP-25 P0）：lowering 的容量预留 + 赋值快速路径（`unmark_place` moved 为空、`mark_place_initialized`
+/// 简单整根已初始化、`target_needs_drop`/同地点判定只用一次）+ 临时复用后：纯标量函数仍**配平 StorageLive/Dead**
+/// （返回槽只 Live 不 Dead → live = dead+1）、每个 `+` 恰好 2 个局部（结果 + flag）、无 drop/flag 局部、无 `bitxor`；
+/// 行为不变（40 次赋值零额外语句/局部）。
+#[test]
+fn scalar_assigns_balance_storage_with_one_temp_per_checked_add() {
+    let mut src = String::from("fn f() i64 {\n");
+    for i in 0..40 {
+        src.push_str(&format!("    let v{i}: i64 = {i}i64\n"));
+    }
+    src.push_str("    let mut sum: i64 = 0i64\n");
+    for i in 0..40 {
+        src.push_str(&format!("    sum = sum + v{i}\n"));
+    }
+    src.push_str("    return sum\n}\n");
+    let text = mir_of(&src);
+    let live = text.matches("storage_live(").count();
+    let dead = text.matches("storage_dead(").count();
+    assert_eq!(
+        live,
+        dead + 1,
+        "纯标量函数 StorageLive/StorageDead 应配平（仅返回槽只 Live）：live={live} dead={dead}\n{text}"
+    );
+    // 局部：40 个 v_i + sum + 40 个结果 t + 40 个 flag（复用同一 bool 放 not）+ 1 个返回槽 = 122；dead = 121。
+    assert_eq!(live, 122, "局部数应为 40+1+40+40+1=122：\n{text}");
+    assert_eq!(dead, 121, "StorageDead 应为 121：\n{text}");
+    assert_eq!(
+        text.matches("overflow_flag(").count(),
+        40,
+        "40 次 `+` 各一个 overflow_flag：\n{text}"
+    );
+    assert_eq!(
+        text.matches("= not(").count(),
+        40,
+        "40 次 `+` 各一个 not（复用 flag 临时）：\n{text}"
+    );
+    assert!(!text.contains("drop("), "纯标量函数不应发 drop：\n{text}");
+    assert!(
+        !text.contains("bitxor"),
+        "不应出现旧位技巧 bitxor：\n{text}"
+    );
+    assert!(
+        !text.contains("<drop-flag") && !text.contains("<fflag"),
+        "纯标量函数不应装 drop/字段 flag 局部：\n{text}"
+    );
+    // 每个 `sum = sum + v_i` 仍是一条 `sum = copy t` 赋值（结果先落 t 再赋目标）——不因快速路径丢赋值。
+    assert_eq!(
+        text.matches("= add(copy ").count(),
+        40,
+        "应有 40 条 add 结果计算：\n{text}"
+    );
+}

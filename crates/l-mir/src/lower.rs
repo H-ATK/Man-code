@@ -3127,6 +3127,11 @@ impl<'a> FnBuilder<'a> {
 
     /// 赋值到某地点：清掉该地点（含子路径）的 moved 状态，使重新初始化后的字段恢复可用。
     fn unmark_place(&mut self, p: &Place) {
+        // B4-R1（GAP-25 P0）：`moved` 为空时本函数无任何效果（`retain` 空转、`dyn_match` 无副作用）——
+        // 纯标量函数的 40k 次赋值不必每次 `dyn_match`+`move_key`+`retain`。
+        if self.moved.is_empty() {
+            return;
+        }
         // B2-R16：动态下标目标无法静态确定被覆盖的是哪个元素 → 保留通配 `["#*"]`/既有 moved（保守、
         // 不误放行可能已移走元素的使用；重新初始化由运行时 flag 守卫/置位负责）。
         if self.dyn_match(p).is_some() {
@@ -4210,6 +4215,20 @@ impl<'a> FnBuilder<'a> {
 
     /// R9：赋值到字段/整体后记录「已初始化」——字段加入规范化集合；所有字段齐则升级为整根已初始化。
     fn mark_place_initialized(&mut self, p: &Place) {
+        // B4-R1（GAP-25 P0）：简单整根局部已初始化且无动态形状/字段 flag 候选时的快速路径——
+        // 旧路径先 `dyn_match` + `note_place_initialized_field_flags`（`move_key`+HashMap）再回落
+        // `mark_root_init_flag`；纯标量函数 40k 次赋值（readall）每次多 2 次 HashMap + move_key。
+        {
+            let root = p.local.0 as usize;
+            if p.projections.is_empty()
+                && self.initialized.get(root).copied().unwrap_or(true)
+                && !self.dynamic_shapes.contains_key(&(root as u32))
+                && !self.field_flag_roots.contains_key(&(root as u32))
+            {
+                self.mark_root_init_flag(root);
+                return;
+            }
+        }
         // B2-R16..R21：动态下标赋值只置**实际叶子/行/单元** flag=true（不置全部；静态 moved 通配保留）。
         if let Some(m) = self.dyn_match(p) {
             self.emit_dyn_set(m.root, &m.shape, &m.idxs, true);
@@ -5122,6 +5141,27 @@ impl<'a> FnBuilder<'a> {
             self.ret_slot = Some(ret_slot);
         }
 
+        // B4-R1（GAP-25 P0）：按语句数预估并预留每局部表/块/入口块容量——readall 40k：120k 局部、40k 块、
+        // 440k 入口块语句；旧逐次增长反复 realloc+搬移（new_local 42ms、emit 440k 条语句 push 中一部分）。
+        {
+            let est = f.body.stmts.len();
+            let est_locals = est * 2 + f.params.len() + 8;
+            self.locals.reserve(est_locals);
+            self.live.reserve(est_locals);
+            self.initialized.reserve(est_locals);
+            self.init_fields.reserve(est_locals);
+            self.init_flags.reserve(est_locals);
+            self.may_init.reserve(est_locals);
+            self.flag_value_present.reserve(est_locals);
+            self.flag_def_false.reserve(est_locals);
+            self.drop_flag_locals.reserve(est_locals);
+            self.owned_locals.reserve(est_locals);
+            self.blocks.reserve(est / 2 + 8);
+            if let Some(b0) = self.blocks.get_mut(0) {
+                b0.stmts.reserve(est * 6);
+                b0.spans.reserve(est * 6);
+            }
+        }
         for stmt in &f.body.stmts {
             self.lower_stmt(stmt);
         }
@@ -5334,7 +5374,9 @@ impl<'a> FnBuilder<'a> {
                 };
                 // GAP-03 新批 R8：循环内首次初始化「循环外声明的 owned 局部」需要运行时 drop 标志
                 // （第 1 轮未初始化、后续轮有旧值可析构；静态无法同时满足不 drop 垃圾与不泄漏）→ 明确拒绝。
-                if self.place_needs_drop(&target) && !self.is_initialized(&target) {
+                // B4-R1（GAP-25 P0）：`place_needs_drop(&target)` 两处条件共用一次（旧调 2 次）。
+                let target_needs_drop = self.place_needs_drop(&target);
+                if target_needs_drop && !self.is_initialized(&target) {
                     if let Some(&mark) = self.loop_local_marks.last() {
                         if (target.local.0 as usize) < mark {
                             // R19：整根赋值 + 带 drop 标志（未初始化声明的 owned 局部）→ 允许循环携带首次初始化
@@ -5370,17 +5412,19 @@ impl<'a> FnBuilder<'a> {
                 // 再析构旧值（若未被 RHS 移走），最后把临时移进目标；`x = x` 同地点自赋值保持 no-op。
                 // B2-R16..R21：含动态下标的地点（`a[i]`/`m[i][j]`/`p.qs[i].a`）无法由 move_key（退化根）判定同地点 →
                 // 不做自赋值捷径（否则 `a[j] = a[i]` 会被误当 `a[i] = a[i]` 跳过旧值守卫/源 move）。
-                let dyn_place = self.dyn_match(&target).is_some();
+                // B4-R1（GAP-25 P0）：`dyn_match(&target)` 只在 `Rvalue::Use` 分支需要（非 Use 的 RHS 不可能
+                // 与目标同地点）→ 纯标量 40k 赋值（readall `sum = sum + v_i` 的 RHS 是 Binary）省 1 次
+                // HashMap 查询；`target_needs_drop` 复用上面已算的一次。
                 let same_place = match &rv {
                     Rvalue::Use(p) => {
-                        !dyn_place
+                        self.dyn_match(&target).is_none()
                             && self.dyn_match(p).is_none()
                             && p.local == target.local
                             && self.move_key(p) == self.move_key(&target)
                     }
                     _ => false,
                 };
-                if self.place_needs_drop(&target) && !same_place {
+                if target_needs_drop && !same_place {
                     let ty = self
                         .place_ty(&target)
                         .unwrap_or_else(|| value.ty.unwrap_or(self.ret));
@@ -9897,39 +9941,16 @@ impl<'a> FnBuilder<'a> {
         if !self.overflow_checks {
             return Some(Rvalue::Use(Place::local(t)));
         }
-        // 乘法：位技巧对乘法不成立，用 llvm.*.with.overflow 的溢出位来判定。
-        // 检查仍然是 CFG 分支（switch 到 trap 块），不是块内断言。
-        if matches!(op, B::Mul) {
-            let flag = self.new_live_temp(self.bool_ty);
-            self.emit(Statement::Assign {
-                place: Place::local(flag),
-                value: Rvalue::OverflowFlag {
-                    op: BinOp::Mul,
-                    lhs: l,
-                    rhs: r,
-                    ty,
-                },
-            });
-            let ok = self.new_live_temp(self.bool_ty);
-            self.emit(Statement::Assign {
-                place: Place::local(ok),
-                value: Rvalue::Unary {
-                    op: crate::mir::UnOp::Not,
-                    operand: Operand::Copy(Place::local(flag)),
-                    ty: self.bool_ty,
-                },
-            });
-            let trap = self.trap_block();
-            self.branch_on(Operand::Copy(Place::local(ok)), trap);
-            return Some(Rvalue::Use(Place::local(t)));
-        }
-        // B3-R18（GAP-25 P0）：`+`/`-` 也直接用 LLVM `*.with.overflow` 溢出位（`Rvalue::OverflowFlag`）。
-        // emit.rs 的 OverflowFlag 本来就按 `op` 选 `llvm.{s,u}{add,sub,mul}.with.overflow`（Add/Sub/CheckedAdd/
-        // CheckedSub/Mul 都支持；有符号/无符号由 `ty` 的 signedness 决定）。
-        // 旧位技巧要 6 个临时 + 7 条 MIR 语句（xor×2/and/const/lt/not/switch），readall 40k 的 `sum += v_i`
-        // RHS 186ms 里约 170ms 在这；现在 = 结果 `Binary` + `OverflowFlag` + `Not` + `switch`（2 个新临时、2 条新语句）。
-        // 语义等价：sadd/ssub 的溢出位 = 旧 `(a^t)&(b^t)<0` / `(a^t)&(a^b)<0`；uadd/usub = 旧 `t<a` / `a<b`；
-        // 溢出都走同一个共享 trap 块（`branch_on`），`--overflow-checks=off`/`unchecked` 早在前面返回。
+        // B3-R18（GAP-25 P0）：`+`/`-`/`*` 统一用 LLVM `*.with.overflow` 溢出位（`Rvalue::OverflowFlag`；
+        // emit.rs 按 `op` 选 `llvm.{s,u}{add,sub,mul}.with.overflow`，有符号/无符号由 `ty` 的 signedness 决定）。
+        // 旧 `+`/`-` 位技巧要 6 个临时 + 7 条 MIR 语句（xor×2/and/const/lt/not/switch），readall 40k 的
+        // `sum += v_i` RHS 186ms 里约 170ms 在这；R18 后 = 结果 `Binary` + `OverflowFlag` + `Not` + `switch`。
+        //
+        // B4-R1（GAP-25 P0）：**复用同一个 bool 临时放 `Not` 结果**（旧：`flag` + `ok` 两个临时、`ok = not flag`
+        // 再 `switch ok`；现在：`flag = OverflowFlag` → `flag = not flag` → `switch flag`）——每处加减乘省
+        // 1 个局部（`new_local` + `StorageLive` + `StorageDead`）；readall 40k 省 40k 局部 / 80k 语句。
+        // 语义不变：flag 先为溢出位、再取反 = 旧 `ok`；`switch flag` 真→继续、假→共享 trap 块。
+        // 溢出仍走同一个共享 trap 块（`branch_on`），`--overflow-checks=off`/`unchecked` 早在前面返回。
         let flag = self.new_live_temp(self.bool_ty);
         self.emit(Statement::Assign {
             place: Place::local(flag),
@@ -9940,9 +9961,8 @@ impl<'a> FnBuilder<'a> {
                 ty,
             },
         });
-        let ok = self.new_live_temp(self.bool_ty);
         self.emit(Statement::Assign {
-            place: Place::local(ok),
+            place: Place::local(flag),
             value: Rvalue::Unary {
                 op: crate::mir::UnOp::Not,
                 operand: Operand::Copy(Place::local(flag)),
@@ -9950,7 +9970,7 @@ impl<'a> FnBuilder<'a> {
             },
         });
         let trap = self.trap_block();
-        self.branch_on(Operand::Copy(Place::local(ok)), trap);
+        self.branch_on(Operand::Copy(Place::local(flag)), trap);
         Some(Rvalue::Use(Place::local(t)))
     }
 

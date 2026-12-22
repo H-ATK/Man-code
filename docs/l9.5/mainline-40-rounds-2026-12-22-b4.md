@@ -13,12 +13,15 @@
 
 | 轮次 | 日期 | 内容（增量） | 测试/证据 | 门/CI | 提交 |
 |---|---|---|---|---|---|
-| B4-R1 | 2026-12-22 | ⏳ 进行中（见下） | — | — | — |
+| B4-R1 | 2026-12-22 | **GAP-25 P0 lowering body 临时/分配/快速路径**：溢出检查复用同一 bool 临时（`flag = overflow_flag` → `flag = not flag` → `switch flag`；每 add/sub/mul 3→2 临时）+ 容量预留（每局部 10 表/块/入口块）+ 赋值快速路径（`unmark_place` moved 空、`mark_place_initialized` 简单整根、`target_needs_drop` 只算一次、非 Use 不 `dyn_match`）；readall 4k MIR 84,061→**72,057 行（−14.3%）**、局部 160,006→120,005（−25%）、storage_live 16,006→12,005；插桩 lower body 227→191ms；readall 40k 同窗口 A/B 1.64→1.62s 中位（≈−1–2%，噪声内）；H3 仍过；`l-mir/tests/lower.rs` 19→21；测试 1745→1747 | `l-mir/tests/lower.rs` 19→21：`checked_arith_reuses_one_bool_temp_for_flag_and_not`、`scalar_assigns_balance_storage_with_one_temp_per_checked_add`；回归 crates 6 + lanc 29 定向 71 行/1106/0/1；evidence 129 bins/tests 1751/passed 1745/门预期 1747；H3 1.48s/2.08s | **precheck 1 次通过 12:40:33–12:47:33（≈419.6s；71 行/1106/0/1）；官方门尝试 1 通过 12:47:33–13:02:47（≈914.2s；exit 0 / 1747 passed / 0 failed / 6 ignored / 146 行 / QUALITY GATE PASSED / 门后孤儿 0）**；开跑 HEAD `342062b2`（Lead 1.x/Android/状态行清理，仅 docs；门期间无提交；代码树稳定）；P-51 无需；最终 1747 = 门 1747 + 0 | `<H>` + 状态提交 |
 | B4-R2–R40 | — | 待续（每轮一个 Gate-L 主线增量；按上方优先级与 D103） | — | — | — |
 
 ## 每轮记录
 
-### B4-R1（2026-12-22）— 进行中
-- 起点 HEAD `2e337df0`；用户指示见文首（清后台目标/重开 40 轮/按清单继续）。
-- 候选（按优先级）：① GAP-25 继续（readall 40k 1.37–1.45s：parse(lex 0.12+parser 0.10)/lower 0.234/resolve 0.217/verify1 0.163/moves 0.155；夜间 `-Hours 8`、Linux 宿主全量、多机/RSS、parser 形式等价、`entry_alloca` 全槽类）；② GAP-03 余项（FnOnce、`&mut` match/`if let` 绑定、方法 auto-mutation 余项、`*r` 引用 T/更广自别名、自定义迭代器、线程/锁/SMP/litmus、泛型 move/`Vec` 元素级 move、Drop trait、条件分支流敏感、`Shared` 引用 T）；③ GAP-07 余项（映射/权限/页表校验、`cap_revoke_all(domain)`、`validate`/EFAULT、TOCTOU、页表隔离/CR3、CoW/在途 DMA、MMIO 解映射、跨包域、syscall 边界等）；④ GL-11c 余项（HashMap 其他键值/`Entry`/`for`、`vec_try_with_capacity`、std/async/TLS/threads、allocator/Region/PlatformSpec）；⑤ GAP-28 余项；⑥ GL-04f/GAP-19 余项。
-- 结果/门/提交：待回填。
+### B4-R1（2026-12-22）— GAP-25 P0 lowering body 临时/分配/快速路径（完成，待门/提交回填）
+- 起点 HEAD `abc64eb6`（B4 重置；含 B3-R21 代码基线 + D93–D103 核对报告）；用户指示见文首（清后台目标/重开 40 轮/按清单继续）。
+- 选择：GAP-25 主线继续（P0 最高优先；B4 首轮先做可控、可测的 lowering body 优化）。插桩（`MAN_LOWER_PROFILE3`，已移除）→ 实现（`lower.rs` 单文件）→ 测试（`l-mir/tests/lower.rs` 19→21）→ 回归（71 行/1106/0/1）→ H3 → A/B。
+- 结果：readall 4k MIR 84,061→**72,057 行（−14.3%）**、局部 160,006→120,005（−25%）、storage_live 16,006→12,005；插桩 lower body 227→191ms；readall 40k 同窗口 A/B 中位 1.64→1.62s（≈−1–2%，噪声内；不宣称大幅提速）；H3 10k-fn 1.48s/143.2MB、100k-lines 2.08s/252.5MB。
+- 证据：`docs/l9.5/gap-25-lower-body-temp-reuse-2026-12-22.md`、P-131、21 §364、22 GAP-25、17 编译器正确性行、三环 GAP-25 行、evidence-counts（tests 1751）。
+- 门/提交：precheck 12:40:33–12:47:33（≈419.6s；71 行/1106/0/1）；全量门 12:47:33–13:02:47（≈914.2s；1747/0/6/146；QUALITY GATE PASSED；EVIDENCE COUNTS OK）；开跑 HEAD `342062b2`（Lead 1.x/Android/状态行清理 docs 提交，仅 docs；门期间无提交；代码树稳定）；P-51 无需；最终 1747 = 门 1747 + 0；提交 `<H>` + 状态提交；下一轮 B4-R2 自动开始。
+- **D93–D103 核对后续（Lead 2026-12-22 `342062b2`）**：Lead 已清理 1.x 标签（148→0 真残留；`14` L790 `1.x86_64` 为 RPM 文件名误报）、Android/JNI 残留（03 L163、19 示例已清；**仅剩 `14` L1057 `android/ # 可选 target/so 说明` 1 行**）、19/AGENTS 状态行；D93–D103 核对报告遗留基本闭环（见 audit addendum）。**用户要求（B4 指示）：清后台待发送自动目标（已做）→ 重开 40 轮（B4 R1–R40）→ 按 D93–D103 清单继续（主线核心先、其他后；不改 Lead 文档/Android 清理；D93–D103 核对遗留待 Lead/用户处置）。**
