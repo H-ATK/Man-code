@@ -226,3 +226,30 @@
 - [ ] EV 全清/绑定 C（stale/missing/drift=0）；M-01 提交；22/manifest/17/AGENTS/env/RN/HANDOFF 清洗；IR-12/16 关闭。
 - [ ] IR 矩阵关闭/响应；L2/L3；R-09/GAP-31；候选 C 冻结+证据包+独立复评（不预设通过）；不宣告 Gate-L/1.0/发布。
 
+---
+
+## 8. P6 候选 C 冻结复评（2026-12-22 22:3x–23:0x；task-19；**C=`b1d569b8` 已冻结**）
+
+> 详证：`independent-review-candidate-c-rereview-2026-12-22.md`；矩阵/状态 P6。**C 固定/发布面一致；F-05/IR-21、IR-05/15、IR-18/19 关闭；F-01/F-03 仍 `FIXED_AWAITING_REVIEW`/OPEN；F-04 未做；新增 IR-22（审计深度）、IR-23（post-C 范围/B5-R1）。Gate-L NOT PASSED/1.0 未完成/不发布；P0 不 waiver；L2。**
+
+### 8.1 已达成（独立核）
+- **C=`b1d569b8`**：祖先含 a7ae78bf/f32dc2ca/404c0fe9/34ce4f98/9f5383d7/0e955da6/3b28db3e/a2443e97；post-C（`b1d569b8..HEAD`）无 crates/dist/release.yml，不混入 C；HEAD `05538915`（verify P15）。
+- **F-05 端到端**：release run `51068716346`（#512）success；2 jobs；windows-full steps 5–12 全 success（full→portable→re-stage→Inno→FULL Inno acceptance→clean-PATH→upload→**audit+provenance**）；linux-full build/deb/rpm sanity/upload success；**dev-latest 9 资产=C**（full `71f1f384…`/portable 新 `cb3280e8…`/Inno `94a8c480…`/tar `802addbf…`/deb `9eeb81ae…`/rpm `e4415cf1…`/`SHA256SUMS` `15f87f0d…` 5 行/`SHA256SUMS-linux` `15cb9514…`/provenance `3ed9c0e0…`；updated 13:39:53Z；512 后无新 release）；**本评审独立 Strict OK**；portable 7 entries manifest=C/MITNC/SBOM；provenance commit/run/sums_ok/audit0/is_signed=false/is_release=false；full/tar/deb manifest=C（tar/deb 由 verify 解包读）。
+- **C 的 CI**：run `51068716438` success（4 jobs；linux-full blocking 全步 success；audit notice 1636/0/6/144）；QEMU 观察步 success（Stage1）。
+- **IR-05/15 终关**：C 绑定（含 404c0fe9/34ce4f98/3b28db3e）；3+ 绿/blocking/观察期退出；skip 对账无异常；artifact 401 限制 Lead 20:49 接受+记录；GAP-25 整体不关。
+- **IR-21 关闭**（F-05）；**IR-18/19 关闭**（D107 一致集在 C；C 冻结）；IR-20 已关；IR-13/14/17 已关。
+
+### 8.2 未达成/待办（候选 C → 最终关闭）
+1. **F-04 在 C 上（未做；IR-06 OPEN）**：clean Windows VM/ISO·GHA clean-runner 口径、干净 glibc VM/cloud image、Fedora/RHEL（或如实 ENV_BLOCKED）、离线安装、升级/降级/回滚、Inno 完整安装/卸载；VM 标 VM；真机/物理 ENV_BLOCKED；F-04 完成后回填。
+2. **EV 在 C 上重生成（IR-04 PARTIAL）**：EV p8（candidate=987310eb 非 C；9 stale/3 ok/2 missing/drift 6；EV-SBOM-LICENSE、EV-H3-OVERNIGHT missing）；在 C/收口 head 重生成；manifest 对齐；readiness 在 C 重跑（p16 2/20/2/4/1/2，head 56476980 dirty 16）；R-06/原日志归档。
+3. **IR-22 [P2]**：F-06 增强（解包 tar/deb/rpm manifest/SBOM/许可审计）或书面接受限制；rpm/Inno 内部未本地读。
+4. **IR-23 [P2]**：Lead 定 C 范围——B5-R1 QEMU CI Stage2 blocking（8e24c6b7）是否入 C（C+1）；当前 C 不含；不得把 8e24c6b7 的 QEMU 8/8 记入 C。
+5. **F-02 余项/29 例 FI**：rpm 本地、断电、磁盘真满、离线、clean VM、arm64、Inno 完整；29/29 executed=0；P0 损失未验；不 waiver。
+6. **F-01/F-03 最终关闭**：F-03 候选集已审计（带 IR-22 限制）；F-01 需 F-04+F-02 余项+IR-22+独立/Lead 签核；**本评审不代签**；F-01/F-03 保持 `FIXED_AWAITING_REVIEW`/OPEN。
+7. **IR-12/16 残余**：manifest commit/gate_l/open_p1、22 GAP-07/GAP-31、17 L277、RN L69、candidate-assets 旧节、ENV 分级、probe JSON、历史标签；HANDOFF 单份；HTML 不变。
+8. **C 证据保全**：dev-latest 滚动；下一 release 前保持/归档 C 集（`Man大文件\f05-devlatest-b1d569b8`、verify 审计、provenance 存档）；若被覆盖，C 证据以存档+审计+provenance 为准。
+9. **L2/L3、R-09/GAP-31、GAP-25 整体、GL-11、1.0 NPU 32a/32b、真机 ENV_BLOCKED**；Gate-L NOT PASSED/1.0 未完成/不发布。
+
+### 8.3 结论
+**候选 C（b1d569b8）已冻结；发布面一致且可审计（9 项同 C、F-05、portable 新+provenance、Strict/provenance/CI/release 独立核）；F-05/IR-21 与 IR-05/15 可关闭；但 Gate-L 未过、1.0 未完成、F-04/F-02/29 例/EV/IR-22/IR-23 未清——不宣告候选 C 通过/Gate-L/发布。** 后续关闭以 F-04、EV、F-02 余项与独立/Lead 签核为准。
+

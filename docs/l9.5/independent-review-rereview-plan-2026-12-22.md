@@ -172,3 +172,14 @@
 - **触发更新**：① **F-05/CI 挂接**（release.yml portable+provenance；头号卡点）+ 同 C 一致 9 项重发 + dev-latest 稳定（当前 7f994150/509 移动中）；② Lead 选 C（**>a7ae78bf 且含 f32dc2ca+404c0fe9/34ce4f98+9f5383d7（M-01）**；+ F-05 hook 提交）；③ **IR-20**：本地 pre-audit **已恢复（20:46 真 Inno 89,712,234B/`788f5538…` 字节一致；独立 Strict OK；verify 复审 OK `c6641c86`/p13-p14 1/21/2/4/1/2）→ CLOSED_BY_REVIEW（P1 证据完整性事件）**——Lead 标废 invalid、不作 F-01/F-03 依据；恢复=卫生/证据修复；F-01/F-03 以 C 为准；④ **IR-05/IR-15 关闭**：归档 `linux-full-logs`（run 9 id 17545916516 29,860B `76e008c5…`；runs 7/8）或 token 逐行核/Lead 接受 notice+API+源码级限制；Lead/独立签核观察期退出+GAP-25 Linux 子项；⑤ **M-01 已提交 `9f5383d7`**（drift 消除；绑 34ce4f98）；EV 计划未重生成（11/1/2/8）→ 候选 C 上重生成；⑥ F-03/F-04/F-01 按 C 重审；F-02 余项；⑦ IR-12/16 残余；⑧ 候选 C 冻结+证据包+复评；NPU GAP-32a/32b、真机 ENV_BLOCKED。
 - **抽样/独立手段新增**：匿名 GitHub API（run/jobs/check-run annotations/artifacts/release assets）；`dist/out`/stage 独立 Strict 审计；F-03 夹具/备份/Man大文件核对；skip 对账 111/113；dev-latest 多快照核对；M-01/476 在途核对。
 - **边界不变**：L2；无 token；artifact 401；不跑 cargo/check/QEMU/VM/构建；未改被审对象；不宣告候选 C/Gate-L/1.0/发布；P0 不 waiver。
+
+## 13. P6 候选 C 冻结复评（2026-12-22 22:3x–23:0x；task-19；已执行）
+
+> 详证：`independent-review-candidate-c-rereview-2026-12-22.md`；候选 C §8 P6；矩阵/状态 P6。**候选 C = `b1d569b8`（Lead 冻结）；发布面一致；F-05/IR-21、IR-05/15、IR-18/19 关闭；新增 IR-22（审计深度）、IR-23（post-C 范围/B5-R1）；F-01/F-03 仍 `FIXED_AWAITING_REVIEW`/OPEN；Gate-L 未过/1.0 未完成/不发布；P0 不 waiver；L2。**
+
+- **已核**：C 固定（祖先/无 crates 等 post-C）；C CI run `51068716438` success（linux-full blocking+audit notice 1636/0/6/144）；release run `51068716346` success（9 assets/dev-latest=C；portable 新 `cb3280e8…`；provenance `3ed9c0e0…`）；本评审独立 Strict OK；sums 5/3；portable manifest=C/MITNC/SBOM；provenance commit/run/sums_ok/audit0/is_signed=false/is_release=false；dev-latest 稳定（512 后无新 release）；post-C 不混入（B5-R1 8e24c6b7/B5-R2/478-480/verify）。
+- **关闭**：IR-05（P1）、IR-15（P1）、IR-21（P2）、IR-18（P2）、IR-19（P2）；IR-20/13/14/17 保持关闭 → 共 9 关闭（P1 3、P2 6）；P0 0 关闭。
+- **未关**：F-04（IR-06 OPEN）；EV 未在 C（IR-04 PARTIAL：9 stale/3 ok/2 missing/drift 6；candidate=987310eb）；IR-22/23 OPEN；IR-12/16 残余；F-02 余项/29 例 FI（0/29）；F-01/F-03 `FIXED_AWAITING_REVIEW`/OPEN；IR-09/10/11/12 PARTIAL。
+- **下次复评/关闭触发**：① F-04 在 C（clean VM/GHA-runner/Fedora/离线/升级回滚/Inno 完整）+ F-02 余项；② EV/readiness 在 C 重生成（stale/missing/drift 清零；EV-SBOM-LICENSE、EV-H3-OVERNIGHT）；③ Lead 定 IR-23/C+1（B5-R1 QEMU CI Stage2 blocking）与 C 保全；④ IR-22 F-06 增强/限制接受；⑤ F-01/F-03 最终独立/Lead 签核；⑥ IR-12/16 清洗；⑦ P0 GAP/29 例/GAP-25 整体/GL-11/1.0（NPU 32a/32b、真机 ENV_BLOCKED）；⑧ dev-latest 是否被后续 release 覆盖（C 证据保全）。
+- **抽样/手段（P6）**：匿名 GitHub API（C 的 ci run/jobs/annotations、release run/jobs、dev-latest 9 assets/digest、release runs）；本地 9 项 Strict + provenance/sums/manifest；git 祖先/post-C diff；EV p8/readiness p16。
+- **边界**：L2；无 token；artifact 401（Linux 按 Lead 接受）；rpm/Inno/Linux 内部未本地读（IR-22）；F-04 未做；不跑 cargo/check/QEMU/VM/构建；未改被审对象；不宣告候选 C 通过/Gate-L/1.0/发布；P0 不 waiver。

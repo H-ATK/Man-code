@@ -105,6 +105,34 @@
 
 > **P5 写稿中更新（20:46–21:00；已独立核）**：① **IR-20 恢复+复审**：真 Inno 从 stage 重建回 **89,712,234B/`788f5538…`（字节一致）@20:46:12**；SHA256SUMS 20:46:16；0.1.1 清除；Man大文件副本恢复；本评审独立 `dist/out` Strict OK；stage OK；**verify 复审 OK（`c6641c86`；p13/p14=1/21/2/4/1/2）**；`52ec9af5` status 确认；修复 476 含恢复+审计/provenance+CI 请求+临时卫生；p11/p12 污染记录；**Lead 20:49：本地 pre-audit 标废 invalid、不作 F-01/F-03 依据；F-01/F-03 以 C 一致集为准** → **IR-20 `CLOSED_BY_REVIEW`（P1 证据完整性事件）**。② **M-01 已提交 `9f5383d7`**（conformance 15/0/226、realbench checksum、H3、elf、counts 1753/6/1747/1749；drift 消除；绑 34ce4f98）+ **H2 nightly `0e955da6`**（单批 30 例；H1 2000 2/2；650s）；EV 计划仍 p7（11/1/2/8）→ IR-04 PARTIAL；manifest 34ce4f98、round=B4-R9/40（B4-R9 perf 在途）。③ **候选 C**：须 **>a7ae78bf 且含 f32dc2ca+404c0fe9/34ce4f98+9f5383d7+0e955da6（B4-R8 证据）**（+ F-05 hook 提交）；本地恢复但标废；F-01/F-03 以 C 为准；dev-latest 仍非一致（7f994150/509 移动中）；IR-21 OPEN。
 
+### P6 候选 C 冻结复评（2026-12-22 22:3x；task-19；**C=`b1d569b8`**；HEAD `05538915`；详证 `independent-review-candidate-c-rereview-2026-12-22.md`）
+
+> **C 固定/一致（独立核对）**：C=`b1d569b8`（祖先含 a7ae78bf/f32dc2ca/404c0fe9/34ce4f98/9f5383d7/0e955da6/3b28db3e/a2443e97）；post-C（`b1d569b8..HEAD`）仅 ci.yml/check.ps1/verify 脚本/docs/status/17/21 等，**无 crates/dist/release.yml** → 不混入 C；**C CI run `51068716438` success**（4 jobs；linux-full blocking 全步 success；check-run 注解 `LINUX-FULL AUDIT: passed=1636 failed=0 ignored=6 rows=144 failed_lines=0 skip_lines=0`）；**release run `51068716346` success**（2 jobs；windows-full 含 portable→re-stage→Inno→FULL Inno acceptance→clean-PATH→upload→**audit+provenance** 全 success；linux-full build/deb/rpm sanity/upload success）；**dev-latest 9 资产=C**（独立 API：full `71f1f384…`/153,457,027B；portable 新 `cb3280e8…`/1,839,485B；Inno `94a8c480…`/89,787,847B；tar `802addbf…`；deb `9eeb81ae…`；rpm `e4415cf1…`；`SHA256SUMS` `15f87f0d…` 5 行含 portable 不含 provenance；`SHA256SUMS-linux` `15cb9514…`；provenance `3ed9c0e0…`/6,205B；updated 13:39:53Z；512 后无新 release run）；**本评审独立 Strict OK**（9 项；仅 note provenance 未列 sums）；portable 7 entries manifest=C/MITNC/SBOM。**F-04 未做；EV p8 9 stale/3 ok/2 missing/drift 6（candidate=987310eb 非 C）；readiness p16 2/20/2/4/1/2（REL-01/02 EVIDENCE；missing REL-04/07；DEFECT GL11D-06/REL-06；open_p0 3；ready=false）；post-C B5-R1 QEMU CI Stage2 blocking（8e24c6b7）不入 C（IR-23）。**
+
+| ID | 严重度 | **P6 状态** | P6 要点 |
+|---|---|---|---|
+| IR-01/02/03 | P0 | **OPEN** | Gate-L NOT PASSED；gate_l NOT_PASSED；GAP-03/07/25 PARTIAL；29/29 FI executed=0；P0 不 waiver |
+| IR-04 | P1 | **PARTIAL** | EV p8 9 stale/3 ok/2 missing/drift 6；candidate=987310eb（非 C）；证据绑 34ce4f98 等；EV-SBOM-LICENSE、EV-H3-OVERNIGHT missing；readiness 未在 C；R-06/原日志归档待 |
+| IR-05 | P1 | **CLOSED_BY_REVIEW** | C 绑定（C CI run success，linux-full blocking+audit notice 1636/0/6/144）；3+ 绿/观察期退出；skip 对账无异常；Lead 20:49 接受 401 限制+notice/API/源码级；GAP-25 整体不关 |
+| IR-06 | P1 | **OPEN** | F-04 未做；clean VM/Fedora/离线/升级回滚/Inno 完整待；ENV 4；真机/物理 ENV_BLOCKED；VM/WSL 部分证据标虚拟 |
+| IR-07 | P1 | **FIXED_AWAITING_REVIEW**（F-01 保持 OPEN） | C 固定/一致/审计+F-03 候选集 OK；**F-04 未做、F-02 余项、F-03 限制（IR-22）、签核未做**；不代签 |
+| IR-08 | P1 | **FIXED_AWAITING_REVIEW** | F-03 候选集在 C：Strict OK/9 资产/portable/full/tar/deb manifest=C；余：F-04、Linux SBOM/rpm/Inno 内部（IR-22）、F-02 余项、独立/Lead 复核 |
+| IR-09 | P1 | **PARTIAL** | 候选 C 复评已做；L2；R-09/GAP-31 未签；L3 未定；C 通过≠Gate-L/1.0；F-01 未关 |
+| IR-10 | P2 | **PARTIAL** | F-05/IR-21 关闭；C CI/release runs API 核；artifact/logs 401（Linux 按 Lead 接受）；原始 GHA 日志未归档；R-06 回填 |
+| IR-11 | P2 | **PARTIAL** | R-06 CI 实跑（C CI windows docs/Conformance/Portable/Smoke）已核；R-03/BI 单一源、contract-all 重跑待 |
+| IR-12 | P2 | **PARTIAL** | manifest 34ce4f98/B5-R2、gate_l/open_p1、22 GAP-07/GAP-31、17 L277、RN L69、candidate-assets 旧节、历史标签；HANDOFF 单份；HTML 未变 |
+| IR-13/14/17 | P2 | **CLOSED_BY_REVIEW** | HTML 307,605 未变；HANDOFF 57 行/1 H1；GAP-33 |
+| IR-15 | P1 | **CLOSED_BY_REVIEW** | 根因修+注解/audit notice 在 C run 独立核；3+ 绿/blocking/观察期退出/skip 对账；401 限制接受；GAP-25 整体不关 |
+| IR-16 | P2 | **FIXED_AWAITING_REVIEW** | 17 L277、RN L69、22 GAP-07、ENV 分级、probe JSON 旧/空 net、candidate-assets 旧节 |
+| IR-18 | P2 | **CLOSED_BY_REVIEW** | D107 一致集在 C 成立；F-03 Linux 在 C（tar/deb manifest=C；rpm CI 断言；SBOM 限制 IR-22）；本地 pre-audit 标废/IR-20 关；F-04 另计 IR-06 |
+| IR-19 | P2 | **CLOSED_BY_REVIEW** | C 冻结 b1d569b8（>a7ae78bf；含全部要求+F-05 hook+477）；post-C 不混入；dev-latest=C；C+1 另定（IR-23） |
+| IR-20 | P1 | **CLOSED_BY_REVIEW** | 污染→恢复字节一致→独立 Strict+verify 复审 OK→守卫；本地 pre-audit 标废；再污染即重开 |
+| IR-21 | P2 | **CLOSED_BY_REVIEW** | F-05 端到端：run 512 success；dev-latest 9 项=C；portable 新+provenance；Strict OK；限制：self-consistency、rpm/Inno/Linux 内部（IR-22）、F-04、非签名/非发布、rolling |
+| **IR-22** | **P2（新）** | **OPEN** | F-03/F-06 审计深度/自洽限制：Linux 内部 SBOM/许可未本地审计；rpm/Inno 内部未本地读；不 vouch clean VM/F-04 |
+| **IR-23** | **P2（新）** | **OPEN** | post-C B5-R1 QEMU CI Stage2 blocking（8e24c6b7）不入 C；若要求 blocking → C+1；不得记入 C 证据 |
+
+**P6 计数**：`CLOSED_BY_REVIEW` **9**（IR-05/15/20 P1；IR-13/14/17/18/19/21 P2）；**P0 0 关闭；P1 3 关闭；P2 6 关闭**；`FIXED_AWAITING_REVIEW` 3（IR-07、IR-08、IR-16）；`PARTIAL` 5（IR-04、IR-09、IR-10、IR-11、IR-12）；`OPEN` 6（IR-01/02/03 P0；IR-06 P1；IR-22/23 P2）；**新发现 IR-22/IR-23**；**Gate-L NOT PASSED / 1.0 未完成 / NOT READY TO RELEASE / P0 不 waiver / 候选 C 已冻结（发布面一致）但未通过 Gate-L / 不宣告发布**。
+
 | ID | 严重度 | 首期结论（摘要） | 当前状态 | 本轮复核要点（2026-12-22 17:2x） | Owner | 关闭条件（摘要） |
 |---|---|---|---|---|---|---|
 | IR-01 | P0 | Gate-L/1.0 不具备通过条件 | **OPEN** | readiness 31 项仍 `0/17/5/2/6/1`；open P0 三项；Gate-L `NOT_PASSED`；`release_gate_ready=false`；B4-R2/R3 仅增量 | 主线+Lead；用户定发布 | §7.1 全部满足 + 候选 C 复评 |
