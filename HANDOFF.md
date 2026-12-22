@@ -29,6 +29,13 @@
 - **修复 AI 已暂停（用户 22:5x）**：需要修时由 **Lead 派只修子智能体**（`repair`）；只修不推新特性；**候选 C=`b1d569b8` 固定，任何修复不得静默改 C；post-C 修复是否进候选由 Lead 决定 C+1**。当前无待修代码缺陷：F-05 完成；F-02 余项（rpm 本地/断电/磁盘/离线/clean VM）由 verify/F-04 验证；F-03/F-04 缺陷出现时 Lead 派 repair 并留证（验证线不改 dist/代码/CI）。
 - **不改**：CI/核心/dist/资产；不提前关闭 IR-06/F-01/F-03/F-04；不宣告 Gate-L/1.0/发布；P0 不 waiver。
 
+## 🌙 23:37 更新：repair 481 + verify 提交完成；C+1 待明早
+
+- **repair 481 已提交/push**：`95052050`（fix dist/linux：Linux tar/deb/rpm SBOM/LICENSE 一致性）+ `47ae162e`（docs/证据/C+1 重建与复审请求）；C 不动；可 cherry-pick；lock 已释放。
+- **verify `c7759d86`**：F-04 clean Linux VM 41P/12F 逐项归因 = **0 产品/资产缺陷**；环境：QEMU CPU 限制（TCG lld segfault/WHPX llvm-as SIGILL）；工具：rpm2cpio>4GB；**F-04 保持 OPEN**；EV p12；tree-equiv 逐项；C+1 复审准备。
+- **C+1 待明早定/执行**：`b1d569b8` + cherry-pick `95052050`/`47ae162e` + manifest/EV/counts 对齐 commit；**不含 B5-R1–R4**；C+1 counts 实测、manifest.commit=C+1；C+1 release/9 项一致集/审计/归档；纯分支/`workflow_dispatch`、manifest/EV/counts owner 明早 Lead 定；C 固定/归档不变。
+- **状态**：HEAD `c7759d86`；lock 空；工作树仅 `docs/l9.5/gl-05-qemu-verify-2026-12-22.json`（非本线）；B5-R5 待起；ISO 约 246MB/4.9GB（慢，明早/更晚）；管理员/UAC 搁置；F-01/F-03/F-04/F-02 余项/IR-06/IR-04/IR-12/16/IR-22 保持 OPEN；EV-MANIFEST 不覆盖；H3 missing；P0 不 waiver；不宣告 Gate-L/1.0/发布。
+
 ## 🌙 23:35–23:40 更新：B5-R4/提交窗口/C+1 基线
 
 - **主线 B5-R4 `5c7dcd92`**：GAP-03（P0）`&mut T→&T` 共享重借用到 let/赋值/数组元素（unsized 排除）；测试 1751→1752；门尝试1失败→尝试2 **1752/0/6/146/830.2s + QEMU 8/8**；B5-R1–R4 均 **不入 C/C+1**（IR-23）。
