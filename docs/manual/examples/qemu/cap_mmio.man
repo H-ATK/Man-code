@@ -1,0 +1,48 @@
+// docs/manual/examples/qemu/cap_mmio.man -- GL-05 Cap<Mmio<u32>> 生命周期示例（x86_64 freestanding）
+// 验证：scripts\manual-qemu-verify.ps1（需已构建 lanc + QEMU x86_64；不跑 cargo/check）
+// 预期串口：BLBV（BL = 引导加载器；B = begin；V = Cap 生命周期闭环通过）
+// 闭环：cap_from_mmio(栈变量地址) -> cap_mmio_read/write -> cap_derive 只读子窗 -> 子读 -> cap_valid
+//       -> cap_revoke 父 -> 子失效；失败则输出 BLBX。
+// 边界（如实）：只证明 Cap 生命周期状态机在裸机 x86_64（QEMU）上可运行；页表/映射权限、
+//       validate/EFAULT、在途 DMA/IOMMU、MMIO 解映射/任务重启仍属 GAP-07 其余项；不是真机/干净 VM；
+//       本文件沿用 crates/lanc/tests/cap_qemu.rs 的 KERNEL 源码（同一验证逻辑）。
+
+fn putc(ch: u8) {
+    let port: u16 = 0x3F8
+    unsafe { asm!("outb $0, $1", in(reg) ch, in("dx") port) }
+}
+
+fn probe() u64 {
+    let mut x: u32 = 7u32
+    let addr: usize = (&mut x as *mut u32) as usize
+    unsafe {
+        let parent: Cap<Mmio<u32>> = cap_from_mmio(addr)
+        let v = cap_mmio_read(parent, 0usize)
+        if v != 7u32 { return 0u64 }
+        cap_mmio_write(parent, 0usize, 42u32)
+        if x != 42u32 { return 0u64 }
+        let child: Cap<Mmio<u32>> = cap_derive(&parent, true, false, 0usize, 4usize)
+        let w = cap_mmio_read(child, 0usize)
+        if w != 42u32 { return 0u64 }
+        if !cap_valid(&child) { return 0u64 }
+        cap_revoke(parent)
+        if cap_valid(&child) { return 0u64 }
+    }
+    return 1u64
+}
+
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+
+#[entry]
+fn _start() {
+    putc(0x42)   // 'B'：begin
+    if probe() == 1u64 {
+        putc(0x56)   // 'V'：Cap 生命周期闭环通过
+    } else {
+        putc(0x58)   // 'X'
+    }
+    loop { }
+}

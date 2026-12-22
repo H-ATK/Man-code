@@ -1,7 +1,7 @@
 {
     "kind":  "man-dogfood-d0/1",
-    "generated_at":  "2026-12-22T13:20:04.5118597+08:00",
-    "git_head":  "711d8f2a",
+    "generated_at":  "2026-12-22T17:23:40.0602628+08:00",
+    "git_head":  "d965d547",
     "root":  "C:\\Users\\20823\\Desktop\\Man语言开发",
     "scope":  "GL-06 D0 only: pure in-memory modules under dogfood/editor-core/src; lanc test directory discovery; no GL-08 file/process I/O, no QEMU, no cargo",
     "lanc":  {
@@ -10,24 +10,24 @@
              },
     "test_run":  {
                      "exit":  0,
-                     "passed":  23,
+                     "passed":  42,
                      "failed":  0,
-                     "ok_lines":  23,
+                     "ok_lines":  42,
                      "failed_lines":  0,
-                     "elapsed_seconds":  11.23,
+                     "elapsed_seconds":  53.76,
                      "output_tail":  [
-                                         "test highlight.man::all_27_keywords_are_recognized ... ok",
-                                         "test lsp_msg.man::frame_roundtrip_for_empty_object ... ok",
-                                         "test lsp_msg.man::frame_for_empty_body ... ok",
-                                         "test lsp_msg.man::two_digit_declared_length ... ok",
-                                         "test lsp_msg.man::malformed_frames_are_rejected ... ok",
-                                         "test lsp_msg.man::parse_uint_bounds ... ok",
+                                         "test search.man::line_queries_and_empty_set ... ok",
+                                         "test selection.man::new_selection_is_empty_and_extends ... ok",
+                                         "test selection.man::forward_multiline_selection_normalizes ... ok",
+                                         "test selection.man::backward_selection_gives_same_range ... ok",
+                                         "test selection.man::same_line_selection_half_open ... ok",
+                                         "test selection.man::collapse_and_clear_make_empty ... ok",
                                          "test text_buffer.man::push_and_count ... ok",
                                          "test text_buffer.man::insert_take_and_reinsert ... ok",
                                          "test text_buffer.man::delete_and_undo_roundtrip ... ok",
                                          "test text_buffer.man::undo_is_lifo_for_two_deletes ... ok",
                                          "test text_buffer.man::pop_and_clear ... ok",
-                                         "test result: ok. 23 passed; 0 failed"
+                                         "test result: ok. 42 passed; 0 failed"
                                      ]
                  },
     "modules":  [
@@ -40,12 +40,20 @@
                         "code_lines_approx":  56
                     },
                     {
+                        "file":  "command_history.man",
+                        "lines":  361,
+                        "blank":  20,
+                        "tests":  5,
+                        "test_lines":  206,
+                        "code_lines_approx":  135
+                    },
+                    {
                         "file":  "file_tree.man",
-                        "lines":  239,
-                        "blank":  19,
-                        "tests":  4,
-                        "test_lines":  102,
-                        "code_lines_approx":  118
+                        "lines":  358,
+                        "blank":  24,
+                        "tests":  6,
+                        "test_lines":  183,
+                        "code_lines_approx":  151
                     },
                     {
                         "file":  "highlight.man",
@@ -57,11 +65,27 @@
                     },
                     {
                         "file":  "lsp_msg.man",
-                        "lines":  216,
-                        "blank":  14,
+                        "lines":  310,
+                        "blank":  20,
+                        "tests":  7,
+                        "test_lines":  176,
+                        "code_lines_approx":  114
+                    },
+                    {
+                        "file":  "search.man",
+                        "lines":  306,
+                        "blank":  17,
                         "tests":  5,
-                        "test_lines":  114,
-                        "code_lines_approx":  88
+                        "test_lines":  164,
+                        "code_lines_approx":  125
+                    },
+                    {
+                        "file":  "selection.man",
+                        "lines":  293,
+                        "blank":  24,
+                        "tests":  5,
+                        "test_lines":  141,
+                        "code_lines_approx":  128
                     },
                     {
                         "file":  "text_buffer.man",
@@ -73,12 +97,12 @@
                     }
                 ],
     "totals":  {
-                   "modules":  5,
-                   "lines":  1114,
-                   "blank":  83,
-                   "test_lines":  543,
-                   "code_lines_approx":  488,
-                   "tests":  23
+                   "modules":  8,
+                   "lines":  2287,
+                   "blank":  155,
+                   "test_lines":  1197,
+                   "code_lines_approx":  935,
+                   "tests":  42
                },
     "ok":  true
 }

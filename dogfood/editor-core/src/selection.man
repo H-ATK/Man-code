@@ -1,0 +1,293 @@
+// dogfood/editor-core/src/selection.man -- GL-06 D0.5：选区/光标模型（纯内存、零文件 I/O）
+// 状态：🟡 D0 扩展（2026-12-22；并行 AI-1 docs-delivery）。只验证语言/工具链，不是编辑器产品。
+// 验证：lanc test dogfood\editor-core\src\selection.man
+//
+// 设计（D0.5 边界，如实）：
+// - 选区 = active + anchor（锚点） + cursor（活动端）；两个端点都是 (line, col) 的 i64 坐标。
+// - 方向无关：start/end 为规范化后的（行主序、列次之）端点；end 是**开区间**（不含）。
+// - 空选区 = 未激活（active=false）或两端相等；空选区不包含任何位置、line_span=0。
+// - 没有文本内容/渲染/鼠标拖拽；没有列宽/Unicode 列换算（D0 只做坐标模型，D2 渲染层再处理）。
+// - 不返回 &str；避免 v1 返回引用/结构体借用的边界（见 dogfood/editor-core/README.md D0 发现）。
+
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+
+struct Selection {
+    active: bool,
+    anchor_line: i64,
+    anchor_col: i64,
+    cursor_line: i64,
+    cursor_col: i64,
+}
+
+// 构造：锚点与光标都在 (line, col)，未激活（空选区）。
+// 字段都是 i64/bool，无引用 → 可以从函数返回（与含 &str 字段的结构体不同）。
+fn selection_at(line: i64, col: i64) Selection {
+    return Selection(false, line, col, line, col)
+}
+
+impl Selection {
+    fn is_active(&self) bool {
+        return self.active
+    }
+
+    // 空：未激活，或两端点相同
+    fn is_empty(&self) bool {
+        if !self.active {
+            return true
+        }
+        if self.anchor_line == self.cursor_line && self.anchor_col == self.cursor_col {
+            return true
+        }
+        return false
+    }
+
+    fn anchor_line(&self) i64 {
+        return self.anchor_line
+    }
+
+    fn anchor_col(&self) i64 {
+        return self.anchor_col
+    }
+
+    fn cursor_line(&self) i64 {
+        return self.cursor_line
+    }
+
+    fn cursor_col(&self) i64 {
+        return self.cursor_col
+    }
+
+    // 规范化起点（行主序）：anchor 在前取 anchor，否则取 cursor
+    fn start_line(&self) i64 {
+        if self.anchor_line <= self.cursor_line {
+            return self.anchor_line
+        }
+        return self.cursor_line
+    }
+
+    fn end_line(&self) i64 {
+        if self.anchor_line >= self.cursor_line {
+            return self.anchor_line
+        }
+        return self.cursor_line
+    }
+
+    // 起点列：不同行时取起点所在行的列；同一行取较小列
+    fn start_col(&self) i64 {
+        if self.anchor_line < self.cursor_line {
+            return self.anchor_col
+        }
+        if self.anchor_line > self.cursor_line {
+            return self.cursor_col
+        }
+        if self.anchor_col <= self.cursor_col {
+            return self.anchor_col
+        }
+        return self.cursor_col
+    }
+
+    // 终点列：不同行时取终点所在行的列；同一行取较大列
+    fn end_col(&self) i64 {
+        if self.anchor_line < self.cursor_line {
+            return self.cursor_col
+        }
+        if self.anchor_line > self.cursor_line {
+            return self.anchor_col
+        }
+        if self.anchor_col >= self.cursor_col {
+            return self.anchor_col
+        }
+        return self.cursor_col
+    }
+
+    // 把活动端移到 (line, col)，锚点不动；选区进入激活态
+    fn extend_to(&mut self, line: i64, col: i64) {
+        self.active = true
+        self.cursor_line = line
+        self.cursor_col = col
+    }
+
+    // 跨越的行数（含端点行）；空选区为 0
+    fn line_span(&self) i64 {
+        if self.is_empty() {
+            return 0i64
+        }
+        return self.end_line() - self.start_line() + 1i64
+    }
+
+    // 位置 (line, col) 是否在选区内：起点含、终点不含（半开区间）
+    fn contains(&self, line: i64, col: i64) bool {
+        if self.is_empty() {
+            return false
+        }
+        if line < self.start_line() || line > self.end_line() {
+            return false
+        }
+        if line == self.start_line() && col < self.start_col() {
+            return false
+        }
+        if line == self.end_line() && col >= self.end_col() {
+            return false
+        }
+        return true
+    }
+
+    // 折叠到活动端：选区变空，光标停在 cursor
+    fn collapse_to_cursor(&mut self) {
+        self.anchor_line = self.cursor_line
+        self.anchor_col = self.cursor_col
+        self.active = false
+    }
+
+    // 清除：选区变空，光标位置保留（锚点跟到光标）
+    fn clear(&mut self) {
+        self.anchor_line = self.cursor_line
+        self.anchor_col = self.cursor_col
+        self.active = false
+    }
+}
+
+// ---------------------------------------------------------------- tests
+
+#[test]
+fn new_selection_is_empty_and_extends() i64 {
+    let mut s: Selection = selection_at(2i64, 3i64)
+    if s.is_active() || !s.is_empty() {
+        return 1
+    }
+    if s.line_span() != 0i64 {
+        return 2
+    }
+    if s.contains(2i64, 3i64) {
+        return 3
+    }
+    if s.start_line() != 2i64 || s.end_line() != 2i64 || s.start_col() != 3i64 || s.end_col() != 3i64 {
+        return 4
+    }
+    s.extend_to(2i64, 7i64)
+    if !s.is_active() || s.is_empty() {
+        return 5
+    }
+    if s.anchor_line() != 2i64 || s.anchor_col() != 3i64 {
+        return 6
+    }
+    if s.cursor_line() != 2i64 || s.cursor_col() != 7i64 {
+        return 7
+    }
+    return 0
+}
+
+#[test]
+fn forward_multiline_selection_normalizes() i64 {
+    let mut s: Selection = selection_at(0i64, 2i64)
+    s.extend_to(2i64, 4i64)
+    if s.start_line() != 0i64 || s.start_col() != 2i64 {
+        return 1
+    }
+    if s.end_line() != 2i64 || s.end_col() != 4i64 {
+        return 2
+    }
+    if s.line_span() != 3i64 {
+        return 3
+    }
+    if !s.contains(0i64, 2i64) || s.contains(0i64, 1i64) {
+        return 4
+    }
+    if !s.contains(1i64, 0i64) || !s.contains(1i64, 99i64) {
+        return 5
+    }
+    if !s.contains(2i64, 3i64) || s.contains(2i64, 4i64) {
+        return 6
+    }
+    if s.contains(3i64, 0i64) || s.contains(-1i64, 0i64) {
+        return 7
+    }
+    return 0
+}
+
+#[test]
+fn backward_selection_gives_same_range() i64 {
+    let mut s: Selection = selection_at(2i64, 4i64)
+    s.extend_to(0i64, 2i64)
+    if s.anchor_line() != 2i64 || s.anchor_col() != 4i64 {
+        return 1
+    }
+    if s.cursor_line() != 0i64 || s.cursor_col() != 2i64 {
+        return 2
+    }
+    if s.start_line() != 0i64 || s.start_col() != 2i64 {
+        return 3
+    }
+    if s.end_line() != 2i64 || s.end_col() != 4i64 {
+        return 4
+    }
+    if s.line_span() != 3i64 {
+        return 5
+    }
+    if !s.contains(0i64, 2i64) || !s.contains(1i64, 5i64) || !s.contains(2i64, 3i64) {
+        return 6
+    }
+    if s.contains(0i64, 1i64) || s.contains(2i64, 4i64) || s.contains(3i64, 0i64) {
+        return 7
+    }
+    return 0
+}
+
+#[test]
+fn same_line_selection_half_open() i64 {
+    let mut s: Selection = selection_at(1i64, 5i64)
+    s.extend_to(1i64, 2i64)
+    if s.start_line() != 1i64 || s.end_line() != 1i64 {
+        return 1
+    }
+    if s.start_col() != 2i64 || s.end_col() != 5i64 {
+        return 2
+    }
+    if s.line_span() != 1i64 {
+        return 3
+    }
+    if !s.contains(1i64, 2i64) || !s.contains(1i64, 4i64) {
+        return 4
+    }
+    if s.contains(1i64, 5i64) || s.contains(1i64, 1i64) {
+        return 5
+    }
+    if s.contains(0i64, 9i64) || s.contains(2i64, 3i64) {
+        return 6
+    }
+    return 0
+}
+
+#[test]
+fn collapse_and_clear_make_empty() i64 {
+    let mut s: Selection = selection_at(1i64, 5i64)
+    s.extend_to(3i64, 2i64)
+    if s.is_empty() || s.line_span() != 3i64 {
+        return 1
+    }
+    s.collapse_to_cursor()
+    if !s.is_empty() || s.is_active() {
+        return 2
+    }
+    if s.anchor_line() != 3i64 || s.anchor_col() != 2i64 {
+        return 3
+    }
+    if s.contains(1i64, 5i64) || s.line_span() != 0i64 {
+        return 4
+    }
+    s.extend_to(0i64, 0i64)
+    if s.is_empty() || s.anchor_line() != 3i64 {
+        return 5
+    }
+    s.clear()
+    if !s.is_empty() || s.is_active() || s.anchor_line() != 0i64 || s.anchor_col() != 0i64 {
+        return 6
+    }
+    if s.contains(0i64, 0i64) {
+        return 7
+    }
+    return 0
+}

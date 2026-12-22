@@ -1,14 +1,14 @@
 # dogfood/ — Gate-L Dogfood 预演（GL-06）
 
-> 状态：🟡 **D0 已落地（2026-12-22 二期）；GL-06 未完成**。`dogfood/editor-core/` 有 5 个纯内存模块 / 23 个 `#[test]`（1,114 行；`lanc test` 23 passed / 0 failed）；**≥5k 行、文件 I/O、LSP stdio、Win/Linux 闭环、报告均未做**。
+> 状态：🟡 **D0 + D0.5 已落地（2026-12-22 二/四期）；GL-06 未完成**。`dogfood/editor-core/` 有 8 个纯内存模块 / 42 个 `#[test]`（**2,287 行**；`lanc test` **42 passed / 0 failed**，53.76s）；**≥5k 行、文件 I/O、LSP stdio、Win/Linux 闭环、报告均未做**。
 > 计划与依赖：`docs/l7/dogfood-plan.md`；证据：`docs/l9.5/gl-06-dogfood-d0-2026-12-22.md` / `.json`；Gate 清单：`规划清单/Man三环Gate清单.md` GL-06。
 > 纪律：只做语言/工具链验证，**不是编辑器产品**；不复制 `Man编辑器开发` 代码；不写 Rust/TS/Python 运行时替代。
 
 ## 当前状态
 
-- **已做 D0**：`editor-core/src/` 的 `text_buffer`（行缓冲/删除-撤销）、`highlight`（词法级高亮）、`file_tree`（内存树模型）、`command`（命令/快捷键表）、`lsp_msg`（LSP 帧模型，不接 stdio）；验证 `dogfood\editor-core\verify.ps1`。
+- **已做 D0 + D0.5**：`editor-core/src/` 的 `text_buffer`（行缓冲/删除-撤销）、`highlight`（词法级高亮）、`file_tree`（内存树模型；D0.5 可见行/expand_all）、`command`（命令/快捷键表）、`lsp_msg`（LSP 帧模型；D0.5 带 Content-Type 帧/body 查询，不接 stdio）、**`selection`**（选区/光标）、**`search`**（行搜索）、**`command_history`**（命令历史/前缀匹配）；验证 `dogfood\editor-core\verify.ps1`。
 - **未做 / 阻塞**：GL-06 要求用 Man 写 **≥5k 行非平凡程序**（编辑器核心）并跑通 `lanc`+LSP/DAP/fmt/pkg；其中“打开/保存文件”与“LSP stdio 客户端”依赖 **GL-08 host std（文件/进程/环境/线程/时间/stdio）**，当前 **⬜ 未实现**（见 `docs/l9.5/gl-08-platform-contract-plan.md`）。因此完整闭环仍被 GL-08 阻塞，不能假装可用。
-- **不把 D0 当 GL-06**：D0 仅 ~1.1k 行、纯内存、无文件/进程；`docs/l7/dogfood-report.md` 未写。
+- **不把 D0/D0.5 当 GL-06**：2,287 行、纯内存、无文件/进程；`docs/l7/dogfood-report.md` 未写。
 
 ## 目录（当前）
 
@@ -21,9 +21,12 @@ dogfood/
     src/
       text_buffer.man       # 行缓冲 + 删除/撤销
       highlight.man         # 词法级高亮（27 关键字/注释/字符串/数字/属性）
-      file_tree.man         # 文件树模型（纯内存）
+      file_tree.man         # 文件树模型（纯内存；D0.5 可见行/expand_all）
       command.man           # 命令表/快捷键模型
-      lsp_msg.man           # LSP Content-Length 帧模型（不接 stdio/JSON）
+      lsp_msg.man           # LSP Content-Length 帧模型（D0.5 带 Content-Type 帧/body 查询；不接 stdio/JSON）
+      selection.man         # D0.5：选区/光标模型
+      search.man            # D0.5：行搜索（字面量）
+      command_history.man   # D0.5：命令历史/前缀匹配
 ```
 
 ## 验证方式（D0 起）

@@ -133,6 +133,44 @@ impl FileTree {
             i += 1usize
         }
     }
+
+    // 全部展开（含叶子；叶子无子节点，展开标记无副作用）
+    fn expand_all(&mut self) {
+        let n = vec_len(self.open_flags)
+        let mut i: usize = 0usize
+        while i < n {
+            vec_set(self.open_flags, i, 1i64)
+            i += 1usize
+        }
+    }
+
+    // 可见行（树视图拍平后的节点下标，升序）：根永远可见；子节点需**所有祖先**都展开
+    fn visible_rows(&self) Vec<i64> {
+        let mut out: Vec<i64> = vec_new()
+        let n: usize = vec_len(self.names)
+        let mut i: usize = 0usize
+        while i < n {
+            let mut ok: bool = true
+            let mut p: i64 = vec_get(self.parents, i)
+            while p >= 0i64 {
+                let po: i64 = vec_get(self.open_flags, p as usize)
+                if po == 0i64 {
+                    ok = false
+                    break
+                }
+                p = vec_get(self.parents, p as usize)
+            }
+            if ok {
+                vec_push(out, i as i64)
+            }
+            i += 1usize
+        }
+        return out
+    }
+
+    fn visible_count(&self) i64 {
+        return vec_len(self.visible_rows()) as i64
+    }
 }
 
 // ---------------------------------------------------------------- tests
@@ -234,6 +272,87 @@ fn open_flags_toggle_and_close_all() i64 {
     t.close_all()
     if t.is_open(src) {
         return 4
+    }
+    return 0
+}
+
+#[test]
+fn visible_rows_need_all_ancestors_open() i64 {
+    let mut t: FileTree = FileTree(vec_new(), vec_new(), vec_new(), vec_new())
+    let src = t.add_root("src")
+    let main = t.add_child(src, "main.man")
+    let ui = t.add_child(src, "ui")
+    let tb = t.add_child(ui, "text_buffer.man")
+    let other = t.add_root("docs")
+    // 初始：两个根可见；子节点都隐藏
+    let v0: Vec<i64> = t.visible_rows()
+    if vec_len(v0) != 2usize {
+        return 1
+    }
+    if vec_get(v0, 0usize) != src || vec_get(v0, 1usize) != other {
+        return 2
+    }
+    if t.visible_count() != 2i64 {
+        return 3
+    }
+    // 展开 src：main/ui 可见，tb 仍隐藏（ui 未展开）
+    t.toggle_open(src)
+    let v1: Vec<i64> = t.visible_rows()
+    if vec_len(v1) != 4usize {
+        return 4
+    }
+    if vec_get(v1, 0usize) != src || vec_get(v1, 1usize) != main || vec_get(v1, 2usize) != ui || vec_get(v1, 3usize) != other {
+        return 5
+    }
+    // 展开 ui：tb 可见
+    t.toggle_open(ui)
+    let v2: Vec<i64> = t.visible_rows()
+    if vec_len(v2) != 5usize {
+        return 6
+    }
+    if vec_get(v2, 3usize) != tb || vec_get(v2, 4usize) != other {
+        return 7
+    }
+    if t.visible_count() != 5i64 {
+        return 8
+    }
+    // 收起 src：即使 ui 仍标记展开，tb 也被祖先隐藏
+    t.toggle_open(src)
+    let v3: Vec<i64> = t.visible_rows()
+    if vec_len(v3) != 2usize {
+        return 9
+    }
+    if vec_get(v3, 0usize) != src || vec_get(v3, 1usize) != other {
+        return 10
+    }
+    return 0
+}
+
+#[test]
+fn expand_all_and_close_all_visible() i64 {
+    let mut t: FileTree = FileTree(vec_new(), vec_new(), vec_new(), vec_new())
+    let src = t.add_root("src")
+    let ui = t.add_child(src, "ui")
+    let _tb = t.add_child(ui, "text_buffer.man")
+    if t.visible_count() != 1i64 {
+        return 1
+    }
+    t.expand_all()
+    if t.visible_count() != 3i64 {
+        return 2
+    }
+    let all: Vec<i64> = t.visible_rows()
+    if vec_get(all, 0usize) != 0i64 || vec_get(all, 1usize) != 1i64 || vec_get(all, 2usize) != 2i64 {
+        return 3
+    }
+    t.close_all()
+    if t.visible_count() != 1i64 {
+        return 4
+    }
+    // 空树：没有可见行
+    let empty: FileTree = FileTree(vec_new(), vec_new(), vec_new(), vec_new())
+    if empty.visible_count() != 0i64 || vec_len(empty.visible_rows()) != 0usize {
+        return 5
     }
     return 0
 }

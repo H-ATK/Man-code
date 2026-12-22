@@ -1,0 +1,22 @@
+// docs/manual/examples/qemu/uart.man -- GL-05 教程 §11 的 UART 示例（x86_64 freestanding）
+// 验证：scripts\manual-qemu-verify.ps1（需已构建 lanc + QEMU x86_64；不跑 cargo/check）
+// 预期串口：BLM（BL = 引导加载器，M = 本程序通过 COM1 0x3F8 写出的 'M'）
+// 边界：QEMU 目标机验证，不是真机/干净 VM；GAP-07 其余（页表/映射/validate）不在此例。
+
+#[entry]
+fn _start() ! {
+    uart_put()
+    loop { }
+}
+
+fn uart_put() {
+    // COM1 = 0x3F8；端口号超出 imm8，先放进 %dx
+    unsafe { asm!("movw $$0x3F8, %dx") }
+    unsafe { asm!("movb $$0x4D, %al") }   // 0x4D = 'M'
+    unsafe { asm!("outb %al, %dx") }
+}
+
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}

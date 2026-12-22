@@ -1,0 +1,31 @@
+{
+  "schema": "man-manual-qemu-examples/1",
+  "note": "GL-05 QEMU examples (x86_64 freestanding). Verified by scripts/manual-qemu-verify.ps1 with the existing lanc + qemu-system-x86_64; QEMU only, NOT real hardware / clean VM / Linux. Requires a built target/debug/lanc.",
+  "examples": [
+    {
+      "id": "uart",
+      "file": "uart.man",
+      "title": "UART 'M' via inline asm (tutorial ch11)",
+      "mode": "boot-image",
+      "expect": "BLM",
+      "match": "exact"
+    },
+    {
+      "id": "asm",
+      "file": "asm.man",
+      "title": "inline asm writes 'ASM' to COM1",
+      "mode": "freestanding",
+      "expect": "BLASM",
+      "match": "exact"
+    },
+    {
+      "id": "cap_mmio",
+      "file": "cap_mmio.man",
+      "title": "Cap<Mmio<u32>> lifecycle on freestanding x86_64",
+      "mode": "freestanding",
+      "expect": "BLBV",
+      "match": "prefix",
+      "require_alive": true
+    }
+  ]
+}

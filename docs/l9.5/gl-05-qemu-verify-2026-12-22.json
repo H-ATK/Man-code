@@ -1,0 +1,90 @@
+{
+    "kind":  "man-manual-qemu-verify/1",
+    "generated_at":  "2026-12-22T17:22:40.1022365+08:00",
+    "git_head":  "d965d547",
+    "root":  "C:\\Users\\20823\\Desktop\\Man语言开发",
+    "manifest":  "docs/manual/examples/qemu/examples.json",
+    "scope":  "GL-05 QEMU examples (UART / inline asm / Cap MMIO) built with existing lanc, booted on qemu-system-x86_64; QEMU target only, NOT real hardware/clean VM/Linux/arm64; no cargo/check/network; not a Gate-L/GL-05 pass declaration",
+    "lanc":  "C:\\Users\\20823\\Desktop\\Man语言开发\\target\\debug\\lanc.exe",
+    "lanc_mtime":  "2026-12-22T13:12:11.3294195+08:00",
+    "qemu":  "C:\\Program Files\\qemu\\qemu-system-x86_64.exe",
+    "qemu_version":  "QEMU emulator version 9.2.94 (v10.0.0-rc4-12079-g40c5e0066d)",
+    "boot_seconds":  5,
+    "examples":  [
+                     {
+                         "id":  "uart",
+                         "title":  "UART \u0027M\u0027 via inline asm (tutorial ch11)",
+                         "file":  "uart.man",
+                         "mode":  "boot-image",
+                         "expect":  "BLM",
+                         "match":  "exact",
+                         "build_exit":  0,
+                         "boot_seconds":  5,
+                         "serial_text":  "BLM",
+                         "serial_bytes":  3,
+                         "alive":  true,
+                         "pass":  true,
+                         "status":  "PASS",
+                         "elapsed_build_s":  0.61,
+                         "error":  ""
+                     },
+                     {
+                         "id":  "asm",
+                         "title":  "inline asm writes \u0027ASM\u0027 to COM1",
+                         "file":  "asm.man",
+                         "mode":  "freestanding",
+                         "expect":  "BLASM",
+                         "match":  "exact",
+                         "build_exit":  0,
+                         "boot_seconds":  5,
+                         "serial_text":  "BLASM",
+                         "serial_bytes":  5,
+                         "alive":  true,
+                         "pass":  true,
+                         "status":  "PASS",
+                         "elapsed_build_s":  0.51,
+                         "error":  ""
+                     },
+                     {
+                         "id":  "cap_mmio",
+                         "title":  "Cap\u003cMmio\u003cu32\u003e\u003e lifecycle on freestanding x86_64",
+                         "file":  "cap_mmio.man",
+                         "mode":  "freestanding",
+                         "expect":  "BLBV",
+                         "match":  "prefix",
+                         "build_exit":  0,
+                         "boot_seconds":  5,
+                         "serial_text":  "BLBV",
+                         "serial_bytes":  4,
+                         "alive":  true,
+                         "pass":  true,
+                         "status":  "PASS",
+                         "elapsed_build_s":  0.41,
+                         "error":  ""
+                     }
+                 ],
+    "summary":  {
+                    "total":  3,
+                    "passed":  3,
+                    "failed":  0,
+                    "blocked":  0
+                },
+    "env_boundaries":  {
+                           "verified_here":  "x86_64 freestanding images under QEMU (serial COM1); 3 examples",
+                           "env_blocked":  [
+                                               "real x86_64 hardware / UEFI (no board/serial hardware attached)",
+                                               "clean Windows VM",
+                                               "Linux host (no WSL/Docker/Linux VM locally; CI Linux full is a separate track)",
+                                               "arm64 / RISC-V targets, Fedora/RHEL, offline, rollback/upgrade"
+                                           ],
+                           "not_claimed":  [
+                                               "Gate-L passed",
+                                               "GL-05 closed",
+                                               "read-only docs can write code",
+                                               "QEMU == real hardware",
+                                               "page tables / MMIO mapping / validate / IOMMU (GAP-07 remaining)",
+                                               "interrupts / timers / UART driver in user mode"
+                                           ]
+                       },
+    "exit_code":  0
+}

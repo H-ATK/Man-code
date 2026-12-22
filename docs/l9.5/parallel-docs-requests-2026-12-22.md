@@ -12,8 +12,8 @@
 | R-02 | 28 个“18 多出”诊断码分诊 | Lead/主线 | ✅ **已分诊**：写入 18 §4.5（10 前缀/11 工具级/1 运行期/6 规划·占位）；不改 `codes::ALL` |
 | R-03 | `termcheck` 是否补进 `--help`（或明确“内部探针、不进契约”） | 主线/Lead | ⬜ 未决（`contract-cli` 仅 warn；不影响 `-CheckOnly` 0 fail） |
 | R-04 | BI-01..32 单一源（契约化） | 主线/Lead | ✅ **清零**：Lead 修 18 §1 25→32；本线补 18 §7 的 6 个 `user_*` 索引（2026-12-22 四期）→ `contract-bi` **0 fail / 0 warn / 3 info（PASS）**；BI 单一源按“只读对照 + 人工维护 03/18” |
-| R-05 | QEMU/干净 Windows VM/Linux 宿主验证窗口 | Lead/环境 | 🟡 **QEMU 示例/脚本已写入工作树、未运行**（门占用 + 14:00 暂停）；本机 QEMU `C:\Program Files\qemu` 可用；干净 VM/Linux/真机仍 ENV_BLOCKED（14:00 停点，晚间验证） |
-| R-06 | `check.ps1`/CI 接入 `contract-all -CheckOnly`、`manual-verify`、`manual-tutorial-check`、`contract-bi` | 主线/Lead | 🟡 **提案 + `scripts/contract-ci.ps1` 已备**（不改 check.ps1/.github）；`contract-all -CheckOnly` 0 fail；BI 已 0 fail/0 warn（可开 `-StrictBi`）；主线正在落地（R06 CI）；见 `ci-integration-proposal-2026-12-22.md` |
+| R-05 | QEMU/干净 Windows VM/Linux 宿主验证窗口 | Lead/环境 | 🟡 **QEMU 目标机 3/3 已实测**（`manual-qemu-verify.ps1`：`BLM`/`BLASM`/`BLBV`）；**干净 Windows VM / Linux 宿主 / 真机 / 中断驱动示例仍 ENV_BLOCKED**；见 `gl-05-qemu-verify-2026-12-22.*` |
+| R-06 | `check.ps1`/CI 接入 `contract-all -CheckOnly`、`manual-verify`、`manual-tutorial-check`、`contract-bi` | 主线/Lead | ✅ **第一批已落地**（主线 B4-R3 `66f84b78`：`check.ps1` blocking Step docs contracts + manual examples + `ci.yml` Windows step；全量门含新步骤 996.5s）；`contract-all` 0 fail；BI 已 0 fail/0 warn（可开 `-StrictBi`）；Linux full 属第二批 |
 | R-07 | COMMON-01-1 “最终 MIT” vs D92 `MITNC-1.0` | Lead/用户 | ✅ **Lead 已处理**：三环 COMMON-01-1 改为 MITNC-1.0/source-available；common-01 evidence 已同步；发布前最终确认 |
 | R-08 | 旧状态对齐：`设计文档/README.md` + `docs/l7/contract-generation-plan.md` | docs-delivery（Lead 授权） | ✅ **本线已改**（2026-12-22 三期；仅这两文件；Lead 评审 diff）；其他 Lead 文档旧标签仍列请求 |
 | R-09 | GL-08 host std 排期（文件/进程/stdio） | 主线/Lead | ⬜ 未决（GL-06 D1/D4 仍阻塞；D0 已做） |
@@ -36,18 +36,18 @@
 - **R-06 CI 提案 + runner 已备**：`docs/l9.5/ci-integration-proposal-2026-12-22.md` + `scripts/contract-ci.ps1`（不改 `check.ps1`/`.github`）；BI 默认非阻塞，18 §1 修后 `-StrictBi`。
 - **仍待**：R-03（termcheck help）、R-04 的 18 §1 修复与 BI 单一源、R-05（环境）、R-06（Lead/主线批准并改共享/CI）、R-08 其他 Lead 文档、R-09（GL-08）。
 
-## 四期停点（2026-12-22 14:00 暂停；task-8 在途）
+## 四期结果 / 停点（2026-12-22；14:00–17:20 暂停；17:20 恢复后完成 task-8）
 
-> 用户指示 14:00 起暂停 AI 轮次/任务、晚上恢复；Lead：在途小步做到可提交边界即停、14:00 后不再开新验证/新任务。以下为停点状态（晚间继续）。
+> 14:00 暂停期间按“可提交边界”停（`33489e7d`：18 §7 + BI + 停点文档）；17:20 恢复后门/锁空窗口（17:2x）用现有 `lanc`/QEMU 完成 D0/QEMU 实测与教程/HTML；**未重做已绿项**。本次未跑 cargo/check.cmd/构建；主线 B4-R4 门于 17:26 左右启动，本线验证在门启动前完成，门中只读/文档。
 
-- **已提交（可验证边界）**：
-  1. **18 §7 补 6 个 `user_*` 索引**（`user_ptr_from`/`user_ptr_addr`/`user_slice_from`/`user_slice_addr`/`user_read_bytes_checked`/`user_write_bytes_checked`，与 03 §5 BI-09 一致；行数仍 32；Lead §1 25→32 已由 Lead 提交 `fd97a71b`）→ `scripts/contract-bi.ps1` 重跑：**0 fail / 0 warn / 3 info → PASS**；`gl-07-bi-contract-2026-12-22.{md,json}` 已更新（BI warn 清零）。
-  2. 本文件与 `gl-05-06-07-common-01-plan` 的停点更新。
-- **已写入工作树、尚未运行验证（未提交；按 14:00 停点未开新验证）**：
-  - **GL-06 D0 扩展**：`dogfood/editor-core/src/selection.man`（选区/光标模型）、`search.man`（行搜索）、`command_history.man`（命令历史/前缀匹配）新模块；`file_tree.man` 加 `visible_rows`/`visible_count`/`expand_all`（+2 测试）；`lsp_msg.man` 加 `frame_typed`/`header_has`/`content_type_is_json`/`body_eq`（+2 测试）。**未跑 `lanc test`**；行数/测试数待实测（预计 8 模块、约 1,9xx 行、约 42 测试；**不得引用为已验**）。
-  - **GL-05 QEMU 示例**：`docs/manual/examples/qemu/{uart,asm,cap_mmio}.man` + `examples.json`（UART `BLM`、asm `BLASM`、Cap MMIO `BLBV`；`--boot-image`/`--freestanding`）；`scripts/manual-qemu-verify.ps1`（只读构建临时镜像 + QEMU 串口断言 + JSON 证据；ENV_BLOCKED 语义）。**未运行**；QEMU 目标机 ≠ 真机/干净 VM/Linux。
-- **未完成（晚间）**：D0 `lanc test` 实测与 `gl-06` 证据/README/行数；QEMU `manual-qemu-verify.ps1` 实跑与 `gl-05-qemu-verify-*` 证据；教程 §11/§14/README 更新 + HTML 重建；R-05/R-10 收尾；task-8 完成。
-- **请求**：晚间恢复后给门后窗口（`lanc test` + QEMU 仅本机目标机；不抢门）；保留工作树中上述未跟踪文件，勿清；18 §7 请 Lead 评审。
+- **已完成并实测**：
+  1. **GL-06 D0.5**：`selection.man`/`search.man`/`command_history.man`（新）+ `file_tree.man`（可见行/expand_all +2 测试）+ `lsp_msg.man`（typed 帧/body 查询 +2 测试）→ **8 模块 / 42 测试 / 2,287 行**（测试 1,197 / 代码+注释 ~935 / 空行 155）；`lanc test` **42 passed / 0 failed**（53.76s）；**一次通过、未改代码**；D0.5 未新增阻塞发现（F6 为正面证据：纯值结构体可返回、`Vec<i64>` 可返回、`Vec<&str>` 可 get）；借用误报 0。证据 `gl-06-dogfood-d0-2026-12-22.{md,json}`（`git_head=d965d547`）。
+  2. **GL-05 QEMU**：`scripts/manual-qemu-verify.ps1` + `examples/qemu/{uart,asm,cap_mmio}.man` + `examples.json` → **3/3 PASS**（`uart` `--boot-image`→`BLM`；`asm` `--freestanding`→`BLASM`；`cap_mmio` `--freestanding`→`BLBV` 且 QEMU 存活）；QEMU 9.2.94；`lanc` mtime 13:12:11；证据 `gl-05-qemu-verify-2026-12-22.{md,json}`（`git_head=d965d547`）。**仅 QEMU x86_64 目标机**。
+  3. **教程/HTML（IR-13）**：教程 §9.2/§9.4/§11/§12 + `14`/README 更新（§11.2 预期改 `BLM`；§11.3 换为已实测 Cap 生命周期；§9.4 清旧“撤销/派生 ⬜”）；**桌面 HTML 重建 17:26:28 / 303,194 B / SHA256 `fa3dd66f…`**（与 IR-13 从 md 128,466 B@17:25:23 重建一致，旧 292,608 B@13:16 已替换）→ **IR-13 修复**；复测：教程完整块 **19/19**、宿主示例 **26/26**（JSON 刷新，`git_head=d965d547`）。
+  4. **BI（R-04）**：18 §7 6 个 `user_*`（`33489e7d`）+ Lead §1 → `contract-bi` **0 fail / 0 warn / 3 info（PASS）**；BI warn 清零。
+  5. **CI（R-06）**：主线 B4-R3 已接入第一批（`66f84b78`；`check.ps1` blocking Step + `ci.yml` Windows step；全量门含新步骤通过）。
+- **未完成 / 仍待**：干净 Windows VM、Linux 宿主（CI 第二批）、真机/UEFI、中断/定时器/`#[naked]` 示例、`lanc new`→QEMU 全流程、顶层片段逐例、QEMU 示例进 CI（需 QEMU 窗口，Lead 决定）、GL-08（D1/D4）、R-10 F1–F6 路由、18 §7 Lead 评审；**GL-05/06/07 未关闭**、≥5k 未达、Gate-L 未过。
+- **请求**：Lead 评审 18 §7 与教程 §11/§14 更新；QEMU/真机/干净 VM 窗口（R-05 剩余）；GL-08 排期（R-09）；R-10 路由。
 
 ## R-01（P0）：18 章属性/CLI 表修复（或授权我改）
 
@@ -85,7 +85,7 @@
 - **Lead 环境决定（2026-12-22，`docs/l9.5/env-audit-and-ci-decision-2026-12-22.md`）**：本机 **QEMU 可用**（`C:\Program Files\qemu\qemu-system-*.exe`；`scripts/boot-m3.ps1` 已查该路径）→ 可继续做 QEMU 目标机/UEFI 冒烟；**无 WSL/Docker/Linux VM**（Linux 宿主全量走 GitHub Actions Linux full + 主线测试可移植性 spike）；**无外接板/真机**；干净 Windows VM/Fedora/arm64/回滚/离线等 = **ENV_BLOCKED**（不写通过）；远端服务器需扫码不可自动化。
 - **本线仍需要**：① **QEMU 窗口**跑 UART/asm/Cap 教程示例（`manual-qemu-*`；门后/非主线门窗口；QEMU 路径已知）；② **干净 Windows VM + Linux 宿主**各跑一次教程/示例（GL-05 验收；Linux 可随 CI Linux full 第二批；干净 Windows VM 仍 ENV_BLOCKED）；③ COMMON-01 复现/SBOM/SHA256/安装复跑（与 AI-2/发布线合并）。
 - **本轮**：未跑 QEMU/clean VM/Linux；仅在门结束后用现有 `target/debug/lanc.exe` 做宿主 `--check/--run/test/audit`（不跑 cargo/check.cmd）。
-- **四期停点（14:00）**：QEMU/asm/Cap/UART 示例与自动验证脚本已写入工作树（`docs/manual/examples/qemu/{uart,asm,cap_mmio}.man` + `examples.json`、`scripts/manual-qemu-verify.ps1`）但**未运行**（门占用 + 停点；14:00 后未开新验证）；不改写“已通过”。晚间门后窗口跑本机 QEMU（仅目标机）并归档 `gl-05-qemu-verify-*`；干净 VM/Linux/真机仍 ENV_BLOCKED。
+- **四期结果（17:2x，门/锁空窗口）**：`scripts/manual-qemu-verify.ps1` + `examples/qemu/{uart,asm,cap_mmio}.man` + `examples.json` 实测 **3/3 PASS**（`BLM`/`BLASM`/`BLBV`；QEMU x86_64 目标机；QEMU 9.2.94；`lanc` mtime 13:12:11）；证据 `gl-05-qemu-verify-2026-12-22.{md,json}`（`git_head=d965d547`）。教程 §11.2 预期改 `BLM`、§11.3 换已实测 Cap、§14.3.1/§14.6/§14.7 更新；桌面 HTML 重建（IR-13 修复）。**仅目标机**；干净 VM/Linux/真机/中断驱动示例仍 ENV_BLOCKED（见下）。
 - **请求**：Lead/verify-release 给 QEMU 窗口与 Linux full 排期；保持“未跑不写通过”。
 
 ## R-06（P1）：CI/`check.ps1` 接入（**用户已批准；提案已备；仅提案，未改 CI/共享**）
@@ -95,7 +95,8 @@
 - **失败策略**：三项 **blocking**（失败即 job/门失败）；`contract-bi` 默认非阻塞（当前 1 fail = 18 §1 25 vs 32；Lead 修后 `-StrictBi` 转 blocking）；clang 缺失不静默通过（CI Windows job 已装 LLVM 23.1.7）。
 - **放置建议**：`check.ps1` 在 `Step 'cargo test'` 之后加 1 个 Step 调 `contract-ci.ps1`；`ci.yml` Windows `test` job 在 `Conformance report` 之后加一步 + artifact 上传（JSON 证据）；**BI 不进第一批 blocking**。
 - **成本（门后实测，`gl-07-ci-gate-2026-12-22.json`，`git_head=8951e5c3`）**：contracts 7.44s + BI 1.47s + manual-verify 12.61s + tutorial 4.17s ≈ **25.7s**（4 步；含 clang；不跑 cargo/QEMU/网络；冷/热与负载有波动）；远低于 `cargo test` 量级；若 CI 时长有压力，可把 `manual-verify` 放 nightly（需 Lead 决策）。
-- **需 Lead/主线**：批准并改 `check.ps1`/`ci.yml`（owner 主线）；评审 `contract-ci.ps1`；修 18 §1 后开 `-StrictBi`；Linux full 第二批按环境决定排期（verify-release + 主线）。
+- **四期更新**：主线 B4-R3（`66f84b78`）已按提案/等价方式落地第一批：`check.ps1` 新 blocking Step（`contract-all -CheckOnly` + `manual-verify` + `manual-tutorial-check`）+ `ci.yml` Windows step；全量门含新步骤通过（996.5s）；`contract-ci.ps1` 仍作为本线单入口/证据聚合。Linux full 与 `contract-bi -StrictBi` 可留第二批（BI 已 0 fail/0 warn）。
+- **需 Lead/主线**：评审 `contract-ci.ps1`（可选）；把 `contract-bi -CheckOnly -StrictBi` 纳入 CI（可选）；Linux full 第二批按环境决定排期（verify-release + 主线）。
 - **注意**：`contract-cli.ps1` 依赖 `target/debug/lanc`（`cargo test` 会构建）；Linux 宿主脚本已兼容无 `.exe`，但第二批需确认 `pwsh`/clang/LLVM；`check.ps1` ASCII-only、新 `.ps1` BOM 约定。
 
 ## R-07（P1，决策）：COMMON-01-1 许可证口径
@@ -131,13 +132,17 @@
 | **F4** | `string_push_char(s, 65 as char)` | `E-CAST-INVALID`：`i32` 不能 `as` 成 `char` | **GAP/设计**（GL-11c/GL-04f） | 动态构造字符需字面量/其他路径；D0 未依赖；低优先 | 记录；**不改** |
 | **F5** | `print("@@\n")`（`@@` 单独；或 `format("@@")`） | `E-FORMAT-MISUSE`：`print`/`format` 参数必须是含 `@`（真插值）的格式字面量 | **文档/格式规范**（GL-05 已修；GL-11c 格式化后续） | 纯 `@` 文本需再加一个真插值（`@@x, n=@n`）；教程 §3.2/§2.3.4 与 `14` §14.5 已改；是否放宽“纯字面量可 print”留 GL-11c | 已修教程/示例；**不改** |
 
-**建议路由**：F1/F2 → 主线/Lead 决定是否写入 22 章（GAP-01/03/GL-11c 备注；不改行为）；F3/F4 → GL-04f/GL-11c 输入（可选）；F5 → 已文档化，放宽与否留 GL-11c。**D0 不因此阻塞**；D1 仍需 GL-08。
+**D0.5 更新（2026-12-22 四期）**：F1–F5 不变；**未新增阻塞发现**；新增正面证据 **F6**：仅含 `i64`/`bool` 字段的结构体可从函数返回（`selection_at`）、`Vec<i64>` 可作方法返回值（`visible_rows`/`find_all`）、`Vec<&str>` 可 `vec_get`、`&str` 切片/索引 + `str_find`/`str_contains`/`str_starts_with` 正常；D0+D0.5 共 2,287 行借用误报 **0**；8 模块/42 测试一次通过（未改代码）。可把 F6 记为“F1 仅限含引用字段结构体”的边界说明。
 
-## 附：本轮未触碰/未做的确认（三期更新，2026-12-22）
+**建议路由**：F1/F2 → 主线/Lead 决定是否写入 22 章（GAP-01/03/GL-11c 备注；不改行为）；F3/F4 → GL-04f/GL-11c 输入（可选）；F5 → 已文档化，放宽与否留 GL-11c；F6 → 记录为正面边界/设计参考。**D0/D0.5 不因此阻塞**；D1 仍需 GL-08。
+
+## 附：本轮未触碰/未做的确认（四期更新，2026-12-22）
 
 - **已改（授权范围内）**：
   - 二期：`设计文档/18-附录…md`（R-01，Lead 特批，已评审/合并 `7a4fc56e`）；`docs/manual/**`、`docs/l9.5/gl-05/06/07/common-01/parallel-docs-*`、`dogfood/**`、`scripts/manual-*`、`scripts/contract-*`。
-  - 三期：`设计文档/README.md` + `docs/l7/contract-generation-plan.md`（R-08，Lead 授权仅两文件，待评审）；`scripts/contract-bi.ps1`、`scripts/contract-ci.ps1`；`docs/l9.5/gl-07-bi-contract-2026-12-22.*`、`ci-integration-proposal-2026-12-22.md`、`gl-07-ci-gate-2026-12-22.json`（门后生成）；`docs/l9.5/parallel-docs-requests-2026-12-22.md`。
-- **未改**：`crates/**`、`status/**`、`AGENTS.md`、`HANDOFF.md`、`规划清单/**`、其他 `设计文档/**`、`.github/**`、`scripts/check.ps1`、`KNOWN_PITFALLS.md`、主线 `mainline-*`/`gap-*`、`docs/l7/acceptance-18.8.md`、AI-2 的 `gl-09/10/11d/verify-*`/`parallel-verify-*`、`docs/l9.5/env-audit-and-ci-decision-2026-12-22.md`（Lead 文件）。
-- **未跑**：cargo、`scripts/check.cmd`、QEMU、clean VM、Linux 宿主全量、重建 `lanc`、SBOM/SHA256/复现构建；`lanc test`/`--check`/`--run` 仅用现有 `target/debug/lanc` 做定向验证（门后/无 gate 时）；`contract-ci` 全量仅在门后跑一次（记录见 JSON）。
-- **未做**：≥5k 行 dogfood、文件 I/O/LSP stdio、COMMON-01 实际使用证据、CI 落地（仅提案 + runner；未改 check.ps1/.github）、QEMU/asm/Cap 自动验证、BI 单一源生成、18 §1 修复（Lead）。
+  - 三期：`设计文档/README.md` + `docs/l7/contract-generation-plan.md`（R-08，Lead 授权仅两文件，已提交 `e83d78a7`）；`scripts/contract-bi.ps1`、`scripts/contract-ci.ps1`；`docs/l9.5/gl-07-bi-contract-2026-12-22.*`、`ci-integration-proposal-2026-12-22.md`、`gl-07-ci-gate-2026-12-22.json`；`docs/l9.5/parallel-docs-requests-2026-12-22.md`。
+  - 四期：**18 §7** 补 6 个 `user_*`（`33489e7d`；仅 §7 两行）；`gl-07-bi-contract-2026-12-22.*`（0 fail/0 warn/3 info）；`dogfood/editor-core/src/{selection,search,command_history}.man`（新）+ `file_tree.man`/`lsp_msg.man` 扩展；`docs/manual/examples/qemu/{uart,asm,cap_mmio}.man` + `examples.json`；`scripts/manual-qemu-verify.ps1`；`docs/l9.5/gl-05-qemu-verify-2026-12-22.{md,json}`；`docs/l9.5/gl-06-dogfood-d0-2026-12-22.{md,json}`（更新）；`docs/manual/00`/`14`/`README`；`dogfood/README.md`、`dogfood/editor-core/README.md`、`docs/l7/dogfood-plan.md`；`gl-05-tutorial-blocks`/`gl-05-manual-verify` JSON（复测）；本文件与 `gl-05-06-07-common-01-plan` §10。
+- **未改**：`crates/**`、`status/**`、`AGENTS.md`、`HANDOFF.md`、`规划清单/**`、其他 `设计文档/**`、`.github/**`、`scripts/check.ps1`、`KNOWN_PITFALLS.md`、主线 `mainline-*`/`gap-*`、`docs/l7/acceptance-18.8.md`、AI-2 的 `gl-09/10/11d/verify-*`/`parallel-verify-*`、`independent-review-*`（均他人）；`docs/l9.5/env-audit-and-ci-decision-2026-12-22.md`（Lead 文件）。
+- **已跑（17:2x 恢复后，门/锁空窗口；现有 `target/debug/lanc` mtime 13:12:11；未重建）**：`lanc test dogfood\editor-core\src`（42/42；53.76s）+ `verify.ps1`；`manual-qemu-verify.ps1`（3/3：`BLM`/`BLASM`/`BLBV`；QEMU 9.2.94）；`manual-tutorial-check.ps1`（19/19）；`manual-verify.ps1`（26/26）；`python docs\manual\build_html.py`（303,194 B @17:26:28，SHA256 `fa3dd66f…`）。
+- **未跑**：cargo、`scripts/check.cmd`、`lanc` 重建、clean VM、Linux 宿主全量、真机/UEFI、SBOM/复现构建；主线 B4-R4 门于 17:26 左右启动后未再跑验证（门中只读/文档）。
+- **未做**：≥5k 行 dogfood、文件 I/O/LSP stdio、COMMON-01 实际使用证据、QEMU 示例进 CI、中断/驱动示例自动验证、`lanc new`→QEMU 全流程、顶层片段逐例、BI 单一源生成；GL-05/06/07 未关闭、Gate-L 未过。

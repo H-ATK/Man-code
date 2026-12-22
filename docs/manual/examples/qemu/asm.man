@@ -1,0 +1,22 @@
+// docs/manual/examples/qemu/asm.man -- GL-05 内联汇编示例（x86_64 freestanding）
+// 验证：scripts\manual-qemu-verify.ps1（需已构建 lanc + QEMU x86_64；不跑 cargo/check）
+// 预期串口：BLASM（BL = 引导加载器，ASM = 三段 asm! 通过 COM1 写出的 'A' 'S' 'M'）
+// 边界：QEMU 目标机验证，不是真机/干净 VM；asm! 默认带内存 clobber，写法见 03/05 章。
+
+#[entry]
+fn _start() {
+    unsafe { asm!("movw $$0x3F8, %dx") }
+    unsafe { asm!("movb $$0x41, %al") }   // 'A'
+    unsafe { asm!("outb %al, %dx") }
+    unsafe { asm!("movb $$0x53, %al") }   // 'S'
+    unsafe { asm!("outb %al, %dx") }
+    unsafe { asm!("movb $$0x4D, %al") }   // 'M'
+    unsafe { asm!("outb %al, %dx") }
+    unsafe { asm!("nop") }
+    loop { }
+}
+
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}

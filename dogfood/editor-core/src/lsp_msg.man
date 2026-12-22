@@ -100,6 +100,38 @@ fn is_well_formed(frame_text: &str) bool {
     return d == body_len(frame_text)
 }
 
+// 带 Content-Type 的帧（LSP 常见；Content-Length 仍首行，所以 declared_length/body_len 仍适用）
+fn frame_typed(body: &str) String {
+    let n: i64 = body.len as i64
+    let mut out: String = format("Content-Length: @{n}\r\nContent-Type: application/vscode-jsonrpc; charset=utf-8\r\n\r\n")
+    string_push_str(out, body)
+    return out
+}
+
+// 头部是否含某字段行（简单子串；调用方给完整前缀如 "Content-Type: "，区分大小写）
+fn header_has(frame_text: &str, prefix: &str) bool {
+    let he: i64 = header_end(frame_text)
+    if he < 0i64 {
+        return false
+    }
+    let header: &str = frame_text[0..(he as usize)]
+    return str_contains(header, prefix)
+}
+
+// 是否是 JSON-RPC 的 Content-Type（D0 只认 vscode-jsonrpc 前缀；不解析 charset 参数值）
+fn content_type_is_json(frame_text: &str) bool {
+    return header_has(frame_text, "Content-Type: application/vscode-jsonrpc")
+}
+
+// 正文是否等于 expect（不含头）；头不完整/越界返回 false
+fn body_eq(frame_text: &str, expect: &str) bool {
+    let he: i64 = header_end(frame_text)
+    if he < 0i64 {
+        return false
+    }
+    return str_eq(frame_text[(he as usize)..frame_text.len], expect)
+}
+
 // ---------------------------------------------------------------- tests
 
 #[test]
@@ -211,6 +243,68 @@ fn parse_uint_bounds() i64 {
     // 超过 2^31-1 的声明长度视为非法（D0 保守；真实 LSP 消息不会这么大）
     if parse_uint("9999999999", 0usize, 10usize) != -1i64 {
         return 5
+    }
+    return 0
+}
+
+#[test]
+fn typed_frame_headers_and_body() i64 {
+    let f: String = frame_typed("{}")
+    let n: usize = string_len(f)
+    let all: &str = f[0..n]
+    if header_end(all) <= 0i64 {
+        return 1
+    }
+    if declared_length(all) != 2i64 {
+        return 2
+    }
+    if body_len(all) != 2i64 {
+        return 3
+    }
+    if !is_well_formed(all) {
+        return 4
+    }
+    if !header_has(all, "Content-Type: application/vscode-jsonrpc") {
+        return 5
+    }
+    if !content_type_is_json(all) {
+        return 6
+    }
+    if header_has(all, "X-Missing: ") {
+        return 7
+    }
+    if !body_eq(all, "{}") {
+        return 8
+    }
+    if body_eq(all, "[]") {
+        return 9
+    }
+    return 0
+}
+
+#[test]
+fn header_queries_on_plain_and_malformed_frames() i64 {
+    let f: String = frame("hello")
+    let n: usize = string_len(f)
+    let all: &str = f[0..n]
+    if !body_eq(all, "hello") {
+        return 1
+    }
+    if content_type_is_json(all) {
+        return 2
+    }
+    if header_has(all, "Content-Type: ") {
+        return 3
+    }
+    // 没有完整头：安全返回 false
+    if header_has("no header", "Content-Type: ") {
+        return 4
+    }
+    if body_eq("no header", "") {
+        return 5
+    }
+    if content_type_is_json("no header") {
+        return 6
     }
     return 0
 }

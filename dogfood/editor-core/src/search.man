@@ -1,0 +1,306 @@
+// dogfood/editor-core/src/search.man -- GL-06 D0.5：行内文本搜索（纯内存、零文件 I/O）
+// 状态：🟡 D0 扩展（2026-12-22；并行 AI-1 docs-delivery）。只验证语言/工具链，不是编辑器产品。
+// 验证：lanc test dogfood\editor-core\src\search.man
+//
+// 设计（D0.5 边界，如实）：
+// - 行集合 = Vec<&str>（D0 借用行；Copy 元素，可 vec_get 读取）；**不**持有 String、不建索引、不分配。
+// - 只做**字面量**子串搜索（str_contains/str_find，区分大小写）；没有正则/大小写折叠/词边界/整词；
+// - 空 needle 视为非法：find_* 返回 -1、count_matches=0、find_all 为空（避免“空串匹配一切”的歧义）。
+// - 越界 from_line 规则：find_next 从 0 夹取、find_prev 从最后一行夹取；空集合一律 -1。
+// - 不返回 &str；行内容查询用 line_len/line_eq（避免 v1 返回引用边界）。
+
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+
+struct LineSet {
+    lines: Vec<&str>,
+}
+
+impl LineSet {
+    fn count(&self) i64 {
+        return vec_len(self.lines) as i64
+    }
+
+    fn push(&mut self, line: &str) {
+        vec_push(self.lines, line)
+    }
+
+    // 第 idx 行字节长度；越界返回 -1
+    fn line_len(&self, idx: i64) i64 {
+        if idx < 0i64 || idx >= self.count() {
+            return -1i64
+        }
+        let s: &str = vec_get(self.lines, idx as usize)
+        return s.len as i64
+    }
+
+    // 第 idx 行是否等于 expect；越界返回 false
+    fn line_eq(&self, idx: i64, expect: &str) bool {
+        if idx < 0i64 || idx >= self.count() {
+            return false
+        }
+        let s: &str = vec_get(self.lines, idx as usize)
+        return str_eq(s, expect)
+    }
+
+    // 从 from_line 起向后找包含 needle 的第一行；找不到 -1
+    fn find_next(&self, needle: &str, from_line: i64) i64 {
+        if needle.len == 0usize {
+            return -1i64
+        }
+        let n: i64 = self.count()
+        if n == 0i64 {
+            return -1i64
+        }
+        let mut i: i64 = from_line
+        if i < 0i64 {
+            i = 0i64
+        }
+        while i < n {
+            let s: &str = vec_get(self.lines, i as usize)
+            if str_contains(s, needle) {
+                return i
+            }
+            i += 1i64
+        }
+        return -1i64
+    }
+
+    // 从 from_line 起向前找包含 needle 的最后一行；找不到 -1
+    fn find_prev(&self, needle: &str, from_line: i64) i64 {
+        if needle.len == 0usize {
+            return -1i64
+        }
+        let n: i64 = self.count()
+        if n == 0i64 {
+            return -1i64
+        }
+        let mut i: i64 = from_line
+        if i >= n {
+            i = n - 1i64
+        }
+        while i >= 0i64 {
+            let s: &str = vec_get(self.lines, i as usize)
+            if str_contains(s, needle) {
+                return i
+            }
+            i -= 1i64
+        }
+        return -1i64
+    }
+
+    // 含 needle 的行数（不是出现次数）
+    fn count_matches(&self, needle: &str) i64 {
+        if needle.len == 0usize {
+            return 0i64
+        }
+        let n: usize = vec_len(self.lines)
+        let mut c: i64 = 0i64
+        let mut i: usize = 0usize
+        while i < n {
+            let s: &str = vec_get(self.lines, i)
+            if str_contains(s, needle) {
+                c += 1i64
+            }
+            i += 1usize
+        }
+        return c
+    }
+
+    // 所有含 needle 的行号（升序）；空 needle / 无匹配返回空 Vec
+    fn find_all(&self, needle: &str) Vec<i64> {
+        let mut out: Vec<i64> = vec_new()
+        if needle.len == 0usize {
+            return out
+        }
+        let n: usize = vec_len(self.lines)
+        let mut i: usize = 0usize
+        while i < n {
+            let s: &str = vec_get(self.lines, i)
+            if str_contains(s, needle) {
+                vec_push(out, i as i64)
+            }
+            i += 1usize
+        }
+        return out
+    }
+
+    // 第 line 行内 needle 首次出现的字节下标；没有/越界/空 needle 返回 -1
+    fn find_col(&self, line: i64, needle: &str) i64 {
+        if line < 0i64 || line >= self.count() {
+            return -1i64
+        }
+        if needle.len == 0usize {
+            return -1i64
+        }
+        let s: &str = vec_get(self.lines, line as usize)
+        return str_find(s, needle)
+    }
+}
+
+// ---------------------------------------------------------------- tests
+
+#[test]
+fn find_next_scans_forward() i64 {
+    let mut ls: LineSet = LineSet(vec_new())
+    ls.push("alpha beta")
+    ls.push("gamma")
+    ls.push("beta two")
+    ls.push("delta beta")
+    if ls.count() != 4i64 {
+        return 1
+    }
+    if ls.find_next("beta", 0i64) != 0i64 {
+        return 2
+    }
+    if ls.find_next("beta", 1i64) != 2i64 {
+        return 3
+    }
+    if ls.find_next("beta", 3i64) != 3i64 {
+        return 4
+    }
+    if ls.find_next("beta", 4i64) != -1i64 {
+        return 5
+    }
+    if ls.find_next("zzz", 0i64) != -1i64 {
+        return 6
+    }
+    // 负起点按 0 夹取
+    if ls.find_next("beta", -5i64) != 0i64 {
+        return 7
+    }
+    // 空 needle 非法
+    if ls.find_next("", 0i64) != -1i64 {
+        return 8
+    }
+    return 0
+}
+
+#[test]
+fn find_prev_scans_backward() i64 {
+    let mut ls: LineSet = LineSet(vec_new())
+    ls.push("alpha beta")
+    ls.push("gamma")
+    ls.push("beta two")
+    ls.push("delta beta")
+    if ls.find_prev("beta", 3i64) != 3i64 {
+        return 1
+    }
+    if ls.find_prev("beta", 2i64) != 2i64 {
+        return 2
+    }
+    if ls.find_prev("beta", 1i64) != 0i64 {
+        return 3
+    }
+    if ls.find_prev("beta", -1i64) != -1i64 {
+        return 4
+    }
+    // 越界起点夹到最后一行
+    if ls.find_prev("beta", 99i64) != 3i64 {
+        return 5
+    }
+    if ls.find_prev("zzz", 99i64) != -1i64 {
+        return 6
+    }
+    if ls.find_prev("", 3i64) != -1i64 {
+        return 7
+    }
+    return 0
+}
+
+#[test]
+fn count_and_find_all_lines() i64 {
+    let mut ls: LineSet = LineSet(vec_new())
+    ls.push("alpha beta")
+    ls.push("gamma")
+    ls.push("beta two")
+    ls.push("delta beta")
+    if ls.count_matches("beta") != 3i64 {
+        return 1
+    }
+    if ls.count_matches("zzz") != 0i64 {
+        return 2
+    }
+    if ls.count_matches("") != 0i64 {
+        return 3
+    }
+    let at: Vec<i64> = ls.find_all("beta")
+    if vec_len(at) != 3usize {
+        return 4
+    }
+    if vec_get(at, 0usize) != 0i64 || vec_get(at, 1usize) != 2i64 || vec_get(at, 2usize) != 3i64 {
+        return 5
+    }
+    let none: Vec<i64> = ls.find_all("zzz")
+    if vec_len(none) != 0usize {
+        return 6
+    }
+    let empty_needle: Vec<i64> = ls.find_all("")
+    if vec_len(empty_needle) != 0usize {
+        return 7
+    }
+    return 0
+}
+
+#[test]
+fn find_col_returns_byte_offset() i64 {
+    let mut ls: LineSet = LineSet(vec_new())
+    ls.push("let x = 42")
+    ls.push("")
+    if ls.find_col(0i64, "42") != 8i64 {
+        return 1
+    }
+    if ls.find_col(0i64, "x") != 4i64 {
+        return 2
+    }
+    if ls.find_col(0i64, "let") != 0i64 {
+        return 3
+    }
+    if ls.find_col(0i64, "zz") != -1i64 {
+        return 4
+    }
+    if ls.find_col(1i64, "x") != -1i64 {
+        return 5
+    }
+    if ls.find_col(-1i64, "x") != -1i64 || ls.find_col(2i64, "x") != -1i64 {
+        return 6
+    }
+    if ls.find_col(0i64, "") != -1i64 {
+        return 7
+    }
+    return 0
+}
+
+#[test]
+fn line_queries_and_empty_set() i64 {
+    let mut ls: LineSet = LineSet(vec_new())
+    if ls.count() != 0i64 {
+        return 1
+    }
+    if ls.find_next("a", 0i64) != -1i64 || ls.find_prev("a", 0i64) != -1i64 {
+        return 2
+    }
+    if ls.line_len(0i64) != -1i64 || ls.line_eq(0i64, "") {
+        return 3
+    }
+    ls.push("let x = 42")
+    ls.push("")
+    if ls.line_len(0i64) != 10i64 {
+        return 4
+    }
+    if ls.line_len(1i64) != 0i64 {
+        return 5
+    }
+    if !ls.line_eq(0i64, "let x = 42") || ls.line_eq(0i64, "let x = 43") {
+        return 6
+    }
+    if ls.line_len(-1i64) != -1i64 || ls.line_len(2i64) != -1i64 {
+        return 7
+    }
+    if ls.line_eq(-1i64, "x") || ls.line_eq(2i64, "x") {
+        return 8
+    }
+    return 0
+}

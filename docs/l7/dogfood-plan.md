@@ -1,6 +1,6 @@
 # Gate-L Dogfood 预演计划（GL-06）
 
-> 状态：🟡 **D0 已落地（2026-12-22 二期：`dogfood/editor-core/` 纯内存 5 模块 / 23 测试；1,114 行）；≥5k 行、文件 I/O、LSP stdio、Win/Linux 闭环、报告均未做 → GL-06 未完成**；这是语言出口验收，不是编辑器产品开发。
+> 状态：🟡 **D0 + D0.5 已落地（2026-12-22 二/四期：`dogfood/editor-core/` 纯内存 8 模块 / 42 测试；2,287 行）；≥5k 行、文件 I/O、LSP stdio、Win/Linux 闭环、报告均未做 → GL-06 未完成**；这是语言出口验收，不是编辑器产品开发。
 > D0 证据：`docs/l9.5/gl-06-dogfood-d0-2026-12-22.md` / `.json`；验证：`dogfood\editor-core\verify.ps1`。
 > Gate 清单：`C:\Users\20823\Desktop\Man语言开发\规划清单\Man三环Gate清单.md` GL-06。
 > 纪律：dogfood 程序只用于验证语言/工具链；不把编辑器产品源码提前写进 `Man编辑器开发`（D72）。
@@ -14,13 +14,14 @@
   - **用户泛型（GL-04b）**未实现；D0 数据结构需用具体类型/内建容器，不能依赖泛型抽象。
   - 可用的：`lanc test`（`#[test]` + `assert*`；示例 `docs/manual/examples/16-tests.man` 实测 2 passed）、`lanc --check/--run`、`lanc audit unsafe`、`fmt`/`doc`/`pkg lock|verify` 等宿主工具链。
 - **可先行的切片 D0（纯内存，不依赖 GL-08）**：文本/行模型（插入/删除/undo 的内存表示）、词法级高亮（关键字/注释/字符串/数字）、文件树模型（内存树，不扫盘）、命令表/快捷键、LSP 消息的纯内存协议模型（**不接 stdio**）；每个模块用 `lanc test` 验证。
-  - **D0 已落地（二期 2026-12-22）**：`text_buffer`（5 测试）、`highlight`（6）、`file_tree`（4）、`command`（3）、`lsp_msg`（5）= **23 测试，`lanc test` 23 passed / 0 failed**；1,114 行；证据 `docs/l9.5/gl-06-dogfood-d0-2026-12-22.md` / `.json`；`dogfood/editor-core/README.md`。**仍远未达 ≥5k 行/GL-06**。
-  - D0 发现 F1–F5（含 `&str` 字段结构体不能返回 `E-BORROW-ESCAPE`、`Vec<String>` 非 Copy 不可读、Vec 内建 place 写法等）见 evidence §4 与 requests R-10；未改核心/测试。
+  - **D0 已落地（二期 2026-12-22）**：`text_buffer`（5 测试）、`highlight`（6）、`file_tree`（4）、`command`（3）、`lsp_msg`（5）= **23 测试，`lanc test` 23 passed / 0 failed**；1,114 行；证据 `docs/l9.5/gl-06-dogfood-d0-2026-12-22.md` / `.json`；`dogfood/editor-core/README.md`。
+  - **D0.5 已落地（四期 2026-12-22，17:2x 实测）**：新增 `selection`（选区/光标，5 测试）、`search`（行搜索，5）、`command_history`（命令历史/前缀匹配，5）；`file_tree` +2（可见行/expand_all）、`lsp_msg` +2（Content-Type 帧/body 查询）= **8 模块 / 42 测试，`lanc test` 42 passed / 0 failed**（53.76s）；**2,287 行**（测试 1,197 / 代码+注释 ~935 / 空行 155）；证据同文件（已更新；`git_head=d965d547`）。**仍远未达 ≥5k 行/GL-06**。
+  - D0/D0.5 发现 F1–F5（含 `&str` 字段结构体不能返回 `E-BORROW-ESCAPE`、`Vec<String>` 非 Copy 不可读、Vec 内建 place 写法等）+ F6 正面证据（纯值结构体可返回、`Vec<i64>` 可返回、`Vec<&str>` 可 get）见 evidence §4 与 requests R-10；未改核心/测试。
 - **重排阶段**（以依赖为准；不写工期）：
 
 | 阶段 | 内容 | 前置 | 出口 |
 |---|---|---|---|
-| **D0**（新） | 纯内存核心：行缓冲/undo、词法高亮、文件树模型、命令表、LSP 消息模型 | 无（只依赖当前语言子集；`lanc test`） | `dogfood/editor-core/` 可跑测试；行数/借用误报/缺库记录起步 |
+| **D0**（新） | 纯内存核心：行缓冲/undo、词法高亮、文件树模型、命令表、LSP 消息模型；**D0.5**：选区/光标、行搜索、命令历史/前缀、可见行、typed 帧/body 查询 | 无（只依赖当前语言子集；`lanc test`） | `dogfood/editor-core/` 可跑测试；D0+D0.5 8 模块/42 测试/2,287 行；行数/借用误报/缺库记录 |
 | D1 骨架 | 文本缓冲 + 文件打开/保存 + 测试 | **GL-08 G8-1 文件 I/O** | 1k 行；`lanc build`/`run` |
 | D2 编辑 | 插入/删除/undo/redo + 光标 | D1 | 2.5k 行；交互 smoke |
 | D3 语法 | 词法高亮 + 文件树 + 命令 | D0 + D1 | 4k 行；打开真实 `.man` 文件 |

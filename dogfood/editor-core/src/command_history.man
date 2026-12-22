@@ -1,0 +1,361 @@
+// dogfood/editor-core/src/command_history.man -- GL-06 D0.5：命令历史/前缀匹配（纯内存、零文件 I/O）
+// 状态：🟡 D0 扩展（2026-12-22；并行 AI-1 docs-delivery）。只验证语言/工具链，不是编辑器产品。
+// 验证：lanc test dogfood\editor-core\src\command_history.man
+//
+// 设计（D0.5 边界，如实）：
+// - 历史项 = (id, 命令名)；名字用 &str（D0 借用；Copy 元素可 vec_get）；不存参数/时间/结果。
+// - record：连续重复（同 id 且同名）只保留一条；非连续的重复保留（真实历史语义）；
+//   超过 limit（>0）时从最旧端淘汰；limit<=0 表示不限。
+// - 浏览：cursor=-1 表示“在最新端之外”（未浏览）；prev() 先到最后一条，再向前；next() 向后；
+//   record()/reset() 都把 cursor 复位到 -1；到两端后停住（不循环）。
+// - 只做**前缀**匹配（str_starts_with，区分大小写）；没有模糊匹配/排序/评分/去重全表。
+// - D0 发现：含 &str 字段的结构体不能从函数返回（CommandTable/FileTree 同）→ 测试内联构造
+//   CommandHistory(vec_new(), vec_new(), -1i64, limit)；不提供 new()。
+
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+
+struct CommandHistory {
+    ids: Vec<i64>,
+    names: Vec<&str>,
+    cursor: i64,
+    limit: i64,
+}
+
+impl CommandHistory {
+    fn count(&self) i64 {
+        return vec_len(self.names) as i64
+    }
+
+    // 历史位置 pos 上的命令 id；越界返回 -1
+    fn id_at(&self, pos: i64) i64 {
+        if pos < 0i64 || pos >= self.count() {
+            return -1i64
+        }
+        return vec_get(self.ids, pos as usize)
+    }
+
+    // 历史位置 pos 上的名字是否等于 expect；越界返回 false
+    fn name_eq(&self, pos: i64, expect: &str) bool {
+        if pos < 0i64 || pos >= self.count() {
+            return false
+        }
+        let s: &str = vec_get(self.names, pos as usize)
+        return str_eq(s, expect)
+    }
+
+    // 记录一次命令执行
+    fn record(&mut self, id: i64, name: &str) {
+        let n: i64 = self.count()
+        if n > 0i64 {
+            let last: &str = vec_get(self.names, (n - 1i64) as usize)
+            let last_id: i64 = vec_get(self.ids, (n - 1i64) as usize)
+            if str_eq(last, name) && last_id == id {
+                self.cursor = -1i64
+                return
+            }
+        }
+        if self.limit > 0i64 && n >= self.limit {
+            let _evicted_id: i64 = vec_remove(self.ids, 0usize)
+            let _evicted_name: &str = vec_remove(self.names, 0usize)
+        }
+        vec_push(self.ids, id)
+        vec_push(self.names, name)
+        self.cursor = -1i64
+    }
+
+    // 能否向前（更旧）浏览
+    fn can_prev(&self) bool {
+        if self.count() == 0i64 {
+            return false
+        }
+        if self.cursor < 0i64 {
+            return true
+        }
+        return self.cursor > 0i64
+    }
+
+    // 能否向后（更新）浏览
+    fn can_next(&self) bool {
+        if self.cursor < 0i64 {
+            return false
+        }
+        return self.cursor < self.count() - 1i64
+    }
+
+    // 向前（更旧）：首次从最新一条开始；到最旧端后停住；空历史返回 -1
+    fn prev(&mut self) i64 {
+        let n: i64 = self.count()
+        if n == 0i64 {
+            return -1i64
+        }
+        if self.cursor < 0i64 {
+            self.cursor = n - 1i64
+        } else {
+            if self.cursor > 0i64 {
+                self.cursor -= 1i64
+            }
+        }
+        return self.id_at(self.cursor)
+    }
+
+    // 向后（更新）：未进入浏览时返回 -1；到最新端后停住
+    fn next(&mut self) i64 {
+        if self.cursor < 0i64 {
+            return -1i64
+        }
+        if self.cursor < self.count() - 1i64 {
+            self.cursor += 1i64
+        }
+        return self.id_at(self.cursor)
+    }
+
+    // 退出浏览（不改变历史）
+    fn reset(&mut self) {
+        self.cursor = -1i64
+    }
+
+    fn clear(&mut self) {
+        vec_clear(self.ids)
+        vec_clear(self.names)
+        self.cursor = -1i64
+    }
+
+    // 前缀匹配条数（空 prefix = 全部）
+    fn prefix_count(&self, prefix: &str) i64 {
+        let n: usize = vec_len(self.names)
+        let mut c: i64 = 0i64
+        let mut i: usize = 0usize
+        while i < n {
+            let s: &str = vec_get(self.names, i)
+            if str_starts_with(s, prefix) {
+                c += 1i64
+            }
+            i += 1usize
+        }
+        return c
+    }
+
+    // 第一个前缀匹配的历史位置；无匹配返回 -1
+    fn first_prefix(&self, prefix: &str) i64 {
+        let n: usize = vec_len(self.names)
+        let mut i: usize = 0usize
+        while i < n {
+            let s: &str = vec_get(self.names, i)
+            if str_starts_with(s, prefix) {
+                return i as i64
+            }
+            i += 1usize
+        }
+        return -1i64
+    }
+}
+
+// ---------------------------------------------------------------- tests
+
+#[test]
+fn record_and_read_entries() i64 {
+    let mut h: CommandHistory = CommandHistory(vec_new(), vec_new(), -1i64, 8i64)
+    if h.count() != 0i64 {
+        return 1
+    }
+    if h.id_at(0i64) != -1i64 || h.name_eq(0i64, "open") {
+        return 2
+    }
+    h.record(1i64, "open")
+    h.record(2i64, "save")
+    h.record(3i64, "undo")
+    if h.count() != 3i64 {
+        return 3
+    }
+    if h.id_at(0i64) != 1i64 || h.id_at(1i64) != 2i64 || h.id_at(2i64) != 3i64 {
+        return 4
+    }
+    if h.id_at(-1i64) != -1i64 || h.id_at(3i64) != -1i64 {
+        return 5
+    }
+    if !h.name_eq(0i64, "open") || !h.name_eq(2i64, "undo") {
+        return 6
+    }
+    if h.name_eq(0i64, "save") || h.name_eq(9i64, "open") {
+        return 7
+    }
+    return 0
+}
+
+#[test]
+fn consecutive_duplicates_collapse() i64 {
+    let mut h: CommandHistory = CommandHistory(vec_new(), vec_new(), -1i64, 8i64)
+    h.record(1i64, "open")
+    h.record(1i64, "open")
+    h.record(1i64, "open")
+    if h.count() != 1i64 {
+        return 1
+    }
+    h.record(2i64, "save")
+    h.record(1i64, "open")
+    if h.count() != 3i64 {
+        return 2
+    }
+    if !h.name_eq(0i64, "open") || !h.name_eq(1i64, "save") || !h.name_eq(2i64, "open") {
+        return 3
+    }
+    // 同名但不同 id：不算连续重复
+    h.record(3i64, "open")
+    if h.count() != 4i64 {
+        return 4
+    }
+    if h.id_at(3i64) != 3i64 {
+        return 5
+    }
+    return 0
+}
+
+#[test]
+fn limit_evicts_oldest() i64 {
+    let mut h: CommandHistory = CommandHistory(vec_new(), vec_new(), -1i64, 3i64)
+    h.record(10i64, "a")
+    h.record(11i64, "b")
+    h.record(12i64, "c")
+    h.record(13i64, "d")
+    if h.count() != 3i64 {
+        return 1
+    }
+    if h.id_at(0i64) != 11i64 || h.id_at(1i64) != 12i64 || h.id_at(2i64) != 13i64 {
+        return 2
+    }
+    if !h.name_eq(0i64, "b") || !h.name_eq(2i64, "d") {
+        return 3
+    }
+    // limit=1：只保留最新
+    let mut one: CommandHistory = CommandHistory(vec_new(), vec_new(), -1i64, 1i64)
+    one.record(1i64, "x")
+    one.record(2i64, "y")
+    if one.count() != 1i64 || one.id_at(0i64) != 2i64 {
+        return 4
+    }
+    // limit<=0：不限
+    let mut unlimited: CommandHistory = CommandHistory(vec_new(), vec_new(), -1i64, 0i64)
+    let mut k: i64 = 0i64
+    while k < 6i64 {
+        unlimited.record(k, "same")
+        k += 1i64
+    }
+    if unlimited.count() != 6i64 {
+        return 5
+    }
+    return 0
+}
+
+#[test]
+fn prev_next_navigation_and_reset() i64 {
+    let mut h: CommandHistory = CommandHistory(vec_new(), vec_new(), -1i64, 8i64)
+    h.record(1i64, "open")
+    h.record(2i64, "save")
+    h.record(3i64, "undo")
+    if h.can_prev() != true || h.can_next() != false {
+        return 1
+    }
+    if h.next() != -1i64 {
+        return 2
+    }
+    if h.prev() != 3i64 {
+        return 3
+    }
+    if h.prev() != 2i64 {
+        return 4
+    }
+    if h.prev() != 1i64 {
+        return 5
+    }
+    // 到最旧端停住
+    if h.prev() != 1i64 {
+        return 6
+    }
+    if h.can_prev() != false || h.can_next() != true {
+        return 7
+    }
+    if h.next() != 2i64 {
+        return 8
+    }
+    if h.next() != 3i64 {
+        return 9
+    }
+    // 到最新端停住
+    if h.next() != 3i64 {
+        return 10
+    }
+    if h.can_next() != false {
+        return 11
+    }
+    // 新记录重置浏览位置
+    h.record(4i64, "redo")
+    if h.can_next() != false || h.next() != -1i64 {
+        return 12
+    }
+    if h.prev() != 4i64 {
+        return 13
+    }
+    // reset 退出浏览
+    h.reset()
+    if h.next() != -1i64 || h.prev() != 4i64 {
+        return 14
+    }
+    // 空历史
+    let mut empty: CommandHistory = CommandHistory(vec_new(), vec_new(), -1i64, 4i64)
+    if empty.prev() != -1i64 || empty.next() != -1i64 {
+        return 15
+    }
+    if empty.can_prev() || empty.can_next() {
+        return 16
+    }
+    return 0
+}
+
+#[test]
+fn prefix_matching_and_clear() i64 {
+    let mut h: CommandHistory = CommandHistory(vec_new(), vec_new(), -1i64, 8i64)
+    h.record(1i64, "open")
+    h.record(2i64, "open_file")
+    h.record(3i64, "save")
+    h.record(4i64, "undo")
+    if h.prefix_count("op") != 2i64 {
+        return 1
+    }
+    if h.prefix_count("open") != 2i64 {
+        return 2
+    }
+    if h.prefix_count("save") != 1i64 {
+        return 3
+    }
+    if h.prefix_count("zzz") != 0i64 {
+        return 4
+    }
+    // 空前缀 = 全部
+    if h.prefix_count("") != 4i64 {
+        return 5
+    }
+    if h.first_prefix("op") != 0i64 {
+        return 6
+    }
+    if h.first_prefix("save") != 2i64 {
+        return 7
+    }
+    if h.first_prefix("zzz") != -1i64 {
+        return 8
+    }
+    // 区分大小写
+    if h.prefix_count("Open") != 0i64 {
+        return 9
+    }
+    h.clear()
+    if h.count() != 0i64 || h.prefix_count("") != 0i64 || h.first_prefix("") != -1i64 {
+        return 10
+    }
+    if h.can_prev() || h.can_next() || h.prev() != -1i64 {
+        return 11
+    }
+    return 0
+}
