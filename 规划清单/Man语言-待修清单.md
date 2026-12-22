@@ -25,7 +25,6 @@
 - 说明：F-01 最紧急（D92 许可元数据一致性）；F-02..F-04 需按环境/窗口排；**不抢主线 P0/全量门**；需要核心/CI 改动先提 Lead。
 - [ ] **F-05 发布 provenance 工件**：随 dev-latest 归档 commit/run id/LLVM 版本/资产 digest/SHA256 校验；来源可复核，不写发布完成。
 - [ ] **F-06 候选资产审计步骤**：候选 commit 上运行 `scripts/install-verify-artifacts.ps1 -ArtifactsDir <dir> -ExpectCommit <sha> -Strict` 并存档；不合格不进入 VM/发布。
-- [ ] **F-07 发布说明/公告更新**：修正 `release-notes-1.0.md` 历史草案（MITNC、D48 不做签名、Gate-L/真机/平台实况、哈希、回滚）；不写“已发布/可用/真机全验”。
 - 说明：F-05..F-07 来自 verify-release 二期；F-01 最紧急；均只修/发布线，不碰语言核心；F-04/F-07 平台环境部分待环境。
 
 - [ ] **DAP 测试偶发超时 flake**：`dap_exception_step_in_then_continue_ends_process`（`recv_timeout(20s)`）与 `dap_pause_during_step_in_into_long_call_then_continue` 在高负载下偶发超时；建议提高等待/预热或重试；不阻塞主线。
