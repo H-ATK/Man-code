@@ -157,6 +157,15 @@
 - **回归**：`crates/lanc/tests/const_array_len.rs`（17 负例）、`crates/lanc/tests/const_len_expr.rs`（表达式正例 + 22 负例）、`l-types` 单测、`const_eval_ops.rs`/`const_eval_float_cast.rs`（共享语义）、`grammar_contract`（G-S-27..30）。
 - **证据**：`docs/l9.5/gl-11a-const-array-len-2026-12-19.md`、`docs/l9.5/gl-11a-const-len-expr-2026-12-19.md`、21 §253/§254。
 
+## P-144 GAP-03 非 Copy 元素切片视图（B5-R6/2026-12-22 夜）：Slice 臂去 Copy 限制；视图不搬元素；三旧负例改判
+
+- **背景**：`v[a..b]`/`a[a..b]`/`&[T]` 再切三处 checker 旧限制「仅 Copy 元素」（`vec_slice_noncopy`/`arr_slice_noncopy`/`slice_slice_noncopy` 负例）；但切片只是 `&[T]`/`&mut [T]` 视图（不搬元素），非 Copy 元素应可切。
+- **实现**：`l-hir/src/check.rs` Slice 臂去掉 `if !element_copyable { E-UNSUPPORTED }`（仅此一处）；lowering 未改；move_check/borrow 通用（元素地点含 `Deref` → owned 搬出 `E-MOVE-OUT-OF-REF`；`&v` 借用事实覆盖切片/视图 → `vec_push` 冲突）；ForEach 规则不变（值遍历仅 Copy；`for x in s`/`&v` 借用遍历 → `&T`/`&mut T`）。
+- **测试改判**：`checks.rs` — `vec_slice_runs_borrows_and_traps` 的 `vec_slice_noncopy`、`array_and_slice_slicing` 的 `arr_slice_noncopy`/`slice_slice_noncopy` 三负例 → 正例 `--check` 通过；新 `noncopy_slice_views_run_and_borrow`（`--run` 50 + 5 负例）。
+- **坑/注意**：① 视图元素按值搬出/搬 owned 字段仍 `E-MOVE-OUT-OF-REF`；共享视图写 `E-ASSIGN-IMMUTABLE`（`不能通过 &T 写`）；`for x in v` 值遍历仍 `E-UNSUPPORTED`（非 Copy）；② 切片视图借用落在基上（`&v`）→ 视图活时 `vec_push(v)`/写基 `E-BORROW-CONFLICT`；③ 非 Copy 元素**整体写** `v[i] = S(...)` 未做（`v[0].t = new` 字段写已可用；`vec_set` 可用）；④ 测试数 1753→**1754**（1758/6/1752/1754）；加 `checks` 测试会触发 B2 末行声明 → 同步 B2-R30 `checks 385/1 ignored`→`386/1 ignored`（2 处）。
+- **测试**：`noncopy_slice_views_run_and_borrow` 1/1（`--run` 50 + 5 负例）；`checks slice_*` 16/16；borrow/method/box 63/0；`l-hir`/`l-mir`/`l-borrow` 过。
+- **仍开放**：非 Copy 整体写/值搬出/解构、切片与 `vec_get`/消费边界、GAP-03 其余项；GAP-03 未关闭。
+
 ## P-143 GAP-03 `Vec<S>` 非 Copy 元素地点访问（B5-R5/2026-12-22 夜）：checker `place_ctx` + `infer_place`；lower 未改（try_place 已支持）
 
 - **背景**：`v[i]` 非 Copy 元素下标长期 `E-UNSUPPORTED`（防值搬出双 free）；但 `&v[i]`/`&mut v[i]`/`v[i].field`/`v[i].method()`/嵌套 `v[i][j]` 只需地点/借用，不应被值读取限制。

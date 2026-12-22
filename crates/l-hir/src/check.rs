@@ -5904,8 +5904,8 @@ impl Checker<'_> {
                 }
             }
 
-            // 第 237 轮：`v[a..b]` —— `Vec<T>` 切片（`&[T]` 视图；仅 Copy 元素；`a/b` 须 usize；
-            // 运行期 `a <= b <= len`，越界 trap；基须是 `Vec<T>` 地点（局部/字段）；`&Vec`/数组/切片切片暂未做）。
+            // 第 237 轮：`v[a..b]` —— `Vec<T>` 切片（`&[T]` 视图；`a/b` 须 usize；运行期 `a <= b <= len`，越界 trap；
+            // 基须是 `Vec<T>` 地点（局部/字段））；B5-R6 起**非 Copy 元素**也可切（视图不搬元素；元素搬出由 move_check 拒）。
             HirExprKind::Slice { base, start, end } => {
                 let base_ty = self.infer(base, None);
                 let usize_ty = self.types.usize();
@@ -5926,7 +5926,8 @@ impl Checker<'_> {
                     }
                 }
                 // 第 241/243 轮：基可以是 `Vec<T>`、数组 `[T; N]`、切片 `&[T]`/`&mut [T]`
-                // 或指向它们的引用链（`&Vec`/`&&Vec`/`&[T; N]`/`&&[T]`…）；仍须是可寻址地点；仅 Copy 元素。
+                // 或指向它们的引用链（`&Vec`/`&&Vec`/`&[T; N]`/`&&[T]`…）；仍须是可寻址地点；
+                // B5-R6 起非 Copy 元素也可切（`&[S]`/`&mut [S]` 视图；不搬元素）。
                 let base_info = base_ty.map(|t| {
                     let mut core = t;
                     while let TyData::Ref { inner, .. } = self.types.data(core) {
@@ -5940,22 +5941,11 @@ impl Checker<'_> {
                         _,
                         TyData::Vec(elem) | TyData::Array { elem, .. } | TyData::Slice(elem),
                     )) => {
-                        if !element_copyable(self.types, elem, 0) {
-                            self.diags.push(
-                                Diagnostic::error(
-                                    codes::UNSUPPORTED,
-                                    expr.span,
-                                    format!(
-                                        "切片基的元素不是 Copy（也不是无所有权的纯数据枚举/结构体）（`{}`），`v[a..b]` 切片暂只支持可复制纯数据元素",
-                                        self.type_name(elem)
-                                    ),
-                                )
-                                .with_help(
-                                    "用 `Vec<&T>`（如 `Vec<&String>`/`Vec<&Point>`）、`&[&T]` 或 `for i in a..b { v[i] }`；纯数据枚举/结构体可直接切片",
-                                ),
-                            );
-                            return None;
-                        }
+                        // B5-R6（GAP-03）：切片视图（`&v[a..b]`/`v[a..b]`/`&mut v[a..b]`/`&a[..]`/`&[T]` 再切）
+                        // **不搬元素**，是 `&[T]`/`&mut [T]` 视图 → 放开非 Copy 元素（旧「仅 Copy」限制）。
+                        // 元素按值搬出仍由 move_check 拒绝（`let x = s[0]` → E-MOVE-OUT-OF-REF；读 Copy 字段/方法/
+                        // 借用可用）；`for x in v`/`for x in arr`（值遍历）仍仅 Copy（ForEach 规则）；`for x in s`
+                        // （`s: &[T]`）是借用遍历 → `&T`。
                         if matches!(self.place_mutability(base), PlaceMut::NotAPlace) {
                             self.diags.push(
                                 Diagnostic::error(

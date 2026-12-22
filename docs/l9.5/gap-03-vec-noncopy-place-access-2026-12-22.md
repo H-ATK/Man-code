@@ -16,7 +16,7 @@
 ## 3. 验证
 - `evidence-counts -Update` → bins 129 / tests **1757** / ignored 6 / cargo-passed **1751** / 门预期 **1753**；`-CheckOnly` OK（31 处声明；含 B2-R30 更新后）。
 - **全量门（含 QEMU 8/8）`2026-12-22 23:43:30–23:56:16`（765.7s ≈12.8min；exit 0；**1753 passed / 0 failed / 6 ignored / 146 行**；`manual QEMU examples + lanc new flow (GL-05)` → **8/8 PASS**；`QUALITY GATE PASSED`；`EVIDENCE COUNTS OK`；docs Step PASS：contract-all fail=0 warn=2 info=5、manual-verify 26/26；QEMU boot smoke + H1 120；门后孤儿 0）**。门期间 HEAD `5c7dcd92`→`c136554f`（Lead/verify/repair docs：night 收口、repair 481、verify 期次；`crates`/`Cargo.toml`/`Cargo.lock`/`check.ps1`/`ci.yml` 零改动；仅 `scripts/install-verify-artifacts.ps1`/`verify-evidence-regen-plan.ps1` 被 verify 改动，均非门内脚本）→ 门所测代码/测试树 = 本提交树；P-51 无需；**最终 1753 = 门 1753 + 0**。
-- CI/release：R3（`bed8fdb6`）ci/release success；**R4（`5c7dcd92`）ci/release success**（dev-latest=R4 提交；C 仍 b1d569b8 归档）；R5 推送后待回填；候选 C 仍 `b1d569b8`（B5 不入 C）。
+- CI/release：R3（`bed8fdb6`）ci/release success；**R4（`5c7dcd92`）ci/release success**（dev-latest=R4 提交；C 仍 b1d569b8 归档）；**R5（`5528a7b7`）ci success + release success**（dev-latest=R5 提交；C 仍 b1d569b8 归档）；R6 推送后待回填；候选 C 仍 `b1d569b8`（B5 不入 C）。
 
 ## 4. 边界/后续
 - 未做：非 Copy 元素**整体写** `v[0] = S(...)`（需先析构旧元素/复用 drop 标志语义）、`v[i]` 值搬出（`vec_get`/`vec_remove` 仍路径）、`Vec<S>` 下标作为 `vec_push` 参数/`let (a,b) = v[0]`（非 Copy 解构）等；借用跟踪边界沿用现有；`Vec<S>` 切片 `v[a..b]` 非 Copy 元素切片仍按旧边界（`&[S]` 切片视图）——未专门验证，不宣称；GAP-03 其余项（FnOnce、`&mut` match/if-let、`*r` 引用 T、自定义迭代器、线程/锁/SMP、泛型 move、Drop trait、流敏感、`Shared`、unsized 重借用）仍开放；GAP-03 未关闭。

@@ -1,6 +1,7 @@
 //! GL-11a 主线 R17（2026-12-19）：P0 GAP-03 第四刀——纯数据枚举/结构体的元素复制语义。
 //!
-//! 背景：R15 起 for-each、`v[i]`、`v[a..b]`、`vec_get` 只允许 `Copy` 元素；纯数据枚举
+//! 背景：R15 起 for-each、`v[i]`、`vec_get` 只允许 `Copy` 元素（B5-R6 起 `v[a..b]`/数组/切片**视图**放开非 Copy；
+//! 仍按值搬出/值遍历拒绝）；纯数据枚举
 //! （`Color`/`Msg`/`Option<i64>`）与含纯数据枚举的结构体虽无堆所有权，却因 `is_copy(Enum)=false`
 //! 被一律拒绝。R17 把「元素复制」判据放宽为**可复制纯数据**：`Copy` 类型，或无所有权的纯数据
 //! 聚合（枚举/结构体/数组/元组逐字段递归；`String`/`Vec`/`Shared`/`Cap`/`Atomic`/令牌等仍拒）。
@@ -224,6 +225,9 @@ fn pure_data_elements_for_each_index_slice_and_vec_get_run() {
     let _ = std::fs::remove_dir_all(&home);
 }
 
+/// B5-R6（GAP-03）：`v[a..b]`/数组/切片**视图**已放开非 Copy 元素（不搬元素；见 `checks.rs::noncopy_slice_views_run_and_borrow`）；
+/// 旧负例 `slice_vec_string` 移除。仍拒绝：非 Copy 的 `v[i]` **值**读取/`for x in v` 值遍历/`vec_get`/`vec_retain` 等。
+
 #[test]
 fn owned_elements_are_still_rejected() {
     let cases: Vec<(&str, &str, &str)> = vec![
@@ -246,11 +250,6 @@ fn owned_elements_are_still_rejected() {
             "index_vec_bad_enum.man",
             "enum Bad {\n    A,\n    B(String)\n}\nfn main() i64 {\n    let mut v: Vec<Bad> = vec_new()\n    vec_push(v, Bad::A)\n    let x = v[0]\n    return 0i64\n}\n",
             "`Vec<Bad>` 的元素不是 Copy",
-        ),
-        (
-            "slice_vec_string.man",
-            "fn main() i64 {\n    let mut v: Vec<String> = vec_new()\n    let s = v[0..0]\n    return 0i64\n}\n",
-            "切片基的元素不是 Copy",
         ),
         (
             "vec_get_struct_string.man",

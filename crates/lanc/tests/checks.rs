@@ -8800,18 +8800,15 @@ fn vec_slice_runs_borrows_and_traps() {
         "写穿切片诊断不对：{stderr}"
     );
 
-    // 非 Copy 元素 / 非 Vec 基 / 非 usize 下标。
+    // B5-R6（GAP-03）：`Vec<S>` 非 Copy 元素也可切（`&[S]` 视图不搬元素；旧负例 vec_slice_noncopy 改判正例）。
     let noncopy = source(
         "vec_slice_noncopy.man",
-        "fn f() {\n    let mut sv: Vec<String> = vec_new()\n    let ss = sv[0..0]\n}\n",
+        "fn f() i64 {\n    let mut sv: Vec<String> = vec_new()\n    vec_push(sv, string_from(\"ab\"))\n    let ss = sv[0..1]\n    return ss.len as i64\n}\n",
     );
     let (ok, stderr) = compile(&["--check"], &noncopy);
-    assert!(!ok, "Vec<String> 切片应报 E-UNSUPPORTED");
     assert!(
-        stderr.contains("E-UNSUPPORTED")
-            && stderr.contains("不是 Copy")
-            && stderr.contains("v[a..b]"),
-        "非 Copy 切片诊断不对：{stderr}"
+        ok,
+        "Vec<String> 切片（非 Copy 视图）应通过 --check：{stderr}"
     );
     // 第 243 轮起数组/`&[T]` 基已支持，第 250 轮起 `String` 直接切片也支持；这里改用不支持的标量基。
     for (name, body) in [
@@ -9037,10 +9034,86 @@ fn vec_ref_chain_slice_and_index() {
     let _ = std::fs::remove_dir_all(&home);
 }
 
+/// B5-R6（GAP-03）：`Vec<S>`/`[S; N]`/`&[S]` 非 Copy 元素切片视图——`&v[a..b]`、`&mut v[a..b]`（写穿）、
+/// `&arr[..]`、`&[S]` 再切、`s[0].n`/`s[0].get()`/`&s[0]`/`(&s[0].t) as &str`、`for x in s`（借用遍历 → `&S`）；
+/// 元素按值搬出/搬 owned 字段/值 for-in/“视图活时 `vec_push`”/“共享视图写”仍拒绝。`--run` 期望 50
+/// （2+5+7+12+2+19+3：len 2、`s[0].get()` 5、`s[1].n` 7、`sum_slice` 12、`ab` 2、写穿后 11+8=19、数组切片 1+2=3）。
+#[test]
+fn noncopy_slice_views_run_and_borrow() {
+    let home = target_home("noncopy-slice");
+    let ok = source(
+        "noncopy_slice.man",
+        "#[panic_handler]\nfn on_panic() ! {\n    loop { }\n}\n\nstruct S {\n    t: String,\n    n: i64,\n}\n\nimpl S {\n    fn get(&self) i64 {\n        return self.n\n    }\n    fn bump(&mut self) {\n        self.n = self.n + 1i64\n    }\n}\n\nfn sum_slice(s: &[S]) i64 {\n    let mut t = 0i64\n    for x in s {\n        t = t + x.n\n    }\n    return t\n}\n\nfn main() i64 {\n    let mut v: Vec<S> = vec_new()\n    vec_push(v, S(string_from(\"ab\"), 5i64))\n    vec_push(v, S(string_from(\"cde\"), 7i64))\n    vec_push(v, S(string_from(\"f\"), 9i64))\n    let s: &[S] = &v[0..2]\n    let a = s.len as i64\n    let b = s[0].get()\n    let c = s[1].n\n    let d = sum_slice(s)\n    let ts: &str = (&s[0].t) as &str\n    let e = ts.len as i64\n    let ms: &mut [S] = &mut v[0..2]\n    ms[0].n = 11i64\n    ms[1].bump()\n    let g = v[0].n + v[1].n\n    let mut arr: [S; 2] = [S(string_from(\"x\"), 1i64), S(string_from(\"yy\"), 2i64)]\n    let asl: &[S] = &arr[0..2]\n    let h = asl[0].n + asl[1].n\n    return a + b + c + d + e + g + h\n}\n",
+    );
+    let (code, out, err) = run_in(&home, &["--run", ok.to_str().expect("utf8")]);
+    assert_eq!(code, Some(50), "非 Copy 切片视图应返回 50：{out}{err}");
+
+    // ① 元素按值搬出 → E-MOVE-OUT-OF-REF（视图不拥有元素）
+    let owned = source(
+        "nc_slice_owned.man",
+        "struct S {\n    t: String,\n    n: i64,\n}\nfn f() {\n    let mut v: Vec<S> = vec_new()\n    vec_push(v, S(string_from(\"ab\"), 5i64))\n    let s: &[S] = &v[0..1]\n    let x: S = s[0]\n}\n",
+    );
+    let (ok, stderr) = compile(&["--check"], &owned);
+    assert!(!ok, "从 `&[S]` 搬出元素必须报错");
+    assert!(
+        stderr.contains("E-MOVE-OUT-OF-REF"),
+        "元素搬出诊断不对：{stderr}"
+    );
+
+    // ② 搬 owned 字段 → E-MOVE-OUT-OF-REF
+    let owned_field = source(
+        "nc_slice_owned_field.man",
+        "struct S {\n    t: String,\n    n: i64,\n}\nfn f() {\n    let mut v: Vec<S> = vec_new()\n    vec_push(v, S(string_from(\"ab\"), 5i64))\n    let s: &[S] = &v[0..1]\n    let t: String = s[0].t\n}\n",
+    );
+    let (ok, stderr) = compile(&["--check"], &owned_field);
+    assert!(!ok, "从 `&[S]` 搬 owned 字段必须报错");
+    assert!(
+        stderr.contains("E-MOVE-OUT-OF-REF"),
+        "owned 字段诊断不对：{stderr}"
+    );
+
+    // ③ 值遍历 `for x in v` 仍仅 Copy（非 Copy → E-UNSUPPORTED；借用遍历 `for x in s` 正例已覆盖）
+    let value_for = source(
+        "nc_slice_value_for.man",
+        "struct S {\n    t: String,\n    n: i64,\n}\nfn f() {\n    let mut v: Vec<S> = vec_new()\n    vec_push(v, S(string_from(\"ab\"), 5i64))\n    let mut t = 0i64\n    for x in v {\n        t = t + x.n\n    }\n}\n",
+    );
+    let (ok, stderr) = compile(&["--check"], &value_for);
+    assert!(!ok, "`for x in v`（非 Copy 值遍历）必须报错");
+    assert!(
+        stderr.contains("E-UNSUPPORTED") && stderr.contains("不是 Copy"),
+        "值遍历诊断不对：{stderr}"
+    );
+
+    // ④ 切片视图活着时 `vec_push(v)` → E-BORROW-CONFLICT（`&v` 借用覆盖切片/视图；防 realloc 悬垂）
+    let conflict = source(
+        "nc_slice_push_conflict.man",
+        "struct S {\n    t: String,\n    n: i64,\n}\nfn f() {\n    let mut v: Vec<S> = vec_new()\n    vec_push(v, S(string_from(\"ab\"), 5i64))\n    let s = &v[0..1]\n    vec_push(v, S(string_from(\"cd\"), 6i64))\n    let _ = s.len\n}\n",
+    );
+    let (ok, stderr) = compile(&["--check"], &conflict);
+    assert!(!ok, "切片视图活时 vec_push 必须报冲突");
+    assert!(
+        stderr.contains("E-BORROW-CONFLICT") && stderr.contains("`v`"),
+        "借用冲突诊断不对：{stderr}"
+    );
+
+    // ⑤ 共享视图写字段 → E-ASSIGN-IMMUTABLE（`不能通过 &T 写`）；可变视图 `ms[0].n = 11` 正例已覆盖
+    let shared_write = source(
+        "nc_slice_shared_write.man",
+        "struct S {\n    t: String,\n    n: i64,\n}\nfn f() {\n    let mut v: Vec<S> = vec_new()\n    vec_push(v, S(string_from(\"ab\"), 5i64))\n    let s: &[S] = &v[0..1]\n    s[0].n = 1i64\n}\n",
+    );
+    let (ok, stderr) = compile(&["--check"], &shared_write);
+    assert!(!ok, "共享切片视图写字段必须报错");
+    assert!(
+        stderr.contains("E-ASSIGN-IMMUTABLE") && stderr.contains("不能通过 `&T` 写"),
+        "共享视图写诊断不对：{stderr}"
+    );
+    let _ = std::fs::remove_dir_all(&home);
+}
+
 /// 第 243 轮：数组 `[T; N]`、`&[T; N]`、`&[T]`/`&mut [T]` 的切片（含 `&[T]` 再切片）。
 /// `a[1..3]`/`r[2..4]`（&数组）/`xs[1..4]`（&[T]）/`xs2[0..2]`（&mut [T]）/`vs[1..3]`（Vec 切片的
 /// 切片）；运行期 `a<=b<=len` 否则 trap；借用：数组切片活着时写 `a[0]`、`&mut [T]` 切片活着时写
-/// `xs[0]` 均 `E-BORROW-CONFLICT`；DCE 读基（数组字面量不被误删）；非 Copy 元素/`&str` 基仍拒绝。
+/// `xs[0]` 均 `E-BORROW-CONFLICT`；DCE 读基（数组字面量不被误删）；`&str` 基仍拒绝；非 Copy 元素**视图**自 B5-R6 起允许（见 `noncopy_slice_views_run_and_borrow`）。
 #[test]
 fn array_and_slice_slicing() {
     let home = target_home("arr-slice");
@@ -9109,26 +9182,24 @@ fn array_and_slice_slicing() {
         );
     }
 
-    // 非 Copy 元素：数组/切片基仍拒绝（`不是 Copy`）。
+    // B5-R6（GAP-03）：非 Copy 元素的数组/切片也可切（`&[S]`/`&mut [S]` 视图不搬元素；旧负例改判正例）。
     let noncopy_arr = source(
         "arr_slice_noncopy.man",
-        "fn f() {\n    let a: [String; 2] = [string_from(\"a\"), string_from(\"b\")]\n    let s = a[0..1]\n}\n",
+        "fn f() i64 {\n    let a: [String; 2] = [string_from(\"a\"), string_from(\"b\")]\n    let s = a[0..1]\n    return s.len as i64\n}\n",
     );
     let (ok, stderr) = compile(&["--check"], &noncopy_arr);
-    assert!(!ok, "[String; 2] 切片应报 E-UNSUPPORTED");
     assert!(
-        stderr.contains("E-UNSUPPORTED") && stderr.contains("不是 Copy"),
-        "数组非 Copy 切片诊断不对：{stderr}"
+        ok,
+        "[String; 2] 切片（非 Copy 视图）应通过 --check：{stderr}"
     );
     let noncopy_slice = source(
         "slice_slice_noncopy.man",
-        "fn f(xs: &[String]) {\n    let s = xs[0..1]\n}\n",
+        "fn f(xs: &[String]) i64 {\n    let s = xs[0..1]\n    return s.len as i64\n}\n",
     );
     let (ok, stderr) = compile(&["--check"], &noncopy_slice);
-    assert!(!ok, "&[String] 切片应报 E-UNSUPPORTED");
     assert!(
-        stderr.contains("E-UNSUPPORTED") && stderr.contains("不是 Copy"),
-        "切片非 Copy 再切片诊断不对：{stderr}"
+        ok,
+        "&[String] 再切片（非 Copy 视图）应通过 --check：{stderr}"
     );
 
     // 非地点基（`(&a)[0..1]`）→ E-UNSUPPORTED；`&str` 基 → E-TYPE-MISMATCH。
