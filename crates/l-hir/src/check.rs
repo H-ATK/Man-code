@@ -7809,6 +7809,10 @@ impl Checker<'_> {
     /// B3-R4（GL-11c）：`Box<Vec<T>>` / `Box<String>` / `Box<HashMap<i64,i64>>` 作内建接收者时**自动解引用**——
     /// 仅当实参是地点表达式且类型为 `Box<容器>`：就地包一层 `(*arg)`（`Unary{Deref}`，类型留待既有 infer 填）。
     /// 之后所有既有检查/降级/借用/可变性判定与「手写 `*b`」完全相同（`let mut b` 才可写、只读 `vec_len(b)` 不要求 mut）。
+    /// B3-R4（GL-11c）：`Box<Vec<T>>`/`Box<String>`/`Box<HashMap>` 作内建接收者 → 自动 `*b`。
+    /// B5-R9（GL-11c/GAP-03）：**`&`/`&mut`（含任意层 `Box`/`Ref` 链）** 作 Vec/String/HashMap 内建接收者 →
+    /// 自动逐层解引用（`r: &mut Vec<T>` → `(*r)`；`rr: &mut &mut Vec<T>` → `(**rr)`；`r: &mut Box<Vec<T>>` → `(**r)`），
+    /// 与显式 `vec_push(*r, x)` 同形（checker/lowering 均走 `*r` 既有路径；`&Vec` 写由 `place_mutability` 拒）。
     fn box_deref_receiver(&mut self, args: &mut [HirExpr]) {
         let Some(first) = args.first_mut() else {
             return;
@@ -7829,30 +7833,54 @@ impl Checker<'_> {
         let Some(t) = self.infer(first, None) else {
             return;
         };
-        let TyData::Box(inner) = *self.types.data(t) else {
+        // 逐层剥 `Box`/`Ref` 到 Vec/String/HashMap；最多 8 层。
+        let mut cur = t;
+        let mut layers: Vec<TyId> = Vec::new();
+        loop {
+            let inner = match self.types.data(cur) {
+                TyData::Box(inner) => *inner,
+                TyData::Ref { inner, .. } => *inner,
+                _ => break,
+            };
+            layers.push(inner);
+            cur = inner;
+            if matches!(
+                self.types.data(cur),
+                TyData::Vec(_) | TyData::String | TyData::HashMap { .. }
+            ) {
+                break;
+            }
+            if layers.len() >= 8 {
+                return;
+            }
+        }
+        if layers.is_empty() {
             return;
-        };
+        }
         if !matches!(
-            self.types.data(inner),
+            self.types.data(cur),
             TyData::Vec(_) | TyData::String | TyData::HashMap { .. }
         ) {
             return;
         }
         let old_ty = first.ty;
         let old_span = first.span;
-        let old_kind = std::mem::replace(&mut first.kind, HirExprKind::Local(LocalId(0)));
-        *first = HirExpr {
-            kind: HirExprKind::Unary {
-                op: UnOp::Deref,
-                expr: Box::new(HirExpr {
-                    kind: old_kind,
-                    ty: old_ty,
-                    span: old_span,
-                }),
-            },
-            ty: None,
+        let mut node = HirExpr {
+            kind: std::mem::replace(&mut first.kind, HirExprKind::Local(LocalId(0))),
+            ty: old_ty,
             span: old_span,
         };
+        for layer in layers {
+            node = HirExpr {
+                kind: HirExprKind::Unary {
+                    op: UnOp::Deref,
+                    expr: Box::new(node),
+                },
+                ty: Some(layer),
+                span: old_span,
+            };
+        }
+        *first = node;
     }
 
     fn place_mutability(&self, expr: &HirExpr) -> PlaceMut {

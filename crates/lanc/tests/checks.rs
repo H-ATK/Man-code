@@ -9204,6 +9204,61 @@ fn vec_noncopy_element_assign_drops_old() {
     let _ = std::fs::remove_dir_all(&home);
 }
 
+/// B5-R9（GL-11c/GAP-03）：**`&`/`&mut`/`Box` 链作 Vec/String/HashMap 内建接收者自动逐层解引用**——
+/// `r: &mut Vec<T>` → `vec_push(r,..)/vec_len(r)/vec_get(r,..)`；`rr: &mut &mut Vec<T>` → `vec_push(*rr,..)`；
+/// `r: &mut Box<Vec<T>>` → `vec_push(br,..)`；`sr: &mut String` → `string_push_str(sr,..)/string_len(sr)`；
+/// `mr: &mut HashMap` → `hashmap_insert(mr,..)/hashmap_get(mr,..)/hashmap_len(mr)`；`&Vec`/`&String`/`&HashMap`
+/// 只读内建可用（`vec_len(r2)`/`string_len(sr2)`/`hashmap_get(r3,..)`）；写内建经 `&` 仍拒
+/// （`E-TYPE-MISMATCH`「第一参必须是可变地点」）。与显式 `vec_push(*r, x)` 同形。`--run` 期望 162。
+#[test]
+fn builtin_chain_receivers_auto_deref() {
+    let home = target_home("builtin-ref-recv");
+    let ok = source(
+        "builtin_ref_recv.man",
+        "#[panic_handler]\nfn on_panic() ! {\n    loop { }\n}\n\nfn main() i64 {\n    let mut v: Vec<i64> = vec_new()\n    let mut r: &mut Vec<i64> = &mut v\n    vec_push(r, 1i64)\n    vec_push(r, 2i64)\n    vec_push(r, 3i64)\n    let a = vec_len(r) as i64\n    let b = vec_get(r, 1usize)\n    let mut rr: &mut &mut Vec<i64> = &mut r\n    vec_push(*rr, 4i64)\n    let d = vec_len(v) as i64\n    let mut s = string_from(\"ab\")\n    let mut sr: &mut String = &mut s\n    string_push_str(sr, \"cde\")\n    let e = string_len(sr) as i64\n    let sr2: &String = &s\n    let e2 = string_len(sr2) as i64\n    let mut m: HashMap<i64, i64> = hashmap_new()\n    let mut mr: &mut HashMap<i64, i64> = &mut m\n    hashmap_insert(mr, 7i64, 70i64)\n    let g = hashmap_get(mr, 7i64)\n    let h = hashmap_len(mr) as i64\n    let r3: &HashMap<i64, i64> = &m\n    let g2 = hashmap_get(r3, 7i64)\n    let mut bv: Vec<i64> = vec_new()\n    let mut br: &mut Box<Vec<i64>> = &mut box_new(bv)\n    vec_push(br, 9i64)\n    let k = vec_len(*br) as i64\n    let mut v2: Vec<i64> = vec_new()\n    vec_push(v2, 5i64)\n    let r2: &Vec<i64> = &v2\n    let l = vec_len(r2) as i64\n    return a + b + d + e + e2 + g + g2 + h + k + l\n}\n",
+    );
+    let (code, out, err) = run_in(&home, &["--run", ok.to_str().expect("utf8")]);
+    assert_eq!(
+        code,
+        Some(162),
+        "内建引用/Box 链接收者自动解引用应返回 162（3+2+4+5+5+70+70+1+1+1）：{out}{err}"
+    );
+
+    // 经 `&` 写内建接收者 → E-TYPE-MISMATCH「第一参必须是可变地点」
+    let shared_cases = [
+        (
+            "ref_recv_vec_push.man",
+            "fn f() {\n    let mut v: Vec<i64> = vec_new()\n    let r: &Vec<i64> = &v\n    vec_push(r, 1i64)\n}\n",
+            "要修改这个 Vec",
+            "Vec",
+        ),
+        (
+            "ref_recv_string_push.man",
+            "fn f() {\n    let mut s = string_from(\"a\")\n    let r: &String = &s\n    string_push_str(r, \"b\")\n}\n",
+            "要修改字符串",
+            "String",
+        ),
+        (
+            "ref_recv_hashmap_insert.man",
+            "fn f() {\n    let mut m: HashMap<i64, i64> = hashmap_new()\n    let r: &HashMap<i64, i64> = &m\n    hashmap_insert(r, 1i64, 2i64)\n}\n",
+            "要修改 HashMap",
+            "HashMap",
+        ),
+    ];
+    for (name, body, needle, _ty) in shared_cases {
+        let src = source(name, body);
+        let (ok, stderr) = compile(&["--check"], &src);
+        assert!(!ok, "{name} 经 & 写内建接收者必须报错");
+        assert!(
+            stderr.contains("E-TYPE-MISMATCH")
+                && stderr.contains(needle)
+                && stderr.contains("第一参必须是可变地点"),
+            "{name} 诊断不对：{stderr}"
+        );
+    }
+    let _ = std::fs::remove_dir_all(&home);
+}
+
 /// 第 243 轮：数组 `[T; N]`、`&[T; N]`、`&[T]`/`&mut [T]` 的切片（含 `&[T]` 再切片）。
 /// `a[1..3]`/`r[2..4]`（&数组）/`xs[1..4]`（&[T]）/`xs2[0..2]`（&mut [T]）/`vs[1..3]`（Vec 切片的
 /// 切片）；运行期 `a<=b<=len` 否则 trap；借用：数组切片活着时写 `a[0]`、`&mut [T]` 切片活着时写

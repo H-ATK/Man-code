@@ -157,6 +157,14 @@
 - **回归**：`crates/lanc/tests/const_array_len.rs`（17 负例）、`crates/lanc/tests/const_len_expr.rs`（表达式正例 + 22 负例）、`l-types` 单测、`const_eval_ops.rs`/`const_eval_float_cast.rs`（共享语义）、`grammar_contract`（G-S-27..30）。
 - **证据**：`docs/l9.5/gl-11a-const-array-len-2026-12-19.md`、`docs/l9.5/gl-11a-const-len-expr-2026-12-19.md`、21 §253/§254。
 
+## P-147 GL-11c/GAP-03 `&`/`&mut`/`Box` 链作 Vec/String/HashMap 内建接收者自动解引用（B5-R9/2026-12-23 凌晨）：`box_deref_receiver` 泛化
+
+- **背景**：Vec/String/HashMap 内建第一参只认精确接收者；`&mut Vec<T>`/`&mut String`/`&mut HashMap` 报「第一参必须是 `Vec<T>`/`String`」；显式 `vec_push(*r, x)`/`**rr`/`**br` 已可用（实测 exit 值正确）→ 自动解 = 显式 `*r` 糖，零新语义。
+- **实现**：`l-hir/src/check.rs::box_deref_receiver`（3 个分派入口 Vec/HashMap/String 共用）：对第一个参数（须 place：Local/Deref/Field/Index）infer 后循环剥 `Box`/`Ref`（≤8 层）到 Vec/String/HashMap，按层序包 N 层 `Unary{Deref}`（`r:&mut Vec`→`(*r)`；`rr:&mut &mut Vec`→`(**rr)`；`br:&mut Box<Vec>`→`(**br)`）；lowering 未改（`try_place` 对 Unary Deref 已有路径；与显式 `*r` 完全同形）。`&` 写仍由各内建 `place_mutability` 拒（`E-TYPE-MISMATCH`「要修改…第一参必须是可变地点」）。
+- **坑/注意**：① 自动解**只**对 Vec/String/HashMap 目标生效（`&mut i64` 等不触发）；② 经 `&` 写报的是 `E-TYPE-MISMATCH`「第一参必须是可变地点」（不是 `E-ASSIGN-IMMUTABLE`）——测试断言用前者的整句；③ `vec_push(r,..)` 连续多次可用（`&mut` 引用在 Man 里可复制/重借，既有语义）；④ `&mut &mut Vec` 传参 `vec_push(*rr,..)` 仍要写 `*rr`（自动解的是内建第一参，不是显式参数表达式本身；`*rr` 类型 &mut Vec 再被自动解）；⑤ 测试数 1755→**1756**（1760/6/1754/1756）；B2-R30 `checks` 387→388（2 处）。
+- **测试**：`checks.rs` 新 `builtin_chain_receivers_auto_deref`（`--run` 162；3 负例）；`checks vec_*` 29/29、`string_*` 18/18、`hashmap` 5/5、borrow/method/box 63/0。
+- **仍开放**：`vec_free`/消费型经自动解未专门测；`Box<&mut Vec>` 等组合未逐测；HashMap 非 i64 键/Entry/for；`vec_try_with_capacity`；GAP-03/GL-11c 其余项。
+
 ## P-146 GAP-25 move/borrow 检查「平凡函数」快路径（B5-R8/2026-12-23 凌晨）：`is_trivial_ty`；readall borrow+moves 段 ≈0.17s→≈0
 
 - **背景**：readall 40k 全 i64：borrow 段 ≈0.042、moves 段 ≈0.128（B3-R16 已把 moves 拍成 DAG 单遍，仍 0.13）；这两类检查的诊断均需 owned 值或引用/解引用/析构，全 i64 函数不可能触发。
