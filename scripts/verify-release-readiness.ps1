@@ -382,10 +382,13 @@ try {
     $linuxAssetsLocal = (@($artFiles | Where-Object { $_.Name -match '\.deb$|\.rpm$|linux-x86_64-full\.tar\.gz$' }).Count -ge 3)
     $devLatestPortableOld = [bool]($candDoc -and $candDoc -match 'dev-latest 仍非候选状态|dev-latest 的 portable 仍是|portable 仍是[^\r\n]*12-12')
     $rel02Gaps = @()
+    $rel02Gaps += 'D107 候选资产集口径：候选 C 必须是**一致的 CI/dev-latest 发布集**（同 C Windows full/portable/Inno + Linux tar/deb/rpm + SHA256SUMS + release-provenance.json）；本地 Windows 重建仅 pre-audit、不得与 CI Linux 混用'
     if (-not $artSumsConsistent) { $rel02Gaps += '本地 dist/out 与 SHA256SUMS 不一致：' + (($sumsMismatch + $sumsMissing + $unlistedLocal) -join '；') }
     if ($artStale) { $rel02Gaps += 'zip manifest.commit 与预期不符：' + ($zipStale -join '; ') }
-    if (-not $linuxAssetsLocal) { $rel02Gaps += 'Linux 资产（tar/deb/rpm）未本地化/未并入本地全量 Strict（F-03 余项；CI run 502@C，digest 已核；本地未下载）' }
-    if ($devLatestPortableOld) { $rel02Gaps += 'dev-latest portable 仍为旧 12-12 资产；release-provenance 未挂接上传（F-03/F-05 余项；需 CI 改动 Lead/verify）' }
+    $linuxPreauditDoc = Read-Text 'docs\l9.5\verify-f03-linux-preaudit-2026-12-22.md'
+    if ($linuxPreauditDoc) { $rel02Gaps += 'Linux 3 资产已 Lead 代理下载并 pre-audit（快照=release run 51047261667 head=8a7c77e5；**非 0c7224aa**；sums d2e636c6；tar/deb manifest=8a7c77e5；预审目录 Strict OK/provenance OK；rpm 仅魔数/sums/API）；候选 C 未冻结；最终一致集确定后需重新预审' }
+    elseif (-not $linuxAssetsLocal) { $rel02Gaps += 'Linux 资产（tar/deb/rpm）未本地化/未并入本地全量 Strict（F-03 余项）' }
+    if ($devLatestPortableOld) { $rel02Gaps += 'dev-latest 当前不合格：Linux+Windows full/Inno 来自 run 51047261667@8a7c77e5（19:43/19:48 更新）；portable 仍旧 12-12、无 release-provenance.json、SHA256SUMS 混合；a7ae78bf release 在途 → 需 F-05/CI 重发一致集（主线/Lead；F-03/F-05 余项）' }
     if ($rel02Gaps.Count -eq 0) { $rel02Gaps += '无缺口（仍不等于 clean-VM/安装通过；F-04 未验）' }
 
     # ---------------- environment blockers (read-only detection) ----------------
@@ -694,7 +697,7 @@ try {
             '本地 dist/out 产物集与本地 SHA256SUMS 不一致（full/portable hash 不匹配、Inno 未列、zip manifest commit 旧）；不能作为发布/干净 VM 证据',
             '整包可复现（两次 clean build 同哈希）证据仅旧 commit 的 Linux ELF（' + (Short8 ([string](Prop $elf 'commit' ''))) + ' / ' + (Prop $elf 'generated_at' '') + '）；Windows full zip/deb/rpm/Inno 无"两次构建同哈希"证据',
             '升级/降级/回滚：D61 install-upgrade-smoke + Inno inno-upgrade-smoke 已落（F-02 两片；本机夹具 ALL PASS；未在 clean VM/GHA 实跑）；离线安装无 smoke；断电/权限/卸载器损坏未覆盖',
-            'clean VM / Fedora-RHEL：GHA clean-runner VM 部分证据（Inno/deb/tar/rpm--root）+ 本地 QEMU Alpine 探针（IR-16）；干净 glibc VM/离线/交互 UAC/真机仍待实跑/ENV_BLOCKED（见 GL11D-08 / ENV）',
+            'clean VM / Fedora-RHEL：GHA clean-runner VM 部分证据（Inno/deb/tar/rpm--root）+ 本地 QEMU Alpine 探针（IR-16）；干净 glibc VM/离线/交互 UAC/真机仍待实跑/ENV_BLOCKED（见 GL11D-08 / ENV）；候选一致集待 F-05/CI 重发（D107：本地重建仅 pre-audit）',
             '无"无强制自动更新/遥测"的正式审计记录（本次 grep telemetry/auto-update 命中 ' + $telemetryHits + ' 处）',
             '无发布回滚/故障注入演练与发布检查表签核（S-5）'
         ) '修复 SBOM/许可元数据（dist/** 属发布/修复线，不在本线写入范围 → 见 requests）；补 SBOM/许可证一致性检查 + 升级/降级/回滚/离线 smoke；候选 commit 重采可复现证据'
@@ -829,8 +832,8 @@ try {
     Add-Check 'REL-01' 'release' '发布物许可证/SBOM 元数据一致（D92 MITNC-1.0 vs 打包/SBOM）' $(if ($licenseMismatch) { 'DEFECT' } else { 'EVIDENCE_PRESENT' }) @(
         'LICENSE', 'dist/sbom.ps1', 'dist/linux/make-rpm.py', 'dist/stage/LICENSE', 'dist/stage/sbom.spdx.json'
     ) ([ordered]@{ repo_license_spdx = $repoSpdx; sbom_ps1_mit = $sbomSrcMit; rpm_py_mit = $rpmMit; stage_license_old_mit = $stageLicenseOld; stage_sbom_license = $stageSbomLic; mismatch_reasons = $licenseReasons }) @(
-        $(if ($licenseMismatch) { '可复核缺陷：' + ($licenseReasons -join '；') } else { '许可/SBOM 元数据一致（F-01 0ad68c9d；候选 C 重建资产；mismatch_reasons 为空）' }),
-        $(if ($licenseMismatch) { '影响：新构建 full zip 的 LICENSE 与 SBOM/rpm 元数据不一致；与 D92/COMMON-01 不一致' } else { '仍不等于发布/clean-VM 通过（F-04 未验）；候选资产完整性见 REL-02' }),
+        $(if ($licenseMismatch) { '可复核缺陷：' + ($licenseReasons -join '；') } else { '许可/SBOM 元数据一致（F-01 0ad68c9d；候选 C 重建资产；mismatch_reasons 为空）；F-01 保持 FIXED_AWAITING_REVIEW/OPEN（待 F-03 余项 + independent + F-04，不提前关）' }),
+        $(if ($licenseMismatch) { '影响：新构建 full zip 的 LICENSE 与 SBOM/rpm 元数据不一致；与 D92/COMMON-01 不一致' } else { '仍不等于发布/clean-VM 通过（F-04 未验）；候选集口径见 D107/REL-02' }),
         'dist/** 属发布/修复线；本线不改，只审计'
     ) '保持许可/SBOM 一致性断言（install-verify-artifacts -Strict）；候选 C 重建后 F-01 关闭仍由 Lead/independent 复评'
 
@@ -852,7 +855,9 @@ try {
             expected_commit         = $artExpectedCommit
             linux_assets_local      = $linuxAssetsLocal
             dev_latest_portable_old = $devLatestPortableOld
-            note                    = 'F-03 候选 C=0c7224aa：本地 dist/out 重建 Windows 候选集（full/portable/Inno+SHA256SUMS）Strict OK；Linux 资产未本地化（dev-latest run 502@C；未下载）；dev-latest portable 仍旧 12-12 + provenance 未上传（F-03/F-05 余项）'
+            d107_candidate_rule     = 'D107：候选 C 必须是一致 CI/dev-latest 发布集（同 C Windows full/portable/Inno + Linux tar/deb/rpm + SHA256SUMS + release-provenance.json）；本地重建仅 pre-audit、不得与 CI Linux 混用；dev-latest 当前不合格（portable 旧 12-12 + provenance 缺），需 F-05/CI 重发（主线/Lead）'
+            local_windows_preaudit  = 'pre-audit only（本地 F-03 重建 4 资产 Strict OK；非候选一致集；不得与 CI Linux 混用）'
+            note                    = 'D107：候选 C 未冻结（0c7224aa 已被 dev-latest 覆盖；当前 dev-latest 快照=8a7c77e5；a7ae78bf release 在途）。本地 Windows 重建（pre-audit）Strict OK；Linux 3 资产 Lead 代理下载快照=8a7c77e5（非 C），预审目录 Strict OK/provenance OK（tar/deb manifest=8a7c77e5；rpm 仅 sums/魔数）；dev-latest 非一致集（portable 旧 12-12 + provenance 缺 + SHA256SUMS 混合）→ 不合格；F-01 保持 FIXED_AWAITING_REVIEW/OPEN；F-03 未全关；F-04 待'
         }) @(
             $rel02Gaps
         ) 'F-03 余项：Linux 3 资产本地化+全量 Strict；dev-latest portable/传播+provenance 挂接（CI，Lead/verify）；F-04 clean VM/安装/升级/回滚/离线另按 playbook；未跑不写通过'

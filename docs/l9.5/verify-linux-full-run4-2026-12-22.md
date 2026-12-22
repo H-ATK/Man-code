@@ -52,3 +52,12 @@
 - **`8a7c77e5` 已修**：`crates/lanc/src/main.rs` 2 个 d53 测试改平台无关（`llvm-private`/`man-home`/`pkg.join("bin")`/`man.join("bin")`）；本机 `cargo test -p lanc --bin lanc find_tool_tests` → 5 passed；CI 注解升级（summary：exit+failed_tests 数+失败二进制；FAILNAMES 全部失败名；`panicked at`+断言消息 7 对；≤9 条）→ 下一跑可定位 `checks`/`const_eval_float_cast` 失败名与消息。`crates` 语义/Windows 测试数 1749 未变。
 - **仍未绿**：`linux-full` 观察期；`manc/audit`、`lanc/const_eval_float_cast`、`lanc/checks` 仍失败/待定位（未修或未验证）；**第 7 跑待回填**；**skip/覆盖审计仍未做**（无新 run 日志/artifact；无 gh/token）；IR-15 仍 OPEN（直到 Linux full 绿 + skip 审计 + 观察期退出）；不计 GAP-25/L-01/1.0。
 - **WSL 复现**：Lead 决定暂不重装/换镜像折腾 WSL Rust（两路并发 + static 慢；无 toolchain；partials ~54MB）；`--no-run` 等工具链就绪后由 Lead 通知；当前最快日志来源 = 主线新 CI run（已定位首因）。
+
+## 6. 19:4x 更新：剩余 3 项失败已修（`a7ae78bf`）；第 7 跑待回填（未绿）
+
+> 来源：主线提交 `a7ae78bf`（`fix(gap-25)`）+ `e6456fa6`/`7b038ba0`（F-02 余项）；本机无 gh/token，未核 job 日志。
+
+- **`a7ae78bf` 修复**：(1) `crates/lanc/src/main.rs` 宿主 ELF 链接补 `-lm`（`frem→fmod`；clang 默认不链 libm；对应 `const_eval_float_cast`）；(2) `manc audit` 不可写输出路径按平台（Windows `Z:\` vs Unix `/no-such-drive-manc/out`）；(3) `checks` target 删 host 用例按平台取 host triple；CI `FAILNAMES` 精确匹配 `test ... FAILED`。
+- **状态**：第 6 跑失败项（`find_tool_tests` 2 + `manc/audit` + `const_eval_float_cast` + `checks`）均已有修复提交；**第 7 跑待回填/待验证**；`linux-full` 仍观察期**未绿**；**skip/覆盖审计仍未做**（需第 7 跑日志/artifact；无 gh/token）；**IR-15 仍 OPEN**（直到绿 + skip 审计 + 观察期退出）；不计 GAP-25/L-01/1.0。
+- **F-02 余项进展（供参考）**：`e6456fa6`（install-manifest 损坏 fail-closed + 部分旧安装卸载）、`7b038ba0`（D61 升级事务化：备份→失败回滚）已提交；余项（硬断电/强杀无 journal、磁盘不足回滚路径、Inno 卸载器损坏/离线/Linux/clean VM）仍待。
+- **候选资产口径（D107）**：候选 C 必须一致 CI/dev-latest 发布集（同 C full/portable/Inno + Linux + sums + provenance）；本地重建仅 pre-audit；dev-latest 当前不合格（portable 旧 + provenance 缺）→ F-05/CI 重发（主线/Lead）；**F-01 保持 FIXED_AWAITING_REVIEW/OPEN；F-03 未全关；F-04 用一致集待做**。

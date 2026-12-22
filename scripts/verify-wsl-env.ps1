@@ -1,4 +1,4 @@
-﻿# verify-wsl-env.ps1 - WSL Ubuntu 只读环境复扫（task-14 P5/P6；不跑 cargo/构建/安装/下载；不改仓库）
+# verify-wsl-env.ps1 - WSL Ubuntu 只读环境复扫（task-14 P5/P6；不跑 cargo/构建/安装/下载；不改仓库）
 #
 # 运行：wsl -d Ubuntu -u root -e sh /mnt/c/.../scripts/verify-wsl-env.sh（只读：os-release/uname/工具存在与版本/仓库挂载/git HEAD）
 #      + Windows 侧 wsl --version / -l -v / --status；解析 KEY=VALUE → JSON（docs/l9.5/verify-wsl-env-2026-12-22.json）。
@@ -30,7 +30,7 @@ try {
     $probeScript = Join-Path $root 'scripts\verify-wsl-env.sh'
     $probe = [ordered]@{ out = ''; state = 'not-run' }
     # 经 stdin 传脚本（避免 wsl.exe argv 对中文路径编码失真）；脚本在 WSL 内用 glob 定位仓库
-    $job = Start-Job -ScriptBlock { param($d, $u, $p) Get-Content -LiteralPath $p -Raw -Encoding UTF8 | & wsl.exe -d $d -u $u -e sh 2>&1 } -ArgumentList $Distro, $User, $probeScript
+    $job = Start-Job -ScriptBlock { param($d, $u, $p) $s = Get-Content -LiteralPath $p -Raw -Encoding UTF8; ($s.Replace([char]13, '')) | & wsl.exe -d $d -u $u -e sh 2>&1 } -ArgumentList $Distro, $User, $probeScript
     $done = Wait-Job $job -Timeout $TimeoutSec
     if ($done) { $probe.out = (($(Receive-Job $job) | Out-String) -replace "`0", ''); $probe.state = 'Completed' } else { Stop-Job $job -ErrorAction SilentlyContinue; $probe.state = 'Timeout' }
     Remove-Job $job -Force -ErrorAction SilentlyContinue

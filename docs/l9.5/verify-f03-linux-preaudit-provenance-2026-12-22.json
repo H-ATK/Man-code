@@ -1,0 +1,98 @@
+{
+    "schema":  "man-release-provenance/v1",
+    "product":  "man-lang",
+    "generated_at":  "2026-12-22T11:58:03Z",
+    "tool":  "dist/provenance.ps1",
+    "kind":  "rolling-dev-latest-candidate",
+    "is_release":  false,
+    "is_signed":  false,
+    "note":  "Provenance is NOT a signature and NOT a release. 1.0 is unsigned (D48); Gate-L not passed; no released version.",
+    "commit":  {
+                   "full":  "8a7c77e5",
+                   "short":  "8a7c77e5",
+                   "source":  "arg/git HEAD"
+               },
+    "ci":  {
+               "run_id":  "",
+               "run_url":  "",
+               "ref":  "",
+               "workflow":  "",
+               "server":  "",
+               "repository":  ""
+           },
+    "llvm":  {
+                 "version":  "",
+                 "note":  "no manifest.json in artifacts dir; LLVM version unknown here"
+             },
+    "artifacts_dir":  "C:\\Users\\20823\\Desktop\\Man大文件\\f03-linux-preaudit-verify",
+    "assets":  [
+                   {
+                       "name":  "man-lang_0.1.0_amd64.deb",
+                       "bytes":  172845304,
+                       "sha256":  "45fa32cfed2942abe232f053d3e89a22df7675ac425a82198e863150715c8592"
+                   },
+                   {
+                       "name":  "man-lang-0.1.0-1.x86_64.rpm",
+                       "bytes":  129303741,
+                       "sha256":  "bc9c91964509b3014dd717a266e205e3f75bca089bb20eed93967a8347b3efd9"
+                   },
+                   {
+                       "name":  "man-lang-0.1.0-linux-x86_64-full.tar.gz",
+                       "bytes":  174033158,
+                       "sha256":  "44352886b17938044ff05a3e0010a73fe8eea91197ea15c8b616fb5bef8375f4"
+                   },
+                   {
+                       "name":  "SHA256SUMS-linux",
+                       "bytes":  291,
+                       "sha256":  "d2e636c68e9e5db8fa75c563a08df3d9d32157029abd3f708cec99eb234b0ce5"
+                   }
+               ],
+    "sha256sums":  [
+                       {
+                           "file":  "SHA256SUMS-linux",
+                           "sha256":  "d2e636c68e9e5db8fa75c563a08df3d9d32157029abd3f708cec99eb234b0ce5",
+                           "bytes":  291,
+                           "entries":  [
+                                           {
+                                               "name":  "man-lang-0.1.0-1.x86_64.rpm",
+                                               "expected_sha256":  "bc9c91964509b3014dd717a266e205e3f75bca089bb20eed93967a8347b3efd9",
+                                               "actual_sha256":  "bc9c91964509b3014dd717a266e205e3f75bca089bb20eed93967a8347b3efd9",
+                                               "present":  true,
+                                               "match":  true
+                                           },
+                                           {
+                                               "name":  "man-lang-0.1.0-linux-x86_64-full.tar.gz",
+                                               "expected_sha256":  "44352886b17938044ff05a3e0010a73fe8eea91197ea15c8b616fb5bef8375f4",
+                                               "actual_sha256":  "44352886b17938044ff05a3e0010a73fe8eea91197ea15c8b616fb5bef8375f4",
+                                               "present":  true,
+                                               "match":  true
+                                           },
+                                           {
+                                               "name":  "man-lang_0.1.0_amd64.deb",
+                                               "expected_sha256":  "45fa32cfed2942abe232f053d3e89a22df7675ac425a82198e863150715c8592",
+                                               "actual_sha256":  "45fa32cfed2942abe232f053d3e89a22df7675ac425a82198e863150715c8592",
+                                               "present":  true,
+                                               "match":  true
+                                           }
+                                       ],
+                           "mismatches":  [
+
+                                          ],
+                           "missing":  [
+
+                                       ],
+                           "ok":  true
+                       }
+                   ],
+    "sums_ok":  true,
+    "unlisted_in_sums":  [
+
+                         ],
+    "audit":  null,
+    "manifest":  null,
+    "limits":  [
+                   "local self-consistency only; does not prove build-from-commit (needs CI run id + logs/attestation)",
+                   "not a signature (D48); not a release; no claim of 1.0 completion",
+                   "candidate assets must still be rebuilt on the candidate commit (F-03) and audited (F-06) before clean-VM evidence"
+               ]
+}

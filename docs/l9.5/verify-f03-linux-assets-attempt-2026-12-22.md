@@ -24,6 +24,14 @@
   - → **两个 Windows 构建集合不同**；本地候选集（4 资产）Strict OK；dev-latest 非一致集（portable 旧 + provenance 缺）。**候选集口径（本地重建 vs CI-run-502；F-04 用哪套/是否重发 dev-latest）需 Lead/independent 明确**（本线不代定）。
 - Linux 资产（dev-latest/CI run 502@C）与本地 Windows 集均为 C 输入；Linux 摘要已交叉核对但**未下载/未本地校验**。
 
+## 2.1 D107 + Lead 代理后台下载（后续）
+
+- **D107（Lead 决策）**：候选 C 必须是**一致的 CI/dev-latest 发布集**（同 C Windows full/portable/Inno + Linux tar/deb/rpm + SHA256SUMS + release-provenance.json）；**本地 Windows 重建仅 pre-audit，不得与 CI Linux 混用**；dev-latest 当前不合格（portable 旧 12-12 + provenance 缺）→ 需 F-05/CI 重发（主线/Lead）；**F-01 保持 FIXED_AWAITING_REVIEW/OPEN；F-03 未全关；F-04 用一致集待做**。
+- **Lead 代理后台下载（19:45–19:50 完成）**：Lead 用系统代理 `127.0.0.1:60721` 下载到 `C:\Users\20823\Desktop\Man大文件\f03-linux-0c7224aa`（rpm 129,303,741B/rpm `bc9c9196…`；tar 174,033,158B `44352886…`；deb 172,845,304B `45fa32cf…`；`SHA256SUMS-linux.new` 291B sha256 `d2e636c6…`）。
+- **19:43/19:48 dev-latest 已被 `8a7c77e5` 更新覆盖**：release run `51047261667` head=`8a7c77e5`（success，11:35:22Z–11:48:15Z）上传新 Linux 3 资产（11:43Z）+ Windows full/Inno（11:48Z）；**本文件 §1 的 19:39 旧预期（`e00d2d6a…`/`1e25dd6d…`/`c3d0e2b1…`、旧 sums `40c0a7c2…`）已过时**，仅作历史；当前对比以 `verify-f03-linux-preaudit-2026-12-22.md` 为准（下载文件 = 当前 sums/API；tar/deb manifest commit=`8a7c77e5`；**非 `0c7224aa`**；候选 C 未冻结；`a7ae78bf` release 在途）。
+- **pre-audit 已完成（只读；快照=`8a7c77e5`）**：干净预审目录 `Man大文件\f03-linux-preaudit-verify`（3 资产硬链接 + 当前 `SHA256SUMS-linux`）→ `install-verify-artifacts -ExpectCommit 8a7c77e5 -Strict` **exit 0 / OK（findings 0）**；provenance **exit 0（assets=4、sums_ok、unlisted=0、commit=8a7c77e5）**；tar/deb manifest commit=8a7c77e5；rpm 仅魔数/sums/API（无 rpm 工具）；**pre-audit only ≠ 候选集验收/clean-VM**；D107 不变（dev-latest 仍非一致集：portable 旧 + 无 provenance）；**F-01 保持 FIXED_AWAITING_REVIEW/OPEN；F-03 未全关；F-04 待**。详见 `verify-f03-linux-preaudit-2026-12-22.md`。
+- 本线此前直连尝试：**BLOCKED/超时**（§1：API 可达、sums 核对 OK、~2.08MB/min → 476MB 约 3.6–3.8h）；小文件证据已入库；未下载大资产。
+
 ## 3. 状态（写清）
 
 - **F-03**：本地 Windows 4 资产 + stage Strict OK、provenance sums_ok（`verify-f03-candidate-audit`）；**Linux 3 资产本地化/全量 Strict 仍缺**（本次下载 blocked）→ **F-03 余项保持、未全关**。

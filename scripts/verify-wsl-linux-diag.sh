@@ -49,20 +49,20 @@ LOG="$LOG_DIR/linux-full-$RUN_ID-$MODE.txt"
 CODE=0
 case "$MODE" in
   --no-run)
-    echo "RUN: cargo test --workspace --no-run (log=$LOG)"
-    cargo test --workspace --no-run >"$LOG" 2>&1
+    echo "RUN: cargo test --workspace --no-run --locked (log=$LOG)"
+    cargo test --workspace --no-run --locked >"$LOG" 2>&1
     CODE=$?
     echo "EXIT=$CODE"
     ;;
   --full)
-    echo "RUN: cargo test --workspace --no-fail-fast (log=$LOG)"
-    cargo test --workspace --no-fail-fast >"$LOG" 2>&1
+    echo "RUN: cargo test --workspace --no-fail-fast --locked (log=$LOG)"
+    cargo test --workspace --no-fail-fast --locked >"$LOG" 2>&1
     CODE=$?
     echo "EXIT=$CODE"
     ;;
   --crate)
-    echo "RUN: cargo test -p $ARG (log=$LOG)"
-    cargo test -p "$ARG" >"$LOG" 2>&1
+    echo "RUN: cargo test -p $ARG --locked (log=$LOG)"
+    cargo test -p "$ARG" --locked >"$LOG" 2>&1
     CODE=$?
     echo "EXIT=$CODE"
     ;;

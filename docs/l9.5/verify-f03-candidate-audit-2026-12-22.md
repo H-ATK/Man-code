@@ -4,7 +4,13 @@
 > 修复 AI 提交：**`cbd5d1b1`**（F-03 候选资产集重建，C=`0c7224aa`；证据 `docs/l6/repair-469-*`、`docs/l7/release-candidate-assets-2026-12-22.md`）。本线审计在提交后、资产稳定时执行（HEAD `cbd5d1b1`；`dist/out` 19:30–19:32 重建完成；`dist/stage` 19:29:44）。
 > 本线审计产物：`verify-f03-artifacts-2026-12-22.json`、`verify-f03-stage-2026-12-22.json`、`verify-f03-provenance-2026-12-22.json`；readiness `verify-release-readiness-2026-12-22-p7.json`；EV `verify-evidence-regen-plan-2026-12-22-p7.json`。
 
-## 1. 审计结果（本线只读复跑）
+## 0. D107 口径（Lead 2026-12-22；覆盖本文件"候选"措辞）
+
+- **候选 C 必须是一致的 CI/dev-latest 发布集**：同 C 的 Windows full/portable/Inno + Linux tar/deb/rpm + SHA256SUMS + release-provenance.json；**本地 Windows 重建仅 pre-audit，不得与 CI Linux 混用**（本文件 §1 的本地重建 + stage Strict OK = **pre-audit**，不是候选集验收）。
+- **dev-latest 当前不合格**：portable 仍 12-12 旧 + `release-provenance.json` 缺 → 需 **F-05/CI 挂接 portable+provenance 重发**（主线/Lead；不在本线范围）；`release-candidate-assets-2026-12-22.md` 的本地重建集合仅作 pre-audit 输入。
+- 因此：**F-03 未全关**（Linux 资产本地化/全量 Strict、dev-latest 一致集重发、F-04）；**F-01 保持 `FIXED_AWAITING_REVIEW`/OPEN**（不提前关）；**F-04 用一致集待做**；Linux 3 资产 Lead 已用代理后台下载（`Man大文件\f03-linux-0c7224aa`，~1h）→ 完成后仅做 **pre-audit**；最终以重发一致集为准。
+
+## 1. 审计结果（本线只读复跑；**D107：本地 Windows 重建 = pre-audit**）
 
 | 检查 | 命令（只读） | 结果 |
 |---|---|---|
@@ -35,6 +41,12 @@
 
 - 详见 `verify-f03-linux-assets-attempt-2026-12-22.md` + `.json`：GitHub API 匿名可达（HTTP 200；dev-latest release 479127198）；`SHA256SUMS-linux`（291B）已下载并与 **API digest 逐行一致**（rpm `e00d2d6a…`、tar `1e25dd6d…`、deb `c3d0e2b1…`）；大资产吞吐 ~34.6KB/s（2MB/60.6s ≈ 2.08MB/min）→ 总 476MB 约 3.6–3.8h → **按 Lead：超时写 blocked、不阻塞；未下载**；本地 6 资产全量 Strict/provenance 仍未做 → **F-03 余项保持；F-01 保持 FIXED_AWAITING_REVIEW/OPEN**。
 - **发现（供 Lead/独立评审核对）**：dev-latest `SHA256SUMS` 列 full `d72e2895…`/Inno `be3812f4…`（CI run 502@C）+ **portable `baee3aba…`（旧 12-12）**；本地 F-03 重建 full `c0c73c49…`/Inno `788f5538…`/portable `a377b477…` —— **同 C 的两个 Windows 构建集合不同**；dev-latest 仍非候选一致集（portable 旧 + provenance 未上传）。候选集口径（本地重建 vs CI-run-502；F-04 用哪套/是否重发 dev-latest）需 Lead/independent 明确。
+
+## 3.2 19:43/19:48 dev-latest 更新 + Linux 预审快照（`8a7c77e5`；D107）
+
+- **dev-latest 在 19:43/19:48 被 release run `51047261667`（head `8a7c77e5`，success，11:35:22Z–11:48:15Z）更新**：Linux 3 资产（11:43Z）与 Windows full/Inno（11:48Z）来自该 run；`portable` 仍 12-12 旧（`baee3aba…`）；无 `release-provenance.json`；`SHA256SUMS` 混合；`a7ae78bf` release run `51049235290` 在途 → dev-latest 仍可能变动。
+- **Lead 代理下载并本线 pre-audit（快照=`8a7c77e5`；非 `0c7224aa`）**：`verify-f03-linux-preaudit-2026-12-22.md`：下载 3 资产 SHA256 = 当前 API digest = `SHA256SUMS-linux`（sha256 `d2e636c6…`）；tar/deb manifest commit=`8a7c77e5`、llvm 23.1.7；预审目录 `-ExpectCommit 8a7c77e5 -Strict` → **exit 0/OK（findings 0）**；provenance → **exit 0（assets=4、sums_ok、unlisted=0）**；rpm 仅魔数/sums/API；**pre-audit only**（非一致集/非 clean-VM/安装证据）。
+- **口径**：D107 不变（候选须一致 CI/dev-latest 集；dev-latest 当前不合格；**候选 C 未冻结**：`0c7224aa` 已被覆盖、`8a7c77e5` 为当前快照、`a7ae78bf` 在途）；**F-01 保持 FIXED_AWAITING_REVIEW/OPEN**；F-03 未全关；F-04 待（一致集重发后需重新预审/进入 clean VM）。旧 19:39 预计 digest（`e00d/1e25/c3d0`）与旧 sums 作废（见 attempt 文档）。
 
 ## 4. 边界
 

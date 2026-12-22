@@ -60,6 +60,24 @@
 - **F-04/F-05/IR-15**：F-04 clean VM 仍未执行；F-05 release.yml 挂接未做；IR-15 等第 7 跑日志/TAIL/artifact；skip/覆盖审计未做；WSL Rust 暂不重装。
 - **解除阻塞选项**：更快网络/镜像；CI artifact+token；后台 3.6–3.8h 断点续传；WSL 重建（需 toolchain）；或 Lead 明确以本地 Windows 集 + CI-run-502 Linux 资产为候选口径（未擅自执行）。
 
+## 8. 19:45–19:5x 更新（D107 候选口径对齐；a7ae78bf 修剩余 3 项；F-02 470/471；Lead 代理下载中；readiness p8；第 7 跑待）
+
+- **D107（Lead 决策；最高优先）**：候选 C 必须是**一致的 CI/dev-latest 发布集**（同 C Windows full/portable/Inno + Linux tar/deb/rpm + SHA256SUMS + release-provenance.json）；**本地 Windows 重建仅 pre-audit、不得与 CI Linux 混用**；dev-latest 当前不合格（portable 旧 12-12 + provenance 缺）→ 需 **F-05/CI 重发 portable+provenance**（主线/Lead，不在本线范围）；**F-01 保持 FIXED_AWAITING_REVIEW/OPEN**；**F-03 未全关**；**F-04 用一致集待做**。readiness p8 已按 D107 改 REL-02/REL-01/GL10-S4 口径（见下）。
+- **Linux 3 资产（Lead 代理后台下载）**：Lead 用系统代理 `127.0.0.1:60721` 启动 3 路 `curl` 到 `C:\Users\20823\Desktop\Man大文件\f03-linux-0c7224aa`（~1h；仅预审；本线不干预）。**完成后本线做 pre-audit**：SHA256 vs SHA256SUMS-linux/API digest（rpm `e00d2d6a…`/tar `1e25dd6d…`/deb `c3d0e2b1…`）、魔数（rpm/ar-deb/gzip）、tar manifest commit（若可读）、干净预审目录 `install-verify-artifacts -Strict -ExpectCommit 0c7224aa` + provenance；**最终以重发一致集为准**；本线直连尝试已 BLOCKED（`verify-f03-linux-assets-attempt-2026-12-22.*`）。
+- **Linux full 第 7 跑**：`a7ae78bf` 修剩余 3 项（main.rs 宿主 ELF 链接 `-lm`/`frem→fmod`；manc audit 不可写输出路径按平台；checks target 删 host 用例按平台取 host triple；CI FAILNAMES 精确匹配）；第 6 跑 5 项失败均已有修复；**第 7 跑待回填/未绿**；skip/覆盖审计**未做**（无第 7 跑日志/artifact；无 gh/token）；**IR-15 仍 OPEN**。
+- **F-02 余项（参考）**：`e6456fa6`（install-manifest 损坏 fail-closed + 部分旧安装卸载）、`7b038ba0`（D61 升级事务化：备份→失败回滚）已提交；余项（硬断电/强杀无 journal、磁盘不足回滚路径、Inno 卸载器损坏/离线/Linux/clean VM）仍待。
+- **readiness p8（HEAD `a7ae78bf`）**：**EVIDENCE_PRESENT 1 / PARTIAL 21 / MISSING 2 / ENV_BLOCKED 4 / BLOCKED 1 / DEFECT 2**（同 p7 计数；REL-02=PARTIAL，gaps 增加 D107 口径 + Linux 预审/最终以重发一致集为准 + dev-latest 不合格；REL-01= EVIDENCE_PRESENT 但 F-01 保持 FIXED_AWAITING_REVIEW/OPEN；GL10-S4=PARTIAL，gaps 加 D107；DEFECT=GL11D-06/REL-06）。
+- **需 Lead/用户**：代理下载完成通知（或我按目录进度执行预审）；F-05/CI 重发一致集（portable+provenance；含 Linux 资产）；第 7 跑日志/TAIL/artifact；F-04 环境（Windows ISO/许可、glibc cloud image）；WSL Rust 暂不重装；readiness/EV 重生成（M-01）。
+
+## 9. 19:5x 更新：F-03 Linux 预审完成（快照=`8a7c77e5`，非 `0c7224aa`）；dev-latest 19:43/19:48 更新；候选未冻结
+
+- **Lead 代理下载完成**（19:45–19:50；`Man大文件\f03-linux-0c7224aa`）：rpm 129,303,741B `bc9c9196…`；tar 174,033,158B `44352886…`；deb 172,845,304B `45fa32cf…`；`SHA256SUMS-linux.new` 291B sha256 `d2e636c6…`。
+- **关键发现**：下载的 Linux 3 资产 **不是 C=`0c7224aa`**，而是 **`8a7c77e5`**（tar/deb 内 manifest commit=`8a7c77e5…`；llvm 23.1.7；host linux-x86_64）；对应 release run `51047261667` head=`8a7c77e5`（success；11:35:22Z–11:48:15Z；Linux 11:43Z、Windows full/Inno 11:48Z 上传）。**旧预期 `e00d/1e25/c3d0` 与旧 sums（`40c0a7c2…`）作废**（19:43/19:48 dev-latest 被覆盖）；当前 sums `d2e636c6…`、`SHA256SUMS` `416ca50c…` 与下载文件/API 逐行一致。
+- **本线只读预审（快照=`8a7c77e5`）**：`verify-f03-linux-preaudit-2026-12-22.md` + `.json` + `-provenance...json`；干净预审目录 `Man大文件\f03-linux-preaudit-verify`（3 资产硬链接+当前 sums-linux）→ `install-verify-artifacts -ExpectCommit 8a7c77e5 -Strict` **exit 0 / OK（findings 0）**；provenance **exit 0（assets=4、sums_ok、unlisted=0、commit=8a7c77e5）**；tar/deb manifest commit=`8a7c77e5`；rpm 仅魔数/sums/API（无 rpm 工具）；**pre-audit only**（非候选一致集/非 clean-VM/安装证据）。
+- **dev-latest 仍非一致集（D107 不合格）**：Linux+full+Inno=8a7c77e5 run；**portable 旧 12-12 `baee3aba…`**；**无 `release-provenance.json`**；`SHA256SUMS` 混合；**`a7ae78bf` release run `51049235290` in_progress**（11:56Z 更新）→ dev-latest 可能再变；**候选 C 未冻结**（`0c7224aa` 已覆盖；`8a7c77e5` 当前快照；`a7ae78bf` 在途）；最终一致集确定后需**重新预审**；F-05/CI 重发 portable+provenance（主线/Lead）。
+- **状态**：F-01 保持 `FIXED_AWAITING_REVIEW`/OPEN；F-03 未全关；F-04 待（一致集重发后 clean VM）；C 未冻结；D107 不变；无 cloud image/Windows ISO 下载；未改 CI/核心；不写通过。
+- **证据新增**：`verify-f03-linux-preaudit-*`；当前 sums（`verify-f03-devlatest-2026-12-22-1948-SHA256SUMS*-*.txt`）；API/runs 快照（`verify-f03-devlatest-release-api-snapshot-2026-12-22.json`、`-release-runs-snapshot-...json`、`-ci-runs-snapshot-...json`）；readiness p9。
+
 ## 4. 未完成 / 停点 / 边界
 
 - **未完成**：本地 WSL（未装）；本地 glibc VM/Fedora（镜像未下载）；Windows 本地 VM（ISO/许可）；Linux full 完整日志/skip 审计（无 gh/token，WSL 未就绪）；F-03 重建后 clean VM/升级/回滚/离线；F-04 回填；F-05 release.yml 挂接；F-02 余项；独立评审结论（不归本线）。

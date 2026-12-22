@@ -97,6 +97,25 @@ powershell -NoProfile -ExecutionPolicy Bypass -File scripts\install-verify-artif
 - **dev-latest 非候选一致集（事实）**：dev-latest `SHA256SUMS`：full `d72e2895…`（153,457,626B）、Inno `be3812f4…`（89,791,039B）、**portable `baee3aba…`（834,480B；旧 12-12）**；无 `release-provenance.json`。本地 F-03 重建：full `c0c73c49…`（149,973,531B）、portable `a377b477…`（1,772,132B）、Inno `788f5538…`（89,712,234B）→ **同 C 两个 Windows 构建集不同**；候选集口径（本地重建 vs CI-run-502；F-04 用哪套/是否重发 dev-latest）需 Lead/independent 明确；dev-latest 上传/portable/provenance = F-05/CI（主线/Lead）。
 - **未验不变**：Linux 资产本地 Strict/provenance；F-04 clean VM/安装/升级/回滚/离线；Fedora/RHEL；Windows 本地 VM；WSL Rust 未成；第 7 跑日志/skip 审计未做；IR-15 仍 OPEN；Gate-L `NOT_PASSED`；P0 `PARTIAL`；无发布；IR 结论归 independent/Lead。
 
+## 5.6 19:45–19:5x 快照事实：D107 候选口径 + a7ae78bf 修剩余 3 项 + Lead 代理下载 + readiness p8（只读；非评审结论）
+
+- **D107（Lead 决策）**：候选 C 必须是**一致的 CI/dev-latest 发布集**（同 C Windows full/portable/Inno + Linux tar/deb/rpm + SHA256SUMS + release-provenance.json）；**本地 Windows 重建仅 pre-audit、不得与 CI Linux 混用**；dev-latest 当前不合格（portable 旧 12-12 + `release-provenance.json` 缺）→ 需 **F-05/CI 重发 portable+provenance**（主线/Lead）；**F-01 保持 FIXED_AWAITING_REVIEW/OPEN**；**F-03 未全关**；**F-04 用一致集待做**。
+- **Linux 3 资产**：Lead 用系统代理 `127.0.0.1:60721` 后台下载到 `C:\Users\20823\Desktop\Man大文件\f03-linux-0c7224aa`（~1h；仅预审；本线不干预）；完成后本线做 pre-audit（SHA256 vs SHA256SUMS-linux/API、魔数、tar manifest commit 若可读、干净预审目录 `-Strict`+provenance）；最终以重发一致集为准；本线直连已 BLOCKED（`verify-f03-linux-assets-attempt-*`）。
+- **Linux full 第 7 跑**：`a7ae78bf` 修剩余 3 项（main.rs 宿主 ELF 链接 `-lm`/`frem→fmod`；manc audit 不可写输出路径按平台；checks target 删 host 用例按平台取 host triple；CI FAILNAMES 精确匹配）；第 6 跑 5 项失败均已有修复；**第 7 跑待回填/未绿**；skip/覆盖审计**未做**；IR-15 仍 OPEN。
+- **F-02 余项进展**：`e6456fa6`（manifest 损坏 fail-closed + 部分旧安装卸载）、`7b038ba0`（D61 升级事务化：备份→失败回滚）已提交；硬断电/强杀无 journal、磁盘不足回滚路径、Inno 卸载器损坏/离线/Linux/clean VM 仍待。
+- **readiness p8（HEAD `a7ae78bf`；`verify-release-readiness-2026-12-22-p8.json`）**：**EVIDENCE_PRESENT 1 / PARTIAL 21 / MISSING 2 / ENV_BLOCKED 4 / BLOCKED 1 / DEFECT 2**（同 p7；REL-02=PARTIAL 含 D107 口径 + Linux 预审 + dev-latest 不合格；REL-01=EVIDENCE_PRESENT 但 F-01 保持 FIXED_AWAITING_REVIEW/OPEN；GL10-S4=PARTIAL 含 D107；DEFECT=GL11D-06/REL-06）；EV p7 仍 stale 11/ok 1（EV-ARTIFACTS）/missing 2/drift 8；WSL Rust 暂不重装（未跑 `--no-run`）；无发布；未写通过。
+- **未验不变**：Linux 资产本地 Strict（仅预审待完成）、dev-latest 一致集、F-04 clean VM/安装/升级/回滚/离线、Fedora/RHEL、Windows 本地 VM、交互 UAC、物理 UEFI/真机/板卡/NPU/物理 air-gap、Linux full 通过/第 7 跑；Gate-L `NOT_PASSED`；P0 `PARTIAL`；IR 结论归 independent/Lead。
+
+## 5.7 19:5x 快照事实：F-03 Linux 3 资产预审（快照=`8a7c77e5`，非 `0c7224aa`）+ dev-latest 19:43/19:48 更新 + 候选未冻结（只读；非评审结论）
+
+- **下载**（Lead 代理 `127.0.0.1:60721`；19:45–19:50；`Man大文件\f03-linux-0c7224aa`）：rpm 129,303,741B `bc9c9196…`；tar 174,033,158B `44352886…`；deb 172,845,304B `45fa32cf…`；`SHA256SUMS-linux.new` 291B sha256 `d2e636c6…`。
+- **关键：下载快照为 `8a7c77e5`，不是 C=`0c7224aa`**：dev-latest 在 **19:43/19:48** 被 release run `51047261667`（head `8a7c77e5`；success；11:35:22Z–11:48:15Z）更新；tar/deb 内 manifest commit=`8a7c77e5…`、llvm 23.1.7；旧预期 `e00d2d6a…`/`1e25dd6d…`/`c3d0e2b1…` 与旧 sums `40c0a7c2…` 作废。
+- **本线只读预审**（`verify-f03-linux-preaudit-2026-12-22.{md,json}` + `-provenance...json`；干净预审目录 `Man大文件\f03-linux-preaudit-verify`：3 资产硬链接+当前 `SHA256SUMS-linux`）：`install-verify-artifacts -ExpectCommit 8a7c77e5 -Strict` → **exit 0 / OK（findings 0）**；provenance → **exit 0（assets=4、sums_ok=True、unlisted=0、commit=8a7c77e5）**；tar/deb manifest commit=`8a7c77e5`；rpm 仅魔数/sums/API（无 rpm 工具）；Linux 内部 SBOM/许可未本地审计；**pre-audit only**（非候选一致集/非 clean-VM/安装/升级/回滚/离线证据）。
+- **dev-latest 当前不合格（D107 不变）**：Linux+Windows full/Inno=8a7c77e5 run（19:43/19:48 更新）；**portable 旧 12-12 `baee3aba…`（834,480B）**；**无 `release-provenance.json`**；`SHA256SUMS`（sha256 `416ca50c…`）混合；`a7ae78bf` release run `51049235290` in_progress（11:56Z 更新）→ dev-latest 可能再变；**候选 C 未冻结**（`0c7224aa` 已覆盖；`8a7c77e5` 当前快照；`a7ae78bf` 在途）；最终一致集确定后需**重新预审**；F-05/CI 一致重发（主线/Lead）。
+- **状态**：**F-01 保持 `FIXED_AWAITING_REVIEW`/OPEN**；**F-03 未全关**；**F-04 待**（一致集后 clean VM）；D107 不变；无 cloud image/Windows ISO 下载；未改 CI/核心；不写通过；候选 C 未冻结。
+- **证据新增**：`verify-f03-devlatest-2026-12-22-1948-SHA256SUMS{,-linux}.txt`；`verify-f03-devlatest-release-api-snapshot-2026-12-22.json`、`-release-runs-snapshot-...json`、`-ci-runs-snapshot-...json`；`verify-release-readiness-2026-12-22-p9.json`；`verify-f03-candidate-audit` §3.2；attempt §2.1；P5 §9；run4 §6（a7ae78bf 修剩余 3 项；第 7/8 跑待）。
+- **未验不变**：候选一致集/重新预审；clean VM/安装/升级/回滚/离线（F-04）；Fedora/RHEL；Windows 本地 VM；WSL Rust 未成；第 7/8 跑日志与 skip 审计；IR-15 仍 OPEN；Gate-L `NOT_PASSED`；P0 `PARTIAL`；IR 结论归 independent/Lead。
+
 ## 6. 17:22 恢复后快照事实（2026-12-22 晚；只读；不跑 cargo/QEMU/VM）
 
 > 审计文件：`verify-release-readiness-2026-12-22-evening.json`、`verify-evidence-regen-plan-2026-12-22-evening.json`、`verify-install-artifacts-2026-12-22-evening.json`、`verify-install-artifacts-stage-2026-12-22-evening.json`（HEAD `d965d547`；`generated_at` 见各 JSON；只读）。
