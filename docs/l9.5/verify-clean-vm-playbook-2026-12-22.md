@@ -2,6 +2,7 @@
 
 > 角色：并行 AI-2 `verify-release`（task-2）——把「干净 Windows VM / Fedora-RHEL 实机 / 干净 Linux VM / 离线 / 升级-降级-回滚 / 故障注入」做成**环境就绪后可直接照做**的验收清单。
 > **状态：未执行。** 本机无干净 Windows VM、无 Fedora/RHEL 宿主、无干净 Linux VM、无 WSL 发行版/Docker、无网络隔离环境（见 `verify-release-readiness-2026-12-22.json` → `environment` / `environment_blockers`）。本文件**不写任何通过**；执行并回填证据后，才可由 Lead/修复 AI 更新 `docs/l7/acceptance-18.8.md`。
+> **2026-12-22 18:1x VM 口径更新（Lead 决策）**：VM 可用于 clean OS / 安装 / 升级 / 回滚 / 离线 / Linux full，**但必须标 VM/虚拟，不冒充真机/物理 UEFI/板卡/NPU**。环境路线：GHA clean runners（`windows-latest`/`ubuntu-latest`/`ubuntu-24.04-arm` = GitHub-hosted Azure VM，脚本化）+ 本地 QEMU Linux（Alpine 最小探针已做，musl/portable 级；glibc VM 需 cloud image 同意）+ 本地 QEMU/Hyper-V Windows VM（需 ISO/许可或 Hyper-V/WSL 启用+重启）；详见 `verify-vm-env-plan-2026-12-22.md`。本 playbook 的 W1-W7/L1-Lx/离线/回滚步骤仍适用，**证据标签须写 VM/虚拟/环境来源**；真机/物理 UEFI/板卡/NPU/物理 air-gap 仍 `ENV_BLOCKED`（VM 不可替代）；GHA runner smoke 是 clean-runner VM 证据，不是物理机/交互 UAC；`rpm --root` 不是 Fedora dnf。
 > 口径：**Gate-L 未过；无发布**；1.0 未完成。干净 VM 的 full 安装验收、Fedora/RHEL 实机、离线/回滚属于 §18.8 / GL-10 S-4 / GL-11d 的**未验项**；runner 上的 smoke 不能替代干净 VM，`rpm --root --nodeps --noscripts` 不能替代 Fedora `dnf`，QEMU 仿真不能替代真机。
 > 关联：`docs/l7/acceptance-18.8.md`（§18.8 逐条表 + 开放项）；`docs/l9.5/gl-09-10-11d-verify-plan-2026-12-22.md`；`docs/l9.5/parallel-verify-requests-2026-12-22.md`（请求 F-02/F-03/F-04、环境 E-01..E-12）；`scripts/install-verify-artifacts.ps1`；`.github/workflows/release.yml`（dev-latest 构建/上传）；`dist/windows/inno-smoke.ps1`、`dist/windows/install-smoke.ps1`、`dist/linux/install-smoke.sh`（已有 D61/Inno runner smoke 参考）。
 
