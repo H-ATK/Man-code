@@ -1,0 +1,38 @@
+# 并行 AI-2 `verify-release` 五期追踪（task-14 P5：重启后环境/WHPX + WSL/Linux 第4跑 + F-03/F-04 审计；2026-12-22 18:5x）
+
+> 角色：并行 AI-2 `verify-release`（task-14 P5；18:50 用户恢复后）。**VM≠真机**；未下载镜像；未跑 cargo/check/构建/全量门；未改 CI/核心/共享/他线 WIP；未碰用户 `wsl.exe` 更新进程；只清自有 QEMU PID；锁已释放；不替 independent 下结论；不宣称 Gate-L/Linux full/1.0/发布/真机通过。
+> P5 交付：`verify-vm-whpx-probe-2026-12-22.{md,json,transcript.txt}`（重启后环境+WHPX 实测）、`verify-vm-env-audit-2026-12-22-postrestart.json`（只读环境复核）、`verify-vm-env-plan-2026-12-22.md` §8（重启后更新）、`verify-linux-full-run4-2026-12-22.md`（第4跑事实+诊断建议）、P5 审计快照 `verify-*-2026-12-22-p5.json`、本文件；脚本 `verify-vm-env-audit.ps1`（动态 WSL/Hyper-V 服务）、`verify-vm-minimal-probe.ps1`（`-Accel tcg|whpx`）。
+> 前序：P4 `parallel-verify-requests-p4-2026-12-22.md`（`6042dd14`/`5d3b88f3`）；P3 `parallel-verify-requests-p3-2026-12-22.md`（`3d902d7c`）。
+
+## 1. 本轮完成
+
+| 项 | 状态 | 事实/证据 |
+|---|---|---|
+| 重启后环境审计 | ✅ | `verify-vm-env-audit-2026-12-22-postrestart.json`（HEAD `3879f705`）：Hyper-V/WHPX/VirtualMachinePlatform/WSL 均 **Enabled**；HypervisorPresent=True；`vmms=Running`、`vmcompute=Running`；**WSL 仍未装**（`wsl --version/--status/-l` 报需 install；更新进程 `wsl.exe` 进行中，未碰）；QEMU 9.2.94（tcg+whpx）；非管理员；无 gh/token；无 cargo/check/QEMU 残留 |
+| WHPX 实测 | ✅（Lead 批准窗口 18:53） | `verify-vm-whpx-probe-2026-12-22.*`：QEMU 输出 `Windows Hypervisor Platform accelerator is operational`；**串口正常**（`-kernel/-initrd/console=ttyS0` 登录+命令均成功；旧 `linux-smoke.ps1` L13「WHPX 无串口」不再成立）；**37.9s**（同脚本 TCG 18:17 为 58.9s；单次样本，非性能证据）；Alpine 3.22.8/kernel 6.12.115-0-virt x86_64；仅 `wget`，无 rustc/cargo/clang/gcc/g++/make/git/python3/curl/ld.lld/llvm-as；`/sys/class/net`=`lo`（transcript L61-62）；无下载/无 cargo/无构建；只清自有 PID；**WHPX 成功，未触发 TCG 回退**；非致命 stderr：`whpx: injection failed, MSI (0,0) ... lost (c0350005)`（需留意更长/重负载） |
+| 本地 QEMU/WSL Linux 路线 | 部分 | WHPX 可用 → 本地 **glibc VM**（需 cloud image 同意）更实用；**WSL 未装**→本地 WSL 跑 Linux full/日志暂不可行；Alpine 为 musl，不能替代 glibc full/cargo test |
+| Linux 第4跑（51033858287） | ✅ 事实+诊断建议 | `verify-linux-full-run4-2026-12-22.md`：Preflight 通过；`cargo test --workspace --no-fail-fast` **仍 exit 101**；TAIL 注解未出现在 check-run（仅 Node warning+exit 101）；无 gh/token → 日志/artifact 本机不可读；**未定位、未写通过**；建议：① 本地 WSL（待装）/QEMU glibc VM（需镜像）取完整日志；② CI 诊断：`GITHUB_STEP_SUMMARY`/不重定向/分 crate/确保注解在 `continue-on-error` 下可见；③ 拿到日志后跑 `linux-verify-skip-audit.sh`（当前**未做**） |
+| F-03/F-04 审计 | ✅ 写清未做 | **F-03 未做**：`dist/out` 仍旧（full zip 12-12 142MB/portable 12-13/deb 12-12/Inno exe 12-22 18:16 但 manifest 旧/SHA256SUMS 12-19）；P5 审计：`dist/out` **8 findings**、stage **3 findings**（hash/commit `9ccf705`）；**F-01 仍待 F-03+Strict（IR-07 FIXED_AWAITING_REVIEW）**；**F-04 未回填**；F-02 第二片 `0c7224aa`（Inno 升级/降级/回滚 smoke ALL PASS；余项：断电/权限/离线/Linux/卸载器损坏/clean VM）；F-05 `release.yml` 挂接**仍未做**（release.yml 无 provenance 步）；**F-03 后 clean VM/升级/回滚/离线未执行**（无可作证据的候选资产） |
+| P5 只读审计 | ✅ | HEAD `3879f705`：readiness `EVIDENCE_PRESENT=1/PARTIAL=17/MISSING=2/ENV_BLOCKED=6/BLOCKED=1/DEFECT=4`（GL10-S4/GL11D-06/REL-02/REL-06）；EV 14 项 stale 12/ok 0/missing 2/drift 8（manifest.commit `027fb10f`；conformance `4dd21e9`；real-bench/linux-audit `30c05ef6`；elf `cde047e`）；`dist/out` 8 findings、stage 3；Linux run4 未绿；**未宣称通过** |
+
+## 2. F/IR/E/L 更新（事实；IR 结论归 independent/Lead）
+
+- **F**：F-02 第二片 `0c7224aa`（Inno 升级/回滚）已落；F-02 余项（断电/权限/离线/Linux/卸载器损坏/clean VM）待；F-03 **未做**（修复 AI 18:50 恢复后 F-03 优先）；F-04 待；F-05 余项（release.yml provenance 挂接）待；F-01 等 F-03+Strict；F-06 审计 SOP 已落；F-07 已提交。
+- **IR**（引自评审/HANDOFF）：P0 IR-01/02/03 全 OPEN；IR-04 PARTIAL（regen stale 12/missing 2/drift 8）；**IR-05 OPEN**（Linux 第4跑 exit 101；新 run/日志待；本地 WSL/glibc VM 复现建议）；**IR-06 OPEN/ENV_BLOCKED**（Hyper-V/WHPX 已 Enabled；WSL 未装；本地 glibc VM/镜像/Windows ISO/Fedora-RHEL 待资源；真机/物理仍 ENV_BLOCKED；VM 可作 clean VM/VM-offline 部分）；**IR-07 FIXED_AWAITING_REVIEW**（F-03+Strict）；**IR-08 OPEN**（F-03/F-02/F-05 余项）；IR-13/14 CLOSED_BY_REVIEW；L2 保持、L3 用户定。
+- **E**：Hyper-V/WHPX/WSL 功能已 Enabled（VM 路线能力提升）；**WSL 未装/更新慢**（用户定继续/取消/换 MSI——不干预）；**本地 glibc VM 需 cloud image 同意**（未下载）；**本地 Windows VM 仍需 ISO/许可**；**真机/物理 UEFI/板卡/NPU/物理 air-gap 仍 ENV_BLOCKED**；E-13（故障注入隔离 VM）/E-14（证据重生成窗口）仍待；E-15 评审资源。
+- **L**：L-01（GHA Linux full+spike）观察期未绿；L-02 评审（L2/L3）；L-05（CI 增项）；L-11（arm64/target/平台项）；**待决**：WSL 更新继续/取消/换 MSI（用户）；cloud image 下载批准（用户/Lead）；Windows ISO/许可；F-03 重建窗口（修复优先）；F-05 release.yml 挂接 owner（Lead/verify/主线）；CI 诊断改动（主线/Lead）；VM 证据计入 F-04/IR-06 口径（已原则确认部分；关闭归 independent/Lead）。
+
+## 3. 需 Lead/用户项
+
+1. **WSL**：用户决定更新继续/取消/换 MSI；装好后请给窗口（只读环境/工具版本 + 最小 lanc 需 Lead 批准；不跑全量门/不修核心）。
+2. **cloud image**：是否批准下载 Debian/Ubuntu（~0.3–0.7GB）或 Fedora/Rocky（~0.5–0.7GB）做本地 QEMU glibc clean VM（WHPX 已验证可用；`-nic none` 隔离离线）；不下载未经同意镜像。
+3. **Windows ISO/许可**：本地 Windows VM 交互 UAC/双击/升级/回滚；否则用 GHA `windows-latest` VM（脚本化）。
+4. **CI**：Linux full 诊断（step summary/不重定向/分 crate/注解在 continue-on-error 下可见）与 F-05 provenance 挂接（主线/Lead；本线不改 CI）；候选 C 后 clean-runner 重跑；无 gh/token 日志需主线程/Lead 回填或 token。
+5. **F-03**：修复重建 `dist/out`+sums+Inno → 本线 `install-verify-artifacts -ExpectCommit -Strict` + `provenance` 审计；之后按窗口做 clean VM/升级/回滚/离线（隔离 VM + 批准破坏性用例）。
+6. **F-04 环境回填**：待 F-03 后按 `verify-clean-vm-playbook` 回填 `acceptance-18.8`（归属 Lead/修复/主线程定；本线提证据/事实；未跑不写通过）。
+
+## 4. 未完成 / 停点 / 边界
+
+- **未完成**：本地 WSL（未装）；本地 glibc VM/Fedora（镜像未下载）；Windows 本地 VM（ISO/许可）；Linux full 完整日志/skip 审计（无 gh/token，WSL 未就绪）；F-03 重建后 clean VM/升级/回滚/离线；F-04 回填；F-05 release.yml 挂接；F-02 余项；独立评审结论（不归本线）。
+- **已做**：重启后环境审计；WHPX 实测（37.9s；串口正常；无回退）；P5 只读审计（F-03 未做写清）；Linux 第4跑事实+诊断建议；P5 追踪/事实索引更新。
+- **边界**：VM≠真机；WHPX/TCG 探针 ≠ WSL/clean full/安装验收；Alpine=musl；`-nic none`=VM 层隔离（非物理 air-gap）；GHA runner=Azure VM；无 gh/token 不写 live CI；不宣称 Gate-L/Linux full/1.0/发布/真机通过；P0 GAP-03/07/25 不 waiver；IR 结论归 independent/Lead。

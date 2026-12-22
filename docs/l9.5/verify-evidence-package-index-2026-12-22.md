@@ -62,6 +62,15 @@ powershell -NoProfile -ExecutionPolicy Bypass -File scripts\install-verify-artif
 - **四期交付**：`verify-vm-env-plan-2026-12-22.md`（矩阵/落地/资源/决策/CI 建议）、`verify-vm-env-audit-*`、`verify-vm-minimal-probe-*`、`scripts/verify-vm-env-audit.ps1`、`scripts/verify-vm-minimal-probe.ps1`、`parallel-verify-requests-p4-2026-12-22.md`；**18:17 用户暂停**（重启启用 Hyper-V/WSL）——在途可提交边界；重启后先重审计环境。
 - **未验不变**：clean full/升级/回滚/离线安装、Fedora/RHEL、Windows 本地 VM（ISO/许可）、glibc VM（镜像）、交互 UAC、物理 UEFI/真机/板卡/NPU/物理 air-gap、Linux 新 run；Gate-L `NOT_PASSED`；P0 GAP-25/07/03 `PARTIAL`；GAP-31 OPEN；无发布。
 
+## 5.2 18:5x 重启后/P5 快照事实（2026-12-22；只读审计 + Lead 批准 WHPX 探针；**VM≠真机**；非评审结论）
+
+- **环境（重启后；`verify-vm-env-audit-2026-12-22-postrestart.json`；HEAD `3879f705`）**：Hyper-V/WHPX/VirtualMachinePlatform/WSL 功能均 **Enabled**；HypervisorPresent=True；`vmms=Running`、`vmcompute=Running`；**WSL 仍未装**（`wsl --version/--status/-l` 报需 install；更新进程 `wsl.exe` 运行中，未碰/未取消；发行版未装）；QEMU 9.2.94（tcg+whpx）；非管理员；无 gh/token；无 cargo/check/QEMU 残留。
+- **WHPX 探针（Lead 批准窗口 18:53；`verify-vm-whpx-probe-2026-12-22.{md,json,transcript.txt}`）**：QEMU 输出 `Windows Hypervisor Platform accelerator is operational`；**`-kernel/console=ttyS0` 串口正常**（旧 `linux-smoke.ps1` L13「WHPX 无串口」不再作为当前事实）；Alpine 3.22.8/kernel 6.12.115-0-virt x86_64；访客仅 `wget`，无 rustc/cargo/clang/gcc/g++/make/git/python3/curl/ld.lld/llvm-as；`/sys/class/net`=`lo`（transcript L61-62）；**37.9s**（TCG 同脚本 18:17 为 58.9s；单次样本非性能证据）；无下载/无 cargo/无构建/只清自有 PID；非致命 stderr `whpx: injection failed, MSI (0,0) ... lost (c0350005)`；**未触发 TCG 回退**（WHPX 成功）。**口径：WHPX/TCG 探针 ≠ WSL/clean full/安装验收/真机**；不关闭 IR/F。
+- **Linux 第4跑（`51033858287`/`6aa0b1c`；主线回填，本机无 gh/token 未核日志）**：Preflight 通过；`cargo test --workspace --no-fail-fast` **仍 exit 101**；TAIL 注解未出现在 check-run（仅 Node warning + exit 101）；观察期 `continue-on-error`；**未定位/未写通过**；诊断建议见 `verify-linux-full-run4-2026-12-22.md`；skip-audit 待日志（**未做**）。
+- **F-03/F-04**：**F-03 未做**（`dist/out` 仍旧；P5 审计：`dist/out` 8 findings、stage 3；`REL-02/REL-06` 仍 DEFECT；F-01 待 F-03+Strict/IR-07 FIXED_AWAITING_REVIEW）；**F-04 未回填**；F-02 第二片 `0c7224aa`（Inno 升级/回滚 smoke ALL PASS；余项：断电/权限/离线/Linux/卸载器损坏/clean VM）；F-05 release.yml 挂接未做；F-06/F-07 已落。
+- **P5 只读审计（HEAD `3879f705`；`verify-*-2026-12-22-p5.json`）**：readiness `EVIDENCE_PRESENT=1/PARTIAL=17/MISSING=2/ENV_BLOCKED=6/BLOCKED=1/DEFECT=4`（GL10-S4/GL11D-06/REL-02/REL-06）；EV 14 项 stale 12/ok 0/missing 2/drift 8（manifest.commit `027fb10f`；conformance `4dd21e9`；real-bench/linux-audit `30c05ef6`；elf `cde047e`）；`dist/out` 8 findings、stage 3；Linux run4 未绿；**未宣称通过**。
+- **未验/待资源**：WSL（未装）；本地 glibc VM/Fedora/Rocky（cloud image 未下载，需同意）；Windows 本地 VM（ISO/许可）；Linux full 完整日志/skip 审计（无 gh/token）；F-03 后 clean VM/升级/回滚/离线；F-04 回填；真机/物理 UEFI/板卡/NPU/物理 air-gap 仍 ENV_BLOCKED。**GHA VM + 本地 QEMU VM 可作 IR-06/F-04 的 clean VM/VM-offline 部分证据；关闭归 independent/Lead。**
+
 ## 6. 17:22 恢复后快照事实（2026-12-22 晚；只读；不跑 cargo/QEMU/VM）
 
 > 审计文件：`verify-release-readiness-2026-12-22-evening.json`、`verify-evidence-regen-plan-2026-12-22-evening.json`、`verify-install-artifacts-2026-12-22-evening.json`、`verify-install-artifacts-stage-2026-12-22-evening.json`（HEAD `d965d547`；`generated_at` 见各 JSON；只读）。

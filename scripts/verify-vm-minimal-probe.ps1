@@ -19,6 +19,7 @@
 param(
     [string]$Iso = "$env:TEMP\alpine-virt.iso",
     [string]$Boot = "$env:TEMP\alpine-boot\boot",
+    [ValidateSet('tcg', 'whpx')][string]$Accel = 'tcg',
     [int]$SerialPort = 4639,
     [int]$BootTimeoutSec = 180,
     [string]$LockFile = 'C:\Users\20823\Desktop\Man本地文件\ai-write.lock',
@@ -70,21 +71,31 @@ try {
         $assets += [ordered]@{ path = $fi.FullName; bytes = $fi.Length; sha256 = $h }
     }
     $argsArr = @(
-        '-accel', 'tcg', '-m', '1024', '-smp', '1',
+        '-accel', $Accel, '-m', '1024', '-smp', '1',
         '-kernel', "$Boot\vmlinuz-virt", '-initrd', "$Boot\initramfs-virt",
         '-append', 'console=ttyS0', '-cdrom', $Iso,
         '-display', 'none', '-nic', 'none',
         '-serial', "tcp:127.0.0.1:$SerialPort,server=on,wait=off",
         '-monitor', 'none', '-no-reboot'
     )
-    $qemuProc = Start-Process -FilePath $qemu -ArgumentList $argsArr -WindowStyle Hidden -PassThru -RedirectStandardError "$env:TEMP\verify-vm-minimal-probe-qemu.err"
+    $qerrPath = "$env:TEMP\verify-vm-minimal-probe-$Accel-qemu.err"
+    $qemuProc = Start-Process -FilePath $qemu -ArgumentList $argsArr -WindowStyle Hidden -PassThru -RedirectStandardError $qerrPath
     $ownPid = $qemuProc.Id
     Start-Sleep -Seconds 3
 
     $tcp = New-Object System.Net.Sockets.TcpClient
     $connected = $false
-    for ($i = 0; $i -lt 40; $i++) { try { $tcp.Connect('127.0.0.1', $SerialPort); $connected = $true; break } catch { Start-Sleep -Milliseconds 500 } }
-    if (-not $connected) { Fail 'serial tcp connect failed' }
+    $earlyExit = $false
+    for ($i = 0; $i -lt 40; $i++) {
+        if ($qemuProc.HasExited) { $earlyExit = $true; break }
+        try { $tcp.Connect('127.0.0.1', $SerialPort); $connected = $true; break } catch { Start-Sleep -Milliseconds 500 }
+    }
+    if (-not $connected) {
+        $qerr = ''
+        try { $qerr = ((Get-Content -LiteralPath $qerrPath -Raw -ErrorAction SilentlyContinue) -replace '\s+', ' ').Trim() } catch { }
+        $ec = if ($qemuProc.HasExited) { "$($qemuProc.ExitCode)" } else { 'running' }
+        Fail ("serial tcp connect failed (accel=$Accel; qemuExited=$earlyExit; exitCode=$ec; qemuStderr=$qerr)")
+    }
     $stream = $tcp.GetStream()
     $buf = New-Object byte[] 8192
 
@@ -112,7 +123,11 @@ try {
         return $out
     }
 
-    [void](Wait-Line 'login:' $BootTimeoutSec)
+    $loginOut = Wait-Line 'login:' $BootTimeoutSec
+    if ($loginOut -notmatch 'login:') {
+        $sh = (($loginOut -replace '\s+', ' ').Trim())
+        Fail ("no login prompt within ${BootTimeoutSec}s (accel=$Accel; serial_bytes=$($loginOut.Length); serial_head=$($sh.Substring(0, [Math]::Min(140, $sh.Length))))")
+    }
     Send-Line 'root'
     [void](Wait-Line '(?m)^[^\r\n]*#\s*$' 30)
     [void](Cmd 'cat /etc/os-release; echo OS_OK' 'OS_OK')
@@ -199,28 +214,32 @@ finally {
 
 $endedAt = Get-Date
 $stillOtherQemu = @(Get-Process -Name 'qemu-system-x86_64' -ErrorAction SilentlyContinue | Where-Object { $_.Id -ne $ownPid })
+$qerrHead = ''
+try { $qerrHead = ((Get-Content -LiteralPath "$env:TEMP\verify-vm-minimal-probe-$Accel-qemu.err" -Raw -ErrorAction SilentlyContinue) -replace '\s+', ' ').Trim() } catch { }
+if ($qerrHead.Length -gt 400) { $qerrHead = $qerrHead.Substring(0, 400) }
 $doc = [ordered]@{
     schema = 'man-vm-minimal-probe/v1'
     generated_at = (Get-Date).ToString('yyyy-MM-ddTHH:mm:ssK')
-    operator = '并行 AI-2 verify-release (task-12)'
-    approval = 'Lead 2026-12-22 批准 QEMU Alpine 最小探针窗口（约 2–3 分钟；仅现有本地资产；不下载；-nic none；-accel tcg；不跑 cargo/构建/全量门）'
+    operator = '并行 AI-2 verify-release (task-12/task-14)'
+    approval = "Lead 2026-12-22 批准 QEMU Alpine 探针窗口（约 2–3 分钟；仅现有本地资产；不下载；-nic none；-accel $Accel；不跑 cargo/构建/全量门；WSL 更新 PID 不碰）"
     window = [ordered]@{ started_at = $startedAt.ToString('yyyy-MM-ddTHH:mm:ssK'); ended_at = $endedAt.ToString('yyyy-MM-ddTHH:mm:ssK'); duration_sec = [math]::Round(($endedAt - $startedAt).TotalSeconds, 1); lock_held_by = 'parallel AI-2 verify-release'; lock_file = $LockFile }
     environment = [ordered]@{
         host_os = 'Windows 11 Pro 10.0.26300 (x64)'
-        host_hypervisor_features = 'Hyper-V/WHPX/WSL/VirtualMachinePlatform = Disabled (needs admin+reboot); QEMU accel compiled: tcg, whpx'
+        host_hypervisor_features = 'post-restart (18:50): Hyper-V/HypervisorPlatform/VirtualMachinePlatform/WSL Enabled; HypervisorPresent=True; vmms Running; QEMU accel compiled: tcg, whpx'
         qemu_exe = $qemu; qemu_version = "$qver"
-        accel = 'tcg'; nic = 'none'; memory_mb = 1024; smp = 1
+        accel = $Accel; nic = 'none'; memory_mb = 1024; smp = 1; qemu_stderr_file = $qerrPath
         guest = 'Alpine live (kernel+initrd from local alpine-boot; CDROM alpine-virt.iso)'
         assets = $assets
         serial = "tcp:127.0.0.1:$SerialPort"
     }
-    result = [ordered]@{ success = $ok; error = $err; transcript_log = $Log; own_qemu_pid = $ownPid; still_other_qemu_after = @($stillOtherQemu | ForEach-Object { $_.Id }); killed_only_own_pid = $true; downloads = 'none'; cargo_or_build_run = $false; ci_or_core_touched = $false }
+    result = [ordered]@{ success = $ok; error = $err; transcript_log = $Log; own_qemu_pid = $ownPid; still_other_qemu_after = @($stillOtherQemu | ForEach-Object { $_.Id }); killed_only_own_pid = $true; qemu_exit_code = $(if ($qemuProc -and $qemuProc.HasExited) { $qemuProc.ExitCode } else { '' }); qemu_stderr_head = $qerrHead; downloads = 'none'; cargo_or_build_run = $false; ci_or_core_touched = $false }
     parsed = $parsed
     labels = @(
-        'QEMU VM (x86_64, TCG, -nic none) — Alpine live minimal probe',
+        "QEMU VM (x86_64, $Accel, -nic none) — Alpine live minimal probe",
         'NOT clean Windows VM', 'NOT Fedora/RHEL', 'NOT a clean Linux full install test',
         'NOT Linux full cargo test / GAP-25 evidence', 'NOT real hardware / physical UEFI / board / NPU',
-        'NOT physical air-gap (only VM -nic none isolation)', 'NOT an install/upgrade/rollback test'
+        'NOT physical air-gap (only VM -nic none isolation)', 'NOT an install/upgrade/rollback test',
+        'NOT WSL / NOT a clean full OS VM (Alpine live, musl)'
     )
     not_verified = @(
         'clean Linux full/glibc package install/doctor/hello (Alpine is musl; glibc full tar/deb/rpm not runnable here)',
@@ -229,7 +248,7 @@ $doc = [ordered]@{
         'real hardware / physical UEFI / boards / NPU / physical air-gap'
     )
     next = @('需 F-03 重建 + F-02 余项后，在 GHA clean runners / 本地 QEMU glibc VM（需镜像同意）做 clean 安装/升级/回滚/离线；本探针只证明本地 QEMU/Alpine 最小 VM 可跑 + 干净访客无宿主工具链。')
-    boundary = '未下载镜像；未跑 cargo/check/构建/全量门；未改 CI/核心；仅清本脚本启动的 QEMU PID；未宣称 Gate-L/Linux full/1.0/发布/真机；VM≠真机。'
+    boundary = "未下载镜像；未跑 cargo/check/构建/全量门；未改 CI/核心；仅清本脚本启动的 QEMU PID；未宣称 Gate-L/Linux full/1.0/发布/真机；VM≠真机；accel=$Accel；≠ WSL/clean full OS。"
 }
 if (-not $NoWrite) {
     $jp = if ([IO.Path]::IsPathRooted($Json)) { $Json } else { Join-Path $root $Json }

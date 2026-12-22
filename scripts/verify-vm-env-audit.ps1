@@ -54,6 +54,18 @@ try {
         }
         return $out
     }
+    # WSL / Hyper-V services (dynamic; post-restart audit)
+    function Run-Wsl([string[]]$a) {
+        $out = ''; $code = -1; $err = ''
+        try { $out = ((& wsl.exe @a 2>&1) | Out-String) -replace "`0", ''; $code = $LASTEXITCODE } catch { $err = $_.Exception.Message.Substring(0, [Math]::Min(80, $_.Exception.Message.Length)) }
+        return [ordered]@{ exit = $code; out_len = $out.Length; out_head = $out.Trim().Substring(0, [Math]::Min(180, $out.Trim().Length)); err = $err }
+    }
+    $wslVer = Run-Wsl @('--version')
+    $wslSt = Run-Wsl @('--status')
+    $wslList = Run-Wsl @('-l', '-q')
+    $wslInstalled = ($wslVer.exit -eq 0 -and $wslList.exit -eq 0 -and $wslList.out_len -gt 2)
+    $hvSvc = [ordered]@{}
+    foreach ($s in @('vmms', 'vmcompute', 'LxssManager')) { $svc = Get-Service -Name $s -ErrorAction SilentlyContinue; if ($svc) { $hvSvc[$s] = "$($svc.Status) ($($svc.StartType))" } else { $hvSvc[$s] = 'absent' } }
     $gh = @(Get-Command gh -ErrorAction SilentlyContinue).Count -gt 0
     $ghToken = [bool]$env:GH_TOKEN -or [bool]$env:GITHUB_TOKEN
     $lock = 'C:\Users\20823\Desktop\Man本地文件\ai-write.lock'
@@ -72,9 +84,10 @@ try {
         }
         virtualization = [ordered]@{
             optional_features = $feats
-            wsl = 'not installed / no distro (wsl.exe reports install required); LxssManager service absent'
-            hyperv_services = 'vmms/vmcompute absent (Hyper-V not enabled)'
-            note = 'Hyper-V/WHPX/WSL/VirtualMachinePlatform 均 Disabled；启用需管理员+重启（用户 18:17 暂停去重启启用 Hyper-V/WSL；重启后需重新审计）'
+            hypervisor_present = $cs.HypervisorPresent
+            hyperv_services = $hvSvc
+            wsl = [ordered]@{ installed = $wslInstalled; version = $wslVer; status = $wslSt; list = $wslList }
+            note = '2026-12-22 18:50 重启后审计：Hyper-V/HypervisorPlatform/VirtualMachinePlatform/WSL 功能均 Enabled；HypervisorPresent=True；vmms Running；WSL 3.0.5 在线更新慢/未完成、发行版未装（wsl --version/status 报需要 install）；WHPX 编入 QEMU，需实测（-accel whpx；串口问题回退 TCG）。Hyper-V/WSL 与 QEMU 共存：WHPX 走 Windows Hypervisor Platform；TCG 已验证可用。'
         }
         qemu = [ordered]@{ exe = $qemu; version = $qemuVer; accel_compiled = $accel; note = 'accel 编入 ≠ 可用：WHPX 需 Windows Hypervisor Platform 启用（当前 Disabled）；当前可用 TCG（已实测 Alpine 探针 -accel tcg）' }
         assets = [ordered]@{

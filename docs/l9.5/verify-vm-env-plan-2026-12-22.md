@@ -84,6 +84,16 @@
 - **L-11（arm64/target/§18.8 平台项）**：GHA `ubuntu-24.04-arm` VM 可作 arm64 Linux 构建/smoke 的 VM 证据（VM，非物理板）；Windows arm64/target 包 §18.4b 仍按 L-11 范围（待 Lead 定；VM 不替代真机）。
 - **F-02 余项**：Inno 升级/回滚、离线、Linux deb/rpm/tar 升级/回滚、断电/磁盘/权限、clean VM——F-02 第一片只覆盖 D61 Windows 安装器夹具；VM 路线承接 clean VM/Linux/离线部分需 F-02 脚本补齐；破坏性用例仅在隔离 VM + Lead 批准。
 
+## 8. 重启后更新（2026-12-22 18:50–18:55；task-14 P5）
+
+- **环境已变**（`verify-vm-env-audit-2026-12-22-postrestart.json`；HEAD `3879f705`）：`HypervisorPlatform`/`Microsoft-Hyper-V-All`/`VirtualMachinePlatform`/`WSL` 均 **Enabled**；`HypervisorPresent=True`；`vmms=Running`、`vmcompute=Running`；**WSL 仍未装**（`wsl --version/--status/-l` 报需 `wsl --install`；更新进程运行中，未碰/未取消；发行版未装）；非管理员；无 gh/token。
+- **WHPX 实测**（Lead 批准窗口 18:53；`verify-vm-whpx-probe-2026-12-22.{md,json,transcript.txt}`）：QEMU 输出 `Windows Hypervisor Platform accelerator is operational`；**`-kernel/-initrd/console=ttyS0` 串口正常**（旧 `linux-smoke.ps1` L13「WHPX 无串口」不再作为当前事实）；Alpine 3.22.8 干净访客（仅 wget；无 rustc/cargo/clang/gcc/g++/make/git/python3/curl/ld.lld/llvm-as）；`-nic none` → `lo` only；**37.9s**（TCG 同脚本 18:17 为 58.9s；单次样本，非性能证据）；无下载/无 cargo/只清自有 PID；非致命 stderr `whpx: injection failed, MSI (0,0) ... lost (c0350005)` 需在更长/重负载留意；**未触发 TCG 回退**（WHPX 成功；TCG 仍可回退）。
+- **路线影响**：① **WSL 未就绪** → 本地 WSL 跑 Linux full/完整日志暂不可行（待用户装好/给窗口）；② **本地 glibc VM**（Debian/Ubuntu/Fedora/Rocky）现在更实用（WHPX + 串口可用），但仍需 **cloud image 下载同意**（未下载）；③ Alpine live 仍只作 musl/portable 最小探针，不能跑 glibc full/deb/rpm 或 cargo test；④ Windows 本地 VM 仍需 ISO/许可（Hyper-V 已启用；QEMU WHPX 可跑但需 ISO）；⑤ GHA clean runners 路线不变（release.yml/ci.yml 已自动化部分）。
+- **Linux 第4跑**（`51033858287`/`6aa0b1c`）：Preflight 通过；`cargo test --workspace` **仍 exit 101**；TAIL 注解未出现在 check-run；无 gh/token 本机读不到日志/artifact；**未定位/未写通过**；诊断建议见 `verify-linux-full-run4-2026-12-22.md`（本地 WSL/glibc VM 完整日志；CI step summary/不重定向/分 crate/注解可见性；拿到日志后 skip-audit）。
+- **F-03/F-04**：**F-03 未做**（`dist/out` 仍旧：full 12-12/portable 12-13/deb 12-12/Inno 18:16 但 manifest 旧/sums 12-19；P5 审计 8 findings、stage 3）；**F-01 仍待 F-03+Strict**；F-04 未回填；F-02 第二片 `0c7224aa` 已落（Inno 升级/回滚 smoke ALL PASS；余项：断电/权限/离线/Linux/卸载器损坏/clean VM）；F-05 release.yml 挂接未做。**F-03 后 clean VM/升级/回滚/离线未执行**。
+- **需用户/Lead**：WSL 更新继续/取消/换 MSI；cloud image 下载批准；Windows ISO/许可；F-03 重建窗口（修复优先）；CI 诊断/F-05 挂接（主线/Lead；本线不改 CI）；VM 证据计入 F-04/IR-06 关闭归 independent/Lead。
+- **边界不变**：VM≠真机；WHPX/TCG 探针 ≠ WSL/clean full/安装验收；`-nic none` 仅 VM 层隔离（非物理 air-gap）；未下载镜像；未跑 cargo/check/构建/全量门；未改 CI/核心。
+
 ## 7. 未做/未验/边界
 
 - **未做**：任何镜像下载；Hyper-V/WSL 重启后能力重审计；本地 QEMU glibc VM；本地 Windows VM；GHA clean-env 新步骤（需主线/Lead）；F-03 重建后的 clean install/upgrade/rollback/offline；F-02 Inno/Linux/离线余项；Fedora/RHEL；真机/物理；Linux 新 run 日志/跳过审计。

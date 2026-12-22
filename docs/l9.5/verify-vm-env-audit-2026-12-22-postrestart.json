@@ -1,0 +1,195 @@
+{
+    "schema":  "man-vm-env-audit/v1",
+    "generated_at":  "2026-12-22T18:53:53+08:00",
+    "tool":  "scripts/verify-vm-env-audit.ps1",
+    "boundary":  "只读环境审计；不下载/不运行 VM/不跑 cargo/不碰 CI；VM≠真机；未执行不写通过",
+    "git":  {
+                "head":  "3879f705e966eabbac35d93276596ded5765e803511d8231a251f112dda18350",
+                "head_short":  "3879f705",
+                "date":  "2026-12-22"
+            },
+    "host":  {
+                 "os":  "Microsoft Windows 11 专业版 10.0.26300",
+                 "arch":  "AMD64",
+                 "ram_gb":  31.9,
+                 "free_ram_gb":  22.5,
+                 "logical_cpus":  16,
+                 "model":  "ASUS System Product Name",
+                 "hypervisor_present":  true,
+                 "is_admin":  false,
+                 "disk_free_gb":  1235.8
+             },
+    "virtualization":  {
+                           "optional_features":  {
+                                                     "HypervisorPlatform":  {
+                                                                                "install_state":  1,
+                                                                                "meaning":  "Enabled",
+                                                                                "caption":  "Windows 虚拟机监控程序平台"
+                                                                            },
+                                                     "Microsoft-Hyper-V-All":  {
+                                                                                   "install_state":  1,
+                                                                                   "meaning":  "Enabled",
+                                                                                   "caption":  "Hyper-V"
+                                                                               },
+                                                     "VirtualMachinePlatform":  {
+                                                                                    "install_state":  1,
+                                                                                    "meaning":  "Enabled",
+                                                                                    "caption":  "虚拟机平台"
+                                                                                },
+                                                     "Microsoft-Windows-Subsystem-Linux":  {
+                                                                                               "install_state":  1,
+                                                                                               "meaning":  "Enabled",
+                                                                                               "caption":  "适用于 Linux 的 Windows 子系统"
+                                                                                           }
+                                                 },
+                           "hypervisor_present":  true,
+                           "hyperv_services":  {
+                                                   "vmms":  "Running (Automatic)",
+                                                   "vmcompute":  "Running (Manual)",
+                                                   "LxssManager":  "absent"
+                                               },
+                           "wsl":  {
+                                       "installed":  false,
+                                       "version":  {
+                                                       "exit":  -1,
+                                                       "out_len":  0,
+                                                       "out_head":  "",
+                                                       "err":  "*g�[ň\u0002�(u�N \u0000L\u0000i\u0000n\u0000u\u0000x\u0000 \u0000�v \u0000W\u0000i\u0000n\u0000d\u0000o\u0000w\u0000s\u0000 \u0000P[�|�~\u00020�S\u001a�ǏЏL� \u0000\u001c w\u0000s\u0000l\u0000.\u0000e\u0000x\u0000e\u0000 "
+                                                   },
+                                       "status":  {
+                                                      "exit":  -1,
+                                                      "out_len":  0,
+                                                      "out_head":  "",
+                                                      "err":  "*g�[ň\u0002�(u�N \u0000L\u0000i\u0000n\u0000u\u0000x\u0000 \u0000�v \u0000W\u0000i\u0000n\u0000d\u0000o\u0000w\u0000s\u0000 \u0000P[�|�~\u00020�S\u001a�ǏЏL� \u0000\u001c w\u0000s\u0000l\u0000.\u0000e\u0000x\u0000e\u0000 "
+                                                  },
+                                       "list":  {
+                                                    "exit":  -1,
+                                                    "out_len":  0,
+                                                    "out_head":  "",
+                                                    "err":  "*g�[ň\u0002�(u�N \u0000L\u0000i\u0000n\u0000u\u0000x\u0000 \u0000�v \u0000W\u0000i\u0000n\u0000d\u0000o\u0000w\u0000s\u0000 \u0000P[�|�~\u00020�S\u001a�ǏЏL� \u0000\u001c w\u0000s\u0000l\u0000.\u0000e\u0000x\u0000e\u0000 "
+                                                }
+                                   },
+                           "note":  "2026-12-22 18:50 重启后审计：Hyper-V/HypervisorPlatform/VirtualMachinePlatform/WSL 功能均 Enabled；HypervisorPresent=True；vmms Running；WSL 3.0.5 在线更新慢/未完成、发行版未装（wsl --version/status 报需要 install）；WHPX 编入 QEMU，需实测（-accel whpx；串口问题回退 TCG）。Hyper-V/WSL 与 QEMU 共存：WHPX 走 Windows Hypervisor Platform；TCG 已验证可用。"
+                       },
+    "qemu":  {
+                 "exe":  "C:\\Program Files\\qemu\\qemu-system-x86_64.exe",
+                 "version":  "QEMU emulator version 9.2.94 (v10.0.0-rc4-12079-g40c5e0066d)",
+                 "accel_compiled":  [
+                                        "tcg",
+                                        "whpx"
+                                    ],
+                 "note":  "accel 编入 ≠ 可用：WHPX 需 Windows Hypervisor Platform 启用（当前 Disabled）；当前可用 TCG（已实测 Alpine 探针 -accel tcg）"
+             },
+    "assets":  {
+                   "alpine_iso":  [
+                                      {
+                                          "path":  "C:\\Users\\20823\\AppData\\Local\\Temp\\alpine-virt.iso",
+                                          "bytes":  68157440,
+                                          "mb":  65,
+                                          "role":  "Alpine live ISO (existing; used by linux-smoke scripts)"
+                                      }
+                                  ],
+                   "alpine_boot":  [
+                                       {
+                                           "path":  "C:\\Users\\20823\\AppData\\Local\\Temp\\alpine-boot\\boot\\initramfs-virt",
+                                           "bytes":  9368108,
+                                           "mb":  8.9
+                                       },
+                                       {
+                                           "path":  "C:\\Users\\20823\\AppData\\Local\\Temp\\alpine-boot\\boot\\modloop-virt",
+                                           "bytes":  21164032,
+                                           "mb":  20.2
+                                       },
+                                       {
+                                           "path":  "C:\\Users\\20823\\AppData\\Local\\Temp\\alpine-boot\\boot\\vmlinuz-virt",
+                                           "bytes":  11838464,
+                                           "mb":  11.3
+                                       }
+                                   ],
+                   "musl_lanc":  {
+                                     "path":  "C:\\Users\\20823\\Desktop\\Man语言开发\\target\\x86_64-unknown-linux-musl\\release\\lanc",
+                                     "bytes":  2790192,
+                                     "built":  "2026-12-15T19:42:22"
+                                 },
+                   "dist_out":  [
+                                    {
+                                        "name":  "man-lang-0.1.0-x86_64-pc-windows-msvc-full.zip",
+                                        "mb":  142.13,
+                                        "mtime":  "2026-12-12"
+                                    },
+                                    {
+                                        "name":  "man-lang-0.1.0-x86_64-pc-windows-msvc-portable.zip",
+                                        "mb":  0.88,
+                                        "mtime":  "2026-12-13"
+                                    },
+                                    {
+                                        "name":  "man-lang_0.1.0_amd64.deb",
+                                        "mb":  0.82,
+                                        "mtime":  "2026-12-12"
+                                    },
+                                    {
+                                        "name":  "ManLang-Setup-0.1.0-x64.exe",
+                                        "mb":  2.01,
+                                        "mtime":  "2026-12-22"
+                                    },
+                                    {
+                                        "name":  "SHA256SUMS",
+                                        "mb":  0,
+                                        "mtime":  "2026-12-19"
+                                    }
+                                ],
+                   "windows_iso":  "none found locally (no Windows ISO/license)",
+                   "cloud_images":  "none found locally (no Debian/Ubuntu/Fedora/Rocky qcow2/raw)"
+               },
+    "gha":  {
+                "gh_cli":  false,
+                "gh_or_github_token":  false,
+                "release_workflow":  {
+                                         "triggers":  "push(main: dist/**, crates/**, Cargo.toml, release.yml) + workflow_dispatch",
+                                         "jobs":  [
+                                                      "linux-full",
+                                                      "windows-full"
+                                                  ],
+                                         "runners":  "linux-full: ubuntu-latest; windows-full: windows-latest (GitHub-hosted Azure VMs — label as VM/clean runner, not physical)",
+                                         "automated_clean_runner_smoke":  [
+                                                                              "linux-full: full tar sanity / deb install+clean-env doctor/hello+uninstall / rpm payload+--root install+erase",
+                                                                              "windows-full: Inno installer acceptance (inno-smoke -Full: bundled LLVM/CRT + clean-PATH doctor/hello + zero-residue uninstall) + full zip clean-PATH sanity"
+                                                                          ]
+                                     },
+                "ci_workflow":  {
+                                    "triggers":  "push + pull_request",
+                                    "jobs":  [
+                                                 "test",
+                                                 "linux-full"
+                                             ],
+                                    "runners":  "matrix os: windows-latest, ubuntu-latest, ubuntu-24.04-arm",
+                                    "linux_full":  "ubuntu-latest (observation; continue-on-error; first run 51025163299 failed at preflight; new run pending)"
+                                },
+                "logs_readable_locally":  false,
+                "note":  "无 gh/token → 本机不能读取 CI run 日志/工件；仅能读仓库文档/主线程回填（如 Linux 首跑 51025163299 preflight 失败）。"
+            },
+    "vm_routes":  {
+                      "local_qemu_alpine_minimal":  "可行（既有本地 Alpine 资产 + QEMU TCG；已做最小探针 verify-vm-minimal-probe-2026-12-22；musl/portable 级，非 glibc full）",
+                      "local_qemu_alpine_install_smoke":  "既有脚本 linux-smoke.ps1 / linux-install-smoke.ps1 / linux-package-smoke.ps1（Alpine + musl lanc/portable tar.zst + install.sh；需窗口；脚本含全局 qemu 进程清理，需注意窗口独占）",
+                      "local_qemu_glibc_vm":  "需下载 cloud image（Debian/Ubuntu/Fedora/Rocky ~0.3–0.7GB）并经用户/Lead 同意；未下载；可做 glibc full/deb/rpm clean 安装/升级/回滚/离线（VM -nic none 隔离）",
+                      "local_windows_vm":  "Blocked：无 Windows ISO/许可；Hyper-V/WSL 当前 Disabled（需 admin+重启；用户 18:17 重启启用）；QEMU Windows guest 需 ISO + 许可（TCG 慢，WHPX 待启用后验证）",
+                      "gha_clean_runners":  "GitHub-hosted VM（Azure）：release.yml 已有 deb/rpm/Inno/tar 脚本化 clean-runner smoke；可扩 F-02 升级/回滚/离线步骤（需主线/Lead 改 CI）；不覆盖交互 UAC/物理 UEFI；日志本机不可读（无 gh/token）",
+                      "fedora_rhel":  "GHA container（fedora/rocky/alma）或下载 Fedora/Rocky cloud image 做 QEMU VM；真 RHEL 需订阅；未下载/未执行；仍待用户/Lead 资源与口径",
+                      "hyperv_wsl":  "当前 Disabled；用户 18:17 重启启用 Hyper-V/WSL 后需重新审计；即便启用：WSL2 为轻量 VM（共享内核，非 clean OS）；Hyper-V Windows VM 仍需 ISO/许可",
+                      "real_hardware":  "ENV_BLOCKED（真机/物理 UEFI/板卡/NPU/物理 air-gap；VM 不可替代）"
+                  },
+    "lock_and_procs":  {
+                           "lock":  {
+                                        "present":  false,
+                                        "mtime":  "",
+                                        "content":  ""
+                                    },
+                           "cargo_qemu_check_running":  0
+                       },
+    "related":  [
+                    "docs/l9.5/verify-vm-env-plan-2026-12-22.md",
+                    "docs/l9.5/verify-vm-minimal-probe-2026-12-22.md",
+                    "docs/l9.5/verify-clean-vm-playbook-2026-12-22.md",
+                    "docs/l9.5/parallel-verify-requests-p4-2026-12-22.md"
+                ]
+}
