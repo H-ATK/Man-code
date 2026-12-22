@@ -16,6 +16,16 @@
 
 - 已核查 `scheduled tasks=0`、无运行中后台作业/待发送消息；**重开 B5 R1–R40**（起点 HEAD `f0c1d330`；新台账 `docs/l9.5/mainline-40-rounds-2026-12-22-b5.md`；B4 台账保留历史（R1–R10 已收口/暂停））；旧 B4 goal 暂停 roundsStarted 7/40 → 同 goal 改 objective=B5、`max=47`（余 40 轮）；**tool 层 paused 待用户/系统 resume（模型不能 resume）**；**B5-R1（完成）**：QEMU CI Stage 2（blocking）——`ci.yml` 去 `continue-on-error`/`[observe]` + artifact `if-no-files-found: error`；`check.ps1` 加 `manual QEMU examples + lanc new flow (GL-05)` Step（docs Step 后、QEMU boot smoke 前；`-FailOnBlocked`）；**全量门 22:07:57–22:25:50（1072.6s；1749/0/6/146；QEMU 8/8 PASS；QUALITY GATE PASSED；EVIDENCE COUNTS OK；docs Step PASS；孤儿 0）**；门刷新 `gl-05-qemu-verify-2026-12-22.json`（git_head f0c1d330）随提交；CI blocking 待回填；**B5-R2 继续**（回主线核心：GAP-03/07/25 下一刀；F-05/F-03 复评与候选 C 支持）；**B5-R2（进行中/门中）**：**GAP-03（P0）任意层 `Ref`/`Box` 接收者链方法自动解引用**——`rr: &mut &mut C` 调 `bump()`（MIR `ref mut _n.*.*`）/`get()`、`& &C` get、`&mut &mut Box<C>` bump、`&mut &C` 调 `&self` 允许；`&mut &T` 调 `&mut self` → `E-TYPE-MISMATCH`；check 逐层剥层 + lower `deref_chain` 任意层；`method_receiver` m4/b4 边界改判 + 新 `nested_ref_methods_auto_deref`；测试 1749→**1750**；定向 70/0 + l-hir/l-mir/l-borrow 过；evidence 1754/6/1748/1750 OK；**全量门进行中**（含 QEMU 8/8）；门/CI 结果待回填
 
+## 🌙 夜间自主推进（2026-12-22 22:5x；用户睡前授权）
+
+> 用户：“**都允许。我准备睡觉了。后面自行做决定。解决不了的就先搁置明早上我起来弄。**”Lead 已建夜间 goal（20 轮上限）；B5-R2 门后 independent 提交 P6；解决不了/缺资源项留明早。
+
+- **已批准**：云镜像下载（Debian/Ubuntu 及必要 Fedora/Rocky，~0.3–0.7GB；`Man大文件`、不入库、优先代理）用于 F-04 clean Linux VM；F-03/EV 在 C 上推进；GHA clean runner 脚本化。
+- **未获资源/不伪造**：Windows ISO/许可（交互 clean VM/UAC/升级回滚）→ 标 blocked/partial 留明早；真机/物理/板卡/NPU/arm64/物理 air-gap 仍 ENV_BLOCKED；L2/L3、R-09/GAP-31 留用户。
+- **C 固定 = `b1d569b8`**；B5-R1 `8e24c6b7`、B5-R2 不入 C（IR-23）；不因新改动移动 C；若需 C+1 由 Lead 明早/另行决定。
+- **夜间任务**：① B5-R2 门后 independent 提交 P6（IR-21/IR-05/15/18/19 关闭意见已确认）；② verify：F-03 Windows4+Linux3 在 C 审计、EV/readiness 在 C 重生成、F-04 Linux clean VM/安装/升级/回滚/离线；③ F-01/F-03/F-04 关闭证据与未解决项；④ 晨间摘要。
+- **不改**：CI/核心/dist/资产；不提前关闭 IR-06/F-01/F-03/F-04；不宣告 Gate-L/1.0/发布；P0 不 waiver。
+
 ## ✅ 候选 C 冻结（2026-12-22 22:2x，Lead）
 
 - **候选 C = `b1d569b8`**（>a7ae78bf；含 f32dc2ca+404c0fe9+34ce4f98+9f5383d7+0e955da6+3b28db3e+a2443e97 F-05 hook+b1d569b8）；**不再移动**；工作树 HEAD `05538915`（docs/verify after C）。
