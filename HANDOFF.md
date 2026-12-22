@@ -6,7 +6,7 @@
 
 ## ▶ 用户恢复（2026-12-22 18:50；重启后）
 
-- Hyper-V/WHPX/WSL Enabled；WSL 3.0.5 + **Ubuntu 2 已装并 Running**（首次启动/用户名初始化待用户确认；WSL localhost 代理未镜像提示）；QEMU TCG 58.9s / WHPX 37.9s 探针 PASS（仅 Alpine 探针；非 clean/真机）。
+- Hyper-V/WHPX/WSL Enabled；WSL 3.0.5 + **Ubuntu 2 已装并初始化**（用户 `gumeng`；仓库/外网 200；localhost 代理 warning 未阻断；**Linux 工具链 Rust 1.100.1/clang/lld/llvm/QEMU 后台安装中**）；QEMU TCG 58.9s / WHPX 37.9s 探针 PASS（仅 Alpine 探针；非 clean/真机）。
 - **主线 B4-R6**：**IR-15 P1**——Linux full 第 2–4 跑 preflight 过、`cargo test --workspace` **exit 101**、TAIL 注解未出现；静态根因候选：`shell: bash` 默认 `-e` + 仅 `set -uo pipefail` → `code=$?`/tail/`::error::`/`exit` 不可达；**修法** `set +e`/`|| code=$?` + `$GITHUB_STEP_SUMMARY` + 分 crate/不重定向；WSL Ubuntu 可用于本地复现；未绿前不计 GAP-25/L-01/1.0。
 - **修复**：F-01/F-07/F-05/F-06/DAP、F-02 两片已提交；**F-03 候选资产重建+Strict 为下一优先**（F-01 关闭前置）；F-02 余项/F-04/F-05 release.yml 挂接待做。
 - **docs**：**task-13 验收 `339f4383`**（D0.8 **18 模块/91 tests/5,355 行**，**行数过 5k 但 GL-06 未完成**：缺文件 I/O/LSP stdio/Win-Linux 双端/性能内存/dogfood-report，D1/D4 等 GL-08；GL-05 33 片段逐例 22+1+1+9、0 未验；教程 19/19；QEMU 8/8；**F9/F10**；QEMU CI Stage1 **未接入**；IR-13 增量 307,605）；**task-16 八期**：dogfood 收口报告、F9/F10 路由、GL-05 最终一致、QEMU CI Stage1 跟进、IR-13 增量。
