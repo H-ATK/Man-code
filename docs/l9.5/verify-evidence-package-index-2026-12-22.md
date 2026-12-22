@@ -65,6 +65,10 @@ powershell -NoProfile -ExecutionPolicy Bypass -File scripts\install-verify-artif
 - **未验不变**：Linux 宿主全量、clean VM/Fedora/离线/升级回滚、真机/SBC/SMP/多机、arm64、target 包 §18.4b、真实驱动/Pure dogfood；Gate-L `NOT_PASSED`；P0 GAP-25/07/03 `PARTIAL`；GAP-31 `OPEN`；无发布。
 - **本轮新增事实**（供评审参考）：Linux 可移植性静态分类（76/45 文件）、A-02..A-06 补丁建议、GHA 草案、preflight/skip-audit 脚本（均草案/未执行）；`scripts/linux-verify-portability-scan.ps1` 只读复现。
 - **B4-R4 `afd2f32f` + 首跑修复 `d78d3c94`（Linux job 未绿，不作为 Linux 证据）**：`ci.yml` 新增 `linux-full` job（`continue-on-error: true` 观察期）+ `checks.rs`/`cli.rs` A-02/A-03/A-04/A-06；Windows 门 1749/0/6/146 行/912.6s + evidence OK（见提交信息）；**Linux 首跑未进测试阶段**：preflight 缺 `qemu-system-riscv64/riscv32`（Ubuntu 24.04 需 `qemu-system-riscv`；已修 apt 追加）；**新 run 待回填；无测试阶段日志**；观察期口径见 handoff §1.5。不计入 L-01/GAP-25/1.0。
-- **F-01 进展（用户 17:48 确认修复 AI 正在修 F-01）**：截至本快照仍无 F 修复提交；F-01/F-03 保持开放，待修复提交+证据后本线复跑 `install-verify-artifacts`/`verify-release-readiness` 核对 SBOM/license/资产（不重复修、不抢门）。
+- **F-01 已提交（`0ad68c9d`，修复 AI 463）+ 证据 `docs/l6/repair-463-f01-release-license-mitnc-2026-12-22.md` / `repair-index-463-502.md` / acceptance §0.4**。**本线 17:57 只读复核（HEAD `cd285e26`；`verify-*-postf01.json`）**：
+  - `license_sbom.mismatch=False`；`REL-01` = **EVIDENCE_PRESENT**（原 DEFECT；DEFECT 5→4，EVIDENCE_PRESENT 0→1）；`REL-02` 仍 DEFECT；`artifacts.sums_consistent=false`/`stale=true`。
+  - `dist/stage`：license/SBOM 的 MIT findings **清零**；残余 3 findings = `file-hash-mismatch`（LICENSE、sbom.spdx.json）+ `commit-mismatch`（`9ccf705`）→ **F-03 重建/重生成 manifest 范围**。
+  - `dist/out`：仍 **8 findings**（旧 zip LICENSE/SBOM=MIT、SHA256SUMS 不符、manifest commit 旧 47dc7a0/9ccf705、Inno exe 未列 sums）→ **F-03 重建前不是有效候选资产集**；`EV-SBOM-LICENSE` 仍 MISSING（待 F-03 后重生成）。
+  - 事实口径：F-01 修复已在**源码 + 本地 stage** 落地并有提交/证据；`dist/out` 旧资产与 EV-SBOM-LICENSE 待 **F-03**。**F-01 关闭由 Lead/修复确认；F-03 保持开放直到重建+证据**；F-02/F-04/F-05/F-06/F-07 仍待。
 - **独立评审 L2 / task-9（引自评审文件与 HANDOFF，非本线结论）**：`independent-review` 报告（`bf31096b`）结论 `Gate-L NOT PASSED / 1.0 NOT COMPLETE / NOT READY TO RELEASE`，13 项发现（P0×3/P1×6/P2×4）、0 项关闭；task-9 响应矩阵/复评进行中；IR-14 HANDOFF 去重已由 Lead 完成（`a98a3839`）。评审结论/处置归评审员/Lead；本线仅提供事实索引。
 - **HANDOFF 17:31 状态**：F-01 仍开放（未见修复提交）；B4-R4 WIP = A-02..A-06 + Linux full job（观察期）；修复/主线门中只读、门后开工。**F 修复提交后本线须重新审计（当前 evening 审计为 WIP 之前快照）。**
