@@ -20,7 +20,8 @@
 | B4-R5 | 2026-12-22 | **Linux full 首跑迭代（进行中→18:17 用户暂停收口）**：preflight 缺 riscv qemu→修（qemu-system-riscv）；第二/三跑 preflight 通过、`cargo test --workspace` exit 101；失败细节需鉴权不可读 → 加 `::error::TAIL:` 末 15 行注解（`efe1b0f0` + 本提交）→ 下一跑定位；**未绿，不计 GAP-25/L-01/1.0**；`crates` 语义/测试数 1749 未变 | 首跑/二跑/三跑 CI 记录（run 51025163299 / 51027014642 / 51030744259）；无新增本机门（R4 门已绿 1749/0/6/146/912.6s） | ⏸ 暂停（18:17 用户：重启前） | 本提交 |
 | B4-R6 | 2026-12-22 | **Linux full 首跑迭代定位/修复**：注解失效根因（`shell: bash` 默认 `-e`→`set +e`）+ `--no-run` 编译检查步 + 失败注解（summary+FAILNAMES+panicked）；修 `find_tool_tests`（平台无关路径）、`manc/audit` 不可写路径、`checks` target host triple、宿主 ELF `-lm`（`frem`→`fmod`）；改动 `ci.yml`/`main.rs`/2 测试；Windows 测试数 1749 不变 | **Linux 第 7 跑 `51049235501`（a7ae78bf）全绿**（compile/test/ignored/upload；ci 四 job + release success）；本机全量门 19:46:42–20:02:17（935s；1749/0/6/146；docs Step PASS；evidence OK）；find_tool 5、audit 1、checks 1、const_eval 3 passed | ✅ 首绿（观察期未退出） | `8a7c77e5` + `a7ae78bf` + 状态提交 |
 | B4-R7 | 2026-12-22 | **Linux full 观察期退出**：第 8 跑 `51052629058`（`f32dc2ca`）第 2 绿（四 job 全 success）；`Skip/count audit`：passed=1636 failed=0 ignored=6 rows=144 failed_lines=0 **skip_lines=0**；覆盖差额 113=DAP 107+6 Windows 条件（无异常）；`ci.yml` 移除 `continue-on-error`、`linux-full` 转 **blocking**；无 crates 代码改动；Windows 1749 不变 | 第 7/8 跑连续绿 + audit notice；**第 9 跑 `51055034344`（404c0fe9）blocking 首跑全绿**（audit 同：1636/0/6/144/0 跳过）→ 连续 3 绿 | ✅ 观察期退出 + blocking 验证绿 | 本提交 |
-| B4-R8–R40 | — | 待续（**暂停中**：用户 2026-12-22 14:00 暂停指令；R3 收口后不自动开 R4；晚上恢复后按 B4 台账/优先级继续：GAP-25 parse/verify1/moves、GAP-03/GAP-07/GL-11c/GAP-28、R-06 后续 Linux full/可移植性 spike、M-01 证据重生成） | — | — | — |
+| B4-R8 | 2026-12-22 | **M-01 证据刷新**（主线段）：conformance `34ce4f98`（15/0；108+118=226；target 15；H2 差分 8/12/6/4；grammar 69/17/11/5/95；probes 8/0；wall 243.3s）；real-bench debug/release（checksum=true；median_c_over_man 0.915/0.916）；H3 soak 5×scale1 + 3×scale2 全过；elf-repro 2 次 rebuild equal + Alpine smoke ok（`de2842ba…`/4,334,976）；counts 1753/6/1747/1749；H2 单批 30 例新种子基；**候选 C 未冻结 → IR-04 待 C；代码零改动** | 各脚本 exit 0 + 报告核对；manifest↔报告漂移消除（grammar/groups/conformance/counts/elf） | ✅ 主线段证据 fresh（C 后重跑） | 本提交 |
+| B4-R9–R40 | — | 待续（**暂停中**：用户 2026-12-22 14:00 暂停指令；R3 收口后不自动开 R4；晚上恢复后按 B4 台账/优先级继续：GAP-25 parse/verify1/moves、GAP-03/GAP-07/GL-11c/GAP-28、R-06 后续 Linux full/可移植性 spike、M-01 证据重生成） | — | — | — |
 
 ## 每轮记录
 
@@ -75,3 +76,10 @@
 - 动作：`ci.yml` 移除 `continue-on-error: true`；job 更名 `linux-full (ubuntu; full workspace v1)`；**转 blocking**（失败即 CI 红）；**blocking 首跑 run `51055034344`（404c0fe9）全绿**（第 3 绿；审计一致）。
 - 口径：计 GAP-25「Linux 宿主原生全量构建/测试」子项（连续 2 绿 + skip 审计 + blocking）；**不关 GAP-25 整体、不写 1.0/Linux 全量通过**；IR-05 主线 RESOLVED 待 Lead/独立评审核对；Linux ELF `-g` 复现/fmt/clippy/H2/H3/真机/clean VM 待。
 - 文档：证据 §2.4、P-135、21 §369、三环 CI/GL-11j 行、17 编译器正确性行、HANDOFF、manifest、台账 R7。
+
+### B4-R8（2026-12-22 晚）— M-01 证据刷新：主线段 8 项在当前代码树重生成（候选 C 未冻结）
+- 起点 HEAD `34ce4f98`（R7 收口）；生成期间 docs 提交 `88c78972`/`f4b61818`（代码树不变）；**无 crates/scripts/Cargo 改动**；Windows 测试 1749 不变；未跑全量门（仅证据脚本自验）。
+- 刷新：evidence-counts（1753/6/1747/1749；commit 34ce4f98）；conformance-report（commit 34ce4f98；15/0；正 108/负 118/总 226；target 15；H2 差分 8/12/6/4；grammar 69/17/11/5/95=85+10；probes 8/0；groups 226；wall 243.3s）；real-bench debug/release（git_head 34ce4f98；reps 5；all_checksum_match=true；median 0.915/0.916）；H3 soak 1（5×scale1=5/0/30.5s）与 soak 2（3×scale2=3/0/33.01s）；linux-elf-repro -RunSmoke（commit f4b61818；musl 2 次 clean rebuild equal；hash de2842ba…；size 4,334,976；smoke ok=true）；H2 nightly 单批 30 例（新种子基 2026122201）。
+- 对齐：manifest grammar/conformance/groups/counts/elf 与报告一致（旧 drift 69/95 vs 65/77 消除）；报告 commit=生成时 HEAD（34ce4f98/f4b61818 代码树同）。
+- 口径：**候选 C 未冻结 → IR-04 仍待 C**（C 冻结后按 `m01-evidence-refresh-2026-12-22.md` §3 重跑）；不写 IR-04 CLOSED/候选证据包冻结；未跑：H3 overnight 8h、H2 多批/多晚、verify 项（linux-host-audit/verify-release-readiness）、F-01/F-03 资产/SBOM；Gate-L 未过/无发布/1.0 未完成。
+- 文档：`docs/l9.5/m01-evidence-refresh-2026-12-22.md`、P-136、21 §370、三环 17/CI 行、HANDOFF、manifest、台账 R8。

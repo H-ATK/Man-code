@@ -1,48 +1,48 @@
 ﻿{
     "schema":  "man-real-bench-report/v1",
-    "generated_at":  "2026-12-21T00:30:40+08:00",
+    "generated_at":  "2026-12-22T20:33:32+08:00",
     "host":  "GUMENG / Microsoft Windows 10.0.26300 ",
     "lanc":  "C:\\Users\\20823\\Desktop\\Man语言开发\\target\\debug\\lanc.exe",
     "lanc_version":  "lanc 0.1.0 (commit unknown)",
     "clang":  "C:\\Users\\20823\\llvm\\bin\\clang.exe",
     "clang_version":  "clang version 23.1.7 (https://github.com/llvm/llvm-project 6532c21545b74e8dbc62183785d397da73e2442e)",
-    "git_head":  "30c05ef6e567aad63b5530c624bb092e037c2af3db03c0de4934ffd80d3ddafa",
+    "git_head":  "34ce4f988cfe3bcb7e2342da56a321af9a076574da6e7b0760be4137893374e8",
     "reps":  5,
     "workloads":  [
                       {
                           "name":  "sort_heap",
                           "kind":  "sort",
                           "scale":  "N=600000 个 LCG 伪随机 i64，堆排序 O(n log n)",
-                          "man_ms":  74.49,
-                          "c_ms":  52.78,
-                          "speed_c_over_man":  0.709,
+                          "man_ms":  72.57,
+                          "c_ms":  61.23,
+                          "speed_c_over_man":  0.844,
                           "man_samples_ms":  [
-                                                 94.77,
-                                                 78.31,
-                                                 74.87,
-                                                 74.49,
-                                                 74.94
+                                                 111.37,
+                                                 74.57,
+                                                 103.38,
+                                                 75.4,
+                                                 72.57
                                              ],
                           "c_samples_ms":  [
-                                               64.31,
-                                               52.78,
-                                               64.08,
-                                               60.62,
-                                               60.39
+                                               65.59,
+                                               72.67,
+                                               61.23,
+                                               74.61,
+                                               74.57
                                            ],
-                          "man_rss_kb":  12716,
+                          "man_rss_kb":  12680,
                           "c_rss_kb":  8236,
                           "man_rss_samples_kb":  [
-                                                     12668,
-                                                     12704,
-                                                     12688,
-                                                     12700,
-                                                     12716
+                                                     12680,
+                                                     9516,
+                                                     9412,
+                                                     8816,
+                                                     10032
                                                  ],
                           "c_rss_samples_kb":  [
-                                                   8236,
                                                    8232,
-                                                   8236,
+                                                   8232,
+                                                   8228,
                                                    8236,
                                                    8228
                                                ],
@@ -54,38 +54,38 @@
                           "name":  "hashmap_kv",
                           "kind":  "hashmap",
                           "scale":  "32 万键插入/覆盖 + 64 万次查询/条件删除，i64→i64",
-                          "man_ms":  41.88,
-                          "c_ms":  28.55,
-                          "speed_c_over_man":  0.682,
+                          "man_ms":  43.12,
+                          "c_ms":  38.56,
+                          "speed_c_over_man":  0.894,
                           "man_samples_ms":  [
-                                                 50.34,
-                                                 41.88,
-                                                 57.96,
-                                                 45.93,
-                                                 58.73
+                                                 52.43,
+                                                 56.04,
+                                                 43.12,
+                                                 43.58,
+                                                 58.57
                                              ],
                           "c_samples_ms":  [
-                                               50.37,
-                                               28.61,
-                                               29.32,
-                                               43.35,
-                                               28.55
+                                               51.38,
+                                               43.5,
+                                               38.56,
+                                               39.87,
+                                               59.22
                                            ],
                           "man_rss_kb":  9612,
-                          "c_rss_kb":  15700,
+                          "c_rss_kb":  16480,
                           "man_rss_samples_kb":  [
                                                      9612,
-                                                     9608,
+                                                     7828,
                                                      9612,
-                                                     9608,
-                                                     9612
+                                                     9224,
+                                                     6536
                                                  ],
                           "c_rss_samples_kb":  [
-                                                   15700,
-                                                   14064,
-                                                   14236,
-                                                   14744,
-                                                   13500
+                                                   5888,
+                                                   16480,
+                                                   9724,
+                                                   10904,
+                                                   7420
                                                ],
                           "checksum":  "CHECKSUM=356590083",
                           "checksum_match":  true,
@@ -95,38 +95,38 @@
                           "name":  "bytes_parse",
                           "kind":  "parse",
                           "scale":  "80 万个数（~3.2MB 字节流）按字节状态机解析求和",
-                          "man_ms":  24.59,
-                          "c_ms":  28.22,
-                          "speed_c_over_man":  1.148,
+                          "man_ms":  23.96,
+                          "c_ms":  22.42,
+                          "speed_c_over_man":  0.936,
                           "man_samples_ms":  [
-                                                 25.57,
-                                                 24.59,
-                                                 29.14,
-                                                 28.13,
-                                                 27.78
+                                                 27.09,
+                                                 23.96,
+                                                 27.05,
+                                                 27.83,
+                                                 27.64
                                              ],
                           "c_samples_ms":  [
-                                               35.82,
-                                               28.22,
-                                               28.95,
-                                               28.36,
-                                               28.56
+                                               27.06,
+                                               22.42,
+                                               28.25,
+                                               27.87,
+                                               28.24
                                            ],
-                          "man_rss_kb":  8600,
-                          "c_rss_kb":  6648,
+                          "man_rss_kb":  6560,
+                          "c_rss_kb":  6124,
                           "man_rss_samples_kb":  [
-                                                     6568,
-                                                     8600,
-                                                     6568,
-                                                     6520,
-                                                     8472
+                                                     6508,
+                                                     5440,
+                                                     5532,
+                                                     6560,
+                                                     6552
                                                  ],
                           "c_rss_samples_kb":  [
-                                                   6604,
-                                                   6648,
-                                                   6484,
-                                                   6648,
-                                                   6584
+                                                   5180,
+                                                   5036,
+                                                   5672,
+                                                   6124,
+                                                   6124
                                                ],
                           "checksum":  "CHECKSUM=8803574",
                           "checksum_match":  true,
@@ -136,36 +136,36 @@
                           "name":  "text_build",
                           "kind":  "text",
                           "scale":  "40 万行 format + String 追加（~7MB 文本）",
-                          "man_ms":  58.28,
-                          "c_ms":  57.65,
-                          "speed_c_over_man":  0.989,
+                          "man_ms":  73.77,
+                          "c_ms":  73.16,
+                          "speed_c_over_man":  0.992,
                           "man_samples_ms":  [
-                                                 59.49,
-                                                 68.63,
-                                                 59.72,
-                                                 59.09,
-                                                 58.28
+                                                 77.28,
+                                                 90.4,
+                                                 73.77,
+                                                 75.14,
+                                                 73.82
                                              ],
                           "c_samples_ms":  [
+                                               77.04,
                                                74.23,
-                                               57.65,
-                                               60.76,
-                                               59.74,
-                                               60.17
+                                               73.16,
+                                               74.51,
+                                               74.28
                                            ],
-                          "man_rss_kb":  4568,
+                          "man_rss_kb":  4376,
                           "c_rss_kb":  3548,
                           "man_rss_samples_kb":  [
-                                                     4568,
-                                                     4504,
-                                                     4500,
-                                                     4504,
-                                                     4436
+                                                     3852,
+                                                     3852,
+                                                     3984,
+                                                     4376,
+                                                     3948
                                                  ],
                           "c_rss_samples_kb":  [
-                                                   3548,
-                                                   3548,
-                                                   3548,
+                                                   3544,
+                                                   3544,
+                                                   3544,
                                                    3548,
                                                    3544
                                                ],
@@ -177,38 +177,38 @@
                           "name":  "matmul",
                           "kind":  "numeric",
                           "scale":  "N=224 的 i64 矩阵乘（11.2M 次乘加）",
-                          "man_ms":  28.11,
-                          "c_ms":  26.92,
-                          "speed_c_over_man":  0.958,
+                          "man_ms":  25.7,
+                          "c_ms":  26.73,
+                          "speed_c_over_man":  1.04,
                           "man_samples_ms":  [
-                                                 28.88,
-                                                 29.09,
-                                                 29.12,
-                                                 28.68,
-                                                 28.11
+                                                 35.35,
+                                                 27.84,
+                                                 29.37,
+                                                 25.7,
+                                                 28.88
                                              ],
                           "c_samples_ms":  [
-                                               29.7,
-                                               28.78,
-                                               26.92,
-                                               28.59,
-                                               29.04
+                                               32.74,
+                                               27.07,
+                                               27.53,
+                                               27.16,
+                                               26.73
                                            ],
                           "man_rss_kb":  5148,
-                          "c_rss_kb":  4536,
+                          "c_rss_kb":  4472,
                           "man_rss_samples_kb":  [
-                                                     5148,
-                                                     5148,
+                                                     5096,
                                                      5144,
                                                      5148,
-                                                     5096
+                                                     5148,
+                                                     5148
                                                  ],
                           "c_rss_samples_kb":  [
-                                                   4532,
-                                                   4536,
-                                                   4536,
-                                                   4532,
-                                                   4536
+                                                   4472,
+                                                   4472,
+                                                   4472,
+                                                   4468,
+                                                   4472
                                                ],
                           "checksum":  "CHECKSUM=92562621",
                           "checksum_match":  true,
@@ -218,36 +218,36 @@
                           "name":  "alloc_churn",
                           "kind":  "alloc",
                           "scale":  "12 万个短命 Vec\u003ci64\u003e + 6 万个短命 String（增长 + 自动析构）",
-                          "man_ms":  27.52,
-                          "c_ms":  27.97,
-                          "speed_c_over_man":  1.016,
+                          "man_ms":  38.66,
+                          "c_ms":  27.21,
+                          "speed_c_over_man":  0.704,
                           "man_samples_ms":  [
-                                                 32.52,
-                                                 27.89,
-                                                 28.3,
-                                                 27.52,
-                                                 27.84
+                                                 38.66,
+                                                 43.13,
+                                                 43.07,
+                                                 43.66,
+                                                 43.26
                                              ],
                           "c_samples_ms":  [
-                                               39.72,
-                                               27.97,
-                                               29.27,
-                                               28.89,
-                                               28.48
+                                               30.29,
+                                               28.52,
+                                               28.16,
+                                               27.21,
+                                               28.34
                                            ],
                           "man_rss_kb":  3544,
                           "c_rss_kb":  3540,
                           "man_rss_samples_kb":  [
-                                                     3540,
-                                                     3544,
                                                      3544,
                                                      3540,
-                                                     3540
+                                                     3540,
+                                                     3544,
+                                                     3544
                                                  ],
                           "c_rss_samples_kb":  [
                                                    3540,
+                                                   3536,
                                                    3540,
-                                                   3532,
                                                    3540,
                                                    3540
                                                ],
@@ -256,7 +256,7 @@
                           "reps":  5
                       }
                   ],
-    "median_c_over_man":  0.974,
+    "median_c_over_man":  0.915,
     "median_definition":  "true median of per-workload speed_c_over_man (C/Man); even n = average of the two middle values (R21 修正：旧为 upper median)",
     "rss_definition":  "peak working set (KB) per run via Start-Process + PeakWorkingSet64 (Windows); per-workload = max over Reps runs; samples kept; includes runtime heap/stack mapped pages; Man/C measured identically",
     "all_checksum_match":  true,

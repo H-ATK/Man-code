@@ -1,9 +1,9 @@
 {
     "schema":  1,
     "tool":  "scripts/conformance-report.ps1",
-    "generated_at":  "2026-12-20T21:57:05+08:00",
-    "commit":  "4dd21e9",
-    "commit_full":  "4dd21e94c682ef05b93f02b2e7119d8f80683c7f14b69ecc3a622cae262f461c",
+    "generated_at":  "2026-12-22T20:29:46+08:00",
+    "commit":  "34ce4f98",
+    "commit_full":  "34ce4f988cfe3bcb7e2342da56a321af9a076574da6e7b0760be4137893374e8",
     "conformance":  {
                         "command":  "cargo test -p lanc --test conformance -- --nocapture",
                         "status":  "ok",
@@ -11,7 +11,7 @@
                         "tests_passed":  15,
                         "tests_failed":  0,
                         "tests_ignored":  0,
-                        "duration_seconds":  274.65,
+                        "duration_seconds":  231.14,
                         "positive_cases":  108,
                         "negative_cases":  118,
                         "total_cases":  226,
@@ -101,9 +101,9 @@
                               "tests_passed":  8,
                               "tests_failed":  0,
                               "tests_ignored":  0,
-                              "duration_seconds":  6.98,
+                              "duration_seconds":  9.35,
                               "regression_archive_cases":  10,
-                              "source_sha256":  "566da44a26e3dc816eac82383e400c84f024efe31e60459700e6b3ec3c9e21b1"
+                              "source_sha256":  "0ad2f56d222aa3fb7f39214ebc19862399f4efc516f4ba70bd90c543a44a4098"
                           },
     "grammar_contract":  {
                              "command":  "cargo test -p l-frontend --test grammar_contract -- --nocapture",
@@ -113,14 +113,14 @@
                              "tests_failed":  0,
                              "tests_ignored":  0,
                              "duration_seconds":  0.04,
-                             "rules":  65,
-                             "decisions":  12,
+                             "rules":  69,
+                             "decisions":  17,
                              "precedence_levels":  11,
-                             "samples":  77,
-                             "samples_accept":  71,
-                             "samples_reject":  6,
+                             "samples":  95,
+                             "samples_accept":  85,
+                             "samples_reject":  10,
                              "source_sha256":  "9b715e91a395a937d62009021423e12ae15af90692b2cb97a191831f7f3d69b0"
                          },
-    "wall_seconds":  284.6,
+    "wall_seconds":  243.3,
     "script_sha256":  "9b8a6af7ea112dd432eb3e9166fd041ef65b6d5feec2d18d439aa401b903a48d"
 }

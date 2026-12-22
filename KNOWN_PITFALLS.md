@@ -157,6 +157,13 @@
 - **回归**：`crates/lanc/tests/const_array_len.rs`（17 负例）、`crates/lanc/tests/const_len_expr.rs`（表达式正例 + 22 负例）、`l-types` 单测、`const_eval_ops.rs`/`const_eval_float_cast.rs`（共享语义）、`grammar_contract`（G-S-27..30）。
 - **证据**：`docs/l9.5/gl-11a-const-array-len-2026-12-19.md`、`docs/l9.5/gl-11a-const-len-expr-2026-12-19.md`、21 §253/§254。
 
+## P-136 M-01 证据刷新（B4-R8/2026-12-22 晚）：11 项 stale 中主线段 8 项在当前代码树重生成（conformance/real-bench×2/H3×2/elf-repro/counts/H2）；候选 C 未冻结 → 报告 commit=生成时 HEAD（34ce4f98/f4b61818），IR-04 仍需 C 冻结后重跑
+
+- **背景**：verify `verify-evidence-regen-plan-2026-12-22-p7.json`：14 项中 stale 11 / missing 2 / ok 1；IR-04 要求候选 C 上重生成证据；候选 C 未冻结。B4-R8 先刷新**主线段**证据，消除 manifest↔报告漂移（grammar 69/95、groups 226 等）。
+- **结果（代码树自 34ce4f98 起 crates/scripts/Cargo 零改动；HEAD f4b61818 仅 docs）**：conformance-report `commit=34ce4f98` 20:29:46：status=ok、15/0、正 108/负 118/总 226、target_runs 15、H2 差分 8/12/6/4、opt 5、probes 8/0、grammar 69/17/11/5/95/85/10、groups 226、wall 243.3s；real-bench debug/release `git_head=34ce4f98`、reps 5、all_checksum_match=true、median_c_over_man 0.915/0.916；H3 soak 5×scale1=5/0/30.5s、3×scale2=3/0/33.01s；elf-repro `commit=f4b61818`：musl 两次 clean rebuild equal、hash de2842ba…、size 4,334,976、smoke ok（QEMU Alpine Quick）；evidence-counts `commit=34ce4f98`：bins 129 / tests 1753 / ignored 6 / cargo-passed 1747 / gate_expected 1749；H2 nightly：单批 30 例新种子基 `-H2SeedBase 2026122201`（见 `h2-nightly-2026-12-22.json`，回填）。
+- **坑/经验**：① `real-bench.ps1` 要 debug 报告必须显式 `MAN_LANC=<repo>	arget\debug\lanc.exe`（缺省取 release；否则两份都是 release 结果）；② `linux-elf-repro -RunSmoke` 的 smoke 走 QEMU+Alpine（`%TEMP%lpine-virt.iso` + `alpine-bootoot`），全程 ~10min（2 次 musl release 构建 + QEMU 启动/命令）；③ PowerShell 生成的 JSON 常带 UTF-8 BOM → 读取用 `utf-8-sig`（否则 Python `json` 报 Unexpected UTF-8 BOM）；④ 报告 commit = 生成时 git HEAD：期间若有 Lead/docs 提交（如 `88c78972`/`f4b61818`）会记到不同 commit；**代码树未变**（`git diff 34ce4f98..HEAD -- crates scripts Cargo.toml Cargo.lock` 为空）须在证据里说明；⑤ 证据运行期间持 lock，避免与全量门/QEMU 互抢；⑥ `evidence-counts -Update` 需 `cargo test --list`（~1min；不改测试数）。
+- **仍开放**：H3 overnight 8h 未跑；H2 单批（多晚/多批仍缺）；EV-LINUX-AUDIT/EV-VERIFY-AUDIT（verify）；EV-ARTIFACTS/EV-SBOM-LICENSE（F-01/F-03）；**候选 C 未冻结 → IR-04 仍待 C**（届时按 `docs/l9.5/m01-evidence-refresh-2026-12-22.md` §3 重跑）；不写「IR-04 CLOSED」；不改 Gate-L/1.0 结论。
+
 ## P-135 Linux full 首跑迭代（B4-R5/R6）：注解失效根因（`shell: bash` 默认 `-e`）+ Linux 专属测试/链接 5 修（`find_tool_tests`、audit 不可写路径、target host triple、`frem`→`fmod` 需 `-lm`）；观察期未退出（2026-12-22 晚）
 
 - **背景**：R4 落地 `linux-full` 后四跑 `cargo test --workspace` exit 101，但 logs API 403/artifact 401 不可匿名读、注解却只有 `exit 101`；R6 定位到「注解代码根本没跑」+ 3 个 Linux 专属失败。
