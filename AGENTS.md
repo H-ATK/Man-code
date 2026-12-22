@@ -41,7 +41,7 @@
 ## 2. 角色与写入规则
 
 - **Lead**：计划/设计/评审/验收/文档；**不写 Man 代码**。当前 Lead 负责 AI 规则/交接/规划文档整理与 D93–D103 文档落地。
-- **主线 AI**：Gate-L 主线代码/测试/证据；当前轮次见 HANDOFF/台账（当前 B4-R5；以主线台账为准）；**主线优先**。**修复 AI**：**只负责修**（待修清单/回归/待修小修）；不推新特性、不抢主线、不接新功能任务；**用户 2026-12-22 已放行 F-01..F-04 开工（F-01 优先；主线门中只读、门后开工）**。
+- **主线 AI**：Gate-L 主线代码/测试/证据；当前轮次见 HANDOFF/台账（当前 B4-R5；以主线台账为准）；**主线优先**。**修复 AI**：**只负责修**（待修清单/回归/待修小修）；不推新特性、不抢主线、不接新功能任务；**用户 2026-12-22 22:5x 告知修复 AI 暂停；需要修时由 Lead 派只修子智能体**（不接新功能；**候选 C=`b1d569b8` 已冻结，修复不得静默改 C；post-C 修复是否进候选由 Lead 决定 C+1**；门中只读）。
 - **并行 AI-1 `docs-delivery`**（用户 2026-12-22 批准；`task-1`）：GL-05/06/07 + COMMON-01 文档/交付；只写 `docs/manual/**`、`docs/l7/dogfood-*`、`dogfood/**`、`docs/l9.5/gl-05/06/07/common-01/parallel-docs-*`、`scripts/manual-*`/`contract-*`；不碰核心/共享/主线 WIP；需要核心/CI 改动写请求给 Lead。
 - **并行 AI-2 `verify-release`**（`task-2`）：GL-09/10/11d + 安装/CI/Linux/真机验证；只写 `docs/l9.5/gl-09/10/11d/verify/release/parallel-verify-*`、`scripts/verify-*`/`linux-verify-*`/`install-verify-*`；不碰核心/共享/CI workflow；需要核心/CI 改动写请求给 Lead。
 - **独立评审 AI `independent-review`**（用户 2026-12-22 批准；`task-6`）：Gate-L/1.0 就绪度与证据 L2/L3 独立审计；**只读**，只写 `docs/l9.5/independent-review-*`；不实现、不改被审对象；独立于主线/docs/verify；向 Lead 汇报。

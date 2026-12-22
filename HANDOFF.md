@@ -24,6 +24,7 @@
 - **未获资源/不伪造**：Windows ISO/许可（交互 clean VM/UAC/升级回滚）→ 标 blocked/partial 留明早；真机/物理/板卡/NPU/arm64/物理 air-gap 仍 ENV_BLOCKED；L2/L3、R-09/GAP-31 留用户。
 - **C 固定 = `b1d569b8`**；B5-R1 `8e24c6b7`、B5-R2 不入 C（IR-23）；不因新改动移动 C；若需 C+1 由 Lead 明早/另行决定。
 - **夜间任务**：① B5-R2 门后 independent 提交 P6（IR-21/IR-05/15/18/19 关闭意见已确认）；② verify：F-03 Windows4+Linux3 在 C 审计、EV/readiness 在 C 重生成、F-04 Linux clean VM/安装/升级/回滚/离线；③ F-01/F-03/F-04 关闭证据与未解决项；④ 晨间摘要。
+- **修复 AI 已暂停（用户 22:5x）**：需要修时由 **Lead 派只修子智能体**（`repair`）；只修不推新特性；**候选 C=`b1d569b8` 固定，任何修复不得静默改 C；post-C 修复是否进候选由 Lead 决定 C+1**。当前无待修代码缺陷：F-05 完成；F-02 余项（rpm 本地/断电/磁盘/离线/clean VM）由 verify/F-04 验证；F-03/F-04 缺陷出现时 Lead 派 repair 并留证（验证线不改 dist/代码/CI）。
 - **不改**：CI/核心/dist/资产；不提前关闭 IR-06/F-01/F-03/F-04；不宣告 Gate-L/1.0/发布；P0 不 waiver。
 
 ## ✅ 候选 C 冻结（2026-12-22 22:2x，Lead）
