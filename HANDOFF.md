@@ -15,16 +15,17 @@
 ## 1. 当前状态（2026-12-22）
 
 - **Gate-L 未过；无任何已发布版本；1.0 未完成**（D103 包含全部设计清单项，范围以 19 §4.26 为准）。
-- **主线 B3-R21 进行中**（GAP-03/GL-11c `Box` 自动解引用方法调用 + `place_mutability` Box 链）：记录见 `docs/l9.5/gap-03-box-auto-deref-methods-2026-12-22.md`、`docs/l9.5/mainline-40-rounds-2026-12-21-b3.md`；文档记录测试 1743→1745；precheck/全量门/提交待主线回填。
-- **工作区代码 WIP（主线，未提交）**：`crates/l-hir/src/check.rs`、`crates/l-mir/src/lower.rs`、`crates/lanc/tests/method_receiver.rs`、`crates/lanc/tests/box_heap.rs`、`KNOWN_PITFALLS.md`、`status/manifest.json`。Lead 未改/未提交。
+- **主线 B3-R21 完成**（2026-12-22；代码/测试/文档 `cc359043` + 状态提交）——GAP-03/GL-11c **`Box` 自动解引用方法调用**（`b.len2()`/`b.bump()`/`b.take()`、`Box<Box<S>>`、`&Box<S>`、`&mut Box<S>`、trait impl 方法、`Box<C>` Copy 按值 self；与显式 `(*b)`/`(**b)` 同形；`b.take()` 搬进 callee、调用方只 `free` 外壳）+ **`place_mutability` Box 链递归**（`(**b).bump()`/`b.bump()` 需 `let mut b`；**嵌套 Box 容器写放开** `vec_push(*bb,..)`/`hashmap_insert(*mm,..)`）；`method_receiver.rs` 4→6、`box_heap.rs` 7 内容更新；测试 1743→**1745**；H3 仍过；precheck 1 次通过 + 全量门 **1745/0/6/146 行/766.1s** + 完整 conformance + evidence OK；记录 `docs/l9.5/gap-03-box-auto-deref-methods-2026-12-22.md`、`docs/l9.5/mainline-40-rounds-2026-12-21-b3.md`、`KNOWN_PITFALLS` P-130、21 §363、22 GAP-03/GAP-30、17 L8、三环 GL-11c。**用户要求：本轮结束后先核对设计清单/规划清单更新（D93–D103）**。
+- **工作区**：干净（R21 已提交/推送；`status/manifest.json` tests=1745）。**门期间 Lead 文档提交**（`1547a38f`/`d874d96c`/`65aa3800`/`e26c9177`）仅 docs/规则/规划 + 把 R21 文档入库；`crates`/`scripts`/`Cargo.*` 零改动 → 门所测代码树稳定。、`KNOWN_PITFALLS.md`、`status/manifest.json`。Lead 未改/未提交。
 - **修复 AI**：待命；无新派单（见 `待修清单`）。**Lead**：D93–D103 文档、Android 清理、AI 规则整理已完成。
-- **锁**：`C:\Users\20823\Desktop\Man本地文件\ai-write.lock`（当前空闲）。
+- **锁**：`C:\Users\20823\Desktop\Man本地文件\ai-write.lock`（当前空闲；R21 门中已释放）。
+- **R21 提交/CI**：`cc359043`（代码/测试/文档/证据/台账）+ 状态提交；`cc359043` 推送后 CI pending（核对/恢复后回填）；R20 `9fdc3295` ci success、`99abc355` ci+release success。
 - **Android**：相关设计/清单/历史条目已删除；不再保留 D100/D18；不得恢复。
 
 ## 2. 下一步
 
-1. **主线**：完成 R21 precheck/全量门；提交代码 + 测试 + 状态/台账/`KNOWN_PITFALLS`（只 add 自己的文件）；更新 `status/manifest.json`、本文件、`待修` 如需要；推送 main；CI/release 异步。
-2. **主线**：继续 B3-R22..R40（按台账/GAP 优先级）；主线核心先完成；其他线路后做。
+1. **主线**：R21 已收口并推送（`cc359043` + 状态提交；CI 异步，待回填）。**先按用户要求核对设计清单/规划清单更新（D93–D103）**：核对 19 §4.16–§4.26、17/22/24/三环/待修/交接/HANDOFF/AGENTS/compat/规划清单之间的一致性，输出核对结果（发现不一致报 Lead/用户；只改主线自己的文件）。
+2. **主线**：核对完成后按用户/Lead 指示继续 B3-R22..R40（按台账/GAP 优先级）；主线核心先完成；其他线路后做（D103）。
 3. **修复 AI**：等用户/Lead 派单（主线核心完成后、或用户明确并行）；只做 `待修` 范围。
 4. **Lead**：文档/设计/评审；D103 全范围跟踪；其他线路（嵌入式/编辑器/Pure/服务器/UI/驱动/兼容/包验证）按 D72 阶段后置。
 5. 所有 AI：开工读 `AGENTS.md`；新决策写 19；**不要再复制整段决策到多个文件**；共享文件写前抢锁；只 add 自己文件；轮末清孤儿。
