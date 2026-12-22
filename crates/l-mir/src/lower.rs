@@ -7823,6 +7823,24 @@ impl<'a> FnBuilder<'a> {
                                 ret: ty,
                             })
                         }
+                        l_hir::VecBuiltin::Extend => {
+                            let vec_ty2 = args.first()?.ty?;
+                            let elem = match self.types.data(vec_ty2) {
+                                l_types::TyData::Vec(e) => *e,
+                                l_types::TyData::Ref { inner, .. } => match self.types.data(*inner)
+                                {
+                                    l_types::TyData::Vec(e) => *e,
+                                    _ => return None,
+                                },
+                                _ => return None,
+                            };
+                            Some(Rvalue::VecExtend {
+                                vec: self.lower_place(&args[0])?,
+                                src: lowered.get(1)?.clone(),
+                                elem,
+                                ret: ty,
+                            })
+                        }
                         l_hir::VecBuiltin::Pop => {
                             let vec_ty2 = args.first()?.ty?;
                             let elem = match self.types.data(vec_ty2) {
@@ -9168,11 +9186,31 @@ impl<'a> FnBuilder<'a> {
                     self.types.data(*ty),
                     l_types::TyData::Ref { mutable: true, .. }
                 );
-                let mut place = self.lower_place(vec)?;
+                // B5-R16（GAP-03 修 R13 漏洞）：`&v`/`&mut v`（`vec` 是 Unary Ref/RefMut）**直接以 `v` 为基**，
+                // 不先降成临时 `&Vec`——`VecSlice` 的借用事实根 = `v`、持有者 = 切片目标（s），于是
+                // `let s: &[i64] = &v; vec_push(v, ..)` / `vec_extend(v, &v)` 按活跃借用拒绝（R13 旧路径事实挂
+                // 临时引用 → 漏报 → 扩容后 `s` 悬垂）。`r: &Vec`/`&mut Vec` 局部（非 Unary）仍走旧路径
+                // （基 = `r.*`，事实根 = `r`，与显式 `&r[a..b]` 一致）。
+                let place = match &vec.kind {
+                    HirExprKind::Unary {
+                        op: l_hir::UnOp::Ref | l_hir::UnOp::RefMut,
+                        expr: inner,
+                    } => {
+                        let inner_ty = inner.ty?;
+                        if !matches!(self.types.data(inner_ty), l_types::TyData::Vec(_)) {
+                            return None;
+                        }
+                        self.lower_place(inner)?
+                    }
+                    _ => {
+                        let mut p = self.lower_place(vec)?;
+                        p.projections.push(Projection::Deref { ty: vty });
+                        p
+                    }
+                };
                 if !self.uninit_read_ok(&place, vec.span) {
                     return None;
                 }
-                place.projections.push(Projection::Deref { ty: vty });
                 let len_tmp = self.new_live_temp(*len_ty);
                 self.emit(Statement::Assign {
                     place: Place::local(len_tmp),

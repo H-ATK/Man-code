@@ -396,6 +396,13 @@ pub enum Rvalue {
         ty: TyId,
         ret: TyId,
     },
+    /// B5-R16：`vec_extend(v, xs)`——把 `&[T]`（`{ptr,len}` 操作数）复制追加到 `Vec<T>`（可能增长/分配；写 `v`）。
+    VecExtend {
+        vec: Place,
+        src: Operand,
+        elem: TyId,
+        ret: TyId,
+    },
     /// L8c `vec_push(&mut Vec<T>, T)`：`vec` 是 `&mut Vec<T>`（指针）。
     VecPush {
         vec: Place,

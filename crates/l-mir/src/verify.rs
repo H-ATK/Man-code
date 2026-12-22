@@ -855,6 +855,9 @@ fn cs_transfer_impl(
                         Rvalue::VecPush { .. } => {
                             msgs.push("`vec_push` 可能分配".to_string());
                         }
+                        Rvalue::VecExtend { .. } => {
+                            msgs.push("`vec_extend` 可能分配".to_string());
+                        }
                         // GL-11c R36：`hashmap_insert` 可能增长（malloc）；CS 临界区内禁止。
                         Rvalue::HashMapInsert { .. } => {
                             msgs.push("`hashmap_insert` 可能分配".to_string());
@@ -1990,6 +1993,7 @@ fn rvalue_ty(f: &MirFn, rv: &Rvalue, types: &TypeTable) -> Option<TyId> {
         Rvalue::MemReplace { ty, .. } => Some(*ty),
         Rvalue::MemSwap { ret, .. } => Some(*ret),
         Rvalue::VecPush { ret, .. } => Some(*ret),
+        Rvalue::VecExtend { ret, .. } => Some(*ret),
         Rvalue::VecGet { ret, .. } => Some(*ret),
         Rvalue::VecPop { ret, .. } => Some(*ret),
         Rvalue::VecSet { ret, .. } => Some(*ret),
@@ -2319,6 +2323,10 @@ fn collect_used_locals(rv: &Rvalue, out: &mut Vec<l_hir::LocalId>) {
         Rvalue::VecPush { vec, value, .. } => {
             out.push(vec.local);
             collect_operand(value, out);
+        }
+        Rvalue::VecExtend { vec, src, .. } => {
+            out.push(vec.local);
+            collect_operand(src, out);
         }
         Rvalue::VecGet { vec, index, .. } => {
             out.push(vec.local);

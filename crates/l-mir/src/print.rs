@@ -487,6 +487,11 @@ fn print_rvalue(rv: &Rvalue, f: &MirFn, types: &TypeTable) -> String {
             print_place(vec, f, types),
             print_operand(value, f, types)
         ),
+        Rvalue::VecExtend { vec, src, .. } => format!(
+            "vec_extend({}, {})",
+            print_place(vec, f, types),
+            print_operand(src, f, types)
+        ),
         Rvalue::VecGet { vec, index, .. } => format!(
             "vec_get({}, {})",
             print_place(vec, f, types),

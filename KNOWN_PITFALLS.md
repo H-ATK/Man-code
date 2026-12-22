@@ -157,6 +157,16 @@
 - **回归**：`crates/lanc/tests/const_array_len.rs`（17 负例）、`crates/lanc/tests/const_len_expr.rs`（表达式正例 + 22 负例）、`l-types` 单测、`const_eval_ops.rs`/`const_eval_float_cast.rs`（共享语义）、`grammar_contract`（G-S-27..30）。
 - **证据**：`docs/l9.5/gl-11a-const-array-len-2026-12-19.md`、`docs/l9.5/gl-11a-const-len-expr-2026-12-19.md`、21 §253/§254。
 
+## P-154 GL-11c `vec_extend` + 修 R13 切片视图借用根（B5-R16/2026-12-23 凌晨）：extend helper 增长+源重定位；`&v` 直接以 `v` 为基
+
+- **① `vec_extend(v, xs)`**（`xs: &[T]`）：`&[..]`/`&arr`/`&Vec`/`&mut Vec`/切片/空 Vec 经 `coerce_ref_to_slice`；仅 Copy/纯数据元素；helper `@__man_vec_extend_{elem}`：预扩容（gcap≥len+n；malloc 失败 panic；memcpy 旧元素）→ **源指针重定位**（data∈[oldp,oldp+len*size) 则 data2=buf+(data-oldp)）→ 循环 load + `push_{elem}`（elem 并入 pushes）；自扩展 `vec_extend(v,&v)`（含增长）安全=快照语义；别名自扩展 `let s=&v; vec_extend(v,s)` 仍 E-BORROW-CONFLICT。
+- **② 修 R13 漏洞**：R13 `SliceFromVec` 先 `lower_place(&v)`→临时 `&Vec`→Deref，`VecSlice` 借用事实根=临时引用（语句末释放）→ `let s: &[i64] = &v; vec_push(v,..)` 漏报（扩容后 s 悬垂）且 `vec_set` 可写穿。现：`&v`/`&mut v`（Unary Ref/RefMut）**直接以 inner place 为基** → 事实根=v、持有者=切片目标；`r: &Vec`/`&mut Vec` 局部仍走旧路径（根=r）。
+- **允许**：`vec_extend` 各类源 + 自扩展（快照）；切片视图 NLL：`s[0]` 后 `vec_push` 允许；`ms[0]=7` 后 `vec_get` 允许。
+- **仍拒**：非 Copy 元素（E-UNSUPPORTED）、不可变目标、元数、源类型不符、别名自扩展（E-BORROW-CONFLICT）；`&v` 视图活着时写 v（`vec_push`/`vec_set`）E-BORROW-CONFLICT；`&mut v` 视图期间读/写 v 冲突。
+- **坑/注意**：① 自扩展直接 `vec_extend(v, &v)` **允许**（与 Rust 不同；helper 重定位保证内存安全，语义=先快照再追加）——若将来要 Rust 式拒绝需在 checker 检 args[0]/args[1] 根同源；② 别把 `&v` 视图与后续写混在同一活跃区间（NLL 以最后一次使用为界）；③ `vec_extend` 非 Copy 元素报 E-UNSUPPORTED（不是 E-TYPE-MISMATCH）；④ 测试数 1762→**1764**（+2 test：vec_extend、slice loan；1768/6/1762/1764）；B2-R30 `checks` 394→396（2 处）。
+- **测试**：`checks.rs` 新 `vec_extend_copy_runs_and_borrows`（`--run` 28；5 负例）、`vec_slice_view_borrow_loans`（`--run` 9；4 负例）；`checks vec_*` 32/32、`slice_*` 18/18；borrow/method/box 65/0。
+- **仍开放**：非 Copy extend、`vec_concat`、`&Box<Vec>`→slice、`r:&Vec` 视图传递借用、GAP-03/GL-11c 其余项。
+
 ## P-153 GL-11c `hashmap_entries(m) -> Vec<(i64,i64)>` 键值对快照（B5-R15/2026-12-23 凌晨）：`@__man_hashmap_entries` + `Rvalue::HashMapEntries`
 
 - **背景**：R38 有 `hashmap_keys`/`hashmap_values` 快照；无键值对快照 → 无法 `for (k,v)` 遍历。本轮：`hashmap_entries(m) -> Vec<(i64,i64)>`（只读；owned Vec；顺序=探查序；**跳过空槽/墓碑**：`state==1` 才收）；配 `for (k, v) in hashmap_entries(m)` 元组解构。

@@ -699,6 +699,9 @@ pub enum VecBuiltin {
     Free,
     /// `vec_push(&mut Vec<T>, T) -> ()`（倍增增长）
     Push,
+    /// B5-R16（GL-11c）：`vec_extend(v, xs)`——把 `&[T]` 源切片全部复制追加到 `Vec<T>` 末尾（可配 `&Vec`/数组/切片，
+    /// 经 `coerce_ref_to_slice` 强转）；`v` 须可变地点；元素须 Copy/纯数据（逐个 `vec_push` 复制）。
+    Extend,
     /// `vec_get(&Vec<T>, usize) -> T`（越界 panic）
     Get,
     /// `vec_pop(v) -> T`（空 Vec panic；长度减一）

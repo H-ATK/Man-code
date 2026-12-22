@@ -5053,6 +5053,8 @@ fn emit_vec_helpers(mir: &Mir, types: &TypeTable, out: &mut String) {
     let mut try_reserves: BTreeSet<u32> = BTreeSet::new();
     // 第 236 轮：`vec_with_capacity` 的按元素类型 helper（预分配）。
     let mut with_caps: BTreeSet<u32> = BTreeSet::new();
+    // B5-R16：`vec_extend` 的按元素类型 helper（循环调用 push helper）。
+    let mut extends: BTreeSet<u32> = BTreeSet::new();
     // 第 237 轮：`v[a..b]` 切片的按元素类型 helper（边界检查 + 胖指针视图）。
     let mut slices: BTreeSet<u32> = BTreeSet::new();
     // 第 243 轮：数组 `[T; N]` 切片 / `&[T]` 再切片的按元素类型 helper。
@@ -5079,6 +5081,9 @@ fn emit_vec_helpers(mir: &Mir, types: &TypeTable, out: &mut String) {
                     match value {
                         l_mir::Rvalue::VecPush { elem, .. } => {
                             pushes.insert(elem.0);
+                        }
+                        l_mir::Rvalue::VecExtend { elem, .. } => {
+                            extends.insert(elem.0);
                         }
                         l_mir::Rvalue::VecGet { elem, .. } => {
                             gets.insert(elem.0);
@@ -5155,6 +5160,10 @@ fn emit_vec_helpers(mir: &Mir, types: &TypeTable, out: &mut String) {
             }
         }
     }
+    // B5-R16：`vec_extend` 复用 push helper（逐元素 push；增长/析构/panic 语义与 `vec_push` 完全一致）。
+    for id in &extends {
+        pushes.insert(*id);
+    }
     for id in pushes {
         let elem = l_types::TyId(id);
         let ty = llvm_ty(types, elem);
@@ -5196,6 +5205,86 @@ fn emit_vec_helpers(mir: &Mir, types: &TypeTable, out: &mut String) {
              \x20 call void @l.panic() noreturn\n\
              \x20 unreachable\n\
              }}\n\n"
+        ));
+    }
+    // B5-R16：`vec_extend(v, data, n)`——先确保容量（增长 + 整体迁移旧元素），再循环 n 次 load → push helper。
+    // 自扩展安全：若 `data` 落在旧缓冲内（`vec_extend(v, &v)` / 经临时切片视图的别名），增长时把源指针重定位到
+    // 新缓冲同偏移（旧元素已先复制到新缓冲；追加位置 len.. ≥ 源区间终点（源 ≤ len），读写不重叠）。
+    // 不增长时旧缓冲原地有效（无 realloc）→ 源指针不变。push helper 已由上面 union 生成，且已预扩容到
+    // gcap ≥ len+n → 循环内 push 不会再增长。
+    for id in extends {
+        let elem = l_types::TyId(id);
+        let ty = llvm_ty(types, elem);
+        let size = types.layout_of(elem).size.max(1);
+        out.push_str(&format!(
+            "define void @__man_vec_extend_{id}(ptr %v, ptr %data, i64 %n) {{\n\
+             entry:\n\
+             \x20 %oldp = load ptr, ptr %v\n\
+             \x20 %lenp = getelementptr i8, ptr %v, i64 8\n\
+             \x20 %len = load i64, ptr %lenp\n\
+             \x20 %capp = getelementptr i8, ptr %v, i64 16\n\
+             \x20 %cap = load i64, ptr %capp\n\
+             \x20 %newlen = add i64 %len, %n\n\
+             \x20 %need = icmp ugt i64 %newlen, %cap\n\
+             \x20 br i1 %need, label %grow, label %copy\n\
+             grow:\n\
+             \x20 %cap2 = mul i64 %cap, 2\n\
+             \x20 %small = icmp ult i64 %cap2, 4\n\
+             \x20 %cap3 = select i1 %small, i64 4, i64 %cap2\n\
+             \x20 br label %gloop\n\
+             gloop:\n\
+             \x20 %gcap = phi i64 [ %cap3, %grow ], [ %gcap2, %gmore ]\n\
+             \x20 %gok = icmp uge i64 %gcap, %newlen\n\
+             \x20 br i1 %gok, label %alloc, label %gmore\n\
+             gmore:\n\
+             \x20 %gcap2 = mul i64 %gcap, 2\n\
+             \x20 br label %gloop\n\
+             alloc:\n\
+             \x20 %bytes = mul i64 %gcap, {size}\n\
+             \x20 %buf = call ptr @malloc(i64 %bytes)\n\
+             \x20 %isnull = icmp eq ptr %buf, null\n\
+             \x20 br i1 %isnull, label %fail, label %copyold\n\
+             copyold:\n\
+             \x20 %oldbytes = mul i64 %len, {size}\n\
+             \x20 %nonzero = icmp ne i64 %len, 0\n\
+             \x20 br i1 %nonzero, label %docopy, label %relocate\n\
+             docopy:\n\
+             \x20 call void @llvm.memcpy.p0.p0.i64(ptr %buf, ptr %oldp, i64 %oldbytes, i1 false)\n\
+             \x20 br label %relocate\n\
+             relocate:\n\
+             \x20 %dge = icmp uge ptr %data, %oldp\n\
+             \x20 %oldend = getelementptr i8, ptr %oldp, i64 %oldbytes\n\
+             \x20 %dlt = icmp ult ptr %data, %oldend\n\
+             \x20 %selfsrc = and i1 %dge, %dlt\n\
+             \x20 %dint = ptrtoint ptr %data to i64\n\
+             \x20 %oint = ptrtoint ptr %oldp to i64\n\
+             \x20 %diff = sub i64 %dint, %oint\n\
+             \x20 %newaddr = getelementptr i8, ptr %buf, i64 %diff\n\
+             \x20 %data2 = select i1 %selfsrc, ptr %newaddr, ptr %data\n\
+             \x20 call void @free(ptr %oldp)\n\
+             \x20 store ptr %buf, ptr %v\n\
+             \x20 store i64 %gcap, ptr %capp\n\
+             \x20 br label %copy\n\
+             copy:\n\
+             \x20 %datax = phi ptr [ %data, %entry ], [ %data2, %relocate ]\n\
+             \x20 br label %loop\n\
+             loop:\n\
+             \x20 %i = phi i64 [ 0, %copy ], [ %i1, %body ]\n\
+             \x20 %done = icmp uge i64 %i, %n\n\
+             \x20 br i1 %done, label %exit, label %body\n\
+             body:\n\
+             \x20 %off = mul i64 %i, {size}\n\
+             \x20 %src = getelementptr i8, ptr %datax, i64 %off\n\
+             \x20 %val = load {ty}, ptr %src\n\
+             \x20 call void @__man_vec_push_{id}(ptr %v, {ty} %val)\n\
+             \x20 %i1 = add i64 %i, 1\n\
+             \x20 br label %loop\n\
+             exit:\n\
+             \x20 ret void\n\
+             fail:\n\
+             \x20 call void @l.panic() noreturn\n\
+             \x20 unreachable\n\
+             }}\n"
         ));
     }
     for id in gets {
@@ -7766,6 +7855,21 @@ fn emit_rvalue(ctx: &mut FnCtx, rv: &Rvalue) -> (String, String) {
                 elem.0
             ));
             (t, ty)
+        }
+        Rvalue::VecExtend { vec, src, elem, .. } => {
+            let v = ctx.place_addr(vec);
+            let (sv, _) = emit_operand(ctx, src);
+            let data = ctx.tmp();
+            ctx.out
+                .push_str(&format!("  {data} = extractvalue {{ ptr, i64 }} {sv}, 0\n"));
+            let n = ctx.tmp();
+            ctx.out
+                .push_str(&format!("  {n} = extractvalue {{ ptr, i64 }} {sv}, 1\n"));
+            ctx.out.push_str(&format!(
+                "  call void @__man_vec_extend_{}(ptr {v}, ptr {data}, i64 {n})\n",
+                elem.0
+            ));
+            (String::new(), "void".to_string())
         }
         Rvalue::VecSet {
             vec,

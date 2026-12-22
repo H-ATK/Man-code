@@ -9500,6 +9500,179 @@ fn mut_ref_unsized_shared_reborrow() {
     let _ = std::fs::remove_dir_all(&home);
 }
 
+/// B5-R15（GL-11c）：**`hashmap_entries(m) -> Vec<(i64, i64)>` 键值对快照**（只读；分配；顺序未定义）——
+/// 配 `for (k, v) in hashmap_entries(m)` 迭代（元组解构）；只含 `state==1` 活项（**跳过空槽与墓碑**：
+/// insert 1/2/3 → remove 2 → 快照只含 1、3）；空表返回空 Vec（len 0、不分配）；`&HashMap`/`&mut HashMap`
+/// 局部经自动解引用接收（`hashmap_entries(r)`）；快照独立于后续表变更（复制出 owned Vec）。
+/// 负例：元数（`E-CALL-ARITY`）、非 HashMap 实参、`&m` 直接实参（非 place 解引用）、结果类型不符 → 诊断。
+/// `--run` 期望 242（498 % 256 = 2+440+55+1+0）。
+#[test]
+fn hashmap_entries_snapshot_run() {
+    let home = target_home("hashmap-entries");
+    let ok = source(
+        "hashmap_entries.man",
+        "#[panic_handler]\nfn on_panic() ! {\n    loop { }\n}\n\nfn main() i64 {\n    let mut m: HashMap<i64, i64> = hashmap_new()\n    hashmap_insert(m, 1i64, 10i64)\n    hashmap_insert(m, 2i64, 20i64)\n    hashmap_insert(m, 3i64, 30i64)\n    let _r = hashmap_remove(m, 2i64)\n    let e: Vec<(i64, i64)> = hashmap_entries(m)\n    let n = vec_len(e) as i64\n    let mut sum = 0i64\n    for (k, v) in e {\n        sum = sum + k * 100i64 + v\n    }\n    let mut m2: HashMap<i64, i64> = hashmap_new()\n    hashmap_insert(m2, 5i64, 50i64)\n    let r: &HashMap<i64, i64> = &m2\n    let e2: Vec<(i64, i64)> = hashmap_entries(r)\n    let mut sum2 = 0i64\n    for (k, v) in e2 {\n        sum2 = sum2 + k + v\n    }\n    let mut m3: HashMap<i64, i64> = hashmap_new()\n    hashmap_insert(m3, 7i64, 70i64)\n    let mr: &mut HashMap<i64, i64> = &mut m3\n    let e3: Vec<(i64, i64)> = hashmap_entries(mr)\n    let n3 = vec_len(e3) as i64\n    let m4: HashMap<i64, i64> = hashmap_new()\n    let e0: Vec<(i64, i64)> = hashmap_entries(m4)\n    let z = vec_len(e0) as i64\n    return n + sum + sum2 + n3 + z\n}\n",
+    );
+    let (code, out, err) = run_in(&home, &["--run", ok.to_str().expect("utf8")]);
+    assert_eq!(
+        code,
+        Some(242),
+        "hashmap_entries 快照应返回 242（498 % 256）：{out}{err}"
+    );
+
+    let negatives: &[(&str, &str, &str)] = &[
+        (
+            "hashmap_entries_arity.man",
+            "fn f() i64 {\n    let e = hashmap_entries()\n    return 0i64\n}\n",
+            "E-CALL-ARITY",
+        ),
+        (
+            "hashmap_entries_notmap.man",
+            "fn f() i64 {\n    let x: i64 = 1i64\n    let e = hashmap_entries(x)\n    return 0i64\n}\n",
+            "第一个参数必须是 `HashMap<i64, i64>`",
+        ),
+        (
+            "hashmap_entries_refarg.man",
+            "fn f() i64 {\n    let m: HashMap<i64, i64> = hashmap_new()\n    let e: Vec<(i64, i64)> = hashmap_entries(&m)\n    return 0i64\n}\n",
+            "这里是 `&HashMap<i64, i64>`",
+        ),
+        (
+            "hashmap_entries_expected.man",
+            "fn f() i64 {\n    let m: HashMap<i64, i64> = hashmap_new()\n    let e: Vec<i64> = hashmap_entries(m)\n    return 0i64\n}\n",
+            "`hashmap_entries` 的结果",
+        ),
+    ];
+    for (name, body, needle) in negatives {
+        let src = source(name, body);
+        let (ok, stderr) = compile(&["--check"], &src);
+        assert!(!ok, "{name} 必须报错");
+        assert!(
+            stderr.contains(needle)
+                && (stderr.contains("E-TYPE-MISMATCH") || stderr.contains("E-CALL-ARITY")),
+            "{name} 诊断不对（期望 {needle}）：{stderr}"
+        );
+    }
+    let _ = std::fs::remove_dir_all(&home);
+}
+
+/// B5-R16（GL-11c）：**`vec_extend(v, xs)` 批量追加**（`xs` 为 `&[T]`：可传 `&[..]` 数组字面量、`&arr`、`&Vec`、
+/// `&mut Vec`、切片视图、空 Vec；`coerce_ref_to_slice` 统一强转；元素 Copy/纯数据 → 逐个 push 复制）。
+/// 源码目标 `&v`（自扩展）与增长迁移：`vec_extend(v, &v)` 由 helper 重定位源指针（旧缓冲元素先复制到新缓冲、
+/// 源指针按偏移重定位）→ 结果 = 先快照再追加（`[1,2]` → `[1,2,1,2]`），增长（cap=4→8）后读回正确；
+/// 纯数据结构体 `Vec<P>` 自扩展同理。**仍拒**：非 Copy 元素（`E-UNSUPPORTED`）、不可变目标、元数、源类型不符、
+/// 别名自扩展（`let s: &[i64] = &v; vec_extend(v, s)` → `E-BORROW-CONFLICT`，`s` 持有 `v` 借用）。
+/// `--run` 期望 28（sum 20 + n 4 + ps[3].y 4）。
+#[test]
+fn vec_extend_copy_runs_and_borrows() {
+    let home = target_home("vec-extend");
+    let ok = source(
+        "vec_extend.man",
+        "#[panic_handler]\nfn on_panic() ! {\n    loop { }\n}\n\nstruct P {\n    x: i64,\n    y: i64,\n}\n\nfn main() i64 {\n    let mut v: Vec<i64> = vec_new()\n    vec_extend(v, &[1i64, 2i64])\n    let a = [3i64, 4i64]\n    vec_extend(v, &a)\n    vec_extend(v, &v)\n    let mut sum = 0i64\n    for x in v {\n        sum = sum + x\n    }\n    let mut ps: Vec<P> = vec_new()\n    let pa = [P(1i64, 2i64), P(3i64, 4i64)]\n    vec_extend(ps, &pa)\n    vec_extend(ps, &ps)\n    let n = vec_len(ps) as i64\n    return sum + n + vec_get(ps, 3usize).y\n}\n",
+    );
+    let (code, out, err) = run_in(&home, &["--run", ok.to_str().expect("utf8")]);
+    assert_eq!(
+        code,
+        Some(28),
+        "vec_extend 应返回 28（sum 20 + n 4 + 4）：{out}{err}"
+    );
+
+    let negatives: &[(&str, &str, &str, &str)] = &[
+        (
+            "vec_extend_noncopy.man",
+            "fn f() i64 {\n    let mut v: Vec<String> = vec_new()\n    let a = [string_from(\"a\")]\n    vec_extend(v, &a)\n    return 0i64\n}\n",
+            "E-UNSUPPORTED",
+            "只支持 Copy/纯数据元素",
+        ),
+        (
+            "vec_extend_immut.man",
+            "fn f() i64 {\n    let v: Vec<i64> = vec_new()\n    let a = [1i64]\n    vec_extend(v, &a)\n    return 0i64\n}\n",
+            "E-TYPE-MISMATCH",
+            "第一参必须是可变地点",
+        ),
+        (
+            "vec_extend_arity.man",
+            "fn f() i64 {\n    let mut v: Vec<i64> = vec_new()\n    vec_extend(v)\n    return 0i64\n}\n",
+            "E-CALL-ARITY",
+            "需要 2 个参数",
+        ),
+        (
+            "vec_extend_badsrc.man",
+            "fn f() i64 {\n    let mut v: Vec<i64> = vec_new()\n    let a = [1i32, 2i32]\n    vec_extend(v, &a)\n    return 0i64\n}\n",
+            "E-TYPE-MISMATCH",
+            "vec_extend 的源切片",
+        ),
+        (
+            "vec_extend_alias_self.man",
+            "fn f() i64 {\n    let mut v: Vec<i64> = vec_new()\n    vec_push(v, 1i64)\n    let s: &[i64] = &v\n    vec_extend(v, s)\n    return s[0]\n}\n",
+            "E-BORROW-CONFLICT",
+            "`v`",
+        ),
+    ];
+    for (name, body, code_want, needle) in negatives {
+        let src = source(name, body);
+        let (ok, stderr) = compile(&["--check"], &src);
+        assert!(!ok, "{name} 必须报错");
+        assert!(
+            stderr.contains(code_want) && stderr.contains(needle),
+            "{name} 诊断不对（期望 {code_want}/{needle}）：{stderr}"
+        );
+    }
+    let _ = std::fs::remove_dir_all(&home);
+}
+
+/// B5-R16（GAP-03 修 R13 漏洞）：**`&Vec<T>`→`&[T]` 切片视图的借用事实挂在 `v` 上**（不再挂临时 `&Vec`）——
+/// `let s: &[i64] = &v; vec_push(v, ..)` / `vec_set(v, ..)` 报 `E-BORROW-CONFLICT`（旧实现漏报：临时借用随语句
+/// 释放 → 扩容后 `s` 悬垂）；`let ms: &mut [i64] = &mut v` 期间读/写 `v` 也冲突；NLL 释放后（最后一次使用后）
+/// 再写/读允许（`s[0]` 后 `vec_push`；`ms[0] = 7` 后 `vec_get`）；`&Vec` 局部 `r` → `&[T]` 仍可用。
+/// `--run` 期望 9（1+7+1）。
+#[test]
+fn vec_slice_view_borrow_loans() {
+    let home = target_home("vec-slice-loans");
+    let ok = source(
+        "vec_slice_loans.man",
+        "#[panic_handler]\nfn on_panic() ! {\n    loop { }\n}\n\nfn main() i64 {\n    let mut v: Vec<i64> = vec_new()\n    vec_push(v, 1i64)\n    let s: &[i64] = &v\n    let c0 = s[0]\n    vec_push(v, 2i64)\n    let mut v2: Vec<i64> = vec_new()\n    vec_push(v2, 5i64)\n    let ms: &mut [i64] = &mut v2\n    ms[0] = 7i64\n    let c1 = vec_get(v2, 0usize)\n    let r: &Vec<i64> = &v\n    let t: &[i64] = r\n    let c2 = t[0]\n    return c0 + c1 + c2\n}\n",
+    );
+    let (code, out, err) = run_in(&home, &["--run", ok.to_str().expect("utf8")]);
+    assert_eq!(
+        code,
+        Some(9),
+        "切片视图借用/NLL 应返回 9（1+7+1）：{out}{err}"
+    );
+
+    let negatives: &[(&str, &str, &str)] = &[
+        (
+            "vec_slice_loan_push.man",
+            "fn f() i64 {\n    let mut v: Vec<i64> = vec_new()\n    vec_push(v, 1i64)\n    let s: &[i64] = &v\n    vec_push(v, 2i64)\n    return s[0]\n}\n",
+            "`v`",
+        ),
+        (
+            "vec_slice_loan_set.man",
+            "fn f() i64 {\n    let mut v: Vec<i64> = vec_new()\n    vec_push(v, 1i64)\n    let s: &[i64] = &v\n    vec_set(v, 0usize, 9i64)\n    return s[0]\n}\n",
+            "`v`",
+        ),
+        (
+            "vec_mut_slice_loan_push.man",
+            "fn f() i64 {\n    let mut v: Vec<i64> = vec_new()\n    vec_push(v, 1i64)\n    let ms: &mut [i64] = &mut v\n    vec_push(v, 2i64)\n    return ms[0]\n}\n",
+            "`v`",
+        ),
+        (
+            "vec_mut_slice_loan_read.man",
+            "fn f() i64 {\n    let mut v: Vec<i64> = vec_new()\n    vec_push(v, 1i64)\n    let ms: &mut [i64] = &mut v\n    let c = vec_get(v, 0usize)\n    return ms[0] + c\n}\n",
+            "`v`",
+        ),
+    ];
+    for (name, body, needle) in negatives {
+        let src = source(name, body);
+        let (ok, stderr) = compile(&["--check"], &src);
+        assert!(!ok, "{name} 必须报借用冲突");
+        assert!(
+            stderr.contains("E-BORROW-CONFLICT") && stderr.contains(needle),
+            "{name} 诊断不对（期望 E-BORROW-CONFLICT/{needle}）：{stderr}"
+        );
+    }
+    let _ = std::fs::remove_dir_all(&home);
+}
+
 /// 第 243 轮：数组 `[T; N]`、`&[T; N]`、`&[T]`/`&mut [T]` 的切片（含 `&[T]` 再切片）。
 /// `a[1..3]`/`r[2..4]`（&数组）/`xs[1..4]`（&[T]）/`xs2[0..2]`（&mut [T]）/`vs[1..3]`（Vec 切片的
 /// 切片）；运行期 `a<=b<=len` 否则 trap；借用：数组切片活着时写 `a[0]`、`&mut [T]` 切片活着时写

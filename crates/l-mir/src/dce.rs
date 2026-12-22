@@ -475,6 +475,10 @@ fn mark_rvalue(value: &Rvalue, read: &mut [u8]) {
             mark_place_write(vec, read);
             mark_operand(value, read);
         }
+        Rvalue::VecExtend { vec, src, .. } => {
+            mark_place_write(vec, read);
+            mark_operand(src, read);
+        }
         Rvalue::VecGet { vec, index, .. } => {
             mark_place_write(vec, read);
             mark_operand(index, read);
@@ -703,7 +707,7 @@ fn is_pure(value: &Rvalue) -> bool {
         Rvalue::VecLen { value, .. } => operand_is_pure(value),
         Rvalue::VecFree { .. } => false,
         Rvalue::MemReplace { .. } | Rvalue::MemSwap { .. } => false,
-        Rvalue::VecPush { .. } | Rvalue::VecGet { .. } => false,
+        Rvalue::VecPush { .. } | Rvalue::VecGet { .. } | Rvalue::VecExtend { .. } => false,
         // GL-11c R36：HashMap 内建都有副作用/可能 panic/读写堆表——永不当作纯计算删掉
         Rvalue::HashMapInsert { .. }
         | Rvalue::HashMapGet { .. }

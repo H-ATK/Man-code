@@ -16,5 +16,6 @@
 - CI/release：R11（`86afea6e`）ci/release success；**R12（`7e0e9685`）ci success + release success**（dev-latest=R12 提交；C 仍 b1d569b8 归档）；**R13（`c5af9bd4`）ci success + release success**（dev-latest=R13 提交；C 仍 b1d569b8 归档）；R14 推送后待回填；候选 C 仍 `b1d569b8`（B5 不入 C）。
 
 ## 3. 边界/后续
+- **（B5-R16 更新：R13 的 `SliceFromVec` 借用根漏洞已修——`&v`/`&mut v` 现直接以 `v` 为基，`let s: &[i64] = &v; vec_push(v,..)` 报 E-BORROW-CONFLICT；见 `gl-11c-vec-extend-and-slice-loan-2026-12-23.md`）**
 - 未做：`&Vec<T>`→`&[T]` 在 `for`/内建实参（`vec_sort(&v)` 等）——内建参数若走 `coerce_ref_to_slice` 自动生效，未逐一测；`&mut Vec<T>`→`&mut [T]` 写穿冲突（借用检查按 `VecSlice mutable=true` 既有语义，未专门负例）；`v[..]` 全区间语法；`&mut [T]`→`&[T]` unsized reborrow；`if` 分支；元组/结构体字段；GAP-03 其余项（FnOnce、`*r` 引用 T、自定义迭代器、线程/锁/SMP、泛型 move、Drop trait、流敏感、`Shared`）仍开放；GL-11c 未关闭。
 - 不声称 GL-11c/GAP-03 关闭/Gate-L 过/1.0 完成；诊断码 102；测试 1760。

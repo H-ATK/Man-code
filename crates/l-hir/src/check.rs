@@ -2653,6 +2653,61 @@ impl Checker<'_> {
                                 }
                                 Some(unit)
                             }
+                            // B5-R16（GL-11c）：`vec_extend(v, xs)`——`v` 可变地点 Vec；`xs` 为 `&[T]`（`&Vec`/数组/切片/`&mut Vec`
+                            // 经 `coerce_ref_to_slice` 强转）；元素须 Copy/纯数据（逐个 push 复制）；appended 数量 = xs.len。
+                            VecBuiltin::Extend => {
+                                if args.len() != 2 {
+                                    self.diags.push(Diagnostic::error(
+                                        codes::WRONG_ARITY,
+                                        expr.span,
+                                        "`vec_extend` 需要 2 个参数：`vec_extend(v, xs)`",
+                                    ));
+                                    return Some(unit);
+                                }
+                                let vec_ty_actual = self.infer(&mut args[0], None);
+                                let elem = vec_ty_actual.and_then(|t| self.vec_elem(t));
+                                let Some(elem) = elem else {
+                                    self.diags.push(Diagnostic::error(
+                                        codes::TYPE_MISMATCH,
+                                        args[0].span,
+                                        "`vec_extend` 的第一个参数必须是 `Vec<T>`",
+                                    ));
+                                    return Some(unit);
+                                };
+                                if !matches!(self.place_mutability(&args[0]), PlaceMut::Yes) {
+                                    self.diags.push(
+                                        Diagnostic::error(
+                                            codes::TYPE_MISMATCH,
+                                            args[0].span,
+                                            "`vec_extend` 要修改这个 Vec，第一参必须是可变地点（`let mut v`）",
+                                        )
+                                        .with_help("写 `let mut v: Vec<i64> = vec_new()` 再 `vec_extend(v, xs)`"),
+                                    );
+                                }
+                                if !element_copyable(self.types, elem, 0) {
+                                    self.diags.push(
+                                        Diagnostic::error(
+                                            codes::UNSUPPORTED,
+                                            expr.span,
+                                            "`vec_extend` 目前只支持 Copy/纯数据元素（非 Copy 元素的 clone/extend 语义未定）",
+                                        )
+                                        .with_help(
+                                            "用 `vec_push` 逐个构造，或 `vec_remove` 把元素从另一个 Vec 搬过来",
+                                        ),
+                                    );
+                                    return Some(unit);
+                                }
+                                let slice_ty = self.types.slice(elem);
+                                let want = self.types.reference(false, slice_ty);
+                                if self.infer(&mut args[1], Some(want)).is_some() {
+                                    self.coerce_ref_to_slice(&mut args[1], want);
+                                    self.coerce_ref_string_to_str(&mut args[1], want);
+                                    if let Some(t) = args[1].ty {
+                                        self.expect(t, want, args[1].span, "vec_extend 的源切片");
+                                    }
+                                }
+                                Some(unit)
+                            }
                             VecBuiltin::Get => {
                                 if args.len() != 2 {
                                     self.diags.push(Diagnostic::error(

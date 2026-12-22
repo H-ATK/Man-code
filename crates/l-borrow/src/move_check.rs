@@ -960,6 +960,11 @@ fn check_rvalue(
                 }
             }
         }
+        // B5-R16：`vec_extend(v, xs)`——读 v 与 xs 视图（无 move；元素复制在 codegen helper 内）。
+        Rvalue::VecExtend { vec, src, .. } => {
+            check_place(vec, dropped, f, span, report, types);
+            check_operand(src, dropped, f, span, report, types);
+        }
         Rvalue::VecPush { vec, value, .. } => {
             check_place(vec, dropped, f, span, report, types);
             check_operand(value, dropped, f, span, report, types);
