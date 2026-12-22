@@ -9336,13 +9336,23 @@ impl<'a> FnBuilder<'a> {
         span: l_frontend::Span,
     ) -> Option<Rvalue> {
         let raw_ty = scrutinee.ty?;
-        // B5-R10（GAP-03）：引用 scrutinee（`match &e`/`match &mut e`）→ 解一层读 tag；不消费（无载荷绑定，
-        // checker 已拒）；tag/字段读取走 `scrutinee_place.*`。标量引用由 lower_match_literals 解。
-        let (enum_ty, ref_scrutinee) = match self.types.data(raw_ty).clone() {
-            TyData::Ref { inner, .. } if matches!(self.types.data(inner), TyData::Enum(_)) => {
-                (inner, true)
+        // B5-R10/R11（GAP-03）：引用 scrutinee（`match &e`/`&mut e`/`&&e`…任意层，≤8）→ 逐层 `Deref` 读 tag；
+        // 不消费原 enum（`consuming=false`）；Copy 载荷绑定走既有 `EnumPayload` 拷贝（`scrutinee_place.*`）。
+        let (enum_ty, ref_scrutinee, ref_layers) = {
+            let mut t = raw_ty;
+            let mut layers: Vec<TyId> = Vec::new();
+            while let TyData::Ref { inner, .. } = self.types.data(t).clone() {
+                layers.push(inner);
+                t = inner;
+                if layers.len() >= 8 {
+                    break;
+                }
             }
-            _ => (raw_ty, false),
+            if !layers.is_empty() && matches!(self.types.data(t), TyData::Enum(_)) {
+                (t, true, layers)
+            } else {
+                (raw_ty, false, Vec::new())
+            }
         };
         // 第 256 轮：非枚举的标量（整数/bool/char）走字面量模式降级。
         if !matches!(self.types.data(enum_ty), TyData::Enum(_)) {
@@ -9355,9 +9365,11 @@ impl<'a> FnBuilder<'a> {
 
         let mut scrutinee_place = self.lower_place(scrutinee)?;
         if ref_scrutinee {
-            scrutinee_place
-                .projections
-                .push(Projection::Deref { ty: enum_ty });
+            for layer in &ref_layers {
+                scrutinee_place
+                    .projections
+                    .push(Projection::Deref { ty: *layer });
+            }
         }
         // R8：读未初始化的 match 被匹配值 → 拒绝。
         if !self.uninit_read_ok(&scrutinee_place, scrutinee.span) {
@@ -9591,21 +9603,31 @@ impl<'a> FnBuilder<'a> {
         span: l_frontend::Span,
     ) -> Option<Rvalue> {
         let raw_ty = scrutinee.ty?;
-        // B5-R10（GAP-03）：`match &x`/`&mut x`（标量引用）→ 解一层读值（`*scrutinee` 地点的 Copy）。
-        let (scrutinee_ty, ref_scrutinee) = match self.types.data(raw_ty).clone() {
-            TyData::Ref { inner, .. }
-                if self.types.is_integer(inner)
-                    || matches!(self.types.data(inner), TyData::Bool | TyData::Char) =>
-            {
-                (inner, true)
+        // B5-R10/R11（GAP-03）：`match &x`/`&mut x`/`&&x`（标量引用，任意层 ≤8）→ 逐层 `Deref` 读值（Copy）。
+        let (scrutinee_ty, ref_scrutinee, ref_layers) = {
+            let mut t = raw_ty;
+            let mut layers: Vec<TyId> = Vec::new();
+            while let TyData::Ref { inner, .. } = self.types.data(t).clone() {
+                layers.push(inner);
+                t = inner;
+                if layers.len() >= 8 {
+                    break;
+                }
             }
-            _ => (raw_ty, false),
+            let ok = !layers.is_empty()
+                && (self.types.is_integer(t)
+                    || matches!(self.types.data(t), TyData::Bool | TyData::Char));
+            if ok {
+                (t, true, layers)
+            } else {
+                (raw_ty, false, Vec::new())
+            }
         };
         let operand = if ref_scrutinee {
             let mut place = self.lower_place(scrutinee)?;
-            place
-                .projections
-                .push(Projection::Deref { ty: scrutinee_ty });
+            for layer in &ref_layers {
+                place.projections.push(Projection::Deref { ty: *layer });
+            }
             Operand::Copy(place)
         } else {
             self.lower_operand(scrutinee)?

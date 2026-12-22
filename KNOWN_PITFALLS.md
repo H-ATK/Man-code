@@ -157,6 +157,14 @@
 - **回归**：`crates/lanc/tests/const_array_len.rs`（17 负例）、`crates/lanc/tests/const_len_expr.rs`（表达式正例 + 22 负例）、`l-types` 单测、`const_eval_ops.rs`/`const_eval_float_cast.rs`（共享语义）、`grammar_contract`（G-S-27..30）。
 - **证据**：`docs/l9.5/gl-11a-const-array-len-2026-12-19.md`、`docs/l9.5/gl-11a-const-len-expr-2026-12-19.md`、21 §253/§254。
 
+## P-149 GAP-03 引用 `match` 增强：Copy 载荷绑定按值拷贝 + 任意层引用（B5-R11/2026-12-23 凌晨）：`element_copyable` 判绑定；循环剥 Ref
+
+- **背景**：R10 引用 scrutinee 只解一层、载荷绑定一律拒。本轮：① Copy/纯数据载荷绑定按值拷贝（`match &e { E::B(v) => v + 1 }`、`&mut e` 同；不搬走/不写回）；② 任意层引用（≤8）：`& &e`、`rr: &mut &mut E` 直接 `match rr`、`&rr`（3 层）、`& &x`。
+- **实现**：checker Match 臂循环剥 `TyData::Ref`（≤8）到 enum/整数/bool/char；`ref_match` 时 Variant 臂逐 binding：`element_copyable(self.types, ty, 0)` 为假才 `E-UNSUPPORTED`「引用 match 的 owned 载荷绑定暂不支持（Copy/纯数据载荷按值拷贝可绑定）」；Copy 绑定照常插 locals（payload 类型），lower 既有 `EnumPayload` 从 `scrutinee_place.*` 读拷贝（`consuming=false` 无 mark moved）。lower `lower_match`/`lower_match_literals` 循环剥 Ref 层并逐层 push `Deref{ty}`。
+- **坑/注意**：① **R10 测试负例改判**：`E::B(i64)` 绑定在 `&e`/`&mut e` 上现在是**允许**（按值拷贝）→ R10 测试负例改为 owned 载荷 `O::S(String)` 绑定；P-148/21 §382 边界已更新；② 写回载荷（`E::B(v) => { *v = .. }`）不支持（v 是副本）；owned 载荷绑定仍拒；③ `&&` 表达式是逻辑与 token，`match &&x` 解析失败，须 `& &x`（既有词法）；④ `match &mut e { E::B(v) => v*2 }` 的 v 是 i64 副本，不修改 e 载荷；⑤ 测试数 1757→**1758**（1762/6/1756/1758）；B2-R30 `checks` 389→390（2 处）。
+- **测试**：`checks.rs` 新 `match_ref_payload_copy_and_multilayer`（`--run` 153 = 1177 % 256）；R10 测试负例改 owned 载荷；`checks match_*` 8/8；borrow/method/box 65/0；gate 全量。
+- **仍开放**：引用绑定 `v: &T`/`&mut T`、写回载荷、`if let`/`while let`、`match` 块体/守卫、GAP-03 其余项；GAP-03 未关闭。
+
 ## P-148 GAP-03 `match &e`/`match &mut e`/`match &x` 引用 scrutinee 自动解一层（B5-R10/2026-12-23 凌晨）：只读 tag/值；引用载荷绑定仍拒
 
 - **背景**：`match m`（m: &mut E）旧报 `E-TYPE-MISMATCH`；须 `match *m` 或按值 `match m`（搬走 enum/owned 载荷）。本轮：引用 scrutinee 自动解一层（checker 解 `Ref{inner enum|标量}` → 内层；lower 在 `lower_place` 后 push `Deref{ty: inner}`，tag/值从 `scrutinee.*` 读）；**不消费**（`consuming=false`）、不搬载荷。

@@ -6265,18 +6265,29 @@ impl Checker<'_> {
             }
             HirExprKind::Match { scrutinee, arms } => {
                 let scrutinee_raw = self.infer(scrutinee, None)?;
-                // B5-R10（GAP-03）：`match &e` / `match &mut e`（引用 enum，或 `&i64`/`&bool`/`&char` 标量）
-                // 自动解一层读 tag/值；**载荷绑定**（`E::B(v)`）暂不支持（须显式 `match *m` 或匹配值本身），
-                // 下方变体臂检查绑定并报 `E-UNSUPPORTED`。`ref_match` 仅用于该诊断。
-                let (scrutinee_ty, ref_match) = match self.types.data(scrutinee_raw).clone() {
-                    TyData::Ref { inner, .. }
-                        if matches!(self.types.data(inner), TyData::Enum(_))
-                            || self.types.is_integer(inner)
-                            || matches!(self.types.data(inner), TyData::Bool | TyData::Char) =>
-                    {
-                        (inner, true)
+                // B5-R10/R11（GAP-03）：`match &e` / `match &mut e` / `match &&e` 等**任意层引用**（enum 或
+                // `&i64`/`&bool`/`&char` 标量）自动逐层解引用读 tag/值（≤8 层）；`ref_match=true`。
+                // R11：引用 scrutinee 的**载荷绑定**：Copy/纯数据载荷按值拷贝允许（`E::B(v) => v`）；
+                // 非 Copy（owned）载荷绑定仍 `E-UNSUPPORTED`（用 `match m` 按值 / `match *m`）。
+                let (scrutinee_ty, ref_match) = {
+                    let mut t = scrutinee_raw;
+                    let mut peeled = 0u32;
+                    while let TyData::Ref { inner, .. } = self.types.data(t).clone() {
+                        t = inner;
+                        peeled += 1;
+                        if peeled >= 8 {
+                            break;
+                        }
                     }
-                    _ => (scrutinee_raw, false),
+                    let ok = peeled > 0
+                        && (matches!(self.types.data(t), TyData::Enum(_))
+                            || self.types.is_integer(t)
+                            || matches!(self.types.data(t), TyData::Bool | TyData::Char));
+                    if ok {
+                        (t, true)
+                    } else {
+                        (scrutinee_raw, false)
+                    }
                 };
 
                 let enum_eid = match self.types.data(scrutinee_ty).clone() {
@@ -6397,17 +6408,23 @@ impl Checker<'_> {
                                 );
                             }
 
-                            if ref_match && bindings.iter().any(|b| b.is_some()) {
-                                self.diags.push(
-                                    Diagnostic::error(
-                                        codes::UNSUPPORTED,
-                                        arm.span,
-                                        "引用 `match` 的载荷绑定暂不支持（`match &e`/`match &mut e` 只能匹配无载荷绑定的变体/`_`）",
-                                    )
-                                    .with_help(
-                                        "要绑定载荷：`match *m`（Copy 载荷）或 `match m`（按值匹配）；引用载荷绑定后续轮",
-                                    ),
-                                );
+                            // B5-R11：引用 scrutinee 的载荷绑定——Copy/纯数据载荷按值拷贝允许；owned 载荷仍拒。
+                            if ref_match {
+                                let non_copy = bindings.iter().zip(fields.iter()).any(|(b, ty)| {
+                                    b.is_some() && !element_copyable(self.types, *ty, 0)
+                                });
+                                if non_copy {
+                                    self.diags.push(
+                                        Diagnostic::error(
+                                            codes::UNSUPPORTED,
+                                            arm.span,
+                                            "引用 `match` 的 owned 载荷绑定暂不支持（Copy/纯数据载荷按值拷贝可绑定）",
+                                        )
+                                        .with_help(
+                                            "owned 载荷：`match m` 按值匹配（搬走）或用 `match *m`；引用绑定（`v: &T`/`&mut T`）后续轮",
+                                        ),
+                                    );
+                                }
                             }
                             for (local, ty) in bindings.iter().zip(fields.iter()) {
                                 if let Some(local) = local {

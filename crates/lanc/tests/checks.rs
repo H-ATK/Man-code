@@ -9262,8 +9262,9 @@ fn builtin_chain_receivers_auto_deref() {
 /// B5-R10（GAP-03）：**`match &e` / `match &mut e`（enum 引用 scrutinee）与 `match &x`（标量引用）自动解一层**——
 /// 只读 tag/值：unit 变体/`_`/`E::B(_)` 无载荷绑定模式（`&e` 不改原值、`&mut e` 后可再赋值）；`&i64`/`&mut i64`
 /// 字面量模式 + `_`、`&bool` 字面量 + `_`；enum 含 owned 载荷时 `match &o { O::S(_) => .. }` 不搬走、之后可 `match o`
-/// 按值取载荷。**载荷绑定**（`E::B(v)`）在引用 scrutinee 上仍拒绝（`E-UNSUPPORTED`「引用 `match` 的载荷绑定暂不支持」；
-/// 用 `match *m`（Copy 载荷）或 `match m`）。`--run` 期望 137（2+10+5+7+9+1+100+3）。
+/// 按值取载荷。**owned 载荷绑定**（`O::S(s)`）在引用 scrutinee 上仍拒绝（`E-UNSUPPORTED`「引用 `match` 的 owned 载荷绑定暂不支持」；
+/// Copy/纯数据载荷绑定自 B5-R11 起按值拷贝允许，见 `match_ref_payload_copy_and_multilayer`；`match *m`/`match m` 既有）。
+/// `--run` 期望 137（2+10+5+7+9+1+100+3）。
 #[test]
 fn match_ref_scrutinee_unit_and_scalar() {
     let home = target_home("match-ref-scrut");
@@ -9278,22 +9279,22 @@ fn match_ref_scrutinee_unit_and_scalar() {
         "引用 scrutinee match 应返回 137（2+10+5+7+9+1+100+3）：{out}{err}"
     );
 
-    // ① 引用 scrutinee 的载荷绑定 → E-UNSUPPORTED（&mut e / &e 两种）
+    // ① 引用 scrutinee 的 **owned** 载荷绑定 → E-UNSUPPORTED（&mut o / &o 两种；Copy 载荷绑定见 R11 测试）
     for (name, body) in [
         (
-            "ref_match_mut_bind.man",
-            "enum E {\n    A,\n    B(i64),\n}\nfn f() i64 {\n    let mut e: E = E::B(5i64)\n    let v = match &mut e { E::A => 1i64, E::B(v) => v }\n    return v\n}\n",
+            "ref_match_mut_owned_bind.man",
+            "enum O {\n    Nil,\n    S(String),\n}\nfn f() i64 {\n    let mut o: O = O::S(string_from(\"ab\"))\n    let v = match &mut o { O::Nil => 0i64, O::S(s) => string_len(s) as i64 }\n    return v\n}\n",
         ),
         (
-            "ref_match_shared_bind.man",
-            "enum E {\n    A,\n    B(i64),\n}\nfn f() i64 {\n    let e: E = E::B(5i64)\n    let v = match &e { E::A => 1i64, E::B(v) => v }\n    return v\n}\n",
+            "ref_match_shared_owned_bind.man",
+            "enum O {\n    Nil,\n    S(String),\n}\nfn f() i64 {\n    let o: O = O::S(string_from(\"ab\"))\n    let v = match &o { O::Nil => 0i64, O::S(s) => string_len(s) as i64 }\n    return v\n}\n",
         ),
     ] {
         let src = source(name, body);
         let (ok, stderr) = compile(&["--check"], &src);
-        assert!(!ok, "{name} 载荷绑定必须报错");
+        assert!(!ok, "{name} owned 载荷绑定必须报错");
         assert!(
-            stderr.contains("E-UNSUPPORTED") && stderr.contains("引用 `match` 的载荷绑定暂不支持"),
+            stderr.contains("E-UNSUPPORTED") && stderr.contains("引用 `match` 的 owned 载荷绑定暂不支持"),
             "{name} 诊断不对：{stderr}"
         );
     }
@@ -9308,6 +9309,26 @@ fn match_ref_scrutinee_unit_and_scalar() {
     assert!(
         stderr.contains("E-MATCH-NON-EXHAUSTIVE") && stderr.contains("C"),
         "穷尽性诊断不对：{stderr}"
+    );
+    let _ = std::fs::remove_dir_all(&home);
+}
+
+/// B5-R11（GAP-03）：引用 scrubinee `match` 增强—— ① **Copy/纯数据载荷绑定按值拷贝**：`match &e { E::B(v) => v + 1 }`、
+/// `match &mut e { E::B(v) => v * 2 }`（不搬走、不写回；owned 载荷绑定仍拒，R10 测试覆盖）；② **任意层引用**（≤8 层）：
+/// `match & &e`、`rr: &mut &mut E` 直接 `match rr`、`match &rr`（3 层）与 `match & &x`（`&&i64`）逐层 Deref 读 tag/值。
+/// 测试用 `& &`/`&mut &mut`（`&&` 表达式是逻辑与 token，需空格）。`--run` 期望 153（6+10+100+1000+10+1+50=1177 → 1177 % 256=153）。
+#[test]
+fn match_ref_payload_copy_and_multilayer() {
+    let home = target_home("match-ref-r11");
+    let ok = source(
+        "match_ref_r11.man",
+        "#[panic_handler]\nfn on_panic() ! {\n    loop { }\n}\n\nenum E {\n    A,\n    B(i64),\n    C,\n}\n\nenum O {\n    Nil,\n    S(String),\n}\n\nfn main() i64 {\n    let e: E = E::B(5i64)\n    let a = match &e { E::A => 1i64, E::B(v) => v + 1i64, E::C => 3i64 }\n    let mut e2: E = E::A\n    let b = match &mut e2 { E::A => 10i64, E::B(v) => v * 2i64, E::C => 30i64 }\n    let mut x: i64 = 7i64\n    let c = match & &x { 7i64 => 100i64, _ => 0i64 }\n    let mut e3: E = E::C\n    let d = match & &e3 { E::C => 1000i64, _ => 0i64 }\n    let mut r3: &mut E = &mut e3\n    let rr3: &mut &mut E = &mut r3\n    let d2 = match rr3 { E::C => 10i64, _ => 0i64 }\n    let d3 = match &rr3 { E::C => 1i64, _ => 0i64 }\n    let o: O = O::S(string_from(\"ab\"))\n    let g = match &o { O::Nil => 0i64, O::S(_) => 50i64 }\n    return a + b + c + d + d2 + d3 + g\n}\n",
+    );
+    let (code, out, err) = run_in(&home, &["--run", ok.to_str().expect("utf8")]);
+    assert_eq!(
+        code,
+        Some(153),
+        "引用 match Copy 载荷绑定/多层引用应返回 153（1177 % 256）：{out}{err}"
     );
     let _ = std::fs::remove_dir_all(&home);
 }
