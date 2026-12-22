@@ -1,0 +1,40 @@
+{
+  "schema": "man-f05-devlatest-audit-blocked/v1",
+  "generated_at": "2026-12-22T21:25:30+08:00",
+  "operator": "并行 AI-2 verify-release (task-14)",
+  "mode": "只读 API 核对；未下载任何资产；未改 CI/核心/dist；不猜证",
+  "trigger_rule": "Lead：run 511（51067275135）绿且 dev-latest 稳定后做 F-05 审计；若 run 511 失败/资产仍非一致，立即写清 blocked，不重下/不猜；512 等",
+  "blocked_reason": "release run 511 (head a2443e97) = cancelled（非 success）；release 510 (head 934c502a) 仍 in_progress 且正在改写 dev-latest（Linux 3 资产已更新、Windows full/Inno 仍旧、portable 旧 12-12、无 provenance）；dev-latest 仍 8 资产、跨 run 混合/在变动 → 非一致集；F-05/IR-21 未验证；候选 C 未冻结",
+  "release_runs_2125": [
+    { "id": 51068716346, "head": "b1d569b8", "status": "pending", "conclusion": "", "note": "下一次 F-05 目标（含 a2443e97 F-05 hook）" },
+    { "id": 51067275135, "head": "a2443e97", "status": "completed", "conclusion": "cancelled", "updated_at": "2026-12-22T13:24:25Z", "note": "原定 F-05 验证 run（511）被取消" },
+    { "id": 51067213893, "head": "934c502a", "status": "in_progress", "conclusion": "", "updated_at": "2026-12-22T13:24:42Z", "note": "正在写 dev-latest" },
+    { "id": 51056460711, "head": "81cdbc9a", "status": "completed", "conclusion": "success", "updated_at": "2026-12-22T12:42:48Z" }
+  ],
+  "dev_latest_2125": {
+    "updated_at": "2026-12-22T13:24:34Z",
+    "assets_count": 8,
+    "assets": [
+      { "name": "man-lang-0.1.0-1.x86_64.rpm", "size": 129310466, "updated_at": "2026-12-22T13:24:29Z", "digest": "sha256:f6748987d5291d288dcf08261e0bb1bcdb48e46dcd6453ba29d65c47d4a3491a" },
+      { "name": "man-lang-0.1.0-linux-x86_64-full.tar.gz", "size": 174042431, "updated_at": "2026-12-22T13:24:32Z", "digest": "sha256:0846ba43f55bc9bd4a2a484392ac1f3f13bd74c40562a271a12f59663805840b" },
+      { "name": "man-lang-0.1.0-x86_64-pc-windows-msvc-full.zip", "size": 153457026, "updated_at": "2026-12-22T12:42:41Z", "digest": "sha256:efd802def8aecad75d9905251b6f48c8c245e1c9a7a786b0f8d41ae63a068730" },
+      { "name": "man-lang-0.1.0-x86_64-pc-windows-msvc-portable.zip", "size": 834480, "updated_at": "2026-12-12T12:08:37Z", "digest": "sha256:baee3aba074477cba8ef67f87e29af3c1d40cae3f3d6df0e6ab341ced48807c7", "note": "旧 12-12" },
+      { "name": "man-lang_0.1.0_amd64.deb", "size": 172845370, "updated_at": "2026-12-22T13:24:29Z", "digest": "sha256:2f08d0ebd7e466bca84c350620aa83ae7256ee40ef9c6d0304ade0e5aba1e865" },
+      { "name": "ManLang-Setup-0.1.0-x64.exe", "size": 89789792, "updated_at": "2026-12-22T12:42:39Z", "digest": "sha256:835beff24766c7bc5ee87bfe68c588a94647ce68efd882ba4292f37b413978a7" },
+      { "name": "SHA256SUMS", "size": 514, "updated_at": "2026-12-22T12:42:44Z", "digest": "sha256:1010b6ce359a9685523f31202941cd0f44cc80b1d9e936ef86779f1d72262206" },
+      { "name": "SHA256SUMS-linux", "size": 291, "updated_at": "2026-12-22T13:24:34Z", "digest": "sha256:2bcef941e7fcf9003dc6ff77e9c8ca185147d039bc470a6e6823ff86a3a59603" }
+    ],
+    "missing": ["release-provenance.json"],
+    "inconsistencies": [
+      "assets_count=8（期望 9：缺 release-provenance.json）",
+      "portable 仍旧 12-12（baee3aba… 834,480B），非本次构建",
+      "Windows full/Inno 为 12:42Z（旧 run），Linux 3 资产为 13:24Z（run 510）→ 跨 run 混合",
+      "SHA256SUMS 为 12:42Z 旧（列旧 full/Inno/portable）；SHA256SUMS-linux 为 13:24Z 新 → 两 sums 不同步",
+      "release 510 仍 in_progress → dev-latest 可能继续变动"
+    ]
+  },
+  "next_target": { "release_run": 51068716346, "head": "b1d569b8", "status": "pending", "note": "含 a2443e97（F-05 hook）；待 510 完成后运行" },
+  "awaiting": ["510 完成/新 release run 绿", "dev-latest 稳定为 9 资产一致（portable 新 + provenance + 同 commit 全量）", "随后运行 scripts/verify-f05-devlatest-audit.ps1 -Download（代理 127.0.0.1:60721；下载到 Man大文件，不入库）"],
+  "no_downloads_made": true,
+  "boundary": "未下载资产；未跑 cargo/构建/安装器；未改 CI/核心/dist；F-05/IR-21 关闭归 independent/Lead；候选 C 未冻结；F-01 OPEN；不写通过"
+}

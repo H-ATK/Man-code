@@ -111,6 +111,14 @@
 - **状态不变**：本地集仍 **pre-audit only**（D107）；候选 C 须 >a7ae78bf 含 f32dc2ca+404c0fe9/34ce4f98（IR-19；未冻结）；8a7c77e5 预审快照过时；dev-latest 仍非一致集（20:14Z 在变动；不重下）；F-05/CI 挂 portable+provenance=头号卡点；**F-01 保持 FIXED_AWAITING_REVIEW/OPEN**（恢复前不得作关闭依据，恢复后仍需 F-03 余项+independent+F-04+IR-20）；F-03 未全关；F-04 待；**IR-05/IR-15 = independent task-18 FIXED_AWAITING_REVIEW**；**GAP-25 不整体关闭**；blocking 第 3 绿 `51055034344`（404c0fe9）已全绿（主线 `34ce4f98`）；B4-R8 M-01 证据刷新 `9f5383d7`；smoke 不写真实 dist/out 守卫待修复 AI 确认（475 已改 TEMP 布局）。
 - **未做**：安装器/Inno 复跑（修复 AI 证据）；F-04 clean VM；候选 C 重预审；日志归档（401/403）；不改 CI/核心/dist；不写通过。
 
+## 14. 21:25 F-05/dev-latest 审计 **BLOCKED**（run 511 取消；dev-latest 在变动/非一致；等下一 release run 绿）
+
+- **按 Lead 规则**（run 511 绿且 dev-latest 稳定→F-05 审计；失败/非一致→立即写 blocked、不重下/不猜；512 等）：`verify-f05-devlatest-audit-blocked-2026-12-22.{md,json}` + API 快照 `verify-f05-{release-runs,devlatest-api}-snapshot-2026-12-22-2125.json`。
+- **事实（21:25 API）**：**run 511 `51067275135`（head `a2443e97`）→ cancelled**（13:24:25Z；非 success）；**run 510 `51067213893`（934c502a）in_progress** 且正在写 dev-latest（Linux 3 资产 13:24Z 更新：rpm `f6748987…`/129,310,466B、tar `0846ba43…`/174,042,431B、deb `2f08d0eb…`/172,845,370B、`SHA256SUMS-linux` `2bcef941…`；Windows full/Inno 仍 12:42Z 旧 `efd802de…`/`835beff2…`；portable 旧 12-12 `baee3aba…`；无 provenance；`SHA256SUMS` 仍旧 12:42 与 13:24 的 sums-linux 不同步）→ **dev-latest 8 资产、跨 run 混合/在变动 → 非一致集**；**新 run `51068716346`（head `b1d569b8`；含 a2443e97 F-05 hook）pending** → 下一次 F-05 目标。
+- **未下载任何资产**；**F-05/IR-21 未验证；候选 C 未冻结；F-01 OPEN**；未改 CI/核心/dist。
+- **审计工具已备**：`scripts/verify-f05-devlatest-audit.ps1`（API 校验 9 资产/同 commit；经代理 127.0.0.1:60721 下载 portable+provenance+sums+按需大资产到 `Man大文件\f05-devlatest-<commit>`；portable manifest/LICENSE/SBOM；provenance commit/run/sums_ok/audit findings=0/is_signed=false/is_release=false；干净审计目录 8 资产+两 sums 运行 `install-verify-artifacts -Strict` findings=0；输出 JSON；未执行）。
+- **下一步**：等 510/下一 run（`51068716346`@b1d569b8）绿且 dev-latest 稳定 9 资产 → 运行脚本审计；F-05/IR-21 关闭归 independent/Lead；候选 C 冻结 Lead/independent；F-04 待环境；不写通过。
+
 ## 4. 未完成 / 停点 / 边界
 
 - **未完成**：本地 WSL（未装）；本地 glibc VM/Fedora（镜像未下载）；Windows 本地 VM（ISO/许可）；Linux full 完整日志/skip 审计（无 gh/token，WSL 未就绪）；F-03 重建后 clean VM/升级/回滚/离线；F-04 回填；F-05 release.yml 挂接；F-02 余项；独立评审结论（不归本线）。
