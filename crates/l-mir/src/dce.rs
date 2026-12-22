@@ -565,7 +565,9 @@ fn mark_rvalue(value: &Rvalue, read: &mut [u8]) {
             mark_operand(pred, read);
         }
         Rvalue::VecSort { vec, .. } => mark_place_write(vec, read),
-        Rvalue::VecContains { vec, value, .. } | Rvalue::VecPosition { vec, value, .. } => {
+        Rvalue::VecContains { vec, value, .. }
+        | Rvalue::VecPosition { vec, value, .. }
+        | Rvalue::VecBinarySearch { vec, value, .. } => {
             mark_place_read(vec, read);
             mark_operand(value, read);
         }
@@ -729,9 +731,9 @@ fn is_pure(value: &Rvalue) -> bool {
         Rvalue::VecReverse { .. } | Rvalue::VecDrain { .. } | Rvalue::VecTruncate { .. } => false,
         Rvalue::VecRetain { .. } | Rvalue::VecSwapRemove { .. } => false,
         Rvalue::VecSort { .. } => false,
-        Rvalue::VecContains { value, .. } | Rvalue::VecPosition { value, .. } => {
-            operand_is_pure(value)
-        }
+        Rvalue::VecContains { value, .. }
+        | Rvalue::VecPosition { value, .. }
+        | Rvalue::VecBinarySearch { value, .. } => operand_is_pure(value),
         Rvalue::VecCapacity { value, .. } => operand_is_pure(value),
         Rvalue::VecReserve { .. }
         | Rvalue::VecTryReserve { .. }

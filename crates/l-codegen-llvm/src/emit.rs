@@ -2325,6 +2325,15 @@ fn emit_string_helpers(mir: &Mir, types: &TypeTable, triple: &str, out: &mut Str
                         }
                         l_mir::Rvalue::StrCmp { .. } => need_str_cmp = true,
                         // 第 261 轮：`vec_sort` 的 `&str` 元素比较复用 `@__man_str_cmp`。
+                        l_mir::Rvalue::VecBinarySearch { elem, .. }
+                            if matches!(
+                                types.data(*elem),
+                                l_types::TyData::Ref { inner, .. }
+                                    if matches!(types.data(*inner), l_types::TyData::Str)
+                            ) =>
+                        {
+                            need_str_cmp = true;
+                        }
                         l_mir::Rvalue::VecSort { elem, .. }
                             if matches!(
                                 types.data(*elem),
@@ -5055,6 +5064,8 @@ fn emit_vec_helpers(mir: &Mir, types: &TypeTable, out: &mut String) {
     let mut with_caps: BTreeSet<u32> = BTreeSet::new();
     // B5-R16：`vec_extend` 的按元素类型 helper（循环调用 push helper）。
     let mut extends: BTreeSet<u32> = BTreeSet::new();
+    // B5-R18：`vec_binary_search` 的按元素类型 helper（升序二分；整数按符号性/char 码位/&str 字节序）。
+    let mut bsearches: BTreeSet<u32> = BTreeSet::new();
     // 第 237 轮：`v[a..b]` 切片的按元素类型 helper（边界检查 + 胖指针视图）。
     let mut slices: BTreeSet<u32> = BTreeSet::new();
     // 第 243 轮：数组 `[T; N]` 切片 / `&[T]` 再切片的按元素类型 helper。
@@ -5127,6 +5138,9 @@ fn emit_vec_helpers(mir: &Mir, types: &TypeTable, out: &mut String) {
                         }
                         l_mir::Rvalue::VecPosition { elem, .. } => {
                             positions.insert(elem.0);
+                        }
+                        l_mir::Rvalue::VecBinarySearch { elem, .. } => {
+                            bsearches.insert(elem.0);
                         }
                         l_mir::Rvalue::VecReserve { elem, .. } => {
                             reserves.insert(elem.0);
@@ -5693,6 +5707,75 @@ fn emit_vec_helpers(mir: &Mir, types: &TypeTable, out: &mut String) {
     // 第 263 轮：`vec_contains`/`vec_position` helper——线性扫描；元素仅整数/`bool`/`char`/`&str`
     //（checker 保证）。标量 `icmp eq {ty} %val, %x`；`&str` 用 `@__man_str_eq` 按内容；只读、无分配。
     // contains 返回 i1；position 返回首个匹配下标（i64）或 -1。
+    // B5-R18：`vec_binary_search(v, x)`——升序二分（lo/hi；mid=(lo+hi)/2；val<x → lo=mid+1；val>x → hi=mid；
+    // 相等 → 返回 mid；lo>=hi → -1）。只读、不分配；比较规则与 `vec_sort`/`vec_position` 一致
+    //（整数按符号性 slt/sgt；无符号/char/bool 按 ult/ugt；`&str` 用 `@__man_str_cmp` 按字节序）。
+    for id in bsearches {
+        let elem = l_types::TyId(id);
+        let ty = llvm_ty(types, elem);
+        let size = types.layout_of(elem).size.max(1);
+        let is_str = matches!(
+            types.data(elem),
+            l_types::TyData::Ref { inner, .. } if matches!(types.data(*inner), l_types::TyData::Str)
+        );
+        let (xprep, cmp) = if is_str {
+            (
+                "  %xd = extractvalue { i8*, i64 } %x, 0\n\
+                 \x20 %xl = extractvalue { i8*, i64 } %x, 1\n"
+                    .to_string(),
+                "  %ed = extractvalue { i8*, i64 } %val, 0\n\
+                 \x20 %el = extractvalue { i8*, i64 } %val, 1\n\
+                 \x20 %c = call i32 @__man_str_cmp(ptr %ed, i64 %el, ptr %xd, i64 %xl)\n\
+                 \x20 %lt = icmp slt i32 %c, 0\n\
+                 \x20 %gt = icmp sgt i32 %c, 0\n"
+                    .to_string(),
+            )
+        } else if matches!(types.data(elem), l_types::TyData::Int { signed: true, .. }) {
+            (
+                String::new(),
+                format!("  %lt = icmp slt {ty} %val, %x\n  %gt = icmp sgt {ty} %val, %x\n"),
+            )
+        } else {
+            (
+                String::new(),
+                format!("  %lt = icmp ult {ty} %val, %x\n  %gt = icmp ugt {ty} %val, %x\n"),
+            )
+        };
+        out.push_str(&format!(
+            "define i64 @__man_vec_bsearch_{id}(ptr %v, {ty} %x) {{\n\
+             entry:\n\
+             \x20 %lenp = getelementptr i8, ptr %v, i64 8\n\
+             \x20 %len = load i64, ptr %lenp\n\
+             \x20 %datap = load ptr, ptr %v\n\
+             {xprep}\
+             \x20 br label %loop\n\
+             loop:\n\
+             \x20 %lo = phi i64 [ 0, %entry ], [ %lo_next, %left ], [ %lo, %right ]\n\
+             \x20 %hi = phi i64 [ %len, %entry ], [ %hi, %left ], [ %mid, %right ]\n\
+             \x20 %done = icmp uge i64 %lo, %hi\n\
+             \x20 br i1 %done, label %miss, label %body\n\
+             body:\n\
+             \x20 %sum = add i64 %lo, %hi\n\
+             \x20 %mid = lshr i64 %sum, 1\n\
+             \x20 %off = mul i64 %mid, {size}\n\
+             \x20 %p = getelementptr i8, ptr %datap, i64 %off\n\
+             \x20 %val = load {ty}, ptr %p, align 1\n\
+             {cmp}\
+             \x20 br i1 %lt, label %left, label %chk_gt\n\
+             chk_gt:\n\
+             \x20 br i1 %gt, label %right, label %found\n\
+             left:\n\
+             \x20 %lo_next = add i64 %mid, 1\n\
+             \x20 br label %loop\n\
+             right:\n\
+             \x20 br label %loop\n\
+             found:\n\
+             \x20 ret i64 %mid\n\
+             miss:\n\
+             \x20 ret i64 -1\n\
+             }}\n\n"
+        ));
+    }
     for id in contains {
         let elem = l_types::TyId(id);
         let ty = llvm_ty(types, elem);
@@ -8008,6 +8091,20 @@ fn emit_rvalue(ctx: &mut FnCtx, rv: &Rvalue) -> (String, String) {
             let t = ctx.tmp();
             ctx.out.push_str(&format!(
                 "  {t} = call i64 @__man_vec_position_{}(ptr {v}, {ty} {xv})\n",
+                elem.0
+            ));
+            (t, "i64".to_string())
+        }
+        // B5-R18：`vec_binary_search(v, x) -> i64`——升序二分查找；返回下标或 -1（只读；整数/bool/char/&str）。
+        Rvalue::VecBinarySearch {
+            vec, value, elem, ..
+        } => {
+            let v = ctx.place_addr(vec);
+            let ty = llvm_ty(types, *elem);
+            let (xv, _) = emit_operand(ctx, value);
+            let t = ctx.tmp();
+            ctx.out.push_str(&format!(
+                "  {t} = call i64 @__man_vec_bsearch_{}(ptr {v}, {ty} {xv})\n",
                 elem.0
             ));
             (t, "i64".to_string())

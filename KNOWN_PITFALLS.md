@@ -157,6 +157,16 @@
 - **回归**：`crates/lanc/tests/const_array_len.rs`（17 负例）、`crates/lanc/tests/const_len_expr.rs`（表达式正例 + 22 负例）、`l-types` 单测、`const_eval_ops.rs`/`const_eval_float_cast.rs`（共享语义）、`grammar_contract`（G-S-27..30）。
 - **证据**：`docs/l9.5/gl-11a-const-array-len-2026-12-19.md`、`docs/l9.5/gl-11a-const-len-expr-2026-12-19.md`、21 §253/§254。
 
+## P-156 GL-11c `vec_binary_search(v, x) -> i64` 升序二分（B5-R18/2026-12-23 凌晨）：`@__man_vec_bsearch_{elem}` + `Rvalue::VecBinarySearch`
+
+- **背景**：`vec_sort`/`vec_contains`/`vec_position` 已有；无 `vec_binary_search`（GL-11c 残项）。本轮：升序 Vec 二分 → 返回某匹配下标或 -1；只读、O(log n)、不分配；元素仅整数/`bool`/`char`/`&str`（与 contains/position 同套校验）。
+- **实现**：hir `VecBuiltin::BinarySearch`；resolve `"vec_binary_search"`；l-hir check 并入 Contains/Position 臂（ret i64；kind/查找值校验同套）；mir `Rvalue::VecBinarySearch{vec,value,elem,ret}`；lower；emit：`bsearches` 收集 + `need_str_cmp`（`&str` 元素）+ helper（lo/hi/mid；有符号 `slt/sgt`、无符号/char/bool `ult/ugt`、`&str` `@__man_str_cmp`；`lt→lo=mid+1`、`gt→hi=mid`、`==→mid`、`lo>=hi→-1`）+ Rvalue arm；l-borrow check/move_check 只读；dce/verify/print。
+- **允许**：`vec_binary_search(v, x)`：i64（含负）、u64、char、`&str`、bool（已升序）；命中下标；未找到 -1；空 Vec -1；重复 → 某匹配下标。
+- **仍拒**：查找值类型不符（E-TYPE-MISMATCH）、非 Vec 首参、非支持元素（E-UNSUPPORTED）、元数（E-CALL-ARITY）；**不检查有序性**（未排序结果未定义；测试先 `vec_sort`）；`Vec<bool>` 无 `vec_sort`（手动 false,true）。
+- **坑/注意**：① helper phi 里 **不要写 `%hi_next = %mid`**（LLVM 无该形式 → clang 失败）——`right` 路径直接让 `%hi` phi 取 `%mid`（`[ %mid, %right ]`）；`left`/`right` 空块只 `br label %loop`；② 有符号/无符号比较按 `TyData::Int{signed}`（u64 200 与 i64 混用会按各自序）；③ `&str` 元素需 `need_str_cmp=true` 否则 `@__man_str_cmp` 未定义；④ 测试数 1764→**1765**（1769/6/1763/1765）；B2-R30 `checks` 396→397（2 处）；⑤ 未排序/重复语义见上（不报错、不保证首个）。
+- **测试**：`checks.rs` 新 `vec_binary_search_sorted_run`（`--run` 199 = 711%256；4 负例）；`checks vec_*` 33/33；borrow/method/box 65/0。
+- **仍开放**：自定义比较器、浮点/String/结构体/枚举二分、有序性检查、`Vec<bool>` sort、GAP-03/GL-11c 其余项。
+
 ## P-155 GAP-25 解析器 token 移动 + clone 消除（B5-R17/2026-12-23 凌晨）：`bump()` 移动；parse 0.168→0.150–0.154
 
 - **背景**：readall 40k parse 段 0.168（R7 树 0.174）；每消费/窥视 token 都 `peek().clone()`，`Ident(String)` 在 unary/postfix/primary/stmt/ident 每次堆串克隆。

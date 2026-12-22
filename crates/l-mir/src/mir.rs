@@ -511,6 +511,13 @@ pub enum Rvalue {
         elem: TyId,
         ret: TyId,
     },
+    /// B5-R18：`vec_binary_search(v, x) -> i64`——升序 Vec 二分查找；返回下标或 -1；只读、不分配。
+    VecBinarySearch {
+        vec: Place,
+        value: Operand,
+        elem: TyId,
+        ret: TyId,
+    },
     /// 第 234 轮：`vec_capacity(v) -> usize`——读第 3 字段（cap）；不改 Vec。
     VecCapacity {
         value: Operand,

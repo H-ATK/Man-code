@@ -557,6 +557,11 @@ fn print_rvalue(rv: &Rvalue, f: &MirFn, types: &TypeTable) -> String {
             print_place(vec, f, types),
             print_operand(value, f, types)
         ),
+        Rvalue::VecBinarySearch { vec, value, .. } => format!(
+            "vec_binary_search({}, {})",
+            print_place(vec, f, types),
+            print_operand(value, f, types)
+        ),
         Rvalue::VecCapacity { value, .. } => {
             format!("vec_capacity({})", print_operand(value, f, types))
         }

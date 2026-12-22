@@ -9673,6 +9673,64 @@ fn vec_slice_view_borrow_loans() {
     let _ = std::fs::remove_dir_all(&home);
 }
 
+/// B5-R18（GL-11c）：**`vec_binary_search(v, x) -> i64` 升序二分查找**（`vec_sort` 同序：整数按符号性、`char` 按码位、
+/// `&str` 按字节序；`bool` 按 false<true；只读、O(log n)、不分配；返回某匹配下标或 -1）——正例：`Vec<i64>`（含负数，
+/// sort 后查 7/-5/10/3 命中 2/0/3/-1 → 202）、`Vec<&str>`（2/0/-1 → 199）、`Vec<u64>`（200/5/6 → 209）、`Vec<char>`
+/// （'b'/'a'/'z' → 99）、手动升序 `Vec<bool>`（false→0, true→1 → 1）、空 Vec（-1）、重复元素（返回某匹配下标 2）。
+/// 负例：查找值类型不符（`E-TYPE-MISMATCH`）、非 Vec 首参、非 Copy 元素（`vec_binary_search` 只支持整数/bool/char/&str）、
+/// 元数（`E-CALL-ARITY`）。`--run` 期望 199（711 % 256 = 202+199+209+99+1-1+2）。
+#[test]
+fn vec_binary_search_sorted_run() {
+    let home = target_home("vec-bsearch");
+    let ok = source(
+        "vec_bsearch.man",
+        "#[panic_handler]\nfn on_panic() ! {\n    loop { }\n}\n\nfn main() i64 {\n    let mut v: Vec<i64> = vec_new()\n    vec_push(v, 10i64)\n    vec_push(v, -5i64)\n    vec_push(v, 7i64)\n    vec_push(v, 0i64)\n    vec_sort(v)\n    let a = vec_binary_search(v, 7i64) * 100i64 + vec_binary_search(v, -5i64) * 10i64 + vec_binary_search(v, 10i64) + vec_binary_search(v, 3i64)\n    let mut w: Vec<&str> = vec_new()\n    vec_push(w, \"pear\")\n    vec_push(w, \"apple\")\n    vec_push(w, \"fig\")\n    vec_push(w, \"banana\")\n    vec_sort(w)\n    let b = vec_binary_search(w, \"fig\") * 100i64 + vec_binary_search(w, \"apple\") * 10i64 + vec_binary_search(w, \"kiwi\")\n    let mut u: Vec<u64> = vec_new()\n    vec_push(u, 5u64)\n    vec_push(u, 1u64)\n    vec_push(u, 200u64)\n    vec_sort(u)\n    let c = vec_binary_search(u, 200u64) * 100i64 + vec_binary_search(u, 5u64) * 10i64 + vec_binary_search(u, 6u64)\n    let mut ch: Vec<char> = vec_new()\n    vec_push(ch, 'c')\n    vec_push(ch, 'a')\n    vec_push(ch, 'b')\n    vec_sort(ch)\n    let d = vec_binary_search(ch, 'b') * 100i64 + vec_binary_search(ch, 'a') * 10i64 + vec_binary_search(ch, 'z')\n    let mut bo: Vec<bool> = vec_new()\n    vec_push(bo, false)\n    vec_push(bo, true)\n    let e = vec_binary_search(bo, false) * 10i64 + vec_binary_search(bo, true)\n    let em: Vec<i64> = vec_new()\n    let f = vec_binary_search(em, 1i64)\n    let mut du: Vec<i64> = vec_new()\n    vec_push(du, 2i64)\n    vec_push(du, 2i64)\n    vec_push(du, 2i64)\n    vec_push(du, 2i64)\n    vec_sort(du)\n    let g = vec_binary_search(du, 2i64)\n    return a + b + c + d + e + f + g\n}\n",
+    );
+    let (code, out, err) = run_in(&home, &["--run", ok.to_str().expect("utf8")]);
+    assert_eq!(
+        code,
+        Some(199),
+        "vec_binary_search 应返回 199（711 % 256）：{out}{err}"
+    );
+
+    let negatives: &[(&str, &str, &str, &str)] = &[
+        (
+            "vec_bsearch_badtype.man",
+            "fn f() i64 {\n    let mut v: Vec<i64> = vec_new()\n    return vec_binary_search(v, \"x\")\n}\n",
+            "E-TYPE-MISMATCH",
+            "vec_binary_search 的查找值需要 `i64`",
+        ),
+        (
+            "vec_bsearch_notvec.man",
+            "fn f() i64 {\n    let x: i64 = 1i64\n    return vec_binary_search(x, 1i64)\n}\n",
+            "E-TYPE-MISMATCH",
+            "第一个参数必须是 `Vec<T>`",
+        ),
+        (
+            "vec_bsearch_noncopy.man",
+            "fn f() i64 {\n    let mut v: Vec<String> = vec_new()\n    return vec_binary_search(v, \"x\")\n}\n",
+            "E-UNSUPPORTED",
+            "只支持整数/`bool`/`char`/`&str` 元素",
+        ),
+        (
+            "vec_bsearch_arity.man",
+            "fn f() i64 {\n    let mut v: Vec<i64> = vec_new()\n    return vec_binary_search(v)\n}\n",
+            "E-CALL-ARITY",
+            "需要 2 个参数",
+        ),
+    ];
+    for (name, body, code_want, needle) in negatives {
+        let src = source(name, body);
+        let (ok, stderr) = compile(&["--check"], &src);
+        assert!(!ok, "{name} 必须报错");
+        assert!(
+            stderr.contains(code_want) && stderr.contains(needle),
+            "{name} 诊断不对（期望 {code_want}/{needle}）：{stderr}"
+        );
+    }
+    let _ = std::fs::remove_dir_all(&home);
+}
+
 /// 第 243 轮：数组 `[T; N]`、`&[T; N]`、`&[T]`/`&mut [T]` 的切片（含 `&[T]` 再切片）。
 /// `a[1..3]`/`r[2..4]`（&数组）/`xs[1..4]`（&[T]）/`xs2[0..2]`（&mut [T]）/`vs[1..3]`（Vec 切片的
 /// 切片）；运行期 `a<=b<=len` 否则 trap；借用：数组切片活着时写 `a[0]`、`&mut [T]` 切片活着时写

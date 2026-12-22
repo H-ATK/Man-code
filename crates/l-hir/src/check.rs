@@ -2405,9 +2405,14 @@ impl Checker<'_> {
                             //（首个匹配下标；未找到 -1）——线性查找；只读 Vec；元素仅支持
                             // 整数/`bool`/`char`/`&str`（`&str` 按内容；查找值 `&str`/`&mut str`/
                             // `&String`/`&mut String` 隐式转 `&str`）；其它类型 `E-UNSUPPORTED`。
-                            VecBuiltin::Contains | VecBuiltin::Position => {
+                            VecBuiltin::Contains
+                            | VecBuiltin::Position
+                            | VecBuiltin::BinarySearch => {
                                 let (name, ret) = match kind {
                                     VecBuiltin::Contains => ("vec_contains", bool_ty),
+                                    VecBuiltin::BinarySearch => {
+                                        ("vec_binary_search", self.types.i64())
+                                    }
                                     _ => ("vec_position", self.types.i64()),
                                 };
                                 if args.len() != 2 {

@@ -4066,6 +4066,9 @@ impl Resolver<'_> {
                     "vec_sort" => return Callee::Vec(crate::hir::VecBuiltin::Sort),
                     "vec_contains" => return Callee::Vec(crate::hir::VecBuiltin::Contains),
                     "vec_position" => return Callee::Vec(crate::hir::VecBuiltin::Position),
+                    "vec_binary_search" => {
+                        return Callee::Vec(crate::hir::VecBuiltin::BinarySearch)
+                    }
                     "vec_with_capacity" => {
                         return Callee::Vec(crate::hir::VecBuiltin::WithCapacity)
                     }

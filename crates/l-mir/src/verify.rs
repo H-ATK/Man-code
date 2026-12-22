@@ -2008,6 +2008,7 @@ fn rvalue_ty(f: &MirFn, rv: &Rvalue, types: &TypeTable) -> Option<TyId> {
         Rvalue::VecSort { ret, .. } => Some(*ret),
         Rvalue::VecContains { ret, .. } => Some(*ret),
         Rvalue::VecPosition { ret, .. } => Some(*ret),
+        Rvalue::VecBinarySearch { ret, .. } => Some(*ret),
         Rvalue::VecCapacity { ret, .. } => Some(*ret),
         Rvalue::VecReserve { ret, .. } => Some(*ret),
         Rvalue::VecTryReserve { ret, .. } => Some(*ret),
@@ -2418,7 +2419,9 @@ fn collect_used_locals(rv: &Rvalue, out: &mut Vec<l_hir::LocalId>) {
             collect_operand(index, out);
         }
         Rvalue::VecSort { vec, .. } => out.push(vec.local),
-        Rvalue::VecContains { vec, value, .. } | Rvalue::VecPosition { vec, value, .. } => {
+        Rvalue::VecContains { vec, value, .. }
+        | Rvalue::VecPosition { vec, value, .. }
+        | Rvalue::VecBinarySearch { vec, value, .. } => {
             out.push(vec.local);
             collect_operand(value, out);
         }

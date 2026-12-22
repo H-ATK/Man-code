@@ -8033,6 +8033,19 @@ impl<'a> FnBuilder<'a> {
                                 ret: ty,
                             })
                         }
+                        l_hir::VecBuiltin::BinarySearch => {
+                            let vec_ty2 = args.first()?.ty?;
+                            let elem = match self.types.data(vec_ty2) {
+                                l_types::TyData::Vec(e) => *e,
+                                _ => return None,
+                            };
+                            Some(Rvalue::VecBinarySearch {
+                                vec: self.lower_place(&args[0])?,
+                                value: lowered.get(1)?.clone(),
+                                elem,
+                                ret: ty,
+                            })
+                        }
                         // 第 234 轮：`vec_capacity(v) -> usize`（读 cap 字段）。
                         l_hir::VecBuiltin::Capacity => Some(Rvalue::VecCapacity {
                             value: lowered.first()?.clone(),

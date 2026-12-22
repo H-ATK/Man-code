@@ -1098,7 +1098,9 @@ fn check_rvalue(
         }
         // 第 263 轮：`vec_contains`/`vec_position` 只读（Vec 与查找值都只读；元素类型仅
         // 整数/`bool`/`char`/`&str`，无 move 语义）。
-        Rvalue::VecContains { vec, value, .. } | Rvalue::VecPosition { vec, value, .. } => {
+        Rvalue::VecContains { vec, value, .. }
+        | Rvalue::VecPosition { vec, value, .. }
+        | Rvalue::VecBinarySearch { vec, value, .. } => {
             check_place(vec, dropped, f, span, report, types);
             check_operand(value, dropped, f, span, report, types);
         }

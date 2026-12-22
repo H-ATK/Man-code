@@ -747,6 +747,10 @@ pub enum VecBuiltin {
     /// 第 263 轮：`vec_position(v, x) -> i64`——线性查找首个等于 x 的元素下标；未找到 -1；只读 Vec；
     /// 元素仅支持整数/`bool`/`char`/`&str`（`&str` 按内容）
     Position,
+    /// B5-R18（GL-11c）：`vec_binary_search(v, x) -> i64`——在**升序** Vec 上二分查找（`vec_sort` 排序规则：整数按
+    /// 符号性、`char` 按码位、`&str` 按字节序）；返回某匹配下标；未找到 -1；只读、O(log n)、不分配；
+    /// 元素仅整数/`bool`/`char`/`&str`；未排序/重复元素的命中位置未定义（未排序可能漏找）。
+    BinarySearch,
 }
 
 /// 堆上字符串内建（L8b-6）。
