@@ -1,0 +1,338 @@
+// dogfood/editor-core/src/path_util.man -- GL-06 D0.8：纯字符串路径工具（纯内存、零文件 I/O）
+// 状态：🟡 D0.8 扩展（2026-12-22；并行 AI-1 docs-delivery）。只验证语言/工具链，不是编辑器产品。
+// 验证：lanc test dogfood\editor-core\src\path_util.man
+//
+// 设计（D0.8 边界，如实）：
+// - 只做纯字符串路径：`/` 与 `\` 都当分隔符（输出统一 `/`）；支持 POSIX 绝对路径与 Windows 盘符（`C:/...`）；
+// - base_eq/dir_eq/ext_eq 用“与期望比较”而非返回 &str（避免返回引用边界；F1/F6 相关）；normalize 返回新 String；
+// - normalize：去 `.`/重复分隔符/末尾分隔符；`..` 回退上一段（绝对路径到根为止；盘符段不回退；相对路径保留前导 `..`）；空结果按 `""` 返回；
+// - 不做文件系统访问/存在性/大小写折叠/UNC/长路径/符号链接/host 平台差异；不读写盘；**不是** std 路径库；
+// - 不做 URL 编码/转义/中文宽度；D1 打开/保存文件仍需 GL-08 G8-1。
+
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+
+fn is_sep(c: &str) bool {
+    return str_eq(c, "/") || str_eq(c, "\\")
+}
+
+fn is_alpha(c: &str) bool {
+    return str_contains("abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ", c)
+}
+
+// 绝对路径：以 `/` 或 `\` 开头，或盘符 `X:`（字母 + 冒号；X 可为任意 ASCII 字母）
+fn is_absolute(path: &str) bool {
+    let n: i64 = path.len as i64
+    if n == 0i64 {
+        return false
+    }
+    if is_sep(path[0..1]) {
+        return true
+    }
+    if n >= 2i64 {
+        if str_eq(path[1..2], ":") && is_alpha(path[0..1]) {
+            return true
+        }
+    }
+    return false
+}
+
+// basename 是否等于 expect（尾部分隔符忽略；全分隔符/空 → 期望 ""）
+fn base_eq(path: &str, expect: &str) bool {
+    let n: i64 = path.len as i64
+    let mut end: i64 = n
+    while end > 0i64 {
+        let c = path[(end - 1i64) as usize..end as usize]
+        if is_sep(c) {
+            end -= 1i64
+        } else {
+            break
+        }
+    }
+    if end == 0i64 {
+        return str_eq(expect, "")
+    }
+    let mut start: i64 = end
+    while start > 0i64 {
+        let c = path[(start - 1i64) as usize..start as usize]
+        if is_sep(c) {
+            break
+        }
+        start -= 1i64
+    }
+    return str_eq(path[start as usize..end as usize], expect)
+}
+
+// dirname 是否等于 expect（尾部分隔符忽略；无分隔符 → ""；`/a` → "/"；`/` → ""）
+fn dir_eq(path: &str, expect: &str) bool {
+    let n: i64 = path.len as i64
+    let mut end: i64 = n
+    while end > 0i64 {
+        let c = path[(end - 1i64) as usize..end as usize]
+        if is_sep(c) {
+            end -= 1i64
+        } else {
+            break
+        }
+    }
+    if end == 0i64 {
+        return str_eq(expect, "")
+    }
+    let mut cut: i64 = -1i64
+    let mut i: i64 = end - 1i64
+    while i >= 0i64 {
+        let c = path[i as usize..(i + 1i64) as usize]
+        if is_sep(c) {
+            cut = i
+            break
+        }
+        i -= 1i64
+    }
+    if cut < 0i64 {
+        return str_eq(expect, "")
+    }
+    if cut == 0i64 {
+        return str_eq(expect, "/")
+    }
+    // 去掉 dir 部分末尾多余分隔符（如 /a//b → /a）
+    let mut dend: i64 = cut
+    while dend > 0i64 {
+        let c = path[(dend - 1i64) as usize..dend as usize]
+        if is_sep(c) {
+            dend -= 1i64
+        } else {
+            break
+        }
+    }
+    if dend == 0i64 {
+        return str_eq(expect, "/")
+    }
+    return str_eq(path[0..(dend as usize)], expect)
+}
+
+// 扩展名（不含点）是否等于 expect：basename 内最后一个 `.` 之后；无点/点在开头/点后为空 → ""
+fn ext_eq(path: &str, expect: &str) bool {
+    let n: i64 = path.len as i64
+    let mut end: i64 = n
+    while end > 0i64 {
+        let c = path[(end - 1i64) as usize..end as usize]
+        if is_sep(c) {
+            end -= 1i64
+        } else {
+            break
+        }
+    }
+    if end == 0i64 {
+        return str_eq(expect, "")
+    }
+    let mut start: i64 = end
+    while start > 0i64 {
+        let c = path[(start - 1i64) as usize..start as usize]
+        if is_sep(c) {
+            break
+        }
+        start -= 1i64
+    }
+    let mut dot: i64 = -1i64
+    let mut i: i64 = end - 1i64
+    while i >= start {
+        let c = path[i as usize..(i + 1i64) as usize]
+        if str_eq(c, ".") {
+            dot = i
+            break
+        }
+        i -= 1i64
+    }
+    if dot < 0i64 || dot == start || dot + 1i64 >= end {
+        return str_eq(expect, "")
+    }
+    return str_eq(path[(dot + 1i64) as usize..end as usize], expect)
+}
+
+// 规范化路径（纯字符串；返回新 String；不访问文件系统）
+fn normalize(path: &str) String {
+    let n: i64 = path.len as i64
+    let mut abs: bool = false
+    if n > 0i64 {
+        if is_sep(path[0..1]) {
+            abs = true
+        }
+    }
+    let mut stack: Vec<&str> = vec_new()
+    let mut i: i64 = 0i64
+    while i < n {
+        while i < n {
+            let c = path[i as usize..(i + 1i64) as usize]
+            if is_sep(c) {
+                i += 1i64
+            } else {
+                break
+            }
+        }
+        if i >= n {
+            break
+        }
+        let start: i64 = i
+        while i < n {
+            let c = path[i as usize..(i + 1i64) as usize]
+            if is_sep(c) {
+                break
+            }
+            i += 1i64
+        }
+        let seg: &str = path[(start as usize)..(i as usize)]
+        if str_eq(seg, ".") {
+            continue
+        }
+        if str_eq(seg, "..") {
+            let mut handled: bool = false
+            if vec_len(stack) > 0usize {
+                let top: &str = vec_get(stack, vec_len(stack) - 1usize)
+                if str_ends_with(top, ":") {
+                    // 盘符段不回退
+                    handled = true
+                } else {
+                    if !str_eq(top, "..") {
+                        let _popped: &str = vec_pop(stack)
+                        handled = true
+                    }
+                }
+            }
+            if !handled {
+                if !abs {
+                    vec_push(stack, "..")
+                }
+                // 绝对路径越过根：忽略
+            }
+            continue
+        }
+        vec_push(stack, seg)
+    }
+    let mut out: String = string_new()
+    if abs {
+        string_push_str(out, "/")
+    }
+    let mut k: usize = 0usize
+    while k < vec_len(stack) {
+        if k > 0usize {
+            string_push_str(out, "/")
+        }
+        let s: &str = vec_get(stack, k)
+        string_push_str(out, s)
+        k += 1usize
+    }
+    return out
+}
+
+// ---------------------------------------------------------------- tests
+
+#[test]
+fn basename_queries() i64 {
+    if !base_eq("/a/b/c.man", "c.man") || !base_eq("a/b/", "b") {
+        return 1
+    }
+    if !base_eq("name", "name") || !base_eq("./name", "name") {
+        return 2
+    }
+    if !base_eq("/", "") || !base_eq("", "") || !base_eq("///", "") {
+        return 3
+    }
+    if base_eq("/a/b", "a") || base_eq("a/b/", "a") || base_eq("a.b", "b") {
+        return 4
+    }
+    if !base_eq(".gitignore", ".gitignore") || !base_eq("dir/.gitignore", ".gitignore") {
+        return 5
+    }
+    return 0
+}
+
+#[test]
+fn dirname_queries() i64 {
+    if !dir_eq("/a/b", "/a") || !dir_eq("a/b", "a") {
+        return 1
+    }
+    if !dir_eq("a", "") || !dir_eq("", "") || !dir_eq("/", "") {
+        return 2
+    }
+    if !dir_eq("/a", "/") || !dir_eq("/a//b", "/a") {
+        return 3
+    }
+    if !dir_eq("C:/a/b", "C:/a") || !dir_eq("a/b/c/", "a/b") {
+        return 4
+    }
+    if dir_eq("/a/b", "/a/b") || dir_eq("a/b", "/a") || dir_eq("/a/b", "a") {
+        return 5
+    }
+    return 0
+}
+
+#[test]
+fn extension_queries() i64 {
+    if !ext_eq("a/b/c.man", "man") || !ext_eq("a.tar.gz", "gz") {
+        return 1
+    }
+    if !ext_eq("Makefile", "") || !ext_eq("a/.gitignore", "") || !ext_eq("a/b.", "") {
+        return 2
+    }
+    if !ext_eq("a/b.c/d", "") || !ext_eq("/", "") || !ext_eq("", "") {
+        return 3
+    }
+    if !ext_eq("a/b.c", "c") {
+        return 4
+    }
+    if ext_eq("a/b.c", "b.c") || ext_eq("a/b.c", "") {
+        return 5
+    }
+    if !ext_eq("dir.v2/file", "") || !ext_eq("file.v2", "v2") {
+        return 5
+    }
+    return 0
+}
+
+#[test]
+fn absolute_checks() i64 {
+    if !is_absolute("/a") || !is_absolute("/") || !is_absolute("C:/a") || !is_absolute("c:\\a") {
+        return 1
+    }
+    if !is_absolute("D:") || !is_absolute("Z:/") {
+        return 2
+    }
+    if is_absolute("a/b") || is_absolute("") || is_absolute("./a") || is_absolute("1:/a") {
+        return 3
+    }
+    if is_absolute("C") || is_absolute(":") {
+        return 4
+    }
+    return 0
+}
+
+#[test]
+fn normalize_cases() i64 {
+    if !string_eq_str(normalize("a/b"), "a/b") {
+        return 1
+    }
+    if !string_eq_str(normalize("/a//b/./c/../d"), "/a/b/d") {
+        return 2
+    }
+    if !string_eq_str(normalize("a/./b/.."), "a") || !string_eq_str(normalize(""), "") {
+        return 3
+    }
+    if !string_eq_str(normalize("/"), "/") || !string_eq_str(normalize("//a///b"), "/a/b") {
+        return 4
+    }
+    if !string_eq_str(normalize("a/../.."), "..") || !string_eq_str(normalize("../a/../b"), "../b") {
+        return 5
+    }
+    if !string_eq_str(normalize("C:/a/../b"), "C:/b") || !string_eq_str(normalize("C:/.."), "C:") {
+        return 6
+    }
+    if !string_eq_str(normalize("\\a\\b\\"), "/a/b") || !string_eq_str(normalize(".\\a\\..\\b"), "b") {
+        return 7
+    }
+    if !string_eq_str(normalize("/../a"), "/a") || !string_eq_str(normalize("a/"), "a") {
+        return 8
+    }
+    return 0
+}

@@ -1,6 +1,6 @@
 # dogfood/editor-core — GL-06 D0（纯内存核心）
 
-> 状态：🟡 **D0–D0.7 已落地并可测**（2026-12-22；并行 AI-1 `docs-delivery`；D0.7 六期 18:1x 实测）；**不是 ≥5k 行 dogfood，不是 GL-06 完成**。
+> 状态：🟡 **D0–D0.8 已落地并可测**（2026-12-22；并行 AI-1 `docs-delivery`；D0.8 七期 18:5x 实测）；**行数数值已过 5k（5,355）但不是 GL-06 完成**（缺文件/LSP/双端/报告）。
 > 计划/依赖：`docs/l7/dogfood-plan.md`；证据：`docs/l9.5/gl-06-dogfood-d0-2026-12-22.md` / `.json`；总览 `dogfood/README.md`。
 > 纪律：只做语言/工具链验证，**不是编辑器产品**；不依赖 GL-08 文件/进程/线程/时间；不写 Rust/TS/Python 运行时替代。
 
@@ -24,8 +24,10 @@
 | `src/command_palette.man`（D0.7 新） | 命令面板：`score`（exact/prefix/contains/空/不匹配）、`best`（同分先注册）、`ranked`（分高在前、同分注册序）、`match_count`、enable/disable、clear | `Vec<&str>` + `Vec<i64>` | 5 |
 | `src/lsp_session.man`（D0.7 新） | LSP 会话状态机（new→init_sent→ready→shutdown_sent→exited）+ pending 请求表（id→method）；initialize/shutdown/response 转换；drop_pending；非法操作拒绝 | `Vec<&str>` + `Vec<i64>` | 5 |
 | `src/outline.man`（D0.7 新） | 顶层符号大纲：fn/unsafe fn/struct/enum/trait；跳缩进/注释/属性；泛型/元组/naked 名字；find/count_kind/kind_at/line_at | `&str` 切片扫描 | 5 |
+| `src/multi_cursor.man`（D0.8 新） | 多光标：add 去重/首光标 auto-primary、remove_at 修正 primary、move_all 原子（会负则拒）、sort 稳定且 primary 跟随值、set_primary/clear | `Vec<i64>`（纯值） | 5 |
+| `src/path_util.man`（D0.8 新） | 纯字符串路径：base_eq/dir_eq/ext_eq（比较式）、is_absolute（`/`/`\`/盘符）、normalize（`.`/`..`/重复与尾分隔符/盘符不回退）→ String | `&str` 切片 + String 内建 | 5 |
 
-合计：**16 模块，81 个 `#[test]`**；行数/测试/耗时以 `verify.ps1` 输出与 `gl-06-dogfood-d0-2026-12-22.json` 为准（D0.7 当次 **4,631 行**，其中测试段 2,364 行，代码+注释约 1,973 行，空行 294；`lanc test` **81 passed / 0 failed**，耗时 20.42s；D0.6 12/61/3,464；D0.5 8/42/2,287；D0 首期 5/23/1,114，见 git 历史）。**仍差约 369 行达 5k 且缺文件/LSP/双端闭环——不为凑行数继续堆模块**。
+合计：**18 模块，91 个 `#[test]`**；行数/测试/耗时以 `verify.ps1` 输出与 `gl-06-dogfood-d0-2026-12-22.json` 为准（D0.8 当次 **5,355 行**，其中测试段 2,667 行，代码+注释约 2,359 行，空行 329；`lanc test` **91 passed / 0 failed**，耗时 21.38s；D0.7 16/81/4,631；D0.6 12/61/3,464；D0.5 8/42/2,287；D0 首期 5/23/1,114，见 git 历史）。**行数数值已过 5k，但缺文件/LSP/双端闭环与报告——不为凑数继续堆模块**。
 
 ## 验证
 
@@ -46,7 +48,7 @@ lanc test dogfood\editor-core\src\text_buffer.man
 - **没有**文件 I/O（打开/保存/目录扫描）→ 需 GL-08 G8-1；**没有**进程/stdio/LSP 客户端 → 需 GL-08 G8-2/3；**没有** DAP/fmt/pkg 闭环（D0/D0.5 范围）。
 - **没有**字符级编辑/正则/大小写折叠/多行替换/语法树/真实渲染/鼠标拖拽；高亮只做单行词法级、按字节 kind；**没有**跨行高亮/块注释/Unicode 列宽；JSON 只做语法校验+根类型（无 DOM/重复键/深度上限/错误定位）；分派表不调 handler；会话不做超时/重试/响应正文校验；大纲不解析字符串内伪造声明/嵌套/const/static/impl；undo 不做差量/合并/事务。
 - **没有**持久化/重命名/移动子树/文件监听；`Vec<String>` 读一行需移出（见下）。
-- 总量 **4,631 行**（16 模块/81 测试），**仍差约 369 行达 5k 且缺文件/LSP/双端闭环**；不得把 D0–D0.7 当作 GL-06 完成。
+- 总量 **5,355 行**（18 模块/91 测试）——**行数数值已过 5k，但缺文件/LSP/双端闭环与报告**；不得把 D0–D0.8 当作 GL-06 完成；**不再为行数加模块**。
 
 ## D0 实测发现（已写入 evidence / requests R-10）
 
@@ -62,6 +64,6 @@ lanc test dogfood\editor-core\src\text_buffer.man
 
 ## 下一步（不是本轮）
 
-- **D0.7 已做（2026-12-22 六期）**：单行查找替换、命令面板过滤/排序、LSP 会话状态机+pending 表、顶层符号大纲；测试 61→81、行数 3,464→4,631。**仍差约 369 行达 5k，且缺文件/LSP/双端闭环——不为凑行数继续堆模块**。
-- **D0.8（可选；GL-08 到位前低优先）**：多行/大小写替换、JSON 错误定位/深度上限、补全模型、窗口布局；需 GL-08 的 D1/D4 仍优先。
-- **D1（阻塞）**：文件打开/保存 → 需 GL-08 G8-1；**D4**：LSP 客户端 → 需 GL-08 G8-2/3；**≥5k 行 + Win/Linux 闭环** → D1–D4 之后；不伪造。F1–F8 路由见 `docs/l9.5/gl-06-d0-findings-routing-2026-12-22.md`。
+- **D0.8 已做（2026-12-22 七期）**：多光标模型（`multi_cursor`）、纯字符串路径工具（`path_util`）；测试 81→91、行数 4,631→5,355（+724 行、2 个有意义模块；**不硬凑 369 行**，行数过 5k 是结果不是目标）。**仍缺文件/LSP/双端/报告——GL-06 未完成，不再为行数加模块**。
+- **D0.9（可选；GL-08 到位前仅在有意义时做）**：多行/大小写替换、JSON 错误定位/深度上限、补全模型、窗口布局等；需 GL-08 的 D1/D4 仍优先；无有意义模块就停。
+- **D1（阻塞）**：文件打开/保存 → 需 GL-08 G8-1；**D4**：LSP 客户端 → 需 GL-08 G8-2/3；**Win/Linux 双端 + 真实文件/性能/报告** → D1–D4 之后；不伪造。F1–F8 路由见 `docs/l9.5/gl-06-d0-findings-routing-2026-12-22.md`（F9/F10 为 GL-05 文档发现）。

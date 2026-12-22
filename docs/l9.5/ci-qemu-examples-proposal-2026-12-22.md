@@ -120,8 +120,10 @@ powershell -NoProfile -ExecutionPolicy Bypass -File scripts\manual-qemu-verify.p
 
 **Lead 决定（2026-12-22 晚）**：① **原则批准** QEMU 示例进 Windows CI/`check.ps1`（`manual-qemu-verify.ps1 -FailOnBlocked`；**先观察/一轮绿后再转 blocking**；owner 主线；docs-delivery 不改 CI/check.ps1）；② `contract-bi -StrictBi` 可选；③ Linux/真机/干净 VM 仍 ENV_BLOCKED/第二批。
 
-**当前状态（本线核对，18:1x）**
-- `scripts/check.ps1` / `.github/workflows/ci.yml` **尚未包含** `manual-qemu-verify`（grep 无命中；R-06 第一批仍为 `contract-all`/`manual-verify`/`manual-tutorial-check`）；主线尚未接入本项。
+**当前状态（本线核对，18:1x；七期 18:5x 复核仍同）**
+- `scripts/check.ps1` / `.github/workflows/ci.yml` **尚未包含** `manual-qemu-verify`（18:58 复核 grep 仍无命中；R-06 第一批仍为 `contract-all`/`manual-verify`/`manual-tutorial-check` + `contract-bi`）；主线尚未接入本项；B4-R6/F-03 恢复中，QEMU CI Stage 1 仍**待主线**。
+- 七期状态：本线**不改 CI/check.ps1**；已把 Stage 1/Stage 2 精确 diff、观察判据、回滚、成本（8/8 ≈55–60s）写入本文件 §10；请主线在 B4-R6 或下一轮安排 Stage 1（`ci.yml` Windows step `continue-on-error: true` + artifact；一轮绿后转 blocking/`check.ps1`）。若主线希望直接以 blocking 接入，也可（本机 8/8 已绿、QEMU 9.2.94；建议至少观察 1 轮）；观察轮后把结论回填到本文件/证据。
+- `manual-qemu-verify.ps1` 当前 8/8（含 PIT/PIC、嵌套、ring3 驱动+`#[naked]`、`lanc new`）；`manual-fragments-*` 不进 CI（片段为文档检查，非门禁）；`contract-bi -StrictBi` 可选（BI 0/0）。
 - 本线脚本已扩到 **8/8**（7 示例 + `new_flow`；新增 `timer_irq`→`BLSACNRD`、`nested_irq`→`BLIOD`；`user_uart` 覆盖 `#[naked]`；`-FailOnBlocked`/`-SkipNewFlow`/`-Only` 可用）；成本由 ≈45s 更新为 **≈55–60s**（boot 45s + build ~3s + new_flow ~5.5s + 收尾；当前门 912–996s → +~6%）。
 - 示例来源/边界不变：`interrupt.man`←`tests/isr_shared.rs`、`timer_irq.man`/`nested_irq.man`←`tests/isr_async.rs`、`user_uart.man`←`tests/fixtures/uart_driver.man`；**QEMU 仅 x86_64 目标机**，夹具为准。
 

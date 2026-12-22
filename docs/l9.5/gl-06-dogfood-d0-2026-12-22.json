@@ -1,7 +1,7 @@
 {
     "kind":  "man-dogfood-d0/1",
-    "generated_at":  "2026-12-22T18:13:58.7954943+08:00",
-    "git_head":  "c79e4db3",
+    "generated_at":  "2026-12-22T18:57:33.9872358+08:00",
+    "git_head":  "3879f705",
     "root":  "C:\\Users\\20823\\Desktop\\Man语言开发",
     "scope":  "GL-06 D0 only: pure in-memory modules under dogfood/editor-core/src; lanc test directory discovery; no GL-08 file/process I/O, no QEMU, no cargo",
     "lanc":  {
@@ -10,11 +10,11 @@
              },
     "test_run":  {
                      "exit":  0,
-                     "passed":  81,
+                     "passed":  91,
                      "failed":  0,
-                     "ok_lines":  81,
+                     "ok_lines":  91,
                      "failed_lines":  0,
-                     "elapsed_seconds":  20.42,
+                     "elapsed_seconds":  21.38,
                      "output_tail":  [
                                          "test selection.man::collapse_and_clear_make_empty ... ok",
                                          "test text_buffer.man::push_and_count ... ok",
@@ -27,7 +27,7 @@
                                          "test undo_redo.man::new_set_after_undo_clears_redo_branch ... ok",
                                          "test undo_redo.man::same_text_and_reset_behaviour ... ok",
                                          "test undo_redo.man::empty_and_short_texts ... ok",
-                                         "test result: ok. 81 passed; 0 failed"
+                                         "test result: ok. 91 passed; 0 failed"
                                      ]
                  },
     "modules":  [
@@ -104,12 +104,28 @@
                         "code_lines_approx":  126
                     },
                     {
+                        "file":  "multi_cursor.man",
+                        "lines":  386,
+                        "blank":  21,
+                        "tests":  5,
+                        "test_lines":  193,
+                        "code_lines_approx":  172
+                    },
+                    {
                         "file":  "outline.man",
                         "lines":  296,
                         "blank":  18,
                         "tests":  5,
                         "test_lines":  134,
                         "code_lines_approx":  144
+                    },
+                    {
+                        "file":  "path_util.man",
+                        "lines":  338,
+                        "blank":  14,
+                        "tests":  5,
+                        "test_lines":  110,
+                        "code_lines_approx":  214
                     },
                     {
                         "file":  "range_edit.man",
@@ -161,12 +177,12 @@
                     }
                 ],
     "totals":  {
-                   "modules":  16,
-                   "lines":  4631,
-                   "blank":  294,
-                   "test_lines":  2364,
-                   "code_lines_approx":  1973,
-                   "tests":  81
+                   "modules":  18,
+                   "lines":  5355,
+                   "blank":  329,
+                   "test_lines":  2667,
+                   "code_lines_approx":  2359,
+                   "tests":  91
                },
     "ok":  true
 }

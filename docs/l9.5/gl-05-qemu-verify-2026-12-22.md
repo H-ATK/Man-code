@@ -1,6 +1,6 @@
 # GL-05 QEMU 示例验证（UART / asm / Cap / 中断 / 异步 PIT/PIC / 嵌套中断 / ring3 驱动 + `lanc new`）— 2026-12-22
 
-> 角色：并行 AI-1 `docs-delivery`（task-8/10/11，四/五/六期；门/锁空窗口实测）｜**状态：🟡 QEMU x86_64 目标机 8/8 通过（7 示例 + `lanc new` 流程）；GL-05 未关闭**。
+> 角色：并行 AI-1 `docs-delivery`（task-8/10/11/13，四/五/六/七期；门/锁空窗口实测）｜**状态：🟡 QEMU x86_64 目标机 8/8 通过（7 示例 + `lanc new` 流程）；GL-05 未关闭**。
 > 边界：**QEMU 目标机验证 ≠ 真机 / 干净 Windows VM / Linux 宿主 / arm64**；其余仍 ENV_BLOCKED（见 §6）。未跑 cargo/check.cmd/重建 `lanc`；用现有 `target/debug/lanc.exe` + `C:\Program Files\qemu\qemu-system-x86_64.exe`。
 > 关联：`scripts/manual-qemu-verify.ps1`、`docs/manual/examples/qemu/`、`docs/manual/00-零基础教程.md` §9/§11、`docs/manual/14-可运行示例集.md`、`docs/l9.5/ci-qemu-examples-proposal-2026-12-22.md`、`docs/l9.5/gl-05-fragments-2026-12-22.md`、`docs/l9.5/parallel-docs-requests-2026-12-22.md` R-05。
 
@@ -14,8 +14,8 @@
   - `user_uart` → `BLGUTPKUTPK`（ring3 UART 驱动 + **`#[naked]` 入口** + TSS I/O 位图 + 越权 `#GP` + 崩溃重启两轮）；
   - **`new_flow` → `BLM`**（`lanc new qdemo` → 用 `uart.man` 替换 `src/main.man` → `lanc build --freestanding` → `target/qdemo.elf` → QEMU）。
 - 证据：`docs/l9.5/gl-05-qemu-verify-2026-12-22.json`（`git_head=b526ddb1`、`lanc` 路径/mtime、QEMU 路径/版本、逐例 build/boot/串口/存活/状态、`new_flow`、`summary={total:8, examples:7, passed:8, failed:0, blocked:0, new_flow:"PASS"}`、ENV_BLOCKED/不宣称清单）。
-- 这补上了 GL-05 的 QEMU/asm/Cap/UART + `lanc new` 流程 + 中断（软件/异步 PIT-PIC/嵌套）+ ring3 驱动 + `#[naked]`（**仅 QEMU 目标机**）；**不等于** GL-05 达标/关闭：干净 Windows VM、Linux 宿主、真机、顶层片段逐例、CI 全量等仍未做（顶层片段清点见 `gl-05-fragments-2026-12-22.md`：66 块已清点，34 片段未逐例 `--check`）。
-- 教程 §11 预期输出已按实测修正为 **`BLM`**；桌面 HTML 已重建并校验（见 §5；**IR-13 增量**：四期 303,194 已关；五期 305,529 与六期 306,698 均为“新 md 对应 HTML”，增量待 independent/候选 C 复评，不自行关闭）。
+- 这补上了 GL-05 的 QEMU/asm/Cap/UART + `lanc new` 流程 + 中断（软件/异步 PIT-PIC/嵌套）+ ring3 驱动 + `#[naked]`（**仅 QEMU 目标机**）；**不等于** GL-05 达标/关闭：干净 Windows VM、Linux 宿主、真机、CI 全量等仍未做；顶层片段已按模板逐例 `--check`（33 片段：22 自包含 + 1 上下文 + 1 反例 + 9 非代码；0 失败；F9/F10 已修教程；见 `gl-05-fragments-2026-12-22.md`）。
+- 教程 §11 预期输出已按实测修正为 **`BLM`**；桌面 HTML 已重建并校验（见 §5；**IR-13 增量**：四期 303,194 已关；五期 305,529、六期 306,698、七期 307,605 均为“新 md 对应 HTML”，增量待 independent/候选 C 复评，不自行关闭）。
 
 ## 1. 示例与结果（当次 2026-12-22 18:1x）
 
@@ -81,16 +81,16 @@ qemu-system-x86_64 -kernel target/qdemo.elf -m 128 -serial file:serial.txt -disp
 - **真机 x86_64/UEFI**（本机无外接板/串口设备；QEMU 不是真机）；
 - **干净 Windows VM**、**Linux 宿主**（无 WSL/Docker/Linux VM；Linux 走 CI 第二批）、**arm64/RISC-V**（`cross-smoke.ps1` 另有目标机冒烟，非本文件范围）、Fedora/RHEL、离线、回滚/升级；
 - 真机多核/SMP/弱序 litmus、真实中断控制器/定时器在真机上的行为、DMA/IOMMU/页表权限/`validate`/EFAULT（GAP-07 其余项）；
-- 教程 34 个顶层片段逐例 `--check`（已清点/不变量，见 `gl-05-fragments-2026-12-22.md`）；19 个完整 `fn main` 块 19/19；宿主 17 正例/9 负例 26/26；
+- 教程顶层片段：33 片段按模板逐例 `--check`（22 自包含 + 1 上下文模板 + 1 反例 + 9 非代码；0 失败；模板只补 panic/main/上下文；F9/F10 已修教程；见 `gl-05-fragments-2026-12-22.md`）；19 个完整 `fn main` 块 19/19；宿主 17 正例/9 负例 26/26；
 - 未跑 cargo/check.cmd/重建 `lanc`；未从干净环境重新安装。
 
 ## 5. 教程/HTML 同步与 IR-13 增量标注
 
 - 教程：§11.2 预期 `BLM` + 自动验证 8/8 + `lanc new` 流程；§11.3 Cap（`BLBV`）；§9.2 asm/`#[naked]`；§9.3 中断（软件 `BLSOD`、异步 `BLSACNRD`、嵌套 `BLIOD`；单核，非 SMP/真机）；§9.4 现状；§11.4 进阶示例（含 ring3 驱动 `BLGUTPKUTPK`）；§12 Cap 行。
 - `14`：§14.3.1（7 示例 + `new_flow`；8/8）、§14.6/§14.7/§14.8；README。
-- **桌面 HTML（IR-13 增量标注）**：`python docs\manual\build_html.py` → `C:\Users\20823\Desktop\Man语言-零基础教程.html`；六期 **2026-12-22 18:16:54、306,698 B、SHA256 `10f743b9…`**（对应 md 130,992 B@18:15:05；含 `BLSACNRD`/`BLIOD`/`BLGUTPKUTPK` 等）。
-  - **IR-13 历史**：四期 303,194 B/`fa3dd66f…` 已与独立重建一致、IR-13 **已关闭**；五期 305,529 B/`323069ea…`（`cf7d149e`）与六期 306,698 B/`10f743b9…` 均为**新 md 对应的 HTML 增量，待 independent/候选 C 复评**；本线**不自行关闭/不宣称发布**。
-- 顶层片段：`gl-05-fragments-2026-12-22.md`（66 块清点，不变量 PASS；34 片段未逐例 `--check`，如实列为开放）。
+- **桌面 HTML（IR-13 增量标注）**：`python docs\manual\build_html.py` → `C:\Users\20823\Desktop\Man语言-零基础教程.html`；七期 **2026-12-22 18:59:01、307,605 B、SHA256 `c32f8156…`**（对应 md 131,694 B@18:52:28；含 F9/F10 教程修正）。
+  - **IR-13 历史**：四期 303,194 B/`fa3dd66f…` 已与独立重建一致、IR-13 **已关闭**；五期 305,529 B/`323069ea…`（`cf7d149e`，随六期覆盖）；六期 306,698 B/`10f743b9…`：independent P3（`594a34cd`）已核 MATCH（CLOSED_BY_REVIEW，不重开），**Lead 19:0x 口径仍列 306,698 增量待复评（以最新 independent/Lead 为准）**；七期 307,605 B/`c32f8156…` 为最新增量，待 independent/候选 C 复评；本线**不自行关闭/不宣称发布**。
+- 顶层片段：`gl-05-fragments-2026-12-22.md`（清点 66 块/不变量 PASS；33 片段模板口径逐例 `--check`：22+1+1+9、0 失败；F9/F10 已修教程；`gl-05-fragments-check-2026-12-22.json`）。
 
 ## 6. 不宣称 / 边界
 
@@ -105,8 +105,9 @@ qemu-system-x86_64 -kernel target/qdemo.elf -m 128 -serial file:serial.txt -disp
 powershell -NoProfile -ExecutionPolicy Bypass -File scripts\manual-qemu-verify.ps1 -OutDir docs\l9.5 -Label gl-05-qemu-verify-2026-12-22
 # 2) 教程完整块（19 个 fn main）只读校验
 powershell -NoProfile -ExecutionPolicy Bypass -File scripts\manual-tutorial-check.ps1 -JsonOut docs\l9.5\gl-05-tutorial-blocks-2026-12-22.json
-# 3) 顶层片段清点/不变量
+# 3) 顶层片段清点/不变量 + 逐例（模板）
 powershell -NoProfile -ExecutionPolicy Bypass -File scripts\manual-fragments-check.ps1 -JsonOut docs\l9.5\gl-05-fragments-2026-12-22.json
+powershell -NoProfile -ExecutionPolicy Bypass -File scripts\manual-fragments-verify.ps1 -OutJson docs\l9.5\gl-05-fragments-check-2026-12-22.json
 # 4) 宿主示例 26/26
 powershell -NoProfile -ExecutionPolicy Bypass -File scripts\manual-verify.ps1 -JsonOut docs\l9.5\gl-05-manual-verify-2026-12-22.json
 # 5) 桌面 HTML

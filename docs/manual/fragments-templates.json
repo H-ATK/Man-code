@@ -1,0 +1,254 @@
+{
+    "schema":  "man-manual-fragment-templates/1",
+    "generated_at":  "2026-12-22T18:52:42.0900883+08:00",
+    "note":  "GL-05 顶层片段逐例模板：自包含片段用模板补 panic_handler/main 后 lanc --check；非代码/输出不适用；反例期望错误码。Wrapped source is generated to %TEMP%; tutorial source unchanged.",
+    "templates":  {
+                      "wrap_main":  {
+                                        "prefix":  "#[panic_handler]\nfn on_panic() ! {\n    loop { }\n}\n\nfn main() i64 {\n",
+                                        "suffix":  "\n    return 0\n}\n"
+                                    },
+                      "top_level":  {
+                                        "prefix":  "#[panic_handler]\nfn on_panic() ! {\n    loop { }\n}\n\n",
+                                        "suffix":  "\nfn main() i64 {\n    return 0\n}\n"
+                                    },
+                      "panic_only":  {
+                                         "prefix":  "",
+                                         "suffix":  "\nfn main() i64 {\n    return 0\n}\n"
+                                     }
+                  },
+    "fragments":  [
+                      {
+                          "index":  1,
+                          "first_line":  "print(\"Hello, Man! @{1}\\n\")",
+                          "category":  "fragment-other",
+                          "mode":  "wrap-main",
+                          "note":  "语句片段；模板补 panic_handler + fn main() i64 后检查"
+                      },
+                      {
+                          "index":  2,
+                          "first_line":  "hello.man（源代码）",
+                          "category":  "fragment-other",
+                          "mode":  "non-code",
+                          "reason":  "编译流程图（非代码）"
+                      },
+                      {
+                          "index":  6,
+                          "first_line":  "源代码 .man",
+                          "category":  "fragment-other",
+                          "mode":  "non-code",
+                          "reason":  "编译管线图（非代码）"
+                      },
+                      {
+                          "index":  10,
+                          "first_line":  "Hello, Man! No.1",
+                          "category":  "fragment-other",
+                          "mode":  "non-code",
+                          "reason":  "预期输出（非代码）"
+                      },
+                      {
+                          "index":  12,
+                          "first_line":  "let x: i64 = \"不是数字\"",
+                          "category":  "fragment-other",
+                          "mode":  "negative",
+                          "expect_error":  "E-TYPE-MISMATCH",
+                          "note":  "反例：let x: i64 = \"不是数字\" 预期类型错；应报 E-TYPE-MISMATCH"
+                      },
+                      {
+                          "index":  13,
+                          "first_line":  "error[E-TYPE-MISMATCH]: ...",
+                          "category":  "fragment-other",
+                          "mode":  "non-code",
+                          "reason":  "诊断输出示例（非代码）"
+                      },
+                      {
+                          "index":  14,
+                          "first_line":  "let x = 10          // 不可变：x 不能重新赋值",
+                          "category":  "fragment-other",
+                          "mode":  "wrap-main",
+                          "note":  "语句片段；模板补 panic_handler + fn main() i64 后检查"
+                      },
+                      {
+                          "index":  16,
+                          "first_line":  "let s: String = format(\"x=@{7}\\n\")",
+                          "category":  "fragment-other",
+                          "mode":  "wrap-main",
+                          "note":  "语句片段；模板补 panic_handler + fn main() i64 后检查"
+                      },
+                      {
+                          "index":  20,
+                          "first_line":  "let x: u8 = 255",
+                          "category":  "fragment-other",
+                          "mode":  "wrap-main",
+                          "note":  "语句片段；模板补 panic_handler + fn main() i64 后检查"
+                      },
+                      {
+                          "index":  21,
+                          "first_line":  "const LIMIT: i64 = 100",
+                          "category":  "fragment-other",
+                          "mode":  "top-level",
+                          "note":  "顶层声明/函数片段；模板补 panic_handler + fn main() i64 后检查"
+                      },
+                      {
+                          "index":  22,
+                          "first_line":  "let name = \"Man\"",
+                          "category":  "fragment-other",
+                          "mode":  "wrap-main",
+                          "note":  "语句片段；模板补 panic_handler + fn main() i64 后检查"
+                      },
+                      {
+                          "index":  23,
+                          "first_line":  "hello Man, n=3",
+                          "category":  "fragment-other",
+                          "mode":  "non-code",
+                          "reason":  "预期输出（非代码）"
+                      },
+                      {
+                          "index":  25,
+                          "first_line":  "a=1 b=2",
+                          "category":  "fragment-other",
+                          "mode":  "non-code",
+                          "reason":  "预期输出（非代码）"
+                      },
+                      {
+                          "index":  27,
+                          "first_line":  "error[E-PARSE-EXPR]: `@{...}` 里的表达式无法解析：`a += b`",
+                          "category":  "fragment-other",
+                          "mode":  "non-code",
+                          "reason":  "诊断输出示例（非代码）"
+                      },
+                      {
+                          "index":  28,
+                          "first_line":  "let x = 7",
+                          "category":  "fragment-other",
+                          "mode":  "wrap-main",
+                          "note":  "语句片段；模板补 panic_handler + fn main() i64 后检查"
+                      },
+                      {
+                          "index":  29,
+                          "first_line":  "let score = 87",
+                          "category":  "fragment-other",
+                          "mode":  "wrap-main",
+                          "note":  "语句片段；模板补 panic_handler + fn main() i64 后检查"
+                      },
+                      {
+                          "index":  30,
+                          "first_line":  "let mut i = 0",
+                          "category":  "fragment-other",
+                          "mode":  "wrap-main",
+                          "note":  "语句片段；模板补 panic_handler + fn main() i64 后检查"
+                      },
+                      {
+                          "index":  31,
+                          "first_line":  "// 左闭右开：[0, 5)，打印 0 1 2 3 4",
+                          "category":  "fragment-other",
+                          "mode":  "wrap-main",
+                          "note":  "语句片段；模板补 panic_handler + fn main() i64 后检查"
+                      },
+                      {
+                          "index":  32,
+                          "first_line":  "let mut n = 0",
+                          "category":  "fragment-other",
+                          "mode":  "wrap-main",
+                          "note":  "语句片段；模板补 panic_handler + fn main() i64 后检查"
+                      },
+                      {
+                          "index":  33,
+                          "first_line":  "let x = 2",
+                          "category":  "fragment-other",
+                          "mode":  "wrap-main",
+                          "note":  "语句片段；模板补 panic_handler + fn main() i64 后检查"
+                      },
+                      {
+                          "index":  35,
+                          "first_line":  "fn max(a: i64, b: i64) i64 {",
+                          "category":  "fragment-fn",
+                          "mode":  "top-level",
+                          "note":  "顶层声明/函数片段；模板补 panic_handler + fn main() i64 后检查"
+                      },
+                      {
+                          "index":  36,
+                          "first_line":  "fn fact(n: i64) i64 {",
+                          "category":  "fragment-fn",
+                          "mode":  "top-level",
+                          "note":  "顶层声明/函数片段；模板补 panic_handler + fn main() i64 后检查"
+                      },
+                      {
+                          "index":  37,
+                          "first_line":  "#[panic_handler]",
+                          "category":  "fragment-fn",
+                          "mode":  "panic-only",
+                          "note":  "片段只含 panic_handler；模板补 fn main() i64 后检查"
+                      },
+                      {
+                          "index":  41,
+                          "first_line":  "enum Shape {",
+                          "category":  "fragment-fn",
+                          "mode":  "top-level",
+                          "note":  "顶层声明/函数片段；模板补 panic_handler + fn main() i64 后检查"
+                      },
+                      {
+                          "index":  42,
+                          "first_line":  "fn divide(a: i64, b: i64) Result\u003ci64, i64\u003e {",
+                          "category":  "fragment-fn",
+                          "mode":  "top-level",
+                          "note":  "顶层声明/函数片段；模板补 panic_handler + fn main() i64 后检查"
+                      },
+                      {
+                          "index":  51,
+                          "first_line":  "let x: i64 = 1",
+                          "category":  "fragment-other",
+                          "mode":  "wrap-main",
+                          "note":  "语句片段；模板补 panic_handler + fn main() i64 后检查"
+                      },
+                      {
+                          "index":  52,
+                          "first_line":  "#[naked]",
+                          "category":  "fragment-fn",
+                          "mode":  "top-level",
+                          "note":  "顶层声明/函数片段；模板补 panic_handler + fn main() i64 后检查"
+                      },
+                      {
+                          "index":  53,
+                          "first_line":  "#[interrupt(0)]",
+                          "category":  "fragment-fn",
+                          "mode":  "top-level",
+                          "note":  "顶层声明/函数片段；模板补 panic_handler + fn main() i64 后检查"
+                      },
+                      {
+                          "index":  56,
+                          "first_line":  "#[no_alloc]",
+                          "category":  "fragment-fn",
+                          "mode":  "top-level",
+                          "note":  "顶层声明/函数片段；模板补 panic_handler + fn main() i64 后检查"
+                      },
+                      {
+                          "index":  63,
+                          "first_line":  "let mut a = 1",
+                          "category":  "fragment-other",
+                          "mode":  "wrap-main",
+                          "note":  "语句片段；模板补 panic_handler + fn main() i64 后检查"
+                      },
+                      {
+                          "index":  64,
+                          "first_line":  "print(\"a+b=@{a + b}\\n\")   // 只计算并打印，不改 a",
+                          "category":  "fragment-other",
+                          "mode":  "context",
+                          "context":  "let a = 3\nlet b = 2\n",
+                          "note":  "需上下文：a/b 来自前一段 #63（a=3,b=2）；用模板补上下文后检查（不冒充自包含）"
+                      },
+                      {
+                          "index":  65,
+                          "first_line":  "let mut fn return if else while for in loop break continue",
+                          "category":  "fragment-other",
+                          "mode":  "non-code",
+                          "reason":  "27 关键字清单（非代码）"
+                      },
+                      {
+                          "index":  66,
+                          "first_line":  "print(\"...@{x}...\")            // 格式化输出（格式串必须含 @）",
+                          "category":  "fragment-other",
+                          "mode":  "non-code",
+                          "reason":  "内建函数签名清单（非代码）"
+                      }
+                  ]
+}

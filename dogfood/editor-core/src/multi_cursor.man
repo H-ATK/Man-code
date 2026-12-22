@@ -1,0 +1,386 @@
+// dogfood/editor-core/src/multi_cursor.man -- GL-06 D0.8：多光标模型（纯内存、零文件 I/O）
+// 状态：🟡 D0.8 扩展（2026-12-22；并行 AI-1 docs-delivery）。只验证语言/工具链，不是编辑器产品。
+// 验证：lanc test dogfood\editor-core\src\multi_cursor.man
+//
+// 设计（D0.8 边界，如实）：
+// - 光标 = (line, col) 的 i64 坐标；多光标 = 有序列表 + primary 下标（主光标）；
+// - add 去重（同 line/col 不重复）；非法负坐标拒绝（返回 -1，不 panic）；首个 add 自动成为 primary；
+// - remove_at 删除后修正 primary（删的是 primary → 指向最后一个剩余光标；空了 → -1）；
+// - move_all(dline,dcol)：任一光标会变负 → 整体拒绝（返回 false，不部分移动）；否则整体移动；
+// - sort：按 (line,col) 升序；primary **跟随原主光标的值**（不是固定下标）；
+// - 没有选区/列宽/渲染/键盘映射/撤销；没有与 selection/undo_redo 联动（D0.8 分开，D2 再整合）；
+// - 不返回 &str；纯 Vec<i64> 字段（可从函数返回值，但测试内联构造 MultiCursor(...) 保持一致）。
+
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+
+struct MultiCursor {
+    lines: Vec<i64>,
+    cols: Vec<i64>,
+    primary: i64,
+}
+
+impl MultiCursor {
+    fn count(&self) i64 {
+        return vec_len(self.lines) as i64
+    }
+
+    fn is_empty(&self) bool {
+        return self.count() == 0i64
+    }
+
+    fn primary_index(&self) i64 {
+        return self.primary
+    }
+
+    fn line_at(&self, idx: i64) i64 {
+        if idx < 0i64 || idx >= self.count() {
+            return -1i64
+        }
+        return vec_get(self.lines, idx as usize)
+    }
+
+    fn col_at(&self, idx: i64) i64 {
+        if idx < 0i64 || idx >= self.count() {
+            return -1i64
+        }
+        return vec_get(self.cols, idx as usize)
+    }
+
+    fn contains(&self, line: i64, col: i64) bool {
+        let n: usize = vec_len(self.lines)
+        let mut i: usize = 0usize
+        while i < n {
+            if vec_get(self.lines, i) == line && vec_get(self.cols, i) == col {
+                return true
+            }
+            i += 1usize
+        }
+        return false
+    }
+
+    // 加光标：已存在则返回已有下标；负坐标返回 -1；首个光标自动 primary
+    fn add(&mut self, line: i64, col: i64) i64 {
+        if line < 0i64 || col < 0i64 {
+            return -1i64
+        }
+        let n: usize = vec_len(self.lines)
+        let mut i: usize = 0usize
+        while i < n {
+            if vec_get(self.lines, i) == line && vec_get(self.cols, i) == col {
+                return i as i64
+            }
+            i += 1usize
+        }
+        let idx: i64 = vec_len(self.lines) as i64
+        vec_push(self.lines, line)
+        vec_push(self.cols, col)
+        if self.primary < 0i64 {
+            self.primary = idx
+        }
+        return idx
+    }
+
+    // 删光标：成功 true；primary 被删 → 指向最后一个剩余（或 -1）
+    fn remove_at(&mut self, idx: i64) bool {
+        if idx < 0i64 || idx >= self.count() {
+            return false
+        }
+        let _l: i64 = vec_remove(self.lines, idx as usize)
+        let _c: i64 = vec_remove(self.cols, idx as usize)
+        let n: i64 = self.count()
+        if n == 0i64 {
+            self.primary = -1i64
+        } else {
+            if self.primary == idx {
+                self.primary = n - 1i64
+            } else {
+                if self.primary > idx {
+                    self.primary = self.primary - 1i64
+                }
+            }
+        }
+        return true
+    }
+
+    // 整体移动：任一光标会变负 → 拒绝（不部分移动）；成功 true
+    fn move_all(&mut self, dline: i64, dcol: i64) bool {
+        let n: usize = vec_len(self.lines)
+        let mut i: usize = 0usize
+        while i < n {
+            let nl: i64 = vec_get(self.lines, i) + dline
+            let nc: i64 = vec_get(self.cols, i) + dcol
+            if nl < 0i64 || nc < 0i64 {
+                return false
+            }
+            i += 1usize
+        }
+        let mut j: usize = 0usize
+        while j < n {
+            let nl: i64 = vec_get(self.lines, j) + dline
+            let nc: i64 = vec_get(self.cols, j) + dcol
+            vec_set(self.lines, j, nl)
+            vec_set(self.cols, j, nc)
+            j += 1usize
+        }
+        return true
+    }
+
+    // 按 (line,col) 升序排序；primary 跟随原主光标的值（不变时保持原下标）
+    fn sort(&mut self) {
+        let n: usize = vec_len(self.lines)
+        if n == 0usize {
+            return
+        }
+        // 记录原 primary 的值
+        let p_line: i64 = vec_get(self.lines, self.primary as usize)
+        let p_col: i64 = vec_get(self.cols, self.primary as usize)
+        // 插入排序（n 很小；稳定）
+        let mut i: usize = 1usize
+        while i < n {
+            let key_l: i64 = vec_get(self.lines, i)
+            let key_c: i64 = vec_get(self.cols, i)
+            let mut j: usize = i
+            while j > 0usize {
+                let pl: i64 = vec_get(self.lines, j - 1usize)
+                let pc: i64 = vec_get(self.cols, j - 1usize)
+                let greater: bool = (pl > key_l) || (pl == key_l && pc > key_c)
+                if !greater {
+                    break
+                }
+                vec_set(self.lines, j, pl)
+                vec_set(self.cols, j, pc)
+                j -= 1usize
+            }
+            vec_set(self.lines, j, key_l)
+            vec_set(self.cols, j, key_c)
+            i += 1usize
+        }
+        // 重新定位 primary
+        let mut k: usize = 0usize
+        while k < n {
+            if vec_get(self.lines, k) == p_line && vec_get(self.cols, k) == p_col {
+                self.primary = k as i64
+                return
+            }
+            k += 1usize
+        }
+    }
+
+    fn set_primary(&mut self, idx: i64) bool {
+        if idx < 0i64 || idx >= self.count() {
+            return false
+        }
+        self.primary = idx
+        return true
+    }
+
+    fn primary_at(&self, line: i64, col: i64) bool {
+        if self.primary < 0i64 || self.primary >= self.count() {
+            return false
+        }
+        return vec_get(self.lines, self.primary as usize) == line && vec_get(self.cols, self.primary as usize) == col
+    }
+
+    fn clear(&mut self) {
+        vec_clear(self.lines)
+        vec_clear(self.cols)
+        self.primary = -1i64
+    }
+}
+
+// ---------------------------------------------------------------- tests
+
+#[test]
+fn add_dedup_primary_and_queries() i64 {
+    let mut c: MultiCursor = MultiCursor(vec_new(), vec_new(), -1i64)
+    if c.count() != 0i64 || !c.is_empty() || c.primary_index() != -1i64 {
+        return 1
+    }
+    if c.add(-1i64, 0i64) != -1i64 || c.add(0i64, -1i64) != -1i64 || c.count() != 0i64 {
+        return 2
+    }
+    if c.add(0i64, 2i64) != 0i64 {
+        return 3
+    }
+    if c.primary_index() != 0i64 || !c.primary_at(0i64, 2i64) {
+        return 4
+    }
+    if c.add(2i64, 5i64) != 1i64 {
+        return 5
+    }
+    // 重复添加：返回已有下标，不新增
+    if c.add(0i64, 2i64) != 0i64 || c.add(2i64, 5i64) != 1i64 || c.count() != 2i64 {
+        return 6
+    }
+    if !c.contains(0i64, 2i64) || !c.contains(2i64, 5i64) || c.contains(2i64, 2i64) {
+        return 7
+    }
+    if c.line_at(1i64) != 2i64 || c.col_at(1i64) != 5i64 || c.line_at(2i64) != -1i64 || c.col_at(-1i64) != -1i64 {
+        return 8
+    }
+    return 0
+}
+
+#[test]
+fn remove_and_primary_adjust() i64 {
+    let mut c: MultiCursor = MultiCursor(vec_new(), vec_new(), -1i64)
+    c.add(0i64, 0i64)
+    c.add(1i64, 0i64)
+    c.add(2i64, 0i64)
+    c.add(3i64, 0i64)
+    // 删非 primary 且在其前：primary 下标前移
+    if !c.remove_at(0i64) {
+        return 1
+    }
+    // 删的是 primary → 按设计指向最后一个剩余光标 (3,0)，现在下标 2
+    if c.count() != 3i64 || c.primary_index() != 2i64 || !c.primary_at(3i64, 0i64) {
+        return 2
+    }
+    if c.line_at(0i64) != 1i64 || c.line_at(1i64) != 2i64 || c.line_at(2i64) != 3i64 {
+        return 3
+    }
+    // 设 primary 为中间；删它 → 指向最后一个剩余
+    if !c.set_primary(1i64) {
+        return 4
+    }
+    if !c.remove_at(1i64) {
+        return 5
+    }
+    if c.count() != 2i64 || c.primary_index() != 1i64 || !c.primary_at(3i64, 0i64) {
+        return 6
+    }
+    // 非法/重复删除
+    if c.remove_at(-1i64) || c.remove_at(2i64) {
+        return 7
+    }
+    // 删到空
+    if !c.remove_at(1i64) || c.count() != 1i64 {
+        return 8
+    }
+    if !c.remove_at(0i64) || c.count() != 0i64 || c.primary_index() != -1i64 || !c.is_empty() {
+        return 9
+    }
+    return 0
+}
+
+#[test]
+fn move_all_is_atomic() i64 {
+    let mut c: MultiCursor = MultiCursor(vec_new(), vec_new(), -1i64)
+    c.add(0i64, 0i64)
+    c.add(2i64, 4i64)
+    c.add(5i64, 1i64)
+    if !c.move_all(1i64, 2i64) {
+        return 1
+    }
+    if c.line_at(0i64) != 1i64 || c.col_at(0i64) != 2i64 || c.line_at(1i64) != 3i64 || c.col_at(1i64) != 6i64 {
+        return 2
+    }
+    if c.line_at(2i64) != 6i64 || c.col_at(2i64) != 3i64 {
+        return 3
+    }
+    // 任一光标会变负 → 整体拒绝：状态不变
+    if c.move_all(-2i64, 0i64) {
+        return 4
+    }
+    if c.move_all(0i64, -3i64) {
+        return 5
+    }
+    if c.line_at(0i64) != 1i64 || c.col_at(0i64) != 2i64 || c.line_at(1i64) != 3i64 || c.col_at(1i64) != 6i64 {
+        return 6
+    }
+    if c.line_at(2i64) != 6i64 || c.col_at(2i64) != 3i64 {
+        return 7
+    }
+    // 恰好到 0 允许
+    if !c.move_all(-1i64, -2i64) {
+        return 8
+    }
+    if c.line_at(0i64) != 0i64 || c.col_at(0i64) != 0i64 || c.line_at(1i64) != 2i64 || c.col_at(1i64) != 4i64 {
+        return 9
+    }
+    return 0
+}
+
+#[test]
+fn sort_and_primary_follows_value() i64 {
+    let mut c: MultiCursor = MultiCursor(vec_new(), vec_new(), -1i64)
+    c.add(5i64, 2i64)
+    c.add(1i64, 7i64)
+    c.add(3i64, 1i64)
+    c.add(1i64, 2i64)
+    c.add(5i64, 1i64)
+    // primary 设为 (3,1)（下标 2）
+    if !c.set_primary(2i64) {
+        return 1
+    }
+    c.sort()
+    // 排序后： (1,2) (1,7) (3,1) (5,1) (5,2)
+    if c.line_at(0i64) != 1i64 || c.col_at(0i64) != 2i64 {
+        return 2
+    }
+    if c.line_at(1i64) != 1i64 || c.col_at(1i64) != 7i64 {
+        return 3
+    }
+    if c.line_at(2i64) != 3i64 || c.col_at(2i64) != 1i64 {
+        return 4
+    }
+    if c.line_at(3i64) != 5i64 || c.col_at(3i64) != 1i64 {
+        return 5
+    }
+    if c.line_at(4i64) != 5i64 || c.col_at(4i64) != 2i64 {
+        return 6
+    }
+    // primary 仍指向 (3,1)，现在下标 2
+    if c.primary_index() != 2i64 || !c.primary_at(3i64, 1i64) {
+        return 7
+    }
+    // 已排序再次 sort：不变
+    c.sort()
+    if c.primary_index() != 2i64 || c.line_at(0i64) != 1i64 || c.line_at(4i64) != 5i64 {
+        return 8
+    }
+    return 0
+}
+
+#[test]
+fn set_primary_clear_and_empty() i64 {
+    let mut c: MultiCursor = MultiCursor(vec_new(), vec_new(), -1i64)
+    if c.set_primary(0i64) || c.primary_at(0i64, 0i64) {
+        return 1
+    }
+    c.sort()
+    if c.count() != 0i64 {
+        return 2
+    }
+    if !c.move_all(3i64, 4i64) {
+        return 3
+    }
+    c.add(2i64, 2i64)
+    c.add(1i64, 1i64)
+    if c.primary_index() != 0i64 || !c.primary_at(2i64, 2i64) {
+        return 4
+    }
+    if c.set_primary(-1i64) || c.set_primary(2i64) {
+        return 5
+    }
+    if !c.set_primary(1i64) || c.primary_index() != 1i64 || !c.primary_at(1i64, 1i64) {
+        return 6
+    }
+    c.sort()
+    // (1,1) 排到 0；primary 跟随 → 0
+    if c.primary_index() != 0i64 || !c.primary_at(1i64, 1i64) {
+        return 7
+    }
+    c.clear()
+    if c.count() != 0i64 || c.primary_index() != -1i64 || c.contains(1i64, 1i64) {
+        return 8
+    }
+    // clear 后可重新开始
+    if c.add(7i64, 8i64) != 0i64 || c.primary_index() != 0i64 {
+        return 9
+    }
+    return 0
+}
