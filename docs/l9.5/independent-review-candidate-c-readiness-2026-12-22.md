@@ -156,7 +156,7 @@
 ## 6. P4 更新（2026-12-22 19:40–20:0x；task-17 targeted；**仍不宣告候选 C**）
 
 > 详证：`independent-review-p4-recheck-2026-12-22.md`；矩阵/状态 P4。候选 C **仍未冻结/未就绪**。
-> **D107（Lead 19:45，`42c45a33`；19 §4.30）**：候选 C 必须是**一致 CI/dev-latest 发布集**（同 C Windows full/portable/Inno + Linux tar/deb/rpm + `SHA256SUMS` + `release-provenance.json`）；本地 Windows 重建 + stage 仅 **pre-audit**，**不得与 CI Linux 混用**；**dev-latest 当前不合格**（portable 旧 12-12、provenance 缺、与本地重建 hash/size 不同）→ **F-05/CI 重发**；F-03 Linux 3 资产 Lead 后台代理下载（~1h，仅预审）；F-04 用一致集待做；**F-01 保持 `FIXED_AWAITING_REVIEW`/OPEN**。P4 据此复核。**快照后 `a7ae78bf`**（19:46，未独立审）：Linux 余 3 失败修复（`-lm`/manc audit 路径/checks host triple/FAILNAMES）；7th/new run 待验证。**19:43/19:48 dev-latest 部分更新**（`56cf527a`/Lead 19:51）：Linux 3 新 digest（rpm `bc9c9196…`/tar `44352886…`/deb `45fa32cf…`）+ 新 `SHA256SUMS-linux`（`d2e636c6…`）；Windows full `17c79c2a…`（153,457,029B）/Inno `b1f9177e…`（89,787,193B）；**portable 仍 12-12 旧 `baee3aba…`、无 provenance → 仍非一致集**；**Linux 3 已下载 `Man大文件\f03-linux-0c7224aa`**（与当前 sums 一致；旧预期过时；verify pre-audit 待）；本地 Windows 4 与 dev-latest Windows hash/size 不同（D107 不得混用）；最终候选仍需重发一致集。
+> **D107（Lead 19:45，`42c45a33`；19 §4.30）**：候选 C 必须是**一致 CI/dev-latest 发布集**（同 C Windows full/portable/Inno + Linux tar/deb/rpm + `SHA256SUMS` + `release-provenance.json`）；本地 Windows 重建 + stage 仅 **pre-audit**，**不得与 CI Linux 混用**；**dev-latest 当前不合格**（portable 旧 12-12、provenance 缺、与本地重建 hash/size 不同）→ **F-05/CI 重发**；F-03 Linux 3 资产 Lead 后台代理下载（~1h，仅预审）；F-04 用一致集待做；**F-01 保持 `FIXED_AWAITING_REVIEW`/OPEN**。P4 据此复核。**快照后 `a7ae78bf`**（19:46，未独立审）：Linux 余 3 失败修复（`-lm`/manc audit 路径/checks host triple/FAILNAMES）；7th/new run 待验证。**19:43/19:48 dev-latest 部分更新**（`56cf527a`/Lead 19:51）：Linux 3 新 digest（rpm `bc9c9196…`/tar `44352886…`/deb `45fa32cf…`）+ 新 `SHA256SUMS-linux`（`d2e636c6…`）；Windows full `17c79c2a…`（153,457,029B）/Inno `b1f9177e…`（89,787,193B）；**portable 仍 12-12 旧 `baee3aba…`、无 provenance → 仍非一致集**；**Linux 3 已下载 `Man大文件\f03-linux-0c7224aa`**（与当前 sums 一致；旧预期过时；verify pre-audit 待）；本地 Windows 4 与 dev-latest Windows hash/size 不同（D107 不得混用）；最终候选仍需重发一致集。**提交后 `f32dc2ca`（20:03，未独立审）**：B4-R6 收口——Linux full **第 7 跑 `51049235501`（a7ae78bf）全绿（首绿）**；ci 四 job + release `51049235290` success；本机门 935s（记录值）；加 Skip/count audit notice；**观察期未退出**；manifest runs=7（含 6th `51047261782`/8a7c77e5 failure）；B4-R7 继续；**C 须 >a7ae78bf 且含 f32dc2ca**。**提交后 `d8dcdd98`（verify P10，19:59，未独立审）**：**F-03 Linux 3 预审完成，但快照是 `8a7c77e5`（非 C=`0c7224aa`）**——下载文件哈希=当前 API=sums；纯净预审 `install-verify-artifacts -ExpectCommit 8a7c77e5 -Strict` → exit 0/OK/findings 0；provenance assets=4/sums_ok/commit=8a7c77e5；rpm 仅魔数/sums/API；Linux 内部 SBOM 未本地审计；**pre-audit only**。dev-latest：**Lead 20:0x 最新收口**——`f32dc2ca` release run `51049235290` success → **dev-latest 已更新为 `a7ae78bf` 资产**（Windows full/Inno + Linux 新；**portable 仍 12-12、无 provenance → 仍非一致集**）；`8a7c77e5` Linux 预审仅 **pre-audit**（快照已过期）；**三快照：本地 Windows 0c7224aa / dev-latest a7ae78bf / portable 12-12**；**F-05/CI release.yml portable+provenance 为头号卡点**；候选 C 须 >a7ae78bf 且含 f32dc2ca；readiness p9 同计数；**待 F-05/候选 C 冻结再复评；最终一致集确定后须重新预审**。
 
 ### 6.1 自 P3 以来的变化（只读复核）
 | 项 | P3（18:50） | P4（19:4x） | 对候选 C 的影响 |
@@ -171,8 +171,8 @@
 
 ### 6.2 候选 C 当前阻塞（P4 更新；按优先级）
 1. **P0**：GAP-03/07/25 未关；29/29 故障注入 executed=0；P0 损失无隔离/clean-VM 证据（F-02 仅夹具局部）；P0 不 waiver。
-2. **Linux full**：`a7ae78bf` 后第 7/新 run 验证余 3 修复；连续绿 + skip 审计 + 观察期退出；可读日志/run id；WSL/glibc VM 备选（WSL 工具链未成；cloud image 待批；WSL 慢/Lead 暂不重装）。
-3. **候选 C 版本（IR-19/D107）**：C 须 > `a7ae78bf`（含 `8a7c77e5` Linux 测试修 + `e6456fa6`/`7b038ba0` F-02 470/471 + 余 3 修复）；若 C 仍 `0c7224aa` → Linux 不可绿/F-02 470/471 缺失；**D107 一致 CI/dev-latest 集与 F-03/F-05/F-01 证据须在最终 C 重建/重审**。
+2. **Linux full**：**第 7 跑 `51049235501`/a7ae78bf 首绿（f32dc2ca；未独立审）**；仍需**连续第 2 绿 + Skip/count audit 核对（仅 expected）+ 日志归档 + 观察期退出**（`continue-on-error` 未移除）；skip 审计结果待；WSL/glibc VM 备选（WSL 工具链未成；cloud image 待批；WSL 慢/Lead 暂不重装）。
+3. **候选 C 版本（IR-19/D107）**：C 须 > `a7ae78bf` 且含 **`f32dc2ca`（CI Skip/count notice）**（含 `8a7c77e5` Linux 测试修 + `e6456fa6`/`7b038ba0` F-02 470/471 + 余 3 修复）；若 C 仍 `0c7224aa` → Linux 不可绿/F-02 470/471 缺失；**D107 一致 CI/dev-latest 集与 F-03/F-05/F-01 证据须在最终 C 重建/重审**；`release-candidate-assets` L12 “无差异 vs c8f525e5” 仍过期。
 4. **F-03 全量 / D107 一致集（IR-18）**：**同 C 一致 CI/dev-latest 发布集**（Windows full/portable/Inno + Linux tar/deb/rpm + 两 sums + `release-provenance.json`）；本地 Windows 重建+stage 仅 pre-audit、**不得与 CI Linux 混用**；Linux 3 资产预审（Lead 后台代理下载 ~1h；下载直连已 BLOCKED）→ 解包/Strict 或 CI artifact/日志核对；**dev-latest 当前不合格 → F-05/CI 重发**（`release.yml` 上传 portable + provenance 挂接）；F-04 用**一致集**跑 clean VM/Fedora/离线/回滚（VM 标 VM；真机 ENV_BLOCKED）；F-02 471（7b038ba0）未独立审、余项仍在。
 5. **F-01 范围决定**：P4 §3 方案 A/B；Lead/用户书面定；不代签。
 6. **证据重生成**：EV 11 stale/2 missing/8 drift → 全清并绑定 C；M-01；原始门日志；R-06 CI/CI 回填；F-05 provenance。
@@ -180,8 +180,8 @@
 8. **评审闭环**：IR-07/IR-16 关闭条件、IR-18/IR-19 关闭、L2/L3、R-09/GAP-31 签核、候选 C 冻结+证据包+复评；1.0 NPU GAP-32a 模拟基线（无实现；不属 Gate-L）、GAP-32b 用户无卡延后、真机 ENV_BLOCKED。
 
 ### 6.3 冻结前最小检查（在 §1 基础上收敛）
-- [ ] Lead 选定 C（> `a7ae78bf`，含 `8a7c77e5`/`e6456fa6`/`7b038ba0` 与 7th 后修复）并记录；工作树干净；manifest commit=C。
-- [ ] Linux full 在 C 绿 + 跳过审计 + 观察期退出；日志可读；R-06 CI 实跑/日志回填；原始门日志归档。
+- [ ] Lead 选定 C（> `a7ae78bf` 且含 `f32dc2ca`，含 `8a7c77e5`/`e6456fa6`/`7b038ba0` 与余 3 修复）并记录；工作树干净；manifest commit=C。
+- [ ] Linux full 在 C **连续绿**（首绿 `51049235501`/a7ae78bf 已有，未独立核） + **Skip/count audit（仅 expected）** + 日志归档 + 观察期退出（移除 `continue-on-error`）；R-06 CI 实跑/日志回填；原始门日志归档。
 - [ ] **D107 一致集**：同 C CI/dev-latest 发布集（Windows full/portable/Inno + Linux 3 + 两 sums + provenance）重建并审计；本地 Windows 重建仅 pre-audit、不混用；Linux 3 预审/解包/Strict；dev-latest 不合格→F-05/CI 重发（portable+provenance）；F-04 用一致集回填（VM 标 VM）；F-02 余项；F-01 按 D107 关闭（一致集+独立复评；不代签；IR-07）。
 - [ ] P0 GAP-03/07/25 + 29/29 FI 隔离执行 + P0 损失四类；GAP-31/真机如实记录；无 P0；P1 清零/waiver。
 - [ ] 17 §3.6.2 九条刷新（#1 真实负载、#3 资产/VM/安装、#4 无 P0、#5 H0–H4、#6 Linux/arm64、#7 文档/GAP-33、#8/#9 复核）；#2 复采。

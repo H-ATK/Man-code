@@ -49,13 +49,15 @@
 
 ### P4 状态表（2026-12-22 19:40 后；task-17 targeted；HEAD `a7ae78bf`；详证 `independent-review-p4-recheck-2026-12-22.md`）
 
-> **D107（Lead 19:45，`42c45a33`）+ dev-latest 部分更新/Linux 3 下载完成（`56cf527a`）+ 余 3 Linux 修复（`a7ae78bf`）+ F-02 471（`7b038ba0`）+ verify P8（`4d3d0af0`）已并入 P4**：候选 C 必须是一致 CI/dev-latest 发布集（同 C Windows full/portable/Inno + Linux tar/deb/rpm + 两 sums + `release-provenance.json`）；本地 Windows 重建+stage 仅 **pre-audit**、不得与 CI Linux 混用；**dev-latest 19:43/19:48 已部分更新**（Linux 3 新 digest + Windows full `17c79c2a…`/Inno `b1f9177e…` 新 hash），但 **portable 仍 12-12 旧、无 provenance → 仍非一致集**；**Linux 3 已下载 `Man大文件\f03-linux-0c7224aa`**（与当前 sums 一致；旧预期过时；verify pre-audit 待）；F-04 用一致集待做；**F-01 保持 `FIXED_AWAITING_REVIEW`**。`a7ae78bf`、`7b038ba0`、Linux 下载/pre-audit、第 7 跑均**未独立审**。
+> **D107（Lead 19:45，`42c45a33`）+ dev-latest 部分更新/Linux 3 下载完成（`56cf527a`）+ 余 3 Linux 修复（`a7ae78bf`）+ F-02 471（`7b038ba0`）+ verify P8（`4d3d0af0`）已并入 P4**：候选 C 必须是一致 CI/dev-latest 发布集（同 C Windows full/portable/Inno + Linux tar/deb/rpm + 两 sums + `release-provenance.json`）；本地 Windows 重建+stage 仅 **pre-audit**、不得与 CI Linux 混用；**dev-latest 19:43/19:48 已部分更新**（Linux 3 新 digest + Windows full `17c79c2a…`/Inno `b1f9177e…` 新 hash），但 **portable 仍 12-12 旧、无 provenance → 仍非一致集**；**Linux 3 已下载 `Man大文件\f03-linux-0c7224aa`**（与当前 sums 一致；旧预期过时；verify pre-audit 待）；F-04 用一致集待做；**F-01 保持 `FIXED_AWAITING_REVIEW`**。`a7ae78bf`、`7b038ba0`、Linux 下载/pre-audit 均**未独立审**。
+> **提交后 `d8dcdd98`（verify P10，19:59，未独立审）**：**F-03 Linux 3 资产预审完成——但快照是 `8a7c77e5`，不是 C=`0c7224aa`**（dev-latest 19:43/19:48 由 release run `51047261667`/head `8a7c77e5` 更新；tar/deb manifest=`8a7c77e5`；旧预期 `e00d…`/`1e25…`/`c3d0…`/旧 sums `40c0a7c2` 作废）；预审 `install-verify-artifacts -ExpectCommit 8a7c77e5 -Strict` → exit 0/OK/findings 0；provenance assets=4/sums_ok/commit=8a7c77e5；rpm 仅魔数/sums/API；Linux 内部 SBOM 未本地审计；**pre-audit only**。**Lead 20:0x 最新收口**：`f32dc2ca` release run `51049235290` success → **dev-latest 已更新为 `a7ae78bf` 资产**（Windows full/Inno + Linux 新；**portable 仍 12-12、无 provenance → 仍非一致集**）；`8a7c77e5` Linux 预审仅 pre-audit（快照已过期）；**三快照：本地 Windows `0c7224aa` / dev-latest `a7ae78bf` / portable 12-12**；候选 C 须 >`a7ae78bf` 且含 `f32dc2ca`；**F-05/CI release.yml portable+provenance 为头号卡点**；F-01 保持 OPEN；F-04 待；待 F-05/候选 C 冻结再复评；readiness p9 同计数（1/21/2/4/1/2）。
+> **提交后 `f32dc2ca`（20:03，未独立审；本评审 `88df7975` 之后）**：B4-R6 收口——**Linux full 第 7 跑 `51049235501`（a7ae78bf）全绿（首绿）**；ci 四 job + release `51049235290` success；本机门 935s（1749/0/6/146；记录值）；加 Skip/count audit notice；**观察期未退出**（需连续第 2 绿 + skip 核对（仅 expected）+ 日志归档 + Lead/独立核）；manifest runs=7（第 5=`51041842451`/35110f54、**第 6=`51047261782`/8a7c77e5 failure**、第 7=`51049235501`/a7ae78bf success；旧称“第 6 跑 51041842451”按 manifest 实为第 5）；**IR-05/IR-15 仍 OPEN**；候选 C 须 >a7ae78bf 且含 f32dc2ca；D107 一致集/F-05/portable+provenance 仍未成；R6 release 后 dev-latest 是否再变待 Lead/verify 确认。
 
 | ID | 严重度 | P4 状态 | P4 要点 |
 |---|---|---|---|
 | IR-01/02/03 | P0 | **OPEN** | p7 open_p0 3、ready=false；29/29 executed=0；F-02 局部（`e6456fa6`；快照后 `7b038ba0` 事务化 471 未独立审）；无 P0 关闭；P0 不 waiver |
 | IR-04 | P1 | **PARTIAL** | EV p7：stale 11/ok 1（EV-ARTIFACTS）/missing 2（EV-H3-OVERNIGHT、EV-SBOM-LICENSE）/drift 8；M-01 未做；原日志未归档 |
-| IR-05 | P1 | **OPEN** | 第 6 跑 51041842451（35110f54）：preflight 过、--no-run 过、cargo test exit 101；8a7c77e5 修 2 测试；a7ae78bf 修余 3（未审/未跑）；第 7 跑待；skip 审计未做；观察期 |
+| IR-05 | P1 | **OPEN**（第 7 跑首绿；观察期未退出） | 第 5 跑 51041842451（35110f54）exit 101；8a7c77e5 修 2 测试；第 6 跑 51047261782（8a7c77e5）failure；a7ae78bf 修余 3；**第 7 跑 51049235501（a7ae78bf）全绿（首绿，f32dc2ca；未独立核）**；观察期未退出（需第 2 绿+skip 审计+日志+独立核）；skip 审计未做 |
 | IR-06 | P1 | **OPEN** | WHPX 37.0s postWSL；WSL Ubuntu 26.04 工具链未成；clean VM/Fedora/离线/回滚未跑；readiness ENV 4；真机/物理 ENV_BLOCKED |
 | IR-07 | P1 | **FIXED_AWAITING_REVIEW** | F-01 `0ad68c9d` + F-03 本地 Windows 4 资产+stage Strict 独立复核 OK；Linux 3 资产/dev-latest/F-04 待；**最小关闭条件见 P4 文件 §3**；未关闭、不代签 |
 | IR-08 | P1 | **OPEN**（F-03 Windows 子集通过） | Linux 3 资产未本地 Strict；dev-latest portable 旧 12-12；provenance 未上传；F-04/F-05/F-02 余项；IR-18/IR-19 |
@@ -65,11 +67,11 @@
 | IR-12 | P2 | **PARTIAL** | 17 #3/L807/RN L33 已清；仍陈旧：manifest 027fb10f/runs 1–4/gate_l 2530/open_p1 22、22 GAP-07（无 R13/32 位）、GAP-31 ⬜、17 L277、RN L69、历史标签；HANDOFF 单份 |
 | IR-13 | P2 | **CLOSED_BY_REVIEW** | P7 HTML 307,605/`c32f8156…` = committed-md（71e69cb9）重建 → MATCH；P8 未改；GL-05/06 未完成 |
 | IR-14 | P2 | **CLOSED_BY_REVIEW** | HANDOFF 37 行/4,243 字符/1 H1；无旧副本 |
-| **IR-15** | P1 | **OPEN**（根因确认/注解修复/2 测试修；余 3 修于 a7ae78bf 未跑；第7跑+skip 待） | 35110f54 修 `-e`；第 6 跑注解生效；8a7c77e5 仅 `#[cfg(test)]` 2 测试；a7ae78bf 修余 3（-lm/manc audit/checks/FAILNAMES；未独立审/未跑）；未绿；不计通过 |
+| **IR-15** | P1 | **OPEN**（根因确认/注解修复/余 3 修；第 7 跑首绿；skip 审计/观察期待） | 35110f54 修 `-e`；第 5 跑注解生效；8a7c77e5 仅 `#[cfg(test)]` 2 测试；a7ae78bf 修余 3（-lm/manc audit/checks/FAILNAMES）；**第 7 跑 51049235501 全绿 + Skip/count audit notice（f32dc2ca）**；观察期未退出/skip 审计结果待/日志归档待；未独立核；不计通过 |
 | **IR-16** | P2 | **FIXED_AWAITING_REVIEW** | 文案对齐（AGENTS/env §6/17/RN/HANDOFF）；残余：probe JSON 仍 ANSI/空 net（postwsl）、readiness ENV 未分层、17 L277、RN L69 |
 | **IR-17** | P2 | **CLOSED_BY_REVIEW** | GAP-33 F1/F2/F4/F8/F10 已登记（22 L74）；F9 修；路由更新；非 Gate-L；不改行为 |
-| **IR-18** | P2（新） | **OPEN** | F-03 余项/发布面不一致：D107 一致集；dev-latest 19:43/19:48 更新 Linux 3 + Windows full/Inno，但 **portable 仍 12-12 旧/无 provenance → 仍非一致集**；Linux 3 已下载 `Man大文件\f03-linux-0c7224aa`（当前 sums 一致；旧预期过时；verify pre-audit 待）；F-04 用一致集；F-02 471 未审 |
-| **IR-19** | P2（新） | **OPEN** | 候选 C/资产版本漂移：C=`0c7224aa` 后 4+ 输入文件变更（8a7c77e5/e6456fa6/7b038ba0/a7ae78bf/ci）；D107 一致集；本地 Windows 4 与 dev-latest Windows full/Inno hash/size 不同（不得混用）；C 须 >a7ae78bf；最终一致集须重发/重建 |
+| **IR-18** | P2（新） | **OPEN** | F-03 余项/发布面不一致（D107）：**Linux 3 预审完成但快照=`8a7c77e5`（非 C=`0c7224aa`；仅 pre-audit/快照已过期）**：`-ExpectCommit 8a7c77e5 -Strict` OK/findings 0；provenance OK；**dev-latest 已更新为 `a7ae78bf` 资产（full/Inno+Linux 新），但 portable 仍 12-12、无 provenance → 仍非一致集**；**F-05/CI release.yml portable+provenance 为头号卡点**；三快照：本地 Windows `0c7224aa` / dev-latest `a7ae78bf` / portable 12-12；F-04 用一致集；F-02 471 未审 |
+| **IR-19** | P2（新） | **OPEN** | 候选 C/资产版本漂移：C=`0c7224aa` 后 4+ 输入文件变更（8a7c77e5/e6456fa6/7b038ba0/a7ae78bf/ci）；**三快照**（本地 Windows `0c7224aa` / dev-latest `a7ae78bf` / portable 12-12）；**C 须 >a7ae78bf 且含 f32dc2ca**；`release-candidate-assets` L12 “无差异 vs c8f525e5” 过期；最终一致集须重发/重建；待 F-05/候选 C 冻结再复评 |
 
 **P4 计数**：`CLOSED_BY_REVIEW` 3 项（IR-13、IR-14、IR-17，均 P2）；**首期 13 项仅 IR-13 关闭；P0/P1 0 项关闭**；未关闭 16 项；**结论不变：Gate-L NOT PASSED / 1.0 未完成 / NOT READY TO RELEASE / P0 不 waiver / 候选 C 未就绪**。
 
