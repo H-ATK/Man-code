@@ -214,6 +214,11 @@ try {
     $f03c = Read-JsonFile 'docs\l9.5\verify-f03-candidate-c-full-audit-2026-12-22.json'
     $sbomc = Read-JsonFile 'docs\l9.5\verify-sbom-license-audit-b1d569b8-2026-12-22.json'
     $vraCand = Short8 ([string](Prop (Prop $vra 'candidate' $null) 'frozen_short' ''))
+    # H2：取最新 h2-nightly-*.json（旧 12-20 批保留；新 12-22 批在 C 树内；date>=HEAD 日期 → OK；非 tree-equiv）
+    $h2NewFile = Get-ChildItem (Join-Path $root 'docs\l9.5') -Filter 'h2-nightly-*.json' -ErrorAction SilentlyContinue | Sort-Object Name | Select-Object -Last 1
+    $h2NewRel = if ($h2NewFile) { 'docs\l9.5\' + $h2NewFile.Name } else { '' }
+    $h2NewDate = ''
+    if ($h2NewRel) { $h2NewJ = Read-JsonFile $h2NewRel; $h2NewDate = [string](Prop $h2NewJ 'date' '') }
     foreach ($it in $items) {
         if ($it.id -eq 'EV-ARTIFACTS' -and $f03c) {
             $it.evidence_path = 'docs\l9.5\verify-f03-candidate-c-full-audit-2026-12-22.json'
@@ -228,6 +233,15 @@ try {
             $it.current_commit = Short8 ([string](Prop $sbomc 'candidate' ''))
             $it.current_date = [string](Prop $sbomc 'generated_at' '')
             $it.notes = 'C 资产 SBOM/许可审计：Windows SBOM=LicenseRef-MITNC-1.0；LICENSE MITNC（Windows+Linux tar/deb）；Linux tar/deb 无 SBOM、rpm/Inno 内部未本地读（限制）；F-01 保持 FIXED_AWAITING_REVIEW/OPEN（关闭建议交 Lead/independent）'
+        }
+        if ($it.id -eq 'EV-H2-NIGHTLY' -and $h2NewRel) {
+            $it.evidence_path = $h2NewRel
+            $it.evidence_present = (Has-File $h2NewRel)
+            $it.current_date = $h2NewDate
+            $it.notes = 'C 树内新批 ' + $h2NewRel + '（date=' + $h2NewDate + '；30 cases seed_base=2026122201；2/2 passed；650.0s；exit 0）；旧批 h2-nightly-2026-12-20.json 保留；非 commit 绑定/非 tree-equiv；date>=HEAD 日期 → OK'
+        }
+        if ($it.id -eq 'EV-COUNTS') {
+            $it.notes = 'C 口径快照=34ce4f98/f2cc0638（tests 1753/ignored 6/passed 1747/gate 1749）；当前文件已被主线更新为 post-C B5（commit bed8fdb6；1756/1750）→ 不入 C（IR-23）；EV-COUNTS 当前 STALE/非 tree-equiv；C-bound 快照或旧快照 attestation 由 Lead/independent 决定'
         }
         if ($it.id -eq 'EV-VERIFY-AUDIT') {
             if ($vraCand) { $it.current_commit = $vraCand }

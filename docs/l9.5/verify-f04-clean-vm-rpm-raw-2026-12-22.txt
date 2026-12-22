@@ -1,0 +1,6 @@
+echo RSTART; command -v rpm2cpio; ls -la /opt/man-test/rpm.cpio /opt/man-test/rpm2cpio.err 2>&1; cat /opt/man-test/rpm2cpio.err 2>&1 | head -5; rm -rf /opt/rpmroot3; mkdir -p /opt/rpmroot3; rpm --root /opt/rpmroot3 --initdb; rpm --root /opt/rpmroot3 -i --nodeps --nosignature --noscripts /opt/man-test/man-lang-0.1.0-1.x86_64.rpm > /tmp/rpmi.log 2>&1; echo inst_rc=$?; echo ===TREE; find /opt/rpmroot3/usr/lib/man-lang -maxdepth 3 2>&1 | head -25; echo ===VER; /opt/rpmroot3/usr/lib/man-lang/bin/lanc --version 2>&1; echo ver_rc=$?; echo ===DOC; /opt/rpmroot3/usr/lib/man-lang/bin/lanc doctor 2>&1 | tail -5; echo ===LIC; head -3 /opt/rpmroot3/usr/lib/man-lang/LICENSE 2>&1; echo ===MF; grep -o "\"commit\": \"[a-f0-9]*\"" /opt/rpmroot3/usr/lib/man-lang/manifest.json 2>&1 | head -1; echo ===LLVM; ls /opt/rpmroot3/usr/lib/man-lang/lib/man/llvm/bin 2>&1; echo ===QPLCOUNT; rpm -qpl /opt/man-test/man-lang-0.1.0-1.x86_64.rpm 2>&1 | wc -l; echo REND
+[?2004lRSTART
+/usr/bin/rpm2cpio
+-rw-r--r-- 1 root root  0 Dec 22 15:22 /opt/man-test/rpm.cpio
+-rw-r--r-- 1 root root 62 Dec 22 15:22 /opt/man-test/rpm2cpio.err
+files over 4GB not supported by cpio, use rpm2archive instead

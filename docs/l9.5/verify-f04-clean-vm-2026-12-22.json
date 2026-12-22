@@ -1,0 +1,94 @@
+{
+  "schema": "man-f04-clean-vm-verification/v1",
+  "generated_at": "2026-12-22T23:40:00+08:00",
+  "operator": "并行 AI-2 verify-release (task-14)",
+  "candidate": "b1d569b8",
+  "candidate_full": "b1d569b8545131db54d76f730e8bdebe52209d3d08fdab420fbbbd1bc71a19b2",
+  "status": "PARTIAL (clean Linux VM offline install/upgrade/rollback/uninstall/deb/rpm --root verified; hello link blocked by QEMU CPU emulation; Windows interactive/ISO/UAC pending; no admin/UAC/elevation used; F-04 OPEN)",
+  "image": {
+    "name": "Ubuntu 24.04.5 LTS noble-server-cloudimg-amd64.img",
+    "path": "Man大文件/f04-cloud/noble-server-cloudimg-amd64.img (not in repo)",
+    "bytes": 607831552,
+    "sha256": "8b30889c4dd7210ebb9a875fb57ea0a678064afcbeea2c73fc921352dacf8757",
+    "sha256_source": "TUNA ubuntu-cloud-images noble/current/SHA256SUMS (match=true)",
+    "format": "qcow2; 3.5GiB virtual / 580MiB disk",
+    "download": "2026-12-22T22:51-22:52+08:00; 8 parallel range chunks from TUNA mirror; direct",
+    "evidence": "docs/l9.5/verify-f04-cloud-image-2026-12-22.txt"
+  },
+  "vm": {
+    "hypervisor": "QEMU on Windows 11 host; WHPX (debug) and TCG -cpu max/Haswell (final offline run); qemu-system-x86_64",
+    "overlay": "fresh qcow2 overlay 12G backing cloud image; cloud-init growpart -> /dev/vda1 11G",
+    "clean": "pristine cloud image + fresh overlay; cloud-init NoCloud; single-use VM",
+    "staging": "phase1 online (user-net): cloud-init injects scripts; assets downloaded from host HTTP to /opt/man-test; apt (TUNA) installs rpm+cpio; phase2 offline -nic none",
+    "offline": "phase2 -nic none; NET ifaces: lo only; assets local /opt/man-test",
+    "test_trigger": "root shell on serial console runs bash /opt/man-test/run-offline.sh; auto systemd service had serial output capture issue (not used as evidence); ends with poweroff -f",
+    "elevation": "none on host; guest root only; no UAC/admin/elevation requested or used"
+  },
+  "assets": {
+    "C_archive": "Man大文件/candidate-C-b1d569b8 (9 items; same hashes as C)",
+    "tar": {"bytes": 174031668, "sha256": "802addbf63ab2b546c37c0415c432bb6ec214d0d6aa12503aa0e1e46812ce6f5"},
+    "deb": {"bytes": 172845354, "sha256": "9eeb81ae32eb8f2641f6eb06295a4a5c1c74faf9ffcc8a2608847b8ca415e970"},
+    "rpm": {"bytes": 129310021, "sha256": "e4415cf149784aad61b1d51985406ee539e66cdd518a21d5dfed0c0044395570"},
+    "fixtures": {
+      "B_0.1.1": "C tar payload + manifest/mans.toml version 0.1.1 (installer/binary still C); NOT a candidate asset; used for upgrade/rollback smoke",
+      "B_broken": "B minus bin/lanc (failure injection for auto-rollback)"
+    }
+  },
+  "cpu_environment_findings": {
+    "WHPX": "guest flags bmi1 avx2 bmi2 (no avx/fma exposed) -> bundled llvm-as SIGILL rc=132; lanc --version 'LLVM not found'; doctor D4 fail; hello link fail. NOT an artifact defect (WHPX guest CPU feature exposure limitation; C tar contains llvm-as; C GHA runner & WSL host CPU show LLVM 23.1.7/doctor 0/0).",
+    "TCG": "-accel tcg -cpu max (smp 2 and smp 1) and -cpu Haswell: llvm-as/clang run; bundled ld.lld --version -> Segmentation fault rc=139; therefore lanc run hello link fails ('clang: error: linker command failed with exit code 1'). NOT an artifact defect (QEMU TCG lld emulation limitation; C GHA release run 51068716346 linux-full package doctor 0/0 + hello pass; WSL host CPU repair 475 hello pass; CI deb/rpm clean-env hello pass).",
+    "implication": "VM (WHPX/TCG) here cannot fully exercise bundled ld.lld; hello build/link/run in clean VM is PARTIAL/environment-blocked; install/upgrade/rollback/uninstall/deb/rpm --root paths verified.",
+    "TA_limitation": "not C artifact defect; real x86-64 host/GHA runner evidence separate; do not claim clean VM hello pass"
+  },
+  "tcg_offline_results": {
+    "evidence_log": "docs/l9.5/verify-f04-clean-vm-tcg-offline-serial-2026-12-22.txt",
+    "started_utc": "2026-12-22T15:19:21Z",
+    "host": "man-c-vm; kernel 6.8.0-155-generic",
+    "network": "NET ifaces: lo; ISOLATION: -nic none",
+    "summary": {"pass": 41, "fail": 12},
+    "pass_41": [
+      "A tar (C): install exit 0; lanc --version commit C + LLVM 23.1.7; doctor 0 errors 0 warnings; lanc new hello exit 0",
+      "B fixtures: A->B(0.1.1) --force exit 0 / manifest 0.1.1; B->A rollback exit 0 / manifest 0.1.0; broken-B --force fails rc=1 then auto-rollback: A runnable, manifest=0.1.0, user file kept",
+      "C uninstall: exit 0; bin/lanc and lib/man removed; user file kept; second uninstall exit 0",
+      "D deb (C): dpkg -i exit 0; /usr/bin/lanc --version commit C + LLVM 23.1.7; doctor 0/0; dpkg -r exit 0; /usr/bin/lanc and /usr/lib/man-lang absent; user file kept",
+      "E rpm (C): rpm --root --initdb; rpm --root -i --nodeps --nosignature --noscripts exit 0; rpm --root -q man-lang; payload /usr/lib/man-lang/bin/lanc present; rpm --root -e exit 0; payload absent"
+    ],
+    "fail_12": [
+      "lanc run hello exit 1: ld.lld segfault under TCG (VM emulation limitation; not C defect)",
+      "rpm payload extraction group (11 assertions): rpm2cpio exit 1 -> rpm.cpio empty -> cpio extract/--version/doctor/LICENSE/manifest assertions failed; tooling limitation, not rpm package assertion failure; rpm2cpio.err = 'files over 4GB not supported by cpio, use rpm2archive instead' (Ubuntu 24.04 rpm 4.18 rpm2cpio)",
+      "note: rpm --root install/query/erase (7 assertions) passed; rpm -qpl lists payload: /usr/bin/lanc, /usr/lib/man-lang/{LICENSE,README.md,bin/lanc,lib/man/llvm/bin/{clang,ld.lld,llvm-as,llvm-dwarfdump,llvm-objcopy},lib/man/llvm/lib/{libgcc_s.so.1,libstdc++.so.6,libz.so.1},man-env.sh,...}"
+    ]
+  },
+  "rpm_payload": {
+    "local_clean_vm": "rpm --root install/query/erase PASS; rpm -qpl payload listing PASS; direct payload run/doctor (via rpmroot files) NOT completed in time; rpm2cpio extraction blocked by Ubuntu rpm2cpio '>4GB cpio' limitation",
+    "indirect_evidence": "CI release run 51068716346 linux-full step 12: rpm payload extract + clean-env doctor/hello + rpm --root install/erase (job success); provenance digest; not independently re-run locally",
+    "F02_status": "rpm --root verified locally in clean VM; payload direct run remains gap; F-02 residual not closed by verify"
+  },
+  "f04_status": {
+    "clean_linux_vm_install_tar_doctor_new": "PASS (VM; offline; TCG; 41 assertions)",
+    "clean_linux_vm_upgrade_rollback_failed_rollback_uninstall": "PASS (VM; offline; fixtures labeled)",
+    "clean_linux_vm_deb": "PASS (VM; offline)",
+    "clean_linux_vm_rpm_root": "PASS (VM; offline)",
+    "clean_linux_vm_hello_build_run": "PARTIAL / ENV_BLOCKED (QEMU WHPX ISA + TCG ld.lld segfault; not C defect)",
+    "offline_nic_none": "PASS (VM-only offline; lo only; not physical air-gap)",
+    "windows_interactive_uac_install_upgrade": "PENDING (Windows LTSC 2024 Eval ISO downloading by Lead; no admin/UAC/elevation; user morning / ISO ready)",
+    "windows_persistent_clean_vm": "ENV_BLOCKED (ISO/license/admin; no pirated ISO; morning/user)",
+    "fedora_rhel": "NOT DONE",
+    "arm64": "NOT DONE",
+    "physical_real_hw": "ENV_BLOCKED",
+    "gha_clean_runner_C_scripted": "already recorded: windows-full step 9 FULL Inno acceptance + step 10 clean-PATH; linux-full step 8 full package sanity + step 10 deb install/clean-env/uninstall + step 12 rpm payload/--root (run 51068716346)",
+    "defects_found": "none proven in C; VM failures are hypervisor/tooling limitations (WHPX AVX/FMA missing; TCG lld segfault; Ubuntu rpm2cpio >4GB message); if a real defect is proven: read-only evidence report to Lead; repair by Lead subagent; C fixed; C+1 by Lead"
+  },
+  "repair_481_c_plus_1": {
+    "status": "post-C; repair task-20 (Linux tar/deb/rpm add SBOM/LICENSE; dist/linux/make-sbom.py, sbom-smoke.sh; audit-packages.py; docs/l6/repair-481-*); uncommitted at HEAD fbc73002, waiting gate; C+1 carrier/scope decided by Lead in morning (pure C+1 from C + Linux SBOM fix, avoid B5); C fixed b1d569b8",
+    "verify_plan": "V-481-1: after C+1 consistent set: strict audit at ExpectCommit C+1; audit tar/deb/rpm internals (sbom.spdx.json/LICENSE/manifest/sums); update verify-f03/EV-SBOM-LICENSE/readiness; C's Linux tar/deb still no SBOM (frozen; do not backfill C+1 into C); F-01/F-03/IR-22 remain OPEN"
+  },
+  "limits": [
+    "VM is virtual (QEMU); not physical/real machine; VM != real hw",
+    "cloud image single Ubuntu 24.04; no Fedora/RHEL; no arm64; no Windows clean VM interactive; no UAC/admin/elevation",
+    "TCG/WHPX CPU emulation limitations (ld.lld segfault under TCG; llvm-as SIGILL under WHPX) mean clean-VM hello build not verified; not an artifact defect",
+    "rpm payload direct run / rpm2cpio extraction not done locally; rpm --root + CI step 12 indirect evidence",
+    "GHA clean runner != persistent clean VM; WSL not clean OS; -nic none = VM-only offline",
+    "no CI/core/dist/fixture/archive edits; no pass claims; F-01/F-03/F-04 OPEN; C fixed b1d569b8; B5 not in C; C+1 by Lead"
+  ]
+}

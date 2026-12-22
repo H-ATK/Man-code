@@ -1,0 +1,107 @@
+bash /opt/man-test/run-offline.sh
+[?2004l=== MAN-C CLEAN VM OFFLINE TEST START 2026-12-22T15:19:21Z host=man-c-vm kernel=6.8.0-155-generic ===
+NET ifaces: lo 
+ISOLATION: -nic none (only lo expected); assets local in /opt/man-test
+Filesystem      Size  Used Avail Use% Mounted on
+/dev/vda1        11G  5.1G  5.5G  49% /
+/dev/vda1        11G  5.1G  5.5G  49% /
+--- A. tar install (C b1d569b8) ---
+                                                   PASS: tar A install exit0
+PASS: A lanc --version
+lanc 0.1.0 (commit b1d569b8545131db54d76f730e8bdebe52209d3d08fdab420fbbbd1bc71a19b2)
+LLVM 23.1.7
+host x86_64-unknown-linux-gnu
+PASS: A --version commit C
+PASS: A --version LLVM 23.1.7
+PASS: A doctor exit0
+[skip] D15 doctor ��������������������3.9.9������������������������ `component install` ������
+
+0 errors, 0 warnings
+PASS: A doctor 0/0
+PASS: lanc new hello exit0
+FAIL(1): lanc run hello exit0
+clang: error: linker command failed with exit code 1 (use -v to see invocation)
+
+������������������������������������ 1���
+--- B. upgrade A->B(0.1.1 fixture), rollback B->A, failed-upgrade auto-rollback ---
+PASS: tar upgrade A->B(0.1.1 fixture) exit0
+install-manifest version 0.1.1
+PASS: upgrade -> 0.1.1 manifest
+PASS: B lanc --version
+PASS: B binary commit C (fixture same payload, version metadata 0.1.1)
+PASS: rollback/downgrade B->A exit0
+install-manifest version 0.1.0
+PASS: rollback -> 0.1.0 manifest
+PASS: A2 lanc --version
+lanc 0.1.0 (commit b1d569b8545131db54d76f730e8bdebe52209d3d08fdab420fbbbd1bc71a19b2)
+LLVM 23.1.7
+host x86_64-unknown-linux-gnu
+PASS: broken-B upgrade fails (expected non-zero rc=1)
+error: /opt/bb-pkg/bin/lanc not found -- run this from an unpacked package
+PASS: after failed upgrade A still runnable
+PASS: after failed upgrade commit C
+install-manifest version 0.1.0
+PASS: after failed upgrade manifest=0.1.0 (A restored)
+PASS: user file kept after failed upgrade
+--- C. uninstall tar ---
+PASS: uninstall exit0
+PASS: uninstall: bin/lanc removed
+PASS: uninstall: lib/man removed
+PASS: user file kept after uninstall
+PASS: second uninstall exit0
+--- D. deb install/doctor/uninstall ---
+PASS: dpkg -i deb exit0
+PASS: deb lanc --version
+lanc 0.1.0 (commit b1d569b8545131db54d76f730e8bdebe52209d3d08fdab420fbbbd1bc71a19b2)
+LLVM 23.1.7
+host x86_64-unknown-linux-gnu
+PASS: deb commit C
+PASS: deb LLVM 23.1.7
+PASS: deb doctor exit0
+PASS: deb doctor 0/0
+PASS: dpkg -r exit0
+PASS: deb remove: /usr/bin/lanc absent
+PASS: deb remove: /usr/lib/man-lang absent
+PASS: deb remove: user file kept
+--- E. rpm payload extract + rpm --root install/query/erase ---
+FAIL(1): rpm2cpio exit0
+FAIL(2): cpio extract rpm payload
+FAIL(127): rpm payload lanc --version
+/opt/man-test/run-offline.sh: line 60: ./usr/lib/man-lang/bin/lanc: No such file or directory
+FAIL(1): rpm payload commit C
+FAIL(1): rpm payload LLVM 23.1.7
+FAIL(127): rpm payload doctor exit0
+FAIL(1): rpm payload doctor 0/0
+FAIL(1): rpm payload LICENSE present
+grep: /opt/rpm-extract/usr/lib/man-lang/LICENSE: No such file or directory
+FAIL(2): rpm payload LICENSE MITNC-1.0
+Traceback (most recent call last):
+  File "<string>", line 1, in <module>
+FileNotFoundError: [Errno 2] No such file or directory: '/opt/rpm-extract/usr/lib/man-lang/manifest.json'
+Error in sys.excepthook:
+Traceback (most recent call last):
+  File "/usr/lib/python3/dist-packages/apport_python_hook.py", line 228, in partial_apport_excepthook
+    return apport_excepthook(binary, exc_type, exc_obj, exc_tb)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/usr/lib/python3/dist-packages/apport_python_hook.py", line 114, in apport_excepthook
+    report["ExecutableTimestamp"] = str(int(os.stat(binary).st_mtime))
+                                            ^^^^^^^^^^^^^^^
+FileNotFoundError: [Errno 2] No such file or directory: '/opt/rpm-extract/-c'
+
+Original exception was:
+Traceback (most recent call last):
+  File "<string>", line 1, in <module>
+FileNotFoundError: [Errno 2] No such file or directory: '/opt/rpm-extract/usr/lib/man-lang/manifest.json'
+FAIL(1): rpm manifest commit=C
+FAIL(1): rpm manifest llvm 23.1.7
+PASS: rpm --root --initdb
+PASS: rpm --root -i exit0
+PASS: rpm --root -q man-lang
+man-lang-0.1.0-1.x86_64
+PASS: rpm --root payload installed (usr/lib/man-lang/bin/lanc)
+PASS: rpm --root -e exit0
+PASS: rpm erase: /usr/lib/man-lang absent
+PASS: rpm erase: /usr/bin/lanc absent
+=== MAN-C CLEAN VM OFFLINE TEST SUMMARY: pass=41 fail=12 ===
+Powering off.
+[  256.847985] reboot: Power down

@@ -1,0 +1,336 @@
+{
+  "schema": "man-candidate-tree-equiv-attestation/v1",
+  "generated_at": "2026-12-22T23:20:47+08:00",
+  "operator": "并行 AI-2 verify-release (task-14)",
+  "candidate": {
+    "commit": "b1d569b8",
+    "full": "b1d569b8545131db54d76f730e8bdebe52209d3d08fdab420fbbbd1bc71a19b2",
+    "tree": "2e0d472ef3f93b37939793b5adf1a45e7ed9953a7ff9863c4a699d300221eb81",
+    "crates_tree": "09c077b04aa44cd7db948c601e096ad9cbb823a0f0ff3c4878285b649c7dd765",
+    "cargo_toml_blob": "4f961616f778ddc7754a2ddeadce232106d0abb0195ee9b645ba135e5c2b9438",
+    "cargo_lock_blob": "18015eac93dcf8076e2e9c6ece13d8fea4e0ecc2c647f54b192c68ced8bddc41",
+    "dist_linux_tree": "6ca8b51eb1585ba8a1252da92593c24b58a4bb9dc967cf74acc01f58d17bd171",
+    "targets_tracked": false,
+    "cargo_dir_tracked": false
+  },
+  "method": "只读 Git 对象事实（tree/blob hash、diff 路径）；未重生成/未改 conformance/realbench/elf/counts/H2/manifest；接受与否归 independent/Lead",
+  "lead_decision": "Lead 接受 tree-equiv attestation 待 independent 复核；逐项、不泛化；C 固定 b1d569b8；H3-overnight OPEN；EV-SBOM-LICENSE 分 C/C+1；B5 不入 C",
+  "evidence_commits": {
+    "34ce4f98": {
+      "is_ancestor_of_candidate": true,
+      "tree": "4483c8ab8267e234d250b169cf6131c50f439b6ea49415654f2fb1ae334a6603",
+      "diff_files": 51,
+      "classification": {
+        "total": 51,
+        "crates": 0,
+        "cargo": 0,
+        "build_other": 0,
+        "dist_linux": 0,
+        "dist_windows": 3,
+        "scripts": 1,
+        "ci": 2,
+        "docs": 38,
+        "status": 1
+      },
+      "subtree_hashes": {
+        "crates": {
+          "evidence": "09c077b04aa44cd7db948c601e096ad9cbb823a0f0ff3c4878285b649c7dd765",
+          "candidate": "09c077b04aa44cd7db948c601e096ad9cbb823a0f0ff3c4878285b649c7dd765",
+          "same": true
+        },
+        "Cargo.toml": {
+          "evidence": "4f961616f778ddc7754a2ddeadce232106d0abb0195ee9b645ba135e5c2b9438",
+          "candidate": "4f961616f778ddc7754a2ddeadce232106d0abb0195ee9b645ba135e5c2b9438",
+          "same": true
+        },
+        "Cargo.lock": {
+          "evidence": "18015eac93dcf8076e2e9c6ece13d8fea4e0ecc2c647f54b192c68ced8bddc41",
+          "candidate": "18015eac93dcf8076e2e9c6ece13d8fea4e0ecc2c647f54b192c68ced8bddc41",
+          "same": true
+        },
+        "dist/linux": {
+          "evidence": "6ca8b51eb1585ba8a1252da92593c24b58a4bb9dc967cf74acc01f58d17bd171",
+          "candidate": "6ca8b51eb1585ba8a1252da92593c24b58a4bb9dc967cf74acc01f58d17bd171",
+          "same": true
+        },
+        "dist/windows": {
+          "evidence": "bd60f4bebd5bd8d0831c733f04110a5872f1a65da469e3d2f24a6315d081e2e4",
+          "candidate": "0986afb7150ec07d25817bc663734f9075eb36bad81ce9400d7d7daa5e05e487",
+          "same": false
+        },
+        "scripts": {
+          "evidence": "892eb215954aac9f3284f944e646fccdba09cbc685a8e99ac77dcff5e2094c7d",
+          "candidate": "4174a726eaebe5098f1e4cde54a7298d948d8e2261a6bf6a3df336a02b3fe85f",
+          "same": false
+        },
+        ".github": {
+          "evidence": "9fa68b651cafd7e354f3be9c0e77d70c9be2bb931fe8d8c4c10e112db4191d12",
+          "candidate": "e07f8344cd898786ee6df61b4ed8e491a099df09743892f0f36e8be3346c46fc",
+          "same": false
+        }
+      }
+    },
+    "f4b61818": {
+      "is_ancestor_of_candidate": true,
+      "tree": "6fb46182feca3fb1df3ba65012f3fc540db080d41aaabe75c3b28a6f1f7f4659",
+      "diff_files": 51,
+      "classification": {
+        "total": 51,
+        "crates": 0,
+        "cargo": 0,
+        "build_other": 0,
+        "dist_linux": 0,
+        "dist_windows": 3,
+        "scripts": 1,
+        "ci": 2,
+        "docs": 38,
+        "status": 1
+      },
+      "subtree_hashes": {
+        "crates": {
+          "evidence": "09c077b04aa44cd7db948c601e096ad9cbb823a0f0ff3c4878285b649c7dd765",
+          "candidate": "09c077b04aa44cd7db948c601e096ad9cbb823a0f0ff3c4878285b649c7dd765",
+          "same": true
+        },
+        "Cargo.toml": {
+          "evidence": "4f961616f778ddc7754a2ddeadce232106d0abb0195ee9b645ba135e5c2b9438",
+          "candidate": "4f961616f778ddc7754a2ddeadce232106d0abb0195ee9b645ba135e5c2b9438",
+          "same": true
+        },
+        "Cargo.lock": {
+          "evidence": "18015eac93dcf8076e2e9c6ece13d8fea4e0ecc2c647f54b192c68ced8bddc41",
+          "candidate": "18015eac93dcf8076e2e9c6ece13d8fea4e0ecc2c647f54b192c68ced8bddc41",
+          "same": true
+        },
+        "dist/linux": {
+          "evidence": "6ca8b51eb1585ba8a1252da92593c24b58a4bb9dc967cf74acc01f58d17bd171",
+          "candidate": "6ca8b51eb1585ba8a1252da92593c24b58a4bb9dc967cf74acc01f58d17bd171",
+          "same": true
+        },
+        "dist/windows": {
+          "evidence": "bd60f4bebd5bd8d0831c733f04110a5872f1a65da469e3d2f24a6315d081e2e4",
+          "candidate": "0986afb7150ec07d25817bc663734f9075eb36bad81ce9400d7d7daa5e05e487",
+          "same": false
+        },
+        "scripts": {
+          "evidence": "892eb215954aac9f3284f944e646fccdba09cbc685a8e99ac77dcff5e2094c7d",
+          "candidate": "4174a726eaebe5098f1e4cde54a7298d948d8e2261a6bf6a3df336a02b3fe85f",
+          "same": false
+        },
+        ".github": {
+          "evidence": "9fa68b651cafd7e354f3be9c0e77d70c9be2bb931fe8d8c4c10e112db4191d12",
+          "candidate": "e07f8344cd898786ee6df61b4ed8e491a099df09743892f0f36e8be3346c46fc",
+          "same": false
+        }
+      }
+    }
+  },
+  "diff_paths": {
+    "note": "34ce4f98..b1d569b8 与 f4b61818..b1d569b8 为同一组 51 文件",
+    "paths": [
+      ".github/workflows/ci.yml",
+      ".github/workflows/release.yml",
+      "HANDOFF.md",
+      "KNOWN_PITFALLS.md",
+      "dist/windows/inno-upgrade-smoke.ps1",
+      "dist/windows/install-upgrade-smoke.ps1",
+      "dist/windows/install.ps1",
+      "docs/l6/repair-475-linux-deb-inno-uninstaller-2026-12-22.md",
+      "docs/l6/repair-476-ci-hook-proposal-temp-2026-12-22.md",
+      "docs/l6/repair-476-f03-candidate-audit-restored-2026-12-22.json",
+      "docs/l6/repair-476-f03-candidate-provenance-restored-2026-12-22.json",
+      "docs/l6/repair-476-temp-hygiene-2026-12-22.json",
+      "docs/l6/repair-477-d61-dir-residue-hardkill-2026-12-22.md",
+      "docs/l6/repair-477-temp-hygiene-2026-12-22.json",
+      "docs/l6/repair-index-463-502.md",
+      "docs/l7/acceptance-18.8.md",
+      "docs/l7/release-candidate-assets-2026-12-22.md",
+      "docs/l7/release-ci-hook-request-2026-12-22.md",
+      "docs/l7/release-fault-injection-smoke-d61.md",
+      "docs/l9.5/conformance-report.json",
+      "docs/l9.5/evidence-counts.json",
+      "docs/l9.5/h2-nightly-2026-12-22.json",
+      "docs/l9.5/h3-soak-report-scale2.json",
+      "docs/l9.5/h3-soak-report.json",
+      "docs/l9.5/independent-review-candidate-c-readiness-2026-12-22.md",
+      "docs/l9.5/independent-review-p5-recheck-2026-12-22.md",
+      "docs/l9.5/independent-review-rereview-plan-2026-12-22.md",
+      "docs/l9.5/independent-review-response-matrix-2026-12-22.md",
+      "docs/l9.5/independent-review-response-status-2026-12-22.json",
+      "docs/l9.5/linux-elf-repro.json",
+      "docs/l9.5/m01-evidence-refresh-2026-12-22.md",
+      "docs/l9.5/mainline-40-rounds-2026-12-22-b4.md",
+      "docs/l9.5/parallel-verify-requests-p5-2026-12-22.md",
+      "docs/l9.5/qemu-ci-stage1-2026-12-22.md",
+      "docs/l9.5/real-bench-report-release.json",
+      "docs/l9.5/real-bench-report.json",
+      "docs/l9.5/verify-evidence-package-index-2026-12-22.md",
+      "docs/l9.5/verify-f03-artifacts-recheck-2026-12-22.json",
+      "docs/l9.5/verify-f03-linux-preaudit-2026-12-22.md",
+      "docs/l9.5/verify-f03-local-preaudit-contamination-2026-12-22.md",
+      "docs/l9.5/verify-f03-provenance-recheck-2026-12-22.json",
+      "docs/l9.5/verify-f03-stage-recheck-2026-12-22.json",
+      "docs/l9.5/verify-release-readiness-2026-12-22-p12.json",
+      "docs/l9.5/verify-release-readiness-2026-12-22-p13.json",
+      "docs/l9.5/verify-release-readiness-2026-12-22-p14.json",
+      "scripts/verify-release-readiness.ps1",
+      "status/manifest.json",
+      "规划清单/Man三环Gate清单.md",
+      "规划清单/Man语言-待修清单.md",
+      "设计文档/17-路线图、里程碑与验收.md",
+      "设计文档/21-实测记录（第5轮）.md"
+    ]
+  },
+  "items": [
+    {
+      "id": "EV-CONFORMANCE",
+      "evidence": "docs/l9.5/conformance-report.json",
+      "evidence_commit": "34ce4f98",
+      "evidence_date": "2026-12-22T20:29:46+08:00",
+      "diff_files": 51,
+      "touches_crates": false,
+      "touches_cargo": false,
+      "touches_linux_build_inputs": false,
+      "verdict": "APPLIES_TO_C_CODE_TREE",
+      "note": "crates/Cargo.toml/Cargo.lock/dist-linux identical to C; diff only docs/status/Windows dist/CI/readiness script; value applies to C code tree; commit binding drift remains (not regenerated on C)"
+    },
+    {
+      "id": "EV-REALBENCH-DEBUG",
+      "evidence": "docs/l9.5/real-bench-report.json",
+      "evidence_commit": "34ce4f98",
+      "evidence_date": "2026-12-22T20:33:32+08:00",
+      "diff_files": 51,
+      "touches_crates": false,
+      "touches_cargo": false,
+      "touches_linux_build_inputs": false,
+      "verdict": "APPLIES_TO_C_CODE_TREE",
+      "note": "same code/build inputs as C; host recorded same machine; commit binding drift remains"
+    },
+    {
+      "id": "EV-REALBENCH-RELEASE",
+      "evidence": "docs/l9.5/real-bench-report-release.json",
+      "evidence_commit": "34ce4f98",
+      "evidence_date": "2026-12-22T20:33:53+08:00",
+      "diff_files": 51,
+      "touches_crates": false,
+      "touches_cargo": false,
+      "touches_linux_build_inputs": false,
+      "verdict": "APPLIES_TO_C_CODE_TREE",
+      "note": "same as EV-REALBENCH-DEBUG"
+    },
+    {
+      "id": "EV-ELF-REPRO",
+      "evidence": "docs/l9.5/linux-elf-repro.json",
+      "evidence_commit": "f4b61818",
+      "evidence_date": "2026-12-22T20:45:02+08:00",
+      "diff_files": 51,
+      "touches_crates": false,
+      "touches_cargo": false,
+      "touches_linux_build_inputs": false,
+      "verdict": "APPLIES_TO_C_CODE_AND_LINUX_BUILD_INPUTS",
+      "note": "crates/Cargo.toml/Cargo.lock/dist-linux same; scripts only verify-readiness (repro script unchanged); bit-identical rebuild NOT rerun on C; .github release/ci workflow changed post-evidence; commit remains f4b61818"
+    },
+    {
+      "id": "EV-COUNTS",
+      "evidence": "docs/l9.5/evidence-counts.json (C-appropriate snapshot at 34ce4f98/f2cc0638; current file is post-C)",
+      "evidence_commit": "34ce4f98 (C snapshot); f2cc0638 (last C-tree docs commit); current worktree post-C B5 (bed8fdb6 etc.)",
+      "evidence_date": "2026-12-22T20:25:41+08:00 (f2cc0638)",
+      "diff_files": 0,
+      "touches_crates": false,
+      "touches_cargo": false,
+      "touches_linux_build_inputs": false,
+      "verdict": "APPLIES_TO_C_CODE_TREE_ONLY_FOR_OLD_SNAPSHOT; CURRENT_FILE_IS_POST_C_NOT_C",
+      "note": "C gate = 1749 passed + 6 ignored; old counts tests=1753 ignored=6 cargo_passed=1747 gate_expected=1749 explicit_ignored_reruns=2; current worktree file updated 23:14:16 to commit bed8fdb6 1756/6/1750/gate_expected 1752 (post-C B5), HEAD 1755/1749; do NOT record post-C counts as C (IR-23); EV status for C: old snapshot attestation or C-bound snapshot; current STALE/non-tree-equiv"
+    },
+    {
+      "id": "EV-MANIFEST",
+      "evidence": "status/manifest.json",
+      "evidence_commit": "commit=34ce4f98 at C tree",
+      "evidence_date": "updated_at 2026-12-22T21:15:15+08:00 at C; worktree 23:14:49",
+      "diff_files": 51,
+      "touches_crates": false,
+      "touches_cargo": false,
+      "touches_linux_build_inputs": false,
+      "verdict": "NOT_COVERED_BY_TREE_EQUIV",
+      "note": "manifest itself changed; at C: commit=34ce4f98 tests=1749 updated_at=21:15:15 (C gate tests match 1749); commit field/report pointers already drift at C; worktree updated 23:14:49 tests=1752 post-C; REL-06/GL11D-06 DEFECT remains; mainline/Lead must align; tree-equiv only supports numeric 1749"
+    },
+    {
+      "id": "EV-H2-NIGHTLY",
+      "evidence": "docs/l9.5/h2-nightly-2026-12-22.json (new batch, in C tree); old h2-nightly-2026-12-20.json kept",
+      "evidence_commit": "none (file date 2026-12-22; in C tree)",
+      "evidence_date": "2026-12-22 (20:45:32-20:56:22; total 650.0s; exit 0)",
+      "diff_files": 0,
+      "touches_crates": false,
+      "touches_cargo": false,
+      "touches_linux_build_inputs": false,
+      "verdict": "C_ERA_BATCH_IN_C_TREE_NOT_TREE_EQUIV",
+      "note": "round B4-R8/40; 30 cases seed_base=2026122201; 2/2 passed; h1_structural 2000 cases; EV script now picks newest h2-nightly-*.json -> OK by date>=HEAD date; not commit-bound; old 12-20 batch superseded; EV p11 used old path (STALE)"
+    },
+    {
+      "id": "EV-H3-OVERNIGHT",
+      "evidence": "none",
+      "evidence_commit": "none",
+      "evidence_date": "none",
+      "diff_files": 0,
+      "touches_crates": false,
+      "touches_cargo": false,
+      "touches_linux_build_inputs": false,
+      "verdict": "NO_ATTESTATION_MISSING_OPEN",
+      "note": "-Hours 8 overnight not run; keep MISSING/OPEN/time; do not fake 8h"
+    }
+  ],
+  "ev_counts_caution": {
+    "c_appropriate": "tests=1753 ignored=6 cargo_passed=1747 gate_expected=1749 explicit_ignored_reruns=2 (34ce4f98/f2cc0638; crates same as C)",
+    "current_worktree": "commit=bed8fdb6 (post-C B5) tests=1756 ignored=6 cargo_passed=1750 gate_expected=1752 (updated 2026-12-22T23:14:16)",
+    "head": "commit=b6f356c7 (post-C B5-R3) tests=1755 ignored=6 cargo_passed=1749 gate_expected=1751",
+    "rule": "post-C counts MUST NOT be recorded as C (IR-23)"
+  },
+  "manifest_at_c": {
+    "commit": "34ce4f98",
+    "tests": 1749,
+    "updated_at": "2026-12-22T21:15:15+08:00",
+    "note": "manifest.commit drift already present at C; REL-06/GL11D-06 DEFECT; not covered by tree-equiv"
+  },
+  "h2": {
+    "new_batch": "docs/l9.5/h2-nightly-2026-12-22.json",
+    "in_c_tree": true,
+    "date": "2026-12-22",
+    "cases": 30,
+    "seed_base": 2026122201,
+    "passed": "2/2",
+    "total_seconds": 650.0,
+    "exit_code": 0,
+    "verdict": "C-era batch in C tree; not tree-equiv; EV script updated to newest batch",
+    "old_batch": "docs/l9.5/h2-nightly-2026-12-20.json"
+  },
+  "ev_sbom_license": {
+    "C": "Windows full/portable SBOM=LicenseRef-MITNC-1.0; LICENSE MITNC; Linux tar/deb LICENSE MITNC (5,245B) but NO SBOM in tar/deb; rpm/Inno internals unread (CI+provenance indirect); EV-SBOM-LICENSE on C = OK-with-limitation; F-01 OPEN; evidence verify-sbom-license-audit-b1d569b8-2026-12-22.*",
+    "C_plus_1": "repair task-20 (post-C; Linux tar/deb add SBOM/LICENSE; HEAD fbc73002 says done TEMP/WSL, waiting gate commit; C+1 not created; Lead decides); if C+1: re-audit new Linux packages (manifest/SBOM/LICENSE) + new release/EV binding; C fixed b1d569b8; keep C and C+1 separate; F-01 not closed early"
+  },
+  "not_covered": [
+    "root tree / commit binding",
+    "Windows dist/installer scripts (dist/windows 3 files changed)",
+    "CI/release workflows (.github 2 files changed)",
+    "scripts/verify-release-readiness.ps1 (changed)",
+    "status/manifest.json metadata (commit/report pointers)",
+    "EV-H2-NIGHTLY commit binding",
+    "EV-H3-OVERNIGHT",
+    "C+1"
+  ],
+  "limits": [
+    "read-only Git attestation; no regeneration/execution on C",
+    "not a generalized equivalence; applies per-item only",
+    "not EV all-clear; not F-01/F-03/F-04/F-05 closure; not Gate-L/Linux full/1.0/release pass",
+    "C fixed b1d569b8; B5-R1/R2/R3 and post-C not in C (IR-23)",
+    "acceptance by independent/Lead"
+  ],
+  "reproducible_commands": [
+    "git rev-parse b1d569b8^{tree} 34ce4f98^{tree} f4b61818^{tree}",
+    "git rev-parse b1d569b8:crates 34ce4f98:crates f4b61818:crates",
+    "git diff --name-only 34ce4f98..b1d569b8 | sort",
+    "git diff --name-only f4b61818..b1d569b8 | sort",
+    "git diff --name-only 34ce4f98..b1d569b8 -- crates Cargo.toml Cargo.lock targets dist/linux scripts .github",
+    "git show b1d569b8:status/manifest.json",
+    "git show 34ce4f98:docs/l9.5/evidence-counts.json"
+  ]
+}

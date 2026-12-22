@@ -64,6 +64,14 @@
 - **F-02 余项（rpm 只读核对）**：C rpm 已下载（`e4415cf1…`）；无 rpm 工具本地；可尝试 WSL 安装 rpm 后 `rpm --root`/载荷只读核对（若能；否则写 blocked/留明早）；硬断电/磁盘不足/离线/clean VM 如实；不改 dist/夹具。
 - **状态**：F-03 在 C 审计完成（本文件）；**F-01/F-03 保持 OPEN**；关闭建议：F-01 最小条件（许可/SBOM 统一 MITNC—Windows 侧；Linux tar/deb LICENSE MITNC、无 SBOM；C 一致集；strict 0；provenance）→ Lead/independent 决定是否接受 Linux 无 SBOM 为余项；F-03 关闭需 F-04 + independent/Lead + EV 对齐（主线项树等价/重生成）+ IR-22 接受；**不自行关闭/不写通过**。
 
+## 8. 02:xx 更新：F-04 clean Linux VM（C 固定 b1d569b8；VM；离线 `-nic none`）与 F-02 rpm
+
+- **云镜像**：Ubuntu 24.04.5 LTS `noble-server-cloudimg-amd64.img`（`Man大文件\f04-cloud`；607,831,552B；sha256 `8b30889c…` = TUNA SHA256SUMS；qcow2 3.5GiB/580MiB）；clean VM 用 fresh overlay（12G；growpart→11G）+ cloud-init；phase1 在线仅注入脚本/取 C 资产/apt 装 rpm+cpio；**phase2 `-nic none` 离线**（`NET ifaces: lo`）；root 串口触发；**无管理员/UAC/提权**；`docs/l9.5/verify-f04-clean-vm-2026-12-22.{md,json}` + TCG 串口原始输出 `verify-f04-clean-vm-tcg-offline-serial-2026-12-22.txt`。
+- **结果（TCG `-cpu max`）**：**41 PASS / 12 FAIL**；通过：C tar 安装 + `--version` commit C/LLVM 23.1.7 + doctor 0/0 + `new hello`；A→B(0.1.1 fixture) 升级、B→A 回滚、B-broken 失败自动回滚、卸载零残留/幂等；C deb 安装/doctor/卸载/用户文件保留；C **rpm `--root` initdb/安装/查询/payload 存在/卸载**。失败：`lanc run hello`（TCG 下 bundled **ld.lld segfault rc=139**；WHPX 下 bundled llvm-as SIGILL——guest 缺 AVX/FMA）；rpm 载荷抽取 11 项（Ubuntu `rpm2cpio` 报 "files over 4GB not supported by cpio, use rpm2archive instead"；`rpm --root` 正常）。**均为 hypervisor/工具链限制，非 C 资产缺陷**（C 的 GHA runner run 51068716346 linux-full 包内 doctor 0/0+hello、deb clean-env hello、rpm payload+--root 均通过；WSL 主机 CPU repair 475 hello 通过）。
+- **F-04 状态**：clean VM 离线安装/升级/回滚/卸载/deb/rpm --root = 已验证（VM；虚拟）；**hello 构建/运行 = PARTIAL/环境阻塞**（QEMU CPU 仿真；非 C 缺陷）；Windows 交互/UAC/安装验收待 ISO（下载中）/明早（不申请提权）；持久 clean Windows VM、Fedora/RHEL、arm64、真机/物理仍 ENV_BLOCKED/未做；**F-04 保持 OPEN**；VM≠真机；不写通过。
+- **F-02 rpm**：clean VM 本地验 `rpm --root` 安装/查询/卸载（gap 缩小）；payload 直接运行/doctor 未完成（rpm2cpio 工具限制/时间）→ 记本地 gap，CI step 12 间接；不自行关 F-02。
+- **修复/C+1**：repair task-20（repair 481，post-C）Linux tar/deb/rpm 加 SBOM/LICENSE（`dist/linux/make-sbom.py`、`sbom-smoke.sh`、`audit-packages.py` 等）在 HEAD `fbc73002` 记录完成、待门后提交；**C+1 载体/范围待 Lead 明早决定**（纯 C+1 从 C 只加 Linux SBOM 修复，避免 B5 入 C+1）；C 固定 `b1d569b8`；C 的 Linux tar/deb 仍无 SBOM（冻结，不回填）；C+1 出后 verify 按 P5 §18 V-481-1/2/3 复审（tar/deb/rpm 内部 SBOM/LICENSE/manifest/sums + strict）；F-01/F-03/IR-22 保持 OPEN。
+
 ## 6. 边界
 
 - 只读审计；未改 CI/核心/dist；未跑安装器/cargo/全量门；未下载 cloud image/Windows ISO；大文件在 `Man大文件`（不入库）；未重下资产（沿用 22:2x 下载的 C 9 项）；未替 independent/Lead 关闭 F-03/F-01/F-05/IR-21/IR-05/15；不写通过；VM≠真机；GHA runner≠持久 clean VM；WSL 非 clean OS；post-C 不混入 C；IR 结论归 independent/Lead。

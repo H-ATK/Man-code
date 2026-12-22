@@ -40,6 +40,14 @@
 - **IR-12/16 残余同步**：IR-12（审计深度）→ 本次 self-consistency 限制已记（Linux SBOM 缺、rpm/Inno 内部未读、GHA 日志 401、F-04 部分）；IR-16（VM 部分证据）→ C 的 GHA clean-runner 安装/卸载 smoke（virtual/online/scripted）+ 云镜像 clean Linux VM 进行中；真机/物理/交互 UAC/Windows ISO 仍 ENV_BLOCKED/待用户；IR-22/IR-23 已在新评审。
 - **边界**：EV 重生成仅 verify/fix 侧（ARTIFACTS/SBOM/VERIFY/LINUX-AUDIT）；mainline 项未动；不宣告 EV 全清；不写通过。
 
+## 7. 02:xx 更新：EV p12（H2 新批 → OK；counts 变 post-C 不入 C）+ 逐项 tree-equiv attestation
+
+- **EV p12**（`verify-evidence-regen-plan-2026-12-22-p12.json`；candidate=C；HEAD fbc73002；evidence 在主线夜更中）：**items=14 ok 7 / stale 6 / missing 1 / drift 5**。ok 7=H3-SOAK-1/2、**H2-NIGHTLY**（新批 `h2-nightly-2026-12-22.json` 在 C 树内；30 cases seed 2026122201；2/2；650.0s；exit 0；旧 12-20 批保留；EV 脚本改为取最新批）、LINUX-AUDIT、ARTIFACTS、SBOM-LICENSE、VERIFY-AUDIT；stale 6=CONFORMANCE、REALBENCH×2、ELF-REPRO、COUNTS、MANIFEST；missing 1=H3-OVERNIGHT（OPEN/time）；tree_equiv 5=CONFORMANCE、REALBENCH×2、ELF、MANIFEST；drift 5。
+- **EV-COUNTS 重要更正**：C 口径=**1749 passed + 6 ignored**（旧快照 34ce4f98/f2cc0638：tests 1753/ignored 6/passed 1747/gate_expected 1749；crates 同 C）；主线在 B5-R2/R3 后把 `evidence-counts.json` 更新为 **post-C**（工作树 commit `bed8fdb6`：tests 1756/ignored 6/passed 1750/gate_expected 1752；HEAD 1755/1749）→ **post-C 计数不得记入 C（IR-23）**；EV-COUNTS 当前 STALE/非 tree-equiv；C-bound 快照或旧快照 attestation 由 Lead/independent 定。
+- **逐项 tree-equiv attestation**（`verify-candidate-c-tree-equiv-attestation-2026-12-22.{md,json}`；供 independent）：evidence `34ce4f98`/`f4b61818` 的 `..C` diff 均 51 文件；**crates 0 / Cargo.toml+Cargo.lock 0 / dist/linux 0**；scripts 仅 `verify-release-readiness.ps1`；dist/windows 3；.github 2；docs 38；status 1；crates 子树 `09c077b0…`、Cargo.toml `4f961616…`、Cargo.lock `18015eac…`、dist/linux `6ca8b51e…` 相同；根 tree 不同；`targets/`/`.cargo/` 未跟踪；逐项：CONFORMANCE/REALBENCH×2/ELF = 适用 C 代码树；COUNTS = 仅旧快照适用、当前 post-C 不入 C；MANIFEST = **不覆盖**（C 树内 manifest.commit=34ce4f98/tests=1749/updated 21:15:15；REL-06/GL11D-06 仍 DEFECT）；H2 = C 树内新批（非 tree-equiv）；H3-OVERNIGHT = 无 attestation/OPEN；EV-SBOM-LICENSE：C=OK-with-limitation；C+1 待 repair 481/Lead。**不泛化；接受与否归 independent/Lead。**
+- **C+1**：repair task-20（Linux SBOM）在 HEAD `fbc73002` 记录完成待门后提交；C+1 由 Lead 明早定；C 固定；C 的 Linux tar/deb 仍无 SBOM。
+- **F-04**：clean Linux VM（Ubuntu 24.04；QEMU TCG；离线 `-nic none`）41 PASS/12 FAIL；安装/升级/回滚/卸载/deb/rpm --root 通过；hello 链接受 TCG ld.lld segfault / WHPX llvm-as SIGILL 限制（非 C 缺陷）；Windows 交互/ISO 待明早；见 `verify-f04-clean-vm-2026-12-22.*`。
+
 ## 5. 边界
 
 - 只读：未改 evidence/*.json、manifest、crates、CI、dist；未重跑 M-01/全量门；EV 重生成属主线/修复线 owner；本文件是计划/对齐，不是"EV 已重生成"；候选 C 固定 b1d569b8；post-C（8e24c6b7+）不混入 C；F-01/F-03/F-04/F-05/IR-21 关闭由 independent/Lead；不写通过。
