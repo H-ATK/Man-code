@@ -38,3 +38,11 @@
 - clean Windows VM / Fedora-RHEL / 干净 Linux VM / arm64 / 网络隔离（F-04；`ENV_BLOCKED`）；
 - 真实候选资产集上的完整 FI 执行（需 F-03 + 隔离环境 E-13）。
 - 本页是「F-02 第二片（Inno 升级/回滚）」的已执行证据；**P0 损失（无法回滚/无法启动/数据损坏）仍需隔离环境全量 FI 后才能判定**。
+
+## 6. 第 475 轮：卸载器损坏（`unins000.exe`）行为/恢复 + smoke TEMP 布局
+
+- **行为（真实候选 `ManLang-Setup-0.1.0-x64.exe` 探针）**：写坏 `unins000.exe`（31 字节非 PE）→ 运行它**无法启动**（`RUN-ERR`），安装文件/manifest/卸载项仍在（不能自清）。
+- **恢复**：**重新运行安装器覆盖安装**（同版本）→ exit 0、`unins000.exe` 重建 → 正常卸载 exit 0、PATH 恢复、**residue=0**。（若卸载器与安装记录同时丢失需重装/手清；更坏情况未探。）
+- **smoke 4i**（`inno-upgrade-smoke.ps1`）：损坏 `unins000.exe` → 卸载失败 + 文件仍在 → 重装 → `unins000.exe` 重建 → **A 原样** → 继续正常卸载零残留；新布局 × `inno-upgrade-smoke.ps1` **ALL PASS**。
+- **布局加固（及事故）**：旧脚本把真实 `dist\stage` 移走备份再还原；一次运行因 `clang.exe` 被其它进程占用 → `Move-Item` 半途失败，`dist\stage` 残缺（448 缺 441）。已从 full zip（`0c7224aa`）重解压恢复（448/0；`-PackageDir -Strict` findings=0）。脚本改为 **TEMP 布局**（`$T\layout\{windows,stage,out}` + `$T\LICENSE`；`LicenseFile=..\..\LICENSE` 相对 `$T\layout\windows` → `$T\LICENSE`），**永不触碰真实 `dist\stage`**；`finally` 清理指向 `$T` 的 HKCU 卸载项与本测试创建的开始菜单组；已清失败运行遗留的键/组。
+- **余项**：Inno 卸载器与安装记录同时损坏的恢复；硬断电/`kill -9`、磁盘不足/只读回滚（Windows/Inno）；clean Windows VM（F-04）。

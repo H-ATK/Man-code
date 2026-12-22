@@ -40,3 +40,13 @@
 - **验证**：新 `install.sh` × upgrade smoke **ALL PASS**；× 既有 `install-smoke.sh` **ALL PASS**；**旧 `install.sh`（`HEAD`）× 新 smoke FAILED**（损坏 manifest 卸载 exit 0 删 manifest；升级失败无回滚 A 被毁；卸载失败 residue 20）；真实 run-503 tar（`8a7c77e5`）WSL：安装 → `--force` 重装（`backed up previous install (16 files)`，exit 0）→ `--version`=commit `8a7c77e5`+LLVM 23.1.7、`doctor` 0/0（干净树）→ 用户文件保留 → 卸载 residue=仅用户文件、二次 no-op。
 - **D16 备注**：用户文件放**包根** `$prefix/lib/man/`（如 `my-notes.txt`）→ `doctor` 报 `D16 便携包内容与 manifest 不一致：my-notes.txt（未列入 manifest 的额外文件）`（1 errors）——包完整性检查预期行为；卸载仍保留用户文件。建议用户数据放安装根之外。
 - **余项**：deb/rpm 安装/升级/回滚；真实旧/新两版本 tar 升级/回滚（夹具已做 + 真实同版本 `--force` 重装）；硬断电/`kill -9`（EXIT trap 不覆盖）、磁盘不足/只读回滚；离线/arm64/clean Linux VM。
+
+## 6. 第 475 轮：deb 无 root 生命周期（装/升/降/卸）+ rpm 环境阻塞
+
+- 方法（WSL；非 root、无 passwordless sudo）：`dpkg --force-not-root --force-script-chrootless --root=/tmp/debroot --log=… --force-depends -i/-r`（fake root 无 libc6 记录 → `--force-depends`；**非真实系统安装**）。
+- **装** 0.1.0（真实 run-503 `man-lang_0.1.0_amd64.deb`）：exit 0、状态 `ii`；`/usr/bin/lanc`（launcher 硬编码 `/usr/lib/man-lang` → fake root 内不可直跑，真实系统一致）+ `/usr/lib/man-lang/bin/lanc`；解出 lanc 干净环境 `--version`=commit `8a7c77e5…`+**LLVM 23.1.7**、`doctor` **0/0**；包 manifest 0.1.0。
+- **升级** 0.1.1（同 tar 本地 `make-deb.py --version 0.1.1` 夹具；仅 control 版本变，包内 manifest 仍 0.1.0）：`dpkg -i` exit 0、状态 0.1.1、lanc 23.1.7、0/0、用户文件保留。
+- **降级/回滚** 0.1.1→0.1.0（`--force-downgrade`）：dpkg 警告 `downgrading`、exit 0、状态 0.1.0、manifest 0.1.0、0/0、用户文件保留。
+- **卸** `dpkg -r`：exit 0；`/usr/bin/lanc` 与 `/usr/lib/man-lang` 均不存在、`dpkg -l` 无包、用户文件保留。
+- **rpm**：**未测（环境阻塞）**：WSL 无 `rpm/rpmbuild/rpm2cpio/cpio` 且 `sudo` 需密码无法装；CI run 503 `linux-full` job 有 `rpm2cpio|cpio` + `rpm --root` 安装/查询/卸载断言（本地未验）。
+- 余项：真实系统 deb 安装；真实两版 deb 升级/回滚；rpm 装/升/回滚；debian/rpm 卸载残留深测；clean Linux VM/离线/arm64。

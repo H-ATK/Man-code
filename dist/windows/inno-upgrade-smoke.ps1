@@ -154,28 +154,37 @@ if ($null -eq $iscc) {
     exit 0
 }
 
-$stage = Join-Path $repoDist 'stage'
-$stageBackup = Join-Path $env:TEMP ('man-stage-backup-' + [Guid]::NewGuid().ToString('N').Substring(0, 8))
+# 2026-12-22 (round 475): compile the fixture installers in a TEMP layout
+# ($T\layout\windows\inno.iss + $T\layout\stage) instead of moving the real dist\stage.
+# The earlier approach moved dist\stage aside; a concurrent reader (clang.exe open) made the
+# move fail half-way and could disturb other AIs' builds. The real stage is never touched now.
 $T = Join-Path $env:TEMP ('d61-inno-upgrade-' + [Guid]::NewGuid().ToString('N').Substring(0, 8))
-New-Item -ItemType Directory -Path $T -Force | Out-Null
+$layout = Join-Path $T 'layout'
+$winDir = Join-Path $layout 'windows'
+$outDir = Join-Path $layout 'out'
+$stgCopy = Join-Path $layout 'stage'
+New-Item -ItemType Directory -Path $winDir, $outDir -Force | Out-Null
+Copy-Item -LiteralPath $InnoIss -Destination (Join-Path $winDir 'inno.iss') -Force
+Copy-Item -LiteralPath (Join-Path $repoDist 'windows\manifest-helper.ps1') -Destination $winDir -Force
+# inno.iss: LicenseFile=..\..\LICENSE relative to $T\layout\windows -> $T\LICENSE (repo root LICENSE).
+Copy-Item -LiteralPath (Join-Path (Split-Path -Parent $repoDist) 'LICENSE') -Destination (Join-Path $T 'LICENSE') -Force
+$iss = Join-Path $winDir 'inno.iss'
 $prefix = Join-Path $T 'ManTest'
 $group = Join-Path $env:APPDATA 'Microsoft\Windows\Start Menu\Programs\Man Language'
-$hadStage = Test-Path -LiteralPath $stage
 
 try {
-    if ($hadStage) { Move-Item -LiteralPath $stage -Destination $stageBackup }
     $stageA = Join-Path $T 'stageA'
     $stageB = Join-Path $T 'stageB'
     New-FixtureStage $stageA '0.1.0' 'MZ A exe' 'A readme' 'A-only.txt'
     New-FixtureStage $stageB '0.1.1' 'MZ B exe' 'B readme' 'B-only.txt'
 
-    $setupA = Join-Path $repoDist 'out\ManLang-Setup-0.1.0-x64.exe'
-    $setupB = Join-Path $repoDist 'out\ManLang-Setup-0.1.1-x64.exe'
-    Write-Host '== 0. compile two fixture installers (0.1.0 = A, 0.1.1 = B) =='
+    $setupA = Join-Path $outDir 'ManLang-Setup-0.1.0-x64.exe'
+    $setupB = Join-Path $outDir 'ManLang-Setup-0.1.1-x64.exe'
+    Write-Host '== 0. compile two fixture installers (0.1.0 = A, 0.1.1 = B; TEMP layout) =='
     foreach ($pair in @(@($stageA, '0.1.0', $setupA), @($stageB, '0.1.1', $setupB))) {
-        if (Test-Path -LiteralPath $stage) { Remove-Item -LiteralPath $stage -Recurse -Force }
-        Copy-Item -LiteralPath $pair[0] -Destination $stage -Recurse -Force
-        $code = Invoke-Exe $iscc "/DAppVersion=$($pair[1]) `"$InnoIss`""
+        if (Test-Path -LiteralPath $stgCopy) { Remove-Item -LiteralPath $stgCopy -Recurse -Force }
+        Copy-Item -LiteralPath $pair[0] -Destination $stgCopy -Recurse -Force
+        $code = Invoke-Exe $iscc "/DAppVersion=$($pair[1]) `"$iss`""
         if ($code -eq 0 -and (Test-Path -LiteralPath $pair[2])) { Ok "ISCC built $($pair[1]) ($((Get-Item $pair[2]).Length) bytes)" } else { Bad "ISCC failed for $($pair[1]) (exit $code)" }
     }
     if ($fail -ne 0) { throw 'fixture installers failed to build' }
@@ -216,6 +225,19 @@ try {
     if ($code -eq 0) { Ok 'rollback installer exit 0' } else { Bad "rollback installer exit $code" }
     Assert-Common 'after rollback' '0.1.0' 'A readme' 'MZ A exe' 'A-only.txt' 'B-only.txt'
 
+    Write-Host '== 4i. fault injection: corrupt unins000.exe -> uninstall fails -> reinstall recovers =='
+    $unCorrupt = Join-Path $prefix 'unins000.exe'
+    if (Test-Path -LiteralPath $unCorrupt) {
+        Set-Content -LiteralPath $unCorrupt -Value 'corrupted uninstaller' -Encoding ASCII
+        $c = 0
+        try { $c = Invoke-Exe $unCorrupt '/VERYSILENT /SUPPRESSMSGBOXES /NORESTART' } catch { $c = 'RUN-ERR' }
+        if ($c -eq 'RUN-ERR' -or $c -ne 0) { Ok "corrupt unins000.exe cannot uninstall (exit=$c)" } else { Bad "corrupt unins000.exe unexpectedly succeeded (exit=$c)" }
+        if (Test-Path -LiteralPath (Join-Path $prefix 'bin\lanc.exe')) { Ok 'corrupt uninstaller: install files remain (cannot self-clean)' } else { Bad 'corrupt uninstaller: files gone' }
+        $rc = Invoke-Exe $setupA "$commonArgs /LOG=$(Join-Path $T 'recover.log')"
+        if ($rc -eq 0 -and (Test-Path -LiteralPath (Join-Path $prefix 'unins000.exe'))) { Ok 'reinstall over corrupt uninstaller recovers (exit 0, unins000.exe rebuilt)' } else { Bad "recovery reinstall: exit=$rc" }
+        Assert-Common 'after corrupt-uninstaller recovery reinstall' '0.1.0' 'A readme' 'MZ A exe' 'A-only.txt' 'B-only.txt'
+    } else { Bad 'unins000.exe missing before corrupt test' }
+
     Write-Host '== 4. uninstall (data kept, PATH restored, no residue) =='
     $unins = Join-Path $prefix 'unins000.exe'
     if (-not (Test-Path -LiteralPath $unins)) { Bad 'unins000.exe missing' } else {
@@ -245,12 +267,17 @@ try {
 }
 finally {
     Remove-Item Env:MAN_INNO_ENV_KEY -ErrorAction SilentlyContinue
-    if (Test-Path -LiteralPath $stage) { Remove-Item -LiteralPath $stage -Recurse -Force -ErrorAction SilentlyContinue }
-    if ($hadStage -and (Test-Path -LiteralPath $stageBackup)) { Move-Item -LiteralPath $stageBackup -Destination $stage -ErrorAction SilentlyContinue }
     if (Test-Path $testKey) { Remove-Item -Path $testKey -Recurse -Force -ErrorAction SilentlyContinue }
     if (Test-Path 'HKCU:\Software\ManLangD61InnoUpgrade') { Remove-Item -Path 'HKCU:\Software\ManLangD61InnoUpgrade' -Recurse -Force -ErrorAction SilentlyContinue }
+    # Remove test residue if a run failed mid-way: uninstall entry pointing into this temp dir, and
+    # a Start Menu group we created (only when it did not exist before the test).
+    foreach ($k in @(Get-ChildItem 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall' -ErrorAction SilentlyContinue)) {
+        $loc = (Get-ItemProperty -Path $k.PSPath -Name InstallLocation -ErrorAction SilentlyContinue).InstallLocation
+        $dn = (Get-ItemProperty -Path $k.PSPath -Name DisplayName -ErrorAction SilentlyContinue).DisplayName
+        if ($dn -like 'Man Language*' -and $loc -and ($loc -like "$T*")) { Remove-Item -Path $k.PSPath -Recurse -Force -ErrorAction SilentlyContinue }
+    }
+    if ((-not $groupBefore) -and (Test-Path -LiteralPath $group)) { Remove-Item -LiteralPath $group -Recurse -Force -ErrorAction SilentlyContinue }
     Remove-Item -LiteralPath $T -Recurse -Force -ErrorAction SilentlyContinue
-    Remove-Item -LiteralPath $stageBackup -Recurse -Force -ErrorAction SilentlyContinue
 }
 
 Write-Host ''
