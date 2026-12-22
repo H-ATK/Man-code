@@ -30,6 +30,8 @@
 - **不改**：CI/核心/dist/资产；不提前关闭 IR-06/F-01/F-03/F-04；不宣告 Gate-L/1.0/发布；P0 不 waiver。
 
 > 🌅 **晨间摘要已备**：`docs/l9.5/morning-summary-2026-12-23.md`（状态/夜间完成/仍 OPEN/需你决定/C+1 执行清单/归档路径）。**independent task-21** 已创建并待命（待 Lead 触发；C+1 或选项② + F-04/EV 就绪后复评）。
+>
+> 🧭 **C+1 对齐 runbook**：`docs/l9.5/candidate-c1-alignment-runbook-2026-12-23.md`（字段/命令/C 树基线/验证/关闭顺序/风险；C+1 尚未创建）。
 
 ## 🌙 00:25 更新：B5-R6 / verify 19 文件已提交；ISO 提速
 

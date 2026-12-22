@@ -45,6 +45,8 @@
 
 ## 5. C+1 执行清单（早间用；尚未开始）
 
+> 详细字段/命令/对齐清单见 **`docs/l9.5/candidate-c1-alignment-runbook-2026-12-23.md`**（manifest/EV/counts 字段、C 树基线、验证命令、关闭顺序、风险）。
+
 1. 从 `b1d569b8` 建分支（如 `candidate-c1`；**不要从 main/B5 head 建**）；cherry-pick `95052050`、`47ae162e`；确认 `git diff --name-only b1d569b8..HEAD` 仅 dist/linux、SBOM/LICENSE、docs、manifest/EV/counts；无 `crates/`、`ci.yml`、`check.ps1`、B5 代码。
 2. 对齐 commit：manifest.commit=C+1、C+1 counts **实测于 C+1**（不抄 C 1749 或 B5 1751–1754）、EV/counts/manifest 绑定 C+1；更新 C+1 证据/status 仅在该分支；**不要回填 C**。
 3. 校验：构建/计数/定向 SBOM smoke；如条件允许跑 C+1 全量门（与主线门协调锁）；`install-verify-artifacts`/`audit-packages.py`/`verify-linux-rpm-wsl.sh`；`workflow_dispatch` 触发 C+1 release；核 9 项同 C+1、Strict/provenance/审计；归档新候选。
