@@ -304,6 +304,21 @@ fn check_fn(f: &MirFn, types: &TypeTable, diags: &mut Vec<Diagnostic>) {
     if n == 0 {
         return;
     }
+    // B5-R8（GAP-25）：**借用检查平凡快路径**——全部局部/参数/返回类型平凡（无 owned/引用/指针/容器/闭包/能力；
+    // 判定见 `move_check::is_trivial_ty`）⇒ 无 `Rvalue::Ref` 可产生、无借用事实/冲突，直接返回。
+    // readall 40k 全 i64：borrow 段跳过（~0.04s→0）；有引用/能力/Box/容器/闭包即走完整检查。
+    if f.locals
+        .iter()
+        .all(|l| crate::move_check::is_trivial_ty(types, l.ty, 0))
+        && f.params.iter().all(|p| {
+            f.locals
+                .get(p.0 as usize)
+                .is_some_and(|l| crate::move_check::is_trivial_ty(types, l.ty, 0))
+        })
+        && crate::move_check::is_trivial_ty(types, f.ret, 0)
+    {
+        return;
+    }
 
     // 1. 给每个 `&x` / `&mut x` 创建点分配稳定 id（事实表 + 每语句的新建 id）。
     let mut facts: Vec<Borrow> = Vec::new();

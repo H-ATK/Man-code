@@ -12,7 +12,7 @@ use l_frontend::{codes, Diagnostic, Span};
 use l_mir::{
     Callee, FormatPart, Mir, MirFn, Operand, Place, Projection, Rvalue, Statement, Terminator,
 };
-use l_types::TypeTable;
+use l_types::{TyId, TypeTable};
 
 /// GL-11a 主线 R14（2026-12-19，GAP-03/GL-04a 字段级 move）：
 /// 已 move/drop 的位置键 = (局部根, 路径)；空路径表示整根。
@@ -273,8 +273,59 @@ fn dag_order(f: &MirFn) -> Option<Vec<usize>> {
     }
 }
 
+/// B5-R8（GAP-25）：**move 检查平凡快路径**——类型只含平凡标量/纯数据聚合（`needs_drop` 为假且不含
+/// `Ref`/`Ptr`/`Box`/`Slice`/`Str`/`Cap`/`Shared`/`Atomic`/`Volatile`/`Mmio`/`UserPtr`/`UserSlice`/
+/// `TraitObject`/`Closure`/`DynFnObject`/`Format`）时，`MOVE_OUT_OF_REF`/`USE_AFTER_MOVE`/`DOUBLE_DROP`
+/// 三类诊断都不可能发生（均需 owned 值或引用/解引用/析构）；结构体/枚举载荷/数组/元组递归判定；
+/// 深度上限 32（保守 false）。`Fn` 指针本身不产生解引用（其参数/返回类型不进局部表时由调用处局部约束）。
+pub(crate) fn is_trivial_ty(types: &TypeTable, ty: TyId, depth: u32) -> bool {
+    if depth > 32 || types.data(ty).needs_drop(types) {
+        return false;
+    }
+    match types.data(ty) {
+        l_types::TyData::Int { .. }
+        | l_types::TyData::Float { .. }
+        | l_types::TyData::Bool
+        | l_types::TyData::Char
+        | l_types::TyData::Unit
+        | l_types::TyData::Never
+        | l_types::TyData::Fn { .. } => true,
+        l_types::TyData::Array { elem, .. } => is_trivial_ty(types, *elem, depth + 1),
+        l_types::TyData::Tuple(items) => items.iter().all(|t| is_trivial_ty(types, *t, depth + 1)),
+        l_types::TyData::Struct(id) => types
+            .struct_def(*id)
+            .map(|d| {
+                d.fields
+                    .iter()
+                    .all(|f| is_trivial_ty(types, f.ty, depth + 1))
+            })
+            .unwrap_or(false),
+        l_types::TyData::Enum(id) => types
+            .enum_def(*id)
+            .map(|d| {
+                d.variants
+                    .iter()
+                    .all(|v| v.fields.iter().all(|t| is_trivial_ty(types, *t, depth + 1)))
+            })
+            .unwrap_or(false),
+        _ => false,
+    }
+}
+
 fn check_fn(f: &MirFn, types: &TypeTable, diags: &mut Vec<Diagnostic>) {
     if f.blocks.is_empty() {
+        return;
+    }
+    // B5-R8（GAP-25）：平凡函数快路径——全部局部/参数/返回类型都平凡 ⇒ 跳过数据流（readall 40k 全 i64）；
+    // 有 owned/引用/指针/容器/闭包/能力等任一项即走下方完整检查（语义/MIR 均不变）。
+    if f.locals.iter().all(|l| is_trivial_ty(types, l.ty, 0))
+        && f.params.iter().all(|p| {
+            f.locals
+                .get(p.0 as usize)
+                .is_some_and(|l| is_trivial_ty(types, l.ty, 0))
+        })
+        && is_trivial_ty(types, f.ret, 0)
+    {
         return;
     }
     let mut entry: Vec<Option<Moved>> = vec![None; f.blocks.len()];

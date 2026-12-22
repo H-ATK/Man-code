@@ -157,6 +157,16 @@
 - **回归**：`crates/lanc/tests/const_array_len.rs`（17 负例）、`crates/lanc/tests/const_len_expr.rs`（表达式正例 + 22 负例）、`l-types` 单测、`const_eval_ops.rs`/`const_eval_float_cast.rs`（共享语义）、`grammar_contract`（G-S-27..30）。
 - **证据**：`docs/l9.5/gl-11a-const-array-len-2026-12-19.md`、`docs/l9.5/gl-11a-const-len-expr-2026-12-19.md`、21 §253/§254。
 
+## P-146 GAP-25 move/borrow 检查「平凡函数」快路径（B5-R8/2026-12-23 凌晨）：`is_trivial_ty`；readall borrow+moves 段 ≈0.17s→≈0
+
+- **背景**：readall 40k 全 i64：borrow 段 ≈0.042、moves 段 ≈0.128（B3-R16 已把 moves 拍成 DAG 单遍，仍 0.13）；这两类检查的诊断均需 owned 值或引用/解引用/析构，全 i64 函数不可能触发。
+- **实现**：`l-borrow/src/move_check.rs` 新 `pub(crate) fn is_trivial_ty`（`needs_drop` 真 → false；仅 Int/Float/Bool/Char/Unit/Never/Fn + 递归全平凡 Array/Tuple/Struct/Enum 为 true；Ref/Ptr/Box/Slice/Str/Format/Cap/Shared/Atomic/Volatile/Mmio/UserPtr/UserSlice/TraitObject/DynFnObject/Closure → false；深度 32 保守 false）。`move_check::check_fn` 与 `check::check_fn` 入口：locals+params+ret 全平凡 → 直接 return。
+- **为什么安全**：平凡函数无 owned（needs_drop=false）→ MOVE_OUT_OF_REF/USE_AFTER_MOVE/DOUBLE_DROP 不可能；无 Ref/Ptr/Box/Slice/... → `Rvalue::Ref` 结果必落 Ref 型局部（排除）→ 无借用事实/冲突；`Fn` 指针不产生解引用；`Cap/Shared/Closure` 等不平凡。**保守充分条件**，不是完整无风险分析；含任何 owned/引用/指针/容器/闭包/能力/原子/设备/共享/特型照旧完整检查。
+- **结果（readall 40k，MAN_PHASE_TIME，3 次）**：borrow 段 0.042→≈0.001；moves 段 0.128→≈0.002；verify2 总计 0.896–0.913 → **0.729–0.766（−0.18s ≈ −20%）**；resolve/check/lower/verify1/dce 段不变（噪声内）。测试数不变 1755。
+- **坑/注意**：① 若新增"平凡但带风险"的类型（如新的 Copy 但含内部指针语义的类型），必须让 `is_trivial_ty` 返回 false（当前 `_ => false` 白名单式安全，新类型默认走完整检查）；② `Fn` 允许平凡——被调函数各自检查；返回 owned 时调用方局部 owned → 整函数不平凡；③ 未做 base binary MIR 逐字节 A/B（MIR 由 lower 产生、检查器只产诊断；由构造+全量回归保证）；④ readall 仍非"快"（剩余 parse ~0.18/resolve ~0.36/lower ~0.16/verify1 ~0.13）；⑤ 只测 `--emit-mir` 阶段，未测 `-O2` 编译；真实负载/多机未做。
+- **测试**：`l-borrow` 单测过；lanc `borrow_soundness` 44/`method_receiver` 9/`box_heap` 7/`move_borrow` 3/`ref_container_borrow` 4/`for_borrow` 2/`closure_owned_capture` 2 全过；全量门 1755 + conformance + H1 + QEMU。
+- **仍开放**：parse/resolve/lower/verify1 优化；readall 更长 soak/多机；GAP-25 未关闭。
+
 ## P-145 GAP-03 `Vec<S>` 非 Copy 元素整体写/字段写 + 旧值 Drop-place（B5-R7/2026-12-23 凌晨）：Assign 左边 infer_place；lower 未改
 
 - **背景**：B5-R5/R6 放开非 Copy 元素读/借/字段/方法/切片；**写**仍 `E-UNSUPPORTED`（`v[0] = S(...)`）。本轮：Assign 左边按地点上下文（`infer_place`）→ 允许整体写；旧值由既有 `drop_old_for_assign` 通用 Drop-place 析构（Vec 元素 place 退化为 `Statement::Drop { place }`，按运行时地址析构，无需静态 flag）。
