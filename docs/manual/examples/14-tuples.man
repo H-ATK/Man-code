@@ -1,0 +1,26 @@
+// 14-tuples.man -- 元组字面量、字段访问 t.0/t.1、解构、元组结构体（教程 §6.1 + GL-04f）
+// 状态：✅ 当前可用
+// 运行：lanc --run docs/manual/examples/14-tuples.man
+// 预期 stdout：t=7 x=10 y=20 pair=11
+
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+
+struct Pair(i64, i64)
+
+fn main() i64 {
+    let t: (i64, i64) = (3, 4)
+    let a = t.0
+    let b = t.1
+
+    let (x, y) = (10, 20)
+
+    let p = Pair(5, 6)
+    let p0 = p.0
+    let p1 = p.1
+
+    print("t=@{a + b} x=@x y=@y pair=@{p0 + p1}\n")
+    return 0
+}

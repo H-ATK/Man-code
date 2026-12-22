@@ -1,0 +1,16 @@
+// 反例：未知属性 → 期望 E-ATTR-UNKNOWN（教程 §9/附录 B；18 章 §5）
+// 验证：lanc --check docs/manual/examples/negative/neg-unknown-attr.man 应失败并含 E-ATTR-UNKNOWN
+
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+
+#[bogus]
+fn helper() i64 {
+    return 1
+}
+
+fn main() i64 {
+    return 0
+}

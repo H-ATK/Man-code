@@ -1,0 +1,16 @@
+// 反例：move 之后又使用旧变量 → 期望 E-USE-AFTER-MOVE（教程 §7.3）
+// 验证：lanc --check docs/manual/examples/negative/neg-use-after-move.man 应失败并含 E-USE-AFTER-MOVE
+// 正确写法：docs/manual/examples/10-ownership-borrow.man
+
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+
+fn main() i64 {
+    let s: String = string_from("hello")
+    let t: String = s
+    let n = string_len(s)
+    print("n=@n\n")
+    return 0
+}

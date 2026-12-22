@@ -1,8 +1,31 @@
 # Gate-L Dogfood 预演计划（GL-06）
 
-> 状态：⬜ 未开始；这是语言出口验收，不是编辑器产品开发。
+> 状态：⬜ **未开始**（2026-12-22 复核：`dogfood/` 尚无代码；≥5k 行、Win/Linux 跑通、指标、报告均未做）；这是语言出口验收，不是编辑器产品开发。
 > Gate 清单：`C:\Users\20823\Desktop\Man语言开发\规划清单\Man三环Gate清单.md` GL-06。
 > 纪律：dogfood 程序只用于验证语言/工具链；不把编辑器产品源码提前写进 `Man编辑器开发`（D72）。
+
+## 0. 2026-12-22 现状、依赖与切片（并行 AI-1 `docs-delivery` 复核）
+
+- **现状**：⬜ 未开始；无 `dogfood/` 代码；无报告；**不得**把本计划当作“进行中/已完成”。
+- **关键依赖（实测/文档）**：
+  - **GL-08 host std**（文件/进程/环境/线程/时间/Unicode/stdio）**全 ⬜**（`docs/l9.5/gl-08-platform-contract-plan.md`：G8-1 文件/进程/环境/文本才排第一批；`File`/`Thread` 关闭语义还依赖 GL-04a/GL-11i）。**没有文件 I/O，D1 的“打开/保存”与 D4 的“LSP stdio 客户端”无法闭环**——这是 GL-06 的硬前置，不能假装绕开。
+  - **GL-11c 完整 std/async/TLS/threads** 🟡；`String`/`Vec`/`HashMap<i64,i64>`/`Box` 当前是子集；`Vec<String>` 非 Copy 元素/下标、`for` owned 元素等仍有限制（GAP-03 余项）。
+  - **用户泛型（GL-04b）**未实现；D0 数据结构需用具体类型/内建容器，不能依赖泛型抽象。
+  - 可用的：`lanc test`（`#[test]` + `assert*`；示例 `docs/manual/examples/16-tests.man` 实测 2 passed）、`lanc --check/--run`、`lanc audit unsafe`、`fmt`/`doc`/`pkg lock|verify` 等宿主工具链。
+- **可先行的切片 D0（纯内存，不依赖 GL-08）**：文本/行模型（插入/删除/undo 的内存表示）、词法级高亮（关键字/注释/字符串/数字）、文件树模型（内存树，不扫盘）、命令表/快捷键、LSP 消息的纯内存编解码/协议模型（**不接 stdio**）；每个模块用 `lanc test` 验证。**D0 代码留第二阶段**（本轮优先交付 GL-05 示例集 + GL-07 契约脚本；不写空壳充数）。
+- **重排阶段**（以依赖为准；不写工期）：
+
+| 阶段 | 内容 | 前置 | 出口 |
+|---|---|---|---|
+| **D0**（新） | 纯内存核心：行缓冲/undo、词法高亮、文件树模型、命令表、LSP 消息模型 | 无（只依赖当前语言子集；`lanc test`） | `dogfood/editor-core/` 可跑测试；行数/借用误报/缺库记录起步 |
+| D1 骨架 | 文本缓冲 + 文件打开/保存 + 测试 | **GL-08 G8-1 文件 I/O** | 1k 行；`lanc build`/`run` |
+| D2 编辑 | 插入/删除/undo/redo + 光标 | D1 | 2.5k 行；交互 smoke |
+| D3 语法 | 词法高亮 + 文件树 + 命令 | D0 + D1 | 4k 行；打开真实 `.man` 文件 |
+| D4 LSP | LSP 客户端 + 诊断显示 | **GL-08 G8-2/3 进程/stdio** | 5k 行；真实 `lanc lsp` 闭环 |
+| D5 报告 | 指标 + 缺口 + 结论 | D1–D4 | Gate-L 证据 `docs/l7/dogfood-report.md` |
+
+- **否决**：不写 Rust/TS/Python 运行时替代 Man；不复制编辑器产品代码；不把“能跑内存测试”写成“文件/LSP 已通”；不把计划/行数估算写成已完成。
+- **请求**：GL-08 host std 排期（文件/进程/stdio）是 GL-06 的解锁条件；见 `docs/l9.5/parallel-docs-requests-2026-12-22.md` R-09。
 
 ## 1. 目标
 

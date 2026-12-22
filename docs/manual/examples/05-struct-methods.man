@@ -1,0 +1,34 @@
+// 05-struct-methods.man -- 结构体、构造、字段、impl 方法、&mut self（教程 §6.1/§6.2）
+// 状态：✅ 当前可用
+// 运行：lanc --run docs/manual/examples/05-struct-methods.man
+// 预期 stdout：sum=7 shifted=37
+
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+
+struct Point {
+    x: i64,
+    y: i64,
+}
+
+impl Point {
+    fn sum(&self) i64 {
+        return self.x + self.y
+    }
+
+    fn shift(&mut self, dx: i64, dy: i64) {
+        self.x += dx
+        self.y += dy
+    }
+}
+
+fn main() i64 {
+    let mut p: Point = Point(3, 4)
+    let s = p.sum()
+    p.shift(10, 20)
+    let s2 = p.sum()
+    print("sum=@s shifted=@s2\n")
+    return 0
+}

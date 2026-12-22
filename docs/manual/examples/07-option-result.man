@@ -1,0 +1,60 @@
+// 07-option-result.man -- Option / Result / match / `?` 传播（教程 §6.5）
+// 状态：✅ 当前可用
+// 运行：lanc --run docs/manual/examples/07-option-result.man
+// 预期 stdout：div=6 chain_ok=16 chain_err=99 even=4 none=-1
+
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+
+fn safe_div(a: i64, b: i64) Result<i64, i64> {
+    if b == 0 {
+        return Result::Err(1i64)
+    }
+    return Result::Ok(a / b)
+}
+
+fn step(x: i64) Result<i64, i64> {
+    if x >= 0 {
+        return Result::Ok(x * 2i64)
+    }
+    return Result::Err(99i64)
+}
+
+fn chain(x: i64) Result<i64, i64> {
+    let a = step(x)?
+    return Result::Ok(a + 10i64)
+}
+
+fn find_even(n: i64) Option<i64> {
+    if n % 2i64 == 0i64 {
+        return Option::Some(n)
+    }
+    return Option::None
+}
+
+fn main() i64 {
+    let d = match safe_div(12, 2) {
+        Result::Ok(v) => v,
+        Result::Err(e) => e,
+    }
+    let c_ok = match chain(3) {
+        Result::Ok(v) => v,
+        Result::Err(e) => e,
+    }
+    let c_err = match chain(-1) {
+        Result::Ok(v) => v,
+        Result::Err(e) => e,
+    }
+    let even = match find_even(4) {
+        Option::Some(v) => v,
+        Option::None => -1,
+    }
+    let none = match find_even(3) {
+        Option::Some(v) => v,
+        Option::None => -1,
+    }
+    print("div=@d chain_ok=@c_ok chain_err=@c_err even=@even none=@none\n")
+    return 0
+}

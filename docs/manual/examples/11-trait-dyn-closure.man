@@ -1,0 +1,42 @@
+// 11-trait-dyn-closure.man -- trait、静态/动态分派、捕获闭包（教程 §8.1–§8.3）
+// 状态：✅ 当前可用
+// 运行：lanc --run docs/manual/examples/11-trait-dyn-closure.man
+// 预期 stdout：static=25 dyn=25 closure=15
+
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+
+trait Area {
+    fn area(&self) i64
+}
+
+struct Square {
+    side: i64,
+}
+
+impl Area for Square {
+    fn area(&self) i64 {
+        return self.side * self.side
+    }
+}
+
+fn show(a: &dyn Area) i64 {
+    return a.area()
+}
+
+fn main() i64 {
+    let s = Square(5)
+    let n = s.area()
+    let d = show(&s as &dyn Area)
+
+    let base: i64 = 10
+    let add_base = |x: i64| -> i64 {
+        return x + base
+    }
+    let c = add_base(5)
+
+    print("static=@n dyn=@d closure=@c\n")
+    return 0
+}

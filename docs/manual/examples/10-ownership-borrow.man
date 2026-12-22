@@ -1,0 +1,28 @@
+// 10-ownership-borrow.man -- 借用、&mut 写回、move、作用域结束自动析构（教程 §7）
+// 状态：✅ 当前可用
+// 运行：lanc --run docs/manual/examples/10-ownership-borrow.man
+// 预期 stdout：x=42 y=42 z=2 n=8
+// 反例：move 后再用旧变量 → docs/manual/examples/negative/neg-use-after-move.man（E-USE-AFTER-MOVE）
+
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+
+fn main() i64 {
+    let x: i64 = 42
+    let r: &i64 = &x
+    let y = *r
+
+    let mut z: i64 = 1
+    let m: &mut i64 = &mut z
+    *m = 2
+    // NLL：m 最后一次使用后借用结束，下面可以读 z（不需要裸块作用域）。
+
+    let s: String = format("owned-@{x}")
+    let t: String = s
+    let n = string_len(t)
+
+    print("x=@x y=@y z=@z n=@n\n")
+    return 0
+}

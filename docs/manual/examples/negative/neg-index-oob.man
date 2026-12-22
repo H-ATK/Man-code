@@ -1,0 +1,14 @@
+// 反例：数组常量下标越界 → 期望 E-INDEX-OOB（教程 §6.3）
+// 验证：lanc --check docs/manual/examples/negative/neg-index-oob.man 应失败并含 E-INDEX-OOB
+
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+
+fn main() i64 {
+    let a: [i64; 2] = [1, 2]
+    let x = a[5]
+    print("x=@x\n")
+    return 0
+}

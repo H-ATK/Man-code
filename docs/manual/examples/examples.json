@@ -1,0 +1,264 @@
+{
+  "kind": "man-manual-examples/1",
+  "updated": "2026-12-22",
+  "description": "GL-05 可运行示例清单：每个 ✅ 示例由 scripts/manual-verify.ps1 在本机用 lanc --run / lanc test 实测；负例由 lanc --check / lanc audit unsafe 实测。⬜ 规划示例不在本清单（见教程第 12 章与第 8.4 节）。",
+  "not_covered_here": [
+    "QEMU/裸机：UART（教程第 11 章）、#[entry]/#[interrupt]/asm! 启动、Cap/MMIO 运行（需要 QEMU 或目标机；见 docs/manual/00-零基础教程.md §9/§11 与 boot/、crates/lanc/tests/fixtures/）",
+    "说明：未纳入本清单的示例不代表已自动验证；教程中标 ⬜ 的规划示例当前不可运行。"
+  ],
+  "examples": [
+    {
+      "id": "01-hello",
+      "file": "01-hello.man",
+      "chapter": "§1.2",
+      "features": ["print", "@ 插值", "#[panic_handler]", "fn main() i64"],
+      "status": "current",
+      "mode": "run",
+      "expect_exit": 0,
+      "expect_stdout": ["Hello, Man! No.1"]
+    },
+    {
+      "id": "02-vars-types",
+      "file": "02-vars-types.man",
+      "chapter": "§2.1/§2.4/§2.5/§2.7",
+      "features": ["let/let mut", "const", "as 显式转换", "bool/char 比较"],
+      "status": "current",
+      "mode": "run",
+      "expect_exit": 0,
+      "expect_stdout": ["x=10 y=17 limit=3 big=255 ok=true ch_ok=true"]
+    },
+    {
+      "id": "03-control-flow",
+      "file": "03-control-flow.man",
+      "chapter": "§4",
+      "features": ["if/else if/else", "while", "for i in a..b", "match 字面量"],
+      "status": "current",
+      "mode": "run",
+      "expect_exit": 0,
+      "expect_stdout": ["grade=2 sum=10 range_sum=6 label=20"]
+    },
+    {
+      "id": "04-functions-recursion",
+      "file": "04-functions-recursion.man",
+      "chapter": "§5",
+      "features": ["fn 返回类型写在参数后", "return", "递归"],
+      "status": "current",
+      "mode": "run",
+      "expect_exit": 0,
+      "expect_stdout": ["add=3 fact(5)=120"]
+    },
+    {
+      "id": "05-struct-methods",
+      "file": "05-struct-methods.man",
+      "chapter": "§6.1/§6.2",
+      "features": ["struct", "构造", "impl", "&self/&mut self"],
+      "status": "current",
+      "mode": "run",
+      "expect_exit": 0,
+      "expect_stdout": ["sum=7 shifted=37"]
+    },
+    {
+      "id": "06-enum-match",
+      "file": "06-enum-match.man",
+      "chapter": "§6.4",
+      "features": ["enum 载荷变体", "穷尽 match"],
+      "status": "current",
+      "mode": "run",
+      "expect_exit": 0,
+      "expect_stdout": ["circle=75 square=16"]
+    },
+    {
+      "id": "07-option-result",
+      "file": "07-option-result.man",
+      "chapter": "§6.5",
+      "features": ["Option", "Result", "match", "? 传播"],
+      "status": "current",
+      "mode": "run",
+      "expect_exit": 0,
+      "expect_stdout": ["div=6 chain_ok=16 chain_err=99 even=4 none=-1"]
+    },
+    {
+      "id": "08-array-slice-vec",
+      "file": "08-array-slice-vec.man",
+      "chapter": "§6.3/§6.6",
+      "features": ["[T; N]", "&[T] 切片参数", "Vec 内建", "for 遍历"],
+      "status": "current",
+      "mode": "run",
+      "expect_exit": 0,
+      "expect_stdout": ["slice_sum=10 vec_len=3 first=10 last=30"]
+    },
+    {
+      "id": "09-string-format",
+      "file": "09-string-format.man",
+      "chapter": "§2.3/§3.2/§3.3",
+      "features": ["String", "format", "&str 切片", "str_eq/str_contains", "&str 插值"],
+      "status": "current",
+      "mode": "run",
+      "expect_exit": 0,
+      "expect_stdout": ["t=hello n=11 eq=true contains=true formatted_len=34"]
+    },
+    {
+      "id": "10-ownership-borrow",
+      "file": "10-ownership-borrow.man",
+      "chapter": "§7",
+      "features": ["&T/&mut T", "NLL 借用结束", "move", "自动析构"],
+      "status": "current",
+      "mode": "run",
+      "expect_exit": 0,
+      "expect_stdout": ["x=42 y=42 z=2 n=8"]
+    },
+    {
+      "id": "11-trait-dyn-closure",
+      "file": "11-trait-dyn-closure.man",
+      "chapter": "§8.1–§8.3",
+      "features": ["trait/impl", "&dyn Trait", "捕获闭包"],
+      "status": "current",
+      "mode": "run",
+      "expect_exit": 0,
+      "expect_stdout": ["static=25 dyn=25 closure=15"]
+    },
+    {
+      "id": "12-hashmap",
+      "file": "12-hashmap.man",
+      "chapter": "§6.6",
+      "features": ["HashMap<i64,i64>", "insert/get/contains/get_or_insert/len/capacity"],
+      "status": "current",
+      "mode": "run",
+      "expect_exit": 0,
+      "expect_stdout": ["len=3 v1=11 has2=true got3=30 cap_nonzero=true"]
+    },
+    {
+      "id": "13-box",
+      "file": "13-box.man",
+      "chapter": "§2.2/§6.6",
+      "features": ["Box<T>", "box_new", "*b 读写", "box_take"],
+      "status": "current",
+      "mode": "run",
+      "expect_exit": 0,
+      "expect_stdout": ["b=7 mb=42 n=5"]
+    },
+    {
+      "id": "14-tuples",
+      "file": "14-tuples.man",
+      "chapter": "§6.1 + GL-04f",
+      "features": ["元组字面量", "t.0/t.1", "let (x, y) 解构", "元组结构体 Pair"],
+      "status": "current",
+      "mode": "run",
+      "expect_exit": 0,
+      "expect_stdout": ["t=7 x=10 y=20 pair=11"]
+    },
+    {
+      "id": "15-const-static",
+      "file": "15-const-static.man",
+      "chapter": "§2.7 + GL-11a",
+      "features": ["const/static", "const _: () = assert(...)", "size_of", "static 名 -> *const（unsafe 解引用）"],
+      "status": "current",
+      "mode": "run",
+      "expect_exit": 0,
+      "expect_stdout": ["magic_ok=true version=3 size=8"],
+      "audit": true
+    },
+    {
+      "id": "16-tests",
+      "file": "16-tests.man",
+      "chapter": "§10 + GL-11e",
+      "features": ["#[test]", "lanc test", "i64/() 返回"],
+      "status": "current",
+      "mode": "test",
+      "expect_exit": 0,
+      "expect_stdout_contains": ["adds_positive", "unit_ok", "2 passed; 0 failed"]
+    },
+    {
+      "id": "17-unsafe-pointer",
+      "file": "17-unsafe-pointer.man",
+      "chapter": "§9.1",
+      "features": ["unsafe 块", "裸指针 *mut T", "#[unsafe(reason=...)]", "lanc audit unsafe"],
+      "status": "current",
+      "mode": "run",
+      "expect_exit": 0,
+      "expect_stdout": ["x=7"],
+      "audit": true
+    },
+    {
+      "id": "neg-use-after-move",
+      "file": "negative/neg-use-after-move.man",
+      "chapter": "§7.3",
+      "features": ["move 后使用 → 编译错误"],
+      "status": "negative",
+      "mode": "check",
+      "expect_error_code": "E-USE-AFTER-MOVE"
+    },
+    {
+      "id": "neg-type-mismatch",
+      "file": "negative/neg-type-mismatch.man",
+      "chapter": "§2.5",
+      "features": ["无隐式转换"],
+      "status": "negative",
+      "mode": "check",
+      "expect_error_code": "E-TYPE-MISMATCH"
+    },
+    {
+      "id": "neg-unknown-attr",
+      "file": "negative/neg-unknown-attr.man",
+      "chapter": "§9/附录 B",
+      "features": ["未知属性必须报错"],
+      "status": "negative",
+      "mode": "check",
+      "expect_error_code": "E-ATTR-UNKNOWN"
+    },
+    {
+      "id": "neg-attr-unsupported",
+      "file": "negative/neg-attr-unsupported.man",
+      "chapter": "附录 B/18 章 §5",
+      "features": ["认得出未实现属性显式报错（不静默忽略）"],
+      "status": "negative",
+      "mode": "check",
+      "expect_error_code": "E-ATTR-UNSUPPORTED"
+    },
+    {
+      "id": "neg-interp-assign",
+      "file": "negative/neg-interp-assign.man",
+      "chapter": "§3.2.1",
+      "features": ["@{} 内只能放一个表达式，不能放赋值语句"],
+      "status": "negative",
+      "mode": "check",
+      "expect_error_code": "E-PARSE-EXPR"
+    },
+    {
+      "id": "neg-index-oob",
+      "file": "negative/neg-index-oob.man",
+      "chapter": "§6.3",
+      "features": ["常量下标越界编译错"],
+      "status": "negative",
+      "mode": "check",
+      "expect_error_code": "E-INDEX-OOB"
+    },
+    {
+      "id": "neg-match-non-exhaustive",
+      "file": "negative/neg-match-non-exhaustive.man",
+      "chapter": "§4.5/§6.4",
+      "features": ["match 必须穷尽"],
+      "status": "negative",
+      "mode": "check",
+      "expect_error_code": "E-MATCH-NON-EXHAUSTIVE"
+    },
+    {
+      "id": "neg-const-assert",
+      "file": "negative/neg-const-assert.man",
+      "chapter": "§2.7 + GL-11a",
+      "features": ["编译期断言失败"],
+      "status": "negative",
+      "mode": "check",
+      "expect_error_code": "E-ASSERT-FAILED"
+    },
+    {
+      "id": "neg-unsafe-reason",
+      "file": "negative/neg-unsafe-reason.man",
+      "chapter": "§9.1",
+      "features": ["unsafe 缺理由 → audit 失败"],
+      "status": "negative",
+      "mode": "audit",
+      "expect_error_code": "E-UNSAFE-REASON"
+    }
+  ]
+}

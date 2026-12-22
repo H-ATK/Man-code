@@ -1,0 +1,28 @@
+// 02-vars-types.man -- 变量、可变性、类型、显式转换、const（教程 §2.1/§2.4/§2.5/§2.7）
+// 状态：✅ 当前可用
+// 运行：lanc --run docs/manual/examples/02-vars-types.man
+// 预期 stdout：x=10 y=17 limit=3 big=255 ok=true ch_ok=true
+
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+
+const LIMIT: i64 = 3
+
+fn main() i64 {
+    let x: i64 = 10
+    let mut y: i64 = x + 5
+    y += 2
+
+    let small: u8 = 255u8
+    let big: i64 = small as i64
+
+    let ok: bool = y > LIMIT
+    let ch: char = 'M'
+    let ch_ok: bool = ch == 'M'
+    let lim: i64 = LIMIT
+
+    print("x=@x y=@y limit=@lim big=@big ok=@ok ch_ok=@ch_ok\n")
+    return 0
+}

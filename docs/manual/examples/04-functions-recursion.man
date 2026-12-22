@@ -1,0 +1,28 @@
+// 04-functions-recursion.man -- 函数定义、return、递归（教程 §5）
+// 状态：✅ 当前可用
+// 要点：返回类型写在参数列表之后（不写 `->`）；调用用括号 `fn_name(...)`。
+// 运行：lanc --run docs/manual/examples/04-functions-recursion.man
+// 预期 stdout：add=3 fact(5)=120
+
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+
+fn add(a: i64, b: i64) i64 {
+    return a + b
+}
+
+fn fact(n: i64) i64 {
+    if n <= 1 {
+        return 1
+    }
+    return n * fact(n - 1)
+}
+
+fn main() i64 {
+    let x = add(1, 2)
+    let f = fact(5)
+    print("add=@x fact(5)=@f\n")
+    return 0
+}

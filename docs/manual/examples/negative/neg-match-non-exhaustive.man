@@ -1,0 +1,24 @@
+// 反例：match 漏分支（非穷尽）→ 期望 E-MATCH-NON-EXHAUSTIVE（教程 §4.5/§6.4）
+// 验证：lanc --check docs/manual/examples/negative/neg-match-non-exhaustive.man 应失败并含 E-MATCH-NON-EXHAUSTIVE
+
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+
+enum Color {
+    Red,
+    Green,
+}
+
+fn code(c: Color) i64 {
+    return match c {
+        Color::Red => 1,
+    }
+}
+
+fn main() i64 {
+    let x = code(Color::Red)
+    print("x=@x\n")
+    return 0
+}

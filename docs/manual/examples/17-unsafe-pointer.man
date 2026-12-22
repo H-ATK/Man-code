@@ -1,0 +1,23 @@
+// 17-unsafe-pointer.man -- unsafe 裸指针读写 + 理由审计（教程 §9.1）
+// 状态：✅ 当前可用（--run 在宿主可跑；`lanc audit unsafe` 检查 #[unsafe(reason=...)]）
+// 运行：lanc --run docs/manual/examples/17-unsafe-pointer.man
+// 审计：lanc audit unsafe docs/manual/examples/17-unsafe-pointer.man
+// 预期 stdout：x=7
+// 反例（缺理由）：docs/manual/examples/negative/neg-unsafe-reason.man（audit 报 E-UNSAFE-REASON）
+
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+
+#[unsafe(reason = "演示裸指针写：地址来自本函数局部变量 x，读写都在 x 存活期内")]
+fn main() i64 {
+    let mut x: i64 = 1
+    let p: *mut i64 = (&mut x) as *mut i64
+    unsafe {
+        *p = 7
+    }
+    let v = x
+    print("x=@v\n")
+    return 0
+}

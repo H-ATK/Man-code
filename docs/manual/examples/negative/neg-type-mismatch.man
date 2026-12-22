@@ -1,0 +1,12 @@
+// 反例：没有隐式转换/类型不匹配 → 期望 E-TYPE-MISMATCH（教程 §2.5）
+// 验证：lanc --check docs/manual/examples/negative/neg-type-mismatch.man 应失败并含 E-TYPE-MISMATCH
+
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+
+fn main() i64 {
+    let x: i64 = true
+    return 0
+}

@@ -1,0 +1,19 @@
+// 反例：unsafe 块没有 #[unsafe(reason = "...")] → 期望 audit 报 E-UNSAFE-REASON（教程 §9.1）
+// 验证：lanc audit unsafe docs/manual/examples/negative/neg-unsafe-reason.man 应失败并含 E-UNSAFE-REASON
+// 注意：这是工具级审计（lanc audit unsafe），不是 --check 的编译错误。
+
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+
+fn main() i64 {
+    let mut x: i64 = 1
+    let p: *mut i64 = (&mut x) as *mut i64
+    unsafe {
+        *p = 7
+    }
+    let v = x
+    print("x=@v\n")
+    return 0
+}

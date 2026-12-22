@@ -1,0 +1,33 @@
+// 08-array-slice-vec.man -- 数组、切片参数、Vec 内建、for 遍历（教程 §6.3/§6.6）
+// 状态：✅ 当前可用
+// 运行：lanc --run docs/manual/examples/08-array-slice-vec.man
+// 预期 stdout：slice_sum=10 vec_len=3 first=10 last=30
+
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+
+fn sum_slice(xs: &[i64]) i64 {
+    let mut s: i64 = 0
+    for x in xs {
+        s += x
+    }
+    return s
+}
+
+fn main() i64 {
+    let a: [i64; 4] = [1, 2, 3, 4]
+    let s = sum_slice(&a)
+
+    let mut v: Vec<i64> = vec_new()
+    vec_push(v, 10)
+    vec_push(v, 20)
+    vec_push(v, 30)
+    let n = vec_len(v)
+    let first = v[0]
+    let last = v[2]
+
+    print("slice_sum=@s vec_len=@n first=@first last=@last\n")
+    return 0
+}

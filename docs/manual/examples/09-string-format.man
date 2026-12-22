@@ -1,0 +1,27 @@
+// 09-string-format.man -- String / format / &str 切片 / 谓词（教程 §2.3/§3.2/§3.3）
+// 状态：✅ 当前可用
+// 要点：`@` 插值接受 &str/整数/bool 等；String 值不直接插值（用长度/切片/谓词或先转 &str）。
+// 运行：lanc --run docs/manual/examples/09-string-format.man
+// 预期 stdout：t=hello n=11 eq=true contains=true formatted_len=20
+
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+
+fn main() i64 {
+    let mut s: String = string_new()
+    string_push_str(s, "hello")
+    string_push_str(s, " world")
+    let n = string_len(s)
+
+    let t = s[0..5]
+    let eq: bool = str_eq(t, "hello")
+    let contains: bool = str_contains(&s, "world")
+
+    let f: String = format("t=@{t} n=@{n} eq=@{eq} contains=@{contains}")
+    let fn_len = string_len(f)
+
+    print("t=@{t} n=@n eq=@eq contains=@contains formatted_len=@fn_len\n")
+    return 0
+}

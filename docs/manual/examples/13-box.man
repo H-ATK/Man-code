@@ -1,0 +1,25 @@
+// 13-box.man -- Box<T>：box_new / 解引用 / 写回 / box_take（教程 §2.2/§6.6）
+// 状态：✅ 当前可用（子集：标量/纯数据/String/Vec/Box/含堆聚合；非 Copy 整值搬出与 *b= 写回有限制）
+// 运行：lanc --run docs/manual/examples/13-box.man
+// 预期 stdout：b=7 mb=42 n=5
+
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+
+fn main() i64 {
+    let b: Box<i64> = box_new(7i64)
+    let v = *b
+
+    let mut mb: Box<i64> = box_new(1i64)
+    *mb = 42i64
+    let w = *mb
+
+    let s: Box<String> = box_new(string_from("boxed"))
+    let owned: String = box_take(s)
+    let n = string_len(owned)
+
+    print("b=@v mb=@w n=@n\n")
+    return 0
+}

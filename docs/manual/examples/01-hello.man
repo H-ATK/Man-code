@@ -1,0 +1,15 @@
+// 01-hello.man -- 第一个可运行程序（教程 §1.2）
+// 状态：✅ 当前可用（2026-12-22 实测，见 docs/l9.5/gl-05-manual-verify-2026-12-22.md）
+// 运行：lanc --run docs/manual/examples/01-hello.man
+// 预期 stdout：Hello, Man! No.1
+
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+
+fn main() i64 {
+    let who = 1
+    print("Hello, Man! No.@{who}\n")
+    return 0
+}

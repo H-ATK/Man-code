@@ -1,0 +1,25 @@
+// 12-hashmap.man -- HashMap<i64, i64> 内建子集（教程 §6.6）
+// 状态：✅ 当前可用（仅 i64 键值；无 Entry/for 迭代/其他键值 —— GL-11c 余项）
+// 运行：lanc --run docs/manual/examples/12-hashmap.man
+// 预期 stdout：len=3 v1=11 has2=true got3=30 cap_nonzero=true
+
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+
+fn main() i64 {
+    let mut m: HashMap<i64, i64> = hashmap_new()
+    hashmap_insert(m, 1i64, 10i64)
+    hashmap_insert(m, 2i64, 20i64)
+    hashmap_insert(m, 1i64, 11i64)      // 覆盖已有键
+
+    let v1 = hashmap_get(m, 1i64)
+    let has2: bool = hashmap_contains(m, 2i64)
+    let got3 = hashmap_get_or_insert(m, 3i64, 30i64)
+    let n = hashmap_len(m)
+    let cap = hashmap_capacity(m)
+
+    print("len=@n v1=@v1 has2=@has2 got3=@got3 cap_nonzero=@{cap > 0}\n")
+    return 0
+}

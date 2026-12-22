@@ -1,0 +1,15 @@
+// 反例：`@{}` 里放赋值语句 → 期望 E-PARSE-EXPR（教程 §3.2.1）
+// 验证：lanc --check docs/manual/examples/negative/neg-interp-assign.man 应失败并含 E-PARSE-EXPR
+// 正确写法：先把赋值写成语句，再用 @a 插值。
+
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+
+fn main() i64 {
+    let mut a: i64 = 1
+    let b: i64 = 2
+    print("a=@{a += b}\n")
+    return 0
+}

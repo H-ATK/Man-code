@@ -1,0 +1,28 @@
+// 06-enum-match.man -- 枚举、带载荷变体、穷尽 match（教程 §6.4）
+// 状态：✅ 当前可用
+// 运行：lanc --run docs/manual/examples/06-enum-match.man
+// 预期 stdout：circle=75 square=16
+
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+
+enum Shape {
+    Circle(i64),
+    Square(i64),
+}
+
+fn area(s: Shape) i64 {
+    return match s {
+        Shape::Circle(r) => r * r * 3,
+        Shape::Square(a) => a * a,
+    }
+}
+
+fn main() i64 {
+    let c = area(Shape::Circle(5))
+    let q = area(Shape::Square(4))
+    print("circle=@c square=@q\n")
+    return 0
+}

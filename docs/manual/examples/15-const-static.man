@@ -1,0 +1,35 @@
+// 15-const-static.man -- const / static / 编译期断言 / size_of（教程 §2.7 + GL-11a）
+// 状态：✅ 当前可用
+// 运行：lanc --run docs/manual/examples/15-const-static.man
+// 预期 stdout：magic_ok=true version=3 size=8
+// 当前语法事实：读取 static 名得到 *const T，需在 unsafe 里解引用（unsafe { v = *VERSION }）；
+//               const 可直接读、可比较。`const _: () = assert(size_of::<Header>() == 8)` 编译期校验布局。
+// 反例：常量断言失败 → docs/manual/examples/negative/neg-const-assert.man（E-ASSERT-FAILED）
+
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+
+struct Header {
+    magic: u32,
+    len: u32,
+}
+
+const MAGIC: u32 = 0x4D414E00u32
+static VERSION: u32 = 3u32
+
+const _: () = assert(size_of::<Header>() == 8)
+
+#[unsafe(reason = "只读 static VERSION：static 名求值为 *const u32，解引用需 unsafe；不写共享内存")]
+fn main() i64 {
+    let magic_ok: bool = MAGIC == 0x4D414E00u32
+    let mut v: u32 = 0
+    unsafe {
+        v = *VERSION
+    }
+    let vi: i64 = v as i64
+    let sz = size_of::<Header>() as i64
+    print("magic_ok=@magic_ok version=@vi size=@sz\n")
+    return 0
+}

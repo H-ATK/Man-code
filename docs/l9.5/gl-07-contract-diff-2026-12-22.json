@@ -1,0 +1,945 @@
+{
+    "kind":  "man-contract-all/1",
+    "generated_at":  "2026-12-22T13:04:58.1789778+08:00",
+    "git_head":  "30b947d8",
+    "root":  "C:\\Users\\20823\\Desktop\\Man语言开发",
+    "areas":  {
+                  "diagnostics":  {
+                                      "ok":  true,
+                                      "exit":  0,
+                                      "codes_in_all":  102,
+                                      "missing":  [
+
+                                                  ],
+                                      "extras":  [
+                                                     "E-ABI-",
+                                                     "E-ASM-OPERAND-UNSUPPORTED",
+                                                     "E-ATTR-",
+                                                     "E-CAP-REVOKED",
+                                                     "E-CFG-",
+                                                     "E-DOCTOR-",
+                                                     "E-DOCTOR-DISK",
+                                                     "E-DOCTOR-NET",
+                                                     "E-DOCTOR-STD",
+                                                     "E-DOCTOR-TARGET-PKG",
+                                                     "E-FORMAT",
+                                                     "E-LINK-",
+                                                     "E-MIR-PATH-SENSITIVE",
+                                                     "E-MOD-",
+                                                     "E-MOVE-",
+                                                     "E-NO-ALLOC",
+                                                     "E-PKG-",
+                                                     "E-PKG-CYCLE",
+                                                     "E-PKG-LOCK",
+                                                     "E-PKG-MANIFEST",
+                                                     "E-PKG-NAME",
+                                                     "E-PKG-TOML",
+                                                     "E-REPR-UNKNOWN",
+                                                     "E-TARGET-",
+                                                     "E-UNSAFE-REASON",
+                                                     "E-XXX",
+                                                     "W-05",
+                                                     "W-XXX"
+                                                 ],
+                                      "extra_count":  28,
+                                      "raw":  [
+                                                  "OK: all 102 codes present in 18",
+                                                  "EXTRA codes in 18 not in codes::ALL (28):",
+                                                  "  E-ABI-",
+                                                  "  E-ASM-OPERAND-UNSUPPORTED",
+                                                  "  E-ATTR-",
+                                                  "  E-CAP-REVOKED",
+                                                  "  E-CFG-",
+                                                  "  E-DOCTOR-",
+                                                  "  E-DOCTOR-DISK",
+                                                  "  E-DOCTOR-NET",
+                                                  "  E-DOCTOR-STD",
+                                                  "  E-DOCTOR-TARGET-PKG",
+                                                  "  E-FORMAT",
+                                                  "  E-LINK-",
+                                                  "  E-MIR-PATH-SENSITIVE",
+                                                  "  E-MOD-",
+                                                  "  E-MOVE-",
+                                                  "  E-NO-ALLOC",
+                                                  "  E-PKG-",
+                                                  "  E-PKG-CYCLE",
+                                                  "  E-PKG-LOCK",
+                                                  "  E-PKG-MANIFEST",
+                                                  "  E-PKG-NAME",
+                                                  "  E-PKG-TOML",
+                                                  "  E-REPR-UNKNOWN",
+                                                  "  E-TARGET-",
+                                                  "  E-UNSAFE-REASON",
+                                                  "  E-XXX",
+                                                  "  W-05",
+                                                  "  W-XXX"
+                                              ]
+                                  },
+                  "attrs":  {
+                                "kind":  "man-contract-attrs/1",
+                                "generated_at":  "2026-12-22T13:04:54.5759001+08:00",
+                                "root":  "C:\\Users\\20823\\Desktop\\Man语言开发",
+                                "source":  {
+                                               "file":  "crates/l-hir/src/resolve.rs",
+                                               "known_attrs":  [
+                                                                   "repr",
+                                                                   "entry",
+                                                                   "interrupt",
+                                                                   "naked",
+                                                                   "domain",
+                                                                   "link_section",
+                                                                   "no_mangle",
+                                                                   "no_alloc",
+                                                                   "alloc",
+                                                                   "opaque",
+                                                                   "internal",
+                                                                   "override",
+                                                                   "unsafe",
+                                                                   "panic_handler",
+                                                                   "global_allocator",
+                                                                   "used",
+                                                                   "inline",
+                                                                   "cold",
+                                                                   "blocking",
+                                                                   "must_use",
+                                                                   "deprecated",
+                                                                   "cfg",
+                                                                   "derive",
+                                                                   "driver",
+                                                                   "task",
+                                                                   "fault_handler",
+                                                                   "test"
+                                                               ],
+                                               "known_count":  27,
+                                               "unsupported_attrs":  [
+                                                                         "repr",
+                                                                         "packed",
+                                                                         "align",
+                                                                         "alloc",
+                                                                         "opaque",
+                                                                         "global_allocator",
+                                                                         "derive",
+                                                                         "cfg",
+                                                                         "driver",
+                                                                         "task",
+                                                                         "fault_handler"
+                                                                     ],
+                                               "unsupported_literal_count":  11,
+                                               "effective_unsupported":  [
+                                                                             "alloc",
+                                                                             "opaque",
+                                                                             "global_allocator",
+                                                                             "cfg",
+                                                                             "derive",
+                                                                             "driver",
+                                                                             "task",
+                                                                             "fault_handler"
+                                                                         ],
+                                               "effective_unsupported_count":  8,
+                                               "special_cased":  [
+                                                                     "repr"
+                                                                 ],
+                                               "unsupported_not_known":  [
+                                                                             "packed",
+                                                                             "align"
+                                                                         ]
+                                           },
+                                "doc":  {
+                                            "file":  "设计文档/18-附录：诊断码、属性、关键字、CLI总表.md",
+                                            "section":  5,
+                                            "rows":  30,
+                                            "unique_names":  [
+                                                                 "alloc",
+                                                                 "blocking",
+                                                                 "cfg",
+                                                                 "cold",
+                                                                 "deprecated",
+                                                                 "derive",
+                                                                 "domain",
+                                                                 "driver",
+                                                                 "entry",
+                                                                 "fault_handler",
+                                                                 "global_allocator",
+                                                                 "inline",
+                                                                 "internal",
+                                                                 "interrupt",
+                                                                 "link_section",
+                                                                 "must_use",
+                                                                 "naked",
+                                                                 "no_alloc",
+                                                                 "no_mangle",
+                                                                 "no_std",
+                                                                 "opaque",
+                                                                 "override",
+                                                                 "panic_handler",
+                                                                 "repr",
+                                                                 "task",
+                                                                 "test",
+                                                                 "unsafe",
+                                                                 "used"
+                                                             ],
+                                            "known_not_in_doc":  [
+
+                                                                 ],
+                                            "doc_not_in_known":  [
+                                                                     "no_std"
+                                                                 ],
+                                            "at_rows":  [
+                                                            {
+                                                                "id":  "AT-01",
+                                                                "attr":  "repr",
+                                                                "status":  "✅ struct/enum 允许（P0-16）；fn/static 报 `E-ATTR-UNSUPPORTED`"
+                                                            },
+                                                            {
+                                                                "id":  "AT-02",
+                                                                "attr":  "repr",
+                                                                "status":  "✅ 仅 struct；enum 拒绝"
+                                                            },
+                                                            {
+                                                                "id":  "AT-03",
+                                                                "attr":  "repr",
+                                                                "status":  "✅；多参数 `#[repr(C, align(16))]` 不支持"
+                                                            },
+                                                            {
+                                                                "id":  "AT-04",
+                                                                "attr":  "entry",
+                                                                "status":  "✅"
+                                                            },
+                                                            {
+                                                                "id":  "AT-05",
+                                                                "attr":  "interrupt",
+                                                                "status":  "✅"
+                                                            },
+                                                            {
+                                                                "id":  "AT-06",
+                                                                "attr":  "naked",
+                                                                "status":  "✅"
+                                                            },
+                                                            {
+                                                                "id":  "AT-07",
+                                                                "attr":  "domain",
+                                                                "status":  "✅（函数级；无链接/页表隔离，22 章 GAP-07）"
+                                                            },
+                                                            {
+                                                                "id":  "AT-08",
+                                                                "attr":  "link_section",
+                                                                "status":  "✅（static + 函数）"
+                                                            },
+                                                            {
+                                                                "id":  "AT-09",
+                                                                "attr":  "no_mangle",
+                                                                "status":  "✅（`extern \"C\"` 定义/声明/块均已支持）"
+                                                            },
+                                                            {
+                                                                "id":  "AT-10",
+                                                                "attr":  "no_alloc",
+                                                                "status":  "✅（MIR 调用图检查；2026-12-12）"
+                                                            },
+                                                            {
+                                                                "id":  "AT-11",
+                                                                "attr":  "alloc",
+                                                                "status":  "⬜（`UNSUPPORTED_ATTRS` 有效未实现 8 项之一）"
+                                                            },
+                                                            {
+                                                                "id":  "AT-12",
+                                                                "attr":  "opaque",
+                                                                "status":  "⬜（有效未实现 8 项）"
+                                                            },
+                                                            {
+                                                                "id":  "AT-13",
+                                                                "attr":  "internal",
+                                                                "status":  "🟡 语义有；跨包 `E-ITEM-INTERNAL` 无发射点"
+                                                            },
+                                                            {
+                                                                "id":  "AT-14",
+                                                                "attr":  "override",
+                                                                "status":  "✅"
+                                                            },
+                                                            {
+                                                                "id":  "AT-15",
+                                                                "attr":  "unsafe",
+                                                                "status":  "✅（字符串参数已支持）"
+                                                            },
+                                                            {
+                                                                "id":  "AT-16",
+                                                                "attr":  "panic_handler",
+                                                                "status":  "✅ 存在且必须发散（返回型 → `E-PANIC-HANDLER-RET`；第 133 轮 GAP-01 关闭）"
+                                                            },
+                                                            {
+                                                                "id":  "AT-17",
+                                                                "attr":  "global_allocator",
+                                                                "status":  "⬜（有效未实现 8 项）"
+                                                            },
+                                                            {
+                                                                "id":  "AT-18",
+                                                                "attr":  "used",
+                                                                "status":  "✅"
+                                                            },
+                                                            {
+                                                                "id":  "AT-19",
+                                                                "attr":  "inline",
+                                                                "status":  "✅（`inlinehint`）"
+                                                            },
+                                                            {
+                                                                "id":  "AT-20",
+                                                                "attr":  "cold",
+                                                                "status":  "✅（`cold`）"
+                                                            },
+                                                            {
+                                                                "id":  "AT-21",
+                                                                "attr":  "must_use",
+                                                                "status":  "🟡 函数已支持（`W-MUST-USE`）；类型未做"
+                                                            },
+                                                            {
+                                                                "id":  "AT-22",
+                                                                "attr":  "deprecated",
+                                                                "status":  "🟡 函数已支持（`W-DEPRECATED`）；类型/static 未做"
+                                                            },
+                                                            {
+                                                                "id":  "AT-23",
+                                                                "attr":  "cfg",
+                                                                "status":  "⬜（有效未实现 8 项）"
+                                                            },
+                                                            {
+                                                                "id":  "AT-24",
+                                                                "attr":  "derive",
+                                                                "status":  "⬜（有效未实现 8 项）"
+                                                            },
+                                                            {
+                                                                "id":  "AT-25",
+                                                                "attr":  "driver",
+                                                                "status":  "⬜（有效未实现 8 项）"
+                                                            },
+                                                            {
+                                                                "id":  "AT-26",
+                                                                "attr":  "task",
+                                                                "status":  "⬜（有效未实现 8 项）"
+                                                            },
+                                                            {
+                                                                "id":  "AT-27",
+                                                                "attr":  "fault_handler",
+                                                                "status":  "⬜（有效未实现 8 项）"
+                                                            },
+                                                            {
+                                                                "id":  "AT-30",
+                                                                "attr":  "test",
+                                                                "status":  "⛔ v1 不做"
+                                                            },
+                                                            {
+                                                                "id":  "AT-31",
+                                                                "attr":  "no_std",
+                                                                "status":  "⬜/⚠️"
+                                                            },
+                                                            {
+                                                                "id":  "AT-32",
+                                                                "attr":  "blocking",
+                                                                "status":  "✅ 函数级；ISR 调用图不得调到（`E-ISR-BLOCKING`，23 章 ISR-4）；只影响静态检查、不改代码生成"
+                                                            }
+                                                        ]
+                                        },
+                                "claims":  [
+                                               {
+                                                   "id":  "attr_table_total_rows",
+                                                   "what":  "heading \"属性总表索引（N 条）\" vs AT rows",
+                                                   "claimed":  31,
+                                                   "actual":  30,
+                                                   "ok":  false
+                                               },
+                                               {
+                                                   "id":  "attr_registered_count",
+                                                   "what":  "heading \"已登记 N 项\" vs KNOWN_ATTRS count (definition ambiguous; Lead to confirm)",
+                                                   "claimed":  26,
+                                                   "actual":  27,
+                                                   "ok":  false
+                                               },
+                                               {
+                                                   "id":  "known_attrs_claim",
+                                                   "what":  "hard-rule sentence \"KNOWN_ATTRS **N** 项\" vs source",
+                                                   "claimed":  25,
+                                                   "actual":  27,
+                                                   "ok":  false
+                                               },
+                                               {
+                                                   "id":  "known_attrs_coverage_claim",
+                                                   "what":  "counting note \"覆盖 KNOWN_ATTRS N 个名字\" vs source",
+                                                   "claimed":  26,
+                                                   "actual":  27,
+                                                   "ok":  false
+                                               },
+                                               {
+                                                   "id":  "unsupported_literal_claim",
+                                                   "what":  "UNSUPPORTED_ATTRS literal count vs source",
+                                                   "claimed":  11,
+                                                   "actual":  11,
+                                                   "ok":  true
+                                               },
+                                               {
+                                                   "id":  "unsupported_effective_claim",
+                                                   "what":  "effective unsupported count (literal minus repr/packed/align) vs computed",
+                                                   "claimed":  8,
+                                                   "actual":  8,
+                                                   "ok":  true
+                                               }
+                                           ],
+                                "drift":  [
+                                              {
+                                                  "id":  "planned_attr_in_doc_only",
+                                                  "severity":  "info",
+                                                  "detail":  "doc-only planned attr (expected, not in KNOWN_ATTRS): no_std"
+                                              },
+                                              {
+                                                  "id":  "unsupported_dead_entries",
+                                                  "severity":  "info",
+                                                  "detail":  "UNSUPPORTED_ATTRS entries not in KNOWN_ATTRS (rejected earlier as E-ATTR-UNKNOWN; clarify contract): packed, align"
+                                              },
+                                              {
+                                                  "id":  "special_cased_attr_in_unsupported",
+                                                  "severity":  "info",
+                                                  "detail":  "attr \u0027repr\u0027 is in UNSUPPORTED_ATTRS but handled before that check (repr(C)/packed/align); effective-unsupported excludes it"
+                                              },
+                                              {
+                                                  "id":  "test_attr_status_conflict",
+                                                  "severity":  "fail",
+                                                  "detail":  "18 section 5 marks #[test] as not-done, but \u0027test\u0027 is in KNOWN_ATTRS, accepted on fns, and used by \u0027lanc test\u0027 (crates/lanc/src/test_runner.rs:86); status text is stale"
+                                              },
+                                              {
+                                                  "id":  "attr_table_total_rows",
+                                                  "severity":  "fail",
+                                                  "detail":  "count claim in 18 section 5: heading \"属性总表索引（N 条）\" vs AT rows says 31, computed 30"
+                                              },
+                                              {
+                                                  "id":  "attr_registered_count",
+                                                  "severity":  "fail",
+                                                  "detail":  "count claim in 18 section 5: heading \"已登记 N 项\" vs KNOWN_ATTRS count (definition ambiguous; Lead to confirm) says 26, computed 27"
+                                              },
+                                              {
+                                                  "id":  "known_attrs_claim",
+                                                  "severity":  "fail",
+                                                  "detail":  "count claim in 18 section 5: hard-rule sentence \"KNOWN_ATTRS **N** 项\" vs source says 25, computed 27"
+                                              },
+                                              {
+                                                  "id":  "known_attrs_coverage_claim",
+                                                  "severity":  "fail",
+                                                  "detail":  "count claim in 18 section 5: counting note \"覆盖 KNOWN_ATTRS N 个名字\" vs source says 26, computed 27"
+                                              }
+                                          ],
+                                "ok":  false,
+                                "fail_count":  5,
+                                "info_count":  3
+                            },
+                  "keywords":  {
+                                   "kind":  "man-contract-keywords/1",
+                                   "generated_at":  "2026-12-22T13:04:56.2152568+08:00",
+                                   "root":  "C:\\Users\\20823\\Desktop\\Man语言开发",
+                                   "source":  {
+                                                  "file":  "crates/l-frontend/src/token.rs",
+                                                  "keywords":  [
+                                                                   "let",
+                                                                   "mut",
+                                                                   "fn",
+                                                                   "return",
+                                                                   "if",
+                                                                   "else",
+                                                                   "while",
+                                                                   "for",
+                                                                   "in",
+                                                                   "loop",
+                                                                   "break",
+                                                                   "continue",
+                                                                   "struct",
+                                                                   "enum",
+                                                                   "match",
+                                                                   "impl",
+                                                                   "trait",
+                                                                   "use",
+                                                                   "mod",
+                                                                   "const",
+                                                                   "static",
+                                                                   "unsafe",
+                                                                   "extern",
+                                                                   "asm",
+                                                                   "as",
+                                                                   "true",
+                                                                   "false"
+                                                               ],
+                                                  "count":  27,
+                                                  "block_lines":  [
+                                                                      246,
+                                                                      274
+                                                                  ]
+                                              },
+                                   "contract_test":  {
+                                                         "file":  "crates/l-frontend/tests/contract.rs",
+                                                         "expected":  [
+                                                                          "let",
+                                                                          "mut",
+                                                                          "fn",
+                                                                          "return",
+                                                                          "if",
+                                                                          "else",
+                                                                          "while",
+                                                                          "for",
+                                                                          "in",
+                                                                          "loop",
+                                                                          "break",
+                                                                          "continue",
+                                                                          "struct",
+                                                                          "enum",
+                                                                          "match",
+                                                                          "impl",
+                                                                          "trait",
+                                                                          "use",
+                                                                          "mod",
+                                                                          "const",
+                                                                          "static",
+                                                                          "unsafe",
+                                                                          "extern",
+                                                                          "asm",
+                                                                          "as",
+                                                                          "true",
+                                                                          "false"
+                                                                      ],
+                                                         "count":  27,
+                                                         "matches_source":  true
+                                                     },
+                                   "doc":  {
+                                               "file":  "设计文档/18-附录：诊断码、属性、关键字、CLI总表.md",
+                                               "section":  6,
+                                               "kp01_to_27":  [
+                                                                  "let",
+                                                                  "mut",
+                                                                  "fn",
+                                                                  "return",
+                                                                  "if",
+                                                                  "else",
+                                                                  "while",
+                                                                  "for",
+                                                                  "in",
+                                                                  "loop",
+                                                                  "break",
+                                                                  "continue",
+                                                                  "struct",
+                                                                  "enum",
+                                                                  "match",
+                                                                  "impl",
+                                                                  "trait",
+                                                                  "use",
+                                                                  "mod",
+                                                                  "const",
+                                                                  "static",
+                                                                  "unsafe",
+                                                                  "extern",
+                                                                  "asm",
+                                                                  "as",
+                                                                  "true",
+                                                                  "false"
+                                                              ],
+                                               "planned":  [
+                                                               "KP-28=self",
+                                                               "KP-29=Self"
+                                                           ],
+                                               "matches_source_order":  true
+                                           },
+                                   "claims":  [
+                                                  {
+                                                      "id":  "keywords_1_0_count",
+                                                      "what":  "yes 1.0 = **N**",
+                                                      "claimed":  "27",
+                                                      "actual":  "27",
+                                                      "ok":  true
+                                                  },
+                                                  {
+                                                      "id":  "keywords_l9_target",
+                                                      "what":  "L9 target = N",
+                                                      "claimed":  "29",
+                                                      "actual":  "29",
+                                                      "ok":  true
+                                                  },
+                                                  {
+                                                      "id":  "keywords_l9_delta",
+                                                      "what":  "L9 target - 1.0 = 2 (self/Self)",
+                                                      "claimed":  "2",
+                                                      "actual":  "2",
+                                                      "ok":  true
+                                                  },
+                                                  {
+                                                      "id":  "keywords_row_sum",
+                                                      "what":  "sum of five category rows",
+                                                      "claimed":  "27",
+                                                      "actual":  "27",
+                                                      "ok":  true
+                                                  },
+                                                  {
+                                                      "id":  "keywords_category_split",
+                                                      "what":  "per-row KP counts (decl/control/module/safety/ops)",
+                                                      "claimed":  "7+10+4+3+3",
+                                                      "actual":  "7+10+4+3+3",
+                                                      "ok":  true
+                                                  }
+                                              ],
+                                   "drift":  [
+
+                                             ],
+                                   "ok":  true,
+                                   "fail_count":  0,
+                                   "info_count":  0
+                               },
+                  "cli":  {
+                              "kind":  "man-contract-cli/1",
+                              "generated_at":  "2026-12-22T13:04:57.9999461+08:00",
+                              "root":  "C:\\Users\\20823\\Desktop\\Man语言开发",
+                              "lanc":  {
+                                           "path":  "C:\\Users\\20823\\Desktop\\Man语言开发\\target\\debug\\lanc.exe",
+                                           "mtime":  "2026-12-22T12:41:09.8517446+08:00",
+                                           "help_exit":  0,
+                                           "test_help_exit":  0,
+                                           "binary_stale":  false,
+                                           "newest_crate_rs":  "2026-12-22T12:30:11.3031010+08:00"
+                                       },
+                              "source":  {
+                                             "main_rs":  "crates/lanc/src/main.rs",
+                                             "dispatched_subcommands":  [
+                                                                            "audit",
+                                                                            "build",
+                                                                            "dap",
+                                                                            "doc",
+                                                                            "doctor",
+                                                                            "edit",
+                                                                            "env",
+                                                                            "fmt",
+                                                                            "lsp",
+                                                                            "new",
+                                                                            "pkg",
+                                                                            "run",
+                                                                            "target",
+                                                                            "termcheck",
+                                                                            "test"
+                                                                        ],
+                                             "subcommand_help_entries":  [
+                                                                             "audit",
+                                                                             "build",
+                                                                             "dap",
+                                                                             "doc",
+                                                                             "doctor",
+                                                                             "edit",
+                                                                             "env",
+                                                                             "fmt",
+                                                                             "lsp",
+                                                                             "new",
+                                                                             "pkg",
+                                                                             "run",
+                                                                             "target"
+                                                                         ]
+                                         },
+                              "doc":  {
+                                          "file":  "设计文档/18-附录：诊断码、属性、关键字、CLI总表.md",
+                                          "section":  8,
+                                          "commands_8_1":  [
+                                                               "audit",
+                                                               "build",
+                                                               "dap",
+                                                               "doc",
+                                                               "doctor",
+                                                               "edit",
+                                                               "env",
+                                                               "fmt",
+                                                               "lsp",
+                                                               "new",
+                                                               "pkg",
+                                                               "run",
+                                                               "target",
+                                                               "termcheck"
+                                                           ],
+                                          "count_claim":  14,
+                                          "count_list":  [
+                                                             "audit",
+                                                             "build",
+                                                             "dap",
+                                                             "doc",
+                                                             "doctor",
+                                                             "edit",
+                                                             "env",
+                                                             "fmt",
+                                                             "lsp",
+                                                             "new",
+                                                             "pkg",
+                                                             "run",
+                                                             "target",
+                                                             "termcheck"
+                                                         ],
+                                          "long_flags":  [
+                                                             "--at",
+                                                             "--boot-image",
+                                                             "--check",
+                                                             "--debug-info",
+                                                             "--diag-format",
+                                                             "--emit-asm",
+                                                             "--emit-ir",
+                                                             "--emit-mir",
+                                                             "--freestanding",
+                                                             "--help",
+                                                             "--hints",
+                                                             "--hover",
+                                                             "--image-base",
+                                                             "--json",
+                                                             "--kernel-only",
+                                                             "--keys",
+                                                             "--loop-vec-width",
+                                                             "--overflow-checks",
+                                                             "--param-attrs",
+                                                             "--run",
+                                                             "--script",
+                                                             "--target",
+                                                             "--version"
+                                                         ]
+                                      },
+                              "help":  {
+                                           "long_flags_main":  [
+                                                                   "--at",
+                                                                   "--boot-image",
+                                                                   "--check",
+                                                                   "--debug-info",
+                                                                   "--diag-format",
+                                                                   "--emit-asm",
+                                                                   "--emit-ir",
+                                                                   "--emit-mir",
+                                                                   "--exact",
+                                                                   "--fail-fast",
+                                                                   "--file",
+                                                                   "--filter",
+                                                                   "--format",
+                                                                   "--freestanding",
+                                                                   "--help",
+                                                                   "--hints",
+                                                                   "--hover",
+                                                                   "--image-base",
+                                                                   "--jobs",
+                                                                   "--json",
+                                                                   "--kernel-only",
+                                                                   "--keys",
+                                                                   "--list",
+                                                                   "--loop-vec-width",
+                                                                   "--out",
+                                                                   "--overflow-checks",
+                                                                   "--param-attrs",
+                                                                   "--retry",
+                                                                   "--run",
+                                                                   "--script",
+                                                                   "--shuffle",
+                                                                   "--target",
+                                                                   "--timeout",
+                                                                   "--version"
+                                                               ],
+                                           "long_flags_test":  [
+                                                                   "--exact",
+                                                                   "--fail-fast",
+                                                                   "--filter",
+                                                                   "--help",
+                                                                   "--jobs",
+                                                                   "--list",
+                                                                   "--retry",
+                                                                   "--shuffle",
+                                                                   "--timeout"
+                                                               ],
+                                           "long_flags_union":  [
+                                                                    "--at",
+                                                                    "--boot-image",
+                                                                    "--check",
+                                                                    "--debug-info",
+                                                                    "--diag-format",
+                                                                    "--emit-asm",
+                                                                    "--emit-ir",
+                                                                    "--emit-mir",
+                                                                    "--exact",
+                                                                    "--fail-fast",
+                                                                    "--file",
+                                                                    "--filter",
+                                                                    "--format",
+                                                                    "--freestanding",
+                                                                    "--help",
+                                                                    "--hints",
+                                                                    "--hover",
+                                                                    "--image-base",
+                                                                    "--jobs",
+                                                                    "--json",
+                                                                    "--kernel-only",
+                                                                    "--keys",
+                                                                    "--list",
+                                                                    "--loop-vec-width",
+                                                                    "--out",
+                                                                    "--overflow-checks",
+                                                                    "--param-attrs",
+                                                                    "--retry",
+                                                                    "--run",
+                                                                    "--script",
+                                                                    "--shuffle",
+                                                                    "--target",
+                                                                    "--timeout",
+                                                                    "--version"
+                                                                ]
+                                       },
+                              "diff":  {
+                                           "subcommands_missing_in_doc":  [
+                                                                              "test"
+                                                                          ],
+                                           "doc_subcommands_not_shipped":  [
+
+                                                                           ],
+                                           "flags_help_only":  [
+                                                                   "--exact",
+                                                                   "--fail-fast",
+                                                                   "--file",
+                                                                   "--filter",
+                                                                   "--format",
+                                                                   "--jobs",
+                                                                   "--list",
+                                                                   "--out",
+                                                                   "--retry",
+                                                                   "--shuffle",
+                                                                   "--timeout"
+                                                               ],
+                                           "flags_doc_only":  [
+
+                                                              ],
+                                           "subcommand_help_gaps":  [
+                                                                        "termcheck",
+                                                                        "test"
+                                                                    ]
+                                       },
+                              "drift":  [
+                                            {
+                                                "id":  "subcommands_missing_in_doc",
+                                                "severity":  "fail",
+                                                "detail":  "shipped subcommands absent from 18 section 8.1 table: test"
+                                            },
+                                            {
+                                                "id":  "subcommand_count_claim",
+                                                "severity":  "fail",
+                                                "detail":  "18 says \u0027子命令共 14 个\u0027, main.rs dispatches 15: audit, build, dap, doc, doctor, edit, env, fmt, lsp, new, pkg, run, target, termcheck, test"
+                                            },
+                                            {
+                                                "id":  "subcommand_count_list_missing",
+                                                "severity":  "fail",
+                                                "detail":  "18 count sentence omits shipped subcommands: test"
+                                            },
+                                            {
+                                                "id":  "shipped_not_in_help_termcheck",
+                                                "severity":  "warn",
+                                                "detail":  "termcheck is shipped (main.rs) but absent from --help; 18 section 8.1 already marks it \"未写 usage\" -- either add to help or keep documented gap"
+                                            },
+                                            {
+                                                "id":  "flags_missing_in_doc",
+                                                "severity":  "fail",
+                                                "detail":  "long flags in --help but not in 18 section 8: --exact, --fail-fast, --file, --filter, --format, --jobs, --list, --out, --retry, --shuffle, --timeout"
+                                            },
+                                            {
+                                                "id":  "subcommand_help_table_gaps",
+                                                "severity":  "info",
+                                                "detail":  "no cli::subcommand_help entry (may print help elsewhere): termcheck, test"
+                                            }
+                                        ],
+                              "ok":  false,
+                              "fail_count":  4,
+                              "warn_count":  1,
+                              "info_count":  1
+                          }
+              },
+    "drift":  [
+                  {
+                      "area":  "diagnostics",
+                      "id":  "diag_extra_in_doc",
+                      "severity":  "info",
+                      "detail":  "18 mentions 28 code-like tokens not in codes::ALL (prefix artifacts / tool-level / planned; needs triage): E-ABI-, E-ASM-OPERAND-UNSUPPORTED, E-ATTR-, E-CAP-REVOKED, E-CFG-, E-DOCTOR-, E-DOCTOR-DISK, E-DOCTOR-NET, E-DOCTOR-STD, E-DOCTOR-TARGET-PKG, E-FORMAT, E-LINK-, E-MIR-PATH-SENSITIVE, E-MOD-, E-MOVE-, E-NO-ALLOC, E-PKG-, E-PKG-CYCLE, E-PKG-LOCK, E-PKG-MANIFEST, E-PKG-NAME, E-PKG-TOML, E-REPR-UNKNOWN, E-TARGET-, E-UNSAFE-REASON, E-XXX, W-05, W-XXX"
+                  },
+                  {
+                      "area":  "attrs",
+                      "id":  "planned_attr_in_doc_only",
+                      "severity":  "info",
+                      "detail":  "doc-only planned attr (expected, not in KNOWN_ATTRS): no_std"
+                  },
+                  {
+                      "area":  "attrs",
+                      "id":  "unsupported_dead_entries",
+                      "severity":  "info",
+                      "detail":  "UNSUPPORTED_ATTRS entries not in KNOWN_ATTRS (rejected earlier as E-ATTR-UNKNOWN; clarify contract): packed, align"
+                  },
+                  {
+                      "area":  "attrs",
+                      "id":  "special_cased_attr_in_unsupported",
+                      "severity":  "info",
+                      "detail":  "attr \u0027repr\u0027 is in UNSUPPORTED_ATTRS but handled before that check (repr(C)/packed/align); effective-unsupported excludes it"
+                  },
+                  {
+                      "area":  "attrs",
+                      "id":  "test_attr_status_conflict",
+                      "severity":  "fail",
+                      "detail":  "18 section 5 marks #[test] as not-done, but \u0027test\u0027 is in KNOWN_ATTRS, accepted on fns, and used by \u0027lanc test\u0027 (crates/lanc/src/test_runner.rs:86); status text is stale"
+                  },
+                  {
+                      "area":  "attrs",
+                      "id":  "attr_table_total_rows",
+                      "severity":  "fail",
+                      "detail":  "count claim in 18 section 5: heading \"属性总表索引（N 条）\" vs AT rows says 31, computed 30"
+                  },
+                  {
+                      "area":  "attrs",
+                      "id":  "attr_registered_count",
+                      "severity":  "fail",
+                      "detail":  "count claim in 18 section 5: heading \"已登记 N 项\" vs KNOWN_ATTRS count (definition ambiguous; Lead to confirm) says 26, computed 27"
+                  },
+                  {
+                      "area":  "attrs",
+                      "id":  "known_attrs_claim",
+                      "severity":  "fail",
+                      "detail":  "count claim in 18 section 5: hard-rule sentence \"KNOWN_ATTRS **N** 项\" vs source says 25, computed 27"
+                  },
+                  {
+                      "area":  "attrs",
+                      "id":  "known_attrs_coverage_claim",
+                      "severity":  "fail",
+                      "detail":  "count claim in 18 section 5: counting note \"覆盖 KNOWN_ATTRS N 个名字\" vs source says 26, computed 27"
+                  },
+                  {
+                      "area":  "cli",
+                      "id":  "subcommands_missing_in_doc",
+                      "severity":  "fail",
+                      "detail":  "shipped subcommands absent from 18 section 8.1 table: test"
+                  },
+                  {
+                      "area":  "cli",
+                      "id":  "subcommand_count_claim",
+                      "severity":  "fail",
+                      "detail":  "18 says \u0027子命令共 14 个\u0027, main.rs dispatches 15: audit, build, dap, doc, doctor, edit, env, fmt, lsp, new, pkg, run, target, termcheck, test"
+                  },
+                  {
+                      "area":  "cli",
+                      "id":  "subcommand_count_list_missing",
+                      "severity":  "fail",
+                      "detail":  "18 count sentence omits shipped subcommands: test"
+                  },
+                  {
+                      "area":  "cli",
+                      "id":  "shipped_not_in_help_termcheck",
+                      "severity":  "warn",
+                      "detail":  "termcheck is shipped (main.rs) but absent from --help; 18 section 8.1 already marks it \"未写 usage\" -- either add to help or keep documented gap"
+                  },
+                  {
+                      "area":  "cli",
+                      "id":  "flags_missing_in_doc",
+                      "severity":  "fail",
+                      "detail":  "long flags in --help but not in 18 section 8: --exact, --fail-fast, --file, --filter, --format, --jobs, --list, --out, --retry, --shuffle, --timeout"
+                  },
+                  {
+                      "area":  "cli",
+                      "id":  "subcommand_help_table_gaps",
+                      "severity":  "info",
+                      "detail":  "no cli::subcommand_help entry (may print help elsewhere): termcheck, test"
+                  }
+              ],
+    "summary":  {
+                    "fail":  9,
+                    "warn":  1,
+                    "info":  5,
+                    "ok":  false
+                }
+}
