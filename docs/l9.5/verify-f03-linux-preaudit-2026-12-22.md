@@ -41,6 +41,10 @@
 
 - `a7ae78bf` release `51049235290`（success，12:02:16Z）已再次更新 dev-latest：Linux `596f18d0…`/`16d0475a…`/`80432b9d…`、Windows full `c16bbe2a…`、Inno `14a0f63f…`、portable 仍旧 `baee3aba…`、`SHA256SUMS` `77636b27…`、`SHA256SUMS-linux` `3f2891af…`、无 provenance；20:14:48Z dev-latest 又在变动（assets=5；release `51053611357`@`35f94e98` in_progress、`51054349749`@`7f994150` pending）。→ **本文件预审的 `8a7c77e5` 快照已过时**（仅 pre-audit 历史）；**候选 C 须 >`a7ae78bf` 且含 `f32dc2ca`（IR-19）**；候选 C 未冻结；**按 Lead 不重下资产**；最终一致集确定后**重新预审**；**F-05/CI 挂 portable+provenance=头号卡点**；**F-01 保持 OPEN**；**F-04 待**。
 
+## 3.2 20:2x 本地 Windows 候选集污染（与 Linux 预审无关；但影响本地 pre-audit）
+
+- `dist/out`/`Man大文件 dist-out` 20:17–20:19 被 F-02 Inno smoke 夹具替换（0.1.0/0.1.1 2.01MB；真候选 Inno 85.56MB 缺失；SHA256SUMS 旧）→ **本地 F-03 pre-audit 失效**；readiness p11/p12 **REL-02/GL10-S4 DEFECT**（非误报）；`dist/stage` 已恢复（448/0；Strict OK）；详见 `verify-f03-local-preaudit-contamination-2026-12-22.md`、P5 §12、事实索引 §5.10。本文件 Linux 预审（8a7c77e5）仅 pre-audit 历史，不因此改变；候选 C/IR-19 不变；F-01 保持 OPEN；**independent task-18：IR-20 本地 pre-audit 标废；IR-05/IR-15 = FIXED_AWAITING_REVIEW**（接受 API/notice/skip/源码审计；artifact 401 限制；仍非关闭；GAP-25 不整体关闭）。**20:46 恢复**：修复 AI 从 stage 重建真 Inno（85.56MB/`788f5538…` 同 hash）、清夹具、SHA256SUMS 20:46:16 重算；本线 Strict/provenance/stage 复审 **OK**；readiness p13/p14 **EVIDENCE 1/PARTIAL 21/DEFECT 2**（GL11D-06/REL-06）；本地 pre-audit 恢复但**仅 pre-audit**；F-01 仍 OPEN；事件/IR-20 记录保留（见污染 MD §5）。
+
 ## 4. 边界
 
 - 本次仅**只读预审** Lead 下载快照；未下载云镜像/Windows ISO；未跑 cargo/构建/安装器/clean VM；未改 CI/核心/dist；未改 Lead 下载目录（仅硬链接到独立预审目录）；未写通过；VM≠真机；WSL 非 clean OS；F-01 保持 FIXED_AWAITING_REVIEW/OPEN；F-03 未全关；F-04 待；候选 C 未冻结；IR 结论归 independent/Lead。

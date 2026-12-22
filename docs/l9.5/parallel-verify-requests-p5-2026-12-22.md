@@ -95,6 +95,22 @@
 - **候选/资产（IR-19/D107；不重下）**：候选 C 须 >`a7ae78bf` 含 `f32dc2ca`，**未冻结**；`8a7c77e5` 预审快照过时；dev-latest：`a7ae78bf` release 后更新（20:06：Linux `596f18d0…`/`16d0475a…`/`80432b9d…`、full `c16bbe2a…`、Inno `14a0f63f…`、portable 旧 `baee3aba…`、无 provenance），**20:14:48Z 在变动**（assets=5；release `51053611357`@`35f94e98` in_progress、`51054349749`@`7f994150` pending）→ **仍非一致集**；**F-05/CI 挂 portable+provenance 一致重发=头号卡点（主线/Lead）**；**F-01 保持 FIXED_AWAITING_REVIEW/OPEN**；**F-04 待一致集**。
 - **其他参考**：`35f94e98` F-03 Linux 预审/install.sh 修复+WSL 实装；`7f994150` F-02 Linux install.sh 升级事务化；independent task-17 完成（IR-13/14/17 关闭；IR-18/19 OPEN；19 发现）；readiness p11；**未改 CI/核心**；无 cloud image/Windows ISO 下载；WSL Rust 暂不重装。
 
+## 12. 20:2x 更新（重要）：本地 `dist/out` 被 F-02 Inno smoke 夹具污染 → 本地 F-03 pre-audit 失效（REL-02/GL10-S4 DEFECT）；stage 已恢复 Strict OK
+
+- **发现（只读；`verify-f03-local-preaudit-contamination-2026-12-22.md`）**：`dist/out`（及 `Man大文件\构建产物\...\dist-out` 副本）20:17–20:19 被 **F-02 Inno smoke 夹具**替换：`ManLang-Setup-0.1.0-x64.exe` 2.01MB（2,104,308B）、`ManLang-Setup-0.1.1-x64.exe` 2.01MB（2,104,309B）；**真候选 Inno（85.56MB，`788f5538…`，19:32:34）已不在本地**（全盘未找到 >50MB 备份）；`SHA256SUMS` 仍旧（19:32:37，列旧真 Inno hash）→ 汇总不一致；full/portable 仍一致（commit 0c7224aa）。
+- **readiness p11（20:17–20:18 采样）**：**EVIDENCE_PRESENT 1 / PARTIAL 19 / MISSING 2 / ENV_BLOCKED 4 / BLOCKED 1 / DEFECT 4**（DEFECT=GL10-S4、GL11D-06、REL-02、REL-06）；REL-02/GL10-S4 DEFECT 系此污染所致（非误报；p10 20:15 采样时仍 PARTIAL 21/DEFECT 2）；p11 保留为污染事件证据；修复后需重跑 Strict/provenance/stage 复审与 readiness。
+- **`dist/stage` 已恢复（修复 AI 475 `81cdbc9a`）**：449 文件（448 清单+manifest）、commit=`0c7224aa`、files=448；本线 `-PackageDir dist\stage -ExpectCommit 0c7224aa -Strict` → **exit 0/OK**（`verify-f03-stage-recheck-2026-12-22.json`）。
+- **根因/建议（交 Lead/修复 AI；本线不改 dist）**：旧 `inno-upgrade-smoke.ps1` 移动真实 stage/夹具写入真实 dist/out；修复 AI 475 已改 TEMP 布局并修 stage；但 **真候选 Inno 未恢复、夹具仍在 dist/out**。建议：从已恢复 stage 重建 Inno（build-inno；核对 85.56MB/`788f5538…` 或重记 hash/SHA256SUMS 并重跑 Strict/provenance/安装 smoke）；清理夹具/副本；smoke 加"不写真实 dist/out"守卫；恢复后本线复审。
+- **状态不变**：候选 C 须 >`a7ae78bf` 含 `f32dc2ca`（IR-19；未冻结）；8a7c77e5 预审快照过时（pre-audit only）；dev-latest 仍非一致集（20:14Z 在变动；不重下）；F-05/CI 挂 portable+provenance=头号卡点；**F-01 保持 FIXED_AWAITING_REVIEW/OPEN**（本地 pre-audit 当前失效，恢复前不得作关闭依据）；F-03 未全关；F-04 待；**IR-05/IR-15 = independent task-18 `FIXED_AWAITING_REVIEW`**（接受 API/notice/skip/源码审计；artifact 401 限制）；**IR-20 本地 pre-audit 标废**；**GAP-25 不整体关闭**；blocking 第 3 绿 run `51055034344`（404c0fe9）已全绿（主线 `34ce4f98`）；B4-R8 M-01 证据刷新 `9f5383d7`（当前树 34ce4f98）。
+
+## 13. 20:46–20:50 恢复：修复 AI 重建真 Inno（85.56MB/`788f5538…` 同 hash）+ 清夹具 + 本线复审 OK；p13/p14
+
+- **恢复（20:46）**：真 Inno 从 stage 重建 → `ManLang-Setup-0.1.0-x64.exe` 85.56MB/`788f5538…`（**与污染前同 hash → 可复现**；20:46:12）；夹具 0.1.1 清除；`SHA256SUMS` 20:46:16 重算（Inno `788f5538…`、portable `a377b477…`、full `c0c73c49…`）；`Man大文件 dist-out` 副本同步恢复。
+- **本线复审（20:50）**：`-ArtifactsDir dist\out -ExpectCommit 0c7224aa -Strict` → **exit 0/OK（findings 0）**；provenance → **exit 0（assets=4、sums_ok=True、unlisted=0）**；stage 复审 OK；full/portable hash 未变。→ **本地 F-03 候选 Windows 集（pre-audit）恢复并复审 OK**。
+- **readiness p13（20:49）/p14**：**EVIDENCE_PRESENT 1 / PARTIAL 21 / MISSING 2 / ENV_BLOCKED 4 / BLOCKED 1 / DEFECT 2**（DEFECT=GL11D-06、REL-06；REL-02=PARTIAL、GL10-S4=PARTIAL）——污染已消；p11/p12 保留为事件证据（污染事件）；**事件记录保留**（IR-20 本地 pre-audit 曾标废）。
+- **状态不变**：本地集仍 **pre-audit only**（D107）；候选 C 须 >a7ae78bf 含 f32dc2ca+404c0fe9/34ce4f98（IR-19；未冻结）；8a7c77e5 预审快照过时；dev-latest 仍非一致集（20:14Z 在变动；不重下）；F-05/CI 挂 portable+provenance=头号卡点；**F-01 保持 FIXED_AWAITING_REVIEW/OPEN**（恢复前不得作关闭依据，恢复后仍需 F-03 余项+independent+F-04+IR-20）；F-03 未全关；F-04 待；**IR-05/IR-15 = independent task-18 FIXED_AWAITING_REVIEW**；**GAP-25 不整体关闭**；blocking 第 3 绿 `51055034344`（404c0fe9）已全绿（主线 `34ce4f98`）；B4-R8 M-01 证据刷新 `9f5383d7`；smoke 不写真实 dist/out 守卫待修复 AI 确认（475 已改 TEMP 布局）。
+- **未做**：安装器/Inno 复跑（修复 AI 证据）；F-04 clean VM；候选 C 重预审；日志归档（401/403）；不改 CI/核心/dist；不写通过。
+
 ## 4. 未完成 / 停点 / 边界
 
 - **未完成**：本地 WSL（未装）；本地 glibc VM/Fedora（镜像未下载）；Windows 本地 VM（ISO/许可）；Linux full 完整日志/skip 审计（无 gh/token，WSL 未就绪）；F-03 重建后 clean VM/升级/回滚/离线；F-04 回填；F-05 release.yml 挂接；F-02 余项；独立评审结论（不归本线）。

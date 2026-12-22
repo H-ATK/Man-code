@@ -1,0 +1,98 @@
+{
+    "schema":  "man-release-provenance/v1",
+    "product":  "man-lang",
+    "generated_at":  "2026-12-22T12:50:11Z",
+    "tool":  "dist/provenance.ps1",
+    "kind":  "rolling-dev-latest-candidate",
+    "is_release":  false,
+    "is_signed":  false,
+    "note":  "Provenance is NOT a signature and NOT a release. 1.0 is unsigned (D48); Gate-L not passed; no released version.",
+    "commit":  {
+                   "full":  "0c7224aa",
+                   "short":  "0c7224aa",
+                   "source":  "arg/git HEAD"
+               },
+    "ci":  {
+               "run_id":  "",
+               "run_url":  "",
+               "ref":  "",
+               "workflow":  "",
+               "server":  "",
+               "repository":  ""
+           },
+    "llvm":  {
+                 "version":  "",
+                 "note":  "no manifest.json in artifacts dir; LLVM version unknown here"
+             },
+    "artifacts_dir":  "dist\\out",
+    "assets":  [
+                   {
+                       "name":  "man-lang-0.1.0-x86_64-pc-windows-msvc-full.zip",
+                       "bytes":  149973531,
+                       "sha256":  "c0c73c49129894c225fc592dc63d1d88ddc80f1878dd9c1ab800558c865d3dd9"
+                   },
+                   {
+                       "name":  "man-lang-0.1.0-x86_64-pc-windows-msvc-portable.zip",
+                       "bytes":  1772132,
+                       "sha256":  "a377b477907b078e8239757593471b9f9ae03733749a3116e79ba9d547dc89b1"
+                   },
+                   {
+                       "name":  "ManLang-Setup-0.1.0-x64.exe",
+                       "bytes":  89712234,
+                       "sha256":  "788f55381eedf986ad25ac29197f3b4fa64a2446958b6fd004f2f790b031c835"
+                   },
+                   {
+                       "name":  "SHA256SUMS",
+                       "bytes":  327,
+                       "sha256":  "765300ea73f68ad90db9ffc443577d330cb6d9c29cf6322fa9d6bf29488cb0a0"
+                   }
+               ],
+    "sha256sums":  [
+                       {
+                           "file":  "SHA256SUMS",
+                           "sha256":  "765300ea73f68ad90db9ffc443577d330cb6d9c29cf6322fa9d6bf29488cb0a0",
+                           "bytes":  327,
+                           "entries":  [
+                                           {
+                                               "name":  "ManLang-Setup-0.1.0-x64.exe",
+                                               "expected_sha256":  "788f55381eedf986ad25ac29197f3b4fa64a2446958b6fd004f2f790b031c835",
+                                               "actual_sha256":  "788f55381eedf986ad25ac29197f3b4fa64a2446958b6fd004f2f790b031c835",
+                                               "present":  true,
+                                               "match":  true
+                                           },
+                                           {
+                                               "name":  "man-lang-0.1.0-x86_64-pc-windows-msvc-portable.zip",
+                                               "expected_sha256":  "a377b477907b078e8239757593471b9f9ae03733749a3116e79ba9d547dc89b1",
+                                               "actual_sha256":  "a377b477907b078e8239757593471b9f9ae03733749a3116e79ba9d547dc89b1",
+                                               "present":  true,
+                                               "match":  true
+                                           },
+                                           {
+                                               "name":  "man-lang-0.1.0-x86_64-pc-windows-msvc-full.zip",
+                                               "expected_sha256":  "c0c73c49129894c225fc592dc63d1d88ddc80f1878dd9c1ab800558c865d3dd9",
+                                               "actual_sha256":  "c0c73c49129894c225fc592dc63d1d88ddc80f1878dd9c1ab800558c865d3dd9",
+                                               "present":  true,
+                                               "match":  true
+                                           }
+                                       ],
+                           "mismatches":  [
+
+                                          ],
+                           "missing":  [
+
+                                       ],
+                           "ok":  true
+                       }
+                   ],
+    "sums_ok":  true,
+    "unlisted_in_sums":  [
+
+                         ],
+    "audit":  null,
+    "manifest":  null,
+    "limits":  [
+                   "local self-consistency only; does not prove build-from-commit (needs CI run id + logs/attestation)",
+                   "not a signature (D48); not a release; no claim of 1.0 completion",
+                   "candidate assets must still be rebuilt on the candidate commit (F-03) and audited (F-06) before clean-VM evidence"
+               ]
+}
