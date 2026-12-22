@@ -29,6 +29,14 @@
 - **修复 AI 已暂停（用户 22:5x）**：需要修时由 **Lead 派只修子智能体**（`repair`）；只修不推新特性；**候选 C=`b1d569b8` 固定，任何修复不得静默改 C；post-C 修复是否进候选由 Lead 决定 C+1**。当前无待修代码缺陷：F-05 完成；F-02 余项（rpm 本地/断电/磁盘/离线/clean VM）由 verify/F-04 验证；F-03/F-04 缺陷出现时 Lead 派 repair 并留证（验证线不改 dist/代码/CI）。
 - **不改**：CI/核心/dist/资产；不提前关闭 IR-06/F-01/F-03/F-04；不宣告 Gate-L/1.0/发布；P0 不 waiver。
 
+## 🌙 23:38 更新：repair 完成/push；post-C release 在跑；C+1 明早
+
+- **repair task-20 完成并 push**：`95052050`（fix：仅 dist/linux 10 文件 +1437/−24；tar 根 `sbom.spdx.json`；deb/rpm `/usr/lib/man-lang/sbom.spdx.json`+`/usr/share/man-lang/sbom.spdx.json`；SPDX-2.3/LicenseRef-MITNC-1.0/NO CLAUDE；`audit-packages.py`；fail-closed；TEMP/WSL：sbom-smoke 26 PASS、install smoke 37/14/50、新 tar/deb audit 0、旧 C 归档仅 SBOM 缺失、篡改/旧 MIT 拒绝）+ `47ae162e`（docs/证据/C+1 请求）；**C/归档/B5/CI/核心未动**；**C+1 可挑选已实测**（`95052050^` 的 dist=C 的 dist；apply 后 TREE_EQUAL；纯 C+1=C+cherry-pick）；**不要 push 纯 C+1 到 main**（建议分支+workflow_dispatch）。
+- **post-C release**：push 触发 `release 51097922868`（head `47ae162e`=post-C/B5-R4+repair 481，**不是纯 C+1**；另有 5c7dcd92 release in_progress）；仅作 481 真实构建实验/不得记入 C/C+1；C 归档 `candidate-C-b1d569b8` 不变；dev-latest 会移动。
+- **C+1 待明早**：`b1d569b8` + cherry-pick `95052050` + `47ae162e` + manifest/EV/counts 对齐；不含 B5-R1–R4；C+1 counts 实测、manifest.commit=C+1；C+1 release/9 项一致集/审计/归档；independent task-21 后；C 仍 F-04 载体/归档。
+- **F-01/F-03/IR-22 保持 OPEN**；F-04 OPEN（clean VM hello/rpm payload 环境项；Windows ISO 约 250MB/4.9GB 慢；管理员/UAC 搁置）；EV-MANIFEST 不覆盖/OPEN；H3 missing；IR-06/IR-04/IR-12/16；F-02 余项；P0 不 waiver；不宣告 Gate-L/1.0/发布。
+- HEAD `1f834417`；lock 空；B5-R5 待起；ISO 约 250MB；管理员项留明早。
+
 ## 🌙 23:37 更新：repair 481 + verify 提交完成；C+1 待明早
 
 - **repair 481 已提交/push**：`95052050`（fix dist/linux：Linux tar/deb/rpm SBOM/LICENSE 一致性）+ `47ae162e`（docs/证据/C+1 重建与复审请求）；C 不动；可 cherry-pick；lock 已释放。
