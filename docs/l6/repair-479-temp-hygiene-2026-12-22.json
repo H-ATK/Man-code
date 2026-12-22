@@ -1,0 +1,26 @@
+{
+    "tool":  "scripts/temp-hygiene.ps1",
+    "generated_at":  "2026-12-22T13:29:15Z",
+    "temp_dir":  "C:\\Users\\20823\\AppData\\Local\\Temp",
+    "min_age_hours":  0.5,
+    "dirs_only":  true,
+    "include_logs":  false,
+    "what_if":  false,
+    "guard_processes":  [
+
+                        ],
+    "guard_refused":  false,
+    "scanned":  69957,
+    "matched":  10,
+    "targets":  0,
+    "deleted":  0,
+    "skipped":  0,
+    "freed_bytes":  0,
+    "deleted_top":  [
+
+                    ],
+    "skipped_list":  [
+
+                     ],
+    "remaining_matching":  10
+}

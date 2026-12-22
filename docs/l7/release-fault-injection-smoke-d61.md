@@ -67,6 +67,19 @@
 - **恢复**：`icacls <prefix> /remove:d <user>` → 备份 `files\*` + manifest 复制回 → 9.9.8、hash problems=[]、无 B 残留；补 PATH；`-Uninstall` → exit 0、**仅剩用户文件**、PATH 恢复。
 - 结论：只读/权限 **fail-closed**；自动回滚在目标仍不可写时**必然失败** → 保留备份、修权限后手工恢复可行；备份在 `%TEMP%`（若该处也受限则不可用，未测）。**磁盘真满未实测**；硬杀（477：无自动回滚+手工恢复）；断电/时间点矩阵未做。
 
+## 3f. 追加（第 479 轮）：硬杀时间点矩阵（5 采样状态 + 恢复指引）
+
+- 夹具 A(7 文件)/B(8 文件，含 200MB `blob.bin`)；每 offset 新 prefix：装 A → 写用户文件 → 启 `-Force` 升级 B → 到点 `Stop-Process -Force` → 记录。
+- 结果（实测）：
+  - **700ms / 1300ms**（启动/preflight）：A 完好（9.9.8、README/lanc=A、A-only 在、用户文件在、无备份、PATH 含 prefix\bin）→ 尚未触碰旧安装。
+  - **2300ms**：备份完成、**旧卸载进行中**（PATH 条目已移除、文件/manifest 未删）→ A 文件完好、用户文件在、**PATH=`C:\Existing`（bin 条目缺失）**、备份 1 个。
+  - **2600ms**：备份完成、卸载前 → A 完好 + 备份 1 个 + PATH 含 bin。
+  - **5000ms**：升级已完成（killed=False）→ B 完整（9.9.9、README/lanc=B、A-only 无、B-only+blob 在、用户文件在、备份 0、PATH 含 bin）。
+  - （复制中期半装：见 §3d 的 477 探针。）
+- 共同点：**用户文件始终保留**；成功时备份自动清；硬杀**无自动回滚**（catch/EXIT trap 不执行）；需时备份保留（`%TEMP%\man-upgrade-backup-*`）可手工恢复。
+- **恢复指引**：① 有备份 → 修权限/空间后把 `files\*`+manifest 复制回、补 PATH（旧 manifest `path_entries`）、删 manifest 外额外文件、保留用户文件，再 `-Uninstall`；② 旧安装完好无备份 → 直接重跑升级；③ 2300ms 窗口（A 完好、PATH 缺 bin、备份在）→ 补回 PATH 即可、备份可删；④ 已完成 → 无需恢复。
+- 边界：时序随负载波动（采样非精确相位）；**断电/磁盘真满未测**；rpm/离线/clean VM/arm64 未做。
+
 ## 4. 验证（2026-12-22 本机；`powershell` 5.1）
 
 | 运行 | 结果 |
