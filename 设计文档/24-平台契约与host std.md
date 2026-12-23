@@ -601,5 +601,5 @@ cargo test -p lanc --test checks -- no_alloc            # #[no_alloc] 调用图
 ### 5.8 D103：全部设计清单项纳入 1.0（2026-12-22 用户决定）
 
 - D102 的 7 类排除项（宏/L10、GPU/NPU/加速器、原生游戏/W2、P5/W3、完整 U5、GAP-26、原后-BOMB 长尾/非产品线）**全部纳入 1.0**；无排除项；1.0 完整交付 = Gate-L + 全部设计清单项；主线先、其他后；D72 阶段不变；BOMB-01 既有清单不变。
-- 硬平台/硬件边界保留：8/16 位、Xtensa/XT/AT、macOS host/target、Windows 内核驱动/反作弊、WebView/Electron、C++ ABI/动态加载；通用宏/L10 纳入 1.0 但作为 L10 层、不塞入语言核心。
+- 硬平台/硬件边界保留：8/16 位、XT/AT、macOS host/target（**Xtensa 由 D109 改为 Tier 3 规划，不改变当前 Tier/未实现前不宣称支持**）、Windows 内核驱动/反作弊、WebView/Electron、C++ ABI/动态加载；通用宏/L10 纳入 1.0 但作为 L10 层、不塞入语言核心。
 - C ABI/WASM/RZ/VM 不变；详见 19 §4.26。

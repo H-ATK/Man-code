@@ -1,0 +1,36 @@
+# F-04 带限制关闭记录（用户 2026-12-23 签核；Lead 记录；independent 最终复核待）
+
+> **用户 2026-12-23 16:1x：“全按建议来” → 同意 F-04 按“带限制关闭”落库；F-03 保持 OPEN。** 本记录**不写 F-04“全过/全关”**；它是**带限制关闭**：已做证据列明、未做/ENV_BLOCKED/限制逐项列明；外部门/最终复核由 independent 完成。**Gate-L NOT PASSED；1.0 未完成；无发布；C+2 冻结 E2 非 release-ready；P0 不 waiver；L2。**
+
+## 1. 关闭口径（用户签核）
+
+F-04 clean 环境/安装/升级回滚验证，按以下限制关闭：
+1. **物理/真机、物理 air-gap**：ENV_BLOCKED；未做（无硬件/环境），不宣称；
+2. **arm64 clean VM**：未做（GHA arm test 仅有，非 clean VM）；不宣称；
+3. **Inno 内部**：未直接读（black-box 安装/卸载/安装树证据）；限制保留；
+4. **硬断电/磁盘满**：F-02 余项未做；不宣称；
+5. **clean Win11 同一 VM、无 checkpoint**：非全新重装；限制；
+6. **RHEL/Rocky 9 不支持**：glibc 2.34 真实不兼容（lanc 需 GLIBC_2.39；bundled LLVM/libstdc++ 需 2.38/2.36）；**RHEL/Rocky 10+（glibc 2.39+）支持**（Rocky 10.3 33/0/1 PASS）；用户已接受并文档化（D108/D109）；
+7. **C 历史无 SBOM** 保留（不回填）；Inno 内部未读、审计 self-consistency 限制保留；**F-01 已 closed（元数据）**。
+
+## 2. 已做证据（支撑带限制关闭）
+
+- **C+2 clean Win11 正式**（`docs/l9.5/f04-windows-clean-vm-c2-2026-12-23.md`；raw `f04-win-c2test.log`）：full/Inno `--version`=E2+LLVM 23.1.7、doctor 0/0、`lanc build hello` exit0 + hello 运行 exit0、Inno 安装/卸载 exit0 零残留、离线；portable 无 LLVM 预期限制。
+- **C+2 Windows 持久重启/真实包升级回滚**（`f04-windows-clean-vm-c2-persist-upgrade-2026-12-23.md`）：重启后仍 E2/doctor 0/0/build hello、卸载零残留；fix-482（E）↔C+2（E2）A→B→A commit E→E2→E、doctor 0/0、build/hello、外部数据保留、零残留（同版本 0.1.0；版本号升级/回滚由 F-02 fixtures 覆盖）。
+- **C+2 clean Linux VM**（verify `24cfcc93`；`verify-f04-candidate-c2-clean-vm-2026-12-23.*`）：**59 PASS/0 FAIL/2 NOTE**（Ubuntu 24.04.5、C+2 E2、离线；tar/deb、C+1→C+2→回滚 C+1、SBOM 两路径、零残留；run1 48/11 为脚本 bug 如实留证；rpm 由 WSL/Rocky 覆盖；hello TCG NOTE）。
+- **Fedora 43 clean VM（C 资产）**：28/0（原生 rpm/tar；C 无 SBOM 限制）；RHEL/Rocky：**Rocky 10.3 33/0/1 PASS（RHEL 10 等效）**；Rocky 9.9 不支持（真实 glibc 边界；`c67acac3`）。
+- **C+2 审计/P8**：release `51250121568` success；9 项归档；Strict/audit-packages 0；WSL rpm 23 PASS；clean-SDK inventory `-RequireAll28` PASS；repair smoke C+2 full+Inno 56/0；clean Win11 复核；P8 `dcc6f47f`（IR-26/27/25 closed）；verify `33c65cbb`（EV p14；readiness c2 4/21/1/4/1/0）；E2 CI `51249876607` success；C+2 release/9 项/归档 `candidate-c2-be292d70`。
+- **C 历史证据**：C clean Linux VM 41P/12F（0 产品缺陷，env/tool）；C 无 SBOM；C+1 缺陷候选（uuid.lib）；均保留为缺陷/历史证据。
+
+## 3. 仍 OPEN（不随 F-04 关闭）
+
+- **F-03 保持 OPEN**：待 F-02 余项（断电/磁盘满/clean Windows/arm64/Inno 完整等）、H3-overnight（IR-24）、29 FI（0/29）、P0（IR-01/02/03）、IR-22 限制/F-06、independent/Lead 签核；不写“F-03 全关”。
+- **F-02 余项**：硬断电/磁盘满/arm64/Inno 完整等；RHEL/Rocky 9 边界已文档化。
+- **H3-overnight**：IR-24；今晚 22:00 C+2 worktree 8h（D109）。
+- **29 FI**：0/29；verify 出执行计划/跑可执行项；物理/不可执行项逐项交用户签，不默认 waiver。
+- **P0/GAP-25/GL-11/1.0 其余线**；**Gate-L NOT PASSED；1.0 未完成；无发布**。
+
+## 4. 限制/不宣称
+
+- 不写 F-04 全过/全关；不写 clean arm VM/物理/Secure Boot 实机/硬断电/磁盘满/Inno 内部通过；不写“所有 Linux/Windows/硬件通过”；RHEL 9 明确不支持；C+2 非 release-ready、未发布、未签名（is_signed=false）。
+- **待 independent 最终复核**：本记录 + 上述证据 + D108/D109；independent 出 F-04/F-03 关闭意见（F-04 带限制关闭；F-03 仍 OPEN）；不代签、不宣告 Gate-L/1.0/发布；P0 不 waiver；L2。

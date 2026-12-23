@@ -76,6 +76,14 @@
 - **verify 恢复**：Fedora/Rocky clean VM（F-04/F-02）+ C+1 clean VM/离线/回滚；IR-25 文档笔误更正；C+1/E 不移动；只 add 自己范围。
 - **主线 B5-R23+ 恢复**（B5-R22 `cb484e32` 测试 1769；B5 不入 C+1）；**Gate-L NOT PASSED；1.0 未完成；无发布；P0 不 waiver；L2**。
 
+## ▶️ 2026-12-23 16:15 用户“全按建议来”：D109 落定；工程恢复；F-04 带限制关闭；H3 今晚 22:00；Xtensa Tier 3
+
+- **用户批准全部建议（D109，19 §4.32）**：①**Xtensa 纳入规划 Tier 3/厂商工具链，先 spike；语言零改动；不入 Gate-L/1.0 must；ESP32/S3 先、S2/ESP8266 另列；XT/AT/8/16 硬边界**（spike plan：`docs/l9.5/xtensa-tier3-spike-plan-2026-12-23.md`）；②嵌入式先便宜 32 位（M0+/M3/M4/M7/M33 + RV32/RV64；参考板 1–2 块 Cortex-M0+/M3/M4 + ESP32-C3/C6）；③Pure 安全双档（Secure=TPM2.0+Secure Boot+IOMMU+度量；Basic 明示降级）；④审计本地优先/无云默认/哈希链/TPM 锚定/可选企业远程 WORM；⑤严格兼容隔离默认（W0/W1/VM/WASM/第三方 guest 不进 TCB）；⑥红队/独立评审+漏洞响应，认证后置；⑦**F-04 带限制关闭落库、F-03 保持 OPEN**；⑧恢复优先级=主线 B5-R25–R40+P0/GAP-25/GL-11、H3 8h overnight 今晚 22:00（C+2 worktree 后台）、29 FI 计划/可执行项、F-02；⑨独立生态开放 C ABI/SDK/.manpkg/文档/registry（不依赖服务器/Web/云）。
+- **F-04 关闭记录**：`docs/l9.5/f04-closure-with-limitations-2026-12-23.md`（用户签核；限物理/arm64/Inno 内部/硬断电/同 VM 无快照/RHEL 9 不支持；**不写全过**；待 independent 最终复核）；F-03 OPEN；C+2 冻结 E2 非 release-ready。
+- **Pure 22**：`Pure系统开发/设计文档/22-安全架构、威胁模型与可追踪审计.md` v0.1；D109 已定 OQ-SEC 01–07，08–10 开放；未实现、不新增 Gate、不夸大绝对安全。
+- **恢复/并发**：**pause lifted 16:15**；verify 恢复（29 FI 计划/可执行项、F-02 余项、F-04 证据、C+2 审查）；independent 恢复（F-04/F-03 最终关闭意见 + IR-29/D16/IR-28/IR-22/F-02/H3/29FI/P0）；**主线 B5-R25+ 需主线会话恢复**（Lead 无法启动主线 AI；HANDOFF/AGENTS 已解除暂停）；H3 由 Lead 后台 job 22:00 起（非 Windows 定时任务；若会话/主机重启需重排）；29 FI 物理/不可执行逐项交用户签，不默认 waiver；P0 不 waiver。
+- **状态**：C+2 冻结 E2；F-01 closed；F-04 带限制关闭待 independent；F-03/F-02/H3/29 FI/P0 OPEN；Gate-L NOT PASSED；1.0 未完成；无发布；L2；服务器线路已删（D108）；聚焦嵌入式+独立生态。
+
 ## 🎯 2026-12-23 16:00 战略决策 D108：服务器线路删除；聚焦嵌入式 + 独立生态；Pure 安全/可追踪为硬 NFR
 
 - **用户决定**：**服务器线路直接从设计文档删除，只保留需要用到的**；聚焦**嵌入式 + 独立生态**；**嵌入式仍不支持 8/16**（32 位 MCU 越来越便宜；新功能在 32/64；8/16 淡出）；32/64 为主。**工程仍暂停**（14:05 用户指示，除本次设计/范围文档）——未启动 H3/29 FI/F-04 关闭等。

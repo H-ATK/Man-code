@@ -22,7 +22,7 @@ Man 通过**能力门控的设备驱动 + 用户态加速运行时 + C ABI/FFI**
 ### 1.2 非目标（硬边界）
 
 - 不做语言级 `npu`/`tensor`/`model` 关键字、张量语法、AI 专用类型、隐式算子/隐式分配；不改词法/文法/核心语义/ABI。
-- 不把 NPU/GPU 驱动或运行时放进内核 TCB/语言核心；不做 Windows 内核反作弊/内核驱动；不做 8/16 位、Xtensa/XT/AT、macOS host/target 的 NPU 承诺（D103 硬边界保留）。
+- 不把 NPU/GPU 驱动或运行时放进内核 TCB/语言核心；不做 Windows 内核反作弊/内核驱动；不做 8/16 位、XT/AT、macOS host/target 的 NPU 承诺（D103 硬边界保留）；**Xtensa 属 D109 Tier 3 嵌入式规划，NPU 不因此承诺**。
 - 不在 Gate-L 阻塞；不新增 Gate、不改 D72 顺序；不把 NPU 加入 BOMB-01 既有 must。
 - 不默认联网/云推理/遥测；不隐式回退 CPU/GPU（回退必须显式、可观测、可拒绝）。
 - 不承诺特定厂商 SDK/驱动的许可、固件可再分发或全部型号支持；支持矩阵按实际硬件/许可列出。
