@@ -1,6 +1,7 @@
 # Man 语言开发 · 待修清单（修复 AI / 支线）
 
 > ▶ **2026-12-23 11:23 用户恢复（“开始。win11 装好了”）；修复 AI 已恢复**：需要修由修复 AI 修（Lead 不再派修复子智能体）；F-04 Windows clean VM 发现 `uuid.lib` 打包缺陷（见下）；C+1 E=`6881e9a3` 冻结（C 归档不动）；F-01 已签核关闭；F-03/F-04/F-02 仍 OPEN。
+> ▶ **2026-12-23 11:41 用户已让修复 AI 领修** `dist/package.ps1` 28 release libs 误排（IR-26/27/F-04/F-03/F-02）；Lead 不直接改、不派子智能体；修复 AI 需：复制全部 SDK release libs/显式 debug 清单+clean-SDK link smoke/断言→重打 full/Inno→clean Win11 full+Inno `lanc build hello` PASS→报 commit/资产 hash；Lead 随后开 C+2/C+2 审计/P8。
 
 > 2026-12-22 Lead 整理：只保留修复 AI 范围/当前待修；旧 GL-11 列表、历史 Lead 留言、已重复规则已删（见 AGENTS/三环/19 与 git 历史）。
 > 当前：主线 **B5-R22（2026-12-23 白天续）完成**（GL-11c `string_reverse` 按 UTF-8 码位反转；测试 1768→1769；全量门 08:48:05–09:09:51 通过 1769/0/6/146/1305.6s、QEMU 8/8；R21 CI+release success；R22 CI/release 待回填）；**⏸ 用户 09:00 指示所有 AI 本轮结束后暂停、中午再开始 → 主线在此暂停，B5-R23–R40 待续（中午恢复）**；夜间 20 轮（B5-R1–R20）已收口；候选 C=b1d569b8 归档未动；C+1 分支 `candidate-c1`（Lead；F=1f0e715c/E=6881e9a3；不含 B5；release `51212950776` in_progress，当前轮收尾）；修复 AI 暂停（需修由 Lead 派）；并行 AI 按分工

@@ -44,6 +44,13 @@
 - **用户 Windows VM**：`Man-F04-Win11-BIOS` 用户手动安装中（Windows 11 Setup 需 Shift+F10 LabConfig 绕过；命令见上）；安装完成/桌面后告知；**F-04 Windows 仍 OPEN**。
 - 暂停期间：不启动新任务/新轮次/子智能体；C 归档/B5 不入 C+1 不变；C+1 待 independent/Lead 冻结；P0 不 waiver；L2。**中午见。**
 
+## ☀️ 11:41 用户已让修复 AI 修 package.ps1；Lead 等待；Win11 VM 已清理待 C+2
+
+- **用户 11:41：已让修复 AI 修 F-04/F-03/F-02 Windows 打包缺陷**（`dist/package.ps1` 误排 28 个 release libs；IR-26/IR-27）。**Lead 不直接改 package.ps1、不派修复子智能体**；等修复 AI 提交（fix commit + 重打 full/Inno + clean-SDK smoke/断言 + 结果/哈希）→ Lead 开 **C+2**（C+1 E=6881e9a3 + package 修复；无 B5/crates/CI）→ clean Win11 复测 → 9 项/Strict/审计 → verify + independent P8。
+- **Win11 clean VM 已清理**（PS Direct）：`C:\Users\man\Desktop\ManTest`、`C:\Users\man\AppData\Local\Man` 已删；`Program Files` 无 Man；desktop 空；无 Man 安装；**同一 clean Win11 LTSC 26100 VM 复用于 C+2**（C+1 测试残留已清；无 Man 安装；**Hyper-V checkpoint 创建失败：junction 路径存储拒绝访问 0x80070005**，故无快照；不伪造“全新 OS 重装”）；C+1 原始结果保留 `Man大文件\f04-windows\f04-win-tests.log`。
+- **待修复 AI**：`package.ps1` 复制全部 SDK release libs（或显式 debug 清单；不得用宽泛 `d\.lib$`）；补 clean-SDK link smoke（清 `LIB`/`LIBPATH`/VS 环境）+ full/Inno SDK release libs 完整性断言（IR-27）；重打 full/Inno 后确认 `uuid.lib` 等 28 个 release libs 在 zip/安装内；clean Win11 full+Inno `lanc build hello` PASS；报告 commit/资产 hash。
+- **状态**：F-03/F-04/F-02 仍 OPEN；F-01 保持 closed；C+1 缺陷候选非 release-ready；C/C+1 归档保留；IR-26 P1/IR-27 P2；verify 继续 Fedora/C+1 clean Linux VM（Fedora 证据 WIP）；independent 待 P8；主线 B5-R23+；Gate-L NOT PASSED；1.0 未完成；无发布；P0 不 waiver；L2。
+
 ## ☀️ 11:42 独立复核 IR-26/27：根因更广（28 个 release lib）；F-03 重开；C+1 非 release-ready；待修复/C+2/P8
 
 - **independent `6d4ad299`（P8 增量；27 发现/关闭 11）**确认：C+1/C full zip uuid=0；`package.ps1 -notmatch 'd\.lib$'` 在 C+1/E 树=当前树未修；**本机 SDK `um\x64` 中 `d.lib$` 结尾的 release lib 共 28 个**（`Uuid.Lib`、`dxguid.lib`、`dsound.lib`、`ADSIid.Lib`、`amstrmid.lib`、`mfuuid.lib`、`wbemuuid.lib`、`taskschd.lib`、`winscard.lib`、`hid.lib`、`gpmuuid.lib`、`vss_uuid.lib` 等）被一并误排；修复应**复制全部 SDK release libs 或仅显式排 debug 清单**。
