@@ -1,39 +1,45 @@
-# Man 语言开发 · 待修清单（修复 AI / 支线）
+# Man 语言开发 · 待修清单（修复 AI / 支线；2026-12-23 17:35 开工；清单冻结）
 
-> ▶ **2026-12-22 18:50 用户恢复（重启后）**：修复 AI 恢复 **F-03 优先**（候选资产重建+Strict），F-02 余项/F-04 随后；门中只读、门后开工；不再自动暂停。
-
-> 2026-12-22 Lead 整理：只保留修复 AI 范围/当前待修；旧 GL-11 列表、历史 Lead 留言、已重复规则已删（见 AGENTS/三环/19 与 git 历史）。
-> 当前：主线 **B4-R9 完成（2026-12-22 晚；QEMU CI Stage 1（观察）落地 + B4 R3–R8 CI 实跑回填 + GAP-25 checked-arith 融合负结果回退；仅 ci.yml+文档）→ B4-R10 继续**（QEMU 观察轮回填 → Stage 2；回主线核心：GAP-25/GAP-03/07、GL-11c/GAP-28；M-01 候选 C）；B4 台账 `docs/l9.5/mainline-40-rounds-2026-12-22-b4.md`）；修复 AI
-> 许可证：**MITNC-1.0（MIT + NO CLAUDE，SPDX `LicenseRef-MITNC-1.0`）**，见根目录 `LICENSE`；属 source-available，不是 OSI 开源/FSF 自由软件；排除 Anthropic。
+> **17:35 用户“暂时就先这样。开始动工”：HOLD 解除、清单冻结；修复 AI 恢复，先领 FI-FIND-01（P0）/FI-FIND-02（P1）；修后 verify clean VM 复测→C+3。** 当前状态以 `AGENTS.md`/`HANDOFF.md`/`规划清单/Man计划总览-2026-12-23.md` 为准。
+> 许可证：**MITNC-1.0（MIT + NO CLAUDE，SPDX `LicenseRef-MITNC-1.0`）**；source-available，不是 OSI 开源/FSF 自由软件；排除 Anthropic。
+> 历史/已修项见 `docs/l6/repair-index` 与 git；本文件只保留当前待修/阻断。
 
 ## 规则（修复 AI）
 
-- 先读 `AGENTS.md`、`HANDOFF.md`、`三环`、本文件；只做本清单列出的修复/支线；不抢主线 P0、不碰主线 WIP/待修以外代码。
-- 主线跑全量门/precheck 时**只读待命**：不跑 Cargo/不改共享文件/不提交；门结束再恢复（D91）。
-- 共享文件写前抢 `C:\Users\20823\Desktop\Man本地文件\ai-write.lock`；只 `git add` 自己明确拥有的文件；不 `git add -A`；不 force/reset/clean；不替主线提交/回滚；push 只 `main`；不 force。
-- 一轮一提交/一验证；独立 small fix 走定向测试 + 必要 precheck；不启动第二套全量门；轮末只清自己启动的进程/孤儿（按 PID/命令行，不全局按名杀）。
-- 用户要求“先主线、其他后”时，支线不得提前开工；D103 下 1.0 包含全部支线，不要以 1.x 关闭。
-- 已修项立即删除；历史见 `docs/l6/repair-index` / git；勿保留“已修”长列表。
-- 停止规则：窗口缓存 > 900M token 即停并交接（原规则保留）。
+- 先读 `AGENTS.md`、`HANDOFF.md`、`三环`/总览、本文件；只做本清单列出的修复/支线；不抢主线 P0、不碰主线 WIP/待修以外代码；**不派修复子智能体、Lead 不直接改 Man 代码**。
+- 主线跑全量门/precheck 时只读待命：不跑 Cargo/不改共享文件/不提交；门结束再恢复（D91）。
+- 共享文件写前抢 `C:\Users\20823\Desktop\Man本地文件\ai-write.lock`；只 `git add` 自己明确拥有文件；不 `git add -A`；不 force/reset/clean；不替主线提交/回滚；push 只 `main`；不 force。
+- 一轮一提交/一验证；定向测试 + 必要 precheck；不启动第二套全量门；轮末只清自己启动的进程/孤儿（按 PID/命令行，不全局按名杀）。
+- 候选 C=`b1d569b8`/C+1 E=`6881e9a3`/C+2 E=`be292d70` 已冻结；修复不得静默改候选/归档；C+2 含 install.sh 缺陷，**不可 release-ready；C+3 待 Lead/用户定**。
+- 已修项立即删除（历史在 git）；停止规则：窗口缓存 > 900M token 即停并交接。
 
-## 当前待修（修复 AI；按用户/Lead 派单）
+## 当前状态（HOLD）
 
-> **2026-12-22 新增（verify-release 首期+二期发现；用户已放行开工：F-01 优先、F-02/F-03 随后、F-04 需环境；F-05..F-07 发布线新增；B4-R2 已提交、锁空闲可开工；若 B4-R3 开 gate 则只读；只修不推新特性）**
-- [ ] **F-02 发布/安装 smoke 缺口（余项）**：D61/Windows 安装器片 + Inno 升级/回滚片 + `install-manifest.json` 损坏 fail-closed/部分旧安装卸载（470）+ **升级事务化（备份→失败回滚，471）** 已落（`install.ps1` 包校验/manifest 驱动复制/已装 manifest 防御式读取/备份回滚；`inno.iss` `[InstallDelete]`；smoke `install-upgrade-smoke.ps1` 4a–4h / `inno-upgrade-smoke.ps1`；旧代码对照均 FAILED；见 `docs/l7/release-fault-injection-smoke-{d61,inno}.md`）；**+ Linux tar 安装器（473）**：`install.sh` 修 full `lib/` 载荷与 `mans.lock`/`man-env.sh` 漏装（WSL 实装：修前 LLVM 21.1.8/doctor 1e1w、修后 LLVM 23.1.7/0+0/hello/卸载仅留用户文件；`install-smoke.sh` 夹具 ALL PASS；见 `docs/l7/release-fault-injection-smoke-linux.md`）；**+ Linux `install.sh` 升级事务化/多版本升级回滚/故障注入（474）**：已装 manifest 形状校验 + `--force` 备份→失败回滚（`previous install restored`）+ `install-upgrade-smoke.sh`（旧代码对照 FAILED；真实 run-503 tar `--force` 重装/卸载通过；见 `docs/l7/release-fault-injection-smoke-linux.md` §5）；**+ Linux deb 无 root 生命周期（475）**：装 0.1.0（真 CI deb）→ 升 0.1.1（夹具）→ 回滚 0.1.0 → `dpkg -r` 均通过（lanc 23.1.7/doctor 0/0；用户文件保留；fake root）；**+ Inno 卸载器损坏/恢复（475）**：损坏→卸载失败；重装覆盖恢复→卸载零残留（smoke 4i）；**+ D61 空中间目录残留修复 + 硬杀探针（477）**：`Ensure-Dir` 记录全部新建目录组件（卸载仅剩用户文件；旧代码残留 `lib`/`lib\man`/`sub` 等，旧对照 FAILED）；硬杀（TerminateProcess）无自动回滚但备份保留、**手工恢复实测可行**（`docs/l7/release-fault-injection-smoke-d61.md` §3d）；**剩**：磁盘不足/只读回滚（未实测）、硬杀时间点矩阵/断电、**rpm 装/升/回滚（本地环境阻塞；CI 有断言）**、离线、clean Linux VM/arm64（F-04/环境）。
-- [ ] **F-03 候选发布资产集（余项；按 D107）**：**本地 pre-audit 已做**：`0c7224aa` Windows 4 资产+stage Strict findings=0；**Lead 下载集 = run 503/`8a7c77e5`**（tar `44352886…`/deb `45fa32cf…`/rpm `bc9c9196…`）Linux 3 资产本机 Strict findings=0（`docs/l6/repair-473-*`；**非 `0c7224aa`、非候选**）；**剩**：Lead 冻结新 C（> `a7ae78bf`，含 `f32dc2ca` 等）→ **F-05/CI 请求已交（476；`docs/l7/release-ci-hook-request-2026-12-22.md`，owner 主线/Lead）** 应用后重发**一致集**（同 C full/portable/Inno+Linux+SHA+provenance）；当前 dev-latest 仍非一致集（portable 旧 12-12、provenance 缺、rolling 移动靶；run 506/`a7ae78bf`）；新 C 上全量 pre-audit/候选审计 + F-04；**476 恢复**：Inno 夹具污染 `dist/out` 已修复（Inno 重建 `788f5538…` 一致、full/portable 未变、Strict audit findings=0、provenance 重生成；见 `docs/l7/release-candidate-assets-2026-12-22.md` §6），**F-01 保持待 verify 复审**。
-- [ ] **F-04 干净环境实跑回填**：干净 Windows VM / Fedora-RHEL / 干净 Linux VM / 离线 / 升级-降级-回滚；按 `docs/l9.5/verify-clean-vm-playbook-2026-12-22.md` 执行后回填 `docs/l7/acceptance-18.8.md`；需环境 E-01..E-12；未跑不写通过。
-- 说明：F-01 最紧急（D92 许可元数据一致性）；F-02..F-04 需按环境/窗口排；**不抢主线 P0/全量门**；需要核心/CI 改动先提 Lead。
-- [ ] **F-05 发布 provenance 工件（余项；CI 挂接请求已交 476）**：生成器 `dist/provenance.ps1` + 步骤 `docs/l7/release-candidate-audit.md` 已落；**CI 挂接请求文档 `docs/l7/release-ci-hook-request-2026-12-22.md`**（`release.yml` 3 处可粘贴改动：portable 构建/上传 + 审计 + provenance 生成/上传 + sums 排除 provenance；本机机制仿真通过）；**owner=主线（release.yml 改动）+ Lead 评审**（HANDOFF 20:2x；时点=B4-R7/下一次 release run）；**剩**：应用该请求并重发一致 dev-latest（portable 新 + `release-provenance.json`），随后 F-03/F-01 复评；修复 AI 未改 workflow。
-- 说明：F-05..F-07 来自 verify-release 二期；F-01 最紧急；均只修/发布线，不碰语言核心；F-04/F-07 平台环境部分待环境。
+- **F-01**：CLOSED_BY_REVIEW（元数据；C 历史无 SBOM/审计 self-consistency 限制保留）。
+- **F-04**：**CLOSED_WITH_LIMITATIONS**（用户签核 + independent P9 `8c4550f3`；非全过；物理/arm64/Inno 内部/硬断电/磁盘满/同 VM 无快照/RHEL 9 不支持/C 历史限制）；**F-03 不随之关闭**。
+- **F-03 OPEN；F-02 余项 OPEN**（F-02 余项、FI-FIND-01/02、H3、29 FI、P0、IR-22/29/33、independent/Lead 签核）。
+- **29 FI**：EXECUTED **16**/PARTIAL 11/NEEDS_MAINLINE 2（E01/E02 P0）/NEEDS_DRILL **0**；C03 17:51 限定 PASS；A 7/7；Linux 子集；B07 dnf PASS；**非 29/29**；E01/E02 证据 17:58 已出、需 H3/未关。
+- **P10 定稿（`59b643d5`）**：FI-FIND-01 **P0**（IR-31 OPEN）；FI-FIND-02 **P1**（IR-32 OPEN）；IR-33 P2 文档/readiness 一致性；IR-30 → CLOSED_BY_REVIEW（P10 草案；文档已补；待定稿落库）；IR-29 OPEN；F-04 不变；**C+2 含 install.sh 缺陷 → 不可 release-ready/发布阻断；repair→clean VM 复测→C+3→verify/independent P11**。
+- **H3**：未启动；原 22:00 排期取消（job 未运行/已取消）；待清单完成+开工后重排；IR-24 OPEN。
+- **readiness c2**：4/22/0/4/1/0；REL-07 PARTIAL；DEFECT 0 **尚未反映 FI-FIND-01/02 与 IR-31/32/33**；HOLD 后 verify 更新（不写 29/29/F-04 全过/C+2 release-ready）。
+- **P0 不 waiver；无发布；Gate-L NOT PASSED；1.0 未完成；L2。**
 
-- [ ] **临时目录卫生（余项）**：已清扫 **840 项/≈834.8MB**（>24h 陈旧 597 项 829.7MB + >1h 门残留目录 41 项 2.5MB + >24h 旧日志 202 项 2.6MB；余 32 项均为当日/在跑门产生）；新增可重复 **`scripts/temp-hygiene.ps1`**（模式+年龄阈值+活跃构建守卫+`-WhatIf`/`-Json`；证据 `docs/l6/repair-472-temp-hygiene-2026-12-22.{md,json}`）；**剩**：集成测试固定名 `lanc-<name>`/`man-*` 目录跑测后仍残留（`lanc` 自动清扫仅覆盖 `<pid>` 模式；未逐个改测试清理）→ 跑测后重跑脚本即可（**476 复扫**：`-MinAgeHours 0.5 -DirsOnly` 清 14 项/0.5MB 门残留目录；余 67 项为当日/在跑；JSON `docs/l6/repair-476-temp-hygiene-2026-12-22.json`；**477 复扫**：`-MinAgeHours 0.5 -DirsOnly` 清 60 项/3.1MB 当日门残留目录，余 10 项文件日志；JSON `docs/l6/repair-477-temp-hygiene-2026-12-22.json`）。
-- [ ] **§18.8 安装验收（外部环境）**：干净 Windows VM 双击/UAC/升级；Fedora/RHEL 实机 `rpm`/`dnf`；arm64/网络隔离/target 包 §18.4b/干净 Linux full 独立 VM；已 PASS/PARTIAL 见 `docs/l7/acceptance-18.8.md`；需用户/环境提供。
-- [ ] **DAP 长期剩余（GAP-24，主线范围，修复 AI 不单列）**：DWARF CFI/内联帧、跨平台/裸机 DAP、行表回跳等；由主线按 Gate-L 收口（不在本清单开工；列此仅防重复登记）。
+## 当前待修（HOLD 暂缓；开工后按用户/Lead 派单）
+
+- [ ] **FI-FIND-01（P0 初步；D01；阻断；C+2 不可 release-ready；owner=repair）**：`install.sh` 升级/回滚不校验 payload；旧包 `bin/lanc` 截 0 字节仍 `--force` rc0；`lanc --version`/doctor 无输出 rc0 → **静默损坏安装**；有效包 `--force` 可恢复；tar 级损坏已捕获。**修**：安装/升级/回滚前/后校验 payload（哈希/大小/可执行自检），失败 fail-closed、不写半状态；clean VM 复测；证据保留 `b680d0de`；交 independent/Lead。 **485 修复侧完成**：`dist/linux/install.sh` 加 `verify_package_payload`（manifest files 的 path/bytes/sha256 + 必须含 bin/lanc；失败 rc1、旧安装不动）+ 复制后 `verify_installed_tree`（sha256 + 安装的 `lanc --version` 自检）+ 回滚恢复树校验（不符→`AUTOMATIC RESTORE FAILED` 且保留备份/work）+ 状态机；smoke `install-smoke` 57P/0F、`install-upgrade-smoke` 70P/0F（新增 1b/5c 等）；旧 installer 对照 15F/13F；真实 C+2 tar WSL 22P/0F（0B lanc `--force` 拒绝且旧安装完整；有效包恢复）；证据 `docs/l6/repair-485-fi-find-01-02-install-sh-2026-12-23.md`。**剩**：verify clean VM 复测（真 ENOSPC/FI-D01/B08 口径）→ independent/Lead 复核 IR-31 → **C+3 候选决策/重建**（Lead/用户；C+2 含旧 install.sh，不静默改）。
+- [ ] **FI-FIND-02（P1 初步；B08；F-02；owner=repair）**：Linux fresh 安装 220MB 磁盘满 ENOSPC rc1 但留半装（无 manifest）；`--uninstall`/`--force` 拒绝 "Refusing to guess..."；恢复=手工 rm -rf。**修**：fresh 失败清理/事务化/半装可安全卸载或显式修复命令；clean VM 复测。 **485 修复侧完成**：fresh 失败 `cleanup_fresh`（删本次 `$libdir`/`$bindir/lanc`/创建目录/空 root/profile 块；用户文件保留；消息+残留提示）；半装（无 manifest）plain `--uninstall` 仍拒绝并给指引 → `--uninstall --force` / 新别名 `--clean-partial` 显式清理（产品路径外用户文件保留）；`ulimit -f` 复制失败（≈ENOSPC）→无半装；真实 C+2 tar 半装强制清理 PASS；证据同 485。**剩**：verify clean VM 真 ENOSPC 复测 → independent/Lead 复核 IR-32 → C+3。
+- [ ] **F-02 余项**：Windows clean VM FI 批次（B01 交互 UAC、B02/B03 版本夹具 0.1.0↔0.1.1、B04/B05/B08/B09/D01/D03/D04/E03）；硬断电/磁盘满（Linux 子集已做；Windows/物理/后期未做）；Inno 内部未读；arm64 clean VM；物理/真机/air-gap（ENV_BLOCKED，用户签）；**C03 抓包窗口**；Linux 后期中断补测（可选）。
+- [ ] **F-03 收口**：待 F-02 余项/FI-FIND-01/02 修复复测/H3/29 FI/E01-E02 P0/IR-22/29/33/independent+Lead 签核；不写全关。
+- [ ] **IR-29（P2；D16/F-02 口径）**：F-02 Inno smoke 的“安装根用户文件保留”与 D16 `E-DOCTOR-MANIFEST` 对齐（改外部用户数据/显式预期 D16）或书面接受；非构建缺陷；不阻断 F-04/F-03。
+- [ ] **temp hygiene/§18.8 余项**：临时目录卫生余项；§18.8 外部环境（Windows 交互/升级、arm64、网络隔离、Inno 内部等）待环境/用户；不写未做通过。
+- [ ] **修复后流程**：repair 交付 → verify clean VM 复测（FI-FIND-01/02 口径已备）→ independent/Lead 复核 → C+3 候选决策（Lead/用户）→ verify/independent P11；**不改 C/C+1/C+2 归档/候选**。 **485 已交付**：`dist/linux/install.sh`（payload 校验/清理/回滚校验/强制清理）+ `install-smoke.sh`/`install-upgrade-smoke.sh`（fixtures 带 files 哈希 + 新用例）；verify clean VM 复测可用 `dist/linux/install.sh` + C+2 Linux tar（或 C+3 重建）；C+3 由 Lead/用户定；**不改 C/C+1/C+2**。
+- 已关闭/移出：F-01（closed）、F-04（带限制关闭）、482 uuid.lib（已修/C+2 验证）、C+2 clean Win11/持久/升级回滚、C+2 clean VM 59/0/2、Rocky10 33/0/1、Fedora 28/0、C+2 clean-SDK/UUID 28/28、旧 F-03/F-04 资产/干净环境条目（已完成/已由 P9/P10 初步口径覆盖）；历史在 `docs/l9.5`/git。
 
 ## 不在本清单（主线/其他轨道）
 
-- GL-11/GL-04/GAP-03/07/25/28–31、真机/性能/手册/dogfood/契约、编辑器/UI/驱动/Pure/服务器/服务器 1.x、D93–D103 设计/包/验证/兼容/嵌入式烧录：见 `三环`、`19`、各仓规划；不要在本清单重复造列表。
+- GL-11/GL-04/GAP-03/07/25/28–31、真机/性能/手册/dogfood/契约、编辑器/UI/驱动/Pure/嵌入式/兼容/包验证、D93–D111 设计/包/验证/兼容/嵌入式烧录：见 `三环`、`19`、各仓规划；不重复造列表。**服务器线路已删除（D108）；Xtensa Tier3 规划（D109）。**
+- 独立评审 P10（FI-FIND 定级/IR-31/32/33/F-04-F-03/readiness）由 independent 负责；verify 只做验证/复测；Lead 落库。
 
 ## 指针
 
-- 规则：`AGENTS.md`｜当前：`HANDOFF.md`｜Gate：`三环`｜决策：`设计文档/19`｜历史：`docs/l6/repair-index`、git
+- 规则：`AGENTS.md`｜当前：`HANDOFF.md`/`Man计划总览-2026-12-23.md`｜Gate：`三环`｜决策：`设计文档/19`｜历史：`docs/l6/repair-index`、git

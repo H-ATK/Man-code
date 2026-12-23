@@ -19,12 +19,41 @@
 set -u
 here=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)
 installer="$here/install.sh"
-[ -f "$installer" ] || { echo "error: install.sh not found next to this script" >&2; exit 2; }
+if [ "${1:-}" = "--installer" ] && [ -n "${2:-}" ]; then installer="$2"; fi
+[ -f "$installer" ] || { echo "error: installer not found: $installer" >&2; exit 2; }
 
 T=$(mktemp -d 2>/dev/null || mktemp -d -t d61-smoke)
 fail=0
 ok()  { echo "PASS: $*"; }
 bad() { echo "FAIL: $*"; fail=1; }
+
+hash_file() {
+    if command -v sha256sum >/dev/null 2>&1; then sha256sum "$1" | awk '{print $1}'
+    elif command -v shasum >/dev/null 2>&1; then shasum -a 256 "$1" | awk '{print $1}'
+    elif command -v openssl >/dev/null 2>&1; then openssl dgst -sha256 "$1" 2>/dev/null | sed 's/.*= //'
+    elif command -v python3 >/dev/null 2>&1; then python3 -c 'import hashlib,sys;print(hashlib.sha256(open(sys.argv[1],"rb").read()).hexdigest())' "$1"
+    elif command -v python >/dev/null 2>&1; then python -c 'import hashlib,sys;print(hashlib.sha256(open(sys.argv[1],"rb").read()).hexdigest())' "$1"
+    else printf '\n'
+    fi
+}
+
+# FI-FIND-01 (2026-12-23): write a package manifest with a verifiable `files` list
+# (path/bytes/sha256), like the real tar packages. install.sh validates the payload against it.
+write_pkg_manifest() { # dir version
+    d=$1; ver=$2
+    {
+        printf '{"schema":1,"product":"man-lang","version":"%s","files":[' "$ver"
+        first=1
+        for f in $(cd "$d" && find . -type f | sed 's#^\./##' | sort); do
+            case "$f" in manifest.json|install.sh) continue ;; esac
+            sha=$(hash_file "$d/$f")
+            bytes=$(wc -c < "$d/$f" | tr -d ' \t\r\n')
+            if [ "$first" = "1" ]; then first=0; else printf ','; fi
+            printf '{"path":"%s","bytes":%s,"sha256":"%s"}' "$f" "$bytes" "$sha"
+        done
+        printf ']}\n'
+    } > "$d/manifest.json"
+}
 
 pkg=$T/pkg
 prefix=$T/prefix
@@ -36,7 +65,6 @@ cat > "$pkg/bin/lanc" <<'EOF'
 #!/bin/sh
 echo "lanc 9.9.9"
 EOF
-printf '{"version": "9.9.9"}\n' > "$pkg/manifest.json"
 echo readme > "$pkg/README.md"
 echo 'name = "x"' > "$pkg/mans.toml"
 printf 'MIT + NO CLAUDE License (MITNC-1.0)\nSPDX-License-Identifier: LicenseRef-MITNC-1.0\n' > "$pkg/LICENSE"
@@ -52,16 +80,8 @@ cat > "$pkg/sbom.spdx.json" <<'EOF'
 EOF
 echo target > "$pkg/targets/x86_64/y.txt"
 echo fake-llvm > "$pkg/lib/man/llvm/bin/fake-llvm"
-
-hash_file() {
-    if command -v sha256sum >/dev/null 2>&1; then sha256sum "$1" | awk '{print $1}'
-    elif command -v shasum >/dev/null 2>&1; then shasum -a 256 "$1" | awk '{print $1}'
-    elif command -v openssl >/dev/null 2>&1; then openssl dgst -sha256 "$1" 2>/dev/null | sed 's/.*= //'
-    elif command -v python3 >/dev/null 2>&1; then python3 -c 'import hashlib,sys;print(hashlib.sha256(open(sys.argv[1],"rb").read()).hexdigest())' "$1"
-    elif command -v python >/dev/null 2>&1; then python -c 'import hashlib,sys;print(hashlib.sha256(open(sys.argv[1],"rb").read()).hexdigest())' "$1"
-    else printf '\n'
-    fi
-}
+chmod 755 "$pkg/bin/lanc" 2>/dev/null || true
+write_pkg_manifest "$pkg" "9.9.9"
 
 # Give install.sh a hasher when this host has none (e.g. a minimal Git Bash).
 if [ -z "$(hash_file "$pkg/README.md")" ] && command -v python >/dev/null 2>&1; then
@@ -81,6 +101,8 @@ has_hash=$(hash_file "$pkg/README.md")
 echo "== 1. install =="
 if HOME="$home" sh "$pkg/install.sh" --prefix "$prefix" >"$T/install.log" 2>&1; then ok "install exit 0"; else bad "install failed"; cat "$T/install.log"; exit 1; fi
 [ -f "$prefix/lib/man/install-manifest.json" ] && ok "manifest written" || bad "manifest missing"
+grep -q 'payload validation:' "$T/install.log" && ok "FI-FIND-01: incoming payload validated against manifest (sha256+bytes)" || bad "no payload validation output"
+grep -q 'post-install verification:' "$T/install.log" && ok "FI-FIND-01: post-install verification + lanc --version self-check ran" || bad "no post-install verification output"
 if [ -L "$prefix/bin/lanc" ]; then ok "bin/lanc symlink"; else ok "bin/lanc copy (host has no ln)"; fi
 grep -q '"install_root"' "$prefix/lib/man/install-manifest.json" && ok "manifest has install_root" || bad "no install_root"
 grep -q '"path": "lib/man/bin/lanc"' "$prefix/lib/man/install-manifest.json" && ok "manifest lists lanc" || bad "lanc not listed"
@@ -154,6 +176,63 @@ HOME="$home" sh "$pkg/install.sh" --prefix "$prefix" --force >"$T/inst5.log" 2>&
 [ -f "$prefix/lib/man/bin/lanc" ] && ok "new install present" || bad "new install missing"
 
 HOME="$home" sh "$pkg/install.sh" --prefix "$prefix" --uninstall >/dev/null 2>&1 || true
-rm -rf "$T"
+echo "== 6. FI-FIND-01: corrupt incoming payload rejected fail-closed (nothing installed) =="
+mkdir -p "$prefix"
+echo keep > "$prefix/user-keep.txt"
+cp -R "$pkg" "$T/badpkg1"
+: > "$T/badpkg1/bin/lanc"     # truncated to 0 bytes; manifest still expects the original size/sha256
+HOME="$home" sh "$T/badpkg1/install.sh" --prefix "$prefix" >"$T/bad1.log" 2>&1; rc=$?
+[ "$rc" != "0" ] && grep -q 'payload validation failed' "$T/bad1.log" && ok "corrupt bin/lanc (0 bytes): rejected with payload-validation error" || bad "corrupt bin/lanc not rejected (rc=$rc)"
+[ ! -e "$prefix/lib/man" ] && [ ! -e "$prefix/bin/lanc" ] && ok "corrupt bin/lanc: nothing installed" || bad "corrupt bin/lanc: partial install left"
+[ -f "$prefix/user-keep.txt" ] && ok "corrupt bin/lanc: existing user file untouched" || bad "corrupt bin/lanc: user file lost"
+cp -R "$pkg" "$T/badpkg2"
+printf 'tampered\n' >> "$T/badpkg2/README.md"
+HOME="$home" sh "$T/badpkg2/install.sh" --prefix "$prefix" >"$T/bad2.log" 2>&1; rc=$?
+[ "$rc" != "0" ] && grep -q 'payload validation failed' "$T/bad2.log" && ok "corrupt README: rejected" || bad "corrupt README not rejected (rc=$rc)"
+[ ! -e "$prefix/lib/man" ] && ok "corrupt README: nothing installed" || bad "corrupt README: partial install left"
+cp -R "$pkg" "$T/badpkg3"
+printf '{"version": "9.9.9", "product": "man-lang", "files": []}\n' > "$T/badpkg3/manifest.json"
+HOME="$home" sh "$T/badpkg3/install.sh" --prefix "$prefix" >"$T/bad3.log" 2>&1; rc=$?
+[ "$rc" != "0" ] && grep -q 'no verifiable files\|unvalidated' "$T/bad3.log" && ok "manifest without a files list: rejected (unvalidated payload)" || bad "unvalidated manifest not rejected (rc=$rc)"
+[ ! -e "$prefix/lib/man" ] && ok "unvalidated manifest: nothing installed" || bad "unvalidated manifest: partial install left"
+
+echo "== 7. FI-FIND-02: fresh copy failure (file-size limit ~ ENOSPC) cleans up partial install =="
+bigpkg=$T/bigpkg
+cp -R "$pkg" "$bigpkg"
+# FI-FIND-01: payload validation runs BEFORE any copy. So the big file must be covered by the
+# manifest; the file-size limit is applied only to the installer process (cp fails with EFBIG
+# mid-copy, the same failure path as ENOSPC on a full disk).
+dd if=/dev/zero of="$bigpkg/lib/man/llvm/bin/big.bin" bs=1024 count=256 2>/dev/null
+write_pkg_manifest "$bigpkg" "9.9.9"
+( ulimit -f 64 2>/dev/null; HOME="$home" sh "$bigpkg/install.sh" --prefix "$prefix" >"$T/big.log" 2>&1 ); rc=$?
+[ "$rc" != "0" ] && ok "fresh copy failure: install exit != 0 (rc=$rc)" || bad "fresh copy failure: install exit 0 (unexpected)"
+grep -q 'cleaning up partial fresh install' "$T/big.log" && ok "fresh failure: cleanup ran" || bad "fresh failure: no cleanup message ($(tail -2 "$T/big.log" | tr '\n' ' '))"
+[ ! -e "$prefix/lib/man" ] && [ ! -e "$prefix/bin/lanc" ] && ok "fresh failure: no half-install left" || bad "fresh failure: half-install left: $(find "$prefix" -mindepth 1 2>/dev/null | tr '\n' ' ')"
+[ ! -d "$prefix/lib" ] && [ ! -d "$prefix/bin" ] && ok "fresh failure: created dirs removed (lib/, bin/)" || bad "fresh failure: empty dirs left"
+[ -f "$prefix/user-keep.txt" ] && ok "fresh failure: existing user file kept" || bad "fresh failure: user file lost"
+
+echo "== 8. FI-FIND-02: half-install (no manifest) refused normally; --uninstall --force / --clean-partial clean =="
+mkdir -p "$prefix/lib/man/bin" "$prefix/lib/man/lib/man/llvm/bin" "$prefix/bin"
+cp "$pkg/bin/lanc" "$prefix/lib/man/bin/lanc"
+cp "$pkg/manifest.json" "$prefix/lib/man/manifest.json"
+cp "$pkg/README.md" "$prefix/lib/man/README.md"
+echo fake > "$prefix/lib/man/lib/man/llvm/bin/fake-llvm"
+ln -sf "$prefix/lib/man/bin/lanc" "$prefix/bin/lanc" 2>/dev/null || cp "$pkg/bin/lanc" "$prefix/bin/lanc"
+HOME="$home" sh "$pkg/install.sh" --prefix "$prefix" --uninstall >"$T/half1.log" 2>&1; rc=$?
+[ "$rc" != "0" ] && grep -q 'Refusing to guess\|--uninstall --force' "$T/half1.log" && ok "half-install: plain --uninstall refuses with guidance" || bad "half-install: plain uninstall rc=$rc"
+[ -f "$prefix/lib/man/bin/lanc" ] && ok "half-install: refused uninstall left files intact" || bad "half-install: files removed on refusal"
+HOME="$home" sh "$pkg/install.sh" --prefix "$prefix" --uninstall --force >"$T/half2.log" 2>&1; rc=$?
+[ "$rc" = "0" ] && grep -q 'forced cleanup done' "$T/half2.log" && ok "half-install: --uninstall --force cleans (exit 0)" || bad "half-install: --uninstall --force rc=$rc ($(tail -2 "$T/half2.log" | tr '\n' ' '))"
+[ ! -e "$prefix/lib/man" ] && [ ! -e "$prefix/bin/lanc" ] && ok "half-install: product paths removed" || bad "half-install: residue left"
+[ -f "$prefix/user-keep.txt" ] && ok "half-install: user file outside product paths kept" || bad "half-install: user file lost"
+mkdir -p "$prefix/lib/man/bin"
+cp "$pkg/manifest.json" "$prefix/lib/man/manifest.json"
+cp "$pkg/bin/lanc" "$prefix/lib/man/bin/lanc"
+HOME="$home" sh "$pkg/install.sh" --prefix "$prefix" --clean-partial >"$T/half3.log" 2>&1; rc=$?
+[ "$rc" = "0" ] && [ ! -e "$prefix/lib/man" ] && ok "--clean-partial alias cleans half-install" || bad "--clean-partial failed (rc=$rc)"
+rm -f "$prefix/user-keep.txt"
+rmdir "$prefix/bin" "$prefix/lib" "$prefix" 2>/dev/null || true
+rm -rf "$T" 2>/dev/null || true
+
 echo ""
 if [ "$fail" = "0" ]; then echo "ALL PASS"; exit 0; else echo "SOME FAILED"; exit 1; fi

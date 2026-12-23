@@ -69,3 +69,32 @@ Linux 资产：GitHub Actions `release.yml`（ubuntu-latest）在 C 上构建 `t
 - **复审**：`install-verify-artifacts.ps1 -ArtifactsDir dist\out -ExpectCommit 0c7224aa -Strict` → **exit 0、findings=[]**（`docs/l6/repair-476-f03-candidate-audit-restored-2026-12-22.json`）；`dist/provenance.ps1 … -AuditJson <restored audit> -Strict` → **exit 0、assets=4、sums_ok=true、audit findings=0**（`docs/l6/repair-476-f03-candidate-provenance-restored-2026-12-22.json`）。
 - **守卫**：`inno-upgrade-smoke.ps1` 已改 **TEMP 布局**（475；永不触碰真实 `dist\stage`/`dist\out`）+ 本轮加断言「真实 `dist\out\ManLang-Setup-0.1.0-x64.exe` hash 运行前后不变」（实测 unchanged、smoke **ALL PASS**）；`install-upgrade-smoke.ps1` 一直用 `%TEMP%`；`inno-smoke.ps1`/`package.ps1` 是**真实构建**脚本（按设计写 `dist/out`、读 `dist/stage`），不在夹具之列。
 - **状态**：本地 pre-audit 已恢复有效（仍只是 **pre-audit**；候选=一致 CI/dev-latest 集，D107，见 §1/§5）；F-01 保持 `FIXED_AWAITING_REVIEW`，待 verify 复审；F-05/CI 请求见 `docs/l7/release-ci-hook-request-2026-12-22.md`。
+
+## 7. 第 480 轮（新窗口 480–519 第 1 轮）：一致 CI/dev-latest 集（run 51068716346 @ `b1d569b8`）独立复核
+
+- **F-05 已由主线接入**（`a2443e97`：portable + 审计 + provenance；采纳 476 请求 `docs/l7/release-ci-hook-request-2026-12-22.md`）；release **run 51068716346（head `b1d569b8`）成功**，dev-latest 现为 **9 资产一致集**：full `71f1f384a3f5`（146.35MB）、**portable `cb3280e84675`（1.75MB，新；旧 `baee3aba` 已被替换）**、Inno `94a8c4802c83`（85.63MB）、tar `802addbf63ab`、deb `9eeb81ae32eb`、rpm `e4415cf14978`、`SHA256SUMS` `15f87f0db245`（5 行，含 portable 新行、不含 provenance）、`SHA256SUMS-linux` `15cb9514d919`（3 行）、**`release-provenance.json` `3ed9c0e042d8`（6.06KB）**。
+- **本机独立复核**（下载小件；大件不重下）：provenance：`commit=b1d569b8545131db…`、`ci.run_id=51068716346`、`run_url` 正确、`sums_ok=true`、`unlisted_in_sums=[]`、`audit.findings=0`、`is_release=false`、`is_signed=false`；`SHA256SUMS`/页面 HTML/provenance 三方 digest 交叉一致；run 页面 `success`；**portable 包**：`-PackageDir -Strict -ExpectCommit b1d569b8` → **findings=[]**；`manifest.commit=b1d569b8…`、`LICENSE` MITNC-1.0、`sbom.spdx.json` SPDX-2.3（LicenseRef-MITNC-1.0）、slim（无内置 LLVM）；portable lanc（+系统 LLVM 23.1.7）：`--version`=commit `b1d569b8…`+LLVM 23.1.7、`doctor` **0 errors/0 warnings**、`lanc new hello`/`build`/run **exit 0**。
+- **候选 C 条件**：`f32dc2ca`、`a7ae78bf`、`0c7224aa`、`a2443e97` 均为 `b1d569b8` 祖先（满足「C > `a7ae78bf` 且含 `f32dc2ca`」必要条件的当前一致集 head）；**C 冻结由 Lead/verify/independent 决定**；F-04 clean VM 用该集；F-01 待复评。
+- **边界**：full/Inno/tar/deb/rpm 本机未重下（digest 三方一致 + CI 内 `install-verify-artifacts -Strict` findings=0 已记入 provenance + 476 本机全量 strict）；F-04 clean VM/离线/arm64/真机未做；**Gate-L 未过、无发布、1.0 未完成**；provenance 非签名非发布。
+- 证据：`docs/l6/repair-480-f05-consistent-set-verification-2026-12-22.md`。
+
+## 8. 第 481 轮（post-C；**不是 C 的一部分**）：Linux tar/deb/rpm 补 SBOM/许可一致性（F-01/IR-22；C+1 候选修复）
+
+- **C 保持冻结 = `b1d569b8`；本页 §7 的 C 9 项/归档 `Man大文件\candidate-C-b1d569b8` 未改**。C 的 Linux tar/deb 有 `LICENSE`（MITNC-1.0）但**无 `sbom.spdx.json`**（verify F-03 在 C 全量审计、independent P6 IR-22 记录）；Windows full/portable 有 SBOM/LICENSE。→ **C 自身不满足“Linux 包内 SBOM”**；IR-22/F-01/F-03 保持 OPEN；Lead 选选项①：在 **C+1** 补 Linux SBOM。
+- **post-C 修复（repair task-20；仅 `dist/linux/*` + 文档；不动 C/归档/B5/crates/CI/release.yml）**：`package-full.sh` 生成 `sbom.spdx.json` 并回填 `manifest.files`；`make-deb.py`/`make-rpm.py` fail-closed 校验 stage 并把 SBOM+LICENSE 落到 `/usr/lib/man-lang/` 与 `/usr/share/man-lang/`（tar 包根）；新增 `dist/linux/make-sbom.py`、`package_meta.py`、`audit-packages.py`（IR-22/F-06：tar/deb/rpm 内部只读审计）；Linux install smoke 夹具更新。格式与 Windows `dist/sbom.ps1` 逐字段一致（`LicenseRef-MITNC-1.0`、`host/commit/llvm`、files=manifest−sbom、DESCRIBES+CONTAINS）。详见 `docs/l7/release-linux-sbom-2026-12-22.md`、`docs/l6/repair-481-linux-sbom-2026-12-22.md`。
+- **本地验证（TEMP；合成 commit/夹具，非真实 full 包）**：新 tar/deb 审计 0 findings；旧 `HEAD` builder 产出丢 sbom 被审计检出 6 findings；旧 C 归档 tar/deb 只读审计检出 sbom 缺失；篡改/缺 sbom/旧 MIT LICENSE 均被 builder fail-closed 拒绝；3 个 install smoke ALL PASS；`dist/out`/`dist/stage` 未触碰。**真实 full 构建/rpm 构建/D16 真跑待 C+1 release。**
+- **C+1 建议（Lead 明早定；repair 未建分支/未改 C/未发布）**：纯 C+1 = 从 C=cherry-pick 仅 `dist/linux/*` 修复 commit（`git diff b1d569b8..F^ -- dist` 空 → 应无冲突），用分支 + `workflow_dispatch` 重发 release（避免把 B5 带入；直接 push F 到 main 会在 post-C/B5 HEAD 触发 rolling release，**不是纯 C+1**）；若 C+1 可含 B5 则按 Lead 决定重审范围。C+1 重建后：9 项一致集 + `install-verify-artifacts -Strict` + `dist/linux/audit-packages.py --tar/--deb/--rpm/--sums --expect-commit <C+1>` + verify/independent 复审 IR-22/F-03/F-01 + F-04/F-02 另计；EV/readiness 在 C+1 重生成。
+- **状态**：**C+1 未宣告/未构建**；C 仍为 F-04 载体与归档；F-01/F-03 保持 OPEN；IR-22 待 C+1 证据 + independent 复评；Gate-L 未过、无发布、1.0 未完成。
+
+## 8. 第 482 轮：C+1 Windows 打包缺陷（`uuid.lib`）修复（IR-26/IR-27；C+2 由 Lead 定）
+
+- **缺陷**：C+1（E=`6881e9a3`）full/Inno 的 `dist/package.ps1` SDK lib 过滤 `-notmatch 'd\.lib$'` 大小写不敏感误排 **28 个 release lib**（`Uuid.Lib`、`dxguid.lib`、`dsound.lib`…）→ clean Win11 `lanc build hello`：`lld-link: error: could not open 'uuid.lib'`（Lead F-04 clean Win11；IR-26 [P1]；IR-27 [P2]：CI/clean-PATH 被系统 SDK 掩盖）。
+- **修复（482）**：`package.ps1` 显式 debug 清单（仅 `ucrtd.lib`/`libucrtd.lib`）→ `um` 全量 454；full 必需库守卫；新增 `dist/windows/clean-sdk-link-smoke.ps1`（clean-SDK link + bundle 断言 + 安装/卸载；旧 C+1 full FAIL 14 / 修复包 ALL PASS 54）。
+- **重建（post-C+1 验证构建；lanc=E；非候选）**：stage 477（um 454/uuid 1）；full `c4582a3d…` 153,576,935B；Inno `727173d5…` 91,177,324B；`-PackageDir -Strict -ExpectCommit 6881e9a3` findings=[]；交付 `Man大文件\f04-fix-482\`；C/C+1 归档、`dist/out` 未动。
+- **候选口径**：**C=`b1d569b8`/C+1 E=`6881e9a3` 冻结不变**；C+1 不作为 release-ready（IR-26）；**C+2 = C+1 + 本 `package.ps1` 修复（+smoke）由 Lead 定**（重打 9 项/Strict/审计/provenance/归档 → clean Win11 full+Inno 复测 → independent P8/verify）；修复 AI 不静默改候选；证据 `docs/l6/repair-482-*`。
+
+## 9. 第 485 轮：C+2 `install.sh` FI-FIND-01/02 缺陷修复（post-C+2；C+3 由 Lead/用户定）
+
+- **缺陷（C+2 E2=`be292d70` 含旧 `dist/linux/install.sh`）**：升级/回滚不校验 payload（0 字节 `bin/lanc` 包 `--force` rc0 → 静默损坏安装；`FI-FIND-01` P0/IR-31）；fresh ENOSPC 留半装且 `--uninstall`/`--force` 拒绝（`FI-FIND-02` P1/IR-32）；C+2 **不可 release-ready**。
+- **修复（485；post-C+2；不改 C/C+1/C+2 归档/候选）**：`install.sh` payload 前置校验（manifest files path/bytes/sha256 + 含 bin/lanc）+ 复制后校验/`--version` 自检 + 回滚恢复树校验/备份保留 + fresh 失败清理 + `--uninstall --force`/`--clean-partial` 半装强制清理；smokes 扩展（57/70 检查 ALL PASS；旧代码对照 15F/13F）；真实 C+2 tar WSL 22 PASS/0 FAIL（含 0B lanc 拒绝且旧安装完整、`ulimit -f`≈ENOSPC 清理）。
+- **候选口径**：C=`b1d569b8`/C+1 E=`6881e9a3`/C+2 E=`be292d70` 冻结不变；**C+3 = C+2 + 新 `dist/linux/install.sh`（+smokes/docs）由 Lead/用户定**；重打 Linux 3 项/deb/rpm + 9 项/Strict/审计/provenance/归档 → verify clean VM 复测（真 ENOSPC/FI-D01/B08）→ independent/Lead 复核 IR-31/IR-32 → P11；证据 `docs/l6/repair-485-*`。

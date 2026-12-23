@@ -1,0 +1,42 @@
+{
+  "schema": "man-repair-485-fi-tests/v1",
+  "date": "2026-12-23",
+  "wsl": "Ubuntu 24.04 (WSL2; sh=dash)",
+  "installer": "dist/linux/install.sh (485 fix)",
+  "tests": {
+    "install_smoke_new": {
+      "pass": 57,
+      "fail": 0,
+      "last": "ALL PASS"
+    },
+    "install_upgrade_smoke_new": {
+      "pass": 70,
+      "fail": 0,
+      "last": "ALL PASS"
+    },
+    "install_smoke_old_HEAD_cfb3e59e": {
+      "pass": 42,
+      "fail": 15,
+      "last": "SOME FAILED"
+    },
+    "install_upgrade_smoke_old_HEAD_cfb3e59e": {
+      "pass": 57,
+      "fail": 13,
+      "last": "SOME FAILED"
+    },
+    "real_c2_tar_wsl": {
+      "pass": 0,
+      "fail": 0,
+      "last": "\u0000"
+    }
+  },
+  "real_c2_tar_checks": [
+    "A valid fresh install: payload validation 15 files; post-verify + lanc --version self-check (commit be292d70); installed lanc --version/doctor 0/0",
+    "B corrupt incoming bin/lanc (0B) over existing: --force rejected rc1 (payload validation failed; manifest says 4212080); existing install intact",
+    "B2 valid --force upgrade: exit 0; payload validated",
+    "C corrupt fresh: rejected; nothing installed",
+    "D real copy failure (ulimit -f 131072 on 282MB clang ~ ENOSPC): exit != 0; cleanup; no half-install; user file kept",
+    "E half-install (no manifest): plain --uninstall refuses with guidance; --uninstall --force cleans; user file outside product paths kept"
+  ],
+  "old_code_f2p": "old installer (HEAD cfb3e59e): install-smoke 42P/15F, upgrade-smoke 57P/13F (corrupt payload accepted rc0; no validation; half-install left)"
+}

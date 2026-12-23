@@ -33,6 +33,30 @@ ok()  { echo "PASS: $*"; }
 bad() { echo "FAIL: $*"; fail=1; }
 cleanup() { rm -rf "$T"; }
 trap cleanup EXIT INT TERM
+# FI-FIND-01/02 (2026-12-23) helpers: hash + package manifest with verifiable files list
+# (path/bytes/sha256), like the real tar packages; install.sh validates the payload against it.
+hash_file() {
+    if command -v sha256sum >/dev/null 2>&1; then sha256sum "$1" | awk '{print $1}'
+    elif command -v shasum >/dev/null 2>&1; then shasum -a 256 "$1" | awk '{print $1}'
+    elif command -v openssl >/dev/null 2>&1; then openssl dgst -sha256 "$1" 2>/dev/null | sed 's/.*= //'
+    else printf '\n'
+    fi
+}
+write_pkg_manifest() { # dir version
+    d=$1; ver=$2
+    {
+        printf '{"schema":1,"product":"man-lang","version":"%s","files":[' "$ver"
+        first=1
+        for f in $(cd "$d" && find . -type f | sed 's#^\./##' | sort); do
+            case "$f" in manifest.json|install.sh) continue ;; esac
+            sha=$(hash_file "$d/$f")
+            bytes=$(wc -c < "$d/$f" | tr -d ' \t\r\n')
+            if [ "$first" = "1" ]; then first=0; else printf ','; fi
+            printf '{"path":"%s","bytes":%s,"sha256":"%s"}' "$f" "$bytes" "$sha"
+        done
+        printf ']}\n'
+    } > "$d/manifest.json"
+}
 
 make_pkg() { # dir version readme llvm onlyfile extra
     d=$1; ver=$2; readme=$3; llvmv=$4; only=$5; extra=$6
@@ -56,8 +80,8 @@ EOF
     printf 'target\n' > "$d/targets/x86_64/y.txt"
     printf 'only-%s\n' "$only" > "$d/$only.txt"
     if [ -n "$extra" ]; then printf 'z\n' > "$d/$extra.txt"; mkdir -p "$d/newdir"; printf 'n\n' > "$d/newdir/file.txt"; fi
-    printf '{"version": "%s", "product": "man-lang", "files": []}\n' "$ver" > "$d/manifest.json"
     cp "$installer" "$d/install.sh"
+    write_pkg_manifest "$d" "$ver"
 }
 
 run_inst() { # pkg args... -> $T/out.log, returns exit
@@ -83,7 +107,23 @@ grep -q '"versionInfo":"0.1.0"' "$prefix/lib/man/sbom.spdx.json" 2>/dev/null && 
 grep -q 'MITNC-1.0' "$prefix/lib/man/LICENSE" 2>/dev/null && ok "A LICENSE is MITNC-1.0" || bad "A LICENSE wrong"
 [ -f "$prefix/lib/man/A-only.txt" ] && ok "A-only installed" || bad "A-only missing"
 [ -x "$prefix/bin/lanc" ] && ok "bin/lanc present" || bad "bin/lanc missing"
+grep -q 'payload validation:' "$T/out.log" && ok "FI-FIND-01: incoming payload validated (sha256+bytes)" || bad "no payload validation output"
+grep -q 'post-install verification:' "$T/out.log" && ok "FI-FIND-01: post-install verification + lanc --version self-check ran" || bad "no post-install verification output"
 printf 'user notes\n' > "$prefix/lib/man/my-notes.txt"
+
+echo "== 1b. FI-FIND-01: corrupt incoming payload rejected; existing install untouched =="
+cp -R "$T/pkgB" "$T/pkgB-bad1"
+: > "$T/pkgB-bad1/bin/lanc"     # truncated to 0 bytes; manifest still expects the original size/sha256
+run_inst "$T/pkgB-bad1" --force; rc=$?
+[ "$rc" != "0" ] && grep -q 'payload validation failed' "$T/out.log" && ok "corrupt incoming bin/lanc (0 bytes): --force upgrade rejected" || bad "corrupt incoming bin/lanc not rejected (rc=$rc)"
+[ "$(val README.md)" = "A readme" ] && ok "corrupt incoming: A README intact" || bad "corrupt incoming: A README damaged"
+[ -f "$prefix/lib/man/A-only.txt" ] && [ ! -e "$prefix/lib/man/B-only.txt" ] && ok "corrupt incoming: A files intact, no B leak" || bad "corrupt incoming: tree changed"
+[ -x "$prefix/bin/lanc" ] && [ "$("$prefix/bin/lanc" 2>/dev/null)" = "lanc 0.1.0" ] && ok "corrupt incoming: installed lanc still A (runs)" || bad "corrupt incoming: installed lanc broken"
+cp -R "$T/pkgB" "$T/pkgB-bad2"
+printf 'tampered\n' >> "$T/pkgB-bad2/README.md"
+run_inst "$T/pkgB-bad2" --force; rc=$?
+[ "$rc" != "0" ] && grep -q 'payload validation failed' "$T/out.log" && ok "corrupt incoming README: --force upgrade rejected" || bad "corrupt incoming README not rejected (rc=$rc)"
+[ "$(val README.md)" = "A readme" ] && ok "corrupt incoming README: A intact" || bad "corrupt incoming README: A damaged"
 
 echo "== 2. upgrade A -> B (--force) =="
 run_inst "$T/pkgB" --force; rc=$?
@@ -136,6 +176,30 @@ grep -q 'B readme' "$prefix/lib/man/README.md" 2>/dev/null && bad "rollback: REA
 [ ! -e "$prefix/lib/man/newdir/file.txt" ] && ok "rollback: no newdir/file.txt leaked" || bad "rollback: newdir/file.txt leaked"
 rm -f "$prefix/lib/man/newdir"
 
+echo "== 5c. FI-D01: corrupt old payload + failed upgrade -> explicit restore failure, backup kept =="
+cp "$prefix/lib/man/README.md" "$T/readmeA.bak"           # known-good copy for after the recovery test
+printf 'CORRUPT-OLD\n' > "$prefix/lib/man/README.md"     # no longer matches A's manifest sha256
+printf 'block\n' > "$prefix/lib/man/newdir"              # force B copy failure -> rollback path
+run_inst "$T/pkgB" --force; rc=$?
+if [ "$rc" != "0" ] && grep -q 'AUTOMATIC RESTORE FAILED' "$T/out.log"; then ok "corrupt old payload + failed upgrade: rollback reports AUTOMATIC RESTORE FAILED (no false success)"; else bad "rollback-fail not reported (rc=$rc) $(tail -2 "$T/out.log" | tr '\n' ' ')"; fi
+bkp=$(sed -n 's/.*previous files kept at \(.*\)$/\1/p' "$T/out.log" | head -n 1)
+if [ -n "$bkp" ] && [ -d "$bkp" ] && [ -f "$bkp/install-manifest.json" ]; then ok "rollback-fail: backup kept at $bkp"; else bad "rollback-fail: backup not kept ($bkp)"; fi
+# manual recovery from the kept backup (restore manifest + files; remove the injected conflict)
+if [ -n "$bkp" ] && [ -d "$bkp" ]; then
+    cp "$bkp/install-manifest.json" "$prefix/lib/man/install-manifest.json"
+    ( cd "$bkp/files" && find . \( -type f -o -type l \) -print ) | sed 's#^\./##' | while IFS= read -r f; do
+        mkdir -p "$(dirname "$prefix/$f")" 2>/dev/null || true
+        cp -P "$bkp/files/$f" "$prefix/$f" 2>/dev/null || true
+    done
+fi
+rm -f "$prefix/lib/man/newdir"
+[ "$(val README.md)" = "CORRUPT-OLD" ] && ok "manual recovery restores the backed-up old state (corrupt old README preserved & still flagged)" || bad "manual recovery: README=$(val README.md)"
+[ "$(val lib/man/llvm/bin/fake-llvm)" = "llvm-A" ] && ok "manual recovery: payload=A" || bad "manual recovery: payload wrong"
+[ -f "$prefix/bin/lanc" ] && ok "manual recovery: bin/lanc present" || bad "manual recovery: bin/lanc missing"
+cp "$T/readmeA.bak" "$prefix/lib/man/README.md"            # user restores the known-good file separately
+[ "$(val README.md)" = "A readme" ] && ok "after restoring known-good README: A fully recovered" || bad "known-good README restore failed"
+if [ -n "$bkp" ]; then rm -rf "$bkp"; rm -rf "$(dirname "$bkp")" 2>/dev/null || true; fi
+
 echo "== 6. uninstall after rollback (user file kept; repeatable) =="
 run_inst "$T/pkgA" --uninstall; rc=$?
 [ "$rc" = "0" ] && ok "uninstall exit 0" || { bad "uninstall exit $rc"; cat "$T/out.log"; }
@@ -150,6 +214,28 @@ left=$(find "$prefix/lib/man" -mindepth 1 2>/dev/null | wc -l | tr -d ' ')
 [ "$left" = "1" ] && ok "residue = only user file" || bad "residue: $left entries"
 run_inst "$T/pkgA" --uninstall; rc=$?
 [ "$rc" = "0" ] && grep -q 'nothing to uninstall' "$T/out.log" && ok "second uninstall is a no-op" || bad "second uninstall rc=$rc"
+
+echo "== 7. FI-FIND-02: half-install (no manifest) refused; --uninstall --force / --clean-partial clean =="
+printf 'keep me\n' > "$prefix/user-keep.txt"
+mkdir -p "$prefix/lib/man/bin" "$prefix/lib/man/lib/man/llvm/bin" "$prefix/bin"
+cp "$T/pkgA/bin/lanc" "$prefix/lib/man/bin/lanc"
+cp "$T/pkgA/manifest.json" "$prefix/lib/man/manifest.json"
+cp "$T/pkgA/README.md" "$prefix/lib/man/README.md"
+printf 'llvm-A\n' > "$prefix/lib/man/lib/man/llvm/bin/fake-llvm"
+ln -sf "$prefix/lib/man/bin/lanc" "$prefix/bin/lanc" 2>/dev/null || cp "$T/pkgA/bin/lanc" "$prefix/bin/lanc"
+run_inst "$T/pkgA" --uninstall; rc=$?
+[ "$rc" != "0" ] && grep -q 'Refusing to guess\|--uninstall --force' "$T/out.log" && ok "half-install: plain --uninstall refuses with guidance" || bad "half-install: plain uninstall rc=$rc"
+[ -f "$prefix/lib/man/bin/lanc" ] && ok "half-install: refused uninstall left files intact" || bad "half-install: files removed on refusal"
+run_inst "$T/pkgA" --uninstall --force; rc=$?
+[ "$rc" = "0" ] && grep -q 'forced cleanup done' "$T/out.log" && ok "half-install: --uninstall --force cleans (exit 0)" || bad "half-install: force clean rc=$rc ($(tail -2 "$T/out.log" | tr '\n' ' '))"
+[ ! -e "$prefix/lib/man" ] && [ ! -e "$prefix/bin/lanc" ] && ok "half-install: product paths removed" || bad "half-install: residue left"
+[ -f "$prefix/user-keep.txt" ] && ok "half-install: user file outside product paths kept" || bad "half-install: user file lost"
+mkdir -p "$prefix/lib/man/bin"
+cp "$T/pkgA/manifest.json" "$prefix/lib/man/manifest.json"
+cp "$T/pkgA/bin/lanc" "$prefix/lib/man/bin/lanc"
+run_inst "$T/pkgA" --clean-partial; rc=$?
+[ "$rc" = "0" ] && [ ! -e "$prefix/lib/man" ] && ok "--clean-partial alias cleans half-install" || bad "--clean-partial failed (rc=$rc)"
+rm -f "$prefix/user-keep.txt"
 
 echo ""
 if [ "$fail" = "0" ]; then echo "ALL PASS"; exit 0; else echo "SOME FAILED"; exit 1; fi

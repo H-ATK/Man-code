@@ -1,0 +1,372 @@
+===== install-smoke (new installer, WSL) =====
+== 1. install ==
+PASS: install exit 0
+PASS: manifest written
+PASS: FI-FIND-01: incoming payload validated against manifest (sha256+bytes)
+PASS: FI-FIND-01: post-install verification + lanc --version self-check ran
+PASS: bin/lanc symlink
+PASS: manifest has install_root
+PASS: manifest lists lanc
+PASS: manifest lists targets file
+PASS: lib payload installed
+PASS: manifest lists lib payload
+PASS: extra root file mans.lock installed
+PASS: extra root file man-env.sh installed
+PASS: manifest lists man-env.sh
+PASS: sbom.spdx.json installed
+PASS: manifest lists sbom.spdx.json
+PASS: installed SBOM declares LicenseRef-MITNC-1.0
+PASS: installed LICENSE is MITNC-1.0
+PASS: sha256 matches
+PASS: manifest paths clean
+== 2. uninstall keeps user files, is repeatable ==
+PASS: uninstall exit 0
+PASS: bin/lanc removed
+PASS: lib lanc removed
+PASS: lib payload removed
+PASS: extra root file mans.lock removed
+PASS: sbom.spdx.json removed
+PASS: LICENSE removed
+PASS: lib payload dirs removed
+PASS: user file kept
+PASS: manifest removed last
+PASS: second uninstall exit 0
+PASS: second uninstall says nothing
+== 3. --modify-path marker block ==
+PASS: marker begin
+PASS: marker path line
+PASS: marker begin removed
+PASS: user profile content kept
+== 4. refuses ../ escape ==
+PASS: escape target kept
+PASS: escape warned
+== 5. upgrade (--force) removes files only in the old manifest ==
+PASS: old-only file cleaned
+PASS: new install present
+== 6. FI-FIND-01: corrupt incoming payload rejected fail-closed (nothing installed) ==
+PASS: corrupt bin/lanc (0 bytes): rejected with payload-validation error
+PASS: corrupt bin/lanc: nothing installed
+PASS: corrupt bin/lanc: existing user file untouched
+PASS: corrupt README: rejected
+PASS: corrupt README: nothing installed
+PASS: manifest without a files list: rejected (unvalidated payload)
+PASS: unvalidated manifest: nothing installed
+== 7. FI-FIND-02: fresh copy failure (file-size limit ~ ENOSPC) cleans up partial install ==
+PASS: fresh copy failure: install exit != 0 (rc=153)
+PASS: fresh failure: cleanup ran
+PASS: fresh failure: no half-install left
+PASS: fresh failure: created dirs removed (lib/, bin/)
+PASS: fresh failure: existing user file kept
+== 8. FI-FIND-02: half-install (no manifest) refused normally; --uninstall --force / --clean-partial clean ==
+PASS: half-install: plain --uninstall refuses with guidance
+PASS: half-install: refused uninstall left files intact
+PASS: half-install: --uninstall --force cleans (exit 0)
+PASS: half-install: product paths removed
+PASS: half-install: user file outside product paths kept
+PASS: --clean-partial alias cleans half-install
+
+ALL PASS
+
+===== install-upgrade-smoke (new installer, WSL) =====
+== 1. install A (v0.1.0) ==
+PASS: install A exit 0
+PASS: README=A
+PASS: bundled lib payload installed
+PASS: extra root file man-env.sh installed
+PASS: A SBOM installed (versionInfo=0.1.0)
+PASS: A LICENSE is MITNC-1.0
+PASS: A-only installed
+PASS: bin/lanc present
+PASS: FI-FIND-01: incoming payload validated (sha256+bytes)
+PASS: FI-FIND-01: post-install verification + lanc --version self-check ran
+== 1b. FI-FIND-01: corrupt incoming payload rejected; existing install untouched ==
+PASS: corrupt incoming bin/lanc (0 bytes): --force upgrade rejected
+PASS: corrupt incoming: A README intact
+PASS: corrupt incoming: A files intact, no B leak
+PASS: corrupt incoming: installed lanc still A (runs)
+PASS: corrupt incoming README: --force upgrade rejected
+PASS: corrupt incoming README: A intact
+== 2. upgrade A -> B (--force) ==
+PASS: upgrade A->B exit 0
+PASS: README=B
+PASS: lib payload=B
+PASS: B SBOM installed (versionInfo=0.1.1)
+PASS: A-only cleaned on upgrade
+PASS: B-only installed
+PASS: z-conflict installed (B)
+PASS: user file kept across upgrade
+== 3. rollback B -> A (--force) ==
+PASS: rollback B->A exit 0
+PASS: README=A again
+PASS: lib payload back to A
+PASS: SBOM rolled back to A (versionInfo=0.1.0)
+PASS: B-only cleaned on rollback
+PASS: z-conflict cleaned on rollback
+PASS: A-only back
+PASS: user file kept across rollback
+== 4. corrupt installed manifest: refuse, nothing deleted ==
+PASS: corrupt manifest: uninstall refused with clear message
+PASS: corrupt manifest: files untouched
+PASS: corrupt manifest left in place
+PASS: corrupt manifest: upgrade refused with clear message
+PASS: corrupt manifest: A intact
+== 5. mid-copy failure -> rollback restores A ==
+PASS: mid-copy failure: upgrade exit!=0 and reported rollback
+PASS: rollback: README=A
+PASS: rollback: bundled payload=A
+PASS: rollback: bin/lanc present
+PASS: rollback: A-only restored
+PASS: rollback: SBOM=A
+PASS: rollback: no B-only leaked
+PASS: rollback: user file kept
+PASS: rollback: no B README residue
+PASS: rollback: no z-conflict (B-only) leaked
+PASS: rollback: no newdir/file.txt leaked
+== 5c. FI-D01: corrupt old payload + failed upgrade -> explicit restore failure, backup kept ==
+PASS: corrupt old payload + failed upgrade: rollback reports AUTOMATIC RESTORE FAILED (no false success)
+PASS: rollback-fail: backup kept at /tmp/tmp.WmTNWZm0Di/upgrade-backup
+PASS: manual recovery restores the backed-up old state (corrupt old README preserved & still flagged)
+PASS: manual recovery: payload=A
+PASS: manual recovery: bin/lanc present
+PASS: after restoring known-good README: A fully recovered
+== 6. uninstall after rollback (user file kept; repeatable) ==
+PASS: uninstall exit 0
+PASS: bin/lanc removed
+PASS: lib lanc removed
+PASS: README removed
+PASS: sbom.spdx.json removed
+PASS: LICENSE removed
+PASS: install-manifest removed
+PASS: user file kept by uninstall
+PASS: residue = only user file
+PASS: second uninstall is a no-op
+== 7. FI-FIND-02: half-install (no manifest) refused; --uninstall --force / --clean-partial clean ==
+PASS: half-install: plain --uninstall refuses with guidance
+PASS: half-install: refused uninstall left files intact
+PASS: half-install: --uninstall --force cleans (exit 0)
+PASS: half-install: product paths removed
+PASS: half-install: user file outside product paths kept
+PASS: --clean-partial alias cleans half-install
+
+ALL PASS
+
+===== old installer contrast: install-smoke =====
+== 1. install ==
+PASS: install exit 0
+PASS: manifest written
+FAIL: no payload validation output
+FAIL: no post-install verification output
+PASS: bin/lanc symlink
+PASS: manifest has install_root
+PASS: manifest lists lanc
+PASS: manifest lists targets file
+PASS: lib payload installed
+PASS: manifest lists lib payload
+PASS: extra root file mans.lock installed
+PASS: extra root file man-env.sh installed
+PASS: manifest lists man-env.sh
+PASS: sbom.spdx.json installed
+PASS: manifest lists sbom.spdx.json
+PASS: installed SBOM declares LicenseRef-MITNC-1.0
+PASS: installed LICENSE is MITNC-1.0
+PASS: sha256 matches
+PASS: manifest paths clean
+== 2. uninstall keeps user files, is repeatable ==
+PASS: uninstall exit 0
+PASS: bin/lanc removed
+PASS: lib lanc removed
+PASS: lib payload removed
+PASS: extra root file mans.lock removed
+PASS: sbom.spdx.json removed
+PASS: LICENSE removed
+PASS: lib payload dirs removed
+PASS: user file kept
+PASS: manifest removed last
+PASS: second uninstall exit 0
+PASS: second uninstall says nothing
+== 3. --modify-path marker block ==
+PASS: marker begin
+PASS: marker path line
+PASS: marker begin removed
+PASS: user profile content kept
+== 4. refuses ../ escape ==
+PASS: escape target kept
+PASS: escape warned
+== 5. upgrade (--force) removes files only in the old manifest ==
+PASS: old-only file cleaned
+PASS: new install present
+== 6. FI-FIND-01: corrupt incoming payload rejected fail-closed (nothing installed) ==
+FAIL: corrupt bin/lanc not rejected (rc=0)
+FAIL: corrupt bin/lanc: partial install left
+PASS: corrupt bin/lanc: existing user file untouched
+FAIL: corrupt README not rejected (rc=1)
+FAIL: corrupt README: partial install left
+FAIL: unvalidated manifest not rejected (rc=1)
+FAIL: unvalidated manifest: partial install left
+== 7. FI-FIND-02: fresh copy failure (file-size limit ~ ENOSPC) cleans up partial install ==
+PASS: fresh copy failure: install exit != 0 (rc=1)
+FAIL: fresh failure: no cleanup message (error: /tmp/tmp.OiUqkA6oT8/prefix/lib/man already exists (use --force to upgrade, --uninstall to remove) )
+FAIL: fresh failure: half-install left: /tmp/tmp.OiUqkA6oT8/prefix/bin /tmp/tmp.OiUqkA6oT8/prefix/bin/lanc /tmp/tmp.OiUqkA6oT8/prefix/lib /tmp/tmp.OiUqkA6oT8/prefix/lib/man /tmp/tmp.OiUqkA6oT8/prefix/lib/man/install-manifest.json /tmp/tmp.OiUqkA6oT8/prefix/lib/man/mans.lock /tmp/tmp.OiUqkA6oT8/prefix/lib/man/man-env.sh /tmp/tmp.OiUqkA6oT8/prefix/lib/man/lib /tmp/tmp.OiUqkA6oT8/prefix/lib/man/lib/man /tmp/tmp.OiUqkA6oT8/prefix/lib/man/lib/man/llvm /tmp/tmp.OiUqkA6oT8/prefix/lib/man/lib/man/llvm/bin /tmp/tmp.OiUqkA6oT8/prefix/lib/man/lib/man/llvm/bin/fake-llvm /tmp/tmp.OiUqkA6oT8/prefix/lib/man/targets /tmp/tmp.OiUqkA6oT8/prefix/lib/man/targets/x86_64 /tmp/tmp.OiUqkA6oT8/prefix/lib/man/targets/x86_64/y.txt /tmp/tmp.OiUqkA6oT8/prefix/lib/man/sbom.spdx.json /tmp/tmp.OiUqkA6oT8/prefix/lib/man/LICENSE /tmp/tmp.OiUqkA6oT8/prefix/lib/man/manifest.json /tmp/tmp.OiUqkA6oT8/prefix/lib/man/mans.toml /tmp/tmp.OiUqkA6oT8/prefix/lib/man/README.md /tmp/tmp.OiUqkA6oT8/prefix/lib/man/bin /tmp/tmp.OiUqkA6oT8/prefix/lib/man/bin/lanc /tmp/tmp.OiUqkA6oT8/prefix/user-keep.txt 
+FAIL: fresh failure: empty dirs left
+PASS: fresh failure: existing user file kept
+== 8. FI-FIND-02: half-install (no manifest) refused normally; --uninstall --force / --clean-partial clean ==
+FAIL: half-install: plain uninstall rc=0
+FAIL: half-install: files removed on refusal
+FAIL: half-install: --uninstall --force rc=0 (nothing to uninstall )
+PASS: half-install: product paths removed
+PASS: half-install: user file outside product paths kept
+FAIL: --clean-partial failed (rc=2)
+
+SOME FAILED
+
+===== old installer contrast: install-upgrade-smoke =====
+== 1. install A (v0.1.0) ==
+PASS: install A exit 0
+PASS: README=A
+PASS: bundled lib payload installed
+PASS: extra root file man-env.sh installed
+PASS: A SBOM installed (versionInfo=0.1.0)
+PASS: A LICENSE is MITNC-1.0
+PASS: A-only installed
+PASS: bin/lanc present
+FAIL: no payload validation output
+FAIL: no post-install verification output
+== 1b. FI-FIND-01: corrupt incoming payload rejected; existing install untouched ==
+FAIL: corrupt incoming bin/lanc not rejected (rc=0)
+FAIL: corrupt incoming: A README damaged
+FAIL: corrupt incoming: tree changed
+FAIL: corrupt incoming: installed lanc broken
+FAIL: corrupt incoming README not rejected (rc=0)
+FAIL: corrupt incoming README: A damaged
+== 2. upgrade A -> B (--force) ==
+PASS: upgrade A->B exit 0
+PASS: README=B
+PASS: lib payload=B
+PASS: B SBOM installed (versionInfo=0.1.1)
+PASS: A-only cleaned on upgrade
+PASS: B-only installed
+PASS: z-conflict installed (B)
+PASS: user file kept across upgrade
+== 3. rollback B -> A (--force) ==
+PASS: rollback B->A exit 0
+PASS: README=A again
+PASS: lib payload back to A
+PASS: SBOM rolled back to A (versionInfo=0.1.0)
+PASS: B-only cleaned on rollback
+PASS: z-conflict cleaned on rollback
+PASS: A-only back
+PASS: user file kept across rollback
+== 4. corrupt installed manifest: refuse, nothing deleted ==
+PASS: corrupt manifest: uninstall refused with clear message
+PASS: corrupt manifest: files untouched
+PASS: corrupt manifest left in place
+PASS: corrupt manifest: upgrade refused with clear message
+PASS: corrupt manifest: A intact
+== 5. mid-copy failure -> rollback restores A ==
+PASS: mid-copy failure: upgrade exit!=0 and reported rollback
+PASS: rollback: README=A
+PASS: rollback: bundled payload=A
+PASS: rollback: bin/lanc present
+PASS: rollback: A-only restored
+PASS: rollback: SBOM=A
+PASS: rollback: no B-only leaked
+PASS: rollback: user file kept
+PASS: rollback: no B README residue
+PASS: rollback: no z-conflict (B-only) leaked
+PASS: rollback: no newdir/file.txt leaked
+== 5c. FI-D01: corrupt old payload + failed upgrade -> explicit restore failure, backup kept ==
+FAIL: rollback-fail not reported (rc=1) upgrade failed; rolling back to the previous install... rollback: previous install restored 
+FAIL: rollback-fail: backup not kept ()
+PASS: manual recovery restores the backed-up old state (corrupt old README preserved & still flagged)
+PASS: manual recovery: payload=A
+PASS: manual recovery: bin/lanc present
+PASS: after restoring known-good README: A fully recovered
+== 6. uninstall after rollback (user file kept; repeatable) ==
+PASS: uninstall exit 0
+PASS: bin/lanc removed
+PASS: lib lanc removed
+PASS: README removed
+PASS: sbom.spdx.json removed
+PASS: LICENSE removed
+PASS: install-manifest removed
+PASS: user file kept by uninstall
+PASS: residue = only user file
+PASS: second uninstall is a no-op
+== 7. FI-FIND-02: half-install (no manifest) refused; --uninstall --force / --clean-partial clean ==
+PASS: half-install: plain --uninstall refuses with guidance
+PASS: half-install: refused uninstall left files intact
+FAIL: half-install: force clean rc=1 (error: no /tmp/tmp.7XaRkpBA3N/prefix/lib/man/install-manifest.json (pre-D61 install?). Refusing to guess paths. Remove manually: /tmp/tmp.7XaRkpBA3N/prefix/lib/man and /tmp/tmp.7XaRkpBA3N/prefix/bin/lanc )
+FAIL: half-install: residue left
+PASS: half-install: user file outside product paths kept
+FAIL: --clean-partial failed (rc=2)
+
+SOME FAILED
+
+===== real C+2 Linux tar tests (WSL) =====
+��= =   e x t r a c t   C + 2   t a r   ( 1 7 : 4 3 : 3 4 )   = = 
+ 
+ p k g   f i l e s :   1 7 
+ 
+ = =   A .   v a l i d   f r e s h   i n s t a l l   ( r e a l   6 0 0 M B   p a y l o a d ;   v a l i d a t i o n   +   p o s t - v e r i f y   +   s e l f - c h e c k )   = = 
+ 
+ P A S S :   A   i n s t a l l   e x i t   ( e l a p s e d   3 s )   ( 0 ) 
+ 
+ P A S S :   A   p a y l o a d   v a l i d a t i o n :   1 5   f i l e s 
+ 
+ P A S S :   A   p o s t - i n s t a l l   v e r i f y   +   s e l f - c h e c k   ( l a n c   c o m m i t   b e 2 9 2 d 7 0 ) 
+ 
+ P A S S :   A   i n s t a l l e d   l a n c   - - v e r s i o n :   l a n c   0 . 1 . 0   ( c o m m i t   b e 2 9 2 d 7 0 7 f 5 2 b 8 b c 5 4 5 6 8 d 8 4 2 4 d 5 1 7 6 9 1 d e 4 a 2 4 a c 1 e 4 9 9 2 7 d f 1 9 9 2 e 7 7 d 0 1 c 2 5 0 ) 
+ 
+ P A S S :   A   i n s t a l l e d   l a n c   d o c t o r   0   e r r o r s / 0   w a r n i n g s 
+ 
+ = =   B .   F I - F I N D - 0 1 :   c o r r u p t   i n c o m i n g   b i n / l a n c   ( 0   b y t e s )   o v e r   e x i s t i n g   i n s t a l l   - >   - - f o r c e   r e j e c t e d ,   o l d   i n t a c t   = = 
+ 
+ P A S S :   B   c o r r u p t   i n c o m i n g   b i n / l a n c :   - - f o r c e   r e j e c t e d   ( r c = 1 ) 
+ 
+ P A S S :   B   e r r o r   n a m e s   t h e   f i l e   &   e x p e c t e d   s i z e / b y t e s 
+ 
+ P A S S :   B   e x i s t i n g   i n s t a l l   i n t a c t   ( l a n c   s t i l l   r u n s :   c o m m i t   b e 2 9 2 d 7 0 ) 
+ 
+ P A S S :   B   e x i s t i n g   t r e e   i n t a c t   ( R E A D M E   p r e s e n t ) 
+ 
+ = =   B 2 .   v a l i d   p a c k a g e   w i t h   - - f o r c e   r e c o v e r s / u p g r a d e s   = = 
+ 
+ P A S S :   B 2   v a l i d   - - f o r c e   u p g r a d e   e x i t   ( 0 ) 
+ 
+ P A S S :   B 2   v a l i d   p a y l o a d   v a l i d a t e d 
+ 
+ = =   C .   F I - F I N D - 0 1 :   c o r r u p t   f r e s h   i n s t a l l   - >   r e j e c t e d ,   n o t h i n g   i n s t a l l e d   = = 
+ 
+ P A S S :   C   c o r r u p t   f r e s h :   r e j e c t e d   ( r c = 1 ) 
+ 
+ P A S S :   C   c o r r u p t   f r e s h :   n o t h i n g   i n s t a l l e d 
+ 
+ = =   D .   F I - F I N D - 0 2 :   r e a l   c o p y   f a i l u r e   ( f i l e - s i z e   l i m i t   o n   2 8 2 M B   c l a n g   ~   E N O S P C )   - >   f r e s h   c l e a n u p   = = 
+ 
+ P A S S :   D   c o p y   f a i l u r e :   i n s t a l l   e x i t   ! =   0   ( r c = 1 5 3 ) 
+ 
+ P A S S :   D   c l e a n u p   r a n 
+ 
+ P A S S :   D   n o   h a l f - i n s t a l l   l e f t 
+ 
+ P A S S :   D   u s e r   f i l e   k e p t 
+ 
+ = =   E .   F I - F I N D - 0 2 :   h a l f - i n s t a l l   ( n o   m a n i f e s t )   r e f u s e d ;   - - u n i n s t a l l   - - f o r c e   c l e a n s   = = 
+ 
+ P A S S :   E   p l a i n   - - u n i n s t a l l   r e f u s e s   w i t h   g u i d a n c e 
+ 
+ P A S S :   E   r e f u s e d   u n i n s t a l l   l e f t   f i l e s 
+ 
+ P A S S :   E   - - u n i n s t a l l   - - f o r c e   e x i t   ( 0 ) 
+ 
+ P A S S :   E   p r o d u c t   p a t h s   r e m o v e d 
+ 
+ P A S S :   E   u s e r   f i l e   o u t s i d e   p r o d u c t   p a t h s   k e p t 
+ 
+ 
+ 
+ R E A L   T E S T S   A L L   P A S S 
+ 
+ l e f t o v e r   t m p :   5 4 4 M 
+ 
+ 
