@@ -24,7 +24,7 @@ F-04 clean 环境/安装/升级回滚验证，按以下限制关闭：
 
 ## 3. 仍 OPEN（不随 F-04 关闭）
 
-- **F-03 保持 OPEN**：待 F-02 余项（断电/磁盘满/clean Windows/arm64/Inno 完整等）、H3-overnight（IR-24；HOLD 取消/待重排）、29 FI（15/11/2/1；非 29/29；FI-FIND-01 P0/FI-FIND-02 P1 → F-02/F-03）、P0（IR-01/02/03）、IR-22 限制/F-06、independent/Lead 签核；不写“F-03 全关”。
+- **F-03 保持 OPEN**：待 F-02 余项（断电/磁盘满/clean Windows/arm64/Inno 完整等）、H3-overnight（IR-24；HOLD 取消/待重排）、29 FI（15/11/2/1；非 29/29；FI-FIND-01 P0/FI-FIND-02 P1 → F-02/F-03）、P0（IR-01/02/03/31）+ FI-FIND/IR-29/33（IR-30 P10 草案已关）、IR-22/F-06、independent/Lead 签核；不写“F-03 全关”。
 - **F-02 余项**：硬断电/磁盘满/arm64/Inno 完整等；RHEL/Rocky 9 边界已文档化。
 - **H3-overnight**：IR-24；**HOLD 取消/未启动**（原 22:00 job 已 kill；清单完成/开工后重排）。
 - **29 FI**：**15/11/2/1（非 29/29；FI-FIND-01 P0/FI-FIND-02 P1；E01/E02 P0；C03 待演练；Windows/物理/arm64 待）**；不默认 waiver、P0 不 waiver。

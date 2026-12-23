@@ -18,7 +18,7 @@
 
 ## 1. 当前口径（D103，最高优先）
 
-- **1.0 完整交付 = Gate-L 语言核心 + 其余全部设计清单项（服务器线路已删除 D108；其余无排除项）**：语言/编译器/工具链/GL/GAP；兼容 D93/D94；包/验证 D97/D98/D99；嵌入式；编辑器；Pure/PC；UI 三库；四驱动库；Man-App；N/MR/CC/UX；H4；**宏/L10、GPU/NPU/加速器、原生游戏/W2、P5/W3、完整 U5、GAP-26 认证、原后-BOMB 长尾/非产品线**。**缺一项不算 1.0 完成；不再以 1.x/后-BOMB/可选关闭。**
+- **1.0 完整交付 = Gate-L 语言核心 + 其余全部设计清单项（服务器线路已删除 D108；其余无排除项）**：语言/编译器/工具链/GL/GAP；兼容 D93/D94；包/验证 D97/D98/D99；嵌入式；编辑器；Pure/PC（**含 D112 默认应用：Firefox via 隔离 Linux VM 默认浏览器、图片查看/编辑器、视频播放器；目录/构建白名单**）；UI 三库；四驱动库；Man-App；N/MR/CC/UX；H4；**宏/L10、GPU/NPU/加速器、原生游戏/W2、P5/W3、完整 U5、GAP-26 认证、原后-BOMB 长尾/非产品线**。**缺一项不算 1.0 完成；不再以 1.x/后-BOMB/可选关闭。**
 - **顺序**：先完成主线核心；其他线路在主线上线后按 D72 阶段推进；不抢主线 P0/资源；BOMB-01 既有清单/发射门不变。
 - **硬平台/硬件边界保留**：8/16 位、XT/AT、macOS host/target、Windows 内核驱动/反作弊、WebView/Electron、C++ ABI/动态加载、通用 Web/后端/云原生；**Xtensa 由 D109 改为 Tier 3 规划（厂商工具链/MIR→C 优先、先 spike、不入 Gate-L/1.0 must、语言零改动；ESP32/S3 先、S2/ESP8266 另列；不承诺全部 Xtensa）**；通用宏/L10 纳入 1.0 但不塞入语言核心。**服务器产品线/服务器完整栈/服务器 profile 已由 D108 从设计文档与 1.0 删除**；只保留 std/Pure 内部必需系统基础；**1.0 = Gate-L + 其余设计清单项（服务器除外，其余无排除项）**；聚焦嵌入式+独立生态。
 - **Android 相关设计/清单已彻底删除**：不再有 Android native/`.so`/JNI/NDK/`cdylib`/JNI 属性/Android 工程/测试/验收条目；不得恢复/写回。编辑器文档中的 Android Studio 风格/主题仅指 IDE 视觉交互参照，不是 Android 目标。
@@ -40,6 +40,7 @@
 | D101–D103 | 1.0 纳入全部设计清单项；主线先、其他后；无排除项 | 19 §4.24–§4.26 |
 | D108/D109 | 服务器删除；聚焦嵌入式+独立生态；Xtensa Tier 3 规划；Pure 安全口径；F-04 带限制关闭；恢复优先级；开放生态 | 19 §4.31–§4.32 |
 | D110/D111 | Pure CLI/凭据/改密（每窗口 step-up/TPM 密封/Argon2id/改密带外）；文件索引 DB（默认关）、安全组（本地）、可疑痕迹、IP 国家风险 | 19 §4.33–§4.34；Pure 14/22/13 |
+| D112 | Pure 默认应用：Firefox（隔离 Linux VM/PCK，非原生；自研浏览器后置/不进 1.0）、图片查看/编辑、视频播放；目录/构建白名单（文件与执行保护，不是网络安全组） | 19 §4.35；Pure 23/24/22 §13.4 |
 
 ## 2. 角色与写入规则
 
@@ -54,7 +55,7 @@
 - **只提交自己的文件**：禁止 `git add -A`/`git add .`/整目录盲加；提交前核对 staged；不提交他人 WIP；不 force push/不改 remote/不 reset --hard/clean；push 只推 `main`。**不要把主线 WIP 代码/文档夹带进文档提交**。
 - **全量门**：同一时间只允许一个 `scripts\check.cmd`；主线门中修复 AI 只读/待命；D91。
 - **NPU 口径（2026-12-22 D104）**：D103 把 GPU/NPU/加速器列入 1.0（阶段后置）；**D104 已补最小设计 `设计文档/25-NPU、GPU与加速器设计.md` + GAP-32**；语言不加 AI/NPU 关键字/张量类型，模型/加速走 C ABI/FFI+驱动/系统服务；**D105（用户 2026-12-22 问模拟/你看着来）**：1.0 NPU 项按**模拟/契约基线**验收（设计+C ABI+mock/simulated backend+契约/安全负例/回退；不要求真实硬件，GAP-32a 仍开放）；真实硬件/性能/认证另列 **GAP-32b**（不宣称）；**D106（用户 2026-12-22）：真实卡目标收窄为华为 Ascend 系列（Ascend 310P/910B、Atlas 300I 等），其他品牌不承诺/不实现/不测试；硬件数月后；**首选 PCIe 推理卡（Atlas 300I 系列），开发板非必需/仅可选；宿主需 Linux+PCIe 槽/供电/散热+CANN**；当前仅设计 v0.1，无实现/硬件证据**；**用户 2026-12-22 晚：无卡，实机测试先不做，GAP-32b 延后；D105 模拟基线继续**；**不得宣称已支持华为/任何 NPU/1.0 NPU 项完成**；旧冲突已清。
-- **环境/CI（2026-12-22 18:50 更新）**：Linux 全量走 **GitHub Actions Linux full + 主线可移植性 spike**；Hyper-V/HypervisorPlatform/VirtualMachinePlatform/WSL 功能 **Enabled**；WSL 3.0.5 + Ubuntu 2 已装（首次启动/初始化待确认）；QEMU TCG/WHPX 可用（Alpine 探针均 PASS）；**GHA clean runner 与本地 QEMU/Hyper-V/WSL VM 可作 clean VM/VM-offline 部分证据（标虚拟；WSL 非 clean OS；待实跑）**；Fedora/RHEL VM 需镜像、Windows VM 需 ISO/许可、cloud image 待用户批准；**真机/物理 UEFI/板卡/NPU/arm64/物理 air-gap 仍 ENV_BLOCKED**；详见 `docs/l9.5/env-audit-and-ci-decision-2026-12-22.md`。
+- **环境/CI（2026-12-23 更新；HOLD）**：Linux 全量走 GitHub Actions；WSL Ubuntu 已可用；QEMU TCG/WHPX 可用；**clean Win11/Fedora 43/Rocky 10/clean Linux VM 已跑（F-04 带限制关闭）**；**真机/物理 UEFI/板卡/NPU/arm64/物理 air-gap 仍 ENV_BLOCKED**；C+2 非 release-ready；HOLD 清单整理；详见 HANDOFF/总览/F-04 记录。
 - **轮末清孤儿**：只清本轮/自己启动的测试进程；先查 PID/命令行/父进程，禁止全局按名杀；具体规则见旧版 AGENTS（git 历史）与 HANDOFF；清不掉报告并阻塞下一轮。
 
 ## 3. 顺序与门（D72/D103）
