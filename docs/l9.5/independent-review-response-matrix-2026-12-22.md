@@ -453,3 +453,32 @@
 | P11 FI 闭合 | **不变**：IR-31/IR-32 保持 CLOSED_BY_REVIEW；C+3 归档 10/10、C+2 9/9；F-03/F-02 OPEN；F-04 不变 |
 | 状态/待办 | H3 22:00（20:2x 未启动；queued 17:36）；29FI 17/12/0/0（Windows FI 待 verify 归并；非 29/29）；F-03/F-02 OPEN；F-04 不变；P0 不 waiver；L2；housekeeping（manifest c3.status/next、verify_commit、F-04 L44、HANDOFF、freeze dev-latest R26→R27） |
 | 总判定 | **Gate-L NOT PASSED；1.0 未完成；C+3 已冻结为候选但非 release-ready、未发布；无发布；P0 不 waiver；L2** |
+
+---
+
+## P14：29FI 22/7/0/0 归并、IR-38 跨平台复现、发布冻结与 IR-39（2026-12-23 20:39–21:05）
+
+> 详证：`independent-review-p14-29fi22-ir38-releasefreeze-2026-12-23.md`；状态 v14；候选 C §17；复评计划 §22。**不代签/不写 C+3 release-ready/发布/全过；P0 不 waiver；L2**。
+
+### P14 状态表（39 发现；v14）
+
+| 状态 | 计数 | 发现 |
+|---|---|---|
+| CLOSED_BY_REVIEW | **21** | P0 1：IR-31；P1 7：IR-05/07/15/20/26/32/36；P2 13：IR-13/14/17/18/19/21/23/25/27/30/33/34/37 |
+| CLOSED_WITH_LIMITATIONS (user signoff) | 1 | IR-06（F-04；非全过） |
+| FIXED_AWAITING_REVIEW | 4 | IR-04/08/16/22 |
+| PARTIAL | 4 | IR-09/10/11/12 |
+| **OPEN** | **9** | **P0 3**：IR-01/02/03；**P2 6**：IR-24/28/29/35/**38/39**；P1 0 |
+
+### P14 关键判定
+
+| 项 | 判定 |
+|---|---|
+| **29 FI** | **22 EXECUTED / 7 PARTIAL / 0 / 0**（Windows WinFi 归并：B05/B08/B09/D03/D04→EXECUTED；B01/B02/B03/B04/D01/E03/E02 PARTIAL）；E01 EXECUTED、C03 限定 PASS、A 7/7；**非 29/29**；H3 22:00；verify WinFi 复核 raw 一致 |
+| **IR-38 [P2]** | **保持 OPEN（跨平台确认）**：Linux/C+3 损坏已装 manifest → `--version` rc0、`doctor` rc0/0/0 不告警；plain/`--force`/升级/重装 fail-closed rc1（无静默删/半删；需手工清理/恢复 manifest）；Windows Inno 卸载安全；诊断+恢复 UX 缺口；非 P0/P1；不阻断 C+3 冻结/FI/发布冻结 |
+| **IR-35 [P2]** | 保持 OPEN：Windows FI 已归并；仍缺 C+3 Rocky/RHEL/Fedora、musl/C+2 LLVM、clean-SDK env、0.1.0↔0.1.1 夹具、B04、D01、E03 注入、B01 UAC、全新快照/离线抓包；F-04/F-03 不关闭 |
+| **发布冻结 D121–D126** | `release.yml` 停用 `56b9f52b`（20:31:46；无 push/仅 workflow_dispatch 自检/3 上传 if:false/contents read）核实；R27 上传 20:14–20:20（停用前）；无 C+3 上传；无停用后新发布；其他 GitHub 正常；正式发布待 1.0 全清单+全部门+全测试/验收+用户明确同意 |
+| **IR-39 [P2] OPEN（新）** | GitHub API：**dev-latest prerelease 仍公开存在**（id 479127198；R27 9 资产；updated 20:20:59；tag `dev-latest`→`ad1369bb`；非 C+3），而 **D126/AGENTS 称“用户删已上传 Releases”**（D124 称未删/未私有化）→ 不一致；请用户/Lead 确认删除（Release+tag）或保留历史+更正措辞；非产品缺陷；不阻断 C+3/FI |
+| P11 FI 闭合/C+3 | 不变：IR-31/IR-32 CLOSED_BY_REVIEW；C+3=E4 `9b504a93` 内部冻结候选（D119/D120）；C+3 10/10、C+2 9/9；C+2 保留（DEFECT 2；只读）；B5 不入；无 release-ready/发布 |
+| 状态/证据 | H3 22:00 未启动（20:4x）；manifest updated 20:55（verify_commit 1b3074a7；c3.status frozen_candidate_p13_verified；ir38 OPEN；release_policy D121–D126）；verify 1b3074a7/8c28ac27；F-04 不变；P0 不 waiver；L2 |
+| 总判定 | **Gate-L NOT PASSED；1.0 未完成；C+3 内部冻结候选；非 release-ready、未发布；发布冻结（仅停 GitHub Release）；无发布；P0 不 waiver；L2** |

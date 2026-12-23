@@ -287,3 +287,18 @@
   5. **C+3 发布决定（用户；当前不建议）**：C+3 已冻结候选；非 release-ready；发布由用户；C+2 保留（DEFECT 2；只读）；C+1/C 保留；B5 不入；dev-latest=R27（B5）非 C+3；无 GHA release；不写发布/全过/Gate-L/1.0。
   6. **Lead/verify housekeeping**：manifest c3.status/c3.next/verify_commit/F-04 L44/HANDOFF/readiness c3；freeze 文档 dev-latest R26→R27；C+3 freeze carry 补 IR-38；Windows FI 归并；C+2 归档/fixtures 只读。
   7. **P0/Gate-L**：GAP-25/GL-11 主线进展；P0 IR-01/02/03；29FI 余项（H3/E02、Windows FI 部分、物理/arm64/真实断电）；F-02 余项/F-03；IR-24/28/29；P14 复核。
+
+---
+
+## 22. P14（29FI 22/7/0/0 + IR-38 跨平台 + 发布冻结 + IR-39）与 P15 触发（2026-12-23 20:39–21:05）
+
+> 详证：`independent-review-p14-29fi22-ir38-releasefreeze-2026-12-23.md`；候选 C §17；矩阵 P14；状态 v14。**不代签/不写 C+3 release-ready/发布/全过；P0 不 waiver；L2**。
+
+- **已核（P14）**：29FI 22/7/0/0（verify WinFi 归并；B05/B08/B09/D03/D04 EXECUTED；B01/B02/B03/B04/D01/E03/E02 PARTIAL；非 29/29）；IR-38 Linux/C+3 跨平台复现（version/doctor 0/0 不告警；卸载/升级/重装 fail-closed rc1 安全；无静默删/半删；人工恢复；Windows Inno 安全；保持 OPEN P2）；IR-35 OPEN；发布冻结 D121–D126（release.yml 停 56b9f52b；R27 上传停用前；C+3 未上传；无停用后新发布；其他 GitHub 正常；正式发布条件）；**IR-39 [P2] OPEN**（dev-latest R27 仍公开 vs D126“用户删已上传 Releases”/D124 未删）；P11 FI 闭合/C+3 内部冻结不变；H3 22:00 未启动。
+- **P15 触发/复评项**：
+  1. **H3 22:00/E02**：H3 8h 完成 → E02/H3/29FI（22/7/0/0→…）；不写 29/29；P0 不 waiver。
+  2. **IR-39**：用户/Lead 决定删除 dev-latest（Release+tag）或保留历史并更正 D126/AGENTS/D124/HANDOFF；API 复核 releases/tag；release.yml 保持停用；C+3 永不上传；P15 复核。
+  3. **IR-38**：owner 决定修复（doctor 告警/诊断码+可行动恢复；D16 是否覆盖 install-manifest）或文档化限制+回归测试；文档两平台差异；verify/P15 复核。
+  4. **29FI 7 PARTIAL/IR-35**：B01 交互 UAC、B02/B03 版本夹具、B04 中断、D01 回滚失败、E03 注入；C+3 Rocky/RHEL/Fedora、musl/C+2 LLVM、clean-SDK env、全新快照/离线抓包；F-04/F-03 不因此关闭。
+  5. **发布冻结执行复核**：release.yml 停用持续（无 push/上传 if:false/contents read）；无新 Release/资产；其他 GitHub 正常；内部包仅本地；正式发布待 1.0 全清单+全部门+全测试/验收+用户明确同意；C+3 内部冻结候选；C+2 保留（DEFECT 2；只读）；B5 不入；dev-latest 见 IR-39。
+  6. **P0/Gate-L**：GAP-25/GL-11 主线进展；P0 IR-01/02/03；29FI 余项；F-02 余项/F-03；IR-24/28/29；P15 复核。

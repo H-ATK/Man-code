@@ -407,3 +407,17 @@
 - **IR-35 [P2] OPEN**：Windows FI 补 C+3 Windows 新 hash 证据；仍缺 C+3 Rocky/RHEL/Fedora、musl/C+2 LLVM、clean-SDK env、0.1.0↔0.1.1 夹具、B04、D01 回滚失败、E03 注入、B01 UAC、全新快照/离线抓包；F-04/F-03 不因此关闭。
 - **计数**：38 发现；CLOSED_BY_REVIEW **21**（P0 1/P1 7/P2 13）；CLOSED_WITH_LIMITATIONS 1；FIXED 4；PARTIAL 4；**OPEN 8**（P0 3：IR-01/02/03；P2 5：IR-24/28/29/35/**38**）。
 - **状态**：C+3 候选冻结、非 release-ready/未发布；C+2 保留（DEFECT 2；只读）；C+1/C 保留；B5 不入；dev-latest=R27（B5）非 C+3；无 GHA release；H3 22:00；29FI 17/12/0/0；F-03/F-02 OPEN；F-04 不变；**Gate-L NOT PASSED；1.0 未完成；无发布；P0 不 waiver；L2**。
+
+---
+
+## 17. P14：29FI 22/7/0/0、IR-38 跨平台复现、发布冻结（D121–D126）与 IR-39（2026-12-23 20:39–21:05）
+
+> 详证：`independent-review-p14-29fi22-ir38-releasefreeze-2026-12-23.md`；矩阵 P14；状态 v14；复评 §22。**不代签/不写 C+3 release-ready/发布/全过；P0 不 waiver；L2**。
+
+- **29FI = 22/7/0/0**（Windows WinFi 归并；B05/B08/B09/D03/D04 EXECUTED；B01/B02/B03/B04/D01/E03/E02 PARTIAL；E01 EXECUTED、C03 限定 PASS、A 7/7；非 29/29；H3 22:00）；readiness c3 4/24/0/4/1/0 不变。
+- **IR-38 [P2] 保持 OPEN（跨平台确认）**：Linux/C+3 损坏 manifest → version/doctor rc0 不告警（doctor 0/0）；卸载/升级/重装 fail-closed rc1（无静默删/半删；人工清理/恢复）；Windows Inno 安全；诊断+恢复 UX 缺口；建议 doctor 告警/诊断码+可行动恢复+文档两平台差异+D16 语义+测试；不阻断 C+3 冻结/FI/发布冻结。
+- **IR-35 [P2] OPEN**：Windows FI 已归并；仍缺 C+3 Rocky/RHEL/Fedora、musl/C+2 LLVM、clean-SDK env、版本夹具、B04、D01、E03 注入、B01 UAC、全新快照/离线；F-04/F-03 不关闭。
+- **发布冻结 D121–D126**：`release.yml` 停用 `56b9f52b`（20:31:46）核实；R27 上传于停用前；无 C+3 上传；无停用后新发布；其他 GitHub 正常；正式发布待 1.0 全清单+全部门+全测试/验收+用户明确同意。
+- **IR-39 [P2] OPEN（新）**：GitHub API 显示 `dev-latest` prerelease（R27/B5；9 资产；tag `dev-latest`）仍公开，与 D126“用户删已上传 Releases”（D124 未删）不一致；用户/Lead 决定删除（Release+tag）或保留历史+更正措辞；C+3 未上传；非产品缺陷；不阻断 C+3/FI。
+- **计数**：39 发现；CLOSED_BY_REVIEW 21（P0 1/P1 7/P2 13）；CLOSED_WITH_LIMITATIONS 1；FIXED 4；PARTIAL 4；**OPEN 9**（P0 3：IR-01/02/03；P2 6：IR-24/28/29/35/38/39）。
+- **状态**：C+3 内部冻结候选（非 release-ready/未发布）；C+2 保留（DEFECT 2；只读）；C+1/C 保留；B5 不入；发布冻结；Gate-L NOT PASSED；1.0 未完成；无发布；P0 不 waiver；L2。
