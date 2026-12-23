@@ -7,11 +7,11 @@
   "auto_round_status": "B5-R25 完成（E01/E02 候选 C+2 证据重生成；测试 1771；E01/E02 仍 OPEN 待 H3 22:00+P10/P11；无主线代码改动）；B5-R26+ 待续（17:35 恢复；goal 余量见台账）",
   "handoff_doc": "C:/Users/20823/Desktop/Man语言开发/规划清单/Man交接清单.md（2026-12-19 迁入项目仓；滚动交接清单：每轮结束直接覆盖“进行到哪一步/下一步做什么”；无 workspace 镜像；已列入 workspace 恢复清单检查）",
   "final_audit": "docs/l9.5/final-audit-2026-12-18-100.md（100/100 收口审计：91–100 已完成/未做/问题/继续方式；Gate-L 未过、无发布；额度用尽→自动轮次停止，需用户续期后从第 243 轮继续）；90/90 见 docs/l9.5/final-audit-2026-12-18-90.md；80/80 见 docs/l9.5/final-audit-2026-12-18-80.md；70/70 见 docs/l9.5/final-audit-2026-12-17-70.md；60/60 见 final-audit-2026-12-17-60.md；50/50 见 final-audit-2026-12-16-50.md",
-  "updated_at": "2026-12-23T18:12:00+08:00",
+  "updated_at": "2026-12-23T18:16:00+08:00",
   "commit": "c5f02341",
-  "docs_commit": "34ce4f98",
+  "docs_commit": "4071026d",
   "worktree_clean": false,
-  "worktree_notes": "2026-12-23 18:10：independent P10 已提交 59b643d5；docs 索引编辑完待提交；repair WIP（dist/linux/install.sh + smoke）；mainline B5-R25 WIP（HANDOFF/KNOWN_PITFALLS/主线证据 17:58）+ 锁 17:39 未释放；verify FI 重测 QEMU 18:03；P10/checklist 草稿已落库；其余 WIP 为各 owner 范围。",
+  "worktree_notes": "2026-12-23 18:15：lock 17:39 为空目录、18:15 Lead 按 stale 释放（无 cargo/qemu/check；主线 17:58 后无写入）；mainline B5-R25 仍未提交（HANDOFF/KNOWN_PITFALLS/主线证据 WIP）；repair-485 WIP（install.sh/smoke/docs/l6）待提交交付；docs 已提交 4071026d；verify 6f169526；independent 59b643d5；其余 WIP 各 owner 范围。",
   "tests": 1771,
   "diag_codes": 102,
   "stage": "B5-R25/40（完成；E01/E02 候选 C+2 证据重生成；E01/E02 仍 OPEN 待 H3/P10/P11；B5-R26+ 待续）",
@@ -719,19 +719,17 @@
     {
       "id": "FI-FIND-01",
       "case": "D01",
-      "severity": "P0 (independent P10 初步；未定稿)",
-      "status": "OPEN/阻断",
+      "severity": "P0/IR-31 OPEN",
+      "status": "RETEST 19/19 PASS (repair-485 snapshot sha256 38645def); repair-485 未提交/交付; delivered hash 待确认；若≠38645def 重跑",
       "owner": "repair",
-      "summary": "install.sh 升级/回滚不校验 payload；旧包 bin/lanc 截 0 字节仍 --force rc0；version/doctor 无输出 rc0 → 静默损坏安装；有效包重装恢复",
-      "effect": "C+2 不可 release-ready/发布阻断；F-02/F-03；C+3 待定"
+      "effect": "C+2 不可 release-ready/发布阻断；F-02/F-03；C+3 待定；P11"
     },
     {
       "id": "FI-FIND-02",
       "case": "B08",
-      "severity": "P1 (independent P10 初步；未定稿)",
-      "status": "OPEN",
+      "severity": "P1/IR-32 OPEN",
+      "status": "RETEST 19/19 PASS (repair-485 snapshot; ENOSPC 清理/--clean-partial); 待交付 hash；P11",
       "owner": "repair",
-      "summary": "Linux fresh ENOSPC 留半装（无 manifest）；--uninstall/--force 拒绝；手工 rm -rf",
       "effect": "F-02"
     }
   ],
@@ -809,11 +807,22 @@
     "note": "非 Windows 定时任务；会话/主机重启需重排"
   },
   "readiness_c2": {
-    "counts": "EVIDENCE 4/PARTIAL 22/MISSING 0/ENV 4/BLOCKED 1/DEFECT 2 (REL-08/09)",
-    "rel07": "PARTIAL",
-    "ir33": "reflected",
-    "updated": "2026-12-23 17:56",
+    "total": 33,
+    "counts": "EVIDENCE 4/PARTIAL 22/MISSING 0/ENV 4/BLOCKED 1/NOT_RUN 0/DEFECT 2 (REL-08/09)",
     "release_gate_ready": false,
-    "note": "FI-FIND-01 P0/IR-31; FI-FIND-02 P1/IR-32; C+2 不可 release-ready/C+3"
+    "updated": "2026-12-23 17:56",
+    "note": "P10 定稿 59b643d5；IR-33 收窄；FI-FIND 复测 19/19 待交付 hash"
+  },
+  "verify_commit": "6f169526",
+  "lock": {
+    "status": "released_by_lead",
+    "released_at": "2026-12-23T18:15:00+08:00",
+    "reason": "stale empty dir since 17:39; no cargo/qemu/check; mainline writes stopped 17:58; B5-R25 still uncommitted; repair/docs blocked",
+    "note": "mainline on resume should commit B5-R25 and re-acquire lock if needed"
+  },
+  "repair_485": {
+    "status": "retest_19_of_19_pass_pending_commit_delivery",
+    "snapshot_sha256": "38645def…",
+    "note": "repair-485 WIP not committed; delivered hash confirm; if different rerun; C+2 old install.sh remains blocked"
   }
 }

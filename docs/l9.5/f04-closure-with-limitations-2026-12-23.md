@@ -28,6 +28,7 @@ F-04 clean 环境/安装/升级回滚验证，按以下限制关闭：
 - **F-02 余项**：硬断电/磁盘满/arm64/Inno 完整等；RHEL/Rocky 9 边界已文档化。
 - **H3-overnight**：IR-24；**今晚 22:00 已重排，未启动**（C+2 worktree 8h；非 Windows 定时任务；会话/主机重启需重排）。
 - **29 FI**：**16/11/2/0（非 29/29；C03 17:51 限定 PASS、非绝对零外连；E01/E02 P0 仍 NEEDS_MAINLINE/H3；FI-FIND-01 P0/FI-FIND-02 P1；Windows/物理/arm64 待）**；不默认 waiver、P0 不 waiver。
+- **FI-FIND-01/02 修复复测（verify 6f169526，18:1x）**：repair-485 工作树快照（`sha256 38645def…`）clean VM **19/19 PASS**（损坏 payload 拒绝/旧安装保持/无半装/ENOSPC 自动清理/--clean-partial/回滚/零残留）；**repair-485 尚未提交/交付，交付 hash 若≠38645def 需重跑；C+2 仍含旧 install.sh 不可 release-ready；C+3 待定；F-02/F-03 不关闭；P11 待 repair 交付+hash 确认+independent 复核**。
 - **P0/GAP-25/GL-11/1.0 其余线**；**Gate-L NOT PASSED；1.0 未完成；无发布**。
 
 ## 4. 限制/不宣称
