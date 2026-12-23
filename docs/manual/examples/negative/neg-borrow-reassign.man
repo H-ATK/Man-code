@@ -1,0 +1,23 @@
+// 反例：Vec 重赋值后旧映射/旧贷款结束、新元素贷款保留 → 期望 E-BORROW-CONFLICT（B6-R15；教程 §7/§15.3）
+// 验证：lanc --check docs/manual/examples/negative/neg-borrow-reassign.man 应失败并含 E-BORROW-CONFLICT
+// 说明：v = vec_new() 丢弃旧 Vec → 旧 a 的贷款结束（写 a 允许）；
+//       vec_push(v, &mut b) 新元素贷款从重赋值起生效；q = &mut *v[0] 活跃期间写新 b → 拒绝（Rust 同）。
+//       旧映射残留会误报写旧 a / 漏报写新 b，R15 已修；更复杂重赋值（s.v = other_vec 等）边界见 §15.3。
+
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+
+fn main() i64 {
+    let mut a: i64 = 1i64
+    let mut b: i64 = 2i64
+    let mut v: Vec<&mut i64> = vec_new()
+    vec_push(v, &mut a)
+    v = vec_new()
+    vec_push(v, &mut b)
+    let q: &mut i64 = &mut *v[0]
+    b = 5i64
+    *q = 6i64
+    return 0
+}

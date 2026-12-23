@@ -1,0 +1,25 @@
+// 反例：运行时下标借用多基聚合期间写根 → 期望 E-BORROW-CONFLICT（B6-R14；教程 §7/§15.3）
+// 验证：lanc --check docs/manual/examples/negative/neg-borrow-runtime-index.man 应失败并含 E-BORROW-CONFLICT
+// 说明：i 是函数参数（真正运行时下标，非常量局部）；arr 的每个元素是 &mut i64。
+//       q = &mut *arr[i] 活跃期间写 a（arr[0] 的基）与 Rust 一样拒绝；
+//       常量下标（arr[0]）仍精确，`*q = 6i64` 本身与 q 末次使用后写根是允许的（见 14.3/14.4 说明）。
+
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+
+fn f(i: u64) i64 {
+    let mut a: i64 = 1i64
+    let mut b: i64 = 2i64
+    let mut arr: [&mut i64; 2] = [&mut a, &mut b]
+    let q: &mut i64 = &mut *arr[i]
+    a = 5i64
+    *q = 6i64
+    return 0
+}
+
+fn main() i64 {
+    let n: i64 = f(0u64)
+    return n
+}

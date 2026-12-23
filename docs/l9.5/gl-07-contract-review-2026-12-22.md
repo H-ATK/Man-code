@@ -25,6 +25,23 @@
 - warn：`termcheck` 出厂但不在 `--help`（18 已标“未写 usage”；是否补 help 见 requests R-03，需主线/Lead 决定）。
 - info：28 extras（已分诊入 18 §4.5）；`no_std` 规划；`packed`/`align`/`repr` 在 `UNSUPPORTED_ATTRS` 的特殊构成；`termcheck`/`test` 不在 `cli::subcommand_help` 表（`test` 由 `test_runner` 自己打印 help）。
 
+## 0.1 2026-12-24 复核（十一期；B6-R15 后；不改 18/核心）
+
+> 触发：D142/task-26；只读复跑（`-CheckOnly` + 证据落 `docs/l9.5`）；**未改 `设计文档/18`、`设计文档/03`、核心**；证据：`gl-07-contract-diff-2026-12-24.{md,json}`、`gl-07-bi-contract-2026-12-24.{md,json}`；`lanc` 用现有 `target/debug/lanc.exe`（mtime 2026-12-24 07:19:09；未重建）。
+
+| 契约面 | 2026-12-22（历史） | **2026-12-24（当前）** | 说明 |
+|---|---|---|---|
+| `contract-all -CheckOnly` | 0 fail / 1 warn / 5 info | **0 fail / 2 warn / 5 info（PASS；exit 0）** | areas：diagnostics 102 codes/28 extras/0 missing PASS；attrs PASS；keywords PASS；cli PASS |
+| `contract-bi -CheckOnly` | 0 fail / 0 warn / 3 info | **0 fail / 1 warn / 3 info（PASS；exit 0）** | 规模：03 rows=32 names=85；18 §7 ids=32 names=84；source funcs=126/types=31/forms=3；03↔18 计数一致（32/32） |
+
+**当前 warn（不阻断 -CheckOnly；未改 18/核心）**：
+- `contract-all` → `cli`: **`shipped_not_in_help_termcheck`**：`termcheck` 出厂但不在 `--help`（18 §8.1 已标“未写 usage”）→ 既有 **R-03**（主线/Lead 二选一）。
+- `contract-all` → `cli`: **`binary_stale`**：`lanc`（07:19:09）早于最新 crate 源（07:20:27；R16 在途）→ **瞬态/环境性**，非契约漂移/非文档偏差；R16 重建/CI 后重跑应自动消失（本线未重建 lanc）。
+- `contract-bi` → **`names_only_in_03`**：**`hashmap_entries`** 在 03 BI 表但不在 18 §7（2026-12-22 曾 0 warn；后 03 增 `hashmap_entries` 未同步 18 §7）→ **新请求 R-11**（Lead/设计 owner：18 §7 补一行或 03 调整；本线不改 18/03）。
+- info（非 fail，已说明）：28 extras；`no_std` 规划；`packed`/`align`/`repr` 特殊构成；`termcheck`/`test` 不在 `subcommand_help` 表；BI-30 行 4 格；9 个 03 名未在解析源码集（`Arc,Cell,CStr,c-str,fmt::write,log,MaybeUninit,Rc,RefCell`）；source-only 78 函数（BI 为 32 项概念索引，非全函数表）。
+
+**结论**：文档↔源码无 fail 级漂移；**R-03/R-11 待 Lead/设计 owner 决定**；`binary_stale` 待 R16 重建后复跑确认；**不宣称 0 warn**；契约状态以本次证据为准（14 章/计划旧“0 fail / 0 warn”已更新）。**不改 18/03/核心；不宣称 Gate-L 通过/发布**。
+
 ## 0. 结果对照（修复前 → 修复后）
 
 | 契约面 | 修复前 fail | 修复后 fail | 修复后 warn | info | 来源 |

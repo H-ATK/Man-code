@@ -1,6 +1,6 @@
 {
   "kind": "man-manual-examples/1",
-  "updated": "2026-12-22",
+  "updated": "2026-12-24",
   "description": "GL-05 可运行示例清单：每个 ✅ 示例由 scripts/manual-verify.ps1 在本机用 lanc --run / lanc test 实测；负例由 lanc --check / lanc audit unsafe 实测。⬜ 规划示例不在本清单（见教程第 12 章与第 8.4 节）。",
   "not_covered_here": [
     "QEMU/裸机：UART（教程第 11 章）、#[entry]/#[interrupt]/asm! 启动、Cap/MMIO 运行（需要 QEMU 或目标机；见 docs/manual/00-零基础教程.md §9/§11 与 boot/、crates/lanc/tests/fixtures/）",
@@ -180,6 +180,22 @@
       "audit": true
     },
     {
+      "id": "18-vec-sort-search",
+      "file": "18-vec-sort-search.man",
+      "chapter": "§6.6 + B6-R9–R13",
+      "features": ["vec_sort(Vec<bool>/String/f64/f32>)", "vec_contains/vec_position/vec_binary_search", "NaN 总序 + IEEE 查找语义"],
+      "status": "current",
+      "mode": "run",
+      "expect_exit": 0,
+      "expect_stdout": [
+        "bool=false false true true bs=1,2 pos=0",
+        "str=true,false 3,0 bs=1,3,-1",
+        "f64=-1 2 3.5 NaN NaN",
+        "f64s=true,false 2,-1 bs=2,-1,4",
+        "f32=-3 0.5 2.25 contains=true bs=2"
+      ]
+    },
+    {
       "id": "neg-use-after-move",
       "file": "negative/neg-use-after-move.man",
       "chapter": "§7.3",
@@ -259,6 +275,24 @@
       "status": "negative",
       "mode": "audit",
       "expect_error_code": "E-UNSAFE-REASON"
+    },
+    {
+      "id": "neg-borrow-runtime-index",
+      "file": "negative/neg-borrow-runtime-index.man",
+      "chapter": "§7 + §15.3（B6-R14）",
+      "features": ["运行时下标多基聚合期间写根 → 编译错误"],
+      "status": "negative",
+      "mode": "check",
+      "expect_error_code": "E-BORROW-CONFLICT"
+    },
+    {
+      "id": "neg-borrow-reassign",
+      "file": "negative/neg-borrow-reassign.man",
+      "chapter": "§7 + §15.3（B6-R15）",
+      "features": ["Vec 重赋值后新元素贷款保留 → 编译错误"],
+      "status": "negative",
+      "mode": "check",
+      "expect_error_code": "E-BORROW-CONFLICT"
     }
   ]
 }
