@@ -456,3 +456,15 @@
 - **B6**：R15 抽样通过（attempt2 741.2s/1789/0/6/146+QEMU 8/8；仅 ci；release 未触发；dev-latest R27 未新增；GAP-03 OPEN/P0 不 waiver；H3 非性能基准）；R16 WIP 不计证据；唯一 core writer。
 - **计数**：40 发现；CLOSED_BY_REVIEW 22（P0 1/P1 7/P2 14）；CLOSED_WITH_LIMITATIONS 1；FIXED 4；PARTIAL 4；**OPEN 9**（P0 3：IR-01/02/03；P2 6：IR-28/29/35/38/39/40）。
 - **状态**：C+3 内部冻结候选；发布冻结；F-04 不变；Gate-L NOT PASSED；1.0 未完成；无发布；P0 不 waiver；L2。
+
+---
+
+## 21. P18：IR-40 修复 targeted 复核（D143）——未关闭：残留 R1–R5（2026-12-24 07:32–08:00）
+
+> 详证：`independent-review-p18-ir40-verify-2026-12-24.md`；矩阵 P18；状态 v18；复评 §26。
+
+- **已修**：manifest 核心（stage/verify_commit/independent/mainline/b6/open_ir v17+IR-40/ir40/readiness/f04/c3）；AGENTS 正文；HANDOFF L44/L77/L12/L32；**F-04 类通过**（结论/限制/签核不变；L25 补丁；§5 历史）；19 D143。
+- **残留（IR-40 保持 OPEN）**：R1 HANDOFF L7 仍 39 发现 v15/OPEN 8；R2 HANDOFF L3 顶部“当前 17:35/B5-R25+”（L12 历史说明之前）、L49/L81 旧 17:35/HOLD；R3 HANDOFF L46 “C+3 待 Lead/用户定”；R4 AGENTS L5 “39 发现 v17：40 发现”；R5 manifest `gates.install`/顶层 `install` “C+3 待定”、`gates.ci` “HOLD”、顶层 `ci` “R28…29FI 22/7/0/0”、`candidate_c2.note` “C+3 待 Lead/用户定”。
+- **修后**：P18b/P19 复核 → IR-40 CLOSED；40 发现；CLOSED 23；OPEN 8（P0 3：IR-01/02/03；P2 5：IR-28/29/35/38/39）。
+- **计数（P18 读数）**：40 发现；CLOSED 22；CWL 1；FIXED 4；PARTIAL 4；OPEN 9（P0 3；P2 6：IR-28/29/35/38/39/40）。
+- **不变**：29FI 23/6/0/0；readiness 4/24/0/4/1/0；F-03/F-02 OPEN；F-04 CWL；IR-39 OPEN（dev-latest R27 仍公开）；C+3 冻结；发布冻结；Gate-L NOT PASSED；1.0 未完成；无发布；P0 不 waiver；L2。

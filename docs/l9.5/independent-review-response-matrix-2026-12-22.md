@@ -555,3 +555,23 @@
 | IR-35/38/28 | 均 OPEN（余项/D03 诊断/flake）；非阻断 |
 | B6-R15/R16 | R15 `83e45f74`：attempt1 536.7s exit1（dyn_storage，已修）→ **attempt2 741.2s/1789/0/6/146+QEMU 8/8**；**仅 ci、release 未触发、dev-latest R27 未新增**；GAP-03 OPEN/P0 不 waiver；H3 非性能基准；**R16 WIP 未提交（l-borrow；1790/borrow 58 为 WIP 声明；无门/CI）不计证据**；唯一 core writer |
 | 状态 | D142：主线唯一 core writer（B6-R16）；verify task-24；independent task-25；docs task-26；repair 待命；Gate-E/S/编辑器/Pure/UI/驱动/Man-App 未开；C+3 内部冻结；发布冻结；**Gate-L NOT PASSED；1.0 未完成；无发布；P0 不 waiver；L2** |
+
+---
+
+## P18（task-27）：IR-40 修复 targeted 复核（D143 `d8a9e610`）——**未关闭：残留 R1–R5**（2026-12-24 07:32–08:00）
+
+> 详证：`independent-review-p18-ir40-verify-2026-12-24.md`；状态 v18；候选 C §21；复评 §26。**不代签/不写 29/29/全过/发布；P0 不 waiver；L2**。
+
+### 四类核对（P18）
+
+| 类别 | 判定 | 残留 |
+|---|---|---|
+| manifest 核心 | ✓ `stage=B6-R16/40`、`verify_commit=1d880b94`、`independent=2413164a`、`mainline_round=B6-R16/40`、`mainline_40_rounds` B5 历史/当前 B6、`b6_batch` R1–R15+R16、`open_ir` v17/40/OPEN 9+IR-40、`ir40` OPEN、`ir39/35/38`、`readiness_c3` 4/24、`f04` CWL/`f03` OPEN、`c3` 冻结 | **R5**：`gates.install`/顶层 `install` “C+3 待定”；`gates.ci` “HOLD”；顶层 `ci` “R28…29FI 22/7/0/0”；`candidate_c2.note` “C+3 待 Lead/用户定” |
+| AGENTS | ✓ 横幅/当前阶段/主线与修复 AI/并行/环境（L5/L25/L79/L83/L89）；正文无 H3 22:00/HOLD/B5-R25+ 当前态残留 | **R4**：L5 “39 发现 v17：40 发现/OPEN 9”（应为 40 发现 v17） |
+| HANDOFF | 部分 ✓：L44 v17、L77 修正、L12 历史说明、L32 标历史 | **R1** L7 仍 39 发现 v15/OPEN 8；**R2** L3 顶层“当前 17:35/B5-R25+”（在 L12 历史说明之前）、L49/L81 旧 17:35/HOLD；**R3** L46 “C+3 待 Lead/用户定” |
+| **F-04** | **✓ 通过**：L1–L2 状态/签核/P9 不变；L25 当前补丁（F-04 CWL 不变；H3/E02/IR-24/29FI；F-03/F-02 OPEN；限制不变；历史快照说明）；L17 F-03 当前；L41 §5 历史快照；结论/限制未改 | 无 |
+
+- **非残留**：`p14` 快照 `fi29 22/7`；`ir38.verify 1b3074a7`；HANDOFF B5 历史段（L12 已说明）；F-04 §5 历史快照；AGENTS D140 历史条目。
+- **程序性（关闭时同步）**：`open_ir` v18/`ir40` CLOSED；AGENTS“IR-40 待 P18”→CLOSED；HANDOFF L44/L77；19 D143+；manifest `ir40.status`→CLOSED。
+- **计数（P18，未关）**：40 发现；CLOSED_BY_REVIEW 22 + CWL 1 + FIXED 4 + PARTIAL 4 + OPEN 9（P0 3：IR-01/02/03；P2 6：IR-28/29/35/38/39/**40**；P1 0）。**修后预期**：CLOSED 23；OPEN 8（P0 3；P2 5：IR-28/29/35/38/39）。
+- **范围**：只做 IR-40+状态面；verify task-24/docs task-26/R16 门/CI 在途（P19）；29FI 23/6/0/0；readiness 4/24/0/4/1/0；F-03/F-02 OPEN；F-04 CWL；IR-39 OPEN（dev-latest R27 仍公开）；C+3 冻结；发布冻结；Gate-L NOT PASSED；1.0 未完成；无发布；P0 不 waiver；L2。

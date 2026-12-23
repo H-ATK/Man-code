@@ -351,3 +351,21 @@
   6. **docs task-26**：GL-05/06/07/文档同步；可协同修 F-04/HANDOFF/AGENTS 状态行（以 Lead 为准）。
   7. **C+3/发布**：C+3 内部冻结候选；发布冻结 D121–D126；正式发布待 1.0 全清单+全部门+全测试/验收+用户明确同意；C+2 保留（DEFECT 2；只读）；C+1/C 保留；B5 不入；P0 不 waiver；L2。
   8. **P0/Gate-L**：GAP-25/GL-11（B6-R16+）；P0 IR-01/02/03；F-02 余项/F-03；IR-24 已关；IR-29；open_ir v17；P18 复核。
+
+---
+
+## 26. P18（IR-40 修复 targeted 复核；残留 R1–R5）与 P18b/P19 触发（2026-12-24 07:32–08:00）
+
+> 详证：`independent-review-p18-ir40-verify-2026-12-24.md`；矩阵 P18；状态 v18。
+
+- **已核（P18/task-27）**：D143 `d8a9e610`；manifest 核心/AGENTS 正文/HANDOFF L44+L77+L12+L32/F-04 类通过/19 D143；**IR-40 未关闭**：R1 HANDOFF L7（39 发现 v15/OPEN 8）；R2 HANDOFF L3/L49/L81（17:35/B5-R25+/HOLD 旧“当前”）；R3 HANDOFF L46（C+3 待定）；R4 AGENTS L5（39 发现 v17）；R5 manifest gates.install/gates.ci/install/ci/candidate_c2.note（C+3 待定/HOLD/R28/29FI 22/7）；计数不变（40/22+1/4/4/9）；F-04 不动。
+- **P18b/P19 触发/复评项**：
+  1. **IR-40 残留 R1–R5 修复 + 关闭复核（P18b；小改）**：HANDOFF L7→v17/40/OPEN 9+IR-40；L3/L49/L81 标历史或更新；L46→C+3 冻结候选；AGENTS L5→40 发现 v17；manifest gates.install/install→C+3 冻结候选、gates.ci 去 HOLD、顶层 ci→B6/R15+ 仅 ci/release 未触发/dev-latest R27/IR-39/29FI 23/6/C+3 冻结、candidate_c2.note→C+3 冻结/D119–D120；关闭同步 `open_ir` v18/`ir40` CLOSED/AGENTS/HANDOFF/19/manifest*ir40*；若清净：**IR-40→CLOSED_BY_REVIEW；40 发现；CLOSED 23；OPEN 8（P0 3：IR-01/02/03；P2 5：IR-28/29/35/38/39）**；如有新残留列明不关。
+  2. **verify task-24**：6 PARTIAL（B01 交互 UAC、B02/B03 版本夹具、B04 Windows 中断、D01 回滚失败、E03 注入）+ F-03/F-02 余项 + C03 抓包；不写 29/29/不代签关闭；P19 审。
+  3. **docs task-26**：GL-05/06/07/文档；P19 审（可协修 HANDOFF/F-04 文字，以 Lead 为准）。
+  4. **R16 门/CI 回填**：l-borrow；1790/borrow 58 WIP；唯一 core writer；P19 抽样；release 未触发/dev-latest 无新增。
+  5. **IR-39**：用户/Lead 删除 dev-latest（R27 Release+tag）或保留历史+更正措辞；P18 读数仍公开；C+3 未上传；release.yml 停止；P19 复核。
+  6. **IR-38/35/28**：IR-38 owner 修复/决定；IR-35 余项；IR-28 triage；非阻断；P19。
+  7. **C+3/发布**：C+3 内部冻结候选；发布冻结 D121–D126；正式发布待 1.0 全清单+全部门+全测试/验收+用户明确同意；C+2 保留（DEFECT 2；只读）；C+1/C 保留；B5 不入；P0 不 waiver；L2。
+  8. **F-03/F-02/F-04**：F-03/F-02 OPEN；F-04 CWL 不变；IR-29 OPEN；P19。
+  9. **P0/Gate-L**：GAP-25/GL-11（B6-R16+）；P0 IR-01/02/03；P19 复核。
