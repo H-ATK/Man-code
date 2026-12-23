@@ -7,7 +7,7 @@
   "auto_round_status": "B5-R25 完成（E01/E02 候选 C+2 证据重生成 + checks install 夹具联动；测试 1771；门 803.9s/1771/0/6/146+QEMU 8/8；R25 CI+release success dev-latest=R25；29FI E01 EXECUTED/E02 PARTIAL（H3 待）→17/12/0/0；C+3 CI 夹具问题待 Lead/verify/repair 定）；B5-R26+ 待续",
   "handoff_doc": "C:/Users/20823/Desktop/Man语言开发/规划清单/Man交接清单.md（2026-12-19 迁入项目仓；滚动交接清单：每轮结束直接覆盖“进行到哪一步/下一步做什么”；无 workspace 镜像；已列入 workspace 恢复清单检查）",
   "final_audit": "docs/l9.5/final-audit-2026-12-18-100.md（100/100 收口审计：91–100 已完成/未做/问题/继续方式；Gate-L 未过、无发布；额度用尽→自动轮次停止，需用户续期后从第 243 轮继续）；90/90 见 docs/l9.5/final-audit-2026-12-18-90.md；80/80 见 docs/l9.5/final-audit-2026-12-18-80.md；70/70 见 docs/l9.5/final-audit-2026-12-17-70.md；60/60 见 final-audit-2026-12-17-60.md；50/50 见 final-audit-2026-12-16-50.md",
-  "updated_at": "2026-12-23T18:58:00+08:00",
+  "updated_at": "2026-12-23T19:05:00+08:00",
   "commit": "c5f02341",
   "docs_commit": "4071026d",
   "worktree_clean": false,
@@ -851,6 +851,7 @@
       "p11": "explicit local-build declaration; E3/main runs/GHA9 intermediate excluded",
       "token_optional": "if user provides token, GHA dispatch E4 only; paths not mixed"
     },
-    "e4_ci": "run 51314533415; ubuntu-arm/ubuntu success; windows-latest/linux-full in progress"
+    "e4_ci": "run 51314533415; ubuntu-arm/ubuntu success; windows-latest/linux-full in progress",
+    "e4_identity": "E4 head 9b504a93 fixed; no E5; branch manifest/gate still E3-era; E4 identity/counts via E4 CI 51314533415 + archive candidate-c3-9b504a93 README/logs/ARCHIVE-SHA256 + local provenance (commit E4/run_id local/null/is_signed false/is_release false/sums_ok true/assets 10/unlisted 0/installer 38645def) + main D115-D117 + verify E4 gate + P11 IR-34; counts actual E4 CI, not assumed 1753/1749; no fake GHA"
   }
 }

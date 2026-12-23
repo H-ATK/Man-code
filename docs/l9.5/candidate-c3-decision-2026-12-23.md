@@ -58,3 +58,16 @@
   - **P11 硬性口径（D115）不变**：只认 E4；E3/CI 红/未交资产、R25/main runs、GHA 9 项中间态、工作树不用于交付；本地口径须在 P11 报告显式声明（run id/来源/证据差异）；clean VM 用 **E4 tar（交付归档）+ 交付 install.sh**（两 hash）；verify 10 项/Strict `-ExpectCommit 9b504a93`/audit/clean-SDK/WSL rpm/clean VM；independent P11；不写 release-ready/发布。
   - **若用户随后提供 token**：可改走 GHA `workflow_dispatch` ref=candidate-c3/head=`9b504a93`（E4 绿）；两路径不得混用同一归档/证据；以实际交付声明为准。
 - **Windows FI**：仍由 Lead/用户（PS Direct 权限受限）；如 repair 本机构建 Windows 包需 PS Direct/用户，请如实报。H3 22:00；E01/E02 17/12/0/0；C+2 保留；F-04/F-03/F-02 不变；P0 不 waiver；L2。
+
+## 7. E4 身份/计数/CI 证据口径（19:0x；D117；不新增 E5）
+
+- **E4 head 固定 `9b504a93`，不再加 E5 commit**（independent/Lead 一致：避免移动 head）。
+- **已知事实**：`candidate-c3` @E4 的分支 `manifest.json`/`candidate-c3-gate` 仍是 E3 期（manifest.commit=be292d70；candidate_c.status 写 E3；c3_note E3；counts 仍 C+2 base 1753/6/1747/1749），E3→E4 仅 checks.rs test-only 无 E4 证据 commit。**不改分支 head**。
+- **决定（IR-34 候选 P2，声明解决）**：E4 的身份/计数/CI 以以下“E4 覆盖证据”为准，并在 P11 报告显式记录：
+  1. **E4 CI** run `51314533415` 结果（全绿是前提；记录各 job、ubuntu/windows/linux-full、实测计数；E4 CI 若红→不得重打/release/交付）；
+  2. **归档 README/日志/构件**：`candidate-c3-9b504a93` 的 10 项、`ARCHIVE-SHA256`、README 明确 “E4=`9b504a93`；branch manifest/gate 为 E3 期；E4 身份/计数以本归档/CI/main 声明为准；E3 作废”；local-build 日志含 host/命令/时间/installer hash/6 包构建；
+  3. **local-build provenance**：commit=E4、run_id=local/null、is_signed=false、is_release=false、sums_ok=true、assets=10、unlisted=0、installer sha256=`38645def…`；`tar manifest.commit=E4`；**不冒充 GHA/不伪造 run_url**；
+  4. **main 文档**：D115/D116/D117 + verify `candidate-c3-e4-gate`/readiness + independent P11 IR-34 条目；计数用 E4 CI/实测，不假定 1753/1749、不冒充 1771；
+  5. P11 若判 IR-34 P2（E4 身份/分支 manifest 与 head 不一致），按声明/证据评估，不改 E4 head、不因此自动阻断（非产品缺陷；但必须闭环声明）。
+- **链路口径**：E4 为 release/candidate head；E2/E3 为祖先；B5-R25（b7ed0596/c5f02341/28cecbb6）非祖先；E3 CI 红作废；E4 CI 绿后本地重打 10 项；C+2 保留；无 B5；不写 release-ready/发布。
+- **若 E4 CI 红**：修 test-only 夹具需新 head（E5）—届时另行 Lead 决策；**当前优先等 E4 CI 结果**，不提前重打/归档。
