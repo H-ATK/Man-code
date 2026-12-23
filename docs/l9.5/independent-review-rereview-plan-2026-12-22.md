@@ -403,3 +403,20 @@
   6. **F-03/F-02/F-04**：F-03/F-02 OPEN；F-04 CWL 不变；P19。
   7. **C+3/发布**：C+3 内部冻结候选；发布冻结 D121–D126；正式发布待 1.0 全清单+全部门+全测试/验收+用户明确同意；C+2 保留（DEFECT 2；只读）；C+1/C 保留；B5 不入；P0 不 waiver；L2。
   8. **P0/Gate-L**：GAP-25/GL-11（B6-R16+）；P0 IR-01/02/03；P19 复核。
+
+---
+
+## 29. P19（并行线：R16 + docs task-26 + verify task-24 + IR；v19）与 P19b 触发（2026-12-24 07:39–08:25）
+
+> 详证：`independent-review-p19-parallel-r16-docs-verify-2026-12-24.md`；矩阵 P19；状态 v19。
+
+- **已核（P19/task-30）**：R16 `688ca501` 证据/口径/门（CI 待回填 pending）；docs task-26 未 commit（pending；内容如实：GL-05 未关闭/GL-06 未完成/GL-07 0 fail+warns；示例 29/29；D0 5355 行非 GL-06 完成；无 overclaim）；verify task-24 未 commit（pending；F-03/F-02 OPEN；6 PARTIAL；runbook/夹具已备需 Windows 窗口；C03/E03-Linux 执行中；不写 29/29/不关）；IR-39 R27 仍公开；IR-35/38/28 OPEN；C+2/C+3 完整；v18 一致；**未新增 IR；v19 计数不变（40/23+1/4/4/8）**。
+- **P19b 触发/复评项**：
+  1. **docs task-26 commit**：以 git 版本复核 `gl-05-b6-manual-sync`/manual/示例/`gl-05-manual-verify`/`tutorial-blocks`/`fragments`/`gl-06-dogfood-d0`/`gl-07-*`；核 `git_head` 更新/重跑、`gl-05-fragments-check-2026-12-22.json` 归属；不代签 GL-05/06/07 关闭。
+  2. **verify task-24 commit + 结果**：C03 clean VM 抓包 + E03-Linux 注入结果；`verify-f02-f03-remaining` 更新；Windows round2 结果（若用户窗口执行；B01/B02/B03/B04/D01/E03 归并；不写 29/29/不关 F-03/F-02）。
+  3. **Windows 窗口（用户/Lead）**：round2 脚本/夹具已备（约 3–6 分钟；0.1.1 verify-only；不进 C+3/不发布）；需用户醒着窗口；B04 强杀非断电、B01 UAC 用户观察、E03 Windows 无独立 DLL 等限制。
+  4. **R16 CI 回填**：核仅 ci/release 未触发/dev-latest 未新增；R17+；GAP-03 OPEN/P0 不 waiver/H3 非性能基准；P19b 抽样。
+  5. **IR-39**：用户/Lead 删除 dev-latest（R27 Release+tag）或保留历史+更正措辞；P19 API 仍公开；C+3 未上传；release.yml 停止；P19b 复核。
+  6. **IR-38/28/35/29**：IR-38 owner 修复/决定；IR-35 余项；IR-28 triage；IR-29 D16/F-02；非阻断；P19b。
+  7. **housekeeping**：verify 未跟踪 `*.pre-p10.bak` 不入库；`dist/linux/__pycache__/` 不入库；`gl-05-fragments-check-2026-12-22.json` 工作树变更归属 docs；P19b。
+  8. **C+3/发布/状态**：C+3 内部冻结候选；发布冻结 D121–D126；正式发布待 1.0 全清单+全部门+全测试/验收+用户明确同意；C+2 保留（DEFECT 2；只读）；C+1/C 保留；B5 不入；P0 不 waiver；L2；F-04 CWL；F-03/F-02 OPEN；P19b 复核。

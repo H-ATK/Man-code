@@ -622,3 +622,19 @@
 
 - **Lead 程序性同步（关闭后）**：manifest `open_ir` v17→**v18**（`ir40` **CLOSED**；`CLOSED_BY_REVIEW 23`；`OPEN 8`；`open_p2` 去 IR-40；`open_ir.independent_commit`→P18c commit；`ir40.status=CLOSED_BY_REVIEW`；`independent_commit` 同步）；AGENTS L5（v18/OPEN 8/P18c done/P19）；HANDOFF L44/L77（closed）；19 **D146**；F-04 不动；P19 触发（verify task-24/docs task-26/R16）。
 - **不变**：29FI 23/6/0/0；readiness 4/24/0/4/1/0；F-03/F-02 OPEN；F-04 CWL；IR-39 OPEN（dev-latest R27 仍公开；待用户删/决定）；IR-28/29/35/38 OPEN；C+3 内部冻结/未发布；发布冻结；**Gate-L NOT PASSED；1.0 未完成；无发布；P0 不 waiver；L2**；R16 `688ca501` 门尝试1 通过/CI 待回填（P19）。
+
+---
+
+## P19（task-30）：并行线复核（R16 `688ca501` + docs task-26 + verify task-24 + IR/状态；v19）（2026-12-24 07:39–08:25）
+
+> 详证：`independent-review-p19-parallel-r16-docs-verify-2026-12-24.md`；状态 v19；候选 C §24；复评 §29。**不新增 IR；不代签/不写 29/29/全过/发布；P0 不 waiver；L2**。
+
+| 项 | P19 判定 |
+|---|---|
+| **R16 `688ca501`** | **通过（CI 待回填 pending）**：GAP-03 移动/字段移动；borrow_soundness 58；测试 1790；门尝试1 750.2s/1790/0/6/146+QEMU 8/8；**GAP-03/GL-11c OPEN、P0 不 waiver、H3 非性能基准、B6 不入 C+3、仅 core writer**；R16 CI 待回填（P19b 核仅 ci/release 未触发/dev-latest 未新增）；R17+；R16 提交含门生成 `gl-05-qemu-verify` 更新（QEMU 8/8） |
+| **docs task-26** | **未 commit → pending**（内容审阅通过）：GL-05 未关闭/GL-06 未完成/GL-07 0 fail+2/1 warn/不发布；示例 29/29（18+11；lanc 07:19:09）、教程块 19/19（--check）、片段 66/不变量 6/6；GL-06 D0 only 18 模块 5355 行/91 tests（非 GL-06 完成）；GL-07 contract 0 fail/2 warn/5 info、BI 0 fail/1 warn/3 info；无 overclaim；P19b 以 commit 版本复核 |
+| **verify task-24** | **未 commit → pending**（内容审阅通过）：F-03/F-02 OPEN；29FI 23/6/0/0（非 29/29）；6 PARTIAL 仍 B01/B02/B03/B04/D01/E03；round2 runbook/夹具（0.1.1 verify-only `9856abc1…`）/脚本已备，**需 Lead/用户 Windows 窗口约 3–6 分钟**；C03/E03-Linux 执行中（结果 pending）；不写 29/29/不关；P19b |
+| **IR-39/35/38/28** | IR-39 OPEN（API R27 仍公开；用户未删/未决；不写已删）；IR-35/38/28 OPEN；非阻断 |
+| **C+3/发布/状态** | C+2 9/9（88ff6f05）、C+3 10/10（98d3fd81）；C+3 内部冻结/未发布；发布冻结；dev-latest R27 无新增；v18 状态一致（open_ir v18/ir40 CLOSED/AGENTS/HANDOFF/19 D146）；F-04 未动；**未新增 IR** |
+| **计数（v19）** | **40 发现；CLOSED_BY_REVIEW 23 + CWL 1 + FIXED 4 + PARTIAL 4 + OPEN 8（P0 3：IR-01/02/03；P2 5：IR-28/29/35/38/39；P1 0）**；29FI 23/6；readiness 4/24/0/4/1/0 |
+| **P19b 待办** | docs task-26 commit；verify task-24 commit + C03/E03-Linux 结果；Windows round2（用户窗口）；R16 CI 回填；R17+；IR-39 用户；清理 `.bak`/`__pycache__` |

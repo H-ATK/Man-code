@@ -491,3 +491,16 @@
 - **v18 最终（40 发现）**：CLOSED_BY_REVIEW **23**（P0 1/P1 7/P2 15 含 IR-40）+ CWL 1 + FIXED 4 + PARTIAL 4 + **OPEN 8**（P0 3：IR-01/02/03；P2 5：IR-28/29/35/38/39；P1 0）。
 - **Lead 程序性同步**：manifest open_ir v18/ir40 CLOSED/OPEN 8/open_p2 去 IR-40/independent_commit；AGENTS L5 v18/P18c done；HANDOFF L44/L77 closed；19 D146；F-04 不动；P19 触发。
 - **不变**：29FI 23/6/0/0；readiness 4/24/0/4/1/0；F-03/F-02 OPEN；F-04 CWL；IR-39 OPEN（dev-latest R27 仍公开）；C+3 内部冻结/未发布；发布冻结；Gate-L NOT PASSED；1.0 未完成；无发布；P0 不 waiver；L2；R16 `688ca501` 门尝试1 通过/CI 待回填（P19）。
+
+---
+
+## 24. P19：并行线复核（R16 + docs task-26 + verify task-24 + IR；v19）（2026-12-24 07:39–08:25）
+
+> 详证：`independent-review-p19-parallel-r16-docs-verify-2026-12-24.md`；矩阵 P19；状态 v19；复评 §29。
+
+- **R16 `688ca501` 通过（CI 待回填 pending）**：GAP-03 移动/字段移动；borrow_soundness 58；测试 1790；门尝试1 750.2s/1790/0/6/146+QEMU 8/8；GAP-03/GL-11c OPEN/P0 不 waiver/H3 非性能基准/B6 不入 C+3/仅 core writer；R17+。
+- **docs task-26 未 commit → pending**（内容审阅通过）：GL-05 未关闭；GL-06 未完成（D0 only 5355 行/91 tests）；GL-07 0 fail+2/1 warn；示例 29/29、教程块 19/19、片段不变量 6/6；无 overclaim。
+- **verify task-24 未 commit → pending**（内容审阅通过）：F-03/F-02 OPEN；29FI 23/6；6 PARTIAL 仍 B01/B02/B03/B04/D01/E03；runbook/夹具已备，**需 Windows 窗口约 3–6 分钟**；C03/E03-Linux 执行中；不写 29/29/不关。
+- **IR-39 OPEN**（API R27 仍公开；用户未删/未决；不写已删）；IR-35/38/28 OPEN；C+3/C+2 归档完整；C+3 冻结/未发布；发布冻结；F-04 CWL；v18 一致；**未新增 IR**。
+- **v19 计数不变**：40 发现；CLOSED 23；CWL 1；FIXED 4；PARTIAL 4；OPEN 8（P0 3：IR-01/02/03；P2 5：IR-28/29/35/38/39）。
+- **P19b**：docs/verify commit 后以 git 版本复核；C03/E03-Linux 结果；Windows round2（用户窗口）；R16 CI 回填；R17+；IR-39；F-03/F-02；C+3/发布；P0 不 waiver；L2。
