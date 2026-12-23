@@ -254,3 +254,20 @@
   6. **F-02 余项/F-03/IR-29/IR-22/IR-04/08/16/19**：按 owner/verify/签核；F-04 不变；IR-09–12 PARTIAL。
   7. **P0/Gate-L**：GAP-25/GL-11 等主线进展；29 FI 余项（Windows FI、物理/arm64/真实断电、H3）；P0 不 waiver；不写 Gate-L 通过/1.0 完成/发布。
   8. **回填**：Lead 同步 manifest（IR-31/32/33/34 closed、IR-35/36/37 open、C+3/E4/本地重打/IR-36 事件/readiness/29FI/H3）；verify 回填 readiness c3（REL-08/09、C+2 注记）；F-04 L43–L45 “P11 待”更新；C+2 归档还原记录。
+
+---
+
+## 20. P12（IR-36 还原/闭环 + IR-37/IR-35 + C+3 冻结建议）与 P13 触发（2026-12-23 20:08–20:45）
+
+> 详证：`independent-review-p12-ir36-ir37-ir35-2026-12-23.md`；候选 C §15；矩阵 P12；状态 v12。**不代签/不写 C+3 release-ready/发布/全过；P0 不 waiver；L2**。
+
+- **已核（P12）**：IR-36 还原（4 live=514B/88ff6f05/mtime 20:07:36）、解链（fsutil 仅自身）、清理（c3sim2/c3sim-archive 删）、存证（592B 于 `ir36-incident-2026-12-23`）、来源（NTFS 硬链 + repair-487 干跑 18:23:25；verify temp 副本）、fixtures（a01/a02 恢复+副本复跑 A01/A02 检测成立）、声明更正（verify `bfae16b8` recheck §4/D118/Lead/docs）、防再发（D118/runbook 只读+副本规则）、C+2 ARCHIVE 9/9/provenance/Strict/sums、C+2 其他/C+1/C 未变 → **IR-36 CLOSED_BY_REVIEW**；IR-37（clean-vm JSON/readiness c3/c2/runbook/gate/full-audit/29FI 更正）→ **CLOSED_BY_REVIEW**；IR-35 保持 OPEN（本地重打边界；Windows FI 待 Lead/用户）；P11 FI 闭合不变（C+3 ARCHIVE 10/10、sums 6/4、tar `dc6e629c`、clean VM 19/19、`verify-ir36-c3-unaffected` PASS）；C+2 保留缺陷候选（DEFECT 2；已恢复/复核；归档/fixtures 只读）；C+3 未冻结/非 release-ready/未发布。
+- **C+3 冻结建议**：P12 建议 Lead/用户可冻结 C+3 为**候选**（非 release-ready/非发布；发布由用户）；冻结携带 IR-35/本地重打/残余限制；C+3 未冻结前不写 release-ready/发布/全过/Gate-L/1.0。
+- **P13 触发/复评项**：
+  1. **H3 22:00/E02**：H3 8h 完成→E02/H3/29 FI（17/12/0/0→…）；不写 29/29；P0 不 waiver。
+  2. **Windows clean VM FI**（Lead/用户）：C+3 Windows full/Inno/portable clean Win11（IR-35）；C+3 Rocky/RHEL/Fedora 复测或限定；F-04/F-03 不变。
+  3. **C+3 冻结/发布决定**（Lead/用户；发布由用户）：P12 建议可冻结为候选；IR-36/37 已闭环；IR-35 边界声明；C+2 保留缺陷候选；C+1/C 保留；B5 不入；dev-latest=B5；无 release。
+  4. **Lead/verify housekeeping**：manifest（verify_commit、c3.status、ir36.status、IR-36/37 closed、IR-35 open、readiness c3 REL-08/09、29FI/H3、C+2 restored+DEFECT 2+IR-36 注）；F-04 L44 “P11 待”；HANDOFF 当前态；C+2/fixtures 只读；干跑工具路径守卫（`c3_postprocess.ps1`/干跑脚本）建议。
+  5. **P0/Gate-L**：GAP-25/GL-11 主线进展；29 FI 余项（H3、Windows FI、物理/arm64/真实断电）；P0 不 waiver。
+  6. **F-02/F-03/IR-29/IR-22/IR-24/28**：按 owner/verify/签核；F-04 不变；IR-09–12 PARTIAL；IR-04/08/16/22 FIXED。
+  7. **回填**：Lead 同步 manifest/F-04/HANDOFF/readiness；verify 保持更正块+历史；P13 复核 IR-36/37（如后续变更）/IR-35/H3/Windows FI/C+3 冻结。

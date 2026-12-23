@@ -396,3 +396,32 @@
 | 29 FI / H3 | 17/12/0/0（E01 EXECUTED/E02 PARTIAL）；H3 今晚 22:00 未启动；非 29/29；P0 不 waiver |
 | C+2 / C+1 / C | C+2 保留缺陷候选（**IR-36 还原前完整性存疑**）；C+1 9/9 完好；C 未变 |
 | 总判定 | **Gate-L NOT PASSED；1.0 未完成；C+3 未冻结/未 release-ready/未发布；无发布；P0 不 waiver；L2** |
+
+---
+
+## P12：IR-36 还原/闭环复核、IR-37 更正、IR-35 边界与 C+3 冻结建议（2026-12-23 20:08–20:45）
+
+> 详证：`independent-review-p12-ir36-ir37-ir35-2026-12-23.md`；状态 v12；候选 C §15；复评计划 §20。**不代签/不写 C+3 release-ready/发布/全过；P0 不 waiver；L2**。
+
+### P12 状态表（37 发现；v12）
+
+| 状态 | 计数 | 发现 |
+|---|---|---|
+| CLOSED_BY_REVIEW | **21** | P0 1：IR-31；P1 7：IR-05/07/15/20/26/32/**36**；P2 13：IR-13/14/17/18/19/21/23/25/27/30/33/34/**37** |
+| CLOSED_WITH_LIMITATIONS (user signoff) | 1 | IR-06（F-04；非全过） |
+| FIXED_AWAITING_REVIEW | 4 | IR-04/08/16/22 |
+| PARTIAL | 4 | IR-09/10/11/12 |
+| **OPEN** | **7** | **P0 3**：IR-01/02/03；**P2 4**：IR-24/28/29/**35**；P1 0 |
+
+### P12 关键判定
+
+| 项 | 判定 |
+|---|---|
+| **IR-36 [P1]** | **→ CLOSED_BY_REVIEW**：4 live `SHA256SUMS`（C+2 归档/audit、fi a01/a02）=514B/5 行/`88ff6f05…`/mtime 20:07:36；`fsutil` 各仅自身（硬链断）；`c3sim2`/`c3sim-archive` 已删；592B 证据存 `ir36-incident-2026-12-23`；C+2 `ARCHIVE-SHA256` 9/9 bad=0、provenance `sums_ok`、sums 5/5、linux 3/3、Strict OK/0；C+2 其他/C+1/C 未变；fixtures a01/a02 恢复+副本复跑检测成立（a01 篡改 rpm、a02 截断 deb/tar 8MB）；来源=NTFS 硬链 + repair-487 干跑 18:23:25（verify temp 副本非源）；声明更正（verify recheck §4/D118/Lead/docs）；防再发（D118/runbook 只读+副本）；**C+2 完整性恢复并复核，保留缺陷候选 DEFECT 2** |
+| **IR-37 [P2]** | **→ CLOSED_BY_REVIEW**：clean-vm JSON candidate/trigger → E4 `9b504a93` + `metadata_correction_IR37`（原值保留）；readiness c3/c2 `c3_progress` → E4/local；runbook 现行 E4/E3 作废/历史保留；result/verdict/tar/installer 未改；gate/full-audit/P5/29FI 已注 |
+| **IR-35 [P2]** | **保持 OPEN**：本地重打非 GHA/同机构建；Linux musl 交叉+C+2 LLVM；C+3 Windows 新 hash 未 clean Win11；C+3 Rocky/RHEL/Fedora 未复测；clean-SDK env 代理；Windows FI 批次 Lead/用户 |
+| P11 FI 闭合 | **不变**：C+3 ARCHIVE 10/10 bad=0、sums 6/4、tar `dc6e629c`、clean VM 19/19；`verify-ir36-c3-unaffected` 10-consistency **PASS**；**IR-31/IR-32 保持 CLOSED_BY_REVIEW**；F-02/F-03 OPEN；F-04 不变 |
+| **C+3 冻结建议** | P12 **建议 Lead/用户可冻结 C+3 为候选**（候选冻结，**非 release-ready/非发布**；发布由用户）；冻结携带 IR-35/本地重打边界与残余限制；**IR-36/37 已闭环**；C+3 仍非 release-ready（F-03/F-02/P0/29FI/H3/Windows FI/IR-35 等 OPEN） |
+| C+2 / C+1 / C | C+2 完整性恢复（DEFECT 2 保留；非 release-ready；归档/fixtures 只读）；C+1 9/9；C 未变 |
+| 证据/commit | verify `bfae16b8`（IR-36/37 复核/更正已提交）；D118 `273f1498`；P11 `b831db43`；E4 `9b504a93` |
+| 总判定 | **Gate-L NOT PASSED；1.0 未完成；无发布；C+3 未冻结/非 release-ready/未发布；P0 不 waiver；L2** |

@@ -380,3 +380,17 @@
 - **IR**：IR-33/IR-34 → CLOSED_BY_REVIEW；**IR-35 [P2] OPEN**（本地重打边界：非 GHA/同机构建；Linux musl 交叉+C+2 LLVM；Windows 资产未 clean Win11 复测；C+3 Rocky/RHEL/Fedora 未复测；clean-SDK env 代理）；**IR-36 [P1] OPEN**（**C+2 归档/audit SHA256SUMS 18:23:25 被改为 6 行含 install.sh；ARCHIVE-SHA256 bad=1 原 88ff6f05/514；provenance 旧哈希；“C+2 归档未动”不实**；原 5 行 CRLF 514B 可还原；其他 C+2 文件/C+1/C 未变；不影响 C+3 归档/IR-31/32）；**IR-37 [P2] OPEN**（verify E3 期元数据：clean-vm JSON E4=f989ef49、readiness c3_progress、runbook）；IR-28 OPEN（E4 本地 run1 flake）；IR-24 OPEN（H3 22:00）；IR-29 OPEN。
 - **计数**：37 发现；CLOSED_BY_REVIEW 19（P0 1/P1 6/P2 12）；CLOSED_WITH_LIMITATIONS 1；FIXED 4；PARTIAL 4；**OPEN 9**（P0 3：IR-01/02/03；P1 1：IR-36；P2 5：IR-24/28/29/35/37）。
 - **状态**：C+3 未冻结/非 release-ready/未发布；C+2 保留（IR-36 还原前完整性存疑）；C+1/C 保留；B5 不入；**Gate-L NOT PASSED；1.0 未完成；无发布；P0 不 waiver；L2**；冻结/发布由 Lead/用户决定（发布由用户决定）；IR-36 还原与 IR-37 更正在冻结/发布前处理为宜。
+
+---
+
+## 15. P12：IR-36 还原/闭环复核、IR-37 更正、IR-35 边界与 C+3 冻结建议（2026-12-23 20:08–20:45）
+
+> 详证：`independent-review-p12-ir36-ir37-ir35-2026-12-23.md`；矩阵 P12；状态 v12；复评 §20。**不代签/不写 C+3 release-ready/发布/全过；P0 不 waiver；L2**。
+
+- **IR-36 [P1] → CLOSED_BY_REVIEW**：C+2 归档/audit + F-02 fixtures a01/a02 `SHA256SUMS` 由 NTFS 硬链 + repair-487 干跑（18:23:25）污染为 592B/6 行；Lead 还原 514B/5 行 `88ff6f05…`、断链、清 temp、存证；verify `bfae16b8` 复核（C+2 ARCHIVE 9/9 bad=0、provenance、sums 5/5+3/3、Strict OK/0、硬链各仅自身、c3sim2/c3sim-archive 已删、fixtures 副本复跑 A01/A02 检测成立、声明更正）+ P12 独立复核 → 闭环；**C+2 完整性已恢复并复核；保留缺陷候选 DEFECT 2（非 release-ready；归档/fixtures 只读）**；C+2 其他 9 文件/C+1/C 未变。
+- **IR-37 [P2] → CLOSED_BY_REVIEW**：clean-vm JSON candidate/trigger E4 `9b504a93` + `metadata_correction_IR37`；readiness c3/c2 `c3_progress` E4/local；runbook 现行 E4/E3 作废/历史；结果/哈希未变。
+- **IR-35 [P2] OPEN**：本地重打边界（非 GHA/同机构建；Linux musl 交叉+C+2 LLVM；Windows 资产未 clean Win11；C+3 Rocky/RHEL/Fedora 未复测；clean-SDK env 代理）；Windows FI 待 Lead/用户；F-04/F-03 不因此关闭。
+- **P11 FI 闭合不变**：C+3 ARCHIVE 10/10 bad=0、sums 6/4、tar `dc6e629c`、clean VM 19/19；`verify-ir36-c3-unaffected` PASS；IR-31/IR-32 保持 CLOSED_BY_REVIEW。
+- **C+3 冻结建议**：P12 建议 Lead/用户**可冻结 C+3 为候选**（E4 `9b504a93`；本地重打归档 `candidate-c3-9b504a93`）；携带“非 release-ready/未发布/非 GHA/IR-35 边界/F-02/F-03/F-04/P0 不 waiver/29FI/H3/Windows FI”声明；**发布由用户**；不写 release-ready/发布/全过/Gate-L/1.0。
+- **计数**：37 发现；CLOSED_BY_REVIEW **21**（P0 1/P1 7/P2 13）；CLOSED_WITH_LIMITATIONS 1；FIXED 4；PARTIAL 4；**OPEN 7**（P0 3：IR-01/02/03；P2 4：IR-24/28/29/35）。
+- **状态**：C+3 未冻结/非 release-ready/未发布；C+2 保留缺陷候选（已恢复/复核；DEFECT 2）；C+1/C 保留；B5 不入；dev-latest=B5 非 C+3；无 GHA release；**Gate-L NOT PASSED；1.0 未完成；无发布；P0 不 waiver；L2**。
