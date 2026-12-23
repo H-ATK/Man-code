@@ -44,6 +44,14 @@
 - **用户 Windows VM**：`Man-F04-Win11-BIOS` 用户手动安装中（Windows 11 Setup 需 Shift+F10 LabConfig 绕过；命令见上）；安装完成/桌面后告知；**F-04 Windows 仍 OPEN**。
 - 暂停期间：不启动新任务/新轮次/子智能体；C 归档/B5 不入 C+1 不变；C+1 待 independent/Lead 冻结；P0 不 waiver；L2。**中午见。**
 
+## ☀️ 11:38 F-04 Windows clean VM 发现真实缺陷：full/Inno 缺 uuid.lib（C+1 E 受影响；F-03/F-04 OPEN）
+
+- **Lead 在 Hyper-V clean Win11（`Man-F04-Win11-BIOS`；Win11 Enterprise LTSC Eval build 26100；本地管理员 man；离线 Ethernet disabled）用 C+1 资产验收**：full/Inno `--version`=commit E=`6881e9a3`+**LLVM 23.1.7**、`doctor` **0/0**、`new`/`--check` 通过；**Inno 静默安装 exit0、卸载 exit0、prefix 零残留**；portable 无系统 LLVM→doctor 3 errors（slim 预期限制）；**但 full 与 Inno 的 `lanc build hello` 均 FAIL：`lld-link: error: could not open 'uuid.lib'`（无 hello.exe）**。
+- **根因确认**：`dist/package.ps1` 复制 SDK libs 的过滤 `Where-Object { $_.Name -notmatch 'd\.lib$' }` 在 PowerShell 中大小写不敏感，误排除 `Uuid.Lib`；本机 SDK `Lib\10.0.26100.0\um\x64\Uuid.Lib` 存在；C+1/C full zip 中 uuid 匹配数均为 0（`um` 426 libs 无 uuid）；`lld-link` 默认库需要 uuid.lib。CI clean-PATH smoke 未捕获（推断 runner 仍带 VS/SDK `LIB` 环境；待 verify/independent 复核）→ F-04 clean VM 暴露 D53 self-contained 缺口。
+- **证据**：`docs/l9.5/f04-windows-clean-vm-lead-2026-12-23.md`；原始结果 `Man大文件\f04-windows\f04-win-tests.log`；C+1 资产 hash 与归档一致（full cc9a3e62…/Inno 37c8137e…/portable aebc2a56…）。
+- **影响/行动**：**F-04 Windows 未通过、F-03/F-04 保持 OPEN；C+1 E 有该 Windows 打包缺陷，不能当 release-ready**；**F-01 元数据结论不受影响（已签核关闭）**；**修复 AI 修 `package.ps1`（复制全部 SDK libs 或显式保留 uuid.lib）→重打 full/Inno→clean Win11 复测 build/hello→9 项/Strict/审计/verify/independent；新候选 C+2 由 Lead 定；C+1 E 不静默改**；C 归档/C+1 归档保留；待修清单已登记；升级/回滚/持久 clean Windows/Inno 内部仍待补；Fedora/C+1 clean VM 由 verify 继续；B5 不入 C+1。
+- **F-01 已签核关闭（task-21/Lead；限制：C 历史无 SBOM、Inno 内部未读、self-consistency；F-04 非 F-01 必要）**；**F-03/F-04/F-02/H3/29 FI/P0 OPEN**；Gate-L NOT PASSED；1.0 未完成；无发布；P0 不 waiver；L2。
+
 ## ☀️ 11:30 恢复后进展：task-21 完成；F-01 签核关闭；C+1 冻结；F-04 Windows 验收中
 
 - **independent task-21 / P7 `09a3da67` 完成（25 发现/关闭 11；P0 0）**：C+1 身份/范围/审计/EV；**关闭 11**（P1 4：IR-05/15/20/**IR-07**；P2 7：IR-13/14/17/18/19/21/**IR-23**）；**IR-22 → FIXED_AWAITING_REVIEW**；**REL-06 接受关闭**（源 F=`1f0e715c`/标识 E=`6881e9a3`）；**GL11D-06 维持 PARTIAL**（tree-equiv 仅证据漂移）；新增 **IR-24 [P2] H3-overnight missing**、**IR-25 [P2] verify md 6205 vs 实际 6213B 笔误**；C 历史无 SBOM 保留不回填；Inno 内部未读=限制；self-consistency=限制。
