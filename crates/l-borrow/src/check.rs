@@ -1355,22 +1355,37 @@ fn key_from_projections(ps: &[Projection], f: &MirFn) -> Vec<Segment> {
 
 /// B6-R5：从函数 MIR 找局部唯一的常量整数赋值（`_9 = const 0u64`；Vec/数组下标中继局部）。
 fn const_local_value(f: &MirFn, local: u32) -> Option<u64> {
+    resolve_const_local(f, local, 0)
+}
+
+/// B6-R7：沿 `const`/`cast`/`use` 链解析下标局部（`let i = 0i64; arr[i as usize]` → `_8 = cast(copy _6)`）；
+/// 只在该局部**唯一**赋值、链上无环（深度 8）时返回，否则 None（保守）。
+fn resolve_const_local(f: &MirFn, local: u32, depth: u32) -> Option<u64> {
+    if depth > 8 {
+        return None;
+    }
     let mut found: Option<u64> = None;
     for block in &f.blocks {
         for stmt in &block.stmts {
             if let Statement::Assign { place, value } = stmt {
                 if place.projections.is_empty() && place.local.0 == local {
-                    match value {
-                        Rvalue::Const(l_mir::mir::ConstValue::Int { value, .. }) => {
-                            let v = *value;
-                            match found {
-                                None => found = Some(v),
-                                Some(prev) if prev == v => {}
-                                Some(_) => return None,
+                    let v = match value {
+                        Rvalue::Const(l_mir::mir::ConstValue::Int { value, .. }) => *value,
+                        Rvalue::Cast { operand, .. } => match operand {
+                            Operand::Copy(p) | Operand::Move(p) if p.projections.is_empty() => {
+                                resolve_const_local(f, p.local.0, depth + 1)?
                             }
+                            _ => return None,
+                        },
+                        Rvalue::Use(p) if p.projections.is_empty() => {
+                            resolve_const_local(f, p.local.0, depth + 1)?
                         }
-                        Rvalue::Const(_) => {}
                         _ => return None,
+                    };
+                    match found {
+                        None => found = Some(v),
+                        Some(prev) if prev == v => {}
+                        Some(_) => return None,
                     }
                 }
             }

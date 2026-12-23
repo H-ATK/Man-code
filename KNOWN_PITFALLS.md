@@ -157,6 +157,13 @@
 - **回归**：`crates/lanc/tests/const_array_len.rs`（17 负例）、`crates/lanc/tests/const_len_expr.rs`（表达式正例 + 22 负例）、`l-types` 单测、`const_eval_ops.rs`/`const_eval_float_cast.rs`（共享语义）、`grammar_contract`（G-S-27..30）。
 - **证据**：`docs/l9.5/gl-11a-const-array-len-2026-12-19.md`、`docs/l9.5/gl-11a-const-len-expr-2026-12-19.md`、21 §253/§254。
 
+## P-172（B6-R7，GAP-03）：下标写成变量——`arr[i as usize]`/`v[i as usize]` 的常量传播（cast 链解析）
+- **现象**：`let i: i64 = 0i64; let q=&mut *arr[i as usize]; a=5; *q` 旧允许（`i=1`/b 同）；Vec 同。R5 的常量下标 key 只认 `const_index`/直接 `Rvalue::Const(Int)`；`i as usize` 的 MIR 是 `_6 = const 0i64; _8 = cast(copy _6 as u64); _7 = ref mut _3[_8 x 8].*`，`const_index` 缺失 → key `[Index]` → 混合基不映射。
+- **修**（`check.rs`；无 lib.rs）：`const_local_value` → `resolve_const_local(f, local, depth)`：`Const(Int)` → 值；`Cast{operand: Copy/Move(p) 裸局部}` → 递归；`Use(p 裸局部)` → 递归；其它写入/多值/深度 > 8 → None；仍要求该局部唯一赋值。
+- **坑**：① `Rvalue::Use` 是 `Use(Place)`；② `Cast.operand` 是 `Operand::Copy/Move(Place)`；③ 递归必须限制深度（环/长链）且对“无赋值/多值/其他写入”返回 None（任意写入包括普通计算都要保守返回 None）；④ 常量 out-of-bounds（`i=2` 数组长 2）→ key `#2` 无命中 → 回退 `[Index]`（不 panic）；⑤ 真正运行时下标仍 `[Index]`（边界）；⑥ 保持 `const_index` 优先（`arr[0]` 直接命中不查链）。
+- **测试**：`borrow_soundness::index_expr_const_propagation_keeps_element_loan`（4 冲突+4 正例）；`borrow_soundness` 53→54；测试 1781；`checks` 401/0/1（162.17s）；`clippy -p l-borrow` 通过；suites 全过；`evidence -CheckOnly` OK（B2 53→54 同步）。
+- **位置**：`crates/l-borrow/src/check.rs`（`resolve_const_local`）；`borrow_soundness.rs`；证据 `docs/l9.5/gap-03-index-expr-const-propagation-2026-12-24.md`；21 §407；B6 台账 R7。
+
 ## P-171（B6-R6，GAP-03）：嵌套聚合字段/数组/元组——`field_base` 只记直接字段；内层前缀传播 + Index 前字段段
 - **现象**：`struct Inner{r:&mut i64} struct Outer{h:Inner,k:&mut i64}`：`let o=Outer(Inner(&mut x),&mut y); let q=&mut *o.h.r; x=5; *q` 旧允许；`OA{a:[&mut i64;2]}` 的 `&mut *o.a[0]`、`Pair{a:(Inner,&mut i64)}` 的 `&mut *p.a.0.r` 同；读 `*o.h.r` 与 q 并存旧允许。根因：field_base 仅直接 ref 字段；`holder_base[o]` 多基歧义→None；`key_from_projections` 含 Index 时丢掉前字段（`o.a[0]` → `[#0]` 而非 `[Field a,#0]`）。
 - **修**（`check.rs`；无 lib.rs）：① 聚合末尾**嵌套前缀传播**：字段无直接基且操作数是裸局部 l → 取 `field_list` 里 `(l, iprefix, base)` → 新前缀 `[字段段]+iprefix`（struct `[Field name]` / tuple `[Field i]` / 数组 `[Field "#i"]`；Vacant 时写 field_base & field_list）；② `key_from_projections`：有 Index 时前缀 key = Index 前、**最后一个 Deref 之后**的 Field 段 + `[Field("#i")]`；无 Index → 前缀；③ holder_path 标注沿用 field_list（含嵌套前缀）→ 读写按 key 选事实。

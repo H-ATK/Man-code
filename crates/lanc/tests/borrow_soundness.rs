@@ -1038,3 +1038,61 @@ fn nested_aggregate_field_reborrow_keeps_base_loan() {
         &format!("{outer}fn main() i64 {{\n    let mut x: i64 = 1i64\n    let mut y: i64 = 2i64\n    let o = Outer(Inner(&mut x), &mut y)\n    let q: &mut i64 = &mut *o.h.r\n    *q = 6i64\n    let n: i64 = *q\n    x = 5i64\n    return n + x\n}}\n"),
     );
 }
+
+// ---------------------------------------------------------------- B6-R7（GAP-03）：下标表达式常量传播（`let i = 0; arr[i as usize]`）
+/// B6-R7（GAP-03 续）：R5 用常量下标精确选元素，但写成变量 `let i: i64 = 0; &mut *arr[i as usize]`
+/// 时 MIR 下标是 `_8 = cast(copy _6)` 中继（`const_index` 可能缺失）→ key 退化 `[Index]` → 混合基不映射，
+/// 写根旧允许（`Vec` 的 `v[i as usize]` 同）。修：`const_local_value` 沿 `const`/`cast`/`use` 链解析
+/// 下标局部（唯一赋值、深度 8、无环），得到常量下标 → `[#i]` 元素 key。
+/// 正例：`i=0` 时 `arr[i]` 借用 a、写 b 允许；`i=1` 时借用 b、写 a 允许；Vec 同。
+#[test]
+fn index_expr_const_propagation_keeps_element_loan() {
+    let rej = |name: &str, src: &str| {
+        let s = format!("{HEADER}\n{src}");
+        let (ok, err) = check(name, &s);
+        assert!(!ok, "[{name}] 应被拒绝：\n{s}");
+        assert!(
+            err.contains("E-BORROW-CONFLICT"),
+            "[{name}] 应含 E-BORROW-CONFLICT：{err}"
+        );
+    };
+    let acc = |name: &str, src: &str| {
+        let s = format!("{HEADER}\n{src}");
+        let (ok, err) = check(name, &s);
+        assert!(ok, "[{name}] 不应被拒绝：{err}\n{s}");
+    };
+    let arr = "fn main() i64 {\n    let mut a: i64 = 1i64\n    let mut b: i64 = 2i64\n    let arr: [&mut i64; 2] = [&mut a, &mut b]\n    let i: i64 = 0i64\n";
+    let vec = "fn main() i64 {\n    let mut a: i64 = 1i64\n    let mut b: i64 = 2i64\n    let mut v: Vec<&mut i64> = vec_new()\n    vec_push(v, &mut a)\n    vec_push(v, &mut b)\n    let i: i64 = 0i64\n";
+    rej(
+        "b6r7_array_i0_write_a",
+        &format!("{arr}    let q: &mut i64 = &mut *arr[i as usize]\n    a = 5i64\n    *q = 6i64\n    return a\n}}\n"),
+    );
+    rej(
+        "b6r7_array_i1_write_b",
+        "fn main() i64 {\n    let mut a: i64 = 1i64\n    let mut b: i64 = 2i64\n    let arr: [&mut i64; 2] = [&mut a, &mut b]\n    let i: i64 = 1i64\n    let q: &mut i64 = &mut *arr[i as usize]\n    b = 5i64\n    *q = 6i64\n    return b\n}\n",
+    );
+    rej(
+        "b6r7_vec_i0_write_a",
+        &format!("{vec}    let q: &mut i64 = &mut *v[i as usize]\n    a = 5i64\n    *q = 6i64\n    return a\n}}\n"),
+    );
+    rej(
+        "b6r7_vec_i1_write_b",
+        "fn main() i64 {\n    let mut a: i64 = 1i64\n    let mut b: i64 = 2i64\n    let mut v: Vec<&mut i64> = vec_new()\n    vec_push(v, &mut a)\n    vec_push(v, &mut b)\n    let i: i64 = 1i64\n    let q: &mut i64 = &mut *v[i as usize]\n    b = 5i64\n    *q = 6i64\n    return b\n}\n",
+    );
+    acc(
+        "b6r7_array_i0_write_b",
+        &format!("{arr}    let q: &mut i64 = &mut *arr[i as usize]\n    b = 5i64\n    *q = 6i64\n    let n: i64 = *q\n    return n + b\n}}\n"),
+    );
+    acc(
+        "b6r7_array_i1_write_a",
+        "fn main() i64 {\n    let mut a: i64 = 1i64\n    let mut b: i64 = 2i64\n    let arr: [&mut i64; 2] = [&mut a, &mut b]\n    let i: i64 = 1i64\n    let q: &mut i64 = &mut *arr[i as usize]\n    a = 5i64\n    *q = 6i64\n    let n: i64 = *q\n    return n + a\n}\n",
+    );
+    acc(
+        "b6r7_vec_i0_write_b",
+        &format!("{vec}    let q: &mut i64 = &mut *v[i as usize]\n    b = 5i64\n    *q = 6i64\n    let n: i64 = *q\n    return n + b\n}}\n"),
+    );
+    acc(
+        "b6r7_vec_i1_write_a",
+        "fn main() i64 {\n    let mut a: i64 = 1i64\n    let mut b: i64 = 2i64\n    let mut v: Vec<&mut i64> = vec_new()\n    vec_push(v, &mut a)\n    vec_push(v, &mut b)\n    let i: i64 = 1i64\n    let q: &mut i64 = &mut *v[i as usize]\n    a = 5i64\n    *q = 6i64\n    let n: i64 = *q\n    return n + a\n}\n",
+    );
+}
