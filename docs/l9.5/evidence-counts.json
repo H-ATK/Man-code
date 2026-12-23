@@ -786,5 +786,8 @@
       "ignored": 0
     }
   },
-  "note": "C+2 source tree dee27428（candidate-c2）实测：gate attempt2 2026-12-23 12:28:45–12:45:04、1749/0/6；tests 1753/ignored 6/cargo-passed 1747/reruns 2；attempt1 12:19:41–12:27:28 FAIL 1 test（no_alloc_rejects_indirect_calls，单独重跑 pass；疑似负载 flake）；B5 不入 C+2；见 docs/l9.5/candidate-c2-gate-2026-12-23.md"
+  "note": "C+2 source tree dee27428（candidate-c2）实测：gate attempt2 2026-12-23 12:28:45–12:45:04、1749/0/6；tests 1753/ignored 6/cargo-passed 1747/reruns 2；attempt1 12:19:41–12:27:28 FAIL 1 test（no_alloc_rejects_indirect_calls，单独重跑 pass；疑似负载 flake）；B5 不入 C+2；见 docs/l9.5/candidate-c2-gate-2026-12-23.md",
+  "candidate": "C+3",
+  "base_candidate": "be292d70",
+  "c3_note": "C+3 = C+2 E2 be292d70 + repair-485 28cecbb6（仅 install.sh/smokes/docs；无 crates/CI/B5）→ 计数沿用 C+2 E2（源 F2b=dee27428）：tests 1753/ignored 6/cargo_passed 1747/gate_expected 1749；未重跑全量门；E3 不重写数字"
 }

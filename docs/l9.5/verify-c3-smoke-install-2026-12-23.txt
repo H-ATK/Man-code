@@ -1,0 +1,67 @@
+== 1. install ==
+PASS: install exit 0
+PASS: manifest written
+PASS: FI-FIND-01: incoming payload validated against manifest (sha256+bytes)
+PASS: FI-FIND-01: post-install verification + lanc --version self-check ran
+PASS: bin/lanc symlink
+PASS: manifest has install_root
+PASS: manifest lists lanc
+PASS: manifest lists targets file
+PASS: lib payload installed
+PASS: manifest lists lib payload
+PASS: extra root file mans.lock installed
+PASS: extra root file man-env.sh installed
+PASS: manifest lists man-env.sh
+PASS: sbom.spdx.json installed
+PASS: manifest lists sbom.spdx.json
+PASS: installed SBOM declares LicenseRef-MITNC-1.0
+PASS: installed LICENSE is MITNC-1.0
+PASS: sha256 matches
+PASS: manifest paths clean
+== 2. uninstall keeps user files, is repeatable ==
+PASS: uninstall exit 0
+PASS: bin/lanc removed
+PASS: lib lanc removed
+PASS: lib payload removed
+PASS: extra root file mans.lock removed
+PASS: sbom.spdx.json removed
+PASS: LICENSE removed
+PASS: lib payload dirs removed
+PASS: user file kept
+PASS: manifest removed last
+PASS: second uninstall exit 0
+PASS: second uninstall says nothing
+== 3. --modify-path marker block ==
+PASS: marker begin
+PASS: marker path line
+PASS: marker begin removed
+PASS: user profile content kept
+== 4. refuses ../ escape ==
+PASS: escape target kept
+PASS: escape warned
+== 5. upgrade (--force) removes files only in the old manifest ==
+PASS: old-only file cleaned
+PASS: new install present
+== 6. FI-FIND-01: corrupt incoming payload rejected fail-closed (nothing installed) ==
+PASS: corrupt bin/lanc (0 bytes): rejected with payload-validation error
+PASS: corrupt bin/lanc: nothing installed
+PASS: corrupt bin/lanc: existing user file untouched
+PASS: corrupt README: rejected
+PASS: corrupt README: nothing installed
+PASS: manifest without a files list: rejected (unvalidated payload)
+PASS: unvalidated manifest: nothing installed
+== 7. FI-FIND-02: fresh copy failure (file-size limit ~ ENOSPC) cleans up partial install ==
+PASS: fresh copy failure: install exit != 0 (rc=153)
+PASS: fresh failure: cleanup ran
+PASS: fresh failure: no half-install left
+PASS: fresh failure: created dirs removed (lib/, bin/)
+PASS: fresh failure: existing user file kept
+== 8. FI-FIND-02: half-install (no manifest) refused normally; --uninstall --force / --clean-partial clean ==
+PASS: half-install: plain --uninstall refuses with guidance
+PASS: half-install: refused uninstall left files intact
+PASS: half-install: --uninstall --force cleans (exit 0)
+PASS: half-install: product paths removed
+PASS: half-install: user file outside product paths kept
+PASS: --clean-partial alias cleans half-install
+
+ALL PASS
