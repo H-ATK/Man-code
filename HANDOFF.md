@@ -20,18 +20,18 @@
 - **P10 初步（未定稿/未提交）**：FI-FIND-01 **P0**；FI-FIND-02 **P1**；F-04 `CLOSED_WITH_LIMITATIONS` 不变（§3 已同步 15/11/2/1；FI-FIND P0/P1）；IR-30 → CLOSED_BY_REVIEW（P10 草案；文档已补；待定稿落库）；IR-29 仍开；readiness 4/22/0/4/1/0 未反映 2 gaps（待 P10/verify）。
 - **H-hold 的 AI**：verify（`bf066a1a`，待命）；independent（P10 草稿已交，**未定稿/untracked**；HOLD 只读/待命）；docs（待命）；repair（外部，FI-FIND 未交付）；mainline（待恢复）；Lead 正在整理清单。**任何人不要开始干活。**
 - **D112 用户确认（17:1x）**：接受 Firefox 隔离 Linux VM/PCK（非原生；自研浏览器后置/不进 1.0）与目录/构建白名单归安全中心→文件与执行保护（非网络安全组）；D112 定案、设计稿未实现；HOLD。
-- **战略/Pure**：服务器线删除（D108）；聚焦嵌入式+独立生态（D109）；Xtensa Tier3 规划+spike（不入 Gate-L/1.0 must；语言零改动）；8/16 仍不做；Pure 设计 D110（CLI/凭据/改密）+D111（文件索引 DB/安全组/可疑痕迹/IP 国家风险），均设计稿未实现/不新增 Gate。NPU 实机延后（D106）。
+- **战略/Pure**：服务器线删除（D108）；聚焦嵌入式+独立生态（D109）；Xtensa Tier3 规划+spike（不入 Gate-L/1.0 must；语言零改动）；8/16 仍不做；Pure 设计 **D110**（CLI/凭据/改密）、**D111**（文件索引 DB/安全组/可疑痕迹/IP 国家风险）、**D112**（默认 Firefox via 隔离 Linux VM/PCK、图片查看/编辑、视频、目录/构建白名单；用户 17:1x 确认）均设计稿未实现/不新增 Gate。NPU 实机延后（D106）。
 
 ## 2. 决策摘要（详细 `设计文档/19`）
 
-- **D103**：1.0 = Gate-L + 全部设计清单项；**D108**：服务器线从设计文档/1.0/路线图删除（保留 std/Pure 内部基础；GAP-27/服务器 profile 删除）；**D109**：Xtensa Tier3/嵌入式 32 位优先/独立生态开放/Pure 安全口径/F-04 带限制关闭/F-03 OPEN/恢复优先级；**D110**：Pure CLI/每窗口 step-up/凭据不写内核（TPM 密封、Argon2id）/不映射密文/改密多因子+带外确认/IP 仅风险信号/禁自定义加密；**D111**：文件索引 DB 默认关（元数据默认/内容 opt-in）、安全组（本地 Security Group，原防火墙）、可疑痕迹必记、IP 国家风险（跨国家+敏感操作 step-up+详细事件+通知+冷却，不自动封禁/不云查 GeoIP）。
+- **D103**：1.0 = Gate-L + 全部设计清单项；**D108**：服务器线从设计文档/1.0/路线图删除（保留 std/Pure 内部基础；GAP-27/服务器 profile 删除）；**D109**：Xtensa Tier3/嵌入式 32 位优先/独立生态开放/Pure 安全口径/F-04 带限制关闭/F-03 OPEN/恢复优先级；**D110**：Pure CLI/每窗口 step-up/凭据不写内核（TPM 密封、Argon2id）/不映射密文/改密多因子+带外确认/IP 仅风险信号/禁自定义加密；**D111**：文件索引 DB/安全组/可疑痕迹/IP 国家风险；**D112**：默认 Firefox（隔离 Linux VM/PCK，非原生；自研浏览器后置/不进 1.0）、图片/视频、目录/构建白名单（非网络安全组）；禁自定义加密；**D111**：文件索引 DB 默认关（元数据默认/内容 opt-in）、安全组（本地 Security Group，原防火墙）、可疑痕迹必记、IP 国家风险（跨国家+敏感操作 step-up+详细事件+通知+冷却，不自动封禁/不云查 GeoIP）。
 - **D104–D106**：NPU 模拟/华为 Ascend/真实卡延后；**D107**：候选资产集；**F-01**：CLOSED_BY_REVIEW（元数据；C 历史无 SBOM 限制保留）；RHEL/Rocky **10+ 支持、9 不支持**（用户已接受；README/§18.8/release notes 已补）。
 - **1.0 定义**：Gate-L + 其余设计清单项（服务器除外，其余无排除项）；硬边界保留（8/16、XT/AT、macOS host/target、Windows 内核驱动/反作弊、WebView/Electron、C++ ABI/动态加载、通用 Web/后端/云原生）；Xtensa Tier3 不入 1.0 must。
 
 ## 3. 清单/文档（整理中；总入口 `Man计划总览-2026-12-23.md`）
 
 - 规则：`AGENTS.md`；Gate：`规划清单/Man三环Gate清单.md`；待修：`规划清单/Man语言-待修清单.md`；分工：`规划清单/Man并行AI分工与协作.md`；发射/战略/应用/暴力测试：`BOMB-01全栈首发清单.md`、`全栈炸弹首发与野蛮生长.md`、`Man-App应用版路线.md`、`Man语言暴力测试规划.md`；交接索引：`Man交接清单.md`。
-- 设计：`设计文档/README.md`、`19`（D108–D111）、Pure `14 §12`（CLI/凭据/改密）、`22`（安全架构/文件索引/安全组/IP 风险）、`13 §8.1`（文件索引）、`12`（凭据/远程注记）；spike：`docs/l9.5/xtensa-tier3-spike-plan-2026-12-23.md`。
+- 设计：`设计文档/README.md`、`19`（D108–D112）、Pure `14 §12`（CLI/凭据/改密）、`22`（安全架构/文件索引/安全组/IP 风险/目录白名单）、`13 §8.1`（文件索引）、`12`（凭据/远程注记）、`23`（默认浏览器）、`24`（图片/视频）；spike：`docs/l9.5/xtensa-tier3-spike-plan-2026-12-23.md`。
 - 当前值：`status/manifest.json`（已对齐 C+2 冻结/F-04/HOLD/P10；`worktree_clean=false` 含 verify/independent WIP 说明）；readiness `docs/l9.5/verify-release-readiness-2026-12-23-c2.*`；F-04 记录 `f04-closure-with-limitations-2026-12-23.md`。
 - 本次整理改动：AGENTS/HANDOFF/并行分工/三环/待修/交接/BOMB/全栈/Man-App/暴力测试/README/manifest/Pure AGENTS/README + 总览；**HOLD 期间只核对，不开始工作；清单仍会继续改。**
 
