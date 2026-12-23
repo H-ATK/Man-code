@@ -157,6 +157,14 @@
 - **回归**：`crates/lanc/tests/const_array_len.rs`（17 负例）、`crates/lanc/tests/const_len_expr.rs`（表达式正例 + 22 负例）、`l-types` 单测、`const_eval_ops.rs`/`const_eval_float_cast.rs`（共享语义）、`grammar_contract`（G-S-27..30）。
 - **证据**：`docs/l9.5/gl-11a-const-array-len-2026-12-19.md`、`docs/l9.5/gl-11a-const-len-expr-2026-12-19.md`、21 §253/§254。
 
+## P-164（B5-R27，GAP-03）：共享重借用自 `&mut` 后「读根」漏判——`Shared` 事实读根 probe 也是 `Shared`，合法地不冲突
+- **现象**：R26 修了写/移/析构根，但 `let a: &mut i64 = &mut x; let b: &i64 = &*a; let y: i64 = x` 仍 exit 0（`let s: &i64 = a; let y = x`、`c=&*b`、`b=&*a; c=b` 同）。Rust 实测 E0502：`x` 仍被 `a` 的 `&mut` 贷款排他占用。注意 `v[0]`（`v.len`/`v.ptr.*`）早已拒——漏的是**标量直接读根**。
+- **根因**：`b=&*a` 的共享重借用事实 root=`x`、kind=`Shared`；写根 probe=Mut 与 Shared 冲突 ✓；读根 probe=Shared 与 Shared 不冲突 ✗。语义上共享视图仍应让根保持排他（只读视图也冻结根）。
+- **修**：`RefBase.base_mut`（基础贷款是否含 `&mut`；重借/复制继承）→ `Borrow.soft_shared`：`orig_kind==Shared && base_mut` 时**有效 kind=Mut**（直接读/写/移/析构根都冲突）但：① 渲染按 `&`、`explain` 记为共享侧；② `kind==Mut && !soft_shared` 才单持有者，soft 按共享保留全部持有者；③ `conflict_with_excluding`：经源/派生**读**（probe=Shared）跳过「祖先含被访问 ref 的 soft 事实」（`*a`/`*b`/`*c` 读仍允许，rustc 对照 ✓）；写不跳过（`*a=5`/`a.push` 冲突 ✓）；④ 创建冲突：两个 soft 视图祖先链相交可共存（`[r, r]`、`s1=&*r; s2=&*r`、`s2=&*s1`）——**漏了这条会误拒 `method_receiver::mut_ref_reborrows_at_let_and_assign`（`[r, r]`）**；⑤ 下游持有者（pass_edges）祖先链补上游持有者。
+- **坑**：① 不能只把 `b` 事实 kind 直接改 Mut——会误拒读源 `*a`（Rust 允许）→ 必须配“经源/派生读跳过 soft 派生事实”；② soft-soft 创建冲突必须放行同源共享视图（否则数组 `[r, r]`/多次 `&*r` 误报）；③ 读根在 b 最后使用之后（NLL）仍须允许（`let z=*b; let y=x`）→ 事实随 holder b 释放；④ 共享源链 `a=&x; b=&*a` 的 base_mut=false → 不 soft → 读根允许（Rust ✓）；⑤ `&mut→&` 复制 MIR 是 `ref a.*`（共享重借用），不是 Cast——R26/R27 自动覆盖；⑥ 参数 `&mut T`/match 来源/multi-source 歧义仍回退旧行为。
+- **测试**：`borrow_soundness::shared_reborrow_from_mut_keeps_root_exclusive_read`（6 冲突+5 正例）；`borrow_soundness` 45→46；测试 1773；`method_receiver` 9（含 `[r,r]`）；`checks` 401/0/1；`l-borrow` 15+6；`nll`/`move_borrow`/`box_heap`/`for_borrow`/`ref_container_borrow`/`replace_swap` 等全过；`evidence -CheckOnly` OK（B2 逐二进制 45→46 已同步）。
+- **位置**：`crates/l-borrow/src/lib.rs`（`soft_shared`/render/explain）、`check.rs`（`RefBase.base_mut`、`soft_shared` 设定、soft-soft 共存、读豁免、软事实持有者）；`borrow_soundness.rs`；证据 `docs/l9.5/gap-03-shared-reborrow-root-exclusive-read-2026-12-23.md`；21 §399；台账 R27。
+
 ## P-163（B5-R26，GAP-03）：重借用链的根贷款——事实按 place 根登记会漏「源贷款 NLL 释放后写根」
 - **现象**：`let a: &mut Vec<i64> = &mut v; let b: &Vec<i64> = &*a; vec_push(v, 2i64); let n = b[0usize]` 旧 exit 0（`&mut *a`、共享链、三级链、写/移/析构根、`&mut *p` 派生活跃经源 `*p` 写同）。R23 只拒绝「`&mut` 直接复制」，未覆盖重借用链。
 - **根因**：`l-borrow` 事实 root 取 place 根局部：`b=&*a` 的 place 是 `a.*` → 事实 root=`a`（holder b）；`let a=&mut v` 的 root=`v` 事实在重借用（`a` 最后使用）后 NLL 释放 → 写 `v` 的 probe（root=v）无匹配事实。`&mut` 事实只挂源局部，无法判派生活跃期间写根。

@@ -557,3 +557,58 @@ fn reborrow_chain_keeps_root_loan_live() {
         "    let mut x: i64 = 1i64\n    let p: &mut i64 = &mut x\n    let r: &mut i64 = &mut *p\n    *r = 2i64\n    *p = 3i64\n    return x - 3i64\n",
     );
 }
+
+// ---------------------------------------------------------------- B5-R27（GAP-03）：共享重借用自 `&mut` 的根排他读
+/// B5-R27（GAP-03 续）：R26 边界余项——**共享重借用/复制自 `&mut` 后直接读根**旧允许
+/// （`let a: &mut i64 = &mut x; let b: &i64 = &*a; let y: i64 = x`；`let s: &i64 = a; let y = x`）——
+/// 与 Rust 不一致（E0502：`x` 仍被 `&mut` 贷款排他占用）。修：重借用事实若**原始为共享且基础贷款含
+/// `&mut`**（`ref_bases.base_mut`）→ 有效 kind=Mut（直接读/写/移/析构根拒绝）、`soft_shared=true`
+/// （渲染 `&`；按共享传播持有者；经源/派生**读**豁免：读 `*a`/`*b`/`*c` 与 Rust 一致允许）。
+/// 正例：`a=&x; b=&*a; 读 x`（共享链，允许）；写源/写根（拒绝）；NLL 后读根（允许）。
+#[test]
+fn shared_reborrow_from_mut_keeps_root_exclusive_read() {
+    conflict(
+        "r27_read_root_shared_reborrow",
+        "    let mut x: i64 = 1i64\n    let a: &mut i64 = &mut x\n    let b: &i64 = &*a\n    let y: i64 = x\n    let z: i64 = *b\n    return y + z\n",
+    );
+    conflict(
+        "r27_read_root_copy_from_mut",
+        "    let mut x: i64 = 1i64\n    let a: &mut i64 = &mut x\n    let s: &i64 = a\n    let y: i64 = x\n    let z: i64 = *s\n    return y + z\n",
+    );
+    conflict(
+        "r27_read_root_copy_chain",
+        "    let mut x: i64 = 1i64\n    let a: &mut i64 = &mut x\n    let b: &i64 = &*a\n    let c: &i64 = b\n    let y: i64 = x\n    let z: i64 = *c\n    return y + z\n",
+    );
+    conflict(
+        "r27_read_root_reborrow_chain",
+        "    let mut x: i64 = 1i64\n    let a: &mut i64 = &mut x\n    let b: &i64 = &*a\n    let c: &i64 = &*b\n    let y: i64 = x\n    let z: i64 = *c\n    return y + z\n",
+    );
+    conflict(
+        "r27_read_root_mut_reborrow",
+        "    let mut x: i64 = 1i64\n    let a: &mut i64 = &mut x\n    let b: &mut i64 = &mut *a\n    let y: i64 = x\n    let z: i64 = *b\n    return y + z\n",
+    );
+    conflict(
+        "r27_write_source_while_shared_reborrow",
+        "    let mut x: i64 = 1i64\n    let a: &mut i64 = &mut x\n    let b: &i64 = &*a\n    *a = 5i64\n    let z: i64 = *b\n    return z\n",
+    );
+    must_accept(
+        "r27_read_source_while_shared_reborrow",
+        "    let mut x: i64 = 1i64\n    let a: &mut i64 = &mut x\n    let b: &i64 = &*a\n    let y: i64 = *a\n    let z: i64 = *b\n    return y + z\n",
+    );
+    must_accept(
+        "r27_read_source_while_copy_shared",
+        "    let mut x: i64 = 1i64\n    let a: &mut i64 = &mut x\n    let s: &i64 = a\n    let y: i64 = *a\n    let z: i64 = *s\n    return y + z\n",
+    );
+    must_accept(
+        "r27_read_b_while_copy_alive",
+        "    let mut x: i64 = 1i64\n    let a: &mut i64 = &mut x\n    let b: &i64 = &*a\n    let c: &i64 = b\n    let y: i64 = *b\n    let z: i64 = *c\n    return y + z\n",
+    );
+    must_accept(
+        "r27_shared_chain_read_root_allowed",
+        "    let mut x: i64 = 1i64\n    let a: &i64 = &x\n    let b: &i64 = &*a\n    let y: i64 = x\n    let z: i64 = *b\n    return y + z\n",
+    );
+    must_accept(
+        "r27_read_root_after_shared_reborrow_dead",
+        "    let mut x: i64 = 1i64\n    let a: &mut i64 = &mut x\n    let b: &i64 = &*a\n    let z: i64 = *b\n    let y: i64 = x\n    return y + z\n",
+    );
+}

@@ -293,6 +293,8 @@ struct RefBase {
     root: u32,
     path: Vec<Segment>,
     ancestors: Vec<u32>,
+    /// 最终根上的基础贷款是否含 `&mut`（`a = &mut v` true；`a = &v` false；重借用/复制继承并或上自身可变性）。
+    base_mut: bool,
 }
 
 fn check_fn(f: &MirFn, types: &TypeTable, diags: &mut Vec<Diagnostic>) {
@@ -461,7 +463,9 @@ fn check_fn(f: &MirFn, types: &TypeTable, diags: &mut Vec<Diagnostic>) {
                 })
             };
             let base: Option<RefBase> = match value {
-                Rvalue::Ref { place: p, .. } => {
+                Rvalue::Ref {
+                    place: p, mutable, ..
+                } => {
                     let root = p.local.0;
                     let mut path = path_of(p);
                     let root_is_ref = f
@@ -479,6 +483,7 @@ fn check_fn(f: &MirFn, types: &TypeTable, diags: &mut Vec<Diagnostic>) {
                                 root: rb.root,
                                 path: bp,
                                 ancestors: anc,
+                                base_mut: rb.base_mut || *mutable,
                             }
                         })
                     } else {
@@ -486,6 +491,7 @@ fn check_fn(f: &MirFn, types: &TypeTable, diags: &mut Vec<Diagnostic>) {
                             root,
                             path,
                             ancestors: Vec::new(),
+                            base_mut: *mutable,
                         })
                     }
                 }
@@ -532,6 +538,7 @@ fn check_fn(f: &MirFn, types: &TypeTable, diags: &mut Vec<Diagnostic>) {
                     // B5-R26：经 ref 局部重借用（`&*a`/`&mut *a`，事实路径以 Deref 开头且 root 是 ref 局部）
                     // → 改挂到最终被借用根，并记祖先 ref 链（创建/访问时排除它们的事实）。
                     let mut b = b;
+                    let orig_kind = b.kind;
                     let mut anc: Vec<u32> = Vec::new();
                     if matches!(b.path.first(), Some(Segment::Deref)) {
                         if let Some(Some(rb)) = ref_bases.get(&b.root) {
@@ -544,6 +551,12 @@ fn check_fn(f: &MirFn, types: &TypeTable, diags: &mut Vec<Diagnostic>) {
                             b.path = bp;
                             b.label = local_name(f, b.root);
                             anc = a;
+                            // B5-R27：共享重借用自 `&mut` 基础贷款 → 有效 kind=Mut（直接读/写根拒绝），
+                            // 标 soft_shared 以便渲染为 `&`、经源/派生读豁免、按共享传播持有者。
+                            if orig_kind == BorrowKind::Shared && rb.base_mut {
+                                b.kind = BorrowKind::Mut;
+                                b.soft_shared = true;
+                            }
                         }
                     }
                     b.ancestors = anc;
@@ -564,7 +577,7 @@ fn check_fn(f: &MirFn, types: &TypeTable, diags: &mut Vec<Diagnostic>) {
                     // 具名持有者**——tmp 链（`(&mut s) as &mut str`）必须选具名目标，否则事实会
                     // 随 tmp 语句结束被释放；若源本身具名（`let r = &mut s; r as &mut str`）则
                     // 保留源，借用活到 r 的 StorageDead。
-                    if b.kind == BorrowKind::Mut {
+                    if b.kind == BorrowKind::Mut && !b.soft_shared {
                         let chosen = holders
                             .iter()
                             .copied()
@@ -578,9 +591,16 @@ fn check_fn(f: &MirFn, types: &TypeTable, diags: &mut Vec<Diagnostic>) {
                     {
                         need_maydef = true;
                     }
-                    for h in holders {
+                    let base_anc = b.ancestors.clone();
+                    for (hi, h) in holders.iter().copied().enumerate() {
                         let mut bb = b.clone();
                         bb.holder = Some(h);
+                        // 下游持有者（pass_edges 传播/拷贝）：祖先链补上其上游持有者，读豁免/创建排除按链生效。
+                        if hi > 0 {
+                            let mut a = base_anc.clone();
+                            a.extend(holders[..hi].iter().copied());
+                            bb.ancestors = a;
+                        }
                         let id = facts.len();
                         if bb.root != u32::MAX {
                             killed_by.entry(bb.root).or_default().push(id);
@@ -770,6 +790,18 @@ fn check_fn(f: &MirFn, types: &TypeTable, diags: &mut Vec<Diagnostic>) {
                                 if new.ancestors.contains(&h) {
                                     continue;
                                 }
+                            }
+                            // B5-R27：两个 soft 共享视图（均源自同一 `&mut` 基础贷款，如 `[r, r]` /
+                            // `let s1=&*r; let s2=&*r` / `let s2=&*s1`）可共存（祖先链相交）→ 不自冲突。
+                            if new.soft_shared
+                                && facts[aid].soft_shared
+                                && !new.ancestors.is_empty()
+                                && facts[aid]
+                                    .ancestors
+                                    .iter()
+                                    .any(|x| new.ancestors.contains(x))
+                            {
+                                continue;
                             }
                             if let Some(reason) = crate::explain(&facts[aid], new) {
                                 record(
@@ -983,6 +1015,7 @@ fn conflict_with_excluding<'a>(
         .and_then(|e| facts.get(e))
         .map(|f| f.ancestors.as_slice())
         .unwrap_or(&[]);
+    let excl_holder: Option<u32> = exclude.and_then(|e| facts.get(e)).and_then(|f| f.holder);
     state.iter().find_map(|&id| {
         if Some(id) == exclude {
             return None;
@@ -990,6 +1023,16 @@ fn conflict_with_excluding<'a>(
         if let Some(h) = facts[id].holder {
             if excl_anc.contains(&h) {
                 return None;
+            }
+        }
+        // B5-R27：经源/派生**读**时跳过“从被访问 ref 派生的 soft 共享重借用”事实——
+        // `let a=&mut x; let b=&*a; let y=*a` / `let c=&*b; let y=*b` 允许（与 Rust 一致），
+        // 但写（probe=Mut）不跳过（`a.push`/`b.push` 与 shared 视图冲突）→ 由 kind=Mut 拒。
+        if probe.kind == BorrowKind::Shared && facts[id].soft_shared {
+            if let (Some(eh), Some(h)) = (excl_holder, facts[id].holder) {
+                if h != eh && facts[id].ancestors.contains(&eh) {
+                    return None;
+                }
             }
         }
         conflicts(&facts[id], probe).then_some(&facts[id])

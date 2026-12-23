@@ -68,6 +68,11 @@ pub struct Borrow {
     /// root=`v`、ancestors=`[a]`）。创建新事实与“经派生引用访问”时排除这些祖先持有者的事实
     ///（它们与 root 事实是同一条贷款，不应自冲突）；空 = 非重借用/直接借用。
     pub ancestors: Vec<u32>,
+    /// B5-R27：**共享重借用自 `&mut` 基础贷款**（`let a = &mut x; let b = &*a` / `let s: &T = a`）——
+    /// 有效 `kind` 记 `Mut`（直接读/写/移/析构根都被拒，符合 &mut 排他），但渲染仍按 `&`，
+    /// 且“经源 `*a`/经派生 `*b` 读”豁免（`conflict_with_excluding` 跳过祖先含被访问 ref 的 soft 事实）；
+    /// 持有者传播按共享（多持有者）。false = 普通借用/`&mut` 重借用。
+    pub soft_shared: bool,
     /// 附加信息，方便诊断（比如变量名）
     pub label: String,
 }
@@ -87,13 +92,20 @@ impl Borrow {
             scope,
             holder: None,
             ancestors: Vec::new(),
+            soft_shared: false,
             label: label.into(),
         }
     }
 
     /// 渲染成 `&mut s.x` 这样的可读形式。
     pub fn render(&self) -> String {
-        let mut out = format!("{}{}", self.kind, self.label);
+        // soft_shared 的有效 kind 是 Mut（排他判据），但语义上是共享视图（从 &mut 重借用/复制）→ 按 `&` 渲染。
+        let kind = if self.soft_shared {
+            BorrowKind::Shared
+        } else {
+            self.kind
+        };
+        let mut out = format!("{}{}", kind, self.label);
         for seg in &self.path {
             out.push_str(&seg.to_string());
         }
@@ -140,7 +152,9 @@ pub fn explain(a: &Borrow, b: &Borrow) -> Option<String> {
         return None;
     }
 
-    let why = if a.kind == BorrowKind::Mut && b.kind == BorrowKind::Mut {
+    let a_mut = a.kind == BorrowKind::Mut && !a.soft_shared;
+    let b_mut = b.kind == BorrowKind::Mut && !b.soft_shared;
+    let why = if a_mut && b_mut {
         "同一处不能同时有两个可变借用"
     } else {
         "有可变借用时不能同时共享借用（或反过来）"
