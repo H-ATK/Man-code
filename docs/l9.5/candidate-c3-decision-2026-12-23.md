@@ -48,3 +48,13 @@
   - 计数/标识：base E2 `be292d70`；E3 `f989ef49` → **E4 新 commit**；candidate=C+3；tar commit=E4；tests/gate 计数以 E4 实测/CI 为准（C+2 base E2 计数不变、不冒充 B5 1771）；E4 CI 必须 success；clean VM 以交付 10 项（E4 tar + 交付 install.sh）；归档 `candidate-c3-<E4>`；release/归档/10 项/Strict/audit/P11 按 D114。
 - **流程**：verify 在 candidate-c3 上加 E4（仅 test-only hunk）、push（不 force、不改 main/C+2）、跑 CI 确认绿；**release 触发仍缺 gh/token（Lead/verify 无）→ repair/用户触发，或显式本地重打+归档（Windows full/Inno 需 GHA/用户/PS Direct）**；之后 10 项/clean VM/P11；**不得用 E3/CI 红/未交付资产做 P11 交付**。
 - **P11 重点**：E4 diff 仅允许项；无 B5 产品/其他 crates/CI；CI success；tests 计数实测；install.sh hash；10 项/clean VM 两 hash；C+2 保留；残余限制逐项；不写 release-ready/发布。
+
+## 6. E4 + 本地重打 fallback 授权（18:5x；无 gh/token；D116）
+
+- **E4**：verify 已推送 `candidate-c3` = **`9b504a93`**（E3 + 仅 checks.rs test-only install 夹具 93 行；无 B5 产品/其他 crates/CI；E4 CI run `51314533415` 进行中，ubuntu 两项已 success，windows-latest/linux-full 待）。**E4 必须全绿才可用于 release/交付**；E3 红/作废；install.sh 仍 `38645def…`；E2→E4 diff 可核；计数 base E2 1749/0/6、tests 1753/ignored 6 不变（不冒充 1771）。
+- **授权（D116；因 Lead/verify/repair 均无 gh/token、用户暂未提供）**：在 **E4 CI 全绿**前提下，启用 **D114 备选：本地重打 9 项 + post-process 第 10 项 install.sh + 归档 `candidate-c3-9b504a93`**：
+  - 由 repair 本地构建 6 包（Windows full/Inno/portable、Linux tar/deb/rpm；如某类本机构建不可行→如实报 Lead/用户，不用 GHA 9 项/旧候选冒充）；`install.sh` 从 E4 `dist/linux/install.sh`（`38645def…`；变则重冻结+重跑 19/19+clean VM）。
+  - 重建 `SHA256SUMS`（6 行，含 install.sh）/`SHA256SUMS-linux`（4 行，含 install.sh）；`release-provenance.json` **明确 local-build 语义**（`commit=9b504a93`/E4；**无真实 GHA run id → `run_id=local`/null 并注明**；`is_signed=false`、`is_release=false`、`sums_ok=true`、assets=10、unlisted=0；不冒充 GHA dispatch；P11 按“已声明本地重打”审）；归档 10 项 + `ARCHIVE-SHA256`/README/日志；tar manifest.commit=E4；无 B5；C+2 保留。
+  - **P11 硬性口径（D115）不变**：只认 E4；E3/CI 红/未交资产、R25/main runs、GHA 9 项中间态、工作树不用于交付；本地口径须在 P11 报告显式声明（run id/来源/证据差异）；clean VM 用 **E4 tar（交付归档）+ 交付 install.sh**（两 hash）；verify 10 项/Strict `-ExpectCommit 9b504a93`/audit/clean-SDK/WSL rpm/clean VM；independent P11；不写 release-ready/发布。
+  - **若用户随后提供 token**：可改走 GHA `workflow_dispatch` ref=candidate-c3/head=`9b504a93`（E4 绿）；两路径不得混用同一归档/证据；以实际交付声明为准。
+- **Windows FI**：仍由 Lead/用户（PS Direct 权限受限）；如 repair 本机构建 Windows 包需 PS Direct/用户，请如实报。H3 22:00；E01/E02 17/12/0/0；C+2 保留；F-04/F-03/F-02 不变；P0 不 waiver；L2。

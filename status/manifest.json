@@ -7,11 +7,11 @@
   "auto_round_status": "B5-R25 完成（E01/E02 候选 C+2 证据重生成 + checks install 夹具联动；测试 1771；门 803.9s/1771/0/6/146+QEMU 8/8；R25 CI+release success dev-latest=R25；29FI E01 EXECUTED/E02 PARTIAL（H3 待）→17/12/0/0；C+3 CI 夹具问题待 Lead/verify/repair 定）；B5-R26+ 待续",
   "handoff_doc": "C:/Users/20823/Desktop/Man语言开发/规划清单/Man交接清单.md（2026-12-19 迁入项目仓；滚动交接清单：每轮结束直接覆盖“进行到哪一步/下一步做什么”；无 workspace 镜像；已列入 workspace 恢复清单检查）",
   "final_audit": "docs/l9.5/final-audit-2026-12-18-100.md（100/100 收口审计：91–100 已完成/未做/问题/继续方式；Gate-L 未过、无发布；额度用尽→自动轮次停止，需用户续期后从第 243 轮继续）；90/90 见 docs/l9.5/final-audit-2026-12-18-90.md；80/80 见 docs/l9.5/final-audit-2026-12-18-80.md；70/70 见 docs/l9.5/final-audit-2026-12-17-70.md；60/60 见 final-audit-2026-12-17-60.md；50/50 见 final-audit-2026-12-16-50.md",
-  "updated_at": "2026-12-23T18:52:00+08:00",
+  "updated_at": "2026-12-23T18:58:00+08:00",
   "commit": "c5f02341",
   "docs_commit": "4071026d",
   "worktree_clean": false,
-  "worktree_notes": "2026-12-23 18:50：lock free；B5-R25 b7ed0596 已提交/CI+release success（dev-latest=R25；B5 不入 C+3）；C+3 E3 f989ef49 CI 红（install 夹具）→ Lead 定 E4=E3+仅 checks.rs test-only 夹具（b7ed0596；无 B5 产品）；release 待 repair/用户 token 或显式本地重打；verify ceaa7e5f/68cf9199/9d64210e；mainline B5-R26+ 待续；H3 22:00。",
+  "worktree_notes": "2026-12-23 18:57：lock free；B5-R25 b7ed0596 已提交/CI+release success（dev-latest=R25）；B5-R26+ cargo 18:51；E4 9b504a93 pushed/candidate-c3，CI run 51314533415 进行中；D116 fallback authorized (E4 CI green → local rebuild+archive); E3 red/void；H3 22:00。",
   "tests": 1771,
   "diag_codes": 102,
   "stage": "B5-R25/40（完成；E01/E02 证据重生成；E01/E02 仍 OPEN 待 H3/P11；B5-R26+ 待续）",
@@ -825,7 +825,7 @@
     "install_sh_sha256": "38645def84d79e5476d32696fb871fb8a3419ebc6a94e2e71ed9c2cd2fb382a1"
   },
   "c3": {
-    "status": "e3_superseded_e4_pending",
+    "status": "e4_ci_in_progress_fallback_authorized_D116",
     "scope": "C+2 E2 be292d70 + repair-485 28cecbb6; no crates/CI/B5",
     "installer_delivery": "install.sh as 10th asset (9->10); SHA256SUMS/provenance/archive/audit-packages/Strict cover 10; tar unchanged/no installer; clean VM must use delivered installer asset",
     "installer_sha256": "38645def84d79e5476d32696fb871fb8a3419ebc6a94e2e71ed9c2cd2fb382a1",
@@ -843,6 +843,14 @@
       "freeze": "Lead"
     },
     "e3": "f989ef49 (CI red: install_sh fixture; superseded)",
-    "e4": "E4 = E3 + test-only checks.rs install fixture hunk from b7ed0596 only; no B5 product/other crates/CI; CI must green; candidate/release head E4; install.sh 38645def; 10 assets; archive candidate-c3-<E4>"
+    "e4": "9b504a93 (E3 + only checks.rs test-only install fixture 93 lines; no B5 product/other crates/CI; CI run 51314533415 in progress; must green)",
+    "fallback": {
+      "authorized": "D116",
+      "condition": "E4 CI all green",
+      "path": "local rebuild 6 packages + E4 install.sh 10th; SHA256SUMS 6/SHA256SUMS-linux 4; provenance local-build (run_id=local/null; not GHA); archive candidate-c3-9b504a93; no B5; C+2 retained",
+      "p11": "explicit local-build declaration; E3/main runs/GHA9 intermediate excluded",
+      "token_optional": "if user provides token, GHA dispatch E4 only; paths not mixed"
+    },
+    "e4_ci": "run 51314533415; ubuntu-arm/ubuntu success; windows-latest/linux-full in progress"
   }
 }
