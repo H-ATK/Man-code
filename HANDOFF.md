@@ -8,6 +8,8 @@
 
 - **并行推进（D142，07:2x 用户“能并行的直接并行”）**：主线继续 B6-R16（唯一 core writer；`l-borrow` 热区，不开第二条）；**verify task-24**（29FI 余 6 PARTIAL + F-03/F-02 余项 + C03 抓包）、**independent task-25**（P17 只读审计）、**docs task-26**（GL-05 手册/HTML + GL-06/07 + 状态同步）已启动；repair 待命；Gate-E/S/编辑器/Pure/UI/驱动/Man-App 不并行开工（门序）；不发布/C+3 冻结/P0 不 waiver/L2；需 UAC/窗口由 Lead/用户协调。
 
+- **P19/P19b（D147）**：independent P19 `3bc9ba27` 无新 IR；v19 计数不变；R16 门尝试1 通过/CI 待回填；docs/verify 未 commit（内容审阅通过）；**Windows round2 runbook/夹具已备（约 3–6 分钟自动 + B01 手工双击/UAC）→ 需用户/Lead 窗口**；P19b 待 docs/verify/R16 CI/Windows/IR-39；IR-39 dev-latest R27 仍公开待用户；不发布；P0 不 waiver；L2。
+
 
 - **历史说明（D143）**：本文件下文 B5-R25–R28 段为历史摘要（B5 止于 R28）；**当前主线 B6-R16**（TBD 门/CI/提交），见 B6 段与 `docs/l9.5/mainline-40-rounds-2026-12-23-b6.md`；状态以 D140–D143/19/manifest 为准。
 - **B6 批次（2026-12-23 21:0x 重开）**：用户“先清除后台准备好的待发送目标轮次。然后重新开40轮并每轮结束后自动继续下一轮。重新从第一轮开始跑”→ 已核查 **scheduled tasks 0 / 无运行中待发送作业**；旧 **B5 收口于 R28/40**（历史保留；台账 b5）；新 **B6 R1–R40**（台账 `docs/l9.5/mainline-40-rounds-2026-12-23-b6.md`；起点 main `c858192a`；新 goal `goal-4a9602e2…` max=40 active/armed，每轮自动继续）。**B6-R1 = GAP-03 聚合/字段/数组元素引用重借用链**（`let w=Rm(&mut s); let q=&mut *w.r; s=...; *q`、`[&mut a]` 的 `&mut *arr[0]`、共享字段 `R(&s)` 的 `&*w.r` 后 drop、`*w.r` 读与 q 冲突；旧允许 → 现 `E-BORROW-CONFLICT`；`holder_base` + 改挂基 root + `map_read_place` 聚合字段读映射；`borrow_soundness` 47→48；测试 **1775**；`checks` 401/0/1；**全量门尝试1 通过 21:18:49–21:32:50（841.4s；1775/0/6/146；QEMU 8/8；PASSED；evidence OK；孤儿 0）**；**R1 ci success（仅 ci；release 未触发；`4eec1911`）**；GAP-03 仍 OPEN）。发布冻结 D121–D129 不变（`release.yml` 已停；dev-latest 仍存在 R27、IR-39 将删除/尚未删；C+3 仅内部冻结）。
@@ -41,7 +43,7 @@
 - **新 gap（待修；repair 未交付；independent P10 初步：FI-FIND-01 P0 / FI-FIND-02 P1；P10 未定稿/未提交，HOLD）**：
   - **FI-FIND-01（D01，阻断；independent P10 初步定级 P0；待 P10 定稿）**：`install.sh` 升级/回滚不校验 payload；旧包 `bin/lanc` 截 0 字节仍 `--force` rc0；`lanc --version`/doctor 无输出 rc0 → 静默损坏安装；有效包重装恢复；tar 级损坏已捕获。
   - **FI-FIND-02（B08，F-02；P10 初步 P1）**：Linux fresh 安装 ENOSPC 留半装（无 manifest）；`--uninstall`/`--force` 拒绝；恢复=手工 rm -rf。
-- **readiness（D146 当前）**：**c3 4/24/0/4/1/0；c2 4/22/0/4/1/2；release_gate_ready=false**；**40 发现 v18：CLOSED_BY_REVIEW 23 / CLOSED_WITH_LIMITATIONS 1 / FIXED 4 / PARTIAL 4 / OPEN 8（P0 3：IR-01/02/03；P2 5：IR-28/29/35/38/39；P1 0）**；**IR-40 CLOSED_BY_REVIEW（P18c `adb4a4a3`）**；E02/H3/IR-24 已收；REL-07/09 PARTIAL；F-01 closed；F-04 带限制；C+3 非 release-ready。
+- **readiness（D147 当前）**：**c3 4/24/0/4/1/0；c2 4/22/0/4/1/2；release_gate_ready=false**；**40 发现 v19：CLOSED_BY_REVIEW 23 / CLOSED_WITH_LIMITATIONS 1 / FIXED 4 / PARTIAL 4 / OPEN 8（P0 3：IR-01/02/03；P2 5：IR-28/29/35/38/39；P1 0）**；**IR-40 CLOSED_BY_REVIEW（P18c `adb4a4a3`）；P19 `3bc9ba27` 无新 IR**；E02/H3/IR-24 已收；REL-07/09 PARTIAL；F-01 closed；F-04 带限制；C+3 非 release-ready。
 - **H3/IR-24（D140 验收）**：**H3 8h 完成并双复核**（5639/5639/0；8h+3.08s；H3 SOAK PASSED/H3_EXIT=0；200-deep 预期 exit=1；22:02 重启；并发非静默/非性能基准）；**E02 → EXECUTED_VERIFY；IR-24 → CLOSED_BY_REVIEW**；29FI 23/6/0/0；H3 不关 IR-29；证据：归档 `Man大文件\h3-2026-12-23\`（JSON SHA 8d71f211…）；verify `1d880b94`/independent `904c38c7`；摘要已更新。
 - **C+2/C+3**：**C+2 含 install.sh 缺陷 → 不可 release-ready/发布阻断**；修复→clean VM 复测→**C+3 已冻结候选（D119/D120；非 release-ready/未发布）**；C+2 E2 保留为缺陷/证据候选，不静默改；**无发布**。
 - **P10 初步（未定稿/未提交）**：FI-FIND-01 **P0**；FI-FIND-02 **P1**；F-04 `CLOSED_WITH_LIMITATIONS` 不变（§3 已同步 15/11/2/1；FI-FIND P0/P1）；IR-30 → CLOSED_BY_REVIEW（P10 草案；文档已补；待定稿落库）；IR-29 仍开；readiness 4/22/0/4/1/0 未反映 2 gaps（待 P10/verify）。
