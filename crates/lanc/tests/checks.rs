@@ -12016,10 +12016,10 @@ fn vec_sort_run_and_borrow() {
             "`Vec<f64>` 不支持",
         ),
         (
-            "vec_sort_string.man",
-            "fn f() {\n    let mut v: Vec<String> = vec_new()\n    vec_sort(v)\n}\n",
+            "vec_sort_box.man",
+            "fn f() {\n    let mut v: Vec<Box<i64>> = vec_new()\n    vec_sort(v)\n}\n",
             "E-UNSUPPORTED",
-            "`Vec<String>` 不支持",
+            "`Vec<Box<i64>>` 不支持",
         ),
     ];
     for (name, body, code_want, needle) in cases {
@@ -12073,6 +12073,47 @@ fn vec_sort_bool_run_and_gate() {
     assert!(
         stderr.contains("E-UNSUPPORTED") && stderr.contains("`Vec<Vec<i64>>` 不支持"),
         "Vec<Vec<i64>> 诊断不对：{stderr}"
+    );
+    let _ = std::fs::remove_dir_all(&home);
+}
+
+/// B6-R10（GL-11c）：`vec_sort(v)` 支持 `String` 元素（按内容字节序，与 `&str` 同序）——`String` 占 24 字节
+/// `{ptr,len,cap}`，helper 只搬移元素、比较提取 ptr/len 复用 `@__man_str_cmp`（`need_str_cmp` 随之置位）；
+/// 不分配/不析构、稳定；`Vec<Box<i64>>` 等不可排序元素仍 `E-UNSUPPORTED`。
+/// 观察：`for x in &v { print("@{string_len(x)};") }`（`[bbbb,a,ccc,dd]` 内容序 → a,bbbb,ccc,dd → 长度 `1;4;3;2;`）。
+#[test]
+fn vec_sort_string_run_and_gate() {
+    let home = target_home("vec-sort-str");
+    let ok = source(
+        "vec_sort_string.man",
+        "#[panic_handler]\nfn on_panic() ! {\n    exit(9i32)\n    loop { }\n}\nextern \"C\" fn exit(code: i32)\nfn main() i64 {\n    let mut v: Vec<String> = vec_new()\n    vec_push(v, string_from(\"bbbb\"))\n    vec_push(v, string_from(\"a\"))\n    vec_push(v, string_from(\"ccc\"))\n    vec_push(v, string_from(\"dd\"))\n    vec_sort(v)\n    for x in &v {\n        print(\"@{string_len(x)};\")\n    }\n    return 0\n}\n",
+    );
+    let (code, out, err) = run_in(&home, &["--run", ok.to_str().expect("utf8")]);
+    assert_eq!(code, Some(0), "Vec<String> vec_sort 应运行成功：{out}{err}");
+    assert_eq!(
+        out.trim(),
+        "1;4;3;2;",
+        "Vec<String> vec_sort 结果不符（内容序 a<bbbb<ccc<dd → 长度 1;4;3;2;）：{out}{err}"
+    );
+
+    // CS 内允许：只搬移 24B 元素 + 调纯比较 `__man_str_cmp`，无分配/无析构。
+    let cs_ok = source(
+        "vec_sort_string_cs.man",
+        "#[panic_handler]\nfn on_panic() ! {\n    loop { }\n}\nfn f() {\n    let mut v: Vec<String> = vec_new()\n    vec_push(v, string_from(\"b\"))\n    vec_push(v, string_from(\"a\"))\n    let cs = critical_section_enter()\n    vec_sort(v)\n    drop(cs)\n}\n",
+    );
+    let (ok_cs, stderr) = compile(&["--check"], &cs_ok);
+    assert!(ok_cs, "Vec<String> vec_sort 在 CS 内应允许：{stderr}");
+
+    // 不可排序元素仍拒：`Vec<Box<i64>>`。
+    let bad = source(
+        "vec_sort_box_neg.man",
+        "#[panic_handler]\nfn on_panic() ! {\n    loop { }\n}\nfn f() {\n    let mut v: Vec<Box<i64>> = vec_new()\n    vec_sort(v)\n}\n",
+    );
+    let (ok_bad, stderr) = compile(&["--check"], &bad);
+    assert!(!ok_bad, "Vec<Box<i64>> 排序应被拒绝");
+    assert!(
+        stderr.contains("E-UNSUPPORTED") && stderr.contains("`Vec<Box<i64>>` 不支持"),
+        "Vec<Box<i64>> 诊断不对：{stderr}"
     );
     let _ = std::fs::remove_dir_all(&home);
 }

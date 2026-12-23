@@ -2338,12 +2338,13 @@ fn emit_string_helpers(mir: &Mir, types: &TypeTable, triple: &str, out: &mut Str
                         {
                             need_str_cmp = true;
                         }
+                        // B6-R10（GL-11c）：`vec_sort` 的 `String` 元素比较同样复用 `@__man_str_cmp`。
                         l_mir::Rvalue::VecSort { elem, .. }
                             if matches!(
                                 types.data(*elem),
                                 l_types::TyData::Ref { inner, .. }
                                     if matches!(types.data(*inner), l_types::TyData::Str)
-                            ) =>
+                            ) || matches!(types.data(*elem), l_types::TyData::String) =>
                         {
                             need_str_cmp = true;
                         }
@@ -5840,6 +5841,15 @@ fn emit_vec_helpers(mir: &Mir, types: &TypeTable, out: &mut String) {
             }
             // B6-R9（GL-11c）：`bool` 占 1 字节（i8，值 0/1）→ 无符号比较实现 false < true。
             l_types::TyData::Bool => format!("  %gt = icmp ugt {ty} %prev, %key\n"),
+            // B6-R10（GL-11c）：`String` = { ptr, len, cap }（24B）→ 取 ptr/len 调 `__man_str_cmp` 按内容字节序
+            //（与 `&str` 元素同序；相等不换位保持稳定；只搬移 24B 元素，不分配/不析构）。
+            l_types::TyData::String => "  %pd = extractvalue { i8*, i64, i64 } %prev, 0\n\
+                 \x20 %pl = extractvalue { i8*, i64, i64 } %prev, 1\n\
+                 \x20 %kd = extractvalue { i8*, i64, i64 } %key, 0\n\
+                 \x20 %kl = extractvalue { i8*, i64, i64 } %key, 1\n\
+                 \x20 %c = call i32 @__man_str_cmp(ptr %pd, i64 %pl, ptr %kd, i64 %kl)\n\
+                 \x20 %gt = icmp sgt i32 %c, 0\n"
+                .to_string(),
             l_types::TyData::Ref { inner, .. }
                 if matches!(types.data(*inner), l_types::TyData::Str) =>
             {

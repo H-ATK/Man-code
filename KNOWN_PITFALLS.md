@@ -157,6 +157,13 @@
 - **回归**：`crates/lanc/tests/const_array_len.rs`（17 负例）、`crates/lanc/tests/const_len_expr.rs`（表达式正例 + 22 负例）、`l-types` 单测、`const_eval_ops.rs`/`const_eval_float_cast.rs`（共享语义）、`grammar_contract`（G-S-27..30）。
 - **证据**：`docs/l9.5/gl-11a-const-array-len-2026-12-19.md`、`docs/l9.5/gl-11a-const-len-expr-2026-12-19.md`、21 §253/§254。
 
+## P-175（B6-R10，GL-11c）：`vec_sort(Vec<String>)`——24B `{ptr,len,cap}`、`__man_str_cmp` 复用与 `need_str_cmp` 置位
+- **缺口**：R9 后 `vec_sort` 支持整数/`bool`/`char`/`&str`；`Vec<String>` 仍 `E-UNSUPPORTED`；`Vec<String>` 的 `v[i]`/`for x in v` 也不支持（owned 元素），只能 `for x in &v` 读。
+- **修**：`l-hir/check.rs` `sortable` 加 `TyData::String` + 文案/help；`l-codegen-llvm/emit.rs`：helper `cmp` 加 `String =>` 从 `{ i8*, i64, i64 }` 取 ptr/len 调 `@__man_str_cmp`（同 `&str`，相等不换位）；**`need_str_cmp` 条件**：`VecSort { elem }` 加 `|| matches!(types.data(*elem), TyData::String)`；测试：原 `Vec<String>` 负例改 `Vec<Box<i64>>`，新增 `vec_sort_string_run_and_gate`。
+- **坑**：① 只加 helper 不置 `need_str_cmp` → clang `use of undefined value '@__man_str_cmp'`（`need_str_cmp` 由使用点扫描置位；`VecSort` 的匹配需同时含 `Ref{Str}` 与 `String`）；② `String` 的 LLVM 类型是 `{ i8*, i64, i64 }`（ptr/len/cap，24B），不是 `{ ptr, i64, i64 }`（那是 Vec）；extractvalue 字段 0=ptr、1=len；③ 不能靠 `v[i]`/`for x in v` 观察 String 排序（E-UNSUPPORTED）→ 用 `for x in &v { print("@{string_len(x)};") }`；④ 长度序陷阱：`[bbbb,a,ccc,dd]` 内容序 a,bbbb,ccc,dd → 长度 `1;4;3;2;`（不是 1;2;3;4），要选内容序≠长度序的样例证明按内容比较；⑤ `need_str_cmp` 是使用点扫描，测试必须覆盖运行（`--run`）才会触发 codegen；⑥ 置换安全：元素 24B 整块搬移、不析构 → 无重复释放；drop 顺序随新序改变（边界）；⑦ 原 `Vec<String>` 负例必须换掉（现在合法）；`Vec<Box<i64>>` 仍 E-UNSUPPORTED。
+- **测试**：`vec_sort` 3 测试通过；`checks` 402→403（1 ignored）；测试 1783→1784；`evidence -CheckOnly` OK（B2 `checks` 403/1 ignored 同步）；`clippy -p l-hir -p l-codegen-llvm` 通过。
+- **位置**：`crates/l-hir/src/check.rs`、`crates/l-codegen-llvm/src/emit.rs`、`crates/lanc/tests/checks.rs`；证据 `docs/l9.5/gl-11c-vec-sort-string-2026-12-24.md`；21 §410；B6 台账 R10。
+
 ## P-174（B6-R9，GL-11c）：`vec_sort` 加 `Vec<bool>`——bool 是 i8（0/1）不是 i1；helper 比较须无符号
 - **缺口**：`vec_sort` 只支持整数/`char`/`&str`；`Vec<bool>` 需手排/已排序才能用 `vec_binary_search`（R18 已支持 bool）。
 - **修**：`l-hir/check.rs` `sortable` 加 `TyData::Bool`（文案/help 同步）；`l-codegen-llvm/emit.rs` `vec_sort` helper `cmp` 加 `TyData::Bool => icmp ugt {ty} %prev, %key`（`ty=i8`）；测试：原 `vec_sort_bool.man` 负例改 `Vec<Vec<i64>>`，新增 `vec_sort_bool_run_and_gate`（运行 `[true,false,true,false]`→`false false true true` + binary_search/position + CS + 负例）。
