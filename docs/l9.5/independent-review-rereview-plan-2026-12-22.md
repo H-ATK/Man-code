@@ -195,3 +195,13 @@
 - **边界**：L2；无 token；GHA 原始日志 401（Linux 按 Lead 接受）；Inno 内部未读；rpm WSL 非 clean；审计 self-consistency；tree-equiv 未在 C+1 重生成；C 历史无 SBOM 不回填；VM≠真机/clean VM≠物理；不跑 cargo/check/QEMU/VM/构建；未改被审对象；只写 `docs/l9.5/independent-review-*`；不宣告候选 C+1 通过/Gate-L/1.0/发布；P0 不 waiver。
 
 **Lead 签核（2026-12-23，P7 后）**：F-01 关闭（IR-07 `CLOSED_BY_REVIEW`，带记录限制）；候选 C+1 冻结 E=`6881e9a3`（源 F=`1f0e715c`/base C=`b1d569b8`）；C 归档保留；C+1 载体=`Man大文件\candidate-c1-6881e9a3`；dev-latest 不作载体；B5-R1–R22 不入 C+1；tree-equiv 逐项接受、REL-06 关闭、GL11D-06 PARTIAL；F-03/F-04/F-02/H3/29 FI/P0 OPEN。**下次复核触发**：F-04 证据（Windows 交互 full/Inno/portable/离线验收、C+1 clean VM、Fedora、arm64、物理）到位 → F-03/F-04 关闭意见；H3-overnight（IR-24）；F-02 余项/29 FI/P0；IR-22 限制/F-06；IR-25 文档；main manifest/candidate_c 对齐 C+1 + IR-12/16 残余；L2/L3、R-09/GAP-31、GAP-25/GL-11/1.0。
+
+## 15. P8 增量触发：F-04 clean Win11 发现 `uuid.lib` 缺失（2026-12-23 11:3x；IR-26 [P1]、IR-27 [P2]；**非完整 P8 复评**）
+
+> 详证：`independent-review-f04-windows-uuidlib-2026-12-23.md`；候选 C §10；矩阵 P8 增量；状态 v7。**F-04 Windows 未通过；C+1 不可作 release-ready；F-03/F-04 OPEN；F-01 保持关闭；C+2 待 Lead 定；P8 收口待修复/复测/审计后由 Lead 触发。**
+
+- **新阻断**：C/C+1 full/Inno 缺 `uuid.lib`（`dist/package.ps1` `-notmatch 'd\.lib$'` 误排 `Uuid.Lib` 及 27 个 SDK release lib）；clean Win11 `lanc build hello` FAIL（full+Inno）；`--version`/`doctor`/`new`/`--check`/Inno 安装卸载零残留 PASS；portable slim 无 LLVM 预期。
+- **新增 IR**：**IR-26 [P1]**（打包缺陷；C/C+1 同受影响；C+1 not release-ready）；**IR-27 [P2]**（审计/CI clean-PATH 未检出；GHA runner 系统 SDK 掩盖；clean-SDK link smoke/断言 SDK release libs 齐全）。
+- **状态变化**：IR-08 FIXED→**OPEN**（F-03 重开）；IR-06 OPEN（F-04 Windows 未通过）；IR-26/27 OPEN；关闭 11；FIXED 3（IR-04/16/22）；PARTIAL 4；OPEN 9（IR-01/02/03、IR-06、IR-08、IR-24、IR-25、IR-26、IR-27）；**共 27 发现**；F-01 保持关闭（IR-07；元数据不受影响）；C+1 冻结 E 保留但非 release-ready；C+2 待 Lead 定；C/C+1 归档保留为缺陷证据。
+- **P8 复评触发（Lead 通知后）**：① `package.ps1` 修复 + 重打 + **C+2**（Lead 定；无 B5/crates/CI）；② clean Win11 full+Inno `lanc build hello` 复测 PASS + 9 项一致集/Strict/审计（含 SDK lib 完整性/clean-SDK link smoke）/verify；③ F-04 其余（Windows 升级/回滚/持久/Inno 内部、C+2 clean VM/Fedora/arm64/物理）；④ F-03/F-04 关闭意见 + H3-overnight/F-02/29 FI/P0/IR-22/F-06/IR-25/IR-12/16；⑤ 不宣告 Gate-L/1.0/发布；P0 不 waiver；L2。
+- **边界**：只读；未改 package.ps1/C/C+1/归档；未重打包/复测；F-04 Windows 结果为 Lead 日志+归档/SDK/脚本独立核对；不完整复评；待 C+2。

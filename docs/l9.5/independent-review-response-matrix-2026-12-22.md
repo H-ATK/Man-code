@@ -165,6 +165,15 @@
 
 > **Lead 签核（2026-12-23，P7 后收尾）**：① **F-01 关闭（IR-07 `CLOSED_BY_REVIEW`）**，带已记录限制：C 历史无 SBOM 不回填、Inno 内部未读、审计 self-consistency；F-04 非 F-01 元数据必要；**F-03/F-04/F-02/H3/29 FI/P0 仍 OPEN**。② **候选 C+1 冻结：E=`6881e9a3`（源 F=`1f0e715c`，base C=`b1d569b8`）**；C 归档保留；C+1 载体=`Man大文件\candidate-c1-6881e9a3`；dev-latest 不再作 C+1/C 载体；**B5-R1–R22 不入 C+1**。③ tree-equiv 逐项接受、REL-06 关闭、GL11D-06 维持 PARTIAL。④ F-04 Windows 用户已装 Win11、Lead 正在跑 full/Inno/portable/离线验收；Fedora/C+1 clean VM verify 恢复；**F-04 证据到位后再复核 F-03/F-04 关闭意见**；不宣告 Gate-L/1.0/发布；P0 不 waiver；L2。
 
+### P8 增量记录：F-04 clean Win11 发现 C/C+1 缺 `uuid.lib`（IR-26 [P1]、IR-27 [P2]；2026-12-23 11:3x）
+
+> 详证：`independent-review-f04-windows-uuidlib-2026-12-23.md`。**性质：P7 后新增阻断记录（非完整 P8 复评；P8 收口待修复/C+2/审计后由 Lead 触发）。**
+
+- **Lead 实测/证据**：clean Win11 LTSC 26100（Hyper-V Gen1 `Man-F04-Win11-BIOS`，离线）；C+1 E=6881e9a3 资产 hash 一致；full/Inno `--version`=E+LLVM 23.1.7、`doctor` 0/0、`new`/`--check`、Inno 静默安装/卸载 exit0/零残留 **PASS**；**`lanc build hello` FAIL（full+Inno）：`lld-link: error: could not open 'uuid.lib': no such file or directory`**；portable slim 无系统 LLVM 属预期限制。证据 `docs/l9.5/f04-windows-clean-vm-lead-2026-12-23.md` + `f04-win-tests.log`。
+- **本评审独立核对**：C+1 full zip（`cc9a3e62…`/153,457,026B）449 entries，**`uuid`=0、`d.lib`=0**，`lib/man/msvc/lib/x64/` 436 .lib（um 426+ucrt 6+其他 4）；**C full zip（`71f1f384…`）同样 uuid=0** → C 与 C+1 同受影响；`dist/package.ps1` 过滤 `-notmatch 'd\.lib$'`（E 树=当前树，未修）；本机 SDK `Uuid.Lib` 存在（8,969,608B），`um\x64` 中 `d.lib$` 结尾 release lib 共 **28 个**（Uuid.Lib、dxguid.lib、dsound.lib、ADSIid.Lib、amstrmid.lib、mfuuid.lib、wbemuuid.lib、taskschd.lib、winscard.lib、hid.lib 等 + debug 库）→ 过滤误排 `Uuid.Lib` 及 27 个 release lib。
+- **判定**：**F-04 Windows 未通过**；**IR-26 [P1] OPEN**（C/C+1 Windows full/Inno 缺 `uuid.lib`；clean Win11 `build hello` 失败；C+1 不可作 release-ready；C 同受影响历史候选）；**IR-27 [P2] OPEN**（F-03 审计/CI clean-PATH 未检出：GHA runner 系统 SDK 掩盖；需 clean-SDK link smoke/断言 SDK release libs 齐全/把 F-04 clean-VM build 作为必要证据）。**F-03/F-04 保持 OPEN（IR-06 OPEN；IR-08 由 FIXED→重开 OPEN）**；**F-01 保持 Lead 签核关闭（元数据不受影响）**；IR-18/19/21/22/23 的 C+1 一致性/身份/F-05/Linux SBOM/B5 排除结论保留；**C+1 冻结 E 保留但非 release-ready；新候选 C+2 待 Lead 定**（C+2=C+1+`package.ps1` 修复；无 B5/crates/CI）→ 重打/9 项/审计/clean Win11 复测/verify/independent 复评。
+- **计数（P8 增量）**：27 发现；关闭 11（P1 4：IR-05/15/20/07；P2 7）；**P0 0**；`FIXED_AWAITING_REVIEW` 3（IR-04、IR-16、IR-22）；`PARTIAL` 4（IR-09/10/11/12）；`OPEN` 9（IR-01/02/03 P0；IR-06、IR-08 P1；IR-24/25/26/27）；**Gate-L NOT PASSED / 1.0 未完成 / NOT READY TO RELEASE / P0 不 waiver / L2 / 不宣告 F-04 通过或候选发布**。
+
 | ID | 严重度 | 首期结论（摘要） | 当前状态 | 本轮复核要点（2026-12-22 17:2x） | Owner | 关闭条件（摘要） |
 |---|---|---|---|---|---|---|
 | IR-01 | P0 | Gate-L/1.0 不具备通过条件 | **OPEN** | readiness 31 项仍 `0/17/5/2/6/1`；open P0 三项；Gate-L `NOT_PASSED`；`release_gate_ready=false`；B4-R2/R3 仅增量 | 主线+Lead；用户定发布 | §7.1 全部满足 + 候选 C 复评 |

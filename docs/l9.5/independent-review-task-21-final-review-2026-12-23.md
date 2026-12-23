@@ -170,3 +170,14 @@
 - tree-equiv 逐项接受、REL-06 关闭、GL11D-06 维持 PARTIAL。
 - F-04 Windows 用户已装 Win11（Hyper-V BIOS VM `Man-F04-Win11-BIOS`），Lead 正在跑 full/Inno/portable/离线验收；Fedora/C+1 clean VM verify 恢复；**F-04 证据到位后再复核 F-03/F-04 关闭意见**。
 - 本报告 P7 结论（关闭 11、P0 0、F-01 建议→已签核关、C+1 收口就绪）**保持有效**；不宣告 Gate-L/1.0/发布；P0 不 waiver；L2。
+
+---
+
+## 13. P8 增量（2026-12-23 11:3x）：F-04 clean Win11 发现 `uuid.lib` 缺失（IR-26 [P1]、IR-27 [P2]；非完整 P8 复评）
+
+> 详证：`independent-review-f04-windows-uuidlib-2026-12-23.md`；矩阵 P8 增量；状态 v7；候选 C §10；复评计划 §15。
+
+- **新阻断**：clean Win11 LTSC 26100（Hyper-V Gen1，离线）C+1 full/Inno `--version`/`doctor` 0/0/`new`/`--check`/Inno 安装卸载零残留 PASS；**`lanc build hello` FAIL：`lld-link: could not open 'uuid.lib'`**；portable slim 无系统 LLVM 属预期。根因：`dist/package.ps1` `-notmatch 'd\.lib$'` 误排 `Uuid.Lib` 及 27 个 SDK release lib（`um\x64` 共 28 个 `d.lib$` release lib）；本评审独立核：C+1 full zip `cc9a3e62…` uuid=0/d.lib=0（436 libs）、C full zip `71f1f384…` 亦 uuid=0、SDK Uuid.Lib 存在 8,969,608B、过滤在 E=当前树未修。
+- **新增**：**IR-26 [P1]**（C/C+1 Windows full/Inno 缺 `uuid.lib`；F-04 Windows 未通过；C+1 不能当 release-ready；C+2 待 Lead 定）；**IR-27 [P2]**（审计/CI clean-PATH 未检出；GHA runner 系统 SDK 掩盖；需 clean-SDK link smoke/断言 SDK release libs 齐全）。
+- **状态**：**F-03/F-04 保持 OPEN（IR-08 FIXED→重开 OPEN；IR-06 OPEN）**；**F-01 保持 Lead 签核关闭（IR-07；元数据不受影响）**；IR-18/19/21/22/23 的 C+1 一致性/身份/F-05/Linux SBOM/B5 排除结论保留（C+1 仍非 release-ready）；C/C+1 归档保留为缺陷证据；**计数 27 发现/关闭 11/FIXED 3/PARTIAL 4/OPEN 9**；F-02/H3/29 FI/P0/GAP-25/GL-11/1.0 仍 OPEN。
+- **P8 复评触发**：`package.ps1` 修复→重打 full/Inno→clean Win11 复测→**C+2（Lead 定；无 B5/crates/CI）**→9 项/Strict/审计（含 SDK lib/clean-SDK link smoke）→verify/independent；F-04 其余（升级/回滚/持久/Inno 内部/C+2 clean VM/Fedora/arm64/物理）；不宣告 F-04 通过/候选发布；不宣告 Gate-L/1.0/发布；P0 不 waiver；L2。

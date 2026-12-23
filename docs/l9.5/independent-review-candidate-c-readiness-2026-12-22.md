@@ -286,3 +286,17 @@
 - F-04 Windows 用户已装 Win11（Hyper-V BIOS VM `Man-F04-Win11-BIOS`），Lead 正在跑 full/Inno/portable/离线验收；Fedora/C+1 clean VM 由 verify 恢复；**F-04 证据到位后再复核 F-03/F-04 关闭意见**；不宣告 Gate-L/1.0/发布；P0 不 waiver；L2。
 - **C+1 收口余项**：F-04 证据（Windows 交互/clean VM/Fedora/arm64/物理）→ F-03/F-04 关闭意见；H3-overnight（IR-24）；F-02 余项/29 FI；IR-22 限制接受/F-06；IR-25 文档；main manifest/candidate_c 对齐 C+1 与 IR-12/16 残余；L2/L3、R-09/GAP-31、GAP-25/GL-11/1.0/P0。
 
+---
+
+## 10. P8 增量：F-04 clean Win11 发现 C/C+1 Windows full/Inno 缺 `uuid.lib`（2026-12-23 11:3x；IR-26 [P1]、IR-27 [P2]）
+
+> 详证：`independent-review-f04-windows-uuidlib-2026-12-23.md`；矩阵 P8 增量；状态 v7。**性质：P7 后新增阻断（非完整 P8 复评；P8 收口待修复/C+2/审计后由 Lead 触发）。**
+
+- **事实（Lead 实测 + 本评审独立核对）**：clean Win11 LTSC 26100（Hyper-V Gen1 `Man-F04-Win11-BIOS`，离线）C+1 E 资产 hash 一致；full/Inno `--version`=E+LLVM 23.1.7、`doctor` 0/0、`new`/`--check`、Inno 静默安装/卸载 exit0/零残留 PASS；**`lanc build hello` FAIL（full+Inno）：`lld-link: error: could not open 'uuid.lib'`**；portable slim 无系统 LLVM 属预期限制。
+- **根因**：`dist/package.ps1` 的 SDK lib 过滤 `-notmatch 'd\.lib$'` 误排 `Uuid.Lib`（及 `um\x64` 中 **28 个** `d.lib` 结尾 release lib：dxguid.lib、dsound.lib、ADSIid.Lib、amstrmid.lib、mfuuid.lib、wbemuuid.lib、taskschd.lib、winscard.lib、hid.lib 等）；C+1 full zip（`cc9a3e62…`）`uuid`=0、`d.lib`=0、436 libs（um 426+ucrt 6+4）；**C full zip（`71f1f384…`）同样 uuid=0** → C/C+1 同受影响；本机 SDK `Uuid.Lib` 存在（8,969,608B）；过滤在 E 树=当前树（未修）。
+- **IR-26 [P1] OPEN**：C/C+1 Windows full/Inno 打包缺陷；**F-04 Windows 未通过**；**C+1 不能当 release-ready**；**C+1 冻结 E 保留为缺陷候选**；**C+2 待 Lead 定**（C+2=C+1+`package.ps1` 修复；无 B5/crates/CI）→ 重打 full/Inno → 9 项/Strict/audit（含 SDK lib 完整性/clean-SDK link smoke）→ clean Win11 复测（full+Inno `lanc build hello` PASS）→ verify/independent **P8**。
+- **IR-27 [P2] OPEN**：F-03 审计/CI clean-PATH 未检出（GHA runner 有系统 SDK，掩盖 `uuid.lib` 缺失；clean VM 才暴露）；建议 clean-SDK link smoke/断言 SDK release libs 齐全，或书面接受 F-04 为唯一检出路径。
+- **影响**：**F-03/F-04 保持 OPEN（IR-08 由 FIXED→重开 OPEN；IR-06 OPEN）**；**F-01 保持 Lead 签核关闭（IR-07；元数据/SBOM 结论不受打包库缺陷影响）**；IR-18/19/21/22/23 的 C+1 一致性/身份/F-05/Linux SBOM/B5 排除结论保留（C+1 仍非 release-ready）；C/C+1 归档保留为缺陷证据、不返工；F-02/H3/29 FI/P0/GAP-25/GL-11/1.0 仍 OPEN。
+- **待办**：修复 `dist/package.ps1`（复制全部 SDK release libs；或仅显式排 debug 清单；保留 `Uuid.Lib` 等）→ 重打 → clean Win11 复测 → C+2/审计/verify/P8 独立复评；F-04 其余（Windows 升级/回滚/持久/Inno 内部、C+2 clean VM、Fedora、arm64、物理）；F-02 余项/29 FI；H3-overnight；IR-22 限制/F-06；IR-25 文档；IR-12/16；main manifest/candidate_c；L2/L3、R-09/GAP-31、GAP-25/GL-11/1.0/P0。
+- **结论**：**F-04 未通过；C+1 E 有 Windows 打包缺陷、不能当 release-ready；F-03/F-04/F-02/H3/29 FI/P0 保持 OPEN；F-01 保持关闭；修复→C+2→审计/独立复评（P8）后再出 F-03/F-04 关闭意见；不宣告 Gate-L/1.0/发布；P0 不 waiver；L2。**
+
