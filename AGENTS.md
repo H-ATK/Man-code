@@ -2,7 +2,7 @@
 
 > 2026-12-22 Lead 整理：只保留当前有效规则；旧进度、重复 D 通知、旧 Lead 留言已删（历史见 git 历史）。**决策全文以 `设计文档/19` 为准**，本文只做当前口径索引。
 > 许可证：**MITNC-1.0（MIT + NO CLAUDE，SPDX `LicenseRef-MITNC-1.0`）**，见根目录 `LICENSE`；属 source-available，不是 OSI 开源/FSF 自由软件；排除 Anthropic。
-> ▶ **2026-12-23 17:35 用户“暂时就先这样。开始动工”：清单冻结、工程恢复（HOLD 解除）。** D112/D113 已定案；**暂不再加功能/改清单**（除收口/错误）。恢复：repair FI-FIND-01（P0）/02（P1）→verify 复测→C+3；主线 B5-R25+（需主线会话恢复）；H3 8h 今晚 22:00（C+2 worktree）；verify 29 FI 剩余/Windows/C03；independent P10 定稿→P11；docs 手册索引；F-03/F-02；Pure/嵌入式仍 Gate 后置、设计态。**F-04 带限制关闭；F-03/F-02/FI/H3/29 FI/P0 OPEN；C+2 非 release-ready/发布阻断；Gate-L NOT PASSED；1.0 未完成；无发布；P0 不 waiver；L2。**
+> ▶ **2026-12-24 07:3x 当前（D140–D143；历史见 git/19）**：**B6-R16/40 实现/测试完成（GAP-03 移动/字段移动重挂；borrow_soundness 58；测试 1790；门/CI/提交待回填；R15 已收 1789/门/CI 绿）**；**H3 已完成并双复核（E02 EXECUTED；IR-24 CLOSED；29FI 23/6/0/0）**；**39 发现 v17：40 发现/OPEN 9（P0 3：IR-01/02/03；P2 6：IR-28/29/35/38/39/40；IR-40 状态滞后待 P18）**；**D142 并行**：mainline 唯一 core writer + verify task-24（29FI 6 PARTIAL/F-03/F-02/C03）+ independent task-25（P17 完成；P18 待）+ docs task-26（GL-05/06/07）；Gate-E/S/编辑器/Pure/UI/驱动/Man-App 未开（门序）；**C+3 内部冻结/未发布；发布冻结；IR-39 dev-latest R27 仍公开（待用户删/决定）；F-03/F-02 OPEN；F-04 带限制关闭；Gate-L NOT PASSED；1.0 未完成；无发布；P0 不 waiver；L2。**不再写 H3 22:00/HOLD/B5-R25+ 作为当前态（历史见 git/19）。
 
 
 ## 0. 先读什么
@@ -22,7 +22,7 @@
 - **顺序**：先完成主线核心；其他线路在主线上线后按 D72 阶段推进；不抢主线 P0/资源；**BOMB-01 既有 Must 不删；D112 默认应用/白名单（BOMB-APP6..8）与 D113 桌面外壳/品牌开机（BOMB-UI6/7）作为新 Must 追加（用户 2026-12-23 新增）**。
 - **硬平台/硬件边界保留**：8/16 位、XT/AT、macOS host/target、Windows 内核驱动/反作弊、WebView/Electron、C++ ABI/动态加载、通用 Web/后端/云原生；**Xtensa 由 D109 改为 Tier 3 规划（厂商工具链/MIR→C 优先、先 spike、不入 Gate-L/1.0 must、语言零改动；ESP32/S3 先、S2/ESP8266 另列；不承诺全部 Xtensa）**；通用宏/L10 纳入 1.0 但不塞入语言核心。**服务器产品线/服务器完整栈/服务器 profile 已由 D108 从设计文档与 1.0 删除**；只保留 std/Pure 内部必需系统基础；**1.0 = Gate-L + 其余设计清单项（服务器除外，其余无排除项）**；聚焦嵌入式+独立生态。
 - **Android 相关设计/清单已彻底删除**：不再有 Android native/`.so`/JNI/NDK/`cdylib`/JNI 属性/Android 工程/测试/验收条目；不得恢复/写回。编辑器文档中的 Android Studio 风格/主题仅指 IDE 视觉交互参照，不是 Android 目标。
-- **当前阶段（17:35 开工）**：主线 B5-R24 已收口（1771；B5-R25+ 待恢复）；**清单已冻结；工程恢复（HOLD 解除）；repair/verify/independent/docs 恢复；mainline/repair 外部 AI 需恢复会话**；Gate-L 未过；C+2 冻结 E2 非 release-ready/未发布；无任何已发布版本；1.0 未完成；不宣称完成/可用/已发布。
+- **当前阶段（2026-12-24 07:3x）**：**B6-R16/40 实现/测试完成（1790；门/CI/提交待回填；R15 已收）**；H3 已完成并双复核（E02 EXECUTED / IR-24 CLOSED / 29FI 23/6）；D142 并行为主（verify task-24 / independent P18 / docs task-26）；Gate-L 未过；C+3 内部冻结/非 release-ready/未发布；F-03/F-02 OPEN；IR-39 dev-latest 仍存在；无任何已发布版本；1.0 未完成；不宣称完成/可用/已发布。
 - **战略聚焦（D108，2026-12-23 用户）**：**服务器线路已从设计文档/1.0/路线图删除**（服务器应用/Web/后端/云原生、服务器完整栈 GAP-27、服务器 profile、服务器系统软件产品线）；只保留 std/Pure 内部必需系统基础；**聚焦嵌入式 + 独立生态**；**嵌入式仍不支持 8/16**，32/64 为主，优先便宜 32 位 MCU（Cortex-M0+/M3/M4/M7/M33、RISC-V RV32）与 64 位；**Xtensa 纳入 Tier 3 规划**（D109；厂商工具链/MIR→C 优先、先 spike、不入 Gate-L/1.0 must；ESP32/S3 先、S2/ESP8266 另列；不承诺全部；语言零改动）；**XT/AT 仍硬边界**；详见 19 D108/D109。
 
 ### 关键决策索引（全文 19 章）
@@ -41,6 +41,7 @@
 | D108/D109 | 服务器删除；聚焦嵌入式+独立生态；Xtensa Tier 3 规划；Pure 安全口径；F-04 带限制关闭；恢复优先级；开放生态 | 19 §4.31–§4.32 |
 | D110/D111 | Pure CLI/凭据/改密（每窗口 step-up/TPM 密封/Argon2id/改密带外）；文件索引 DB（默认关）、安全组（本地）、可疑痕迹、IP 国家风险 | 19 §4.33–§4.34；Pure 14/22/13 |
 | D112 | Pure 默认应用：Firefox（隔离 Linux VM/PCK，非原生；原生移植不承诺；自研浏览器后置/不进 1.0=后续新项、非既有清单排除）、图片查看/编辑、视频播放；目录/构建白名单（文件与执行保护，不是网络安全组）**（用户 17:1x 已确认两项口径）；BOMB-APP6..8 追加 Must** | 19 §4.35；Pure 23/24/22 §13.4；BOMB-APP6..8 |
+| D143 | **IR-40 状态滞后修复**（independent P17 `2413164a`，P2 非产品/非阻断）：Lead 同步 manifest（stage→B6-R16、verify_commit→1d880b94、independent→2413164a、B6/40 批次、open_ir v17/40 发现/OPEN 9+IR-40）、AGENTS 横幅/当前阶段/角色/HOLD、HANDOFF v17+历史段、F-04 状态行；不产品/不改 F-04 结论；IR-40 待 P18 复核；不发布；P0 不 waiver；L2 | 19 §4.66 |
 | D142 | **并行推进启动**（用户 07:2x）：主线唯一 core writer（B6-R16/l-borrow 热区，不开第二条）；并行 verify task-24（29FI 6 PARTIAL/F-03/F-02/C03）、independent task-25（P17 只读审计）、docs task-26（GL-05/06/07/文档）；repair 待命；Gate-E/S/编辑器/Pure/UI/驱动/Man-App 不并行开工（门序）；各线只写自己范围、不发布/C+3 冻结/P0 不 waiver/L2 | 19 §4.65 |
 | D141 | **P16 合并复核/日志编码更正**（independent `712f0d79`，承 verify `1d880b94` + P15 `904c38c7`）：结论/计数不变（E02 EXECUTED；IR-24 CLOSED；29FI 23/6；OPEN 8；readiness 4/24/0/4/1/0）；`.log.txt` 为**混合编码**非纯 UTF-8（SHA 30aa0fcb…不变；去 NUL 归一化复核）；H3 在 C+2 E2 非 C+3；不新增 IR/功能；不发布；P0 不 waiver；L2 | 19 §4.64 |
 | D140 | **H3 验收（双复核）**：verify `1d880b94` + independent P15 `904c38c7`；**E02 → EXECUTED_VERIFY；29FI 23/6/0/0（非 29/29；余 B01/B02/B03/B04/D01/E03）；IR-24 → CLOSED_BY_REVIEW；39 发现 v15：CLOSED 22 / OPEN 8（P0 3：IR-01/02/03；P2 5：IR-28/29/35/38/39）；readiness c3 4/24/0/4/1/0**；H3 限制（单次 8h/C+2 基线/并发非静默/200-deep 预期/启动失败）；H3 不关 IR-29；F-03/F-02/F-04 不变；C+3 冻结/未发布；不发布；P0 不 waiver；L2 | 19 §4.63 |
@@ -75,17 +76,17 @@
 ## 2. 角色与写入规则
 
 - **Lead**：计划/设计/评审/验收/文档；**不写 Man 代码**。当前 Lead 负责 AI 规则/交接/规划文档整理与 D93–D113 文档落地。
-- **主线 AI**：Gate-L 主线代码/测试/证据；当前轮次见 HANDOFF/台账（B5-R24 已收口，B5-R25+ **HOLD 待恢复**）；**主线优先**；HOLD 期间只读核对。**修复 AI**：**只负责修**（待修清单/回归/待修小修）；不推新特性、不抢主线、不接新功能任务；**用户已开修复 AI；需要修由修复 AI 修，Lead 不再派修复子智能体**；**HOLD 期间修复暂缓；FI-FIND-01/02（install.sh payload 校验/ENOSPC 半装；P10 初步 01 P0/02 P1）待修**（不接新功能；候选 C=`b1d569b8`/C+1 E=`6881e9a3`/C+2 E=`be292d70` 已冻结；修复不得静默改；C+2 含 install.sh 缺陷，不可 release-ready；C+3 待 Lead/用户定；482 uuid.lib 已修/C+2 验证；F-04 已带限制关闭；门中只读）。
+- **主线 AI**：Gate-L 主线代码/测试/证据；当前 **B6-R16/40（实现/测试完成；门/CI/提交待回填；R15 已收）**；见 `docs/l9.5/mainline-40-rounds-2026-12-23-b6.md`/HANDOFF；**主线优先、唯一 core writer（D142）**；全量门/锁中其他线只读。**修复 AI**：只修；当前无待修 bug/待命；FI-FIND-01/02 已由 P11 CLOSED_BY_REVIEW；候选 C+3=`9b504a93` 已冻结（内部候选/非 release-ready）；B6 不入候选；F-04 带限制关闭；门中只读。
 - **并行 AI-1 `docs-delivery`**（用户 2026-12-22 批准；`task-1`）：GL-05/06/07 + COMMON-01 文档/交付；只写 `docs/manual/**`、`docs/l7/dogfood-*`、`dogfood/**`、`docs/l9.5/gl-05/06/07/common-01/parallel-docs-*`、`scripts/manual-*`/`contract-*`；不碰核心/共享/主线 WIP；需要核心/CI 改动写请求给 Lead。
 - **并行 AI-2 `verify-release`**（`task-2`）：GL-09/10/11d + 安装/CI/Linux/真机验证；只写 `docs/l9.5/gl-09/10/11d/verify/release/parallel-verify-*`、`scripts/verify-*`/`linux-verify-*`/`install-verify-*`；不碰核心/共享/CI workflow；需要核心/CI 改动写请求给 Lead。
 - **独立评审 AI `independent-review`**（用户 2026-12-22 批准；`task-6`）：Gate-L/1.0 就绪度与证据 L2/L3 独立审计；**只读**，只写 `docs/l9.5/independent-review-*`；不实现、不改被审对象；独立于主线/docs/verify；向 Lead 汇报。
-- **并行 AI 共同规则**：主线优先；主线全量门/锁中只读、不跑 cargo/check.cmd、不抢全量门；只 add 自己文件、不碰主线 WIP；不修改共享文档/状态/台账；只清自己启动的进程；分工/写范围/任务见 `规划清单/Man并行AI分工与协作.md`；**当前并行 AI 为 `docs-delivery`、`verify-release`、`independent-review`；HOLD 期间均只读核对，不开始工作/不提交**（旧 inactive 子智能体不属于团队）。
+- **并行 AI 共同规则**：主线优先；主线全量门/锁中只读、不跑 cargo/check.cmd、不抢全量门；只 add 自己文件、不碰主线 WIP；不修改共享文档/状态/台账；只清自己启动的进程；分工/写范围/任务见 `规划清单/Man并行AI分工与协作.md`；**当前并行 AI 为 `docs-delivery`（task-26）、`verify-release`（task-24）、`independent-review`（task-25 完成；P18 待）**；D142 起按任务并行（只读/自己范围）；**Gate-E/S/编辑器/Pure/UI/驱动/Man-App 不并行开工**（门序）；旧 inactive 子智能体不属于团队。
 - **源码边界**：只写本目录 `Man语言开发`；UI/编辑器/Pure/驱动各在自己仓库，不混放、不复制、不用路径依赖互相编译。
 - **锁**：共享文件/提交/全量门前抢 `C:\Users\20823\Desktop\Man本地文件\ai-write.lock`；释放后再离开。
 - **只提交自己的文件**：禁止 `git add -A`/`git add .`/整目录盲加；提交前核对 staged；不提交他人 WIP；不 force push/不改 remote/不 reset --hard/clean；push 只推 `main`。**不要把主线 WIP 代码/文档夹带进文档提交**。
 - **全量门**：同一时间只允许一个 `scripts\check.cmd`；主线门中修复 AI 只读/待命；D91。
 - **NPU 口径（2026-12-22 D104）**：D103 把 GPU/NPU/加速器列入 1.0（阶段后置）；**D104 已补最小设计 `设计文档/25-NPU、GPU与加速器设计.md` + GAP-32**；语言不加 AI/NPU 关键字/张量类型，模型/加速走 C ABI/FFI+驱动/系统服务；**D105（用户 2026-12-22 问模拟/你看着来）**：1.0 NPU 项按**模拟/契约基线**验收（设计+C ABI+mock/simulated backend+契约/安全负例/回退；不要求真实硬件，GAP-32a 仍开放）；真实硬件/性能/认证另列 **GAP-32b**（不宣称）；**D106（用户 2026-12-22）：真实卡目标收窄为华为 Ascend 系列（Ascend 310P/910B、Atlas 300I 等），其他品牌不承诺/不实现/不测试；硬件数月后；**首选 PCIe 推理卡（Atlas 300I 系列），开发板非必需/仅可选；宿主需 Linux+PCIe 槽/供电/散热+CANN**；当前仅设计 v0.1，无实现/硬件证据**；**用户 2026-12-22 晚：无卡，实机测试先不做，GAP-32b 延后；D105 模拟基线继续**；**不得宣称已支持华为/任何 NPU/1.0 NPU 项完成**；旧冲突已清。
-- **环境/CI（2026-12-23 更新；HOLD）**：Linux 全量走 GitHub Actions；WSL Ubuntu 已可用；QEMU TCG/WHPX 可用；**clean Win11/Fedora 43/Rocky 10/clean Linux VM 已跑（F-04 带限制关闭）**；**真机/物理 UEFI/板卡/NPU/arm64/物理 air-gap 仍 ENV_BLOCKED**；C+2 非 release-ready；HOLD 清单整理；详见 HANDOFF/总览/F-04 记录。
+- **环境/CI（2026-12-24 更新；D142 并行）**：Linux 全量走 GitHub Actions；QEMU TCG/WHPX 可用；clean Win11/Fedora 43/Rocky 10/clean Linux VM 已跑（F-04 带限制关闭）；真机/物理 UEFI/板卡/NPU/arm64/物理 air-gap 仍 ENV_BLOCKED；C+2/C+3 非 release-ready；B6 仅 CI（release 未触发）；verify task-24 走 C03/E03-Linux VM + Windows runbook；详见 HANDOFF/总览/F-04 记录。
 - **轮末清孤儿**：只清本轮/自己启动的测试进程；先查 PID/命令行/父进程，禁止全局按名杀；具体规则见旧版 AGENTS（git 历史）与 HANDOFF；清不掉报告并阻塞下一轮。
 
 ## 3. 顺序与门（D72/D103）

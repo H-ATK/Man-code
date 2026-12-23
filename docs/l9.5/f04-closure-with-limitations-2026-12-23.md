@@ -22,12 +22,14 @@ F-04 clean 环境/安装/升级回滚验证，按以下限制关闭：
 - **C+2 审计/P8**：release `51250121568` success；9 项归档；Strict/audit-packages 0；WSL rpm 23 PASS；clean-SDK inventory `-RequireAll28` PASS；repair smoke C+2 full+Inno 56/0；clean Win11 复核；P8 `dcc6f47f`（IR-26/27/25 closed）；verify `33c65cbb`（EV p14；readiness c2 4/21/1/4/1/0）；E2 CI `51249876607` success；C+2 release/9 项/归档 `candidate-c2-be292d70`。
 - **C 历史证据**：C clean Linux VM 41P/12F（0 产品缺陷，env/tool）；C 无 SBOM；C+1 缺陷候选（uuid.lib）；均保留为缺陷/历史证据。
 
+> **当前状态补丁（2026-12-24 07:3x；D143/IR-40 修复）**：**F-04 = CLOSED_WITH_LIMITATIONS 不变（非全过/非全关）**。H3 8h 已完成并双复核（**E02 EXECUTED_VERIFY；IR-24 CLOSED_BY_REVIEW；29FI 23/6/0/0**；非 29/29；余 B01/B02/B03/B04/D01/E03）；**F-03/F-02 仍 OPEN**；F-04 限制不变（真机/arm64/物理/UEFI/air-gap 仍 ENV_BLOCKED；Inno 内部等）。下文 2026-12-23 的“H3 未启动/29FI 16/11/2/0/E01/E02 NEEDS_MAINLINE”等为历史快照；当前以 D140–D143/19/verify 24 为准。
+
 ## 3. 仍 OPEN（不随 F-04 关闭）
 
-- **F-03 保持 OPEN**：待 F-02 余项（断电/磁盘满/clean Windows/arm64/Inno 完整等）、H3-overnight（IR-24；**今晚 22:00 已重排，未启动**）、29 FI（**16/11/2/0**；非 29/29；C03 已限定 PASS；E01/E02 P0 仍 NEEDS_MAINLINE/H3；FI-FIND-01 P0/FI-FIND-02 P1 → F-02/F-03）、P0（IR-01/02/03/31）+ FI-FIND/IR-32/IR-29/33（IR-30 已 CLOSED_BY_REVIEW；P10 定稿 `59b643d5`）、IR-22/F-06、independent/Lead 签核；不写“F-03 全关”。
+- **F-03 保持 OPEN**：待 F-02 余项（断电/磁盘满/clean Windows/arm64/Inno 完整等）；**H3 已完成并双复核（E02 EXECUTED；IR-24 CLOSED；29FI 23/6/0/0）**；**29 FI 23/6/0/0（非 29/29；余 B01/B02/B03/B04/D01/E03；C03 限定 PASS；E01/E02 EXECUTED）**；FI-FIND-01 P0/IR-31、FI-FIND-02 P1/IR-32 已 P11 CLOSED_BY_REVIEW；P0（IR-01/02/03）、IR-29/33、IR-22/F-06、independent/Lead 签核；不写“F-03 全关”。
 - **F-02 余项**：硬断电/磁盘满/arm64/Inno 完整等；RHEL/Rocky 9 边界已文档化。
-- **H3-overnight**：IR-24；**今晚 22:00 已重排，未启动**（C+2 worktree 8h；非 Windows 定时任务；会话/主机重启需重排）。
-- **29 FI**：**16/11/2/0（非 29/29；C03 17:51 限定 PASS、非绝对零外连；E01/E02 P0 仍 NEEDS_MAINLINE/H3；FI-FIND-01 P0/FI-FIND-02 P1；Windows/物理/arm64 待）**；不默认 waiver、P0 不 waiver。
+- **H3-overnight**：IR-24 **已完成并双复核（2026-12-24 06:02:11；H3 SOAK PASSED；5639/5639/0；8h+3.08s；verify `1d880b94` + independent P15 `904c38c7`/P16 `712f0d79`）→ CLOSED_BY_REVIEW；F-04 不变**；证据归档 `Man大文件\h3-2026-12-23\`；限制：单次 8h/C+2 E2/并发非静默/200-deep 预期/启动失败/非 clean VM。
+- **29 FI（D143 当前）**：**23 EXECUTED / 6 PARTIAL / 0 / 0（非 29/29；余 B01/B02/B03/B04/D01/E03；E01/E02 EXECUTED；C03 17:51 限定 PASS、非绝对零外连；Windows/物理/arm64 待）**；不默认 waiver、P0 不 waiver。
 - **FI-FIND-01/02 修复复测（verify 6f169526，18:1x）**：repair-485 工作树快照（`sha256 38645def…`）clean VM **19/19 PASS**（损坏 payload 拒绝/旧安装保持/无半装/ENOSPC 自动清理/--clean-partial/回滚/零残留）；**repair-485 已提交 `28cecbb6`；install.sh 交付/复测 hash=38645def 一致；Lead 定 C+3（D114：C+2+485；install.sh 第 10 个资产 9→10；无 B5）；C+2 仍含旧 install.sh 不可 release-ready；C+3 待重打/复测/P11；F-02/F-03 不关闭**。
 - **P0/GAP-25/GL-11/1.0 其余线**；**Gate-L NOT PASSED；1.0 未完成；无发布**。
 
@@ -36,7 +38,7 @@ F-04 clean 环境/安装/升级回滚验证，按以下限制关闭：
 - 不写 F-04 全过/全关；不写 clean arm VM/物理/Secure Boot 实机/硬断电/磁盘满/Inno 内部通过；不写“所有 Linux/Windows/硬件通过”；RHEL 9 明确不支持；C+2 非 release-ready、未发布、未签名（is_signed=false）。
 - **independent P9 复核（`8c4550f3`；2026-12-23）**：F-04 带限制关闭记录与证据/限制逐项一致；IR-06 → `CLOSED_WITH_LIMITATIONS (user signoff)`；**F-03 保持 OPEN（IR-08 FIXED_AWAITING_REVIEW）**；新增 IR-29（D16/F-02 口径）、IR-30（RHEL/Rocky 9/glibc 文档）；P0 不 waiver；不宣告 Gate-L/1.0/发布；L2。
 
-## 5. 2026-12-23 后补：29 FI（verify `b680d0de`）与 FI-FIND-01/02
+## 5. 2026-12-23 后补：29 FI（verify `b680d0de`）与 FI-FIND-01/02（历史快照；当前见 §3/29FI 23/6）
 
 - **29 FI 结果**：EXECUTED_VERIFY **15** / PARTIAL **11** / NEEDS_MAINLINE **2**（E01/E02，P0）/ NEEDS_DRILL **1**（C03）；A 组 7/7；Linux clean VM 子集；**FI-B07 Rocky 10 dnf PASS（SELinux Enforcing、AVC=0）**；**不是 29/29 通过**；Windows clean VM/物理/arm64/真实断电等仍待 Lead/用户/环境；P0 不 waiver。
 - **2 个真实 gap（交 repair/independent 定级；F-02/F-03；非本线改 dist；不默认 waiver）**：
