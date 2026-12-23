@@ -27,3 +27,14 @@
 - install.sh 资产与 tar 分离：用户必须同时取得 tar + install.sh（第 10 项）；文档/下载/校验/SHA256SUMS/归档须清楚；漏取会让“装了旧 installer”风险回到用户侧——这是交付面/文档验收项，不是运行 bug。
 - C+3 不改 C+2 tar 内容；若后续需把 installer 内嵌 tar，另立候选/方案。
 - 不写“C+3 release-ready/已发布/IR-31/IR-32 已闭合”；只按 P11 证据判。
+
+## 4. 构建路径与分工（2026-12-23 18:2x；verify 提议后 Lead 确认）
+
+- **路径：GHA release 出 9 项 + post-process 第 10 项**（不改 `release.yml`/CI；D114 的“无 CI 改动”保持）：
+  1. **verify** 在 `candidate-c3` worktree（base **E2 `be292d70`**）打 **仅 repair-485 delta**（`dist/linux/install.sh`=`38645def…`、`install-smoke.sh`、`install-upgrade-smoke.sh`、`docs/l6/repair-485-*`、l6/l7 证据）+ **E3 身份/证据 commit**；**无 crates/Cargo/CI/B5**；可 push 分支 `candidate-c3`（不是 main；不 force）；E3=release head。
+  2. **Lead/repair** 触发 `candidate-c3` 的 release（`workflow_dispatch`）得 9 项资产（GHA/release.yml 原流程）；**post-process**：`gh release upload` 第 10 项 `install.sh`（hash 必须 `38645def…`；变则重冻结+重跑）→ 重建 `SHA256SUMS`（10 项）与 `release-provenance.json`（10 assets；`dist/provenance.ps1 -ArtifactsDir ...`）→ 归档 `candidate-c3-<E3>`（10 文件 + `ARCHIVE-SHA256`）。
+  3. **verify** 下载 **C+3 交付 10 项**（不是工作树/GHA 9 项中间态）→ Strict `-ExpectCommit E3`/audit-packages/clean-SDK/WSL rpm → **clean VM：C+3 tar + 交付 `install.sh`**（记录两 hash）→ FI-FIND-01/02 19/19 主链/回归 + C+3 fresh/upgrade/rollback/uninstall/零残留 → 证据 `verify-c3-*`/readiness/29FI → P11 交 independent。
+  4. **independent P11**：按 §2/P11 清单核 10 项一致集/installer 资产/provenance/10 项 sums/clean VM 交付 hash/C+2 保留/无 B5/IR-31/32 闭合意见/残余限制；**不代签、不写全过/发布**。
+- **E3 身份/counts 口径**：base=E2 `be292d70`；E3 仅含 repair-485 delta + E3 身份/证据；**B5 不入**；C+2 gate/tests 计数（1749/0/6；tests 1753/ignored 6）**不变/以实测记录**；`candidate=C+3`；tar commit=E3；C+2 保留缺陷候选；**C+3 非 release-ready/未发布**。
+- **工具/脚本**：如 Strict/audit/安装资产索引需为“第 10 项文本资产”做小改（如 `install-verify-artifacts.ps1`/归档脚本），属 **D114 收口工具变更**（非新功能/非 CI 流程变更），由 verify/repair 记录；不改 C/C+1/C+2 归档。
+- **窗口/权限**：verify 无 gh/token → 只负责分支/E3/下载后验证/clean VM；release 触发 + 第 10 项上传 + sums/provenance 由 **repair/Lead**（需用户/repair 给 token 或执行）；Lead 协调；如 release 路径阻塞，退回“本地重打+归档”须另行告知 P11（但需显式声明，不静默换）。

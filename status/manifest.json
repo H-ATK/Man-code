@@ -7,7 +7,7 @@
   "auto_round_status": "B5-R25 完成（E01/E02 候选 C+2 证据重生成；测试 1771；E01/E02 仍 OPEN 待 H3 22:00+P10/P11；无主线代码改动）；B5-R26+ 待续（17:35 恢复；goal 余量见台账）",
   "handoff_doc": "C:/Users/20823/Desktop/Man语言开发/规划清单/Man交接清单.md（2026-12-19 迁入项目仓；滚动交接清单：每轮结束直接覆盖“进行到哪一步/下一步做什么”；无 workspace 镜像；已列入 workspace 恢复清单检查）",
   "final_audit": "docs/l9.5/final-audit-2026-12-18-100.md（100/100 收口审计：91–100 已完成/未做/问题/继续方式；Gate-L 未过、无发布；额度用尽→自动轮次停止，需用户续期后从第 243 轮继续）；90/90 见 docs/l9.5/final-audit-2026-12-18-90.md；80/80 见 docs/l9.5/final-audit-2026-12-18-80.md；70/70 见 docs/l9.5/final-audit-2026-12-17-70.md；60/60 见 final-audit-2026-12-17-60.md；50/50 见 final-audit-2026-12-16-50.md",
-  "updated_at": "2026-12-23T18:20:00+08:00",
+  "updated_at": "2026-12-23T18:22:00+08:00",
   "commit": "c5f02341",
   "docs_commit": "4071026d",
   "worktree_clean": false,
@@ -831,6 +831,15 @@
     "c2": "retained defect candidate; not release-ready",
     "next": "repair rebuild 10 assets -> verify clean VM/Strict/audit -> independent P11 -> Lead freeze",
     "no_b5": true,
-    "no_release": true
+    "no_release": true,
+    "build_path": "GHA release 9 assets + post-process 10th install.sh; no release.yml/CI change; verify pushes candidate-c3 (E2+repair-485 delta+E3); Lead/repair trigger release/upload/sums/provenance/archive candidate-c3-<E3>; verify downloads 10 assets/Strict/audit/clean VM; independent P11",
+    "e3_scope": "base E2 be292d70 + repair-485 delta + E3 identity/evidence; no crates/Cargo/CI/B5; C+2 counts unchanged/as measured; candidate C+3; tar commit E3; non-release-ready",
+    "owner": {
+      "branch_e3": "verify",
+      "release_trigger_10th_sums_provenance": "repair/Lead",
+      "clean_vm": "verify",
+      "p11": "independent",
+      "freeze": "Lead"
+    }
   }
 }
