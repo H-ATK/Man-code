@@ -1,5 +1,7 @@
 # 修复 488（新窗口 485–524 / 项目 488）：C+3 release 触发/第 10 项上传 请求（需 token；D114）——2026-12-23
 
+> **更新（18:5x，D115）**：E3 `f989ef49` CI 红 → **E3 作废**；C+3 候选/release head = **E4**（E3 + 仅 checks.rs test-only 夹具；verify push 且 CI 绿后）。**触发 release 前必须确认 candidate-c3 head=E4、不得用 E3**；其余步骤同上（`-Commit <E4>`，归档 `candidate-c3-<E4>`）。详见 `docs/l6/repair-489-e4-update-2026-12-23.md`。
+
 > 修复 AI 新窗口（485–524）第 4 轮；项目 **488**；goal 轮次 2/40。
 > 状态：**C+3 未构建/未冻结/未发布**；E3=`f989ef49`（`candidate-c3` 分支）与工具均已就绪；**唯一阻塞 = release 触发 + dev-latest 第 10 项上传需要 GitHub token**（修复侧环境**无 `gh` CLI、无 `GH_TOKEN`**；`workflow_dispatch` 不能匿名触发）。
 > 口径：不写 release-ready/发布；C+2 仍缺陷候选；不改 C/C+1/C+2 归档；不静默换构建路径。
