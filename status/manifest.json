@@ -7,7 +7,7 @@
   "auto_round_status": "B5-R28 完成（GAP-03 &mut T 参数基础贷款 + 合成基贷款事实；borrow_soundness 47；测试 1774；门/CI 待回填）；B5-R29+ 待续（D121–D124 发布冻结：release.yml 停自动发布）",
   "handoff_doc": "C:/Users/20823/Desktop/Man语言开发/规划清单/Man交接清单.md（2026-12-19 迁入项目仓；滚动交接清单：每轮结束直接覆盖“进行到哪一步/下一步做什么”；无 workspace 镜像；已列入 workspace 恢复清单检查）",
   "final_audit": "docs/l9.5/final-audit-2026-12-18-100.md（100/100 收口审计：91–100 已完成/未做/问题/继续方式；Gate-L 未过、无发布；额度用尽→自动轮次停止，需用户续期后从第 243 轮继续）；90/90 见 docs/l9.5/final-audit-2026-12-18-90.md；80/80 见 docs/l9.5/final-audit-2026-12-18-80.md；70/70 见 docs/l9.5/final-audit-2026-12-17-70.md；60/60 见 final-audit-2026-12-17-60.md；50/50 见 final-audit-2026-12-16-50.md",
-  "updated_at": "2026-12-23T20:45:00+08:00",
+  "updated_at": "2026-12-23T20:50:00+08:00",
   "commit": "c5f02341",
   "docs_commit": "4071026d",
   "worktree_clean": false,
@@ -940,7 +940,7 @@
     "note": "D03 observed: corrupt installed install-manifest.json -> lanc --version exit0, doctor 0 errors/0 warnings (D16 still ok 476 files); Inno uninstall exit0 zero residue/PATH/menu/reg restored; Linux install.sh fail-closed; verify to reproduce Linux/C+3 and set expectation/test; not blocking C+3 freeze/FI closure"
   },
   "release_policy": {
-    "decision": "D121/D122/D123/D124/D125",
+    "decision": "D121–D126",
     "user_decision": "可以用于内部测试。但是如果是正式发布就不发布。打出来的包只用于内部测试用。直到整个man语言设计清单全部完成并各种测试之后再正式发布。还有就是即便是内部测试也不要发布到GitHub。",
     "status": "STOP_GITHUB_RELEASE_ONLY_OTHER_GITHUB_NORMAL",
     "scope": "forbidden: GitHub Release publish/upload (create/update dev-latest, pre-release, formal Release, Release Assets); allowed: normal GitHub use/uploads (source, commits, branches, CI, Actions artifacts/logs, PRs); internal test packages local archive only (C+3); formal release after full design list + all tests + user approval; stop release.yml Release publish (mainline/CI; Lead no CI edit/token; before stopped, mainline code push may update Release); existing dev-latest=R27 historical, no new updates, not deleted/not privatized (not requested)",
@@ -963,6 +963,9 @@
       "AGENTS.md",
       "设计文档/19-风险登记册与决策记录.md",
       "HANDOFF.md"
-    ]
+    ],
+    "workflow": "release.yml disabled by mainline 56b9f52b: push trigger removed; workflow_dispatch manual build/self-check only; 3 upload steps if false; contents read; CI normal; Lead verified 20:37; no further workflow edit needed",
+    "existing_releases": "user will delete previously uploaded releases; dev-latest=R27 historical not newly updated; C+3 not uploaded",
+    "design_checklist": "D125 c11aa3a3 updated"
   }
 }
