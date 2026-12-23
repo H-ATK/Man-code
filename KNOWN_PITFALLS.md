@@ -157,6 +157,13 @@
 - **回归**：`crates/lanc/tests/const_array_len.rs`（17 负例）、`crates/lanc/tests/const_len_expr.rs`（表达式正例 + 22 负例）、`l-types` 单测、`const_eval_ops.rs`/`const_eval_float_cast.rs`（共享语义）、`grammar_contract`（G-S-27..30）。
 - **证据**：`docs/l9.5/gl-11a-const-array-len-2026-12-19.md`、`docs/l9.5/gl-11a-const-len-expr-2026-12-19.md`、21 §253/§254。
 
+## P-168（B6-R3，GAP-03）：多基字段读 `*w.a`/写经字段 `*w.a=5` 仍走旧 probe；`Borrow.holder_path` 字段前缀选基
+- **现象**：`struct PM{a:&mut i64,b:&mut i64}`：`let w=PM(&mut x,&mut y); let q=&mut *w.a; let n=*w.a; *q` 与 `q=&mut *w.a; *w.a=5; *q` 旧允许（`w.b` 同）；R2 的 `field_base` 只用于创建期重借，读/写经字段仍 `holder_fact(w)` 不唯一 → 回退 root=w probe。
+- **修**：`lib.rs` `Borrow.holder_path: Vec<Segment>`（`new` 初始空；仅映射用，不参与冲突判定）；`check.rs` 预扫聚合记 `field_list`（目标、前缀、基）；创建循环后给 `holder==w && root/path==字段基` 的事实标 `holder_path=前缀`；`map_read_place` 聚合分支先按 `holder_path==prefix` 在存活事实中选（唯一），否则回退 R1 `holder_fact(w)`。
+- **坑**：① 不能改 `holder_path` 参与 conflict（会破坏 root x/y 写冲突）；只用于选事实；② 多基时 `holder_fact(w)` 返回 None 是正确保守（多个 holder 事实）——不能简单返回第一个，必须按前缀；③ 排除的事实=选中的 w 基事实（写/读 `*w.a` 与 w 自身贷款不自冲突；与派生 q 冲突）；④ 读/写 `*w.b` 选 y 基事实、排除 y 事实 → 与 q(a) root=x 不冲突（字段拆分）；⑤ 匹配要求 `holder==Some(w)`（跨函数/参数无 holder 不走）；⑥ 需同步 `Borrow::new` 初始化（lib.rs 改 2 处）。
+- **测试**：`borrow_soundness::aggregate_multi_base_fields_rw_mapped`（4 冲突+4 正例）；`borrow_soundness` 49→50；测试 1777；`checks` 401/0/1（160.62s）；`l-borrow` 15+6；suites 全过；`evidence -CheckOnly` OK（B2 49→50 同步）。
+- **位置**：`crates/l-borrow/src/lib.rs`（Borrow.holder_path）；`crates/l-borrow/src/check.rs`（field_list、创建后标记、map_read_place 前缀选事实）；`borrow_soundness.rs`；证据 `docs/l9.5/gap-03-multi-base-rw-2026-12-23.md`；21 §403；B6 台账 R3。
+
 ## P-167（B6-R2，GAP-03）：多基引用字段——`holder_base` 歧义回退旧行为；按字段前缀 `field_base` 逐字段基贷款
 - **现象**：`struct P { a: &mut i64, b: &mut i64 }`：`let w = P(&mut x, &mut y); let q: &mut i64 = &mut *w.a; x = 5; *q = 6` 旧 exit 0（`w.b` 对 y 同；`*q=...; x=...` 同）。R1 的 `holder_base[w]` 因多基歧义置 None → 回退旧行为（q 事实 root=w 字段路径）。
 - **修**（`crates/l-borrow/src/check.rs`；无 lib.rs）：`field_base: HashMap<(u32, String), RefBase>`——聚合赋值 `w = aggregate Ty{op...}` 时按字段记录基（操作数 ref 临时由 `ref_bases` 给基；struct 用 `struct_def.fields[i].name`；tuple 用 `Field(i)`；数组仅全同基记 `Index`）；创建期经字段/下标重借先查 `field_base[(root, 前缀)]`，再回退 R1 `holder_base`；改挂基 root + 祖先链（共享且 base_mut → soft）。

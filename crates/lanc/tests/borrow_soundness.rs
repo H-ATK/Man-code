@@ -802,3 +802,61 @@ fn aggregate_multi_base_fields_keep_own_loans() {
         &format!("{def}fn main() i64 {{\n    let mut x: i64 = 1i64\n    let mut y: i64 = 2i64\n    let w = PM(&mut x, &mut y)\n    let n: i64 = *w.a\n    let m: i64 = *w.b\n    return n + m\n}}\n"),
     );
 }
+
+// ---------------------------------------------------------------- B6-R3（GAP-03）：多基引用字段的读/写经字段映射
+/// B6-R3（GAP-03 续）：R2 的 `field_base` 只用于**创建期重借**；多基字段的**读** `*w.a` 与**写经字段**
+/// `*w.a = 5` 仍走旧 probe（root=w），与派生 q（`q = &mut *w.a`）并存时仍漏。修：`Borrow.holder_path`
+/// 记录聚合字段事实的字段偏移 + 创建后标记；`map_read_place` 先按字段前缀选事实（多基各归各的），
+/// 再回退整持有者唯一基。
+/// 正例：读/写另一字段（q 在 a 时 `*w.b` 读/写）、无 q 读写字面量、写 q 后 `*w.a` 读/写（q 已死）、
+/// q 在 b 时读 `*w.a`。
+#[test]
+fn aggregate_multi_base_fields_rw_mapped() {
+    let rej = |name: &str, src: &str| {
+        let s = format!("{HEADER}\n{src}");
+        let (ok, err) = check(name, &s);
+        assert!(!ok, "[{name}] 应被拒绝：\n{s}");
+        assert!(
+            err.contains("E-BORROW-CONFLICT"),
+            "[{name}] 应含 E-BORROW-CONFLICT：{err}"
+        );
+    };
+    let acc = |name: &str, src: &str| {
+        let s = format!("{HEADER}\n{src}");
+        let (ok, err) = check(name, &s);
+        assert!(ok, "[{name}] 不应被拒绝：{err}\n{s}");
+    };
+    let def = "struct PM {\n    a: &mut i64,\n    b: &mut i64\n}\n";
+    rej(
+        "b6r3_read_a_while_q_alive",
+        &format!("{def}fn main() i64 {{\n    let mut x: i64 = 1i64\n    let mut y: i64 = 2i64\n    let w = PM(&mut x, &mut y)\n    let q: &mut i64 = &mut *w.a\n    let n: i64 = *w.a\n    let m: i64 = *q\n    return n + m\n}}\n"),
+    );
+    rej(
+        "b6r3_write_a_while_q_alive",
+        &format!("{def}fn main() i64 {{\n    let mut x: i64 = 1i64\n    let mut y: i64 = 2i64\n    let w = PM(&mut x, &mut y)\n    let q: &mut i64 = &mut *w.a\n    *w.a = 5i64\n    let m: i64 = *q\n    return m\n}}\n"),
+    );
+    rej(
+        "b6r3_read_b_while_qb_alive",
+        &format!("{def}fn main() i64 {{\n    let mut x: i64 = 1i64\n    let mut y: i64 = 2i64\n    let w = PM(&mut x, &mut y)\n    let q: &mut i64 = &mut *w.b\n    let n: i64 = *w.b\n    let m: i64 = *q\n    return n + m\n}}\n"),
+    );
+    rej(
+        "b6r3_write_b_while_qb_alive",
+        &format!("{def}fn main() i64 {{\n    let mut x: i64 = 1i64\n    let mut y: i64 = 2i64\n    let w = PM(&mut x, &mut y)\n    let q: &mut i64 = &mut *w.b\n    *w.b = 5i64\n    let m: i64 = *q\n    return m\n}}\n"),
+    );
+    acc(
+        "b6r3_read_other_field_while_q_alive",
+        &format!("{def}fn main() i64 {{\n    let mut x: i64 = 1i64\n    let mut y: i64 = 2i64\n    let w = PM(&mut x, &mut y)\n    let q: &mut i64 = &mut *w.a\n    let n: i64 = *w.b\n    *q = 6i64\n    return n + *q\n}}\n"),
+    );
+    acc(
+        "b6r3_write_other_field_while_q_alive",
+        &format!("{def}fn main() i64 {{\n    let mut x: i64 = 1i64\n    let mut y: i64 = 2i64\n    let w = PM(&mut x, &mut y)\n    let q: &mut i64 = &mut *w.a\n    *w.b = 5i64\n    *q = 6i64\n    return *w.b + *q\n}}\n"),
+    );
+    acc(
+        "b6r3_rw_fields_no_q",
+        &format!("{def}fn main() i64 {{\n    let mut x: i64 = 1i64\n    let mut y: i64 = 2i64\n    let w = PM(&mut x, &mut y)\n    *w.a = 5i64\n    let n: i64 = *w.a\n    *w.b = 6i64\n    let m: i64 = *w.b\n    return n + m\n}}\n"),
+    );
+    acc(
+        "b6r3_write_read_a_after_q_dead",
+        &format!("{def}fn main() i64 {{\n    let mut x: i64 = 1i64\n    let mut y: i64 = 2i64\n    let w = PM(&mut x, &mut y)\n    let q: &mut i64 = &mut *w.a\n    *q = 5i64\n    let n: i64 = *q\n    *w.a = 6i64\n    let m: i64 = *w.a\n    return n + m\n}}\n"),
+    );
+}

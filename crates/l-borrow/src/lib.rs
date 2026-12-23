@@ -73,6 +73,10 @@ pub struct Borrow {
     /// 且“经源 `*a`/经派生 `*b` 读”豁免（`conflict_with_excluding` 跳过祖先含被访问 ref 的 soft 事实）；
     /// 持有者传播按共享（多持有者）。false = 普通借用/`&mut` 重借用。
     pub soft_shared: bool,
+    /// B6-R3：**聚合持有者的字段偏移**——当本事实挂在聚合局部 `w` 上（`let w = P(&mut x, &mut y)`）时，
+    /// 记录该引用在 `w` 里的字段路径（`[Field a]` / `[Index]`），供 `*w.a`/`*w.b` 读写映射到各自基
+    /// （多基字段各归各的；空 = 直接持有/非聚合/未知）。只用于映射，不参与冲突判定。
+    pub holder_path: Vec<Segment>,
     /// 附加信息，方便诊断（比如变量名）
     pub label: String,
 }
@@ -93,6 +97,7 @@ impl Borrow {
             holder: None,
             ancestors: Vec::new(),
             soft_shared: false,
+            holder_path: Vec::new(),
             label: label.into(),
         }
     }

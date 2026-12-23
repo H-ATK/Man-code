@@ -491,6 +491,8 @@ fn check_fn(f: &MirFn, types: &TypeTable, diags: &mut Vec<Diagnostic>) {
     // `&mut *w.a`/`&mut *w.b` 写根漏）。这里在扫语句时记录 `(目标局部, 字段前缀) → 字段基贷款`，
     // 供创建期按前缀解析（字段前缀用 `{:?}` 串作 key，避免 Segment 未实现 Hash 的改动）。
     let mut field_base: HashMap<(u32, String), RefBase> = HashMap::new();
+    // B6-R3：聚合字段列表（目标、字段前缀、基）——创建事实后给对应事实标 `holder_path`，供 `*w.a`/`*w.b` 读写映射。
+    let mut field_list: Vec<(u32, Vec<Segment>, RefBase)> = Vec::new();
     for block in &f.blocks {
         for stmt in &block.stmts {
             let Statement::Assign { place, value } = stmt else {
@@ -517,11 +519,10 @@ fn check_fn(f: &MirFn, types: &TypeTable, diags: &mut Vec<Diagnostic>) {
                             if let Some(sd) = types.struct_def(*sid) {
                                 for (fld, b) in sd.fields.iter().zip(bases.iter()) {
                                     if let Some(b) = b {
-                                        let key = (
-                                            target,
-                                            format!("{:?}", vec![Segment::Field(fld.name.clone())]),
-                                        );
+                                        let seg = vec![Segment::Field(fld.name.clone())];
+                                        let key = (target, format!("{seg:?}"));
                                         field_base.insert(key, b.clone());
+                                        field_list.push((target, seg, b.clone()));
                                     }
                                 }
                             }
@@ -529,11 +530,10 @@ fn check_fn(f: &MirFn, types: &TypeTable, diags: &mut Vec<Diagnostic>) {
                         l_types::TyData::Tuple(ts) => {
                             for (i, b) in bases.iter().enumerate().take(ts.len()) {
                                 if let Some(b) = b {
-                                    let key = (
-                                        target,
-                                        format!("{:?}", vec![Segment::Field(i.to_string())]),
-                                    );
+                                    let seg = vec![Segment::Field(i.to_string())];
+                                    let key = (target, format!("{seg:?}"));
                                     field_base.insert(key, b.clone());
+                                    field_list.push((target, seg, b.clone()));
                                 }
                             }
                         }
@@ -547,8 +547,10 @@ fn check_fn(f: &MirFn, types: &TypeTable, diags: &mut Vec<Diagnostic>) {
                                             .is_some_and(|x| x.root == fb.root && x.path == fb.path)
                                     })
                                 {
-                                    let key = (target, format!("{:?}", vec![Segment::Index]));
+                                    let seg = vec![Segment::Index];
+                                    let key = (target, format!("{seg:?}"));
                                     field_base.insert(key, fb.clone());
+                                    field_list.push((target, seg, fb.clone()));
                                 }
                             }
                         }
@@ -797,6 +799,20 @@ fn check_fn(f: &MirFn, types: &TypeTable, diags: &mut Vec<Diagnostic>) {
                         stmt_new[bi][si].push(id);
                     }
                 }
+            }
+        }
+    }
+
+    // B6-R3：给聚合字段事实标 `holder_path`（holder==w 且 root/path 与字段基一致）——`*w.a`/`*w.b` 读写
+    // 映射据此按字段选基（多基字段各归各的），不再依赖“整持有者唯一基”。
+    for (w, prefix, base) in &field_list {
+        for fct in facts.iter_mut() {
+            if fct.holder == Some(*w)
+                && fct.root == base.root
+                && fct.path == base.path
+                && fct.holder_path.is_empty()
+            {
+                fct.holder_path = prefix.clone();
             }
         }
     }
@@ -1183,7 +1199,26 @@ fn map_read_place(
         let segs: Vec<Segment> = place.projections.iter().map(seg_of).collect();
         if let Some(dpos) = segs.iter().position(|s| matches!(s, Segment::Deref)) {
             if dpos > 0 {
-                if let Some(fid) = holder_fact(facts, state, place.local.0) {
+                // B6-R3：先按**字段前缀**找 `holder_path` 匹配的事实（多基字段 `*w.a`/`*w.b` 各归各的）；
+                // 找不到（唯一基/旧形态 holder_path 为空）再回退 R1 的 `holder_fact` 整持有者唯一基。
+                let prefix = &segs[..dpos];
+                let mut matched = None;
+                let mut n = 0usize;
+                for &id in state {
+                    let fct = &facts[id];
+                    if fct.holder == Some(place.local.0) && fct.holder_path == prefix {
+                        if matched.is_none() {
+                            matched = Some(id);
+                        }
+                        n += 1;
+                    }
+                }
+                let fid = if n == 1 {
+                    matched
+                } else {
+                    holder_fact(facts, state, place.local.0)
+                };
+                if let Some(fid) = fid {
                     let mut path = facts[fid].path.clone();
                     path.extend(segs[dpos + 1..].iter().cloned());
                     return Some((
