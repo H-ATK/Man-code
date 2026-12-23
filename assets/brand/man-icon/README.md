@@ -72,3 +72,14 @@ python assets\brand\man-icon\make_icon.py
 - 生成：`python assets\brand\man-icon\make_spiderlily.py`。
 - 建议分工：**Man = B3 初绽/含苞；Pure = 盛开彼岸花（系统图标 + D113 开机动画终点）**；同物种/同紫色/同花瓣语言。旧 5 瓣“Pure 参考”偏莲，不作 Pure 最终设计依据。
 - 状态：概念稿，待用户选 B2/B3 与细节；未替换 D129 文字版；未接入 C+3/安装器/快捷方式/编辑器；不发布。
+
+
+## 动漫风格彼岸花概念稿（D132；`concepts/anime-*.png`）
+
+用户：“要那种动漫风格的彼岸花。” `make_anime.py` 生成（白底、无文字、紫色）：
+
+- `concepts/anime-bloom.png`：盛开——6 片高拱反卷波边花瓣（2 上/2 侧/2 下垂）、6 根长花丝+发光花药、粉白发光花心、粗墨线 + 硬边阴影 + 亮缘、柔光晕/星芒/漂浮花粉、短葶无叶。
+- `concepts/anime-bud.png`：初绽（中央两片较短）+ 同样花丝/发光。
+- `concepts/anime-sheet.png`：对比页。
+- 建议：Man = anime-bud（初绽）；Pure = anime-bloom（盛开/开机动画终点）。
+- 状态：动漫/霓虹风概念稿，待用户确认风格（是否更典型动画彼岸花：更细更卷/更红粉/多花簇/更亮/更暗黑）；未替换文字版/B2/B3；未接入 C+3/安装器/快捷方式/编辑器；不发布。
