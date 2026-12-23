@@ -1,6 +1,6 @@
-# F-04 带限制关闭记录（用户 2026-12-23 签核；Lead 记录；independent 最终复核待）
+# F-04 带限制关闭记录（用户签核；independent P9 `8c4550f3` 确认；状态=CLOSED_WITH_LIMITATIONS）
 
-> **用户 2026-12-23 16:1x：“全按建议来” → 同意 F-04 按“带限制关闭”落库；F-03 保持 OPEN。** 本记录**不写 F-04“全过/全关”**；它是**带限制关闭**：已做证据列明、未做/ENV_BLOCKED/限制逐项列明；外部门/最终复核由 independent 完成。**Gate-L NOT PASSED；1.0 未完成；无发布；C+2 冻结 E2 非 release-ready；P0 不 waiver；L2。**
+> **状态：F-04 = `CLOSED_WITH_LIMITATIONS`（用户 2026-12-23 16:1x 签核；independent P9 `8c4550f3` 确认记录/证据/限制一致；非“全过/全关”，非独立全过签核）。F-03 保持 OPEN。** 本记录**不写 F-04“全过/全关”**；它是**带限制关闭**：已做证据列明、未做/ENV_BLOCKED/限制逐项列明；外部门/最终复核由 independent 完成。**Gate-L NOT PASSED；1.0 未完成；无发布；C+2 冻结 E2 非 release-ready；P0 不 waiver；L2。**
 
 ## 1. 关闭口径（用户签核）
 
@@ -33,4 +33,4 @@ F-04 clean 环境/安装/升级回滚验证，按以下限制关闭：
 ## 4. 限制/不宣称
 
 - 不写 F-04 全过/全关；不写 clean arm VM/物理/Secure Boot 实机/硬断电/磁盘满/Inno 内部通过；不写“所有 Linux/Windows/硬件通过”；RHEL 9 明确不支持；C+2 非 release-ready、未发布、未签名（is_signed=false）。
-- **待 independent 最终复核**：本记录 + 上述证据 + D108/D109；independent 出 F-04/F-03 关闭意见（F-04 带限制关闭；F-03 仍 OPEN）；不代签、不宣告 Gate-L/1.0/发布；P0 不 waiver；L2。
+- **independent P9 复核（`8c4550f3`；2026-12-23）**：F-04 带限制关闭记录与证据/限制逐项一致；IR-06 → `CLOSED_WITH_LIMITATIONS (user signoff)`；**F-03 保持 OPEN（IR-08 FIXED_AWAITING_REVIEW）**；新增 IR-29（D16/F-02 口径）、IR-30（RHEL/Rocky 9/glibc 文档）；P0 不 waiver；不宣告 Gate-L/1.0/发布；L2。

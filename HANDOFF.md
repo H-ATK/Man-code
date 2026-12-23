@@ -76,6 +76,14 @@
 - **verify 恢复**：Fedora/Rocky clean VM（F-04/F-02）+ C+1 clean VM/离线/回滚；IR-25 文档笔误更正；C+1/E 不移动；只 add 自己范围。
 - **主线 B5-R23+ 恢复**（B5-R22 `cb484e32` 测试 1769；B5 不入 C+1）；**Gate-L NOT PASSED；1.0 未完成；无发布；P0 不 waiver；L2**。
 
+
+## ✅ 2026-12-23 16:30 P9：F-04 = CLOSED_WITH_LIMITATIONS（用户签核 + independent `8c4550f3`）；F-03 OPEN；29 FI 计划出
+
+- **independent P9 `8c4550f3`**：F-04 带限制关闭记录/证据/限制逐项一致 → **F-04 = `CLOSED_WITH_LIMITATIONS (user signoff)`**（**非全过/非独立全过签核**）；**F-03 保持 OPEN**（IR-08 FIXED_AWAITING_REVIEW）；新增 **IR-29 [P2]**（D16/F-02 用户文件口径）、**IR-30 [P2]**（RHEL/Rocky 9/glibc 文档）；30 发现/关闭 14+1；P0 0 关闭；IR-01/02/03、IR-24、IR-28、IR-29、IR-30 OPEN；IR-04/08/16/22 FIXED_AWAITING；IR-09/10/11/12 PARTIAL。
+- **Lead 落库**：F-04 记录更新为 CLOSED_WITH_LIMITATIONS；**IR-30 文档已补**（根 README 平台支持边界、`docs/l7/acceptance-18.8.md`、`docs/l7/release-notes-1.0.md`：RHEL/Rocky 10+ 支持、9 不支持、glibc≥2.39；C+2 非 release-ready/未发布）；**IR-29** 记入 §18.8（用户文件不应放安装根；D16 严格；F-02 smoke 待对齐/接受）；不改 C+2/归档。
+- **29 FI（verify 进行中）**：`verify-29fi-execution-plan-2026-12-23.*`（29 例逐项处置；A 组/Linux FI 结果 `verify-fi-a-group`/`verify-fi-linux-vm`；Windows clean VM 项交 Lead/用户；P0 E01/E02 需主线/H3；物理/arm64/真实断电/交互 UAC 交用户签；不默认 waiver）；F-03 不关。
+- **H3**：22:00 C+2 worktree 后台 job 已排队（`C:\ManVM\h3-overnight-c2.log`；非 Windows 定时任务）；完成后写 `h3-soak-night-c2-2026-12-23.json`、提交证据；IR-24。
+- **主线**：B5-R25+ 待主线会话恢复（B5-R24 `c5f02341` 已收口，1771；主线不在 Lead 子智能体列表）；`pause lifted 16:15`；verify/independent 已恢复；F-01 closed；C+2 冻结 E2 非 release-ready/未发布；Gate-L NOT PASSED；1.0 未完成；无发布；P0 不 waiver；L2。
 ## ▶️ 2026-12-23 16:15 用户“全按建议来”：D109 落定；工程恢复；F-04 带限制关闭；H3 今晚 22:00；Xtensa Tier 3
 
 - **用户批准全部建议（D109，19 §4.32）**：①**Xtensa 纳入规划 Tier 3/厂商工具链，先 spike；语言零改动；不入 Gate-L/1.0 must；ESP32/S3 先、S2/ESP8266 另列；XT/AT/8/16 硬边界**（spike plan：`docs/l9.5/xtensa-tier3-spike-plan-2026-12-23.md`）；②嵌入式先便宜 32 位（M0+/M3/M4/M7/M33 + RV32/RV64；参考板 1–2 块 Cortex-M0+/M3/M4 + ESP32-C3/C6）；③Pure 安全双档（Secure=TPM2.0+Secure Boot+IOMMU+度量；Basic 明示降级）；④审计本地优先/无云默认/哈希链/TPM 锚定/可选企业远程 WORM；⑤严格兼容隔离默认（W0/W1/VM/WASM/第三方 guest 不进 TCB）；⑥红队/独立评审+漏洞响应，认证后置；⑦**F-04 带限制关闭落库、F-03 保持 OPEN**；⑧恢复优先级=主线 B5-R25–R40+P0/GAP-25/GL-11、H3 8h overnight 今晚 22:00（C+2 worktree 后台）、29 FI 计划/可执行项、F-02；⑨独立生态开放 C ABI/SDK/.manpkg/文档/registry（不依赖服务器/Web/云）。

@@ -1,5 +1,8 @@
 # Man 1.0 发布说明（草案；2026-12-22 修订；**非发布公告**）
 
+> **Linux 支持边界（2026-12-23；IR-30；开发期/C+2 候选；未发布）**：RHEL/Rocky **10+（glibc ≥2.39）支持**（Rocky 10.3 clean VM 33/0/1 PASS）；**RHEL/Rocky 9（glibc 2.34）不支持**；`lanc` 需 glibc ≥2.39、bundled LLVM/libstdc++ 需 2.38/2.36；Fedora 43/Ubuntu 24.04 已验证；C+2 非 release-ready；F-04 带限制关闭（用户签核/independent P9 `8c4550f3`；非全过）；详见 `docs/l9.5/f04-closure-with-limitations-2026-12-23.md` 与 `docs/l7/acceptance-18.8.md`。
+
+
 > **状态口径（2026-12-22）**：**Gate-L 未过；无任何已发布版本；1.0 未完成**。`dev-latest` 只是**滚动预发布**（开发期产物），不是 1.0 发布；对外不得写“已发布/可用/真机全验/1.0 完成”。
 > 本文件是 1.0 的**对外说明底稿**：范围、实况、限制、waiver、回滚都写在这里，发布时取用；当前值（轮次/测试数/诊断码/门禁）以 `HANDOFF.md` + `status/manifest.json` 为准，**本文件不手写当前数字**。
 > 2026-12-22 修订（修复 AI，F-07）：替代 2026-12-12 第 57 轮旧草案（旧稿的 MIT、935 测试、1.0 冻结、slim-only、L8/L9 列 1.x 等表述已过期，见 §10）。

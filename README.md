@@ -112,3 +112,13 @@ crates/
 - SPDX 标识：`LicenseRef-MITNC-1.0`
 - **性质：source-available，不是 OSI 开源许可证，也不是 FSF 自由软件；GitHub 会显示为 `Other` / custom。**
 - 官方许可证来源：[the-shop/mitnc](https://github.com/the-shop/mitnc)
+
+## 平台支持边界（开发期/C+2 候选；未发布）
+
+> 2026-12-23 D109/IR-30；**当前无发布版本，C+2 冻结 E2 非 release-ready**；以下为当前候选/开发期支持边界，不是 1.0 发布支持声明。
+
+- **Linux**：构建于 Ubuntu 24.04（glibc 2.39）；`lanc` 需 **glibc ≥ 2.39**；bundled LLVM/libstdc++ 需 glibc ≥ 2.38/2.36。**RHEL/Rocky 10+（glibc 2.39+）支持**（Rocky 10.3 clean VM 33/0/1 PASS）；**RHEL/Rocky 9（glibc 2.34）不支持**（真实兼容性边界；不是安装问题）；Fedora 43/Ubuntu 24.04 clean VM 已验证。
+- **Windows**：Windows 11 Enterprise LTSC 2024 Evaluation build 26100（clean VM、离线）full/Inno/portable 已验证；Inno 内部未直接读、clean Win11 同一 VM/无 checkpoint 为限制；物理/真机、arm64 clean VM、物理 air-gap ENV_BLOCKED（未做，不宣称）。
+- **嵌入式**：仍不支持 8/16；32/64 为主；Xtensa 为 D109 Tier 3 规划（不入 Gate-L/1.0 must；先 spike；不承诺全部 ESP32）。
+- **服务器**：已删除（D108）；只保留 std/Pure 内部必需系统基础。
+- **F-04**：`CLOSED_WITH_LIMITATIONS`（用户签核；independent P9 `8c4550f3`；非全过）；**F-03/F-02/H3/29 FI/P0 仍 OPEN**；详见 `docs/l9.5/f04-closure-with-limitations-2026-12-23.md`、`docs/l7/acceptance-18.8.md`。
