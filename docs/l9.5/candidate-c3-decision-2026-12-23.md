@@ -1,0 +1,29 @@
+# C+3 候选决定（2026-12-23 18:2x；Lead；承接 P10/FI-FIND）
+
+> **状态：决定已下；C+3 未构建、未复测、未发布。** C+2 保持冻结 E2=`be292d70`，含旧 `install.sh`，**不可 release-ready/发布阻断**；C/C+1/C+2 归档保留、不静默改；**B5 不纳入 C+3**。F-04 带限制关闭；F-03/F-02 OPEN；P0 不 waiver；L2。
+
+## 1. 背景
+
+- repair-485 已提交 **`28cecbb6`**：`FI-FIND-01`（P0/IR-31，install.sh 升级/回滚 payload 校验缺失→静默损坏安装）与 `FI-FIND-02`（P1/IR-32，fresh ENOSPC 半装清理/事务化）修复；含 `dist/linux/install.sh`、`install-smoke.sh`、`install-upgrade-smoke.sh`、docs/l6/l7/待修/索引。
+- verify clean VM 复测 **19/19 PASS**（`6f169526`），使用 **外部 repair-485 `install.sh` 快照 `sha256 38645def…` + C+2 tar**；独立评审核对 `28cecbb6` 的 `dist/linux/install.sh` blob sha256 = `38645def84d79e5476d32696fb871fb8a3419ebc6a94e2e71ed9c2cd2fb382a1`（33,373 bytes），交付版本与复测快照一致。
+- **关键缺口（independent 预核）**：C+2 tar **23 entries 不含 `install.sh`**；C+2 的 9 项资产也不含 `install.sh`。若 C+3 只重打原 9 项，修复后的 installer 不在候选交付面；用户/后续 clean VM 拿到 C+3 仍可能用旧 installer → P11 无法判 IR-31/IR-32 交付面闭合。
+
+## 2. 决定
+
+1. **C+3 范围** = C+2 E2 `be292d70` + repair-485 `28cecbb6`（仅 install.sh/smokes/docs；**无 crates/CI/B5/新功能**；C/C+1/C+2 不静默改）。
+2. **`install.sh` 交付方式：采用方案 (b)——新增 `install.sh` 为 C+3 第 10 个资产**：
+   - C+3 资产集 = 原 9 项 + `install.sh`（**9→10 项一致集**）；`install.sh` 资产 sha256 必须等于交付/复测所用 hash（当前 `38645def…`；若 C+3 期间 install.sh 有变动→重冻结 hash + 重跑 FI-FIND 19/19 + 重新复测 clean VM）。
+   - **`SHA256SUMS`/provenance/资产索引/归档/audit-packages/Strict 检查覆盖 10 项**；`install.sh` 必须可从候选归档/Release 资产直接取得；文档写清“tar + install.sh（第 10 项）”获取与校验方式；不得只写仓库路径/未纳入资产。
+   - **tar 保持原结构**（不把 installer 塞进 tar，避免 payload manifest/自引用/校验链变动）；clean VM 复测必须使用 **C+3 交付的 `install.sh` 资产 + C+3 tar**（不是仓库工作树/external 临时路径）。
+   - 备选 (a)/(c) 不采用：a 会把 installer 放进被 payload 校验的 tar，增加自引用/manifest/解包语义；c 只有文档路径+hash，交付面不闭合，P11 仍难判闭。
+3. **C+3 验收/流程**：repair 重打 10 项资产 + 归档 + provenance → verify clean VM（C+2 基线、离线、安装/升级/回滚、FI-FIND-01/02 19/19 用交付 installer、`--clean-partial`、损坏载荷/ENOSPC、零残留）→ Strict/audit-packages/clean-SDK/WSL rpm/证据 → independent **P11**（重点核 `install.sh` 资产/tar 内/文档/provenance、10 项一致、复测 hash 对应、C+2 保留、无 B5、IR-31/IR-32 闭合意见）→ Lead 冻结/验收。**不写 29/29、F-04 全过、C+2/C+3 release-ready、Gate-L/1.0/发布。**
+4. **C+2**：保留为缺陷/证据候选（含旧 install.sh）；**C+2 不可 release-ready/发布阻断**；C+3 若通过，C+2 仍保留不删；C/C+1/C+2 归档保留。
+5. **F-02/F-03**：不因 C+3 自动关闭；F-02 余项、H3（今晚 22:00）、29 FI（16/11/2/0；E01/E02 待 H3/主线；Windows/物理/arm64 待）、P0/IR-22/29/33/签核；**F-03 保持 OPEN**。
+6. **责任人**：repair（重打 C+3/installer 资产/provenance/归档）；verify（clean VM/Strict/audit/readiness/FI 复测/证据）；independent（P11）；Lead（冻结/决定/与用户）；用户（如需 C+3 发布/额外窗口）。
+
+## 3. 风险/限制（P11 必列）
+
+- clean VM 复测的残余：rollback 恢复树损坏负例仅 repair fixtures；D4 用户文件保留在 ENOSPC 下未在 clean VM 验证（fixture E 覆盖）；QEMU/VM 非真机；旧 installer 基线 `be292d70:install.sh`（`bd6cdfae…`）。
+- install.sh 资产与 tar 分离：用户必须同时取得 tar + install.sh（第 10 项）；文档/下载/校验/SHA256SUMS/归档须清楚；漏取会让“装了旧 installer”风险回到用户侧——这是交付面/文档验收项，不是运行 bug。
+- C+3 不改 C+2 tar 内容；若后续需把 installer 内嵌 tar，另立候选/方案。
+- 不写“C+3 release-ready/已发布/IR-31/IR-32 已闭合”；只按 P11 证据判。

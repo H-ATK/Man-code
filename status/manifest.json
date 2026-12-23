@@ -7,11 +7,11 @@
   "auto_round_status": "B5-R25 完成（E01/E02 候选 C+2 证据重生成；测试 1771；E01/E02 仍 OPEN 待 H3 22:00+P10/P11；无主线代码改动）；B5-R26+ 待续（17:35 恢复；goal 余量见台账）",
   "handoff_doc": "C:/Users/20823/Desktop/Man语言开发/规划清单/Man交接清单.md（2026-12-19 迁入项目仓；滚动交接清单：每轮结束直接覆盖“进行到哪一步/下一步做什么”；无 workspace 镜像；已列入 workspace 恢复清单检查）",
   "final_audit": "docs/l9.5/final-audit-2026-12-18-100.md（100/100 收口审计：91–100 已完成/未做/问题/继续方式；Gate-L 未过、无发布；额度用尽→自动轮次停止，需用户续期后从第 243 轮继续）；90/90 见 docs/l9.5/final-audit-2026-12-18-90.md；80/80 见 docs/l9.5/final-audit-2026-12-18-80.md；70/70 见 docs/l9.5/final-audit-2026-12-17-70.md；60/60 见 final-audit-2026-12-17-60.md；50/50 见 final-audit-2026-12-16-50.md",
-  "updated_at": "2026-12-23T18:16:00+08:00",
+  "updated_at": "2026-12-23T18:20:00+08:00",
   "commit": "c5f02341",
   "docs_commit": "4071026d",
   "worktree_clean": false,
-  "worktree_notes": "2026-12-23 18:15：lock 17:39 为空目录、18:15 Lead 按 stale 释放（无 cargo/qemu/check；主线 17:58 后无写入）；mainline B5-R25 仍未提交（HANDOFF/KNOWN_PITFALLS/主线证据 WIP）；repair-485 WIP（install.sh/smoke/docs/l6）待提交交付；docs 已提交 4071026d；verify 6f169526；independent 59b643d5；其余 WIP 各 owner 范围。",
+  "worktree_notes": "2026-12-23 18:20：lock free（17:39 空目录由 Lead 18:15 按 stale 释放）；repair-485 已提交 28cecbb6；C+3 决定 D114（install.sh 第 10 资产）；docs 4071026d；verify 6f169526；independent 59b643d5；Lead d583a9d9；mainline B5-R25 WIP 仍未提交（HANDOFF/KNOWN_PITFALLS/三环/17/21/证据）；H3 22:00；各 WIP 归 owner。",
   "tests": 1771,
   "diag_codes": 102,
   "stage": "B5-R25/40（完成；E01/E02 候选 C+2 证据重生成；E01/E02 仍 OPEN 待 H3/P10/P11；B5-R26+ 待续）",
@@ -719,17 +719,15 @@
     {
       "id": "FI-FIND-01",
       "case": "D01",
-      "severity": "P0/IR-31 OPEN",
-      "status": "RETEST 19/19 PASS (repair-485 snapshot sha256 38645def); repair-485 未提交/交付; delivered hash 待确认；若≠38645def 重跑",
-      "owner": "repair",
-      "effect": "C+2 不可 release-ready/发布阻断；F-02/F-03；C+3 待定；P11"
+      "severity": "P0/IR-31",
+      "status": "repair-485 28cecbb6; clean VM 19/19 PASS; delivered hash match; C+3 10th asset; P11 pending",
+      "effect": "C+2 blocked; C+3; F-02/F-03"
     },
     {
       "id": "FI-FIND-02",
       "case": "B08",
-      "severity": "P1/IR-32 OPEN",
-      "status": "RETEST 19/19 PASS (repair-485 snapshot; ENOSPC 清理/--clean-partial); 待交付 hash；P11",
-      "owner": "repair",
+      "severity": "P1/IR-32",
+      "status": "repair-485 28cecbb6; clean VM 19/19 PASS; delivered hash match; C+3; P11 pending",
       "effect": "F-02"
     }
   ],
@@ -821,8 +819,18 @@
     "note": "mainline on resume should commit B5-R25 and re-acquire lock if needed"
   },
   "repair_485": {
-    "status": "retest_19_of_19_pass_pending_commit_delivery",
-    "snapshot_sha256": "38645def…",
-    "note": "repair-485 WIP not committed; delivered hash confirm; if different rerun; C+2 old install.sh remains blocked"
+    "commit": "28cecbb6",
+    "status": "committed; hash matched retest; pending C+3/P11",
+    "install_sh_sha256": "38645def84d79e5476d32696fb871fb8a3419ebc6a94e2e71ed9c2cd2fb382a1"
+  },
+  "c3": {
+    "status": "decided_not_built",
+    "scope": "C+2 E2 be292d70 + repair-485 28cecbb6; no crates/CI/B5",
+    "installer_delivery": "install.sh as 10th asset (9->10); SHA256SUMS/provenance/archive/audit-packages/Strict cover 10; tar unchanged/no installer; clean VM must use delivered installer asset",
+    "installer_sha256": "38645def84d79e5476d32696fb871fb8a3419ebc6a94e2e71ed9c2cd2fb382a1",
+    "c2": "retained defect candidate; not release-ready",
+    "next": "repair rebuild 10 assets -> verify clean VM/Strict/audit -> independent P11 -> Lead freeze",
+    "no_b5": true,
+    "no_release": true
   }
 }
