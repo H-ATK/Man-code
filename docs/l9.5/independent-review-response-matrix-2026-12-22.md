@@ -187,6 +187,17 @@
 - **C+2 冻结/采用**：待 Lead/用户；C+2 载体=归档 `candidate-c2-be292d70`；main manifest 仍 C/34ce4f98/1770/B5-R23（待对齐）；C/C+1 归档保留为缺陷证据。
 - **计数（P8 收口）**：28 发现；**关闭 14**（P1 5：IR-05/07/15/20/26；P2 9：IR-13/14/17/18/19/21/23/25/27）；**P0 0**；`FIXED_AWAITING_REVIEW` 4（IR-04、IR-08、IR-16、IR-22）；`PARTIAL` 4（IR-09/10/11/12）；`OPEN` 6（IR-01/02/03 P0；IR-06 P1；IR-24、IR-28 P2）；**Gate-L NOT PASSED / 1.0 未完成 / NOT READY TO RELEASE / P0 不 waiver / L2 / 不宣告 C+2 release-ready 或候选通过**。
 
+### P9：F-04 带限制关闭最终复核 + F-03 状态 + IR-29/30（2026-12-23 16:1x–16:5x；D109 `c6286a3f`）
+
+> 详证：`independent-review-p9-f04-f03-closure-2026-12-23.md`。**F-04 用户签核"带限制关闭"；本评审确认记录/证据/限制逐项一致（非全过/非全关；非独立全过签核）→ IR-06 `CLOSED_WITH_LIMITATIONS (user signoff)`；F-03 保持 OPEN（IR-08 `FIXED_AWAITING_REVIEW`）；新增 IR-29 [P2]（D16/F-02 口径）、IR-30 [P2]（RHEL/Rocky 9/glibc 2.39 用户文档）；IR-24/IR-28/IR-01/02/03（P0）OPEN；F-02 余项、29 FI（0/29）、P0 未完成；F-01 保持 closed；C+2 冻结 E2 非 release-ready/未发布；Gate-L NOT PASSED/1.0 未完成/无发布；P0 不 waiver；L2。**
+
+- **F-04 带限制关闭核对**：`f04-closure-with-limitations-2026-12-23.md`（`c6286a3f`；用户 16:1x「全按建议来」签核）：记录明示"带限制关闭、不写全过/全关"；限制 7 项逐项=物理/真机/物理 air-gap ENV_BLOCKED、arm64 clean VM 未做、Inno 内部未直接读、硬断电/磁盘满（F-02）、clean Win11 同一 VM/无 checkpoint、RHEL/Rocky 9 不支持（glibc 2.34；lanc 需 GLIBC_2.39；bundled LLVM/libstdc++ 需 2.38/2.36；RHEL/Rocky 10+ 支持，Rocky 10.3 33/0/1）、C 历史无 SBOM/审计 self-consistency/F-01 closed；与 Lead/verify/HANDOFF 记录一致；**未发现全过/全关夸大**；§3 仍 OPEN=F-03/F-02/H3/29 FI/P0 等。**本评审确认该带限制关闭（用户签核）**；不代签"全过"；IR-06 → `CLOSED_WITH_LIMITATIONS (user signoff)`。
+- **证据（抽查一致）**：C+2 clean Win11 正式/持久重启/真实包升级回滚（fix-482 E↔C+2 E2；同版本 0.1.0；`807e1c08`）；C+2 clean Linux VM 59/0/2（`24cfcc93`；run1 48/11 脚本 bug 留证；Ubuntu 24.04 cloud/TCG/离线；tar/deb 升级回滚 C+1→C+2→C+1、双 SBOM、零残留）；Rocky 10.3 33/0/1（原生 rpm/tar、`rpm -ivh`/`-V`、MITNC、SBOM 双路径、零残留；RHEL 10 等效）；Rocky 9.9 不支持（GLIBC_2.39/2.38/2.36 弱符号/静态 ELF 双证）；Fedora 43 C 28/0；C+2 release `51250121568`/9 项/Strict/audit/WSL rpm 23/clean-SDK/repair smoke/clean Win11 复核；E2 CI `51249876607` success；verify `33c65cbb` EV p14（ok9/stale4/missing1/drift4）/readiness c2（4/21/1/4/1/0）；C+2 冻结 `8a3d4a39` E2=be292d70；C/C+1 归档保留；B5 不入 C+2。
+- **F-03 保持 OPEN（IR-08 FIXED_AWAITING_REVIEW）**：F-02 余项（硬断电/磁盘满/离线物理/clean Windows 升级回滚/arm64/Inno 完整）；H3-overnight（IR-24；今晚 22:00 C+2 worktree 8h；未启动）；29 FI（0/29；verify 执行计划/可执行项；不可执行项交用户签核，不默认 waiver）；P0（IR-01/02/03；GAP-03/07/25；GAP-25 整体/GL-11）；IR-22/F-06；IR-29/IR-30；独立/Lead 签核；**不写"F-03 全关"**。
+- **新增**：**IR-29 [P2]**（D16 E-DOCTOR-MANIFEST vs F-02 Inno smoke `{app}` 用户文件保留口径；非构建缺陷；docs/smoke 对齐或接受；不阻断）；**IR-30 [P2]**（RHEL/Rocky 9/最低 glibc 2.39 用户文档：closure/HANDOFF/verify 已有，release notes/§18.8/README 未检出；建议补充；非阻断）。
+- **D108/D109（用户决策，非我判定）**：服务器线路删除；Xtensa Tier 3 规划（不入 Gate-L/1.0 must、语言零改动）；Pure 安全双档/OQ-SEC；嵌入式 32 位优先；1.0 仍不完整；Gate-L 不变；IR-01/02/03 不因 D108/D109 改变。
+- **计数（P9）**：**30 发现**；`CLOSED_BY_REVIEW` 14（P1 5/P2 9）；`CLOSED_WITH_LIMITATIONS (user signoff)` 1（IR-06 F-04）；**P0 0 关闭**；`FIXED_AWAITING_REVIEW` 4（IR-04、IR-08、IR-16、IR-22）；`PARTIAL` 4（IR-09/10/11/12）；`OPEN` 7（IR-01/02/03 P0；IR-24、IR-28、IR-29、IR-30 P2）；**F-03/F-02/H3/29 FI/P0 OPEN；F-01 closed；C+2 冻结非 release-ready/未发布；Gate-L NOT PASSED / 1.0 未完成 / NOT READY TO RELEASE / P0 不 waiver / L2**。
+
 | ID | 严重度 | 首期结论（摘要） | 当前状态 | 本轮复核要点（2026-12-22 17:2x） | Owner | 关闭条件（摘要） |
 |---|---|---|---|---|---|---|
 | IR-01 | P0 | Gate-L/1.0 不具备通过条件 | **OPEN** | readiness 31 项仍 `0/17/5/2/6/1`；open P0 三项；Gate-L `NOT_PASSED`；`release_gate_ready=false`；B4-R2/R3 仅增量 | 主线+Lead；用户定发布 | §7.1 全部满足 + 候选 C 复评 |

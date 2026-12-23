@@ -325,3 +325,28 @@
 ### 11.3 结论
 **C+2（E2=`be292d70`/源 F2b=`dee27428`/base C+1 E=`6881e9a3`）修复了 C/C+1 的 Windows 打包缺陷（uuid.lib/28 release libs）并 clean Win11 复测 PASS；9 项/归档/Strict/provenance/clean-SDK/交付一致；IR-26/IR-27/IR-25 关闭；F-01 保持关闭；但 F-03/F-04/F-02/H3/29 FI/P0 仍 OPEN，C+2 未宣告 release-ready/候选通过（冻结/采用待 Lead/用户）；C+2 载体=归档；不宣告 Gate-L/1.0/发布；P0 不 waiver；L2。**
 
+---
+
+## 12. P9：F-04 带限制关闭最终复核 + F-03 保持 OPEN + IR-29/30（2026-12-23 16:1x–16:5x；D109 `c6286a3f`）
+
+> 详证：`independent-review-p9-f04-f03-closure-2026-12-23.md`；矩阵 P9；状态 v9。**F-04 用户签核"带限制关闭"；本评审确认记录/证据/限制逐项一致（非全过/非全关；非独立全过签核）→ IR-06 `CLOSED_WITH_LIMITATIONS (user signoff)`；F-03 保持 OPEN（IR-08 `FIXED_AWAITING_REVIEW`）；新增 IR-29 [P2]（D16/F-02 口径）、IR-30 [P2]（RHEL/Rocky 9/glibc 2.39 用户文档）；IR-24/IR-28/P0 OPEN；C+2 冻结 E2 非 release-ready/未发布；不宣告 Gate-L/1.0/发布；P0 不 waiver；L2。**
+
+### 12.1 F-04 带限制关闭（确认）
+- **记录**：`docs/l9.5/f04-closure-with-limitations-2026-12-23.md`（`c6286a3f`；用户 16:1x「全按建议来」签核）；明示"带限制关闭、不写全过/全关"；§3 仍 OPEN=F-03/F-02/H3/29 FI/P0。
+- **限制 7 项（逐项一致）**：①物理/真机、物理 air-gap ENV_BLOCKED；②arm64 clean VM 未做（GHA arm test 仅 CI）；③Inno 内部未直接读（black-box）；④硬断电/磁盘满（F-02 余项）；⑤clean Win11 同一 VM/无 checkpoint；⑥**RHEL/Rocky 9 不支持**（glibc 2.34；lanc 需 GLIBC_2.39；bundled LLVM/libstdc++ 需 2.38/2.36；**RHEL/Rocky 10+ 支持**，Rocky 10.3 33/0/1）；⑦C 历史无 SBOM 保留、审计 self-consistency、F-01 closed。
+- **证据（抽查一致）**：C+2 clean Win11 正式（full/Inno build hello+运行 exit0、doctor 0/0、Inno 安装/卸载零残留、离线）；持久重启；真实包升级/回滚 fix-482 E↔C+2 E2（同版本 0.1.0；外部数据保留；零残留）；C+2 clean Linux VM **59/0/2**（`24cfcc93`；run1 48/11 脚本 bug 留证；Ubuntu 24.04 cloud/TCG/离线；C+1→C+2→C+1 升级回滚、deb、双 SBOM、零残留）；Rocky 10.3 **33/0/1**；Rocky 9.9 不支持（双证）；Fedora 43 C 28/0；C+2 release `51250121568`/9 项/Strict/audit/WSL rpm 23/clean-SDK/repair smoke/clean Win11 复核；**E2 CI `51249876607` success**；EV p14（ok9/stale4/missing1/drift4）/readiness c2（4/21/1/4/1/0）；C+2 冻结 `8a3d4a39`（E2=be292d70）；C/C+1 归档保留；B5 不入 C+2。
+- **判定**：**F-04 以"带限制关闭"生效（用户签核）**；本评审确认记录/证据/限制一致、未夸大；**非 F-04 全过/全关，非独立全过签核**；IR-06 → `CLOSED_WITH_LIMITATIONS (user signoff)`。
+
+### 12.2 F-03 保持 OPEN（IR-08 `FIXED_AWAITING_REVIEW`）
+- 余项：**F-02 余项**（硬断电/磁盘满/离线物理/clean Windows 升级回滚/arm64/Inno 完整）；**H3-overnight**（IR-24；今晚 22:00 C+2 worktree 8h；未启动）；**29 例 FI（0/29）**（verify 执行计划/可执行项；不可执行项交用户签核，不默认 waiver）；**P0**（IR-01/02/03；GAP-03/07/25；GAP-25 整体/GL-11）；**IR-22/F-06** 限制；**IR-29/IR-30** 文档；独立/Lead 签核；**不写"F-03 全关"**。
+- **D108/D109（用户决策）**：服务器线路删除；Xtensa Tier 3 规划（不入 Gate-L/1.0 must、语言零改动）；Pure 安全双档/OQ-SEC；嵌入式 32 位优先；**1.0 仍不完整**；Gate-L 不变；IR-01/02/03 不因 D108/D109 改变。
+
+### 12.3 新增发现
+- **IR-29 [P2] OPEN**：D16 安装根额外文件（`my-notes.txt` → `E-DOCTOR-MANIFEST`）vs F-02 Inno smoke "`{app}` 未知文件保留"口径不一致；**非构建缺陷**；建议 smoke 改外部用户数据或显式预期 D16 error、文档写明用户文件不放安装根；不阻断 F-04/F-03；关闭=smoke/docs 对齐或 Lead 接受观察项。
+- **IR-30 [P2] OPEN**：RHEL/Rocky 9 不支持/最低 glibc 2.39——closure/HANDOFF/verify 已有；**release notes/§18.8/README 未检出**；建议补充（RHEL/Rocky 10+ 支持、9 不支持、glibc ≥2.39）；关闭=用户文档补充或 Lead 确认内部记录足够；非阻断。
+- **IR-28 [P2] OPEN**：gate attempt1 flake（`no_alloc_rejects_indirect_calls`；单跑过/attempt2 1749/0/6/E2 CI success；无新复发）；观察/triage。
+- **IR-22 [P2] `FIXED_AWAITING_REVIEW`**：C+2 Linux SBOM 已落位；余 Inno 内部（已列 F-04 限制）、rpm WSL 非 clean、self-consistency；F-06 或接受限制。
+
+### 12.4 C+2 收口状态（P9）
+**C+2 冻结 E2=`be292d70`（源 F2b=`dee27428`；base C+1 E=`6881e9a3`；Lead `8a3d4a39`）；非 release-ready/未发布；载体=归档 `candidate-c2-be292d70`；C/C+1 归档保留为缺陷证据；B5 不入 C+2；F-01 closed；F-04 带限制关闭（用户签核）；F-03 OPEN；F-02 余项/H3/29 FI/P0 OPEN；IR-26/27/25 closed；IR-29/30 新；IR-28 open；Gate-L NOT PASSED；1.0 未完成；无发布；P0 不 waiver；L2。**
+
