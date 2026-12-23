@@ -76,6 +76,14 @@
 - **verify 恢复**：Fedora/Rocky clean VM（F-04/F-02）+ C+1 clean VM/离线/回滚；IR-25 文档笔误更正；C+1/E 不移动；只 add 自己范围。
 - **主线 B5-R23+ 恢复**（B5-R22 `cb484e32` 测试 1769；B5 不入 C+1）；**Gate-L NOT PASSED；1.0 未完成；无发布；P0 不 waiver；L2**。
 
+## ⏸️ 2026-12-23 14:05 用户指示：所有 AI 本轮结束后暂停（含本记录）
+
+- **暂停**：verify 只收尾当前 **Rocky 10.3** 轮（写/提交证据后暂停；不启动 29 FI/H3/F-04/F-03 关闭/新任务）；主线完成当前 B5-R24 轮后暂停；independent/repair/docs 暂停；Lead 记录后暂停；**不启动 H3 8h、29 FI、F-04/F-03 最终关闭、F-02 新任务；不部署 H3 定时任务**；恢复由用户指示。
+- **用户决策（14:03–14:04）**：①**F-04 带限制关闭（用户签核）**：限制=物理/真机 ENV_BLOCKED、arm64 clean VM 未跑、Inno 内部未读、硬断电/磁盘满（F-02）、clean Win11 同一 VM/无 checkpoint、**RHEL/Rocky 9 不支持（新增）**；不写“F-04 全过”；实际关闭记录待 Rocky 10 + 最终证据 + independent 复核；**F-03 仍受 F-02/H3/29 FI/P0 等约束**。②**RHEL/Rocky 支持边界（用户接受并文档化）**：**RHEL/Rocky 10+（glibc≥2.39）支持；RHEL/Rocky 9（glibc 2.34）不支持**（真实发现：C/C+1/C+2 Linux full 的 `lanc` 需 `GLIBC_2.39`，bundled LLVM/libstdc++ 需 2.38/2.36/GLIBCXX_3.4.30；Rocky 9 可装/可 new，但 LLVM/doctor/hello build 不可用；rpm 首测失败为 overlay rpmdb 污染，非包缺陷）；不为此开 C+3/旧 glibc 构建。③下一步优先（多选）：**P0/GAP-25/GL-11（主线优先）、29 FI（0/29）、H3 8h overnight（IR-24）、F-02 余项**；因暂停均未启动/未排程。
+- **暂停时状态**：C+2 冻结 E2=`be292d70`（源 F2b=`dee27428`；base C+1 E=`6881e9a3`）；归档 `candidate-c2-be292d70`；**C+2 非 release-ready/未发布**；release `51250121568` success/9 项/Strict/audit/WSL rpm 23/clean-SDK/repair smoke/clean Win11/P8 `dcc6f47f`/verify `33c65cbb`；**C+2 clean Linux VM 59/0/2**（verify `24cfcc93`；run1 48/11 脚本 bug 留证）；clean Win11 持久重启/真实包升级回滚（fix-482 E↔C+2 E2 同版本 0.1.0；Lead `807e1c08`）；E2 CI/release jobs 已回填；Rocky 9 真实不兼容、Rocky 10 当前轮；B5-R23 `16ee179d`（GAP-03；测试 1770；门 1770/0/6/146/1240.1s + QEMU 8/8）；B5-R24 WIP；B5 不入 C/C+1/C+2。
+- **仍 OPEN**：F-04（带限制关闭待落库）、F-03、F-02 余项、H3/IR-24、29 FI（0/29）、P0（IR-01/02/03）、IR-28、IR-29（D16/F-02 口径待 independent）、IR-22/12/16 残余；F-01 保持 closed；IR-26/27/25 closed；IR-04/08/16/22 FIXED_AWAITING；Gate-L NOT PASSED；1.0 未完成；无发布；P0 不 waiver；L2；VM≠真机。
+- **记录**：`docs/l9.5/pause-and-f04-decisions-2026-12-23.md`；恢复后次序：Rocky 10 + RHEL 边界证据 → F-04 带限制关闭记录 → independent 最终 F-04/F-03 复核（含 IR-29/D16、F-02、29 FI、P0、H3）→ H3 8h overnight → 29 FI → P0/GAP-25/GL-11（主线 B5-R24+）；F-03 仍不写全关。
+
 ## ▶️ 2026-12-23 11:23 用户恢复（“开始。win11 装好了”）
 
 - **暂停解除**：用户 11:23 指示恢复；independent **task-21 已启动**（C+1/EV/F-04/F-01/REL-06/GL11D-06 最终收口，L2 只读）；verify 恢复 **Fedora/Rocky clean VM（F-04/F-02）** 与 **C+1 clean VM/离线/回滚**；主线 B5-R23+ 由用户/主线恢复；B5 不入 C+1。

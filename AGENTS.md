@@ -2,6 +2,7 @@
 
 > 2026-12-22 Lead 整理：只保留当前有效规则；旧进度、重复 D 通知、旧 Lead 留言已删（历史见 git 历史）。**决策全文以 `设计文档/19` 为准**，本文只做当前口径索引。
 > 许可证：**MITNC-1.0（MIT + NO CLAUDE，SPDX `LicenseRef-MITNC-1.0`）**，见根目录 `LICENSE`；属 source-available，不是 OSI 开源/FSF 自由软件；排除 Anthropic。
+> ⏸️ **2026-12-23 14:05 用户指示：所有 AI 本轮结束后先暂停。** verify 只收尾当前 Rocky 10.3 轮（写/提交证据后暂停，不启动 29 FI/H3/关闭/新任务）；主线完成当前 B5-R24 轮后暂停；independent/repair/docs 暂停；Lead 记录后暂停。**不启动 H3 8h、29 FI、F-04/F-03 最终关闭、F-02 新任务；不部署 H3 定时任务。** 用户恢复后继续；详见 `docs/l9.5/pause-and-f04-decisions-2026-12-23.md`。
 > ▶ **2026-12-23 11:23 用户恢复（“开始。win11 装好了”）**：暂停解除；C+1 release `51212950776`/审计/归档完成；independent task-21 启动；verify 恢复 Fedora/C+1 clean VM；F-04 Windows 已由用户手动装好（Hyper-V BIOS VM），Lead 做安装/升级/回滚验收；主线 B5-R23+ 恢复；详见 HANDOFF。
 > ▶ **2026-12-22 18:50 用户恢复（重启后）**：Hyper-V/WSL 功能已 Enabled；WSL 更新慢/待装不阻塞；主线 B4-R6、修复 F-03 优先、docs task-13、verify task-14、independent task-15 恢复；不再自动暂停；详见 `HANDOFF.md`。
 
