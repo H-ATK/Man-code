@@ -340,3 +340,10 @@
 - **证据**：`h3-soak-night-c2-2026-12-23.json` 19,905,568B SHA **`8d71f211…`**；`h3-overnight-c2.log.txt` 606,149B SHA **`30aa0fcb…`**；SHA256SUMS 5/5；归档 `Man大文件\h3-2026-12-23\`（20MB 不入库）。
 - **核对**：schema `man-h3-soak/1`；22:02:07.908→06:02:10.986；28803.08s；**5639/5639/0**；iter exit 全 0；5 指标预算内；**200-deep exit=1 为 stress_h3 允许的 0|1（非失败）**；日志（去 NUL）5639 ok=True、0 fail/OVER-BUDGET/panic、H3 SOAK PASSED、H3_EXIT=0；worktree `be292d70` clean；22:00/22:01 失败→22:02:06 重启（D136）；B6 29 提交并发→非静默基准/非性能结论；C+2 E2（非 C+3/E4 重跑）。
 - **建议（待 independent P15/Lead）**：**E02 → EXECUTED_VERIFY**；**IR-24 → CLOSED_BY_REVIEW（带残余限制）**；**29FI 23 EXECUTED_VERIFY/6 PARTIAL/0/0（非 29/29）**；readiness c3 4/24/0/4/1/0 不变；**H3 不关 IR-29**；IR-28/35/38/39 OPEN；C+3 内部冻结/不发布；P0 不 waiver；L2。
+
+### TASK24-C03-E03-WINDOW（C03 C+3 抓包 / E03-Linux / Windows round2 窗口就绪；2026-12-24）
+
+- **C03 C+3**（`verify-c03-c3-capture-2026-12-24.*`；pcap 归档 `Man大文件\c03-2026-12-24\`）：pcap 142 包；pre-arm 119（OS boot/settle：DHCP/DNS snapd+changelogs+NTP/HTTPS Canonical）；静默 23 包=IPv6 NTP/DNS（ntp.ubuntu.com）；**IPv4=0；IPv4 egress-deny+LOG 生效（EGRESS 0 尝试）**；**IPv6 未阻断**→不写绝对零外连；无 lanc/安装器外连；`new/--check` rc0；`--run` clean VM 缺 crtbeginS.o/-lgcc（环境限制）；C03 仍 EXECUTED_VERIFY（限定）。
+- **E03-Linux**（`verify-e03-linux-entry-llvm-2026-12-24.*`）：入口损坏 rc127；缺 clang→doctor rc1/2 errors+build 可行动；缺 ld.lld→build rc1；缺 LLVM→version `LLVM 未找到`+doctor rc1/4 errors+build rc1；恢复/卸载零残留；**E03 仍 PARTIAL**（Windows 待窗口）。
+- **Windows round2 夹具/runbook/脚本 ready**：`Man大文件\winfi-round2-2026-12-24\`（**0.1.1 verify-only `9856abc1…`**；C3/C2/C2-CORRUPT/full/portable；SHA256SUMS/README）；`scripts/verify-winfi-round2.ps1`（B02/B03/B04/D01/E03-Windows 自动；B01 `-CollectB01`）+`run-winfi-round2.cmd`+`verify-winfi-round2-runbook-2026-12-24.md`；**待 Lead/用户 Win11 窗口（约 3–6min+B01 手工）**；0.1.1 同 E4 payload 仅版本号、不进 C+3/不发布。
+- **F-03/F-02**（`verify-f02-f03-remaining-2026-12-24.md`）：仍 OPEN，不擅自关；29FI 23/6/0/0（不写 29/29）；C+3 内部冻结/不发布；P0 不 waiver；L2。

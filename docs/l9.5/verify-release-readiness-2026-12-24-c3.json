@@ -116,7 +116,7 @@
       "DEFECT": 0
     },
     "release_gate_ready": false,
-    "note": "C+3/E4 readiness（D119 冻结候选）：EVIDENCE 4/PARTIAL 24/ENV 4/BLOCKED 1/DEFECT 0（4/24/0/4/1/0 不变；REL-08/09 PARTIAL；P11 IR-31/32/33/34 CLOSED_BY_REVIEW；P12 IR-36/37 CLOSED_BY_REVIEW；IR-35 OPEN）；Windows clean Win11 C+3/FI 已归并（29FI 22/7/0/0；B05/B08/B09/D03/D04→EXECUTED；B01/B02/B03/B04/D01/E03/E02 PARTIAL；D01/B04 未跑；不写 29/29）；C+2 保留 DEFECT 2 + IR-36 注；C+3 冻结候选（非 release-ready/未发布；发布由用户；当前不建议发布）；F-04 不变/F-03/F-02 OPEN；P0 不 waiver；L2；P13 f8811bdb（冻结核实成立/Windows FI 审阅通过/IR-38 P2 OPEN/IR-35 OPEN）；D121 用户发布冻结（设计彻底完成前不发布；不上传 C+3 到 dev-latest/GitHub Releases；不对外宣告可用；收口继续；发布解除需完成+用户同意）；D124 最终口径：只停 GitHub Release（其他 GitHub 正常上传；内部测试包仅本地；dev-latest=R27 历史不新增/不删不私有化；停 release.yml Release publish；正式发布待全清单+全测试+用户同意）；D125/D126：设计清单写入“彻底弄完前不上传 Release 包”；release.yml 已停（56b9f52b）；IR-38 Linux 复现完成（跨平台确认；仍 OPEN）；H3 8h 完成（2026-12-24；5639/5639/0；verify 复核）：E02 → EXECUTED_VERIFY；IR-24 建议 CLOSED_BY_REVIEW（带限制；待 P15/Lead）；29FI 23/6/0/0；H3 不关 IR-29；IR-28/35/38/39 仍 OPEN；P0 不 waiver"
+    "note": "C+3/E4 readiness（D119 冻结候选）：EVIDENCE 4/PARTIAL 24/ENV 4/BLOCKED 1/DEFECT 0（4/24/0/4/1/0 不变；REL-08/09 PARTIAL；P11 IR-31/32/33/34 CLOSED_BY_REVIEW；P12 IR-36/37 CLOSED_BY_REVIEW；IR-35 OPEN）；Windows clean Win11 C+3/FI 已归并（29FI 22/7/0/0；B05/B08/B09/D03/D04→EXECUTED；B01/B02/B03/B04/D01/E03/E02 PARTIAL；D01/B04 未跑；不写 29/29）；C+2 保留 DEFECT 2 + IR-36 注；C+3 冻结候选（非 release-ready/未发布；发布由用户；当前不建议发布）；F-04 不变/F-03/F-02 OPEN；P0 不 waiver；L2；P13 f8811bdb（冻结核实成立/Windows FI 审阅通过/IR-38 P2 OPEN/IR-35 OPEN）；D121 用户发布冻结（设计彻底完成前不发布；不上传 C+3 到 dev-latest/GitHub Releases；不对外宣告可用；收口继续；发布解除需完成+用户同意）；D124 最终口径：只停 GitHub Release（其他 GitHub 正常上传；内部测试包仅本地；dev-latest=R27 历史不新增/不删不私有化；停 release.yml Release publish；正式发布待全清单+全测试+用户同意）；D125/D126：设计清单写入“彻底弄完前不上传 Release 包”；release.yml 已停（56b9f52b）；IR-38 Linux 复现完成（跨平台确认；仍 OPEN）；H3 8h 完成（2026-12-24；5639/5639/0；verify 复核）：E02 → EXECUTED_VERIFY；IR-24 建议 CLOSED_BY_REVIEW（带限制；待 P15/Lead）；29FI 23/6/0/0；H3 不关 IR-29；IR-28/35/38/39 仍 OPEN；P0 不 waiver；task-24：C03 C+3 抓包+IPv4 egress-deny（限定；IPv6 漏）；E03-Linux 覆（E03 仍 PARTIAL）；Windows round2 夹具/runbook/脚本就绪待窗口；29FI 23/6/0/0；F-02/F-03 OPEN"
   },
   "ev": {
     "evidence": "docs\\l9.5\\verify-candidate-c2-evidence-regen-plan-2026-12-23-p14.json",
@@ -1368,7 +1368,11 @@
         "winfi-c3-windows-2026-12-23.md",
         "verify-winfi-c3-review-2026-12-23.{md,json}",
         "verify-h3-overnight-c2-2026-12-24.{md,json}",
-        "h3-soak-night-c2-2026-12-23-summary.{json,md}"
+        "h3-soak-night-c2-2026-12-23-summary.{json,md}",
+        "verify-c03-c3-capture-2026-12-24.{md,json,raw}",
+        "verify-e03-linux-entry-llvm-2026-12-24.{md,json,raw}",
+        "verify-winfi-round2-runbook-2026-12-24.md",
+        "verify-f02-f03-remaining-2026-12-24.md"
       ],
       "measured": {
         "p0_loss_definition_present": true,
@@ -1382,15 +1386,16 @@
         "p0_signoff": "无完整 P0 四类逐项签核；P0 不 waiver（E01/E02 待主线/H3；Windows/Linux 后期/回滚失败路径待补）；2 gaps（FI-FIND-01/02）交 Lead/P8",
         "c3": "C+3 clean VM 19/19；FI-FIND-01/02 修复复测；C03 限定 PASS；E01 EXECUTED/E02 PARTIAL（H3 22:00 待）；Windows clean VM FI/物理/arm64 待；P0 不 waiver；F-03/F-02 OPEN",
         "winfi": "C+3 Windows clean Win11：full/portable/Inno + C+2↔C+3 升级/回滚 PASS；B05/B08/B09/D03/D04 PASS（限定）；B01/B02/B03/E03 PARTIAL；D01/B04 未跑；B10 未复跑；29FI 22/7/0/0（B05/B08/B09/D03/D04→EXECUTED）；IR-35 仍 OPEN；不写 29/29",
-        "h3_e02": "H3 8h（C+2 be292d70）：5639/5639/0；28803.08s；5 指标预算内；200-deep exit=1 允许；H3 SOAK PASSED/H3_EXIT=0；E02 → EXECUTED_VERIFY（verify 建议；P15 待）；IR-24 建议 CLOSED_BY_REVIEW（带限制）"
+        "h3_e02": "H3 8h（C+2 be292d70）：5639/5639/0；28803.08s；5 指标预算内；200-deep exit=1 允许；H3 SOAK PASSED/H3_EXIT=0；E02 → EXECUTED_VERIFY（verify 建议；P15 待）；IR-24 建议 CLOSED_BY_REVIEW（带限制）",
+        "task24": "C03 C+3 抓包+IPv4 egress-deny（OS 后台外连归因；IPv6 漏阻断）；E03-Linux 注入（入口/LLVM/lld；E03 仍 PARTIAL）；Windows round2 夹具/runbook/脚本就绪待窗口；29FI 23/6（不写 29/29）；E03 仍 PARTIAL；B01/B02/B03/B04/D01 待窗口"
       },
       "gaps": [
         "无覆盖 D103/当前 1.0 范围的发布检查表与 P0 四类逐项签核记录（freeze-checklist 为 2026-12-12 历史；Lead/用户定稿）",
         "发布由用户决定；本线不宣称发布就绪",
         "IR-38 [P2] OPEN：Windows D03 损坏 install-manifest 后 version/doctor 未告警/未检出（P13 新 IR；非 P0/P1；Linux/C+3 clean VM 复现待）；C+3 冻结携带项建议补 IR-38",
-        "E02/H3 已完成（E02 → EXECUTED_VERIFY；IR-24 建议 CLOSED_BY_REVIEW 待 P15/Lead）；余：B01/B02/B03/B04/D01/E03（交互 UAC/版本夹具/Windows 中断/回滚失败/注入）、IR-35/38/39、物理/arm64/真实断电、IR-28/29；F-03/F-02 OPEN；P0 不 waiver（IR-01/02/03 等）"
+        "C03：C+3 抓包/IPv4 egress-deny 限定（IPv6 漏；OS 后台归因）；E03-Linux 已覆（仍 PARTIAL）；**Windows 窗口项 B01/B02/B03/B04/D01/E03-Windows 待 Lead/用户窗口（夹具/runbook/脚本已备）**；物理/arm64/真实断电 ENV_BLOCKED；IR-35/38/39 OPEN；F-02/F-03 OPEN；P0 不 waiver（IR-01/02/03）"
       ],
-      "next": "independent P15（H3/E02/IR-24/39）；Lead 采纳/回填；F-02/F-03 收口；IR-35/38/39；B01/B02/B03/B04/D01/E03；不写 29/29/全过/发布"
+      "next": "Lead/用户 Win11 窗口（B01/B02/B03/B04/D01/E03-Windows）→ verify 复核归并；C03 全协议/长时留限；IR-39 用户删；F-02/F-03 收口；不写 29/29/全过/发布；P0 不 waiver"
     },
     {
       "id": "REL-08",
@@ -1549,7 +1554,8 @@
     "IR-38 [P2] OPEN（P13 f8811bdb；D03 未告警；Linux 复现待；不阻断冻结/FI 闭合）",
     "D121：发布冻结（不发布/不上传；C+3 仅内部冻结候选；发布解除需完成+用户同意）；dev-latest 仅内部开发产物（是否停更待确认）",
     "IR-38 Linux/C+3 复现已做（跨平台确认：version/doctor 不告警；Linux fail-closed 阻断恢复；Windows Inno 卸载安全）；IR-38 仍 OPEN（P2；建议 doctor 告警/诊断码+恢复 UX）；D124–D126 发布冻结/release.yml 已停",
-    "H3 8h 已完成并 verify 复核（E02 → EXECUTED_VERIFY；IR-24 建议 CLOSED_BY_REVIEW 带限制）；待 independent P15/Lead；B01/B02/B03/B04/D01/E03、IR-35/38/39、物理/arm64/真实断电、IR-28/29；F-02/F-03 OPEN"
+    "H3 8h 已完成并 verify 复核（E02 → EXECUTED_VERIFY；IR-24 建议 CLOSED_BY_REVIEW 带限制）；待 independent P15/Lead；B01/B02/B03/B04/D01/E03、IR-35/38/39、物理/arm64/真实断电、IR-28/29；F-02/F-03 OPEN",
+    "task-24：C03 C+3 抓包+IPv4 egress-deny（IPv6 漏；OS 后台归因）；E03-Linux 覆（E03 仍 PARTIAL）；Windows round2 夹具/runbook/脚本就绪、待 Lead/用户窗口（B01/B02/B03/B04/D01/E03-Windows）；29FI 23/6/0/0；F-02/F-03 仍 OPEN"
   ],
   "limits": [
     "C+2 候选；未冻结收口；不写 C+2 release-ready/F-04 通过；Gate-L NOT_PASSED；1.0 未完成；无发布；P0 不 waiver",
@@ -1627,7 +1633,13 @@
     "docs/l9.5/verify-h3-overnight-c2-2026-12-24.{md,json}",
     "docs/l9.5/verify-29fi-execution-plan-2026-12-24.{md,json}",
     "docs/l9.5/independent-review-p14-29fi22-ir38-releasefreeze-2026-12-23.md",
-    "C:/Users/20823/Desktop/Man大文件/h3-2026-12-23/"
+    "C:/Users/20823/Desktop/Man大文件/h3-2026-12-23/",
+    "docs/l9.5/verify-c03-c3-capture-2026-12-24.{md,json,raw}",
+    "docs/l9.5/verify-e03-linux-entry-llvm-2026-12-24.{md,json,raw}",
+    "docs/l9.5/verify-winfi-round2-runbook-2026-12-24.md",
+    "docs/l9.5/verify-f02-f03-remaining-2026-12-24.md",
+    "docs/l9.5/verify-winfi-round2-2026-12-24.md",
+    "scripts/verify-winfi-round2.ps1"
   ],
   "requests_doc": "docs/l9.5/parallel-verify-requests-p5-2026-12-22.md",
   "playbook_doc": "docs/l9.5/verify-clean-vm-playbook-2026-12-22.md",
@@ -1755,7 +1767,12 @@
     "E02": "→ EXECUTED_VERIFY（verify 建议；待 P15/Lead）",
     "IR-24": "verify 建议 CLOSED_BY_REVIEW（带残余限制；待 independent P15/Lead 定；不 waiver）",
     "29FI": "23 EXECUTED_VERIFY / 6 PARTIAL / 0 / 0（非 29/29）；P0 不 waiver",
-    "p15": "independent task-23 待；H3 不关 IR-29；IR-39 用户删 Release（dev-latest R27 仍存在；未删前不写已删）"
+    "p15": "independent task-23 待；H3 不关 IR-29；IR-39 用户删 Release（dev-latest R27 仍存在；未删前不写已删）",
+    "task24_at": "2026-12-24T07:5x+08:00",
+    "C03": "C+3 抓包+IPv4 egress-deny/LOG（限定；IPv6 漏；OS 后台归因；无产品外连）；不写绝对零外连",
+    "E03": "E03-Linux 注入覆（入口/LLVM/lld）；E03 仍 PARTIAL（Windows 待窗口）",
+    "window_round2": "夹具/runbook/脚本 ready → 待 Lead/用户 Win11 窗口（B01/B02/B03/B04/D01/E03-Windows）；0.1.1 verify-only 不进 C+3；约 3–6min+B01 手工",
+    "F02_F03": "仍 OPEN；不擅自关；C+2 保留 DEFECT 2；IR-39 仍公开（待用户删）"
   },
   "p10_update": {
     "at": "2026-12-23T17:56:12+08:00",
@@ -2106,5 +2123,185 @@
     "p14": "independent-review-p14-29fi22-ir38-releasefreeze-2026-12-23.md：39 发现；OPEN 9（P0 3：IR-01/02/03；P2 6：IR-24/28/29/35/38/39）；29FI 22/7/0/0；IR-39（dev-latest R27 仍存在，用户删/复核；未删前不写已删）；release.yml 已停；C+3 永不上传",
     "p15": "independent task-23：H3 复核/E02/IR-24/39/29FI；待 P15 出报告；verify 本文件为 task-22 复核",
     "after_h3": "若 P15 采纳：E02 EXECUTED_VERIFY；IR-24 CLOSED_BY_REVIEW（或 CLOSED_WITH_LIMITATIONS）；OPEN 9→8（P2 5：IR-28/29/35/38/39）；29FI 23/6/0/0"
+  },
+  "c03_c3_2026_12_24": {
+    "schema": "man-c03-c3-capture/v1",
+    "at": "2026-12-24T07:5x+08:00",
+    "task": "task-24",
+    "candidate": "C+3/E4 9b504a93（E4 tar dc6e629c… + 交付 install.sh 38645def…）",
+    "env": "clean Ubuntu 24.04.5 cloud；QEMU TCG -cpu max -smp 2 -m 4G；overlay 12G fresh；phase1 在线 staging；phase2 在线 + QEMU filter-dump pcap；串口 root；VM（非物理）",
+    "timeline_local": {
+      "first_packet": "23:33:19",
+      "test_start": "23:33:39",
+      "egress_armed_before_install": "~23:35:0x",
+      "quiet": "23:36:08–23:41:08",
+      "end": "23:41:39"
+    },
+    "egress": {
+      "mode": "iptables_LOG_DROP（IPv4 only）",
+      "rules": "-P OUTPUT ACCEPT; -A OUTPUT ! -o lo -j DROP; -A OUTPUT ! -o lo -m limit 1/sec -j LOG --log-prefix \"EGRESS: \"",
+      "ipv4_attempts_logged_during_quiet": 0,
+      "ipv6_blocked": false,
+      "note": "iptables 仅 IPv4；IPv6 NTP/DNS 未被阻断（见 pcap quiet 段）"
+    },
+    "pcap": {
+      "file": "Man大文件/c03-2026-12-24/c03-c3.pcap",
+      "bytes": 39058,
+      "sha256": "5bc93a876195879c…",
+      "packets": 142,
+      "pre_arm": {
+        "window": "23:33:19–23:35:49",
+        "packets": 119,
+        "apps": {
+          "tcp/https": 76,
+          "dns": 16,
+          "ntp": 4,
+          "ntp6": 3,
+          "dhcp": 4,
+          "other": 16
+        },
+        "dns": {
+          "api.snapcraft.io": 8,
+          "changelogs.ubuntu.com": 4,
+          "ntp.ubuntu.com": 4
+        },
+        "https_dst": [
+          "185.125.190.48:443",
+          "185.125.190.105:443",
+          "185.125.190.106:443"
+        ],
+        "attribution": "Ubuntu OS boot/settle（snapd/changelogs、NTP、DNS、DHCP）；无 lanc/安装器流量"
+      },
+      "quiet": {
+        "window": "23:36:08–23:41:07",
+        "packets": 23,
+        "apps": {
+          "dns6": 8,
+          "ntp6": 6,
+          "other": 9
+        },
+        "dns6": {
+          "ntp.ubuntu.com": 8
+        },
+        "ntp6_dst": [
+          "2620:2d:4000:1::3f:123",
+          "2620:2d:4000:1::40:123",
+          "2620:2d:4000:1::41:123"
+        ],
+        "ipv4_packets": 0,
+        "attribution": "IPv6 OS NTP/DNS（未被 IPv4 iptables 阻断）；无 lanc/安装器/更新/遥测流量"
+      }
+    },
+    "ss": {
+      "before_lines": "baseline",
+      "after_lines": 8,
+      "after_non_os_established": 0
+    },
+    "workload": {
+      "install_rc": 0,
+      "payload_validation": "15 files verified",
+      "version_rc": 0,
+      "version": "lanc 0.1.0 (commit 9b504a93…) LLVM 23.1.7 host x86_64-unknown-linux-gnu",
+      "doctor_rc": 0,
+      "doctor": "0 errors, 0 warnings",
+      "new_rc": 0,
+      "check_rc": 0,
+      "run_rc": 1,
+      "run_note": "clean VM 缺 crtbeginS.o/-lgcc（环境限制；非 C03 判定项）",
+      "build_note": "lanc build src/main.man 调用语法错（build 不接受文件参数）；不作 workload 结论"
+    },
+    "static_audit": "verify-c03-static-audit-2026-12-23.json（install.sh 0 URL；lanc 仅 bundled LLVM llvm.org/github 字符串；无强制更新/遥测）",
+    "verdict": "C03 C+3 PASS（限定）：未观察到强制自动更新/遥测/产品外连；捕获流量全部归因 Ubuntu OS 后台（IPv4 snapd/changelogs/DNS/NTP in pre-arm；IPv6 NTP/DNS in quiet，因 iptables IPv4-only 未阻断）；无 lanc/安装器 HTTP(S)/更新/遥测；IPv4 egress-deny 生效（0 尝试）；IPv6 漏阻断→不写绝对零外连；非 P0；不 waiver；不写 29/29/全过/发布；L2",
+    "limits": [
+      "单 VM/单次 5min 静默；IPv4-only egress 阻断（IPv6 未阻断）；VM/TCG；boot 期 OS 后台存在；clean VM --run 环境限制（crtbeginS.o/-lgcc）；无长时观察；不写绝对零外连/绝对安全；不发布；P0 不 waiver；L2"
+    ],
+    "evidence": {
+      "md": "verify-c03-c3-capture-2026-12-24.md",
+      "raw": "verify-c03-c3-capture-2026-12-24-raw.txt",
+      "run": "verify-c03-c3-capture-2026-12-24-run.sh",
+      "pcap_archive": "C:/Users/20823/Desktop/Man大文件/c03-2026-12-24/"
+    }
+  },
+  "e03_linux_2026_12_24": {
+    "schema": "man-e03-linux-injection/v1",
+    "at": "2026-12-24T07:5x+08:00",
+    "task": "task-24",
+    "candidate": "C+3/E4 9b504a93（tar dc6e629c… + install.sh 38645def…）",
+    "env": "clean Ubuntu 24.04.5（QEMU TCG）；overlay fresh；离线；安装 rc0（payload 15 files）",
+    "layout": {
+      "prefix": "/opt/man-c3",
+      "bin_lanc": "symlink → /opt/man-c3/lib/man/bin/lanc",
+      "llvm_actual": "/opt/man-c3/lib/man/lib/man/llvm",
+      "note": "包内容映射到 <prefix>/lib/man/（lib/man/llvm 再套一层）；首轮误注入路径无效已弃；权威=修正后 E03-FIX run"
+    },
+    "baseline_build": {
+      "rc": 1,
+      "out": "ld.lld: error: cannot open crtbeginS.o; unable to find library -lgcc/-lgcc_s",
+      "note": "clean VM 缺系统启动对象/gcc 运行库（既有环境限制；非产品缺陷）"
+    },
+    "injections": {
+      "E03A_entry_corrupt": {
+        "inject": "lib/man/bin/lanc → 写 BROKEN（截断）",
+        "version_rc": 127,
+        "out": "/opt/man-c3/bin/lanc: line 1: BROKEN: command not found",
+        "restored_rc": 0,
+        "verdict": "不可启动（非静默错值；错误明确）"
+      },
+      "E03B_missing_clang": {
+        "inject": "llvm/bin/clang 移走",
+        "moved": true,
+        "version_rc": 0,
+        "version": "E4+LLVM 23.1.7（仍显示）",
+        "doctor_rc": 1,
+        "doctor": "2 errors, 0 warnings（D4 llvm-as ok、D5 ld.lld ok；缺 clang 被诊断）",
+        "build_rc": 1,
+        "build_out": "错误：跑不了 clang：No such file or directory (os error 2) 构建失败",
+        "verdict": "检出+可行动"
+      },
+      "E03C_missing_ldlld": {
+        "inject": "llvm/bin/ld.lld 移走",
+        "moved": true,
+        "build_rc": 1,
+        "build_out": "clang: error: unable to execute command: posix_spawn failed: No such file or directory ... linker command failed",
+        "verdict": "检出+可行动"
+      },
+      "E03D_missing_llvm_dir": {
+        "inject": "llvm 目录移走",
+        "moved": true,
+        "version_rc": 0,
+        "version": "LLVM 未找到（doctor 的 D4 会说明怎么装）",
+        "doctor_rc": 1,
+        "doctor": "4 errors, 0 warnings（D4 E-DOCTOR-LLVM + 建议）",
+        "build_rc": 1,
+        "build_out": "错误：跑不了 clang：No such file or directory (os error 2) 构建失败",
+        "verdict": "检出+可行动"
+      }
+    },
+    "restore": {
+      "restored_rc": 0,
+      "uninstall_rc": 0,
+      "prefix_left": ""
+    },
+    "verdict": "E03-Linux 部分覆盖：入口损坏→rc127 非静默失败；缺 clang/ld.lld/LLVM→doctor/构建可行动错误；无半装/静默错值；**E03 仍 PARTIAL**（Windows DLL/CRT/入口待窗口；full static CRT 无独立 DLL；Linux clean VM 基线 build 环境限制；不冒充 DLL/CRT 注入）；29FI 23/6/0/0；不写 29/29/全过/发布；P0 不 waiver；L2",
+    "limits": [
+      "VM/TCG；Linux 包无 Windows DLL/CRT 概念（musl 静态）；clean VM 缺 crtbeginS.o/-lgcc 基线 build 失败；单次；不含 Windows 注入；不写 29/29/全过/发布；P0 不 waiver；L2"
+    ],
+    "windows_round2": {
+      "runbook": "verify-winfi-round2-runbook-2026-12-24.md",
+      "script": "scripts/verify-winfi-round2.ps1",
+      "fixtures": "Man大文件/winfi-round2-2026-12-24/（0.1.1 fixture SHA 9856abc1…；verify-only）",
+      "status": "ready; needs Lead/user Win11 window（B01/B02/B03/B04/D01/E03-Windows）"
+    },
+    "evidence": {
+      "md": "verify-e03-linux-entry-llvm-2026-12-24.md",
+      "raw": "verify-e03-linux-entry-llvm-2026-12-24-raw.txt",
+      "run": "verify-e03-linux-entry-llvm-2026-12-24-run.sh",
+      "archive": "C:/Users/20823/Desktop/Man大文件/c03-2026-12-24/"
+    }
+  },
+  "window_round2": {
+    "status": "fixtures+runbook+script ready；待 Lead/用户 Win11 窗口（B01/B02/B03/B04/D01/E03-Windows；约 3–6min + B01 手工）",
+    "fixtures": "Man大文件/winfi-round2-2026-12-24/（0.1.1 9856abc1… verify-only）",
+    "runbook": "verify-winfi-round2-runbook-2026-12-24.md"
   }
 }

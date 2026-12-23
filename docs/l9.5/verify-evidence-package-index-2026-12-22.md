@@ -353,3 +353,7 @@ powershell -NoProfile -ExecutionPolicy Bypass -File scripts\install-verify-artif
 ### 5.21am H3 8h overnight 复核（2026-12-24；task-22）
 
 - `verify-h3-overnight-c2-2026-12-24.{md,json}`：JSON SHA `8d71f211…`（19,905,568B；本地归档不入库）/log.txt SHA `30aa0fcb…`/SHA256SUMS 5/5；5639/5639/0；28803.08s；5 指标预算内；200-deep exit=1 允许负例；H3 SOAK PASSED/H3_EXIT=0；C+2 `be292d70` worktree clean；22:00/22:01 失败→22:02:06 重启；B6 29 提交并发→非静默基准；**E02 建议 EXECUTED_VERIFY；IR-24 建议 CLOSED_BY_REVIEW（带限制；待 P15/Lead）**；`verify-29fi-execution-plan-2026-12-24.*` **23/6/0/0**；`verify-release-readiness-2026-12-24-c3.*` 计数 **4/24/0/4/1/0 不变**；H3 不关 IR-29；P0 不 waiver；L2。
+
+### 5.21an task-24：C03 C+3 抓包 / E03-Linux / Windows round2 窗口就绪（2026-12-24）
+
+- `verify-c03-c3-capture-2026-12-24.*`（pcap 142 包；IPv4=0/EGRESS 0；IPv6 漏；OS 后台归因）；`verify-e03-linux-entry-llvm-2026-12-24.*`（入口/LLVM/lld；E03 仍 PARTIAL）；`verify-winfi-round2-runbook-2026-12-24.md` + `scripts/verify-winfi-round2.ps1` + fixtures `Man大文件\winfi-round2-2026-12-24\`（0.1.1 `9856abc1…` verify-only）；`verify-f02-f03-remaining-2026-12-24.md`；待 Lead/用户 Win11 窗口（B01/B02/B03/B04/D01/E03-Windows）。

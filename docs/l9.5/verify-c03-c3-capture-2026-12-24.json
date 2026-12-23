@@ -1,0 +1,98 @@
+{
+  "schema": "man-c03-c3-capture/v1",
+  "at": "2026-12-24T07:5x+08:00",
+  "task": "task-24",
+  "candidate": "C+3/E4 9b504a93（E4 tar dc6e629c… + 交付 install.sh 38645def…）",
+  "env": "clean Ubuntu 24.04.5 cloud；QEMU TCG -cpu max -smp 2 -m 4G；overlay 12G fresh；phase1 在线 staging；phase2 在线 + QEMU filter-dump pcap；串口 root；VM（非物理）",
+  "timeline_local": {
+    "first_packet": "23:33:19",
+    "test_start": "23:33:39",
+    "egress_armed_before_install": "~23:35:0x",
+    "quiet": "23:36:08–23:41:08",
+    "end": "23:41:39"
+  },
+  "egress": {
+    "mode": "iptables_LOG_DROP（IPv4 only）",
+    "rules": "-P OUTPUT ACCEPT; -A OUTPUT ! -o lo -j DROP; -A OUTPUT ! -o lo -m limit 1/sec -j LOG --log-prefix \"EGRESS: \"",
+    "ipv4_attempts_logged_during_quiet": 0,
+    "ipv6_blocked": false,
+    "note": "iptables 仅 IPv4；IPv6 NTP/DNS 未被阻断（见 pcap quiet 段）"
+  },
+  "pcap": {
+    "file": "Man大文件/c03-2026-12-24/c03-c3.pcap",
+    "bytes": 39058,
+    "sha256": "5bc93a876195879cf31d7e356fcb56870865c1cf227819b427ca2ac4f67558cb",
+    "packets": 142,
+    "pre_arm": {
+      "window": "23:33:19–23:35:49",
+      "packets": 119,
+      "apps": {
+        "tcp/https": 76,
+        "dns": 16,
+        "ntp": 4,
+        "ntp6": 3,
+        "dhcp": 4,
+        "other": 16
+      },
+      "dns": {
+        "api.snapcraft.io": 8,
+        "changelogs.ubuntu.com": 4,
+        "ntp.ubuntu.com": 4
+      },
+      "https_dst": [
+        "185.125.190.48:443",
+        "185.125.190.105:443",
+        "185.125.190.106:443"
+      ],
+      "attribution": "Ubuntu OS boot/settle（snapd/changelogs、NTP、DNS、DHCP）；无 lanc/安装器流量"
+    },
+    "quiet": {
+      "window": "23:36:08–23:41:07",
+      "packets": 23,
+      "apps": {
+        "dns6": 8,
+        "ntp6": 6,
+        "other": 9
+      },
+      "dns6": {
+        "ntp.ubuntu.com": 8
+      },
+      "ntp6_dst": [
+        "2620:2d:4000:1::3f:123",
+        "2620:2d:4000:1::40:123",
+        "2620:2d:4000:1::41:123"
+      ],
+      "ipv4_packets": 0,
+      "attribution": "IPv6 OS NTP/DNS（未被 IPv4 iptables 阻断）；无 lanc/安装器/更新/遥测流量"
+    }
+  },
+  "ss": {
+    "before_lines": "baseline",
+    "after_lines": 8,
+    "after_non_os_established": 0
+  },
+  "workload": {
+    "install_rc": 0,
+    "payload_validation": "15 files verified",
+    "version_rc": 0,
+    "version": "lanc 0.1.0 (commit 9b504a93…) LLVM 23.1.7 host x86_64-unknown-linux-gnu",
+    "doctor_rc": 0,
+    "doctor": "0 errors, 0 warnings",
+    "new_rc": 0,
+    "check_rc": 0,
+    "run_rc": 1,
+    "run_note": "clean VM 缺 crtbeginS.o/-lgcc（环境限制；非 C03 判定项）",
+    "build_note": "lanc build src/main.man 调用语法错（build 不接受文件参数）；不作 workload 结论"
+  },
+  "static_audit": "verify-c03-static-audit-2026-12-23.json（install.sh 0 URL；lanc 仅 bundled LLVM llvm.org/github 字符串；无强制更新/遥测）",
+  "verdict": "C03 C+3 PASS（限定）：未观察到强制自动更新/遥测/产品外连；捕获流量全部归因 Ubuntu OS 后台（IPv4 snapd/changelogs/DNS/NTP in pre-arm；IPv6 NTP/DNS in quiet，因 iptables IPv4-only 未阻断）；无 lanc/安装器 HTTP(S)/更新/遥测；IPv4 egress-deny 生效（0 尝试）；IPv6 漏阻断→不写绝对零外连；非 P0；不 waiver；不写 29/29/全过/发布；L2",
+  "limits": [
+    "单 VM/单次 5min 静默；IPv4-only egress 阻断（IPv6 未阻断）；VM/TCG；boot 期 OS 后台存在；clean VM --run 环境限制（crtbeginS.o/-lgcc）；无长时观察；不写绝对零外连/绝对安全；不发布；P0 不 waiver；L2"
+  ],
+  "evidence": {
+    "md": "verify-c03-c3-capture-2026-12-24.md",
+    "raw": "verify-c03-c3-capture-2026-12-24-raw.txt",
+    "run": "verify-c03-c3-capture-2026-12-24-run.sh",
+    "pcap_archive": "C:/Users/20823/Desktop/Man大文件/c03-2026-12-24/"
+  }
+}

@@ -63,3 +63,12 @@
 - **E02**：cargo 1747/0/6 + H1 120 + H2 30 + fuzz smoke 2000/1000/500 + H3 8h → **verify 建议 EXECUTED_VERIFY**（限制：C+2 E2 基线/非静默并发/单次 8h/IR-28 仍 OPEN/H3 不关 IR-29；P0 不 waiver）。
 - **IR-24**：H3/E02 缺失项已满足 → **verify 建议 CLOSED_BY_REVIEW（带残余限制）**；若 P15 认为属"限制"可改 CLOSED_WITH_LIMITATIONS；**待 independent P15/Lead 定**；verify 不单方关闭。
 - **29FI**：**23 EXECUTED_VERIFY / 6 PARTIAL / 0 / 0**（剩余 B01/B02/B03/B04/D01/E03；**非 29/29**）；**readiness 计数 4/24/0/4/1/0 不变**（REL-07 仍 PARTIAL：B01/B02/B03/B04/D01/E03、IR-35/38、物理/arm64 等；REL-09 PARTIAL：C+2 保留 DEFECT 2 + IR-36 注）；P14/IR-39：dev-latest（R27）仍存在、用户删/复核（未删前不写已删）；D124–D126 发布冻结；C+3 内部冻结/不发布；需 **independent P15** 复核；P0 不 waiver；L2。
+
+---
+
+## task-24 并行执行（2026-12-24 07:3x–07:5x）：C03 C+3 抓包 / E03-Linux / Windows round2 窗口就绪
+
+- **C03 C+3**（`verify-c03-c3-capture-2026-12-24.*`）：pcap 142 包；pre-arm 119（OS boot/settle：snapd/changelogs/DNS/NTP/HTTPS Canonical）；静默 23 包仅 **IPv6 NTP/DNS**（ntp.ubuntu.com）；**IPv4=0；IPv4 egress-deny+LOG 生效（0 尝试）**；**IPv6 未阻断**→不写绝对零外连；无 lanc/安装器外连；**C03 仍 EXECUTED_VERIFY（限定）**。
+- **E03-Linux**（`verify-e03-linux-entry-llvm-2026-12-24.*`）：入口损坏 rc127；缺 clang/ld.lld/LLVM→doctor/构建可行动错误；恢复/卸载零残留；**E03 仍 PARTIAL**（Windows DLL/CRT/入口待窗口）。
+- **Windows round2 窗口就绪**：夹具 `Man大文件\winfi-round2-2026-12-24\`（0.1.1 verify-only `9856abc1…`；C3/C2/C2-CORRUPT/full/portable；SHA256SUMS/README）；`scripts/verify-winfi-round2.ps1`+`run-winfi-round2.cmd`+`verify-winfi-round2-runbook-2026-12-24.md`；**待 Lead/用户 Win11 窗口（约 3–6 分钟 + B01 手工双击/UAC）**；0.1.1 同 E4 payload 仅版本号、不进 C+3/不发布。
+- **F-02/F-03**（`verify-f02-f03-remaining-2026-12-24.md`）：仍 OPEN，不擅自关；29FI **23/6/0/0**（不写 29/29）；C+3 内部冻结/不发布；P0 不 waiver；L2。

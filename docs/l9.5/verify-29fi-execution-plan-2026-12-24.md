@@ -129,3 +129,12 @@
 - **核对**：schema `man-h3-soak/1`；started `2026-12-23T22:02:07.908+08:00` → ended `2026-12-24T06:02:10.986+08:00`；`total_elapsed_s=28803.08`（=8h+3.08s）；iterations **5639**；passed **5639**；failed **0**；iter exit **全 0**；5 指标齐全；逐轮 200-deep exit=1（**脚本允许 0|1**；非失败）；日志去 NUL：5639 ok=True、0 fail/OVER-BUDGET/panicked、**H3 SOAK PASSED**、**H3_EXIT=0**；worktree `candidate-c2-work @ be292d70` clean。
 - **启动/并发**：22:00 执行策略/22:01 pwsh 失败（失败日志 START/空 H3_EXIT）；22:02:06 重启成功（D136）；主线 B6 22:10–06:01 共 29 提交并发 → **非静默基准/非性能结论**；H3 跑 C+2 E2（非 C+3/E4 重跑）。
 - **结论（建议；待 independent P15/Lead）**：**E02 → EXECUTED_VERIFY**；**IR-24 建议 CLOSED_BY_REVIEW（带残余限制）**；**29FI 23/6/0/0（非 29/29）**；readiness c3 计数 4/24/0/4/1/0 不变；**H3 不关 IR-29**；IR-35/38/39/28 OPEN；C+3 内部冻结/不发布；P0 不 waiver；L2。
+
+---
+
+## task-24 并行执行（2026-12-24 07:3x–07:5x）：C03 C+3 抓包 + E03-Linux 注入 + Windows round2 夹具/runbook
+
+- **C03 C+3 抓包（`verify-c03-c3-capture-2026-12-24.*`）**：clean VM C+3；pcap 142 包：pre-arm 119（OS boot/settle：DHCP/DNS `api.snapcraft.io`/`changelogs.ubuntu.com`/`ntp.ubuntu.com`、HTTPS Canonical）；**静止窗口 23 包仅 IPv6 NTP/DNS（ntp.ubuntu.com）**；**IPv4=0；IPv4 egress-deny+LOG 生效（EGRESS 0 尝试）**；**IPv6 未阻断**（iptables IPv4-only）→ **不写绝对零外连**；无 lanc/安装器外连；`new/--check` rc0；`--run` clean VM 缺 crtbeginS.o/-lgcc（环境限制）；**C03 仍 EXECUTED_VERIFY（限定）**。
+- **E03-Linux 注入（`verify-e03-linux-entry-llvm-2026-12-24.*`）**：入口损坏 rc127；缺 clang→doctor rc1/2 errors + build `跑不了 clang` 可行动；缺 ld.lld→build `posix_spawn failed`；缺 LLVM→version `LLVM 未找到`+doctor rc1/4 errors+build rc1；恢复/卸载零残留。**E03 仍 PARTIAL**（Windows DLL/CRT/入口待窗口）。
+- **Windows round2 窗口就绪**：夹具 `Man大文件\winfi-round2-2026-12-24\`（**0.1.1 verify-only 夹具 `9856abc1…`**、C3/C2/C2-CORRUPT/full/portable；SHA256SUMS/README）；`scripts/verify-winfi-round2.ps1`（B02/B03/B04/D01/E03-Windows 自动；B01 `-CollectB01`）+ `run-winfi-round2.cmd` + `verify-winfi-round2-runbook-2026-12-24.md`；**待 Lead/用户 Win11 窗口（约 3–6 分钟 + B01 手工双击/UAC）**；**0.1.1 夹具=同 E4 payload 仅版本号；不进 C+3/不发布**。
+- **F-03/F-02**：`verify-f02-f03-remaining-2026-12-24.md`；仍 OPEN；不擅自关；29FI 23/6/0/0（不写 29/29）；P0 不 waiver；L2。

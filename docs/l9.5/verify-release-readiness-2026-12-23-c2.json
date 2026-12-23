@@ -1732,5 +1732,12 @@
   "h3_e02_update": {
     "at": "2026-12-24T06:2x+08:00",
     "h3": "H3 8h 完成（C+2 be292d70；5639/5639/0；verify 复核 verify-h3-overnight-c2-2026-12-24）；E02 建议 EXECUTED_VERIFY；IR-24 建议 CLOSED_BY_REVIEW（带限制；待 P15/Lead）；C+2 保留缺陷候选（DEFECT 2 不变）；29FI 23/6/0/0；H3 不关 IR-29；不发布；P0 不 waiver；L2"
+  },
+  "task24_update": {
+    "at": "2026-12-24T07:5x+08:00",
+    "c03": "C+3 抓包+IPv4 egress-deny（限定；IPv6 漏；OS 后台归因）",
+    "e03_linux": "入口/LLVM/lld 注入覆；E03 仍 PARTIAL（Windows 待窗口）",
+    "window_round2": "夹具/runbook/脚本 ready；待 Lead/用户 Win11 窗口",
+    "note": "C+2 保留缺陷候选（DEFECT 2 不变）；C+2/C+3 归档未改；F-02/F-03 OPEN；不发布；P0 不 waiver；L2"
   }
 }

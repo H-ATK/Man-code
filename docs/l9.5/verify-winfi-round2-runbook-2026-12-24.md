@@ -1,0 +1,43 @@
+# Windows clean Win11 round2 runbook（29FI 余项 B01/B02/B03/B04/D01/E03-Windows）— verify；2026-12-24 07:3x
+
+> **目的**：29FI 剩余 6 PARTIAL 中需 Windows 窗口的项（B01 交互双击/UAC；B02/B03 0.1.0↔0.1.1 版本夹具；B04 Windows 中断；D01 Windows 回滚失败；E03 Windows DLL/CRT/入口注入）。**verify 无 PS Direct/Windows 窗口控制权**；本 runbook + 脚本 + 夹具交由 **Lead/用户**在 `Man-F04-Win11-BIOS`（Win11 LTSC 26100；用户 `man` 非管理员；**同一 VM 先清理 baseline**）执行；verify 复核 raw JSON/log 后归并 29FI/readiness。**不写 29/29；F-03/F-02 不擅自关；不发布；P0 不 waiver；L2**。
+> 夹具：`Man大文件\winfi-round2-2026-12-24\`（6 文件 + SHA256SUMS + README；**verify-only，非 C+3 归档/发布**；0.1.1 夹具 SHA `9856abc1…`）；脚本：`scripts/verify-winfi-round2.ps1` + 本目录 `run-winfi-round2.cmd`；结果 JSON：`winfi-round2-result.json`（guest 桌面 `WinFI-R2`）+ 日志。
+
+## 1. 准备（Lead/用户；约 2 分钟）
+
+1. 在 Win11 `Man-F04-Win11-BIOS`（用户 `man`，非管理员；可 PS Direct）把 `Man大文件\winfi-round2-2026-12-24\` 复制到 `C:\Users\man\Desktop\WinFI-R2`（含 6 资产 + README + SHA256SUMS + run cmd）；把 `scripts\verify-winfi-round2.ps1` 复制到同目录。
+2. 打开 **非管理员** PowerShell 窗口（不要“以管理员身份运行”；B01 要验证用户态免提权）：
+   ```powershell
+   cd C:\Users\man\Desktop\WinFI-R2
+   Get-FileHash * -Algorithm SHA256 | Format-Table -AutoSize   # 可与 SHA256SUMS 对
+   powershell -NoProfile -ExecutionPolicy Bypass -File .\verify-winfi-round2.ps1 -FixturesDir . -OutJson .\winfi-round2-result.json
+   ```
+   脚本自动：clean baseline → B02/B03（0.1.0→0.1.1→0.1.0，静默）+ 卸载 → B04（静默安装中强杀→重装恢复）+ 卸载 → D01（C+3 上损坏 C+2→缺失旧资产→合法 C+2 回滚→C+3 升级）+ 卸载 → E03-Windows（入口/LLVM/lld/CRT 库注入）+ 卸载 → 写 JSON/日志。**约 3–6 分钟**。
+3. **B01 交互双击/UAC（手工，用户/Lead）**：脚本跑完后（或之前）在干净态（脚本已保证 final clean）**双击** `ManLang-Setup-C3-0.1.0-x64.exe`：
+   - 记录：**是否弹出 UAC/管理员提示**（期望：无）；安装向导选择“仅为我安装/默认用户态”→ 装到 `%LOCALAPPDATA%\Programs\Man`；完成后 `lanc --version`/`doctor`/hello；开始菜单/Uninstall 项；卸载。
+   - 采集：`powershell -File .\verify-winfi-round2.ps1 -CollectB01`（只记录状态/manifest/registry/PATH，不装/不卸载）→ 结果并入 `winfi-round2-b01.json` 或截图/文字记录（UAC 有无、安装向导页面、完成页）。
+   - 若用户同意，可由 Lead 通过 PS Direct **在会话 1 交互桌面**启动安装器，用户点 UAC/向导（verify 不假称自动化）。
+4. 把 `winfi-round2-result.json`（及 B01 记录/截图/日志）放回 `C:\ManVM\winfi-round2\` 或报 Lead；verify 复核。
+
+## 2. 场景与预期（脚本自动采集；逐项）
+
+| 场景 | 操作 | 预期（验证点） | 判定口径 |
+|---|---|---|---|
+| **B02 升级 0.1.0→0.1.1** | 静默装 C3 0.1.0 → 静默 `0.1.1` 夹具覆盖 | 两次 exit0；`install-manifest.json.version` 0.1.0→**0.1.1**；Inno Uninstall `DisplayVersion`=0.1.1；`lanc --version` 仍 E4/LLVM 23.1.7；doctor 0/0；Start Menu/Uninstall 各 1（无重复） | 版本号升级成功（同 E4 payload；非不同二进制） |
+| **B03 降级/回滚 0.1.1→0.1.0** | 静默装 C3 0.1.0 覆盖 0.1.1 | exit0；manifest.version 0.1.1→**0.1.0**；DisplayVersion=0.1.0；version E4；doctor 0/0；无重复；卸载零残留 | 版本号回滚成功 |
+| **B04 Windows 中断** | 静默装 C3 0.1.0；约 1–2s 后强杀安装进程（脚本自动 `Stop-Process` 匹配 `ManLang-Setup-C3-0.1.0*`/子进程）；记录状态；再正常静默装 C3 0.1.0 | 中断后：如实记录状态（可能部分 prefix/无 manifest/无 uninstaller）；**不静默错值**；重装 exit0、version E4、doctor 0/0、manifest/Start Menu/Uninstall 正确；卸载零残留 | 中断+重装恢复；如实记录残留/半装（若出现） |
+| **D01 Windows 回滚失败** | C+3 已装；尝试运行 **损坏 C+2**（`ManLang-Setup-C2-CORRUPT-0.1.0-x64.exe`）→ 失败；再模拟旧资产**缺失**（不存在路径）→ 无操作；再运行**合法 C+2 Inno** → 回滚 exit0/version C+2；再 C+3 升级 → E4 | 损坏 C+2：非零/失败、**C+3 安装完整**（version E4、doctor 0/0、manifest 完整）；缺失：无变化；合法 C+2：exit0、version C+2 `be292d70`、doctor 0/0；C+3 恢复；卸载零残留 | 回滚失败安全（旧安装完整、不半装/不静默损坏）；合法回滚仍可用 |
+| **E03-Windows 入口/LLVM/CRT** | C+3 full 安装后依次注入（每步恢复）：A) `bin\lanc.exe` 损坏/截断；B) 缺 `lib\man\llvm\bin\clang.exe`；C) 缺 `ld.lld.exe`；C2) 缺 `lld-link.exe`；D) 缺 `lib\man\llvm` 目录；E) 缺 CRT 库 `lib\man\msvc\lib\x64\ucrt\ucrt.lib`；F) 缺 `lib\man\msvc\lib\x64\msvc\libvcruntime.lib` | A：lanc 不可执行（非 0/错误）；B：version/doctor；`lanc build` 失败且**可行动错误**；C/C2：build/link 失败且可行动；D：`--version` 显示 LLVM 未找到、doctor 非 0/errors、build 失败；E/F：build 失败且可行动；每步恢复后 normal | **DLL 缺失**：full 包为 static CRT（zip 内无产品 DLL；如实记录"无独立 DLL 可注入"），以 CRT 库缺失/LLVM/lld/lld-link/入口替代；E03 仍 **PARTIAL**（不冒充 DLL 注入） |
+
+- **B01 交互双击/UAC**：用户观察 UAC/向导；预期**无 UAC/无需管理员**、用户态安装、version/doctor/hello 正常；记录截图/文字。
+- **脚本输出**：`winfi-round2-result.json` 含每步 exit/state/version/doctor/manifestVersion/DisplayVersion/StartMenu/UninstallReg/PATH；`winfi-round2.log` 文本日志。**失败/异常如实记录**（脚本不伪造通过）。
+- **限制**：0.1.1 夹具 = 同 E4 payload 仅版本号（非不同二进制；验证版本迁移/注册表/卸载/菜单）；同一 VM 清理 baseline（非全新快照）；在线；B04 为静默安装强杀（非断电/快照恢复，快照恢复待）；B01 UAC 以用户观察为准；E03 DLL 无独立 DLL（static CRT）；不写 29/29/全过/发布。
+
+## 3. 归并/边界（verify 收到 raw 后）
+
+- B01 若交互安装确认**无 UAC/用户态** + version/doctor/hello → B01 可 **EXECUTED_VERIFY**（B01 原余项=交互双击/UAC；silent 已 PASS）。
+- B02/B03 若版本迁移/回滚 exit0、manifest/DisplayVersion 正确、无重复/零残留 → **EXECUTED_VERIFY**（限：同 payload；非不同二进制）。
+- B04 若中断+重装恢复/如实残留 → **EXECUTED_VERIFY（限定）**（静默强杀；非断电/快照恢复；Windows 中断余项按实际）。
+- D01 若损坏/缺失旧资产失败安全 + 合法回滚/升级正常 → **EXECUTED_VERIFY（Windows 回滚失败路径）**。
+- E03 若入口/LLVM/lld/CRT 注入被检出 + 可行动 → 仍 **PARTIAL**（DLL 无独立 DLL；不冒充）；记录覆盖。
+- 29FI 最多 **27–28/6→2** 等（按实际）；**不写 29/29**；P0 不 waiver；F-03/F-02 不擅自关；C+3 内部冻结/不发布；L2。若窗口暂不可用→保持 PARTIAL/阻塞（需要 Lead/用户窗口）。
