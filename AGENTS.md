@@ -2,7 +2,7 @@
 
 > 2026-12-22 Lead 整理：只保留当前有效规则；旧进度、重复 D 通知、旧 Lead 留言已删（历史见 git 历史）。**决策全文以 `设计文档/19` 为准**，本文只做当前口径索引。
 > 许可证：**MITNC-1.0（MIT + NO CLAUDE，SPDX `LicenseRef-MITNC-1.0`）**，见根目录 `LICENSE`；属 source-available，不是 OSI 开源/FSF 自由软件；排除 Anthropic。
-> ⏸️ **2026-12-23 16:50 用户指示：先整理所有计划清单与给 AI 的文档，让各 AI 先核对清单；清单还没改完，先不要开始干活（HOLD）。** 只读核对、不开始实现/修复/复测/VM/H3/抓包/提交/抢锁；总入口 `规划清单/Man计划总览-2026-12-23.md`（draft），待 Lead/用户宣布清单完成再开工。**H3 未启动；原 22:00 排期取消；FI-FIND-01/02 修复暂缓（P10 初步：01 P0/02 P1；C+2 不可 release-ready，C+3 待定）；mainline B5-R25+ 待恢复；F-04 已带限制关闭；F-03/F-02/H3/29 FI/P0 OPEN；C+2 非 release-ready/未发布；Gate-L NOT PASSED；1.0 未完成；P0 不 waiver；L2。**
+> ▶ **2026-12-23 17:35 用户“暂时就先这样。开始动工”：清单冻结、工程恢复（HOLD 解除）。** D112/D113 已定案；**暂不再加功能/改清单**（除收口/错误）。恢复：repair FI-FIND-01（P0）/02（P1）→verify 复测→C+3；主线 B5-R25+（需主线会话恢复）；H3 8h 今晚 22:00（C+2 worktree）；verify 29 FI 剩余/Windows/C03；independent P10 定稿→P11；docs 手册索引；F-03/F-02；Pure/嵌入式仍 Gate 后置、设计态。**F-04 带限制关闭；F-03/F-02/FI/H3/29 FI/P0 OPEN；C+2 非 release-ready/发布阻断；Gate-L NOT PASSED；1.0 未完成；无发布；P0 不 waiver；L2。**
 
 
 ## 0. 先读什么
@@ -22,7 +22,7 @@
 - **顺序**：先完成主线核心；其他线路在主线上线后按 D72 阶段推进；不抢主线 P0/资源；**BOMB-01 既有 Must 不删；D112 默认应用/白名单（BOMB-APP6..8）与 D113 桌面外壳/品牌开机（BOMB-UI6/7）作为新 Must 追加（用户 2026-12-23 新增）**。
 - **硬平台/硬件边界保留**：8/16 位、XT/AT、macOS host/target、Windows 内核驱动/反作弊、WebView/Electron、C++ ABI/动态加载、通用 Web/后端/云原生；**Xtensa 由 D109 改为 Tier 3 规划（厂商工具链/MIR→C 优先、先 spike、不入 Gate-L/1.0 must、语言零改动；ESP32/S3 先、S2/ESP8266 另列；不承诺全部 Xtensa）**；通用宏/L10 纳入 1.0 但不塞入语言核心。**服务器产品线/服务器完整栈/服务器 profile 已由 D108 从设计文档与 1.0 删除**；只保留 std/Pure 内部必需系统基础；**1.0 = Gate-L + 其余设计清单项（服务器除外，其余无排除项）**；聚焦嵌入式+独立生态。
 - **Android 相关设计/清单已彻底删除**：不再有 Android native/`.so`/JNI/NDK/`cdylib`/JNI 属性/Android 工程/测试/验收条目；不得恢复/写回。编辑器文档中的 Android Studio 风格/主题仅指 IDE 视觉交互参照，不是 Android 目标。
-- **当前阶段（HOLD）**：主线 B5-R24 已收口（1771；B5-R25+ 待恢复）；**清单整理中，工程暂停，AI 只读核对，不开始工作**；Gate-L 未过；C+2 冻结 E2 非 release-ready/未发布；无任何已发布版本；1.0 未完成；不宣称完成/可用/已发布。
+- **当前阶段（17:35 开工）**：主线 B5-R24 已收口（1771；B5-R25+ 待恢复）；**清单已冻结；工程恢复（HOLD 解除）；repair/verify/independent/docs 恢复；mainline/repair 外部 AI 需恢复会话**；Gate-L 未过；C+2 冻结 E2 非 release-ready/未发布；无任何已发布版本；1.0 未完成；不宣称完成/可用/已发布。
 - **战略聚焦（D108，2026-12-23 用户）**：**服务器线路已从设计文档/1.0/路线图删除**（服务器应用/Web/后端/云原生、服务器完整栈 GAP-27、服务器 profile、服务器系统软件产品线）；只保留 std/Pure 内部必需系统基础；**聚焦嵌入式 + 独立生态**；**嵌入式仍不支持 8/16**，32/64 为主，优先便宜 32 位 MCU（Cortex-M0+/M3/M4/M7/M33、RISC-V RV32）与 64 位；**Xtensa 纳入 Tier 3 规划**（D109；厂商工具链/MIR→C 优先、先 spike、不入 Gate-L/1.0 must；ESP32/S3 先、S2/ESP8266 另列；不承诺全部；语言零改动）；**XT/AT 仍硬边界**；详见 19 D108/D109。
 
 ### 关键决策索引（全文 19 章）

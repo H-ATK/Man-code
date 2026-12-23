@@ -1,6 +1,6 @@
-# Man 语言开发 · 待修清单（修复 AI / 支线；2026-12-23 清单整理版；HOLD）
+# Man 语言开发 · 待修清单（修复 AI / 支线；2026-12-23 17:35 开工；清单冻结）
 
-> **HOLD（用户 2026-12-23 16:50）：清单整理中，各 AI 先只读核对；修复 AI 暂缓，不开始修复/复测/提交；待 Lead/用户宣布清单完成并开工。** 当前状态以 `AGENTS.md`/`HANDOFF.md`/`规划清单/Man计划总览-2026-12-23.md` 为准。
+> **17:35 用户“暂时就先这样。开始动工”：HOLD 解除、清单冻结；修复 AI 恢复，先领 FI-FIND-01（P0）/FI-FIND-02（P1）；修后 verify clean VM 复测→C+3。** 当前状态以 `AGENTS.md`/`HANDOFF.md`/`规划清单/Man计划总览-2026-12-23.md` 为准。
 > 许可证：**MITNC-1.0（MIT + NO CLAUDE，SPDX `LicenseRef-MITNC-1.0`）**；source-available，不是 OSI 开源/FSF 自由软件；排除 Anthropic。
 > 历史/已修项见 `docs/l6/repair-index` 与 git；本文件只保留当前待修/阻断。
 

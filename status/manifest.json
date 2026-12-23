@@ -7,7 +7,7 @@
   "auto_round_status": "B5-R24 完成（c5f02341；GL-04a/GAP-03；测试 1771；门 1771/0/6/146/1163.8s + QEMU 8/8；R23 CI+release success）；B5-R25–R40 未开始（HOLD：用户 16:50 清单整理/核对中，不开始干活；B5 不入候选；主线会话待恢复）",
   "handoff_doc": "C:/Users/20823/Desktop/Man语言开发/规划清单/Man交接清单.md（2026-12-19 迁入项目仓；滚动交接清单：每轮结束直接覆盖“进行到哪一步/下一步做什么”；无 workspace 镜像；已列入 workspace 恢复清单检查）",
   "final_audit": "docs/l9.5/final-audit-2026-12-18-100.md（100/100 收口审计：91–100 已完成/未做/问题/继续方式；Gate-L 未过、无发布；额度用尽→自动轮次停止，需用户续期后从第 243 轮继续）；90/90 见 docs/l9.5/final-audit-2026-12-18-90.md；80/80 见 docs/l9.5/final-audit-2026-12-18-80.md；70/70 见 docs/l9.5/final-audit-2026-12-17-70.md；60/60 见 final-audit-2026-12-17-60.md；50/50 见 final-audit-2026-12-16-50.md",
-  "updated_at": "2026-12-23T17:45:00+08:00",
+  "updated_at": "2026-12-23T17:40:00+08:00",
   "commit": "c5f02341",
   "docs_commit": "34ce4f98",
   "worktree_clean": false,
@@ -382,7 +382,7 @@
       "status": "missing（未跑；需 8h 夜间窗口；不写通过）"
     }
   },
-  "pause": "HOLD（2026-12-23 16:50 用户：先整理所有计划清单与给 AI 的文档，让各 AI 先核对清单；清单未改完，不开始干活）；H3 未启动/原 22:00 排期取消；FI-FIND 修复暂缓；mainline 待恢复",
+  "pause": "无（2026-12-23 17:35 用户“暂时就先这样。开始动工”：清单冻结、HOLD 解除；repair FI-FIND/verify/mainline/H3/independent/docs 恢复）",
   "linux_full_ci": {
     "workflow": "ci.yml",
     "job": "linux-full (ubuntu; full workspace v1)",
@@ -684,8 +684,9 @@
   },
   "checklist_hold": {
     "since": "2026-12-23T16:50:00+08:00",
-    "reason": "用户：先整理所有计划清单与给AI看文档，让各AI先核对；清单未改完，不开始干活",
-    "scope": "全工程/全AI只读核对；H3 未启动/原排期取消；FI修复/复测/VM/抓包/主线/Pure实现暂缓；D112 设计已入清单",
+    "ended": "2026-12-23T17:35:00+08:00",
+    "reason": "用户 16:50 清单整理/HOLD；17:35 “暂时就先这样。开始动工” 清单冻结/工程恢复",
+    "status": "ended_frozen",
     "entry": "规划清单/Man计划总览-2026-12-23.md"
   },
   "f04": {
@@ -776,5 +777,14 @@
     ],
     "no_new_gate": true,
     "hold": true
+  },
+  "active_start": "2026-12-23T17:35:00+08:00",
+  "h3": {
+    "status": "scheduled_tonight_2200",
+    "worktree": "Man大文件/candidate-c2-work",
+    "hours": 8,
+    "job": "queued 2026-12-23 17:3x; start 22:00; ends ~06:00",
+    "evidence": "docs/l9.5/h3-soak-night-c2-2026-12-23.json",
+    "note": "非 Windows 定时任务；会话/主机重启需重排"
   }
 }
