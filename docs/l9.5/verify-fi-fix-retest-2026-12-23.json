@@ -1,0 +1,167 @@
+{
+  "schema": "man-fi-fix-retest/v1",
+  "generated_at": "2026-12-23T18:11:57+08:00",
+  "operator": "并行 AI-2 verify-release (task-14)",
+  "candidate": "C+2 冻结 E2=be292d70（源 F2b=dee27428；base C+1 E=6881e9a3）；C+2 归档未改；C+2 非 release-ready/发布阻断",
+  "trigger": "Lead 17:35 恢复：repair FI-FIND-01/02→verify clean VM 复测；repair 交付侧 485 修复（install.sh + smokes + docs/l6/repair-485-*）",
+  "environment": {
+    "vm": "Ubuntu 24.04.5 cloud image（noble-server-cloudimg-amd64.img；607,831,552 B）；QEMU TCG -cpu max -smp 2 -m 4G；overlay-retest 12G fresh；cloud-init phase1 在线仅 staging（C+2/C+1 tar + install-new/old + run-retest），phase2 **-nic none 离线**；串口 root；VM（非物理）",
+    "offline": true,
+    "new_installer_sha256": "38645def84d79e5476d32696fb871fb8a3419ebc6a94e2e71ed9c2cd2fb382a1",
+    "old_installer_sha256": "bd6cdfaec33e2d90c21bded61e6bc96446f332e14f6deaa37e672e16daf9796a",
+    "old_installer": "C+2 E2=be292d70:dist/linux/install.sh",
+    "new_installer": "repair-485 工作树快照（待 repair 提交/交付确认；若交付版本 hash 变化须重跑）",
+    "c2_tar_sha256": "(stage 记录；C+2 归档未改)",
+    "not_modified": [
+      "C/C+1/C+2 归档",
+      "候选 worktree",
+      "crates/CI"
+    ]
+  },
+  "result": {
+    "checks_total": 19,
+    "pass": 19,
+    "fail": 0,
+    "checks": [
+      {
+        "id": "A1",
+        "desc": "valid C+2 fresh (new installer) rc0 + payload validation/post-install",
+        "ok": true,
+        "detail": "A_INSTALL_RC=0"
+      },
+      {
+        "id": "A2",
+        "desc": "installed = C+2 E2; doctor 0/0",
+        "ok": true,
+        "detail": "lanc 0.1.0 (commit be292d707f52b8bc54568d8424d517691de4a24ac1e49927df1992e77d01c250) LLVM 23.1.7 | 0 errors, 0 warnings"
+      },
+      {
+        "id": "B1",
+        "desc": "FI-FIND-01: damaged C+1 incoming --force rejected (rc!=0) + existing C+2 intact",
+        "ok": true,
+        "detail": "B1_RC=1 after=lanc 0.1.0 (commit be292d707f52b8bc54568d8424d517691de4a24ac"
+      },
+      {
+        "id": "B2",
+        "desc": "valid C+1 --force rollback/upgrade rc0; = C+1; doctor 0/0",
+        "ok": true,
+        "detail": "B2_RC=0"
+      },
+      {
+        "id": "B3",
+        "desc": "damaged C+1 over C+1 --force rejected; remains C+1",
+        "ok": true,
+        "detail": "B3_RC=1"
+      },
+      {
+        "id": "B4",
+        "desc": "damaged C+2 over C+1 --force rejected; remains C+1",
+        "ok": true,
+        "detail": "B4_RC=1"
+      },
+      {
+        "id": "B5",
+        "desc": "valid C+1->C+2 --force rc0; = E2; doctor 0/0; user files kept",
+        "ok": true,
+        "detail": "B5_RC=0"
+      },
+      {
+        "id": "B6",
+        "desc": "uninstall zero residue; user files kept (prefix-level + outside)",
+        "ok": true,
+        "detail": "B6_RC=0 left=user-keep.txt,"
+      },
+      {
+        "id": "C1",
+        "desc": "damaged C+2 fresh (0B lanc) rejected; no partial install",
+        "ok": true,
+        "detail": "C1_RC=1"
+      },
+      {
+        "id": "C2",
+        "desc": "damaged README fresh rejected; no partial install",
+        "ok": true,
+        "detail": "C2_RC=1"
+      },
+      {
+        "id": "C3",
+        "desc": "valid C+2 fresh rc0; E2; doctor 0/0; uninstall zero residue",
+        "ok": true,
+        "detail": "C3_RC=0"
+      },
+      {
+        "id": "D1",
+        "desc": "FI-FIND-02: real 220MB ENOSPC fresh -> rc!=0 + partial auto-cleaned (no half-install)",
+        "ok": true,
+        "detail": "D1_RC=1 left=| small=lost+found,"
+      },
+      {
+        "id": "D2",
+        "desc": "old installer reproduces half-install on 220MB ENOSPC (baseline)",
+        "ok": true,
+        "detail": "D2_RC=1"
+      },
+      {
+        "id": "D3",
+        "desc": "plain --uninstall on half-install refuses with guidance (rc!=0)",
+        "ok": true,
+        "detail": "D3_RC=1"
+      },
+      {
+        "id": "D4",
+        "desc": "--uninstall --force cleans half-install (lib/man + bin/lanc), rc0, prefix clean",
+        "ok": true,
+        "detail": "D4_RC=0 userkeep=''"
+      },
+      {
+        "id": "D5",
+        "desc": "--clean-partial alias cleans old half-install, rc0, prefix clean",
+        "ok": true,
+        "detail": "D5_RC=0"
+      },
+      {
+        "id": "E1",
+        "desc": "corrupt manifest: --uninstall refuses (rc!=0); nothing deleted",
+        "ok": true,
+        "detail": "E1_RC=1"
+      },
+      {
+        "id": "E2",
+        "desc": "non-root install to /opt refused (rc!=0); no install",
+        "ok": true,
+        "detail": "E2_RC=1"
+      },
+      {
+        "id": "E3",
+        "desc": "--modify-path adds marker; uninstall removes marker; zero residue",
+        "ok": true,
+        "detail": "marker 1->0; left="
+      }
+    ]
+  },
+  "fi_findings": {
+    "FI-FIND-01": {
+      "p10": "P0/IR-31（P10 定稿；阻断；不 waiver）",
+      "retest": "PASS 19/19：损坏 incoming/old（0B lanc、README 篡改）--force 拒绝 rc1 且旧安装完整；fresh 损坏拒绝且无半装；有效 C+1/C+2 升级/回滚与 uninstall 正常；post-install self-check 输出",
+      "residual": "repair 交付/提交后需以交付 hash 复核；rollback 恢复失败路径负例本轮未在真 tar 注入（repair fixtures 覆盖）；不写 release-ready/C+3"
+    },
+    "FI-FIND-02": {
+      "p10": "P1/IR-32（P10 定稿；F-02/F-03；不 waiver）",
+      "retest": "PASS：真 220MB loop ENOSPC → rc1 + 自动清理 partial（无半装）；旧安装器复现半装；plain --uninstall 拒绝并指引；--uninstall --force / --clean-partial 清理 lib/man+bin/lanc；corrupt manifest 仍拒绝；非 root 拒绝；--modify-path marker 安装/卸载成对；零残留",
+      "residual": "loop 满导致 user-keep 写入失败（D4_USER_KEEP 为空）→ 本轮未在真 ENOSPC 场景验证“产品路径外用户文件保留”（fixture E 覆盖）；不写 F-02/F-03 关闭"
+    }
+  },
+  "limits": [
+    "VM/QEMU TCG（非物理）；安装器为 repair-485 工作树快照（hash 38645def…；待交付确认）；离线（-nic none）",
+    "FI-FIND-01 的“回滚恢复树损坏”负例未在真 tar 注入（fixture 覆盖）；仅覆盖安装/升级/回滚/卸载路径",
+    "FI-FIND-02 真 ENOSPC 220MB loop；D4 用户文件保留因 loop 满写入失败未验证（fixture 覆盖）；未验证真断电/磁盘 quota 其他路径",
+    "不写 29/29、F-04 全过、C+2 release-ready；C+2 含旧 install.sh → 发布阻断；C+3 待 Lead/用户定；P0 不 waiver；L2"
+  ],
+  "evidence": {
+    "raw": "docs/l9.5/verify-fi-fix-retest-2026-12-23-raw.txt",
+    "md": "docs/l9.5/verify-fi-fix-retest-2026-12-23.md",
+    "json": "docs/l9.5/verify-fi-fix-retest-2026-12-23.json",
+    "runscript": "docs/l9.5/verify-fi-fix-retest-2026-12-23-run.sh（VM 内脚本）"
+  },
+  "verdict": "FI-FIND-01/02 clean VM 复测：19/19 PASS；FI-FIND-01（损坏 payload 拒绝/不静默损坏/回滚回归）与 FI-FIND-02（真 ENOSPC 无半装/半装可安全清理）均按 P10 口径通过；不写 C+2 release-ready/C+3/F-02/F-03 关闭；P0 不 waiver；L2"
+}

@@ -32,6 +32,7 @@ param(
     [switch]$RunHello,
     [switch]$InventoryOnly,
     [switch]$RequireCleanSdk,
+    [switch]$RequireAll28,
     [int]$MinUmLibs = 454,
     [string[]]$RequiredLibs = @(
         'uuid.lib', 'dxguid.lib', 'mfuuid.lib', 'ADSIid.Lib', 'amstrmid.lib', 'dsound.lib', 'hid.lib', 'taskschd.lib',
@@ -66,17 +67,22 @@ try {
     $uuids = @($libs | Where-Object { $_ -match '(?i)uuid' } | ForEach-Object { Split-Path -Leaf $_ })
     $leaf = @($libs | ForEach-Object { Split-Path -Leaf $_ })
     $missing = @($RequiredLibs | Where-Object { $leaf -notcontains $_ })
+    # 28 个 d.lib 结尾合法 SDK release lib（IR-26；SDK 10.0.26100.0 um\x64 实测）；-RequireAll28 时逐项断言
+    $all28 = @('ADSIid.Lib', 'amstrmid.lib', 'd3dcsxd.lib', 'dmprocessxmlfiltered.lib', 'dsound.lib', 'dxguid.lib', 'fileextd.lib', 'FrameDyd.Lib', 'gpmuuid.lib', 'hid.lib', 'mbnapi_uuid.lib', 'mfuuid.lib', 'muiload.lib', 'PhotoAcquireUID.lib', 'Svcguid.Lib', 't2embed.lib', 'taskschd.lib', 'TranscodeImageUID.lib', 'Uuid.Lib', 'vds_uuid.lib', 'vss_uuid.lib', 'wbemuuid.lib', 'wcmguid.lib', 'WiaGuid.Lib', 'winscard.lib', 'wmcodecdspuuid.lib', 'wsbapp_uuid.Lib', 'wuguid.lib')
+    $missing28 = @()
+    if ($RequireAll28) { $missing28 = @($all28 | Where-Object { $leaf -notcontains $_ }) }
     $script:jsonOut = [ordered]@{
         schema = 'man-clean-sdk-link-smoke/v1'; generated_at = (Get-Date).ToString('yyyy-MM-ddTHH:mm:ssK'); tool = 'scripts/verify-clean-sdk-link-smoke.ps1'
         full_zip = $zipPath; full_zip_bytes = (Get-Item -LiteralPath $zipPath).Length; mode = if ($InventoryOnly -or -not $RunHello) { 'inventory' } else { 'inventory+hello' }
         manifest = if ($manifest) { [ordered]@{ kind = $manifest.kind; commit = $manifest.commit; llvm = $manifest.llvm; crt = $manifest.crt; files = @($manifest.files).Count } } else { $null }
-        inventory = [ordered]@{ entries = $names.Count; libs = $libs.Count; um = $um.Count; ucrt = $ucrt.Count; msvc = $msvc.Count; clang = $clang.Count; uuid_lib_leafs = $uuids; min_um_libs = $MinUmLibs; um_ok = ($um.Count -ge $MinUmLibs); required_missing = $missing; required_ok = ($missing.Count -eq 0) }
+        inventory = [ordered]@{ entries = $names.Count; libs = $libs.Count; um = $um.Count; ucrt = $ucrt.Count; msvc = $msvc.Count; clang = $clang.Count; uuid_lib_leafs = $uuids; min_um_libs = $MinUmLibs; um_ok = ($um.Count -ge $MinUmLibs); required_missing = $missing; required_ok = ($missing.Count -eq 0); all28_required = [bool]$RequireAll28; all28_missing = $missing28; all28_ok = ($missing28.Count -eq 0) }
         failures = @()
     }
     Write-Host ("CLEAN-SDK LINK SMOKE: zip={0} entries={1} libs={2} um={3} (min {4}) ucrt={5} msvc={6} clang={7} uuid={8}" -f (Split-Path -Leaf $zipPath), $names.Count, $libs.Count, $um.Count, $MinUmLibs, $ucrt.Count, $msvc.Count, $clang.Count, $uuids.Count)
     if ($manifest) { Write-Host ("manifest: kind={0} commit={1} llvm={2} crt={3}" -f $manifest.kind, $manifest.commit, $manifest.llvm, $manifest.crt) }
     if (-not ($um.Count -ge $MinUmLibs)) { Fail ("um libs {0} < expected min {1} (C/C+1 bug: 28 d.lib-ending SDK libs excluded; SDK 10.0.26100.0 has 454)" -f $um.Count, $MinUmLibs) }
     if ($missing.Count -gt 0) { Fail ("required libs missing: " + ($missing -join ', ')) }
+    if ($missing28.Count -gt 0) { Fail ("28 required d.lib-ending SDK libs missing: " + ($missing28 -join ', ')) }
     if ($ExpectCommit -and $manifest -and ([string]$manifest.commit -ne $ExpectCommit)) { Fail ("manifest.commit={0} != ExpectCommit {1}" -f $manifest.commit, $ExpectCommit) }
     if ($InventoryOnly -or -not $RunHello) {
         Write-Host ("mode=inventory; failures={0}" -f @($script:jsonOut['failures']).Count)
@@ -85,14 +91,16 @@ try {
         $vsHints = @()
         foreach ($k in @('VCINSTALLDIR', 'VCToolsInstallDir', 'WindowsSdkDir', 'WindowsSdkVerBinPath', 'UniversalCRTSdkDir', 'LIB', 'INCLUDE', 'LIBPATH')) { if (Test-Path "Env:$k") { $vsHints += $k } }
         $vsInstalled = [bool]((Test-Path (Join-Path ${env:ProgramFiles(x86)} 'Microsoft Visual Studio\Installer\vswhere.exe')) -or (Test-Path (Join-Path ${env:ProgramFiles(x86)} 'Windows Kits\10\Lib')))
-        $script:jsonOut['clean_env'] = [ordered]@{ host_vs_or_sdk_detected = $vsInstalled; cleared_env = @('LIB', 'INCLUDE', 'LIBPATH', 'VCINSTALLDIR', 'VCToolsInstallDir', 'WindowsSdkDir', 'WindowsSdkVerBinPath', 'UniversalCRTSdkDir', 'MAN_LLVM', 'MAN_HOME'); note = 'PATH limited to System32/Windows; VS/SDK registry discovery may still exist on a VS-equipped host -> inventory is the portable guard; true clean proof requires a no-VS/SDK VM/runner' }
-        if ($RequireCleanSdk -and $vsInstalled) { Write-Host 'WARNING: host has VS/Windows SDK installed; hello may link via system SDK (masking); use a clean VM/runner for true clean-SDK proof' }
+        $script:jsonOut['clean_env'] = [ordered]@{ host_vs_or_sdk_detected = $vsInstalled; cleared_env = @('LIB', 'INCLUDE', 'LIBPATH', 'VCINSTALLDIR', 'VCToolsInstallDir', 'WindowsSdkDir', 'WindowsSdkVerBinPath', 'UniversalCRTSdkDir', 'MAN_LLVM', 'MAN_HOME'); neutralized_to = 'C:\__no_sdk__'; note = 'SDK env vars 置为不存在目录（抑制 clang 经 env 发现 VS/SDK；与 repair-482 clean-sdk smoke 同法）→ 仅用包内 bundled libs；clean Win11 真机/无 VS-SDK 才是最终 clean 证明；本机验证为 env 代理' }
+        if ($RequireCleanSdk -and $vsInstalled) { Write-Host 'WARNING: host has VS/Windows SDK installed; env neutralization is an env-proxy (not a no-VS/SDK VM); use clean Win11 for final proof' }
         if (-not $WorkDir) { $WorkDir = Join-Path $env:TEMP ("man-clean-sdk-" + (Get-Date -Format 'HHmmss')) }
         if (Test-Path -LiteralPath $WorkDir) { Remove-Item -LiteralPath $WorkDir -Recurse -Force }
         New-Item -ItemType Directory -Path $WorkDir | Out-Null
         Expand-Archive -LiteralPath $zipPath -DestinationPath $WorkDir -Force
         $oldPath = $env:PATH; $oldVals = @{}
-        foreach ($k in @('LIB', 'INCLUDE', 'LIBPATH', 'VCINSTALLDIR', 'VCToolsInstallDir', 'WindowsSdkDir', 'WindowsSdkVerBinPath', 'UniversalCRTSdkDir', 'MAN_LLVM', 'MAN_HOME')) { $oldVals[$k] = [Environment]::GetEnvironmentVariable($k, 'Process'); [Environment]::SetEnvironmentVariable($k, $null, 'Process') }
+        $noSdk = 'C:\__no_sdk__'
+        foreach ($k in @('LIB', 'INCLUDE', 'LIBPATH', 'VCINSTALLDIR', 'VCToolsInstallDir', 'WindowsSdkDir', 'WindowsSdkVerBinPath', 'UniversalCRTSdkDir')) { $oldVals[$k] = [Environment]::GetEnvironmentVariable($k, 'Process'); [Environment]::SetEnvironmentVariable($k, $noSdk, 'Process') }
+        foreach ($k in @('MAN_LLVM', 'MAN_HOME')) { $oldVals[$k] = [Environment]::GetEnvironmentVariable($k, 'Process'); [Environment]::SetEnvironmentVariable($k, $null, 'Process') }
         $env:PATH = 'C:\Windows\System32;C:\Windows'
         $lanc = Join-Path $WorkDir 'bin\lanc.exe'
         $results = [ordered]@{}

@@ -284,3 +284,14 @@ powershell -NoProfile -ExecutionPolicy Bypass -File scripts\install-verify-artif
   - 事实口径：F-01 修复已在**源码 + 本地 stage** 落地并有提交/证据；`dist/out` 旧资产与 EV-SBOM-LICENSE 待 **F-03**。**F-01 关闭由 Lead/修复确认；F-03 保持开放直到重建+证据**；F-02/F-04/F-05/F-06/F-07 仍待。
 - **独立评审 L2 / task-9（引自评审文件与 HANDOFF，非本线结论）**：`independent-review` 报告（`bf31096b`）结论 `Gate-L NOT PASSED / 1.0 NOT COMPLETE / NOT READY TO RELEASE`，13 项发现（P0×3/P1×6/P2×4）、0 项关闭；task-9 响应矩阵/复评进行中；IR-14 HANDOFF 去重已由 Lead 完成（`a98a3839`）。评审结论/处置归评审员/Lead；本线仅提供事实索引。
 - **HANDOFF 17:31 状态**：F-01 仍开放（未见修复提交）；B4-R4 WIP = A-02..A-06 + Linux full job（观察期）；修复/主线门中只读、门后开工。**F 修复提交后本线须重新审计（当前 evening 审计为 WIP 之前快照）。**
+
+
+### 5.21z C03 运行态抓包（2026-12-23 17:35 恢复后）
+
+- `verify-c03-runtime-capture-2026-12-23.{md,json}` + `verify-c03-runtime-capture-raw-2026-12-23.txt` + `verify-c03-static-audit-2026-12-23.json`：clean Ubuntu VM + user-net + filter-dump pcap + ss 采样；PASS 限定（OS 后台 snapd/DNS/NTP 归因；不宣称绝对零外连）；pcap 副本 `Man大文件/f04-vm/c03/c03b.pcap`（不入库）；29 FI 16/11/2/0；C+2 未改、非 release-ready；P0 不 waiver；L2。
+
+
+### 5.21aa FI-FIND-01/02 修复复测 & readiness P10 更新（2026-12-23）
+
+- `verify-fi-fix-retest-2026-12-23.{md,json}` + raw + run.sh：clean VM（离线）19/19 PASS；repair-485 install.sh 快照 38645def…（待交付 hash 确认）；真 ENOSPC 无半装/半装可清理；损坏 payload 拒绝/有效回滚回归。
+- readiness c2：33 checks（+REL-08/REL-09 DEFECT 2）；P10 定稿（FI-FIND-01 P0/IR-31；FI-FIND-02 P1/IR-32；IR-30 closed；IR-33 收窄）；C+2 发布阻断；C+3 待定；C03 已执行（29 FI 16/11/2/0）；不写 release-ready/29/29/F-04 全过；P0 不 waiver；L2。

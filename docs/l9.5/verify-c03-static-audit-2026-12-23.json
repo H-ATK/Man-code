@@ -1,0 +1,62 @@
+{
+  "schema": "man-c03-static-audit/v1",
+  "generated_at": "2026-12-23T17:38:07+08:00",
+  "candidate": "C+2 E2=be292d70",
+  "scope": "static audit for C03: install.sh + bin/lanc + bundled llvm-as (C+2 tar); no telemetry/auto-update/account endpoints expected; URLs classified (docs/license/rust std paths expected)",
+  "files": [
+    {
+      "file": "dist/linux/install.sh",
+      "bytes": 20840,
+      "url_count": 0,
+      "urls": [],
+      "keyword_hits": {},
+      "string_count": 467
+    },
+    {
+      "file": "bin/lanc (C+2 tar)",
+      "bytes": 4212080,
+      "url_count": 0,
+      "urls": [],
+      "keyword_hits": {
+        "sentry": 2,
+        "segment": 9
+      },
+      "string_count": 23359
+    },
+    {
+      "file": "lib/man/llvm/bin/llvm-as (C+2 tar)",
+      "bytes": 7350616,
+      "url_count": 3,
+      "urls": [
+        "http://llvm.org/):",
+        "https://github.com/llvm/llvm-project",
+        "https://github.com/llvm/llvm-project/issues/"
+      ],
+      "keyword_hits": {
+        "sentry": 2,
+        "segment": 5,
+        "signin": 2
+      },
+      "string_count": 53407
+    }
+  ],
+  "unknown_external_domains": [],
+  "verdict": "C03 static: install.sh 0 URLs/keywords; lanc 0 URLs (keyword hits are incidental Rust symbol/compiler substrings: isEntry/Segment); llvm-as only stock LLVM URLs (llvm.org/github llvm-project) and incidental substrings; no telemetry/auto-update/account endpoint in install.sh/lanc/llvm-as — runtime pcap/ss evidence required for final C03 conclusion",
+  "keyword_context_classification": {
+    "lanc": {
+      "sentry": "substring of Rust symbol names (parse_running_mmaps / isEntry…), not Sentry telemetry",
+      "segment": "l_borrow::Segment (compiler internal segment type), not analytics Segment",
+      "urls": "none"
+    },
+    "llvm-as": {
+      "sentry": "substring of isEntryBlock/isEntryValue (LLVM), not Sentry",
+      "segment": "LLVM Mach-O/AMDGPU/WinEH Segment strings, not analytics",
+      "signin": "substring of “signing”/“isEntry” strings, not account sign-in",
+      "urls": "only http://llvm.org/ and https://github.com/llvm/llvm-project (stock LLVM strings)"
+    },
+    "install.sh": {
+      "urls": "none",
+      "keywords": "none (no curl/wget/http/telemetry/update/account)"
+    }
+  }
+}

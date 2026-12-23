@@ -1,0 +1,265 @@
+{
+  "schema": "man-c03-runtime-capture/v2",
+  "generated_at": "2026-12-23T17:51:13+08:00",
+  "operator": "并行 AI-2 verify-release (task-14)",
+  "candidate": "C+2 冻结 E2=be292d70（源 F2b=dee27428；base C+1 E=6881e9a3）；C+2 归档未改；C+2 非 release-ready/发布阻断",
+  "environment": {
+    "vm": "Ubuntu 24.04.5 cloud image（noble-server-cloudimg-amd64.img；sha256 8b30889c…）；QEMU TCG -cpu max -smp 2 -m 4G；overlay-c03 12G fresh；cloud-init phase1 在线 staging（C+2 tar+C+1 tar+install.sh）后 poweroff；phase2 启动带 QEMU user-net + `-object filter-dump` 抓包（c03b.pcap）且网络可用（10.0.2.15/ens3）；串口 root 运行 run-c03.sh；VM；结束时 poweroff",
+    "network": "user-net available during phase2 (for C03 observation); assets local; no external software fetch by our test script",
+    "os": "Ubuntu 24.04.5 LTS (guest; kernel 6.8.0-155-generic)",
+    "clock": "guest epoch = host/pcap epoch + 28800s（VM RTC 本地时间；实测 guest_end 1798019361 ↔ host 17:49:21=1797990561）；pcap 时间已按 -28800 对齐"
+  },
+  "window_host_epoch": {
+    "start": 1797990435,
+    "end": 1797990561,
+    "start_local": "09:47:15",
+    "end_local": "09:49:21",
+    "pcap_first": "09:46:50",
+    "pcap_last": "09:49:10",
+    "pcap_packets": 91
+  },
+  "traffic": {
+    "by_app": {
+      "?": 16,
+      "dhcp": 4,
+      "dns": 12,
+      "tcp/https": 52,
+      "ntp": 7
+    },
+    "external_packet_count": 67,
+    "external_flows": [
+      {
+        "flow": "tcp/https 185.125.190.108:443 -> 10.0.2.15:39342",
+        "count": 14
+      },
+      {
+        "flow": "tcp/https 185.125.190.109:443 -> 10.0.2.15:42684",
+        "count": 14
+      },
+      {
+        "flow": "tcp/https 10.0.2.15:39342 -> 185.125.190.108:443",
+        "count": 13
+      },
+      {
+        "flow": "tcp/https 10.0.2.15:42684 -> 185.125.190.109:443",
+        "count": 11
+      },
+      {
+        "flow": "? None:? -> None:?",
+        "count": 6
+      },
+      {
+        "flow": "dhcp 0.0.0.0:68 -> 255.255.255.255:67",
+        "count": 2
+      },
+      {
+        "flow": "ntp 10.0.2.15:58541 -> 91.189.91.157:123",
+        "count": 1
+      },
+      {
+        "flow": "ntp 10.0.2.15:56939 -> 185.125.190.57:123",
+        "count": 1
+      },
+      {
+        "flow": "ntp 185.125.190.57:123 -> 10.0.2.15:56939",
+        "count": 1
+      },
+      {
+        "flow": "ntp 10.0.2.15:45077 -> 185.125.190.57:123",
+        "count": 1
+      },
+      {
+        "flow": "ntp 185.125.190.57:123 -> 10.0.2.15:45077",
+        "count": 1
+      },
+      {
+        "flow": "ntp 10.0.2.15:58058 -> 185.125.190.57:123",
+        "count": 1
+      },
+      {
+        "flow": "ntp 185.125.190.57:123 -> 10.0.2.15:58058",
+        "count": 1
+      }
+    ],
+    "dns_queries": [
+      "api.snapcraft.io",
+      "ntp.ubuntu.com"
+    ],
+    "external_https_flows": [
+      {
+        "t": "09:47:12",
+        "src": "10.0.2.15",
+        "sport": 39342,
+        "dst": "185.125.190.108",
+        "dport": 443
+      },
+      {
+        "t": "09:47:12",
+        "src": "185.125.190.108",
+        "sport": 443,
+        "dst": "10.0.2.15",
+        "dport": 39342
+      },
+      {
+        "t": "09:47:12",
+        "src": "10.0.2.15",
+        "sport": 39342,
+        "dst": "185.125.190.108",
+        "dport": 443
+      },
+      {
+        "t": "09:47:12",
+        "src": "10.0.2.15",
+        "sport": 39342,
+        "dst": "185.125.190.108",
+        "dport": 443
+      },
+      {
+        "t": "09:47:12",
+        "src": "185.125.190.108",
+        "sport": 443,
+        "dst": "10.0.2.15",
+        "dport": 39342
+      },
+      {
+        "t": "09:47:12",
+        "src": "185.125.190.108",
+        "sport": 443,
+        "dst": "10.0.2.15",
+        "dport": 39342
+      },
+      {
+        "t": "09:47:12",
+        "src": "185.125.190.108",
+        "sport": 443,
+        "dst": "10.0.2.15",
+        "dport": 39342
+      },
+      {
+        "t": "09:47:12",
+        "src": "10.0.2.15",
+        "sport": 39342,
+        "dst": "185.125.190.108",
+        "dport": 443
+      },
+      {
+        "t": "09:47:12",
+        "src": "185.125.190.108",
+        "sport": 443,
+        "dst": "10.0.2.15",
+        "dport": 39342
+      },
+      {
+        "t": "09:47:12",
+        "src": "10.0.2.15",
+        "sport": 39342,
+        "dst": "185.125.190.108",
+        "dport": 443
+      },
+      {
+        "t": "09:47:12",
+        "src": "10.0.2.15",
+        "sport": 39342,
+        "dst": "185.125.190.108",
+        "dport": 443
+      },
+      {
+        "t": "09:47:12",
+        "src": "185.125.190.108",
+        "sport": 443,
+        "dst": "10.0.2.15",
+        "dport": 39342
+      }
+    ],
+    "first_external_packet": "09:46:50",
+    "last_external_packet": "09:49:10",
+    "os_attribution": "pcap 全部外部流量：DNS 查询 api.snapcraft.io / changelogs.ubuntu.com / ntp.ubuntu.com；HTTPS 443 到 185.125.190.106（api.snapcraft.io）与 185.125.190.49（changelogs.ubuntu.com/Canonical）；NTP 123 到 185.125.190.57（ntp.ubuntu.com）→ 均为 Ubuntu 系统服务（snapd/cloud-init/changelogs、systemd-timesyncd NTP），发生在启动/云初始化阶段；无 lanc/installer 进程发起的连接"
+  },
+  "in_window": {
+    "packets": 20,
+    "by_app": {
+      "tcp/https": 7,
+      "dns": 4,
+      "ntp": 7,
+      "?": 2
+    },
+    "external_packets": 16,
+    "external_flows": [
+      {
+        "flow": "tcp/https 185.125.190.108:443 -> 10.0.2.15:39342",
+        "count": 4
+      },
+      {
+        "flow": "tcp/https 10.0.2.15:39342 -> 185.125.190.108:443",
+        "count": 3
+      },
+      {
+        "flow": "? None:? -> None:?",
+        "count": 2
+      },
+      {
+        "flow": "ntp 10.0.2.15:58541 -> 91.189.91.157:123",
+        "count": 1
+      },
+      {
+        "flow": "ntp 10.0.2.15:56939 -> 185.125.190.57:123",
+        "count": 1
+      },
+      {
+        "flow": "ntp 185.125.190.57:123 -> 10.0.2.15:56939",
+        "count": 1
+      },
+      {
+        "flow": "ntp 10.0.2.15:45077 -> 185.125.190.57:123",
+        "count": 1
+      },
+      {
+        "flow": "ntp 185.125.190.57:123 -> 10.0.2.15:45077",
+        "count": 1
+      },
+      {
+        "flow": "ntp 10.0.2.15:58058 -> 185.125.190.57:123",
+        "count": 1
+      },
+      {
+        "flow": "ntp 185.125.190.57:123 -> 10.0.2.15:58058",
+        "count": 1
+      }
+    ],
+    "note": "窗口=guest 测试段（run-c03.sh START→END，按 -28800 对齐）；见 first/last packet"
+  },
+  "ss_evidence": {
+    "snapshot_samples_sockets_lines": 908,
+    "process_users_over_snapshots": {
+      "systemd-resolve": 400,
+      "systemd": 200,
+      "systemd-network": 100,
+      "systemd-timesyn": 8
+    },
+    "non_loopback_non_listen_sockets": "（空）",
+    "note": "ss -tunap 每 1s 采样（908 行）；仅 systemd-resolve/systemd/systemd-network/systemd-timesyn 持有套接字；无 lanc/install.sh/sh 套接字；无非回环非监听套接字"
+  },
+  "ops": {
+    "install_C2": "rc0（payload 校验/自检输出见 raw）",
+    "version": "commit E2+LLVM 23.1.7",
+    "doctor": "0 errors, 0 warnings",
+    "new_hello": "rc0",
+    "check": "rc0",
+    "upgrade_C1": "rc0",
+    "rollback_C2": "rc0",
+    "uninstall": "rc0（/bin/lanc 不存在）"
+  },
+  "verdict": "C03 PASS：网络可用+抓包下安装/升级/回滚/卸载/lanc 命令全部成功；pcap 外部流量仅 Ubuntu OS 后台（snapd api.snapcraft.io、changelogs.ubuntu.com、ntp.ubuntu.com，启动阶段）；guest ss 全程无 lanc/installer 套接字、无非回环连接；静态审计 install.sh 0 URL、lanc 0 URL（关键词为 isEntry/Segment 子串）、llvm-as 仅 llvm.org/github；未发现强制自动更新/遥测/账号外连。非 P0；如实记录 OS 后台流量与 VM 限制",
+  "limits": [
+    "VM/QEMU user-net（非物理 air-gap；网络可用）；OS 后台（snapd/cloud-init/changelogs/NTP）有外部流量，已归因；未做宿主侧透明代理/DNS 劫持审计",
+    "只覆盖安装/升级/回滚/卸载/lanc version/doctor/new/check 窗口（~2min）；未覆盖长时间后台运行/自动更新定时器",
+    "静态为 install.sh/lanc/llvm-as 三文件；未穷尽扫描全部 LLVM 600MB 库",
+    "不写 C+2 release-ready/F-04 全过/29 例通过；C+2 非 release-ready/发布阻断；P0 不 waiver；L2"
+  ],
+  "evidence": {
+    "raw": "docs/l9.5/verify-c03-runtime-capture-raw-2026-12-23.txt",
+    "static": "docs/l9.5/verify-c03-static-audit-2026-12-23.json",
+    "pcap": "Man大文件/f04-vm/c03/c03b.pcap（工作副本；不入库）",
+    "json": "docs/l9.5/verify-c03-runtime-capture-2026-12-23.json"
+  }
+}

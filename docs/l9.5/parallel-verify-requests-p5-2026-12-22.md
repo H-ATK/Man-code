@@ -253,3 +253,17 @@
 - **V-481-3（C 与 C+1 区分）**：C 的 Linux tar/deb 仍**无 SBOM**（冻结，不重建）；C 证据按 `verify-f03-candidate-c-full-audit`/`verify-sbom-license-audit` 记录限制；**不得把 C+1 的 Linux SBOM 回填成 C 的证据**；C+1 另建一致集/审计/EV/readiness。
 - **给 independent（task-21/后续复评）**：IR-22 复审点 = Linux SBOM 落点/格式与 Windows 对齐（含 `-portable` 命名 quirk、creator 工具名）、C 与 C+1 区分、rpm 本地未读/真实 CI 自检证据、审计为 self-consistency（非构建来源/非 clean-VM）、F-01/F-03 关闭条件不变（F-04、F-02 余项、EV/readiness、独立/Lead 签核）；本修复**不代签**。
 - **边界**：repair 未改 C/归档/B5/crates/CI/release.yml；未跑 cargo/check/QEMU/VM/真实 full 构建（WSL 夹具、TEMP 布局）；未发布/未宣告 C+1；C+1 载体/完整/发布/是否含 B5 归 Lead/用户。
+
+
+### C03-RUNTIME-CAPTURE-2026-12-23（17:35 恢复后；verify）
+
+- **C03 已执行（PASS 限定）**：`verify-c03-runtime-capture-2026-12-23.{md,json}` + raw + `verify-c03-static-audit-2026-12-23.json`；clean Ubuntu VM + user-net + QEMU filter-dump pcap + `ss` 1s 采样；install/upgrade/rollback/uninstall/lanc version/doctor/new/check 全 rc0；外部流量仅 Ubuntu OS 后台（snapd api.snapcraft.io、DNS、NTP ntp.ubuntu.com），已归因；ss 无 lanc/install 套接字、无非回环非监听；静态 install.sh 0 URL、lanc 0 URL、llvm-as 仅 llvm.org/github；**不宣称绝对零外连；非 P0**。
+- 29 FI 计数更新：**EXECUTED_VERIFY 16 / PARTIAL 11 / NEEDS_MAINLINE 2 / NEEDS_DRILL 0**（仍不写 29/29）。
+- 恢复状态：repair FI-FIND-01/02 修复 WIP（install.sh 改动+`docs/l6/repair-485-*`；未交付）→ 等交付后 clean VM 复测写 `verify-fi-fix-retest-*`；H3 今晚 22:00 Lead 后台（verify 不启动）；readiness 待 independent P10 定稿；Linux 后期中断可选；Windows 批次 Lead/用户；E01/E02 主线/H3。
+
+
+### FI-FIX-RETEST-2026-12-23（verify clean VM；18:0x–18:11）
+
+- **FI-FIND-01/02 复测：19/19 PASS**（`verify-fi-fix-retest-2026-12-23.{md,json}` + raw + run.sh）；repair-485 `install.sh` 快照 `38645def…`（未交付时复测；待交付 hash 确认）；离线 Ubuntu clean VM；真 220MB loop ENOSPC 自动清理无半装；旧安装器复现半装；`--uninstall --force`/`--clean-partial` 清理；损坏 payload 拒绝/旧安装完整/有效包回滚回归；corrupt manifest/非 root 拒绝；`--modify-path` marker 成对；零残留。
+- **readiness c2 已按 P10 更新**：total **33**；EVIDENCE 4/PARTIAL 22/MISSING 0/ENV 4/BLOCKED 1/DEFECT **2**（REL-08 FI-FIND-01 P0/IR-31；REL-09 FI-FIND-02 P1/IR-32）；`scripts/verify-readiness-p10-overlay.py`；C+2 发布阻断/C+3 待定；不写 release-ready/29/29/F-04 全过；P0 不 waiver；L2。
+- 待：repair 提交/交付 hash 确认；independent/Lead 复核 IR-31/32；C+3 决策/重建→P11；F-02/F-03；H3 22:00；Windows 批次；E01/E02。

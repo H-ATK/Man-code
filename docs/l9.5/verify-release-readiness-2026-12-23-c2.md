@@ -1,4 +1,4 @@
-# 候选 C+2（release 标识 `be292d70`；源 `dee27428`；base C+1 `6881e9a3`）发布准备度审计（C p18 基线 + C+2 delta；**候选、未冻结收口；不写 release-ready/F-04 通过**）
+# 候选 C+2（release 标识 `be292d70`；源 `dee27428`；base C+1 `6881e9a3`）发布准备度审计（C p18 基线 + C+2 delta；**候选；17:35 开工/P10 定稿后更新：FI-FIND-01 P0/IR-31、FI-FIND-02 P1/IR-32 → DEFECT 2；C+2 发布阻断/C+3 待定；C03 已执行；非 release-ready/未发布；不写 release-ready/F-04 通过**）
 
 > 角色：并行 AI-2 `verify-release`（task-14）。Lead 指示：C+2 = C+1 E + repair 482/483 + E2；release `51250121568`；clean Win11 C+2 由 Lead；verify 做 C+2 9 项/Strict/audit-packages/WSL rpm/clean-SDK/smoke/档案/EV/readiness 并复审 clean Win11 证据；C+1/C 归档不动；B5 不入 C+2；不写 C+2 release-ready/F-04 通过；F-03/F-04 待 P8；F-01 已 closed（元数据）。
 > 证据：本文件 + `verify-release-readiness-2026-12-23-c2.json`（`scripts/verify-c2-readiness.ps1`；C p18 基线+C+2 delta） + `verify-candidate-c2-evidence-regen-plan-2026-12-23-p14.json` + `verify-f03-candidate-c2-full-audit-2026-12-23.{md,json}` + `verify-sbom-license-audit-be292d70-2026-12-23.{md,json}` + `verify-candidate-c2-{integrity,ci,release}-2026-12-23.json` + `verify-f04-windows-clean-sdk-{c2-inventory,c2,repair-smoke-c2,fix482,c1-fail}-2026-12-23.json` + `verify-f04-windows-clean-vm-c2-raw-2026-12-23.txt` + Lead `f04-windows-clean-vm-c2-2026-12-23.md`（main `3b0b94e2`）。C p18 原样保留；C+1 readiness（post-review）原样保留。
@@ -10,12 +10,12 @@
 - **计数（C+2 实测；attempt2）**：门 12:28:45–12:45:04（~979s）PASS：**1749/0/6**（tests 1753/ignored 6/cargo-passed 1747/reruns 2；QEMU boot smoke PASS；未单列 8/8）；**attempt1（12:19:41–12:27:28）失败**：`no_alloc_rejects_indirect_calls`（单测；单独重跑通过；疑似负载 flake；如实记录）；`manifest@E2` commit=F2b/tests=1749/candidate C+2；`counts@E2` commit=F2b/totals 1753/6/1747/1749/2；E2 资产 commit=E2。
 - **C+2 CI**：F2 `51244156779` success、F2b `51247221910` success（四 job；linux audit **1636/0/6/144/0**；windows doctor 0/0）；E2 `51249876607` 快照 in_progress（待回填）。
 
-## 2. 31 checks 汇总（C+2）
+## 2. 33 checks 汇总（C+2；P10 定稿后 +REL-08/REL-09 DEFECT）
 
 - **EVIDENCE_PRESENT 4**：REL-01、REL-02、REL-06、GL11D-07。
 - **PARTIAL 22**：GL09-01…11、GL10-S1…S5、GL11D-05、GL11D-06、GL11D-08、REL-03、REL-04、**REL-07**（29 FI 部分执行后：A 7/7 + Linux 子集 + B07 dnf + Lead Windows 证据；E01/E02 P0 待主线/H3；Windows 注入/C03/物理待；2 gaps 交 Lead/P8；无完整 P0 签核/发布检查表）。
-- **MISSING 0**；**ENV_BLOCKED 4**：GL11D-01/02/03、REL-05；**BLOCKED 1**：GL11D-04；**DEFECT 0**。
-- **release_gate_ready=false；Gate-L NOT_PASSED；1.0 未完成；无发布；P0 不 waiver；C+2 候选未冻结收口；不写 C+2 release-ready/F-04 通过。**
+- **MISSING 0**；**ENV_BLOCKED 4**：GL11D-01/02/03、REL-05；**BLOCKED 1**：GL11D-04；**DEFECT 2**：**REL-08（FI-FIND-01 P0/IR-31；install.sh payload 校验）**、**REL-09（FI-FIND-02 P1/IR-32；ENOSPC 半装清理/安全卸载）**（P10 定稿；原 31 项状态不变；total 31→33）。
+- **release_gate_ready=false；Gate-L NOT_PASSED；1.0 未完成；无发布；P0 不 waiver；C+2 含 install.sh P0/P1 → 不可 release-ready/发布阻断；C+3 待 Lead/用户定；不写 C+2 release-ready/F-04 全过。**
 - 关键项：**REL-02** 9 项/Strict/audit/WSL rpm/clean-SDK inventory+env 代理 hello/repair smoke（Inno 安装树 28/28）/**clean Win11 PASS**（Lead）；**REL-01** F-01 CLOSED_BY_REVIEW（元数据一致）；**REL-06** 元数据一致（P7 收口；F-03/F-04 重开非元数据）；**GL11D-07** C+2 CI（F2/F2b 四 job 绿；E2 待回填）；**GL11D-06** PARTIAL（tree-equiv）；**GL10-S4/GL11D-08/REL-04** PARTIAL（F-04 余项）；**REL-03** PARTIAL（CI 覆盖/IR-27 接入残余）。
 - **EV p14**：**ok 9 / stale 4 / missing 1 / drift 4**；ok=H3-SOAK-1/2、H2-NIGHTLY（12-22 批；按 base C 日期）、LINUX-AUDIT（C+2 重跑 git_head=E2）、COUNTS（源 F2b）、MANIFEST（源 F2b）、ARTIFACTS、SBOM-LICENSE、VERIFY-AUDIT；stale=CONFORMANCE、REALBENCH×2、ELF（tree-equiv）；missing=H3-OVERNIGHT；tree_equiv 6；drift 4。
 
@@ -54,3 +54,16 @@
 ## 5. 边界/待回填
 
 只读审计 + 归档 + 宿主 env 代理 smoke；clean Win11 由 Lead（VM；离线）；Inno 内部未直接读；API 匿名 rate limit（12:54–13:46）：release jobs/run、E2 CI check-runs 待回填（release 状态以 provenance + Lead 确认为准）；C+2 候选未冻结收口；不写 release-ready/F-04 通过；Gate-L NOT_PASSED；1.0 未完成；无发布；P0 不 waiver。
+
+## 8. 17:35 开工 + P10 定稿后更新（verify；2026-12-23 17:5x–18:xx）
+
+> 触发：用户 17:35“暂时就先这样。开始动工”（清单冻结/HOLD 解除）；independent P10 **定稿**（FI-FIND-01 P0/IR-31、FI-FIND-02 P1/IR-32、IR-30 closed、IR-33 收窄）；C03 已执行；repair-485 修复侧完成待交付。更新方式：`scripts/verify-readiness-p10-overlay.py`（增量 overlay；原 31 项状态不变；生成脚本 `verify-c2-readiness.ps1` 基线待同步）；备份 `verify-release-readiness-2026-12-23-c2.json.pre-p10.bak`（不入库）。
+
+- **summary（更新后）**：**total 33；EVIDENCE 4 / PARTIAL 22 / MISSING 0 / ENV_BLOCKED 4 / BLOCKED 1 / NOT_RUN 0 / DEFECT 2**；`release_gate_ready=false`；**不写 C+2 release-ready/F-04 全过/29/29；P0 不 waiver；L2**。
+- **DEFECT 2（新增）**：**REL-08 = FI-FIND-01（D01）P0/IR-31 OPEN**（C+2 旧 install.sh 升级/回滚不校验 payload；0B bin/lanc --force rc0；version/doctor 无输出 rc0 → 静默损坏安装；P10 定稿 P0；阻断；不 waiver）；**REL-09 = FI-FIND-02（B08）P1/IR-32 OPEN**（Linux fresh ENOSPC 半装无 manifest；--uninstall/--force 拒绝；F-02/F-03；不 waiver）。**C+2 含旧 install.sh → 不可 release-ready/发布阻断；C+3 待 Lead/用户定；修复→clean VM 复测→P11；C+2 E2 保留为缺陷/证据候选，不静默改；C/C+1/C+2 归档保留；B5 不入**。
+- **F-04/F-03/F-02**：**F-04 = CLOSED_WITH_LIMITATIONS 不变**（用户签核+P9；非全过；限制 7 项）；**F-03 OPEN**；**F-02 余项 OPEN**；F-03 不随 F-04 关闭；IR-30 → CLOSED_BY_REVIEW（P10 定稿）；IR-29 OPEN；IR-33 收窄（readiness 已反映 2 gaps；F-04 记录 L27/L44 残余由 Lead 同步）。
+- **29 FI**：**EXECUTED_VERIFY 16 / PARTIAL 11 / NEEDS_MAINLINE 2（E01/E02 P0）/ NEEDS_DRILL 0**；**C03 已执行**（`verify-c03-runtime-capture-2026-12-23.{md,json}` + raw + static audit；PASS 限定；网络可用+filter-dump pcap+ss 1s；外部流量仅 Ubuntu OS 后台 snapd/DNS/NTP 并归因；ss 无 lanc/install 套接字、无非回环非监听；静态 install.sh 0 URL/lanc 0 URL；**不宣称绝对零外连**；非 P0）；仍**不写 29/29**；E01/E02（主线/H3 今晚 22:00）、Windows 注入（Lead/用户）、物理/arm64/真实断电、Linux 后期中断（可选）待。
+- **repair-485**：修复侧完成（payload 校验/自检/回滚校验/ENOSPC 清理/`--uninstall --force`/`--clean-partial`；fixtures 57+70；真实 C+2 tar 22/0；WSL）；**未交付/未提交**；verify clean VM 复测待做（**真 220MB loop ENOSPC**、截断/0B payload 拒绝、有效包回滚回归、半装清理/卸载）→ 写 `verify-fi-fix-retest-*`；不把 WSL 结果当 clean VM 复测。
+- **FI-FIND-01/02 clean VM 复测（18:0x–18:11）**：**19/19 PASS**（`verify-fi-fix-retest-2026-12-23.{md,json}` + raw；repair-485 `install.sh` 快照 `38645def…`；离线 VM；真 220MB ENOSPC；损坏 payload 拒绝/不静默损坏/回滚回归/半装 `--uninstall --force`/`--clean-partial` 清理；零残留）→ 支撑 IR-31/IR-32 修复复核；**C+2 仍含旧 install.sh → DEFECT 2 保持/发布阻断；C+3 待定；F-02/F-03 不关闭；不写 29/29、F-04 全过、C+2 release-ready；P0 不 waiver；L2**。
+- **C03/多窗口**：C03 非 P0；OS 后台流量如实记录；不以此代替 FI-FIND 修复/Windows 批次。
+- **结论**：P10 定稿后 readiness 已反映 2 gaps（DEFECT 2）；**C+2 仍非 release-ready/发布阻断；C+3 待定；不写通过/发布；P0 不 waiver；L2**。
