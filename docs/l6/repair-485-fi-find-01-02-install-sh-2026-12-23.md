@@ -59,3 +59,10 @@
 - **FI-FIND-01（P0）/ FI-FIND-02（P1）**：**485 修复侧完成**（修复+smoke/真实 tar 验证+F2P+证据）；**剩（owner/verify/环境）**：verify clean VM 复测（真 ENOSPC、FI-D01/B08）→ independent/Lead 复核 IR-31/IR-32 → **C+3 决策/重建**（Lead/用户）→ P11；F-02/F-03 收口；IR-29/临时目录/§18.8 等余项不动。
 - 交付：`dist/linux/install.sh`（修）、`install-smoke.sh`/`install-upgrade-smoke.sh`（fixtures+新用例）、证据 `docs/l6/repair-485-*`、`docs/l7/release-fault-injection-smoke-linux.md` §7、`docs/l7/release-candidate-assets-2026-12-22.md` §9、待修/索引/验收。
 - 提交：等主线 B5-R25 门结束（lock owner `mainline B5-R25 E01/E02 evidence + backfill 17:39:09`；D91 门中只读）；只 add 自己文件；不碰 crates/CI/主线 WIP。
+
+## 6. 追加（486）：交付 hash 确认 + verify clean VM 复测 19/19 PASS
+
+- 485 提交：**`28cecbb6`**（18:14 push）；`dist/linux/install.sh` sha256 **`38645def84d79e5476d32696fb871fb8a3419ebc6a94e2e71ed9c2cd2fb382a1`** = verify clean VM 复测快照 `install-new.sh` sha256 前缀 `38645def`（逐字节一致）；`install-smoke.sh` `5989103a…`、`install-upgrade-smoke.sh` `f2cae6d7…`。
+- verify **clean VM 19/19 PASS**（`6f169526`；`docs/l9.5/verify-fi-fix-retest-2026-12-23.*`）：真 220MB loop ENOSPC → 自动清理无半装（D1）；旧 installer 基线复现半装（D2，F2P）；损坏 incoming/old payload（0B lanc/README 篡改）`--force` 拒绝 rc1 且旧安装完整可运行（B1/B3/B4）；有效 C+1↔C+2 升级/回滚/卸载回归（B2/B5/B6/C3）；半装 plain 拒绝 → `--uninstall --force`/`--clean-partial` 清理（D3/D4/D5）；损坏 manifest 拒绝（E1）；非 root `/opt` 拒绝（E2）；modify-path 成对（E3）。
+- 边界：VM 为 QEMU TCG 非物理；复测快照=交付（已确认）；FI-FIND-01 回滚恢复树损坏负例未在真 tar 注入（fixtures 5c 覆盖）；不含 Windows/F-02 余项。
+- 详见 `docs/l6/repair-486-fi-retest-confirmation-2026-12-23.md`。
