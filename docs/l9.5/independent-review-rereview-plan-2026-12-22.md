@@ -271,3 +271,19 @@
   5. **P0/Gate-L**：GAP-25/GL-11 主线进展；29 FI 余项（H3、Windows FI、物理/arm64/真实断电）；P0 不 waiver。
   6. **F-02/F-03/IR-29/IR-22/IR-24/28**：按 owner/verify/签核；F-04 不变；IR-09–12 PARTIAL；IR-04/08/16/22 FIXED。
   7. **回填**：Lead 同步 manifest/F-04/HANDOFF/readiness；verify 保持更正块+历史；P13 复核 IR-36/37（如后续变更）/IR-35/H3/Windows FI/C+3 冻结。
+
+---
+
+## 21. P13（C+3 候选冻结 + Windows clean Win11 FI + IR-38）与 P14 触发（2026-12-23 20:23–20:55）
+
+> 详证：`independent-review-p13-c3-freeze-winfi-2026-12-23.md`；候选 C §16；矩阵 P13；状态 v13。**不代签/不写 C+3 release-ready/发布/全过；P0 不 waiver；L2**。
+
+- **已核（P13）**：C+3 候选冻结 D119（`61876013`）有效（E4 `9b504a93`；归档 `candidate-c3-9b504a93` 10/10 bad=0；C+2 9/9 bad=0；D116 本地重打/`run_id=local`/非 GHA/未上 dev-latest/无签名；非 release-ready/未发布；发布由用户/当前不建议；C+2 保留；B5 不入；携带 IR-35/F-03/F-02/F-04/H3/29FI/P0）；Windows clean Win11 FI 审阅（full/portable/Inno PASS；C+2↔C+3 同版本升级/回滚 PASS；B05/D03(safe uninstall)/B08/B09/D04 PASS 限定；B01/B02/B03/E03 PARTIAL；D01/B04 未跑；同 VM/在线未抓包；B10 未复跑）；**IR-38 [P2] OPEN**（D03：损坏 install-manifest → --version/doctor rc0 无告警；doctor 0/0；D16 ok；Inno 卸载安全；Linux install.sh fail-closed）；**IR-35 保持 OPEN**；P11 FI 闭合（IR-31/32 CLOSED_BY_REVIEW）与 C+3 冻结不变；H3 22:00 未启动；29FI 17/12/0/0（Windows FI 待 verify 归并）。
+- **P14 触发/复评项**：
+  1. **H3 22:00/E02**：H3 8h 完成 → E02/H3/29FI（17/12/0/0→…）；不写 29/29；P0 不 waiver。
+  2. **Windows FI verify 归并**：29FI/readiness（B05/D03/B08/B09/D04 限定 PASS；B01/B02/B03/E03 PARTIAL；D01/B04 未跑）。
+  3. **IR-38**：verify Linux/C+3 损坏 install-manifest 场景（`--version`/`doctor`/`--uninstall`/升级）；决定期望（doctor 告警/错误+修复指引，或文档化限制）+回归测试；明确 D16 是否应覆盖 install-manifest；补入 C+3 冻结携带项；P14 复核。
+  4. **IR-35**：C+3 Rocky/RHEL/Fedora 复测或限定；musl/C+2 LLVM；clean-SDK env；0.1.0↔0.1.1 夹具；B04；D01 Windows 回滚失败；E03 DLL/CRT/入口；B01 UAC；全新快照/离线抓包；F-04/F-03 不因此关闭。
+  5. **C+3 发布决定（用户；当前不建议）**：C+3 已冻结候选；非 release-ready；发布由用户；C+2 保留（DEFECT 2；只读）；C+1/C 保留；B5 不入；dev-latest=R27（B5）非 C+3；无 GHA release；不写发布/全过/Gate-L/1.0。
+  6. **Lead/verify housekeeping**：manifest c3.status/c3.next/verify_commit/F-04 L44/HANDOFF/readiness c3；freeze 文档 dev-latest R26→R27；C+3 freeze carry 补 IR-38；Windows FI 归并；C+2 归档/fixtures 只读。
+  7. **P0/Gate-L**：GAP-25/GL-11 主线进展；P0 IR-01/02/03；29FI 余项（H3/E02、Windows FI 部分、物理/arm64/真实断电）；F-02 余项/F-03；IR-24/28/29；P14 复核。

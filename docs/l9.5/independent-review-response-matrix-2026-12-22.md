@@ -425,3 +425,31 @@
 | C+2 / C+1 / C | C+2 完整性恢复（DEFECT 2 保留；非 release-ready；归档/fixtures 只读）；C+1 9/9；C 未变 |
 | 证据/commit | verify `bfae16b8`（IR-36/37 复核/更正已提交）；D118 `273f1498`；P11 `b831db43`；E4 `9b504a93` |
 | 总判定 | **Gate-L NOT PASSED；1.0 未完成；无发布；C+3 未冻结/非 release-ready/未发布；P0 不 waiver；L2** |
+
+---
+
+## P13：C+3 候选冻结（D119）复核、Windows clean Win11 FI 审阅与 IR-38（2026-12-23 20:23–20:55）
+
+> 详证：`independent-review-p13-c3-freeze-winfi-2026-12-23.md`；状态 v13；候选 C §16；复评计划 §21。**不代签/不写 C+3 release-ready/发布/全过；P0 不 waiver；L2**。
+
+### P13 状态表（38 发现；v13）
+
+| 状态 | 计数 | 发现 |
+|---|---|---|
+| CLOSED_BY_REVIEW | **21** | P0 1：IR-31；P1 7：IR-05/07/15/20/26/32/36；P2 13：IR-13/14/17/18/19/21/23/25/27/30/33/34/37 |
+| CLOSED_WITH_LIMITATIONS (user signoff) | 1 | IR-06（F-04；非全过） |
+| FIXED_AWAITING_REVIEW | 4 | IR-04/08/16/22 |
+| PARTIAL | 4 | IR-09/10/11/12 |
+| **OPEN** | **8** | **P0 3**：IR-01/02/03；**P2 5**：IR-24/28/29/35/**38**；P1 0 |
+
+### P13 关键判定
+
+| 项 | 判定 |
+|---|---|
+| **C+3 候选冻结（D119）** | **核实成立**：E4 `9b504a93`；归档 `candidate-c3-9b504a93`（P13 复算 **10/10 bad=0**；C+2 9/9 bad=0）；D116 本地重打/`run_id=local`/非 GHA/未上 dev-latest/无签名；**非 release-ready、未发布；发布由用户；当前不建议发布**；C+2 保留（DEFECT 2；只读）；B5 不入；携带 IR-35/F-03/F-02/F-04/H3/29FI/P0；**建议补 IR-38** |
+| **Windows clean Win11 FI** | C+3 full/portable/Inno PASS；C+2↔C+3 同版本载荷升级/回滚 PASS（E2↔E4）；B05 PASS、B08/B09/D04 PASS（限定）、D03 安全卸载 PASS+观察；B01/B02/B03/E03 PARTIAL；D01/B04 未跑；同 VM/非全新快照/在线未抓包；B10 未复跑；**P11 FI 闭合与 C+3 冻结不变**；verify 归并 29FI/readiness 待做 |
+| **IR-38 [P2] OPEN（新）** | D03 观察：损坏已装 `install-manifest.json` 后 `--version`/`doctor` 均 rc0、无告警（doctor 0 errors/0 warnings；D16 仍 ok 476 文件）；Inno 卸载安全（exit0/零残留/PATH/菜单/注册项恢复）；Linux install.sh fail-closed；**诊断/完整性检出缺口**（非数据丢失、非 P0/P1）；需 verify Linux/C+3 确认+期望（告警/错误或文档化限制）+测试；**不阻断 C+3 冻结/FI 闭合；列入冻结携带项** |
+| **IR-35 [P2] OPEN** | Windows FI 补 C+3 Windows 新 hash 证据（full/portable/Inno、升级/回滚、B05/D03/B08/B09/D04、部分 B01/B02/B03/E03）；仍缺 C+3 Rocky/RHEL/Fedora、musl/C+2 LLVM、clean-SDK env、0.1.0↔0.1.1 夹具、B04、D01 回滚失败、E03 DLL/CRT/入口、B01 UAC、全新快照/离线抓包；F-04/F-03 不因此关闭 |
+| P11 FI 闭合 | **不变**：IR-31/IR-32 保持 CLOSED_BY_REVIEW；C+3 归档 10/10、C+2 9/9；F-03/F-02 OPEN；F-04 不变 |
+| 状态/待办 | H3 22:00（20:2x 未启动；queued 17:36）；29FI 17/12/0/0（Windows FI 待 verify 归并；非 29/29）；F-03/F-02 OPEN；F-04 不变；P0 不 waiver；L2；housekeeping（manifest c3.status/next、verify_commit、F-04 L44、HANDOFF、freeze dev-latest R26→R27） |
+| 总判定 | **Gate-L NOT PASSED；1.0 未完成；C+3 已冻结为候选但非 release-ready、未发布；无发布；P0 不 waiver；L2** |

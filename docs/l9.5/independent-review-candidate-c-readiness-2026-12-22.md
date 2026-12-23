@@ -394,3 +394,16 @@
 - **C+3 冻结建议**：P12 建议 Lead/用户**可冻结 C+3 为候选**（E4 `9b504a93`；本地重打归档 `candidate-c3-9b504a93`）；携带“非 release-ready/未发布/非 GHA/IR-35 边界/F-02/F-03/F-04/P0 不 waiver/29FI/H3/Windows FI”声明；**发布由用户**；不写 release-ready/发布/全过/Gate-L/1.0。
 - **计数**：37 发现；CLOSED_BY_REVIEW **21**（P0 1/P1 7/P2 13）；CLOSED_WITH_LIMITATIONS 1；FIXED 4；PARTIAL 4；**OPEN 7**（P0 3：IR-01/02/03；P2 4：IR-24/28/29/35）。
 - **状态**：C+3 未冻结/非 release-ready/未发布；C+2 保留缺陷候选（已恢复/复核；DEFECT 2）；C+1/C 保留；B5 不入；dev-latest=B5 非 C+3；无 GHA release；**Gate-L NOT PASSED；1.0 未完成；无发布；P0 不 waiver；L2**。
+
+---
+
+## 16. P13：C+3 候选冻结（D119）、Windows clean Win11 FI 与 IR-38（2026-12-23 20:23–20:55）
+
+> 详证：`independent-review-p13-c3-freeze-winfi-2026-12-23.md`；矩阵 P13；状态 v13；复评 §21。**不代签/不写 C+3 release-ready/发布/全过；P0 不 waiver；L2**。
+
+- **C+3 冻结（D119 `61876013`）核实**：E4 `9b504a93`；归档 `candidate-c3-9b504a93`（P13 复算 10/10 bad=0；C+2 9/9 bad=0）；D116 本地重打/`run_id=local`/非 GHA/未上 dev-latest/无签名；**非 release-ready、未发布；发布由用户决定；当前不建议发布**；C+2 保留缺陷候选（DEFECT 2；只读）；B5 不入；携带 IR-35/F-03/F-02/F-04/H3/29FI/P0；**建议补 IR-38**。
+- **Windows clean Win11 FI（Lead；`winfi-c3-windows-2026-12-23.*`）**：C+3 full PASS（E4/LLVM 23.1.7/doctor 0/0/hello）；portable PASS slim（doctor exit1 预期）；Inno PASS（E4/0/0/hello）；C+2↔C+3 同版本载荷升级/回滚 PASS（E2↔E4）；B05 PASS（卸载 exit0/零残留/PATH 恢复/重装）；B08 有限 PASS（占位 exit4/prefix_lanc false）；B09 有限 PASS（缺失→重装修复）；D03 安全卸载 PASS+观察；D04 有限 PASS；B01/B02/B03/E03 PARTIAL；D01/B04 未跑；同 VM/非全新快照/在线未抓包；B10 未复跑。**不改变 P11 FI 闭合与 C+3 冻结；不关闭 F-04/F-03/F-02；29FI 归并待 verify。**
+- **IR-38 [P2] OPEN（新；D03 观察）**：损坏 `install-manifest.json` → `--version`/`doctor` 均 rc0、无告警（doctor 0 errors/0 warnings；D16 仍 ok 476 文件）；Inno 卸载安全；Linux install.sh fail-closed；诊断/完整性检出缺口；需 verify Linux/C+3 确认+期望（告警/错误或文档化限制）+测试；不阻断 C+3 冻结/FI 闭合；**列入冻结携带项**。
+- **IR-35 [P2] OPEN**：Windows FI 补 C+3 Windows 新 hash 证据；仍缺 C+3 Rocky/RHEL/Fedora、musl/C+2 LLVM、clean-SDK env、0.1.0↔0.1.1 夹具、B04、D01 回滚失败、E03 注入、B01 UAC、全新快照/离线抓包；F-04/F-03 不因此关闭。
+- **计数**：38 发现；CLOSED_BY_REVIEW **21**（P0 1/P1 7/P2 13）；CLOSED_WITH_LIMITATIONS 1；FIXED 4；PARTIAL 4；**OPEN 8**（P0 3：IR-01/02/03；P2 5：IR-24/28/29/35/**38**）。
+- **状态**：C+3 候选冻结、非 release-ready/未发布；C+2 保留（DEFECT 2；只读）；C+1/C 保留；B5 不入；dev-latest=R27（B5）非 C+3；无 GHA release；H3 22:00；29FI 17/12/0/0；F-03/F-02 OPEN；F-04 不变；**Gate-L NOT PASSED；1.0 未完成；无发布；P0 不 waiver；L2**。
