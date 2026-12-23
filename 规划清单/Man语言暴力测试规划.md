@@ -1,5 +1,8 @@
 # Man 语言暴力测试规划
 
+> **2026-12-23 16:50 校准（清单整理/HOLD）**：工程 **HOLD**（只读核对，不开始干活）。服务器线删除（D108）；聚焦**嵌入式（32/64，无 8/16；Xtensa Tier3 规划）+ 独立生态**（D109）；1.0 = Gate-L + 其余设计清单项（服务器除外，其余无排除项）。**F-04 = CLOSED_WITH_LIMITATIONS（非全过）；F-03/F-02 余项 OPEN；FI-FIND-01 P0/FI-FIND-02 P1（P10 初步）→ C+2 不可 release-ready/C+3 待定；29 FI 15/11/2/1（非 29/29）；H3 取消/待重排；P0 不 waiver；Gate-L NOT PASSED；1.0 未完成；无发布；L2。** 本清单中服务器/发射/旧优先级以 D108/D109 与 `HANDOFF.md`/`Man计划总览-2026-12-23.md` 为准。
+
+
 > **位置（2026-12-19）**：本清单已迁入 `Man语言开发\规划清单\Man语言暴力测试规划.md`；旧 Desktop 根路径与 `workspace/planning` 镜像已失效。
 
 > 目标：用**独立 AI** 对 Man 语言从源码层到代码层做一次尽可能暴力的测试，找 P0/P1，不是“跑一遍 happy path”。
@@ -378,3 +381,9 @@ Suggested regression: ...
 ## 12. 一句话
 
 **这份规划不是“跑一遍测试”，而是“独立 AI 用 fuzz + 矩阵 + 差分 + 对抗输入，从 lexer 到 LLVM 到 QEMU 找 P0/P1，并留下可复现证据”；测试 AI 只读产品源码，测试产物只进 `Man-测试`。**
+
+## 2026-12-23 H3/29 FI 校准
+
+- H3-overnight（IR-24）：HOLD 已取消/未启动（原 22:00 job kill）；清单完成/用户开工后重排；H3 5×/3× 已有；8h overnight 仍缺。
+- 29 FI：15/11/2/1（A 7/7；Linux 子集；B07 dnf PASS；非 29/29）；**FI-FIND-01 P0/FI-FIND-02 P1（P10 初步）** → F-02/F-03/C+2 阻断/C+3；E01/E02 P0 需主线/H3；Windows/物理/arm64/C03 待。
+- 只读核对（HOLD）；不默认 waiver；P0 不 waiver；不写 29/29。

@@ -3,6 +3,8 @@
 > 2026-12-22 Lead 整理：本文件只保留 Gate/阶段定义；D93–D103 通知/Lead 留言已删，规则见 `AGENTS.md`，当前见 `HANDOFF.md`，决策见 `设计文档/19`。
 > **D103**：1.0 完整交付 = Gate-L + 全部设计清单项（含原 1.x/后-BOMB/可选的设计项）；无排除项；**主线先、其他后**；BOMB-01 既有清单不变；旧“可选/1.x/后-BOMB”标签按 D103 纳入 1.0（硬平台边界与 D103 明列的非目标除外）。Android 相关设计已删除。
 
+> **2026-12-23 16:50 清单整理/HOLD 校准（D108–D111）**：**工程 HOLD（只读核对清单；不开始干活）**。服务器线删除（D108）；聚焦嵌入式+独立生态（D109）；Xtensa Tier3 规划/spike（不入 Gate-L/1.0 must；语言零改动）；8/16 仍不做；32/64 优先。**F-04 = CLOSED_WITH_LIMITATIONS（用户签核 + independent P9；非全过）；F-03 OPEN；F-02 余项 OPEN**；29 FI 15/11/2/1（非 29/29）；**FI-FIND-01 P0（P10 初步）/FI-FIND-02 P1 → C+2 不可 release-ready；C+3 待定**；H3 已取消/未启动；P0 不 waiver；Gate-L NOT PASSED；1.0 未完成；无发布；L2。详见 `HANDOFF.md`/`Man计划总览-2026-12-23.md`。
+
 ## 0. 先拆词（防止 AI 误读）
 
 | 词 | 含义 | 当前 |

@@ -1,5 +1,8 @@
 # Man-App 应用版路线（Pure 系统应用专用；ED-56）
 
+> **2026-12-23 16:50 校准（清单整理/HOLD）**：工程 **HOLD**（只读核对，不开始干活）。服务器线删除（D108）；聚焦**嵌入式（32/64，无 8/16；Xtensa Tier3 规划）+ 独立生态**（D109）；1.0 = Gate-L + 其余设计清单项（服务器除外，其余无排除项）。**F-04 = CLOSED_WITH_LIMITATIONS（非全过）；F-03/F-02 余项 OPEN；FI-FIND-01 P0/FI-FIND-02 P1（P10 初步）→ C+2 不可 release-ready/C+3 待定；29 FI 15/11/2/1（非 29/29）；H3 取消/待重排；P0 不 waiver；Gate-L NOT PASSED；1.0 未完成；无发布；L2。** 本清单中服务器/发射/旧优先级以 D108/D109 与 `HANDOFF.md`/`Man计划总览-2026-12-23.md` 为准。
+
+
 > 位置：`Man语言开发\规划清单\Man-App应用版路线.md`；2026-12-19 用户澄清：“**Man 语言本身只是系统性开发语言。而应用开发那一侧是 Man 语言的另一个版本，专门用于 Pure 系统应用开发。**”
 > 关联：**ED-56**、ED-54/ED-55、`BOMB-01全栈首发清单.md`、`全栈炸弹首发与野蛮生长.md`、`docs/strategy/man-language-family-platform-plan.md`（MLF）、Pure 09/10/11、编辑器 26 章 DM-APP。
 > 状态：**定位/路线稿，未实现**；Gate-L 仍未过；不写实现。正式名 **Man-App / Man 应用版**（2026-12-19 用户确认；不要与 `Man-ui-application` 应用 UI 库混淆）。

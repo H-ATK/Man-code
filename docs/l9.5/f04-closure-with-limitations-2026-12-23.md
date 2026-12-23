@@ -24,10 +24,10 @@ F-04 clean 环境/安装/升级回滚验证，按以下限制关闭：
 
 ## 3. 仍 OPEN（不随 F-04 关闭）
 
-- **F-03 保持 OPEN**：待 F-02 余项（断电/磁盘满/clean Windows/arm64/Inno 完整等）、H3-overnight（IR-24）、29 FI（0/29）、P0（IR-01/02/03）、IR-22 限制/F-06、independent/Lead 签核；不写“F-03 全关”。
+- **F-03 保持 OPEN**：待 F-02 余项（断电/磁盘满/clean Windows/arm64/Inno 完整等）、H3-overnight（IR-24；HOLD 取消/待重排）、29 FI（15/11/2/1；非 29/29；FI-FIND-01 P0/FI-FIND-02 P1 → F-02/F-03）、P0（IR-01/02/03）、IR-22 限制/F-06、independent/Lead 签核；不写“F-03 全关”。
 - **F-02 余项**：硬断电/磁盘满/arm64/Inno 完整等；RHEL/Rocky 9 边界已文档化。
-- **H3-overnight**：IR-24；今晚 22:00 C+2 worktree 8h（D109）。
-- **29 FI**：0/29；verify 出执行计划/跑可执行项；物理/不可执行项逐项交用户签，不默认 waiver。
+- **H3-overnight**：IR-24；**HOLD 取消/未启动**（原 22:00 job 已 kill；清单完成/开工后重排）。
+- **29 FI**：**15/11/2/1（非 29/29；FI-FIND-01 P0/FI-FIND-02 P1；E01/E02 P0；C03 待演练；Windows/物理/arm64 待）**；不默认 waiver、P0 不 waiver。
 - **P0/GAP-25/GL-11/1.0 其余线**；**Gate-L NOT PASSED；1.0 未完成；无发布**。
 
 ## 4. 限制/不宣称
@@ -41,5 +41,5 @@ F-04 clean 环境/安装/升级回滚验证，按以下限制关闭：
 - **2 个真实 gap（交 repair/independent 定级；F-02/F-03；非本线改 dist；不默认 waiver）**：
   - **FI-FIND-01（D01）**：`install.sh` 升级/回滚不校验 payload；旧包 `bin/lanc` 截 0 字节仍 `--force` rc0；`lanc --version` 无输出 rc0、doctor rc0 无输出 → 静默损坏安装；有效包 `--force` 恢复；tar 级损坏已捕获。**Lead 暂按阻断处理（P1/P0-candidate，待 independent 定级；不写“非 P0”轻放）**；建议 install.sh 复制后自检/升级前校验；修复 owner=repair/待修。
   - **FI-FIND-02（B08）**：Linux fresh 安装 220MB 磁盘满→ENOSPC rc1 明确，但**留半装**（无 manifest）；`--uninstall`/`--force` 均拒绝（"Refusing to guess..."）；恢复=手工 rm -rf；建议 fresh 失败清理/事务化；F-02；修复 owner=repair/待修。
-- **F-04 记录更新**：§1.4 由“未做”改为“Linux 子集已做（含 2 gaps）；Windows/物理/后期未做”；F-04 带限制关闭状态不变（待 independent P10 复核后最终）；**F-03 保持 OPEN**（F-02 余项/FI-FIND-01/02/H3/29 FI/P0/IR-22/29/30）。
+- **F-04 记录更新**：§1.4 由“未做”改为“Linux 子集已做（含 2 gaps）；Windows/物理/后期未做”；**F-04 带限制关闭不变（independent P10 初步：不变；P10 未定稿；HOLD）**；**F-03 保持 OPEN**（F-02 余项/FI-FIND-01/02/H3/29 FI/P0/IR-22/29/30）。
 - **readiness c2**（verify）：REL-07 MISSING→PARTIAL；**EVIDENCE 4/PARTIAL 22/MISSING 0/ENV 4/BLOCKED 1/DEFECT 0**；release_gate_ready=false；C+2 冻结 E2 非 release-ready/未发布。

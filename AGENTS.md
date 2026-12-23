@@ -2,9 +2,7 @@
 
 > 2026-12-22 Lead 整理：只保留当前有效规则；旧进度、重复 D 通知、旧 Lead 留言已删（历史见 git 历史）。**决策全文以 `设计文档/19` 为准**，本文只做当前口径索引。
 > 许可证：**MITNC-1.0（MIT + NO CLAUDE，SPDX `LicenseRef-MITNC-1.0`）**，见根目录 `LICENSE`；属 source-available，不是 OSI 开源/FSF 自由软件；排除 Anthropic。
-> ▶ **2026-12-23 16:15 用户“全按建议来”：工程恢复（pause lifted）**。D109 已落：Xtensa Tier 3 规划+spike（语言零改动、不入 Gate-L/1.0 must）；嵌入式先便宜 32 位（M0+/M3/M4/M7/M33、RV32/RV64）；Pure 安全双档/本地审计/严格兼容隔离/红队+独立评审；F-04 带限制关闭落库、F-03 保持 OPEN；恢复优先级=主线 B5-R25+ 与 P0/GAP-25/GL-11、H3 8h overnight 今晚 22:00、29 FI 计划/可执行项、F-02；独立生态开放 C ABI/SDK/registry；**主线 B5-R25+ 需主线会话恢复**；verify/independent 已恢复；详见 HANDOFF/D109。
-> ▶ **2026-12-23 11:23 用户恢复（“开始。win11 装好了”）**：暂停解除；C+1 release `51212950776`/审计/归档完成；independent task-21 启动；verify 恢复 Fedora/C+1 clean VM；F-04 Windows 已由用户手动装好（Hyper-V BIOS VM），Lead 做安装/升级/回滚验收；主线 B5-R23+ 恢复；详见 HANDOFF。
-> ▶ **2026-12-22 18:50 用户恢复（重启后）**：Hyper-V/WSL 功能已 Enabled；WSL 更新慢/待装不阻塞；主线 B4-R6、修复 F-03 优先、docs task-13、verify task-14、independent task-15 恢复；不再自动暂停；详见 `HANDOFF.md`。
+> ⏸️ **2026-12-23 16:50 用户指示：先整理所有计划清单与给 AI 的文档，让各 AI 先核对清单；清单还没改完，先不要开始干活（HOLD）。** 只读核对、不开始实现/修复/复测/VM/H3/抓包/提交/抢锁；总入口 `规划清单/Man计划总览-2026-12-23.md`（draft），待 Lead/用户宣布清单完成再开工。**H3 已取消/未启动；FI-FIND-01/02 修复暂缓（P10 初步：01 P0/02 P1；C+2 不可 release-ready，C+3 待定）；mainline B5-R25+ 待恢复；F-04 已带限制关闭；F-03/F-02/H3/29 FI/P0 OPEN；C+2 非 release-ready/未发布；Gate-L NOT PASSED；1.0 未完成；P0 不 waiver；L2。**
 
 
 ## 0. 先读什么
@@ -24,7 +22,7 @@
 - **顺序**：先完成主线核心；其他线路在主线上线后按 D72 阶段推进；不抢主线 P0/资源；BOMB-01 既有清单/发射门不变。
 - **硬平台/硬件边界保留**：8/16 位、XT/AT、macOS host/target、Windows 内核驱动/反作弊、WebView/Electron、C++ ABI/动态加载、通用 Web/后端/云原生；**Xtensa 由 D109 改为 Tier 3 规划（厂商工具链/MIR→C 优先、先 spike、不入 Gate-L/1.0 must、语言零改动；ESP32/S3 先、S2/ESP8266 另列；不承诺全部 Xtensa）**；通用宏/L10 纳入 1.0 但不塞入语言核心。**服务器产品线/服务器完整栈/服务器 profile 已由 D108 从设计文档与 1.0 删除**；只保留 std/Pure 内部必需系统基础；**1.0 = Gate-L + 其余设计清单项（服务器除外，其余无排除项）**；聚焦嵌入式+独立生态。
 - **Android 相关设计/清单已彻底删除**：不再有 Android native/`.so`/JNI/NDK/`cdylib`/JNI 属性/Android 工程/测试/验收条目；不得恢复/写回。编辑器文档中的 Android Studio 风格/主题仅指 IDE 视觉交互参照，不是 Android 目标。
-- **当前阶段**：主线状态见 HANDOFF/台账（当前 B5；不写死在本文件）；Gate-L 未过；无任何已发布版本；1.0 未完成；不宣称完成/可用/已发布。
+- **当前阶段（HOLD）**：主线 B5-R24 已收口（1771；B5-R25+ 待恢复）；**清单整理中，工程暂停，AI 只读核对，不开始工作**；Gate-L 未过；C+2 冻结 E2 非 release-ready/未发布；无任何已发布版本；1.0 未完成；不宣称完成/可用/已发布。
 - **战略聚焦（D108，2026-12-23 用户）**：**服务器线路已从设计文档/1.0/路线图删除**（服务器应用/Web/后端/云原生、服务器完整栈 GAP-27、服务器 profile、服务器系统软件产品线）；只保留 std/Pure 内部必需系统基础；**聚焦嵌入式 + 独立生态**；**嵌入式仍不支持 8/16**，32/64 为主，优先便宜 32 位 MCU（Cortex-M0+/M3/M4/M7/M33、RISC-V RV32）与 64 位；**Xtensa 纳入 Tier 3 规划**（D109；厂商工具链/MIR→C 优先、先 spike、不入 Gate-L/1.0 must；ESP32/S3 先、S2/ESP8266 另列；不承诺全部；语言零改动）；**XT/AT 仍硬边界**；详见 19 D108/D109。
 
 ### 关键决策索引（全文 19 章）
@@ -41,15 +39,16 @@
 | D98/D99 | 单文件 `.manpkg` + 全量验证/模式强制 | 19 §4.21/§4.22 |
 | D101–D103 | 1.0 纳入全部设计清单项；主线先、其他后；无排除项 | 19 §4.24–§4.26 |
 | D108/D109 | 服务器删除；聚焦嵌入式+独立生态；Xtensa Tier 3 规划；Pure 安全口径；F-04 带限制关闭；恢复优先级；开放生态 | 19 §4.31–§4.32 |
+| D110/D111 | Pure CLI/凭据/改密（每窗口 step-up/TPM 密封/Argon2id/改密带外）；文件索引 DB（默认关）、安全组（本地）、可疑痕迹、IP 国家风险 | 19 §4.33–§4.34；Pure 14/22/13 |
 
 ## 2. 角色与写入规则
 
 - **Lead**：计划/设计/评审/验收/文档；**不写 Man 代码**。当前 Lead 负责 AI 规则/交接/规划文档整理与 D93–D103 文档落地。
-- **主线 AI**：Gate-L 主线代码/测试/证据；当前轮次见 HANDOFF/台账（当前 B4-R5；以主线台账为准）；**主线优先**。**修复 AI**：**只负责修**（待修清单/回归/待修小修）；不推新特性、不抢主线、不接新功能任务；**用户 2026-12-23 11:23 已恢复修复 AI；需要修由修复 AI 修，Lead 不再派修复子智能体**（不接新功能；**候选 C=`b1d569b8`/C+1 E=`6881e9a3` 已冻结，修复不得静默改；F-04 clean Win11 发现 `dist/package.ps1` 误排 `Uuid.Lib` → full/Inno 缺 `uuid.lib`，待修；新候选 C+2 由 Lead 定**；门中只读）。
+- **主线 AI**：Gate-L 主线代码/测试/证据；当前轮次见 HANDOFF/台账（B5-R24 已收口，B5-R25+ **HOLD 待恢复**）；**主线优先**；HOLD 期间只读核对。**修复 AI**：**只负责修**（待修清单/回归/待修小修）；不推新特性、不抢主线、不接新功能任务；**用户已开修复 AI；需要修由修复 AI 修，Lead 不再派修复子智能体**；**HOLD 期间修复暂缓；FI-FIND-01/02（install.sh payload 校验/ENOSPC 半装）待修**（不接新功能；**候选 C=`b1d569b8`/C+1 E=`6881e9a3` 已冻结，修复不得静默改；F-04 clean Win11 发现 `dist/package.ps1` 误排 `Uuid.Lib` → full/Inno 缺 `uuid.lib`，待修；新候选 C+2 由 Lead 定**；门中只读）。
 - **并行 AI-1 `docs-delivery`**（用户 2026-12-22 批准；`task-1`）：GL-05/06/07 + COMMON-01 文档/交付；只写 `docs/manual/**`、`docs/l7/dogfood-*`、`dogfood/**`、`docs/l9.5/gl-05/06/07/common-01/parallel-docs-*`、`scripts/manual-*`/`contract-*`；不碰核心/共享/主线 WIP；需要核心/CI 改动写请求给 Lead。
 - **并行 AI-2 `verify-release`**（`task-2`）：GL-09/10/11d + 安装/CI/Linux/真机验证；只写 `docs/l9.5/gl-09/10/11d/verify/release/parallel-verify-*`、`scripts/verify-*`/`linux-verify-*`/`install-verify-*`；不碰核心/共享/CI workflow；需要核心/CI 改动写请求给 Lead。
 - **独立评审 AI `independent-review`**（用户 2026-12-22 批准；`task-6`）：Gate-L/1.0 就绪度与证据 L2/L3 独立审计；**只读**，只写 `docs/l9.5/independent-review-*`；不实现、不改被审对象；独立于主线/docs/verify；向 Lead 汇报。
-- **并行 AI 共同规则**：主线优先；主线全量门/锁中只读、不跑 cargo/check.cmd、不抢全量门；只 add 自己文件、不碰主线 WIP；不修改共享文档/状态/台账；只清自己启动的进程；分工/写范围/任务见 `规划清单/Man并行AI分工与协作.md`；**当前并行 AI 为 `docs-delivery`、`verify-release`、`independent-review` 三个**（旧 inactive 子智能体不属于团队）。
+- **并行 AI 共同规则**：主线优先；主线全量门/锁中只读、不跑 cargo/check.cmd、不抢全量门；只 add 自己文件、不碰主线 WIP；不修改共享文档/状态/台账；只清自己启动的进程；分工/写范围/任务见 `规划清单/Man并行AI分工与协作.md`；**当前并行 AI 为 `docs-delivery`、`verify-release`、`independent-review`；HOLD 期间均只读核对，不开始工作/不提交**（旧 inactive 子智能体不属于团队）。
 - **源码边界**：只写本目录 `Man语言开发`；UI/编辑器/Pure/驱动各在自己仓库，不混放、不复制、不用路径依赖互相编译。
 - **锁**：共享文件/提交/全量门前抢 `C:\Users\20823\Desktop\Man本地文件\ai-write.lock`；释放后再离开。
 - **只提交自己的文件**：禁止 `git add -A`/`git add .`/整目录盲加；提交前核对 staged；不提交他人 WIP；不 force push/不改 remote/不 reset --hard/clean；push 只推 `main`。**不要把主线 WIP 代码/文档夹带进文档提交**。
@@ -85,7 +84,7 @@
 - **UI 三仓**：应用+编辑器 UI=`Man应用ui库`（U0–U5，Gate-E；编辑器 UI 需求在 `docs/editor-ui-requirements.md`）；系统 UI=`pure系统ui库`（U3/U4，Gate-S 后/P1–P4；D103 纳入 1.0）；嵌入式 UI=`embedded系统ui库`（post-Gate-E；EM-0..4；不依赖 Pure）。**三仓不混用、不复制**。
 - **四驱动库**：`驱动核心库`/`通用驱动库`/`iso驱动库`/`embedded驱动库`；全部 **post-Gate-E**；BSP 不进库；Pure 专用驱动进 iso；common/embedded 与 Pure 并行；不按驱动改语言；D57/D58。
 - **编辑器**：Gate-E；五模式 ISO/应用/嵌入式/驱动/库；库模式无 driver；E0 起全部 Man；D95 烧录 post-Gate-E；D97/D98/D99；Android 目标/JNI 已删除；Android Studio 风格仅参考。
-- **Pure**：Gate-S；**PC/桌面（D108 删除服务器 profile/GAP-27）**；`.pck`/`.gm` 不是库；W2/P5/W3/完整 U5/GAP-26 等按 D103 纳入 1.0；仍不进 Gate-L。**Pure 安全与可追踪为独立生态硬 NFR（D108），威胁模型/审计架构/验收待细化，不夸大绝对安全。**
+- **Pure**：Gate-S；**PC/桌面（D108 删除服务器 profile/GAP-27）**；`.pck`/`.gm` 不是库；W2/P5/W3/完整 U5/GAP-26 等按 D103 纳入 1.0；仍不进 Gate-L。**Pure 安全与可追踪为独立生态硬 NFR（D108）；D110 CLI/凭据/改密、D111 文件索引/安全组/可疑痕迹/IP 风险已入设计稿（未实现/不新增 Gate）；Pure 22 安全架构；不夸大绝对安全。**
 - **库/驱动/UI 发布**：D98 单文件 `.manpkg`（源码/IR + 可选目标静态对象 + manifest/签名/SBOM），**不是文件夹、不是 `.so`**；静态链接；源码仓不存构建产物；发 Releases/registry。D99 整包验证/模式/目标/符号/ABI/依赖/签名；编辑器不是唯一防线；跑测试只补充。当前无 `.manpkg`/验证器/registry。
 - **兼容**：D93 `compat/<item>/` 隔离、可选、非 TCB、可卸载；D94 AOT/胖包，不默认运行时翻译/VM；不新增语法/设备特判。
 
