@@ -7,7 +7,7 @@
   "auto_round_status": "B6-R14 完成（GAP-03 运行时下标多基保守化；borrow_soundness 56；测试 1788；门 1788/0/6/146+QEMU 8/8；R14 CI 待回填）；B6-R15–R40 自动继续（goal max=40 active；H3 8h 窗口约 06:02 到点，待 Lead/verify 复核）",
   "handoff_doc": "C:/Users/20823/Desktop/Man语言开发/规划清单/Man交接清单.md（2026-12-19 迁入项目仓；滚动交接清单：每轮结束直接覆盖“进行到哪一步/下一步做什么”；无 workspace 镜像；已列入 workspace 恢复清单检查）",
   "final_audit": "docs/l9.5/final-audit-2026-12-18-100.md（100/100 收口审计：91–100 已完成/未做/问题/继续方式；Gate-L 未过、无发布；额度用尽→自动轮次停止，需用户续期后从第 243 轮继续）；90/90 见 docs/l9.5/final-audit-2026-12-18-90.md；80/80 见 docs/l9.5/final-audit-2026-12-18-80.md；70/70 见 docs/l9.5/final-audit-2026-12-17-70.md；60/60 见 final-audit-2026-12-17-60.md；50/50 见 final-audit-2026-12-16-50.md",
-  "updated_at": "2026-12-24T06:01:47+08:00",
+  "updated_at": "2026-12-24T06:12:00+08:00",
   "commit": "c5f02341",
   "docs_commit": "4071026d",
   "worktree_clean": false,
@@ -796,25 +796,89 @@
   },
   "active_start": "2026-12-23T17:35:00+08:00",
   "h3": {
-    "status": "running_restarted_after_two_failed_starts",
-    "worktree": "Man大文件/candidate-c2-work",
+    "status": "completed_passed_pending_verify_and_independent_review",
+    "worktree": "Man大文件/candidate-c2-work @ be292d70 (clean)",
     "hours": 8,
+    "scale": 1.0,
     "job": "pwsh-20a17753d21944e4",
-    "started_at": "2026-12-23T22:02:06+08:00",
-    "expected_end": "~2026-12-24T06:02:00+08:00",
-    "evidence": "docs/l9.5/h3-soak-night-c2-2026-12-23.json",
-    "log": "C:\\ManVM\\h3-overnight-c2.log",
+    "started_at": "2026-12-23T22:02:07.9081573+08:00",
+    "ended_at": "2026-12-24T06:02:10.9859178+08:00",
+    "total_elapsed_s": 28803.08,
+    "iterations_run": 5639,
+    "passed": 5639,
+    "failed": 0,
+    "iteration_exit_codes": [
+      0
+    ],
+    "h3_exit": 0,
+    "verdict": "H3 SOAK PASSED",
+    "metrics": {
+      "100k-lines-fn": {
+        "elapsed_median_s": 1.67,
+        "elapsed_max_s": 4.95,
+        "rss_median_mb": 251.1,
+        "rss_max_mb": 283.3
+      },
+      "10k-fields-struct": {
+        "elapsed_median_s": 0.24,
+        "elapsed_max_s": 1.2,
+        "rss_median_mb": 4.7,
+        "rss_max_mb": 11.2
+      },
+      "10k-functions": {
+        "elapsed_median_s": 1.2,
+        "elapsed_max_s": 3.86,
+        "rss_median_mb": 152.9,
+        "rss_max_mb": 158.9
+      },
+      "200-deep-nesting": {
+        "elapsed_median_s": 0.24,
+        "elapsed_max_s": 1.19,
+        "rss_median_mb": 4.7,
+        "rss_max_mb": 5.3,
+        "metric_exit": 1,
+        "note": "H3 iteration ok; verify to confirm expected negative"
+      },
+      "many-blocks-4k": {
+        "elapsed_median_s": 0.47,
+        "elapsed_max_s": 1.89,
+        "rss_median_mb": 4.7,
+        "rss_max_mb": 47.9
+      }
+    },
+    "archive": {
+      "full_json": "C:\\Users\\20823\\Desktop\\Man大文件\\h3-2026-12-23\\h3-soak-night-c2-2026-12-23.json",
+      "json_bytes": 19905568,
+      "json_sha256": "8d71f211bbb9635b91c603c26a73c25875b24cc4a4684da65e3cd715d8d415ad",
+      "log_utf8": "C:\\Users\\20823\\Desktop\\Man大文件\\h3-2026-12-23\\h3-overnight-c2.log.txt",
+      "log_utf8_sha256": "30aa0fcbd8df28f934715bc4b3186c24253b0058d940b69983672528696343dd",
+      "log_utf16_bytes": 594863,
+      "log_utf8_bytes": 606149,
+      "sha256sums": "C:\\Users\\20823\\Desktop\\Man大文件\\h3-2026-12-23\\SHA256SUMS"
+    },
+    "summary": {
+      "json": "docs/l9.5/h3-soak-night-c2-2026-12-23-summary.json",
+      "md": "docs/l9.5/h3-soak-night-c2-2026-12-23-summary.md"
+    },
     "failures": [
       "22:00 first attempt blocked by PowerShell execution policy (no H3 iterations; log preserved)",
       "22:01 second attempt failed: pwsh not recognized; log preserved"
     ],
     "failure_logs": [
-      "C:\\ManVM\\h3-overnight-c2-failed-execpolicy-2026-12-23.log",
-      "C:\\ManVM\\h3-overnight-c2-failed-pwsh-notfound-2026-12-23.log"
+      "C:\\Users\\20823\\Desktop\\Man大文件\\h3-2026-12-23\\h3-overnight-c2-failed-execpolicy-2026-12-23.log",
+      "C:\\Users\\20823\\Desktop\\Man大文件\\h3-2026-12-23\\h3-overnight-c2-failed-pwsh-notfound-2026-12-23.log"
     ],
     "launch": "powershell.exe -NoProfile -ExecutionPolicy Bypass -File scripts\\stress-h3-soak.ps1 -Hours 8 -Scale 1.0 (process-scope bypass only)",
-    "note": "H3 NOT complete; E02 PARTIAL; IR-24 OPEN; 29FI still 22/7/0/0; log encoding UTF-16 (convert at closeout); non-scheduled task; rerun if session/host restarts",
-    "concurrency": "mainline continues pushing overnight (user D138); H3 runs in separate C+2 worktree, unaffected by commits, but shares CPU/disk with mainline gates/CI; elapsed/peak RSS carry concurrent-load noise; evidence must state non-quiet-host; stability judged by exit/H3 STRESS PASSED/fail counts, not drift as performance"
+    "concurrency": "mainline B6-R2 (22:10) -> B6-R14 (06:01) pushed + gates/CI concurrently; H3 in separate C+2 worktree, commits do not enter H3; elapsed/peak RSS carry concurrent-load noise; non-quiet-host; stability judged by exit/H3 STRESS PASSED/fail counts, not drift as performance",
+    "review": {
+      "verify": "task-22 assigned to verify-release; pending",
+      "independent": "task-23 assigned to independent-review; pending",
+      "e02": "still PARTIAL pending review",
+      "ir24": "still OPEN pending review",
+      "29fi": "still 22/7/0/0 pending review",
+      "ir29": "not closed by H3; separate P2 D16/smoke discrepancy"
+    },
+    "note": "H3 complete; E02/IR-24/29FI NOT updated until verify + independent review; no release; C+2/C+3 unchanged; deps: verify/independent"
   },
   "readiness_c2": {
     "total": 33,

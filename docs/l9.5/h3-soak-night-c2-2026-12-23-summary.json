@@ -1,0 +1,167 @@
+{
+  "schema": "man-h3-soak-summary/1",
+  "label": "H3 overnight C+2 2026-12-23",
+  "verdict": "H3 SOAK PASSED (H3_EXIT=0)",
+  "source_schema": "man-h3-soak/1",
+  "worktree": "C+2 candidate-c2-work @ be292d70 (unchanged; H3 does not modify code)",
+  "started_at": "2026-12-23T22:02:07.9081573+08:00",
+  "ended_at": "2026-12-24T06:02:10.9859178+08:00",
+  "total_elapsed_s": 28803.08,
+  "hours_requested": 8,
+  "scale": 1,
+  "iterations_run": 5639,
+  "passed": 5639,
+  "failed": 0,
+  "iterations_requested": 5,
+  "all_iterations_ok": true,
+  "iteration_exit_codes": [
+    0
+  ],
+  "host": "GUMENG",
+  "os": "Microsoft Windows NT 10.0.26300.0",
+  "environment": {
+    "rustc": "rustc 1.100.1 (20ddd0171 2026-11-25)",
+    "cargo": "cargo 1.100.1 (3acc79c0c 2026-11-05)",
+    "llvm": "clang version 23.1.7 (https://github.com/llvm/llvm-project 6532c21545b74e8dbc62183785d397da73e2442e)"
+  },
+  "metrics": {
+    "100k-lines-fn": {
+      "elapsed_s": {
+        "min": 1.56,
+        "median": 1.67,
+        "max": 4.95
+      },
+      "peak_ws_mb": {
+        "min": 225.9,
+        "median": 251.1,
+        "max": 283.3
+      },
+      "metric_exit_codes": [
+        0
+      ],
+      "samples": 5639
+    },
+    "10k-fields-struct": {
+      "elapsed_s": {
+        "min": 0.22,
+        "median": 0.24,
+        "max": 1.2
+      },
+      "peak_ws_mb": {
+        "min": 0,
+        "median": 4.7,
+        "max": 11.2
+      },
+      "metric_exit_codes": [
+        0
+      ],
+      "samples": 5639
+    },
+    "10k-functions": {
+      "elapsed_s": {
+        "min": 1.11,
+        "median": 1.2,
+        "max": 3.86
+      },
+      "peak_ws_mb": {
+        "min": 137,
+        "median": 152.9,
+        "max": 158.9
+      },
+      "metric_exit_codes": [
+        0
+      ],
+      "samples": 5639
+    },
+    "200-deep-nesting": {
+      "elapsed_s": {
+        "min": 0.22,
+        "median": 0.24,
+        "max": 1.19
+      },
+      "peak_ws_mb": {
+        "min": 0,
+        "median": 4.7,
+        "max": 5.3
+      },
+      "metric_exit_codes": [
+        1
+      ],
+      "samples": 5639
+    },
+    "many-blocks-4k": {
+      "elapsed_s": {
+        "min": 0.28,
+        "median": 0.47,
+        "max": 1.89
+      },
+      "peak_ws_mb": {
+        "min": 4.6,
+        "median": 4.7,
+        "max": 47.9
+      },
+      "metric_exit_codes": [
+        0
+      ],
+      "samples": 5639
+    }
+  },
+  "metric_note": "H3 iteration ok=true for all 5639; 200-deep-nesting internal metric exit=1 (H3 stress case; verify to confirm expected negative)",
+  "concurrency": {
+    "note": "mainline B6 rounds continued pushing overnight while H3 ran; H3 is in separate C+2 worktree so commits do not enter H3; CPU/disk contention means elapsed/peak RSS carry concurrent-load noise; non-quiet-host; stability judged by exit/H3 STRESS PASSED/fail counts, not drift as performance",
+    "mainline_commits": "B6-R2 32040a04 (22:10) .. B6-R14 53cbc4e8 (06:01); full gates ~700-850s and CI during H3 window",
+    "user_notice": "D138"
+  },
+  "startup_attempts": [
+    {
+      "at": "2026-12-23 22:00",
+      "result": "failed: PowerShell execution policy blocked stress-h3-soak.ps1; no iterations",
+      "log": "h3-overnight-c2-failed-execpolicy-2026-12-23.log"
+    },
+    {
+      "at": "2026-12-23 22:01",
+      "result": "failed: pwsh not recognized",
+      "log": "h3-overnight-c2-failed-pwsh-notfound-2026-12-23.log"
+    },
+    {
+      "at": "2026-12-23 22:02:06",
+      "result": "started with powershell.exe -NoProfile -ExecutionPolicy Bypass (process scope only)",
+      "iterations": 5639
+    }
+  ],
+  "artifacts": {
+    "full_json": {
+      "path": "C:\\Users\\20823\\Desktop\\Man大文件\\h3-2026-12-23\\h3-soak-night-c2-2026-12-23.json",
+      "bytes": 19905568,
+      "sha256": "8d71f211bbb9635b91c603c26a73c25875b24cc4a4684da65e3cd715d8d415ad",
+      "committed": false
+    },
+    "log_utf16": {
+      "path": "C:\\Users\\20823\\Desktop\\Man大文件\\h3-2026-12-23\\h3-overnight-c2.log",
+      "bytes": 594863,
+      "sha256": "536e0f4f1d9719ba45dcef7648c3389c7da49b80a15821c85d4ba679094db506"
+    },
+    "log_utf8": {
+      "path": "C:\\Users\\20823\\Desktop\\Man大文件\\h3-2026-12-23\\h3-overnight-c2.log.txt",
+      "bytes": 606149,
+      "sha256": "30aa0fcbd8df28f934715bc4b3186c24253b0058d940b69983672528696343dd"
+    },
+    "failure_logs": [
+      "C:\\Users\\20823\\Desktop\\Man大文件\\h3-2026-12-23\\h3-overnight-c2-failed-execpolicy-2026-12-23.log",
+      "C:\\Users\\20823\\Desktop\\Man大文件\\h3-2026-12-23\\h3-overnight-c2-failed-pwsh-notfound-2026-12-23.log"
+    ]
+  },
+  "status": {
+    "h3": "completed_passed",
+    "e02": "pending verify/independent review",
+    "ir24": "pending verify/independent review",
+    "29fi": "not updated yet (22/7/0/0 as of pre-H3)",
+    "c2_c3": "unchanged; frozen",
+    "release": "no release"
+  },
+  "review_required": [
+    "verify-release H3 evidence review (task-22)",
+    "independent-review H3 verification/closure opinion (task-23)"
+  ],
+  "generated_at": "2026-12-24T06:10:00+08:00"
+}
