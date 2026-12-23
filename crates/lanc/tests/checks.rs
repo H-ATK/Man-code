@@ -2278,6 +2278,8 @@ fn installer_scripts_keep_the_documented_promises() {
 ///
 /// 用假的 `bin/lanc`（一个 shell 脚本）避免在 Linux 上依赖真实二进制；
 /// 这样测的是**安装器自己的机制**（复制/软链/卸载），不是编译器。
+/// B5-R25：包 `manifest.json` 带真实 `files`（path/bytes/sha256）——repair 485 起 `install.sh`
+/// 先校验 payload（FI-FIND-01；无 files 列表/哈希不符即拒绝），夹具需给出固定内容哈希。
 #[test]
 fn install_sh_installs_and_uninstalls() {
     // 找一个能用的 sh：PATH 里的，或 git 自带的 usr/bin/sh.exe
@@ -2319,8 +2321,17 @@ fn install_sh_installs_and_uninstalls() {
         b"[package]\nname=\"x\"\nversion=\"0.1.0\"\n",
     )
     .expect("write mans");
-    std::fs::write(pkg.join("manifest.json"), b"{\"schema\":1,\"files\":[]}")
-        .expect("write manifest");
+    // B5-R25（修复 485 联动）：repair 485 起 `install.sh` 会按包内 `manifest.json` 的 `files`
+    // （path/bytes/sha256）校验 payload（FI-FIND-01）——夹具必须给出真实哈希，否则拒绝安装。
+    // 固定夹具内容对应哈希（若改假 lanc/README/mans 文本须同步更新；install.sh 本身不列入）。
+    let fixture_manifest = concat!(
+        "{\"schema\":1,\"files\":[",
+        "{\"path\":\"bin/lanc\",\"bytes\":35,\"sha256\":\"b2e885abbd583e4633139031c942983da6a9d96f2e20b1e7b709b19e05e644a6\"},",
+        "{\"path\":\"README.md\",\"bytes\":6,\"sha256\":\"711a6108ba2ce6ca93dd47d6817f2361db10d8ab6eec89460b2dfc2c325efabe\"},",
+        "{\"path\":\"mans.toml\",\"bytes\":35,\"sha256\":\"0de0c47146f288c51e198ab9c1b893acbf933f76ab763e898f7f41f758f671d5\"}",
+        "]}"
+    );
+    std::fs::write(pkg.join("manifest.json"), fixture_manifest).expect("write manifest");
     let repo_root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
     std::fs::copy(
         repo_root.join("dist/linux/install.sh"),
@@ -2328,11 +2339,77 @@ fn install_sh_installs_and_uninstalls() {
     )
     .expect("拷 install.sh");
 
+    // B5-R25：repair 485 起 `install.sh` 校验 payload 需要 sha256 工具（sha256sum/shasum/openssl）。
+    // Linux CI 有原生 sha256sum；Windows/git-bash 常没有 → 提供测试 stub（certutil/python 回退），
+    // 仅当原生工具不存在时启用（放在 PATH 最前；脚本用 `sh -c chmod +x` 赋可执行位）。
+    let base_path = path_override
+        .clone()
+        .unwrap_or_else(|| std::env::var("PATH").unwrap_or_default());
+    let native_hash = Command::new(&sh_exe)
+        .env("PATH", &base_path)
+        .args([
+            "-c",
+            "command -v sha256sum >/dev/null 2>&1 || command -v shasum >/dev/null 2>&1 || command -v openssl >/dev/null 2>&1",
+        ])
+        .status()
+        .map(|s| s.success())
+        .unwrap_or(false);
+    let effective_path = if native_hash {
+        base_path
+    } else {
+        let stub_dir = root.join("stubbin");
+        std::fs::create_dir_all(&stub_dir).expect("建 stub 目录");
+        let stub = stub_dir.join("sha256sum");
+        std::fs::write(
+            &stub,
+            r#"#!/bin/sh
+if command -v certutil >/dev/null 2>&1; then
+  certutil -hashfile "$1" SHA256 2>/dev/null | sed -n '2p' | tr -d ' \r' | tr 'A-F' 'a-f'
+  exit 0
+fi
+if command -v python >/dev/null 2>&1; then
+  python -c 'import hashlib,sys;print(hashlib.sha256(open(sys.argv[1],"rb").read()).hexdigest())' "$1"
+  exit 0
+fi
+if command -v python3 >/dev/null 2>&1; then
+  python3 -c 'import hashlib,sys;print(hashlib.sha256(open(sys.argv[1],"rb").read()).hexdigest())' "$1"
+  exit 0
+fi
+exit 1
+"#,
+        )
+        .expect("写 sha256sum stub");
+        // MSYS/git-bash 只可靠识别 POSIX 形式路径（`/c/...`）；纯 `C:/...` 在非前缀位置可能不被搜索
+        // （实测：PATH 以 /tmp/stub 开头时 `C:/.../git/usr/bin` 不生效 → mkdir not found）。转 POSIX 段。
+        let to_posix = |s: &str| -> String {
+            let p = s.replace('\\', "/");
+            if p.len() >= 2 && p.as_bytes()[1] == b':' {
+                format!("/{}{}", p[..1].to_ascii_lowercase(), &p[2..])
+            } else {
+                p
+            }
+        };
+        let stub_posix = to_posix(&stub_dir.display().to_string());
+        // base_path 以 git-bash 的 usr/bin 开头（`<git_bin>:<Windows PATH>`）；把 git_bin 段转 POSIX，
+        // 其余 Windows PATH 段保留（MSYS 会自行把盘符段映射成 /c/...）。
+        let rest = match path_override.as_deref() {
+            // path_override 形如 `C:/.../git/usr/bin:<Windows PATH>`；注意不能按第一个 `:` 切
+            // （会切在盘符 `C:` 上）→ 从索引 2 起找分隔冒号。
+            Some(p) => match p[2..].find(':') {
+                Some(i) => {
+                    let cut = 2 + i;
+                    format!("{}:{}", to_posix(&p[..cut]), &p[cut + 1..])
+                }
+                None => to_posix(p),
+            },
+            None => std::env::var("PATH").unwrap_or_default(),
+        };
+        format!("{stub_posix}:{rest}")
+    };
+
     let prefix = root.join("pfx");
     let mut cmd = Command::new(&sh_exe);
-    if let Some(p) = &path_override {
-        cmd.env("PATH", p);
-    }
+    cmd.env("PATH", &effective_path);
     // 先 `sh -n`：语法错就别装了
     let syntax = cmd
         .arg("-n")
@@ -2346,9 +2423,7 @@ fn install_sh_installs_and_uninstalls() {
     );
 
     let mut cmd = Command::new(&sh_exe);
-    if let Some(p) = &path_override {
-        cmd.env("PATH", p);
-    }
+    cmd.env("PATH", &effective_path);
     let out = cmd
         .arg(pkg.join("install.sh"))
         .args(["--prefix", &prefix.to_string_lossy()])
@@ -2371,9 +2446,7 @@ fn install_sh_installs_and_uninstalls() {
 
     // 卸载：文件与软链都要没了
     let mut cmd = Command::new(&sh_exe);
-    if let Some(p) = &path_override {
-        cmd.env("PATH", p);
-    }
+    cmd.env("PATH", &effective_path);
     let out = cmd
         .arg(pkg.join("install.sh"))
         .args(["--prefix", &prefix.to_string_lossy(), "--uninstall"])

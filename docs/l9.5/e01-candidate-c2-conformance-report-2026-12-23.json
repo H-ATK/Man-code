@@ -1,0 +1,126 @@
+{
+    "schema":  1,
+    "tool":  "scripts/conformance-report.ps1",
+    "generated_at":  "2026-12-23T17:42:08+08:00",
+    "commit":  "be292d70",
+    "commit_full":  "be292d707f52b8bc54568d8424d517691de4a24ac1e49927df1992e77d01c250",
+    "conformance":  {
+                        "command":  "cargo test -p lanc --test conformance -- --nocapture",
+                        "status":  "ok",
+                        "exit_code":  0,
+                        "tests_passed":  15,
+                        "tests_failed":  0,
+                        "tests_ignored":  0,
+                        "duration_seconds":  194.74,
+                        "positive_cases":  108,
+                        "negative_cases":  118,
+                        "total_cases":  226,
+                        "min_cases_200_met":  true,
+                        "target_machine_runs":  15,
+                        "h2_stdout_diff_cases":  8,
+                        "h2_diff_exit_cases":  12,
+                        "h2_generated_diff_cases":  6,
+                        "h2_random_seed_diff_cases":  4,
+                        "h2_diff_opt_levels":  5,
+                        "target_machine_scope":  "QEMU: aarch64-unknown-none + riscv64-unknown-none-elf + riscv32-unknown-none-elf x -O0/-O1/-O2/-O3/-Os (15 runs); not real hardware",
+                        "source_sha256":  "fda4a619122c3ab394a8b367592e4bb66ecc48028e74b114179df0fa44f28cd7"
+                    },
+    "conformance_groups":  {
+                               "taxonomy":  "docs/l9.5/conformance-groups.json",
+                               "matching":  "ordered_prefix_first_match",
+                               "total":  226,
+                               "expected_total":  226,
+                               "categories":  {
+                                                  "capability":  {
+                                                                     "count":  10,
+                                                                     "min_total":  8,
+                                                                     "met":  true
+                                                                 },
+                                                  "concurrency":  {
+                                                                      "count":  39,
+                                                                      "min_total":  30,
+                                                                      "met":  true
+                                                                  },
+                                                  "borrow":  {
+                                                                 "count":  20,
+                                                                 "min_total":  15,
+                                                                 "met":  true
+                                                             },
+                                                  "abi":  {
+                                                              "count":  4,
+                                                              "min_total":  4,
+                                                              "met":  true
+                                                          },
+                                                  "pattern":  {
+                                                                  "count":  6,
+                                                                  "min_total":  5,
+                                                                  "met":  true
+                                                              },
+                                                  "control":  {
+                                                                  "count":  23,
+                                                                  "min_total":  20,
+                                                                  "met":  true
+                                                              },
+                                                  "aggregate":  {
+                                                                    "count":  49,
+                                                                    "min_total":  30,
+                                                                    "met":  true
+                                                                },
+                                                  "tooling":  {
+                                                                  "count":  19,
+                                                                  "min_total":  15,
+                                                                  "met":  true
+                                                              },
+                                                  "type":  {
+                                                               "count":  56,
+                                                               "min_total":  50,
+                                                               "met":  true
+                                                           }
+                                              },
+                               "min_total_met":  true,
+                               "ok":  true
+                           },
+    "linux_elf_repro":  {
+                            "present":  true,
+                            "report":  "docs/l9.5/linux-elf-repro.json",
+                            "target":  "x86_64-unknown-linux-musl",
+                            "equal":  true,
+                            "hash_sha256":  "de2842ba04dc7dbb519ecad271a6c1e4cfcda59cc929f5099673b02f499a13c1",
+                            "size_bytes":  4334976,
+                            "clean_before":  true,
+                            "clean_between":  true,
+                            "smoke_ok":  true,
+                            "smoke_exit_code":  0,
+                            "scope":  "Windows host cross-build for x86_64-unknown-linux-musl; both builds start from cargo clean --target; not a native Linux-host build or full Linux test suite.",
+                            "ok":  true
+                        },
+    "miscompile_probes":  {
+                              "command":  "cargo test -p lanc --test miscompile_probes",
+                              "status":  "ok",
+                              "exit_code":  0,
+                              "tests_passed":  8,
+                              "tests_failed":  0,
+                              "tests_ignored":  0,
+                              "duration_seconds":  6.89,
+                              "regression_archive_cases":  10,
+                              "source_sha256":  "0ad2f56d222aa3fb7f39214ebc19862399f4efc516f4ba70bd90c543a44a4098"
+                          },
+    "grammar_contract":  {
+                             "command":  "cargo test -p l-frontend --test grammar_contract -- --nocapture",
+                             "status":  "ok",
+                             "exit_code":  0,
+                             "tests_passed":  5,
+                             "tests_failed":  0,
+                             "tests_ignored":  0,
+                             "duration_seconds":  0.06,
+                             "rules":  69,
+                             "decisions":  17,
+                             "precedence_levels":  11,
+                             "samples":  95,
+                             "samples_accept":  85,
+                             "samples_reject":  10,
+                             "source_sha256":  "9b715e91a395a937d62009021423e12ae15af90692b2cb97a191831f7f3d69b0"
+                         },
+    "wall_seconds":  206.02,
+    "script_sha256":  "9b8a6af7ea112dd432eb3e9166fd041ef65b6d5feec2d18d439aa401b903a48d"
+}

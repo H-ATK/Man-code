@@ -1,0 +1,23 @@
+# B5-R25 E01/E02 candidate C+2 (be292d70) evidence key log (2026-12-23 17:38:41-17:57:10)
+=== R25 E01/E02 candidate C+2 evidence start 17:38:41 HEAD=be292d70 ===
+--- step1 conformance-report ---
+conformance report -> C:\Users\20823\AppData\Local\Temp\e01-c2-conformance-report.json
+conformance: status=ok passed=15 failed=0 duration=194.74s positive=108 negative=118 target_runs=15 stdout_diff=8 diff_exit=12 generated_diff=6 opt_levels=5
+conformance_groups: total=226 expected=226 min_total_met=True capability=10 concurrency=39 borrow=20 abi=4 pattern=6 control=23 aggregate=49 tooling=19 type=56
+linux_elf_repro: present=True equal=True smoke_ok=True hash=de2842ba04dc7dbb519ecad271a6c1e4cfcda59cc929f5099673b02f499a13c1
+miscompile_probes: status=ok passed=8 failed=0 duration=6.89s regression_cases=10
+grammar_contract: status=ok passed=5 failed=0 duration=0.06s rules=69 decisions=17 precedence_levels=11 samples=95 accept=85 reject=10
+step1 exit=0 17:42:09
+--- step2 cargo test full ---
+step2 exit=0 17:53:56
+--- step3 fuzz-long H1=120 H2=30 seed=2026122301 ---
+== lex/parse (2000 cases) ==
+== resolve/check (1000 cases) ==
+== lower/verify (500 cases) ==
+== H1 structural fuzz (120 cases) ==
+H1 FUZZ PASSED: 120 cases
+== H2 differential fuzz (30 cases, seed base 2026122301) ==
+H2 FUZZ PASSED: 30 cases (seed base 2026122301)
+step3 exit=0 17:57:10
+--- git status after ---
+=== done 17:57:10 ===
