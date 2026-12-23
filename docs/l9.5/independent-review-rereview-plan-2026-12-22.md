@@ -183,3 +183,13 @@
 - **下次复评/关闭触发**：① F-04 在 C（clean VM/GHA-runner/Fedora/离线/升级回滚/Inno 完整）+ F-02 余项；② EV/readiness 在 C 重生成（stale/missing/drift 清零；EV-SBOM-LICENSE、EV-H3-OVERNIGHT）；③ Lead 定 IR-23/C+1（B5-R1 QEMU CI Stage2 blocking）与 C 保全；④ IR-22 F-06 增强/限制接受；⑤ F-01/F-03 最终独立/Lead 签核；⑥ IR-12/16 清洗；⑦ P0 GAP/29 例/GAP-25 整体/GL-11/1.0（NPU 32a/32b、真机 ENV_BLOCKED）；⑧ dev-latest 是否被后续 release 覆盖（C 证据保全）。
 - **抽样/手段（P6）**：匿名 GitHub API（C 的 ci run/jobs/annotations、release run/jobs、dev-latest 9 assets/digest、release runs）；本地 9 项 Strict + provenance/sums/manifest；git 祖先/post-C diff；EV p8/readiness p16。
 - **边界**：L2；无 token；artifact 401（Linux 按 Lead 接受）；rpm/Inno/Linux 内部未本地读（IR-22）；F-04 未做；不跑 cargo/check/QEMU/VM/构建；未改被审对象；不宣告候选 C 通过/Gate-L/1.0/发布；P0 不 waiver。
+
+## 14. P7 / task-21 最终收口复核（2026-12-23 11:2x–12:0x；C+1=E `6881e9a3`/源 F `1f0e715c`/base C `b1d569b8`；已执行）
+
+> 详证：`independent-review-task-21-final-review-2026-12-23.md`；候选 C §9 P7；矩阵/状态 P7。**C+1 收口就绪；F-01 建议关闭（待 Lead/用户签核）；F-03/F-04/F-02/H3/P0 未完成；Gate-L NOT PASSED/1.0 未完成/不发布；P0 不 waiver；L2。**
+
+- **已核**：C+1=C+dist/linux 10+3，无 crates/CI/B5；release 51212950776 success；CI 51203987608 success；9 项归档（provenance 50182398/6213B）；Strict/audit-packages 0；WSL rpm 23 PASS；Linux tar/deb/rpm SBOM+LICENSE；Windows SBOM；counts 实测 1749/0/6；EV p13 9/4/1/4；readiness c1 4/21/1/4/1/0（0 DEFECT；REL-06/GL11D-07 EVIDENCE；GL11D-06/REL-04 PARTIAL；REL-07 MISSING）；F-04 clean Linux VM 41P/12F（env 1+tool 11、0 产品缺陷）；tree-equiv 逐项接受；REL-06 接受；GL11D-06 PARTIAL；dev-latest 已被 post-C+1 覆盖 → 归档载体。
+- **关闭**：IR-05（P1）、IR-07（P1，**F-01 建议关闭待 Lead/用户签核**）、IR-15（P1）、IR-20（P1）、IR-13/14/17/18/19/21/23（P2）→ **11 关闭（P1 4、P2 7）**；P0 0 关闭。
+- **未关**：IR-01/02/03（P0 OPEN）；IR-06（F-04 OPEN）；IR-04/IR-08/IR-16/IR-22（FIXED_AWAITING_REVIEW）；IR-09/10/11/12（PARTIAL）；**IR-24（H3-overnight missing，新）**、**IR-25（verify md provenance 6,205 vs 6,213 笔误，新）** OPEN；F-01 签核、F-03/F-04/F-02/H3、C+1 冻结/main manifest、IR-12/16 残余。
+- **下次触发**：① F-04 C+1 clean VM/Fedora/Windows 交互（Win11）验收 + arm64/物理/ENV_BLOCKED；② H3-overnight（EV-H3-OVERNIGHT）；③ F-01 签核；④ C+1 冻结 + main manifest/candidate_c 对齐；⑤ F-03 关闭（F-04+F-02+H3+IR-22+tree-equiv/H3 签核+独立/Lead）；⑥ IR-22 限制/F-06、IR-25 文档、IR-12/16 清洗；⑦ F-02 余项/29 例 FI/P0/GAP-25/GL-11/1.0（NPU 32a/32b、真机 ENV_BLOCKED）；⑧ 新候选/C+2（若 B5 或后续修复入候选，Lead 另定）。
+- **边界**：L2；无 token；GHA 原始日志 401（Linux 按 Lead 接受）；Inno 内部未读；rpm WSL 非 clean；审计 self-consistency；tree-equiv 未在 C+1 重生成；C 历史无 SBOM 不回填；VM≠真机/clean VM≠物理；不跑 cargo/check/QEMU/VM/构建；未改被审对象；只写 `docs/l9.5/independent-review-*`；不宣告候选 C+1 通过/Gate-L/1.0/发布；P0 不 waiver。

@@ -253,3 +253,29 @@
 ### 8.3 结论
 **候选 C（b1d569b8）已冻结；发布面一致且可审计（9 项同 C、F-05、portable 新+provenance、Strict/provenance/CI/release 独立核）；F-05/IR-21 与 IR-05/15 可关闭；但 Gate-L 未过、1.0 未完成、F-04/F-02/29 例/EV/IR-22/IR-23 未清——不宣告候选 C 通过/Gate-L/发布。** 后续关闭以 F-04、EV、F-02 余项与独立/Lead 签核为准。
 
+---
+
+## 9. P7 / task-21 最终收口：候选 C+1（E=`6881e9a3` / 源 F=`1f0e715c` / base C=`b1d569b8`）（2026-12-23 11:2x–12:0x）
+
+> 详证：`independent-review-task-21-final-review-2026-12-23.md`；矩阵/状态 P7。**C+1 收口就绪（载体 E=6881e9a3；源 F=1f0e715c；base C=b1d569b8）；F-01 建议关闭（待 Lead/用户签核）；F-03/F-04/F-02/H3/P0 未完成；Gate-L NOT PASSED/1.0 未完成/不发布；P0 不 waiver；L2。**
+
+### 9.1 已达成（独立核）
+- **C+1 范围**：F=`1f0e715c` = C + `dist/linux` 10 文件（repair 481）；E=`6881e9a3` = F + 3 文件（candidate-c1-gate、evidence-counts、manifest）；**crates/Cargo.toml/Cargo.lock 在 C/F/E tree hash 相同；无 crates/CI/check.ps1/B5**；C 归档未改；**dev-latest 已被 post-C+1 release 覆盖 → 以归档 `Man大文件\candidate-c1-6881e9a3` + 审计/provenance 为 C+1 载体**。
+- **release `51212950776` success**（API；candidate-c1@E；2 jobs）；**CI `51203987608` success**（4 jobs；linux-full blocking 1636/0/6/144）；**9 项一致归档**；**Strict/audit-packages 0**；**WSL rpm 6.0.1 23 PASS**（`%{LICENSE}=MITNC`；payload E+LLVM 23.1.7；doctor 0/0）；**Linux tar/deb/rpm SBOM+LICENSE**（SPDX-2.3/LicenseRef-MITNC-1.0/14 文件 hash/9,762B `ab5c8b99…`；LICENSE 5,165B/`9d9ca130…`）；Windows full/portable SBOM MITNC；Inno 内部未读。
+- **counts 实测 C+1**：1749/0/6（tests 1753/6/1747/1749/2）；manifest@E commit=F/tests 1749；counts@E commit=F；**不抄 C/B5**。
+- **EV p13** ok9/stale4/missing1/drift4；**readiness c1** EVIDENCE 4（REL-01/02/06/GL11D-07）/PARTIAL 21/MISSING 1（REL-07）/ENV 4/BLOCKED 1/**DEFECT 0**；ready=false；Gate-L NOT_PASSED；**REL-06 接受**（源 F/标识 E；E=F+3）；**GL11D-06 维持 PARTIAL**（F-04 未完成；tree-equiv 仅解决证据漂移）；**tree-equiv 逐项接受**（CONFORMANCE/REALBENCH×2/ELF 附限制；COUNTS 实测；MANIFEST 源 F）。
+- **F-04 clean Linux VM**：41 PASS/12 FAIL；**0 产品缺陷**，环境 1（QEMU CPU：TCG lld segfault；WHPX 缺 avx/fma→llvm-as SIGILL）+ 工具 11（Ubuntu rpm 4.18 rpm2cpio >4GB）；PASS 安装/升级/回滚/失败自动回滚/卸载零残留/deb/rpm --root/离线；hello/rpm payload 直接运行 env/partial；Windows 交互（Win11 已装/Lead 验收中）、C+1 clean VM/Fedora/arm64/物理待。
+- **关闭 11（P1 4：IR-05/15/20/IR-07 建议待签核；P2 7）**；**F-01 建议关闭**（IR-07，待 Lead/用户签核）；**IR-23 关闭**（C+1 不含 B5）；**IR-22 → FIXED_AWAITING_REVIEW**（Linux SBOM 缺口在 C+1 解决；余 Inno 内部/自洽/rpm WSL 限制）。
+
+### 9.2 未达成/待办
+1. **F-04 未完成（IR-06 OPEN）**：C+1 clean VM/Fedora/RHEL、Windows 交互/UAC 安装/升级/回滚（Win11 已装，Lead 验收中）、clean-VM hello/rpm payload 直接运行、arm64、物理/真机（ENV_BLOCKED）；F-04 完成前 F-03/F-04 不关。
+2. **F-01 签核**：Lead/用户确认关闭 F-01（建议）；C 历史无 SBOM/Inno 内部/自洽限制入册。
+3. **H3-overnight（IR-24）**：EV-H3-OVERNIGHT missing；8h/多晚窗口。
+4. **F-02 余项/29 例 FI（0/29）**：断电/磁盘真满/离线/clean Windows/arm64/Inno 完整；P0 损失；不 waiver。
+5. **C+1 冻结/main manifest 对齐**：Lead 决定冻结 C+1（E=6881e9a3）；main manifest/candidate_c 对齐 C+1（当前 main=commit 34ce4f98/tests 1769/candidate_c=b1d569b8）；C+1 证据索引/11 项/22/17/RN/ENV 分级/c1 open_p0 字段/probe/candidate-assets 清洗；HANDOFF 205 行/1 H1（单份）保持。
+6. **IR-22 限制接受或 F-06 增强**；**IR-25** verify md provenance 6,205→6,213/`50182398…` 更正；**IR-12/16**。
+7. **L2/L3、R-09/GAP-31、GAP-25 整体、GL-11、1.0 NPU 32a/32b、真机 ENV_BLOCKED**；不宣告 Gate-L/1.0/发布。
+
+### 9.3 结论
+**候选 C+1（E=`6881e9a3`/源 F=`1f0e715c`/base C=`b1d569b8`）发布面一致、可审计（9 项 + SBOM/许可 + 审计/CI/release + 归档），F-01 建议关闭；但 F-03/F-04/F-02/H3/P0/GAP-25 未完成，不宣告 C+1 通过/Gate-L/1.0/发布；C+1 冻结与 F-01 签核待 Lead/用户。**
+

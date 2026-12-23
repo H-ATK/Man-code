@@ -133,6 +133,36 @@
 
 **P6 计数**：`CLOSED_BY_REVIEW` **9**（IR-05/15/20 P1；IR-13/14/17/18/19/21 P2）；**P0 0 关闭；P1 3 关闭；P2 6 关闭**；`FIXED_AWAITING_REVIEW` 3（IR-07、IR-08、IR-16）；`PARTIAL` 5（IR-04、IR-09、IR-10、IR-11、IR-12）；`OPEN` 6（IR-01/02/03 P0；IR-06 P1；IR-22/23 P2）；**新发现 IR-22/IR-23**；**Gate-L NOT PASSED / 1.0 未完成 / NOT READY TO RELEASE / P0 不 waiver / 候选 C 已冻结（发布面一致）但未通过 Gate-L / 不宣告发布**。
 
+### P7 / task-21 最终收口复核（2026-12-23 11:2x–12:0x；**C+1=E `6881e9a3`/源 F `1f0e715c`/base C `b1d569b8`**；HEAD `a4c12ae1`；详证 `independent-review-task-21-final-review-2026-12-23.md`）
+
+> **C+1 独立核对**：C+1 = C + F（dist/linux 10 文件，repair 481）+ E（3 文件：candidate-c1-gate/counts/manifest）；`F` parent=C；`E=F+3`；crates/Cargo.toml/Cargo.lock 在 C/F/E tree hash 相同；**无 crates/CI/check.ps1/B5**（`C..F` 仅 F；`F..E` 3 文件）；候选 C 归档 `candidate-C-b1d569b8` 未改；**dev-latest 已被 post-C+1 release 覆盖**（updated 01:30:27Z，资产 `d1642553…` 等 ≠ C+1）→ 以归档 `Man大文件\candidate-c1-6881e9a3` + 审计/provenance 为 C+1 载体。**release `51212950776` success**（API：candidate-c1@E；2 jobs；00:54:15Z–01:17:24Z）；**CI `51203987608` success**（四 job；linux audit 1636/0/6/144）；**9 项**：deb `69a60e1f…`/rpm `c72a9f2d…`/tar `05971f24…`/full `cc9a3e62…`/portable `aebc2a56…`/Inno `37c8137e…`/`SHA256SUMS` `a04457ee…`/`SHA256SUMS-linux` `0a276475…`/provenance `50182398…`（6,213B）。**审计**：Strict `-AuditLinuxInternals` OK/0；audit-packages 0（tar/deb SBOM 9,762B/14 文件；LICENSE 5,165B；rpm WSL 6.0.1 23 PASS/30 路径/%{LICENSE}=MITNC/payload E+LLVM 23.1.7/doctor 0/0）；Windows full/portable SBOM MITNC；Inno 内部未读。**counts 实测 C+1**：1749/0/6（tests 1753/6/1747/1749/2；未单列 QEMU 8/8）；manifest@E commit=F/tests 1749；counts@E commit=F。**EV p13**：ok9/stale4/missing1/drift4；**readiness c1**：EVIDENCE 4（REL-01/02/06/GL11D-07）/PARTIAL 21/MISSING 1（REL-07）/ENV 4/BLOCKED 1/**DEFECT 0**；ready=false；Gate-L NOT_PASSED。**F-04**：C clean Linux VM 41P/12F（环境 1+工具 11、**0 产品缺陷**）；Windows 交互（Win11 已装/Lead 验收中）、C+1 clean VM/Fedora/arm64/物理待 → OPEN。**tree-equiv**：逐项（crates/Cargo 同；C→F 仅 dist/linux 打包；34ce4f98/f4b61818..C 51 文件 crates/Cargo/dist-linux 0）→ 本评审接受 CONFORMANCE/REALBENCH×2/ELF（附 ELF 打包变更/未重跑限制）；COUNTS 实测；MANIFEST 源 F；REL-06 接受；GL11D-06 维持 PARTIAL。**新发现 IR-24（H3-overnight missing）、IR-25（verify md provenance 6,205 vs 实际 6,213 笔误）**。
+
+| ID | 严重度 | **P7 状态** | P7 要点 |
+|---|---|---|---|
+| IR-01/02/03 | P0 | **OPEN** | Gate-L NOT_PASSED；GAP-03/07/25；29/29 FI=0；GAP-25 整体；不 waiver |
+| IR-04 | P1 | **FIXED_AWAITING_REVIEW** | EV p13 9 ok/4 tree-equiv/1 missing/4 drift；REL-06/counts/manifest 接受；余 H3-overnight（IR-24）、tree-equiv 未重生成、F-04、IR-22 |
+| IR-05 | P1 | **CLOSED_BY_REVIEW** | C+1 CI 51203987608（linux-full blocking 1636/0/6/144）；C 绑定保留；401 限制接受；GAP-25 整体不关 |
+| IR-06 | P1 | **OPEN** | F-04：clean Linux VM 41P/12F（环境 1+工具 11、0 产品缺陷）；C+1 clean VM/Fedora/Windows 交互/arm64/物理待；VM 标 VM；真机 ENV_BLOCKED |
+| IR-07 | P1 | **CLOSED_BY_REVIEW（建议关闭；待 Lead/用户签核）** | C+1 真实包 Windows+Linux SBOM/LICENSE（rpm %{LICENSE}=MITNC）；发布说明 MITNC/SBOM；C 历史无 SBOM 保留；Inno 内部/自洽限制；F-04 非元数据必要；F-03/F-04/F-02/H3 仍 OPEN |
+| IR-08 | P1 | **FIXED_AWAITING_REVIEW** | C+1 候选集审计就绪（9 项/Strict/audit-packages/rpm WSL/SBOM）；余 F-04、IR-22 余限、F-02、H3、EV tree-equiv/签核；不写"F-03 全关" |
+| IR-09 | P1 | **PARTIAL** | task-21 已做；L2；R-09/GAP-31 未签；L3 未定；C+1 未冻结发布；F-01 关闭待签核 |
+| IR-10 | P2 | **PARTIAL** | C+1 release/CI API 核；归档/审计/provenance；GHA 原始日志 401（Linux 按 Lead 接受）；R-06 回填；H3 |
+| IR-11 | P2 | **PARTIAL** | R-06 CI 实跑（C+1 CI windows docs/Conformance/Portable/Smoke）；R-03/BI 单一源、contract-all 重跑待 |
+| IR-12 | P2 | **PARTIAL** | main manifest 仍 34ce4f98/1769/candidate_c=C（C+1 在分支；待冻结对齐）；gate_l/open_p1、22 GAP-07/GAP-31、17 L277、RN L69、candidate-assets 旧节；HANDOFF 205 行/1 H1；HTML 未变；C+1 manifest/counts@E 已对齐 |
+| IR-13/14/17 | P2 | **CLOSED_BY_REVIEW** | HTML 307,605；HANDOFF 205 行/1 H1 单份；GAP-33 |
+| IR-15 | P1 | **CLOSED_BY_REVIEW** | C+1 CI 51203987608（linux-full blocking+audit notice）；C 绑定保留；401 限制接受；GAP-25 整体不关 |
+| IR-16 | P2 | **FIXED_AWAITING_REVIEW** | 17 L277、RN L69、22 GAP-07、ENV 分级（c1 open_p0 空字段）、probe JSON、candidate-assets 旧节 |
+| IR-18 | P2 | **CLOSED_BY_REVIEW** | D107 一致集在 C+1 成立（9 项/Strict/provenance/审计/归档）；F-03 Linux 在 C+1 含 SBOM；F-04 另计 |
+| IR-19 | P2 | **CLOSED_BY_REVIEW** | C+1=E=6881e9a3（源 F=1f0e715c）>C=b1d569b8；scope diff 核对；C 归档保留；B5 不入 |
+| IR-20 | P1 | **CLOSED_BY_REVIEW** | 污染→恢复→verify 复审；C 归档/证据保留；再污染即重开 |
+| IR-21 | P2 | **CLOSED_BY_REVIEW** | C+1 F-05：release 51212950776 success；9 项一致；portable 新+provenance；Strict/audit 0；归档；限制（self-consistency/Inno/Linux 内部/rpm WSL/rolling dev-latest） |
+| IR-22 | P2 | **FIXED_AWAITING_REVIEW** | C+1 Linux tar/deb/rpm SBOM+LICENSE 落位（audit-packages 0；rpm WSL 23 PASS）；C 历史无 SBOM 保留；余 Inno 内部未读、self-consistency、rpm WSL 非 clean；F-06 或接受限制 |
+| IR-23 | P2 | **CLOSED_BY_REVIEW** | C+1=C+dist/linux 10+3；无 B5-R1–R22；B5 在 main 分离；B5 证据不入 C+1；若纳入需 C+2/Lead 另定 |
+| **IR-24** | **P2（新）** | **OPEN** | H3-overnight/多晚 soak 缺（EV-H3-OVERNIGHT missing；-Hours 8 未跑；H3 5×/3×、H2 单批 30 例已有）；不伪造 8h |
+| **IR-25** | **P2（新）** | **OPEN** | verify C+1 full-audit md §2 表 provenance 6,205B（C 值）vs 实际 6,213B/`50182398…`（JSON/archive/integrity 正确）；文档笔误；建议更正；非阻断 |
+
+**P7 计数**：`CLOSED_BY_REVIEW` **11**（P1 4：IR-05/15/20/**IR-07 建议待签核**；P2 7：IR-13/14/17/18/19/21/23）；**P0 0 关闭**；`FIXED_AWAITING_REVIEW` 4（IR-04、IR-08、IR-16、IR-22）；`PARTIAL` 4（IR-09、IR-10、IR-11、IR-12）；`OPEN` 6（IR-01/02/03 P0；IR-06 P1；IR-24、IR-25 P2）；共 **25 发现**；**Gate-L NOT PASSED / 1.0 未完成 / NOT READY TO RELEASE / P0 不 waiver / L2 / 候选 C+1 未宣告通过/未发布**。
+
 | ID | 严重度 | 首期结论（摘要） | 当前状态 | 本轮复核要点（2026-12-22 17:2x） | Owner | 关闭条件（摘要） |
 |---|---|---|---|---|---|---|
 | IR-01 | P0 | Gate-L/1.0 不具备通过条件 | **OPEN** | readiness 31 项仍 `0/17/5/2/6/1`；open P0 三项；Gate-L `NOT_PASSED`；`release_gate_ready=false`；B4-R2/R3 仅增量 | 主线+Lead；用户定发布 | §7.1 全部满足 + 候选 C 复评 |
