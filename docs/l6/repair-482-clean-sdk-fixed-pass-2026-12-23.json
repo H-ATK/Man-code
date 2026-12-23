@@ -1,0 +1,228 @@
+{
+    "schema":  "man-clean-sdk-link-smoke/v1",
+    "started":  "2026-12-23T11:54:25.4643667+08:00",
+    "finished":  "2026-12-23T11:55:25.0451417+08:00",
+    "full_zip":  "C:\\tmp\\f04-fix-out\\man-lang-0.1.0-x86_64-pc-windows-msvc-full.zip",
+    "installer":  "C:\\tmp\\f04-fix-out\\ManLang-Setup-0.1.0-x64.exe",
+    "expect_commit":  "6881e9a3",
+    "verdict":  "PASS",
+    "fail":  0,
+    "results":  [
+                    {
+                        "ok":  true,
+                        "msg":  "full bundle: uuid.lib present"
+                    },
+                    {
+                        "ok":  true,
+                        "msg":  "full bundle: dxguid.lib present"
+                    },
+                    {
+                        "ok":  true,
+                        "msg":  "full bundle: dsound.lib present"
+                    },
+                    {
+                        "ok":  true,
+                        "msg":  "full bundle: mfuuid.lib present"
+                    },
+                    {
+                        "ok":  true,
+                        "msg":  "full bundle: wbemuuid.lib present"
+                    },
+                    {
+                        "ok":  true,
+                        "msg":  "full bundle: wcmguid.lib present"
+                    },
+                    {
+                        "ok":  true,
+                        "msg":  "full bundle: winscard.lib present"
+                    },
+                    {
+                        "ok":  true,
+                        "msg":  "full bundle: hid.lib present"
+                    },
+                    {
+                        "ok":  true,
+                        "msg":  "full bundle: gpmuuid.lib present"
+                    },
+                    {
+                        "ok":  true,
+                        "msg":  "full bundle: vss_uuid.lib present"
+                    },
+                    {
+                        "ok":  true,
+                        "msg":  "full bundle: taskschd.lib present"
+                    },
+                    {
+                        "ok":  true,
+                        "msg":  "full bundle: amstrmid.lib present"
+                    },
+                    {
+                        "ok":  true,
+                        "msg":  "full bundle: um import libs=454 (\u003e= 440)"
+                    },
+                    {
+                        "ok":  true,
+                        "msg":  "full bundle: lib\\man\\msvc\\lib\\x64\\msvc\\libcmt.lib present"
+                    },
+                    {
+                        "ok":  true,
+                        "msg":  "full bundle: lib\\man\\msvc\\lib\\x64\\msvc\\libvcruntime.lib present"
+                    },
+                    {
+                        "ok":  true,
+                        "msg":  "full bundle: lib\\man\\msvc\\lib\\x64\\ucrt\\ucrt.lib present"
+                    },
+                    {
+                        "ok":  true,
+                        "msg":  "full bundle: lib\\man\\msvc\\lib\\x64\\ucrt\\libucrt.lib present"
+                    },
+                    {
+                        "ok":  true,
+                        "msg":  "full bundle: lib\\man\\msvc\\lib\\x64\\clang\\clang_rt.builtins-x86_64.lib present"
+                    },
+                    {
+                        "ok":  true,
+                        "msg":  "full bundle: private LLVM present"
+                    },
+                    {
+                        "ok":  true,
+                        "msg":  "full clean-SDK: lanc --version OK [lanc 0.1.0 (commit 6881e9a3d0b5be7d5e9daeed5185c2c8c0a4bbf12a7972fc89382479b09c3482)]"
+                    },
+                    {
+                        "ok":  true,
+                        "msg":  "full clean-SDK: --version carries expected commit 6881e9a3"
+                    },
+                    {
+                        "ok":  true,
+                        "msg":  "full clean-SDK: doctor 0 errors, 0 warnings (bundled LLVM)"
+                    },
+                    {
+                        "ok":  true,
+                        "msg":  "full clean-SDK: lanc new hello OK"
+                    },
+                    {
+                        "ok":  true,
+                        "msg":  "full clean-SDK: lanc build hello OK (linked with bundled libs only)"
+                    },
+                    {
+                        "ok":  true,
+                        "msg":  "full clean-SDK: hello.exe runs (exit 0)"
+                    },
+                    {
+                        "ok":  true,
+                        "msg":  "installer: silent install OK (exit 0; prefix=C:\\Users\\20823\\AppData\\Local\\Temp\\clean-sdk-smoke-6241a4f6\\ManTest)"
+                    },
+                    {
+                        "ok":  true,
+                        "msg":  "installed bundle: uuid.lib present"
+                    },
+                    {
+                        "ok":  true,
+                        "msg":  "installed bundle: dxguid.lib present"
+                    },
+                    {
+                        "ok":  true,
+                        "msg":  "installed bundle: dsound.lib present"
+                    },
+                    {
+                        "ok":  true,
+                        "msg":  "installed bundle: mfuuid.lib present"
+                    },
+                    {
+                        "ok":  true,
+                        "msg":  "installed bundle: wbemuuid.lib present"
+                    },
+                    {
+                        "ok":  true,
+                        "msg":  "installed bundle: wcmguid.lib present"
+                    },
+                    {
+                        "ok":  true,
+                        "msg":  "installed bundle: winscard.lib present"
+                    },
+                    {
+                        "ok":  true,
+                        "msg":  "installed bundle: hid.lib present"
+                    },
+                    {
+                        "ok":  true,
+                        "msg":  "installed bundle: gpmuuid.lib present"
+                    },
+                    {
+                        "ok":  true,
+                        "msg":  "installed bundle: vss_uuid.lib present"
+                    },
+                    {
+                        "ok":  true,
+                        "msg":  "installed bundle: taskschd.lib present"
+                    },
+                    {
+                        "ok":  true,
+                        "msg":  "installed bundle: amstrmid.lib present"
+                    },
+                    {
+                        "ok":  true,
+                        "msg":  "installed bundle: um import libs=454 (\u003e= 440)"
+                    },
+                    {
+                        "ok":  true,
+                        "msg":  "installed bundle: lib\\man\\msvc\\lib\\x64\\msvc\\libcmt.lib present"
+                    },
+                    {
+                        "ok":  true,
+                        "msg":  "installed bundle: lib\\man\\msvc\\lib\\x64\\msvc\\libvcruntime.lib present"
+                    },
+                    {
+                        "ok":  true,
+                        "msg":  "installed bundle: lib\\man\\msvc\\lib\\x64\\ucrt\\ucrt.lib present"
+                    },
+                    {
+                        "ok":  true,
+                        "msg":  "installed bundle: lib\\man\\msvc\\lib\\x64\\ucrt\\libucrt.lib present"
+                    },
+                    {
+                        "ok":  true,
+                        "msg":  "installed bundle: lib\\man\\msvc\\lib\\x64\\clang\\clang_rt.builtins-x86_64.lib present"
+                    },
+                    {
+                        "ok":  true,
+                        "msg":  "installed bundle: private LLVM present"
+                    },
+                    {
+                        "ok":  true,
+                        "msg":  "installed clean-SDK: lanc --version OK [lanc 0.1.0 (commit 6881e9a3d0b5be7d5e9daeed5185c2c8c0a4bbf12a7972fc89382479b09c3482)]"
+                    },
+                    {
+                        "ok":  true,
+                        "msg":  "installed clean-SDK: --version carries expected commit 6881e9a3"
+                    },
+                    {
+                        "ok":  true,
+                        "msg":  "installed clean-SDK: doctor 0 errors, 0 warnings (bundled LLVM)"
+                    },
+                    {
+                        "ok":  true,
+                        "msg":  "installed clean-SDK: lanc new hello OK"
+                    },
+                    {
+                        "ok":  true,
+                        "msg":  "installed clean-SDK: lanc build hello OK (linked with bundled libs only)"
+                    },
+                    {
+                        "ok":  true,
+                        "msg":  "installed clean-SDK: hello.exe runs (exit 0)"
+                    },
+                    {
+                        "ok":  true,
+                        "msg":  "uninstall: exit 0; lanc/manifest removed"
+                    },
+                    {
+                        "ok":  true,
+                        "msg":  "uninstall: only user file remains (zero product residue)"
+                    },
+                    {
+                        "ok":  true,
+                        "msg":  "uninstall: PATH restored (test key = C:\\Existing)"
+                    }
+                ]
+}

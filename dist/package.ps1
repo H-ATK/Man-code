@@ -238,12 +238,19 @@ if ($Full) {
     $kitsRoot = Join-Path ${env:ProgramFiles(x86)} 'Windows Kits\10\Lib'
     if (Test-Path $kitsRoot) {
         $kver = Get-ChildItem $kitsRoot -Directory | Sort-Object Name -Descending | Select-Object -First 1
+        # F-04 clean-Win11 defect (2026-12-23, repair 482): do NOT use a blanket `-notmatch 'd\.lib$'`
+        # filter: it is case-insensitive and dropped 28 legitimate SDK import libs whose names happen
+        # to end in `d.lib` (Uuid.Lib, dxguid.lib, dsound.lib, ...). A clean Win11 (no VS/SDK) full
+        # package then failed to link user programs: `lld-link: error: could not open 'uuid.lib'`.
+        # In these SDK dirs only the two UCRT debug libs are debug libraries; every `um` import lib
+        # is copied (454 um + 6 ucrt, incl Uuid.Lib).
+        $debugOnly = @('ucrtd.lib', 'libucrtd.lib')
         foreach ($pair in @(@('ucrt', 'ucrt'), @('um', 'um'))) {
             $src = Join-Path (Join-Path $kver.FullName $pair[0]) 'x64'
             if (-not (Test-Path $src)) { continue }
             $dst = Join-Path $sysDst $pair[1]
             New-Item -ItemType Directory -Path $dst -Force | Out-Null
-            Get-ChildItem $src -File -Filter '*.lib' | Where-Object { $_.Name -notmatch 'd\.lib$' } | ForEach-Object {
+            Get-ChildItem $src -File -Filter '*.lib' | Where-Object { $debugOnly -notcontains $_.Name } | ForEach-Object {
                 Copy-Item $_.FullName (Join-Path $dst $_.Name) -Force
                 $copied++
             }
@@ -266,6 +273,16 @@ if ($Full) {
         $sysrootBundled = $true
         $sysBytes = (Get-ChildItem $sysDst -Recurse -File | Measure-Object Length -Sum).Sum
         Write-Host ("bundled MSVC/UCRT/SDK libs: {0} files, {1:N1} MB" -f $copied, ($sysBytes / 1MB)) -ForegroundColor Green
+        # Regression guard for the F-04 clean-Win11 defect (repair 482): a full package must carry
+        # the libs user programs need with no system VS/SDK (lld-link asks for uuid.lib even for
+        # `lanc build hello`). Fail the build instead of shipping an incomplete full package.
+        if ($Full -and $isWindowsHost) {
+            $requiredLibs = @('msvc\libcmt.lib', 'msvc\libvcruntime.lib', 'ucrt\ucrt.lib', 'ucrt\libucrt.lib', 'um\Uuid.Lib', 'clang\clang_rt.builtins-x86_64.lib')
+            $missingLibs = @($requiredLibs | Where-Object { -not (Test-Path (Join-Path $sysDst $_)) })
+            if ($missingLibs.Count -gt 0) {
+                throw ("full package is missing required bundled libs: {0} (SDK/MSVC lib filter regression?)" -f ($missingLibs -join ', '))
+            }
+        }
     } else {
         Write-Host 'WARNING: MSVC/UCRT/SDK libs not found; this package still needs a system Visual Studio' -ForegroundColor Yellow
     }

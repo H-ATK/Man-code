@@ -85,3 +85,10 @@ Linux 资产：GitHub Actions `release.yml`（ubuntu-latest）在 C 上构建 `t
 - **本地验证（TEMP；合成 commit/夹具，非真实 full 包）**：新 tar/deb 审计 0 findings；旧 `HEAD` builder 产出丢 sbom 被审计检出 6 findings；旧 C 归档 tar/deb 只读审计检出 sbom 缺失；篡改/缺 sbom/旧 MIT LICENSE 均被 builder fail-closed 拒绝；3 个 install smoke ALL PASS；`dist/out`/`dist/stage` 未触碰。**真实 full 构建/rpm 构建/D16 真跑待 C+1 release。**
 - **C+1 建议（Lead 明早定；repair 未建分支/未改 C/未发布）**：纯 C+1 = 从 C=cherry-pick 仅 `dist/linux/*` 修复 commit（`git diff b1d569b8..F^ -- dist` 空 → 应无冲突），用分支 + `workflow_dispatch` 重发 release（避免把 B5 带入；直接 push F 到 main 会在 post-C/B5 HEAD 触发 rolling release，**不是纯 C+1**）；若 C+1 可含 B5 则按 Lead 决定重审范围。C+1 重建后：9 项一致集 + `install-verify-artifacts -Strict` + `dist/linux/audit-packages.py --tar/--deb/--rpm/--sums --expect-commit <C+1>` + verify/independent 复审 IR-22/F-03/F-01 + F-04/F-02 另计；EV/readiness 在 C+1 重生成。
 - **状态**：**C+1 未宣告/未构建**；C 仍为 F-04 载体与归档；F-01/F-03 保持 OPEN；IR-22 待 C+1 证据 + independent 复评；Gate-L 未过、无发布、1.0 未完成。
+
+## 8. 第 482 轮：C+1 Windows 打包缺陷（`uuid.lib`）修复（IR-26/IR-27；C+2 由 Lead 定）
+
+- **缺陷**：C+1（E=`6881e9a3`）full/Inno 的 `dist/package.ps1` SDK lib 过滤 `-notmatch 'd\.lib$'` 大小写不敏感误排 **28 个 release lib**（`Uuid.Lib`、`dxguid.lib`、`dsound.lib`…）→ clean Win11 `lanc build hello`：`lld-link: error: could not open 'uuid.lib'`（Lead F-04 clean Win11；IR-26 [P1]；IR-27 [P2]：CI/clean-PATH 被系统 SDK 掩盖）。
+- **修复（482）**：`package.ps1` 显式 debug 清单（仅 `ucrtd.lib`/`libucrtd.lib`）→ `um` 全量 454；full 必需库守卫；新增 `dist/windows/clean-sdk-link-smoke.ps1`（clean-SDK link + bundle 断言 + 安装/卸载；旧 C+1 full FAIL 14 / 修复包 ALL PASS 54）。
+- **重建（post-C+1 验证构建；lanc=E；非候选）**：stage 477（um 454/uuid 1）；full `c4582a3d…` 153,576,935B；Inno `727173d5…` 91,177,324B；`-PackageDir -Strict -ExpectCommit 6881e9a3` findings=[]；交付 `Man大文件\f04-fix-482\`；C/C+1 归档、`dist/out` 未动。
+- **候选口径**：**C=`b1d569b8`/C+1 E=`6881e9a3` 冻结不变**；C+1 不作为 release-ready（IR-26）；**C+2 = C+1 + 本 `package.ps1` 修复（+smoke）由 Lead 定**（重打 9 项/Strict/审计/provenance/归档 → clean Win11 full+Inno 复测 → independent P8/verify）；修复 AI 不静默改候选；证据 `docs/l6/repair-482-*`。

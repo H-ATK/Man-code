@@ -1,0 +1,55 @@
+{
+    "schema":  "man-install-artifacts-audit/v1",
+    "generated_at":  "2026-12-23T11:47:46+08:00",
+    "tool":  "scripts/install-verify-artifacts.ps1",
+    "basis":  "只读：文件哈希/zip 条目/manifest/SBOM/魔数；未运行安装器/未联网/未构建",
+    "mode":  "package",
+    "target_dir":  "C:\\tmp\\f04-fix-clean",
+    "expect_commit":  "6881e9a3",
+    "expect_commit_source":  "argument -ExpectCommit",
+    "expected_license_spdx":  "LicenseRef-MITNC-1.0",
+    "git_head":  "491b951a",
+    "package":  {
+                    "manifest_present":  true,
+                    "manifest_kind":  "portable-zip-full",
+                    "manifest_commit":  "6881e9a3d0b5be7d5e9daeed5185c2c8c0a4bbf12a7972fc89382479b09c3482",
+                    "manifest_version":  "0.1.0",
+                    "manifest_llvm":  "23.1.7",
+                    "manifest_crt":  "bundled (lib/man/msvc/lib/x64: msvc+ucrt+um+clang)",
+                    "manifest_llvm_bundled":  true,
+                    "manifest_host":  "x86_64-pc-windows-msvc",
+                    "files_manifest":  476,
+                    "files_verified":  476,
+                    "files_missing":  [
+
+                                      ],
+                    "files_hash_mismatch":  [
+
+                                            ],
+                    "extra_files":  [
+
+                                    ],
+                    "forbidden":  [
+
+                                  ],
+                    "required_missing":  [
+
+                                         ],
+                    "license_old_mit":  false,
+                    "license_matches_repo":  true,
+                    "sbom_present":  true,
+                    "sbom_license":  [
+                                         "LicenseRef-MITNC-1.0"
+                                     ],
+                    "sbom_license_matches":  true,
+                    "commit_matches_expect":  true,
+                    "total_bytes":  464298975
+                },
+    "findings":  [
+
+                 ],
+    "notes":  [
+
+              ],
+    "verdict":  "OK (self-consistent for stated expect; not a clean-VM/install pass)"
+}

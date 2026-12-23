@@ -1,0 +1,108 @@
+{
+    "schema":  "man-clean-sdk-link-smoke/v1",
+    "started":  "2026-12-23T11:55:44.7861802+08:00",
+    "finished":  "2026-12-23T11:56:06.6254070+08:00",
+    "full_zip":  "C:\\Users\\20823\\Desktop\\Man大文件\\candidate-c1-6881e9a3\\man-lang-0.1.0-x86_64-pc-windows-msvc-full.zip",
+    "installer":  "",
+    "expect_commit":  "6881e9a3",
+    "verdict":  "FAIL",
+    "fail":  14,
+    "results":  [
+                    {
+                        "ok":  false,
+                        "msg":  "full bundle: uuid.lib MISSING (SDK release lib filter regression)"
+                    },
+                    {
+                        "ok":  false,
+                        "msg":  "full bundle: dxguid.lib MISSING (SDK release lib filter regression)"
+                    },
+                    {
+                        "ok":  false,
+                        "msg":  "full bundle: dsound.lib MISSING (SDK release lib filter regression)"
+                    },
+                    {
+                        "ok":  false,
+                        "msg":  "full bundle: mfuuid.lib MISSING (SDK release lib filter regression)"
+                    },
+                    {
+                        "ok":  false,
+                        "msg":  "full bundle: wbemuuid.lib MISSING (SDK release lib filter regression)"
+                    },
+                    {
+                        "ok":  false,
+                        "msg":  "full bundle: wcmguid.lib MISSING (SDK release lib filter regression)"
+                    },
+                    {
+                        "ok":  false,
+                        "msg":  "full bundle: winscard.lib MISSING (SDK release lib filter regression)"
+                    },
+                    {
+                        "ok":  false,
+                        "msg":  "full bundle: hid.lib MISSING (SDK release lib filter regression)"
+                    },
+                    {
+                        "ok":  false,
+                        "msg":  "full bundle: gpmuuid.lib MISSING (SDK release lib filter regression)"
+                    },
+                    {
+                        "ok":  false,
+                        "msg":  "full bundle: vss_uuid.lib MISSING (SDK release lib filter regression)"
+                    },
+                    {
+                        "ok":  false,
+                        "msg":  "full bundle: taskschd.lib MISSING (SDK release lib filter regression)"
+                    },
+                    {
+                        "ok":  false,
+                        "msg":  "full bundle: amstrmid.lib MISSING (SDK release lib filter regression)"
+                    },
+                    {
+                        "ok":  false,
+                        "msg":  "full bundle: um import libs=426 (\u003c 440; likely filtered)"
+                    },
+                    {
+                        "ok":  true,
+                        "msg":  "full bundle: lib\\man\\msvc\\lib\\x64\\msvc\\libcmt.lib present"
+                    },
+                    {
+                        "ok":  true,
+                        "msg":  "full bundle: lib\\man\\msvc\\lib\\x64\\msvc\\libvcruntime.lib present"
+                    },
+                    {
+                        "ok":  true,
+                        "msg":  "full bundle: lib\\man\\msvc\\lib\\x64\\ucrt\\ucrt.lib present"
+                    },
+                    {
+                        "ok":  true,
+                        "msg":  "full bundle: lib\\man\\msvc\\lib\\x64\\ucrt\\libucrt.lib present"
+                    },
+                    {
+                        "ok":  true,
+                        "msg":  "full bundle: lib\\man\\msvc\\lib\\x64\\clang\\clang_rt.builtins-x86_64.lib present"
+                    },
+                    {
+                        "ok":  true,
+                        "msg":  "full bundle: private LLVM present"
+                    },
+                    {
+                        "ok":  true,
+                        "msg":  "full clean-SDK: lanc --version OK [lanc 0.1.0 (commit 6881e9a3d0b5be7d5e9daeed5185c2c8c0a4bbf12a7972fc89382479b09c3482)]"
+                    },
+                    {
+                        "ok":  true,
+                        "msg":  "full clean-SDK: --version carries expected commit 6881e9a3"
+                    },
+                    {
+                        "ok":  true,
+                        "msg":  "full clean-SDK: doctor 0 errors, 0 warnings (bundled LLVM)"
+                    },
+                    {
+                        "ok":  true,
+                        "msg":  "full clean-SDK: lanc new hello OK"
+                    },
+                    {
+                        "ok":  false,
+                        "msg":  "full clean-SDK: lanc build hello FAILED (exit=1) [REPRODUCED F-04 defect: lld-link could not open uuid.lib]: clang 澶辫触锛?clang: warning: argument unused during compilation: \u0027--ld-path=C:\\Users\\20823\\AppData\\Local\\Temp\\clean-sdk-smoke-c92b6b91\\full\\lib\\man\\llvm\\bin\\lld-link.exe\u0027 [-Wunused-command-line-argument]\r | lld-link: error: could not open \u0027uuid.lib\u0027: no such file or directory\r | clang: error: linker command failed with exit code 1 (use -v to see invocation)\r"
+                    }
+                ]
+}
