@@ -860,3 +860,62 @@ fn aggregate_multi_base_fields_rw_mapped() {
         &format!("{def}fn main() i64 {{\n    let mut x: i64 = 1i64\n    let mut y: i64 = 2i64\n    let w = PM(&mut x, &mut y)\n    let q: &mut i64 = &mut *w.a\n    *q = 5i64\n    let n: i64 = *q\n    *w.a = 6i64\n    let m: i64 = *w.a\n    return n + m\n}}\n"),
     );
 }
+
+// ---------------------------------------------------------------- B6-R4（GAP-03）：match/枚举 payload 绑定来源的重借用链
+/// B6-R4（GAP-03 续）：引用装进枚举（`enum E { A(&mut i64) }`）经 match 绑定 `E::A(r)` 后重借用
+/// `&mut *r` 仍漏：r 是 payload 绑定（`r = payload(e, v, f)`），预先的 `ref_bases` 未继承枚举变体字段的基
+/// → `&mut *r` 事实与老 `e` 贷款（root=x holder=e）在 e 死（match 结束）后脱钩：
+/// `let q = match e { E::A(r) => &mut *r, E::B => &mut y }; x = 5; *q = 6` 旧允许；共享 `&String` 的
+/// `&*r` 后 `drop(s)` 同。修：聚合枚举时按 (e,变体,payload 下标) 记录字段基；`EnumPayload` 绑定继承基
+/// （祖先补 e）→ R26 重借链改挂 x、祖先 `[r, e]`。
+/// 正例：q 仅操作、q 死后再写根、共享 enum 读后 drop、arm 内直接读 `*r`。
+#[test]
+fn enum_payload_reborrow_keeps_base_loan() {
+    let rej = |name: &str, src: &str| {
+        let s = format!("{HEADER}\n{src}");
+        let (ok, err) = check(name, &s);
+        assert!(!ok, "[{name}] 应被拒绝：\n{s}");
+        assert!(
+            err.contains("E-BORROW-CONFLICT"),
+            "[{name}] 应含 E-BORROW-CONFLICT：{err}"
+        );
+    };
+    let acc = |name: &str, src: &str| {
+        let s = format!("{HEADER}\n{src}");
+        let (ok, err) = check(name, &s);
+        assert!(ok, "[{name}] 不应被拒绝：{err}\n{s}");
+    };
+    let edef = "enum E {\n    A(&mut i64),\n    B\n}\n";
+    rej(
+        "b6r4_enum_mut_match_write_root",
+        &format!("{edef}fn main() i64 {{\n    let mut x: i64 = 1i64\n    let mut y: i64 = 2i64\n    let e = E::A(&mut x)\n    let q: &mut i64 = match e {{\n        E::A(r) => &mut *r,\n        E::B => &mut y\n    }}\n    x = 5i64\n    *q = 6i64\n    return x\n}}\n"),
+    );
+    rej(
+        "b6r4_enum_mut_write_q_then_root",
+        &format!("{edef}fn main() i64 {{\n    let mut x: i64 = 1i64\n    let mut y: i64 = 2i64\n    let e = E::A(&mut x)\n    let q: &mut i64 = match e {{\n        E::A(r) => &mut *r,\n        E::B => &mut y\n    }}\n    *q = 6i64\n    x = 5i64\n    let n: i64 = *q\n    return n + x\n}}\n"),
+    );
+    rej(
+        "b6r4_enum_shared_drop_root",
+        "enum E {\n    A(&String),\n    B\n}\nfn main() i64 {\n    let mut s: String = string_from(\"a\")\n    let e = E::A(&s)\n    let q: &String = match e {\n        E::A(r) => &*r,\n        E::B => &s\n    }\n    drop(s)\n    let n = string_len(*q)\n    return n as i64\n}\n",
+    );
+    rej(
+        "b6r4_enum_two_payload_second",
+        "enum E2 {\n    A(&mut i64, &mut i64),\n    B\n}\nfn main() i64 {\n    let mut x: i64 = 1i64\n    let mut y: i64 = 2i64\n    let e = E2::A(&mut x, &mut y)\n    let q: &mut i64 = match e {\n        E2::A(r, s) => &mut *s,\n        E2::B => &mut y\n    }\n    y = 5i64\n    *q = 6i64\n    return y\n}\n",
+    );
+    acc(
+        "b6r4_enum_mut_q_only",
+        &format!("{edef}fn main() i64 {{\n    let mut x: i64 = 1i64\n    let mut y: i64 = 2i64\n    let e = E::A(&mut x)\n    let q: &mut i64 = match e {{\n        E::A(r) => &mut *r,\n        E::B => &mut y\n    }}\n    *q = 6i64\n    let n: i64 = *q\n    return n\n}}\n"),
+    );
+    acc(
+        "b6r4_enum_mut_after_q_dead",
+        &format!("{edef}fn main() i64 {{\n    let mut x: i64 = 1i64\n    let mut y: i64 = 2i64\n    let e = E::A(&mut x)\n    let q: &mut i64 = match e {{\n        E::A(r) => &mut *r,\n        E::B => &mut y\n    }}\n    *q = 6i64\n    let n: i64 = *q\n    x = 5i64\n    return n + x\n}}\n"),
+    );
+    acc(
+        "b6r4_enum_shared_read_then_drop",
+        "enum E {\n    A(&String),\n    B\n}\nfn main() i64 {\n    let mut s: String = string_from(\"a\")\n    let e = E::A(&s)\n    let q: &String = match e {\n        E::A(r) => &*r,\n        E::B => &s\n    }\n    let n = string_len(*q)\n    drop(s)\n    return n as i64\n}\n",
+    );
+    acc(
+        "b6r4_enum_mut_read_r_in_arm",
+        &format!("{edef}fn main() i64 {{\n    let mut x: i64 = 1i64\n    let e = E::A(&mut x)\n    let n: i64 = match e {{\n        E::A(r) => *r,\n        E::B => 0i64\n    }}\n    return n\n}}\n"),
+    );
+}

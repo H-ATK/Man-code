@@ -491,6 +491,9 @@ fn check_fn(f: &MirFn, types: &TypeTable, diags: &mut Vec<Diagnostic>) {
     // `&mut *w.a`/`&mut *w.b` 写根漏）。这里在扫语句时记录 `(目标局部, 字段前缀) → 字段基贷款`，
     // 供创建期按前缀解析（字段前缀用 `{:?}` 串作 key，避免 Segment 未实现 Hash 的改动）。
     let mut field_base: HashMap<(u32, String), RefBase> = HashMap::new();
+    // B6-R4：枚举变体 payload 基贷款——`let e = E::A(&mut x)` 聚合赋值按 (e, 变体, payload 下标) 记录基；
+    // match 绑定 `E::A(r)`（`EnumPayload` 赋给 ref 局部 r）继承该基 → `&mut *r` 重借改挂 x。
+    let mut enum_base: HashMap<(u32, u32, u32), RefBase> = HashMap::new();
     // B6-R3：聚合字段列表（目标、字段前缀、基）——创建事实后给对应事实标 `holder_path`，供 `*w.a`/`*w.b` 读写映射。
     let mut field_list: Vec<(u32, Vec<Segment>, RefBase)> = Vec::new();
     for block in &f.blocks {
@@ -554,6 +557,21 @@ fn check_fn(f: &MirFn, types: &TypeTable, diags: &mut Vec<Diagnostic>) {
                                 }
                             }
                         }
+                        l_types::TyData::Enum(_) => {
+                            // 枚举聚合：fields[0] = tag 常量（变体号），其后为各 payload 字段（按序）。
+                            let variant = match fields.first() {
+                                Some(Operand::Constant(l_mir::mir::ConstValue::Int {
+                                    value,
+                                    ..
+                                })) => *value as u32,
+                                _ => 0,
+                            };
+                            for (i, b) in bases.iter().enumerate().skip(1) {
+                                if let Some(b) = b {
+                                    enum_base.insert((target, variant, (i - 1) as u32), b.clone());
+                                }
+                            }
+                        }
                         _ => {}
                     }
                 }
@@ -610,6 +628,24 @@ fn check_fn(f: &MirFn, types: &TypeTable, diags: &mut Vec<Diagnostic>) {
                     }
                 }
                 Rvalue::Use(p) if p.projections.is_empty() => inherit(p.local.0),
+                // B6-R4：match 绑定枚举 payload（`E::A(r)` → `r = payload(e, v, f)`）继承该变体字段的基；
+                // 祖先补上枚举源 e（创建重借事实时排除 e 的旧事实；`&mut *r` 改挂 x）。
+                Rvalue::EnumPayload {
+                    place: src,
+                    variant,
+                    index,
+                    ..
+                } if src.projections.is_empty() => enum_base
+                    .get(&(src.local.0, *variant, *index))
+                    .cloned()
+                    .map(|rb| {
+                        let mut anc = vec![src.local.0];
+                        anc.extend(rb.ancestors.iter().copied());
+                        RefBase {
+                            ancestors: anc,
+                            ..rb
+                        }
+                    }),
                 Rvalue::StrFromString {
                     string: Operand::Copy(p) | Operand::Move(p),
                     ..

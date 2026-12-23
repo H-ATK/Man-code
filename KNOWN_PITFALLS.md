@@ -157,6 +157,13 @@
 - **回归**：`crates/lanc/tests/const_array_len.rs`（17 负例）、`crates/lanc/tests/const_len_expr.rs`（表达式正例 + 22 负例）、`l-types` 单测、`const_eval_ops.rs`/`const_eval_float_cast.rs`（共享语义）、`grammar_contract`（G-S-27..30）。
 - **证据**：`docs/l9.5/gl-11a-const-array-len-2026-12-19.md`、`docs/l9.5/gl-11a-const-len-expr-2026-12-19.md`、21 §253/§254。
 
+## P-169（B6-R4，GAP-03）：枚举 payload 经 match 绑定后重借用——`ref_bases` 未继承变体字段基
+- **现象**：`enum E { A(&mut i64), B }`：`let e = E::A(&mut x); let q: &mut i64 = match e { E::A(r) => &mut *r, E::B => &mut y }; x = 5; *q = 6` 旧允许；`...; *q=6; x=5; *q` 同；共享 `E::A(&s)` 的 `&*r` 后 `drop(s)` 同。根因：`EnumPayload` 绑定的 ref 局部 r 无 `ref_bases` 继承 → `&mut *r` 事实 root=r，与 e 的 root=x 贷款脱钩（e 死即失约束）。
+- **修**（`check.rs`；无 lib.rs）：`enum_base: HashMap<(局部,变体,payload下标), RefBase>`；聚合 Enum 分支：变体号=`fields[0]` 的 `ConstValue::Int`（`l_mir::mir::ConstValue`），payload=`fields[1..]` 各操作数基（`ref_bases`）；`base` 匹配加 `Rvalue::EnumPayload { place: src, variant, index, .. }`（src 裸局部）→ 取 `enum_base[(src, variant, index)]` 且祖先补 `[src]`；之后 R26 重借链改挂 x、祖先 `[r,e]`。
+- **坑**：① `ConstValue` 在 `l_mir::mir::ConstValue`（不是 `l_types`；check.rs 只 `use l_mir::{...}` 未导入它，用全路径）；② 枚举聚合 fields[0]=tag 常量、payload 从下标 1 起 → payload 下标 `i-1` 对齐 `EnumPayload.index`；③ 祖先必须补枚举源 e（创建期跳过 e 的旧事实；且 e 死后 r/q 仍约束根）；④ 多 payload 按 index 分别记（第 2 个 payload 挂 y）；⑤ 共享枚举：r 继承后 q 的 shared 事实 root=x 祖先 `[r,e]` → drop s 拒；⑥ `E::B => &mut y` 分支：y 的写仍按 q 可能借 y 正确拒绝（保守=Rust）——测试别把 y 写当正例。
+- **测试**：`borrow_soundness::enum_payload_reborrow_keeps_base_loan`（4 冲突+4 正例）；`borrow_soundness` 50→51；测试 1778；`checks` 401/0/1（162.05s）；suites 全过；`evidence -CheckOnly` OK（B2 50→51 同步）。
+- **位置**：`crates/l-borrow/src/check.rs`（`enum_base`、Aggregate Enum 分支、`EnumPayload` base 继承）；`borrow_soundness.rs`；证据 `docs/l9.5/gap-03-enum-payload-reborrow-2026-12-23.md`；21 §404；B6 台账 R4。
+
 ## P-168（B6-R3，GAP-03）：多基字段读 `*w.a`/写经字段 `*w.a=5` 仍走旧 probe；`Borrow.holder_path` 字段前缀选基
 - **现象**：`struct PM{a:&mut i64,b:&mut i64}`：`let w=PM(&mut x,&mut y); let q=&mut *w.a; let n=*w.a; *q` 与 `q=&mut *w.a; *w.a=5; *q` 旧允许（`w.b` 同）；R2 的 `field_base` 只用于创建期重借，读/写经字段仍 `holder_fact(w)` 不唯一 → 回退 root=w probe。
 - **修**：`lib.rs` `Borrow.holder_path: Vec<Segment>`（`new` 初始空；仅映射用，不参与冲突判定）；`check.rs` 预扫聚合记 `field_list`（目标、前缀、基）；创建循环后给 `holder==w && root/path==字段基` 的事实标 `holder_path=前缀`；`map_read_place` 聚合分支先按 `holder_path==prefix` 在存活事实中选（唯一），否则回退 R1 `holder_fact(w)`。
