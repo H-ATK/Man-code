@@ -33,6 +33,18 @@
 >
 > 🧭 **C+1 对齐 runbook**：`docs/l9.5/candidate-c1-alignment-runbook-2026-12-23.md`（字段/命令/C 树基线/验证/关闭顺序/风险；C+1 尚未创建）。
 
+## ☀️ 2026-12-23 08:0x 晨间开工：C+1 分支已 push；待用户 dispatch；B5-R20 收口；ISO 完成
+
+- **主线 B5-R1–R20 全部收口**：B5-R20 `f48c7220`（测试 1749→1766；readall 40k 0.896–0.913→0.708–0.712 ≈−21%；终验门 1766/0/6/146/681.3s + QEMU 8/8）；B5-R1–R20 均**不入 C/C+1**（IR-23）；B5-R20 收口摘要 `docs/l9.5/mainline-b5-night-closeout-2026-12-23.md`。
+- **C+1 已开工**：分支 `candidate-c1` 已 push（origin=head `6881e9a3`）：
+  - **源/打包 commit F=`1f0e715c`**（base C=b1d569b8 + repair 481 fix，仅 `dist/linux` 10 文件；无 B5/crates/CI/check.ps1；`47ae162e` docs 因 post-C 冲突未 cherry-pick，C+1 docs 另行）；
+  - **证据 commit E=`6881e9a3`**：`status/manifest.json`（commit=源 F、tests=1749、candidate_c/f05/EV）、`docs/l9.5/evidence-counts.json`（commit=F、tests 1753/ignored6/cargo-passed1747/gate_expected1749/reruns2）、`docs/l9.5/candidate-c1-gate-2026-12-23.md`；
+  - **C+1 本地全量门**：2026-12-23 **07:47:39–08:01:21**，`scripts\check.cmd` **QUALITY GATE PASSED / exit 0**；sum **1749 passed/0 failed/6 ignored**；QEMU boot smoke PASS（未单列 QEMU 8/8）；无 B5、无 post-C 夹带；
+  - **manifest 源 commit 约定**：`manifest.commit=F`（自引用限制；证据 commit E 仅 manifest/EV/docs；C+1 候选/发布标识=E、源=F）；independent task-21 复核；
+  - **C+1 release 待用户触发**：GitHub Actions → release → Run workflow → `candidate-c1`（本机无 gh/token；用户已“都允许”）；release 后 verify V-481 全 9 项复审 + independent task-21（C+1 冻结/关闭）；**C 归档不动；B5 不入 C+1**。
+- **Windows ISO 下载完成**：`Man大文件\iso\win11-ltsc-eval\Win11_Enterprise_LTSC_2024_Eval_x64_en-us.iso`，5,112,850,432B；SHA256 `67cec5865eaa037a72ddc633a717a10a2bed50778862267223ddb9c60ef5da68`（本地计算；未与官方公布值交叉核对；`ISO-SHA256.txt`）；**管理员/UAC 已获用户允许**；Windows clean VM 待启动（QEMU WHPX 非提权先试；或 Hyper-V）。
+- **F-01/F-03/F-04/IR-22/IR-23/F-02 余项保持 OPEN**；EV-MANIFEST 在 C+1 更新为源 F 待 verify/independent 复审；H3-overnight missing；Fedora/RHEL/arm64/真机/物理 ENV_BLOCKED；Gate-L NOT PASSED；1.0 未完成；无发布；P0 不 waiver；L2。
+
 ## 🌙 00:25 更新：B5-R6 / verify 19 文件已提交；ISO 提速
 
 - **B5-R6 `e35b22e2`**（GAP-03 非 Copy 元素切片视图；测试 1753→1754；门尝试1失败→尝试2 **1754/0/6/146/716.5s + QEMU 8/8**）；B5-R1–R6 均不入 C/C+1；**stale lock（B5-R6 attempt2）已释放**（00:24；确认无 cargo/check/qemu；B5-R6 已提交）；B5-R7 待起。
