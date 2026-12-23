@@ -23,7 +23,7 @@
 ## 4. 测试与证据
 - `cargo test -p lanc --test checks vec_sort`：2 passed（`vec_sort_run_and_borrow`、`vec_sort_bool_run_and_gate`）；`checks` 401→**402**（1 ignored）；总测试 1782→**1783**（1787 tests / 6 ignored / cargo-passed 1781 / +2 rerun=1783）；bins 129；诊断码 102。
 - 全量门：**通过：`02:48:04–02:59:58`（714.1s ≈11.9min；exit 0；1783 passed / 0 failed / 6 ignored / 146 行；QEMU 8/8 PASS；`QUALITY GATE PASSED`；`EVIDENCE COUNTS OK`；docs Step PASS；孤儿 0）**；窗口 `8f8ebe57..HEAD`（无他人提交）；**H3 22:02:06 起 8h 并发（C+2 独立 worktree；elapsed 带噪声；D136–D138；未复核不更新 E02/IR-24/29FI）**；committed crates 仅 `crates/l-hir`+`l-codegen-llvm`+`tests/checks.rs`（其余 crates/Cargo/check.ps1/ci.yml 零改动）；发布冻结 D121–D138：`release.yml` 已停（`56b9f52b`）；R9 只跑 CI。
-- CI：B6 起仅 `ci`（`release.yml` 已停 `56b9f52b`；D121–D138 发布冻结）；dev-latest 仍存在（R27；非 C+3；IR-39 将删除/尚未删；不新增/不宣传；不得写“已删”）；C+3 仅内部冻结；无发布。
+- CI：**R9（`5946b93d`）CI success（仅 `ci`：4 job 全绿；release 未触发——D121–D138 发布冻结，`release.yml` 已停 `56b9f52b`；无新 dev-latest/Release；H3 22:02:06 起 8h 在 C+2 独立 worktree 并发→elapsed 带噪声，未复核不更新 E02/IR-24/29FI）**；dev-latest 仍存在（R27 `bba86dac`；非 C+3；IR-39 将删除/尚未删；不新增/不宣传；不得写“已删”）；C+3 仅内部冻结（D119/D120；IR-35/IR-38 OPEN）；29FI 22/7/0/0；F-02/F-03/F-04 不变；无发布；P0 不 waiver；L2。
 
 ## 5. 边界（诚实）
 - 仍不支持：`Vec<f64>`/`Vec<String>`/结构体/枚举/`Vec<Vec<T>>` 排序；自定义比较器（`vec_sort_by`）/降序；`bool` 的 `vec_sort` 稳定性保持（相等不换位，bool 仅两值）；`vec_sort` 对 `&Vec`/`&mut Vec` 首参（既有：写地点）未扩；`alloc_usage` 未纳入（既有现状）；`&str` 按内容字节序既有；`Vec<bool>` 的 `vec_binary_search` 本已支持（R18），本轮只补排序使其可组合。
