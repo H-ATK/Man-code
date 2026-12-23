@@ -33,6 +33,18 @@
 >
 > 🧭 **C+1 对齐 runbook**：`docs/l9.5/candidate-c1-alignment-runbook-2026-12-23.md`（字段/命令/C 树基线/验证/关闭顺序/风险；C+1 尚未创建）。
 
+## ⏸️ 2026-12-23 09:00 用户指示：其他 AI 本轮结束后暂停，中午再开始
+
+- **暂停范围**：主线、verify-release、independent-review、repair、docs 等**本轮结束后暂停**；Lead 收尾 C+1 当前轮/本次交接后也暂停；**中午恢复**。
+- **C+1 当前轮**：release `51212950776`（head E=6881e9a3）**pending**（FIFO 在 B5-R21 `dc73f6c2` release 之后）；verify 只做当前 C+1 轮（等 provenance=E → 下载 9 项/审计/main 证据）后暂停；**Fedora/Rocky 暂停让位**；**independent task-21 等中午恢复后启动**。
+- **Windows clean VM**：用户手动安装 `Man-F04-Win11-BIOS`；当前 Windows 11 Setup 报“不满足系统要求”→ 需 **Shift+F10 → LabConfig 绕过 TPM/SecureBoot/RAM/CPU**（见下）；安装/交互验收等用户完成；**F-04 Windows 仍 OPEN**；Gen2 UEFI 失败/已停；QEMU 已停。
+- **暂停期间**：不启动新任务/新轮次/新子智能体；C 归档/B5 不入 C+1 不变；C+1 未冻结；F-01/F-03/F-04/IR-22/F-02 OPEN；Gate-L NOT PASSED；1.0 未完成；无发布；P0 不 waiver；L2。**中午恢复后优先：C+1 审计/independent task-21 → F-04 Windows/Fedora → F-01/F-03 关闭意见。**
+- **Windows 11 绕过命令**（Setup 报错界面按 Shift+F10 打开 cmd；逐条执行后 Close/Back 重试或重启安装）：
+  `reg add HKLM\SYSTEM\Setup\LabConfig /v BypassTPMCheck /t REG_DWORD /d 1 /f`
+  `reg add HKLM\SYSTEM\Setup\LabConfig /v BypassSecureBootCheck /t REG_DWORD /d 1 /f`
+  `reg add HKLM\SYSTEM\Setup\LabConfig /v BypassRAMCheck /t REG_DWORD /d 1 /f`
+  `reg add HKLM\SYSTEM\Setup\LabConfig /v BypassCPUCheck /t REG_DWORD /d 1 /f`
+
 ## ☀️ 08:55 更新：C+1 release 已 dispatch（pending，FIFO 在 B5-R21 后）；BIOS Windows VM 已能启动
 
 - **用户已点击 dispatch**：`release 51212950776`（head **6881e9a3**=C+1 E）event=workflow_dispatch、**pending**；其前有 `release 51212903296`（head `dc73f6c2`=B5-R21）in_progress（用户可能同时触发了 main/B5-R21；并发 `cancel-in-progress:false`，C+1 排队不取消）；dev-latest 现 provenance=dc73f6c2（00:54:03Z）；verify 24/32 路 poller 等 provenance=E；C+1 完成后立即下载 9 项→Strict/audit-packages/WSL rpm/manifest E+源 F/counts/CI 快照/归档/README→main 证据提交（不动 candidate-c1/E）→Lead 启动 independent task-21。**C 与 C+1 分开；B5 不入 C+1；C 归档不动。**

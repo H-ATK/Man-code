@@ -2,6 +2,7 @@
 
 > 2026-12-22 Lead 整理：只保留当前有效规则；旧进度、重复 D 通知、旧 Lead 留言已删（历史见 git 历史）。**决策全文以 `设计文档/19` 为准**，本文只做当前口径索引。
 > 许可证：**MITNC-1.0（MIT + NO CLAUDE，SPDX `LicenseRef-MITNC-1.0`）**，见根目录 `LICENSE`；属 source-available，不是 OSI 开源/FSF 自由软件；排除 Anthropic。
+> ⏸️ **2026-12-23 09:00 用户指示：所有 AI 本轮结束后暂停，中午再开始。** C+1 release `51212950776`（E=6881e9a3）当前轮收尾；independent task-21/Fedora 等中午恢复；F-04 Windows 用户手动安装（Shift+F10 LabConfig 绕过）；详见 HANDOFF。
 > ▶ **2026-12-22 18:50 用户恢复（重启后）**：Hyper-V/WSL 功能已 Enabled；WSL 更新慢/待装不阻塞；主线 B4-R6、修复 F-03 优先、docs task-13、verify task-14、independent task-15 恢复；不再自动暂停；详见 `HANDOFF.md`。
 
 
