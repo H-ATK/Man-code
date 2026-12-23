@@ -38,3 +38,15 @@
 - **P12**：待 independent 复核 IR-36/IR-37/IR-35/C+2 保留/C+3 不变；C+3 冻结待 IR-37/P12。
 
 - **readiness 计数（Lead 口径）**：C+3 保持 **EVIDENCE 4 / PARTIAL 24 / ENV 4 / BLOCKED 1 / DEFECT 0（33 checks；4/24/0/4/1/0）**；REL-08/09 仍 PARTIAL（P11 CLOSED_BY_REVIEW 已记录；不因此改写计数/不写全过）；C+2 readiness 保留 DEFECT 2 + IR-36 注。
+
+---
+
+## Windows clean Win11 C+3/FI 归并 + D119 冻结候选 + P12（2026-12-23 20:3x；verify）
+
+- **Windows clean Win11（Lead `61876013`；`winfi-c3-windows-2026-12-23.*`；verify 复核 `verify-winfi-c3-review-2026-12-23.*`）**：`Man-F04-Win11-BIOS`（Win11 LTSC 26100；user `man` 非管理员；同一 VM 清理 baseline **非全新快照**；在线未抓包）。**C+3 full PASS**（E4/LLVM 23.1.7；doctor 0/0；new/check/build/hello 0）；**portable PASS**（slim 预期 doctor 1/3）；**Inno C+2→C+3→C+2→C+3 升级/回滚 exit0**（C2/C3/C2/C3；doctor 0/0）；**B05/B08（文件占位 exit4 无半装；非真磁盘满/ACL）/B09（缺失→重装修复）/D03（安全卸载+损坏 manifest 未告警观察）/D04 PASS（限定）**；B01/B02/B03/E03 **PARTIAL**；**D01/B04 未跑**；B10 未复跑。**verify 只读复核 raw（未重跑 Win11）**；raw 与 Lead 声明一致。
+- **29FI 归并**：B05/B08/B09/D03/D04 → **EXECUTED_VERIFY**；**29 例 = 22 EXECUTED_VERIFY / 7 PARTIAL / 0 / 0**（B01/B02/B03/B04/D01/E03/E02 仍 PARTIAL）；**不写 29/29**；P0 不 waiver。
+- **readiness**：C+3 计数 **4/24/0/4/1/0 不变**（REL-07 PARTIAL：Windows 批次已并入；余 E02-H3、B01/B02/B03/B04/D01/E03、IR-35、物理/arm64/真实断电、Windows 注入）；C+2 readiness **DEFECT 2 保留 + IR-36 注**。
+- **P12 `7cb9debe`**：IR-36/IR-37 **CLOSED_BY_REVIEW**；IR-35 **OPEN**；P11 FI 闭合仍成立；C+3 未受 IR-36 影响。
+- **D119（`61876013`；`candidate-c3-freeze-2026-12-23.md`）**：**C+3 冻结为候选**（E4 `9b504a93`；归档 `candidate-c3-9b504a93`；D116 本地重打/`run_id=local`/未上 dev-latest/无签名）；**非 release-ready/未发布；发布由用户；当前不建议发布**；冻结携带 IR-35 边界/D116 声明/IR-36 事件/残余限制。
+- **IR-35 仍 OPEN**：非 GHA/本地重打、同机构建；Linux musl 交叉+C+2 LLVM；C+3 Rocky/RHEL/Fedora 未复测；clean-SDK env 代理；full zip 反斜杠；非全新快照/在线未抓包；版本夹具/D01/B04/E03 注入未做；B10 未复跑。F-04/F-03/F-02 不因此关闭。
+- **P13 按需**：IR-35 边界/Windows WinFi 复核/C+3 冻结；verify 证据 `verify-winfi-c3-review-2026-12-23.*`、`verify-29fi-execution-plan`（22/7/0/0）。

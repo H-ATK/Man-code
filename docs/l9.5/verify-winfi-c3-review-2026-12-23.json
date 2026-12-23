@@ -1,0 +1,165 @@
+{
+  "schema": "man-winfi-c3-review/v1",
+  "generated_at": "2026-12-23T20:3x+08:00",
+  "operator": "并行 AI-2 verify-release (task-14)",
+  "inputs": {
+    "lead_commit": "61876013",
+    "lead_doc": "docs/l9.5/winfi-c3-windows-2026-12-23.md",
+    "result_json": "winfi-c3-windows-result-2026-12-23.json",
+    "extra_json": "winfi-c3-windows-extra-result-2026-12-23.json",
+    "logs": [
+      "winfi-c3-windows-2026-12-23.log.txt",
+      "winfi-c3-windows-extra-2026-12-23.log.txt"
+    ],
+    "raw": "C:/ManVM/winfi-c3*",
+    "p12": "7cb9debe",
+    "d119": "61876013",
+    "c3_archive": "Man大文件/candidate-c3-9b504a93（E4 9b504a93）"
+  },
+  "method": "verify 只读复核 Lead raw JSON/日志/脚本 + 与 Lead 文档逐项对照；未重跑 Win11（无 PS Direct/VM 控制权）；不写 C+3 归档；不写 29/29/F-04 全过/F-03/F-02 关闭/C+3 release-ready/发布；P0 不 waiver；L2",
+  "env": {
+    "vm": "Man-F04-Win11-BIOS",
+    "guest": "desktop-a0rk64t\\man（非管理员用户态）",
+    "os": "Microsoft Windows 11 Enterprise LTSC Evaluation",
+    "build": "26100",
+    "snapshot": "同一 VM 先清理 baseline（非全新快照）",
+    "network": "在线（Ethernet Up）；未禁网/未抓包",
+    "baseline_final_clean": true
+  },
+  "raw_checks": {
+    "full": {
+      "version_exit": 0,
+      "version": "lanc 0.1.0 (commit 9b504a93…E4) + LLVM 23.1.7 + host x86_64-pc-windows-msvc",
+      "doctor_exit": 0,
+      "new_exit": 0,
+      "check_exit": 0,
+      "build_exit": 0,
+      "hello_exit": 0,
+      "hello_exe": true
+    },
+    "portable": {
+      "version_exit": 0,
+      "version": "E4 + LLVM 未找到",
+      "doctor_exit": 1,
+      "note": "slim 预期错误"
+    },
+    "inno": {
+      "c2_fresh_exit": 0,
+      "c3_over_c2_exit": 0,
+      "version_after_c3": "E4",
+      "c2_over_c3_exit": 0,
+      "version_after_c2": "C+2 be292d70",
+      "c3_over_c2b_exit": 0,
+      "version_after_c3b": "E4",
+      "doctor_all": "0/0"
+    },
+    "b05": {
+      "uninstall_exit": 0,
+      "prefix_after": false,
+      "residue": [],
+      "reinstall_exit": 0,
+      "after_clean": true,
+      "user_path_man_after_install": [
+        "C:/Users/man/AppData/Local/Programs/Man/bin"
+      ],
+      "user_path_man_after_uninstall": []
+    },
+    "b08": {
+      "exit": 4,
+      "prefix_is_file": true,
+      "prefix_lanc": false,
+      "residue": [
+        "Man"
+      ],
+      "after_clean": true,
+      "note": "文件占位 prefix；非真磁盘满/ACL/只读"
+    },
+    "b09": {
+      "unins_missing": true,
+      "reinstall_exit": 0,
+      "unins_restored": true,
+      "uninstall_exit": 0,
+      "prefix_after": false,
+      "residue": []
+    },
+    "d03": {
+      "corrupt_manifest_version_exit": 0,
+      "corrupt_manifest_doctor_exit": 0,
+      "warning": false,
+      "restored": true,
+      "corrupt_uninstall_exit": 0,
+      "prefix_after": false,
+      "residue": [],
+      "note": "version/doctor 未告警（观察/限制）；Inno 安全卸载"
+    },
+    "d04": {
+      "user_path_man": [
+        "C:/Users/man/AppData/Local/Programs/Man/bin"
+      ],
+      "startmenu_no_dup": true,
+      "uninstall_reg_no_dup": true,
+      "uninstall_clears": true,
+      "final_clean": true
+    },
+    "e03": {
+      "missing_llvm_version_exit": 0,
+      "missing_llvm_doctor_exit": 1,
+      "portable_slim_doctor_errors": 3,
+      "dll_crt_entry_injection": "未做"
+    },
+    "b01": {
+      "silent_nonadmin_exit": 0,
+      "interactive_doubleclick_uac": "未自动化"
+    },
+    "b02_b03": {
+      "same_version_c2_c3_payload": "PASS",
+      "version_fixture_0_1_0_0_1_1": "未构建/未跑"
+    },
+    "d01": "未跑（Windows 回滚失败路径未注入）",
+    "b04": "未跑（Windows 中断/快照恢复）",
+    "b10": "本轮未复跑（既有 F-04 clean Win11/C+2 证据）"
+  },
+  "verdict": "Lead WinFi 声明与 raw JSON/日志一致（verify 独立抽取核对）；C+3 full/portable/Inno + C+2↔C+3 同版本升级/回滚 PASS；B05/B08/B09/D03/D04 PASS（限定）；B01/B02/B03/E03 PARTIAL；D01/B04 未跑；B10 未复跑；29FI 归并 22 EXECUTED_VERIFY / 7 PARTIAL / 0 / 0（不写 29/29）；readiness c3 4/24/0/4/1/0 不变；IR-35 仍 OPEN；C+3 冻结候选（D119；非 release-ready/未发布；发布由用户；当前不建议发布）；C+2 保留 DEFECT 2 + IR-36 注；F-04 不变/F-03/F-02 OPEN；P0 不 waiver；L2",
+  "ir35": {
+    "status": "OPEN（维持）",
+    "added": "C+3 Windows full/portable/Inno + C+2↔C+3 升级/回滚 + B05/B08/B09/D03/D04/E03 部分（clean Win11 同一 VM 清理 baseline）",
+    "still_open": [
+      "非 GHA/本地重打、同机构建",
+      "Linux musl 交叉 + C+2 LLVM",
+      "C+3 Rocky/RHEL/Fedora 未复测",
+      "clean-SDK env 代理",
+      "full zip 反斜杠",
+      "本轮非全新快照、在线未抓包",
+      "版本夹具/D01/B04/E03 注入未做",
+      "B10 未复跑"
+    ]
+  },
+  "d119_p12": {
+    "d119": "C+3 冻结为候选（E4 9b504a93；归档 candidate-c3-9b504a93；D116 本地重打/run_id=local/未上 dev-latest/无签名）；非 release-ready/未发布；发布由用户；当前不建议发布",
+    "p12": "7cb9debe：IR-36/37 CLOSED_BY_REVIEW；IR-35 OPEN；C+3 冻结建议；C+3 未受 IR-36 影响；P11 FI 闭合仍成立"
+  },
+  "limits": [
+    "verify 未重跑 Win11（无 PS Direct/VM 控制权）；只读复核 Lead raw",
+    "同一 VM 清理 baseline（非全新快照）；在线未禁网/未抓包；B10 未复跑",
+    "交互双击/UAC 未自动化；0.1.0↔0.1.1 夹具未跑；D01/B04 未跑",
+    "DLL/CRT/入口注入未做；真磁盘满/ACL 未注入；损坏 uninstaller 未注入",
+    "PATH 顺序/全部注册表子键未逐字节核；D03 损坏 manifest 未告警（观察/限制）",
+    "C+3 本地重打（D116；非 GHA/无签名/未上 dev-latest）；Rocky/RHEL/Fedora 未复测；clean-SDK env 代理；VM/QEMU TCG 非物理",
+    "不写 29/29、F-04 全过、F-03/F-02 关闭、C+2/C+3 release-ready、已发布、Gate-L 通过、1.0 完成；P0 不 waiver；L2"
+  ],
+  "evidence": {
+    "md": "verify-winfi-c3-review-2026-12-23.md",
+    "lead": [
+      "winfi-c3-windows-2026-12-23.md",
+      "winfi-c3-windows-result-2026-12-23.json",
+      "winfi-c3-windows-extra-result-2026-12-23.json"
+    ],
+    "updated": [
+      "verify-29fi-execution-plan-2026-12-23.{md,json}",
+      "verify-release-readiness-2026-12-23-c3.{md,json}",
+      "verify-release-readiness-2026-12-23-c2.{md,json}",
+      "parallel-verify-requests-p5-2026-12-22.md",
+      "verify-evidence-package-index-2026-12-22.md"
+    ]
+  }
+}

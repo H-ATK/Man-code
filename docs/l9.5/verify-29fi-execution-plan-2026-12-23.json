@@ -110,8 +110,8 @@
     },
     "destructive": 18,
     "read_only": 11,
-    "executed_full_now": 17,
-    "partial_now": 12,
+    "executed_full_now": 22,
+    "partial_now": 7,
     "not_executed_now": 0,
     "p0_cases": [
       "FI-A04",
@@ -126,7 +126,7 @@
       "FI-E03",
       "FI-E04"
     ],
-    "p0_note": "P0 涉及案例：FI-A04（静默错值）, FI-B01（无法启动）, FI-B03（无法回滚）, FI-B04（无法启动）, FI-B10（数据损坏）, FI-D01（无法启动/无法回滚）, FI-D02（数据损坏）, FI-E01（静默错值）, FI-E02（数据损坏/静默错值）, FI-E03（无法启动）, FI-E04（无法启动/无法回滚）；P0 不 waiver；E01/E02 需主线/H3；Windows 未做项交 Lead/用户",
+    "p0_note": "P0 涉及案例：B01（PARTIAL：silent PASS；交互 UAC 未自动化）、B03（PARTIAL：同版本回滚 PASS；版本夹具未跑）、B04（PARTIAL：Linux 早期/后期；Windows 中断未跑）、D01（PARTIAL：Linux；Windows 回滚失败未跑）、E01（EXECUTED）、E02（PARTIAL：H3 22:00 待）、E03（PARTIAL：缺 LLVM/slim 已验；DLL/CRT/入口未注入）、B10/D02/E04（EXECUTED）；P0 不 waiver（IR-01/02/03/24 等 OPEN）",
     "dispositions": {
       "EXECUTED_VERIFY": 17,
       "PARTIAL": 12,
@@ -145,12 +145,12 @@
       "mapped_requirements": "GL-10 S-4；§18.8 #14；REL-02",
       "environment": "宿主隔离目录（副本；不触归档）",
       "owner": "verify",
-      "execution_status": "EXECUTED",
+      "execution_status": "EXECUTED_VERIFY",
       "p0_losses": [],
       "p0": false,
       "batch": "B0-本轮 verify（A 组只读/副本篡改）",
       "disposition": "EXECUTED_VERIFY",
-      "evidence": "verify-fi-a-group-2026-12-23.{md,json}",
+      "evidence": "verify-fi-a-group-2026-12-23.{md,json}; verify-ir36-c2-archive-recheck-2026-12-23.{md,json}; verify-ir36-a01a02-rerun-2026-12-23.txt",
       "remaining": "",
       "note": "篡改 rpm 副本 1 字节；sums/strict 拒绝"
     },
@@ -164,12 +164,12 @@
       "mapped_requirements": "GL-10 S-4/S-5；§18.8",
       "environment": "宿主隔离目录（副本）",
       "owner": "verify",
-      "execution_status": "EXECUTED",
+      "execution_status": "EXECUTED_VERIFY",
       "p0_losses": [],
       "p0": false,
       "batch": "B0-本轮 verify",
       "disposition": "EXECUTED_VERIFY",
-      "evidence": "verify-fi-a-group-2026-12-23.{md,json}",
+      "evidence": "verify-fi-a-group-2026-12-23.{md,json}; verify-ir36-c2-archive-recheck-2026-12-23.{md,json}; verify-ir36-a01a02-rerun-2026-12-23.txt",
       "remaining": "",
       "note": "deb/tar 截断；sums/dpkg-deb/tar 失败"
     },
@@ -183,7 +183,7 @@
       "mapped_requirements": "GL-10 S-4；REL-02",
       "environment": "宿主隔离目录（副本）",
       "owner": "verify",
-      "execution_status": "EXECUTED",
+      "execution_status": "EXECUTED_VERIFY",
       "p0_losses": [],
       "p0": false,
       "batch": "B0-本轮 verify",
@@ -202,7 +202,7 @@
       "mapped_requirements": "GL-10 S-4；GL-11D-06；REL-06",
       "environment": "宿主隔离目录（C+1 旧资产 vs E2 期望）",
       "owner": "verify",
-      "execution_status": "EXECUTED",
+      "execution_status": "EXECUTED_VERIFY",
       "p0_losses": [
         "静默错值"
       ],
@@ -223,7 +223,7 @@
       "mapped_requirements": "GL-10 S-4；COMMON-01；D92",
       "environment": "宿主隔离目录（解包重打包副本）",
       "owner": "verify",
-      "execution_status": "EXECUTED",
+      "execution_status": "EXECUTED_VERIFY",
       "p0_losses": [],
       "p0": false,
       "batch": "B0-本轮 verify",
@@ -242,7 +242,7 @@
       "mapped_requirements": "§18.8 #13；COMMON-01",
       "environment": "只读扫描 tar/full/portable 条目",
       "owner": "verify",
-      "execution_status": "EXECUTED",
+      "execution_status": "EXECUTED_VERIFY",
       "p0_losses": [],
       "p0": false,
       "batch": "B0-本轮 verify",
@@ -261,7 +261,7 @@
       "mapped_requirements": "GL-10 S-4；§18.8；GL-11D-06",
       "environment": "流程证据（C+2 审计→VM 时间序）",
       "owner": "verify+Lead",
-      "execution_status": "EXECUTED",
+      "execution_status": "EXECUTED_VERIFY",
       "p0_losses": [],
       "p0": false,
       "batch": "B0-本轮 verify",
@@ -285,10 +285,10 @@
         "无法启动"
       ],
       "p0": true,
-      "batch": "B2-Lead/用户 clean Windows VM",
+      "batch": "B2-Lead/用户 clean Windows VM + Lead winfi clean Win11（C+3）",
       "disposition": "PARTIAL",
-      "evidence": "f04-windows-clean-vm-c2-2026-12-23.md; f04-windows-clean-vm-c2-persist-upgrade-2026-12-23.md",
-      "remaining": "交互双击/UAC 免提权在 clean Win11 用户态验证（Lead/用户）",
+      "evidence": "f04-windows-clean-vm-c2-2026-12-23.md; f04-windows-clean-vm-c2-persist-upgrade-2026-12-23.md; winfi-c3-windows-2026-12-23.md; verify-winfi-c3-review-2026-12-23.{md,json}",
+      "remaining": "Lead winfi：silent 非管理员用户态安装 exit0（无需提权）；限：交互双击/UAC 提示未自动化",
       "note": "Lead clean Win11：Inno 静默安装 exit0、免管理员路径（本地用户）、full 载荷、version E2+LLVM、doctor 0/0、hello PASS、卸载零残留；UAC 交互未做"
     },
     {
@@ -304,10 +304,10 @@
       "execution_status": "PARTIAL",
       "p0_losses": [],
       "p0": false,
-      "batch": "B2-Lead/用户 clean Windows VM",
+      "batch": "B2-Lead/用户 clean Windows VM + Lead winfi clean Win11（C+3）",
       "disposition": "PARTIAL",
-      "evidence": "f04-windows-clean-vm-c2-persist-upgrade-2026-12-23.md",
-      "remaining": "版本号升级夹具（0.1.0↔0.1.1；F-02 fixtures；clean Win11 演练）",
+      "evidence": "f04-windows-clean-vm-c2-persist-upgrade-2026-12-23.md; winfi-c3-windows-2026-12-23.md; verify-winfi-c3-review-2026-12-23.{md,json}",
+      "remaining": "Lead winfi：同版本 C+2→C+3 载荷升级 exit0/version E4/doctor 0/0；限：0.1.0↔0.1.1 版本夹具未构建/未跑",
       "note": "Lead clean Win11：fix-482→C+2 同版本 0.1.0 升级 PASS（commit E→E2、doctor/build/hello、用户数据保留、卸载零残留）"
     },
     {
@@ -325,10 +325,10 @@
         "无法回滚"
       ],
       "p0": true,
-      "batch": "B2-Lead/用户 clean Windows VM",
+      "batch": "B2-Lead/用户 clean Windows VM + Lead winfi clean Win11（C+3）",
       "disposition": "PARTIAL",
-      "evidence": "f04-windows-clean-vm-c2-persist-upgrade-2026-12-23.md",
-      "remaining": "版本号降级/回滚夹具（0.1.0↔0.1.1）clean Win11 演练",
+      "evidence": "f04-windows-clean-vm-c2-persist-upgrade-2026-12-23.md; winfi-c3-windows-2026-12-23.md; verify-winfi-c3-review-2026-12-23.{md,json}",
+      "remaining": "Lead winfi：同版本 C+3→C+2 载荷回滚 exit0/version C+2/doctor 0/0→再升级 E4；限：0.1.0↔0.1.1 版本夹具未跑",
       "note": "Lead clean Win11：C+2→回滚 fix-482 同版本 0.1.0 PASS（commit E2→E、doctor/build/hello、用户数据保留、卸载零残留）"
     },
     {
@@ -346,10 +346,10 @@
         "无法启动"
       ],
       "p0": true,
-      "batch": "B0-本轮 verify（Linux VM）+ B2（Windows）",
+      "batch": "B0-本轮 verify（Linux VM）+ B2（Windows） + Lead winfi clean Win11（C+3）",
       "disposition": "PARTIAL",
-      "evidence": "verify-fi-linux-vm-2026-12-23.{md,json} + raw；verify-fi-linux-vm-2026-12-23.*",
-      "remaining": "安装后期中断（文件复制/写 manifest）与 Windows clean Win11 中断/快照恢复（Lead/用户）；本轮 Linux 强杀点为安装早期（~2s）",
+      "evidence": "verify-fi-linux-vm-2026-12-23.{md,json} + raw；verify-fi-linux-vm-2026-12-23.*; verify-f02-late-stage-interruption-2026-12-23.*; verify-fi-linux-vm-2026-12-23.*; winfi-c3-windows-2026-12-23.md",
+      "remaining": "Linux 早期硬断电 + 后期硬中断（限定）；Lead winfi 未跑 Windows 中断/快照恢复",
       "note": "Linux clean VM：安装中强杀 QEMU（硬断电）→ 重启检查半装→恢复（重装/卸载）；Linux 结果见 FI 结果文件；Windows 未做"
     },
     {
@@ -362,13 +362,13 @@
       "mapped_requirements": "§18.8 #3/#16；GL-10 S-4",
       "environment": "clean Win11 + clean Linux VM",
       "owner": "Lead/用户（Windows）/verify（Linux）",
-      "execution_status": "PARTIAL",
+      "execution_status": "EXECUTED_VERIFY",
       "p0_losses": [],
       "p0": false,
-      "batch": "B2-Lead（Windows）+ B0（Linux）",
-      "disposition": "PARTIAL",
-      "evidence": "f04-windows-clean-vm-c2-2026-12-23.md; verify-fi-linux-vm-2026-12-23.*; repair runner inno-smoke",
-      "remaining": "clean Win11 PATH/开始菜单/卸载项快照与卸载后重装（runner smoke 已测 PATH）",
+      "batch": "B2-Lead（Windows）+ B0（Linux） + Lead winfi clean Win11（C+3）",
+      "disposition": "EXECUTED_VERIFY",
+      "evidence": "f04-windows-clean-vm-c2-2026-12-23.md; verify-fi-linux-vm-2026-12-23.*; repair runner inno-smoke; winfi-c3-windows-2026-12-23.md; verify-winfi-c3-review-2026-12-23.{md,json}",
+      "remaining": "Lead winfi：C+3 clean Win11 卸载 exit0/prefix 不存在/residue=[]/HKCU PATH 恢复/StartMenu/Uninstall 清除/重装-再卸载；+Linux 既有；限：PATH 顺序/全部注册表子键未逐字节核",
       "note": "Lead clean Win11 安装/卸载零残留 PASS；Linux clean VM 卸载零残留+重复卸载 no-op+重装（本轮）；Inno PATH 精确恢复由 repair smoke/runner 覆盖（非 clean VM；已在遗留项）"
     },
     {
@@ -381,7 +381,7 @@
       "mapped_requirements": "§18.8 #5/#6/#8；GL-10 S-4",
       "environment": "Ubuntu 24.04.5 clean VM（C+2）；Rocky 10.3 clean VM（C+2）",
       "owner": "verify",
-      "execution_status": "EXECUTED",
+      "execution_status": "EXECUTED_VERIFY",
       "p0_losses": [],
       "p0": false,
       "batch": "已完成（C+2 clean VM / Rocky 10）+ B0",
@@ -400,7 +400,7 @@
       "mapped_requirements": "§18.8 #6；GL-11D-08",
       "environment": "Rocky 10.3 clean VM（SELinux enforcing；C+2 rpm）",
       "owner": "verify",
-      "execution_status": "EXECUTED",
+      "execution_status": "EXECUTED_VERIFY",
       "p0_losses": [],
       "p0": false,
       "batch": "B1-verify 下一可执行（Rocky 10/Fedora）；B2",
@@ -419,13 +419,13 @@
       "mapped_requirements": "GL-10 S-5；§18.8 #1",
       "environment": "clean Linux VM（只读目标 + 小 loop 磁盘满）+ Windows clean VM",
       "owner": "verify（Linux）/Lead-用户（Windows）",
-      "execution_status": "PARTIAL",
+      "execution_status": "EXECUTED_VERIFY",
       "p0_losses": [],
       "p0": false,
-      "batch": "B0-本轮 verify（Linux VM 磁盘满/只读）+ B2（Windows）",
-      "disposition": "PARTIAL",
-      "evidence": "verify-fi-linux-vm-2026-12-23.{md,json} + raw；verify-fi-linux-vm-2026-12-23.*",
-      "remaining": "Windows clean VM 权限/只读/磁盘不足（Lead/用户）；Linux fresh-install 磁盘满半装 gap=FI-FIND-02 交 Lead/P8",
+      "batch": "B0-本轮 verify（Linux VM 磁盘满/只读）+ B2（Windows） + Lead winfi clean Win11（C+3）",
+      "disposition": "EXECUTED_VERIFY",
+      "evidence": "verify-fi-linux-vm-2026-12-23.{md,json} + raw；verify-fi-linux-vm-2026-12-23.*; winfi-c3-windows-2026-12-23.md; verify-winfi-c3-review-2026-12-23.{md,json}; verify-c3-clean-vm-2026-12-23.*; verify-fi-linux-vm-2026-12-23.*",
+      "remaining": "Lead winfi：文件占位 prefix→Inno exit4/无半装/clean；Linux C+3 真 ENOSPC 无半装；限：Windows 非真磁盘满/ACL/只读注入",
       "note": "Linux clean VM：非 root 写只读目标 + 220MB loop 磁盘满安装；结果见 FI 结果文件（明确失败/半装/恢复如实记录）"
     },
     {
@@ -438,13 +438,13 @@
       "mapped_requirements": "GL-10 S-4/S-5；§18.8 #3",
       "environment": "clean Linux VM（manifest 损坏/重复卸载）+ clean Win11",
       "owner": "verify（Linux）/Lead-用户（Windows）",
-      "execution_status": "PARTIAL",
+      "execution_status": "EXECUTED_VERIFY",
       "p0_losses": [],
       "p0": false,
-      "batch": "B0（Linux）+ B2（Windows）",
-      "disposition": "PARTIAL",
-      "evidence": "verify-fi-linux-vm-2026-12-23.{md,json} + raw；verify-fi-linux-vm-2026-12-23.*; docs/l7/release-fault-injection-smoke-inno.md（runner 4i）",
-      "remaining": "clean Win11 卸载器缺失/损坏恢复（Lead/用户；runner 4i 已测损坏→失败/重装恢复）",
+      "batch": "B0（Linux）+ B2（Windows） + Lead winfi clean Win11（C+3）",
+      "disposition": "EXECUTED_VERIFY",
+      "evidence": "verify-fi-linux-vm-2026-12-23.{md,json} + raw；verify-fi-linux-vm-2026-12-23.*; docs/l7/release-fault-injection-smoke-inno.md（runner 4i）; winfi-c3-windows-2026-12-23.md; verify-winfi-c3-review-2026-12-23.{md,json}; verify-fi-linux-vm-2026-12-23.*",
+      "remaining": "Lead winfi：缺失 uninstaller→重装修复（E4/doctor 0/0）/卸载零残留；+Linux 既有；限：损坏 uninstaller 未注入",
       "note": "Linux clean VM：损坏 manifest→卸载拒绝（不误删）+恢复；重复卸载 no-op；Inno 卸载器损坏/recovery 由 repair smoke 4i（runner，非 clean VM）"
     },
     {
@@ -457,15 +457,15 @@
       "mapped_requirements": "GL-10 S-5；§18.8 #3；D61",
       "environment": "clean Linux VM（工程+用户文件 hash）+ clean Win11",
       "owner": "verify/Lead",
-      "execution_status": "EXECUTED",
+      "execution_status": "EXECUTED_VERIFY",
       "p0_losses": [
         "数据损坏"
       ],
       "p0": true,
-      "batch": "B0（Linux）+ Lead clean Win11",
+      "batch": "B0（Linux）+ Lead clean Win11 + Lead winfi 未复跑注",
       "disposition": "EXECUTED_VERIFY",
-      "evidence": "verify-fi-linux-vm-2026-12-23.{md,json} + raw；verify-fi-linux-vm-2026-12-23.*; f04-windows-clean-vm-c2-persist-upgrade-2026-12-23.md",
-      "remaining": "",
+      "evidence": "verify-fi-linux-vm-2026-12-23.{md,json} + raw；verify-fi-linux-vm-2026-12-23.*; f04-windows-clean-vm-c2-persist-upgrade-2026-12-23.md; winfi-c3-windows-2026-12-23.md; winfi-c3-windows-result-2026-12-23.json; winfi-c3-windows-extra-result-2026-12-23.json; winfi-c3-windows-2026-12-23.log.txt; winfi-c3-windows-extra-2026-12-23.log.txt; verify-winfi-c3-review-2026-12-23.{md,json}",
+      "remaining": "本轮未复跑（既有 F-04 clean Win11/C+2 证据；非本轮通过）；不重复计",
       "note": "Linux clean VM：C+1→C+2→C+1→卸载，工程/用户文件逐字节保留；Lead clean Win11 外部用户数据保留；P0 数据损坏本项通过（E02 另计）"
     },
     {
@@ -478,7 +478,7 @@
       "mapped_requirements": "§18.8 #11；GL-10 S-4",
       "environment": "clean Linux VM `-nic none` + clean Win11 离线",
       "owner": "verify/Lead",
-      "execution_status": "EXECUTED",
+      "execution_status": "EXECUTED_VERIFY",
       "p0_losses": [],
       "p0": false,
       "batch": "B0（Linux 离线）+ Lead clean Win11",
@@ -497,7 +497,7 @@
       "mapped_requirements": "GL-10 S-4；§18.8 #11",
       "environment": "clean Linux VM `-nic none` + clean Win11 离线",
       "owner": "verify/Lead",
-      "execution_status": "EXECUTED",
+      "execution_status": "EXECUTED_VERIFY",
       "p0_losses": [],
       "p0": false,
       "batch": "B0（Linux 离线）+ Lead clean Win11",
@@ -516,7 +516,7 @@
       "mapped_requirements": "GL-10 S-4；COMMON-01-2",
       "environment": "隔离网络 + 抓包（tcpdump/宿主捕获）；clean VM",
       "owner": "Lead/用户 + verify",
-      "execution_status": "EXECUTED",
+      "execution_status": "EXECUTED_VERIFY",
       "p0_losses": [],
       "p0": false,
       "batch": "B3-需窗口/用户签（运行时抓包观察）",
@@ -535,7 +535,7 @@
       "mapped_requirements": "§18.8 #12；D53",
       "environment": "clean Linux VM（删 bundled LLVM）+ clean Win11 portable slim",
       "owner": "verify/Lead",
-      "execution_status": "EXECUTED",
+      "execution_status": "EXECUTED_VERIFY",
       "p0_losses": [],
       "p0": false,
       "batch": "B0-本轮 verify（Linux VM 缺 LLVM）+ Lead portable slim",
@@ -560,10 +560,10 @@
         "无法回滚"
       ],
       "p0": true,
-      "batch": "B0-本轮 verify（Linux VM 旧资产损坏）+ B2（Windows）",
+      "batch": "B0-本轮 verify（Linux VM 旧资产损坏）+ B2（Windows） + Lead winfi clean Win11（C+3）",
       "disposition": "PARTIAL",
-      "evidence": "verify-fi-linux-vm-2026-12-23.{md,json} + raw；verify-fi-linux-vm-2026-12-23.*",
-      "remaining": "Windows clean VM 回滚失败路径（Lead/用户）；Linux payload 损坏 gap=FI-FIND-01 交 Lead/P8；copy 阶段失败自动回滚由 repair 474/478 runner 覆盖（非 clean VM）",
+      "evidence": "verify-fi-linux-vm-2026-12-23.{md,json} + raw；verify-fi-linux-vm-2026-12-23.*; verify-fi-linux-vm-2026-12-23.*; winfi-c3-windows-2026-12-23.md",
+      "remaining": "Linux 旧 tar 截断/备份冲突/自动回滚；Lead winfi 未跑 Windows 回滚失败路径（旧资产缺失/损坏/不兼容）",
       "note": "Linux clean VM：旧 C+1 资产损坏/缺失→install.sh 明确失败、C+2 保持可用/不混合、有效旧资产可恢复回滚；Windows 未做"
     },
     {
@@ -576,7 +576,7 @@
       "mapped_requirements": "GL-10 S-5；§18.8 #3",
       "environment": "clean Linux VM（工程 hash）+ clean Win11",
       "owner": "verify/Lead",
-      "execution_status": "EXECUTED",
+      "execution_status": "EXECUTED_VERIFY",
       "p0_losses": [
         "数据损坏"
       ],
@@ -597,13 +597,13 @@
       "mapped_requirements": "D61；GL-10 S-5",
       "environment": "clean Linux VM（损坏 install-manifest）+ runner D61",
       "owner": "verify（Linux）/Lead-用户（Windows）",
-      "execution_status": "PARTIAL",
+      "execution_status": "EXECUTED_VERIFY",
       "p0_losses": [],
       "p0": false,
-      "batch": "B0（Linux）+ B2（Windows）",
-      "disposition": "PARTIAL",
-      "evidence": "verify-fi-linux-vm-2026-12-23.{md,json} + raw；verify-fi-linux-vm-2026-12-23.*; docs/l7/release-fault-injection-smoke-d61.md",
-      "remaining": "Windows clean VM 已装 manifest 损坏（Lead/用户；D61 runner 4c/4e 覆盖安装前 manifest 异常）",
+      "batch": "B0（Linux）+ B2（Windows） + Lead winfi clean Win11（C+3）",
+      "disposition": "EXECUTED_VERIFY",
+      "evidence": "verify-fi-linux-vm-2026-12-23.{md,json} + raw；verify-fi-linux-vm-2026-12-23.*; docs/l7/release-fault-injection-smoke-d61.md; winfi-c3-windows-2026-12-23.md; verify-winfi-c3-review-2026-12-23.{md,json}; verify-fi-linux-vm-2026-12-23.*",
+      "remaining": "Lead winfi：损坏已装 manifest→有界观察（version/doctor 仍 rc0 未告警）+ Inno 卸载 exit0/零残留/PATH/菜单恢复；Linux 拒绝+恢复；限：未告警登记观察；损坏 manifest 注入已做",
       "note": "Linux clean VM：破坏 install-manifest→卸载拒绝（明确告警、不误删）→重装/恢复→零残留；D61 runner manifest 校验已有"
     },
     {
@@ -616,13 +616,13 @@
       "mapped_requirements": "§18.8 #3；GL-10 S-4",
       "environment": "clean Linux VM（profile 标记）+ clean Win11",
       "owner": "verify（Linux）/Lead-用户（Windows）",
-      "execution_status": "PARTIAL",
+      "execution_status": "EXECUTED_VERIFY",
       "p0_losses": [],
       "p0": false,
-      "batch": "B0（Linux 标记）+ B2（Windows）",
-      "disposition": "PARTIAL",
-      "evidence": "verify-fi-linux-vm-2026-12-23.{md,json} + raw；verify-fi-linux-vm-2026-12-23.*; repair runner install-snapshot",
-      "remaining": "Windows clean VM 升级/回滚后 PATH/开始菜单/卸载项快照（Lead/用户；D61 install-snapshot runner 正常路径）",
+      "batch": "B0（Linux 标记）+ B2（Windows） + Lead winfi clean Win11（C+3）",
+      "disposition": "EXECUTED_VERIFY",
+      "evidence": "verify-fi-linux-vm-2026-12-23.{md,json} + raw；verify-fi-linux-vm-2026-12-23.*; repair runner install-snapshot; winfi-c3-windows-2026-12-23.md; verify-winfi-c3-review-2026-12-23.{md,json}; verify-fi-linux-vm-2026-12-23.*",
+      "remaining": "Lead winfi：安装加 HKCU PATH/StartMenu/Uninstall；升级/回滚无重复；卸载清除；final clean；限：PATH 顺序/全部注册表子键未逐字节核",
       "note": "Linux clean VM：升级/回滚/卸载后 profile 标记计数（无重复/最终清除）；Windows 升级/回滚后快照未在 clean VM 做"
     },
     {
@@ -635,7 +635,7 @@
       "mapped_requirements": "GL-10 S-3；GAP-25；GL-09 G9-h",
       "environment": "候选 commit conformance/差分/探针（证据重生成窗口 E-14）",
       "owner": "主线（M-01）+ Lead/P8",
-      "execution_status": "EXECUTED",
+      "execution_status": "EXECUTED_VERIFY",
       "p0_losses": [
         "静默错值"
       ],
@@ -683,10 +683,10 @@
         "无法启动"
       ],
       "p0": true,
-      "batch": "Lead clean Win11 + B0（Linux 缺 LLVM）+ B2（Windows 缺件注入）",
+      "batch": "Lead clean Win11 + B0（Linux 缺 LLVM）+ B2（Windows 缺件注入） + Lead winfi clean Win11（C+3）",
       "disposition": "PARTIAL",
-      "evidence": "verify-fi-linux-vm-2026-12-23.{md,json} + raw；verify-fi-linux-vm-2026-12-23.*; f04-windows-clean-vm-c2-2026-12-23.md",
-      "remaining": "Windows clean VM 破坏/缺失 DLL/CRT/LLVM/入口注入（Lead/用户；portable slim 缺 LLVM 已验预期错误）",
+      "evidence": "verify-fi-linux-vm-2026-12-23.{md,json} + raw；verify-fi-linux-vm-2026-12-23.*; f04-windows-clean-vm-c2-2026-12-23.md; winfi-c3-windows-2026-12-23.md; verify-winfi-c3-review-2026-12-23.{md,json}; verify-fi-linux-vm-2026-12-23.*",
+      "remaining": "Lead winfi：full 缺 LLVM→version rc0/doctor rc1/4 errors 可行动；portable slim 3 errors；限：DLL/CRT/入口损坏未注入",
       "note": "Lead clean Win11：full/Inno 自包含启动 PASS、portable slim 缺 LLVM→doctor 预期错误；Linux clean VM 缺 LLVM→可行动错误、`--check` 可用；Windows 缺 DLL/CRT 注入未做"
     },
     {
@@ -699,7 +699,7 @@
       "mapped_requirements": "GL-10 S-5（无法回滚=P0）",
       "environment": "clean Win11（fix-482 E↔C+2 E2）+ clean Linux VM（C+1↔C+2）",
       "owner": "Lead/verify",
-      "execution_status": "EXECUTED",
+      "execution_status": "EXECUTED_VERIFY",
       "p0_losses": [
         "无法启动",
         "无法回滚"
@@ -724,22 +724,23 @@
     "FI-FIND-01 不得轻放为“非 P0”；待 independent P10 定级"
   ],
   "execution_results": {
-    "updated_at": "2026-12-23T16:45:20+08:00",
+    "updated_at": "2026-12-23T20:3x+08:00",
     "A_group": "7/7 PASS（检测/拒绝/0 命中/流程；verify-fi-a-group）",
     "linux_vm": "第一轮 49 PASS/4 FAIL（4 FAIL 为脚本 bug）→ fix 轮修正：C04 缺 LLVM（version LLVM 未找到；doctor rc1/4 errors；--check rc0）；D01/4c 备份冲突→nothing changed。B04 硬断电早期恢复 clean；B08 只读 PASS、磁盘满半装 gap；D03 损坏 manifest 拒绝+恢复；D04 标记 1/1/1/0；B09 重复卸载/重装/零残留；B10/D02 工程 hash 保留；E04 回滚启动 PASS。2 gaps：FI-FIND-01（D01 install.sh 无 payload 完整性校验）、FI-FIND-02（B08 fresh 磁盘满半装）；均交 Lead/P8。",
     "B07_dnf": "PASS（Rocky 10.3；SELinux Enforcing；dnf 4.20.0 离线本地 rpm install/remove；E2+LLVM/doctor 0/0/SBOM/零残留/用户文件/AVC=0；verify-fi-b07-rocky10-dnf）",
-    "windows_lead_evidence": "Lead clean Win11：B01 silent install、B02/B03 同版本升级/回滚、B05 零残留、B10 外部数据、E03 full 启动/portable slim、E04 回滚启动（映射；版本夹具/注入待 Lead/用户）",
+    "windows_lead_evidence": "Lead winfi（20:1x–20:2x；C+3 E4）：full/portable/Inno + C+2↔C+3 升级/回滚 + B05/B08/B09/D03/D04 PASS（限定）；B01/B02/B03/E03 PARTIAL；D01/B04 未跑；B10 未复跑；B09/D03/D04 等已归并；verify 只读复核 raw（verify-winfi-c3-review）；不写 29/29",
     "not_executed": "E01/E02 候选证据已重生成（B5-R25）；E02-H3 8h（今晚 22:00）；Windows clean VM 注入批次（Lead/用户）；物理/arm64/真实断电（用户签/ENV_BLOCKED）；Inno 内部（限制）；Linux 后期中断→本轮已做（限定，见 linux_late_stage）",
     "p0": "不 waiver：数据损坏 B10/D02 已执行 + E02 待主线；静默错值 A04 已执行 + E01/E02 待主线；无法启动 E04 已执行 + E03/B01/B04/D01 部分待 Windows/Linux 后期；无法回滚 B03/E04 部分/已执行 + D01 Windows 待；**FI-FIND-01 阻断/P1-or-P0-candidate 待 independent P10 定级**；P0 未关闭项不 waiver",
-    "verdict": "29 例：EXECUTED_VERIFY 17 / PARTIAL 12 / NEEDS_MAINLINE 0 / NEEDS_DRILL 0；E01 候选证据已重生成（verify 复核）；E02 待 H3 22:00；C03 已执行（限定 PASS）；FI-FIND-01/02 修复+clean VM 19/19（交付 28cecbb6）；**不写 29/29 通过**；P0 不 waiver；C+3 待；不写 release-ready/F-04 全过",
+    "verdict": "29 例：EXECUTED_VERIFY 22 / PARTIAL 7 / NEEDS_MAINLINE 0 / NEEDS_DRILL 0（Windows clean Win11 C+3/FI 已归并：B05/B08/B09/D03/D04 → EXECUTED；B01/B02/B03/B04/D01/E03/E02 仍 PARTIAL）；E01 EXECUTED；E02 待 H3 22:00；C03 限定 PASS；FI-FIND 修复+clean VM 19/19；**不写 29/29 通过**；P0 不 waiver；IR-35 OPEN；C+3 冻结候选（D119；非 release-ready/未发布；发布由用户）；不写 release-ready/发布/全过；L2",
     "gaps": [
-      "FI-FIND-01（D01）：install.sh 升级/回滚不校验 payload 完整性 → 静默损坏安装；**阻断/P1-or-P0-candidate 待 independent P10 定级；不写“非 P0”轻放**；F-02/F-03 待修（repair owner；已登记）；修复后 clean VM 复测",
-      "FI-FIND-02（B08）：fresh 磁盘满半装无 manifest；**F-02 待修（已登记；repair owner）**；修复后 clean VM 复测"
+      "B01 交互双击/UAC 未自动化；B02/B03 0.1.0↔0.1.1 夹具未跑；B04 Windows 中断/快照恢复未跑；D01 Windows 回滚失败未注入；E03 DLL/CRT/入口注入未做；B08 Windows 非真磁盘满/ACL；B09 损坏 uninstaller 未注入；D03 损坏 manifest 未告警（观察）；PATH 顺序/全部注册表子键未逐字节核；B10 未复跑",
+      "E02-H3 8h 22:00 待（IR-24）；Windows clean Win11 非全新快照/在线未抓包；物理/arm64/真实断电；IR-35 OPEN；F-03/F-02 OPEN；P0 不 waiver"
     ],
     "C03": "PASS（限定）：QEMU user-net 网络可用+filter-dump pcap+ss 1s 采样+静态审计；install/version/doctor/new/check/upgrade/rollback/uninstall 全 rc0；pcap 外部流量仅 Ubuntu OS 后台（snapd api.snapcraft.io、DNS、NTP ntp.ubuntu.com，启动/测试窗口内）；ss 仅 systemd* 套接字、无非回环非监听、无 lanc/install 套接字；静态 install.sh 0 URL、lanc 0 URL、llvm-as 仅 llvm.org/github；未发现安装器/lanc 强制更新/遥测/账号外连；不宣称绝对零外连；非 P0",
     "E01": "EXECUTED（B5-R25 b7ed0596；candidate E2）conformance ok 15/0/0（positive 108+negative 118=226；target_runs=15）；H2 stdout_diff=8/diff_exit=12/generated_diff=6/opt_levels=5；miscompile probes 8/0（regression_cases=10）；grammar 5/0（69/17/11/95）；linux_elf_repro equal；verify 复核 JSON ✓；E02 H3 仍待；P10/P11 定最终",
     "E02": "PARTIAL（B5-R25 b7ed0596；candidate E2）cargo test 1747/0/6；H1 120 PASSED；H2 30 PASSED（seed 2026122301）；fuzz smoke 2000/1000/500 全过；**H3 8h overnight 未执行（今晚 22:00）** → E02 仍 PARTIAL/OPEN；B10/D02 覆盖安装级数据保持",
-    "linux_late_stage": "已执行（限定）：clean VM + C+2 tar + 交付 install.sh 38645def…；安装启动后 overlay +569MB（17.5s，复制后期）硬杀 QEMU；重启后未观察到半装（bin/lib/manifest 均无）；plain uninstall rc0（no-op）、--clean-partial rc0、有效安装/卸载 rc0、用户文件保留、零残留；限制：硬杀可能丢未回写缓存、未复现半装；半装清理由 ENOSPC D1–D5/fixtures 覆盖；非 C+3 资产复测；不写 F-04 全过/F-03 关闭/29 全过"
+    "linux_late_stage": "已执行（限定）：clean VM + C+2 tar + 交付 install.sh 38645def…；安装启动后 overlay +569MB（17.5s，复制后期）硬杀 QEMU；重启后未观察到半装（bin/lib/manifest 均无）；plain uninstall rc0（no-op）、--clean-partial rc0、有效安装/卸载 rc0、用户文件保留、零残留；限制：硬杀可能丢未回写缓存、未复现半装；半装清理由 ENOSPC D1–D5/fixtures 覆盖；非 C+3 资产复测；不写 F-04 全过/F-03 关闭/29 全过",
+    "windows_fi_merge": "29FI：22 EXECUTED_VERIFY / 7 PARTIAL / 0 / 0（B05/B08/B09/D03/D04 → EXECUTED_VERIFY；B01/B02/B03/B04/D01/E03/E02 仍 PARTIAL）；不写 29/29；P0 不 waiver"
   },
   "lead_disposition": {
     "lead_disposition_at": "2026-12-23T16:48:03+08:00",
@@ -762,6 +763,14 @@
     "note": "B5 不入 C+2/C+3；candidate C+2 E2 未移动；verify 只回填 29FI/readiness/P5，不改 mainline 代码"
   },
   "c3_e4": "E4 9b504a93（candidate-c3；E3 作废；E4 CI 51314533415 success）；E3→E4 仅 checks.rs test-only；install.sh=38645def；D116 本地重打归档 candidate-c3-9b504a93（10 项；run_id=local；非 GHA）；10 项一致集/Strict/audit-packages/WSL rpm/clean-SDK/clean VM 19/19 完成；P11 b831db43（IR-31/32/33/34 CLOSED_BY_REVIEW；IR-35 OPEN；IR-36 还原+复核；IR-37 更正）；C+3 未冻结/未 release-ready/未发布（冻结待 IR-37/P12）；readiness c3 4/24/0/4/1/0；不写 release-ready/29-29/F-04 全过/发布；P0 不 waiver；L2",
-  "c3_full": "C+3/E4 10 项审计+clean VM 19/19+readiness c3 完成（2026-12-23 19:5x）；归档 candidate-c3-9b504a93（D116 本地重打）；readiness c3：33 checks/EVIDENCE 4/PARTIAL 24/DEFECT 0（REL-08/09 PARTIAL；C+2 保留 DEFECT 2）；P11 待；不写 release-ready/发布/29/29/F-04 全过/IR 闭合；P0 不 waiver；L2",
-  "c3_ir36_ir37": "IR-36：C+2 归档/audit/fixtures SHA256SUMS 18:23–20:07 被硬链干跑改动（verify 未写），20:07 还原+verify 复核（ARCHIVE 9/9 bad=0；Strict OK/0；a01/a02 副本复跑检测成立）；C+2 保留 DEFECT 2 + IR-36 注；C+2 归档/fixtures 只读；C+3 不受影响。IR-37：clean-vm JSON/readiness/runbook E3 元数据已更正为 E4 9b504a93（E3 作废）"
+  "c3_full": "C+3/E4 10 项审计+clean VM 19/19+readiness c3 完成；P11 b831db43；P12 7cb9debe（IR-36/37 CLOSED_BY_REVIEW；IR-35 OPEN）；D119 61876013 C+3 冻结为候选（非 release-ready/未发布；发布由用户；当前不建议发布）；Windows clean Win11 C+3/FI 已归并（Lead winfi；verify-winfi-c3-review）；29FI 22/7/0/0；readiness c3 4/24/0/4/1/0 不变；不写 release-ready/发布/29-29/F-04 全过；P0 不 waiver；L2",
+  "c3_ir36_ir37": "IR-36/IR-37 → CLOSED_BY_REVIEW（P12 7cb9debe）；verify 复核+更正见 verify-ir36-c2-archive-recheck-2026-12-23.*；C+2 保留 DEFECT 2 + IR-36 注；C+3 不受影响",
+  "windows_winfi_c3": {
+    "at": "2026-12-23T20:3x+08:00",
+    "lead_commit": "61876013",
+    "env": "Windows clean Win11（Man-F04-Win11-BIOS；Win11 LTSC 26100；user man 非管理员；同一 VM 清理 baseline 非全新快照；在线未抓包）",
+    "results": "C+3 full PASS（E4/LLVM 23.1.7；doctor 0/0；new/check/build/hello 0）；portable PASS（slim 预期 doctor 1/3 errors）；Inno C+2→C+3→C+2→C+3 升级/回滚 exit0（C2/C3/C2/C3；doctor 0/0）；B05 PASS（卸载零残留/PATH/菜单/重装）；B08 PASS 有限（文件占位 exit4 无半装；非真磁盘满/ACL）；B09 PASS（缺失 uninstaller→重装修复）；D03 PASS 安全卸载+观察（损坏 manifest version/doctor 不告警）；D04 PASS（PATH/菜单/注册项安装/升级/回滚/卸载）；E03 PARTIAL（缺 LLVM/slim）；B01 PARTIAL（交互 UAC 未自动化）；B02/B03 PARTIAL（同版本 C+2↔C+3；0.1.0↔0.1.1 未跑）；D01/B04 未跑；B10 未复跑",
+    "verify_review": "verify-winfi-c3-review-2026-12-23.{md,json}",
+    "limits": "同一 VM 清理 baseline（非全新快照）；在线未抓包；verify 未重跑 Win11（只读复核 raw）"
+  }
 }

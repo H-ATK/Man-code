@@ -329,3 +329,7 @@ powershell -NoProfile -ExecutionPolicy Bypass -File scripts\install-verify-artif
 - `verify-ir36-c2-archive-recheck-2026-12-23.{md,json}` + `verify-ir36-a01a02-rerun-2026-12-23.txt` + `verify-ir36-{c2,a01,a02}-strict-2026-12-23.json`：C+2 归档/audit/fixtures `SHA256SUMS` 还原 514B/88ff（20:07）、硬链断；ARCHIVE 9/9 bad=0；Strict OK/0；sums 5/5+3/3；a01/a02 副本复跑检测成立；**更正“C+2 归档未动”**（18:23–20:07 不实；C+2 保留 DEFECT 2 + IR-36 注；C+3 不受影响）。
 - **IR-37**：clean-vm JSON/readiness c3/c2 `c3_progress`/runbook/E4 gate/full-audit/29FI/P5 已更正为 E4 `9b504a93`（E3 作废）；clean-vm JSON 保留 `metadata_correction_IR37` 原值；readiness c3 计数 4/24/0/4/1/0 不变。
 - **P11** `b831db43`：C+3 复核通过；IR-31/32/33/34 CLOSED_BY_REVIEW；IR-35 OPEN；IR-36 还原+复核；IR-37 更正；C+3 未冻结/未 release-ready/未发布；P12 待。
+
+### 5.21ah Windows clean Win11 C+3/FI 复核 + 29FI 22/7/0/0 + D119 冻结候选（2026-12-23）
+
+- `verify-winfi-c3-review-2026-12-23.{md,json}`：只读复核 Lead winfi raw（C+3 full/portable/Inno；C+2↔C+3 升级/回滚；B05/B08/B09/D03/D04 PASS 限定；B01/B02/B03/E03 PARTIAL；D01/B04 未跑）；29FI 归并 **22 EXECUTED / 7 PARTIAL / 0 / 0**（不写 29/29）；readiness c3 4/24/0/4/1/0 不变；IR-35 仍 OPEN；D119 C+3 冻结候选（非 release-ready/未发布；发布由用户；当前不建议发布）；P12 IR-36/37 CLOSED_BY_REVIEW；C+2 保留 DEFECT 2 + IR-36 注。

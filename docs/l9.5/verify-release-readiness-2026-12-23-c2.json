@@ -1697,11 +1697,19 @@
   "ir36_note": {
     "event": "IR-36（P11 P1）：C+2 归档/audit/fixtures a01/a02 的 SHA256SUMS 于 18:23:25 被 repair-487 干跑经 NTFS 硬链写为 592B/6 行（含 install.sh）；Lead 20:07 还原为 514B/5 行 88ff6f05… 并打断硬链；verify 20:1x 复跑：C+2 ARCHIVE-SHA256 9/9 bad=0、Strict OK/0、sums 5/5+3/3、provenance sums_ok、hardlink 仅自身、c3sim 已删；fixtures a01/a02 sums=514B/88ff、副本复跑 A01/A02 检测成立；详见 verify-ir36-c2-archive-recheck-2026-12-23.{md,json}；prior \"C+2 归档未动\" 声明在 18:23:25–20:07:36 区间不实，已更正；C+2 保留缺陷候选（DEFECT 2）+ IR-36 注；C+3 不受影响。",
     "c2_status": "C+2 保留缺陷候选（DEFECT 2 保留；本文件 counts 不变）+ IR-36 注；C+2 归档/audit/fixtures SHA256SUMS 20:07 还原 514B/88ff；verify 复核 ARCHIVE 9/9 bad=0、Strict OK/0、硬链断；归档/fixtures 后续只读",
-    "c3_impact": "C+3 不受影响"
+    "c3_impact": "C+3 不受影响",
+    "status": "CLOSED_BY_REVIEW（P12 7cb9debe）；C+2 归档/audit/fixtures 已还原并复核；C+2 保留缺陷候选 DEFECT 2 + IR-36 注；归档/fixtures 只读"
   },
   "p11_update": {
     "report": "docs/l9.5/independent-review-p11-c3-e4-2026-12-23.md（b831db43）",
     "summary": "P11（b831db43）：C+3/E4 交付/10 项/clean VM 19/19 复核通过（C+3 候选与 FI 闭合意见）；IR-31 P0、IR-32 P1、IR-33 P2、IR-34 P2 → CLOSED_BY_REVIEW；IR-35 P2 OPEN（本地重打边界）；IR-36 P1 事件已还原+verify 复核；IR-37 P2 已更正；IR-28/24/29 OPEN；C+3 未冻结/未 release-ready/未发布（冻结待 IR-37/P12；发布由用户）；readiness c3 计数按 Lead 口径保持 4/24/0/4/1/0（REL-08/09 PARTIAL；C+2 保留 DEFECT 2）。"
   },
-  "c2_retained_note": "C+2 仍缺陷候选（旧 install.sh；不可 release-ready/发布阻断）；DEFECT 2 保留；IR-36 为归档卫生事件（已还原+复核），不改变 C+2 缺陷候选/不使 C+2 release-ready"
+  "c2_retained_note": "C+2 仍缺陷候选（旧 install.sh；不可 release-ready/发布阻断）；DEFECT 2 保留；IR-36 为归档卫生事件（已还原+复核），不改变 C+2 缺陷候选/不使 C+2 release-ready",
+  "p12_update": {
+    "report": "independent-review-p12-ir36-ir37-ir35-2026-12-23.md（7cb9debe）",
+    "ir36": "CLOSED_BY_REVIEW（C+2 归档/audit/fixtures 还原/解链/复核；C+2 保留 DEFECT 2 + IR-36 注）",
+    "ir37": "CLOSED_BY_REVIEW",
+    "ir35": "OPEN",
+    "d119_winfi": "D119 C+3 冻结为候选（非 release-ready/未发布）；Windows clean Win11 C+3/FI 已跑（Lead winfi；verify 复核归并 29FI 22/7/0/0）；C+2 保留缺陷候选（DEFECT 2 不变；归档/fixtures 只读）"
+  }
 }

@@ -77,3 +77,15 @@
 
 - **C+2 仍缺陷候选（本文件 DEFECT 2 保留）**；**IR-36**：C+2 归档/audit/fixtures a01/a02 `SHA256SUMS` 在 18:23:25–20:07:36 被 repair-487 干跑经 NTFS 硬链改动（verify 未写；18:20 干跑 temp 副本），Lead 20:07 还原 514B/5 行 `88ff6f05…`、打断硬链；verify 20:1x 复核：ARCHIVE 9/9 bad=0、Strict OK/0、sums 5/5+3/3、provenance 一致、硬链仅自身、c3sim 已删；a01/a02 副本复跑 A01/A02 检测成立；**C+2 归档/fixtures 后续只读**；详见 `verify-ir36-c2-archive-recheck-2026-12-23.*`。
 - **c3_progress 的 E3 记录为历史（E3 `f989ef49` 作废）**；现行 C+3 = **E4 `9b504a93`**（D115/D116/D117；D116 本地重打归档 `candidate-c3-9b504a93`；10 项/审计/clean VM 19/19；P11 `b831db43` 复核通过；**IR-31/32/33/34 CLOSED_BY_REVIEW**；IR-35 OPEN；IR-36 已还原+复核；IR-37 已更正；**C+3 未冻结/未 release-ready/未发布**，冻结待 IR-37/P12）；JSON `c3_progress`/`legacy_E3_history`/`ir36_note`/`p11_update` 已更新；**本文件 counts/DEFECT 2 不变**。
+
+---
+
+## Windows clean Win11 C+3/FI 归并 + D119 冻结候选 + P12（2026-12-23 20:3x；verify）
+
+- **Windows clean Win11（Lead `61876013`；`winfi-c3-windows-2026-12-23.*`；verify 复核 `verify-winfi-c3-review-2026-12-23.*`）**：`Man-F04-Win11-BIOS`（Win11 LTSC 26100；user `man` 非管理员；同一 VM 清理 baseline **非全新快照**；在线未抓包）。**C+3 full PASS**（E4/LLVM 23.1.7；doctor 0/0；new/check/build/hello 0）；**portable PASS**（slim 预期 doctor 1/3）；**Inno C+2→C+3→C+2→C+3 升级/回滚 exit0**（C2/C3/C2/C3；doctor 0/0）；**B05/B08（文件占位 exit4 无半装；非真磁盘满/ACL）/B09（缺失→重装修复）/D03（安全卸载+损坏 manifest 未告警观察）/D04 PASS（限定）**；B01/B02/B03/E03 **PARTIAL**；**D01/B04 未跑**；B10 未复跑。**verify 只读复核 raw（未重跑 Win11）**；raw 与 Lead 声明一致。
+- **29FI 归并**：B05/B08/B09/D03/D04 → **EXECUTED_VERIFY**；**29 例 = 22 EXECUTED_VERIFY / 7 PARTIAL / 0 / 0**（B01/B02/B03/B04/D01/E03/E02 仍 PARTIAL）；**不写 29/29**；P0 不 waiver。
+- **readiness**：C+3 计数 **4/24/0/4/1/0 不变**（REL-07 PARTIAL：Windows 批次已并入；余 E02-H3、B01/B02/B03/B04/D01/E03、IR-35、物理/arm64/真实断电、Windows 注入）；C+2 readiness **DEFECT 2 保留 + IR-36 注**。
+- **P12 `7cb9debe`**：IR-36/IR-37 **CLOSED_BY_REVIEW**；IR-35 **OPEN**；P11 FI 闭合仍成立；C+3 未受 IR-36 影响。
+- **D119（`61876013`；`candidate-c3-freeze-2026-12-23.md`）**：**C+3 冻结为候选**（E4 `9b504a93`；归档 `candidate-c3-9b504a93`；D116 本地重打/`run_id=local`/未上 dev-latest/无签名）；**非 release-ready/未发布；发布由用户；当前不建议发布**；冻结携带 IR-35 边界/D116 声明/IR-36 事件/残余限制。
+- **IR-35 仍 OPEN**：非 GHA/本地重打、同机构建；Linux musl 交叉+C+2 LLVM；C+3 Rocky/RHEL/Fedora 未复测；clean-SDK env 代理；full zip 反斜杠；非全新快照/在线未抓包；版本夹具/D01/B04/E03 注入未做；B10 未复跑。F-04/F-03/F-02 不因此关闭。
+- **P13 按需**：IR-35 边界/Windows WinFi 复核/C+3 冻结；verify 证据 `verify-winfi-c3-review-2026-12-23.*`、`verify-29fi-execution-plan`（22/7/0/0）。
