@@ -34,7 +34,7 @@ R6 把“引用装进聚合/容器/字段”的借用事实沿 pass_edges 传给
 - 新增 `borrow_soundness::aggregate_ref_reborrow_keeps_base_loan`：**6 冲突 + 4 正例**；`borrow_soundness` 47→**48**；测试总数 **1775**（1779 tests / 6 ignored / cargo-passed 1773 / +2 显式 ignored 重跑=1775）；诊断码 **102** 不变；bins 129。
 - 回归：`l-borrow` 15+6；`borrow_soundness` 48、`ref_container_borrow`（R6 全套）、`nll` 6、`move_borrow` 7、`method_receiver` 7、`box_heap` 4、`for_borrow` 9、`replace_swap` 4、`closure_owned_capture` 4、`box_field_move` 2、`replace_drop` 等全过；**`checks` 401/0/1 ignored（163.34s）**；`evidence -Update` → 129/1779/6/1773/1775；`-CheckOnly` **EVIDENCE COUNTS OK**（B2 当前逐二进制 `borrow_soundness` 47→48 已同步）。
 - 全量门：**通过：`21:18:49–21:32:50`（841.4s ≈14min；exit 0；1775 passed / 0 failed / 6 ignored / 146 行；QEMU 8/8 PASS；`QUALITY GATE PASSED`；`EVIDENCE COUNTS OK`；docs Step PASS；孤儿 0）**；窗口 `39b7af47..f7acd46c`：Lead D130/D131/D132（品牌图标/彼岸花概念稿）；committed crates（除本轮 `crates/l-borrow`+tests）/Cargo/check.ps1/ci.yml 零改动；发布冻结 D121–D132：`release.yml` 已停（`56b9f52b`）；R1 只跑 CI。
-- CI：B6 起仅 `ci`（`release.yml` 已停 `56b9f52b`；D121–D129 发布冻结）；dev-latest 仍存在（R27；非 C+3；IR-39 将删除/尚未删；不新增/不宣传；不得写“已删”）；无发布。
+- CI：**R1（`4eec1911`）CI success（仅 `ci`：4 job 全绿；release 未触发——D121–D132 发布冻结，`release.yml` 已停 `56b9f52b`；无新 dev-latest/Release）**；dev-latest 仍存在（R27 `bba86dac`；非 C+3；IR-39 将删除/尚未删；不新增/不宣传；不得写“已删”）；C+3 仅内部冻结（D119/D120；IR-35/IR-38 OPEN）；29FI 22/7/0/0；F-02/F-03/F-04 不变；无发布；P0 不 waiver；L2。
 
 ## 5. 边界（诚实；GAP-03 仍 OPEN）
 - 本项只覆盖**唯一基**的聚合/字段/下标引用重借用（`holder_base` 唯一）；**同一持有者含多个不同基的引用字段**（如 `struct P { a: &mut i64, b: &mut i64 }` → holder_base 歧义 None）仍回退旧行为（可能漏）；字段重赋值/部分 move；嵌套聚合中多基；`Vec<&mut T>` 经 `v[i]` 的重借用（若 VecPush 传播给唯一基则覆盖，多元素多基歧义）；`Rvalue::EnumPayload`/match 绑定来源进 `ref_bases` 仍未做；参数/跨函数返回/逃逸；`mem_replace` 保守；GAP-02 provenance。
