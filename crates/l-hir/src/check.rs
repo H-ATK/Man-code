@@ -2442,7 +2442,12 @@ impl Checker<'_> {
                                     TyData::Ref { inner, .. }
                                         if matches!(self.types.data(*inner), TyData::Str)
                                 );
+                                // B6-R11（GL-11c）：`Vec<String>` 的查找（与 R10 排序配套；`String` 按内容比较，
+                                // 查找值 `&str`/`&String` 隐式转 `&str`）。
+                                let is_string_elem =
+                                    matches!(self.types.data(elem), TyData::String);
                                 let kind_ok = is_str_elem
+                                    || is_string_elem
                                     || matches!(
                                         self.types.data(elem),
                                         TyData::Int { .. } | TyData::Bool | TyData::Char
@@ -2453,17 +2458,17 @@ impl Checker<'_> {
                                             codes::UNSUPPORTED,
                                             args[0].span,
                                             format!(
-                                                "`{name}` 只支持整数/`bool`/`char`/`&str` 元素，`Vec<{}>` 不支持",
+                                                "`{name}` 只支持整数/`bool`/`char`/`&str`/`String` 元素，`Vec<{}>` 不支持",
                                                 self.type_name(elem)
                                             ),
                                         )
                                         .with_help(
-                                            "浮点/`String`/结构体/枚举查找未实现；可手写循环或用 `str_contains`/`str_find`",
+                                            "浮点/结构体/枚举查找未实现；`String`/`&str` 按内容比较；可手写循环或用 `str_contains`/`str_find`",
                                         ),
                                     );
                                     return Some(ret);
                                 }
-                                if is_str_elem {
+                                if is_str_elem || is_string_elem {
                                     let str_inner = self.types.str_ty();
                                     let str_ref = self.types.reference(false, str_inner);
                                     let a = self.infer(&mut args[1], Some(str_ref));

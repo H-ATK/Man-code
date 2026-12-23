@@ -2317,24 +2317,26 @@ fn emit_string_helpers(mir: &Mir, types: &TypeTable, triple: &str, out: &mut Str
                         | l_mir::Rvalue::StringEq { .. }
                         | l_mir::Rvalue::StringEqStr { .. } => need_eq = true,
                         // 第 263 轮：`vec_contains`/`vec_position` 的 `&str` 元素比较复用 `@__man_str_eq`。
+                        // B6-R11（GL-11c）：`Vec<String>` 查找也复用 `@__man_str_eq`。
                         l_mir::Rvalue::VecContains { elem, .. }
                         | l_mir::Rvalue::VecPosition { elem, .. }
                             if matches!(
                                 types.data(*elem),
                                 l_types::TyData::Ref { inner, .. }
                                     if matches!(types.data(*inner), l_types::TyData::Str)
-                            ) =>
+                            ) || matches!(types.data(*elem), l_types::TyData::String) =>
                         {
                             need_eq = true;
                         }
                         l_mir::Rvalue::StrCmp { .. } => need_str_cmp = true,
                         // 第 261 轮：`vec_sort` 的 `&str` 元素比较复用 `@__man_str_cmp`。
+                        // B6-R11（GL-11c）：`Vec<String>` 二分也复用 `@__man_str_cmp`。
                         l_mir::Rvalue::VecBinarySearch { elem, .. }
                             if matches!(
                                 types.data(*elem),
                                 l_types::TyData::Ref { inner, .. }
                                     if matches!(types.data(*inner), l_types::TyData::Str)
-                            ) =>
+                            ) || matches!(types.data(*elem), l_types::TyData::String) =>
                         {
                             need_str_cmp = true;
                         }
@@ -5924,33 +5926,44 @@ fn emit_vec_helpers(mir: &Mir, types: &TypeTable, out: &mut String) {
         let size = types.layout_of(elem).size.max(1);
         let is_str = matches!(
             types.data(elem),
-            l_types::TyData::Ref { inner, .. } if matches!(types.data(*inner), l_types::TyData::Str)
+            l_types::TyData::Ref { inner, .. }
+                if matches!(types.data(*inner), l_types::TyData::Str)
         );
-        let (xprep, cmp) = if is_str {
-            (
-                "  %xd = extractvalue { i8*, i64 } %x, 0\n\
-                 \x20 %xl = extractvalue { i8*, i64 } %x, 1\n"
-                    .to_string(),
-                "  %ed = extractvalue { i8*, i64 } %val, 0\n\
-                 \x20 %el = extractvalue { i8*, i64 } %val, 1\n\
-                 \x20 %c = call i32 @__man_str_cmp(ptr %ed, i64 %el, ptr %xd, i64 %xl)\n\
-                 \x20 %lt = icmp slt i32 %c, 0\n\
-                 \x20 %gt = icmp sgt i32 %c, 0\n"
-                    .to_string(),
-            )
-        } else if matches!(types.data(elem), l_types::TyData::Int { signed: true, .. }) {
-            (
-                String::new(),
-                format!("  %lt = icmp slt {ty} %val, %x\n  %gt = icmp sgt {ty} %val, %x\n"),
-            )
+        let is_string = matches!(types.data(elem), l_types::TyData::String);
+        let x_ty = if is_string {
+            "{ i8*, i64 }".to_string()
         } else {
-            (
-                String::new(),
-                format!("  %lt = icmp ult {ty} %val, %x\n  %gt = icmp ugt {ty} %val, %x\n"),
-            )
+            ty.clone()
+        };
+        let xprep = if is_str || is_string {
+            "  %xd = extractvalue { i8*, i64 } %x, 0\n\
+             \x20 %xl = extractvalue { i8*, i64 } %x, 1\n"
+                .to_string()
+        } else {
+            String::new()
+        };
+        let cmp = if is_str {
+            "  %ed = extractvalue { i8*, i64 } %val, 0\n\
+             \x20 %el = extractvalue { i8*, i64 } %val, 1\n\
+             \x20 %c = call i32 @__man_str_cmp(ptr %ed, i64 %el, ptr %xd, i64 %xl)\n\
+             \x20 %lt = icmp slt i32 %c, 0\n\
+             \x20 %gt = icmp sgt i32 %c, 0\n"
+                .to_string()
+        } else if is_string {
+            // B6-R11：String 元素 {ptr,len,cap} 按内容比较（同 &str）；x 为 &str。
+            "  %ed = extractvalue { i8*, i64, i64 } %val, 0\n\
+             \x20 %el = extractvalue { i8*, i64, i64 } %val, 1\n\
+             \x20 %c = call i32 @__man_str_cmp(ptr %ed, i64 %el, ptr %xd, i64 %xl)\n\
+             \x20 %lt = icmp slt i32 %c, 0\n\
+             \x20 %gt = icmp sgt i32 %c, 0\n"
+                .to_string()
+        } else if matches!(types.data(elem), l_types::TyData::Int { signed: true, .. }) {
+            format!("  %lt = icmp slt {ty} %val, %x\n  %gt = icmp sgt {ty} %val, %x\n")
+        } else {
+            format!("  %lt = icmp ult {ty} %val, %x\n  %gt = icmp ugt {ty} %val, %x\n")
         };
         out.push_str(&format!(
-            "define i64 @__man_vec_bsearch_{id}(ptr %v, {ty} %x) {{\n\
+            "define i64 @__man_vec_bsearch_{id}(ptr %v, {x_ty} %x) {{\n\
              entry:\n\
              \x20 %lenp = getelementptr i8, ptr %v, i64 8\n\
              \x20 %len = load i64, ptr %lenp\n\
@@ -5990,23 +6003,37 @@ fn emit_vec_helpers(mir: &Mir, types: &TypeTable, out: &mut String) {
         let size = types.layout_of(elem).size.max(1);
         let is_str = matches!(
             types.data(elem),
-            l_types::TyData::Ref { inner, .. } if matches!(types.data(*inner), l_types::TyData::Str)
+            l_types::TyData::Ref { inner, .. }
+                if matches!(types.data(*inner), l_types::TyData::Str)
         );
-        let (xprep, cmp) = if is_str {
-            (
-                "  %xd = extractvalue { i8*, i64 } %x, 0\n\
-                 \x20 %xl = extractvalue { i8*, i64 } %x, 1\n"
-                    .to_string(),
-                "  %ed = extractvalue { i8*, i64 } %val, 0\n\
-                 \x20 %el = extractvalue { i8*, i64 } %val, 1\n\
-                 \x20 %eq = call i1 @__man_str_eq(ptr %ed, i64 %el, ptr %xd, i64 %xl)\n"
-                    .to_string(),
-            )
+        let is_string = matches!(types.data(elem), l_types::TyData::String);
+        let x_ty = if is_string {
+            "{ i8*, i64 }".to_string()
         } else {
-            (String::new(), format!("  %eq = icmp eq {ty} %val, %x\n"))
+            ty.clone()
+        };
+        let xprep = if is_str || is_string {
+            "  %xd = extractvalue { i8*, i64 } %x, 0\n\
+             \x20 %xl = extractvalue { i8*, i64 } %x, 1\n"
+                .to_string()
+        } else {
+            String::new()
+        };
+        let cmp = if is_str {
+            "  %ed = extractvalue { i8*, i64 } %val, 0\n\
+             \x20 %el = extractvalue { i8*, i64 } %val, 1\n\
+             \x20 %eq = call i1 @__man_str_eq(ptr %ed, i64 %el, ptr %xd, i64 %xl)\n"
+                .to_string()
+        } else if is_string {
+            "  %ed = extractvalue { i8*, i64, i64 } %val, 0\n\
+             \x20 %el = extractvalue { i8*, i64, i64 } %val, 1\n\
+             \x20 %eq = call i1 @__man_str_eq(ptr %ed, i64 %el, ptr %xd, i64 %xl)\n"
+                .to_string()
+        } else {
+            format!("  %eq = icmp eq {ty} %val, %x\n")
         };
         out.push_str(&format!(
-            "define i1 @__man_vec_contains_{id}(ptr %v, {ty} %x) {{\n\
+            "define i1 @__man_vec_contains_{id}(ptr %v, {x_ty} %x) {{\n\
              entry:\n\
              \x20 %lenp = getelementptr i8, ptr %v, i64 8\n\
              \x20 %len = load i64, ptr %lenp\n\
@@ -6039,23 +6066,37 @@ fn emit_vec_helpers(mir: &Mir, types: &TypeTable, out: &mut String) {
         let size = types.layout_of(elem).size.max(1);
         let is_str = matches!(
             types.data(elem),
-            l_types::TyData::Ref { inner, .. } if matches!(types.data(*inner), l_types::TyData::Str)
+            l_types::TyData::Ref { inner, .. }
+                if matches!(types.data(*inner), l_types::TyData::Str)
         );
-        let (xprep, cmp) = if is_str {
-            (
-                "  %xd = extractvalue { i8*, i64 } %x, 0\n\
-                 \x20 %xl = extractvalue { i8*, i64 } %x, 1\n"
-                    .to_string(),
-                "  %ed = extractvalue { i8*, i64 } %val, 0\n\
-                 \x20 %el = extractvalue { i8*, i64 } %val, 1\n\
-                 \x20 %eq = call i1 @__man_str_eq(ptr %ed, i64 %el, ptr %xd, i64 %xl)\n"
-                    .to_string(),
-            )
+        let is_string = matches!(types.data(elem), l_types::TyData::String);
+        let x_ty = if is_string {
+            "{ i8*, i64 }".to_string()
         } else {
-            (String::new(), format!("  %eq = icmp eq {ty} %val, %x\n"))
+            ty.clone()
+        };
+        let xprep = if is_str || is_string {
+            "  %xd = extractvalue { i8*, i64 } %x, 0\n\
+             \x20 %xl = extractvalue { i8*, i64 } %x, 1\n"
+                .to_string()
+        } else {
+            String::new()
+        };
+        let cmp = if is_str {
+            "  %ed = extractvalue { i8*, i64 } %val, 0\n\
+             \x20 %el = extractvalue { i8*, i64 } %val, 1\n\
+             \x20 %eq = call i1 @__man_str_eq(ptr %ed, i64 %el, ptr %xd, i64 %xl)\n"
+                .to_string()
+        } else if is_string {
+            "  %ed = extractvalue { i8*, i64, i64 } %val, 0\n\
+             \x20 %el = extractvalue { i8*, i64, i64 } %val, 1\n\
+             \x20 %eq = call i1 @__man_str_eq(ptr %ed, i64 %el, ptr %xd, i64 %xl)\n"
+                .to_string()
+        } else {
+            format!("  %eq = icmp eq {ty} %val, %x\n")
         };
         out.push_str(&format!(
-            "define i64 @__man_vec_position_{id}(ptr %v, {ty} %x) {{\n\
+            "define i64 @__man_vec_position_{id}(ptr %v, {x_ty} %x) {{\n\
              entry:\n\
              \x20 %lenp = getelementptr i8, ptr %v, i64 8\n\
              \x20 %len = load i64, ptr %lenp\n\
@@ -8280,11 +8321,15 @@ fn emit_rvalue(ctx: &mut FnCtx, rv: &Rvalue) -> (String, String) {
             vec, value, elem, ..
         } => {
             let v = ctx.place_addr(vec);
-            let ty = llvm_ty(types, *elem);
+            let x_ty = if matches!(types.data(*elem), l_types::TyData::String) {
+                "{ i8*, i64 }".to_string()
+            } else {
+                llvm_ty(types, *elem)
+            };
             let (xv, _) = emit_operand(ctx, value);
             let t = ctx.tmp();
             ctx.out.push_str(&format!(
-                "  {t} = call i1 @__man_vec_contains_{}(ptr {v}, {ty} {xv})\n",
+                "  {t} = call i1 @__man_vec_contains_{}(ptr {v}, {x_ty} {xv})\n",
                 elem.0
             ));
             (t, "i1".to_string())
@@ -8294,11 +8339,15 @@ fn emit_rvalue(ctx: &mut FnCtx, rv: &Rvalue) -> (String, String) {
             vec, value, elem, ..
         } => {
             let v = ctx.place_addr(vec);
-            let ty = llvm_ty(types, *elem);
+            let x_ty = if matches!(types.data(*elem), l_types::TyData::String) {
+                "{ i8*, i64 }".to_string()
+            } else {
+                llvm_ty(types, *elem)
+            };
             let (xv, _) = emit_operand(ctx, value);
             let t = ctx.tmp();
             ctx.out.push_str(&format!(
-                "  {t} = call i64 @__man_vec_position_{}(ptr {v}, {ty} {xv})\n",
+                "  {t} = call i64 @__man_vec_position_{}(ptr {v}, {x_ty} {xv})\n",
                 elem.0
             ));
             (t, "i64".to_string())
@@ -8308,11 +8357,15 @@ fn emit_rvalue(ctx: &mut FnCtx, rv: &Rvalue) -> (String, String) {
             vec, value, elem, ..
         } => {
             let v = ctx.place_addr(vec);
-            let ty = llvm_ty(types, *elem);
+            let x_ty = if matches!(types.data(*elem), l_types::TyData::String) {
+                "{ i8*, i64 }".to_string()
+            } else {
+                llvm_ty(types, *elem)
+            };
             let (xv, _) = emit_operand(ctx, value);
             let t = ctx.tmp();
             ctx.out.push_str(&format!(
-                "  {t} = call i64 @__man_vec_bsearch_{}(ptr {v}, {ty} {xv})\n",
+                "  {t} = call i64 @__man_vec_bsearch_{}(ptr {v}, {x_ty} {xv})\n",
                 elem.0
             ));
             (t, "i64".to_string())

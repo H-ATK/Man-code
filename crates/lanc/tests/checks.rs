@@ -9781,9 +9781,9 @@ fn vec_binary_search_sorted_run() {
         ),
         (
             "vec_bsearch_noncopy.man",
-            "fn f() i64 {\n    let mut v: Vec<String> = vec_new()\n    return vec_binary_search(v, \"x\")\n}\n",
+            "fn f() i64 {\n    let mut v: Vec<f64> = vec_new()\n    return vec_binary_search(v, 1.0f64)\n}\n",
             "E-UNSUPPORTED",
-            "只支持整数/`bool`/`char`/`&str` 元素",
+            "只支持整数/`bool`/`char`/`&str`/`String` 元素",
         ),
         (
             "vec_bsearch_arity.man",
@@ -12118,6 +12118,40 @@ fn vec_sort_string_run_and_gate() {
     let _ = std::fs::remove_dir_all(&home);
 }
 
+/// B6-R11（GL-11c）：`Vec<String>` 的查找——`vec_contains`/`vec_position`/`vec_binary_search` 支持 `String` 元素
+/// （按内容；查找值 `&str`/`&String` 隐式转 `&str`；`String` 元素 24B，helper 提取 ptr/len 与 `&str` 值比较：
+/// `@__man_str_eq` / `@__man_str_cmp`，`need_eq`/`need_str_cmp` 随之置位）。与 R10 `vec_sort(Vec<String>)` 配套。
+#[test]
+fn vec_search_string_run_and_gate() {
+    let home = target_home("vec-search-str");
+    let ok = source(
+        "vec_search_string.man",
+        "#[panic_handler]\nfn on_panic() ! {\n    exit(9i32)\n    loop { }\n}\nextern \"C\" fn exit(code: i32)\nfn main() i64 {\n    let mut v: Vec<String> = vec_new()\n    vec_push(v, string_from(\"bbbb\"))\n    vec_push(v, string_from(\"a\"))\n    vec_push(v, string_from(\"ccc\"))\n    vec_push(v, string_from(\"dd\"))\n    vec_sort(v)\n    let c1: bool = vec_contains(v, \"ccc\")\n    let c2: bool = vec_contains(v, \"zzz\")\n    let p1: i64 = vec_position(v, \"dd\")\n    let p2: i64 = vec_position(v, \"a\")\n    let b1: i64 = vec_binary_search(v, \"bbbb\")\n    let b2: i64 = vec_binary_search(v, \"dd\")\n    let b3: i64 = vec_binary_search(v, \"zzz\")\n    print(\"@{c1} @{c2} @{p1} @{p2} @{b1} @{b2} @{b3}\")\n    return 0\n}\n",
+    );
+    let (code, out, err) = run_in(&home, &["--run", ok.to_str().expect("utf8")]);
+    assert_eq!(code, Some(0), "Vec<String> 查找应运行成功：{out}{err}");
+    assert_eq!(
+        out.trim(),
+        "true false 3 0 1 3 -1",
+        "Vec<String> 查找结果不符（排序后 a,bbbb,ccc,dd：contains ccc/zzz、position dd/a、bsearch bbbb/dd/zzz）：{out}{err}"
+    );
+
+    // 不支持元素仍拒：`Vec<f64>` 的 contains/position/binary_search（文案已含 String 支持）。
+    let bad = source(
+        "vec_search_f64_neg.man",
+        "#[panic_handler]\nfn on_panic() ! {\n    loop { }\n}\nfn f() {\n    let mut v: Vec<f64> = vec_new()\n    let b = vec_contains(v, 1.0f64)\n}\n",
+    );
+    let (ok_bad, stderr) = compile(&["--check"], &bad);
+    assert!(!ok_bad, "Vec<f64> 查找应被拒绝");
+    assert!(
+        stderr.contains("E-UNSUPPORTED")
+            && stderr.contains("`Vec<f64>` 不支持")
+            && stderr.contains("String"),
+        "Vec<f64> 查找诊断不对：{stderr}"
+    );
+    let _ = std::fs::remove_dir_all(&home);
+}
+
 /// 第 263 轮：`vec_contains(v, x) -> bool` 与 `vec_position(v, x) -> i64`——线性查找；只读 Vec；
 /// 元素仅整数/`bool`/`char`/`&str`（`&str` 按内容，查找值 `&String` 隐式转 `&str`）；返回首个匹配
 /// 下标（未找到 -1）；不分配；CS 内允许；读借用不冲突；其它元素类型 `E-UNSUPPORTED`。
@@ -12165,13 +12199,13 @@ fn vec_contains_position_run_and_borrow() {
             "vec_find_f64.man",
             "fn f() {\n    let mut v: Vec<f64> = vec_new()\n    let b = vec_contains(v, 1.0f64)\n}\n",
             "E-UNSUPPORTED",
-            "`vec_contains` 只支持整数/`bool`/`char`/`&str` 元素，`Vec<f64>` 不支持",
+            "`vec_contains` 只支持整数/`bool`/`char`/`&str`/`String` 元素，`Vec<f64>` 不支持",
         ),
         (
-            "vec_find_string.man",
-            "fn f() {\n    let mut v: Vec<String> = vec_new()\n    let i = vec_position(v, \"x\")\n}\n",
+            "vec_find_f64_position.man",
+            "fn f() {\n    let mut v: Vec<f64> = vec_new()\n    let i = vec_position(v, 1.0f64)\n}\n",
             "E-UNSUPPORTED",
-            "`vec_position` 只支持整数/`bool`/`char`/`&str` 元素，`Vec<String>` 不支持",
+            "`vec_position` 只支持整数/`bool`/`char`/`&str`/`String` 元素，`Vec<f64>` 不支持",
         ),
         (
             "vec_find_arity1.man",

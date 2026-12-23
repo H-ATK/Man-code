@@ -157,6 +157,13 @@
 - **回归**：`crates/lanc/tests/const_array_len.rs`（17 负例）、`crates/lanc/tests/const_len_expr.rs`（表达式正例 + 22 负例）、`l-types` 单测、`const_eval_ops.rs`/`const_eval_float_cast.rs`（共享语义）、`grammar_contract`（G-S-27..30）。
 - **证据**：`docs/l9.5/gl-11a-const-array-len-2026-12-19.md`、`docs/l9.5/gl-11a-const-len-expr-2026-12-19.md`、21 §253/§254。
 
+## P-176（B6-R11，GL-11c）：`Vec<String>` 查找——helper 元素取 `{i8*,i64,i64}`、查找值传 `&str`；`need_eq`/`need_str_cmp` 置位
+- **缺口**：R10 后 `Vec<String>` 可 `vec_sort`，但 `vec_contains`/`vec_position`/`vec_binary_search` 仍 `E-UNSUPPORTED`。
+- **修**：`l-hir/check.rs`：`is_string_elem`、`kind_ok` 加 String、文案/help 加 String、查找值走 `&str` 隐式转；`l-codegen-llvm/emit.rs`：三 helper `is_string` + `x_ty="{ i8*, i64 }"`、`xprep` 从 `%x` 提取 ptr/len、`cmp` 从 `%val`（`{i8*,i64,i64}`）提取 ptr/len 调 `@__man_str_eq`/`@__man_str_cmp`；helper 签名 `{ty} %x`→`{x_ty} %x`；`need_eq`（VecContains/VecPosition）与 `need_str_cmp`（VecBinarySearch）条件加 String；三调用点 `x_ty` 传值。
+- **坑**：① 字符串相等标志名是 `need_eq`（对应 `@__man_str_eq`），不是 `need_str_eq`；二分用 `need_str_cmp`；② String 元素是 24B `{ i8*, i64, i64 }`，查找值是 `&str` `{ i8*, i64 }` → helper 的 x 参数类型与 `%val` 的 load 类型不同，不能共用 `{ty}`；③ 改 helper 生成块时 `let (xprep, cmp) = …;` 结尾有一个 `};`，替换区间若含 `};` 会与模板前的 `};` 重复 → `unexpected closing delimiter`（用切片替换时保留边界）；④ 原负例 `vec_bsearch_noncopy`/`vec_find_string` 用 `Vec<String>` 现在合法 → 改 `Vec<f64>`；`vec_find_f64` 文案加 `/String`；⑤ `Vec<f64>` 的 E-UNSUPPORTED 文案已含 `String`，测试 needle 需同步；⑥ bsearch 返回任一相等 mid（升序前提）；contains/position 首匹配；⑦ 查找值传 `&s`（&String 隐式转）或字面量，不传 owned String。
+- **测试**：`vec_search_string_run_and_gate`（输出 `true false 3 0 1 3 -1` + f64 负例）；`checks` 403→404（1 ignored）；测试 1784→1785；`vec_` 36 测试全过；`clippy -p l-hir -p l-codegen-llvm` 通过；`evidence -CheckOnly` OK（B2 `checks` 404/1 ignored 同步）。
+- **位置**：`crates/l-hir/src/check.rs`、`crates/l-codegen-llvm/src/emit.rs`、`crates/lanc/tests/checks.rs`；证据 `docs/l9.5/gl-11c-vec-search-string-2026-12-24.md`；21 §411；B6 台账 R11。
+
 ## P-175（B6-R10，GL-11c）：`vec_sort(Vec<String>)`——24B `{ptr,len,cap}`、`__man_str_cmp` 复用与 `need_str_cmp` 置位
 - **缺口**：R9 后 `vec_sort` 支持整数/`bool`/`char`/`&str`；`Vec<String>` 仍 `E-UNSUPPORTED`；`Vec<String>` 的 `v[i]`/`for x in v` 也不支持（owned 元素），只能 `for x in &v` 读。
 - **修**：`l-hir/check.rs` `sortable` 加 `TyData::String` + 文案/help；`l-codegen-llvm/emit.rs`：helper `cmp` 加 `String =>` 从 `{ i8*, i64, i64 }` 取 ptr/len 调 `@__man_str_cmp`（同 `&str`，相等不换位）；**`need_str_cmp` 条件**：`VecSort { elem }` 加 `|| matches!(types.data(*elem), TyData::String)`；测试：原 `Vec<String>` 负例改 `Vec<Box<i64>>`，新增 `vec_sort_string_run_and_gate`。
