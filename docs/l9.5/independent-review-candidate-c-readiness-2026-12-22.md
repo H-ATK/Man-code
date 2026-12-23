@@ -480,3 +480,14 @@
 - **计数（P18b）**：40 发现；CLOSED 22；CWL 1；FIXED 4；PARTIAL 4；OPEN 9（P0 3；P2 6：IR-28/29/35/38/39/40）。**修 R1(+R6/R7)→P18c 后预期**：CLOSED 23；OPEN 8（P0 3；P2 5：IR-28/29/35/38/39）。
 - **P19 观察**：R16 `688ca501` 已提交（门尝试1 通过 750.2s/1790/0/6/146+QEMU 8/8；CI 待回填）；P18b 不审。
 - **不变**：29FI 23/6/0/0；readiness 4/24/0/4/1/0；F-03/F-02 OPEN；F-04 CWL；IR-39 OPEN（dev-latest R27 仍公开）；C+3 冻结；发布冻结；Gate-L NOT PASSED；1.0 未完成；无发布；P0 不 waiver；L2。
+
+---
+
+## 23. P18c：IR-40 关闭（v18 最终；2026-12-24 07:37–08:45）
+
+> 详证：`independent-review-p18c-ir40-close-2026-12-24.md`；矩阵 P18c；状态 v18 最终；复评 §28。
+
+- **IR-40 → CLOSED_BY_REVIEW**（P2 状态/记录滞后；D143→D144→D145 + P18/P18b/P18c 闭环；非产品/非证据/F-04 结论不变）；R1（HANDOFF L7 40 发现 v17/OPEN 9+IR-40）、R6（manifest public_status 去 HOLD/C+3 冻结）、R7（L44/L77、open_ir.ir40/ir40、19 D144 更正+D145、AGENTS R16 同步）全部通过；无新矛盾。
+- **v18 最终（40 发现）**：CLOSED_BY_REVIEW **23**（P0 1/P1 7/P2 15 含 IR-40）+ CWL 1 + FIXED 4 + PARTIAL 4 + **OPEN 8**（P0 3：IR-01/02/03；P2 5：IR-28/29/35/38/39；P1 0）。
+- **Lead 程序性同步**：manifest open_ir v18/ir40 CLOSED/OPEN 8/open_p2 去 IR-40/independent_commit；AGENTS L5 v18/P18c done；HANDOFF L44/L77 closed；19 D146；F-04 不动；P19 触发。
+- **不变**：29FI 23/6/0/0；readiness 4/24/0/4/1/0；F-03/F-02 OPEN；F-04 CWL；IR-39 OPEN（dev-latest R27 仍公开）；C+3 内部冻结/未发布；发布冻结；Gate-L NOT PASSED；1.0 未完成；无发布；P0 不 waiver；L2；R16 `688ca501` 门尝试1 通过/CI 待回填（P19）。

@@ -385,3 +385,21 @@
   5. **C+3/发布**：C+3 内部冻结候选；发布冻结 D121–D126；正式发布待 1.0 全清单+全部门+全测试/验收+用户明确同意；C+2 保留（DEFECT 2；只读）；C+1/C 保留；B5 不入；P0 不 waiver；L2。
   6. **F-03/F-02/F-04**：F-03/F-02 OPEN；F-04 CWL 不变；IR-29 OPEN；P19。
   7. **P0/Gate-L**：GAP-25/GL-11（B6-R16+）；P0 IR-01/02/03；P19 复核。
+
+---
+
+## 28. P18c（IR-40 关闭；v18 最终）与 P19 触发（2026-12-24 07:37–08:45）
+
+> 详证：`independent-review-p18c-ir40-close-2026-12-24.md`；矩阵 P18c；状态 v18 最终。
+
+- **已核（P18c/task-29）**：D145 `52ca5668`；R1/R6/R7 全部通过；无新矛盾；F-04 未动；R16 `688ca501` 门尝试1 通过（750.2s/1790/0/6/146+QEMU 8/8；CI 待回填）；docs gl-05 JSON 落库；**IR-40 → CLOSED_BY_REVIEW**；**v18 最终：40 发现；CLOSED_BY_REVIEW 23；CWL 1；FIXED 4；PARTIAL 4；OPEN 8（P0 3：IR-01/02/03；P2 5：IR-28/29/35/38/39；P1 0）**。
+- **Lead 程序性同步（关闭后）**：manifest `open_ir` v18/`ir40` CLOSED/CLOSED 23/OPEN 8/`open_p2` 去 IR-40/`independent_commit` P18c；AGENTS L5 v18/OPEN 8/P18c done/P19；HANDOFF L44/L77 closed；19 D146；F-04 不动。
+- **P19 触发/复评项**：
+  1. **verify task-24**：6 PARTIAL（B01 交互 UAC、B02/B03 版本夹具、B04 Windows 中断、D01 回滚失败、E03 注入）+ F-03/F-02 余项 + C03 抓包；不写 29/29/不代签关闭；落库后 P19 审。
+  2. **docs task-26**：GL-05/06/07；新 `gl-05-manual-verify-2026-12-24.json`、`gl-05-tutorial-blocks-2026-12-24.json` 已落库（P19 审；不代签）。
+  3. **R16 `688ca501`**：门尝试1 通过 750.2s/1790/0/6/146+QEMU 8/8；CI/回填待；GAP-03 仍 OPEN/P0 不 waiver/H3 非性能基准/仅 ci/release 未触发/dev-latest R27 未新增；R17+；P19 抽样。
+  4. **IR-39**：用户/Lead 删除 dev-latest（R27 Release+tag）或保留历史+更正措辞；v18 读数仍公开；C+3 未上传；release.yml 停止；P19 复核。
+  5. **IR-38/28/35/29**：IR-38 owner 修复/决定；IR-35 余项；IR-28 triage；IR-29 D16/F-02；非阻断；P19。
+  6. **F-03/F-02/F-04**：F-03/F-02 OPEN；F-04 CWL 不变；P19。
+  7. **C+3/发布**：C+3 内部冻结候选；发布冻结 D121–D126；正式发布待 1.0 全清单+全部门+全测试/验收+用户明确同意；C+2 保留（DEFECT 2；只读）；C+1/C 保留；B5 不入；P0 不 waiver；L2。
+  8. **P0/Gate-L**：GAP-25/GL-11（B6-R16+）；P0 IR-01/02/03；P19 复核。

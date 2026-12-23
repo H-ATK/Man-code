@@ -595,3 +595,30 @@
 - **新状态（P19）**：HEAD `688ca501`（R16 提交；门尝试1 通过 750.2s/1790/0/6/146+QEMU 8/8；CI 待回填）；manifest stage/mainline_round 已更新；P18b 不审 R16。
 - **计数（P18b）**：40 发现；CLOSED 22 + CWL 1 + FIXED 4 + PARTIAL 4 + OPEN 9（P0 3：IR-01/02/03；P2 6：IR-28/29/35/38/39/40）。**修 R1（+R6/R7）后 P18c**：CLOSED 23；OPEN 8（P0 3；P2 5：IR-28/29/35/38/39）。
 - **不变**：29FI 23/6/0/0；readiness 4/24/0/4/1/0；F-03/F-02 OPEN；F-04 CWL；IR-39 OPEN（dev-latest R27 仍公开）；C+3 冻结/未发布；发布冻结；Gate-L NOT PASSED；1.0 未完成；无发布；P0 不 waiver；L2。
+
+---
+
+## P18c（task-29）：IR-40 R1/R6/R7 快速复核（D145 `52ca5668`）——**通过；IR-40 → CLOSED_BY_REVIEW；v18 最终**（2026-12-24 07:37–08:45）
+
+> 详证：`independent-review-p18c-ir40-close-2026-12-24.md`；状态 v18 最终；候选 C §23；复评 §28。**不代签/不写 29/29/全过/发布；P0 不 waiver；L2**。
+
+| # | 项 | P18c 判定 |
+|---|---|---|
+| R1 | HANDOFF L7 晨间 | ✓ 已改“**40 发现 v17**：CLOSED 22/CWL 1/FIXED 4/PARTIAL 4/**OPEN 9**（P0 3：IR-01/02/03；P2 6：IR-28/29/35/38/39/40；P1 0；IR-40 待 P18c）”；当前无 39/v15/OPEN 8；`git show 52ca5668` 确认 |
+| R6 | manifest `public_status` | ✓ 去 HOLD；C+3 内部冻结候选（D119/D120；非 release-ready/未发布）；F-04 带限制关闭；无发布 |
+| R7 | HANDOFF L44/L77、`open_ir.ir40`、`ir40`、19 D144/D145、AGENTS | ✓ L44/L77 待 P18c；`open_ir.ir40` D143/D144/D145 pending P18c；`ir40` fix/pending；19 D144 R1 更正（实际未生效；D145 已改）+ D145 §4.68；AGENTS R16 688ca501/D144 更正/D145 |
+| 新矛盾 | — | **无**（AGENTS/HANDOFF/F-04/verify 24/readiness/19 一致；F-04 未动 07:32；R16 `688ca501` 门尝试1 通过 750.2s/1790/0/6/146+QEMU 8/8/CI 待回填 → P19；docs gl-05 JSON 已落库 → P19） |
+| **IR-40** | P2 状态/记录滞后 | **→ CLOSED_BY_REVIEW**（D143→D144→D145 + P18/P18b/P18c 闭环；非产品/非证据/F-04 结论不变） |
+
+### P18c 最终状态表（40 发现；v18 最终）
+
+| 状态 | 计数 | 发现 |
+|---|---|---|
+| CLOSED_BY_REVIEW | **23** | P0 1：IR-31；P1 7：IR-05/07/15/20/26/32/36；P2 **15**：IR-13/14/17/18/19/21/23/25/27/30/33/34/37/24/**40** |
+| CLOSED_WITH_LIMITATIONS (user signoff) | 1 | IR-06（F-04；非全过） |
+| FIXED_AWAITING_REVIEW | 4 | IR-04/08/16/22 |
+| PARTIAL | 4 | IR-09/10/11/12 |
+| **OPEN** | **8** | **P0 3**：IR-01/02/03；**P2 5**：IR-28/29/35/38/39；P1 0 |
+
+- **Lead 程序性同步（关闭后）**：manifest `open_ir` v17→**v18**（`ir40` **CLOSED**；`CLOSED_BY_REVIEW 23`；`OPEN 8`；`open_p2` 去 IR-40；`open_ir.independent_commit`→P18c commit；`ir40.status=CLOSED_BY_REVIEW`；`independent_commit` 同步）；AGENTS L5（v18/OPEN 8/P18c done/P19）；HANDOFF L44/L77（closed）；19 **D146**；F-04 不动；P19 触发（verify task-24/docs task-26/R16）。
+- **不变**：29FI 23/6/0/0；readiness 4/24/0/4/1/0；F-03/F-02 OPEN；F-04 CWL；IR-39 OPEN（dev-latest R27 仍公开；待用户删/决定）；IR-28/29/35/38 OPEN；C+3 内部冻结/未发布；发布冻结；**Gate-L NOT PASSED；1.0 未完成；无发布；P0 不 waiver；L2**；R16 `688ca501` 门尝试1 通过/CI 待回填（P19）。
