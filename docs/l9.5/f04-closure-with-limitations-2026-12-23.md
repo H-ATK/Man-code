@@ -8,7 +8,7 @@ F-04 clean 环境/安装/升级回滚验证，按以下限制关闭：
 1. **物理/真机、物理 air-gap**：ENV_BLOCKED；未做（无硬件/环境），不宣称；
 2. **arm64 clean VM**：未做（GHA arm test 仅有，非 clean VM）；不宣称；
 3. **Inno 内部**：未直接读（black-box 安装/卸载/安装树证据）；限制保留；
-4. **硬断电/磁盘满**：F-02 余项未做；不宣称；
+4. **硬断电/磁盘满**：F-02 余项；**2026-12-23 Linux FI 子集已做（早期强杀/220MB 磁盘满/只读；含 FI-FIND-01/02 gaps；Windows/物理/安装后期仍限制/未做）**；不宣称全覆盖；
 5. **clean Win11 同一 VM、无 checkpoint**：非全新重装；限制；
 6. **RHEL/Rocky 9 不支持**：glibc 2.34 真实不兼容（lanc 需 GLIBC_2.39；bundled LLVM/libstdc++ 需 2.38/2.36）；**RHEL/Rocky 10+（glibc 2.39+）支持**（Rocky 10.3 33/0/1 PASS）；用户已接受并文档化（D108/D109）；
 7. **C 历史无 SBOM** 保留（不回填）；Inno 内部未读、审计 self-consistency 限制保留；**F-01 已 closed（元数据）**。
@@ -34,3 +34,12 @@ F-04 clean 环境/安装/升级回滚验证，按以下限制关闭：
 
 - 不写 F-04 全过/全关；不写 clean arm VM/物理/Secure Boot 实机/硬断电/磁盘满/Inno 内部通过；不写“所有 Linux/Windows/硬件通过”；RHEL 9 明确不支持；C+2 非 release-ready、未发布、未签名（is_signed=false）。
 - **independent P9 复核（`8c4550f3`；2026-12-23）**：F-04 带限制关闭记录与证据/限制逐项一致；IR-06 → `CLOSED_WITH_LIMITATIONS (user signoff)`；**F-03 保持 OPEN（IR-08 FIXED_AWAITING_REVIEW）**；新增 IR-29（D16/F-02 口径）、IR-30（RHEL/Rocky 9/glibc 文档）；P0 不 waiver；不宣告 Gate-L/1.0/发布；L2。
+
+## 5. 2026-12-23 后补：29 FI（verify `b680d0de`）与 FI-FIND-01/02
+
+- **29 FI 结果**：EXECUTED_VERIFY **15** / PARTIAL **11** / NEEDS_MAINLINE **2**（E01/E02，P0）/ NEEDS_DRILL **1**（C03）；A 组 7/7；Linux clean VM 子集；**FI-B07 Rocky 10 dnf PASS（SELinux Enforcing、AVC=0）**；**不是 29/29 通过**；Windows clean VM/物理/arm64/真实断电等仍待 Lead/用户/环境；P0 不 waiver。
+- **2 个真实 gap（交 repair/independent 定级；F-02/F-03；非本线改 dist；不默认 waiver）**：
+  - **FI-FIND-01（D01）**：`install.sh` 升级/回滚不校验 payload；旧包 `bin/lanc` 截 0 字节仍 `--force` rc0；`lanc --version` 无输出 rc0、doctor rc0 无输出 → 静默损坏安装；有效包 `--force` 恢复；tar 级损坏已捕获。**Lead 暂按阻断处理（P1/P0-candidate，待 independent 定级；不写“非 P0”轻放）**；建议 install.sh 复制后自检/升级前校验；修复 owner=repair/待修。
+  - **FI-FIND-02（B08）**：Linux fresh 安装 220MB 磁盘满→ENOSPC rc1 明确，但**留半装**（无 manifest）；`--uninstall`/`--force` 均拒绝（"Refusing to guess..."）；恢复=手工 rm -rf；建议 fresh 失败清理/事务化；F-02；修复 owner=repair/待修。
+- **F-04 记录更新**：§1.4 由“未做”改为“Linux 子集已做（含 2 gaps）；Windows/物理/后期未做”；F-04 带限制关闭状态不变（待 independent P10 复核后最终）；**F-03 保持 OPEN**（F-02 余项/FI-FIND-01/02/H3/29 FI/P0/IR-22/29/30）。
+- **readiness c2**（verify）：REL-07 MISSING→PARTIAL；**EVIDENCE 4/PARTIAL 22/MISSING 0/ENV 4/BLOCKED 1/DEFECT 0**；release_gate_ready=false；C+2 冻结 E2 非 release-ready/未发布。

@@ -38,3 +38,7 @@
 ## 指针
 
 - 规则：`AGENTS.md`｜当前：`HANDOFF.md`｜Gate：`三环`｜决策：`设计文档/19`｜历史：`docs/l6/repair-index`、git
+- [ ] **F-02/F-03 新 gap（verify 29 FI `b680d0de`；修复 AI；high；待 independent 定级 P1/P0-candidate）**：
+  - **FI-FIND-01（D01）**：`install.sh` 升级/回滚不校验 payload；旧包 `bin/lanc` 截 0 字节仍 `--force` rc0；`lanc --version`/doctor 无输出 rc0 → 静默损坏安装；有效包 `--force` 可恢复；tar 级损坏已捕获。修：安装/升级/回滚前/后校验 payload（哈希/大小/可执行自检），失败 fail-closed、不写半状态；clean VM 复测。
+  - **FI-FIND-02（B08）**：Linux fresh 安装磁盘满 ENOSPC rc1 但留半装（无 manifest）；`--uninstall`/`--force` 拒绝 "Refusing to guess..."；恢复=手工 rm -rf。修：fresh 失败清理/事务化/半装可安全卸载或显式修复命令；clean VM 复测。
+  - 证据：`docs/l9.5/verify-fi-linux-vm-2026-12-23.*`、`verify-29fi-execution-plan-2026-12-23.*`；不改 C/C+1/C+2 归档/候选；修复后交 verify/independent；**F-03 保持 OPEN；C+2 非 release-ready；无发布；P0 不 waiver**。

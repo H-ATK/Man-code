@@ -77,6 +77,14 @@
 - **主线 B5-R23+ 恢复**（B5-R22 `cb484e32` 测试 1769；B5 不入 C+1）；**Gate-L NOT PASSED；1.0 未完成；无发布；P0 不 waiver；L2**。
 
 
+## 🔎 2026-12-23 16:50 verify 29 FI（`b680d0de`）：A 7/7、Linux 子集、B07 dnf PASS；2 个真实 gap（FI-FIND-01/02）
+
+- **29 FI（C+2 E2）**：**EXECUTED_VERIFY 15 / PARTIAL 11 / NEEDS_MAINLINE 2（E01/E02，P0）/ NEEDS_DRILL 1（C03）**；A 组 7/7 PASS；Linux clean VM 子集（早期硬断电 B04、B10/D02/E04、D03、C04/E03、D04、B09、B08 只读、D01）；**FI-B07 Rocky 10 dnf PASS（SELinux Enforcing、AVC=0）**；**不是 29/29**；Windows clean VM/物理/arm64/真实断电/后期中断待；P0 不 waiver。
+- **FI-FIND-01（D01，真实 gap）**：`install.sh` 升级/回滚不校验 payload；旧包 `bin/lanc` 截 0 字节仍 `--force` rc0；`lanc --version`/doctor 无输出 rc0 → **静默损坏安装**；有效包重装恢复；tar 级损坏已捕获。**Lead 按阻断处理（P1/P0-candidate；待 independent 定级；不轻放）**；修 owner=repair（待修已登记）。
+- **FI-FIND-02（B08，真实 gap）**：Linux fresh 安装 220MB 磁盘满 ENOSPC rc1 明确，但**留半装**（无 manifest）；`--uninstall`/`--force` 拒绝；恢复=手工 rm -rf；修 owner=repair（待修已登记）。
+- **F-04 记录更新**：§1.4 硬断电/磁盘满改为“Linux 子集已做（含 2 gaps）；Windows/物理/后期未做”；**F-04 带限制关闭不变（待 independent P10 复核）**；**F-03 保持 OPEN**；C+2 非 release-ready/未发布；readiness c2 REL-07 PARTIAL（4/22/0/4/1/0）；**Gate-L NOT PASSED；1.0 未完成；无发布；P0 不 waiver；L2**。
+- **下一步**：repair 修 FI-FIND-01/02（用户已开修复 AI；Lead 不派修复子智能体；待修已登记）→ verify 复测；independent P10 定级/更新 F-04/F-03/IR；H3 22:00 后台；Windows FI 批次需 Lead/用户 VM 窗口；E01/E02 P0 需主线/H3；主线 B5-R25+ 仍待主线会话恢复；C03 抓包窗口；物理/arm64/真实断电交用户签。
+
 ## 🗂️ 2026-12-23 16:50 D111：Pure 文件索引 DB（默认关）、安全组改名、可疑痕迹 + IP 国家风险
 
 - 用户要求：文件管理器可选 DB 记录文件信息加速搜索（**默认关**，占存储）；“防火墙”改名“**安全组**”；**必须记录可疑痕迹**（入侵行动/IP）；IP 国家不同→**强制验证+详细记录**。
