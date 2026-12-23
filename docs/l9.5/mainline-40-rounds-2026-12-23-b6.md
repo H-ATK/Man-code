@@ -1,0 +1,24 @@
+# 主线 40 轮台账 — B6（2026-12-23 21:0x 重开；R1–R40）
+
+> **用户 2026-12-23 21:0x 指示**：“先清除后台准备好的待发送目标轮次。然后重新开40轮并每轮结束后自动继续下一轮。就是说重新从第一轮开始跑。跑40轮。继续。”
+> **处理**：① 后台待发送目标：**scheduled tasks 0 项、无运行中/待发送后台作业**（旧 B4/B5 历史 job 均 completed/killed，不再运行）；旧 **B5 goal 收口于 R28/40**（用户重置终止；历史保留；台账 `mainline-40-rounds-2026-12-22-b5.md`）；旧 goal 已 complete（历史批次收口），**新 goal `goal-4a9602e2-3785-4248-9ef6-f1ab11aa7ad9`**（B6 R1–R40，`maxGoalRounds=40`，active/armed，**每轮结束自动进入下一轮**）。② 新一批 **B6 R1–R40**：起点 main HEAD `c858192a`（2026-12-23 21:1x；B5 收口 `c798dec7`+回填 `7cfeba91`/`a27a6530`/他人文档）；B5 于 R28 终止（28 轮），B6 从第一轮重新计数。③ 口径：D90/D91/D103/D108–D129（1.0 = Gate-L + 全部设计清单项、无排除项；主线核心先；不新增 Gate/语法）；**发布冻结 D121–D129**（不发/不上传任何 GitHub Release/dev-latest/Assets；`release.yml` 已停 `56b9f52b`；产物仅本地/内部；正式发布待全部设计清单+全测试+用户同意；dev-latest 仍存在 R27、IR-39 将删除/尚未删、不写“已删”；C+3 仅内部冻结 D119/D120，IR-35/IR-38 OPEN）；29FI 22/7/0/0；F-02/F-03/F-04 不变；Gate-L NOT PASSED；1.0 未完成；P0 不 waiver；L2；B5 产品不入候选。
+> **每轮定义**：一个可验证 Gate-L 主线增量（代码/测试/证据）+ 全量门 `scripts\check.cmd` + 文档/状态/交接 + `git commit --only` 自己文件 + push main + CI（仅 ci；release 已停）+ 孤儿清理；门中锁 `ai-write.lock`；不碰修复/并行 AI/Lead WIP。
+
+## 轮次表（B6）
+
+| 轮次 | 日期 | 增量（Gate-L 主线） | 证据 | 全量门 | 提交/CI |
+|---|---|---|---|---|---|
+| B6-R1 | 2026-12-23 晚 | **GAP-03（P0）续：聚合/字段/数组元素中的引用重借用链**——`let w = Rm(&mut s); let q: &mut String = &mut *w.r; s = ...; *q`、`[&mut a]` 的 `&mut *arr[0]`、共享字段 `R(&s)` 的 `&*w.r` 后 `drop(s)`、`*w.r` 读与派生 q 冲突；旧允许（R6 传播只到持有者，未覆盖经字段/元素再重借用）；`holder_base` 基贷款记录 + 重借事实改挂基 root + `map_read_place` 聚合字段读映射；`borrow_soundness` 47→48（+1 测试：6 冲突+4 正例）；测试 1775 | 证据/门/提交 待本轮完成（WIP 已过 `borrow_soundness` 48、`ref_container_borrow`/`nll`/`move_borrow`/`method_receiver`/`box_heap`/`for_borrow`/`replace_swap`/`closure_owned_capture`/`box_field_move`/`replace_drop` 全过、`checks` 401/0/1 ignored） | ⏳ 待跑 | 待提交 |
+| B6-R2–R40 | — | 待续（GAP-03 余项 → GAP-07/GAP-25 → GL-11c → …；每轮自动继续） | — | — | — |
+
+## 计划（按优先级滚动；D103/D108）
+
+1. **P0 GAP-03 余项**：聚合/字段/数组引用重借用链（R1）→ match/EnumPayload 绑定来源进 `ref_bases` → 跨函数返回/逃逸、`mem_replace` 保守等（逐项探测后修，非关闭 GAP-03）。
+2. **P0 GAP-07/GAP-25**：32 位/裸内存/volatile/性能（按既有台账余项与探测）。
+3. **GL-11c**：字符串/Vec/HashMap 内建余项。
+4. 之后：GAP-28/GL-11a、GL-04f/GAP-19、GL-11b/d/f–k、GL-08/09/10、手册/dogfood/契约/COMMON-01（并行线）。
+5. 发布冻结遵守 D121–D129；C+3 冻结不触碰；每轮门/提交/CI/交接；`docs/l9.5/` 证据 + 21 章 + KNOWN_PITFALLS + 17/三环 + HANDOFF + manifest。
+
+## B6-R1（2026-12-23 晚，进行中）— GAP-03：聚合/字段/数组元素中的引用重借用链
+- **WIP 进展（本轮内已完成）**：`crates/l-borrow/src/check.rs` 实现 `holder_base`（持有引用的局部 → 基贷款 root/path/祖先/base_mut；多基歧义→None）+ 创建期聚合/字段/下标重借用改写（路径 Deref 前有字段/下标前缀；改挂基 root + 祖先链 [h,...]；共享自 `&mut` 基 → R27 soft_shared）+ `map_read_place` 增加聚合字段读映射（`*w.r`/`*arr[i]`）；`borrow_soundness::aggregate_ref_reborrow_keeps_base_loan`（6 冲突：Rm 字段重借写根/struct i64/数组元素/写 q 后写根/共享字段重借后 drop/读 `*w.r` 与 q 冲突；4 正例：写读 q 后根写/共享字段读后 drop/字段 i64 读后根写/仅 q 操作）；`borrow_soundness` 48、`l-borrow` 15+6、`checks` 401/0/1（163.34s）。
+- **待完成（下一轮自动续）**：`evidence -Update`（1779/6/1773/1775）→ 证据文档 `gap-03-aggregate-ref-reborrow-2026-12-23.md` + P-166 + 21 §401 + 17/三环 R1 + HANDOFF/manifest → 全量门 → commit/push → CI（仅 ci）→ 回填。

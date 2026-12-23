@@ -4,6 +4,8 @@
 >
 > **不写通过/发布**：Gate-L NOT PASSED；1.0 未完成；**D121–D126：整个 Man 语言设计彻底完成前不发布；不向 GitHub Release 发布任何产物；release.yml 已停（主线 `56b9f52b`：无 push 触发/上传 if:false/contents read；CI 正常）；**用户将删除已上传 Releases（P14 时 dev-latest=R27 仍存在；IR-39 待删/复核；未删前按历史存在、不新增、不宣传）**；内部测试包仅本地；dev-latest=R27 历史不新增**；无发布；C+2 保留缺陷候选；C+3 冻结候选**非 release-ready/未发布**（发布由用户；当前不建议）；P0 不 waiver；L2。
 
+- **B6 批次（2026-12-23 21:0x 重开）**：用户“先清除后台准备好的待发送目标轮次。然后重新开40轮并每轮结束后自动继续下一轮。重新从第一轮开始跑”→ 已核查 **scheduled tasks 0 / 无运行中待发送作业**；旧 **B5 收口于 R28/40**（历史保留；台账 b5）；新 **B6 R1–R40**（台账 `docs/l9.5/mainline-40-rounds-2026-12-23-b6.md`；起点 main `c858192a`；新 goal `goal-4a9602e2…` max=40 active/armed，每轮自动继续）。**B6-R1 = GAP-03 聚合/字段/数组元素引用重借用链**（`let w=Rm(&mut s); let q=&mut *w.r; s=...; *q`、`[&mut a]` 的 `&mut *arr[0]`、共享字段 `R(&s)` 的 `&*w.r` 后 drop、`*w.r` 读与 q 冲突；旧允许 → 现 `E-BORROW-CONFLICT`；`holder_base` + 改挂基 root + `map_read_place` 聚合字段读映射；`borrow_soundness` 47→48；WIP 已过 `borrow_soundness` 48、`checks` 401/0/1；门/提交/CI 下一轮完成）。发布冻结 D121–D129 不变（`release.yml` 已停；dev-latest 仍存在 R27、IR-39 将删除/尚未删；C+3 仅内部冻结）。
+
 ## 1. 当前状态（以实测/证据为准）
 
 - **主线**：**B5-R28 完成（17:35 恢复后第 4 轮）**——**GAP-03（P0）续：`&mut T` 参数的基础贷款**：`fn f(a:&mut Vec){ let b=&*a; let c=b; vec_push(a,2); use c }`（及标量/`&mut` 链/写源/`g(a)` 传参）旧允许 → 现 `E-BORROW-CONFLICT`；仅被 Deref 重借用的 `&mut` 参数：`param_base` + 抽象根 `ref_bases` + 入口合成基贷款事实（root=参数、holder=参数、Mut；NLL 随参数活跃）+ 读/拷贝参数值按独占交出不与自身冲突；正例保留（读源、b 死后写、`&mut *a` 写后源、`g(a)` 无别名、`self`、字段拆分）；`borrow_soundness` 46→47；测试 **1774**；`checks` 401/0/1；无新诊断码（102）；GAP-03 仍 OPEN；**全量门尝试1 通过 20:32:54–20:47:29（874.2s；1774/0/6/146；QEMU 8/8；PASSED；evidence OK；孤儿 0）**；**R28 ci success（仅 ci；release 未触发；`c798dec7`）**；**用户 21:0x“本轮结束后先暂停”：R29 不自动开，待用户恢复**。
