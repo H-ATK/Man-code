@@ -1,3 +1,14 @@
+# ⚠️ 2026-12-23 用户 D121–D124：**GitHub Release 发布已停用（发布冻结）**
+#   - 本 workflow **不再由 push 自动触发**（已移除 `on.push`）；仅保留手动 `workflow_dispatch` 构建/
+#     自检（构建产物**不上传、不发布**；内部测试包仅本地）。
+#   - 三个上传步骤（linux/windows/audit）均置 `if: ${{ false }}`；`permissions.contents` 降为 `read`；
+#     不再创建/更新 `dev-latest`/pre-release/正式 Release 或上传任何 Release Assets。
+#   - 依据：D121（发布冻结）、D122（内部测试包也不上传 GitHub）、D123（不要发布到 GitHub Release）、
+#     D124（只停 GitHub Release；源码/提交/CI/Actions artifacts 等正常）。正式发布须待全部设计清单完成
+#     + 全测试 + 用户同意；C+3 仅内部冻结候选；P0 不 waiver；L2。
+#   - 历史：dev-latest 最新为 R27（`bba86dac`；2026-12-23 20:2x），不再新增；已有 Releases 历史不新增/不宣传，
+#     清理或私有化待用户明确（Lead 不改 CI/无 token；主线负责停用 push 自动上传）。
+#
 # Man toolchain - release artifacts (D52/D53): build the Linux "full" package
 # AND the Windows "full" package, upload both to the rolling `dev-latest` prerelease.
 #
@@ -40,17 +51,12 @@
 name: release
 
 on:
+  # D121–D124：发布冻结 —— 仅手动 dispatch 做构建/自检；**push 不再触发**（避免自动上传 Release）。
   workflow_dispatch: {}
-  push:
-    branches: [main]
-    paths:
-      - "dist/**"
-      - "crates/**"
-      - "Cargo.toml"
-      - ".github/workflows/release.yml"
 
 permissions:
-  contents: write   # needed to upload assets to the dev-latest prerelease
+  # D121–D124：发布冻结 —— 不再需要 contents: write（上传步骤已停用）；降为 read 作防御。
+  contents: read
 
 # 290b: serialize rolling-release runs so two overlapping pushes cannot interleave
 # uploads. The first 290 run raced with the R24-close run: the Windows job rebuilt
@@ -267,6 +273,8 @@ jobs:
           echo "RPM SANITY OK: bundled LLVM 23.1.7; doctor 0/0; hello; rpm --root install/erase"
 
       - name: Upload to dev-latest
+        # D121–D124：GitHub Release 发布已停用（手动 dispatch 也不上传）；保留步骤仅作历史/构建参考。
+        if: ${{ false }}
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
@@ -435,6 +443,8 @@ jobs:
           }
 
       - name: Upload Windows full to dev-latest (+ merged SHA256SUMS)
+        # D121–D124：GitHub Release 发布已停用（手动 dispatch 也不上传）。
+        if: ${{ false }}
         shell: pwsh
         env:
           GH_TOKEN: ${{ github.token }}
@@ -497,6 +507,8 @@ jobs:
       # 生成 release-provenance.json → 上传。provenance 在 SHA256SUMS 重建之后上传（不进 sums）；不含签名
       # （is_signed=false/is_release=false），不是发布声明；候选 C 未冻结时如实为 pre-audit 资产集。
       - name: "Audit dev-latest set + generate/upload release-provenance.json (F-05/F-06)"
+        # D121–D124：GitHub Release 发布已停用（下载/上传 dev-latest 均停用）。
+        if: ${{ false }}
         shell: pwsh
         env:
           GH_TOKEN: ${{ github.token }}
