@@ -29,6 +29,9 @@ param(
     [string]$Workflow = '',
     [string]$Out = '',
     [string]$AuditJson = '',
+    # D116 (2026-12-23): local rebuild fallback (no GHA run): explicit local-build semantics;
+    # run_id=local, no run_url, not a release; E4 CI green is recorded separately.
+    [switch]$LocalBuild,
     [switch]$Strict
 )
 
@@ -58,6 +61,8 @@ if (-not $Commit) {
 if (-not $RunId -and $env:GITHUB_RUN_ID) { $RunId = [string]$env:GITHUB_RUN_ID }
 if (-not $Ref -and $env:GITHUB_REF_NAME) { $Ref = [string]$env:GITHUB_REF_NAME }
 if (-not $Workflow -and $env:GITHUB_WORKFLOW) { $Workflow = [string]$env:GITHUB_WORKFLOW }
+if ($LocalBuild -and -not $RunId) { $RunId = 'local' }
+$isLocal = [bool]($LocalBuild -or ($RunId -eq 'local'))
 
 $artAbs = Resolve-UnderRoot $ArtifactsDir
 if (-not (Test-Path -LiteralPath $artAbs)) {
@@ -170,10 +175,19 @@ if (Test-Path -LiteralPath $manPath) {
 }
 
 $runUrl = ''
-if ($RunId) {
+if ($RunId -and -not $isLocal) {
     $srv = if ($env:GITHUB_SERVER_URL) { [string]$env:GITHUB_SERVER_URL } else { 'https://github.com' }
     $repo = if ($env:GITHUB_REPOSITORY) { [string]$env:GITHUB_REPOSITORY } else { 'H-ATK/Man-code' }
     $runUrl = "$srv/$repo/actions/runs/$RunId"
+}
+
+$limits = @(
+    'local self-consistency only; does not prove build-from-commit (needs CI run id + logs/attestation)',
+    'not a signature (D48); not a release; no claim of 1.0 completion',
+    'candidate assets must still be rebuilt on the candidate commit (F-03) and audited (F-06) before clean-VM evidence'
+)
+if ($isLocal) {
+    $limits += 'LOCAL REBUILD (D116): no GHA run id / no CI attestation; not built by CI; E4 CI green (run 51314533415) is separate evidence; declared local rebuild for C+3/E4; P11 must treat accordingly; does NOT impersonate a GHA run'
 }
 
 $doc = [ordered]@{
@@ -181,10 +195,11 @@ $doc = [ordered]@{
     product      = 'man-lang'
     generated_at = (Get-Date).ToUniversalTime().ToString('yyyy-MM-ddTHH:mm:ssZ')
     tool         = 'dist/provenance.ps1'
-    kind         = 'rolling-dev-latest-candidate'
+    kind         = $(if ($isLocal) { 'local-rebuild-candidate' } else { 'rolling-dev-latest-candidate' })
     is_release   = $false
     is_signed    = $false
-    note         = 'Provenance is NOT a signature and NOT a release. 1.0 is unsigned (D48); Gate-L not passed; no released version.'
+    local_build  = [bool]$isLocal
+    note         = 'Provenance is NOT a signature and NOT a release. 1.0 is unsigned (D48); Gate-L not passed; no released version.' + $(if ($isLocal) { ' LOCAL REBUILD (D116): not built by CI; no GHA run id/run_url; declared local build; E4 CI green recorded separately.' } else { '' })
     commit       = [ordered]@{
         full  = $Commit
         short = (Short8 $Commit)
@@ -197,6 +212,7 @@ $doc = [ordered]@{
         workflow = $Workflow
         server   = [string]$env:GITHUB_SERVER_URL
         repository = [string]$env:GITHUB_REPOSITORY
+        note     = $(if ($isLocal) { 'local rebuild (D116): no GHA run id/run_url; not a release; E4 CI green is separate evidence' } else { '' })
     }
     llvm         = [ordered]@{
         version = $(if ($manObj) { $manObj.llvm } else { '' })
@@ -207,13 +223,12 @@ $doc = [ordered]@{
     sha256sums   = $sumsResults
     sums_ok      = $sumsOkAll
     unlisted_in_sums = $unlisted
+    items_total  = ($assetItems.Count + 1)
+    items_note   = 'assets (this list) + release-provenance.json = items_total; this file cannot include its own hash'
+    installer    = $(if ($assetNames.ContainsKey('install.sh')) { [ordered]@{ asset = 'install.sh'; sha256 = $assetNames['install.sh']; role = '10th asset (D114/D116); the tar does not contain the installer' } } else { $null })
     audit        = $auditObj
     manifest     = $manObj
-    limits       = @(
-        'local self-consistency only; does not prove build-from-commit (needs CI run id + logs/attestation)',
-        'not a signature (D48); not a release; no claim of 1.0 completion',
-        'candidate assets must still be rebuilt on the candidate commit (F-03) and audited (F-06) before clean-VM evidence'
-    )
+    limits       = $limits
 }
 
 $json = $doc | ConvertTo-Json -Depth 8

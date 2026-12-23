@@ -98,3 +98,10 @@ Linux 资产：GitHub Actions `release.yml`（ubuntu-latest）在 C 上构建 `t
 - **缺陷（C+2 E2=`be292d70` 含旧 `dist/linux/install.sh`）**：升级/回滚不校验 payload（0 字节 `bin/lanc` 包 `--force` rc0 → 静默损坏安装；`FI-FIND-01` P0/IR-31）；fresh ENOSPC 留半装且 `--uninstall`/`--force` 拒绝（`FI-FIND-02` P1/IR-32）；C+2 **不可 release-ready**。
 - **修复（485；post-C+2；不改 C/C+1/C+2 归档/候选）**：`install.sh` payload 前置校验（manifest files path/bytes/sha256 + 含 bin/lanc）+ 复制后校验/`--version` 自检 + 回滚恢复树校验/备份保留 + fresh 失败清理 + `--uninstall --force`/`--clean-partial` 半装强制清理；smokes 扩展（57/70 检查 ALL PASS；旧代码对照 15F/13F）；真实 C+2 tar WSL 22 PASS/0 FAIL（含 0B lanc 拒绝且旧安装完整、`ulimit -f`≈ENOSPC 清理）。
 - **候选口径**：C=`b1d569b8`/C+1 E=`6881e9a3`/C+2 E=`be292d70` 冻结不变；**C+3 = C+2 + 新 `dist/linux/install.sh`（+smokes/docs）由 Lead/用户定**；重打 Linux 3 项/deb/rpm + 9 项/Strict/审计/provenance/归档 → verify clean VM 复测（真 ENOSPC/FI-D01/B08）→ independent/Lead 复核 IR-31/IR-32 → P11；证据 `docs/l6/repair-485-*`。
+
+## 10. 第 491 轮：C+3/E4 本地重打归档 `candidate-c3-9b504a93`（D116/D117；2026-12-23）
+
+- **前提**：E4 CI run `51314533415` success 全绿（E3 `f989ef49` 作废；E4=`9b504a93`=E3+仅 checks.rs test-only 夹具）。
+- **归档**：`Man大文件\candidate-c3-9b504a93`（**10 项**：full zip 153,577,381B / portable 1,772,127B / Inno 91,195,647B / Linux tar 174,092,736B / deb 172,912,320B / rpm 129,349,747B / **install.sh 33,373B `38645def…`（第 10 项）** / SHA256SUMS 6 行 / SHA256SUMS-linux 4 行 / release-provenance.json（local_build=true、run_id=local、assets=9、items_total=10）；+ ARCHIVE-SHA256/README/LOCAL-BUILD/日志）。
+- **方式**：**D116 本地重打**（无 gh/token；非 GHA 构建；未上传 dev-latest；`release_run=local`；local-build 声明；E4 树固定、无 E5）；audit `-Strict -ExpectCommit 9b504a93` findings=0；WSL E4 tar+交付 install.sh smoke（doctor 0/0、0B lanc `--force` 拒绝、hello、零残留）。
+- **状态**：**C+3 未冻结/未发布**；待 verify clean VM（E4 tar+归档 install.sh；FI 19/19 主链）+ readiness/E4 gate → independent P11（D116/D117/IR-34/IR-31/32）→ Lead 冻结；C/C+1/C+2 保留；C+2 不可 release-ready；Gate-L 未过、1.0 未完成、无发布。证据 `docs/l6/repair-491-c3-e4-local-rebuild-2026-12-23.{md,json}`。

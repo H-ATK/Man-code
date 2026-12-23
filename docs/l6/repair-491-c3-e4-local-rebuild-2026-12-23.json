@@ -1,0 +1,133 @@
+{
+  "schema": "man-repair-491-c3-e4-local-rebuild/v1",
+  "date": "2026-12-23",
+  "candidate": "C+3",
+  "head": "9b504a935b7b12dfb8260fbba82ce7a59e1523e8d29595639352f2fa1a4263c2",
+  "head_short": "9b504a93",
+  "e3_void": "f989ef49",
+  "base_c2": "be292d70",
+  "repair_485": "28cecbb6",
+  "mode": "LOCAL REBUILD (D116); no gh/token; not GHA-built; run_id=local; not a release; E4 CI green separate evidence",
+  "e4_ci": {
+    "run_id": "51314533415",
+    "run_number": 1426,
+    "conclusion": "success",
+    "head": "9b504a935b7b12dfb8260fbba82ce7a59e1523e8d29595639352f2fa1a4263c2",
+    "jobs": [
+      "linux-full (ubuntu; full workspace v1)",
+      "test (ubuntu-24.04-arm)",
+      "test (ubuntu-latest)",
+      "test (windows-latest)"
+    ]
+  },
+  "install_sh": {
+    "sha256": "38645def84d79e5476d32696fb871fb8a3419ebc6a94e2e71ed9c2cd2fb382a1",
+    "bytes": 33373,
+    "same_as_repair_485_and_verify_retest": true
+  },
+  "archive_dir": "C:\\Users\\20823\\Desktop\\Man大文件\\candidate-c3-9b504a93",
+  "archive_files": [
+    {
+      "name": "man-lang-0.1.0-x86_64-pc-windows-msvc-full.zip",
+      "bytes": 153577381,
+      "sha256": "5ef6190c6aa0f447f66a5c2e28f7ee87166c257c8c625ae3ff3e9f696ba75792"
+    },
+    {
+      "name": "man-lang-0.1.0-x86_64-pc-windows-msvc-portable.zip",
+      "bytes": 1772127,
+      "sha256": "7b9c00599033735408331255990baefa2e855518db5bfca663889d87e5fa0018"
+    },
+    {
+      "name": "ManLang-Setup-0.1.0-x64.exe",
+      "bytes": 91195647,
+      "sha256": "fb79f43c41d2b09b913db417aef10c7c575b4e93e3fd0f19f04ede7a02c07f54"
+    },
+    {
+      "name": "man-lang-0.1.0-linux-x86_64-full.tar.gz",
+      "bytes": 174092736,
+      "sha256": "dc6e629c6a46c828c917a589582ed1376df92363c080bd37597cb2e5af870354"
+    },
+    {
+      "name": "man-lang_0.1.0_amd64.deb",
+      "bytes": 172912320,
+      "sha256": "5ee3366af206ba13bc80333904fbccff0b8e9b450a3b05b1717fef9de33d4403"
+    },
+    {
+      "name": "man-lang-0.1.0-1.x86_64.rpm",
+      "bytes": 129349747,
+      "sha256": "d51b8ea7e39bc3ead74d8860c060f991614daa23645594812955336bb7920c7b"
+    },
+    {
+      "name": "SHA256SUMS",
+      "bytes": 592,
+      "sha256": "98d3fd81fcfff146e9bf8409ca66c66a2686f911475d8e285fa22df8ad6309f8"
+    },
+    {
+      "name": "SHA256SUMS-linux",
+      "bytes": 372,
+      "sha256": "993b933a9aaa954b0bf104f203ab023f93a2bb1181d5184c5adf8eec245b0314"
+    },
+    {
+      "name": "install.sh",
+      "bytes": 33373,
+      "sha256": "38645def84d79e5476d32696fb871fb8a3419ebc6a94e2e71ed9c2cd2fb382a1"
+    },
+    {
+      "name": "release-provenance.json",
+      "bytes": 12319,
+      "sha256": "7189d5026fc531aeeea45aa8886935f2130fd54c0f5ac612010924123176029d"
+    }
+  ],
+  "archive_sha256_json_files": 10,
+  "sums": {
+    "SHA256SUMS_rows": 6,
+    "SHA256SUMS_linux_rows": 4,
+    "all_rows_match_files": true
+  },
+  "provenance": {
+    "assets": 9,
+    "items_total": 10,
+    "local_build": true,
+    "kind": "local-rebuild-candidate",
+    "run_id": "local",
+    "run_url": "",
+    "commit": "9b504a93",
+    "sums_ok": true,
+    "unlisted_in_sums": [],
+    "audit_findings": 0,
+    "installer_sha256": "38645def84d79e5476d32696fb871fb8a3419ebc6a94e2e71ed9c2cd2fb382a1"
+  },
+  "builds": {
+    "windows": "E4 tree package.ps1 -Full (static CRT; MAN_COMMIT=E4) 62s; portable 3s; re-stage full 27s; Inno ISCC 137s; inno-smoke -Full ALL PASS 141s; full zip 477 entries/manifest commit E4/llvm 23.1.7/crt bundled; portable 7 entries/commit E4",
+    "linux": "E4 musl lanc cross-built on Windows (cargo --target x86_64-unknown-linux-musl, RUSTFLAGS=-C linker=rust-lld, MAN_COMMIT=E4; 29s); package-full.sh with LLVM_BIN from C+2 bundled LLVM 23.1.7 tools; make-deb/make-rpm from extracted stage; tar manifest commit E4/llvm 23.1.7/15 files/install.sh absent"
+  },
+  "audit": {
+    "artifacts_strict_exit": 0,
+    "artifacts_findings": 0,
+    "archive_strict_exit": 0,
+    "archive_findings": 0,
+    "archive_note": "unlisted-local = README/ARCHIVE/log extras only"
+  },
+  "wsl_smoke": {
+    "tar_lanc": "commit E4 + LLVM 23.1.7",
+    "tar_files": 17,
+    "install_sh_in_tar": 0,
+    "install_rc": 0,
+    "payload_validation": "15 files",
+    "doctor": "0 errors, 0 warnings",
+    "corrupt_strong_force": "rc1 rejected; E4 install intact",
+    "uninstall": "only user file kept",
+    "hello": "rc0",
+    "final_uninstall": "zero residue"
+  },
+  "pending": [
+    "verify: audit/Strict -ExpectCommit 9b504a93, clean-SDK, WSL rpm, clean VM (E4 tar + delivered install.sh; FI 19/19 main chain + C+3 fresh/upgrade/rollback/uninstall/zero-residue), readiness/E4 gate/counts",
+    "independent P11 (IR-34, D116/D117 local-build declaration, IR-31/32 closure opinions)",
+    "Lead freeze"
+  ],
+  "boundaries": [
+    "local rebuild declared; no GHA run id/run_url; not uploaded to dev-latest; archive on local disk Man大文件",
+    "Linux lanc musl static cross-build on Windows (vs GHA native glibc); LLVM 23.1.7 tools for Linux packaging sourced from C+2 bundled LLVM distribution; declared",
+    "E4 head fixed; E3 void; C/C+1/C+2 kept; C+2 not release-ready; C+3 not frozen/released; Gate-L not passed; 1.0 incomplete; no release"
+  ]
+}
