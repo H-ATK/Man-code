@@ -41,6 +41,7 @@
 | D108/D109 | 服务器删除；聚焦嵌入式+独立生态；Xtensa Tier 3 规划；Pure 安全口径；F-04 带限制关闭；恢复优先级；开放生态 | 19 §4.31–§4.32 |
 | D110/D111 | Pure CLI/凭据/改密（每窗口 step-up/TPM 密封/Argon2id/改密带外）；文件索引 DB（默认关）、安全组（本地）、可疑痕迹、IP 国家风险 | 19 §4.33–§4.34；Pure 14/22/13 |
 | D112 | Pure 默认应用：Firefox（隔离 Linux VM/PCK，非原生；原生移植不承诺；自研浏览器后置/不进 1.0=后续新项、非既有清单排除）、图片查看/编辑、视频播放；目录/构建白名单（文件与执行保护，不是网络安全组）**（用户 17:1x 已确认两项口径）；BOMB-APP6..8 追加 Must** | 19 §4.35；Pure 23/24/22 §13.4；BOMB-APP6..8 |
+| D122 | **用户：内部测试包也不上传 GitHub**（用户 2026-12-23）；所有包仅本地/内部；不上传 GitHub Releases/dev-latest/pre-release/Assets；**停 dev-latest 自动上传**（主线/CI；Lead 不改 CI/无 token）；已有 GitHub Releases 清理/私有待用户确认；正式发布仅在整个 Man 语言设计清单全部完成+各种测试+用户同意后；C+3 内部冻结；P0 不 waiver；L2 | 19 §4.45 |
 | D121 | **用户发布冻结（2026-12-23）**：整个 Man 语言设计彻底完成前**不发布**（不发正式/pre-release/候选包；不上传 C+3 到 dev-latest/GitHub Releases；不对外宣告可用）；C+3 仅内部冻结候选；dev-latest 仅内部开发产物（是否停更待确认）；不因发布冻结停止收口；发布解除需完成+用户同意；P0 不 waiver；L2 | 19 §4.44 |
 | D120 | P13：C+3 冻结核实；IR-38 [P2] OPEN（D03：损坏已装 manifest 后 doctor 0/0 未告警；Inno 卸载安全；Linux fail-closed；非阻断）；IR-35 OPEN；29FI 22/7/0/0（非 29/29）；C+3 冻结携带 IR-38；用户接受冻结；不发布；P0 不 waiver；L2 | 19 §4.43；P13 `f8811bdb`；verify `c0979857` |
 | D119 | C+3 冻结为候选（E4 9b504a93/归档 candidate-c3-9b504a93；D116 本地重打/run_id=local/未上 dev-latest/无签名）；**非 release-ready/未发布**；发布由用户；IR-35 OPEN；Windows clean Win11 FI 已跑（B05/D03/D08/D09/D04 等限定；B01/B02/B03/E03 partial；D01/B04 未跑）；F-03/F-02/F-04 不变；P0 不 waiver；L2 | 19 §4.42；`docs/l9.5/candidate-c3-freeze-2026-12-23.md`；`docs/l9.5/winfi-c3-windows-2026-12-23.md` |

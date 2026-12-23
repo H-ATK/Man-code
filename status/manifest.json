@@ -7,7 +7,7 @@
   "auto_round_status": "B5-R27 完成（GAP-03 共享重借用自 &mut 根排他读 + soft_shared；borrow_soundness 46；测试 1773；门 1773/0/6/146+QEMU 8/8；R27 CI+release success dev-latest=R27）；B5-R28+ 待续（17:35 恢复；goal 余量见台账）",
   "handoff_doc": "C:/Users/20823/Desktop/Man语言开发/规划清单/Man交接清单.md（2026-12-19 迁入项目仓；滚动交接清单：每轮结束直接覆盖“进行到哪一步/下一步做什么”；无 workspace 镜像；已列入 workspace 恢复清单检查）",
   "final_audit": "docs/l9.5/final-audit-2026-12-18-100.md（100/100 收口审计：91–100 已完成/未做/问题/继续方式；Gate-L 未过、无发布；额度用尽→自动轮次停止，需用户续期后从第 243 轮继续）；90/90 见 docs/l9.5/final-audit-2026-12-18-90.md；80/80 见 docs/l9.5/final-audit-2026-12-18-80.md；70/70 见 docs/l9.5/final-audit-2026-12-17-70.md；60/60 见 final-audit-2026-12-17-60.md；50/50 见 final-audit-2026-12-16-50.md",
-  "updated_at": "2026-12-23T20:45:00+08:00",
+  "updated_at": "2026-12-23T20:50:00+08:00",
   "commit": "c5f02341",
   "docs_commit": "4071026d",
   "worktree_clean": false,
@@ -940,12 +940,12 @@
     "note": "D03 observed: corrupt installed install-manifest.json -> lanc --version exit0, doctor 0 errors/0 warnings (D16 still ok 476 files); Inno uninstall exit0 zero residue/PATH/menu/reg restored; Linux install.sh fail-closed; verify to reproduce Linux/C+3 and set expectation/test; not blocking C+3 freeze/FI closure"
   },
   "release_policy": {
-    "decision": "D121",
-    "user_decision": "都先不发布。等整个man语言设计彻底完成之前都不发布。我不喜欢把半成品扔出去。",
-    "status": "NO_PUBLICATION_UNTIL_FULL_DESIGN_COMPLETE",
-    "scope": "no formal Release, no pre-release, no candidate package publication, no C+3 upload to dev-latest/GitHub Releases, no public availability claims; C+3 internal frozen candidate only; dev-latest internal dev artifact only (not a release); whether to stop dev-latest auto-update pending user/mainline confirmation",
-    "lift_condition": "entire Man language design fully complete (1.0 all items + Gate-L/all gates) + explicit user approval; then formal release process",
-    "not_stopping": "engineering closure continues (H3, F-02/F-03, IR-35/38, P0, B5-R28+, etc.)",
+    "decision": "D121/D122",
+    "user_decision": "可以用于内部测试。但是如果是正式发布就不发布。打出来的包只用于内部测试用。直到整个man语言设计清单全部完成并各种测试之后再正式发布。还有就是即便是内部测试也不要发布到GitHub。",
+    "status": "INTERNAL_ONLY_NO_GITHUB_UPLOADS_NO_FORMAL_RELEASE",
+    "scope": "all packages local/internal only (Man大文件/internal machines); NO upload to GitHub Releases/dev-latest/pre-release/Release Assets; C+3 internal frozen candidate only; C/C+1/C+2 archives retained; stop dev-latest auto-upload (mainline/CI; Lead no CI edit/token); existing GitHub Releases (dev-latest/R27 etc.) cleanup/private pending user confirmation; no delete/remote changes by Lead",
+    "formal_release_condition": "entire Man language design list fully complete + all tests passed + explicit user approval; then formal release process",
+    "not_stopping": "engineering closure continues (H3, F-02/F-03, IR-35/38, P0, 29FI, Windows FI, B5-R28+, etc.)",
     "updated_at": "2026-12-23"
   }
 }

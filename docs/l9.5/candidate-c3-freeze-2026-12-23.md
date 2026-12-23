@@ -33,7 +33,7 @@
 
 ## 4. 待办
 
-- **D121 用户发布冻结**：整个 Man 语言设计彻底完成 + 用户明确同意前，不发布；C+3 仅内部冻结候选；`dev-latest` 仅内部开发产物、不作发布；是否停更待用户/主线确认；不因发布冻结停止 H3/F-02/F-03/IR-35/P0 等收口。
+- **D121/D122 用户发布冻结**：整个 Man 语言设计彻底完成 + 用户明确同意前，不发布；**内部测试包也不上传 GitHub**（C+3 仅本地/内部归档；不上传 dev-latest/Releases/Assets）；**停 dev-latest 自动上传**（主线/CI；已有 GitHub Releases 清理待用户确认）；不因发布冻结停止 H3/F-02/F-03/IR-35/P0 等收口。
 
 - verify：复核 Windows FI raw/更新 29FI/readiness 注记（不改 C+3 归档）；H3 22:00 结果回填（E02/IR-24）；C+3 冻结记录。
 - independent：P13（按需；IR-35 边界/Windows FI 复核/C+3 冻结）；P12 已闭环 IR-36/37。
