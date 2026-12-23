@@ -1,0 +1,110 @@
+{
+  "schema": "man-ir38-linux-d03-repro/v1",
+  "generated_at": "2026-12-23T20:4x+08:00",
+  "operator": "并行 AI-2 verify-release (task-14)",
+  "trigger": "P13 f8811bdb（IR-38 P2；建议 Linux/C+3 clean VM 复现）",
+  "env": "clean Ubuntu 24.04.5 cloud image；QEMU TCG -cpu max -smp 2 -m 4G；overlay 12G fresh；phase1 在线 staging（E4 tar+交付 install.sh+C+2/旧 installer；不改 payload）→ phase2 -nic none 离线；串口 root；VM（非物理）",
+  "assets": {
+    "c3_tar": "dc6e629c…（manifest.commit=E4；不含 installer）",
+    "install_sh": "38645def…（交付资产）",
+    "c2_tar": "b5d58f0d…（C+2 pkg；旧 installer bd6cdfae…）"
+  },
+  "run": "verify-ir38-linux-d03-repro-2026-12-23-run.sh；权威 run 20:34–20:38；首轮 harness 未复制 install.sh→pkg-c3（安装 rc2）已弃用",
+  "steps": {
+    "A_valid_fresh": {
+      "install_rc": 0,
+      "payload": "15 files verified",
+      "version": "E4 9b504a93+LLVM 23.1.7",
+      "doctor": "rc0 0/0",
+      "manifest_orig": {
+        "sha256": "88fe631ad09457c5a028179c68e8c8cbb24256d0310bae024f096fc8f8a94691",
+        "size": 2847
+      }
+    },
+    "B_corrupt_manifest": {
+      "corrupt": {
+        "size": 32,
+        "sha256": "537d1956564c182814552e8d498e834c39f5ddb0789562140247bea7411a9717"
+      },
+      "version_rc": 0,
+      "version_out": "E4+LLVM 23.1.7（正常输出）",
+      "doctor_rc": 0,
+      "doctor_summary": "0 errors, 0 warnings",
+      "manifest_words": 0,
+      "detected": false
+    },
+    "C_plain_uninstall": {
+      "rc": 1,
+      "msg": "corrupt or not a Man install manifest; refusing to guess or delete anything. Remove manually: /opt/man-d03/lib/man and /opt/man-d03/bin",
+      "state": "bin/lanc=YES lib/man=YES manifest=YES",
+      "deleted": false
+    },
+    "D_c2_old_force": {
+      "rc": 1,
+      "same_refuse": true,
+      "state_kept": true,
+      "version": "E4",
+      "doctor": "0/0"
+    },
+    "E_e4_force": {
+      "rc": 1,
+      "same_refuse": true,
+      "state_kept": true,
+      "version": "E4",
+      "doctor": "0/0"
+    },
+    "F_uninstall": {
+      "rc": 1,
+      "state_kept": true
+    },
+    "G_install": {
+      "rc": 1
+    },
+    "H_corrupt_force_reinstall": {
+      "rc": 1,
+      "state_kept": true,
+      "version": "E4",
+      "doctor": "0/0"
+    },
+    "I_uninstall": {
+      "rc": 1,
+      "state": "bin/lanc=YES lib/man=YES manifest=YES",
+      "left": "bin,lib,"
+    }
+  },
+  "observations": [
+    "Linux: --version/doctor 对损坏已装 install-manifest.json 不告警/不检出（doctor 0/0）——与 Windows D03 相同→IR-38 跨平台确认",
+    "Linux 安装器操作（plain uninstall / C+2 --force 升级 / E4 --force 重装）全部 fail-closed rc1（refusing to guess or delete anything；提示人工删除路径）；无静默删除/无半删/无静默错值",
+    "恢复被阻塞：须按提示手工 rm -rf /opt/man-d03/lib/man /opt/man-d03/bin 后重装（或恢复原 manifest）；升级/重装/卸载在损坏 manifest 下不可用",
+    "Windows 对侧：Inno 卸载安全可用（exit0/零残留/PATH/菜单恢复；不依赖 manifest）；两平台都安全（不丢/不半删），检测与恢复 UX 需改进"
+  ],
+  "verdict": "IR-38 [P2] OPEN（维持；非 P0/P1；不阻断 C+3 冻结/FI 闭合/发布冻结）：Linux/C+3 clean VM 复现确认 doctor/version 不检测损坏 install-manifest；Linux 安装器 fail-closed 阻断（安全但恢复需手工）；Windows Inno 卸载安全；建议 doctor 告警/诊断码 + 可行动恢复 + 文档两平台差异。",
+  "limits": [
+    "VM/QEMU TCG 非物理；单次权威 run（首轮 harness 无效已弃）",
+    "损坏方式=写 32B 坏 JSON；未测半损坏/字段不一致/权限不可读",
+    "未在 VM 内测试恢复原 manifest 或手工删除后重装（E1/fixtures 已证 fail-closed+恢复；手工删除为错误提示指引）",
+    "Linux 侧仅 C+3/E4（E4 tar+交付 install.sh）；C+2 旧 installer 仅作 --force 对照",
+    "不写 29/29、F-04 全过、F-03/F-02 关闭、C+2/C+3 release-ready、已发布、Gate-L 通过、1.0 完成；P0 不 waiver；L2"
+  ],
+  "ir38": {
+    "status": "OPEN（P2；跨平台确认）",
+    "windows": "winfi D03：version/doctor rc0 未告警；Inno 卸载 exit0/零残留/PATH/菜单恢复",
+    "linux": "本文件：version/doctor rc0 未告警；plain/--force/升级/重装均 rc1 fail-closed；手工清理指引",
+    "suggest": [
+      "doctor/--version 对损坏 install-manifest 告警/报错（新诊断码/E-DOCTOR-INSTALL-MANIFEST 等；owner 定）",
+      "保持可行动错误提示；可考虑 --repair-manifest/恢复路径",
+      "文档记录两平台差异"
+    ]
+  },
+  "release_freeze": {
+    "D124": "只停 GitHub Release；其他 GitHub 正常；内部包仅本地",
+    "D125": "设计清单写入：彻底弄完（1.0 全清单+全部门+全测试/验收+用户同意）前不上传 Release 包",
+    "D126": "release.yml 已停（主线 56b9f52b：push 触发移除/仅 workflow_dispatch 构建自检、上传 if:false、contents:read）；用户删已上传 Releases；dev-latest=R27 历史不新增；正式发布再恢复"
+  },
+  "evidence": {
+    "md": "verify-ir38-linux-d03-repro-2026-12-23.md",
+    "raw": "verify-ir38-linux-d03-repro-2026-12-23-raw.txt",
+    "run": "verify-ir38-linux-d03-repro-2026-12-23-run.sh",
+    "p13": "independent-review-p13-c3-freeze-winfi-2026-12-23.md"
+  }
+}

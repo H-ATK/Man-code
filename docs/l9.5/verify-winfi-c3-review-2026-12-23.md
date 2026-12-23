@@ -57,7 +57,7 @@
 
 ## 4. IR-35 / D119 / P12（verify 复核）
 
-- **IR-38 [P2] OPEN（P13 `f8811bdb` 新判定）**：D03 损坏 `install-manifest.json` 后 Windows `--version`/`doctor` 仍 rc0 且 0 errors/0 warnings（未告警/未检出）；Inno 卸载安全；属诊断/完整性检出缺口（非 P0/P1）；**Linux/C+3 clean VM 复现待 verify**（version/doctor/--uninstall/升级行为）；不阻断 C+3 冻结/FI 闭合；C+3 冻结携带项建议补 IR-38。
+- **IR-38 [P2] OPEN（P13 `f8811bdb` 新判定；Linux 复现已做）**：D03 损坏 `install-manifest.json` 后 Windows `--version`/`doctor` 仍 rc0 且 0 errors/0 warnings（未告警/未检出）；Inno 卸载安全；属诊断/完整性检出缺口（非 P0/P1）；**Linux/C+3 clean VM 复现（`verify-ir38-linux-d03-repro-2026-12-23.*`）**：`--version`/`doctor` 同样不告警（跨平台确认）；plain `--uninstall`/C+2 `--force`/E4 `--force` 重装均 **fail-closed rc1**（`refusing to guess or delete anything`；提示手工删除路径；无静默删除/半删）；恢复需手工清理或恢复 manifest；Windows Inno 卸载安全；**IR-38 仍 OPEN**（建议 doctor 告警/诊断码+可行动恢复+文档差异；不阻断 C+3 冻结/FI 闭合）；C+3 冻结携带项补 IR-38。
 - **IR-35 仍 OPEN**（Lead/P12/P13；verify 同意）：本次 Windows clean Win11 **部分补齐** C+3 Windows 资产（full/portable/Inno + 升级/回滚 + B05/B08/B09/D03/D04/E03 部分），但**非 GHA/本地重打、同机构建、Linux musl 交叉+C+2 LLVM、C+3 Rocky/RHEL/Fedora 未复测、clean-SDK env 代理、full zip 反斜杠、本轮非全新快照/在线未抓包、版本夹具/D01/B04/E03 注入未做** → 边界未闭合；**不因本批关闭 IR-35**；F-04/F-03 不因此关闭。
 - **D119（`61876013`）**：**C+3 已冻结为候选**（E4 `9b504a93`；归档 `candidate-c3-9b504a93`；D116 本地重打/`run_id=local`/未上 dev-latest/无签名）；**非 release-ready/未发布；发布由用户决定；当前不建议发布**；C+2 保留缺陷候选（DEFECT 2；归档/fixtures 只读）；F-04 不变；F-03/F-02 OPEN；P0 不 waiver；L2。
 - **P12 `7cb9debe`**：IR-36/IR-37 **CLOSED_BY_REVIEW**；IR-35 OPEN；C+3 冻结建议（候选、携带 IR-35 边界/D116 声明）；C+3 未受 IR-36 影响；P11 FI 闭合仍成立。
@@ -76,3 +76,10 @@
 
 - P13：**C+3 候选冻结（D119）核实成立**（ARCHIVE 10/10、C+2 9/9）；**Windows clean Win11 FI 审阅通过（限定）**；**D03 未告警 → IR-38 [P2] OPEN**；**IR-35 保持 OPEN**；P11 FI 闭合/C+3 冻结不变；29FI 归并待 verify（**已做：22/7/0/0**；`verify-29fi-execution-plan`）；housekeeping（manifest/F-04/HANDOFF）交 Lead。
 - 本文件已补 IR-38/P13；verify 下一步：Linux/C+3 clean VM 复现 D03（损坏 install-manifest → version/doctor/--uninstall/升级），供 IR-38 闭环/诊断决定；不写全过/发布；P0 不 waiver；L2。
+
+---
+
+## D121 用户发布冻结（2026-12-23）
+
+- 整个 Man 语言设计彻底完成前**不发布**（不发正式/pre-release/候选包；不上传 C+3 到 dev-latest/GitHub Releases；不对外宣告可用）；**C+3 仅内部冻结候选**；dev-latest 仅内部开发产物（是否停更待确认）；**不因发布冻结停止收口**（IR-35/IR-38/H3/E02/F-02/F-03 等继续）；发布解除需完成+用户同意；P0 不 waiver；L2。
+- **D124（最终口径；承 D121–D123）**：只停 GitHub Release（不建/不更新 dev-latest/pre-release/正式/Release Assets）；其他 GitHub 正常上传（源码/提交/CI/Actions artifacts）；内部测试包仅本地；C+3 内部冻结候选；dev-latest=R27 历史不新增、不删/不私有化；正式发布待全清单+全测试+用户同意；收口继续；P0 不 waiver；L2。

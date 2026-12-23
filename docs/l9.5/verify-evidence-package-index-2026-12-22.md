@@ -337,3 +337,15 @@ powershell -NoProfile -ExecutionPolicy Bypass -File scripts\install-verify-artif
 ### 5.21ai P13 + IR-38（D03 未告警；2026-12-23）
 
 - `independent-review-p13-c3-freeze-winfi-2026-12-23.md`（`f8811bdb`）：冻结核实成立；Windows FI 审阅通过（限定）；**IR-38 [P2] OPEN**（D03 损坏 manifest 后 version/doctor 未告警；非 P0/P1）；IR-35 OPEN。verify：`verify-winfi-c3-review` 补 IR-38/P13；29FI 22/7/0/0；readiness c3 4/24/0/4/1/0 不变；Linux/C+3 clean VM D03 复现待。
+
+### 5.21aj D121 用户发布冻结（2026-12-23）
+
+- D121：设计彻底完成前不发布/不上传 C+3/不对外宣告；C+3 仅内部冻结候选；收口继续；解除需完成+用户同意；P0 不 waiver；L2。已入 readiness c3/c2、winfi review、29FI、P5。
+
+### 5.21ak D124（只停 GitHub Release；2026-12-23）
+
+- D124：只停 GitHub Release；其他 GitHub 正常；内部包仅本地；C+3 内部冻结；dev-latest=R27 历史不新增/不删不私有化；正式发布待全清单+全测试+用户同意；已入 readiness c3/c2、winfi review、29FI、P5。
+
+### 5.21al IR-38 Linux/C+3 复现 + D125/D126（2026-12-23）
+
+- `verify-ir38-linux-d03-repro-2026-12-23.{md,json,raw,run.sh}`：version/doctor 不告警（跨平台）；Linux 安装器 fail-closed rc1（安全但恢复需手工）；Windows Inno 卸载安全；IR-38 仍 OPEN（P2；不阻断）；29FI 22/7/0/0；D125/D126 发布冻结/release.yml 已停（`56b9f52b`）；已入 readiness/29FI/winfi/P5。

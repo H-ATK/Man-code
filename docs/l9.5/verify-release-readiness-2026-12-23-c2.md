@@ -90,3 +90,7 @@
 - **IR-35 仍 OPEN**：非 GHA/本地重打、同机构建；Linux musl 交叉+C+2 LLVM；C+3 Rocky/RHEL/Fedora 未复测；clean-SDK env 代理；full zip 反斜杠；非全新快照/在线未抓包；版本夹具/D01/B04/E03 注入未做；B10 未复跑。F-04/F-03/F-02 不因此关闭。
 - **P13 按需**：IR-35 边界/Windows WinFi 复核/C+3 冻结；verify 证据 `verify-winfi-c3-review-2026-12-23.*`、`verify-29fi-execution-plan`（22/7/0/0）。
 - **P13（`f8811bdb`）**：Windows clean Win11 FI 审阅通过（限定）；**IR-38 [P2] OPEN**（D03 损坏 manifest 后 version/doctor 未告警；Linux/C+3 clean VM 复现待）；IR-35 OPEN；C+3 冻结候选（D119；非 release-ready/未发布；发布由用户；当前不建议发布）；29FI **22/7/0/0**；C+2 保留 DEFECT 2 + IR-36 注不变。
+- **D121 用户发布冻结**：设计彻底完成前不发布/不上传 C+3/不对外宣告可用；C+3 仅内部冻结候选；C+2 保留缺陷候选（DEFECT 2 不变）；收口继续；解除需完成+用户同意。
+- **D124（最终口径；承 D121–D123）**：只停 GitHub Release（其他 GitHub 正常上传）；内部测试包仅本地；C+3 内部冻结；C+2 保留缺陷候选（DEFECT 2 不变）；dev-latest=R27 历史不新增、不删/不私有化；正式发布待全清单+全测试+用户同意；收口继续。
+- **IR-38 Linux 复现**（`verify-ir38-linux-d03-repro-2026-12-23.*`）：跨平台确认 doctor/version 不告警；Linux 安装器 fail-closed；Windows Inno 卸载安全；IR-38 仍 OPEN（P2；不阻断）。
+- **D125/D126**：彻底弄完前不上传 Release 包；release.yml 已停（`56b9f52b`）；其他 GitHub 正常；内部包仅本地；dev-latest=R27 历史不新增；正式发布再恢复；C+2 保留缺陷候选（DEFECT 2 不变）。

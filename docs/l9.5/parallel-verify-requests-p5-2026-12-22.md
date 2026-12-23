@@ -322,3 +322,15 @@
 
 - **P13**（`independent-review-p13-c3-freeze-winfi-2026-12-23.md`；`f8811bdb`）：C+3 冻结（D119）核实成立；Windows clean Win11 FI 审阅通过（限定）；**IR-38 [P2] OPEN**（D03：损坏 `install-manifest.json` 后 `--version`/`doctor` 仍 rc0、0/0 未告警；Inno 卸载安全；非 P0/P1；建议 verify Linux/C+3 clean VM 复现）；**IR-35 保持 OPEN**；P11 FI 闭合/C+3 冻结不变；housekeeping 交 Lead。
 - **verify 归并已做**（`winfi review` + `29FI 22/7/0/0` + readiness c3 4/24/0/4/1/0 不变；C+2 DEFECT 2 + IR-36 注）；**IR-38 已记入 D03/readiness/P5**；**下一：Linux/C+3 clean VM 复现 D03（version/doctor/--uninstall/升级）**；不写全过/29-29/发布；P0 不 waiver；L2。
+
+### D121-FREEZE（用户发布冻结；2026-12-23）
+
+- **D121**（19 §4.44）：整个 Man 语言设计彻底完成前**不发布**（不发正式/pre-release/候选包；**不上传 C+3 到 dev-latest/GitHub Releases**；不对外宣告可用）；**C+3 仅内部冻结候选**；dev-latest 仅内部开发产物（是否停更待确认）；**不因发布冻结停止收口**；发布解除需完成+用户同意；P0 不 waiver；L2。verify readiness/29FI/winfi review/P5 已注；C+2 保留 DEFECT 2；IR-35/IR-38 OPEN；H3 22:00 待。
+
+### D124-RELEASE-STOP（最终口径：只停 GitHub Release；2026-12-23）
+
+- **D124**（承 D121→D122→D123；19 §4.47）：**只停 GitHub Release**；其他 GitHub 正常上传（源码/提交/CI/Actions artifacts 等）；不建/不更新 dev-latest、pre-release、正式、Release Assets；主线/CI 停 release.yml Release publish（Lead 不改 CI/无 token；停用前勿 push main）；内部测试包仅本地；C+3 仅内部冻结候选；已有 dev-latest=R27 历史不新增、不删/不私有化（未要求）；正式发布待全清单+全测试+用户同意；收口继续；P0 不 waiver；L2。verify readiness/29FI/winfi review/P5 已注（D124 覆盖 D121 的“dev-latest 是否停更待确认”）。
+
+### IR38-LINUX-D03（IR-38 Linux/C+3 复现 + D125/D126；2026-12-23 20:4x）
+
+- `verify-ir38-linux-d03-repro-2026-12-23.{md,json,raw,run.sh}`：clean Ubuntu 24.04.5（离线；E4 tar+交付 install.sh）；损坏已装 `install-manifest.json` 后 `--version`/`doctor` 均 **rc0/0/0 不告警**（与 Windows 一致→跨平台确认）；plain `--uninstall`/C+2 `--force`/E4 `--force` 重装均 **fail-closed rc1**（`refusing to guess or delete anything`；提示手工删除路径；无静默删除/半删）；Windows Inno 卸载安全；**IR-38 仍 OPEN**（P2；建议 doctor 告警/诊断码+可行动恢复；不阻断冻结/FI 闭合）；29FI D03 已 EXECUTED_VERIFY（22/7/0/0）；**D125/D126**：设计清单写入“彻底弄完前不上传 Release 包”；release.yml 已停（`56b9f52b`：push 移除/上传 if:false/contents:read）；其他 GitHub 正常；内部包仅本地；用户删已上传 Releases；dev-latest=R27 历史不新增；正式发布再恢复；不写全过/发布；P0 不 waiver；L2。

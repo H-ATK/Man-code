@@ -1715,5 +1715,18 @@
   "p13_update": {
     "report": "independent-review-p13-c3-freeze-winfi-2026-12-23.md（f8811bdb）",
     "summary": "IR-38 [P2] OPEN（Windows D03 损坏 manifest 后 version/doctor 未告警；非 P0/P1；Linux 复现待）；IR-35 OPEN；C+3 冻结候选（D119；非 release-ready/未发布）；29FI 22/7/0/0；C+2 保留 DEFECT 2 + IR-36 注"
+  },
+  "release_freeze_D121": {
+    "decision": "D121（用户 2026-12-23 发布冻结）：整个 Man 语言设计彻底完成前不发布（不发正式/pre-release/候选包；不上传 C+3 到 dev-latest/GitHub Releases；不对外宣告可用）；C+3 仅内部冻结候选；dev-latest 仅内部开发产物（是否停更待确认）；不因发布冻结停止收口；发布解除需完成+用户同意；P0 不 waiver；L2。",
+    "effect": "不发布/不上传 C+3/不对外宣告；C+3 仅内部冻结候选；C+2 保留缺陷候选（DEFECT 2 不变）；收口继续"
+  },
+  "release_freeze_D124": {
+    "decision": "D124（用户澄清，最终口径）：只停 GitHub Release；其他 GitHub 正常上传（源码/提交/CI/Actions artifacts 等）；不建/不更新 dev-latest、pre-release、正式、Release Assets；主线/CI 停 release.yml 的 Release publish（Lead 不改 CI/无 token；停用前勿 push main）；内部测试包仅本地/内部；正式发布待整个 Man 语言设计清单全部完成+各种测试+用户同意；已有 dev-latest=R27 历史不新增；不删/不私有化（未要求）；P0 不 waiver；L2。",
+    "effect": "只停 GitHub Release（其他 GitHub 正常）；内部包仅本地；C+3 内部冻结；C+2 保留缺陷候选（DEFECT 2 不变）；收口继续；正式发布待全清单+全测试+用户同意"
+  },
+  "ir38_note": "Linux/C+3 clean VM 复现（verify-ir38-linux-d03-repro-2026-12-23.*；2026-12-23 20:3x）：损坏已装 install-manifest.json 后 --version rc0、doctor rc0/0/0 未告警（与 Windows 一致→跨平台确认）；plain --uninstall / C+2 --force / E4 --force 重装均 fail-closed rc1（refusing to guess or delete anything；提示手工删除路径；无静默删除/半删）；恢复需手工清理或恢复 manifest；Windows Inno 卸载安全。IR-38 仍 OPEN（P2；非 P0/P1；不阻断冻结/FI 闭合）；建议 doctor 告警/诊断码+可行动恢复+文档差异。",
+  "release_freeze_D125_D126": {
+    "decision": "D125/D126：彻底弄完前不上传 Release 包；release.yml 已停（56b9f52b）；其他 GitHub 正常；内部包仅本地；用户删已上传 Releases；dev-latest=R27 历史不新增；正式发布再恢复",
+    "effect": "C+2 保留缺陷候选（DEFECT 2 不变）；C+2 归档/fixtures 只读；收口继续"
   }
 }

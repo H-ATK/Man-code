@@ -165,10 +165,20 @@
   "ir38": {
     "status": "OPEN（P13 f8811bdb 判定）",
     "note": "IR-38 [P2] OPEN（P13 f8811bdb 判定）：Windows D03 中破坏已装 install-manifest.json 后 lanc --version/doctor 均 rc0、无告警/未检出（doctor 0/0；D16 仍报便携包完整）；Inno 卸载安全（exit0/零残留/PATH/菜单恢复）；属诊断/完整性检出缺口（非 P0/P1）；建议 verify 在 Linux/C+3 clean VM 复现（version/doctor/--uninstall/升级行为）后决定 doctor 告警/诊断码；不阻断 C+3 冻结/FI 闭合；C+3 冻结携带项建议补 IR-38；Linux 侧 --uninstall 对损坏 manifest fail-closed（E1/repair-485）。",
-    "verify_next": "Linux/C+3 clean VM 复现（损坏 install-manifest.json 后 --version/doctor/--uninstall/升级）；若跨平台一致→建议 doctor 告警/诊断码（owner/Lead 定）"
+    "verify_next": "Linux/C+3 clean VM 复现已完成（verify-ir38-linux-d03-repro-2026-12-23.*）；IR-38 仍 OPEN（检测/恢复 UX；P14/owner 定修复/闭环）；不阻断冻结/FI 闭合",
+    "linux_repro": "Linux/C+3 clean VM 复现（verify-ir38-linux-d03-repro-2026-12-23.*；2026-12-23 20:3x）：损坏已装 install-manifest.json 后 --version rc0、doctor rc0/0/0 未告警（与 Windows 一致→跨平台确认）；plain --uninstall / C+2 --force / E4 --force 重装均 fail-closed rc1（refusing to guess or delete anything；提示手工删除路径；无静默删除/半删）；恢复需手工清理或恢复 manifest；Windows Inno 卸载安全。IR-38 仍 OPEN（P2；非 P0/P1；不阻断冻结/FI 闭合）；建议 doctor 告警/诊断码+可行动恢复+文档差异。"
   },
   "p13_update": {
     "report": "docs/l9.5/independent-review-p13-c3-freeze-winfi-2026-12-23.md（f8811bdb）",
-    "summary": "P13 f8811bdb：C+3 候选冻结（D119）核实成立（ARCHIVE 10/10、C+2 9/9）；Windows clean Win11 FI 审阅通过（限定）；D03 未告警 → IR-38 [P2] OPEN；IR-35 保持 OPEN；P11 FI 闭合/C+3 冻结不变；29FI 归并待 verify（已做：22/7/0/0）；总判定 Gate-L NOT PASSED/1.0 未完成/C+3 已冻结候选但非 release-ready/未发布/无发布/P0 不 waiver/L2。"
+    "summary": "P13 f8811bdb：C+3 候选冻结（D119）核实成立（ARCHIVE 10/10、C+2 9/9）；Windows clean Win11 FI 审阅通过（限定）；D03 未告警 → IR-38 [P2] OPEN；IR-35 保持 OPEN；P11 FI 闭合/C+3 冻结不变；29FI 归并待 verify（已做：22/7/0/0）；总判定 Gate-L NOT PASSED/1.0 未完成/C+3 已冻结候选但非 release-ready/未发布/无发布/P0 不 waiver/L2。",
+    "verify_followup": "29FI 22/7/0/0 已做；IR-38 Linux 复现已做（跨平台确认）；D124–D126 发布冻结/release.yml 已停注记"
+  },
+  "release_freeze_D121": {
+    "decision": "D121（用户 2026-12-23 发布冻结）：整个 Man 语言设计彻底完成前不发布（不发正式/pre-release/候选包；不上传 C+3 到 dev-latest/GitHub Releases；不对外宣告可用）；C+3 仅内部冻结候选；dev-latest 仅内部开发产物（是否停更待确认）；不因发布冻结停止收口；发布解除需完成+用户同意；P0 不 waiver；L2。",
+    "effect": "C+3 仅内部冻结候选；不发布/不上传/不对外宣告；收口继续"
+  },
+  "release_freeze_D124": {
+    "decision": "D124（用户澄清，最终口径）：只停 GitHub Release；其他 GitHub 正常上传（源码/提交/CI/Actions artifacts 等）；不建/不更新 dev-latest、pre-release、正式、Release Assets；主线/CI 停 release.yml 的 Release publish（Lead 不改 CI/无 token；停用前勿 push main）；内部测试包仅本地/内部；正式发布待整个 Man 语言设计清单全部完成+各种测试+用户同意；已有 dev-latest=R27 历史不新增；不删/不私有化（未要求）；P0 不 waiver；L2。",
+    "effect": "只停 GitHub Release；其他 GitHub 正常；内部包仅本地；C+3 内部冻结候选（非 release-ready/未发布）；收口继续"
   }
 }
