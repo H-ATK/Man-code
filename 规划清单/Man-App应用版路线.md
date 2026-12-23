@@ -15,13 +15,13 @@
 
 | 维度 | **Man System（系统版）** | **Man-App（应用版，Pure 应用）** |
 |---|---|---|
-| 定位 | Man 语言本体/当前 1.0/Gate-L | Man 的另一个版本/edition，专用于 **Pure 系统应用** |
+| 定位 | Man 语言本体/1.0 语言本体（Gate-L 验收对象；Man 1.0 完整交付另含 Man-App 等，D103/D108/D112） | Man 的另一个版本/edition，专用于 **Pure 系统应用** |
 | 主要用途 | 内核、驱动、裸机、启动、OS 系统服务、系统 UI、嵌入式、驱动库、编辑器宿主/系统工具 | Pure 应用：办公/关键应用、第一方应用、Pure 编辑器（如有）、第三方 Man 应用 |
 | 语言核心 | 系统级语言：Cap/MMIO/IRQ/ISR/域/unsafe/FFI/无隐藏成本/RAII/借用/NLL/系统 std/async | **基于完成后的 Man 修改/派生**：复用 Man 语法/类型/所有权/借用/安全原则/编译器前端与 IR；应用向修改（std/SDK/运行时/限制/API）；不另造编译器核心 |
 | 系统原语 | 有一等支持（Cap/MMIO/IRQ/ISR/域/raw unsafe/FFI） | **默认不暴露**；不能写内核/驱动/MMIO/ISR；系统能力经 Pure App SDK/能力令牌/受控 API |
 | 标准库/运行时 | 系统 std/alloc/async/freestanding/host | 应用标准库/事件循环/异步/任务/存储/网络/UI/权限/IPC/错误/调试/测试 |
 | ABI/目标 | 内核/驱动/OS/freestanding/裸机/BSP；受限 | Pure App ABI/沙箱/AppReg/包/签名/升级；不可编译为内核/驱动 |
-| 版本/验收 | **Gate-L / Man 1.0** | **独立版本/验收（暂称 Man-App 1.0）；不并入 Gate-L**；BOMB-01 前必须稳定；见 BOMB-MA1..7 |
+| 版本/验收 | **Gate-L / Man 1.0 语言本体** | **独立版本/验收（暂称 Man-App 1.0）；不并入 Gate-L**；BOMB-01 前必须稳定；见 BOMB-MA1..7 |
 | 第三方 | 驱动/系统组件（受控） | 官方应用语言 = Man-App；第三方也可 C ABI/WASM/RZ/VM（D86 保留） |
 
 **四条硬边界**：
@@ -60,7 +60,7 @@
 
 ## 4. 与 Gate / BOMB-01 的关系
 
-- **Gate-L 只验 Man System**（当前 1.0）；Man-App **不并入 Gate-L**、不扩大 Gate-L 定义；不新增 D72 开工前置 Gate。
+- **Gate-L 只验 Man System**（1.0 语言本体；Man 1.0 完整交付含 Man-App 等）；Man-App **不并入 Gate-L**、不扩大 Gate-L 定义；不新增 D72 开工前置 Gate。
 - Man-App 依赖 Man System 核心（Gate-L）与 Pure App SDK/AppReg/沙箱（Gate-S/P1–P4），**不早于 Gate-L**；建议在 Gate-E/ Pure 阶段设计、Gate-S 后全栈 BUILD 中实现；**BOMB-01 前必须初具雏形且稳定**。
 - 验收通过 **BOMB-MA1..7 / BOMB-CORE-3**（BOMB-01 清单），不另立开工 Gate；若 Man-App 未达标，**BOMB-01 不发射**（不带病）。
 - 第三方语言路径保留：C ABI/WASM/RZ/VM（D86）；Pure 09/10/11 的 N/MR/CC 轨道按其原边界；官方应用语言改为 **Man-App**，第三方“不强制 Man”保留。

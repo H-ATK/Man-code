@@ -16,7 +16,7 @@
 
 当前值只认 `status/manifest.json` + `HANDOFF.md`；不要从 21 章历史数字里猜。21 章/`docs/l6`/`docs/l7` 是历史证据；`docs/l9.5` 是主线轮次台账/技术记录。
 
-## 1. 当前口径（D103，最高优先）
+## 1. 当前口径（D103 + D108–D112，最高优先）
 
 - **1.0 完整交付 = Gate-L 语言核心 + 其余全部设计清单项（服务器线路已删除 D108；其余无排除项）**：语言/编译器/工具链/GL/GAP；兼容 D93/D94；包/验证 D97/D98/D99；嵌入式；编辑器；Pure/PC（**含 D112 默认应用：Firefox via 隔离 Linux VM 默认浏览器、图片查看/编辑器、视频播放器；目录/构建白名单**）；UI 三库；四驱动库；Man-App；N/MR/CC/UX；H4；**宏/L10、GPU/NPU/加速器、原生游戏/W2、P5/W3、完整 U5、GAP-26 认证、原后-BOMB 长尾/非产品线**。**缺一项不算 1.0 完成；不再以 1.x/后-BOMB/可选关闭。**
 - **顺序**：先完成主线核心；其他线路在主线上线后按 D72 阶段推进；不抢主线 P0/资源；BOMB-01 既有清单/发射门不变。
@@ -44,7 +44,7 @@
 
 ## 2. 角色与写入规则
 
-- **Lead**：计划/设计/评审/验收/文档；**不写 Man 代码**。当前 Lead 负责 AI 规则/交接/规划文档整理与 D93–D103 文档落地。
+- **Lead**：计划/设计/评审/验收/文档；**不写 Man 代码**。当前 Lead 负责 AI 规则/交接/规划文档整理与 D93–D112 文档落地。
 - **主线 AI**：Gate-L 主线代码/测试/证据；当前轮次见 HANDOFF/台账（B5-R24 已收口，B5-R25+ **HOLD 待恢复**）；**主线优先**；HOLD 期间只读核对。**修复 AI**：**只负责修**（待修清单/回归/待修小修）；不推新特性、不抢主线、不接新功能任务；**用户已开修复 AI；需要修由修复 AI 修，Lead 不再派修复子智能体**；**HOLD 期间修复暂缓；FI-FIND-01/02（install.sh payload 校验/ENOSPC 半装；P10 初步 01 P0/02 P1）待修**（不接新功能；候选 C=`b1d569b8`/C+1 E=`6881e9a3`/C+2 E=`be292d70` 已冻结；修复不得静默改；C+2 含 install.sh 缺陷，不可 release-ready；C+3 待 Lead/用户定；482 uuid.lib 已修/C+2 验证；F-04 已带限制关闭；门中只读）。
 - **并行 AI-1 `docs-delivery`**（用户 2026-12-22 批准；`task-1`）：GL-05/06/07 + COMMON-01 文档/交付；只写 `docs/manual/**`、`docs/l7/dogfood-*`、`dogfood/**`、`docs/l9.5/gl-05/06/07/common-01/parallel-docs-*`、`scripts/manual-*`/`contract-*`；不碰核心/共享/主线 WIP；需要核心/CI 改动写请求给 Lead。
 - **并行 AI-2 `verify-release`**（`task-2`）：GL-09/10/11d + 安装/CI/Linux/真机验证；只写 `docs/l9.5/gl-09/10/11d/verify/release/parallel-verify-*`、`scripts/verify-*`/`linux-verify-*`/`install-verify-*`；不碰核心/共享/CI workflow；需要核心/CI 改动写请求给 Lead。
