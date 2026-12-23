@@ -94,3 +94,14 @@ python assets\brand\man-icon\make_icon.py
 - `make_ink.py`：生成脚本。
 - 与 Pure：同紫色彼岸花；后续图标可提取简化版（小尺寸去飞溅/细节）；Pure 系统图标/开机动画同源。
 - 状态：概念稿，待确认侧视程度/花瓣下垂/墨色/飞溅/花药点大小；未替换文字版/B2/B3/anime；未接入 C+3/安装器/快捷方式/编辑器；不发布。
+
+
+## Q 版扳手图标（D134；`concepts/wrench-q-*.png`）
+
+用户：“算了还是弄个q版的扳手吧。旋转斜四十五度。扳手顶部带反光的效果。”
+
+- **Q 版开口扳手**：头大圆润、短粗柄、悬挂孔；**顺时针 45°**（头右上/柄左下）；白底。
+- **顶部反光**：头部/钳口镜面扫光 + 亮斑 + 锐利白高光 + 4 角星芒/粉色小光点；紫色金属渐变、深墨描边、硬边阴影、边缘光。
+- 变体：`wrench-q-purple-face.png`（主推，带 Q 版眼睛/腮红/微笑）、`concepts/wrench-q-purple.png`（无脸）、`concepts/wrench-q-silver-face.png`（银色）；`wrench-sheet.png` 对比；`wrench-q.ico`（紫色带脸，多尺寸）；各尺寸 PNG（512…16）。
+- 生成：`python assets\brand\man-icon\make_wrench.py`。
+- 状态：概念稿/可选终稿；未接入 C+3/安装器/快捷方式/编辑器；不发布；C+3 不动。
