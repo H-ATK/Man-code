@@ -7,11 +7,11 @@
   "auto_round_status": "B5-R27 完成（GAP-03 共享重借用自 &mut 根排他读 + soft_shared；borrow_soundness 46；测试 1773；门 1773/0/6/146+QEMU 8/8；R27 CI 待回填）；B5-R28+ 待续（17:35 恢复；goal 余量见台账）",
   "handoff_doc": "C:/Users/20823/Desktop/Man语言开发/规划清单/Man交接清单.md（2026-12-19 迁入项目仓；滚动交接清单：每轮结束直接覆盖“进行到哪一步/下一步做什么”；无 workspace 镜像；已列入 workspace 恢复清单检查）",
   "final_audit": "docs/l9.5/final-audit-2026-12-18-100.md（100/100 收口审计：91–100 已完成/未做/问题/继续方式；Gate-L 未过、无发布；额度用尽→自动轮次停止，需用户续期后从第 243 轮继续）；90/90 见 docs/l9.5/final-audit-2026-12-18-90.md；80/80 见 docs/l9.5/final-audit-2026-12-18-80.md；70/70 见 docs/l9.5/final-audit-2026-12-17-70.md；60/60 见 final-audit-2026-12-17-60.md；50/50 见 final-audit-2026-12-16-50.md",
-  "updated_at": "2026-12-23T20:07:25+08:00",
+  "updated_at": "2026-12-23T20:22:00+08:00",
   "commit": "c5f02341",
   "docs_commit": "4071026d",
   "worktree_clean": false,
-  "worktree_notes": "2026-12-23 20:1x：B5-R27 完成并提交（GAP-03 共享重借用自 &mut 根排他读；borrow_soundness 46；测试 1773；门尝试1 19:53:11–20:06:57/826.3s/1773/0/6/146/QEMU 8/8 PASSED；R27 CI 待回填）；C+3/E4 本地重打 10 项/clean VM 19/19/verify 27d0d355/P11 复核 b831db43（非 release-ready/未发布）；H3 22:00。｜2026-12-23 19:58：C+3/E4 已本地重打+verify 全量验证（27d0d355；clean VM 19/19；readiness c3 4/24/0/4/1/0）；P11 已通知 independent；docs 手册 17 进行中；B5-R27+ 门中；H3 22:00；Windows FI Lead/用户待；C+2 保留；C+3 非 release-ready/未发布。",
+  "worktree_notes": "2026-12-23 20:20：P11 b831db43（FI-FIND-01/02 CLOSED_BY_REVIEW；IR-36 P1 C+2 归档/fixtures 硬链污染→Lead 还原解链，ARCHIVE 9/9 bad=0；IR-37/35/28/24/29 OPEN）；C+3 未冻结/未发布；verify 复核/P12 待；H3 22:00、job running；Windows FI 待；B5-R27+。",
   "tests": 1773,
   "diag_codes": 102,
   "stage": "B5-R27/40（完成；GAP-03 共享重借用根排他读；E01/E02 仍 OPEN 待 H3/P11；B5-R28+ 待续）",
@@ -709,12 +709,9 @@
       "E02"
     ],
     "not_29_of_29": true,
-    "e01": "EXECUTED (B5-R25 candidate C+2 evidence 66659c02)",
-    "e02": "PARTIAL (H3 pending)",
-    "c03": "executed 17:51 limited PASS",
-    "windows": "Lead/用户",
-    "physical_arm64": "用户签/未做",
-    "late_stage_interruption": "verify ceaa7e5f: 17.5s/569MB hard-kill QEMU; no visible half-install; recovery/zero-residue; limited"
+    "e01": "EXECUTED",
+    "e02": "PARTIAL/H3 22:00",
+    "c03": "executed 17:51 limited PASS"
   },
   "fi_findings": [
     {
@@ -859,7 +856,7 @@
     "provenance": "local-build: commit=E4, run_id=local, run_url=\"\", is_signed=false, is_release=false, assets=9, items_total=10, sums_ok=true, unlisted=[]; NOT GHA; not uploaded dev-latest",
     "verify": "27d0d355: 10-item consistency 14/0; Strict/audit OK/0; WSL rpm 23/0/0; clean-SDK PASS; clean VM 19/19 (E4 tar+delivered install.sh; D4 user-keep closed); readiness c3 4/24/0/4/1/0 (DEFECT 0; C+2 retained DEFECT 2)",
     "p11": "pending independent-review",
-    "freeze": "pending P11 + Lead/user",
+    "freeze": "pending IR-37/P12; release decided by user; not release-ready/not published",
     "release_ready": false,
     "published": false,
     "retained_c2": true
@@ -871,5 +868,35 @@
     "note": "REL-08/09 PARTIAL (C+3 fixed+retested; IR-31/32 OPEN→P11); C+2 retained DEFECT 2",
     "updated": "2026-12-23 19:5x"
   },
-  "repair_status": "repair-491/494：C+3 本地重打完成并归档；修复侧按用户“没有待修就停止”收口（485–494）；无后台 job"
+  "repair_status": "repair-491/494：C+3 本地重打完成并归档；修复侧按用户“没有待修就停止”收口（485–494）；无后台 job",
+  "p11": {
+    "status": "done_committed",
+    "commit": "b831db43",
+    "findings": 37,
+    "counts": "CLOSED_BY_REVIEW 19 (P0 1: IR-31; P1 6; P2 12) + CLOSED_WITH_LIMITATIONS 1 (IR-06) + FIXED 4 + PARTIAL 4 + OPEN 9 (P0 3: IR-01/02/03; P1 1: IR-36; P2 5: IR-24/28/29/35/37)",
+    "fi_find_01": "CLOSED_BY_REVIEW (IR-31; residual limits)",
+    "fi_find_02": "CLOSED_BY_REVIEW (IR-32; residual limits)",
+    "ir33": "CLOSED_BY_REVIEW",
+    "ir34": "CLOSED_BY_REVIEW",
+    "f03": "OPEN",
+    "f02": "OPEN",
+    "f04": "unchanged",
+    "c3": "not frozen/not release-ready/not released; IR-37/P12 pending"
+  },
+  "ir36": {
+    "status": "restored_pending_verify_p12",
+    "severity": "P1",
+    "root_cause": "hardlink contamination: C+2 archive/audit/C:\\tmp\\c3sim2/fi a01,a02 SHA256SUMS same NTFS file; repair-487 dryrun write 18:23:25 changed all; verify dryrun used temp copy (not source)",
+    "restored": "C+2 archive/audit/fi a01/a02 = 514B/88ff6f05…; hardlinks broken; temp c3sim2/c3sim-archive removed; 592 evidence in Man大文件/ir36-incident-2026-12-23; C+2 ARCHIVE 9/9 bad=0; fixtures restored",
+    "pending": "verify re-audit/correct claims; independent P12; F-02 fixtures recheck"
+  },
+  "ir37": {
+    "status": "open",
+    "note": "verify clean-vm JSON candidate/trigger E3=f989ef49 residual; readiness c3 c3_progress E3; runbook E3; verify to fix"
+  },
+  "ir35": {
+    "status": "open",
+    "note": "local rebuild boundaries: Windows C+3 assets not clean Win11 retested; C+3 Rocky/RHEL/Fedora not retested; C+3 clean VM Ubuntu only; F-04/F-03 not closed"
+  },
+  "c2": "retained defect candidate; SHA256SUMS + fixtures restored 514B/88ff; ARCHIVE 9/9 bad=0; IR-36 restored"
 }
