@@ -44,6 +44,14 @@
 - **用户 Windows VM**：`Man-F04-Win11-BIOS` 用户手动安装中（Windows 11 Setup 需 Shift+F10 LabConfig 绕过；命令见上）；安装完成/桌面后告知；**F-04 Windows 仍 OPEN**。
 - 暂停期间：不启动新任务/新轮次/子智能体；C 归档/B5 不入 C+1 不变；C+1 待 independent/Lead 冻结；P0 不 waiver；L2。**中午见。**
 
+## ☀️ 11:42 独立复核 IR-26/27：根因更广（28 个 release lib）；F-03 重开；C+1 非 release-ready；待修复/C+2/P8
+
+- **independent `6d4ad299`（P8 增量；27 发现/关闭 11）**确认：C+1/C full zip uuid=0；`package.ps1 -notmatch 'd\.lib$'` 在 C+1/E 树=当前树未修；**本机 SDK `um\x64` 中 `d.lib$` 结尾的 release lib 共 28 个**（`Uuid.Lib`、`dxguid.lib`、`dsound.lib`、`ADSIid.Lib`、`amstrmid.lib`、`mfuuid.lib`、`wbemuuid.lib`、`taskschd.lib`、`winscard.lib`、`hid.lib`、`gpmuuid.lib`、`vss_uuid.lib` 等）被一并误排；修复应**复制全部 SDK release libs 或仅显式排 debug 清单**。
+- **状态**：**IR-26 [P1] OPEN**（C/C+1 Windows full/Inno 缺 uuid.lib 及 27 release lib；F-04 Windows 未通过；C+1 非 release-ready；C+2 待 Lead 定）；**IR-27 [P2] OPEN**（clean-PATH/CI 未检出；需 clean-SDK link smoke 清 `LIB`/`LIBPATH`/VS + SDK lib 完整性断言）；**IR-08/F-03 重开 OPEN**；F-04 OPEN；**F-01 保持 CLOSED_BY_REVIEW（元数据独立）**；IR-04/16/22 FIXED；IR-09/10/11/12 PARTIAL；OPEN 9（P0 3 + IR-06/08/24/25/26/27）；P0 0 关闭；共 27 发现。
+- **C+1 冻结 E=`6881e9a3` 保留为缺陷候选**（C+1 归档/C 归档保留为缺陷证据，不返工）；**C+2 计划 = C+1 + `dist/package.ps1` 修复（+clean-SDK smoke/完整性断言）；无 B5/crates/CI**；重打 full/Inno→clean Win11 复测 full+Inno `lanc build hello`→9 项/Strict/审计→verify/independent **P8**；C+2 由 Lead 定；F-01 不因该缺陷回退（F-03/F-04 仍 OPEN）。
+- **修复 AI 已恢复**：待修已登记（含 28 libs/IR-27）；请修复 AI 修 `package.ps1`→重打→clean Win11 复测；Lead 不派修复子智能体；如用户授权 Lead 直接改脚本可另说。
+- verify：请复核 IR-26/27、更新 readiness/IR-08/26/27、准备 C+2 审计/clean-SDK smoke；继续 Fedora/C+1 clean VM（Linux 不受 Windows 打包影响）；不写 C+1 release-ready/F-04 通过；C+1/E 不移动；B5 不入 C+1；Gate-L NOT PASSED；1.0 未完成；无发布；P0 不 waiver；L2。
+
 ## ☀️ 11:38 F-04 Windows clean VM 发现真实缺陷：full/Inno 缺 uuid.lib（C+1 E 受影响；F-03/F-04 OPEN）
 
 - **Lead 在 Hyper-V clean Win11（`Man-F04-Win11-BIOS`；Win11 Enterprise LTSC Eval build 26100；本地管理员 man；离线 Ethernet disabled）用 C+1 资产验收**：full/Inno `--version`=commit E=`6881e9a3`+**LLVM 23.1.7**、`doctor` **0/0**、`new`/`--check` 通过；**Inno 静默安装 exit0、卸载 exit0、prefix 零残留**；portable 无系统 LLVM→doctor 3 errors（slim 预期限制）；**但 full 与 Inno 的 `lanc build hello` 均 FAIL：`lld-link: error: could not open 'uuid.lib'`（无 hello.exe）**。

@@ -43,3 +43,9 @@
 - **修复 owner**：用户已恢复修复 AI；建议修复 AI 改 `dist/package.ps1`（复制所有 SDK libs，或排除调试库时显式保留 `uuid.lib` / 仅排除已知调试库名），并做本地/CI 复核（clean env 不带 `LIB`）；F-04/F-03/F-02 待修清单登记。
 - **F-04 剩余**：Windows 修复后 clean VM 复测（full/Inno build/hello、升级/回滚、持久 clean Windows、Inno 内部）、C+1 clean Linux VM（verify）、Fedora/RHEL、arm64、物理；真机/物理 ENV_BLOCKED。
 - 边界：VM≠真机；WSL 非 clean OS；C+1 不是发布；Gate-L NOT PASSED；1.0 未完成；P0 不 waiver；L2。
+
+## 5. 独立复核补充（independent `6d4ad299`，2026-12-23）
+
+- independent 只读复核确认：C+1 full zip `cc9a3e62…`/449 entries 中 **`uuid`=0、`d.lib`=0**；C full zip `71f1f384…` 同样 `uuid`=0 → **C 与 C+1 同受影响**；`package.ps1` 的 `-notmatch 'd\.lib$'` 在 C+1/E 树=当前树未修。
+- **根因范围更广**：本机 SDK `um\x64` 中以 `d.lib$` 结尾的 **release lib 共 28 个**（`Uuid.Lib`、`dxguid.lib`、`dsound.lib`、`ADSIid.Lib`、`amstrmid.lib`、`mfuuid.lib`、`wbemuuid.lib`、`taskschd.lib`、`winscard.lib`、`hid.lib`、`gpmuuid.lib`、`vss_uuid.lib` 等）被一并误排；修复应复制全部 SDK release libs 或仅显式排除 debug 清单，**不要用宽泛 `d\.lib$`**。
+- independent 结论：**IR-26 [P1] OPEN**（C/C+1 Windows full/Inno 缺 uuid.lib 及 27 个 release lib；F-04 Windows 未通过；C+1 非 release-ready；C+2 待 Lead 定）；**IR-27 [P2] OPEN**（F-03/CI clean-PATH 未检出；建议 clean-SDK link smoke 清 `LIB`/`LIBPATH`/VS 环境 + SDK release lib 完整性断言）；**IR-08/F-03 重开 OPEN**；F-04 OPEN；F-01 保持 closed（元数据独立）；C+1 冻结 E 保留为缺陷候选；C/C+1 归档保留；待修复→重打→clean Win11 复测→C+2→9 项/Strict/审计→independent P8。
