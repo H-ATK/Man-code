@@ -2,7 +2,7 @@
 
 > **冻结对象**：C+3 候选 = **E4 `9b504a93`**（base C+2 E2 `be292d70` + repair-485 `28cecbb6` + 仅 `crates/lanc/tests/checks.rs` test-only install 夹具 93 行；E3 `f989ef49` 作废；无 B5 产品/其他 crates/CI）。
 > **载体**：**D116 本地重打归档 `Man大文件\candidate-c3-9b504a93`**（10 项；非 GHA；`run_id=local`；未上传 dev-latest；无签名/release）。
-> **状态**：**C+3 已冻结为候选；非 release-ready、未发布；发布由用户决定；当前不建议发布**（F-03/F-02 OPEN、H3 22:00、29FI E02/Windows 物理/arm64、P0 IR-01/02/03 等未收口）。
+> **状态**：**C+3 已冻结为候选；仅内部；D121 用户发布冻结——整个 Man 语言设计彻底完成前不发布（不对外发正式/pre-release/候选包；不上传 dev-latest/GitHub Releases）；非 release-ready、未发布**（F-03/F-02 OPEN、H3 22:00、29FI E02/Windows 物理/arm64、P0 IR-01/02/03 等未收口）。
 
 ## 1. 冻结依据
 
@@ -32,6 +32,8 @@
 - **发布**：由用户决定；当前 **不建议发布**；C+3 冻结仅候选证据。C+2 保留；C+3 非 release-ready。
 
 ## 4. 待办
+
+- **D121 用户发布冻结**：整个 Man 语言设计彻底完成 + 用户明确同意前，不发布；C+3 仅内部冻结候选；`dev-latest` 仅内部开发产物、不作发布；是否停更待用户/主线确认；不因发布冻结停止 H3/F-02/F-03/IR-35/P0 等收口。
 
 - verify：复核 Windows FI raw/更新 29FI/readiness 注记（不改 C+3 归档）；H3 22:00 结果回填（E02/IR-24）；C+3 冻结记录。
 - independent：P13（按需；IR-35 边界/Windows FI 复核/C+3 冻结）；P12 已闭环 IR-36/37。
