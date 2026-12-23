@@ -745,3 +745,60 @@ fn aggregate_ref_reborrow_keeps_base_loan() {
         "struct H {\n    r: &mut i64\n}\nfn main() i64 {\n    let mut s: i64 = 1i64\n    let w = H(&mut s)\n    let q: &mut i64 = &mut *w.r\n    *q = 2i64\n    let x: i64 = *q\n    s = 5i64\n    return x + s\n}\n",
     );
 }
+
+// ---------------------------------------------------------------- B6-R2（GAP-03）：多基引用字段的逐字段基贷款
+/// B6-R2（GAP-03 续）：R1 的 `holder_base` 对**同持有者多基**（`struct P { a: &mut i64, b: &mut i64 }`，
+/// `let w = PM(&mut x, &mut y)`）因“多基歧义”回退旧行为 → `let q = &mut *w.a; x = 5; *q`、
+/// `&mut *w.b; y = 5` 仍漏（写根不冲突）。修：聚合赋值时按字段记录基贷款（struct 字段名 / tuple 位置 /
+/// 数组仅同基），创建期重借按**字段前缀**查基（先字段、再回退整持有者唯一基）。
+/// 正例：字段拆分（q 在 a、写 y 允许）、写 q 后根写（q 已死）、b-only 写后根写、无 q 读字段。
+#[test]
+fn aggregate_multi_base_fields_keep_own_loans() {
+    let rej = |name: &str, src: &str| {
+        let s = format!("{HEADER}\n{src}");
+        let (ok, err) = check(name, &s);
+        assert!(!ok, "[{name}] 应被拒绝：\n{s}");
+        assert!(
+            err.contains("E-BORROW-CONFLICT"),
+            "[{name}] 应含 E-BORROW-CONFLICT：{err}"
+        );
+    };
+    let acc = |name: &str, src: &str| {
+        let s = format!("{HEADER}\n{src}");
+        let (ok, err) = check(name, &s);
+        assert!(ok, "[{name}] 不应被拒绝：{err}\n{s}");
+    };
+    let def = "struct PM {\n    a: &mut i64,\n    b: &mut i64\n}\n";
+    rej(
+        "b6r2_multi_field_a_write_root",
+        &format!("{def}fn main() i64 {{\n    let mut x: i64 = 1i64\n    let mut y: i64 = 2i64\n    let w = PM(&mut x, &mut y)\n    let q: &mut i64 = &mut *w.a\n    x = 5i64\n    *q = 6i64\n    return x\n}}\n"),
+    );
+    rej(
+        "b6r2_multi_field_b_write_root",
+        &format!("{def}fn main() i64 {{\n    let mut x: i64 = 1i64\n    let mut y: i64 = 2i64\n    let w = PM(&mut x, &mut y)\n    let q: &mut i64 = &mut *w.b\n    y = 5i64\n    *q = 6i64\n    return y\n}}\n"),
+    );
+    rej(
+        "b6r2_multi_field_write_q_then_root",
+        &format!("{def}fn main() i64 {{\n    let mut x: i64 = 1i64\n    let mut y: i64 = 2i64\n    let w = PM(&mut x, &mut y)\n    let q: &mut i64 = &mut *w.a\n    *q = 5i64\n    x = 6i64\n    let n: i64 = *q\n    return n + x\n}}\n"),
+    );
+    rej(
+        "b6r2_multi_field_b_write_root_then_use",
+        &format!("{def}fn main() i64 {{\n    let mut x: i64 = 1i64\n    let mut y: i64 = 2i64\n    let w = PM(&mut x, &mut y)\n    let q: &mut i64 = &mut *w.b\n    y = 5i64\n    let n: i64 = *q\n    return n + y\n}}\n"),
+    );
+    acc(
+        "b6r2_multi_field_split_other_write",
+        &format!("{def}fn main() i64 {{\n    let mut x: i64 = 1i64\n    let mut y: i64 = 2i64\n    let w = PM(&mut x, &mut y)\n    let q: &mut i64 = &mut *w.a\n    y = 5i64\n    *q = 6i64\n    let n: i64 = *q\n    return n + y\n}}\n"),
+    );
+    acc(
+        "b6r2_multi_field_b_only",
+        &format!("{def}fn main() i64 {{\n    let mut x: i64 = 1i64\n    let mut y: i64 = 2i64\n    let w = PM(&mut x, &mut y)\n    let q: &mut i64 = &mut *w.b\n    *q = 7i64\n    let n: i64 = *q\n    y = 9i64\n    return n + y\n}}\n"),
+    );
+    acc(
+        "b6r2_multi_field_write_q_then_root_after",
+        &format!("{def}fn main() i64 {{\n    let mut x: i64 = 1i64\n    let mut y: i64 = 2i64\n    let w = PM(&mut x, &mut y)\n    let q: &mut i64 = &mut *w.a\n    *q = 5i64\n    let n: i64 = *q\n    x = 6i64\n    return n + x\n}}\n"),
+    );
+    acc(
+        "b6r2_multi_field_read_no_q",
+        &format!("{def}fn main() i64 {{\n    let mut x: i64 = 1i64\n    let mut y: i64 = 2i64\n    let w = PM(&mut x, &mut y)\n    let n: i64 = *w.a\n    let m: i64 = *w.b\n    return n + m\n}}\n"),
+    );
+}

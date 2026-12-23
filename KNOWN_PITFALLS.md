@@ -157,6 +157,13 @@
 - **回归**：`crates/lanc/tests/const_array_len.rs`（17 负例）、`crates/lanc/tests/const_len_expr.rs`（表达式正例 + 22 负例）、`l-types` 单测、`const_eval_ops.rs`/`const_eval_float_cast.rs`（共享语义）、`grammar_contract`（G-S-27..30）。
 - **证据**：`docs/l9.5/gl-11a-const-array-len-2026-12-19.md`、`docs/l9.5/gl-11a-const-len-expr-2026-12-19.md`、21 §253/§254。
 
+## P-167（B6-R2，GAP-03）：多基引用字段——`holder_base` 歧义回退旧行为；按字段前缀 `field_base` 逐字段基贷款
+- **现象**：`struct P { a: &mut i64, b: &mut i64 }`：`let w = P(&mut x, &mut y); let q: &mut i64 = &mut *w.a; x = 5; *q = 6` 旧 exit 0（`w.b` 对 y 同；`*q=...; x=...` 同）。R1 的 `holder_base[w]` 因多基歧义置 None → 回退旧行为（q 事实 root=w 字段路径）。
+- **修**（`crates/l-borrow/src/check.rs`；无 lib.rs）：`field_base: HashMap<(u32, String), RefBase>`——聚合赋值 `w = aggregate Ty{op...}` 时按字段记录基（操作数 ref 临时由 `ref_bases` 给基；struct 用 `struct_def.fields[i].name`；tuple 用 `Field(i)`；数组仅全同基记 `Index`）；创建期经字段/下标重借先查 `field_base[(root, 前缀)]`，再回退 R1 `holder_base`；改挂基 root + 祖先链（共享且 base_mut → soft）。
+- **坑**：① `Segment` 未实现 `Hash` → 用 `format!("{prefix:?}")` 串作 key（不改 lib.rs）；② 字段顺序：聚合操作数顺序 = struct 字段定义顺序（`struct_def.fields`）；③ tuple 访问投影名是 `Field("0")`（MIR `_2.0.*`）；④ 数组 `Index` 不记下标 → 混合基不能按字段区分，只能全同基才记；⑤ 多基字段的**读** `*w.a`/写经字段 `*w.a=5` 仍走旧 probe（`map_read_place` 需 `holder_fact` 唯一基）→ 本轮未映射，列下一轮（需把 field_base 传进读/写检查）；⑥ 字段拆分必须保持：q(a) 的 root=x，写 y 不冲突。
+- **测试**：`borrow_soundness::aggregate_multi_base_fields_keep_own_loans`（4 冲突+4 正例）；`borrow_soundness` 48→49；测试 1776；`checks` 401/0/1；`l-borrow` 15+6；`ref_container_borrow`/`nll`/`move_borrow`/`method_receiver`/`for_borrow` 等全过；`evidence -CheckOnly` OK（B2 48→49 同步）。
+- **位置**：`crates/l-borrow/src/check.rs`（`field_base`、聚合预扫、创建期前缀解析）；`borrow_soundness.rs`；证据 `docs/l9.5/gap-03-multi-base-fields-2026-12-23.md`；21 §402；B6 台账 R2。
+
 ## P-166（B6-R1，GAP-03）：引用装进聚合/字段/数组后再重借用——事实 root 是聚合局部 w，w 死后只剩字段路径 q，根写/读漏判
 - **现象**：R6 传播后仍漏：`let w = Rm(&mut s); let q: &mut String = &mut *w.r; s = string_from("zzzz"); string_len(*q)` 旧 exit 0（`struct H{r:&mut i64}`、`[&mut i64;1]` 的 `&mut *arr[0]`、`*q=...; s=...; *q`、`R(&s)` 的 `&*w.r` 后 `drop(s)`、`*w.r` 读与 q 同时活跃 同）。w 的贷款（root=s holder=w）在 w 最后使用（q 创建）后 NLL 释放 → q 事实 root=w 字段路径，写/析构 s、读 `*w.r` 都不匹配。
 - **修**（`crates/l-borrow/src/check.rs`；无 lib.rs）：① `holder_base`：创建事实时若 `root != holder h` 记录 h 的基贷款（root/path/ancestors/base_mut；不同基→None 歧义）；② 创建期：路径在 Deref 前有 Field/Index 前缀（`w.r.*`/`arr[i].*`）且 h 有唯一基 → 改挂 root=base.root、path=base.path+余下投影、ancestors=[h,...]；共享且 base_mut → R27 soft；③ `map_read_place`：首投影非 Deref 但 Deref 前有字段/下标前缀 → 用 `holder_fact(h)` 映射基 root+余下投影并排除 h 事实（`*w.r` 与 q 冲突；写 `*w.r` 与 q 冲突）。

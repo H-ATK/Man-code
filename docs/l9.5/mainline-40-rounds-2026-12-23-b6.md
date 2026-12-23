@@ -9,7 +9,8 @@
 | 轮次 | 日期 | 增量（Gate-L 主线） | 证据 | 全量门 | 提交/CI |
 |---|---|---|---|---|---|
 | B6-R1 | 2026-12-23 晚 | **GAP-03（P0）续：聚合/字段/数组元素中的引用重借用链**——`let w = Rm(&mut s); let q: &mut String = &mut *w.r; s = ...; *q`、`[&mut a]` 的 `&mut *arr[0]`、共享字段 `R(&s)` 的 `&*w.r` 后 `drop(s)`、`*w.r` 读与派生 q 冲突；旧允许（R6 传播只到持有者，未覆盖经字段/元素再重借用）；`holder_base` 基贷款记录 + 重借事实改挂基 root + `map_read_place` 聚合字段读映射；`borrow_soundness` 47→48（+1 测试：6 冲突+4 正例）；测试 1775；`checks` 401/0/1；无新诊断码（102）；GAP-03 仍 OPEN | 见 `gap-03-aggregate-ref-reborrow-2026-12-23.md`；**全量门尝试1 通过 21:18:49–21:32:50（841.4s；1775/0/6/146；QEMU 8/8；PASSED；evidence OK；孤儿 0）** | ✅ 门绿；**R1 ci success（仅 ci；release 未触发）** | 本提交（`4eec1911`） |
-| B6-R2–R40 | — | 待续（GAP-03 余项 → GAP-07/GAP-25 → GL-11c → …；每轮自动继续） | — | — | — |
+| B6-R2 | 2026-12-23 晚 | **GAP-03（P0）续：多基引用字段的逐字段基贷款**——`struct P{a:&mut i64,b:&mut i64}` 的 `let w=P(&mut x,&mut y); let q=&mut *w.a; x=5; *q`（及 `w.b`/写 q 后根写）旧允许 → 现 `E-BORROW-CONFLICT`；`field_base` 聚合赋值按字段记基（struct 字段名/tuple `Field(i)`/数组同基 `Index`）+ 创建期先字段前缀后整持有者回退；字段拆分保持；`borrow_soundness` 48→49（+1 测试：4 冲突+4 正例）；测试 1776；`checks` 401/0/1；无新诊断码（102）；GAP-03 仍 OPEN（多基字段读/写经字段未映射=下一轮） | 见 `gap-03-multi-base-fields-2026-12-23.md`；**全量门尝试1 通过 21:55:35–22:09:50（854.8s；1776/0/6/146；QEMU 8/8；PASSED；evidence OK；孤儿 0）** | ✅ 门绿；R2 CI 待回填 | 本提交 |
+| B6-R3–R40 | — | 待续（GAP-03 余项 → GAP-07/GAP-25 → GL-11c → …；每轮自动继续） | — | — | — |
 
 ## 计划（按优先级滚动；D103/D108）
 
@@ -28,3 +29,13 @@
 - **发布冻结 D121–D132**：B6 起仅 CI（`release.yml` 已停 `56b9f52b`）；**R1（`4eec1911`）CI success（仅 `ci`：4 job 全绿；release 未触发——D121–D132 发布冻结，`release.yml` 已停 `56b9f52b`；无新 dev-latest/Release）**；dev-latest 仍存在（R27 `bba86dac`；非 C+3；IR-39 将删除/尚未删；不新增/不宣传；不得写“已删”）；C+3 仅内部冻结（D119/D120；IR-35/IR-38 OPEN）；29FI 22/7/0/0；F-02/F-03/F-04 不变；无发布；P0 不 waiver；L2。
 - **文档/证据**：`docs/l9.5/gap-03-aggregate-ref-reborrow-2026-12-23.md`、P-166、21 §401、B6 台账 R1、17/三环 R1、HANDOFF、manifest、B2 同步。
 - **全量门/CI**：**通过：`21:18:49–21:32:50`（841.4s ≈14min；exit 0；1775 passed / 0 failed / 6 ignored / 146 行；QEMU 8/8 PASS；`QUALITY GATE PASSED`；`EVIDENCE COUNTS OK`；docs Step PASS；孤儿 0）**；窗口 `39b7af47..f7acd46c`：Lead D130/D131/D132（品牌图标/彼岸花概念稿）；committed crates（除本轮 `crates/l-borrow`+tests）/Cargo/check.ps1/ci.yml 零改动；发布冻结 D121–D132：`release.yml` 已停（`56b9f52b`）；R1 只跑 CI。；CI：**R1（`4eec1911`）CI success（仅 `ci`：4 job 全绿；release 未触发——D121–D132 发布冻结，`release.yml` 已停 `56b9f52b`；无新 dev-latest/Release）**；dev-latest 仍存在（R27 `bba86dac`；非 C+3；IR-39 将删除/尚未删；不新增/不宣传；不得写“已删”）；C+3 仅内部冻结（D119/D120；IR-35/IR-38 OPEN）；29FI 22/7/0/0；F-02/F-03/F-04 不变；无发布；P0 不 waiver；L2。
+
+## B6-R2（2026-12-23 晚）— GAP-03：多基引用字段的逐字段基贷款
+- **问题（R1 边界）**：`struct P { a: &mut i64, b: &mut i64 }`：`let w=P(&mut x,&mut y); let q=&mut *w.a; x=5; *q=6` 旧 exit 0（`w.b` 对 y 同；`*q=...; x=...` 同）；R1 `holder_base` 多基歧义 None → 回退旧行为。
+- **修**（`crates/l-borrow/src/check.rs`；无 lib.rs）：`field_base` 聚合赋值按字段记基（struct `fields[i].name`；tuple `Field(i)`；数组仅同基 `Index`；操作数 ref 临时经 `ref_bases` 给基）+ 创建期经字段/下标重借先查字段前缀、再回退 R1 `holder_base`；改挂基 root + 祖先链（共享且 base_mut → soft）。
+- **验证**：拒绝 4 类（m1/m2 写根、写 q 后写根×2）；允许（字段拆分写 y、b-only、写 q 后根写、无 q 读字段、R1/R6/R26–R28 正例）；rustc 对照一致；预存 `[&mut a,&mut a]` 拒绝不变。
+- **测试**：`borrow_soundness::aggregate_multi_base_fields_keep_own_loans`（4 冲突+4 正例）；`borrow_soundness` 48→49；测试 **1776**；`checks` 401/0/1（162.74s）；`l-borrow` 15+6；suites 全过；`evidence -Update` 129/1780/6/1774/1776、`-CheckOnly` OK。
+- **边界（GAP-03 仍 OPEN）**：多基字段读 `*w.a`/写经字段 `*w.a=5` 未映射（下一轮）；数组混合基、`Vec<&mut T>` 多基、嵌套聚合、字段重赋值/部分 move、EnumPayload/match、参数/返回/逃逸、`mem_replace`、GAP-02。
+- **发布冻结 D121–D138**：B6 起仅 CI（`release.yml` 已停 `56b9f52b`）；dev-latest 仍存在（R27；非 C+3；IR-39 将删除/尚未删；不新增/不宣传）；C+3 仅内部冻结；无发布；P0 不 waiver；L2；H3 22:02:06 启动 8h（C+2；与主线门/CI 并发→elapsed 带噪声；未复核不更新 E02/IR-24/29FI）。
+- **文档/证据**：`docs/l9.5/gap-03-multi-base-fields-2026-12-23.md`、P-167、21 §402、B6 台账 R2、17/三环 R2、HANDOFF、manifest、B2 同步。
+- **全量门/CI**：**通过：`21:55:35–22:09:50`（854.8s ≈14.2min；exit 0；1776 passed / 0 failed / 6 ignored / 146 行；QEMU 8/8 PASS；`QUALITY GATE PASSED`；`EVIDENCE COUNTS OK`；docs Step PASS；孤儿 0）**；窗口 `f1081fa7..b77577d1`：Lead D134–D138（图标概念稿/H3 启动与夜间授权）；**H3 22:02:06 已启动 8h（C+2 worktree；与主线门/CI 并发→elapsed 带噪声，D136–D138；未复核不更新 E02/IR-24/29FI）**；committed crates（除本轮 `crates/l-borrow`+tests）/Cargo/check.ps1/ci.yml 零改动；发布冻结 D121–D138：`release.yml` 已停（`56b9f52b`）；R2 只跑 CI。；CI：R2 只跑 `ci`（待回填）；`release.yml` 已停；dev-latest 仍存在（R27；IR-39 将删除/尚未删；不新增/不宣传）；C+3 仅内部冻结；无发布。

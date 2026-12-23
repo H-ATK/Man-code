@@ -486,6 +486,11 @@ fn check_fn(f: &MirFn, types: &TypeTable, diags: &mut Vec<Diagnostic>) {
             )
         })
         .collect();
+    // B6-R2：**多基引用字段**——聚合（struct/tuple/array）里的每个引用字段各自持有不同基贷款时，
+    // R1 的 holder_base 会因“多基歧义”回退旧行为（`struct P { a: &mut i64, b: &mut i64 }` 的
+    // `&mut *w.a`/`&mut *w.b` 写根漏）。这里在扫语句时记录 `(目标局部, 字段前缀) → 字段基贷款`，
+    // 供创建期按前缀解析（字段前缀用 `{:?}` 串作 key，避免 Segment 未实现 Hash 的改动）。
+    let mut field_base: HashMap<(u32, String), RefBase> = HashMap::new();
     for block in &f.blocks {
         for stmt in &block.stmts {
             let Statement::Assign { place, value } = stmt else {
@@ -495,6 +500,63 @@ fn check_fn(f: &MirFn, types: &TypeTable, diags: &mut Vec<Diagnostic>) {
                 continue;
             }
             let target = place.local.0;
+            // B6-R2：聚合赋值 → 按字段记录基贷款（操作数是先前的 ref 临时：`ref mut _1` 的基由 ref_bases 给出）。
+            if let Rvalue::Aggregate { ty, fields } = value {
+                if ty_contains_ref(types, *ty, 0) {
+                    let bases: Vec<Option<RefBase>> = fields
+                        .iter()
+                        .map(|op| match op {
+                            Operand::Copy(p) | Operand::Move(p) if p.projections.is_empty() => {
+                                ref_bases.get(&p.local.0).cloned().flatten()
+                            }
+                            _ => None,
+                        })
+                        .collect();
+                    match types.data(*ty) {
+                        l_types::TyData::Struct(sid) => {
+                            if let Some(sd) = types.struct_def(*sid) {
+                                for (fld, b) in sd.fields.iter().zip(bases.iter()) {
+                                    if let Some(b) = b {
+                                        let key = (
+                                            target,
+                                            format!("{:?}", vec![Segment::Field(fld.name.clone())]),
+                                        );
+                                        field_base.insert(key, b.clone());
+                                    }
+                                }
+                            }
+                        }
+                        l_types::TyData::Tuple(ts) => {
+                            for (i, b) in bases.iter().enumerate().take(ts.len()) {
+                                if let Some(b) = b {
+                                    let key = (
+                                        target,
+                                        format!("{:?}", vec![Segment::Field(i.to_string())]),
+                                    );
+                                    field_base.insert(key, b.clone());
+                                }
+                            }
+                        }
+                        l_types::TyData::Array { .. } => {
+                            // 数组：`Index` 不记具体下标 → 仅当所有元素同基时记录（混合基回退旧行为）。
+                            let first = bases.first().cloned().flatten();
+                            if let Some(fb) = &first {
+                                if !bases.is_empty()
+                                    && bases.iter().all(|b| {
+                                        b.as_ref()
+                                            .is_some_and(|x| x.root == fb.root && x.path == fb.path)
+                                    })
+                                {
+                                    let key = (target, format!("{:?}", vec![Segment::Index]));
+                                    field_base.insert(key, fb.clone());
+                                }
+                            }
+                        }
+                        _ => {}
+                    }
+                }
+                continue;
+            }
             let target_is_ref = f
                 .locals
                 .get(target as usize)
@@ -631,12 +693,21 @@ fn check_fn(f: &MirFn, types: &TypeTable, diags: &mut Vec<Diagnostic>) {
                         }
                     }
                     // B6-R1：经聚合/字段/数组元素里保存的引用重借用（root=h 非 ref 局部；路径在
-                    // Deref 前有字段/下标前缀）→ 若 h 有唯一“基贷款”事实，改挂该基 root + 祖先链。
+                    // Deref 前有字段/下标前缀）→ 基贷款：B6-R2 先按**字段前缀**查（多基字段各归各的
+                    // `&mut *w.a`/`&mut *w.b`），再回退 R1 的整持有者唯一基（holder_base）；改挂基 root + 祖先链。
                     if !rewritten {
                         if let Some(dpos) = b.path.iter().position(|s| matches!(s, Segment::Deref))
                         {
                             if dpos > 0 {
-                                if let Some(Some(hb)) = holder_base.get(&b.root).cloned() {
+                                let prefix: Vec<Segment> = b.path[..dpos].to_vec();
+                                let hb = field_base
+                                    .get(&(b.root, format!("{prefix:?}")))
+                                    .cloned()
+                                    .or_else(|| match holder_base.get(&b.root) {
+                                        Some(Some(h)) => Some(h.clone()),
+                                        _ => None,
+                                    });
+                                if let Some(hb) = hb {
                                     let h = b.root;
                                     let rest: Vec<Segment> = b.path[dpos + 1..].to_vec();
                                     let mut bp = hb.path.clone();
