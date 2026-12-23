@@ -1,6 +1,6 @@
 # GAP-03：移动/字段移动——贷款持有者重挂到目标（B6-R16，2026-12-24 上午）
 
-> **状态**：实现/测试完成；全量门/CI 见 §5（回填）；**GAP-03 仍 OPEN**；GL-11c 仍 OPEN；P0 不 waiver；L2。**范围**：`crates/l-borrow/src/check.rs`（移动重挂 + liveness 目标计 use + 重赋值保留新根；`field_fresh`）+ `crates/lanc/tests/borrow_soundness.rs`（+1 测试 `move_rehomes_ref_loans_to_holder`）；无诊断码/语法/其它 crates；测试 **1789→1790**；`borrow_soundness` 57→**58**；`checks` 406 不变。
+> **状态**：实现/测试完成；全量门/CI 见 §5；**GAP-03 仍 OPEN**；GL-11c 仍 OPEN；P0 不 waiver；L2。**范围**：`crates/l-borrow/src/check.rs`（移动重挂 + liveness 目标计 use + 重赋值保留新根；`field_fresh`）+ `crates/lanc/tests/borrow_soundness.rs`（+1 测试 `move_rehomes_ref_loans_to_holder`）；无诊断码/语法/其它 crates；测试 **1789→1790**；`borrow_soundness` 57→**58**；`checks` 406 不变。
 
 ## 1. 缺口（GAP-03 续；R15 的“移动/字段移动”边界）
 R15 处理了 `s = P(&mut x,&mut y)`（同一语句直接构造）等重赋值；**移动**（从一个局部搬到另一个）仍漏：
@@ -41,7 +41,7 @@ R15 处理了 `s = P(&mut x,&mut y)`（同一语句直接构造）等重赋值�
 - `borrow_soundness` 57→**58**（+1 测试 `move_rehomes_ref_loans_to_holder`：6 拒+8 允）；总测试 1789→**1790**（1794 tests / 6 ignored / cargo-passed 1788 / +2 rerun=1790）；`checks` 406 不变；bins 129；诊断码 102。
 - `evidence -Update` → 129/1794/6/1788/1790；`-CheckOnly` OK（B2 `borrow_soundness` 58、`checks` 406 同步）；`clippy -p l-borrow --all-targets -- -D warnings` 通过。
 - 全量门：**通过：`07:22:24–07:34:55`（750.2s ≈12.5min；exit 0；1790 passed / 0 failed / 6 ignored / 146 行；QEMU 8/8 PASS；`QUALITY GATE PASSED`；`EVIDENCE COUNTS OK`；docs Step PASS；孤儿 0）**；窗口 `8e06949b..HEAD` 含 Lead D142/D143、independent P17/P18、verify 任务（只读/文档，无主线代码冲突）；committed crates 仅 `crates/l-borrow`+`tests/borrow_soundness.rs`（其余 crates/Cargo/check.ps1/ci.yml 零改动）；发布冻结 D121–D138：`release.yml` 已停（`56b9f52b`）；R16 只跑 CI。
-- CI（回填）：B6 起仅 `ci`（`release.yml` 已停 `56b9f52b`；D121–D138 发布冻结）；dev-latest 仍存在（R27；非 C+3；IR-39 将删除/尚未删；不新增/不宣传；不得写“已删”）；C+3 仅内部冻结；无发布。
+- CI：**R16（`688ca501`）ci success（仅 `ci`：4 job 全绿；release 未触发——D121–D138 发布冻结，`release.yml` 已停 `56b9f52b`；无新 Release/dev-latest）**；**IR-39 CLOSED（v20；用户已删 dev-latest；独立 API releases=[]/tags=[]；C+3 未上传；无 Release）**；C+3 仅内部冻结（D119/D120；IR-35/IR-38 OPEN）；H3 已由 Lead D139–D141 双复核验收（SOAK PASSED；E02 EXECUTED_VERIFY、IR-24 CLOSED_BY_REVIEW、29FI 23/6/0/0；以 19/AGENTS 为准）；F-02/F-03 OPEN、F-04 带限制关闭；无发布；P0 不 waiver；L2。
 
 ## 6. 边界（诚实）
 - 覆盖：`v = w`（Vec 局部移动，含 w 有 push 状态/空临时）、`s.v = w`（字段/嵌套字段 Vec 移动）、`s = s2`（聚合移动：引用字段或 Vec 字段）、fresh 重置（R15 保持）。
