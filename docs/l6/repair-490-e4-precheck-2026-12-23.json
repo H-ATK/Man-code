@@ -1,0 +1,58 @@
+{
+  "schema": "man-repair-490-e4-precheck/v1",
+  "date": "2026-12-23",
+  "purpose": "repair-side pre-check of D115 E4 (C+3 candidate/release head) before release trigger; read-only",
+  "e2": "be292d70",
+  "e3": "f989ef49",
+  "e4": "9b504a935b7b12dfb8260fbba82ce7a59e1523e8d29595639352f2fa1a4263c2",
+  "e4_subject": "fix(candidate-c3): E4——仅 crates/lanc/tests/checks.rs test-only install 夹具（来自 B5-R25 b7ed0596：manifest.files 真实哈希 + sha256 stub/PATH；修 E3 CI install_sh_installs_and_uninstalls 红）；无 B5 产品/其他 crates/CI/workflow；E4=release head；install.sh 仍 38645def…",
+  "changed_files_e2_to_e4": [
+    "crates/lanc/tests/checks.rs",
+    "dist/linux/install-smoke.sh",
+    "dist/linux/install-upgrade-smoke.sh",
+    "dist/linux/install.sh",
+    "docs/l6/repair-485-fi-find-01-02-install-sh-2026-12-23.md",
+    "docs/l6/repair-485-fi-find-01-02-logs-2026-12-23.txt",
+    "docs/l6/repair-485-fi-find-01-02-tests-2026-12-23.json",
+    "docs/l6/repair-index-480-519.md",
+    "docs/l7/acceptance-18.8.md",
+    "docs/l7/release-candidate-assets-2026-12-22.md",
+    "docs/l7/release-fault-injection-smoke-linux.md",
+    "docs/l9.5/candidate-c3-gate-2026-12-23.md",
+    "docs/l9.5/evidence-counts.json",
+    "docs/l9.5/verify-c3-smoke-install-2026-12-23.txt",
+    "docs/l9.5/verify-c3-smoke-upgrade-2026-12-23.txt",
+    "status/manifest.json",
+    "规划清单/Man语言-待修清单.md"
+  ],
+  "changed_files_count": 17,
+  "crates_changed": [
+    "crates/lanc/tests/checks.rs"
+  ],
+  "non_test_crates_changed": [],
+  "ci_workflow_changed": [],
+  "install_sh": {
+    "e4_sha256": "38645def84d79e5476d32696fb871fb8a3419ebc6a94e2e71ed9c2cd2fb382a1",
+    "e4_bytes": 33373,
+    "e3_sha256": "38645def84d79e5476d32696fb871fb8a3419ebc6a94e2e71ed9c2cd2fb382a1",
+    "repair485_sha256": "38645def84d79e5476d32696fb871fb8a3419ebc6a94e2e71ed9c2cd2fb382a1",
+    "e2_old_sha256": "bd6cdfaec33e2d90c21bded61e6bc96446f332e14f6deaa37e672e16daf9796a"
+  },
+  "e4_vs_e3_changed_files": [
+    "crates/lanc/tests/checks.rs"
+  ],
+  "checks_rs_e2_e4_numstat": "82\t11\tcrates/lanc/tests/checks.rs",
+  "d115_allowed": "E4 = E3 + only crates/lanc/tests/checks.rs test-only install fixture hunk (from B5-R25 b7ed0596); no B5 product/other crates/CI; install.sh stays 38645def; E4 must CI green",
+  "precheck_verdict": "PASS (scope/hash/install.sh); CI #1426 pending; release not triggered (needs token/Lead/user); E3 void",
+  "release_trigger": {
+    "required": "workflow_dispatch on candidate-c3 (head=E4 9b504a93) AFTER CI green",
+    "token_holder": "Lead/user (repair env GH_TOKEN unset, no gh CLI)",
+    "archive_dir": "Man大文件/candidate-c3-9b504a93",
+    "postprocess_cmd": "dist/c3_postprocess.ps1 -ArtifactsDir <c3-assets> -InstallSh dist/linux/install.sh -Commit 9b504a935b7b12dfb8260fbba82ce7a59e1523e8d29595639352f2fa1a4263c2 -RunId <C+3 run> -ArchiveDir <Man大文件/candidate-c3-9b504a93>"
+  },
+  "not_claims": [
+    "E4 CI green (pending #1426)",
+    "C+3 built/frozen/released",
+    "P11 passed"
+  ]
+}
