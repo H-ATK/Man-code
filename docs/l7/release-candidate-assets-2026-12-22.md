@@ -92,3 +92,9 @@ Linux 资产：GitHub Actions `release.yml`（ubuntu-latest）在 C 上构建 `t
 - **修复（482）**：`package.ps1` 显式 debug 清单（仅 `ucrtd.lib`/`libucrtd.lib`）→ `um` 全量 454；full 必需库守卫；新增 `dist/windows/clean-sdk-link-smoke.ps1`（clean-SDK link + bundle 断言 + 安装/卸载；旧 C+1 full FAIL 14 / 修复包 ALL PASS 54）。
 - **重建（post-C+1 验证构建；lanc=E；非候选）**：stage 477（um 454/uuid 1）；full `c4582a3d…` 153,576,935B；Inno `727173d5…` 91,177,324B；`-PackageDir -Strict -ExpectCommit 6881e9a3` findings=[]；交付 `Man大文件\f04-fix-482\`；C/C+1 归档、`dist/out` 未动。
 - **候选口径**：**C=`b1d569b8`/C+1 E=`6881e9a3` 冻结不变**；C+1 不作为 release-ready（IR-26）；**C+2 = C+1 + 本 `package.ps1` 修复（+smoke）由 Lead 定**（重打 9 项/Strict/审计/provenance/归档 → clean Win11 full+Inno 复测 → independent P8/verify）；修复 AI 不静默改候选；证据 `docs/l6/repair-482-*`。
+
+## 9. 第 485 轮：C+2 `install.sh` FI-FIND-01/02 缺陷修复（post-C+2；C+3 由 Lead/用户定）
+
+- **缺陷（C+2 E2=`be292d70` 含旧 `dist/linux/install.sh`）**：升级/回滚不校验 payload（0 字节 `bin/lanc` 包 `--force` rc0 → 静默损坏安装；`FI-FIND-01` P0/IR-31）；fresh ENOSPC 留半装且 `--uninstall`/`--force` 拒绝（`FI-FIND-02` P1/IR-32）；C+2 **不可 release-ready**。
+- **修复（485；post-C+2；不改 C/C+1/C+2 归档/候选）**：`install.sh` payload 前置校验（manifest files path/bytes/sha256 + 含 bin/lanc）+ 复制后校验/`--version` 自检 + 回滚恢复树校验/备份保留 + fresh 失败清理 + `--uninstall --force`/`--clean-partial` 半装强制清理；smokes 扩展（57/70 检查 ALL PASS；旧代码对照 15F/13F）；真实 C+2 tar WSL 22 PASS/0 FAIL（含 0B lanc 拒绝且旧安装完整、`ulimit -f`≈ENOSPC 清理）。
+- **候选口径**：C=`b1d569b8`/C+1 E=`6881e9a3`/C+2 E=`be292d70` 冻结不变；**C+3 = C+2 + 新 `dist/linux/install.sh`（+smokes/docs）由 Lead/用户定**；重打 Linux 3 项/deb/rpm + 9 项/Strict/审计/provenance/归档 → verify clean VM 复测（真 ENOSPC/FI-D01/B08）→ independent/Lead 复核 IR-31/IR-32 → P11；证据 `docs/l6/repair-485-*`。

@@ -60,3 +60,9 @@
 - **安装器无需改**：`install.sh` 473 起已复制并记录 `sbom.spdx.json`（固定列表 + 其它根文件），安装后 `$prefix/lib/man/sbom.spdx.json` 与包 manifest 相对路径一致（D16 口径；真包 doctor 由 C+1 CI/F-04 实跑验证）。安装清单/卸载/升级回滚/`--force` 事务逻辑不变。
 - **夹具更新（本轮）**：`install-smoke.sh`、`install-snapshot.sh`、`install-upgrade-smoke.sh`：LICENSE → MITNC 文本；SBOM → 真实 SPDX 形状（非 `{}`；upgrade 夹具 A=0.1.0/B=0.1.1 版本化）。新增断言：安装含 sbom 且 install-manifest 列出；升级 A→B 后 SBOM=B；回滚/中段故障回滚后 SBOM=A；卸载/快照后 sbom+LICENSE 清除/零残留。
 - **验证（WSL；TEMP 夹具；非 clean OS/非真包/非候选）**：3 个 smoke **ALL PASS**（install-smoke 37 PASS；snapshot 14 PASS；upgrade 50 PASS）；`docs/l6/repair-481-*` 记录。**未**在真实 full tar/deb 上重跑安装（WSL 无真实新包；C+1 release + F-04 做）；**未**跑 rpm 安装（WSL 无 rpm）。
+
+## 8. 第 485 轮：FI-FIND-01/02 修复（payload 校验 + ENOSPC 半装清理/强制清理）
+
+- **`install.sh`**：进入前 `verify_package_payload`（包 `manifest.json` 的 `files`：path/bytes/sha256；必须非空且含 `bin/lanc`；损坏/截断 → rc=1 且旧安装不动）；复制后 `verify_installed_tree`（本次文件 sha256 + 安装的 `lanc --version` 自检；失败→升级回滚/fresh 清理）；回滚恢复树对照旧 manifest 校验（不符→`AUTOMATIC RESTORE FAILED`，**保留备份/work**）；fresh 失败 `cleanup_fresh`（删 `$libdir`/`$bindir/lanc`/创建目录/空 root/profile 块；用户文件保留）；半装（无 manifest）plain `--uninstall` 拒绝并给指引 → `--uninstall --force` / `--clean-partial` 显式清理（产品路径外用户文件保留）。
+- **测试（WSL；fixtures 带真实 `files` 哈希）**：`install-smoke.sh` **ALL PASS（57）**；`install-upgrade-smoke.sh` **ALL PASS（70）**（新增 1b 损坏 incoming 拒绝/A 完整、5c 旧 payload 损坏→回滚校验失败+备份保留+手工恢复、7 半装清理）；旧 installer（HEAD `cfb3e59e`）对照：15F / 13F；真实 C+2 tar（`be292d70`，15 文件/600MB）**22 PASS/0 FAIL**：0B `bin/lanc` `--force` 拒绝 rc1（旧安装完整可运行）、有效包恢复、fresh 损坏拒绝无安装、`ulimit -f` 复制失败（≈ENOSPC）清理无半装、半装强制清理。
+- **边界**：WSL 非 clean VM；ENOSPC 以 `ulimit -f`（SIGXFSZ）模拟；**verify clean VM 复测**（真 ENOSPC/FI-D01/B08）待做；C+2 含旧 installer → 不可 release-ready；C+3 由 Lead/用户定；不静默改 C/C+1/C+2。证据 `docs/l6/repair-485-fi-find-01-02-install-sh-2026-12-23.md`。

@@ -10,9 +10,19 @@
 # Usage:
 #   ./install.sh                      # install to ~/.local (no sudo)
 #   ./install.sh --prefix /usr/local  # may need sudo
-#   ./install.sh --force              # upgrade: back up old install, remove old manifest-listed install, then install (auto-rollback on failure)
+#   ./install.sh --force              # upgrade: validate new payload, back up old install, remove old manifest-listed
+#                                     #          install, then install (auto-rollback on failure)
 #   ./install.sh --modify-path        # also add a marked PATH block to your shell profile
 #   ./install.sh --uninstall          # remove exactly what install-manifest.json lists
+#   ./install.sh --uninstall --force  # force-clean a partial/unknown install (no manifest), e.g. after ENOSPC/hard kill
+#   ./install.sh --clean-partial      # alias of --uninstall --force (removes <prefix>/lib/man and <prefix>/bin/lanc)
+#
+# Payload validation (FI-FIND-01, 2026-12-23): before touching any existing install, the
+# incoming package is verified against its manifest.json `files` list (sha256 + bytes,
+# including bin/lanc). A corrupt/truncated/unvalidated payload is rejected fail-closed
+# (rc != 0, nothing changed). After copying, every installed file is re-verified and the
+# installed `lanc --version` self-check must run; on failure an upgrade rolls back to the
+# backup (which is itself verified) and a fresh install is cleaned up (FI-FIND-02).
 #
 # What it does:
 #   1. copies bin/lanc, README.md, mans.toml, manifest.json (package manifest), targets/,
@@ -36,7 +46,7 @@ uninstall=0
 modify_path=0
 
 usage() {
-    sed -n '2,26p' "$0"
+    awk 'NR >= 2 { if ($0 == "set -eu") exit; print }' "$0"
     exit 0
 }
 
@@ -45,6 +55,7 @@ while [ $# -gt 0 ]; do
         --prefix) [ $# -ge 2 ] || { echo "error: --prefix needs a directory" >&2; exit 2; }; prefix="$2"; shift 2 ;;
         --prefix=*) prefix="${1#--prefix=}"; shift ;;
         --force) force=1; shift ;;
+        --clean-partial) uninstall=1; force=1; shift ;;
         --modify-path) modify_path=1; shift ;;
         --uninstall) uninstall=1; shift ;;
         -h|--help) usage ;;
@@ -91,6 +102,142 @@ safe_rel() {
     return 0
 }
 
+file_bytes_of() {
+    wc -c < "$1" 2>/dev/null | tr -d ' \t\r\n'
+}
+
+# FI-FIND-01 (2026-12-23): parse the package manifest's `files` array
+# ({"path":"...","bytes":N,"sha256":"..."} objects; compact or pretty-printed).
+# Prints "rel<TAB>bytes<TAB>sha256" per file.
+package_manifest_files() {
+    tr -d ' \t\r\n' < "$1" 2>/dev/null \
+        | grep -o '{"path":"[^"]*","bytes":[0-9]*,"sha256":"[0-9a-fA-F]*"}' \
+        | sed -n 's/^{"path":"\([^"]*\)","bytes":\([0-9]*\),"sha256":"\([0-9a-fA-F]*\)"}$/\1\t\2\t\3/p'
+}
+
+# Verify the incoming package payload against manifest.json (sha256 + bytes) BEFORE any
+# backup/uninstall/copy. Fail-closed: truncated/corrupt payload (e.g. bin/lanc truncated to
+# 0 bytes) or a manifest without a verifiable files list is rejected with rc != 0 and the
+# existing install is left untouched. Requires bin/lanc to be covered by a hash.
+verify_package_payload() {
+    pm="$root_pkg/manifest.json"
+    [ -f "$pm" ] || die "package manifest.json missing -- cannot validate payload"
+    list="$work/pkg-files.tsv"
+    package_manifest_files "$pm" > "$list" 2>/dev/null || true
+    [ -s "$list" ] || die "package manifest.json has no verifiable files/bytes/sha256 list -- refusing to install an unvalidated payload"
+    bad=0
+    total=0
+    has_lanc=0
+    while IFS="$tab" read -r rel bytes sha; do
+        [ -n "$rel" ] || continue
+        total=$((total + 1))
+        case "$rel" in
+            /*) die "unsafe path in package manifest: $rel" ;;
+        esac
+        case "/$rel/" in
+            *"/../"*|*"/./"*) die "unsafe path in package manifest: $rel" ;;
+        esac
+        [ "$rel" = "bin/lanc" ] && has_lanc=1
+        src="$root_pkg/$rel"
+        if [ ! -f "$src" ]; then
+            echo "error: payload validation failed: $rel is missing from the package" >&2
+            bad=$((bad + 1)); continue
+        fi
+        actual_bytes=$(file_bytes_of "$src")
+        if [ "$actual_bytes" != "$bytes" ]; then
+            echo "error: payload validation failed: $rel is $actual_bytes bytes, manifest says $bytes (truncated/corrupt?)" >&2
+            bad=$((bad + 1)); continue
+        fi
+        actual_sha=$(sha256_of "$src")
+        if [ -z "$actual_sha" ]; then
+            echo "error: payload validation failed: cannot compute sha256 for $rel (no sha256sum/shasum/openssl)" >&2
+            bad=$((bad + 1)); continue
+        fi
+        if [ "$actual_sha" != "$sha" ]; then
+            echo "error: payload validation failed: $rel sha256 mismatch (manifest $sha, actual $actual_sha)" >&2
+            bad=$((bad + 1)); continue
+        fi
+    done < "$list"
+    if [ "$has_lanc" != "1" ]; then
+        echo "error: payload validation failed: manifest.json does not list bin/lanc (compiler not covered by a hash)" >&2
+        bad=$((bad + 1))
+    fi
+    if [ "$bad" -gt 0 ]; then
+        die "package payload validation failed ($bad problem(s) in $total manifest file(s)); refusing to install corrupt/unvalidated payload (existing install untouched)"
+    fi
+    echo "payload validation: $total files verified against manifest.json (sha256+bytes; includes bin/lanc)"
+}
+
+# Verify the tree under $root against an install-manifest.json: file entries must exist and
+# match their recorded sha256; symlink entries must exist as links/files. Prints the number
+# of problems (0 = all good). Used for post-install verification and rollback verification.
+verify_tree_against_manifest() {
+    vm="$1"
+    if [ ! -f "$vm" ]; then echo 1; return 0; fi
+    vbad=0
+    manifest_files_sha "$vm" > "$work/verify-list.tsv" 2>/dev/null || true
+    while IFS="$tab" read -r kind p sha; do
+        [ -n "$p" ] || continue
+        if ! safe_rel "$p"; then echo "verify: unsafe manifest path: $p" >&2; vbad=$((vbad + 1)); continue; fi
+        full="$root/$p"
+        case "$kind" in
+            symlink)
+                if [ ! -L "$full" ] && [ ! -e "$full" ]; then echo "verify: missing symlink: $p" >&2; vbad=$((vbad + 1)); fi
+                ;;
+            file)
+                if [ ! -f "$full" ]; then echo "verify: missing file: $p" >&2; vbad=$((vbad + 1)); continue; fi
+                if [ -z "$sha" ]; then echo "verify: no recorded sha256 for: $p" >&2; vbad=$((vbad + 1)); continue; fi
+                got=$(sha256_of "$full")
+                if [ "$got" != "$sha" ]; then echo "verify: sha256 mismatch: $p (manifest $sha, actual $got)" >&2; vbad=$((vbad + 1)); fi
+                ;;
+        esac
+    done < "$work/verify-list.tsv"
+    printf '%s\n' "$vbad"
+    return 0
+}
+
+# FI-FIND-01: verify the tree just copied by this attempt (work/files.tsv: sha256 recorded
+# from the already-validated source) and run the installed compiler's `--version` self-check.
+verify_installed_tree() {
+    vbad=0
+    vtotal=0
+    while IFS="$tab" read -r kind rel sha; do
+        [ -n "$rel" ] || continue
+        vtotal=$((vtotal + 1))
+        full="$root/$rel"
+        case "$kind" in
+            symlink)
+                if [ ! -L "$full" ] && [ ! -e "$full" ]; then echo "error: post-install check: symlink missing: $rel" >&2; vbad=$((vbad + 1)); fi
+                ;;
+            file)
+                if [ ! -f "$full" ]; then echo "error: post-install check: file missing: $rel" >&2; vbad=$((vbad + 1)); continue; fi
+                got=$(sha256_of "$full")
+                if [ -n "$sha" ] && [ "$got" != "$sha" ]; then echo "error: post-install check: sha256 mismatch: $rel" >&2; vbad=$((vbad + 1)); fi
+                ;;
+        esac
+    done < "$work/files.tsv"
+    if [ "$vbad" -gt 0 ]; then
+        echo "error: post-install verification failed: $vbad problem(s) among $vtotal copied entries" >&2
+        return 1
+    fi
+    lanc_bin="$libdir/bin/lanc"
+    if [ ! -x "$lanc_bin" ]; then
+        echo "error: post-install self-check: $lanc_bin is not executable" >&2
+        return 1
+    fi
+    if ! sver=$("$lanc_bin" --version 2>&1); then
+        echo "error: post-install self-check: installed lanc --version failed (corrupt/incompatible binary?)" >&2
+        return 1
+    fi
+    if [ -z "$sver" ]; then
+        echo "error: post-install self-check: installed lanc --version produced no output" >&2
+        return 1
+    fi
+    first_line=$(printf '%s\n' "$sver" | head -n 1)
+    echo "post-install verification: $vtotal copied entries verified; self-check: $first_line"
+    return 0
+}
+
 # Install root = <prefix>; files are recorded relative to it.
 # created_root tells uninstall whether <prefix> itself was created by this installer
 # (only then may it be removed when empty).
@@ -113,6 +260,11 @@ package_manifest="$libdir/manifest.json"
 # Print "kind<TAB>path" for manifest files (one entry per line in the JSON).
 manifest_files() {
     sed -n 's/^[[:space:]]*{"path": "\([^"]*\)", "sha256": "[^"]*", "kind": "\([^"]*\)"}.*$/\2\t\1/p' "$1"
+}
+
+# Print "kind<TAB>path<TAB>sha256" for manifest files (for hash verification).
+manifest_files_sha() {
+    sed -n 's/^[[:space:]]*{"path": "\([^"]*\)", "sha256": "\([^"]*\)", "kind": "\([^"]*\)"}.*$/\3\t\1\t\2/p' "$1"
 }
 
 # Print one dir per line (from the `"dirs"` array block).
@@ -201,8 +353,29 @@ do_uninstall() {
 
 if [ "$uninstall" = "1" ]; then
     if [ ! -f "$manifest" ]; then
-        if [ -e "$libdir/bin/lanc" ] || [ -e "$bindir/lanc" ]; then
-            die "no $manifest (pre-D61 install?). Refusing to guess paths. Remove manually: $libdir and $bindir/lanc"
+        partial=0
+        if [ -e "$libdir/bin/lanc" ] || [ -e "$bindir/lanc" ] || [ -f "$libdir/manifest.json" ] || [ -d "$libdir/bin" ] || [ -d "$libdir/lib" ] || [ -d "$libdir/targets" ]; then
+            partial=1
+        fi
+        if [ "$partial" = "1" ]; then
+            if [ "$force" = "1" ]; then
+                # FI-FIND-02 (2026-12-23): explicit forced cleanup of a partial/unknown install
+                # (e.g. a fresh install interrupted by ENOSPC or a hard kill -> no manifest).
+                # Removes ONLY product paths; user files outside them are kept.
+                echo "forced cleanup: no $manifest (partial/unknown install); removing:" >&2
+                echo "  $libdir (recursively)" >&2
+                echo "  $bindir/lanc" >&2
+                rm -rf "$libdir" 2>/dev/null || die "cannot remove $libdir; remove it manually"
+                rm -f "$bindir/lanc" 2>/dev/null || true
+                rmdir "$root/lib" 2>/dev/null || true
+                rmdir "$bindir" 2>/dev/null || true
+                if [ -d "$libdir" ] || [ -e "$bindir/lanc" ]; then
+                    die "forced cleanup incomplete; remove manually: $libdir and $bindir/lanc"
+                fi
+                echo "forced cleanup done: removed $libdir and $bindir/lanc (user files outside these paths kept)."
+                exit 0
+            fi
+            die "no $manifest (partial install or pre-D61 install). Refusing to guess paths. Re-run with --uninstall --force (or --clean-partial) to remove the partial install ($libdir and $bindir/lanc), or remove manually."
         fi
         echo "nothing to uninstall"
         exit 0
@@ -231,17 +404,29 @@ work=$(mktemp -d 2>/dev/null || mktemp -d -t man-install)
 backup_dir=""
 install_done=0
 upgrade=0
+existing=0
+install_started=0
+
+# Detect an existing install first (checks only; nothing is modified yet).
 if [ -d "$libdir" ] || [ -e "$bindir/lanc" ]; then
+    existing=1
     if [ "$force" != "1" ]; then
         die "$libdir already exists (use --force to upgrade, --uninstall to remove)"
     fi
     if [ ! -f "$manifest" ]; then
-        die "existing install has no install-manifest.json; refusing to guess. Remove manually: $libdir and $bindir/lanc"
+        die "existing install has no install-manifest.json; refusing to guess. Re-run with --uninstall --force to clean a partial install, or remove manually: $libdir and $bindir/lanc"
     fi
     # F-02 (2026-12-22): refuse to act on a corrupt / non-Man installed manifest.
     if ! grep -q '"product": "man-lang"' "$manifest" 2>/dev/null || ! grep -q '"files"' "$manifest" 2>/dev/null || ! grep -q '"install_root"' "$manifest" 2>/dev/null; then
         die "$manifest is corrupt or not a Man install manifest; refusing to guess or delete anything. Remove manually: $libdir and $bindir/lanc"
     fi
+fi
+
+# FI-FIND-01 (2026-12-23): validate the incoming payload BEFORE backup/uninstall/copy.
+# Corrupt/truncated/unvalidated packages are rejected fail-closed; existing install untouched.
+verify_package_payload
+
+if [ "$existing" = "1" ]; then
     # F-02/F-03 (2026-12-22): transactional upgrade. Back up the old manifest + listed files
     # first; if removing the old install or copying the new payload fails (conflict / permission /
     # IO), the EXIT trap rolls back to the backup, so a failed upgrade never leaves the user
@@ -264,6 +449,7 @@ if [ -d "$libdir" ] || [ -e "$bindir/lanc" ]; then
         fi
     done < "$backup_dir/list.tsv"
     echo "upgrade: backed up previous install ($(wc -l < "$backup_dir/backed-up.txt" 2>/dev/null || echo 0) files); removing the previous manifest-listed install"
+    install_started=1
     do_uninstall "$manifest"
 fi
 
@@ -311,6 +497,15 @@ rollback_upgrade() {
             printf '# <<< %s <<<\n' "$marker" >> "$pf"
         fi
     done
+    # FI-FIND-01: verify the restored tree against the old manifest before declaring success
+    # (a corrupt old payload / failed copy must not be reported as a successful rollback).
+    if [ ! -f "$fail_marker" ]; then
+        rv=$(verify_tree_against_manifest "$backup_dir/install-manifest.json")
+        if [ "$rv" != "0" ]; then
+            echo "rollback: restored tree verification failed ($rv problem(s))" >&2
+            echo x > "$fail_marker"
+        fi
+    fi
     if [ ! -f "$fail_marker" ]; then
         echo "rollback: previous install restored" >&2
         rm -rf "$backup_dir" 2>/dev/null || true
@@ -319,13 +514,62 @@ rollback_upgrade() {
     fi
 }
 
+# FI-FIND-02 (2026-12-23): fresh-install failure cleanup. A failed FRESH install must not leave
+# a half-installed tree without a manifest (the old behaviour: ENOSPC -> rc1 + half install that
+# --uninstall/--force refused). Removes only product paths created by this attempt; user files
+# outside them stay. If cleanup itself cannot complete, says so and points at --uninstall --force.
+cleanup_fresh() {
+    echo "install failed; cleaning up partial fresh install..." >&2
+    if [ -f "$work/profiles.tsv" ]; then
+        while IFS="$tab" read -r _mk pf; do
+            [ -n "$pf" ] || continue
+            case "$pf" in /*) remove_marker_block "$pf" ;; esac
+        done < "$work/profiles.tsv"
+    fi
+    if [ -d "$libdir" ]; then
+        rm -rf "$libdir" 2>/dev/null || warn "cleanup: could not fully remove $libdir"
+    fi
+    if [ -e "$bindir/lanc" ] || [ -L "$bindir/lanc" ]; then
+        rm -f "$bindir/lanc" 2>/dev/null || warn "cleanup: could not remove $bindir/lanc"
+    fi
+    if [ -f "$work/dirs.tsv" ]; then
+        awk '{ print length($0) "\t" $0 }' "$work/dirs.tsv" | sort -rn | cut -f2- | while IFS= read -r d; do
+            [ -n "$d" ] || continue
+            safe_rel "$d" || continue
+            rmdir "$root/$d" 2>/dev/null || true
+        done
+    fi
+    if [ "$root_created" = "1" ]; then
+        rmdir "$root" 2>/dev/null || true
+    fi
+    if [ -d "$libdir" ] || [ -e "$bindir/lanc" ]; then
+        echo "cleanup: PARTIAL install remains; re-run: install.sh --uninstall --force --prefix \"$root\"" >&2
+    else
+        echo "cleanup: partial fresh install removed (user files kept)" >&2
+    fi
+}
+
 on_exit() {
     rc=$?
     trap - EXIT INT TERM
-    if [ "$install_done" != "1" ] && [ "$upgrade" = "1" ] && [ -n "$backup_dir" ]; then
-        rollback_upgrade
+    if [ "$install_done" != "1" ]; then
+        if [ "$upgrade" = "1" ] && [ -n "$backup_dir" ] && [ "$install_started" = "1" ]; then
+            rollback_upgrade
+        elif [ "$existing" = "0" ]; then
+            if [ "$install_started" = "1" ]; then
+                cleanup_fresh
+            elif [ "$root_created" = "1" ]; then
+                rmdir "$root" 2>/dev/null || true
+            fi
+        fi
     fi
-    rm -rf "$work" 2>/dev/null || true
+    if [ -f "$work/rollback-fail" ]; then
+        # FI-D01: automatic restore failed -> keep the backup so the user can recover; the
+        # rollback message already prints its path.
+        echo "upgrade: automatic restore failed; backup kept at $backup_dir (do not delete until recovered)" >&2
+    else
+        rm -rf "$work" 2>/dev/null || true
+    fi
     exit "$rc"
 }
 trap on_exit EXIT INT TERM
@@ -365,6 +609,7 @@ record_file() {
     printf '%s\t%s\t%s\n' "$kind" "$rel" "$sha" >> "$work/files.tsv"
 }
 
+install_started=1
 record_mkdir "$libdir/bin"
 if [ ! -d "$bindir" ]; then
     mkdir "$bindir" 2>/dev/null || die "cannot create $bindir"
@@ -475,6 +720,14 @@ if [ "$modify_path" = "1" ]; then
         } >> "$profile"
     fi
     printf '%s\t%s\n' "$marker" "$profile" >> "$work/profiles.tsv"
+fi
+
+# ---- post-install verification (FI-FIND-01) --------------------------------
+# 1) every copied file matches the sha256 recorded from the (already validated) source;
+# 2) the installed compiler actually runs (`lanc --version` prints and exits 0).
+# On failure: upgrade -> rollback to backup (verified); fresh -> partial install cleaned up.
+if ! verify_installed_tree; then
+    die "post-install verification failed; refusing to declare a corrupt install (upgrade: rolling back / fresh: cleaning up)"
 fi
 
 # ---- install-manifest.json (D61: the only uninstall whitelist) --------------
