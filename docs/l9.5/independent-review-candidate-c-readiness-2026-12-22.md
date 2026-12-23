@@ -504,3 +504,16 @@
 - **IR-39 OPEN**（API R27 仍公开；用户未删/未决；不写已删）；IR-35/38/28 OPEN；C+3/C+2 归档完整；C+3 冻结/未发布；发布冻结；F-04 CWL；v18 一致；**未新增 IR**。
 - **v19 计数不变**：40 发现；CLOSED 23；CWL 1；FIXED 4；PARTIAL 4；OPEN 8（P0 3：IR-01/02/03；P2 5：IR-28/29/35/38/39）。
 - **P19b**：docs/verify commit 后以 git 版本复核；C03/E03-Linux 结果；Windows round2（用户窗口）；R16 CI 回填；R17+；IR-39；F-03/F-02；C+3/发布；P0 不 waiver；L2。
+
+---
+
+## 25. P19b：IR-39 删除独立复核（CLOSED）+ docs `94303964` + v20（2026-12-24 07:45–08:45）
+
+> 详证：`independent-review-p19b-ir39-closed-docs-2026-12-24.md`；矩阵 P19b；状态 v20；复评 §30。
+
+- **IR-39 → CLOSED_BY_REVIEW**（独立 API `[]`/`[]`；remote tags 空；release.yml 停用；C+3 未上传；dev-latest 不再公开；用户删除已生效）；可写“已删（独立 API 复核）”；发布冻结/不发布不变。
+- **v20（40 发现）**：CLOSED_BY_REVIEW **24**（P0 1/P1 7/P2 16 含 IR-40、IR-39）+ CWL 1 + FIXED 4 + PARTIAL 4 + **OPEN 7**（P0 3：IR-01/02/03；P2 4：IR-28/29/35/38；P1 0）。
+- **docs `94303964` 复核通过**：24 文件全 docs 范围；GL-05 未关闭/GL-06 未完成/GL-07 0 fail+2/1 warn；示例 29/29、教程 19/19、片段 6/6；GL-06 D0 only 5355 行；HTML 312,043 B/`0d46e05d…` 匹配/overclaim 0/旧证据保留；R-11（`hashmap_entries`）/R-03/R-05/R-09 待；不代签关闭。
+- **R16 CI 待回填（pending）**；R17+ 未起；**verify/C03/E03-Linux/Windows round2 → P19c**。
+- **Lead 同步**：manifest ir39/open_ir v20/AGENTS/HANDOFF/19 D148/D126-D137 口径/docs 下轮；F-04 不动；P19c。
+- **不变**：29FI 23/6；readiness 4/24；F-03/F-02 OPEN；F-04 CWL；C+3 冻结；发布冻结；无发布；P0 不 waiver；L2；Gate-L NOT PASSED；1.0 未完成。

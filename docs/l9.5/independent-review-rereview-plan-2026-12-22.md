@@ -420,3 +420,20 @@
   6. **IR-38/28/35/29**：IR-38 owner 修复/决定；IR-35 余项；IR-28 triage；IR-29 D16/F-02；非阻断；P19b。
   7. **housekeeping**：verify 未跟踪 `*.pre-p10.bak` 不入库；`dist/linux/__pycache__/` 不入库；`gl-05-fragments-check-2026-12-22.json` 工作树变更归属 docs；P19b。
   8. **C+3/发布/状态**：C+3 内部冻结候选；发布冻结 D121–D126；正式发布待 1.0 全清单+全部门+全测试/验收+用户明确同意；C+2 保留（DEFECT 2；只读）；C+1/C 保留；B5 不入；P0 不 waiver；L2；F-04 CWL；F-03/F-02 OPEN；P19b 复核。
+
+---
+
+## 30. P19b（IR-39 CLOSED + docs `94303964` + v20）与 P19c 触发（2026-12-24 07:45–08:45）
+
+> 详证：`independent-review-p19b-ir39-closed-docs-2026-12-24.md`；矩阵 P19b；状态 v20。
+
+- **已核（P19b/task-31）**：IR-39 独立 API `releases=[]`/`tags=[]`、remote tags 空、release.yml 停用、C+3 未上传、dev-latest 不再公开 → **IR-39 → CLOSED_BY_REVIEW**；**v20：40/CLOSED 24/OPEN 7（P0 3：IR-01/02/03；P2 4：IR-28/29/35/38）**；docs `94303964`（24 文件 docs 范围；GL-05 未关闭/GL-06 未完成/GL-07 0 fail+2/1 warn；示例 29/29；HTML 312,043 B/`0d46e05d…` 匹配/overclaim 0/增量复评通过；R-11/R-03/R-05/R-09 待）；R16 CI 待回填；verify/Windows → P19c；无新 IR。
+- **Lead 同步（IR-39/v20）**：manifest `ir39` CLOSED/`open_ir` v20（`open_p2` 去 IR-39；`independent_commit` P19b commit）/`open_ir.ir39`；AGENTS L5/HANDOFF L7/L44/L77/19 **D148**；D126/D128/D137 口径“已删（独立 API 复核）”；docs 下轮同步（IR-39/v20/R16 CI/binary_stale/git_head）；F-04 不动。
+- **P19c 触发/复评项**：
+  1. **verify task-24**：commit + C03/E03-Linux 结果（新 md/json 已在工作树）+ Windows round2 结果（运行中；B01/B02/B03/B04/D01/E03；不写 29/29/不代签关闭）；F-03/F-02 OPEN；F-04 CWL。
+  2. **R16 CI 回填**：核仅 ci/release 未触发/dev-latest 无新增；R17+；GAP-03 OPEN/P0 不 waiver/H3 非性能基准；P19c 抽样。
+  3. **docs 下轮同步**：v20/IR-39 已删/CLOSED/HTML 已复核/R-11/R-03/R-05/R-09/R16；`gl-05-manual-verify.git_head`/`binary_stale`；旧 `gl-05-fragments-check` 保留。
+  4. **IR-28/29/35/38**：IR-38 owner 修复/决定；IR-35 余项；IR-28 triage；IR-29 D16/F-02；非阻断；P19c。
+  5. **C+3/发布/状态**：C+3 内部冻结候选；发布冻结 D121–D126；dev-latest 已删（API 复核）；release.yml 停用；正式发布待 1.0 全清单+全部门+全测试/验收+用户明确同意；C+2 保留（DEFECT 2；只读）；C+1/C 保留；B5 不入；P0 不 waiver；L2。
+  6. **清理**：verify 未跟踪 `*.pre-p10.bak`/`dist/linux/__pycache__/` 不入库；P19c。
+  7. **P0/Gate-L**：GAP-25/GL-11（B6-R16+）；P0 IR-01/02/03；P19c 复核。

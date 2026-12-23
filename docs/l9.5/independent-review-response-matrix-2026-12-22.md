@@ -638,3 +638,30 @@
 | **C+3/发布/状态** | C+2 9/9（88ff6f05）、C+3 10/10（98d3fd81）；C+3 内部冻结/未发布；发布冻结；dev-latest R27 无新增；v18 状态一致（open_ir v18/ir40 CLOSED/AGENTS/HANDOFF/19 D146）；F-04 未动；**未新增 IR** |
 | **计数（v19）** | **40 发现；CLOSED_BY_REVIEW 23 + CWL 1 + FIXED 4 + PARTIAL 4 + OPEN 8（P0 3：IR-01/02/03；P2 5：IR-28/29/35/38/39；P1 0）**；29FI 23/6；readiness 4/24/0/4/1/0 |
 | **P19b 待办** | docs task-26 commit；verify task-24 commit + C03/E03-Linux 结果；Windows round2（用户窗口）；R16 CI 回填；R17+；IR-39 用户；清理 `.bak`/`__pycache__` |
+
+---
+
+## P19b（task-31）：IR-39 删除独立复核（→ CLOSED_BY_REVIEW）+ docs `94303964` + v20（2026-12-24 07:45–08:45）
+
+> 详证：`independent-review-p19b-ir39-closed-docs-2026-12-24.md`；状态 v20；候选 C §25；复评 §30。**不新增 IR；不代签/不写 29/29/全过/发布；P0 不 waiver；L2**。
+
+### P19b 状态表（40 发现；v20）
+
+| 状态 | 计数 | 发现 |
+|---|---|---|
+| CLOSED_BY_REVIEW | **24** | P0 1：IR-31；P1 7：IR-05/07/15/20/26/32/36；P2 **16**：IR-13/14/17/18/19/21/23/25/27/30/33/34/37/24/40/**39** |
+| CLOSED_WITH_LIMITATIONS (user signoff) | 1 | IR-06（F-04；非全过） |
+| FIXED_AWAITING_REVIEW | 4 | IR-04/08/16/22 |
+| PARTIAL | 4 | IR-09/10/11/12 |
+| **OPEN** | **7** | **P0 3**：IR-01/02/03；**P2 4**：IR-28/29/35/38；P1 0 |
+
+### P19b 关键判定
+
+| 项 | 判定 |
+|---|---|
+| **IR-39** | **→ CLOSED_BY_REVIEW**：独立 API `releases?per_page=10`→`[]`（HTTP 200）、`tags?per_page=10`→`[]`（HTTP 200）；`git ls-remote --tags origin` 空；`release.yml` 停用（仅 workflow_dispatch/contents read/3 上传 if:false；`56b9f52b`）；C+3 未上传（无 Release/tag/assets；C+3 10/10、C+2 9/9）；dev-latest 不再公开；用户删除已生效；**可写“已删（独立 API 复核）”**；发布冻结/不发布不变 |
+| **docs `94303964`** | 通过（docs 范围 24 文件；无核心/CI/status；如实：GL-05 未关闭/GL-06 未完成/GL-07 0 fail+2/1 warn；示例 29/29、教程 19/19、片段 6/6；GL-06 D0 only 5355 行；HTML 312,043 B/`0d46e05d…` 独立匹配；overclaim 0；旧证据保留；新一期 HTML 增量复评通过；不代签关闭；R-11/R-03/R-05/R-09 待） |
+| **R16 CI / R17+** | 688ca501 已提交；**R16 CI 待回填 pending**（manifest）；R17+ 未起；release 未触发；P19c 核 |
+| **verify/Windows** | C03/E03-Linux 新 md/json 未 commit；runbook/夹具/脚本未 commit；Windows round2 运行中；→ **P19c**（不审/不代签） |
+| **状态/Lead 同步** | v19→v20：manifest `ir39`/`open_ir` v20（CLOSED 24/OPEN 7；`open_p2` 去 IR-39）/`independent_commit`；AGENTS/HANDOFF/19 **D148**；D126/D128/D137 口径“已删（独立 API 复核）”；docs 下轮同步；F-04 不动；P19c |
+| 总判定 | **Gate-L NOT PASSED；1.0 未完成；C+3 内部冻结候选；发布冻结；无发布；P0 不 waiver；L2**；29FI 23/6；readiness 4/24；F-03/F-02 OPEN；F-04 CWL |
