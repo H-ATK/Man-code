@@ -4,7 +4,7 @@
 >
 > **不写通过/发布**：Gate-L NOT PASSED；1.0 未完成；**D121–D126：整个 Man 语言设计彻底完成前不发布；不向 GitHub Release 发布任何产物；release.yml 已停（主线 `56b9f52b`：无 push 触发/上传 if:false/contents read；CI 正常）；**用户将删除已上传 Releases（P14 时 dev-latest=R27 仍存在；IR-39 待删/复核；未删前按历史存在、不新增、不宣传）**；内部测试包仅本地；dev-latest=R27 历史不新增**；无发布；C+2 保留缺陷候选；C+3 冻结候选**非 release-ready/未发布**（发布由用户；当前不建议）；P0 不 waiver；L2。
 >
-> **2026-12-24 06:3x 晨间（用户睡前授权 D137/D138；H3 已完成并双复核）**：**H3 SOAK PASSED（5639/5639/0；8h+3.08s；H3_EXIT=0）**；verify task-22 `1d880b94` + independent P15 `904c38c7`/P16 `712f0d79` 复核通过（P16 更正 `.log.txt` 为混合编码、非纯 UTF-8；SHA/计数/结论不变）；**Lead 采纳 D140：E02 → EXECUTED_VERIFY；29FI → 23 EXECUTED / 6 PARTIAL / 0 / 0（非 29/29；余 B01/B02/B03/B04/D01/E03）；IR-24 → CLOSED_BY_REVIEW；39 发现 v15：CLOSED_BY_REVIEW 22 / CLOSED_WITH_LIMITATIONS 1 / FIXED 4 / PARTIAL 4 / OPEN 8（P0 3：IR-01/02/03；P2 5：IR-28/29/35/38/39；P1 0）；readiness c3 4/24/0/4/1/0（release_gate_ready=false）**。H3 限制：单次 8h、C+2 E2 基线（非 C+3/E4 重跑）、主线 B6 夜间 29 提交并发→非静默/非性能基准、22:00/22:01 启动失败、200-deep 预期负例、非 clean VM；H3 不关 IR-29。**未变**：IR-28/35/38/39 OPEN；IR-39 dev-latest R27 仍公开（P15 API 复核；待用户删/决定；C+3 未上传）；F-03/F-02 OPEN；F-04 带限制关闭；C+3 内部冻结/未发布；发布冻结；无发布；P0 不 waiver；L2；Gate-L NOT PASSED；1.0 未完成。主线夜间已推 B6-R2→R14（22:10→06:01）；用户醒后待定：dev-latest 删除、正式发布/里程碑、C+3 后续、图标（用户自理）。**
+> **2026-12-24 06:3x 晨间（用户睡前授权 D137/D138；H3 已完成并双复核）**：**H3 SOAK PASSED（5639/5639/0；8h+3.08s；H3_EXIT=0）**；verify task-22 `1d880b94` + independent P15 `904c38c7`/P16 `712f0d79` 复核通过（P16 更正 `.log.txt` 为混合编码、非纯 UTF-8；SHA/计数/结论不变）；**Lead 采纳 D140：E02 → EXECUTED_VERIFY；29FI → 23 EXECUTED / 6 PARTIAL / 0 / 0（非 29/29；余 B01/B02/B03/B04/D01/E03）；IR-24 → CLOSED_BY_REVIEW；40 发现 v17：CLOSED_BY_REVIEW 22 / CLOSED_WITH_LIMITATIONS 1 / FIXED 4 / PARTIAL 4 / OPEN 9（P0 3：IR-01/02/03；P2 6：IR-28/29/35/38/39/40；P1 0；IR-40 待 P18c）；readiness c3 4/24/0/4/1/0（release_gate_ready=false）**。H3 限制：单次 8h、C+2 E2 基线（非 C+3/E4 重跑）、主线 B6 夜间 29 提交并发→非静默/非性能基准、22:00/22:01 启动失败、200-deep 预期负例、非 clean VM；H3 不关 IR-29。**未变**：IR-28/35/38/39 OPEN；IR-39 dev-latest R27 仍公开（P15 API 复核；待用户删/决定；C+3 未上传）；F-03/F-02 OPEN；F-04 带限制关闭；C+3 内部冻结/未发布；发布冻结；无发布；P0 不 waiver；L2；Gate-L NOT PASSED；1.0 未完成。主线夜间已推 B6-R2→R14（22:10→06:01）；用户醒后待定：dev-latest 删除、正式发布/里程碑、C+3 后续、图标（用户自理）。**
 
 - **并行推进（D142，07:2x 用户“能并行的直接并行”）**：主线继续 B6-R16（唯一 core writer；`l-borrow` 热区，不开第二条）；**verify task-24**（29FI 余 6 PARTIAL + F-03/F-02 余项 + C03 抓包）、**independent task-25**（P17 只读审计）、**docs task-26**（GL-05 手册/HTML + GL-06/07 + 状态同步）已启动；repair 待命；Gate-E/S/编辑器/Pure/UI/驱动/Man-App 不并行开工（门序）；不发布/C+3 冻结/P0 不 waiver/L2；需 UAC/窗口由 Lead/用户协调。
 
@@ -41,7 +41,7 @@
 - **新 gap（待修；repair 未交付；independent P10 初步：FI-FIND-01 P0 / FI-FIND-02 P1；P10 未定稿/未提交，HOLD）**：
   - **FI-FIND-01（D01，阻断；independent P10 初步定级 P0；待 P10 定稿）**：`install.sh` 升级/回滚不校验 payload；旧包 `bin/lanc` 截 0 字节仍 `--force` rc0；`lanc --version`/doctor 无输出 rc0 → 静默损坏安装；有效包重装恢复；tar 级损坏已捕获。
   - **FI-FIND-02（B08，F-02；P10 初步 P1）**：Linux fresh 安装 ENOSPC 留半装（无 manifest）；`--uninstall`/`--force` 拒绝；恢复=手工 rm -rf。
-- **readiness（D143 当前）**：**c3 4/24/0/4/1/0；c2 4/22/0/4/1/2；release_gate_ready=false**；**40 发现 v17：CLOSED_BY_REVIEW 22 / CLOSED_WITH_LIMITATIONS 1 / FIXED 4 / PARTIAL 4 / OPEN 9（P0 3：IR-01/02/03；P2 6：IR-28/29/35/38/39/40；P1 0）**；**IR-40（P2）状态滞后已修、待 P18 复核**；E02/H3/IR-24 已收；REL-07/09 PARTIAL；F-01 closed；F-04 带限制；C+3 非 release-ready。
+- **readiness（D143 当前）**：**c3 4/24/0/4/1/0；c2 4/22/0/4/1/2；release_gate_ready=false**；**40 发现 v17：CLOSED_BY_REVIEW 22 / CLOSED_WITH_LIMITATIONS 1 / FIXED 4 / PARTIAL 4 / OPEN 9（P0 3：IR-01/02/03；P2 6：IR-28/29/35/38/39/40；P1 0）**；**IR-40（P2）状态滞后已修、待 P18c 复核**；E02/H3/IR-24 已收；REL-07/09 PARTIAL；F-01 closed；F-04 带限制；C+3 非 release-ready。
 - **H3/IR-24（D140 验收）**：**H3 8h 完成并双复核**（5639/5639/0；8h+3.08s；H3 SOAK PASSED/H3_EXIT=0；200-deep 预期 exit=1；22:02 重启；并发非静默/非性能基准）；**E02 → EXECUTED_VERIFY；IR-24 → CLOSED_BY_REVIEW**；29FI 23/6/0/0；H3 不关 IR-29；证据：归档 `Man大文件\h3-2026-12-23\`（JSON SHA 8d71f211…）；verify `1d880b94`/independent `904c38c7`；摘要已更新。
 - **C+2/C+3**：**C+2 含 install.sh 缺陷 → 不可 release-ready/发布阻断**；修复→clean VM 复测→**C+3 已冻结候选（D119/D120；非 release-ready/未发布）**；C+2 E2 保留为缺陷/证据候选，不静默改；**无发布**。
 - **P10 初步（未定稿/未提交）**：FI-FIND-01 **P0**；FI-FIND-02 **P1**；F-04 `CLOSED_WITH_LIMITATIONS` 不变（§3 已同步 15/11/2/1；FI-FIND P0/P1）；IR-30 → CLOSED_BY_REVIEW（P10 草案；文档已补；待定稿落库）；IR-29 仍开；readiness 4/22/0/4/1/0 未反映 2 gaps（待 P10/verify）。
@@ -74,7 +74,7 @@
 5. **F-03/F-02 关闭**（F-02 余项、FI 修复/复测、H3、P0、IR-22/29/33（+IR-24/28）、independent/Lead）；**C+2 发布/C+3 决策**（用户；当前非 release-ready/未发布）。
 6. **Pure/嵌入式/独立生态**：D109–D111 设计；嵌入式 32 位先便宜 MCU；Xtensa Tier3 spike；Pure 安全/CLI/文件索引/安全组/IP；均不抢主线（Gate-L 后发力）；设计/需求稿未实现。
 7. **独立评审 P10**：FI-FIND-01/02 定级、F-04/F-03 口径、IR-29/33/28、IR-30 落库、readiness；**草稿已交/未定稿/未提交；HOLD 只读/待命**。
-8. **不收尾/不发布**：Gate-L NOT PASSED；1.0 未完成；无发布；P0 不 waiver；L2；C+2/C+3 非 release-ready；F-04 带限制关闭；F-03/F-02 OPEN；IR-28/29/35/38/39/40 OPEN（IR-40 待 P18）；29FI 23/6/0/0（6 PARTIAL：B01/B02/B03/B04/D01/E03）；IR-39 dev-latest R27 仍公开（待用户删/决定）；P0 OPEN。
+8. **不收尾/不发布**：Gate-L NOT PASSED；1.0 未完成；无发布；P0 不 waiver；L2；C+2/C+3 非 release-ready；F-04 带限制关闭；F-03/F-02 OPEN；IR-28/29/35/38/39/40 OPEN（IR-40 待 P18c）；29FI 23/6/0/0（6 PARTIAL：B01/B02/B03/B04/D01/E03）；IR-39 dev-latest R27 仍公开（待用户删/决定）；P0 OPEN。
 
 ## 5. 给各 AI 的开工指令（17:35）
 
