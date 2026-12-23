@@ -7,7 +7,7 @@
   "auto_round_status": "B5-R28 完成（GAP-03 &mut T 参数基础贷款；borrow_soundness 47；测试 1774；门 1774/0/6/146+QEMU 8/8；R28 ci success 仅 ci）；**用户 2026-12-23 21:0x 本轮结束后先暂停：B5-R29+ 不自动开，待用户恢复**",
   "handoff_doc": "C:/Users/20823/Desktop/Man语言开发/规划清单/Man交接清单.md（2026-12-19 迁入项目仓；滚动交接清单：每轮结束直接覆盖“进行到哪一步/下一步做什么”；无 workspace 镜像；已列入 workspace 恢复清单检查）",
   "final_audit": "docs/l9.5/final-audit-2026-12-18-100.md（100/100 收口审计：91–100 已完成/未做/问题/继续方式；Gate-L 未过、无发布；额度用尽→自动轮次停止，需用户续期后从第 243 轮继续）；90/90 见 docs/l9.5/final-audit-2026-12-18-90.md；80/80 见 docs/l9.5/final-audit-2026-12-18-80.md；70/70 见 docs/l9.5/final-audit-2026-12-17-70.md；60/60 见 final-audit-2026-12-17-60.md；50/50 见 final-audit-2026-12-16-50.md",
-  "updated_at": "2026-12-23T21:05:47+08:00",
+  "updated_at": "2026-12-23T21:20:00+08:00",
   "commit": "c5f02341",
   "docs_commit": "4071026d",
   "worktree_clean": false,
@@ -984,5 +984,15 @@
     "severity": "P2",
     "note": "dev-latest prerelease still public (R27/B5; non-C+3; id 479127198; updated 20:20:59+08; tag dev-latest->ad1369bb); user said will delete; P14 flag wording inconsistency; pending user deletion of Release+tag + recheck; if kept historical, correct D124/D126/AGENTS/HANDOFF; no C+3 upload; release.yml remains disabled"
   },
-  "independent_commit": "df364ff5"
+  "independent_commit": "df364ff5",
+  "brand_icon": {
+    "status": "design_asset_generated_not_integrated",
+    "date": "2026-12-23",
+    "dir": "assets/brand/man-icon",
+    "spec": "white background; Georgia Bold \"Man\" ink #21152F; 5 purple petals only above text; base #58269A / mid #7C44C9 / tip #BE96F5; no petals below/sides; files: 1024/512/256/128/64/48/32/16 PNG, multi-size ICO, preview, make_icon.py, README",
+    "integrated": false,
+    "not_a_launcher": true,
+    "c3_unchanged": true,
+    "next": "user feedback on petals/color/font/rounded/transparent; integration into Man terminal shortcut/installer/editor/Pure requires separate build+retest; no release"
+  }
 }

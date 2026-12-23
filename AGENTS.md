@@ -41,6 +41,7 @@
 | D108/D109 | 服务器删除；聚焦嵌入式+独立生态；Xtensa Tier 3 规划；Pure 安全口径；F-04 带限制关闭；恢复优先级；开放生态 | 19 §4.31–§4.32 |
 | D110/D111 | Pure CLI/凭据/改密（每窗口 step-up/TPM 密封/Argon2id/改密带外）；文件索引 DB（默认关）、安全组（本地）、可疑痕迹、IP 国家风险 | 19 §4.33–§4.34；Pure 14/22/13 |
 | D112 | Pure 默认应用：Firefox（隔离 Linux VM/PCK，非原生；原生移植不承诺；自研浏览器后置/不进 1.0=后续新项、非既有清单排除）、图片查看/编辑、视频播放；目录/构建白名单（文件与执行保护，不是网络安全组）**（用户 17:1x 已确认两项口径）；BOMB-APP6..8 追加 Must** | 19 §4.35；Pure 23/24/22 §13.4；BOMB-APP6..8 |
+| D129 | **Man 品牌图标**（用户要求白底 + 文字上方花瓣）：`assets/brand/man-icon/`（1024/各尺寸 PNG + 多尺寸 ICO + 生成脚本/README）；Georgia Bold `Man` 深墨紫 + 5 片紫色花瓣仅在上方；**仅设计资产、未接入 C+3/安装器/快捷方式/编辑器**；不发布、不改 C+3；P0 不 waiver；L2 | 19 §4.52；`assets/brand/man-icon/README.md` |
 | D128 | **P14/IR-39**：dev-latest 仍存在（R27；非 C+3）；D126/AGENTS“用户删”措辞不一致→**待用户删除 Release+tag 并复核**；未删前写“将删除/尚未删/历史不新增”；C+3 永不上传；release.yml 保持停用；39 发现/OPEN 9（P0 3；P2 6：IR-24/28/29/35/38/39）；29FI 22/7/0/0；P0 不 waiver；L2 | 19 §4.51 |
 | D127 | **IR-38 跨平台复现**（verify `1b3074a7`）：Linux/C+3 clean VM 损坏已装 manifest → version/doctor 0/0 不告警；Linux plain/force uninstall rc1 安全；Windows Inno 卸载安全；IR-38 仍 OPEN P2、不阻断冻结/FI；建议 P14 诊断/恢复 UX+文档；29FI 22/7/0/0；IR-35 OPEN；F-02/F-03；不发布；P0 不 waiver；L2 | 19 §4.50 |
 | D126 | **发布 workflow 已停**（主线 `56b9f52b`；Lead 核对）：release.yml 移除 push 触发/仅 workflow_dispatch 构建自检、3 处上传 `if: false`、contents: read；无自动 Release；CI/源码/提交正常；**用户将删除已上传 Releases（P14 20:4x 时 dev-latest 仍存在；IR-39 待删/复核；未删前按历史存在、不新增、不宣传；不得写已删）**；dev-latest=R27 历史不新增；D125 设计清单已写；正式发布再恢复；P0 不 waiver；L2 | 19 §4.49 |
