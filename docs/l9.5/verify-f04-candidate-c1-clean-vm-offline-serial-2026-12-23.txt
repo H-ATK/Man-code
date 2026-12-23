@@ -1,0 +1,79 @@
+bash /opt/man-test/run-offline.sh
+[?2004l=== MAN C+1 CLEAN VM OFFLINE TEST START 2026-12-23T03:43:20Z host=man-c1-vm ===
+OS=Ubuntu 24.04.5 LTS kernel=6.8.0-155-generic
+NET ifaces: lo 
+ISOLATION: -nic none (only lo expected)
+Filesystem      Size  Used Avail Use% Mounted on
+/dev/vda1        11G  2.4G  8.3G  23% /
+--- A. C+1 tar fresh install /opt/man-c1 ---
+PASS: A1 C+1 tar install.sh --prefix /opt/man-c1 exit0
+PASS: A2 C+1 tar lanc --version
+lanc 0.1.0 (commit 6881e9a3d0b5be7d5e9daeed5185c2c8c0a4bbf12a7972fc89382479b09c3482)
+LLVM 23.1.7
+host x86_64-unknown-linux-gnu
+PASS: A3 tar lanc commit E(6881e9a3)
+PASS: A4 tar lanc LLVM 23.1.7
+PASS: A5 C+1 tar lanc doctor exit0
+PASS: A6 tar doctor 0 errors 0 warnings
+PASS: A7 installed manifest commit E
+PASS: A8 installed sbom.spdx.json (C+1 tar)
+PASS: A9 installed sbom license MITNC
+PASS: A10 installed sbom SPDX-2.3
+PASS: A11 installed LICENSE MITNC (NO CLAUDE)
+PASS: A12 C+1 tar uninstall exit0
+PASS: A13 uninstall: bin/lanc removed
+PASS: A14 uninstall: lib/man removed
+PASS: A15 uninstall: user file kept
+PASS: A16 second uninstall idempotent exit0
+--- B. real upgrade C -> C+1 -> rollback C (same prefix /opt/man-c) ---
+PASS: B1 C tar install exit0
+PASS: B2 baseline C version commit C
+PASS: B3 baseline C doctor 0/0
+PASS: B4 upgrade C->C+1 (--force) exit0
+PASS: B5 upgraded version commit E
+PASS: B6 upgraded version LLVM 23.1.7
+PASS: B7 upgraded doctor exit0
+PASS: B8 upgraded doctor 0/0
+PASS: B9 upgraded manifest commit E
+PASS: B10 upgraded install has sbom.spdx.json
+PASS: B11 upgrade: user file kept
+PASS: B12 rollback C+1->C (--force) exit0
+PASS: B13 rollback version commit C
+PASS: B14 rollback doctor 0/0
+PASS: B15 rollback C: C+1-only sbom removed (C has no SBOM)
+PASS: B16 rollback: user file kept
+PASS: B17 uninstall exit0
+PASS: B18 uninstall: bin/lanc removed
+PASS: B19 uninstall: lib/man removed
+PASS: B20 uninstall: user file kept
+--- C. deb C+1 fresh install + C->C+1 deb upgrade (Ubuntu native dpkg) ---
+PASS: C1 dpkg -i C+1 deb exit0
+PASS: C2 deb version commit E
+PASS: C3 deb version LLVM 23.1.7
+PASS: C4 deb doctor exit0
+PASS: C5 deb doctor 0/0
+PASS: C6 deb sbom @ /usr/lib/man-lang
+PASS: C7 deb sbom @ /usr/share/man-lang
+PASS: C8 deb sbom two copies identical
+PASS: C9 deb sbom license MITNC
+PASS: C10 dpkg -r C+1 deb exit0
+PASS: C11 deb remove: /usr/bin/lanc absent
+PASS: C12 deb remove: /usr/lib/man-lang absent
+PASS: C13 deb remove: user file kept
+PASS: C14 dpkg -i C deb exit0
+PASS: C15 C deb version commit C
+PASS: C16 deb upgrade C->C+1 (dpkg -i) exit0
+PASS: C17 deb upgraded version commit E
+PASS: C18 deb upgraded doctor 0/0
+PASS: C19 deb upgraded manifest commit E
+PASS: C20 deb upgraded has sbom
+PASS: C21 dpkg -r after upgrade exit0
+PASS: C22 deb remove2: /usr/bin/lanc absent
+PASS: C23 deb remove2: /usr/lib/man-lang absent
+--- D. rpm C+1 --root install/query/erase (rpm in clean VM; payload extraction limitation noted) ---
+NOTE/ENV: rpm not installed in this clean VM (apt skipped: guest apt slow/blocked); C+1 rpm covered by WSL rpm 6.0.1 (23 PASS/0 FAIL) + audit-packages; C clean VM covered rpm --root for C
+--- E. hello build/run (VM env note) ---
+NOTE/ENV: lanc new hello exit=127 (expected QEMU TCG bundled ld.lld segfault; environment limitation; covered by C+1 CI/release linux-full)
+=== MAN C+1 CLEAN VM OFFLINE TEST SUMMARY: pass=59 fail=0 note=2 ===
+Powering off.
+[  600.916234] reboot: Power down

@@ -1,0 +1,176 @@
+{
+  "schema": "man-f04-candidate-c1-clean-vm/v1",
+  "generated_at": "2026-12-23T11:52:34+08:00",
+  "operator": "并行 AI-2 verify-release (task-14)",
+  "candidate": {
+    "label": "C+1（缺陷候选；非 release-ready）",
+    "short": "6881e9a3",
+    "full": "6881e9a3d0b5be7d5e9daeed5185c2c8c0a4bbf12a7972fc89382479b09c3482",
+    "source_short": "1f0e715c",
+    "source_full": "1f0e715cc603d289922dfb2a73e73312fd44bc6797479b6e8fa3fa5bab441eed",
+    "base_short": "b1d569b8",
+    "carrier": "Man大文件/candidate-c1-6881e9a3（C+1 归档；保留）",
+    "note": "C+1 clean Linux VM：C+1 资产（E 构建）；与 C clean VM 分开、不回填；Linux 路径不受 Windows 打包缺陷（IR-26/IR-27 uuid.lib）影响；C+1 因 F-04 Windows 未通过/打包缺陷保留缺陷候选、非 release-ready；C+1/E 不移动；C 归档不动"
+  },
+  "image": {
+    "file": "noble-server-cloudimg-amd64.img",
+    "name": "Ubuntu 24.04.5 LTS cloud image",
+    "bytes": 607831552,
+    "sha256": "8b30889c4dd7210ebb9a875fb57ea0a678064afcbeea2c73fc921352dacf8757",
+    "source": "TUNA ubuntu-cloud-images noble/current（与 C clean VM 同一镜像；TUNA SHA256SUMS 匹配）",
+    "evidence": "docs/l9.5/verify-f04-cloud-image-2026-12-22.txt",
+    "note": "与 C clean VM 相同官方 cloud image（本地 Man大文件/f04-cloud/noble-server-cloudimg-amd64.img；607,831,552B sha256 8b30889c…）；fresh overlay 12G"
+  },
+  "vm": {
+    "hypervisor": "QEMU on Windows 11 host; TCG -cpu max -smp 2 -m 4G（无管理员/UAC/提权）；qemu-system-x86_64",
+    "overlay": "fresh qcow2 overlay 12G（overlay-c1；backing=noble cloud image）；cloud-init NoCloud（SMBIOS serial ds=nocloud-net）",
+    "phase1_online": "user-net；cloud-init 注入脚本；assets 从宿主 HTTP 取；apt 跳过（guest 外网 apt 慢/被阻）；结束 poweroff",
+    "offline": "phase2 -nic none；NET ifaces: lo only；assets 本地 /opt/man-test",
+    "test_trigger": "root shell on serial console（TCP serial）执行 bash /opt/man-test/run-offline.sh；结束 poweroff -f",
+    "clean": "pristine Ubuntu 24.04 cloud image + fresh overlay；单次 VM；虚拟（非物理/非 air-gap）",
+    "elevation": "none on host；guest root only；无 UAC/管理员/提权",
+    "os": "OS=Ubuntu 24.04.5 LTS kernel=6.8.0-155-generic",
+    "net": "NET ifaces: lo",
+    "isolation": "ISOLATION: -nic none (only lo expected)"
+  },
+  "assets": {
+    "c1_archive": "Man大文件/candidate-c1-6881e9a3",
+    "c1_tar": {
+      "name": "man-lang-0.1.0-linux-x86_64-full.tar.gz",
+      "bytes": 174038103,
+      "sha256_prefix": "05971f24c9090ebe"
+    },
+    "c1_deb": {
+      "name": "man-lang_0.1.0_amd64.deb",
+      "bytes": 172850064,
+      "sha256_prefix": "69a60e1f74af52a6"
+    },
+    "c1_rpm": {
+      "name": "man-lang-0.1.0-1.x86_64.rpm",
+      "bytes": 129311768,
+      "sha256_prefix": "c72a9f2dbf6f9647"
+    },
+    "c_tar": {
+      "name": "man-lang-0.1.0-linux-x86_64-full.tar.gz",
+      "bytes": 174031668,
+      "sha256_prefix": "802addbf63ab2b54"
+    },
+    "c_deb": {
+      "name": "man-lang_0.1.0_amd64.deb",
+      "bytes": 172845354,
+      "sha256_prefix": "9eeb81ae32eb8f26"
+    },
+    "install_sh": "C+1 F tree dist/linux/install.sh（与 C 相同）",
+    "fixtures": "无（C+1 真实资产升级/回滚；C clean VM 的 A↔B fixture 失败注入见 C 证据）",
+    "note": "sha256 前缀；完整 64 位见 C+1 归档 ARCHIVE-SHA256.json；C 资产用于升级/回滚基线"
+  },
+  "results": {
+    "pass": 59,
+    "fail": 0,
+    "note": 2,
+    "summary": "=== MAN C+1 CLEAN VM OFFLINE TEST SUMMARY: pass=59 fail=0 note=2 ===",
+    "raw": "docs/l9.5/verify-f04-candidate-c1-clean-vm-offline-serial-2026-12-23.txt",
+    "passes": [
+      "A1 C+1 tar install.sh --prefix /opt/man-c1 exit0",
+      "A2 C+1 tar lanc --version",
+      "A3 tar lanc commit E(6881e9a3)",
+      "A4 tar lanc LLVM 23.1.7",
+      "A5 C+1 tar lanc doctor exit0",
+      "A6 tar doctor 0 errors 0 warnings",
+      "A7 installed manifest commit E",
+      "A8 installed sbom.spdx.json (C+1 tar)",
+      "A9 installed sbom license MITNC",
+      "A10 installed sbom SPDX-2.3",
+      "A11 installed LICENSE MITNC (NO CLAUDE)",
+      "A12 C+1 tar uninstall exit0",
+      "A13 uninstall: bin/lanc removed",
+      "A14 uninstall: lib/man removed",
+      "A15 uninstall: user file kept",
+      "A16 second uninstall idempotent exit0",
+      "B1 C tar install exit0",
+      "B2 baseline C version commit C",
+      "B3 baseline C doctor 0/0",
+      "B4 upgrade C->C+1 (--force) exit0",
+      "B5 upgraded version commit E",
+      "B6 upgraded version LLVM 23.1.7",
+      "B7 upgraded doctor exit0",
+      "B8 upgraded doctor 0/0",
+      "B9 upgraded manifest commit E",
+      "B10 upgraded install has sbom.spdx.json",
+      "B11 upgrade: user file kept",
+      "B12 rollback C+1->C (--force) exit0",
+      "B13 rollback version commit C",
+      "B14 rollback doctor 0/0",
+      "B15 rollback C: C+1-only sbom removed (C has no SBOM)",
+      "B16 rollback: user file kept",
+      "B17 uninstall exit0",
+      "B18 uninstall: bin/lanc removed",
+      "B19 uninstall: lib/man removed",
+      "B20 uninstall: user file kept",
+      "C1 dpkg -i C+1 deb exit0",
+      "C2 deb version commit E",
+      "C3 deb version LLVM 23.1.7",
+      "C4 deb doctor exit0",
+      "C5 deb doctor 0/0",
+      "C6 deb sbom @ /usr/lib/man-lang",
+      "C7 deb sbom @ /usr/share/man-lang",
+      "C8 deb sbom two copies identical",
+      "C9 deb sbom license MITNC",
+      "C10 dpkg -r C+1 deb exit0",
+      "C11 deb remove: /usr/bin/lanc absent",
+      "C12 deb remove: /usr/lib/man-lang absent",
+      "C13 deb remove: user file kept",
+      "C14 dpkg -i C deb exit0",
+      "C15 C deb version commit C",
+      "C16 deb upgrade C->C+1 (dpkg -i) exit0",
+      "C17 deb upgraded version commit E",
+      "C18 deb upgraded doctor 0/0",
+      "C19 deb upgraded manifest commit E",
+      "C20 deb upgraded has sbom",
+      "C21 dpkg -r after upgrade exit0",
+      "C22 deb remove2: /usr/bin/lanc absent",
+      "C23 deb remove2: /usr/lib/man-lang absent"
+    ],
+    "fails": [],
+    "notes": [
+      "rpm not installed in this clean VM (apt skipped: guest apt slow/blocked); C+1 rpm covered by WSL rpm 6.0.1 (23 PASS/0 FAIL) + audit-packages; C clean VM covered rpm --root for C",
+      "lanc new hello exit=127 (expected QEMU TCG bundled ld.lld segfault; environment limitation; covered by C+1 CI/release linux-full)"
+    ]
+  },
+  "groups": {
+    "A_c1_tar_fresh": "C+1 tar install /opt/man-c1；--version commit E+LLVM 23.1.7；doctor 0/0；manifest commit E；sbom.spdx.json 安装（SPDX-2.3/LicenseRef-MITNC）；LICENSE MITNC；uninstall 零残留；用户文件保留；二次卸载幂等（A1–A16 PASS）",
+    "B_real_upgrade_rollback": "C tar 安装 → C+1 tar --force 升级（version commit E/LLVM 23.1.7/doctor 0-0/manifest E/sbom 存在/用户文件保留）→ C --force 回滚（version commit C/doctor 0-0；C+1-only sbom 移除；用户文件保留）→ uninstall 零残留（B1–B20 PASS）",
+    "C_deb": "C+1 deb dpkg -i；version commit E+LLVM 23.1.7；doctor 0-0；sbom 两路径（/usr/lib/man-lang + /usr/share/man-lang）一致且 MITNC；dpkg -r 零残留/用户文件保留；C deb → C+1 deb 升级（version E/doctor 0-0/manifest E/sbom/零残留）（C1–C23 PASS）",
+    "D_rpm": "NOT TESTED in VM：apt 跳过→guest 无 rpm（NOTE）；C+1 rpm 由 WSL rpm 6.0.1（23 PASS/0 FAIL）+ audit-packages 覆盖；C clean VM 已验 rpm --root（C）",
+    "E_hello": "本轮 VM 内未有效断言：A 已卸载 /opt/man-c1 → E 执行 `/opt/man-c1/bin/lanc new hello` exit=127（路径不存在；脚本顺序问题；非 TCG 断言）；C+1 hello build/run 证据=C+1 release linux-full 干净 env 验收（success）+ CI linux-full；TCG bundled ld.lld 环境限制仍注"
+  },
+  "rpm": {
+    "tested": false,
+    "reason": "rpm not installed in clean VM (apt skipped: guest apt slow/blocked); C+1 rpm covered by WSL rpm 6.0.1 (23 PASS/0 FAIL) + audit-packages; C clean VM covered rpm --root for C"
+  },
+  "hello": {
+    "tested": false,
+    "exit": 127,
+    "reason": "/opt/man-c1 removed in A before E (script ordering limitation; not a TCG assertion)",
+    "coverage": "C+1 release linux-full acceptance (clean-env doctor/hello/build/run; success) + CI linux-full; TCG bundled ld.lld env limit remains noted"
+  },
+  "f03_f04": {
+    "f04_linux_c1": "C+1 clean Linux VM 离线安装/升级/回滚/卸载（VM；-nic none；C+1 资产；59 PASS/0 FAIL/2 NOTE）；与 C clean VM 分开",
+    "f04_windows": "F-04 Windows 未通过（Lead clean Win11：C+1 full/Inno 缺 uuid.lib；IR-26 P1；IR-27 P2）；C+1 非 release-ready；C+2 计划=C+1+package.ps1 修复（修复 AI WIP；Lead 定）",
+    "f04": "OPEN（Windows 未通过；Fedora clean VM 28/0 PASS（C 资产）；C+1 clean Linux VM 本文件 59/0；RHEL/Rocky、arm64、物理待）",
+    "f03": "OPEN（IR-08 重开；需 C+2 修复重打 + clean Win11 复测 + independent/Lead）",
+    "f01": "CLOSED_BY_REVIEW（Lead 签核；元数据独立；不受 Windows 打包缺陷影响）",
+    "ir22": "FIXED_AWAITING_REVIEW",
+    "ir26_27": "OPEN（uuid.lib/28 libs；clean-PATH/CI 未检出）"
+  },
+  "limits": [
+    "VM（QEMU TCG）非物理机/非 air-gap；guest 无 rpm（apt 跳过）→ C+1 rpm --root clean-VM 未验（WSL rpm 23 PASS + audit-packages + C clean VM 覆盖）",
+    "E hello 未有效断言（exit=127 路径不存在；脚本顺序；非 TCG 断言）；C+1 hello 见 release linux-full 验收 + CI；真机/GHA 证据另见 C+1 CI/release",
+    "C+1 非 release-ready（Windows 打包缺陷 IR-26/27；Linux 不受影响）；F-03/IR-08/F-04/F-02/H3/29 FI/P0 OPEN；F-01 closed metadata",
+    "C 与 C+1 分开；不回填 C；C/C+1 归档不移动；B5 不入 C+1；不写通过"
+  ],
+  "next": [
+    "C+2 修复重打后按 V-481 + clean-SDK smoke + clean Win11 证据复审；Fedora 已验（C）；Rocky/RHEL 可选；arm64/物理 ENV_BLOCKED",
+    "C+1 clean VM 余项（rpm --root if rpm available；硬盘满/断电等 F-02 余项）；不写通过"
+  ]
+}

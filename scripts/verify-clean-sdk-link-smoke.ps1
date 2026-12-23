@@ -48,7 +48,9 @@ try {
     Add-Type -AssemblyName System.IO.Compression.FileSystem
     $zip = [System.IO.Compression.ZipFile]::OpenRead($zipPath)
     try {
-        $names = @($zip.Entries | ForEach-Object { $_.FullName })
+        # 归一化 zip 条目分隔符：.NET Framework 读取某些 zip 时 FullName 可能返回 '\'（即使原始条目为 '/'）；
+        # 统一成 '/' 后再做 um/ucrt/msvc/clang/required 匹配（C+1 发布 zip 与 repair-482 本地重建 zip 均覆盖）。
+        $names = @($zip.Entries | ForEach-Object { ($_.FullName -replace '\\', '/') })
         $manifestEntry = $zip.Entries | Where-Object { $_.FullName -eq 'manifest.json' } | Select-Object -First 1
         $manifest = $null
         if ($manifestEntry) {
