@@ -19,7 +19,7 @@ use std::fmt;
 /// **v1 的两个保守选择**（见设计 §3）：
 /// - `Index` 不记具体下标 → `a[0]` 与 `a[1]` 视为同一路径
 /// - `Deref` 不记被解引用的指针 → `*p` 与 `*q` 视为同一路径
-#[derive(Clone, Debug, PartialEq, Eq, Hash)]
+#[derive(Clone, Debug, PartialEq, Eq, Hash, PartialOrd, Ord)]
 pub enum Segment {
     Field(String),
     Index,

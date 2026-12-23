@@ -18,6 +18,10 @@ use l_types::TypeTable;
 
 use crate::{conflicts, Borrow, BorrowKind, Segment};
 
+/// B6-R8：枚举 payload 基条目（内层前缀, 基）与映射表（避免复杂类型字面量；clippy::type_complexity）。
+type EnumBaseEntry = (Vec<Segment>, RefBase);
+type EnumBaseMap = HashMap<(u32, u32, u32), Vec<EnumBaseEntry>>;
+
 pub fn check(mir: &Mir, types: &TypeTable) -> Vec<Diagnostic> {
     let mut diags = Vec::new();
     for f in &mir.fns {
@@ -493,14 +497,16 @@ fn check_fn(f: &MirFn, types: &TypeTable, diags: &mut Vec<Diagnostic>) {
     let mut field_base: HashMap<(u32, Vec<Segment>), RefBase> = HashMap::new();
     // B6-R4：枚举变体 payload 基贷款——`let e = E::A(&mut x)` 聚合赋值按 (e, 变体, payload 下标) 记录基；
     // match 绑定 `E::A(r)`（`EnumPayload` 赋给 ref 局部 r）继承该基 → `&mut *r` 重借改挂 x。
-    let mut enum_base: HashMap<(u32, u32, u32), RefBase> = HashMap::new();
+    // B6-R8：值改为 Vec<(内层前缀, 基)>——嵌套 payload（`E::A(Inner)` 里 `Inner.r`）可带内层前缀。
+    let mut enum_base: EnumBaseMap = HashMap::new();
     // B6-R3：聚合字段列表（目标、字段前缀、基）——创建事实后给对应事实标 `holder_path`，供 `*w.a`/`*w.b` 读写映射。
     let mut field_list: Vec<(u32, Vec<Segment>, RefBase)> = Vec::new();
     // B6-R5：**数组元素 / Vec 元素**按元素下标记基——数组按聚合下标 `[Field("#i")]`；Vec 在入口块按
     // `vec_push` 推入序号 `[Field("#i")]`（`vec_push(v,&mut a)` 第 0 个 → #0）。非入口块 push / 重赋 /
     // VecNew 重置；动态下标（常量下标缺失）→ `[Index]` key（混合基不映射，回退旧行为/保守）。
-    let mut vec_next: HashMap<u32, u32> = HashMap::new();
-    let mut vec_ambig: BTreeSet<u32> = BTreeSet::new();
+    // B6-R8：Vec 映射键改为 `(根局部, 字段前缀)`——支持结构体字段里的 Vec（`vec_push(s.v, &mut a)` → `[Field v, #0]`）。
+    let mut vec_next: HashMap<(u32, Vec<Segment>), u32> = HashMap::new();
+    let mut vec_ambig: BTreeSet<(u32, Vec<Segment>)> = BTreeSet::new();
     for (bi, block) in f.blocks.iter().enumerate() {
         for stmt in &block.stmts {
             let Statement::Assign { place, value } = stmt else {
@@ -581,8 +587,35 @@ fn check_fn(f: &MirFn, types: &TypeTable, diags: &mut Vec<Diagnostic>) {
                                 _ => 0,
                             };
                             for (i, b) in bases.iter().enumerate().skip(1) {
-                                if let Some(b) = b {
-                                    enum_base.insert((target, variant, (i - 1) as u32), b.clone());
+                                let pi = (i - 1) as u32;
+                                match b {
+                                    Some(b) => {
+                                        // 直接引用 payload（`E::A(&mut x)`）：内层前缀为空。
+                                        enum_base
+                                            .entry((target, variant, pi))
+                                            .or_default()
+                                            .push((Vec::new(), b.clone()));
+                                    }
+                                    None => {
+                                        // B6-R8：嵌套 payload（`E::A(Inner(&mut x))`）——操作数是带字段基的聚合
+                                        // 局部 l → 把 `l` 的 (内层前缀, 基) 记为 payload 的条目。
+                                        if let Operand::Copy(p) | Operand::Move(p) = &fields[i] {
+                                            if p.projections.is_empty() {
+                                                let inner: Vec<(Vec<Segment>, RefBase)> =
+                                                    field_list
+                                                        .iter()
+                                                        .filter(|(v, _, _)| *v == p.local.0)
+                                                        .map(|(_, ip, b)| (ip.clone(), b.clone()))
+                                                        .collect();
+                                                if !inner.is_empty() {
+                                                    enum_base
+                                                        .entry((target, variant, pi))
+                                                        .or_default()
+                                                        .extend(inner);
+                                                }
+                                            }
+                                        }
+                                    }
                                 }
                             }
                         }
@@ -646,34 +679,39 @@ fn check_fn(f: &MirFn, types: &TypeTable, diags: &mut Vec<Diagnostic>) {
             }
             // B6-R5：`vec_push(v, &mut a)` —— 入口块按推入序号记元素基（`[Field("#i")]`）；非入口块 → 歧义。
             if let Rvalue::VecPush { vec: v, value, .. } = value {
-                if v.projections.is_empty() {
-                    let vl = v.local.0;
+                // B6-R8：vec place 可以是裸局部 `v`（前缀 []）或字段 `s.v`（前缀 `[Field v]`）；只支持纯字段前缀。
+                let vl = v.local.0;
+                let vp: Vec<Segment> = v.projections.iter().map(seg_of).collect();
+                let plain = vp.iter().all(|s| matches!(s, Segment::Field(_)));
+                if plain {
                     let vb = match value {
                         Operand::Copy(p) | Operand::Move(p) if p.projections.is_empty() => {
                             ref_bases.get(&p.local.0).cloned().flatten()
                         }
                         _ => None,
                     };
+                    let vk = (vl, vp.clone());
                     if bi != 0 {
-                        vec_ambig.insert(vl);
-                    } else if !vec_ambig.contains(&vl) {
-                        let idx = *vec_next.entry(vl).or_insert(0);
+                        vec_ambig.insert(vk);
+                    } else if !vec_ambig.contains(&vk) {
+                        let idx = *vec_next.entry(vk.clone()).or_insert(0);
                         if let Some(vb) = vb {
-                            let seg = vec![Segment::Field(format!("#{idx}"))];
+                            let mut seg = vp;
+                            seg.push(Segment::Field(format!("#{idx}")));
                             field_base.insert((vl, seg.clone()), vb.clone());
                             field_list.push((vl, seg, vb));
                         }
-                        vec_next.insert(vl, idx + 1);
+                        vec_next.insert(vk, idx + 1);
                     }
                 }
                 continue;
             }
             // B6-R5：`VecNew` → 重置该 vec 的推入计数与元素基。
             if let Rvalue::VecNew { .. } = value {
-                field_base.retain(|(v, _), _| *v != target);
-                field_list.retain(|(v, _, _)| *v != target);
-                vec_next.insert(target, 0);
-                vec_ambig.remove(&target);
+                field_base.retain(|(v, k), _| !(*v == target && k.is_empty()));
+                field_list.retain(|(v, k, _)| !(*v == target && k.is_empty()));
+                vec_next.insert((target, Vec::new()), 0);
+                vec_ambig.retain(|(v, k)| !(*v == target && k.is_empty()));
                 continue;
             }
             // B6-R5：其它对 Vec 局部的裸赋值（移动/复制/未知构造）→ 元素基来源不明 → 歧义（清掉映射）。
@@ -682,10 +720,43 @@ fn check_fn(f: &MirFn, types: &TypeTable, diags: &mut Vec<Diagnostic>) {
                 .get(target as usize)
                 .is_some_and(|l| matches!(types.data(l.ty), l_types::TyData::Vec(_)));
             if target_is_vec {
-                field_base.retain(|(v, _), _| *v != target);
-                field_list.retain(|(v, _, _)| *v != target);
-                vec_ambig.insert(target);
+                field_base.retain(|(v, k), _| !(*v == target && k.is_empty()));
+                field_list.retain(|(v, k, _)| !(*v == target && k.is_empty()));
+                vec_ambig.insert((target, Vec::new()));
                 continue;
+            }
+            // B6-R8：match 绑定**嵌套枚举 payload**（`E::A(Inner)` → `h = payload(e, v, f)` 为聚合局部）：
+            // 把 payload 内层基（`Inner.r` 的 `[Field r]`）传播为 `h` 的字段基（祖先补 e）→ `&mut *h.r` 可解析。
+            if let Rvalue::EnumPayload {
+                place: src,
+                variant,
+                index,
+                ..
+            } = value
+            {
+                if src.projections.is_empty() {
+                    let entries = enum_base
+                        .get(&(src.local.0, *variant, *index))
+                        .cloned()
+                        .unwrap_or_default();
+                    for (iprefix, b) in entries {
+                        if iprefix.is_empty() {
+                            continue; // 直接引用 payload 由下面 ref 目标路径处理
+                        }
+                        let mut anc = vec![src.local.0];
+                        anc.extend(b.ancestors.iter().copied());
+                        let rb = RefBase {
+                            ancestors: anc,
+                            ..b
+                        };
+                        if let std::collections::hash_map::Entry::Vacant(e2) =
+                            field_base.entry((target, iprefix.clone()))
+                        {
+                            e2.insert(rb.clone());
+                            field_list.push((target, iprefix, rb));
+                        }
+                    }
+                }
             }
             let target_is_ref = f
                 .locals
@@ -747,7 +818,7 @@ fn check_fn(f: &MirFn, types: &TypeTable, diags: &mut Vec<Diagnostic>) {
                     ..
                 } if src.projections.is_empty() => enum_base
                     .get(&(src.local.0, *variant, *index))
-                    .cloned()
+                    .and_then(|v| v.iter().find(|(p, _)| p.is_empty()).map(|(_, b)| b.clone()))
                     .map(|rb| {
                         let mut anc = vec![src.local.0];
                         anc.extend(rb.ancestors.iter().copied());
@@ -1335,10 +1406,16 @@ fn key_from_projections(ps: &[Projection], f: &MirFn) -> Vec<Segment> {
         };
         let resolved = const_index.or_else(|| const_local_value(f, index.0));
         if let Some(i) = resolved {
-            // B6-R6：Index 之前、**最后一个 Deref 之后**的 Field 段（`o.a[0]` 的 `Field a`；Vec 的
-            // `ptr` 字段在 Deref 之前被清掉）+ `[Field("#i")]`。
+            // B6-R6/R8：Index 之前的前缀 key——
+            // - Vec 的 `ptr` 字段 + Deref 紧邻在 Index 前（`*v[0]`/`*s.v[0]`）：取 `ptr` 之前的 Field 段
+            //   （`s.v` → `Field v`；裸 `v` → 空），跳过 `ptr`/Deref → `[Field v, #0]` / `[#0]`；
+            // - 否则取“最后一个 Deref 之后”的 Field 段（`o.a[0]` → `[Field a, #0]`）。
+            let vec_ptr = pos >= 2
+                && matches!(&ps[pos - 1], Projection::Deref { .. })
+                && matches!(&ps[pos - 2], Projection::Field { name, .. } if name == "ptr");
             let mut acc: Vec<Segment> = Vec::new();
-            for p in &ps[..pos] {
+            let upto = if vec_ptr { pos - 2 } else { pos };
+            for p in &ps[..upto] {
                 match p {
                     Projection::Deref { .. } => acc.clear(),
                     Projection::Field { name, .. } => acc.push(Segment::Field(name.clone())),

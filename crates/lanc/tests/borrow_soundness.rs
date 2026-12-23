@@ -1096,3 +1096,64 @@ fn index_expr_const_propagation_keeps_element_loan() {
         "fn main() i64 {\n    let mut a: i64 = 1i64\n    let mut b: i64 = 2i64\n    let mut v: Vec<&mut i64> = vec_new()\n    vec_push(v, &mut a)\n    vec_push(v, &mut b)\n    let i: i64 = 1i64\n    let q: &mut i64 = &mut *v[i as usize]\n    a = 5i64\n    *q = 6i64\n    let n: i64 = *q\n    return n + a\n}\n",
     );
 }
+
+// ---------------------------------------------------------------- B6-R8（GAP-03）：嵌套枚举 payload + 结构体字段里的 Vec
+/// B6-R8（GAP-03 续）：① 嵌套枚举 payload `enum E { A(Inner) }`：match 绑定 `E::A(h)` 的 h 是聚合局部
+/// （`h = payload(e, v, f) -> Inner`），`&mut *h.r` 旧挂 root=h（e 死后脱钩）→ 写 x 旧允许；
+/// ② 结构体字段里的 Vec：`struct VS { v: Vec<&mut i64> }` 的 `vec_push(s.v, &mut a)` 旧只认裸 Vec 局部；
+/// `&mut *s.v[0]` 写 a（`s.v[1]`/b 同）旧允许。
+/// 修：`enum_base` 值改为 `(内层前缀, 基)` 列表（聚合 Enum 时从 payload 操作数聚合局部取 `field_list`），
+/// `EnumPayload` 绑到聚合局部时把内层前缀传播为字段基（祖先补 e）；Vec 映射键改 `(根, 字段前缀)`，
+/// `key_from_projections` 识别 `ptr`+Deref 前导（`*s.v[0]`→`[Field v,#0]`）。
+/// 正例：嵌套枚举写另一字段 y；arm 内读 `*h.r`；`s.v[0]` 时写/读 `s.v[1]`；q 死后再写根。
+#[test]
+fn enum_nested_payload_and_field_vec_keep_base_loans() {
+    let rej = |name: &str, src: &str| {
+        let s = format!("{HEADER}\n{src}");
+        let (ok, err) = check(name, &s);
+        assert!(!ok, "[{name}] 应被拒绝：\n{s}");
+        assert!(
+            err.contains("E-BORROW-CONFLICT"),
+            "[{name}] 应含 E-BORROW-CONFLICT：{err}"
+        );
+    };
+    let acc = |name: &str, src: &str| {
+        let s = format!("{HEADER}\n{src}");
+        let (ok, err) = check(name, &s);
+        assert!(ok, "[{name}] 不应被拒绝：{err}\n{s}");
+    };
+    let en = "struct Inner {\n    r: &mut i64\n}\nenum E {\n    A(Inner),\n    B\n}\n";
+    let vs = "struct VS {\n    v: Vec<&mut i64>\n}\n";
+    rej(
+        "b6r8_nested_enum_write_root",
+        &format!("{en}fn main() i64 {{\n    let mut x: i64 = 1i64\n    let mut y: i64 = 2i64\n    let e = E::A(Inner(&mut x))\n    let q: &mut i64 = match e {{\n        E::A(h) => &mut *h.r,\n        E::B => &mut y\n    }}\n    x = 5i64\n    *q = 6i64\n    return x\n}}\n"),
+    );
+    rej(
+        "b6r8_enum_two_level_write_root",
+        "struct Inner {\n    r: &mut i64\n}\nstruct Mid {\n    h: Inner,\n    k: &mut i64\n}\nenum E {\n    A(Mid),\n    B\n}\nfn main() i64 {\n    let mut x: i64 = 1i64\n    let mut y: i64 = 2i64\n    let e = E::A(Mid(Inner(&mut x), &mut y))\n    let q: &mut i64 = match e {\n        E::A(m) => &mut *m.h.r,\n        E::B => &mut y\n    }\n    x = 5i64\n    *q = 6i64\n    return x\n}\n",
+    );
+    rej(
+        "b6r8_field_vec_first_write_root",
+        &format!("{vs}fn main() i64 {{\n    let mut a: i64 = 1i64\n    let mut b: i64 = 2i64\n    let mut s = VS(vec_new())\n    vec_push(s.v, &mut a)\n    vec_push(s.v, &mut b)\n    let q: &mut i64 = &mut *s.v[0]\n    a = 5i64\n    *q = 6i64\n    return a\n}}\n"),
+    );
+    rej(
+        "b6r8_field_vec_second_write_root",
+        &format!("{vs}fn main() i64 {{\n    let mut a: i64 = 1i64\n    let mut b: i64 = 2i64\n    let mut s = VS(vec_new())\n    vec_push(s.v, &mut a)\n    vec_push(s.v, &mut b)\n    let q: &mut i64 = &mut *s.v[1]\n    b = 5i64\n    *q = 6i64\n    return b\n}}\n"),
+    );
+    acc(
+        "b6r8_nested_enum_split_write_y",
+        &format!("{en}fn main() i64 {{\n    let mut x: i64 = 1i64\n    let mut y: i64 = 2i64\n    let e = E::A(Inner(&mut x))\n    let q: &mut i64 = match e {{\n        E::A(h) => &mut *h.r,\n        E::B => &mut y\n    }}\n    *q = 6i64\n    let n: i64 = *q\n    y = 5i64\n    return n + y\n}}\n"),
+    );
+    acc(
+        "b6r8_nested_enum_read_arm",
+        &format!("{en}fn main() i64 {{\n    let mut x: i64 = 1i64\n    let e = E::A(Inner(&mut x))\n    let n: i64 = match e {{\n        E::A(h) => *h.r,\n        E::B => 0i64\n    }}\n    return n\n}}\n"),
+    );
+    acc(
+        "b6r8_field_vec_split_write_other",
+        &format!("{vs}fn main() i64 {{\n    let mut a: i64 = 1i64\n    let mut b: i64 = 2i64\n    let mut s = VS(vec_new())\n    vec_push(s.v, &mut a)\n    vec_push(s.v, &mut b)\n    let q: &mut i64 = &mut *s.v[0]\n    b = 5i64\n    *q = 6i64\n    let n: i64 = *q\n    return n + b\n}}\n"),
+    );
+    acc(
+        "b6r8_field_vec_read_other",
+        &format!("{vs}fn main() i64 {{\n    let mut a: i64 = 1i64\n    let mut b: i64 = 2i64\n    let mut s = VS(vec_new())\n    vec_push(s.v, &mut a)\n    vec_push(s.v, &mut b)\n    let q: &mut i64 = &mut *s.v[0]\n    let n: i64 = *s.v[1]\n    *q = 6i64\n    return n + *q\n}}\n"),
+    );
+}
