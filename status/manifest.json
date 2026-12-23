@@ -7,7 +7,7 @@
   "auto_round_status": "B6-R16 完成（GAP-03 移动/字段移动重挂；borrow_soundness 58；测试 1790；门/CI 待回填）；B6-R17–R40 自动继续（goal max=40 active）",
   "handoff_doc": "C:/Users/20823/Desktop/Man语言开发/规划清单/Man交接清单.md（2026-12-19 迁入项目仓；滚动交接清单：每轮结束直接覆盖“进行到哪一步/下一步做什么”；无 workspace 镜像；已列入 workspace 恢复清单检查）",
   "final_audit": "docs/l9.5/final-audit-2026-12-18-100.md（100/100 收口审计：91–100 已完成/未做/问题/继续方式；Gate-L 未过、无发布；额度用尽→自动轮次停止，需用户续期后从第 243 轮继续）；90/90 见 docs/l9.5/final-audit-2026-12-18-90.md；80/80 见 docs/l9.5/final-audit-2026-12-18-80.md；70/70 见 docs/l9.5/final-audit-2026-12-17-70.md；60/60 见 final-audit-2026-12-17-60.md；50/50 见 final-audit-2026-12-16-50.md",
-  "updated_at": "2026-12-24T07:40:00+08:00",
+  "updated_at": "2026-12-24T07:50:00+08:00",
   "commit": "c5f02341",
   "docs_commit": "4071026d",
   "worktree_clean": false,
@@ -29,8 +29,8 @@
     "gate_s": "BLOCKED_BY_GATE_E；GS-M1..M4 未开始",
     "language_1_0": "1.0 = Gate-L + 其余设计清单项（服务器线已删除 D108；其余无排除项；Xtensa Tier3 不入 must；D112 默认应用/白名单入 1.0）；当前开发即 1.0；不另设冻结；Gate-L 未过；1.0 未完成；无发布",
     "fuzz": "H0/H1/H2/H3 已落地；1.0 门复核待做；H4 coverage 1.x",
-    "install": "F-04 带限制关闭：clean Win11/clean Linux VM/Fedora/Rocky10 已做；RHEL/Rocky9 不支持；真机/物理/arm64/Inno 内部/硬断电 Windows 仍限；C+2 含 install.sh 缺陷不可 release-ready；C+3 待定",
-    "ci": "C+1/C+2 CI/release 已实跑；HOLD；无发布",
+    "install": "F-04 带限制关闭：clean Win11/clean Linux VM/Fedora/Rocky10 已做；RHEL/Rocky9 不支持；真机/物理/arm64/Inno 内部/硬断电 Windows 仍限；C+2 含 install.sh 缺陷不可 release-ready；C+3 已冻结候选（D119/D120；非 release-ready/未发布）",
+    "ci": "C+1/C+2 CI/release 已实跑；D121–D128 发布冻结；B6 仅 CI（R15 CI success；release 未触发）；C+3 内部冻结候选（D119/D120；非 release-ready/未发布）；无发布",
     "p_gate": "NOT_STARTED（Gate-S 之后的 Pure 个人可用产品门 P1–P5；A 轨道本地 AI 小模型/事件代理可选、默认关、非底线；A1a 默认小任务 + A1b 4B/8B 可选 + A1c 模型槽；4B/8B 默认关/峰值不低；开源≠绝对安全；见 Pure 08；N 轨道原生应用 N0–N4：P4 后产品/1.x 生态，原生应用不依赖 VM，语言中立、Man 不强制应用，VM 可选旁路，不阻塞 P1–P5，见 Pure 09、D84/D86；MR 轨道多语言运行时区 RZ：MR0–MR4，P4 后/1.x 可选，Host API+Provider，hosted/embedded/WASM/VM-backed，Man 语言核心不内置其他语言，VM 提供者显式标注，不阻塞 P1–P5，见 Pure 10；CC 轨道第三方兼容：CC0–CC3，P4 后/1.x 可选，PCK，Pure VM/WASM/Runtime/Native 等级，不强制 Man，不复制注册表/COM/PATH，VM 不冒充原生，不阻塞 P1–P5，见 Pure 11、D86；UX 轨道用户/权限/桌面：完全本地无云，安装创建 Owner 最高权限，分级+可指定权限，UAC-like，UX0/UX1 纳入 P4 日常基线，UX2/UX3 P4 后/1.x 可选，不进 TCB，见 Pure 12、D87）",
     "common": "COMMON-01 未签核（LICENSE/不圈钱/可复现/实际使用/诚实状态）",
     "spec_gaps": {
@@ -779,7 +779,7 @@
     "archive": "Man大文件/candidate-c2-be292d70",
     "frozen_by": "Lead 8a3d4a39",
     "non_release_ready": true,
-    "note": "C+2 E2；含 install.sh FI-FIND-01 P0/FI-FIND-02 P1（P10 初步）→ 不可 release-ready/发布阻断；C+3 待 Lead/用户定；C/C+1/C+2 归档保留；B5 不入"
+    "note": "C+2 E2；含 install.sh FI-FIND-01 P0/FI-FIND-02 P1（P10 初步）→ 不可 release-ready/发布阻断；C+3 已冻结候选（D119/D120；非 release-ready/未发布）；C/C+1/C+2 归档保留；B5 不入"
   },
   "open_ir": {
     "version": "v17",
@@ -812,8 +812,8 @@
     "ir40": "OPEN (P2 status lag: manifest/AGENTS/HANDOFF/F-04; Lead fixed D143; pending independent P18)",
     "note": "E02 executed; P0 overall not closed; H3 does not close IR-29; F-03/F-02 OPEN; F-04 CWL; C+3 frozen; no release; P0 not waived; L2; B6-R16 in progress/outstanding gate+CI+commit"
   },
-  "install": "F-04 带限制关闭：C+2 clean Win11/持久重启/升级回滚、clean Linux VM 59/0/2、Fedora 43 28/0、Rocky 10.3 33/0/1 已做；RHEL/Rocky 9 不支持；真机/物理/arm64/Inno 内部/硬断电 Windows 仍限；C+2 含 install.sh 缺陷→不可 release-ready/发布阻断；C+3 待定",
-  "ci": "**D121–D128 发布冻结**：`release.yml` 已停（主线 `56b9f52b`；D126 核对）；R28 只跑 `ci`（linux-full/ubuntu/arm/windows 全绿；release 未触发）；dev-latest 仍存在（R27 `bba86dac`；非 C+3；IR-39：用户将删除、尚未删；不新增/不宣传；不得写“已删”）；C+3 仅内部冻结（D119/D120；IR-35/IR-38 OPEN）；29FI 22/7/0/0；F-02/F-03/F-04 不变；R21–R27 ci+release success 历史；E4 `9b504a9` CI success；无发布；P0 不 waiver；L2。",
+  "install": "F-04 带限制关闭：C+2 clean Win11/持久重启/升级回滚、clean Linux VM 59/0/2、Fedora 43 28/0、Rocky 10.3 33/0/1 已做；RHEL/Rocky 9 不支持；真机/物理/arm64/Inno 内部/硬断电 Windows 仍限；C+2 含 install.sh 缺陷→不可 release-ready；C+3 已冻结候选（D119/D120；非 release-ready/未发布）",
+  "ci": "**D121–D128 发布冻结**：`release.yml` 已停（主线 `56b9f52b`；D126 核对）；**B6 R1–R15 仅 ci（R15 CI success；release 未触发）**；dev-latest 仍存在（R27 `bba86dac`；非 C+3；IR-39：用户将删除、尚未删；不新增/不宣传；不得写“已删”）；C+3 仅内部冻结候选（D119/D120；非 release-ready/未发布；IR-35/IR-38 OPEN）；**29FI 23/6/0/0**；F-02/F-03/F-04 不变；E4 `9b504a93` CI success；无发布；P0 不 waiver；L2。",
   "d112": {
     "status": "accepted_design_not_implemented",
     "user_confirmed": "2026-12-23 17:1x 1.都接受",
@@ -1300,7 +1300,7 @@
       "F-04 L27/L44 stale H3/29FI status"
     ],
     "fix": "Lead D143: manifest/AGENTS/HANDOFF/F-04 synchronized (no product change; F-04 C3 conclusion unchanged); see D143",
-    "pending": "independent P18 recheck; then CLOSED_BY_REVIEW if accepted",
+    "pending": "independent P18b recheck after Lead D144 residual fixes (R1-R5); if accepted -> CLOSED_BY_REVIEW; open_ir v18 (40/CLOSED 23/OPEN 8)",
     "does_not_change": "F-03/F-02 OPEN; F-04 CWL; H3/E02/IR-24/29FI; counts v17 40/OPEN 9; P0 not waived; L2"
   }
 }

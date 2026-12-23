@@ -1,6 +1,6 @@
 # Man 交接（2026-12-23 17:35 开工；清单冻结）
 
-> **当前：17:35 用户“暂时就先这样。开始动工”——清单冻结、工程恢复（HOLD 解除）。** D112/D113 已定案；**暂不再加功能/改清单**（除收口/错误）。**恢复顺序**：①repair FI-FIND-01（P0）/02（P1）→verify clean VM 复测→C+3；②主线 B5-R25+（主线会话恢复）；③H3 已完成并双复核（E02 EXECUTED / IR-24 CLOSED / 29FI 23/6；见晨间块）；④verify 29 FI 剩余 6 PARTIAL；⑤independent P15 完成→P16；⑥docs 手册索引；⑦F-03/F-02。**AIs 恢复；mainline/repair 外部 AI 需恢复会话。** 本文件为当前唯一交接；总入口 `规划清单/Man计划总览-2026-12-23.md`。
+> **历史（2026-12-23 17:35 开工，B5 批次）：用户“暂时就先这样。开始动工”——清单冻结、工程恢复（HOLD 解除）。** D112/D113 已定案；**暂不再加功能/改清单**（除收口/错误）。**恢复顺序**：①repair FI-FIND-01（P0）/02（P1）→verify clean VM 复测→C+3；②主线 B5-R25+（主线会话恢复）；③H3 已完成并双复核（E02 EXECUTED / IR-24 CLOSED / 29FI 23/6；见晨间块）；④verify 29 FI 剩余 6 PARTIAL；⑤independent P15 完成→P16；⑥docs 手册索引；⑦F-03/F-02。**AIs 恢复；mainline/repair 外部 AI 需恢复会话。** 本文件为当前唯一交接；总入口 `规划清单/Man计划总览-2026-12-23.md`。
 >
 > **不写通过/发布**：Gate-L NOT PASSED；1.0 未完成；**D121–D126：整个 Man 语言设计彻底完成前不发布；不向 GitHub Release 发布任何产物；release.yml 已停（主线 `56b9f52b`：无 push 触发/上传 if:false/contents read；CI 正常）；**用户将删除已上传 Releases（P14 时 dev-latest=R27 仍存在；IR-39 待删/复核；未删前按历史存在、不新增、不宣传）**；内部测试包仅本地；dev-latest=R27 历史不新增**；无发布；C+2 保留缺陷候选；C+3 冻结候选**非 release-ready/未发布**（发布由用户；当前不建议）；P0 不 waiver；L2。
 >
@@ -43,10 +43,10 @@
   - **FI-FIND-02（B08，F-02；P10 初步 P1）**：Linux fresh 安装 ENOSPC 留半装（无 manifest）；`--uninstall`/`--force` 拒绝；恢复=手工 rm -rf。
 - **readiness（D143 当前）**：**c3 4/24/0/4/1/0；c2 4/22/0/4/1/2；release_gate_ready=false**；**40 发现 v17：CLOSED_BY_REVIEW 22 / CLOSED_WITH_LIMITATIONS 1 / FIXED 4 / PARTIAL 4 / OPEN 9（P0 3：IR-01/02/03；P2 6：IR-28/29/35/38/39/40；P1 0）**；**IR-40（P2）状态滞后已修、待 P18 复核**；E02/H3/IR-24 已收；REL-07/09 PARTIAL；F-01 closed；F-04 带限制；C+3 非 release-ready。
 - **H3/IR-24（D140 验收）**：**H3 8h 完成并双复核**（5639/5639/0；8h+3.08s；H3 SOAK PASSED/H3_EXIT=0；200-deep 预期 exit=1；22:02 重启；并发非静默/非性能基准）；**E02 → EXECUTED_VERIFY；IR-24 → CLOSED_BY_REVIEW**；29FI 23/6/0/0；H3 不关 IR-29；证据：归档 `Man大文件\h3-2026-12-23\`（JSON SHA 8d71f211…）；verify `1d880b94`/independent `904c38c7`；摘要已更新。
-- **C+2/C+3**：**C+2 含 install.sh 缺陷 → 不可 release-ready/发布阻断**；修复→clean VM 复测→**C+3 待 Lead/用户定**→verify/independent P11；C+2 E2 保留为缺陷/证据候选，不静默改；**无发布**。
+- **C+2/C+3**：**C+2 含 install.sh 缺陷 → 不可 release-ready/发布阻断**；修复→clean VM 复测→**C+3 已冻结候选（D119/D120；非 release-ready/未发布）**；C+2 E2 保留为缺陷/证据候选，不静默改；**无发布**。
 - **P10 初步（未定稿/未提交）**：FI-FIND-01 **P0**；FI-FIND-02 **P1**；F-04 `CLOSED_WITH_LIMITATIONS` 不变（§3 已同步 15/11/2/1；FI-FIND P0/P1）；IR-30 → CLOSED_BY_REVIEW（P10 草案；文档已补；待定稿落库）；IR-29 仍开；readiness 4/22/0/4/1/0 未反映 2 gaps（待 P10/verify）。
 - **C+3/E4（D114–D117；Lead/repair/verify）**：E3 `f989ef49` CI 红（install 夹具，同 R25 尝试1）→ **D115**：E4=E3+仅 `checks.rs` test-only install 夹具（来自 B5-R25 `b7ed0596`；无 B5 产品）；**D116** 本地重打 fallback；**D117** E4 head `9b504a93` 固定/不新增 E5；E4 CI 绿前提；install.sh 仍 `38645def`；10 项；clean VM/P11 待；由 Lead/repair/verify 推进（主线不参与/不入候选）。**历史提醒（18:4x）**：C+3 CI 提醒（18:4x 核对）：candidate-c3 `E3 f989ef49` CI 失败 = Linux-full `cargo test` + windows Tests 均在 `install_sh_installs_and_uninstalls`（`checks.rs:2357`；`manifest.json has no verifiable files/bytes/sha256 list`）——与 R25 尝试1 同根因（repair-485 新 install.sh 需 `files` sha256，C+2/C+3 测试树仍是旧夹具）。主线 R25 已在 main 修 `crates/lanc/tests/checks.rs` 夹具（test-only；R25 CI 绿）；**C+3 仅重打原树则 CI 仍红** → 需把该 test-only 夹具修复纳入 candidate-c3（新 E/F；会改 candidate 树/资产 hash；需 Lead/verify/repair 定），或由 Lead/verify/repair 另定方案；C+3 当前非 release-ready/未发布。
-- **AI 状态（17:35 恢复）**：verify 恢复（FI 复测/29 FI 剩余/Windows/C03/readiness）；independent 恢复（**P10 定稿→P11**）；docs 恢复（手册索引/QEMU CI/R-05）；repair（外部，**请恢复并领 FI-FIND-01/02**）；mainline（外部，**已恢复：B5-R25 E01/E02 证据重生成完成；B5-R26 GAP-03 重借用链根贷款完成；B5-R27+ 待续**）；Lead 统筹/Windows FI/F-04-F-03/收口。
+- **AI 状态（历史，2026-12-23 17:35 恢复）**：verify 恢复（FI 复测/29 FI 剩余/Windows/C03/readiness）；independent 恢复（**P10 定稿→P11**）；docs 恢复（手册索引/QEMU CI/R-05）；repair（外部，**请恢复并领 FI-FIND-01/02**）；mainline（外部，**已恢复：B5-R25 E01/E02 证据重生成完成；B5-R26 GAP-03 重借用链根贷款完成；B5-R27+ 待续**）；Lead 统筹/Windows FI/F-04-F-03/收口。
 - **D113 用户确认（17:3x，“都按你的建议来”）**：第一遍上限默认 **8s**/硬上限 **30s**（加载未完成不切断；加载完成且第一遍超 8s/放不完→强切锁屏）；菜单 **≤60% 屏高**、内部滚动；Alt+Tab **每窗口一图标**（多窗口计数/多图标；视觉仅图标）；D113 作为 **BOMB-UI6/7 新增 Must**（既有 Must 不删）；加载完成且已完整≥1遍→锁屏；默认不循环/可循环到加载完成；失败回退静态/不阻断。
 - **D113 用户要求（17:2x）**：垃圾桶（用户命名/桌面图标可删/文件管理器打开）；底部任务栏（菜单按钮固定最左不可移除；运行应用居中）；Win 键菜单（应用+设置/顶部左按钮/右侧列表/限高/下→上）；Alt+Tab 图标-only；紫色彼岸花系统图标；Lottie 彼岸花开机动画（默认一次不循环；可替换/可循环；加载并发；至少完整一遍；加载完成且第一遍过长→强制切断→锁屏；失败回退）；Pure 25；BOMB-UI6/7 新 Must；设计稿未实现；HOLD。
 - **D112 用户确认（17:1x）**：接受 Firefox 隔离 Linux VM/PCK（非原生；自研浏览器后置/不进 1.0）与目录/构建白名单归安全中心→文件与执行保护（非网络安全组）；**BOMB-01 追加 BOMB-APP6..8 新增 Must（既有 Must 不删）**；D112 定案、设计稿未实现；HOLD。
@@ -78,7 +78,7 @@
 
 ## 5. 给各 AI 的开工指令（17:35）
 
-- **已解除 HOLD、清单冻结**；按 §4 恢复工作：repair 领 FI-FIND-01/02；verify FI 复测/29 FI 剩余/Windows/C03/readiness；independent P10 定稿→P11；docs 手册索引/QEMU CI/R-05；mainline B5-R25+；Lead 统筹/Windows FI/F-04-F-03；**不默认 waiver、P0 不 waiver、不写 29/29/F-04 全过/C+2 release-ready、不宣告 Gate-L/1.0/发布**。
+- **历史（2026-12-23 17:35 开工；已解除 HOLD、清单冻结）**；按 §4 恢复工作：repair 领 FI-FIND-01/02；verify FI 复测/29 FI 剩余/Windows/C03/readiness；independent P10 定稿→P11；docs 手册索引/QEMU CI/R-05；mainline B5-R25+（历史；当前见 D142/顶部）；Lead 统筹/Windows FI/F-04-F-03；**不默认 waiver、P0 不 waiver、不写 29/29/F-04 全过/C+2 release-ready、不宣告 Gate-L/1.0/发布**。
 - 各范围：verify（29 FI/FI-FIND/F-04/F-03/readiness/Windows FI 准备）；independent（P10/FI 定级/F-04-F-03/IR）；docs（BOMB/Man-App/暴力测试/手册索引）；repair（待修 FI-FIND；暂缓）；mainline（B5-R24→R25+；HOLD；待恢复；不入候选）；Pure/UI/编辑器/驱动/嵌入式（只读设计/清单；不实现；等 Gate）。
 
 - **夜间授权（D137，用户睡前）**：需要决定的事项按 Lead 建议处理，或搁置明早。Lead 夜间：等 H3（~06:02），核对 JSON/计数、必要时复核后再更新 E02/IR-24/29FI；图标用户自理、不接入；IR-39 待用户删；IR-38/35 搁置；**不发布/不新增/不接安装器/不改 C+3/C+2 只读/P0 不 waiver/L2**；正式发布、dev-latest 删除、C+3 后续、图标接入留用户明早拍板。
