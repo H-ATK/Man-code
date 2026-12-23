@@ -41,3 +41,12 @@
 - D01 若损坏/缺失旧资产失败安全 + 合法回滚/升级正常 → **EXECUTED_VERIFY（Windows 回滚失败路径）**。
 - E03 若入口/LLVM/lld/CRT 注入被检出 + 可行动 → 仍 **PARTIAL**（DLL 无独立 DLL；不冒充）；记录覆盖。
 - 29FI 最多 **27–28/6→2** 等（按实际）；**不写 29/29**；P0 不 waiver；F-03/F-02 不擅自关；C+3 内部冻结/不发布；L2。若窗口暂不可用→保持 PARTIAL/阻塞（需要 Lead/用户窗口）。
+
+---
+
+## 4. run1 raw 复核结论 + v2 重跑（2026-12-24 07:5x；`verify-winfi-round2-raw-review-2026-12-24.*`）
+
+- **run1（EXIT=0；6/6 SHA；env.admin=true）**：有效=B02/B03/B04/D01 核心 + E03 入口不可执行/DLL=0/缺 clang·LLVM doctor；**脚本缺陷**：① uninstaller 子进程异步未等待→B03/B04 uninstall 快照假残留（稍后已清）；② 竞态连锁→D01_install_C3 起 unins=false、D01/E03 uninstall ran=false（**不判产品缺陷，待 v2 确认**）；③ `Invoke-Cmd` 无 WorkingDirectory→`lanc new hello` 建在脚本目录→E03B build=null、E03C/C2/D/E/F `hello 已存在`（构建级注入未验证）；④ E03A -998=Start 异常（有效"不可执行"）；env.admin=true→B01 非管理员/UAC 未验证。**有效证据内未发现真实产品缺陷**。
+- **v2 脚本（`scripts/verify-winfi-round2.ps1` 已更新；PS parse OK；夹具目录同步）**：显式 WorkingDirectory；uninstaller 轮询 ≤90s+residual；每组前 Clean-Baseline（并移走 leftover `hello`）；E03 增 baseline build、doctor fails；保留 E03A 异常；记录 admin 限制。
+- **重跑步骤**：① 用户/Lead 先在 guest 清理 `C:\Users\man\Desktop\WinFI-R2\hello`（v2 也会自动移走）；② 非管理员/或现 PS Direct（会记 admin=true）运行 `run-winfi-round2.cmd`（约 5–6min，覆盖 `winfi-round2-result.json`）；③ B01 仍以**非管理员手工双击** + `-CollectB01` + 截图为准；④ 回传 `winfi-round2-result.json`/log/B01；verify 复核后按实际归并（E03 仍 PARTIAL；**不写 29/29**）。
+- **预期验收点**：install 后 unins=True；uninstall 后 prefix/unins/menu/reg/path 全清；E03 baseline build rc0；缺 clang/lld/lld-link/LLVM/ucrt/libvcruntime→build rc≠0 且可行动。

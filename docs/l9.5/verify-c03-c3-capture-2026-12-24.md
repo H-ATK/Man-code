@@ -3,6 +3,8 @@
 > 触发：task-24（用户 07:2x“能并行的直接并行”）；C03 原为 C+2 限定 PASS（OS 后台外连未隔离）；本轮在 **C+3/E4** clean VM 上重做抓包 + **IPv4 egress-deny/LOG**，如实归因 OS 后台外连；**不写绝对零外连**；**不写 29/29/全过/发布**；P0 不 waiver；L2。
 > 证据：本文件 + `verify-c03-c3-capture-2026-12-24.json` + `verify-c03-c3-capture-2026-12-24-raw.txt` + `verify-c03-c3-capture-2026-12-24-run.sh`；pcap/日志归档 `C:\Users\20823\Desktop\Man大文件\c03-2026-12-24\`（`c03-c3.pcap` SHA256 `5bc93a87…`；`SHA256SUMS`）；对照 `verify-c03-runtime-capture-2026-12-23.*`（C+2）、`verify-c03-static-audit-2026-12-23.json`。
 
+> **v2 更正（2026-12-24 08:0x）**：v1 的 IPv4 LOG 规则在 DROP 之后（不可达），`EGRESS_ATTEMPTS=0` 不证明无尝试；pcap 结论保留；尝试/egress 证据以 `verify-c03-c3-capture-v2-2026-12-24.*` 为准（IPv4+IPv6 LOG+DROP+正控；OS 尝试 235 次归因；无产品尝试）。
+
 ## 1. 方法
 
 - clean Ubuntu 24.04.5 cloud（`noble-server-cloudimg-amd64.img`；QEMU TCG `-cpu max -smp 2 -m 4G`；overlay 12G fresh）；phase1 在线 staging（C+3 tar `dc6e629c…` + 交付 `install.sh` `38645def…`）；phase2 **在线**：QEMU `-object filter-dump` 抓包（`c03-c3.pcap`）；串口 root。

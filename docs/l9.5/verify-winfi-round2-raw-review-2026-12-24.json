@@ -1,0 +1,166 @@
+{
+  "schema": "man-winfi-round2-raw-review/v1",
+  "at": "2026-12-24T07:5x+08:00",
+  "task": "task-24",
+  "raw": {
+    "path": "C:/ManVM/winfi-round2/winfi-round2-result.json（副本 docs/l9.5/verify-winfi-round2-run1-raw.json）",
+    "bytes": 87927,
+    "sha256": "60c230ab9035d04ecde4b127316afe5b3e493979b4b3bcc409c4c2ac1fc84442",
+    "log": "docs/l9.5/verify-winfi-round2-run1-log.txt"
+  },
+  "env": {
+    "whoami": "desktop-a0rk64t\\man",
+    "os": "Microsoft Windows NT 10.0.26100.0",
+    "host": "DESKTOP-A0RK64T",
+    "admin": true
+  },
+  "fixtures": {
+    "C3": {
+      "sha256": "fb79f43c41d2b09b913db417aef10c7c575b4e93e3fd0f19f04ede7a02c07f54",
+      "bytes": 91195647
+    },
+    "C2C": {
+      "sha256": "4dcdf433fa7de5edd6af695a59a1af576b00be4cdf8fd98f3247976b5de52ab0",
+      "bytes": 1048576
+    },
+    "C2": {
+      "sha256": "faef1cec0533ab40089c81ce508b1263c64da715384d10ae044a5e09578632b8",
+      "bytes": 91259524
+    },
+    "V11": {
+      "sha256": "9856abc1c82f6d00f4efee2313f8694f9f63da344894a92763f62aefb4db04f8",
+      "bytes": 91195654
+    },
+    "Full": {
+      "sha256": "5ef6190c6aa0f447f66a5c2e28f7ee87166c257c8c625ae3ff3e9f696ba75792",
+      "bytes": 153577381
+    }
+  },
+  "verdict": "RUN1 RAW 复核：不按通过归并。有效证据=B02/B03/B04/D01 核心 + E03 入口不可执行/DLL=0/缺 clang·LLVM doctor 检出；异常分类=脚本缺陷（uninstaller 异步未等待→假残留/竞态→D01 起 unins=false/uninstall ran=false；Invoke-Cmd 无 WorkingDirectory→E03B build=null、E03C/C2/D/E/F hello 已存在→构建级注入未验证）+ 环境限制（admin token→B01 非管理员/UAC 未验证）；有效证据范围内未发现真实产品缺陷（unins 待 v2 重跑确认）；E03 仍 PARTIAL；29FI 23/6/0/0；readiness 4/24/0/4/1/0；不写 29/29/F-03/F-02 关闭/发布；P0 不 waiver；L2",
+  "classification": {
+    "valid_evidence": [
+      "B02: C3 0.1.0 rc0→manifest 0.1.0；V11 0.1.1 rc0→manifest 0.1.1；E4/LLVM 23.1.7；doctor 0/0；menu3/reg1/path1（无重复）",
+      "B03: 0.1.1→0.1.0 rc0→manifest 0.1.0；E4；doctor 0/0；menu3/reg1/path1",
+      "B04: 强杀 ManLang-Setup-C3-0.1.0-x64:264 + .tmp:1784；中断态 prefix/lanc=True、manifest/unins=False、version rc0 但 LLVM 未找到、doctor rc1/4 errors、menu0/reg0/path0（半装，非静默成功）；重装 rc0→manifest 0.1.0/E4/doctor0/menu3/reg1/path1（恢复）",
+      "D01: corrupt C2 exit1→C3 完整（manifest/E4/doctor0/menu3/reg1）；missing 无操作→C3 完整；合法 C2 rc0→version C2 be292d70/doctor0/manifest 0.1.0；C3 rc0→E4",
+      "E03A: entry 损坏→version/doctor Start 异常 not a valid application（不可执行/非静默）；恢复 rc0",
+      "E03 DLL inventory: 0 个 DLL（static CRT；DLL 缺失注入不适用）",
+      "E03B: 缺 clang→version rc0；doctor rc1/2 errors（D6 E-DOCTOR-CLANG + D16 manifest 不一致）",
+      "E03D: 缺 LLVM→version LLVM 未找到；doctor rc1/4 errors（D4/D5/D6/D16）；恢复 rc0"
+    ],
+    "script_defects": [
+      {
+        "id": "SD1",
+        "what": "uninstaller 异步：B03/B04 uninstall exit0 但快照 prefix=True/unins=True/path=1；B04_interrupted 时 path=0 证明稍后已清",
+        "attribution": "脚本缺陷（未等待 uninstaller 子进程/未轮询）",
+        "fix": "v2 Uninstall-Product 轮询 ≤90s + residual 记录"
+      },
+      {
+        "id": "SD2",
+        "what": "D01_install_C3 起 unins=false；D01/E03 uninstall ran=false；final prefix/lanc/manifest=True",
+        "attribution": "脚本缺陷连锁（B04_uninstall 未等待→与 D01 install 竞态；B04_reinstall 正常创建 unins）；不据此判产品缺陷，待 v2 重跑确认",
+        "fix": "v2 每组前 Clean-Baseline+等待；重跑若仍 unins=False→升级真问题"
+      },
+      {
+        "id": "SD3",
+        "what": "E03B new rc0 但 $w\\hello 不存在（build=null）；E03C/C2/D/E/F 不同 $w 仍 hello 已存在→new rc1",
+        "attribution": "脚本缺陷：Invoke-Cmd 未设 WorkingDirectory；lanc new hello 建在脚本目录",
+        "fix": "v2 显式 WorkingDirectory+独立目录+清理残留 hello",
+        "unvalidated": [
+          "E03B build",
+          "E03C ld.lld build",
+          "E03C2 lld-link build",
+          "E03E ucrt build",
+          "E03F libvcruntime build"
+        ]
+      },
+      {
+        "id": "SD4",
+        "what": "E03A exit -998",
+        "attribution": "helper 捕获 Start 异常（not a valid application）；期望的不可执行证据，非失败",
+        "fix": "v2 保留 err 并注明"
+      }
+    ],
+    "env_limits": [
+      "env.admin=true（PS Direct/管理员令牌）→ B01 非管理员/UAC 未验证（B01 手工另测）；B02/B03/B04/D01/E03 在 elevated token 下",
+      "0.1.1 夹具=同 E4 payload 仅版本号（verify-only）",
+      "B04 为静默强杀（非断电/快照）",
+      "static CRT 无独立 DLL"
+    ],
+    "real_product_issues": "有效证据范围内未发现；待 v2 重跑确认 uninstaller 创建/卸载残留；B04 半装=中断安装预期残留（重装恢复），记录为观察/限制；B01 待手工；E03 构建级待重跑"
+  },
+  "next": [
+    "guest 清 leftover C:\\Users\\man\\Desktop\\WinFI-R2\\hello（v2 自动移走并记录）",
+    "运行 v2 脚本（约 5–6min）→ 复核 uninstaller/uninstall/E03 构建",
+    "B01 手工非管理员双击/UAC + -CollectB01 + 截图",
+    "verify 复核后按实际归并 29FI（E03 仍 PARTIAL；不写 29/29）"
+  ],
+  "counts_unchanged": {
+    "fi29": "23/6/0/0",
+    "readiness": "4/24/0/4/1/0",
+    "F-02": "OPEN",
+    "F-03": "OPEN"
+  },
+  "key_states": {
+    "B03_uninstall": {
+      "prefix": true,
+      "lanc": false,
+      "manifest": false,
+      "unins": true,
+      "manifestVersion": null,
+      "versionExit": null,
+      "doctorExit": null,
+      "menu": 0,
+      "reg": 0,
+      "path": 1
+    },
+    "B04_uninstall": {
+      "prefix": true,
+      "lanc": false,
+      "manifest": false,
+      "unins": true,
+      "manifestVersion": null,
+      "versionExit": null,
+      "doctorExit": null,
+      "menu": 0,
+      "reg": 0,
+      "path": 1
+    },
+    "D01_install_C3": {
+      "prefix": true,
+      "lanc": true,
+      "manifest": true,
+      "unins": false,
+      "manifestVersion": "0.1.0",
+      "versionExit": 0,
+      "doctorExit": 0,
+      "menu": 3,
+      "reg": 1,
+      "path": 1
+    },
+    "E03_install": {
+      "prefix": true,
+      "lanc": true,
+      "manifest": true,
+      "unins": false,
+      "manifestVersion": "0.1.0",
+      "versionExit": 0,
+      "doctorExit": 0,
+      "menu": 3,
+      "reg": 1,
+      "path": 1
+    },
+    "final": {
+      "prefix": true,
+      "lanc": true,
+      "manifest": true,
+      "unins": false,
+      "manifestVersion": "0.1.0",
+      "versionExit": 0,
+      "doctorExit": 0,
+      "menu": 3,
+      "reg": 1,
+      "path": 1
+    }
+  }
+}

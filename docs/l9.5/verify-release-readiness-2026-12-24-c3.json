@@ -1,6 +1,6 @@
 {
   "schema": "man-release-readiness-audit/v1",
-  "generated_at": "2026-12-24T06:2x+08:00",
+  "generated_at": "2026-12-24T08:0x+08:00",
   "tool": "scripts/verify-c2-readiness.ps1",
   "basis": "C+3 readiness（verify 派生；C+2 基线 + C+3 delta）：E4 9b504a93（E2+repair-485+checks test-only）；D116 本地重打 10 项归档 candidate-c3-9b504a93；E4 CI 51314533415；10 项一致集/Strict/audit-packages/WSL rpm/clean-SDK/clean VM；E01/E02；C03。只读输入；不跑构建；不改 C+2 归档/候选；不写 release-ready/发布。",
   "candidate": {
@@ -1555,7 +1555,9 @@
     "D121：发布冻结（不发布/不上传；C+3 仅内部冻结候选；发布解除需完成+用户同意）；dev-latest 仅内部开发产物（是否停更待确认）",
     "IR-38 Linux/C+3 复现已做（跨平台确认：version/doctor 不告警；Linux fail-closed 阻断恢复；Windows Inno 卸载安全）；IR-38 仍 OPEN（P2；建议 doctor 告警/诊断码+恢复 UX）；D124–D126 发布冻结/release.yml 已停",
     "H3 8h 已完成并 verify 复核（E02 → EXECUTED_VERIFY；IR-24 建议 CLOSED_BY_REVIEW 带限制）；待 independent P15/Lead；B01/B02/B03/B04/D01/E03、IR-35/38/39、物理/arm64/真实断电、IR-28/29；F-02/F-03 OPEN",
-    "task-24：C03 C+3 抓包+IPv4 egress-deny（IPv6 漏；OS 后台归因）；E03-Linux 覆（E03 仍 PARTIAL）；Windows round2 夹具/runbook/脚本就绪、待 Lead/用户窗口（B01/B02/B03/B04/D01/E03-Windows）；29FI 23/6/0/0；F-02/F-03 仍 OPEN"
+    "task-24：C03 C+3 抓包+IPv4 egress-deny（IPv6 漏；OS 后台归因）；E03-Linux 覆（E03 仍 PARTIAL）；Windows round2 夹具/runbook/脚本就绪、待 Lead/用户窗口（B01/B02/B03/B04/D01/E03-Windows）；29FI 23/6/0/0；F-02/F-03 仍 OPEN",
+    "Windows round2 run1 raw 已复核：有效=B02/B03/B04/D01 核心+E03 入口/DLL/缺 clang·LLVM doctor；脚本缺陷（uninstaller 未等待/竞态→unins=false；WorkingDirectory→E03 build 未验）→ v2 重跑；env.admin=true→B01 待手工；未归并；E03 仍 PARTIAL",
+    "C03 v2 已完成（IPv4+IPv6 egress-deny+正控；OS 后台尝试归因；无产品尝试）；仍单 VM/5min/无长时；不写绝对零外连"
   ],
   "limits": [
     "C+2 候选；未冻结收口；不写 C+2 release-ready/F-04 通过；Gate-L NOT_PASSED；1.0 未完成；无发布；P0 不 waiver",
@@ -1639,7 +1641,11 @@
     "docs/l9.5/verify-winfi-round2-runbook-2026-12-24.md",
     "docs/l9.5/verify-f02-f03-remaining-2026-12-24.md",
     "docs/l9.5/verify-winfi-round2-2026-12-24.md",
-    "scripts/verify-winfi-round2.ps1"
+    "scripts/verify-winfi-round2.ps1",
+    "docs/l9.5/verify-winfi-round2-raw-review-2026-12-24.{md,json}",
+    "docs/l9.5/verify-winfi-round2-run1-raw.json",
+    "docs/l9.5/verify-winfi-round2-run1-log.txt",
+    "docs/l9.5/verify-c03-c3-capture-v2-2026-12-24.{md,json,raw}"
   ],
   "requests_doc": "docs/l9.5/parallel-verify-requests-p5-2026-12-22.md",
   "playbook_doc": "docs/l9.5/verify-clean-vm-playbook-2026-12-22.md",
@@ -1769,7 +1775,7 @@
     "29FI": "23 EXECUTED_VERIFY / 6 PARTIAL / 0 / 0（非 29/29）；P0 不 waiver",
     "p15": "independent task-23 待；H3 不关 IR-29；IR-39 用户删 Release（dev-latest R27 仍存在；未删前不写已删）",
     "task24_at": "2026-12-24T07:5x+08:00",
-    "C03": "C+3 抓包+IPv4 egress-deny/LOG（限定；IPv6 漏；OS 后台归因；无产品外连）；不写绝对零外连",
+    "C03": "C+3 v1（pcap；LOG 顺序错已更正）+ v2（IPv4+IPv6 LOG+DROP+正控）：OS DNS/NTP 后台尝试被拦归因；无产品尝试；不写绝对零外连；C03 非 P0",
     "E03": "E03-Linux 注入覆（入口/LLVM/lld）；E03 仍 PARTIAL（Windows 待窗口）",
     "window_round2": "夹具/runbook/脚本 ready → 待 Lead/用户 Win11 窗口（B01/B02/B03/B04/D01/E03-Windows）；0.1.1 verify-only 不进 C+3；约 3–6min+B01 手工",
     "F02_F03": "仍 OPEN；不擅自关；C+2 保留 DEFECT 2；IR-39 仍公开（待用户删）"
@@ -2300,8 +2306,22 @@
     }
   },
   "window_round2": {
-    "status": "fixtures+runbook+script ready；待 Lead/用户 Win11 窗口（B01/B02/B03/B04/D01/E03-Windows；约 3–6min + B01 手工）",
+    "status": "run1 完成、raw 已复核（不按通过）；v2 重跑 + B01 手工非管理员 pending",
     "fixtures": "Man大文件/winfi-round2-2026-12-24/（0.1.1 9856abc1… verify-only）",
     "runbook": "verify-winfi-round2-runbook-2026-12-24.md"
+  },
+  "winfi_round2_run1": {
+    "at": "2026-12-24T07:5x+08:00",
+    "status": "run1 raw 复核：不按通过归并；有效=B02/B03/B04/D01 核心+E03 入口/DLL/缺 clang·LLVM doctor；脚本缺陷 uninstaller 未等待+WorkingDirectory→v2 重跑；env.admin=true→B01 待手工非管理员；E03 仍 PARTIAL",
+    "raw_review": "verify-winfi-round2-raw-review-2026-12-24.{md,json}",
+    "raw_sha256": "60c230ab9035d04ecde4b127316afe5b3e493979b4b3bcc409c4c2ac1fc84442",
+    "v2": "scripts/verify-winfi-round2.ps1",
+    "counts": "29FI 23/6/0/0；readiness 4/24/0/4/1/0 不变；F-02/F-03 OPEN"
+  },
+  "c03_c3_v2_2026_12_24": {
+    "at": "2026-12-24T08:0x+08:00",
+    "status": "C03 C+3 v2 完成：IPv4+IPv6 LOG+DROP（正控 EGRESS4/EGRESS6）；armed 窗口 OS DNS/NTP 尝试 235 被拦归因；无产品尝试；post-arm 无单播 egress；不写绝对零外连；C03 仍 EXECUTED_VERIFY（限定）",
+    "evidence": "verify-c03-c3-capture-v2-2026-12-24.{md,json,raw}",
+    "v1_correction": "v1 EGRESS=0 因 LOG 在 DROP 后不可达→作废；pcap 保留"
   }
 }

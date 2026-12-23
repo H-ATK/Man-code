@@ -94,5 +94,6 @@
     "raw": "verify-c03-c3-capture-2026-12-24-raw.txt",
     "run": "verify-c03-c3-capture-2026-12-24-run.sh",
     "pcap_archive": "C:/Users/20823/Desktop/Man大文件/c03-2026-12-24/"
-  }
+  },
+  "correction_2026_12_24_08x": "v1 的 IPv4 LOG 规则在 DROP 之后（不可达）→ EGRESS_ATTEMPTS=0 不能证明无尝试；v1 pcap 结论（pre-arm OS 后台 119 包；静默 23 包 IPv6 OS NTP/DNS；IPv4 无外发）保留；尝试/egress 证据以 v2 为准（verify-c03-c3-capture-v2-2026-12-24.*；IPv4+IPv6 LOG+DROP+正控；OS 尝试 235 次归因；无产品尝试）；C03 判定仍 PASS（限定）；不写绝对零外连。"
 }

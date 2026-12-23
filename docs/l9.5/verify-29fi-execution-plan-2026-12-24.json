@@ -1,6 +1,6 @@
 {
   "schema": "man-29fi-execution-plan/v1",
-  "generated_at": "2026-12-24T07:5x+08:00",
+  "generated_at": "2026-12-24T08:0x+08:00",
   "operator": "并行 AI-2 verify-release (task-14)",
   "basis": "29 例 FI 目录（verify-fault-injection-cases-2026-12-22.json；18 破坏性/11 只读）+ 用户 2026-12-23 16:15 “全按建议来” 恢复 + Lead 指示（29 FI 执行计划/可执行项；F-02 断电/磁盘满配合；不默认 waiver；P0 不 waiver）",
   "catalog": "docs/l9.5/verify-fault-injection-cases-2026-12-22.json（保留原样；本计划不改目录）",
@@ -521,8 +521,8 @@
       "p0": false,
       "batch": "B3-需窗口/用户签（运行时抓包观察）",
       "disposition": "EXECUTED_VERIFY",
-      "evidence": "verify-c03-runtime-capture-2026-12-23.{md,json} + raw + verify-c03-static-audit-2026-12-23.json; docs/l9.5/verify-c03-c3-capture-2026-12-24.{md,json,raw}; pcap 归档 Man大文件/c03-2026-12-24/",
-      "remaining": "限定：C+2/C+3 两轮；C+3 本轮 IPv4 egress-deny+LOG 生效（0 尝试）、**IPv6 未阻断**（OS NTP/DNS IPv6 仍发）；OS 后台外连存在并归因；不写绝对零外连；长时/全协议 egress 留限",
+      "evidence": "verify-c03-runtime-capture-2026-12-23.{md,json} + raw + verify-c03-static-audit-2026-12-23.json; docs/l9.5/verify-c03-c3-capture-2026-12-24.{md,json,raw}; pcap 归档 Man大文件/c03-2026-12-24/; docs/l9.5/verify-c03-c3-capture-v2-2026-12-24.{md,json,raw}; pcap 归档 c03v2.pcap SHA fe7564cd…",
+      "remaining": "限定：C+2/C+3；v2 IPv4+IPv6 egress-deny/LOG 生效（正控）；armed 窗口 OS DNS/NTP 尝试 235 次被拦并归因；无产品/lanc/安装器尝试；post-arm 无单播 egress；仍不写绝对零外连（OS 后台尝试存在、单 VM/5min/无长时）；C03 非 P0；不 waiver",
       "note": "离线隔离下无网络接口，天然无外连；静态审计无 telemetry/auto-update/账号代码命中；缺运行态抓包证据"
     },
     {
@@ -743,7 +743,8 @@
     "windows_fi_merge": "29FI：22 EXECUTED_VERIFY / 7 PARTIAL / 0 / 0（B05/B08/B09/D03/D04 → EXECUTED_VERIFY；B01/B02/B03/B04/D01/E03/E02 仍 PARTIAL）；不写 29/29；P0 不 waiver",
     "c03_c3": "C+3 clean VM 抓包+IPv4 egress-deny/LOG（2026-12-24）：pcap 142 包；pre-arm 119（OS boot/settle：DHCP/DNS snapd+changelogs+NTP/HTTPS Canonical）；quiet 23 包（IPv6 DNS6/NTP6 ntp.ubuntu.com；IPv4=0；EGRESS 0 尝试）；无 lanc/安装器外连；IPv6 未阻断（局限）；不写绝对零外连/全过",
     "e03_linux": "E03-Linux 注入（2026-12-24）：入口损坏 rc127；缺 clang→doctor 2 errors+build rc1 可行动；缺 ld.lld→build rc1；缺 LLVM→version LLVM 未找到+doctor 4 errors+build rc1；恢复/卸载零残留；E03 仍 PARTIAL（Windows 待窗口）",
-    "window_round2": "夹具/runbook/脚本 ready；B01/B02/B03/B04/D01/E03-Windows 待 Lead/用户 Win11 窗口（约 3–6min + B01 手工）；0.1.1 verify-only；不写 29/29"
+    "window_round2": "run1（EXIT=0；6/6 SHA；admin=true）：B02/B03/B04/D01 核心与 E03 入口/DLL/doctor 有效；uninstaller 未等待+WorkingDirectory 两脚本缺陷→v2 重跑；B01 手工 pending；未归并（29FI 23/6）；不写 29/29",
+    "c03_c3_v2": "C03 C+3 v2（全协议）：pcap 116（pre-arm 115 OS 后台；post-arm 1 链路本地多播）；IPv4+IPv6 LOG+DROP（LOG 优先）；正控 EGRESS4+EGRESS6 各 1；armed 窗口 OS 尝试 235（DNS4 117/DNS6 108/NTP4 4/NTP6 4）；无 443/80/产品尝试；install/version/doctor/new/check rc0；卸载零残留；不写绝对零外连"
   },
   "lead_disposition": {
     "lead_disposition_at": "2026-12-23T16:48:03+08:00",
@@ -1112,7 +1113,7 @@
   },
   "window_round2": {
     "at": "2026-12-24T07:5x+08:00",
-    "status": "FIXTURES+RUNBOOK+SCRIPT READY；待 Lead/用户 Win11 窗口（约 3–6 分钟 + B01 手工双击/UAC）",
+    "status": "run1 完成（EXIT=0；6/6 夹具 SHA；env.admin=true）→ raw 已复核（verify-winfi-round2-raw-review-2026-12-24.*）；有效=B02/B03/B04/D01 核心+E03 入口/缺 clang·LLVM doctor；脚本缺陷=uninstaller 未等待（SD1/SD2）+WorkingDirectory（SD3）→ v2 重跑待；B01 手工进行中；**未按通过归并；29FI 仍 23/6**",
     "fixtures": "Man大文件/winfi-round2-2026-12-24/（C3 0.1.0、C2、0.1.1 verify-only 9856abc1…、C2-CORRUPT、C3 full/portable；SHA256SUMS/README）",
     "runbook": "verify-winfi-round2-runbook-2026-12-24.md",
     "script": "scripts/verify-winfi-round2.ps1（PS parse OK；B02/B03/B04/D01/E03-Windows 自动；B01 -CollectB01）",
@@ -1124,6 +1125,119 @@
       "D01 Windows 回滚失败（损坏/缺失旧资产+合法回滚）",
       "E03-Windows 入口/LLVM/lld-link/CRT 库注入（full static CRT 无独立 DLL）"
     ],
-    "note": "0.1.1 夹具=同 E4 payload 仅版本号（verify-only；不进 C+3/不发布）；结果回来后归并；不写 29/29"
+    "note": "0.1.1 夹具=同 E4 payload 仅版本号（verify-only；不进 C+3/不发布）；结果回来后归并；不写 29/29",
+    "raw": "Man大文件/winfi-round2-2026-12-24/winfi-round2-result-run1.json + docs/l9.5/verify-winfi-round2-run1-raw.json（SHA 60c230ab9035d04e…）",
+    "run1_review": "verify-winfi-round2-raw-review-2026-12-24.{md,json}",
+    "v2_script": "scripts/verify-winfi-round2.ps1（v2：WorkingDirectory/uninstaller poll/Clean-Baseline/E03 baseline build/doctor fails/hello cleanup；PS parse OK）",
+    "pending": [
+      "v2 重跑 raw（unins/卸载/E03 构建）",
+      "B01 手工非管理员双击/UAC + -CollectB01 + 截图",
+      "verify 复核→按实际归并"
+    ]
+  },
+  "c03_c3_v2_2026_12_24": {
+    "schema": "man-c03-c3-capture/v2",
+    "at": "2026-12-24T08:0x+08:00",
+    "task": "task-24",
+    "candidate": "C+3/E4 9b504a93（E4 tar dc6e629c… + 交付 install.sh 38645def…）",
+    "env": "clean Ubuntu 24.04.5；QEMU TCG -cpu max -smp 2 -m 4G；fresh overlay；phase2 在线 + filter-dump pcap；串口 root；VM（非物理）",
+    "timeline_local": {
+      "start": "23:51:23",
+      "settle_60s": "~23:52:23",
+      "egress_armed": "~23:52:35",
+      "posctl": "23:52:37–41",
+      "quiet": "23:53:47–23:58:47",
+      "done": "23:58:49"
+    },
+    "egress": {
+      "mode": "iptables_v4_LOG_DROP + ip6tables_v6_LOG_DROP（LOG 在 DROP 之前；v1 顺序错误已修）",
+      "rules4": "-P OUTPUT ACCEPT; -A OUTPUT ! -o lo -m limit 1/sec -j LOG --log-prefix \"EGRESS4: \"; -A OUTPUT ! -o lo -j DROP",
+      "rules6": "-P OUTPUT ACCEPT; -A OUTPUT ! -o lo -m limit 1/sec -j LOG --log-prefix \"EGRESS6: \"; -A OUTPUT ! -o lo -j DROP",
+      "positive_control": {
+        "v4": "UDP 1.1.1.1:123 → PermissionError(1, Operation not permitted)（被 DROP）；EGRESS4 日志 1 条",
+        "v6": "UDP 2620:2d:4000:1::3f:123 → PermissionError(1, Operation not permitted)（被 DROP）；EGRESS6 日志 1 条",
+        "posctl_logs": 2,
+        "proof": "LOG+DROP 对 IPv4/IPv6 均生效"
+      },
+      "ipv6_blocked": true,
+      "attempts_armed": {
+        "egress_all": 236,
+        "egress_os": 235,
+        "posctl": 2,
+        "total_after_all_incl_post_quiet": 239
+      },
+      "os_unique_dst_dpt": {
+        "10.0.2.3:53": 117,
+        "fec0::3:53": 108,
+        "185.125.190.56:123": 1,
+        "185.125.190.57:123": 1,
+        "185.125.190.58:123": 1,
+        "91.189.91.157:123": 1,
+        "2620:2d:4000:1::3f:123": 2,
+        "2620:2d:4000:1::40:123": 1,
+        "2620:2d:4000:1::41:123": 1
+      },
+      "attribution": "全部 Ubuntu OS 后台（DNS 解析重试 225 次；NTP 时间同步 8 次）；无 443/80/HTTP(S)/其它端口；无 lanc/安装器/更新/遥测尝试"
+    },
+    "pcap": {
+      "file": "Man大文件/c03-2026-12-24/c03v2.pcap",
+      "bytes": 35770,
+      "sha256": "fe7564cd47d7cf954a494a9fd9885626b657253874977cf004744707c124dffc",
+      "packets": 116,
+      "pre_arm": {
+        "window": "23:50:55–23:52:35 前",
+        "packets": 115,
+        "apps": {
+          "tcp/https": 77,
+          "dns": 16,
+          "ntp": 4,
+          "dhcp": 4,
+          "other": 14
+        },
+        "dns": {
+          "api.snapcraft.io": 8,
+          "changelogs.ubuntu.com": 4,
+          "ntp.ubuntu.com": 4
+        },
+        "https_dst": [
+          "185.125.190.108:443",
+          "185.125.190.109:443",
+          "185.125.190.48:443"
+        ],
+        "attribution": "Ubuntu OS boot/settle（snapd/changelogs、DNS、NTP、DHCP）；无 lanc/安装器流量"
+      },
+      "post_arm": {
+        "packets": 1,
+        "detail": "ff02::1 链路本地多播 1 包；无 IPv4/IPv6 单播 egress；正控/OS 尝试被 DROP 未上 wire"
+      }
+    },
+    "workload": {
+      "install_rc": 0,
+      "payload_validation": "15 files verified",
+      "version_rc": 0,
+      "version": "lanc 0.1.0 (commit 9b504a93…) LLVM 23.1.7 host x86_64-unknown-linux-gnu",
+      "doctor_rc": 0,
+      "doctor": "0 errors, 0 warnings",
+      "new_rc": 0,
+      "check_rc": 0,
+      "product_attempts": 0,
+      "uninstall_rc": 0,
+      "prefix_left": ""
+    },
+    "ss": {
+      "after_lines": 11,
+      "after_non_os_established": 0
+    },
+    "v1_correction": "v1 LOG 规则在 DROP 之后（不可达）→ EGRESS_ATTEMPTS=0 不作“无尝试”证据；v1 pcap（pre-arm OS 后台 119；静默 23 包 IPv6 OS NTP/DNS；IPv4 无外发）保留；v2 修正顺序+正控+全协议，尝试证据以 v2 为准。",
+    "verdict": "C03 C+3 v2 PASS（限定）：IPv4+IPv6 egress-deny/LOG 生效（正控 EGRESS4+EGRESS6）；armed 窗口 OS 后台 DNS/NTP 尝试 235 次被拦并归因；无 lanc/安装器/HTTP(S)/更新/遥测尝试；post-arm 无单播 egress；仍不写绝对零外连（OS 后台尝试存在，被阻断+记录；单 VM/单次 ~6.5min；VM/TCG）；C03 非 P0；不 waiver；不写 29/29/全过/发布；L2",
+    "limits": [
+      "单 VM/单次 ~6.5min armed 窗口；VM/TCG；boot 期 OS 后台存在；OS DNS/NTP 尝试被拦（非无尝试）；无长时（数小时）；不写绝对零外连/绝对安全；C03 非 P0；不写 29/29/全过/发布；P0 不 waiver；L2"
+    ],
+    "evidence": {
+      "md": "verify-c03-c3-capture-v2-2026-12-24.md",
+      "raw": "verify-c03-c3-capture-v2-2026-12-24-raw.txt",
+      "run": "verify-c03-c3-capture-v2-2026-12-24-run.sh",
+      "pcap_archive": "C:/Users/20823/Desktop/Man大文件/c03-2026-12-24/c03v2.pcap"
+    }
   }
 }

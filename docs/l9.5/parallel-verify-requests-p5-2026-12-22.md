@@ -347,3 +347,14 @@
 - **E03-Linux**（`verify-e03-linux-entry-llvm-2026-12-24.*`）：入口损坏 rc127；缺 clang→doctor rc1/2 errors+build 可行动；缺 ld.lld→build rc1；缺 LLVM→version `LLVM 未找到`+doctor rc1/4 errors+build rc1；恢复/卸载零残留；**E03 仍 PARTIAL**（Windows 待窗口）。
 - **Windows round2 夹具/runbook/脚本 ready**：`Man大文件\winfi-round2-2026-12-24\`（**0.1.1 verify-only `9856abc1…`**；C3/C2/C2-CORRUPT/full/portable；SHA256SUMS/README）；`scripts/verify-winfi-round2.ps1`（B02/B03/B04/D01/E03-Windows 自动；B01 `-CollectB01`）+`run-winfi-round2.cmd`+`verify-winfi-round2-runbook-2026-12-24.md`；**待 Lead/用户 Win11 窗口（约 3–6min+B01 手工）**；0.1.1 同 E4 payload 仅版本号、不进 C+3/不发布。
 - **F-03/F-02**（`verify-f02-f03-remaining-2026-12-24.md`）：仍 OPEN，不擅自关；29FI 23/6/0/0（不写 29/29）；C+3 内部冻结/不发布；P0 不 waiver；L2。
+
+### WINFIR2-RUN1-REVIEW（Windows round2 run1 raw 复核；2026-12-24 07:5x）
+
+- raw：`C:\ManVM\winfi-round2\winfi-round2-result.json`（86KB）+ log → 副本 `verify-winfi-round2-run1-raw.json`；**复核 `verify-winfi-round2-raw-review-2026-12-24.{md,json}`；不按通过归并**。
+- **有效**：B02（manifest 0.1.0→0.1.1）、B03（→0.1.0）、B04（强杀→半装 LLVM 缺/doctor 4 errors→重装恢复）、D01（损坏 C2 exit1 安全/缺失无操作/合法 C2 回滚 be292d70/C3 升级）、E03 入口不可执行（Start 异常）、DLL=0（static CRT）、缺 clang/LLVM→doctor D6/D4/D5/D16 检出。
+- **脚本缺陷**：uninstaller 异步未等待→B03/B04 假残留；竞态→D01 起 unins=false/uninstall ran=false（待 v2 确认，不判产品）；`Invoke-Cmd` 无 WorkingDirectory→E03B build=null、E03C/C2/D/E/F `hello 已存在`（构建注入未验证）；E03A -998=预期不可执行。**env.admin=true→B01 非管理员/UAC 待手工**。
+- **v2 修正** `scripts/verify-winfi-round2.ps1`（parse OK；夹具目录同步）：WorkingDirectory/uninstaller 轮询/Clean-Baseline/E03 baseline build/doctor fails/hello 清理。**待 v2 重跑 + B01 手工**；29FI 23/6/0/0、readiness 4/24/0/4/1/0 不变；E03 仍 PARTIAL；不写 29/29；F-03/F-02 不关；L2。
+
+### C03-V2（C+3 全协议 egress-deny/LOG+正控；2026-12-24 08:0x）
+
+- `verify-c03-c3-capture-v2-2026-12-24.{md,json,raw}`；pcap 归档 `c03v2.pcap`（SHA `fe7564cd…`）。IPv4+IPv6 LOG 在 DROP 前；正控 UDP 1.1.1.1:123/2620:2d:4000:1::3f:123 → EPERM + EGRESS4/EGRESS6 各 1；pcap 116（pre-arm 115 OS 后台；post-arm 1 链路本地多播）；armed 窗口 OS DNS/NTP 尝试 235（DNS4 117/DNS6 108/NTP 8）被拦归因；无 443/80/产品尝试；install/version/doctor/new/check rc0；卸载零残留；**v1 LOG 顺序错→EGRESS 0 作废（pcap 保留）**；不写绝对零外连；C03 仍 EXECUTED_VERIFY（限定）；29FI 23/6；P0 不 waiver；L2。

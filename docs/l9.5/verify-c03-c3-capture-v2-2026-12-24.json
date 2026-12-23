@@ -1,0 +1,105 @@
+{
+  "schema": "man-c03-c3-capture/v2",
+  "at": "2026-12-24T08:0x+08:00",
+  "task": "task-24",
+  "candidate": "C+3/E4 9b504a93（E4 tar dc6e629c… + 交付 install.sh 38645def…）",
+  "env": "clean Ubuntu 24.04.5；QEMU TCG -cpu max -smp 2 -m 4G；fresh overlay；phase2 在线 + filter-dump pcap；串口 root；VM（非物理）",
+  "timeline_local": {
+    "start": "23:51:23",
+    "settle_60s": "~23:52:23",
+    "egress_armed": "~23:52:35",
+    "posctl": "23:52:37–41",
+    "quiet": "23:53:47–23:58:47",
+    "done": "23:58:49"
+  },
+  "egress": {
+    "mode": "iptables_v4_LOG_DROP + ip6tables_v6_LOG_DROP（LOG 在 DROP 之前；v1 顺序错误已修）",
+    "rules4": "-P OUTPUT ACCEPT; -A OUTPUT ! -o lo -m limit 1/sec -j LOG --log-prefix \"EGRESS4: \"; -A OUTPUT ! -o lo -j DROP",
+    "rules6": "-P OUTPUT ACCEPT; -A OUTPUT ! -o lo -m limit 1/sec -j LOG --log-prefix \"EGRESS6: \"; -A OUTPUT ! -o lo -j DROP",
+    "positive_control": {
+      "v4": "UDP 1.1.1.1:123 → PermissionError(1, Operation not permitted)（被 DROP）；EGRESS4 日志 1 条",
+      "v6": "UDP 2620:2d:4000:1::3f:123 → PermissionError(1, Operation not permitted)（被 DROP）；EGRESS6 日志 1 条",
+      "posctl_logs": 2,
+      "proof": "LOG+DROP 对 IPv4/IPv6 均生效"
+    },
+    "ipv6_blocked": true,
+    "attempts_armed": {
+      "egress_all": 236,
+      "egress_os": 235,
+      "posctl": 2,
+      "total_after_all_incl_post_quiet": 239
+    },
+    "os_unique_dst_dpt": {
+      "10.0.2.3:53": 117,
+      "fec0::3:53": 108,
+      "185.125.190.56:123": 1,
+      "185.125.190.57:123": 1,
+      "185.125.190.58:123": 1,
+      "91.189.91.157:123": 1,
+      "2620:2d:4000:1::3f:123": 2,
+      "2620:2d:4000:1::40:123": 1,
+      "2620:2d:4000:1::41:123": 1
+    },
+    "attribution": "全部 Ubuntu OS 后台（DNS 解析重试 225 次；NTP 时间同步 8 次）；无 443/80/HTTP(S)/其它端口；无 lanc/安装器/更新/遥测尝试"
+  },
+  "pcap": {
+    "file": "Man大文件/c03-2026-12-24/c03v2.pcap",
+    "bytes": 35770,
+    "sha256": "fe7564cd47d7cf954a494a9fd9885626b657253874977cf004744707c124dffc",
+    "packets": 116,
+    "pre_arm": {
+      "window": "23:50:55–23:52:35 前",
+      "packets": 115,
+      "apps": {
+        "tcp/https": 77,
+        "dns": 16,
+        "ntp": 4,
+        "dhcp": 4,
+        "other": 14
+      },
+      "dns": {
+        "api.snapcraft.io": 8,
+        "changelogs.ubuntu.com": 4,
+        "ntp.ubuntu.com": 4
+      },
+      "https_dst": [
+        "185.125.190.108:443",
+        "185.125.190.109:443",
+        "185.125.190.48:443"
+      ],
+      "attribution": "Ubuntu OS boot/settle（snapd/changelogs、DNS、NTP、DHCP）；无 lanc/安装器流量"
+    },
+    "post_arm": {
+      "packets": 1,
+      "detail": "ff02::1 链路本地多播 1 包；无 IPv4/IPv6 单播 egress；正控/OS 尝试被 DROP 未上 wire"
+    }
+  },
+  "workload": {
+    "install_rc": 0,
+    "payload_validation": "15 files verified",
+    "version_rc": 0,
+    "version": "lanc 0.1.0 (commit 9b504a93…) LLVM 23.1.7 host x86_64-unknown-linux-gnu",
+    "doctor_rc": 0,
+    "doctor": "0 errors, 0 warnings",
+    "new_rc": 0,
+    "check_rc": 0,
+    "product_attempts": 0,
+    "uninstall_rc": 0,
+    "prefix_left": ""
+  },
+  "ss": {
+    "after_lines": 11,
+    "after_non_os_established": 0
+  },
+  "v1_correction": "v1 LOG 规则在 DROP 之后（不可达）→ EGRESS_ATTEMPTS=0 不作“无尝试”证据；v1 pcap（pre-arm OS 后台 119；静默 23 包 IPv6 OS NTP/DNS；IPv4 无外发）保留；v2 修正顺序+正控+全协议，尝试证据以 v2 为准。",
+  "verdict": "C03 C+3 v2 PASS（限定）：IPv4+IPv6 egress-deny/LOG 生效（正控 EGRESS4+EGRESS6）；armed 窗口 OS 后台 DNS/NTP 尝试 235 次被拦并归因；无 lanc/安装器/HTTP(S)/更新/遥测尝试；post-arm 无单播 egress；仍不写绝对零外连（OS 后台尝试存在，被阻断+记录；单 VM/单次 ~6.5min；VM/TCG）；C03 非 P0；不 waiver；不写 29/29/全过/发布；L2",
+  "limits": [
+    "单 VM/单次 ~6.5min armed 窗口；VM/TCG；boot 期 OS 后台存在；OS DNS/NTP 尝试被拦（非无尝试）；无长时（数小时）；不写绝对零外连/绝对安全；C03 非 P0；不写 29/29/全过/发布；P0 不 waiver；L2"
+  ],
+  "evidence": {
+    "md": "verify-c03-c3-capture-v2-2026-12-24.md",
+    "raw": "verify-c03-c3-capture-v2-2026-12-24-raw.txt",
+    "run": "verify-c03-c3-capture-v2-2026-12-24-run.sh",
+    "pcap_archive": "C:/Users/20823/Desktop/Man大文件/c03-2026-12-24/c03v2.pcap"
+  }
+}

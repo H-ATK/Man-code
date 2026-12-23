@@ -357,3 +357,11 @@ powershell -NoProfile -ExecutionPolicy Bypass -File scripts\install-verify-artif
 ### 5.21an task-24：C03 C+3 抓包 / E03-Linux / Windows round2 窗口就绪（2026-12-24）
 
 - `verify-c03-c3-capture-2026-12-24.*`（pcap 142 包；IPv4=0/EGRESS 0；IPv6 漏；OS 后台归因）；`verify-e03-linux-entry-llvm-2026-12-24.*`（入口/LLVM/lld；E03 仍 PARTIAL）；`verify-winfi-round2-runbook-2026-12-24.md` + `scripts/verify-winfi-round2.ps1` + fixtures `Man大文件\winfi-round2-2026-12-24\`（0.1.1 `9856abc1…` verify-only）；`verify-f02-f03-remaining-2026-12-24.md`；待 Lead/用户 Win11 窗口（B01/B02/B03/B04/D01/E03-Windows）。
+
+### 5.21ao Windows round2 run1 raw 复核（2026-12-24 07:5x）
+
+- `verify-winfi-round2-raw-review-2026-12-24.{md,json}` + `verify-winfi-round2-run1-raw.json`/`-log.txt`：run1（EXIT=0；6/6 SHA；admin=true）有效=B02/B03/B04/D01 核心+E03 入口/DLL/缺 clang·LLVM doctor；脚本缺陷=uninstaller 未等待（假残留/unins=false 连锁）+WorkingDirectory（E03 构建注入未验）；v2 脚本已修正待重跑；B01 手工待；**不按通过归并**（29FI 23/6；readiness 4/24）；不写 29/29；L2。
+
+### 5.21ap C03 C+3 v2 全协议抓包（2026-12-24 08:0x）
+
+- `verify-c03-c3-capture-v2-2026-12-24.*`：IPv4+IPv6 LOG+DROP+正控；OS 尝试 235 归因；无产品尝试；v1 更正；不写绝对零外连。另：`verify-winfi-round2-raw-review-2026-12-24.*`（run1 raw 复核；v2 脚本待重跑）。

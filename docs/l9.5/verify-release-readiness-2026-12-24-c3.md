@@ -72,3 +72,4 @@
 - **E03-Linux**（`verify-e03-linux-entry-llvm-2026-12-24.*`）：入口损坏 rc127；缺 clang/ld.lld/LLVM→doctor/构建可行动错误；恢复/卸载零残留；**E03 仍 PARTIAL**（Windows DLL/CRT/入口待窗口）。
 - **Windows round2 窗口就绪**：夹具 `Man大文件\winfi-round2-2026-12-24\`（0.1.1 verify-only `9856abc1…`；C3/C2/C2-CORRUPT/full/portable；SHA256SUMS/README）；`scripts/verify-winfi-round2.ps1`+`run-winfi-round2.cmd`+`verify-winfi-round2-runbook-2026-12-24.md`；**待 Lead/用户 Win11 窗口（约 3–6 分钟 + B01 手工双击/UAC）**；0.1.1 同 E4 payload 仅版本号、不进 C+3/不发布。
 - **F-02/F-03**（`verify-f02-f03-remaining-2026-12-24.md`）：仍 OPEN，不擅自关；29FI **23/6/0/0**（不写 29/29）；C+3 内部冻结/不发布；P0 不 waiver；L2。
+- **C03 C+3 v2（全协议；`verify-c03-c3-capture-v2-2026-12-24.*`）**：IPv4+IPv6 LOG+DROP（LOG 在 DROP 前；正控 EGRESS4+EGRESS6 各 1）；armed 窗口 OS DNS/NTP 尝试 235 次被拦并归因；无 443/80/产品尝试；post-arm 无单播 egress；**v1 LOG 顺序错已更正（EGRESS 0 作废；pcap 保留）**；仍不写绝对零外连；C03 仍 EXECUTED_VERIFY（限定）；非 P0。

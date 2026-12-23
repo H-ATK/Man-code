@@ -1,0 +1,34 @@
+﻿**********************
+Windows PowerShell transcript start
+Start time: 20261224074453
+Username: DESKTOP-A0RK64T\man
+RunAs User: DESKTOP-A0RK64T\man
+Configuration Name: 
+Machine: DESKTOP-A0RK64T (Microsoft Windows NT 10.0.26100.0)
+Host Application: C:\WINDOWS\System32\WindowsPowerShell\v1.0\powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\verify-winfi-round2.ps1 -FixturesDir C:\Users\man\Desktop\WinFI-R2 -OutJson C:\Users\man\Desktop\WinFI-R2\winfi-round2-result.json
+Process ID: 5900
+PSVersion: 5.1.26100.10248
+PSEdition: Desktop
+PSCompatibleVersions: 1.0, 2.0, 3.0, 4.0, 5.0, 5.1.26100.10248
+BuildVersion: 10.0.26100.10248
+CLRVersion: 4.0.30319.42000
+WSManStackVersion: 3.0
+PSRemotingProtocolVersion: 2.3
+SerializationVersion: 1.1.0.1
+**********************
+[07:44:54] baseline captured
+[07:44:54] clean baseline: uninstalling previous Man if any
+[07:44:54] B02: install C3 0.1.0 -> 0.1.1 fixture
+[07:45:53] B03: downgrade 0.1.1 -> 0.1.0 (C3)
+[07:46:11] B04: start C3 silent then kill mid-install
+[07:46:14] B04: reinstall C3 to recover
+[07:46:32] D01: install C3; corrupt C2 attempt; missing; valid C2 rollback; C3 re-upgrade
+[07:47:36] uninstall: no unins000.exe
+[07:47:38] E03-Windows: install C3 then inject entry/LLVM/lld/CRT
+[07:48:16] uninstall: no unins000.exe
+[07:48:21] all automated scenarios done
+[07:48:21] WROTE C:\Users\man\Desktop\WinFI-R2\winfi-round2-result.json
+**********************
+Windows PowerShell transcript end
+End time: 20261224074821
+**********************

@@ -18,7 +18,7 @@
 | **E03 Windows DLL/CRT/入口** | FI-E03 | **PARTIAL**（full 缺 LLVM/portable slim 已验；DLL/CRT/入口未注入） | **Linux 入口/LLVM/lld 注入已完成（`verify-e03-linux-entry-llvm-2026-12-24.*`；入口 rc127/clang/ld.lld/LLVM 可行动）**；**仍 PARTIAL**：Windows 入口/LLVM/lld-link/CRT 库注入待窗口（脚本）；full static CRT 无独立 DLL（如实记录） | verify（Linux 已做）/ **Lead/用户**（Windows） |
 | 物理硬断电 / 真实 UEFI / arm64 / 真实 air-gap | B04 物理侧/C01 等 | **ENV_BLOCKED/需用户签**（VM/TCG 非物理；C03 限定） | 未执行；不 waiver | **用户**（环境/签核；如无硬件则记录限制） |
 | Inno 内部未本地读 | — | 限制（记录）；rpm 经 WSL 审；Inno 内容非本地解包 | 未执行（限制） | 记录限制 |
-| C03 运行态抓包 | C03 | 前次 C+2 限定 PASS；**本 task C+3 clean VM：pcap 142 包 + IPv4 egress-deny/LOG（静默 5min；IPv4=0/EGRESS 0 尝试；IPv6 NTP/DNS 漏阻断；OS 后台归因）** | **已执行（限定）**：`verify-c03-c3-capture-2026-12-24.*`；不写绝对零外连 | verify |
+| C03 运行态抓包 | C03 | 前次 C+2 限定；**C+3 v1（pcap；LOG 顺序错已更正）+ v2（IPv4+IPv6 LOG+DROP+正控；OS 尝试 235 被拦归因；无产品尝试；post-arm 无单播 egress）** | **已执行（限定）**：`verify-c03-c3-capture-2026-12-24.*`（v1+更正）、`...-v2-2026-12-24.*`；不写绝对零外连 | verify |
 | B10 外部数据 | B10 | EXECUTED（既有）；本轮未复跑 | 已执行（不重复计） | — |
 
 - **F-02 关闭条件（不擅自关）**：上面 Windows 窗口项（B01/B02/B03/B04/D01/E03）执行并复核（或 Lead/用户明确限制/接受）；物理/arm64/真实断电有结论或明确限制；C+3 Rocky/RHEL/Fedora 边界明示；Inno 限制记录；C03 补证；F-03/Lead/independent 评估。**当前仍 OPEN**。
@@ -40,6 +40,6 @@
 
 - **已备（verify 范围）**：0.1.1 verify-only Inno 夹具（`9856abc1…`；`Man大文件\winfi-round2-2026-12-24\`，SHA256SUMS/README；不进 C+3/不发布）；`scripts/verify-winfi-round2.ps1` + `run-winfi-round2.cmd`（B01 collect / B02 / B03 / B04 / D01 / E03-Windows 自动采集；PS 语法解析 OK）；`verify-winfi-round2-runbook-2026-12-24.md`（精确步骤/预期/判定/限制；报 Lead/用户窗口）。
 - **已执行（限定）**：C+3 clean VM C03 抓包 + IPv4 egress-deny/LOG（`verify-c03-c3-capture-2026-12-24.*`；IPv4=0；IPv6 漏；OS 后台归因）；E03-Linux 注入（`verify-e03-linux-entry-llvm-2026-12-24.*`；入口/LLVM/lld；E03 仍 PARTIAL）。
-- **窗口就绪（待 Lead/用户）**：`Man大文件\winfi-round2-2026-12-24\`（0.1.1 verify-only `9856abc1…`；C3/C2/C2-CORRUPT/full/portable）；`scripts/verify-winfi-round2.ps1`+`run-winfi-round2.cmd`+`verify-winfi-round2-runbook-2026-12-24.md`；B01/B02/B03/B04/D01/E03-Windows 约 3–6min + B01 手工双击/UAC；结果回来归并 29FI（仍 23/6；不写 29/29）。
+- **窗口 run1 已跑（Lead/用户；EXIT=0；6/6 夹具 SHA；env.admin=true）→ raw 复核（`verify-winfi-round2-raw-review-2026-12-24.*`）**：**不按通过归并**；有效=B02/B03/B04/D01 核心 + E03 入口不可执行/DLL=0/缺 clang·LLVM doctor；**脚本缺陷**=uninstaller 异步未等待（SD1/SD2→B03/B04 假残留、D01 起 unins=false/uninstall ran=false）与 `Invoke-Cmd` 无 WorkingDirectory（SD3→E03B build=null、E03C/C2/D/E/F `hello 已存在`，构建级注入未验证）；有效证据内**未发现真实产品缺陷**（unins 待 v2 确认）；B04 半装=中断预期残留（重装恢复）；**待 v2 重跑（约 5–6min；清 leftover hello）+ B01 手工非管理员双击/UAC + `-CollectB01`**；结果回来 verify 复核再按实际归并（E03 仍 PARTIAL；29FI 仍 23/6；不写 29/29）。
 - **未执行/阻塞**：Windows 窗口项（B01/B02/B03/B04/D01/E03-Windows）→ **需 Lead/用户窗口**（用户醒着；脚本/夹具已备，约 3–6 分钟）；物理/arm64/真实断电→ENV_BLOCKED/需用户签；C+3 Rocky/RHEL/Fedora→环境/可选；Inno 内部→限制。
 - **不写**：不写 29/29、不关 F-03/F-02、不发布；C+3 内部冻结/非 release-ready；P0 不 waiver；L2。
