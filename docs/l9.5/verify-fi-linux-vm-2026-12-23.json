@@ -127,16 +127,16 @@
     {
       "id": "FI-FIND-01",
       "case": "FI-D01",
-      "severity": "gap（非 P0 数据损坏；恢复可用）",
+      "severity": "阻断/P1-or-P0-candidate 待 independent P10 定级（不写“非 P0”轻放；F-02/F-03 待修；已登记待修清单；repair owner）",
       "title": "install.sh 升级/回滚不校验 payload 完整性：旧包内 bin/lanc 截断为 0 字节仍 --force 安装 rc=0；随后 lanc --version 无输出 rc=0（bash 对空可执行文件回退）、doctor rc=0 无输出 → 静默损坏安装",
-      "detail": "tar 级旧资产损坏在解包即失败（PASS）；但解包后 payload 文件损坏/截断不校验（无 manifest sha/bytes 自检）；恢复=用有效包 --force 重装（实测 rc0/C+1/doctor 0/0）。F-02 余项（安装器 payload 完整性/升级前自检）；交 Lead/P8 定级；不写通过。"
+      "detail": "tar 级旧资产损坏在解包即失败（PASS）；但解包后 payload 文件损坏/截断不校验（无 manifest sha/bytes 自检）；恢复=用有效包 --force 重装（实测 rc0/C+1/doctor 0/0）。F-02 余项（安装器 payload 完整性/升级前自检）；交 Lead/P8 定级；不写通过。 | **Lead 处置（c2ba40e0）：阻断/P1-or-P0-candidate 待 independent P10 定级；不写“非 P0”轻放；待修已登记；修复后 clean VM 复测**"
     },
     {
       "id": "FI-FIND-02",
       "case": "FI-B08",
-      "severity": "gap（非数据损坏；手工清理路径明确）",
+      "severity": "F-02 待修（已登记待修清单；repair owner；修复后 clean VM 复测）",
       "title": "Linux fresh install 磁盘满（220MB loop）：ENOSPC 失败 rc=1，但留下半装文件（bin/lib/LICENSE/README/manifest；无 install-manifest）；--uninstall 与 --force 均拒绝（\"no install-manifest / existing install has no install-manifest; refusing\"），要求手工 rm -rf",
-      "detail": "失败明确、无数据损坏；但“不留半装/可重试/回滚”未完全满足；恢复需手工 rm（错误消息明确给出 Remove manually 路径）。F-02 余项（fresh-install 事务化/半装清理）；交 Lead/P8；不写通过。"
+      "detail": "失败明确、无数据损坏；但“不留半装/可重试/回滚”未完全满足；恢复需手工 rm（错误消息明确给出 Remove manually 路径）。F-02 余项（fresh-install 事务化/半装清理）；交 Lead/P8；不写通过。 | **Lead 处置：F-02；待修已登记；修复后 clean VM 复测（ENOSPC 半装清理/安全卸载）**"
     },
     {
       "id": "FI-FIND-03",
@@ -161,8 +161,20 @@
     "C+2 已冻结 E2；非 release-ready/未发布；F-03/F-04/F-02/H3/29 FI/P0 保持 OPEN；F-04 带限制关闭待 independent/Lead；不写通过"
   ],
   "next": [
-    "FI-D01 payload 完整性/FI-B08 fresh-install 半装 交 Lead/P8（F-02 余项；可考虑 install.sh 复制后自检或 fresh-install 失败清理；不在本线改 dist）",
-    "Windows clean VM FI 批次（Lead/用户）；E01/E02 主线/H3（22:00）；C03 抓包窗口；物理/arm64 用户签",
-    "FI-B07 已完成（dnf）；B02/B03 版本夹具未做；不写 29 例整体通过"
-  ]
+    "repair 修复交付后：clean VM 复测 FI-FIND-01（截断 payload 拒绝/恢复/无静默损坏）与 FI-FIND-02（ENOSPC 半装清理/安全卸载/无残留）",
+    "Linux 安装后期中断补测（可选/待排期）；C03 抓包窗口（需排期）；Windows clean VM FI 批次（Lead/用户）；E01/E02 P0（主线/H3 22:00）",
+    "F-04 带限制关闭已落（P9）；F-03 OPEN；不写通过"
+  ],
+  "lead_disposition": {
+    "lead_disposition_at": "2026-12-23T16:48:03+08:00",
+    "source": "Lead c2ba40e0（F-04 §1.4 更新 + FI-FIND-01/02 待修登记）+ independent P9 8c4550f3（F-04=CLOSED_WITH_LIMITATIONS；IR-29/IR-30）+ Lead 16:5x 消息",
+    "FI-FIND-01": "阻断/P1-or-P0-candidate 待 independent（P10）定级；不写“非 P0”轻放；F-02/F-03 待修（repair owner；已登记待修清单；clean VM 复测待修复交付：截断 payload 拒绝/恢复）",
+    "FI-FIND-02": "F-02 待修（repair owner；已登记；clean VM 复测待修复交付：ENOSPC 半装清理/安全卸载）",
+    "F-04": "CLOSED_WITH_LIMITATIONS（用户签核 + independent P9 8c4550f3；非全过；限制 7 项保留；§1.4 已更新为“Linux 子集已做（含 2 gaps）；Windows/物理/安装后期未做”）",
+    "F-03": "OPEN（F-02 余项/FI-FIND-01/02/H3/29 FI/P0/IR-22/29/30）",
+    "C+2": "冻结 E2；非 release-ready/未发布；C/C+1/C+2 归档不动；B5 不入",
+    "standby": "verify 待命：①repair 修复后复测 FI-FIND-01/02（clean VM）；②Linux 安装后期中断补测（可选/待排期）；③C03 抓包窗口（需排期）；④Windows clean VM FI 批次（Lead/用户）；⑤E01/E02 P0（主线/H3 22:00）；不改 C+2/归档；不默认 waiver；P0 不 waiver",
+    "verified_by": "verify-release（对齐 Lead/independent 处置；不改 Lead 记录/待修清单/被审对象）"
+  },
+  "status": "C+2 冻结 E2；非 release-ready/未发布；F-04=CLOSED_WITH_LIMITATIONS（用户签核 + independent P9 8c4550f3；非全过）；F-03/F-02/H3/29 FI/P0 保持 OPEN；FI-FIND-01 阻断/P1-or-P0-candidate 待 P10；FI-FIND-02 F-02 待修；不写通过"
 }

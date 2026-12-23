@@ -64,12 +64,16 @@
 | 无法启动 | FI-E03、FI-B01、FI-B04、FI-D01、FI-E04 | E04：Lead clean Win11 回滚可启动 + Linux 回滚 PASS；E03：clean Win11 full/Inno 启动 + portable slim 预期 + Linux 缺 LLVM 可行动错误/--check；B04：Linux 硬断电早期恢复 clean；B01：Lead clean Win11 silent 安装/启动；D01：Linux 旧 tar 截断保持可用 + payload 损坏 gap（FI-FIND-01） | **Windows 缺件注入（E03）**、**Windows 中断（B04）**、**Windows 回滚失败（D01）**、**交互 UAC（B01）**、**Linux 后期中断** → Lead/用户/排期；**FI-FIND-01 定级**；P0 不 waiver |
 | 无法回滚 | FI-B03、FI-D01、FI-E04 | B03：Lead clean Win11 同版本回滚（E2→E）PASS；E04：Lead+Linux 回滚后可启动 PASS；D01：Linux 旧 tar 截断保持 C+2 可用；备份冲突→nothing changed；payload 损坏 gap | **版本号降级/回滚夹具（B03，0.1.0↔0.1.1）**、**Windows 回滚失败路径（D01）**、**FI-FIND-01** → Lead/用户/P8；P0 不 waiver |
 
-## 4. 发现（交 Lead/P8；不写通过）
+## 4. 发现（Lead 处置已落：`c2ba40e0`；独立 P9 `8c4550f3`）
+
+> **Lead 处置（2026-12-23 16:5x）**：**FI-FIND-01** 按**阻断/P1-or-P0-candidate 待 independent（P10）定级**（**不写“非 P0”轻放**）；**FI-FIND-02** → **F-02**；**待修已登记，repair owner（用户已开修复 AI；Lead 不派修复子智能体）**；F-04 记录 §1.4 更新为“Linux 子集已做（含 gaps）；Windows/物理/安装后期未做”（Lead `c2ba40e0`）；**F-04 = CLOSED_WITH_LIMITATIONS（用户签核 + independent P9 `8c4550f3`；非全过）**；**F-03 保持 OPEN**；C+2 非 release-ready/未发布。**verify 待命**：repair 修复交付后 clean VM 复测 FI-FIND-01/02；Linux 安装后期中断补测（可选/排期）；C03 抓包窗口；Windows clean VM FI 批次（Lead/用户）；E01/E02 P0（主线/H3 22:00）。
+
+| 发现 | 案例 | Lead 处置/级别 | 摘要 | 恢复/处置 |
 
 | 发现 | 案例 | 级别 | 摘要 | 恢复/处置 |
 |---|---|---|---|---|
-| FI-FIND-01 | FI-D01 | gap（非 P0 数据损坏；恢复可用） | install.sh 升级/回滚不校验 payload 完整性：0 字节旧 bin/lanc 仍 --force rc=0；随后 lanc --version 无输出 rc0（bash ENOEXEC 回退）、doctor rc0 → 静默损坏安装 | 有效包 --force 重装恢复（实测）；tar 级损坏已在解包捕获；建议 install.sh 复制后自检（dist 所有者；非本线）；F-02 余项；P8/Lead 定级 |
-| FI-FIND-02 | FI-B08 | gap（非数据损坏；错误明确） | Linux fresh 安装磁盘满（220MB loop）：ENOSPC rc1，但留半装（无 manifest）；--uninstall/--force 拒绝并要求手工 rm -rf | 手工清理（错误消息给出路径）→ 重装；建议 fresh 失败清理/事务化（dist 所有者）；F-02 余项；P8/Lead |
+| FI-FIND-01 | FI-D01 | **阻断/P1-or-P0-candidate 待 independent P10 定级（不写“非 P0”轻放）** | install.sh 升级/回滚不校验 payload 完整性：0 字节旧 bin/lanc 仍 --force rc=0；随后 lanc --version 无输出 rc0（bash ENOEXEC 回退）、doctor rc0 → 静默损坏安装 | 有效包 --force 重装恢复（实测）；tar 级损坏已在解包捕获；**待修已登记；repair owner；修复后 clean VM 复测（截断 payload 拒绝/恢复/无静默损坏）**；F-02/F-03 |
+| FI-FIND-02 | FI-B08 | **F-02 待修（已登记；repair owner）** | Linux fresh 安装磁盘满（220MB loop）：ENOSPC rc1，但留半装（无 manifest）；--uninstall/--force 拒绝并要求手工 rm -rf | 手工清理（错误消息给出路径）→ 重装；**待修：fresh 失败清理/事务化/半装可安全卸载或显式修复；修复后 clean VM 复测（ENOSPC 半装清理/安全卸载）** |
 | FI-FIND-03 | FI-B04 | 限制 | 硬断电强杀点约 2s（安装早期）→ 无半装；恢复 clean；未覆盖安装后期中断 | 后期中断/Windows 中断余项 |
 | FI-FIND-04 | FI-D01/4c | 说明 | 备份阶段冲突→“nothing changed” rc1（fail-safe）；copy 阶段失败自动回滚由 repair 474/478 runner 覆盖；真实同清单资产冲突先 backup 阶段失败 | runner 不等价 clean VM；Windows 待 Lead/用户 |
 

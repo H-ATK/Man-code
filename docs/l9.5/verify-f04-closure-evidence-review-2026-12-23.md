@@ -33,3 +33,10 @@
 - **F-03**：**保持 OPEN**（F-02 余项/硬断电/磁盘满/arm64/Inno 完整、H3-overnight、29 FI（本轮部分执行；E01/E02 P0 待主线/H3；Windows/物理项待 Lead/用户/签核）、P0、IR-22 限制/F-06、签核）；不写全关。
 - **FI/29 例**：计划 `verify-29fi-execution-plan-2026-12-23.*`；本轮执行 A 组 7/7 + Linux VM 子集 + Lead Windows 既有证据；**未执行/部分项逐项列明、不默认 waiver、P0 不 waiver**（E01/E02 主线；Windows 注入 Lead/用户；C03 抓包窗口；物理/arm64 ENV_BLOCKED/用户签）。
 - **C+2**：冻结 E2；非 release-ready/未发布；C/C+1/C+2 归档不动；B5 不入；**不写 C+2 release-ready/F-04 全过/Gate-L/1.0/发布**。
+
+## 4. 后补（Lead `c2ba40e0` / independent P9 `8c4550f3` / Lead 16:5x）
+
+- **F-04 = CLOSED_WITH_LIMITATIONS**：用户签核 + **independent P9 `8c4550f3` 最终复核**（非全过；限制 7 项保留）；记录 §1.4 已由 Lead `c2ba40e0` 更新为“**Linux FI 子集已做（早期强杀/220MB 磁盘满/只读；含 FI-FIND-01/02 gaps；Windows/物理/安装后期仍限制/未做）**”；**F-03 保持 OPEN**（F-02 余项/FI-FIND-01/02/H3/29 FI/P0/IR-22/29/30）。
+- **FI-FIND-01**：**阻断/P1-or-P0-candidate 待 independent（P10）定级**（不写“非 P0”轻放）；**FI-FIND-02**：**F-02**；**待修已登记（repair owner）**；修复交付后 verify clean VM 复测（FI-FIND-01 截断 payload 拒绝/恢复/无静默损坏；FI-FIND-02 ENOSPC 半装清理/安全卸载）。
+- **IR-29/IR-30（P9 新）**：IR-29 [P2] D16/F-02 口径；IR-30 [P2] RHEL/Rocky 9/glibc 文档；本复核不代签/不重开；F-04 带限制关闭状态以 Lead/P9 为准。
+- **verify 待命**：repair 到位复测；Linux 后期中断（可选/排期）；C03 抓包（排期）；Windows clean VM FI 批次（Lead/用户）；E01/E02 P0（主线/H3 22:00）；不改 C+2/归档；不默认 waiver；P0 不 waiver。

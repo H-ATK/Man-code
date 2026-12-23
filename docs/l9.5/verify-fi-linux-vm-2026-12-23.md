@@ -37,8 +37,8 @@
 
 | 发现 | 案例 | 级别 | 摘要 | 恢复/处置 |
 |---|---|---|---|---|
-| **FI-FIND-01** | FI-D01 | **gap**（非 P0 数据损坏；恢复可用） | `install.sh` 升级/回滚**不校验 payload 完整性**：解包后旧包内 `bin/lanc` 截断为 0 字节仍 `--force` rc=0 安装；随后 `lanc --version` 无输出 rc=0（bash ENOEXEC 回退）、`doctor` rc=0 无输出 → 静默损坏安装 | 有效包 `--force` 重装恢复（实测）；tar 级损坏已在解包捕获；建议 install.sh 复制后自检/升级前校验（dist 所有者；非本线）；F-02 余项；P8/Lead 定级 |
-| **FI-FIND-02** | FI-B08 | **gap**（非数据损坏；错误明确） | Linux fresh install 磁盘满：ENOSPC rc1，但留半装（无 manifest）；`--uninstall`/`--force` 均拒绝并要求手工 `rm -rf` | 手工清理（错误消息给出路径）→ 重装；建议 fresh-install 失败清理/事务化（dist 所有者）；F-02 余项；P8/Lead |
+| **FI-FIND-01** | FI-D01 | **阻断/P1-or-P0-candidate 待 independent P10 定级（Lead `c2ba40e0`；不写“非 P0”轻放）** | `install.sh` 升级/回滚**不校验 payload 完整性**：解包后旧包内 `bin/lanc` 截断为 0 字节仍 `--force` rc=0 安装；随后 `lanc --version` 无输出 rc=0（bash ENOEXEC 回退）、`doctor` rc=0 无输出 → 静默损坏安装 | 有效包 `--force` 重装恢复（实测）；tar 级损坏已在解包捕获；**待修已登记（repair owner；F-02/F-03）；修复后 clean VM 复测（截断 payload 拒绝/恢复/无静默损坏）** |
+| **FI-FIND-02** | FI-B08 | **F-02 待修（Lead `c2ba40e0`；已登记；repair owner）** | Linux fresh install 磁盘满：ENOSPC rc1，但留半装（无 manifest）；`--uninstall`/`--force` 均拒绝并要求手工 `rm -rf` | 手工清理（错误消息给出路径）→ 重装；**待修：fresh 失败清理/事务化/半装可安全卸载或显式修复；修复后 clean VM 复测（ENOSPC 半装清理/安全卸载）** |
 | **FI-FIND-03** | FI-B04 | 限制 | 硬断电强杀点约 2s（安装早期）→ 无半装；恢复 clean；**未覆盖安装后期中断** | 后期中断/Windows 中断余项（Lead/用户/排期） |
 | **FI-FIND-04** | FI-D01/4c | 说明 | 备份阶段冲突→“nothing changed” rc1（fail-safe）；copy 阶段失败自动回滚由 repair 474 `newdir`+478 只读/权限 runner smoke 覆盖；真实同清单资产冲突会先在 backup 阶段失败 | runner 证据不等价 clean VM；Windows 回滚失败路径待 Lead/用户 |
 | — | FI-B04/B08 | 观察 | Linux install 布局 `<prefix>/lib/man/lib/man/llvm`（嵌套）；`bin/lanc` 为 symlink；doctor [ok] D4；与 C+2 clean VM 一致 | 非缺陷；如实记录路径（文档化建议） |
@@ -47,4 +47,6 @@
 
 - **本轮执行**：A 组 7/7 PASS（检测；`verify-fi-a-group`）；Linux 子集 49 PASS（+ fix 修正；含启动 B04/B06/B10/C04/D01/D02/D03/D04/E03/E04）；**FI-B07 PASS**（Rocky 10 dnf/SELinux）；Lead clean Win11 既有证据映射（B01/B02/B03/B05/B10/E03/E04 部分/同版本）。**2 个 gap（D01 payload 完整性、B08 半装）交 Lead/P8；非 29 例通过。**
 - **未执行/部分（不默认 waiver、P0 不 waiver）**：Windows clean VM 注入（B01 交互 UAC、B02/B03 版本夹具、B04/B05/B08/B09/D01/D03/D04/E03 Windows 侧）→ Lead/用户；**E01/E02 P0**（候选 commit conformance/差分/探针；H3 8h 今晚 22:00 Lead 后台）→ 主线/Lead；**C03** 运行时抓包 → 窗口/签；物理/arm64/真实断电 → ENV_BLOCKED/用户签；Inno 内部 → 限制。
-- **F-04/F-03/F-02/H3/29 FI/P0 保持 OPEN**；F-04 带限制关闭证据复核：`verify-f04-closure-evidence-review-2026-12-23.md`（不代签；待 independent/Lead）；F-01 closed（元数据）；IR-26/27/25 closed；IR-28 open；C+2 冻结 E2、非 release-ready/未发布；C/C+1/C+2 归档不动；B5 不入；**不写通过**。
+- **Lead 处置（`c2ba40e0`）**：FI-FIND-01 **阻断/P1-or-P0-candidate 待 independent P10 定级**（不写“非 P0”轻放）；FI-FIND-02 **F-02**；待修已登记（repair owner；修复后 clean VM 复测）；F-04 记录 §1.4 更新为“Linux 子集已做（含 gaps）；Windows/物理/安装后期未做”。
+- **F-04 = CLOSED_WITH_LIMITATIONS**（用户签核 + independent P9 `8c4550f3`；**非全过**）；**F-03 保持 OPEN**；F-02/H3/29 FI/P0 保持 OPEN；F-01 closed（元数据）；IR-26/27/25 closed；IR-28 open；IR-29/30（P9 新）；C+2 冻结 E2、非 release-ready/未发布；C/C+1/C+2 归档不动；B5 不入；**不写通过**。
+- **待命/下一可执行**：repair 修复交付后 clean VM 复测 FI-FIND-01/02；Linux 安装后期中断补测（可选/排期）；C03 抓包窗口；Windows clean VM FI 批次（Lead/用户）；E01/E02 P0（主线/H3 22:00）；不改 C+2/归档；不默认 waiver；P0 不 waiver。

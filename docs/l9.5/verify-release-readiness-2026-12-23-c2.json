@@ -111,7 +111,7 @@
       "DEFECT": 0
     },
     "release_gate_ready": false,
-    "note": "C+2 readiness（Lead 8a3d4a39 冻结；非 release-ready/未发布）：EVIDENCE 4（REL-01/REL-02/REL-06/GL11D-07）/PARTIAL 22/MISSING 0/ENV 4/BLOCKED 1/DEFECT 0；REL-07 由 MISSING→PARTIAL（29 FI 部分执行：A 7/7 + Linux 子集 + B07 dnf + Lead Windows；E01/E02 P0 待主线/H3；Windows 注入/C03/物理待；2 gaps 交 Lead/P8；无完整 P0 签核/发布检查表）；release_gate_ready=false；Gate-L NOT_PASSED；1.0 未完成；无发布；F-01 CLOSED；IR-26/27/25 CLOSED；IR-28 OPEN；F-04 带限制关闭待 independent/Lead；F-03/F-02/H3/29 FI/P0 OPEN；不写 release-ready/F-04 全过/29 例通过"
+    "note": "C+2 readiness（Lead 8a3d4a39 冻结；非 release-ready/未发布）：EVIDENCE 4（REL-01/REL-02/REL-06/GL11D-07）/PARTIAL 22/MISSING 0/ENV 4/BLOCKED 1/DEFECT 0；REL-07 PARTIAL（29 FI 部分执行：A 7/7 + Linux 子集 + B07 dnf + Lead Windows；E01/E02 P0 待主线/H3；Windows 注入/C03/物理待；2 gaps 已登记待修：FI-FIND-01 阻断/P1-or-P0-candidate 待 independent P10、FI-FIND-02 F-02）；**F-04 = CLOSED_WITH_LIMITATIONS（用户签核 + independent P9 8c4550f3；非全过）**；F-03 OPEN；F-01 CLOSED；IR-26/27/25 CLOSED；IR-28 OPEN；F-02/H3/29 FI/P0 OPEN；release_gate_ready=false；Gate-L NOT_PASSED；1.0 未完成；无发布；不写 release-ready/F-04 全过/29 例通过"
   },
   "ev": {
     "evidence": "docs\\l9.5\\verify-candidate-c2-evidence-regen-plan-2026-12-23-p14.json",
@@ -761,13 +761,14 @@
         "rollback_offline": "C+2 clean Linux VM 59/0/2（离线/升级回滚）；Rocky 10.3 33/0/1 + dnf PASS；Lead clean Win11 持久/升级回滚；FI-Linux 硬断电早期/磁盘满/只读/损坏 manifest/回滚失败路径（含 2 gaps）",
         "f01": "CLOSED_BY_REVIEW（元数据）",
         "rhel_rocky": "Rocky 10.3（RHEL 10 等效；glibc 2.39+）clean VM PASS 33/0；Rocky 9.9（RHEL 9；glibc 2.34）不支持（glibc 2.39/2.38 要求；用户接受并文档化）；RHEL/Rocky 10+ 支持、9 不支持",
-        "fi29": "A 7/7 PASS + Linux 子集 + B07 dnf + Lead Windows；E01/E02/C03/Windows 注入待"
+        "fi29": "A 7/7 PASS + Linux 子集 + B07 dnf + Lead Windows；E01/E02/C03/Windows 注入待",
+        "fi_findings": "FI-FIND-01 阻断/P1-or-P0-candidate 待 independent P10（install.sh payload 完整性）；FI-FIND-02 F-02（fresh 磁盘满半装）；已登记待修；repair 修复后 clean VM 复测"
       },
       "gaps": [
         "F-03/F-04 余项（arm64/物理/Inno 内部/Windows 注入；Linux 后期中断；FI-FIND-01/02 gaps）",
-        "FI 2 gaps（install.sh payload 完整性；fresh 磁盘满半装）交 Lead/P8；F-04 带限制关闭待 independent/Lead；F-03 OPEN"
+        "F-04 = CLOSED_WITH_LIMITATIONS（P9）；F-03 OPEN；FI-FIND-01 待 P10 定级、FI-FIND-02 F-02 待修；Windows FI 批次/物理/arm64/后期中断待"
       ],
-      "next": "FI gaps 处置（Lead/P8/dist 所有者）；Windows FI 批次；E01/E02 主线/H3；不写通过"
+      "next": "repair 交付后 clean VM 复测 FI-FIND-01/02；Windows FI 批次（Lead/用户）；E01/E02 主线/H3；C03 窗口；F-03 OPEN；不写通过"
     },
     {
       "id": "GL10-S5",
@@ -1124,13 +1125,15 @@
         },
         "clean_win11": "PASS（Lead；full/Inno hello/install/uninstall/offline）",
         "archive": "Man大文件/candidate-c2-be292d70",
-        "rhel_rocky": "Rocky 10.3（RHEL 10 等效；glibc 2.39+）clean VM PASS 33/0；Rocky 9.9（RHEL 9；glibc 2.34）不支持（glibc 2.39/2.38 要求；用户接受并文档化）；RHEL/Rocky 10+ 支持、9 不支持"
+        "rhel_rocky": "Rocky 10.3（RHEL 10 等效；glibc 2.39+）clean VM PASS 33/0；Rocky 9.9（RHEL 9；glibc 2.34）不支持（glibc 2.39/2.38 要求；用户接受并文档化）；RHEL/Rocky 10+ 支持、9 不支持",
+        "fi_findings": "FI-FIND-01 阻断/P1-or-P0-candidate 待 independent P10（install.sh payload 完整性）；FI-FIND-02 F-02（fresh 磁盘满半装）；已登记待修；repair 修复后 clean VM 复测"
       },
       "gaps": [
         "F-03/F-04/F-02/H3/29 FI/P0 OPEN；F-04 关闭口径待 Lead/用户/P8（用户选“带限制关闭”；余项：arm64/物理/Inno 内部/硬断电；RHEL/Rocky 9 不支持已发现并文档化）",
-        "Inno 内部未直接读；Strict/audit 只读自洽；clean Win11 为 VM（Lead）；C+2 候选已冻结、非 release-ready/未发布；不写通过"
+        "Inno 内部未直接读；Strict/audit 只读自洽；clean Win11 为 VM（Lead）；C+2 候选已冻结、非 release-ready/未发布；不写通过",
+        "F-04 = CLOSED_WITH_LIMITATIONS（P9）；F-03 OPEN；FI-FIND-01 待 P10 定级、FI-FIND-02 F-02 待修；Windows FI 批次/物理/arm64/后期中断待"
       ],
-      "next": "independent P8 + Lead 收口（F-03/F-04 余项）；F-04 余项执行；不写 C+2 release-ready/F-04 通过"
+      "next": "repair 交付后 clean VM 复测 FI-FIND-01/02；Windows FI 批次（Lead/用户）；E01/E02 主线/H3；C03 窗口；F-03 OPEN；不写通过"
     },
     {
       "id": "REL-03",
@@ -1182,14 +1185,15 @@
         "c1_clean_vm_evidence": "C+1 clean VM 证据覆盖真实升级/回滚；C+2 = C+1 + package.ps1/smoke；C+2 clean Linux VM 留余项",
         "upgrade_rollback_fixtures": "C clean VM A↔B 夹具失败注入 + C+1 clean VM 真实 C→C+1→C；C+2 未跑",
         "rhel_rocky": "Rocky 10.3（RHEL 10 等效；glibc 2.39+）clean VM PASS 33/0；Rocky 9.9（RHEL 9；glibc 2.34）不支持（glibc 2.39/2.38 要求；用户接受并文档化）；RHEL/Rocky 10+ 支持、9 不支持",
-        "fi_linux": "FI-Linux：B04 硬断电早期 clean 恢复；B08 只读 PASS/磁盘满半装 gap；D01 旧 tar 截断/备份冲突 fail-safe + payload 损坏 gap；D03/D04/B09/B10/D02/E04 PASS；B07 Rocky 10 dnf PASS"
+        "fi_linux": "FI-Linux：B04 硬断电早期 clean 恢复；B08 只读 PASS/磁盘满半装 gap；D01 旧 tar 截断/备份冲突 fail-safe + payload 损坏 gap；D03/D04/B09/B10/D02/E04 PASS；B07 Rocky 10 dnf PASS",
+        "fi_findings": "FI-FIND-01 阻断/P1-or-P0-candidate 待 independent P10（install.sh payload 完整性）；FI-FIND-02 F-02（fresh 磁盘满半装）；已登记待修；repair 修复后 clean VM 复测"
       },
       "gaps": [
         "arm64 clean VM、物理/真机、物理 air-gap、Windows clean VM FI 注入未做（Lead/用户/ENV_BLOCKED）",
         "Linux 后期中断（复制/写 manifest）未做；FI-FIND-01/02 gaps 交 Lead/P8；Inno 内部/Windows 升级回滚后快照待 Lead/用户",
-        "F-04 带限制关闭待 independent/Lead 落库；F-03 保持 OPEN"
+        "F-04 = CLOSED_WITH_LIMITATIONS（P9）；F-03 OPEN；FI-FIND-01 待 P10 定级、FI-FIND-02 F-02 待修；Windows FI 批次/物理/arm64/后期中断待"
       ],
-      "next": "Windows FI 批次（Lead/用户）；FI-FIND-01/02 定级；F-04 关闭记录落库（independent）；F-03 OPEN；不写通过"
+      "next": "repair 交付后 clean VM 复测 FI-FIND-01/02；Windows FI 批次（Lead/用户）；E01/E02 主线/H3；C03 窗口；F-03 OPEN；不写通过"
     },
     {
       "id": "REL-05",
@@ -1432,14 +1436,16 @@
     "IR-28 [P2] OPEN：C+2 gate attempt1 no_alloc_rejects_indirect_calls flake（单跑过；根因未定位；CI/门观察）",
     "P8/Lead：C+2 已冻结但非 release-ready/未发布；F-04 严格口径不书面豁免；C+2 clean Linux VM 余项；IR-27 CI 接入 clean-sdk smoke 后续建议",
     "API 回填完成（13:47）；匿名日志 403",
-    "RHEL/Rocky：10+ 支持（Rocky 10.3 33/0）；9 不支持（glibc 2.34；需 2.39/2.38）并文档化（用户已接受）；F-04 关闭口径待定（带限制关闭）"
+    "RHEL/Rocky：10+ 支持（Rocky 10.3 33/0）；9 不支持（glibc 2.34；需 2.39/2.38）并文档化（用户已接受）；F-04 关闭口径待定（带限制关闭）",
+    "FI-FIND-01 阻断/P1-or-P0-candidate 待 independent P10 定级（install.sh payload 完整性）；FI-FIND-02 F-02 待修（fresh 磁盘满半装）；均已登记待修、repair owner、修复后 clean VM 复测",
+    "F-04 = CLOSED_WITH_LIMITATIONS（P9；非全过；限制 7 项）；F-03 OPEN（F-02 余项/FI-FIND-01/02/H3/29 FI/P0/IR-22/29/30）"
   ],
   "limits": [
     "C+2 候选；未冻结收口；不写 C+2 release-ready/F-04 通过；Gate-L NOT_PASSED；1.0 未完成；无发布；P0 不 waiver",
     "F-01 CLOSED_BY_REVIEW（元数据）；F-03/F-04 OPEN（余项）；IR-26/IR-27/F-02/H3/29 FI/P0 待 P8/Lead",
     "clean Win11 由 Lead（VM；离线）；verify 宿主 env 代理复跑 clean-SDK/repair smoke（非 clean VM）；Inno 内部未直接读",
-    "C+2 已由 Lead 8a3d4a39 冻结（候选；非 release-ready/未发布）；IR-26/27/25 closed；IR-28 open；F-03/F-04/F-02/H3/P0 OPEN",
-    "RHEL/Rocky 9 不支持为真实兼容性边界（非失败掩码）；RHEL/Rocky 10+ 支持；用户已接受并文档化；不写 F-04 全过/关闭"
+    "RHEL/Rocky 9 不支持为真实兼容性边界（非失败掩码）；RHEL/Rocky 10+ 支持；用户已接受并文档化；不写 F-04 全过/关闭",
+    "F-04 = CLOSED_WITH_LIMITATIONS（非全过；物理/arm64/Inno 内部/硬断电 Windows/同 VM 无快照/RHEL 9 不支持/C 历史无 SBOM 限制保留）；F-03 OPEN；FI-FIND-01 阻断/P1-or-P0-candidate 待 P10；FI-FIND-02 F-02"
   ],
   "sources": [
     "status/manifest.json@E",
@@ -1544,7 +1550,7 @@
   "f04_closure": {
     "record": "docs/l9.5/f04-closure-with-limitations-2026-12-23.md（Lead；用户 16:1x 签核）",
     "verify_review": "docs/l9.5/verify-f04-closure-evidence-review-2026-12-23.md（证据存在/一致/限制复核；不代签）",
-    "status": "F-04 带限制关闭待 independent 最终复核 + Lead/用户落库；F-03 保持 OPEN；不写 F-04 全过",
+    "status": "F-04 = CLOSED_WITH_LIMITATIONS（用户签核 + independent P9 8c4550f3；非全过；限制 7 项保留）；F-03 保持 OPEN；FI-FIND-01 阻断/P1-or-P0-candidate 待 independent P10 定级；FI-FIND-02 F-02 待修（已登记）",
     "limits": [
       "物理/真机/物理 air-gap ENV_BLOCKED",
       "arm64 clean VM 未跑",
@@ -1553,6 +1559,18 @@
       "clean Win11 同一 VM/无 checkpoint",
       "RHEL/Rocky 9 不支持（glibc 2.34；10+ 支持）",
       "C 历史无 SBOM；self-consistency"
-    ]
+    ],
+    "record_update": "f04-closure-with-limitations-2026-12-23.md §1.4 已由 Lead c2ba40e0 更新为“Linux 子集已做（含 gaps）；Windows/物理/安装后期未做”"
+  },
+  "lead_disposition": {
+    "lead_disposition_at": "2026-12-23T16:48:03+08:00",
+    "source": "Lead c2ba40e0（F-04 §1.4 更新 + FI-FIND-01/02 待修登记）+ independent P9 8c4550f3（F-04=CLOSED_WITH_LIMITATIONS；IR-29/IR-30）+ Lead 16:5x 消息",
+    "FI-FIND-01": "阻断/P1-or-P0-candidate 待 independent（P10）定级；不写“非 P0”轻放；F-02/F-03 待修（repair owner；已登记待修清单；clean VM 复测待修复交付：截断 payload 拒绝/恢复）",
+    "FI-FIND-02": "F-02 待修（repair owner；已登记；clean VM 复测待修复交付：ENOSPC 半装清理/安全卸载）",
+    "F-04": "CLOSED_WITH_LIMITATIONS（用户签核 + independent P9 8c4550f3；非全过；限制 7 项保留；§1.4 已更新为“Linux 子集已做（含 2 gaps）；Windows/物理/安装后期未做”）",
+    "F-03": "OPEN（F-02 余项/FI-FIND-01/02/H3/29 FI/P0/IR-22/29/30）",
+    "C+2": "冻结 E2；非 release-ready/未发布；C/C+1/C+2 归档不动；B5 不入",
+    "standby": "verify 待命：①repair 修复后复测 FI-FIND-01/02（clean VM）；②Linux 安装后期中断补测（可选/待排期）；③C03 抓包窗口（需排期）；④Windows clean VM FI 批次（Lead/用户）；⑤E01/E02 P0（主线/H3 22:00）；不改 C+2/归档；不默认 waiver；P0 不 waiver",
+    "verified_by": "verify-release（对齐 Lead/independent 处置；不改 Lead 记录/待修清单/被审对象）"
   }
 }

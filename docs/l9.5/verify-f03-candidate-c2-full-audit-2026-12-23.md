@@ -72,6 +72,7 @@
   - **待（不默认 waiver）**：E01/E02 P0（候选 conformance/差分/探针；H3 8h 今晚 22:00 Lead）；C03 抓包；Windows clean VM 注入（Lead/用户）；物理/arm64/真实断电（ENV_BLOCKED/用户签）；Inno 内部（限制）；Linux 后期中断/Windows 中断。
 - **F-04 带限制关闭证据复核**：`verify-f04-closure-evidence-review-2026-12-23.md`——对照 `f04-closure-with-limitations-2026-12-23.md`（用户签核）：证据存在/数字一致/限制逐项确认（物理/arm64/Inno 内部/硬断电/同 VM 无快照/RHEL 9 不支持/C 历史无 SBOM/同版本 0.1.0 升级回滚/D16 观察）；**不代签；待 independent 最终复核 + Lead/用户落库**；**不写 F-04 全过**；**F-03 保持 OPEN**。
 - **readiness c2**：REL-07 MISSING→PARTIAL；counts **EVIDENCE 4/PARTIAL 22/MISSING 0/ENV 4/BLOCKED 1/DEFECT 0**；release_gate_ready=false；C+2 冻结 E2、非 release-ready/未发布；C/C+1/C+2 归档不动；B5 不入；不写通过。
+- **后补（Lead `c2ba40e0` / independent P9 `8c4550f3`）**：**F-04 = CLOSED_WITH_LIMITATIONS**（用户签核 + independent P9 最终复核；非全过；限制 7 项保留；§1.4 更新为“Linux 子集已做（含 2 gaps）；Windows/物理/安装后期未做”）；**F-03 保持 OPEN**；**FI-FIND-01 阻断/P1-or-P0-candidate 待 independent P10 定级**（不写“非 P0”轻放）；**FI-FIND-02 F-02**；待修已登记（repair owner）；**verify 待命**：repair 修复交付后 clean VM 复测 FI-FIND-01/02（截断 payload 拒绝/恢复/无静默损坏；ENOSPC 半装清理/安全卸载）；Linux 安装后期中断（可选/排期）；C03 抓包窗口；Windows clean VM FI 批次（Lead/用户）；E01/E02 P0（主线/H3 22:00）。IR-29/IR-30（P9 新，P2）。
 
 ## 7. 边界/限制
 

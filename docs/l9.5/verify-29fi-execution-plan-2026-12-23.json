@@ -721,7 +721,8 @@
     "E01/E02（P0：候选重生成/H3；不得 waiver；由主线/Lead 排期）"
   ],
   "not_claimed": [
-    "不写“29/29 通过/已执行”；不把 partial 写成 pass；不把 runner/夹具当 clean VM；不把 tree-equiv 当候选重生成；不写 C+2 release-ready/F-04 全过/Gate-L/1.0/发布"
+    "不写“29/29 通过/已执行”；不把 partial 写成 pass；不把 runner/夹具当 clean VM；不把 tree-equiv 当候选重生成；不写 C+2 release-ready/F-04 全过/Gate-L/1.0/发布",
+    "FI-FIND-01 不得轻放为“非 P0”；待 independent P10 定级"
   ],
   "execution_results": {
     "updated_at": "2026-12-23T16:45:20+08:00",
@@ -730,7 +731,22 @@
     "B07_dnf": "PASS（Rocky 10.3；SELinux Enforcing；dnf 4.20.0 离线本地 rpm install/remove；E2+LLVM/doctor 0/0/SBOM/零残留/用户文件/AVC=0；verify-fi-b07-rocky10-dnf）",
     "windows_lead_evidence": "Lead clean Win11：B01 silent install、B02/B03 同版本升级/回滚、B05 零残留、B10 外部数据、E03 full 启动/portable slim、E04 回滚启动（映射；版本夹具/注入待 Lead/用户）",
     "not_executed": "E01/E02（P0；主线/H3 22:00）；C03（抓包窗口）；Windows 注入批次（Lead/用户）；物理/arm64（用户签/ENV_BLOCKED）；Inno 内部（限制）",
-    "p0": "不 waiver：数据损坏 B10/D02 PASS + E02 待主线；静默错值 A04 PASS + E01/E02 待主线；无法启动 E04 PASS + E03/B01/B04/D01 部分待 Windows/Linux 后期；无法回滚 B03/E04 部分/已执行 + D01 Windows 待；P0 未关闭项不 waiver",
-    "verdict": "29 例：EXECUTED_VERIFY 15 / PARTIAL 11 / NEEDS_MAINLINE 2 / NEEDS_DRILL 1；不写“29/29 通过”；2 个真实 gap 交 Lead/P8；不默认 waiver；P0 不 waiver"
+    "p0": "不 waiver：数据损坏 B10/D02 已执行 + E02 待主线；静默错值 A04 已执行 + E01/E02 待主线；无法启动 E04 已执行 + E03/B01/B04/D01 部分待 Windows/Linux 后期；无法回滚 B03/E04 部分/已执行 + D01 Windows 待；**FI-FIND-01 阻断/P1-or-P0-candidate 待 independent P10 定级**；P0 未关闭项不 waiver",
+    "verdict": "29 例：EXECUTED_VERIFY 15 / PARTIAL 11 / NEEDS_MAINLINE 2 / NEEDS_DRILL 1；不写“29/29 通过”；2 个真实 gap 已登记待修（FI-FIND-01 阻断/P1-or-P0-candidate 待 independent P10；FI-FIND-02 F-02）；F-04=CLOSED_WITH_LIMITATIONS（P9）；F-03 OPEN；不默认 waiver；P0 不 waiver",
+    "gaps": [
+      "FI-FIND-01（D01）：install.sh 升级/回滚不校验 payload 完整性 → 静默损坏安装；**阻断/P1-or-P0-candidate 待 independent P10 定级；不写“非 P0”轻放**；F-02/F-03 待修（repair owner；已登记）；修复后 clean VM 复测",
+      "FI-FIND-02（B08）：fresh 磁盘满半装无 manifest；**F-02 待修（已登记；repair owner）**；修复后 clean VM 复测"
+    ]
+  },
+  "lead_disposition": {
+    "lead_disposition_at": "2026-12-23T16:48:03+08:00",
+    "source": "Lead c2ba40e0（F-04 §1.4 更新 + FI-FIND-01/02 待修登记）+ independent P9 8c4550f3（F-04=CLOSED_WITH_LIMITATIONS；IR-29/IR-30）+ Lead 16:5x 消息",
+    "FI-FIND-01": "阻断/P1-or-P0-candidate 待 independent（P10）定级；不写“非 P0”轻放；F-02/F-03 待修（repair owner；已登记待修清单；clean VM 复测待修复交付：截断 payload 拒绝/恢复）",
+    "FI-FIND-02": "F-02 待修（repair owner；已登记；clean VM 复测待修复交付：ENOSPC 半装清理/安全卸载）",
+    "F-04": "CLOSED_WITH_LIMITATIONS（用户签核 + independent P9 8c4550f3；非全过；限制 7 项保留；§1.4 已更新为“Linux 子集已做（含 2 gaps）；Windows/物理/安装后期未做”）",
+    "F-03": "OPEN（F-02 余项/FI-FIND-01/02/H3/29 FI/P0/IR-22/29/30）",
+    "C+2": "冻结 E2；非 release-ready/未发布；C/C+1/C+2 归档不动；B5 不入",
+    "standby": "verify 待命：①repair 修复后复测 FI-FIND-01/02（clean VM）；②Linux 安装后期中断补测（可选/待排期）；③C03 抓包窗口（需排期）；④Windows clean VM FI 批次（Lead/用户）；⑤E01/E02 P0（主线/H3 22:00）；不改 C+2/归档；不默认 waiver；P0 不 waiver",
+    "verified_by": "verify-release（对齐 Lead/independent 处置；不改 Lead 记录/待修清单/被审对象）"
   }
 }

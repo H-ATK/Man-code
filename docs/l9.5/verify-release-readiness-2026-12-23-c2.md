@@ -47,7 +47,8 @@
   - **Linux clean VM 子集**（`verify-fi-linux-vm-2026-12-23` + raw；第一轮 49 PASS/4 FAIL 均脚本 bug→fix 轮修正；硬断电早期/磁盘满/只读/损坏 manifest/回滚失败/数据 hash/标记/重复卸载/缺 LLVM）：**2 个真实 gap 交 Lead/P8**——**FI-FIND-01**（install.sh 不校验 payload 完整性：0 字节 lanc 仍 --force 安装；随后 version 无输出 rc0/doctor rc0；有效包恢复）与 **FI-FIND-02**（fresh 磁盘满留半装无 manifest；--uninstall/--force 拒绝；手工 rm 路径明确）→ F-02 余项；非本线改 dist。
   - **FI-B07 PASS**（`verify-fi-b07-rocky10-dnf-2026-12-23`）：Rocky 10.3 SELinux Enforcing + dnf 4.20.0 离线本地 rpm install/remove；E2+LLVM/doctor 0/0/SBOM/零残留/用户文件/AVC=0。
   - **待（不默认 waiver）**：E01/E02 P0（主线/H3 22:00）；C03 抓包；Windows clean VM 注入（Lead/用户）；物理/arm64/真实断电（ENV_BLOCKED/用户签）；Inno 内部（限制）。
-- **F-04 带限制关闭**：用户已签核（`f04-closure-with-limitations-2026-12-23.md`）；verify 证据复核 `verify-f04-closure-evidence-review-2026-12-23.md`（证据存在/一致/限制逐项；**不代签**；待 independent 最终复核 + Lead/用户落库；**不写 F-04 全过**）；**F-03 保持 OPEN**。
+- **F-04 = CLOSED_WITH_LIMITATIONS**：用户签核 + **independent P9 `8c4550f3` 最终复核**（非全过；限制 7 项保留）；记录 §1.4 已由 Lead `c2ba40e0` 更新为“Linux 子集已做（含 gaps）；Windows/物理/安装后期未做”；verify 证据复核 `verify-f04-closure-evidence-review-2026-12-23.md`（证据存在/一致/限制逐项；不代签）；**F-03 保持 OPEN**。
+- **Lead 处置（`c2ba40e0`）**：**FI-FIND-01 阻断/P1-or-P0-candidate 待 independent（P10）定级**（不写“非 P0”轻放）；**FI-FIND-02 F-02**；待修已登记（repair owner；修复后 clean VM 复测）；**verify 待命**：repair 到位复测 FI-FIND-01/02；Linux 后期中断（可选/排期）；C03 抓包（排期）；Windows clean VM FI 批次（Lead/用户）；E01/E02 P0（主线/H3 22:00）。
 - **readiness 口径**：**EVIDENCE 4 / PARTIAL 22 / MISSING 0 / ENV 4 / BLOCKED 1 / DEFECT 0**；release_gate_ready=false；Gate-L NOT_PASSED；1.0 未完成；无发布；C+2 冻结 E2；非 release-ready；C/C+1/C+2 归档不动；B5 不入；**不写 release-ready/F-04 全过/29 例通过**。
 
 ## 5. 边界/待回填
