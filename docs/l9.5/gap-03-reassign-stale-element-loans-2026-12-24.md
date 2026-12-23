@@ -1,6 +1,6 @@
 # GAP-03：聚合/字段/Vec 重赋值——清旧映射、结束旧贷款、保留新贷款（B6-R15，2026-12-24 上午）
 
-> **状态**：实现/测试完成；全量门/CI 见 §5（回填）；**GAP-03 仍 OPEN**；GL-11c 仍 OPEN；P0 不 waiver；L2。**范围**：`crates/l-borrow/src/check.rs`（NLL `stmt_use_def` 聚合赋值计 use；scan 期重赋值清/传播映射；run 期重赋值结束旧事实；`local_is_vec`/`local_is_aggregate`）+ `crates/lanc/tests/borrow_soundness.rs`（+1 测试 `reassign_resets_stale_element_loans_and_keeps_new`）；无诊断码/语法/其它 crates；测试 **1788→1789**；`borrow_soundness` 56→**57**；`checks` 406 不变。
+> **状态**：实现/测试完成；全量门/CI 见 §5；**GAP-03 仍 OPEN**；GL-11c 仍 OPEN；P0 不 waiver；L2。**范围**：`crates/l-borrow/src/check.rs`（NLL `stmt_use_def` 聚合赋值计 use；scan 期重赋值清/传播映射；run 期重赋值结束旧事实；`local_is_vec`/`local_is_aggregate`）+ `crates/lanc/tests/borrow_soundness.rs`（+1 测试 `reassign_resets_stale_element_loans_and_keeps_new`）；无诊断码/语法/其它 crates；测试 **1788→1789**；`borrow_soundness` 56→**57**；`checks` 406 不变。
 
 ## 1. 缺口（GAP-03 续；R5/R2/R6/R14 的“重赋值”残项）
 `field_base`/`field_list`/`vec_next`/`vec_ambig` 为**整函数静态映射**，只在首次构造时登记；`state` 事实只在个别整局部重赋值时释放。旧行为漏/误报：
@@ -39,7 +39,7 @@
 - `borrow_soundness` 56→**57**（新增 `reassign_resets_stale_element_loans_and_keeps_new`：7 拒 + 8 允）；总测试 1788→**1789**（1793 tests / 6 ignored / cargo-passed 1787 / +2 rerun=1789）；`checks` 406 不变；bins 129；诊断码 102。
 - `evidence -Update` → 129/1793/6/1787/1789；`-CheckOnly` OK（B2 `borrow_soundness` 57、`checks` 406 同步）；`clippy -p l-borrow --all-targets -- -D warnings` 通过（修 5 处 `map_entry`）。
 - 全量门：尝试1（`06:32:24–06:41:21`，536.7s，exit 1）失败：`dyn_storage::vec_dyn_trait_element_method_calls_run` 1 failed / 1202 passed——原因：Vec 重赋值杀旧事实未区分首定义，`let d = &c as &dyn Op` 的 holder=v 新事实在 `let mut v = vec_new()` 首定义被误杀 → `v[0]` 经 holder_fact 单事实映射到根 c → 误报「无法移动 `v.ptr.*[…]`：被 &c 借用」；修：Vec 杀加 `defined.contains(def)` 守卫、字段杀保留 RHS 新根；重跑 `dyn_storage` 3/3、`closure_owned_capture` 7/7、`borrow_soundness` 57/57；**尝试2 通过：`06:44:42–06:57:03`（741.2s ≈12.4min；exit 0；1789 passed / 0 failed / 6 ignored / 146 行；QEMU 8/8 PASS；`QUALITY GATE PASSED`；`EVIDENCE COUNTS OK`；docs Step PASS；孤儿 0）**；窗口 `a092f183..HEAD`（无他人提交；Lead D139–D141/H3 验收在前）；committed crates 仅 `crates/l-borrow`+`tests/borrow_soundness.rs`（其余 crates/Cargo/check.ps1/ci.yml 零改动）；发布冻结 D121–D138：`release.yml` 已停（`56b9f52b`）；R15 只跑 CI。
-- CI：B6 起仅 `ci`（`release.yml` 已停 `56b9f52b`；D121–D138 发布冻结）；dev-latest 仍存在（R27；非 C+3；IR-39 将删除/尚未删；不新增/不宣传；不得写“已删”）；C+3 仅内部冻结；无发布。
+- CI：**R15（`83e45f74`）CI success（仅 `ci`：4 job 全绿；release 未触发——D121–D138 发布冻结，`release.yml` 已停 `56b9f52b`；无新 dev-latest/Release）**；dev-latest 仍存在（R27 `bba86dac`；非 C+3；IR-39 将删除/尚未删；不新增/不宣传；不得写“已删”）；C+3 仅内部冻结（D119/D120；IR-35/IR-38 OPEN）；H3 已由 Lead D139–D141 双复核验收（SOAK PASSED；E02 EXECUTED_VERIFY、IR-24 CLOSED_BY_REVIEW、29FI 23/6/0/0；以 19/AGENTS 为准；本线不改 H3/29FI/IR 状态字段）；F-02/F-03/F-04 不变；无发布；P0 不 waiver；L2。
 
 ## 6. 边界（诚实）
 - 覆盖：Vec 字段/裸 Vec/父结构体重置与重赋值（`vec_new()` 及 fresh 临时、Vec 局部移动）；聚合引用重赋值（直接 `Aggregate` 与临时 `Use`）；字段数组/结构体重赋值（直接 `Aggregate` 与临时 `Use`）。
