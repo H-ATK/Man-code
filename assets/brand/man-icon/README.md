@@ -60,3 +60,15 @@ python assets\brand\man-icon\make_icon.py
 - 生成：`python assets\brand\man-icon\make_concepts.py`。
 
 状态：**概念稿，待用户选 A/B/C 或混合/调整**；未替换 D129 文字版；未接入安装器/C+3/快捷方式/编辑器；不发布。
+
+
+## B 方案彼岸花修订（D131；`concepts/concept-b2.png`、`concept-b3.png`）
+
+用户反馈旧 B“不像彼岸花”，按 Lycoris radiata 特征重画：
+
+- **B2 `concepts/concept-b2.png`**：单朵**盛开**彼岸花——6 片窄长、波状、尖端反卷花瓣 + 6 根长花丝/花药 + 短花葶（无叶）。
+- **B3 `concepts/concept-b3.png`**：**初绽/含苞**——中央 2 片年轻瓣较短直立，侧瓣展开，长花丝伸展；保留“含苞”方向但明确是彼岸花。
+- `concepts/concepts-b-sheet.png`：旧 B（not lily）/ B2 / B3 / 参考对比。
+- 生成：`python assets\brand\man-icon\make_spiderlily.py`。
+- 建议分工：**Man = B3 初绽/含苞；Pure = 盛开彼岸花（系统图标 + D113 开机动画终点）**；同物种/同紫色/同花瓣语言。旧 5 瓣“Pure 参考”偏莲，不作 Pure 最终设计依据。
+- 状态：概念稿，待用户选 B2/B3 与细节；未替换 D129 文字版；未接入 C+3/安装器/快捷方式/编辑器；不发布。
