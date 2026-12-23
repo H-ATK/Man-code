@@ -20,7 +20,7 @@
 - **F-03 OPEN；F-02 余项 OPEN**（F-02 余项、FI-FIND-01/02、H3、29 FI、P0、IR-22/29/33、independent/Lead 签核）。
 - **29 FI（`b680d0de`）**：EXECUTED 15/PARTIAL 11/NEEDS_MAINLINE 2（E01/E02 P0）/NEEDS_DRILL 1（C03）；A 7/7；Linux 子集；B07 Rocky10 dnf PASS；**非 29/29**。
 - **P10 草稿（未定稿/untracked/未提交；HOLD）**：FI-FIND-01 **P0**（IR-31 OPEN）；FI-FIND-02 **P1**（IR-32 OPEN）；IR-33 P2 文档/readiness 一致性；IR-30 → CLOSED_BY_REVIEW（P10 草案；文档已补；待定稿落库）；IR-29 OPEN；F-04 不变；**C+2 含 install.sh 缺陷 → 不可 release-ready/发布阻断；repair→clean VM 复测→C+3→verify/independent P11**。
-- **H3**：未启动；原 22:00 排期取消（原排期取消；job 未运行/已取消）；待清单完成+开工后重排；IR-24 OPEN。
+- **H3**：未启动；原 22:00 排期取消（job 未运行/已取消）；待清单完成+开工后重排；IR-24 OPEN。
 - **readiness c2**：4/22/0/4/1/0；REL-07 PARTIAL；DEFECT 0 **尚未反映 FI-FIND-01/02 与 IR-31/32/33**；HOLD 后 verify 更新（不写 29/29/F-04 全过/C+2 release-ready）。
 - **P0 不 waiver；无发布；Gate-L NOT PASSED；1.0 未完成；L2。**
 
@@ -33,7 +33,7 @@
 - [ ] **IR-29（P2；D16/F-02 口径）**：F-02 Inno smoke 的“安装根用户文件保留”与 D16 `E-DOCTOR-MANIFEST` 对齐（改外部用户数据/显式预期 D16）或书面接受；非构建缺陷；不阻断 F-04/F-03。
 - [ ] **temp hygiene/§18.8 余项**：临时目录卫生余项；§18.8 外部环境（Windows 交互/升级、arm64、网络隔离、Inno 内部等）待环境/用户；不写未做通过。
 - [ ] **修复后流程**：repair 交付 → verify clean VM 复测（FI-FIND-01/02 口径已备）→ independent/Lead 复核 → C+3 候选决策（Lead/用户）→ verify/independent P11；**不改 C/C+1/C+2 归档/候选**。
-- 已关闭/移出：F-01（closed）、F-04（带限制关闭）、482 uuid.lib（已修/C+2 验证）、C+2 clean Win11/持久/升级回滚、C+2 clean VM 59/0/2、Rocky10 33/0/1、Fedora 28/0、C+2 clean-SDK/UUID 28/28、旧 F-03/F-04 资产/干净环境条目（已完成/已由 P9/P10 口径覆盖）；历史在 `docs/l9.5`/git。
+- 已关闭/移出：F-01（closed）、F-04（带限制关闭）、482 uuid.lib（已修/C+2 验证）、C+2 clean Win11/持久/升级回滚、C+2 clean VM 59/0/2、Rocky10 33/0/1、Fedora 28/0、C+2 clean-SDK/UUID 28/28、旧 F-03/F-04 资产/干净环境条目（已完成/已由 P9/P10 初步口径覆盖）；历史在 `docs/l9.5`/git。
 
 ## 不在本清单（主线/其他轨道）
 
