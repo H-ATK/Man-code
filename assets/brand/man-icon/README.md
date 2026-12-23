@@ -105,3 +105,15 @@ python assets\brand\man-icon\make_icon.py
 - 变体：`wrench-q-purple-face.png`（主推，带 Q 版眼睛/腮红/微笑）、`concepts/wrench-q-purple.png`（无脸）、`concepts/wrench-q-silver-face.png`（银色）；`wrench-sheet.png` 对比；`wrench-q.ico`（紫色带脸，多尺寸）；各尺寸 PNG（512…16）。
 - 生成：`python assets\brand\man-icon\make_wrench.py`。
 - 状态：概念稿/可选终稿；未接入 C+3/安装器/快捷方式/编辑器；不发布；C+3 不动。
+
+
+## Q 版铁色双头扳手（D135；`concepts/wrench-iron-*.png`）
+
+用户纠正：“不要带脸。而且我说的扳手不是这种扳手。是两个头的拧螺母的那种扳手。而且反光效果不要加星星一样的东西。颜色就用铁的颜色。”
+
+- Q 版**双头**扳手；**铁/钢灰色**；**无脸**；**无星星/星芒/光点**；仅平滑金属反光（顶部扫光/亮边/长条高光）；**顺时针 45°**；白底；粗墨描边、硬边阴影。
+- **A `wrench-iron-combination.png`（主推）**：顶部梅花/环形端（六角螺母孔）+ 底部开口端（两用扳手）。
+- **B `wrench-iron-double-open.png`**：双头开口。
+- **C `wrench-iron-double-ring.png`**：双头梅花/环形。
+- `wrench-iron-sheet.png` 对比；`wrench-iron.ico`（A，多尺寸）；各尺寸 PNG（512…16）；脚本 `make_iron_wrench.py`。
+- 状态：概念稿/可选终稿；未接入 C+3/安装器/快捷方式/编辑器；不发布；C+3 不动。
