@@ -2,7 +2,7 @@
 
 > 2026-12-22 Lead 整理：只保留当前有效规则；旧进度、重复 D 通知、旧 Lead 留言已删（历史见 git 历史）。**决策全文以 `设计文档/19` 为准**，本文只做当前口径索引。
 > 许可证：**MITNC-1.0（MIT + NO CLAUDE，SPDX `LicenseRef-MITNC-1.0`）**，见根目录 `LICENSE`；属 source-available，不是 OSI 开源/FSF 自由软件；排除 Anthropic。
-> ⏸️ **2026-12-23 16:50 用户指示：先整理所有计划清单与给 AI 的文档，让各 AI 先核对清单；清单还没改完，先不要开始干活（HOLD）。** 只读核对、不开始实现/修复/复测/VM/H3/抓包/提交/抢锁；总入口 `规划清单/Man计划总览-2026-12-23.md`（draft），待 Lead/用户宣布清单完成再开工。**H3 已取消/未启动；FI-FIND-01/02 修复暂缓（P10 初步：01 P0/02 P1；C+2 不可 release-ready，C+3 待定）；mainline B5-R25+ 待恢复；F-04 已带限制关闭；F-03/F-02/H3/29 FI/P0 OPEN；C+2 非 release-ready/未发布；Gate-L NOT PASSED；1.0 未完成；P0 不 waiver；L2。**
+> ⏸️ **2026-12-23 16:50 用户指示：先整理所有计划清单与给 AI 的文档，让各 AI 先核对清单；清单还没改完，先不要开始干活（HOLD）。** 只读核对、不开始实现/修复/复测/VM/H3/抓包/提交/抢锁；总入口 `规划清单/Man计划总览-2026-12-23.md`（draft），待 Lead/用户宣布清单完成再开工。**H3 未启动；原 22:00 排期取消；FI-FIND-01/02 修复暂缓（P10 初步：01 P0/02 P1；C+2 不可 release-ready，C+3 待定）；mainline B5-R25+ 待恢复；F-04 已带限制关闭；F-03/F-02/H3/29 FI/P0 OPEN；C+2 非 release-ready/未发布；Gate-L NOT PASSED；1.0 未完成；P0 不 waiver；L2。**
 
 
 ## 0. 先读什么
@@ -44,7 +44,7 @@
 ## 2. 角色与写入规则
 
 - **Lead**：计划/设计/评审/验收/文档；**不写 Man 代码**。当前 Lead 负责 AI 规则/交接/规划文档整理与 D93–D103 文档落地。
-- **主线 AI**：Gate-L 主线代码/测试/证据；当前轮次见 HANDOFF/台账（B5-R24 已收口，B5-R25+ **HOLD 待恢复**）；**主线优先**；HOLD 期间只读核对。**修复 AI**：**只负责修**（待修清单/回归/待修小修）；不推新特性、不抢主线、不接新功能任务；**用户已开修复 AI；需要修由修复 AI 修，Lead 不再派修复子智能体**；**HOLD 期间修复暂缓；FI-FIND-01/02（install.sh payload 校验/ENOSPC 半装）待修**（不接新功能；**候选 C=`b1d569b8`/C+1 E=`6881e9a3` 已冻结，修复不得静默改；F-04 clean Win11 发现 `dist/package.ps1` 误排 `Uuid.Lib` → full/Inno 缺 `uuid.lib`，待修；新候选 C+2 由 Lead 定**；门中只读）。
+- **主线 AI**：Gate-L 主线代码/测试/证据；当前轮次见 HANDOFF/台账（B5-R24 已收口，B5-R25+ **HOLD 待恢复**）；**主线优先**；HOLD 期间只读核对。**修复 AI**：**只负责修**（待修清单/回归/待修小修）；不推新特性、不抢主线、不接新功能任务；**用户已开修复 AI；需要修由修复 AI 修，Lead 不再派修复子智能体**；**HOLD 期间修复暂缓；FI-FIND-01/02（install.sh payload 校验/ENOSPC 半装；P10 初步 01 P0/02 P1）待修**（不接新功能；候选 C=`b1d569b8`/C+1 E=`6881e9a3`/C+2 E=`be292d70` 已冻结；修复不得静默改；C+2 含 install.sh 缺陷，不可 release-ready；C+3 待 Lead/用户定；482 uuid.lib 已修/C+2 验证；F-04 已带限制关闭；门中只读）。
 - **并行 AI-1 `docs-delivery`**（用户 2026-12-22 批准；`task-1`）：GL-05/06/07 + COMMON-01 文档/交付；只写 `docs/manual/**`、`docs/l7/dogfood-*`、`dogfood/**`、`docs/l9.5/gl-05/06/07/common-01/parallel-docs-*`、`scripts/manual-*`/`contract-*`；不碰核心/共享/主线 WIP；需要核心/CI 改动写请求给 Lead。
 - **并行 AI-2 `verify-release`**（`task-2`）：GL-09/10/11d + 安装/CI/Linux/真机验证；只写 `docs/l9.5/gl-09/10/11d/verify/release/parallel-verify-*`、`scripts/verify-*`/`linux-verify-*`/`install-verify-*`；不碰核心/共享/CI workflow；需要核心/CI 改动写请求给 Lead。
 - **独立评审 AI `independent-review`**（用户 2026-12-22 批准；`task-6`）：Gate-L/1.0 就绪度与证据 L2/L3 独立审计；**只读**，只写 `docs/l9.5/independent-review-*`；不实现、不改被审对象；独立于主线/docs/verify；向 Lead 汇报。

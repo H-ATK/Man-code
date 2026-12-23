@@ -3,7 +3,7 @@
 > 2026-12-22 Lead 整理：本文件只保留 Gate/阶段定义；D93–D103 通知/Lead 留言已删，规则见 `AGENTS.md`，当前见 `HANDOFF.md`，决策见 `设计文档/19`。
 > **D103**：1.0 完整交付 = Gate-L + 全部设计清单项（含原 1.x/后-BOMB/可选的设计项）；无排除项；**主线先、其他后**；BOMB-01 既有清单不变；旧“可选/1.x/后-BOMB”标签按 D103 纳入 1.0（硬平台边界与 D103 明列的非目标除外）。Android 相关设计已删除。
 
-> **2026-12-23 16:50 清单整理/HOLD 校准（D108–D111）**：**工程 HOLD（只读核对清单；不开始干活）**。服务器线删除（D108）；聚焦嵌入式+独立生态（D109）；Xtensa Tier3 规划/spike（不入 Gate-L/1.0 must；语言零改动）；8/16 仍不做；32/64 优先。**F-04 = CLOSED_WITH_LIMITATIONS（用户签核 + independent P9；非全过）；F-03 OPEN；F-02 余项 OPEN**；29 FI 15/11/2/1（非 29/29）；**FI-FIND-01 P0（P10 初步）/FI-FIND-02 P1 → C+2 不可 release-ready；C+3 待定**；H3 已取消/未启动；P0 不 waiver；Gate-L NOT PASSED；1.0 未完成；无发布；L2。详见 `HANDOFF.md`/`Man计划总览-2026-12-23.md`。
+> **2026-12-23 16:50 清单整理/HOLD 校准（D108–D111）**：**工程 HOLD（只读核对清单；不开始干活）**。服务器线删除（D108）；聚焦嵌入式+独立生态（D109）；Xtensa Tier3 规划/spike（不入 Gate-L/1.0 must；语言零改动）；8/16 仍不做；32/64 优先。**F-04 = CLOSED_WITH_LIMITATIONS（用户签核 + independent P9；非全过）；F-03 OPEN；F-02 余项 OPEN**；29 FI 15/11/2/1（非 29/29）；**FI-FIND-01 P0（P10 初步）/FI-FIND-02 P1 → C+2 不可 release-ready；C+3 待定**；H3 未启动；原 22:00 排期取消；P0 不 waiver；Gate-L NOT PASSED；1.0 未完成；无发布；L2。详见 `HANDOFF.md`/`Man计划总览-2026-12-23.md`。
 
 ## 0. 先拆词（防止 AI 误读）
 
@@ -323,3 +323,17 @@ UX 轨道 = 用户/会话/权限/Windows-like 桌面（完全本地、无云；O
 10. UX 轨道（用户/权限/Windows-like 桌面；UX0/UX1 纳入 P4 基线；UX2/UX3 P4 后/1.x 可选；完全本地无云；见 Pure 12、D87）。
 
 > 每环缺能力回上一环补；不得用 Rust/C/脚本绕过；不得把 demo 当 Gate 通过；不设工期，只认证据。
+
+## 2026-12-23 16:50 清单校准（HOLD；D108–D111；F-04/FI/C+2/P10/H3）
+
+| 项 | 当前口径 |
+|---|---|
+| HOLD | 用户 16:50：清单整理中，只读核对、不开始干活；H3 未启动/原 22:00 排期取消；FI 修复/复测/VM/抓包/主线/Pure 实现暂缓 |
+| 服务器/嵌入式 | 服务器线删除（D108）；聚焦嵌入式（32/64；无 8/16；Xtensa Tier3 规划+spike，不入 Gate-L/1.0 must）+ 独立生态（D109）；1.0 = Gate-L + 其余设计清单项（服务器除外，其余无排除项） |
+| F-04/F-03/F-02 | **F-04=CLOSED_WITH_LIMITATIONS**（用户签核 + independent P9 `8c4550f3`；非全过；限制 7 项）；**F-03 OPEN**；**F-02 余项 OPEN**；F-03 不随 F-04 关闭 |
+| 29 FI | EXECUTED 15/PARTIAL 11/NEEDS_MAINLINE 2（E01/E02 P0）/NEEDS_DRILL 1（C03）；A 7/7；Linux 子集；B07 Rocky10 dnf PASS；非 29/29；Windows/物理/arm64/C03 待 |
+| FI-FIND / C+2 | **FI-FIND-01 P0（P10 初步；IR-31）/FI-FIND-02 P1（IR-32）**；修复 owner=repair；**C+2 含 install.sh 缺陷→不可 release-ready；C+3 待 Lead/用户定；修复→clean VM 复测→P11**；P0 不 waiver |
+| 独立/验证 | P10 草稿未定稿/untracked（P10 初步：33 发现；CLOSED_BY_REVIEW 15 含 IR-30；CLOSED_WITH_LIMITATIONS 1；FIXED 4；PARTIAL 4；OPEN 9 含 IR-31/32/33；IR-30 应关/IR-29 开；F-04 不变；readiness 4/22/0/4/1/0 未反映 2 gaps）；verify `bf066a1a` 待命；HOLD |
+| 主线/候选 | B5-R24 `c5f02341`（1771）；B5-R25+ 待恢复；C+2 E2=`be292d70` 冻结；C/C+1 归档保留；B5 不入；无发布 |
+| Pure | D110 CLI/凭据/改密（14 §12/22 §12）；D111 文件索引 DB（13 §8.1）、安全组（本地）、可疑痕迹、IP 国家风险（22 §13）；设计稿未实现/不新增 Gate |
+| 结论 | Gate-L NOT PASSED；1.0 未完成；无发布；P0 不 waiver；L2；清单仍会继续改，AIs 只读核对 |

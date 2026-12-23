@@ -39,7 +39,7 @@ F-04 clean 环境/安装/升级回滚验证，按以下限制关闭：
 
 - **29 FI 结果**：EXECUTED_VERIFY **15** / PARTIAL **11** / NEEDS_MAINLINE **2**（E01/E02，P0）/ NEEDS_DRILL **1**（C03）；A 组 7/7；Linux clean VM 子集；**FI-B07 Rocky 10 dnf PASS（SELinux Enforcing、AVC=0）**；**不是 29/29 通过**；Windows clean VM/物理/arm64/真实断电等仍待 Lead/用户/环境；P0 不 waiver。
 - **2 个真实 gap（交 repair/independent 定级；F-02/F-03；非本线改 dist；不默认 waiver）**：
-  - **FI-FIND-01（D01）**：`install.sh` 升级/回滚不校验 payload；旧包 `bin/lanc` 截 0 字节仍 `--force` rc0；`lanc --version` 无输出 rc0、doctor rc0 无输出 → 静默损坏安装；有效包 `--force` 恢复；tar 级损坏已捕获。**Lead 暂按阻断处理（P1/P0-candidate，待 independent 定级；不写“非 P0”轻放）**；建议 install.sh 复制后自检/升级前校验；修复 owner=repair/待修。
-  - **FI-FIND-02（B08）**：Linux fresh 安装 220MB 磁盘满→ENOSPC rc1 明确，但**留半装**（无 manifest）；`--uninstall`/`--force` 均拒绝（"Refusing to guess..."）；恢复=手工 rm -rf；建议 fresh 失败清理/事务化；F-02；修复 owner=repair/待修。
+  - **FI-FIND-01（D01）**：`install.sh` 升级/回滚不校验 payload；旧包 `bin/lanc` 截 0 字节仍 `--force` rc0；`lanc --version` 无输出 rc0、doctor rc0 无输出 → 静默损坏安装；有效包 `--force` 恢复；tar 级损坏已捕获。**Lead 按阻断处理；independent P10 初步定级 P0（P10 未定稿/未提交；不写“非 P0”轻放）**；建议 install.sh 复制后自检/升级前校验；修复 owner=repair/待修。
+  - **FI-FIND-02（B08；P10 初步 P1）**：Linux fresh 安装 220MB 磁盘满→ENOSPC rc1 明确，但**留半装**（无 manifest）；`--uninstall`/`--force` 均拒绝（"Refusing to guess..."）；恢复=手工 rm -rf；建议 fresh 失败清理/事务化；F-02；修复 owner=repair/待修。
 - **F-04 记录更新**：§1.4 由“未做”改为“Linux 子集已做（含 2 gaps）；Windows/物理/后期未做”；**F-04 带限制关闭不变（independent P10 初步：不变；P10 未定稿；HOLD）**；**F-03 保持 OPEN**（F-02 余项/FI-FIND-01/02/H3/29 FI/P0/IR-22/29/30）。
 - **readiness c2**（verify）：REL-07 MISSING→PARTIAL；**EVIDENCE 4/PARTIAL 22/MISSING 0/ENV 4/BLOCKED 1/DEFECT 0**；release_gate_ready=false；C+2 冻结 E2 非 release-ready/未发布。

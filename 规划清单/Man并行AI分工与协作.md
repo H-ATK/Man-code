@@ -10,10 +10,10 @@
 | **修复 AI**（外部，用户已开） | 只负责修 | **HOLD 暂缓**；待修：FI-FIND-01/02（install.sh payload 校验/ENOSPC 半装）、F-02/F-03 余项；F-01 已关闭 | 待修范围内自己文件 | 不推新特性、不抢主线、不接新功能、不改候选/归档；Lead 不再派修复子智能体 |
 | **并行 AI-1 `docs-delivery`** | GL-05/06/07 + COMMON-01 | **HOLD 只读核对**：BOMB/Man-App/暴力测试/手册索引等；不写/不提交 | `docs/manual/**`、`docs/l7/dogfood-*`、`dogfood/**`、`docs/l9.5/gl-05/06/07/common-01/parallel-docs-*`、`scripts/manual-*`/`contract-*` | 不碰核心/共享/主线 WIP/状态；不开始 |
 | **并行 AI-2 `verify-release`** | GL-09/10/11d + 安装/CI/Linux/真机 | **HOLD 只读核对**（已提交 `bf066a1a`；待命）；待命：29 FI 剩余/Windows FI/修复复测/C03/后期中断 | `docs/l9.5/gl-09/10/11d/verify/release/parallel-verify-*`、`scripts/verify-*`/`linux-verify-*`/`install-verify-*` | 不改核心/CI/候选/归档/Lead 记录；不开始 |
-| **独立评审 `independent-review`** | L2/L3 独立审计 | **HOLD 只读核对**（P10 暂停/待命：FI-FIND-01/02 定级、F-04/F-03、IR-29/30/28、readiness） | 仅 `docs/l9.5/independent-review-*` | 不改被审对象/核心/共享/CI/台账；不实现；不代签 |
+| **独立评审 `independent-review`** | L2/L3 独立审计 | **HOLD 只读核对**；P10 草稿已交（**未定稿/untracked/未提交**）：FI-FIND-01 P0（IR-31）/FI-FIND-02 P1（IR-32）/IR-33 P2；IR-30 应关；F-04 不变；C+2 阻断/C+3；readiness 待反映 2 gaps | 仅 `docs/l9.5/independent-review-*` | 不改被审对象/核心/共享/CI/台账；不实现；不代签 |
 | **Lead** | 协调/设计/评审/集成/文档 | **清单整理中**（AGENTS/HANDOFF/总览/三环/待修/并行/BOMB/全栈/Man-App/暴力测试/README/manifest/Pure） | `AGENTS.md`、`HANDOFF.md`、`规划清单/**`、`设计文档/**`（评审）、`status/manifest.json`（对齐） | 不写 Man 代码 |
 
-**HOLD 期间**：任何 AI 只读核对清单，发现问题报 Lead；**不开始实现/修复/复测/VM/H3/抓包/提交/抢锁**；H3 已取消/未启动；F-04 已带限制关闭；F-03/F-02/FI/H3/29 FI/P0 OPEN；C+2 非 release-ready；无发布。
+**HOLD 期间**：任何 AI 只读核对清单，发现问题报 Lead；**不开始实现/修复/复测/VM/H3/抓包/提交/抢锁**；H3 未启动；原 22:00 排期取消；F-04 已带限制关闭；F-03/F-02/FI/H3/29 FI/P0 OPEN；C+2 非 release-ready；无发布。
 
 ## 1. 当前窗口/硬约束
 
