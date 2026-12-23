@@ -12004,10 +12004,10 @@ fn vec_sort_run_and_borrow() {
             "`vec_sort` 的第一个参数必须是 `Vec<T>`",
         ),
         (
-            "vec_sort_bool.man",
-            "fn f() {\n    let mut v: Vec<bool> = vec_new()\n    vec_sort(v)\n}\n",
+            "vec_sort_nested_vec.man",
+            "fn f() {\n    let mut v: Vec<Vec<i64>> = vec_new()\n    vec_sort(v)\n}\n",
             "E-UNSUPPORTED",
-            "`vec_sort` 只支持整数/`char`/`&str` 元素，`Vec<bool>` 不支持",
+            "`Vec<Vec<i64>>` 不支持",
         ),
         (
             "vec_sort_f64.man",
@@ -12034,6 +12034,46 @@ fn vec_sort_run_and_borrow() {
             "{name} 诊断不对（期望 {code_want}/{needle}）：{stderr}"
         );
     }
+    let _ = std::fs::remove_dir_all(&home);
+}
+
+/// B6-R9（GL-11c）：`vec_sort(v)` 支持 `bool` 元素（false < true）——`bool` 占 1 字节（LLVM i8，值 0/1），
+/// codegen 排序 helper 用无符号比较（`icmp ugt i8`）；与 `vec_binary_search`/`vec_position` 配套：
+/// 排序后 false 在前、true 在后；不分配、CS 内允许；不可排序元素（`Vec<Vec<i64>>` 等）仍 `E-UNSUPPORTED`。
+#[test]
+fn vec_sort_bool_run_and_gate() {
+    let home = target_home("vec-sort-bool");
+    let ok = source(
+        "vec_sort_bool.man",
+        "#[panic_handler]\nfn on_panic() ! {\n    exit(9i32)\n    loop { }\n}\nextern \"C\" fn exit(code: i32)\nfn main() i64 {\n    let mut v: Vec<bool> = vec_new()\n    vec_push(v, true)\n    vec_push(v, false)\n    vec_push(v, true)\n    vec_push(v, false)\n    vec_sort(v)\n    let i0: i64 = vec_binary_search(v, false)\n    let i1: i64 = vec_binary_search(v, true)\n    let p0: i64 = vec_position(v, false)\n    print(\"@{i0} @{i1} @{p0} @{v[0]} @{v[1]} @{v[2]} @{v[3]}\")\n    return 0\n}\n",
+    );
+    let (code, out, err) = run_in(&home, &["--run", ok.to_str().expect("utf8")]);
+    assert_eq!(code, Some(0), "Vec<bool> vec_sort 应运行成功：{out}{err}");
+    assert_eq!(
+        out.trim(),
+        "1 2 0 false false true true",
+        "Vec<bool> vec_sort 结果不符（false 在前/true 在后 + binary_search/position）：{out}{err}"
+    );
+
+    // CS 内允许（无分配/无析构/无外部调用；bool 比较为纯整数比较）。
+    let cs_ok = source(
+        "vec_sort_bool_cs.man",
+        "#[panic_handler]\nfn on_panic() ! {\n    loop { }\n}\nfn f() {\n    let mut v: Vec<bool> = vec_new()\n    vec_push(v, true)\n    vec_push(v, false)\n    let cs = critical_section_enter()\n    vec_sort(v)\n    drop(cs)\n}\n",
+    );
+    let (ok_cs, stderr) = compile(&["--check"], &cs_ok);
+    assert!(ok_cs, "Vec<bool> vec_sort 在 CS 内应允许：{stderr}");
+
+    // 不可排序元素仍拒：`Vec<Vec<i64>>`。
+    let bad = source(
+        "vec_sort_nested_vec_neg.man",
+        "#[panic_handler]\nfn on_panic() ! {\n    loop { }\n}\nfn f() {\n    let mut v: Vec<Vec<i64>> = vec_new()\n    vec_sort(v)\n}\n",
+    );
+    let (ok_bad, stderr) = compile(&["--check"], &bad);
+    assert!(!ok_bad, "Vec<Vec<i64>> 排序应被拒绝");
+    assert!(
+        stderr.contains("E-UNSUPPORTED") && stderr.contains("`Vec<Vec<i64>>` 不支持"),
+        "Vec<Vec<i64>> 诊断不对：{stderr}"
+    );
     let _ = std::fs::remove_dir_all(&home);
 }
 

@@ -2378,7 +2378,8 @@ impl Checker<'_> {
                                     ));
                                 }
                                 let sortable = match self.types.data(elem) {
-                                    TyData::Int { .. } | TyData::Char => true,
+                                    // B6-R9（GL-11c）：`bool` 加入 `vec_sort`（false < true；1 字节 i8 0/1，codegen 按 ugt）。
+                                    TyData::Int { .. } | TyData::Char | TyData::Bool => true,
                                     TyData::Ref { inner, .. } => {
                                         matches!(self.types.data(*inner), TyData::Str)
                                     }
@@ -2390,12 +2391,12 @@ impl Checker<'_> {
                                             codes::UNSUPPORTED,
                                             args[0].span,
                                             format!(
-                                                "`vec_sort` 只支持整数/`char`/`&str` 元素，`Vec<{}>` 不支持",
+                                                "`vec_sort` 只支持整数/`bool`/`char`/`&str` 元素，`Vec<{}>` 不支持",
                                                 self.type_name(elem)
                                             ),
                                         )
                                         .with_help(
-                                            "浮点/`bool`/`String`/结构体排序未实现；可先转成可排序键或手写排序",
+                                            "浮点/`String`/结构体排序未实现；`bool` 按 false < true 排序；可先转成可排序键或手写排序",
                                         ),
                                     );
                                 }

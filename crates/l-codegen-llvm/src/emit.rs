@@ -5838,6 +5838,8 @@ fn emit_vec_helpers(mir: &Mir, types: &TypeTable, out: &mut String) {
             l_types::TyData::Int { .. } | l_types::TyData::Char => {
                 format!("  %gt = icmp ugt {ty} %prev, %key\n")
             }
+            // B6-R9（GL-11c）：`bool` 占 1 字节（i8，值 0/1）→ 无符号比较实现 false < true。
+            l_types::TyData::Bool => format!("  %gt = icmp ugt {ty} %prev, %key\n"),
             l_types::TyData::Ref { inner, .. }
                 if matches!(types.data(*inner), l_types::TyData::Str) =>
             {

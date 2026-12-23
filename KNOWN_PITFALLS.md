@@ -157,6 +157,13 @@
 - **回归**：`crates/lanc/tests/const_array_len.rs`（17 负例）、`crates/lanc/tests/const_len_expr.rs`（表达式正例 + 22 负例）、`l-types` 单测、`const_eval_ops.rs`/`const_eval_float_cast.rs`（共享语义）、`grammar_contract`（G-S-27..30）。
 - **证据**：`docs/l9.5/gl-11a-const-array-len-2026-12-19.md`、`docs/l9.5/gl-11a-const-len-expr-2026-12-19.md`、21 §253/§254。
 
+## P-174（B6-R9，GL-11c）：`vec_sort` 加 `Vec<bool>`——bool 是 i8（0/1）不是 i1；helper 比较须无符号
+- **缺口**：`vec_sort` 只支持整数/`char`/`&str`；`Vec<bool>` 需手排/已排序才能用 `vec_binary_search`（R18 已支持 bool）。
+- **修**：`l-hir/check.rs` `sortable` 加 `TyData::Bool`（文案/help 同步）；`l-codegen-llvm/emit.rs` `vec_sort` helper `cmp` 加 `TyData::Bool => icmp ugt {ty} %prev, %key`（`ty=i8`）；测试：原 `vec_sort_bool.man` 负例改 `Vec<Vec<i64>>`，新增 `vec_sort_bool_run_and_gate`（运行 `[true,false,true,false]`→`false false true true` + binary_search/position + CS + 负例）。
+- **坑**：① `TyData::Bool` 的 LLVM 类型是 **i8**（不是 i1；`ty.rs` 注释），值只有 0/1 → 用 `ugt`（无符号）正确；若走 `_ => icmp sgt` 对 i8 也成立（0/1 正数），但显式 `Bool` 分支更清晰、避免将来若值域扩展踩坑；② 不要改 bool 布局/类型；③ `vec_binary_search` 的 bool 匹配已有（R18），无需改；④ 旧负例必须改：bool 现在合法，否则测试失败；⑤ 新负例用 `Vec<Vec<i64>>`（元素类型 `Vec<i64>` 不可排序 → `E-UNSUPPORTED` 文案 "`Vec<Vec<i64>>` 不支持"）；⑥ `checks` 计数声明在 B2 最后一行（`checks` 402/1 ignored）与 `manifest.tests` 需同步（`evidence-counts -Update` 会提醒）；⑦ 运行输出 `@{v[0]}` 打印 bool 为 `false`/`true`。
+- **测试**：`checks` 401→402（`vec_sort_bool_run_and_gate`）；总测试 1782→1783；`evidence -Update` 129/1787/6/1781/1783；`-CheckOnly` OK（B2 `checks` 402/1 ignored 同步）；`clippy -p l-hir -p l-codegen-llvm` 通过。
+- **位置**：`crates/l-hir/src/check.rs`、`crates/l-codegen-llvm/src/emit.rs`、`crates/lanc/tests/checks.rs`；证据 `docs/l9.5/gl-11c-vec-sort-bool-2026-12-24.md`；21 §409；B6 台账 R9。
+
 ## P-173（B6-R8，GAP-03）：嵌套枚举 payload（`E::A(Inner)`）与结构体字段里的 Vec（`s.v`）
 - **现象**：`enum E{A(Inner),B}`：`let e=E::A(Inner(&mut x)); let q=match e { E::A(h)=>&mut *h.r, E::B=>&mut y }; x=5; *q` 旧允许（两层 `E::A(Mid(..))` 同）；`struct VS{v:Vec<&mut i64>}`：`vec_push(s.v,&mut a); vec_push(s.v,&mut b); let q=&mut *s.v[0]; a=5` 旧允许（`s.v[1]`/b 同）。
 - **修**（`check.rs`；lib.rs `Segment` 加 `PartialOrd, Ord`）：① `enum_base` 值改 `Vec<(内层前缀, 基)>`（别名 `EnumBaseMap`），聚合 Enum 时嵌套 payload 操作数聚合局部取 `field_list` 条目；② `EnumPayload` 目标为**聚合局部 h** 时（`target_is_ref` 之前）把非空前缀条目写入 `field_base[(h, iprefix)]` 且祖先补 e；ref 目标改为找空前缀条目；③ `vec_next`/`vec_ambig` 键改 `(根, 字段前缀)`；`VecPush` 允许纯 Field 前缀（`s.v`）；`VecNew`/裸 Vec 赋值只清 `(target, [])`；④ `key_from_projections`：Index 前紧邻 `Field("ptr")+Deref` → 取 ptr 之前的 Field 段（`s.v[0]`→`[Field v,#0]`；`*v[0]`→`[#0]`）。
