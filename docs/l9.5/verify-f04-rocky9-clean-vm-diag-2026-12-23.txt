@@ -1,0 +1,26 @@
+rm -rf /opt/man-c2; echo ---GLIBC; ldd --version 2>&1 | head -1; echo ---RPMQ; rpm -q man-lang; echo ---BIN; ls -l /usr/bin/lanc 2>&1; echo ---LVER; /usr/bin/lanc --version 2>&1 | head -4; echo ---LDOCTOR; /usr/bin/lanc doctor 2>&1 | tail -6; echo ---LLVMAS; /usr/lib/man-lang/lib/man/llvm/bin/llvm-as --version 2>&1 | head -4; echo ---CLANG; /usr/lib/man-lang/lib/man/llvm/bin/clang --version 2>&1 | head -3; E=ZZEND; echo ${E}_ZZ
+[?2004l---GLIBC
+ldd (GNU libc) 2.34
+---RPMQ
+man-lang-0.1.0-1.x86_64
+---BIN
+-rwxr-xr-x. 1 root root 349 Dec 23 04:50 /usr/bin/lanc
+---LVER
+/usr/lib/man-lang/bin/lanc: /lib64/libc.so.6: weak version `GLIBC_2.39' not found (required by /usr/lib/man-lang/bin/lanc)
+lanc 0.1.0 (commit be292d707f52b8bc54568d8424d517691de4a24ac1e49927df1992e77d01c250)
+LLVM 未找到（`doctor` 的 D4 会说明怎么装）
+host x86_64-unknown-linux-gnu
+---LDOCTOR
+[skip] D13 交叉 target 包（§18.4b）还没交付；host 目标已由 D7 覆盖
+[skip] D14 磁盘余量检查未实现（要先定全量包体积基线）
+[ok]   D16 便携包完整（校验 15 个文件）
+[skip] D15 doctor 默认不联网（§3.9.9）；联网检查只在 `component install` 前做
+
+1 errors, 0 warnings
+---LLVMAS
+/usr/lib/man-lang/lib/man/llvm/bin/llvm-as: /lib64/libc.so.6: version `GLIBC_2.38' not found (required by /usr/lib/man-lang/lib/man/llvm/bin/../lib/libstdc++.so.6)
+/usr/lib/man-lang/lib/man/llvm/bin/llvm-as: /lib64/libc.so.6: version `GLIBC_2.36' not found (required by /usr/lib/man-lang/lib/man/llvm/bin/../lib/libstdc++.so.6)
+---CLANG
+/usr/lib/man-lang/lib/man/llvm/bin/clang: /lib64/libc.so.6: version `GLIBC_2.38' not found (required by /usr/lib/man-lang/lib/man/llvm/bin/../lib/libstdc++.so.6)
+/usr/lib/man-lang/lib/man/llvm/bin/clang: /lib64/libc.so.6: version `GLIBC_2.36' not found (required by /usr/lib/man-lang/lib/man/llvm/bin/../lib/libstdc++.so.6)
+ZZEND_ZZ

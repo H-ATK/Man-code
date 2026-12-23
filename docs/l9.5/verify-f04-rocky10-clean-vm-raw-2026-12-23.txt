@@ -1,0 +1,57 @@
+bash /opt/man-test/run-test.sh
+[?2004l=== MAN C+2 ROCKY CLEAN VM OFFLINE TEST START 2026-12-23T06:00:20Z host=man-rocky10-c2 ===
+OS=Rocky Linux 10.3 (Red Quartz) kernel=6.12.0-264.16.1.el10_3.x86_64
+NET ifaces: lo 
+ISOLATION: -nic none (only lo expected)
+Filesystem      Size  Used Avail Use% Mounted on
+/dev/vda4        11G  1.4G  9.1G  13% /
+RPM version 4.19.1.1
+--- A. native rpm install (C+2 rpm; Rocky/RHEL native rpm) ---
+PASS: rpm -qpl exit0 (30 paths)
+PASS: qpl contains /usr/bin/lanc
+PASS: qpl lists sbom.spdx.json (C+2)
+LicenseRef-MITNC-1.0
+PASS: rpm %{LICENSE}=LicenseRef-MITNC-1.0
+[  144.763866] block vda: the capability attribute has been deprecated.
+PASS: rpm -ivh exit0 (native dep check)
+Updating / installing...
+man-lang-0.1.0-1                      ########################################
+man-lang-0.1.0-1.x86_64
+PASS: rpm -q man-lang
+PASS: rpm -V man-lang (payload verify)
+PASS: native rpm /usr/bin/lanc --version
+lanc 0.1.0 (commit be292d707f52b8bc54568d8424d517691de4a24ac1e49927df1992e77d01c250)
+LLVM 23.1.7
+host x86_64-unknown-linux-gnu
+PASS: rpm lanc commit E2
+PASS: rpm lanc LLVM 23.1.7
+PASS: rpm lanc doctor exit0
+PASS: rpm doctor 0 errors 0 warnings
+PASS: rpm installed manifest commit E2
+PASS: rpm installed sbom @ /usr/lib/man-lang
+PASS: rpm installed sbom @ /usr/share/man-lang
+PASS: rpm sbom two copies identical
+PASS: rpm sbom license MITNC
+PASS: rpm LICENSE MITNC (NO CLAUDE)
+PASS: rpm -e man-lang exit0
+PASS: rpm erase: /usr/bin/lanc absent
+PASS: rpm erase: /usr/lib/man-lang absent
+PASS: rpm erase: user file kept
+--- B. tar install via install.sh (C+2 tar) ---
+PASS: tar install exit0
+PASS: tar lanc commit E2
+PASS: tar lanc LLVM 23.1.7
+PASS: tar lanc doctor exit0
+PASS: tar doctor 0 errors 0 warnings
+PASS: tar installed sbom.spdx.json
+PASS: lanc new hello exit0
+PASS: tar uninstall exit0
+PASS: tar uninstall: bin/lanc removed
+PASS: tar uninstall: lib/man removed
+PASS: tar uninstall: user file kept
+NOTE/ENV: lanc run hello not asserted in TCG VM (bundled ld.lld segfault under TCG; environment limitation; C+2 release linux-full / clean Win11 cover hello)
+=== MAN C+2 ROCKY CLEAN VM OFFLINE TEST SUMMARY: pass=33 fail=0 note=1 ===
+Powering off.
+[  272.057425] ACPI: PM: Preparing to enter system sleep state S5
+[  272.068045] kvm: exiting hardware virtualization
+[  272.069162] reboot: Power down

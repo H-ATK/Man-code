@@ -1,0 +1,165 @@
+{
+  "schema": "man-f04-rocky-rhel-clean-vm/v1",
+  "generated_at": "2026-12-23T14:04:32+08:00",
+  "operator": "并行 AI-2 verify-release (task-14)",
+  "scope": "F-04 RHEL/Rocky clean VM（RHEL 兼容：Rocky 9 / Rocky 10；QEMU TCG；离线 -nic none；C+2 资产 E2；非物理/VM；与 Fedora(C) 28/0、C+1 clean VM 59/0、C+2 clean VM 59/0 分开）",
+  "images": {
+    "rocky9": {
+      "file": "Rocky-9-GenericCloud-Base-9.9-20261112.0.x86_64.qcow2",
+      "bytes": 649199616,
+      "sha256": "4f88f4209de50813d8054ab97309e7169a580206a0c4ea04f375d36c4846d50e",
+      "checksum": "official latest CHECKSUM matched",
+      "source": "mirror.nju.edu.cn (file) / download.rockylinux.org (CHECKSUM)"
+    },
+    "rocky10": {
+      "file": "Rocky-10-GenericCloud-Base-10.3-20261112.0.x86_64.qcow2",
+      "bytes": 568000512,
+      "sha256": "68eae06d402c8b19e7dca06e85bdc43a3476089afa3ee20d93d0d43cf9871e9e",
+      "checksum": "official latest CHECKSUM matched",
+      "source": "mirror.nju.edu.cn (file) / download.rockylinux.org (CHECKSUM)"
+    },
+    "evidence": "docs/l9.5/verify-f04-rocky-images-2026-12-23.txt"
+  },
+  "assets": {
+    "c2_archive": "Man大文件/candidate-c2-be292d70",
+    "rpm": {
+      "bytes": 129311749,
+      "sha256_prefix": "d57859f566813e07"
+    },
+    "tar": {
+      "bytes": 174039594,
+      "sha256_prefix": "b5d58f0d0dbc1c5aa8"
+    },
+    "install_sh": "C+2 F2b tree dist/linux/install.sh (rpm payload includes install layout; tar uses install.sh)"
+  },
+  "vm": {
+    "hypervisor": "QEMU on Windows 11 host; TCG -cpu max -smp 2 -m 4G; qemu-system-x86_64（无管理员/UAC/提权）",
+    "phase1_online": "user-net; cloud-init NoCloud（SMBIOS serial）; assets from host HTTP; poweroff",
+    "phase2_offline": "-nic none; NET ifaces: lo only; assets local /opt/man-test; Rocky 9: 手动串口 shell（初测经 systemd auto-service 受残留 rpmdb 污染；后清理 rpm -e --nodeps 后重跑/诊断）; Rocky 10: 手动串口 shell 运行 run-test.sh",
+    "clean": "pristine Rocky cloud image + fresh overlay（Rocky 10）；Rocky 9 overlay 经清理；VM（非物理/非 air-gap）",
+    "elevation": "none on host; guest root only"
+  },
+  "rocky9": {
+    "result": "NOT SUPPORTED / FAIL（RHEL 9 等效不兼容；真实兼容性发现）",
+    "summary": {
+      "pass": 16,
+      "fail": 18,
+      "summary": "=== MAN C+2 ROCKY9 CLEAN VM OFFLINE TEST SUMMARY: pass=16 fail=18 note=1 ==="
+    },
+    "fails": [
+      "FAIL(1): rpm -ivh exit0 (native dep check)",
+      "FAIL(1): fallback rpm -ivh --nodeps exit0",
+      "FAIL(1): rpm -V man-lang (payload verify)",
+      "FAIL(127): native rpm /usr/bin/lanc --version",
+      "FAIL(1): rpm lanc commit E2",
+      "FAIL(1): rpm lanc LLVM 23.1.7",
+      "FAIL(127): rpm lanc doctor exit0",
+      "FAIL(1): rpm doctor 0 errors 0 warnings",
+      "FAIL(2): rpm installed manifest commit E2",
+      "FAIL(1): rpm installed sbom @ /usr/lib/man-lang",
+      "FAIL(1): rpm installed sbom @ /usr/share/man-lang",
+      "FAIL(2): rpm sbom two copies identical",
+      "FAIL(2): rpm sbom license MITNC",
+      "FAIL(2): rpm LICENSE MITNC (NO CLAUDE)",
+      "FAIL(1): rpm erase: user file kept",
+      "FAIL(1): tar lanc LLVM 23.1.7",
+      "FAIL(1): tar lanc doctor exit0",
+      "FAIL(1): tar doctor 0 errors 0 warnings"
+    ],
+    "notes": [
+      "lanc run hello not asserted in TCG VM (bundled ld.lld segfault under TCG; environment limitation; C+2 release linux-full / clean Win11 cover hello)"
+    ],
+    "passes": [
+      "rpm -qpl exit0 (30 paths)",
+      "qpl contains /usr/bin/lanc",
+      "qpl lists sbom.spdx.json (C+2)",
+      "rpm %{LICENSE}=LicenseRef-MITNC-1.0",
+      "rpm -q man-lang",
+      "rpm -e man-lang exit0",
+      "rpm erase: /usr/bin/lanc absent",
+      "rpm erase: /usr/lib/man-lang absent",
+      "tar install exit0",
+      "tar lanc commit E2",
+      "tar installed sbom.spdx.json",
+      "lanc new hello exit0",
+      "tar uninstall exit0",
+      "tar uninstall: bin/lanc removed",
+      "tar uninstall: lib/man removed",
+      "tar uninstall: user file kept"
+    ],
+    "raw": "docs/l9.5/verify-f04-rocky9-clean-vm-raw-2026-12-23.txt",
+    "diag": "docs/l9.5/verify-f04-rocky9-clean-vm-diag-2026-12-23.txt",
+    "diag_findings": [
+      "Rocky 9.9（RHEL 9 等效；glibc 2.34）无法运行 C+2 Linux full：/usr/lib/man-lang/bin/lanc 需 GLIBC_2.39（weak version not found → 警告）；bundled llvm-as/clang 经 bundled libstdc++.so.6 需 GLIBC_2.38/2.36 not found",
+      "lanc --version 仍可打印 commit E2（weak symbol）但 LLVM 未找到；doctor 1 errors（D4 LLVM 缺失）",
+      "rpm -qpl 30 路径/%{LICENSE}=MITNC 可读；rpm -ivh 原生可安装（Rocky TCG 较慢；初测受 overlay 残留 rpmdb 污染 → 清理后 rpm -q 安装成功；/usr/bin/lanc 为 349B wrapper）",
+      "tar install/uninstall 可运行（lanc commit E2 可打印；LLVM/doctor 失败）；lanc new hello PASS",
+      "静态 ELF 检查（WSL strings）：bin/lanc max GLIBC_2.39；llvm-as max GLIBC_2.34(+bundled libstdc++ 需 2.38/2.36)；clang/ld.lld 同（GLIBCXX 3.4.30）",
+      "结论：C+2 Linux full 要求 glibc ≥2.39（lanc）/≥2.38（bundled libstdc++）；RHEL 9/Rocky 9（glibc 2.34）不在支持范围；需文档化支持边界或改在旧 glibc 基础构建（非本线改 dist）"
+    ]
+  },
+  "rocky10": {
+    "result": "PASS",
+    "summary": {
+      "pass": 33,
+      "fail": 0,
+      "summary": "=== MAN C+2 ROCKY CLEAN VM OFFLINE TEST SUMMARY: pass=33 fail=0 note=1 ==="
+    },
+    "fails": [],
+    "notes": [
+      "lanc run hello not asserted in TCG VM (bundled ld.lld segfault under TCG; environment limitation; C+2 release linux-full / clean Win11 cover hello)"
+    ],
+    "passes": [
+      "rpm -qpl exit0 (30 paths)",
+      "qpl contains /usr/bin/lanc",
+      "qpl lists sbom.spdx.json (C+2)",
+      "rpm %{LICENSE}=LicenseRef-MITNC-1.0",
+      "rpm -ivh exit0 (native dep check)",
+      "rpm -q man-lang",
+      "rpm -V man-lang (payload verify)",
+      "native rpm /usr/bin/lanc --version",
+      "rpm lanc commit E2",
+      "rpm lanc LLVM 23.1.7",
+      "rpm lanc doctor exit0",
+      "rpm doctor 0 errors 0 warnings",
+      "rpm installed manifest commit E2",
+      "rpm installed sbom @ /usr/lib/man-lang",
+      "rpm installed sbom @ /usr/share/man-lang",
+      "rpm sbom two copies identical",
+      "rpm sbom license MITNC",
+      "rpm LICENSE MITNC (NO CLAUDE)",
+      "rpm -e man-lang exit0",
+      "rpm erase: /usr/bin/lanc absent",
+      "rpm erase: /usr/lib/man-lang absent",
+      "rpm erase: user file kept",
+      "tar install exit0",
+      "tar lanc commit E2",
+      "tar lanc LLVM 23.1.7",
+      "tar lanc doctor exit0",
+      "tar doctor 0 errors 0 warnings",
+      "tar installed sbom.spdx.json",
+      "lanc new hello exit0",
+      "tar uninstall exit0",
+      "tar uninstall: bin/lanc removed",
+      "tar uninstall: lib/man removed",
+      "tar uninstall: user file kept"
+    ],
+    "raw": "docs/l9.5/verify-f04-rocky10-clean-vm-raw-2026-12-23.txt",
+    "note": "Rocky 10.3（RHEL 10 等效；glibc 2.39+）clean VM 离线；C+2 资产（E2）；rpm 原生安装/30 路径/SBOM/%{LICENSE}/payload E2+LLVM/doctor 0/0/erase 零残留；tar install/doctor/uninstall；lanc new hello"
+  },
+  "rhel_rocky_finding": {
+    "status": "RHEL/Rocky 支持边界发现（verify；read-only）",
+    "detail": "C/C+1/C+2 Linux full 在 Ubuntu 24.04（glibc 2.39）构建：bin/lanc 需 GLIBC_2.39；bundled LLVM（经 bundled libstdc++.so.6）需 GLIBC_2.38/2.36；→ Rocky/RHEL 9（glibc 2.34）不兼容；Rocky/RHEL 10（glibc 2.39+）见 rocky10 结果。",
+    "impact": "F-04 RHEL/Rocky 缺口：RHEL 10 等效（Rocky 10）按结果；RHEL 9 不支持（需文档化支持边界/或在旧 glibc 构建；不在本线改 dist/CI）；F-04/F-03/F-02 保持 OPEN；由 P8/Lead 定口径；不写通过"
+  },
+  "limits": [
+    "VM（QEMU TCG）/离线（-nic none）；非物理/非 air-gap；Rocky TCG rpm 安装很慢（~7min）",
+    "Rocky 9 初测受 overlay 残留 rpmdb 污染（rpm -q 已安装/文件被清）→ 清理后 rpm -ivh 安装成功；diag 在清理后复核",
+    "RHEL 9 不兼容为真实 glibc 要求（静态 ELF + 运行时错误双证）；非产品崩溃；RHEL 10/Rocky 10 结果另计",
+    "不写 C+2 release-ready/F-04 通过；C+2 已冻结/非 release-ready/未发布；C/C+1/C+2 归档不动；B5 不入；F-04/F-03/F-02/H3/29 FI/P0 OPEN"
+  ],
+  "next": [
+    "RHEL/Rocky 口径交 P8/Lead：RHEL 10 等效（Rocky 10）结果 + RHEL 9 不支持（glibc 2.39 要求）文档化建议；F-04 余项：RHEL 9 支持决策、arm64、物理/真机、Inno 内部、硬断电/磁盘满（F-02）",
+    "不写通过"
+  ]
+}

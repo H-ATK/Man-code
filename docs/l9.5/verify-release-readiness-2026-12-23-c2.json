@@ -760,7 +760,8 @@
         "fail_closed_audit": "repair 481 fail-closed + audit-packages",
         "strict_findings": 0,
         "rollback_offline": "C clean VM 离线/回滚（C 证据）；C+1 clean VM 59/0（离线/升级回滚）；C+2 clean VM 未跑；硬断电/磁盘满未做",
-        "f01": "CLOSED_BY_REVIEW（元数据）"
+        "f01": "CLOSED_BY_REVIEW（元数据）",
+        "rhel_rocky": "Rocky 10.3（RHEL 10 等效；glibc 2.39+）clean VM PASS 33/0；Rocky 9.9（RHEL 9；glibc 2.34）不支持（glibc 2.39/2.38 要求；用户接受并文档化）；RHEL/Rocky 10+ 支持、9 不支持"
       },
       "gaps": [
         "F-03/F-04 余项（升级/回滚/持久/C+2 clean Linux VM/RHEL-Rocky/arm64/物理）；C+2 候选未冻结收口",
@@ -1043,13 +1044,14 @@
         "c1_clean_linux_vm": "PASS（C+1；59/0/2 NOTE；离线；tar/deb/升级回滚/零残留）",
         "fedora_clean_vm": "PASS（C；28/0；离线；原生 rpm）",
         "c2_clean_linux_vm": "未跑（余项）",
-        "residuals": "Windows 升级/回滚/持久 clean VM/Inno 内部；C+2 clean Linux VM；RHEL/Rocky；arm64；物理/真机；F-02 余项/H3/29 FI"
+        "residuals": "Windows 升级/回滚/持久 clean VM/Inno 内部；C+2 clean Linux VM；RHEL/Rocky；arm64；物理/真机；F-02 余项/H3/29 FI",
+        "rhel_rocky": "Rocky 10.3（RHEL 10 等效；glibc 2.39+）clean VM PASS 33/0；Rocky 9.9（RHEL 9；glibc 2.34）不支持（glibc 2.39/2.38 要求；用户接受并文档化）；RHEL/Rocky 10+ 支持、9 不支持"
       },
       "gaps": [
-        "F-04 余项：Windows 升级/回滚/持久 clean VM/Inno 内部、C+2 clean Linux VM、RHEL/Rocky、arm64、物理真机、物理 air-gap",
-        "F-03/F-04 OPEN 待 independent P8/Lead；F-02/H3/29 FI/P0 OPEN；不写 F-04 通过"
+        "F-04 余项：arm64、物理/真机、物理 air-gap、Inno 内部未直接读、硬断电/磁盘满（F-02）；RHEL/Rocky 9 不支持（glibc 2.34）已发现并文档化、用户接受；RHEL/Rocky 10+ 支持（Rocky 10.3 33/0）",
+        "F-03/F-04/F-02/H3/29 FI/P0 OPEN；F-04 关闭口径待 Lead/用户/P8；不写 F-04 通过"
       ],
-      "next": "Lead/independent P8 收口意见；F-04 余项；C+2 clean Linux VM（可选）；不写通过"
+      "next": "F-04 关闭口径（用户选“带限制关闭”；余项逐项注明）；RHEL/Rocky 9 边界入限制；arm64/物理/Inno 内部/硬断电；P8/Lead；不写通过"
     },
     {
       "id": "REL-01",
@@ -1121,11 +1123,12 @@
           "repair_smoke": "PASS 56/0（Inno 安装树 28/28）"
         },
         "clean_win11": "PASS（Lead；full/Inno hello/install/uninstall/offline）",
-        "archive": "Man大文件/candidate-c2-be292d70"
+        "archive": "Man大文件/candidate-c2-be292d70",
+        "rhel_rocky": "Rocky 10.3（RHEL 10 等效；glibc 2.39+）clean VM PASS 33/0；Rocky 9.9（RHEL 9；glibc 2.34）不支持（glibc 2.39/2.38 要求；用户接受并文档化）；RHEL/Rocky 10+ 支持、9 不支持"
       },
       "gaps": [
-        "F-03/F-04 余项：升级/回滚/持久 clean Windows/Inno 内部、C+2 clean Linux VM、RHEL/Rocky、arm64、物理；F-03/F-04 OPEN 待 P8",
-        "Inno 内部未直接读；Strict/audit 为只读自洽；clean Win11 为 VM（Lead）；C+2 候选未冻结收口；不写 release-ready"
+        "F-03/F-04/F-02/H3/29 FI/P0 OPEN；F-04 关闭口径待 Lead/用户/P8（用户选“带限制关闭”；余项：arm64/物理/Inno 内部/硬断电；RHEL/Rocky 9 不支持已发现并文档化）",
+        "Inno 内部未直接读；Strict/audit 只读自洽；clean Win11 为 VM（Lead）；C+2 候选已冻结、非 release-ready/未发布；不写通过"
       ],
       "next": "independent P8 + Lead 收口（F-03/F-04 余项）；F-04 余项执行；不写 C+2 release-ready/F-04 通过"
     },
@@ -1177,7 +1180,8 @@
         "fedora_clean_vm": "28 PASS/0 FAIL（C 资产；Fedora 43；离线；原生 rpm 安装/卸载零残留）",
         "c2_clean_linux_vm": "未跑（余项）",
         "c1_clean_vm_evidence": "C+1 clean VM 证据覆盖真实升级/回滚；C+2 = C+1 + package.ps1/smoke；C+2 clean Linux VM 留余项",
-        "upgrade_rollback_fixtures": "C clean VM A↔B 夹具失败注入 + C+1 clean VM 真实 C→C+1→C；C+2 未跑"
+        "upgrade_rollback_fixtures": "C clean VM A↔B 夹具失败注入 + C+1 clean VM 真实 C→C+1→C；C+2 未跑",
+        "rhel_rocky": "Rocky 10.3（RHEL 10 等效；glibc 2.39+）clean VM PASS 33/0；Rocky 9.9（RHEL 9；glibc 2.34）不支持（glibc 2.39/2.38 要求；用户接受并文档化）；RHEL/Rocky 10+ 支持、9 不支持"
       },
       "gaps": [
         "C+2 clean Linux VM/离线/升级-回滚（真实 C+2 包）未跑（C+1 clean VM 59/0 覆盖 C+1 资产；C+2 变更仅 Windows 打包 + smoke）",
@@ -1411,19 +1415,20 @@
     "note": "C p18 原样保留、不改；本文件为 C+2 版本；C 与 C+2 分开、不回填 C"
   },
   "gaps": [
-    "F-04 余项：Windows 升级/回滚/持久 clean VM/Inno 内部、C+2 clean Linux VM、RHEL/Rocky、arm64、物理/真机、物理 air-gap",
     "F-03/F-04 OPEN 待 independent P8/Lead（C+2 clean Win11 基础项 PASS；IR-26/27 复审建议）；F-02 余项/H3-overnight/29 FI/P0 OPEN",
     "EV tree-equiv（CONFORMANCE/REALBENCH×2/ELF）；H2 单批（C 时代批）；H3-overnight missing；RL-07 MISSING；REL-03/GL10-S4/GL11D-06/GL11D-08 等 PARTIAL",
     "C+2 候选未冻结收口；不写 release-ready/F-04 通过；Inno 内部未直接读；clean Win11 为 VM",
     "IR-28 [P2] OPEN：C+2 gate attempt1 no_alloc_rejects_indirect_calls flake（单跑过；根因未定位；CI/门观察）",
     "P8/Lead：C+2 已冻结但非 release-ready/未发布；F-04 严格口径不书面豁免；C+2 clean Linux VM 余项；IR-27 CI 接入 clean-sdk smoke 后续建议",
-    "API 回填完成（13:47）；匿名日志 403"
+    "API 回填完成（13:47）；匿名日志 403",
+    "RHEL/Rocky：10+ 支持（Rocky 10.3 33/0）；9 不支持（glibc 2.34；需 2.39/2.38）并文档化（用户已接受）；F-04 关闭口径待定（带限制关闭）"
   ],
   "limits": [
     "C+2 候选；未冻结收口；不写 C+2 release-ready/F-04 通过；Gate-L NOT_PASSED；1.0 未完成；无发布；P0 不 waiver",
     "F-01 CLOSED_BY_REVIEW（元数据）；F-03/F-04 OPEN（余项）；IR-26/IR-27/F-02/H3/29 FI/P0 待 P8/Lead",
     "clean Win11 由 Lead（VM；离线）；verify 宿主 env 代理复跑 clean-SDK/repair smoke（非 clean VM）；Inno 内部未直接读",
-    "C+2 已由 Lead 8a3d4a39 冻结（候选；非 release-ready/未发布）；IR-26/27/25 closed；IR-28 open；F-03/F-04/F-02/H3/P0 OPEN"
+    "C+2 已由 Lead 8a3d4a39 冻结（候选；非 release-ready/未发布）；IR-26/27/25 closed；IR-28 open；F-03/F-04/F-02/H3/P0 OPEN",
+    "RHEL/Rocky 9 不支持为真实兼容性边界（非失败掩码）；RHEL/Rocky 10+ 支持；用户已接受并文档化；不写 F-04 全过/关闭"
   ],
   "sources": [
     "status/manifest.json@E",
@@ -1475,9 +1480,30 @@
     "ir26_27_25": "CLOSED_BY_REVIEW（P8 dcc6f47f）",
     "ir28": "OPEN [P2] gate flake（no_alloc_rejects_indirect_calls；attempt1 失败 12:19:41–12:27:28；attempt2 1749/0/6；单跑过；根因未定位；CI/门观察）",
     "ir08_f03": "FIXED_AWAITING_REVIEW（F-03 仍 OPEN）",
-    "f04": "OPEN（P8 不建议此时关闭；Lead 严格口径；余项：C+2 clean Linux VM、Windows 升级/回滚/持久/Inno 内部、RHEL/Rocky、arm64、物理/真机、物理 air-gap）",
+    "f04": "OPEN（余项：arm64、物理/真机、物理 air-gap、Inno 内部、硬断电/磁盘满；RHEL/Rocky 10+ 支持/9 不支持并文档化（用户接受）；F-04 关闭口径=用户选“带限制关闭”，待 Lead/用户/P8 定；不写 F-04 全过/关闭）",
     "f01": "CLOSED_BY_REVIEW（保持）",
     "c2_status": "已由 Lead 冻结（E2=be292d70；源 F2b=dee27428；载体 candidate-c2-be292d70）；非 release-ready/未发布；C/C+1 归档保留",
-    "api_backfill": "完成（13:47）：release 51250121568 jobs（linux-full+windows-full success）、E2 CI 51249876607（completed/success；四 job；audit 1636/0/6/144/0；windows 0/0）已回填"
+    "api_backfill": "完成（13:47）：release 51250121568 jobs（linux-full+windows-full success）、E2 CI 51249876607（completed/success；四 job；audit 1636/0/6/144/0；windows 0/0）已回填",
+    "rhel_rocky": "PASS（RHEL 10 等效；Rocky 10.3 Red Quartz；glibc 2.39+；QEMU TCG；离线 -nic none；C+2 资产 E2；33 PASS/0 FAIL/1 NOTE：原生 rpm 30 路径/%{LICENSE}=MITNC/rpm -ivh/rpm -V/version E2+LLVM/doctor 0-0/manifest E2/SBOM 两路径一致 MITNC/LICENSE MITNC/rpm -e 零残留/用户文件保留；tar install/doctor/SBOM/new hello/uninstall 零残留；NOTE lanc run hello TCG 环境） || NOT SUPPORTED（RHEL 9 等效；Rocky 9.9；glibc 2.34）：C+2 Linux full 不兼容——bin/lanc 需 GLIBC_2.39（weak not found）；bundled llvm-as/clang 经 libstdc++ 需 GLIBC_2.38/2.36 not found；doctor 1 errors（LLVM 未找到）；tar install/uninstall 可完成、lanc new hello PASS；rpm 可安装/30 路径/%{LICENSE}=MITNC（首测 rpm -ivh 失败系 overlay 残留 rpmdb 污染，清理后安装成功；非包缺陷）；静态 ELF 双证 || 边界：RHEL/Rocky 10+ 支持（glibc 2.39+；Rocky 10.3 实测 33/0）；RHEL/Rocky 9 不支持（glibc 2.34；实测+静态 ELF 双证）并文档化；用户已接受该边界"
+  },
+  "rhel_rocky": {
+    "rocky10": "PASS（RHEL 10 等效；Rocky 10.3 Red Quartz；glibc 2.39+；QEMU TCG；离线 -nic none；C+2 资产 E2；33 PASS/0 FAIL/1 NOTE：原生 rpm 30 路径/%{LICENSE}=MITNC/rpm -ivh/rpm -V/version E2+LLVM/doctor 0-0/manifest E2/SBOM 两路径一致 MITNC/LICENSE MITNC/rpm -e 零残留/用户文件保留；tar install/doctor/SBOM/new hello/uninstall 零残留；NOTE lanc run hello TCG 环境）",
+    "rocky9": "NOT SUPPORTED（RHEL 9 等效；Rocky 9.9；glibc 2.34）：C+2 Linux full 不兼容——bin/lanc 需 GLIBC_2.39（weak not found）；bundled llvm-as/clang 经 libstdc++ 需 GLIBC_2.38/2.36 not found；doctor 1 errors（LLVM 未找到）；tar install/uninstall 可完成、lanc new hello PASS；rpm 可安装/30 路径/%{LICENSE}=MITNC（首测 rpm -ivh 失败系 overlay 残留 rpmdb 污染，清理后安装成功；非包缺陷）；静态 ELF 双证",
+    "boundary": "RHEL/Rocky 10+ 支持（glibc 2.39+；Rocky 10.3 实测 33/0）；RHEL/Rocky 9 不支持（glibc 2.34；实测+静态 ELF 双证）并文档化；用户已接受该边界",
+    "finding": "真实兼容性发现（非 C+2 失败掩码）：C/C+1/C+2 Linux full 构建于 Ubuntu 24.04（glibc 2.39）→ 要求 glibc ≥2.39（lanc）/≥2.38（LLVM libs）；RHEL 9/Rocky 9 不在支持范围；建议文档/§18.8 写明最低 glibc 或另在旧 glibc 基础构建（不在本线改 dist/CI）",
+    "evidence": [
+      "docs/l9.5/verify-f04-rocky-rhel-clean-vm-2026-12-23.md",
+      "docs/l9.5/verify-f04-rocky-rhel-clean-vm-2026-12-23.json",
+      "docs/l9.5/verify-f04-rocky10-clean-vm-raw-2026-12-23.txt",
+      "docs/l9.5/verify-f04-rocky9-clean-vm-raw-2026-12-23.txt",
+      "docs/l9.5/verify-f04-rocky9-clean-vm-diag-2026-12-23.txt",
+      "docs/l9.5/verify-f04-rocky-images-2026-12-23.txt"
+    ],
+    "images": {
+      "rocky9_sha256": "4f88f4209de50813d8054ab97309e7169a580206a0c4ea04f375d36c4846d50e",
+      "rocky10_sha256": "68eae06d402c8b19e7dca06e85bdc43a3476089afa3ee20d93d0d43cf9871e9e",
+      "official_checksum_match": true
+    },
+    "f04_residuals_after": "RHEL/Rocky 10+ 支持 / 9 不支持（文档化；用户接受）；余项：arm64、物理/真机、物理 air-gap、Inno 内部未直接读、硬断电/磁盘满（F-02）；F-04 关闭口径待 Lead/用户/P8（用户选“带限制关闭”口径；RHEL/Rocky 9 边界待入限制）；不写 F-04 全过/关闭"
   }
 }
