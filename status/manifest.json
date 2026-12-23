@@ -7,7 +7,7 @@
   "auto_round_status": "B5-R24 完成（c5f02341；GL-04a/GAP-03；测试 1771；门 1771/0/6/146/1163.8s + QEMU 8/8；R23 CI+release success）；B5-R25–R40 未开始（HOLD：用户 16:50 清单整理/核对中，不开始干活；B5 不入候选；主线会话待恢复）",
   "handoff_doc": "C:/Users/20823/Desktop/Man语言开发/规划清单/Man交接清单.md（2026-12-19 迁入项目仓；滚动交接清单：每轮结束直接覆盖“进行到哪一步/下一步做什么”；无 workspace 镜像；已列入 workspace 恢复清单检查）",
   "final_audit": "docs/l9.5/final-audit-2026-12-18-100.md（100/100 收口审计：91–100 已完成/未做/问题/继续方式；Gate-L 未过、无发布；额度用尽→自动轮次停止，需用户续期后从第 243 轮继续）；90/90 见 docs/l9.5/final-audit-2026-12-18-90.md；80/80 见 docs/l9.5/final-audit-2026-12-18-80.md；70/70 见 docs/l9.5/final-audit-2026-12-17-70.md；60/60 见 final-audit-2026-12-17-60.md；50/50 见 final-audit-2026-12-16-50.md",
-  "updated_at": "2026-12-23T17:35:00+08:00",
+  "updated_at": "2026-12-23T17:45:00+08:00",
   "commit": "c5f02341",
   "docs_commit": "34ce4f98",
   "worktree_clean": false,
@@ -141,7 +141,7 @@
     "scope": "Windows 交叉构建 Linux-target ELF；非 Linux 宿主原生构建/全量测试",
     "report_commit": "f4b61818",
     "generated_at": "2026-12-22T20:45:02+08:00",
-    "note": "M-01 R8 重生成（2 次 clean rebuild equal；smoke ok=true QEMU Alpine Quick；Windows 宿主交叉构建，非 Linux 宿主原生；候选 C 未冻结）"
+    "note": "M-01 R8 重生成（2 次 clean rebuild equal；smoke ok=true QEMU Alpine Quick；Windows 宿主交叉构建，非 Linux 宿主原生；历史快照：候选 C/C+1/C+2 已冻结）"
   },
   "known_impl_gaps": [
     "GL-11 系统级语言补齐（D88，当前 1.0 必过）：GL-11a 编译期/静态/位域/const 泛型（GAP-28）、GL-11b NLL（GAP-29）、GL-11c 系统服务 std/Box/HashMap/完整 std 系统子集/async（GAP-30）、GL-11d 真机/性能/独立验证（GAP-31）、GL-11e 调试/测试/工具链、GL-11f SMP/内存模型/DMA/IOMMU、GL-11g Cap/UserPtr/撤销、GL-11h FFI/ABI/host std/PlatformSpec/allocator、GL-11i Drop/RAII、GL-11j 编译器正确性、GL-11k 稳定/ABI/edition；均未完成；详见待修清单 §0.0、三环 GL-11",
@@ -262,9 +262,9 @@
     "第三方兼容与移植（Pure CC 轨道，PCK，CC0–CC3）未实现：等级 Pure VM/WASM/Runtime/Native；不强制 Man；不复制注册表/COM/PATH；VM 不冒充原生；PCK=SDK/映射/示例/测试/标签；P4 后/1.x 可选；不阻塞 P1–P5；不承诺全量应用/游戏/反作弊/DRM；见 Pure 11、D86",
     "用户/会话/权限/Windows-like 桌面（Pure UX 轨道，UX0–UX3）未实现：完全本地、无云账号/云同步/在线身份/遥测；安装创建 Owner（最高权限；唯一）；Administrator/Standard/Guest/Custom/Service；创建用户可指定权限；本地登录/锁屏/切换/注销；UAC-like 提权；桌面默认 Windows-like、高度可定制（沙箱/安全模式/回退）；UX0/UX1 纳入 P4 日常可用基线；UX2/UX3 P4 后/1.x 可选；不进 TCB；不阻塞 Gate-L/Gate-S；不是 Win32 兼容；见 Pure 12、D87"
   ],
-  "public_status": "UNPUBLISHED；当前开发即 1.0；不另设冻结/1.0 后版本；1.0 是内部验收名（Gate-L 验收对象）；Gate-L 未过；1.0 未完成；C+2 冻结 E2 非 release-ready；F-04 带限制关闭；HOLD 清单整理中；无发布",
+  "public_status": "UNPUBLISHED；当前开发即 1.0（Gate-L 语言本体 + 其余设计清单项；服务器 D108 除外；Xtensa Tier3 不入 must；D112 默认应用/白名单入 1.0）；Gate-L 未过；1.0 未完成；C+2 冻结 E2 非 release-ready；F-04 带限制关闭；HOLD；无发布",
   "not_gate_l": [
-    "非 Gate-L（仍属 1.0，D103+D108/D109/D112：服务器除外，其余无排除项；Xtensa Tier3 不入 must；D112 默认应用/白名单入 1.0；自研浏览器后续新项；主线核心完成后按 D72 阶段推进）：宏/L10 声明式 UI、本地 AI（A 轨道）、GPU/NPU/加速器、原生游戏/W2、P5/W3、完整 U5、GAP-26 认证、Man-App/N/MR/CC/UX、嵌入式/编辑器/Pure/UI 三库/四驱动库、兼容 D93/D94、包/验证 D97/D98/D99、H4、原后-BOMB 长尾/非产品线",
+    "非 Gate-L（仍属 1.0，D103+D108/D109/D112：服务器除外，其余无排除项；Xtensa Tier3 不入 must；D112 默认应用/白名单入 1.0；自研浏览器后续新项；主线核心完成后按 D72 阶段推进）：宏/L10 声明式 UI、本地 AI（A 轨道；D103 纳入 1.0，可选/非底线）、GPU/NPU/加速器、原生游戏/W2、P5/W3、完整 U5、GAP-26 认证、Man-App/N/MR/CC/UX、嵌入式/编辑器/Pure/UI 三库/四驱动库、兼容 D93/D94、包/验证 D97/D98/D99、H4、原后-BOMB 长尾/非产品线",
     "硬平台/硬件边界（D103 保留；非目标）：8/16 位、XT/AT（Xtensa Tier3 规划，不入 must）、macOS host/target、Windows 内核驱动/反作弊、WebView/Electron、C++ ABI/动态加载、通用 Web/后端/云原生\nD112：默认应用（Firefox via 隔离 Linux VM/PCK、图片查看/编辑、视频）与目录/构建白名单入 1.0；自研浏览器后续新项；目录白名单属文件与执行保护、非网络安全组。",
     "Android 相关设计/清单已彻底删除（D100/D103；不得恢复）\nD112：默认应用（Firefox via 隔离 Linux VM/PCK、图片查看/编辑、视频）与目录/构建白名单入 1.0；自研浏览器后续新项；目录白名单属文件与执行保护、非网络安全组。"
   ],
@@ -293,7 +293,7 @@
   "diagnostic_codes": 102,
   "b2_batch": "2026-12-20 21:5x 用户指示重开 40 轮：B2 R1–R40（台账 docs/l9.5/mainline-40-rounds-2026-12-20-b2.md；起点 HEAD 44a02eb；旧批次 mainline-40-rounds-2026-12-20.md R1–R22 终止保留历史；旧 goal complete；新 goal goal-7e5f6b0a-3701-47cc-99a6-83ca03ac6317）；R1 完成（4dd21e9 证据计数自动核对 + conformance 报告重生成 + release 基准）；R2 完成（6fda585 GL-11c HashMap 第三刀）；R3 完成（3dd4209 GAP-07 32 位 malloc ABI/Vec len/helper 顺序）；R4 完成（f77615b GAP-03 混合路径 drop 标志）；R5 完成（fb09ec8+5789171 GL-04f 元组源语法第一刀）；R6 完成（4c507d9+30c05ef GL-04f 元组解构）；R7 完成（c625871+8781a14 GAP-25 第九刀 H3 O(n²) 修复 + RSS + Linux 审计）；R8 完成（f7b0dbd+c7d56a5 GL-04f 元组结构体）；R9 完成（e1286a4+49640a7 GAP-03 字段级运行时 drop 标志）；R10 完成（0479ed1+6f9ac30 GAP-03 Box * 路径字段级 drop 标志）；R11 完成（1f7f56f+34034b2 GAP-03 常量下标数组元素 #i 字段级 drop 标志）；R12 完成（cee1876+8d08787 GAP-03 未初始化声明根全叶 drop 标志）；R13 完成（2eee22a+9e8ef85 GL-04f for (a,b) 元组解构遍历）；R14 完成（9202055+e6cc374 GL-11c/GAP-03 多级 Box 自动解引用 + Box 内数组/元组字段与条件 move）；R15 完成（aded00d+23252b6 GL-04f 单元素真元组 (e,)/(T,)/(a,)）；R16 完成（70a1157+5039af0 GAP-03 动态下标数组元素移出/覆盖——根数组元素级运行时 drop 标志）；R17 完成（efc6043+6f318d3 GAP-03 字段数组动态下标——p.a[i]/q.p.a[i] 元素级运行时 drop 标志 + 兄弟字段可用）；R18 完成（c697856+c543dae GAP-03 Box 内数组动态下标——p.arr[i]/Box<Box<[T;2]>>/Box 根数组/Box 根结构体/Box<Inner> 字段数组 元素级运行时 drop 标志（基路径含 * 段）+ 兄弟字段可用）；R19 完成（f32d832+244cf8a GAP-25 H3 连续/夜间 soak——scripts/stress-h3-soak.ps1 + 有界实跑；真正过夜 -Hours 8 未执行）；R20 完成（20dcbf1+daa2548 GAP-03 静态常量下标链/嵌套数组（外层维静态）动态下标）；R21 完成（87e4347+1769d6c GAP-03 动态外层/行/子数组/2D 动态单元——统一 DynShape + 叶子 <fflag>）；R22 完成（2cbec69 GAP-28/GL-11a 字符串常量/静态初值——const/static 的 &str 及含 &str 聚合/表）；R23 完成（d9bc7d5 GAP-03 动态下标形状推广——任意动态维+间/尾静态段；3D/2D+尾字段/整单元/整行/整面/Box 3D；array_elem_flags 12→14；测试 1692）；下一轮 B2-R24 自动开始；R24 完成（0fba8dc GL-11c Box 链自动解引用 for-each——for x in b/&b/&mut b（Box<Vec<T>>/Box<[T;N]>/Box<Box<...>>）；for_borrow 2→4；测试 1694）；下一轮 B2-R25 自动开始；R25 完成（ed12811 GAP-28/GL-11a 非零指针静态初值——static mut P: *const T = N / = &(*B)[i] / = &(*X).a；PtrToGlobal → ptr @N/GEP；const_strings 2→4；测试 1696）；**本收口后暂停（用户 2026-12-21 约 13:5x 指示），恢复后从 B2-R26 继续**；R26 完成（3ae43b3 GAP-28/GL-11a 函数指针静态初值 + 指针/函数指针聚合初值——= f、[fn(..); N]、[*const T; N]、结构体字段/嵌套/重复；FnPtr + eval_static_init；const_strings 4→7；测试 1699）；下一轮 B2-R27 自动开始；R27 完成（2d45c32 GAP-28/GL-11a const 指针常量——const P: *const T = N / &(*B)[i] / &(*X).a；读作运行期指针 ptr @N/GEP；const 指针作 static 初值/指针数组/别名；const_strings 7→10；测试 1702）；下一轮 B2-R28 自动开始；R28 完成（9c58df4d GAP-28/GL-11a const 函数指针常量 + 零指针常量读取——const F: fn(..) = inc；Rvalue::FnAddr；const Z: *const T = 0i64 as *const T 读 → Rvalue::NullPtr（null）；const_strings 10→13；测试 1705）；下一轮 B2-R29 自动开始；R29 完成（c1436cc2 GAP-28/GL-11a *mut 非零静态初值 + GAP-03 不可变 static &mut 拒绝——static mut P: *mut T = X / &mut (*X) / &mut (*B)[i]；resolve in_static_init；checker E-ASSIGN-IMMUTABLE；const_strings 13→15；测试 1707）；下一轮 B2-R30 自动开始；R30 完成（4e1e8124 GAP-03 &mut 基可变性——let x: i64 = 5; &mut x → E-ASSIGN-IMMUTABLE；let mut 局部/字段/下标、&mut *p 仍可；borrow_soundness 42→44；测试 1709）；**用户 2026-12-21 约 21:1x 指示本轮结束后先暂停 → 已暂停，待用户恢复后开 B2-R31**；**B2 终止于 R30（1756b0e5，30/40）**（用户 2026-12-21 约 22:0x 指示重置；R31–R40 不再推进）",
   "b3_batch": "B3 R1–R40 进行中（B3-R1 完成：a3c831db，GAP-25 liveness worklist；B3-R2 完成：7e2a47bc，GAP-03 mem_replace/swap 引用 T；B3-R3 完成：77fd8f9b，GAP-28/GL-11a static 前向引用；B3-R4 完成：5be20734，GL-11c Box 容器多级；B3-R5 完成：2ca91402，GAP-25 分块持久位集 + sink 跳过；B3-R6 完成：1a131377，GAP-25 DCE 后局部复验；B3-R7 完成：58d333fc，GAP-03 FnMut 第一刀（Copy 标量）；B3-R8 完成：74f63c46，GAP-03 FnMut 第二刀（owned 值/可变内建/&mut 方法）；B3-R9 完成：785faf85，GAP-25 验证循环去哈希/去分配；B3-R10 完成：9832bbb4，GAP-25 liveness 单遍/CSR/lazy global；B3-R11 完成：8ed99d76，GAP-25 按需 facts/CS + liveness 去分配；B3-R12 完成：775edf40，GAP-28 函数指针常量值全链 + const fn 内/返回函数指针值 + 指针别名链；B3-R13 完成：446fcbf9，GAP-03 P0 方法调用接收者重借用 + FnMut 第三刀；B3-R14 完成：94a9669a，GAP-25 liveness 空 out O(1) + chunk 256；B3-R15 完成：b4b6d52f，GAP-25 DCE 读/可达位标记数组；B3-R16 完成：ffed6d3e，GAP-25 move_check DAG 单遍；B3-R17 完成：f3abdb5a，GAP-25 lower flag_scan 合并；B3-R18 完成：c4340785，GAP-25 OverflowFlag add/sub + 释放快速路径；B3-R19 完成：bdecfeeb，GAP-25 lexer 字节快路径 + 阶段标签修正；B3-R20 完成：140506b9，GAP-03 按值 self move；B3-R21 完成：cc359043，GAP-03/GL-11c Box 自动解引用方法 + place_mutability Box 链递归；测试 1745；bins 129；**用户要求 R21 后先核对 D93–D103；B3-R22 起等待指示**）；新台账 docs/l9.5/mainline-40-rounds-2026-12-21-b3.md；新 goal goal-e5e84fad max 40 armed；每轮结束自动下一轮，B3-R40 后收口；**B3 终止于 R21（2026-12-22 12:2x 用户重开 B4；HEAD 2e337df0）**",
-  "b4_batch": "B4 R1–R40（2026-12-22 12:2x 用户指示：清后台待发送自动目标 + 重开 40 轮 + 按 D93–D103 清单继续开发；旧批 B3 终止于 R21（cc359043/27afe491）；旧 goal 已终止；新 goal goal-ef6d9edd-… max 40；起点 HEAD 2e337df0；新台账 docs/l9.5/mainline-40-rounds-2026-12-22-b4.md；B4-R1 进行中）；B4-R1 完成（0f19c1d7：GAP-25 P0 lowering 临时/分配/快速路径；readall 4k MIR −14.3%、局部 −25%；测试 1747；precheck+全量门通过）; B4-R2 自动开始；B4-R2 完成（a76930d7：GAP-25 P0 resolve 快路径；MIR 逐字节不变；40k 交错 A/B −4%；测试 1749；precheck+全量门通过）；B4-R3 自动开始；B4-R3 完成（66f84b78：R-06 最小 CI 接入 + M-02 manifest 刷新；crates 零改动；测试 1749；全量门含新步骤通过）；**暂停（用户 14:00 指令）；R4 起等用户恢复**；B4-R4 完成（afd2f32f：Linux full v1 CI job 观察期 + A-02/A-03/A-04/A-06 测试适配；Windows 1749；首跑 preflight 缺 riscv qemu → 已修；新 run 待回填）；B4-R5 继续；B4-R6 完成（a7ae78bf：Linux full 首绿 51049235501；-lm；find_tool/audit/target；注解 -e；门 1749/0/6/146/935s）；B4-R7 继续；B4-R7 完成（f32dc2ca：Linux full 观察期退出、转 blocking；2 绿 + skip 审计）；B4-R8 完成（M-01 证据刷新：conformance 34ce4f98 15/0；real-bench checksum=true；H3 全过；elf-repro equal+smoke ok；counts；H2 单批 30（H1 2000+H2 30 过）；候选 C 未冻结 → IR-04 待 C）；B4-R9 完成（QEMU CI Stage 1 观察 + CI 回填 R3–R8 + 融合负结果回退；仅 ci.yml）；B4-R10 完成（F-05 release.yml portable+provenance；a2443e97；release run 验证中）；B4-R11 继续；B4-R10 F-05 端到端验证 #51068716346（b1d569b8）成功",
+  "b4_batch": "B4 R1–R40（2026-12-22 12:2x 用户指示：清后台待发送自动目标 + 重开 40 轮 + 按 D93–D103 清单继续开发；旧批 B3 终止于 R21（cc359043/27afe491）；旧 goal 已终止；新 goal goal-ef6d9edd-… max 40；起点 HEAD 2e337df0；新台账 docs/l9.5/mainline-40-rounds-2026-12-22-b4.md；B4-R1 进行中）；B4-R1 完成（0f19c1d7：GAP-25 P0 lowering 临时/分配/快速路径；readall 4k MIR −14.3%、局部 −25%；测试 1747；precheck+全量门通过）; B4-R2 自动开始；B4-R2 完成（a76930d7：GAP-25 P0 resolve 快路径；MIR 逐字节不变；40k 交错 A/B −4%；测试 1749；precheck+全量门通过）；B4-R3 自动开始；B4-R3 完成（66f84b78：R-06 最小 CI 接入 + M-02 manifest 刷新；crates 零改动；测试 1749；全量门含新步骤通过）；**暂停（用户 14:00 指令）；R4 起等用户恢复**；B4-R4 完成（afd2f32f：Linux full v1 CI job 观察期 + A-02/A-03/A-04/A-06 测试适配；Windows 1749；首跑 preflight 缺 riscv qemu → 已修；新 run 待回填）；B4-R5 继续；B4-R6 完成（a7ae78bf：Linux full 首绿 51049235501；-lm；find_tool/audit/target；注解 -e；门 1749/0/6/146/935s）；B4-R7 继续；B4-R7 完成（f32dc2ca：Linux full 观察期退出、转 blocking；2 绿 + skip 审计）；B4-R8 完成（M-01 证据刷新：conformance 34ce4f98 15/0；real-bench checksum=true；H3 全过；elf-repro equal+smoke ok；counts；H2 单批 30（H1 2000+H2 30 过）；历史快照：候选 C/C+1/C+2 已冻结 → IR-04 待 C）；B4-R9 完成（QEMU CI Stage 1 观察 + CI 回填 R3–R8 + 融合负结果回退；仅 ci.yml）；B4-R10 完成（F-05 release.yml portable+provenance；a2443e97；release run 验证中）；B4-R11 继续；B4-R10 F-05 端到端验证 #51068716346（b1d569b8）成功",
   "conformance": {
     "command": "cargo test -p lanc --test conformance -- --nocapture",
     "tests_passed": 15,
@@ -525,7 +525,7 @@
       "EV-VERIFY-AUDIT (verify)",
       "EV-ARTIFACTS/EV-SBOM-LICENSE (F-03/F-01)"
     ],
-    "candidate_c": "未冻结；C 冻结后按 doc §3 重跑；IR-04 仍待 C"
+    "candidate_c": "未冻结；C 冻结后按 doc §3 重跑；历史快照：IR-04 FIXED_AWAITING_REVIEW；C+2 已冻结"
   },
   "qemu_ci": {
     "stage": 2,
@@ -618,7 +618,7 @@
     ],
     "doc": "docs/l9.5/f05-release-hook-2026-12-22.md",
     "request": "docs/l7/release-ci-hook-request-2026-12-22.md",
-    "note": "provenance ≠ 签名（D48）≠ 发布（is_signed=false/is_release=false）；dev-latest 滚动预发布；候选 C 未冻结 → pre-audit；F-05 关闭待 release run 绿 + verify/independent 复评；不宣称发布/候选 C 冻结",
+    "note": "provenance ≠ 签名（D48）≠ 发布（is_signed=false/is_release=false）；dev-latest 滚动预发布；历史快照：候选 C/C+1/C+2 已冻结 → pre-audit；F-05 关闭待 release run 绿 + verify/independent 复评；不宣称发布/候选 C 冻结",
     "verification": {
       "release_run": 51068716346,
       "run_head": "b1d569b8",
