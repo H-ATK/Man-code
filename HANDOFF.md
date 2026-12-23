@@ -77,6 +77,13 @@
 - **主线 B5-R23+ 恢复**（B5-R22 `cb484e32` 测试 1769；B5 不入 C+1）；**Gate-L NOT PASSED；1.0 未完成；无发布；P0 不 waiver；L2**。
 
 
+## 🛡️ 2026-12-23 16:45 D110：Pure CLI/凭据/改密修订（用户“改”）落库
+
+- 用户要求：正常使用有 CLI；每开终端窗口强制认证；密码不被黑客拿；改密检查安全；可能有远程软件；自定义随机加密。
+- **Lead 修订/落库**：不接受“密码写内核/只映射密文/自定义加密/IP 唯一判”；采用 **TPM 密封的用户态凭据库（不写内核；Argon2id+随机 salt）、每新终端窗口/VT/串口 step-up（可信 UI；短时窗口绑定 token；不把明文或密文交给终端；关窗/锁屏/空闲撤销；UAC/自动锁屏/2FA 仍需）、改密需当前密码+第二因子/TPM+会话再认证+完整性/度量；远程/未知/异常→带外确认（预登记设备/恢复码/本地控制台）+通知+冷却；IP 仅风险信号；不默认开放远程改密；改密后撤销其他会话/重登/审计；禁止自定义密码学/“AI 猜不出”承诺**。
+- 文档：Pure `14` §12（CLI-15..20、OQ-CLI-09..14）、`22` §12（OQ-SEC-11–13 已决；v0.2）、`12` 凭据/远程注记；Man `19` D110（§4.33）。**设计/需求稿，未实现；不新增 Gate；不改语言核心**。
+- 状态：C+2 冻结 E2 非 release-ready/未发布；F-04=CLOSED_WITH_LIMITATIONS；F-03/F-02/H3/29 FI/P0 OPEN；H3 22:00 后台排队；verify 29 FI/independent P9 已收；主线 B5-R25+ 待主线会话恢复；Gate-L NOT PASSED；1.0 未完成；无发布；P0 不 waiver；L2。
+
 ## ✅ 2026-12-23 16:30 P9：F-04 = CLOSED_WITH_LIMITATIONS（用户签核 + independent `8c4550f3`）；F-03 OPEN；29 FI 计划出
 
 - **independent P9 `8c4550f3`**：F-04 带限制关闭记录/证据/限制逐项一致 → **F-04 = `CLOSED_WITH_LIMITATIONS (user signoff)`**（**非全过/非独立全过签核**）；**F-03 保持 OPEN**（IR-08 FIXED_AWAITING_REVIEW）；新增 **IR-29 [P2]**（D16/F-02 用户文件口径）、**IR-30 [P2]**（RHEL/Rocky 9/glibc 文档）；30 发现/关闭 14+1；P0 0 关闭；IR-01/02/03、IR-24、IR-28、IR-29、IR-30 OPEN；IR-04/08/16/22 FIXED_AWAITING；IR-09/10/11/12 PARTIAL。
