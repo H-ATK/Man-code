@@ -760,5 +760,6 @@
     "e01": "EXECUTED_VERIFY（verify 复核：e01-candidate-c2-conformance-report.json commit=be292d70；conformance ok 15/0/0；positive 108/negative 118=226；target_runs=15；H2 8/12/6/5；probes 8/0；grammar 5/0；elf_repro equal）",
     "e02": "PARTIAL（cargo 1747/0/6；H1 120；H2 30；fuzz smoke 2000/1000/500；H3 8h 22:00 待）",
     "note": "B5 不入 C+2/C+3；candidate C+2 E2 未移动；verify 只回填 29FI/readiness/P5，不改 mainline 代码"
-  }
+  },
+  "c3_e4": "E4=9b504a93（candidate-c3；E3 作废；E4 CI 51314533415 success）；E3→E4 仅 checks.rs test-only；install.sh=38645def；D116 本地重打/归档 candidate-c3-9b504a93 待；10 项/Strict -ExpectCommit 9b504a93/clean VM/P11 待；不写 release-ready/29/29；P0 不 waiver；L2"
 }

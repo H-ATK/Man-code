@@ -1,0 +1,74 @@
+{
+  "schema": "man-c3-e4-gate/v1",
+  "generated_at": "2026-12-23T19:19:24+08:00",
+  "operator": "并行 AI-2 verify-release (task-14)",
+  "e4": "9b504a935b7b12dfb8260fbba82ce7a59e1523e8d29595639352f2fa1a4263c2",
+  "e4_short": "9b504a93",
+  "parent": "f989ef49",
+  "e3": "f989ef49（作废：CI 红；不触发 release/不进 P11）",
+  "branch": "candidate-c3",
+  "scope": {
+    "e3_to_e4": "crates/lanc/tests/checks.rs +82/-11（93 行；B5-R25 b7ed0596 test-only install 夹具：manifest.files 真实哈希 + sha256 stub/PATH）",
+    "e2_to_e4_files": 17,
+    "crates_only": "crates/lanc/tests/checks.rs（test-only）",
+    "no_ci_workflow": true,
+    "no_b5_product": true,
+    "install_sh_sha256": "38645def84d79e5476d32696fb871fb8a3419ebc6a94e2e71ed9c2cd2fb382a1",
+    "install_sh_bytes": 33373,
+    "install_sh_unchanged_vs_E3_E2repaired": true
+  },
+  "ci": {
+    "run": 51314533415,
+    "workflow": "ci",
+    "event": "push",
+    "branch": "candidate-c3",
+    "head": "9b504a93",
+    "status": "completed",
+    "conclusion": "success",
+    "created_at": "2026-12-23T10:54:36Z",
+    "evidence": [
+      "badge ci - passing (branch candidate-c3；E3 红时 failing)",
+      "run page: completed/success tokens",
+      "job pages: linux-full job 158521971420 job-status=completed；windows job 158521972162 job-status=completed",
+      "ubuntu-latest success；ubuntu-24.04-arm success（earlier API 18:57 观察）"
+    ],
+    "api_note": "采集时匿名 API 403 rate-limit（reset 19:20）；以 run/job 页 HTML + badge 核对；恢复后可回填 job 明细，不改变 green 结论",
+    "e4_gate": "PASS（CI green）"
+  },
+  "local": {
+    "checks_install": "cargo test -p lanc --test checks install → 5 passed / 0 failed",
+    "checks_full_run1": "383 passed / 1 failed / 1 ignored（failed=no_alloc_rejects_indirect_calls；已知 IR-28 flake；单跑 0.78s 通过）",
+    "checks_full_run2": "384 passed / 0 failed / 1 ignored → flake 确认，非 E4 引入",
+    "fmt": "cargo fmt --all --check rc0",
+    "checks_bin": "385 tests / 1 ignored（与 E2 counts checks bin 一致）"
+  },
+  "counts": {
+    "checks_bin": {
+      "tests": 385,
+      "ignored": 1
+    },
+    "workspace_base_E2": {
+      "tests": 1753,
+      "ignored": 6,
+      "cargo_passed": 1747,
+      "gate_expected": 1749
+    },
+    "note": "E4 仅改 checks 夹具、不增删测试；workspace 总量延续 E2 base；不写 B5 1771；E4 CI job 日志计数待 API/日志回填（如有差异以 CI 为准）"
+  },
+  "e4_identity_coverage_IR34": {
+    "issue": "分支 manifest/candidate-c3-gate 仍 E3 期（commit=be292d70；candidate status E3）",
+    "D117_solution": [
+      "E4 CI 51314533415 success",
+      "归档 candidate-c3-9b504a93 README/logs/ARCHIVE-SHA256（待构建；tar manifest.commit=E4）",
+      "local-build provenance：commit=E4、run_id=local/null、is_signed=false、is_release=false、sums_ok=true、assets=10、unlisted=0、installer=38645def…；不冒充 GHA",
+      "main D115–D117 + 本文件 + readiness",
+      "independent P11 IR-34（P2 候选；非产品缺陷；声明闭环）"
+    ],
+    "no_E5": true
+  },
+  "next": [
+    "D116：E4 CI 绿 → repair 本地重打 6 包+第 10 项 install.sh → 10 项 sums/provenance local-build → 归档 candidate-c3-9b504a93；若用户给 token 走 GHA dispatch ref=candidate-c3/head=9b504a93（两路径不混用）",
+    "verify：10 项一致集/Strict -ExpectCommit 9b504a93/audit-packages/clean-SDK/WSL rpm/clean VM（E4 tar+交付 install.sh；D4 先放 user-keep）→ readiness/证据 → independent P11"
+  ],
+  "verdict": "E4 CI green（run 51314533415 success；badge passing）；E4 范围可核（E3→E4 仅 checks.rs test-only；无 B5 产品/CI/其他 crates）；install.sh=38645def 未变；本地 checks 384/0/1（run2）+ install 5/0；E4=C+3 release head（固定，不加 E5）；C+3 未构建/未 release-ready/未发布；E3 作废；P11 待；不写 29/29、F-04 全过、C+2/C+3 release-ready、发布；P0 不 waiver；L2"
+}

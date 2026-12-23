@@ -287,3 +287,10 @@
 
 - 29FI/F-02 余项（Linux 后期中断）：clean VM + C+2 tar + 交付 install.sh `38645def…`；安装启动后 overlay +569MB（17.5s，复制后期）硬杀 QEMU；重启后未观察到半装（bin/lib/manifest 无）；plain uninstall rc0（no-op）、`--clean-partial` rc0、有效安装/卸载 rc0、用户文件保留、零残留。**限定**：硬杀可能丢未回写缓存→未复现半装；半装清理由 ENOSPC D1–D5/fixtures 覆盖；非 C+3 资产复测；不写 F-04 全过/F-03 关闭/C+2 release-ready/29 全过；P0 不 waiver；L2。证据 `verify-f02-late-stage-interruption-2026-12-23.{md,json,raw,run.py}`。
 - C+3 阻塞：`repair-487/488` 已备 post-process 脚本/请求；**release 触发+第 10 项上传需 GitHub token（Lead/verify/repair 均无 gh/token；待 user）**；若阻塞→D114 备选本地重打+归档需 Lead/用户显式授权（不静默换，P11 声明无真实 CI run）；push runs main@fa51d4a8 等均为 B5 主线、非 C+3。
+
+
+### E4-GATE-2026-12-23（E4 CI 绿；verify）
+
+- **E4=`9b504a93`**（`candidate-c3`；父 E3 `f989ef49`；E3 作废）；E3→E4 仅 `checks.rs` +82/−11（93 行 test-only 夹具；无 B5 产品/其他 crates/CI）；E2→E4 17 文件；install.sh=`38645def…` 未变。
+- **E4 CI run `51314533415` success**（event=push；branch candidate-c3；head 9b504a93；badge `ci - passing`；run/job 页 completed/success；ubuntu-latest/arm success；windows/linux-full completed；API 403 期间以 HTML+badge 核对）。本地：install 5/0；full checks run1 383/1（IR-28 flake `no_alloc_rejects_indirect_calls`；单跑过）→ run2 **384/0/1**；fmt rc0；checks bin 385/1（=E2 counts）；workspace base E2 1753/6/1747/1749（不写 1771；不假定 CI 计数，差异以 CI 为准）。
+- **D116**：E4 绿 → repair 本地重打 6 包+install.sh 第 10 项+10 项 sums/local provenance → 归档 `candidate-c3-9b504a93`（或 token→GHA dispatch E4；两路径不混用）；verify 10 项/Strict `-ExpectCommit 9b504a93`/audit/clean-SDK/WSL rpm/clean VM（E4 tar+交付 installer；D4 先放 user-keep）→ readiness → P11；**E3 不用；不加 E5；不写 release-ready/29/29/F-04 全过/发布；P0 不 waiver；L2**。证据 `candidate-c3-e4-gate-2026-12-23.{md,json}`。

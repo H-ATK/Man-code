@@ -313,3 +313,8 @@ powershell -NoProfile -ExecutionPolicy Bypass -File scripts\install-verify-artif
 
 - `verify-f02-late-stage-interruption-2026-12-23.{md,json,raw,run.py}`：17.5s/569MB 硬杀→重启无可见半装；plain/clean-partial/安装/卸载 rc0、零残留、用户文件保留；限定（未复现半装；非 C+3 资产）。
 - C+3：E3 `f989ef49`+工具就绪；**阻塞=GitHub token**（workflow_dispatch candidate-c3 + 第 10 项上传）；repair-487/488 已备；备选本地重打须 Lead/用户授权并显式声明；不写 release-ready/发布。
+
+
+### 5.21ae E4 gate（C+3 release head 9b504a93；2026-12-23）
+
+- `candidate-c3-e4-gate-2026-12-23.{md,json}`：E4=9b504a93（E3+仅 checks.rs test-only 夹具 93 行；无 B5/CI/其他 crates）；install.sh=38645def；**E4 CI 51314533415 success**；本地 install 5/0、checks full 384/0/1（run1 IR-28 flake）；checks bin 385/1；workspace base E2 1753/6/1747/1749（不写 1771）；D117 E4 身份覆盖/IR-34；D116 本地重打或 token GHA；E3 作废；P11 待。
