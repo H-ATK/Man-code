@@ -1,0 +1,460 @@
+﻿{
+    "full_new":  {
+                     "args":  "new hello",
+                     "exit":  0,
+                     "out":  "σ╖▓σê¢σ╗║ `hello/`∩╝Ü\r\n  mans.toml\r\n  mans.lock\r\n  src/main.man\r\n\r\nΣ╕ïΣ╕Çµ¡Ñ∩╝Ü\r\n  cd hello\r\n  lanc --check src/main.man     # σÅ¬Φ»èµû¡\r\n  lanc --run   src/main.man     # τ╝ûΦ»æσ╣╢Φ┐ÉΦíî"
+                 },
+    "inno_check":  {
+                       "args":  "--check src\\main.man",
+                       "exit":  0,
+                       "out":  ""
+                   },
+    "e03_llvm_path":  "C:\\Users\\man\\Desktop\\WinFI-C3\\full\\lib\\man\\llvm",
+    "full_build":  {
+                       "args":  "build",
+                       "exit":  0,
+                       "out":  "σ╖▓µ₧äσ╗║ `hello` ΓåÆ C:\\Users\\man\\Desktop\\WinFI-C3\\work-full\\hello\\target\\hello.exe"
+                   },
+    "full_hello_exit":  0,
+    "inno_hello_out":  "",
+    "b09_after":  {
+                      "tag":  "b09-after",
+                      "prefix":  false,
+                      "lanc":  false,
+                      "manifest":  false,
+                      "unins":  false,
+                      "startmenu":  [
+                                        "C:\\Users\\man\\AppData\\Roaming\\Microsoft\\Windows\\Start Menu\\Programs\\System Tools\\Command Prompt.lnk"
+                                    ],
+                      "uninstall_reg":  [
+
+                                        ],
+                      "path_entries":  [
+
+                                       ],
+                      "path_count":  0
+                  },
+    "net_after":  [
+                      {
+                          "Name":  "Ethernet",
+                          "Status":  "Up"
+                      }
+                  ],
+    "b09_unins_missing":  true,
+    "portable_version":  {
+                             "args":  "--version",
+                             "exit":  0,
+                             "out":  "lanc 0.1.0 (commit 9b504a935b7b12dfb8260fbba82ce7a59e1523e8d29595639352f2fa1a4263c2)\r\nLLVM µ£¬µë╛σê░∩╝ê`doctor` τÜä D4 Σ╝ÜΦ»┤µÿÄµÇÄΣ╣êΦúà∩╝ë\r\nhost x86_64-pc-windows-msvc"
+                         },
+    "inno_c2_over_c3":  {
+                            "tag":  "c2-over-c3",
+                            "exit":  0,
+                            "prefix":  true,
+                            "version":  {
+                                            "args":  "--version",
+                                            "exit":  0,
+                                            "out":  "lanc 0.1.0 (commit be292d707f52b8bc54568d8424d517691de4a24ac1e49927df1992e77d01c250)\r\nLLVM 23.1.7\r\nhost x86_64-pc-windows-msvc"
+                                        },
+                            "doctor":  {
+                                           "args":  "doctor",
+                                           "exit":  0,
+                                           "out":  "[ok]   D1 lanc 0.1.0 @ C:\\Users\\man\\AppData\\Local\\Programs\\Man\\bin\\lanc.exe\r\n[ok]   D2 MAN_HOME C:\\Users\\man\\AppData\\Local\\Man\r\n[skip] D3 std µ£¬σ«ëΦúà∩╝êC:\\Users\\man\\AppData\\Local\\Man\\lib\\man\\std∩╝ëΓÇöΓÇö v1 Φ┐ÿµ▓íµ£ë std∩╝êL8 Σ║ñΣ╗ÿ∩╝ë∩╝îΦ┐ÖΣ╕ìµÿ»ΘöÖΦ»»\r\n[ok]   D4 llvm-as 23.1.7∩╝êC:\\Users\\man\\AppData\\Local\\Programs\\Man\\lib\\man\\llvm\\bin\\llvm-as.exe∩╝ë\r\n[ok]   D5 ld.lld LLD 23.1.7 (https://github.com/llvm/llvm-project 6532c21545b74e8dbc62183785d397da73e2442e) (compatible with GNU linkers)∩╝êC:\\Users\\man\\AppData\\Local\\Programs\\Man\\lib\\man\\llvm\\bin\\ld.lld.exe∩╝ë\r\n[ok]   D6 clang clang version 23.1.7 (https://github.com/llvm/llvm-project 6532c21545b74e8dbc62183785d397da73e2442e)∩╝êC:\\Users\\man\\AppData\\Local\\Programs\\Man\\lib\\man\\llvm\\bin\\clang.exe∩╝ë\r\n[ok]   D7 Θ╗ÿΦ«ñ target x86_64-pc-windows-msvc\r\n[skip] D8 µ▓íτ╗Ö `--target`∩╝îΦ╖│Φ┐çτ¢«µáçµúÇµƒÑ\r\n[ok]   D9 σîàτ╝ôσ¡ÿ C:\\Users\\man\\AppData\\Local\\Man\\cache\r\n[ok]   D10 `lanc lsp` µÅíµëïµêÉσèƒ∩╝êinitialize ΓåÆ serverInfo∩╝ë\r\n[ok]   D11 `--check` σåÆτâƒµ║ÉΘÇÜΦ┐ç\r\n[ok]   D12 mans.toml / mans.lock Σ╕ÇΦç┤\r\n[skip] D13 Σ║ñσÅë target σîà∩╝ê┬º18.4b∩╝ëΦ┐ÿµ▓íΣ║ñΣ╗ÿ∩╝¢host τ¢«µáçσ╖▓τö▒ D7 Φªåτ¢û\r\n[skip] D14 τúüτ¢ÿΣ╜ÖΘçÅµúÇµƒÑµ£¬σ«₧τÄ░∩╝êΦªüσàêσ«Üσà¿ΘçÅσîàΣ╜ôτº»σƒ║τ║┐∩╝ë\r\n[ok]   D16 Σ╛┐µÉ║σîàσ«îµò┤∩╝êµáíΘ¬î 476 Σ╕¬µûçΣ╗╢∩╝ë\r\n[skip] D15 doctor Θ╗ÿΦ«ñΣ╕ìΦüöτ╜æ∩╝ê┬º3.9.9∩╝ë∩╝¢Φüöτ╜æµúÇµƒÑσÅ¬σ£¿ `component install` σëìσüÜ\r\n\r\n0 errors, 0 warnings"
+                                       },
+                            "snap":  {
+                                         "tag":  "c2-over-c3",
+                                         "prefix":  true,
+                                         "lanc":  true,
+                                         "manifest":  true,
+                                         "unins":  true,
+                                         "startmenu":  [
+                                                           "C:\\Users\\man\\AppData\\Roaming\\Microsoft\\Windows\\Start Menu\\Programs\\Man Language",
+                                                           "C:\\Users\\man\\AppData\\Roaming\\Microsoft\\Windows\\Start Menu\\Programs\\Man Language\\Man Language Docs.lnk",
+                                                           "C:\\Users\\man\\AppData\\Roaming\\Microsoft\\Windows\\Start Menu\\Programs\\Man Language\\Uninstall Man Language.lnk",
+                                                           "C:\\Users\\man\\AppData\\Roaming\\Microsoft\\Windows\\Start Menu\\Programs\\System Tools\\Command Prompt.lnk"
+                                                       ],
+                                         "uninstall_reg":  [
+                                                               {
+                                                                   "key":  "{7A1F2C64-3B7E-4F2A-9C55-0D1E2B3A4C60}_is1",
+                                                                   "name":  "Man Language 0.1.0",
+                                                                   "loc":  "C:\\Users\\man\\AppData\\Local\\Programs\\Man\\",
+                                                                   "ver":  "0.1.0",
+                                                                   "unins":  "\"C:\\Users\\man\\AppData\\Local\\Programs\\Man\\unins000.exe\""
+                                                               }
+                                                           ],
+                                         "path_entries":  [
+
+                                                          ],
+                                         "path_count":  0
+                                     }
+                        },
+    "e03_missing_llvm_version":  {
+                                     "args":  "--version",
+                                     "exit":  0,
+                                     "out":  "lanc 0.1.0 (commit 9b504a935b7b12dfb8260fbba82ce7a59e1523e8d29595639352f2fa1a4263c2)\r\nLLVM µ£¬µë╛σê░∩╝ê`doctor` τÜä D4 Σ╝ÜΦ»┤µÿÄµÇÄΣ╣êΦúà∩╝ë\r\nhost x86_64-pc-windows-msvc"
+                                 },
+    "full_hello_out":  "",
+    "portable_doctor":  {
+                            "args":  "doctor",
+                            "exit":  1,
+                            "out":  "[ok]   D1 lanc 0.1.0 @ C:\\Users\\man\\Desktop\\WinFI-C3\\portable\\bin\\lanc.exe\r\n[ok]   D2 MAN_HOME C:\\Users\\man\\AppData\\Local\\Man\r\n[skip] D3 std µ£¬σ«ëΦúà∩╝êC:\\Users\\man\\AppData\\Local\\Man\\lib\\man\\std∩╝ëΓÇöΓÇö v1 Φ┐ÿµ▓íµ£ë std∩╝êL8 Σ║ñΣ╗ÿ∩╝ë∩╝îΦ┐ÖΣ╕ìµÿ»ΘöÖΦ»»\r\n[FAIL] D4 (E-DOCTOR-LLVM) µë╛Σ╕ìσê░ `llvm-as`\r\n        σ╗║Φ««∩╝ÜΦúà LLVM 23.x σ╣╢µèèσ«âσèáΦ┐¢ PATH∩╝ê`C:\\Users\\\u003cu\u003e\\llvm\\bin`∩╝ë\r\n[FAIL] D5 (E-DOCTOR-LLD) µë╛Σ╕ìσê░ `ld.lld`\r\n        σ╗║Φ««∩╝ÜLLVM σ«ëΦúàΦç¬σ╕ª lld∩╝¢τí«Φ«ñ `llvm\\bin` σ£¿ PATH Θçî\r\n[FAIL] D6 (E-DOCTOR-CLANG) µë╛Σ╕ìσê░ `clang`\r\n        σ╗║Φ««∩╝ÜΦúà clang∩╝êLLVM σ«ëΦúàΦç¬σ╕ª∩╝ë∩╝îµêûµèèσ«âτÜä bin σèáΦ┐¢ PATH\r\n[ok]   D7 Θ╗ÿΦ«ñ target x86_64-pc-windows-msvc\r\n[skip] D8 µ▓íτ╗Ö `--target`∩╝îΦ╖│Φ┐çτ¢«µáçµúÇµƒÑ\r\n[ok]   D9 σîàτ╝ôσ¡ÿ C:\\Users\\man\\AppData\\Local\\Man\\cache\r\n[ok]   D10 `lanc lsp` µÅíµëïµêÉσèƒ∩╝êinitialize ΓåÆ serverInfo∩╝ë\r\n[ok]   D11 `--check` σåÆτâƒµ║ÉΘÇÜΦ┐ç\r\n[ok]   D12 mans.toml / mans.lock Σ╕ÇΦç┤\r\n[skip] D13 Σ║ñσÅë target σîà∩╝ê┬º18.4b∩╝ëΦ┐ÿµ▓íΣ║ñΣ╗ÿ∩╝¢host τ¢«µáçσ╖▓τö▒ D7 Φªåτ¢û\r\n[skip] D14 τúüτ¢ÿΣ╜ÖΘçÅµúÇµƒÑµ£¬σ«₧τÄ░∩╝êΦªüσàêσ«Üσà¿ΘçÅσîàΣ╜ôτº»σƒ║τ║┐∩╝ë\r\n[ok]   D16 Σ╛┐µÉ║σîàσ«îµò┤∩╝êµáíΘ¬î 6 Σ╕¬µûçΣ╗╢∩╝ë\r\n[skip] D15 doctor Θ╗ÿΦ«ñΣ╕ìΦüöτ╜æ∩╝ê┬º3.9.9∩╝ë∩╝¢Φüöτ╜æµúÇµƒÑσÅ¬σ£¿ `component install` σëìσüÜ\r\n\r\n3 errors, 0 warnings"
+                        },
+    "d03_manifest_corrupt_version":  {
+                                         "args":  "--version",
+                                         "exit":  0,
+                                         "out":  "lanc 0.1.0 (commit 9b504a935b7b12dfb8260fbba82ce7a59e1523e8d29595639352f2fa1a4263c2)\r\nLLVM 23.1.7\r\nhost x86_64-pc-windows-msvc"
+                                     },
+    "inno_c3_over_c2":  {
+                            "tag":  "c3-over-c2",
+                            "exit":  0,
+                            "prefix":  true,
+                            "version":  {
+                                            "args":  "--version",
+                                            "exit":  0,
+                                            "out":  "lanc 0.1.0 (commit 9b504a935b7b12dfb8260fbba82ce7a59e1523e8d29595639352f2fa1a4263c2)\r\nLLVM 23.1.7\r\nhost x86_64-pc-windows-msvc"
+                                        },
+                            "doctor":  {
+                                           "args":  "doctor",
+                                           "exit":  0,
+                                           "out":  "[ok]   D1 lanc 0.1.0 @ C:\\Users\\man\\AppData\\Local\\Programs\\Man\\bin\\lanc.exe\r\n[ok]   D2 MAN_HOME C:\\Users\\man\\AppData\\Local\\Man\r\n[skip] D3 std µ£¬σ«ëΦúà∩╝êC:\\Users\\man\\AppData\\Local\\Man\\lib\\man\\std∩╝ëΓÇöΓÇö v1 Φ┐ÿµ▓íµ£ë std∩╝êL8 Σ║ñΣ╗ÿ∩╝ë∩╝îΦ┐ÖΣ╕ìµÿ»ΘöÖΦ»»\r\n[ok]   D4 llvm-as 23.1.7∩╝êC:\\Users\\man\\AppData\\Local\\Programs\\Man\\lib\\man\\llvm\\bin\\llvm-as.exe∩╝ë\r\n[ok]   D5 ld.lld LLD 23.1.7 (https://github.com/llvm/llvm-project 6532c21545b74e8dbc62183785d397da73e2442e) (compatible with GNU linkers)∩╝êC:\\Users\\man\\AppData\\Local\\Programs\\Man\\lib\\man\\llvm\\bin\\ld.lld.exe∩╝ë\r\n[ok]   D6 clang clang version 23.1.7 (https://github.com/llvm/llvm-project 6532c21545b74e8dbc62183785d397da73e2442e)∩╝êC:\\Users\\man\\AppData\\Local\\Programs\\Man\\lib\\man\\llvm\\bin\\clang.exe∩╝ë\r\n[ok]   D7 Θ╗ÿΦ«ñ target x86_64-pc-windows-msvc\r\n[skip] D8 µ▓íτ╗Ö `--target`∩╝îΦ╖│Φ┐çτ¢«µáçµúÇµƒÑ\r\n[ok]   D9 σîàτ╝ôσ¡ÿ C:\\Users\\man\\AppData\\Local\\Man\\cache\r\n[ok]   D10 `lanc lsp` µÅíµëïµêÉσèƒ∩╝êinitialize ΓåÆ serverInfo∩╝ë\r\n[ok]   D11 `--check` σåÆτâƒµ║ÉΘÇÜΦ┐ç\r\n[ok]   D12 mans.toml / mans.lock Σ╕ÇΦç┤\r\n[skip] D13 Σ║ñσÅë target σîà∩╝ê┬º18.4b∩╝ëΦ┐ÿµ▓íΣ║ñΣ╗ÿ∩╝¢host τ¢«µáçσ╖▓τö▒ D7 Φªåτ¢û\r\n[skip] D14 τúüτ¢ÿΣ╜ÖΘçÅµúÇµƒÑµ£¬σ«₧τÄ░∩╝êΦªüσàêσ«Üσà¿ΘçÅσîàΣ╜ôτº»σƒ║τ║┐∩╝ë\r\n[ok]   D16 Σ╛┐µÉ║σîàσ«îµò┤∩╝êµáíΘ¬î 476 Σ╕¬µûçΣ╗╢∩╝ë\r\n[skip] D15 doctor Θ╗ÿΦ«ñΣ╕ìΦüöτ╜æ∩╝ê┬º3.9.9∩╝ë∩╝¢Φüöτ╜æµúÇµƒÑσÅ¬σ£¿ `component install` σëìσüÜ\r\n\r\n0 errors, 0 warnings"
+                                       },
+                            "snap":  {
+                                         "tag":  "c3-over-c2",
+                                         "prefix":  true,
+                                         "lanc":  true,
+                                         "manifest":  true,
+                                         "unins":  true,
+                                         "startmenu":  [
+                                                           "C:\\Users\\man\\AppData\\Roaming\\Microsoft\\Windows\\Start Menu\\Programs\\Man Language",
+                                                           "C:\\Users\\man\\AppData\\Roaming\\Microsoft\\Windows\\Start Menu\\Programs\\Man Language\\Man Language Docs.lnk",
+                                                           "C:\\Users\\man\\AppData\\Roaming\\Microsoft\\Windows\\Start Menu\\Programs\\Man Language\\Uninstall Man Language.lnk",
+                                                           "C:\\Users\\man\\AppData\\Roaming\\Microsoft\\Windows\\Start Menu\\Programs\\System Tools\\Command Prompt.lnk"
+                                                       ],
+                                         "uninstall_reg":  [
+                                                               {
+                                                                   "key":  "{7A1F2C64-3B7E-4F2A-9C55-0D1E2B3A4C60}_is1",
+                                                                   "name":  "Man Language 0.1.0",
+                                                                   "loc":  "C:\\Users\\man\\AppData\\Local\\Programs\\Man\\",
+                                                                   "ver":  "0.1.0",
+                                                                   "unins":  "\"C:\\Users\\man\\AppData\\Local\\Programs\\Man\\unins000.exe\""
+                                                               }
+                                                           ],
+                                         "path_entries":  [
+
+                                                          ],
+                                         "path_count":  0
+                                     }
+                        },
+    "full_version":  {
+                         "args":  "--version",
+                         "exit":  0,
+                         "out":  "lanc 0.1.0 (commit 9b504a935b7b12dfb8260fbba82ce7a59e1523e8d29595639352f2fa1a4263c2)\r\nLLVM 23.1.7\r\nhost x86_64-pc-windows-msvc"
+                     },
+    "b05_after":  {
+                      "tag":  "b05-after",
+                      "prefix":  false,
+                      "lanc":  false,
+                      "manifest":  false,
+                      "unins":  false,
+                      "startmenu":  [
+                                        "C:\\Users\\man\\AppData\\Roaming\\Microsoft\\Windows\\Start Menu\\Programs\\System Tools\\Command Prompt.lnk"
+                                    ],
+                      "uninstall_reg":  [
+
+                                        ],
+                      "path_entries":  [
+
+                                       ],
+                      "path_count":  0
+                  },
+    "inno_hello_exe":  true,
+    "full_hello_exe":  true,
+    "d03_manifest_corrupt_doctor":  {
+                                        "args":  "doctor",
+                                        "exit":  0,
+                                        "out":  "[ok]   D1 lanc 0.1.0 @ C:\\Users\\man\\AppData\\Local\\Programs\\Man\\bin\\lanc.exe\r\n[ok]   D2 MAN_HOME C:\\Users\\man\\AppData\\Local\\Man\r\n[skip] D3 std µ£¬σ«ëΦúà∩╝êC:\\Users\\man\\AppData\\Local\\Man\\lib\\man\\std∩╝ëΓÇöΓÇö v1 Φ┐ÿµ▓íµ£ë std∩╝êL8 Σ║ñΣ╗ÿ∩╝ë∩╝îΦ┐ÖΣ╕ìµÿ»ΘöÖΦ»»\r\n[ok]   D4 llvm-as 23.1.7∩╝êC:\\Users\\man\\AppData\\Local\\Programs\\Man\\lib\\man\\llvm\\bin\\llvm-as.exe∩╝ë\r\n[ok]   D5 ld.lld LLD 23.1.7 (https://github.com/llvm/llvm-project 6532c21545b74e8dbc62183785d397da73e2442e) (compatible with GNU linkers)∩╝êC:\\Users\\man\\AppData\\Local\\Programs\\Man\\lib\\man\\llvm\\bin\\ld.lld.exe∩╝ë\r\n[ok]   D6 clang clang version 23.1.7 (https://github.com/llvm/llvm-project 6532c21545b74e8dbc62183785d397da73e2442e)∩╝êC:\\Users\\man\\AppData\\Local\\Programs\\Man\\lib\\man\\llvm\\bin\\clang.exe∩╝ë\r\n[ok]   D7 Θ╗ÿΦ«ñ target x86_64-pc-windows-msvc\r\n[skip] D8 µ▓íτ╗Ö `--target`∩╝îΦ╖│Φ┐çτ¢«µáçµúÇµƒÑ\r\n[ok]   D9 σîàτ╝ôσ¡ÿ C:\\Users\\man\\AppData\\Local\\Man\\cache\r\n[ok]   D10 `lanc lsp` µÅíµëïµêÉσèƒ∩╝êinitialize ΓåÆ serverInfo∩╝ë\r\n[ok]   D11 `--check` σåÆτâƒµ║ÉΘÇÜΦ┐ç\r\n[ok]   D12 mans.toml / mans.lock Σ╕ÇΦç┤\r\n[skip] D13 Σ║ñσÅë target σîà∩╝ê┬º18.4b∩╝ëΦ┐ÿµ▓íΣ║ñΣ╗ÿ∩╝¢host τ¢«µáçσ╖▓τö▒ D7 Φªåτ¢û\r\n[skip] D14 τúüτ¢ÿΣ╜ÖΘçÅµúÇµƒÑµ£¬σ«₧τÄ░∩╝êΦªüσàêσ«Üσà¿ΘçÅσîàΣ╜ôτº»σƒ║τ║┐∩╝ë\r\n[ok]   D16 Σ╛┐µÉ║σîàσ«îµò┤∩╝êµáíΘ¬î 476 Σ╕¬µûçΣ╗╢∩╝ë\r\n[skip] D15 doctor Θ╗ÿΦ«ñΣ╕ìΦüöτ╜æ∩╝ê┬º3.9.9∩╝ë∩╝¢Φüöτ╜æµúÇµƒÑσÅ¬σ£¿ `component install` σëìσüÜ\r\n\r\n0 errors, 0 warnings"
+                                    },
+    "inno_new":  {
+                     "args":  "new hello",
+                     "exit":  0,
+                     "out":  "σ╖▓σê¢σ╗║ `hello/`∩╝Ü\r\n  mans.toml\r\n  mans.lock\r\n  src/main.man\r\n\r\nΣ╕ïΣ╕Çµ¡Ñ∩╝Ü\r\n  cd hello\r\n  lanc --check src/main.man     # σÅ¬Φ»èµû¡\r\n  lanc --run   src/main.man     # τ╝ûΦ»æσ╣╢Φ┐ÉΦíî"
+                 },
+    "e03_missing_llvm_doctor":  {
+                                    "args":  "doctor",
+                                    "exit":  1,
+                                    "out":  "[ok]   D1 lanc 0.1.0 @ C:\\Users\\man\\Desktop\\WinFI-C3\\full\\bin\\lanc.exe\r\n[ok]   D2 MAN_HOME C:\\Users\\man\\AppData\\Local\\Man\r\n[skip] D3 std µ£¬σ«ëΦúà∩╝êC:\\Users\\man\\AppData\\Local\\Man\\lib\\man\\std∩╝ëΓÇöΓÇö v1 Φ┐ÿµ▓íµ£ë std∩╝êL8 Σ║ñΣ╗ÿ∩╝ë∩╝îΦ┐ÖΣ╕ìµÿ»ΘöÖΦ»»\r\n[FAIL] D4 (E-DOCTOR-LLVM) µë╛Σ╕ìσê░ `llvm-as`\r\n        σ╗║Φ««∩╝ÜΦúà LLVM 23.x σ╣╢µèèσ«âσèáΦ┐¢ PATH∩╝ê`C:\\Users\\\u003cu\u003e\\llvm\\bin`∩╝ë\r\n[FAIL] D5 (E-DOCTOR-LLD) µë╛Σ╕ìσê░ `ld.lld`\r\n        σ╗║Φ««∩╝ÜLLVM σ«ëΦúàΦç¬σ╕ª lld∩╝¢τí«Φ«ñ `llvm\\bin` σ£¿ PATH Θçî\r\n[FAIL] D6 (E-DOCTOR-CLANG) µë╛Σ╕ìσê░ `clang`\r\n        σ╗║Φ««∩╝ÜΦúà clang∩╝êLLVM σ«ëΦúàΦç¬σ╕ª∩╝ë∩╝îµêûµèèσ«âτÜä bin σèáΦ┐¢ PATH\r\n[ok]   D7 Θ╗ÿΦ«ñ target x86_64-pc-windows-msvc\r\n[skip] D8 µ▓íτ╗Ö `--target`∩╝îΦ╖│Φ┐çτ¢«µáçµúÇµƒÑ\r\n[ok]   D9 σîàτ╝ôσ¡ÿ C:\\Users\\man\\AppData\\Local\\Man\\cache\r\n[ok]   D10 `lanc lsp` µÅíµëïµêÉσèƒ∩╝êinitialize ΓåÆ serverInfo∩╝ë\r\n[ok]   D11 `--check` σåÆτâƒµ║ÉΘÇÜΦ┐ç\r\n[ok]   D12 mans.toml / mans.lock Σ╕ÇΦç┤\r\n[skip] D13 Σ║ñσÅë target σîà∩╝ê┬º18.4b∩╝ëΦ┐ÿµ▓íΣ║ñΣ╗ÿ∩╝¢host τ¢«µáçσ╖▓τö▒ D7 Φªåτ¢û\r\n[skip] D14 τúüτ¢ÿΣ╜ÖΘçÅµúÇµƒÑµ£¬σ«₧τÄ░∩╝êΦªüσàêσ«Üσà¿ΘçÅσîàΣ╜ôτº»σƒ║τ║┐∩╝ë\r\n[FAIL] D16 (E-DOCTOR-MANIFEST) Σ╛┐µÉ║σîàσåàσ«╣Σ╕Ä manifest Σ╕ìΣ╕ÇΦç┤∩╝Ülib/man/llvm/bin/clang.exe∩╝êµûçΣ╗╢Σ╕ìΦºüΣ║å∩╝ëπÇülib/man/llvm/bin/ld.lld.exe∩╝êµûçΣ╗╢Σ╕ìΦºüΣ║å∩╝ëπÇülib/man/llvm/bin/lld-link.exe∩╝êµûçΣ╗╢Σ╕ìΦºüΣ║å∩╝ëπÇülib/man/llvm/bin/llvm-as.exe∩╝êµûçΣ╗╢Σ╕ìΦºüΣ║å∩╝ëπÇülib/man/llvm/bin/llvm-dwarfdump.exe∩╝êµûçΣ╗╢Σ╕ìΦºüΣ║å∩╝ëπÇülib/man/llvm/bin/llvm-objcopy.exe∩╝êµûçΣ╗╢Σ╕ìΦºüΣ║å∩╝ëπÇülib/man/llvm.missing/bin/clang.exe∩╝êµ£¬σêùσàÑ manifest τÜäΘó¥σñûµûçΣ╗╢∩╝ëπÇülib/man/llvm.missing/bin/ld.lld.exe∩╝êµ£¬σêùσàÑ manifest τÜäΘó¥σñûµûçΣ╗╢∩╝ëπÇülib/man/llvm.missing/bin/lld-link.exe∩╝êµ£¬σêùσàÑ manifest τÜäΘó¥σñûµûçΣ╗╢∩╝ëπÇülib/man/llvm.missing/bin/llvm-as.exe∩╝êµ£¬σêùσàÑ manifest τÜäΘó¥σñûµûçΣ╗╢∩╝ëπÇülib/man/llvm.missing/bin/llvm-dwarfdump.exe∩╝êµ£¬σêùσàÑ manifest τÜäΘó¥σñûµûçΣ╗╢∩╝ëπÇüΓÇªσÅªµ£ë 1 Σ╕¬µ£¬σêùσàÑ manifest τÜäΘó¥σñûµûçΣ╗╢\r\n        σ╗║Φ««∩╝ÜΘçìΦúàΣ╛┐µÉ║σîà∩╝¢σªéµ₧£µÿ»Φç¬σ╖▒µö╣τÜä∩╝îΘçìΦ╖æ `dist/package.ps1` τöƒµêÉµû░ manifest\r\n[skip] D15 doctor Θ╗ÿΦ«ñΣ╕ìΦüöτ╜æ∩╝ê┬º3.9.9∩╝ë∩╝¢Φüöτ╜æµúÇµƒÑσÅ¬σ£¿ `component install` σëìσüÜ\r\n\r\n4 errors, 0 warnings"
+                                },
+    "inno_c2_fresh":  {
+                          "tag":  "c2-fresh",
+                          "exit":  0,
+                          "prefix":  true,
+                          "version":  {
+                                          "args":  "--version",
+                                          "exit":  0,
+                                          "out":  "lanc 0.1.0 (commit be292d707f52b8bc54568d8424d517691de4a24ac1e49927df1992e77d01c250)\r\nLLVM 23.1.7\r\nhost x86_64-pc-windows-msvc"
+                                      },
+                          "doctor":  {
+                                         "args":  "doctor",
+                                         "exit":  0,
+                                         "out":  "[ok]   D1 lanc 0.1.0 @ C:\\Users\\man\\AppData\\Local\\Programs\\Man\\bin\\lanc.exe\r\n[ok]   D2 MAN_HOME C:\\Users\\man\\AppData\\Local\\Man\r\n[skip] D3 std µ£¬σ«ëΦúà∩╝êC:\\Users\\man\\AppData\\Local\\Man\\lib\\man\\std∩╝ëΓÇöΓÇö v1 Φ┐ÿµ▓íµ£ë std∩╝êL8 Σ║ñΣ╗ÿ∩╝ë∩╝îΦ┐ÖΣ╕ìµÿ»ΘöÖΦ»»\r\n[ok]   D4 llvm-as 23.1.7∩╝êC:\\Users\\man\\AppData\\Local\\Programs\\Man\\lib\\man\\llvm\\bin\\llvm-as.exe∩╝ë\r\n[ok]   D5 ld.lld LLD 23.1.7 (https://github.com/llvm/llvm-project 6532c21545b74e8dbc62183785d397da73e2442e) (compatible with GNU linkers)∩╝êC:\\Users\\man\\AppData\\Local\\Programs\\Man\\lib\\man\\llvm\\bin\\ld.lld.exe∩╝ë\r\n[ok]   D6 clang clang version 23.1.7 (https://github.com/llvm/llvm-project 6532c21545b74e8dbc62183785d397da73e2442e)∩╝êC:\\Users\\man\\AppData\\Local\\Programs\\Man\\lib\\man\\llvm\\bin\\clang.exe∩╝ë\r\n[ok]   D7 Θ╗ÿΦ«ñ target x86_64-pc-windows-msvc\r\n[skip] D8 µ▓íτ╗Ö `--target`∩╝îΦ╖│Φ┐çτ¢«µáçµúÇµƒÑ\r\n[ok]   D9 σîàτ╝ôσ¡ÿ C:\\Users\\man\\AppData\\Local\\Man\\cache\r\n[ok]   D10 `lanc lsp` µÅíµëïµêÉσèƒ∩╝êinitialize ΓåÆ serverInfo∩╝ë\r\n[ok]   D11 `--check` σåÆτâƒµ║ÉΘÇÜΦ┐ç\r\n[ok]   D12 mans.toml / mans.lock Σ╕ÇΦç┤\r\n[skip] D13 Σ║ñσÅë target σîà∩╝ê┬º18.4b∩╝ëΦ┐ÿµ▓íΣ║ñΣ╗ÿ∩╝¢host τ¢«µáçσ╖▓τö▒ D7 Φªåτ¢û\r\n[skip] D14 τúüτ¢ÿΣ╜ÖΘçÅµúÇµƒÑµ£¬σ«₧τÄ░∩╝êΦªüσàêσ«Üσà¿ΘçÅσîàΣ╜ôτº»σƒ║τ║┐∩╝ë\r\n[ok]   D16 Σ╛┐µÉ║σîàσ«îµò┤∩╝êµáíΘ¬î 476 Σ╕¬µûçΣ╗╢∩╝ë\r\n[skip] D15 doctor Θ╗ÿΦ«ñΣ╕ìΦüöτ╜æ∩╝ê┬º3.9.9∩╝ë∩╝¢Φüöτ╜æµúÇµƒÑσÅ¬σ£¿ `component install` σëìσüÜ\r\n\r\n0 errors, 0 warnings"
+                                     },
+                          "snap":  {
+                                       "tag":  "c2-fresh",
+                                       "prefix":  true,
+                                       "lanc":  true,
+                                       "manifest":  true,
+                                       "unins":  true,
+                                       "startmenu":  [
+                                                         "C:\\Users\\man\\AppData\\Roaming\\Microsoft\\Windows\\Start Menu\\Programs\\Man Language",
+                                                         "C:\\Users\\man\\AppData\\Roaming\\Microsoft\\Windows\\Start Menu\\Programs\\Man Language\\Man Language Docs.lnk",
+                                                         "C:\\Users\\man\\AppData\\Roaming\\Microsoft\\Windows\\Start Menu\\Programs\\Man Language\\Uninstall Man Language.lnk",
+                                                         "C:\\Users\\man\\AppData\\Roaming\\Microsoft\\Windows\\Start Menu\\Programs\\System Tools\\Command Prompt.lnk"
+                                                     ],
+                                       "uninstall_reg":  [
+                                                             {
+                                                                 "key":  "{7A1F2C64-3B7E-4F2A-9C55-0D1E2B3A4C60}_is1",
+                                                                 "name":  "Man Language 0.1.0",
+                                                                 "loc":  "C:\\Users\\man\\AppData\\Local\\Programs\\Man\\",
+                                                                 "ver":  "0.1.0",
+                                                                 "unins":  "\"C:\\Users\\man\\AppData\\Local\\Programs\\Man\\unins000.exe\""
+                                                             }
+                                                         ],
+                                       "path_entries":  [
+
+                                                        ],
+                                       "path_count":  0
+                                   }
+                      },
+    "b09_unins_restored":  true,
+    "b09_uninstall":  {
+                          "tag":  "b09-final",
+                          "uninstall_exit":  0,
+                          "prefix_after":  false,
+                          "residue":  [
+
+                                      ]
+                      },
+    "inno_c3_over_c2b":  {
+                             "tag":  "c3-over-c2b",
+                             "exit":  0,
+                             "prefix":  true,
+                             "version":  {
+                                             "args":  "--version",
+                                             "exit":  0,
+                                             "out":  "lanc 0.1.0 (commit 9b504a935b7b12dfb8260fbba82ce7a59e1523e8d29595639352f2fa1a4263c2)\r\nLLVM 23.1.7\r\nhost x86_64-pc-windows-msvc"
+                                         },
+                             "doctor":  {
+                                            "args":  "doctor",
+                                            "exit":  0,
+                                            "out":  "[ok]   D1 lanc 0.1.0 @ C:\\Users\\man\\AppData\\Local\\Programs\\Man\\bin\\lanc.exe\r\n[ok]   D2 MAN_HOME C:\\Users\\man\\AppData\\Local\\Man\r\n[skip] D3 std µ£¬σ«ëΦúà∩╝êC:\\Users\\man\\AppData\\Local\\Man\\lib\\man\\std∩╝ëΓÇöΓÇö v1 Φ┐ÿµ▓íµ£ë std∩╝êL8 Σ║ñΣ╗ÿ∩╝ë∩╝îΦ┐ÖΣ╕ìµÿ»ΘöÖΦ»»\r\n[ok]   D4 llvm-as 23.1.7∩╝êC:\\Users\\man\\AppData\\Local\\Programs\\Man\\lib\\man\\llvm\\bin\\llvm-as.exe∩╝ë\r\n[ok]   D5 ld.lld LLD 23.1.7 (https://github.com/llvm/llvm-project 6532c21545b74e8dbc62183785d397da73e2442e) (compatible with GNU linkers)∩╝êC:\\Users\\man\\AppData\\Local\\Programs\\Man\\lib\\man\\llvm\\bin\\ld.lld.exe∩╝ë\r\n[ok]   D6 clang clang version 23.1.7 (https://github.com/llvm/llvm-project 6532c21545b74e8dbc62183785d397da73e2442e)∩╝êC:\\Users\\man\\AppData\\Local\\Programs\\Man\\lib\\man\\llvm\\bin\\clang.exe∩╝ë\r\n[ok]   D7 Θ╗ÿΦ«ñ target x86_64-pc-windows-msvc\r\n[skip] D8 µ▓íτ╗Ö `--target`∩╝îΦ╖│Φ┐çτ¢«µáçµúÇµƒÑ\r\n[ok]   D9 σîàτ╝ôσ¡ÿ C:\\Users\\man\\AppData\\Local\\Man\\cache\r\n[ok]   D10 `lanc lsp` µÅíµëïµêÉσèƒ∩╝êinitialize ΓåÆ serverInfo∩╝ë\r\n[ok]   D11 `--check` σåÆτâƒµ║ÉΘÇÜΦ┐ç\r\n[ok]   D12 mans.toml / mans.lock Σ╕ÇΦç┤\r\n[skip] D13 Σ║ñσÅë target σîà∩╝ê┬º18.4b∩╝ëΦ┐ÿµ▓íΣ║ñΣ╗ÿ∩╝¢host τ¢«µáçσ╖▓τö▒ D7 Φªåτ¢û\r\n[skip] D14 τúüτ¢ÿΣ╜ÖΘçÅµúÇµƒÑµ£¬σ«₧τÄ░∩╝êΦªüσàêσ«Üσà¿ΘçÅσîàΣ╜ôτº»σƒ║τ║┐∩╝ë\r\n[ok]   D16 Σ╛┐µÉ║σîàσ«îµò┤∩╝êµáíΘ¬î 476 Σ╕¬µûçΣ╗╢∩╝ë\r\n[skip] D15 doctor Θ╗ÿΦ«ñΣ╕ìΦüöτ╜æ∩╝ê┬º3.9.9∩╝ë∩╝¢Φüöτ╜æµúÇµƒÑσÅ¬σ£¿ `component install` σëìσüÜ\r\n\r\n0 errors, 0 warnings"
+                                        },
+                             "snap":  {
+                                          "tag":  "c3-over-c2b",
+                                          "prefix":  true,
+                                          "lanc":  true,
+                                          "manifest":  true,
+                                          "unins":  true,
+                                          "startmenu":  [
+                                                            "C:\\Users\\man\\AppData\\Roaming\\Microsoft\\Windows\\Start Menu\\Programs\\Man Language",
+                                                            "C:\\Users\\man\\AppData\\Roaming\\Microsoft\\Windows\\Start Menu\\Programs\\Man Language\\Man Language Docs.lnk",
+                                                            "C:\\Users\\man\\AppData\\Roaming\\Microsoft\\Windows\\Start Menu\\Programs\\Man Language\\Uninstall Man Language.lnk",
+                                                            "C:\\Users\\man\\AppData\\Roaming\\Microsoft\\Windows\\Start Menu\\Programs\\System Tools\\Command Prompt.lnk"
+                                                        ],
+                                          "uninstall_reg":  [
+                                                                {
+                                                                    "key":  "{7A1F2C64-3B7E-4F2A-9C55-0D1E2B3A4C60}_is1",
+                                                                    "name":  "Man Language 0.1.0",
+                                                                    "loc":  "C:\\Users\\man\\AppData\\Local\\Programs\\Man\\",
+                                                                    "ver":  "0.1.0",
+                                                                    "unins":  "\"C:\\Users\\man\\AppData\\Local\\Programs\\Man\\unins000.exe\""
+                                                                }
+                                                            ],
+                                          "path_entries":  [
+
+                                                           ],
+                                          "path_count":  0
+                                      }
+                         },
+    "b08_blocked_install":  {
+                                "exit":  4,
+                                "prefix_is_file":  true,
+                                "prefix_lanc":  false,
+                                "residue":  [
+                                                "Man"
+                                            ]
+                            },
+    "init":  {
+                 "tag":  "init-existing",
+                 "uninstall_exit":  "no-uninstaller",
+                 "prefix_after":  false,
+                 "residue":  [
+
+                             ]
+             },
+    "guest":  {
+                  "whoami":  "desktop-a0rk64t\\man",
+                  "os":  "Microsoft Windows 11 Enterprise LTSC Evaluation",
+                  "build":  "26100",
+                  "time":  "20:17:46"
+              },
+    "full_doctor":  {
+                        "args":  "doctor",
+                        "exit":  0,
+                        "out":  "[ok]   D1 lanc 0.1.0 @ C:\\Users\\man\\Desktop\\WinFI-C3\\full\\bin\\lanc.exe\r\n[ok]   D2 MAN_HOME C:\\Users\\man\\AppData\\Local\\Man\r\n[skip] D3 std µ£¬σ«ëΦúà∩╝êC:\\Users\\man\\AppData\\Local\\Man\\lib\\man\\std∩╝ëΓÇöΓÇö v1 Φ┐ÿµ▓íµ£ë std∩╝êL8 Σ║ñΣ╗ÿ∩╝ë∩╝îΦ┐ÖΣ╕ìµÿ»ΘöÖΦ»»\r\n[ok]   D4 llvm-as 23.1.7∩╝êC:\\Users\\man\\Desktop\\WinFI-C3\\full\\lib\\man\\llvm\\bin\\llvm-as.exe∩╝ë\r\n[ok]   D5 ld.lld LLD 23.1.7 (https://github.com/llvm/llvm-project 6532c21545b74e8dbc62183785d397da73e2442e) (compatible with GNU linkers)∩╝êC:\\Users\\man\\Desktop\\WinFI-C3\\full\\lib\\man\\llvm\\bin\\ld.lld.exe∩╝ë\r\n[ok]   D6 clang clang version 23.1.7 (https://github.com/llvm/llvm-project 6532c21545b74e8dbc62183785d397da73e2442e)∩╝êC:\\Users\\man\\Desktop\\WinFI-C3\\full\\lib\\man\\llvm\\bin\\clang.exe∩╝ë\r\n[ok]   D7 Θ╗ÿΦ«ñ target x86_64-pc-windows-msvc\r\n[skip] D8 µ▓íτ╗Ö `--target`∩╝îΦ╖│Φ┐çτ¢«µáçµúÇµƒÑ\r\n[ok]   D9 σîàτ╝ôσ¡ÿ C:\\Users\\man\\AppData\\Local\\Man\\cache\r\n[ok]   D10 `lanc lsp` µÅíµëïµêÉσèƒ∩╝êinitialize ΓåÆ serverInfo∩╝ë\r\n[ok]   D11 `--check` σåÆτâƒµ║ÉΘÇÜΦ┐ç\r\n[ok]   D12 mans.toml / mans.lock Σ╕ÇΦç┤\r\n[skip] D13 Σ║ñσÅë target σîà∩╝ê┬º18.4b∩╝ëΦ┐ÿµ▓íΣ║ñΣ╗ÿ∩╝¢host τ¢«µáçσ╖▓τö▒ D7 Φªåτ¢û\r\n[skip] D14 τúüτ¢ÿΣ╜ÖΘçÅµúÇµƒÑµ£¬σ«₧τÄ░∩╝êΦªüσàêσ«Üσà¿ΘçÅσîàΣ╜ôτº»σƒ║τ║┐∩╝ë\r\n[ok]   D16 Σ╛┐µÉ║σîàσ«îµò┤∩╝êµáíΘ¬î 476 Σ╕¬µûçΣ╗╢∩╝ë\r\n[skip] D15 doctor Θ╗ÿΦ«ñΣ╕ìΦüöτ╜æ∩╝ê┬º3.9.9∩╝ë∩╝¢Φüöτ╜æµúÇµƒÑσÅ¬σ£¿ `component install` σëìσüÜ\r\n\r\n0 errors, 0 warnings"
+                    },
+    "final":  {
+                  "tag":  "final",
+                  "prefix":  false,
+                  "lanc":  false,
+                  "manifest":  false,
+                  "unins":  false,
+                  "startmenu":  [
+                                    "C:\\Users\\man\\AppData\\Roaming\\Microsoft\\Windows\\Start Menu\\Programs\\System Tools\\Command Prompt.lnk"
+                                ],
+                  "uninstall_reg":  [
+
+                                    ],
+                  "path_entries":  [
+
+                                   ],
+                  "path_count":  0
+              },
+    "b08_after_clean":  {
+                            "tag":  "b08-after",
+                            "prefix":  false,
+                            "lanc":  false,
+                            "manifest":  false,
+                            "unins":  false,
+                            "startmenu":  [
+                                              "C:\\Users\\man\\AppData\\Roaming\\Microsoft\\Windows\\Start Menu\\Programs\\System Tools\\Command Prompt.lnk"
+                                          ],
+                            "uninstall_reg":  [
+
+                                              ],
+                            "path_entries":  [
+
+                                             ],
+                            "path_count":  0
+                        },
+    "full_check":  {
+                       "args":  "--check src\\main.man",
+                       "exit":  0,
+                       "out":  ""
+                   },
+    "b05_uninstall":  {
+                          "tag":  "b05-final",
+                          "uninstall_exit":  0,
+                          "prefix_after":  false,
+                          "residue":  [
+
+                                      ]
+                      },
+    "baseline":  {
+                     "tag":  "baseline",
+                     "prefix":  false,
+                     "lanc":  false,
+                     "manifest":  false,
+                     "unins":  false,
+                     "startmenu":  [
+                                       "C:\\Users\\man\\AppData\\Roaming\\Microsoft\\Windows\\Start Menu\\Programs\\System Tools\\Command Prompt.lnk"
+                                   ],
+                     "uninstall_reg":  [
+
+                                       ],
+                     "path_entries":  [
+
+                                      ],
+                     "path_count":  0
+                 },
+    "inno_hello_exit":  0,
+    "d03_restored":  true,
+    "b09_reinstall":  {
+                          "tag":  "b09-reinstall",
+                          "exit":  0,
+                          "prefix":  true,
+                          "version":  {
+                                          "args":  "--version",
+                                          "exit":  0,
+                                          "out":  "lanc 0.1.0 (commit 9b504a935b7b12dfb8260fbba82ce7a59e1523e8d29595639352f2fa1a4263c2)\r\nLLVM 23.1.7\r\nhost x86_64-pc-windows-msvc"
+                                      },
+                          "doctor":  {
+                                         "args":  "doctor",
+                                         "exit":  0,
+                                         "out":  "[ok]   D1 lanc 0.1.0 @ C:\\Users\\man\\AppData\\Local\\Programs\\Man\\bin\\lanc.exe\r\n[ok]   D2 MAN_HOME C:\\Users\\man\\AppData\\Local\\Man\r\n[skip] D3 std µ£¬σ«ëΦúà∩╝êC:\\Users\\man\\AppData\\Local\\Man\\lib\\man\\std∩╝ëΓÇöΓÇö v1 Φ┐ÿµ▓íµ£ë std∩╝êL8 Σ║ñΣ╗ÿ∩╝ë∩╝îΦ┐ÖΣ╕ìµÿ»ΘöÖΦ»»\r\n[ok]   D4 llvm-as 23.1.7∩╝êC:\\Users\\man\\AppData\\Local\\Programs\\Man\\lib\\man\\llvm\\bin\\llvm-as.exe∩╝ë\r\n[ok]   D5 ld.lld LLD 23.1.7 (https://github.com/llvm/llvm-project 6532c21545b74e8dbc62183785d397da73e2442e) (compatible with GNU linkers)∩╝êC:\\Users\\man\\AppData\\Local\\Programs\\Man\\lib\\man\\llvm\\bin\\ld.lld.exe∩╝ë\r\n[ok]   D6 clang clang version 23.1.7 (https://github.com/llvm/llvm-project 6532c21545b74e8dbc62183785d397da73e2442e)∩╝êC:\\Users\\man\\AppData\\Local\\Programs\\Man\\lib\\man\\llvm\\bin\\clang.exe∩╝ë\r\n[ok]   D7 Θ╗ÿΦ«ñ target x86_64-pc-windows-msvc\r\n[skip] D8 µ▓íτ╗Ö `--target`∩╝îΦ╖│Φ┐çτ¢«µáçµúÇµƒÑ\r\n[ok]   D9 σîàτ╝ôσ¡ÿ C:\\Users\\man\\AppData\\Local\\Man\\cache\r\n[ok]   D10 `lanc lsp` µÅíµëïµêÉσèƒ∩╝êinitialize ΓåÆ serverInfo∩╝ë\r\n[ok]   D11 `--check` σåÆτâƒµ║ÉΘÇÜΦ┐ç\r\n[ok]   D12 mans.toml / mans.lock Σ╕ÇΦç┤\r\n[skip] D13 Σ║ñσÅë target σîà∩╝ê┬º18.4b∩╝ëΦ┐ÿµ▓íΣ║ñΣ╗ÿ∩╝¢host τ¢«µáçσ╖▓τö▒ D7 Φªåτ¢û\r\n[skip] D14 τúüτ¢ÿΣ╜ÖΘçÅµúÇµƒÑµ£¬σ«₧τÄ░∩╝êΦªüσàêσ«Üσà¿ΘçÅσîàΣ╜ôτº»σƒ║τ║┐∩╝ë\r\n[ok]   D16 Σ╛┐µÉ║σîàσ«îµò┤∩╝êµáíΘ¬î 476 Σ╕¬µûçΣ╗╢∩╝ë\r\n[skip] D15 doctor Θ╗ÿΦ«ñΣ╕ìΦüöτ╜æ∩╝ê┬º3.9.9∩╝ë∩╝¢Φüöτ╜æµúÇµƒÑσÅ¬σ£¿ `component install` σëìσüÜ\r\n\r\n0 errors, 0 warnings"
+                                     },
+                          "snap":  {
+                                       "tag":  "b09-reinstall",
+                                       "prefix":  true,
+                                       "lanc":  true,
+                                       "manifest":  true,
+                                       "unins":  true,
+                                       "startmenu":  [
+                                                         "C:\\Users\\man\\AppData\\Roaming\\Microsoft\\Windows\\Start Menu\\Programs\\Man Language",
+                                                         "C:\\Users\\man\\AppData\\Roaming\\Microsoft\\Windows\\Start Menu\\Programs\\Man Language\\Man Language Docs.lnk",
+                                                         "C:\\Users\\man\\AppData\\Roaming\\Microsoft\\Windows\\Start Menu\\Programs\\Man Language\\Uninstall Man Language.lnk",
+                                                         "C:\\Users\\man\\AppData\\Roaming\\Microsoft\\Windows\\Start Menu\\Programs\\System Tools\\Command Prompt.lnk"
+                                                     ],
+                                       "uninstall_reg":  [
+                                                             {
+                                                                 "key":  "{7A1F2C64-3B7E-4F2A-9C55-0D1E2B3A4C60}_is1",
+                                                                 "name":  "Man Language 0.1.0",
+                                                                 "loc":  "C:\\Users\\man\\AppData\\Local\\Programs\\Man\\",
+                                                                 "ver":  "0.1.0",
+                                                                 "unins":  "\"C:\\Users\\man\\AppData\\Local\\Programs\\Man\\unins000.exe\""
+                                                             }
+                                                         ],
+                                       "path_entries":  [
+
+                                                        ],
+                                       "path_count":  0
+                                   }
+                      },
+    "inno_build":  {
+                       "args":  "build",
+                       "exit":  0,
+                       "out":  "σ╖▓µ₧äσ╗║ `hello` ΓåÆ C:\\Users\\man\\Desktop\\WinFI-C3\\work-inno\\hello\\target\\hello.exe"
+                   },
+    "b05_reinstall":  {
+                          "tag":  "b05-reinstall",
+                          "exit":  0,
+                          "prefix":  true,
+                          "version":  {
+                                          "args":  "--version",
+                                          "exit":  0,
+                                          "out":  "lanc 0.1.0 (commit 9b504a935b7b12dfb8260fbba82ce7a59e1523e8d29595639352f2fa1a4263c2)\r\nLLVM 23.1.7\r\nhost x86_64-pc-windows-msvc"
+                                      },
+                          "doctor":  {
+                                         "args":  "doctor",
+                                         "exit":  0,
+                                         "out":  "[ok]   D1 lanc 0.1.0 @ C:\\Users\\man\\AppData\\Local\\Programs\\Man\\bin\\lanc.exe\r\n[ok]   D2 MAN_HOME C:\\Users\\man\\AppData\\Local\\Man\r\n[skip] D3 std µ£¬σ«ëΦúà∩╝êC:\\Users\\man\\AppData\\Local\\Man\\lib\\man\\std∩╝ëΓÇöΓÇö v1 Φ┐ÿµ▓íµ£ë std∩╝êL8 Σ║ñΣ╗ÿ∩╝ë∩╝îΦ┐ÖΣ╕ìµÿ»ΘöÖΦ»»\r\n[ok]   D4 llvm-as 23.1.7∩╝êC:\\Users\\man\\AppData\\Local\\Programs\\Man\\lib\\man\\llvm\\bin\\llvm-as.exe∩╝ë\r\n[ok]   D5 ld.lld LLD 23.1.7 (https://github.com/llvm/llvm-project 6532c21545b74e8dbc62183785d397da73e2442e) (compatible with GNU linkers)∩╝êC:\\Users\\man\\AppData\\Local\\Programs\\Man\\lib\\man\\llvm\\bin\\ld.lld.exe∩╝ë\r\n[ok]   D6 clang clang version 23.1.7 (https://github.com/llvm/llvm-project 6532c21545b74e8dbc62183785d397da73e2442e)∩╝êC:\\Users\\man\\AppData\\Local\\Programs\\Man\\lib\\man\\llvm\\bin\\clang.exe∩╝ë\r\n[ok]   D7 Θ╗ÿΦ«ñ target x86_64-pc-windows-msvc\r\n[skip] D8 µ▓íτ╗Ö `--target`∩╝îΦ╖│Φ┐çτ¢«µáçµúÇµƒÑ\r\n[ok]   D9 σîàτ╝ôσ¡ÿ C:\\Users\\man\\AppData\\Local\\Man\\cache\r\n[ok]   D10 `lanc lsp` µÅíµëïµêÉσèƒ∩╝êinitialize ΓåÆ serverInfo∩╝ë\r\n[ok]   D11 `--check` σåÆτâƒµ║ÉΘÇÜΦ┐ç\r\n[ok]   D12 mans.toml / mans.lock Σ╕ÇΦç┤\r\n[skip] D13 Σ║ñσÅë target σîà∩╝ê┬º18.4b∩╝ëΦ┐ÿµ▓íΣ║ñΣ╗ÿ∩╝¢host τ¢«µáçσ╖▓τö▒ D7 Φªåτ¢û\r\n[skip] D14 τúüτ¢ÿΣ╜ÖΘçÅµúÇµƒÑµ£¬σ«₧τÄ░∩╝êΦªüσàêσ«Üσà¿ΘçÅσîàΣ╜ôτº»σƒ║τ║┐∩╝ë\r\n[ok]   D16 Σ╛┐µÉ║σîàσ«îµò┤∩╝êµáíΘ¬î 476 Σ╕¬µûçΣ╗╢∩╝ë\r\n[skip] D15 doctor Θ╗ÿΦ«ñΣ╕ìΦüöτ╜æ∩╝ê┬º3.9.9∩╝ë∩╝¢Φüöτ╜æµúÇµƒÑσÅ¬σ£¿ `component install` σëìσüÜ\r\n\r\n0 errors, 0 warnings"
+                                     },
+                          "snap":  {
+                                       "tag":  "b05-reinstall",
+                                       "prefix":  true,
+                                       "lanc":  true,
+                                       "manifest":  true,
+                                       "unins":  true,
+                                       "startmenu":  [
+                                                         "C:\\Users\\man\\AppData\\Roaming\\Microsoft\\Windows\\Start Menu\\Programs\\Man Language",
+                                                         "C:\\Users\\man\\AppData\\Roaming\\Microsoft\\Windows\\Start Menu\\Programs\\Man Language\\Man Language Docs.lnk",
+                                                         "C:\\Users\\man\\AppData\\Roaming\\Microsoft\\Windows\\Start Menu\\Programs\\Man Language\\Uninstall Man Language.lnk",
+                                                         "C:\\Users\\man\\AppData\\Roaming\\Microsoft\\Windows\\Start Menu\\Programs\\System Tools\\Command Prompt.lnk"
+                                                     ],
+                                       "uninstall_reg":  [
+                                                             {
+                                                                 "key":  "{7A1F2C64-3B7E-4F2A-9C55-0D1E2B3A4C60}_is1",
+                                                                 "name":  "Man Language 0.1.0",
+                                                                 "loc":  "C:\\Users\\man\\AppData\\Local\\Programs\\Man\\",
+                                                                 "ver":  "0.1.0",
+                                                                 "unins":  "\"C:\\Users\\man\\AppData\\Local\\Programs\\Man\\unins000.exe\""
+                                                             }
+                                                         ],
+                                       "path_entries":  [
+
+                                                        ],
+                                       "path_count":  0
+                                   }
+                      },
+    "PSComputerName":  "Man-F04-Win11-BIOS",
+    "RunspaceId":  "96acbd7d-893e-4d5c-84c3-e699620a85b2",
+    "PSShowComputerName":  true
+}

@@ -1,0 +1,20 @@
+﻿=== Win11 clean VM C+3/FI run 2026-12-23 20:16:46 ===
+20:16:47 PSDirect session opened
+20:16:48 copying man-lang-0.1.0-x86_64-pc-windows-msvc-full.zip (146.5 MB)
+20:17:13 copied man-lang-0.1.0-x86_64-pc-windows-msvc-full.zip
+20:17:13 copying man-lang-0.1.0-x86_64-pc-windows-msvc-portable.zip (1.7 MB)
+20:17:14 copied man-lang-0.1.0-x86_64-pc-windows-msvc-portable.zip
+20:17:14 copying ManLang-Setup-C3-0.1.0-x64.exe (87 MB)
+20:17:28 copied ManLang-Setup-C3-0.1.0-x64.exe
+20:17:28 copying ManLang-Setup-C2-0.1.0-x64.exe (87 MB)
+20:17:43 copied ManLang-Setup-C2-0.1.0-x64.exe
+20:17:43 copying install.sh (0 MB)
+20:17:43 copied install.sh
+20:17:43 copying SHA256SUMS-C3 (0 MB)
+20:17:43 copied SHA256SUMS-C3
+20:17:43 copying SHA256SUMS-linux-C3 (0 MB)
+20:17:43 copied SHA256SUMS-linux-C3
+20:17:43 copying release-provenance-C3.json (0 MB)
+20:17:43 copied release-provenance-C3.json
+20:20:52 RESULT_WRITTEN C:\ManVM\winfi-c3-result.json
+20:20:52 DONE

@@ -1,0 +1,130 @@
+﻿{
+    "install":  {
+                    "exit":  0,
+                    "snap":  {
+                                 "tag":  "installed",
+                                 "prefix":  true,
+                                 "unins":  true,
+                                 "user_path":  "C:\\Users\\man\\AppData\\Local\\Microsoft\\WindowsApps;C:\\Users\\man\\AppData\\Local\\Programs\\Man\\bin",
+                                 "user_path_man":  [
+                                                       "C:\\Users\\man\\AppData\\Local\\Programs\\Man\\bin"
+                                                   ],
+                                 "startmenu":  [
+                                                   "C:\\Users\\man\\AppData\\Roaming\\Microsoft\\Windows\\Start Menu\\Programs\\Man Language",
+                                                   "C:\\Users\\man\\AppData\\Roaming\\Microsoft\\Windows\\Start Menu\\Programs\\Man Language\\Man Language Docs.lnk",
+                                                   "C:\\Users\\man\\AppData\\Roaming\\Microsoft\\Windows\\Start Menu\\Programs\\Man Language\\Uninstall Man Language.lnk",
+                                                   "C:\\Users\\man\\AppData\\Roaming\\Microsoft\\Windows\\Start Menu\\Programs\\System Tools\\Command Prompt.lnk"
+                                               ],
+                                 "uninstall_reg":  [
+                                                       {
+                                                           "name":  "Man Language 0.1.0",
+                                                           "loc":  "C:\\Users\\man\\AppData\\Local\\Programs\\Man\\",
+                                                           "ver":  "0.1.0"
+                                                       }
+                                                   ]
+                             }
+                },
+    "corrupt_uninstall":  {
+                              "exit":  0,
+                              "prefix_after":  false,
+                              "residue":  [
+
+                                          ],
+                              "snap":  {
+                                           "tag":  "after-corrupt-uninstall",
+                                           "prefix":  false,
+                                           "unins":  false,
+                                           "user_path":  "C:\\Users\\man\\AppData\\Local\\Microsoft\\WindowsApps",
+                                           "user_path_man":  [
+
+                                                             ],
+                                           "startmenu":  [
+                                                             "C:\\Users\\man\\AppData\\Roaming\\Microsoft\\Windows\\Start Menu\\Programs\\System Tools\\Command Prompt.lnk"
+                                                         ],
+                                           "uninstall_reg":  [
+
+                                                             ]
+                                       }
+                          },
+    "corrupt_manifest_written":  true,
+    "clean_uninstall":  {
+                            "exit":  0,
+                            "prefix_after":  false,
+                            "residue":  [
+
+                                        ],
+                            "snap":  {
+                                         "tag":  "after-clean-uninstall",
+                                         "prefix":  false,
+                                         "unins":  false,
+                                         "user_path":  "C:\\Users\\man\\AppData\\Local\\Microsoft\\WindowsApps",
+                                         "user_path_man":  [
+
+                                                           ],
+                                         "startmenu":  [
+                                                           "C:\\Users\\man\\AppData\\Roaming\\Microsoft\\Windows\\Start Menu\\Programs\\System Tools\\Command Prompt.lnk"
+                                                       ],
+                                         "uninstall_reg":  [
+
+                                                           ]
+                                     }
+                        },
+    "final":  {
+                  "tag":  "final",
+                  "prefix":  false,
+                  "unins":  false,
+                  "user_path":  "C:\\Users\\man\\AppData\\Local\\Microsoft\\WindowsApps",
+                  "user_path_man":  [
+
+                                    ],
+                  "startmenu":  [
+                                    "C:\\Users\\man\\AppData\\Roaming\\Microsoft\\Windows\\Start Menu\\Programs\\System Tools\\Command Prompt.lnk"
+                                ],
+                  "uninstall_reg":  [
+
+                                    ]
+              },
+    "before":  {
+                   "tag":  "before",
+                   "prefix":  false,
+                   "unins":  false,
+                   "user_path":  "C:\\Users\\man\\AppData\\Local\\Microsoft\\WindowsApps",
+                   "user_path_man":  [
+
+                                     ],
+                   "startmenu":  [
+                                     "C:\\Users\\man\\AppData\\Roaming\\Microsoft\\Windows\\Start Menu\\Programs\\System Tools\\Command Prompt.lnk"
+                                 ],
+                   "uninstall_reg":  [
+
+                                     ]
+               },
+    "reinstall":  {
+                      "exit":  0,
+                      "snap":  {
+                                   "tag":  "reinstalled",
+                                   "prefix":  true,
+                                   "unins":  true,
+                                   "user_path":  "C:\\Users\\man\\AppData\\Local\\Microsoft\\WindowsApps;C:\\Users\\man\\AppData\\Local\\Programs\\Man\\bin",
+                                   "user_path_man":  [
+                                                         "C:\\Users\\man\\AppData\\Local\\Programs\\Man\\bin"
+                                                     ],
+                                   "startmenu":  [
+                                                     "C:\\Users\\man\\AppData\\Roaming\\Microsoft\\Windows\\Start Menu\\Programs\\Man Language",
+                                                     "C:\\Users\\man\\AppData\\Roaming\\Microsoft\\Windows\\Start Menu\\Programs\\Man Language\\Man Language Docs.lnk",
+                                                     "C:\\Users\\man\\AppData\\Roaming\\Microsoft\\Windows\\Start Menu\\Programs\\Man Language\\Uninstall Man Language.lnk",
+                                                     "C:\\Users\\man\\AppData\\Roaming\\Microsoft\\Windows\\Start Menu\\Programs\\System Tools\\Command Prompt.lnk"
+                                                 ],
+                                   "uninstall_reg":  [
+                                                         {
+                                                             "name":  "Man Language 0.1.0",
+                                                             "loc":  "C:\\Users\\man\\AppData\\Local\\Programs\\Man\\",
+                                                             "ver":  "0.1.0"
+                                                         }
+                                                     ]
+                               }
+                  },
+    "PSComputerName":  "Man-F04-Win11-BIOS",
+    "RunspaceId":  "c64ae94c-9bae-4605-b9ac-576363c0ac40",
+    "PSShowComputerName":  true
+}

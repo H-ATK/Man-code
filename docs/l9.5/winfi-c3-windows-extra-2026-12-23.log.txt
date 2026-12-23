@@ -1,0 +1,4 @@
+﻿=== Win11 C+3 extra (PATH / D03 corrupt-manifest uninstall) 2026-12-23 20:21:27 ===
+20:21:29 PSDirect session opened
+20:22:07 RESULT_WRITTEN C:\ManVM\winfi-c3-extra.json
+20:22:07 DONE
