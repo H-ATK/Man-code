@@ -1,6 +1,6 @@
 {
   "schema": "man-candidate-c2-integrity/v1",
-  "generated_at": "2026-12-23T13:07:44+08:00",
+  "generated_at": "2026-12-23T13:47:36+08:00",
   "operator": "并行 AI-2 verify-release (task-14)",
   "candidate": {
     "label": "C+2",
@@ -235,7 +235,10 @@
       {
         "id": 51249876607,
         "head": "be292d70",
-        "status": "snapshot in_progress; API rate limit resets 13:46 -> backfill"
+        "status": "completed/success",
+        "jobs": "four success",
+        "linux_full_audit": "passed=1636 failed=0 ignored=6 rows=144 failed_lines=0 skip_lines=0",
+        "windows": "doctor 0 errors, 0 warnings"
       }
     ],
     "snapshot": "docs/l9.5/verify-candidate-c2-ci-2026-12-23.json"
@@ -248,14 +251,29 @@
     "branch": "candidate-c2",
     "head": "be292d707f52b8bc54568d8424d517691de4a24ac1e49927df1992e77d01c250",
     "created_at": "2026-12-23T04:47:25Z",
-    "updated_at": "2026-12-23T04:59:20Z（dev-latest updated；provenance generated 04:59:18Z）",
+    "updated_at": "2026-12-23T04:59:26Z",
     "provenance_commit": "be292d70",
     "sums_ok": true,
     "audit_findings": 0,
     "is_signed": false,
     "is_release": false,
-    "jobs": "linux-full + windows-full（Lead 确认；API rate limit 13:46 重置后回填 jobs 明细）",
-    "note": "C+2 release 成功；9 项一致；Strict/audit/WSL/clean-SDK/clean Win11 证据见 C+2 审计；候选/发布标识=E2、源 F2b；C/C+1 归档不动"
+    "jobs": [
+      {
+        "name": "linux-full (ubuntu)",
+        "status": "completed",
+        "conclusion": "success",
+        "started_at": "2026-12-23T04:47:34Z",
+        "completed_at": "2026-12-23T04:54:07Z"
+      },
+      {
+        "name": "windows-full (windows)",
+        "status": "completed",
+        "conclusion": "success",
+        "started_at": "2026-12-23T04:54:11Z",
+        "completed_at": "2026-12-23T04:59:25Z"
+      }
+    ],
+    "note": "C+2 release 成功（linux-full success + windows-full success；API 回填 13:47）；9 项一致；Strict/audit/WSL/clean-SDK/clean Win11 证据见 C+2 审计；候选/发布标识=E2、源 F2b；C/C+1 归档不动"
   },
   "archive": {
     "c_status": "Man大文件/candidate-C-b1d569b8 不动",

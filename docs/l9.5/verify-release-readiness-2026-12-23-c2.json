@@ -13,7 +13,7 @@
     "base_full": "6881e9a3d0b5be7d5e9daeed5185c2c8c0a4bbf12a7972fc89382479b09c3482",
     "local_preaudit_short": "",
     "note": "C+2 = C+1 E=6881e9a3 + repair 482/483（dist/package.ps1 显式 debug→um 454 + requiredLibs 守卫；dist/windows/clean-sdk-link-smoke.ps1 -RequireAll28；docs/l7）+ E2=be292d70（gate/counts/manifest 3）；candidate/release=E2；源/打包=F2b=dee27428；repo manifest/counts commit=F2b；资产在 E2 构建（commit=E2）；无 B5/crates/Cargo/CI；dist/linux 同 C+1；C/C+1 归档不动",
-    "c2_status": "候选（未冻结收口；不写 release-ready）；C+1 为缺陷候选（保留不动；非 release-ready）；C/C+1 归档保留；B5 不入 C+2"
+    "c2_status": "已由 Lead 冻结（8a3d4a39）：E2=be292d70；源 F2b=dee27428；base C+1 E=6881e9a3；载体归档 candidate-c2-be292d70；C/C+1 归档保留；非 release-ready/未发布"
   },
   "git": {
     "head": "be292d707f52b8bc54568d8424d517691de4a24ac1e49927df1992e77d01c250",
@@ -112,7 +112,7 @@
       "DEFECT": 0
     },
     "release_gate_ready": false,
-    "note": "C+2 readiness（候选；未冻结收口）：EVIDENCE 4（REL-01/REL-02/REL-06/GL11D-07）/PARTIAL 21/MISSING 1（REL-07）/ENV 4/BLOCKED 1/DEFECT 0；release_gate_ready=false；Gate-L NOT_PASSED；1.0 未完成；无发布；F-01 CLOSED_BY_REVIEW（元数据）；F-03/F-04 OPEN（余项）；IR-26/27 复审建议交 P8；不写 C+2 release-ready/F-04 通过"
+    "note": "C+2 readiness（Lead 8a3d4a39 冻结；非 release-ready/未发布）：EVIDENCE 4（REL-01/REL-02/REL-06/GL11D-07）/PARTIAL 21/MISSING 1（REL-07）/ENV 4/BLOCKED 1/DEFECT 0；release_gate_ready=false；Gate-L NOT_PASSED；1.0 未完成；无发布；F-01 CLOSED_BY_REVIEW；IR-26/27/25 CLOSED_BY_REVIEW（P8）；IR-28 OPEN；IR-08 FIXED_AWAITING；F-03/F-04/F-02/H3/29 FI/P0 OPEN；API 回填完成；不写 release-ready/F-04 通过"
   },
   "ev": {
     "evidence": "docs\\l9.5\\verify-candidate-c2-evidence-regen-plan-2026-12-23-p14.json",
@@ -264,7 +264,7 @@
         "id": 51244156779,
         "head": "849fe8df",
         "status": "completed/success",
-        "note": "F2；四 job（linux-full/ubuntu/arm/windows）success；linux audit 1636/0/6/144/0；windows doctor 0/0"
+        "note": "F2；四 job success；linux audit 1636/0/6/144/0；windows doctor 0/0"
       },
       {
         "id": 51247221910,
@@ -275,11 +275,12 @@
       {
         "id": 51249876607,
         "head": "be292d70",
-        "status": "snapshot in_progress（ubuntu/arm success；linux-full/windows 待完成；API rate limit 13:46 重置后回填）"
+        "status": "completed/success",
+        "note": "E2；四 job success；linux-full audit notice passed=1636 failed=0 ignored=6 rows=144 failed_lines=0 skip_lines=0；windows doctor 0 errors, 0 warnings；check-runs/annotations 已回填"
       }
     ],
     "evidence": "docs/l9.5/verify-candidate-c2-ci-2026-12-23.json",
-    "note": "C+2 CI = candidate-c2 分支 ci.yml（无 B5 CI 改动）；F2/F2b 四 job 全 success；E2 运行中/待回填；匿名日志 403，notice 为直接可得证据"
+    "note": "C+2 CI 三 run（F2/F2b/E2）全 completed/success；四 job 全 success；linux audit notice 1636/0/6/144/0；windows 0/0；candidate-c2 分支 ci.yml（无 B5 CI 改动）；匿名日志 403，job/step/check/notice 为直接可得证据；API 回填 13:47"
   },
   "release_workflow": {
     "c2_release_run": 51250121568,
@@ -288,9 +289,27 @@
     "provenance_commit": "be292d70",
     "sums_ok": true,
     "audit_findings": 0,
-    "jobs": "linux-full + windows-full（Lead 确认；API 匿名 rate limit 12:54–13:46 耗尽，jobs/run 明细 13:46 后回填）",
+    "jobs": [
+      {
+        "name": "linux-full (ubuntu)",
+        "status": "completed",
+        "conclusion": "success",
+        "started_at": "2026-12-23T04:47:34Z",
+        "completed_at": "2026-12-23T04:54:07Z"
+      },
+      {
+        "name": "windows-full (windows)",
+        "status": "completed",
+        "conclusion": "success",
+        "started_at": "2026-12-23T04:54:11Z",
+        "completed_at": "2026-12-23T04:59:25Z"
+      }
+    ],
     "provenance_generated_at": "2026-12-23T04:59:18Z",
-    "note": "C+2 release 由 candidate-c2 E2 workflow_dispatch 构建（run 51250121568；completed/success；dev-latest updated 04:59:20Z）；未移动 candidate-c2/E；C+2 候选未冻结发布；C/C+1 归档保留"
+    "note": "C+2 release 由 candidate-c2 E2 workflow_dispatch 构建（run 51250121568；completed/success；dev-latest updated 04:59:20Z；jobs 明细 API 回填 13:47）；未移动 candidate-c2/E；C+2 候选未冻结发布（Lead 8a3d4a39 冻结候选）；C/C+1 归档保留",
+    "jobs_summary": "linux-full (ubuntu) success 04:47:34–04:54:07Z；windows-full (windows) success 04:54:11–04:59:25Z",
+    "updated_at": "2026-12-23T04:59:26Z",
+    "api_backfilled": true
   },
   "install_coverage": {
     "c2_tar_deb_rpm": "9 项审计通过：tar/deb/rpm SBOM/许可；rpm WSL 23 PASS；C+2 tar/deb 升级/回滚未在 VM（C+1 clean VM 59/0/2 覆盖 C→C+1→C 真实升级/回滚；C+2 clean Linux VM 未跑，余项）",
@@ -986,18 +1005,18 @@
         "candidate": "be292d70",
         "source": "dee27428",
         "c2_ci_run": 51249876607,
-        "c2_ci_status": "in_progress（snapshot；待回填）",
+        "c2_ci_status": "completed/success",
         "f2b_ci_run": 51247221910,
         "f2b_ci_status": "completed/success（四 job；linux audit 1636/0/6/144/0）",
         "f2_ci_run": 51244156779,
         "f2_ci_status": "completed/success（四 job）",
-        "linux_full_job": "linux-full (ubuntu; full workspace v1) success（F2/F2b）",
+        "linux_full_job": "linux-full (ubuntu; full workspace v1) success（F2/F2b/E2）；E2 linux-full audit notice 1636/0/6/144/0",
         "c_evidence": "C: Linux full 3 绿；C+1: 51203987608 四 job 绿；C+2: F2/F2b 四 job 绿（E2 run 待回填）",
-        "logs": "匿名 403；job/step/check/notice 为直接可得证据"
+        "logs": "匿名 403；job/step/check/notice 为直接可得证据（API 回填 13:47）"
       },
       "gaps": [
-        "E2 CI run 快照 in_progress/API rate limit（13:46 后回填）；F2/F2b 已绿",
-        "Fedora/RHEL/arm64 Linux 非本项；independent P8/Lead 签核待"
+        "Fedora/RHEL/arm64 Linux 非本项；independent P8/Lead 签核待",
+        "匿名日志 403（notice/job 结论为直接可得证据）"
       ],
       "next": "回填 E2 CI；independent P8 复核；不写通过"
     },
@@ -1126,14 +1145,13 @@
         "source": "dee27428",
         "c2_ci_runs": {
           "F2:51244156779": "completed/success（四 job；audit 1636/0/6/144/0；windows 0/0）",
-          "F2b:51247221910": "completed/success（四 job；audit 1636/0/6/144/0；windows 0/0）",
-          "E2:51249876607": "snapshot in_progress（待回填；API rate limit 13:46）"
+          "F2b:51247221910": "completed/success（四 job；同 audit）",
+          "E2:51249876607": "completed/success（四 job；audit 1636/0/6/144/0；windows 0/0；check-runs/annotations 已回填）"
         },
         "linux_full_green": true
       },
       "gaps": [
-        "E2 CI run 快照 in_progress/API rate limit（13:46 后回填）；F2/F2b 已全 success",
-        "Fedora/RHEL、arm64 Linux、nightly、回滚/离线 CI 覆盖仍缺；C+2 无 CI workflow 改动（IR-27 clean-SDK smoke 接入 CI 为残余建议）",
+        "Fedora/RHEL、arm64 Linux、nightly、回滚/离线 CI 覆盖仍缺；C+2 无 CI workflow 改动（IR-27 clean-SDK smoke 接入 CI 为后续建议）",
         "匿名日志 403；PE 签名 D48 1.0 不做"
       ],
       "next": "回填 E2 CI（13:46 后）；CI 接入 clean-SDK smoke/inventory（Lead/主线定）；independent P8"
@@ -1396,14 +1414,16 @@
     "F-04 余项：Windows 升级/回滚/持久 clean VM/Inno 内部、C+2 clean Linux VM、RHEL/Rocky、arm64、物理/真机、物理 air-gap",
     "F-03/F-04 OPEN 待 independent P8/Lead（C+2 clean Win11 基础项 PASS；IR-26/27 复审建议）；F-02 余项/H3-overnight/29 FI/P0 OPEN",
     "EV tree-equiv（CONFORMANCE/REALBENCH×2/ELF）；H2 单批（C 时代批）；H3-overnight missing；RL-07 MISSING；REL-03/GL10-S4/GL11D-06/GL11D-08 等 PARTIAL",
-    "API rate limit：release jobs/E2 CI 待回填（13:46 后）；匿名日志 403",
-    "C+2 候选未冻结收口；不写 release-ready/F-04 通过；Inno 内部未直接读；clean Win11 为 VM"
+    "C+2 候选未冻结收口；不写 release-ready/F-04 通过；Inno 内部未直接读；clean Win11 为 VM",
+    "IR-28 [P2] OPEN：C+2 gate attempt1 no_alloc_rejects_indirect_calls flake（单跑过；根因未定位；CI/门观察）",
+    "P8/Lead：C+2 已冻结但非 release-ready/未发布；F-04 严格口径不书面豁免；C+2 clean Linux VM 余项；IR-27 CI 接入 clean-sdk smoke 后续建议",
+    "API 回填完成（13:47）；匿名日志 403"
   ],
   "limits": [
     "C+2 候选；未冻结收口；不写 C+2 release-ready/F-04 通过；Gate-L NOT_PASSED；1.0 未完成；无发布；P0 不 waiver",
     "F-01 CLOSED_BY_REVIEW（元数据）；F-03/F-04 OPEN（余项）；IR-26/IR-27/F-02/H3/29 FI/P0 待 P8/Lead",
     "clean Win11 由 Lead（VM；离线）；verify 宿主 env 代理复跑 clean-SDK/repair smoke（非 clean VM）；Inno 内部未直接读",
-    "C+1 为缺陷候选（保留不动）；C/C+1 归档不动；B5 不入 C+2；post-C 实验仅引用；API rate limit 待回填"
+    "C+2 已由 Lead 8a3d4a39 冻结（候选；非 release-ready/未发布）；IR-26/27/25 closed；IR-28 open；F-03/F-04/F-02/H3/P0 OPEN"
   ],
   "sources": [
     "status/manifest.json@E",
@@ -1421,7 +1441,9 @@
     "docs/l9.5/verify-f04-windows-clean-sdk-repair-smoke-c2-2026-12-23.json",
     "docs/l9.5/verify-f03-candidate-c2-full-audit-2026-12-23.json",
     "docs/l9.5/verify-sbom-license-audit-be292d70-2026-12-23.json",
-    "docs/l9.5/verify-candidate-c2-release-2026-12-23.json"
+    "docs/l9.5/verify-candidate-c2-release-2026-12-23.json",
+    "docs/l9.5/independent-review-c2-p8-final-review-2026-12-23.md",
+    "Lead 8a3d4a39（C+2 freeze）"
   ],
   "requests_doc": "docs/l9.5/parallel-verify-requests-p5-2026-12-22.md",
   "playbook_doc": "docs/l9.5/verify-clean-vm-playbook-2026-12-22.md",
@@ -1444,5 +1466,18 @@
     "ev": "p14：ok 9/stale 4/missing 1/drift 4（tree-equiv 6）",
     "archives": "C/C+1 归档保留不动；B5 不入 C+2；post-C 实验仅引用",
     "verdict": "verify 审计：C+2 9 项/Strict/audit/SBOM/WSL rpm/clean-SDK inventory+env代理 smoke/repair smoke/clean Win11 证据一致；支持 IR-26 关闭建议；F-03/F-04 余项由 P8/Lead；不写 C+2 release-ready/F-04 通过"
+  },
+  "p8_update": {
+    "updated_at": "2026-12-23T13:12:13+08:00",
+    "p8": "independent P8 收口 dcc6f47f：IR-26/IR-27/IR-25 → CLOSED_BY_REVIEW；新增 IR-28 [P2] OPEN（gate attempt1 no_alloc_rejects_indirect_calls flake；attempt1 不可隐去；单独重跑通过；根因未定位；CI/门观察）；IR-08 FIXED_AWAITING_REVIEW（F-03 仍 OPEN）；IR-06 OPEN（F-04 余项）；F-01 保持 CLOSED_BY_REVIEW；F-04/F-03/F-02/H3/29 FI/P0 OPEN；F-04 不建议此时关闭（C+2 clean Linux VM、Windows 升级/回滚/持久/Inno 内部、RHEL/Rocky、arm64、物理）；C+2 冻结/采用由 Lead/用户定；B5 不入 C+2",
+    "lead_decision": "Lead 8a3d4a39：冻结 C+2 E2=be292d70（源 F2b=dee27428；base C+1 E=6881e9a3；载体归档 candidate-c2-be292d70；C/C+1 保留）；C+2 非 release-ready/未发布；F-04/F-03/F-02/H3/29 FI/P0 保持 OPEN（F-04 严格口径，不书面豁免）；F-01 closed；IR-26/27/25 closed（P8）；IR-28 open；IR-27 CI 接入 clean-sdk smoke 为后续建议（C+2 后不改 CI）；C+2 clean Linux VM 未跑→F-04 余项；verify 33c65cbb 验收",
+    "verify_commit": "33c65cbb（C+2 复审/EV p14/readiness c2；Lead 已验收）",
+    "ir26_27_25": "CLOSED_BY_REVIEW（P8 dcc6f47f）",
+    "ir28": "OPEN [P2] gate flake（no_alloc_rejects_indirect_calls；attempt1 失败 12:19:41–12:27:28；attempt2 1749/0/6；单跑过；根因未定位；CI/门观察）",
+    "ir08_f03": "FIXED_AWAITING_REVIEW（F-03 仍 OPEN）",
+    "f04": "OPEN（P8 不建议此时关闭；Lead 严格口径；余项：C+2 clean Linux VM、Windows 升级/回滚/持久/Inno 内部、RHEL/Rocky、arm64、物理/真机、物理 air-gap）",
+    "f01": "CLOSED_BY_REVIEW（保持）",
+    "c2_status": "已由 Lead 冻结（E2=be292d70；源 F2b=dee27428；载体 candidate-c2-be292d70）；非 release-ready/未发布；C/C+1 归档保留",
+    "api_backfill": "完成（13:47）：release 51250121568 jobs（linux-full+windows-full success）、E2 CI 51249876607（completed/success；四 job；audit 1636/0/6/144/0；windows 0/0）已回填"
   }
 }

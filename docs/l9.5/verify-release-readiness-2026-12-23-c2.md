@@ -32,6 +32,14 @@
 - **F-03/F-04**：**OPEN**；C+2 clean Win11 Windows 基础项 PASS；**余项**：Windows 升级/回滚/持久 clean VM/Inno 内部、C+2 clean Linux VM、RHEL/Rocky、arm64、物理/真机、物理 air-gap；EV tree-equiv/H3-overnight/29 FI；F-02 余项/H3/P0 OPEN；**由 independent P8 + Lead 定**；不写 C+2 release-ready/F-04 通过。
 - **C+1**：缺陷候选（归档保留；非 release-ready）；C 归档不动；B5 不入；post-C 实验仅引用。
 
+## 6. P8/Lead 收口更新（`dcc6f47f` / `8a3d4a39`；verify `33c65cbb` 已验收）
+
+- **P8**：IR-26/IR-27/IR-25 → **CLOSED_BY_REVIEW**；新增 **IR-28 [P2] OPEN**（gate attempt1 `no_alloc_rejects_indirect_calls` flake；单跑过；根因未定位；CI/门观察）；**IR-08 FIXED_AWAITING_REVIEW（F-03 仍 OPEN）**；IR-06 OPEN（F-04 余项）；F-01 保持 CLOSED_BY_REVIEW；**F-04/F-03/F-02/H3/29 FI/P0 OPEN**；F-04 不建议此时关闭。
+- **Lead `8a3d4a39`**：**冻结 C+2 E2=`be292d70`**（源 F2b=`dee27428`；base C+1 E=`6881e9a3`；载体 `candidate-c2-be292d70`；C/C+1 保留）；**C+2 非 release-ready/未发布**；**F-04 严格口径，不书面豁免**；IR-27 CI 接入 clean-sdk smoke 为后续建议（C+2 后不改 CI）；C+2 clean Linux VM 未跑→F-04 余项。
+- **readiness 口径**：summary 仍 **EVIDENCE 4（REL-01/REL-02/REL-06/GL11D-07）/PARTIAL 21/MISSING 1/ENV 4/BLOCKED 1/DEFECT 0**；release_gate_ready=false；Gate-L NOT_PASSED；1.0 未完成；无发布；**不写 C+2 release-ready/F-04 通过**；JSON 已加 `p8_update`/`lead_decision`。
+- **API 回填（13:47）**：release `51250121568` completed/success（linux-full + windows-full success）；E2 CI `51249876607` completed/success（四 job；linux-full audit 1636/0/6/144/0；windows doctor 0/0）；check-runs/annotations 已入证据（REL-03/GL11D-07 更新；API 待回填项清除）。
+- **F-04 余项进展（Lead 13:3x；`f04-windows-clean-vm-c2-persist-upgrade-2026-12-23.md`，`807e1c08`）**：持久重启 PASS（LastBoot 13:15:08/uptime 6.4min；E2+LLVM、doctor 0/0、build/hello、卸载零残留）；真实包升级/回滚 PASS（fix-482 E ↔ C+2 E2；同版本 0.1.0 非版本号升级；外部用户数据保留；卸载零残留；离线）；D16 观察（安装根 `my-notes.txt` → E-DOCTOR-MANIFEST；外部用户数据 doctor 0/0；非产品构建缺陷；交 P8/Lead）；**F-04 余项缩小为**：C+2 clean Linux VM（verify 进行中）、RHEL/Rocky（verify 进行中）、arm64、物理/真机、Inno 内部、硬断电/磁盘满（F-02）；F-04/F-03/F-02 仍 OPEN。
+
 ## 5. 边界/待回填
 
 只读审计 + 归档 + 宿主 env 代理 smoke；clean Win11 由 Lead（VM；离线）；Inno 内部未直接读；API 匿名 rate limit（12:54–13:46）：release jobs/run、E2 CI check-runs 待回填（release 状态以 provenance + Lead 确认为准）；C+2 候选未冻结收口；不写 release-ready/F-04 通过；Gate-L NOT_PASSED；1.0 未完成；无发布；P0 不 waiver。
