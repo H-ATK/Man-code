@@ -369,3 +369,19 @@
   7. **C+3/发布**：C+3 内部冻结候选；发布冻结 D121–D126；正式发布待 1.0 全清单+全部门+全测试/验收+用户明确同意；C+2 保留（DEFECT 2；只读）；C+1/C 保留；B5 不入；P0 不 waiver；L2。
   8. **F-03/F-02/F-04**：F-03/F-02 OPEN；F-04 CWL 不变；IR-29 OPEN；P19。
   9. **P0/Gate-L**：GAP-25/GL-11（B6-R16+）；P0 IR-01/02/03；P19 复核。
+
+---
+
+## 27. P18b（IR-40 残留 R1–R5 快速复核；R1 未修 + R6/R7）与 P18c/P19 触发（2026-12-24 07:36–08:20）
+
+> 详证：`independent-review-p18b-ir40-recheck-2026-12-24.md`；矩阵 P18b；状态 v18（追加）。
+
+- **已核（P18b/task-28）**：D144 `7aad3a99`；R2–R5 已修（HANDOFF L3/L49/L81 历史、L46 C+3 冻结；AGENTS L5 40 发现 v17/OPEN 9；manifest gates.install/ci、顶层 install/ci、candidate_c2.note；F-04 未动）；**R1 未修**（HANDOFF L7 仍 39 发现 v15/OPEN 8；D144 未改 L7；19 D144 L1157 不实）；R6 manifest `public_status` 仍 HOLD；R7 程序性（HANDOFF L44/L77、open_ir.ir40、19 L1157）；**IR-40 仍 OPEN；计数不变 40/22+1/4/4/9**；R16 `688ca501` 提交（门尝试1 通过/CI 待回填；P19）。
+- **P18c/P19 触发/复评项**：
+  1. **P18c（最小修 R1+R6/R7 后快速复核→关闭 IR-40）**：HANDOFF L7→“40 发现 v17/OPEN 9（P0 3；P2 6 含 IR-40；IR-40 待 P18c）”（或标历史并指向 L44/19）；manifest `public_status` 去 HOLD/写 C+3 冻结候选；HANDOFF L44/L77→P18b/P18c；`open_ir.ir40`（L812）→D144/P18b；19 更正 L1157 R1 记录（或 D145）；关闭同步：`open_ir` v18/`ir40` CLOSED/CLOSED 23/OPEN 8/open_p2 去 IR-40/`ir40.status` CLOSED/`independent_commit` 更新、AGENTS L5/HANDOFF L44+L77/19 D145、F-04 不动。若通过：**40 发现；CLOSED 23；OPEN 8（P0 3：IR-01/02/03；P2 5：IR-28/29/35/38/39；P1 0）**；若再残留列明不关。
+  2. **P19（全面）**：verify task-24（6 PARTIAL/F-03/F-02/C03）；docs task-26（GL-05/06/07/文档）；R16 `688ca501`（门尝试1 通过 750.2s/1790/0/6/146+QEMU 8/8；CI/回填待；GAP-03 仍 OPEN/P0 不 waiver/H3 非性能基准/release 未触发/dev-latest 无新增）；R17+。
+  3. **IR-39**：用户/Lead 删除 dev-latest（R27 Release+tag）或保留历史+更正措辞；P18b 读数仍公开；C+3 未上传；release.yml 停止；P19 复核。
+  4. **IR-38/35/28**：IR-38 owner 修复/决定；IR-35 余项；IR-28 triage；非阻断；P19。
+  5. **C+3/发布**：C+3 内部冻结候选；发布冻结 D121–D126；正式发布待 1.0 全清单+全部门+全测试/验收+用户明确同意；C+2 保留（DEFECT 2；只读）；C+1/C 保留；B5 不入；P0 不 waiver；L2。
+  6. **F-03/F-02/F-04**：F-03/F-02 OPEN；F-04 CWL 不变；IR-29 OPEN；P19。
+  7. **P0/Gate-L**：GAP-25/GL-11（B6-R16+）；P0 IR-01/02/03；P19 复核。

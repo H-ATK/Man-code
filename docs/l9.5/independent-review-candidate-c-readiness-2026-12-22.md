@@ -468,3 +468,15 @@
 - **修后**：P18b/P19 复核 → IR-40 CLOSED；40 发现；CLOSED 23；OPEN 8（P0 3：IR-01/02/03；P2 5：IR-28/29/35/38/39）。
 - **计数（P18 读数）**：40 发现；CLOSED 22；CWL 1；FIXED 4；PARTIAL 4；OPEN 9（P0 3；P2 6：IR-28/29/35/38/39/40）。
 - **不变**：29FI 23/6/0/0；readiness 4/24/0/4/1/0；F-03/F-02 OPEN；F-04 CWL；IR-39 OPEN（dev-latest R27 仍公开）；C+3 冻结；发布冻结；Gate-L NOT PASSED；1.0 未完成；无发布；P0 不 waiver；L2。
+
+---
+
+## 22. P18b：IR-40 残留 R1–R5 快速复核（D144）——R2–R5 已修；R1 未修 + R6/R7（2026-12-24 07:36–08:20）
+
+> 详证：`independent-review-p18b-ir40-recheck-2026-12-24.md`；矩阵 P18b；状态 v18；复评 §27。
+
+- **R2–R5 已修并核实**（HANDOFF L3/L49/L81 历史、L46 C+3 冻结；AGENTS L5 40 发现 v17/OPEN 9；manifest gates.install/ci、顶层 install/ci、candidate_c2.note；F-04 未动）；19 D144 已记。
+- **残留**：R1 HANDOFF L7 仍“39 发现 v15…OPEN 8（P2 5：…）”（D144 实际未改 L7；19 D144 L1157 记录不实）；R6 manifest `public_status` 仍 HOLD；R7 程序性（HANDOFF L44/L77 仍 P18；`open_ir.ir40` 仍 D143/P18）。**IR-40 保持 OPEN；P18b 不关闭**。
+- **计数（P18b）**：40 发现；CLOSED 22；CWL 1；FIXED 4；PARTIAL 4；OPEN 9（P0 3；P2 6：IR-28/29/35/38/39/40）。**修 R1(+R6/R7)→P18c 后预期**：CLOSED 23；OPEN 8（P0 3；P2 5：IR-28/29/35/38/39）。
+- **P19 观察**：R16 `688ca501` 已提交（门尝试1 通过 750.2s/1790/0/6/146+QEMU 8/8；CI 待回填）；P18b 不审。
+- **不变**：29FI 23/6/0/0；readiness 4/24/0/4/1/0；F-03/F-02 OPEN；F-04 CWL；IR-39 OPEN（dev-latest R27 仍公开）；C+3 冻结；发布冻结；Gate-L NOT PASSED；1.0 未完成；无发布；P0 不 waiver；L2。

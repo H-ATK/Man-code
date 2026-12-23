@@ -575,3 +575,23 @@
 - **程序性（关闭时同步）**：`open_ir` v18/`ir40` CLOSED；AGENTS“IR-40 待 P18”→CLOSED；HANDOFF L44/L77；19 D143+；manifest `ir40.status`→CLOSED。
 - **计数（P18，未关）**：40 发现；CLOSED_BY_REVIEW 22 + CWL 1 + FIXED 4 + PARTIAL 4 + OPEN 9（P0 3：IR-01/02/03；P2 6：IR-28/29/35/38/39/**40**；P1 0）。**修后预期**：CLOSED 23；OPEN 8（P0 3；P2 5：IR-28/29/35/38/39）。
 - **范围**：只做 IR-40+状态面；verify task-24/docs task-26/R16 门/CI 在途（P19）；29FI 23/6/0/0；readiness 4/24/0/4/1/0；F-03/F-02 OPEN；F-04 CWL；IR-39 OPEN（dev-latest R27 仍公开）；C+3 冻结；发布冻结；Gate-L NOT PASSED；1.0 未完成；无发布；P0 不 waiver；L2。
+
+---
+
+## P18b（task-28）：IR-40 残留 R1–R5 快速复核（D144 `7aad3a99`）——**R2–R5 已修；R1 未修 + R6/R7；IR-40 仍 OPEN**（2026-12-24 07:36–08:20）
+
+> 详证：`independent-review-p18b-ir40-recheck-2026-12-24.md`；状态 v18（P18b 追加）；候选 C §22；复评 §27。
+
+| # | 项 | P18b 判定 |
+|---|---|---|
+| R1 | HANDOFF L7 晨间 | **未修**：仍“39 发现 v15…OPEN 8（P2 5：IR-28/29/35/38/39）”；`git show 7aad3a99 -- HANDOFF.md` 未改 L7；19 D144 L1157 称已改不实 → **IR-40 不关闭** |
+| R2 | HANDOFF L3/L49/L81 | ✓ 已标历史（L3 历史 17:35/B5；L49 历史 AI 状态；L81 历史 HOLD） |
+| R3 | HANDOFF L46 | ✓ C+3 已冻结候选（D119/D120；非 release-ready/未发布） |
+| R4 | AGENTS L5 | ✓ “40 发现 v17（独立评审）：OPEN 9（…P2 6 含 IR-40；IR-40 待 P18b）” |
+| R5 | manifest gates.install/ci、顶层 install/ci、candidate_c2.note | ✓ C+3 冻结候选；gates.ci 去 HOLD；顶层 ci B6 R1–R15 仅 ci/29FI 23/6/C+3 冻结/dev-latest R27；candidate_c2 去“C+3 待定” |
+| R6 | manifest `public_status` L265 | **未修**：仍“HOLD”；建议去 HOLD/写 C+3 冻结候选 |
+| R7 | HANDOFF L44/L77、`open_ir.ir40` L812、19 L1157、关闭同步 | 程序性（P18→P18b/P18c；D143→D144；关闭时 open_ir v18/ir40 CLOSED/CLOSED 23/OPEN 8） |
+
+- **新状态（P19）**：HEAD `688ca501`（R16 提交；门尝试1 通过 750.2s/1790/0/6/146+QEMU 8/8；CI 待回填）；manifest stage/mainline_round 已更新；P18b 不审 R16。
+- **计数（P18b）**：40 发现；CLOSED 22 + CWL 1 + FIXED 4 + PARTIAL 4 + OPEN 9（P0 3：IR-01/02/03；P2 6：IR-28/29/35/38/39/40）。**修 R1（+R6/R7）后 P18c**：CLOSED 23；OPEN 8（P0 3；P2 5：IR-28/29/35/38/39）。
+- **不变**：29FI 23/6/0/0；readiness 4/24/0/4/1/0；F-03/F-02 OPEN；F-04 CWL；IR-39 OPEN（dev-latest R27 仍公开）；C+3 冻结/未发布；发布冻结；Gate-L NOT PASSED；1.0 未完成；无发布；P0 不 waiver；L2。
