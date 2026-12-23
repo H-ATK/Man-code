@@ -6,11 +6,14 @@
 
 ## 1. 冻结依据
 
+- **P13 `f8811bdb`（冻结核实）**：C+3 归档 10/10 bad=0；C+2 9/9 bad=0；D116/非 GHA/run_id=local；Windows clean Win11 FI 审阅通过（限定）；**IR-38 新增 P2（D03 诊断缺口）列入冻结携带项**；IR-35 保持 OPEN；P14 待 H3/IR-38/IR-35/发布决定。
+- **verify `c0979857`**：Windows FI 复核 + 29FI 归并 **22/7/0/0**（非 29/29）；readiness c3 4/24/0/4/1/0 不变；P12/D119 口径。
+
 - **P11 `b831db43`**：FI-FIND-01 P0/IR-31、FI-FIND-02 P1/IR-32 → **CLOSED_BY_REVIEW**（残余限制逐项）；IR-33/IR-34 CLOSED_BY_REVIEW；C+3 归档 10/10 独立复算/Strict/audit/clean VM 19/19；readiness c3 4/24/0/4/1/0（DEFECT 0；C+2 保留 DEFECT 2）。
 - **P12 `7cb9debe`**：**IR-36 → CLOSED_BY_REVIEW**（C+2 归档/audit/fixtures 已还原解链；ARCHIVE 9/9 bad=0；来源=硬链干跑；声明更正；C+3 不受影响）；**IR-37 → CLOSED_BY_REVIEW**（verify E3 元数据更正为 E4/历史保留）；**IR-35 保持 OPEN**（本地重打/发行版/Windows 等边界）；**建议可冻结 C+3 为候选**；P11 FI 闭合不变。
 - **Windows FI（Lead；`docs/l9.5/winfi-c3-windows-2026-12-23.md`）**：C+3 E4 Windows full/portable/Inno 在 Win11 LTSC 26100 清理态复测；C+2↔C+3 同版本升级/回滚；B05/D03（安全卸载）/B08（占位阻塞）/B09（缺失修复）/D04 PASS（限定）；B01/B02/B03/E03 PARTIAL；D01/B04 未跑；**IR-35 仍 OPEN**（非 GHA/同机、musl/C+2 LLVM、C+3 Rocky/RHEL/Fedora 未复测、本轮非全新快照/在线未抓包、版本夹具/B04/D01/E03 注入未做）。
 - **C+2**：保留为缺陷/证据候选（归档/audit/fixtures 已还原，只读；DEFECT 2；非 release-ready）。
-- **C/C+1/C+2 归档保留**；**B5 不入 C+3**；**dev-latest=R26（B5）≠ C+3**；**无 GHA release**。
+- **C/C+1/C+2 归档保留**；**B5 不入 C+3**；**dev-latest=R27（B5）≠ C+3**；**无 GHA release**。
 
 ## 2. 冻结内容/哈希（已独立复核）
 
@@ -21,6 +24,7 @@
 ## 3. 冻结携带的限制/未关闭项
 
 - **IR-35 OPEN**：见上；F-04 不变、F-03/F-02 OPEN；F-02 余项/版本夹具/Windows 中断/回滚失败等未收口。
+- **IR-38 [P2] OPEN（P13 新；冻结携带）**：D03 观察——损坏已装 `install-manifest.json` 后 `lanc --version`/`doctor` 仍 rc0（未告警）；Inno 卸载安全；Linux install.sh fail-closed；属诊断/完整性检出缺口，不阻断冻结/FI 闭合；verify 复现/定期望/测试；
 - **IR-24/IR-28/IR-29 OPEN**（H3 22:00；E4 本地 run1 IR-28 flake→run2 clean；临时目录/§18.8）；P0 **IR-01/IR-02/IR-03** OPEN；IR-05/07/…等已闭环不重开。
 - **H3 22:00**（E02/IR-24）；**29 FI 17/12/0/0**（E01 EXECUTED/E02 PARTIAL；C03 限定 PASS）；Windows FI 本批待 verify 归并 29FI/readiness（不擅自改 29/29）。
 - **F-04 CLOSED_WITH_LIMITATIONS 不变**（非全过）；F-01 closed；F-03/F-02 OPEN。

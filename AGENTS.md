@@ -41,6 +41,7 @@
 | D108/D109 | 服务器删除；聚焦嵌入式+独立生态；Xtensa Tier 3 规划；Pure 安全口径；F-04 带限制关闭；恢复优先级；开放生态 | 19 §4.31–§4.32 |
 | D110/D111 | Pure CLI/凭据/改密（每窗口 step-up/TPM 密封/Argon2id/改密带外）；文件索引 DB（默认关）、安全组（本地）、可疑痕迹、IP 国家风险 | 19 §4.33–§4.34；Pure 14/22/13 |
 | D112 | Pure 默认应用：Firefox（隔离 Linux VM/PCK，非原生；原生移植不承诺；自研浏览器后置/不进 1.0=后续新项、非既有清单排除）、图片查看/编辑、视频播放；目录/构建白名单（文件与执行保护，不是网络安全组）**（用户 17:1x 已确认两项口径）；BOMB-APP6..8 追加 Must** | 19 §4.35；Pure 23/24/22 §13.4；BOMB-APP6..8 |
+| D120 | P13：C+3 冻结核实；IR-38 [P2] OPEN（D03：损坏已装 manifest 后 doctor 0/0 未告警；Inno 卸载安全；Linux fail-closed；非阻断）；IR-35 OPEN；29FI 22/7/0/0（非 29/29）；C+3 冻结携带 IR-38；用户接受冻结；不发布；P0 不 waiver；L2 | 19 §4.43；P13 `f8811bdb`；verify `c0979857` |
 | D119 | C+3 冻结为候选（E4 9b504a93/归档 candidate-c3-9b504a93；D116 本地重打/run_id=local/未上 dev-latest/无签名）；**非 release-ready/未发布**；发布由用户；IR-35 OPEN；Windows clean Win11 FI 已跑（B05/D03/D08/D09/D04 等限定；B01/B02/B03/E03 partial；D01/B04 未跑）；F-03/F-02/F-04 不变；P0 不 waiver；L2 | 19 §4.42；`docs/l9.5/candidate-c3-freeze-2026-12-23.md`；`docs/l9.5/winfi-c3-windows-2026-12-23.md` |
 | D118 | IR-36 事件：C+2 归档/audit/F-02 fixtures `SHA256SUMS` 被干跑硬链接污染（592B/6 行）→ 还原 514B/5 行 `88ff6f05…`、解链、清 temp、存证；C+2 ARCHIVE 9/9 bad=0；C+3 不受影响；verify 复核/P12；C+3 冻结待 IR-37/P12；F-02/F-03 OPEN；不写全过/发布 | 19 §4.41；`docs/l9.5/ir36-c2-archive-restore-2026-12-23.md` |
 | D117 | C+3/E4 身份/计数证据口径：E4 head 9b504a93 固定、不新增 E5；branch manifest/gate 仍 E3 期→以 E4 CI/归档 README/logs/local provenance/main D115–D117/verify E4 gate/P11 IR-34 覆盖；tar commit=E4；计数 E4 实测；E4 CI 绿前提；不冒充 GHA | 19 §4.40；C+3 决策 §7 |
