@@ -18,8 +18,8 @@
 - **F-01**：CLOSED_BY_REVIEW（元数据；C 历史无 SBOM/审计 self-consistency 限制保留）。
 - **F-04**：**CLOSED_WITH_LIMITATIONS**（用户签核 + independent P9 `8c4550f3`；非全过；物理/arm64/Inno 内部/硬断电/磁盘满/同 VM 无快照/RHEL 9 不支持/C 历史限制）；**F-03 不随之关闭**。
 - **F-03 OPEN；F-02 余项 OPEN**（F-02 余项、FI-FIND-01/02、H3、29 FI、P0、IR-22/29/33、independent/Lead 签核）。
-- **29 FI（`b680d0de`）**：EXECUTED 15/PARTIAL 11/NEEDS_MAINLINE 2（E01/E02 P0）/NEEDS_DRILL 1（C03）；A 7/7；Linux 子集；B07 Rocky10 dnf PASS；**非 29/29**。
-- **P10 草稿（未定稿/untracked/未提交；HOLD）**：FI-FIND-01 **P0**（IR-31 OPEN）；FI-FIND-02 **P1**（IR-32 OPEN）；IR-33 P2 文档/readiness 一致性；IR-30 → CLOSED_BY_REVIEW（P10 草案；文档已补；待定稿落库）；IR-29 OPEN；F-04 不变；**C+2 含 install.sh 缺陷 → 不可 release-ready/发布阻断；repair→clean VM 复测→C+3→verify/independent P11**。
+- **29 FI**：EXECUTED **16**/PARTIAL 11/NEEDS_MAINLINE 2（E01/E02 P0）/NEEDS_DRILL **0**；C03 17:51 限定 PASS；A 7/7；Linux 子集；B07 dnf PASS；**非 29/29**；E01/E02 证据 17:58 已出、需 H3/未关。
+- **P10 定稿（`59b643d5`）**：FI-FIND-01 **P0**（IR-31 OPEN）；FI-FIND-02 **P1**（IR-32 OPEN）；IR-33 P2 文档/readiness 一致性；IR-30 → CLOSED_BY_REVIEW（P10 草案；文档已补；待定稿落库）；IR-29 OPEN；F-04 不变；**C+2 含 install.sh 缺陷 → 不可 release-ready/发布阻断；repair→clean VM 复测→C+3→verify/independent P11**。
 - **H3**：未启动；原 22:00 排期取消（job 未运行/已取消）；待清单完成+开工后重排；IR-24 OPEN。
 - **readiness c2**：4/22/0/4/1/0；REL-07 PARTIAL；DEFECT 0 **尚未反映 FI-FIND-01/02 与 IR-31/32/33**；HOLD 后 verify 更新（不写 29/29/F-04 全过/C+2 release-ready）。
 - **P0 不 waiver；无发布；Gate-L NOT PASSED；1.0 未完成；L2。**

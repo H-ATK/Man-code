@@ -4,19 +4,19 @@
   "release_status": "NO_RELEASED_VERSION（尚无任何已发布版本；当前开发主线=未来 1.0 本体；1.0 = Gate-L + 其余设计清单项（服务器线已删除 D108；其余无排除项；Xtensa Tier3 不入 must；D112 默认应用/白名单入 1.0；自研浏览器为后续新项、非既有清单排除）；1.0 是未来目标版本/内部验收名；Gate-L 未过；发布由用户决定）",
   "scope_policy": "D103（2026-12-22 最高优先；校准 D82/D88）：当前开发即 1.0；不另设冻结/1.0 后版本；1.0 完整交付 = Gate-L 语言核心 + 其余全部设计清单项（服务器线路已删除 D108；其余无排除项；D112 默认应用/白名单入 1.0；自研浏览器后续新项、非既有清单排除；Xtensa Tier3 不作 1.0 must；语言/编译器/工具链/GL/GAP、兼容 D93/D94、包/验证 D97/D98/D99、嵌入式、编辑器、Pure/PC、UI 三库、四驱动库、（服务器线已删除 D108）、Man-App、N/MR/CC/UX、H4、宏/L10、GPU/NPU、原生游戏/W2、P5/W3、完整 U5、GAP-26、原后-BOMB 长尾/非产品线）；顺序：先完成主线核心（P0 GAP-03/07/25、GL-11、真机/性能/手册/dogfood/契约等），其他线路/产品线在主线上线后按 D72 阶段推进；不抢主线 P0/资源；BOMB-01 既有清单/发射门不变；硬边界保留（8/16 位、Xtensa/XT/AT、macOS host/target、Windows 内核驱动/反作弊、WebView/Electron、C++ ABI/动态加载、通用 Web/后端/云原生）；不新增 Gate/语法/第六模式/方言；Gate-L 未过、1.0 未完成/未发布。详见 19 §4.26、AGENTS §1。",
   "ai_h_status": "已移除/当前不做（2026-12-15 用户决定；清单核对）：原 AI 铺路（AI-H）方向与调研清单已从待修/三环移除；不纳入语言设计/1.0/三环；未来若需要，单独立项/独立仓库，在完整 Man 上改",
-  "auto_round_status": "B5-R24 完成（c5f02341；GL-04a/GAP-03；测试 1771；门 1771/0/6/146/1163.8s + QEMU 8/8；R23 CI+release success）；B5-R25–R40 未开始（HOLD：用户 16:50 清单整理/核对中，不开始干活；B5 不入候选；主线会话待恢复）",
+  "auto_round_status": "B5-R25 完成（E01/E02 候选 C+2 证据重生成；测试 1771；E01/E02 仍 OPEN 待 H3 22:00+P10/P11；无主线代码改动）；B5-R26+ 待续（17:35 恢复；goal 余量见台账）",
   "handoff_doc": "C:/Users/20823/Desktop/Man语言开发/规划清单/Man交接清单.md（2026-12-19 迁入项目仓；滚动交接清单：每轮结束直接覆盖“进行到哪一步/下一步做什么”；无 workspace 镜像；已列入 workspace 恢复清单检查）",
   "final_audit": "docs/l9.5/final-audit-2026-12-18-100.md（100/100 收口审计：91–100 已完成/未做/问题/继续方式；Gate-L 未过、无发布；额度用尽→自动轮次停止，需用户续期后从第 243 轮继续）；90/90 见 docs/l9.5/final-audit-2026-12-18-90.md；80/80 见 docs/l9.5/final-audit-2026-12-18-80.md；70/70 见 docs/l9.5/final-audit-2026-12-17-70.md；60/60 见 final-audit-2026-12-17-60.md；50/50 见 final-audit-2026-12-16-50.md",
-  "updated_at": "2026-12-23T17:40:00+08:00",
+  "updated_at": "2026-12-23T18:12:00+08:00",
   "commit": "c5f02341",
   "docs_commit": "34ce4f98",
   "worktree_clean": false,
-  "worktree_notes": "2026-12-23 17:0x HOLD 快照：已知 WIP 5 项——M docs/l9.5/independent-review-response-status-2026-12-22.json（independent P10 草稿）、M scripts/verify-clean-sdk-link-smoke.ps1（verify WIP，开工后补交）、?? dist/linux/__pycache__/（开工后清）、?? docs/l9.5/independent-review-p10-fi-findings-2026-12-23.md、?? docs/l9.5/independent-review-checklist-review-2026-12-23.md（independent 草稿，未跟踪/未定稿）；均由各自 owner 处置，Lead 不提交；清单整理改动已提交。",
+  "worktree_notes": "2026-12-23 18:10：independent P10 已提交 59b643d5；docs 索引编辑完待提交；repair WIP（dist/linux/install.sh + smoke）；mainline B5-R25 WIP（HANDOFF/KNOWN_PITFALLS/主线证据 17:58）+ 锁 17:39 未释放；verify FI 重测 QEMU 18:03；P10/checklist 草稿已落库；其余 WIP 为各 owner 范围。",
   "tests": 1771,
   "diag_codes": 102,
-  "stage": "B5-R24/40（完成；HOLD 清单整理中；B5-R25+ 待恢复）",
-  "mainline_round": "B5-R24/40（完成；测试 1771；B5-R25+ 待恢复；HOLD 清单整理中）",
-  "mainline_40_rounds": "B4 R1–R40（2026-12-22 12:2x 用户指示“清后台待发送自动目标 + 重开 40 轮 + 按 D93–D103 清单继续”；旧批 B3 终止于 R21（cc359043/27afe491）；B2 台账保留历史）；台账 docs/l9.5/mainline-40-rounds-2026-12-22-b4.md；goal goal-ef6d9edd-…（max 40）；B4-R1 完成（0f19c1d7）、B4-R2 完成（a76930d7）、B4-R3 进行中（R-06 CI 最小接入 + M-02 manifest 刷新）；上一批：B3 R1–R21（终止）；B2 R1–R30（收口 1756b0e5）；更早批次见台账历史。",
+  "stage": "B5-R25/40（完成；E01/E02 候选 C+2 证据重生成；E01/E02 仍 OPEN 待 H3/P10/P11；B5-R26+ 待续）",
+  "mainline_round": "B5-R24 完成（1771）；B5-R25 全量门 17:42 起跑；17:58 证据/主线 WIP；B5-R25 尚未提交；锁 17:39 未释放；B5-R26+ 待续",
+  "mainline_40_rounds": "B5 R1–R40（2026-12-22 22:05 重开；起点 f0c1d330；台账 mainline-40-rounds-2026-12-22-b5.md；夜间 R1–R20 收口；R21–R24 完成（R21 1768；R22 1769；R23 1770；R24 1771）；**R25 完成**（29FI E01/E02 P0 候选 C+2 证据重生成；测试仍 1771；E01/E02 仍 OPEN 待 H3 22:00+P10/P11）；B5-R26–R40 待续；goal goal-ef6d9edd-…（R25 时 roundsStarted=18/max=27；余量不足时由用户/Lead 调整）；历史 B4 R1–R40 见 mainline-40-rounds-2026-12-22-b4.md；B3 终止于 R21；B2 R1–R30 收口；B5 不入候选）",
   "delivery_order": [
     "Gate-L：语言（1.0 质量门 + L8 + L9 + L9.5 + GL-04a..f + GL-08 + 参考手册 + dogfood + 契约生成 + GL-09 地基硬化 + GL-10 稳定性 + COMMON-01）；1.0 完整交付 = Gate-L + 全部设计清单项（D103+D108/D109/D112：服务器除外，其余无排除项；Xtensa Tier3 不入 must；D112 默认应用入 1.0；自研浏览器后续新项；主线先、其他后）",
     "Gate-E：编辑器（应用+编辑器 UI U0–U2 + E0–E5；入口需 GL-08）",
@@ -675,7 +675,7 @@
       "note": "匿名 API 限额用尽时以 release 原始下载 + expanded_assets 核对"
     }
   },
-  "b5_batch": "B5 R1–R40（2026-12-22 22:05 用户“继续…重开40轮”；起点 f0c1d330；台账 mainline-40-rounds-2026-12-22-b5.md；**夜间 20 轮 B5-R1–R20 已收口**；**B5-R21 完成**（GAP-07 volatile_read DCE 修复 + 32 位 QEMU UART volatile；门 1768/0/6/146/840.9s；R21 CI+release success）；**B5-R22 完成**（GL-11c string_reverse；门 1769/0/6/146/1305.6s；R22 CI+release success）；**暂停 09:00–11:23**；**B5-R23 完成**（GAP-03 引用复制传播借用事实 + 拒绝 `&mut` 直接复制；`ref_copy_borrow_propagation_run`；测试 1769→1770；门尝试1–4 内部临时误报→尝试5 13:36:45–13:57:25 通过 1770/0/6/146/1240.1s + QEMU 8/8；另修 `noalloc_indirect.man` 同名隔离缺陷）；**B5-R24 完成**（GL-04a/GAP-03 分配/副作用效果清单补全；`alloc_effects_cover_new_builtins_no_alloc_and_cs`；测试 1770→1771；全量门尝试1 即通过 14:10:07–14:29:30/1163.8s/1771/0/6/146 + QEMU 8/8；R23 CI+release success）；**⏸ 用户 14:05 指示所有 AI 本轮结束后先暂停 → B5-R24 收口后主线暂停，B5-R25 待恢复（不启动 R25/后续轮/H3/29 FI/F-04 关闭/F-02 新任务）**；候选 C=b1d569b8 / C+1 E=6881e9a3 / C+2 E2=be292d70（源 F2b=dee27428）由 Lead 冻结归档（B5 不入；C+2 由 Lead/用户定）；F-04 clean Win11 C+2 PASS；repair 482（uuid.lib）；F-01 关闭（Lead 签核，记录限制）",
+  "b5_batch": "B5 R1–R40（2026-12-22 22:05 用户“继续…重开40轮”；起点 f0c1d330；台账 mainline-40-rounds-2026-12-22-b5.md；**夜间 20 轮 B5-R1–R20 已收口**；**B5-R21 完成**（GAP-07 volatile_read DCE 修复 + 32 位 QEMU UART volatile；门 1768/0/6/146/840.9s；R21 CI+release success）；**B5-R22 完成**（GL-11c string_reverse；门 1769/0/6/146/1305.6s；R22 CI+release success）；**暂停 09:00–11:23**；**B5-R23 完成**（GAP-03 引用复制传播借用事实 + 拒绝 `&mut` 直接复制；`ref_copy_borrow_propagation_run`；测试 1769→1770；门尝试1–4 内部临时误报→尝试5 13:36:45–13:57:25 通过 1770/0/6/146/1240.1s + QEMU 8/8；另修 `noalloc_indirect.man` 同名隔离缺陷；R23 CI+release success）；**B5-R24 完成**（GL-04a/GAP-03 分配/副作用效果清单补全；`alloc_effects_cover_new_builtins_no_alloc_and_cs`；测试 1770→1771；全量门尝试1 14:10:07–14:29:30/1163.8s/1771/0/6/146 + QEMU 8/8；R24 CI+release success；dev-latest=R24）；**HOLD 16:50–17:35（用户“暂时就先这样。开始动工”→清单冻结/工程恢复）**；**B5-R25 完成**（29FI E01/E02 P0 候选 C+2 E2 be292d70 证据重生成：conformance 15/0；groups 226/226；probes 8/0；grammar 5/0；linux_elf equal；cargo test 1747/0/6；H1 120/H2 30 PASS；C+2 worktree clean；E01/E02 仍 OPEN 待 H3 22:00+P10/P11；无主线代码改动；测试仍 1771）；**B5-R26–R40 待续**；候选 C=b1d569b8 / C+1 E=6881e9a3 / C+2 E2=be292d70（源 F2b=dee27428）由 Lead 冻结归档（B5 不入；C+2 非 release-ready）；F-04 带限制关闭；repair 482（uuid.lib）；F-01 关闭（记录限制）",
   "candidate_c": {
     "commit": "be292d70",
     "frozen_by": "Lead 8a3d4a39（C+2 freeze，2026-12-23）",
@@ -700,17 +700,17 @@
   },
   "fi29": {
     "candidate": "C+2 E2 be292d70",
-    "executed_verify": 15,
+    "executed": 16,
     "partial": 11,
     "needs_mainline": 2,
-    "needs_drill": 1,
+    "needs_drill": 0,
     "p0_items": [
       "E01",
       "E02"
     ],
     "not_29_of_29": true,
-    "a_group": "7/7",
-    "b07_dnf": "PASS (Rocky 10.3, SELinux Enforcing, AVC=0)",
+    "c03": "executed 17:51 limited PASS (OS background snapd/DNS/NTP; no installer/lanc external; not absolute zero; non-P0)",
+    "e01_e02": "candidate evidence 17:58 (E01 conformance 15/0/226; E02 1747/0/6 + H1 120 + H2 30); still NEEDS_MAINLINE/H3; not closed",
     "windows": "Lead/用户 clean VM 待做",
     "physical_arm64": "用户签/未做",
     "evidence": "docs/l9.5/verify-29fi-execution-plan-2026-12-23.*"
@@ -736,15 +736,36 @@
     }
   ],
   "p10": {
-    "status": "draft_uncommitted_hold",
-    "fi_find_01": "P0/IR-31 OPEN",
-    "fi_find_02": "P1/IR-32 OPEN",
-    "ir_33": "P2 文档/readiness 一致性",
-    "ir_30": "CLOSED_BY_REVIEW（P10 草案；文档已补；待定稿落库）",
-    "ir_29": "OPEN",
-    "f04": "CLOSED_WITH_LIMITATIONS 不变",
-    "c2": "含 install.sh 缺陷 → 不可 release-ready/发布阻断；修复→clean VM 复测→C+3→P11",
-    "readiness": "4/22/0/4/1/0 未反映 2 gaps"
+    "status": "final_committed",
+    "commit": "59b643d5",
+    "files": 6,
+    "findings": 33,
+    "closed_by_review": 15,
+    "closed_with_limitations": 1,
+    "fixed": 4,
+    "partial": 4,
+    "open": 9,
+    "open_p0": [
+      "IR-01",
+      "IR-02",
+      "IR-03",
+      "IR-31"
+    ],
+    "open_p1": [
+      "IR-32"
+    ],
+    "open_p2": [
+      "IR-24",
+      "IR-28",
+      "IR-29",
+      "IR-33"
+    ],
+    "ir_30": "CLOSED_BY_REVIEW",
+    "ir_33": "P2 residual F-04 record status lines; readiness reflected",
+    "f04": "CLOSED_WITH_LIMITATIONS unchanged",
+    "f03": "OPEN",
+    "c2": "install.sh defect -> not release-ready; C+3 pending",
+    "p11": "pending repair + verify retest + C+3"
   },
   "candidate_c2": {
     "commit": "be292d70",
@@ -757,12 +778,12 @@
     "note": "C+2 E2；含 install.sh FI-FIND-01 P0/FI-FIND-02 P1（P10 初步）→ 不可 release-ready/发布阻断；C+3 待 Lead/用户定；C/C+1/C+2 归档保留；B5 不入"
   },
   "open_ir": {
-    "draft": "P10 未定稿/untracked/未提交（HOLD）",
+    "draft": "P10 定稿 59b643d5",
     "counts": "33 发现；CLOSED_BY_REVIEW 15（含 IR-30）；CLOSED_WITH_LIMITATIONS 1；FIXED 4；PARTIAL 4；OPEN 9（P0 4：IR-01/02/03/31；P1：IR-32；P2：IR-24/28/29/33）",
-    "note": "IR-30 → CLOSED_BY_REVIEW（P10 草案；待定稿落库）；IR-29 仍开；FI-FIND-01 P0/IR-31、FI-FIND-02 P1/IR-32；IR-33 P2 文档/readiness 一致性；F-04 不变；readiness 4/22/0/4/1/0 未反映 2 gaps；清单定稿后 P10/P11 同步"
+    "note": "IR-30 CLOSED_BY_REVIEW；IR-33 P2 residual F-04 status lines (readiness reflected); IR-29 OPEN; FI-FIND-01 P0/IR-31; FI-FIND-02 P1/IR-32; F-04 unchanged; readiness 4/22/0/4/1/2; P11 待 repair+verify+C+3"
   },
   "install": "F-04 带限制关闭：C+2 clean Win11/持久重启/升级回滚、clean Linux VM 59/0/2、Fedora 43 28/0、Rocky 10.3 33/0/1 已做；RHEL/Rocky 9 不支持；真机/物理/arm64/Inno 内部/硬断电 Windows 仍限；C+2 含 install.sh 缺陷→不可 release-ready/发布阻断；C+3 待定",
-  "ci": "C+1/C+2 release/CI 已实跑（C+2 CI 51249876607、release 51250121568）；E2/资产/审计/P8/verify 已归档；HOLD 清单整理；无发布",
+  "ci": "C+1/C+2 release/CI 已实跑（C+2 CI 51249876607、release 51250121568）；**R21–R24 主线 ci+release success（dev-latest=R24）**；C+2 含 install.sh 缺陷→不可 release-ready；F-04 带限制关闭；B5-R25 为候选证据轮；无发布",
   "d112": {
     "status": "accepted_design_not_implemented",
     "user_confirmed": "2026-12-23 17:1x 1.都接受",
@@ -786,5 +807,13 @@
     "job": "queued 2026-12-23 17:3x; start 22:00; ends ~06:00",
     "evidence": "docs/l9.5/h3-soak-night-c2-2026-12-23.json",
     "note": "非 Windows 定时任务；会话/主机重启需重排"
+  },
+  "readiness_c2": {
+    "counts": "EVIDENCE 4/PARTIAL 22/MISSING 0/ENV 4/BLOCKED 1/DEFECT 2 (REL-08/09)",
+    "rel07": "PARTIAL",
+    "ir33": "reflected",
+    "updated": "2026-12-23 17:56",
+    "release_gate_ready": false,
+    "note": "FI-FIND-01 P0/IR-31; FI-FIND-02 P1/IR-32; C+2 不可 release-ready/C+3"
   }
 }

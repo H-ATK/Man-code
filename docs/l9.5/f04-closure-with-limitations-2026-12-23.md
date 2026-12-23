@@ -24,10 +24,10 @@ F-04 clean 环境/安装/升级回滚验证，按以下限制关闭：
 
 ## 3. 仍 OPEN（不随 F-04 关闭）
 
-- **F-03 保持 OPEN**：待 F-02 余项（断电/磁盘满/clean Windows/arm64/Inno 完整等）、H3-overnight（IR-24；HOLD 取消/待重排）、29 FI（15/11/2/1；非 29/29；FI-FIND-01 P0/FI-FIND-02 P1 → F-02/F-03）、P0（IR-01/02/03/31）+ FI-FIND/IR-32/IR-29/33（IR-30 P10 草案已关）、IR-22/F-06、independent/Lead 签核；不写“F-03 全关”。
+- **F-03 保持 OPEN**：待 F-02 余项（断电/磁盘满/clean Windows/arm64/Inno 完整等）、H3-overnight（IR-24；**今晚 22:00 已重排，未启动**）、29 FI（**16/11/2/0**；非 29/29；C03 已限定 PASS；E01/E02 P0 仍 NEEDS_MAINLINE/H3；FI-FIND-01 P0/FI-FIND-02 P1 → F-02/F-03）、P0（IR-01/02/03/31）+ FI-FIND/IR-32/IR-29/33（IR-30 已 CLOSED_BY_REVIEW；P10 定稿 `59b643d5`）、IR-22/F-06、independent/Lead 签核；不写“F-03 全关”。
 - **F-02 余项**：硬断电/磁盘满/arm64/Inno 完整等；RHEL/Rocky 9 边界已文档化。
-- **H3-overnight**：IR-24；**HOLD 取消/未启动**（原 22:00 job 已 kill；清单完成/开工后重排）。
-- **29 FI**：**15/11/2/1（非 29/29；FI-FIND-01 P0/FI-FIND-02 P1；E01/E02 P0；C03 待演练；Windows/物理/arm64 待）**；不默认 waiver、P0 不 waiver。
+- **H3-overnight**：IR-24；**今晚 22:00 已重排，未启动**（C+2 worktree 8h；非 Windows 定时任务；会话/主机重启需重排）。
+- **29 FI**：**16/11/2/0（非 29/29；C03 17:51 限定 PASS、非绝对零外连；E01/E02 P0 仍 NEEDS_MAINLINE/H3；FI-FIND-01 P0/FI-FIND-02 P1；Windows/物理/arm64 待）**；不默认 waiver、P0 不 waiver。
 - **P0/GAP-25/GL-11/1.0 其余线**；**Gate-L NOT PASSED；1.0 未完成；无发布**。
 
 ## 4. 限制/不宣称
@@ -42,5 +42,5 @@ F-04 clean 环境/安装/升级回滚验证，按以下限制关闭：
   - **FI-FIND-01（D01）**：`install.sh` 升级/回滚不校验 payload；旧包 `bin/lanc` 截 0 字节仍 `--force` rc0；`lanc --version` 无输出 rc0、doctor rc0 无输出 → 静默损坏安装；有效包 `--force` 恢复；tar 级损坏已捕获。**Lead 按阻断处理；independent P10 初步定级 P0（P10 未定稿/未提交；不写“非 P0”轻放）**；建议 install.sh 复制后自检/升级前校验；修复 owner=repair/待修。
   - **FI-FIND-02（B08；P10 初步 P1）**：Linux fresh 安装 220MB 磁盘满→ENOSPC rc1 明确，但**留半装**（无 manifest）；`--uninstall`/`--force` 均拒绝（"Refusing to guess..."）；恢复=手工 rm -rf；建议 fresh 失败清理/事务化；F-02；修复 owner=repair/待修。
 - **F-04 记录更新**：§1.4 由“未做”改为“Linux 子集已做（含 2 gaps）；Windows/物理/后期未做”；**F-04 带限制关闭不变（independent P10 初步：不变；P10 未定稿；HOLD）**；**F-03 保持 OPEN**（F-02 余项/FI-FIND-01/02/H3/29 FI/P0/IR-22/29/33）。
-- **readiness c2**（verify）：REL-07 MISSING→PARTIAL；**EVIDENCE 4/PARTIAL 22/MISSING 0/ENV 4/BLOCKED 1/DEFECT 0**；release_gate_ready=false；C+2 冻结 E2 非 release-ready/未发布。
+- **readiness c2**（verify 17:56）：**EVIDENCE 4/PARTIAL 22/MISSING 0/ENV 4/BLOCKED 1/DEFECT 2（REL-08 FI-FIND-01 P0/IR-31、REL-09 FI-FIND-02 P1/IR-32）**；REL-07 PARTIAL；IR-33 reflected；release_gate_ready=false；C+2 冻结 E2 非 release-ready/未发布。
 - **C+2/C+3（P10 草案）**：**C+2 含 install.sh 缺陷（FI-FIND-01 P0/FI-FIND-02 P1）→ 不可 release-ready/发布阻断；修复→clean VM 复测→C+3 待 Lead/用户定→verify/independent P11；P0 不 waiver；C+2 E2 保留为缺陷/证据候选，不静默改。**
