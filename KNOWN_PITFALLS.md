@@ -157,6 +157,15 @@
 - **回归**：`crates/lanc/tests/const_array_len.rs`（17 负例）、`crates/lanc/tests/const_len_expr.rs`（表达式正例 + 22 负例）、`l-types` 单测、`const_eval_ops.rs`/`const_eval_float_cast.rs`（共享语义）、`grammar_contract`（G-S-27..30）。
 - **证据**：`docs/l9.5/gl-11a-const-array-len-2026-12-19.md`、`docs/l9.5/gl-11a-const-len-expr-2026-12-19.md`、21 §253/§254。
 
+## P-161 GL-04a/GAP-03：`#[no_alloc]`/CS/ISR 分配效果清单漏新内建（B5-R24/2026-12-23 暂停前最后一轮）
+
+- **缺陷（已修）**：`l-mir/src/verify.rs` 两份清单：`alloc_usage()`（`#[no_alloc]`）只列 Alloc/Free/BoxNew/BoxTake/VecTryReserve/HashMap*，其余分配靠 Drop glue；堆值被 `unsafe { vec_free/string_free }` 显式接管后隐藏分配漏网（实测 exit 0）：vec_with_capacity/push/reserve/extend/insert/shrink、string_from/push_str/push_char/insert/reserve/shrink、string_replace、string_reverse、format、vec_retain、vec_clear(owned)。ISR/CS 清单漏 string_replace/string_reverse/vec_clear(owned)（CS 内放行）。
+- **修复**：`alloc_usage` 补齐 StrToOwned/StringPushStr/StringPushChar/StringReserve/StringTryReserve/StringInsert/StringShrinkToFit/StringFree/StrReplace/StrReverse/Format/VecPush/VecInsert/VecReserve/VecShrinkToFit/VecWithCapacity/VecExtend/VecFree/VecRetain + VecClear/VecDrain/VecTruncate 按 `drop_glue_allocs(elem)`；ISR/CS 补 StrReplace/StrReverse/VecClear（VecDrain/VecTruncate 既有臂保留，避免 unreachable pattern）；不动点/间接规则/unsafe 语义不变（`unsafe` 不豁免 no_alloc）。
+- **测试**：`checks.rs` 新 `alloc_effects_cover_new_builtins_no_alloc_and_cs`（17 no_alloc 负例 + 1 正例 + 3 CS 负例）；测试 1770→**1771**；`checks` 401/1 ignored；B2-R30 400→401；证据 1775/6/1769/1771。
+- **坑**：① 测试模板 `#[no_alloc]
+{body}` 若 body 以 `fn cb` 开头属性会落在 cb；让 `fn f` 紧跟属性、helper 放后（前向引用可行）；② 新增 ISR 臂先 grep 既有臂（VecTruncate/VecDrain 已有）避免 `unreachable pattern`；③ `format` 是独立 `Rvalue::Format`，不在 String*/Str*；④ `vec_retain` 回调无效果分析 → 保守计入分配（纯回调也拒，后续可白名单）；⑤ `VecRemove/Pop` 返回 owned（析构在接收者）、`vec_clear` i64 无析构、`print/kprint` 是 I/O 不归 no_alloc；⑥ `drop(cs)` 后允许分配（既有正例）。
+- **仍开放**：no_alloc 仅直接调用不动点 + 间接调用规则（不做被调函数效果分析）；`vec_retain` 纯回调白名单；GAP-03 其余（重借用链根贷款、match 引用载荷绑定、FnOnce/Drop/字段级循环/流敏感/线程锁/泛型 move）；GAP-07/25/GL-11c 余项。
+
 ## P-160 GAP-03：引用复制不传播借用事实 / `&mut` 直接复制双独占别名（B5-R23/2026-12-23 恢复后首轮）
 
 - **缺陷（已修）**：l-borrow `Rvalue::Use` 的 pass-through 排除「两侧都是直接瘦 Ref、无投影、非胖指针」→ `let b = a`（a: `&T`/`&String`/`&E`/`&[T]`/`&str`）复制后写/移/重赋值被借用值不报：`let a: &String = &s; let b = a; s = string_from(..); string_len(b)` 旧 exit 0（UAF）；`&[i64]` 复制后 `vec_push` 悬垂；`&mut Vec` 直接复制旧 exit 0（双独占别名）。已覆盖：`&e` 创建、`&*a`/`&mut *a` 重借用、`&mut→&` Cast/unsized 重借用、引用进聚合/数组/Vec/字段/枚举载荷/Box。

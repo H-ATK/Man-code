@@ -1,4 +1,4 @@
-﻿//! MIR 验证器。
+//! MIR 验证器。
 //!
 //! **不信任 builder**：降级器会错，所以要有独立的检查。
 //! 检查项见 `docs/l2/mir-design.md` §7。
@@ -857,6 +857,20 @@ fn cs_transfer_impl(
                         }
                         Rvalue::VecExtend { .. } => {
                             msgs.push("`vec_extend` 可能分配".to_string());
+                        }
+                        // B5-R24：新增内建补齐（`string_replace`/`string_reverse` 分配新 String；旧清单遗漏 →
+                        // CS/ISR 内允许分配）。
+                        Rvalue::StrReplace { .. } => {
+                            msgs.push("`string_replace` 可能分配".to_string());
+                        }
+                        Rvalue::StrReverse { .. } => {
+                            msgs.push("`string_reverse` 可能分配".to_string());
+                        }
+                        // `vec_clear`：owned 元素析构（释放堆内存；`vec_truncate`/`vec_drain` 的析构判定在下方既有臂）。
+                        Rvalue::VecClear { elem, .. } => {
+                            if drop_glue_allocs(types, *elem) {
+                                msgs.push("`vec_clear` 析构元素（释放堆内存）".to_string());
+                            }
                         }
                         // GL-11c R36：`hashmap_insert` 可能增长（malloc）；CS 临界区内禁止。
                         Rvalue::HashMapInsert { .. } => {
@@ -2583,6 +2597,38 @@ fn alloc_usage(mir: &Mir, types: &TypeTable) -> Vec<bool> {
                         | Rvalue::HashMapGetOrInsert { .. }
                         | Rvalue::HashMapShrinkToFit { .. }
                         | Rvalue::HashMapTryReserve { .. } => uses[i] = true,
+                        // B5-R24（GL-04a/GAP-03 缺陷修复）：**分配/释放效果清单补全**——旧 `alloc_usage` 只列
+                        // Alloc/Free/BoxNew/BoxTake/VecTryReserve/HashMap*；`#[no_alloc]` 函数里若堆值被
+                        // 显式 `unsafe { vec_free/string_free }` 接管（无 Drop glue）→ `vec_push`/`vec_with_capacity`/
+                        // `vec_reserve`/`vec_extend`/`string_from`/`string_push_str`/`string_replace`/`string_reverse`/
+                        // `format`/`vec_retain` 等全部漏网（实测旧行为 exit 0）。现与 ISR/CS 清单对齐并补齐新内建：
+                        Rvalue::StrToOwned { .. }
+                        | Rvalue::StringPushStr { .. }
+                        | Rvalue::StringPushChar { .. }
+                        | Rvalue::StringReserve { .. }
+                        | Rvalue::StringTryReserve { .. }
+                        | Rvalue::StringInsert { .. }
+                        | Rvalue::StringShrinkToFit { .. }
+                        | Rvalue::StringFree { .. }
+                        | Rvalue::StrReplace { .. }
+                        | Rvalue::StrReverse { .. }
+                        | Rvalue::Format { .. }
+                        | Rvalue::VecPush { .. }
+                        | Rvalue::VecInsert { .. }
+                        | Rvalue::VecReserve { .. }
+                        | Rvalue::VecShrinkToFit { .. }
+                        | Rvalue::VecWithCapacity { .. }
+                        | Rvalue::VecExtend { .. }
+                        | Rvalue::VecFree { .. }
+                        | Rvalue::VecRetain { .. } => uses[i] = true,
+                        // `vec_clear`/`vec_drain`/`vec_truncate`：元素 owned（String/Vec/Box/HashMap/含它们）时析构 → free。
+                        Rvalue::VecClear { elem, .. }
+                        | Rvalue::VecDrain { elem, .. }
+                        | Rvalue::VecTruncate { elem, .. } => {
+                            if drop_glue_allocs(types, *elem) {
+                                uses[i] = true;
+                            }
+                        }
                         Rvalue::Call {
                             callee: Callee::Fn(id),
                             ..

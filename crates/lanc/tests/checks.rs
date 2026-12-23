@@ -9921,6 +9921,88 @@ fn ref_copy_borrow_propagation_run() {
     let _ = std::fs::remove_dir_all(&home);
 }
 
+/// B5-R24（GL-04a/GAP-03）：**分配/副作用效果清单补全**——旧 `alloc_usage` 只列 Alloc/Free/BoxNew/BoxTake/
+/// VecTryReserve/HashMap*：`#[no_alloc]` 函数里堆值被显式 `unsafe { vec_free/string_free }` 接管（无 Drop glue）
+/// 时，`vec_push`/`vec_with_capacity`/`vec_reserve`/`vec_extend`/`vec_insert`/`vec_shrink_to_fit`、`string_from`/
+/// `string_push_str`/`string_push_char`/`string_insert`/`string_reserve`/`string_shrink_to_fit`/`string_replace`/
+/// `string_reverse`、`format`、`vec_retain`（回调）全部漏网（旧行为 exit 0）；CS/ISR 的分配清单漏 `string_replace`/
+/// `string_reverse`/`vec_clear`(owned)。现两清单对齐补齐；`vec_clear/vec_drain/vec_truncate` 按元素 drop glue 判定。
+/// 正例：no_alloc 纯计算/`str_eq`（无分配、无 Drop）允许；CS 外分配仍允许（既有 CS 正例）。
+#[test]
+fn alloc_effects_cover_new_builtins_no_alloc_and_cs() {
+    let noalloc_cases: &[(&str, &str)] = &[
+        ("na_vec_with_capacity.man", "fn f() {\n    let v: Vec<i64> = vec_with_capacity(4usize)\n    unsafe { vec_free(v) }\n}\n"),
+        ("na_vec_push.man", "fn f() {\n    let mut v: Vec<i64> = vec_new()\n    vec_push(v, 1i64)\n    unsafe { vec_free(v) }\n}\n"),
+        ("na_vec_reserve.man", "fn f() {\n    let mut v: Vec<i64> = vec_new()\n    vec_reserve(v, 4usize)\n    unsafe { vec_free(v) }\n}\n"),
+        ("na_vec_extend.man", "fn f() {\n    let mut v: Vec<i64> = vec_new()\n    vec_extend(v, &[1i64, 2i64])\n    unsafe { vec_free(v) }\n}\n"),
+        ("na_vec_insert.man", "fn f() {\n    let mut v: Vec<i64> = vec_new()\n    vec_insert(v, 0usize, 1i64)\n    unsafe { vec_free(v) }\n}\n"),
+        ("na_vec_shrink.man", "fn f() {\n    let mut v: Vec<i64> = vec_new()\n    vec_shrink_to_fit(v)\n    unsafe { vec_free(v) }\n}\n"),
+        ("na_string_from.man", "fn f() {\n    let s: String = string_from(\"ab\")\n    unsafe { string_free(s) }\n}\n"),
+        ("na_string_push_str.man", "fn f() {\n    let mut s: String = string_new()\n    string_push_str(s, \"abc\")\n    unsafe { string_free(s) }\n}\n"),
+        ("na_string_push_char.man", "fn f() {\n    let mut s: String = string_new()\n    string_push_char(s, 'x')\n    unsafe { string_free(s) }\n}\n"),
+        ("na_string_insert.man", "fn f() {\n    let mut s: String = string_new()\n    string_insert(s, 0usize, 'x')\n    unsafe { string_free(s) }\n}\n"),
+        ("na_string_reserve.man", "fn f() {\n    let mut s: String = string_new()\n    string_reserve(s, 4usize)\n    unsafe { string_free(s) }\n}\n"),
+        ("na_string_shrink.man", "fn f() {\n    let mut s: String = string_new()\n    string_shrink_to_fit(s)\n    unsafe { string_free(s) }\n}\n"),
+        ("na_string_replace.man", "fn f() {\n    let s: String = string_replace(\"a\", \"a\", \"b\")\n    unsafe { string_free(s) }\n}\n"),
+        ("na_string_reverse.man", "fn f() {\n    let s: String = string_reverse(\"ab\")\n    unsafe { string_free(s) }\n}\n"),
+        ("na_format.man", "fn f() {\n    let s: String = format(\"x=@{1}\")\n    unsafe { string_free(s) }\n}\n"),
+        ("na_vec_retain.man", "fn f() {\n    let mut v: Vec<i64> = vec_new()\n    vec_push(v, 1i64)\n    vec_retain(v, cb)\n    unsafe { vec_free(v) }\n}\nfn cb(x: i64) bool {\n    return x > 0i64\n}\n"),
+        ("na_vec_clear_owned.man", "fn f() {\n    let mut v: Vec<String> = vec_new()\n    vec_clear(v)\n    unsafe { vec_free(v) }\n}\n"),
+    ];
+    for (name, body) in noalloc_cases {
+        let src = source(
+            name,
+            &format!(
+                "#[panic_handler]\nfn on_panic() ! {{\n    loop {{ }}\n}}\n\n#[no_alloc]\n{body}\nfn main() i64 {{\n    return 0i64\n}}\n"
+            ),
+        );
+        let (ok, stderr) = compile(&["--check"], &src);
+        assert!(!ok, "{name}: #[no_alloc] 应拒绝隐藏分配；stderr={stderr}");
+        assert!(
+            stderr.contains("E-UNSUPPORTED") && stderr.contains("不能用分配器"),
+            "{name} 诊断不对：{stderr}"
+        );
+    }
+    let ok_src = source(
+        "na_pure_ok.man",
+        "#[panic_handler]\nfn on_panic() ! {\n    loop { }\n}\n\n#[no_alloc]\nfn f() i64 {\n    let n = 1i64 + 2i64\n    return n\n}\n\n#[no_alloc]\nfn g() bool {\n    return str_eq(\"a\", \"a\")\n}\n\nfn main() i64 {\n    return 0i64\n}\n",
+    );
+    let (ok, stderr) = compile(&["--check"], &ok_src);
+    assert!(ok, "no_alloc 纯计算/str_eq 应通过：{stderr}");
+
+    let cs_cases: &[(&str, &str, &str)] = &[
+        (
+            "cs_string_replace.man",
+            "fn f() {\n    let cs = critical_section_enter()\n    let s: String = string_replace(\"a\", \"a\", \"b\")\n}\n",
+            "string_replace",
+        ),
+        (
+            "cs_string_reverse.man",
+            "fn f() {\n    let cs = critical_section_enter()\n    let s: String = string_reverse(\"ab\")\n}\n",
+            "string_reverse",
+        ),
+        (
+            "cs_vec_clear_owned.man",
+            "fn f() {\n    let mut v: Vec<String> = vec_new()\n    let cs = critical_section_enter()\n    vec_clear(v)\n}\n",
+            "vec_clear",
+        ),
+    ];
+    for (name, body, needle) in cs_cases {
+        let src = source(
+            name,
+            &format!(
+                "#[panic_handler]\nfn on_panic() ! {{\n    loop {{ }}\n}}\n\n{body}\nfn main() i64 {{\n    return 0i64\n}}\n"
+            ),
+        );
+        let (ok, stderr) = compile(&["--check"], &src);
+        assert!(!ok, "{name}: CS 内应拒绝；stderr={stderr}");
+        assert!(
+            stderr.contains("E-CS-EFFECT") && stderr.contains(needle),
+            "{name} 诊断不对（应 E-CS-EFFECT + {needle}）：{stderr}"
+        );
+    }
+}
+
 /// 第 243 轮：数组 `[T; N]`、`&[T; N]`、`&[T]`/`&mut [T]` 的切片（含 `&[T]` 再切片）。
 /// `a[1..3]`/`r[2..4]`（&数组）/`xs[1..4]`（&[T]）/`xs2[0..2]`（&mut [T]）/`vs[1..3]`（Vec 切片的
 /// 切片）；运行期 `a<=b<=len` 否则 trap；借用：数组切片活着时写 `a[0]`、`&mut [T]` 切片活着时写
