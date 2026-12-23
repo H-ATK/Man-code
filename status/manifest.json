@@ -7,11 +7,11 @@
   "auto_round_status": "B5-R28 完成（GAP-03 &mut T 参数基础贷款 + 合成基贷款事实；borrow_soundness 47；测试 1774；门/CI 待回填）；B5-R29+ 待续（D121–D124 发布冻结：release.yml 停自动发布）",
   "handoff_doc": "C:/Users/20823/Desktop/Man语言开发/规划清单/Man交接清单.md（2026-12-19 迁入项目仓；滚动交接清单：每轮结束直接覆盖“进行到哪一步/下一步做什么”；无 workspace 镜像；已列入 workspace 恢复清单检查）",
   "final_audit": "docs/l9.5/final-audit-2026-12-18-100.md（100/100 收口审计：91–100 已完成/未做/问题/继续方式；Gate-L 未过、无发布；额度用尽→自动轮次停止，需用户续期后从第 243 轮继续）；90/90 见 docs/l9.5/final-audit-2026-12-18-90.md；80/80 见 docs/l9.5/final-audit-2026-12-18-80.md；70/70 见 docs/l9.5/final-audit-2026-12-17-70.md；60/60 见 final-audit-2026-12-17-60.md；50/50 见 final-audit-2026-12-16-50.md",
-  "updated_at": "2026-12-23T20:50:00+08:00",
+  "updated_at": "2026-12-23T20:55:00+08:00",
   "commit": "c5f02341",
   "docs_commit": "4071026d",
   "worktree_clean": false,
-  "worktree_notes": "2026-12-23 20:4x：B5-R28 实现/测试完成（GAP-03 &mut 参数基础贷款；borrow_soundness 47；测试 1774；checks 401/0/1；门/CI 待回填）；**D121–D124 发布冻结**：主线停 release.yml 自动发布（56b9f52b；验证 push 后仅 ci 触发）；dev-latest 最新 R27 不再新增；C+3 仅内部冻结（D119/D120）；H3 22:00。｜2026-12-23 20:30：P13 f8811bdb（C+3 冻结核实；IR-38 P2 OPEN；IR-35 OPEN；38/21+1/4/4/8）；verify c0979857（Windows FI 归并 29FI 22/7/0/0；readiness c3 4/24/0/4/1/0）；用户已接受 C+3 冻结；非 release-ready/未发布；发布由用户/当前不建议；H3 22:00；B5-R27 dev-latest；P14 待；C+2 只读；P0 不 waiver；L2。",
+  "worktree_notes": "2026-12-23 20:55：verify 1b3074a7（IR-38 跨平台复现；D121–D126 注记；29FI 22/7/0/0）；P13 f8811bdb；D119 C+3 内部冻结候选（用户接受）；D125 设计清单发布冻结；D126 release.yml 已停（主线 56b9f52b）；用户删已上传 Releases；H3 22:00；P14/IR-38/IR-35/F-02/F-03；B5-R28+；不发布；P0 不 waiver；L2。",
   "tests": 1774,
   "diag_codes": 102,
   "stage": "B5-R28/40（完成；GAP-03 &mut 参数基础贷款；E01/E02 见 29FI 22/7/0/0；H3 已跑待收口；B5-R29+ 待续）",
@@ -810,7 +810,7 @@
     "updated": "2026-12-23 17:56",
     "note": "P10 定稿 59b643d5；IR-33 收窄；FI-FIND 复测 19/19 待交付 hash"
   },
-  "verify_commit": "c0979857",
+  "verify_commit": "1b3074a7",
   "lock": {
     "status": "released_by_lead",
     "released_at": "2026-12-23T18:15:00+08:00",
@@ -898,7 +898,7 @@
   },
   "ir35": {
     "status": "OPEN",
-    "note": "local rebuild boundaries: Windows C+3 assets not clean Win11 retested; C+3 Rocky/RHEL/Fedora not retested; C+3 clean VM Ubuntu only; F-04/F-03 not closed"
+    "note": "C+3 Windows clean Win11 FI done (Lead; reviewed verify c0979857); still missing C+3 Rocky/RHEL/Fedora retest, musl/C+2 LLVM, clean-SDK env, 0.1.0<->0.1.1 fixtures, B04 Windows interruption, D01 Windows rollback failure, E03 injection, B01 interactive UAC, fresh snapshot/offline capture"
   },
   "c2": "retained defect candidate; SHA256SUMS + fixtures restored 514B/88ff; ARCHIVE 9/9 bad=0; IR-36 restored",
   "p12": {
@@ -937,7 +937,8 @@
   "ir38": {
     "status": "OPEN",
     "severity": "P2",
-    "note": "D03 observed: corrupt installed install-manifest.json -> lanc --version exit0, doctor 0 errors/0 warnings (D16 still ok 476 files); Inno uninstall exit0 zero residue/PATH/menu/reg restored; Linux install.sh fail-closed; verify to reproduce Linux/C+3 and set expectation/test; not blocking C+3 freeze/FI closure"
+    "note": "D03 observed: corrupt installed install-manifest.json -> lanc --version exit0, doctor 0 errors/0 warnings (D16 still ok 476 files); Inno uninstall exit0 zero residue/PATH/menu/reg restored; Linux install.sh fail-closed; verify to reproduce Linux/C+3 and set expectation/test; not blocking C+3 freeze/FI closure",
+    "verify": "1b3074a7: Linux/C+3 clean VM reproduced cross-platform: corrupt installed install-manifest.json -> version rc0, doctor 0/0 no alert; Linux plain/--force uninstall rc1 safe; Windows Inno uninstall safe; not blocking C+3 freeze/FI; suggestion: doctor/version alert/diagnostic + recovery UX + docs; owner/P14"
   },
   "release_policy": {
     "decision": "D121–D126",
