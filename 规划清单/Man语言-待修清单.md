@@ -4,10 +4,10 @@
 > ▶ **2026-12-23 11:41 用户已让修复 AI 领修** `dist/package.ps1` 28 release libs 误排（IR-26/27/F-04/F-03/F-02）；Lead 不直接改、不派子智能体；修复 AI 需：复制全部 SDK release libs/显式 debug 清单+clean-SDK link smoke/断言→重打 full/Inno→clean Win11 full+Inno `lanc build hello` PASS→报 commit/资产 hash；Lead 随后开 C+2/C+2 审计/P8。
 
 > 2026-12-22 Lead 整理：只保留修复 AI 范围/当前待修；旧 GL-11 列表、历史 Lead 留言、已重复规则已删（见 AGENTS/三环/19 与 git 历史）。
-> 当前：主线 **B5-R23（2026-12-23 恢复后首轮）进行中/门中（GAP-03 引用复制传播借用事实 + 拒绝 `&mut` 直接复制；测试 1769→1770；全量门）**；用户 11:23 恢复暂停解除；B5-R22 完成（GL-11c `string_reverse`）；夜间 20 轮已收口；候选 C=b1d569b8 / C+1 E=6881e9a3 已冻结归档（B5 不入）；F-01 关闭（Lead 签核，记录限制）；F-03/F-04 余项/IR-22/F-02 OPEN；repair 恢复（F-04 uuid.lib 待修）；verify Fedora/C+1 clean VM 恢复；independent task-21 启动；Gate-L 未过/无发布/1.0 未完成
+> 当前：主线 **B5-R23（2026-12-23 恢复后首轮）完成**（GAP-03 引用复制传播借用事实 + 拒绝 `&mut` 直接复制；测试 1769→1770；全量门尝试1–4 内部临时误报→尝试5 13:36:45–13:57:25 通过 1770/0/6/146/1240.1s、QEMU 8/8；另修 `noalloc_indirect.man` 同名隔离缺陷；R21+R22 CI/release success；R23 CI/release 待回填）→ **B5-R24 待续**；用户 11:23 恢复暂停解除；C+1 E=6881e9a3 / C+2 E2=be292d70（源 F2b=dee27428）由 Lead 冻结归档（B5 不入）；F-04 clean Win11 C+2 复测 PASS；repair 482 uuid.lib；verify Fedora/C+1 clean VM 恢复；independent task-21/P8 完成；Gate-L 未过/无发布/1.0 未完成
 > 许可证：**MITNC-1.0（MIT + NO CLAUDE，SPDX `LicenseRef-MITNC-1.0`）**，见根目录 `LICENSE`；属 source-available，不是 OSI 开源/FSF 自由软件；排除 Anthropic。
 
-> **主线门中（B5-R23，2026-12-23 11:4x）**：主线全量门（GAP-03 引用复制传播 + `&mut` 复制拒绝；`ref_copy_borrow_propagation_run`；测试 1769→1770；**全量门含 QEMU 8/8**）。修复 AI/并行 AI 只读、不跑 cargo/check.cmd、不抢门；门后主线提交/释放锁。`n`n## 规则（修复 AI）
+## 规则（修复 AI）
 
 - 先读 `AGENTS.md`、`HANDOFF.md`、`三环`、本文件；只做本清单列出的修复/支线；不抢主线 P0、不碰主线 WIP/待修以外代码。
 - 主线跑全量门/precheck 时**只读待命**：不跑 Cargo/不改共享文件/不提交；门结束再恢复（D91）。

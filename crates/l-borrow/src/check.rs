@@ -247,18 +247,6 @@ fn place_ty_of(f: &MirFn, p: &Place) -> Option<l_types::TyId> {
     Some(ty)
 }
 
-/// 是否胖 `dyn` 引用（`&dyn Trait` / `&mut dyn Trait` / `&dyn Fn`）。
-fn is_fat_dyn(types: &TypeTable, ty: l_types::TyId) -> bool {
-    matches!(
-        types.data(ty),
-        l_types::TyData::Ref { inner, .. }
-            if matches!(
-                types.data(*inner),
-                l_types::TyData::TraitObject { .. } | l_types::TyData::DynFnObject { .. }
-            )
-    )
-}
-
 /// 类型里是否（递归）含引用（`&T`/`&mut T`/`&str`/`&dyn`/切片；以及 struct/enum/数组/元组/Vec/Box/闭包 env
 /// 里的引用）。用于把引用值的借用事实搬进容器/字段/enum 载荷时传播给持有者（R5 胖指针 + R6 全部引用）。
 fn ty_contains_ref(types: &TypeTable, ty: l_types::TyId, depth: u32) -> bool {
@@ -403,7 +391,10 @@ fn check_fn(f: &MirFn, types: &TypeTable, diags: &mut Vec<Diagnostic>) {
                         }
                     }
                     // 引用值复制/写进字段（`let w2 = w`、`h.r = &s`、`let x = w.r`、`let d2 = d` 等）。
-                    // 普通瘦引用局部拷贝 `let q = r`（两侧都是直接 Ref、无投影、非胖指针）保持旧语义不走。
+                    // B5-R23（GAP-03 缺陷修复）：普通引用局部拷贝 `let q = r` / `q = r` **也传播**（旧实现把
+                    // 「两侧都是直接瘦 Ref、无投影、非胖指针」排除在外 → `let b: &String = a; s = ...; string_len(b)`
+                    // / `let t: &[i64] = s; vec_push(v,..); t[0]` 悬垂不报）。共享引用复制是合法别名：把借用事实
+                    // 沿 `p → place` 传给下游持有者，借用到 b 的最后一次使用（NLL）；`&mut` 直接复制另在下方拒绝。
                     Rvalue::Use(p) => {
                         if let (Some(src_ty), Some(dst_ty)) =
                             (place_ty_of(f, p), place_ty_of(f, place))
@@ -411,16 +402,7 @@ fn check_fn(f: &MirFn, types: &TypeTable, diags: &mut Vec<Diagnostic>) {
                             if ty_contains_ref(types, src_ty, 0)
                                 && ty_contains_ref(types, dst_ty, 0)
                             {
-                                let dst_direct_ref =
-                                    matches!(types.data(dst_ty), l_types::TyData::Ref { .. });
-                                let pass = !place.projections.is_empty()
-                                    || !p.projections.is_empty()
-                                    || !dst_direct_ref
-                                    || is_fat_dyn(types, dst_ty)
-                                    || is_fat_dyn(types, src_ty);
-                                if pass {
-                                    add(p.local.0, place.local.0);
-                                }
+                                add(p.local.0, place.local.0);
                             }
                         }
                     }
@@ -494,6 +476,68 @@ fn check_fn(f: &MirFn, types: &TypeTable, diags: &mut Vec<Diagnostic>) {
         }
     }
 
+    // B5-R23（GAP-03 缺陷修复）：**`&mut` 引用不能直接复制**（`let b = a` / `b = a`，源局部类型是裸 `&mut T`）。
+    // 复制会产生两个独占别名（a、b 都能写同一处），借用事实无法用一个 root 同时约束两者；Rust 语义是 move。
+    // 允许：重借用 `let b: &mut T = &mut *a`、共享重借用 `let b: &T = &*a`、`&mut→&` 隐式共享（Cast）。
+    // 放在 `facts.is_empty()` 早退之前：函数参数 `fn f(a: &mut T) { let b = a }` 可能无任何 `Rvalue::Ref` 事实。
+    for block in &f.blocks {
+        for stmt in &block.stmts {
+            if let Statement::Assign { place, value } = stmt {
+                let mut bad = false;
+                match value {
+                    // 注：源或目标是编译器内部名（`tmp` 条件 temp/调用返回值 temp、`_` 通配丢弃 `let _ = r`、
+                    // `<for-iter>` 等 `for x in xs` 循环迭代器临时）→ 跳过；用户可见的裸 `&mut` 复制
+                    // 是「具名 &mut 局部 → 具名 &mut 局部」（`let b: &mut T = a` / `b = a`）。
+                    Rvalue::Use(src) => {
+                        if is_bare_mut_ref(types, f, src)
+                            && !is_internal_name(f, src)
+                            && is_mut_ref_ty(types, f, place)
+                            && place.projections.is_empty()
+                            && !is_internal_name(f, place)
+                        {
+                            bad = true;
+                        }
+                    }
+                    // 聚合字段拷贝裸 `&mut` 局部也拒绝（如 `HM(a)`/`(a,)` 存进用户局部 h/t）；
+                    // **例外**：目标为编译器临时 `tmp` —— 闭包 env 构造 `env_tmp = (&mut C,){copy a}`
+                    //（FnMut 捕获语义，编译器内部；不走用户可见别名）。用户聚合目标为具名局部（见 MIR
+                    // `_3 = aggregate HM { copy _2 }`）→ 仍拒绝。
+                    // 注：**胖引用构造** `_2 = aggregate &mut [T] { copy ptr, const len }` 的 `ty` 是
+                    // `Ref{..}`，字段是「指针+长度」表示（不是用户可见的 &mut 别名）→ 跳过；`&mut` 胖引用
+                    // 直接复制仍走上面的 `Use` 拒绝。
+                    Rvalue::Aggregate { ty, fields }
+                        if ty_contains_mut_ref(types, *ty, 0)
+                            && !matches!(types.data(*ty), l_types::TyData::Ref { .. })
+                            && place.projections.is_empty()
+                            && !is_internal_name(f, place) =>
+                    {
+                        for fld in fields {
+                            if let Some(p) = operand_place(fld) {
+                                // 字段来自**具名 &mut 局部**才是用户可见别名（`HM(a)`/`[a, a]`）；
+                                // 字段来自编译器 temp（`Rm(&mut m)` 的 `_tmp = ref mut m`）→ 不是复制用户别名。
+                                if is_bare_mut_ref(types, f, p) && !is_internal_name(f, p) {
+                                    bad = true;
+                                }
+                            }
+                        }
+                    }
+                    _ => {}
+                }
+                if bad {
+                    diags.push(
+                        Diagnostic::error(
+                            codes::BORROW_CONFLICT,
+                            f.span,
+                            "`&mut` 引用不能直接复制（`let b = a` / `b = a`）——会得到两个独占别名",
+                        )
+                        .with_help(
+                            "重借用写 `let b: &mut T = &mut *a`；共享写 `let b: &T = &*a`；或让 `b` 接管后不再用 `a`",
+                        ),
+                    );
+                }
+            }
+        }
+    }
     // B2-R7：**没有任何借用事实 → 借用检查不可能报任何诊断**（全部 BORROW-CONFLICT 都需 facts/state）。
     // 跳过 may-def / NLL / 数据流（对无借用的大函数（H3 100k 行、readall 等）是纯开销；旧实现 O(n²)）。
     if facts.is_empty() {
@@ -1829,6 +1873,78 @@ fn write_kind(place: &Place) -> Option<BorrowKind> {
         return None;
     }
     Some(BorrowKind::Mut)
+}
+
+/// B5-R23：目标是否是**编译器内部局部**（`tmp`/`_`/`<for-...>`/`<for-elem*>`/`closure_tmp`/`cap`/`binding`/
+/// `unbound*`/`<init-flag...>` 等）——这些是 lowering 生成、用户不可直接别名的临时，跳过 `&mut` 复制拒绝。
+fn is_internal_name(f: &MirFn, place: &Place) -> bool {
+    let Some(name) = f
+        .locals
+        .get(place.local.0 as usize)
+        .map(|l| l.name.as_str())
+    else {
+        return true;
+    };
+    matches!(
+        name,
+        "tmp" | "_" | "cap" | "binding" | "unbound" | "unbound_enum" | "closure_tmp"
+    ) || name.starts_with("<for-")
+        || name.starts_with("unbound")
+        || name.starts_with("<init-flag")
+}
+
+/// B5-R23：该局部类型是否「裸 `&mut T`」（直接引用且可变；不含切片/胖指针/聚合）。
+fn is_mut_ref_ty(types: &TypeTable, f: &MirFn, place: &Place) -> bool {
+    let Some(t) = place_ty_of(f, place) else {
+        return false;
+    };
+    matches!(types.data(t), l_types::TyData::Ref { mutable: true, .. })
+}
+
+/// B5-R23：操作数/地点是否是**裸 `&mut` 局部**（无投影，直接 `&mut T`）。
+fn is_bare_mut_ref(types: &TypeTable, f: &MirFn, place: &Place) -> bool {
+    place.projections.is_empty()
+        && f.locals
+            .get(place.local.0 as usize)
+            .is_some_and(|l| matches!(types.data(l.ty), l_types::TyData::Ref { mutable: true, .. }))
+}
+
+/// B5-R23：类型是否「含 `&mut` 引用」（用于拒绝把裸 `&mut` 局部复制进聚合字段）。
+fn ty_contains_mut_ref(types: &TypeTable, ty: l_types::TyId, depth: u32) -> bool {
+    if depth > 8 {
+        return false;
+    }
+    match types.data(ty) {
+        l_types::TyData::Ref { mutable, inner } => {
+            *mutable || ty_contains_mut_ref(types, *inner, depth + 1)
+        }
+        l_types::TyData::Slice(e) | l_types::TyData::Vec(e) | l_types::TyData::Box(e) => {
+            ty_contains_mut_ref(types, *e, depth + 1)
+        }
+        l_types::TyData::Array { elem, .. } => ty_contains_mut_ref(types, *elem, depth + 1),
+        l_types::TyData::Tuple(items) => items
+            .iter()
+            .any(|t| ty_contains_mut_ref(types, *t, depth + 1)),
+        l_types::TyData::Struct(sid) => types
+            .struct_def(*sid)
+            .map(|d| {
+                d.fields
+                    .iter()
+                    .any(|f| ty_contains_mut_ref(types, f.ty, depth + 1))
+            })
+            .unwrap_or(false),
+        l_types::TyData::Enum(id) => types
+            .enum_def(*id)
+            .map(|d| {
+                d.variants.iter().any(|v| {
+                    v.fields
+                        .iter()
+                        .any(|t| ty_contains_mut_ref(types, *t, depth + 1))
+                })
+            })
+            .unwrap_or(false),
+        _ => false,
+    }
 }
 
 fn collect_refs(rv: &Rvalue, out: &mut Vec<Borrow>, f: &MirFn) {

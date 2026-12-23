@@ -157,6 +157,16 @@
 - **回归**：`crates/lanc/tests/const_array_len.rs`（17 负例）、`crates/lanc/tests/const_len_expr.rs`（表达式正例 + 22 负例）、`l-types` 单测、`const_eval_ops.rs`/`const_eval_float_cast.rs`（共享语义）、`grammar_contract`（G-S-27..30）。
 - **证据**：`docs/l9.5/gl-11a-const-array-len-2026-12-19.md`、`docs/l9.5/gl-11a-const-len-expr-2026-12-19.md`、21 §253/§254。
 
+## P-160 GAP-03：引用复制不传播借用事实 / `&mut` 直接复制双独占别名（B5-R23/2026-12-23 恢复后首轮）
+
+- **缺陷（已修）**：l-borrow `Rvalue::Use` 的 pass-through 排除「两侧都是直接瘦 Ref、无投影、非胖指针」→ `let b = a`（a: `&T`/`&String`/`&E`/`&[T]`/`&str`）复制后写/移/重赋值被借用值不报：`let a: &String = &s; let b = a; s = string_from(..); string_len(b)` 旧 exit 0（UAF）；`&[i64]` 复制后 `vec_push` 悬垂；`&mut Vec` 直接复制旧 exit 0（双独占别名）。已覆盖：`&e` 创建、`&*a`/`&mut *a` 重借用、`&mut→&` Cast/unsized 重借用、引用进聚合/数组/Vec/字段/枚举载荷/Box。
+- **修复**：① `Rvalue::Use(p)` 统一传播（两侧含引用即 `add(p.local→place.local)`；共享复制合法别名，NLL 到 b 最后使用）；② 新增拒绝：`Statement::Assign { place, value: Use(src) }` 源/目标均**裸 `&mut T`**，或**聚合字段存裸 `&mut` 局部且目标为具名局部**（`HM(a)`）→ `E-BORROW-CONFLICT`「`&mut` 引用不能直接复制（`let b = a` / `b = a`）——会得到两个独占别名」+ help（`&mut *a`/`&*a`）；放在 `facts.is_empty()` 早退之前；③ 例外：闭包 env 构造（目标 `tmp`）与胖引用构造 `aggregate &mut [T] {ptr,len}`（`ty` 是 `Ref`）不误报；`&mut` 胖引用直接复制仍由 ② 拒绝；④ 删未用的 `is_fat_dyn`。
+- **允许**：`let b = a; 用 b; 再写 s`（NLL）；`&mut *m` 重借用；`&*a`；`&mut→&` 共享；`&E` 复制→使用→重赋值；复制未使用；`H(&vv)` 读后 push。
+- **仍拒**：复制后写/移原值（`E-BORROW-CONFLICT`）；`&mut` 直接复制/存入具名聚合（同上诊断）。
+- **坑/注意**：① 共享复制传播改变既有 NLL → 必须跑全量 `checks`（本轮抓到 R12/R14）；② **胖引用 MIR 是 `Aggregate { ty: &mut [T], fields:[ptr, const len] }`**，字段 ptr 是 `&mut ...` 局部——按“聚合含 &mut”一刀切会误杀 `&mut` 切片重借用；③ 闭包 env 是 `Aggregate (&mut C,){copy a}` 目标 `tmp`——跳过 `tmp`；④ 早退前扫描；⑤ `Rvalue::Use` 是 `Place` 非 `Operand`；⑥ 测试数 1769→**1770**（1774/6/1768/1770）；B2-R30 `checks` 399→400（2 处）。
+- **仍开放**：含 `&mut` 捕获的闭包值复制、临时 `consume(HM(a))`、`match`/闭包参数等复制路径、`&mut` move 语义/两阶段借用/生命周期；GAP-03 其余（FnOnce/Drop trait/字段级循环 flags/流敏感/线程锁 SMP/泛型 move/引用 match 绑定）。
+- **测试**：`checks.rs` 新 `ref_copy_borrow_propagation_run`（`--run` 28；6 负例）；`checks` 400/1 ignored；borrow/method/box/move/closure 全过。
+
 ## P-159 GL-11c `string_reverse(s) -> String` 按 UTF-8 码位反转（B5-R22/2026-12-23 白天续）：`@__man_str_reverse`；`Rvalue::StrReverse`
 
 - **背景**：String 缺 `reverse`（GL-11c 残项）。按**码位**反转（多字节不拆散）；不修改 s；分配新 String（字节长不变；空串 `{null,0,0}`；malloc 失败 panic）；一参 `&str`/`&mut str`/`&String`/`&mut String`。

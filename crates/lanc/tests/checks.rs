@@ -7685,7 +7685,7 @@ fn no_alloc_attribute_is_enforced() {
     );
 
     let indirect = source(
-        "noalloc_indirect.man",
+        "noalloc_indirect_f.man",
         "#[panic_handler]\nfn on_panic() ! {\n    loop { }\n}\nfn helper() i64 {\n    let p = alloc(8usize, 8usize)\n    free(p)\n    return 0i64\n}\n#[no_alloc]\nfn f() i64 {\n    return helper()\n}\n",
     );
     let (ok, stderr) = compile(&["--check"], &indirect);
@@ -9832,6 +9832,81 @@ fn string_reverse_utf8_run() {
             "fn f() i64 {\n    let x: i64 = string_reverse(\"a\")\n    return 0i64\n}\n",
             "E-TYPE-MISMATCH",
             "却得到 `String`",
+        ),
+    ];
+    for (name, body, code_want, needle) in negatives {
+        let src = source(name, body);
+        let (ok, stderr) = compile(&["--check"], &src);
+        assert!(!ok, "{name} 必须报错");
+        assert!(
+            stderr.contains(code_want) && stderr.contains(needle),
+            "{name} 诊断不对（期望 {code_want}/{needle}）：{stderr}"
+        );
+    }
+    let _ = std::fs::remove_dir_all(&home);
+}
+
+/// B5-R23（GAP-03 缺陷修复）：**引用复制传播借用事实 + 拒绝 `&mut` 直接复制**——
+/// 旧实现把「直接瘦 Ref 局部拷贝 `let b = a`」排除在 pass-through 之外（`&T`/`&String`/`&E`/`&[T]`/`&str`），
+/// 复制后对原值的写/移/重新赋值不报 → 悬垂；`&mut` 直接复制产生两个独占别名也不报。
+/// 现：① 共享引用复制沿 `p → place` 传播事实（借用到 b 的最后一次使用，NLL）；② `let b = a`（源为裸 `&mut T`）
+/// 或把裸 `&mut` 局部存进聚合字段（`HM(a)`）→ `E-BORROW-CONFLICT`「`&mut` 引用不能直接复制」；闭包 env 构造/
+/// 胖引用 `{ptr,len}` 聚合（编译器内部）不受影响。
+/// 正例（`--run` 期望 28 = 2+3+3+3+2+5+2+1+7）：`&String` 复制→读→随后重赋值；`&[i64]` 复制→读→随后 push；
+/// `&mut *m` 重借用；`&mut→&` 共享（`let su: &Vec = mu`）→读→经 mu 写；`&E` 复制→match→随后重赋值；
+/// 复制后未使用（NLL 允许）；结构体字段 `H(&vv)` 读→随后 push。
+/// 负例：`&String` 复制后写 s；`&[i64]` 复制后 push；`&E` 复制后重赋值；`&mut Vec` 直接复制；`&mut [i64]` 直接复制；
+/// `HM(a)` 存 &mut 字段 → 对应 `E-BORROW-CONFLICT`。
+#[test]
+fn ref_copy_borrow_propagation_run() {
+    let home = target_home("ref-copy-r23");
+    let ok = source(
+        "ref_copy.man",
+        "#[panic_handler]\nfn on_panic() ! {\n    loop { }\n}\n\nenum E {\n    A,\n    S(String),\n}\n\nstruct H {\n    r: &Vec<i64>,\n}\n\nfn main() i64 {\n    let mut s: String = string_from(\"ab\")\n    let a: &String = &s\n    let b: &String = a\n    let n1 = string_len(b) as i64\n    s = string_from(\"xyz\")\n    let n2 = string_len(s) as i64\n    let mut v: Vec<i64> = vec_new()\n    vec_push(v, 1i64)\n    vec_push(v, 2i64)\n    let sl: &[i64] = &v\n    let sl2: &[i64] = sl\n    let n3 = sl2[0usize] + sl2[1usize]\n    vec_push(v, 3i64)\n    let n4 = vec_len(v) as i64\n    let mut w: Vec<i64> = vec_new()\n    vec_push(w, 10i64)\n    let m: &mut Vec<i64> = &mut w\n    let m2: &mut Vec<i64> = &mut *m\n    vec_push(m2, 20i64)\n    let n5 = vec_len(w) as i64\n    let mut u: Vec<i64> = vec_new()\n    vec_push(u, 5i64)\n    let mu: &mut Vec<i64> = &mut u\n    let su: &Vec<i64> = mu\n    let n6 = su[0usize]\n    vec_push(mu, 6i64)\n    let n7 = vec_len(u) as i64\n    let mut e: E = E::S(string_from(\"q\"))\n    let rr: &E = &e\n    let r2: &E = rr\n    let n8 = match r2 { E::A => 0i64, E::S(_) => 1i64 }\n    e = E::A\n    let mut t: String = string_from(\"k\")\n    let ta: &String = &t\n    let _tb: &String = ta\n    t = string_from(\"mm\")\n    let mut vv: Vec<i64> = vec_new()\n    vec_push(vv, 7i64)\n    let h: H = H(&vv)\n    let n9 = h.r[0usize]\n    vec_push(vv, 8i64)\n    return n1 + n2 + n3 + n4 + n5 + n6 + n7 + n8 + n9\n}\n",
+    );
+    let (code, out, err) = run_in(&home, &["--run", ok.to_str().expect("utf8")]);
+    assert_eq!(
+        code,
+        Some(28),
+        "引用复制传播/重借用合法用例应返回 28（2+3+3+3+2+5+2+1+7）：{out}{err}"
+    );
+
+    let negatives: &[(&str, &str, &str, &str)] = &[
+        (
+            "refcopy_thin_write.man",
+            "fn f() i64 {\n    let mut s: String = string_from(\"a\")\n    let a: &String = &s\n    let b: &String = a\n    s = string_from(\"bb\")\n    return string_len(b) as i64\n}\n",
+            "E-BORROW-CONFLICT",
+            "无法写入 `s`",
+        ),
+        (
+            "refcopy_slice_push.man",
+            "fn f() i64 {\n    let mut v: Vec<i64> = vec_new()\n    vec_push(v, 1i64)\n    let sl: &[i64] = &v\n    let sl2: &[i64] = sl\n    vec_push(v, 2i64)\n    return sl2[0usize]\n}\n",
+            "E-BORROW-CONFLICT",
+            "无法写入 `v`",
+        ),
+        (
+            "refcopy_enum_reassign.man",
+            "enum E {\n    A,\n    S(String),\n}\n\nfn f() i64 {\n    let mut e: E = E::S(string_from(\"a\"))\n    let a: &E = &e\n    let b: &E = a\n    e = E::A\n    let n = match b { E::A => 7i64, E::S(_) => 3i64 }\n    return n\n}\n",
+            "E-BORROW-CONFLICT",
+            "无法写入 `e`",
+        ),
+        (
+            "refcopy_mut_copy.man",
+            "fn f() i64 {\n    let mut v: Vec<i64> = vec_new()\n    let a: &mut Vec<i64> = &mut v\n    let b: &mut Vec<i64> = a\n    vec_push(v, 1i64)\n    vec_push(b, 2i64)\n    return vec_len(v) as i64\n}\n",
+            "E-BORROW-CONFLICT",
+            "`&mut` 引用不能直接复制",
+        ),
+        (
+            "refcopy_mut_slice_copy.man",
+            "fn f() i64 {\n    let mut a: [i64; 2] = [1i64, 2i64]\n    let m: &mut [i64] = &mut a\n    let b: &mut [i64] = m\n    b[0usize] = 9i64\n    return a[0usize]\n}\n",
+            "E-BORROW-CONFLICT",
+            "`&mut` 引用不能直接复制",
+        ),
+        (
+            "refcopy_agg_mut.man",
+            "struct HM {\n    r: &mut Vec<i64>,\n}\n\nfn f() i64 {\n    let mut v: Vec<i64> = vec_new()\n    let a: &mut Vec<i64> = &mut v\n    let h: HM = HM(a)\n    vec_push(v, 1i64)\n    return vec_len(h.r) as i64\n}\n",
+            "E-BORROW-CONFLICT",
+            "`&mut` 引用不能直接复制",
         ),
     ];
     for (name, body, code_want, needle) in negatives {
