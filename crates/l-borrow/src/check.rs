@@ -490,13 +490,18 @@ fn check_fn(f: &MirFn, types: &TypeTable, diags: &mut Vec<Diagnostic>) {
     // R1 的 holder_base 会因“多基歧义”回退旧行为（`struct P { a: &mut i64, b: &mut i64 }` 的
     // `&mut *w.a`/`&mut *w.b` 写根漏）。这里在扫语句时记录 `(目标局部, 字段前缀) → 字段基贷款`，
     // 供创建期按前缀解析（字段前缀用 `{:?}` 串作 key，避免 Segment 未实现 Hash 的改动）。
-    let mut field_base: HashMap<(u32, String), RefBase> = HashMap::new();
+    let mut field_base: HashMap<(u32, Vec<Segment>), RefBase> = HashMap::new();
     // B6-R4：枚举变体 payload 基贷款——`let e = E::A(&mut x)` 聚合赋值按 (e, 变体, payload 下标) 记录基；
     // match 绑定 `E::A(r)`（`EnumPayload` 赋给 ref 局部 r）继承该基 → `&mut *r` 重借改挂 x。
     let mut enum_base: HashMap<(u32, u32, u32), RefBase> = HashMap::new();
     // B6-R3：聚合字段列表（目标、字段前缀、基）——创建事实后给对应事实标 `holder_path`，供 `*w.a`/`*w.b` 读写映射。
     let mut field_list: Vec<(u32, Vec<Segment>, RefBase)> = Vec::new();
-    for block in &f.blocks {
+    // B6-R5：**数组元素 / Vec 元素**按元素下标记基——数组按聚合下标 `[Field("#i")]`；Vec 在入口块按
+    // `vec_push` 推入序号 `[Field("#i")]`（`vec_push(v,&mut a)` 第 0 个 → #0）。非入口块 push / 重赋 /
+    // VecNew 重置；动态下标（常量下标缺失）→ `[Index]` key（混合基不映射，回退旧行为/保守）。
+    let mut vec_next: HashMap<u32, u32> = HashMap::new();
+    let mut vec_ambig: BTreeSet<u32> = BTreeSet::new();
+    for (bi, block) in f.blocks.iter().enumerate() {
         for stmt in &block.stmts {
             let Statement::Assign { place, value } = stmt else {
                 continue;
@@ -523,7 +528,7 @@ fn check_fn(f: &MirFn, types: &TypeTable, diags: &mut Vec<Diagnostic>) {
                                 for (fld, b) in sd.fields.iter().zip(bases.iter()) {
                                     if let Some(b) = b {
                                         let seg = vec![Segment::Field(fld.name.clone())];
-                                        let key = (target, format!("{seg:?}"));
+                                        let key = (target, seg.clone());
                                         field_base.insert(key, b.clone());
                                         field_list.push((target, seg, b.clone()));
                                     }
@@ -534,26 +539,35 @@ fn check_fn(f: &MirFn, types: &TypeTable, diags: &mut Vec<Diagnostic>) {
                             for (i, b) in bases.iter().enumerate().take(ts.len()) {
                                 if let Some(b) = b {
                                     let seg = vec![Segment::Field(i.to_string())];
-                                    let key = (target, format!("{seg:?}"));
+                                    let key = (target, seg.clone());
                                     field_base.insert(key, b.clone());
                                     field_list.push((target, seg, b.clone()));
                                 }
                             }
                         }
                         l_types::TyData::Array { .. } => {
-                            // 数组：`Index` 不记具体下标 → 仅当所有元素同基时记录（混合基回退旧行为）。
-                            let first = bases.first().cloned().flatten();
-                            if let Some(fb) = &first {
-                                if !bases.is_empty()
-                                    && bases.iter().all(|b| {
-                                        b.as_ref()
-                                            .is_some_and(|x| x.root == fb.root && x.path == fb.path)
-                                    })
-                                {
-                                    let seg = vec![Segment::Index];
-                                    let key = (target, format!("{seg:?}"));
-                                    field_base.insert(key, fb.clone());
-                                    field_list.push((target, seg, fb.clone()));
+                            // B6-R5：数组按**元素下标**记基（`[Field("#0")]`、`[Field("#1")]`；`arr[0]` 字面量
+                            // 常量下标可精确到元素）；另若全部元素同基，再记 `[Index]` 作动态下标回退。
+                            let mut all_same: Option<&RefBase> = None;
+                            let mut same = true;
+                            for (i, b) in bases.iter().enumerate() {
+                                match b {
+                                    Some(b) => {
+                                        let seg = vec![Segment::Field(format!("#{i}"))];
+                                        field_base.insert((target, seg.clone()), b.clone());
+                                        field_list.push((target, seg, b.clone()));
+                                        match all_same {
+                                            None => all_same = Some(b),
+                                            Some(f) if f.root == b.root && f.path == b.path => {}
+                                            Some(_) => same = false,
+                                        }
+                                    }
+                                    None => same = false,
+                                }
+                            }
+                            if same {
+                                if let Some(fb) = all_same {
+                                    field_base.insert((target, vec![Segment::Index]), fb.clone());
                                 }
                             }
                         }
@@ -575,6 +589,49 @@ fn check_fn(f: &MirFn, types: &TypeTable, diags: &mut Vec<Diagnostic>) {
                         _ => {}
                     }
                 }
+                continue;
+            }
+            // B6-R5：`vec_push(v, &mut a)` —— 入口块按推入序号记元素基（`[Field("#i")]`）；非入口块 → 歧义。
+            if let Rvalue::VecPush { vec: v, value, .. } = value {
+                if v.projections.is_empty() {
+                    let vl = v.local.0;
+                    let vb = match value {
+                        Operand::Copy(p) | Operand::Move(p) if p.projections.is_empty() => {
+                            ref_bases.get(&p.local.0).cloned().flatten()
+                        }
+                        _ => None,
+                    };
+                    if bi != 0 {
+                        vec_ambig.insert(vl);
+                    } else if !vec_ambig.contains(&vl) {
+                        let idx = *vec_next.entry(vl).or_insert(0);
+                        if let Some(vb) = vb {
+                            let seg = vec![Segment::Field(format!("#{idx}"))];
+                            field_base.insert((vl, seg.clone()), vb.clone());
+                            field_list.push((vl, seg, vb));
+                        }
+                        vec_next.insert(vl, idx + 1);
+                    }
+                }
+                continue;
+            }
+            // B6-R5：`VecNew` → 重置该 vec 的推入计数与元素基。
+            if let Rvalue::VecNew { .. } = value {
+                field_base.retain(|(v, _), _| *v != target);
+                field_list.retain(|(v, _, _)| *v != target);
+                vec_next.insert(target, 0);
+                vec_ambig.remove(&target);
+                continue;
+            }
+            // B6-R5：其它对 Vec 局部的裸赋值（移动/复制/未知构造）→ 元素基来源不明 → 歧义（清掉映射）。
+            let target_is_vec = f
+                .locals
+                .get(target as usize)
+                .is_some_and(|l| matches!(types.data(l.ty), l_types::TyData::Vec(_)));
+            if target_is_vec {
+                field_base.retain(|(v, _), _| *v != target);
+                field_list.retain(|(v, _, _)| *v != target);
+                vec_ambig.insert(target);
                 continue;
             }
             let target_is_ref = f
@@ -734,17 +791,29 @@ fn check_fn(f: &MirFn, types: &TypeTable, diags: &mut Vec<Diagnostic>) {
                     // Deref 前有字段/下标前缀）→ 基贷款：B6-R2 先按**字段前缀**查（多基字段各归各的
                     // `&mut *w.a`/`&mut *w.b`），再回退 R1 的整持有者唯一基（holder_base）；改挂基 root + 祖先链。
                     if !rewritten {
-                        if let Some(dpos) = b.path.iter().position(|s| matches!(s, Segment::Deref))
+                        // B6-R1/R2/R4/R5：经聚合/字段/数组/Vec 元素里保存的引用重借用（root=h 非 ref 局部）
+                        // → 用**最后一个 Deref** 作重借用点；前缀 key：含 Index → 最后一个 Index 的常量下标
+                        //（`[Field("#i")]`）；否则前缀本身（`[Field r]` / tuple `[Field "0"]`）。
+                        // 先查字段/元素基（field_base），回退 R1 的整持有者唯一基（holder_base）。
+                        if let Some(dpos) = b.path.iter().rposition(|s| matches!(s, Segment::Deref))
                         {
                             if dpos > 0 {
-                                let prefix: Vec<Segment> = b.path[..dpos].to_vec();
-                                let hb = field_base
-                                    .get(&(b.root, format!("{prefix:?}")))
-                                    .cloned()
-                                    .or_else(|| match holder_base.get(&b.root) {
+                                // 注：`place` 是赋值目标（`_q = ref mut ...`），不是 Ref 自身的 place；实际投影在
+                                // `value = Rvalue::Ref { place, .. }` 里（下标常量信息在那里）。非直接 Ref 值回退路径段。
+                                let key = match value {
+                                    Rvalue::Ref { place: rp, .. }
+                                        if rp.projections.len() >= dpos =>
+                                    {
+                                        key_from_projections(&rp.projections[..dpos], f)
+                                    }
+                                    _ => b.path[..dpos].to_vec(),
+                                };
+                                let hb = field_base.get(&(b.root, key)).cloned().or_else(|| {
+                                    match holder_base.get(&b.root) {
                                         Some(Some(h)) => Some(h.clone()),
                                         _ => None,
-                                    });
+                                    }
+                                });
                                 if let Some(hb) = hb {
                                     let h = b.root;
                                     let rest: Vec<Segment> = b.path[dpos + 1..].to_vec();
@@ -1193,6 +1262,54 @@ fn holder_fact(facts: &[Borrow], state: &BTreeSet<usize>, holder: u32) -> Option
     found
 }
 
+/// B6-R5：重借用/访问前缀 key——含 Index 时取**最后一个 Index** 的常量下标 → `[Field("#i")]`；
+/// `const_index` 缺失（Vec/数组下标经局部中继）时尝试从该局部唯一的常量赋值解析；仍未知 → `[Index]`；
+/// 无 Index → 前缀本身（struct 字段 `[Field r]`、tuple `[Field "0"]`）。
+fn key_from_projections(ps: &[Projection], f: &MirFn) -> Vec<Segment> {
+    let mut last_idx: Option<(Option<u64>, u32)> = None;
+    for p in ps {
+        if let Projection::Index {
+            const_index, index, ..
+        } = p
+        {
+            last_idx = Some((*const_index, index.0));
+        }
+    }
+    match last_idx {
+        Some((ci, l)) => match ci.or_else(|| const_local_value(f, l)) {
+            Some(i) => vec![Segment::Field(format!("#{i}"))],
+            None => vec![Segment::Index],
+        },
+        None => ps.iter().map(seg_of).collect(),
+    }
+}
+
+/// B6-R5：从函数 MIR 找局部唯一的常量整数赋值（`_9 = const 0u64`；Vec/数组下标中继局部）。
+fn const_local_value(f: &MirFn, local: u32) -> Option<u64> {
+    let mut found: Option<u64> = None;
+    for block in &f.blocks {
+        for stmt in &block.stmts {
+            if let Statement::Assign { place, value } = stmt {
+                if place.projections.is_empty() && place.local.0 == local {
+                    match value {
+                        Rvalue::Const(l_mir::mir::ConstValue::Int { value, .. }) => {
+                            let v = *value;
+                            match found {
+                                None => found = Some(v),
+                                Some(prev) if prev == v => {}
+                                Some(_) => return None,
+                            }
+                        }
+                        Rvalue::Const(_) => {}
+                        _ => return None,
+                    }
+                }
+            }
+        }
+    }
+    found
+}
+
 /// 投影路径转 `Segment`。
 fn seg_of(p: &Projection) -> Segment {
     match p {
@@ -1229,20 +1346,18 @@ fn map_read_place(
                 Some(fid),
             ));
         }
-        // B6-R1：经**聚合/字段/数组元素里保存的引用**访问（`*w.r` / `*arr[i]`）——根局部 w 不是 ref
-        // 局部，但 holder_fact(w) 给出其基贷款（root=s）；映射到基 root + Deref 之后余下投影，并排除
-        // holder 自身的事实（`*w.r` 读/写与 w 的贷款不自冲突；与派生的 q 事实冲突）。
+        // B6-R1/R3/R5：经**聚合/字段/数组/Vec 元素里保存的引用**访问（`*w.r` / `*arr[i]` / `*v[i]`）——
+        // 根局部 w 不是 ref 局部；用**最后一个 Deref** 作被重借用点，前缀 key 见 `key_from_projections`
+        //（含 Index → 常量下标 `[Field("#i")]`）；先按 `holder_path == key` 选事实，再回退唯一基。
         let segs: Vec<Segment> = place.projections.iter().map(seg_of).collect();
-        if let Some(dpos) = segs.iter().position(|s| matches!(s, Segment::Deref)) {
+        if let Some(dpos) = segs.iter().rposition(|s| matches!(s, Segment::Deref)) {
             if dpos > 0 {
-                // B6-R3：先按**字段前缀**找 `holder_path` 匹配的事实（多基字段 `*w.a`/`*w.b` 各归各的）；
-                // 找不到（唯一基/旧形态 holder_path 为空）再回退 R1 的 `holder_fact` 整持有者唯一基。
-                let prefix = &segs[..dpos];
+                let key = key_from_projections(&place.projections[..dpos], f);
                 let mut matched = None;
                 let mut n = 0usize;
                 for &id in state {
                     let fct = &facts[id];
-                    if fct.holder == Some(place.local.0) && fct.holder_path == prefix {
+                    if fct.holder == Some(place.local.0) && fct.holder_path == key {
                         if matched.is_none() {
                             matched = Some(id);
                         }

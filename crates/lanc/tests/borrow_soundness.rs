@@ -919,3 +919,63 @@ fn enum_payload_reborrow_keeps_base_loan() {
         &format!("{edef}fn main() i64 {{\n    let mut x: i64 = 1i64\n    let e = E::A(&mut x)\n    let n: i64 = match e {{\n        E::A(r) => *r,\n        E::B => 0i64\n    }}\n    return n\n}}\n"),
     );
 }
+
+// ---------------------------------------------------------------- B6-R5（GAP-03）：数组 / Vec 元素按元素下标的基贷款
+/// B6-R5（GAP-03 续）：R1–R4 只覆盖“唯一基/字段前缀（`[Index]` 不记下标）”——混合基数组
+/// `let arr: [&mut i64; 2] = [&mut a, &mut b]; let q = &mut *arr[0]; a = 5; *q` 与
+/// `Vec<&mut i64>` 两次 `vec_push` 后 `&mut *v[0]` + 写根旧允许（`arr[1]`/`v[1]` 同）。
+/// 修：数组聚合按元素下标记基 `[Field("#i")]`；Vec 在入口块按 `vec_push` 推入序号记 `[Field("#i")]`；
+/// 重借用/读写用**最后一个 Deref** 定位元素、用 `key_from_projections`（Index 常量下标，含经局部常量
+/// 中继如 `_9 = const 0u64`）选元素基。字段拆分保持：`q=arr[0]` 时写/读 `arr[1]` 的 b 允许。
+/// 正例：数组拆分写 b、读 `*arr[1]`、Vec 拆分写 b、读 `*v[1]`。
+#[test]
+fn array_vec_element_reborrow_keeps_element_loan() {
+    let rej = |name: &str, src: &str| {
+        let s = format!("{HEADER}\n{src}");
+        let (ok, err) = check(name, &s);
+        assert!(!ok, "[{name}] 应被拒绝：\n{s}");
+        assert!(
+            err.contains("E-BORROW-CONFLICT"),
+            "[{name}] 应含 E-BORROW-CONFLICT：{err}"
+        );
+    };
+    let acc = |name: &str, src: &str| {
+        let s = format!("{HEADER}\n{src}");
+        let (ok, err) = check(name, &s);
+        assert!(ok, "[{name}] 不应被拒绝：{err}\n{s}");
+    };
+    let arr_head = "fn main() i64 {\n    let mut a: i64 = 1i64\n    let mut b: i64 = 2i64\n    let arr: [&mut i64; 2] = [&mut a, &mut b]\n";
+    let vec_head = "fn main() i64 {\n    let mut a: i64 = 1i64\n    let mut b: i64 = 2i64\n    let mut v: Vec<&mut i64> = vec_new()\n    vec_push(v, &mut a)\n    vec_push(v, &mut b)\n";
+    rej(
+        "b6r5_array_first_write_root",
+        &format!("{arr_head}    let q: &mut i64 = &mut *arr[0]\n    a = 5i64\n    *q = 6i64\n    return a\n}}\n"),
+    );
+    rej(
+        "b6r5_array_second_write_root",
+        &format!("{arr_head}    let q: &mut i64 = &mut *arr[1]\n    b = 5i64\n    *q = 6i64\n    return b\n}}\n"),
+    );
+    rej(
+        "b6r5_vec_first_write_root",
+        &format!("{vec_head}    let q: &mut i64 = &mut *v[0]\n    a = 5i64\n    *q = 6i64\n    return a\n}}\n"),
+    );
+    rej(
+        "b6r5_vec_second_write_root",
+        &format!("{vec_head}    let q: &mut i64 = &mut *v[1]\n    b = 5i64\n    *q = 6i64\n    return b\n}}\n"),
+    );
+    acc(
+        "b6r5_array_split_write_other",
+        &format!("{arr_head}    let q: &mut i64 = &mut *arr[0]\n    b = 5i64\n    *q = 6i64\n    let n: i64 = *q\n    return n + b\n}}\n"),
+    );
+    acc(
+        "b6r5_array_read_other",
+        &format!("{arr_head}    let q: &mut i64 = &mut *arr[0]\n    let n: i64 = *arr[1]\n    *q = 6i64\n    return n + *q\n}}\n"),
+    );
+    acc(
+        "b6r5_vec_split_write_other",
+        &format!("{vec_head}    let q: &mut i64 = &mut *v[0]\n    b = 5i64\n    *q = 6i64\n    let n: i64 = *q\n    return n + b\n}}\n"),
+    );
+    acc(
+        "b6r5_vec_read_other",
+        &format!("{vec_head}    let q: &mut i64 = &mut *v[0]\n    let n: i64 = *v[1]\n    *q = 6i64\n    return n + *q\n}}\n"),
+    );
+}
