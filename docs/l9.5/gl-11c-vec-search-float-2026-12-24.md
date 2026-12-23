@@ -35,7 +35,7 @@ R12 让 `vec_sort(Vec<f64>/Vec<f32>)` 可用（NaN 最大、-0/+0 相等），�
 - `cargo test -p lanc --test checks vec_`：**38 passed**；`checks` 405→**406**（1 ignored）；总测试 1786→**1787**（1791 tests / 6 ignored / cargo-passed 1785 / +2 rerun=1787）；bins 129；诊断码 102。
 - `evidence -Update` → 129/1791/6/1785/1787；`-CheckOnly` OK（B2 `checks` 406/1 ignored 同步）；`clippy -p l-hir -p l-codegen-llvm --all-targets -- -D warnings` 通过。
 - 全量门：**通过：`05:08:54–05:20:49`（714.9s ≈11.9min；exit 0；1787 passed / 0 failed / 6 ignored / 146 行；QEMU 8/8 PASS；`QUALITY GATE PASSED`；`EVIDENCE COUNTS OK`；docs Step PASS；孤儿 0）**；窗口 `635be166..HEAD`（无他人提交）；**H3 8h 窗口约 06:02 到点（结果待 Lead/verify 复核；未复核不更新 E02/IR-24/29FI）**；committed crates 仅 `crates/l-hir`+`l-codegen-llvm`+`tests/checks.rs`（其余 crates/Cargo/check.ps1/ci.yml 零改动）；发布冻结 D121–D138：`release.yml` 已停（`56b9f52b`）；R13 只跑 CI。
-- CI：B6 起仅 `ci`（`release.yml` 已停 `56b9f52b`；D121–D138 发布冻结）；dev-latest 仍存在（R27；非 C+3；IR-39 将删除/尚未删；不新增/不宣传；不得写“已删”）；C+3 仅内部冻结；无发布。
+- CI：**R13（`31494a33`）CI success（仅 `ci`：4 job 全绿；release 未触发——D121–D138 发布冻结，`release.yml` 已停 `56b9f52b`；无新 dev-latest/Release；H3 8h 窗口约 06:02 到点，结果待 Lead/verify 复核，未复核不更新 E02/IR-24/29FI）**；dev-latest 仍存在（R27 `bba86dac`；非 C+3；IR-39 将删除/尚未删；不新增/不宣传；不得写“已删”）；C+3 仅内部冻结（D119/D120；IR-35/IR-38 OPEN）；29FI 22/7/0/0；F-02/F-03/F-04 不变；无发布；P0 不 waiver；L2。
 
 ## 6. 边界（诚实）
 - contains/position 的 NaN 语义是 **IEEE 不相等**（≠ 排序总序里 NaN 间相等）；binary_search 用排序总序（NaN 最大；NaN 键可能返回任一 NaN 下标，取决于二分中点；NaN 元素对非 NaN 键向左收缩）；`-0.0`/`+0.0` 在查找/排序均相等；不校验有序。
