@@ -7,7 +7,7 @@
   "auto_round_status": "B6-R1 完成（GAP-03 聚合/字段/数组引用重借用链；borrow_soundness 48；测试 1775；门 1775/0/6/146+QEMU 8/8；R1 CI 待回填）；B6-R2–R40 自动继续（goal max=40 active）",
   "handoff_doc": "C:/Users/20823/Desktop/Man语言开发/规划清单/Man交接清单.md（2026-12-19 迁入项目仓；滚动交接清单：每轮结束直接覆盖“进行到哪一步/下一步做什么”；无 workspace 镜像；已列入 workspace 恢复清单检查）",
   "final_audit": "docs/l9.5/final-audit-2026-12-18-100.md（100/100 收口审计：91–100 已完成/未做/问题/继续方式；Gate-L 未过、无发布；额度用尽→自动轮次停止，需用户续期后从第 243 轮继续）；90/90 见 docs/l9.5/final-audit-2026-12-18-90.md；80/80 见 docs/l9.5/final-audit-2026-12-18-80.md；70/70 见 docs/l9.5/final-audit-2026-12-17-70.md；60/60 见 final-audit-2026-12-17-60.md；50/50 见 final-audit-2026-12-16-50.md",
-  "updated_at": "2026-12-23T21:33:04+08:00",
+  "updated_at": "2026-12-23T22:35:00+08:00",
   "commit": "c5f02341",
   "docs_commit": "4071026d",
   "worktree_clean": false,
@@ -1024,6 +1024,18 @@
       ],
       "style": "anime/cel-shaded neon purple spider lily: 6 tall arched recurved wavy petals, 6 long glowing stamens/anthers, glowing core, ink outlines, hard cel shadows, rim lights, aura, sparkles, pollen; white bg; no text",
       "suggested": "Man=anime-bud; Pure=anime-bloom; not integrated; no release"
+    },
+    "ink_concept": {
+      "status": "draft_pending_user_approval",
+      "dir": "assets/brand/man-icon/concepts",
+      "files": [
+        "ink-purple-spiderlily.png",
+        "ink-sheet.png",
+        "make_ink.py"
+      ],
+      "style": "ink-wash/watercolour purple single spider lily, side/three-quarter view; white bg; no text; distinct petals and core; 7 long stamens with clear anther dots; splatters and pale washes; no leaves; short stem",
+      "reference": "user OIP-C.webp (multi-flower watercolor spider lily, side view); adapted to single purple ink-wash",
+      "suggested": "could be Man/Pure shared illustration; simplified version for small icon; not integrated; no release"
     }
   },
   "mainline_batch": "B6 R1–R40（2026-12-23 21:0x 用户重开；起点 main `c858192a`；台账 `mainline-40-rounds-2026-12-23-b6.md`；B5 于 R28/40 终止、历史保留；新 goal goal-4a9602e2-3785-4248-9ef6-f1ab11aa7ad9 max=40 active/armed 每轮自动继续；B6 从第一轮重新计数）",
