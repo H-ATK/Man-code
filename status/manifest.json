@@ -7,7 +7,7 @@
   "auto_round_status": "B6-R16 完成（GAP-03 移动/字段移动重挂；borrow_soundness 58；测试 1790；门 1790/0/6/146+QEMU 8/8；R16 CI 待回填）；B6-R17–R40 自动继续（goal max=40 active）",
   "handoff_doc": "C:/Users/20823/Desktop/Man语言开发/规划清单/Man交接清单.md（2026-12-19 迁入项目仓；滚动交接清单：每轮结束直接覆盖“进行到哪一步/下一步做什么”；无 workspace 镜像；已列入 workspace 恢复清单检查）",
   "final_audit": "docs/l9.5/final-audit-2026-12-18-100.md（100/100 收口审计：91–100 已完成/未做/问题/继续方式；Gate-L 未过、无发布；额度用尽→自动轮次停止，需用户续期后从第 243 轮继续）；90/90 见 docs/l9.5/final-audit-2026-12-18-90.md；80/80 见 docs/l9.5/final-audit-2026-12-18-80.md；70/70 见 docs/l9.5/final-audit-2026-12-17-70.md；60/60 见 final-audit-2026-12-17-60.md；50/50 见 final-audit-2026-12-16-50.md",
-  "updated_at": "2026-12-24T07:58:00+08:00",
+  "updated_at": "2026-12-24T08:05:00+08:00",
   "commit": "c5f02341",
   "docs_commit": "4071026d",
   "worktree_clean": false,
@@ -782,15 +782,15 @@
     "note": "C+2 E2；含 install.sh FI-FIND-01 P0/FI-FIND-02 P1（P10 初步）→ 不可 release-ready/发布阻断；C+3 已冻结候选（D119/D120；非 release-ready/未发布）；C/C+1/C+2 归档保留；B5 不入"
   },
   "open_ir": {
-    "version": "v17",
-    "independent_commit": "c9ca2ed3",
+    "version": "v18",
+    "independent_commit": "adb4a4a3",
     "findings_total": 40,
     "counts": {
-      "CLOSED_BY_REVIEW": 22,
+      "CLOSED_BY_REVIEW": 23,
       "CLOSED_WITH_LIMITATIONS": 1,
       "FIXED": 4,
       "PARTIAL": 4,
-      "OPEN": 9
+      "OPEN": 8
     },
     "open_p0": [
       "IR-01",
@@ -802,15 +802,14 @@
       "IR-29",
       "IR-35",
       "IR-38",
-      "IR-39",
-      "IR-40"
+      "IR-39"
     ],
     "open_p1": [],
     "ir24": "CLOSED_BY_REVIEW (H3 8h; D140)",
     "ir29": "OPEN (D16/smoke discrepancy; H3 does not close)",
-    "ir39": "OPEN (dev-latest R27 still public per P17 API; user to delete/decide; C+3 not uploaded)",
-    "ir40": "OPEN (P2 status lag; Lead fixed D143/D144/D145; R1/R6/R7 pending independent P18c; if accepted -> CLOSED_BY_REVIEW, v18 CLOSED 23/OPEN 8)",
-    "note": "E02 executed; P0 overall not closed; H3 does not close IR-29; F-03/F-02 OPEN; F-04 CWL; C+3 frozen; no release; P0 not waived; L2; B6-R16 688ca501 gate attempt1 passed, CI pending; IR-40 pending P18c"
+    "ir39": "OPEN (dev-latest R27 still public; user to delete/decide; C+3 not uploaded)",
+    "ir40": "CLOSED_BY_REVIEW (P2 status lag; P17 2413164a -> D143/D144/D145 -> P18c adb4a4a3; D146)",
+    "note": "E02 executed; P0 overall not closed; H3 does not close IR-29; F-03/F-02 OPEN; F-04 CWL; C+3 frozen; no release; P0 not waived; L2; IR-40 closed; P19 pending verify/docs/R16/IR-39"
   },
   "install": "F-04 带限制关闭：C+2 clean Win11/持久重启/升级回滚、clean Linux VM 59/0/2、Fedora 43 28/0、Rocky 10.3 33/0/1 已做；RHEL/Rocky 9 不支持；真机/物理/arm64/Inno 内部/硬断电 Windows 仍限；C+2 含 install.sh 缺陷→不可 release-ready；C+3 已冻结候选（D119/D120；非 release-ready/未发布）",
   "ci": "**D121–D128 发布冻结**：`release.yml` 已停（主线 `56b9f52b`；D126 核对）；**B6 R1–R15 仅 ci（R15 CI success；release 未触发）**；dev-latest 仍存在（R27 `bba86dac`；非 C+3；IR-39：用户将删除、尚未删；不新增/不宣传；不得写“已删”）；C+3 仅内部冻结候选（D119/D120；非 release-ready/未发布；IR-35/IR-38 OPEN）；**29FI 23/6/0/0**；F-02/F-03/F-04 不变；E4 `9b504a93` CI success；无发布；P0 不 waiver；L2。",
@@ -1119,7 +1118,7 @@
     "severity": "P2",
     "note": "dev-latest prerelease still public (R27/B5; non-C+3; id 479127198; updated 20:20:59+08; tag dev-latest->ad1369bb); user said will delete; P14 flag wording inconsistency; pending user deletion of Release+tag + recheck; if kept historical, correct D124/D126/AGENTS/HANDOFF; no C+3 upload; release.yml remains disabled"
   },
-  "independent_commit": "2413164a",
+  "independent_commit": "adb4a4a3",
   "brand_icon": {
     "status": "design_asset_generated_not_integrated",
     "date": "2026-12-23",
@@ -1289,7 +1288,7 @@
     ]
   },
   "ir40": {
-    "status": "OPEN",
+    "status": "CLOSED_BY_REVIEW",
     "severity": "P2",
     "type": "status/reporting lag, non-product/non-blocking",
     "reported_by": "independent P17 (2413164a)",
@@ -1300,7 +1299,8 @@
       "F-04 L27/L44 stale H3/29FI status"
     ],
     "fix": "Lead D143/D144/D145: manifest/AGENTS/HANDOFF/F-04 synchronized; R1 (HANDOFF L7) fixed D145; R2-R5 fixed D144; R6/R7 fixed D145; no product change; F-04 CWL conclusion unchanged",
-    "pending": "independent P18c recheck; if accepted -> CLOSED_BY_REVIEW; open_ir v18 (40/CLOSED 23/OPEN 8; OPEN P0 3 + P2 5: IR-28/29/35/38/39); Lead sync v18",
-    "does_not_change": "F-03/F-02 OPEN; F-04 CWL; H3/E02/IR-24/29FI; counts v17 40/OPEN 9; P0 not waived; L2"
+    "pending": "closed; no further action",
+    "does_not_change": "F-03/F-02 OPEN; F-04 CWL; H3/E02/IR-24/29FI; counts v18 40/CLOSED 23/OPEN 8; P0 not waived; L2",
+    "close": "independent P18c adb4a4a3; Lead accepted D146; closure chain P17 2413164a -> D143 d8a9e610 -> D144 7aad3a99 -> D145 52ca5668 -> P18c adb4a4a3"
   }
 }
