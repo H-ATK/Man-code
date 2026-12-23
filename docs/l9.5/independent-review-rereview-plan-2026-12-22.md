@@ -318,3 +318,19 @@
   5. **H3 后续（如需要）**：单次 8h、非静默并发——若需要性能/多夜稳定性结论另行设计（本 H3 不作性能基准）；H3 JSON 20MB 本地归档；200-deep/iterations_requested 摘要可读性（非阻断）。
   6. **C+3/发布**：C+3 内部冻结候选；发布冻结 D121–D126；正式发布待 1.0 全清单+全部门+全测试/验收+用户明确同意；C+2 保留（DEFECT 2；只读）；C+1/C 保留；B5 不入；P0 不 waiver；L2。
   7. **P0/Gate-L**：GAP-25/GL-11 主线（B6-R15+）；P0 IR-01/02/03；F-02 余项/F-03；IR-24 已关；IR-28/29；P16 复核。
+
+---
+
+## 24. P16（verify H3 合并 + 日志编码/证据口径更正）与 P17 触发（2026-12-24 06:35–06:45）
+
+> 详证：`independent-review-p16-h3-verify-merge-2026-12-24.md`；矩阵 P16；状态 v16。
+
+- **已核（P16）**：verify `1d880b94` 与 P15 一致（哈希/计数/200-deep/启动/并发/29FI 23-6-0-0/readiness 4-24-0-4-1-0）；P15 更正：log.txt 混合编码（非纯 UTF-8；SHA 不变；verify 去 NUL 归一化通过）；H3 在 C+2 E2（非 C+3/E4）记录限制；IR-24 维持 CLOSED_BY_REVIEW；E02 EXECUTED；29FI 23/6/0/0；39 发现 22+1/4/4/8；H3 不关 IR-29；IR-39 dev-latest R27 仍公开待用户；C+3 内部冻结；发布冻结；F-03/F-02/F-04 不变；P0 不 waiver；L2。
+- **P17 触发/复评项**：
+  1. **Lead 回填**：manifest（h3 verified/IR-24 closed；E02 EXECUTED；29FI 23/6/0/0；readiness 24）、HANDOFF、F-04、19、总览/手册；摘要 log 编码标注更正；H3 JSON 20MB 本地归档说明。
+  2. **IR-39**：用户/Lead 删除 dev-latest（R27 Release+tag）或保留历史+更正 D126/AGENTS/D124/HANDOFF；C+3 永不上传；release.yml 保持停用；P17 复核。
+  3. **IR-38**：owner 修复/决定（doctor 告警/诊断码+可行动恢复；D16 语义）或文档化限制+测试；verify/P17。
+  4. **IR-35/29FI 6 PARTIAL**：B01/B02/B03/B04/D01/E03；C+3 Rocky/RHEL/Fedora、musl/C+2 LLVM、clean-SDK env、全新快照/离线；F-04/F-03 不因此关闭。
+  5. **H3 后续（如需要）**：C+3/E4 级 H3、多夜/静默主机/性能基准另行设计（本 H3 不作性能基准）；单次 8h/并发限制保留；P17。
+  6. **C+3/发布**：C+3 内部冻结候选；发布冻结；正式发布待 1.0 全清单+全部门+全测试/验收+用户明确同意；C+2 保留（DEFECT 2；只读）；C+1/C 保留；B5 不入；P0 不 waiver；L2。
+  7. **P0/Gate-L**：GAP-25/GL-11（B6-R15+）；P0 IR-01/02/03；F-02 余项/F-03；IR-24 已关；IR-28/29；P17 复核。

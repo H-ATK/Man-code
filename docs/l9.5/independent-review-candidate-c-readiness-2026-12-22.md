@@ -432,3 +432,13 @@
 - **意见**：E02 → **EXECUTED_VERIFY**；IR-24 → **CLOSED_BY_REVIEW**（限制随证据；H3 不关 IR-29）；29FI → **23/6/0/0**（剩余 B01/B02/B03/B04/D01/E03；非 29/29）；39 发现 → CLOSED_BY_REVIEW **22**（含 IR-24）+ CLOSED_WITH_LIMITATIONS 1 + FIXED 4 + PARTIAL 4 + **OPEN 8**（P0 3：IR-01/02/03；P2 5：IR-28/29/35/38/39）。
 - **P0**：E01/E02 用例已执行但 P0 整体未关（Gate-L P0/GAP-03/07/25；6 PARTIAL；物理/arm64）；P0 不 waiver；不写 29/29。
 - **不变**：F-03/F-02 OPEN；F-04 CLOSED_WITH_LIMITATIONS；IR-35/38/39 OPEN（IR-39 dev-latest R27 仍公开，待用户）；C+3 内部冻结候选；发布冻结；无 release；Gate-L NOT PASSED；1.0 未完成；L2。
+
+---
+
+## 19. P16：H3 复核合并与日志编码/证据口径更正（2026-12-24 06:35–06:45）
+
+> 详证：`independent-review-p16-h3-verify-merge-2026-12-24.md`；矩阵 P16；状态 v16；复评 §24。
+
+- verify `1d880b94` 与 P15 一致：H3 8h（5639/5639/0；28803.08s；H3_EXIT=0；H3 SOAK PASSED；200-deep 预期负例）；**E02 → EXECUTED；IR-24 → CLOSED_BY_REVIEW（维持）；29FI → 23/6/0/0；readiness 24 版 4/24/0/4/1/0**；H3 不关 IR-29；IR-28/35/38/39 OPEN。
+- 更正：`h3-overnight-c2.log.txt` 为混合编码（BOM+ASCII 头+UTF-16LE 段+ASCII 尾；297,228 NUL；SHA `30aa0fcb…` 不变）；verify 去 NUL 归一化复核通过；P15 结论不变；建议 Lead 摘要更正“UTF-8”标注（非阻断/非新 IR）。
+- 限制：H3 在 C+2 E2（非 C+3/E4）；C+3 内部冻结候选/发布冻结；F-03/F-02/F-04 不变；C+2 保留（DEFECT 2；只读）；C+1/C 保留；B5 不入；P0 不 waiver；L2。

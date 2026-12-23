@@ -512,3 +512,17 @@
 | **29FI** | **23 EXECUTED / 6 PARTIAL / 0 / 0**（剩余 PARTIAL：B01/B02/B03/B04/D01/E03；**非 29/29**）；verify task-22/Lead 合并回填 |
 | IR-39/38/35 | IR-39 OPEN（P15 API 仍见 dev-latest R27 公开；待用户删除/决定）；IR-38 OPEN；IR-35 OPEN；均非阻断/C+3 未上传 |
 | 状态 | H3 不改 C+2/C+3（C+2 9/9、C+3 10/10；worktree clean）；C+3 内部冻结候选；发布冻结 D121–D126；F-04 不变；F-03/F-02 OPEN；**Gate-L NOT PASSED；1.0 未完成；无发布；P0 不 waiver；L2** |
+
+---
+
+## P16：H3 复核合并（verify `1d880b94`）与日志编码/证据口径更正（2026-12-24 06:35–06:45）
+
+> 详证：`independent-review-p16-h3-verify-merge-2026-12-24.md`；状态 v16；候选 C §19；复评 §24。**不代签/不写 29/29/全过/发布；P0 不 waiver；L2**。
+
+| 项 | P16 判定 |
+|---|---|
+| verify task-22 | `1d880b94` 与 P15 `904c38c7` 一致（哈希/5639-5639-0/28803.08s/200-deep 预期负例/启动失败/并发/29FI 23-6-0-0/readiness 4-24-0-4-1-0） |
+| **P15 更正** | `h3-overnight-c2.log.txt` 为**混合编码**（BOM+ASCII 头+UTF-16LE 段+ASCII 尾；297,228 NUL），非纯 UTF-8；**SHA `30aa0fcb…`/606,149B 不变**；verify 去 NUL 归一化：5639 ok、0 fail、0 OVER-BUDGET、0 panicked、H3 SOAK PASSED ×1、H3_EXIT=0；P15 结论不变；建议 Lead 摘要更正“UTF-8”标注（非阻断/非新 IR） |
+| H3 证据限制 | H3 在 **C+2 E2** `be292d70`（非 C+3/E4）；`stress_h3` 不受 repair-485 install.sh/checks.rs test-only 影响；记录限制（C+3 内部冻结/发布冻结/F-03/F-04 未关）；不改变 E02/IR-24/29FI |
+| IR-24 | **维持 `CLOSED_BY_REVIEW`**（verify 建议 CLOSED_BY_REVIEW 或 CLOSED_WITH_LIMITATIONS；P16 取 CLOSED_BY_REVIEW：限制为证据/环境口径，无需用户 waiver；CLOSED_WITH_LIMITATIONS 保留给用户签核 IR-06） |
+| 计数/状态 | 39 发现：CLOSED_BY_REVIEW 22 + CLOSED_WITH_LIMITATIONS 1 + FIXED 4 + PARTIAL 4 + OPEN 8（P0 3：IR-01/02/03；P2 5：IR-28/29/35/38/39）；29FI 23/6/0/0；readiness 24 版 4/24/0/4/1/0；E02 EXECUTED；H3 不关 IR-29；IR-39 dev-latest R27 仍公开待用户；C+3 内部冻结；发布冻结；F-03/F-02/F-04 不变；P0 不 waiver；L2 |
