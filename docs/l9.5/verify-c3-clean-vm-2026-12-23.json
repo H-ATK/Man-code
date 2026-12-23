@@ -1,0 +1,150 @@
+{
+  "schema": "man-c3-clean-vm-retest/v1",
+  "generated_at": "2026-12-23T19:57:05+08:00",
+  "operator": "并行 AI-2 verify-release (task-14)",
+  "candidate": "C+3 = C+2 E2 be292d70 + repair-485 28cecbb6；E4=f989ef49；10 项（9+install.sh）；不写 release-ready/发布",
+  "trigger": "D114（Lead）；E4 f989ef49；repair-485 28cecbb6；交付 install.sh 资产 sha256 38645def…；clean VM 用 C+3 tar + 交付 install.sh（非工作树）",
+  "environment": {
+    "vm": "Ubuntu 24.04.5 cloud image（noble-server-cloudimg-amd64.img；607,831,552 B）；QEMU TCG -cpu max -smp 2 -m 4G；overlay 12G fresh；phase1 在线 staging（C+3 tar / C+2 tar / 交付 install.sh / old installer），phase2 -nic none 离线；串口 root；VM（非物理）",
+    "offline": true,
+    "install_sh_asset_sha256": "38645def84d79e5476d32696fb871fb8a3419ebc6a94e2e71ed9c2cd2fb382a1",
+    "c3_tar_sha256": "dc6e629c6a46c828c917a589582ed1376df92363c080bd37597cb2e5af870354",
+    "c2_tar_sha256": "b5d58f0dbc1c5aa8fe3915f312b11f5a05da26c19c75c0353b7629355d463efe",
+    "old_installer_sha256": "bd6cdfaec33e2d90c21bded61e6bc96446f332e14f6deaa37e672e16daf9796a",
+    "c3_tar_manifest_commit": "9b504a935b7b12dfb8260fbba82ce7a59e1523e8d29595639352f2fa1a4263c2",
+    "c3_tar_installer_entries": "0"
+  },
+  "result": {
+    "checks_total": 19,
+    "pass": 19,
+    "fail": 0,
+    "checks": [
+      {
+        "id": "A1",
+        "desc": "valid C+3 fresh (delivered install.sh asset) rc0 + payload validation/post-install",
+        "ok": true,
+        "detail": "A_INSTALL_RC=0"
+      },
+      {
+        "id": "A2",
+        "desc": "installed = C+3 E4; doctor 0/0",
+        "ok": true,
+        "detail": "lanc 0.1.0 (commit 9b504a935b7b12dfb8260fbba82ce7a59e1523e8d29595639352f2fa1a4263c2) LLVM 23.1.7 | 0 errors, 0 warnings"
+      },
+      {
+        "id": "B1",
+        "desc": "FI-FIND-01: damaged C+2 incoming --force rejected; existing C+3 intact",
+        "ok": true,
+        "detail": "RC=1"
+      },
+      {
+        "id": "B2",
+        "desc": "valid C+2 --force rollback rc0; = C+2; doctor 0/0",
+        "ok": true,
+        "detail": "RC=0"
+      },
+      {
+        "id": "B3",
+        "desc": "damaged C+2 over C+2 rejected; remains C+2",
+        "ok": true,
+        "detail": "RC=1"
+      },
+      {
+        "id": "B4",
+        "desc": "damaged C+3 over C+2 rejected; remains C+2",
+        "ok": true,
+        "detail": "RC=1"
+      },
+      {
+        "id": "B5",
+        "desc": "valid C+2->C+3 --force rc0; = E4; doctor 0/0; user files kept",
+        "ok": true,
+        "detail": "RC=0"
+      },
+      {
+        "id": "B6",
+        "desc": "uninstall zero residue; user files kept",
+        "ok": true,
+        "detail": "RC=0 left=user-keep.txt,"
+      },
+      {
+        "id": "C1",
+        "desc": "damaged C+3 fresh (0B lanc) rejected; no partial",
+        "ok": true,
+        "detail": "RC=1"
+      },
+      {
+        "id": "C2",
+        "desc": "damaged README fresh rejected; no partial",
+        "ok": true,
+        "detail": "RC=1"
+      },
+      {
+        "id": "C3",
+        "desc": "valid C+3 fresh + uninstall zero residue",
+        "ok": true,
+        "detail": "RC=0"
+      },
+      {
+        "id": "D1",
+        "desc": "FI-FIND-02: real 220MB ENOSPC fresh -> rc!=0 + auto cleanup (no half-install)",
+        "ok": true,
+        "detail": "RC=1 left=| small=lost+found,"
+      },
+      {
+        "id": "D2",
+        "desc": "old installer baseline reproduces half-install on 220MB ENOSPC",
+        "ok": true,
+        "detail": "RC=1"
+      },
+      {
+        "id": "D3",
+        "desc": "plain --uninstall on half-install refuses with guidance",
+        "ok": true,
+        "detail": "RC=1"
+      },
+      {
+        "id": "D4",
+        "desc": "--uninstall --force cleans half-install; user file outside product paths kept",
+        "ok": true,
+        "detail": "RC=0 userkeep='keep-me'"
+      },
+      {
+        "id": "D5",
+        "desc": "--clean-partial alias cleans half-install",
+        "ok": true,
+        "detail": "RC=0"
+      },
+      {
+        "id": "E1",
+        "desc": "corrupt manifest: --uninstall refuses; nothing deleted",
+        "ok": true,
+        "detail": "RC=1"
+      },
+      {
+        "id": "E2",
+        "desc": "non-root install to /opt refused; no install",
+        "ok": true,
+        "detail": "RC=1"
+      },
+      {
+        "id": "E4",
+        "desc": "--modify-path marker paired; uninstall zero residue",
+        "ok": true,
+        "detail": "marker 1->0; left="
+      }
+    ]
+  },
+  "verdict": "C+3 clean VM（C+3 tar + 交付 install.sh）：19/19 PASS；A fresh E4/doctor 0/0；FI-FIND-01 损坏载荷拒绝/旧安装完整/有效 C+2↔C+3 升级回滚；FI-FIND-02 真 220MB ENOSPC 自动清理无半装/半装 force/clean-partial 清理；D4 用户文件保留已验证（loop 写满前放置）；corrupt manifest/非 root 拒绝；--modify-path 成对；零残留；不写 29/29、F-04 全过、C+2/C+3 release-ready、发布；P0 不 waiver；L2",
+  "limits": [
+    "VM/QEMU TCG（非物理）；OS Ubuntu 24.04.5；离线；新 installer=交付 install.sh 资产；C+3 tar=交付资产；C+2 tar 仅作回滚/损坏基线",
+    "FI-FIND-01 回滚恢复树损坏负例未在真 tar 注入（repair fixtures 覆盖）",
+    "未覆盖 Windows/真机/物理/arm64；Windows FI 批次 Lead/用户",
+    "不写 29/29、F-04 全过、C+2/C+3 release-ready、发布；P0 不 waiver；L2"
+  ],
+  "evidence": {
+    "raw": "docs/l9.5/verify-c3-clean-vm-2026-12-23-raw.txt",
+    "json": "docs/l9.5/verify-c3-clean-vm-2026-12-23.json",
+    "md": "docs/l9.5/verify-c3-clean-vm-2026-12-23.md"
+  }
+}

@@ -22,7 +22,7 @@ BINARIES = [
     'ManLang-Setup-0.1.0-x64.exe',
 ]
 SUMS = ['SHA256SUMS', 'SHA256SUMS-linux']
-ALLOW_EXTRA = {'ARCHIVE-README.md', 'ARCHIVE-SHA256.json', 'README.md', 'README', 'download.log', 'audit-step.log', 'rpm-wsl-audit.log'}
+ALLOW_EXTRA = {'ARCHIVE-README.md', 'ARCHIVE-SHA256.json', 'README.md', 'README', 'LOCAL-BUILD.md', 'download.log', 'audit-step.log', 'archive-audit-step.log', 'rpm-wsl-audit.log', 'postprocess-step.log', 'provenance-step.log'}  # *.log also allowed below
 
 def sha256(p):
     h = hashlib.sha256()
@@ -57,11 +57,12 @@ def main():
     has_installer = a.items >= 10
     # 1) items
     listing = sorted(f for f in os.listdir(d) if os.path.isfile(os.path.join(d, f)))
+    allow = set(ALLOW_EXTRA) | {f for f in listing if f.endswith('.log') or f.startswith('install-verify-artifacts')}
     expected = set(BINARIES + SUMS + ['release-provenance.json'] + (['install.sh'] if has_installer else []))
-    extras = sorted(set(listing) - expected - ALLOW_EXTRA)
+    extras = sorted(set(listing) - expected - allow)
     missing = sorted(expected - set(listing))
-    chk('items-set', not missing and not extras and (len(listing) - len(set(listing) & ALLOW_EXTRA)) == a.items,
-        f'files={len(listing)} items={a.items} missing={missing} extras={extras} allowed_extra={sorted(set(listing) & ALLOW_EXTRA)}')
+    chk('items-set', not missing and not extras and (len(listing) - len(set(listing) & allow)) == a.items,
+        f'files={len(listing)} items={a.items} missing={missing} extras={extras} allowed_extra={sorted(set(listing) & allow)}')
     # 2) sums
     union = set()
     for sn in SUMS:

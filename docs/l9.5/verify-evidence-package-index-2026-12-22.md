@@ -318,3 +318,8 @@ powershell -NoProfile -ExecutionPolicy Bypass -File scripts\install-verify-artif
 ### 5.21ae E4 gate（C+3 release head 9b504a93；2026-12-23）
 
 - `candidate-c3-e4-gate-2026-12-23.{md,json}`：E4=9b504a93（E3+仅 checks.rs test-only 夹具 93 行；无 B5/CI/其他 crates）；install.sh=38645def；**E4 CI 51314533415 success**；本地 install 5/0、checks full 384/0/1（run1 IR-28 flake）；checks bin 385/1；workspace base E2 1753/6/1747/1749（不写 1771）；D117 E4 身份覆盖/IR-34；D116 本地重打或 token GHA；E3 作废；P11 待。
+
+
+### 5.21af C+3/E4 交付面审计 + clean VM + readiness c3（2026-12-23）
+
+- 归档 `candidate-c3-9b504a93`（D116 本地重打；10 项；install.sh 38645def；tar dc6e629c/commit=E4）；审计：`verify-c3-10-consistency` PASS 14/0、`verify-c3-strict` OK/0、`verify-c3-audit-packages` OK/0、`verify-c3-rpm-wsl-raw` 23/0/0、`verify-c3-clean-sdk-inventory`/`runhello` PASS；clean VM `verify-c3-clean-vm-*` 19/19（D4 闭环）；`verify-c3-full-audit-*`；readiness c3：33 checks/EVIDENCE 4/PARTIAL 24/DEFECT 0（REL-08/09 PARTIAL；C+2 保留 DEFECT 2）；C+3 非 release-ready；P11 待。

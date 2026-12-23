@@ -1,0 +1,49 @@
+{
+    "schema":  "man-clean-sdk-link-smoke/v1",
+    "generated_at":  "2026-12-23T19:24:00+08:00",
+    "tool":  "scripts/verify-clean-sdk-link-smoke.ps1",
+    "full_zip":  "C:\\Users\\20823\\Desktop\\Man大文件\\candidate-c3-9b504a93\\man-lang-0.1.0-x86_64-pc-windows-msvc-full.zip",
+    "full_zip_bytes":  153577381,
+    "mode":  "inventory",
+    "manifest":  {
+                     "kind":  "portable-zip-full",
+                     "commit":  "9b504a935b7b12dfb8260fbba82ce7a59e1523e8d29595639352f2fa1a4263c2",
+                     "llvm":  "23.1.7",
+                     "crt":  "bundled (lib/man/msvc/lib/x64: msvc+ucrt+um+clang)",
+                     "files":  476
+                 },
+    "inventory":  {
+                      "entries":  477,
+                      "libs":  464,
+                      "um":  454,
+                      "ucrt":  6,
+                      "msvc":  3,
+                      "clang":  1,
+                      "uuid_lib_leafs":  [
+                                             "gpmuuid.lib",
+                                             "mbnapi_uuid.lib",
+                                             "mfuuid.lib",
+                                             "Uuid.Lib",
+                                             "vds_uuid.lib",
+                                             "vss_uuid.lib",
+                                             "wbemuuid.lib",
+                                             "wmcodecdspuuid.lib",
+                                             "wsbapp_uuid.Lib"
+                                         ],
+                      "min_um_libs":  454,
+                      "um_ok":  true,
+                      "required_missing":  [
+
+                                           ],
+                      "required_ok":  true,
+                      "all28_required":  true,
+                      "all28_missing":  [
+
+                                        ],
+                      "all28_ok":  true
+                  },
+    "failures":  [
+
+                 ],
+    "verdict":  "PASS"
+}

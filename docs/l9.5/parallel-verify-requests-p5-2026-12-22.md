@@ -294,3 +294,12 @@
 - **E4=`9b504a93`**（`candidate-c3`；父 E3 `f989ef49`；E3 作废）；E3→E4 仅 `checks.rs` +82/−11（93 行 test-only 夹具；无 B5 产品/其他 crates/CI）；E2→E4 17 文件；install.sh=`38645def…` 未变。
 - **E4 CI run `51314533415` success**（event=push；branch candidate-c3；head 9b504a93；badge `ci - passing`；run/job 页 completed/success；ubuntu-latest/arm success；windows/linux-full completed；API 403 期间以 HTML+badge 核对）。本地：install 5/0；full checks run1 383/1（IR-28 flake `no_alloc_rejects_indirect_calls`；单跑过）→ run2 **384/0/1**；fmt rc0；checks bin 385/1（=E2 counts）；workspace base E2 1753/6/1747/1749（不写 1771；不假定 CI 计数，差异以 CI 为准）。
 - **D116**：E4 绿 → repair 本地重打 6 包+install.sh 第 10 项+10 项 sums/local provenance → 归档 `candidate-c3-9b504a93`（或 token→GHA dispatch E4；两路径不混用）；verify 10 项/Strict `-ExpectCommit 9b504a93`/audit/clean-SDK/WSL rpm/clean VM（E4 tar+交付 installer；D4 先放 user-keep）→ readiness → P11；**E3 不用；不加 E5；不写 release-ready/29/29/F-04 全过/发布；P0 不 waiver；L2**。证据 `candidate-c3-e4-gate-2026-12-23.{md,json}`。
+
+
+### C3-FULL-2026-12-23（C+3/E4 10 项审计 + clean VM 19/19 + readiness c3；verify）
+
+- **交付面**：`Man大文件\candidate-c3-9b504a93`（D116 本地重打；10 项；非 GHA；`run_id=local`；未上传 dev-latest）；install.sh `38645def…`（第 10 项；tar 不含）；tar `dc6e629c…`（manifest.commit=E4）；sums 6/4 行；local-build provenance（assets=9/items_total=10/sums_ok/unlisted=0/is_signed=false/is_release=false/installer=38645def）。
+- **审计**：10 项一致集 PASS 14/0；Strict `-ExpectCommit 9b504a93` OK/0（unlisted 仅 provenance）；audit-packages OK/0（3 包 commit=E4；sums 4 行含 install.sh）；WSL rpm 23/0/0；clean-SDK inventory PASS（477/464/454/uuid9/28-28）＋RunHello（env 代理）PASS；repair inno-smoke -Full ALL PASS（repair-491）。
+- **clean VM（E4 tar + 交付 install.sh；离线）**：**19/19 PASS**（`verify-c3-clean-vm-2026-12-23.{md,json,raw,run.sh}`）；A fresh E4/doctor；FI-FIND-01 损坏拒绝/旧安装完整/有效 C+2↔C+3 升级回滚；FI-FIND-02 真 220MB ENOSPC 无半装/旧半装基线/plain 拒绝/force/clean-partial；**D4 user-keep 闭环（loop 写满前放置 → keep-me）**；corrupt manifest/非 root 拒绝；`--modify-path` 成对；零残留。
+- **readiness c3**（`verify-release-readiness-2026-12-23-c3.{md,json}`；`scripts/verify-c3-readiness.py`）：33 checks；**EVIDENCE 4/PARTIAL 24/MISSING 0/ENV 4/BLOCKED 1/NOT_RUN 0/DEFECT 0**；REL-08/09 → PARTIAL（C+3 已修+复测；IR-31/32 OPEN→P11；C+2 保留 DEFECT 2）；release_gate_ready=false；C+3 非 release-ready/未发布；C+2 readiness 保留 DEFECT 2；**29FI 17/12/0/0**；E01 EXECUTED/E02 PARTIAL（H3 22:00）；C03 限定 PASS；F-04 不变/F-03/F-02 OPEN；IR-30 closed/IR-29 open/IR-34 P2 候选。
+- **P11 交 independent**：E4 范围/10 项/local-build 声明/两 hash/IR-31/32/IR-34/C+2 保留/残余限制；**不写 release-ready/发布/29/29/F-04 全过/IR 闭合**；P0 不 waiver；L2。

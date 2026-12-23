@@ -1,0 +1,116 @@
+{
+  "schema": "man-c3-full-audit/v1",
+  "generated_at": "2026-12-23T19:42:16+08:00",
+  "operator": "并行 AI-2 verify-release (task-14)",
+  "candidate": "C+3 / E4 9b504a935b7b12dfb8260fbba82ce7a59e1523e8d29595639352f2fa1a4263c2",
+  "base": "C+2 E2 be292d70 + repair-485 28cecbb6 + E4 checks.rs test-only",
+  "e3_void": "f989ef49",
+  "archive": "Man大文件/candidate-c3-9b504a93（D116 本地重打；非 GHA；未上传 dev-latest）",
+  "delivery_mode": {
+    "local_build": true,
+    "ci_run": "51314533415（E4 CI success；非构建 run）",
+    "provenance": "local-build：commit=E4；run_id=local；run_url=\"\"；is_signed=false；is_release=false；sums_ok=true；assets=9；items_total=10；unlisted=[]；installer=38645def…",
+    "no_gha_impersonation": true
+  },
+  "items10": {
+    "count": 10,
+    "install_sh": "38645def84d79e5476d32696fb871fb8a3419ebc6a94e2e71ed9c2cd2fb382a1",
+    "tar_sha256": "dc6e629c6a46…",
+    "sha256sums_rows": 6,
+    "sha256sums_linux_rows": 4,
+    "tar_contains_installer": false
+  },
+  "audits": {
+    "consistency": {
+      "tool": "scripts/verify-c3-10-consistency.py",
+      "result": "PASS 14/0",
+      "json": "verify-c3-10-consistency-2026-12-23.json"
+    },
+    "strict": {
+      "tool": "scripts/install-verify-artifacts.ps1 -Strict -AuditLinuxInternals",
+      "expect": "9b504a93",
+      "verdict": "OK",
+      "findings": 0,
+      "unlisted": [
+        "release-provenance.json"
+      ],
+      "json": "verify-c3-strict-2026-12-23.json"
+    },
+    "audit_packages": {
+      "tool": "dist/linux/audit-packages.py",
+      "verdict": "OK",
+      "findings": 0,
+      "packages": 3,
+      "manifest_commit": "9b504a93…",
+      "sums_entries": 4,
+      "sums_include_install_sh": true,
+      "json": "verify-c3-audit-packages-2026-12-23.json"
+    },
+    "wsl_rpm": {
+      "tool": "scripts/verify-linux-rpm-wsl.sh",
+      "pass": 23,
+      "fail": 0,
+      "skip": 0,
+      "raw": "verify-c3-rpm-wsl-raw-2026-12-23.txt"
+    },
+    "clean_sdk_inventory": {
+      "verdict": "PASS",
+      "entries": 477,
+      "libs": 464,
+      "um": 454,
+      "ucrt": 6,
+      "msvc": 3,
+      "clang": 1,
+      "uuid": 9,
+      "all28_ok": true,
+      "expect_commit_note": "需完整 40 位 hash；短 hash 首次报 commit mismatch（工具比较行为，非资产问题）",
+      "json": "verify-c3-clean-sdk-inventory-2026-12-23.json"
+    },
+    "clean_sdk_runhello_envproxy": {
+      "verdict": "PASS",
+      "note": "宿主 env 代理：LIB/INCLUDE/LIBPATH/VC*/WindowsSdk*/MAN_LLVM/MAN_HOME=C:\\\\__no_sdk__；PATH=System32;Windows；hello 构建/运行；非 clean VM",
+      "json": "verify-c3-clean-sdk-runhello-2026-12-23.json"
+    },
+    "repair_side": {
+      "inno_smoke_full": "ALL PASS（141s；repair-491）",
+      "wsl_tar_installer_smoke": "PASS（repair-491）",
+      "clean_win11": "Lead/用户批次待（Windows FI）"
+    }
+  },
+  "identity_counts_IR34": {
+    "branch_manifest_gate": "E3 期（D117 已知）；以 E4 CI/归档/local provenance/main/verify/P11 IR-34 覆盖；不新增 E5",
+    "e4_ci": "run 51314533415 success",
+    "counts": "checks bin 385 tests/1 ignored（本地 384 pass/1 ignored）；workspace base E2 1753/6/1747/1749；不写 1771；E4 CI job 日志计数待 API 恢复回填（如有差异以 CI 为准）",
+    "local_checks": "install 5/0；full run1 383/1（IR-28 flake no_alloc_rejects_indirect_calls；单跑过）→ run2 384/0/1；fmt rc0"
+  },
+  "clean_vm": {
+    "result": "19/19 PASS",
+    "tar_sha256": "dc6e629c6a46c828c917a589582ed1376df92363c080bd37597cb2e5af870354",
+    "install_sh_sha256": "38645def84d79e5476d32696fb871fb8a3419ebc6a94e2e71ed9c2cd2fb382a1",
+    "old_installer_sha256": "bd6cdfaec33e2d90c21bded61e6bc96446f332e14f6deaa37e672e16daf9796a",
+    "c2_tar_sha256": "b5d58f0dbc1c5aa8fe3915f312b11f5a05da26c19c75c0353b7629355d463efe",
+    "c3_tar_manifest_commit": "9b504a935b7b12dfb8260fbba82ce7a59e1523e8d29595639352f2fa1a4263c2",
+    "c3_tar_installer_entries": 0,
+    "d4_user_keep": "keep-me（loop 写满前放置；闭环 C+2 复测限制）",
+    "evidence": [
+      "verify-c3-clean-vm-2026-12-23.md",
+      "verify-c3-clean-vm-2026-12-23.json",
+      "verify-c3-clean-vm-2026-12-23-raw.txt",
+      "verify-c3-clean-vm-2026-12-23-run.sh"
+    ]
+  },
+  "verdict": "C+3/E4 10 项交付面自洽 + 审计通过 + clean VM 19/19 PASS（E4 tar + 交付 install.sh；D4 user-keep 已闭环）；E4 CI 绿；local-build provenance 明确；C+2 保留；B5 不入；C+3 未 release-ready/未发布；P11 待；不写 29/29/F-04 全过/C+2/C+3 release-ready/发布；P0 不 waiver；L2",
+  "limits": [
+    "本地重打（D116）：非 GHA、无 run id/URL、未上传 dev-latest；构建宿主同机（Windows 10+WSL2）；clean Win11 由 Lead/用户",
+    "clean-SDK RunHello 为宿主 env 代理（非 clean VM）；Windows clean VM FI 批次 Lead/用户",
+    "VM/QEMU TCG 非物理；旧 installer bd6cdfae…；install.sh 与 tar 分离（10 项须同时取/漏取风险）",
+    "IR-28 flake（本地 run1 383/1→run2 384/0/1）；E4 CI 绿",
+    "回滚恢复树损坏负例仅 fixtures；D4 用户文件保留见 clean VM；未覆盖真断电/物理/Windows 注入"
+  ],
+  "evidence": {
+    "full_audit_md": "docs/l9.5/verify-c3-full-audit-2026-12-23.md",
+    "e4_gate": "docs/l9.5/candidate-c3-e4-gate-2026-12-23.{md,json}",
+    "clean_vm": "docs/l9.5/verify-c3-clean-vm-2026-12-23.{md,json,raw}",
+    "archive": "Man大文件/candidate-c3-9b504a93"
+  }
+}
