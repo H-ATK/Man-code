@@ -160,7 +160,7 @@ fn sweep_stale_lanc_build_dirs() {
 }
 
 fn dir() -> PathBuf {
-    let d = std::env::temp_dir().join("lanc-checks");
+    let d = std::env::temp_dir().join(format!("lanc-checks-{}", std::process::id()));
     std::fs::create_dir_all(&d).expect("建临时目录");
     static SWEEP: std::sync::OnceLock<()> = std::sync::OnceLock::new();
     SWEEP.get_or_init(|| {
@@ -1192,7 +1192,7 @@ fn doctor_fails_when_man_home_is_unwritable() {
 /// `lanc new` 生成的工程必须能过 `--check`（模板不能是坏的）。
 #[test]
 fn new_generates_a_project_that_checks() {
-    let dir = std::env::temp_dir().join("lanc-new-test");
+    let dir = std::env::temp_dir().join(format!("lanc-new-test-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&dir);
     std::fs::create_dir_all(&dir).expect("建目录");
 
@@ -1343,7 +1343,7 @@ fn run_executes_the_package_and_passes_the_exit_code() {
 /// 包外 `lanc build` 必须给出**可行动**的错误并退 2（不是只打一行红字）。
 #[test]
 fn build_outside_a_package_fails_with_advice() {
-    let dir = std::env::temp_dir().join("lanc-no-package");
+    let dir = std::env::temp_dir().join(format!("lanc-no-package-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&dir);
     std::fs::create_dir_all(&dir).expect("建目录");
     let out = Command::new(lanc())
@@ -1462,7 +1462,7 @@ fn target_add_list_remove_roundtrip() {
 #[test]
 fn target_add_file_installs_a_local_package() {
     let home = target_home("file");
-    let pkg = std::env::temp_dir().join("lanc-targets-pkg");
+    let pkg = std::env::temp_dir().join(format!("lanc-targets-pkg-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&pkg);
     std::fs::create_dir_all(pkg.join("aarch64-unknown-none/std")).expect("建包目录");
     std::fs::write(
@@ -1532,7 +1532,7 @@ fn target_add_file_tar_installs_and_rejects_traversal() {
     }
     let manifest = b"[target]\ntriple = \"demo-unknown-none\"\npointer_bits = 64\nhost = false\nsource = \"tar-test\"\n";
     let home = target_home("tar");
-    let pkg = std::env::temp_dir().join("lanc-targets-tar-pkg");
+    let pkg = std::env::temp_dir().join(format!("lanc-targets-tar-pkg-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&pkg);
     std::fs::create_dir_all(&pkg).expect("建包工作目录");
 
@@ -1721,7 +1721,7 @@ fn bom_in_mans_toml_lock_and_build_is_tolerated() {
 #[test]
 fn target_add_file_error_paths() {
     let home = target_home("fileerr");
-    let pkg = std::env::temp_dir().join("lanc-targets-fileerr-pkg");
+    let pkg = std::env::temp_dir().join(format!("lanc-targets-fileerr-pkg-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&pkg);
     std::fs::create_dir_all(&pkg).expect("建包工作目录");
     std::fs::write(pkg.join("foo.txt"), b"hello").expect("写普通文件");
@@ -1857,7 +1857,7 @@ fn target_add_file_error_paths() {
 #[test]
 fn bom_in_target_toml_is_tolerated() {
     let home = target_home("bom");
-    let pkg = std::env::temp_dir().join("lanc-targets-bom-pkg");
+    let pkg = std::env::temp_dir().join(format!("lanc-targets-bom-pkg-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&pkg);
     std::fs::create_dir_all(&pkg).expect("建目标包目录");
     let bom = [0xEFu8, 0xBB, 0xBF];
@@ -2036,7 +2036,7 @@ fn lanc_pkg_lock_verify_with_path_deps_end_to_end() {
 /// 4 条 FIPS 向量单测保证（空串 / abc / 两块的串 / 100 万个 'a'）。
 #[test]
 fn doctor_detects_a_tampered_portable_package() {
-    let root = std::env::temp_dir().join("lanc-portable-check");
+    let root = std::env::temp_dir().join(format!("lanc-portable-check-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&root);
     std::fs::create_dir_all(root.join("bin")).expect("建 bin");
     // 把当前的 lanc 拷成"便携包里的 bin/lanc"；manifest 里的哈希故意写错
@@ -2059,7 +2059,7 @@ fn doctor_detects_a_tampered_portable_package() {
     assert_eq!(out.status.code(), Some(1), "有 error 就退 1：{text}");
 
     // 没有 manifest.json：跳过，不报错
-    let plain = std::env::temp_dir().join("lanc-portable-plain");
+    let plain = std::env::temp_dir().join(format!("lanc-portable-plain-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&plain);
     std::fs::create_dir_all(plain.join("bin")).expect("建 bin");
     std::fs::copy(lanc(), plain.join("bin/lanc.exe")).expect("拷 lanc");
@@ -2305,7 +2305,7 @@ fn install_sh_installs_and_uninstalls() {
         return;
     };
 
-    let root = std::env::temp_dir().join("lanc-install-test");
+    let root = std::env::temp_dir().join(format!("lanc-install-test-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&root);
     let pkg = root.join("pkg");
     std::fs::create_dir_all(pkg.join("bin")).expect("建包目录");
@@ -3194,7 +3194,7 @@ fn doc_writes_html_and_search_index() {
         "docout.man",
         "/// 一个点。\nstruct Point {\n    x: i32,\n    y: i32,\n}\n",
     );
-    let dir = std::env::temp_dir().join("lanc-doc-out");
+    let dir = std::env::temp_dir().join(format!("lanc-doc-out-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&dir);
     let out_arg = dir.to_string_lossy().to_string();
     let (ok, out) = compile(&["doc", "--out", &out_arg], &src);
@@ -7540,7 +7540,7 @@ fn slice_sum_matches_c() {
     assert_eq!(man_code, Some(10), "Man 端应返回 10（1+2+3+4）：{out}{err}");
 
     // 等价的 C 程序
-    let cdir = std::env::temp_dir().join("lanc-slice-diff-c");
+    let cdir = std::env::temp_dir().join(format!("lanc-slice-diff-c-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&cdir);
     std::fs::create_dir_all(&cdir).expect("mkdir c");
     let csrc = cdir.join("diff.c");
@@ -15104,7 +15104,7 @@ fn target_add_host_is_noop_and_stale_copy_removable() {
     );
 
     // ③ `--file` 目标包的 triple == host → 拒绝（exit 2），不建 targets/<host>。
-    let pkg = std::env::temp_dir().join("lanc-targets-hostpkg");
+    let pkg = std::env::temp_dir().join(format!("lanc-targets-hostpkg-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&pkg);
     std::fs::create_dir_all(pkg.join("std")).expect("建包目录");
     std::fs::write(
@@ -15248,7 +15248,7 @@ fn target_add_file_tar_with_single_top_dir() {
     const MANIFEST: &[u8] =
         b"[target]\ntriple = \"wrap-unknown-none\"\npointer_bits = 64\nhost = false\nsource = \"wrap-test\"\n";
     let home = target_home("wraptar");
-    let pkg = std::env::temp_dir().join("lanc-targets-wrap-pkg");
+    let pkg = std::env::temp_dir().join(format!("lanc-targets-wrap-pkg-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&pkg);
     std::fs::create_dir_all(&pkg).expect("建包工作目录");
 
@@ -15359,7 +15359,7 @@ fn target_add_file_tar_supports_long_paths() {
     const MANIFEST: &[u8] =
         b"[target]\ntriple = \"long-unknown-none\"\npointer_bits = 64\nhost = false\nsource = \"long-test\"\n";
     let home = target_home("longtar");
-    let pkg = std::env::temp_dir().join("lanc-targets-long-pkg");
+    let pkg = std::env::temp_dir().join(format!("lanc-targets-long-pkg-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&pkg);
     std::fs::create_dir_all(&pkg).expect("建包工作目录");
 
@@ -15555,7 +15555,7 @@ fn target_add_rejects_blank_triples_and_rolls_back() {
     assert!(!home.join("targets/con").exists(), "targets/con 应被删");
 
     // ⑤ `--file` 目标包 triple 含空白 → exit 2、不安装。
-    let pkg = std::env::temp_dir().join("lanc-targets-blankpkg");
+    let pkg = std::env::temp_dir().join(format!("lanc-targets-blankpkg-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&pkg);
     std::fs::create_dir_all(&pkg).expect("建包目录");
     std::fs::write(
@@ -15600,7 +15600,7 @@ fn target_add_file_tar_rejects_duplicate_entries() {
         v
     }
     let home = target_home("duptar");
-    let pkg = std::env::temp_dir().join("lanc-targets-dup-pkg");
+    let pkg = std::env::temp_dir().join(format!("lanc-targets-dup-pkg-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&pkg);
     std::fs::create_dir_all(&pkg).expect("建包工作目录");
     let ma = b"[target]\ntriple = \"dupa-unknown-none\"\npointer_bits = 64\nhost = false\nsource = \"dup-a\"\n";

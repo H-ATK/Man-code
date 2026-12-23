@@ -21,7 +21,7 @@ fn lanc() -> &'static str {
 }
 
 fn source(name: &str, text: &str) -> PathBuf {
-    let dir = std::env::temp_dir().join("lanc-atomics");
+    let dir = std::env::temp_dir().join(format!("lanc-atomics-{}", std::process::id()));
     std::fs::create_dir_all(&dir).expect("建临时目录");
     let path = dir.join(name);
     std::fs::write(&path, text).expect("写源码");
@@ -121,7 +121,8 @@ fn atomic_orders_have_ir_evidence() {
 #[test]
 fn atomic_orders_lower_to_x86_tso_instructions() {
     let src = source("asm_orders.man", PROBE);
-    let asm_path = std::env::temp_dir().join("lanc-atomics/asm_orders.s");
+    let asm_path =
+        std::env::temp_dir().join(format!("lanc-atomics-{}/asm_orders.s", std::process::id()));
     let _ = std::fs::remove_file(&asm_path);
     let out = Command::new(lanc())
         .args(["--emit-asm", "-O2", "-o"])

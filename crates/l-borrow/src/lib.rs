@@ -64,6 +64,10 @@ pub struct Borrow {
     ///
     /// 这样 `f(&mut x); f(&mut x)` 的临时借用不会拖到函数末（D65 方法调用需要）。
     pub holder: Option<u32>,
+    /// B5-R26：重借用链的**祖先 ref 局部**（`let a = &mut v; let b = &mut *a` → b 的事实
+    /// root=`v`、ancestors=`[a]`）。创建新事实与“经派生引用访问”时排除这些祖先持有者的事实
+    ///（它们与 root 事实是同一条贷款，不应自冲突）；空 = 非重借用/直接借用。
+    pub ancestors: Vec<u32>,
     /// 附加信息，方便诊断（比如变量名）
     pub label: String,
 }
@@ -82,6 +86,7 @@ impl Borrow {
             kind,
             scope,
             holder: None,
+            ancestors: Vec::new(),
             label: label.into(),
         }
     }

@@ -157,6 +157,15 @@
 - **回归**：`crates/lanc/tests/const_array_len.rs`（17 负例）、`crates/lanc/tests/const_len_expr.rs`（表达式正例 + 22 负例）、`l-types` 单测、`const_eval_ops.rs`/`const_eval_float_cast.rs`（共享语义）、`grammar_contract`（G-S-27..30）。
 - **证据**：`docs/l9.5/gl-11a-const-array-len-2026-12-19.md`、`docs/l9.5/gl-11a-const-len-expr-2026-12-19.md`、21 §253/§254。
 
+## P-163（B5-R26，GAP-03）：重借用链的根贷款——事实按 place 根登记会漏「源贷款 NLL 释放后写根」
+- **现象**：`let a: &mut Vec<i64> = &mut v; let b: &Vec<i64> = &*a; vec_push(v, 2i64); let n = b[0usize]` 旧 exit 0（`&mut *a`、共享链、三级链、写/移/析构根、`&mut *p` 派生活跃经源 `*p` 写同）。R23 只拒绝「`&mut` 直接复制」，未覆盖重借用链。
+- **根因**：`l-borrow` 事实 root 取 place 根局部：`b=&*a` 的 place 是 `a.*` → 事实 root=`a`（holder b）；`let a=&mut v` 的 root=`v` 事实在重借用（`a` 最后使用）后 NLL 释放 → 写 `v` 的 probe（root=v）无匹配事实。`&mut` 事实只挂源局部，无法判派生活跃期间写根。
+- **修**（`crates/l-borrow`）：`Borrow.ancestors: Vec<u32>`；预扫 `ref_bases`（ref 局部 → 最终根/根路径/祖先 ref 链；Ref 重借解析源；Use/Cast/StrFromString 继承；多来源歧义→None）→ 重借用事实改挂**最终根**（`root=v`；`path=rb.path+余下投影`；`label=根名`）；`killed_by` 随新 root/holder；**创建冲突**跳过新事实 ancestors 持有者事实；**经派生访问**（`map_read_place` → `conflict_with_excluding`）同时排除 exclude 事实 ancestors 持有者事实（`*b` 不与源贷款事实自冲突；`*a`/`v` 仍与 b 事实冲突）；NLL 保持。
+- **坑**：① 不能把重借用事实留在 root=`a` 再靠 NLL「source 晚释放」——source 最后一次使用就是重借用；② 不能直接改所有重借用事实 kind 为 Mut：`let b=&*a`（从 &mut 共享重借）若把 b 事实当 Mut，会误伤 `读源 *a`（共享 b 存活）等正例；现用实际重借 kind（读根仍 lax 但只读、无内存不安全，记 GAP-03 余项）；③ `ref_bases` 预扫对分支/循环是静态首赋值/歧义→None（保守回退旧行为）；④ `path` 必须以 `Deref` 开头才改写（`&a` 借的是 ref 局部本身，root=a path=[] 不重写）；⑤ 参数 `&mut T` 无本地最终根（ref_bases 未知）→ 沿用旧 root=a；⑥ 先例 `nll` 正例 #13（`*rw=2; *pw=3`）与 `two_mut_derefs_are_rejected`（`*r=2; *p=3; *r=4`）必须同时保持；⑦ `ref_bases` 多来源歧义→None 后回退旧行为（安全但可漏）。
+- **测试**：`borrow_soundness::reborrow_chain_keeps_root_loan_live`（6 冲突：写根共享/写根 mut/共享链/三级链/析构根/移动根 + `two_mut_derefs` 既有；5 正例）；`borrow_soundness` 44→45；测试 1772；`checks` 401/0/1 ignored；`l-borrow` 15+6；`nll`/`move_borrow`/`method_receiver`/`box_heap`/`for_borrow`/`ref_container_borrow`/`replace_swap`/`closure_owned_capture`/`box_field_move` 等全过；`evidence -CheckOnly` OK（B2 逐二进制 `borrow_soundness` 44→45 已同步）。
+- **测试隔离坑（R26 门尝试1）**：多 worktree（E4/候选）共享 `%TEMP%`；`crates/lanc/tests/*.rs` 原用固定目录名（`lanc-install-test`/`lanc-portable-check`/`lanc-targets-*` 等）→ 并发跑 `checks` 时两个进程互删/覆盖 `manifest.json`、`bin/lanc.exe`（`no verifiable files...`、`拷 lanc: Os error 32`）。修：测试临时目录全部 pid 唯一 `lanc-...-{pid}`（67 文件/92 处 + `checks.rs` 17 处 + `borrow_soundness`）；**候选树仍固定名**（不改候选）→ 门与候选测试尽量错峰；主线 pid 化后不再被并发候选 `checks` 撞（R26 门尝试2 通过）。
+- **位置**：`crates/l-borrow/src/lib.rs`（`Borrow.ancestors`）、`check.rs`（`RefBase`/`ref_bases`、事实创建改写、创建冲突排除、`conflict_with_excluding`）；`borrow_soundness.rs`；证据 `docs/l9.5/gap-03-reborrow-chain-root-loan-2026-12-23.md`；21 §398；台账 R26。
+
 ## P-162 29FI E01/E02：候选 commit 证据重生成（C+2 E2；B5-R25/2026-12-23 17:35 开工后首轮）
 
 - **背景**：29FI E01（静默错值：-O 级/Man↔C 差分/错编译）与 E02（数据损坏/内存安全：安全负例/回归/H1/H2 + H3）为 NEEDS_MAINLINE P0（不 waiver）；此前 C+2 的 CONFORMANCE/REALBENCH×2/ELF 为 tree-equiv（crates 同 C/F），C+2 未重生成；H2 单批为 C 时代；H3 未跑。

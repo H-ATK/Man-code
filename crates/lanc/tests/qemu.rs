@@ -47,7 +47,7 @@ fn qemu() -> Option<PathBuf> {
 }
 
 fn temp_dir() -> PathBuf {
-    let dir = std::env::temp_dir().join("lanc-qemu");
+    let dir = std::env::temp_dir().join(format!("lanc-qemu-{}", std::process::id()));
     std::fs::create_dir_all(&dir).expect("建临时目录");
     dir
 }

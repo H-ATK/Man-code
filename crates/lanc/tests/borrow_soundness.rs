@@ -16,7 +16,7 @@ fn lanc() -> &'static str {
 }
 
 fn dir() -> PathBuf {
-    let d = std::env::temp_dir().join("lanc-borrow-soundness");
+    let d = std::env::temp_dir().join(format!("lanc-borrow-soundness-{}", std::process::id()));
     std::fs::create_dir_all(&d).expect("建临时目录");
     d
 }
@@ -501,4 +501,59 @@ fn mut_borrow_of_immutable_param_and_static_guard() {
     );
     let (ok, err) = check("r30_mut_ptr_deref_refmut", &src);
     assert!(ok, "[r30_mut_ptr_deref_refmut] 应通过：{err}");
+}
+
+// ---------------------------------------------------------------- B5-R26（GAP-03）：重借用链根贷款
+/// B5-R26（GAP-03 缺陷修复）：**重借用链的根贷款**——`let a: &mut Vec = &mut v; let b: &Vec = &*a;
+/// vec_push(v, 2); use b` 旧允许（b 的借用事实挂在 a 上；a 的贷款在重借用后 NLL 释放 → 写 v 不冲突）。
+/// 修：重借用 `&*a`/`&mut *a` 的借用事实改挂**最终根**（root=v；path=a 的根路径+余下投影）并记
+/// `ancestors=[a,...]`；创建与“经派生引用访问”时排除祖先持有者事实（同一条贷款）。
+/// 反例：派生引用活跃时写/移/析构根；`&mut *p` 派生活跃时经源 `*p` 写。
+/// 正例：派生读后写根；`&mut` 重借用写后源使用；共享派生存活时读源；源存活时读派生；NLL 交替。
+#[test]
+fn reborrow_chain_keeps_root_loan_live() {
+    conflict(
+        "r26_write_root_shared_reborrow",
+        "    let mut v: Vec<i64> = vec_new()\n    vec_push(v, 1i64)\n    let a: &mut Vec<i64> = &mut v\n    let b: &Vec<i64> = &*a\n    vec_push(v, 2i64)\n    let n = b[0usize]\n    return n\n",
+    );
+    conflict(
+        "r26_write_root_mut_reborrow",
+        "    let mut v: Vec<i64> = vec_new()\n    vec_push(v, 1i64)\n    let a: &mut Vec<i64> = &mut v\n    let b: &mut Vec<i64> = &mut *a\n    vec_push(v, 2i64)\n    vec_push(b, 3i64)\n    return 0i64\n",
+    );
+    conflict(
+        "r26_write_root_shared_chain",
+        "    let mut v: Vec<i64> = vec_new()\n    vec_push(v, 1i64)\n    let a: &Vec<i64> = &v\n    let b: &Vec<i64> = &*a\n    vec_push(v, 2i64)\n    let n = b[0usize]\n    return n\n",
+    );
+    conflict(
+        "r26_write_root_chain3",
+        "    let mut v: Vec<i64> = vec_new()\n    vec_push(v, 1i64)\n    let a: &mut Vec<i64> = &mut v\n    let b: &mut Vec<i64> = &mut *a\n    let c: &Vec<i64> = &*b\n    vec_push(v, 2i64)\n    let n = c[0usize]\n    return n\n",
+    );
+    conflict(
+        "r26_drop_root_shared_reborrow",
+        "    let mut s: String = string_from(\"a\")\n    let a: &mut String = &mut s\n    let b: &String = &*a\n    drop(s)\n    let n = string_len(b) as i64\n    return n\n",
+    );
+    conflict(
+        "r26_move_root_shared_reborrow",
+        "    let mut v: Vec<i64> = vec_new()\n    vec_push(v, 1i64)\n    let a: &mut Vec<i64> = &mut v\n    let b: &Vec<i64> = &*a\n    let w: Vec<i64> = v\n    let n = b[0usize] + vec_len(w) as i64\n    return n\n",
+    );
+    must_accept(
+        "r26_read_then_write_root_shared",
+        "    let mut v: Vec<i64> = vec_new()\n    vec_push(v, 1i64)\n    let a: &mut Vec<i64> = &mut v\n    let b: &Vec<i64> = &*a\n    let n = b[0usize]\n    vec_push(v, 2i64)\n    return n\n",
+    );
+    must_accept(
+        "r26_mut_reborrow_write_then_source",
+        "    let mut v: Vec<i64> = vec_new()\n    vec_push(v, 1i64)\n    let a: &mut Vec<i64> = &mut v\n    let b: &mut Vec<i64> = &mut *a\n    vec_push(b, 2i64)\n    vec_push(a, 3i64)\n    return 0i64\n",
+    );
+    must_accept(
+        "r26_read_source_while_shared_reborrow",
+        "    let mut x: i64 = 1i64\n    let a: &mut i64 = &mut x\n    let b: &i64 = &*a\n    let y: i64 = *a\n    let z: i64 = *b\n    return y + z\n",
+    );
+    must_accept(
+        "r26_read_reborrow_while_source",
+        "    let mut x: i64 = 1i64\n    let a: &mut i64 = &mut x\n    let b: &mut i64 = &mut *a\n    let y: i64 = *b\n    let z: i64 = *a\n    return y + z\n",
+    );
+    must_accept(
+        "r26_nll_alternate_source_after_reborrow",
+        "    let mut x: i64 = 1i64\n    let p: &mut i64 = &mut x\n    let r: &mut i64 = &mut *p\n    *r = 2i64\n    *p = 3i64\n    return x - 3i64\n",
+    );
 }

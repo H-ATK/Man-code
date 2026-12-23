@@ -53,7 +53,9 @@ fn lanc() -> &'static str {
 }
 
 fn dir(tag: &str) -> PathBuf {
-    std::env::temp_dir().join("lanc-method-recv").join(tag)
+    std::env::temp_dir()
+        .join(format!("lanc-method-recv-{}", std::process::id()))
+        .join(tag)
 }
 
 fn prepare(tag: &str) {

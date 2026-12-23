@@ -245,7 +245,7 @@ fn _start() {
 "#;
 
 fn build_image(name: &str, text: &str) -> PathBuf {
-    let dir = std::env::temp_dir().join("lanc-fp-context");
+    let dir = std::env::temp_dir().join(format!("lanc-fp-context-{}", std::process::id()));
     std::fs::create_dir_all(&dir).expect("建临时目录");
     let src = dir.join(name);
     std::fs::write(&src, text).expect("写源码");
@@ -270,7 +270,7 @@ static QEMU_LOCK: std::sync::Mutex<()> = std::sync::Mutex::new(());
 
 fn boot(qemu: &Path, elf: &Path, seconds: u64) -> (Vec<u8>, bool) {
     let _guard = QEMU_LOCK.lock().unwrap_or_else(|e| e.into_inner());
-    let dir = std::env::temp_dir().join("lanc-fp-context");
+    let dir = std::env::temp_dir().join(format!("lanc-fp-context-{}", std::process::id()));
     let serial = dir.join("serial-fp.txt");
     let _ = std::fs::remove_file(&serial);
 

@@ -34,13 +34,17 @@ fn lanc() -> &'static str {
 }
 
 fn prepare(tag: &str) {
-    let d = std::env::temp_dir().join("lanc-for-borrow").join(tag);
+    let d = std::env::temp_dir()
+        .join(format!("lanc-for-borrow-{}", std::process::id()))
+        .join(tag);
     let _ = std::fs::remove_dir_all(&d);
     std::fs::create_dir_all(&d).expect("建临时目录");
 }
 
 fn source(tag: &str, name: &str, text: &str) -> PathBuf {
-    let d = std::env::temp_dir().join("lanc-for-borrow").join(tag);
+    let d = std::env::temp_dir()
+        .join(format!("lanc-for-borrow-{}", std::process::id()))
+        .join(tag);
     std::fs::create_dir_all(&d).expect("建临时目录");
     let p = d.join(name);
     std::fs::write(&p, text).expect("写源码");

@@ -287,6 +287,14 @@ fn ty_contains_ref(types: &TypeTable, ty: l_types::TyId, depth: u32) -> bool {
     }
 }
 
+/// B5-R26：ref 局部的“最终被借用根”信息（重借用链改写用）。
+#[derive(Clone)]
+struct RefBase {
+    root: u32,
+    path: Vec<Segment>,
+    ancestors: Vec<u32>,
+}
+
 fn check_fn(f: &MirFn, types: &TypeTable, diags: &mut Vec<Diagnostic>) {
     let n = f.blocks.len();
     if n == 0 {
@@ -419,6 +427,98 @@ fn check_fn(f: &MirFn, types: &TypeTable, diags: &mut Vec<Diagnostic>) {
             }
         }
     }
+    // B5-R26（GAP-03 缺陷修复）：**重借用链的根贷款**——`let a: &mut Vec = &mut v; let b: &Vec = &*a;
+    // vec_push(v, 2); use b` 旧允许（b 的事实 root=a，a 的贷款在重借用后 NLL 释放 → v 写不冲突）。
+    // 修：静态求每个 ref 局部的「最终被借用根」（ref_bases：根局部、根路径、祖先 ref 链）；
+    // 重借用 `b = &*a`/`&mut *a` 的借用事实改挂到**最终根**（root=v，path=a 的根路径+余下投影），
+    // 并记 `ancestors=[a,...]`。这样 b 存活期间写/移/析构 v 会与 b 的事实（root=v）冲突；
+    // 创建时与“经派生引用访问”时排除祖先持有者事实（同一条贷款，不自冲突）。
+    let mut ref_bases: HashMap<u32, Option<RefBase>> = HashMap::new();
+    for block in &f.blocks {
+        for stmt in &block.stmts {
+            let Statement::Assign { place, value } = stmt else {
+                continue;
+            };
+            if !place.projections.is_empty() {
+                continue;
+            }
+            let target = place.local.0;
+            let target_is_ref = f
+                .locals
+                .get(target as usize)
+                .is_some_and(|l| matches!(types.data(l.ty), l_types::TyData::Ref { .. }));
+            if !target_is_ref {
+                continue;
+            }
+            let inherit = |src: u32| -> Option<RefBase> {
+                ref_bases.get(&src).cloned().flatten().map(|rb| {
+                    let mut anc = vec![src];
+                    anc.extend(rb.ancestors.iter().copied());
+                    RefBase {
+                        ancestors: anc,
+                        ..rb
+                    }
+                })
+            };
+            let base: Option<RefBase> = match value {
+                Rvalue::Ref { place: p, .. } => {
+                    let root = p.local.0;
+                    let mut path = path_of(p);
+                    let root_is_ref = f
+                        .locals
+                        .get(root as usize)
+                        .is_some_and(|l| matches!(types.data(l.ty), l_types::TyData::Ref { .. }));
+                    if root_is_ref && matches!(path.first(), Some(Segment::Deref)) {
+                        let rest: Vec<Segment> = path.split_off(1);
+                        ref_bases.get(&root).cloned().flatten().map(|rb| {
+                            let mut anc = vec![root];
+                            anc.extend(rb.ancestors.iter().copied());
+                            let mut bp = rb.path.clone();
+                            bp.extend(rest);
+                            RefBase {
+                                root: rb.root,
+                                path: bp,
+                                ancestors: anc,
+                            }
+                        })
+                    } else {
+                        Some(RefBase {
+                            root,
+                            path,
+                            ancestors: Vec::new(),
+                        })
+                    }
+                }
+                Rvalue::Use(p) if p.projections.is_empty() => inherit(p.local.0),
+                Rvalue::StrFromString {
+                    string: Operand::Copy(p) | Operand::Move(p),
+                    ..
+                } if p.projections.is_empty() => inherit(p.local.0),
+                Rvalue::Cast {
+                    operand: Operand::Copy(p) | Operand::Move(p),
+                    ..
+                } if p.projections.is_empty() => inherit(p.local.0),
+                _ => None,
+            };
+            match ref_bases.get(&target) {
+                None => {
+                    ref_bases.insert(target, base);
+                }
+                Some(existing) => {
+                    let same = match (existing, &base) {
+                        (Some(a), Some(b)) => {
+                            a.root == b.root && a.path == b.path && a.ancestors == b.ancestors
+                        }
+                        (None, None) => true,
+                        _ => false,
+                    };
+                    if !same {
+                        ref_bases.insert(target, None);
+                    }
+                }
+            }
+        }
+    }
     // B2-R7（GAP-25 H3 回归修复）：只有存在「待定义持有者」事实（传递链/字段目标/非简单目标）时才需要
     // `may_def_after`；纯 `let r = &x` 事实的持有者由创建语句自身定义 → 不需要。旧实现无条件对每个
     // 多块函数做 may-def 不动点（每块 clone BTreeSet）→ H3/readall 多块场景 O(n²)。
@@ -429,6 +529,24 @@ fn check_fn(f: &MirFn, types: &TypeTable, diags: &mut Vec<Diagnostic>) {
                 let mut bs = Vec::new();
                 collect_refs(value, &mut bs, f);
                 for b in bs {
+                    // B5-R26：经 ref 局部重借用（`&*a`/`&mut *a`，事实路径以 Deref 开头且 root 是 ref 局部）
+                    // → 改挂到最终被借用根，并记祖先 ref 链（创建/访问时排除它们的事实）。
+                    let mut b = b;
+                    let mut anc: Vec<u32> = Vec::new();
+                    if matches!(b.path.first(), Some(Segment::Deref)) {
+                        if let Some(Some(rb)) = ref_bases.get(&b.root) {
+                            let rest: Vec<Segment> = b.path[1..].to_vec();
+                            let mut bp = rb.path.clone();
+                            bp.extend(rest);
+                            let mut a = vec![b.root];
+                            a.extend(rb.ancestors.iter().copied());
+                            b.root = rb.root;
+                            b.path = bp;
+                            b.label = local_name(f, b.root);
+                            anc = a;
+                        }
+                    }
+                    b.ancestors = anc;
                     // 从本次创建点（holder = 赋值目标）出发，沿传递边收集所有下游持有者。
                     let mut seen = BTreeSet::new();
                     let mut queue = vec![place.local.0];
@@ -647,6 +765,12 @@ fn check_fn(f: &MirFn, types: &TypeTable, diags: &mut Vec<Diagnostic>) {
                     for &id in &stmt_new[bi][si] {
                         let new = &facts[id];
                         for &aid in &state {
+                            // B5-R26：重借用链的祖先持有者事实与 new 是**同一条贷款** → 不自冲突。
+                            if let Some(h) = facts[aid].holder {
+                                if new.ancestors.contains(&h) {
+                                    continue;
+                                }
+                            }
                             if let Some(reason) = crate::explain(&facts[aid], new) {
                                 record(
                                     &mut found,
@@ -854,9 +978,19 @@ fn conflict_with_excluding<'a>(
     probe: &Borrow,
     exclude: Option<usize>,
 ) -> Option<&'a Borrow> {
+    // B5-R26：`exclude` 事实的祖先持有者事实与它是同一条贷款（经派生引用访问时不自冲突）。
+    let excl_anc: &[u32] = exclude
+        .and_then(|e| facts.get(e))
+        .map(|f| f.ancestors.as_slice())
+        .unwrap_or(&[]);
     state.iter().find_map(|&id| {
         if Some(id) == exclude {
             return None;
+        }
+        if let Some(h) = facts[id].holder {
+            if excl_anc.contains(&h) {
+                return None;
+            }
         }
         conflicts(&facts[id], probe).then_some(&facts[id])
     })

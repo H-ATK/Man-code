@@ -55,7 +55,7 @@ fn qemu() -> Option<PathBuf> {
 const KERNEL: &str = include_str!("fixtures/ring3.man");
 
 fn build_image(name: &str, text: &str) -> PathBuf {
-    let dir = std::env::temp_dir().join("lanc-usermode");
+    let dir = std::env::temp_dir().join(format!("lanc-usermode-{}", std::process::id()));
     std::fs::create_dir_all(&dir).expect("建临时目录");
     let src = dir.join(name);
     std::fs::write(&src, text).expect("写源码");
@@ -81,7 +81,7 @@ static QEMU_LOCK: std::sync::Mutex<()> = std::sync::Mutex::new(());
 /// 返回（串口字节, 进程是否还活着）。`-no-reboot` 下三重故障会让 QEMU 自己退出。
 fn boot(qemu: &Path, elf: &Path, seconds: u64) -> (Vec<u8>, bool) {
     let _guard = QEMU_LOCK.lock().unwrap_or_else(|e| e.into_inner());
-    let dir = std::env::temp_dir().join("lanc-usermode");
+    let dir = std::env::temp_dir().join(format!("lanc-usermode-{}", std::process::id()));
     let serial = dir.join("serial-ring3.txt");
     let _ = std::fs::remove_file(&serial);
 
@@ -235,7 +235,7 @@ fn ring3_is_isolated_by_page_and_the_kernel_restarts_the_user_task() {
 /// 这条锁 IR 形状，不用跑 QEMU。
 #[test]
 fn error_code_vectors_have_a_shifted_frame_and_pop_the_error_code() {
-    let dir = std::env::temp_dir().join("lanc-usermode");
+    let dir = std::env::temp_dir().join(format!("lanc-usermode-{}", std::process::id()));
     std::fs::create_dir_all(&dir).unwrap();
     let src = dir.join("ec.man");
     std::fs::write(
@@ -330,7 +330,7 @@ fn user_mode_uart_driver_gets_a_port_capability_and_restarts() {
 /// "invalid operand in inline asm"（模板里的 `$0` 悬空）。
 #[test]
 fn asm_with_output_in_a_block_tail_keeps_its_output_operand() {
-    let dir = std::env::temp_dir().join("lanc-usermode");
+    let dir = std::env::temp_dir().join(format!("lanc-usermode-{}", std::process::id()));
     std::fs::create_dir_all(&dir).unwrap();
     let src = dir.join("asm_tail.man");
     std::fs::write(

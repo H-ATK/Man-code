@@ -26,7 +26,7 @@ fn sweep_stale_tests_dir(dir: &std::path::Path) {
 }
 
 fn temp_source(name: &str, src: &str) -> PathBuf {
-    let dir = std::env::temp_dir().join("lanc-tests");
+    let dir = std::env::temp_dir().join(format!("lanc-tests-{}", std::process::id()));
     std::fs::create_dir_all(&dir).expect("建临时目录");
     static SWEEP: std::sync::OnceLock<()> = std::sync::OnceLock::new();
     SWEEP.get_or_init(|| sweep_stale_tests_dir(&dir));
@@ -398,7 +398,7 @@ fn doctor_concurrent_runs_use_isolated_temp_dirs() {
     use std::sync::atomic::{AtomicBool, Ordering};
     use std::sync::Arc;
 
-    let shared = std::env::temp_dir().join("lanc-doctor-smoke");
+    let shared = std::env::temp_dir().join(format!("lanc-doctor-smoke-{}", std::process::id()));
     let stop = Arc::new(AtomicBool::new(false));
     let stop2 = stop.clone();
     let shared2 = shared.clone();
@@ -957,7 +957,7 @@ fn subcommand_help_is_recognized_anywhere_after_command() {
 /// 第 325 轮：静态 `lanc-tests` 目录陈旧清理语义——>15min 旧文件被清、新鲜文件保留；`temp_source` 幂等复用。
 #[test]
 fn stale_static_test_dir_entries_are_swept() {
-    let d = std::env::temp_dir().join("lanc-tests");
+    let d = std::env::temp_dir().join(format!("lanc-tests-{}", std::process::id()));
     std::fs::create_dir_all(&d).expect("建临时目录");
     let old = d.join(format!("sweep-old-{}.man", std::process::id()));
     let fresh = d.join(format!("sweep-fresh-{}.man", std::process::id()));

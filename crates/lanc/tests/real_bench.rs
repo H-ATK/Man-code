@@ -22,7 +22,9 @@ fn repo_root() -> PathBuf {
 }
 
 fn home(tag: &str) -> PathBuf {
-    let d = std::env::temp_dir().join("lanc-real-bench").join(tag);
+    let d = std::env::temp_dir()
+        .join(format!("lanc-real-bench-{}", std::process::id()))
+        .join(tag);
     let _ = std::fs::remove_dir_all(&d);
     std::fs::create_dir_all(&d).expect("建临时目录");
     d

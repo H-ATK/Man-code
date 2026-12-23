@@ -16,7 +16,7 @@ fn lanc() -> &'static str {
 }
 
 fn dir() -> PathBuf {
-    let d = std::env::temp_dir().join("lanc-const-static");
+    let d = std::env::temp_dir().join(format!("lanc-const-static-{}", std::process::id()));
     std::fs::create_dir_all(&d).expect("建临时目录");
     d
 }

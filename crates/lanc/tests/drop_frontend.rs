@@ -18,7 +18,7 @@ fn lanc() -> &'static str {
 }
 
 fn source(name: &str, text: &str) -> PathBuf {
-    let d = std::env::temp_dir().join("lanc-drop-frontend");
+    let d = std::env::temp_dir().join(format!("lanc-drop-frontend-{}", std::process::id()));
     std::fs::create_dir_all(&d).expect("建临时目录");
     let p = d.join(name);
     std::fs::write(&p, text.trim_start()).expect("写源码");

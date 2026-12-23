@@ -22,7 +22,9 @@ fn lanc() -> &'static str {
 }
 
 fn dir(tag: &str) -> PathBuf {
-    std::env::temp_dir().join("lanc-hashmap").join(tag)
+    std::env::temp_dir()
+        .join(format!("lanc-hashmap-{}", std::process::id()))
+        .join(tag)
 }
 
 fn prepare(tag: &str) -> PathBuf {

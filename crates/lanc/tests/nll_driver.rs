@@ -18,7 +18,7 @@ fn lanc() -> &'static str {
 }
 
 fn dir() -> PathBuf {
-    let d = std::env::temp_dir().join("lanc-nll-driver");
+    let d = std::env::temp_dir().join(format!("lanc-nll-driver-{}", std::process::id()));
     std::fs::create_dir_all(&d).expect("建临时目录");
     d
 }

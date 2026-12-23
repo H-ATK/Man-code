@@ -31,7 +31,9 @@ fn qemu() -> Option<PathBuf> {
 
 /// 建一个"库 + 主程序"的目录，返回主文件路径。
 fn fixture(name: &str, lib: &str, main: &str) -> PathBuf {
-    let dir = std::env::temp_dir().join("lanc-mans").join(name);
+    let dir = std::env::temp_dir()
+        .join(format!("lanc-mans-{}", std::process::id()))
+        .join(name);
     let _ = std::fs::remove_dir_all(&dir);
     std::fs::create_dir_all(&dir).expect("建目录");
     std::fs::write(dir.join("uart.mans"), lib).expect("写库");

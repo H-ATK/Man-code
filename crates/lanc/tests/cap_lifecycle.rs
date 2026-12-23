@@ -18,7 +18,9 @@ fn lanc() -> &'static str {
 }
 
 fn dir(tag: &str) -> PathBuf {
-    std::env::temp_dir().join("lanc-cap-lifecycle").join(tag)
+    std::env::temp_dir()
+        .join(format!("lanc-cap-lifecycle-{}", std::process::id()))
+        .join(tag)
 }
 
 fn prepare(tag: &str) -> PathBuf {

@@ -39,7 +39,7 @@ fn workspace_root() -> PathBuf {
 }
 
 fn out_dir() -> PathBuf {
-    std::env::temp_dir().join("lanc-boot")
+    std::env::temp_dir().join(format!("lanc-boot-{}", std::process::id()))
 }
 
 /// 在 PATH 里找工具（Windows 要补 `.exe`）。

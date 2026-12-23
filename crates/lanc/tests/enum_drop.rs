@@ -21,7 +21,9 @@ fn lanc() -> &'static str {
 }
 
 fn dir(tag: &str) -> PathBuf {
-    std::env::temp_dir().join("lanc-enum-drop").join(tag)
+    std::env::temp_dir()
+        .join(format!("lanc-enum-drop-{}", std::process::id()))
+        .join(tag)
 }
 
 fn prepare(tag: &str) -> PathBuf {

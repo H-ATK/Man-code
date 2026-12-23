@@ -12,7 +12,7 @@ fn lanc() -> std::path::PathBuf {
 }
 
 fn tmp(name: &str) -> std::path::PathBuf {
-    let dir = std::env::temp_dir().join("lanc-fmt");
+    let dir = std::env::temp_dir().join(format!("lanc-fmt-{}", std::process::id()));
     std::fs::create_dir_all(&dir).unwrap();
     dir.join(name)
 }

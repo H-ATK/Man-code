@@ -33,7 +33,9 @@ fn lanc() -> &'static str {
 }
 
 fn workdir(tag: &str) -> PathBuf {
-    let d = std::env::temp_dir().join("lanc-target32-heap").join(tag);
+    let d = std::env::temp_dir()
+        .join(format!("lanc-target32-heap-{}", std::process::id()))
+        .join(tag);
     let _ = std::fs::remove_dir_all(&d);
     std::fs::create_dir_all(&d).expect("建临时目录");
     d
