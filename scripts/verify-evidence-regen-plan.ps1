@@ -24,6 +24,13 @@
 param(
     [string]$Json = "docs\l9.5\verify-evidence-regen-plan-2026-12-22.json",
     [string]$CandidateCommit = '',
+    # C+1：candidate/release 标识=E（-CandidateCommit），源/打包 commit=F（-SourceCommit；避免与内部 $candidateSource 变量冲突）；证据/绑定可覆盖
+    [string]$SourceCommit = '',
+    [string]$EvidenceLabel = '',
+    [string]$F03AuditJson = 'docs\l9.5\verify-f03-candidate-c-full-audit-2026-12-22.json',
+    [string]$SbomAuditJson = 'docs\l9.5\verify-sbom-license-audit-b1d569b8-2026-12-22.json',
+    [string]$ReadinessJson = 'docs\l9.5\verify-release-readiness-2026-12-22.json',
+    [string]$LinuxAuditJson = 'docs\l9.5\linux-host-audit.json',
     [switch]$NoWrite,
     [switch]$Execute
 )
@@ -78,6 +85,19 @@ try {
     $headDate = Git-Out @('log', '-1', '--format=%cs')
     $candidate = if ($CandidateCommit) { Short8 $CandidateCommit } else { $headShort }
     $candidateSource = if ($CandidateCommit) { 'argument -CandidateCommit' } else { 'git HEAD (default)' }
+    $candidateSourceCommit = if ($SourceCommit) { Short8 $SourceCommit } else { '' }
+    $candLabel = if ($EvidenceLabel) { $EvidenceLabel } else { 'C' }
+    # 日期参照：C+1 以源/打包 commit F 的日期判 H2 批（H2 12-22 批相对源 F=12-22 → OK）；C 用 HEAD 日期
+    $refDate = $headDate
+    $refDateBasis = 'HEAD date'
+    if ($candidateSourceCommit) {
+        # C+1：源树 F 的代码/测试树 = C（仅 dist/linux+manifest/EV/counts/docs）；H2/H3 为 C 时代 12-22 批（在 C+1 源树内）→ 以 F^=C 日期判 OK（Lead 口径：相对源 F/树）；F 的 committer 日期是 12-23
+        $baseCommit = Git-Out @('rev-parse', ($candidateSourceCommit + '^'))
+        $dRef = if ($baseCommit -and $baseCommit -notmatch '\^') { Git-Out @('log', '-1', '--format=%cs', $baseCommit) } else { '' }
+        $srcDate = Git-Out @('log', '-1', '--format=%cs', $candidateSourceCommit)
+        if (-not $dRef) { $dRef = $srcDate }
+        if ($dRef) { $refDate = $dRef; $refDateBasis = 'base C (F^) date=' + $refDate + '; source F committer date=' + $srcDate + ' (C+1 era evidence H2/H3 in source tree)' }
+    }
     $statusLines = @()
     try { $statusLines = @(& git -C $root status --porcelain 2>$null) } catch { }
     $dirtyFiles = @($statusLines | Where-Object { $_ -and $_.Trim().Length -gt 0 } | ForEach-Object { $_.Trim() })
@@ -96,10 +116,10 @@ try {
     $h3 = Read-JsonFile 'docs\l9.5\h3-soak-report.json'
     $h3s2 = Read-JsonFile 'docs\l9.5\h3-soak-report-scale2.json'
     $h2n = Read-JsonFile 'docs\l9.5\h2-nightly-2026-12-20.json'
-    $lha = Read-JsonFile 'docs\l9.5\linux-host-audit.json'
+    $lha = Read-JsonFile $LinuxAuditJson
     $elf = Read-JsonFile 'docs\l9.5\linux-elf-repro.json'
     $counts = Read-JsonFile 'docs\l9.5\evidence-counts.json'
-    $vra = Read-JsonFile 'docs\l9.5\verify-release-readiness-2026-12-22.json'
+    $vra = Read-JsonFile $ReadinessJson
     $vraHead = Short8 ([string](Prop (Prop $vra 'git' $null) 'head_short' ''))
     $vraDate = [string](Prop $vra 'generated_at' '')
 
@@ -128,7 +148,7 @@ try {
         $status = 'STALE'
         if (-not $currentCommit -and -not $currentDate) { $status = 'MISSING' }
         elseif ($currentCommit -and $currentCommit -eq $candidate) { $status = 'OK'; $stale = $false }
-        elseif (-not $currentCommit -and $currentDate -and $currentDate.Substring(0, 10) -ge $headDate) { $status = 'OK'; $stale = $false }
+        elseif (-not $currentCommit -and $currentDate -and $currentDate.Substring(0, 10) -ge $refDate) { $status = 'OK'; $stale = $false }
         $script:items += [ordered]@{
             id                   = $id
             title                = $title
@@ -211,8 +231,8 @@ try {
     Add-Item 'EV-VERIFY-AUDIT' '发布准备度审计（复跑；应显示 drift 清零/无 DEFECT）' 'docs/l9.5/verify-release-readiness-2026-12-22.json' 'scripts/verify-release-readiness.ps1' $vraHead $vraDate 'powershell -NoProfile -ExecutionPolicy Bypass -File scripts\verify-release-readiness.ps1 -Json docs\l9.5\verify-release-readiness-<候选日期>.json' 'docs/l9.5/verify-release-readiness-<候选日期>.json' $false $false $false $false $false $false 'instant (read-only)' $null 'not recorded' '本线（只读可重跑）' '候选证据重生成后由本线复跑；作为"drift 清零"闸门；仍不判 Gate-L 通过。'
 
     # --- Lead 夜间授权（2026-12-22 22:5x）：EV 在 C（b1d569b8）重生成——verify/fix 侧 C 证据覆盖；mainline 项保留 owner 重生成/树等价标注 ---
-    $f03c = Read-JsonFile 'docs\l9.5\verify-f03-candidate-c-full-audit-2026-12-22.json'
-    $sbomc = Read-JsonFile 'docs\l9.5\verify-sbom-license-audit-b1d569b8-2026-12-22.json'
+    $f03c = Read-JsonFile $F03AuditJson
+    $sbomc = Read-JsonFile $SbomAuditJson
     $vraCand = Short8 ([string](Prop (Prop $vra 'candidate' $null) 'frozen_short' ''))
     # H2：取最新 h2-nightly-*.json（旧 12-20 批保留；新 12-22 批在 C 树内；date>=HEAD 日期 → OK；非 tree-equiv）
     $h2NewFile = Get-ChildItem (Join-Path $root 'docs\l9.5') -Filter 'h2-nightly-*.json' -ErrorAction SilentlyContinue | Sort-Object Name | Select-Object -Last 1
@@ -221,16 +241,18 @@ try {
     if ($h2NewRel) { $h2NewJ = Read-JsonFile $h2NewRel; $h2NewDate = [string](Prop $h2NewJ 'date' '') }
     foreach ($it in $items) {
         if ($it.id -eq 'EV-ARTIFACTS' -and $f03c) {
-            $it.evidence_path = 'docs\l9.5\verify-f03-candidate-c-full-audit-2026-12-22.json'
-            $it.evidence_present = (Has-File 'docs\l9.5\verify-f03-candidate-c-full-audit-2026-12-22.json')
-            $it.current_commit = Short8 ([string](Prop (Prop $f03c 'candidate_C' $null) 'short' ''))
+            $it.evidence_path = $F03AuditJson
+            $it.evidence_present = (Has-File $F03AuditJson)
+            $f03Cand = Short8 ([string](Prop (Prop $f03c 'candidate_C1' $null) 'short' (Prop (Prop $f03c 'candidate_C' $null) 'short' (Prop $f03c 'candidate' ''))))
+            $it.current_commit = $f03Cand
             $it.current_date = [string](Prop $f03c 'generated_at' '')
             $it.notes = 'C=dev-latest 9 项一致集（run 51068716346；strict findings=0；portable 新 cb3280e8；两 sums+provenance）；本地 dist/out（0c7224aa）仅 pre-audit 非候选；verify 独立审计（F-03 在 C 全量）'
         }
         if ($it.id -eq 'EV-SBOM-LICENSE' -and $sbomc) {
-            $it.evidence_path = 'docs\l9.5\verify-sbom-license-audit-b1d569b8-2026-12-22.json'
-            $it.evidence_present = (Has-File 'docs\l9.5\verify-sbom-license-audit-b1d569b8-2026-12-22.json')
-            $it.current_commit = Short8 ([string](Prop $sbomc 'candidate' ''))
+            $it.evidence_path = $SbomAuditJson
+            $it.evidence_present = (Has-File $SbomAuditJson)
+            $sbomCand = Short8 ([string](Prop (Prop $sbomc 'candidate' $null) 'short' (Prop $sbomc 'candidate' '')))
+            $it.current_commit = $sbomCand
             $it.current_date = [string](Prop $sbomc 'generated_at' '')
             $it.notes = 'C 资产 SBOM/许可审计：Windows SBOM=LicenseRef-MITNC-1.0；LICENSE MITNC（Windows+Linux tar/deb）；Linux tar/deb 无 SBOM、rpm/Inno 内部未本地读（限制）；F-01 保持 FIXED_AWAITING_REVIEW/OPEN（关闭建议交 Lead/independent）'
         }
@@ -243,19 +265,45 @@ try {
         if ($it.id -eq 'EV-COUNTS') {
             $it.notes = 'C 口径快照=34ce4f98/f2cc0638（tests 1753/ignored 6/passed 1747/gate 1749）；当前文件已被主线更新为 post-C B5（commit bed8fdb6；1756/1750）→ 不入 C（IR-23）；EV-COUNTS 当前 STALE/非 tree-equiv；C-bound 快照或旧快照 attestation 由 Lead/independent 决定'
         }
+        if ($it.id -eq 'EV-LINUX-AUDIT' -and $LinuxAuditJson -ne 'docs\l9.5\linux-host-audit.json') {
+            $it.evidence_path = $LinuxAuditJson
+            $it.evidence_present = (Has-File $LinuxAuditJson)
+            $it.notes = 'C+1 worktree 只读重跑 linux-host-audit（git_head=E）；C canonical docs/l9.5/linux-host-audit.json 保持 C（b1d569b8）不动；证据另存 verify-linux-host-audit-c1-6881e9a3-2026-12-23.json'
+        }
         if ($it.id -eq 'EV-VERIFY-AUDIT') {
+            $it.evidence_path = $ReadinessJson
+            $it.evidence_present = (Has-File $ReadinessJson)
             if ($vraCand) { $it.current_commit = $vraCand }
             $it.current_date = $vraDate
             $it.notes = 'readiness canonical（verify-release-readiness-2026-12-22.json）在 C 对齐后复跑；candidate.frozen_short=C；HEAD 为 post-C 文档/CI/主线提交（不混入 C 证据）；DEFECT/EV 对齐状态如实'
         }
+        # C+1 证据口径说明（candidate/release=E；source/packaging=F；C 与 C+1 分开、不回填 C；post-C 实验仅引用）
+        if ($candLabel -ne 'C') {
+            if ($it.id -eq 'EV-ARTIFACTS') { $it.notes = 'C+1 9 项一致集（C+1 release；strict findings=0；两 sums+provenance；C+1 审计=verify-f03-candidate-c1-full-audit）；post-C 实验 51097922868 仅引用；C 归档不动、不回填' }
+            if ($it.id -eq 'EV-SBOM-LICENSE') { $it.notes = 'C+1 资产 SBOM/许可审计：Linux tar/deb/rpm 均含 sbom.spdx.json+LICENSE MITNC（修复 481 在 C+1 真实构建）；Windows SBOM=MITNC；C 无 SBOM 限制不回填；F-01/F-03 仍 OPEN（待 independent/Lead）' }
+            if ($it.id -eq 'EV-H2-NIGHTLY') { $it.notes = 'C+1 树内 H2 新批（date=' + $h2NewDate + '；30 cases seed_base=2026122201；2/2 passed；650.0s；exit 0）；相对源 F 日期 ' + $refDate + ' → OK；C 时代批；非 tree-equiv；旧 12-20 批保留' }
+            if ($it.id -eq 'EV-COUNTS') { $it.notes = 'C+1 counts 实测于 source F（commit=1f0e715c；tests 1753/ignored 6/cargo-passed 1747/gate_expected 1749/reruns 2）；candidate/release=E；源 F 约定 → OK；不抄 C 或 B5' }
+            if ($it.id -eq 'EV-MANIFEST') { $it.notes = 'C+1 manifest：commit=source F=1f0e715c（源 commit 约定；candidate/release=E）；tests=1749（C+1 实测）；EV/counts 绑源 F；REL-06/GL11D-06 按“源 F/标识 E”由 independent task-21 复核' }
+            if ($it.id -eq 'EV-LINUX-AUDIT' -and $LinuxAuditJson -ne 'docs\l9.5\linux-host-audit.json') {
+            $it.evidence_path = $LinuxAuditJson
+            $it.evidence_present = (Has-File $LinuxAuditJson)
+            $it.notes = 'C+1 worktree 只读重跑 linux-host-audit（git_head=E）；C canonical docs/l9.5/linux-host-audit.json 保持 C（b1d569b8）不动；证据另存 verify-linux-host-audit-c1-6881e9a3-2026-12-23.json'
+        }
+        if ($it.id -eq 'EV-VERIFY-AUDIT') { $it.notes = 'C+1 readiness 对齐：candidate.frozen_short=E/source=F；manifest 源 F 约定；F-01/F-03/F-04/IR-22 OPEN；不写通过' }
+        }
         # recompute status after overrides (Add-Item 初始状态基于旧元数据)
         if (-not $it.current_commit -and -not $it.current_date) { $it.status = 'MISSING'; $it.stale_vs_candidate = $true }
         elseif ($it.current_commit -and $it.current_commit -eq $candidate) { $it.status = 'OK'; $it.stale_vs_candidate = $false }
-        elseif (-not $it.current_commit -and $it.current_date -and $it.current_date.Substring(0, 10) -ge $headDate) { $it.status = 'OK'; $it.stale_vs_candidate = $false }
+        elseif ($it.current_commit -and $candidateSourceCommit -and $it.current_commit -eq $candidateSourceCommit) {
+            $it.status = 'OK'; $it.stale_vs_candidate = $false
+            $it.matches_source_commit = $true
+            $it.source_commit_note = 'matches source/packaging commit ' + $candidateSourceCommit + ' (candidate/release id = ' + $candidate + '; source convention)'
+        }
+        elseif (-not $it.current_commit -and $it.current_date -and $it.current_date.Substring(0, 10) -ge $refDate) { $it.status = 'OK'; $it.stale_vs_candidate = $false }
         else { $it.status = 'STALE'; $it.stale_vs_candidate = $true }
         $te = Get-TreeEquiv ([string]$it.current_commit)
         $it.tree_equivalent_to_candidate = $te
-        if ($te) { $it.tree_equivalence_scope = 'crates/Cargo.toml/Cargo.lock/targets 对 C 零差异（证据 commit 与 C 同代码树）' }
+        if ($te) { $it.tree_equivalence_scope = 'crates/Cargo.toml/Cargo.lock/targets 对候选零差异（证据 commit 与候选/源同代码树）' }
     }
 
     # --- freshness summary ---
@@ -290,7 +338,13 @@ try {
     }
     if ($elfCommit -and $elfCommit -ne $candidate) { $drift += "linux-elf-repro commit=$elfCommit != candidate $candidate" }
     $mCommit = Short8 ([string](Prop $manifest 'commit' ''))
-    if ($mCommit -and $mCommit -ne $candidate) { $drift += "manifest.commit=$mCommit != candidate $candidate（候选发布前须对齐；HEAD 为文档提交时亦同）" }
+    if ($mCommit -and $mCommit -ne $candidate) {
+        if ($candidateSourceCommit -and $mCommit -eq $candidateSourceCommit) {
+            # C+1：manifest.commit=source F（源 commit 约定；candidate/release=E）→ 不算 drift；如实记录
+        } else {
+            $drift += "manifest.commit=$mCommit != candidate $candidate（候选发布前须对齐；HEAD 为文档提交时亦同）"
+        }
+    }
 
     # --- verification commands (for Lead/mainline window; NOT run by this script) ---
     $sequence = @(
@@ -364,6 +418,24 @@ try {
         window_needs    = $windowNeeds
         ownership       = [ordered]@{ mainline = @('EV-CONFORMANCE', 'EV-REALBENCH-DEBUG', 'EV-REALBENCH-RELEASE', 'EV-H3-SOAK-1', 'EV-H3-SOAK-2', 'EV-H3-OVERNIGHT', 'EV-H2-NIGHTLY', 'EV-ELF-REPRO', 'EV-COUNTS', 'EV-MANIFEST'); verify_release = @('EV-LINUX-AUDIT', 'EV-VERIFY-AUDIT'); fix_release = @('EV-ARTIFACTS', 'EV-SBOM-LICENSE'); note = '本线不覆盖主线证据文件；如由本线在窗口内代跑，须 Lead 明确 owner 转移/确认' }
         related         = [ordered]@{ plan = 'docs/l9.5/evidence-regeneration-plan-2026-12-22.md'; readiness = 'docs/l9.5/verify-release-readiness-2026-12-22.json'; checklist = 'docs/l9.5/release-checklist-2026-12-22.md'; requests = 'docs/l9.5/parallel-verify-requests-p2-2026-12-22.md'; ci_recs = 'docs/l9.5/ci-gap-recommendations-2026-12-22.md' }
+    }
+
+    if ($EvidenceLabel -or $candidateSourceCommit) {
+        $doc.candidate['label'] = $candLabel
+        $doc.candidate['source_commit'] = $candidateSourceCommit
+        $doc.candidate['source_convention'] = 'candidate/release id = ' + $candidate + '; source/packaging commit = ' + $candidateSourceCommit + '; repo manifest/counts commit = source F; assets built at candidate E carry commit=E'
+        $doc.tree_equivalence['candidate'] = $candidate
+        $doc.tree_equivalence['source_commit'] = $candidateSourceCommit
+        $doc.tree_equivalence['note'] = '证据 commit 与候选 ' + $candidate + '/源 ' + $candidateSourceCommit + ' 在 crates/Cargo.toml/Cargo.lock/targets 零差异（祖先/后代树等价）→ 数值适用 C+1 代码树（C+1 相对 C 仅 dist/linux+manifest/EV/counts/docs）；commit 字段仍旧；接受与否由 independent/Lead 决定'
+        $doc.c_evidence['candidate'] = $candidate
+        $doc.c_evidence['source_commit'] = $candidateSourceCommit
+        $doc.c_evidence['label'] = $candLabel
+        $doc.c_evidence['verify_refreshed'] = @('EV-ARTIFACTS', 'EV-SBOM-LICENSE', 'EV-VERIFY-AUDIT', 'EV-LINUX-AUDIT')
+        $doc.c_evidence['verify_refreshed_note'] = 'C+1 证据：EV-ARTIFACTS（C+1 9 项审计）、EV-SBOM-LICENSE（C+1 SBOM/许可审计）、EV-VERIFY-AUDIT（C+1 readiness 对齐 E/F）、EV-LINUX-AUDIT（C+1 worktree 重跑 git_head=E）'
+        $doc.c_evidence['mainline_still_stale'] = @($items | Where-Object { $_.status -eq 'STALE' -and -not ($_.id -in @('EV-LINUX-AUDIT','EV-VERIFY-AUDIT')) } | ForEach-Object { $_.id })
+        $doc.c_evidence['overnight_missing'] = @($items | Where-Object { $_.status -eq 'MISSING' } | ForEach-Object { $_.id })
+        $doc.c_evidence['note'] = 'C+1：CONFORMANCE/REALBENCH×2/ELF 为 tree-equiv stale（crates 同 C/F/E）待 independent；COUNTS/MANIFEST=源 F；H2 12-22 批（相对源 F/树；C 时代批）；H3-overnight missing OPEN；C 与 C+1 分开；B5 不入 C+1；post-C 实验 51097922868 仅引用；C 归档不动'
+        $doc['date_reference'] = [ordered]@{ h2_h3_reference_date = $refDate; basis = $refDateBasis; note = 'H2/H3 无 commit 字段；C+1 以 F^=C 日期（12-22）判 12-22 批（在 C+1 源树内；C+1 代码/测试树=C）；不把 F 的 committer 日期 12-23 当作批失效理由' }
     }
 
     if (-not $NoWrite) {

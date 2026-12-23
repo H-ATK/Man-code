@@ -1,0 +1,485 @@
+{
+  "schema": "man-f03-candidate-c1-full-audit/v1",
+  "generated_at": "2026-12-23T09:22:22+08:00",
+  "operator": "并行 AI-2 verify-release (task-14)",
+  "method": "C+1 全 9 项只读审计：归档 9 项 SHA256=provenance/sums；install-verify-artifacts -Strict -AuditLinuxInternals（全 9 项）；audit-packages.py（tar/deb 内部 SBOM/LICENSE/manifest/sums；rpm limitation）；WSL verify-linux-rpm-wsl.sh（rpm 载荷；无 allow）；C+1 release/CI 快照；repo manifest/counts 源 F/标识 E 映射；C 与 C+1 分开、不回填 C；post-C 实验 51097922868 仅引用；未改 CI/核心/dist/归档/candidate-c1",
+  "candidate_C1": {
+    "label": "C+1",
+    "short": "6881e9a3",
+    "full": "6881e9a3d0b5be7d5e9daeed5185c2c8c0a4bbf12a7972fc89382479b09c3482",
+    "source_short": "1f0e715c",
+    "source_full": "1f0e715cc603d289922dfb2a73e73312fd44bc6797479b6e8fa3fa5bab441eed",
+    "base_short": "b1d569b8",
+    "base_full": "b1d569b8545131db54d76f730e8bdebe52209d3d08fdab420fbbbd1bc71a19b2",
+    "release_identifier": "6881e9a3",
+    "source_commit": "1f0e715c",
+    "binding": "candidate/release 标识=E（6881e9a3）；源/打包 commit=F（1f0e715c）；repo manifest/counts commit=F（源约定）；release 资产在 E 构建（MAN_COMMIT=$GITHUB_SHA）→ 包内 manifest/lanc --version/provenance commit=E；E=F+3（manifest/EV/counts/docs）；F=C+dist/linux 10；B5-R1–R20 不入 C+1；C 固定 b1d569b8/归档不动"
+  },
+  "release": {
+    "run_id": 51212950776,
+    "run_url": "https://github.com/H-ATK/Man-code/actions/runs/51212950776",
+    "event": "workflow_dispatch",
+    "branch": "candidate-c1",
+    "head": "6881e9a3d0b5be7d5e9daeed5185c2c8c0a4bbf12a7972fc89382479b09c3482",
+    "status": "completed",
+    "conclusion": "success",
+    "created_at": "2026-12-23T00:54:15Z",
+    "updated_at": "2026-12-23T01:17:24Z",
+    "jobs": [
+      {
+        "name": "linux-full (ubuntu)",
+        "conclusion": "success"
+      },
+      {
+        "name": "windows-full (windows)",
+        "conclusion": "success"
+      }
+    ],
+    "note": "FIFO 排在 B5-R21 dispatch release 51212903296 之后（不取消）；release 构建 E；C+1 候选/发布标识=E"
+  },
+  "archive": {
+    "dir": "C:\\Users\\20823\\Desktop\\Man大文件\\candidate-c1-6881e9a3",
+    "audit_dir": "C:\\Users\\20823\\Desktop\\Man大文件\\candidate-c1-6881e9a3-audit",
+    "nine_items": [
+      {
+        "name": "man-lang_0.1.0_amd64.deb",
+        "bytes": 172850064,
+        "sha256": "69a60e1f74af52a6e919daa9c9a266b47e29e5b04c474af021c908f3c9637923"
+      },
+      {
+        "name": "man-lang-0.1.0-1.x86_64.rpm",
+        "bytes": 129311768,
+        "sha256": "c72a9f2dbf6f9647f4287d5fbc70cfe97ef08721dc2f263889b54aa2d89b30a6"
+      },
+      {
+        "name": "man-lang-0.1.0-linux-x86_64-full.tar.gz",
+        "bytes": 174038103,
+        "sha256": "05971f24c9090ebe10e7903a31f4bcbb2501fb7c8cf33515b14d75a78f9d4221"
+      },
+      {
+        "name": "man-lang-0.1.0-x86_64-pc-windows-msvc-full.zip",
+        "bytes": 153457026,
+        "sha256": "cc9a3e62bbc35c2f53d6435fab2e04ecb16fb76c0f1cfde9713d5561e6cbe849"
+      },
+      {
+        "name": "man-lang-0.1.0-x86_64-pc-windows-msvc-portable.zip",
+        "bytes": 1839479,
+        "sha256": "aebc2a56ff4ce5bcd86ea66f79f78765656e5b9ca225669f05d58e95e2570e55"
+      },
+      {
+        "name": "ManLang-Setup-0.1.0-x64.exe",
+        "bytes": 89779007,
+        "sha256": "37c8137e3c47d15a5dde42a54a720c485bd6cb3a8de26b97d562cd2d58518269"
+      },
+      {
+        "name": "SHA256SUMS",
+        "bytes": 514,
+        "sha256": "a04457eec436901a5494bc4ed395ef09f8e66e5d3aabfaf87cf2791927d4fde7"
+      },
+      {
+        "name": "SHA256SUMS-linux",
+        "bytes": 291,
+        "sha256": "0a2764759a621be5943888bf60c11ab7809e023bb0529bfd462b4ce473cb7370"
+      },
+      {
+        "name": "release-provenance.json",
+        "bytes": 6213,
+        "sha256": "50182398844da53219494703c49aa329fb3953f7e416053434c39e2010376a69"
+      }
+    ],
+    "nine_items_verified": true,
+    "extra_files": [
+      "ARCHIVE-SHA256.json",
+      "ARCHIVE-README.md",
+      "download.log",
+      "audit-step.log",
+      "rpm-wsl-audit.log"
+    ],
+    "not_in_repo": true,
+    "c_archive": "Man大文件/candidate-C-b1d569b8（不动）",
+    "note": "9 项 = 8 资产 + release-provenance.json；C+1 归档；非 C；C 归档独立保留"
+  },
+  "strict": {
+    "tool": "scripts/install-verify-artifacts.ps1 -Strict -AuditLinuxInternals",
+    "dir": "C:\\Users\\20823\\Desktop\\Man大文件\\candidate-c1-6881e9a3-audit",
+    "expect_commit": "6881e9a3",
+    "verdict": "OK (self-consistent for stated expect; not a clean-VM/install pass)",
+    "findings": [],
+    "sums_ok": true,
+    "unlisted_local": [
+      "release-provenance.json"
+    ],
+    "linux_internals": {
+      "exit_code": 0,
+      "verdict": "OK (metadata self-consistent for the stated scope; not build provenance, not a signature, not a clean-VM install pass)",
+      "findings": [],
+      "limits": [
+        "[rpm] rpm payload not locally read: rpm2cpio/cpio unavailable; only magic/sums checked here (use a host with rpm tools, or rely on CI)"
+      ]
+    },
+    "notes": [
+      "未列入任何 SHA256SUMS 的本地文件：release-provenance.json",
+      "linux internals limitation: [rpm] rpm payload not locally read: rpm2cpio/cpio unavailable; only magic/sums checked here (use a host with rpm tools, or rely on CI)"
+    ],
+    "json": "docs/l9.5/verify-f03-candidate-c1-strict-2026-12-23.json"
+  },
+  "audit_packages": {
+    "tool": "dist/linux/audit-packages.py",
+    "verdict": "OK (metadata self-consistent for the stated scope; not build provenance, not a signature, not a clean-VM install pass)",
+    "expect_commit": "6881e9a3",
+    "findings": [],
+    "limits": [
+      "[rpm] rpm payload not locally read: rpm2cpio/cpio unavailable; only magic/sums checked here (use a host with rpm tools, or rely on CI)"
+    ],
+    "tar": {
+      "kind": "tar.gz",
+      "findings": [],
+      "commit_matches_expect": true,
+      "manifest_commit": "6881e9a3d0b5be7d5e9daeed5185c2c8c0a4bbf12a7972fc89382479b09c3482",
+      "manifest_llvm": "23.1.7",
+      "manifest_version": "0.1.0",
+      "n_declared": 15,
+      "n_payload": 15,
+      "n_sbom_files": 14,
+      "sbom_sha256": "ab5c8b9956e279fa7b06e8392dcbf5cbe682f498ec9e4b9d689bcb9d84af7852",
+      "sbom_bytes": 9762,
+      "license_sha256": "9d9ca1304a6dc11c92d4df7ad0c38c2575bfc911d98ba864a9e81f170292f2bc",
+      "license_bytes": 5165,
+      "payload_files": 16,
+      "sbom": {
+        "spdxVersion": "SPDX-2.3",
+        "dataLicense": "CC0-1.0",
+        "name": "man-lang-0.1.0-linux-x86_64-portable",
+        "created": "2026-12-23T01:08:04Z",
+        "creators": [
+          "Tool: dist/linux/make-sbom.py"
+        ],
+        "package": "man-lang",
+        "licenseConcluded": "LicenseRef-MITNC-1.0",
+        "licenseDeclared": "LicenseRef-MITNC-1.0",
+        "package_comment": "host=linux-x86_64 commit=6881e9a3d0b5be7d5e9daeed5185c2c8c0a4bbf12a7972fc89382479b09c3482 llvm=23.1.7",
+        "n_files": 14,
+        "n_relationships": 15
+      }
+    },
+    "deb": {
+      "kind": "deb",
+      "findings": [],
+      "commit_matches_expect": true,
+      "manifest_commit": "6881e9a3d0b5be7d5e9daeed5185c2c8c0a4bbf12a7972fc89382479b09c3482",
+      "manifest_llvm": "23.1.7",
+      "manifest_version": "0.1.0",
+      "n_declared": 15,
+      "n_payload": 15,
+      "n_sbom_files": 14,
+      "sbom_sha256": "ab5c8b9956e279fa7b06e8392dcbf5cbe682f498ec9e4b9d689bcb9d84af7852",
+      "sbom_bytes": 9762,
+      "license_sha256": "9d9ca1304a6dc11c92d4df7ad0c38c2575bfc911d98ba864a9e81f170292f2bc",
+      "license_bytes": 5165,
+      "payload_files": 21,
+      "sbom": {
+        "spdxVersion": "SPDX-2.3",
+        "dataLicense": "CC0-1.0",
+        "name": "man-lang-0.1.0-linux-x86_64-portable",
+        "created": "2026-12-23T01:08:04Z",
+        "creators": [
+          "Tool: dist/linux/make-sbom.py"
+        ],
+        "package": "man-lang",
+        "licenseConcluded": "LicenseRef-MITNC-1.0",
+        "licenseDeclared": "LicenseRef-MITNC-1.0",
+        "package_comment": "host=linux-x86_64 commit=6881e9a3d0b5be7d5e9daeed5185c2c8c0a4bbf12a7972fc89382479b09c3482 llvm=23.1.7",
+        "n_files": 14,
+        "n_relationships": 15
+      }
+    },
+    "rpm": {
+      "limitation": "rpm payload not locally read by audit-packages.py on Windows (rpm2cpio/cpio unavailable)",
+      "covered_by": "WSL verify-linux-rpm-wsl.sh (23 PASS / 0 FAIL)"
+    },
+    "json": "docs/l9.5/verify-f03-candidate-c1-audit-packages-2026-12-23.json"
+  },
+  "wsl_rpm": {
+    "tool": "scripts/verify-linux-rpm-wsl.sh (WSL Ubuntu 26.04.1; rpm 6.0.1; NON-clean OS; Lead-authorized rpm)",
+    "expect_commit": "6881e9a3",
+    "result": "23 PASS / 0 FAIL / 0 SKIP",
+    "rpm_bytes": 129311768,
+    "rpm_sha256": "c72a9f2dbf6f9647f4287d5fbc70cfe97ef08721dc2f263889b54aa2d89b30a6",
+    "rpm_qpl_paths": 30,
+    "sbom_paths": [
+      "/usr/lib/man-lang/sbom.spdx.json",
+      "/usr/share/man-lang/sbom.spdx.json"
+    ],
+    "rpm_license_field": "LicenseRef-MITNC-1.0",
+    "payload_version": "lanc 0.1.0 (commit 6881e9a3...) + LLVM 23.1.7",
+    "payload_doctor": "0 errors, 0 warnings",
+    "payload_license": "MITNC-1.0 (NO CLAUDE; LicenseRef-MITNC-1.0)",
+    "payload_manifest": {
+      "commit": "6881e9a3d0b5be7d5e9daeed5185c2c8c0a4bbf12a7972fc89382479b09c3482",
+      "llvm": "23.1.7",
+      "version": "0.1.0",
+      "kind": "portable-tar-full",
+      "files": 15,
+      "lists_sbom": true
+    },
+    "sbom": {
+      "both_paths_present": true,
+      "copies_identical": true,
+      "spdx_version": "SPDX-2.3",
+      "license": "LicenseRef-MITNC-1.0",
+      "files": 14,
+      "file_hash_size_checked": 14,
+      "bad": []
+    },
+    "rpm_root_erase": "rc=0; zero residue (/usr/lib/man-lang, /usr/bin/lanc absent)",
+    "raw": "docs/l9.5/verify-f03-candidate-c1-rpm-wsl-raw-2026-12-23.txt",
+    "result_note": "authoritative SUMMARY line in raw: pass=23 fail=0 skip=0（raw 中 PASS: 行数 31 含重复捕获/标题行；以脚本 SUMMARY 为准）"
+  },
+  "provenance": {
+    "commit": "6881e9a3",
+    "commit_full": "6881e9a3d0b5be7d5e9daeed5185c2c8c0a4bbf12a7972fc89382479b09c3482",
+    "ci_run_id": "51212950776",
+    "ci_run_url": "https://github.com/H-ATK/Man-code/actions/runs/51212950776",
+    "generated_at": "2026-12-23T01:17:17Z",
+    "is_signed": false,
+    "is_release": false,
+    "sums_ok": true,
+    "unlisted_in_sums": [],
+    "audit": {
+      "findings": 0,
+      "verdict": "OK (self-consistent for stated expect; not a clean-VM/install pass)",
+      "expect_commit": "6881e9a3",
+      "mode": "artifacts"
+    },
+    "assets_count": 8,
+    "sha256sums_count": 2,
+    "assets": [
+      {
+        "name": "man-lang_0.1.0_amd64.deb",
+        "bytes": 172850064,
+        "sha256": "69a60e1f74af52a6e919daa9c9a266b47e29e5b04c474af021c908f3c9637923"
+      },
+      {
+        "name": "man-lang-0.1.0-1.x86_64.rpm",
+        "bytes": 129311768,
+        "sha256": "c72a9f2dbf6f9647f4287d5fbc70cfe97ef08721dc2f263889b54aa2d89b30a6"
+      },
+      {
+        "name": "man-lang-0.1.0-linux-x86_64-full.tar.gz",
+        "bytes": 174038103,
+        "sha256": "05971f24c9090ebe10e7903a31f4bcbb2501fb7c8cf33515b14d75a78f9d4221"
+      },
+      {
+        "name": "man-lang-0.1.0-x86_64-pc-windows-msvc-full.zip",
+        "bytes": 153457026,
+        "sha256": "cc9a3e62bbc35c2f53d6435fab2e04ecb16fb76c0f1cfde9713d5561e6cbe849"
+      },
+      {
+        "name": "man-lang-0.1.0-x86_64-pc-windows-msvc-portable.zip",
+        "bytes": 1839479,
+        "sha256": "aebc2a56ff4ce5bcd86ea66f79f78765656e5b9ca225669f05d58e95e2570e55"
+      },
+      {
+        "name": "ManLang-Setup-0.1.0-x64.exe",
+        "bytes": 89779007,
+        "sha256": "37c8137e3c47d15a5dde42a54a720c485bd6cb3a8de26b97d562cd2d58518269"
+      },
+      {
+        "name": "SHA256SUMS",
+        "bytes": 514,
+        "sha256": "a04457eec436901a5494bc4ed395ef09f8e66e5d3aabfaf87cf2791927d4fde7"
+      },
+      {
+        "name": "SHA256SUMS-linux",
+        "bytes": 291,
+        "sha256": "0a2764759a621be5943888bf60c11ab7809e023bb0529bfd462b4ce473cb7370"
+      }
+    ]
+  },
+  "manifest_mapping": {
+    "repo_manifest_commit": "1f0e715c",
+    "repo_manifest_tests": 1749,
+    "repo_manifest_equals_source_F": true,
+    "counts_commit": "1f0e715cc603d289922dfb2a73e73312fd44bc6797479b6e8fa3fa5bab441eed",
+    "counts_equals_source_F": true,
+    "counts_totals": {
+      "tests": 1753,
+      "ignored": 6,
+      "cargo_passed": 1747,
+      "gate_expected": 1749,
+      "explicit_ignored_reruns": 2
+    },
+    "assets_manifest_commit": "6881e9a3",
+    "assets_manifest_equals_release_E": true,
+    "source_convention": "repo manifest/counts commit=F（源/打包 commit；自引用限制）；candidate/release=E；资产在 E 构建（commit=E）；E=F+3；F=C+dist/linux 10；C+1 counts 实测于 C+1 source tree（1753/6/1747/1749/2）；不抄 C 1749 或 B5 1766",
+    "rel06_gl11d06": "REL-06 按源 F/标识 E 对齐（待 independent task-21 复核）；GL11D-06 tree-equiv（CONFORMANCE/REALBENCH×2/ELF）待 independent/重生成"
+  },
+  "windows": {
+    "full_zip": {
+      "name": "man-lang-0.1.0-x86_64-pc-windows-msvc-full.zip",
+      "entries": 449,
+      "manifest_commit": "6881e9a3d0b5be7d5e9daeed5185c2c8c0a4bbf12a7972fc89382479b09c3482",
+      "manifest_kind": "portable-zip-full",
+      "manifest_files": 448,
+      "has_sbom": true,
+      "license_mitnc": true,
+      "sbom": {
+        "spdxVersion": "SPDX-2.3",
+        "licenseDeclared": [
+          "LicenseRef-MITNC-1.0"
+        ],
+        "n_files": 447,
+        "creators": [
+          "Tool: dist/sbom.ps1"
+        ]
+      },
+      "has_llvm": true,
+      "android_or_jni": false,
+      "sha256": "cc9a3e62bbc35c2f53d6435fab2e04ecb16fb76c0f1cfde9713d5561e6cbe849"
+    },
+    "portable_zip": {
+      "name": "man-lang-0.1.0-x86_64-pc-windows-msvc-portable.zip",
+      "entries": 7,
+      "manifest_commit": "6881e9a3d0b5be7d5e9daeed5185c2c8c0a4bbf12a7972fc89382479b09c3482",
+      "manifest_kind": "portable-zip",
+      "manifest_files": 6,
+      "has_sbom": true,
+      "license_mitnc": true,
+      "sbom": {
+        "spdxVersion": "SPDX-2.3",
+        "licenseDeclared": [
+          "LicenseRef-MITNC-1.0"
+        ],
+        "n_files": 5,
+        "creators": [
+          "Tool: dist/sbom.ps1"
+        ]
+      },
+      "has_llvm": false,
+      "android_or_jni": false,
+      "sha256": "aebc2a56ff4ce5bcd86ea66f79f78765656e5b9ca225669f05d58e95e2570e55"
+    },
+    "inno": {
+      "name": "ManLang-Setup-0.1.0-x64.exe",
+      "bytes": 89779007,
+      "sha256": "37c8137e3c47d15a5dde42a54a720c485bd6cb3a8de26b97d562cd2d58518269",
+      "magic_kind": "pe",
+      "internals": "unread (F-06 limitation; release windows-full job acceptance/CI indirect)"
+    }
+  },
+  "counts_gate": {
+    "c1_local_gate": {
+      "doc": "docs/l9.5/candidate-c1-gate-2026-12-23.md",
+      "branch": "candidate-c1",
+      "source_commit": "1f0e715c",
+      "window": "2026-12-23 07:47:39 -> 08:01:21 (~822s)",
+      "result": "QUALITY GATE PASSED / exit 0",
+      "passed": 1749,
+      "failed": 0,
+      "ignored": 6,
+      "rows": 146,
+      "counts": {
+        "tests": 1753,
+        "ignored": 6,
+        "cargo_passed": 1747,
+        "gate_expected": 1749,
+        "explicit_ignored_reruns": 2
+      },
+      "qemu_boot_smoke": "PASS",
+      "qemu_8_of_8": "not separately recorded in local C+1 gate; not claimed",
+      "measured_on_c1_source_tree": true
+    }
+  },
+  "ci": {
+    "run_id": 51203987608,
+    "run_url": "https://github.com/H-ATK/Man-code/actions/runs/51203987608",
+    "event": "push",
+    "branch": "candidate-c1",
+    "head": "6881e9a3d0b5be7d5e9daeed5185c2c8c0a4bbf12a7972fc89382479b09c3482",
+    "status": "completed",
+    "conclusion": "success",
+    "jobs": [
+      {
+        "name": "linux-full (ubuntu; full workspace v1)",
+        "conclusion": "success"
+      },
+      {
+        "name": "test (ubuntu-latest)",
+        "conclusion": "success"
+      },
+      {
+        "name": "test (ubuntu-24.04-arm)",
+        "conclusion": "success"
+      },
+      {
+        "name": "test (windows-latest)",
+        "conclusion": "success"
+      }
+    ],
+    "linux_full": {
+      "conclusion": "success",
+      "audit_notice": "LINUX-FULL AUDIT: passed=1636 failed=0 ignored=6 rows=144 failed_lines=0 skip_lines=0",
+      "audit": {
+        "passed": 1636,
+        "failed": 0,
+        "ignored": 6,
+        "rows": 144,
+        "failed_lines": 0,
+        "skip_lines": 0
+      }
+    },
+    "windows": {
+      "conclusion": "success",
+      "annotations": [
+        "Node.js 20 is deprecated. The following actions target Node.js 20 but are being forced to run on Node.js 24: actions/upload-artifact@v4. For more information see: https://github.blog/changelog/2025-09-19-deprecation-of-node-20-on-github-actions-runners/",
+        " doctor: 0 errors, 0 warnings"
+      ]
+    },
+    "snapshot": "docs/l9.5/verify-candidate-c1-ci-2026-12-23.json"
+  },
+  "consistency": {
+    "nine_items": true,
+    "sums_ok": true,
+    "strict_ok": true,
+    "audit_packages_ok": true,
+    "wsl_rpm_ok": true,
+    "provenance_commit_is_E": true,
+    "audit_findings_zero": true,
+    "release_success": true,
+    "ci_all_green": true,
+    "manifest_source_F": true,
+    "counts_source_F": true,
+    "source_convention_ok": true
+  },
+  "c_vs_c1": {
+    "c_fixed": "b1d569b8",
+    "c_archive": "Man大文件/candidate-C-b1d569b8（不动）",
+    "c_9_items_unchanged": true,
+    "c_linux_no_sbom_retained": true,
+    "c1_equals": "C + F(dist/linux 10: repair 481) + E(manifest/EV/counts/docs 3)",
+    "c1_assets_differ_from_c": true,
+    "c_not_backfilled": true,
+    "postc_experiment": "release 51097922868/47ae162e（B5-R4+repair 481）仅作 repair 481 真实构建佐证引用，不入 C/C+1"
+  },
+  "f_status": {
+    "F-01": "OPEN；C+1 真实包 SBOM/许可齐全（Windows+Linux tar/deb/rpm；Inno 内部未读）→ 关闭建议交 independent task-21 + Lead/用户签核；C 冻结无 SBOM 限制保留、不回填",
+    "F-03": "OPEN（需 F-04 + independent/Lead + EV 对齐 + IR-22 接受；C+1 审计/CI/Linux full 已就绪）",
+    "F-04": "OPEN（C clean VM 41P/12F 环境1+工具11、0 产品缺陷；C+1 clean VM/Windows 交互/UAC/Fedora-RHEL/arm64/物理待；Windows VM 由 Lead/用户）",
+    "IR-22": "OPEN（审计为 self-consistency；Linux SBOM 已落位；Inno 内部/rpm 本地限制如实；independent 复核）",
+    "F-02": "余项 OPEN（rpm --root/payload WSL、clean VM rpm--root 已验；clean VM rpm payload 直接运行受限；断电/磁盘满等未做）"
+  },
+  "limits": [
+    "C+1 未冻结发布；Gate-L NOT_PASSED；1.0 未完成；无发布；P0 不 waiver",
+    "审计为只读 self-consistency（非构建来源/签名/clean-VM）；Inno 内部未读；rpm 内部由 WSL 非 clean OS 补",
+    "CONFORMANCE/REALBENCH×2/ELF 为 tree-equiv（未在 C+1 重生成；待 independent/重生成）；H3-overnight missing；H2 单批（C 时代批）",
+    "C+1 clean VM/Fedora-RHEL/arm64/物理未做；F-04 OPEN；管理员/UAC 由 Lead/用户（Windows VM）",
+    "C 与 C+1 分开、不回填 C；C 归档不动；B5-R1–R20 不入 C+1；post-C 实验仅引用",
+    "匿名 GitHub API：日志/artifact 需鉴权；job/step/check/notice 为直接可得证据"
+  ],
+  "next": [
+    "independent task-21 只读复核（C+1 冻结/关闭建议；EV tree-equiv/REL-06/GL11D-06；F-01/F-03/F-04）",
+    "Lead/用户签核；F-04（Windows 交互/UAC、C+1 clean VM、Fedora/RHEL、arm64、物理）",
+    "C+1 clean VM/离线/升级回滚复验（可选）；rpm/compat 限制项",
+    "不写通过；C 归档保持；B5 不入 C+1"
+  ]
+}

@@ -1,0 +1,55 @@
+=== verify-linux-rpm-wsl START 2026-12-23T01:20:57Z host=x86_64 kernel=6.18.58.1-microsoft-standard-WSL2 rpm=RPM version 6.0.1 ===
+rpm=/mnt/c/Users/20823/Desktop/Man大文件/candidate-c1-6881e9a3/man-lang-0.1.0-1.x86_64.rpm expect_commit=6881e9a3 expect_llvm=23.1.7 allow_no_sbom=0
+rpm_bytes=129311768 rpm_sha256=c72a9f2dbf6f9647f4287d5fbc70cfe97ef08721dc2f263889b54aa2d89b30a6
+--- A. rpm -qpl / %{LICENSE} / info ---
+PASS: rpm -qpl exit0 (30 paths)
+PASS: qpl contains /usr/bin/lanc
+PASS: qpl contains /usr/lib/man-lang/LICENSE
+PASS: qpl contains /usr/lib/man-lang/manifest.json
+PASS: qpl contains /usr/lib/man-lang/bin/lanc
+PASS: qpl contains bundled LLVM clang
+rpm_license_field=[LicenseRef-MITNC-1.0]
+PASS: rpm %{LICENSE}=LicenseRef-MITNC-1.0
+--- B. rpm --root install ---
+PASS: rpm --root --initdb
+PASS: rpm --root -i exit0
+warning: private mounts in chroot not implemented
+PASS: payload bin/lanc executable
+PASS: payload LICENSE present
+--- C. payload lanc --version / doctor ---
+PASS: payload lanc --version exit0
+lanc 0.1.0 (commit 6881e9a3d0b5be7d5e9daeed5185c2c8c0a4bbf12a7972fc89382479b09c3482)
+LLVM 23.1.7
+host x86_64-unknown-linux-gnu
+PASS: payload --version contains expect commit 6881e9a3
+PASS: payload --version LLVM 23.1.7
+PASS: payload lanc doctor exit0
+
+0 errors, 0 warnings
+PASS: payload doctor 0 errors, 0 warnings
+--- D. payload LICENSE / manifest / SBOM ---
+MIT + NO CLAUDE License (MITNC-1.0)
+SPDX-License-Identifier: LicenseRef-MITNC-1.0
+PASS: payload LICENSE LicenseRef-MITNC-1.0
+PASS: payload LICENSE NO CLAUDE
+manifest: commit=6881e9a3d0b5be7d5e9daeed5185c2c8c0a4bbf12a7972fc89382479b09c3482 llvm=23.1.7 version=0.1.0 kind=portable-tar-full files=15
+PASS: manifest.commit starts with 6881e9a3
+PASS: manifest.llvm == 23.1.7
+sbom present: [('/tmp/man-rpm-root.KvGU0F/usr/lib/man-lang/sbom.spdx.json', True), ('/tmp/man-rpm-root.KvGU0F/usr/lib/man-lang/../../share/man-lang/sbom.spdx.json', True)]
+PASS: manifest.files lists sbom.spdx.json
+PASS: sbom.spdx.json present in both payload paths
+PASS: two sbom copies identical
+sbom: spdxVersion=SPDX-2.3 license=['LicenseRef-MITNC-1.0'] files=14
+PASS: sbom SPDX-2.3
+PASS: sbom package LicenseRef-MITNC-1.0
+sbom file hash/size checked=14 bad=[]
+PASS: sbom file sha256/bytes match payload files
+PASS: python payload manifest/SBOM checks
+--- E. rpm --root -q / -e / residue ---
+man-lang-0.1.0-1.x86_64
+PASS: rpm --root -q man-lang
+warning: private mounts in chroot not implemented
+PASS: rpm --root -e exit0
+PASS: erase: /usr/lib/man-lang absent
+PASS: erase: /usr/bin/lanc absent
+=== verify-linux-rpm-wsl SUMMARY: pass=23 fail=0 skip=0 ===

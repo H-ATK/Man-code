@@ -1,0 +1,126 @@
+{
+  "schema": "man-sbom-license-audit/v1",
+  "generated_at": "2026-12-23T09:22:22+08:00",
+  "operator": "并行 AI-2 verify-release (task-14)",
+  "candidate": {
+    "label": "C+1",
+    "short": "6881e9a3",
+    "full": "6881e9a3d0b5be7d5e9daeed5185c2c8c0a4bbf12a7972fc89382479b09c3482",
+    "source_short": "1f0e715c",
+    "source_full": "1f0e715cc603d289922dfb2a73e73312fd44bc6797479b6e8fa3fa5bab441eed",
+    "release_identifier": "6881e9a3"
+  },
+  "release": {
+    "run_id": 51212950776,
+    "head": "6881e9a3d0b5be7d5e9daeed5185c2c8c0a4bbf12a7972fc89382479b09c3482",
+    "event": "workflow_dispatch",
+    "branch": "candidate-c1",
+    "conclusion": "success"
+  },
+  "method": "只读：C+1 9 项资产（归档 6881e9a3）；Windows zip 内部（manifest/LICENSE/SBOM）；tar/deb 内部（audit-packages.py）；rpm 载荷（WSL rpm --root + qpl/%{LICENSE}）；provenance/sums；不改 dist/C/归档；C 与 C+1 分开；F-01/F-03 不提前关",
+  "results": {
+    "windows_full_zip": {
+      "name": "man-lang-0.1.0-x86_64-pc-windows-msvc-full.zip",
+      "entries": 449,
+      "manifest_commit": "6881e9a3d0b5be7d5e9daeed5185c2c8c0a4bbf12a7972fc89382479b09c3482",
+      "manifest_kind": "portable-zip-full",
+      "manifest_files": 448,
+      "has_sbom": true,
+      "license_mitnc": true,
+      "sbom": {
+        "spdxVersion": "SPDX-2.3",
+        "licenseDeclared": [
+          "LicenseRef-MITNC-1.0"
+        ],
+        "n_files": 447,
+        "creators": [
+          "Tool: dist/sbom.ps1"
+        ]
+      },
+      "has_llvm": true,
+      "android_or_jni": false,
+      "sha256": "cc9a3e62bbc35c2f53d6435fab2e04ecb16fb76c0f1cfde9713d5561e6cbe849",
+      "note": "449 entries；manifest.commit=E；LICENSE MITNC；SBOM SPDX-2.3/LicenseRef-MITNC/447 files；无 android/JNI"
+    },
+    "windows_portable_zip": {
+      "name": "man-lang-0.1.0-x86_64-pc-windows-msvc-portable.zip",
+      "entries": 7,
+      "manifest_commit": "6881e9a3d0b5be7d5e9daeed5185c2c8c0a4bbf12a7972fc89382479b09c3482",
+      "manifest_kind": "portable-zip",
+      "manifest_files": 6,
+      "has_sbom": true,
+      "license_mitnc": true,
+      "sbom": {
+        "spdxVersion": "SPDX-2.3",
+        "licenseDeclared": [
+          "LicenseRef-MITNC-1.0"
+        ],
+        "n_files": 5,
+        "creators": [
+          "Tool: dist/sbom.ps1"
+        ]
+      },
+      "has_llvm": false,
+      "android_or_jni": false,
+      "sha256": "aebc2a56ff4ce5bcd86ea66f79f78765656e5b9ca225669f05d58e95e2570e55",
+      "note": "7 entries；manifest.commit=E；LICENSE MITNC；SBOM SPDX-2.3/LicenseRef-MITNC/5 files；无 LLVM"
+    },
+    "linux_tar": {
+      "name": "man-lang-0.1.0-linux-x86_64-full.tar.gz",
+      "bytes": 174038103,
+      "sha256": "05971f24c9090ebe10e7903a31f4bcbb2501fb7c8cf33515b14d75a78f9d4221",
+      "sbom": "sbom.spdx.json @ root (9,762B; sha256 ab5c8b99...); SPDX-2.3/LicenseRef-MITNC; n_files=14; n_relationships=15; creators Tool: dist/linux/make-sbom.py; commit=E; llvm 23.1.7",
+      "manifest": "commit=E; files=15; n_declared=15/n_payload=15; LICENSE 5,165B sha 9d9ca130... MITNC"
+    },
+    "linux_deb": {
+      "name": "man-lang_0.1.0_amd64.deb",
+      "bytes": 172850064,
+      "sha256": "69a60e1f74af52a6e919daa9c9a266b47e29e5b04c474af021c908f3c9637923",
+      "sbom": "sbom.spdx.json @ /usr/lib/man-lang/ + /usr/share/man-lang/ (identical; 9,762B; sha256 ab5c8b99...); SPDX-2.3/LicenseRef-MITNC; 14 files",
+      "manifest": "commit=E; files=15; LICENSE 5,165B sha 9d9ca130... MITNC（两路径）"
+    },
+    "linux_rpm": {
+      "name": "man-lang-0.1.0-1.x86_64.rpm",
+      "bytes": 129311768,
+      "sha256": "c72a9f2dbf6f9647f4287d5fbc70cfe97ef08721dc2f263889b54aa2d89b30a6",
+      "sbom": "sbom.spdx.json @ /usr/lib/man-lang/ + /usr/share/man-lang/ (identical; SPDX-2.3/LicenseRef-MITNC; 14 files; per-file sha256/bytes match payload 14/14)",
+      "license": "MITNC (payload LICENSE); rpm %{LICENSE}=LicenseRef-MITNC-1.0",
+      "manifest": "commit=E; files=15; lists sbom; rpm -qpl 30 paths",
+      "payload_run": "lanc --version=commit E+LLVM 23.1.7; doctor 0/0 (WSL rpm 6.0.1 --root; non-clean OS)",
+      "method": "scripts/verify-linux-rpm-wsl.sh 23 PASS/0 FAIL"
+    },
+    "windows_inno": {
+      "name": "ManLang-Setup-0.1.0-x64.exe",
+      "bytes": 89779007,
+      "sha256": "37c8137e3c47d15a5dde42a54a720c485bd6cb3a8de26b97d562cd2d58518269",
+      "magic": "PE",
+      "internals": "unread（F-06/IR-22 限制；release windows-full job acceptance + CI smoke 间接）"
+    },
+    "provenance": {
+      "commit": "6881e9a3",
+      "run_id": 51212950776,
+      "sums_ok": true,
+      "audit_findings": 0,
+      "is_signed": false,
+      "is_release": false
+    },
+    "sums": {
+      "SHA256SUMS_lines": 5,
+      "SHA256SUMS_linux_lines": 3,
+      "match": true
+    }
+  },
+  "conclusion": {
+    "c1_sbom_license": "C+1 真实包：Windows full/portable SBOM=LicenseRef-MITNC-1.0、LICENSE MITNC；Linux tar/deb/rpm 均含 sbom.spdx.json（SPDX-2.3、LicenseRef-MITNC、14 files 逐文件 sha/bytes 一致）与 LICENSE MITNC；rpm %{LICENSE}=MITNC；tar/deb/rpm manifest commit=E/files=15；C+1 修复 481 Linux SBOM 缺口已落位并真实构建验证",
+    "c_limit": "C（b1d569b8）冻结：Linux tar/deb/rpm 无 SBOM 限制保留、不回填 C；C 归档不动",
+    "inno": "Inno 内部未读（限制）；Windows full/portable 已读",
+    "f01_recommendation": "C+1 真实包 SBOM/许可齐全（Windows+Linux）→ 关闭建议：independent task-21 复核 + Lead/用户签核可关 F-01（注明 C 冻结无 SBOM 限制保留、Inno 内部未读）；verify 不自行关闭",
+    "f03": "OPEN：需 F-04（Windows 交互/UAC、clean VM、Fedora/RHEL、arm64、物理）+ independent/Lead + IR-22 接受；C+1 审计/CI/Linux full 已就绪",
+    "ir22": "OPEN；C+1 Linux SBOM 落位/格式已验证；审计 self-consistency；Inno 内部未读"
+  },
+  "limits": [
+    "只读 self-consistency；非构建来源/签名/clean-VM",
+    "Inno 内部未读；rpm 载荷由 WSL 非 clean OS 补",
+    "C 与 C+1 分开；C 无 SBOM 限制保留；B5 不入 C+1；F-01/F-03/IR-22/F-04/F-02 保持 OPEN；不写通过"
+  ]
+}

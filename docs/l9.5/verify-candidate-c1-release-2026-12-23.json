@@ -1,0 +1,300 @@
+{
+    "schema":  "man-candidate-c1-release-snapshot/v1",
+    "generated_at":  "2026-12-23T09:21:14+08:00",
+    "operator":  "并行 AI-2 verify-release (task-14)",
+    "candidate_c1":  "6881e9a3",
+    "source_commit":  "1f0e715c",
+    "release":  {
+                    "id":  51212950776,
+                    "name":  "release",
+                    "event":  "workflow_dispatch",
+                    "head_branch":  "candidate-c1",
+                    "head_sha":  "6881e9a3d0b5be7d5e9daeed5185c2c8c0a4bbf12a7972fc89382479b09c3482",
+                    "status":  "completed",
+                    "conclusion":  "success",
+                    "created_at":  "2026-12-23T00:54:15Z",
+                    "updated_at":  "2026-12-23T01:17:24Z",
+                    "run_url":  "https://github.com/H-ATK/Man-code/actions/runs/51212950776"
+                },
+    "jobs":  [
+                 {
+                     "id":  158190622914,
+                     "name":  "linux-full (ubuntu)",
+                     "status":  "completed",
+                     "conclusion":  "success",
+                     "started_at":  "2026-12-23T01:06:27Z",
+                     "completed_at":  "2026-12-23T01:13:25Z",
+                     "steps":  [
+                                   {
+                                       "number":  1,
+                                       "name":  "Set up job",
+                                       "status":  "completed",
+                                       "conclusion":  "success"
+                                   },
+                                   {
+                                       "number":  2,
+                                       "name":  "Run actions/checkout@v6.0.3",
+                                       "status":  "completed",
+                                       "conclusion":  "success"
+                                   },
+                                   {
+                                       "number":  3,
+                                       "name":  "Rust toolchain",
+                                       "status":  "completed",
+                                       "conclusion":  "success"
+                                   },
+                                   {
+                                       "number":  4,
+                                       "name":  "LLVM 23.1.7 (host tools for the private bundle)",
+                                       "status":  "completed",
+                                       "conclusion":  "success"
+                                   },
+                                   {
+                                       "number":  5,
+                                       "name":  "Verify pinned toolchain",
+                                       "status":  "completed",
+                                       "conclusion":  "success"
+                                   },
+                                   {
+                                       "number":  6,
+                                       "name":  "Build lanc (linux host)",
+                                       "status":  "completed",
+                                       "conclusion":  "success"
+                                   },
+                                   {
+                                       "number":  7,
+                                       "name":  "Build full package (private LLVM 23.1.7 bundled)",
+                                       "status":  "completed",
+                                       "conclusion":  "success"
+                                   },
+                                   {
+                                       "number":  8,
+                                       "name":  "Sanity: full package doctor 0 errors + LLVM 23.1.7 (no system LLVM on PATH)",
+                                       "status":  "completed",
+                                       "conclusion":  "success"
+                                   },
+                                   {
+                                       "number":  9,
+                                       "name":  "Build full .deb (D53: private LLVM/LLD bundled under /usr/lib/man-lang)",
+                                       "status":  "completed",
+                                       "conclusion":  "success"
+                                   },
+                                   {
+                                       "number":  10,
+                                       "name":  "Sanity: full .deb install + clean-env doctor/hello + uninstall (D53)",
+                                       "status":  "completed",
+                                       "conclusion":  "success"
+                                   },
+                                   {
+                                       "number":  11,
+                                       "name":  "Build full .rpm (D53: private LLVM/LLD bundled under /usr/lib/man-lang)",
+                                       "status":  "completed",
+                                       "conclusion":  "success"
+                                   },
+                                   {
+                                       "number":  12,
+                                       "name":  "Sanity: full .rpm payload (extract + clean-env doctor/hello; rpm --root install/erase)",
+                                       "status":  "completed",
+                                       "conclusion":  "success"
+                                   },
+                                   {
+                                       "number":  13,
+                                       "name":  "Upload to dev-latest",
+                                       "status":  "completed",
+                                       "conclusion":  "success"
+                                   },
+                                   {
+                                       "number":  26,
+                                       "name":  "Post Run actions/checkout@v6.0.3",
+                                       "status":  "completed",
+                                       "conclusion":  "success"
+                                   },
+                                   {
+                                       "number":  27,
+                                       "name":  "Complete job",
+                                       "status":  "completed",
+                                       "conclusion":  "success"
+                                   }
+                               ]
+                 },
+                 {
+                     "id":  158194624007,
+                     "name":  "windows-full (windows)",
+                     "status":  "completed",
+                     "conclusion":  "success",
+                     "started_at":  "2026-12-23T01:13:30Z",
+                     "completed_at":  "2026-12-23T01:17:23Z",
+                     "steps":  [
+                                   {
+                                       "number":  1,
+                                       "name":  "Set up job",
+                                       "status":  "completed",
+                                       "conclusion":  "success"
+                                   },
+                                   {
+                                       "number":  2,
+                                       "name":  "Run actions/checkout@v6.0.3",
+                                       "status":  "completed",
+                                       "conclusion":  "success"
+                                   },
+                                   {
+                                       "number":  3,
+                                       "name":  "Rust toolchain",
+                                       "status":  "completed",
+                                       "conclusion":  "success"
+                                   },
+                                   {
+                                       "number":  4,
+                                       "name":  "LLVM 23.1.7 (host tools for the private bundle)",
+                                       "status":  "completed",
+                                       "conclusion":  "success"
+                                   },
+                                   {
+                                       "number":  5,
+                                       "name":  "Build + package Windows full (private LLVM + MSVC/UCRT/SDK libs)",
+                                       "status":  "completed",
+                                       "conclusion":  "success"
+                                   },
+                                   {
+                                       "number":  6,
+                                       "name":  "Build portable zip (same commit; slim, no LLVM)",
+                                       "status":  "completed",
+                                       "conclusion":  "success"
+                                   },
+                                   {
+                                       "number":  7,
+                                       "name":  "Re-stage full payload for Inno (same commit; reuses release lanc)",
+                                       "status":  "completed",
+                                       "conclusion":  "success"
+                                   },
+                                   {
+                                       "number":  8,
+                                       "name":  "Inno Setup (for the full Windows installer, D53)",
+                                       "status":  "completed",
+                                       "conclusion":  "success"
+                                   },
+                                   {
+                                       "number":  9,
+                                       "name":  "FULL Inno installer acceptance (D53: bundled LLVM/CRT + clean-PATH doctor/hello + zero-residue uninstall)",
+                                       "status":  "completed",
+                                       "conclusion":  "success"
+                                   },
+                                   {
+                                       "number":  10,
+                                       "name":  "Sanity: Windows full clean PATH (doctor 0/0 + bundled LLVM + commit + hello build/run)",
+                                       "status":  "completed",
+                                       "conclusion":  "success"
+                                   },
+                                   {
+                                       "number":  11,
+                                       "name":  "Upload Windows full to dev-latest (+ merged SHA256SUMS)",
+                                       "status":  "completed",
+                                       "conclusion":  "success"
+                                   },
+                                   {
+                                       "number":  12,
+                                       "name":  "Audit dev-latest set + generate/upload release-provenance.json (F-05/F-06)",
+                                       "status":  "completed",
+                                       "conclusion":  "success"
+                                   },
+                                   {
+                                       "number":  24,
+                                       "name":  "Post Run actions/checkout@v6.0.3",
+                                       "status":  "completed",
+                                       "conclusion":  "success"
+                                   },
+                                   {
+                                       "number":  25,
+                                       "name":  "Complete job",
+                                       "status":  "completed",
+                                       "conclusion":  "success"
+                                   }
+                               ]
+                 }
+             ],
+    "check_runs":  [
+                       {
+                           "name":  "windows-full (windows)",
+                           "status":  "completed",
+                           "conclusion":  "success",
+                           "id":  158194624007,
+                           "annotations":  [
+
+                                           ]
+                       },
+                       {
+                           "name":  "linux-full (ubuntu)",
+                           "status":  "completed",
+                           "conclusion":  "success",
+                           "id":  158190622914,
+                           "annotations":  [
+
+                                           ]
+                       },
+                       {
+                           "name":  "test (windows-latest)",
+                           "status":  "completed",
+                           "conclusion":  "success",
+                           "id":  158153763131,
+                           "annotations":  [
+                                               {
+                                                   "level":  "warning",
+                                                   "title":  "",
+                                                   "message":  "Node.js 20 is deprecated. The following actions target Node.js 20 but are being forced to run on Node.js 24: actions/upload-artifact@v4. For more information see: https://github.blog/changelog/2025-09-19-deprecation-of-node-20-on-github-actions-runners/"
+                                               },
+                                               {
+                                                   "level":  "warning",
+                                                   "title":  "",
+                                                   "message":  " doctor: 0 errors, 0 warnings"
+                                               }
+                                           ]
+                       },
+                       {
+                           "name":  "test (ubuntu-24.04-arm)",
+                           "status":  "completed",
+                           "conclusion":  "success",
+                           "id":  158153763032,
+                           "annotations":  [
+
+                                           ]
+                       },
+                       {
+                           "name":  "test (ubuntu-latest)",
+                           "status":  "completed",
+                           "conclusion":  "success",
+                           "id":  158153762975,
+                           "annotations":  [
+
+                                           ]
+                       },
+                       {
+                           "name":  "linux-full (ubuntu; full workspace v1)",
+                           "status":  "completed",
+                           "conclusion":  "success",
+                           "id":  158153762729,
+                           "annotations":  [
+                                               {
+                                                   "level":  "warning",
+                                                   "title":  "",
+                                                   "message":  "Node.js 20 is deprecated. The following actions target Node.js 20 but are being forced to run on Node.js 24: actions/upload-artifact@v4. For more information see: https://github.blog/changelog/2025-09-19-deprecation-of-node-20-on-github-actions-runners/"
+                                               },
+                                               {
+                                                   "level":  "notice",
+                                                   "title":  "",
+                                                   "message":  "LINUX-FULL AUDIT: passed=1636 failed=0 ignored=6 rows=144 failed_lines=0 skip_lines=0"
+                                               }
+                                           ]
+                       }
+                   ],
+    "provenance":  {
+                       "commit":  "6881e9a3",
+                       "run_id":  "51212950776",
+                       "generated_at":  "2026-12-23T01:17:17Z",
+                       "sums_ok":  true,
+                       "audit_findings":  0,
+                       "is_signed":  false,
+                       "is_release":  false,
+                       "assets":  8
+                   },
+    "note":  "C+1 release 由 candidate-c1 E workflow_dispatch 构建（E=候选/发布标识；F=1f0e715c 源/打包 commit；资产包内 manifest/lanc/provenance commit=E）；C 与 C+1 分开；B5 不入 C+1；不写通过"
+}

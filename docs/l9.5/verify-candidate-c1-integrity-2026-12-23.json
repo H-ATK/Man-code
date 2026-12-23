@@ -1,0 +1,307 @@
+{
+  "schema": "man-candidate-c1-integrity/v1",
+  "generated_at": "2026-12-23T09:22:22+08:00",
+  "operator": "并行 AI-2 verify-release (task-14)",
+  "candidate": {
+    "label": "C+1",
+    "release_identifier": "6881e9a3",
+    "release_identifier_full": "6881e9a3d0b5be7d5e9daeed5185c2c8c0a4bbf12a7972fc89382479b09c3482",
+    "release_identifier_ref": "origin/candidate-c1 = E; C+1 候选/发布标识",
+    "source_commit": "1f0e715c",
+    "source_commit_full": "1f0e715cc603d289922dfb2a73e73312fd44bc6797479b6e8fa3fa5bab441eed",
+    "source_ref": "F = 源/打包 commit（仅 dist/linux 10 文件；repair 481）",
+    "base_candidate": "b1d569b8",
+    "base_candidate_full": "b1d569b8545131db54d76f730e8bdebe52209d3d08fdab420fbbbd1bc71a19b2",
+    "base_ref": "C 固定 b1d569b8；C 归档 Man大文件/candidate-C-b1d569b8 不动",
+    "b5_excluded": true,
+    "b5_commits_ancestor_of_E": {
+      "8e24c6b7": false,
+      "8367cf96": false,
+      "bed8fdb6": false,
+      "5c7dcd92": false,
+      "5528a7b7": false,
+      "e35b22e2": false,
+      "f48c7220": false
+    },
+    "note": "E 仅 manifest/EV/counts/docs（+3 files over F）；代码/打包树=F（F=E 的 dist/linux 一致）；F 的代码/测试树=C（crates 同 C）；B5-R1–R20 不入 C/C+1（IR-23）"
+  },
+  "topology": {
+    "log": [
+      "6881e9a3 docs(candidate-c1): 证据/清单对齐——C+1 source F=1f0e715c 全量门 1749/0/6（tests 1753/ignored 6/reruns 2）；manifest.commit=F（源 commit；自引用限制）、tests=1749、candidate_c/F-05/EV 更新；C+1 未见 release/审计/independent；C/B5 不动",
+      "1f0e715c fix(dist): 修复 481——Linux tar/deb/rpm 补 SBOM/许可一致性（F-01/IR-22；post-C；C+1 候选；C=b1d569b8 不动）",
+      "b1d569b8 ﻿fix(dist): 修复 AI 477——F-02 余项：D61 卸载空中间目录残留修复 + 硬杀/手工恢复探针——①旧 install.ps1 Ensure-Dir 用 New-Item -Force 建祖先但 Record-Dir 只记叶子→卸载残留空中间目录（旧安装器×新 smoke：\\lib,\\sub,\\lib\\man,\\lib\\man\\llvm；真实 full 包留 lib\\man\\llvm、msvc\\lib\\x64 等骨架→D61 零残留不成立）；修：Ensure-Dir 收集 root 内缺失各级目录→创建→浅→深逐一 Record-Dir（manifest dirs 含中间层；卸载最深先删）；install-upgrade-smoke 新增断言「卸载后仅剩用户文件/无空产品目录」；验证：新安装器×upgrade smoke ALL PASS、旧安装器(HEAD)×新 smoke FAILED（residue 列表）、install-smoke/install-snapshot 回归 ALL PASS；②硬杀探针（-Force 升级中途 TerminateProcess，B 含 200MB blob；~2.3s 强杀）：自动回滚不发生（catch/EXIT trap 不执行）、旧 manifest 已删/lanc=B/README 缺/blob 在/A-only 缺/用户文件在；备份目录保留（%TEMP%\\man-upgrade-backup-*，8 文件）；手工恢复实测：备份 files\\*+manifest 覆盖→A hash 全对（problems=[]）、删 B 残留 blob、补 PATH、-Uninstall→仅剩用户文件/PATH 恢复；如实：硬杀无自动恢复（仅备份+手工）、磁盘不足/只读回滚未实测；③temp 复扫（-MinAgeHours 0.5 -DirsOnly）：清 60 项/3.1MB 当日门残留目录，余 10 文件日志；④F-05 请求待主线/Lead 应用（run 510/511；dev-latest 仍无新 portable/provenance）；证据 docs/l6/repair-477-*、索引 477、acceptance §0.4 加 21:40 复核、d61 doc §3d；待修 F-02/临时目录更新",
+      "3b779ee8 docs(status): task-18 完成验收（P5 随 a2443e97 入库、same=True；IR-20 CLOSED；IR-05/15 FIXED；IR-21 OPEN）；IR-05/15 接受 artifact 401 限制待 C 绑定+独立签核；候选 C 目标 a2443e97 待 release 511 绿+dev-latest 一致集；release 511 pending；锁空闲"
+    ],
+    "E_parent": "1f0e715c",
+    "F_parent": "b1d569b8",
+    "origin_candidate_c1": "6881e9a3",
+    "origin_main": "3df51651"
+  },
+  "tree_hashes": {
+    "C": "2e0d472ef3f93b37939793b5adf1a45e7ed9953a7ff9863c4a699d300221eb81",
+    "F": "8dbea2a3eb4eb2f8cb6c0a8b2298a2c15c5c2ff23f80f1753f6a70964d7a93ec",
+    "E": "7fb21c65a18917b0da481f8973a01b37f73eb5396d53c5244c21d676bdb0bca0",
+    "crates": {
+      "C": "09c077b04aa44cd7db948c601e096ad9cbb823a0f0ff3c4878285b649c7dd765",
+      "F": "09c077b04aa44cd7db948c601e096ad9cbb823a0f0ff3c4878285b649c7dd765",
+      "E": "09c077b04aa44cd7db948c601e096ad9cbb823a0f0ff3c4878285b649c7dd765"
+    },
+    "Cargo_toml": {
+      "C": "4f961616f778ddc7754a2ddeadce232106d0abb0195ee9b645ba135e5c2b9438",
+      "F": "4f961616f778ddc7754a2ddeadce232106d0abb0195ee9b645ba135e5c2b9438",
+      "E": "4f961616f778ddc7754a2ddeadce232106d0abb0195ee9b645ba135e5c2b9438"
+    },
+    "Cargo_lock": {
+      "C": "18015eac93dcf8076e2e9c6ece13d8fea4e0ecc2c647f54b192c68ced8bddc41",
+      "F": "18015eac93dcf8076e2e9c6ece13d8fea4e0ecc2c647f54b192c68ced8bddc41",
+      "E": "18015eac93dcf8076e2e9c6ece13d8fea4e0ecc2c647f54b192c68ced8bddc41"
+    },
+    "dist_linux": {
+      "C": "6ca8b51eb1585ba8a1252da92593c24b58a4bb9dc967cf74acc01f58d17bd171",
+      "F": "37b5ac17d16880bdeebcf8276f175f7a4fe3b6e422b5cd99254ebc7208bed2cb",
+      "E": "37b5ac17d16880bdeebcf8276f175f7a4fe3b6e422b5cd99254ebc7208bed2cb"
+    },
+    "dist_windows": {
+      "C": "0986afb7150ec07d25817bc663734f9075eb36bad81ce9400d7d7daa5e05e487",
+      "E": "0986afb7150ec07d25817bc663734f9075eb36bad81ce9400d7d7daa5e05e487"
+    },
+    "github": {
+      "C": "e07f8344cd898786ee6df61b4ed8e491a099df09743892f0f36e8be3346c46fc",
+      "E": "e07f8344cd898786ee6df61b4ed8e491a099df09743892f0f36e8be3346c46fc"
+    },
+    "targets_tracked": false,
+    "cargo_dir_tracked": false
+  },
+  "diffs": {
+    "C_to_F": {
+      "files": [
+        "dist/linux/audit-packages.py",
+        "dist/linux/install-smoke.sh",
+        "dist/linux/install-snapshot.sh",
+        "dist/linux/install-upgrade-smoke.sh",
+        "dist/linux/make-deb.py",
+        "dist/linux/make-rpm.py",
+        "dist/linux/make-sbom.py",
+        "dist/linux/package-full.sh",
+        "dist/linux/package_meta.py",
+        "dist/linux/sbom-smoke.sh"
+      ],
+      "count": 10,
+      "non_dist_linux": []
+    },
+    "F_to_E": {
+      "files": [
+        "docs/l9.5/candidate-c1-gate-2026-12-23.md",
+        "docs/l9.5/evidence-counts.json",
+        "status/manifest.json"
+      ],
+      "count": 3
+    },
+    "C_to_E": {
+      "count": 13,
+      "crates_cargo_ci_checkps1": []
+    }
+  },
+  "manifest_at_E": {
+    "commit": "1f0e715c",
+    "commit_equals_source_F": true,
+    "tests": 1749,
+    "candidate_c": {
+      "id": "C+1",
+      "status": "candidate-c1 分支；C+1 release/审计/independent task-21 待完成；未冻结发布",
+      "base_candidate": "b1d569b8",
+      "source_commit": "1f0e715cc603d289922dfb2a73e73312fd44bc6797479b6e8fa3fa5bab441eed",
+      "source_short": "1f0e715c",
+      "base_note": "C 归档 Man大文件\\candidate-C-b1d569b8 保持；C 的 9 项 release 51068716346/CI 51068716438 不动",
+      "b5_excluded": true,
+      "ir23": "B5-R1–R20 不入 C/C+1",
+      "change_scope": "dist/linux 10 文件（Linux tar/deb/rpm SBOM+LICENSE；repair 481）；无 crates/CI/check.ps1",
+      "counts": "C+1 实测：gate 1749 passed/0 failed/6 ignored；tests total 1753/ignored 6/cargo-passed 1747/reruns 2（与 C 相同；见 evidence-counts）",
+      "open": [
+        "F-01",
+        "F-03",
+        "F-04",
+        "IR-22",
+        "IR-23",
+        "IR-06",
+        "IR-04",
+        "IR-12",
+        "IR-16",
+        "F-02 余项",
+        "P0 IR-01/02/03",
+        "29/29 FI"
+      ],
+      "gate_doc": "docs/l9.5/candidate-c1-gate-2026-12-23.md",
+      "manifest_note": "commit=source commit 1f0e715c（F）；候选/证据 commit E 仅 manifest/EV/counts/docs；C+1 counts 实测于 C+1 source tree；不抄 C 1749/B5 1766"
+    },
+    "f05_candidate_c1": "pending；repair 481 Linux SBOM 真实构建仅 post-C 实验 51097922868（不入 C/C+1）；C+1 release/F-05 复审待完成",
+    "release_status": "NO_RELEASED_VERSION（尚无任何已发布版本；C+1 候选未发布；Gate-L 未过；1.0 未完成；发布由用户决定）",
+    "note": "manifest.commit=F（源/打包 commit；自引用限制）；C+1 候选/发布标识=E；tests=1749（C+1 实测）；release 资产在 E 构建时 commit=E"
+  },
+  "counts_at_E": {
+    "commit": "1f0e715cc603d289922dfb2a73e73312fd44bc6797479b6e8fa3fa5bab441eed",
+    "commit_equals_source_F": false,
+    "generated_at": "2026-12-23T08:02:25+08:00",
+    "totals": {
+      "tests": 1753,
+      "ignored": 6,
+      "cargo_passed": 1747,
+      "gate_expected": 1749,
+      "explicit_ignored_reruns": 2
+    }
+  },
+  "gate": {
+    "doc": "docs/l9.5/candidate-c1-gate-2026-12-23.md",
+    "branch": "candidate-c1",
+    "source_commit": "1f0e715c",
+    "window": "2026-12-23 07:47:39 -> 08:01:21 (~822s)",
+    "result": "QUALITY GATE PASSED / exit 0",
+    "summary": {
+      "passed": 1749,
+      "failed": 0,
+      "ignored": 6
+    },
+    "counts": {
+      "tests": 1753,
+      "ignored": 6,
+      "cargo_passed": 1747,
+      "gate_expected": 1749,
+      "explicit_ignored_reruns": 2
+    },
+    "qemu_boot_smoke": "PASS",
+    "qemu_8_of_8": "not separately recorded in local gate; not claimed for C+1 local gate",
+    "measured_on_c1_source_tree": true,
+    "not_copied_from_C_or_B5": true
+  },
+  "ci": {
+    "candidate_c1_ci_run": 51203987608,
+    "event": "push",
+    "branch": "candidate-c1",
+    "head": "6881e9a3",
+    "note": "candidate-c1 push 触发 ci.yml（32...?）；快照时 linux-full/windows-latest in_progress，ubuntu/arm success；待完成回填；非 release",
+    "status": "completed",
+    "conclusion": "success",
+    "jobs": [
+      {
+        "name": "linux-full (ubuntu; full workspace v1)",
+        "conclusion": "success"
+      },
+      {
+        "name": "test (ubuntu-latest)",
+        "conclusion": "success"
+      },
+      {
+        "name": "test (ubuntu-24.04-arm)",
+        "conclusion": "success"
+      },
+      {
+        "name": "test (windows-latest)",
+        "conclusion": "success"
+      }
+    ],
+    "linux_full_audit_notice": "LINUX-FULL AUDIT: passed=1636 failed=0 ignored=6 rows=144 failed_lines=0 skip_lines=0",
+    "windows_annotation": [
+      "Node.js 20 is deprecated. The following actions target Node.js 20 but are being forced to run on Node.js 24: actions/upload-artifact@v4. For more information see: https://github.blog/changelog/2025-09-19-deprecation-of-node-20-on-github-actions-runners/",
+      " doctor: 0 errors, 0 warnings"
+    ]
+  },
+  "release": {
+    "status": "completed",
+    "conclusion": "success",
+    "run_id": 51212950776,
+    "event": "workflow_dispatch",
+    "branch": "candidate-c1",
+    "head": "6881e9a3d0b5be7d5e9daeed5185c2c8c0a4bbf12a7972fc89382479b09c3482",
+    "created_at": "2026-12-23T00:54:15Z",
+    "updated_at": "2026-12-23T01:17:24Z",
+    "expected_commit": "6881e9a3",
+    "expected_assets_commit": "E",
+    "provenance_commit": "6881e9a3",
+    "sums_ok": true,
+    "audit_findings": 0,
+    "is_signed": false,
+    "is_release": false,
+    "jobs": [
+      {
+        "name": "linux-full (ubuntu)",
+        "conclusion": "success"
+      },
+      {
+        "name": "windows-full (windows)",
+        "conclusion": "success"
+      }
+    ],
+    "note": "C+1 release 成功；9 项一致；Strict/内部审计/WSL rpm 通过；C+1 候选/发布标识=E、源 F；C 与 C+1 分开"
+  },
+  "archive": {
+    "c_status": "Man大文件/candidate-C-b1d569b8 不动",
+    "c1_archive": "C:\\Users\\20823\\Desktop\\Man大文件\\candidate-c1-6881e9a3",
+    "c1_audit_dir": "C:\\Users\\20823\\Desktop\\Man大文件\\candidate-c1-6881e9a3-audit",
+    "c1_nine_items": [
+      {
+        "name": "man-lang_0.1.0_amd64.deb",
+        "bytes": 172850064,
+        "sha256": "69a60e1f74af52a6e919daa9c9a266b47e29e5b04c474af021c908f3c9637923"
+      },
+      {
+        "name": "man-lang-0.1.0-1.x86_64.rpm",
+        "bytes": 129311768,
+        "sha256": "c72a9f2dbf6f9647f4287d5fbc70cfe97ef08721dc2f263889b54aa2d89b30a6"
+      },
+      {
+        "name": "man-lang-0.1.0-linux-x86_64-full.tar.gz",
+        "bytes": 174038103,
+        "sha256": "05971f24c9090ebe10e7903a31f4bcbb2501fb7c8cf33515b14d75a78f9d4221"
+      },
+      {
+        "name": "man-lang-0.1.0-x86_64-pc-windows-msvc-full.zip",
+        "bytes": 153457026,
+        "sha256": "cc9a3e62bbc35c2f53d6435fab2e04ecb16fb76c0f1cfde9713d5561e6cbe849"
+      },
+      {
+        "name": "man-lang-0.1.0-x86_64-pc-windows-msvc-portable.zip",
+        "bytes": 1839479,
+        "sha256": "aebc2a56ff4ce5bcd86ea66f79f78765656e5b9ca225669f05d58e95e2570e55"
+      },
+      {
+        "name": "ManLang-Setup-0.1.0-x64.exe",
+        "bytes": 89779007,
+        "sha256": "37c8137e3c47d15a5dde42a54a720c485bd6cb3a8de26b97d562cd2d58518269"
+      },
+      {
+        "name": "SHA256SUMS",
+        "bytes": 514,
+        "sha256": "a04457eec436901a5494bc4ed395ef09f8e66e5d3aabfaf87cf2791927d4fde7"
+      },
+      {
+        "name": "SHA256SUMS-linux",
+        "bytes": 291,
+        "sha256": "0a2764759a621be5943888bf60c11ab7809e023bb0529bfd462b4ce473cb7370"
+      },
+      {
+        "name": "release-provenance.json",
+        "bytes": 6213,
+        "sha256": "50182398844da53219494703c49aa329fb3953f7e416053434c39e2010376a69"
+      }
+    ],
+    "c1_archive_sha256": "ARCHIVE-SHA256.json",
+    "c1_readme": "ARCHIVE-README.md"
+  },
+  "limits": [
+    "pre-release snapshot; CI/release/audit/pending",
+    "verify only; no IR closure; B5 not in C+1; C fixed/archive unchanged; not Gate-L/1.0/release pass"
+  ],
+  "audit": {
+    "strict": "OK/findings 0",
+    "audit_packages": "OK/findings 0",
+    "wsl_rpm": "23 PASS / 0 FAIL (summary)",
+    "release": 51212950776,
+    "ci": 51203987608,
+    "evidence": [
+      "docs/l9.5/verify-f03-candidate-c1-full-audit-2026-12-23.md",
+      "docs/l9.5/verify-f03-candidate-c1-full-audit-2026-12-23.json",
+      "docs/l9.5/verify-sbom-license-audit-6881e9a3-2026-12-23.md",
+      "docs/l9.5/verify-sbom-license-audit-6881e9a3-2026-12-23.json"
+    ]
+  }
+}
