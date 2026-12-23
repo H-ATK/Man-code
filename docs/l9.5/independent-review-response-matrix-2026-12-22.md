@@ -482,3 +482,33 @@
 | P11 FI 闭合/C+3 | 不变：IR-31/IR-32 CLOSED_BY_REVIEW；C+3=E4 `9b504a93` 内部冻结候选（D119/D120）；C+3 10/10、C+2 9/9；C+2 保留（DEFECT 2；只读）；B5 不入；无 release-ready/发布 |
 | 状态/证据 | H3 22:00 未启动（20:4x）；manifest updated 20:55（verify_commit 1b3074a7；c3.status frozen_candidate_p13_verified；ir38 OPEN；release_policy D121–D126）；verify 1b3074a7/8c28ac27；F-04 不变；P0 不 waiver；L2 |
 | 总判定 | **Gate-L NOT PASSED；1.0 未完成；C+3 内部冻结候选；非 release-ready、未发布；发布冻结（仅停 GitHub Release）；无发布；P0 不 waiver；L2** |
+
+---
+
+## P15：H3 8h overnight 独立复核（task-23；E02 / IR-24 / 29FI / 39 发现）（2026-12-24 06:03–06:35）
+
+> 详证：`independent-review-p15-h3-overnight-2026-12-24.md`；状态 v15；候选 C §18；复评计划 §23。**不代签/不写 29/29/全过/发布；P0 不 waiver；L2**。
+
+### P15 状态表（39 发现；v15）
+
+| 状态 | 计数 | 发现 |
+|---|---|---|
+| CLOSED_BY_REVIEW | **22** | P0 1：IR-31；P1 7：IR-05/07/15/20/26/32/36；P2 14：IR-13/14/17/18/19/21/23/25/27/30/33/34/37/**24** |
+| CLOSED_WITH_LIMITATIONS (user signoff) | 1 | IR-06（F-04；非全过） |
+| FIXED_AWAITING_REVIEW | 4 | IR-04/08/16/22 |
+| PARTIAL | 4 | IR-09/10/11/12 |
+| **OPEN** | **8** | **P0 3**：IR-01/02/03；**P2 5**：IR-28/29/35/**38/39**；P1 0 |
+
+### P15 关键判定
+
+| 项 | 判定 |
+|---|---|
+| **H3 8h** | **独立核通过**：5639/5639/0；28803.08s（8h+3.08s）；H3_EXIT=0；H3 SOAK PASSED；JSON 8d71f211/19,905,568B、log.txt 30aa0fcb/606,149B、UTF-16 536e0f4f、失败日志 15baf21b/09f4dfd6 均匹配 SHA256SUMS；schema man-h3-soak/1；iter 1..5639 全 ok/exit0；5 指标/轮 |
+| 200-deep-nesting exit=1 | **预期负例**：`stress_h3.rs` 仅允许 Some(0)/Some(1)（禁 101/超时）；历史 H3 报告“200-deep exit1；H3 STRESS PASSED”；5639 轮该指标 exit=1，其余 4 指标 exit=0；soak ok=cargo test 0+STRESS PASSED |
+| 启动失败/重启 | 22:00 execpolicy、22:01 pwsh-notfound（无迭代；日志归档）；22:02:06 `powershell.exe -ExecutionPolicy Bypass` 重启成功（D136）；未改机器策略 |
+| 并发/非静默 | 夜间主线 B6-R2 22:10→B6-R14 06:01（29 提交）+门/CI；H3 在 C+2 独立 worktree @be292d70（跑后 clean）；elapsed/RSS 带噪声；**非静默基线/非性能基准**；稳定性看 exit/PASSED/失败数 |
+| **E02** | **→ EXECUTED_VERIFY**（cargo 1747/0/6、H1 120、H2 30、fuzz smoke、H3 8h）；E01/E02 P0 用例已执行；**P0 整体未关**（IR-01/02/03；6 PARTIAL；物理/arm64）；P0 不 waiver |
+| **IR-24** | **→ CLOSED_BY_REVIEW**（EV-H3 证据完整并独立核；限制随证据：单次 8h/并发非静默/22:00-22:01 启动失败/200-deep 预期负例/非 clean VM/非性能基准；H3 不关 IR-29；F-03/F-02/F-04 不变） |
+| **29FI** | **23 EXECUTED / 6 PARTIAL / 0 / 0**（剩余 PARTIAL：B01/B02/B03/B04/D01/E03；**非 29/29**）；verify task-22/Lead 合并回填 |
+| IR-39/38/35 | IR-39 OPEN（P15 API 仍见 dev-latest R27 公开；待用户删除/决定）；IR-38 OPEN；IR-35 OPEN；均非阻断/C+3 未上传 |
+| 状态 | H3 不改 C+2/C+3（C+2 9/9、C+3 10/10；worktree clean）；C+3 内部冻结候选；发布冻结 D121–D126；F-04 不变；F-03/F-02 OPEN；**Gate-L NOT PASSED；1.0 未完成；无发布；P0 不 waiver；L2** |

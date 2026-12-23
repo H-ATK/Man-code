@@ -421,3 +421,14 @@
 - **IR-39 [P2] OPEN（新）**：GitHub API 显示 `dev-latest` prerelease（R27/B5；9 资产；tag `dev-latest`）仍公开，与 D126“用户删已上传 Releases”（D124 未删）不一致；用户/Lead 决定删除（Release+tag）或保留历史+更正措辞；C+3 未上传；非产品缺陷；不阻断 C+3/FI。
 - **计数**：39 发现；CLOSED_BY_REVIEW 21（P0 1/P1 7/P2 13）；CLOSED_WITH_LIMITATIONS 1；FIXED 4；PARTIAL 4；**OPEN 9**（P0 3：IR-01/02/03；P2 6：IR-24/28/29/35/38/39）。
 - **状态**：C+3 内部冻结候选（非 release-ready/未发布）；C+2 保留（DEFECT 2；只读）；C+1/C 保留；B5 不入；发布冻结；Gate-L NOT PASSED；1.0 未完成；无发布；P0 不 waiver；L2。
+
+---
+
+## 18. P15：H3 8h overnight 独立复核（E02 / IR-24 / 29FI / 39 发现）（2026-12-24 06:03–06:35）
+
+> 详证：`independent-review-p15-h3-overnight-2026-12-24.md`；矩阵 P15；状态 v15；复评 §23。**不代签/不写 29/29/全过/发布；P0 不 waiver；L2**。
+
+- **H3 8h 独立核通过**：5639/5639/0；28803.08s；H3_EXIT=0；H3 SOAK PASSED；哈希/日志/schema/计数/200-deep 预期负例/启动失败/并发噪声均核；H3 在 C+2 worktree @be292d70（clean）；C+2 9/9、C+3 10/10 未变；H3 JSON 20MB 本地归档。
+- **意见**：E02 → **EXECUTED_VERIFY**；IR-24 → **CLOSED_BY_REVIEW**（限制随证据；H3 不关 IR-29）；29FI → **23/6/0/0**（剩余 B01/B02/B03/B04/D01/E03；非 29/29）；39 发现 → CLOSED_BY_REVIEW **22**（含 IR-24）+ CLOSED_WITH_LIMITATIONS 1 + FIXED 4 + PARTIAL 4 + **OPEN 8**（P0 3：IR-01/02/03；P2 5：IR-28/29/35/38/39）。
+- **P0**：E01/E02 用例已执行但 P0 整体未关（Gate-L P0/GAP-03/07/25；6 PARTIAL；物理/arm64）；P0 不 waiver；不写 29/29。
+- **不变**：F-03/F-02 OPEN；F-04 CLOSED_WITH_LIMITATIONS；IR-35/38/39 OPEN（IR-39 dev-latest R27 仍公开，待用户）；C+3 内部冻结候选；发布冻结；无 release；Gate-L NOT PASSED；1.0 未完成；L2。

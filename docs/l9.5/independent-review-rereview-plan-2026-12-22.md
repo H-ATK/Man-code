@@ -302,3 +302,19 @@
   4. **29FI 7 PARTIAL/IR-35**：B01 交互 UAC、B02/B03 版本夹具、B04 中断、D01 回滚失败、E03 注入；C+3 Rocky/RHEL/Fedora、musl/C+2 LLVM、clean-SDK env、全新快照/离线抓包；F-04/F-03 不因此关闭。
   5. **发布冻结执行复核**：release.yml 停用持续（无 push/上传 if:false/contents read）；无新 Release/资产；其他 GitHub 正常；内部包仅本地；正式发布待 1.0 全清单+全部门+全测试/验收+用户明确同意；C+3 内部冻结候选；C+2 保留（DEFECT 2；只读）；B5 不入；dev-latest 见 IR-39。
   6. **P0/Gate-L**：GAP-25/GL-11 主线进展；P0 IR-01/02/03；29FI 余项；F-02 余项/F-03；IR-24/28/29；P15 复核。
+
+---
+
+## 23. P15（H3 8h 独立复核；E02/IR-24/29FI/39 发现）与 P16 触发（2026-12-24 06:03–06:35）
+
+> 详证：`independent-review-p15-h3-overnight-2026-12-24.md`；候选 C §18；矩阵 P15；状态 v15。**不代签/不写 29/29/全过/发布；P0 不 waiver；L2**。
+
+- **已核（P15/task-23）**：H3 8h（5639/5639/0；28803.08s；H3_EXIT=0；H3 SOAK PASSED；JSON 8d71f211、log 30aa0fcb、UTF-16 536e0f4f、失败日志 15baf21b/09f4dfd6 与 SHA256SUMS 匹配；200-deep-nesting exit=1 预期负例；22:00/22:01 启动失败+22:02:06 重启 D136；并发 B6-R2→R14 29 提交/非静默噪声；C+2 worktree clean、C+2 9/9、C+3 10/10）；**E02 → EXECUTED_VERIFY；IR-24 → CLOSED_BY_REVIEW；29FI → 23/6/0/0；39 发现 → CLOSED_BY_REVIEW 22 + CLOSED_WITH_LIMITATIONS 1 + FIXED 4 + PARTIAL 4 + OPEN 8（P0 3：IR-01/02/03；P2 5：IR-28/29/35/38/39）**；H3 不关 IR-29/F-03/F-02/F-04；C+3 内部冻结/发布冻结不变。
+- **P16 触发/复评项**：
+  1. **verify task-22 / Lead 回填**：E02 EXECUTED、IR-24 CLOSED_BY_REVIEW、29FI 23/6/0/0、readiness（E02/H3）；manifest/HANDOFF/19/总览/F-04；与 P15 意见一致性。
+  2. **IR-39**：用户/Lead 删除 dev-latest（R27 Release+tag）或保留历史+更正 D126/AGENTS/D124/HANDOFF；P15 API 仍见 dev-latest；C+3 永不上传；release.yml 保持停用；P16 复核。
+  3. **IR-38**：owner 修复/决定（doctor 告警/诊断码+可行动恢复；D16 语义）或文档化限制+测试；verify/P16。
+  4. **IR-35/29FI 6 PARTIAL**：B01/B02/B03/B04/D01/E03；C+3 Rocky/RHEL/Fedora、musl/C+2 LLVM、clean-SDK env、全新快照/离线；F-04/F-03 不因此关闭。
+  5. **H3 后续（如需要）**：单次 8h、非静默并发——若需要性能/多夜稳定性结论另行设计（本 H3 不作性能基准）；H3 JSON 20MB 本地归档；200-deep/iterations_requested 摘要可读性（非阻断）。
+  6. **C+3/发布**：C+3 内部冻结候选；发布冻结 D121–D126；正式发布待 1.0 全清单+全部门+全测试/验收+用户明确同意；C+2 保留（DEFECT 2；只读）；C+1/C 保留；B5 不入；P0 不 waiver；L2。
+  7. **P0/Gate-L**：GAP-25/GL-11 主线（B6-R15+）；P0 IR-01/02/03；F-02 余项/F-03；IR-24 已关；IR-28/29；P16 复核。
