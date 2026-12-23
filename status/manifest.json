@@ -7,7 +7,7 @@
   "auto_round_status": "B6-R14 完成（GAP-03 运行时下标多基保守化；borrow_soundness 56；测试 1788；门 1788/0/6/146+QEMU 8/8；R14 CI 待回填）；B6-R15–R40 自动继续（goal max=40 active；H3 8h 窗口约 06:02 到点，待 Lead/verify 复核）",
   "handoff_doc": "C:/Users/20823/Desktop/Man语言开发/规划清单/Man交接清单.md（2026-12-19 迁入项目仓；滚动交接清单：每轮结束直接覆盖“进行到哪一步/下一步做什么”；无 workspace 镜像；已列入 workspace 恢复清单检查）",
   "final_audit": "docs/l9.5/final-audit-2026-12-18-100.md（100/100 收口审计：91–100 已完成/未做/问题/继续方式；Gate-L 未过、无发布；额度用尽→自动轮次停止，需用户续期后从第 243 轮继续）；90/90 见 docs/l9.5/final-audit-2026-12-18-90.md；80/80 见 docs/l9.5/final-audit-2026-12-18-80.md；70/70 见 docs/l9.5/final-audit-2026-12-17-70.md；60/60 见 final-audit-2026-12-17-60.md；50/50 见 final-audit-2026-12-16-50.md",
-  "updated_at": "2026-12-24T06:12:00+08:00",
+  "updated_at": "2026-12-24T06:55:00+08:00",
   "commit": "c5f02341",
   "docs_commit": "4071026d",
   "worktree_clean": false,
@@ -700,8 +700,8 @@
   },
   "fi29": {
     "candidate": "C+2 E2 be292d70",
-    "executed": 22,
-    "partial": 7,
+    "executed": 23,
+    "partial": 6,
     "needs_mainline": 0,
     "needs_drill": 0,
     "p0_items": [
@@ -710,9 +710,18 @@
     ],
     "not_29_of_29": true,
     "e01": "EXECUTED",
-    "e02": "PARTIAL/H3 22:00",
+    "e02": "EXECUTED_VERIFY (H3 8h passed 5639/5639/0; verify 1d880b94; independent P15 904c38c7; D140)",
     "c03": "executed 17:51 limited PASS",
-    "windows_fi": "merged by verify c0979857 (22/7/0/0); Lead batch reviewed"
+    "windows_fi": "merged by verify c0979857; Lead batch reviewed",
+    "remaining_partial": [
+      "B01",
+      "B02",
+      "B03",
+      "B04",
+      "D01",
+      "E03"
+    ],
+    "h3_note": "H3 does not close IR-29; P0 cases executed != P0 overall closed; not 29/29"
   },
   "fi_findings": [
     {
@@ -773,9 +782,33 @@
     "note": "C+2 E2；含 install.sh FI-FIND-01 P0/FI-FIND-02 P1（P10 初步）→ 不可 release-ready/发布阻断；C+3 待 Lead/用户定；C/C+1/C+2 归档保留；B5 不入"
   },
   "open_ir": {
-    "draft": "P10 定稿 59b643d5",
-    "counts": "33 发现；CLOSED_BY_REVIEW 15（含 IR-30）；CLOSED_WITH_LIMITATIONS 1；FIXED 4；PARTIAL 4；OPEN 9（P0 4：IR-01/02/03/31；P1：IR-32；P2：IR-24/28/29/33）",
-    "note": "IR-30 CLOSED_BY_REVIEW；IR-33 P2 residual F-04 status lines (readiness reflected); IR-29 OPEN; FI-FIND-01 P0/IR-31; FI-FIND-02 P1/IR-32; F-04 unchanged; readiness 4/22/0/4/1/2; P11 待 repair+verify+C+3"
+    "version": "v16",
+    "independent_commit": "712f0d79",
+    "findings_total": 39,
+    "counts": {
+      "CLOSED_BY_REVIEW": 22,
+      "CLOSED_WITH_LIMITATIONS": 1,
+      "FIXED": 4,
+      "PARTIAL": 4,
+      "OPEN": 8
+    },
+    "open_p0": [
+      "IR-01",
+      "IR-02",
+      "IR-03"
+    ],
+    "open_p2": [
+      "IR-28",
+      "IR-29",
+      "IR-35",
+      "IR-38",
+      "IR-39"
+    ],
+    "open_p1": [],
+    "ir24": "CLOSED_BY_REVIEW (H3 8h; D140)",
+    "ir29": "OPEN (D16/smoke discrepancy; H3 does not close)",
+    "ir39": "OPEN (dev-latest R27 still public per P15 API; user to delete/decide; C+3 not uploaded)",
+    "note": "E02 executed; P0 overall not closed; IR-24 closed; H3 does not close IR-29; F-03/F-02 OPEN; F-04 CWL; C+3 frozen; no release; P0 not waived; L2; P16 log-encoding correction"
   },
   "install": "F-04 带限制关闭：C+2 clean Win11/持久重启/升级回滚、clean Linux VM 59/0/2、Fedora 43 28/0、Rocky 10.3 33/0/1 已做；RHEL/Rocky 9 不支持；真机/物理/arm64/Inno 内部/硬断电 Windows 仍限；C+2 含 install.sh 缺陷→不可 release-ready/发布阻断；C+3 待定",
   "ci": "**D121–D128 发布冻结**：`release.yml` 已停（主线 `56b9f52b`；D126 核对）；R28 只跑 `ci`（linux-full/ubuntu/arm/windows 全绿；release 未触发）；dev-latest 仍存在（R27 `bba86dac`；非 C+3；IR-39：用户将删除、尚未删；不新增/不宣传；不得写“已删”）；C+3 仅内部冻结（D119/D120；IR-35/IR-38 OPEN）；29FI 22/7/0/0；F-02/F-03/F-04 不变；R21–R27 ci+release success 历史；E4 `9b504a9` CI success；无发布；P0 不 waiver；L2。",
@@ -796,7 +829,7 @@
   },
   "active_start": "2026-12-23T17:35:00+08:00",
   "h3": {
-    "status": "completed_passed_pending_verify_and_independent_review",
+    "status": "completed_passed_verified",
     "worktree": "Man大文件/candidate-c2-work @ be292d70 (clean)",
     "hours": 8,
     "scale": 1.0,
@@ -850,11 +883,14 @@
       "full_json": "C:\\Users\\20823\\Desktop\\Man大文件\\h3-2026-12-23\\h3-soak-night-c2-2026-12-23.json",
       "json_bytes": 19905568,
       "json_sha256": "8d71f211bbb9635b91c603c26a73c25875b24cc4a4684da65e3cd715d8d415ad",
-      "log_utf8": "C:\\Users\\20823\\Desktop\\Man大文件\\h3-2026-12-23\\h3-overnight-c2.log.txt",
-      "log_utf8_sha256": "30aa0fcbd8df28f934715bc4b3186c24253b0058d940b69983672528696343dd",
       "log_utf16_bytes": 594863,
-      "log_utf8_bytes": 606149,
-      "sha256sums": "C:\\Users\\20823\\Desktop\\Man大文件\\h3-2026-12-23\\SHA256SUMS"
+      "sha256sums": "C:\\Users\\20823\\Desktop\\Man大文件\\h3-2026-12-23\\SHA256SUMS",
+      "log_txt": "C:\\Users\\20823\\Desktop\\Man大文件\\h3-2026-12-23\\h3-overnight-c2.log.txt",
+      "log_txt_sha256": "30aa0fcbd8df28f934715bc4b3186c24253b0058d940b69983672528696343dd",
+      "log_txt_bytes": 606149,
+      "log_txt_encoding": "mixed: BOM + ASCII header + UTF-16LE segment + ASCII tail (297,228 NUL); NOT pure UTF-8; SHA fixed; strip NUL to verify",
+      "log_utf16": "C:\\Users\\20823\\Desktop\\Man大文件\\h3-2026-12-23\\h3-overnight-c2.log",
+      "log_utf16_sha256": "536e0f4f1d9719ba45dcef7648c3389c7da49b80a15821c85d4ba679094db506"
     },
     "summary": {
       "json": "docs/l9.5/h3-soak-night-c2-2026-12-23-summary.json",
@@ -871,21 +907,41 @@
     "launch": "powershell.exe -NoProfile -ExecutionPolicy Bypass -File scripts\\stress-h3-soak.ps1 -Hours 8 -Scale 1.0 (process-scope bypass only)",
     "concurrency": "mainline B6-R2 (22:10) -> B6-R14 (06:01) pushed + gates/CI concurrently; H3 in separate C+2 worktree, commits do not enter H3; elapsed/peak RSS carry concurrent-load noise; non-quiet-host; stability judged by exit/H3 STRESS PASSED/fail counts, not drift as performance",
     "review": {
-      "verify": "task-22 assigned to verify-release; pending",
-      "independent": "task-23 assigned to independent-review; pending",
-      "e02": "still PARTIAL pending review",
-      "ir24": "still OPEN pending review",
-      "29fi": "still 22/7/0/0 pending review",
-      "ir29": "not closed by H3; separate P2 D16/smoke discrepancy"
+      "verify": "task-22 completed; commit 1d880b94; e02 recommended EXECUTED, ir24 CLOSED_BY_REVIEW; 29FI 23/6/0/0; readiness c3 4/24/0/4/1/0",
+      "independent": "task-23 P15 904c38c7 + P16 712f0d79; H3 independently verified; E02 EXECUTED; IR-24 CLOSED_BY_REVIEW; 29FI 23/6/0/0; 39 findings v16 OPEN 8; log.txt mixed encoding corrected (SHA unchanged)",
+      "lead": "D140 adopted: E02 EXECUTED_VERIFY; IR-24 CLOSED_BY_REVIEW; 29FI 23/6/0/0; H3 does not close IR-29; no release; C+2/C+3 unchanged",
+      "e02": "EXECUTED_VERIFY",
+      "ir24": "CLOSED_BY_REVIEW",
+      "29fi": "23 EXECUTED_VERIFY / 6 PARTIAL / 0 / 0 (not 29/29; remaining B01/B02/B03/B04/D01/E03)",
+      "ir29": "OPEN (separate P2; H3 does not close IR-29)",
+      "ir28": "OPEN",
+      "ir35": "OPEN",
+      "ir38": "OPEN",
+      "ir39": "OPEN (dev-latest R27 still public per P15 API; user to delete/decide)",
+      "f03": "OPEN",
+      "f02": "OPEN",
+      "f04": "CLOSED_WITH_LIMITATIONS (unchanged)",
+      "c2_c3": "unchanged; frozen",
+      "release": "no release"
     },
-    "note": "H3 complete; E02/IR-24/29FI NOT updated until verify + independent review; no release; C+2/C+3 unchanged; deps: verify/independent"
+    "note": "H3 complete; E02/IR-24/29FI NOT updated until verify + independent review; no release; C+2/C+3 unchanged; deps: verify/independent",
+    "review_docs": [
+      "docs/l9.5/verify-h3-overnight-c2-2026-12-24.md",
+      "docs/l9.5/verify-29fi-execution-plan-2026-12-24.md",
+      "docs/l9.5/verify-release-readiness-2026-12-24-c3.md",
+      "docs/l9.5/independent-review-p15-h3-overnight-2026-12-24.md",
+      "docs/l9.5/independent-review-p16-h3-verify-merge-2026-12-24.md"
+    ],
+    "iterations_requested_note": "5 is soak default; -Hours 8 is time-bounded; actual 5639 iterations; not a limit/contradiction",
+    "metric_note": "200-deep-nesting exit=1 VERIFIED expected/allowed negative (stress_h3.rs allows 0|1; only 101/timeout/panic forbidden)",
+    "log_encoding_correction": "P16 712f0d79: .log.txt is mixed encoding, not pure UTF-8; SHA 30aa0fcb…/606,149B unchanged; strip NUL -> 5639 ok, 0 fail, 0 OVER-BUDGET, 0 panicked, H3 SOAK PASSED, H3_EXIT=0"
   },
   "readiness_c2": {
     "total": 33,
     "counts": "EVIDENCE 4/PARTIAL 22/MISSING 0/ENV 4/BLOCKED 1/NOT_RUN 0/DEFECT 2 (REL-08/09)",
     "release_gate_ready": false,
     "updated": "2026-12-23 17:56",
-    "note": "P10 定稿 59b643d5；IR-33 收窄；FI-FIND 复测 19/19 待交付 hash"
+    "note": "D140: counts unchanged 4/22/0/4/1/2; E02/H3/IR-24 no longer gap in 29FI; P10/historical note superseded by v15 open_ir"
   },
   "verify_commit": "1b3074a7",
   "lock": {
@@ -944,8 +1000,8 @@
     "total": 33,
     "counts": "EVIDENCE 4/PARTIAL 24/MISSING 0/ENV 4/BLOCKED 1/NOT_RUN 0/DEFECT 0",
     "release_gate_ready": false,
-    "note": "REL-08/09 PARTIAL (C+3 fixed+retested; IR-31/32 OPEN→P11); C+2 retained DEFECT 2",
-    "updated": "2026-12-23 19:5x"
+    "note": "D140: E02 EXECUTED / IR-24 CLOSED / H3 verified; counts unchanged; REL-07/09 PARTIAL; C+2 retained DEFECT 2; C+3 frozen/non-release-ready; independent P15 904c38c7",
+    "updated": "2026-12-24 06:2x"
   },
   "repair_status": "repair-491/494：C+3 本地重打完成并归档；修复侧按用户“没有待修就停止”收口（485–494）；无后台 job",
   "p11": {
@@ -1061,7 +1117,7 @@
     "severity": "P2",
     "note": "dev-latest prerelease still public (R27/B5; non-C+3; id 479127198; updated 20:20:59+08; tag dev-latest->ad1369bb); user said will delete; P14 flag wording inconsistency; pending user deletion of Release+tag + recheck; if kept historical, correct D124/D126/AGENTS/HANDOFF; no C+3 upload; release.yml remains disabled"
   },
-  "independent_commit": "df364ff5",
+  "independent_commit": "712f0d79",
   "brand_icon": {
     "status": "design_asset_generated_not_integrated",
     "date": "2026-12-23",
@@ -1170,5 +1226,21 @@
     ],
     "no_release": true,
     "mainline": "continues pushing overnight; Lead does not interfere with mainline code/commits/CI; own docs commits only"
+  },
+  "ir24": {
+    "status": "CLOSED_BY_REVIEW",
+    "severity": "P2",
+    "closed_by": "independent P15 (task-23, 904c38c7); verify task-22 (1d880b94); Lead accepted D140",
+    "evidence": "H3 8h overnight 5639/5639/0; H3 SOAK PASSED; JSON SHA 8d71f211… (Man大文件/h3-2026-12-23); 20MB archived not committed",
+    "limitations": [
+      "single 8h",
+      "C+2 E2 baseline (not C+3/E4 rerun)",
+      "concurrent mainline 29 commits/gates -> non-quiet host, not performance baseline",
+      "22:00/22:01 startup failures",
+      "200-deep-nesting expected exit=1",
+      "not clean VM/physical boundary",
+      "5 metrics only"
+    ],
+    "does_not_close": "IR-29 (separate P2 D16/smoke); F-03/F-02/F-04 unchanged; P0 overall not closed"
   }
 }

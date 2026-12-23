@@ -106,7 +106,7 @@
       "samples": 5639
     }
   },
-  "metric_note": "H3 iteration ok=true for all 5639; 200-deep-nesting internal metric exit=1 (H3 stress case; verify to confirm expected negative)",
+  "metric_note": "VERIFIED: 200-deep-nesting metric exit=1 is the EXPECTED/allowed negative path (stress_h3.rs allows Some(0)|Some(1); only 101/timeout/panic forbidden); 5639/5639 consistent; no 101/OVER-BUDGET/panic; other 4 metrics exit=0",
   "concurrency": {
     "note": "mainline B6 rounds continued pushing overnight while H3 ran; H3 is in separate C+2 worktree so commits do not enter H3; CPU/disk contention means elapsed/peak RSS carry concurrent-load noise; non-quiet-host; stability judged by exit/H3 STRESS PASSED/fail counts, not drift as performance",
     "mainline_commits": "B6-R2 32040a04 (22:10) .. B6-R14 53cbc4e8 (06:01); full gates ~700-850s and CI during H3 window",
@@ -141,21 +141,26 @@
       "bytes": 594863,
       "sha256": "536e0f4f1d9719ba45dcef7648c3389c7da49b80a15821c85d4ba679094db506"
     },
-    "log_utf8": {
-      "path": "C:\\Users\\20823\\Desktop\\Man大文件\\h3-2026-12-23\\h3-overnight-c2.log.txt",
-      "bytes": 606149,
-      "sha256": "30aa0fcbd8df28f934715bc4b3186c24253b0058d940b69983672528696343dd"
-    },
     "failure_logs": [
       "C:\\Users\\20823\\Desktop\\Man大文件\\h3-2026-12-23\\h3-overnight-c2-failed-execpolicy-2026-12-23.log",
       "C:\\Users\\20823\\Desktop\\Man大文件\\h3-2026-12-23\\h3-overnight-c2-failed-pwsh-notfound-2026-12-23.log"
-    ]
+    ],
+    "log_txt": {
+      "path": "C:\\Users\\20823\\Desktop\\Man大文件\\h3-2026-12-23\\h3-overnight-c2.log.txt",
+      "bytes": 606149,
+      "sha256": "30aa0fcbd8df28f934715bc4b3186c24253b0058d940b69983672528696343dd",
+      "encoding": "mixed: BOM + ASCII header + UTF-16LE segment + ASCII tail (297,228 NUL); not pure UTF-8; SHA fixed; strip NUL to verify"
+    }
   },
   "status": {
-    "h3": "completed_passed",
-    "e02": "pending verify/independent review",
-    "ir24": "pending verify/independent review",
-    "29fi": "not updated yet (22/7/0/0 as of pre-H3)",
+    "h3": "completed_passed_verified",
+    "verify": "task-22 completed; commit 1d880b94; E02 recommended EXECUTED; IR-24 recommended CLOSED_BY_REVIEW; 29FI 23/6/0/0; readiness c3 4/24/0/4/1/0",
+    "independent": "task-23 P15 904c38c7 + P16 712f0d79; H3 independently verified; E02 EXECUTED; IR-24 CLOSED_BY_REVIEW; 29FI 23/6/0/0; 39 findings v16: CLOSED 22/OPEN 8",
+    "lead": "accepted D140; E02 EXECUTED; IR-24 CLOSED_BY_REVIEW; 29FI 23/6/0/0; OPEN 8; no release; C+2/C+3 unchanged",
+    "e02": "EXECUTED_VERIFY",
+    "ir24": "CLOSED_BY_REVIEW",
+    "29fi": "23 EXECUTED_VERIFY / 6 PARTIAL / 0 / 0 (not 29/29)",
+    "ir29": "OPEN (separate P2; H3 does not close IR-29)",
     "c2_c3": "unchanged; frozen",
     "release": "no release"
   },
@@ -163,5 +168,18 @@
     "verify-release H3 evidence review (task-22)",
     "independent-review H3 verification/closure opinion (task-23)"
   ],
-  "generated_at": "2026-12-24T06:10:00+08:00"
+  "generated_at": "2026-12-24T06:50:00+08:00",
+  "iterations_requested_note": "iterations_requested=5 is the soak default parameter; with -Hours 8 the run is time-bounded (max_iterations=0) and ran 5639 iterations; not a limit/contradiction",
+  "review_docs": {
+    "verify": [
+      "docs/l9.5/verify-h3-overnight-c2-2026-12-24.md",
+      "docs/l9.5/verify-29fi-execution-plan-2026-12-24.md",
+      "docs/l9.5/verify-release-readiness-2026-12-24-c3.md"
+    ],
+    "independent": [
+      "docs/l9.5/independent-review-p15-h3-overnight-2026-12-24.md",
+      "docs/l9.5/independent-review-p16-h3-verify-merge-2026-12-24.md"
+    ]
+  },
+  "log_encoding_correction": "P16 (712f0d79): h3-overnight-c2.log.txt is MIXED encoding (BOM + ASCII header + UTF-16LE segment + ASCII tail; 297,228 NUL), not pure UTF-8; SHA 30aa0fcb…/606,149B unchanged; after NUL-stripping: 5639 ok=True, 0 fail, 0 OVER-BUDGET, 0 panicked, H3 SOAK PASSED, H3_EXIT=0; original UTF-16 .log (SHA 536e0f4f…) also archived"
 }
