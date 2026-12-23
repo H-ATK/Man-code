@@ -1,13 +1,14 @@
 # Gate-L Dogfood 预演计划（GL-06）
 
 > 状态：🟡 **D0–D0.8 已落地（2026-12-22 二/四/五/六/七期：`dogfood/editor-core/` 纯内存 18 模块 / 91 测试；5,355 行；行数数值已过 5k）；文件 I/O、LSP stdio、Win/Linux 闭环、性能内存未做；阶段收口报告已落盘（`docs/l7/dogfood-report.md`；明确 GL-06 未完成）→ GL-06 未完成**；不再为行数加模块；这是语言出口验收，不是编辑器产品开发。
+> **2026-12-23 17:35 恢复同步**：HOLD 解除/清单冻结；**D112/D113 为 Pure 1.0 设计稿（未实现），不属 GL-06/GL-08**；QEMU CI Stage 2 已接（B5-R1）；F-04 带限制关闭（真机/arm64/物理仍 ENV_BLOCKED）；**GL-06 仍未完成、D1/D4 仍等 GL-08**；本轮未重跑 dogfood（D0–D0.8 结果保留）。
 > D0 证据：`docs/l9.5/gl-06-dogfood-d0-2026-12-22.md` / `.json`；验证：`dogfood\editor-core\verify.ps1`。
 > Gate 清单：`C:\Users\20823\Desktop\Man语言开发\规划清单\Man三环Gate清单.md` GL-06。
 > 纪律：dogfood 程序只用于验证语言/工具链；不把编辑器产品源码提前写进 `Man编辑器开发`（D72）。
 
 ## 0. 2026-12-22 现状、依赖与切片（并行 AI-1 `docs-delivery` 复核）
 
-- **现状**：⬜ 未开始；无 `dogfood/` 代码；无报告；**不得**把本计划当作“进行中/已完成”。
+- **现状（2026-12-23 修订；原“未开始/无代码/无报告”为 2026-12-22 早期记录，已过时）**：D0–D0.8 已落地（`dogfood/editor-core/` 18 模块/91 测试/5,355 行；`lanc test` 91/0；借用误报 0）；**阶段收口报告已落盘 `docs/l7/dogfood-report.md`（明确 GL-06 未完成）**；文件 I/O、LSP stdio、Win/Linux 双端、性能内存未做（D1/D4 等 GL-08）；**GL-06 未完成，不得把 D0–D0.8 当作 GL-06 完成**；不再为行数加模块。
 - **关键依赖（实测/文档）**：
   - **GL-08 host std**（文件/进程/环境/线程/时间/Unicode/stdio）**全 ⬜**（`docs/l9.5/gl-08-platform-contract-plan.md`：G8-1 文件/进程/环境/文本才排第一批；`File`/`Thread` 关闭语义还依赖 GL-04a/GL-11i）。**没有文件 I/O，D1 的“打开/保存”与 D4 的“LSP stdio 客户端”无法闭环**——这是 GL-06 的硬前置，不能假装绕开。
   - **GL-11c 完整 std/async/TLS/threads** 🟡；`String`/`Vec`/`HashMap<i64,i64>`/`Box` 当前是子集；`Vec<String>` 非 Copy 元素/下标、`for` owned 元素等仍有限制（GAP-03 余项）。
@@ -33,6 +34,7 @@
 
 - **否决**：不写 Rust/TS/Python 运行时替代 Man；不复制编辑器产品代码；不把“能跑内存测试”写成“文件/LSP 已通”；不把计划/行数估算写成已完成。
 - **请求**：GL-08 host std 排期（文件/进程/stdio）是 GL-06 的解锁条件；见 `docs/l9.5/parallel-docs-requests-2026-12-22.md` R-09。
+- **2026-12-23 17:35 同步**：HOLD 解除/清单冻结；**D112/D113（Pure 默认应用/桌面外壳）为 1.0 设计稿、未实现，不属 GL-06/GL-08**，不改变本计划；QEMU CI Stage 2 已接（B5-R1；与 GL-06 无关）；F-04 带限制关闭（clean Win11/Linux VM/Fedora 43/Rocky 10；真机/arm64/物理仍 ENV_BLOCKED）；**GL-06 仍按 D0–D0.8 阶段收口，D1–D4 等 GL-08，未完成**；未重跑 dogfood。
 
 ## 1. 目标
 

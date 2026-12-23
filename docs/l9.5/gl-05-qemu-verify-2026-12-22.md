@@ -1,8 +1,9 @@
 # GL-05 QEMU 示例验证（UART / asm / Cap / 中断 / 异步 PIT/PIC / 嵌套中断 / ring3 驱动 + `lanc new`）— 2026-12-22
 
 > 角色：并行 AI-1 `docs-delivery`（task-8/10/11/13/16，四/五/六/七/八期；门/锁空窗口实测）｜**状态：🟡 QEMU x86_64 目标机 8/8 通过（7 示例 + `lanc new` 流程）；GL-05 未关闭**。
-> 八期最终一致（2026-12-22 19:0x）：**8/8 保留自六期（18:1x），八期未重跑**；33 片段逐例与教程 19/19 已验（见 `gl-05-fragments-*`）；F10 `mod` 已登记 GAP-33（22 L74；不影响 QEMU 示例）；QEMU CI Stage 1 仍未接（19:03）；IR-13 增量 307,605 待 P4/候选 C。
-> 边界：**QEMU 目标机验证 ≠ 真机 / 干净 Windows VM / Linux 宿主 / arm64**；其余仍 ENV_BLOCKED（见 §6）。未跑 cargo/check.cmd/重建 `lanc`；用现有 `target/debug/lanc.exe` + `C:\Program Files\qemu\qemu-system-x86_64.exe`。
+> 八期最终一致（2026-12-22 19:0x；**历史**）：**8/8 保留自六期（18:1x），八期未重跑**；33 片段逐例与教程 19/19 已验（见 `gl-05-fragments-*`）；F10 `mod` 已登记 GAP-33（22 L74；不影响 QEMU 示例）；QEMU CI Stage 1 仍未接（19:03）；IR-13 增量 307,605 待 P4/候选 C（**九期已接/已关，见下行与 §8**）。
+> **九期同步（2026-12-23 17:35 恢复；清单冻结/HOLD 解除）**：**QEMU CI Stage 2 blocking 已接**（主线 B5-R1；`scripts/check.ps1` L67-68 + `.github/workflows/ci.yml` L210-227；artifact `gl-05-qemu-verify`；CI run `51082097182`/`8e24c6b7` success；B5 门 QEMU 8/8）；**R-05/F-04**：F-04 = **CLOSED_WITH_LIMITATIONS**（非全过），clean Win11/clean Linux VM/Fedora 43/Rocky 10 已由 verify 线跑安装/FI（非本 QEMU 证据）；**真机/arm64/物理/air-gap 仍 ENV_BLOCKED**；**IR-13 已由 independent P8/P10 复核 CLOSED_BY_REVIEW**（HTML 307,605/`c32f8156…` 未变；本线不自行关闭）；GL-05 未关闭；**D112/D113 设计稿未实现、不属本文件**（见 `docs/manual/16-*.md`/README §6）。**8/8 保留自六期（九期未重跑）**。
+> 边界：**QEMU 目标机验证 ≠ 真机 / 干净 Windows VM / Linux 宿主 / arm64**；**QEMU ≠ F-04 clean VM 安装/FI 证据**。真机/UEFI/arm64/物理/air-gap 仍 ENV_BLOCKED；F-04 带限制关闭（见 §4/§8）。未跑 cargo/check.cmd/重建 `lanc`；用现有 `target/debug/lanc.exe` + `C:\Program Files\qemu\qemu-system-x86_64.exe`。
 > 关联：`scripts/manual-qemu-verify.ps1`、`docs/manual/examples/qemu/`、`docs/manual/00-零基础教程.md` §9/§11、`docs/manual/14-可运行示例集.md`、`docs/l9.5/ci-qemu-examples-proposal-2026-12-22.md`、`docs/l9.5/gl-05-fragments-2026-12-22.md`、`docs/l9.5/parallel-docs-requests-2026-12-22.md` R-05。
 
 ## 0. 结论
@@ -15,8 +16,8 @@
   - `user_uart` → `BLGUTPKUTPK`（ring3 UART 驱动 + **`#[naked]` 入口** + TSS I/O 位图 + 越权 `#GP` + 崩溃重启两轮）；
   - **`new_flow` → `BLM`**（`lanc new qdemo` → 用 `uart.man` 替换 `src/main.man` → `lanc build --freestanding` → `target/qdemo.elf` → QEMU）。
 - 证据：`docs/l9.5/gl-05-qemu-verify-2026-12-22.json`（`git_head=b526ddb1`、`lanc` 路径/mtime、QEMU 路径/版本、逐例 build/boot/串口/存活/状态、`new_flow`、`summary={total:8, examples:7, passed:8, failed:0, blocked:0, new_flow:"PASS"}`、ENV_BLOCKED/不宣称清单）。
-- 这补上了 GL-05 的 QEMU/asm/Cap/UART + `lanc new` 流程 + 中断（软件/异步 PIT-PIC/嵌套）+ ring3 驱动 + `#[naked]`（**仅 QEMU 目标机**）；**不等于** GL-05 达标/关闭：干净 Windows VM、Linux 宿主、真机、CI 全量等仍未做；顶层片段已按模板逐例 `--check`（33 片段：22 自包含 + 1 上下文 + 1 反例 + 9 非代码；0 失败；F9/F10 已修教程；见 `gl-05-fragments-2026-12-22.md`）。
-- 教程 §11 预期输出已按实测修正为 **`BLM`**；桌面 HTML 已重建并校验（见 §5；**IR-13 增量**：四期 303,194 已关；五期 305,529、六期 306,698、七期 307,605 均为“新 md 对应 HTML”，增量待 independent/候选 C 复评，不自行关闭）。
+- 这补上了 GL-05 的 QEMU/asm/Cap/UART + `lanc new` 流程 + 中断（软件/异步 PIT-PIC/嵌套）+ ring3 驱动 + `#[naked]`（**仅 QEMU 目标机**）；**不等于** GL-05 达标/关闭：真机/UEFI/arm64/物理、GL-05 干净 VM 教程实跑等仍未做（**QEMU CI 已接**：Stage 2 blocking，B5-R1；F-04 clean VM 为安装/FI 证据，非本 QEMU 证据）；顶层片段已按模板逐例 `--check`（33 片段：22 自包含 + 1 上下文 + 1 反例 + 9 非代码；0 失败；F9/F10 已修教程；见 `gl-05-fragments-2026-12-22.md`）。
+- 教程 §11 预期输出已按实测修正为 **`BLM`**；桌面 HTML 已重建并校验（见 §5；**IR-13**：四期 303,194 已关；五期 305,529、六期 306,698、七期 307,605 均为“新 md 对应 HTML”；**independent P8 终审/P10 定稿：IR-13 CLOSED_BY_REVIEW（HTML 未变）；本线不自行关闭、以 independent 台账为准**）。
 
 ## 1. 示例与结果（当次 2026-12-22 18:1x）
 
@@ -46,7 +47,7 @@
 - 读 `docs/manual/examples/qemu/examples.json`：`id/file/title/mode/expect/match/require_alive/boot_seconds/counts/order`；顶层 `new_flow`。
 - 逐例：`lanc <--boot-image|--freestanding> -o <tmp>.elf <src>` → QEMU `boot_seconds` → 串口 → 断言（match + counts/order + alive）→ 记录；`new_flow`：临时目录 `lanc new` → 复制 base → `lanc build --freestanding` → `target/*.elf` → QEMU。
 - 退出码：0 全过；1 失败（`-FailOnBlocked` 时环境阻塞也 1）；2 环境阻塞（无 lanc/QEMU）且写 `ENV_BLOCKED`（不静默通过）。`-Only <id>`、`-SkipNewFlow`、`-BootSeconds`、`-KeepTemp`。
-- CI 跟进：Lead **原则批准**进 Windows CI/`check.ps1`（先观察/一轮绿后 blocking；owner 主线；本线不改 CI）；两阶段精确 diff/成本（≈55–60s）/回滚见 `ci-qemu-examples-proposal-2026-12-22.md` §10；当前 `check.ps1`/`ci.yml` 尚未接入（待主线）。
+- CI 状态（**九期更新**）：**QEMU CI Stage 2 blocking 已落地**（主线 B5-R1；`scripts/check.ps1` L67-68 `Step 'manual QEMU examples + lanc new flow (GL-05)'`；`.github/workflows/ci.yml` L210-227 blocking + artifact `gl-05-qemu-verify`；`-FailOnBlocked`）；Stage 1 观察 run `51066915785`/`3b28db3e` → Stage 2 CI run `51082097182`/`8e24c6b7` success；全量门 22:07–22:25（1749/0/6/146 + QEMU 8/8）；B5-R24 门 1771/0/6/146 + QEMU 8/8；回滚 = 删 `ci.yml` 两步 + `check.ps1` Step；**本线未改 CI**；`manual-fragments-*` 不进门；Linux full 同脚本待第二批。历史提案/两阶段 diff 见 `ci-qemu-examples-proposal-2026-12-22.md` §10/§11。
 - 复现：
   ```powershell
   powershell -NoProfile -ExecutionPolicy Bypass -File scripts\manual-qemu-verify.ps1 -OutDir docs\l9.5 -Label gl-05-qemu-verify-2026-12-22
@@ -78,24 +79,24 @@ qemu-system-x86_64 -kernel target/qdemo.elf -m 128 -serial file:serial.txt -disp
 - ring3 UART 驱动：TSS I/O 位图仅授权 0x3F8..0x3FF、越权 COM2 → `#GP`、内核杀并重启两轮、`#[naked]` 入口；
 - `lanc new` → `lanc build --freestanding` → QEMU。
 
-**未验证 / 仍 ENV_BLOCKED**
-- **真机 x86_64/UEFI**（本机无外接板/串口设备；QEMU 不是真机）；
-- **干净 Windows VM**、**Linux 宿主**（无 WSL/Docker/Linux VM；Linux 走 CI 第二批）、**arm64/RISC-V**（`cross-smoke.ps1` 另有目标机冒烟，非本文件范围）、Fedora/RHEL、离线、回滚/升级；
+**未验证 / 仍受限**
+- **真机 x86_64/UEFI**（本机无外接板/串口设备；QEMU 不是真机）；**arm64/RISC-V 真机、物理 UEFI、物理 air-gap**（`cross-smoke.ps1` 另有目标机冒烟，非本文件范围）；
+- **干净 Windows VM / Linux 宿主 / Fedora / RHEL / 离线 / 回滚/升级**：**本 QEMU 证据不覆盖**；已由 verify/F-04 线覆盖部分：**F-04 = CLOSED_WITH_LIMITATIONS（非全过）**——C+2 clean Win11/持久重启/升级回滚、clean Linux VM 59/0/2、Fedora 43 28/0、Rocky 10.3 33/0/1 已做；**RHEL/Rocky 9 不支持**；物理/真机、arm64 clean VM、Inno 内部、硬断电/磁盘满（Linux 子集已做含 2 gaps；Windows/物理/后期未做）、同 clean Win11 VM/无 checkpoint 仍为限制；**GL-05 教程/示例在干净 VM 的实跑仍未做**（R-05 剩余）；
 - 真机多核/SMP/弱序 litmus、真实中断控制器/定时器在真机上的行为、DMA/IOMMU/页表权限/`validate`/EFAULT（GAP-07 其余项）；
 - 教程顶层片段：33 片段按模板逐例 `--check`（22 自包含 + 1 上下文模板 + 1 反例 + 9 非代码；0 失败；模板只补 panic/main/上下文；F9/F10 已修教程；见 `gl-05-fragments-2026-12-22.md`）；19 个完整 `fn main` 块 19/19；宿主 17 正例/9 负例 26/26；
-- 未跑 cargo/check.cmd/重建 `lanc`；未从干净环境重新安装。
+- 本 QEMU 证据未跑 cargo/check.cmd/重建 `lanc`、未从干净环境重新安装（clean VM 安装/FI 见 F-04 记录；非本文件）。
 
 ## 5. 教程/HTML 同步与 IR-13 增量标注
 
 - 教程：§11.2 预期 `BLM` + 自动验证 8/8 + `lanc new` 流程；§11.3 Cap（`BLBV`）；§9.2 asm/`#[naked]`；§9.3 中断（软件 `BLSOD`、异步 `BLSACNRD`、嵌套 `BLIOD`；单核，非 SMP/真机）；§9.4 现状；§11.4 进阶示例（含 ring3 驱动 `BLGUTPKUTPK`）；§12 Cap 行。
 - `14`：§14.3.1（7 示例 + `new_flow`；8/8）、§14.6/§14.7/§14.8；README。
 - **桌面 HTML（IR-13 增量标注）**：`python docs\manual\build_html.py` → `C:\Users\20823\Desktop\Man语言-零基础教程.html`；七期 **2026-12-22 18:59:01、307,605 B、SHA256 `c32f8156…`**（对应 md 131,694 B@18:52:28；含 F9/F10 教程修正）。
-  - **IR-13 历史**：四期 303,194 B/`fa3dd66f…` 已与独立重建一致、IR-13 **已关闭**；五期 305,529 B/`323069ea…`（`cf7d149e`，随六期覆盖）；六期 306,698 B/`10f743b9…`：independent P3（`594a34cd`）已核 MATCH（CLOSED_BY_REVIEW，不重开），**Lead 19:0x 口径仍列 306,698 增量待复评（以最新 independent/Lead 为准）**；七期 307,605 B/`c32f8156…` 为最新增量，待 independent/候选 C 复评；本线**不自行关闭/不宣称发布**。
+  - **IR-13 历史**：四期 303,194 B/`fa3dd66f…` 已与独立重建一致、IR-13 **已关闭**；五期 305,529 B/`323069ea…`（`cf7d149e`，随六期覆盖）；六期 306,698 B/`10f743b9…`：independent P3（`594a34cd`）已核 MATCH（CLOSED_BY_REVIEW，不重开）；七期 307,605 B/`c32f8156…`（md 131,694 B@18:52:28）。**九期（2026-12-23）：independent P8 终审/P10 定稿判 IR-13 CLOSED_BY_REVIEW（HTML 307,605/`c32f8156…` 未变）；本线不自行关闭、以 independent 台账为准、不宣称发布**。
 - 顶层片段：`gl-05-fragments-2026-12-22.md`（清点 66 块/不变量 PASS；33 片段模板口径逐例 `--check`：22+1+1+9、0 失败；F9/F10 已修教程；`gl-05-fragments-check-2026-12-22.json`）。
 
 ## 6. 不宣称 / 边界
 
-- **不宣称** GL-05 关闭、Gate-L 通过、1.0 完成/发布、“只读文档能写代码”达标；**不宣称** QEMU 结果等于真机/干净 VM/Linux；**不宣称** IR-13 增量已关闭/CI 已接。
+- **不宣称** GL-05 关闭、Gate-L 通过、1.0 完成/发布、“只读文档能写代码”达标；**不宣称** QEMU 结果等于真机/干净 VM/Linux；**不宣称** F-04 全过、29/29、C+2 release-ready；**不宣称**本线自行关闭 IR-13（已由 independent P8/P10 复核 CLOSED_BY_REVIEW，以独立台账为准）；QEMU CI Stage 2 已由主线 B5-R1 接入（本线未改 CI，只回填状态）。
 - QEMU 验证仅覆盖上述 7 示例 + `lanc new` 流程与串口断言；不覆盖 GAP-07 的页表/映射/validate/DMA/IOMMU，不覆盖真机多核/SMP/中断控制器/性能。
 - 未改核心/编译器/测试/CI/状态/共享/其他设计/independent/verify；仅 `docs/manual/**`、`docs/l9.5/gl-05-*`、`scripts/manual-*`、`docs/manual/examples/qemu/**`。
 
@@ -117,3 +118,13 @@ python docs\manual\build_html.py
 
 - 证据：`gl-05-qemu-verify-2026-12-22.json`（机器可读）+ 本文件；`gl-05-fragments-2026-12-22.json/.md`；`gl-05-tutorial-blocks-*.json`；`gl-05-manual-verify-*.json`。
 - 说明：`git_head`/`lanc` mtime/耗时以 JSON 为准；QEMU 版本随环境变化；未跑/未完成项保持 ENV_BLOCKED/未做，不写成通过。
+
+## 8. 2026-12-23 九期同步（17:35 恢复；QEMU CI / R-05/F-04 / IR-13 / D112-D113）
+
+> 触发：用户 17:35“暂时就先这样。开始动工”→ 清单冻结、HOLD 解除、工程恢复；Lead 指示 docs 线恢复：更新 docs 手册/交付索引（D112/D113 设计稿未实现）、同步 QEMU CI 与 R-05/F-04 clean VM 口径。**本轮只改文档/索引，未重跑 QEMU/示例/构建**；8/8 结果保留自六期（18:1x）。
+
+- **QEMU CI（已接，不再是待办）**：**Stage 2 blocking** 由主线 B5-R1 落地（2026-12-22 晚；`ci.yml` L210-227；`check.ps1` L67-68）；Stage 1 观察 run `51066915785`/`3b28db3e` → Stage 2 CI run `51082097182`/`8e24c6b7` success（Windows step success + artifact `gl-05-qemu-verify` 1,841 B）；全量门 22:07:57–22:25:50（1072.6s；1749/0/6/146；QEMU 8/8）；B5-R24 门 1771/0/6/146/1163.8s + QEMU 8/8；证据与回滚见 `qemu-ci-stage1-2026-12-22.md` §3、`ci-qemu-examples-proposal-2026-12-22.md` §11；**本线未改 CI/`check.ps1`**。
+- **R-05 / F-04 clean VM 口径**：**F-04 = CLOSED_WITH_LIMITATIONS**（用户签核 + independent P9 `8c4550f3`；非全过）；已做：C+2 clean Win11/持久重启/升级回滚、clean Linux VM 59/0/2、Fedora 43 28/0、Rocky 10.3 33/0/1；**限制**：物理/真机、arm64 clean VM、Inno 内部、硬断电/磁盘满（Linux 子集已做含 2 gaps；Windows/物理/后期未做）、同 clean Win11 VM/无 checkpoint、RHEL/Rocky 9 不支持、C 历史无 SBOM/审计 self-consistency；**真机/物理 UEFI/arm64/物理 air-gap 仍 ENV_BLOCKED**。**29 FI = 16/11/2/0（C03 已执行·限定 PASS；P10 定稿 17:56）（非 29/29）**；**C+2 含 install.sh 缺陷（FI-FIND-01 P0/FI-FIND-02 P1；P10 定稿）→ 不可 release-ready；C+3 待 Lead/用户定**；**QEMU ≠ 干净 VM**；F-04 clean VM 为安装/FI 证据，**GL-05 教程/示例在干净 VM 的实跑仍未做**（R-05 剩余）。
+- **IR-13**：independent P8 终审/P10 定稿 **CLOSED_BY_REVIEW**（HTML 307,605/`c32f8156…` 未变）；本线不自行关闭、不宣称发布。
+- **D112 / D113**：Pure 默认应用（Firefox 隔离 Linux VM/PCK 非原生/自研浏览器后置；图片查看/编辑；视频；目录/构建白名单=文件与执行保护、非网络安全组）与桌面外壳（垃圾桶/任务栏/菜单/Alt+Tab/紫色彼岸花/Lottie 开机；8s/30s/≤60%/每窗口一图标）为 **1.0 设计稿，未实现**；与 QEMU/GL-05 无关；手册侧见 `docs/manual/16-Pure默认应用与桌面外壳（D112-D113，设计稿未实现）.md` 与 README §6；**不写已实现/通过/发布**。
+- **本轮改动范围**：`docs/manual/README.md`、`14`、`15`、新增 `16-*.md`；`docs/l9.5/gl-05-qemu-verify-*`、`ci-qemu-examples-proposal-*`、`parallel-docs-requests-*`、`gl-05-06-07-common-01-plan-*`、`gl-06-dogfood-d0-*`；`docs/l7/dogfood-plan.md`、`docs/l7/dogfood-report.md`、`dogfood/README.md`。未改教程/HTML/证据 JSON/脚本/核心/CI/状态/共享。

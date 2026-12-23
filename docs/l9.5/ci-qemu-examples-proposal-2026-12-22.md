@@ -3,6 +3,8 @@
 > 角色：并行 AI-1 `docs-delivery`（task-10 / R-05/R-06 延伸）｜**仅提案，未改 `scripts/check.ps1` / `.github/workflows/*`**（共享/CI 属主线/Lead）。
 > 依据：`scripts/manual-qemu-verify.ps1` + `docs/manual/examples/qemu/` 已实测 **6/6**（2026-12-22；5 示例 + `lanc new` 流程；`gl-05-qemu-verify-2026-12-22.json`）；R-06 第一批（`contract-all`/`manual-verify`/`manual-tutorial-check`）已由主线 B4-R3 落地（`66f84b78`，Windows job 新 step）。
 > 边界：**QEMU 目标机 ≠ 真机/干净 VM/Linux/arm64**；本提案不宣称 GL-05 关闭、不宣称 CI=真机/干净环境。**未改 CI/check.ps1**；交 Lead/主线批准。
+>
+> **2026-12-23 九期更新**：本提案 §10 的阶段 2 已由主线 **B5-R1 落地为 blocking**（`ci.yml` L210-227 + `check.ps1` L67-68；Stage 1 观察 run `51066915785` → Stage 2 run `51082097182` success；B5 门 QEMU 8/8；详见 **§11**）。§8/§10 中“未改 CI/待主线/尚未接入”均为 2026-12-22 历史记录；**当前状态以 §11 为准**。本线未改 CI/`check.ps1`，仅回填状态。
 
 ## 1. 提案摘要
 
@@ -99,9 +101,9 @@ Step 'manual QEMU examples + lanc new flow (GL-05)' {
 4. 可选：把 `contract-bi -CheckOnly -StrictBi`（已 0 fail/0 warn）一起接 CI；BI 单一源仍按只读对照+人工维护。
 5. 评审 `gl-05-qemu-verify-2026-12-22` 证据与示例来源（`interrupt.man`←`tests/isr_shared.rs`、`user_uart.man`←`tests/fixtures/uart_driver.man`；夹具为准）。
 
-## 8. 不宣称 / 边界
+## 8. 不宣称 / 边界（2026-12-22 历史；落地见 §11）
 
-- **未改 CI/check.ps1**；本提案未落地；CI 未跑 QEMU 示例；`QEMU 6/6` 仅本机目标机实测（`git_head=afbceb14`；`lanc` mtime 13:12:11；QEMU 9.2.94）。
+- **未改 CI/check.ps1**（2026-12-22 当时）；本提案当时未落地；`QEMU 6/6` 仅本机目标机实测（`git_head=afbceb14`；`lanc` mtime 13:12:11；QEMU 9.2.94）。**2026-12-23 九期：B5-R1 已落地 Stage 2 blocking，见 §11；当前 QEMU 8/8 已由主线条目验证。**
 - 不宣称 GL-05 关闭、Gate-L 通过、1.0 完成/发布、QEMU=真机/干净 VM/Linux；不把 QEMU 示例当“只读文档能写代码”达标证据。
 - 证据/成本以 `gl-05-qemu-verify-2026-12-22.json` 与当次运行日志为准；本文件不手写“CI 已通过”。
 
@@ -116,7 +118,7 @@ powershell -NoProfile -ExecutionPolicy Bypass -File scripts\manual-qemu-verify.p
 powershell -NoProfile -ExecutionPolicy Bypass -File scripts\manual-qemu-verify.ps1 -Only interrupt -BootSeconds 6
 ```
 
-## 10. 跟进（2026-12-22 18:1x；Lead 原则批准）
+## 10. 跟进（2026-12-22 18:1x；Lead 原则批准；**历史记录，落地见 §11**）
 
 **Lead 决定（2026-12-22 晚）**：① **原则批准** QEMU 示例进 Windows CI/`check.ps1`（`manual-qemu-verify.ps1 -FailOnBlocked`；**先观察/一轮绿后再转 blocking**；owner 主线；docs-delivery 不改 CI/check.ps1）；② `contract-bi -StrictBi` 可选；③ Linux/真机/干净 VM 仍 ENV_BLOCKED/第二批。
 
@@ -177,4 +179,23 @@ Step 'manual QEMU examples + lanc new flow (GL-05)' {
 - Linux full：`linux-full` 观察期已装 QEMU/OVMF；待 Windows 稳定后评估在 Ubuntu 加 `qemu-system-x86_64` + `pwsh` 跑同一脚本（第二批；`-FailOnBlocked`；先 `continue-on-error`）；不改变“QEMU≠真机/干净 VM”。
 - 需主线/Lead：按上表落地（或告知希望我提供 patch 文本给主线）；在 HANDOFF M 项记录“QEMU CI 接入：阶段 1 观察/阶段 2 blocking”；观察轮结果回填本文件/证据。
 
-> 本节为跟进建议，**未改 CI/check.ps1**；8/8 仅本机 QEMU 目标机实测（`gl-05-qemu-verify-2026-12-22.*`）；不宣称 CI 已通过/GL-05 关闭。
+> 本节为跟进建议（2026-12-22 历史）；**当时未改 CI/check.ps1**；8/8 仅本机 QEMU 目标机实测（`gl-05-qemu-verify-2026-12-22.*`）；**落地结果见 §11**（B5-R1 已接）。
+
+## 11. 已落地（Stage 2 blocking；主线 B5-R1；2026-12-23 九期回填）
+
+> 结论：**QEMU 示例 + `lanc new` 流程已进 Windows CI 与本地全量门（blocking）**；本线未改 CI/`check.ps1`（owner 主线），仅回填状态/证据；**8/8 仅 QEMU x86_64 目标机**，非真机/干净 VM/Linux。
+
+| 项 | 落地内容 | 证据 |
+|---|---|---|
+| `ci.yml` | `Manual QEMU examples + lanc new flow (GL-05)`（Windows job；**无 `continue-on-error`**；`-FailOnBlocked -OutDir docs\l9.5 -Label gl-05-qemu-verify-2026-12-22`）+ `Upload QEMU examples evidence artifact`（`if-no-files-found: error`；artifact `gl-05-qemu-verify`）；注释记录 Stage 1→Stage 2 与回滚 | `.github/workflows/ci.yml` L210-227 |
+| `check.ps1` | 新增阻塞 `Step 'manual QEMU examples + lanc new flow (GL-05)'`（docs contracts Step 之后、QEMU boot smoke 之前；与 CI 同脚本/同参数；`-FailOnBlocked`） | `scripts/check.ps1` L67-68 |
+| Stage 1 观察 | CI run `51066915785`（head `3b28db3e`）：QEMU step success + artifact `gl-05-qemu-verify` 1,841 B；四 job success | `docs/l9.5/qemu-ci-stage1-2026-12-22.md` §1 |
+| Stage 2 CI 实跑 | CI run `51082097182`（head `8e24c6b7`；B5-R1）：completed/success；Windows QEMU step `completed/success`（blocking）；artifact 上传 success（`gl-05-qemu-verify` 1,841 B）；四 job 全 success | `qemu-ci-stage1-2026-12-22.md` §3 |
+| 全量门（含新 Step） | 2026-12-22 22:07:57–22:25:50（1072.6s；exit 0；1749/0/6/146；QEMU 8/8；`QUALITY GATE PASSED`；门刷新 `gl-05-qemu-verify-2026-12-22.json`，`git_head=f0c1d330`）；B5-R24 门 1771/0/6/146/1163.8s + QEMU 8/8 | `qemu-ci-stage1-2026-12-22.md` §3；`HANDOFF.md` |
+| 回滚 | 删 `ci.yml` 两步 + `check.ps1` Step；无核心/状态/脚本契约改动 | `qemu-ci-stage1-2026-12-22.md` §3 |
+| 成本 | 8/8 ≈55–60s（门 1072.6s → 约 +5–6%）；B5-R24 门 1163.8s 含 QEMU 8/8 | 同上 |
+
+- **R-05/F-04 口径（2026-12-23 同步）**：**F-04 = CLOSED_WITH_LIMITATIONS（非全过）**——clean Win11/clean Linux VM/Fedora 43/Rocky 10 已由 verify 线跑安装/FI；**真机/arm64/物理/UEFI/air-gap 仍 ENV_BLOCKED**；**QEMU ≠ 干净 VM**；**GL-05 教程/示例在干净 VM 的实跑仍未做**（R-05 剩余）；**29 FI = 16/11/2/0（C03 已执行·限定 PASS；P10 定稿 17:56）（非 29/29）**；C+2 含 install.sh 缺陷 → 不可 release-ready/C+3 待定；不写 F-04 全过/C+2 release-ready。
+- **IR-13**：independent P8 终审/P10 定稿 **CLOSED_BY_REVIEW**（HTML 307,605/`c32f8156…` 未变）；本线不自行关闭。
+- **D112/D113**：Pure 默认应用/桌面外壳为 1.0 设计稿未实现（`docs/manual/16-*.md`）；与 QEMU/GL-05 无关；不写已实现。
+- **本线未改**：`crates/**`、`scripts/check.ps1`、`.github/**`、`status/**`、共享/规划/19/Pure/BOMB；只改 docs/manual、docs/l7/dogfood-*、docs/l9.5/gl-05/06/07/parallel-docs-*、dogfood/README。

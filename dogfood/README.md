@@ -1,6 +1,7 @@
 # dogfood/ — Gate-L Dogfood 预演（GL-06）
 
-> 状态：🟡 **D0–D0.8 已落地（2026-12-22 二/四/五/六/七期）；GL-06 未完成**。`dogfood/editor-core/` 有 18 个纯内存模块 / 91 个 `#[test]`（**5,355 行**；`lanc test` **91 passed / 0 failed**，21.38s）；**行数数值已过 5k，但文件 I/O、LSP stdio、Win/Linux 闭环、报告均未做 → GL-06 未完成**（不为凑数继续堆模块；D1/D4 等 GL-08）。
+> 状态：🟡 **D0–D0.8 已落地（2026-12-22 二/四/五/六/七期）；GL-06 未完成**。`dogfood/editor-core/` 有 18 个纯内存模块 / 91 个 `#[test]`（**5,355 行**；`lanc test` **91 passed / 0 failed**，21.38s）；**行数数值已过 5k，但文件 I/O、LSP stdio、Win/Linux 闭环、最终版报告未做 → GL-06 未完成**（阶段收口报告已落盘 `docs/l7/dogfood-report.md`；不为凑数继续堆模块；D1/D4 等 GL-08）。
+> **2026-12-23 17:35 恢复同步**：清单冻结/HOLD 解除；**D112/D113 为 Pure 1.0 设计稿（未实现），不属 GL-06/GL-08**；QEMU CI Stage 2 已接（B5-R1）；F-04 带限制关闭（真机/arm64/物理仍 ENV_BLOCKED）；**GL-06 未完成/未重跑**。
 > 计划与依赖：`docs/l7/dogfood-plan.md`；证据：`docs/l9.5/gl-06-dogfood-d0-2026-12-22.md` / `.json`；Gate 清单：`规划清单/Man三环Gate清单.md` GL-06。
 > 纪律：只做语言/工具链验证，**不是编辑器产品**；不复制 `Man编辑器开发` 代码；不写 Rust/TS/Python 运行时替代。
 
@@ -9,6 +10,7 @@
 - **已做 D0–D0.8**：`editor-core/src/` 的 `text_buffer`（行缓冲/删除-撤销）、`highlight`（词法级高亮）、`file_tree`（内存树；可见行/expand_all）、`command`（命令/快捷键表）、`lsp_msg`（LSP 帧；Content-Type 帧/body 查询）、`selection`（选区/光标）、`search`（行搜索）、`command_history`（命令历史/前缀）、`undo_redo`（多级 undo/redo）、`range_edit`（整行范围编辑）、`json_scan`（JSON 子集校验）、`dispatch`（消息分派表）、`search_replace`（单行查找替换）、`command_palette`（命令面板过滤/排序）、`lsp_session`（LSP 会话状态机+pending 表）、`outline`（顶层符号大纲）、**`multi_cursor`**（多光标）、**`path_util`**（纯字符串路径）；验证 `dogfood\editor-core\verify.ps1`。
 - **未做 / 阻塞**：GL-06 要求用 Man 写 **≥5k 行非平凡程序**（编辑器核心）并跑通 `lanc`+LSP/DAP/fmt/pkg；其中“打开/保存文件”与“LSP stdio 客户端”依赖 **GL-08 host std（文件/进程/环境/线程/时间/stdio）**，当前 **⬜ 未实现**（见 `docs/l9.5/gl-08-platform-contract-plan.md`）。因此完整闭环仍被 GL-08 阻塞，不能假装可用。
 - **不把 D0–D0.8 当 GL-06**：5,355 行（行数过 5k）、纯内存、无文件/进程；**阶段收口报告已落盘 `docs/l7/dogfood-report.md`（明确 GL-06 未完成；最终版待 D1–D4）**；D1/D4 等 GL-08。
+- **2026-12-23 17:35 恢复同步**：清单冻结/HOLD 解除；**D112/D113（Pure 默认应用/桌面外壳）为 1.0 设计稿、未实现，不属 GL-06/GL-08**；QEMU CI Stage 2 已接（B5-R1）；F-04 带限制关闭（真机/arm64/物理仍 ENV_BLOCKED）；**GL-06 仍未完成、未重跑**；D1/D4 仍等 GL-08。
 
 ## 目录（当前）
 
@@ -42,10 +44,12 @@ dogfood/
 ## 验证方式（D0 起）
 
 ```powershell
-# 例：单模块测试（D0 落地后；当前无代码）
+# 例：单模块测试（当前已有 D0–D0.8 18 模块 / 91 测试；用现有 lanc）
 lanc test dogfood\editor-core\src\text_buffer.man
-# 例：宿主运行
-lanc --run dogfood\editor-core\src\main.man
+# 全目录（91 测试）
+lanc test dogfood\editor-core\src
+# 统计 + JSON（只读；不跑 cargo）
+powershell -NoProfile -ExecutionPolicy Bypass -File dogfood\editor-core\verify.ps1 -JsonOut docs\l9.5\gl-06-dogfood-d0-2026-12-22.json
 ```
 
 ## 必须记录的指标（D0 起，逐阶段累计）
