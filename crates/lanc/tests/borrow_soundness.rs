@@ -979,3 +979,62 @@ fn array_vec_element_reborrow_keeps_element_loan() {
         &format!("{vec_head}    let q: &mut i64 = &mut *v[0]\n    let n: i64 = *v[1]\n    *q = 6i64\n    return n + *q\n}}\n"),
     );
 }
+
+// ---------------------------------------------------------------- B6-R6（GAP-03）：嵌套聚合字段前缀传播
+/// B6-R6（GAP-03 续）：R1–R5 的 `field_base` 只记录**直接**引用字段/元素；嵌套聚合 `Outer{h:Inner{r:&mut x}, k:&mut y}`
+/// 的 `&mut *o.h.r` 因 `holder_base[o]` 多基歧义回退 → 写 x 旧允许；结构体字段里的数组 `o.a[0]`、嵌套元组
+/// `p.a.0.r` 同。修：聚合时把操作数（内层聚合局部）的 `field_list` 前缀传播成 `[字段段]+内层前缀`；
+/// `key_from_projections` 的 Index key 保留“最后一个 Deref 之后的 Field 段”（`o.a[0]` → `[Field a, #0]`）。
+/// 正例：写/读另一字段（`o.k`/`o.a[1]`）、q 死后再写根。
+#[test]
+fn nested_aggregate_field_reborrow_keeps_base_loan() {
+    let rej = |name: &str, src: &str| {
+        let s = format!("{HEADER}\n{src}");
+        let (ok, err) = check(name, &s);
+        assert!(!ok, "[{name}] 应被拒绝：\n{s}");
+        assert!(
+            err.contains("E-BORROW-CONFLICT"),
+            "[{name}] 应含 E-BORROW-CONFLICT：{err}"
+        );
+    };
+    let acc = |name: &str, src: &str| {
+        let s = format!("{HEADER}\n{src}");
+        let (ok, err) = check(name, &s);
+        assert!(ok, "[{name}] 不应被拒绝：{err}\n{s}");
+    };
+    let outer =
+        "struct Inner {\n    r: &mut i64\n}\nstruct Outer {\n    h: Inner,\n    k: &mut i64\n}\n";
+    let oa = "struct OA {\n    a: [&mut i64; 2]\n}\n";
+    rej(
+        "b6r6_nested_multi_write_root",
+        &format!("{outer}fn main() i64 {{\n    let mut x: i64 = 1i64\n    let mut y: i64 = 2i64\n    let o = Outer(Inner(&mut x), &mut y)\n    let q: &mut i64 = &mut *o.h.r\n    x = 5i64\n    *q = 6i64\n    return x\n}}\n"),
+    );
+    rej(
+        "b6r6_nested_read_while_q",
+        &format!("{outer}fn main() i64 {{\n    let mut x: i64 = 1i64\n    let mut y: i64 = 2i64\n    let o = Outer(Inner(&mut x), &mut y)\n    let q: &mut i64 = &mut *o.h.r\n    let n: i64 = *o.h.r\n    *q = 6i64\n    return n + *q\n}}\n"),
+    );
+    rej(
+        "b6r6_outer_array_first_write_root",
+        &format!("{oa}fn main() i64 {{\n    let mut x: i64 = 1i64\n    let mut y: i64 = 2i64\n    let o = OA([&mut x, &mut y])\n    let q: &mut i64 = &mut *o.a[0]\n    x = 5i64\n    *q = 6i64\n    return x\n}}\n"),
+    );
+    rej(
+        "b6r6_nested_tuple_write_root",
+        "struct Inner {\n    r: &mut i64\n}\nstruct Pair {\n    a: (Inner, &mut i64)\n}\nfn main() i64 {\n    let mut x: i64 = 1i64\n    let mut y: i64 = 2i64\n    let p = Pair((Inner(&mut x), &mut y))\n    let q: &mut i64 = &mut *p.a.0.r\n    x = 5i64\n    *q = 6i64\n    return x\n}\n",
+    );
+    acc(
+        "b6r6_nested_split_write_k",
+        &format!("{outer}fn main() i64 {{\n    let mut x: i64 = 1i64\n    let mut y: i64 = 2i64\n    let o = Outer(Inner(&mut x), &mut y)\n    let q: &mut i64 = &mut *o.h.r\n    y = 5i64\n    *q = 6i64\n    let n: i64 = *q\n    return n + y\n}}\n"),
+    );
+    acc(
+        "b6r6_outer_array_split_write_other",
+        &format!("{oa}fn main() i64 {{\n    let mut x: i64 = 1i64\n    let mut y: i64 = 2i64\n    let o = OA([&mut x, &mut y])\n    let q: &mut i64 = &mut *o.a[0]\n    y = 5i64\n    *q = 6i64\n    let n: i64 = *q\n    return n + y\n}}\n"),
+    );
+    acc(
+        "b6r6_outer_array_read_other",
+        &format!("{oa}fn main() i64 {{\n    let mut x: i64 = 1i64\n    let mut y: i64 = 2i64\n    let o = OA([&mut x, &mut y])\n    let q: &mut i64 = &mut *o.a[0]\n    let n: i64 = *o.a[1]\n    *q = 6i64\n    return n + *q\n}}\n"),
+    );
+    acc(
+        "b6r6_nested_write_root_after_q_dead",
+        &format!("{outer}fn main() i64 {{\n    let mut x: i64 = 1i64\n    let mut y: i64 = 2i64\n    let o = Outer(Inner(&mut x), &mut y)\n    let q: &mut i64 = &mut *o.h.r\n    *q = 6i64\n    let n: i64 = *q\n    x = 5i64\n    return n + x\n}}\n"),
+    );
+}

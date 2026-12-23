@@ -588,6 +588,59 @@ fn check_fn(f: &MirFn, types: &TypeTable, diags: &mut Vec<Diagnostic>) {
                         }
                         _ => {}
                     }
+                    // B6-R6：**嵌套聚合**——字段操作数是另一个聚合局部 `l`（其 `field_list` 已有内层前缀/基）
+                    // → 前缀传播 `[字段段] + 内层前缀`（`Outer { h: Inner { r: &mut x }, k: &mut y }` 的
+                    // `o.h.r`；结构体字段里的数组 `o.a[0]`、嵌套元组同理）。多基嵌套由此得到逐字段基。
+                    let outer_segs: Vec<Vec<Segment>> = match types.data(*ty) {
+                        l_types::TyData::Struct(sid) => types
+                            .struct_def(*sid)
+                            .map(|sd| {
+                                sd.fields
+                                    .iter()
+                                    .map(|f| vec![Segment::Field(f.name.clone())])
+                                    .collect()
+                            })
+                            .unwrap_or_default(),
+                        l_types::TyData::Tuple(ts) => (0..ts.len())
+                            .map(|i| vec![Segment::Field(i.to_string())])
+                            .collect(),
+                        l_types::TyData::Array { .. } => (0..fields.len())
+                            .map(|i| vec![Segment::Field(format!("#{i}"))])
+                            .collect(),
+                        _ => Vec::new(),
+                    };
+                    let inner: Vec<(u32, Vec<Segment>, RefBase)> = field_list
+                        .iter()
+                        .filter(|(v, p, _)| *v != target && !p.is_empty())
+                        .cloned()
+                        .collect();
+                    for (i, op) in fields.iter().enumerate() {
+                        if bases.get(i).and_then(|b| b.as_ref()).is_some() {
+                            continue;
+                        }
+                        let (Operand::Copy(p) | Operand::Move(p)) = op else {
+                            continue;
+                        };
+                        if !p.projections.is_empty() {
+                            continue;
+                        }
+                        let Some(oseg) = outer_segs.get(i) else {
+                            continue;
+                        };
+                        for (v, iprefix, b) in &inner {
+                            if *v != p.local.0 {
+                                continue;
+                            }
+                            let mut np = oseg.clone();
+                            np.extend(iprefix.iter().cloned());
+                            if let std::collections::hash_map::Entry::Vacant(e) =
+                                field_base.entry((target, np.clone()))
+                            {
+                                e.insert(b.clone());
+                                field_list.push((target, np, b.clone()));
+                            }
+                        }
+                    }
                 }
                 continue;
             }
@@ -1266,22 +1319,38 @@ fn holder_fact(facts: &[Borrow], state: &BTreeSet<usize>, holder: u32) -> Option
 /// `const_index` 缺失（Vec/数组下标经局部中继）时尝试从该局部唯一的常量赋值解析；仍未知 → `[Index]`；
 /// 无 Index → 前缀本身（struct 字段 `[Field r]`、tuple `[Field "0"]`）。
 fn key_from_projections(ps: &[Projection], f: &MirFn) -> Vec<Segment> {
-    let mut last_idx: Option<(Option<u64>, u32)> = None;
-    for p in ps {
-        if let Projection::Index {
-            const_index, index, ..
-        } = p
-        {
-            last_idx = Some((*const_index, index.0));
+    // 找最后一个 Index（`o.a[0]`：`[Field a, Index]`；`*v[0]`：`[Field ptr, Deref, Index]`）。
+    let mut idx_pos: Option<usize> = None;
+    for (i, p) in ps.iter().enumerate() {
+        if matches!(p, Projection::Index { .. }) {
+            idx_pos = Some(i);
         }
     }
-    match last_idx {
-        Some((ci, l)) => match ci.or_else(|| const_local_value(f, l)) {
-            Some(i) => vec![Segment::Field(format!("#{i}"))],
-            None => vec![Segment::Index],
-        },
-        None => ps.iter().map(seg_of).collect(),
+    if let Some(pos) = idx_pos {
+        let Projection::Index {
+            const_index, index, ..
+        } = &ps[pos]
+        else {
+            unreachable!()
+        };
+        let resolved = const_index.or_else(|| const_local_value(f, index.0));
+        if let Some(i) = resolved {
+            // B6-R6：Index 之前、**最后一个 Deref 之后**的 Field 段（`o.a[0]` 的 `Field a`；Vec 的
+            // `ptr` 字段在 Deref 之前被清掉）+ `[Field("#i")]`。
+            let mut acc: Vec<Segment> = Vec::new();
+            for p in &ps[..pos] {
+                match p {
+                    Projection::Deref { .. } => acc.clear(),
+                    Projection::Field { name, .. } => acc.push(Segment::Field(name.clone())),
+                    Projection::Index { .. } => {}
+                }
+            }
+            acc.push(Segment::Field(format!("#{i}")));
+            return acc;
+        }
+        return vec![Segment::Index];
     }
+    ps.iter().map(seg_of).collect()
 }
 
 /// B6-R5：从函数 MIR 找局部唯一的常量整数赋值（`_9 = const 0u64`；Vec/数组下标中继局部）。
