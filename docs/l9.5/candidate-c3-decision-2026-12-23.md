@@ -38,3 +38,13 @@
 - **E3 身份/counts 口径**：base=E2 `be292d70`；E3 仅含 repair-485 delta + E3 身份/证据；**B5 不入**；C+2 gate/tests 计数（1749/0/6；tests 1753/ignored 6）**不变/以实测记录**；`candidate=C+3`；tar commit=E3；C+2 保留缺陷候选；**C+3 非 release-ready/未发布**。
 - **工具/脚本**：如 Strict/audit/安装资产索引需为“第 10 项文本资产”做小改（如 `install-verify-artifacts.ps1`/归档脚本），属 **D114 收口工具变更**（非新功能/非 CI 流程变更），由 verify/repair 记录；不改 C/C+1/C+2 归档。
 - **窗口/权限**：verify 无 gh/token → 只负责分支/E3/下载后验证/clean VM；release 触发 + 第 10 项上传 + sums/provenance 由 **repair/Lead**（需用户/repair 给 token 或执行）；Lead 协调；如 release 路径阻塞，退回“本地重打+归档”须另行告知 P11（但需显式声明，不静默换）。
+
+## 5. E4 修订（18:5x）：E3 CI 红 → 仅补 test-only 夹具；C+3 候选=E4
+
+- **发现**：candidate-c3 E3 `f989ef49` 的 CI（Linux-full cargo test + Windows Tests）失败于 `install_sh_installs_and_uninstalls`（`checks.rs:2357`：`manifest.json has no verifiable files/bytes/sha256 list`）——与 B5-R25 尝试1 同根因：repair-485 新 `install.sh` 要求 `manifest.json.files`（path/bytes/sha256），C+2/E3 测试树仍是旧夹具。B5-R25 `b7ed0596` 已在 main 修了 **test-only 夹具**（`crates/lanc/tests/checks.rs` 约 95 行：install 假包 manifest 真实 files/哈希 + sha256 stub；无编译器/运行时代码；R25 门 1771/0/6 + CI/release success）。
+- **Lead 决定（D115）**：**C+3 候选/release head = E4 = E3 + 仅 `crates/lanc/tests/checks.rs` 的 test-only install 夹具 hunk（来自 `b7ed0596`）**。
+  - 允许的例外仅此 test-only fixture；**不含 B5 编译器/运行时/产品代码、不含 CI/workflow、不含其他 crates 改动**；`E3` 作废（CI 红、不发布/不触发 release/不进 P11 交付）；`E4` 须 CI 全绿；`install.sh` 仍=`38645def…`（若变则重冻结+重跑 19/19+clean VM）。
+  - E2→E4 diff = repair-485 delta（install.sh/smokes/docs/l6/l7/待修/acceptance）+ E3 身份/证据 + **仅 checks.rs test-only 夹具**；`crates` 其他零改动；无 B5 产品；C/C+1/C+2 保留；B5 不入。
+  - 计数/标识：base E2 `be292d70`；E3 `f989ef49` → **E4 新 commit**；candidate=C+3；tar commit=E4；tests/gate 计数以 E4 实测/CI 为准（C+2 base E2 计数不变、不冒充 B5 1771）；E4 CI 必须 success；clean VM 以交付 10 项（E4 tar + 交付 install.sh）；归档 `candidate-c3-<E4>`；release/归档/10 项/Strict/audit/P11 按 D114。
+- **流程**：verify 在 candidate-c3 上加 E4（仅 test-only hunk）、push（不 force、不改 main/C+2）、跑 CI 确认绿；**release 触发仍缺 gh/token（Lead/verify 无）→ repair/用户触发，或显式本地重打+归档（Windows full/Inno 需 GHA/用户/PS Direct）**；之后 10 项/clean VM/P11；**不得用 E3/CI 红/未交付资产做 P11 交付**。
+- **P11 重点**：E4 diff 仅允许项；无 B5 产品/其他 crates/CI；CI success；tests 计数实测；install.sh hash；10 项/clean VM 两 hash；C+2 保留；残余限制逐项；不写 release-ready/发布。

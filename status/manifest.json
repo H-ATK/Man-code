@@ -7,15 +7,15 @@
   "auto_round_status": "B5-R25 完成（E01/E02 候选 C+2 证据重生成 + checks install 夹具联动；测试 1771；门 803.9s/1771/0/6/146+QEMU 8/8；R25 CI+release success dev-latest=R25；29FI E01 EXECUTED/E02 PARTIAL（H3 待）→17/12/0/0；C+3 CI 夹具问题待 Lead/verify/repair 定）；B5-R26+ 待续",
   "handoff_doc": "C:/Users/20823/Desktop/Man语言开发/规划清单/Man交接清单.md（2026-12-19 迁入项目仓；滚动交接清单：每轮结束直接覆盖“进行到哪一步/下一步做什么”；无 workspace 镜像；已列入 workspace 恢复清单检查）",
   "final_audit": "docs/l9.5/final-audit-2026-12-18-100.md（100/100 收口审计：91–100 已完成/未做/问题/继续方式；Gate-L 未过、无发布；额度用尽→自动轮次停止，需用户续期后从第 243 轮继续）；90/90 见 docs/l9.5/final-audit-2026-12-18-90.md；80/80 见 docs/l9.5/final-audit-2026-12-18-80.md；70/70 见 docs/l9.5/final-audit-2026-12-17-70.md；60/60 见 final-audit-2026-12-17-60.md；50/50 见 final-audit-2026-12-16-50.md",
-  "updated_at": "2026-12-23T18:47:40+08:00",
+  "updated_at": "2026-12-23T18:52:00+08:00",
   "commit": "c5f02341",
   "docs_commit": "4071026d",
   "worktree_clean": false,
-  "worktree_notes": "2026-12-23 18:4x：R25 回填——R25（b7ed0596）ci success + release success（dev-latest=R25）；verify 66659c02 回填 29FI E01 EXECUTED/E02 PARTIAL（H3 待）→17/12/0/0；C+3 E3 f989ef49 CI 失败=install 夹具（同 R25 尝试1；主线 R25 夹具修复在 main；candidate-c3 需同步 test-only 夹具或 Lead/verify/repair 另定）；修 486/487（7d68d105/fa51d4a8）已提交。｜2026-12-23 18:4x：B5-R25 完成并提交（E01/E02 候选 C+2 E2 be292d70 证据重生成 + repair-485 联动 checks install 夹具）；门尝试2 18:18:43–18:32:07/803.9s/1771/0/6/146/QEMU 8/8 PASSED（尝试1 仅 install 夹具失败→修）；R21–R24 CI 回填；窗口 Lead/verify/independent/docs/repair 多提交（committed crates/Cargo/check.ps1/ci.yml 零改动；主线仅 checks.rs 夹具）；E01/E02 仍 OPEN 待 H3 22:00/P11；P10 定稿 59b643d5；29FI 16/11/2/0；D114 C+3 无 B5。｜2026-12-23 18:20：lock free（17:39 空目录由 Lead 18:15 按 stale 释放）；repair-485 已提交 28cecbb6；C+3 决定 D114（install.sh 第 10 资产）；docs 4071026d；verify 6f169526；independent 59b643d5；Lead d583a9d9；mainline B5-R25 WIP 仍未提交（HANDOFF/KNOWN_PITFALLS/三环/17/21/证据）；H3 22:00；各 WIP 归 owner。",
+  "worktree_notes": "2026-12-23 18:50：lock free；B5-R25 b7ed0596 已提交/CI+release success（dev-latest=R25；B5 不入 C+3）；C+3 E3 f989ef49 CI 红（install 夹具）→ Lead 定 E4=E3+仅 checks.rs test-only 夹具（b7ed0596；无 B5 产品）；release 待 repair/用户 token 或显式本地重打；verify ceaa7e5f/68cf9199/9d64210e；mainline B5-R26+ 待续；H3 22:00。",
   "tests": 1771,
   "diag_codes": 102,
   "stage": "B5-R25/40（完成；E01/E02 证据重生成；E01/E02 仍 OPEN 待 H3/P11；B5-R26+ 待续）",
-  "mainline_round": "B5-R25/40（完成；E01/E02 证据重生成 + checks install 夹具联动；测试 1771；门 803.9s/1771/0/6/146+QEMU 8/8；R25 CI+release success，dev-latest=R25；B5-R26 待续）",
+  "mainline_round": "B5-R25/40 完成（b7ed0596；门 1771/0/6/146/803.9s + QEMU 8/8；CI/release success；dev-latest=R25）；B5-R26+ 待续；B5 不入 C+3",
   "mainline_40_rounds": "B5 R1–R40（2026-12-22 22:05 重开；起点 f0c1d330；台账 mainline-40-rounds-2026-12-22-b5.md；夜间 R1–R20 收口；R21–R24 完成（R21 1768；R22 1769；R23 1770；R24 1771）；**R25 完成**（29FI E01/E02 P0 候选 C+2 E2 be292d70 证据重生成 + checks install 夹具联动；测试仍 1771；门 18:18:43–18:32:07/803.9s/1771/0/6/146+QEMU 8/8；E01/E02 仍 OPEN 待 H3 22:00/P11；D114 C+3 无 B5）；B5-R26–R40 待续；goal goal-ef6d9edd-…（R25 时 roundsStarted=18/max=27；余量不足时由用户/Lead 调整）；历史 B4 R1–R40 见 mainline-40-rounds-2026-12-22-b4.md；B3 终止于 R21；B2 R1–R30 收口；B5 不入候选）",
   "delivery_order": [
     "Gate-L：语言（1.0 质量门 + L8 + L9 + L9.5 + GL-04a..f + GL-08 + 参考手册 + dogfood + 契约生成 + GL-09 地基硬化 + GL-10 稳定性 + COMMON-01）；1.0 完整交付 = Gate-L + 全部设计清单项（D103+D108/D109/D112：服务器除外，其余无排除项；Xtensa Tier3 不入 must；D112 默认应用入 1.0；自研浏览器后续新项；主线先、其他后）",
@@ -700,20 +700,21 @@
   },
   "fi29": {
     "candidate": "C+2 E2 be292d70",
-    "executed": 16,
-    "partial": 11,
-    "needs_mainline": 2,
+    "executed": 17,
+    "partial": 12,
+    "needs_mainline": 0,
     "needs_drill": 0,
     "p0_items": [
       "E01",
       "E02"
     ],
     "not_29_of_29": true,
-    "c03": "executed 17:51 limited PASS (OS background snapd/DNS/NTP; no installer/lanc external; not absolute zero; non-P0)",
-    "e01_e02": "candidate evidence 17:58 (E01 conformance 15/0/226; E02 1747/0/6 + H1 120 + H2 30); still NEEDS_MAINLINE/H3; not closed",
-    "windows": "Lead/用户 clean VM 待做",
+    "e01": "EXECUTED (B5-R25 candidate C+2 evidence 66659c02)",
+    "e02": "PARTIAL (H3 pending)",
+    "c03": "executed 17:51 limited PASS",
+    "windows": "Lead/用户",
     "physical_arm64": "用户签/未做",
-    "evidence": "docs/l9.5/verify-29fi-execution-plan-2026-12-23.*"
+    "late_stage_interruption": "verify ceaa7e5f: 17.5s/569MB hard-kill QEMU; no visible half-install; recovery/zero-residue; limited"
   },
   "fi_findings": [
     {
@@ -824,7 +825,7 @@
     "install_sh_sha256": "38645def84d79e5476d32696fb871fb8a3419ebc6a94e2e71ed9c2cd2fb382a1"
   },
   "c3": {
-    "status": "decided_not_built",
+    "status": "e3_superseded_e4_pending",
     "scope": "C+2 E2 be292d70 + repair-485 28cecbb6; no crates/CI/B5",
     "installer_delivery": "install.sh as 10th asset (9->10); SHA256SUMS/provenance/archive/audit-packages/Strict cover 10; tar unchanged/no installer; clean VM must use delivered installer asset",
     "installer_sha256": "38645def84d79e5476d32696fb871fb8a3419ebc6a94e2e71ed9c2cd2fb382a1",
@@ -840,6 +841,8 @@
       "clean_vm": "verify",
       "p11": "independent",
       "freeze": "Lead"
-    }
+    },
+    "e3": "f989ef49 (CI red: install_sh fixture; superseded)",
+    "e4": "E4 = E3 + test-only checks.rs install fixture hunk from b7ed0596 only; no B5 product/other crates/CI; CI must green; candidate/release head E4; install.sh 38645def; 10 assets; archive candidate-c3-<E4>"
   }
 }
