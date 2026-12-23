@@ -19,7 +19,7 @@
 # Usage:
 #   powershell -NoProfile -ExecutionPolicy Bypass -File dist\windows\clean-sdk-link-smoke.ps1
 #       [-FullZip <path>] [-Installer <path>] [-WithInstaller] [-ExpectCommit <short|full>]
-#       [-MinUmLibs 440] [-KeepTemp] [-Json <path>]
+#       [-MinUmLibs 440] [-RequireAll28] [-KeepTemp] [-Json <path>]
 #
 #   Default FullZip: newest dist\out\*-full.zip. With -WithInstaller, also installs the Inno
 #   installer (default: newest dist\out\ManLang-Setup-*.exe), re-runs the clean-SDK link test on
@@ -34,6 +34,7 @@ param(
     [switch]$WithInstaller,
     [string]$ExpectCommit = '',
     [int]$MinUmLibs = 440,
+    [switch]$RequireAll28,
     [switch]$KeepTemp,
     [string]$Json = ''
 )
@@ -79,6 +80,12 @@ function Test-Bundle([string]$Pkg, [string]$Label) {
     $names = @($um | ForEach-Object { $_.Name.ToLowerInvariant() })
     $core = @('uuid.lib', 'dxguid.lib', 'dsound.lib', 'mfuuid.lib', 'wbemuuid.lib', 'wcmguid.lib', 'winscard.lib', 'hid.lib', 'gpmuuid.lib', 'vss_uuid.lib', 'taskschd.lib', 'amstrmid.lib')
     foreach ($c in $core) { if ($names -contains $c) { Ok ("$Label bundle: $c present") } else { Bad ("$Label bundle: $c MISSING (SDK release lib filter regression)") } }
+    if ($RequireAll28) {
+        # The 28 release libs wrongly excluded by the old `-notmatch 'd\.lib$'` filter (SDK 10.0.26100.0).
+        $all28 = @('ADSIid.Lib', 'amstrmid.lib', 'd3dcsxd.lib', 'dmprocessxmlfiltered.lib', 'dsound.lib', 'dxguid.lib', 'fileextd.lib', 'FrameDyd.Lib', 'gpmuuid.lib', 'hid.lib', 'mbnapi_uuid.lib', 'mfuuid.lib', 'muiload.lib', 'PhotoAcquireUID.lib', 'Svcguid.Lib', 't2embed.lib', 'taskschd.lib', 'TranscodeImageUID.lib', 'Uuid.Lib', 'vds_uuid.lib', 'vss_uuid.lib', 'wbemuuid.lib', 'wcmguid.lib', 'WiaGuid.Lib', 'winscard.lib', 'wmcodecdspuuid.lib', 'wsbapp_uuid.Lib', 'wuguid.lib')
+        $missing28 = @($all28 | Where-Object { $names -notcontains $_.ToLowerInvariant() })
+        if ($missing28.Count -eq 0) { Ok ("$Label bundle: all 28 previously-excluded release libs present") } else { Bad ("$Label bundle: $($missing28.Count)/28 previously-excluded release libs MISSING: " + ($missing28 -join ', ')) }
+    }
     if ($um.Count -ge $MinUmLibs) { Ok ("$Label bundle: um import libs=$($um.Count) (>= $MinUmLibs)") } else { Bad ("$Label bundle: um import libs=$($um.Count) (< $MinUmLibs; likely filtered)") }
     foreach ($rel in @('lib\man\msvc\lib\x64\msvc\libcmt.lib', 'lib\man\msvc\lib\x64\msvc\libvcruntime.lib', 'lib\man\msvc\lib\x64\ucrt\ucrt.lib', 'lib\man\msvc\lib\x64\ucrt\libucrt.lib', 'lib\man\msvc\lib\x64\clang\clang_rt.builtins-x86_64.lib')) {
         if (Test-Path -LiteralPath (Join-Path $Pkg $rel)) { Ok ("$Label bundle: $rel present") } else { Bad ("$Label bundle: $rel MISSING") }

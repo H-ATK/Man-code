@@ -1,0 +1,89 @@
+﻿{
+    "fixed_full":  {
+                       "um_count":  454,
+                       "missing":  {
+
+                                   },
+                       "file":  "Man大文件\\f04-fix-482\\...full.zip",
+                       "present":  28
+                   },
+    "schema":  "man-f04-28-release-libs/v1",
+    "expected_28":  [
+                        "ADSIid.Lib",
+                        "amstrmid.lib",
+                        "d3dcsxd.lib",
+                        "dmprocessxmlfiltered.lib",
+                        "dsound.lib",
+                        "dxguid.lib",
+                        "fileextd.lib",
+                        "FrameDyd.Lib",
+                        "gpmuuid.lib",
+                        "hid.lib",
+                        "mbnapi_uuid.lib",
+                        "mfuuid.lib",
+                        "muiload.lib",
+                        "PhotoAcquireUID.lib",
+                        "Svcguid.Lib",
+                        "t2embed.lib",
+                        "taskschd.lib",
+                        "TranscodeImageUID.lib",
+                        "Uuid.Lib",
+                        "vds_uuid.lib",
+                        "vss_uuid.lib",
+                        "wbemuuid.lib",
+                        "wcmguid.lib",
+                        "WiaGuid.Lib",
+                        "winscard.lib",
+                        "wmcodecdspuuid.lib",
+                        "wsbapp_uuid.Lib",
+                        "wuguid.lib"
+                    ],
+    "date":  "2026-12-23",
+    "fixed_inno_installed":  {
+                                 "present":  28,
+                                 "uuid_present":  true,
+                                 "file":  "Man大文件\\f04-fix-482\\ManLang-Setup-0.1.0-x64.exe",
+                                 "install_exit":  0,
+                                 "uninstall_exit":  0,
+                                 "missing":  [
+
+                                             ],
+                                 "um_count":  454,
+                                 "prefix_removed":  true
+                             },
+    "old_c1_full":  {
+                        "um_count":  426,
+                        "missing":  [
+                                        "ADSIid.Lib",
+                                        "amstrmid.lib",
+                                        "d3dcsxd.lib",
+                                        "dmprocessxmlfiltered.lib",
+                                        "dsound.lib",
+                                        "dxguid.lib",
+                                        "fileextd.lib",
+                                        "FrameDyd.Lib",
+                                        "gpmuuid.lib",
+                                        "hid.lib",
+                                        "mbnapi_uuid.lib",
+                                        "mfuuid.lib",
+                                        "muiload.lib",
+                                        "PhotoAcquireUID.lib",
+                                        "Svcguid.Lib",
+                                        "t2embed.lib",
+                                        "taskschd.lib",
+                                        "TranscodeImageUID.lib",
+                                        "Uuid.Lib",
+                                        "vds_uuid.lib",
+                                        "vss_uuid.lib",
+                                        "wbemuuid.lib",
+                                        "wcmguid.lib",
+                                        "WiaGuid.Lib",
+                                        "winscard.lib",
+                                        "wmcodecdspuuid.lib",
+                                        "wsbapp_uuid.Lib",
+                                        "wuguid.lib"
+                                    ],
+                        "file":  "Man大文件\\candidate-c1-6881e9a3\\...full.zip",
+                        "present":  0
+                    }
+}
