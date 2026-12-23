@@ -116,7 +116,7 @@
       "DEFECT": 0
     },
     "release_gate_ready": false,
-    "note": "C+3/E4 readiness（D119 冻结候选）：EVIDENCE 4/PARTIAL 24/ENV 4/BLOCKED 1/DEFECT 0（4/24/0/4/1/0 不变；REL-08/09 PARTIAL；P11 IR-31/32/33/34 CLOSED_BY_REVIEW；P12 IR-36/37 CLOSED_BY_REVIEW；IR-35 OPEN）；Windows clean Win11 C+3/FI 已归并（29FI 22/7/0/0；B05/B08/B09/D03/D04→EXECUTED；B01/B02/B03/B04/D01/E03/E02 PARTIAL；D01/B04 未跑；不写 29/29）；C+2 保留 DEFECT 2 + IR-36 注；C+3 冻结候选（非 release-ready/未发布；发布由用户；当前不建议发布）；F-04 不变/F-03/F-02 OPEN；P0 不 waiver；L2"
+    "note": "C+3/E4 readiness（D119 冻结候选）：EVIDENCE 4/PARTIAL 24/ENV 4/BLOCKED 1/DEFECT 0（4/24/0/4/1/0 不变；REL-08/09 PARTIAL；P11 IR-31/32/33/34 CLOSED_BY_REVIEW；P12 IR-36/37 CLOSED_BY_REVIEW；IR-35 OPEN）；Windows clean Win11 C+3/FI 已归并（29FI 22/7/0/0；B05/B08/B09/D03/D04→EXECUTED；B01/B02/B03/B04/D01/E03/E02 PARTIAL；D01/B04 未跑；不写 29/29）；C+2 保留 DEFECT 2 + IR-36 注；C+3 冻结候选（非 release-ready/未发布；发布由用户；当前不建议发布）；F-04 不变/F-03/F-02 OPEN；P0 不 waiver；L2；P13 f8811bdb（冻结核实成立/Windows FI 审阅通过/IR-38 P2 OPEN/IR-35 OPEN）"
   },
   "ev": {
     "evidence": "docs\\l9.5\\verify-candidate-c2-evidence-regen-plan-2026-12-23-p14.json",
@@ -1385,7 +1385,8 @@
         "无覆盖 D103/当前 1.0 范围的发布检查表与 P0 四类逐项签核记录（freeze-checklist 为 2026-12-12 历史；Lead/用户定稿）",
         "P0 静默错值 E01/E02 未执行（候选 commit conformance/差分/探针；H3 8h 今晚 22:00）；P0 无法启动/无法回滚的 Windows 注入与 Linux 后期中断未做",
         "发布由用户决定；本线不宣称发布就绪",
-        "Windows clean Win11 已跑（C+3 full/portable/Inno+升级/回滚；B05/B08/B09/D03/D04；B01/B02/B03/E03 PARTIAL；D01/B04 未跑）；余：E02-H3（22:00）、版本夹具/交互 UAC/Windows 中断/回滚失败/DLL-CRT-入口注入、物理/arm64/真实断电、IR-35（本地重打/musl/Rocky）、IR-22/29/35；F-03/F-02 OPEN；不写 29/29"
+        "Windows clean Win11 已跑（C+3 full/portable/Inno+升级/回滚；B05/B08/B09/D03/D04；B01/B02/B03/E03 PARTIAL；D01/B04 未跑）；余：E02-H3（22:00）、版本夹具/交互 UAC/Windows 中断/回滚失败/DLL-CRT-入口注入、物理/arm64/真实断电、IR-35（本地重打/musl/Rocky）、IR-22/29/35；F-03/F-02 OPEN；不写 29/29",
+        "IR-38 [P2] OPEN：Windows D03 损坏 install-manifest 后 version/doctor 未告警/未检出（P13 新 IR；非 P0/P1；Linux/C+3 clean VM 复现待）；C+3 冻结携带项建议补 IR-38"
       ],
       "next": "H3 22:00→E02；B01/B02/B03/B04/D01/E03 余项（Lead/用户）；IR-35 边界；P13（按需）；F-02/F-03 收口；不写 29/29/全过/发布"
     },
@@ -1542,7 +1543,8 @@
     "IR-34 [P2 候选]：E4 分支 manifest/gate 仍 E3 期→E4 CI/归档/local provenance/main/本文件/P11 覆盖；不加 E5；不冒充 GHA",
     "IR-36 已还原+verify 复核（C+2 ARCHIVE 9/9 bad=0；Strict OK/0；硬链断；a01/a02 副本复跑检测成立）；C+2 保留 DEFECT 2 + IR-36 注；待 P12",
     "IR-37 已更正（clean-vm JSON/readiness c3/c2/runbook/E4 gate/full-audit/P5/29FI）；C+3 冻结待 IR-37/P12；C+3 4/24/0/4/1/0 不变",
-    "Windows clean Win11 C+3/FI 已跑并归并（B05/B08/B09/D03/D04；B01/B02/B03/E03 PARTIAL；D01/B04 未跑；非全新快照/在线未抓包）；IR-35 OPEN（本地重打/musl/Rocky/RHEL/Fedora/版本夹具/注入）；H3 22:00；F-02/F-03 OPEN；C+3 冻结候选（非 release-ready/未发布）；P13 按需"
+    "Windows clean Win11 C+3/FI 已跑并归并（B05/B08/B09/D03/D04；B01/B02/B03/E03 PARTIAL；D01/B04 未跑；非全新快照/在线未抓包）；IR-35 OPEN（本地重打/musl/Rocky/RHEL/Fedora/版本夹具/注入）；H3 22:00；F-02/F-03 OPEN；C+3 冻结候选（非 release-ready/未发布）；P13 按需",
+    "IR-38 [P2] OPEN（P13 f8811bdb；D03 未告警；Linux 复现待；不阻断冻结/FI 闭合）"
   ],
   "limits": [
     "C+2 候选；未冻结收口；不写 C+2 release-ready/F-04 通过；Gate-L NOT_PASSED；1.0 未完成；无发布；P0 不 waiver",
@@ -1612,7 +1614,8 @@
     "docs/l9.5/winfi-c3-windows-extra-result-2026-12-23.json",
     "docs/l9.5/verify-winfi-c3-review-2026-12-23.{md,json}",
     "docs/l9.5/candidate-c3-freeze-2026-12-23.md",
-    "docs/l9.5/independent-review-p12-ir36-ir37-ir35-2026-12-23.md"
+    "docs/l9.5/independent-review-p12-ir36-ir37-ir35-2026-12-23.md",
+    "docs/l9.5/independent-review-p13-c3-freeze-winfi-2026-12-23.md"
   ],
   "requests_doc": "docs/l9.5/parallel-verify-requests-p5-2026-12-22.md",
   "playbook_doc": "docs/l9.5/verify-clean-vm-playbook-2026-12-22.md",
@@ -1873,5 +1876,14 @@
       "版本夹具/D01/B04/E03 注入未做",
       "B10 未复跑"
     ]
+  },
+  "ir38": {
+    "status": "OPEN（P13 f8811bdb；D03 损坏 manifest 后 version/doctor 未告警；非 P0/P1）",
+    "note": "IR-38 [P2] OPEN（P13 f8811bdb 判定）：Windows D03 中破坏已装 install-manifest.json 后 lanc --version/doctor 均 rc0、无告警/未检出（doctor 0/0；D16 仍报便携包完整）；Inno 卸载安全（exit0/零残留/PATH/菜单恢复）；属诊断/完整性检出缺口（非 P0/P1）；建议 verify 在 Linux/C+3 clean VM 复现（version/doctor/--uninstall/升级行为）后决定 doctor 告警/诊断码；不阻断 C+3 冻结/FI 闭合；C+3 冻结携带项建议补 IR-38；Linux 侧 --uninstall 对损坏 manifest fail-closed（E1/repair-485）。",
+    "verify_next": "Linux/C+3 clean VM 复现（待做）"
+  },
+  "p13_update": {
+    "report": "independent-review-p13-c3-freeze-winfi-2026-12-23.md（f8811bdb）",
+    "summary": "P13 f8811bdb：C+3 候选冻结（D119）核实成立（ARCHIVE 10/10、C+2 9/9）；Windows clean Win11 FI 审阅通过（限定）；D03 未告警 → IR-38 [P2] OPEN；IR-35 保持 OPEN；P11 FI 闭合/C+3 冻结不变；29FI 归并待 verify（已做：22/7/0/0）；总判定 Gate-L NOT PASSED/1.0 未完成/C+3 已冻结候选但非 release-ready/未发布/无发布/P0 不 waiver/L2。"
   }
 }

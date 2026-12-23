@@ -602,8 +602,8 @@
       "p0": false,
       "batch": "B0（Linux）+ B2（Windows） + Lead winfi clean Win11（C+3）",
       "disposition": "EXECUTED_VERIFY",
-      "evidence": "verify-fi-linux-vm-2026-12-23.{md,json} + raw；verify-fi-linux-vm-2026-12-23.*; docs/l7/release-fault-injection-smoke-d61.md; winfi-c3-windows-2026-12-23.md; verify-winfi-c3-review-2026-12-23.{md,json}; verify-fi-linux-vm-2026-12-23.*",
-      "remaining": "Lead winfi：损坏已装 manifest→有界观察（version/doctor 仍 rc0 未告警）+ Inno 卸载 exit0/零残留/PATH/菜单恢复；Linux 拒绝+恢复；限：未告警登记观察；损坏 manifest 注入已做",
+      "evidence": "verify-fi-linux-vm-2026-12-23.{md,json} + raw；verify-fi-linux-vm-2026-12-23.*; docs/l7/release-fault-injection-smoke-d61.md; winfi-c3-windows-2026-12-23.md; verify-winfi-c3-review-2026-12-23.{md,json}; verify-fi-linux-vm-2026-12-23.*; independent-review-p13-c3-freeze-winfi-2026-12-23.md",
+      "remaining": "Lead winfi：损坏已装 manifest→version/doctor 仍 rc0 未告警（IR-38 [P2] OPEN；P13；Linux/C+3 clean VM 复现待）+ Inno 卸载 exit0/零残留/PATH/菜单恢复；Linux 拒绝+恢复；限：未告警（IR-38）",
       "note": "Linux clean VM：破坏 install-manifest→卸载拒绝（明确告警、不误删）→重装/恢复→零残留；D61 runner manifest 校验已有"
     },
     {
@@ -772,5 +772,14 @@
     "results": "C+3 full PASS（E4/LLVM 23.1.7；doctor 0/0；new/check/build/hello 0）；portable PASS（slim 预期 doctor 1/3 errors）；Inno C+2→C+3→C+2→C+3 升级/回滚 exit0（C2/C3/C2/C3；doctor 0/0）；B05 PASS（卸载零残留/PATH/菜单/重装）；B08 PASS 有限（文件占位 exit4 无半装；非真磁盘满/ACL）；B09 PASS（缺失 uninstaller→重装修复）；D03 PASS 安全卸载+观察（损坏 manifest version/doctor 不告警）；D04 PASS（PATH/菜单/注册项安装/升级/回滚/卸载）；E03 PARTIAL（缺 LLVM/slim）；B01 PARTIAL（交互 UAC 未自动化）；B02/B03 PARTIAL（同版本 C+2↔C+3；0.1.0↔0.1.1 未跑）；D01/B04 未跑；B10 未复跑",
     "verify_review": "verify-winfi-c3-review-2026-12-23.{md,json}",
     "limits": "同一 VM 清理 baseline（非全新快照）；在线未抓包；verify 未重跑 Win11（只读复核 raw）"
+  },
+  "ir38": {
+    "status": "OPEN（P13 f8811bdb）",
+    "note": "IR-38 [P2] OPEN（P13 f8811bdb 判定）：Windows D03 中破坏已装 install-manifest.json 后 lanc --version/doctor 均 rc0、无告警/未检出（doctor 0/0；D16 仍报便携包完整）；Inno 卸载安全（exit0/零残留/PATH/菜单恢复）；属诊断/完整性检出缺口（非 P0/P1）；建议 verify 在 Linux/C+3 clean VM 复现（version/doctor/--uninstall/升级行为）后决定 doctor 告警/诊断码；不阻断 C+3 冻结/FI 闭合；C+3 冻结携带项建议补 IR-38；Linux 侧 --uninstall 对损坏 manifest fail-closed（E1/repair-485）。"
+  },
+  "p13_update": {
+    "report": "independent-review-p13-c3-freeze-winfi-2026-12-23.md（f8811bdb）",
+    "summary": "P13 f8811bdb：C+3 候选冻结（D119）核实成立（ARCHIVE 10/10、C+2 9/9）；Windows clean Win11 FI 审阅通过（限定）；D03 未告警 → IR-38 [P2] OPEN；IR-35 保持 OPEN；P11 FI 闭合/C+3 冻结不变；29FI 归并待 verify（已做：22/7/0/0）；总判定 Gate-L NOT PASSED/1.0 未完成/C+3 已冻结候选但非 release-ready/未发布/无发布/P0 不 waiver/L2。",
+    "verify_fold": "29FI 22/7/0/0 已做；IR-38 记入 D03/readiness；Linux/C+3 clean VM 复现待"
   }
 }

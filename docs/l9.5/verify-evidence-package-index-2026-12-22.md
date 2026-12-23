@@ -333,3 +333,7 @@ powershell -NoProfile -ExecutionPolicy Bypass -File scripts\install-verify-artif
 ### 5.21ah Windows clean Win11 C+3/FI 复核 + 29FI 22/7/0/0 + D119 冻结候选（2026-12-23）
 
 - `verify-winfi-c3-review-2026-12-23.{md,json}`：只读复核 Lead winfi raw（C+3 full/portable/Inno；C+2↔C+3 升级/回滚；B05/B08/B09/D03/D04 PASS 限定；B01/B02/B03/E03 PARTIAL；D01/B04 未跑）；29FI 归并 **22 EXECUTED / 7 PARTIAL / 0 / 0**（不写 29/29）；readiness c3 4/24/0/4/1/0 不变；IR-35 仍 OPEN；D119 C+3 冻结候选（非 release-ready/未发布；发布由用户；当前不建议发布）；P12 IR-36/37 CLOSED_BY_REVIEW；C+2 保留 DEFECT 2 + IR-36 注。
+
+### 5.21ai P13 + IR-38（D03 未告警；2026-12-23）
+
+- `independent-review-p13-c3-freeze-winfi-2026-12-23.md`（`f8811bdb`）：冻结核实成立；Windows FI 审阅通过（限定）；**IR-38 [P2] OPEN**（D03 损坏 manifest 后 version/doctor 未告警；非 P0/P1）；IR-35 OPEN。verify：`verify-winfi-c3-review` 补 IR-38/P13；29FI 22/7/0/0；readiness c3 4/24/0/4/1/0 不变；Linux/C+3 clean VM D03 复现待。

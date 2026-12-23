@@ -317,3 +317,8 @@
 - Lead `61876013`（D119；`winfi-c3-windows-2026-12-23.md` + result/extra JSON + logs；raw `C:\ManVM\winfi-c3*`）：Win11 LTSC 26100 同一 VM 清理 baseline（非全新快照；在线未抓包）；**C+3 full PASS**（E4/LLVM 23.1.7；doctor 0/0；hello 0）；**portable PASS**（slim 预期 doctor 1/3）；**Inno C+2→C+3→C+2→C+3 升级/回滚 exit0**（C2/C3/C2/C3；doctor 0/0）；**B05/B08（文件占位 exit4 无半装；非真磁盘满/ACL）/B09（缺失→重装修复）/D03（安全卸载+损坏 manifest 未告警观察）/D04 PASS（限定）**；B01（silent PASS；交互 UAC 未自动化）/B02/B03（同版本 C+2↔C+3；0.1.0↔0.1.1 未跑）/E03（缺 LLVM/slim；DLL/CRT/入口未注入）**PARTIAL**；**D01/B04 未跑**；B10 未复跑。
 - **verify 复核**（`verify-winfi-c3-review-2026-12-23.{md,json}`；只读 raw，未重跑 Win11）：raw 与 Lead 声明一致；**29FI 归并 B05/B08/B09/D03/D04 → EXECUTED_VERIFY → 22/7/0/0**（B01/B02/B03/B04/D01/E03/E02 仍 PARTIAL）；**不写 29/29**；**readiness c3 4/24/0/4/1/0 不变**（REL-07 PARTIAL）；**IR-35 仍 OPEN**（非 GHA/本地重打、musl/C+2 LLVM、Rocky/RHEL/Fedora 未复测、非全新快照/在线未抓包、版本夹具/D01/B04/E03 注入）；F-04/F-03/F-02 不因此关闭。
 - **P12 `7cb9debe`**：IR-36/IR-37 CLOSED_BY_REVIEW；IR-35 OPEN；**D119：C+3 冻结为候选**（E4/归档 candidate-c3-9b504a93；D116 本地重打/run_id=local/未上 dev-latest/无签名；**非 release-ready/未发布；发布由用户；当前不建议发布**）；C+2 保留 DEFECT 2 + IR-36 注；P0 不 waiver；L2；H3 22:00。
+
+### P13-IR38-2026-12-23（P13 f8811bdb + IR-38；verify）
+
+- **P13**（`independent-review-p13-c3-freeze-winfi-2026-12-23.md`；`f8811bdb`）：C+3 冻结（D119）核实成立；Windows clean Win11 FI 审阅通过（限定）；**IR-38 [P2] OPEN**（D03：损坏 `install-manifest.json` 后 `--version`/`doctor` 仍 rc0、0/0 未告警；Inno 卸载安全；非 P0/P1；建议 verify Linux/C+3 clean VM 复现）；**IR-35 保持 OPEN**；P11 FI 闭合/C+3 冻结不变；housekeeping 交 Lead。
+- **verify 归并已做**（`winfi review` + `29FI 22/7/0/0` + readiness c3 4/24/0/4/1/0 不变；C+2 DEFECT 2 + IR-36 注）；**IR-38 已记入 D03/readiness/P5**；**下一：Linux/C+3 clean VM 复现 D03（version/doctor/--uninstall/升级）**；不写全过/29-29/发布；P0 不 waiver；L2。

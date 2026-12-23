@@ -24,7 +24,7 @@
 | B09 卸载器缺失 | `b09_unins_missing=true`；`b09_reinstall.exit=0`（E4/doctor 0/0）；`b09_unins_restored=true`；`b09_uninstall.uninstall_exit=0`、`prefix_after=false`、`residue=[]` | ✓ | **PASS（缺失→重装修复；损坏 uninstaller 未注入）** |
 | D01 Windows 回滚失败 | **未跑**（仅正常 C+2↔C+3；无旧资产缺失/损坏/不兼容注入） | ✓ | **PARTIAL（Windows 回滚失败路径未注入）** |
 | B04 Windows 中断 | **未跑**（Linux 早期 + 后期硬中断（限定）已有；无 Windows 中断/快照恢复） | ✓ | **PARTIAL** |
-| D03 manifest 损坏 | `d03_manifest_corrupt_version.exit=0`、`d03_manifest_corrupt_doctor.exit=0`（**未告警/未检出**）；`d03_restored=true`；extra `corrupt_uninstall.exit=0`、`prefix_after=false`、`residue=[]`、`user_path_man=[]`、StartMenu/Uninstall 恢复 | ✓ | **PASS（安全卸载）+ 观察/限制**：损坏 manifest 后 version/doctor 不告警（观察；建议登记） |
+| D03 manifest 损坏 | `d03_manifest_corrupt_version.exit=0`、`d03_manifest_corrupt_doctor.exit=0`（**未告警/未检出**）；`d03_restored=true`；extra `corrupt_uninstall.exit=0`、`prefix_after=false`、`residue=[]`、`user_path_man=[]`、StartMenu/Uninstall 恢复 | ✓ | **PASS（安全卸载）+ IR-38 [P2] OPEN**（P13：损坏 manifest 后 version/doctor 未告警/未检出；非 P0/P1；Linux/C+3 clean VM 复现待） |
 | D04 PATH/菜单/卸载项 | extra/result：安装加 HKCU `user_path_man`、StartMenu/Uninstall；升级/回滚后 `startmenu`/`uninstall_reg` 无重复；卸载清 PATH/菜单/注册项（`user_path_man=[]`、`unins=false`）；final clean | ✓ | **PASS（限定）**：未逐字节核 PATH 顺序/全部注册表子键 |
 | E03 缺件 | `e03_missing_llvm_version.exit=0`（`LLVM 未找到`）；`e03_missing_llvm_doctor.exit=1`（4 errors，可行动）；portable slim doctor 3 errors；**DLL/CRT/入口注入未做** | ✓ | **PARTIAL**（full 缺 LLVM + slim 已验；DLL/CRT/入口损坏未注入） |
 | B01 双击/UAC | silent 非管理员用户态 exit0（无需提权）；**交互双击/UAC 提示未自动化** | ✓ | **PARTIAL** |
@@ -57,7 +57,8 @@
 
 ## 4. IR-35 / D119 / P12（verify 复核）
 
-- **IR-35 仍 OPEN**（Lead/P12；verify 同意）：本次 Windows clean Win11 **部分补齐** C+3 Windows 资产（full/portable/Inno + 升级/回滚 + B05/B08/B09/D03/D04/E03 部分），但**非 GHA/本地重打、同机构建、Linux musl 交叉+C+2 LLVM、C+3 Rocky/RHEL/Fedora 未复测、clean-SDK env 代理、full zip 反斜杠、本轮非全新快照/在线未抓包、版本夹具/D01/B04/E03 注入未做** → 边界未闭合；**不因本批关闭 IR-35**；F-04/F-03 不因此关闭。
+- **IR-38 [P2] OPEN（P13 `f8811bdb` 新判定）**：D03 损坏 `install-manifest.json` 后 Windows `--version`/`doctor` 仍 rc0 且 0 errors/0 warnings（未告警/未检出）；Inno 卸载安全；属诊断/完整性检出缺口（非 P0/P1）；**Linux/C+3 clean VM 复现待 verify**（version/doctor/--uninstall/升级行为）；不阻断 C+3 冻结/FI 闭合；C+3 冻结携带项建议补 IR-38。
+- **IR-35 仍 OPEN**（Lead/P12/P13；verify 同意）：本次 Windows clean Win11 **部分补齐** C+3 Windows 资产（full/portable/Inno + 升级/回滚 + B05/B08/B09/D03/D04/E03 部分），但**非 GHA/本地重打、同机构建、Linux musl 交叉+C+2 LLVM、C+3 Rocky/RHEL/Fedora 未复测、clean-SDK env 代理、full zip 反斜杠、本轮非全新快照/在线未抓包、版本夹具/D01/B04/E03 注入未做** → 边界未闭合；**不因本批关闭 IR-35**；F-04/F-03 不因此关闭。
 - **D119（`61876013`）**：**C+3 已冻结为候选**（E4 `9b504a93`；归档 `candidate-c3-9b504a93`；D116 本地重打/`run_id=local`/未上 dev-latest/无签名）；**非 release-ready/未发布；发布由用户决定；当前不建议发布**；C+2 保留缺陷候选（DEFECT 2；归档/fixtures 只读）；F-04 不变；F-03/F-02 OPEN；P0 不 waiver；L2。
 - **P12 `7cb9debe`**：IR-36/IR-37 **CLOSED_BY_REVIEW**；IR-35 OPEN；C+3 冻结建议（候选、携带 IR-35 边界/D116 声明）；C+3 未受 IR-36 影响；P11 FI 闭合仍成立。
 - **readiness c3**：计数 **4/24/0/4/1/0 不变**（REL-07 PARTIAL：Windows 批次已并入，余 H3/E02、B01/B02/B03/B04/D01/E03、IR-35、物理/arm64/真实断电、Windows 注入）；`release_gate_ready=false`；C+2 readiness **DEFECT 2 保留 + IR-36 注**。
@@ -68,3 +69,10 @@
 - **非全新快照**（同一 VM 清理 baseline）；**在线（Ethernet Up；未禁网/未抓包）**；B10 未复跑；交互双击/UAC 未自动化；0.1.0↔0.1.1 夹具未跑；D01/B04 未跑；DLL/CRT/入口注入未做；真磁盘满/ACL 未注入（文件占位）；损坏 uninstaller 未注入；PATH 顺序/全部注册表子键未逐字节核；D03 损坏 manifest 未告警（观察/限制）。
 - **C+3 本地重打**（D116；非 GHA/无签名/未上 dev-latest）；C+3 Rocky/RHEL/Fedora 未复测；clean-SDK RunHello env 代理；VM/QEMU TCG 非物理。
 - 不写 29/29、F-04 全过、F-03/F-02 关闭、C+2/C+3 release-ready、已发布、Gate-L 通过、1.0 完成；P0 不 waiver；L2。
+
+---
+
+## P13 复核（`f8811bdb`；2026-12-23 20:4x）
+
+- P13：**C+3 候选冻结（D119）核实成立**（ARCHIVE 10/10、C+2 9/9）；**Windows clean Win11 FI 审阅通过（限定）**；**D03 未告警 → IR-38 [P2] OPEN**；**IR-35 保持 OPEN**；P11 FI 闭合/C+3 冻结不变；29FI 归并待 verify（**已做：22/7/0/0**；`verify-29fi-execution-plan`）；housekeeping（manifest/F-04/HANDOFF）交 Lead。
+- 本文件已补 IR-38/P13；verify 下一步：Linux/C+3 clean VM 复现 D03（损坏 install-manifest → version/doctor/--uninstall/升级），供 IR-38 闭环/诊断决定；不写全过/发布；P0 不 waiver；L2。

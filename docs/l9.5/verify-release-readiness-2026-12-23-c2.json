@@ -1711,5 +1711,9 @@
     "ir37": "CLOSED_BY_REVIEW",
     "ir35": "OPEN",
     "d119_winfi": "D119 C+3 冻结为候选（非 release-ready/未发布）；Windows clean Win11 C+3/FI 已跑（Lead winfi；verify 复核归并 29FI 22/7/0/0）；C+2 保留缺陷候选（DEFECT 2 不变；归档/fixtures 只读）"
+  },
+  "p13_update": {
+    "report": "independent-review-p13-c3-freeze-winfi-2026-12-23.md（f8811bdb）",
+    "summary": "IR-38 [P2] OPEN（Windows D03 损坏 manifest 后 version/doctor 未告警；非 P0/P1；Linux 复现待）；IR-35 OPEN；C+3 冻结候选（D119；非 release-ready/未发布）；29FI 22/7/0/0；C+2 保留 DEFECT 2 + IR-36 注"
   }
 }

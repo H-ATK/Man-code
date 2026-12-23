@@ -119,7 +119,7 @@
     "b04": "未跑（Windows 中断/快照恢复）",
     "b10": "本轮未复跑（既有 F-04 clean Win11/C+2 证据）"
   },
-  "verdict": "Lead WinFi 声明与 raw JSON/日志一致（verify 独立抽取核对）；C+3 full/portable/Inno + C+2↔C+3 同版本升级/回滚 PASS；B05/B08/B09/D03/D04 PASS（限定）；B01/B02/B03/E03 PARTIAL；D01/B04 未跑；B10 未复跑；29FI 归并 22 EXECUTED_VERIFY / 7 PARTIAL / 0 / 0（不写 29/29）；readiness c3 4/24/0/4/1/0 不变；IR-35 仍 OPEN；C+3 冻结候选（D119；非 release-ready/未发布；发布由用户；当前不建议发布）；C+2 保留 DEFECT 2 + IR-36 注；F-04 不变/F-03/F-02 OPEN；P0 不 waiver；L2",
+  "verdict": "Lead WinFi 声明与 raw JSON/日志一致（verify 独立抽取核对）；C+3 full/portable/Inno + C+2↔C+3 同版本升级/回滚 PASS；B05/B08/B09/D03/D04 PASS（限定）；B01/B02/B03/E03 PARTIAL；D01/B04 未跑；B10 未复跑；29FI 归并 22 EXECUTED_VERIFY / 7 PARTIAL / 0 / 0（不写 29/29）；readiness c3 4/24/0/4/1/0 不变；IR-35 仍 OPEN；C+3 冻结候选（D119；非 release-ready/未发布；发布由用户；当前不建议发布）；C+2 保留 DEFECT 2 + IR-36 注；F-04 不变/F-03/F-02 OPEN；P0 不 waiver；L2；P13 f8811bdb：冻结核实成立/Windows FI 审阅通过/IR-38 [P2] OPEN（D03 未告警；Linux 复现待）/IR-35 OPEN；29FI 归并 22/7/0/0 已做",
   "ir35": {
     "status": "OPEN（维持）",
     "added": "C+3 Windows full/portable/Inno + C+2↔C+3 升级/回滚 + B05/B08/B09/D03/D04/E03 部分（clean Win11 同一 VM 清理 baseline）",
@@ -161,5 +161,14 @@
       "parallel-verify-requests-p5-2026-12-22.md",
       "verify-evidence-package-index-2026-12-22.md"
     ]
+  },
+  "ir38": {
+    "status": "OPEN（P13 f8811bdb 判定）",
+    "note": "IR-38 [P2] OPEN（P13 f8811bdb 判定）：Windows D03 中破坏已装 install-manifest.json 后 lanc --version/doctor 均 rc0、无告警/未检出（doctor 0/0；D16 仍报便携包完整）；Inno 卸载安全（exit0/零残留/PATH/菜单恢复）；属诊断/完整性检出缺口（非 P0/P1）；建议 verify 在 Linux/C+3 clean VM 复现（version/doctor/--uninstall/升级行为）后决定 doctor 告警/诊断码；不阻断 C+3 冻结/FI 闭合；C+3 冻结携带项建议补 IR-38；Linux 侧 --uninstall 对损坏 manifest fail-closed（E1/repair-485）。",
+    "verify_next": "Linux/C+3 clean VM 复现（损坏 install-manifest.json 后 --version/doctor/--uninstall/升级）；若跨平台一致→建议 doctor 告警/诊断码（owner/Lead 定）"
+  },
+  "p13_update": {
+    "report": "docs/l9.5/independent-review-p13-c3-freeze-winfi-2026-12-23.md（f8811bdb）",
+    "summary": "P13 f8811bdb：C+3 候选冻结（D119）核实成立（ARCHIVE 10/10、C+2 9/9）；Windows clean Win11 FI 审阅通过（限定）；D03 未告警 → IR-38 [P2] OPEN；IR-35 保持 OPEN；P11 FI 闭合/C+3 冻结不变；29FI 归并待 verify（已做：22/7/0/0）；总判定 Gate-L NOT PASSED/1.0 未完成/C+3 已冻结候选但非 release-ready/未发布/无发布/P0 不 waiver/L2。"
   }
 }
