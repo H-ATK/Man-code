@@ -1,0 +1,58 @@
+{
+  "schema": "man-repair-487-c3-postprocess-dryrun/v1",
+  "date": "2026-12-23",
+  "note": "MECHANISM DRY RUN ONLY: simulated candidate dir = C+2 (be292d70) 8 assets + delivered install.sh; NOT a candidate/C+3 build; E3 assets not yet produced (release trigger needs token)",
+  "script": "dist/c3_postprocess.ps1",
+  "script_result": "C+3 POST-PROCESS PASS (exit 0)",
+  "sim_artifacts_dir": "C:\\tmp\\c3sim2",
+  "sim_archive_dir": "C:\\tmp\\c3sim-archive",
+  "install_sh_sha256": "38645def84d79e5476d32696fb871fb8a3419ebc6a94e2e71ed9c2cd2fb382a1",
+  "sha256sums_rows": 6,
+  "audit": {
+    "verdict": null,
+    "findings": null
+  },
+  "provenance": {
+    "assets": 9,
+    "asset_names": [
+      "install.sh",
+      "man-lang_0.1.0_amd64.deb",
+      "man-lang-0.1.0-1.x86_64.rpm",
+      "man-lang-0.1.0-linux-x86_64-full.tar.gz",
+      "man-lang-0.1.0-x86_64-pc-windows-msvc-full.zip",
+      "man-lang-0.1.0-x86_64-pc-windows-msvc-portable.zip",
+      "ManLang-Setup-0.1.0-x64.exe",
+      "SHA256SUMS",
+      "SHA256SUMS-linux"
+    ],
+    "sums_ok": true,
+    "unlisted_in_sums": [],
+    "commit_short": "be292d70",
+    "run_id": "51250121568",
+    "audit_findings": 0
+  },
+  "archive": {
+    "schema": "man-candidate-c3-archive/v1",
+    "files": [
+      "install.sh",
+      "man-lang-0.1.0-x86_64-pc-windows-msvc-full.zip",
+      "man-lang-0.1.0-x86_64-pc-windows-msvc-portable.zip",
+      "ManLang-Setup-0.1.0-x64.exe",
+      "man-lang-0.1.0-linux-x86_64-full.tar.gz",
+      "man-lang_0.1.0_amd64.deb",
+      "man-lang-0.1.0-1.x86_64.rpm",
+      "SHA256SUMS",
+      "SHA256SUMS-linux",
+      "release-provenance.json"
+    ],
+    "file_count": 10,
+    "install_sh_sha256": "38645def84d79e5476d32696fb871fb8a3419ebc6a94e2e71ed9c2cd2fb382a1",
+    "release_run": "51250121568"
+  },
+  "constraints": [
+    "release trigger (workflow_dispatch on candidate-c3 E3=f989ef49) + dev-latest upload of install.sh/SHA256SUMS/release-provenance.json need a token (Lead/user; repair has no gh/token)",
+    "main run 541 head=28cecbb6 (event=push) is NOT C+3 (not E3, not 10 items)",
+    "C/C+1/C+2 archives unchanged; C+2 remains defect/non-release-ready",
+    "C+3 not built/frozen/released; P11 pending"
+  ]
+}
