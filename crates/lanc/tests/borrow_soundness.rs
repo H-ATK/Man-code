@@ -612,3 +612,70 @@ fn shared_reborrow_from_mut_keeps_root_exclusive_read() {
         "    let mut x: i64 = 1i64\n    let a: &mut i64 = &mut x\n    let b: &i64 = &*a\n    let z: i64 = *b\n    let y: i64 = x\n    return y + z\n",
     );
 }
+
+// ---------------------------------------------------------------- B5-R28（GAP-03）：`&mut T` 参数的基础贷款
+/// B5-R28（GAP-03 续）：R26/R27 余项——**`&mut T` 参数无本地最终根**：经参数重借用的链仍漏：
+/// `fn f(a: &mut Vec<i64>) { let b: &Vec = &*a; let c: &Vec = b; vec_push(a, 2); use c }` 旧允许；
+/// `fn f(a: &mut i64) { let b=&*a; let c=b; *a=5; *c }`、`let b=&mut *a; let c=&mut *b; *a=5; *c=7`、
+/// `let b=&*a; *a=5; *b`、`let b=&*a; g(a)`（传 &mut 参数）旧允许。
+/// 修：对被经 Deref 重借用的 `&mut T` 参数登记抽象根（root=参数、path=[]、base_mut=true）+ 函数入口
+/// **合成基贷款事实**（root=a、holder=a、Mut；NLL：a 不再活跃即释放）；重借事实改挂 root=a + 祖先链；
+/// 读/拷贝参数值本身（`g(a)`）按独占交出（probe=Mut）并排除自身合成事实。
+/// 正例：读源 `*a`（共享 b 存活）、b 死后再写 `*a`、`&mut *a` 写后源用、`g(a)` 无别名、字段拆分。
+#[test]
+fn param_mut_ref_reborrow_keeps_param_loan() {
+    let rej = |name: &str, body: &str| {
+        let src = format!("{HEADER}\n{body}");
+        let (ok, err) = check(name, &src);
+        assert!(!ok, "[{name}] 应被拒绝：\n{src}");
+        assert!(
+            err.contains("E-BORROW-CONFLICT"),
+            "[{name}] 应含 E-BORROW-CONFLICT：{err}"
+        );
+    };
+    let acc = |name: &str, body: &str| {
+        let src = format!("{HEADER}\n{body}");
+        let (ok, err) = check(name, &src);
+        assert!(ok, "[{name}] 不应被拒绝：{err}\n{src}");
+    };
+    rej(
+        "r28_param_copy_chain_write",
+        "fn f(a: &mut Vec<i64>) i64 {\n    let b: &Vec<i64> = &*a\n    let c: &Vec<i64> = b\n    vec_push(a, 2i64)\n    let n = c[0usize]\n    return n\n}\nfn main() i64 {\n    let mut v: Vec<i64> = vec_new()\n    vec_push(v, 1i64)\n    return f(&mut v)\n}\n",
+    );
+    rej(
+        "r28_param_scalar_copy_chain",
+        "fn f(a: &mut i64) i64 {\n    let b: &i64 = &*a\n    let c: &i64 = b\n    *a = 5i64\n    return *c\n}\nfn main() i64 {\n    let mut x: i64 = 1i64\n    return f(&mut x)\n}\n",
+    );
+    rej(
+        "r28_param_mut_chain_write",
+        "fn f(a: &mut i64) i64 {\n    let b: &mut i64 = &mut *a\n    let c: &mut i64 = &mut *b\n    *a = 5i64\n    *c = 7i64\n    return 0i64\n}\nfn main() i64 {\n    let mut x: i64 = 1i64\n    return f(&mut x)\n}\n",
+    );
+    rej(
+        "r28_param_write_source_shared",
+        "fn f(a: &mut i64) i64 {\n    let b: &i64 = &*a\n    *a = 5i64\n    return *b\n}\nfn main() i64 {\n    let mut x: i64 = 1i64\n    return f(&mut x)\n}\n",
+    );
+    rej(
+        "r28_param_call_while_shared",
+        "fn g(a: &mut i64) {\n    *a = 1i64\n}\nfn f(a: &mut i64) i64 {\n    let b: &i64 = &*a\n    g(a)\n    return *b\n}\nfn main() i64 {\n    let mut x: i64 = 1i64\n    return f(&mut x)\n}\n",
+    );
+    acc(
+        "r28_param_read_source_shared",
+        "fn f(a: &mut i64) i64 {\n    let b: &i64 = &*a\n    let y: i64 = *a\n    let z: i64 = *b\n    return y + z\n}\nfn main() i64 {\n    let mut x: i64 = 1i64\n    return f(&mut x)\n}\n",
+    );
+    acc(
+        "r28_param_write_after_shared_dead",
+        "fn f(a: &mut i64) i64 {\n    let b: &i64 = &*a\n    let z: i64 = *b\n    *a = 5i64\n    return z\n}\nfn main() i64 {\n    let mut x: i64 = 1i64\n    return f(&mut x) + x\n}\n",
+    );
+    acc(
+        "r28_param_mut_write_then_source",
+        "fn f(a: &mut i64) i64 {\n    let b: &mut i64 = &mut *a\n    *b = 2i64\n    *a = 3i64\n    return 0i64\n}\nfn main() i64 {\n    let mut x: i64 = 1i64\n    return f(&mut x)\n}\n",
+    );
+    acc(
+        "r28_param_call_no_alias",
+        "fn g(a: &mut i64) {\n    *a = 1i64\n}\nfn f(a: &mut i64) {\n    g(a)\n    *a = 2i64\n}\nfn main() i64 {\n    let mut x: i64 = 0i64\n    f(&mut x)\n    return x\n}\n",
+    );
+    acc(
+        "r28_param_field_split",
+        "struct S {\n    a: i64,\n    b: i64,\n}\nfn f(s: &mut S) i64 {\n    let r: &mut i64 = &mut s.a\n    let n: i64 = s.b\n    *r = 5i64\n    return n + s.a\n}\nfn main() i64 {\n    let mut s = S(1i64, 2i64)\n    return f(&mut s)\n}\n",
+    );
+}

@@ -435,7 +435,57 @@ fn check_fn(f: &MirFn, types: &TypeTable, diags: &mut Vec<Diagnostic>) {
     // 重借用 `b = &*a`/`&mut *a` 的借用事实改挂到**最终根**（root=v，path=a 的根路径+余下投影），
     // 并记 `ancestors=[a,...]`。这样 b 存活期间写/移/析构 v 会与 b 的事实（root=v）冲突；
     // 创建时与“经派生引用访问”时排除祖先持有者事实（同一条贷款，不自冲突）。
-    let mut ref_bases: HashMap<u32, Option<RefBase>> = HashMap::new();
+    // B5-R28（GAP-03 续）：**`&mut T` 参数的基础贷款**——参数无本地最终根（`ref_bases[a]` 未知）→
+    // `let b = &*a; let c = b; vec_push(a, 2); use c` / `let b = &mut *a; let c = &mut *b; *a = 5`
+    // 等经参数重借用的链漏判（b 的事实 root=a，写 `*a` 时 b 的贷款已随 b 最后使用释放）。
+    // 修：对“被经 Deref 重借用的 `&mut T` 参数”登记抽象根 = 参数自身（path=[]、base_mut=true），
+    // 并在函数入口放一条**合成基贷款事实**（root=a、path=[]、Mut、holder=a；NLL：a 不再活跃即释放），
+    // 于是 `&*a`/`&mut *a`/`&mut a.x` 的重借事实改挂 root=a + 祖先链，写/读 `*a` 与派生事实冲突。
+    // 仅影响有此类重借用的 `&mut` 参数（其余函数/参数行为不变）。
+    let mut param_base: Vec<u32> = Vec::new();
+    for prm in &f.params {
+        let local = prm.0;
+        let is_mut_ref = f.locals.get(local as usize).is_some_and(|l| {
+            matches!(types.data(l.ty), l_types::TyData::Ref { mutable: true, .. })
+        });
+        if !is_mut_ref {
+            continue;
+        }
+        let mut reborrowed = false;
+        'scan: for block in &f.blocks {
+            for stmt in &block.stmts {
+                if let Statement::Assign {
+                    value: Rvalue::Ref { place: rp, .. },
+                    ..
+                } = stmt
+                {
+                    if rp.local.0 == local
+                        && matches!(rp.projections.first(), Some(Projection::Deref { .. }))
+                    {
+                        reborrowed = true;
+                        break 'scan;
+                    }
+                }
+            }
+        }
+        if reborrowed {
+            param_base.push(local);
+        }
+    }
+    let mut ref_bases: HashMap<u32, Option<RefBase>> = param_base
+        .iter()
+        .map(|&l| {
+            (
+                l,
+                Some(RefBase {
+                    root: l,
+                    path: Vec::new(),
+                    ancestors: Vec::new(),
+                    base_mut: true,
+                }),
+            )
+        })
+        .collect();
     for block in &f.blocks {
         for stmt in &block.stmts {
             let Statement::Assign { place, value } = stmt else {
@@ -529,6 +579,18 @@ fn check_fn(f: &MirFn, types: &TypeTable, diags: &mut Vec<Diagnostic>) {
     // `may_def_after`；纯 `let r = &x` 事实的持有者由创建语句自身定义 → 不需要。旧实现无条件对每个
     // 多块函数做 may-def 不动点（每块 clone BTreeSet）→ H3/readall 多块场景 O(n²)。
     let mut need_maydef = !pass_edges.is_empty();
+    // B5-R28：`&mut T` 参数的合成基贷款事实（入口即活跃；见上面 param_base 说明）。
+    let mut param_facts: Vec<usize> = Vec::new();
+    let mut param_defs: Vec<u32> = Vec::new();
+    for &local in &param_base {
+        let id = facts.len();
+        let mut b = Borrow::new(local, Vec::new(), BorrowKind::Mut, 0, local_name(f, local));
+        b.holder = Some(local);
+        killed_by.entry(local).or_default().push(id);
+        facts.push(b);
+        param_facts.push(id);
+        param_defs.push(local);
+    }
     for (bi, block) in f.blocks.iter().enumerate() {
         for (si, stmt) in block.stmts.iter().enumerate() {
             if let Statement::Assign { place, value } = stmt {
@@ -722,12 +784,12 @@ fn check_fn(f: &MirFn, types: &TypeTable, diags: &mut Vec<Diagnostic>) {
 
     // 2. 块级数据流：in[b] = ∪ out[pred]；worklist 迭代到不动点。
     let mut in_state: Vec<Option<BTreeSet<usize>>> = vec![None; n];
-    in_state[0] = Some(BTreeSet::new());
+    in_state[0] = Some(param_facts.iter().copied().collect());
     // GL-11b NLL：每个块入口「已经执行过赋值」的局部（may-defined）。传递链里下游持有者（如
     // `t = (&s) as &str` 的 `t`）的借用事实在创建点就登记，但它的**定义语句**还没执行；
     // 在定义之前不能按活跃性释放（否则 `_2` 在 `_2 = cast` 之前不 live 会被立刻释放）。
     let mut defined_in: Vec<Option<BTreeSet<u32>>> = vec![None; n];
-    defined_in[0] = Some(BTreeSet::new());
+    defined_in[0] = Some(param_defs.iter().copied().collect());
     let mut work: VecDeque<usize> = VecDeque::new();
     work.push_back(0);
     let mut queued = vec![false; n];
@@ -1208,9 +1270,27 @@ fn check_place_read(
     if place.local.0 == u32::MAX {
         return None;
     }
+    // B5-R28：读/拷贝 `&mut` 参数值本身（`g(a)` 传 `copy a`）不是访问被借用值——排除该参数自己的
+    // 合成基贷款事实；且这是把独占引用交出去（潜在写）→ 探针按 Mut，与派生的 b/c 事实冲突
+    //（`let b=&*a; g(a)` / `let b=&mut *a; g(a)` 应拒，与 Rust 一致）。
+    let mut kind = kind;
+    let mut self_base: Option<usize> = None;
+    if place.projections.is_empty() {
+        if let Some(pid) = state.iter().copied().find(|&id| {
+            facts[id].root == place.local.0
+                && facts[id].holder == Some(place.local.0)
+                && facts[id].path.is_empty()
+                && facts[id].kind == BorrowKind::Mut
+                && !facts[id].soft_shared
+        }) {
+            self_base = Some(pid);
+            kind = BorrowKind::Mut;
+        }
+    }
     // 经引用的读（`m.x`）：映射到被借用根，且不与「做这次读的借用事实」冲突。
-    // 直接 place / 字段 / 下标读正常按路径判冲突。
+    // 直接 place / 字段 / 下标读正常按路径判冲突（`&mut` 参数值本身见上）。
     let (probe, exclude) = map_read_place(f, place, kind, facts, state)?;
+    let exclude = exclude.or(self_base);
     let existing = conflict_with_excluding(facts, state, &probe, exclude).or_else(|| {
         let orig = make_probe(place, kind, f);
         conflict_with_excluding(facts, state, &orig, exclude)

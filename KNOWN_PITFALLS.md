@@ -157,6 +157,13 @@
 - **回归**：`crates/lanc/tests/const_array_len.rs`（17 负例）、`crates/lanc/tests/const_len_expr.rs`（表达式正例 + 22 负例）、`l-types` 单测、`const_eval_ops.rs`/`const_eval_float_cast.rs`（共享语义）、`grammar_contract`（G-S-27..30）。
 - **证据**：`docs/l9.5/gl-11a-const-array-len-2026-12-19.md`、`docs/l9.5/gl-11a-const-len-expr-2026-12-19.md`、21 §253/§254。
 
+## P-165（B5-R28，GAP-03）：`&mut T` 参数无本地最终根——重借用链经参数仍漏；合成基贷款事实 + 参数值读取按独占
+- **现象**：R26/R27 修本地 `let a=&mut v` 后，`fn f(a:&mut Vec<i64>){ let b=&*a; let c=b; vec_push(a,2); use c }`、标量版、`b=&mut *a; c=&mut *b; *a=5; *c=7`、`b=&*a; *a=5; *b`、`let b=&*a; g(a)`（传 `&mut` 参数）均旧 exit 0。参数无本地最终根（ref_bases 未知）→ 重借事实旧挂 root=a；写 `*a` 时 b 贷款已随 b 最后使用释放，只剩 c 事实 root=b。
+- **修**（`crates/l-borrow/src/check.rs`；无 lib.rs）：① `param_base`：仅“被经 Deref 重借用的 `&mut T` 参数”（`&*a`/`&mut *a`/`&mut a.x`）；② `ref_bases[param]={root:param,path:[],ancestors:[],base_mut:true}` 预置 → 重借事实改挂 root=参数、祖先链；③ 入口放**合成基贷款事实**（root=参数、path=[]、Mut、holder=参数；`in_state[0]` 初始含；`defined_in[0]` 含参数 → NLL 参数不活跃即释放；`killed_by` StorageDead）；④ `check_place_read`：读/拷贝参数值本身（`g(a)` 的 `copy a`）→ 排除自身合成事实 + 探针 kind=Mut（交出独占）→ `g(a)` 无别名允许、派生 b 存活时拒（Rust 对照 ✓）。
+- **坑**：① 不能给所有 `&mut` 参数建合成事实——`g(a)` 的 `copy a` 读 root=a 会与自身合成事实冲突（需 ④ 排除+按 Mut）；② 只对**被重借用**的参数建（`param_base` 扫描 Ref+Deref），其余函数/参数不变；③ 合成事实 holder=参数必须进 `defined_in[0]`，否则“未定义→pending”永不 NLL 释放；④ 只读源 `*a`（共享 b 存活）须允许（`holder_fact(a)` 找到合成事实 → mapped probe exclude + R27 soft 跳过）；⑤ `g(a)` 后 `*a` 仍可用（Man 不把 `&mut` copy 当 move；R23 只禁赋值处复制）→ 检查按“潜在写/独占”而非 move；⑥ `&mut a.x` 与读 `a.y` 字段拆分须保持（合成事实 path=[] + mapped probe path=[Field x] 的 covers）。
+- **测试**：`borrow_soundness::param_mut_ref_reborrow_keeps_param_loan`（5 冲突+5 正例）；`borrow_soundness` 46→47；测试 1774；`checks` 401/0/1；`method_receiver` 7（`self.bump()` 方法体内重借）；`nll`/`move_borrow`/`box_heap`/`for_borrow`/`ref_container_borrow`/`replace_swap` 等全过；`evidence -CheckOnly` OK（B2 46→47 同步）。
+- **位置**：`crates/l-borrow/src/check.rs`（`param_base`、`ref_bases` 预置、合成事实、`check_place_read` 自读）；`borrow_soundness.rs`；证据 `docs/l9.5/gap-03-param-mut-ref-reborrow-root-2026-12-23.md`；21 §400；台账 R28。
+
 ## P-164（B5-R27，GAP-03）：共享重借用自 `&mut` 后「读根」漏判——`Shared` 事实读根 probe 也是 `Shared`，合法地不冲突
 - **现象**：R26 修了写/移/析构根，但 `let a: &mut i64 = &mut x; let b: &i64 = &*a; let y: i64 = x` 仍 exit 0（`let s: &i64 = a; let y = x`、`c=&*b`、`b=&*a; c=b` 同）。Rust 实测 E0502：`x` 仍被 `a` 的 `&mut` 贷款排他占用。注意 `v[0]`（`v.len`/`v.ptr.*`）早已拒——漏的是**标量直接读根**。
 - **根因**：`b=&*a` 的共享重借用事实 root=`x`、kind=`Shared`；写根 probe=Mut 与 Shared 冲突 ✓；读根 probe=Shared 与 Shared 不冲突 ✗。语义上共享视图仍应让根保持排他（只读视图也冻结根）。
