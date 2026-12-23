@@ -1348,3 +1348,84 @@ fn reassign_resets_stale_element_loans_and_keeps_new() {
         &format!("{sa}fn main() i64 {{\n    let mut x: i64 = 1i64\n    let mut y: i64 = 2i64\n    let mut z: i64 = 3i64\n    let mut w: i64 = 4i64\n    let mut s = SA([&mut x, &mut y])\n    s = SA([&mut z, &mut w])\n    x = 5i64\n    *s.a[0] = 6i64\n    return 0\n}}\n"),
     );
 }
+
+// ---------------------------------------------------------------- B6-R16（GAP-03）：移动/字段移动——贷款持有者重挂到目标
+/// B6-R16（GAP-03 续）：**移动后贷款持有者重挂**——`v = w`（Vec 局部移动）、`s.v = w`（Vec 移到字段）、
+/// `s = s2`（聚合移动）后，源事实 holder 旧为源局部（源被移动后其贷款随源 NLL 结束）→ 目标持有引用却无事实：
+/// `s = s2; x=5; *s.a=6` 写新 x 旧允许、`v=w; ...; b=5` 写新 b 旧允许。
+/// 修：① 赋值顺序扫描把 holder==源 的事实改挂到目标（字段移动同时把字段前缀拼到 `holder_path`），重算 `holder_base`；
+/// ② NLL：Vec/聚合的 `Use(p)` 移动赋值把目标计 use（目标重赋值前可能“未活跃”，否则新事实在赋值前被释放）；
+/// ③ 运行期重赋值结束旧贷款时按「新根」保留重挂的新事实（Vec/字段/聚合），旧根事实结束。
+/// 正例：旧 z/w/a 写允许（旧贷款结束）；s 未用 → 新贷款 NLL 结束；新贷款在 s/v 仍用时保持。
+#[test]
+fn move_rehomes_ref_loans_to_holder() {
+    let rej = |name: &str, src: &str| {
+        let s = format!("{HEADER}\n{src}");
+        let (ok, err) = check(name, &s);
+        assert!(!ok, "[{name}] 应被拒绝：\n{s}");
+        assert!(
+            err.contains("E-BORROW-CONFLICT"),
+            "[{name}] 应含 E-BORROW-CONFLICT：{err}"
+        );
+    };
+    let acc = |name: &str, src: &str| {
+        let s = format!("{HEADER}\n{src}");
+        let (ok, err) = check(name, &s);
+        assert!(ok, "[{name}] 不应被拒绝：{err}\n{s}");
+    };
+    let sv = "struct SV {\n    v: Vec<&mut i64>\n}\n";
+    let sp = "struct SP {\n    a: &mut i64,\n    b: &mut i64\n}\n";
+    // ① Vec 局部移动 `v = w`
+    rej(
+        "b6r16_vec_move_new_b",
+        "fn main() i64 {\n    let mut a: i64 = 1i64\n    let mut b: i64 = 2i64\n    let mut v: Vec<&mut i64> = vec_new()\n    vec_push(v, &mut a)\n    let mut w: Vec<&mut i64> = vec_new()\n    vec_push(w, &mut b)\n    v = w\n    let q: &mut i64 = &mut *v[0]\n    b = 5i64\n    *q = 6i64\n    return 0\n}\n",
+    );
+    acc(
+        "b6r16_vec_move_old_a",
+        "fn main() i64 {\n    let mut a: i64 = 1i64\n    let mut b: i64 = 2i64\n    let mut v: Vec<&mut i64> = vec_new()\n    vec_push(v, &mut a)\n    let mut w: Vec<&mut i64> = vec_new()\n    vec_push(w, &mut b)\n    v = w\n    let q: &mut i64 = &mut *v[0]\n    a = 5i64\n    *q = 6i64\n    return 0\n}\n",
+    );
+    // ② Vec 移到字段 `s.v = w`
+    rej(
+        "b6r16_field_vec_move_new_b",
+        &format!("{sv}fn main() i64 {{\n    let mut a: i64 = 1i64\n    let mut b: i64 = 2i64\n    let mut s = SV(vec_new())\n    vec_push(s.v, &mut a)\n    let mut w: Vec<&mut i64> = vec_new()\n    vec_push(w, &mut b)\n    s.v = w\n    let q: &mut i64 = &mut *s.v[0]\n    b = 5i64\n    *q = 6i64\n    return 0\n}}\n"),
+    );
+    acc(
+        "b6r16_field_vec_move_old_a",
+        &format!("{sv}fn main() i64 {{\n    let mut a: i64 = 1i64\n    let mut b: i64 = 2i64\n    let mut s = SV(vec_new())\n    vec_push(s.v, &mut a)\n    let mut w: Vec<&mut i64> = vec_new()\n    vec_push(w, &mut b)\n    s.v = w\n    let q: &mut i64 = &mut *s.v[0]\n    a = 5i64\n    *q = 6i64\n    return 0\n}}\n"),
+    );
+    // ③ 聚合移动 `s = s2`（引用字段）
+    rej(
+        "b6r16_struct_move_new_x",
+        &format!("{sp}fn main() i64 {{\n    let mut z: i64 = 1i64\n    let mut w: i64 = 2i64\n    let mut x: i64 = 3i64\n    let mut y: i64 = 4i64\n    let mut s = SP(&mut z, &mut w)\n    let mut s2 = SP(&mut x, &mut y)\n    s = s2\n    x = 5i64\n    *s.a = 6i64\n    return 0\n}}\n"),
+    );
+    rej(
+        "b6r16_struct_move_new_y",
+        &format!("{sp}fn main() i64 {{\n    let mut z: i64 = 1i64\n    let mut w: i64 = 2i64\n    let mut x: i64 = 3i64\n    let mut y: i64 = 4i64\n    let mut s = SP(&mut z, &mut w)\n    let mut s2 = SP(&mut x, &mut y)\n    s = s2\n    y = 5i64\n    *s.a = 6i64\n    return 0\n}}\n"),
+    );
+    acc(
+        "b6r16_struct_move_old_z",
+        &format!("{sp}fn main() i64 {{\n    let mut z: i64 = 1i64\n    let mut w: i64 = 2i64\n    let mut x: i64 = 3i64\n    let mut y: i64 = 4i64\n    let mut s = SP(&mut z, &mut w)\n    let mut s2 = SP(&mut x, &mut y)\n    s = s2\n    z = 5i64\n    w = 7i64\n    *s.a = 6i64\n    return 0\n}}\n"),
+    );
+    acc(
+        "b6r16_struct_move_new_x_unused",
+        &format!("{sp}fn main() i64 {{\n    let mut z: i64 = 1i64\n    let mut w: i64 = 2i64\n    let mut x: i64 = 3i64\n    let mut y: i64 = 4i64\n    let mut s = SP(&mut z, &mut w)\n    let mut s2 = SP(&mut x, &mut y)\n    s = s2\n    x = 5i64\n    return 0\n}}\n"),
+    );
+    // ④ 聚合移动 `s = s2`（Vec 字段）
+    rej(
+        "b6r16_struct_vec_move_new_b",
+        &format!("{sv}fn main() i64 {{\n    let mut a: i64 = 1i64\n    let mut b: i64 = 2i64\n    let mut s = SV(vec_new())\n    vec_push(s.v, &mut a)\n    let mut s2 = SV(vec_new())\n    vec_push(s2.v, &mut b)\n    s = s2\n    let q: &mut i64 = &mut *s.v[0]\n    b = 5i64\n    *q = 6i64\n    return 0\n}}\n"),
+    );
+    acc(
+        "b6r16_struct_vec_move_old_a",
+        &format!("{sv}fn main() i64 {{\n    let mut a: i64 = 1i64\n    let mut b: i64 = 2i64\n    let mut s = SV(vec_new())\n    vec_push(s.v, &mut a)\n    let mut s2 = SV(vec_new())\n    vec_push(s2.v, &mut b)\n    s = s2\n    let q: &mut i64 = &mut *s.v[0]\n    a = 5i64\n    *q = 6i64\n    return 0\n}}\n"),
+    );
+    // ⑤ 嵌套字段里的 Vec 移动 `o.v = w`
+    rej(
+        "b6r16_field_inner_vec_move_new_b",
+        "struct Inner {\n    v: Vec<&mut i64>\n}\nfn main() i64 {\n    let mut a: i64 = 1i64\n    let mut b: i64 = 2i64\n    let mut o = Inner(vec_new())\n    vec_push(o.v, &mut a)\n    let mut w: Vec<&mut i64> = vec_new()\n    vec_push(w, &mut b)\n    o.v = w\n    let q: &mut i64 = &mut *o.v[0]\n    b = 5i64\n    *q = 6i64\n    return 0\n}\n",
+    );
+    acc(
+        "b6r16_field_inner_vec_move_old_a",
+        "struct Inner {\n    v: Vec<&mut i64>\n}\nfn main() i64 {\n    let mut a: i64 = 1i64\n    let mut b: i64 = 2i64\n    let mut o = Inner(vec_new())\n    vec_push(o.v, &mut a)\n    let mut w: Vec<&mut i64> = vec_new()\n    vec_push(w, &mut b)\n    o.v = w\n    let q: &mut i64 = &mut *o.v[0]\n    a = 5i64\n    *q = 6i64\n    return 0\n}\n",
+    );
+}

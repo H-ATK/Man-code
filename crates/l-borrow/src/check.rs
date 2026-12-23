@@ -48,7 +48,7 @@ struct NllLive {
 }
 
 /// 单条语句的 `(uses, defs)`（局部编号）。`use` 多算无害（保守），`def` 必须保守（只认简单局部赋值）。
-fn stmt_use_def(stmt: &Statement) -> (Vec<u32>, Vec<u32>) {
+fn stmt_use_def(f: &MirFn, types: &TypeTable, stmt: &Statement) -> (Vec<u32>, Vec<u32>) {
     let mut uses: Vec<u32> = Vec::new();
     let mut defs: Vec<u32> = Vec::new();
     match stmt {
@@ -61,6 +61,16 @@ fn stmt_use_def(stmt: &Statement) -> (Vec<u32>, Vec<u32>) {
                 // 会把它们提前释放（`s = P(&mut x, &mut y); x=5; *s.a=6` 旧漏报）。
                 if matches!(value, Rvalue::Aggregate { .. }) {
                     uses.push(place.local.0);
+                } else if let Rvalue::Use(p) = value {
+                    // B6-R16：Vec/聚合移动赋值（`v = w`、`s = s2`）的目标在赋值点视为“使用”——
+                    // 源事实已静态改挂 holder=目标（见移动重挂）；目标在重赋值前可能“未活跃”，
+                    // 不把目标计 use 会在赋值前把新事实按 NLL 释放（`s = s2; x=5; *s.a=6` 旧漏报）。
+                    if p.projections.is_empty()
+                        && (local_is_vec(f, types, place.local.0)
+                            || local_is_aggregate(f, types, place.local.0))
+                    {
+                        uses.push(place.local.0);
+                    }
                 }
             } else {
                 uses.push(place.local.0);
@@ -121,7 +131,7 @@ fn term_use(term: &Terminator) -> Vec<u32> {
     }
 }
 
-fn compute_nll(f: &MirFn) -> NllLive {
+fn compute_nll(f: &MirFn, types: &TypeTable) -> NllLive {
     let n = f.blocks.len();
     let mut use_b: Vec<BTreeSet<u32>> = vec![BTreeSet::new(); n];
     let mut def_b: Vec<BTreeSet<u32>> = vec![BTreeSet::new(); n];
@@ -129,7 +139,7 @@ fn compute_nll(f: &MirFn) -> NllLive {
     for (bi, block) in f.blocks.iter().enumerate() {
         let mut uds = Vec::with_capacity(block.stmts.len());
         for stmt in &block.stmts {
-            let (uses, defs) = stmt_use_def(stmt);
+            let (uses, defs) = stmt_use_def(f, types, stmt);
             for u in &uses {
                 use_b[bi].insert(*u);
             }
@@ -530,6 +540,7 @@ fn check_fn(f: &MirFn, types: &TypeTable, diags: &mut Vec<Diagnostic>) {
                     // 先清该字段前缀下的旧映射（旧值被覆盖/丢弃）；目标是 Vec 时按 RHS 处理推入计数。
                     let root = target;
                     let prefix = vp;
+                    let mut field_fresh = false;
                     let under =
                         |k: &[Segment]| k.len() > prefix.len() && k[..prefix.len()] == prefix[..];
                     let under_eq =
@@ -556,6 +567,44 @@ fn check_fn(f: &MirFn, types: &TypeTable, diags: &mut Vec<Diagnostic>) {
                                 {
                                     e.insert(b.clone());
                                     field_list.push((root, nk, b));
+                                }
+                            }
+                            // B6-R16：字段目标是 Vec 且 RHS 是 Vec 局部移动（`s.v = w`）——
+                            // 复制 w 的元素映射、推入计数与歧义标记到 `(root, prefix+...)`。
+                            if local_is_vec(f, types, p.local.0) {
+                                let src = p.local.0;
+                                if fresh_vec.contains(&src) {
+                                    // `s.v = vec_new()`（fresh 临时）：计数归 0；空临时无元素映射可复制。
+                                    vec_next.insert((root, prefix.clone()), 0);
+                                    fresh_vec.remove(&src);
+                                    field_fresh = true;
+                                } else {
+                                    let mut copied = false;
+                                    let ventries: Vec<(Vec<Segment>, RefBase)> = field_base
+                                        .iter()
+                                        .filter(|((v, _), _)| *v == src)
+                                        .map(|((_, k), b)| (k.clone(), b.clone()))
+                                        .collect();
+                                    for (k, b) in ventries {
+                                        let mut nk = prefix.clone();
+                                        nk.extend(k.iter().cloned());
+                                        if let std::collections::hash_map::Entry::Vacant(e) =
+                                            field_base.entry((root, nk.clone()))
+                                        {
+                                            e.insert(b.clone());
+                                            field_list.push((root, nk, b));
+                                            copied = true;
+                                        }
+                                    }
+                                    let cnt =
+                                        vec_next.get(&(src, Vec::new())).copied().unwrap_or(0);
+                                    if cnt > 0 || copied {
+                                        vec_next.insert((root, prefix.clone()), cnt);
+                                    }
+                                    if vec_ambig.contains(&(src, Vec::new())) {
+                                        vec_ambig.insert((root, prefix.clone()));
+                                    }
+                                    fresh_vec.remove(&src);
                                 }
                             }
                         }
@@ -628,7 +677,9 @@ fn check_fn(f: &MirFn, types: &TypeTable, diags: &mut Vec<Diagnostic>) {
                             fresh_vec.remove(&p.local.0);
                         }
                         Rvalue::Use(p)
-                            if p.projections.is_empty() && local_is_vec(f, types, p.local.0) =>
+                            if p.projections.is_empty()
+                                && !field_fresh
+                                && local_is_vec(f, types, p.local.0) =>
                         {
                             vec_ambig.insert((root, prefix));
                         }
@@ -948,12 +999,46 @@ fn check_fn(f: &MirFn, types: &TypeTable, diags: &mut Vec<Diagnostic>) {
                     && fresh_vec.contains(&p.local.0)
                     && local_is_vec(f, types, target)
                 {
+                    // B6-R16：`v = w` 且 w 虽来自 VecNew、但已经 push 过（有元素映射/计数）→ 不是空重置，
+                    // 要把 w 的映射/计数复制到 v（`v = vec_new()` 的空临时才计数归 0）。
+                    let src = p.local.0;
+                    let has_state = field_base.keys().any(|(v, _)| *v == src)
+                        || vec_next.get(&(src, Vec::new())).copied().unwrap_or(0) > 0
+                        || vec_ambig.iter().any(|(v, _)| *v == src);
                     field_base.retain(|(v, _), _| *v != target);
                     field_list.retain(|(v, _, _)| *v != target);
                     vec_next.retain(|(v, _), _| *v != target);
                     vec_ambig.retain(|(v, _)| *v != target);
-                    vec_next.insert((target, Vec::new()), 0);
-                    fresh_vec.remove(&p.local.0);
+                    if has_state {
+                        let entries: Vec<((u32, Vec<Segment>), RefBase)> = field_base
+                            .iter()
+                            .filter(|((v, _), _)| *v == src)
+                            .map(|(k, b)| (k.clone(), b.clone()))
+                            .collect();
+                        for ((_, k), b) in entries {
+                            field_base.insert((target, k.clone()), b.clone());
+                            field_list.push((target, k, b));
+                        }
+                        let vn: Vec<((u32, Vec<Segment>), u32)> = vec_next
+                            .iter()
+                            .filter(|((v, _), _)| *v == src)
+                            .map(|(k, c)| (k.clone(), *c))
+                            .collect();
+                        for ((_, k), c) in vn {
+                            vec_next.insert((target, k), c);
+                        }
+                        let va: Vec<(u32, Vec<Segment>)> = vec_ambig
+                            .iter()
+                            .filter(|(v, _)| *v == src)
+                            .cloned()
+                            .collect();
+                        for (_, k) in va {
+                            vec_ambig.insert((target, k));
+                        }
+                    } else {
+                        vec_next.insert((target, Vec::new()), 0);
+                    }
+                    fresh_vec.remove(&src);
                     fresh_vec.insert(target);
                     continue;
                 }
@@ -1438,6 +1523,79 @@ fn check_fn(f: &MirFn, types: &TypeTable, diags: &mut Vec<Diagnostic>) {
         }
     }
 
+    // B6-R16（GAP-03）：**移动/字段移动时的贷款持有者重挂**——`v = w`（Vec 移动）、`s.v = w`（Vec 移到字段）、
+    // `s = s2`（聚合移动）后，原 ref 事实 holder=源局部，源被移动后其贷款会随源 NLL 结束 → 目标局部仍持有引用
+    // 却无事实（`s = s2; x=5; *s.a=6` 写新 x 旧允许）。按赋值顺序把 holder==源 的事实改挂到目标
+    //（字段移动同时把字段前缀拼到 holder_path），随后运行期「旧贷款结束」按新根保留这些新事实。
+    {
+        for block in &f.blocks {
+            for stmt in &block.stmts {
+                let Statement::Assign { place, value } = stmt else {
+                    continue;
+                };
+                let Rvalue::Use(p) = value else { continue };
+                if !p.projections.is_empty() {
+                    continue;
+                }
+                let src = p.local.0;
+                if place.projections.is_empty() {
+                    let def = place.local.0;
+                    let vec_move = local_is_vec(f, types, def) && local_is_vec(f, types, src);
+                    let agg_move = local_is_aggregate(f, types, def)
+                        && local_is_aggregate(f, types, src)
+                        && !local_is_vec(f, types, src);
+                    if vec_move || agg_move {
+                        for fc in facts.iter_mut() {
+                            if fc.holder == Some(src) {
+                                fc.holder = Some(def);
+                                fc.ancestors.push(src);
+                            }
+                        }
+                        // 重算 holder_base[def]（唯一基 or 歧义）——旧值（源）事实已改挂。
+                        let mut uniq: Option<(u32, Vec<Segment>)> = None;
+                        let mut multi = false;
+                        for fc in facts.iter() {
+                            if fc.holder == Some(def) {
+                                match &uniq {
+                                    None => uniq = Some((fc.root, fc.path.clone())),
+                                    Some((r, pth)) if *r == fc.root && *pth == fc.path => {}
+                                    Some(_) => multi = true,
+                                }
+                            }
+                        }
+                        let rb = if multi {
+                            None
+                        } else {
+                            uniq.map(|(root, path)| RefBase {
+                                root,
+                                path,
+                                ancestors: Vec::new(),
+                                base_mut: true,
+                            })
+                        };
+                        holder_base.insert(def, rb);
+                    }
+                } else {
+                    let vp: Vec<Segment> = place.projections.iter().map(seg_of).collect();
+                    if vp.iter().all(|s| matches!(s, Segment::Field(_)))
+                        && local_is_vec(f, types, src)
+                    {
+                        // 字段 Vec 移动（`s.v = w`）：holder w → root s，holder_path 前加字段前缀。
+                        let root = place.local.0;
+                        for fc in facts.iter_mut() {
+                            if fc.holder == Some(src) {
+                                fc.holder = Some(root);
+                                let mut nhp = vp.clone();
+                                nhp.extend(fc.holder_path.iter().cloned());
+                                fc.holder_path = nhp;
+                                fc.ancestors.push(src);
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
     // B5-R23（GAP-03 缺陷修复）：**`&mut` 引用不能直接复制**（`let b = a` / `b = a`，源局部类型是裸 `&mut T`）。
     // 复制会产生两个独占别名（a、b 都能写同一处），借用事实无法用一个 root 同时约束两者；Rust 语义是 move。
     // 允许：重借用 `let b: &mut T = &mut *a`、共享重借用 `let b: &T = &*a`、`&mut→&` 隐式共享（Cast）。
@@ -1515,7 +1673,7 @@ fn check_fn(f: &MirFn, types: &TypeTable, diags: &mut Vec<Diagnostic>) {
         let mut def_blocks: Vec<BTreeSet<u32>> = vec![BTreeSet::new(); n];
         for (bi, block) in f.blocks.iter().enumerate() {
             for stmt in &block.stmts {
-                let (_, defs) = stmt_use_def(stmt);
+                let (_, defs) = stmt_use_def(f, types, stmt);
                 for d in defs {
                     def_blocks[bi].insert(d);
                 }
@@ -1542,7 +1700,7 @@ fn check_fn(f: &MirFn, types: &TypeTable, diags: &mut Vec<Diagnostic>) {
     }
 
     // GL-11b 主线 R23：NLL 活跃性——借用事实活到持有者最后一次使用（而非 StorageDead/作用域末）。
-    let nll = compute_nll(f);
+    let nll = compute_nll(f, types);
 
     // 2. 块级数据流：in[b] = ∪ out[pred]；worklist 迭代到不动点。
     let mut in_state: Vec<Option<BTreeSet<usize>>> = vec![None; n];
@@ -1632,6 +1790,12 @@ fn check_fn(f: &MirFn, types: &TypeTable, diags: &mut Vec<Diagnostic>) {
                                         new_roots.push(b.root);
                                     }
                                 }
+                                // B6-R16：`s = s2` 的 s2 事实已重挂 holder=s（ancestors 含 s2）→ 纳入新根。
+                                for fc in facts.iter() {
+                                    if fc.holder == Some(def) && fc.ancestors.contains(&p.local.0) {
+                                        new_roots.push(fc.root);
+                                    }
+                                }
                             }
                             _ => {}
                         }
@@ -1648,8 +1812,51 @@ fn check_fn(f: &MirFn, types: &TypeTable, diags: &mut Vec<Diagnostic>) {
                             // 仅重赋值（已定义）才结束旧元素事实；首次定义（`let mut v = vec_new()`）不杀
                             //（R15 回归：`let d = &c as &dyn Op; let mut v = ...; vec_push(v, d)` 的 holder=v
                             // 新事实在 v 首定义前已登记，无条件杀会使后续 `v[0]` 映射到根 c 误报移动冲突）。
+                            // B6-R16：`v = w` 的 w 事实已重挂到 v（新根）→ 只杀 root 不在 RHS 新根集的旧事实。
                             if defined.contains(&def) {
-                                state.retain(|id| facts[*id].holder != Some(def));
+                                let mut new_roots: Vec<u32> = Vec::new();
+                                if let Rvalue::Use(p) = value {
+                                    if p.projections.is_empty() {
+                                        let src = p.local.0;
+                                        for (_, b) in
+                                            field_base.iter().filter(|((v, _), _)| *v == src)
+                                        {
+                                            new_roots.push(b.root);
+                                        }
+                                        for (v, _, b) in &field_list {
+                                            if *v == src {
+                                                new_roots.push(b.root);
+                                            }
+                                        }
+                                        for (v, _, b) in &field_list {
+                                            if *v == def && !new_roots.is_empty() {
+                                                let _ = b;
+                                            }
+                                        }
+                                        // 重挂后的新事实（holder==def，root 来自 w 的映射）：
+                                        for ((_, _), b) in
+                                            field_base.iter().filter(|((v, _), _)| *v == src)
+                                        {
+                                            let _ = b;
+                                        }
+                                    }
+                                }
+                                // 重挂后 holder==def 的新事实 root 集合 = RHS 源的元素基（从映射取）。
+                                let rehomed: Vec<u32> = facts
+                                    .iter()
+                                    .filter(|fc| {
+                                        fc.holder == Some(def)
+                                            && fc.ancestors.iter().any(|a| {
+                                                matches!(value, Rvalue::Use(p) if p.projections.is_empty() && *a == p.local.0)
+                                            })
+                                    })
+                                    .map(|fc| fc.root)
+                                    .collect();
+                                new_roots.extend(rehomed);
+                                state.retain(|id| {
+                                    !(facts[*id].holder == Some(def)
+                                        && !new_roots.contains(&facts[*id].root))
+                                });
                             }
                         }
                     } else {
@@ -1685,6 +1892,24 @@ fn check_fn(f: &MirFn, types: &TypeTable, diags: &mut Vec<Diagnostic>) {
                                     for (v, _, b) in &field_list {
                                         if *v == p.local.0 {
                                             new_roots.push(b.root);
+                                        }
+                                    }
+                                    // B6-R16：`s.v = w`（Vec 局部移动，事实已重挂 holder=s）——新根来自 w 的元素映射。
+                                    for (v, _, b) in &field_list {
+                                        if *v == place.local.0 {
+                                            let _ = b;
+                                        }
+                                    }
+                                    for ((v, _), b) in &field_base {
+                                        if *v == p.local.0 {
+                                            new_roots.push(b.root);
+                                        }
+                                    }
+                                    for fc in facts.iter() {
+                                        if fc.holder == Some(place.local.0)
+                                            && fc.ancestors.contains(&p.local.0)
+                                        {
+                                            new_roots.push(fc.root);
                                         }
                                     }
                                 }
