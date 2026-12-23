@@ -656,14 +656,17 @@
     "F-04 余项（升级/回滚/持久 clean Windows/Inno 内部/C+2 clean Linux VM/RHEL-Rocky/arm64/物理/真机）；F-02 余项/H3-overnight/29 FI/P0 OPEN；RHEL/Rocky 未做",
     "C 与 C+1 与 C+2 分开；C/C+1 归档不动；不回填 C/C+1；B5 不入 C+2；post-C 实验仅引用",
     "API 回填完成（13:47）：release jobs/E2 CI check-runs/annotations 已入证据；匿名日志仍 403（notice/job 结论为直接证据）",
-    "RHEL/Rocky：10+ 支持（Rocky 10.3 33/0）；9 不支持（glibc 2.34；需 2.39/2.38；用户已接受边界并文档化）；非 C+2 失败掩码；不写通过"
+    "RHEL/Rocky：10+ 支持（Rocky 10.3 33/0）；9 不支持（glibc 2.34；需 2.39/2.38；用户已接受边界并文档化）；非 C+2 失败掩码；不写通过",
+    "FI 结果：2 真实 gaps（install.sh payload 完整性；fresh 磁盘满半装）；Linux 硬断电为安装早期（~2s）；Windows 注入/C03/物理未做；不写 29 例通过"
   ],
   "next": [
     "independent P8 复核：C+2 9 项/源 F2b/标识 E2/clean Win11/IR-26/IR-27/F-03/F-04/EV tree-equiv",
     "Lead 定 C+2 冻结/关闭意见；CI 接入 clean-SDK smoke/inventory（IR-27 残余，若需要）",
     "F-04 余项：C+2 clean Linux VM、Windows 升级/回滚/持久 clean VM/Inno 内部、RHEL/Rocky、arm64、物理；F-02/H3/29 FI",
     "不写通过；C/C+1 归档保持；B5 不入",
-    "RHEL/Rocky 9 支持边界入 F-04/F-02 文档与限制（Lead/用户/P8）；arm64/物理/Inno 内部/硬断电；F-04 关闭口径待定；暂停（用户 14:05）"
+    "RHEL/Rocky 9 支持边界入 F-04/F-02 文档与限制（Lead/用户/P8）；arm64/物理/Inno 内部/硬断电；F-04 关闭口径待定；暂停（用户 14:05）",
+    "29 FI：A 7/7 + Linux 子集 + B07 dnf + Lead Windows 证据已入；E01/E02 主线/H3；Windows 注入/C03/物理待；2 gaps（FI-FIND-01/02）交 Lead/P8；不写 29/29 通过",
+    "F-04 带限制关闭：独立复核（independent）+ Lead/用户落库；F-03 OPEN"
   ],
   "p8_lead_update": {
     "updated_at": "2026-12-23T13:12:13+08:00",
@@ -705,5 +708,43 @@
       "official_checksum_match": true
     },
     "f04_residuals_after": "RHEL/Rocky 10+ 支持 / 9 不支持（文档化；用户接受）；余项：arm64、物理/真机、物理 air-gap、Inno 内部未直接读、硬断电/磁盘满（F-02）；F-04 关闭口径待 Lead/用户/P8（用户选“带限制关闭”口径；RHEL/Rocky 9 边界待入限制）；不写 F-04 全过/关闭"
+  },
+  "fi29": {
+    "plan": "docs/l9.5/verify-29fi-execution-plan-2026-12-23.{md,json}",
+    "a_group": "7/7 PASS（verify-fi-a-group-2026-12-23.{md,json}）",
+    "linux_fi": "49 PASS/4 FAIL（4 脚本 bug）→ fix 修正；B04 硬断电早期恢复 clean；D03/C04/D04/B09/B10/D02/E04 等；verify-fi-linux-vm-2026-12-23.{md,json}",
+    "b07_dnf": "PASS（Rocky 10.3；SELinux Enforcing；dnf install/remove 离线本地 rpm；零残留/AVC=0；verify-fi-b07-rocky10-dnf-*）",
+    "gaps": [
+      "FI-FIND-01（D01：install.sh 无 payload 完整性校验；0 字节 lanc 照装；version 无输出 rc0/doctor rc0；恢复可用）→ F-02 余项，交 Lead/P8",
+      "FI-FIND-02（B08：fresh 磁盘满半装，无 manifest；--uninstall/--force 拒绝，需手工 rm）→ F-02 余项，交 Lead/P8"
+    ],
+    "executed_counts": {
+      "EXECUTED_VERIFY": 15,
+      "PARTIAL": 11,
+      "NEEDS_MAINLINE": 2,
+      "NEEDS_DRILL": 1
+    },
+    "pending": [
+      "E01/E02 P0（主线/H3 22:00；不 waiver）",
+      "C03 抓包（窗口/签）",
+      "Windows clean VM 注入（Lead/用户）",
+      "物理/arm64（ENV_BLOCKED/用户签）",
+      "Inno 内部（限制）"
+    ],
+    "verdict": "部分执行；不写 29/29 通过；不默认 waiver；P0 不 waiver；2 gaps 交 Lead/P8"
+  },
+  "f04_closure": {
+    "record": "docs/l9.5/f04-closure-with-limitations-2026-12-23.md（Lead；用户 16:1x 签核）",
+    "verify_review": "docs/l9.5/verify-f04-closure-evidence-review-2026-12-23.md（证据存在/一致/限制复核；不代签）",
+    "status": "F-04 带限制关闭待 independent 最终复核 + Lead/用户落库；F-03 保持 OPEN；不写 F-04 全过",
+    "limits": [
+      "物理/真机/物理 air-gap ENV_BLOCKED",
+      "arm64 clean VM 未跑",
+      "Inno 内部未直接读",
+      "硬断电/磁盘满：本轮 Linux FI 子集已做（早期硬断电/磁盘满/只读；含 2 gaps）；Windows 侧待 Lead/用户",
+      "clean Win11 同一 VM/无 checkpoint",
+      "RHEL/Rocky 9 不支持（glibc 2.34；10+ 支持）",
+      "C 历史无 SBOM；self-consistency"
+    ]
   }
 }

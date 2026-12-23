@@ -13,8 +13,8 @@
 ## 2. 31 checks 汇总（C+2）
 
 - **EVIDENCE_PRESENT 4**：REL-01、REL-02、REL-06、GL11D-07。
-- **PARTIAL 21**：GL09-01…11、GL10-S1…S5、GL11D-05、GL11D-06、GL11D-08、REL-03、REL-04。
-- **MISSING 1**：REL-07；**ENV_BLOCKED 4**：GL11D-01/02/03、REL-05；**BLOCKED 1**：GL11D-04；**DEFECT 0**。
+- **PARTIAL 22**：GL09-01…11、GL10-S1…S5、GL11D-05、GL11D-06、GL11D-08、REL-03、REL-04、**REL-07**（29 FI 部分执行后：A 7/7 + Linux 子集 + B07 dnf + Lead Windows 证据；E01/E02 P0 待主线/H3；Windows 注入/C03/物理待；2 gaps 交 Lead/P8；无完整 P0 签核/发布检查表）。
+- **MISSING 0**；**ENV_BLOCKED 4**：GL11D-01/02/03、REL-05；**BLOCKED 1**：GL11D-04；**DEFECT 0**。
 - **release_gate_ready=false；Gate-L NOT_PASSED；1.0 未完成；无发布；P0 不 waiver；C+2 候选未冻结收口；不写 C+2 release-ready/F-04 通过。**
 - 关键项：**REL-02** 9 项/Strict/audit/WSL rpm/clean-SDK inventory+env 代理 hello/repair smoke（Inno 安装树 28/28）/**clean Win11 PASS**（Lead）；**REL-01** F-01 CLOSED_BY_REVIEW（元数据一致）；**REL-06** 元数据一致（P7 收口；F-03/F-04 重开非元数据）；**GL11D-07** C+2 CI（F2/F2b 四 job 绿；E2 待回填）；**GL11D-06** PARTIAL（tree-equiv）；**GL10-S4/GL11D-08/REL-04** PARTIAL（F-04 余项）；**REL-03** PARTIAL（CI 覆盖/IR-27 接入残余）。
 - **EV p14**：**ok 9 / stale 4 / missing 1 / drift 4**；ok=H3-SOAK-1/2、H2-NIGHTLY（12-22 批；按 base C 日期）、LINUX-AUDIT（C+2 重跑 git_head=E2）、COUNTS（源 F2b）、MANIFEST（源 F2b）、ARTIFACTS、SBOM-LICENSE、VERIFY-AUDIT；stale=CONFORMANCE、REALBENCH×2、ELF（tree-equiv）；missing=H3-OVERNIGHT；tree_equiv 6；drift 4。
@@ -39,6 +39,16 @@
 - **readiness 口径**：summary 仍 **EVIDENCE 4（REL-01/REL-02/REL-06/GL11D-07）/PARTIAL 21/MISSING 1/ENV 4/BLOCKED 1/DEFECT 0**；release_gate_ready=false；Gate-L NOT_PASSED；1.0 未完成；无发布；**不写 C+2 release-ready/F-04 通过**；JSON 已加 `p8_update`/`lead_decision`。
 - **API 回填（13:47）**：release `51250121568` completed/success（linux-full + windows-full success）；E2 CI `51249876607` completed/success（四 job；linux-full audit 1636/0/6/144/0；windows doctor 0/0）；check-runs/annotations 已入证据（REL-03/GL11D-07 更新；API 待回填项清除）。
 - **F-04 余项进展（Lead 13:3x；`f04-windows-clean-vm-c2-persist-upgrade-2026-12-23.md`，`807e1c08`）**：持久重启 PASS（LastBoot 13:15:08/uptime 6.4min；E2+LLVM、doctor 0/0、build/hello、卸载零残留）；真实包升级/回滚 PASS（fix-482 E ↔ C+2 E2；同版本 0.1.0 非版本号升级；外部用户数据保留；卸载零残留；离线）；D16 观察（安装根 `my-notes.txt` → E-DOCTOR-MANIFEST；外部用户数据 doctor 0/0；非产品构建缺陷；交 P8/Lead）；**F-04 余项缩小为**：C+2 clean Linux VM（verify 进行中）、RHEL/Rocky（verify 进行中）、arm64、物理/真机、Inno 内部、硬断电/磁盘满（F-02）；F-04/F-03/F-02 仍 OPEN。
+
+## 7. 恢复轮更新（16:15 pause lifted；29 FI + F-04 关闭证据复核）
+
+- **29 FI（`verify-29fi-execution-plan-2026-12-23.{md,json}`）**：**EXECUTED_VERIFY 15 / PARTIAL 11 / NEEDS_MAINLINE 2（E01/E02，P0）/ NEEDS_DRILL 1（C03）**；**不写 29/29 通过**；不默认 waiver、P0 不 waiver。
+  - **A 组 7/7 PASS**（`verify-fi-a-group-2026-12-23`）：篡改/截断/sums 篡改/旧 commit/SBOM 许可篡改均被检出；禁用内容 0；审计先于 VM 流程。
+  - **Linux clean VM 子集**（`verify-fi-linux-vm-2026-12-23` + raw；第一轮 49 PASS/4 FAIL 均脚本 bug→fix 轮修正；硬断电早期/磁盘满/只读/损坏 manifest/回滚失败/数据 hash/标记/重复卸载/缺 LLVM）：**2 个真实 gap 交 Lead/P8**——**FI-FIND-01**（install.sh 不校验 payload 完整性：0 字节 lanc 仍 --force 安装；随后 version 无输出 rc0/doctor rc0；有效包恢复）与 **FI-FIND-02**（fresh 磁盘满留半装无 manifest；--uninstall/--force 拒绝；手工 rm 路径明确）→ F-02 余项；非本线改 dist。
+  - **FI-B07 PASS**（`verify-fi-b07-rocky10-dnf-2026-12-23`）：Rocky 10.3 SELinux Enforcing + dnf 4.20.0 离线本地 rpm install/remove；E2+LLVM/doctor 0/0/SBOM/零残留/用户文件/AVC=0。
+  - **待（不默认 waiver）**：E01/E02 P0（主线/H3 22:00）；C03 抓包；Windows clean VM 注入（Lead/用户）；物理/arm64/真实断电（ENV_BLOCKED/用户签）；Inno 内部（限制）。
+- **F-04 带限制关闭**：用户已签核（`f04-closure-with-limitations-2026-12-23.md`）；verify 证据复核 `verify-f04-closure-evidence-review-2026-12-23.md`（证据存在/一致/限制逐项；**不代签**；待 independent 最终复核 + Lead/用户落库；**不写 F-04 全过**）；**F-03 保持 OPEN**。
+- **readiness 口径**：**EVIDENCE 4 / PARTIAL 22 / MISSING 0 / ENV 4 / BLOCKED 1 / DEFECT 0**；release_gate_ready=false；Gate-L NOT_PASSED；1.0 未完成；无发布；C+2 冻结 E2；非 release-ready；C/C+1/C+2 归档不动；B5 不入；**不写 release-ready/F-04 全过/29 例通过**。
 
 ## 5. 边界/待回填
 

@@ -1,0 +1,127 @@
+bash /opt/man-test/run-hp.sh; bash /opt/man-test/run-fi.sh
+[?2004l=== MAN FI-HP RECOVERY START 2026-12-23T08:31:18Z ===
+HP_STATE_BEGIN
+ls: cannot access '/opt/man-hp': No such file or directory
+hp_file_count=0
+hp_manifest=absent
+hp_bin_lanc=absent
+HP_STATE_END
+OBSERVE_HP_force_rc=0
+
+then:  lanc doctor
+OBSERVE_HP_reinstall_rc=0
+HP_RECOVERY_VERSION_E2=0
+HP_RECOVERY_LLVM=0
+HP_RECOVERY_DOCTOR_00=0
+HP_RECOVERY_UNINSTALL_RC=0
+HP_RECOVERY_RESIDUE=no
+HP_RECOVERY_USERFILE_KEPT=0
+=== MAN FI-HP RECOVERY DONE ===
+=== MAN FI-LINUX START 2026-12-23T08:32:01Z host=man-fi-linux ===
+OS=Ubuntu 24.04.5 LTS kernel=6.8.0-155-generic
+NET ifaces: lo 
+ISOLATION: -nic none (only lo expected)
+/dev/vda1        11G  3.0G  7.7G  28% /
+48c7063fe8cb1ef4ee566ac1c13b5f53b0bfdec8320dd81d6f585b7893f3c0cc  ./config.toml
+5d8034e8755fd6491b84b1d6278fe7b03dd56f12f2dab0cbe3be9ae4436c7a30  ./notes.txt
+2ce85ae6efbb5b7bd613af8a4da83136831160e886a84693d2374290032f2600  ./sub/a.txt
+PASS: B10/D02: C+1 baseline install exit0
+PASS: B10/D02: baseline C+1 version commit C+1
+PASS: B10/D02: upgrade C+1->C+2 exit0
+PASS: B10/D02: upgraded version commit E2
+PASS: B10/D02: upgraded LLVM 23.1.7
+PASS: B10/D02: upgraded doctor 0/0
+PASS: D02/B10: project files byte-identical after upgrade
+PASS: B10: in-prefix user file kept after upgrade
+PASS: B10/E04: rollback C+2->C+1 exit0
+PASS: B10/E04: rollback version commit C+1
+PASS: B10/E04: rollback doctor 0/0
+PASS: D02: project files byte-identical after rollback
+PASS: B10: in-prefix user file kept after rollback
+PASS: E04: rolled-back C+1 lanc new hello exit0
+error: /opt/man-fi/lib/man/install-manifest.json is corrupt or not a Man install manifest; refusing to guess or delete anything. Remove manually: /opt/man-fi/lib/man and /opt/man-fi/bin/lanc
+PASS: D03 corrupt manifest uninstall refused (exit=1, explicit corrupt message)
+PASS: D03: corrupt manifest uninstall did not delete bin/lanc
+PASS: D03: corrupt manifest uninstall did not delete lib/man/manifest.json
+error: /opt/man-fi/lib/man/install-manifest.json is corrupt or not a Man install manifest; refusing to guess or delete anything. Remove manually: /opt/man-fi/lib/man and /opt/man-fi/bin/lanc
+PASS: D03 --force on corrupt install refused (no silent mixed install)
+PASS: D03: after restoring manifest, uninstall exit0
+PASS: D03: restored uninstall removed bin/lanc
+PASS: D03: user file kept after uninstall
+PASS: C04/E03: C+2 install exit0
+PASS: C04/E03: lanc new hello exit0
+mv: cannot stat '/opt/man-fi/lib/man/llvm': No such file or directory
+lanc 0.1.0 (commit be292d707f52b8bc54568d8424d517691de4a24ac1e49927df1992e77d01c250)
+LLVM 23.1.7
+host x86_64-unknown-linux-gnu
+FAIL(1): C04: missing LLVM detected by lanc --version (LLVM ��������)
+FAIL(1): C04/E03: doctor fails (exit=0) with missing LLVM
+[ok]   D4 llvm-as 23.1.7���/opt/man-fi/lib/man/lib/man/llvm/bin/llvm-as���
+0 errors, 0 warnings
+PASS: C04/E03: doctor reports actionable LLVM/D4 error
+FAIL(2): C04/E03: --check still works without LLVM
+mv: cannot stat '/opt/man-fi/lib/man/llvm.bak': No such file or directory
+PASS: C04: LLVM restored -> doctor 0/0
+PASS: D01: truncated old tar extraction fails (exit=2)
+PASS: D01: C+2 still installed/usable after corrupt-old-tar rollback attempt
+PASS: D01: C+2 doctor 0/0 after corrupt-old-tar rollback attempt
+/opt/man-test/run-fi.sh: line 62: /opt/pkg-c1-bad/lib/man/bin/lanc: No such file or directory
+OBSERVE_D01_badpayload_install_rc=2
+sh: 0: cannot open /opt/pkg-c1-bad/install.sh: No such file
+OBSERVE_D01_badpayload_version_rc=0
+lanc 0.1.0 (commit be292d707f52b8bc54568d8424d517691de4a24ac1e49927df1992e77d01c250)
+LLVM 23.1.7
+OBSERVE_D01_badpayload: version still runs
+PASS: D01: recovery with valid C+1 package after bad-payload rollback exit0
+PASS: D01: recovery version commit C+1
+PASS: D01: recovery doctor 0/0
+PASS: D01/4c: C+1 baseline before conflict upgrade
+
+then:  lanc doctor
+FAIL(1): D01/4c: failed upgrade auto-rolled back to C+1 (version)
+PASS: D01/4c: auto-rollback C+1 doctor 0/0
+OBSERVE_B08_ro_rc=1
+mkdir: cannot create directory ���/opt/ro/man���: Permission denied
+error: cannot create /opt/ro/man
+PASS: B08 non-root read-only prefix install refused (exit=1, clear error, no lanc)
+PASS: B08: 220MB loop ext4 created
+PASS: B08: loop mounted
+/dev/loop0      191M   24K  175M   1% /mnt/small
+OBSERVE_B08_diskfull_rc=1
+cp: error writing '/mnt/small/man/lib/man/lib/man/llvm/bin/llvm-as': No space left on device
+cp: error writing '/mnt/small/man/lib/man/lib/man/llvm/bin/llvm-objcopy': No space left on device
+cp: error writing '/mnt/small/man/lib/man/lib/man/llvm/bin/clang': No space left on device
+PASS: B08 disk-full install failed (exit=1; explicit error)
+OBSERVE_B08_diskfull_state: bin
+lib
+LICENSE
+README.md
+bin
+lib
+manifest.json
+OBSERVE_B08_diskfull_manifest=absent
+OBSERVE_B08_diskfull_uninstall_rc=1
+error: no /mnt/small/man/lib/man/install-manifest.json (pre-D61 install?). Refusing to guess paths. Remove manually: /mnt/small/man/lib/man and /mnt/small/man/bin/lanc
+OBSERVE_B08_diskfull_force_rc=1
+error: existing install has no install-manifest.json; refusing to guess. Remove manually: /mnt/small/man/lib/man and /mnt/small/man/bin/lanc
+OBSERVE_B08_diskfull_cleanup=manual rm -rf; umount
+PASS: D04: install --modify-path exit0
+OBSERVE_D04_markers_after_install=1
+PASS: D04: upgrade --modify-path exit0
+OBSERVE_D04_markers_after_upgrade=1
+PASS: D04: rollback --modify-path exit0
+OBSERVE_D04_markers_after_rollback=1
+PASS: D04 profile marker count stays 1 after install/upgrade/rollback (no duplicate)
+PASS: D04: uninstall exit0
+OBSERVE_D04_markers_after_uninstall=0
+PASS: D04: profile marker removed on uninstall (count 0)
+PASS: D04: prefix removed after uninstall
+PASS: B09 duplicate uninstall no-op (exit0/exit0)
+PASS: B09: reinstall after uninstall exit0
+PASS: B09: reinstalled doctor 0/0
+PASS: B09: final uninstall exit0
+PASS: B09: zero residue after final uninstall
+/dev/vda1        11G  3.7G  6.9G  35% /
+=== MAN FI-LINUX SUMMARY: pass=49 fail=4 note=0 ===
+Powering off.
+[  456.278431] reboot: Power down

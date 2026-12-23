@@ -1,0 +1,76 @@
+echo IyEvYmluL2Jhc2gKIyBGb2xsb3ctdXAgY29ycmVjdGVkIEZJLUxpbnV4IHRlc3RzOiBDMDQgKGNvcnJlY3QgTExWTSBwYXRoICsgaGVsbG8gY3dkKSwgRDAxIGJhZC1wYXlsb2FkIChjb3JyZWN0IGxheW91dCksIEQwMS80YyByb2xsYmFjay1mYWlsdXJlIChSRUFETUUgcGF0aCkuCnNldCAtdQpSPS9vcHQvbWFuLXRlc3Q7IFBLRzI9L29wdC9wa2ctYzI7IFBLRzE9L29wdC9wa2ctYzEKZWNobyAiPT09IE1BTiBGSS1GSVggU1RBUlQgJChkYXRlIC11ICslRlQlVFopIGhvc3Q9JChob3N0bmFtZSkgPT09IgpQPS9vcHQvbWFuLWMwNDsgcm0gLXJmICIkUCIKSE9NRT0vcm9vdCBzaCAiJFBLRzIvaW5zdGFsbC5zaCIgLS1wcmVmaXggIiRQIiA+IC90bXAvZi1jMDQtaW5zdC5sb2cgMj4mMTsgZWNobyAiQzA0X0lOU1RBTExfUkM9JD8iCmVjaG8gIi0tLSBmaW5kIGxsdm0gZGlyczoiOyBmaW5kICIkUCIgLW1heGRlcHRoIDYgLXR5cGUgZCAtbmFtZSBsbHZtIDI+L2Rldi9udWxsCkxMVk09JChmaW5kICIkUCIgLW1heGRlcHRoIDYgLXR5cGUgZCAtbmFtZSBsbHZtIDI+L2Rldi9udWxsIHwgaGVhZCAtMSk7IExBTkM9JChmaW5kICIkUCIgLW1heGRlcHRoIDYgLXR5cGUgZiAtbmFtZSBsYW5jIDI+L2Rldi9udWxsIHwgaGVhZCAtMSkKZWNobyAiQzA0X0xMVk1fUEFUSD0kTExWTSI7IGVjaG8gIkMwNF9MQU5DX1BBVEg9JExBTkMiCm1rZGlyIC1wIC90bXAvaGM7IGNkIC90bXAvaGM7IHJtIC1yZiBoZWxsbzsgSE9NRT0vcm9vdCAiJFAvYmluL2xhbmMiIG5ldyBoZWxsbyA+IC90bXAvZi1jMDQtbmV3LmxvZyAyPiYxOyBlY2hvICJDMDRfTkVXX1JDPSQ/IgpbIC1uICIkTExWTSIgXSAmJiBtdiAiJExMVk0iICIkTExWTS5iYWsiCiIkUC9iaW4vbGFuYyIgLS12ZXJzaW9uID4gL3RtcC9mLWMwNC12ZXIubG9nIDI+JjE7IGVjaG8gIkMwNF9WRVJfUkM9JD8iOyBjYXQgL3RtcC9mLWMwNC12ZXIubG9nIHwgaGVhZCAtNQoiJFAvYmluL2xhbmMiIGRvY3RvciA+IC90bXAvZi1jMDQtZG9jLmxvZyAyPiYxOyBlY2hvICJDMDRfRE9DVE9SX1JDPSQ/IjsgdGFpbCAtNiAvdG1wL2YtYzA0LWRvYy5sb2cKY2QgL3RtcC9oYy9oZWxsbyAmJiBIT01FPS9yb290ICIkUC9iaW4vbGFuYyIgLS1jaGVjayBzcmMvbWFpbi5tYW4gPiAvdG1wL2YtYzA0LWNoZWNrLmxvZyAyPiYxOyBlY2hvICJDMDRfQ0hFQ0tfUkM9JD8iOyBoZWFkIC0zIC90bXAvZi1jMDQtY2hlY2subG9nClsgLW4gIiRMTFZNIiBdICYmIG12ICIkTExWTS5iYWsiICIkTExWTSIKZWNobyAiLS0tIEQwMSBiYWQgcGF5bG9hZCAoY29ycmVjdCBsYXlvdXQpOiIKcm0gLXJmIC9vcHQvcGtnLWMxLWJhZDsgbWtkaXIgLXAgL29wdC9wa2ctYzEtYmFkOyB0YXIgLXh6ZiAiJFIvYzEtdGFyLnRhci5neiIgLUMgL29wdC9wa2ctYzEtYmFkOyBjcCAiJFIvaW5zdGFsbC5zaCIgL29wdC9wa2ctYzEtYmFkL2luc3RhbGwuc2gKQkFETEFOQz0kKGZpbmQgL29wdC9wa2ctYzEtYmFkIC10eXBlIGYgLW5hbWUgbGFuYyAyPi9kZXYvbnVsbCB8IGhlYWQgLTEpOyBlY2hvICJCQURfTEFOQz0kQkFETEFOQyIKOiA+ICIkQkFETEFOQyIKcm0gLXJmICIkUCI7IEhPTUU9L3Jvb3Qgc2ggIiRQS0cyL2luc3RhbGwuc2giIC0tcHJlZml4ICIkUCIgPiAvdG1wL2YtZDAxYy1pbnN0LmxvZyAyPiYxOyAiJFAvYmluL2xhbmMiIC0tdmVyc2lvbiB8IGhlYWQgLTEKSE9NRT0vcm9vdCBzaCAvb3B0L3BrZy1jMS1iYWQvaW5zdGFsbC5zaCAtLWZvcmNlIC0tcHJlZml4ICIkUCIgPiAvdG1wL2YtZDAxYy1yb2xsLmxvZyAyPiYxOyBlY2hvICJEMDFfQkFEUEFZTE9BRF9JTlNUQUxMX1JDPSQ/IjsgdGFpbCAtNCAvdG1wL2YtZDAxYy1yb2xsLmxvZwoiJFAvYmluL2xhbmMiIC0tdmVyc2lvbiA+IC90bXAvZi1kMDFjLXZlci5sb2cgMj4mMTsgZWNobyAiRDAxX0JBRFBBWUxPQURfVkVSU0lPTl9SQz0kPyI7IGhlYWQgLTMgL3RtcC9mLWQwMWMtdmVyLmxvZwoiJFAvYmluL2xhbmMiIGRvY3RvciA+IC90bXAvZi1kMDFjLWRvYy5sb2cgMj4mMTsgZWNobyAiRDAxX0JBRFBBWUxPQURfRE9DVE9SX1JDPSQ/IjsgdGFpbCAtMyAvdG1wL2YtZDAxYy1kb2MubG9nCkhPTUU9L3Jvb3Qgc2ggIiRQS0cxL2luc3RhbGwuc2giIC0tZm9yY2UgLS1wcmVmaXggIiRQIiA+IC90bXAvZi1kMDFjLXJlYy5sb2cgMj4mMTsgZWNobyAiRDAxX0JBRFBBWUxPQURfUkVDT1ZFUl9SQz0kPyI7ICIkUC9iaW4vbGFuYyIgLS12ZXJzaW9uIHwgaGVhZCAtMQplY2hvICItLS0gRDAxLzRjIHJvbGxiYWNrIGZhaWx1cmUgKGNvbmZsaWN0IGF0IG9sZCBtYW5pZmVzdCBwYXRoKToiCnJtIC1yZiAiJFAiOyBIT01FPS9yb290IHNoICIkUEtHMS9pbnN0YWxsLnNoIiAtLXByZWZpeCAiJFAiID4gL3RtcC9mLTRjLWluc3QubG9nIDI+JjE7IGVjaG8gIjRDX0JBU0VfUkM9JD8iOyAiJFAvYmluL2xhbmMiIC0tdmVyc2lvbiB8IGhlYWQgLTEKZWNobyAicmVhZG1lIHBhdGhzOiI7IGZpbmQgIiRQIiAtbWF4ZGVwdGggNCAtbmFtZSBSRUFETUUubWQgMj4vZGV2L251bGwKUkVBRE1FPSQoZmluZCAiJFAiIC1tYXhkZXB0aCA0IC1uYW1lIFJFQURNRS5tZCAyPi9kZXYvbnVsbCB8IGhlYWQgLTEpCmlmIFsgLW4gIiRSRUFETUUiIF07IHRoZW4gcm0gLWYgIiRSRUFETUUiOyBta2RpciAtcCAiJFJFQURNRSI7IGZpCkhPTUU9L3Jvb3Qgc2ggIiRQS0cyL2luc3RhbGwuc2giIC0tZm9yY2UgLS1wcmVmaXggIiRQIiA+IC90bXAvZi00Yy11cC5sb2cgMj4mMTsgZWNobyAiNENfVVBHUkFERV9SQz0kPyI7IGdyZXAgLUUgJ2Vycm9yfHVwZ3JhZGV8cm9sbGJhY2t8cmVzdG9yZWR8QVVUT01BVElDfFJlbW92ZSBtYW51YWxseXxiYWNrdXAnIC90bXAvZi00Yy11cC5sb2cgfCB0YWlsIC02CiIkUC9iaW4vbGFuYyIgLS12ZXJzaW9uID4gL3RtcC9mLTRjLXZlci5sb2cgMj4mMTsgZWNobyAiNENfVkVSU0lPTl9SQz0kPyI7IGhlYWQgLTMgL3RtcC9mLTRjLXZlci5sb2cKbHMgLWxkICIkUC9iaW4vbGFuYyIgMj4mMTsgbHMgLWxkICIkUkVBRE1FIiAyPiYxCiIkUC9iaW4vbGFuYyIgZG9jdG9yID4gL3RtcC9mLTRjLWRvYy5sb2cgMj4mMTsgZWNobyAiNENfRE9DVE9SX1JDPSQ/IjsgdGFpbCAtMyAvdG1wL2YtNGMtZG9jLmxvZwplY2hvICJyZWNvdmVyOiByZW1vdmUgY29uZmxpY3QgZGlyICsgcmVpbnN0YWxsIEMrMS9DKzI6IgppZiBbIC1uICIkUkVBRE1FIiBdICYmIFsgLWQgIiRSRUFETUUiIF07IHRoZW4gcm1kaXIgIiRSRUFETUUiIDI+L2Rldi9udWxsOyBmaQpIT01FPS9yb290IHNoICIkUEtHMi9pbnN0YWxsLnNoIiAtLWZvcmNlIC0tcHJlZml4ICIkUCIgPiAvdG1wL2YtNGMtcmVjLmxvZyAyPiYxOyBlY2hvICI0Q19SRUNPVkVSX1JDPSQ/IjsgdGFpbCAtMiAvdG1wL2YtNGMtcmVjLmxvZwoiJFAvYmluL2xhbmMiIC0tdmVyc2lvbiA+IC90bXAvZi00Yy12ZXIyLmxvZyAyPiYxOyBlY2hvICI0Q19SRUNPVkVSX1ZFUlNJT05fUkM9JD8iOyBoZWFkIC0zIC90bXAvZi00Yy12ZXIyLmxvZwoiJFAvYmluL2xhbmMiIGRvY3RvciA+IC90bXAvZi00Yy1kb2MyLmxvZyAyPiYxOyBlY2hvICI0Q19SRUNPVkVSX0RPQ1RPUl9SQz0kPyI7IHRhaWwgLTIgL3RtcC9mLTRjLWRvYzIubG9nCnJtIC1yZiAiJFAiIC9vcHQvbWFuLWMwNCAvcm9vdC9oZWxsbyogL3RtcC9oYyAvdG1wL2QwNGhvbWUKZWNobyAiPT09IE1BTiBGSS1GSVggU1VNTUFSWTogZG9uZSA9PT0iCkU9WlpGSVg7IGVjaG8gJHtFfV9aWgpzeW5jOyBwb3dlcm9mZiAtZgo= | base64 -d > /opt/man-test/fix-fi.sh; bash /opt/man-test/fix-fi.sh
+[?2004l=== MAN FI-FIX START 2026-12-23T08:40:31Z host=man-fi-linux ===
+C04_INSTALL_RC=0
+--- find llvm dirs:
+/opt/man-c04/lib/man/lib/man/llvm
+C04_LLVM_PATH=/opt/man-c04/lib/man/lib/man/llvm
+C04_LANC_PATH=/opt/man-c04/lib/man/bin/lanc
+C04_NEW_RC=0
+C04_VER_RC=0
+lanc 0.1.0 (commit be292d707f52b8bc54568d8424d517691de4a24ac1e49927df1992e77d01c250)
+LLVM ������������`doctor` ��� D4 ���������������������
+host x86_64-unknown-linux-gnu
+C04_DOCTOR_RC=1
+[skip] D14 �������������������������������������������������������������
+[FAIL] D16 (E-DOCTOR-MANIFEST) ���������内����� manifest ������������lib/man/llvm/bin/clang������������������������lib/man/llvm/bin/ld.lld�����������������������lib/man/llvm/bin/llvm-as������������������������lib/man/llvm/bin/llvm-dwarfdump������������������������lib/man/llvm/bin/llvm-objcopy������������见���������lib/man/llvm/lib/libgcc_s.so.1������������������������lib/man/llvm/lib/libstdc++.so.6�����������������������lib/man/llvm/lib/libz.so.1�����������������������lib/man/llvm.bak/bin/clang������������ manifest ���������������������lib/man/llvm.bak/bin/ld.lld������������ manifest ���������������������lib/man/llvm.bak/bin/llvm-as������������ manifest ���������������������lib/man/llvm.bak/bin/llvm-dwarfdump������������ manifest ���������������������lib/man/llvm.bak/bin/llvm-objcopy������������ manifest ������������������������������ 3 ������������ manifest ���������������
+        �������������������������������������������������������� `dist/package.ps1` ��������� manifest
+[skip] D15 doctor ��������������������3.9.9������������������������ `component install` ������
+
+4 errors, 0 warnings
+C04_CHECK_RC=0
+--- D01 bad payload (correct layout):
+BAD_LANC=/opt/pkg-c1-bad/bin/lanc
+lanc 0.1.0 (commit be292d707f52b8bc54568d8424d517691de4a24ac1e49927df1992e77d01c250)
+
+thread 'lanc-main' (1329) panicked at /rustc/20ddd01716a87c0fcf06ae4752d85a4abc15bcdf/library/std/src/io/stdio.rs:1209:9:
+failed printing to stdout: Broken pipe (os error 32)
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+D01_BADPAYLOAD_INSTALL_RC=0
+add this to your shell profile (we did NOT edit it for you):
+  export PATH="/opt/man-c04/bin:$PATH"
+
+then:  lanc doctor
+D01_BADPAYLOAD_VERSION_RC=0
+D01_BADPAYLOAD_DOCTOR_RC=0
+D01_BADPAYLOAD_RECOVER_RC=0
+lanc 0.1.0 (commit 6881e9a3d0b5be7d5e9daeed5185c2c8c0a4bbf12a7972fc89382479b09c3482)
+
+thread 'lanc-main' (1924) panicked at /rustc/20ddd01716a87c0fcf06ae4752d85a4abc15bcdf/library/std/src/io/stdio.rs:1209:9:
+failed printing to stdout: Broken pipe (os error 32)
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+--- D01/4c rollback failure (conflict at old manifest path):
+4C_BASE_RC=0
+lanc 0.1.0 (commit 6881e9a3d0b5be7d5e9daeed5185c2c8c0a4bbf12a7972fc89382479b09c3482)
+
+thread 'lanc-main' (2118) panicked at /rustc/20ddd01716a87c0fcf06ae4752d85a4abc15bcdf/library/std/src/io/stdio.rs:1209:9:
+failed printing to stdout: Broken pipe (os error 32)
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+readme paths:
+/opt/man-c04/lib/man/README.md
+4C_UPGRADE_RC=1
+error: cannot back up lib/man/README.md; upgrade aborted, nothing changed
+4C_VERSION_RC=0
+lanc 0.1.0 (commit 6881e9a3d0b5be7d5e9daeed5185c2c8c0a4bbf12a7972fc89382479b09c3482)
+LLVM 23.1.7
+host x86_64-unknown-linux-gnu
+lrwxrwxrwx 1 root root 29 Dec 23 08:42 /opt/man-c04/bin/lanc -> /opt/man-c04/lib/man/bin/lanc
+drwxr-xr-x 2 root root 4096 Dec 23 08:42 /opt/man-c04/lib/man/README.md
+4C_DOCTOR_RC=1
+[skip] D15 doctor ��������������������3.9.9������������������������ `component install` ������
+
+1 errors, 0 warnings
+recover: remove conflict dir + reinstall C+1/C+2:
+4C_RECOVER_RC=0
+
+then:  lanc doctor
+4C_RECOVER_VERSION_RC=0
+lanc 0.1.0 (commit be292d707f52b8bc54568d8424d517691de4a24ac1e49927df1992e77d01c250)
+LLVM 23.1.7
+host x86_64-unknown-linux-gnu
+4C_RECOVER_DOCTOR_RC=0
+
+0 errors, 0 warnings
+=== MAN FI-FIX SUMMARY: done ===
+ZZFIX_ZZ
+Powering off.
+[  186.419619] reboot: Power down

@@ -86,11 +86,10 @@
       "GL11D-06",
       "GL11D-08",
       "REL-03",
-      "REL-04"
-    ],
-    "missing": [
+      "REL-04",
       "REL-07"
     ],
+    "missing": [],
     "env_blocked": [
       "GL11D-01",
       "GL11D-02",
@@ -104,15 +103,15 @@
     "defect": [],
     "counts": {
       "EVIDENCE_PRESENT": 4,
-      "PARTIAL": 21,
-      "MISSING": 1,
+      "PARTIAL": 22,
+      "MISSING": 0,
       "ENV_BLOCKED": 4,
       "BLOCKED": 1,
       "NOT_RUN": 0,
       "DEFECT": 0
     },
     "release_gate_ready": false,
-    "note": "C+2 readiness（Lead 8a3d4a39 冻结；非 release-ready/未发布）：EVIDENCE 4（REL-01/REL-02/REL-06/GL11D-07）/PARTIAL 21/MISSING 1（REL-07）/ENV 4/BLOCKED 1/DEFECT 0；release_gate_ready=false；Gate-L NOT_PASSED；1.0 未完成；无发布；F-01 CLOSED_BY_REVIEW；IR-26/27/25 CLOSED_BY_REVIEW（P8）；IR-28 OPEN；IR-08 FIXED_AWAITING；F-03/F-04/F-02/H3/29 FI/P0 OPEN；API 回填完成；不写 release-ready/F-04 通过"
+    "note": "C+2 readiness（Lead 8a3d4a39 冻结；非 release-ready/未发布）：EVIDENCE 4（REL-01/REL-02/REL-06/GL11D-07）/PARTIAL 22/MISSING 0/ENV 4/BLOCKED 1/DEFECT 0；REL-07 由 MISSING→PARTIAL（29 FI 部分执行：A 7/7 + Linux 子集 + B07 dnf + Lead Windows；E01/E02 P0 待主线/H3；Windows 注入/C03/物理待；2 gaps 交 Lead/P8；无完整 P0 签核/发布检查表）；release_gate_ready=false；Gate-L NOT_PASSED；1.0 未完成；无发布；F-01 CLOSED；IR-26/27/25 CLOSED；IR-28 OPEN；F-04 带限制关闭待 independent/Lead；F-03/F-02/H3/29 FI/P0 OPEN；不写 release-ready/F-04 全过/29 例通过"
   },
   "ev": {
     "evidence": "docs\\l9.5\\verify-candidate-c2-evidence-regen-plan-2026-12-23-p14.json",
@@ -759,15 +758,16 @@
         "c2_windows_self_contained": "FIXED：full um=454/uuid=9/libs=464；clean Win11 full/Inno hello PASS；Inno 安装树 28/28；inventory -RequireAll28 PASS",
         "fail_closed_audit": "repair 481 fail-closed + audit-packages",
         "strict_findings": 0,
-        "rollback_offline": "C clean VM 离线/回滚（C 证据）；C+1 clean VM 59/0（离线/升级回滚）；C+2 clean VM 未跑；硬断电/磁盘满未做",
+        "rollback_offline": "C+2 clean Linux VM 59/0/2（离线/升级回滚）；Rocky 10.3 33/0/1 + dnf PASS；Lead clean Win11 持久/升级回滚；FI-Linux 硬断电早期/磁盘满/只读/损坏 manifest/回滚失败路径（含 2 gaps）",
         "f01": "CLOSED_BY_REVIEW（元数据）",
-        "rhel_rocky": "Rocky 10.3（RHEL 10 等效；glibc 2.39+）clean VM PASS 33/0；Rocky 9.9（RHEL 9；glibc 2.34）不支持（glibc 2.39/2.38 要求；用户接受并文档化）；RHEL/Rocky 10+ 支持、9 不支持"
+        "rhel_rocky": "Rocky 10.3（RHEL 10 等效；glibc 2.39+）clean VM PASS 33/0；Rocky 9.9（RHEL 9；glibc 2.34）不支持（glibc 2.39/2.38 要求；用户接受并文档化）；RHEL/Rocky 10+ 支持、9 不支持",
+        "fi29": "A 7/7 PASS + Linux 子集 + B07 dnf + Lead Windows；E01/E02/C03/Windows 注入待"
       },
       "gaps": [
-        "F-03/F-04 余项（升级/回滚/持久/C+2 clean Linux VM/RHEL-Rocky/arm64/物理）；C+2 候选未冻结收口",
-        "硬断电/磁盘真满/只读回滚未做；Inno 内部未直接读；independent P8"
+        "F-03/F-04 余项（arm64/物理/Inno 内部/Windows 注入；Linux 后期中断；FI-FIND-01/02 gaps）",
+        "FI 2 gaps（install.sh payload 完整性；fresh 磁盘满半装）交 Lead/P8；F-04 带限制关闭待 independent/Lead；F-03 OPEN"
       ],
-      "next": "F-04/F-03 收口意见（P8/Lead）；C+2 clean Linux VM/离线/回滚余项；CI clean-SDK smoke 接入（IR-27 残余）；不写通过"
+      "next": "FI gaps 处置（Lead/P8/dist 所有者）；Windows FI 批次；E01/E02 主线/H3；不写通过"
     },
     {
       "id": "GL10-S5",
@@ -1178,16 +1178,18 @@
         "source": "dee27428",
         "c1_clean_linux_vm": "C+1 clean VM 59 PASS/0 FAIL/2 NOTE（Ubuntu；离线 -nic none；C→C+1→C 真实升级/回滚；deb 升级；零残留；verify-f04-candidate-c1-clean-vm）",
         "fedora_clean_vm": "28 PASS/0 FAIL（C 资产；Fedora 43；离线；原生 rpm 安装/卸载零残留）",
-        "c2_clean_linux_vm": "未跑（余项）",
+        "c2_clean_linux_vm": "PASS 59/0/2（Ubuntu；离线；C+2 资产；C+1→C+2→回滚 C+1；tar/deb/SBOM/零残留）",
         "c1_clean_vm_evidence": "C+1 clean VM 证据覆盖真实升级/回滚；C+2 = C+1 + package.ps1/smoke；C+2 clean Linux VM 留余项",
         "upgrade_rollback_fixtures": "C clean VM A↔B 夹具失败注入 + C+1 clean VM 真实 C→C+1→C；C+2 未跑",
-        "rhel_rocky": "Rocky 10.3（RHEL 10 等效；glibc 2.39+）clean VM PASS 33/0；Rocky 9.9（RHEL 9；glibc 2.34）不支持（glibc 2.39/2.38 要求；用户接受并文档化）；RHEL/Rocky 10+ 支持、9 不支持"
+        "rhel_rocky": "Rocky 10.3（RHEL 10 等效；glibc 2.39+）clean VM PASS 33/0；Rocky 9.9（RHEL 9；glibc 2.34）不支持（glibc 2.39/2.38 要求；用户接受并文档化）；RHEL/Rocky 10+ 支持、9 不支持",
+        "fi_linux": "FI-Linux：B04 硬断电早期 clean 恢复；B08 只读 PASS/磁盘满半装 gap；D01 旧 tar 截断/备份冲突 fail-safe + payload 损坏 gap；D03/D04/B09/B10/D02/E04 PASS；B07 Rocky 10 dnf PASS"
       },
       "gaps": [
-        "C+2 clean Linux VM/离线/升级-回滚（真实 C+2 包）未跑（C+1 clean VM 59/0 覆盖 C+1 资产；C+2 变更仅 Windows 打包 + smoke）",
-        "硬断电/磁盘真满/只读回滚未做；物理 air-gap 未做；F-03/F-04 余项由 P8/Lead"
+        "arm64 clean VM、物理/真机、物理 air-gap、Windows clean VM FI 注入未做（Lead/用户/ENV_BLOCKED）",
+        "Linux 后期中断（复制/写 manifest）未做；FI-FIND-01/02 gaps 交 Lead/P8；Inno 内部/Windows 升级回滚后快照待 Lead/用户",
+        "F-04 带限制关闭待 independent/Lead 落库；F-03 保持 OPEN"
       ],
-      "next": "C+2 clean Linux VM（可选/余项）；F-04 余项；不写通过"
+      "next": "Windows FI 批次（Lead/用户）；FI-FIND-01/02 定级；F-04 关闭记录落库（independent）；F-03 OPEN；不写通过"
     },
     {
       "id": "REL-05",
@@ -1327,29 +1329,38 @@
       "id": "REL-07",
       "area": "release",
       "item": "发布检查表 / P0 损失签核 / 故障注入（D81 S-5；§18.8 收口）",
-      "status": "MISSING",
+      "status": "PARTIAL",
       "evidence": [
         "设计文档/17-路线图、里程碑与验收.md",
         "设计文档/19-风险登记册与决策记录.md",
         "docs/l7/stability-gate-plan.md",
         "docs/l7/freeze-checklist.md",
-        "docs/l7/release-notes-1.0.md"
+        "docs/l7/release-notes-1.0.md",
+        "docs/l9.5/verify-29fi-execution-plan-2026-12-23.{md,json}",
+        "docs/l9.5/verify-fi-a-group-2026-12-23.{md,json}",
+        "docs/l9.5/verify-fi-linux-vm-2026-12-23.{md,json}",
+        "docs/l9.5/verify-fi-b07-rocky10-dnf-2026-12-23.{md,json}",
+        "docs/l9.5/f04-closure-with-limitations-2026-12-23.md",
+        "docs/l9.5/verify-f04-closure-evidence-review-2026-12-23.md"
       ],
       "measured": {
         "p0_loss_definition_present": true,
         "current_release_checklist_present": false,
         "freeze_checklist_dated": "2026-12-12 (historical)",
         "release_notes_draft_present": true,
-        "fault_injection_tests": false,
+        "fault_injection_tests": "PARTIAL：A 组 7/7 + Linux clean VM 子集（B04/B06/B08/B09/B10/C01/C02/C04/D01/D02/D03/D04/E03/E04）+ B07 dnf + Lead Windows 证据；E01/E02 未执行（P0）；Windows 注入/C03/物理未执行",
         "rollback_smoke": true,
-        "clean_vm_signoff": false
+        "clean_vm_signoff": false,
+        "fi29": "EXECUTED_VERIFY 15 / PARTIAL 11 / NEEDS_MAINLINE 2 / NEEDS_DRILL 1；不写 29/29 通过",
+        "p0_signoff": "无完整 P0 四类逐项签核；P0 不 waiver（E01/E02 待主线/H3；Windows/Linux 后期/回滚失败路径待补）；2 gaps（FI-FIND-01/02）交 Lead/P8"
       },
       "gaps": [
-        "无覆盖 D103/当前 1.0 范围的发布检查表与签核记录（freeze-checklist 为 2026-12-12 历史）",
-        "无 P0 损失故障注入/回滚演练；无\"数据损坏/静默错值/无法启动/无法回滚\"逐项签核",
+        "无覆盖 D103/当前 1.0 范围的发布检查表与 P0 四类逐项签核记录（freeze-checklist 为 2026-12-12 历史；Lead/用户定稿）",
+        "P0 静默错值 E01/E02 未执行（候选 commit conformance/差分/探针；H3 8h 今晚 22:00）；P0 无法启动/无法回滚的 Windows 注入与 Linux 后期中断未做",
+        "FI 2 gaps（D01 payload 完整性；B08 fresh 磁盘满半装）待 Lead/P8；C03 抓包窗口；物理/arm64 用户签",
         "发布由用户决定；本线不宣称发布就绪"
       ],
-      "next": "可立即准备：发布前检查清单草案（本线可出）+ 故障注入用例（需 dist/发布线配合）；Lead 定稿后作为候选发布门"
+      "next": "29 例：本轮已执行 A 7/7 + Linux 子集 + B07 dnf + Lead Windows 证据；E01/E02 主线/H3；Windows 注入 Lead/用户；C03 窗口；P0 不 waiver；2 gaps 交 Lead/P8；F-04 带限制关闭待 independent/Lead；F-03 OPEN；不写通过"
     }
   ],
   "c1_deltas": [
@@ -1505,5 +1516,43 @@
       "official_checksum_match": true
     },
     "f04_residuals_after": "RHEL/Rocky 10+ 支持 / 9 不支持（文档化；用户接受）；余项：arm64、物理/真机、物理 air-gap、Inno 内部未直接读、硬断电/磁盘满（F-02）；F-04 关闭口径待 Lead/用户/P8（用户选“带限制关闭”口径；RHEL/Rocky 9 边界待入限制）；不写 F-04 全过/关闭"
+  },
+  "fi29": {
+    "plan": "docs/l9.5/verify-29fi-execution-plan-2026-12-23.{md,json}",
+    "a_group": "7/7 PASS（verify-fi-a-group-2026-12-23.{md,json}）",
+    "linux_fi": "49 PASS/4 FAIL（4 脚本 bug）→ fix 修正；B04 硬断电早期恢复 clean；D03/C04/D04/B09/B10/D02/E04 等；verify-fi-linux-vm-2026-12-23.{md,json}",
+    "b07_dnf": "PASS（Rocky 10.3；SELinux Enforcing；dnf install/remove 离线本地 rpm；零残留/AVC=0；verify-fi-b07-rocky10-dnf-*）",
+    "gaps": [
+      "FI-FIND-01（D01：install.sh 无 payload 完整性校验；0 字节 lanc 照装；version 无输出 rc0/doctor rc0；恢复可用）→ F-02 余项，交 Lead/P8",
+      "FI-FIND-02（B08：fresh 磁盘满半装，无 manifest；--uninstall/--force 拒绝，需手工 rm）→ F-02 余项，交 Lead/P8"
+    ],
+    "executed_counts": {
+      "EXECUTED_VERIFY": 15,
+      "PARTIAL": 11,
+      "NEEDS_MAINLINE": 2,
+      "NEEDS_DRILL": 1
+    },
+    "pending": [
+      "E01/E02 P0（主线/H3 22:00；不 waiver）",
+      "C03 抓包（窗口/签）",
+      "Windows clean VM 注入（Lead/用户）",
+      "物理/arm64（ENV_BLOCKED/用户签）",
+      "Inno 内部（限制）"
+    ],
+    "verdict": "部分执行；不写 29/29 通过；不默认 waiver；P0 不 waiver；2 gaps 交 Lead/P8"
+  },
+  "f04_closure": {
+    "record": "docs/l9.5/f04-closure-with-limitations-2026-12-23.md（Lead；用户 16:1x 签核）",
+    "verify_review": "docs/l9.5/verify-f04-closure-evidence-review-2026-12-23.md（证据存在/一致/限制复核；不代签）",
+    "status": "F-04 带限制关闭待 independent 最终复核 + Lead/用户落库；F-03 保持 OPEN；不写 F-04 全过",
+    "limits": [
+      "物理/真机/物理 air-gap ENV_BLOCKED",
+      "arm64 clean VM 未跑",
+      "Inno 内部未直接读",
+      "硬断电/磁盘满：本轮 Linux FI 子集已做（早期硬断电/磁盘满/只读；含 2 gaps）；Windows 侧待 Lead/用户",
+      "clean Win11 同一 VM/无 checkpoint",
+      "RHEL/Rocky 9 不支持（glibc 2.34；10+ 支持）",
+      "C 历史无 SBOM；self-consistency"
+    ]
   }
 }

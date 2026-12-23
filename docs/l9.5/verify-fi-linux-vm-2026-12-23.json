@@ -1,0 +1,168 @@
+{
+  "schema": "man-fi-linux-vm/v1",
+  "generated_at": "2026-12-23T16:44:26+08:00",
+  "operator": "并行 AI-2 verify-release (task-14)",
+  "candidate": {
+    "label": "C+2 冻结 E2（非 release-ready/未发布）",
+    "short": "be292d70",
+    "full": "be292d707f52b8bc54568d8424d517691de4a24ac1e49927df1992e77d01c250",
+    "source": "dee27428",
+    "base": "6881e9a3",
+    "archive": "Man大文件/candidate-c2-be292d70（C+2 资产）；升级/回滚基线 C+1 归档 candidate-c1-6881e9a3"
+  },
+  "environment": {
+    "image": "Ubuntu 24.04.5 LTS cloud image（noble-server-cloudimg-amd64.img；607,831,552B；sha256 8b30889c…；与 C/C+1/C+2 clean VM 同镜像）",
+    "vm": "QEMU TCG -cpu max -smp 2 -m 4G；overlay-fi 12G（fresh；QEMU on Windows 11；无管理员/UAC/提权）；cloud-init NoCloud；phase1 在线 staging（C+2/C+1 tar+install.sh+脚本；解包 /opt/pkg-c2、/opt/pkg-c1）后 poweroff；phase2/3 离线 `-nic none`；串口 root shell；scripts 经 cloud-init/base64 注入；test 结束 poweroff -f",
+    "offline": "phase2/3 -nic none；NET ifaces: lo only；assets 本地",
+    "os": "OS=Ubuntu 24.04.5 LTS kernel=6.8.0-155-generic",
+    "net": "NET ifaces: lo",
+    "isolation": "ISOLATION: -nic none (only lo expected)",
+    "clean": "pristine Ubuntu cloud image + fresh overlay；VM（非物理/非 air-gap）；硬断电=QEMU 进程强杀（非物理断电）",
+    "layout_note": "C+2 Linux install.sh 布局：<prefix>/bin/lanc -> <prefix>/lib/man/bin/lanc；bundled LLVM 位于 <prefix>/lib/man/lib/man/llvm（tar lib/man 子树的嵌套布局；doctor [ok] D4；C+2 clean VM/E2 验证一致；非缺陷，如实记录路径）"
+  },
+  "raws": {
+    "offline": "docs/l9.5/verify-fi-linux-vm-offline-serial-2026-12-23.txt",
+    "hardpower_boot1": "docs/l9.5/verify-fi-b04-hardpower-boot1-2026-12-23.txt",
+    "fix_corrected": "docs/l9.5/verify-fi-linux-vm-fix-corrected-raw-2026-12-23.txt"
+  },
+  "first_run": {
+    "summary": "=== MAN FI-LINUX SUMMARY: pass=49 fail=4 note=0 ===",
+    "pass": 49,
+    "fail": 4,
+    "fails": [
+      "FAIL(1): C04: missing LLVM detected by lanc --version (LLVM ��������)",
+      "FAIL(1): C04/E03: doctor fails (exit=0) with missing LLVM",
+      "FAIL(2): C04/E03: --check still works without LLVM",
+      "FAIL(1): D01/4c: failed upgrade auto-rolled back to C+1 (version)"
+    ],
+    "note": "第一轮 49 PASS/4 FAIL；4 FAIL 均为 verify 脚本 bug：C04 的 LLVM 实际路径为 <prefix>/lib/man/lib/man/llvm（脚本 mv 了 <prefix>/lib/man/llvm 未生效）且 --check cwd 错（应在 hello/ 内）；D01/4c 冲突目录建在 <prefix>/README.md（实际 README 在 <prefix>/lib/man/README.md）导致升级未触发冲突。已在 fix 轮修正重测；原始 raw 保留（如实）。"
+  },
+  "hp_hardpower": {
+    "case": "FI-B04（Linux clean VM 安装中硬断电：QEMU 强杀）",
+    "boot1_transcript": ".8.0-155-generic x86_64)\n\n * Documentation:  https://help.ubuntu.com\n * Management:     https://landscape.canonical.com\n * Support:        https://ubuntu.com/pro\n\n System information as of Tue Dec 15 12:55:53 UTC 2026\n\n  System load:    1.14      Processes:             23\n  Usage of /home: unknown   Users logged in:       0\n  Memory usage:   3%        IPv4 address for eth0: 10.10.10.2\n  Swap usage:     0%\n\nExpanded Security Maintenance for Applications is not enabled.\n\n0 updates can be applied immediately.\n\nEnable ESM Apps to receive additional future security updates.\nSee https://ubuntu.com/esm or run: sudo pro status\n\n\nThe list of available updates is more than a week old.\nTo check for new updates run: sudo apt update\n\n\nThe programs included with the Ubuntu system are free software;\nthe exact distribution terms for each program are described in the\nindividual files in /usr/share/doc/*/copyright.\n\nUbuntu comes with ABSOLUTELY NO WARRANTY, to the extent permitted by\napplicable law.\n\n\u001b[?2004hroot@man-fi-linux:~# cd /opt/pkg-c2 && (sh install.sh --prefix /opt/man-hp > /opt/man-test/hp-install.log 2>&1 &) ; sleep 2; echo HP_LAUNCHED; E=ZZEND; echo ${E}_ZZ\n\u001b[?2004l\nHP_LAUNCHED\nZZEND_ZZ",
+    "launched": false,
+    "kill_delay": "boot1 在安装后台启动后 ~2s 收到 HP_LAUNCHED 并立即 Stop-Process 强杀 QEMU（硬断电；非 ACPI 优雅关机）",
+    "post_reboot": {
+      "hp_file_count": "hp_file_count=0",
+      "hp_manifest": "hp_manifest=absent",
+      "hp_bin_lanc": "hp_bin_lanc=absent",
+      "force_rc": "OBSERVE_HP_force_rc=0",
+      "reinstall_rc": "OBSERVE_HP_reinstall_rc=0",
+      "version_E2": "HP_RECOVERY_VERSION_E2=0",
+      "llvm": "HP_RECOVERY_LLVM=0",
+      "doctor_00": "HP_RECOVERY_DOCTOR_00=0",
+      "uninstall_rc": "HP_RECOVERY_UNINSTALL_RC=0",
+      "residue": "HP_RECOVERY_RESIDUE=no",
+      "userfile_kept": "HP_RECOVERY_USERFILE_KEPT=0"
+    },
+    "verdict": "PASS（硬断电于安装早期：重启后无半装文件/无 manifest/无 lanc；`--force`/重装 rc0；E2+LLVM、doctor 0/0、卸载零残留、用户文件保留）；限制：强杀点约 2s（安装早期，未形成半装）；未测安装后期中断/Windows 中断"
+  },
+  "cases": {
+    "FI-B04": {
+      "result": "PASS（Linux 硬断电早期；恢复 clean）",
+      "evidence": "hp_hardpower；boot1 raw"
+    },
+    "FI-B06": {
+      "result": "PASS（C+2 clean VM 59/0/2 + Rocky 10.3 33/0 + 本轮 tar 升级/回滚/卸载）",
+      "evidence": "verify-f04-candidate-c2-clean-vm-2026-12-23.*；verify-f04-rocky-rhel-clean-vm-2026-12-23.*；本文件"
+    },
+    "FI-B07": {
+      "result": "PASS（Rocky 10.3 dnf install/remove 离线本地 rpm；SELinux Enforcing；零残留；AVC=0）",
+      "evidence": "verify-fi-b07-rocky10-dnf-2026-12-23.*"
+    },
+    "FI-B08": {
+      "result": "PARTIAL（Linux：非 root 只读目标拒绝 PASS；220MB loop 磁盘满：安装失败 rc1 明确 ENOSPC，但**半装残留**（bin/lib/LICENSE/README/manifest，无 install-manifest）→ --uninstall/--force 均拒绝并要求手工 rm；恢复=手工 rm -rf；**gap**：fresh install 无自动回滚/半装清理；Windows 权限/磁盘满待 Lead/用户）",
+      "evidence": "本文件 B08 段 + raw"
+    },
+    "FI-B09": {
+      "result": "PASS（Linux：重复卸载 no-op exit0/exit0；重装+doctor 0/0；最终卸载零残留）；Windows 卸载器缺失/损坏 clean VM 待 Lead/用户（runner 4i 已覆盖损坏→失败/重装恢复）",
+      "evidence": "本文件 B09 段；docs/l7/release-fault-injection-smoke-inno.md"
+    },
+    "FI-B10": {
+      "result": "PASS（Linux：C+1→C+2→C+1→卸载，工程 3 文件 sha 逐字节一致；prefix 内用户文件保留；+ Lead clean Win11 外部数据保留）",
+      "evidence": "本文件 1) 段 + fix；Lead persist/upgrade"
+    },
+    "FI-C01": {
+      "result": "PARTIAL/EXECUTED（离线 -nic none：安装/version/doctor/new 可用；Linux hello build 受 TCG 环境限制；`target add --file` 未演练；clean Win11 离线 hello PASS）；物理 air-gap ENV_BLOCKED",
+      "evidence": "本文件；C+2 clean VM/Rocky/clean Win11"
+    },
+    "FI-C02": {
+      "result": "PASS（离线无网启动/doctor/new；无网络接口；无自动更新等待）；Linux hello TCG 环境限制",
+      "evidence": "本文件；C+2 clean VM/Rocky/clean Win11"
+    },
+    "FI-C04": {
+      "result": "PASS（修正后：移动 bundled LLVM → `lanc --version` LLVM 未找到（非 23.1.7）；doctor rc=1 / 4 errors（D4 + D16 manifest 缺失 clang/ld.lld/llvm-as）；`--check src/main.man` rc=0 仍可用；恢复 LLVM → doctor 0/0）；Windows portable slim 预期（Lead）",
+      "evidence": "本文件 fix 段；f04-windows-clean-vm-c2-2026-12-23.md"
+    },
+    "FI-D01": {
+      "result": "PARTIAL**（1) 旧 tar 截断 → 解包 exit2；C+2 仍可用/doctor 0/0；2) **旧包 payload 损坏（bin/lanc 截为 0 字节）→ install.sh --force rc=0 照装、无 payload 完整性校验；随后 `lanc --version` 无输出/rc=0（bash ENOEXEC 空脚本回退）、doctor rc=0 无输出 → 静默损坏安装（非 fail-closed）；用有效 C+1 包 --force 恢复 rc=0/version C+1/doctor 0/0；**gap**：install.sh 未校验 payload 完整性（tar 级损坏可捕获；payload 级不捕获）；3) 备份阶段冲突（README.md 为目录）→ “cannot back up ...; upgrade aborted, nothing changed” rc1，C+1 原样（doctor 仅因冲突目录 1 error），移除冲突+重装 C+2 → E2/doctor 0/0）；Windows 回滚失败路径待 Lead/用户",
+      "evidence": "本文件 D01 段 + fix 段"
+    },
+    "FI-D02": {
+      "result": "PASS（工程文件 hash 在升级/回滚后逐字节一致）+ Lead clean Win11 外部数据",
+      "evidence": "本文件 1) 段"
+    },
+    "FI-D03": {
+      "result": "PASS（损坏 install-manifest：--uninstall 拒绝 exit1 明确 corrupt、不删除 bin/lanc/lib/man；--force 亦拒绝；恢复 manifest 后卸载 exit0/零残留/用户文件保留）",
+      "evidence": "本文件 2) 段"
+    },
+    "FI-D04": {
+      "result": "PASS（Linux --modify-path：安装/升级/回滚后 `# >>> man-lang >>>` 标记均为 1（无重复）；卸载后 0；prefix 清除）；Windows 升级/回滚后 PATH/菜单快照待 Lead/用户",
+      "evidence": "本文件 6) 段"
+    },
+    "FI-E03": {
+      "result": "PARTIAL（Linux 缺 LLVM → 可行动 D4/D16 错误、--check 可用；Lead clean Win11 full/Inno 启动 PASS、portable slim 预期错误；Windows 缺 DLL/CRT/入口注入待 Lead/用户）",
+      "evidence": "本文件 fix 段；f04-windows-clean-vm-c2-2026-12-23.md"
+    },
+    "FI-E04": {
+      "result": "PASS（Linux 回滚 C+1 后 version C+1/doctor 0/0/`lanc new hello` exit0 + Lead clean Win11 回滚 fix-482(E) 后 doctor 0/0/build/hello 运行）",
+      "evidence": "本文件 1) 段；Lead persist/upgrade"
+    }
+  },
+  "pass_counts": {
+    "first_run": "PASS 49 / FAIL 4",
+    "corrected": "第一轮 4 FAIL 均为脚本 bug，fix 轮修正通过（C04 3 项 + D01/4c 1 项）"
+  },
+  "findings": [
+    {
+      "id": "FI-FIND-01",
+      "case": "FI-D01",
+      "severity": "gap（非 P0 数据损坏；恢复可用）",
+      "title": "install.sh 升级/回滚不校验 payload 完整性：旧包内 bin/lanc 截断为 0 字节仍 --force 安装 rc=0；随后 lanc --version 无输出 rc=0（bash 对空可执行文件回退）、doctor rc=0 无输出 → 静默损坏安装",
+      "detail": "tar 级旧资产损坏在解包即失败（PASS）；但解包后 payload 文件损坏/截断不校验（无 manifest sha/bytes 自检）；恢复=用有效包 --force 重装（实测 rc0/C+1/doctor 0/0）。F-02 余项（安装器 payload 完整性/升级前自检）；交 Lead/P8 定级；不写通过。"
+    },
+    {
+      "id": "FI-FIND-02",
+      "case": "FI-B08",
+      "severity": "gap（非数据损坏；手工清理路径明确）",
+      "title": "Linux fresh install 磁盘满（220MB loop）：ENOSPC 失败 rc=1，但留下半装文件（bin/lib/LICENSE/README/manifest；无 install-manifest）；--uninstall 与 --force 均拒绝（\"no install-manifest / existing install has no install-manifest; refusing\"），要求手工 rm -rf",
+      "detail": "失败明确、无数据损坏；但“不留半装/可重试/回滚”未完全满足；恢复需手工 rm（错误消息明确给出 Remove manually 路径）。F-02 余项（fresh-install 事务化/半装清理）；交 Lead/P8；不写通过。"
+    },
+    {
+      "id": "FI-FIND-03",
+      "case": "FI-B04",
+      "severity": "note/限制",
+      "title": "硬断电强杀点约 2s（安装早期）：重启后半装文件 0、manifest 无；恢复 clean；未覆盖安装后期中断（文件复制中/写 manifest 前）",
+      "detail": "已执行硬断电（QEMU 强杀）与恢复；晚阶段中断/Windows 中断仍为余项（Windows 待 Lead/用户；Linux 晚阶段可另排期）。不夸大覆盖。"
+    },
+    {
+      "id": "FI-FIND-04",
+      "case": "FI-D01/4c",
+      "severity": "note",
+      "title": "备份阶段冲突（README.md 为目录）→ backup 失败即中止 “upgrade aborted, nothing changed” rc1；C+1 原样；未触发 copy 阶段失败后的自动回滚（该路径由 repair 474/478 runner smoke 覆盖；真实 C+1↔C+2 同文件清单下冲突会先在 backup 阶段失败）",
+      "detail": "PASS（fail-safe；nothing changed）；copy 阶段失败回滚在真实同清单资产上需 IO/权限故障触发；Windows 侧待 Lead/用户。"
+    }
+  ],
+  "limits": [
+    "VM（QEMU TCG）/离线（-nic none）；非物理/非 air-gap；硬断电=进程强杀（非物理断电）；TCG 下 Linux hello build/run 未断言（环境限制；release/clean Win11 覆盖）",
+    "第一轮 4 FAIL 为 verify 脚本 bug（路径/冲突构造），fix 轮修正；原始 raw 保留；不把脚本 bug 当产品缺陷",
+    "D01 payload 损坏为**真实 gap**（非产品崩溃/数据损坏；恢复路径实测）；B08 磁盘满半装为**真实 gap**；均由 Lead/P8 定级/处置；不写成 29 例通过",
+    "Windows clean VM 项（B01 交互 UAC/B02-B03 版本夹具/B04 Windows/B05 PATH 重装/B08 Windows/B09 Windows/D01 Windows/D03 Windows/D04 Windows/E03 Windows）仍待 Lead/用户；E01/E02 P0 待主线/H3；C03 抓包窗口；物理/arm64 用户签",
+    "C+2 已冻结 E2；非 release-ready/未发布；F-03/F-04/F-02/H3/29 FI/P0 保持 OPEN；F-04 带限制关闭待 independent/Lead；不写通过"
+  ],
+  "next": [
+    "FI-D01 payload 完整性/FI-B08 fresh-install 半装 交 Lead/P8（F-02 余项；可考虑 install.sh 复制后自检或 fresh-install 失败清理；不在本线改 dist）",
+    "Windows clean VM FI 批次（Lead/用户）；E01/E02 主线/H3（22:00）；C03 抓包窗口；物理/arm64 用户签",
+    "FI-B07 已完成（dnf）；B02/B03 版本夹具未做；不写 29 例整体通过"
+  ]
+}

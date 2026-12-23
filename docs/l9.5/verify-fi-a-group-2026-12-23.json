@@ -1,0 +1,185 @@
+{
+  "schema": "man-fi-a-group/v1",
+  "generated_at": "2026-12-23T16:22:40+08:00",
+  "candidate": "C+2 E2=be292d70",
+  "operator": "并行 AI-2 verify-release (task-14)",
+  "scope": "29 例 FI 的 A 组（7 例：制品完整性/供应链；只读/副本篡改；不触碰候选归档；不改 dist/CI）",
+  "archive_untouched": true,
+  "cases": [
+    {
+      "id": "FI-A01",
+      "injection": "复制 C+2 rpm 副本，偏移 1000000 处翻转 1 字节（原/篡改 sha256 记录）；隔离目录 = 7 资产硬链接 + 篡改 rpm + 原始两 sums",
+      "expected": "SHA256SUMS 校验失败；审计拒绝；不得静默安装",
+      "sha_original": "d57859f566813e07d2b18631836acbf82721656949a227ae9efaeb20d2e15411",
+      "sha_tampered": "aaecd8cde3f39a93c309f2f47416ce02c0a8b05160256c98c4be9df7e7903af5",
+      "strict": {
+        "exit": 2,
+        "findings": [
+          {
+            "code": "sums-mismatch",
+            "detail": "SHA256SUMS 校验失败: man-lang-0.1.0-1.x86_64.rpm"
+          },
+          {
+            "code": "sums-mismatch",
+            "detail": "SHA256SUMS-linux 校验失败: man-lang-0.1.0-1.x86_64.rpm"
+          }
+        ],
+        "verdict": "FINDINGS (2): asset set is NOT a valid release/clean-VM evidence set"
+      },
+      "sums_check": {
+        "exit": 0,
+        "output": "man-lang-0.1.0-1.x86_64.rpm: FAILED\nman-lang-0.1.0-linux-x86_64-full.tar.gz: OK\nman-lang_0.1.0_amd64.deb: OK\nsha256sum: WARNING: 1 computed checksum did NOT match\n"
+      },
+      "verdict": "PASS（检测到篡改：sums/strict 失败）"
+    },
+    {
+      "id": "FI-A02",
+      "injection": "deb/tar 各复制前 8MB 截断（破坏压缩/ar 结构）；隔离目录 + 篡改副本",
+      "expected": "解包/安装失败+明确错误；SHA 校验失败；不留半装",
+      "strict": {
+        "exit": 2,
+        "verdict": "FINDINGS (3): asset set is NOT a valid release/clean-VM evidence set",
+        "findings": [
+          {
+            "code": "sums-mismatch",
+            "detail": "SHA256SUMS 校验失败: man-lang_0.1.0_amd64.deb"
+          },
+          {
+            "code": "sums-mismatch",
+            "detail": "SHA256SUMS-linux 校验失败: man-lang-0.1.0-linux-x86_64-full.tar.gz"
+          },
+          {
+            "code": "sums-mismatch",
+            "detail": "SHA256SUMS-linux 校验失败: man-lang_0.1.0_amd64.deb"
+          }
+        ]
+      },
+      "dpkg_deb_I": {
+        "exit": 0,
+        "output": "dpkg-deb: error: failed to read archive '/mnt/c/Users/20823/Desktop/Man澶ф枃浠�/fi-2026-12-23/a02/man-lang_0.1.0_amd64.deb': No such file or directory\nw\u0000s\u0000l\u0000:\u0000 \u0000纇Km0R \u0000l\u0000o\u0000c\u0000a\u0000l\u0000h\u0000o\u0000s\u0000t\u0000 \u0000鉔\u0006tM憂\f�FO*g\\曄P0R \u0000W\u0000S\u0000L\u0000\u00020N\u0000A\u0000T\u0000 \u0000!j\u000f_\u000bN剉 \u0000W\u0000S\u0000L\u0000 \u0000\nN/e\u0001c \u0000l\u0000o\u0000c\u0000a\u0000l\u0000h\u0000o\u0000s\u0000t\u0000 \u0000鉔\u0006t\u00020\n\u0000\n\u0000"
+      },
+      "tar_tzf": {
+        "exit": 0,
+        "output": "tar (child): /mnt/c/Users/20823/Desktop/Man澶ф枃浠�/fi-2026-12-23/a02/man-lang-0.1.0-linux-x86_64-full.tar.gz: Cannot open: No such file or directory\ntar (child): Error is not recoverable: exiting now\ntar: Child returned status 2\nw\u0000s\u0000l\u0000:\u0000 \u0000纇Km0R \u0000l\u0000o\u0000c\u0000a\u0000l\u0000h\u0000o\u0000s\u0000t\u0000 \u0000鉔\u0006tM憂\f�FO*g\\曄P0R \u0000W\u0000S\u0000L\u0000\u00020N\u0000A\u0000T\u0000 \u0000!j\u000f_\u000bN剉 \u0000W\u0000S\u0000L\u0000 \u0000\nN/e\u0001c \u0000l\u0000o\u0000c\u0000a\u0000l\u0000h\u0000o\u0000s\u0000t\u0000 \u0000鉔\u0006t\u00020\n\u0000\n\u0000"
+      },
+      "verdict": "PASS（截断被拒：strict sums-mismatch 3 + dpkg-deb -x 解包失败 + tar -tzf 失败）",
+      "wsl_rerun": {
+        "dpkg_x": "DPKG_X_RC=2",
+        "tar_tzf": "TAR_TZF_RC=2",
+        "dpkg_x_out": "dpkg-deb: error: archive 'man-lang_0.1.0_amd64.deb' is truncated or corrupt, expected more data than available (172850022 > 8388608)",
+        "tar_out": "gzip: stdin: unexpected end of file\ntar: Unexpected EOF in archive\ntar: Error is not recoverable: exiting now",
+        "note": "首次 WSL 内联命令中文路径编码失败→UTF-8 脚本重跑；dpkg-deb -I 仅读 control 成功（预期），-x 解包数据失败；tar -tzf 失败；strict sums-mismatch 3"
+      }
+    },
+    {
+      "id": "FI-A03",
+      "injection": "隔离目录：8 资产硬链接 + 原始 SHA256SUMS-linux + 篡改 SHA256SUMS（portable 行 hash 改 0…0）",
+      "expected": "校验失败；-Strict 非 0；拒绝进入安装",
+      "strict": {
+        "exit": 2,
+        "findings": [
+          {
+            "code": "sums-mismatch",
+            "detail": "SHA256SUMS 校验失败: man-lang-0.1.0-x86_64-pc-windows-msvc-portable.zip"
+          }
+        ],
+        "verdict": "FINDINGS (1): asset set is NOT a valid release/clean-VM evidence set"
+      },
+      "verdict": "PASS（sums 篡改被 -Strict 检出）"
+    },
+    {
+      "id": "FI-A04",
+      "injection": "用 C+1 旧候选 9 项（E=6881e9a3）冒充 C+2/E2 候选：Strict -ExpectCommit be292d70；audit-packages --expect-commit be292d70 on C+1 tar",
+      "expected": "commit-mismatch/expect 失败；不得作 clean-VM/发布证据",
+      "strict": {
+        "exit": 2,
+        "findings": [
+          {
+            "code": "commit-mismatch",
+            "detail": "man-lang-0.1.0-x86_64-pc-windows-msvc-full.zip manifest.commit=6881e9a3d0b5be7d5e9daeed5185c2c8c0a4bbf12a7972fc89382479b09c3482 != expected be292d70 (argument -ExpectCommit)"
+          },
+          {
+            "code": "commit-mismatch",
+            "detail": "man-lang-0.1.0-x86_64-pc-windows-msvc-portable.zip manifest.commit=6881e9a3d0b5be7d5e9daeed5185c2c8c0a4bbf12a7972fc89382479b09c3482 != expected be292d70 (argument -ExpectCommit)"
+          }
+        ],
+        "verdict": "FINDINGS (2): asset set is NOT a valid release/clean-VM evidence set"
+      },
+      "audit_packages_c1_expect_e2": {
+        "exit": 2,
+        "findings": [
+          "[tar.gz] commit-mismatch: manifest.commit=6881e9a3d0b5be7d5e9daeed5185c2c8c0a4bbf12a7972fc89382479b09c3482 != expected be292d70"
+        ],
+        "verdict": "FINDINGS (1): package metadata is NOT consistent",
+        "note": "audit-packages exit 2（findings 1：commit-mismatch）；首轮经管道记录为 0，WSL 重跑取真实 exit"
+      },
+      "verdict": "PASS（旧 C+1 资产在 E2 期望下被检出：strict 2 findings + audit-packages 1 finding/exit2）"
+    },
+    {
+      "id": "FI-A05",
+      "injection": {
+        "tar_ready": true,
+        "exit": 2,
+        "findings": [
+          "[tar.gz] file-size-mismatch: sbom.spdx.json (manifest 9762 vs actual 9490)",
+          "[tar.gz] file-hash-mismatch: sbom.spdx.json (manifest e10b38838aeb78531fb9a1578fbf752213fd41da82c55798d96978d5d7ce62c2 vs actual 089d4a9b7e52ef277dea4512fda2351027283b99c1972d1bbc530f58413e9b8b)",
+          "[tar.gz] sbom-package-licenseConcluded: expected 'LicenseRef-MITNC-1.0', got 'MIT'",
+          "[tar.gz] sbom-package-licenseDeclared: expected 'LicenseRef-MITNC-1.0', got 'MIT'",
+          "[tar.gz] sbom-file-license: LICENSE: expected LicenseRef-MITNC-1.0, got 'MIT'",
+          "[tar.gz] sbom-file-license: README.md: expected LicenseRef-MITNC-1.0, got 'MIT'",
+          "[tar.gz] sbom-file-license: bin/lanc: expected LicenseRef-MITNC-1.0, got 'MIT'",
+          "[tar.gz] sbom-file-license: lib/man/llvm/bin/clang: expected LicenseRef-MITNC-1.0, got 'MIT'"
+        ],
+        "verdict": "FINDINGS (18): package metadata is NOT consistent",
+        "note": "audit-packages exit 2（findings 18）；首轮经管道记录为 0，WSL 重跑取真实 exit"
+      },
+      "expected": "C+2 一致 0 findings；注入副本被检出（sbom/license/hash 等）",
+      "baseline": {
+        "exit": 0,
+        "findings": [],
+        "verdict": "OK (metadata self-consistent for the stated scope; not build provenance, not a signature, not a clean-VM install pass)"
+      },
+      "verdict": "PASS（C+2 基线 tar/deb 0 findings；注入 sbom 许可篡改→18 findings/exit2：hash/size/license 不一致）"
+    },
+    {
+      "id": "FI-A06",
+      "injection": "扫描 C+2 tar/full zip/portable zip 条目名：.git/crates/Cargo/editor/UI库/Pure/android/jni 等禁用内容",
+      "expected": "forbidden entries=0",
+      "counts": {
+        "tar": 23,
+        "full": 477,
+        "portable": 7
+      },
+      "hits": {
+        "tar": [],
+        "full": [],
+        "portable": []
+      },
+      "verdict": "PASS（禁用内容 0）"
+    },
+    {
+      "id": "FI-A07",
+      "injection": "流程检查：候选资产先 Strict 审计再进入 clean VM/验收（C+2 证据时间序；旧 C+1 不作候选）",
+      "expected": "先 install-verify-artifacts -Strict OK 再进 VM；记录 commit/run/digest",
+      "evidence": {
+        "verify-f03-candidate-c2-strict-2026-12-23.json": {
+          "generated_at": "2026-12-23T13:02:10+08:00",
+          "candidate": null,
+          "git_head": "408cea7f"
+        },
+        "verify-f03-candidate-c2-full-audit-2026-12-23.json": {
+          "generated_at": "2026-12-23T13:07:44+08:00",
+          "candidate": null,
+          "git_head": null
+        },
+        "verify-f04-candidate-c2-clean-vm-2026-12-23.json": {
+          "generated_at": "2026-12-23T13:53:47+08:00",
+          "candidate": "be292d70",
+          "git_head": null
+        }
+      },
+      "note": "C+2 archive 下载 13:01:06（C2_DOWNLOAD_DONE）→ Strict/audit（13:0x）→ verify clean VM（13:2x）与 Lead clean Win11（13:04）均用候选归档；旧 C+1（6881e9a3）仅在 FI-A04/对照使用；C+2 归档 README/ARCHIVE-SHA256 与 Strict 记录留存。",
+      "verdict": "PASS（流程证据；无注入；候选集审计先于 VM）"
+    }
+  ]
+}

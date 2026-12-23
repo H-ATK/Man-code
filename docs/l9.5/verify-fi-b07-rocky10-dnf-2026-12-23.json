@@ -1,0 +1,25 @@
+{
+  "schema": "man-fi-b07-rocky10-dnf/v1",
+  "generated_at": "2026-12-23T16:45:00+08:00",
+  "operator": "并行 AI-2 verify-release (task-14)",
+  "case": "FI-B07（Fedora/RHEL 真实 dnf 安装/升级/卸载/SELinux）",
+  "candidate": "C+2 冻结 E2=be292d70（源 F2b=dee27428；base C+1 E=6881e9a3）；C+2 非 release-ready/未发布",
+  "environment": {
+    "image": "Rocky-10-GenericCloud-Base-10.3-20261112.0.x86_64.qcow2（568,000,512B；sha256 68eae06d402c8b19e7dca06e85bdc43a3476089afa3ee20d93d0d43cf9871e9e；官方 latest CHECKSUM 匹配；同 RHEL/Rocky 10 镜像证据 verify-f04-rocky-images）",
+    "vm": "QEMU TCG -cpu max -smp 2 -m 4G；fresh overlay；cloud-init phase1 在线仅下载 c2-rpm 后 poweroff；phase2 离线 `-nic none`；串口 root shell 运行 run-dnf.sh（UTF-8 base64 注入；VM 内）",
+    "os": "Rocky Linux 10.3 (Red Quartz)；kernel 6.12.0-264.16.1.el10_3.x86_64（Rocky 10 实测）",
+    "selinux": "Enforcing",
+    "dnf": "4.20.0"
+  },
+  "asset": {"rpm": "Man大文件/candidate-c2-be292d70/man-lang-0.1.0-1.x86_64.rpm（129,311,749B；sha256 d57859f5…）", "offline": "本地 rpm；dnf --disablerepo='*' --nogpgcheck"},
+  "steps": [
+    {"step": "dnf install -y --disablerepo='*' --nogpgcheck /opt/man-test/c2-rpm.rpm", "rc": 0, "result": "Complete!；man-lang-0.1.0-1.x86_64 安装成功（SELinux Enforcing 下；离线本地 rpm；真实 dnf 依赖解析）"},
+    {"step": "rpm -q man-lang (+ /usr/bin/lanc --version / doctor / SBOM / 用户文件)", "rc": 0, "result": "已安装；version commit E2 + LLVM 23.1.7；doctor 0 errors, 0 warnings；/usr/lib/man-lang/sbom.spdx.json 与 /usr/share/man-lang/sbom.spdx.json 均存在；用户文件 user-keep-dnf 保留"},
+    {"step": "dnf remove -y man-lang", "rc": 0, "result": "Complete!；卸载成功；/usr/bin/lanc、/usr/lib/man-lang 不存在（RESIDUE=no）；用户文件保留（USERFILE=user-keep-dnf）"},
+    {"step": "SELinux 观察", "rc": 0, "result": "getenforce=Enforcing；dmesg AVC 计数=0"}
+  ],
+  "results": {"install_rc": 0, "remove_rc": 0, "residue": "no", "user_file_kept": true, "avc_count": 0, "verdict": "PASS（FI-B07：Rocky 10.3/RHEL 10 等效；SELinux Enforcing；真实 dnf install/remove 离线本地 rpm；零残留；用户文件保留；无 AVC）"},
+  "evidence": {"raw": "docs/l9.5/verify-fi-b07-rocky10-dnf-raw-2026-12-23.txt", "notes": "首次尝试经 vmserial-run -Cmd 传长命令因 PowerShell 参数绑定失败（未执行）；改用 base64 短命令注入 run-dnf.sh 成功；raw 为实际运行输出"},
+  "limits": ["VM（QEMU TCG；非物理/非 air-gap）；RHEL 10 等效=Rocky 10（非 RHEL 官方镜像；RHEL/Rocky 9 不支持 glibc 2.34 边界见 verify-f04-rocky-rhel-clean-vm）", "dnf 为离线本地 rpm（--disablerepo='*'；无 repo 依赖解析/无网络升级）；dnf 升级/降级夹具未做（B02/B03 版本夹具仍待 Windows/Lead）", "未测试 SELinux 强制拦截/策略定制（AVC=0 为默认策略下安装/卸载观察）；不写 29 例整体通过"],
+  "status": "C+2 冻结 E2；非 release-ready/未发布；F-03/F-04/F-02/H3/29 FI/P0 保持 OPEN；不写通过"
+}
