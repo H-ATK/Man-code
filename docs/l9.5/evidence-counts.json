@@ -1,7 +1,7 @@
 {
   "schema": "man-evidence-counts/v1",
-  "generated_at": "2026-12-23T08:02:25+08:00",
-  "commit": "1f0e715cc603d289922dfb2a73e73312fd44bc6797479b6e8fa3fa5bab441eed",
+  "generated_at": "2026-12-23T12:45:30+08:00",
+  "commit": "dee27428c2d942bf12b9d0e796db7703c3a3d7cddf16ada5d47d97e7fc3b8d53",
   "method": "cargo test -p <pkg> --test <bin> -- --list (tests); #[ignore] lines in source (ignored)",
   "totals": {
     "tests": 1753,
@@ -786,5 +786,5 @@
       "ignored": 0
     }
   },
-  "note": "C+1 source tree 1f0e715c（candidate-c1）实测：gate 2026-12-23 07:47:39–08:01:21、1749 passed/0 failed/6 ignored；tests total 1753/ignored 6/cargo-passed 1747/reruns 2；B5 不入 C+1；见 docs/l9.5/candidate-c1-gate-2026-12-23.md"
+  "note": "C+2 source tree dee27428（candidate-c2）实测：gate attempt2 2026-12-23 12:28:45–12:45:04、1749/0/6；tests 1753/ignored 6/cargo-passed 1747/reruns 2；attempt1 12:19:41–12:27:28 FAIL 1 test（no_alloc_rejects_indirect_calls，单独重跑 pass；疑似负载 flake）；B5 不入 C+2；见 docs/l9.5/candidate-c2-gate-2026-12-23.md"
 }
