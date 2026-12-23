@@ -1678,11 +1678,30 @@
     "e01_e02": "B5-R25 b7ed0596：E01 EXECUTED（verify 复核）；E02 PARTIAL（H3 22:00 待）；29FI 17/12/0/0；不写 29/29"
   },
   "c3_progress": {
-    "decision": "D114（d3dd07c2+969f12cd）；C+3=C+2 E2 be292d70+repair-485 28cecbb6；10 项（9+install.sh）；无 B5/crates/CI",
-    "branch": "candidate-c3；E3 f989ef4981c007161710019178c614fc8569a9bc23242f5c8710467f6d3ea77d；源 3258dd67",
+    "decision": "D114–D117；C+3=C+2 E2 be292d70+repair-485 28cecbb6；E4=9b504a93（E3 f989ef49 作废）；10 项（9+install.sh）",
+    "branch": "candidate-c3；E4 9b504a935b7b12dfb8260fbba82ce7a59e1523e8d29595639352f2fa1a4263c2；E3 f989ef49 作废",
     "install_sh_sha256": "38645def84d79e5476d32696fb871fb8a3419ebc6a94e2e71ed9c2cd2fb382a1",
-    "status": "E3 已 push；等 workflow_dispatch ref=candidate-c3（E3）9 项 → post-process 第 10 项 install.sh + 10 项 sums/provenance + 归档 candidate-c3-f989ef49；verify 待资产做 10 项一致集/Strict/audit/clean VM/P11",
-    "tool_ready": "10 项 Strict 干跑 OK（findings 0/exit 0；模拟 C+2+install.sh）；verify-c3-10-consistency.py（C+2 自测 PASS 12/0）；verify-c3-runbook-2026-12-23.md；verify 独立 WSL smokes 57/70 ALL PASS",
-    "warning": "GitHub push run 51306861276（main@28cecbb6，含 B5-R16–R24）completed/success → dev-latest 现为 main@28cecbb6 的 9 项，非 C+3；C+3 只认 workflow_dispatch ref=candidate-c3/head=f989ef49/event=workflow_dispatch；C+3 以归档 candidate-c3-f989ef49 为载体，不写 dev-latest=C+3"
-  }
+    "status": "E4 CI 51314533415 success；D116 本地重打归档 candidate-c3-9b504a93（run_id=local）；10 项/Strict/audit/WSL rpm/clean-SDK/clean VM 19/19；P11 b831db43；C+3 未冻结/未 release-ready/未发布（冻结待 IR-37/P12）"
+  },
+  "legacy_E3_history": {
+    "c3_progress_before_update": {
+      "decision": "D114（d3dd07c2+969f12cd）；C+3=C+2 E2 be292d70+repair-485 28cecbb6；10 项（9+install.sh）；无 B5/crates/CI",
+      "branch": "candidate-c3；E3 f989ef4981c007161710019178c614fc8569a9bc23242f5c8710467f6d3ea77d；源 3258dd67",
+      "install_sh_sha256": "38645def84d79e5476d32696fb871fb8a3419ebc6a94e2e71ed9c2cd2fb382a1",
+      "status": "E3 已 push；等 workflow_dispatch ref=candidate-c3（E3）9 项 → post-process 第 10 项 install.sh + 10 项 sums/provenance + 归档 candidate-c3-f989ef49；verify 待资产做 10 项一致集/Strict/audit/clean VM/P11",
+      "tool_ready": "10 项 Strict 干跑 OK（findings 0/exit 0；模拟 C+2+install.sh）；verify-c3-10-consistency.py（C+2 自测 PASS 12/0）；verify-c3-runbook-2026-12-23.md；verify 独立 WSL smokes 57/70 ALL PASS",
+      "warning": "GitHub push run 51306861276（main@28cecbb6，含 B5-R16–R24）completed/success → dev-latest 现为 main@28cecbb6 的 9 项，非 C+3；C+3 只认 workflow_dispatch ref=candidate-c3/head=f989ef49/event=workflow_dispatch；C+3 以归档 candidate-c3-f989ef49 为载体，不写 dev-latest=C+3"
+    },
+    "note": "E3 f989ef49 已作废（CI 红）；D115→E4 9b504a93；c3_progress 更新为 E4/local（历史保留此块）"
+  },
+  "ir36_note": {
+    "event": "IR-36（P11 P1）：C+2 归档/audit/fixtures a01/a02 的 SHA256SUMS 于 18:23:25 被 repair-487 干跑经 NTFS 硬链写为 592B/6 行（含 install.sh）；Lead 20:07 还原为 514B/5 行 88ff6f05… 并打断硬链；verify 20:1x 复跑：C+2 ARCHIVE-SHA256 9/9 bad=0、Strict OK/0、sums 5/5+3/3、provenance sums_ok、hardlink 仅自身、c3sim 已删；fixtures a01/a02 sums=514B/88ff、副本复跑 A01/A02 检测成立；详见 verify-ir36-c2-archive-recheck-2026-12-23.{md,json}；prior \"C+2 归档未动\" 声明在 18:23:25–20:07:36 区间不实，已更正；C+2 保留缺陷候选（DEFECT 2）+ IR-36 注；C+3 不受影响。",
+    "c2_status": "C+2 保留缺陷候选（DEFECT 2 保留；本文件 counts 不变）+ IR-36 注；C+2 归档/audit/fixtures SHA256SUMS 20:07 还原 514B/88ff；verify 复核 ARCHIVE 9/9 bad=0、Strict OK/0、硬链断；归档/fixtures 后续只读",
+    "c3_impact": "C+3 不受影响"
+  },
+  "p11_update": {
+    "report": "docs/l9.5/independent-review-p11-c3-e4-2026-12-23.md（b831db43）",
+    "summary": "P11（b831db43）：C+3/E4 交付/10 项/clean VM 19/19 复核通过（C+3 候选与 FI 闭合意见）；IR-31 P0、IR-32 P1、IR-33 P2、IR-34 P2 → CLOSED_BY_REVIEW；IR-35 P2 OPEN（本地重打边界）；IR-36 P1 事件已还原+verify 复核；IR-37 P2 已更正；IR-28/24/29 OPEN；C+3 未冻结/未 release-ready/未发布（冻结待 IR-37/P12；发布由用户）；readiness c3 计数按 Lead 口径保持 4/24/0/4/1/0（REL-08/09 PARTIAL；C+2 保留 DEFECT 2）。"
+  },
+  "c2_retained_note": "C+2 仍缺陷候选（旧 install.sh；不可 release-ready/发布阻断）；DEFECT 2 保留；IR-36 为归档卫生事件（已还原+复核），不改变 C+2 缺陷候选/不使 C+2 release-ready"
 }

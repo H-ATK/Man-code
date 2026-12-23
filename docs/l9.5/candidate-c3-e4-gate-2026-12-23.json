@@ -70,5 +70,7 @@
     "D116：E4 CI 绿 → repair 本地重打 6 包+第 10 项 install.sh → 10 项 sums/provenance local-build → 归档 candidate-c3-9b504a93；若用户给 token 走 GHA dispatch ref=candidate-c3/head=9b504a93（两路径不混用）",
     "verify：10 项一致集/Strict -ExpectCommit 9b504a93/audit-packages/clean-SDK/WSL rpm/clean VM（E4 tar+交付 install.sh；D4 先放 user-keep）→ readiness/证据 → independent P11"
   ],
-  "verdict": "E4 CI green（run 51314533415 success；badge passing）；E4 范围可核（E3→E4 仅 checks.rs test-only；无 B5 产品/CI/其他 crates）；install.sh=38645def 未变；本地 checks 384/0/1（run2）+ install 5/0；E4=C+3 release head（固定，不加 E5）；C+3 未构建/未 release-ready/未发布；E3 作废；P11 待；不写 29/29、F-04 全过、C+2/C+3 release-ready、发布；P0 不 waiver；L2"
+  "verdict": "E4 CI green（run 51314533415 success；badge passing）；E4 范围可核（E3→E4 仅 checks.rs test-only；无 B5 产品/CI/其他 crates）；install.sh=38645def 未变；本地 checks 384/0/1（run2）+ install 5/0；E4=C+3 release head（固定，不加 E5）；C+3 未构建/未 release-ready/未发布；E3 作废；P11 待；不写 29/29、F-04 全过、C+2/C+3 release-ready、发布；P0 不 waiver；L2",
+  "p11_update": "P11 b831db43：C+3/E4 复核通过（交付/10 项/clean VM 19/19）；IR-31/32/33/34 CLOSED_BY_REVIEW；IR-35 OPEN；IR-36 已还原+verify 复核；IR-37 已更正；C+3 未冻结/未 release-ready/未发布（冻结待 IR-37/P12）",
+  "ir36_ir37_note": "IR-36：C+2 归档/audit/fixtures SHA256SUMS 18:23–20:07 被硬链干跑改动（verify 未写；18:20 干跑 temp 副本），20:07 还原 514B/88ff，verify 复核 ARCHIVE 9/9 bad=0/Strict OK/0/a01/a02 副本复跑检测成立；C+2 保留 DEFECT 2 + IR-36 注；C+3 不受影响。IR-37：clean-vm JSON/readiness/runbook E3 元数据已更正为 E4 9b504a93（E3 作废）"
 }

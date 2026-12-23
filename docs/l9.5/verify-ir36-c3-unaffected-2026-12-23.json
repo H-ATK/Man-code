@@ -1,0 +1,81 @@
+{
+  "schema": "man-c3-10-consistency/v1",
+  "dir": "C:\\Users\\20823\\Desktop\\Man大文件\\candidate-c3-9b504a93",
+  "expect_commit": "9b504a93",
+  "expect_install_sha": "38645def84d79e5476d32696fb871fb8a3419ebc6a94e2e71ed9c2cd2fb382a1",
+  "items": 10,
+  "pass": true,
+  "checks": [
+    {
+      "id": "items-set",
+      "ok": true,
+      "detail": "files=29 items=10 missing=[] extras=[] allowed_extra=['ARCHIVE-README.md', 'ARCHIVE-SHA256.json', 'LOCAL-BUILD.md', 'archive-audit-step.log', 'audit-step.log', 'build-linux-deb-rpm-notes.log', 'build-linux-deb-rpm.log', 'build-linux-package-full.log', 'build-win-cargo.log', 'build-win-full-package.log', 'build-win-inno-iscc.log', 'build-win-portable.log', 'build-win-restage-full.log', 'install-verify-artifacts-archive.json', 'install-verify-artifacts.json', 'postprocess-step.log', 'provenance-step.log', 'smoke-win-inno-full.log', 'smoke-wsl-e4-tar-installer.log']"
+    },
+    {
+      "id": "sums-SHA256SUMS",
+      "ok": true,
+      "detail": "entries=6 bad=[]"
+    },
+    {
+      "id": "sums-SHA256SUMS-linux",
+      "ok": true,
+      "detail": "entries=4 bad=[]"
+    },
+    {
+      "id": "sums-union",
+      "ok": true,
+      "detail": "union=['ManLang-Setup-0.1.0-x64.exe', 'install.sh', 'man-lang-0.1.0-1.x86_64.rpm', 'man-lang-0.1.0-linux-x86_64-full.tar.gz', 'man-lang-0.1.0-x86_64-pc-windows-msvc-full.zip', 'man-lang-0.1.0-x86_64-pc-windows-msvc-portable.zip', 'man-lang_0.1.0_amd64.deb'] expected=['ManLang-Setup-0.1.0-x64.exe', 'install.sh', 'man-lang-0.1.0-1.x86_64.rpm', 'man-lang-0.1.0-linux-x86_64-full.tar.gz', 'man-lang-0.1.0-x86_64-pc-windows-msvc-full.zip', 'man-lang-0.1.0-x86_64-pc-windows-msvc-portable.zip', 'man-lang_0.1.0_amd64.deb']"
+    },
+    {
+      "id": "install-sh-sha",
+      "ok": true,
+      "detail": "sha256=38645def84d79e5476d32696fb871fb8a3419ebc6a94e2e71ed9c2cd2fb382a1 expected=38645def84d79e5476d32696fb871fb8a3419ebc6a94e2e71ed9c2cd2fb382a1"
+    },
+    {
+      "id": "install-sh-in-sums",
+      "ok": true,
+      "detail": "listed_hashes=['38645def84d79e5476d32696fb871fb8a3419ebc6a94e2e71ed9c2cd2fb382a1', '38645def84d79e5476d32696fb871fb8a3419ebc6a94e2e71ed9c2cd2fb382a1']"
+    },
+    {
+      "id": "provenance-commit",
+      "ok": true,
+      "detail": "commit.short=9b504a93 expected=9b504a93"
+    },
+    {
+      "id": "provenance-assets",
+      "ok": true,
+      "detail": "assets=['ManLang-Setup-0.1.0-x64.exe', 'SHA256SUMS', 'SHA256SUMS-linux', 'install.sh', 'man-lang-0.1.0-1.x86_64.rpm', 'man-lang-0.1.0-linux-x86_64-full.tar.gz', 'man-lang-0.1.0-x86_64-pc-windows-msvc-full.zip', 'man-lang-0.1.0-x86_64-pc-windows-msvc-portable.zip', 'man-lang_0.1.0_amd64.deb'] expected=['ManLang-Setup-0.1.0-x64.exe', 'SHA256SUMS', 'SHA256SUMS-linux', 'install.sh', 'man-lang-0.1.0-1.x86_64.rpm', 'man-lang-0.1.0-linux-x86_64-full.tar.gz', 'man-lang-0.1.0-x86_64-pc-windows-msvc-full.zip', 'man-lang-0.1.0-x86_64-pc-windows-msvc-portable.zip', 'man-lang_0.1.0_amd64.deb']"
+    },
+    {
+      "id": "provenance-hashes",
+      "ok": true,
+      "detail": "bad=[]"
+    },
+    {
+      "id": "provenance-sums-ok",
+      "ok": true,
+      "detail": "sums_ok=True"
+    },
+    {
+      "id": "provenance-unlisted",
+      "ok": true,
+      "detail": "unlisted=[]"
+    },
+    {
+      "id": "provenance-flags",
+      "ok": true,
+      "detail": "is_signed=False is_release=False"
+    },
+    {
+      "id": "archive-files",
+      "ok": true,
+      "detail": "files=['ManLang-Setup-0.1.0-x64.exe', 'SHA256SUMS', 'SHA256SUMS-linux', 'install.sh', 'man-lang-0.1.0-1.x86_64.rpm', 'man-lang-0.1.0-linux-x86_64-full.tar.gz', 'man-lang-0.1.0-x86_64-pc-windows-msvc-full.zip', 'man-lang-0.1.0-x86_64-pc-windows-msvc-portable.zip', 'man-lang_0.1.0_amd64.deb', 'release-provenance.json'] expected=['ManLang-Setup-0.1.0-x64.exe', 'SHA256SUMS', 'SHA256SUMS-linux', 'install.sh', 'man-lang-0.1.0-1.x86_64.rpm', 'man-lang-0.1.0-linux-x86_64-full.tar.gz', 'man-lang-0.1.0-x86_64-pc-windows-msvc-full.zip', 'man-lang-0.1.0-x86_64-pc-windows-msvc-portable.zip', 'man-lang_0.1.0_amd64.deb', 'release-provenance.json']"
+    },
+    {
+      "id": "archive-hashes",
+      "ok": true,
+      "detail": "bad=[]"
+    }
+  ],
+  "findings": []
+}

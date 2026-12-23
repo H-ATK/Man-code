@@ -99,7 +99,7 @@
       "verify-c3-clean-vm-2026-12-23-run.sh"
     ]
   },
-  "verdict": "C+3/E4 10 项交付面自洽 + 审计通过 + clean VM 19/19 PASS（E4 tar + 交付 install.sh；D4 user-keep 已闭环）；E4 CI 绿；local-build provenance 明确；C+2 保留；B5 不入；C+3 未 release-ready/未发布；P11 待；不写 29/29/F-04 全过/C+2/C+3 release-ready/发布；P0 不 waiver；L2",
+  "verdict": "C+3/E4 10 项交付面自洽 + 审计通过 + clean VM 19/19 PASS（E4 tar + 交付 install.sh；D4 user-keep 已闭环）；E4 CI 绿；local-build provenance 明确；C+2 保留；B5 不入；C+3 未 release-ready/未发布；P11 待；不写 29/29/F-04 全过/C+2/C+3 release-ready/发布；P0 不 waiver；L2；IR-36 已还原+复核（C+2 保留 DEFECT 2 + IR-36 注；C+3 不变）；IR-37 已更正；P11 b831db43；P12 待；C+3 未冻结/未 release-ready/未发布",
   "limits": [
     "本地重打（D116）：非 GHA、无 run id/URL、未上传 dev-latest；构建宿主同机（Windows 10+WSL2）；clean Win11 由 Lead/用户",
     "clean-SDK RunHello 为宿主 env 代理（非 clean VM）；Windows clean VM FI 批次 Lead/用户",
@@ -112,5 +112,8 @@
     "e4_gate": "docs/l9.5/candidate-c3-e4-gate-2026-12-23.{md,json}",
     "clean_vm": "docs/l9.5/verify-c3-clean-vm-2026-12-23.{md,json,raw}",
     "archive": "Man大文件/candidate-c3-9b504a93"
-  }
+  },
+  "ir36_correction": "verify 此前“C+2 归档未动”声明在 18:23:25–20:07:36 不实（C+2 归档/audit/fixtures a01/a02 SHA256SUMS 被 repair-487 干跑经 NTFS 硬链写为 592B/6 行；verify 未写；20:07 Lead 还原 514B/5 行 88ff6f05…，verify 复核 ARCHIVE 9/9 bad=0/Strict OK/0/sums 5/5+3/3/provenance 一致/硬链断/a01/a02 副本复跑检测成立）；C+2 保留 DEFECT 2 + IR-36 注；C+2 归档/fixtures 只读；C+3 不受影响",
+  "ir37_correction": "clean-vm JSON candidate/trigger E4=f989ef49→E4 9b504a93（metadata_correction_IR37 保留原值）；readiness c3/c2 c3_progress→E4/local（E3 作废、历史保留）；runbook 标 E3/candidate-c3-f989ef49 作废；E4 gate/full-audit/P5/fact index/29FI 补注",
+  "p11_update": "P11 b831db43：C+3/E4 交付/10 项/clean VM 19/19 复核通过；IR-31/32/33/34 CLOSED_BY_REVIEW；IR-35 OPEN；IR-36 已还原+复核；IR-37 已更正；C+3 未冻结/未 release-ready/未发布（冻结待 IR-37/P12；发布由用户）；readiness 计数 4/24/0/4/1/0 不变"
 }

@@ -1,6 +1,6 @@
 # FI-C03（运行时无强制自动更新/遥测/账号外连 —— 网络可用 + 抓包 + 套接字观察）：C+2 clean VM 结果（verify-release；2026-12-23 17:35 开工恢复后）
 
-> 角色：并行 AI-2 `verify-release`（task-14）。Lead 17:35 恢复授权：**C03 抓包窗口现在可排（10–15min 隔离网络抓包；非 P0；不联网/离线检查安装器/lanc 无强制更新/遥测/账号外连；如实记录）**。C+2 冻结 E2=`be292d70`（源 F2b=`dee27428`；base C+1 E=`6881e9a3`）；**C+2 归档未改；C+2 非 release-ready/发布阻断；不写 29/29、F-04 全过、C+2 release-ready；P0 不 waiver；L2**。证据：本文件 + `verify-c03-runtime-capture-2026-12-23.json` + `verify-c03-runtime-capture-raw-2026-12-23.txt` + `verify-c03-static-audit-2026-12-23.json`（pcap 工作副本 `Man大文件/f04-vm/c03/c03b.pcap`，不入库）；C03 状态：**NEEDS_DRILL → 已执行（PASS，附 OS 后台流量归因与限制）**。
+> 角色：并行 AI-2 `verify-release`（task-14）。Lead 17:35 恢复授权：**C03 抓包窗口现在可排（10–15min 隔离网络抓包；非 P0；不联网/离线检查安装器/lanc 无强制更新/遥测/账号外连；如实记录）**。C+2 冻结 E2=`be292d70`（源 F2b=`dee27428`；base C+1 E=`6881e9a3`）；**C+2 归档未改（IR-36 更正：本文件生成于 17:49，当时未变；18:23:25–20:07:36 归档/audit/fixtures `SHA256SUMS` 被硬链干跑改动、20:07 还原+复核；见 `verify-ir36-c2-archive-recheck-2026-12-23.*`）；C+2 非 release-ready/发布阻断；不写 29/29、F-04 全过、C+2 release-ready；P0 不 waiver；L2**。证据：本文件 + `verify-c03-runtime-capture-2026-12-23.json` + `verify-c03-runtime-capture-raw-2026-12-23.txt` + `verify-c03-static-audit-2026-12-23.json`（pcap 工作副本 `Man大文件/f04-vm/c03/c03b.pcap`，不入库）；C03 状态：**NEEDS_DRILL → 已执行（PASS，附 OS 后台流量归因与限制）**。
 > 方法：Ubuntu 24.04.5 cloud clean VM（QEMU TCG；fresh overlay；**网络可用** user-net `10.0.2.15/ens3`）→ QEMU `-object filter-dump` 抓全量 pcap + guest `ss -tunap` 每 1s 采样 + 静态审计（install.sh / lanc / llvm-as）；随后安装/升级/回滚/卸载与 `lanc` 常用命令。
 > **不夸大**：C03 不证明“绝对零外连”；观察到 **Ubuntu OS 后台外部流量**（snapd/DNS/NTP），已按 DNS/IP/进程归因；**未见安装器/lanc 发起的外部连接或更新/遥测/账号端点**。
 
@@ -27,3 +27,14 @@
 ## 4. 关联
 
 - 29 FI 计划：`verify-29fi-execution-plan-2026-12-23.*`（C03 由 NEEDS_DRILL→执行；更新见后续提交）；FI-FIND-01/02 修复复测待 repair 交付（`verify-fi-fix-retest-*`）；Win 批次 Lead/用户；E01/E02 P0 主线/H3；H3 今晚 22:00 Lead 后台（verify 不启动）。
+
+---
+
+## IR-36 / IR-37 / P11 / P12 更正与更新（2026-12-23 20:2x；verify）
+
+- **IR-36 更正**：本文件此前“C+2 归档未动/未改/归档未被修改”的声明，**在 18:23:25–20:07:36 区间不实**——C+2 归档/audit 与 F-02 fixtures a01/a02 的 `SHA256SUMS` 被 **repair-487 干跑经 NTFS 硬链**改为 592B/6 行（verify 18:20:40 干跑用 temp 副本，非写入源；verify 未写 C+2 归档/fixtures）。Lead 20:07 已还原为 **514B/5 行 `88ff6f05…`** 并打断硬链；C+2 其余 9 文件、C+1、C 未变；**C+3 不受影响（本文件 C+3 结论/哈希/clean VM 不变）**。
+- **verify 复核（20:1x）**：C+2 `ARCHIVE-SHA256` **9/9 bad=0**；C+2 `SHA256SUMS` 5/5、`SHA256SUMS-linux` 3/3；provenance `sums_ok=true`；Strict `-ExpectCommit be292d70` **OK/0**；`fsutil hardlink list` 各仅自身；`C:\tmp\c3sim2`/`c3sim-archive` 已删；fixtures a01/a02 `SHA256SUMS`=514B/88ff；**副本复跑 A01/A02 检测成立**。详见 `verify-ir36-c2-archive-recheck-2026-12-23.{md,json}`、`verify-ir36-a01a02-rerun-2026-12-23.txt`、`verify-ir36-c2-strict-2026-12-23.json`、`verify-ir36-a01-strict-2026-12-23.json`、`verify-ir36-a02-strict-2026-12-23.json`。
+- **更正范围**：凡本文件（或 verify 其他 C+2 期文档）称“C+2 归档未动/未改”者，均以 `verify-ir36-c2-archive-recheck-2026-12-23.*` 为准；**C+2 归档/fixtures 后续只读**；临时 sim 必须复制、**不得硬链**真实归档/fixtures；“未动”声明须有 hash/时间校验。
+- **P11（`b831db43`）**：C+3/E4 交付/10 项/clean VM 19/19 复核通过；IR-31（P0）、IR-32（P1）、IR-33、IR-34 → **CLOSED_BY_REVIEW**；IR-35（本地重打边界）OPEN；IR-36 已还原+verify 复核（待 P12）；IR-37 已更正；C+3 **未冻结/未 release-ready/未发布**（冻结待 IR-37/P12；发布由用户）；F-02/F-03 OPEN；F-04 不变；P0 不 waiver；L2。
+- **IR-37**：本批已更正 clean-vm JSON `candidate/trigger`→E4 `9b504a93`（原 E3 值保留于 `metadata_correction_IR37`）；readiness c3/c2 `c3_progress`→E4/local（E3 作废、历史保留）；runbook 标 E3/`candidate-c3-f989ef49` 作废并改为 E4/`candidate-c3-9b504a93`；readiness c3 计数按 Lead 口径 **4/24/0/4/1/0 不变**（REL-08/09 PARTIAL；C+2 readiness 保留 DEFECT 2 + IR-36 注）。
+- **P12**：待 independent 复核 IR-36/IR-37/IR-35/C+2 保留/C+3 不变；C+3 冻结待 IR-37/P12。

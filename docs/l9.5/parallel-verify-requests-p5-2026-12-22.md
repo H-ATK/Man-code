@@ -303,3 +303,11 @@
 - **clean VM（E4 tar + 交付 install.sh；离线）**：**19/19 PASS**（`verify-c3-clean-vm-2026-12-23.{md,json,raw,run.sh}`）；A fresh E4/doctor；FI-FIND-01 损坏拒绝/旧安装完整/有效 C+2↔C+3 升级回滚；FI-FIND-02 真 220MB ENOSPC 无半装/旧半装基线/plain 拒绝/force/clean-partial；**D4 user-keep 闭环（loop 写满前放置 → keep-me）**；corrupt manifest/非 root 拒绝；`--modify-path` 成对；零残留。
 - **readiness c3**（`verify-release-readiness-2026-12-23-c3.{md,json}`；`scripts/verify-c3-readiness.py`）：33 checks；**EVIDENCE 4/PARTIAL 24/MISSING 0/ENV 4/BLOCKED 1/NOT_RUN 0/DEFECT 0**；REL-08/09 → PARTIAL（C+3 已修+复测；IR-31/32 OPEN→P11；C+2 保留 DEFECT 2）；release_gate_ready=false；C+3 非 release-ready/未发布；C+2 readiness 保留 DEFECT 2；**29FI 17/12/0/0**；E01 EXECUTED/E02 PARTIAL（H3 22:00）；C03 限定 PASS；F-04 不变/F-03/F-02 OPEN；IR-30 closed/IR-29 open/IR-34 P2 候选。
 - **P11 交 independent**：E4 范围/10 项/local-build 声明/两 hash/IR-31/32/IR-34/C+2 保留/残余限制；**不写 release-ready/发布/29/29/F-04 全过/IR 闭合**；P0 不 waiver；L2。
+
+### IR36-RECHECK-2026-12-23（IR-36 还原复核 + A01/A02 复跑 + 更正 + IR-37；verify）
+
+- Lead IR-36 根因/还原（`ir36-c2-archive-restore-2026-12-23.md`；D118）：C+2 归档/audit/fixtures a01/a02 `SHA256SUMS` 被 repair-487 干跑硬链写为 592B/6 行（18:23:25），20:07 还原 514B/5 行 `88ff6f05…` 并解链；`C:\tmp\c3sim2`/`c3sim-archive` 删除；592B 存证。verify **未写** C+2 归档/fixtures（18:20 干跑 temp 副本）。
+- **verify 复核**：C+2 ARCHIVE-SHA256 9/9 bad=0；Strict `-ExpectCommit be292d70` OK/0；sums 5/5+3/3；provenance sums_ok；hardlink 各仅自身；fixtures a01/a02=514B/88ff；**副本复跑 A01/A02 检测成立**（A01 Strict exit2/f3；A02 Strict exit2/f4；dpkg-deb rc2；tar rc2；rpm -K DIGESTS NOT OK）。
+- **更正**：“C+2 归档未动/未改”在 18:23–20:07 区间不实；C+2 其余文件/C+1/C 未变；**C+3 不受影响**；C+2 归档/fixtures 后续只读；临时 sim 禁硬链。
+- **IR-37**：clean-vm JSON candidate/trigger→E4 9b504a93（保留原值）；readiness c3/c2 c3_progress→E4/local（E3 作废/历史保留）；runbook E3→作废/E4；E4 gate/full-audit/readiness/P5/29FI 补 IR-36/P11 注；**readiness c3 4/24/0/4/1/0 不变**；C+2 readiness DEFECT 2 + IR-36 注。
+- **P11**（`b831db43`）：C+3 复核通过；IR-31/32/33/34 CLOSED_BY_REVIEW；IR-35 OPEN；IR-36 已还原+复核；IR-37 已更正；C+3 未冻结/未 release-ready/未发布（冻结待 IR-37/P12；发布由用户）；P12 待。证据 `verify-ir36-c2-archive-recheck-2026-12-23.{md,json}`、`verify-ir36-a01a02-rerun-2026-12-23.txt`、`verify-ir36-c2-strict-2026-12-23.json`、`verify-ir36-a01-strict-2026-12-23.json`、`verify-ir36-a02-strict-2026-12-23.json`。

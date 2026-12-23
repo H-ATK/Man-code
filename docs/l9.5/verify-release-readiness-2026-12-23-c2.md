@@ -70,3 +70,10 @@
 - **C+3 推进（D114）**：E3 `f989ef49` 已建/push（candidate-c3；E2+repair-485；无 B5/crates/CI）；10 项一致集/Strict/audit/clean-SDK/WSL rpm/clean VM/readiness/P11 **待 release 资产**；工具就绪（10 项 Strict 干跑 OK；`verify-c3-10-consistency.py`；`verify-c3-runbook`；WSL smokes 57/70 ALL PASS）。**警示**：push run `51306861276`（main@`28cecbb6`，含 B5）completed/success → dev-latest 现为 main@28cecbb6 的 9 项，**非 C+3、不使用**；C+3 只认 `workflow_dispatch` ref=`candidate-c3`/head `f989ef49`；C+3 以归档 `candidate-c3-f989ef49` 为载体。
 - **C03/多窗口**：C03 非 P0；OS 后台流量如实记录；不以此代替 FI-FIND 修复/Windows 批次。
 - **结论**：P10 定稿后 readiness 已反映 2 gaps（DEFECT 2）；**C+2 仍非 release-ready/发布阻断；C+3 待定；不写通过/发布；P0 不 waiver；L2**。
+
+---
+
+## Post-P11 更新：E4 / IR-36 / IR-37（2026-12-23 20:2x；verify）
+
+- **C+2 仍缺陷候选（本文件 DEFECT 2 保留）**；**IR-36**：C+2 归档/audit/fixtures a01/a02 `SHA256SUMS` 在 18:23:25–20:07:36 被 repair-487 干跑经 NTFS 硬链改动（verify 未写；18:20 干跑 temp 副本），Lead 20:07 还原 514B/5 行 `88ff6f05…`、打断硬链；verify 20:1x 复核：ARCHIVE 9/9 bad=0、Strict OK/0、sums 5/5+3/3、provenance 一致、硬链仅自身、c3sim 已删；a01/a02 副本复跑 A01/A02 检测成立；**C+2 归档/fixtures 后续只读**；详见 `verify-ir36-c2-archive-recheck-2026-12-23.*`。
+- **c3_progress 的 E3 记录为历史（E3 `f989ef49` 作废）**；现行 C+3 = **E4 `9b504a93`**（D115/D116/D117；D116 本地重打归档 `candidate-c3-9b504a93`；10 项/审计/clean VM 19/19；P11 `b831db43` 复核通过；**IR-31/32/33/34 CLOSED_BY_REVIEW**；IR-35 OPEN；IR-36 已还原+复核；IR-37 已更正；**C+3 未冻结/未 release-ready/未发布**，冻结待 IR-37/P12）；JSON `c3_progress`/`legacy_E3_history`/`ir36_note`/`p11_update` 已更新；**本文件 counts/DEFECT 2 不变**。

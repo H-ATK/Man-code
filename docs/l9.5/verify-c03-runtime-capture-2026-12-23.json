@@ -261,5 +261,6 @@
     "static": "docs/l9.5/verify-c03-static-audit-2026-12-23.json",
     "pcap": "Man大文件/f04-vm/c03/c03b.pcap（工作副本；不入库）",
     "json": "docs/l9.5/verify-c03-runtime-capture-2026-12-23.json"
-  }
+  },
+  "ir36_note": "本文件生成于 17:49（C+2 归档当时未变）；18:23:25–20:07:36 C+2 归档/audit/fixtures SHA256SUMS 被硬链干跑改动，20:07 还原+verify 复核；C+2 归档/fixtures 只读；C+2 保留 DEFECT 2 + IR-36 注；见 verify-ir36-c2-archive-recheck-2026-12-23.*"
 }

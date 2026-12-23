@@ -98,3 +98,11 @@
 - **E01 → EXECUTED_VERIFY**：候选 E2 `be292d70` 证据重生成（conformance ok 15/0/0；108+118=226；target_runs=15；H2 8/12/6/5；probes 8/0；grammar 5/0；elf_repro equal；`e01-e02-candidate-c2-evidence-2026-12-23.*`）；verify 复核 JSON ✓。
 - **E02 → PARTIAL**：cargo 1747/0/6；H1 120；H2 30；fuzz smoke 2000/1000/500；**H3 8h 22:00 待**（Lead C+2 worktree 后台）。
 - **计数：EXECUTED_VERIFY 17 / PARTIAL 12 / NEEDS_MAINLINE 0 / NEEDS_DRILL 0**；仍**不写 29/29**；P0 不 waiver；B5 不入 C+2/C+3；C+2 保留；C+3 E3 `f989ef49` 待资产；P10/P11 定最终。
+
+---
+
+## IR-36 / IR-37 / P11 更新（2026-12-23 20:2x；verify）
+
+- **E3 作废**；C+3 = **E4 `9b504a93`**（D115/D116/D117；D116 本地重打 10 项归档 `candidate-c3-9b504a93`；clean VM 19/19）；P11 `b831db43`（IR-31/32/33/34 CLOSED_BY_REVIEW；IR-35 OPEN；IR-36 已还原+复核；IR-37 已更正）；C+3 未冻结/未 release-ready/未发布（冻结待 IR-37/P12；发布由用户）。
+- **IR-36**：C+2 归档/audit/fixtures a01/a02 `SHA256SUMS` 18:23–20:07 被 repair-487 干跑经硬链改动（verify 未写；18:20 干跑 temp 副本）；20:07 还原 514B/88ff；verify 复核 ARCHIVE 9/9 bad=0、Strict OK/0、sums 5/5+3/3、provenance 一致、硬链断、a01/a02 副本复跑检测成立；**C+2 保留 DEFECT 2 + IR-36 注**；C+2 归档/fixtures 后续只读；29FI 计数仍 **17/12/0/0**（E01 EXECUTED/E02 PARTIAL；C03 限定 PASS）。
+- 证据：`verify-ir36-c2-archive-recheck-2026-12-23.*`、`verify-ir36-a01a02-rerun-2026-12-23.txt`、`verify-ir36-c2-strict-2026-12-23.json`、`verify-ir36-a01-strict-2026-12-23.json`、`verify-ir36-a02-strict-2026-12-23.json`。

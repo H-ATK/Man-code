@@ -4,7 +4,7 @@
   "operator": "并行 AI-2 verify-release (task-14)",
   "scope": "Linux 安装后期硬中断 + 恢复（29FI/F-02 余项）；C+2 tar + 交付 install.sh 38645def…；clean Ubuntu VM；离线",
   "installer_sha256": "38645def84d79e5476d32696fb871fb8a3419ebc6a94e2e71ed9c2cd2fb382a1",
-  "c2_tar": "C+2 E2 be292d70（归档未改）",
+  "c2_tar": "C+2 E2 be292d70（tar b5d58f0d…；IR-36：归档/audit/fixtures SHA256SUMS 18:23–20:07 曾被硬链干跑改动、20:07 还原；本测用 tar 未受影响）",
   "kill": {
     "at": "2026-12-23T10:47:23Z",
     "seconds_after_install_start": 17.5,
@@ -65,5 +65,6 @@
     "md": "docs/l9.5/verify-f02-late-stage-interruption-2026-12-23.md",
     "raw": "docs/l9.5/verify-f02-late-stage-interruption-2026-12-23-raw.txt",
     "runscript": "docs/l9.5/verify-f02-late-stage-interruption-2026-12-23-run.py"
-  }
+  },
+  "ir36_note": "C+2 归档 SHA256SUMS 18:23–20:07 被硬链干跑改动（非 verify）；20:07 还原+复核；本测用 C+2 tar b5d58f0d 未变；见 verify-ir36-c2-archive-recheck-2026-12-23.*"
 }

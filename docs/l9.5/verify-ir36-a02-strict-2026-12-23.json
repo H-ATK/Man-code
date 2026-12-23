@@ -1,0 +1,261 @@
+{
+    "schema":  "man-install-artifacts-audit/v1",
+    "generated_at":  "2026-12-23T20:10:22+08:00",
+    "tool":  "scripts/install-verify-artifacts.ps1",
+    "basis":  "只读：文件哈希/zip 条目/manifest/SBOM/魔数；未运行安装器/未联网/未构建",
+    "mode":  "artifacts",
+    "target_dir":  "C:\\Users\\20823\\AppData\\Local\\Temp\\f04-vm\\ir36\\a02copy",
+    "expect_commit":  "be292d70",
+    "expect_commit_source":  "argument -ExpectCommit",
+    "expected_license_spdx":  "LicenseRef-MITNC-1.0",
+    "git_head":  "a21a04f7",
+    "artifacts":  {
+                      "dir":  "C:\\Users\\20823\\AppData\\Local\\Temp\\f04-vm\\ir36\\a02copy",
+                      "files":  [
+                                    {
+                                        "name":  "man-lang_0.1.0_amd64.deb",
+                                        "size_bytes":  8388608,
+                                        "mtime":  "2026-12-23 16:21",
+                                        "sha256":  "3cf9c093bbe51d4b3f519b2304e6ecfeb5d1e0cf587e44b146d3d87783bb9dcf",
+                                        "magic_hex":  "213C6172",
+                                        "magic_kind":  "ar/deb",
+                                        "listed_in_sums":  true
+                                    },
+                                    {
+                                        "name":  "man-lang-0.1.0-1.x86_64.rpm",
+                                        "size_bytes":  129311749,
+                                        "mtime":  "2026-12-23 13:01",
+                                        "sha256":  "d57859f566813e07d2b18631836acbf82721656949a227ae9efaeb20d2e15411",
+                                        "magic_hex":  "EDABEEDB",
+                                        "magic_kind":  "rpm",
+                                        "listed_in_sums":  true
+                                    },
+                                    {
+                                        "name":  "man-lang-0.1.0-linux-x86_64-full.tar.gz",
+                                        "size_bytes":  8388608,
+                                        "mtime":  "2026-12-23 16:21",
+                                        "sha256":  "adec109824312e03f53663764b523eddc9e796947875523a649d8d77253fa7f4",
+                                        "magic_hex":  "1F8B0800",
+                                        "magic_kind":  "gzip",
+                                        "listed_in_sums":  true
+                                    },
+                                    {
+                                        "name":  "man-lang-0.1.0-x86_64-pc-windows-msvc-full.zip",
+                                        "size_bytes":  157188490,
+                                        "mtime":  "2026-12-23 13:01",
+                                        "sha256":  "2bf9c95a150dca22a77ac14974dc5bf5be1a5f71bdeaf14daa45a43d7bd6f970",
+                                        "magic_hex":  "504B0304",
+                                        "magic_kind":  "zip",
+                                        "listed_in_sums":  true,
+                                        "zip":  {
+                                                    "entries":  477,
+                                                    "manifest_present":  true,
+                                                    "manifest_kind":  "portable-zip-full",
+                                                    "manifest_commit":  "be292d707f52b8bc54568d8424d517691de4a24ac1e49927df1992e77d01c250",
+                                                    "manifest_version":  "0.1.0",
+                                                    "manifest_llvm":  "23.1.7",
+                                                    "manifest_crt":  "bundled (lib/man/msvc/lib/x64: msvc+ucrt+um+clang)",
+                                                    "manifest_llvm_bundled":  true,
+                                                    "manifest_files":  476,
+                                                    "bin_lanc_present":  true,
+                                                    "license_present":  true,
+                                                    "license_text_is_mitnc":  true,
+                                                    "sbom_present":  true,
+                                                    "sbom_license":  [
+                                                                         "LicenseRef-MITNC-1.0"
+                                                                     ],
+                                                    "forbidden_entries":  [
+
+                                                                          ],
+                                                    "commit_matches_expect":  true
+                                                }
+                                    },
+                                    {
+                                        "name":  "man-lang-0.1.0-x86_64-pc-windows-msvc-portable.zip",
+                                        "size_bytes":  1839481,
+                                        "mtime":  "2026-12-23 13:01",
+                                        "sha256":  "a40e4a18beacee4d38789472486308ca4a2cf41f087a822c8fe2ce8daeafcc16",
+                                        "magic_hex":  "504B0304",
+                                        "magic_kind":  "zip",
+                                        "listed_in_sums":  true,
+                                        "zip":  {
+                                                    "entries":  7,
+                                                    "manifest_present":  true,
+                                                    "manifest_kind":  "portable-zip",
+                                                    "manifest_commit":  "be292d707f52b8bc54568d8424d517691de4a24ac1e49927df1992e77d01c250",
+                                                    "manifest_version":  "0.1.0",
+                                                    "manifest_llvm":  "unknown",
+                                                    "manifest_crt":  "system",
+                                                    "manifest_llvm_bundled":  false,
+                                                    "manifest_files":  6,
+                                                    "bin_lanc_present":  true,
+                                                    "license_present":  true,
+                                                    "license_text_is_mitnc":  true,
+                                                    "sbom_present":  true,
+                                                    "sbom_license":  [
+                                                                         "LicenseRef-MITNC-1.0"
+                                                                     ],
+                                                    "forbidden_entries":  [
+
+                                                                          ],
+                                                    "commit_matches_expect":  true
+                                                }
+                                    },
+                                    {
+                                        "name":  "ManLang-Setup-0.1.0-x64.exe",
+                                        "size_bytes":  91259524,
+                                        "mtime":  "2026-12-23 13:01",
+                                        "sha256":  "faef1cec0533ab40089c81ce508b1263c64da715384d10ae044a5e09578632b8",
+                                        "magic_hex":  "4D5A5000",
+                                        "magic_kind":  "pe",
+                                        "listed_in_sums":  true
+                                    },
+                                    {
+                                        "name":  "SHA256SUMS",
+                                        "size_bytes":  514,
+                                        "mtime":  "2026-12-23 20:07",
+                                        "sha256":  "88ff6f05c64beabaa59eca75444d534a35eca5759686d94e308824f1aa537029",
+                                        "magic_hex":  "61316266",
+                                        "magic_kind":  "unknown",
+                                        "listed_in_sums":  false
+                                    },
+                                    {
+                                        "name":  "SHA256SUMS-linux",
+                                        "size_bytes":  291,
+                                        "mtime":  "2026-12-23 13:01",
+                                        "sha256":  "0a6015ac95df78c9f802696e4a5006356b8f5667fc32aa697fdca8008c3b3e0a",
+                                        "magic_hex":  "64353738",
+                                        "magic_kind":  "unknown",
+                                        "listed_in_sums":  false
+                                    }
+                                ],
+                      "sums":  [
+                                   {
+                                       "file":  "SHA256SUMS",
+                                       "entries":  [
+                                                       {
+                                                           "name":  "man-lang_0.1.0_amd64.deb",
+                                                           "expected_sha256":  "a1bf8ec856e06debfb89b2e35a2de2d9b48c31f465debe85d30cccc0988f3861",
+                                                           "actual_sha256":  "3cf9c093bbe51d4b3f519b2304e6ecfeb5d1e0cf587e44b146d3d87783bb9dcf",
+                                                           "present":  true,
+                                                           "match":  false
+                                                       },
+                                                       {
+                                                           "name":  "man-lang-0.1.0-1.x86_64.rpm",
+                                                           "expected_sha256":  "d57859f566813e07d2b18631836acbf82721656949a227ae9efaeb20d2e15411",
+                                                           "actual_sha256":  "d57859f566813e07d2b18631836acbf82721656949a227ae9efaeb20d2e15411",
+                                                           "present":  true,
+                                                           "match":  true
+                                                       },
+                                                       {
+                                                           "name":  "man-lang-0.1.0-x86_64-pc-windows-msvc-full.zip",
+                                                           "expected_sha256":  "2bf9c95a150dca22a77ac14974dc5bf5be1a5f71bdeaf14daa45a43d7bd6f970",
+                                                           "actual_sha256":  "2bf9c95a150dca22a77ac14974dc5bf5be1a5f71bdeaf14daa45a43d7bd6f970",
+                                                           "present":  true,
+                                                           "match":  true
+                                                       },
+                                                       {
+                                                           "name":  "man-lang-0.1.0-x86_64-pc-windows-msvc-portable.zip",
+                                                           "expected_sha256":  "a40e4a18beacee4d38789472486308ca4a2cf41f087a822c8fe2ce8daeafcc16",
+                                                           "actual_sha256":  "a40e4a18beacee4d38789472486308ca4a2cf41f087a822c8fe2ce8daeafcc16",
+                                                           "present":  true,
+                                                           "match":  true
+                                                       },
+                                                       {
+                                                           "name":  "ManLang-Setup-0.1.0-x64.exe",
+                                                           "expected_sha256":  "faef1cec0533ab40089c81ce508b1263c64da715384d10ae044a5e09578632b8",
+                                                           "actual_sha256":  "faef1cec0533ab40089c81ce508b1263c64da715384d10ae044a5e09578632b8",
+                                                           "present":  true,
+                                                           "match":  true
+                                                       }
+                                                   ],
+                                       "mismatches":  [
+                                                          "man-lang_0.1.0_amd64.deb"
+                                                      ],
+                                       "missing":  [
+
+                                                   ],
+                                       "ok":  false
+                                   },
+                                   {
+                                       "file":  "SHA256SUMS-linux",
+                                       "entries":  [
+                                                       {
+                                                           "name":  "man-lang-0.1.0-1.x86_64.rpm",
+                                                           "expected_sha256":  "d57859f566813e07d2b18631836acbf82721656949a227ae9efaeb20d2e15411",
+                                                           "actual_sha256":  "d57859f566813e07d2b18631836acbf82721656949a227ae9efaeb20d2e15411",
+                                                           "present":  true,
+                                                           "match":  true
+                                                       },
+                                                       {
+                                                           "name":  "man-lang-0.1.0-linux-x86_64-full.tar.gz",
+                                                           "expected_sha256":  "b5d58f0dbc1c5aa8fe3915f312b11f5a05da26c19c75c0353b7629355d463efe",
+                                                           "actual_sha256":  "adec109824312e03f53663764b523eddc9e796947875523a649d8d77253fa7f4",
+                                                           "present":  true,
+                                                           "match":  false
+                                                       },
+                                                       {
+                                                           "name":  "man-lang_0.1.0_amd64.deb",
+                                                           "expected_sha256":  "a1bf8ec856e06debfb89b2e35a2de2d9b48c31f465debe85d30cccc0988f3861",
+                                                           "actual_sha256":  "3cf9c093bbe51d4b3f519b2304e6ecfeb5d1e0cf587e44b146d3d87783bb9dcf",
+                                                           "present":  true,
+                                                           "match":  false
+                                                       }
+                                                   ],
+                                       "mismatches":  [
+                                                          "man-lang-0.1.0-linux-x86_64-full.tar.gz",
+                                                          "man-lang_0.1.0_amd64.deb"
+                                                      ],
+                                       "missing":  [
+
+                                                   ],
+                                       "ok":  false
+                                   }
+                               ],
+                      "all_sums_ok":  false,
+                      "unlisted_local":  [
+
+                                         ]
+                  },
+    "linux_internals":  {
+                            "script":  "dist/linux/audit-packages.py",
+                            "exit_code":  -1,
+                            "json":  "C:\\Users\\20823\\AppData\\Local\\Temp\\verify-linux-internals-be292d70-201024.json",
+                            "verdict":  "",
+                            "expect_commit":  "",
+                            "findings":  [
+
+                                         ],
+                            "limits":  [
+
+                                       ],
+                            "packages":  [
+
+                                         ],
+                            "stdout_tail":  [
+                                                "Traceback (most recent call last):"
+                                            ]
+                        },
+    "findings":  [
+                     {
+                         "code":  "sums-mismatch",
+                         "detail":  "SHA256SUMS 校验失败: man-lang_0.1.0_amd64.deb"
+                     },
+                     {
+                         "code":  "sums-mismatch",
+                         "detail":  "SHA256SUMS-linux 校验失败: man-lang-0.1.0-linux-x86_64-full.tar.gz"
+                     },
+                     {
+                         "code":  "sums-mismatch",
+                         "detail":  "SHA256SUMS-linux 校验失败: man-lang_0.1.0_amd64.deb"
+                     },
+                     {
+                         "code":  "linux-internals-audit-error",
+                         "detail":  "audit-packages.py 未产生可读 JSON（exit=-1）"
+                     }
+                 ],
+    "notes":  [
+
+              ],
+    "verdict":  "FINDINGS (4): asset set is NOT a valid release/clean-VM evidence set"
+}

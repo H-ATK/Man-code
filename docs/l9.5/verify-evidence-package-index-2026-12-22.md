@@ -323,3 +323,9 @@ powershell -NoProfile -ExecutionPolicy Bypass -File scripts\install-verify-artif
 ### 5.21af C+3/E4 交付面审计 + clean VM + readiness c3（2026-12-23）
 
 - 归档 `candidate-c3-9b504a93`（D116 本地重打；10 项；install.sh 38645def；tar dc6e629c/commit=E4）；审计：`verify-c3-10-consistency` PASS 14/0、`verify-c3-strict` OK/0、`verify-c3-audit-packages` OK/0、`verify-c3-rpm-wsl-raw` 23/0/0、`verify-c3-clean-sdk-inventory`/`runhello` PASS；clean VM `verify-c3-clean-vm-*` 19/19（D4 闭环）；`verify-c3-full-audit-*`；readiness c3：33 checks/EVIDENCE 4/PARTIAL 24/DEFECT 0（REL-08/09 PARTIAL；C+2 保留 DEFECT 2）；C+3 非 release-ready；P11 待。
+
+### 5.21ag IR-36 复核 / IR-37 更正 / P11（2026-12-23）
+
+- `verify-ir36-c2-archive-recheck-2026-12-23.{md,json}` + `verify-ir36-a01a02-rerun-2026-12-23.txt` + `verify-ir36-{c2,a01,a02}-strict-2026-12-23.json`：C+2 归档/audit/fixtures `SHA256SUMS` 还原 514B/88ff（20:07）、硬链断；ARCHIVE 9/9 bad=0；Strict OK/0；sums 5/5+3/3；a01/a02 副本复跑检测成立；**更正“C+2 归档未动”**（18:23–20:07 不实；C+2 保留 DEFECT 2 + IR-36 注；C+3 不受影响）。
+- **IR-37**：clean-vm JSON/readiness c3/c2 `c3_progress`/runbook/E4 gate/full-audit/29FI/P5 已更正为 E4 `9b504a93`（E3 作废）；clean-vm JSON 保留 `metadata_correction_IR37` 原值；readiness c3 计数 4/24/0/4/1/0 不变。
+- **P11** `b831db43`：C+3 复核通过；IR-31/32/33/34 CLOSED_BY_REVIEW；IR-35 OPEN；IR-36 还原+复核；IR-37 更正；C+3 未冻结/未 release-ready/未发布；P12 待。

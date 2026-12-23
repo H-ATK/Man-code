@@ -3,7 +3,7 @@
 > **交付确认（18:1x，Lead）**：repair-485 已提交 **`28cecbb6`**；`28cecbb6:dist/linux/install.sh` sha256 = **`38645def84d79e5476d32696fb871fb8a3419ebc6a94e2e71ed9c2cd2fb382a1`**，与本复测快照完全一致 → **本 19/19 PASS 对应交付版本 `28cecbb6`**；Lead 决定推进 **C+3**（= C+2 E2 `be292d70` + repair-485 `28cecbb6`；不纳入 B5；C/C+1/C+2 归档保留）。C+3 待 E3 构建/审计/clean VM 复测/P11；仍不写 C+2/C+3 release-ready。
 >
 > 角色：并行 AI-2 `verify-release`（task-14）。触发：Lead 17:35 恢复指示——**FI-FIND-01（P0）/FI-FIND-02（P1）等 repair 交付→verify clean VM 复测（截断/0 字节 payload 拒绝、不静默损坏；ENOSPC 清理/可卸载；有效包回滚回归）→写 `verify-fi-fix-retest-*`**。repair-485 修复侧（`dist/linux/install.sh` + smokes + `docs/l6/repair-485-*`）已完成但**本轮复测时未提交/未交付**（工作树 WIP；等待 mainline gate/lock）——本复测对 **repair-485 工作树 `install.sh` 快照 `sha256 38645def…`** 独立在 clean VM 验证；**交付后已确认 28cecbb6 的 install.sh hash 一致（38645def…）**，无需重跑；其他交付文件 hash 见 §4/交付记录。
-> 证据：本文件 + `verify-fi-fix-retest-2026-12-23.json`（19 检查）+ `verify-fi-fix-retest-2026-12-23-raw.txt`（串口原始）+ `verify-fi-fix-retest-2026-12-23-run.sh`（VM 内脚本）。**C/C+1/C+2 归档与候选 worktree 未改**；C+2 仍含旧 `install.sh` → **非 release-ready/发布阻断；C+3 待 Lead/用户定**；**不写 29/29、F-04 全过、C+2 release-ready、F-02/F-03 关闭；P0 不 waiver；L2**。
+> 证据：本文件 + `verify-fi-fix-retest-2026-12-23.json`（19 检查）+ `verify-fi-fix-retest-2026-12-23-raw.txt`（串口原始）+ `verify-fi-fix-retest-2026-12-23-run.sh`（VM 内脚本）。**C/C+1/C+2 归档与候选 worktree 未改（IR-36 更正：C+2 归档/audit/fixtures 的 `SHA256SUMS` 在 18:23:25–20:07:36 被 repair-487 干跑经 NTFS 硬链改动，20:07 已还原；本复测所用的 C+2 tar `b5d58f0d…`/C+1 资产未被改；详见 `verify-ir36-c2-archive-recheck-2026-12-23.*`）**；C+2 仍含旧 `install.sh` → **非 release-ready/发布阻断；C+3 待 Lead/用户定**；**不写 29/29、F-04 全过、C+2 release-ready、F-02/F-03 关闭；P0 不 waiver；L2**。
 
 ## 1. 环境与口径
 
@@ -49,3 +49,14 @@
 - **FI-FIND-01 回滚恢复树损坏负例**未在真 tar 注入（repair fixtures 覆盖）；本轮覆盖损坏 incoming/old payload 拒绝、有效包升级/回滚/卸载。
 - **FI-FIND-02**：真 ENOSPC 用 220MB loop；**D4 用户文件保留未验证**——旧安装把 loop 写满后 `echo keep-me > /opt/small/user-keep.txt` 失败（`No space left on device`，`D4_USER_KEEP` 空）→ 该场景用户文件保留由 repair fixture E 覆盖；本轮只确认强制清理仅移除 `lib/man`+`bin/lanc`（prefix 内）且不报错；未验证真断电/其他配额路径。
 - C+2 未改；本复测不产生 C+3；**不把 repair-485 WSL 结果当 clean VM 结果**（本文件独立 VM）；不把通过写成 C+2 release-ready/P0 waiver/F-04 全过；L2。
+
+---
+
+## IR-36 / IR-37 / P11 / P12 更正与更新（2026-12-23 20:2x；verify）
+
+- **IR-36 更正**：本文件此前“C+2 归档未动/未改/归档未被修改”的声明，**在 18:23:25–20:07:36 区间不实**——C+2 归档/audit 与 F-02 fixtures a01/a02 的 `SHA256SUMS` 被 **repair-487 干跑经 NTFS 硬链**改为 592B/6 行（verify 18:20:40 干跑用 temp 副本，非写入源；verify 未写 C+2 归档/fixtures）。Lead 20:07 已还原为 **514B/5 行 `88ff6f05…`** 并打断硬链；C+2 其余 9 文件、C+1、C 未变；**C+3 不受影响（本文件 C+3 结论/哈希/clean VM 不变）**。
+- **verify 复核（20:1x）**：C+2 `ARCHIVE-SHA256` **9/9 bad=0**；C+2 `SHA256SUMS` 5/5、`SHA256SUMS-linux` 3/3；provenance `sums_ok=true`；Strict `-ExpectCommit be292d70` **OK/0**；`fsutil hardlink list` 各仅自身；`C:\tmp\c3sim2`/`c3sim-archive` 已删；fixtures a01/a02 `SHA256SUMS`=514B/88ff；**副本复跑 A01/A02 检测成立**。详见 `verify-ir36-c2-archive-recheck-2026-12-23.{md,json}`、`verify-ir36-a01a02-rerun-2026-12-23.txt`、`verify-ir36-c2-strict-2026-12-23.json`、`verify-ir36-a01-strict-2026-12-23.json`、`verify-ir36-a02-strict-2026-12-23.json`。
+- **更正范围**：凡本文件（或 verify 其他 C+2 期文档）称“C+2 归档未动/未改”者，均以 `verify-ir36-c2-archive-recheck-2026-12-23.*` 为准；**C+2 归档/fixtures 后续只读**；临时 sim 必须复制、**不得硬链**真实归档/fixtures；“未动”声明须有 hash/时间校验。
+- **P11（`b831db43`）**：C+3/E4 交付/10 项/clean VM 19/19 复核通过；IR-31（P0）、IR-32（P1）、IR-33、IR-34 → **CLOSED_BY_REVIEW**；IR-35（本地重打边界）OPEN；IR-36 已还原+verify 复核（待 P12）；IR-37 已更正；C+3 **未冻结/未 release-ready/未发布**（冻结待 IR-37/P12；发布由用户）；F-02/F-03 OPEN；F-04 不变；P0 不 waiver；L2。
+- **IR-37**：本批已更正 clean-vm JSON `candidate/trigger`→E4 `9b504a93`（原 E3 值保留于 `metadata_correction_IR37`）；readiness c3/c2 `c3_progress`→E4/local（E3 作废、历史保留）；runbook 标 E3/`candidate-c3-f989ef49` 作废并改为 E4/`candidate-c3-9b504a93`；readiness c3 计数按 Lead 口径 **4/24/0/4/1/0 不变**（REL-08/09 PARTIAL；C+2 readiness 保留 DEFECT 2 + IR-36 注）。
+- **P12**：待 independent 复核 IR-36/IR-37/IR-35/C+2 保留/C+3 不变；C+3 冻结待 IR-37/P12。

@@ -1,6 +1,6 @@
 # C+3 / E4 clean VM 复测（交付 10 项：E4 tar + 交付 `install.sh`；离线；19/19 PASS）
 
-> 角色：并行 AI-2 `verify-release`（task-14）。依据 D114/D115/D116/D117：**C+3 候选/release head = E4 `9b504a935b7b12dfb8260fbba82ce7a59e1523e8d29595639352f2fa1a4263c2`**；**E3 作废**；**D116 本地重打**（归档 `Man大文件\candidate-c3-9b504a93`；非 GHA、未上传 dev-latest；`run_id=local`）。
+> 角色：并行 AI-2 `verify-release`（task-14）。依据 D114/D115/D116/D117：**C+3 候选/release head = E4 `9b504a935b7b12dfb8260fbba82ce7a59e1523e8d29595639352f2fa1a4263c2`**；**E3 作废**（IR-37：元数据已更正为 E4）；**D116 本地重打**（归档 `Man大文件\candidate-c3-9b504a93`；非 GHA、未上传 dev-latest；`run_id=local`）。
 > **本复测严格使用 C+3 交付面**：**E4 tar**（`man-lang-0.1.0-linux-x86_64-full.tar.gz`，sha256 `dc6e629c…`；manifest.commit=**E4**；**tar 不含 install.sh**）+ **交付第 10 项 `install.sh`**（sha256 **`38645def…`**=E4=`28cecbb6`=verify 19/19 快照）；C+2 E2 tar（`b5d58f0d…`）仅作回滚/损坏基线；旧 installer `bd6cdfae…`（E2）仅作 ENOSPC 半装基线。
 > 证据：本文件 + `verify-c3-clean-vm-2026-12-23.json`（19 检查）+ `verify-c3-clean-vm-2026-12-23-raw.txt` + `verify-c3-clean-vm-2026-12-23-run.sh`。**C+2 保留缺陷候选**；B5 不入；不写 29/29、F-04 全过、C+2/C+3 release-ready、发布；P0 不 waiver；L2。
 
@@ -47,3 +47,14 @@
 - FI-FIND-01 回滚恢复树损坏负例未在真 tar 注入（repair fixtures 覆盖）；ENOSPC 用 220MB loop；未覆盖真断电/其他配额路径（Linux 后期硬中断另见 `verify-f02-late-stage-interruption`，限定）。
 - 旧 installer 基线 `bd6cdfae…`（C+2 E2）；C+2 tar 仅作回滚/损坏基线；C+2 保留缺陷候选。
 - 不写 29/29、F-04 全过、F-03 关闭、C+2/C+3 release-ready、发布；P0 不 waiver；L2。
+
+---
+
+## IR-36 / IR-37 / P11 / P12 更正与更新（2026-12-23 20:2x；verify）
+
+- **IR-36 更正**：本文件此前“C+2 归档未动/未改/归档未被修改”的声明，**在 18:23:25–20:07:36 区间不实**——C+2 归档/audit 与 F-02 fixtures a01/a02 的 `SHA256SUMS` 被 **repair-487 干跑经 NTFS 硬链**改为 592B/6 行（verify 18:20:40 干跑用 temp 副本，非写入源；verify 未写 C+2 归档/fixtures）。Lead 20:07 已还原为 **514B/5 行 `88ff6f05…`** 并打断硬链；C+2 其余 9 文件、C+1、C 未变；**C+3 不受影响（本文件 C+3 结论/哈希/clean VM 不变）**。
+- **verify 复核（20:1x）**：C+2 `ARCHIVE-SHA256` **9/9 bad=0**；C+2 `SHA256SUMS` 5/5、`SHA256SUMS-linux` 3/3；provenance `sums_ok=true`；Strict `-ExpectCommit be292d70` **OK/0**；`fsutil hardlink list` 各仅自身；`C:\tmp\c3sim2`/`c3sim-archive` 已删；fixtures a01/a02 `SHA256SUMS`=514B/88ff；**副本复跑 A01/A02 检测成立**。详见 `verify-ir36-c2-archive-recheck-2026-12-23.{md,json}`、`verify-ir36-a01a02-rerun-2026-12-23.txt`、`verify-ir36-c2-strict-2026-12-23.json`、`verify-ir36-a01-strict-2026-12-23.json`、`verify-ir36-a02-strict-2026-12-23.json`。
+- **更正范围**：凡本文件（或 verify 其他 C+2 期文档）称“C+2 归档未动/未改”者，均以 `verify-ir36-c2-archive-recheck-2026-12-23.*` 为准；**C+2 归档/fixtures 后续只读**；临时 sim 必须复制、**不得硬链**真实归档/fixtures；“未动”声明须有 hash/时间校验。
+- **P11（`b831db43`）**：C+3/E4 交付/10 项/clean VM 19/19 复核通过；IR-31（P0）、IR-32（P1）、IR-33、IR-34 → **CLOSED_BY_REVIEW**；IR-35（本地重打边界）OPEN；IR-36 已还原+verify 复核（待 P12）；IR-37 已更正；C+3 **未冻结/未 release-ready/未发布**（冻结待 IR-37/P12；发布由用户）；F-02/F-03 OPEN；F-04 不变；P0 不 waiver；L2。
+- **IR-37**：本批已更正 clean-vm JSON `candidate/trigger`→E4 `9b504a93`（原 E3 值保留于 `metadata_correction_IR37`）；readiness c3/c2 `c3_progress`→E4/local（E3 作废、历史保留）；runbook 标 E3/`candidate-c3-f989ef49` 作废并改为 E4/`candidate-c3-9b504a93`；readiness c3 计数按 Lead 口径 **4/24/0/4/1/0 不变**（REL-08/09 PARTIAL；C+2 readiness 保留 DEFECT 2 + IR-36 注）。
+- **P12**：待 independent 复核 IR-36/IR-37/IR-35/C+2 保留/C+3 不变；C+3 冻结待 IR-37/P12。
