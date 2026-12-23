@@ -1,5 +1,8 @@
 # Man 语言开发 · 待修清单（修复 AI / 支线；2026-12-23 17:35 开工；清单冻结）
 
+
+> **发布冻结（D124/D125；用户 2026-12-23）**：Man 语言彻底弄完（1.0 全部设计清单+全部门+全部测试/验收+用户明确同意）之前**不上传 Release 包**（不建/不更新 GitHub Release/dev-latest/pre-release/Assets）；内部测试包仅本地；其他 GitHub 正常。
+
 > **17:35 用户“暂时就先这样。开始动工”：HOLD 解除、清单冻结；修复 AI 恢复，先领 FI-FIND-01（P0）/FI-FIND-02（P1）；修后 verify clean VM 复测→C+3。** 当前状态以 `AGENTS.md`/`HANDOFF.md`/`规划清单/Man计划总览-2026-12-23.md` 为准。
 > 许可证：**MITNC-1.0（MIT + NO CLAUDE，SPDX `LicenseRef-MITNC-1.0`）**；source-available，不是 OSI 开源/FSF 自由软件；排除 Anthropic。
 > 历史/已修项见 `docs/l6/repair-index` 与 git；本文件只保留当前待修/阻断。

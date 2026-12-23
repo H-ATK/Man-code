@@ -41,6 +41,7 @@
 | D108/D109 | 服务器删除；聚焦嵌入式+独立生态；Xtensa Tier 3 规划；Pure 安全口径；F-04 带限制关闭；恢复优先级；开放生态 | 19 §4.31–§4.32 |
 | D110/D111 | Pure CLI/凭据/改密（每窗口 step-up/TPM 密封/Argon2id/改密带外）；文件索引 DB（默认关）、安全组（本地）、可疑痕迹、IP 国家风险 | 19 §4.33–§4.34；Pure 14/22/13 |
 | D112 | Pure 默认应用：Firefox（隔离 Linux VM/PCK，非原生；原生移植不承诺；自研浏览器后置/不进 1.0=后续新项、非既有清单排除）、图片查看/编辑、视频播放；目录/构建白名单（文件与执行保护，不是网络安全组）**（用户 17:1x 已确认两项口径）；BOMB-APP6..8 追加 Must** | 19 §4.35；Pure 23/24/22 §13.4；BOMB-APP6..8 |
+| D125 | **设计清单写入：Man 语言彻底弄完前不上传 Release 包**（用户 2026-12-23）——彻底弄完=1.0 全部设计清单+全部门+全部测试/验收+用户明确同意；不建/不更新 GitHub Release/dev-latest/pre-release/Assets；内部包仅本地；其他 GitHub 正常；release.yml 的 Release 上传须停（主线/CI）；设计清单/README/AGENTS 已改；P0 不 waiver；L2 | 19 §4.48 |
 | D124 | **用户澄清：只停 GitHub Release；其他 GitHub 正常上传**（源码/提交/CI/Actions artifacts 等正常）；不建/不更新 dev-latest/pre-release/正式/Release Assets；主线/CI 停 release.yml 的 Release publish；内部测试包仅本地；正式发布待全清单+全测试+用户同意；已有 dev-latest=R27 历史不新增；不删/不私有化（未要求）；P0 不 waiver；L2 | 19 §4.47 |
 | D123 | **用户：不要发布到 GitHub Release**（2026-12-23）——不向 GitHub Release 发布任何产物（dev-latest/pre-release/正式/Assets）；内部测试仅本地；**主线须停用 release.yml 的 push 自动上传**（Lead 不改 CI/无 token；停用前勿 push main）；已有 Releases 历史产物不新增/不宣传，清理待用户明确；正式发布待全清单+全测试+用户同意；P0 不 waiver；L2 | 19 §4.46 |
 | D122 | **用户：内部测试包也不上传 GitHub**（用户 2026-12-23）；所有包仅本地/内部；不上传 GitHub Releases/dev-latest/pre-release/Assets；**停 dev-latest 自动上传**（主线/CI；Lead 不改 CI/无 token）；已有 GitHub Releases 清理/私有待用户确认；正式发布仅在整个 Man 语言设计清单全部完成+各种测试+用户同意后；C+3 内部冻结；P0 不 waiver；L2 | 19 §4.45 |
@@ -88,7 +89,7 @@
 
 - **规范来源**：`设计文档/01–25`；权威顺序 = 真实行为+实测 > 规范 > 20/21 台账。改文档改新目录；新增 OQ 登记 19；当前值同步 `status/manifest.json`。
 - **工具链/安装**：D53 默认 full 自包含、用户零依赖；`MAN_LLVM`→`MAN_HOME/lib/man/llvm/bin`→PATH；D61 可安装可卸载零残留；D54 产物/大文件不入库，大文件在 `Man大文件`；D55 官方编译器=stage0；详见 14/19。
-- **开发期**：不打版本 tag、不发正式 Release、不 bump 版本；产物用 `scripts\publish-artifacts.ps1` 发 `dev-latest`；不提交 `target/`、`dist/out/`、日志、临时文件、密钥。
+- **开发期**：不打版本 tag、不发正式 Release、不 bump 版本；**产物只留本地/内部归档，不上传 GitHub Release/dev-latest**（D124/D125；其他 GitHub 源码/提交/CI/Actions artifacts 正常）；不提交 `target/`、`dist/out/`、日志、临时文件、密钥。
 - **提交**：功能/文档/状态分开；中文提交信息；只 add 明确拥有的文件；push 失败即停报告（不改 remote/不强推）。
 - **测试**：`scripts\check.cmd` 必须绿；H0 smoke 每次；H1/H2/H3 按 D66/门；QEMU/测试进程超时回收；轮末孤儿清理。
 
