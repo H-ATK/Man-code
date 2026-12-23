@@ -281,3 +281,9 @@
 
 - **B5-R25 `b7ed0596`**：E01 候选 E2 证据重生成（conformance ok 15/0/0；108+118=226；target_runs=15；H2 8/12/6/5；probes 8/0；grammar 5/0；elf_repro equal）→ **verify 复核 EXECUTED_VERIFY**；E02（cargo 1747/0/6；H1 120；H2 30；fuzz smoke 2000/1000/500）→ **PARTIAL（H3 8h 22:00 待）**；**29FI 17/12/0/0**；不写 29/29；B5 不入 C+2/C+3；P10/P11 定最终。
 - C+3 E3 `f989ef49` 已 push；等 `workflow_dispatch` ref=candidate-c3（9 项）→ 第 10 项/post-process/归档；**push run 51306861276 main@28cecbb6（含 B5）已 success → dev-latest 非 C+3，不使用**；工具干跑/checker/runbook 就绪。
+
+
+### F02-LATE-STAGE-2026-12-23（Linux 安装后期硬中断；verify）
+
+- 29FI/F-02 余项（Linux 后期中断）：clean VM + C+2 tar + 交付 install.sh `38645def…`；安装启动后 overlay +569MB（17.5s，复制后期）硬杀 QEMU；重启后未观察到半装（bin/lib/manifest 无）；plain uninstall rc0（no-op）、`--clean-partial` rc0、有效安装/卸载 rc0、用户文件保留、零残留。**限定**：硬杀可能丢未回写缓存→未复现半装；半装清理由 ENOSPC D1–D5/fixtures 覆盖；非 C+3 资产复测；不写 F-04 全过/F-03 关闭/C+2 release-ready/29 全过；P0 不 waiver；L2。证据 `verify-f02-late-stage-interruption-2026-12-23.{md,json,raw,run.py}`。
+- C+3 阻塞：`repair-487/488` 已备 post-process 脚本/请求；**release 触发+第 10 项上传需 GitHub token（Lead/verify/repair 均无 gh/token；待 user）**；若阻塞→D114 备选本地重打+归档需 Lead/用户显式授权（不静默换，P11 声明无真实 CI run）；push runs main@fa51d4a8 等均为 B5 主线、非 C+3。

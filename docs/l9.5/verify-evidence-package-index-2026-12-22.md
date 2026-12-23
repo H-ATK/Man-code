@@ -307,3 +307,9 @@ powershell -NoProfile -ExecutionPolicy Bypass -File scripts\install-verify-artif
 
 - E01 EXECUTED / E02 PARTIAL（H3 22:00 待）；29FI 17/12/0/0；证据 `e01-e02-candidate-c2-evidence-2026-12-23.*`（`b7ed0596`）；B5 不入候选；不写 29/29。
 - C+3：E3 `f989ef49`；`verify-c3-10th-asset-tool-dryrun-2026-12-23.json`（Strict 10 项干跑 OK）；`scripts/verify-c3-10-consistency.py`；`verify-c3-runbook-2026-12-23.md`；待 release 资产；push run main@28cecbb6 非 C+3。
+
+
+### 5.21ad Linux 安装后期硬中断（F-02 余项）+ C+3 阻塞（2026-12-23）
+
+- `verify-f02-late-stage-interruption-2026-12-23.{md,json,raw,run.py}`：17.5s/569MB 硬杀→重启无可见半装；plain/clean-partial/安装/卸载 rc0、零残留、用户文件保留；限定（未复现半装；非 C+3 资产）。
+- C+3：E3 `f989ef49`+工具就绪；**阻塞=GitHub token**（workflow_dispatch candidate-c3 + 第 10 项上传）；repair-487/488 已备；备选本地重打须 Lead/用户授权并显式声明；不写 release-ready/发布。

@@ -729,7 +729,7 @@
     "linux_vm": "第一轮 49 PASS/4 FAIL（4 FAIL 为脚本 bug）→ fix 轮修正：C04 缺 LLVM（version LLVM 未找到；doctor rc1/4 errors；--check rc0）；D01/4c 备份冲突→nothing changed。B04 硬断电早期恢复 clean；B08 只读 PASS、磁盘满半装 gap；D03 损坏 manifest 拒绝+恢复；D04 标记 1/1/1/0；B09 重复卸载/重装/零残留；B10/D02 工程 hash 保留；E04 回滚启动 PASS。2 gaps：FI-FIND-01（D01 install.sh 无 payload 完整性校验）、FI-FIND-02（B08 fresh 磁盘满半装）；均交 Lead/P8。",
     "B07_dnf": "PASS（Rocky 10.3；SELinux Enforcing；dnf 4.20.0 离线本地 rpm install/remove；E2+LLVM/doctor 0/0/SBOM/零残留/用户文件/AVC=0；verify-fi-b07-rocky10-dnf）",
     "windows_lead_evidence": "Lead clean Win11：B01 silent install、B02/B03 同版本升级/回滚、B05 零残留、B10 外部数据、E03 full 启动/portable slim、E04 回滚启动（映射；版本夹具/注入待 Lead/用户）",
-    "not_executed": "E01/E02 候选证据已重生成（B5-R25）；余：E02-H3 8h（22:00）；Windows clean VM 注入批次（Lead/用户）；Linux 安装后期中断（可选）；物理/arm64/真实断电（用户签/ENV_BLOCKED）；Inno 内部（限制）",
+    "not_executed": "E01/E02 候选证据已重生成（B5-R25）；E02-H3 8h（今晚 22:00）；Windows clean VM 注入批次（Lead/用户）；物理/arm64/真实断电（用户签/ENV_BLOCKED）；Inno 内部（限制）；Linux 后期中断→本轮已做（限定，见 linux_late_stage）",
     "p0": "不 waiver：数据损坏 B10/D02 已执行 + E02 待主线；静默错值 A04 已执行 + E01/E02 待主线；无法启动 E04 已执行 + E03/B01/B04/D01 部分待 Windows/Linux 后期；无法回滚 B03/E04 部分/已执行 + D01 Windows 待；**FI-FIND-01 阻断/P1-or-P0-candidate 待 independent P10 定级**；P0 未关闭项不 waiver",
     "verdict": "29 例：EXECUTED_VERIFY 17 / PARTIAL 12 / NEEDS_MAINLINE 0 / NEEDS_DRILL 0；E01 候选证据已重生成（verify 复核）；E02 待 H3 22:00；C03 已执行（限定 PASS）；FI-FIND-01/02 修复+clean VM 19/19（交付 28cecbb6）；**不写 29/29 通过**；P0 不 waiver；C+3 待；不写 release-ready/F-04 全过",
     "gaps": [
@@ -738,7 +738,8 @@
     ],
     "C03": "PASS（限定）：QEMU user-net 网络可用+filter-dump pcap+ss 1s 采样+静态审计；install/version/doctor/new/check/upgrade/rollback/uninstall 全 rc0；pcap 外部流量仅 Ubuntu OS 后台（snapd api.snapcraft.io、DNS、NTP ntp.ubuntu.com，启动/测试窗口内）；ss 仅 systemd* 套接字、无非回环非监听、无 lanc/install 套接字；静态 install.sh 0 URL、lanc 0 URL、llvm-as 仅 llvm.org/github；未发现安装器/lanc 强制更新/遥测/账号外连；不宣称绝对零外连；非 P0",
     "E01": "EXECUTED（B5-R25 b7ed0596；candidate E2）conformance ok 15/0/0（positive 108+negative 118=226；target_runs=15）；H2 stdout_diff=8/diff_exit=12/generated_diff=6/opt_levels=5；miscompile probes 8/0（regression_cases=10）；grammar 5/0（69/17/11/95）；linux_elf_repro equal；verify 复核 JSON ✓；E02 H3 仍待；P10/P11 定最终",
-    "E02": "PARTIAL（B5-R25 b7ed0596；candidate E2）cargo test 1747/0/6；H1 120 PASSED；H2 30 PASSED（seed 2026122301）；fuzz smoke 2000/1000/500 全过；**H3 8h overnight 未执行（今晚 22:00）** → E02 仍 PARTIAL/OPEN；B10/D02 覆盖安装级数据保持"
+    "E02": "PARTIAL（B5-R25 b7ed0596；candidate E2）cargo test 1747/0/6；H1 120 PASSED；H2 30 PASSED（seed 2026122301）；fuzz smoke 2000/1000/500 全过；**H3 8h overnight 未执行（今晚 22:00）** → E02 仍 PARTIAL/OPEN；B10/D02 覆盖安装级数据保持",
+    "linux_late_stage": "已执行（限定）：clean VM + C+2 tar + 交付 install.sh 38645def…；安装启动后 overlay +569MB（17.5s，复制后期）硬杀 QEMU；重启后未观察到半装（bin/lib/manifest 均无）；plain uninstall rc0（no-op）、--clean-partial rc0、有效安装/卸载 rc0、用户文件保留、零残留；限制：硬杀可能丢未回写缓存、未复现半装；半装清理由 ENOSPC D1–D5/fixtures 覆盖；非 C+3 资产复测；不写 F-04 全过/F-03 关闭/29 全过"
   },
   "lead_disposition": {
     "lead_disposition_at": "2026-12-23T16:48:03+08:00",
