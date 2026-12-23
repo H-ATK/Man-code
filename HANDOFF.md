@@ -33,6 +33,16 @@
 >
 > 🧭 **C+1 对齐 runbook**：`docs/l9.5/candidate-c1-alignment-runbook-2026-12-23.md`（字段/命令/C 树基线/验证/关闭顺序/风险；C+1 尚未创建）。
 
+## ☀️ 08:0x C+1 预审/约定确认（verify；待用户 dispatch）
+
+- **verify C+1 预审**：`origin/candidate-c1=6881e9a3`；拓扑 **E(6881e9a3) → F(1f0e715c) → C(b1d569b8)**；C..F 仅 `dist/linux` 10 文件；F..E 仅 gate/evidence-counts/manifest 3 文件；C..E crates/Cargo/CI/check.ps1=0；crates 树 C=E 相同；worktree `Man大文件\c1-worktree`（detached E）只读审计用。
+- **Lead 确认绑定口径**：C+1 release 由 **E=`6881e9a3`** 构建 → 包内 manifest/lanc/provenance **commit=E**；仓库 `manifest.commit`/`counts.commit`=**F=`1f0e715c`（源/打包）**；C+1 **候选/发布标识=E、源=F**；E 仅 manifest/EV/counts/docs；REL-06/GL11D-06 按“源 F/标识 E”在 independent task-21 复核；C/C+1 分开；B5 不入。
+- **Lead 确认落点**：C+1 审计/readiness/EV 证据由 verify 提交 **main**（仅 `docs/verify-*`/`docs/l9.5/verify-*`）；**不移动 candidate-c1/E**；release 从 E；worktree detached E 只读；证据 commit 后报 hash。
+- **下载**：verify poller 等 dev-latest provenance=E 后 32 路 range 下载全部 9 项到 `Man大文件\candidate-c1-6881e9a3`（约 720MB/5–8min）；**Lead 不重复下载**；归档/README 由 verify 出；Lead 用归档。
+- **C+1 release 尚未触发**：需用户在 GitHub Actions → release → Run workflow → `candidate-c1` 点击（本机无 gh/token）；dispatch 后 Lead 通知 verify 并启动 independent task-21。
+- **EV/readiness 预告**：H2 12-22 批 OK（C+1 树/源 F）；COUNTS/MANIFEST=源 F；ARTIFACTS/SBOM-LICENSE/VERIFY/LINUX=C+1；CONFORMANCE/REALBENCH×2/ELF tree-equiv stale 待 independent；**H3-overnight OPEN**；F-01/F-03/F-04/IR-22/F-02 保持 OPEN；不写通过。
+- **Windows VM**：Lead 安排（管理员/UAC 已允许；ISO 完成）；F-04 Windows 等 C+1 后；QEMU WHPX 非提权先试。
+
 ## ☀️ 2026-12-23 08:0x 晨间开工：C+1 分支已 push；待用户 dispatch；B5-R20 收口；ISO 完成
 
 - **主线 B5-R1–R20 全部收口**：B5-R20 `f48c7220`（测试 1749→1766；readall 40k 0.896–0.913→0.708–0.712 ≈−21%；终验门 1766/0/6/146/681.3s + QEMU 8/8）；B5-R1–R20 均**不入 C/C+1**（IR-23）；B5-R20 收口摘要 `docs/l9.5/mainline-b5-night-closeout-2026-12-23.md`。
