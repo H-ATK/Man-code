@@ -236,3 +236,21 @@
 - **P11 范围**：C+3 身份/范围（仅 install.sh 修复+测试/文档；无 B5/crates/CI 变更）；FI-FIND-01/02 修复是否真正 fail-closed/事务化；clean VM raw 复测；9 项/审计/归档/provenance；F-02/F-03 关闭意见（F-02 余项/H3/29 FI/P0/IR-22/IR-29/IR-33/签核）；IR-31/32/33 状态；H3/29 FI 剩余；F-04 不变；C+2 保留；release/冻结由 Lead/用户；不代签、不写全过/发布；P0 不 waiver；L2。
 - **待命状态（18:00）**：P11 未启动；repair 未交付（17:35 刚恢复）；verify 已恢复；H3 22:00 未启动；C+3 未定；mainline/repair 外部会话需恢复；Lead 后续：manifest 同步（open_ir/p10/fi_findings/worktree_notes/stage/mainline_round/d113）、F-04 L27/L44、readiness DEFECT、docs 手册索引、BOMB/全栈/Man-App 正文。
 - **边界**：L2；本轮只读（未跑 cargo/check/QEMU/VM/构建/安装器）；未改被审对象/C+2/归档/F-04/清单；只写 `docs/l9.5/independent-review-*`；无 token；不宣告 Gate-L/1.0/发布；P0 不 waiver。
+
+---
+
+## 19. P11（C+3/E4 本地重打）与 P12 触发（2026-12-23 19:58–20:35）
+
+> 详证：`independent-review-p11-c3-e4-2026-12-23.md`；候选 C §14；矩阵 P11；状态 v11。**不代签/不写全过/发布；P0 不 waiver；L2**。
+
+- **已核（P11）**：E4 `9b504a93`（E3 `f989ef49` 作废；E2→E4 17 文件；E3→E4 仅 `checks.rs` test-only +82/−11；install.sh=`38645def…`；无 B5/其他 crates/CI）；E4 CI `51314533415` success（API 独立确认）；D116 本地重打归档 `candidate-c3-9b504a93` 10 项（P11 独立复算 ARCHIVE 10/10、sums 6/4、tar `dc6e629c` commit=E4/无 installer、full 477/464/454/uuid9、Strict OK、local provenance run_id=local/no run_url/is_signed/is_release=false/assets=9/items_total=10/unlisted=0）；verify 10 项/audit-packages/WSL rpm/clean-SDK/inno-smoke；clean VM 19/19（E4 tar+交付 install.sh；D4 user-keep 闭环；ENOSPC/clean-partial/零残留）；readiness c3 4/24/0/4/1/0（C+2 保留 DEFECT 2）；29 FI 17/12/0/0（E01 EXECUTED/E02 PARTIAL）；H3 22:00 未启动。
+- **结论**：FI-FIND-01 **P0/IR-31 → CLOSED_BY_REVIEW**；FI-FIND-02 **P1/IR-32 → CLOSED_BY_REVIEW**（残余限制逐项；非全过/非 waiver）；IR-33/IR-34 → CLOSED_BY_REVIEW；**IR-35 [P2] OPEN**（本地重打边界）；**IR-36 [P1] OPEN**（C+2 归档/audit SHA256SUMS 18:23:25 被改；ARCHIVE-SHA256 bad=1；原 5 行 CRLF 514B 可还原）；**IR-37 [P2] OPEN**（verify E3 期元数据）；IR-28/IR-24/IR-29 OPEN；IR-01/02/03 P0 OPEN；F-03/F-02 OPEN；F-04 不变；C+3 未冻结/非 release-ready/未发布；C+2 保留（IR-36 还原前存疑）；C+1/C 保留；B5 不入；Gate-L NOT PASSED；1.0 未完成；无发布；P0 不 waiver；L2。
+- **P12 触发/复评项**：
+  1. **IR-36（P1，先）**：C+2 归档+audit `SHA256SUMS` 还原为 5 行 CRLF 514B（sha `88ff6f05c64b…`）→ C+2 `ARCHIVE-SHA256` bad=0 + provenance `sums_ok=true` 复核；定位 18:23:25 写入来源（18:20–18:23 干跑/工具误写）；更正“C+2 归档未动”声明；C+3/C+1/C 未受影响；IR-36 关闭/保持。
+  2. **IR-37（P2）**：verify 更正/标注 clean-vm JSON candidate/trigger（E4=`9b504a93`）、readiness c3 `c3_progress`、runbook 作废标注；P12 复核。
+  3. **IR-35（P2）**：C+3 Windows clean Win11 FI 批次（Lead/用户）；C+3 Rocky/RHEL/Fedora 复测或限定；full zip 反斜杠/clean-SDK 归一化；F-03/F-04 不因此关闭。
+  4. **H3 22:00/E02**：H3 8h 完成→E02/H3/29 FI（17/12/0/0→…）；不写 29/29；P0 不 waiver。
+  5. **C+3 冻结/发布**：Lead/用户决定（发布由用户决定）；IR-36 还原/IR-37 更正宜先行；C+3 未冻结/未 release-ready/未发布；dev-latest=B5 非 C+3；无 GHA release。
+  6. **F-02 余项/F-03/IR-29/IR-22/IR-04/08/16/19**：按 owner/verify/签核；F-04 不变；IR-09–12 PARTIAL。
+  7. **P0/Gate-L**：GAP-25/GL-11 等主线进展；29 FI 余项（Windows FI、物理/arm64/真实断电、H3）；P0 不 waiver；不写 Gate-L 通过/1.0 完成/发布。
+  8. **回填**：Lead 同步 manifest（IR-31/32/33/34 closed、IR-35/36/37 open、C+3/E4/本地重打/IR-36 事件/readiness/29FI/H3）；verify 回填 readiness c3（REL-08/09、C+2 注记）；F-04 L43–L45 “P11 待”更新；C+2 归档还原记录。

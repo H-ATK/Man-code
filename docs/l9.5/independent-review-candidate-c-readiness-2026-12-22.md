@@ -366,3 +366,17 @@
 - **C+2/C+3**：C+2 冻结 E2=`be292d70`（源 F2b=`dee27428`；base C+1 E=`6881e9a3`；Lead `8a3d4a39`）含 install.sh 缺陷 → **不可 release-ready/发布阻断**；C+3 待 Lead/用户；C/C+1/C+2 归档保留；B5 不入；不静默改。
 - **C+2 收口状态（P10 定稿）**：C+2 冻结 E2 保留为缺陷/证据候选；F-04 不变；F-03/F-02/H3/29 FI/P0 OPEN；IR-30 closed；IR-31/32/33；P11 待 repair 交付+verify clean VM 复测+C+3；不宣告 release-ready/候选通过；L2。
 - **D112/D113**：冻结新增项（BOMB-APP6..8/BOMB-UI6/7；设计稿未实现）；不改 FI/F-04/F-03/C+2；1.0 仍不完整。
+
+---
+
+## 14. P11：C+3/E4 本地重打复核与 FI-FIND-01/02 闭合意见（2026-12-23 19:58–20:35）
+
+> 详证：`independent-review-p11-c3-e4-2026-12-23.md`；矩阵 P11；状态 v11；复评计划 §19。**不代签/不写全过/发布；P0 不 waiver；L2**。
+
+- **C+3/E4**：`9b504a93`（E3 `f989ef49` 作废；E2→E4 17 文件；E3→E4 仅 `crates/lanc/tests/checks.rs` test-only +82/−11；无 B5 产品/其他 crates/CI；`install.sh`=`38645def…` 未变）；**E4 CI `51314533415` success（API 独立确认）**；E4 本地/CI 计数：base E2 workspace 1753/6/1747/1749（不写 1771）、checks bin 385/1、run2 384/0/1（run1 flake=IR-28）、install 5/0；C+3 未重跑全量门（crates 同 E2 + checks.rs test-only）；不宣称 C+3 全量门/1771。
+- **交付（D116 本地重打）**：归档 `Man大文件\candidate-c3-9b504a93` 10 项（6 包+install.sh+SHA256SUMS 6+SHA256SUMS-linux 4+local provenance）+ ARCHIVE-SHA256(10)/README/LOCAL-BUILD/日志；P11 独立复算 10/10、sums 6/4、tar `dc6e629c` commit=E4/无 installer、full 477/464/454/uuid9、Strict 归档/audit OK；`run_id=local`、`run_url=""`、`is_signed/is_release=false`、`assets=9`、`items_total=10`、`sums_ok=true`、`unlisted=0`；**不冒充 GHA、未上 dev-latest（dev-latest=B5 R25/R26）、无 GHA release**；E3/CI 红资产未用；无 B5。
+- **clean VM**：19/19 PASS（E4 tar `dc6e629c` + 交付 install.sh `38645def`；离线 Ubuntu 24.04.5 QEMU TCG；A–E；真 220MB ENOSPC；D4 user-keep 闭环；`--clean-partial`；零残留；tar installer entries=0）——P11 审阅 raw/JSON/md。
+- **FI**：**IR-31（P0）→ CLOSED_BY_REVIEW**；**IR-32（P1）→ CLOSED_BY_REVIEW**（修复+交付 hash+clean VM+CI/回归+独立核；残余限制逐项；非全过/非 waiver）；**F-03/F-02 仍 OPEN**；F-04 CLOSED_WITH_LIMITATIONS 不变；F-01 closed。
+- **IR**：IR-33/IR-34 → CLOSED_BY_REVIEW；**IR-35 [P2] OPEN**（本地重打边界：非 GHA/同机构建；Linux musl 交叉+C+2 LLVM；Windows 资产未 clean Win11 复测；C+3 Rocky/RHEL/Fedora 未复测；clean-SDK env 代理）；**IR-36 [P1] OPEN**（**C+2 归档/audit SHA256SUMS 18:23:25 被改为 6 行含 install.sh；ARCHIVE-SHA256 bad=1 原 88ff6f05/514；provenance 旧哈希；“C+2 归档未动”不实**；原 5 行 CRLF 514B 可还原；其他 C+2 文件/C+1/C 未变；不影响 C+3 归档/IR-31/32）；**IR-37 [P2] OPEN**（verify E3 期元数据：clean-vm JSON E4=f989ef49、readiness c3_progress、runbook）；IR-28 OPEN（E4 本地 run1 flake）；IR-24 OPEN（H3 22:00）；IR-29 OPEN。
+- **计数**：37 发现；CLOSED_BY_REVIEW 19（P0 1/P1 6/P2 12）；CLOSED_WITH_LIMITATIONS 1；FIXED 4；PARTIAL 4；**OPEN 9**（P0 3：IR-01/02/03；P1 1：IR-36；P2 5：IR-24/28/29/35/37）。
+- **状态**：C+3 未冻结/非 release-ready/未发布；C+2 保留（IR-36 还原前完整性存疑）；C+1/C 保留；B5 不入；**Gate-L NOT PASSED；1.0 未完成；无发布；P0 不 waiver；L2**；冻结/发布由 Lead/用户决定（发布由用户决定）；IR-36 还原与 IR-37 更正在冻结/发布前处理为宜。

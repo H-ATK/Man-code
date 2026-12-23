@@ -359,3 +359,40 @@
 ## 5. 关联
 
 `independent-review-recheck-2026-12-22.md`（只读复核记录）、`independent-review-rereview-plan-2026-12-22.md`（候选 C 复评计划）、`independent-review-response-status-2026-12-22.json`（机读状态）、首期 `independent-review-report-2026-12-22.md`/`independent-review-findings-2026-12-22.json`/`independent-review-plan-2026-12-22.md`；verify 事实索引 `docs/l9.5/verify-evidence-package-index-2026-12-22.md`（事实/路径；结论以本评审为准）。
+
+---
+
+## P11 复核：C+3/E4 本地重打交付、10 项审计与 FI-FIND-01/02 闭合意见（2026-12-23 19:58–20:35）
+
+> 详证：`independent-review-p11-c3-e4-2026-12-23.md`；状态 v11；候选 C §14；复评计划 §19。结论：**P11 复核通过（限于 C+3/E4 交付面 10 项/clean VM/FI-FIND-01/02 闭合意见）**；**不代签/不写全过/发布；P0 不 waiver；L2**。
+
+### P11 状态表（37 发现；v11）
+
+| 状态 | 计数 | 发现 |
+|---|---|---|
+| CLOSED_BY_REVIEW | **19** | P0 1：IR-31；P1 6：IR-05/07/15/20/26/32；P2 12：IR-13/14/17/18/19/21/23/25/27/30/33/34 |
+| CLOSED_WITH_LIMITATIONS (user signoff) | 1 | IR-06（F-04；非全过） |
+| FIXED_AWAITING_REVIEW | 4 | IR-04/08/16/22 |
+| PARTIAL | 4 | IR-09/10/11/12 |
+| **OPEN** | **9** | **P0 3**：IR-01/02/03；**P1 1**：IR-36；**P2 5**：IR-24/28/29/35/37 |
+
+### P11 关键判定
+
+| 项 | 判定 |
+|---|---|
+| E4 身份/范围 | `9b504a93`；E3 `f989ef49` 作废；E2→E4 17 文件；E3→E4 仅 `crates/lanc/tests/checks.rs` test-only（+82/−11）；install.sh=`38645def…`；无 B5 产品/其他 crates/CI；B5 非祖先 |
+| E4 CI | run `51314533415` = completed/success（event=push；branch=candidate-c3；head=9b504a93）——**P11 API 200 独立确认**；E3 CI 红作废 |
+| 归档/10 项 | `Man大文件\candidate-c3-9b504a93`：10 项=6 包+install.sh+SHA256SUMS(6)+SHA256SUMS-linux(4)+local provenance；P11 独立复算 ARCHIVE 10/10、sums 6/4、tar commit=E4/无 installer、full 477/464/454/uuid9；Strict 归档/audit OK；**非 GHA、run_id=local、未上 dev-latest** |
+| clean VM | **19/19 PASS**（E4 tar `dc6e629c` + 交付 install.sh `38645def`；离线 Ubuntu 24.04.5；F1/F2 主链；D4 user-keep 闭环；ENOSPC/clean-partial/升级回滚/零残留） |
+| readiness | c3 33 checks **4/24/0/4/1/0**（DEFECT 0；REL-08/09 PARTIAL→P11 闭合意见；C+2 保留 DEFECT 2）；gate_l NOT_PASSED；C+3 非 release-ready |
+| **FI-FIND-01（P0/IR-31）** | **CLOSED_BY_REVIEW**（修复+交付 hash+E4 CI+clean VM 19/19+审计+独立核；残余限制逐项；非全过/非 waiver） |
+| **FI-FIND-02（P1/IR-32）** | **CLOSED_BY_REVIEW**（真 220MB ENOSPC 自动清理、D4 user-keep、clean-partial、零残留；残余限制） |
+| IR-33 / IR-34 | CLOSED_BY_REVIEW（F-04/readiness 同步；E4 覆盖证据齐全；不新增 E5；不冒充 GHA） |
+| **IR-35 [P2] OPEN** | 本地重打边界：非 GHA/同机构建；Linux musl 交叉+C+2 LLVM；Windows 资产新 hash 未 clean Win11；C+3 Rocky/RHEL/Fedora 未复测；clean-SDK env 代理 |
+| **IR-36 [P1] OPEN** | **C+2 归档+audit `SHA256SUMS` 18:23:25 被改为 6 行（含 install.sh；C+2 无 install.sh）；ARCHIVE-SHA256 bad=1（原 88ff6f05/514）；provenance 旧哈希；“C+2 归档未动”不实**；原 5 行 CRLF 514B 可还原；其他 C+2 文件/C+1/C 未变 |
+| **IR-37 [P2] OPEN** | verify E3 期元数据残留（clean-vm JSON candidate/trigger `E4=f989ef49`；readiness c3_progress；runbook 未标作废；md/审计实际为 E4） |
+| IR-28 | E4 本地 checks run1 flake（`no_alloc_rejects_indirect_calls`）→ run2 干净；E4 CI 绿；保持 OPEN |
+| F-04/F-03/F-02 | F-04 CLOSED_WITH_LIMITATIONS 不变；**F-03/F-02 仍 OPEN**；F-01 closed |
+| 29 FI / H3 | 17/12/0/0（E01 EXECUTED/E02 PARTIAL）；H3 今晚 22:00 未启动；非 29/29；P0 不 waiver |
+| C+2 / C+1 / C | C+2 保留缺陷候选（**IR-36 还原前完整性存疑**）；C+1 9/9 完好；C 未变 |
+| 总判定 | **Gate-L NOT PASSED；1.0 未完成；C+3 未冻结/未 release-ready/未发布；无发布；P0 不 waiver；L2** |
