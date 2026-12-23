@@ -1,6 +1,6 @@
 {
   "schema": "man-release-readiness-audit/v1",
-  "generated_at": "2026-12-23T17:56:12+08:00",
+  "generated_at": "2026-12-23T18:35:25+08:00",
   "tool": "scripts/verify-c2-readiness.ps1",
   "basis": "只读 C+2 发布准备度审计（C p18 基线 + C+2 delta）：读取 C+2 树/manifest/counts/EV p14/C+2 审计 JSON/C+2 CI 快照/C+2 归档 provenance/C p18；不跑 cargo/构建/QEMU/VM；不改 candidate-c2/E2、C/C+1 归档、dist/CI/核心；数字来自文件；不判定 Gate-L/1.0/release-ready/F-04 通过",
   "candidate": {
@@ -1531,7 +1531,13 @@
     "docs/l6/repair-485-fi-find-01-02-install-sh-2026-12-23.md（repair 侧完成；未交付）",
     "docs/l9.5/verify-fi-fix-retest-2026-12-23.{md,json}",
     "docs/l9.5/verify-fi-fix-retest-2026-12-23-raw.txt",
-    "docs/l9.5/verify-fi-fix-retest-2026-12-23-run.sh"
+    "docs/l9.5/verify-fi-fix-retest-2026-12-23-run.sh",
+    "docs/l9.5/candidate-c2-freeze-2026-12-23.md",
+    "docs/l9.5/e01-e02-candidate-c2-evidence-2026-12-23.md",
+    "docs/l9.5/e01-candidate-c2-conformance-report-2026-12-23.json",
+    "docs/l9.5/verify-c3-10th-asset-tool-dryrun-2026-12-23.json",
+    "docs/l9.5/verify-c3-runbook-2026-12-23.md",
+    "scripts/verify-c3-10-consistency.py"
   ],
   "requests_doc": "docs/l9.5/parallel-verify-requests-p5-2026-12-22.md",
   "playbook_doc": "docs/l9.5/verify-clean-vm-playbook-2026-12-22.md",
@@ -1605,9 +1611,9 @@
       "FI-FIND-02（B08；fresh ENOSPC 半装无 manifest，卸载需手工 rm）→ P10 定稿 P1/IR-32 OPEN；F-02/F-03；不 waiver"
     ],
     "executed_counts": {
-      "EXECUTED_VERIFY": 16,
-      "PARTIAL": 11,
-      "NEEDS_MAINLINE": 2,
+      "EXECUTED_VERIFY": 17,
+      "PARTIAL": 12,
+      "NEEDS_MAINLINE": 0,
       "NEEDS_DRILL": 0
     },
     "pending": [
@@ -1619,7 +1625,8 @@
     ],
     "verdict": "部分执行；不写 29/29 通过；不默认 waiver；P0 不 waiver；2 gaps 交 Lead/P8",
     "c03": "已执行（17:35 恢复后）：verify-c03-runtime-capture-2026-12-23.{md,json}+raw+static audit；PASS 限定（网络可用+filter-dump pcap+ss 1s；OS 后台 snapd/DNS/NTP 归因；不宣称绝对零外连）；非 P0",
-    "c03_note": "29 FI：16/11/2/0；不写 29/29；E01/E02、Windows、物理/arm64、后期中断待"
+    "c03_note": "29 FI：17/12/0/0；不写 29/29；E02-H3、Windows、物理/arm64、后期中断待；P10/P11 定最终",
+    "e01_e02": "B5-R25 b7ed0596（candidate E2 be292d70）：E01 conformance ok 15/0/0（108+118=226；target_runs=15）；H2 8/12/6/5；probes 8/0；grammar 5/0；elf_repro equal → verify 复核 EXECUTED；E02 cargo 1747/0/6 + H1 120 + H2 30 + fuzz smoke 2000/1000/500 → PARTIAL（H3 8h 22:00 待）；不写 29/29；B5 不入 C+2/C+3"
   },
   "f04_closure": {
     "record": "docs/l9.5/f04-closure-with-limitations-2026-12-23.md（Lead；用户 16:1x 签核）",
@@ -1645,7 +1652,8 @@
     "F-03": "OPEN（F-02 余项/FI-FIND-01/02 修复复测/H3/29 FI/E01-E02 P0/IR-22/29/33/independent+Lead 签核；IR-30 closed；IR-31/32 open）",
     "C+2": "C+2 含 install.sh P0/P1 → 不可 release-ready/发布阻断；C+3 待 Lead/用户定；C+2 E2 保留为缺陷/证据候选、不静默改；C/C+1/C+2 归档保留；B5 不入；无发布",
     "IR": "IR-31 [P0] OPEN；IR-32 [P1] OPEN；IR-33 [P2] OPEN（收窄；readiness 已反映 2 gaps；F-04 残留待 Lead）；IR-30 CLOSED_BY_REVIEW；IR-29 OPEN；IR-24/28 OPEN；F-02 余项 OPEN",
-    "standby": "verify 恢复（17:35）：C03 已执行（PASS 限定）；FI-FIND-01/02 clean VM 复测 19/19 PASS（verify-fi-fix-retest-*；待 repair 交付确认/C+3）；readiness 已按 P10 更新（DEFECT 2）；Linux 安装后期中断（可选）；H3 22:00 Lead 后台（verify 不启动）；Windows 批次 Lead/用户；E01/E02 主线/H3；不写 29/29、F-04 全过、C+2 release-ready；P0 不 waiver；L2"
+    "standby": "verify 恢复（17:35）：C03 已执行（PASS 限定）；FI-FIND-01/02 clean VM 复测 19/19 PASS（verify-fi-fix-retest-*；待 repair 交付确认/C+3）；readiness 已按 P10 更新（DEFECT 2）；Linux 安装后期中断（可选）；H3 22:00 Lead 后台（verify 不启动）；Windows 批次 Lead/用户；E01/E02 主线/H3；不写 29/29、F-04 全过、C+2 release-ready；P0 不 waiver；L2",
+    "repair_delivery": "28cecbb6（18:14）；install.sh sha256 38645def… = retest snapshot；C+3 推进（Lead 18:1x）；C+2/C+3 均不写 release-ready"
   },
   "p10_update": {
     "at": "2026-12-23T17:56:12+08:00",
@@ -1665,6 +1673,16 @@
     "readiness_change": "新增 REL-08/REL-09 DEFECT；total 31→33；原 31 项状态不变；EVIDENCE 4/PARTIAL 22/MISSING 0/ENV 4/BLOCKED 1/NOT_RUN 0/DEFECT 2；release_gate_ready=false",
     "update_provenance": "scripts/verify-readiness-p10-overlay.py（P10 后手工增量overlay；verify-c2-readiness.ps1 生成器基线待后续同步）",
     "fi_fix_retest": "verify clean VM 复测 19/19 PASS（docs/l9.5/verify-fi-fix-retest-2026-12-23.{md,json}+raw；repair-485 install.sh 快照 sha256 38645def…；离线真 220MB ENOSPC；损坏 payload 拒绝/不静默损坏/回滚回归/半装清理）；**仍不写 C+3/F-02/F-03 关闭/C+2 release-ready**",
-    "repair_retest_at": "2026-12-23T18:12:17+08:00"
+    "repair_retest_at": "2026-12-23T18:12:17+08:00",
+    "repair_delivered": "repair-485 已提交 28cecbb6（install.sh sha256 38645def… = verify 复测快照）；verify 19/19 有效；Lead 18:1x 决定推进 C+3（= C+2 E2 be292d70 + repair-485 28cecbb6；不纳入 B5；C/C+1/C+2 归档保留）；E3/assets/audit/clean VM C+3 复测/P11 待做；**C+2 仍含旧 install.sh → DEFECT 2 保持/发布阻断；C+3 未构建/未 release-ready**",
+    "e01_e02": "B5-R25 b7ed0596：E01 EXECUTED（verify 复核）；E02 PARTIAL（H3 22:00 待）；29FI 17/12/0/0；不写 29/29"
+  },
+  "c3_progress": {
+    "decision": "D114（d3dd07c2+969f12cd）；C+3=C+2 E2 be292d70+repair-485 28cecbb6；10 项（9+install.sh）；无 B5/crates/CI",
+    "branch": "candidate-c3；E3 f989ef4981c007161710019178c614fc8569a9bc23242f5c8710467f6d3ea77d；源 3258dd67",
+    "install_sh_sha256": "38645def84d79e5476d32696fb871fb8a3419ebc6a94e2e71ed9c2cd2fb382a1",
+    "status": "E3 已 push；等 workflow_dispatch ref=candidate-c3（E3）9 项 → post-process 第 10 项 install.sh + 10 项 sums/provenance + 归档 candidate-c3-f989ef49；verify 待资产做 10 项一致集/Strict/audit/clean VM/P11",
+    "tool_ready": "10 项 Strict 干跑 OK（findings 0/exit 0；模拟 C+2+install.sh）；verify-c3-10-consistency.py（C+2 自测 PASS 12/0）；verify-c3-runbook-2026-12-23.md；verify 独立 WSL smokes 57/70 ALL PASS",
+    "warning": "GitHub push run 51306861276（main@28cecbb6，含 B5-R16–R24）completed/success → dev-latest 现为 main@28cecbb6 的 9 项，非 C+3；C+3 只认 workflow_dispatch ref=candidate-c3/head=f989ef49/event=workflow_dispatch；C+3 以归档 candidate-c3-f989ef49 为载体，不写 dev-latest=C+3"
   }
 }

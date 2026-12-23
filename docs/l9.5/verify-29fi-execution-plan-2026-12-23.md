@@ -6,12 +6,12 @@
 
 ## 0. 结果摘要（本轮执行后；不默认 waiver、P0 不 waiver）
 
-- **29 例处置**：EXECUTED_VERIFY **16** / PARTIAL **11** / NEEDS_MAINLINE **2**（E01/E02，P0） / NEEDS_DRILL **0**；**不写 29/29 通过**（C03 于 17:35 恢复后执行：`verify-c03-runtime-capture-2026-12-23.*`；限定 PASS；OS 后台 snapd/DNS/NTP 外连已归因）。
+- **29 例处置**：EXECUTED_VERIFY **17** / PARTIAL **12** / NEEDS_MAINLINE **0** / NEEDS_DRILL **0**；**不写 29/29 通过**（C03 已执行限定 PASS；**E01 候选证据已由 B5-R25 `b7ed0596` 重生成 + verify 复核 → EXECUTED**；**E02 → PARTIAL（H3 8h 今晚 22:00 待）**；FI-FIND-01/02 修复+clean VM 19/19（交付 `28cecbb6`））。
 - **A 组 7/7 PASS**：A01 篡改→sums/strict 拒绝；A02 截断→sums+dpkg -x/tar 失败；A03 sums 篡改→strict 拒绝；A04 C+1 冒充 E2→commit-mismatch（strict+audit-packages）；A05 SBOM 许可篡改→18 findings（基线 0）；A06 禁用内容 0；A07 审计先于 VM 流程。
 - **Linux clean VM**：第一轮 49 PASS/4 FAIL（4 FAIL 均为脚本 bug：C04 路径/cwd、D01/4c 冲突路径）→ fix 轮修正；B04 硬断电（安装早期 ~2s）恢复 clean；D03 损坏 manifest 拒绝+恢复；C04 缺 LLVM→doctor rc1/4 errors、`--check` rc0；D04 标记 1/1/1/0；B09 重复卸载/重装/零残留；B10/D02 工程 hash 保留；E04 回滚启动 PASS。**2 个真实 gap**：**FI-FIND-01**（D01：install.sh 不校验 payload 完整性；0 字节 lanc 仍 --force 安装；随后 version 无输出 rc0/doctor rc0；有效包恢复）；**FI-FIND-02**（B08：fresh 安装磁盘满留半装，无 manifest，--uninstall/--force 拒绝，需手工 rm）。
 - **FI-B07 PASS**：Rocky 10.3（SELinux Enforcing；dnf 4.20.0）离线本地 rpm `dnf install`/`dnf remove` rc0；E2+LLVM/doctor 0/0/SBOM 两路径/零残留/用户文件保留/AVC=0。
 - **Windows/Lead 证据映射**：B01 silent install、B02/B03 同版本升级/回滚、B05 零残留、B10 外部数据、E03 full 启动/portable slim、E04 回滚启动；**版本夹具/交互 UAC/Windows 注入仍待 Lead/用户**。
-- **未执行/部分（不默认 waiver、P0 不 waiver）**：**E01/E02 P0**（候选 conformance/差分/探针；H3 8h 今晚 22:00 Lead）；**Windows clean VM 注入**（Lead/用户）；**Linux 安装后期中断**（可选）；**物理/arm64/真实断电**（ENV_BLOCKED/用户签）；**Inno 内部**（限制）。**C03 已执行（限定 PASS；OS 后台流量归因；不宣称绝对零外连）**。
+- **未执行/部分（不默认 waiver、P0 不 waiver）**：**E02-H3 8h overnight**（Lead 今晚 22:00 C+2 worktree 后台；E02 其余已重生成）；**Windows clean VM 注入**（Lead/用户）；**Linux 安装后期中断**（可选）；**物理/arm64/真实断电**（ENV_BLOCKED/用户签）；**Inno 内部**（限制）。**E01 已执行（B5-R25 候选证据；verify 复核）**；**C03 已执行（限定 PASS）**；**P0 不 waiver；不写 29/29**。
 
 ## 1. 逐例计划与状态（29 例；执行后）
 
@@ -42,8 +42,8 @@
 | FI-D02 | D | 回滚后用户数据/工程完整 | ★数据损坏 | EXECUTED_VERIFY | verify/Lead | verify-fi-linux-vm-2026-12-23.{md,json} + raw；verify-fi-linux-vm-2026-12-23.*; f04-windows-clean-vm-c2-persist-upgrade-2026-12-23.md |
 | FI-D03 | D | install-manifest 损坏/与文件不一致 | — | PARTIAL | verify（Linux）/Lead-用户（Windows） | verify-fi-linux-vm-2026-12-23.{md,json} + raw；verify-fi-linux-vm-2026-12-23.*; docs/l7/release-fault-injection-smoke-d61.md；余：Windows clean VM 已装 manifest 损坏（Lead/用户；D61 runner 4c/4e 覆盖安装前 manifest 异常） |
 | FI-D04 | D | PATH/环境变量/开始菜单残留（升级/回滚后） | — | PARTIAL | verify（Linux）/Lead-用户（Windows） | verify-fi-linux-vm-2026-12-23.{md,json} + raw；verify-fi-linux-vm-2026-12-23.*; repair runner install-snapshot；余：Windows clean VM 升级/回滚后 PATH/开始菜单/卸载项快照（Lead/用户；D61 install-snapshot runner 正常路径） |
-| FI-E01 | E | 静默错值回归（-O 级 / Man↔C 差分 / 错编译） | ★静默错值 | NEEDS_MAINLINE | 主线（M-01）+ Lead/P8 | EV p14：CONFORMANCE/REALBENCH×2/ELF 为 tree-equiv（crates 同 C/F）；C+2 未重生成；余：候选 commit 重生成 conformance/差分/探针（-O 级/Man↔C）并审计；**P0 静默错值不得 waiver**；tree-equiv 由 P8/Lead 判是否接受 |
-| FI-E02 | E | 数据损坏/内存安全回归（越界/溢出/未初始化/use-after-move/double-free） | ★数据损坏/静默错值 | NEEDS_MAINLINE | 主线（M-01/M-05）+ Lead | H2 单批（12-22 C 时代）；H3-overnight OPEN；C+2 未重跑；安装级数据保持由 B10/D02 覆盖；余：候选 commit 安全负例/回归/H1/H2 重跑 + H3 8h overnight（Lead 今晚 22:00 C+2 worktree 后台）；**P0 不得 waiver** |
+| FI-E01 | E | 静默错值回归（-O 级 / Man↔C 差分 / 错编译） | ★静默错值 | EXECUTED_VERIFY | 主线（M-01）+ verify 复核 | `b7ed0596`：conformance ok 15/0/0（108+118=226；target_runs=15）；H2 8/12/6/5；probes 8/0；grammar 5/0；elf_repro equal；`e01-e02-candidate-c2-evidence-2026-12-23.*`；verify 复核 JSON ✓；E02-H3 仍待 |
+| FI-E02 | E | 数据损坏/内存安全回归（越界/溢出/未初始化/use-after-move/double-free） | ★数据损坏/静默错值 | PARTIAL | 主线（M-01/M-05）+ Lead/H3 | `b7ed0596`：cargo 1747/0/6；H1 120；H2 30（seed 2026122301）；fuzz smoke 2000/1000/500；**H3 8h 待今晚 22:00**；B10/D02 覆盖安装级数据保持 |
 | FI-E03 | E | 无法启动（full 包缺 DLL/CRT/LLVM/入口损坏） | ★无法启动 | PARTIAL | verify（Linux）/Lead-用户（Windows） | verify-fi-linux-vm-2026-12-23.{md,json} + raw；verify-fi-linux-vm-2026-12-23.*; f04-windows-clean-vm-c2-2026-12-23.md；余：Windows clean VM 破坏/缺失 DLL/CRT/LLVM/入口注入（Lead/用户；portable slim 缺 LLVM 已验预期错误） |
 | FI-E04 | E | 回滚后无法启动（版本回退后环境/数据不兼容） | ★无法启动/无法回滚 | EXECUTED_VERIFY | Lead/verify | verify-fi-linux-vm-2026-12-23.{md,json} + raw；f04-windows-clean-vm-c2-persist-upgrade-2026-12-23.md; verify-fi-linux-vm-2026-12-23.* |
 
@@ -52,15 +52,15 @@
 - **B0 本轮 verify 可执行项（已执行/正在执行）**（本轮执行（A 组 + Linux clean VM FI；结果见 verify-fi-a-group / verify-fi-linux-vm / 已有 C+2 clean VM/Rocky/Lead 证据））：FI-A01；FI-A02；FI-A03；FI-A04；FI-A05；FI-A06；FI-A07；FI-B04-Linux；FI-B06；FI-B08-Linux；FI-B09-Linux；FI-B10；FI-C01；FI-C02；FI-C04；FI-D01-Linux；FI-D02；FI-D03-Linux；FI-D04-Linux；FI-E03-Linux；FI-E04
 - **B1 verify 下一可执行（需排期/窗口）**（待执行（本轮先出 Linux FI 结果后按时间/Lead 指示））：FI-B07 dnf（Rocky 10/Fedora clean VM；离线本地 rpm dnf install/remove）；FI-C03 运行态抓包观察（**已执行 17:35 恢复后：`verify-c03-runtime-capture-2026-12-23.*`；PASS 限定**）
 - **B2 Windows clean VM（Lead/用户）**（需 Lead/用户 Windows VM 窗口；D61/Inno runner smoke 已覆盖子集（不等价 clean VM））：FI-B01 交互双击/UAC 免提权；FI-B02 版本号升级夹具；FI-B03 版本号回滚夹具；FI-B04 Windows 安装/升级中断/快照恢复；FI-B05 PATH/开始菜单/重装（clean VM）；FI-B08 Windows 权限/只读/磁盘不足；FI-B09 卸载器缺失/损坏（clean VM）；FI-D01 Windows 回滚失败路径；FI-D03 Windows 已装 manifest 损坏；FI-D04 Windows 升级/回滚后 PATH/菜单快照；FI-E03 Windows 缺 DLL/CRT/LLVM/入口注入
-- **B3 主线/夜间（P0；不 waiver）**（主线 M-01 + Lead/P8；H3 8h 今晚 22:00；P0 不得 waiver）：FI-E01 候选 commit conformance/差分/探针（-O/Man↔C）；FI-E02 候选 commit 安全负例/回归/H1/H2 + H3 8h（Lead 今晚 22:00 C+2 worktree 后台）
+- **B3 主线/夜间（P0；不 waiver）**：FI-E01 候选证据已重生成（B5-R25 `b7ed0596`；verify 复核 → EXECUTED）；FI-E02 安全负例/回归/H1/H2 已重生成（→ PARTIAL）；**H3 8h 今晚 22:00 C+2 worktree 后台**（E02-H3 待）；**不写 29/29**
 - **B4 ENV_BLOCKED / 需用户签（不默认 waiver）**（逐项交用户/Lead 签；不默认 waiver；P0 项不得以 waiver 关闭）：物理/真机、物理 air-gap、真实硬件断电（FI-B04 物理侧）；arm64 clean VM（GHA arm test 仅有）；Inno 内部未读（限制）；Windows 交互 UAC/双击（Lead/用户）；非 P0 的 C03 运行时抓包（若用户签接受静态+离线证据）
 
 ## 3. P0 损失映射与当前覆盖（不 waiver）
 
 | 损失 | 用例 | 当前覆盖（本轮/既有） | 仍待（不 waiver） |
 |---|---|---|---|
-| 数据损坏 | FI-B10、FI-D02、FI-E02 | B10/D02：Linux clean VM 工程 3 文件 sha 逐字节保留 + Lead clean Win11 外部数据保留（已执行）；E02：安装级数据损坏由 B10/D02 覆盖 | **E02 候选 commit 安全负例/回归/H1/H2/H3**（主线/H3 22:00）；P0 不 waiver |
-| 静默错值 | FI-E01、FI-E02、FI-A04 | A04：C+1 旧资产/commit 不符检出（本轮 PASS）；E01/E02：tree-equiv 证据（C+2 未重生成） | **E01/E02 候选 commit conformance/差分/探针 + H3**（主线；P0 不 waiver） |
+| 数据损坏 | FI-B10、FI-D02、FI-E02 | B10/D02：Linux clean VM 工程 3 文件 sha 逐字节保留 + Lead clean Win11 外部数据保留（已执行）；E02：安装级数据损坏由 B10/D02 覆盖；**E02 候选 cargo/H1/H2/fuzz smoke 已重生成（B5-R25）→ PARTIAL；H3 8h 待 22:00** | **H3 8h**（Lead 22:00）；P0 不 waiver |
+| 静默错值 | FI-E01、FI-E02、FI-A04 | A04：C+1 旧资产/commit 不符检出（本轮 PASS）；**E01：C+2 E2 conformance/差分/探针已重生成（B5-R25；verify 复核）→ EXECUTED；E02：cargo/H1/H2 已重生成 → PARTIAL（H3 待）** | **E02-H3 8h**（Lead 22:00）；P0 不 waiver |
 | 无法启动 | FI-E03、FI-B01、FI-B04、FI-D01、FI-E04 | E04：Lead clean Win11 回滚可启动 + Linux 回滚 PASS；E03：clean Win11 full/Inno 启动 + portable slim 预期 + Linux 缺 LLVM 可行动错误/--check；B04：Linux 硬断电早期恢复 clean；B01：Lead clean Win11 silent 安装/启动；D01：Linux 旧 tar 截断保持可用 + payload 损坏 gap（FI-FIND-01） | **Windows 缺件注入（E03）**、**Windows 中断（B04）**、**Windows 回滚失败（D01）**、**交互 UAC（B01）**、**Linux 后期中断** → Lead/用户/排期；**FI-FIND-01 定级**；P0 不 waiver |
 | 无法回滚 | FI-B03、FI-D01、FI-E04 | B03：Lead clean Win11 同版本回滚（E2→E）PASS；E04：Lead+Linux 回滚后可启动 PASS；D01：Linux 旧 tar 截断保持 C+2 可用；备份冲突→nothing changed；payload 损坏 gap | **版本号降级/回滚夹具（B03，0.1.0↔0.1.1）**、**Windows 回滚失败路径（D01）**、**FI-FIND-01** → Lead/用户/P8；P0 不 waiver |
 
@@ -84,9 +84,17 @@
 - Windows 交互 UAC/双击与 Windows 注入项（Lead/用户 VM 窗口）
 - Inno 内部未读（限制保留）
 - C03 运行时抓包（若不做，需用户/Lead 明确接受“静态审计+离线无外连”为限，不默认 waiver）
-- E01/E02（P0：候选重生成/H3；不得 waiver；由主线/Lead 排期）
+- E01/E02：E01 已执行（B5-R25 候选证据）；E02-H3 8h 今晚 22:00（Lead；不得 waiver）
 
 ## 6. 不宣称/边界
 
 - 不写“29/29 通过/已执行”；不把 partial 写成 pass；不把 runner/夹具当 clean VM；不把 tree-equiv 当候选重生成；不写 C+2 release-ready/F-04 全过/Gate-L/1.0/发布
 - F-04 带限制关闭：用户已签核（`f04-closure-with-limitations-2026-12-23.md`）；verify 证据复核 `verify-f04-closure-evidence-review-2026-12-23.md`（不代签；待 independent/Lead）；**F-03 保持 OPEN**；C+2 冻结 E2、非 release-ready/未发布；C/C+1/C+2 归档不动；B5 不入；H3 8h 由 Lead 今晚 22:00 后台（verify 不启动）。
+
+---
+
+## B5-R25 回填（2026-12-23 18:3x；`b7ed0596`；verify 复核）
+
+- **E01 → EXECUTED_VERIFY**：候选 E2 `be292d70` 证据重生成（conformance ok 15/0/0；108+118=226；target_runs=15；H2 8/12/6/5；probes 8/0；grammar 5/0；elf_repro equal；`e01-e02-candidate-c2-evidence-2026-12-23.*`）；verify 复核 JSON ✓。
+- **E02 → PARTIAL**：cargo 1747/0/6；H1 120；H2 30；fuzz smoke 2000/1000/500；**H3 8h 22:00 待**（Lead C+2 worktree 后台）。
+- **计数：EXECUTED_VERIFY 17 / PARTIAL 12 / NEEDS_MAINLINE 0 / NEEDS_DRILL 0**；仍**不写 29/29**；P0 不 waiver；B5 不入 C+2/C+3；C+2 保留；C+3 E3 `f989ef49` 待资产；P10/P11 定最终。

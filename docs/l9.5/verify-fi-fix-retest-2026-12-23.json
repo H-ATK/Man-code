@@ -163,5 +163,14 @@
     "json": "docs/l9.5/verify-fi-fix-retest-2026-12-23.json",
     "runscript": "docs/l9.5/verify-fi-fix-retest-2026-12-23-run.sh（VM 内脚本）"
   },
-  "verdict": "FI-FIND-01/02 clean VM 复测：19/19 PASS；FI-FIND-01（损坏 payload 拒绝/不静默损坏/回滚回归）与 FI-FIND-02（真 ENOSPC 无半装/半装可安全清理）均按 P10 口径通过；不写 C+2 release-ready/C+3/F-02/F-03 关闭；P0 不 waiver；L2"
+  "verdict": "FI-FIND-01/02 clean VM 复测：19/19 PASS；FI-FIND-01（损坏 payload 拒绝/不静默损坏/回滚回归）与 FI-FIND-02（真 ENOSPC 无半装/半装可安全清理）均按 P10 口径通过；不写 C+2 release-ready/C+3/F-02/F-03 关闭；P0 不 waiver；L2；交付确认：repair-485 28cecbb6 install.sh hash=38645def… 与复测快照一致 → 19/19 适用于交付版本 28cecbb6；C+3 推进（待 E3 构建/审计/clean VM C+3 复测/P11）；仍不写 C+2/C+3 release-ready、F-04 全过、29/29；P0 不 waiver；L2",
+  "delivery_confirmation": {
+    "confirmed_at": "2026-12-23T18:16:07+08:00",
+    "repair_commit": "28cecbb6",
+    "repair_commit_full": "28cecbb626ccc232eb134366a12add4f03ba74e970d556860a5070e2dc806350",
+    "install_sh_sha256": "38645def84d79e5476d32696fb871fb8a3419ebc6a94e2e71ed9c2cd2fb382a1",
+    "matches_retested_snapshot": true,
+    "old_installer_sha256": "bd6cdfaec33e2d90c21bded61e6bc96446f332e14f6deaa37e672e16daf9796a",
+    "note": "Lead 18:1x 确认 repair-485 已提交 28cecbb6；其 dist/linux/install.sh sha256 与 verify 复测快照 38645def… 完全一致 → 本 19/19 复测可对应交付版本 28cecbb6；C+3 推进由 Lead 决定（C+3 = C+2 E2 be292d70 + repair-485 28cecbb6；不纳入 B5；C/C+1/C+2 归档保留）"
+  }
 }

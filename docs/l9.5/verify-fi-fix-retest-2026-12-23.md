@@ -1,6 +1,8 @@
 # FI-FIND-01/02 修复复测（clean Ubuntu VM；离线；repair-485 install.sh 快照）：19/19 PASS（2026-12-23 18:0x–18:11）
 
-> 角色：并行 AI-2 `verify-release`（task-14）。触发：Lead 17:35 恢复指示——**FI-FIND-01（P0）/FI-FIND-02（P1）等 repair 交付→verify clean VM 复测（截断/0 字节 payload 拒绝、不静默损坏；ENOSPC 清理/可卸载；有效包回滚回归）→写 `verify-fi-fix-retest-*`**。repair-485 修复侧（`dist/linux/install.sh` + smokes + `docs/l6/repair-485-*`）已完成但**本轮复测时未提交/未交付**（工作树 WIP；等待 mainline gate/lock）——本复测对 **repair-485 工作树 `install.sh` 快照 `sha256 38645def…`** 独立在 clean VM 验证；若最终交付 hash 不同，需以交付 hash 复核/重跑。
+> **交付确认（18:1x，Lead）**：repair-485 已提交 **`28cecbb6`**；`28cecbb6:dist/linux/install.sh` sha256 = **`38645def84d79e5476d32696fb871fb8a3419ebc6a94e2e71ed9c2cd2fb382a1`**，与本复测快照完全一致 → **本 19/19 PASS 对应交付版本 `28cecbb6`**；Lead 决定推进 **C+3**（= C+2 E2 `be292d70` + repair-485 `28cecbb6`；不纳入 B5；C/C+1/C+2 归档保留）。C+3 待 E3 构建/审计/clean VM 复测/P11；仍不写 C+2/C+3 release-ready。
+>
+> 角色：并行 AI-2 `verify-release`（task-14）。触发：Lead 17:35 恢复指示——**FI-FIND-01（P0）/FI-FIND-02（P1）等 repair 交付→verify clean VM 复测（截断/0 字节 payload 拒绝、不静默损坏；ENOSPC 清理/可卸载；有效包回滚回归）→写 `verify-fi-fix-retest-*`**。repair-485 修复侧（`dist/linux/install.sh` + smokes + `docs/l6/repair-485-*`）已完成但**本轮复测时未提交/未交付**（工作树 WIP；等待 mainline gate/lock）——本复测对 **repair-485 工作树 `install.sh` 快照 `sha256 38645def…`** 独立在 clean VM 验证；**交付后已确认 28cecbb6 的 install.sh hash 一致（38645def…）**，无需重跑；其他交付文件 hash 见 §4/交付记录。
 > 证据：本文件 + `verify-fi-fix-retest-2026-12-23.json`（19 检查）+ `verify-fi-fix-retest-2026-12-23-raw.txt`（串口原始）+ `verify-fi-fix-retest-2026-12-23-run.sh`（VM 内脚本）。**C/C+1/C+2 归档与候选 worktree 未改**；C+2 仍含旧 `install.sh` → **非 release-ready/发布阻断；C+3 待 Lead/用户定**；**不写 29/29、F-04 全过、C+2 release-ready、F-02/F-03 关闭；P0 不 waiver；L2**。
 
 ## 1. 环境与口径

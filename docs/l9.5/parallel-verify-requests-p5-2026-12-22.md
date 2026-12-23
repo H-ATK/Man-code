@@ -267,3 +267,17 @@
 - **FI-FIND-01/02 复测：19/19 PASS**（`verify-fi-fix-retest-2026-12-23.{md,json}` + raw + run.sh）；repair-485 `install.sh` 快照 `38645def…`（未交付时复测；待交付 hash 确认）；离线 Ubuntu clean VM；真 220MB loop ENOSPC 自动清理无半装；旧安装器复现半装；`--uninstall --force`/`--clean-partial` 清理；损坏 payload 拒绝/旧安装完整/有效包回滚回归；corrupt manifest/非 root 拒绝；`--modify-path` marker 成对；零残留。
 - **readiness c2 已按 P10 更新**：total **33**；EVIDENCE 4/PARTIAL 22/MISSING 0/ENV 4/BLOCKED 1/DEFECT **2**（REL-08 FI-FIND-01 P0/IR-31；REL-09 FI-FIND-02 P1/IR-32）；`scripts/verify-readiness-p10-overlay.py`；C+2 发布阻断/C+3 待定；不写 release-ready/29/29/F-04 全过；P0 不 waiver；L2。
 - 待：repair 提交/交付 hash 确认；independent/Lead 复核 IR-31/32；C+3 决策/重建→P11；F-02/F-03；H3 22:00；Windows 批次；E01/E02。
+
+
+### C3-E3-2026-12-23（C+3 候选 E3；verify）
+
+- **D114**：C+3 = C+2 E2 `be292d70` + repair-485 `28cecbb6`（无 B5/crates/CI）；`install.sh` 第 10 个资产（`38645def…`；tar 不变；clean VM 用交付 installer）；10 项一致集；P11 交 independent；不写 release-ready/发布。
+- **candidate-c3 分支**（`Man大文件\c3-worktree`；E2+repair-485；verify 建）：源 commit `3258dd67`（11 files；install.sh/smokes/docs/l6/l7/待修）；**E3 = `f989ef49`**（`docs/l9.5/candidate-c3-gate-2026-12-23.md`；manifest candidate=C+3；counts 注记；smoke logs）；已 push `origin/candidate-c3`；E2→E3 无 crates/CI/B5；base gate 1749/0/6、tests 1753/ignored 6 不变；**E3=release head**。
+- verify 独立重跑 repair-485 smokes（WSL）：install-smoke **57 PASS ALL PASS**、upgrade-smoke **70 PASS ALL PASS**（`verify-c3-smoke-*.txt`）。
+- 待：Lead/repair/用户触发 `candidate-c3` release（9 项）→ post-process 第 10 项 install.sh + 10 项 sums/provenance + 归档 `candidate-c3-<E3>`；verify 下载 10 项 → Strict `-ExpectCommit f989ef49`/audit-packages/clean-SDK/WSL rpm → clean VM（C+3 tar + 交付 install.sh；FI-FIND 19/19 主链/回归）→ readiness/证据 → independent P11。**不写 29/29/F-04 全过/C+2/C+3 release-ready/发布；P0 不 waiver；L2**。
+
+
+### E01-E02-B5R25-2026-12-23（29FI 回填；verify 复核）
+
+- **B5-R25 `b7ed0596`**：E01 候选 E2 证据重生成（conformance ok 15/0/0；108+118=226；target_runs=15；H2 8/12/6/5；probes 8/0；grammar 5/0；elf_repro equal）→ **verify 复核 EXECUTED_VERIFY**；E02（cargo 1747/0/6；H1 120；H2 30；fuzz smoke 2000/1000/500）→ **PARTIAL（H3 8h 22:00 待）**；**29FI 17/12/0/0**；不写 29/29；B5 不入 C+2/C+3；P10/P11 定最终。
+- C+3 E3 `f989ef49` 已 push；等 `workflow_dispatch` ref=candidate-c3（9 项）→ 第 10 项/post-process/归档；**push run 51306861276 main@28cecbb6（含 B5）已 success → dev-latest 非 C+3，不使用**；工具干跑/checker/runbook 就绪。

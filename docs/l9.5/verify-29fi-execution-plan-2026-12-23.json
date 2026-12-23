@@ -110,9 +110,9 @@
     },
     "destructive": 18,
     "read_only": 11,
-    "executed_full_now": 16,
-    "partial_now": 11,
-    "not_executed_now": 2,
+    "executed_full_now": 17,
+    "partial_now": 12,
+    "not_executed_now": 0,
     "p0_cases": [
       "FI-A04",
       "FI-B01",
@@ -128,9 +128,9 @@
     ],
     "p0_note": "P0 涉及案例：FI-A04（静默错值）, FI-B01（无法启动）, FI-B03（无法回滚）, FI-B04（无法启动）, FI-B10（数据损坏）, FI-D01（无法启动/无法回滚）, FI-D02（数据损坏）, FI-E01（静默错值）, FI-E02（数据损坏/静默错值）, FI-E03（无法启动）, FI-E04（无法启动/无法回滚）；P0 不 waiver；E01/E02 需主线/H3；Windows 未做项交 Lead/用户",
     "dispositions": {
-      "EXECUTED_VERIFY": 16,
-      "PARTIAL": 11,
-      "NEEDS_MAINLINE": 2,
+      "EXECUTED_VERIFY": 17,
+      "PARTIAL": 12,
+      "NEEDS_MAINLINE": 0,
       "NEEDS_DRILL": 0
     }
   },
@@ -635,15 +635,15 @@
       "mapped_requirements": "GL-10 S-3；GAP-25；GL-09 G9-h",
       "environment": "候选 commit conformance/差分/探针（证据重生成窗口 E-14）",
       "owner": "主线（M-01）+ Lead/P8",
-      "execution_status": "NOT_EXECUTED",
+      "execution_status": "EXECUTED",
       "p0_losses": [
         "静默错值"
       ],
       "p0": true,
       "batch": "B3-主线/证据重生成（P0；不 waiver）",
-      "disposition": "NEEDS_MAINLINE",
-      "evidence": "EV p14：CONFORMANCE/REALBENCH×2/ELF 为 tree-equiv（crates 同 C/F）；C+2 未重生成",
-      "remaining": "候选 commit 重生成 conformance/差分/探针（-O 级/Man↔C）并审计；**P0 静默错值不得 waiver**；tree-equiv 由 P8/Lead 判是否接受",
+      "disposition": "EXECUTED_VERIFY",
+      "evidence": "docs/l9.5/e01-e02-candidate-c2-evidence-2026-12-23.{md,txt} + e01-candidate-c2-conformance-report-2026-12-23.json（B5-R25 b7ed0596）；conformance ok 15/0/226、target_runs=15、miscompile 8/0、grammar 5/0、H2 8/12/6/5；linux_elf_repro equal",
+      "remaining": "（E01 候选 E2 证据已由 B5-R25 `b7ed0596` 重生成并 verify 复核；E02 的 H3 8h 仍待今晚 22:00；P10/P11 定最终；不写 29/29）",
       "note": "未执行于 C+2；tree-equiv 证据（conformance=34ce4f98 等）；P0 不 waiver"
     },
     {
@@ -656,16 +656,16 @@
       "mapped_requirements": "GL-10 S-3/S-5；GL-09 G9-a/h",
       "environment": "候选 commit 安全负例/回归/H1/H2/H3（H3 8h 今晚 22:00 Lead 后台；C+2 worktree）",
       "owner": "主线（M-01/M-05）+ Lead",
-      "execution_status": "NOT_EXECUTED",
+      "execution_status": "PARTIAL",
       "p0_losses": [
         "数据损坏",
         "静默错值"
       ],
       "p0": true,
       "batch": "B3-主线/夜间（P0；不 waiver）",
-      "disposition": "NEEDS_MAINLINE",
-      "evidence": "H2 单批（12-22 C 时代）；H3-overnight OPEN；C+2 未重跑；安装级数据保持由 B10/D02 覆盖",
-      "remaining": "候选 commit 安全负例/回归/H1/H2 重跑 + H3 8h overnight（Lead 今晚 22:00 C+2 worktree 后台）；**P0 不得 waiver**",
+      "disposition": "PARTIAL",
+      "evidence": "docs/l9.5/e01-e02-candidate-c2-evidence-2026-12-23.{md,txt}（B5-R25 b7ed0596）；H3 待 22:00",
+      "remaining": "H3 8h overnight（Lead 今晚 22:00 C+2 worktree 后台；C:\\ManVM\\h3-overnight-c2.log）待；E02 的 cargo 全量 1747/0/6 + H1 120 + H2 30 + fuzz smoke 已重生成（B5-R25 b7ed0596）；H3 后 independent P10/P11；不写 29/29",
       "note": "H3 未做；候选未重跑；安装级数据损坏由 B10/D02 实证"
     },
     {
@@ -729,14 +729,16 @@
     "linux_vm": "第一轮 49 PASS/4 FAIL（4 FAIL 为脚本 bug）→ fix 轮修正：C04 缺 LLVM（version LLVM 未找到；doctor rc1/4 errors；--check rc0）；D01/4c 备份冲突→nothing changed。B04 硬断电早期恢复 clean；B08 只读 PASS、磁盘满半装 gap；D03 损坏 manifest 拒绝+恢复；D04 标记 1/1/1/0；B09 重复卸载/重装/零残留；B10/D02 工程 hash 保留；E04 回滚启动 PASS。2 gaps：FI-FIND-01（D01 install.sh 无 payload 完整性校验）、FI-FIND-02（B08 fresh 磁盘满半装）；均交 Lead/P8。",
     "B07_dnf": "PASS（Rocky 10.3；SELinux Enforcing；dnf 4.20.0 离线本地 rpm install/remove；E2+LLVM/doctor 0/0/SBOM/零残留/用户文件/AVC=0；verify-fi-b07-rocky10-dnf）",
     "windows_lead_evidence": "Lead clean Win11：B01 silent install、B02/B03 同版本升级/回滚、B05 零残留、B10 外部数据、E03 full 启动/portable slim、E04 回滚启动（映射；版本夹具/注入待 Lead/用户）",
-    "not_executed": "E01/E02（P0；主线/H3 22:00）；Windows clean VM 注入批次（Lead/用户）；Linux 安装后期中断（可选）；物理/arm64/真实断电（用户签/ENV_BLOCKED）；Inno 内部（限制）",
+    "not_executed": "E01/E02 候选证据已重生成（B5-R25）；余：E02-H3 8h（22:00）；Windows clean VM 注入批次（Lead/用户）；Linux 安装后期中断（可选）；物理/arm64/真实断电（用户签/ENV_BLOCKED）；Inno 内部（限制）",
     "p0": "不 waiver：数据损坏 B10/D02 已执行 + E02 待主线；静默错值 A04 已执行 + E01/E02 待主线；无法启动 E04 已执行 + E03/B01/B04/D01 部分待 Windows/Linux 后期；无法回滚 B03/E04 部分/已执行 + D01 Windows 待；**FI-FIND-01 阻断/P1-or-P0-candidate 待 independent P10 定级**；P0 未关闭项不 waiver",
-    "verdict": "29 例：EXECUTED_VERIFY 16 / PARTIAL 11 / NEEDS_MAINLINE 2 / NEEDS_DRILL 0；C03 已执行（限定 PASS）；不写“29/29 通过”；2 个真实 gap 已登记待修（FI-FIND-01 阻断/P1-or-P0-candidate 待 independent P10 定稿；FI-FIND-02 F-02）；F-04=CLOSED_WITH_LIMITATIONS；F-03 OPEN；不默认 waiver；P0 不 waiver",
+    "verdict": "29 例：EXECUTED_VERIFY 17 / PARTIAL 12 / NEEDS_MAINLINE 0 / NEEDS_DRILL 0；E01 候选证据已重生成（verify 复核）；E02 待 H3 22:00；C03 已执行（限定 PASS）；FI-FIND-01/02 修复+clean VM 19/19（交付 28cecbb6）；**不写 29/29 通过**；P0 不 waiver；C+3 待；不写 release-ready/F-04 全过",
     "gaps": [
       "FI-FIND-01（D01）：install.sh 升级/回滚不校验 payload 完整性 → 静默损坏安装；**阻断/P1-or-P0-candidate 待 independent P10 定级；不写“非 P0”轻放**；F-02/F-03 待修（repair owner；已登记）；修复后 clean VM 复测",
       "FI-FIND-02（B08）：fresh 磁盘满半装无 manifest；**F-02 待修（已登记；repair owner）**；修复后 clean VM 复测"
     ],
-    "C03": "PASS（限定）：QEMU user-net 网络可用+filter-dump pcap+ss 1s 采样+静态审计；install/version/doctor/new/check/upgrade/rollback/uninstall 全 rc0；pcap 外部流量仅 Ubuntu OS 后台（snapd api.snapcraft.io、DNS、NTP ntp.ubuntu.com，启动/测试窗口内）；ss 仅 systemd* 套接字、无非回环非监听、无 lanc/install 套接字；静态 install.sh 0 URL、lanc 0 URL、llvm-as 仅 llvm.org/github；未发现安装器/lanc 强制更新/遥测/账号外连；不宣称绝对零外连；非 P0"
+    "C03": "PASS（限定）：QEMU user-net 网络可用+filter-dump pcap+ss 1s 采样+静态审计；install/version/doctor/new/check/upgrade/rollback/uninstall 全 rc0；pcap 外部流量仅 Ubuntu OS 后台（snapd api.snapcraft.io、DNS、NTP ntp.ubuntu.com，启动/测试窗口内）；ss 仅 systemd* 套接字、无非回环非监听、无 lanc/install 套接字；静态 install.sh 0 URL、lanc 0 URL、llvm-as 仅 llvm.org/github；未发现安装器/lanc 强制更新/遥测/账号外连；不宣称绝对零外连；非 P0",
+    "E01": "EXECUTED（B5-R25 b7ed0596；candidate E2）conformance ok 15/0/0（positive 108+negative 118=226；target_runs=15）；H2 stdout_diff=8/diff_exit=12/generated_diff=6/opt_levels=5；miscompile probes 8/0（regression_cases=10）；grammar 5/0（69/17/11/95）；linux_elf_repro equal；verify 复核 JSON ✓；E02 H3 仍待；P10/P11 定最终",
+    "E02": "PARTIAL（B5-R25 b7ed0596；candidate E2）cargo test 1747/0/6；H1 120 PASSED；H2 30 PASSED（seed 2026122301）；fuzz smoke 2000/1000/500 全过；**H3 8h overnight 未执行（今晚 22:00）** → E02 仍 PARTIAL/OPEN；B10/D02 覆盖安装级数据保持"
   },
   "lead_disposition": {
     "lead_disposition_at": "2026-12-23T16:48:03+08:00",
@@ -749,5 +751,13 @@
     "standby": "verify 待命：①repair 修复后复测 FI-FIND-01/02（clean VM）；②Linux 安装后期中断补测（可选/待排期）；③C03 抓包窗口（需排期）；④Windows clean VM FI 批次（Lead/用户）；⑤E01/E02 P0（主线/H3 22:00）；不改 C+2/归档；不默认 waiver；P0 不 waiver",
     "verified_by": "verify-release（对齐 Lead/independent 处置；不改 Lead 记录/待修清单/被审对象）"
   },
-  "recovery_17_35": "用户 17:35“暂时就先这样。开始动工”：清单冻结、HOLD 解除；verify 恢复（FI-FIND 复测待 repair；C03 已做；Linux 后期中断可选；readiness 待 P10 定稿；Windows 批次 Lead/用户；E01/E02 主线/H3 22:00）"
+  "recovery_17_35": "用户 17:35“暂时就先这样。开始动工”：清单冻结、HOLD 解除；verify 恢复（FI-FIND 复测待 repair；C03 已做；Linux 后期中断可选；readiness 待 P10 定稿；Windows 批次 Lead/用户；E01/E02 主线/H3 22:00）",
+  "c3_e3": "E3 f989ef49（candidate-c3：E2+repair-485；10 项 9+install.sh；无 B5/CI）；repair-485 交付 28cecbb6 已确认（install.sh 38645def=复测快照）；C+3 资产/审计/clean VM/P11 待；不写 29/29/release-ready",
+  "b5_r25_e01_e02": {
+    "commit": "b7ed0596",
+    "main_gate": "18:18:43–18:32:07 803.9s exit0；1771/0/6/146 行；QEMU 8/8；tests 1771",
+    "e01": "EXECUTED_VERIFY（verify 复核：e01-candidate-c2-conformance-report.json commit=be292d70；conformance ok 15/0/0；positive 108/negative 118=226；target_runs=15；H2 8/12/6/5；probes 8/0；grammar 5/0；elf_repro equal）",
+    "e02": "PARTIAL（cargo 1747/0/6；H1 120；H2 30；fuzz smoke 2000/1000/500；H3 8h 22:00 待）",
+    "note": "B5 不入 C+2/C+3；candidate C+2 E2 未移动；verify 只回填 29FI/readiness/P5，不改 mainline 代码"
+  }
 }

@@ -295,3 +295,15 @@ powershell -NoProfile -ExecutionPolicy Bypass -File scripts\install-verify-artif
 
 - `verify-fi-fix-retest-2026-12-23.{md,json}` + raw + run.sh：clean VM（离线）19/19 PASS；repair-485 install.sh 快照 38645def…（待交付 hash 确认）；真 ENOSPC 无半装/半装可清理；损坏 payload 拒绝/有效回滚回归。
 - readiness c2：33 checks（+REL-08/REL-09 DEFECT 2）；P10 定稿（FI-FIND-01 P0/IR-31；FI-FIND-02 P1/IR-32；IR-30 closed；IR-33 收窄）；C+2 发布阻断；C+3 待定；C03 已执行（29 FI 16/11/2/0）；不写 release-ready/29/29/F-04 全过；P0 不 waiver；L2。
+
+
+### 5.21ab C+3 E3 / candidate-c3（2026-12-23）
+
+- `candidate-c3`：base E2 `be292d70` + repair-485 `28cecbb6`；源 `3258dd67` + **E3 `f989ef49`**（`docs/l9.5/candidate-c3-gate-2026-12-23.md`）；无 B5/crates/CI；install.sh=`38645def…`（第 10 资产）；已 push；verify WSL smokes 57/70 ALL PASS；待 release/10 项/Strict/audit/clean VM/P11。
+- 交付确认：`28cecbb6` install.sh sha256 = 复测快照 `38645def…` → FI-FIND 19/19 对应交付版本；C+3 推进（D114）；C+2 保留缺陷候选；不写 release-ready/发布；P0 不 waiver；L2。
+
+
+### 5.21ac E01/E02（B5-R25）与 C+3 工具就绪（2026-12-23）
+
+- E01 EXECUTED / E02 PARTIAL（H3 22:00 待）；29FI 17/12/0/0；证据 `e01-e02-candidate-c2-evidence-2026-12-23.*`（`b7ed0596`）；B5 不入候选；不写 29/29。
+- C+3：E3 `f989ef49`；`verify-c3-10th-asset-tool-dryrun-2026-12-23.json`（Strict 10 项干跑 OK）；`scripts/verify-c3-10-consistency.py`；`verify-c3-runbook-2026-12-23.md`；待 release 资产；push run main@28cecbb6 非 C+3。
