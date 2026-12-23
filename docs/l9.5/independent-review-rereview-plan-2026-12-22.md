@@ -334,3 +334,20 @@
   5. **H3 后续（如需要）**：C+3/E4 级 H3、多夜/静默主机/性能基准另行设计（本 H3 不作性能基准）；单次 8h/并发限制保留；P17。
   6. **C+3/发布**：C+3 内部冻结候选；发布冻结；正式发布待 1.0 全清单+全部门+全测试/验收+用户明确同意；C+2 保留（DEFECT 2；只读）；C+1/C 保留；B5 不入；P0 不 waiver；L2。
   7. **P0/Gate-L**：GAP-25/GL-11（B6-R15+）；P0 IR-01/02/03；F-02 余项/F-03；IR-24 已关；IR-28/29；P17 复核。
+
+---
+
+## 25. P17（H3 收口后状态一致性 + IR-40 + B6-R15 抽样）与 P18 触发（2026-12-24 07:28–08:05）
+
+> 详证：`independent-review-p17-post-h3-state-2026-12-24.md`；候选 C §20；矩阵 P17；状态 v17。
+
+- **已核（P17/task-25）**：H3 核心一致（19 D139–D142、verify 24 版、summary、HANDOFF 晨间/并行块、manifest h3/ir24/fi29/open_ir）；**IR-40 [P2] OPEN**（manifest stage/verify_commit/mainline/b6 滞后；AGENTS L5/L25/L78/L88 滞后；HANDOFF v15/L76/旧 B5 段；F-04 L27/L44 滞后）；6 PARTIAL 仍 B01/B02/B03/B04/D01/E03（task-24 在途；无新证据）；F-03/F-02 OPEN；F-04 不变；IR-39 dev-latest R27 仍公开待用户；IR-35/38/28 OPEN；B6-R15 抽样通过（attempt2 741.2s/1789/0/6/146+QEMU 8/8；仅 ci；release 未触发；dev-latest R27 未新增；P0 未关；H3 非性能基准）；R16 WIP 不计证据；40 发现 OPEN 9（P0 3；P2 6：IR-28/29/35/38/39/40）。
+- **P18 触发/复评项**：
+  1. **IR-40 修复+复核**：Lead/docs 同步 manifest（stage→B6-R15/R16；verify_commit→最新；mainline_round/mainline_40_rounds/b6_batch；independent_commit；open_ir v17/40/22+1/4/4/9 + IR-40）、AGENTS 正文 L5/L25/L78/L88、HANDOFF v16/v17+L76+旧段标历史、F-04 L27/L44（H3/29FI/E01-E02/IR 状态；F-04 状态/限制不变）；P18 复核后关闭 IR-40。
+  2. **verify task-24**：6 PARTIAL（B01 交互 UAC、B02/B03 版本夹具、B04 Windows 中断、D01 回滚失败、E03 注入）+ F-03/F-02 余项 + C03 抓包；需 Windows 窗口/夹具；不得写通过/关闭（除证据+Lead/independent）；不写 29/29。
+  3. **IR-39**：用户/Lead 删除 dev-latest（R27 Release+tag）或保留历史+更正 D126/AGENTS/D124/HANDOFF；P17 API 仍存在；C+3 永不上传；release.yml 保持停用；P18 复核。
+  4. **IR-38/35/28**：IR-38 owner 修复/决定（doctor 告警/诊断码+可行动恢复；D16 语义；两平台文档+测试）；IR-35 余项；IR-28 triage；非阻断。
+  5. **B6-R16/R17+**：R16 门/CI 回填（l-borrow；1790/borrow 58 WIP 待确认）；唯一 core writer；R15 已回填；GAP-03 OPEN/P0 不 waiver；release 未触发/dev-latest 无新增；P18 抽样。
+  6. **docs task-26**：GL-05/06/07/文档同步；可协同修 F-04/HANDOFF/AGENTS 状态行（以 Lead 为准）。
+  7. **C+3/发布**：C+3 内部冻结候选；发布冻结 D121–D126；正式发布待 1.0 全清单+全部门+全测试/验收+用户明确同意；C+2 保留（DEFECT 2；只读）；C+1/C 保留；B5 不入；P0 不 waiver；L2。
+  8. **P0/Gate-L**：GAP-25/GL-11（B6-R16+）；P0 IR-01/02/03；F-02 余项/F-03；IR-24 已关；IR-29；open_ir v17；P18 复核。

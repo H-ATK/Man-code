@@ -526,3 +526,32 @@
 | H3 证据限制 | H3 在 **C+2 E2** `be292d70`（非 C+3/E4）；`stress_h3` 不受 repair-485 install.sh/checks.rs test-only 影响；记录限制（C+3 内部冻结/发布冻结/F-03/F-04 未关）；不改变 E02/IR-24/29FI |
 | IR-24 | **维持 `CLOSED_BY_REVIEW`**（verify 建议 CLOSED_BY_REVIEW 或 CLOSED_WITH_LIMITATIONS；P16 取 CLOSED_BY_REVIEW：限制为证据/环境口径，无需用户 waiver；CLOSED_WITH_LIMITATIONS 保留给用户签核 IR-06） |
 | 计数/状态 | 39 发现：CLOSED_BY_REVIEW 22 + CLOSED_WITH_LIMITATIONS 1 + FIXED 4 + PARTIAL 4 + OPEN 8（P0 3：IR-01/02/03；P2 5：IR-28/29/35/38/39）；29FI 23/6/0/0；readiness 24 版 4/24/0/4/1/0；E02 EXECUTED；H3 不关 IR-29；IR-39 dev-latest R27 仍公开待用户；C+3 内部冻结；发布冻结；F-03/F-02/F-04 不变；P0 不 waiver；L2 |
+
+---
+
+## P17（task-25）：H3 收口后状态一致性审计 + B6-R15 抽样（2026-12-24 07:28–08:05）
+
+> 详证：`independent-review-p17-post-h3-state-2026-12-24.md`；状态 v17；候选 C §20；复评 §25。**不代签/不写 29/29/全过/发布；P0 不 waiver；L2**。
+
+### P17 状态表（40 发现；v17）
+
+| 状态 | 计数 | 发现 |
+|---|---|---|
+| CLOSED_BY_REVIEW | **22** | P0 1：IR-31；P1 7：IR-05/07/15/20/26/32/36；P2 14：IR-13/14/17/18/19/21/23/25/27/30/33/34/37/24 |
+| CLOSED_WITH_LIMITATIONS (user signoff) | 1 | IR-06（F-04；非全过） |
+| FIXED_AWAITING_REVIEW | 4 | IR-04/08/16/22 |
+| PARTIAL | 4 | IR-09/10/11/12 |
+| **OPEN** | **9** | **P0 3**：IR-01/02/03；**P2 6**：IR-28/29/35/**38/39/40**；P1 0 |
+
+### P17 关键判定
+
+| 项 | 判定 |
+|---|---|
+| H3 核心一致性 | 19 D139–D142、verify 29FI 24（23/6）、readiness 24（4/24/0/4/1/0）、verify-h3、summary（混合编码/`log_encoding_correction`）、HANDOFF 晨间/并行块、manifest `h3`/`ir24`/`fi29`/`open_ir` 一致（E02 EXECUTED；IR-24 CLOSED；39 发现 v16 OPEN 8；H3 限制；P16 更正） |
+| **IR-40 [P2] OPEN（新）** | 状态面滞后：**manifest `stage` 仍 B5-R28/40（22/7；H3 待收口）、`verify_commit=1b3074a7`、mainline/b6 旧**；**AGENTS 正文 L5/L25/L78/L88**（H3 22:00/H3 open；B5-R24/B5-R25+ HOLD；C+3 待定；HOLD/C+2）；**HANDOFF L7 v15/L76/旧 B5 段**；**F-04 记录 L27/L44**（H3 未启动/29FI 16/11/2/0/E01/E02 待 H3/IR-31–33/P11 待）；非产品/非阻断；Lead/docs 同步 + P18 复核 |
+| 6 PARTIAL | **B01/B02/B03/B04/D01/E03 仍 PARTIAL**（task-24 在途；P17 无新证据）；B01 交互 UAC；B02/B03 0.1.0↔0.1.1 夹具；B04 Windows 中断；D01 Windows 回滚失败；E03 DLL/CRT/入口注入；Linux 有限覆盖不替代；**不得写通过**；非 29/29 |
+| F-03/F-02/F-04 | F-03/F-02 OPEN（H3 完成减少 F-03 前置但未关闭）；F-04 CLOSED_WITH_LIMITATIONS 不变（记录 L27/L44 更新属 IR-40）；IR-29 OPEN（H3 不关） |
+| IR-39 | **OPEN**：API 仍见 dev-latest R27 公开（id 479127198；updated 20:20:59+08；非 C+3）；用户未删/未决；不写已删；C+3 未上传；release.yml 停用；R15 仅 ci |
+| IR-35/38/28 | 均 OPEN（余项/D03 诊断/flake）；非阻断 |
+| B6-R15/R16 | R15 `83e45f74`：attempt1 536.7s exit1（dyn_storage，已修）→ **attempt2 741.2s/1789/0/6/146+QEMU 8/8**；**仅 ci、release 未触发、dev-latest R27 未新增**；GAP-03 OPEN/P0 不 waiver；H3 非性能基准；**R16 WIP 未提交（l-borrow；1790/borrow 58 为 WIP 声明；无门/CI）不计证据**；唯一 core writer |
+| 状态 | D142：主线唯一 core writer（B6-R16）；verify task-24；independent task-25；docs task-26；repair 待命；Gate-E/S/编辑器/Pure/UI/驱动/Man-App 未开；C+3 内部冻结；发布冻结；**Gate-L NOT PASSED；1.0 未完成；无发布；P0 不 waiver；L2** |

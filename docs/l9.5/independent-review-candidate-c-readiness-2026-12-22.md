@@ -442,3 +442,17 @@
 - verify `1d880b94` 与 P15 一致：H3 8h（5639/5639/0；28803.08s；H3_EXIT=0；H3 SOAK PASSED；200-deep 预期负例）；**E02 → EXECUTED；IR-24 → CLOSED_BY_REVIEW（维持）；29FI → 23/6/0/0；readiness 24 版 4/24/0/4/1/0**；H3 不关 IR-29；IR-28/35/38/39 OPEN。
 - 更正：`h3-overnight-c2.log.txt` 为混合编码（BOM+ASCII 头+UTF-16LE 段+ASCII 尾；297,228 NUL；SHA `30aa0fcb…` 不变）；verify 去 NUL 归一化复核通过；P15 结论不变；建议 Lead 摘要更正“UTF-8”标注（非阻断/非新 IR）。
 - 限制：H3 在 C+2 E2（非 C+3/E4）；C+3 内部冻结候选/发布冻结；F-03/F-02/F-04 不变；C+2 保留（DEFECT 2；只读）；C+1/C 保留；B5 不入；P0 不 waiver；L2。
+
+---
+
+## 20. P17：H3 收口后状态一致性审计与 B6-R15 抽样（2026-12-24 07:28–08:05）
+
+> 详证：`independent-review-p17-post-h3-state-2026-12-24.md`；矩阵 P17；状态 v17；复评 §25。**不代签/不写 29/29/全过/发布；P0 不 waiver；L2**。
+
+- **一致**：H3（5639/5639/0；8h；H3_EXIT=0；混合编码更正；限制）；E02 EXECUTED；IR-24 CLOSED；29FI 23/6/0/0；39 发现 v16 OPEN 8；readiness 4/24/0/4/1/0（19 D139–D142、verify 24 版、summary、HANDOFF 晨间/并行块、manifest 的 h3/ir24/fi29/open_ir）。
+- **新 IR-40 [P2] OPEN**：manifest `stage`/`verify_commit`/mainline/b6 字段、AGENTS 正文 L5/L25/L78/L88、HANDOFF v15/L76/旧 B5 段、F-04 L27/L44 滞后（H3 未启动/29FI 16/11/2/0/C+3 待定/H3 OPEN）；非产品/非阻断；Lead/docs 同步后 P18 复核；F-04 状态/限制不变。
+- **6 PARTIAL/F-03/F-02/F-04**：B01/B02/B03/B04/D01/E03 仍 PARTIAL（task-24 在途；无新证据）；F-03/F-02 OPEN；F-04 不变；IR-29 OPEN；不写 29/29/不关。
+- **IR-39/35/38/28**：IR-39 OPEN（API 仍 dev-latest R27；用户未删/未决；不写已删）；IR-35/38/28 OPEN。
+- **B6**：R15 抽样通过（attempt2 741.2s/1789/0/6/146+QEMU 8/8；仅 ci；release 未触发；dev-latest R27 未新增；GAP-03 OPEN/P0 不 waiver；H3 非性能基准）；R16 WIP 不计证据；唯一 core writer。
+- **计数**：40 发现；CLOSED_BY_REVIEW 22（P0 1/P1 7/P2 14）；CLOSED_WITH_LIMITATIONS 1；FIXED 4；PARTIAL 4；**OPEN 9**（P0 3：IR-01/02/03；P2 6：IR-28/29/35/38/39/40）。
+- **状态**：C+3 内部冻结候选；发布冻结；F-04 不变；Gate-L NOT PASSED；1.0 未完成；无发布；P0 不 waiver；L2。
