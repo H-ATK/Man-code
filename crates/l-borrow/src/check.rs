@@ -591,6 +591,13 @@ fn check_fn(f: &MirFn, types: &TypeTable, diags: &mut Vec<Diagnostic>) {
         param_facts.push(id);
         param_defs.push(local);
     }
+    // B6-R1（GAP-03 续）：**聚合/字段/数组元素中的引用重借用链**——`let w = Rm(&mut s);
+    // let q: &mut String = &mut *w.r; s = ...; *q`：q 的事实 root 旧为 `w`（字段路径），
+    // w 的贷款（root=s holder=w，R6 传播）在 w 最后使用（q 创建）后 NLL 释放 → 写 s 不冲突。
+    // 修：记录每个**持有引用的局部** h 的“基贷款”（由 R6 传播事实给出：root/path/祖先/base_mut；
+    // 多个不同基 → 歧义 None）；新建事实若经 `h.字段/下标.*` 重借用（root=h 非 ref 局部、路径在
+    // Deref 前有字段/下标前缀）且 h 有唯一基 → 改挂基 root + 祖先链 [h, ...]，与 R26/R27 同一套冲突规则。
+    let mut holder_base: HashMap<u32, Option<RefBase>> = HashMap::new();
     for (bi, block) in f.blocks.iter().enumerate() {
         for (si, stmt) in block.stmts.iter().enumerate() {
             if let Statement::Assign { place, value } = stmt {
@@ -602,6 +609,7 @@ fn check_fn(f: &MirFn, types: &TypeTable, diags: &mut Vec<Diagnostic>) {
                     let mut b = b;
                     let orig_kind = b.kind;
                     let mut anc: Vec<u32> = Vec::new();
+                    let mut rewritten = false;
                     if matches!(b.path.first(), Some(Segment::Deref)) {
                         if let Some(Some(rb)) = ref_bases.get(&b.root) {
                             let rest: Vec<Segment> = b.path[1..].to_vec();
@@ -618,6 +626,32 @@ fn check_fn(f: &MirFn, types: &TypeTable, diags: &mut Vec<Diagnostic>) {
                             if orig_kind == BorrowKind::Shared && rb.base_mut {
                                 b.kind = BorrowKind::Mut;
                                 b.soft_shared = true;
+                            }
+                            rewritten = true;
+                        }
+                    }
+                    // B6-R1：经聚合/字段/数组元素里保存的引用重借用（root=h 非 ref 局部；路径在
+                    // Deref 前有字段/下标前缀）→ 若 h 有唯一“基贷款”事实，改挂该基 root + 祖先链。
+                    if !rewritten {
+                        if let Some(dpos) = b.path.iter().position(|s| matches!(s, Segment::Deref))
+                        {
+                            if dpos > 0 {
+                                if let Some(Some(hb)) = holder_base.get(&b.root).cloned() {
+                                    let h = b.root;
+                                    let rest: Vec<Segment> = b.path[dpos + 1..].to_vec();
+                                    let mut bp = hb.path.clone();
+                                    bp.extend(rest);
+                                    let mut a = vec![h];
+                                    a.extend(hb.ancestors.iter().copied());
+                                    b.root = hb.root;
+                                    b.path = bp;
+                                    b.label = local_name(f, b.root);
+                                    anc = a;
+                                    if orig_kind == BorrowKind::Shared && hb.base_mut {
+                                        b.kind = BorrowKind::Mut;
+                                        b.soft_shared = true;
+                                    }
+                                }
                             }
                         }
                     }
@@ -662,6 +696,26 @@ fn check_fn(f: &MirFn, types: &TypeTable, diags: &mut Vec<Diagnostic>) {
                             let mut a = base_anc.clone();
                             a.extend(holders[..hi].iter().copied());
                             bb.ancestors = a;
+                        }
+                        // B6-R1：记录“持有引用的局部 h”的基贷款（供经其字段/下标重借用解析）。
+                        if bb.root != h && bb.root != u32::MAX {
+                            let rec = RefBase {
+                                root: bb.root,
+                                path: bb.path.clone(),
+                                ancestors: bb.ancestors.clone(),
+                                base_mut: bb.kind == BorrowKind::Mut || bb.soft_shared,
+                            };
+                            let ok = match holder_base.get(&h) {
+                                None => {
+                                    holder_base.insert(h, Some(rec.clone()));
+                                    true
+                                }
+                                Some(Some(prev)) => prev.root == rec.root && prev.path == rec.path,
+                                Some(None) => false,
+                            };
+                            if !ok && holder_base.contains_key(&h) {
+                                holder_base.insert(h, None);
+                            }
                         }
                         let id = facts.len();
                         if bb.root != u32::MAX {
@@ -1051,6 +1105,28 @@ fn map_read_place(
                 ),
                 Some(fid),
             ));
+        }
+        // B6-R1：经**聚合/字段/数组元素里保存的引用**访问（`*w.r` / `*arr[i]`）——根局部 w 不是 ref
+        // 局部，但 holder_fact(w) 给出其基贷款（root=s）；映射到基 root + Deref 之后余下投影，并排除
+        // holder 自身的事实（`*w.r` 读/写与 w 的贷款不自冲突；与派生的 q 事实冲突）。
+        let segs: Vec<Segment> = place.projections.iter().map(seg_of).collect();
+        if let Some(dpos) = segs.iter().position(|s| matches!(s, Segment::Deref)) {
+            if dpos > 0 {
+                if let Some(fid) = holder_fact(facts, state, place.local.0) {
+                    let mut path = facts[fid].path.clone();
+                    path.extend(segs[dpos + 1..].iter().cloned());
+                    return Some((
+                        Borrow::new(
+                            facts[fid].root,
+                            path,
+                            kind,
+                            0,
+                            local_name(f, facts[fid].root),
+                        ),
+                        Some(fid),
+                    ));
+                }
+            }
         }
     }
     Some((make_probe(place, kind, f), None))

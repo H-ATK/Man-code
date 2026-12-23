@@ -8,7 +8,7 @@
 
 | 轮次 | 日期 | 增量（Gate-L 主线） | 证据 | 全量门 | 提交/CI |
 |---|---|---|---|---|---|
-| B6-R1 | 2026-12-23 晚 | **GAP-03（P0）续：聚合/字段/数组元素中的引用重借用链**——`let w = Rm(&mut s); let q: &mut String = &mut *w.r; s = ...; *q`、`[&mut a]` 的 `&mut *arr[0]`、共享字段 `R(&s)` 的 `&*w.r` 后 `drop(s)`、`*w.r` 读与派生 q 冲突；旧允许（R6 传播只到持有者，未覆盖经字段/元素再重借用）；`holder_base` 基贷款记录 + 重借事实改挂基 root + `map_read_place` 聚合字段读映射；`borrow_soundness` 47→48（+1 测试：6 冲突+4 正例）；测试 1775 | 证据/门/提交 待本轮完成（WIP 已过 `borrow_soundness` 48、`ref_container_borrow`/`nll`/`move_borrow`/`method_receiver`/`box_heap`/`for_borrow`/`replace_swap`/`closure_owned_capture`/`box_field_move`/`replace_drop` 全过、`checks` 401/0/1 ignored） | ⏳ 待跑 | 待提交 |
+| B6-R1 | 2026-12-23 晚 | **GAP-03（P0）续：聚合/字段/数组元素中的引用重借用链**——`let w = Rm(&mut s); let q: &mut String = &mut *w.r; s = ...; *q`、`[&mut a]` 的 `&mut *arr[0]`、共享字段 `R(&s)` 的 `&*w.r` 后 `drop(s)`、`*w.r` 读与派生 q 冲突；旧允许（R6 传播只到持有者，未覆盖经字段/元素再重借用）；`holder_base` 基贷款记录 + 重借事实改挂基 root + `map_read_place` 聚合字段读映射；`borrow_soundness` 47→48（+1 测试：6 冲突+4 正例）；测试 1775；`checks` 401/0/1；无新诊断码（102）；GAP-03 仍 OPEN | 见 `gap-03-aggregate-ref-reborrow-2026-12-23.md`；**全量门尝试1 通过 21:18:49–21:32:50（841.4s；1775/0/6/146；QEMU 8/8；PASSED；evidence OK；孤儿 0）** | ✅ 门绿；R1 CI 待回填 | 本提交 |
 | B6-R2–R40 | — | 待续（GAP-03 余项 → GAP-07/GAP-25 → GL-11c → …；每轮自动继续） | — | — | — |
 
 ## 计划（按优先级滚动；D103/D108）
@@ -19,6 +19,12 @@
 4. 之后：GAP-28/GL-11a、GL-04f/GAP-19、GL-11b/d/f–k、GL-08/09/10、手册/dogfood/契约/COMMON-01（并行线）。
 5. 发布冻结遵守 D121–D129；C+3 冻结不触碰；每轮门/提交/CI/交接；`docs/l9.5/` 证据 + 21 章 + KNOWN_PITFALLS + 17/三环 + HANDOFF + manifest。
 
-## B6-R1（2026-12-23 晚，进行中）— GAP-03：聚合/字段/数组元素中的引用重借用链
-- **WIP 进展（本轮内已完成）**：`crates/l-borrow/src/check.rs` 实现 `holder_base`（持有引用的局部 → 基贷款 root/path/祖先/base_mut；多基歧义→None）+ 创建期聚合/字段/下标重借用改写（路径 Deref 前有字段/下标前缀；改挂基 root + 祖先链 [h,...]；共享自 `&mut` 基 → R27 soft_shared）+ `map_read_place` 增加聚合字段读映射（`*w.r`/`*arr[i]`）；`borrow_soundness::aggregate_ref_reborrow_keeps_base_loan`（6 冲突：Rm 字段重借写根/struct i64/数组元素/写 q 后写根/共享字段重借后 drop/读 `*w.r` 与 q 冲突；4 正例：写读 q 后根写/共享字段读后 drop/字段 i64 读后根写/仅 q 操作）；`borrow_soundness` 48、`l-borrow` 15+6、`checks` 401/0/1（163.34s）。
-- **待完成（下一轮自动续）**：`evidence -Update`（1779/6/1773/1775）→ 证据文档 `gap-03-aggregate-ref-reborrow-2026-12-23.md` + P-166 + 21 §401 + 17/三环 R1 + HANDOFF/manifest → 全量门 → commit/push → CI（仅 ci）→ 回填。
+## B6-R1（2026-12-23 晚）— GAP-03：聚合/字段/数组元素中的引用重借用链
+- **问题（R6/R26–R28 余项）**：`let w = Rm(&mut s); let q: &mut String = &mut *w.r; s = ...; *q`、`H{r:&mut i64}`、`[&mut i64;1]` 的 `&mut *arr[0]`、`*q=...; s=...; *q`、`R(&s)` 的 `&*w.r` 后 `drop(s)`、`*w.r` 读与 q 同时活跃——旧 exit 0；w 的贷款（root=s holder=w）随 w 最后使用释放 → q 事实 root=w 字段路径，写/析构 s、读 `*w.r` 不匹配。
+- **修**（`crates/l-borrow/src/check.rs`；无 lib.rs）：① `holder_base`（创建事实时记录持有引用的局部 h 的基贷款 root/path/祖先/base_mut；多基→None）；② 创建期：Deref 前有 Field/Index 前缀且 h 唯一基 → 改挂基 root + ancestors=[h,...]（共享且 base_mut → R27 soft）；③ `map_read_place`：聚合字段读（`*w.r`/`*arr[i]`）经 `holder_fact` 映射基 root+余下投影并排除 h 事实。
+- **验证**：拒绝 6 类（Rm 字段重借写根/struct i64/数组元素/写 q 后写根/共享字段重借后 drop/读 `*w.r` 与 q 冲突）；允许（写读 q 后根写、共享字段读后 drop、字段 i64 读后根写、仅 q 操作、R6/R26–R28 正例）；rustc 对照一致。
+- **测试**：`borrow_soundness::aggregate_ref_reborrow_keeps_base_loan`（6 冲突+4 正例）；`borrow_soundness` 47→48；测试 **1775**；`checks` 401/0/1（163.34s）；`l-borrow` 15+6；`ref_container_borrow`、`nll`、`move_borrow`、`method_receiver`、`box_heap`、`for_borrow`、`replace_swap`、`closure_owned_capture`、`box_field_move`、`replace_drop` 全过；`evidence -Update` 129/1779/6/1773/1775、`-CheckOnly` OK。
+- **边界（GAP-03 仍 OPEN）**：唯一基才覆盖；多不同基引用字段（`struct P{a:&mut i64,b:&mut i64}`）歧义回退；字段重赋值/部分 move/嵌套多基；`Vec<&mut T>` 多基；EnumPayload/match 来源；参数/跨函数返回/逃逸；`mem_replace` 保守；GAP-02。
+- **发布冻结 D121–D129**：B6 起仅 CI（`release.yml` 已停 `56b9f52b`）；dev-latest 仍存在（R27；非 C+3；IR-39 将删除/尚未删；不新增/不宣传）；C+3 仅内部冻结；无发布；P0 不 waiver；L2。
+- **文档/证据**：`docs/l9.5/gap-03-aggregate-ref-reborrow-2026-12-23.md`、P-166、21 §401、B6 台账 R1、17/三环 R1、HANDOFF、manifest、B2 同步。
+- **全量门/CI**：**通过：`21:18:49–21:32:50`（841.4s ≈14min；exit 0；1775 passed / 0 failed / 6 ignored / 146 行；QEMU 8/8 PASS；`QUALITY GATE PASSED`；`EVIDENCE COUNTS OK`；docs Step PASS；孤儿 0）**；窗口 `39b7af47..f7acd46c`：Lead D130/D131/D132（品牌图标/彼岸花概念稿）；committed crates（除本轮 `crates/l-borrow`+tests）/Cargo/check.ps1/ci.yml 零改动；发布冻结 D121–D132：`release.yml` 已停（`56b9f52b`）；R1 只跑 CI。；CI：R1 只跑 `ci`（等回填）；`release.yml` 已停；dev-latest 仍存在（R27；IR-39 将删除/尚未删；不新增/不宣传）；C+3 仅内部冻结；无发布。

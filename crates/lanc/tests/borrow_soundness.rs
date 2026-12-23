@@ -679,3 +679,69 @@ fn param_mut_ref_reborrow_keeps_param_loan() {
         "struct S {\n    a: i64,\n    b: i64,\n}\nfn f(s: &mut S) i64 {\n    let r: &mut i64 = &mut s.a\n    let n: i64 = s.b\n    *r = 5i64\n    return n + s.a\n}\nfn main() i64 {\n    let mut s = S(1i64, 2i64)\n    return f(&mut s)\n}\n",
     );
 }
+
+// ---------------------------------------------------------------- B6-R1（GAP-03）：聚合/字段/数组元素中的引用重借用链
+/// B6-R1（GAP-03 续）：R6 把引用装进聚合/字段/数组后的事实传给持有者，但**经字段/元素里的引用再重借用**
+/// 仍漏：`let w = Rm(&mut s); let q: &mut String = &mut *w.r; s = ...; *q`（q 事实旧 root=w；w 的
+/// 贷款 root=s holder=w 在 w 最后使用后释放 → 写 s 不冲突；数组 `[&mut a]` 的 `&mut *arr[0]` 同；
+/// 共享字段 `R(&s)` 的 `&*w.r` 后 drop s 同）。修：记录“持有引用的局部”的基贷款（holder_base），
+/// 新建经 `h.字段/下标.*` 的重借事实改挂基 root + 祖先链；`map_read_place` 把 `*w.r`/`*arr[i]` 读也
+/// 映射到基 root（读 `*w.r` 与派生 q 冲突；写 `*w.r` 与 q 冲突；w 死后的派生 q 仍约束根）。
+/// 正例：q 写/读后根写（q 已死）、读 `*q` 后 drop 根、仅 q 操作。
+#[test]
+fn aggregate_ref_reborrow_keeps_base_loan() {
+    let rej = |name: &str, src: &str| {
+        let s = format!("{HEADER}\n{src}");
+        let (ok, err) = check(name, &s);
+        assert!(!ok, "[{name}] 应被拒绝：\n{s}");
+        assert!(
+            err.contains("E-BORROW-CONFLICT"),
+            "[{name}] 应含 E-BORROW-CONFLICT：{err}"
+        );
+    };
+    let acc = |name: &str, src: &str| {
+        let s = format!("{HEADER}\n{src}");
+        let (ok, err) = check(name, &s);
+        assert!(ok, "[{name}] 不应被拒绝：{err}\n{s}");
+    };
+    rej(
+        "b6r1_rm_field_reborrow_write_root",
+        "struct Rm {\n    r: &mut String\n}\nfn main() i64 {\n    let mut s: String = string_from(\"a\")\n    let w = Rm(&mut s)\n    let q: &mut String = &mut *w.r\n    s = string_from(\"zzzz\")\n    return string_len(*q) as i64\n}\n",
+    );
+    rej(
+        "b6r1_struct_i64_field_reborrow",
+        "struct H {\n    r: &mut i64\n}\nfn main() i64 {\n    let mut s: i64 = 1i64\n    let w = H(&mut s)\n    let q: &mut i64 = &mut *w.r\n    s = 5i64\n    *q = 6i64\n    return s\n}\n",
+    );
+    rej(
+        "b6r1_array_mutref_elem_reborrow",
+        "fn main() i64 {\n    let mut a: i64 = 1i64\n    let mut arr: [&mut i64; 1] = [&mut a]\n    let q: &mut i64 = &mut *arr[0]\n    a = 5i64\n    *q = 6i64\n    return a\n}\n",
+    );
+    rej(
+        "b6r1_write_q_then_root",
+        "struct Rm {\n    r: &mut String\n}\nfn main() i64 {\n    let mut s: String = string_from(\"a\")\n    let w = Rm(&mut s)\n    let q: &mut String = &mut *w.r\n    *q = string_from(\"b\")\n    s = string_from(\"c\")\n    return string_len(*q) as i64\n}\n",
+    );
+    rej(
+        "b6r1_shared_field_reborrow_drop_root",
+        "struct R {\n    r: &String\n}\nfn main() i64 {\n    let mut s: String = string_from(\"a\")\n    let w = R(&s)\n    let q: &String = &*w.r\n    drop(s)\n    return string_len(*q) as i64\n}\n",
+    );
+    rej(
+        "b6r1_read_w_while_q_alive",
+        "struct Rm {\n    r: &mut String\n}\nfn main() i64 {\n    let mut s: String = string_from(\"a\")\n    let w = Rm(&mut s)\n    let q: &mut String = &mut *w.r\n    let n = string_len(*w.r)\n    let m = string_len(*q)\n    return (n + m) as i64\n}\n",
+    );
+    acc(
+        "b6r1_write_read_q_then_root",
+        "struct Rm {\n    r: &mut String\n}\nfn main() i64 {\n    let mut s: String = string_from(\"a\")\n    let w = Rm(&mut s)\n    let q: &mut String = &mut *w.r\n    *q = string_from(\"b\")\n    let n = string_len(*q)\n    s = string_from(\"c\")\n    return n as i64\n}\n",
+    );
+    acc(
+        "b6r1_shared_field_read_then_drop",
+        "struct R {\n    r: &String\n}\nfn main() i64 {\n    let mut s: String = string_from(\"a\")\n    let w = R(&s)\n    let q: &String = &*w.r\n    let n = string_len(*q)\n    drop(s)\n    return n as i64\n}\n",
+    );
+    acc(
+        "b6r1_rm_write_then_read_q_root_after",
+        "struct Rm {\n    r: &mut String\n}\nfn main() i64 {\n    let mut s: String = string_from(\"a\")\n    let w = Rm(&mut s)\n    let q: &mut String = &mut *w.r\n    *q = string_from(\"b\")\n    let n = string_len(*q)\n    s = string_from(\"c\")\n    return n as i64\n}\n",
+    );
+    acc(
+        "b6r1_field_i64_read_then_source_after_q_dead",
+        "struct H {\n    r: &mut i64\n}\nfn main() i64 {\n    let mut s: i64 = 1i64\n    let w = H(&mut s)\n    let q: &mut i64 = &mut *w.r\n    *q = 2i64\n    let x: i64 = *q\n    s = 5i64\n    return x + s\n}\n",
+    );
+}
