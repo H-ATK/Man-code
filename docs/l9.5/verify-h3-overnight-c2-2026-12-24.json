@@ -1,0 +1,139 @@
+{
+  "schema": "man-h3-overnight-verify/v1",
+  "generated_at": "2026-12-24T06:2x+08:00",
+  "operator": "并行 AI-2 verify-release (task-22)",
+  "at": "2026-12-24T06:2x+08:00",
+  "task": "task-22",
+  "lead": "D139（H3 8h 完成）；D136 启动失败/重启；D137/D138 夜间授权/并发",
+  "evidence": {
+    "json": {
+      "path": "C:/Users/20823/Desktop/Man大文件/h3-2026-12-23/h3-soak-night-c2-2026-12-23.json",
+      "bytes": 19905568,
+      "sha256": "8d71f211bbb9635b91c603c26a73c25875b24cc4a4684da65e3cd715d8d415ad",
+      "in_repo": false
+    },
+    "log_txt": {
+      "bytes": 606149,
+      "sha256": "30aa0fcbd8df28f934715bc4b3186c24253b0058d940b69983672528696343dd",
+      "note": "混合编码：BOM+ASCII 头+UTF-16LE 段（297228 NUL）+结尾 ASCII；去 NUL 后标记可核"
+    },
+    "log_utf16": {
+      "bytes": 594863,
+      "sha256": "536e0f4f1d9719ba45dcef7648c3389c7da49b80a15821c85d4ba679094db506"
+    },
+    "failed_execpolicy": {
+      "sha256": "15baf21b99a84d8ef82da4185d3442b1fb074118750676aef061edca19db3db3",
+      "content": "START 22:00:00; H3_EXIT=; END 22:00:00（未含错误文本）"
+    },
+    "failed_pwsh": {
+      "sha256": "09f4dfd64ac6c2e0087cef40df5a7acadbe6a6d56efbe3049843cc7965b165a3",
+      "content": "START 22:01:44; H3_EXIT=; END 22:01:44（未含错误文本）"
+    },
+    "sha256sums_match": "5/5 独立复算匹配",
+    "archive_dir": "C:/Users/20823/Desktop/Man大文件/h3-2026-12-23/"
+  },
+  "run": {
+    "schema": "man-h3-soak/1",
+    "label": "H3 overnight C+2 2026-12-23",
+    "started_at": "2026-12-23T22:02:07.9081573+08:00",
+    "ended_at": "2026-12-24T06:02:10.9859178+08:00",
+    "total_elapsed_s": 28803.08,
+    "computed_duration_s": 28803.08,
+    "hours_requested": 8,
+    "scale": 1,
+    "iterations_requested_default": 5,
+    "max_iterations": 0,
+    "iterations_run": 5639,
+    "passed": 5639,
+    "failed": 0,
+    "iterations_len": 5639,
+    "all_ok": true,
+    "iter_exit_codes": {
+      "0": 5639
+    },
+    "worktree": "candidate-c2-work @ be292d70（clean；H3 不改代码；JSON 已移出）",
+    "host": "GUMENG",
+    "env": "rustc/cargo 1.100.1；clang 23.1.7"
+  },
+  "log_checks": {
+    "soak_iter_lines": 5639,
+    "ok_true": 5639,
+    "ok_false": 0,
+    "over_budget": 0,
+    "panicked": 0,
+    "h3_stress_failed": 0,
+    "h3_soak_failed": 0,
+    "h3_soak_passed": 1,
+    "h3_exit0": 1,
+    "h3_exit1": 0,
+    "start": "2026-12-23 22:02:06",
+    "end": "H3_EXIT=0 END 2026-12-24 06:02:11"
+  },
+  "metrics": {
+    "100k-lines-fn": {
+      "elapsed_median": 1.67,
+      "elapsed_max": 4.95,
+      "ws_median": 251.1,
+      "ws_max": 283.3,
+      "iter_exit": "0 x5639",
+      "budget": "10s/2048MB",
+      "verdict": "pass"
+    },
+    "10k-fields-struct": {
+      "elapsed_median": 0.24,
+      "elapsed_max": 1.2,
+      "ws_median": 4.7,
+      "ws_max": 11.2,
+      "iter_exit": "0 x5639",
+      "budget": "10s/512MB",
+      "verdict": "pass"
+    },
+    "10k-functions": {
+      "elapsed_median": 1.2,
+      "elapsed_max": 3.86,
+      "ws_median": 152.9,
+      "ws_max": 158.9,
+      "iter_exit": "0 x5639",
+      "budget": "10s/1024MB",
+      "verdict": "pass"
+    },
+    "200-deep-nesting": {
+      "elapsed_median": 0.24,
+      "elapsed_max": 1.19,
+      "ws_median": 4.7,
+      "ws_max": 5.3,
+      "iter_exit": "1 x5639",
+      "budget": "2s/256MB",
+      "verdict": "pass（exit 1 显式允许：stress_h3.rs L228-234 matches!(exit, Some(0)|Some(1))，禁止 101/超时）",
+      "expected": true
+    },
+    "many-blocks-4k": {
+      "elapsed_median": 0.47,
+      "elapsed_max": 1.89,
+      "ws_median": 4.7,
+      "ws_max": 47.9,
+      "iter_exit": "0 x5639",
+      "budget": "10s/1024MB",
+      "verdict": "pass"
+    }
+  },
+  "verdict": "H3 8h overnight 证据真实/自洽：JSON 5639/5639/0、iter exit 全 0、5 指标预算内、200-deep exit=1 为脚本显式允许负例路径（非失败）；日志去 NUL 后 5639 ok=True、0 fail/OVER-BUDGET/panicked、H3 SOAK PASSED、H3_EXIT=0；SHA 5/5 匹配；worktree be292d70 clean；22:00/22:01 失败重启与 D136 一致；B6 并发 29 提交→非静默基准/非性能结论；E02 建议 EXECUTED_VERIFY；IR-24 建议 CLOSED_BY_REVIEW（带残余限制；待 P15/Lead）；29FI 23/6/0/0；H3 不关 IR-29；不写 29/29/全过/发布；P0 不 waiver；L2",
+  "e02_opinion": "E02 → EXECUTED_VERIFY（cargo 1747/0/6；H1 120；H2 30；fuzz smoke 2000/1000/500；H3 8h 5639/5639/0）；限制：基线 C+2 E2（非 C+3/E4 重跑）、非静默并发（非性能基准）、单次 8h、fuzz smoke 规模、IR-28 flake 仍 OPEN、H3 不关 IR-29、P0 不 waiver",
+  "ir24_opinion": "IR-24：H3 8h/E02 缺失项已满足 → 建议 CLOSED_BY_REVIEW（带残余限制）；若 P15 认为非静默/C+2 非 C+3/单次属\"限制\"而非闭环证据，可改 CLOSED_WITH_LIMITATIONS；由 independent P15/Lead 定；verify 不单方关闭",
+  "concurrency": "22:00–06:05 主线 29 提交（B6-R2 22:10→R14 06:01 + 回填/D139）；H3 在 C+2 独立 worktree 不受提交影响；CPU/磁盘竞争→elapsed/峰值噪声；非静默主机基准；不拿 drift 当性能结论",
+  "limits": [
+    "C+2 E2 worktree（非 C+3/E4 重跑）",
+    "非静默主机（主线 B6 并发 29 提交/门/CI）→非性能基准",
+    "单次 8h run；5639 轮（Hours=8；iterations_requested=5 为默认参数）",
+    "fuzz smoke 规模 2000/1000/500（非长时 fuzz）",
+    "200-deep-nesting exit=1 为显式允许负例路径（0|1）；非失败",
+    "log.txt 混合编码（BOM+ASCII+UTF-16LE；SHA 固定；去 NUL 可核）",
+    "启动失败日志未含错误文本（时间/空 H3_EXIT 与 D136 一致）",
+    "H3 不关闭 IR-29；IR-28/35/38/39 等不变；C+3 非 release-ready/未发布；不发布；P0 不 waiver；L2"
+  ],
+  "evidence_refs": [
+    "docs/l9.5/h3-soak-night-c2-2026-12-23-summary.{json,md}",
+    "docs/l9.5/verify-h3-overnight-c2-2026-12-24.{md,json}",
+    "C:/Users/20823/Desktop/Man大文件/h3-2026-12-23/"
+  ]
+}

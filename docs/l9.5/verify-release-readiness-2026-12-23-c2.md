@@ -94,3 +94,4 @@
 - **D124（最终口径；承 D121–D123）**：只停 GitHub Release（其他 GitHub 正常上传）；内部测试包仅本地；C+3 内部冻结；C+2 保留缺陷候选（DEFECT 2 不变）；dev-latest=R27 历史不新增、不删/不私有化；正式发布待全清单+全测试+用户同意；收口继续。
 - **IR-38 Linux 复现**（`verify-ir38-linux-d03-repro-2026-12-23.*`）：跨平台确认 doctor/version 不告警；Linux 安装器 fail-closed；Windows Inno 卸载安全；IR-38 仍 OPEN（P2；不阻断）。
 - **D125/D126**：彻底弄完前不上传 Release 包；release.yml 已停（`56b9f52b`）；其他 GitHub 正常；内部包仅本地；dev-latest=R27 历史不新增；正式发布再恢复；C+2 保留缺陷候选（DEFECT 2 不变）。
+- **H3 8h 完成（2026-12-24；verify 复核 `verify-h3-overnight-c2-2026-12-24.*`）**：C+2 `be292d70` worktree；5639/5639/0；5 指标预算内；200-deep exit=1 允许负例；E02 建议 EXECUTED_VERIFY；IR-24 建议 CLOSED_BY_REVIEW（带限制；待 P15/Lead）；**C+2 保留缺陷候选（DEFECT 2 不变）**；29FI 23/6/0/0；H3 不关 IR-29；P0 不 waiver；L2。

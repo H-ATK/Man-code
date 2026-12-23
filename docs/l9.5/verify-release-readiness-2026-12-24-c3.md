@@ -1,0 +1,65 @@
+# 候选 C+3 / E4（`9b504a93`）发布准备度摘要（**2026-12-24 版：H3 8h 完成→E02 EXECUTED；IR-24 建议 CLOSED_BY_REVIEW（带限制；待 P15）；29FI 23/6/0/0；计数 4/24/0/4/1/0 不变**；23 版保留）（verify；2026-12-23T19:57:54+08:00；**C+2 保留缺陷候选**；非 release-ready/未发布）
+
+> 派生文件：C+2 readiness（`verify-release-readiness-2026-12-23-c2.*`；33 checks；DEFECT 2）为基线 + C+3 delta；完整 33 checks 明细见 `verify-release-readiness-2026-12-23-c3.json`（本文件摘要）。依据 D114–D117；**E4 `9b504a93`**（E3 `f989ef49` 作废）；**D116 本地重打**归档 `Man大文件\candidate-c3-9b504a93`（10 项；非 GHA；`run_id=local`；未上传 dev-latest）；**C+2 E2 保留缺陷候选**（DEFECT 2 保留于 C+2 readiness）；B5 不入；不写 29/29、F-04 全过、C+2/C+3 release-ready、发布；P0 不 waiver；L2。
+
+## 汇总（33 checks）
+
+- **EVIDENCE_PRESENT 4**：REL-01、REL-02、REL-06、GL11D-07。
+- **PARTIAL 24**：GL09-01…11、GL10-S1…S5、GL11D-05/06/08、REL-03、REL-04、**REL-07**（C+3 clean VM/审计/C03/E01/E02；余 E02-H3/Windows/物理/arm64）、**REL-08**（FI-FIND-01：C+3 已修+clean VM；IR-31 OPEN→P11；C+2 保留 DEFECT 2）、**REL-09**（FI-FIND-02：C+3 已修+clean VM；IR-32 OPEN→P11；F-02/F-03 未关）。
+- **MISSING 0**；**ENV_BLOCKED 4**（GL11D-01/02/03、REL-05）；**BLOCKED 1**（GL11D-04）；**NOT_RUN 0**；**DEFECT 0**（C+2 的 DEFECT 2 保留在 C+2 readiness）。
+- **release_gate_ready=false；Gate-L NOT_PASSED；1.0 未完成；无发布；C+3 非 release-ready**；P0 不 waiver；L2。
+
+## C+3 交付/审计（verify）
+
+- **10 项**：6 包 + `install.sh`（`38645def…`，第 10 项；tar 不含）+ `SHA256SUMS`（6 行）/`SHA256SUMS-linux`（4 行）+ local-build `release-provenance.json`（commit=E4；`run_id=local`；无 run_url；assets=9；items_total=10；sums_ok=true；unlisted=[]；is_signed/is_release=false）。
+- **一致集** PASS 14/0；**Strict** `-ExpectCommit 9b504a93` OK/0；**audit-packages** OK/0（3 包 manifest.commit=E4；sums 4 行含 install.sh）；**WSL rpm** 23/0/0；**clean-SDK inventory** PASS（477/464/454/uuid9/28-28；commit=E4）＋ **RunHello**（env 代理）PASS；**clean VM**（E4 tar `dc6e629c…` + 交付 install.sh `38645def…`；离线）**19/19 PASS**（D4 user-keep 闭环）。
+- **E4 CI** `51314533415` success（E4 gate）；**E3 作废**；本地 checks 384/0/1（run1 383/1 = IR-28 flake）；checks bin 385/1；workspace base E2 1753/6/1747/1749（不写 1771）；**不冒充 GHA**；IR-34 候选按 D117 覆盖声明。
+
+## 29 FI / F / IR
+
+- **29 FI（2026-12-24 更新）：23/6/0/0**（E01/E02 EXECUTED；H3 8h 完成 5639/5639/0；C03 限定 PASS；剩余 B01/B02/B03/B04/D01/E03；历史 17/12 → 22/7 → 23/6）；**不写 29/29**。
+- **F-04**：CLOSED_WITH_LIMITATIONS 不变；**F-03/F-02 OPEN**（不因 C+3 自动关闭）。
+- **IR**：IR-31 [P0] OPEN、IR-32 [P1] OPEN（P11 闭合意见）；IR-33 [P2] OPEN（readiness 已反映 2 gaps）；IR-34 [P2 候选] E4 身份/计数声明；IR-30 closed；IR-29/24/28 open。
+
+## 待/红线
+
+- **independent P11**（E4 范围/10 项/local-build 声明/两 hash/IR-31/32/IR-34/C+2 保留/残余限制）→ Lead/用户冻结；**Windows clean VM FI 批次 Lead/用户**；**H3 22:00**（verify 不启动）；F-02/F-03；发布由用户决定。
+- 不写 C+2/C+3 release-ready、已发布、IR-31/32 已闭合、F-04 全过、29/29；P0 不 waiver；L2。
+
+---
+
+## IR-36 / IR-37 / P11 / P12 更正与更新（2026-12-23 20:2x；verify）
+
+- **IR-36 更正**：本文件此前“C+2 归档未动/未改/归档未被修改”的声明，**在 18:23:25–20:07:36 区间不实**——C+2 归档/audit 与 F-02 fixtures a01/a02 的 `SHA256SUMS` 被 **repair-487 干跑经 NTFS 硬链**改为 592B/6 行（verify 18:20:40 干跑用 temp 副本，非写入源；verify 未写 C+2 归档/fixtures）。Lead 20:07 已还原为 **514B/5 行 `88ff6f05…`** 并打断硬链；C+2 其余 9 文件、C+1、C 未变；**C+3 不受影响（本文件 C+3 结论/哈希/clean VM 不变）**。
+- **verify 复核（20:1x）**：C+2 `ARCHIVE-SHA256` **9/9 bad=0**；C+2 `SHA256SUMS` 5/5、`SHA256SUMS-linux` 3/3；provenance `sums_ok=true`；Strict `-ExpectCommit be292d70` **OK/0**；`fsutil hardlink list` 各仅自身；`C:\tmp\c3sim2`/`c3sim-archive` 已删；fixtures a01/a02 `SHA256SUMS`=514B/88ff；**副本复跑 A01/A02 检测成立**。详见 `verify-ir36-c2-archive-recheck-2026-12-23.{md,json}`、`verify-ir36-a01a02-rerun-2026-12-23.txt`、`verify-ir36-c2-strict-2026-12-23.json`、`verify-ir36-a01-strict-2026-12-23.json`、`verify-ir36-a02-strict-2026-12-23.json`。
+- **更正范围**：凡本文件（或 verify 其他 C+2 期文档）称“C+2 归档未动/未改”者，均以 `verify-ir36-c2-archive-recheck-2026-12-23.*` 为准；**C+2 归档/fixtures 后续只读**；临时 sim 必须复制、**不得硬链**真实归档/fixtures；“未动”声明须有 hash/时间校验。
+- **P11（`b831db43`）**：C+3/E4 交付/10 项/clean VM 19/19 复核通过；IR-31（P0）、IR-32（P1）、IR-33、IR-34 → **CLOSED_BY_REVIEW**；IR-35（本地重打边界）OPEN；IR-36 已还原+verify 复核（待 P12）；IR-37 已更正；C+3 **未冻结/未 release-ready/未发布**（冻结待 IR-37/P12；发布由用户）；F-02/F-03 OPEN；F-04 不变；P0 不 waiver；L2。
+- **IR-37**：本批已更正 clean-vm JSON `candidate/trigger`→E4 `9b504a93`（原 E3 值保留于 `metadata_correction_IR37`）；readiness c3/c2 `c3_progress`→E4/local（E3 作废、历史保留）；runbook 标 E3/`candidate-c3-f989ef49` 作废并改为 E4/`candidate-c3-9b504a93`；readiness c3 计数按 Lead 口径 **4/24/0/4/1/0 不变**（REL-08/09 PARTIAL；C+2 readiness 保留 DEFECT 2 + IR-36 注）。
+- **P12**：待 independent 复核 IR-36/IR-37/IR-35/C+2 保留/C+3 不变；C+3 冻结待 IR-37/P12。
+
+- **readiness 计数（Lead 口径）**：C+3 保持 **EVIDENCE 4 / PARTIAL 24 / ENV 4 / BLOCKED 1 / DEFECT 0（33 checks；4/24/0/4/1/0）**；REL-08/09 仍 PARTIAL（P11 CLOSED_BY_REVIEW 已记录；不因此改写计数/不写全过）；C+2 readiness 保留 DEFECT 2 + IR-36 注。
+
+---
+
+## Windows clean Win11 C+3/FI 归并 + D119 冻结候选 + P12（2026-12-23 20:3x；verify）
+
+- **Windows clean Win11（Lead `61876013`；`winfi-c3-windows-2026-12-23.*`；verify 复核 `verify-winfi-c3-review-2026-12-23.*`）**：`Man-F04-Win11-BIOS`（Win11 LTSC 26100；user `man` 非管理员；同一 VM 清理 baseline **非全新快照**；在线未抓包）。**C+3 full PASS**（E4/LLVM 23.1.7；doctor 0/0；new/check/build/hello 0）；**portable PASS**（slim 预期 doctor 1/3）；**Inno C+2→C+3→C+2→C+3 升级/回滚 exit0**（C2/C3/C2/C3；doctor 0/0）；**B05/B08（文件占位 exit4 无半装；非真磁盘满/ACL）/B09（缺失→重装修复）/D03（安全卸载+损坏 manifest 未告警观察）/D04 PASS（限定）**；B01/B02/B03/E03 **PARTIAL**；**D01/B04 未跑**；B10 未复跑。**verify 只读复核 raw（未重跑 Win11）**；raw 与 Lead 声明一致。
+- **29FI 归并**：B05/B08/B09/D03/D04 → **EXECUTED_VERIFY**；**29 例 = 23 EXECUTED_VERIFY / 6 PARTIAL / 0 / 0**（2026-12-24；H3 完成→E02 EXECUTED；历史 22/7；剩余 B01/B02/B03/B04/D01/E03）；**不写 29/29**；P0 不 waiver。
+- **readiness**：C+3 计数 **4/24/0/4/1/0 不变**（REL-07 PARTIAL：Windows 批次已并入；余 E02-H3、B01/B02/B03/B04/D01/E03、IR-35、物理/arm64/真实断电、Windows 注入）；C+2 readiness **DEFECT 2 保留 + IR-36 注**。
+- **P12 `7cb9debe`**：IR-36/IR-37 **CLOSED_BY_REVIEW**；IR-35 **OPEN**；P11 FI 闭合仍成立；C+3 未受 IR-36 影响。
+- **D119（`61876013`；`candidate-c3-freeze-2026-12-23.md`）**：**C+3 冻结为候选**（E4 `9b504a93`；归档 `candidate-c3-9b504a93`；D116 本地重打/`run_id=local`/未上 dev-latest/无签名）；**非 release-ready/未发布；发布由用户；当前不建议发布**；冻结携带 IR-35 边界/D116 声明/IR-36 事件/残余限制。
+- **IR-35 仍 OPEN**：非 GHA/本地重打、同机构建；Linux musl 交叉+C+2 LLVM；C+3 Rocky/RHEL/Fedora 未复测；clean-SDK env 代理；full zip 反斜杠；非全新快照/在线未抓包；版本夹具/D01/B04/E03 注入未做；B10 未复跑。F-04/F-03/F-02 不因此关闭。
+- **P13 按需**：IR-35 边界/Windows WinFi 复核/C+3 冻结；verify 证据 `verify-winfi-c3-review-2026-12-23.*`、`verify-29fi-execution-plan`（22/7/0/0）。
+- **D121 用户发布冻结（2026-12-23）**：整个 Man 语言设计彻底完成前**不发布**（不发正式/pre-release/候选包；**不上传 C+3 到 dev-latest/GitHub Releases**；不对外宣告可用）；**C+3 仅内部冻结候选**（D119）；dev-latest 仅内部开发产物（是否停更待确认）；**不因发布冻结停止收口**；发布解除需完成+用户同意；P0 不 waiver；L2。
+- **D124（最终口径；承 D121–D123）**：**只停 GitHub Release**（不建/不更新 dev-latest/pre-release/正式/Release Assets）；**其他 GitHub 正常上传**（源码/提交/CI/Actions artifacts）；内部测试包仅本地；C+3 仅内部冻结候选；已有 dev-latest=R27 历史不新增、不删/不私有化（未要求）；停 release.yml Release publish（Lead 不改 CI/无 token；停用前勿 push main）；正式发布待全清单+全测试+用户同意；收口继续；P0 不 waiver；L2。
+- **IR-38 Linux 复现（`verify-ir38-linux-d03-repro-2026-12-23.*`）**：Linux/C+3 clean VM：损坏已装 `install-manifest.json` 后 `--version`/`doctor` 均 rc0 不告警（跨平台确认）；plain `--uninstall`/C+2 `--force`/E4 `--force` 重装均 **fail-closed rc1**（提示手工删除路径；无静默删除/半删）；Windows Inno 卸载安全。**IR-38 仍 OPEN**（P2；非 P0/P1；建议 doctor 告警/诊断码+可行动恢复；不阻断冻结/FI 闭合）。
+- **D125/D126（发布冻结最终）**：设计清单写入——**彻底弄完（1.0 全清单+全部门+全测试/验收+用户同意）前不上传 Release 包**；**release.yml 已停（主线 `56b9f52b`：push 触发移除/仅 workflow_dispatch 构建自检、上传 `if:false`、contents:read）**；其他 GitHub 正常；内部包仅本地；用户删已上传 Releases；dev-latest=R27 历史不新增；正式发布再恢复；C+3 内部冻结候选；P0 不 waiver；L2。
+
+---
+
+## H3 8h 复核 + E02/IR-24（2026-12-24 06:0x；verify task-22；`verify-h3-overnight-c2-2026-12-24.*`）
+
+- **H3 8h（2026-12-24 06:02:11 完成；C+2 `be292d70` worktree）**：全量 JSON SHA **`8d71f211…`**（19,905,568B；本地归档不入库）；日志 SHA **`30aa0fcb…`**；SHA256SUMS 5/5 匹配；5639/5639/0；28803.08s；iter exit 全 0；5 指标预算内；**200-deep-nesting exit=1 为 stress_h3 显式允许的 0|1（非失败；禁止 101/超时）**；H3 SOAK PASSED/H3_EXIT=0；22:00 执行策略/22:01 pwsh 失败→22:02:06 重启成功；主线 B6 并发 29 提交 → **非静默基准/非性能结论**；**H3 不关 IR-29**。
+- **E02**：cargo 1747/0/6 + H1 120 + H2 30 + fuzz smoke 2000/1000/500 + H3 8h → **verify 建议 EXECUTED_VERIFY**（限制：C+2 E2 基线/非静默并发/单次 8h/IR-28 仍 OPEN/H3 不关 IR-29；P0 不 waiver）。
+- **IR-24**：H3/E02 缺失项已满足 → **verify 建议 CLOSED_BY_REVIEW（带残余限制）**；若 P15 认为属"限制"可改 CLOSED_WITH_LIMITATIONS；**待 independent P15/Lead 定**；verify 不单方关闭。
+- **29FI**：**23 EXECUTED_VERIFY / 6 PARTIAL / 0 / 0**（剩余 B01/B02/B03/B04/D01/E03；**非 29/29**）；**readiness 计数 4/24/0/4/1/0 不变**（REL-07 仍 PARTIAL：B01/B02/B03/B04/D01/E03、IR-35/38、物理/arm64 等；REL-09 PARTIAL：C+2 保留 DEFECT 2 + IR-36 注）；P14/IR-39：dev-latest（R27）仍存在、用户删/复核（未删前不写已删）；D124–D126 发布冻结；C+3 内部冻结/不发布；需 **independent P15** 复核；P0 不 waiver；L2。

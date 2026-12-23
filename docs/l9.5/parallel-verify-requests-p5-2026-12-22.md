@@ -334,3 +334,9 @@
 ### IR38-LINUX-D03（IR-38 Linux/C+3 复现 + D125/D126；2026-12-23 20:4x）
 
 - `verify-ir38-linux-d03-repro-2026-12-23.{md,json,raw,run.sh}`：clean Ubuntu 24.04.5（离线；E4 tar+交付 install.sh）；损坏已装 `install-manifest.json` 后 `--version`/`doctor` 均 **rc0/0/0 不告警**（与 Windows 一致→跨平台确认）；plain `--uninstall`/C+2 `--force`/E4 `--force` 重装均 **fail-closed rc1**（`refusing to guess or delete anything`；提示手工删除路径；无静默删除/半删）；Windows Inno 卸载安全；**IR-38 仍 OPEN**（P2；建议 doctor 告警/诊断码+可行动恢复；不阻断冻结/FI 闭合）；29FI D03 已 EXECUTED_VERIFY（22/7/0/0）；**D125/D126**：设计清单写入“彻底弄完前不上传 Release 包”；release.yml 已停（`56b9f52b`：push 移除/上传 if:false/contents:read）；其他 GitHub 正常；内部包仅本地；用户删已上传 Releases；dev-latest=R27 历史不新增；正式发布再恢复；不写全过/发布；P0 不 waiver；L2。
+
+### H3-OVERNIGHT-2026-12-24（H3 8h 复核；E02/IR-24/29FI；task-22）
+
+- **证据**：`h3-soak-night-c2-2026-12-23.json` 19,905,568B SHA **`8d71f211…`**；`h3-overnight-c2.log.txt` 606,149B SHA **`30aa0fcb…`**；SHA256SUMS 5/5；归档 `Man大文件\h3-2026-12-23\`（20MB 不入库）。
+- **核对**：schema `man-h3-soak/1`；22:02:07.908→06:02:10.986；28803.08s；**5639/5639/0**；iter exit 全 0；5 指标预算内；**200-deep exit=1 为 stress_h3 允许的 0|1（非失败）**；日志（去 NUL）5639 ok=True、0 fail/OVER-BUDGET/panic、H3 SOAK PASSED、H3_EXIT=0；worktree `be292d70` clean；22:00/22:01 失败→22:02:06 重启（D136）；B6 29 提交并发→非静默基准/非性能结论；C+2 E2（非 C+3/E4 重跑）。
+- **建议（待 independent P15/Lead）**：**E02 → EXECUTED_VERIFY**；**IR-24 → CLOSED_BY_REVIEW（带残余限制）**；**29FI 23 EXECUTED_VERIFY/6 PARTIAL/0/0（非 29/29）**；readiness c3 4/24/0/4/1/0 不变；**H3 不关 IR-29**；IR-28/35/38/39 OPEN；C+3 内部冻结/不发布；P0 不 waiver；L2。

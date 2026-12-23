@@ -349,3 +349,7 @@ powershell -NoProfile -ExecutionPolicy Bypass -File scripts\install-verify-artif
 ### 5.21al IR-38 Linux/C+3 复现 + D125/D126（2026-12-23）
 
 - `verify-ir38-linux-d03-repro-2026-12-23.{md,json,raw,run.sh}`：version/doctor 不告警（跨平台）；Linux 安装器 fail-closed rc1（安全但恢复需手工）；Windows Inno 卸载安全；IR-38 仍 OPEN（P2；不阻断）；29FI 22/7/0/0；D125/D126 发布冻结/release.yml 已停（`56b9f52b`）；已入 readiness/29FI/winfi/P5。
+
+### 5.21am H3 8h overnight 复核（2026-12-24；task-22）
+
+- `verify-h3-overnight-c2-2026-12-24.{md,json}`：JSON SHA `8d71f211…`（19,905,568B；本地归档不入库）/log.txt SHA `30aa0fcb…`/SHA256SUMS 5/5；5639/5639/0；28803.08s；5 指标预算内；200-deep exit=1 允许负例；H3 SOAK PASSED/H3_EXIT=0；C+2 `be292d70` worktree clean；22:00/22:01 失败→22:02:06 重启；B6 29 提交并发→非静默基准；**E02 建议 EXECUTED_VERIFY；IR-24 建议 CLOSED_BY_REVIEW（带限制；待 P15/Lead）**；`verify-29fi-execution-plan-2026-12-24.*` **23/6/0/0**；`verify-release-readiness-2026-12-24-c3.*` 计数 **4/24/0/4/1/0 不变**；H3 不关 IR-29；P0 不 waiver；L2。
