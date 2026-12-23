@@ -198,6 +198,24 @@
 - **D108/D109（用户决策，非我判定）**：服务器线路删除；Xtensa Tier 3 规划（不入 Gate-L/1.0 must、语言零改动）；Pure 安全双档/OQ-SEC；嵌入式 32 位优先；1.0 仍不完整；Gate-L 不变；IR-01/02/03 不因 D108/D109 改变。
 - **计数（P9）**：**30 发现**；`CLOSED_BY_REVIEW` 14（P1 5/P2 9）；`CLOSED_WITH_LIMITATIONS (user signoff)` 1（IR-06 F-04）；**P0 0 关闭**；`FIXED_AWAITING_REVIEW` 4（IR-04、IR-08、IR-16、IR-22）；`PARTIAL` 4（IR-09/10/11/12）；`OPEN` 7（IR-01/02/03 P0；IR-24、IR-28、IR-29、IR-30 P2）；**F-03/F-02/H3/29 FI/P0 OPEN；F-01 closed；C+2 冻结非 release-ready/未发布；Gate-L NOT PASSED / 1.0 未完成 / NOT READY TO RELEASE / P0 不 waiver / L2**。
 
+### P10 定稿：29 FI 结果、FI-FIND-01/02 定级、F-04/F-03 口径、C+2/C+3 与 P11 待命（2026-12-23 16:47–18:00；17:35 清单冻结/HOLD 解除后定稿）
+
+> 详证：`independent-review-p10-fi-findings-2026-12-23.md`；候选 C §13；复评计划 §18；状态 v10。**P10 定稿：FI-FIND-01 P0/IR-31 OPEN；FI-FIND-02 P1/IR-32 OPEN；IR-30 → CLOSED_BY_REVIEW；IR-33 收窄（readiness DEFECT 0 未反映 2 gaps + F-04 L27/L44 残余）；F-04 CLOSED_WITH_LIMITATIONS 不变（非全过）；F-03/F-02 OPEN；F-01 closed；29 FI 15/11/2/1（非 29/29）；H3 今晚 22:00 已重排（未启动）；C+2 含 install.sh 缺陷 → 不可 release-ready/发布阻断；C+3 待定；D112/D113 冻结（不改 FI/F-04/F-03/C+2）；P11 待 repair+verify clean VM+C+3；不宣告 29/29/F-04 全过/Gate-L/1.0/发布；P0 不 waiver；L2。**
+
+- **29 FI**：EXECUTED 15/PARTIAL 11/NEEDS_MAINLINE 2（E01/E02 P0）/NEEDS_DRILL 1（C03）；A 7/7；Linux clean VM 子集 49 PASS fix（首轮 4 FAIL 脚本 bug 留证）；B07 Rocky10 dnf PASS（SELinux Enforcing/AVC=0）；非 29/29；E01/E02 P0 待主线/H3（今晚 22:00）；C03 待窗口；Windows/物理/arm64/真实断电待 Lead/用户；不默认 waiver。
+- **FI-FIND-01（D01）P0**（阻断；P0-loss/fault-injection 族；D01 P0 标记；不 waiver）：`install.sh` 升级/回滚不校验 payload；0 字节 `bin/lanc` 以 `--force` rc0 照装；`lanc --version`/doctor 无输出 rc0 → 静默损坏安装；有效包恢复；tar 级损坏已捕获；触发需 tar 有效但成员截断/篡改（无数据丢失）；关闭=P11（payload 校验 fail-closed + clean VM FI-D01 复测 + runner/FI 回归 + C+3 + verify/independent）。
+- **FI-FIND-02（B08）P1**（F-02；不 waiver；非 P0）：Linux fresh ENOSPC 留半装（无 manifest）；`--uninstall`/`--force` 拒绝；手工 rm -rf；关闭=P11（失败清理/事务化或安全卸载/force + clean VM 复测 + C+3）。
+- **F-04**：CLOSED_WITH_LIMITATIONS 不变（用户 16:1x 签核；P9 确认；非全过/非全关；限制 7 项）；§1.4/§3/§5 已更新；L27/L44 残余（H3「HOLD 取消/待重排」；P10「初步/未定稿/HOLD」）→ IR-33；F-03 不随之关闭。
+- **F-03/F-02**：F-03 OPEN（IR-08 FIXED_AWAITING_REVIEW）；F-02 余项 OPEN；条件=F-02 余项/FI 修复复测/H3/29 FI/P0/GAP-25/GL-11/IR-22/F-06/IR-29/33/签核；不写"F-03 全关"。
+- **IR 计数（定稿）**：33 发现；CLOSED_BY_REVIEW 15（P1 5：IR-05/07/15/20/26；P2 10：IR-13/14/17/18/19/21/23/25/27/30）；CLOSED_WITH_LIMITATIONS 1（IR-06）；P0 0 关闭；FIXED 4（IR-04/08/16/22）；PARTIAL 4（IR-09/10/11/12）；OPEN 9（P0 4：IR-01/02/03/31；P1 1：IR-32；P2 4：IR-24/28/29/33）。
+- **readiness c2**：4/22/0/4/1/0；REL-07 PARTIAL；DEFECT 0 未反映 2 gaps → IR-33；release_gate_ready=false；C+2 非 release-ready。
+- **H3/IR-24**：今晚 22:00 已重排（C+2 worktree 8h；manifest `h3` queued 17:3x；ends ~06:00；未启动）；E01/E02 P0 依赖；不伪造。
+- **C+2/C+3**：C+2 冻结 E2=`be292d70`（源 F2b=`dee27428`；base C+1 E=`6881e9a3`）含 install.sh 缺陷 → 不可 release-ready/发布阻断；C+3 待 Lead/用户；C/C+1/C+2 归档保留；B5 不入；不静默改。
+- **D112/D113**：17:1x/17:3x 定案并冻结（BOMB-APP6..8/BOMB-UI6/7 新 Must；设计稿未实现）；不改 FI/F-04/F-03/C+2；1.0 仍不完整。
+- **P11 待命**：repair FI-FIND-01/02 → verify clean VM 复测 → C+3 → verify+independent P11；不代签、不写全过/发布；P0 不 waiver；L2。
+
+
+
 | ID | 严重度 | 首期结论（摘要） | 当前状态 | 本轮复核要点（2026-12-22 17:2x） | Owner | 关闭条件（摘要） |
 |---|---|---|---|---|---|---|
 | IR-01 | P0 | Gate-L/1.0 不具备通过条件 | **OPEN** | readiness 31 项仍 `0/17/5/2/6/1`；open P0 三项；Gate-L `NOT_PASSED`；`release_gate_ready=false`；B4-R2/R3 仅增量 | 主线+Lead；用户定发布 | §7.1 全部满足 + 候选 C 复评 |

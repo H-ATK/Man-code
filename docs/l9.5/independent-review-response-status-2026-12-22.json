@@ -1,16 +1,49 @@
 {
-  "kind": "man-independent-review-status/9",
+  "kind": "man-independent-review-status/10",
   "reviewer": "independent-review",
-  "task": "P9 F-04 closure-with-limitations final review + F-03 status + IR-29/30 (L2 read-only)",
-  "generated_at": "2026-12-23T16:55:00+08:00",
+  "task": "P10 final: 29 FI results, FI-FIND-01/02 grading, F-04/F-03 stance, IR-30 closed, IR-33 narrowed, D112/D113 context, C+2/C+3, H3 rescheduled, P11 standby (L2)",
+  "generated_at": "2026-12-23T18:10:00+08:00",
   "snapshot": {
-    "window": "2026-12-23 16:18-16:55 +08:00 (P9; HEAD c6286a3f; F-04 closed-with-limitations user signoff; C+2 frozen E2=be292d70; F-03 open)",
-    "head": "c6286a3f (D109; F-04 closure record; Xtensa Tier3; Pure security; pause lifted) on top of 14f6fd22/2b01582d (D108), c5f02341 (B5-R24), f16ab235, c67acac3 (Rocky/RHEL), d53a4c79, 24cfcc93 (C+2 clean VM/API backfill)",
-    "candidate_c": {"fixed": "b1d569b8", "archive": "Man大文件\\candidate-C-b1d569b8", "note": "C fixed; Linux tar/deb/rpm no SBOM limitation preserved; not backfilled; C archive unchanged"},
-    "candidate_c2": {"identifier_E2": "be292d70", "source_F2b": "dee27428", "intermediate_F2": "849fe8df", "base_c1_E": "6881e9a3", "base_c": "b1d569b8", "branch": "candidate-c2", "status": "FROZEN by Lead 8a3d4a39 (E2=be292d70; source F2b=dee27428; base C+1 E=6881e9a3); C+2 clean Win11 full/Inno build hello+run PASS; C+2 clean Linux VM 59/0/2 (24cfcc93); Rocky 10.3 33/0/1; Fedora C 28/0; RHEL/Rocky 9 unsupported (glibc 2.34; RHEL/Rocky 10+ supported; c67acac3); F-04 closed-with-limitations (IR-06, user signoff 16:1x; not full pass); F-01 closed; F-03 OPEN; C+2 non release-ready/unpublished; C+2 archive candidate-c2-be292d70; B5 excluded; C/C+1 archives retained", "scope": "E1->E2 6 files: dist/package.ps1, dist/windows/clean-sdk-link-smoke.ps1, docs/l7/release-clean-sdk-link-smoke.md, docs/l9.5/candidate-c2-gate, evidence-counts, status/manifest; no crates/Cargo/CI/check.ps1/dist-linux/B5; crates tree=09c077b0.. (same C+1)", "release": "51250121568 (verify snapshot; anonymous API rate-limited 403 this round; provenance commit E2/run 51250121568/sums_ok/is_signed=false/is_release=false); CI F2 51244156779 success, F2b 51247221910 success, E2 51249876607 in_progress at snapshot (backfill pending)"},
-    "candidate_c1": {"identifier_E": "6881e9a3", "source_F": "1f0e715c", "base_C": "b1d569b8", "branch": "candidate-c1", "status": "FROZEN defect candidate retained: Windows full/Inno missing uuid.lib -> clean Win11 `lanc build hello` failed (IR-26; fixed in C+2); C also affected (uuid=0); C+1 archive retained as defect evidence; C archive retained; C+1 carrier=archive Man大文件\\candidate-c1-6881e9a3; dev-latest not carrier; NOT released/release-ready; F-01 metadata closed (IR-07) unaffected", "scope": "E = F + 3 files (candidate-c1-gate, evidence-counts, manifest); F = C + dist/linux 10 files (repair 481); crates/Cargo.toml/Cargo.lock identical C/F/E; no crates/CI/check.ps1; B5-R1–R22 excluded", "archive": "Man大文件\\candidate-c1-6881e9a3 (+ARCHIVE-SHA256.json, provenance 6213B sha 50182398..)", "dev_latest": "overwritten by post-C+1 release (updated 2026-12-23T01:30:27Z; full d1642553../portable 2b3dd042../Inno 73d4a526../tar 0991719c../deb eb3f3aef../rpm fd8c5b13../provenance aa299b18..) != C+1; use archive/audit/provenance as carrier", "release": "51212950776 success (workflow_dispatch candidate-c1 @E; 2 jobs; 00:54:15Z-01:17:24Z)", "ci": "51203987608 success (4 jobs; linux-full audit notice 1636/0/6/144; windows doctor 0/0)", "counts": "measured on C+1 source F: 1749 passed / 0 failed / 6 ignored (tests 1753/ignored 6/cargo-passed 1747/gate_expected 1749/reruns 2; QEMU boot smoke PASS; QEMU 8/8 not separately recorded, not claimed); manifest@E commit=F/tests=1749; counts@E commit=F; not copied from C or B5"},
-    "independent_checks": "P9: c6286a3f/D109; f04-closure-with-limitations-2026-12-23.md; C+2 clean Win11/persist/upgrade-rollback; C+2 clean Linux VM 59/0/2 (24cfcc93); Rocky 10.3 33/0/1 + Rocky 9.9 unsupported (c67acac3); Fedora C 28/0; E2 CI 51249876607 success + release 51250121568 backfill; verify 33c65cbb EV p14/readiness c2; C+2 freeze 8a3d4a39; D108/D109; IR-29/D16 docs; RHEL9 docs; main manifest 34ce4f98/1771/B5-R24; HANDOFF 264 lines/1 H1; HTML 307,605",
-    "in_flight": ["H3 8h overnight tonight 22:00 on C+2 worktree (IR-24; not started)", "29 FI execution plan/executable items (0/29; verify; non-executable to user signoff; no default waiver)", "F-02 remainder (hard power/disk full/offline physical/clean Windows upgrade-rollback/arm64/Inno full)", "F-03 closure conditions (F-04 closed-with-limitations; F-03 open: F-02/H3/29FI/P0/IR-22/F-06/IR-29/30/signoff)", "B5-R25+ mainline resume (not in C+2; B5-R23 16ee179d/B5-R24 c5f02341 closed)", "C+2 release decision (user); main manifest/candidate_c alignment to C+2 (IR-12/16); IR-29/30 docs; IR-28 flake monitor"],
+    "window": "2026-12-23 16:47-18:10 +08:00 (P10 finalized after 17:35 checklist freeze/HOLD release; HEAD cfb3e59e; verify 17:51 C03 executed 29 FI 16/11/2/0; verify 17:56 readiness c2 4/22/0/4/1/2 DEFECT 2; repair WIP install.sh; H3 scheduled tonight 22:00; P11 standby)",
+    "head": "cfb3e59e (start: 17:35 checklist frozen/HOLD released; H3 22:00 scheduled; active_start) on top of 533cf269/0fffe256 (D113), 971b3a27 (batch 8), fb458703 (batch 7), 0325c360/251128b9 (D112), 207276b1 (batch 3), 8c4550f3 (P9), 8a3d4a39 (C+2 freeze)",
+    "candidate_c": {
+      "fixed": "b1d569b8",
+      "archive": "Man大文件\\candidate-C-b1d569b8",
+      "note": "C fixed; Linux tar/deb/rpm no SBOM limitation preserved; not backfilled; C archive unchanged"
+    },
+    "candidate_c2": {
+      "identifier_E2": "be292d70",
+      "source_F2b": "dee27428",
+      "intermediate_F2": "849fe8df",
+      "base_c1_E": "6881e9a3",
+      "base_c": "b1d569b8",
+      "branch": "candidate-c2",
+      "status": "FROZEN by Lead 8a3d4a39 (E2=be292d70; source F2b=dee27428; base C+1 E=6881e9a3); contains install.sh FI-FIND-01 (P0/IR-31) / FI-FIND-02 (P1/IR-32) -> NOT release-ready; release BLOCKED; fix (repair, not yet delivered) + verify clean VM retest -> C+3 (Lead/user; no silent change to C+2) -> verify + independent P11; C/C+1/C+2 archives retained; B5 excluded; F-01 closed; F-04 CLOSED_WITH_LIMITATIONS unchanged; F-03 OPEN",
+      "scope": "E1->E2 6 files: dist/package.ps1, dist/windows/clean-sdk-link-smoke.ps1, docs/l7/release-clean-sdk-link-smoke.md, docs/l9.5/candidate-c2-gate, evidence-counts, status/manifest; no crates/Cargo/CI/check.ps1/dist-linux/B5; crates tree=09c077b0.. (same C+1)",
+      "release": "51250121568 (verify snapshot; anonymous API rate-limited 403 this round; provenance commit E2/run 51250121568/sums_ok/is_signed=false/is_release=false); CI F2 51244156779 success, F2b 51247221910 success, E2 51249876607 in_progress at snapshot (backfill pending)"
+    },
+    "candidate_c1": {
+      "identifier_E": "6881e9a3",
+      "source_F": "1f0e715c",
+      "base_C": "b1d569b8",
+      "branch": "candidate-c1",
+      "status": "FROZEN defect candidate retained: Windows full/Inno missing uuid.lib -> clean Win11 `lanc build hello` failed (IR-26; fixed in C+2); C also affected (uuid=0); C+1 archive retained as defect evidence; C archive retained; C+1 carrier=archive Man大文件\\candidate-c1-6881e9a3; dev-latest not carrier; NOT released/release-ready; F-01 metadata closed (IR-07) unaffected",
+      "scope": "E = F + 3 files (candidate-c1-gate, evidence-counts, manifest); F = C + dist/linux 10 files (repair 481); crates/Cargo.toml/Cargo.lock identical C/F/E; no crates/CI/check.ps1; B5-R1–R22 excluded",
+      "archive": "Man大文件\\candidate-c1-6881e9a3 (+ARCHIVE-SHA256.json, provenance 6213B sha 50182398..)",
+      "dev_latest": "overwritten by post-C+1 release (updated 2026-12-23T01:30:27Z; full d1642553../portable 2b3dd042../Inno 73d4a526../tar 0991719c../deb eb3f3aef../rpm fd8c5b13../provenance aa299b18..) != C+1; use archive/audit/provenance as carrier",
+      "release": "51212950776 success (workflow_dispatch candidate-c1 @E; 2 jobs; 00:54:15Z-01:17:24Z)",
+      "ci": "51203987608 success (4 jobs; linux-full audit notice 1636/0/6/144; windows doctor 0/0)",
+      "counts": "measured on C+1 source F: 1749 passed / 0 failed / 6 ignored (tests 1753/ignored 6/cargo-passed 1747/gate_expected 1749/reruns 2; QEMU boot smoke PASS; QEMU 8/8 not separately recorded, not claimed); manifest@E commit=F/tests=1749; counts@E commit=F; not copied from C or B5"
+    },
+    "independent_checks": "P10 final: verify b680d0de 29FI plan/results (15/11/2/1; A 7/7; Linux subset; B07 dnf PASS); verify-fi-linux-vm raw/md; FI-FIND-01/02; f04 closure (updated 251128b9; L27/L44 residual); readiness c2 16:45 (4/22/0/4/1/0; REL-07 PARTIAL); 19 §4.35/§4.36 D112/D113; Pure 23/24/25/22 §13.4; BOMB-APP6..8/BOMB-UI6/7; HANDOFF 17:35 start; manifest 17:40 (active_start/h3/checklist_hold ended); README/18.8/release notes (IR-30)",
+    "in_flight": [
+      "Repair FI-FIND-01 (P0/IR-31) / FI-FIND-02 (P1/IR-32) -> verify clean VM retest -> C+3 (Lead/user) -> verify + independent P11 (not started at 18:00)",
+      "H3 8h overnight scheduled tonight 22:00 (C+2 worktree; manifest h3 queued 17:3x; ends ~06:00; not started); IR-24; E01/E02 P0 NEEDS_MAINLINE",
+      "29 FI remaining: E01/E02 P0 (mainline/H3), C03 NEEDS_DRILL, Windows clean VM injection (Lead/user), physical/arm64/real power (user signoff; ENV_BLOCKED)",
+      "F-03 closure conditions: FI-FIND-01/02 fix+retest, F-02 remainder, H3, 29 FI, P0/GAP-25/GL-11, IR-22/F-06, IR-29/IR-33, signoff",
+      "IR-33: readiness c2 DEFECT 0 not reflecting 2 gaps + F-04 L27/L44 residual; IR-29 smoke/docs; IR-28 flake; IR-22 limit/F-06; IR-12/16",
+      "Mainline B5-R25+ (external session resume; not in C+2); docs manual index; P10 finalize manifest sync (Lead); C+2 release/C+3 decision (user/Lead)"
+    ],
     "lock": "lock absent at start; no lock taken except own commit window; only own files"
   },
   "verdict": {
@@ -18,76 +51,361 @@
     "language_1_0": "NOT COMPLETE",
     "release_ready": false,
     "released_version": "none (no 1.0/formal release)",
-    "candidate_c": "C=b1d569b8 fixed; C+1=6881e9a3 defect candidate; C+2=E2 be292d70 (source F2b dee27428; base C+1 E) frozen by Lead 8a3d4a39; C+2 clean Win11 full/Inno build hello+run PASS; C+2 clean Linux VM 59/0/2; Rocky 10.3 33/0/1; Fedora C 28/0; RHEL/Rocky 9 unsupported (glibc 2.34; 10+ supported); F-04 closed-with-limitations (IR-06 user signoff); F-01 closed; F-03 OPEN; C+2 non release-ready/unpublished; B5 not in C+2",
-    "statement": "Gate-L NOT PASSED; 1.0 NOT COMPLETE; NOT READY TO RELEASE; no formal release; P0 GAP-03/07/25 and P0-loss/fault-injection non-waivable; L2 maintained; R-09/GAP-31 not signed; F-04 closed with user-signed limitations (not full pass); F-03 remains OPEN; C+2 frozen E2 non release-ready/unpublished; D108/D109 scope changes (server removed; Xtensa Tier3 not must).",
-    "closed_total": 14,
+    "candidate_c": "C=b1d569b8 fixed; C+1=6881e9a3 defect candidate; C+2=E2 be292d70 (source F2b dee27428; base C+1 E) frozen by Lead 8a3d4a39; contains install.sh FI-FIND-01 (P0)/FI-FIND-02 (P1) -> NOT release-ready; release BLOCKED; C+3 pending Lead/user; C/C+1/C+2 archives retained; B5 excluded; F-01 closed; F-04 CLOSED_WITH_LIMITATIONS; F-03 OPEN; D112/D113 frozen additions",
+    "statement": "Gate-L NOT PASSED; 1.0 NOT COMPLETE; NOT READY TO RELEASE; no formal release; P0 GAP-03/07/25 and P0-loss/fault-injection (incl FI-FIND-01 P0) non-waivable; L2 maintained; R-09/GAP-31 not signed; F-04 CLOSED_WITH_LIMITATIONS (user signoff; not full pass); F-03 OPEN; C+2 frozen E2 contains F-02 defects -> not release-ready; D108/D109/D112/D113 scope decisions; 17:35 checklist frozen/HOLD released.",
+    "closed_total": 15,
     "closed_with_limitations_total": 1,
-    "closed_ids": ["IR-05 (P1; Linux full C+1/C+2 green/blocking/skip audit/C binding; 401 limit accepted; GAP-25 whole open)", "IR-07 (P1; F-01 CLOSED by Lead signoff 2026-12-23 with recorded limits: C historical no-SBOM not backfilled, Inno internal unread, audit self-consistency; F-04 not F-01 metadata necessity; C+2 SBOM/license continued; F-03/F-04/F-02/H3 stay OPEN)", "IR-13 (P2; HTML 307,605 unchanged)", "IR-14 (P2; HANDOFF 237 lines/58,835 chars/1 H1 single)", "IR-15 (P1; CI diagnostic fixed; C+1/C+2 audit notice; 401 accepted)", "IR-17 (P2; GAP-33)", "IR-18 (P2; D107 consistent set at C+1/C+2; F-03 Linux SBOM; F-04 separate)", "IR-19 (P2; C+1 E 6881e9a3; C+2=E2 be292d70 source F2b dee27428 base E; scope verified; B5 excluded)", "IR-20 (P1; evidence-integrity incident restored/verified; C/C+1/C+2 archives retained)", "IR-21 (P2; F-05 at C+1/C+2: releases 51212950776/51250121568; 9 assets; provenance; Strict/audit; limits)", "IR-23 (P2; C+1/C+2 exclude B5-R1–R23+; B5 separate on main; B5 evidence not attributed)", "IR-25 (P2; verify md provenance corrected to 6,213B/50182398..; 491b951a)", "IR-26 (P1; C+2 fix: 28/28 SDK release libs incl Uuid.Lib, um 454; clean-SDK smoke/-RequireAll28; clean Win11 full/Inno build hello+run PASS; requiredLibs build guard; release/provenance/archive; C/C+1 retained as defect evidence)", "IR-27 (P2; detection gap addressed: clean-sdk-link-smoke/-RequireAll28 + build-time requiredLibs guard + verify inventory/hello/repair-smoke PASS; C+1 control FAIL; recommend CI run smoke)"],
-    "closed_note": "P9: 30 findings; 14 CLOSED_BY_REVIEW (P1 5: IR-05/07/15/20/26; P2 9: IR-13/14/17/18/19/21/23/25/27); 1 CLOSED_WITH_LIMITATIONS (user signoff: IR-06 F-04 closed-with-limitations; not full pass); P0 0 closed; FIXED_AWAITING_REVIEW 4 (IR-04/08/16/22); PARTIAL 4 (IR-09/10/11/12); OPEN 7 (IR-01/02/03 P0, IR-24, IR-28, IR-29, IR-30 P2). User/Lead decisions: F-04 closed-with-limitations (c6286a3f; F-03 OPEN); D108/D109 (server removed; Xtensa Tier3 not must; Pure security); C+2 frozen E2=be292d70 (8a3d4a39); F-01 closed; H3 tonight 22:00; 29 FI plan; Gate-L NOT PASSED; 1.0 NOT COMPLETE; NOT READY TO RELEASE; no release; P0 no waiver; L2.",
-    "p0_status": "IR-01/02/03 OPEN; GAP-03/07/25 PARTIAL; readiness c2: gate_l NOT_PASSED, release_gate_ready=false, 0 DEFECT but PARTIAL 21/MISSING 1 (REL-07)/ENV 4/BLOCKED 1/EVIDENCE 4; open_p0 GAP-25/07/03; B5-R21/R23/R24 post-C+2 progress (tests 1771) but P0 not closed; 29/29 fault-injection executed=0; no waiver"
+    "closed_ids": [
+      "IR-05 (P1; Linux full C+1/C+2 green/blocking/skip audit/C binding; 401 limit accepted; GAP-25 whole open)",
+      "IR-07 (P1; F-01 CLOSED by Lead signoff 2026-12-23 with recorded limits: C historical no-SBOM not backfilled, Inno internal unread, audit self-consistency; F-04 not F-01 metadata necessity; C+2 SBOM/license continued; F-03/F-04/F-02/H3 stay OPEN)",
+      "IR-13 (P2; HTML 307,605 unchanged)",
+      "IR-14 (P2; HANDOFF 237 lines/58,835 chars/1 H1 single)",
+      "IR-15 (P1; CI diagnostic fixed; C+1/C+2 audit notice; 401 accepted)",
+      "IR-17 (P2; GAP-33)",
+      "IR-18 (P2; D107 consistent set at C+1/C+2; F-03 Linux SBOM; F-04 separate)",
+      "IR-19 (P2; C+1 E 6881e9a3; C+2=E2 be292d70 source F2b dee27428 base E; scope verified; B5 excluded)",
+      "IR-20 (P1; evidence-integrity incident restored/verified; C/C+1/C+2 archives retained)",
+      "IR-21 (P2; F-05 at C+1/C+2: releases 51212950776/51250121568; 9 assets; provenance; Strict/audit; limits)",
+      "IR-23 (P2; C+1/C+2 exclude B5-R1–R23+; B5 separate on main; B5 evidence not attributed)",
+      "IR-25 (P2; verify md provenance corrected to 6,213B/50182398..; 491b951a)",
+      "IR-26 (P1; C+2 fix: 28/28 SDK release libs incl Uuid.Lib, um 454; clean-SDK smoke/-RequireAll28; clean Win11 full/Inno build hello+run PASS; requiredLibs build guard; release/provenance/archive; C/C+1 retained as defect evidence)",
+      "IR-27 (P2; detection gap addressed: clean-sdk-link-smoke/-RequireAll28 + build-time requiredLibs guard + verify inventory/hello/repair-smoke PASS; C+1 control FAIL; recommend CI run smoke)",
+      "IR-30 (P2; RHEL/Rocky 10+ supported / 9 unsupported / glibc >=2.39 in README/18.8/release notes)"
+    ],
+    "closed_note": "P10 FINAL: 33 findings; 15 CLOSED_BY_REVIEW (P1 5: IR-05/07/15/20/26; P2 10: IR-13/14/17/18/19/21/23/25/27/30); 1 CLOSED_WITH_LIMITATIONS (user signoff: IR-06 F-04; not full pass); P0 0 closed; FIXED_AWAITING_REVIEW 4 (IR-04/08/16/22); PARTIAL 4 (IR-09/10/11/12); OPEN 9 (P0 4: IR-01/02/03/31; P1 1: IR-32; P2 4: IR-24/28/29/33). FINAL: FI-FIND-01 P0/IR-31 OPEN; FI-FIND-02 P1/IR-32 OPEN; IR-30 CLOSED_BY_REVIEW; IR-33 narrowed to P2 (readiness c2 DEFECT 0 not reflecting 2 gaps + F-04 L27/L44 residual); F-04 CLOSED_WITH_LIMITATIONS unchanged (not full pass); F-03/F-02 OPEN; F-01 closed; 29 FI 15/11/2/1 (not 29/29); readiness c2 4/22/0/4/1/0; H3 scheduled tonight 22:00 (not started); C+2 contains install.sh defects -> NOT release-ready/release BLOCKED; C+3 pending; D112/D113 frozen (no change to FI/F-04/F-03/C+2); P11 standby after repair+verify clean VM+C+3; no Gate-L/1.0/release; P0 no waiver; L2.",
+    "p0_status": "IR-01/02/03/31 OPEN; P0 GAP-03/07/25 PARTIAL; GAP-25 whole; 29 FI partial (15 executed/11 partial/2 NEEDS_MAINLINE E01/E02 P0/1 NEEDS_DRILL C03; not 29/29); FI-FIND-01 P0 (install.sh payload integrity -> silent corrupt install; D01 P0-marked; blocking; no waiver); readiness c2 gate NOT_PASSED, ready=false, DEFECT 0 not yet reflecting 2 gaps (IR-33); E01/E02 need mainline/H3; P0 no waiver"
   },
   "findings": [
-    {"id": "IR-01", "severity": "P0", "state": "OPEN", "summary": "Gate-L/1.0 not passable", "recheck": "readiness c2 gate_l NOT_PASSED, ready=false; C+2 release surface consistent but not Gate-L/1.0; D108/D109 scope changes do not change Gate-L", "close": "Gate-L report + candidate C+2 re-review + Lead/user"},
-    {"id": "IR-02", "severity": "P0", "state": "OPEN", "summary": "P0 GAP-03/07/25 PARTIAL; GAP-25 whole open", "recheck": "open_p0 GAP-25/07/03; GAP-25 whole (parse/verify1/moves/night soak/multi-machine/entry_alloca); B5-R21/R23/R24 post-C+2 progress (tests 1771) but P0 not closed; no waiver"},
-    {"id": "IR-03", "severity": "P0", "state": "OPEN", "summary": "P0-loss/fault-injection unverified; 29/29 NOT_EXECUTED", "recheck": "29 cases executed=0; verify to produce execution plan/executable items; non-executable items to user signoff; no default waiver; F-02 hard power/disk full open; non-waivable"},
-    {"id": "IR-04", "severity": "P1", "state": "FIXED_AWAITING_REVIEW", "summary": "EV p14/readiness c2 at C+2; H3-overnight missing (IR-24); F-04 limitations; final signoff", "recheck": "EV p14 (candidate E2/source F2b): ok 9 (H3-SOAK-1/2, H2-NIGHTLY, LINUX-AUDIT, COUNTS, MANIFEST, ARTIFACTS, SBOM-LICENSE, VERIFY-AUDIT); stale 4 (CONFORMANCE/REALBENCH-DEBUG/RELEASE/ELF-REPRO; tree-equiv accepted); missing 1 (H3-OVERNIGHT); drift 4; readiness c2: EVIDENCE 4 (REL-01/02/06/GL11D-07)/PARTIAL 21/MISSING 1 (REL-07)/ENV 4/BLOCKED 1/DEFECT 0; ready=false; H3 open; F-04 closed-with-limitations", "close": "H3-overnight (IR-24) + tree-equiv/H3 signoff + F-04 limitations accepted + C+2 EV final; Lead/user"},
-    {"id": "IR-06", "severity": "P1", "state": "CLOSED_WITH_LIMITATIONS_USER_SIGNOFF", "summary": "F-04 CLOSED WITH LIMITATIONS (user signoff 2026-12-23 16:1x; f04-closure-with-limitations-2026-12-23.md; c6286a3f): evidence/limits verified consistent; NOT full pass", "recheck": "User signed F-04 带限制关闭; independent confirmed record/evidence/limitations itemized: physical/real/air-gap ENV_BLOCKED; arm64 clean VM not done; Inno internal not directly read; hard power/disk full (F-02); clean Win11 same VM/no checkpoint; RHEL/Rocky 9 unsupported (glibc 2.34; lanc needs GLIBC_2.39; bundled LLVM/libstdc++ 2.38/2.36; RHEL/Rocky 10+ supported, Rocky 10.3 33/0/1); C historical no SBOM/self-consistency/F-01 closed. Evidence: C+2 clean Win11 (full/Inno build hello+run exit0, doctor 0/0, Inno install/uninstall zero residue, offline); persist reboot; real-package upgrade/rollback fix-482 E<->C+2 E2 (same version 0.1.0); C+2 clean Linux VM 59/0/2 (run1 48/11 script bug); Rocky 10.3 33/0/1; Rocky 9.9 unsupported; Fedora 43 C 28/0; C+2 release/9/Strict/audit/WSL rpm 23/clean-SDK/repair smoke; E2 CI 51249876607 success; EV p14/readiness c2. Record does not claim full pass; F-03 open; not independent full-pass signoff", "close": "CLOSED_WITH_LIMITATIONS (user signoff); limitations recorded; not full pass"},
-    {"id": "IR-26", "severity": "P1", "state": "CLOSED_BY_REVIEW", "summary": "C+2 fixes C/C+1 Windows full/Inno uuid.lib defect: 28/28 release libs incl Uuid.Lib (um 454), requiredLibs build guard, clean-SDK smoke; clean Win11 full/Inno build hello+run PASS; release 51250121568/provenance/archive; C/C+1 retained as defect evidence", "recheck": "C+2=E2 be292d70 (F2b dee27428; F2 849fe8df; base E 6881e9a3): E1->E2 6 files; no crates/Cargo/CI/dist-linux/B5; full zip 2bf9c95a.. 477 entries uuid 9 leafs, 28/28 release libs, um 454; sums 5/3 match; independent Strict OK; provenance 9dd0bf98.. commit E2/run 51250121568; clean Win11 full_build exit0/full_hello_exit0/inno_build exit0/inno_residue[]/offline; verify clean-SDK+repair-smoke PASS; C+1 control FAIL", "close": "MET at C+2 (P1); C/C+1 archives retained as defect evidence"},
-    {"id": "IR-27", "severity": "P2", "state": "CLOSED_BY_REVIEW", "summary": "Detection gap addressed: clean-sdk-link-smoke (-RequireAll28) + build-time requiredLibs guard + verify inventory/hello/repair-smoke; C+1 control FAIL; recommend CI/release run clean-sdk smoke", "recheck": "F2b -RequireAll28; package.ps1 requiredLibs guard; verify clean-SDK c2 inventory (477/464/454/6/3/1; 9 uuid leafs)+hello PASS; repair-smoke PASS; C+1 full FAIL; CI/release did not run clean-sdk smoke at audit (recommend)", "close": "MET at C+2 (P2); CI integration recommended (not blocking)"},
-    {"id": "IR-28", "severity": "P2", "state": "OPEN", "summary": "C+2 gate attempt1 flake: no_alloc_rejects_indirect_calls failed under parallel load (12:19-12:27), standalone rerun pass 0.83s, attempt2 1749/0/6; E2 CI success; no new recurrence at P9; monitor/triage", "recheck": "attempt1 FAIL exit1 unique no_alloc_rejects_indirect_calls; standalone 0.83s pass; crates=C+1; attempt2 QUALITY GATE PASSED 12:28:45-12:45:04 1749/0/6 (tests 1753/ignored 6/passed 1747/reruns 2; QEMU boot smoke); E2 CI 51249876607 success (4 jobs; audit 1636/0/6/144); no recurrence evidence at P9; root cause not isolated", "close": "flake triage/root cause or CI/gate observation with no recurrence; document reliability limit"},
-    {"id": "IR-05", "severity": "P1", "state": "CLOSED_BY_REVIEW", "summary": "Linux full C+1/C+2 green/blocking/skip audit; C binding; artifact 401 limit accepted; GAP-25 whole open", "recheck": "C+1/C+2 CI success with linux-full blocking + audit notice 1636/0/6/144; 3 prior green; 401 limit accepted by Lead 20:49; GAP-25 whole/Linux extras open", "close": "MET at C+1/C+2 (P1)"},
-    {"id": "IR-07", "severity": "P1", "state": "CLOSED_BY_REVIEW", "summary": "F-01 CLOSED by Lead signoff 2026-12-23 with recorded limits; C+2 SBOM/license continued; F-03/F-04/F-02/H3 stay OPEN", "recheck": "F-01 metadata closed (C+2 real packages SBOM/license; Linux tar/deb/rpm SBOM+LICENSE; Windows SBOM); limits: C historical no-SBOM not backfilled, Inno internal unread, self-consistency; F-04 closed-with-limitations; F-03 open", "close": "MET (Lead signoff); F-03/F-04/F-02/H3 remain separate"},
-    {"id": "IR-08", "severity": "P1", "state": "FIXED_AWAITING_REVIEW", "summary": "F-03 stays OPEN: C+2 functional/audited/clean Win11 PASS; F-04 closed-with-limitations; pending F-02 remainder, H3-overnight, 29 FI (0/29), P0/GAP-25/GL-11, IR-22/F-06, IR-29/IR-30, signoff", "recheck": "C+2=E2 be292d70: IR-26/27 fixed; clean Win11 full/Inno build hello+run PASS; 9 assets/Strict/provenance/clean-SDK/WSL rpm; C+2 clean Linux VM 59/0/2; Rocky 10.3 33/0/1; Fedora C 28/0; F-04 closed with user limitations (IR-06); still open: F-02 remainder, H3 (tonight 22:00), 29 FI 0/29, P0/GAP-25/GL-11, IR-22 limits/F-06, IR-29/30 docs, signoff; do not write F-03 fully closed", "close": "F-02 remainder + H3 + 29 FI + P0/GAP-25/GL-11 + IR-22/F-06 + IR-29/30 + independent/Lead; do not write F-03 fully closed"},
-    {"id": "IR-09", "severity": "P1", "state": "PARTIAL", "summary": "P9 F-04/F-03 closure review delivered; L2; R-09/GAP-31 not signed; L3 not decided; F-03 open; C+2 not release-ready", "recheck": "P9 delivered; L2; R-09/GAP-31 not signed; L3 not decided; F-03 open; C+2 frozen E2 non release-ready; F-01 closed", "close": "L2/L3 decision; R-09/GAP-31 signed; F-03 closure; candidate/release decision"},
-    {"id": "IR-10", "severity": "P2", "state": "PARTIAL", "summary": "C+2 release/CI verified (E2 CI success, release jobs/audit backfilled); GHA raw logs 401; R-06/H3", "recheck": "E2 CI 51249876607 success; release 51250121568 jobs/audit 1636/0/6/144/windows 0/0 backfilled (24cfcc93); verify 33c65cbb; GHA raw logs 401; R-06 backfill; H3 pending", "close": "raw logs/artifacts archived or accepted limitation; R-06; H3"},
-    {"id": "IR-11", "severity": "P2", "state": "PARTIAL", "summary": "R-06 CI actual run verified at C+2; R-03/BI single-source/contract-all pending", "recheck": "F2/F2b/E2 CI success (4 jobs; windows docs/Conformance/Portable/Smoke; linux-full audit); R-03/BI single source open; contract-all/bi rerun pending", "close": "R-03 + BI decisions; contract-all/bi at C+2; re-review"},
-    {"id": "IR-12", "severity": "P2", "state": "PARTIAL", "summary": "main manifest still 34ce4f98/1771/B5-R24/candidate_c=C; gate_l/open_p1/22/17/RN/candidate-assets; RHEL9/glibc docs (IR-30)", "recheck": "main manifest commit=34ce4f98 tests=1771 round=B5-R24/40 candidate_c=b1d569b8 (notes old F-01/F-03 OPEN); C+2 manifest@E2 commit=F2b/tests 1749/candidate_c=C+2; main C+2 alignment pending; gate_l/open_p1 old; 22 GAP-07 (no R13); 17 L277; RN L69; candidate-assets old sections; HANDOFF 264 lines/65,776 chars/1 H1 single; HTML 307,605 unchanged; RHEL9/glibc user docs (IR-30)", "close": "C+2 freeze alignment + main manifest/candidate_c/round/gate_l/open_*/22/17/RN/candidate-assets/RHEL9 docs; ENV/probe; re-review"},
-    {"id": "IR-13", "severity": "P2", "state": "CLOSED_BY_REVIEW", "summary": "Tutorial HTML sync; 307,605 unchanged", "recheck": "HTML 307,605/c32f8156 @18:59:01 unchanged; P8 not changed", "close": "met"},
-    {"id": "IR-14", "severity": "P2", "state": "CLOSED_BY_REVIEW", "summary": "HANDOFF single (264 lines/65,776 chars/1 H1)", "recheck": "HANDOFF 264 lines/65,776 chars/1 H1 (c6286a3f); single; reopen if old copies appended", "close": "met; monitor"},
-    {"id": "IR-15", "severity": "P1", "state": "CLOSED_BY_REVIEW", "summary": "CI diagnostic fixed; C+1/C+2 audit notice; 3+ green/blocking/skip; 401 accepted", "recheck": "C+1/C+2 CI audit notice 1636/0/6/144; C binding; Lead 20:49 accepts 401+notice/API/source; raw logs not read", "close": "MET at C+1/C+2 (P1)"},
-    {"id": "IR-16", "severity": "P2", "state": "FIXED_AWAITING_REVIEW", "summary": "Residual: 17 L277, RN L69, 22 GAP-07, ENV layering, probe JSON, candidate-assets old sections, RHEL9/glibc docs (IR-30)", "recheck": "17 L277; RN L69; 22 GAP-07; c1 open_p0 field; probe JSON; candidate-assets old sections; RHEL9/glibc user docs (IR-30); HANDOFF single", "close": "probe parser + ENV layering + 17/RN/22/candidate-assets/RHEL9 docs cleaned; then CLOSED"},
-    {"id": "IR-17", "severity": "P2", "state": "CLOSED_BY_REVIEW", "summary": "GAP-33 incl F10; F9 fixed; routing updated", "recheck": "22 L74 GAP-33; routing; non-Gate-L", "close": "met"},
-    {"id": "IR-18", "severity": "P2", "state": "CLOSED_BY_REVIEW", "summary": "D107 consistent set at C+1/C+2; F-03 Linux SBOM; F-05; local pre-audit invalid/IR-20 closed; F-04/F-03 tracked", "recheck": "C+2 9 assets=C+2; Strict/audit-packages/WSL rpm 23/clean-SDK; provenance; C/C+1 archives retained; F-04 closed-with-limitations; F-03 open", "close": "MET at C+2; F-03/IR-22 residual tracked"},
-    {"id": "IR-19", "severity": "P2", "state": "CLOSED_BY_REVIEW", "summary": "C+2=E2=be292d70 (source F2b=dee27428; base C+1 E=6881e9a3) frozen by Lead 8a3d4a39; scope verified; C/C+1 archives retained; B5 excluded", "recheck": "F2=849fe8df (parent E1); F2b=dee27428; E2=be292d70; Lead freeze 8a3d4a39; E1->E2 6 files; no crates/Cargo/CI/dist-linux/B5; C+2 carrier archive candidate-c2-be292d70; B5-R23 16ee179d/B5-R24 c5f02341 post-C+2", "close": "MET (P2); C+2 frozen; release decision by user"},
-    {"id": "IR-20", "severity": "P1", "state": "CLOSED_BY_REVIEW", "summary": "Evidence-integrity incident restored/verified; reopen if recurs", "recheck": "C/C+1/C+2 archives intact; verify re-audits; guards; incident record", "close": "MET (P1); reopen if contamination recurs"},
-    {"id": "IR-21", "severity": "P2", "state": "CLOSED_BY_REVIEW", "summary": "F-05 at C+2: release 51250121568; 9 assets; portable new+provenance; Strict/audit; archive; limits", "recheck": "C+2 release 51250121568; 9 assets; provenance 9dd0bf98.. commit E2; limits Inno internal/rpm WSL/self-consistency/rolling dev-latest", "close": "MET at C+2 (P2)"},
-    {"id": "IR-22", "severity": "P2", "state": "FIXED_AWAITING_REVIEW", "summary": "C+2 Linux tar/deb/rpm SBOM+LICENSE placed & audited; residual Inno internal unread, self-consistency, rpm WSL non-clean; F-04 limitation includes Inno internal; F-06 or accept", "recheck": "C+2 Linux SBOM/license audits (audit-packages/WSL rpm 23/verify); Inno internal unread (F-04 limitation 3); audit self-consistency; rpm WSL non-clean; F-06 enhancement or lead/user accepted limitation", "close": "Lead/user accepts residual limits (already in F-04 limitations) or F-06 enhancement; then CLOSED"},
-    {"id": "IR-23", "severity": "P2", "state": "CLOSED_BY_REVIEW", "summary": "B5-R1-R24 excluded from C+2; B5 post-C+2 on main; future B5 needs C+3/Lead", "recheck": "C+2 E1->E2 6 files; B5 ancestors false; B5-R23 16ee179d/B5-R24 c5f02341 post-C+2 (tests 1771); C+2 CI candidate-c2 ci.yml (no B5 CI changes)", "close": "MET (P2); future B5 inclusion requires C+3/Lead"},
-    {"id": "IR-24", "severity": "P2", "state": "OPEN", "summary": "H3-overnight / multi-night soak missing (EV-H3-OVERNIGHT); planned tonight 22:00 C+2 worktree 8h; not started", "recheck": "EV p14 missing=EV-H3-OVERNIGHT; D109/Lead plan: 2026-12-23 22:00 C+2 worktree 8h; not started; H3 soak 5x/3x + H2 single batch exist; do not falsify", "close": "run H3 overnight 8h (owner mainline/verify; tonight 22:00); archive JSON/env; EV-H3-OVERNIGHT; re-review"},
-    {"id": "IR-25", "severity": "P2", "state": "CLOSED_BY_REVIEW", "summary": "verify C+1 full-audit md provenance size typo corrected: 6,213B/50182398.. (491b951a); JSON/archive correct", "recheck": "verify md now 6,213B/sha 50182398.. with IR-25 note; JSON/archive/integrity correct; doc fix committed 491b951a", "close": "MET (P2)"},
-    {"id": "IR-29", "severity": "P2", "state": "OPEN", "summary": "D16 E-DOCTOR-MANIFEST vs F-02 Inno smoke install-root user-file retention mismatch; not build defect; docs/smoke alignment recommended", "recheck": "clean Win11: my-notes.txt in install root -> doctor 1 error D16 E-DOCTOR-MANIFEST; external user data outside prefix -> doctor 0/0 (807e1c08); docs/l7/release-fault-injection-smoke-inno.md still says {app} unknown files (my-notes.txt) retained by smoke; D16 strict manifest design; not build defect; F-04 limitation/observation; verify/independent to judge doc/test supplement", "close": "Align F-02 Inno smoke to use external user data or explicitly expect D16 error; document user files not in install root; or Lead written acceptance of observation; not blocking F-04 closed-with-limitations/F-03"},
-    {"id": "IR-30", "severity": "P2", "state": "OPEN", "summary": "RHEL/Rocky 9 unsupported / minimum glibc 2.39 user-facing docs: closure/HANDOFF/verify record boundary; release notes/§18.8/README not yet updated", "recheck": "C/C+1/C+2 Linux full built on Ubuntu 24.04 (glibc 2.39); lanc needs GLIBC_2.39; bundled LLVM/libstdc++ 2.38/2.36; Rocky 9.9 (glibc 2.34) unsupported; Rocky 10.3 (glibc 2.39+) 33/0/1 supported (c67acac3); user accepted boundary & documented in f04-closure/pause/HANDOFF/verify; release notes/§18.8/README search found no mention; verify recommended minimum glibc note", "close": "Add RHEL/Rocky 10+ supported / 9 unsupported / glibc >=2.39 to release notes/§18.8/README, or Lead confirms internal records sufficient; not blocking"}
+    {
+      "id": "IR-01",
+      "severity": "P0",
+      "state": "OPEN",
+      "summary": "Gate-L/1.0 not passable",
+      "recheck": "readiness c2 17:56: gate_l NOT_PASSED, release_gate_ready=false; DEFECT 2 (REL-08/09 = FI-FIND-01/02); C+2 release surface consistent but not Gate-L/1.0; D108/D109/D112/D113 scope changes do not change Gate-L",
+      "close": "Gate-L report + candidate C+2 re-review + Lead/user"
+    },
+    {
+      "id": "IR-02",
+      "severity": "P0",
+      "state": "OPEN",
+      "summary": "P0 GAP-03/07/25 PARTIAL; GAP-25 whole open",
+      "recheck": "open_p0 GAP-25/07/03; GAP-25 whole; B5-R21/R23/R24 post-C+2 progress (tests 1771) but P0 not closed; no waiver"
+    },
+    {
+      "id": "IR-03",
+      "severity": "P0",
+      "state": "OPEN",
+      "summary": "29 FI partial: 16 EXECUTED/11 PARTIAL/2 NEEDS_MAINLINE (E01/E02 P0)/0 NEEDS_DRILL; C03 executed 17:51 (limited PASS); 2 real gaps (IR-31 P0, IR-32 P1); NOT 29/29; E01/E02 P0 open; H3 22:00 tonight",
+      "recheck": "verify 17:52 29FI plan: EXECUTED_VERIFY 16/PARTIAL 11/NEEDS_MAINLINE 2 (E01/E02 P0)/NEEDS_DRILL 0; C03 executed 17:51 (limited PASS: OS background snapd/DNS/NTP; no installer/lanc external; not absolute zero external; VM/user-net; not P0); A 7/7; Linux clean VM subset 49 PASS fix; B07 Rocky10 dnf PASS; gaps FI-FIND-01 (P0)/FI-FIND-02 (P1); E01/E02 P0 need mainline/H3 (H3 scheduled 22:00); Windows FI pending Lead/user; physical/arm64/real power pending user signoff; no default waiver; P0 no waiver"
+    },
+    {
+      "id": "IR-04",
+      "severity": "P1",
+      "state": "FIXED_AWAITING_REVIEW",
+      "summary": "EV p14/readiness c2 at C+2; H3-overnight missing (IR-24); F-04 limitations; final signoff",
+      "recheck": "readiness c2 17:56: EVIDENCE 4 (REL-01/02/06/GL11D-07)/PARTIAL 22/MISSING 0/ENV 4/BLOCKED 1/DEFECT 2 (REL-08 FI-FIND-01 P0/IR-31; REL-09 FI-FIND-02 P1/IR-32); REL-07 PARTIAL; ready=false; EV p14 ok9/stale4/missing1(H3)/drift4; H3 scheduled 22:00 (not started); F-04 limitations; IR-33 reflected; P10 final",
+      "close": "H3-overnight (IR-24) + tree-equiv/H3 signoff + F-04 limitations + F-04 L27/L44 sync (IR-33); Lead/user"
+    },
+    {
+      "id": "IR-06",
+      "severity": "P1",
+      "state": "CLOSED_WITH_LIMITATIONS_USER_SIGNOFF",
+      "summary": "F-04 CLOSED WITH LIMITATIONS (user signoff 2026-12-23 16:1x; f04-closure-with-limitations-2026-12-23.md; c6286a3f): evidence/limits verified consistent; NOT full pass",
+      "recheck": "User signed F-04 closed-with-limitations (16:1x; c6286a3f; independent P9 8c4550f3 confirmed; not full pass). P10 FINAL: F-04 CLOSED_WITH_LIMITATIONS unchanged; record §1.4/§3/§5 updated (conditions IR-01/02/03/31 + FI-FIND/IR-32/IR-29/33; IR-30 P10 closed); residual L27/L44 status lines (H3 'HOLD 取消/待重排' -> 22:00 scheduled; 29 FI 15/11/2/1 -> 16/11/2/0 C03 executed; 'P10 初步/未定稿/HOLD' -> P10 final) -> IR-33; FI-FIND-01/02 are F-02/F-03 blockers, not F-04 full pass; F-03 open",
+      "close": "CLOSED_WITH_LIMITATIONS (user signoff); limitations recorded; not full pass"
+    },
+    {
+      "id": "IR-26",
+      "severity": "P1",
+      "state": "CLOSED_BY_REVIEW",
+      "summary": "C+2 fixes C/C+1 Windows full/Inno uuid.lib defect: 28/28 release libs incl Uuid.Lib (um 454), requiredLibs build guard, clean-SDK smoke; clean Win11 full/Inno build hello+run PASS; release 51250121568/provenance/archive; C/C+1 retained as defect evidence",
+      "recheck": "C+2=E2 be292d70 (F2b dee27428; F2 849fe8df; base E 6881e9a3): E1->E2 6 files; no crates/Cargo/CI/dist-linux/B5; full zip 2bf9c95a.. 477 entries uuid 9 leafs, 28/28 release libs, um 454; sums 5/3 match; independent Strict OK; provenance 9dd0bf98.. commit E2/run 51250121568; clean Win11 full_build exit0/full_hello_exit0/inno_build exit0/inno_residue[]/offline; verify clean-SDK+repair-smoke PASS; C+1 control FAIL",
+      "close": "MET at C+2 (P1); C/C+1 archives retained as defect evidence"
+    },
+    {
+      "id": "IR-27",
+      "severity": "P2",
+      "state": "CLOSED_BY_REVIEW",
+      "summary": "Detection gap addressed: clean-sdk-link-smoke (-RequireAll28) + build-time requiredLibs guard + verify inventory/hello/repair-smoke; C+1 control FAIL; recommend CI/release run clean-sdk smoke",
+      "recheck": "F2b -RequireAll28; package.ps1 requiredLibs guard; verify clean-SDK c2 inventory (477/464/454/6/3/1; 9 uuid leafs)+hello PASS; repair-smoke PASS; C+1 full FAIL; CI/release did not run clean-sdk smoke at audit (recommend)",
+      "close": "MET at C+2 (P2); CI integration recommended (not blocking)"
+    },
+    {
+      "id": "IR-28",
+      "severity": "P2",
+      "state": "OPEN",
+      "summary": "C+2 gate attempt1 flake: no_alloc_rejects_indirect_calls failed under parallel load (12:19-12:27), standalone rerun pass 0.83s, attempt2 1749/0/6; E2 CI success; no new recurrence at P9; monitor/triage",
+      "recheck": "attempt1 FAIL exit1 unique no_alloc_rejects_indirect_calls; standalone 0.83s pass; crates=C+1; attempt2 QUALITY GATE PASSED 12:28:45-12:45:04 1749/0/6 (tests 1753/ignored 6/passed 1747/reruns 2; QEMU boot smoke); E2 CI 51249876607 success (4 jobs; audit 1636/0/6/144); no recurrence evidence at P9; root cause not isolated",
+      "close": "flake triage/root cause or CI/gate observation with no recurrence; document reliability limit"
+    },
+    {
+      "id": "IR-05",
+      "severity": "P1",
+      "state": "CLOSED_BY_REVIEW",
+      "summary": "Linux full C+1/C+2 green/blocking/skip audit; C binding; artifact 401 limit accepted; GAP-25 whole open",
+      "recheck": "C+1/C+2 CI success with linux-full blocking + audit notice 1636/0/6/144; 3 prior green; 401 limit accepted by Lead 20:49; GAP-25 whole/Linux extras open",
+      "close": "MET at C+1/C+2 (P1)"
+    },
+    {
+      "id": "IR-07",
+      "severity": "P1",
+      "state": "CLOSED_BY_REVIEW",
+      "summary": "F-01 CLOSED by Lead signoff 2026-12-23 with recorded limits; C+2 SBOM/license continued; F-03/F-04/F-02/H3 stay OPEN",
+      "recheck": "F-01 metadata closed (C+2 real packages SBOM/license; Linux tar/deb/rpm SBOM+LICENSE; Windows SBOM); limits: C historical no-SBOM not backfilled, Inno internal unread, self-consistency; F-04 closed-with-limitations; F-03 open",
+      "close": "MET (Lead signoff); F-03/F-04/F-02/H3 remain separate"
+    },
+    {
+      "id": "IR-08",
+      "severity": "P1",
+      "state": "FIXED_AWAITING_REVIEW",
+      "summary": "F-03 stays OPEN: new FI-FIND-01 (P0 -> IR-31)/FI-FIND-02 (P1 -> IR-32); F-02 remainder, H3 22:00, 29 FI E01/E02 P0, P0/GAP-25/GL-11, IR-22/F-06, IR-29/IR-33, signoff",
+      "recheck": "C+2=E2 be292d70 functional/audited; F-04 closed-with-limitations (IR-06); F-03 OPEN with blockers: FI-FIND-01 P0 (install.sh payload integrity -> silent corrupt install; D01) + FI-FIND-02 P1 (ENOSPC half-install); F-02 remainder; H3 (tonight 22:00; not started); 29 FI 16/11/2/0 (C03 executed; E01/E02 P0); P0/GAP-25/GL-11; IR-22 limits/F-06; IR-29/33; signoff; do not write F-03 fully closed",
+      "close": "F-02 remainder + H3 + 29 FI + P0/GAP-25/GL-11 + IR-22/F-06 + IR-29/30 + independent/Lead; do not write F-03 fully closed"
+    },
+    {
+      "id": "IR-09",
+      "severity": "P1",
+      "state": "PARTIAL",
+      "summary": "P9 F-04/F-03 closure review delivered; L2; R-09/GAP-31 not signed; L3 not decided; F-03 open; C+2 not release-ready",
+      "recheck": "P10 finalized (17:5x); L2; R-09/GAP-31 not signed; L3 not decided; F-03 open; C+2 not release-ready; FI-FIND-01 P0; P11 standby",
+      "close": "L2/L3 decision; R-09/GAP-31 signed; F-03 closure; candidate/release decision"
+    },
+    {
+      "id": "IR-10",
+      "severity": "P2",
+      "state": "PARTIAL",
+      "summary": "C+2 release/CI verified (E2 CI success, release jobs/audit backfilled); GHA raw logs 401; R-06/H3",
+      "recheck": "E2 CI 51249876607 success; release 51250121568 jobs/audit backfilled; GHA raw logs 401; R-06 backfill; H3 pending",
+      "close": "raw logs/artifacts archived or accepted limitation; R-06; H3"
+    },
+    {
+      "id": "IR-11",
+      "severity": "P2",
+      "state": "PARTIAL",
+      "summary": "R-06 CI actual run verified at C+2; R-03/BI single-source/contract-all pending",
+      "recheck": "F2/F2b/E2 CI success (4 jobs; windows docs/Conformance/Portable/Smoke; linux-full audit); R-03/BI single source open; contract-all/bi rerun pending",
+      "close": "R-03 + BI decisions; contract-all/bi at C+2; re-review"
+    },
+    {
+      "id": "IR-12",
+      "severity": "P2",
+      "state": "PARTIAL",
+      "summary": "main manifest still 34ce4f98/1771/B5-R24/candidate_c=C; gate_l/open_p1/22/17/RN/candidate-assets; RHEL9/glibc docs (IR-30)",
+      "recheck": "main manifest commit=c5f02341 tests=1771 round=B5-R24/40 candidate_c/be292d70 (17:40: active_start/checklist_hold ended/h3 scheduled; P10/open_ir/fi_findings/worktree_notes still HOLD/P10-draft; stage/mainline_round still 'HOLD 清单整理中'; d113 absent) -> Lead sync after P10; C+2 manifest@E2 commit=F2b/tests 1749/candidate_c=C+2; gate_l/open_p1 old; 22 GAP-07; 17 L277; RN L69; candidate-assets old sections; HANDOFF single; HTML 307,605 unchanged; RHEL9/glibc docs closed (IR-30); D112/D113 added",
+      "close": "P10/manifest sync + C+2/future C+3 alignment + main manifest/candidate_c/round/gate_l/open_*/22/17/RN/candidate-assets; ENV/probe; readiness DEFECT; re-review"
+    },
+    {
+      "id": "IR-13",
+      "severity": "P2",
+      "state": "CLOSED_BY_REVIEW",
+      "summary": "Tutorial HTML sync; 307,605 unchanged",
+      "recheck": "HTML 307,605/c32f8156 @18:59:01 unchanged; P8 not changed",
+      "close": "met"
+    },
+    {
+      "id": "IR-14",
+      "severity": "P2",
+      "state": "CLOSED_BY_REVIEW",
+      "summary": "HANDOFF single (264 lines/65,776 chars/1 H1)",
+      "recheck": "HANDOFF 264 lines/65,776 chars/1 H1 (c6286a3f); single; reopen if old copies appended",
+      "close": "met; monitor"
+    },
+    {
+      "id": "IR-15",
+      "severity": "P1",
+      "state": "CLOSED_BY_REVIEW",
+      "summary": "CI diagnostic fixed; C+1/C+2 audit notice; 3+ green/blocking/skip; 401 accepted",
+      "recheck": "C+1/C+2 CI audit notice 1636/0/6/144; C binding; Lead 20:49 accepts 401+notice/API/source; raw logs not read",
+      "close": "MET at C+1/C+2 (P1)"
+    },
+    {
+      "id": "IR-16",
+      "severity": "P2",
+      "state": "FIXED_AWAITING_REVIEW",
+      "summary": "Residual: 17 L277, RN L69, 22 GAP-07, ENV layering, probe JSON, candidate-assets old sections, RHEL9/glibc docs (IR-30)",
+      "recheck": "17 L277; RN L69; 22 GAP-07; c1 open_p0 field; probe JSON; candidate-assets old sections; RHEL9/glibc docs (IR-30 closed); F-04 L27/L44 (IR-33); HANDOFF single",
+      "close": "probe parser + ENV layering + 17/RN/22/candidate-assets/RHEL9 docs cleaned; then CLOSED"
+    },
+    {
+      "id": "IR-17",
+      "severity": "P2",
+      "state": "CLOSED_BY_REVIEW",
+      "summary": "GAP-33 incl F10; F9 fixed; routing updated",
+      "recheck": "22 L74 GAP-33; routing; non-Gate-L",
+      "close": "met"
+    },
+    {
+      "id": "IR-18",
+      "severity": "P2",
+      "state": "CLOSED_BY_REVIEW",
+      "summary": "D107 consistent set at C+1/C+2; F-03 Linux SBOM; F-05; local pre-audit invalid/IR-20 closed; F-04/F-03 tracked",
+      "recheck": "C+2 9 assets=C+2; Strict/audit-packages/WSL rpm 23/clean-SDK; provenance; C/C+1 archives retained; F-04 closed-with-limitations; F-03 open",
+      "close": "MET at C+2; F-03/IR-22 residual tracked"
+    },
+    {
+      "id": "IR-19",
+      "severity": "P2",
+      "state": "CLOSED_BY_REVIEW",
+      "summary": "C+2=E2=be292d70 (source F2b=dee27428; base C+1 E=6881e9a3) frozen by Lead 8a3d4a39; scope verified; C/C+1 archives retained; B5 excluded",
+      "recheck": "F2=849fe8df (parent E1); F2b=dee27428; E2=be292d70; Lead freeze 8a3d4a39; E1->E2 6 files; no crates/Cargo/CI/dist-linux/B5; C+2 carrier archive candidate-c2-be292d70; B5-R23 16ee179d/B5-R24 c5f02341 post-C+2",
+      "close": "MET (P2); C+2 frozen; release decision by user"
+    },
+    {
+      "id": "IR-20",
+      "severity": "P1",
+      "state": "CLOSED_BY_REVIEW",
+      "summary": "Evidence-integrity incident restored/verified; reopen if recurs",
+      "recheck": "C/C+1/C+2 archives intact; verify re-audits; guards; incident record",
+      "close": "MET (P1); reopen if contamination recurs"
+    },
+    {
+      "id": "IR-21",
+      "severity": "P2",
+      "state": "CLOSED_BY_REVIEW",
+      "summary": "F-05 at C+2: release 51250121568; 9 assets; portable new+provenance; Strict/audit; archive; limits",
+      "recheck": "C+2 release 51250121568; 9 assets; provenance 9dd0bf98.. commit E2; limits Inno internal/rpm WSL/self-consistency/rolling dev-latest",
+      "close": "MET at C+2 (P2)"
+    },
+    {
+      "id": "IR-22",
+      "severity": "P2",
+      "state": "FIXED_AWAITING_REVIEW",
+      "summary": "C+2 Linux tar/deb/rpm SBOM+LICENSE placed & audited; residual Inno internal unread, self-consistency, rpm WSL non-clean; F-04 limitation includes Inno internal; F-06 or accept",
+      "recheck": "C+2 Linux SBOM/license audits (audit-packages/WSL rpm 23/verify); Inno internal unread (F-04 limitation 3); audit self-consistency; rpm WSL non-clean; F-06 enhancement or lead/user accepted limitation",
+      "close": "Lead/user accepts residual limits (already in F-04 limitations) or F-06 enhancement; then CLOSED"
+    },
+    {
+      "id": "IR-23",
+      "severity": "P2",
+      "state": "CLOSED_BY_REVIEW",
+      "summary": "B5-R1-R24 excluded from C+2; B5 post-C+2 on main; future B5 needs C+3/Lead",
+      "recheck": "C+2 E1->E2 6 files; B5 ancestors false; B5-R23 16ee179d/B5-R24 c5f02341 post-C+2 (tests 1771); C+2 CI candidate-c2 ci.yml (no B5 CI changes)",
+      "close": "MET (P2); future B5 inclusion requires C+3/Lead"
+    },
+    {
+      "id": "IR-24",
+      "severity": "P2",
+      "state": "OPEN",
+      "summary": "H3-overnight / multi-night soak missing (EV-H3-OVERNIGHT); rescheduled tonight 22:00 (C+2 worktree 8h; queued 17:3x; ends ~06:00); not started; C03 executed (limited PASS)",
+      "recheck": "EV p14 missing=EV-H3-OVERNIGHT; manifest h3 scheduled_tonight_2200 (job queued 17:3x; start 22:00; ends ~06:00; evidence docs/l9.5/h3-soak-night-c2-2026-12-23.json; not Windows scheduled task; restart needs reschedule); C03 executed 17:51 (limited PASS; not P0; OS background traffic; no installer/lanc external); NOT started at 18:10; E01/E02 P0 depend; do not falsify",
+      "close": "H3 8h overnight runs tonight 22:00; archive JSON/env; EV-H3-OVERNIGHT; re-review"
+    },
+    {
+      "id": "IR-25",
+      "severity": "P2",
+      "state": "CLOSED_BY_REVIEW",
+      "summary": "verify C+1 full-audit md provenance size typo corrected: 6,213B/50182398.. (491b951a); JSON/archive correct",
+      "recheck": "verify md now 6,213B/sha 50182398.. with IR-25 note; JSON/archive/integrity correct; doc fix committed 491b951a",
+      "close": "MET (P2)"
+    },
+    {
+      "id": "IR-29",
+      "severity": "P2",
+      "state": "OPEN",
+      "summary": "D16 E-DOCTOR-MANIFEST vs F-02 Inno smoke install-root user-file retention mismatch; not build defect; docs/smoke alignment recommended",
+      "recheck": "clean Win11: my-notes.txt in install root -> doctor 1 error D16 E-DOCTOR-MANIFEST; external user data outside prefix -> doctor 0/0 (807e1c08); docs/l7/release-fault-injection-smoke-inno.md STILL says {app} unknown files (my-notes.txt) retained by smoke; verify-f04-closure-evidence-review defers to independent/IR-29; D16 strict manifest design; not build defect; F-04 limitation/observation; smoke/docs not yet aligned",
+      "close": "Align F-02 Inno smoke to use external user data or explicitly expect D16 error; document user files not in install root; or Lead written acceptance of observation; not blocking F-04 closed-with-limitations/F-03"
+    },
+    {
+      "id": "IR-30",
+      "severity": "P2",
+      "state": "CLOSED_BY_REVIEW",
+      "summary": "RHEL/Rocky 9 unsupported / minimum glibc 2.39 user-facing docs added: README, release-notes-1.0.md, acceptance-18.8.md (RHEL/Rocky 10+ supported, 9 unsupported, glibc >=2.39; Rocky 10.3 33/0/1); closed in P10 FINAL (D112/D113 unaffected)",
+      "recheck": "README.md:120; release-notes-1.0.md:3; acceptance-18.8.md:368-371 updated; consistent with Rocky 10.3 33/0/1 / Rocky 9.9 unsupported (c67acac3); user accepted; P10 FINAL closed",
+      "close": "MET (P2); closed in P10 FINAL"
+    },
+    {
+      "id": "IR-31",
+      "severity": "P0",
+      "state": "OPEN",
+      "summary": "FI-FIND-01 (D01) P0 FINAL: install.sh upgrade/rollback does not validate payload integrity -> 0-byte bin/lanc accepted with --force rc0; lanc --version/doctor no output rc0 -> silent corrupt install; D01 P0-marked; P0-loss/fault-injection family; blocking F-02/F-03/release; NOT waived",
+      "recheck": "verify b680d0de FI-D01: tar valid but payload bin/lanc truncated to 0 bytes -> install.sh --force rc=0 (no payload integrity self-check); lanc --version/doctor no output rc=0; silent corrupt install; valid C+1 package --force recovers (tested); tar-level corruption caught; backup conflict fail-safe; D01 P0-marked; P10 FINAL grades P0 (blocking; no waiver); repair owner (待修); C+2 contains install.sh -> not release-ready; D112/D113 no effect",
+      "close": "P11: install.sh payload integrity validation (manifest/SHA256SUMS/embedded hash; fail-closed rc!=0/nothing changed/old install intact; --force/rollback also validate); clean VM FI-D01 retest (0-byte lanc rejected; no silent corrupt; valid recovery); runner/FI regression; C+3 (Lead; no silent C+2 change); verify + independent P11; P0 non-waivable"
+    },
+    {
+      "id": "IR-32",
+      "severity": "P1",
+      "state": "OPEN",
+      "summary": "FI-FIND-02 (B08) P1 FINAL: Linux fresh ENOSPC leaves half-install (no install-manifest.json); --uninstall/--force refuse; manual rm -rf needed; fail-safe but no cleanup/transaction; F-02; blocking F-02/F-03",
+      "recheck": "verify b680d0de FI-B08: 220MB loop full -> cp ENOSPC, install rc1 clear error BUT half-install left (bin/, lib/, LICENSE, README.md, manifest.json; no install-manifest.json); --uninstall rc1 and --force rc1 refuse; recovery = manual rm -rf; non-root read-only -> rc1 no lanc (PASS); B08 not P0-marked; no data loss; P10 FINAL grades P1 (F-02; not P0); repair owner (待修)",
+      "close": "P11: fresh failure cleanup/transaction or safe uninstall/force/repair state; no manual rm required; clean VM 220MB ENOSPC retest; runner/FI regression; C+3; verify + independent P11"
+    },
+    {
+      "id": "IR-33",
+      "severity": "P2",
+      "state": "OPEN",
+      "summary": "P2 (narrowed in P10 FINAL): F-04 record residual only — L27 'H3-overnight (IR-24; HOLD 取消/待重排)' & '29 FI (15/11/2/1)' and L44 'F-04 带限制关闭不变 (independent P10 初步; P10 未定稿; HOLD)' need Lead sync to H3 22:00 scheduled / 29 FI 16/11/2/0 (C03 executed) / P10 final; readiness part RESOLVED by verify 17:56 (DEFECT 2 = REL-08/09; IR-33 reflected; 4/22/0/4/1/2); non-blocking",
+      "recheck": "verify 17:56 readiness c2: EVIDENCE 4/PARTIAL 22/MISSING 0/ENV 4/BLOCKED 1/DEFECT 2 (REL-08 FI-FIND-01 P0/IR-31; REL-09 FI-FIND-02 P1/IR-32); REL-07 PARTIAL; note: IR-33 reflected 2 gaps; C03 executed 16/11/2/0; C+2 not release-ready/C+3; F-04 record mtime 17:07: L27 H3 'HOLD 取消/待重排', 29 FI 15/11/2/1, L44 'P10 初步/未定稿/HOLD'; conditions lists OK (IR-01/02/03/31 + FI-FIND/IR-32/IR-29/33); F-04 state unchanged; F-03 open",
+      "close": "Lead syncs F-04 L27/L44 (H3 22:00 scheduled; 29 FI 16/11/2/0 C03 executed; P10 final); readiness already updated; re-review"
+    }
   ],
-  "candidate_c1_evidence": {"identity": "C+1 E=6881e9a3 (retained defect candidate); F=1f0e715c; base C=b1d569b8", "status": "retained defect candidate; C+1 archive candidate-c1-6881e9a3; not release-ready; superseded by C+2 for fix"},
-  "f01_closure_recommendation": {"status": "F-01 CLOSED by Lead signoff 2026-12-23 (IR-07 CLOSED_BY_REVIEW); C+2 SBOM/license continued; recorded limits: C historical no-SBOM not backfilled, Inno internal unread, self-consistency; F-03/F-04/F-02/H3 remain separate"},
+  "candidate_c1_evidence": {
+    "identity": "C+1 E=6881e9a3 (retained defect candidate); F=1f0e715c; base C=b1d569b8",
+    "status": "retained defect candidate; C+1 archive candidate-c1-6881e9a3; not release-ready; superseded by C+2 for fix"
+  },
+  "f01_closure_recommendation": {
+    "status": "F-01 CLOSED by Lead signoff 2026-12-23 (IR-07 CLOSED_BY_REVIEW); C+2 SBOM/license continued; recorded limits: C historical no-SBOM not backfilled, Inno internal unread, self-consistency; F-03/F-04/F-02/H3 remain separate"
+  },
   "candidate_c2_blockers": [
-    "F-03 stays OPEN (IR-08 FIXED_AWAITING_REVIEW): F-02 remainder (hard power/disk full/offline physical/clean Windows upgrade-rollback/arm64/Inno full); H3-overnight (IR-24; tonight 22:00 C+2 worktree 8h; not started); 29 FI 0/29 (verify plan; non-executable items to user signoff; no default waiver); P0 GAP-03/07/25; GAP-25 whole/GL-11; IR-22/F-06 residual; IR-29/IR-30 docs; independent/Lead signoff; do not write F-03 fully closed",
-    "F-04 closed with limitations (IR-06 CLOSED_WITH_LIMITATIONS user signoff): limitations = physical/real/air-gap ENV_BLOCKED, arm64 clean VM, Inno internal, hard power/disk full, clean Win11 same VM/no checkpoint, RHEL/Rocky 9 unsupported (glibc 2.34; RHEL/Rocky 10+ supported; Rocky 10.3 33/0/1), C historical no-SBOM/self-consistency; not full pass",
-    "F-01 closed (IR-07); C+2 frozen E2=be292d70 (source F2b=dee27428; base C+1 E=6881e9a3; Lead 8a3d4a39); C+2 carrier archive candidate-c2-be292d70; C/C+1 archives retained; B5 not in C+2; C+2 not release-ready/unpublished",
-    "H3-overnight (IR-24) not started; 29 FI 0/29; F-02 remainder; P0 (IR-01/02/03) open; GAP-25 whole; GL-11; 1.0 not complete (D108 server removed; D109 Xtensa Tier3 not must; Pure security etc. pending)",
-    "IR-28 gate attempt1 flake (no_alloc_rejects_indirect_calls; standalone pass; attempt2 1749/0/6; E2 CI success; no recurrence; triage/monitor)",
-    "IR-29 D16/F-02 smoke/docs mismatch (not build defect; align smoke/docs or accept); IR-30 RHEL9/glibc 2.39 user docs (release notes/§18.8/README; not blocking)",
-    "IR-12/16 residual: main manifest 34ce4f98/1771/B5-R24/candidate_c=C not aligned to C+2; gate_l/open_p1; 22 GAP-07/GAP-31; 17 L277; RN L69; candidate-assets old sections; ENV layering; probe; HANDOFF 264 lines/1 H1 single; HTML 307,605 unchanged",
-    "IR-22 residual: Inno internal unread (F-04 limitation), rpm WSL non-clean, audit self-consistency; F-06 or accepted limit",
-    "L2/L3, R-09/GAP-31; real hardware/physical/arm64 ENV_BLOCKED; NPU 32a/32b; D108/D109 user decisions"
+    "FI-FIND-01 (P0 -> IR-31) FINAL: install.sh upgrade/rollback does not validate payload; 0-byte bin/lanc accepted --force rc0; lanc --version/doctor no output rc0 -> silent corrupt install; blocking F-02/F-03/release; NOT waived; repair owner (待修); fix -> verify clean VM FI-D01 retest -> C+3 -> verify + independent P11",
+    "FI-FIND-02 (P1 -> IR-32) FINAL: Linux fresh ENOSPC half-install without manifest; --uninstall/--force refuse; manual rm -rf; F-02; blocking F-02/F-03; repair + clean VM retest + C+3",
+    "F-03 stays OPEN (IR-08 FIXED_AWAITING_REVIEW): FI-FIND-01/02 fix+retest, F-02 remainder, H3-overnight (tonight 22:00 scheduled; not started), 29 FI E01/E02 P0 (NEEDS_MAINLINE), C03 (NEEDS_DRILL), Windows FI (Lead/user), physical/arm64/real power (user signoff), P0/GAP-25/GL-11, IR-22/F-06, IR-29/IR-33, signoff; do not write F-03 fully closed",
+    "29 FI: 16 EXECUTED/11 PARTIAL/2 NEEDS_MAINLINE (E01/E02 P0)/0 NEEDS_DRILL; C03 executed 17:51 (limited PASS; OS background snapd/DNS/NTP; not absolute zero external; not P0); A 7/7; Linux subset; B07 dnf PASS; NOT 29/29; P0 no waiver; 2 gaps (IR-31/32)",
+    "F-04 CLOSED_WITH_LIMITATIONS unchanged (user signoff; P9 confirmed; P10 FINAL confirms; non-full-pass); F-01 closed; F-03 open; record L27/L44 sync (IR-33)",
+    "readiness c2 17:56: EVIDENCE 4/PARTIAL 22/MISSING 0/ENV 4/BLOCKED 1/DEFECT 2 (REL-08/09 = FI-FIND-01/02; IR-33 reflected); REL-07 PARTIAL; release_gate_ready=false; Gate-L NOT_PASSED; C+2 not release-ready; no release",
+    "C+2 frozen E2=be292d70 (source F2b=dee27428; base C+1 E=6881e9a3; Lead 8a3d4a39) contains install.sh defects -> not release-ready; release blocked; fix -> C+3 (Lead/user; no silent change); C/C+1/C+2 archives retained; B5 excluded (IR-23)",
+    "H3 tonight 22:00 scheduled (C+2 worktree 8h; queued 17:3x; not started; IR-24); C03 executed; IR-29 smoke/docs mismatch; IR-28 flake; IR-22 limits/F-06; IR-12/16 residual (main manifest 17:40: P10/open_ir/stage still HOLD/draft -> Lead sync; HANDOFF single; HTML 307,605 unchanged); IR-30 closed; IR-33 F-04 record residual (readiness resolved)",
+    "D112/D113 frozen (1.0/BOMB-APP6..8/BOMB-UI6/7); design not implemented; no effect on FI/F-04/F-03/C+2; repair WIP on dist/linux/install.sh + smoke (uncommitted, 17:5x); L2/L3, R-09/GAP-31; physical/arm64/real hardware ENV_BLOCKED; NPU 32a/32b"
   ],
   "decision_items": [
-    {"id": "F-04 closure record", "owner": "Lead/user", "question": "P9 confirms F-04 closed-with-limitations record (c6286a3f) consistent with evidence/limitations; Lead may finalize closure record; not full pass; F-03 stays OPEN."},
-    {"id": "F-03 closure", "owner": "Lead/user/verify/independent", "question": "F-03 stays OPEN: close after F-02 remainder + H3-overnight + 29 FI + P0/GAP-25/GL-11 + IR-22/F-06 + IR-29/30 + independent/Lead signoff; do not write F-03 fully closed."},
-    {"id": "IR-29", "owner": "verify/fix/Lead", "question": "Align F-02 Inno smoke/docs with D16 (user files outside install root or explicit D16 expectation); or Lead accepts observation; not build defect; not blocking."},
-    {"id": "IR-30", "owner": "Lead/docs", "question": "Add RHEL/Rocky 10+ supported / 9 unsupported / glibc >=2.39 to release notes/§18.8/README, or confirm closure/HANDOFF/verify records sufficient; not blocking."},
-    {"id": "H3/29FI", "owner": "mainline/verify/Lead", "question": "H3 8h overnight tonight 22:00 on C+2 worktree (IR-24); 29 FI execution plan/executable items (0/29; non-executable items to user signoff; no default waiver); P0."},
-    {"id": "IR-12/16", "owner": "Lead/mainline/verify", "question": "Align main manifest/candidate_c/round/gate_l/open_p1 to C+2; 22 GAP-07/GAP-31; 17 L277; RN L69; candidate-assets; ENV/probe; HANDOFF single; HTML unchanged."},
-    {"id": "C+2 release decision", "owner": "user/Lead", "question": "C+2 frozen E2=be292d70 non release-ready/unpublished; release decision by user; C+2 carrier archive; B5 not in C+2 (future B5 needs C+3)."},
-    {"id": "IR-28/IR-22/L2-L3", "owner": "mainline/verify/Lead", "question": "IR-28 flake triage/monitor; IR-22 limits/F-06; L2/L3; R-09/GAP-31; F-02 remainder; P0/GAP-25/GL-11/1.0."}
+    {
+      "id": "P10 finalize sync",
+      "owner": "Lead",
+      "question": "P10 FINAL committed; Lead to sync manifest: open_ir (P10 final), p10 (final), fi_findings (P0/P1 final; remove 初步), worktree_notes (clear after P10 commit), stage/mainline_round (17:35 start/B5-R25+ pending), d113, 29 FI 16/11/2/0, readiness 4/22/0/4/1/2; F-04 L27/L44 residual (IR-33); overview §6 remaining."
+    },
+    {
+      "id": "FI-FIND-01/02 repair -> C+3 -> P11",
+      "owner": "repair/Lead/verify/user",
+      "question": "P0/P1 open; repair WIP on dist/linux/install.sh + install-smoke/upgrade-smoke (uncommitted, 17:5x); fix -> verify clean VM retest -> C+3 (Lead/user; no silent C+2 change) -> verify + independent P11; P0 no waiver."
+    },
+    {
+      "id": "H3/29FI",
+      "owner": "mainline/verify/Lead",
+      "question": "H3 8h tonight 22:00 (C+2 worktree; IR-24; E01/E02 P0); 29 FI remaining: E01/E02, Windows, physical/arm64/real power; C03 executed (limited PASS; not P0); no default waiver; P0 no waiver."
+    },
+    {
+      "id": "F-04/F-03",
+      "owner": "Lead/user/independent",
+      "question": "F-04 CLOSED_WITH_LIMITATIONS unchanged (non-full-pass); F-03 OPEN until FI-FIND-01/02 fix+retest, F-02 remainder, H3, 29 FI, P0/GAP-25/GL-11, IR-22/F-06, IR-29/33, signoff."
+    },
+    {
+      "id": "C+2/C+3/release",
+      "owner": "user/Lead",
+      "question": "C+2 frozen contains install.sh defects -> not release-ready; release blocked; C+3 pending; C/C+1/C+2 archives retained; B5 not in C+2; release decision by user."
+    },
+    {
+      "id": "IR-33/IR-29/IR-28/IR-22/IR-12/16",
+      "owner": "verify/Lead/mainline",
+      "question": "IR-33: F-04 L27/L44 sync only (readiness DEFECT 2 already updated 17:56); IR-29: D16/F-02 smoke/docs align or accept; IR-28 flake; IR-22 limits/F-06; IR-12/16 residual."
+    },
+    {
+      "id": "D112/D113",
+      "owner": "Lead/user",
+      "question": "Frozen additions (D112 defaults/whitelist; D113 desktop shell/brand/boot; BOMB-APP6..8/BOMB-UI6/7); design not implemented; Pure Gate-S later; no change to FI/F-04/F-03/C+2; no new features/checklist changes."
+    },
+    {
+      "id": "P0/GAP-25/GL-11/1.0",
+      "owner": "Lead/mainline",
+      "question": "P0 IR-01/02/03/31; GAP-03/07/25; GAP-25 whole; GL-11; mainline B5-R25+; 1.0 remaining (D112/D113; NPU 32a/32b; real hardware ENV_BLOCKED)."
+    }
   ],
   "next_triggers": [
-    "H3 8h overnight (tonight 22:00 C+2 worktree) -> EV-H3-OVERNIGHT + IR-24; 29 FI execution plan/items -> IR-03/P0",
-    "F-03 closure: F-02 remainder + H3 + 29 FI + P0/GAP-25/GL-11 + IR-22/F-06 + IR-29/30 + signoff",
-    "IR-29 smoke/docs alignment; IR-30 release notes/§18.8/README; IR-28 flake triage; IR-22 limit/F-06",
-    "IR-12/16 alignment: main manifest/candidate_c/round/gate_l/open_p1 to C+2; 22/17/RN/candidate-assets/ENV/probe",
-    "P0 progress (GAP-03/07/25); GAP-25 whole; GL-11; B5-R25+ mainline (not in C+2); 1.0 (NPU 32a/32b, embedded, Pure security, real hardware ENV_BLOCKED)",
-    "C+2 release decision (user); new candidate/C+3 if B5 or new fixes included; HANDOFF append (IR-14 reopen), HTML change (IR-13)"
+    "repair FI-FIND-01/02 delivery (WIP on dist/linux/install.sh + smoke 17:5x) -> verify clean VM retest -> C+3 (Lead/user) -> verify + independent P11",
+    "H3 8h overnight tonight 22:00 (C+2 worktree) -> EV-H3-OVERNIGHT + IR-24; E01/E02 P0",
+    "29 FI remaining: E01/E02 (mainline/H3), Windows injection (Lead/user), physical/arm64/real power (user signoff); C03 executed (limited PASS; not P0)",
+    "F-03 closure after FI-FIND-01/02 fix+retest + F-02 remainder + H3 + 29 FI + P0/GAP-25/GL-11 + IR-22/F-06 + IR-29/33 + signoff",
+    "P10/manifest sync; F-04 L27/L44 sync (IR-33 residual; readiness already DEFECT 2); IR-29 smoke/docs; IR-28 flake; IR-22 limits/F-06; IR-12/16",
+    "C+2 release/C+3 decision; B5-R25+ (not in C+2); docs manual index; D112/D113 design; HANDOFF append (IR-14), HTML change (IR-13)"
   ],
-  "honesty": "P9 F-04/F-03 closure review (L2; 2026-12-23 16:18-16:50): verified c6286a3f (D109; F-04 closure record), f04-closure-with-limitations-2026-12-23.md (user signoff 16:1x; 7 limitations; not full pass; §3 F-03/F-02/H3/29FI/P0 open; independent final review pending -> this report), C+2 clean Win11 formal/persist/upgrade-rollback (Lead md 807e1c08 + raw), C+2 clean Linux VM 59/0/2 (24cfcc93; run1 48/11 script bug), Rocky 10.3 33/0/1 + Rocky 9.9 unsupported (c67acac3; glibc 2.34 vs GLIBC_2.39/2.38/2.36), Fedora 43 C 28/0, C+1 clean VM 59/0/2, E2 CI 51249876607 success/release 51250121568 jobs backfilled (24cfcc93), EV p14 (ok9/stale4/missing1 H3/drift4), readiness c2 (4/21/1/4/1/0; DEFECT 0; REL-07 missing; gate_l NOT_PASSED; ready=false), C+2 frozen E2=be292d70 (8a3d4a39), D108/D109 context, F-02 smoke/D16 mismatch (IR-29), RHEL9/glibc docs (IR-30; release notes/§18.8/README not found), main manifest 34ce4f98/1771/B5-R24/candidate_c=C, HANDOFF 264 lines/65,776 chars/1 H1 single, HTML 307,605 unchanged, 22 GAP-07 no R13, 17 L277, RN L69. Limitations: L2 read-only; no cargo/check/QEMU/VM/build/installers this round; no token; prior-round API 403; F-04 closure is user-signed with limitations (not independent full-pass signoff); F-03 open; H3/29FI not started; 29FI 0/29; P0 open; real hardware/arm64/physical ENV_BLOCKED; B5 not in C+2; C+2 not release-ready/unpublished; D108/D109 user decisions not re-audited. IR states: 30 findings; CLOSED_BY_REVIEW 14 (P1 5: IR-05/07/15/20/26; P2 9: IR-13/14/17/18/19/21/23/25/27); CLOSED_WITH_LIMITATIONS user signoff 1 (IR-06 F-04); FIXED_AWAITING_REVIEW 4 (IR-04/08/16/22); PARTIAL 4 (IR-09/10/11/12); OPEN 7 (IR-01/02/03 P0, IR-24, IR-28, IR-29, IR-30 P2). Not Gate-L/1.0/release; P0 no waiver; L2."
+  "honesty": "P10 FINAL (L2; 2026-12-23 16:47-18:00; finalized after 17:35 checklist freeze/HOLD release): verified verify b680d0de 29FI plan/results: P10 trigger b680d0de 15/11/2/1; verify 17:51-17:56 C03 executed (limited PASS; OS background snapd/DNS/NTP; not absolute zero external; not P0) -> 16/11/2/0; A 7/7; Linux clean VM subset 49 PASS + fix; B07 Rocky10 dnf PASS; NOT 29/29, FI-FIND-01 (D01: install.sh no payload integrity; 0-byte lanc --force rc0; version/doctor no output rc0; silent corrupt install; valid reinstall recovers; tar-level caught; D01 P0-marked) FINAL P0 (blocking; P0-loss/FI; no waiver) -> IR-31 OPEN, FI-FIND-02 (B08: fresh ENOSPC half-install no manifest; uninstall/force refuse; manual rm; no data loss) FINAL P1 -> IR-32 OPEN; IR-30 CLOSED_BY_REVIEW (RHEL/Rocky 10+/9/glibc>=2.39 in README/release notes/18.8); IR-33 narrowed P2: verify 17:56 readiness c2 DEFECT 2 (REL-08 FI-FIND-01/IR-31, REL-09 FI-FIND-02/IR-32; 4/22/0/4/1/2; IR-33 reflected) -> readiness part resolved; residual F-04 L27/L44 status lines (H3 'HOLD 取消/待重排', 29 FI 15/11/2/1, 'P10 初步/未定稿/HOLD'); F-04 CLOSED_WITH_LIMITATIONS unchanged (user 16:1x; P9 8c4550f3; non-full-pass); F-03/F-02 OPEN; F-01 closed; readiness c2 17:56 4/22/0/4/1/2 (DEFECT 2 = REL-08/09; REL-07 PARTIAL; release_gate_ready=false); H3 scheduled tonight 22:00 (manifest h3 queued 17:3x; ends ~06:00; not started); C03 executed 17:51 (limited PASS; not P0); C+2 frozen E2=be292d70 contains install.sh defects -> not release-ready/release blocked; C+3 pending Lead/user; repair WIP on dist/linux/install.sh + smoke (17:5x, uncommitted); C/C+1/C+2 archives retained; B5 excluded; D112/D113 frozen (BOMB-APP6..8/BOMB-UI6/7; design not implemented; no change to FI/F-04/F-03/C+2); 17:35 start cfb3e59e; manifest 17:40 (active_start/h3/checklist_hold ended; P10/open_ir/fi_findings/stage still draft/HOLD -> Lead sync). Limitations: L2 read-only; did not run FI/cargo/check/QEMU/VM/build/installers; FI facts from verify clean VM raw/docs (not re-executed); first-round script bugs distinguished from product gaps; trigger qualification for FI-FIND-01; repair not yet delivered (17:35 resume); H3 not started; E01/E02/C03/Windows/Inno internal/rpm WSL/physical/arm64 not done; audit self-consistency; no token. IR states: 33 findings; CLOSED_BY_REVIEW 15 (P1 5: IR-05/07/15/20/26; P2 10: IR-13/14/17/18/19/21/23/25/27/30); CLOSED_WITH_LIMITATIONS 1 (IR-06 F-04); FIXED_AWAITING_REVIEW 4 (IR-04/08/16/22); PARTIAL 4 (IR-09/10/11/12); OPEN 9 (P0 4: IR-01/02/03/31; P1 1: IR-32; P2 4: IR-24/28/29/33). P11 standby; no Gate-L/1.0/release; P0 no waiver; L2."
 }

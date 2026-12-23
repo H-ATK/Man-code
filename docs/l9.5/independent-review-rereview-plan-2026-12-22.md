@@ -225,3 +225,14 @@
 - **新发现**：IR-29（D16 E-DOCTOR-MANIFEST vs F-02 Inno smoke `{app}` 用户文件保留；非构建缺陷；docs/smoke 对齐或接受）；IR-30（RHEL/Rocky 9 不支持/glibc ≥2.39 用户文档：closure/HANDOFF/verify 已有，release notes/§18.8/README 未检出；建议补充）。
 - **下次触发**：① H3 8h overnight（今晚 22:00 C+2 worktree）→ EV-H3-OVERNIGHT + IR-24；② 29 FI 执行计划/可执行项（0/29）→ IR-03/P0；③ F-02 余项（断电/磁盘满/clean Windows/arm64/Inno 完整）→ F-03 关闭条件；④ IR-29 smoke/docs、IR-30 用户文档、IR-28 flake；⑤ 主线 B5-R25+（不入 C+2）；P0/GAP-25/GL-11；⑥ C+2 发布决策（用户）、main manifest/candidate_c 对齐 C+2、IR-12/16 残余；⑦ F-03 关闭（F-02+H3+29FI+P0+IR-22/F-06+IR-29/30+独立/Lead 签核；不写"F-03 全关"）；⑧ D108/D109（用户决策；1.0 范围；不重审）。
 - **边界**：L2；本轮只读（未跑 cargo/check/QEMU/VM/构建/安装器）；未改被审对象/`f04-closure`/F-02/C+2/归档；只写 `docs/l9.5/independent-review-*`；无 token；前轮 API 403（引用已回填 verify/release 证据）；F-04 带限制关闭非独立全过签核；F-03 未关；H3/29 FI 未启动；B5 不入 C+2；C+2 非 release-ready/未发布；D108/D109 为用户决策；不宣告 Gate-L/1.0/发布；P0 不 waiver。
+
+
+## 18. P10 定稿与 P11 触发（2026-12-23 17:3x–18:00；17:35 清单冻结/HOLD 解除后）
+
+> 详证：`independent-review-p10-fi-findings-2026-12-23.md`；候选 C §13；矩阵 P10 定稿；状态 v10。**P10 定稿：FI-FIND-01 P0/IR-31 OPEN；FI-FIND-02 P1/IR-32 OPEN；IR-30 → CLOSED_BY_REVIEW；IR-33 收窄；F-04 CLOSED_WITH_LIMITATIONS 不变；F-03/F-02 OPEN；29 FI 15/11/2/1；H3 今晚 22:00 已重排（未启动）；C+2 不可 release-ready/发布阻断；C+3 待定；D112/D113 冻结；P11 待命。**
+
+- **已核对**：29 FI 结果 15/11/2/1（A 7/7；Linux 子集 49 PASS fix；B07 dnf PASS；非 29/29；E01/E02 P0；C03）；FI-FIND-01/02 事实与定级（P0/P1）；F-04 记录（CLOSED_WITH_LIMITATIONS 不变；§1.4/§3/§5 更新；L27/L44 残余→IR-33）；F-03/F-02 OPEN；IR-30 已闭环（README/release notes/18.8）；IR-33 收窄（readiness DEFECT 0 未反映 2 gaps + F-04 残余）；readiness c2 4/22/0/4/1/0；H3 22:00 排期（未启动）；C+2 含 install.sh 缺陷/发布阻断；D112/D113 冻结；17:35 开工/manifest（active_start/h3/checklist_hold ended；P10/open_ir/stage 待 Lead 同步）。
+- **P11 触发**：repair 交付 FI-FIND-01/02 修复 → verify clean VM 复测（FI-D01：0 字节/截断 payload 被拒、old install intact、无静默损坏、有效恢复；FI-B08：ENOSPC 不留半装或可安全清理/卸载/force；+ 回归）→ **C+3 候选**（Lead/用户；不静默改 C+2）→ 9 项/Strict/audit/provenance/归档 → verify 复核 → **independent P11**。
+- **P11 范围**：C+3 身份/范围（仅 install.sh 修复+测试/文档；无 B5/crates/CI 变更）；FI-FIND-01/02 修复是否真正 fail-closed/事务化；clean VM raw 复测；9 项/审计/归档/provenance；F-02/F-03 关闭意见（F-02 余项/H3/29 FI/P0/IR-22/IR-29/IR-33/签核）；IR-31/32/33 状态；H3/29 FI 剩余；F-04 不变；C+2 保留；release/冻结由 Lead/用户；不代签、不写全过/发布；P0 不 waiver；L2。
+- **待命状态（18:00）**：P11 未启动；repair 未交付（17:35 刚恢复）；verify 已恢复；H3 22:00 未启动；C+3 未定；mainline/repair 外部会话需恢复；Lead 后续：manifest 同步（open_ir/p10/fi_findings/worktree_notes/stage/mainline_round/d113）、F-04 L27/L44、readiness DEFECT、docs 手册索引、BOMB/全栈/Man-App 正文。
+- **边界**：L2；本轮只读（未跑 cargo/check/QEMU/VM/构建/安装器）；未改被审对象/C+2/归档/F-04/清单；只写 `docs/l9.5/independent-review-*`；无 token；不宣告 Gate-L/1.0/发布；P0 不 waiver。

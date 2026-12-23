@@ -350,3 +350,19 @@
 ### 12.4 C+2 收口状态（P9）
 **C+2 冻结 E2=`be292d70`（源 F2b=`dee27428`；base C+1 E=`6881e9a3`；Lead `8a3d4a39`）；非 release-ready/未发布；载体=归档 `candidate-c2-be292d70`；C/C+1 归档保留为缺陷证据；B5 不入 C+2；F-01 closed；F-04 带限制关闭（用户签核）；F-03 OPEN；F-02 余项/H3/29 FI/P0 OPEN；IR-26/27/25 closed；IR-29/30 新；IR-28 open；Gate-L NOT PASSED；1.0 未完成；无发布；P0 不 waiver；L2。**
 
+
+
+---
+
+## 13. P10 定稿：FI-FIND-01/02 定级、F-04/F-03 口径、C+2/C+3 与 P11 待命（2026-12-23 17:3x–18:00）
+
+> 详证：`independent-review-p10-fi-findings-2026-12-23.md`；矩阵 P10 定稿；状态 v10；复评计划 §18。**P10 定稿（17:35 清单冻结/HOLD 解除后）：FI-FIND-01 P0/IR-31 OPEN；FI-FIND-02 P1/IR-32 OPEN；IR-30 → CLOSED_BY_REVIEW；IR-33 收窄；F-04 CLOSED_WITH_LIMITATIONS 不变（非全过）；F-03/F-02 OPEN；F-01 closed；29 FI 15/11/2/1；H3 今晚 22:00 已重排（未启动）；C+2 不可 release-ready/发布阻断；C+3 待定；D112/D113 冻结；P11 待命；不宣告 29/29/F-04 全过/Gate-L/1.0/发布；P0 不 waiver；L2。**
+
+- **29 FI**：EXECUTED 15/PARTIAL 11/NEEDS_MAINLINE 2（E01/E02 P0）/NEEDS_DRILL 1（C03）；A 7/7；Linux 子集 49 PASS fix；B07 Rocky10 dnf PASS；非 29/29；E01/E02 待主线/H3（22:00）；C03/Windows/物理待；不默认 waiver。
+- **FI-FIND-01（D01）P0**：`install.sh` 升级/回滚不校验 payload → 0 字节 `bin/lanc` `--force` rc0；`--version`/doctor 无输出 rc0 → 静默损坏安装；D01 P0 标记；P0-loss/fault-injection 族；阻断 F-02/F-03/release；不 waiver；关闭=P11（payload 校验 fail-closed + clean VM 复测 + C+3 + verify/independent）。
+- **FI-FIND-02（B08）P1**：Linux fresh ENOSPC 留半装（无 manifest）；`--uninstall`/`--force` 拒绝；手工 rm；F-02；不 waiver/非 P0；关闭=P11。
+- **F-04**：CLOSED_WITH_LIMITATIONS 不变（用户签核；P9；非全过）；§1.4/§3/§5 已更新；L27/L44 残余（H3/P10 状态）→ IR-33；**F-03 不随 F-04 关闭**。
+- **F-03/F-02**：F-03 OPEN（IR-08 FIXED_AWAITING_REVIEW）；F-02 余项 OPEN；条件=F-02 余项/FI 修复复测/H3/29 FI/P0/GAP-25/GL-11/IR-22/F-06/IR-29/33/签核；不写"F-03 全关"。
+- **C+2/C+3**：C+2 冻结 E2=`be292d70`（源 F2b=`dee27428`；base C+1 E=`6881e9a3`；Lead `8a3d4a39`）含 install.sh 缺陷 → **不可 release-ready/发布阻断**；C+3 待 Lead/用户；C/C+1/C+2 归档保留；B5 不入；不静默改。
+- **C+2 收口状态（P10 定稿）**：C+2 冻结 E2 保留为缺陷/证据候选；F-04 不变；F-03/F-02/H3/29 FI/P0 OPEN；IR-30 closed；IR-31/32/33；P11 待 repair 交付+verify clean VM 复测+C+3；不宣告 release-ready/候选通过；L2。
+- **D112/D113**：冻结新增项（BOMB-APP6..8/BOMB-UI6/7；设计稿未实现）；不改 FI/F-04/F-03/C+2；1.0 仍不完整。
