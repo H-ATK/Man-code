@@ -60,3 +60,5 @@
 
 - **已解除 HOLD、清单冻结**；按 §4 恢复工作：repair 领 FI-FIND-01/02；verify FI 复测/29 FI 剩余/Windows/C03/readiness；independent P10 定稿→P11；docs 手册索引/QEMU CI/R-05；mainline B5-R25+；Lead 统筹/Windows FI/F-04-F-03；**不默认 waiver、P0 不 waiver、不写 29/29/F-04 全过/C+2 release-ready、不宣告 Gate-L/1.0/发布**。
 - 各范围：verify（29 FI/FI-FIND/F-04/F-03/readiness/Windows FI 准备）；independent（P10/FI 定级/F-04-F-03/IR）；docs（BOMB/Man-App/暴力测试/手册索引）；repair（待修 FI-FIND；暂缓）；mainline（B5-R24→R25+；HOLD；待恢复；不入候选）；Pure/UI/编辑器/驱动/嵌入式（只读设计/清单；不实现；等 Gate）。
+
+- **夜间授权（D137，用户睡前）**：需要决定的事项按 Lead 建议处理，或搁置明早。Lead 夜间：等 H3（~06:02），核对 JSON/计数、必要时复核后再更新 E02/IR-24/29FI；图标用户自理、不接入；IR-39 待用户删；IR-38/35 搁置；**不发布/不新增/不接安装器/不改 C+3/C+2 只读/P0 不 waiver/L2**；正式发布、dev-latest 删除、C+3 后续、图标接入留用户明早拍板。

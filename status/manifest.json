@@ -7,7 +7,7 @@
   "auto_round_status": "B6-R2 完成（GAP-03 多基引用字段逐字段基贷款；borrow_soundness 49；测试 1776；门/CI 待回填）；B6-R3–R40 自动继续（goal max=40 active）",
   "handoff_doc": "C:/Users/20823/Desktop/Man语言开发/规划清单/Man交接清单.md（2026-12-19 迁入项目仓；滚动交接清单：每轮结束直接覆盖“进行到哪一步/下一步做什么”；无 workspace 镜像；已列入 workspace 恢复清单检查）",
   "final_audit": "docs/l9.5/final-audit-2026-12-18-100.md（100/100 收口审计：91–100 已完成/未做/问题/继续方式；Gate-L 未过、无发布；额度用尽→自动轮次停止，需用户续期后从第 243 轮继续）；90/90 见 docs/l9.5/final-audit-2026-12-18-90.md；80/80 见 docs/l9.5/final-audit-2026-12-18-80.md；70/70 见 docs/l9.5/final-audit-2026-12-17-70.md；60/60 见 final-audit-2026-12-17-60.md；50/50 见 final-audit-2026-12-16-50.md",
-  "updated_at": "2026-12-23T22:08:00+08:00",
+  "updated_at": "2026-12-23T22:15:00+08:00",
   "commit": "c5f02341",
   "docs_commit": "4071026d",
   "worktree_clean": false,
@@ -1085,5 +1085,24 @@
     }
   },
   "mainline_batch": "B6 R1–R40（2026-12-23 21:0x 用户重开；起点 main `c858192a`；台账 `mainline-40-rounds-2026-12-23-b6.md`；B5 于 R28/40 终止、历史保留；新 goal goal-4a9602e2-3785-4248-9ef6-f1ab11aa7ad9 max=40 active/armed 每轮自动继续；B6 从第一轮重新计数）",
-  "b6_batch": "B6 R1–R40（2026-12-23 21:0x 重开；**R1 完成**：GAP-03 聚合/字段/数组元素引用重借用链（`holder_base`+改挂基 root+`map_read_place` 聚合字段读；borrow_soundness 47→48；测试 1775；checks 401/0/1；门 21:18:49–21:32:50/841.4s/1775/0/6/146+QEMU 8/8；**R1 ci success 仅 ci**）；R2–R40 待续；每轮自动继续）；**R2**：GAP-03 多基引用字段逐字段基贷款（`field_base`+创建期前缀解析；borrow_soundness 48→49；测试 1776；checks 401/0/1；门/CI 待回填）"
+  "b6_batch": "B6 R1–R40（2026-12-23 21:0x 重开；**R1 完成**：GAP-03 聚合/字段/数组元素引用重借用链（`holder_base`+改挂基 root+`map_read_place` 聚合字段读；borrow_soundness 47→48；测试 1775；checks 401/0/1；门 21:18:49–21:32:50/841.4s/1775/0/6/146+QEMU 8/8；**R1 ci success 仅 ci**）；R2–R40 待续；每轮自动继续）；**R2**：GAP-03 多基引用字段逐字段基贷款（`field_base`+创建期前缀解析；borrow_soundness 48→49；测试 1776；checks 401/0/1；门/CI 待回填）",
+  "overnight_authorization_d137": {
+    "date": "2026-12-23",
+    "user": "sleeping; decide per Lead recommendation or defer to morning",
+    "lead_scope": [
+      "wait for H3 (~06:02) and inspect JSON; verify/independent recheck before updating E02/IR-24/29FI; no pass claim before review",
+      "icon: user handles; concepts kept, not integrated; no more iteration",
+      "IR-39/dev-latest: user deletes Release+tag; Lead has no token; keep not-deleted wording",
+      "IR-38/IR-35 etc: non-blocking; defer to morning/P15; no new features",
+      "no release; no C+3/C+2 changes; no installer/shortcut integration; P0 not waived; L2"
+    ],
+    "user_decisions_deferred": [
+      "formal release",
+      "delete dev-latest Release+tag",
+      "C+3 follow-up/new candidate",
+      "icon integration",
+      "milestone wording changes"
+    ],
+    "no_release": true
+  }
 }
