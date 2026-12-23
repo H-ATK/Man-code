@@ -1,24 +1,24 @@
 {
   "schema": 1,
   "product": "Man语言开发",
-  "release_status": "NO_RELEASED_VERSION（尚无任何已发布版本；当前开发主线=未来 1.0 本体；1.0 语言本体（D82）=Gate-L 全部内容（含 L8/L9/L9.5）；1.0 采用承诺仅内核/驱动/裸机；1.0 是未来目标版本/内部验收名，不是已存在或已发布版本；Gate-L 未过；发布由用户决定）",
-  "scope_policy": "D103（2026-12-22 最高优先；校准 D82/D88）：当前开发即 1.0；不另设冻结/1.0 后版本；1.0 完整交付 = Gate-L 语言核心 + 其余全部设计清单项（服务器线路已删除 D108；其余无排除项；Xtensa Tier3 不作 1.0 must；语言/编译器/工具链/GL/GAP、兼容 D93/D94、包/验证 D97/D98/D99、嵌入式、编辑器、Pure/PC、UI 三库、四驱动库、（服务器线已删除 D108） （服务器线已删除 D108）、Man-App、N/MR/CC/UX、H4、宏/L10、GPU/NPU、原生游戏/W2、P5/W3、完整 U5、GAP-26、原后-BOMB 长尾/非产品线）；顺序：先完成主线核心（P0 GAP-03/07/25、GL-11、真机/性能/手册/dogfood/契约等），其他线路/产品线在主线上线后按 D72 阶段推进；不抢主线 P0/资源；BOMB-01 既有清单/发射门不变；硬边界保留（8/16 位、Xtensa/XT/AT、macOS host/target、Windows 内核驱动/反作弊、WebView/Electron、C++ ABI/动态加载、通用 Web/后端/云原生）；不新增 Gate/语法/第六模式/方言；Gate-L 未过、1.0 未完成/未发布。详见 19 §4.26、AGENTS §1。",
+  "release_status": "NO_RELEASED_VERSION（尚无任何已发布版本；当前开发主线=未来 1.0 本体；1.0 = Gate-L + 其余设计清单项（服务器线已删除 D108；其余无排除项；Xtensa Tier3 不入 must；D112 默认应用/白名单入 1.0；自研浏览器为后续新项、非既有清单排除）；1.0 是未来目标版本/内部验收名；Gate-L 未过；发布由用户决定）",
+  "scope_policy": "D103（2026-12-22 最高优先；校准 D82/D88）：当前开发即 1.0；不另设冻结/1.0 后版本；1.0 完整交付 = Gate-L 语言核心 + 其余全部设计清单项（服务器线路已删除 D108；其余无排除项；D112 默认应用/白名单入 1.0；自研浏览器后续新项、非既有清单排除；Xtensa Tier3 不作 1.0 must；语言/编译器/工具链/GL/GAP、兼容 D93/D94、包/验证 D97/D98/D99、嵌入式、编辑器、Pure/PC、UI 三库、四驱动库、（服务器线已删除 D108）、Man-App、N/MR/CC/UX、H4、宏/L10、GPU/NPU、原生游戏/W2、P5/W3、完整 U5、GAP-26、原后-BOMB 长尾/非产品线）；顺序：先完成主线核心（P0 GAP-03/07/25、GL-11、真机/性能/手册/dogfood/契约等），其他线路/产品线在主线上线后按 D72 阶段推进；不抢主线 P0/资源；BOMB-01 既有清单/发射门不变；硬边界保留（8/16 位、Xtensa/XT/AT、macOS host/target、Windows 内核驱动/反作弊、WebView/Electron、C++ ABI/动态加载、通用 Web/后端/云原生）；不新增 Gate/语法/第六模式/方言；Gate-L 未过、1.0 未完成/未发布。详见 19 §4.26、AGENTS §1。",
   "ai_h_status": "已移除/当前不做（2026-12-15 用户决定；清单核对）：原 AI 铺路（AI-H）方向与调研清单已从待修/三环移除；不纳入语言设计/1.0/三环；未来若需要，单独立项/独立仓库，在完整 Man 上改",
   "auto_round_status": "B5-R24 完成（c5f02341；GL-04a/GAP-03；测试 1771；门 1771/0/6/146/1163.8s + QEMU 8/8；R23 CI+release success）；B5-R25–R40 未开始（HOLD：用户 16:50 清单整理/核对中，不开始干活；B5 不入候选；主线会话待恢复）",
   "handoff_doc": "C:/Users/20823/Desktop/Man语言开发/规划清单/Man交接清单.md（2026-12-19 迁入项目仓；滚动交接清单：每轮结束直接覆盖“进行到哪一步/下一步做什么”；无 workspace 镜像；已列入 workspace 恢复清单检查）",
   "final_audit": "docs/l9.5/final-audit-2026-12-18-100.md（100/100 收口审计：91–100 已完成/未做/问题/继续方式；Gate-L 未过、无发布；额度用尽→自动轮次停止，需用户续期后从第 243 轮继续）；90/90 见 docs/l9.5/final-audit-2026-12-18-90.md；80/80 见 docs/l9.5/final-audit-2026-12-18-80.md；70/70 见 docs/l9.5/final-audit-2026-12-17-70.md；60/60 见 final-audit-2026-12-17-60.md；50/50 见 final-audit-2026-12-16-50.md",
-  "updated_at": "2026-12-23T16:55:38+08:00",
+  "updated_at": "2026-12-23T17:15:00+08:00",
   "commit": "c5f02341",
   "docs_commit": "34ce4f98",
   "worktree_clean": false,
-  "worktree_notes": "2026-12-23 17:0x HOLD 快照：已知 WIP 4 项——M docs/l9.5/independent-review-response-status-2026-12-22.json（independent P10 草稿）、M scripts/verify-clean-sdk-link-smoke.ps1（verify WIP，开工后补交）、?? dist/linux/__pycache__/（开工后清）、?? docs/l9.5/independent-review-p10-fi-findings-2026-12-23.md（independent P10 草稿，未跟踪/未定稿）；均由各自 owner 处置，Lead 不提交；其余清单整理改动已提交。",
+  "worktree_notes": "2026-12-23 17:0x HOLD 快照：已知 WIP 5 项——M docs/l9.5/independent-review-response-status-2026-12-22.json（independent P10 草稿）、M scripts/verify-clean-sdk-link-smoke.ps1（verify WIP，开工后补交）、?? dist/linux/__pycache__/（开工后清）、?? docs/l9.5/independent-review-p10-fi-findings-2026-12-23.md、?? docs/l9.5/independent-review-checklist-review-2026-12-23.md（independent 草稿，未跟踪/未定稿）；均由各自 owner 处置，Lead 不提交；清单整理改动已提交。",
   "tests": 1771,
   "diag_codes": 102,
   "stage": "B5-R24/40（完成；HOLD 清单整理中；B5-R25+ 待恢复）",
   "mainline_round": "B5-R24/40（完成；测试 1771；B5-R25+ 待恢复；HOLD 清单整理中）",
   "mainline_40_rounds": "B4 R1–R40（2026-12-22 12:2x 用户指示“清后台待发送自动目标 + 重开 40 轮 + 按 D93–D103 清单继续”；旧批 B3 终止于 R21（cc359043/27afe491）；B2 台账保留历史）；台账 docs/l9.5/mainline-40-rounds-2026-12-22-b4.md；goal goal-ef6d9edd-…（max 40）；B4-R1 完成（0f19c1d7）、B4-R2 完成（a76930d7）、B4-R3 进行中（R-06 CI 最小接入 + M-02 manifest 刷新）；上一批：B3 R1–R21（终止）；B2 R1–R30（收口 1756b0e5）；更早批次见台账历史。",
   "delivery_order": [
-    "Gate-L：语言（1.0 质量门 + L8 + L9 + L9.5 + GL-04a..f + GL-08 + 参考手册 + dogfood + 契约生成 + GL-09 地基硬化 + GL-10 稳定性 + COMMON-01）；1.0 完整交付 = Gate-L + 全部设计清单项（D103 无排除项；主线先、其他后）",
+    "Gate-L：语言（1.0 质量门 + L8 + L9 + L9.5 + GL-04a..f + GL-08 + 参考手册 + dogfood + 契约生成 + GL-09 地基硬化 + GL-10 稳定性 + COMMON-01）；1.0 完整交付 = Gate-L + 全部设计清单项（D103+D108/D109/D112：服务器除外，其余无排除项；Xtensa Tier3 不入 must；D112 默认应用入 1.0；自研浏览器后续新项；主线先、其他后）",
     "Gate-E：编辑器（应用+编辑器 UI U0–U2 + E0–E5；入口需 GL-08）",
     "Gate-S：Pure 内核要塞（GS-M1..M4 + P1–P5；Post-Gate-E 驱动/嵌入式 UI 非阻塞并行；B0 启动必需驱动属 S0/M1 交付）",
     "BOMB-01：全栈既有清单稳定后发射（不裁剪；D103 不改 BOMB-01 清单）；路线：全栈自持+source-available → BOMB-01 → 野蛮生长"
@@ -262,11 +262,11 @@
     "第三方兼容与移植（Pure CC 轨道，PCK，CC0–CC3）未实现：等级 Pure VM/WASM/Runtime/Native；不强制 Man；不复制注册表/COM/PATH；VM 不冒充原生；PCK=SDK/映射/示例/测试/标签；P4 后/1.x 可选；不阻塞 P1–P5；不承诺全量应用/游戏/反作弊/DRM；见 Pure 11、D86",
     "用户/会话/权限/Windows-like 桌面（Pure UX 轨道，UX0–UX3）未实现：完全本地、无云账号/云同步/在线身份/遥测；安装创建 Owner（最高权限；唯一）；Administrator/Standard/Guest/Custom/Service；创建用户可指定权限；本地登录/锁屏/切换/注销；UAC-like 提权；桌面默认 Windows-like、高度可定制（沙箱/安全模式/回退）；UX0/UX1 纳入 P4 日常可用基线；UX2/UX3 P4 后/1.x 可选；不进 TCB；不阻塞 Gate-L/Gate-S；不是 Win32 兼容；见 Pure 12、D87"
   ],
-  "public_status": "UNPUBLISHED：语言尚未对外公布、无公开版本、无公开用户；当前开发即 1.0；不另设冻结/1.0 后版本；\"1.0\" 是内部验收名（Gate-L 验收对象），不是已发布版本；Gate-L 未过",
+  "public_status": "UNPUBLISHED；当前开发即 1.0；不另设冻结/1.0 后版本；1.0 是内部验收名（Gate-L 验收对象）；Gate-L 未过；1.0 未完成；C+2 冻结 E2 非 release-ready；F-04 带限制关闭；HOLD 清单整理中；无发布",
   "not_gate_l": [
-    "非 Gate-L（仍属 1.0，D103 无排除项；主线核心完成后按 D72 阶段推进）：宏/L10 声明式 UI、本地 AI（A 轨道）、GPU/NPU/加速器、原生游戏/W2、P5/W3、完整 U5、GAP-26 认证、Man-App/N/MR/CC/UX、嵌入式/编辑器/Pure/UI 三库/四驱动库、兼容 D93/D94、包/验证 D97/D98/D99、H4、原后-BOMB 长尾/非产品线",
-    "硬平台/硬件边界（D103 保留；非目标）：8/16 位、Xtensa/XT/AT、macOS host/target、Windows 内核驱动/反作弊、WebView/Electron、C++ ABI/动态加载、通用 Web/后端/云原生",
-    "Android 相关设计/清单已彻底删除（D100/D103；不得恢复）"
+    "非 Gate-L（仍属 1.0，D103+D108/D109/D112：服务器除外，其余无排除项；Xtensa Tier3 不入 must；D112 默认应用/白名单入 1.0；自研浏览器后续新项；主线核心完成后按 D72 阶段推进）：宏/L10 声明式 UI、本地 AI（A 轨道）、GPU/NPU/加速器、原生游戏/W2、P5/W3、完整 U5、GAP-26 认证、Man-App/N/MR/CC/UX、嵌入式/编辑器/Pure/UI 三库/四驱动库、兼容 D93/D94、包/验证 D97/D98/D99、H4、原后-BOMB 长尾/非产品线",
+    "硬平台/硬件边界（D103 保留；非目标）：8/16 位、XT/AT（Xtensa Tier3 规划，不入 must）、macOS host/target、Windows 内核驱动/反作弊、WebView/Electron、C++ ABI/动态加载、通用 Web/后端/云原生\nD112：默认应用（Firefox via 隔离 Linux VM/PCK、图片查看/编辑、视频）与目录/构建白名单入 1.0；自研浏览器后续新项；目录白名单属文件与执行保护、非网络安全组。",
+    "Android 相关设计/清单已彻底删除（D100/D103；不得恢复）\nD112：默认应用（Firefox via 隔离 Linux VM/PCK、图片查看/编辑、视频）与目录/构建白名单入 1.0；自研浏览器后续新项；目录白名单属文件与执行保护、非网络安全组。"
   ],
   "plan_docs": [
     "docs/l9.5/implementation-plan.md（GL-04a..f）",
@@ -680,12 +680,12 @@
     "commit": "be292d70",
     "frozen_by": "Lead 8a3d4a39（C+2 freeze，2026-12-23）",
     "state": "frozen",
-    "note": "C+2 E2=be292d70（源 F2b=dee27428；base C+1 E=6881e9a3）；C/C+1/C+2 归档保留；B5 不入；非 release-ready；含 install.sh FI-FIND-01 P0/FI-FIND-02 P1（P10 初步）→ C+2 不可 release-ready/发布阻断；C+3 待 Lead/用户定；非独立全过"
+    "note": "C 历史归档 b1d569b8（C+1 E=6881e9a3；C+2 E=be292d70）；不因新改动移动；C/C+1/C+2 归档保留；B5 不入候选；非 release-ready"
   },
   "checklist_hold": {
     "since": "2026-12-23T16:50:00+08:00",
     "reason": "用户：先整理所有计划清单与给AI看文档，让各AI先核对；清单未改完，不开始干活",
-    "scope": "全工程/全AI只读核对；H3已取消；FI修复/复测/VM/抓包/主线/Pure实现暂缓",
+    "scope": "全工程/全AI只读核对；H3 未启动/原排期取消；FI修复/复测/VM/抓包/主线/Pure实现暂缓；D112 设计已入清单",
     "entry": "规划清单/Man计划总览-2026-12-23.md"
   },
   "f04": {
@@ -758,6 +758,8 @@
   "open_ir": {
     "draft": "P10 未定稿/untracked/未提交（HOLD）",
     "counts": "33 发现；CLOSED_BY_REVIEW 15（含 IR-30）；CLOSED_WITH_LIMITATIONS 1；FIXED 4；PARTIAL 4；OPEN 9（P0 4：IR-01/02/03/31；P1：IR-32；P2：IR-24/28/29/33）",
-    "note": "IR-30 应关（文档已补）；IR-29 仍开；FI-FIND-01 P0/IR-31、FI-FIND-02 P1/IR-32；IR-33 P2 文档/readiness 一致性；F-04 不变；readiness 4/22/0/4/1/0 未反映 2 gaps；清单定稿后 P10/P11 同步"
-  }
+    "note": "IR-30 → CLOSED_BY_REVIEW（P10 草案；待定稿落库）；IR-29 仍开；FI-FIND-01 P0/IR-31、FI-FIND-02 P1/IR-32；IR-33 P2 文档/readiness 一致性；F-04 不变；readiness 4/22/0/4/1/0 未反映 2 gaps；清单定稿后 P10/P11 同步"
+  },
+  "install": "F-04 带限制关闭：C+2 clean Win11/持久重启/升级回滚、clean Linux VM 59/0/2、Fedora 43 28/0、Rocky 10.3 33/0/1 已做；RHEL/Rocky 9 不支持；真机/物理/arm64/Inno 内部/硬断电 Windows 仍限；C+2 含 install.sh 缺陷→不可 release-ready/发布阻断；C+3 待定",
+  "ci": "C+1/C+2 release/CI 已实跑（C+2 CI 51249876607、release 51250121568）；E2/资产/审计/P8/verify 已归档；HOLD 清单整理；无发布"
 }
