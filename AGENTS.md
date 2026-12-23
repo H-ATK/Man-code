@@ -85,7 +85,7 @@
 - **UI 三仓**：应用+编辑器 UI=`Man应用ui库`（U0–U5，Gate-E；编辑器 UI 需求在 `docs/editor-ui-requirements.md`）；系统 UI=`pure系统ui库`（U3/U4，Gate-S 后/P1–P4；D103 纳入 1.0）；嵌入式 UI=`embedded系统ui库`（post-Gate-E；EM-0..4；不依赖 Pure）。**三仓不混用、不复制**。
 - **四驱动库**：`驱动核心库`/`通用驱动库`/`iso驱动库`/`embedded驱动库`；全部 **post-Gate-E**；BSP 不进库；Pure 专用驱动进 iso；common/embedded 与 Pure 并行；不按驱动改语言；D57/D58。
 - **编辑器**：Gate-E；五模式 ISO/应用/嵌入式/驱动/库；库模式无 driver；E0 起全部 Man；D95 烧录 post-Gate-E；D97/D98/D99；Android 目标/JNI 已删除；Android Studio 风格仅参考。
-- **Pure**：Gate-S；**PC/桌面（D108 删除服务器 profile/GAP-27）**；`.pck`/`.gm` 不是库；W2/P5/W3/完整 U5/GAP-26 等按 D103 纳入 1.0；仍不进 Gate-L。**Pure 安全与可追踪为独立生态硬 NFR（D108）；D110 CLI/凭据/改密、D111 文件索引/安全组/可疑痕迹/IP 风险已入设计稿（未实现/不新增 Gate）；Pure 22 安全架构；不夸大绝对安全。**
+- **Pure**：Gate-S；**PC/桌面（D108 删除服务器 profile/GAP-27）**；`.pck`/`.gm` 不是库；W2/P5/W3/完整 U5/GAP-26 等按 D103 纳入 1.0；仍不进 Gate-L。**Pure 安全与可追踪为独立生态硬 NFR（D108）；D110 CLI/凭据/改密、D111 文件索引/安全组/可疑痕迹/IP 风险、D112 默认 Firefox（隔离 Linux VM/PCK）/图片查看编辑/视频/目录白名单已入设计稿（未实现/不新增 Gate）；Pure 23/24/22；不夸大绝对安全。**
 - **库/驱动/UI 发布**：D98 单文件 `.manpkg`（源码/IR + 可选目标静态对象 + manifest/签名/SBOM），**不是文件夹、不是 `.so`**；静态链接；源码仓不存构建产物；发 Releases/registry。D99 整包验证/模式/目标/符号/ABI/依赖/签名；编辑器不是唯一防线；跑测试只补充。当前无 `.manpkg`/验证器/registry。
 - **兼容**：D93 `compat/<item>/` 隔离、可选、非 TCB、可卸载；D94 AOT/胖包，不默认运行时翻译/VM；不新增语法/设备特判。
 

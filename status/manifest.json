@@ -761,5 +761,20 @@
     "note": "IR-30 → CLOSED_BY_REVIEW（P10 草案；待定稿落库）；IR-29 仍开；FI-FIND-01 P0/IR-31、FI-FIND-02 P1/IR-32；IR-33 P2 文档/readiness 一致性；F-04 不变；readiness 4/22/0/4/1/0 未反映 2 gaps；清单定稿后 P10/P11 同步"
   },
   "install": "F-04 带限制关闭：C+2 clean Win11/持久重启/升级回滚、clean Linux VM 59/0/2、Fedora 43 28/0、Rocky 10.3 33/0/1 已做；RHEL/Rocky 9 不支持；真机/物理/arm64/Inno 内部/硬断电 Windows 仍限；C+2 含 install.sh 缺陷→不可 release-ready/发布阻断；C+3 待定",
-  "ci": "C+1/C+2 release/CI 已实跑（C+2 CI 51249876607、release 51250121568）；E2/资产/审计/P8/verify 已归档；HOLD 清单整理；无发布"
+  "ci": "C+1/C+2 release/CI 已实跑（C+2 CI 51249876607、release 51250121568）；E2/资产/审计/P8/verify 已归档；HOLD 清单整理；无发布",
+  "d112": {
+    "status": "accepted_design_not_implemented",
+    "user_confirmed": "2026-12-23 17:1x 1.都接受",
+    "default_browser": "Firefox via isolated Linux VM/PCK (non-native; own browser later/not in 1.0; native port not promised)",
+    "image": "viewer default / editable hidden for view-only; editor 1.0 Must",
+    "video": "1.0 Must local formats/subtitles/tracks/speed/PiP/hardware decode; DRM/editing deferred",
+    "dir_whitelist": "Security Center -> File & Execution Protection (NOT network Security Group); L1/L2; user-owned/build dirs; default none; audit",
+    "docs": [
+      "Pure 23",
+      "Pure 24",
+      "Pure 22 §13.4"
+    ],
+    "no_new_gate": true,
+    "hold": true
+  }
 }
