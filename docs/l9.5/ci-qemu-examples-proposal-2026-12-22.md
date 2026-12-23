@@ -195,7 +195,7 @@ Step 'manual QEMU examples + lanc new flow (GL-05)' {
 | 回滚 | 删 `ci.yml` 两步 + `check.ps1` Step；无核心/状态/脚本契约改动 | `qemu-ci-stage1-2026-12-22.md` §3 |
 | 成本 | 8/8 ≈55–60s（门 1072.6s → 约 +5–6%）；B5-R24 门 1163.8s 含 QEMU 8/8 | 同上 |
 
-- **R-05/F-04 口径（2026-12-23 同步）**：**F-04 = CLOSED_WITH_LIMITATIONS（非全过）**——clean Win11/clean Linux VM/Fedora 43/Rocky 10 已由 verify 线跑安装/FI；**真机/arm64/物理/UEFI/air-gap 仍 ENV_BLOCKED**；**QEMU ≠ 干净 VM**；**GL-05 教程/示例在干净 VM 的实跑仍未做**（R-05 剩余）；**29 FI = 17/12/0/0（E01 EXECUTED/E02 PARTIAL；C03 已执行；非 29/29；P10 定稿时 16/11/2/0）**；C+2 含 install.sh 缺陷 → 不可 release-ready/C+3/E4 已构建+verify（clean VM 19/19；P11 已出（`b831db43`）；IR-36 已还原（D118）；C+3 冻结待 IR-37/P12；未冻结/未发布）；不写 F-04 全过/C+2 release-ready。
+- **R-05/F-04 口径（2026-12-23 同步）**：**F-04 = CLOSED_WITH_LIMITATIONS（非全过）**——clean Win11/clean Linux VM/Fedora 43/Rocky 10 已由 verify 线跑安装/FI；**真机/arm64/物理/UEFI/air-gap 仍 ENV_BLOCKED**；**QEMU ≠ 干净 VM**；**GL-05 教程/示例在干净 VM 的实跑仍未做**（R-05 剩余）；**29 FI = 17/12/0/0（E01 EXECUTED/E02 PARTIAL；C03 已执行；非 29/29；P10 定稿时 16/11/2/0）**；C+2 含 install.sh 缺陷 → 不可 release-ready/C+3/E4 已构建+verify（clean VM 19/19；P11 已出（`b831db43`）；IR-36 已还原（D118）；P12：IR-36/37→CLOSED_BY_REVIEW；IR-35 OPEN；C+3 已冻结为候选（D119）；非 release-ready/未发布/当前不建议发布）；不写 F-04 全过/C+2 release-ready。
 - **IR-13**：independent P8 终审/P10 定稿 **CLOSED_BY_REVIEW**（HTML 307,605/`c32f8156…` 未变）；本线不自行关闭。
 - **D112/D113**：Pure 默认应用/桌面外壳为 1.0 设计稿未实现（`docs/manual/16-*.md`）；与 QEMU/GL-05 无关；不写已实现。
 - **本线未改**：`crates/**`、`scripts/check.ps1`、`.github/**`、`status/**`、共享/规划/19/Pure/BOMB；只改 docs/manual、docs/l7/dogfood-*、docs/l9.5/gl-05/06/07/parallel-docs-*、dogfood/README。
