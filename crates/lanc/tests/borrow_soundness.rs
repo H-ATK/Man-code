@@ -1257,3 +1257,94 @@ fn runtime_index_multi_base_reborrow_keeps_element_loans() {
         "fn f(i: u64) i64 {\n    let mut arr: [i64; 2] = [1i64, 2i64]\n    let q: &mut i64 = &mut arr[i]\n    *q = 6i64\n    arr[0] = 5i64\n    return arr[0]\n}\nfn main() i64 {\n    let n: i64 = f(0u64)\n    return n\n}\n",
     );
 }
+
+// ---------------------------------------------------------------- B6-R15（GAP-03）：聚合/字段/Vec 重赋值——清旧映射、结束旧贷款、保留新贷款
+/// B6-R15（GAP-03 续）：**重赋值后旧元素映射/旧贷款残留**——
+/// ① `s.v = vec_new()` / `v = vec_new()` / `s = S(vec_new())`：旧 Vec 元素映射未清、推入计数沿用旧值 →
+///    `s.v[0]` 仍映射旧基（漏报新元素写/误报旧元素写）；
+/// ② `s = P(&mut x, &mut y)`（聚合重赋值）：NLL 在聚合赋值前把「holder=目标局部」的新贷款提前释放 →
+///    `s` 之后仍用（`*s.a=6`）时写 `x` 旧允许；旧 z/w 贷款也不结束（或误留）。
+/// 修：`check.rs` scan 期识别 Vec 重置（含 `_t=vec_new(); v=_t` fresh 形态）、字段/Vec/聚合重赋值清旧映射并
+/// 传播新映射；liveness 把聚合赋值目标计为 use；run 期对重赋值的旧事实按「新根/字段前缀/holder」结束。
+/// 正例：旧 z/w/a/x 写允许（旧贷款结束）；新贷款保持（写新 x/y/b/z 拒）；s 未用 → 新贷款 NLL 结束。
+#[test]
+fn reassign_resets_stale_element_loans_and_keeps_new() {
+    let rej = |name: &str, src: &str| {
+        let s = format!("{HEADER}\n{src}");
+        let (ok, err) = check(name, &s);
+        assert!(!ok, "[{name}] 应被拒绝：\n{s}");
+        assert!(
+            err.contains("E-BORROW-CONFLICT"),
+            "[{name}] 应含 E-BORROW-CONFLICT：{err}"
+        );
+    };
+    let acc = |name: &str, src: &str| {
+        let s = format!("{HEADER}\n{src}");
+        let (ok, err) = check(name, &s);
+        assert!(ok, "[{name}] 不应被拒绝：{err}\n{s}");
+    };
+    let sv = "struct SV {\n    v: Vec<&mut i64>\n}\n";
+    let sa = "struct SA {\n    a: [&mut i64; 2]\n}\n";
+    let sp = "struct SP {\n    a: &mut i64,\n    b: &mut i64\n}\n";
+    // ① 字段 Vec 重置：旧 a 结束、新 b 持有；`s.v[0]` 应指向 b。
+    rej(
+        "b6r15_field_vec_reset_new_b",
+        &format!("{sv}fn main() i64 {{\n    let mut a: i64 = 1i64\n    let mut b: i64 = 2i64\n    let mut s = SV(vec_new())\n    vec_push(s.v, &mut a)\n    s.v = vec_new()\n    vec_push(s.v, &mut b)\n    let q: &mut i64 = &mut *s.v[0]\n    b = 5i64\n    *q = 6i64\n    return 0\n}}\n"),
+    );
+    acc(
+        "b6r15_field_vec_reset_old_a",
+        &format!("{sv}fn main() i64 {{\n    let mut a: i64 = 1i64\n    let mut b: i64 = 2i64\n    let mut s = SV(vec_new())\n    vec_push(s.v, &mut a)\n    s.v = vec_new()\n    vec_push(s.v, &mut b)\n    let q: &mut i64 = &mut *s.v[0]\n    a = 5i64\n    *q = 6i64\n    return 0\n}}\n"),
+    );
+    // ② 裸 Vec 重置（`v = vec_new()` lowering 为 `_t = vec_new(); v = _t`）。
+    rej(
+        "b6r15_bare_vec_reset_new_b",
+        "fn main() i64 {\n    let mut a: i64 = 1i64\n    let mut b: i64 = 2i64\n    let mut v: Vec<&mut i64> = vec_new()\n    vec_push(v, &mut a)\n    v = vec_new()\n    vec_push(v, &mut b)\n    let q: &mut i64 = &mut *v[0]\n    b = 5i64\n    *q = 6i64\n    return 0\n}\n",
+    );
+    acc(
+        "b6r15_bare_vec_reset_old_a",
+        "fn main() i64 {\n    let mut a: i64 = 1i64\n    let mut b: i64 = 2i64\n    let mut v: Vec<&mut i64> = vec_new()\n    vec_push(v, &mut a)\n    v = vec_new()\n    vec_push(v, &mut b)\n    let q: &mut i64 = &mut *v[0]\n    a = 5i64\n    *q = 6i64\n    return 0\n}\n",
+    );
+    // ③ 父结构体重赋值：`s = S(vec_new())`。
+    rej(
+        "b6r15_struct_reassign_new_b",
+        &format!("{sv}fn main() i64 {{\n    let mut a: i64 = 1i64\n    let mut b: i64 = 2i64\n    let mut s = SV(vec_new())\n    vec_push(s.v, &mut a)\n    s = SV(vec_new())\n    vec_push(s.v, &mut b)\n    let q: &mut i64 = &mut *s.v[0]\n    b = 5i64\n    *q = 6i64\n    return 0\n}}\n"),
+    );
+    acc(
+        "b6r15_struct_reassign_old_a",
+        &format!("{sv}fn main() i64 {{\n    let mut a: i64 = 1i64\n    let mut b: i64 = 2i64\n    let mut s = SV(vec_new())\n    vec_push(s.v, &mut a)\n    s = SV(vec_new())\n    vec_push(s.v, &mut b)\n    let q: &mut i64 = &mut *s.v[0]\n    a = 5i64\n    *q = 6i64\n    return 0\n}}\n"),
+    );
+    // ④ 聚合引用重赋值：`s = P(&mut x, &mut y)`——新贷款保持（s 之后仍用）、旧 z/w 贷款结束；s 未用 → 新贷款也结束。
+    rej(
+        "b6r15_ref_reassign_new_x",
+        &format!("{sp}fn main() i64 {{\n    let mut z: i64 = 1i64\n    let mut w: i64 = 2i64\n    let mut x: i64 = 3i64\n    let mut y: i64 = 4i64\n    let mut s = SP(&mut z, &mut w)\n    s = SP(&mut x, &mut y)\n    x = 5i64\n    *s.a = 6i64\n    return 0\n}}\n"),
+    );
+    rej(
+        "b6r15_ref_reassign_new_y",
+        &format!("{sp}fn main() i64 {{\n    let mut z: i64 = 1i64\n    let mut w: i64 = 2i64\n    let mut x: i64 = 3i64\n    let mut y: i64 = 4i64\n    let mut s = SP(&mut z, &mut w)\n    s = SP(&mut x, &mut y)\n    y = 5i64\n    *s.a = 6i64\n    return 0\n}}\n"),
+    );
+    acc(
+        "b6r15_ref_reassign_old_z",
+        &format!("{sp}fn main() i64 {{\n    let mut z: i64 = 1i64\n    let mut w: i64 = 2i64\n    let mut x: i64 = 3i64\n    let mut y: i64 = 4i64\n    let mut s = SP(&mut z, &mut w)\n    s = SP(&mut x, &mut y)\n    z = 5i64\n    w = 7i64\n    *s.a = 6i64\n    return 0\n}}\n"),
+    );
+    acc(
+        "b6r15_ref_reassign_new_x_s_unused",
+        &format!("{sp}fn main() i64 {{\n    let mut z: i64 = 1i64\n    let mut w: i64 = 2i64\n    let mut x: i64 = 3i64\n    let mut y: i64 = 4i64\n    let mut s = SP(&mut z, &mut w)\n    s = SP(&mut x, &mut y)\n    x = 5i64\n    return 0\n}}\n"),
+    );
+    // ⑤ 字段数组重赋值 `s.a = [&mut z,&mut w]` 与整结构重赋值 `s = S([&mut z,&mut w])`。
+    rej(
+        "b6r15_field_arr_reassign_new_z",
+        &format!("{sa}fn main() i64 {{\n    let mut x: i64 = 1i64\n    let mut y: i64 = 2i64\n    let mut z: i64 = 3i64\n    let mut w: i64 = 4i64\n    let mut s = SA([&mut x, &mut y])\n    s.a = [&mut z, &mut w]\n    let q: &mut i64 = &mut *s.a[0]\n    z = 5i64\n    *q = 6i64\n    return 0\n}}\n"),
+    );
+    acc(
+        "b6r15_field_arr_reassign_old_x",
+        &format!("{sa}fn main() i64 {{\n    let mut x: i64 = 1i64\n    let mut y: i64 = 2i64\n    let mut z: i64 = 3i64\n    let mut w: i64 = 4i64\n    let mut s = SA([&mut x, &mut y])\n    s.a = [&mut z, &mut w]\n    let q: &mut i64 = &mut *s.a[0]\n    x = 5i64\n    *q = 6i64\n    return 0\n}}\n"),
+    );
+    rej(
+        "b6r15_struct_arr_reassign_new_z",
+        &format!("{sa}fn main() i64 {{\n    let mut x: i64 = 1i64\n    let mut y: i64 = 2i64\n    let mut z: i64 = 3i64\n    let mut w: i64 = 4i64\n    let mut s = SA([&mut x, &mut y])\n    s = SA([&mut z, &mut w])\n    z = 5i64\n    *s.a[0] = 6i64\n    return 0\n}}\n"),
+    );
+    acc(
+        "b6r15_struct_arr_reassign_old_x",
+        &format!("{sa}fn main() i64 {{\n    let mut x: i64 = 1i64\n    let mut y: i64 = 2i64\n    let mut z: i64 = 3i64\n    let mut w: i64 = 4i64\n    let mut s = SA([&mut x, &mut y])\n    s = SA([&mut z, &mut w])\n    x = 5i64\n    *s.a[0] = 6i64\n    return 0\n}}\n"),
+    );
+}

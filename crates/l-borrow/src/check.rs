@@ -56,6 +56,12 @@ fn stmt_use_def(stmt: &Statement) -> (Vec<u32>, Vec<u32>) {
             uses.extend(l_mir::verify::used_locals(value).into_iter().map(|l| l.0));
             if place.projections.is_empty() {
                 defs.push(place.local.0);
+                // B6-R15：聚合赋值（含引用字段/嵌套聚合）在赋值点把目标局部视为“使用”——
+                // 新贷款在 ref 临时语句就已登记（holder=聚合目标），NLL 若在聚合赋值前判定目标不活跃
+                // 会把它们提前释放（`s = P(&mut x, &mut y); x=5; *s.a=6` 旧漏报）。
+                if matches!(value, Rvalue::Aggregate { .. }) {
+                    uses.push(place.local.0);
+                }
             } else {
                 uses.push(place.local.0);
                 for p in &place.projections {
@@ -507,15 +513,235 @@ fn check_fn(f: &MirFn, types: &TypeTable, diags: &mut Vec<Diagnostic>) {
     // B6-R8：Vec 映射键改为 `(根局部, 字段前缀)`——支持结构体字段里的 Vec（`vec_push(s.v, &mut a)` → `[Field v, #0]`）。
     let mut vec_next: HashMap<(u32, Vec<Segment>), u32> = HashMap::new();
     let mut vec_ambig: BTreeSet<(u32, Vec<Segment>)> = BTreeSet::new();
+    // B6-R15：记录「当前值来自 VecNew 的局部」——把 `v = vec_new()`（lowering 为 `_t = vec_new(); v = _t`）
+    // 视同 Vec 重置（清旧元素映射、推入计数归 0），而不是走通用 Vec 赋值（歧义、残留旧映射）。
+    let mut fresh_vec: BTreeSet<u32> = BTreeSet::new();
     for (bi, block) in f.blocks.iter().enumerate() {
         for stmt in &block.stmts {
             let Statement::Assign { place, value } = stmt else {
                 continue;
             };
+            let target = place.local.0;
             if !place.projections.is_empty() {
+                let vp: Vec<Segment> = place.projections.iter().map(seg_of).collect();
+                let plain = vp.iter().all(|s| matches!(s, Segment::Field(_)));
+                if plain {
+                    // B6-R15：纯字段目标重赋值（`s.v = vec_new()` / `s.a = [..]` / `s.x = v`）——
+                    // 先清该字段前缀下的旧映射（旧值被覆盖/丢弃）；目标是 Vec 时按 RHS 处理推入计数。
+                    let root = target;
+                    let prefix = vp;
+                    let under =
+                        |k: &[Segment]| k.len() > prefix.len() && k[..prefix.len()] == prefix[..];
+                    let under_eq =
+                        |k: &[Segment]| k.len() >= prefix.len() && k[..prefix.len()] == prefix[..];
+                    field_base.retain(|(v, k), _| !(*v == root && under(k)));
+                    field_list.retain(|(v, k, _)| !(*v == root && under(k)));
+                    vec_next.retain(|(v, k), _| !(*v == root && under_eq(k)));
+                    vec_ambig.retain(|(v, k)| !(*v == root && under_eq(k)));
+                    // B6-R15：字段聚合重赋值（`s.a = [&mut z,&mut w]`）——从 RHS 聚合临时（`Use(p)`）的
+                    // `field_list` 传播新元素基到 `(root, 前缀+内层前缀)`；旧映射已清、旧贷款在 run 阶段按
+                    // `holder_path` 前缀结束（新 ref 事实 holder 为临时，但按新映射重借用 `s.a[0]` 挂到新基）。
+                    if let Rvalue::Use(p) = value {
+                        if p.projections.is_empty() {
+                            let entries: Vec<(Vec<Segment>, RefBase)> = field_list
+                                .iter()
+                                .filter(|(v, _, _)| *v == p.local.0)
+                                .map(|(_, ip, b)| (ip.clone(), b.clone()))
+                                .collect();
+                            for (ip, b) in entries {
+                                let mut nk = prefix.clone();
+                                nk.extend(ip.iter().cloned());
+                                if let std::collections::hash_map::Entry::Vacant(e) =
+                                    field_base.entry((root, nk.clone()))
+                                {
+                                    e.insert(b.clone());
+                                    field_list.push((root, nk, b));
+                                }
+                            }
+                        }
+                    }
+                    // B6-R15：字段聚合重赋值（`s.a = [&mut z,&mut w]`）——RHS 为直接 Aggregate 时，
+                    // 逐字段取 ref 基（或嵌套聚合局部 field_list）记录到 `(root, 前缀+外层段[+内层前缀])`。
+                    if let Rvalue::Aggregate { ty, fields } = value {
+                        let names: Vec<Segment> = match types.data(*ty) {
+                            l_types::TyData::Struct(sid) => types
+                                .struct_def(*sid)
+                                .map(|sd| {
+                                    sd.fields
+                                        .iter()
+                                        .map(|f| Segment::Field(f.name.clone()))
+                                        .collect()
+                                })
+                                .unwrap_or_default(),
+                            l_types::TyData::Tuple(ts) => (0..ts.len())
+                                .map(|i| Segment::Field(i.to_string()))
+                                .collect(),
+                            l_types::TyData::Array { .. } => (0..fields.len())
+                                .map(|i| Segment::Field(format!("#{i}")))
+                                .collect(),
+                            _ => Vec::new(),
+                        };
+                        for (i, op) in fields.iter().enumerate() {
+                            let (Operand::Copy(p) | Operand::Move(p)) = op else {
+                                continue;
+                            };
+                            if !p.projections.is_empty() {
+                                continue;
+                            }
+                            let Some(seg) = names.get(i) else { continue };
+                            let mut nk = prefix.clone();
+                            nk.push(seg.clone());
+                            if let Some(Some(b)) = ref_bases.get(&p.local.0) {
+                                if let std::collections::hash_map::Entry::Vacant(e) =
+                                    field_base.entry((root, nk.clone()))
+                                {
+                                    e.insert(b.clone());
+                                    field_list.push((root, nk, b.clone()));
+                                }
+                            } else {
+                                let entries: Vec<(Vec<Segment>, RefBase)> = field_list
+                                    .iter()
+                                    .filter(|(v, _, _)| *v == p.local.0)
+                                    .map(|(_, ip, b)| (ip.clone(), b.clone()))
+                                    .collect();
+                                for (ip, b) in entries {
+                                    let mut nk2 = nk.clone();
+                                    nk2.extend(ip.iter().cloned());
+                                    if let std::collections::hash_map::Entry::Vacant(e) =
+                                        field_base.entry((root, nk2.clone()))
+                                    {
+                                        e.insert(b.clone());
+                                        field_list.push((root, nk2, b));
+                                    }
+                                }
+                            }
+                        }
+                    }
+                    match value {
+                        Rvalue::VecNew { .. } => {
+                            vec_next.insert((root, prefix), 0);
+                        }
+                        Rvalue::Use(p)
+                            if p.projections.is_empty() && fresh_vec.contains(&p.local.0) =>
+                        {
+                            vec_next.insert((root, prefix), 0);
+                            fresh_vec.remove(&p.local.0);
+                        }
+                        Rvalue::Use(p)
+                            if p.projections.is_empty() && local_is_vec(f, types, p.local.0) =>
+                        {
+                            vec_ambig.insert((root, prefix));
+                        }
+                        _ => {}
+                    }
+                }
                 continue;
             }
-            let target = place.local.0;
+            // B6-R15：聚合重赋值（空目标 + Aggregate）→ 先清该根的全部旧映射（R2/R6 随后记录新字段/嵌套基）。
+            if let Rvalue::Aggregate { ty, fields } = value {
+                field_base.retain(|(v, _), _| *v != target);
+                field_list.retain(|(v, _, _)| *v != target);
+                vec_next.retain(|(v, _), _| *v != target);
+                vec_ambig.retain(|(v, _)| *v != target);
+                fresh_vec.remove(&target);
+                // B6-R15：聚合里的 Vec 字段——从字段操作数传播元素映射/推入计数
+                //（`S(v)`：v 已有 push → 复制到 `[Field v]`；`S(vec_new())`：fresh → 计数 0）。
+                let names: Vec<Segment> = match types.data(*ty) {
+                    l_types::TyData::Struct(sid) => types
+                        .struct_def(*sid)
+                        .map(|sd| {
+                            sd.fields
+                                .iter()
+                                .map(|f| Segment::Field(f.name.clone()))
+                                .collect()
+                        })
+                        .unwrap_or_default(),
+                    l_types::TyData::Tuple(ts) => (0..ts.len())
+                        .map(|i| Segment::Field(i.to_string()))
+                        .collect(),
+                    l_types::TyData::Array { .. } => (0..fields.len())
+                        .map(|i| Segment::Field(format!("#{i}")))
+                        .collect(),
+                    _ => Vec::new(),
+                };
+                for (i, op) in fields.iter().enumerate() {
+                    let (Operand::Copy(p) | Operand::Move(p)) = op else {
+                        continue;
+                    };
+                    if !p.projections.is_empty() || !local_is_vec(f, types, p.local.0) {
+                        continue;
+                    }
+                    let Some(seg) = names.get(i) else { continue };
+                    let prefix = vec![seg.clone()];
+                    if fresh_vec.contains(&p.local.0) {
+                        vec_next.insert((target, prefix), 0);
+                        continue;
+                    }
+                    let src = p.local.0;
+                    let entries: Vec<(Vec<Segment>, RefBase)> = field_base
+                        .iter()
+                        .filter(|((v, _), _)| *v == src)
+                        .map(|((_, k), b)| (k.clone(), b.clone()))
+                        .collect();
+                    for (k, b) in entries {
+                        let mut nk = prefix.clone();
+                        nk.extend(k.iter().cloned());
+                        if let std::collections::hash_map::Entry::Vacant(e) =
+                            field_base.entry((target, nk.clone()))
+                        {
+                            e.insert(b.clone());
+                            field_list.push((target, nk, b));
+                        }
+                    }
+                    let cnt = vec_next.get(&(src, Vec::new())).copied().unwrap_or(0);
+                    vec_next.insert((target, prefix.clone()), cnt);
+                    if vec_ambig.contains(&(src, Vec::new())) {
+                        vec_ambig.insert((target, prefix));
+                    }
+                }
+            } else if let Rvalue::Use(p) = value {
+                // B6-R15：聚合局部/临时赋值（`s = _u`）——清旧映射，复制来源的字段映射、Vec 映射与推入计数。
+                if p.projections.is_empty()
+                    && local_is_aggregate(f, types, target)
+                    && !local_is_vec(f, types, p.local.0)
+                {
+                    let src = p.local.0;
+                    field_base.retain(|(v, _), _| *v != target);
+                    field_list.retain(|(v, _, _)| *v != target);
+                    vec_next.retain(|(v, _), _| *v != target);
+                    vec_ambig.retain(|(v, _)| *v != target);
+                    let entries: Vec<((u32, Vec<Segment>), RefBase)> = field_base
+                        .iter()
+                        .filter(|((v, _), _)| *v == src)
+                        .map(|(k, b)| (k.clone(), b.clone()))
+                        .collect();
+                    for ((_, k), b) in entries {
+                        if let std::collections::hash_map::Entry::Vacant(e) =
+                            field_base.entry((target, k.clone()))
+                        {
+                            e.insert(b.clone());
+                            field_list.push((target, k, b));
+                        }
+                    }
+                    let vn: Vec<((u32, Vec<Segment>), u32)> = vec_next
+                        .iter()
+                        .filter(|((v, _), _)| *v == src)
+                        .map(|(k, c)| (k.clone(), *c))
+                        .collect();
+                    for ((_, k), c) in vn {
+                        vec_next.insert((target, k), c);
+                    }
+                    let va: Vec<(u32, Vec<Segment>)> = vec_ambig
+                        .iter()
+                        .filter(|(v, _)| *v == src)
+                        .cloned()
+                        .collect();
+                    for (_, k) in va {
+                        vec_ambig.insert((target, k));
+                    }
+                    fresh_vec.remove(&target);
+                }
+            }
             // B6-R2：聚合赋值 → 按字段记录基贷款（操作数是先前的 ref 临时：`ref mut _1` 的基由 ref_bases 给出）。
             if let Rvalue::Aggregate { ty, fields } = value {
                 if ty_contains_ref(types, *ty, 0) {
@@ -708,11 +934,29 @@ fn check_fn(f: &MirFn, types: &TypeTable, diags: &mut Vec<Diagnostic>) {
             }
             // B6-R5：`VecNew` → 重置该 vec 的推入计数与元素基。
             if let Rvalue::VecNew { .. } = value {
-                field_base.retain(|(v, k), _| !(*v == target && k.is_empty()));
-                field_list.retain(|(v, k, _)| !(*v == target && k.is_empty()));
+                field_base.retain(|(v, _), _| *v != target);
+                field_list.retain(|(v, _, _)| *v != target);
+                vec_next.retain(|(v, _), _| *v != target);
+                vec_ambig.retain(|(v, _)| *v != target);
                 vec_next.insert((target, Vec::new()), 0);
-                vec_ambig.retain(|(v, k)| !(*v == target && k.is_empty()));
+                fresh_vec.insert(target);
                 continue;
+            }
+            // B6-R15：`v = vec_new()` lowering 为 `_t = vec_new(); v = _t`——fresh 临时赋值视同 Vec 重置。
+            if let Rvalue::Use(p) = value {
+                if p.projections.is_empty()
+                    && fresh_vec.contains(&p.local.0)
+                    && local_is_vec(f, types, target)
+                {
+                    field_base.retain(|(v, _), _| *v != target);
+                    field_list.retain(|(v, _, _)| *v != target);
+                    vec_next.retain(|(v, _), _| *v != target);
+                    vec_ambig.retain(|(v, _)| *v != target);
+                    vec_next.insert((target, Vec::new()), 0);
+                    fresh_vec.remove(&p.local.0);
+                    fresh_vec.insert(target);
+                    continue;
+                }
             }
             // B6-R5：其它对 Vec 局部的裸赋值（移动/复制/未知构造）→ 元素基来源不明 → 歧义（清掉映射）。
             let target_is_vec = f
@@ -720,9 +964,53 @@ fn check_fn(f: &MirFn, types: &TypeTable, diags: &mut Vec<Diagnostic>) {
                 .get(target as usize)
                 .is_some_and(|l| matches!(types.data(l.ty), l_types::TyData::Vec(_)));
             if target_is_vec {
-                field_base.retain(|(v, k), _| !(*v == target && k.is_empty()));
-                field_list.retain(|(v, k, _)| !(*v == target && k.is_empty()));
-                vec_ambig.insert((target, Vec::new()));
+                let src_vec = match value {
+                    Rvalue::Use(p)
+                        if p.projections.is_empty() && local_is_vec(f, types, p.local.0) =>
+                    {
+                        Some(p.local.0)
+                    }
+                    _ => None,
+                };
+                field_base.retain(|(v, _), _| *v != target);
+                field_list.retain(|(v, _, _)| *v != target);
+                vec_next.retain(|(v, _), _| *v != target);
+                vec_ambig.retain(|(v, _)| *v != target);
+                let mut copied = false;
+                if let Some(src) = src_vec {
+                    // B6-R15：`v = w`（Vec 局部移动）——把 w 的元素映射/推入计数复制到 v。
+                    let entries: Vec<((u32, Vec<Segment>), RefBase)> = field_base
+                        .iter()
+                        .filter(|((v2, _), _)| *v2 == src)
+                        .map(|(k, b)| (k.clone(), b.clone()))
+                        .collect();
+                    for ((_, k), b) in entries {
+                        field_base.insert((target, k.clone()), b.clone());
+                        field_list.push((target, k, b));
+                        copied = true;
+                    }
+                    let vn: Vec<((u32, Vec<Segment>), u32)> = vec_next
+                        .iter()
+                        .filter(|((v2, _), _)| *v2 == src)
+                        .map(|(k, c)| (k.clone(), *c))
+                        .collect();
+                    for ((_, k), c) in vn {
+                        vec_next.insert((target, k), c);
+                    }
+                    let va: Vec<(u32, Vec<Segment>)> = vec_ambig
+                        .iter()
+                        .filter(|(v2, _)| *v2 == src)
+                        .cloned()
+                        .collect();
+                    for (_, k) in va {
+                        vec_ambig.insert((target, k));
+                    }
+                    fresh_vec.remove(&src);
+                }
+                if !copied {
+                    vec_ambig.insert((target, Vec::new()));
+                }
+                fresh_vec.remove(&target);
                 continue;
             }
             // B6-R8：match 绑定**嵌套枚举 payload**（`E::A(Inner)` → `h = payload(e, v, f)` 为聚合局部）：
@@ -1301,6 +1589,115 @@ fn check_fn(f: &MirFn, types: &TypeTable, diags: &mut Vec<Diagnostic>) {
                     );
                     for d in check_reads_in_rvalue(f, types, value, &facts, &state) {
                         record(&mut found, Some(d));
+                    }
+                    // B6-R15：重赋值结束旧值的借用贷款（旧引用被覆盖/丢弃）——
+                    // 聚合重赋值：杀 holder==目标 且 root 不在新聚合字段基中的旧事实（保留前面 ref 临时语句已登记的
+                    // 新事实；`s = P(&mut x,&mut y)` 后写旧 z/w 允许、写新 x/y 仍拒）；
+                    // Vec 重赋值：杀 holder==目标的旧元素事实；纯字段重赋值：杀 holder==根 且 holder_path 以该字段前缀开头的旧事实。
+                    if place.projections.is_empty() {
+                        let def = place.local.0;
+                        let mut new_roots: Vec<u32> = Vec::new();
+                        let mut agg_like = false;
+                        match value {
+                            Rvalue::Aggregate { fields, .. } => {
+                                agg_like = true;
+                                for op in fields {
+                                    let (Operand::Copy(p) | Operand::Move(p)) = op else {
+                                        continue;
+                                    };
+                                    if !p.projections.is_empty() {
+                                        continue;
+                                    }
+                                    if let Some(Some(rb)) = ref_bases.get(&p.local.0) {
+                                        new_roots.push(rb.root);
+                                    }
+                                    for (v, _, b) in &field_list {
+                                        if *v == p.local.0 {
+                                            new_roots.push(b.root);
+                                        }
+                                    }
+                                }
+                            }
+                            Rvalue::Use(p)
+                                if p.projections.is_empty()
+                                    && local_is_aggregate(f, types, def)
+                                    && !local_is_vec(f, types, p.local.0) =>
+                            {
+                                agg_like = true;
+                                if let Some(Some(rb)) = ref_bases.get(&p.local.0) {
+                                    new_roots.push(rb.root);
+                                }
+                                for (v, _, b) in &field_list {
+                                    if *v == p.local.0 {
+                                        new_roots.push(b.root);
+                                    }
+                                }
+                            }
+                            _ => {}
+                        }
+                        if agg_like {
+                            // 只有**重赋值**（该局部此前已定义）才结束旧贷款；首次定义（`let h = Holder(&c as &dyn Op)`）
+                            // 的新事实 holder 就是目标局部，不能误杀（R15 回归：closure_owned_capture::dyn_holder_drop）。
+                            if defined.contains(&def) {
+                                state.retain(|id| {
+                                    !(facts[*id].holder == Some(def)
+                                        && !new_roots.contains(&facts[*id].root))
+                                });
+                            }
+                        } else if local_is_vec(f, types, def) {
+                            // 仅重赋值（已定义）才结束旧元素事实；首次定义（`let mut v = vec_new()`）不杀
+                            //（R15 回归：`let d = &c as &dyn Op; let mut v = ...; vec_push(v, d)` 的 holder=v
+                            // 新事实在 v 首定义前已登记，无条件杀会使后续 `v[0]` 映射到根 c 误报移动冲突）。
+                            if defined.contains(&def) {
+                                state.retain(|id| facts[*id].holder != Some(def));
+                            }
+                        }
+                    } else {
+                        let vp: Vec<Segment> = place.projections.iter().map(seg_of).collect();
+                        if vp.iter().all(|s| matches!(s, Segment::Field(_))) {
+                            let def = place.local.0;
+                            // 字段重赋值：结束该字段前缀下的旧事实；保留 RHS 新元素基对应的事实
+                            //（`s.a = [&mut z,&mut w]` 的 z/w 新事实 holder 可能已是 s 且 holder_path 前缀命中）。
+                            let mut new_roots: Vec<u32> = Vec::new();
+                            match value {
+                                Rvalue::Aggregate { fields, .. } => {
+                                    for op in fields {
+                                        let (Operand::Copy(p) | Operand::Move(p)) = op else {
+                                            continue;
+                                        };
+                                        if !p.projections.is_empty() {
+                                            continue;
+                                        }
+                                        if let Some(Some(rb)) = ref_bases.get(&p.local.0) {
+                                            new_roots.push(rb.root);
+                                        }
+                                        for (v, _, b) in &field_list {
+                                            if *v == p.local.0 {
+                                                new_roots.push(b.root);
+                                            }
+                                        }
+                                    }
+                                }
+                                Rvalue::Use(p) if p.projections.is_empty() => {
+                                    if let Some(Some(rb)) = ref_bases.get(&p.local.0) {
+                                        new_roots.push(rb.root);
+                                    }
+                                    for (v, _, b) in &field_list {
+                                        if *v == p.local.0 {
+                                            new_roots.push(b.root);
+                                        }
+                                    }
+                                }
+                                _ => {}
+                            }
+                            state.retain(|id| {
+                                let fc = &facts[*id];
+                                !(fc.holder == Some(def)
+                                    && fc.holder_path.len() >= vp.len()
+                                    && fc.holder_path[..vp.len()] == vp[..]
+                                    && !new_roots.contains(&fc.root))
+                            });
+                        }
                     }
                     // GL-11b NLL：简单局部被重新赋值 = 旧值生命周期结束，旧持有者的借用事实先释放
                     //（放在冲突检查之后、新事实插入之前：`x = *r` 仍在检查时把 r 当活跃，符合 NLL）。
@@ -2778,6 +3175,26 @@ fn collect_operands<'a>(rv: &'a Rvalue, out: &mut Vec<&'a Operand>) {
 }
 
 /// 写一个 place：有活跃借用就报 `E-BORROW-CONFLICT`。
+/// B6-R15：局部类型是否为 `Vec<T>`（重赋值清映射/贷款判定用）。
+fn local_is_vec(f: &MirFn, types: &TypeTable, local: u32) -> bool {
+    f.locals
+        .get(local as usize)
+        .is_some_and(|l| matches!(types.data(l.ty), l_types::TyData::Vec(_)))
+}
+
+/// B6-R15：局部类型是否为聚合（Struct/Tuple/Array/Enum）——聚合重赋值清旧映射/旧贷款判定用。
+fn local_is_aggregate(f: &MirFn, types: &TypeTable, local: u32) -> bool {
+    f.locals.get(local as usize).is_some_and(|l| {
+        matches!(
+            types.data(l.ty),
+            l_types::TyData::Struct(_)
+                | l_types::TyData::Tuple(_)
+                | l_types::TyData::Array { .. }
+                | l_types::TyData::Enum(_)
+        )
+    })
+}
+
 fn write_kind(place: &Place) -> Option<BorrowKind> {
     // 所有 Assign 的左边都是"写"，需要独占
     if place.local.0 == u32::MAX {
