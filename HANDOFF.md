@@ -44,6 +44,13 @@
 - **用户 Windows VM**：`Man-F04-Win11-BIOS` 用户手动安装中（Windows 11 Setup 需 Shift+F10 LabConfig 绕过；命令见上）；安装完成/桌面后告知；**F-04 Windows 仍 OPEN**。
 - 暂停期间：不启动新任务/新轮次/子智能体；C 归档/B5 不入 C+1 不变；C+1 待 independent/Lead 冻结；P0 不 waiver；L2。**中午见。**
 
+## ▶️ 2026-12-23 11:23 用户恢复（“开始。win11 装好了”）
+
+- **暂停解除**：用户 11:23 指示恢复；independent **task-21 已启动**（C+1/EV/F-04/F-01/REL-06/GL11D-06 最终收口，L2 只读）；verify 恢复 **Fedora/Rocky clean VM（F-04/F-02）** 与 **C+1 clean VM/离线/回滚**；主线 B5-R23+ 由用户/主线恢复；B5 不入 C+1。
+- **Windows 11 已装好**：Hyper-V BIOS VM `Man-F04-Win11-BIOS` 已进桌面（用户手动安装；100GB 磁盘；Windows 11 Enterprise LTSC 2024）；**F-04 Windows 验收开始**：需 guest 账号/密码（PowerShell Direct）或用户 VMConnect 配合；计划用 **C+1 资产**（`Man大文件\candidate-c1-6881e9a3`：full/portable/Inno）在 clean VM 做：full/doctor/hello、Inno 安装/卸载零残留、portable、升级/回滚（含 F-02 夹具）、离线/断网；VM 标 VM、真机/物理仍 ENV_BLOCKED；**F-04 仍 OPEN**，完成前 F-01/F-03 不关。
+- **C+1 已固定证据**：release `51212950776` success；9 项归档；Strict/audit 0；WSL rpm 23 PASS；CI 四 job；readiness c1 4/21/1/4/1/0；EV p13；C 归档不动；F-01 关闭建议待 task-21/Lead；F-03/F-04/IR-22/F-02/H3 OPEN。
+- **当前状态**：HEAD `a4c12ae1`；lock 空；C+1/E 不变；B5-R22 `cb484e32`；B5-R23+ 恢复；Gate-L NOT PASSED；1.0 未完成；无发布；P0 不 waiver；L2。
+
 ## ⏸️ 2026-12-23 09:00 用户指示：其他 AI 本轮结束后暂停，中午再开始
 
 - **暂停范围**：主线、verify-release、independent-review、repair、docs 等**本轮结束后暂停**；Lead 收尾 C+1 当前轮/本次交接后也暂停；**中午恢复**。
