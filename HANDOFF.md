@@ -19,6 +19,7 @@
 - **C+2/C+3**：**C+2 含 install.sh 缺陷 → 不可 release-ready/发布阻断**；修复→clean VM 复测→**C+3 待 Lead/用户定**→verify/independent P11；C+2 E2 保留为缺陷/证据候选，不静默改；**无发布**。
 - **P10 初步（未定稿/未提交）**：FI-FIND-01 **P0**；FI-FIND-02 **P1**；F-04 `CLOSED_WITH_LIMITATIONS` 不变（§3 已同步 15/11/2/1；FI-FIND P0/P1）；IR-30 → CLOSED_BY_REVIEW（P10 草案；文档已补；待定稿落库）；IR-29 仍开；readiness 4/22/0/4/1/0 未反映 2 gaps（待 P10/verify）。
 - **H-hold 的 AI**：verify（`bf066a1a`，待命）；independent（P10 草稿已交，**未定稿/untracked**；HOLD 只读/待命）；docs（待命）；repair（外部，FI-FIND 未交付）；mainline（待恢复）；Lead 正在整理清单。**任何人不要开始干活。**
+- **D112 用户确认（17:1x）**：接受 Firefox 隔离 Linux VM/PCK（非原生；自研浏览器后置/不进 1.0）与目录/构建白名单归安全中心→文件与执行保护（非网络安全组）；D112 定案、设计稿未实现；HOLD。
 - **战略/Pure**：服务器线删除（D108）；聚焦嵌入式+独立生态（D109）；Xtensa Tier3 规划+spike（不入 Gate-L/1.0 must；语言零改动）；8/16 仍不做；Pure 设计 D110（CLI/凭据/改密）+D111（文件索引 DB/安全组/可疑痕迹/IP 国家风险），均设计稿未实现/不新增 Gate。NPU 实机延后（D106）。
 
 ## 2. 决策摘要（详细 `设计文档/19`）
