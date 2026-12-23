@@ -3,7 +3,7 @@
 > ▶ **2026-12-22 18:50 用户恢复；22:5x 告知修复 AI 暂停**：需要修时由 Lead 派只修子智能体；F-02 余项/F-03/F-04 由 verify/F-04 验证；候选 C=`b1d569b8` 固定，修复不得静默改 C（post-C 是否进候选由 Lead 定 C+1）。
 
 > 2026-12-22 Lead 整理：只保留修复 AI 范围/当前待修；旧 GL-11 列表、历史 Lead 留言、已重复规则已删（见 AGENTS/三环/19 与 git 历史）。
-> 当前：主线 **B5-R20 夜间收口完成（B5-R1–R20 全部收口；测试 1749→1766；readall 40k verify2 ≈−21%；R20 终验全量门 1766/0/6/146/681.3s、QEMU 8/8；R14–R18 CI/release success（R17/R18 含 windows）、R19 ci+release success；R20 ci success（四 job 全绿）；候选 C=b1d569b8 归档未动、C+1 明早定）→ B5-R21–R40 留明早/后续**（夜间 20 轮上限；GAP-03/07/25 下一刀）；修复 AI 已暂停（需修由 Lead 派）；并行 AI 按分工
+> 当前：主线 **B5-R21（2026-12-23 白天续）完成（GAP-07 `volatile_read` 裸局部 DCE 修复 + 32 位 QEMU UART volatile 多字符；门尝试1 仅 clippy 失败→尝试2 08:26:58–08:40:59 通过 1768/0/6/146/840.9s、QEMU 8/8；测试 1766→1768；R21 CI/release 待回填）→ B5-R22 待续**；夜间 20 轮（B5-R1–R20）已收口；候选 C=b1d569b8 归档未动；C+1 分支 `candidate-c1`（Lead；F=1f0e715c/E=6881e9a3；不含 B5；CI 绿；release 待用户 dispatch；C+1 冻结由 Lead/用户）；修复 AI 暂停（需修由 Lead 派）；并行 AI 按分工
 > 许可证：**MITNC-1.0（MIT + NO CLAUDE，SPDX `LicenseRef-MITNC-1.0`）**，见根目录 `LICENSE`；属 source-available，不是 OSI 开源/FSF 自由软件；排除 Anthropic。
 
 ## 规则（修复 AI）

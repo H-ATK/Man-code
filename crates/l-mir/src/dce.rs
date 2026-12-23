@@ -362,7 +362,11 @@ fn mark_rvalue(value: &Rvalue, read: &mut [u8]) {
         }
         Rvalue::FnAddr { .. } => {}
         Rvalue::Fence { .. } => {}
-        Rvalue::VolatileRead { place, .. } => mark_place_write(place, read),
+        // B5-R21（GAP-07 缺陷修复）：`volatile_read` 是**读** place——旧实现误用 `mark_place_write`，
+        // 对**裸局部**（`let vv: Volatile<u32> = volatile_new(7u32); volatile_read(vv)`）不标读 →
+        // DCE 把 `vv = volatile_new(7)` 的初值赋值删掉 → 读到未初始化/0。带投影（`*p`/`p.x`）因
+        // `mark_place_write` 对非空投影会标基址读而幸免；这里必须按读标记（基址 + 下标局部）。
+        Rvalue::VolatileRead { place, .. } => mark_place_read(place, read),
         Rvalue::VolatileWrite { place, value, .. } => {
             mark_place_write(place, read);
             mark_operand(value, read);

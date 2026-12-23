@@ -1,0 +1,24 @@
+# GAP-07：`volatile_read` 裸局部 DCE 缺陷修复 + 32 位 QEMU UART volatile 多字符标记（B5-R21，2026-12-23 白天续）
+
+> 性质：**GAP-07（P0）主线增量**；B5 批第 21 轮（夜间 20 轮收口后白天续；夜间上限不自动开的新轮，由上午续做）。两处：
+> ① **缺陷修复**：MIR DCE 把 `Rvalue::VolatileRead { place }` 当**写**标记（`mark_place_write`）——对**裸局部**（`let vv: Volatile<u32> = volatile_new(7u32); volatile_read(vv)`）不标读 → **初值赋值被 DCE 删掉** → `volatile_read(vv)` 读到未初始化/0（host `--run` 实测旧行为 exit 0 而非 7；IR `alloca i32 %a1` 无 `store` 却有 `load volatile i32, ptr %a1`）。带投影（`*p`/`p.x`/`p[i]`）因 `mark_place_write` 对非空投影会标基址读而幸免（MMIO `*p` 用法未暴露）。修复：`dce.rs` 改为 `mark_place_read(place, read)`。② **32 位 QEMU UART 写改 volatile**：旧 harness 用普通 `*mut u32` 写 UART；`-O2` 下连续 MMIO 写被 DSE → 只剩末字节（对照实测：3 次写 `"AOK"` 在 `-O2` 只剩 1 字节 `"K"`）；且 harness 见到首字节 `'A'/'F'/'P'` 就 break → 多字符失败码可能被截断。现：`*mut Volatile<u32>` + `unsafe { volatile_write(*p, ch) }` 发 `store volatile`；成功 `"AOK"`、失败 `"F"+码`（2 字节）、panic `"P!"`；harness 等完整标记；新 QEMU 测试在 `-O2/-O3` 验证三态多字符。
+> 改动：`crates/l-mir/src/dce.rs`（1 行语义修复 + 注释；DCE 读标记）；`crates/lanc/tests/atomics.rs`（新 `volatile_read_local_initial_value_survives_dce`）；`crates/lanc/tests/target32_heap.rs`（UART/on_panic 改 volatile；`"AOK"`/`"F"+码`/`"P!"`；harness 等完整多字符；新 `riscv32_qemu_uart_volatile_multichar_survives_o2`）；`crates/lanc/tests/target32_layout.rs`（UART/on_panic 改 volatile；`"AOK"`/`"P!"`；harness 等完整多字符；五档测试保持）；测试 1766→**1768**（+2；bins 129、ignored 6、cargo-passed 1766、门预期 1768）；`checks` 398 不变；诊断码 102 不变。
+
+## 1. 语义/缺陷
+- **旧行为（缺陷）**：`let vv: Volatile<u32> = volatile_new(7u32)` + `volatile_read(vv)` → DCE 删去 `vv` 的初值 store → volatile load 读未初始化（实测 0）；`volatile_write(vv, 9)` 后再读 9 不受影响（写本身是副作用保留）。根因：`dce.rs` 里 `Rvalue::VolatileRead { place, .. } => mark_place_write(place, read)`；`mark_place_write` 语义是「赋值目标：裸局部只是写；带投影才标基址读」→ 裸局部 `vv` 未被标读 → 其初值赋值被判死。
+- **修复**：`Rvalue::VolatileRead { place, .. } => mark_place_read(place, read)`（volatile 读是 place 的读：基址 + 下标局部）。**不改变** volatile 访问本身（`load volatile`/`store volatile` 仍在；DCE 对 volatile rvalue 仍 `is_pure=false` 永不删）；只修初值/前驱赋值的活性。
+- **32 位 UART**：`Volatile<T>`/`volatile_write` 是 D57 既有能力（非本轮新语法）；本轮把 32 位 QEMU harness 的 MMIO 写从裸指针改为 `*mut Volatile<u32>` + `volatile_write(*p, ch)`。对照：普通 `*mut u32` 三次写 `'A','O','K'` 在 `-O2` 只剩 `'K'`（1 字节）；volatile 三次写得 `"AOK"`（3 字节）。
+- 边界：普通 `*mut T` 解引用**仍非 volatile**（设计如此：性能出口/显式 `Volatile<T>`/`unsafe`；MMIO 应写 `Volatile<T>` 或内联汇编）；x86_64 的 `kprint`/`checks` 单字节 cross-boot/`conformance` 目标机单字符标记未改（单写无 DSE 问题；不涉及多字符失败码）；QEMU ≠ 真机；`-O2/-O3` 新测试覆盖 `AOK`/`F7`/`P!`，`target32_*` 既有五档测试在 `-O0..-Os` 跑（`AOK`/`F+码`/`P!`）；`F`+码第 2 字节对 code≥10 为 `48+code`（`:`..`>`），harness 按 2 字节展示；panic 触发测试用空 `Vec` `vec_get` 越界（无分配器依赖）。
+
+## 2. 验证
+- 新 `volatile_read_local_initial_value_survives_dce`（`atomics.rs`）：`--run` exit **7**（初值 7）；写 9 后读 **9**；IR `main` 保留 `store i32 7` 与 `load volatile`（旧实现两者缺 store、exit 0 → 测试会失败）。
+- 新 `riscv32_qemu_uart_volatile_multichar_survives_o2`（`target32_heap.rs`）：3 态 × `-O2/-O3` = 6 次 QEMU：`"AOK"`/`"F7"`/`"P!"` 完整到达。
+- 回归：`atomics` 6/6；`target32_heap` 3/3（含五档 `"AOK"`）；`target32_layout` 3/3（含五档 `"AOK"`）；`checks` 不变（gate）。
+- `evidence-counts -Update` → bins 129 / tests **1772** / ignored 6 / cargo-passed **1766** / 门预期 **1768**；`-CheckOnly` OK（31 处声明；B2-R30 `checks` 398 不变）。
+- **全量门尝试1 `08:10:37–08:26:24`（946.6s；exit 1；**QUALITY GATE FAILED**）**：仅 `cargo clippy` 失败（`clippy::unnecessary_map_or`：新 harness 闭包 `s.find('F').map_or(false, |i| s.len() >= i + 2)` → `is_some_and`）；其余步骤全过：`cargo test` **1768 passed / 0 failed / 6 ignored / 146 行**、QEMU 8/8 PASS、docs Step PASS、`EVIDENCE COUNTS OK`、QEMU boot smoke、H1 120；窗口内无提交；Lead/verify WIP（`scripts/verify-evidence-regen-plan.ps1`、`verify-candidate-c1-*.json` 等）不在门步骤、未参与门。
+- **全量门尝试2（通过）** `2026-12-23 08:26:58–08:40:59`（840.9s ≈14.0min；exit 0；**1768 passed / 0 failed / 6 ignored / 146 行**；`manual QEMU examples + lanc new flow (GL-05)` → **8/8 PASS**；`QUALITY GATE PASSED`；`EVIDENCE COUNTS OK`；docs Step PASS：contract-all fail=0 warn=2 info=5、manual-verify 26/26；QEMU boot smoke + H1 120；门后孤儿 0）；窗口：`dfadb7ee`/`6155f3d2` 两个 Lead docs 提交（仅 `HANDOFF.md`；`crates`/`Cargo.toml`/`Cargo.lock`/`check.ps1`/`ci.yml` 零改动）；尝试1→尝试2 间 crates/tests 仅 2 行 lint 修正（`map_or`→`is_some_and`，语义等价；尝试1 测试已 1768 全过）→ 门树 = 本提交树；`gl-05-qemu-verify-2026-12-22.json` 由本轮门刷新；**最终 1768 = 门 1768 + 0**（`gl-05` 8/8）。
+- CI/release：R20（`f48c7220`）ci success（四 job 全绿）；R21 推送后待回填；候选 C=`b1d569b8` 归档未动；C+1 分支 `candidate-c1`（Lead；F=1f0e715c/E=6881e9a3）不含 B5；候选 C/C+1 由 Lead/用户定。
+
+## 3. 边界/后续
+- 未做：其它 QEMU harness（`checks.rs` cross-boot、`conformance.rs` 目标机、x86_64 `boot.rs` kprint）多字符化（单字节/内联 asm 路径；如需统一再立轮）；`Volatile<T>`/`Mmio<T>` 的原子/内存序组合；`cap_mmio_read/write`（Cap 校验路径）不受本轮影响；真机/物理 UART（GAP-07 真机 ENV_BLOCKED）；32 位 hosted 堆/内核分配器（仍缺，GAP-07/GL-08）；GAP-07 其余（页表/CR3/EFAULT/TOCTOU/DMA/`cap_revoke_all` 等）未动。
+- 不声称 GAP-07 关闭/Gate-L 过/1.0 完成；诊断码 102；测试 1768。

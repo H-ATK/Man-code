@@ -42,16 +42,17 @@ fn find_qemu(name: &str) -> Option<PathBuf> {
 /// 全过串口 'A'，失败 'F'+码；panic handler 串口 'P'。
 const R32_SRC: &str = r#"#[panic_handler]
 fn on_panic() ! {
-    let u: usize = 268435456usize
-    let p: *mut u32 = u as *mut u32
-    unsafe { *p = 80u32 }
+    uart_put(80u32)
+    uart_put(33u32)
     loop { }
 }
 
+// B5-R21（GAP-07）：MMIO 写必须 volatile——`Volatile<u32>` + `volatile_write` 发 `store volatile`；
+// 普通 `*mut u32` 写是普通 store，`-O2` 下连续 UART 写会被 DSE（只剩末字节）→ 多字符标记不可靠。
 fn uart_put(ch: u32) {
     let u: usize = 268435456usize
-    let p: *mut u32 = u as *mut u32
-    unsafe { *p = ch }
+    let p: *mut Volatile<u32> = u as *mut Volatile<u32>
+    unsafe { volatile_write(*p, ch) }
 }
 
 struct F {
@@ -88,6 +89,8 @@ fn _start() ! {
         loop { }
     }
     uart_put(65u32)
+    uart_put(79u32)
+    uart_put(75u32)
     loop { }
 }
 "#;
@@ -166,7 +169,8 @@ fn main() i64 {
 "#;
 
 /// **riscv32 QEMU（五档）**：`size_of`/`offset_of` 为固定表示（String/Vec/HashMap 24、&str/&[i64]/UserSlice 16、
-/// Cap 8；F 字段偏移 16/24）；含 `&str`/`&[i64]` 字段的结构体读写与切片索引全过（串口 'A'）。
+/// Cap 8；F 字段偏移 16/24）；含 `&str`/`&[i64]` 字段的结构体读写与切片索引全过（串口 `"AOK"`；失败 `F+码`；
+/// panic `"P!"`；B5-R21 起 UART 写走 `Volatile<u32>`/`volatile_write`，多字符标记在 `-O2/-O3/-Os` 下可靠）。
 #[test]
 fn riscv32_qemu_fat_fields_and_fixed_sizes_are_consistent() {
     let Some(qemu) = find_qemu("qemu-system-riscv32") else {
@@ -222,10 +226,15 @@ fn riscv32_qemu_fat_fields_and_fixed_sizes_are_consistent() {
             .expect("启动 QEMU riscv32");
         let deadline = Instant::now() + Duration::from_secs(20);
         let mut out = String::new();
+        // B5-R21：等**完整**多字符标记（成功 "AOK" / panic "P!" / 失败 "F"+码 2 字节）——旧实现见到首字节
+        // 'A'/'F'/'P' 就 break，可能截断失败码（只剩 'F'）；配合 volatile UART 在 -O2 下可靠。
+        let ready = |s: &str| {
+            s.contains("AOK") || s.contains("P!") || s.find('F').is_some_and(|i| s.len() >= i + 2)
+        };
         while Instant::now() < deadline {
             std::thread::sleep(Duration::from_millis(200));
             out = String::from_utf8_lossy(&std::fs::read(&serial).unwrap_or_default()).to_string();
-            if out.contains('A') || out.contains('F') || out.contains('P') {
+            if ready(&out) {
                 break;
             }
         }
@@ -233,17 +242,20 @@ fn riscv32_qemu_fat_fields_and_fixed_sizes_are_consistent() {
         let _ = child.wait();
         let _ = std::fs::remove_file(&serial);
         let _ = std::fs::remove_file(&elf);
+        let fail_code = out
+            .find('F')
+            .map(|i| out[i..out.len().min(i + 2)].to_string());
         assert!(
-            out.contains('A'),
-            "riscv32 {opt} 固定布局/胖字段结构体应全过（串口 'A'），实际串口：{out:?}"
+            out.contains("AOK"),
+            "riscv32 {opt} 固定布局/胖字段结构体应全过（串口 \"AOK\"；失败 F+码={fail_code:?}），实际串口：{out:?}"
         );
         assert!(
             !out.contains('F'),
-            "riscv32 {opt} 固定布局/胖字段检查失败（串口 'F'）：{out:?}"
+            "riscv32 {opt} 固定布局/胖字段检查失败（串口 F+码={fail_code:?}）：{out:?}"
         );
         assert!(
-            !out.contains('P'),
-            "riscv32 {opt} 触发 panic（串口 'P'）：{out:?}"
+            !out.contains("P!"),
+            "riscv32 {opt} 触发 panic（串口 \"P!\"）：{out:?}"
         );
         ran += 1;
     }

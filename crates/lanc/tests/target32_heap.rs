@@ -54,14 +54,17 @@ fn find_qemu(name: &str) -> Option<PathBuf> {
 /// 测试内 C ABI bump 分配器 + 32 位堆容器运行期程序（freestanding riscv32；无 libc）。
 const HEAP32_SRC: &str = r#"#[panic_handler]
 fn on_panic() ! {
-    let q: *mut u32 = 268435456usize as *mut u32
-    unsafe { *q = 80u32 }
+    uart_put(80u32)
+    uart_put(33u32)
     loop { }
 }
 
+// B5-R21（GAP-07）：MMIO 写必须 volatile——`Volatile<u32>` + `volatile_write` 发 `store volatile`；
+// 普通 `*mut u32` 写是普通 store，`-O2` 下连续 UART 写会被 DSE（只剩末字节）→ 多字符标记不可靠。
 fn uart_put(ch: u32) {
-    let q: *mut u32 = 268435456usize as *mut u32
-    unsafe { *q = ch }
+    let u: usize = 268435456usize
+    let p: *mut Volatile<u32> = u as *mut Volatile<u32>
+    unsafe { volatile_write(*p, ch) }
 }
 
 // 测试内 bump 分配器：HEAP 首 16B 存游标（`static mut` 标量本版不可读写）；每块前置 16B 头存原大小（供 realloc 用）。
@@ -195,6 +198,8 @@ fn _start() ! {
         loop { }
     }
     uart_put(65u32)
+    uart_put(79u32)
+    uart_put(75u32)
     loop { }
 }
 "#;
@@ -230,7 +235,8 @@ fn emit_ir(args: &[&str], src: &std::path::Path, tag: &str) -> String {
 }
 
 /// **riscv32 QEMU 五档**：测试内 C ABI bump 分配器下，`String`/`Vec`/`HashMap`/含 String+Vec 字段 struct/隐式 Drop
-/// 全过（串口 `'A'`；失败 `'F'+码`；panic `'P'`）。五档 `-O0/-O1/-O2/-O3/-Os` 各跑一次。
+/// 全过（串口 `"AOK"`；失败 `F+码`；panic `"P!"`；B5-R21 起 UART 写走 `Volatile<u32>`/`volatile_write`，
+/// 多字符标记在 `-O2/-O3/-Os` 下可靠）。五档 `-O0/-O1/-O2/-O3/-Os` 各跑一次。
 #[test]
 fn riscv32_qemu_string_vec_hashmap_run_with_c_abi_allocator() {
     let Some(qemu) = find_qemu("qemu-system-riscv32") else {
@@ -286,10 +292,14 @@ fn riscv32_qemu_string_vec_hashmap_run_with_c_abi_allocator() {
             .expect("启动 QEMU riscv32");
         let deadline = Instant::now() + Duration::from_secs(20);
         let mut out = String::new();
+        // B5-R21：等完整多字符标记（成功 "AOK" / panic "P!" / 失败 "F"+码 2 字节），避免截断失败码。
+        let ready = |s: &str| {
+            s.contains("AOK") || s.contains("P!") || s.find('F').is_some_and(|i| s.len() >= i + 2)
+        };
         while Instant::now() < deadline {
             std::thread::sleep(Duration::from_millis(200));
             out = String::from_utf8_lossy(&std::fs::read(&serial).unwrap_or_default()).to_string();
-            if out.contains('A') || out.contains('F') || out.contains('P') {
+            if ready(&out) {
                 break;
             }
         }
@@ -297,13 +307,16 @@ fn riscv32_qemu_string_vec_hashmap_run_with_c_abi_allocator() {
         let _ = child.wait();
         let _ = std::fs::remove_file(&serial);
         let _ = std::fs::remove_file(&elf);
+        let fail_code = out
+            .find('F')
+            .map(|i| out[i..out.len().min(i + 2)].to_string());
         assert!(
-            out.contains('A'),
-            "riscv32 {opt} 堆容器运行期应全过（串口 'A'），实际串口：{out:?}"
+            out.contains("AOK"),
+            "riscv32 {opt} 堆容器运行期应全过（串口 \"AOK\"；失败 F+码={fail_code:?}），实际串口：{out:?}"
         );
         assert!(
-            !out.contains('F') && !out.contains('P'),
-            "riscv32 {opt} 不应失败/panic（串口 'F'/'P'）：{out:?}"
+            !out.contains('F') && !out.contains("P!"),
+            "riscv32 {opt} 不应失败/panic（串口 F+码={fail_code:?} / \"P!\"）：{out:?}"
         );
         ran += 1;
     }
@@ -389,4 +402,138 @@ fn malloc_abi_follows_target_pointer_width() {
     );
 
     let _ = std::fs::remove_dir_all(&d);
+}
+
+/// **riscv32 QEMU（-O2/-O3）：volatile UART 多字符标记在优化下可靠**（GAP-07；B5-R21）。
+/// 三态程序：成功写 `"AOK"`（3 次 MMIO 写）；失败码 `"F7"`（2 次写，`code` 来自 `volatile_read` 防常量折叠）；
+/// panic 写 `"P!"`（2 次写，触发：空 `Vec` 上 `vec_get` 越界 → `on_panic`）。普通 `*mut u32` 写在 `-O2` 下连续
+/// MMIO 写会被 DSE（对照实测只剩末字节 `'K'`，见 `docs/l9.5/gap-07-32bit-uart-volatile-2026-12-23.md`）。
+#[test]
+fn riscv32_qemu_uart_volatile_multichar_survives_o2() {
+    let Some(qemu) = find_qemu("qemu-system-riscv32") else {
+        eprintln!("跳过 riscv32 QEMU 用例（没有 qemu-system-riscv32）");
+        return;
+    };
+    const HEAD: &str = r#"#[panic_handler]
+fn on_panic() ! {
+    uart_put(80u32)
+    uart_put(33u32)
+    loop { }
+}
+
+fn uart_put(ch: u32) {
+    let u: usize = 268435456usize
+    let p: *mut Volatile<u32> = u as *mut Volatile<u32>
+    unsafe { volatile_write(*p, ch) }
+}
+
+"#;
+    const SUCCESS_TAIL: &str = r#"#[entry]
+fn _start() ! {
+    uart_put(65u32)
+    uart_put(79u32)
+    uart_put(75u32)
+    loop { }
+}
+"#;
+    const FAIL_TAIL: &str = r#"#[entry]
+fn _start() ! {
+    let vv: Volatile<u32> = volatile_new(7u32)
+    let mut code: u32 = 0u32
+    unsafe {
+        if volatile_read(vv) == 7u32 { code = 7u32 }
+    }
+    if code != 0u32 {
+        uart_put(70u32)
+        uart_put(48u32 + code)
+        loop { }
+    }
+    uart_put(65u32)
+    uart_put(79u32)
+    uart_put(75u32)
+    loop { }
+}
+"#;
+    const PANIC_TAIL: &str = r#"#[entry]
+fn _start() ! {
+    let v: Vec<i64> = vec_new()
+    let _x: i64 = vec_get(v, 0usize)
+    loop { }
+}
+"#;
+    let d = workdir("uart-volatile");
+    let mut ran = 0usize;
+    let modes: [(&str, &str, &str); 3] = [
+        ("ok", SUCCESS_TAIL, "AOK"),
+        ("fail7", FAIL_TAIL, "F7"),
+        ("panic", PANIC_TAIL, "P!"),
+    ];
+    for opt in ["-O2", "-O3"] {
+        for (mode, tail, want) in modes {
+            let src = d.join(format!("uart-{mode}-{}.man", &opt[1..]));
+            let elf = d.join(format!("uart-{mode}-{}.elf", &opt[1..]));
+            let serial = d.join(format!("uart-{mode}-{}.serial", &opt[1..]));
+            let _ = std::fs::remove_file(&serial);
+            std::fs::write(&src, format!("{HEAD}{tail}")).expect("写 volatile UART 源码");
+            let build = Command::new(lanc())
+                .args([
+                    "--target",
+                    "riscv32-unknown-none-elf",
+                    "--freestanding",
+                    "--kernel-only",
+                    "--image-base",
+                    "0x80000000",
+                    opt,
+                    "-o",
+                ])
+                .arg(&elf)
+                .arg(&src)
+                .output()
+                .expect("跑 lanc riscv32 交叉构建");
+            assert!(
+                build.status.success(),
+                "riscv32 {opt} {mode} 构建失败：{}",
+                String::from_utf8_lossy(&build.stderr)
+            );
+            let mut child = Command::new(&qemu)
+                .args([
+                    "-machine",
+                    "virt",
+                    "-bios",
+                    "none",
+                    "-nographic",
+                    "-monitor",
+                    "none",
+                ])
+                .args(["-serial"])
+                .arg(format!("file:{}", serial.display()))
+                .args(["-kernel"])
+                .arg(&elf)
+                .stdout(Stdio::null())
+                .stderr(Stdio::null())
+                .spawn()
+                .expect("启动 QEMU riscv32");
+            let deadline = Instant::now() + Duration::from_secs(20);
+            let mut out = String::new();
+            while Instant::now() < deadline {
+                std::thread::sleep(Duration::from_millis(200));
+                out = String::from_utf8_lossy(&std::fs::read(&serial).unwrap_or_default())
+                    .to_string();
+                if out.contains(want) {
+                    break;
+                }
+            }
+            let _ = child.kill();
+            let _ = child.wait();
+            let _ = std::fs::remove_file(&serial);
+            let _ = std::fs::remove_file(&elf);
+            let _ = std::fs::remove_file(&src);
+            assert!(
+                out.contains(want),
+                "riscv32 {opt} {mode}：volatile UART 应输出多字符标记 {want:?}（-O2/-O3 下连续 MMIO 写不被 DSE），实际串口：{out:?}"
+            );
+            ran += 1;
+        }
+    }
+    assert_eq!(ran, 6, "应跑 3 态 × -O2/-O3");
 }

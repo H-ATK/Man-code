@@ -285,6 +285,95 @@ fn f() {
     assert!(f.contains("fence seq_cst"), "fence 被删了：\n{f}");
 }
 
+/// B5-R21（GAP-07 缺陷修复）：**`volatile_read` 读裸局部 `Volatile<T>` 时初值不得被 DCE 删除**。
+///
+/// 旧 DCE 把 `VolatileRead { place }` 误按 `mark_place_write` 标记——对**裸局部**不标读 →
+/// `let vv: Volatile<u32> = volatile_new(7u32); volatile_read(vv)` 的初值赋值被删 → 读到 0/未初始化；
+/// 带投影（`*p`/`p.x`）因 `mark_place_write` 对非空投影标基址读而幸免。修复：DCE 按读标记（基址+下标局部）。
+/// 正例：`new(7)`→read=7（exit 7）；`new(0)`+`volatile_write(vv,9)`→read=9（exit 9）；IR 保留 `store i32 7`
+/// 与 `load volatile`（旧行为下 IR 无初值 store 且 exit 0，本测试会失败）。
+#[test]
+fn volatile_read_local_initial_value_survives_dce() {
+    let src = source(
+        "volatile_read_local.man",
+        r#"
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+
+fn main() i64 {
+    let vv: Volatile<u32> = volatile_new(7u32)
+    let mut x: u32 = 0u32
+    unsafe {
+        x = volatile_read(vv)
+    }
+    return x as i64
+}
+"#,
+    );
+    let out = Command::new(lanc())
+        .arg("--run")
+        .arg(&src)
+        .output()
+        .expect("跑 lanc --run");
+    assert_eq!(
+        out.status.code(),
+        Some(7),
+        "volatile_read 裸局部初值应为 7：{}",
+        String::from_utf8_lossy(&out.stderr)
+    );
+    let ir_out = Command::new(lanc())
+        .arg("--emit-ir")
+        .arg(&src)
+        .output()
+        .expect("跑 lanc --emit-ir");
+    assert!(
+        ir_out.status.success(),
+        "--emit-ir 失败：{}",
+        String::from_utf8_lossy(&ir_out.stderr)
+    );
+    let ir = String::from_utf8_lossy(&ir_out.stdout).to_string();
+    let m = body(&ir, "main");
+    assert!(
+        m.contains("store i32 7"),
+        "volatile_new(7) 初值 store 被 DCE 删了：\n{m}"
+    );
+    assert!(m.contains("load volatile"), "volatile load 被删了：\n{m}");
+
+    // 写后读：volatile_write 的 store 保留、volatile_read 读到 9。
+    let src2 = source(
+        "volatile_rw_local.man",
+        r#"
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+
+fn main() i64 {
+    let mut vv: Volatile<u32> = volatile_new(0u32)
+    let mut x: u32 = 0u32
+    unsafe {
+        volatile_write(vv, 9u32)
+        x = volatile_read(vv)
+    }
+    return x as i64
+}
+"#,
+    );
+    let out2 = Command::new(lanc())
+        .arg("--run")
+        .arg(&src2)
+        .output()
+        .expect("跑 lanc --run");
+    assert_eq!(
+        out2.status.code(),
+        Some(9),
+        "volatile 写 9 后读应得 9：{}",
+        String::from_utf8_lossy(&out2.stderr)
+    );
+}
+
 /// 第 163 轮（GAP-03 证据）：原子序在 **aarch64 / riscv64** 上的指令落点。
 ///
 /// x86 TSO 证据见 `atomic_orders_lower_to_x86_tso_instructions`；13/23 章要求

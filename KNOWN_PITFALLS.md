@@ -157,6 +157,16 @@
 - **回归**：`crates/lanc/tests/const_array_len.rs`（17 负例）、`crates/lanc/tests/const_len_expr.rs`（表达式正例 + 22 负例）、`l-types` 单测、`const_eval_ops.rs`/`const_eval_float_cast.rs`（共享语义）、`grammar_contract`（G-S-27..30）。
 - **证据**：`docs/l9.5/gl-11a-const-array-len-2026-12-19.md`、`docs/l9.5/gl-11a-const-len-expr-2026-12-19.md`、21 §253/§254。
 
+## P-158 GAP-07：`volatile_read` 裸局部 DCE 缺陷（`mark_place_write` 误用→初值被删）+ 32 位 QEMU UART 写改 volatile（B5-R21/2026-12-23 白天续）
+
+- **缺陷（已修）**：`dce.rs` 的 `Rvalue::VolatileRead { place } => mark_place_write(place, read)`——对**裸局部**不标读 → `let vv: Volatile<u32> = volatile_new(7u32); volatile_read(vv)` 的初值 `store` 被 DCE 删 → `load volatile` 读未初始化（host `--run` 旧行为 exit 0；IR 有 `alloca`/`load volatile` 无 store）。带投影（`*p`/`p.x`/`p[i]`）因 `mark_place_write` 对非空投影标基址读而幸免（MMIO 未暴露）。
+- **修复**：改为 `mark_place_read(place, read)`（volatile 读是 place 读：基址+下标局部）；volatile rvalue 仍 `is_pure=false` 永不删；`load/store volatile` 不变。
+- **32 位 UART volatile**：旧 harness 裸 `*mut u32` 写 → `-O2` 连续 MMIO 写被 DSE 只剩末字节（实测 3 写 `"AOK"` → `"K"`）；且 harness 见首字节 `'A'/'F'/'P'` 即 break → 多字符失败码被截断。现 `*mut Volatile<u32>` + `unsafe { volatile_write(*p, ch) }` → `store volatile`；协议：成功 `"AOK"`（3 写）、失败 `"F"+码`（2 写，code≥10 第 2 字节为 `48+code`）、panic `"P!"`（2 写）；harness 等完整标记。
+- **测试**：`atomics.rs` 新 `volatile_read_local_initial_value_survives_dce`（exit 7；写 9 读 9；IR 留 `store i32 7` + `load volatile`）；`target32_heap.rs` 新 `riscv32_qemu_uart_volatile_multichar_survives_o2`（`"AOK"`/`"F7"`/`"P!"` × `-O2/-O3` = 6 次 QEMU）；`target32_layout.rs`/`target32_heap.rs` 既有 harness 改 volatile + 等完整标记（五档仍 `"AOK"`）。测试 1766→**1768**（1772/6/1766/1768）；bins 129；`checks` 398 不变；诊断码 102。
+- **坑/注意**：① **不要**对“读型 place”用 `mark_place_write`——裸局部不被标读，DCE 会删其初值/前驱赋值；② 普通 `*mut T` 解引用**不是** volatile：MMIO 必须 `Volatile<T>`/`volatile_write` 或内联 asm，否则 `-O2` 连续写会被 DSE（只剩末字节）；③ harness 等**完整**多字符标记，别见首字节就 break；④ `unsafe` 是**语句块**不是表达式：`let x = unsafe { ... }` 报 `E-PARSE-EXPR`，写 `let mut x = 0; unsafe { x = ... }`；⑤ 32 位 QEMU 测试 panic 触发可用空 `Vec` `vec_get` 越界（无分配器依赖）；⑥ 其它单字节/内联 asm 路径（x86_64 kprint、cross-boot、conformance）未改；QEMU ≠ 真机。
+- **clippy（-D warnings）**：新 harness 里 `s.find('F').map_or(false, |i| …)` 触发 `clippy::unnecessary_map_or` → `is_some_and`；尝试1 仅此失败（其余 1768/0/6/146、QEMU 8/8、docs/evidence 全过）。
+- **仍开放**：32 位 hosted 堆/内核分配器、GAP-07 其余（页表/CR3/EFAULT/TOCTOU/DMA/`cap_revoke_all`）、真机 UART、GAP-03/25 余项。
+
 ## P-157 GL-11c `string_replace(s, from, to) -> String` 按字节全量替换（B5-R19/2026-12-23 凌晨）：`@__man_str_find_from` + `@__man_str_replace`；`Rvalue::StrReplace`
 
 - **背景**：String 缺 `replace`（GL-11c 残项）；`str_find` 等只查不改。本轮：按字节把 `s` 中所有非重叠 `from` 换 `to`；不修改 `s`；分配新 String；空 from → 拷贝；&String/&mut String 参数隐式 &str。
