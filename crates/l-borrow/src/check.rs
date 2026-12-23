@@ -914,6 +914,11 @@ fn check_fn(f: &MirFn, types: &TypeTable, diags: &mut Vec<Diagnostic>) {
                     // B6-R1：经聚合/字段/数组元素里保存的引用重借用（root=h 非 ref 局部；路径在
                     // Deref 前有字段/下标前缀）→ 基贷款：B6-R2 先按**字段前缀**查（多基字段各归各的
                     // `&mut *w.a`/`&mut *w.b`），再回退 R1 的整持有者唯一基（holder_base）；改挂基 root + 祖先链。
+                    // B6-R14（GAP-03）：运行时下标（无法常量解析的 Index）在**多基聚合**上保守化——
+                    // 无法确定借的是哪个元素基 → 整聚合代理事实（覆盖 arr[i]/arr[0]/v.len() 等整聚合访问）
+                    // + 逐元素基事实（覆盖写/读 a、b 等被借元素）。`dyn_whole = Some(聚合前缀)` 表示启用。
+                    let mut dyn_whole: Option<Vec<Segment>> = None;
+                    let mut dyn_elem_bases: Vec<RefBase> = Vec::new();
                     if !rewritten {
                         // B6-R1/R2/R4/R5：经聚合/字段/数组/Vec 元素里保存的引用重借用（root=h 非 ref 局部）
                         // → 用**最后一个 Deref** 作重借用点；前缀 key：含 Index → 最后一个 Index 的常量下标
@@ -932,12 +937,47 @@ fn check_fn(f: &MirFn, types: &TypeTable, diags: &mut Vec<Diagnostic>) {
                                     }
                                     _ => b.path[..dpos].to_vec(),
                                 };
-                                let hb = field_base.get(&(b.root, key)).cloned().or_else(|| {
-                                    match holder_base.get(&b.root) {
-                                        Some(Some(h)) => Some(h.clone()),
-                                        _ => None,
+                                let hb =
+                                    field_base.get(&(b.root, key.clone())).cloned().or_else(|| {
+                                        match holder_base.get(&b.root) {
+                                            Some(Some(h)) => Some(h.clone()),
+                                            _ => None,
+                                        }
+                                    });
+                                if hb.is_none() && key == vec![Segment::Index] {
+                                    // B6-R14：运行时下标 + 多基/未解析 → 收集该聚合下所有元素基（`#i` 键，
+                                    // 与动态下标前缀一致的）+ 记整聚合前缀（供代理事实）。
+                                    let h = b.root;
+                                    let prefix = match value {
+                                        Rvalue::Ref { place: rp, .. }
+                                            if rp.projections.len() >= dpos =>
+                                        {
+                                            prefix_from_projections(&rp.projections[..dpos])
+                                        }
+                                        _ => prefix_from_path(&b.path[..dpos]),
+                                    };
+                                    let mut seen: Vec<(u32, Vec<Segment>)> = Vec::new();
+                                    for ((g, k), eb) in field_base.iter() {
+                                        let elem_key = matches!(
+                                            k.last(),
+                                            Some(Segment::Field(n)) if n.starts_with('#')
+                                        );
+                                        if *g == h
+                                            && elem_key
+                                            && k.len() > prefix.len()
+                                            && k[..prefix.len()] == prefix[..]
+                                            && !seen
+                                                .iter()
+                                                .any(|(r, p)| *r == eb.root && *p == eb.path)
+                                        {
+                                            seen.push((eb.root, eb.path.clone()));
+                                            dyn_elem_bases.push(eb.clone());
+                                        }
                                     }
-                                });
+                                    if !dyn_elem_bases.is_empty() {
+                                        dyn_whole = Some(prefix);
+                                    }
+                                }
                                 if let Some(hb) = hb {
                                     let h = b.root;
                                     let rest: Vec<Segment> = b.path[dpos + 1..].to_vec();
@@ -1026,6 +1066,70 @@ fn check_fn(f: &MirFn, types: &TypeTable, diags: &mut Vec<Diagnostic>) {
                         killed_by.entry(h).or_default().push(id);
                         facts.push(bb);
                         stmt_new[bi][si].push(id);
+                    }
+                    // B6-R14：运行时下标 + 多基聚合——补建「整聚合代理事实」（root=h，path=聚合前缀）
+                    // 与「逐元素基事实」（root=eb.root，path=eb.path，祖先 [h]+eb.ancestors）。
+                    // 效果：`let q=&mut *arr[i]` 后写/读 `a`/`b`、`arr[0]`、`arr[i]`、`v[0]`、`v.len()`、
+                    // `vec_push(v,..)` 等均冲突（与 Rust 一致）；`*q` 读写仍允许（map 多事实歧义 → 走 probe 自身）。
+                    if let Some(prefix) = dyn_whole {
+                        let h = b.root;
+                        let mut entries: Vec<(u32, Vec<Segment>)> = vec![(h, prefix.clone())];
+                        for eb in &dyn_elem_bases {
+                            entries.push((eb.root, eb.path.clone()));
+                        }
+                        for (eroot, epath) in entries {
+                            let is_whole = eroot == h && epath == prefix;
+                            for (hi, hh) in holders.iter().copied().enumerate() {
+                                let mut bb = b.clone();
+                                bb.holder = Some(hh);
+                                bb.root = eroot;
+                                bb.path = epath.clone();
+                                bb.label = local_name(f, eroot);
+                                let mut a: Vec<u32> = vec![h];
+                                if is_whole {
+                                    // B6-R14：整聚合代理事实的祖先含本语句持有者——跳过同语句主事实
+                                    //（root=h/[Index,Deref]，与代理事实是同一笔贷款）的自冲突。
+                                    a.extend(holders.iter().copied());
+                                } else if let Some(eb) = dyn_elem_bases
+                                    .iter()
+                                    .find(|eb| eb.root == eroot && eb.path == epath)
+                                {
+                                    a.extend(eb.ancestors.iter().copied());
+                                }
+                                if hi > 0 {
+                                    a.extend(holders[..hi].iter().copied());
+                                }
+                                bb.ancestors = a;
+                                if bb.root != hh && bb.root != u32::MAX {
+                                    let rec = RefBase {
+                                        root: bb.root,
+                                        path: bb.path.clone(),
+                                        ancestors: bb.ancestors.clone(),
+                                        base_mut: bb.kind == BorrowKind::Mut || bb.soft_shared,
+                                    };
+                                    let ok = match holder_base.get(&hh) {
+                                        None => {
+                                            holder_base.insert(hh, Some(rec.clone()));
+                                            true
+                                        }
+                                        Some(Some(prev)) => {
+                                            prev.root == rec.root && prev.path == rec.path
+                                        }
+                                        Some(None) => false,
+                                    };
+                                    if !ok && holder_base.contains_key(&hh) {
+                                        holder_base.insert(hh, None);
+                                    }
+                                }
+                                let id = facts.len();
+                                if bb.root != u32::MAX {
+                                    killed_by.entry(bb.root).or_default().push(id);
+                                }
+                                killed_by.entry(hh).or_default().push(id);
+                                facts.push(bb);
+                                stmt_new[bi][si].push(id);
+                            }
+                        }
                     }
                 }
             }
@@ -1428,6 +1532,62 @@ fn key_from_projections(ps: &[Projection], f: &MirFn) -> Vec<Segment> {
         return vec![Segment::Index];
     }
     ps.iter().map(seg_of).collect()
+}
+
+/// B6-R14（GAP-03 动态下标保守化）：取投影中「最后一个 Index 之前」的聚合前缀（Field 段）。
+/// - Vec 的 `ptr` 字段 + Deref 紧邻在 Index 前（`*v[i]`/`*s.v[i]`）→ 取 `ptr` 之前的 Field 段（裸 `v` → []；`s.v` → `[Field v]`）；
+/// - 否则取「最后一个 Deref 之后」的 Field 段（`arr[i]` → []；`s.arr[i]` → `[Field arr]`）。
+///
+/// 供运行时下标（`key == [Index]`，无法常量解析）做「整聚合代理事实」的路径（只覆盖该聚合/字段，不波及兄弟字段）。
+fn prefix_from_projections(ps: &[Projection]) -> Vec<Segment> {
+    let mut idx_pos: Option<usize> = None;
+    for (i, p) in ps.iter().enumerate() {
+        if matches!(p, Projection::Index { .. }) {
+            idx_pos = Some(i);
+        }
+    }
+    let Some(pos) = idx_pos else {
+        return ps.iter().map(seg_of).collect();
+    };
+    let vec_ptr = pos >= 2
+        && matches!(&ps[pos - 1], Projection::Deref { .. })
+        && matches!(&ps[pos - 2], Projection::Field { name, .. } if name == "ptr");
+    let upto = if vec_ptr { pos - 2 } else { pos };
+    let mut acc: Vec<Segment> = Vec::new();
+    for p in &ps[..upto] {
+        match p {
+            Projection::Deref { .. } => acc.clear(),
+            Projection::Field { name, .. } => acc.push(Segment::Field(name.clone())),
+            Projection::Index { .. } => {}
+        }
+    }
+    acc
+}
+
+/// B6-R14：`prefix_from_projections` 的段级版本（重借用路径回退用；规则同：取最后一个 Index 前的聚合 Field 前缀）。
+fn prefix_from_path(segs: &[Segment]) -> Vec<Segment> {
+    let mut idx_pos: Option<usize> = None;
+    for (i, s) in segs.iter().enumerate() {
+        if matches!(s, Segment::Index) {
+            idx_pos = Some(i);
+        }
+    }
+    let Some(pos) = idx_pos else {
+        return segs.to_vec();
+    };
+    let vec_ptr = pos >= 2
+        && matches!(segs[pos - 1], Segment::Deref)
+        && matches!(&segs[pos - 2], Segment::Field(n) if n == "ptr");
+    let upto = if vec_ptr { pos - 2 } else { pos };
+    let mut acc: Vec<Segment> = Vec::new();
+    for s in &segs[..upto] {
+        match s {
+            Segment::Deref => acc.clear(),
+            Segment::Field(n) => acc.push(Segment::Field(n.clone())),
+            Segment::Index => {}
+        }
+    }
+    acc
 }
 
 /// B6-R5：从函数 MIR 找局部唯一的常量整数赋值（`_9 = const 0u64`；Vec/数组下标中继局部）。

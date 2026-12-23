@@ -1157,3 +1157,103 @@ fn enum_nested_payload_and_field_vec_keep_base_loans() {
         &format!("{vs}fn main() i64 {{\n    let mut a: i64 = 1i64\n    let mut b: i64 = 2i64\n    let mut s = VS(vec_new())\n    vec_push(s.v, &mut a)\n    vec_push(s.v, &mut b)\n    let q: &mut i64 = &mut *s.v[0]\n    let n: i64 = *s.v[1]\n    *q = 6i64\n    return n + *q\n}}\n"),
     );
 }
+
+// ---------------------------------------------------------------- B6-R14（GAP-03）：运行时下标 + 多基聚合保守化
+/// B6-R14（GAP-03 续）：**运行时下标（无法常量解析的 Index）在混合基数组 / 引用元素 Vec 上保守全基**。
+/// 旧：`let q = &mut *arr[i]`（i 为参数/运行时值）在 `arr: [&mut i64; 2]` 上按最后元素基或整体路径挂事实，
+/// 写/读 `a`、`b`、`arr[0]`、`vec_push(v,..)`、`vec_len(v)` 等旧允许（Rust 因 i 未知按整聚合借用，全部拒绝）。
+/// 修（`check.rs` 创建期）：key 为 `[Index]` 且多基未解析时，补建「整聚合代理事实」（root=聚合根，path=聚合字段前缀，
+/// 覆盖 arr[i]/arr[0]/v[0]/len/push 等整聚合访问）+「逐元素基事实」（root=a/b，祖先 [聚合]++;
+/// 覆盖写/读 a、b、共享动态借用写 a）。`*q` 读写仍允许（多事实歧义 → 走 probe 自身）。
+/// 正例：仅 `*q=6`；q 最后一次使用后再写 a/b；结构体 `s.v[i]` 借用期间写兄弟字段 `s.x`；q 未使用（NLL）。
+#[test]
+fn runtime_index_multi_base_reborrow_keeps_element_loans() {
+    let rej = |name: &str, src: &str| {
+        let s = format!("{HEADER}\n{src}");
+        let (ok, err) = check(name, &s);
+        assert!(!ok, "[{name}] 应被拒绝：\n{s}");
+        assert!(
+            err.contains("E-BORROW-CONFLICT"),
+            "[{name}] 应含 E-BORROW-CONFLICT：{err}"
+        );
+    };
+    let acc = |name: &str, src: &str| {
+        let s = format!("{HEADER}\n{src}");
+        let (ok, err) = check(name, &s);
+        assert!(ok, "[{name}] 不应被拒绝：{err}\n{s}");
+    };
+    let arr = "fn f(i: u64) i64 {\n    let mut a: i64 = 1i64\n    let mut b: i64 = 2i64\n    let mut arr: [&mut i64; 2] = [&mut a, &mut b]\n";
+    let vec = "fn f(i: u64) i64 {\n    let mut a: i64 = 1i64\n    let mut b: i64 = 2i64\n    let mut v: Vec<&mut i64> = vec_new()\n    vec_push(v, &mut a)\n    vec_push(v, &mut b)\n";
+    let tail = "    return 0\n}\nfn main() i64 {\n    let n: i64 = f(0u64)\n    return n\n}\n";
+    let fs = "struct FS {\n    v: Vec<&mut i64>,\n    x: i64\n}\nfn f(i: u64) i64 {\n    let mut a: i64 = 1i64\n    let mut b: i64 = 2i64\n    let mut c: i64 = 3i64\n    let mut s = FS(vec_new(), 0i64)\n    vec_push(s.v, &mut a)\n    vec_push(s.v, &mut b)\n";
+    // 拒绝：运行时下标 q 活跃期间写/读任一元基、整体/元素访问、push/len。
+    rej(
+        "b6r14_arr_first_write_root",
+        &format!("{arr}    let q: &mut i64 = &mut *arr[i]\n    a = 5i64\n    *q = 6i64\n{tail}"),
+    );
+    rej(
+        "b6r14_arr_second_write_root",
+        &format!("{arr}    let q: &mut i64 = &mut *arr[i]\n    b = 5i64\n    *q = 6i64\n{tail}"),
+    );
+    rej(
+        "b6r14_arr_read_first_while_q",
+        &format!("{arr}    let q: &mut i64 = &mut *arr[i]\n    let x: i64 = a\n    *q = 6i64\n    return x\n}}\nfn main() i64 {{\n    let n: i64 = f(0u64)\n    return n\n}}\n"),
+    );
+    rej(
+        "b6r14_arr_elem_write_while_q",
+        &format!("{arr}    let mut c: i64 = 3i64\n    let q: &mut i64 = &mut *arr[i]\n    arr[0] = &mut c\n    *q = 6i64\n{tail}"),
+    );
+    rej(
+        "b6r14_arr_dyn_read_while_q",
+        &format!("{arr}    let q: &mut i64 = &mut *arr[i]\n    let x: i64 = *arr[i]\n    *q = 6i64\n    return x\n}}\nfn main() i64 {{\n    let n: i64 = f(0u64)\n    return n\n}}\n"),
+    );
+    rej(
+        "b6r14_vec_first_write_root",
+        &format!("{vec}    let q: &mut i64 = &mut *v[i]\n    a = 5i64\n    *q = 6i64\n{tail}"),
+    );
+    rej(
+        "b6r14_vec_second_write_root",
+        &format!("{vec}    let q: &mut i64 = &mut *v[i]\n    b = 5i64\n    *q = 6i64\n{tail}"),
+    );
+    rej(
+        "b6r14_vec_push_while_q",
+        &format!("{vec}    let mut c: i64 = 3i64\n    let q: &mut i64 = &mut *v[i]\n    vec_push(v, &mut c)\n    *q = 6i64\n{tail}"),
+    );
+    rej(
+        "b6r14_vec_len_while_q",
+        &format!("{vec}    let q: &mut i64 = &mut *v[i]\n    let n: u64 = vec_len(v)\n    *q = 6i64\n    return n as i64\n}}\nfn main() i64 {{\n    let n: i64 = f(0u64)\n    return n\n}}\n"),
+    );
+    rej(
+        "b6r14_shared_dyn_write_root",
+        &format!("{arr}    let q: &i64 = &*arr[i]\n    a = 5i64\n    return *q\n}}\nfn main() i64 {{\n    let n: i64 = f(0u64)\n    return n\n}}\n"),
+    );
+    // 正例：仅 *q 读写；q 末次使用后再写根；兄弟字段 s.x；q 未使用（NLL）；plain 数组 q 死后再写。
+    acc(
+        "b6r14_arr_q_write_only",
+        &format!("{arr}    let q: &mut i64 = &mut *arr[i]\n    *q = 6i64\n{tail}"),
+    );
+    acc(
+        "b6r14_arr_after_q_scope",
+        &format!("{arr}    let q: &mut i64 = &mut *arr[i]\n    *q = 6i64\n    a = 5i64\n    b = 7i64\n{tail}"),
+    );
+    acc(
+        "b6r14_vec_q_write_only",
+        &format!("{vec}    let q: &mut i64 = &mut *v[i]\n    *q = 6i64\n{tail}"),
+    );
+    acc(
+        "b6r14_vec_after_q_scope",
+        &format!("{vec}    let q: &mut i64 = &mut *v[i]\n    *q = 6i64\n    a = 5i64\n{tail}"),
+    );
+    acc(
+        "b6r14_field_vec_disjoint_sibling",
+        &format!("{fs}    let q: &mut i64 = &mut *s.v[i]\n    s.x = 5i64\n    *q = 6i64\n    return s.x\n}}\nfn main() i64 {{\n    let n: i64 = f(0u64)\n    return n\n}}\n"),
+    );
+    acc(
+        "b6r14_unused_q_write_root",
+        &format!("{arr}    let q: &mut i64 = &mut *arr[i]\n    a = 5i64\n{tail}"),
+    );
+    acc(
+        "b6r14_plain_arr_after_q_scope",
+        "fn f(i: u64) i64 {\n    let mut arr: [i64; 2] = [1i64, 2i64]\n    let q: &mut i64 = &mut arr[i]\n    *q = 6i64\n    arr[0] = 5i64\n    return arr[0]\n}\nfn main() i64 {\n    let n: i64 = f(0u64)\n    return n\n}\n",
+    );
+}

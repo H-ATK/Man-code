@@ -157,6 +157,13 @@
 - **回归**：`crates/lanc/tests/const_array_len.rs`（17 负例）、`crates/lanc/tests/const_len_expr.rs`（表达式正例 + 22 负例）、`l-types` 单测、`const_eval_ops.rs`/`const_eval_float_cast.rs`（共享语义）、`grammar_contract`（G-S-27..30）。
 - **证据**：`docs/l9.5/gl-11a-const-array-len-2026-12-19.md`、`docs/l9.5/gl-11a-const-len-expr-2026-12-19.md`、21 §253/§254。
 
+## P-179（B6-R14，GAP-03）：运行时下标 + 多基聚合——整聚合代理事实 + 逐元素基事实（`*q` 仍允许）
+- **缺口**：R7 只解析“唯一常量局部”下标；真正运行时下标（参数/计算值，`key_from_projections` → `[Index]`）在 `[&mut i64; 2]`/`Vec<&mut i64>` 上旧允许写/读 a、b、arr[0]、vec_push、vec_len（Rust 因 i 未知按整聚合借用 → 全拒）。
+- **修**（`check.rs` 创建期）：`hb` 为 None 且 `key == [Index]` → 用 `prefix_from_projections`/`prefix_from_path` 求聚合字段前缀（裸 `v`/`arr` → `[]`；`s.v` → `[Field v]`；`s.arr` → `[Field arr]`）；从 `field_base` 收集同根、键以 `Field("#...")` 结尾、前缀匹配的全部元素基 → 补建 ① 整聚合代理事实 `root=h, path=prefix` ② 逐元素基事实 `root=eb.root, path=eb.path, anc=[h]+eb.ancestors`。
+- **坑**：① 同语句**主事实**（root=h/[Index,Deref]）与代理事实自冲突 → 代理事实 `ancestors` 要含本语句 `holders`（跳过 holder 在祖先里的旧事实）——否则 `let q=&mut *arr[i]; *q=6` 直接报冲突；② `*q` 读写允许依赖 q 持**多事实** → `holder_fact` 歧义 → `map_read_place` 返回 None → 回退 probe root=q（若改 holder_fact 取首条会破坏）；③ 代理路径必须是**聚合字段前缀**（`s.v`）而非 root `[]`——否则 `s.x` 写被误报（Rust 按字段 disjoint）；④ 收集元素基只取前缀匹配的键（`s.[Field v,#i]`），否则别的 Vec 字段被误纳入；⑤ `key` 在 `field_base.get(&(b.root, key.clone()))` 后被比较 → 先 clone（否则 moved error）；⑥ doc 的 `/// - ...` 列表后跟非缩进行触发 clippy `doc list item without indentation` → 加空 `///` 行；⑦ 调试可临时加 `MAN_DBG_FACTS` eprintln 看 facts/holder_base/field_base（已移除）；⑧ 同基 plain 数组已有 `[Index]` 键（R5）→ `hb` 命中，不触发新路径；常量/常量局部下标仍精确；⑨ borrow_soundness 55→56 同步 B2（2 处）+ tests 1788 + evidence -Update；⑩ 测试程序需 `fn f(i: u64)` + `main` 调 `f(0u64)`（main 无参数；`let i = 0u64` 会被 R7 常量传播解析成常量 → 测不到运行时路径！）。
+- **测试**：`runtime_index_multi_base_reborrow_keeps_element_loans`（10 拒 + 7 允）；`borrow_soundness` 56/56；ref_container/for/array_elem_flags/array_init/method_receiver/box_heap/closure_owned_capture/move_borrow 全过；`clippy -p l-borrow` 通过；`evidence -CheckOnly` OK。
+- **位置**：`crates/l-borrow/src/check.rs`、`crates/lanc/tests/borrow_soundness.rs`；证据 `docs/l9.5/gap-03-runtime-index-multi-base-2026-12-24.md`；21 §414；B6 台账 R14。
+
 ## P-178（B6-R13，GL-11c）：浮点查找——`contains`/`position` 用 `fcmp oeq`（NaN≠NaN）；`bsearch` 用 R12 总序（NaN 最大）
 - **缺口**：R12 后 `Vec<f64>`/`f32` 可 `vec_sort`，但 `vec_contains`/`vec_position`/`vec_binary_search` 仍 `E-UNSUPPORTED`。
 - **语义**：`vec_contains`/`vec_position` = IEEE `fcmp oeq`（NaN 不等于任何值 → false/-1；-0/+0 相等）；`vec_binary_search` = 同 R12 排序总序（NaN 最大：非 NaN < NaN → 右移；NaN 元素 > 非 NaN 键 → 左移；NaN 键遇 NaN 元素视为相等；-0/+0 相等）。
