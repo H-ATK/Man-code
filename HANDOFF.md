@@ -44,6 +44,15 @@
 - **用户 Windows VM**：`Man-F04-Win11-BIOS` 用户手动安装中（Windows 11 Setup 需 Shift+F10 LabConfig 绕过；命令见上）；安装完成/桌面后告知；**F-04 Windows 仍 OPEN**。
 - 暂停期间：不启动新任务/新轮次/子智能体；C 归档/B5 不入 C+1 不变；C+1 待 independent/Lead 冻结；P0 不 waiver；L2。**中午见。**
 
+## ☀️ 11:30 恢复后进展：task-21 完成；F-01 签核关闭；C+1 冻结；F-04 Windows 验收中
+
+- **independent task-21 / P7 `09a3da67` 完成（25 发现/关闭 11；P0 0）**：C+1 身份/范围/审计/EV；**关闭 11**（P1 4：IR-05/15/20/**IR-07**；P2 7：IR-13/14/17/18/19/21/**IR-23**）；**IR-22 → FIXED_AWAITING_REVIEW**；**REL-06 接受关闭**（源 F=`1f0e715c`/标识 E=`6881e9a3`）；**GL11D-06 维持 PARTIAL**（tree-equiv 仅证据漂移）；新增 **IR-24 [P2] H3-overnight missing**、**IR-25 [P2] verify md 6205 vs 实际 6213B 笔误**；C 历史无 SBOM 保留不回填；Inno 内部未读=限制；self-consistency=限制。
+- **Lead 签核**：**F-01 关闭（CLOSED_BY_REVIEW，带限制：C 历史无 SBOM、Inno 内部未读、self-consistency；F-04 非 F-01 必要）**；F-03/F-04/F-02/H3/29 FI/P0 仍 OPEN。
+- **候选 C+1 冻结**：**E=`6881e9a3`**（源 F=`1f0e715c`，base C=`b1d569b8`）；C+1 载体 `Man大文件\candidate-c1-6881e9a3`（+audit/README）；C 归档 `candidate-C-b1d569b8` 保留；dev-latest 不再作 C/C+1 载体；B5-R1–R22 不入 C+1。
+- **F-04 Windows 验收（进行中）**：用户手动装好 Win11（`Man-F04-Win11-BIOS`；Windows 11 Enterprise LTSC Eval build 26100；本地管理员 `man`）；PS Direct 连通；C+1 full/portable/Inno/sums/provenance 已拷入 guest `C:\Users\man\Desktop\ManTest`（sha 与归档一致：full cc9a3e62…/portable aebc2a56…/Inno 37c8137e…/sums a04457ee…/prov 50182398…）；**正在跑离线 full(--version/doctor/hello) + Inno 静默安装/安装后 doctor/hello/卸载零残留 + portable**；结果出后交 verify 复审 + independent 作为 F-04 Windows 证据；**F-04 仍 OPEN** 直至完成/关闭意见。
+- **verify 恢复**：Fedora/Rocky clean VM（F-04/F-02）+ C+1 clean VM/离线/回滚；IR-25 文档笔误更正；C+1/E 不移动；只 add 自己范围。
+- **主线 B5-R23+ 恢复**（B5-R22 `cb484e32` 测试 1769；B5 不入 C+1）；**Gate-L NOT PASSED；1.0 未完成；无发布；P0 不 waiver；L2**。
+
 ## ▶️ 2026-12-23 11:23 用户恢复（“开始。win11 装好了”）
 
 - **暂停解除**：用户 11:23 指示恢复；independent **task-21 已启动**（C+1/EV/F-04/F-01/REL-06/GL11D-06 最终收口，L2 只读）；verify 恢复 **Fedora/Rocky clean VM（F-04/F-02）** 与 **C+1 clean VM/离线/回滚**；主线 B5-R23+ 由用户/主线恢复；B5 不入 C+1。
