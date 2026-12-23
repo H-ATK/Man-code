@@ -2448,8 +2448,12 @@ impl Checker<'_> {
                                 // 查找值 `&str`/`&String` 隐式转 `&str`）。
                                 let is_string_elem =
                                     matches!(self.types.data(elem), TyData::String);
+                                // B6-R13（GL-11c）：浮点查找（与 R12 排序总序配套：NaN 最大、-0/+0 相等）。
+                                let is_float_elem =
+                                    matches!(self.types.data(elem), TyData::Float { .. });
                                 let kind_ok = is_str_elem
                                     || is_string_elem
+                                    || is_float_elem
                                     || matches!(
                                         self.types.data(elem),
                                         TyData::Int { .. } | TyData::Bool | TyData::Char
@@ -2460,12 +2464,12 @@ impl Checker<'_> {
                                             codes::UNSUPPORTED,
                                             args[0].span,
                                             format!(
-                                                "`{name}` 只支持整数/`bool`/`char`/`&str`/`String` 元素，`Vec<{}>` 不支持",
+                                                "`{name}` 只支持整数/浮点/`bool`/`char`/`&str`/`String` 元素，`Vec<{}>` 不支持",
                                                 self.type_name(elem)
                                             ),
                                         )
                                         .with_help(
-                                            "浮点/结构体/枚举查找未实现；`String`/`&str` 按内容比较；可手写循环或用 `str_contains`/`str_find`",
+                                            "结构体/枚举查找未实现；浮点按 NaN 最大总序（`vec_contains`/`vec_position` 用 `fcmp oeq`，NaN 不相等；`vec_binary_search` 用同 `vec_sort` 总序：NaN 最大、-0/+0 相等）；`String`/`&str` 按内容比较",
                                         ),
                                     );
                                     return Some(ret);

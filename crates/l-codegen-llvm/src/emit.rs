@@ -5943,6 +5943,7 @@ fn emit_vec_helpers(mir: &Mir, types: &TypeTable, out: &mut String) {
                 if matches!(types.data(*inner), l_types::TyData::Str)
         );
         let is_string = matches!(types.data(elem), l_types::TyData::String);
+        let is_float = matches!(types.data(elem), l_types::TyData::Float { .. });
         let x_ty = if is_string {
             "{ i8*, i64 }".to_string()
         } else {
@@ -5970,6 +5971,24 @@ fn emit_vec_helpers(mir: &Mir, types: &TypeTable, out: &mut String) {
              \x20 %lt = icmp slt i32 %c, 0\n\
              \x20 %gt = icmp sgt i32 %c, 0\n"
                 .to_string()
+        } else if is_float {
+            // B6-R13（GL-11c）：浮点二分按 R12 排序总序（NaN 最大；-0/+0 相等）：
+            // lt = (val 非 NaN ∧ key NaN) ∨ (都非 NaN ∧ val < key)；gt = (val NaN ∧ key 非 NaN) ∨ (都非 NaN ∧ val > key)。
+            format!(
+                "  %vn = fcmp uno {ty} %val, %val\n\
+                 \x20 %xn = fcmp uno {ty} %x, %x\n\
+                 \x20 %nv = xor i1 %vn, true\n\
+                 \x20 %nx = xor i1 %xn, true\n\
+                 \x20 %both = and i1 %nv, %nx\n\
+                 \x20 %vlt = fcmp olt {ty} %val, %x\n\
+                 \x20 %vgt = fcmp ogt {ty} %val, %x\n\
+                 \x20 %b = and i1 %nv, %xn\n\
+                 \x20 %a = and i1 %vn, %nx\n\
+                 \x20 %blt = and i1 %both, %vlt\n\
+                 \x20 %bgt = and i1 %both, %vgt\n\
+                 \x20 %lt = or i1 %blt, %b\n\
+                 \x20 %gt = or i1 %bgt, %a\n"
+            )
         } else if matches!(types.data(elem), l_types::TyData::Int { signed: true, .. }) {
             format!("  %lt = icmp slt {ty} %val, %x\n  %gt = icmp sgt {ty} %val, %x\n")
         } else {
@@ -6020,6 +6039,7 @@ fn emit_vec_helpers(mir: &Mir, types: &TypeTable, out: &mut String) {
                 if matches!(types.data(*inner), l_types::TyData::Str)
         );
         let is_string = matches!(types.data(elem), l_types::TyData::String);
+        let is_float = matches!(types.data(elem), l_types::TyData::Float { .. });
         let x_ty = if is_string {
             "{ i8*, i64 }".to_string()
         } else {
@@ -6042,6 +6062,9 @@ fn emit_vec_helpers(mir: &Mir, types: &TypeTable, out: &mut String) {
              \x20 %el = extractvalue { i8*, i64, i64 } %val, 1\n\
              \x20 %eq = call i1 @__man_str_eq(ptr %ed, i64 %el, ptr %xd, i64 %xl)\n"
                 .to_string()
+        } else if is_float {
+            // B6-R13（GL-11c）：浮点相等用 IEEE `fcmp oeq`（-0/+0 相等；NaN 不等于 NaN）。
+            format!("  %eq = fcmp oeq {ty} %val, %x\n")
         } else {
             format!("  %eq = icmp eq {ty} %val, %x\n")
         };
@@ -6083,6 +6106,7 @@ fn emit_vec_helpers(mir: &Mir, types: &TypeTable, out: &mut String) {
                 if matches!(types.data(*inner), l_types::TyData::Str)
         );
         let is_string = matches!(types.data(elem), l_types::TyData::String);
+        let is_float = matches!(types.data(elem), l_types::TyData::Float { .. });
         let x_ty = if is_string {
             "{ i8*, i64 }".to_string()
         } else {
@@ -6105,6 +6129,9 @@ fn emit_vec_helpers(mir: &Mir, types: &TypeTable, out: &mut String) {
              \x20 %el = extractvalue { i8*, i64, i64 } %val, 1\n\
              \x20 %eq = call i1 @__man_str_eq(ptr %ed, i64 %el, ptr %xd, i64 %xl)\n"
                 .to_string()
+        } else if is_float {
+            // B6-R13（GL-11c）：浮点相等用 IEEE `fcmp oeq`（-0/+0 相等；NaN 不等于 NaN）。
+            format!("  %eq = fcmp oeq {ty} %val, %x\n")
         } else {
             format!("  %eq = icmp eq {ty} %val, %x\n")
         };

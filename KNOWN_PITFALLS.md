@@ -157,6 +157,14 @@
 - **回归**：`crates/lanc/tests/const_array_len.rs`（17 负例）、`crates/lanc/tests/const_len_expr.rs`（表达式正例 + 22 负例）、`l-types` 单测、`const_eval_ops.rs`/`const_eval_float_cast.rs`（共享语义）、`grammar_contract`（G-S-27..30）。
 - **证据**：`docs/l9.5/gl-11a-const-array-len-2026-12-19.md`、`docs/l9.5/gl-11a-const-len-expr-2026-12-19.md`、21 §253/§254。
 
+## P-178（B6-R13，GL-11c）：浮点查找——`contains`/`position` 用 `fcmp oeq`（NaN≠NaN）；`bsearch` 用 R12 总序（NaN 最大）
+- **缺口**：R12 后 `Vec<f64>`/`f32` 可 `vec_sort`，但 `vec_contains`/`vec_position`/`vec_binary_search` 仍 `E-UNSUPPORTED`。
+- **语义**：`vec_contains`/`vec_position` = IEEE `fcmp oeq`（NaN 不等于任何值 → false/-1；-0/+0 相等）；`vec_binary_search` = 同 R12 排序总序（NaN 最大：非 NaN < NaN → 右移；NaN 元素 > 非 NaN 键 → 左移；NaN 键遇 NaN 元素视为相等；-0/+0 相等）。
+- **修**：`l-hir/check.rs` 加 `is_float_elem`、`kind_ok`、文案「整数/浮点/…」+ help；`l-codegen-llvm/emit.rs` 三 helper 加 `is_float`；eq 分支 `format!("  %eq = fcmp oeq {ty} %val, %x\n")`；bsearch 分支：`%vn/%xn=fcmp uno`、`%vlt/%vgt=fcmp olt/ogt`、`%b=%nv∧%xn`、`%a=%vn∧%nx`、`%both=%nv∧%nx`、`%lt=(%both∧%vlt)∨%b`、`%gt=(%both∧%vgt)∨%a`；测试：f64 负例全改 `Vec<Box<i64>>`（值 `box_new(1i64)`）；新增 `vec_search_float_run_and_gate`。
+- **坑**：① contains/position 的 NaN **不相等**，bsearch 的 NaN **视为最大/相等**——两种语义不同，别互相套用；文档写明；② bsearch 的 lt/gt 必须用 `fcmp olt/ogt`（不是 `fcmp lt`——NaN 会乱）；③ `%b`（val 非 NaN ∧ key NaN → val < key）与 `%a`（val NaN ∧ key 非 NaN → val > key）别写反；④ 三 helper 各自都要 `is_float`（`is_string` 出现 3 处，一起加）；⑤ eq 的 float 分支在 `is_string` 后、`icmp eq` 前；bsearch 的 float 分支在 `is_string` 后、`Int signed` 前；⑥ `format!` 插值 `{ty}`；⑦ 原 `Vec<f64>` 负例（4 处：bsearch_noncopy、search_f64_neg、find_f64、find_f64_position）必须换 `Vec<Box<i64>>`（`Vec<Box<i64>>` 不支持；值 `box_new(1i64)`）；⑧ NaN 键 bsearch 返回中点遇见的 NaN 下标（len=5、[ -1,2,3.5,NaN,NaN ] → 4；依赖 mid 序列，不保证首个）；⑨ 负例 tuple 正则匹配用 `"name",` 无需前导 `(`（tuple 的 `(` 在上一行）。
+- **测试**：`vec_search_float_run_and_gate`（输出 `true false 2 1 2 0 -1| true false 2 -1 2 -1 4| true 2`）；`checks` 405→406（1 ignored）；测试 1786→1787；`vec_` 38 测试全过；`clippy -p l-hir -p l-codegen-llvm` 通过；`evidence -CheckOnly` OK（B2 `checks` 406/1 ignored 同步）。
+- **位置**：`crates/l-hir/src/check.rs`、`crates/l-codegen-llvm/src/emit.rs`、`crates/lanc/tests/checks.rs`；证据 `docs/l9.5/gl-11c-vec-search-float-2026-12-24.md`；21 §413；B6 台账 R13。
+
 ## P-177（B6-R12，GL-11c）：浮点 `vec_sort`——NaN 最大总序（`fcmp uno`+`ogt` 组合）；`{ty}` 须 `format!` 插值
 - **缺口**：`vec_sort` 支持整数/`bool`/`char`/`&str`/`String` 后，`Vec<f64>`/`Vec<f32>` 仍 `E-UNSUPPORTED`；浮点需定 NaN 语义。
 - **修**：`l-hir/check.rs` `sortable` 加 `Float`（文案「整数/浮点/…」+ help 写 NaN 语义）；`l-codegen-llvm/emit.rs` helper `Float` 比较：`%pn=fcmp uno prev,prev`、`%kn=fcmp uno key,key`、`%pgt=fcmp ogt prev,key`、`%gt=(%pn∧¬%kn)∨(¬%pn∧¬%kn∧%pgt)` → **NaN 排最后**、-0/+0 相等（稳定）；测试 f64 负例改 `Vec<Box<i64>>`，新增 `vec_sort_float_run_and_gate`。
