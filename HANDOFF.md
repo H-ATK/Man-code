@@ -33,6 +33,17 @@
 >
 > 🧭 **C+1 对齐 runbook**：`docs/l9.5/candidate-c1-alignment-runbook-2026-12-23.md`（字段/命令/C 树基线/验证/关闭顺序/风险；C+1 尚未创建）。
 
+## ⏸️ 09:25 C+1 本轮已收尾；暂停至中午（用户 09:00 指示）
+
+- **C+1 release `51212950776` completed/success**（workflow_dispatch；candidate-c1；head E=`6881e9a3`；01:17:24Z；linux-full + windows-full jobs success）。**9 项已下载归档** `Man大文件\candidate-c1-6881e9a3`（+ readonly audit dir `candidate-c1-6881e9a3-audit`、ARCHIVE-SHA256/README；687.9MB；C 归档不动）。
+- **C+1 审计（verify，main `f6637c1d`，18 文件）**：Strict `-Strict -AuditLinuxInternals -ExpectCommit 6881e9a3` → **findings 0**；`audit-packages.py` → **0**（tar/deb SBOM 9,762B SPDX-2.3/LicenseRef-MITNC/14 files/15 rels；manifest commit=E/files=15；LICENSE 5,165B）；**WSL rpm 6.0.1 → 23 PASS/0 FAIL**（30 路径含两 SBOM、%{LICENSE}=MITNC、payload E+LLVM 23.1.7、doctor 0/0、--root 零残留）；Windows full/portable manifest commit=E/SBOM/License 一致（Inno 内部未读=限制）；provenance commit=E/run=51212950776/sums_ok/audit0/is_signed=false/is_release=false；**repo manifest/counts commit=F（源约定；tests=1749/1753/6/1747/1749/2 实测于 C+1）**。
+- **C+1 CI `51203987608`**：四 job 全 success；linux-full audit notice 1636/0/6/144/0；windows doctor 0/0。
+- **C+1 readiness `verify-release-readiness-2026-12-23-c1`**：**EVIDENCE_PRESENT 4（REL-01/02/06/GL11D-07）/PARTIAL 21/MISSING 1（REL-07）/ENV_BLOCKED 4/BLOCKED 1/DEFECT 0**；`release_gate_ready=false`；REL-06 源 F/标识 E 待 independent；GL11D-06 PARTIAL tree-equiv；REL-04 PARTIAL（C+1 clean VM 未跑）；GL10-S4/GL11D-08 PARTIAL；**Gate-L NOT PASSED；1.0 未完成；无发布**。EV p13：**ok9/stale4（CONFORMANCE、REALBENCH×2、ELF tree-equiv）/missing1（H3-OVERNIGHT）/drift4**；tree_equiv 6。
+- **F 状态**：**F-01 OPEN**（C+1 真实包 SBOM/许可齐全；关闭建议交 independent task-21 + Lead/用户签核；C 冻结无 SBOM 限制保留、Inno 内部未读、self-consistency）；**F-03/F-04/IR-22/F-02 余项/H3-overnight OPEN**；H2 单批；不写通过；C 与 C+1 分开；B5 不入 C+1；post-C 实验仅引用。
+- **暂停状态**：verify 已提交 `f6637c1d` 并暂停（poller 退出/Fedora 停/无 Fedora 证据/无遗留进程）；独立 task-21 未启动；Lead 暂停至中午；**中午恢复后优先**：independent **task-21**（C+1/EV/F-04/F-01/REL-06/GL11D-06 复核）→ F-01/F-03 关闭意见 → Fedora/Rocky clean VM（F-04/F-02）→ C+1 clean VM/离线/回滚 → Windows VM 用户手动安装验收。
+- **用户 Windows VM**：`Man-F04-Win11-BIOS` 用户手动安装中（Windows 11 Setup 需 Shift+F10 LabConfig 绕过；命令见上）；安装完成/桌面后告知；**F-04 Windows 仍 OPEN**。
+- 暂停期间：不启动新任务/新轮次/子智能体；C 归档/B5 不入 C+1 不变；C+1 待 independent/Lead 冻结；P0 不 waiver；L2。**中午见。**
+
 ## ⏸️ 2026-12-23 09:00 用户指示：其他 AI 本轮结束后暂停，中午再开始
 
 - **暂停范围**：主线、verify-release、independent-review、repair、docs 等**本轮结束后暂停**；Lead 收尾 C+1 当前轮/本次交接后也暂停；**中午恢复**。
