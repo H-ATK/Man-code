@@ -47,3 +47,11 @@ powershell -NoProfile -ExecutionPolicy Bypass -File dist\windows\clean-sdk-link-
 - 依赖包内 SDK 版本（`um` 计数/部分 lib 名随 SDK 版本变化；本机 10.0.26100.0：um=454；CI runner 若 SDK 不同可调 `-MinUmLibs` 与核心列表）。
 - `-WithInstaller` 会写 `HKCU:\Software\ManLangCleanSdk\Environment`（测试键）并在结束时删除；不改真实用户 PATH；安装默认到 temp 前缀（`/DIR`）；需要本机 Inno Setup 6 已安装（仅编译 Inno 时需要；smoke 自身只运行已有安装器）。
 - 不替代 clean VM（F-04）；不验证升级/回滚/持久 clean Windows/Inno 内部；portable（slim，无内置 libs）不在本 smoke 范围。
+
+## 6. 追加（修复 483）：`-RequireAll28`（28 个 release lib 全断言）
+
+- 新增开关 `-RequireAll28`：默认只断言 12 个核心 release lib + `um`≥440（跨 SDK 版本安全）；加 `-RequireAll28` 则断言旧过滤误排的 **28 个 release lib 全在**（缺失会列出）。C+2 审计/CI 建议：
+  `powershell -File dist\windows\clean-sdk-link-smoke.ps1 -FullZip <C+2 full.zip> -Installer <C+2 Inno> -WithInstaller -RequireAll28 -ExpectCommit <C+2> -Json <out>`
+- 实测（2026-12-23）：修复 full（`c4582a3d…`）`-RequireAll28` → **ALL PASS**（`all 28 previously-excluded release libs present`）；旧 C+1 full（`cc9a3e62…`）→ **FAIL 15**（`28/28 … MISSING`）。
+- 逐项复核（JSON `docs/l6/repair-483-f04-28-release-libs-2026-12-23.json`）：旧 C+1 full `um`=426、28 个 0 在；修复 full `um`=454、28/28；修复 Inno 安装树 `um`=454、28/28 + `Uuid.Lib`。
+- 说明：本机 full zip 由 PS5.1 `Compress-Archive` 产出 → 条目 `\`（C+1/C+2 CI zip 为 `/`）；`Expand-Archive`/Inno/smoke 均按解压后目录工作，兼容两种分隔符。
