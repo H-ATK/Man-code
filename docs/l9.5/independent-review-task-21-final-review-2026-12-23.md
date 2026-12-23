@@ -160,3 +160,13 @@
 - **本评审未跑**：cargo/check/QEMU/VM/构建/安装器/WSL；未改被审对象/C/C+1/归档；只读归档/JSON/git/API；只写 `docs/l9.5/independent-review-*`；无 token。
 - **不作为通过依据**：VM≠真机/clean VM≠物理；self-consistency≠构建来源/签名；候选 C+1≠Gate-L/1.0/发布；B5 证据不计入 C/C+1；dev-latest≠C+1。
 - **结论**：**Gate-L NOT PASSED；1.0 NOT COMPLETE；NOT READY TO RELEASE；无发布；P0 不 waiver；L2；候选 C+1（E=6881e9a3/源 F=1f0e715c）发布面一致可审计，但 F-04/F-03/F-02/H3/P0 未完成，不宣告通过。**
+
+---
+
+## 12. Lead 签核与收尾（2026-12-23，P7 后；记录）
+
+- **F-01 关闭（IR-07 → `CLOSED_BY_REVIEW`）**：Lead 签核，带已记录限制——C 历史无 SBOM 不回填、Inno 内部未读、审计 self-consistency；F-04 非 F-01 元数据必要。**F-03/F-04/F-02/H3/29 FI/P0 仍 OPEN**。
+- **候选 C+1 冻结：E=`6881e9a3`（源 F=`1f0e715c`，base C=`b1d569b8`）**；C 归档 `Man大文件\candidate-C-b1d569b8` 保留；**C+1 载体=`Man大文件\candidate-c1-6881e9a3`**；dev-latest 不再作 C+1/C 载体；**B5-R1–R22 不入 C+1**。
+- tree-equiv 逐项接受、REL-06 关闭、GL11D-06 维持 PARTIAL。
+- F-04 Windows 用户已装 Win11（Hyper-V BIOS VM `Man-F04-Win11-BIOS`），Lead 正在跑 full/Inno/portable/离线验收；Fedora/C+1 clean VM verify 恢复；**F-04 证据到位后再复核 F-03/F-04 关闭意见**。
+- 本报告 P7 结论（关闭 11、P0 0、F-01 建议→已签核关、C+1 收口就绪）**保持有效**；不宣告 Gate-L/1.0/发布；P0 不 waiver；L2。

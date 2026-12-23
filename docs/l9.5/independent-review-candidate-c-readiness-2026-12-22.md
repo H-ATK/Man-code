@@ -279,3 +279,10 @@
 ### 9.3 结论
 **候选 C+1（E=`6881e9a3`/源 F=`1f0e715c`/base C=`b1d569b8`）发布面一致、可审计（9 项 + SBOM/许可 + 审计/CI/release + 归档），F-01 建议关闭；但 F-03/F-04/F-02/H3/P0/GAP-25 未完成，不宣告 C+1 通过/Gate-L/1.0/发布；C+1 冻结与 F-01 签核待 Lead/用户。**
 
+### 9.4 Lead 签核（2026-12-23，P7 后收尾）
+- **F-01 关闭**（IR-07 `CLOSED_BY_REVIEW`，带已记录限制：C 历史无 SBOM 不回填、Inno 内部未读、审计 self-consistency；F-04 非 F-01 元数据必要）。**F-03/F-04/F-02/H3/29 FI/P0 仍 OPEN**。
+- **候选 C+1 冻结：E=`6881e9a3`（源 F=`1f0e715c`，base C=`b1d569b8`）**；C 归档 `candidate-C-b1d569b8` 保留；**C+1 载体=`Man大文件\candidate-c1-6881e9a3`**；dev-latest 不再作 C+1/C 载体；**B5-R1–R22 不入 C+1**。
+- tree-equiv 逐项接受、REL-06 关闭、GL11D-06 维持 PARTIAL。
+- F-04 Windows 用户已装 Win11（Hyper-V BIOS VM `Man-F04-Win11-BIOS`），Lead 正在跑 full/Inno/portable/离线验收；Fedora/C+1 clean VM 由 verify 恢复；**F-04 证据到位后再复核 F-03/F-04 关闭意见**；不宣告 Gate-L/1.0/发布；P0 不 waiver；L2。
+- **C+1 收口余项**：F-04 证据（Windows 交互/clean VM/Fedora/arm64/物理）→ F-03/F-04 关闭意见；H3-overnight（IR-24）；F-02 余项/29 FI；IR-22 限制接受/F-06；IR-25 文档；main manifest/candidate_c 对齐 C+1 与 IR-12/16 残余；L2/L3、R-09/GAP-31、GAP-25/GL-11/1.0/P0。
+

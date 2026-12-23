@@ -143,7 +143,7 @@
 | IR-04 | P1 | **FIXED_AWAITING_REVIEW** | EV p13 9 ok/4 tree-equiv/1 missing/4 drift；REL-06/counts/manifest 接受；余 H3-overnight（IR-24）、tree-equiv 未重生成、F-04、IR-22 |
 | IR-05 | P1 | **CLOSED_BY_REVIEW** | C+1 CI 51203987608（linux-full blocking 1636/0/6/144）；C 绑定保留；401 限制接受；GAP-25 整体不关 |
 | IR-06 | P1 | **OPEN** | F-04：clean Linux VM 41P/12F（环境 1+工具 11、0 产品缺陷）；C+1 clean VM/Fedora/Windows 交互/arm64/物理待；VM 标 VM；真机 ENV_BLOCKED |
-| IR-07 | P1 | **CLOSED_BY_REVIEW（建议关闭；待 Lead/用户签核）** | C+1 真实包 Windows+Linux SBOM/LICENSE（rpm %{LICENSE}=MITNC）；发布说明 MITNC/SBOM；C 历史无 SBOM 保留；Inno 内部/自洽限制；F-04 非元数据必要；F-03/F-04/F-02/H3 仍 OPEN |
+| IR-07 | P1 | **CLOSED_BY_REVIEW（Lead 签核 2026-12-23；F-01 已关）** | C+1 真实包 Windows+Linux SBOM/LICENSE（rpm %{LICENSE}=MITNC）；发布说明 MITNC/SBOM；限制入册：C 历史无 SBOM 不回填、Inno 内部未读、审计 self-consistency；F-04 非元数据必要；**F-03/F-04/F-02/H3 仍 OPEN** |
 | IR-08 | P1 | **FIXED_AWAITING_REVIEW** | C+1 候选集审计就绪（9 项/Strict/audit-packages/rpm WSL/SBOM）；余 F-04、IR-22 余限、F-02、H3、EV tree-equiv/签核；不写"F-03 全关" |
 | IR-09 | P1 | **PARTIAL** | task-21 已做；L2；R-09/GAP-31 未签；L3 未定；C+1 未冻结发布；F-01 关闭待签核 |
 | IR-10 | P2 | **PARTIAL** | C+1 release/CI API 核；归档/审计/provenance；GHA 原始日志 401（Linux 按 Lead 接受）；R-06 回填；H3 |
@@ -161,7 +161,9 @@
 | **IR-24** | **P2（新）** | **OPEN** | H3-overnight/多晚 soak 缺（EV-H3-OVERNIGHT missing；-Hours 8 未跑；H3 5×/3×、H2 单批 30 例已有）；不伪造 8h |
 | **IR-25** | **P2（新）** | **OPEN** | verify C+1 full-audit md §2 表 provenance 6,205B（C 值）vs 实际 6,213B/`50182398…`（JSON/archive/integrity 正确）；文档笔误；建议更正；非阻断 |
 
-**P7 计数**：`CLOSED_BY_REVIEW` **11**（P1 4：IR-05/15/20/**IR-07 建议待签核**；P2 7：IR-13/14/17/18/19/21/23）；**P0 0 关闭**；`FIXED_AWAITING_REVIEW` 4（IR-04、IR-08、IR-16、IR-22）；`PARTIAL` 4（IR-09、IR-10、IR-11、IR-12）；`OPEN` 6（IR-01/02/03 P0；IR-06 P1；IR-24、IR-25 P2）；共 **25 发现**；**Gate-L NOT PASSED / 1.0 未完成 / NOT READY TO RELEASE / P0 不 waiver / L2 / 候选 C+1 未宣告通过/未发布**。
+**P7 计数**：`CLOSED_BY_REVIEW` **11**（P1 4：IR-05/15/20/**IR-07（Lead 签核 F-01 关闭）**；P2 7：IR-13/14/17/18/19/21/23）；**P0 0 关闭**；`FIXED_AWAITING_REVIEW` 4（IR-04、IR-08、IR-16、IR-22）；`PARTIAL` 4（IR-09、IR-10、IR-11、IR-12）；`OPEN` 6（IR-01/02/03 P0；IR-06 P1；IR-24、IR-25 P2）；共 **25 发现**；**Gate-L NOT PASSED / 1.0 未完成 / NOT READY TO RELEASE / P0 不 waiver / L2 / 候选 C+1 未宣告通过/未发布**。
+
+> **Lead 签核（2026-12-23，P7 后收尾）**：① **F-01 关闭（IR-07 `CLOSED_BY_REVIEW`）**，带已记录限制：C 历史无 SBOM 不回填、Inno 内部未读、审计 self-consistency；F-04 非 F-01 元数据必要；**F-03/F-04/F-02/H3/29 FI/P0 仍 OPEN**。② **候选 C+1 冻结：E=`6881e9a3`（源 F=`1f0e715c`，base C=`b1d569b8`）**；C 归档保留；C+1 载体=`Man大文件\candidate-c1-6881e9a3`；dev-latest 不再作 C+1/C 载体；**B5-R1–R22 不入 C+1**。③ tree-equiv 逐项接受、REL-06 关闭、GL11D-06 维持 PARTIAL。④ F-04 Windows 用户已装 Win11、Lead 正在跑 full/Inno/portable/离线验收；Fedora/C+1 clean VM verify 恢复；**F-04 证据到位后再复核 F-03/F-04 关闭意见**；不宣告 Gate-L/1.0/发布；P0 不 waiver；L2。
 
 | ID | 严重度 | 首期结论（摘要） | 当前状态 | 本轮复核要点（2026-12-22 17:2x） | Owner | 关闭条件（摘要） |
 |---|---|---|---|---|---|---|
