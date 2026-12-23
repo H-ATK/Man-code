@@ -26,3 +26,11 @@
   3. **29 例 FI（0/29）**——verify/主线准备执行计划，区分可执行/ENV_BLOCKED/需演练；F-02 断电/磁盘满配合。
   4. **P0/GAP-25/GL-11（主线优先）**：主线 B5-R24+；P0 IR-01/02/03；GAP-25/H3；29 FI；Gate-L 仍远。
   5. F-02 余项/IR-29/D16 文档/测试对齐；arm64/physical 限制；F-04 关闭记录；C+2 冻结保持、非 release-ready/无发布。
+
+## 4. Rocky 10/9 收尾（verify `c67acac3`；本轮结束，已暂停）
+
+- **Rocky 10.3（RHEL 10 等效；glibc 2.39+；clean fresh overlay；QEMU TCG；离线；C+2 资产 E2）→ 33 PASS / 0 FAIL / 1 NOTE**：rpm 原生 `rpm -ivh` exit0、30 路径、`%{LICENSE}`=MITNC、`rpm -q/-V`、`/usr/bin/lanc --version`=E2+LLVM 23.1.7、doctor 0/0、manifest E2、SBOM 两路径一致 MITNC、LICENSE MITNC、`rpm -e` 零残留、用户文件保留；tar install/version/LLVM/doctor/SBOM/new hello/uninstall 零残留；NOTE：lanc run hello TCG 环境。→ **RHEL/Rocky 10+ 支持**（用户已接受边界）。
+- **Rocky 9.9（RHEL 9 等效；glibc 2.34）→ 不支持（真实兼容性边界，双证）**：lanc weak GLIBC_2.39 not found；bundled LLVM/libstdc++ 需 GLIBC_2.38/2.36；doctor 1 error；可装/new/卸载但 LLVM 不可用；rpm 首测失败为 overlay rpmdb 污染（非包缺陷）。→ **RHEL/Rocky 9 不支持并文档化**；不为此开 C+3（用户未选）。
+- 证据：`verify-f04-rocky-rhel-clean-vm-2026-12-23.{md,json}` + raw/diag/images（`c67acac3`）；镜像 9.9 `4f88f420…`/10.3 `68eae06d…` 官方 CHECKSUM 匹配；P5 §22/事实索引 §5.21 `rhel_rocky`。
+- **F-04 关门口径（用户已签核“带限制关闭”）**：限制=arm64 clean VM 未跑、物理/真机、物理 air-gap、Inno 内部未直接读、硬断电/磁盘满（F-02）、clean Win11 同一 VM/无 checkpoint、**RHEL/Rocky 9 不支持（文档化）**；**实际 F-04 关闭记录待恢复后落库 + independent 最终复核**；不写 F-04“全过”；**F-03 仍 OPEN**（F-02/H3/29 FI/P0 等）。
+- **verify 已暂停**（本轮结束；自有 QEMU/overlay 已清；无待提交；HEAD/远端 `c67acac3`；锁 absent）；**全部 AI 本轮结束并暂停**；Lead 记录后暂停。恢复后：F-04 带限制关闭记录 → independent F-04/F-03 最终复核（含 IR-29/D16）→ H3 8h overnight → 29 FI → P0/GAP-25/GL-11（主线 B5-R24+）→ F-02 余项。
