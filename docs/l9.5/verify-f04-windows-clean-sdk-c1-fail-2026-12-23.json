@@ -1,0 +1,99 @@
+{
+    "schema":  "man-clean-sdk-link-smoke/v1",
+    "generated_at":  "2026-12-23T12:49:02+08:00",
+    "tool":  "scripts/verify-clean-sdk-link-smoke.ps1",
+    "full_zip":  "C:\\Users\\20823\\Desktop\\Man大文件\\candidate-c1-6881e9a3\\man-lang-0.1.0-x86_64-pc-windows-msvc-full.zip",
+    "full_zip_bytes":  153457026,
+    "mode":  "inventory+hello",
+    "manifest":  {
+                     "kind":  "portable-zip-full",
+                     "commit":  "6881e9a3d0b5be7d5e9daeed5185c2c8c0a4bbf12a7972fc89382479b09c3482",
+                     "llvm":  "23.1.7",
+                     "crt":  "bundled (lib/man/msvc/lib/x64: msvc+ucrt+um+clang)",
+                     "files":  448
+                 },
+    "inventory":  {
+                      "entries":  449,
+                      "libs":  436,
+                      "um":  426,
+                      "ucrt":  6,
+                      "msvc":  3,
+                      "clang":  1,
+                      "uuid_lib_leafs":  [
+
+                                         ],
+                      "min_um_libs":  454,
+                      "um_ok":  false,
+                      "required_missing":  [
+                                               "uuid.lib",
+                                               "dxguid.lib",
+                                               "mfuuid.lib",
+                                               "ADSIid.Lib",
+                                               "amstrmid.lib",
+                                               "dsound.lib",
+                                               "hid.lib",
+                                               "taskschd.lib"
+                                           ],
+                      "required_ok":  false,
+                      "all28_required":  true,
+                      "all28_missing":  [
+                                            "ADSIid.Lib",
+                                            "amstrmid.lib",
+                                            "d3dcsxd.lib",
+                                            "dmprocessxmlfiltered.lib",
+                                            "dsound.lib",
+                                            "dxguid.lib",
+                                            "fileextd.lib",
+                                            "FrameDyd.Lib",
+                                            "gpmuuid.lib",
+                                            "hid.lib",
+                                            "mbnapi_uuid.lib",
+                                            "mfuuid.lib",
+                                            "muiload.lib",
+                                            "PhotoAcquireUID.lib",
+                                            "Svcguid.Lib",
+                                            "t2embed.lib",
+                                            "taskschd.lib",
+                                            "TranscodeImageUID.lib",
+                                            "Uuid.Lib",
+                                            "vds_uuid.lib",
+                                            "vss_uuid.lib",
+                                            "wbemuuid.lib",
+                                            "wcmguid.lib",
+                                            "WiaGuid.Lib",
+                                            "winscard.lib",
+                                            "wmcodecdspuuid.lib",
+                                            "wsbapp_uuid.Lib",
+                                            "wuguid.lib"
+                                        ],
+                      "all28_ok":  false
+                  },
+    "failures":  [
+                     "um libs 426 \u003c expected min 454 (C/C+1 bug: 28 d.lib-ending SDK libs excluded; SDK 10.0.26100.0 has 454)",
+                     "required libs missing: uuid.lib, dxguid.lib, mfuuid.lib, ADSIid.Lib, amstrmid.lib, dsound.lib, hid.lib, taskschd.lib",
+                     "28 required d.lib-ending SDK libs missing: ADSIid.Lib, amstrmid.lib, d3dcsxd.lib, dmprocessxmlfiltered.lib, dsound.lib, dxguid.lib, fileextd.lib, FrameDyd.Lib, gpmuuid.lib, hid.lib, mbnapi_uuid.lib, mfuuid.lib, muiload.lib, PhotoAcquireUID.lib, Svcguid.Lib, t2embed.lib, taskschd.lib, TranscodeImageUID.lib, Uuid.Lib, vds_uuid.lib, vss_uuid.lib, wbemuuid.lib, wcmguid.lib, WiaGuid.Lib, winscard.lib, wmcodecdspuuid.lib, wsbapp_uuid.Lib, wuguid.lib",
+                     "exception: clang 失败："
+                 ],
+    "clean_env":  {
+                      "host_vs_or_sdk_detected":  true,
+                      "cleared_env":  [
+                                          "LIB",
+                                          "INCLUDE",
+                                          "LIBPATH",
+                                          "VCINSTALLDIR",
+                                          "VCToolsInstallDir",
+                                          "WindowsSdkDir",
+                                          "WindowsSdkVerBinPath",
+                                          "UniversalCRTSdkDir",
+                                          "MAN_LLVM",
+                                          "MAN_HOME"
+                                      ],
+                      "neutralized_to":  "C:\\__no_sdk__",
+                      "note":  "SDK env vars 置为不存在目录（抑制 clang 经 env 发现 VS/SDK；与 repair-482 clean-sdk smoke 同法）→ 仅用包内 bundled libs；clean Win11 真机/无 VS-SDK 才是最终 clean 证明；本机验证为 env 代理"
+                  },
+    "hello":  {
+                  "version":  "lanc 0.1.0 (commit 6881e9a3d0b5be7d5e9daeed5185c2c8c0a4bbf12a7972fc89382479b09c3482)\r\nLLVM 23.1.7\r\nhost x86_64-pc-windows-msvc",
+                  "doctor":  "[ok]   D1 lanc 0.1.0 @ C:\\Users\\20823\\AppData\\Local\\Temp\\man-clean-sdk-124902\\bin\\lanc.exe\r\n[ok]   D2 MAN_HOME C:\\Users\\20823\\AppData\\Local\\Man\r\n[skip] D3 std 未安装（C:\\Users\\20823\\AppData\\Local\\Man\\lib\\man\\std）—— v1 还没有 std（L8 交付），这不是错误\r\n[ok]   D4 llvm-as 23.1.7（C:\\Users\\20823\\AppData\\Local\\Temp\\man-clean-sdk-124902\\lib\\man\\llvm\\bin\\llvm-as.exe）\r\n[ok]   D5 ld.lld LLD 23.1.7 (https://github.com/llvm/llvm-project 6532c21545b74e8dbc62183785d397da73e2442e) (compatible with GNU linkers)（C:\\Users\\20823\\AppData\\Local\\Temp\\man-clean-sdk-124902\\lib\\man\\llvm\\bin\\ld.lld.exe）\r\n[ok]   D6 clang clang version 23.1.7 (https://github.com/llvm/llvm-project 6532c21545b74e8dbc62183785d397da73e2442e)（C:\\Users\\20823\\AppData\\Local\\Temp\\man-clean-sdk-124902\\lib\\man\\llvm\\bin\\clang.exe）\r\n[ok]   D7 默认 target x86_64-pc-windows-msvc\r\n[skip] D8 没给 `--target`，跳过目标检查\r\n[ok]   D9 包缓存 C:\\Users\\20823\\AppData\\Local\\Man\\cache\r\n[ok]   D10 `lanc lsp` 握手成功（initialize → serverInfo）\r\n[ok]   D11 `--check` 冒烟源通过\r\n[ok]   D12 mans.toml / mans.lock 一致\r\n[skip] D13 交叉 target 包（§18.4b）还没交付；host 目标已由 D7 覆盖\r\n[skip] D14 磁盘余量检查未实现（要先定全量包体积基线）\r\n[ok]   D16 便携包完整（校验 448 个文件）\r\n[skip] D15 doctor 默认不联网（§3.9.9）；联网检查只在 `component install` 前做\r\n\r\n0 errors, 0 warnings"
+              },
+    "verdict":  "FAIL"
+}

@@ -16,6 +16,14 @@
 - **注意（C+2 审计项）**：① 重建 full 的 manifest.commit 仍=E（lanc=E；非候选）——**C+2 必须用 C+2 标识重打**；② zip 条目分隔符：Python 读原始均为 `/`，但 .NET/PowerShell 读修复重建 zip 的 `FullName` 返回 `\`（C+1 发布 zip 为 `/`）→ 已把 inventory 脚本归一化；C+2 审计需确认 manifest/doctor/解包行为一致（Windows 解包无影响；如 C+2 release zip 由 runner 生成通常为 `/`）；③ 修复 WIP 未加 `ucrtd.osmode*`（debug osmode 仍含，旧 zip 同；非阻断）与更多 required（如 dxguid/mfuuid/kernel32；建议，非阻断）；④ **clean Win11 实测仍必需**（修复方未在 clean Win11 实跑；本机 clean-SDK 为 env 代理）；⑤ C+2 组成/分支/标识由 Lead 定（若含 `dist/windows/clean-sdk-link-smoke.ps1` + docs/evidence，diff 范围按 Lead 定核对；仍须无 B5/crates/CI）。
 - **C+2 复审前不写通过**；F-04/F-03/IR-08/IR-26/IR-27 保持 OPEN 直至 clean Win11 + V-481 + independent P8 复核。
 
+## 1.2 verify clean-SDK smoke（本线；12:5x 已备并预验；env 代理；非 clean Win11）
+
+- `scripts/verify-clean-sdk-link-smoke.ps1` 已增强：`-RequireAll28`（28 个 d.lib 结尾 release lib 逐项断言）+ `<b>um≥454 / required 0 missing / uuid≥1</b>`；`-RunHello` 将 `LIB/INCLUDE/LIBPATH/VC*/WindowsSdk*/UniversalCRTSdk*` 置为不存在目录 `C:\__no_sdk__`、PATH 仅 System32/Windows、移除 MAN_LLVM/MAN_HOME（与 repair-482 clean-sdk smoke 同法；**env 代理**；真 clean 证明仍以 clean Win11 为准，`-RequireCleanSdk` 会 warning）。
+- **预验（fix-482 重建 full `c4582a3d…`，非候选）**：`-InventoryOnly -RequireAll28` → **PASS**（um=454、libs=464、uuid=9、28/28、required 0 missing）；`-RunHello -RequireAll28` → **PASS**（hello build+run；`verify-f04-windows-clean-sdk-fix482-2026-12-23.json`）。
+- **F2P（C+1 full `cc9a3e62…`）**：`-InventoryOnly -RequireAll28` → **FAIL**（um 426<454；required 8 missing；28/28 missing；`verify-f04-windows-clean-sdk-c1-fail-2026-12-23.json`）；`-RunHello -RequireAll28` → **FAIL**（`clang 失败`；uuid.lib 缺失）。
+- **C+2 待做**：C+2 full zip 到归档后跑 `-InventoryOnly -RequireAll28`（应 PASS：um=454/libs=464/uuid≥1/28/28）、`-RunHello -RequireAll28`（host env 代理；clean Win11 由 Lead 做 `-RunHello -RequireCleanSdk`/full+Inno hello）；Inno 内部/安装树由 clean Win11 与 repair smoke `-RequireAll28` 覆盖。
+- 证据保存：`verify-f04-windows-clean-sdk-fix482-2026-12-23.json`、`verify-f04-windows-clean-sdk-c1-fail-2026-12-23.json`。
+
 ## 2. C+2 发布/归档后审计（与 C+1 V-481 同口径 + Windows 修复项）
 
 1. **release**：candidate-c2 分支 @C+2 release（workflow_dispatch；FIFO；`completed/success`；jobs linux-full + windows-full）；release/run/CI 快照；provenance commit=标识、sums_ok、audit findings=0、is_signed/is_release=false。

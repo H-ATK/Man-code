@@ -1,0 +1,368 @@
+{
+  "schema": "man-candidate-c2-integrity/v1",
+  "generated_at": "2026-12-23T13:07:44+08:00",
+  "operator": "并行 AI-2 verify-release (task-14)",
+  "candidate": {
+    "label": "C+2",
+    "release_identifier": "be292d70",
+    "release_identifier_full": "be292d707f52b8bc54568d8424d517691de4a24ac1e49927df1992e77d01c250",
+    "release_identifier_ref": "origin/candidate-c2 = E2；C+2 候选/发布标识",
+    "source_commit": "dee27428",
+    "source_commit_full": "dee27428c2d942bf12b9d0e796db7703c3a3d7cddf16ada5d47d97e7fc3b8d53",
+    "source_ref": "F2b = 源/打包 commit（C+1 E + repair 482/483：dist/package.ps1 + dist/windows/clean-sdk-link-smoke.ps1 + docs/l7/release-clean-sdk-link-smoke.md）",
+    "base_candidate": "6881e9a3",
+    "base_ref": "C+1 E=6881e9a3（缺陷候选；C+1 归档保留）；C=b1d569b8 固定；C/C+1 归档不动",
+    "intermediate_commits": {
+      "F2": "849fe8df",
+      "F2_ref": "F2 = C+1 E + repair 482（package.ps1 + smoke + docs）",
+      "F2b": "dee27428",
+      "F2b_ref": "F2b = F2 + repair 483（smoke -RequireAll28 + docs）"
+    },
+    "b5_excluded": true,
+    "b5_commits_ancestor_of_E2": {
+      "8e24c6b7": false,
+      "8367cf96": false,
+      "bed8fdb6": false,
+      "5c7dcd92": false,
+      "5528a7b7": false,
+      "e35b22e2": false,
+      "f48c7220": false,
+      "dc73f6c2": false,
+      "f56194ea": false
+    },
+    "note": "C+2 = C+1 E + F2b（2 代码文件 + 1 文档）+ E2（manifest/EV/counts/gate docs 3）；无 B5/crates/Cargo/CI；dist/linux 同 C+1；B5-R1–R23+ 不入 C+2；C/C+1 归档保留、不移动；post-C 实验仅引用"
+  },
+  "topology": {
+    "log": [
+      "be292d70 docs(candidate-c2): C+2 证据 E2——gate attempt2 实测 1749/0/6（tests 1753/ignored6/reruns2；attempt1 1 test flake 单跑过）；manifest.commit=F2b=dee27428、candidate C+2/F-05/EV；C+2 release/clean Win11/审计/P8 待；C/C+1/B5 不动",
+      "dee27428 fix(dist): C+2 源 F2b——clean-SDK link smoke 增 -RequireAll28（repair 483；28 release libs 断言）+ 文档；base F2=849fe8df；仍无 B5/crates/CI",
+      "849fe8df fix(dist): C+2 源/打包 F2——repair 482 Windows SDK release libs 修复（package.ps1 显式 debug 清单→um 454；requiredLibs 守卫）+ clean-SDK link smoke；base C+1 E=6881e9a3；无 B5/crates/CI",
+      "6881e9a3 docs(candidate-c1): 证据/清单对齐——C+1 source F=1f0e715c 全量门 1749/0/6（tests 1753/ignored 6/reruns 2）；manifest.commit=F（源 commit；自引用限制）、tests=1749、candidate_c/F-05/EV 更新；C+1 未见 release/审计/independent；C/B5 不动",
+      "1f0e715c fix(dist): 修复 481——Linux tar/deb/rpm 补 SBOM/许可一致性（F-01/IR-22；post-C；C+1 候选；C=b1d569b8 不动）",
+      "b1d569b8 ﻿fix(dist): 修复 AI 477——F-02 余项：D61 卸载空中间目录残留修复 + 硬杀/手工恢复探针——①旧 install.ps1 Ensure-Dir 用 New-Item -Force 建祖先但 Record-Dir 只记叶子→卸载残留空中间目录（旧安装器×新 smoke：\\lib,\\sub,\\lib\\man,\\lib\\man\\llvm；真实 full 包留 lib\\man\\llvm、msvc\\lib\\x64 等骨架→D61 零残留不成立）；修：Ensure-Dir 收集 root 内缺失各级目录→创建→浅→深逐一 Record-Dir（manifest dirs 含中间层；卸载最深先删）；install-upgrade-smoke 新增断言「卸载后仅剩用户文件/无空产品目录」；验证：新安装器×upgrade smoke ALL PASS、旧安装器(HEAD)×新 smoke FAILED（residue 列表）、install-smoke/install-snapshot 回归 ALL PASS；②硬杀探针（-Force 升级中途 TerminateProcess，B 含 200MB blob；~2.3s 强杀）：自动回滚不发生（catch/EXIT trap 不执行）、旧 manifest 已删/lanc=B/README 缺/blob 在/A-only 缺/用户文件在；备份目录保留（%TEMP%\\man-upgrade-backup-*，8 文件）；手工恢复实测：备份 files\\*+manifest 覆盖→A hash 全对（problems=[]）、删 B 残留 blob、补 PATH、-Uninstall→仅剩用户文件/PATH 恢复；如实：硬杀无自动恢复（仅备份+手工）、磁盘不足/只读回滚未实测；③temp 复扫（-MinAgeHours 0.5 -DirsOnly）：清 60 项/3.1MB 当日门残留目录，余 10 文件日志；④F-05 请求待主线/Lead 应用（run 510/511；dev-latest 仍无新 portable/provenance）；证据 docs/l6/repair-477-*、索引 477、acceptance §0.4 加 21:40 复核、d61 doc §3d；待修 F-02/临时目录更新",
+      "3b779ee8 docs(status): task-18 完成验收（P5 随 a2443e97 入库、same=True；IR-20 CLOSED；IR-05/15 FIXED；IR-21 OPEN）；IR-05/15 接受 artifact 401 限制待 C 绑定+独立签核；候选 C 目标 a2443e97 待 release 511 绿+dev-latest 一致集；release 511 pending；锁空闲"
+    ],
+    "E2_parent": "dee27428",
+    "F2b_parent": "849fe8df",
+    "F2_parent": "6881e9a3",
+    "E1_parent": "1f0e715c",
+    "origin_candidate_c2": "be292d70",
+    "origin_main": "408cea7f"
+  },
+  "tree_hashes": {
+    "E2": "9f5faf84a257dc05aa7c8c2291396d60a8c03726899670cd2acc1eabbb978f84",
+    "F2b": "3c8019c75887d8daf562fdbd298f3d12f9b3be990ee2eb020a65150345793fb7",
+    "F2": "a7bf59e36da01ed2db3b2eaa99e9ff287e8d6f8e02ca14be12a76b130573398c",
+    "E1": "7fb21c65a18917b0da481f8973a01b37f73eb5396d53c5244c21d676bdb0bca0",
+    "C": "2e0d472ef3f93b37939793b5adf1a45e7ed9953a7ff9863c4a699d300221eb81",
+    "crates": {
+      "C": "09c077b04aa44cd7db948c601e096ad9cbb823a0f0ff3c4878285b649c7dd765",
+      "E1": "09c077b04aa44cd7db948c601e096ad9cbb823a0f0ff3c4878285b649c7dd765",
+      "F2b": "09c077b04aa44cd7db948c601e096ad9cbb823a0f0ff3c4878285b649c7dd765",
+      "E2": "09c077b04aa44cd7db948c601e096ad9cbb823a0f0ff3c4878285b649c7dd765"
+    },
+    "Cargo_toml": {
+      "C": "4f961616f778ddc7754a2ddeadce232106d0abb0195ee9b645ba135e5c2b9438",
+      "E1": "4f961616f778ddc7754a2ddeadce232106d0abb0195ee9b645ba135e5c2b9438",
+      "E2": "4f961616f778ddc7754a2ddeadce232106d0abb0195ee9b645ba135e5c2b9438"
+    },
+    "Cargo_lock": {
+      "C": "18015eac93dcf8076e2e9c6ece13d8fea4e0ecc2c647f54b192c68ced8bddc41",
+      "E1": "18015eac93dcf8076e2e9c6ece13d8fea4e0ecc2c647f54b192c68ced8bddc41",
+      "E2": "18015eac93dcf8076e2e9c6ece13d8fea4e0ecc2c647f54b192c68ced8bddc41"
+    },
+    "dist_linux": {
+      "C": "6ca8b51eb1585ba8a1252da92593c24b58a4bb9dc967cf74acc01f58d17bd171",
+      "E1": "37b5ac17d16880bdeebcf8276f175f7a4fe3b6e422b5cd99254ebc7208bed2cb",
+      "E2": "37b5ac17d16880bdeebcf8276f175f7a4fe3b6e422b5cd99254ebc7208bed2cb"
+    },
+    "github": {
+      "C": "e07f8344cd898786ee6df61b4ed8e491a099df09743892f0f36e8be3346c46fc",
+      "E1": "e07f8344cd898786ee6df61b4ed8e491a099df09743892f0f36e8be3346c46fc",
+      "E2": "e07f8344cd898786ee6df61b4ed8e491a099df09743892f0f36e8be3346c46fc"
+    }
+  },
+  "diffs": {
+    "C_to_F": {
+      "files": [
+        "dist/linux/audit-packages.py",
+        "dist/linux/install-smoke.sh",
+        "dist/linux/install-snapshot.sh",
+        "dist/linux/install-upgrade-smoke.sh",
+        "dist/linux/make-deb.py",
+        "dist/linux/make-rpm.py",
+        "dist/linux/make-sbom.py",
+        "dist/linux/package-full.sh",
+        "dist/linux/package_meta.py",
+        "dist/linux/sbom-smoke.sh"
+      ],
+      "count": 10,
+      "non_dist_linux": []
+    },
+    "F_to_E1": {
+      "files": [
+        "docs/l9.5/candidate-c1-gate-2026-12-23.md",
+        "docs/l9.5/evidence-counts.json",
+        "status/manifest.json"
+      ],
+      "count": 3
+    },
+    "E1_to_F2": {
+      "files": [
+        "dist/package.ps1",
+        "dist/windows/clean-sdk-link-smoke.ps1",
+        "docs/l7/release-clean-sdk-link-smoke.md"
+      ],
+      "count": 3
+    },
+    "F2_to_F2b": {
+      "files": [
+        "dist/windows/clean-sdk-link-smoke.ps1",
+        "docs/l7/release-clean-sdk-link-smoke.md"
+      ],
+      "count": 2
+    },
+    "F2b_to_E2": {
+      "files": [
+        "docs/l9.5/candidate-c2-gate-2026-12-23.md",
+        "docs/l9.5/evidence-counts.json",
+        "status/manifest.json"
+      ],
+      "count": 3
+    },
+    "E1_to_E2": {
+      "files": [
+        "dist/package.ps1",
+        "dist/windows/clean-sdk-link-smoke.ps1",
+        "docs/l7/release-clean-sdk-link-smoke.md",
+        "docs/l9.5/candidate-c2-gate-2026-12-23.md",
+        "docs/l9.5/evidence-counts.json",
+        "status/manifest.json"
+      ],
+      "count": 6
+    },
+    "E1_to_E2_crates_cargo_ci_checkps1": [],
+    "E1_to_E2_dist_linux": []
+  },
+  "manifest_at_E2": {
+    "commit": "dee27428",
+    "commit_equals_source_F2b": true,
+    "tests": 1749,
+    "candidate_c": {
+      "id": "C+2",
+      "status": "candidate-c2 分支；C+2 release/clean Win11/审计/independent P8 待完成；未发布",
+      "base_candidate": "b1d569b8",
+      "base_candidate_c1": "6881e9a3",
+      "source_commit": "dee27428c2d942bf12b9d0e796db7703c3a3d7cddf16ada5d47d97e7fc3b8d53",
+      "source_short": "dee27428",
+      "base_note": "C 归档 candidate-C-b1d569b8、C+1 归档 candidate-c1-6881e9a3 保留（C/C+1 为缺陷证据，不返工）；C+2 载体 Man大文件\\candidate-c2-<E2>",
+      "b5_excluded": true,
+      "ir23": "B5-R1–R23+ 不入 C/C+1/C+2",
+      "change_scope": "dist/package.ps1（SDK release libs 修复：显式 debug 仅 ucrtd/libucrtd；um 454）+ dist/windows/clean-sdk-link-smoke.ps1（含 -RequireAll28）+ docs/l7/release-clean-sdk-link-smoke.md；无 crates/CI/check.ps1",
+      "counts": "C+2 实测：gate attempt2 1749 passed/0 failed/6 ignored；tests 1753/ignored 6/cargo-passed 1747/reruns 2（与 C/C+1 一致）；attempt1 1 test flake 已记录",
+      "gate_doc": "docs/l9.5/candidate-c2-gate-2026-12-23.md",
+      "open": [
+        "F-03",
+        "F-04",
+        "F-02 余项",
+        "IR-26",
+        "IR-27",
+        "IR-22",
+        "H3-overnight",
+        "P0 IR-01/02/03",
+        "29 FI"
+      ],
+      "manifest_note": "commit=源/打包 F2b=dee27428；证据/发布 commit E2 仅 manifest/EV/counts/gate；候选/发布标识=E2；C+2 counts 实测于 C+2 source tree；C+1 E 不移动。"
+    },
+    "f05_candidate_c2": "pending；repair 482/483 修复后重打；C+2 release/clean Win11 full+Inno build hello/9 项/审计/P8 待完成",
+    "release_status": "NO_RELEASED_VERSION（尚无任何已发布版本；C+2 候选未发布；Gate-L 未过；1.0 未完成；发布由用户决定）",
+    "note": "manifest.commit=F2b（源/打包 commit）；C+2 候选/发布标识=E2；tests=1749（C+2 attempt2 实测）；资产在 E2 构建时 commit=E2"
+  },
+  "counts_at_E2": {
+    "commit": "dee27428c2d942bf12b9d0e796db7703c3a3d7cddf16ada5d47d97e7fc3b8d53",
+    "commit_equals_source_F2b": true,
+    "generated_at": "2026-12-23T12:45:30+08:00",
+    "totals": {
+      "tests": 1753,
+      "ignored": 6,
+      "cargo_passed": 1747,
+      "gate_expected": 1749,
+      "explicit_ignored_reruns": 2
+    },
+    "note": "C+2 实测（attempt2；attempt1 1 test flake 单跑过）：1753/6/1747/1749/2；不抄 C/C+1/B5"
+  },
+  "gate": {
+    "doc": "docs/l9.5/candidate-c2-gate-2026-12-23.md",
+    "branch": "candidate-c2",
+    "source_commit": "dee27428",
+    "attempt1": {
+      "window": "2026-12-23 12:19:41 -> 12:27:28",
+      "result": "FAILED exit 1",
+      "failure": "no_alloc_rejects_indirect_calls（单测；单独重跑通过；疑似并行负载 flake；如实记录）"
+    },
+    "attempt2": {
+      "window": "2026-12-23 12:28:45 -> 12:45:04 (~979s)",
+      "result": "QUALITY GATE PASSED / exit 0",
+      "passed": 1749,
+      "failed": 0,
+      "ignored": 6,
+      "counts": {
+        "tests": 1753,
+        "ignored": 6,
+        "cargo_passed": 1747,
+        "gate_expected": 1749,
+        "explicit_ignored_reruns": 2
+      },
+      "qemu_boot_smoke": "PASS",
+      "qemu_8_of_8": "未单列；不宣称 8/8"
+    },
+    "measured_on_c2_source_tree": true
+  },
+  "ci": {
+    "runs": [
+      {
+        "id": 51244156779,
+        "head": "849fe8df",
+        "status": "completed/success",
+        "jobs": "four success"
+      },
+      {
+        "id": 51247221910,
+        "head": "dee27428",
+        "status": "completed/success",
+        "jobs": "four success"
+      },
+      {
+        "id": 51249876607,
+        "head": "be292d70",
+        "status": "snapshot in_progress; API rate limit resets 13:46 -> backfill"
+      }
+    ],
+    "snapshot": "docs/l9.5/verify-candidate-c2-ci-2026-12-23.json"
+  },
+  "release": {
+    "status": "completed",
+    "conclusion": "success",
+    "run_id": 51250121568,
+    "event": "workflow_dispatch",
+    "branch": "candidate-c2",
+    "head": "be292d707f52b8bc54568d8424d517691de4a24ac1e49927df1992e77d01c250",
+    "created_at": "2026-12-23T04:47:25Z",
+    "updated_at": "2026-12-23T04:59:20Z（dev-latest updated；provenance generated 04:59:18Z）",
+    "provenance_commit": "be292d70",
+    "sums_ok": true,
+    "audit_findings": 0,
+    "is_signed": false,
+    "is_release": false,
+    "jobs": "linux-full + windows-full（Lead 确认；API rate limit 13:46 重置后回填 jobs 明细）",
+    "note": "C+2 release 成功；9 项一致；Strict/audit/WSL/clean-SDK/clean Win11 证据见 C+2 审计；候选/发布标识=E2、源 F2b；C/C+1 归档不动"
+  },
+  "archive": {
+    "c_status": "Man大文件/candidate-C-b1d569b8 不动",
+    "c1_status": "Man大文件/candidate-c1-6881e9a3 保留不动",
+    "c2_archive": "C:\\Users\\20823\\Desktop\\Man大文件\\candidate-c2-be292d70",
+    "c2_audit_dir": "C:\\Users\\20823\\Desktop\\Man大文件\\candidate-c2-be292d70-audit",
+    "c2_nine_items": [
+      {
+        "name": "man-lang_0.1.0_amd64.deb",
+        "bytes": 172850022,
+        "sha256": "a1bf8ec856e06debfb89b2e35a2de2d9b48c31f465debe85d30cccc0988f3861"
+      },
+      {
+        "name": "man-lang-0.1.0-1.x86_64.rpm",
+        "bytes": 129311749,
+        "sha256": "d57859f566813e07d2b18631836acbf82721656949a227ae9efaeb20d2e15411"
+      },
+      {
+        "name": "man-lang-0.1.0-linux-x86_64-full.tar.gz",
+        "bytes": 174039594,
+        "sha256": "b5d58f0dbc1c5aa8fe3915f312b11f5a05da26c19c75c0353b7629355d463efe"
+      },
+      {
+        "name": "man-lang-0.1.0-x86_64-pc-windows-msvc-full.zip",
+        "bytes": 157188490,
+        "sha256": "2bf9c95a150dca22a77ac14974dc5bf5be1a5f71bdeaf14daa45a43d7bd6f970"
+      },
+      {
+        "name": "man-lang-0.1.0-x86_64-pc-windows-msvc-portable.zip",
+        "bytes": 1839481,
+        "sha256": "a40e4a18beacee4d38789472486308ca4a2cf41f087a822c8fe2ce8daeafcc16"
+      },
+      {
+        "name": "ManLang-Setup-0.1.0-x64.exe",
+        "bytes": 91259524,
+        "sha256": "faef1cec0533ab40089c81ce508b1263c64da715384d10ae044a5e09578632b8"
+      },
+      {
+        "name": "SHA256SUMS",
+        "bytes": 514,
+        "sha256": "88ff6f05c64beabaa59eca75444d534a35eca5759686d94e308824f1aa537029"
+      },
+      {
+        "name": "SHA256SUMS-linux",
+        "bytes": 291,
+        "sha256": "0a6015ac95df78c9f802696e4a5006356b8f5667fc32aa697fdca8008c3b3e0a"
+      },
+      {
+        "name": "release-provenance.json",
+        "bytes": 6213,
+        "sha256": "9dd0bf9845be105da564952dc2f41772fb6c17739134897805cb694d5965fcfb"
+      }
+    ],
+    "c2_archive_sha256": "ARCHIVE-SHA256.json",
+    "c2_readme": "ARCHIVE-README.md"
+  },
+  "c1_defect_context": {
+    "c1_release": 51212950776,
+    "c1_archived": "Man大文件/candidate-c1-6881e9a3",
+    "c1_defect": "IR-26 P1：C/C+1 full/Inno 缺 uuid.lib + 28 d.lib 结尾 SDK lib；IR-27 P2：CI/clean-PATH 未捕获；C+2 修复",
+    "fix_482": "f56194ea（package.ps1 + clean-sdk smoke + docs）；fix-483 bd28f3ed（28-lib 逐项 + -RequireAll28）；C+2 F2b 含两代码文件 + 文档"
+  },
+  "clean_sdk_expectation": {
+    "result": "ACTUAL: C+2 full inventory PASS（um 454/libs 464/uuid 9/28/28/required 0）；env 代理 -RunHello PASS；repair smoke C+2 full+Inno PASS 56/0；clean Win11 Lead PASS",
+    "evidence": [
+      "verify-f04-windows-clean-sdk-c2-inventory-2026-12-23.json",
+      "verify-f04-windows-clean-sdk-c2-2026-12-23.json",
+      "verify-f04-windows-clean-sdk-repair-smoke-c2-2026-12-23.json"
+    ]
+  },
+  "f_status": {
+    "F-01": "CLOSED_BY_REVIEW（Lead 签核；元数据独立）",
+    "IR-22": "FIXED_AWAITING_REVIEW",
+    "IR-26": "OPEN（待 C+2 clean Win11/inventory/independent 复核）",
+    "IR-27": "OPEN（clean-SDK smoke/CI 建议；C+2 含 smoke）",
+    "F-03": "OPEN（IR-08 重开；待 C+2 复测 + independent/Lead）",
+    "F-04": "OPEN（Windows 未通过 C+1；C+2 clean Win11 待 Lead；Fedora 28/0=C；C+1 clean Linux 59/0=C+1；C+2 clean Linux/C+2 clean Win11 待）",
+    "F-02": "OPEN（余项）",
+    "H3": "OPEN（H3-overnight）",
+    "29_FI": "OPEN",
+    "P0": "OPEN"
+  },
+  "limits": [
+    "C+2 尚未 release/冻结最终；Gate-L NOT_PASSED；1.0 未完成；无发布；P0 不 waiver",
+    "C+2 源 F2b 含 package.ps1 修复 + clean-SDK smoke（-RequireAll28）+ docs；无 B5/crates/Cargo/CI；dist/linux 同 C+1",
+    "clean Win11 实测由 Lead 做；inventory/clean-SDK 仅部分替代；验证证据待补",
+    "C+1/C 归档保留、不移动；C+1 非 release-ready；C+2 不写通过；B5 不入 C+2；post-C 实验仅引用"
+  ],
+  "next": [
+    "C+2 release dispatch（用户）→ 下载 9 项/审计 V-481（Strict/audit-packages/WSL rpm/inventory/clean-SDK）+ 归档 + EV/readiness C+2",
+    "clean Win11 C+2 full/Inno hello 复测（Lead）→ verify 复审 + independent P8 → F-03/F-04/IR-26/IR-27 收口考虑",
+    "C+2 clean Linux VM（可选）；Fedora 28/0 已验（C）；Rocky/RHEL、arm64、物理未做"
+  ],
+  "audit": {
+    "strict": "OK/findings 0",
+    "audit_packages": "OK/findings 0",
+    "wsl_rpm": "23 PASS/0 FAIL",
+    "clean_sdk_inventory": "PASS",
+    "clean_sdk_hello_env_proxy": "PASS",
+    "repair_smoke_full_inno_env_proxy": "PASS",
+    "clean_win11": "Lead PASS（full/Inno hello/install/uninstall/offline）",
+    "release": 51250121568,
+    "evidence": [
+      "docs/l9.5/verify-f03-candidate-c2-full-audit-2026-12-23.md",
+      "docs/l9.5/verify-f03-candidate-c2-full-audit-2026-12-23.json",
+      "docs/l9.5/verify-sbom-license-audit-be292d70-2026-12-23.md",
+      "docs/l9.5/verify-sbom-license-audit-be292d70-2026-12-23.json"
+    ]
+  }
+}

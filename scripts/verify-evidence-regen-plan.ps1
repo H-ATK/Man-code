@@ -26,6 +26,8 @@ param(
     [string]$CandidateCommit = '',
     # C+1：candidate/release 标识=E（-CandidateCommit），源/打包 commit=F（-SourceCommit；避免与内部 $candidateSource 变量冲突）；证据/绑定可覆盖
     [string]$SourceCommit = '',
+    # C+2：base C（b1d569b8）用于 H2/H3 12-22 批的日期参考（F2b/F2 提交日期为 12-23；C 时代批在 C+2 源树内）
+    [string]$BaseCommit = '',
     [string]$EvidenceLabel = '',
     [string]$F03AuditJson = 'docs\l9.5\verify-f03-candidate-c-full-audit-2026-12-22.json',
     [string]$SbomAuditJson = 'docs\l9.5\verify-sbom-license-audit-b1d569b8-2026-12-22.json',
@@ -90,13 +92,22 @@ try {
     # 日期参照：C+1 以源/打包 commit F 的日期判 H2 批（H2 12-22 批相对源 F=12-22 → OK）；C 用 HEAD 日期
     $refDate = $headDate
     $refDateBasis = 'HEAD date'
+    $srcDate = ''
     if ($candidateSourceCommit) {
-        # C+1：源树 F 的代码/测试树 = C（仅 dist/linux+manifest/EV/counts/docs）；H2/H3 为 C 时代 12-22 批（在 C+1 源树内）→ 以 F^=C 日期判 OK（Lead 口径：相对源 F/树）；F 的 committer 日期是 12-23
-        $baseCommit = Git-Out @('rev-parse', ($candidateSourceCommit + '^'))
-        $dRef = if ($baseCommit -and $baseCommit -notmatch '\^') { Git-Out @('log', '-1', '--format=%cs', $baseCommit) } else { '' }
-        $srcDate = Git-Out @('log', '-1', '--format=%cs', $candidateSourceCommit)
-        if (-not $dRef) { $dRef = $srcDate }
-        if ($dRef) { $refDate = $dRef; $refDateBasis = 'base C (F^) date=' + $refDate + '; source F committer date=' + $srcDate + ' (C+1 era evidence H2/H3 in source tree)' }
+        # C+1/C+2：源树代码/测试树 = C（仅 dist/linux、package.ps1/smoke、manifest/EV/counts/docs 变化）；H2/H3 为 C 时代 12-22 批（在源树内）→ 以 base C 日期判 OK（Lead 口径：相对源 F/树）；F/F2b 的提交日期是 12-23
+        if ($BaseCommit) {
+            $baseCommit = Git-Out @('rev-parse', $BaseCommit)
+            $dRef = if ($baseCommit -and $baseCommit -notmatch '\^') { Git-Out @('log', '-1', '--format=%cs', $baseCommit) } else { '' }
+            $srcDate = Git-Out @('log', '-1', '--format=%cs', $candidateSourceCommit)
+            if (-not $dRef) { $dRef = $srcDate }
+            if ($dRef) { $refDate = $dRef; $refDateBasis = 'base C (-BaseCommit=' + (Short8 $BaseCommit) + ') date=' + $refDate + '; source commit committer date=' + $srcDate + ' (C era evidence H2/H3 in source tree)' }
+        } else {
+            $baseCommit = Git-Out @('rev-parse', ($candidateSourceCommit + '^'))
+            $dRef = if ($baseCommit -and $baseCommit -notmatch '\^') { Git-Out @('log', '-1', '--format=%cs', $baseCommit) } else { '' }
+            $srcDate = Git-Out @('log', '-1', '--format=%cs', $candidateSourceCommit)
+            if (-not $dRef) { $dRef = $srcDate }
+            if ($dRef) { $refDate = $dRef; $refDateBasis = 'base C (F^) date=' + $refDate + '; source F committer date=' + $srcDate + ' (C+1 era evidence H2/H3 in source tree)' }
+        }
     }
     $statusLines = @()
     try { $statusLines = @(& git -C $root status --porcelain 2>$null) } catch { }
@@ -243,7 +254,7 @@ try {
         if ($it.id -eq 'EV-ARTIFACTS' -and $f03c) {
             $it.evidence_path = $F03AuditJson
             $it.evidence_present = (Has-File $F03AuditJson)
-            $f03Cand = Short8 ([string](Prop (Prop $f03c 'candidate_C1' $null) 'short' (Prop (Prop $f03c 'candidate_C' $null) 'short' (Prop $f03c 'candidate' ''))))
+            $f03Cand = Short8 ([string](Prop (Prop $f03c 'candidate_C2' $null) 'short' (Prop (Prop $f03c 'candidate_C1' $null) 'short' (Prop (Prop $f03c 'candidate_C' $null) 'short' (Prop $f03c 'candidate' '')))))
             $it.current_commit = $f03Cand
             $it.current_date = [string](Prop $f03c 'generated_at' '')
             $it.notes = 'C=dev-latest 9 项一致集（run 51068716346；strict findings=0；portable 新 cb3280e8；两 sums+provenance）；本地 dist/out（0c7224aa）仅 pre-audit 非候选；verify 独立审计（F-03 在 C 全量）'

@@ -1,0 +1,37 @@
+# 候选 C+2（release 标识 `be292d70`；源 `dee27428`；base C+1 `6881e9a3`）发布准备度审计（C p18 基线 + C+2 delta；**候选、未冻结收口；不写 release-ready/F-04 通过**）
+
+> 角色：并行 AI-2 `verify-release`（task-14）。Lead 指示：C+2 = C+1 E + repair 482/483 + E2；release `51250121568`；clean Win11 C+2 由 Lead；verify 做 C+2 9 项/Strict/audit-packages/WSL rpm/clean-SDK/smoke/档案/EV/readiness 并复审 clean Win11 证据；C+1/C 归档不动；B5 不入 C+2；不写 C+2 release-ready/F-04 通过；F-03/F-04 待 P8；F-01 已 closed（元数据）。
+> 证据：本文件 + `verify-release-readiness-2026-12-23-c2.json`（`scripts/verify-c2-readiness.ps1`；C p18 基线+C+2 delta） + `verify-candidate-c2-evidence-regen-plan-2026-12-23-p14.json` + `verify-f03-candidate-c2-full-audit-2026-12-23.{md,json}` + `verify-sbom-license-audit-be292d70-2026-12-23.{md,json}` + `verify-candidate-c2-{integrity,ci,release}-2026-12-23.json` + `verify-f04-windows-clean-sdk-{c2-inventory,c2,repair-smoke-c2,fix482,c1-fail}-2026-12-23.json` + `verify-f04-windows-clean-vm-c2-raw-2026-12-23.txt` + Lead `f04-windows-clean-vm-c2-2026-12-23.md`（main `3b0b94e2`）。C p18 原样保留；C+1 readiness（post-review）原样保留。
+
+## 1. 身份/发布/计数
+
+- **C+2**：候选/发布标识 **E2=`be292d70`**；源/打包 **F2b=`dee27428`**；base C+1 E=`6881e9a3`（缺陷候选；保留）；C=`b1d569b8` 固定；C+2 = C+1 + repair 482/483（`dist/package.ps1`、`dist/windows/clean-sdk-link-smoke.ps1`、docs/l7）+ E2（gate/counts/manifest）；无 B5/crates/Cargo/CI；dist/linux 同 C+1；C/C+1 归档不动；B5 不入 C+2。
+- **release**：**`51250121568`**（workflow_dispatch；candidate-c2；head E2；**completed/success**；dev-latest updated 04:59:20Z；provenance commit=E2/run/sums_ok/audit findings=0/is_signed=false/is_release=false；jobs linux-full+windows-full（Lead 确认；API rate limit 13:46 后回填明细））。
+- **计数（C+2 实测；attempt2）**：门 12:28:45–12:45:04（~979s）PASS：**1749/0/6**（tests 1753/ignored 6/cargo-passed 1747/reruns 2；QEMU boot smoke PASS；未单列 8/8）；**attempt1（12:19:41–12:27:28）失败**：`no_alloc_rejects_indirect_calls`（单测；单独重跑通过；疑似负载 flake；如实记录）；`manifest@E2` commit=F2b/tests=1749/candidate C+2；`counts@E2` commit=F2b/totals 1753/6/1747/1749/2；E2 资产 commit=E2。
+- **C+2 CI**：F2 `51244156779` success、F2b `51247221910` success（四 job；linux audit **1636/0/6/144/0**；windows doctor 0/0）；E2 `51249876607` 快照 in_progress（待回填）。
+
+## 2. 31 checks 汇总（C+2）
+
+- **EVIDENCE_PRESENT 4**：REL-01、REL-02、REL-06、GL11D-07。
+- **PARTIAL 21**：GL09-01…11、GL10-S1…S5、GL11D-05、GL11D-06、GL11D-08、REL-03、REL-04。
+- **MISSING 1**：REL-07；**ENV_BLOCKED 4**：GL11D-01/02/03、REL-05；**BLOCKED 1**：GL11D-04；**DEFECT 0**。
+- **release_gate_ready=false；Gate-L NOT_PASSED；1.0 未完成；无发布；P0 不 waiver；C+2 候选未冻结收口；不写 C+2 release-ready/F-04 通过。**
+- 关键项：**REL-02** 9 项/Strict/audit/WSL rpm/clean-SDK inventory+env 代理 hello/repair smoke（Inno 安装树 28/28）/**clean Win11 PASS**（Lead）；**REL-01** F-01 CLOSED_BY_REVIEW（元数据一致）；**REL-06** 元数据一致（P7 收口；F-03/F-04 重开非元数据）；**GL11D-07** C+2 CI（F2/F2b 四 job 绿；E2 待回填）；**GL11D-06** PARTIAL（tree-equiv）；**GL10-S4/GL11D-08/REL-04** PARTIAL（F-04 余项）；**REL-03** PARTIAL（CI 覆盖/IR-27 接入残余）。
+- **EV p14**：**ok 9 / stale 4 / missing 1 / drift 4**；ok=H3-SOAK-1/2、H2-NIGHTLY（12-22 批；按 base C 日期）、LINUX-AUDIT（C+2 重跑 git_head=E2）、COUNTS（源 F2b）、MANIFEST（源 F2b）、ARTIFACTS、SBOM-LICENSE、VERIFY-AUDIT；stale=CONFORMANCE、REALBENCH×2、ELF（tree-equiv）；missing=H3-OVERNIGHT；tree_equiv 6；drift 4。
+
+## 3. 审计/clean-SDK/clean Win11（详见 full audit）
+
+- 9 项 hash=provenance=sums；**Strict OK/findings 0**；**audit-packages OK/findings 0**；**WSL rpm 23 PASS/0 FAIL**（`rpm -qpl` 30 路径含两 SBOM；`%{LICENSE}`=MITNC；payload E2+LLVM；doctor 0/0；SBOM 两路径/14 文件哈希；`--root` 零残留）；Windows full **477/464/um 454/uuid 9**；**clean-SDK inventory `-RequireAll28` PASS**（28/28；required 0 missing）；env 代理 `-RunHello` PASS；**repair smoke C+2 full+Inno 56 PASS/0**（Inno 安装树 28/28；clean-SDK hello；卸载零残留）；**C+1 F2P FAIL**（uuid；um 426；28/28 missing）；fix-482 预验证 PASS。
+- **clean Win11（Lead；C+2 正式资产；离线）**：full/Inno `--version`=E2+LLVM 23.1.7、doctor 0/0、build/hello run exit0、Inno 安装/卸载 exit0 零残留；portable slim 预期；verify 解析 raw RESULT 复核一致。
+
+## 4. F/IR 状态（P8/Lead 定；verify 不自行关闭）
+
+- **IR-26**：支持关闭建议（根因修复 + 28/28 full/Inno + clean Win11 full/Inno hello PASS + F2P；限制：Inno 内部未直接读、clean Win11 为 VM）。
+- **IR-27**：根因/CI 未捕获确认；C+2 含 clean-sdk smoke（`-RequireAll28`）+ guard；**CI workflow 未改**（C+2 无 CI 改动）→ CI 接入为残余建议。
+- **F-01**：CLOSED_BY_REVIEW（元数据；不重开）；**IR-22**：FIXED_AWAITING_REVIEW。
+- **F-03/F-04**：**OPEN**；C+2 clean Win11 Windows 基础项 PASS；**余项**：Windows 升级/回滚/持久 clean VM/Inno 内部、C+2 clean Linux VM、RHEL/Rocky、arm64、物理/真机、物理 air-gap；EV tree-equiv/H3-overnight/29 FI；F-02 余项/H3/P0 OPEN；**由 independent P8 + Lead 定**；不写 C+2 release-ready/F-04 通过。
+- **C+1**：缺陷候选（归档保留；非 release-ready）；C 归档不动；B5 不入；post-C 实验仅引用。
+
+## 5. 边界/待回填
+
+只读审计 + 归档 + 宿主 env 代理 smoke；clean Win11 由 Lead（VM；离线）；Inno 内部未直接读；API 匿名 rate limit（12:54–13:46）：release jobs/run、E2 CI check-runs 待回填（release 状态以 provenance + Lead 确认为准）；C+2 候选未冻结收口；不写 release-ready/F-04 通过；Gate-L NOT_PASSED；1.0 未完成；无发布；P0 不 waiver。

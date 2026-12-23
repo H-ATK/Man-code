@@ -1,0 +1,1448 @@
+{
+  "schema": "man-release-readiness-audit/v1",
+  "generated_at": "2026-12-23T13:08:33+08:00",
+  "tool": "scripts/verify-c2-readiness.ps1",
+  "basis": "只读 C+2 发布准备度审计（C p18 基线 + C+2 delta）：读取 C+2 树/manifest/counts/EV p14/C+2 审计 JSON/C+2 CI 快照/C+2 归档 provenance/C p18；不跑 cargo/构建/QEMU/VM；不改 candidate-c2/E2、C/C+1 归档、dist/CI/核心；数字来自文件；不判定 Gate-L/1.0/release-ready/F-04 通过",
+  "candidate": {
+    "label": "C+2（候选；待 Lead/independent 收口；不写 release-ready）",
+    "frozen_short": "be292d70",
+    "frozen_full": "be292d707f52b8bc54568d8424d517691de4a24ac1e49927df1992e77d01c250",
+    "source_short": "dee27428",
+    "source_full": "dee27428c2d942bf12b9d0e796db7703c3a3d7cddf16ada5d47d97e7fc3b8d53",
+    "base_candidate": "6881e9a3",
+    "base_full": "6881e9a3d0b5be7d5e9daeed5185c2c8c0a4bbf12a7972fc89382479b09c3482",
+    "local_preaudit_short": "",
+    "note": "C+2 = C+1 E=6881e9a3 + repair 482/483（dist/package.ps1 显式 debug→um 454 + requiredLibs 守卫；dist/windows/clean-sdk-link-smoke.ps1 -RequireAll28；docs/l7）+ E2=be292d70（gate/counts/manifest 3）；candidate/release=E2；源/打包=F2b=dee27428；repo manifest/counts commit=F2b；资产在 E2 构建（commit=E2）；无 B5/crates/Cargo/CI；dist/linux 同 C+1；C/C+1 归档不动",
+    "c2_status": "候选（未冻结收口；不写 release-ready）；C+1 为缺陷候选（保留不动；非 release-ready）；C/C+1 归档保留；B5 不入 C+2"
+  },
+  "git": {
+    "head": "be292d707f52b8bc54568d8424d517691de4a24ac1e49927df1992e77d01c250",
+    "head_short": "be292d70",
+    "head_date": "2026-12-23",
+    "release_commit": "be292d70",
+    "source_commit": "dee27428",
+    "base_commit": "6881e9a3",
+    "note": "C+2 worktree detached E2；E2 固定（release 从 E2 构建）；C+1 E/C 归档保留；B5 不入"
+  },
+  "gate": {
+    "gate_l": "NOT_PASSED",
+    "release_status": "NO_RELEASED_VERSION（尚无任何已发布版本；C+2 候选未发布；Gate-L 未过；1.0 未完成；发布由用户决定）",
+    "candidate_gate": {
+      "result": "QUALITY GATE PASSED / exit 0",
+      "window": "2026-12-23 12:28:45 -> 12:45:04 (~979s)",
+      "passed": 1749,
+      "failed": 0,
+      "ignored": 6,
+      "tests": 1753,
+      "cargo_passed": 1747,
+      "gate_expected": 1749,
+      "explicit_ignored_reruns": 2,
+      "qemu_boot_smoke": "PASS",
+      "qemu_8_of_8": "未单列；不宣称 8/8",
+      "source": "docs/l9.5/candidate-c2-gate-2026-12-23.md + docs/l9.5/evidence-counts.json",
+      "attempt1": {
+        "window": "2026-12-23 12:19:41 -> 12:27:28",
+        "result": "FAILED exit 1",
+        "failure": "no_alloc_rejects_indirect_calls（单测；单独重跑通过；疑似并行负载 flake；如实记录）"
+      }
+    },
+    "note": "C+2 attempt2 1749/0/6（attempt1 flake 单跑过）；Gate-L NOT_PASSED；1.0 未完成；无发布；C+2 候选未冻结收口"
+  },
+  "status_definitions": {
+    "EVIDENCE_PRESENT": "存在可复核证据且本次静态审计核对通过（仍不等于门通过）",
+    "PARTIAL": "有部分证据，缺项见 gaps",
+    "MISSING": "未找到证据 / 必需项缺失",
+    "ENV_BLOCKED": "需真机/VM/宿主/硬件，本机不可执行（未跑，不写通过）",
+    "BLOCKED": "被前置门/阶段顺序阻塞（非本线可提前完成）",
+    "NOT_RUN": "有脚本/方案但当前树尚未运行",
+    "DEFECT": "可复核的不一致/缺陷"
+  },
+  "summary": {
+    "total": 31,
+    "evidence_present": [
+      "GL11D-07",
+      "REL-01",
+      "REL-02",
+      "REL-06"
+    ],
+    "partial": [
+      "GL09-01",
+      "GL09-02",
+      "GL09-03",
+      "GL09-04",
+      "GL09-05",
+      "GL09-06",
+      "GL09-07",
+      "GL09-08",
+      "GL09-09",
+      "GL09-10",
+      "GL09-11",
+      "GL10-S1",
+      "GL10-S2",
+      "GL10-S3",
+      "GL10-S4",
+      "GL10-S5",
+      "GL11D-05",
+      "GL11D-06",
+      "GL11D-08",
+      "REL-03",
+      "REL-04"
+    ],
+    "missing": [
+      "REL-07"
+    ],
+    "env_blocked": [
+      "GL11D-01",
+      "GL11D-02",
+      "GL11D-03",
+      "REL-05"
+    ],
+    "blocked": [
+      "GL11D-04"
+    ],
+    "not_run": {},
+    "defect": [],
+    "counts": {
+      "EVIDENCE_PRESENT": 4,
+      "PARTIAL": 21,
+      "MISSING": 1,
+      "ENV_BLOCKED": 4,
+      "BLOCKED": 1,
+      "NOT_RUN": 0,
+      "DEFECT": 0
+    },
+    "release_gate_ready": false,
+    "note": "C+2 readiness（候选；未冻结收口）：EVIDENCE 4（REL-01/REL-02/REL-06/GL11D-07）/PARTIAL 21/MISSING 1（REL-07）/ENV 4/BLOCKED 1/DEFECT 0；release_gate_ready=false；Gate-L NOT_PASSED；1.0 未完成；无发布；F-01 CLOSED_BY_REVIEW（元数据）；F-03/F-04 OPEN（余项）；IR-26/27 复审建议交 P8；不写 C+2 release-ready/F-04 通过"
+  },
+  "ev": {
+    "evidence": "docs\\l9.5\\verify-candidate-c2-evidence-regen-plan-2026-12-23-p14.json",
+    "candidate": "be292d70",
+    "source": "dee27428",
+    "total": 14,
+    "ok": [
+      "EV-H3-SOAK-1",
+      "EV-H3-SOAK-2",
+      "EV-H2-NIGHTLY",
+      "EV-LINUX-AUDIT",
+      "EV-COUNTS",
+      "EV-MANIFEST",
+      "EV-ARTIFACTS",
+      "EV-SBOM-LICENSE",
+      "EV-VERIFY-AUDIT"
+    ],
+    "stale": [
+      "EV-CONFORMANCE",
+      "EV-REALBENCH-DEBUG",
+      "EV-REALBENCH-RELEASE",
+      "EV-ELF-REPRO"
+    ],
+    "missing": [
+      "EV-H3-OVERNIGHT"
+    ],
+    "tree_equiv": [
+      "EV-CONFORMANCE",
+      "EV-REALBENCH-DEBUG",
+      "EV-REALBENCH-RELEASE",
+      "EV-ELF-REPRO",
+      "EV-COUNTS",
+      "EV-MANIFEST"
+    ],
+    "drift": [
+      "conformance-report commit=34ce4f98 != candidate be292d70",
+      "real-bench-report commit=34ce4f98 != candidate be292d70",
+      "real-bench-report-release commit=34ce4f98 != candidate be292d70",
+      "linux-elf-repro commit=f4b61818 != candidate be292d70"
+    ],
+    "h2": "h2-nightly-2026-12-22.json（C 时代批在 C+2 树内；相对源 F/树日期 12-22 → OK；非 tree-equiv）",
+    "h3_overnight": "missing（OPEN；8h 未跑）",
+    "note": "C+2 EV p14：ok 9/stale 4/missing 1/drift 4；tree-equiv 6（CONFORMANCE/REALBENCH×2/ELF + COUNTS/MANIFEST）；H2/H3 12-22 批按 base C（b1d569b8）日期 12-22 判 OK；COUNTS/MANIFEST=源 F2b；C+2 证据覆盖 ARTIFACTS/SBOM/VERIFY/LINUX；H3-overnight OPEN；待 P8"
+  },
+  "license_sbom": {
+    "repo_spdx": "LicenseRef-MITNC-1.0",
+    "c1_audit": {
+      "f01": "CLOSED_BY_REVIEW（Lead；元数据独立）"
+    },
+    "c2_linux": "tar/deb/rpm 含 sbom.spdx.json（SPDX-2.3/LicenseRef-MITNC/14 files；sha e10b3883…）+ LICENSE MITNC；rpm %{LICENSE}=MITNC；WSL rpm 6.0.1 23 PASS",
+    "c2_windows": "full/portable SBOM=LicenseRef-MITNC-1.0；Inno 内部未直接读（clean Win11+repair smoke 安装树覆盖）",
+    "c_limit": "C 历史无 SBOM 限制保留（F-01 已签核 closed；不回填）",
+    "mismatch": false,
+    "f01": "CLOSED_BY_REVIEW（Lead 签核；限制：C 历史无 SBOM、Inno 内部未读、self-consistency）",
+    "ir22": "FIXED_AWAITING_REVIEW"
+  },
+  "artifacts": {
+    "archive_dir": "C:\\Users\\20823\\Desktop\\Man大文件\\candidate-c2-be292d70",
+    "candidate": "be292d70",
+    "source": "dee27428",
+    "nine_items": true,
+    "release_run": 51250121568,
+    "provenance": {
+      "commit": "be292d70",
+      "run_id": 51250121568,
+      "sums_ok": true,
+      "audit_findings": 0,
+      "is_signed": false,
+      "is_release": false,
+      "assets": 8,
+      "sha256sums": 2,
+      "generated_at": "2026-12-23T04:59:18Z"
+    },
+    "strict": {
+      "verdict": "OK (self-consistent for stated expect; not a clean-VM/install pass)",
+      "findings": 0,
+      "expect": "be292d70",
+      "exit": 0
+    },
+    "audit_packages": {
+      "verdict": "OK (metadata self-consistent for the stated scope; not build provenance, not a signature, not a clean-VM install pass)",
+      "findings": 0,
+      "expect": "be292d70"
+    },
+    "wsl_rpm": {
+      "result": "23 PASS / 0 FAIL / 0 SKIP",
+      "qpl_paths": 30,
+      "license_field": "LicenseRef-MITNC-1.0",
+      "payload_version": "lanc 0.1.0 (commit be292d70...) + LLVM 23.1.7"
+    },
+    "clean_sdk": {
+      "inventory": "PASS（um 454/libs 464/uuid=9/28/28/required 0 missing）",
+      "run_hello_env_proxy": "PASS",
+      "repair_smoke_full_inno_env_proxy": "PASS 56/0（Inno 安装树 28/28；clean-SDK hello；零残留）"
+    },
+    "clean_win11_lead": "PASS（full/Inno --version=E2+LLVM 23.1.7；doctor 0/0；new/build/hello run exit0；Inno 安装/卸载 exit0 零残留；离线；portable slim 预期；Lead 证据 docs/l9.5/f04-windows-clean-vm-c2-2026-12-23.md）",
+    "note": "9 项一致集（8 资产+provenance）；Strict/内部审计/WSL rpm/clean-SDK/clean Win11 见 C+2 审计证据；Inno 内部未读限制；C+2 候选未冻结收口；不写 release-ready"
+  },
+  "manifest_consistency": {
+    "manifest": {
+      "source": "status/manifest.json@E2",
+      "commit": "dee27428",
+      "commit_equals_source": true,
+      "tests": 1749,
+      "candidate_c": {
+        "id": "C+2",
+        "source_short": "dee27428",
+        "base_candidate": "6881e9a3"
+      }
+    },
+    "counts": {
+      "commit": "dee27428c2d942bf12b9d0e796db7703c3a3d7cddf16ada5d47d97e7fc3b8d53",
+      "commit_equals_source": true,
+      "totals": {
+        "tests": 1753,
+        "ignored": 6,
+        "cargo_passed": 1747,
+        "gate_expected": 1749,
+        "explicit_ignored_reruns": 2
+      }
+    },
+    "reports": {
+      "conformance": "34ce4f98",
+      "real_bench": "34ce4f98",
+      "real_bench_release": "34ce4f98",
+      "elf_repro": "f4b61818",
+      "linux_host_audit": "be292d70",
+      "h2": "2026-12-22",
+      "h3": "2026-12-22T20:34:25"
+    },
+    "tree_equiv": [
+      "EV-CONFORMANCE",
+      "EV-REALBENCH-DEBUG",
+      "EV-REALBENCH-RELEASE",
+      "EV-ELF-REPRO",
+      "EV-COUNTS",
+      "EV-MANIFEST"
+    ],
+    "drift": [
+      "conformance/realbench/elf commit != E2（tree-equiv；未重生成）"
+    ],
+    "source_convention": "C+2：repo manifest/counts commit=F2b=dee27428；candidate/release=E2=be292d70；资产在 E2 构建（commit=E2）；E2=F2b+3（gate/counts/manifest）；F2b=E1+repair 482/483（2 code+docs/l7）；dist/linux 同 C+1；crates/Cargo/CI 同 C",
+    "rel06": "EVIDENCE_PRESENT（P7 收口元数据一致；F-01 closed；F-03/F-04 重开 OPEN 非元数据问题）",
+    "gl11d06": "PARTIAL（drift=tree-equiv；C+2 未重生成；待 independent P8/重生成）"
+  },
+  "ci": {
+    "c2_ci_runs": [
+      {
+        "id": 51244156779,
+        "head": "849fe8df",
+        "status": "completed/success",
+        "note": "F2；四 job（linux-full/ubuntu/arm/windows）success；linux audit 1636/0/6/144/0；windows doctor 0/0"
+      },
+      {
+        "id": 51247221910,
+        "head": "dee27428",
+        "status": "completed/success",
+        "note": "F2b；四 job success；linux audit 1636/0/6/144/0；windows doctor 0/0"
+      },
+      {
+        "id": 51249876607,
+        "head": "be292d70",
+        "status": "snapshot in_progress（ubuntu/arm success；linux-full/windows 待完成；API rate limit 13:46 重置后回填）"
+      }
+    ],
+    "evidence": "docs/l9.5/verify-candidate-c2-ci-2026-12-23.json",
+    "note": "C+2 CI = candidate-c2 分支 ci.yml（无 B5 CI 改动）；F2/F2b 四 job 全 success；E2 运行中/待回填；匿名日志 403，notice 为直接可得证据"
+  },
+  "release_workflow": {
+    "c2_release_run": 51250121568,
+    "expected_head": "be292d70",
+    "assets_commit_expected": "E2（MAN_COMMIT=$GITHUB_SHA；包内 manifest/lanc/provenance commit=E2）",
+    "provenance_commit": "be292d70",
+    "sums_ok": true,
+    "audit_findings": 0,
+    "jobs": "linux-full + windows-full（Lead 确认；API 匿名 rate limit 12:54–13:46 耗尽，jobs/run 明细 13:46 后回填）",
+    "provenance_generated_at": "2026-12-23T04:59:18Z",
+    "note": "C+2 release 由 candidate-c2 E2 workflow_dispatch 构建（run 51250121568；completed/success；dev-latest updated 04:59:20Z）；未移动 candidate-c2/E；C+2 候选未冻结发布；C/C+1 归档保留"
+  },
+  "install_coverage": {
+    "c2_tar_deb_rpm": "9 项审计通过：tar/deb/rpm SBOM/许可；rpm WSL 23 PASS；C+2 tar/deb 升级/回滚未在 VM（C+1 clean VM 59/0/2 覆盖 C→C+1→C 真实升级/回滚；C+2 clean Linux VM 未跑，余项）",
+    "clean_win11": "PASS（Lead；C+2 full/Inno/portable/离线/安装/卸载/hello；C+1 缺陷已由 C+2 修复）",
+    "clean_linux_vm": "C+1 clean Linux VM 59 PASS/0 FAIL/2 NOTE（C+1 资产）；C 41/12（C）；C+2 clean Linux VM 未跑（余项）；Fedora 28/0（C 资产）；RHEL/Rocky 未做",
+    "f04": "OPEN（余项见 post_review_update）"
+  },
+  "checks": [
+    {
+      "id": "GL09-01",
+      "area": "GL-09",
+      "item": "G9-a 语义健全性（GAP-01/02 已关闭；GAP-04/08 未关）",
+      "status": "PARTIAL",
+      "evidence": [
+        "docs/l9.5/gl-09-floor-hardening-plan.md",
+        "设计文档/22-规范缺口与冻结条件.md",
+        "crates/lanc/tests/borrow_soundness.rs",
+        "crates/lanc/tests/move_borrow.rs",
+        "crates/lanc/tests/move_out_of_ref.rs"
+      ],
+      "measured": {
+        "gap_01": "CLOSED",
+        "gap_02": "CLOSED",
+        "gap_04": "OPEN",
+        "gap_08": "OPEN",
+        "conformance_positive_cases": 108,
+        "conformance_negative_cases": 118,
+        "borrow_soundness_tests_present": true
+      },
+      "gaps": [
+        "GAP-04 provenance / 未初始化 / 部分 move 仍 OPEN GAP-08 规范形式化（parser 与文法完整等价性）仍 OPEN；现仅有 65 规则 / 77 样本 + 12 决策的样本级契约 无形式化/审计级证明；安全子集\"无 UB\"不得宣称"
+      ],
+      "next": "由 P0 GAP-25 负例/探针继续收口；形式等价性需专项设计（非本线可单独完成）"
+    },
+    {
+      "id": "GL09-02",
+      "area": "GL-09",
+      "item": "G9-b 并发/ISR（GL-04c；GAP-03 部分、GAP-18 已关闭）",
+      "status": "PARTIAL",
+      "evidence": [
+        "设计文档/22-规范缺口与冻结条件.md",
+        "docs/l9.5/gl-09-floor-hardening-plan.md",
+        "crates/lanc/tests/isr_shared.rs",
+        "crates/lanc/tests/isr_async.rs",
+        "crates/lanc/tests/fp_context.rs",
+        "crates/lanc/tests/atomics.rs"
+      ],
+      "measured": {
+        "gap_03": "PARTIAL",
+        "gap_18": "CLOSED",
+        "conformance_concurrency_group": {
+          "count": 39,
+          "min_total": 30,
+          "met": true
+        },
+        "qemu_boot_test_present": true,
+        "smp_litmus_test_files": []
+      },
+      "gaps": [
+        "线程/SpinLock/Mutex/Once/SMP/litmus/happens-before 借用未实现（OQ-U-08；GL-11f）",
+        "非 x86 ISR、SMP 启动、真实中断控制器/多核未验证（仅 QEMU 单核 x86 证据）",
+        "必须用真机/SMP QEMU 与 litmus 才能关闭；本轮环境不可执行"
+      ],
+      "next": "先收 GAP-03 余项（主线）；SMP/litmus 需与 GL-11f 合并验证并配硬件/QEMU 环境"
+    },
+    {
+      "id": "GL09-03",
+      "area": "GL-09",
+      "item": "借用/所有权健全性（GAP-02 补漏、GAP-03 余项）",
+      "status": "PARTIAL",
+      "evidence": [
+        "crates/lanc/tests/borrow_soundness.rs",
+        "crates/lanc/tests/nll.rs",
+        "crates/lanc/tests/nll_driver.rs",
+        "crates/lanc/tests/closure_owned_capture.rs",
+        "crates/lanc/tests/ref_container_borrow.rs",
+        "crates/lanc/tests/init_flow.rs"
+      ],
+      "measured": {
+        "gap_02": "CLOSED",
+        "gap_03": "PARTIAL",
+        "gap_04": "OPEN",
+        "conformance_borrow_group": {
+          "count": 20,
+          "min_total": 15,
+          "met": true
+        },
+        "nll_test_present": true,
+        "nll_driver_test_present": true
+      },
+      "gaps": [
+        "GAP-03 仍 PARTIAL：FnOnce、循环携带/条件分支流敏感、多 owned 字段部分绑定、动态下标元素 move、`*r` 引用 T 等边界（见 22） GAP-04 未关（provenance/部分 move 规则） 真实内核/驱动借用模式仅有 nll_driver 风格回归（非真实驱动/内核）"
+      ],
+      "next": "继续 P0 GAP-03/04 收口；真实驱动模式需 Gate-E 后 driver dogfood"
+    },
+    {
+      "id": "GL09-04",
+      "area": "GL-09",
+      "item": "G9-c 能力/地址空间（GL-04d、GAP-07/23）",
+      "status": "PARTIAL",
+      "evidence": [
+        "设计文档/22-规范缺口与冻结条件.md",
+        "crates/lanc/tests/cap_lifecycle.rs",
+        "crates/lanc/tests/cap_qemu.rs",
+        "crates/lanc/tests/user_ptr.rs",
+        "crates/lanc/tests/user_copy.rs",
+        "crates/lanc/tests/user_range.rs",
+        "crates/lanc/tests/user_rw_checked.rs",
+        "crates/lanc/tests/user_bytes_checked.rs"
+      ],
+      "measured": {
+        "gap_07": "PARTIAL",
+        "gap_23": "OPEN",
+        "cap_lifecycle_present": true,
+        "user_checked_present": true,
+        "user_bytes_checked_present": true
+      },
+      "gaps": [
+        "独立页表/CR3、syscall validate/EFAULT（硬件层）、TOCTOU、在途 DMA/IOMMU、MMIO 解映射、任务重启、跨包域、32 位低地址用户内存未完成",
+        "GAP-23 地址空间/进程/syscall 契约 ",
+        "OPEN",
+        "（Pure Gate-S 硬前置）"
+      ],
+      "next": "GAP-07 余项由主线 P0 继续；页表/CR3/syscall 需与 Pure Gate-S 设计联动（非本线可独立完成）"
+    },
+    {
+      "id": "GL09-05",
+      "area": "GL-09",
+      "item": "G9-d 生命周期/分配（GL-04a 剩余 + GL-08；GAP-06/17/20）",
+      "status": "PARTIAL",
+      "evidence": [
+        "设计文档/22-规范缺口与冻结条件.md",
+        "docs/l9.5/gl-08-platform-contract-plan.md",
+        "crates/lanc/tests/init_flow.rs",
+        "crates/lanc/tests/replace_drop.rs",
+        "crates/lanc/tests/enum_drop.rs"
+      ],
+      "measured": {
+        "gap_06": "OPEN",
+        "gap_17": "OPEN",
+        "gap_20": "OPEN",
+        "gl08_plan_present": true
+      },
+      "gaps": [
+        "Drop trait / pattern binding / 泛型 move / panic=abort 规则未完成（GL-04a 剩余）",
+        "allocator/Region/OOM 注入/PlatformSpec/host std 未实现（GAP-17/20；GL-08 未过）",
+        "无 freestanding allocator 预算测试"
+      ],
+      "next": "GL-08 是 Gate-E/Pure 前置；需主线与设计评审排期，非本线可独立完成"
+    },
+    {
+      "id": "GL09-06",
+      "area": "GL-09",
+      "item": "G9-e ABI/FFI（GAP-10）",
+      "status": "PARTIAL",
+      "evidence": [
+        "设计文档/22-规范缺口与冻结条件.md",
+        "crates/l-types/tests/layout.rs",
+        "crates/lanc/tests/layout_builtins.rs",
+        "crates/lanc/tests/layout_generic_len.rs"
+      ],
+      "measured": {
+        "gap_10": "OPEN",
+        "conformance_abi_group": {
+          "count": 4,
+          "min_total": 4,
+          "met": true
+        },
+        "layout_tests_present": true,
+        "layout_builtins_present": true,
+        "abi_golden_snapshot_hits": 0
+      },
+      "gaps": [
+        "GAP-10 OPEN：C ABI 子集/版本化结构体/回调 ABI/对齐 packed 负例/Man↔C 双向互测未建立专项证据",
+        "conformance abi 组仅 ",
+        {
+          "count": 4,
+          "min_total": 4,
+          "met": true
+        },
+        " 例（基线计数，非 C 互操作验收）",
+        "无独立 C 互测套件/版本化 ABI 回归；无 ABI golden 快照"
+      ],
+      "next": "需新增 ABI/FFI 互测（属 crates/tests 改动 → 报主线/Lead 排期）"
+    },
+    {
+      "id": "GL09-07",
+      "area": "GL-09",
+      "item": "G9-f 工程模型（GAP-22/11）",
+      "status": "PARTIAL",
+      "evidence": [
+        "设计文档/22-规范缺口与冻结条件.md",
+        "mans.toml",
+        "mans.lock",
+        "docs/l6/repair-379-pkg-lock-verify-path-deps-e2e-2026-12-20.md"
+      ],
+      "measured": {
+        "gap_22": "OPEN",
+        "gap_11": "OPEN",
+        "mans_toml_present": true,
+        "mans_lock_present": true
+      },
+      "gaps": [
+        "多包 workspace / 包依赖图 / `#[cfg]` / 确定性构建入口 / 增量/缓存未完成",
+        "GAP-11 增量编译与 LSP 全量重编译 ",
+        "OPEN"
+      ],
+      "next": "工程模型属 GL-11k/GL-08 交叉；需设计排期"
+    },
+    {
+      "id": "GL09-08",
+      "area": "GL-09",
+      "item": "G9-g 调试/可观测（GAP-24）",
+      "status": "PARTIAL",
+      "evidence": [
+        "设计文档/22-规范缺口与冻结条件.md",
+        "crates/lanc/tests/dap.rs",
+        "crates/lanc/tests/lsp.rs"
+      ],
+      "measured": {
+        "gap_24": "PARTIAL",
+        "dap_tests_present": true,
+        "lsp_tests_present": true
+      },
+      "gaps": [
+        "CFI/多帧回溯、运行中 pause、跨平台/裸机 DAP、panic 故障帧/串口帧协议未完成（见 17/22 GAP-24 进度）",
+        "无 QEMU/真机裸机调试证据；DAP 仅 Windows x64 宿主"
+      ],
+      "next": "GL-11e 支线；需真机/QEMU 调试环境"
+    },
+    {
+      "id": "GL09-09",
+      "area": "GL-09",
+      "item": "G9-h 编译器正确性（GAP-25，P0）",
+      "status": "PARTIAL",
+      "evidence": [
+        "docs/l9.5/conformance-report.json",
+        "docs/l9.5/conformance-groups.json",
+        "docs/l9.5/h2-nightly-2026-12-20.json",
+        "docs/l9.5/h3-soak-report.json",
+        "docs/l9.5/h3-soak-report-scale2.json",
+        "docs/l9.5/gap-25-r21-independent-review-nightly-2026-12-20.md"
+      ],
+      "measured": {
+        "gap_25": "PARTIAL",
+        "conformance_status": "ok",
+        "conformance_tests": 15,
+        "positive_cases": 108,
+        "negative_cases": 118,
+        "target_machine_runs": 15,
+        "target_machine_scope": "QEMU: aarch64-unknown-none + riscv64-unknown-none-elf + riscv32-unknown-none-elf x -O0/-O1/-O2/-O3/-Os (15 runs); not real hardware",
+        "h2_diff_opt_levels": 5,
+        "h2_diff_exit_cases": 12,
+        "h2_stdout_diff_cases": 8,
+        "h2_generated_diff": 6,
+        "h2_random_seed_diff": 4,
+        "miscompile_tests": 8,
+        "regression_archive": 10,
+        "grammar_rules": 69,
+        "grammar_samples": 95,
+        "groups_ok": true,
+        "report_generated_at": "2026-12-22T20:29:46+08:00",
+        "report_commit": "34ce4f98",
+        "h2_nightly_cases": 30,
+        "h2_nightly_exit": 0,
+        "h3_scale1_runs": 5,
+        "h3_scale1_passed": 5,
+        "h3_scale1_hours": 0,
+        "h3_scale2_runs": 3,
+        "h3_scale2_passed": 3
+      },
+      "gaps": [
+        "conformance-report 生成于旧 commit（34ce4f98 / 2026-12-22T20:29:46+08:00），非当前 HEAD；发布前必须在候选 commit 重生成 H2 全量随机仍非常驻（常驻 4 随机 seeds；夜间仅单批 30 例，无连续夜间） parser 与文法为样本级契约（65 规则/77 样本），非完整等价性证明 QEMU 目标机运行仅仿真（aarch64/riscv64/riscv32；scope 明示 not real hardware） H3 仅 scale1×5 + scale2×3，未做过夜 8h soak（hours_requested=0） Linux 宿主原生全量、真机、独立评审（审计级）仍缺 GAP-25 仍 PARTIAL（P0 不得 waiver）"
+      ],
+      "next": "候选 commit 重生成 conformance/bench/soak 证据；补 Linux 宿主全量或明确决策；保留独立评审；H2 夜间扩量"
+    },
+    {
+      "id": "GL09-10",
+      "area": "GL-09",
+      "item": "G9-i 规范/手册/契约（GL-05/06/07；由 task-1 docs-delivery 负责）",
+      "status": "PARTIAL",
+      "evidence": [
+        "docs/manual/00-零基础教程.md",
+        "docs/manual/README.md",
+        "docs/l7/dogfood-plan.md",
+        "docs/l7/contract-generation-plan.md"
+      ],
+      "measured": {
+        "manual_doc_present": true,
+        "manual_bytes": 131694,
+        "dogfood_plan_present": true,
+        "contract_plan_present": true,
+        "task_owner": "task-1 docs-delivery",
+        "gl05_06_07_evidence_verified_here": false
+      },
+      "gaps": [
+        "手册/dogfood/契约生成的完成签核由 task-1 负责；本审计未见 docs/l9.5/gl-05*/gl-06*/gl-07* 完成证据",
+        "本审计不判 GL-05/06/07；由 AI-1 首期/二期交付后由 Lead 验收"
+      ],
+      "next": "与 task-1 docs-delivery 对齐；本线只登记其为 Gate-L 尾项依赖"
+    },
+    {
+      "id": "GL09-11",
+      "area": "GL-09/GL-11d",
+      "item": "独立评审 / 审计级现状（GAP-31 独立验证）",
+      "status": "PARTIAL",
+      "evidence": [
+        "docs/l9.5/independent-review-2026-12-20.md",
+        "docs/l9.5/gap-25-r21-independent-review-nightly-2026-12-20.md"
+      ],
+      "measured": {
+        "review_files": [
+          "gap-25-r21-independent-review-nightly-2026-12-20.md",
+          "independent-review-2026-12-20.md",
+          "independent-review-candidate-c-readiness-2026-12-22.md",
+          "independent-review-candidate-c-rereview-2026-12-22.md",
+          "independent-review-findings-2026-12-22.json",
+          "independent-review-p3-delta-2026-12-22.md",
+          "independent-review-p4-recheck-2026-12-22.md",
+          "independent-review-p5-recheck-2026-12-22.md",
+          "independent-review-plan-2026-12-22.md",
+          "independent-review-recheck-2026-12-22.md",
+          "independent-review-report-2026-12-22.md",
+          "independent-review-rereview-plan-2026-12-22.md",
+          "independent-review-response-matrix-2026-12-22.md",
+          "independent-review-response-status-2026-12-22.json",
+          "release-independent-review-plan-2026-12-22.md"
+        ],
+        "review_scope": "R1–R20 (2026-12-20)",
+        "review_is_audit_grade": false,
+        "review_stale_vs_head": true,
+        "head_commit": "beeeb604",
+        "head_date": "2026-12-22",
+        "gap_31": "OPEN"
+      },
+      "gaps": [
+        "仅 2026-12-20 单评审员只读审查（R1–R20 为主；评审自述非审计级/部分可信）",
+        "R21–B4 当前树无独立评审；无外部独立验证/复现实验",
+        "GAP-31 仍 ",
+        "OPEN"
+      ],
+      "next": "候选发布前安排独立上下文评审（当前 HEAD/R21–B4 + 证据可复现）；定义审计级范围与交付物"
+    },
+    {
+      "id": "GL10-S1",
+      "area": "GL-10",
+      "item": "S-1 语义/版本稳定（edition/弃用/迁移；GAP-09）",
+      "status": "PARTIAL",
+      "evidence": [
+        "docs/l7/edition-1.md",
+        "docs/l7/freeze-checklist.md",
+        "设计文档/22-规范缺口与冻结条件.md"
+      ],
+      "measured": {
+        "gap_09": "OPEN",
+        "edition_doc_present": true,
+        "edition_doc_bytes": 1709,
+        "deprecation_diagnostic_hits": 1,
+        "migration_tool_present": false,
+        "edition_versioned_semantics_tests_present": false
+      },
+      "gaps": [
+        "edition-1 政策为草案（2026-12-11 历史文件）；无迁移工具（lanc migrate 等）、无 edition 2 路径",
+        "仅有 `#[deprecated]` → W-DEPRECATED（未见迁移工具）；无\"补丁/小版本不改语义\"的版本化语义回归套件",
+        "破坏性变更只进 edition 的流程尚未在 1.0 实际执行验证（未发布）"
+      ],
+      "next": "发布前补 edition/迁移政策定稿与语义稳定性回归；属 Lead 文档 + 主线测试"
+    },
+    {
+      "id": "GL10-S2",
+      "area": "GL-10",
+      "item": "S-2 ABI/布局稳定（repr(C)/layout_of/std/PlatformSpec 兼容；GAP-10/20）",
+      "status": "PARTIAL",
+      "evidence": [
+        "crates/l-types/tests/layout.rs",
+        "crates/lanc/tests/layout_builtins.rs",
+        "docs/l9.5/conformance-report.json",
+        "设计文档/22-规范缺口与冻结条件.md"
+      ],
+      "measured": {
+        "layout_tests_present": true,
+        "conformance_abi_group": {
+          "count": 4,
+          "min_total": 4,
+          "met": true
+        },
+        "gap_10": "OPEN",
+        "gap_20": "OPEN",
+        "abi_golden_snapshot_hits": 0,
+        "platform_spec_present": false
+      },
+      "gaps": [
+        "无 ABI/布局 golden 快照测试（尺寸/对齐/偏移冻结）；无结构体版本化规则",
+        "PlatformSpec 未实现（GAP-20）；std/ABI 兼容承诺无载体",
+        "`repr(C)` 与 C 互测（GAP-10）未建立"
+      ],
+      "next": "候选发布前新增 ABI/layout golden 快照 + 版本化规则（属 crates/tests 与 Lead 设计；需报主线程）"
+    },
+    {
+      "id": "GL10-S3",
+      "area": "GL-10",
+      "item": "S-3 编译器行为稳定（全 -O 一致；conformance/差分/错编译）",
+      "status": "PARTIAL",
+      "evidence": [
+        "docs/l9.5/conformance-report.json",
+        "crates/lanc/tests/conformance.rs",
+        "crates/lanc/tests/miscompile_probes.rs",
+        "docs/l9.5/gap-25-r21-independent-review-nightly-2026-12-20.md"
+      ],
+      "measured": {
+        "conformance_status": "ok",
+        "h2_diff_opt_levels": 5,
+        "target_machine_runs": 15,
+        "target_machine_scope": "QEMU: aarch64-unknown-none + riscv64-unknown-none-elf + riscv32-unknown-none-elf x -O0/-O1/-O2/-O3/-Os (15 runs); not real hardware",
+        "miscompile_tests": 8,
+        "regression_archive": 10,
+        "qemu_runs_real_hardware": false,
+        "report_commit": "34ce4f98"
+      },
+      "gaps": [
+        "全 -O 语义一致证据来自 conformance 正例 5 档 + H2 双边差分 5 档（Man/clang）；报告过期（34ce4f98 != beeeb604） QEMU 目标机仅仿真；真机未跑 Linux 宿主原生全量未执行（OQ-U-01 测试驱动为 Windows oracle） H2 全量随机/连续夜间未常驻；parser 等价性为样本级 修复不得静默改行为缺流程性检查（依赖 conformance/探针/评审）"
+      ],
+      "next": "候选 commit 重生成报告；补 Linux 宿主全量与真机；独立评审；夜间扩量"
+    },
+    {
+      "id": "GL10-S4",
+      "area": "GL-10",
+      "item": "S-4 发布/更新稳定（可复现/哈希/SBOM/可回滚/离线/工具链固定/无强制更新）",
+      "status": "PARTIAL",
+      "evidence": [
+        "LICENSE",
+        "dist/sbom.ps1",
+        "dist/linux/make-rpm.py",
+        "dist/stage/LICENSE",
+        "dist/out/SHA256SUMS",
+        "docs/l9.5/linux-elf-repro.json",
+        ".github/workflows/ci.yml",
+        ".github/workflows/release.yml",
+        "docs/l7/acceptance-18.8.md",
+        "docs\\l9.5\\verify-f03-candidate-c2-full-audit-2026-12-23.json",
+        "docs\\l9.5\\verify-f04-clean-vm-2026-12-22.md"
+      ],
+      "measured": {
+        "candidate": "be292d70",
+        "source": "dee27428",
+        "c2_linux_sbom": "tar/deb/rpm SBOM+LICENSE；WSL rpm 23 PASS",
+        "c2_windows_self_contained": "FIXED：full um=454/uuid=9/libs=464；clean Win11 full/Inno hello PASS；Inno 安装树 28/28；inventory -RequireAll28 PASS",
+        "fail_closed_audit": "repair 481 fail-closed + audit-packages",
+        "strict_findings": 0,
+        "rollback_offline": "C clean VM 离线/回滚（C 证据）；C+1 clean VM 59/0（离线/升级回滚）；C+2 clean VM 未跑；硬断电/磁盘满未做",
+        "f01": "CLOSED_BY_REVIEW（元数据）"
+      },
+      "gaps": [
+        "F-03/F-04 余项（升级/回滚/持久/C+2 clean Linux VM/RHEL-Rocky/arm64/物理）；C+2 候选未冻结收口",
+        "硬断电/磁盘真满/只读回滚未做；Inno 内部未直接读；independent P8"
+      ],
+      "next": "F-04/F-03 收口意见（P8/Lead）；C+2 clean Linux VM/离线/回滚余项；CI clean-SDK smoke 接入（IR-27 残余）；不写通过"
+    },
+    {
+      "id": "GL10-S5",
+      "area": "GL-10",
+      "item": "S-5 损失定义（数据损坏/静默错值/无法启动/无法回滚 = P0；发布检查表/故障注入）",
+      "status": "PARTIAL",
+      "evidence": [
+        "设计文档/17-路线图、里程碑与验收.md",
+        "设计文档/19-风险登记册与决策记录.md",
+        "规划清单/Man三环Gate清单.md",
+        "docs/l7/freeze-checklist.md"
+      ],
+      "measured": {
+        "loss_p0_definition_present": true,
+        "release_checklist_current": false,
+        "freeze_checklist_dated": "2026-12-12 (historical)",
+        "fault_injection_tests_present": false,
+        "rollback_smoke_present": true
+      },
+      "gaps": [
+        "P0 损失定义已写入 D81/17/三环；但当前无发布检查表（freeze-checklist 为 2026-12-12 历史稿，未随 D103/当前树更新）",
+        "无 P0 损失负例/故障注入（制品损坏/SHA 不匹配拒绝/升级断电/回滚失败/离线启动失败）",
+        "无发布签核流程与证据清单（谁签、签什么、如何回滚）"
+      ],
+      "next": "发布前补发布检查表 + 故障注入（可准备草稿；需 Lead 定稿）；本线可提供 clean-VM/回滚/离线验收清单草案"
+    },
+    {
+      "id": "GL11D-01",
+      "area": "GL-11d",
+      "item": "真机：x86_64 物理机 + UEFI 裸机运行",
+      "status": "ENV_BLOCKED",
+      "evidence": [
+        "设计文档/22-规范缺口与冻结条件.md",
+        "docs/l9.5/conformance-report.json",
+        "docs/l9.5/gap-25-qemu-five-levels-random-seeds-2026-12-20.md"
+      ],
+      "measured": {
+        "gap_31": "OPEN",
+        "target_machine_scope": "QEMU: aarch64-unknown-none + riscv64-unknown-none-elf + riscv32-unknown-none-elf x -O0/-O1/-O2/-O3/-Os (15 runs); not real hardware",
+        "qemu_boot_smoke_available": true,
+        "hardware_evidence_files": [],
+        "physical_hw_present": false,
+        "uefi_real_run_evidence": false
+      },
+      "gaps": [
+        "真机运行证据缺失：全部运行证据为 QEMU 仿真（x86_64 boot smoke + aarch64/riscv64/riscv32 目标机 15 次）",
+        "x86_64 UEFI 实机启动/裸机长稳未执行；无硬件清单/串口日志证据",
+        "环境阻塞：无 x86_64 UEFI 测试机/可远程上电的裸机"
+      ],
+      "next": "需用户/Lead 提供硬件或远程真机环境 + 验收脚本（本线可先准备 playbook/脚本）"
+    },
+    {
+      "id": "GL11D-02",
+      "area": "GL-11d",
+      "item": "真机：Cortex-M / SBC（RISC-V/ARM 板卡）",
+      "status": "ENV_BLOCKED",
+      "evidence": [
+        "设计文档/22-规范缺口与冻结条件.md",
+        "docs/l9.5/gl-09-floor-hardening-plan.md"
+      ],
+      "measured": {
+        "gap_31": "OPEN",
+        "hardware_evidence_files": [],
+        "note": "嵌入式/BSP/驱动按 D72 排在 Gate-E 后；Gate-L 内仅能准备目标/工具链证据"
+      },
+      "gaps": [
+        "无 Cortex-M/SBC 硬件；无 BSP/驱动/固件镜像实机运行证据",
+        "嵌入式驱动/BSP 属 post-Gate-E（D72/D103：主线核心先、其他后）；GL-11d 真机项需在对应阶段执行",
+        "QEMU aarch64/riscv 裸机运行不能替代真实板卡（外设/时钟/中断/内存布局差异）"
+      ],
+      "next": "Gate-E 后按 D58 顺序（x86 QEMU → Cortex-M → SBC）执行；需硬件与 BSP 支撑"
+    },
+    {
+      "id": "GL11D-03",
+      "area": "GL-11d",
+      "item": "SMP / 中断 / DMA / IOMMU 实机/仿真验证（GL-11f 交叉）",
+      "status": "ENV_BLOCKED",
+      "evidence": [
+        "设计文档/22-规范缺口与冻结条件.md",
+        "crates/lanc/tests/isr_shared.rs",
+        "crates/lanc/tests/isr_async.rs",
+        "crates/lanc/tests/fp_context.rs",
+        "crates/lanc/tests/qemu.rs"
+      ],
+      "measured": {
+        "gap_03": "PARTIAL",
+        "gap_31": "OPEN",
+        "qemu_isr_tests_present": true,
+        "smp_litmus_test_files": [],
+        "smp_tests_present": false,
+        "dma_iommu_evidence": false,
+        "oq_u_08_open": true
+      },
+      "gaps": [
+        "已有：单核 x86 QEMU ISR/嵌套/PIT 异步/浮点上下文证据；无 SMP 启动/锁/优先级反转/弱内存 litmus/超时取消",
+        "无 DMA/IOMMU 证据；无多核/多中断控制器真实环境",
+        "OQ-U-08（线程/SpinLock/Mutex/Once/SMP/litmus/HB）仍开放（前置 GL-04b 泛型等）"
+      ],
+      "next": "属 GL-11f + GL-04c 主线；需要 SMP-capable QEMU/真机 + 设计裁决（OQ-U-08）"
+    },
+    {
+      "id": "GL11D-04",
+      "area": "GL-11d",
+      "item": "真实驱动 / 内核 / Pure 服务 dogfood",
+      "status": "BLOCKED",
+      "evidence": [
+        "设计文档/17-路线图、里程碑与验收.md",
+        "规划清单/Man三环Gate清单.md",
+        "设计文档/22-规范缺口与冻结条件.md"
+      ],
+      "measured": {
+        "gap_31": "OPEN",
+        "gate_l": "NOT_PASSED",
+        "gate_e_started": false,
+        "gate_s_started": false,
+        "pure_service_dogfood_evidence": false,
+        "blocking_rule": "D72: Gate-L → Gate-E → Gate-S；Gate-L 未过不写编辑器/驱动/Pure 实现"
+      },
+      "gaps": [
+        "无真实驱动/内核/Pure 服务 dogfood 证据：D72 顺序为 Gate-L → Gate-E → Gate-S，当前 Gate-L 未过，编辑器/Pure 实现尚未开始",
+        "四驱动库/嵌入式 UI/Pure 实现均排在 Gate-E 后（D103 纳入 1.0，但主线核心先）",
+        "此项不可能在 Gate-L 内提前完成；GL-11d 的最终关闭必须在后续环补"
+      ],
+      "next": "按 D72/D103 阶段推进；Lead 需在 Gate-L 收口时把 GL-11d 未关闭项如实列为后续环依赖（不得宣称 Gate-L 已含真机）"
+    },
+    {
+      "id": "GL11D-05",
+      "area": "GL-11d",
+      "item": "真实负载性能（GAP-13；非微基准）",
+      "status": "PARTIAL",
+      "evidence": [
+        "docs/l9.5/real-bench-report.json",
+        "docs/l9.5/real-bench-report-release.json",
+        "docs/l9.5/h3-soak-report.json",
+        "docs/l9.5/h3-soak-report-scale2.json",
+        "scripts/real-bench.ps1",
+        "scripts/stress-h3.ps1",
+        "scripts/stress-h3-soak.ps1"
+      ],
+      "measured": {
+        "report_generated_at": "2026-12-22T20:33:32+08:00",
+        "report_git_head": "34ce4f98",
+        "debug_median_c_over_man": 0.915,
+        "release_median_c_over_man": 0.916,
+        "workloads": 6,
+        "reps": 5,
+        "rss_fields_present": true,
+        "all_checksum_match": true,
+        "h3_scale1_runs": 5,
+        "h3_scale1_passed": 5,
+        "h3_scale1_seconds": 30.5,
+        "h3_scale2_runs": 3,
+        "h3_scale2_passed": 3,
+        "h3_scale2_seconds": 33.01,
+        "h3_hours_requested": 0,
+        "multi_machine_evidence": false,
+        "multi_core_evidence": false,
+        "release_compiler_report": true
+      },
+      "gaps": [
+        "真实负载基准为 6 个小负载（20–76ms 量级，debug/release 各一报告）、单机单核；报告 git_head=34ce4f98 过期（早于 B3/B4 lowering 优化） 无多机/多核/多 OS（Linux 宿主）性能与 RSS 对比；无统计显著性；无大应用级负载 H3 soak 仅 scale1×5 + scale2×3，未做过夜 8h（hours_requested=0） H2 夜间仅单批 30 例；无连续多晚/CI 定时任务（CI 无 schedule） release 编译器真实负载基准同样在旧 commit（34ce4f98）"
+      ],
+      "next": "候选 commit 用 release 编译器重采 real-bench（多机/多核/Linux 如可得）；安排过夜 H3/H2；补 CI nightly（需 .github 变更）"
+    },
+    {
+      "id": "GL11D-06",
+      "area": "GL-11d",
+      "item": "独立验证/证据可复现（报告与当前树一致、可重跑）",
+      "status": "PARTIAL",
+      "evidence": [
+        "docs/l9.5/conformance-report.json",
+        "docs/l9.5/real-bench-report.json",
+        "docs/l9.5/real-bench-report-release.json",
+        "docs/l9.5/linux-host-audit.json",
+        "docs/l9.5/linux-elf-repro.json",
+        "docs/l9.5/h3-soak-report.json",
+        "docs/l9.5/h2-nightly-2026-12-20.json",
+        "docs\\l9.5\\verify-candidate-c2-evidence-regen-plan-2026-12-23-p14.json",
+        "docs\\l9.5\\verify-f03-candidate-c2-full-audit-2026-12-23.json",
+        "docs\\l9.5\\verify-candidate-c2-ci-2026-12-23.json"
+      ],
+      "measured": {
+        "candidate": "be292d70",
+        "source": "dee27428",
+        "evidence_drift_count": 4,
+        "evidence_drift": [
+          "conformance=34ce4f98",
+          "real-bench=34ce4f98",
+          "real-bench-release=34ce4f98",
+          "elf=f4b61818"
+        ],
+        "tree_equiv": [
+          "EV-CONFORMANCE",
+          "EV-REALBENCH-DEBUG",
+          "EV-REALBENCH-RELEASE",
+          "EV-ELF-REPRO",
+          "EV-COUNTS",
+          "EV-MANIFEST"
+        ],
+        "convention": "源 F2b/标识 E2；C+2 = C+1 + package.ps1/smoke/docs；crates/Cargo 同 C；conformance/bench/elf 未在 C+2 重生成（tree-equiv）",
+        "c2_audit": {
+          "verdict": "OK",
+          "findings": 0
+        },
+        "ev": {
+          "ok": 9,
+          "stale": 4,
+          "missing": 1,
+          "tree_equiv": 6
+        },
+        "independent": "task-21/P8 待复核"
+      },
+      "gaps": [
+        "CONFORMANCE/REALBENCH×2/ELF tree-equiv（未在 C+2 重生成）；待 independent P8 接受或要求重生成",
+        "H3-overnight missing（OPEN）；H2 单批（C 时代批）",
+        "C+2 独立干净 clone/VM 复现演练未做"
+      ],
+      "next": "independent P8：接受 tree-equiv 或要求重生成；H3-overnight/多批 H2；不写通过"
+    },
+    {
+      "id": "GL11D-07",
+      "area": "GL-11d",
+      "item": "Linux 宿主原生全量构建/测试",
+      "status": "EVIDENCE_PRESENT",
+      "evidence": [
+        "docs/l9.5/linux-host-audit.json",
+        "scripts/linux-host-audit.ps1",
+        "docs/l9.5/gap-25-h3-rss-linux-2026-12-20.md",
+        ".github/workflows/ci.yml",
+        "docs/l9.5/verify-linux-full-run4-2026-12-22.md",
+        "docs/l9.5/verify-vm-whpx-probe-2026-12-22-postwsl.json",
+        "docs\\l9.5\\verify-candidate-c2-ci-2026-12-23.json",
+        "docs\\l9.5\\linux-full-ci-job-2026-12-22.md"
+      ],
+      "measured": {
+        "candidate": "be292d70",
+        "source": "dee27428",
+        "c2_ci_run": 51249876607,
+        "c2_ci_status": "in_progress（snapshot；待回填）",
+        "f2b_ci_run": 51247221910,
+        "f2b_ci_status": "completed/success（四 job；linux audit 1636/0/6/144/0）",
+        "f2_ci_run": 51244156779,
+        "f2_ci_status": "completed/success（四 job）",
+        "linux_full_job": "linux-full (ubuntu; full workspace v1) success（F2/F2b）",
+        "c_evidence": "C: Linux full 3 绿；C+1: 51203987608 四 job 绿；C+2: F2/F2b 四 job 绿（E2 run 待回填）",
+        "logs": "匿名 403；job/step/check/notice 为直接可得证据"
+      },
+      "gaps": [
+        "E2 CI run 快照 in_progress/API rate limit（13:46 后回填）；F2/F2b 已绿",
+        "Fedora/RHEL/arm64 Linux 非本项；independent P8/Lead 签核待"
+      ],
+      "next": "回填 E2 CI；independent P8 复核；不写通过"
+    },
+    {
+      "id": "GL11D-08",
+      "area": "GL-11d/§18.8",
+      "item": "安装验收尾项：干净 Windows VM / Fedora-RHEL 实机 / 干净 Linux VM / 离线 / 升级-降级-回滚 / Windows arm64 / target 包",
+      "status": "PARTIAL",
+      "evidence": [
+        "docs/l7/acceptance-18.8.md",
+        ".github/workflows/release.yml",
+        "dist/windows/inno-smoke.ps1",
+        "dist/linux/install-smoke.sh",
+        "dist/windows/install-smoke.ps1",
+        "docs/l9.5/verify-vm-env-plan-2026-12-22.md",
+        "docs/l9.5/verify-vm-whpx-probe-2026-12-22.md",
+        "docs\\l9.5\\verify-f04-clean-vm-2026-12-22.md",
+        "docs\\l9.5\\verify-candidate-c2-ci-2026-12-23.json"
+      ],
+      "measured": {
+        "candidate": "be292d70",
+        "source": "dee27428",
+        "c2_clean_win11": "PASS（Lead；full/Inno hello build/run exit0；doctor 0/0；Inno 安装/卸载零残留；离线；portable slim 预期；C+1 缺陷已修复）",
+        "c1_clean_linux_vm": "PASS（C+1；59/0/2 NOTE；离线；tar/deb/升级回滚/零残留）",
+        "fedora_clean_vm": "PASS（C；28/0；离线；原生 rpm）",
+        "c2_clean_linux_vm": "未跑（余项）",
+        "residuals": "Windows 升级/回滚/持久 clean VM/Inno 内部；C+2 clean Linux VM；RHEL/Rocky；arm64；物理/真机；F-02 余项/H3/29 FI"
+      },
+      "gaps": [
+        "F-04 余项：Windows 升级/回滚/持久 clean VM/Inno 内部、C+2 clean Linux VM、RHEL/Rocky、arm64、物理真机、物理 air-gap",
+        "F-03/F-04 OPEN 待 independent P8/Lead；F-02/H3/29 FI/P0 OPEN；不写 F-04 通过"
+      ],
+      "next": "Lead/independent P8 收口意见；F-04 余项；C+2 clean Linux VM（可选）；不写通过"
+    },
+    {
+      "id": "REL-01",
+      "area": "release",
+      "item": "发布物许可证/SBOM 元数据一致（D92 MITNC-1.0 vs 打包/SBOM）",
+      "status": "EVIDENCE_PRESENT",
+      "evidence": [
+        "LICENSE",
+        "dist/sbom.ps1",
+        "dist/linux/make-rpm.py",
+        "dist/stage/LICENSE",
+        "dist/stage/sbom.spdx.json",
+        "docs\\l9.5\\verify-f03-candidate-c2-full-audit-2026-12-23.json",
+        "docs/l9.5/verify-sbom-license-audit-be292d70-2026-12-23.md"
+      ],
+      "measured": {
+        "candidate": "be292d70",
+        "source": "dee27428",
+        "repo_license_spdx": "LicenseRef-MITNC-1.0",
+        "c2_audit_sbom": "Windows full/portable SBOM MITNC；Linux tar/deb/rpm SBOM SPDX-2.3/MITNC/14 files+LICENSE MITNC（sha e10b3883…）；rpm %{LICENSE}=MITNC",
+        "f01_status": "CLOSED_BY_REVIEW（Lead 签核；限制：C 历史无 SBOM、Inno 内部未读、self-consistency）"
+      },
+      "gaps": [
+        "Inno 内部未直接读（限制；clean Win11 + repair smoke 安装树 28/28 覆盖）",
+        "C 历史无 SBOM 限制保留（F-01 已 closed；不回填）"
+      ],
+      "next": "independent P8 复核 C+2 元数据一致；F-01 已 CLOSED_BY_REVIEW；不重开、不写通过"
+    },
+    {
+      "id": "REL-02",
+      "area": "release",
+      "item": "本地产物集（dist/out）与 SHA256SUMS 完整性/新鲜度（候选 C；F-03/F-05 余项）",
+      "status": "EVIDENCE_PRESENT",
+      "evidence": [
+        "dist/out",
+        "dist/out/SHA256SUMS",
+        "docs\\l9.5\\verify-f03-candidate-c2-full-audit-2026-12-23.json",
+        "docs\\l9.5\\verify-sbom-license-audit-be292d70-2026-12-23.json"
+      ],
+      "measured": {
+        "candidate": "be292d70",
+        "source": "dee27428",
+        "release_run": 51250121568,
+        "nine_items": true,
+        "strict": {
+          "verdict": "OK",
+          "findings": 0,
+          "expect": "be292d70"
+        },
+        "audit_packages": {
+          "verdict": "OK",
+          "findings": 0
+        },
+        "wsl_rpm": {
+          "result": "23 PASS / 0 FAIL",
+          "qpl_paths": 30
+        },
+        "provenance": {
+          "commit": "be292d70",
+          "run_id": 51250121568,
+          "sums_ok": true,
+          "audit_findings": 0,
+          "is_signed": false,
+          "is_release": false
+        },
+        "clean_sdk": {
+          "inventory": "PASS（um 454/libs 464/uuid 9/28/28）",
+          "hello_env_proxy": "PASS",
+          "repair_smoke": "PASS 56/0（Inno 安装树 28/28）"
+        },
+        "clean_win11": "PASS（Lead；full/Inno hello/install/uninstall/offline）",
+        "archive": "Man大文件/candidate-c2-be292d70"
+      },
+      "gaps": [
+        "F-03/F-04 余项：升级/回滚/持久 clean Windows/Inno 内部、C+2 clean Linux VM、RHEL/Rocky、arm64、物理；F-03/F-04 OPEN 待 P8",
+        "Inno 内部未直接读；Strict/audit 为只读自洽；clean Win11 为 VM（Lead）；C+2 候选未冻结收口；不写 release-ready"
+      ],
+      "next": "independent P8 + Lead 收口（F-03/F-04 余项）；F-04 余项执行；不写 C+2 release-ready/F-04 通过"
+    },
+    {
+      "id": "REL-03",
+      "area": "release",
+      "item": "CI 覆盖：Windows 全量 oracle / Linux 全量 / 干净环境 / Fedora / 回滚 / arm64 / nightly",
+      "status": "PARTIAL",
+      "evidence": [
+        ".github/workflows/ci.yml",
+        "docs/l9.5/ci-runs-2026-12-16.md",
+        "docs/l9.5/linux-host-audit.json",
+        "docs\\l9.5\\verify-candidate-c2-ci-2026-12-23.json"
+      ],
+      "measured": {
+        "candidate": "be292d70",
+        "source": "dee27428",
+        "c2_ci_runs": {
+          "F2:51244156779": "completed/success（四 job；audit 1636/0/6/144/0；windows 0/0）",
+          "F2b:51247221910": "completed/success（四 job；audit 1636/0/6/144/0；windows 0/0）",
+          "E2:51249876607": "snapshot in_progress（待回填；API rate limit 13:46）"
+        },
+        "linux_full_green": true
+      },
+      "gaps": [
+        "E2 CI run 快照 in_progress/API rate limit（13:46 后回填）；F2/F2b 已全 success",
+        "Fedora/RHEL、arm64 Linux、nightly、回滚/离线 CI 覆盖仍缺；C+2 无 CI workflow 改动（IR-27 clean-SDK smoke 接入 CI 为残余建议）",
+        "匿名日志 403；PE 签名 D48 1.0 不做"
+      ],
+      "next": "回填 E2 CI（13:46 后）；CI 接入 clean-SDK smoke/inventory（Lead/主线定）；independent P8"
+    },
+    {
+      "id": "REL-04",
+      "area": "release",
+      "item": "升级/降级/回滚/离线 smoke 覆盖",
+      "status": "PARTIAL",
+      "evidence": [
+        "dist/windows/install-smoke.ps1",
+        "dist/windows/inno-smoke.ps1",
+        "dist/linux/install-smoke.sh",
+        ".github/workflows/release.yml",
+        "docs/l7/stability-gate-plan.md",
+        "docs\\l9.5\\verify-f04-clean-vm-2026-12-22.md",
+        "docs\\l9.5\\verify-f04-clean-vm-2026-12-22.json"
+      ],
+      "measured": {
+        "candidate": "be292d70",
+        "source": "dee27428",
+        "c1_clean_linux_vm": "C+1 clean VM 59 PASS/0 FAIL/2 NOTE（Ubuntu；离线 -nic none；C→C+1→C 真实升级/回滚；deb 升级；零残留；verify-f04-candidate-c1-clean-vm）",
+        "fedora_clean_vm": "28 PASS/0 FAIL（C 资产；Fedora 43；离线；原生 rpm 安装/卸载零残留）",
+        "c2_clean_linux_vm": "未跑（余项）",
+        "c1_clean_vm_evidence": "C+1 clean VM 证据覆盖真实升级/回滚；C+2 = C+1 + package.ps1/smoke；C+2 clean Linux VM 留余项",
+        "upgrade_rollback_fixtures": "C clean VM A↔B 夹具失败注入 + C+1 clean VM 真实 C→C+1→C；C+2 未跑"
+      },
+      "gaps": [
+        "C+2 clean Linux VM/离线/升级-回滚（真实 C+2 包）未跑（C+1 clean VM 59/0 覆盖 C+1 资产；C+2 变更仅 Windows 打包 + smoke）",
+        "硬断电/磁盘真满/只读回滚未做；物理 air-gap 未做；F-03/F-04 余项由 P8/Lead"
+      ],
+      "next": "C+2 clean Linux VM（可选/余项）；F-04 余项；不写通过"
+    },
+    {
+      "id": "REL-05",
+      "area": "release",
+      "item": "环境阻塞清单（真机/VM/宿主）",
+      "status": "ENV_BLOCKED",
+      "evidence": [
+        "scripts/verify-release-readiness.ps1"
+      ],
+      "measured": {
+        "environment": {
+          "wsl_command": true,
+          "wsl_usable": true,
+          "docker_command": false,
+          "gh_cli": false,
+          "qemu_x86_64": true,
+          "alpine_iso": true,
+          "alpine_boot_kernel": true,
+          "musl_lanc_built": true,
+          "inno_iscc_detected": true,
+          "hypervisor_tools": [],
+          "physical_x86_64_hw": "no real-hardware run evidence found; hardware not attached to this session",
+          "cortex_m_or_sbc_hw": "not attached / no probe evidence",
+          "fedora_rhel_host": "none on this machine",
+          "windows_arm64_host": "none",
+          "network_isolation": "not configured in this session",
+          "clean_windows_vm": "GHA windows-latest VM（GitHub-hosted Azure VM，脚本化 Inno/zero-residue/deb 等）可作 clean-runner 部分证据；本地交互 UAC Windows VM 需 ISO/许可（未配置）",
+          "clean_linux_vm": "GHA ubuntu-latest/ubuntu-24.04-arm VM + 本地 QEMU Alpine 探针（musl）/WSL Ubuntu 轻量 VM 可用（部分证据，待实跑）；干净 glibc VM 需 cloud image（未下载/待批准）",
+          "hypervisor_features": "Hyper-V/HypervisorPlatform/VirtualMachinePlatform/WSL Enabled；HypervisorPresent=True；vmms/vmcompute Running",
+          "wsl_state": "WSL 3.0.5 + Ubuntu（VERSION=2）已装并 Running；首次启动/用户名初始化待用户确认；localhost 代理未镜像/NAT 警告；WSL=轻量 VM（共享内核）非 clean OS",
+          "qemu_accel": "TCG + WHPX；Alpine TCG 探针 58.9s/18:17、WHPX 探针 37.9s/18:53 与 post-WSL 37s 均 PASS（仅探针，非 clean full/真机）",
+          "vm_partial_evidence": [
+            "GHA clean-runner VM（release.yml：Inno/zero-residue/clean-PATH/deb/tar/rpm--root）",
+            "GHA Linux full 观察期（ci.yml linux-full；四跑 exit 101 未绿）",
+            "本地 QEMU Alpine TCG/WHPX 探针（musl live；无宿主工具链；-nic none）",
+            "F-02 升级/降级/回滚 smoke（D61 + Inno；本机夹具 ALL PASS；未 clean VM/GHA）"
+          ],
+          "real_hw_env_blocked": [
+            "真机 x86_64 + 物理 UEFI/Secure Boot",
+            "Cortex-M/SBC/板卡",
+            "SMP/DMA/IOMMU 真机",
+            "真实驱动/内核/Pure dogfood",
+            "真实 NPU（D105 模拟基线/ GAP-32b 硬件另列）",
+            "多机/RSS 真机口径",
+            "认证 GAP-26",
+            "物理 air-gap（VM -nic none 仅 VM 层隔离）",
+            "Windows arm64 真机/target 包 §18.4b",
+            "Fedora/RHEL 真机/真镜像（需订阅/镜像）"
+          ],
+          "note": "只读探测：仅检查命令/路径是否存在（WSL 做了 `wsl -l -q` 可用性探测 + 一次非交互只读尝试：Ubuntu 初始化待用户确认，60s 超时未取到 env）；未启动 Docker/QEMU/VM/安装器。**IR-16：VM/GHA 部分证据已列入 vm_partial_evidence；环境类验收（clean full/升级/回滚/离线/Fedora-RHEL/真机）仍未执行，未跑不写通过。**"
+        },
+        "blockers": [
+          "WSL Ubuntu 已 Running（轻量 VM；首次启动/用户名初始化待用户确认；非 clean OS；未用于 Linux full 实跑）",
+          "Docker 不可用 → 无容器化 Linux/Fedora/Ubuntu 干净环境（GHA container 待批准/主线）",
+          "gh CLI 不可用 → 本次审计无法查询 live CI/release 运行状态（仅读仓库内证据；无 gh/token）",
+          "本地交互 UAC Windows VM：需 Windows ISO/许可（未提供）；GHA windows-latest VM 仅脚本化部分（非交互 UAC/非物理）",
+          "干净 glibc Linux VM：需 cloud image（未下载/待批准）；GHA ubuntu-latest/ubuntu-24.04-arm VM 可作部分证据（待实跑）",
+          "Fedora/RHEL 实机或真镜像（dnf/SELinux/真 RHEL 订阅）：无宿主/无镜像；GHA container 待批准",
+          "Windows arm64 宿主/runner：无",
+          "x86_64 真机 + 物理 UEFI、Cortex-M 开发板、SBC（RISC-V/ARM）：无硬件/无板卡（VM 不替代；ENV_BLOCKED）",
+          "离线安装/物理 air-gap：未配置（VM `-nic none` 仅 VM 层隔离；离线 smoke 未实跑）"
+        ],
+        "executed_environment_checks": []
+      },
+      "gaps": [
+        "WSL Ubuntu 已 Running（轻量 VM；首次启动/用户名初始化待用户确认；非 clean OS；未用于 Linux full 实跑）",
+        "Docker 不可用 → 无容器化 Linux/Fedora/Ubuntu 干净环境（GHA container 待批准/主线）",
+        "gh CLI 不可用 → 本次审计无法查询 live CI/release 运行状态（仅读仓库内证据；无 gh/token）",
+        "本地交互 UAC Windows VM：需 Windows ISO/许可（未提供）；GHA windows-latest VM 仅脚本化部分（非交互 UAC/非物理）",
+        "干净 glibc Linux VM：需 cloud image（未下载/待批准）；GHA ubuntu-latest/ubuntu-24.04-arm VM 可作部分证据（待实跑）",
+        "Fedora/RHEL 实机或真镜像（dnf/SELinux/真 RHEL 订阅）：无宿主/无镜像；GHA container 待批准",
+        "Windows arm64 宿主/runner：无",
+        "x86_64 真机 + 物理 UEFI、Cortex-M 开发板、SBC（RISC-V/ARM）：无硬件/无板卡（VM 不替代；ENV_BLOCKED）",
+        "离线安装/物理 air-gap：未配置（VM `-nic none` 仅 VM 层隔离；离线 smoke 未实跑）"
+      ],
+      "next": "见 docs/l9.5/parallel-verify-requests-2026-12-22.md 环境阻塞清单；需 Lead/用户提供环境或明确排期"
+    },
+    {
+      "id": "REL-06",
+      "area": "release",
+      "item": "清单/证据元数据一致性（manifest / report / review / 台账）",
+      "status": "EVIDENCE_PRESENT",
+      "evidence": [
+        "status/manifest.json",
+        "docs/l9.5/conformance-report.json",
+        "docs/l9.5/real-bench-report.json",
+        "docs/l9.5/real-bench-report-release.json",
+        "docs/l9.5/linux-host-audit.json",
+        "docs/l9.5/linux-elf-repro.json",
+        "docs/l9.5/h3-soak-report.json",
+        "docs/l9.5/h2-nightly-2026-12-20.json",
+        "docs\\l9.5\\verify-f03-candidate-c2-full-audit-2026-12-23.json",
+        "docs\\l9.5\\verify-candidate-c2-evidence-regen-plan-2026-12-23-p14.json",
+        "docs\\l9.5\\verify-candidate-c2-ci-2026-12-23.json"
+      ],
+      "measured": {
+        "candidate": "be292d70",
+        "source": "dee27428",
+        "manifest_commit": "dee27428",
+        "manifest_commit_equals_source": true,
+        "tests": 1749,
+        "counts_commit": "dee27428…",
+        "counts_totals": {
+          "tests": 1753,
+          "ignored": 6,
+          "cargo_passed": 1747,
+          "gate_expected": 1749,
+          "explicit_ignored_reruns": 2
+        },
+        "reports": {
+          "conformance": "34ce4f98",
+          "real_bench": "34ce4f98",
+          "real_bench_release": "34ce4f98",
+          "elf_repro": "f4b61818",
+          "linux_host_audit": "be292d70",
+          "h2": "2026-12-22",
+          "h3": "2026-12-22T20:34:25"
+        },
+        "tree_equiv": [
+          "EV-CONFORMANCE",
+          "EV-REALBENCH-DEBUG",
+          "EV-REALBENCH-RELEASE",
+          "EV-ELF-REPRO",
+          "EV-COUNTS",
+          "EV-MANIFEST"
+        ],
+        "convention": "C+2：repo manifest/counts commit=F2b=dee27428；candidate/release=E2=be292d70；资产在 E2 构建（commit=E2）；无 B5/crates/CI；dist/linux 同 C+1",
+        "rel06": "EVIDENCE_PRESENT（P7 收口；元数据一致）；F-01 closed"
+      },
+      "gaps": [
+        "F-03/F-04 因 F-04 余项保持 OPEN（非 REL-06 元数据问题）；C+2 候选未冻结收口",
+        "conformance/bench/elf tree-equiv（未重生成）；H3-overnight；independent P8"
+      ],
+      "next": "independent P8 复核 REL-06/源约定；Lead/用户签核；不写通过"
+    },
+    {
+      "id": "REL-07",
+      "area": "release",
+      "item": "发布检查表 / P0 损失签核 / 故障注入（D81 S-5；§18.8 收口）",
+      "status": "MISSING",
+      "evidence": [
+        "设计文档/17-路线图、里程碑与验收.md",
+        "设计文档/19-风险登记册与决策记录.md",
+        "docs/l7/stability-gate-plan.md",
+        "docs/l7/freeze-checklist.md",
+        "docs/l7/release-notes-1.0.md"
+      ],
+      "measured": {
+        "p0_loss_definition_present": true,
+        "current_release_checklist_present": false,
+        "freeze_checklist_dated": "2026-12-12 (historical)",
+        "release_notes_draft_present": true,
+        "fault_injection_tests": false,
+        "rollback_smoke": true,
+        "clean_vm_signoff": false
+      },
+      "gaps": [
+        "无覆盖 D103/当前 1.0 范围的发布检查表与签核记录（freeze-checklist 为 2026-12-12 历史）",
+        "无 P0 损失故障注入/回滚演练；无\"数据损坏/静默错值/无法启动/无法回滚\"逐项签核",
+        "发布由用户决定；本线不宣称发布就绪"
+      ],
+      "next": "可立即准备：发布前检查清单草案（本线可出）+ 故障注入用例（需 dist/发布线配合）；Lead 定稿后作为候选发布门"
+    }
+  ],
+  "c1_deltas": [
+    {
+      "id": "REL-01",
+      "before": "EVIDENCE_PRESENT",
+      "after": "EVIDENCE_PRESENT",
+      "note": "C+2 SBOM/许可证据齐（Linux tar/deb/rpm）；F-01 保持 OPEN"
+    },
+    {
+      "id": "REL-02",
+      "before": "EVIDENCE_PRESENT",
+      "after": "EVIDENCE_PRESENT",
+      "note": "C+2 9 项一致集/Strict/内部审计/provenance/归档；F-04 仍 OPEN"
+    },
+    {
+      "id": "REL-03",
+      "before": "PARTIAL",
+      "after": "PARTIAL",
+      "note": "C+2 CI 四 job（linux-full/ubuntu/arm/windows）；仍 PARTIAL"
+    },
+    {
+      "id": "REL-04",
+      "before": "MISSING",
+      "after": "PARTIAL",
+      "note": "REL-04 由 MISSING→PARTIAL（C clean VM+离线+夹具；C+2 clean VM 未跑）"
+    },
+    {
+      "id": "REL-06",
+      "before": "DEFECT",
+      "after": "EVIDENCE_PRESENT",
+      "note": "REL-06 由 DEFECT→EVIDENCE_PRESENT（源 F/标识 E；tree-equiv 待 independent）"
+    },
+    {
+      "id": "GL10-S4",
+      "before": "PARTIAL",
+      "after": "PARTIAL",
+      "note": "C+2 Linux SBOM/许可/fail-closed/审计已验；仍 PARTIAL（离线/硬断电/clean VM/F-04/签核）"
+    },
+    {
+      "id": "GL11D-06",
+      "before": "DEFECT",
+      "after": "PARTIAL",
+      "note": "GL11D-06 由 DEFECT→PARTIAL（drift=tree-equiv，源约定；待 independent）"
+    },
+    {
+      "id": "GL11D-07",
+      "before": "PARTIAL",
+      "after": "EVIDENCE_PRESENT",
+      "note": "C+2 CI linux-full success → GL11D-07 EVIDENCE_PRESENT（C+2 自身）"
+    },
+    {
+      "id": "GL11D-08",
+      "before": "PARTIAL",
+      "after": "PARTIAL",
+      "note": "F-04 仍 OPEN；C+2 GHA/release linux 验收部分证据"
+    }
+  ],
+  "baseline": {
+    "path": "C:\\Users\\20823\\Desktop\\Man语言开发\\docs\\l9.5\\verify-release-readiness-2026-12-22-p18.json",
+    "generated_at": "2026-12-22T22:53:22+08:00",
+    "checks": 31,
+    "note": "C p18 原样保留、不改；本文件为 C+2 版本；C 与 C+2 分开、不回填 C"
+  },
+  "gaps": [
+    "F-04 余项：Windows 升级/回滚/持久 clean VM/Inno 内部、C+2 clean Linux VM、RHEL/Rocky、arm64、物理/真机、物理 air-gap",
+    "F-03/F-04 OPEN 待 independent P8/Lead（C+2 clean Win11 基础项 PASS；IR-26/27 复审建议）；F-02 余项/H3-overnight/29 FI/P0 OPEN",
+    "EV tree-equiv（CONFORMANCE/REALBENCH×2/ELF）；H2 单批（C 时代批）；H3-overnight missing；RL-07 MISSING；REL-03/GL10-S4/GL11D-06/GL11D-08 等 PARTIAL",
+    "API rate limit：release jobs/E2 CI 待回填（13:46 后）；匿名日志 403",
+    "C+2 候选未冻结收口；不写 release-ready/F-04 通过；Inno 内部未直接读；clean Win11 为 VM"
+  ],
+  "limits": [
+    "C+2 候选；未冻结收口；不写 C+2 release-ready/F-04 通过；Gate-L NOT_PASSED；1.0 未完成；无发布；P0 不 waiver",
+    "F-01 CLOSED_BY_REVIEW（元数据）；F-03/F-04 OPEN（余项）；IR-26/IR-27/F-02/H3/29 FI/P0 待 P8/Lead",
+    "clean Win11 由 Lead（VM；离线）；verify 宿主 env 代理复跑 clean-SDK/repair smoke（非 clean VM）；Inno 内部未直接读",
+    "C+1 为缺陷候选（保留不动）；C/C+1 归档不动；B5 不入 C+2；post-C 实验仅引用；API rate limit 待回填"
+  ],
+  "sources": [
+    "status/manifest.json@E",
+    "docs/l9.5/evidence-counts.json@E",
+    "docs/l9.5/candidate-c2-gate-2026-12-23.md",
+    "docs/l7/release-candidate-assets-2026-12-22.md",
+    "HANDOFF.md",
+    "docs\\l9.5\\verify-f03-candidate-c2-full-audit-2026-12-23.json",
+    "docs\\l9.5\\verify-candidate-c2-evidence-regen-plan-2026-12-23-p14.json",
+    "docs\\l9.5\\verify-candidate-c2-ci-2026-12-23.json",
+    "C:\\Users\\20823\\Desktop\\Man语言开发\\docs\\l9.5\\verify-release-readiness-2026-12-22-p18.json",
+    "docs/l9.5/f04-windows-clean-vm-c2-2026-12-23.md",
+    "docs/l9.5/verify-f04-windows-clean-sdk-c2-inventory-2026-12-23.json",
+    "docs/l9.5/verify-f04-windows-clean-sdk-c2-2026-12-23.json",
+    "docs/l9.5/verify-f04-windows-clean-sdk-repair-smoke-c2-2026-12-23.json",
+    "docs/l9.5/verify-f03-candidate-c2-full-audit-2026-12-23.json",
+    "docs/l9.5/verify-sbom-license-audit-be292d70-2026-12-23.json",
+    "docs/l9.5/verify-candidate-c2-release-2026-12-23.json"
+  ],
+  "requests_doc": "docs/l9.5/parallel-verify-requests-p5-2026-12-22.md",
+  "playbook_doc": "docs/l9.5/verify-clean-vm-playbook-2026-12-22.md",
+  "plan_doc": "docs/l9.5/evidence-regeneration-plan-2026-12-22.md",
+  "c2_update": {
+    "updated_at": "2026-12-23T13:09:27+08:00",
+    "trigger": "C+2 E2=be292d70（源 F2b=dee27428；base C+1 E=6881e9a3）；release 51250121568 成功；clean Win11 C+2 PASS（Lead）；clean-SDK inventory -RequireAll28 PASS；repair smoke C+2 full+Inno PASS 56/0（env 代理）；C+2 审计 Strict/audit 0；WSL rpm 23 PASS；Lead 要求不写 C+2 release-ready/F-04 通过",
+    "c2_status": "候选；未冻结收口；不写 release-ready",
+    "c2_release": 51250121568,
+    "c2_archive": "Man大文件/candidate-c2-be292d70（9 项+ARCHIVE+README；C/C+1 归档不动）",
+    "ir26": "verify 审计支持关闭建议（根因修复+28/28 in full/Inno+clean Win11 full/Inno hello PASS+repair/verify F2P；Inno 内部未直接读；P8/Lead 定）",
+    "ir27": "根因/CI 未捕获确认；C+2 含 clean-sdk smoke（-RequireAll28）+ package.ps1 guard；CI workflow 未改（C+2 无 CI 改动）→ CI 接入为残余建议；P8/Lead 定",
+    "f01": "CLOSED_BY_REVIEW（Lead；元数据独立）",
+    "ir22": "FIXED_AWAITING_REVIEW",
+    "f03": "OPEN（余项：升级/回滚/持久/Inno 内部、C+2 clean Linux VM、RHEL/Rocky、arm64、物理；EV tree-equiv/H3/29 FI；待 P8/Lead）",
+    "f04": "OPEN（C+2 clean Win11 基础项 PASS；Fedora 28/0=C；C+1 clean VM 59/0；余项同上；待 P8/Lead）",
+    "clean_win11": "PASS（Lead；full/Inno --version=E2+LLVM 23.1.7；doctor 0/0；build/hello run exit0；Inno install/uninstall exit0 零残留；离线；portable slim 预期；证据 docs/l9.5/f04-windows-clean-vm-c2-2026-12-23.md + raw）",
+    "clean_sdk": "inventory -RequireAll28 PASS（um 454/libs 464/uuid 9/28/28）；env 代理 -RunHello PASS；repair smoke full+Inno PASS 56/0（Inno 安装树 28/28）；C+1 full F2P FAIL；fix-482 预验证 PASS",
+    "api_note": "匿名 rate limit 12:54–13:46：release jobs/run、E2 CI check-runs 待回填；release 状态以 provenance（E2/run 51250121568/generated 04:59:18Z/sums_ok/audit0）与 Lead 确认为准",
+    "ev": "p14：ok 9/stale 4/missing 1/drift 4（tree-equiv 6）",
+    "archives": "C/C+1 归档保留不动；B5 不入 C+2；post-C 实验仅引用",
+    "verdict": "verify 审计：C+2 9 项/Strict/audit/SBOM/WSL rpm/clean-SDK inventory+env代理 smoke/repair smoke/clean Win11 证据一致；支持 IR-26 关闭建议；F-03/F-04 余项由 P8/Lead；不写 C+2 release-ready/F-04 通过"
+  }
+}

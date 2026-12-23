@@ -1,0 +1,643 @@
+{
+  "schema": "man-f03-candidate-c2-full-audit/v1",
+  "generated_at": "2026-12-23T13:07:44+08:00",
+  "operator": "并行 AI-2 verify-release (task-14)",
+  "method": "C+2 全 9 项只读审计：归档 9 项 SHA256=provenance/sums；-Strict -AuditLinuxInternals（9 项）；audit-packages.py（tar/deb 内部）；WSL verify-linux-rpm-wsl.sh（rpm 载荷；无 allow）；Windows full/portable zip 内部 + clean-SDK inventory -RequireAll28 + env 代理 -RunHello；repair smoke C+2 full+Inno（-WithInstaller -RequireAll28）；clean Win11 C+2 证据（Lead）复核；manifest/counts 源 F2b/标识 E2；C+1/C 分开、不回填；未改 dist/CI/核心/C+2/C+1/C 归档",
+  "candidate_C2": {
+    "label": "C+2（候选；待 Lead/independent 收口；不写 release-ready）",
+    "short": "be292d70",
+    "full": "be292d707f52b8bc54568d8424d517691de4a24ac1e49927df1992e77d01c250",
+    "source_short": "dee27428",
+    "source_full": "dee27428c2d942bf12b9d0e796db7703c3a3d7cddf16ada5d47d97e7fc3b8d53",
+    "base_short": "6881e9a3",
+    "base_full": "6881e9a3d0b5be7d5e9daeed5185c2c8c0a4bbf12a7972fc89382479b09c3482",
+    "intermediate": {
+      "F2": "849fe8df",
+      "F2b": "dee27428",
+      "C+1_E": "6881e9a3",
+      "C": "b1d569b8"
+    },
+    "release_identifier": "be292d70",
+    "source_commit": "dee27428",
+    "binding": "C+2 = C+1 E(6881e9a3) + repair 482/483（dist/package.ps1 + dist/windows/clean-sdk-link-smoke.ps1 + docs/l7）+ E2(be292d70；gate/counts/manifest 3)；candidate/release 标识=E2；源/打包=F2b；repo manifest/counts commit=F2b；资产在 E2 构建（commit=E2）；无 B5/crates/Cargo/CI；dist/linux 同 C+1；C/C+1 归档不动；B5-R1–R23+ 不入 C+2"
+  },
+  "release": {
+    "run_id": 51250121568,
+    "run_url": "https://github.com/H-ATK/Man-code/actions/runs/51250121568",
+    "event": "workflow_dispatch",
+    "branch": "candidate-c2",
+    "head": "be292d707f52b8bc54568d8424d517691de4a24ac1e49927df1992e77d01c250",
+    "status": "completed",
+    "conclusion": "success（Lead 确认；dev-latest provenance=be292d70 generated 2026-12-23T04:59:18Z；API 匿名 rate limit 于 12:54 耗尽、13:46 重置 → release jobs/run API 字段待回填）",
+    "provenance_generated_at": "2026-12-23T04:59:18Z",
+    "note": "C+2 release 由 candidate-c2 @E2 workflow_dispatch 构建；FIFO 无前置等待；C+1/C 归档不动"
+  },
+  "archive": {
+    "dir": "C:\\Users\\20823\\Desktop\\Man大文件\\candidate-c2-be292d70",
+    "audit_dir": "C:\\Users\\20823\\Desktop\\Man大文件\\candidate-c2-be292d70-audit",
+    "nine_items": [
+      {
+        "name": "man-lang_0.1.0_amd64.deb",
+        "bytes": 172850022,
+        "sha256": "a1bf8ec856e06debfb89b2e35a2de2d9b48c31f465debe85d30cccc0988f3861"
+      },
+      {
+        "name": "man-lang-0.1.0-1.x86_64.rpm",
+        "bytes": 129311749,
+        "sha256": "d57859f566813e07d2b18631836acbf82721656949a227ae9efaeb20d2e15411"
+      },
+      {
+        "name": "man-lang-0.1.0-linux-x86_64-full.tar.gz",
+        "bytes": 174039594,
+        "sha256": "b5d58f0dbc1c5aa8fe3915f312b11f5a05da26c19c75c0353b7629355d463efe"
+      },
+      {
+        "name": "man-lang-0.1.0-x86_64-pc-windows-msvc-full.zip",
+        "bytes": 157188490,
+        "sha256": "2bf9c95a150dca22a77ac14974dc5bf5be1a5f71bdeaf14daa45a43d7bd6f970"
+      },
+      {
+        "name": "man-lang-0.1.0-x86_64-pc-windows-msvc-portable.zip",
+        "bytes": 1839481,
+        "sha256": "a40e4a18beacee4d38789472486308ca4a2cf41f087a822c8fe2ce8daeafcc16"
+      },
+      {
+        "name": "ManLang-Setup-0.1.0-x64.exe",
+        "bytes": 91259524,
+        "sha256": "faef1cec0533ab40089c81ce508b1263c64da715384d10ae044a5e09578632b8"
+      },
+      {
+        "name": "SHA256SUMS",
+        "bytes": 514,
+        "sha256": "88ff6f05c64beabaa59eca75444d534a35eca5759686d94e308824f1aa537029"
+      },
+      {
+        "name": "SHA256SUMS-linux",
+        "bytes": 291,
+        "sha256": "0a6015ac95df78c9f802696e4a5006356b8f5667fc32aa697fdca8008c3b3e0a"
+      },
+      {
+        "name": "release-provenance.json",
+        "bytes": 6213,
+        "sha256": "9dd0bf9845be105da564952dc2f41772fb6c17739134897805cb694d5965fcfb"
+      }
+    ],
+    "nine_items_verified": true,
+    "extra_files": [
+      "ARCHIVE-SHA256.json",
+      "ARCHIVE-README.md",
+      "download.log",
+      "audit-step.log",
+      "rpm-wsl-audit.log"
+    ],
+    "not_in_repo": true,
+    "c_archive": "Man大文件/candidate-C-b1d569b8（不动）",
+    "c1_archive": "Man大文件/candidate-c1-6881e9a3（缺陷候选；保留不动）",
+    "note": "9 项=8 资产+provenance；C+2 归档；与 C/C+1 分开"
+  },
+  "strict": {
+    "tool": "scripts/install-verify-artifacts.ps1 -Strict -AuditLinuxInternals",
+    "dir": "C:\\Users\\20823\\Desktop\\Man大文件\\candidate-c2-be292d70-audit",
+    "expect_commit": "be292d70",
+    "verdict": "OK (self-consistent for stated expect; not a clean-VM/install pass)",
+    "findings": [],
+    "sums_ok": true,
+    "unlisted_local": [
+      "release-provenance.json"
+    ],
+    "linux_internals": {
+      "exit_code": 0,
+      "verdict": "OK (metadata self-consistent for the stated scope; not build provenance, not a signature, not a clean-VM install pass)",
+      "findings": [],
+      "limits": [
+        "[rpm] rpm payload not locally read: rpm2cpio/cpio unavailable; only magic/sums checked here (use a host with rpm tools, or rely on CI)"
+      ]
+    },
+    "notes": [
+      "未列入任何 SHA256SUMS 的本地文件：release-provenance.json",
+      "linux internals limitation: [rpm] rpm payload not locally read: rpm2cpio/cpio unavailable; only magic/sums checked here (use a host with rpm tools, or rely on CI)"
+    ],
+    "json": "docs/l9.5/verify-f03-candidate-c2-strict-2026-12-23.json"
+  },
+  "audit_packages": {
+    "tool": "dist/linux/audit-packages.py",
+    "verdict": "OK (metadata self-consistent for the stated scope; not build provenance, not a signature, not a clean-VM install pass)",
+    "expect_commit": "be292d70",
+    "findings": [],
+    "limits": [
+      "[rpm] rpm payload not locally read: rpm2cpio/cpio unavailable; only magic/sums checked here (use a host with rpm tools, or rely on CI)"
+    ],
+    "tar": {
+      "kind": "tar.gz",
+      "findings": [],
+      "commit_matches_expect": true,
+      "manifest_commit": "be292d707f52b8bc54568d8424d517691de4a24ac1e49927df1992e77d01c250",
+      "manifest_llvm": "23.1.7",
+      "manifest_version": "0.1.0",
+      "n_declared": 15,
+      "n_payload": 15,
+      "n_sbom_files": 14,
+      "sbom_sha256": "e10b38838aeb78531fb9a1578fbf752213fd41da82c55798d96978d5d7ce62c2",
+      "sbom_bytes": 9762,
+      "license_sha256": "9d9ca1304a6dc11c92d4df7ad0c38c2575bfc911d98ba864a9e81f170292f2bc",
+      "license_bytes": 5165,
+      "payload_files": 16,
+      "sbom": {
+        "spdxVersion": "SPDX-2.3",
+        "dataLicense": "CC0-1.0",
+        "name": "man-lang-0.1.0-linux-x86_64-portable",
+        "created": "2026-12-23T04:48:49Z",
+        "creators": [
+          "Tool: dist/linux/make-sbom.py"
+        ],
+        "package": "man-lang",
+        "licenseConcluded": "LicenseRef-MITNC-1.0",
+        "licenseDeclared": "LicenseRef-MITNC-1.0",
+        "package_comment": "host=linux-x86_64 commit=be292d707f52b8bc54568d8424d517691de4a24ac1e49927df1992e77d01c250 llvm=23.1.7",
+        "n_files": 14,
+        "n_relationships": 15
+      }
+    },
+    "deb": {
+      "kind": "deb",
+      "findings": [],
+      "commit_matches_expect": true,
+      "manifest_commit": "be292d707f52b8bc54568d8424d517691de4a24ac1e49927df1992e77d01c250",
+      "manifest_llvm": "23.1.7",
+      "manifest_version": "0.1.0",
+      "n_declared": 15,
+      "n_payload": 15,
+      "n_sbom_files": 14,
+      "sbom_sha256": "e10b38838aeb78531fb9a1578fbf752213fd41da82c55798d96978d5d7ce62c2",
+      "sbom_bytes": 9762,
+      "license_sha256": "9d9ca1304a6dc11c92d4df7ad0c38c2575bfc911d98ba864a9e81f170292f2bc",
+      "license_bytes": 5165,
+      "payload_files": 21,
+      "sbom": {
+        "spdxVersion": "SPDX-2.3",
+        "dataLicense": "CC0-1.0",
+        "name": "man-lang-0.1.0-linux-x86_64-portable",
+        "created": "2026-12-23T04:48:49Z",
+        "creators": [
+          "Tool: dist/linux/make-sbom.py"
+        ],
+        "package": "man-lang",
+        "licenseConcluded": "LicenseRef-MITNC-1.0",
+        "licenseDeclared": "LicenseRef-MITNC-1.0",
+        "package_comment": "host=linux-x86_64 commit=be292d707f52b8bc54568d8424d517691de4a24ac1e49927df1992e77d01c250 llvm=23.1.7",
+        "n_files": 14,
+        "n_relationships": 15
+      }
+    },
+    "rpm": {
+      "limitation": "rpm payload not locally read by audit-packages.py on Windows",
+      "covered_by": "WSL verify-linux-rpm-wsl.sh (23 PASS / 0 FAIL)"
+    },
+    "json": "docs/l9.5/verify-f03-candidate-c2-audit-packages-2026-12-23.json"
+  },
+  "wsl_rpm": {
+    "tool": "scripts/verify-linux-rpm-wsl.sh (WSL Ubuntu 26.04.1; rpm 6.0.1; NON-clean OS)",
+    "expect_commit": "be292d70",
+    "result": "23 PASS / 0 FAIL / 0 SKIP",
+    "result_note": "authoritative SUMMARY in raw; raw PASS: 行数 31 含重复捕获/标题行",
+    "rpm_bytes": 129311749,
+    "rpm_sha256": "d57859f566813e07d2b18631836acbf82721656949a227ae9efaeb20d2e15411",
+    "rpm_qpl_paths": 30,
+    "sbom_paths": [
+      "/usr/lib/man-lang/sbom.spdx.json",
+      "/usr/share/man-lang/sbom.spdx.json"
+    ],
+    "rpm_license_field": "LicenseRef-MITNC-1.0",
+    "payload_version": "lanc 0.1.0 (commit be292d70...) + LLVM 23.1.7",
+    "payload_doctor": "0 errors, 0 warnings",
+    "payload_manifest": {
+      "commit": "be292d707f52b8bc54568d8424d517691de4a24ac1e49927df1992e77d01c250",
+      "llvm": "23.1.7",
+      "files": 15,
+      "lists_sbom": true
+    },
+    "sbom": {
+      "both_paths_present": true,
+      "copies_identical": true,
+      "spdx_version": "SPDX-2.3",
+      "license": "LicenseRef-MITNC-1.0",
+      "files": 14,
+      "bad": []
+    },
+    "rpm_root_erase": "zero residue",
+    "raw": "docs/l9.5/verify-f03-candidate-c2-rpm-wsl-raw-2026-12-23.txt"
+  },
+  "provenance": {
+    "commit": "be292d70",
+    "commit_full": "be292d707f52b8bc54568d8424d517691de4a24ac1e49927df1992e77d01c250",
+    "ci_run_id": "51250121568",
+    "generated_at": "2026-12-23T04:59:18Z",
+    "is_signed": false,
+    "is_release": false,
+    "sums_ok": true,
+    "unlisted_in_sums": [],
+    "audit": {
+      "findings": 0,
+      "verdict": "OK (self-consistent for stated expect; not a clean-VM/install pass)",
+      "expect_commit": "be292d70"
+    },
+    "assets_count": 8,
+    "sha256sums_count": 2,
+    "assets": [
+      {
+        "name": "man-lang_0.1.0_amd64.deb",
+        "bytes": 172850022,
+        "sha256": "a1bf8ec856e06debfb89b2e35a2de2d9b48c31f465debe85d30cccc0988f3861"
+      },
+      {
+        "name": "man-lang-0.1.0-1.x86_64.rpm",
+        "bytes": 129311749,
+        "sha256": "d57859f566813e07d2b18631836acbf82721656949a227ae9efaeb20d2e15411"
+      },
+      {
+        "name": "man-lang-0.1.0-linux-x86_64-full.tar.gz",
+        "bytes": 174039594,
+        "sha256": "b5d58f0dbc1c5aa8fe3915f312b11f5a05da26c19c75c0353b7629355d463efe"
+      },
+      {
+        "name": "man-lang-0.1.0-x86_64-pc-windows-msvc-full.zip",
+        "bytes": 157188490,
+        "sha256": "2bf9c95a150dca22a77ac14974dc5bf5be1a5f71bdeaf14daa45a43d7bd6f970"
+      },
+      {
+        "name": "man-lang-0.1.0-x86_64-pc-windows-msvc-portable.zip",
+        "bytes": 1839481,
+        "sha256": "a40e4a18beacee4d38789472486308ca4a2cf41f087a822c8fe2ce8daeafcc16"
+      },
+      {
+        "name": "ManLang-Setup-0.1.0-x64.exe",
+        "bytes": 91259524,
+        "sha256": "faef1cec0533ab40089c81ce508b1263c64da715384d10ae044a5e09578632b8"
+      },
+      {
+        "name": "SHA256SUMS",
+        "bytes": 514,
+        "sha256": "88ff6f05c64beabaa59eca75444d534a35eca5759686d94e308824f1aa537029"
+      },
+      {
+        "name": "SHA256SUMS-linux",
+        "bytes": 291,
+        "sha256": "0a6015ac95df78c9f802696e4a5006356b8f5667fc32aa697fdca8008c3b3e0a"
+      }
+    ]
+  },
+  "manifest_mapping": {
+    "repo_manifest_commit": "dee27428",
+    "repo_manifest_tests": 1749,
+    "repo_manifest_equals_source_F2b": true,
+    "candidate_c": {
+      "id": "C+2",
+      "status": "candidate-c2 分支；C+2 release/clean Win11/审计/independent P8 待完成；未发布",
+      "base_candidate": "b1d569b8",
+      "base_candidate_c1": "6881e9a3",
+      "source_commit": "dee27428c2d942bf12b9d0e796db7703c3a3d7cddf16ada5d47d97e7fc3b8d53",
+      "source_short": "dee27428",
+      "base_note": "C 归档 candidate-C-b1d569b8、C+1 归档 candidate-c1-6881e9a3 保留（C/C+1 为缺陷证据，不返工）；C+2 载体 Man大文件\\candidate-c2-<E2>",
+      "b5_excluded": true,
+      "ir23": "B5-R1–R23+ 不入 C/C+1/C+2",
+      "change_scope": "dist/package.ps1（SDK release libs 修复：显式 debug 仅 ucrtd/libucrtd；um 454）+ dist/windows/clean-sdk-link-smoke.ps1（含 -RequireAll28）+ docs/l7/release-clean-sdk-link-smoke.md；无 crates/CI/check.ps1",
+      "counts": "C+2 实测：gate attempt2 1749 passed/0 failed/6 ignored；tests 1753/ignored 6/cargo-passed 1747/reruns 2（与 C/C+1 一致）；attempt1 1 test flake 已记录",
+      "gate_doc": "docs/l9.5/candidate-c2-gate-2026-12-23.md",
+      "open": [
+        "F-03",
+        "F-04",
+        "F-02 余项",
+        "IR-26",
+        "IR-27",
+        "IR-22",
+        "H3-overnight",
+        "P0 IR-01/02/03",
+        "29 FI"
+      ],
+      "manifest_note": "commit=源/打包 F2b=dee27428；证据/发布 commit E2 仅 manifest/EV/counts/gate；候选/发布标识=E2；C+2 counts 实测于 C+2 source tree；C+1 E 不移动。"
+    },
+    "counts_commit": "dee27428c2d942bf12b9d0e796db7703c3a3d7cddf16ada5d47d97e7fc3b8d53",
+    "counts_equals_source_F2b": true,
+    "counts_totals": {
+      "tests": 1753,
+      "ignored": 6,
+      "cargo_passed": 1747,
+      "gate_expected": 1749,
+      "explicit_ignored_reruns": 2
+    },
+    "assets_manifest_commit": "be292d70",
+    "source_convention": "C+2：repo manifest/counts commit=F2b（源/打包 commit）；candidate/release=E2；资产在 E2 构建（commit=E2）；E2=F2b+3（gate/counts/manifest）；F2b=E1+repair 482/483（2 代码文件+docs/l7）；F2=C+1 E+repair 482；B5 不入"
+  },
+  "windows": {
+    "full_zip": {
+      "name": "man-lang-0.1.0-x86_64-pc-windows-msvc-full.zip",
+      "entries": 477,
+      "manifest_commit": "be292d707f52b8bc54568d8424d517691de4a24ac1e49927df1992e77d01c250",
+      "manifest_kind": "portable-zip-full",
+      "manifest_files": 476,
+      "has_sbom": true,
+      "license_mitnc": true,
+      "sbom": {
+        "spdxVersion": "SPDX-2.3",
+        "licenseDeclared": [
+          "LicenseRef-MITNC-1.0"
+        ],
+        "n_files": 475,
+        "creators": [
+          "Tool: dist/sbom.ps1"
+        ]
+      },
+      "libs": 464,
+      "um": 454,
+      "uuid_leafs": [
+        "Uuid.Lib",
+        "gpmuuid.lib",
+        "mbnapi_uuid.lib",
+        "mfuuid.lib",
+        "vds_uuid.lib",
+        "vss_uuid.lib",
+        "wbemuuid.lib",
+        "wmcodecdspuuid.lib",
+        "wsbapp_uuid.Lib"
+      ],
+      "has_llvm": true,
+      "android_or_jni": false,
+      "sha256": "2bf9c95a150dca22a77ac14974dc5bf5be1a5f71bdeaf14daa45a43d7bd6f970"
+    },
+    "portable_zip": {
+      "name": "man-lang-0.1.0-x86_64-pc-windows-msvc-portable.zip",
+      "entries": 7,
+      "manifest_commit": "be292d707f52b8bc54568d8424d517691de4a24ac1e49927df1992e77d01c250",
+      "manifest_kind": "portable-zip",
+      "manifest_files": 6,
+      "has_sbom": true,
+      "license_mitnc": true,
+      "sbom": {
+        "spdxVersion": "SPDX-2.3",
+        "licenseDeclared": [
+          "LicenseRef-MITNC-1.0"
+        ],
+        "n_files": 5,
+        "creators": [
+          "Tool: dist/sbom.ps1"
+        ]
+      },
+      "libs": 0,
+      "um": 0,
+      "uuid_leafs": [],
+      "has_llvm": false,
+      "android_or_jni": false,
+      "sha256": "a40e4a18beacee4d38789472486308ca4a2cf41f087a822c8fe2ce8daeafcc16"
+    },
+    "inno": {
+      "name": "ManLang-Setup-0.1.0-x64.exe",
+      "bytes": 91259524,
+      "sha256": "faef1cec0533ab40089c81ce508b1263c64da715384d10ae044a5e09578632b8",
+      "internals": "unread（直接读取未做；由 clean Win11 实测 + repair smoke -WithInstaller 安装树 28/28 覆盖）"
+    },
+    "clean_sdk_inventory": {
+      "inventory": {
+        "entries": 477,
+        "libs": 464,
+        "um": 454,
+        "ucrt": 6,
+        "msvc": 3,
+        "clang": 1,
+        "uuid_lib_leafs": [
+          "gpmuuid.lib",
+          "mbnapi_uuid.lib",
+          "mfuuid.lib",
+          "Uuid.Lib",
+          "vds_uuid.lib",
+          "vss_uuid.lib",
+          "wbemuuid.lib",
+          "wmcodecdspuuid.lib",
+          "wsbapp_uuid.Lib"
+        ],
+        "min_um_libs": 454,
+        "um_ok": true,
+        "required_missing": [],
+        "required_ok": true,
+        "all28_required": true,
+        "all28_missing": [],
+        "all28_ok": true
+      },
+      "verdict": "PASS",
+      "json": "docs/l9.5/verify-f04-windows-clean-sdk-c2-inventory-2026-12-23.json"
+    },
+    "clean_sdk_hello_env_proxy": {
+      "verdict": "PASS",
+      "failures": [],
+      "note": "宿主 env 代理（LIB/INCLUDE/VC*/WindowsSdk* 置 C:\\__no_sdk__；PATH 仅 System32/Windows）；真 clean 以 clean Win11 为准",
+      "json": "docs/l9.5/verify-f04-windows-clean-sdk-c2-2026-12-23.json"
+    },
+    "repair_smoke_full_inno_env_proxy": {
+      "verdict": "PASS",
+      "fail": 0,
+      "results": 56,
+      "note": "repair dist/windows/clean-sdk-link-smoke.ps1 -WithInstaller -RequireAll28：Inno 安装树 28/28、um 454、E2+LLVM、doctor 0/0、new/build/run hello、卸载零残留、PATH 恢复（宿主 env 代理）",
+      "json": "docs/l9.5/verify-f04-windows-clean-sdk-repair-smoke-c2-2026-12-23.json"
+    },
+    "clean_win11_lead": {
+      "raw": "docs/l9.5/verify-f04-windows-clean-vm-c2-raw-2026-12-23.txt",
+      "evidence_doc": "docs/l9.5/f04-windows-clean-vm-c2-2026-12-23.md（Lead；main 3b0b94e2）",
+      "parsed": {
+        "guest": {
+          "whoami": "desktop-a0rk64t\\man",
+          "os": "Microsoft Windows 11 Enterprise LTSC Evaluation",
+          "build": "26100",
+          "desktopBefore": "ManC2"
+        },
+        "offline": "disabled",
+        "net_after": [
+          {
+            "Name": "Ethernet",
+            "Status": "Up"
+          }
+        ],
+        "full": {
+          "version_exit": 0,
+          "version_commit_E2": true,
+          "version_llvm": true,
+          "doctor_exit": 0,
+          "doctor_zero": true,
+          "new_exit": 0,
+          "check_exit": 0,
+          "build_exit": 0,
+          "hello_exe": true,
+          "hello_exit": 0
+        },
+        "inno": {
+          "install_exit": 0,
+          "version_exit": 0,
+          "version_commit_E2": true,
+          "version_llvm": true,
+          "doctor_exit": 0,
+          "doctor_zero": true,
+          "new_exit": 0,
+          "check_exit": 0,
+          "build_exit": 0,
+          "hello_exe": true,
+          "hello_exit": 0,
+          "uninstall_exit": 0,
+          "prefix_after": false,
+          "residue": []
+        },
+        "portable": {
+          "version_exit": 0,
+          "version_commit_E2": true,
+          "doctor_exit": 1,
+          "note": "slim 无 LLVM；clean VM 无系统 LLVM → doctor exit1（预期限制）"
+        }
+      },
+      "note": "Lead clean Win11 LTSC Eval 26100（Hyper-V Gen1 Man-F04-Win11-BIOS；离线 Ethernet disabled）；C+2 正式资产（hash 与归档一致）；full/Inno hello PASS"
+    }
+  },
+  "counts_gate": {
+    "gate_doc": "docs/l9.5/candidate-c2-gate-2026-12-23.md",
+    "branch": "candidate-c2",
+    "source_commit": "dee27428",
+    "attempt1": {
+      "window": "2026-12-23 12:19:41 -> 12:27:28",
+      "result": "FAILED exit 1",
+      "failure": "no_alloc_rejects_indirect_calls（单测；单独重跑通过；疑似并行负载 flake；如实记录）"
+    },
+    "attempt2": {
+      "window": "2026-12-23 12:28:45 -> 12:45:04 (~979s)",
+      "result": "QUALITY GATE PASSED / exit 0",
+      "passed": 1749,
+      "failed": 0,
+      "ignored": 6,
+      "counts": {
+        "tests": 1753,
+        "ignored": 6,
+        "cargo_passed": 1747,
+        "gate_expected": 1749,
+        "explicit_ignored_reruns": 2
+      },
+      "qemu_boot_smoke": "PASS",
+      "qemu_8_of_8": "未单列；不宣称 8/8"
+    },
+    "measured_on_c2_source_tree": true
+  },
+  "ci": {
+    "runs": [
+      {
+        "id": 51244156779,
+        "head": "849fe8df",
+        "status": "completed/success",
+        "linux_full_audit": "passed=1636 failed=0 ignored=6 rows=144 failed_lines=0 skip_lines=0",
+        "windows": "doctor 0 errors, 0 warnings"
+      },
+      {
+        "id": 51247221910,
+        "head": "dee27428",
+        "status": "completed/success",
+        "linux_full_audit": "1636/0/6/144/0",
+        "windows": "doctor 0/0"
+      },
+      {
+        "id": 51249876607,
+        "head": "be292d70",
+        "status": "snapshot in_progress（ubuntu/arm success；linux-full/windows 待完成；API rate limit 13:46 重置后回填）"
+      }
+    ],
+    "snapshot": "docs/l9.5/verify-candidate-c2-ci-2026-12-23.json"
+  },
+  "f2p": {
+    "fix482_rebuild_full": {
+      "inventory": {
+        "entries": 477,
+        "libs": 464,
+        "um": 454,
+        "ucrt": 6,
+        "msvc": 3,
+        "clang": 1,
+        "uuid_lib_leafs": [
+          "gpmuuid.lib",
+          "mbnapi_uuid.lib",
+          "mfuuid.lib",
+          "Uuid.Lib",
+          "vds_uuid.lib",
+          "vss_uuid.lib",
+          "wbemuuid.lib",
+          "wmcodecdspuuid.lib",
+          "wsbapp_uuid.Lib"
+        ],
+        "min_um_libs": 454,
+        "um_ok": true,
+        "required_missing": [],
+        "required_ok": true,
+        "all28_required": true,
+        "all28_missing": [],
+        "all28_ok": true
+      },
+      "verdict": "PASS",
+      "hello_verdict": "PASS",
+      "json": "docs/l9.5/verify-f04-windows-clean-sdk-fix482-2026-12-23.json"
+    },
+    "c1_full_f2p": {
+      "verdict": "FAIL",
+      "failures": [
+        "um libs 426 < expected min 454 (C/C+1 bug: 28 d.lib-ending SDK libs excluded; SDK 10.0.26100.0 has 454)",
+        "required libs missing: uuid.lib, dxguid.lib, mfuuid.lib, ADSIid.Lib, amstrmid.lib, dsound.lib, hid.lib, taskschd.lib",
+        "28 required d.lib-ending SDK libs missing: ADSIid.Lib, amstrmid.lib, d3dcsxd.lib, dmprocessxmlfiltered.lib, dsound.lib, dxguid.lib, fileextd.lib, FrameDyd.Lib, gpmuuid.lib, hid.lib, mbnapi_uuid.lib, mfuuid.lib, muiload.lib, PhotoAcquireUID.lib, Svcguid.Lib, t2embed.lib, taskschd.lib, TranscodeImageUID.lib, Uuid.Lib, vds_uuid.lib, vss_uuid.lib, wbemuuid.lib, wcmguid.lib, WiaGuid.Lib, winscard.lib, wmcodecdspuuid.lib, wsbapp_uuid.Lib, wuguid.lib",
+        "exception: clang 失败："
+      ],
+      "json": "docs/l9.5/verify-f04-windows-clean-sdk-c1-fail-2026-12-23.json"
+    },
+    "note": "C+1 full F2P：inventory 28/28 missing + um 426；-RunHello clang 失败（uuid.lib 缺失）；fix-482 重建 full：inventory 28/28/hello PASS；C+2 full：inventory 28/28/hello PASS；repair F2P 旧 C+1 FAIL 14/24 → 修复 PASS 56"
+  },
+  "consistency": {
+    "nine_items": true,
+    "sums_ok": true,
+    "strict_ok": true,
+    "audit_packages_ok": true,
+    "wsl_rpm_ok": true,
+    "provenance_commit_is_E2": true,
+    "audit_findings_zero": true,
+    "release_success": true,
+    "manifest_source_F2b": true,
+    "counts_source_F2b": true,
+    "clean_sdk_inventory_28": true,
+    "clean_sdk_hello_env_proxy": true,
+    "repair_smoke_full_inno_env_proxy": true,
+    "clean_win11_full_inno_hello_pass": true,
+    "source_convention_ok": true
+  },
+  "c_vs_c1_vs_c2": {
+    "c_fixed": "b1d569b8",
+    "c1": "6881e9a3",
+    "c1_archive": "Man大文件/candidate-c1-6881e9a3（缺陷候选；保留）",
+    "c2": "be292d70",
+    "c2_archive": "Man大文件/candidate-c2-be292d70",
+    "c1_defect": "IR-26 P1：C/C+1 full/Inno 缺 uuid.lib + 28 d.lib 结尾 SDK lib；IR-27 P2：CI/clean-PATH 未捕获；C+1 非 release-ready",
+    "c2_fix": "repair 482/483：package.ps1 显式 debug→um 454；requiredLibs；clean-sdk smoke -RequireAll28；C+2 full um=454/uuid=9/libs=464；clean Win11 full/Inno hello PASS",
+    "c_archive_untouched": true,
+    "c1_archive_untouched": true,
+    "postc_experiment": "release 51097922868/47ae162e 仅引用"
+  },
+  "closure_opinion": {
+    "IR-26": "verify 审计支持关闭建议：根因修复（package.ps1 显式 debug 清单→um 454；28/28 在 full/Inno 安装树）；C+2 full inventory PASS（um 454/libs 464/uuid=9/28/28）；clean Win11 C+2 full/Inno hello PASS（Lead）；repair F2P/PASS + verify F2P/PASS；限制：Inno 内部未直接读、clean Win11 为 VM；最终由 independent P8/Lead 定",
+    "IR-27": "根因/CI 未捕获分析确认；C+2 含 dist/windows/clean-sdk-link-smoke.ps1（-RequireAll28）与 package.ps1 requiredLibs 守卫；**CI workflow 未改**（C+2 无 CI 改动）→ 是否将 inventory/clean-SDK smoke 接入 CI（或发布/独立步骤）仍有残余建议，由 Lead/主线定；independent P8 复核",
+    "F-03": "保持 OPEN；C+2 审计/CI/release/clean Win11/Linux 证据已备；余项：升级/回滚/持久 clean Windows/Inno 内部、C+2 clean Linux VM、RHEL/Rocky、arm64、物理、EV tree-equiv/H3-overnight/29 FI；由 Lead/independent 定",
+    "F-04": "保持 OPEN；C+2 clean Win11 Windows 基础项 PASS（full/Inno/portable/离线/安装/卸载/hello；portable slim 预期）；Fedora clean VM 28/0（C 资产）；C+1 clean Linux VM 59/0/2；余项同上 + C+2 clean Linux VM；F-02/H3/29 FI/P0 仍 OPEN；不自行关闭",
+    "F-01": "CLOSED_BY_REVIEW（Lead；元数据独立；不受 Windows 打包缺陷影响）",
+    "IR-22": "FIXED_AWAITING_REVIEW",
+    "c2_status": "候选；未冻结收口；不写 release-ready；Gate-L NOT_PASSED；1.0 未完成；无发布；P0 不 waiver"
+  },
+  "limits": [
+    "C+2 候选；未由 Lead/independent 冻结收口；不写 release-ready/F-04 通过；Gate-L NOT_PASSED；1.0 未完成；无发布；P0 不 waiver",
+    "API 匿名 rate limit（12:54–13:46）：release jobs/run 与 E2 CI check-runs 字段待回填；release 状态以 provenance（commit=E2/run=51250121568/generated 04:59:18Z/sums_ok/audit0）+ Lead 确认为准",
+    "clean Win11 由 Lead 做（VM；Hyper-V Gen1；离线；同一 VM 已清 C+1 残留；无 checkpoint 限制）；verify 复核 Lead MD+raw RESULT 并宿主 env 代理复跑 clean-SDK smoke（非 clean VM）",
+    "Inno 内部未直接读（限制）；由 clean Win11 + repair smoke -WithInstaller 安装树 28/28 覆盖",
+    "F-04 余项（升级/回滚/持久 clean Windows/Inno 内部/C+2 clean Linux VM/RHEL-Rocky/arm64/物理/真机）；F-02 余项/H3-overnight/29 FI/P0 OPEN；RHEL/Rocky 未做",
+    "C 与 C+1 与 C+2 分开；C/C+1 归档不动；不回填 C/C+1；B5 不入 C+2；post-C 实验仅引用"
+  ],
+  "next": [
+    "independent P8 复核：C+2 9 项/源 F2b/标识 E2/clean Win11/IR-26/IR-27/F-03/F-04/EV tree-equiv",
+    "Lead 定 C+2 冻结/关闭意见；CI 接入 clean-SDK smoke/inventory（IR-27 残余，若需要）",
+    "F-04 余项：C+2 clean Linux VM、Windows 升级/回滚/持久 clean VM/Inno 内部、RHEL/Rocky、arm64、物理；F-02/H3/29 FI",
+    "不写通过；C/C+1 归档保持；B5 不入"
+  ]
+}
