@@ -30,7 +30,7 @@ R1（B6-R1）把“持有引用的局部 h 有唯一基”的单基（`Rm{ r: &m
 - 新增 `borrow_soundness::aggregate_multi_base_fields_keep_own_loans`：**4 冲突 + 4 正例**；`borrow_soundness` 48→**49**；测试总数 **1776**（1780 tests / 6 ignored / cargo-passed 1774 / +2 rerun=1776）；诊断码 102；bins 129。
 - 回归：`l-borrow` 15+6；`borrow_soundness` 49、`ref_container_borrow`、`nll` 6、`move_borrow` 7、`method_receiver` 7、`box_heap` 4、`for_borrow` 9、`replace_swap` 4、`closure_owned_capture` 4、`box_field_move` 2、`replace_drop` 全过；**`checks` 401/0/1 ignored（162.74s）**；`evidence -Update` → 129/1780/6/1774/1776；`-CheckOnly` OK（B2 `borrow_soundness` 48→49 同步）。
 - 全量门：**通过：`21:55:35–22:09:50`（854.8s ≈14.2min；exit 0；1776 passed / 0 failed / 6 ignored / 146 行；QEMU 8/8 PASS；`QUALITY GATE PASSED`；`EVIDENCE COUNTS OK`；docs Step PASS；孤儿 0）**；窗口 `f1081fa7..b77577d1`：Lead D134–D138（图标概念稿/H3 启动与夜间授权）；**H3 22:02:06 已启动 8h（C+2 worktree；与主线门/CI 并发→elapsed 带噪声，D136–D138；未复核不更新 E02/IR-24/29FI）**；committed crates（除本轮 `crates/l-borrow`+tests）/Cargo/check.ps1/ci.yml 零改动；发布冻结 D121–D138：`release.yml` 已停（`56b9f52b`）；R2 只跑 CI。
-- CI：B6 起仅 `ci`（`release.yml` 已停 `56b9f52b`；D121–D138 发布冻结）；dev-latest 仍存在（R27；非 C+3；IR-39 将删除/尚未删；不新增/不宣传；不得写“已删”）；无发布。
+- CI：**R2（`32040a04`）CI success（仅 `ci`：4 job 全绿；release 未触发——D121–D138 发布冻结，`release.yml` 已停 `56b9f52b`；无新 dev-latest/Release；H3 22:02:06 起 8h 在 C+2 独立 worktree 并发→elapsed 带噪声，未复核不更新 E02/IR-24/29FI）**；dev-latest 仍存在（R27 `bba86dac`；非 C+3；IR-39 将删除/尚未删；不新增/不宣传；不得写“已删”）；C+3 仅内部冻结（D119/D120；IR-35/IR-38 OPEN）；29FI 22/7/0/0；F-02/F-03/F-04 不变；无发布；P0 不 waiver；L2。
 
 ## 5. 边界（诚实；GAP-03 仍 OPEN）
 - **多基字段读/写经字段**：`q=&mut *w.a; let n=*w.a`（读 `*w.a`）与 `*w.a=5`（写经字段 `w.a`）仍走旧 probe（root=w），未按 `field_base` 映射 → 与派生 q 并存时**仍可能漏**（R1 的单基 `*w.r` 读已映射）；需把 `field_base` 传进读/写映射（线程化 map_read_place/check_* 参数）或另设台账，列下一轮候选。
