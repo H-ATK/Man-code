@@ -33,6 +33,14 @@
 >
 > 🧭 **C+1 对齐 runbook**：`docs/l9.5/candidate-c1-alignment-runbook-2026-12-23.md`（字段/命令/C 树基线/验证/关闭顺序/风险；C+1 尚未创建）。
 
+## ☀️ 08:28 更新：C+1 CI 四 job 全绿；release 仍待用户点击；TCG Windows VM 已停
+
+- **C+1 CI run `51203987608`（candidate-c1 @ E=6881e9a3）completed/success**：**四 job 全 success**（linux-full；test ubuntu-latest；test ubuntu-24.04-arm；test windows-latest）；linux-full check-run notice：`passed=1636 failed=0 ignored=6 rows=144 failed_lines=0 skip_lines=0`；windows `doctor: 0 errors, 0 warnings`；证据快照 `docs/l9.5/verify-candidate-c1-ci-2026-12-23.json`（verify）。→ C+1 GL11D-07 = EVIDENCE_PRESENT（C+1 自身）。
+- **C+1 release 仍未 dispatch**（release.yml runs 无 workflow_dispatch；dev-latest provenance 仍=1a4112eb）；verify poller 等 provenance=E；**只差用户在 GitHub Actions → release → Run workflow → candidate-c1**（本机无 gh/token；用户当前未点）。
+- **Windows clean VM**：WHPX+OVMF 失败（MMIO/APIC）；TCG 启动后 15min 盘仍 0.2MB（需 guest 按键/交互，未进入安装）；已停止自制 QEMU 释放 CPU；**F-04 Windows 未完成/OPEN**；待用户方便用 Hyper-V（需 UAC）或 QEMU 加 QMP 自动按键/自动化；ISO 已就绪（SHA256 67cec5…）；管理员/UAC 已获允许。
+- **C+1 readiness 预告（verify）**：CI 全绿后预期 EVIDENCE_PRESENT 4（REL-01/02/06/GL11D-07）、PARTIAL 21、MISSING 1（REL-07）、ENV_BLOCKED 4、BLOCKED 1、DEFECT 0；REL-06 按源 F/标识 E；GL11D-06→PARTIAL tree-equiv 待 independent；REL-04→PARTIAL；F-01/F-03/F-04/IR-22/F-02 保持 OPEN；不写通过。
+- C 归档不动；B5-R1–R20 不入 C+1；Gate-L NOT PASSED；1.0 未完成；无发布；P0 不 waiver；L2。
+
 ## ☀️ 08:15 更新：C+1 CI Linux full 绿；release 仍待用户点击；Windows VM 尝试
 
 - **C+1 CI run `51203987608`（candidate-c1 @ E=6881e9a3）**：linux-full completed/success（preflight / --no-run / cargo test / ignored QEMU+H1 / skip audit / upload 全 success；00:09:50Z）；test ubuntu、arm success；windows in_progress；→ C+1 **GL11D-07 = EVIDENCE_PRESENT**（C+1 自身）；C+1 CI 快照由 verify 存档 `docs/l9.5/verify-candidate-c1-ci-2026-12-23.json`。
