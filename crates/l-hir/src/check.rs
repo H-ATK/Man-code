@@ -2381,8 +2381,10 @@ impl Checker<'_> {
                                     // B6-R9（GL-11c）：`bool` 加入 `vec_sort`（false < true；1 字节 i8 0/1，codegen 按 ugt）。
                                     // B6-R10（GL-11c）：`String` 加入 `vec_sort`（按内容字节序；元素 24B {ptr,len,cap}，
                                     // helper 只移动元素、比较复用 `__man_str_cmp`；不分配/不析构）。
+                                    // B6-R12（GL-11c）：浮点加入 `vec_sort`（NaN 排最后；-0.0/+0.0 视为相等；稳定）。
                                     TyData::Int { .. } | TyData::Char | TyData::Bool => true,
                                     TyData::String => true,
+                                    TyData::Float { .. } => true,
                                     TyData::Ref { inner, .. } => {
                                         matches!(self.types.data(*inner), TyData::Str)
                                     }
@@ -2394,12 +2396,12 @@ impl Checker<'_> {
                                             codes::UNSUPPORTED,
                                             args[0].span,
                                             format!(
-                                                "`vec_sort` 只支持整数/`bool`/`char`/`&str`/`String` 元素，`Vec<{}>` 不支持",
+                                                "`vec_sort` 只支持整数/浮点/`bool`/`char`/`&str`/`String` 元素，`Vec<{}>` 不支持",
                                                 self.type_name(elem)
                                             ),
                                         )
                                         .with_help(
-                                            "浮点/结构体/枚举排序未实现；`bool` 按 false < true、`String` 按内容字节序；可先转成可排序键或手写排序",
+                                            "结构体/枚举排序未实现；浮点 NaN 排最后（-0.0 与 +0.0 视为相等、稳定）；`bool` 按 false < true、`String` 按内容字节序",
                                         ),
                                     );
                                 }

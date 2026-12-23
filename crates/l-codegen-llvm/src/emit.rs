@@ -5843,6 +5843,19 @@ fn emit_vec_helpers(mir: &Mir, types: &TypeTable, out: &mut String) {
             }
             // B6-R9（GL-11c）：`bool` 占 1 字节（i8，值 0/1）→ 无符号比较实现 false < true。
             l_types::TyData::Bool => format!("  %gt = icmp ugt {ty} %prev, %key\n"),
+            // B6-R12（GL-11c）：浮点排序总序——**NaN 最大（排最后）**；-0.0 与 +0.0 比较相等（不换位，稳定）；
+            // 其余按数值升序（`fcmp ogt`）。`gt = (prev 是 NaN 且 key 非 NaN) 或 (两者都非 NaN 且 prev > key)`。
+            l_types::TyData::Float { .. } => format!(
+                "  %pn = fcmp uno {ty} %prev, %prev\n\
+                 \x20 %kn = fcmp uno {ty} %key, %key\n\
+                 \x20 %pgt = fcmp ogt {ty} %prev, %key\n\
+                 \x20 %nk = xor i1 %kn, true\n\
+                 \x20 %np = xor i1 %pn, true\n\
+                 \x20 %both = and i1 %np, %nk\n\
+                 \x20 %a = and i1 %pn, %nk\n\
+                 \x20 %b = and i1 %both, %pgt\n\
+                 \x20 %gt = or i1 %a, %b\n"
+            ),
             // B6-R10（GL-11c）：`String` = { ptr, len, cap }（24B）→ 取 ptr/len 调 `__man_str_cmp` 按内容字节序
             //（与 `&str` 元素同序；相等不换位保持稳定；只搬移 24B 元素，不分配/不析构）。
             l_types::TyData::String => "  %pd = extractvalue { i8*, i64, i64 } %prev, 0\n\

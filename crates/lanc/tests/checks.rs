@@ -12010,10 +12010,10 @@ fn vec_sort_run_and_borrow() {
             "`Vec<Vec<i64>>` 不支持",
         ),
         (
-            "vec_sort_f64.man",
-            "fn f() {\n    let mut v: Vec<f64> = vec_new()\n    vec_sort(v)\n}\n",
+            "vec_sort_box2.man",
+            "fn f() {\n    let mut v: Vec<Box<i64>> = vec_new()\n    vec_sort(v)\n}\n",
             "E-UNSUPPORTED",
-            "`Vec<f64>` 不支持",
+            "`Vec<Box<i64>>` 不支持",
         ),
         (
             "vec_sort_box.man",
@@ -12115,6 +12115,35 @@ fn vec_sort_string_run_and_gate() {
         stderr.contains("E-UNSUPPORTED") && stderr.contains("`Vec<Box<i64>>` 不支持"),
         "Vec<Box<i64>> 诊断不对：{stderr}"
     );
+    let _ = std::fs::remove_dir_all(&home);
+}
+
+/// B6-R12（GL-11c）：`vec_sort(v)` 支持浮点（`f64`/`f32`）——排序总序：**NaN 最大（排最后）**；-0.0 与 +0.0
+/// 比较相等（不换位，稳定）；其余按数值升序（`fcmp ogt`；helper 用 `uno`/`ogt` + 布尔组合处理 NaN）。
+/// 不分配、CS 内允许（纯 fcmp）；`Vec<Box<i64>>` 等不可排序元素仍 `E-UNSUPPORTED`。
+/// 观察：`v[i]` 可读 Copy 的浮点元素 → `print("@{v[0]} …")`（`[3.5,-1.0,2.25,0.0]` → `-1 0 2.25 3.5`）。
+#[test]
+fn vec_sort_float_run_and_gate() {
+    let home = target_home("vec-sort-float");
+    let ok = source(
+        "vec_sort_float.man",
+        "#[panic_handler]\nfn on_panic() ! {\n    exit(9i32)\n    loop { }\n}\nextern \"C\" fn exit(code: i32)\nfn main() i64 {\n    let mut v: Vec<f64> = vec_new()\n    vec_push(v, 3.5f64)\n    vec_push(v, -1.0f64)\n    vec_push(v, 2.25f64)\n    vec_push(v, 0.0f64)\n    vec_sort(v)\n    print(\"@{v[0]} @{v[1]} @{v[2]} @{v[3]}\")\n    let z: f64 = 0.0f64\n    let nan: f64 = z / z\n    let mut w: Vec<f64> = vec_new()\n    vec_push(w, 3.5f64)\n    vec_push(w, nan)\n    vec_push(w, -1.0f64)\n    vec_push(w, nan)\n    vec_push(w, 2.0f64)\n    vec_sort(w)\n    print(\"| @{w[0]} @{w[1]} @{w[2]} @{w[3]} @{w[4]}\")\n    let mut u: Vec<f32> = vec_new()\n    vec_push(u, 2.25f32)\n    vec_push(u, 0.5f32)\n    vec_push(u, -3.0f32)\n    vec_sort(u)\n    print(\"| @{u[0]} @{u[1]} @{u[2]}\")\n    return 0\n}\n",
+    );
+    let (code, out, err) = run_in(&home, &["--run", ok.to_str().expect("utf8")]);
+    assert_eq!(code, Some(0), "浮点 vec_sort 应运行成功：{out}{err}");
+    assert_eq!(
+        out.trim(),
+        "-1 0 2.25 3.5| -1 2 3.5 NaN NaN| -3 0.5 2.25",
+        "浮点 vec_sort 结果不符（f64 升序 / NaN 排最后 / f32 升序）：{out}{err}"
+    );
+
+    // CS 内允许：纯 fcmp，无分配/无析构/无外部调用。
+    let cs_ok = source(
+        "vec_sort_float_cs.man",
+        "#[panic_handler]\nfn on_panic() ! {\n    loop { }\n}\nfn f() {\n    let mut v: Vec<f64> = vec_new()\n    vec_push(v, 2.0f64)\n    vec_push(v, 1.0f64)\n    let cs = critical_section_enter()\n    vec_sort(v)\n    drop(cs)\n}\n",
+    );
+    let (ok_cs, stderr) = compile(&["--check"], &cs_ok);
+    assert!(ok_cs, "浮点 vec_sort 在 CS 内应允许：{stderr}");
     let _ = std::fs::remove_dir_all(&home);
 }
 

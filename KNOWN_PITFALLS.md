@@ -157,6 +157,13 @@
 - **回归**：`crates/lanc/tests/const_array_len.rs`（17 负例）、`crates/lanc/tests/const_len_expr.rs`（表达式正例 + 22 负例）、`l-types` 单测、`const_eval_ops.rs`/`const_eval_float_cast.rs`（共享语义）、`grammar_contract`（G-S-27..30）。
 - **证据**：`docs/l9.5/gl-11a-const-array-len-2026-12-19.md`、`docs/l9.5/gl-11a-const-len-expr-2026-12-19.md`、21 §253/§254。
 
+## P-177（B6-R12，GL-11c）：浮点 `vec_sort`——NaN 最大总序（`fcmp uno`+`ogt` 组合）；`{ty}` 须 `format!` 插值
+- **缺口**：`vec_sort` 支持整数/`bool`/`char`/`&str`/`String` 后，`Vec<f64>`/`Vec<f32>` 仍 `E-UNSUPPORTED`；浮点需定 NaN 语义。
+- **修**：`l-hir/check.rs` `sortable` 加 `Float`（文案「整数/浮点/…」+ help 写 NaN 语义）；`l-codegen-llvm/emit.rs` helper `Float` 比较：`%pn=fcmp uno prev,prev`、`%kn=fcmp uno key,key`、`%pgt=fcmp ogt prev,key`、`%gt=(%pn∧¬%kn)∨(¬%pn∧¬%kn∧%pgt)` → **NaN 排最后**、-0/+0 相等（稳定）；测试 f64 负例改 `Vec<Box<i64>>`，新增 `vec_sort_float_run_and_gate`。
+- **坑**：① **`{ty}` 在 helper 的 `cmp` 字符串里不会被外层 `format!` 递归替换**——`Float`/`Int` 分支必须用 `format!` 生成 `cmp`（否则 IR 里真是 `fcmp uno {ty}` → clang `expected type`）；② 把原 `=> "…"` 改成 `=> format!("…")` 时，切片若把字符串**收尾引号**包进来会多一个 `"` → `unknown start of token: \`；③ NaN 语义是 Man 总序（Rust `sort` 不保证/可能 panic；`total_cmp` 区分符号/payload——**不同**，文档写明）；`-0.0` 与 `+0.0` 比较相等（`ogt` false → 不换位）；④ NaN 构造：`let z: f64 = 0.0f64; let nan = z / z`（不 trap）；打印：`3.5`/`-1`/`0`/`NaN`；⑤ `f32` 打印 `2.25` 等；`v[i]` 对 Copy 浮点可读；⑥ `Vec<f64>` 的 contains/position/binary_search 仍不支持（R11 只加 String）——别用它们验证；⑦ CS 允许（纯 fcmp、无分配）；⑧ 旧 `vec_sort_f64.man` 负例必须换掉。
+- **测试**：`vec_sort_float_run_and_gate`（输出 `-1 0 2.25 3.5| -1 2 3.5 NaN NaN| -3 0.5 2.25` + CS）；`checks` 404→405（1 ignored）；测试 1785→1786；`vec_` 37 测试全过；`clippy -p l-hir -p l-codegen-llvm` 通过；`evidence -CheckOnly` OK（B2 `checks` 405/1 ignored 同步）。
+- **位置**：`crates/l-hir/src/check.rs`、`crates/l-codegen-llvm/src/emit.rs`、`crates/lanc/tests/checks.rs`；证据 `docs/l9.5/gl-11c-vec-sort-float-2026-12-24.md`；21 §412；B6 台账 R12。
+
 ## P-176（B6-R11，GL-11c）：`Vec<String>` 查找——helper 元素取 `{i8*,i64,i64}`、查找值传 `&str`；`need_eq`/`need_str_cmp` 置位
 - **缺口**：R10 后 `Vec<String>` 可 `vec_sort`，但 `vec_contains`/`vec_position`/`vec_binary_search` 仍 `E-UNSUPPORTED`。
 - **修**：`l-hir/check.rs`：`is_string_elem`、`kind_ok` 加 String、文案/help 加 String、查找值走 `&str` 隐式转；`l-codegen-llvm/emit.rs`：三 helper `is_string` + `x_ty="{ i8*, i64 }"`、`xprep` 从 `%x` 提取 ptr/len、`cmp` 从 `%val`（`{i8*,i64,i64}`）提取 ptr/len 调 `@__man_str_eq`/`@__man_str_cmp`；helper 签名 `{ty} %x`→`{x_ty} %x`；`need_eq`（VecContains/VecPosition）与 `need_str_cmp`（VecBinarySearch）条件加 String；三调用点 `x_ty` 传值。
