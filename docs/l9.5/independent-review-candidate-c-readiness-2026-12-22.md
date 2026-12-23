@@ -300,3 +300,28 @@
 - **待办**：修复 `dist/package.ps1`（复制全部 SDK release libs；或仅显式排 debug 清单；保留 `Uuid.Lib` 等）→ 重打 → clean Win11 复测 → C+2/审计/verify/P8 独立复评；F-04 其余（Windows 升级/回滚/持久/Inno 内部、C+2 clean VM、Fedora、arm64、物理）；F-02 余项/29 FI；H3-overnight；IR-22 限制/F-06；IR-25 文档；IR-12/16；main manifest/candidate_c；L2/L3、R-09/GAP-31、GAP-25/GL-11/1.0/P0。
 - **结论**：**F-04 未通过；C+1 E 有 Windows 打包缺陷、不能当 release-ready；F-03/F-04/F-02/H3/29 FI/P0 保持 OPEN；F-01 保持关闭；修复→C+2→审计/独立复评（P8）后再出 F-03/F-04 关闭意见；不宣告 Gate-L/1.0/发布；P0 不 waiver；L2。**
 
+---
+
+## 11. P8 收口：候选 C+2（E2=`be292d70` / 源 F2b=`dee27428` / base C+1 E=`6881e9a3`）（2026-12-23 13:0x–13:4x）
+
+> 详证：`independent-review-c2-p8-final-review-2026-12-23.md`；矩阵 P8 收口；状态 v8。**C+2 修复 IR-26/IR-27；clean Win11 复测 PASS；IR-25 已更正；新增 IR-28（gate attempt1 flake）；F-01 保持关闭；F-03/F-04/F-02/H3/29 FI/P0 仍 OPEN；C+2 冻结/采用待 Lead/用户；不宣告 C+2 release-ready/Gate-L/1.0/发布；P0 不 waiver；L2。**
+
+### 11.1 已达成（独立核）
+- **C+2 范围**：C+1 E=`6881e9a3` → F2=`849fe8df`（repair 482：`dist/package.ps1`+`clean-sdk-link-smoke.ps1`+docs）→ F2b=`dee27428`（repair 483：-RequireAll28+docs）→ E2=`be292d70`（gate/counts/manifest 3）；**E1→E2 仅 6 文件；无 crates/Cargo/CI/check.ps1/dist-linux/B5**；crates=C+1（`09c077b0…`）；C/C+1 归档保留为缺陷证据；C+2 载体=归档 `candidate-c2-be292d70`。
+- **9 项/审计**：full `2bf9c95a…`/157,188,490B、portable `a40e4a18…`、Inno `faef1cec…`/91,259,524B、tar `b5d58f0d…`、deb `a1bf8ec8…`、rpm `d57859f5…`、sums 5/3、provenance `9dd0bf98…`/6,213B（commit E2/run 51250121568/is_signed=false/is_release=false）；**本评审独立 Strict OK**；**full 477 entries、uuid 9 leafs（含 Uuid.Lib）、28/28 release libs、um 454、无 debug 混入**；verify：Strict/audit-packages 0、WSL rpm 23 PASS、clean-SDK inventory `-RequireAll28`+hello PASS、repair-smoke PASS、C+1 对照 FAIL；CI F2/F2b success、E2 in_progress（待回填）；release 51250121568（verify 快照；API 403 限流未直核）。
+- **clean Win11 C+2**：同 clean Win11 LTSC 26100（清 C+1 残留/无 Man 安装/无 checkpoint（VM 限制）/离线）：full/Inno `--version`=E2+LLVM 23.1.7、`doctor` 0/0、`new`/`--check`、**`build` exit0 + hello.exe 运行 exit0**、Inno 安装/卸载 exit0 零残留 → **IR-26 的 Windows 复测项满足**；portable slim 无系统 LLVM 属预期；Windows 升级/回滚/持久/Inno 内部未做。
+- **本地门**：attempt1 FAIL（唯一 `no_alloc_rejects_indirect_calls`；单跑 0.83s 过）→ attempt2 **1749/0/6**（12:28:45–12:45:04；tests 1753/ignored 6/passed 1747/reruns 2；QEMU boot smoke；未单列 8/8）；**新增 IR-28 [P2]**（flake 根因未定位/CI 观察）。
+- **其他 F-04**：C+1 clean Linux VM **59 PASS/0 FAIL/2 NOTE**（Ubuntu 24.04 cloud/TCG/离线；tar/升级/回滚/deb/双 SBOM；rpm --root/hello NOTE 由 WSL/CI/release 覆盖）；Fedora 43 clean VM（C 资产）**28/0**（原生 rpm/tar；EOL 注）；C clean VM 41P/12F（env/tool，0 产品缺陷）。
+- **关闭/状态**：**IR-26 → CLOSED_BY_REVIEW（P1）**；**IR-27 → CLOSED_BY_REVIEW（P2）**；**IR-25 → CLOSED_BY_REVIEW**（verify md 已更正 6,213/`50182398…`）；**IR-08 → FIXED_AWAITING_REVIEW（F-03 仍 OPEN）**；**F-01 保持 CLOSED_BY_REVIEW**；**IR-06 OPEN**；IR-04/16/22 FIXED；IR-09/10/11/12 PARTIAL；IR-24/28 OPEN；IR-01/02/03 P0 OPEN；**28 发现、关闭 14（P1 5：IR-05/07/15/20/26；P2 9）、FIXED 4、PARTIAL 4、OPEN 6**。
+
+### 11.2 未达成/待办
+1. **C+2 冻结/采用**（Lead/用户）；主 manifest/candidate_c 对齐 C+2（当前 main=34ce4f98/1770/B5-R23/C）；C+2 证据索引/载体归档。
+2. **C+2 EV/readiness**（verify WIP；EV-H3-OVERNIGHT missing）；E2 CI 回填；C+2 clean Linux VM（verify 进行中）；R-06/原日志。
+3. **F-04 余项**：C+2 clean Linux VM、Windows 升级/回滚/持久/Inno 内部、RHEL/Rocky、arm64、物理 ENV_BLOCKED；C+1 clean VM 的 rpm --root/hello NOTE 由 WSL/CI/release 覆盖；VM 非全新重装/无 checkpoint 限制。
+4. **F-03 关闭**：F-04 + F-02 余项 + H3-overnight + IR-22 限制/F-06 + C+2 EV/独立/Lead 签核；不写"F-03 全关"。
+5. **F-02 余项/29 FI/P0**：断电/磁盘真满/离线（物理）/clean Windows 升级回滚/arm64/Inno 完整；29/29 executed=0；不 waiver；GAP-25 整体/GL-11/1.0。
+6. **IR-28** flake triage/观察；**IR-24** H3-overnight；**IR-22** 限制/F-06；**IR-12/16** 残余；L2/L3、R-09/GAP-31。
+
+### 11.3 结论
+**C+2（E2=`be292d70`/源 F2b=`dee27428`/base C+1 E=`6881e9a3`）修复了 C/C+1 的 Windows 打包缺陷（uuid.lib/28 release libs）并 clean Win11 复测 PASS；9 项/归档/Strict/provenance/clean-SDK/交付一致；IR-26/IR-27/IR-25 关闭；F-01 保持关闭；但 F-03/F-04/F-02/H3/29 FI/P0 仍 OPEN，C+2 未宣告 release-ready/候选通过（冻结/采用待 Lead/用户）；C+2 载体=归档；不宣告 Gate-L/1.0/发布；P0 不 waiver；L2。**
+
