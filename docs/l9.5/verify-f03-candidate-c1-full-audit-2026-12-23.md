@@ -26,7 +26,7 @@
 | `ManLang-Setup-0.1.0-x64.exe` | 89,779,007 | `37c8137e…` |
 | `SHA256SUMS` | 514 | `a04457ee…` |
 | `SHA256SUMS-linux` | 291 | `0a276475…` |
-| `release-provenance.json` | 6,205 | （见 provenance） |
+| `release-provenance.json` | 6,213 | sha256 `50182398844da53219494703c49aa329fb3953f7e416053434c39e2010376a69`；IR-25 更正：原写 6,205B 为笔误（C 值），实测 6,213B/`50182398…`（JSON/archive/integrity 原已正确） |
 
 完整 64 位 sha 见 JSON/`ARCHIVE-SHA256.json`；9 项 hash 与 provenance assets/sha256sums 全对；`sums_ok=true`；`unlisted_in_sums=[]`；provenance：commit.short=E/full 同；`ci.run_id=51212950776`；generated_at 2026-12-23T01:17:17Z；**is_signed=false、is_release=false**；audit findings=0/verdict OK/expect=E。
 

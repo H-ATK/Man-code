@@ -1,0 +1,126 @@
+{
+  "schema": "man-f04-fedora-clean-vm/v1",
+  "generated_at": "2026-12-23T11:37:17+08:00",
+  "operator": "并行 AI-2 verify-release (task-14)",
+  "candidate": {
+    "label": "C (fixed; non-C+1)",
+    "short": "b1d569b8",
+    "full": "b1d569b8f79b9c1f6e1a7f0f0d0a3a5c8d2e4b6a",
+    "note": "C assets only（C 归档 Man大文件/candidate-C-b1d569b8）；非 C+1、不混入 C+1；C 固定/归档不动；C+1 由 C+1 clean VM 单独验"
+  },
+  "image": {
+    "file": "Fedora-Cloud-Base-Generic-43-1.6.x86_64.qcow2",
+    "bytes": 583335936,
+    "sha256": "846574c8a97cd2d8dc1f231062d73107cc85cbbbda56335e264a46e3a6c8ab2f",
+    "source": "https://mirrors.tuna.tsinghua.edu.cn/fedora/releases/43/Cloud/x86_64/images/",
+    "checksum_file": "Fedora-Cloud-43-1.6-x86_64-CHECKSUM（Fedora 官方；同镜像）",
+    "checksum_verified": true,
+    "evidence": "docs/l9.5/verify-f04-fedora-image-2026-12-23.txt",
+    "note": "Fedora 43 Cloud Base Generic 43-1.6（556.3MiB）；guest 启动提示镜像已过 EOL 日期（2026-12-02）——OS 镜像注意事项，非 Man 产品断言；RHEL/Rocky 未做"
+  },
+  "vm": {
+    "hypervisor": "QEMU on Windows 11 host; TCG -cpu max（无管理员/无 UAC/无提权）；qemu-system-x86_64",
+    "overlay": "fresh qcow2 overlay 12G（overlay2；backing=Fedora 43 cloud image）；cloud-init NoCloud（SMBIOS serial ds=nocloud-net）",
+    "phase1_online": "user-net；cloud-init 注入脚本；assets 从宿主 HTTP 下载；poweroff",
+    "offline": "phase2 -nic none；NET ifaces: lo only；assets 本地 /opt/man-test",
+    "test_trigger": "root shell on serial console（TCP serial）执行 bash /opt/man-test/run-test.sh；结束 poweroff -f",
+    "clean": "pristine Fedora 43 cloud image + fresh overlay；单次 VM；虚拟（非物理/非 air-gap）",
+    "elevation": "none on host；guest root only；无 UAC/管理员/提权"
+  },
+  "os": {
+    "os": "OS=Fedora Linux 43 (Cloud Edition) kernel=6.17.1-300.fc43.x86_64",
+    "net": "NET ifaces: lo",
+    "isolation": "ISOLATION: -nic none (only lo expected)"
+  },
+  "assets": {
+    "C_archive": "Man大文件/candidate-C-b1d569b8",
+    "rpm": {
+      "name": "man-lang-0.1.0-1.x86_64.rpm",
+      "bytes": 129310021,
+      "sha256": "e4415cf149784aad61b1d51985406ee539e66cdd518a21d5dfed0c0044395570"
+    },
+    "tar": {
+      "name": "man-lang-0.1.0-linux-x86_64-full.tar.gz",
+      "bytes": 174031668,
+      "sha256": "802addbf63ab2b546c37c0415c432bb6ec214d0d6aa12503aa0e1e46812ce6f5"
+    },
+    "install_sh": "C+1 F tree dist/linux/install.sh（与 C 相同；C 冻结；仅安装器脚本）",
+    "non_candidate": "非候选资产：无（本轮仅 C 真实资产）"
+  },
+  "results": {
+    "pass": 28,
+    "fail": 0,
+    "summary": "=== MAN-C FEDORA CLEAN VM OFFLINE TEST SUMMARY: pass=28 fail=0 ===",
+    "raw": "docs/l9.5/verify-f04-fedora-clean-vm-offline-serial-2026-12-23.txt",
+    "passes": [
+      "rpm -qpl exit0 (28 paths)",
+      "qpl contains /usr/bin/lanc",
+      "qpl contains payload manifest",
+      "C rpm has no SBOM (C frozen limitation)",
+      "rpm %{LICENSE}=LicenseRef-MITNC-1.0",
+      "rpm -ivh exit0 (native dep check)",
+      "rpm -q man-lang",
+      "rpm -V man-lang (payload verify)",
+      "native rpm /usr/bin/lanc --version",
+      "rpm lanc commit C",
+      "rpm lanc LLVM 23.1.7",
+      "rpm lanc doctor exit0",
+      "rpm doctor 0 errors 0 warnings",
+      "rpm -e man-lang exit0",
+      "rpm erase: /usr/bin/lanc absent",
+      "rpm erase: /usr/lib/man-lang absent",
+      "rpm erase: user file kept",
+      "tar install exit0",
+      "tar lanc --version",
+      "tar lanc commit C",
+      "tar lanc LLVM 23.1.7",
+      "tar lanc doctor exit0",
+      "tar doctor 0 errors 0 warnings",
+      "lanc new hello exit0",
+      "tar uninstall exit0",
+      "tar uninstall: bin/lanc removed",
+      "tar uninstall: lib/man removed",
+      "tar uninstall: user file kept"
+    ]
+  },
+  "key_findings": [
+    "Fedora 43 clean VM（离线 -nic none；VM）**C rpm 原生安装**：`rpm -ivh` exit0（native dep check；非 --root/--nodeps）；`rpm -q man-lang`；`rpm -V man-lang` payload verify；`/usr/bin/lanc --version`=commit C+LLVM 23.1.7；doctor 0/0；`rpm -e man-lang` exit0；/usr/bin/lanc、/usr/lib/man-lang 清除、用户文件保留",
+    "Fedora 43 clean VM **C tar**：`install.sh` exit0；--version commit C+LLVM；doctor 0/0；`lanc new hello` exit0；`--uninstall` exit0；bin/lanc、lib/man 清除、用户文件保留",
+    "`rpm -qpl` 28 路径；`%{LICENSE}`=LicenseRef-MITNC-1.0；C rpm 无 SBOM（C 冻结限制；预期）；`lanc run hello` 未断言（TCG bundled ld.lld segfault；环境限制；CI/release 覆盖）"
+  ],
+  "f02": {
+    "rpm_native_fedora": "PASS（Fedora 原生 rpm 环境 nm: rpm -ivh/-q/-V/-e + 零残留；非 WSL/非 --root）",
+    "rpm_clean_vm_c": "C clean VM 已验 rpm --root；Fedora 原生 rpm 补强",
+    "note": "F-02 余项仍 OPEN（断电/磁盘满/32 位等；C+1 rpm 由 WSL 23 PASS + C+1 clean VM 另验）"
+  },
+  "f04": {
+    "fedora_clean_vm_c": "PASS（28/0；VM；离线 -nic none；C assets；TCG）",
+    "rhel_rocky": "未做（本轮仅 Fedora；RHEL 许可/Rocky 镜像另议；F-04 不写通过）",
+    "c1_clean_vm": "另见 verify-f04-candidate-c1-clean-vm-2026-12-23.*（Ubuntu；C+1 assets；C/C+1 分开）",
+    "windows": "Lead/用户：Win11 手工安装（Man-F04-Win11-BIOS）；Lead 验收中；F-04 Windows 发现 `dist/package.ps1` 误排 `Uuid.Lib` → C+1 full/Inno 缺 `uuid.lib`（待修/新候选 C+2 由 Lead 定；C+1 冻结不改）",
+    "status": "F-04 OPEN"
+  },
+  "status": {
+    "F-01": "CLOSED_BY_REVIEW（Lead 签核 2026-12-23；限制：C 历史无 SBOM、Inno 内部未读、self-consistency；F-04 非 F-01 必要）",
+    "IR-22": "FIXED_AWAITING_REVIEW",
+    "IR-25": "verify md provenance 6,205→6,213/50182398… 已更正（另一提交）",
+    "F-03": "OPEN",
+    "F-04": "OPEN",
+    "F-02": "OPEN（余项）",
+    "H3": "OPEN（H3-overnight）",
+    "29_FI": "OPEN",
+    "P0": "OPEN",
+    "C_plus_1": "已冻结 E=6881e9a3（源 F=1f0e715c；base C=b1d569b8）；载体 Man大文件/candidate-c1-6881e9a3；C 归档保留；dev-latest 非 C+1 载体"
+  },
+  "limits": [
+    "VM（QEMU TCG）非物理机/非 air-gap；Fedora 镜像已过 EOL（环境注意）",
+    "仅 C 资产（非 C+1、不混入）；C rpm 无 SBOM 为冻结限制",
+    "`lanc run hello` 未断言（TCG ld.lld 限制）；真机/物理/Fedora 真机证据另列",
+    "RHEL/Rocky 未做；F-04 不写通过；P0 不 waiver；C+1/E 不移动；C 与 C+1 分开；B5 不入 C+1"
+  ],
+  "next": [
+    "Rocky/RHEL 若需要另做（镜像/许可）；C+1 clean VM/离线/回滚（Ubuntu）",
+    "Lead/用户 Windows 验收证据→复审；`Uuid.Lib` 缺陷→修复/C+2 由 Lead 定（C+1 冻结）",
+    "F-03/F-04/F-02/H3/29 FI/P0 按 Lead/independent；不写通过"
+  ]
+}

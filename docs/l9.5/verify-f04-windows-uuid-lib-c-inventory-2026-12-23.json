@@ -1,0 +1,44 @@
+{
+    "schema":  "man-clean-sdk-link-smoke/v1",
+    "generated_at":  "2026-12-23T11:42:14+08:00",
+    "tool":  "scripts/verify-clean-sdk-link-smoke.ps1",
+    "full_zip":  "C:\\Users\\20823\\Desktop\\Man大文件\\candidate-C-b1d569b8\\man-lang-0.1.0-x86_64-pc-windows-msvc-full.zip",
+    "full_zip_bytes":  153457027,
+    "mode":  "inventory",
+    "manifest":  {
+                     "kind":  "portable-zip-full",
+                     "commit":  "b1d569b8545131db54d76f730e8bdebe52209d3d08fdab420fbbbd1bc71a19b2",
+                     "llvm":  "23.1.7",
+                     "crt":  "bundled (lib/man/msvc/lib/x64: msvc+ucrt+um+clang)",
+                     "files":  448
+                 },
+    "inventory":  {
+                      "entries":  449,
+                      "libs":  436,
+                      "um":  426,
+                      "ucrt":  6,
+                      "msvc":  3,
+                      "clang":  1,
+                      "uuid_lib_leafs":  [
+
+                                         ],
+                      "min_um_libs":  454,
+                      "um_ok":  false,
+                      "required_missing":  [
+                                               "uuid.lib",
+                                               "dxguid.lib",
+                                               "mfuuid.lib",
+                                               "ADSIid.Lib",
+                                               "amstrmid.lib",
+                                               "dsound.lib",
+                                               "hid.lib",
+                                               "taskschd.lib"
+                                           ],
+                      "required_ok":  false
+                  },
+    "failures":  [
+                     "um libs 426 \u003c expected min 454 (C/C+1 bug: 28 d.lib-ending SDK libs excluded; SDK 10.0.26100.0 has 454)",
+                     "required libs missing: uuid.lib, dxguid.lib, mfuuid.lib, ADSIid.Lib, amstrmid.lib, dsound.lib, hid.lib, taskschd.lib"
+                 ],
+    "verdict":  "FAIL"
+}

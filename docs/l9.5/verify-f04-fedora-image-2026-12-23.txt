@@ -1,0 +1,9 @@
+F-04 Fedora clean VM image evidence (verify-release; 2026-12-23)
+url=https://mirrors.tuna.tsinghua.edu.cn/fedora/releases/43/Cloud/x86_64/images/Fedora-Cloud-Base-Generic-43-1.6.x86_64.qcow2
+file=Fedora-Cloud-Base-Generic-43-1.6.x86_64.qcow2
+bytes=583335936
+sha256=846574c8a97cd2d8dc1f231062d73107cc85cbbbda56335e264a46e3a6c8ab2f
+checksum_file=Fedora-Cloud-43-1.6-x86_64-CHECKSUM (Fedora official; downloaded from same mirror)
+checksum_line=SHA256 (Fedora-Cloud-Base-Generic-43-1.6.x86_64.qcow2) = 846574c8a97cd2d8dc1f231062d73107cc85cbbbda56335e264a46e3a6c8ab2f
+verified=True
+note=Image is Fedora 43 Cloud Base Generic 43-1.6 (556.3MiB); guest boot warned image past end-of-support date (2026-12-02) - VM/OS image note only, not a Man product assertion; used for F-04 Fedora clean VM + F-02 native rpm install (C assets only; non-C+1); not a clean-OS RHEL; Rocky/RHEL remains separate.
