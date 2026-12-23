@@ -1,6 +1,6 @@
 # GAP-03：运行时下标 + 多基聚合保守化（整聚合代理 + 逐元素基）——B6-R14（2026-12-24 清晨）
 
-> **状态**：实现/测试完成；全量门/CI 见 §5（回填）；**GAP-03 仍 OPEN**；GL-11c 仍 OPEN；P0 不 waiver；L2。**范围**：`crates/l-borrow/src/check.rs`（创建期动态下标保守化 + `prefix_from_projections`/`prefix_from_path`）+ `crates/lanc/tests/borrow_soundness.rs`（+1 测试 `runtime_index_multi_base_reborrow_keeps_element_loans`）；无诊断码/语法/其它 crates/测试数：**1787→1788**；`borrow_soundness` 55→**56**；`checks` 406 不变。
+> **状态**：实现/测试完成；全量门/CI 见 §5；**GAP-03 仍 OPEN**；GL-11c 仍 OPEN；P0 不 waiver；L2。**范围**：`crates/l-borrow/src/check.rs`（创建期动态下标保守化 + `prefix_from_projections`/`prefix_from_path`）+ `crates/lanc/tests/borrow_soundness.rs`（+1 测试 `runtime_index_multi_base_reborrow_keeps_element_loans`）；无诊断码/语法/其它 crates/测试数：**1787→1788**；`borrow_soundness` 55→**56**；`checks` 406 不变。
 
 ## 1. 缺口（GAP-03 续；R5/R7 的“运行时下标”残项）
 R7 让“唯一常量局部”的下标（`let i = 0i64; arr[i]`）可解析为常量（`[Field("#i")]`）；**真正运行时下标**（函数参数/计算值，`key_from_projections` → `[Index]`）在**混合基聚合**上仍漏：
@@ -33,8 +33,8 @@ R7 让“唯一常量局部”的下标（`let i = 0i64; arr[i]`）可解析为�
 ## 5. 测试与证据
 - `borrow_soundness` 55→**56**（新增 `runtime_index_multi_base_reborrow_keeps_element_loans`），总测试 1787→**1788**（1792 tests / 6 ignored / cargo-passed 1786 / +2 rerun=1788）；`checks` 406 不变；bins 129；诊断码 102。
 - `evidence -Update` → 129/1792/6/1786/1788；`-CheckOnly` OK（B2 `borrow_soundness` 56、`checks` 406 同步）；`clippy -p l-borrow --all-targets -- -D warnings` 通过（l-hir/l-codegen 本轮未改）。
-- 全量门：**通过：`05:48:34–06:01:34`（780.2s ≈13.0min；exit 0；1788 passed / 0 failed / 6 ignored / 146 行；QEMU 8/8 PASS；`QUALITY GATE PASSED`；`EVIDENCE COUNTS OK`；docs Step PASS；孤儿 0）**；窗口 `703551bd..HEAD`（无他人提交）；**H3 8h 窗口约 06:02 到点（本次门跨 06:02 → elapsed 含 H3 收尾并发噪声；结果待 Lead/verify 复核；未复核不更新 E02/IR-24/29FI）**；committed crates 仅 `crates/l-borrow`+`tests/borrow_soundness.rs`（其余 crates/Cargo/check.ps1/ci.yml 零改动）；发布冻结 D121–D138：`release.yml` 已停（`56b9f52b`）；R14 只跑 CI。
-- CI：B6 起仅 `ci`（`release.yml` 已停 `56b9f52b`；D121–D138 发布冻结）；dev-latest 仍存在（R27；非 C+3；IR-39 将删除/尚未删；不新增/不宣传；不得写“已删”）；C+3 仅内部冻结；无发布。
+- 全量门：**通过：`05:48:34–06:01:34`（780.2s ≈13.0min；exit 0；1788 passed / 0 failed / 6 ignored / 146 行；QEMU 8/8 PASS；`QUALITY GATE PASSED`；`EVIDENCE COUNTS OK`；docs Step PASS；孤儿 0）**；窗口 `703551bd..HEAD`（无他人提交）；**H3 8h 窗口约 06:02 到点（本次门跨 06:02 → elapsed 含 H3 收尾并发噪声；H3 后由 D139–D141 双复核验收（SOAK PASSED；E02 EXECUTED_VERIFY、IR-24 CLOSED_BY_REVIEW、29FI 23/6/0/0））**；committed crates 仅 `crates/l-borrow`+`tests/borrow_soundness.rs`（其余 crates/Cargo/check.ps1/ci.yml 零改动）；发布冻结 D121–D138：`release.yml` 已停（`56b9f52b`）；R14 只跑 CI。
+- CI：**R14（`53cbc4e8`）ci success（仅 `ci`：4 job 全绿；release 未触发——D121–D138 发布冻结，`release.yml` 已停 `56b9f52b`；无新 dev-latest/Release）**；dev-latest 仍存在（R27；非 C+3；IR-39 将删除/尚未删；不新增/不宣传；不得写“已删”）；C+3 仅内部冻结；无发布。
 
 ## 6. 边界（诚实）
 - 仅覆盖**运行时无法解析的 Index** 在混合基数组 / `Vec<&mut T>` / 结构体字段 Vec（纯字段前缀）上的保守化；常量/常量局部下标仍精确（R2/R5/R6/R7/R8 行为不变）。
