@@ -810,6 +810,9 @@ pub enum StringBuiltin {
     ///（空 `from` → 原样拷贝 `s`；`from`/`to` 为合法 UTF-8 时结果仍是合法 UTF-8；不修改 `s`；分配新 String；
     /// 三参 `&str`/`&mut str`/`&String`/`&mut String`（后两者隐式转 `&str`））。
     Replace,
+    /// B5-R22（GL-11c）：`string_reverse(s) -> String`——按 UTF-8 **码位**反转（多字节字符不拆散；ASCII 快；不修改 s；
+    /// 分配新 String（长度=字节数同 `s`）；空串 → `{null,0,0}`；malloc 失败 panic；`&str`/`&mut str`/`&String`/`&mut String`）。
+    Reverse,
 }
 
 /// 分配器内建（v1：host 侧 = malloc/free；freestanding 明确不支持）。

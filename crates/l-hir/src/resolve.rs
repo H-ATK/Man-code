@@ -4173,6 +4173,7 @@ impl Resolver<'_> {
                     "str_rfind" => return Callee::String(crate::hir::StringBuiltin::StrRfind),
                     "str_trim" => return Callee::String(crate::hir::StringBuiltin::StrTrim),
                     "string_replace" => return Callee::String(crate::hir::StringBuiltin::Replace),
+                    "string_reverse" => return Callee::String(crate::hir::StringBuiltin::Reverse),
                     "string_pop" => return Callee::String(crate::hir::StringBuiltin::Pop),
                     "string_remove" => return Callee::String(crate::hir::StringBuiltin::Remove),
                     "string_insert" => return Callee::String(crate::hir::StringBuiltin::Insert),

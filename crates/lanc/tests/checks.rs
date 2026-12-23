@@ -9795,6 +9795,57 @@ fn string_replace_alloc_run() {
     let _ = std::fs::remove_dir_all(&home);
 }
 
+/// B5-R22（GL-11c）：**`string_reverse(s) -> String` 按 UTF-8 码位反转**（多字节字符不拆散；ASCII 不特殊分支；
+/// 不修改 `s`；分配新 String 且字节数不变；空串 `{null,0,0}`；`&String`/`&mut String` 参数隐式转 `&str`）——
+/// 正例：`"abc"`→`"cba"`；`"aé中"`（1+2+3 字节）→`"中éa"` 且 len 6；`"x🙂y"`（4 字节 emoji）→`"y🙂x"` 且 len 6；
+/// `"abba"` 回文；空串 len 0；`string_from("hello")`→`"olleh"`。负例：元数、参数类型、返回类型 (`String` ≠ i64)。
+/// `--run` 期望 8。
+#[test]
+fn string_reverse_utf8_run() {
+    let home = target_home("string-reverse");
+    let ok = source(
+        "string_reverse.man",
+        "#[panic_handler]\nfn on_panic() ! {\n    loop { }\n}\n\nfn main() i64 {\n    let a = string_reverse(\"abc\")\n    let c1 = match str_eq(&a, \"cba\") { true => 1i64, _ => 0i64 }\n    let b = string_reverse(\"aé中\")\n    let c2 = match str_eq(&b, \"中éa\") { true => 1i64, _ => 0i64 }\n    let c3 = match string_len(b) as i64 { 6i64 => 1i64, _ => 0i64 }\n    let d = string_reverse(\"x🙂y\")\n    let c4 = match str_eq(&d, \"y🙂x\") { true => 1i64, _ => 0i64 }\n    let c5 = match string_len(d) as i64 { 6i64 => 1i64, _ => 0i64 }\n    let e = string_reverse(\"\")\n    let c6 = match string_len(e) as i64 { 0i64 => 1i64, _ => 0i64 }\n    let f = string_reverse(\"abba\")\n    let c7 = match str_eq(&f, \"abba\") { true => 1i64, _ => 0i64 }\n    let s = string_from(\"hello\")\n    let g = string_reverse(&s)\n    let c8 = match str_eq(&g, \"olleh\") { true => 1i64, _ => 0i64 }\n    return c1 + c2 + c3 + c4 + c5 + c6 + c7 + c8\n}\n",
+    );
+    let (code, out, err) = run_in(&home, &["--run", ok.to_str().expect("utf8")]);
+    assert_eq!(
+        code,
+        Some(8),
+        "string_reverse 应返回 8（8 个场景各 1）：{out}{err}"
+    );
+
+    let negatives: &[(&str, &str, &str, &str)] = &[
+        (
+            "str_reverse_arity.man",
+            "fn f() i64 {\n    let x = string_reverse()\n    return 0i64\n}\n",
+            "E-CALL-ARITY",
+            "`string_reverse` 需要 1 个参数",
+        ),
+        (
+            "str_reverse_type.man",
+            "fn f() i64 {\n    let x = string_reverse(1i64)\n    return 0i64\n}\n",
+            "E-TYPE-MISMATCH",
+            "string_reverse 的参数需要 `&str`",
+        ),
+        (
+            "str_reverse_ret.man",
+            "fn f() i64 {\n    let x: i64 = string_reverse(\"a\")\n    return 0i64\n}\n",
+            "E-TYPE-MISMATCH",
+            "却得到 `String`",
+        ),
+    ];
+    for (name, body, code_want, needle) in negatives {
+        let src = source(name, body);
+        let (ok, stderr) = compile(&["--check"], &src);
+        assert!(!ok, "{name} 必须报错");
+        assert!(
+            stderr.contains(code_want) && stderr.contains(needle),
+            "{name} 诊断不对（期望 {code_want}/{needle}）：{stderr}"
+        );
+    }
+    let _ = std::fs::remove_dir_all(&home);
+}
+
 /// 第 243 轮：数组 `[T; N]`、`&[T; N]`、`&[T]`/`&mut [T]` 的切片（含 `&[T]` 再切片）。
 /// `a[1..3]`/`r[2..4]`（&数组）/`xs[1..4]`（&[T]）/`xs2[0..2]`（&mut [T]）/`vs[1..3]`（Vec 切片的
 /// 切片）；运行期 `a<=b<=len` 否则 trap；借用：数组切片活着时写 `a[0]`、`&mut [T]` 切片活着时写

@@ -4808,6 +4808,32 @@ impl Checker<'_> {
                                 }
                                 Some(string_ty)
                             }
+                            // B5-R22（GL-11c）：`string_reverse(s) -> String`——按 UTF-8 码位反转（多字节不拆散；分配新 String）。
+                            StringBuiltin::Reverse => {
+                                if args.len() != 1 {
+                                    self.diags.push(Diagnostic::error(
+                                        codes::WRONG_ARITY,
+                                        expr.span,
+                                        "`string_reverse` 需要 1 个参数：`string_reverse(s)`",
+                                    ));
+                                    return Some(string_ty);
+                                }
+                                let t = self.infer(&mut args[0], Some(str_ref));
+                                if t.is_some() {
+                                    self.coerce_ref_string_to_str(&mut args[0], str_ref);
+                                    if let Some(actual) = args[0].ty {
+                                        if !self.is_str_ref_like(actual) {
+                                            self.mismatch(
+                                                actual,
+                                                str_ref,
+                                                args[0].span,
+                                                "string_reverse 的参数",
+                                            );
+                                        }
+                                    }
+                                }
+                                Some(string_ty)
+                            }
                             StringBuiltin::Free => {
                                 if args.len() != 1 {
                                     self.diags.push(Diagnostic::error(

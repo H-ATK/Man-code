@@ -8554,6 +8554,10 @@ impl<'a> FnBuilder<'a> {
                             to: lowered.get(2)?.clone(),
                             ret: ty,
                         }),
+                        l_hir::StringBuiltin::Reverse => Some(Rvalue::StrReverse {
+                            s: lowered.first()?.clone(),
+                            ret: ty,
+                        }),
                         l_hir::StringBuiltin::New => Some(Rvalue::StringNew { ty }),
                         l_hir::StringBuiltin::From => Some(Rvalue::StrToOwned {
                             s: lowered.first()?.clone(),

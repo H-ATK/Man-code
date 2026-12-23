@@ -710,6 +710,11 @@ pub enum Rvalue {
         to: Operand,
         ret: TyId,
     },
+    /// B5-R22：`string_reverse(s) -> String`（按 UTF-8 码位反转；不修改 s；分配新 String）。
+    StrReverse {
+        s: Operand,
+        ret: TyId,
+    },
     /// 第 297 轮（294 设计门 A2）：标量元素数组/切片/`Vec` 的断言比较（`assert_eq`/`assert_ne`）。
     /// `a`/`b`：数组值 `[T;N]`、切片 `{ptr,len}` 或 `Vec` `{ptr,len,cap}`；`len=Some(N)`=数组、
     /// `None`+`is_vec`=Vec、`None`+`!is_vec`=切片；`want_eq`：true=assert_eq（不等失败）、

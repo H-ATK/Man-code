@@ -157,6 +157,16 @@
 - **回归**：`crates/lanc/tests/const_array_len.rs`（17 负例）、`crates/lanc/tests/const_len_expr.rs`（表达式正例 + 22 负例）、`l-types` 单测、`const_eval_ops.rs`/`const_eval_float_cast.rs`（共享语义）、`grammar_contract`（G-S-27..30）。
 - **证据**：`docs/l9.5/gl-11a-const-array-len-2026-12-19.md`、`docs/l9.5/gl-11a-const-len-expr-2026-12-19.md`、21 §253/§254。
 
+## P-159 GL-11c `string_reverse(s) -> String` 按 UTF-8 码位反转（B5-R22/2026-12-23 白天续）：`@__man_str_reverse`；`Rvalue::StrReverse`
+
+- **背景**：String 缺 `reverse`（GL-11c 残项）。按**码位**反转（多字节不拆散）；不修改 s；分配新 String（字节长不变；空串 `{null,0,0}`；malloc 失败 panic）；一参 `&str`/`&mut str`/`&String`/`&mut String`。
+- **实现**：hir `StringBuiltin::Reverse`；resolve `"string_reverse"`；check 一参 &str 类校验/强转（mismatch "string_reverse 的参数"）；mir `Rvalue::StrReverse{s,ret}`；lower；emit `need_str_reverse` + `@__man_str_reverse(ptr %s, i64 %slen)`（end=slen 回扫；`(b & 0xC0)==0x80` 且 p>0 跳过续字节；`clen=end-p`；`memcpy` 到 out；end=p; out+=clen；end==0 完成；空串/失败/`{ptr,i64,i64}` 返回）+ Rvalue arm；l-borrow check/move 单操作数；dce/verify/print。
+- **允许**：`"abc"`→`"cba"`；`"aé中"`→`"中éa"`（len 6）；`"x🙂y"`→`"y🙂x"`（len 6）；回文；空串 len 0；`string_from("hello")`→`"olleh"`；`&String` 参数。
+- **仍拒**：非 &str 类实参（E-TYPE-MISMATCH「string_reverse 的参数需要 &str」；直接传 String 值先 `&s`）；元数（E-CALL-ARITY）；返回类型不符。
+- **坑/注意**：① 不要按字节反转（会破 UTF-8 多字节）——按码位回扫续字节；② 组合字符/ZWJ emoji 按**码位**拆（非字素簇；文档写明）；③ `unsafe` 是语句块非表达式；④ `string_len(b)` 会 move String（先 `str_eq(&b,..)`）；⑤ 测试数 1768→**1769**（1773/6/1767/1769）；B2-R30 `checks` 398→399（2 处）；⑥ `alloc_usage` 未纳入（边界）。
+- **测试**：`checks.rs` 新 `string_reverse_utf8_run`（`--run` 8；3 负例）；`checks string_*` 20/20；borrow/method/box 65/0。
+- **仍开放**：字素簇/规范化、`alloc_usage`、`string_split` 等、GAP-03/07/25 余项。
+
 ## P-158 GAP-07：`volatile_read` 裸局部 DCE 缺陷（`mark_place_write` 误用→初值被删）+ 32 位 QEMU UART 写改 volatile（B5-R21/2026-12-23 白天续）
 
 - **缺陷（已修）**：`dce.rs` 的 `Rvalue::VolatileRead { place } => mark_place_write(place, read)`——对**裸局部**不标读 → `let vv: Volatile<u32> = volatile_new(7u32); volatile_read(vv)` 的初值 `store` 被 DCE 删 → `load volatile` 读未初始化（host `--run` 旧行为 exit 0；IR 有 `alloca`/`load volatile` 无 store）。带投影（`*p`/`p.x`/`p[i]`）因 `mark_place_write` 对非空投影标基址读而幸免（MMIO 未暴露）。

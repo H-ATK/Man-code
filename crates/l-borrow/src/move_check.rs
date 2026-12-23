@@ -885,6 +885,7 @@ fn check_rvalue(
             check_operand(from, dropped, f, span, report, types);
             check_operand(to, dropped, f, span, report, types);
         }
+        Rvalue::StrReverse { s, .. } => check_operand(s, dropped, f, span, report, types),
         Rvalue::PtrOffset { base, index, .. }
         | Rvalue::StrEq {
             a: base, b: index, ..
