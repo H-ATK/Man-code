@@ -1,10 +1,11 @@
 # Man 交接（2026-12-23 17:35 开工；清单冻结）
 
-> **当前：17:35 用户“暂时就先这样。开始动工”——清单冻结、工程恢复（HOLD 解除）。** D112/D113 已定案；**暂不再加功能/改清单**（除收口/错误）。**恢复顺序**：①repair FI-FIND-01（P0）/02（P1）→verify clean VM 复测→C+3；②主线 B5-R25+（主线会话恢复）；③H3 8h 今晚 22:00（C+2 worktree）；④verify 29 FI 剩余（Windows/C03/E01-E02）；⑤independent P10 定稿→P11；⑥docs 手册索引；⑦F-03/F-02。**AIs 恢复；mainline/repair 外部 AI 需恢复会话。** 本文件为当前唯一交接；总入口 `规划清单/Man计划总览-2026-12-23.md`。
+> **当前：17:35 用户“暂时就先这样。开始动工”——清单冻结、工程恢复（HOLD 解除）。** D112/D113 已定案；**暂不再加功能/改清单**（除收口/错误）。**恢复顺序**：①repair FI-FIND-01（P0）/02（P1）→verify clean VM 复测→C+3；②主线 B5-R25+（主线会话恢复）；③H3 8h 22:02 重启运行中（C+2 worktree；约 06:02 结束）；④verify 29 FI 剩余（Windows/C03/E01-E02）；⑤independent P10 定稿→P11；⑥docs 手册索引；⑦F-03/F-02。**AIs 恢复；mainline/repair 外部 AI 需恢复会话。** 本文件为当前唯一交接；总入口 `规划清单/Man计划总览-2026-12-23.md`。
 >
 > **不写通过/发布**：Gate-L NOT PASSED；1.0 未完成；**D121–D126：整个 Man 语言设计彻底完成前不发布；不向 GitHub Release 发布任何产物；release.yml 已停（主线 `56b9f52b`：无 push 触发/上传 if:false/contents read；CI 正常）；**用户将删除已上传 Releases（P14 时 dev-latest=R27 仍存在；IR-39 待删/复核；未删前按历史存在、不新增、不宣传）**；内部测试包仅本地；dev-latest=R27 历史不新增**；无发布；C+2 保留缺陷候选；C+3 冻结候选**非 release-ready/未发布**（发布由用户；当前不建议）；P0 不 waiver；L2。
 
 - **B6 批次（2026-12-23 21:0x 重开）**：用户“先清除后台准备好的待发送目标轮次。然后重新开40轮并每轮结束后自动继续下一轮。重新从第一轮开始跑”→ 已核查 **scheduled tasks 0 / 无运行中待发送作业**；旧 **B5 收口于 R28/40**（历史保留；台账 b5）；新 **B6 R1–R40**（台账 `docs/l9.5/mainline-40-rounds-2026-12-23-b6.md`；起点 main `c858192a`；新 goal `goal-4a9602e2…` max=40 active/armed，每轮自动继续）。**B6-R1 = GAP-03 聚合/字段/数组元素引用重借用链**（`let w=Rm(&mut s); let q=&mut *w.r; s=...; *q`、`[&mut a]` 的 `&mut *arr[0]`、共享字段 `R(&s)` 的 `&*w.r` 后 drop、`*w.r` 读与 q 冲突；旧允许 → 现 `E-BORROW-CONFLICT`；`holder_base` + 改挂基 root + `map_read_place` 聚合字段读映射；`borrow_soundness` 47→48；测试 **1775**；`checks` 401/0/1；**全量门尝试1 通过 21:18:49–21:32:50（841.4s；1775/0/6/146；QEMU 8/8；PASSED；evidence OK；孤儿 0）**；**R1 ci success（仅 ci；release 未触发；`4eec1911`）**；GAP-03 仍 OPEN）。发布冻结 D121–D129 不变（`release.yml` 已停；dev-latest 仍存在 R27、IR-39 将删除/尚未删；C+3 仅内部冻结）。
+- **B6-R2（自动第 2/40 轮）**：**GAP-03 多基引用字段逐字段基贷款**——`struct P{a:&mut i64,b:&mut i64}` 的 `let w=P(&mut x,&mut y); let q=&mut *w.a; x=5; *q`（及 `w.b`/写 q 后根写）旧允许→现 `E-BORROW-CONFLICT`；`field_base`（聚合赋值按字段记基：struct 字段名/tuple Field(i)/数组同基 Index）+ 创建期先字段后整持有者回退；字段拆分保持；`borrow_soundness` 48→49（4 冲突+4 正例）；测试 **1776**；`checks` 401/0/1；全量门/CI（回填）；GAP-03 仍 OPEN（多基字段读/写经字段未映射=下一轮）。
 
 ## 1. 当前状态（以实测/证据为准）
 
@@ -21,7 +22,7 @@
   - **FI-FIND-01（D01，阻断；independent P10 初步定级 P0；待 P10 定稿）**：`install.sh` 升级/回滚不校验 payload；旧包 `bin/lanc` 截 0 字节仍 `--force` rc0；`lanc --version`/doctor 无输出 rc0 → 静默损坏安装；有效包重装恢复；tar 级损坏已捕获。
   - **FI-FIND-02（B08，F-02；P10 初步 P1）**：Linux fresh 安装 ENOSPC 留半装（无 manifest）；`--uninstall`/`--force` 拒绝；恢复=手工 rm -rf。
 - **readiness c2**：**EVIDENCE 4 / PARTIAL 22 / MISSING 0 / ENV 4 / BLOCKED 1 / DEFECT 0**；REL-07 PARTIAL；`release_gate_ready=false`；P10 草案（未定稿/未提交）：**33 发现；CLOSED_BY_REVIEW 15（含 IR-30）；CLOSED_WITH_LIMITATIONS 1；FIXED 4；PARTIAL 4；OPEN 9（P0 4：IR-01/02/03/31；P1：IR-32；P2：IR-24/28/29/33）**；IR-30 → CLOSED_BY_REVIEW（文档已补；待定稿落库）；readiness 未反映 2 gaps；F-01 closed；IR-26/27/25 closed。
-- **H3/IR-24**：**已重排今晚 22:00**（C+2 worktree 8h 后台 job；`C:\ManVM\h3-overnight-c2.log`；非 Windows 定时任务，会话/主机重启需重排）；IR-24 OPEN。
+- **H3/IR-24**：**22:00 首启失败**（PowerShell 执行策略阻止 .ps1；22:01 `pwsh` 不存在）→ **22:02:06 用 `powershell.exe -NoProfile -ExecutionPolicy Bypass`（仅本次进程）重启 8h**（C+2 worktree；约 06:02 结束；作业 `pwsh-20a17753d21944e4`；日志 `C:\ManVM\h3-overnight-c2.log`；失败日志留档）；**H3 尚未完成**；IR-24 OPEN；E02 PARTIAL；29FI 仍 22/7/0/0；完成并审阅后才更新。非 Windows 定时任务，会话/主机重启需重排。
 - **C+2/C+3**：**C+2 含 install.sh 缺陷 → 不可 release-ready/发布阻断**；修复→clean VM 复测→**C+3 待 Lead/用户定**→verify/independent P11；C+2 E2 保留为缺陷/证据候选，不静默改；**无发布**。
 - **P10 初步（未定稿/未提交）**：FI-FIND-01 **P0**；FI-FIND-02 **P1**；F-04 `CLOSED_WITH_LIMITATIONS` 不变（§3 已同步 15/11/2/1；FI-FIND P0/P1）；IR-30 → CLOSED_BY_REVIEW（P10 草案；文档已补；待定稿落库）；IR-29 仍开；readiness 4/22/0/4/1/0 未反映 2 gaps（待 P10/verify）。
 - **C+3/E4（D114–D117；Lead/repair/verify）**：E3 `f989ef49` CI 红（install 夹具，同 R25 尝试1）→ **D115**：E4=E3+仅 `checks.rs` test-only install 夹具（来自 B5-R25 `b7ed0596`；无 B5 产品）；**D116** 本地重打 fallback；**D117** E4 head `9b504a93` 固定/不新增 E5；E4 CI 绿前提；install.sh 仍 `38645def`；10 项；clean VM/P11 待；由 Lead/repair/verify 推进（主线不参与/不入候选）。**历史提醒（18:4x）**：C+3 CI 提醒（18:4x 核对）：candidate-c3 `E3 f989ef49` CI 失败 = Linux-full `cargo test` + windows Tests 均在 `install_sh_installs_and_uninstalls`（`checks.rs:2357`；`manifest.json has no verifiable files/bytes/sha256 list`）——与 R25 尝试1 同根因（repair-485 新 install.sh 需 `files` sha256，C+2/C+3 测试树仍是旧夹具）。主线 R25 已在 main 修 `crates/lanc/tests/checks.rs` 夹具（test-only；R25 CI 绿）；**C+3 仅重打原树则 CI 仍红** → 需把该 test-only 夹具修复纳入 candidate-c3（新 E/F；会改 candidate 树/资产 hash；需 Lead/verify/repair 定），或由 Lead/verify/repair 另定方案；C+3 当前非 release-ready/未发布。
@@ -49,7 +50,7 @@
 1. **清单整理完成确认**：Lead 完成精修 → 各 AI 核对 → 用户/Lead 宣布“开始”；**当前 HOLD**。
 2. **修复 FI-FIND-01/02**：repair AI（用户已开；Lead 不派修复子智能体）；修后 verify clean VM 复测；F-02/F-03；P0/P1 定级 independent P10。
 3. **主线 B5-R28+ 继续**（R25–R28 已完成；E01/E02 见 29FI 22/7/0/0；B5-R29+ 待续）。
-4. **H3 8h overnight 重排**（清单/开工后；C+2 worktree；IR-24）；**Windows clean VM FI**（B01/B02/B03/B04/B05/B08/B09/D01/D03/D04/E03；Lead/用户）；**C03 抓包**；Linux 后期中断补测（可选）；物理/arm64/真实断电逐项用户签。
+4. **H3 8h 运行中**（22:02 重启；C+2 worktree；完成后收口 E02/IR-24/29FI）；**Windows clean VM FI**（B01/B02/B03/B04/B05/B08/B09/D01/D03/D04/E03；Lead/用户）；**C03 抓包**；Linux 后期中断补测（可选）；物理/arm64/真实断电逐项用户签。
 5. **F-03/F-02 关闭**（F-02 余项、FI 修复/复测、H3、P0、IR-22/29/33（+IR-24/28）、independent/Lead）；**C+2 发布/C+3 决策**（用户；当前非 release-ready/未发布）。
 6. **Pure/嵌入式/独立生态**：D109–D111 设计；嵌入式 32 位先便宜 MCU；Xtensa Tier3 spike；Pure 安全/CLI/文件索引/安全组/IP；均不抢主线（Gate-L 后发力）；设计/需求稿未实现。
 7. **独立评审 P10**：FI-FIND-01/02 定级、F-04/F-03 口径、IR-29/33/28、IR-30 落库、readiness；**草稿已交/未定稿/未提交；HOLD 只读/待命**。

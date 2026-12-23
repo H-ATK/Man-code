@@ -41,6 +41,7 @@
 | D108/D109 | 服务器删除；聚焦嵌入式+独立生态；Xtensa Tier 3 规划；Pure 安全口径；F-04 带限制关闭；恢复优先级；开放生态 | 19 §4.31–§4.32 |
 | D110/D111 | Pure CLI/凭据/改密（每窗口 step-up/TPM 密封/Argon2id/改密带外）；文件索引 DB（默认关）、安全组（本地）、可疑痕迹、IP 国家风险 | 19 §4.33–§4.34；Pure 14/22/13 |
 | D112 | Pure 默认应用：Firefox（隔离 Linux VM/PCK，非原生；原生移植不承诺；自研浏览器后置/不进 1.0=后续新项、非既有清单排除）、图片查看/编辑、视频播放；目录/构建白名单（文件与执行保护，不是网络安全组）**（用户 17:1x 已确认两项口径）；BOMB-APP6..8 追加 Must** | 19 §4.35；Pure 23/24/22 §13.4；BOMB-APP6..8 |
+| D136 | **H3 启动失败与重启**：22:00 首启被 PowerShell 执行策略阻止（未跑）；22:01 `pwsh` 不存在；**22:02:06 用 `powershell.exe -ExecutionPolicy Bypass`（仅本次进程）启动 8h**；约 06:02 结束；H3 **尚未完成**，E02 PARTIAL/IR-24 OPEN/29FI 22/7/0/0 不变；不写 H3 通过；不改机器策略/C+2/C+3；不发布；P0 不 waiver；L2 | 19 §4.59 |
 | D135 | **Q 版铁色双头扳手**（用户纠正：无脸/双头拧螺母/无星星反光/铁色）：`wrench-iron-combination.png`（A 主推：梅花+开口）/`wrench-iron-double-open.png`（B）/`wrench-iron-double-ring.png`（C）/`wrench-iron.ico`/`wrench-iron-sheet.png`；45°、白底、Q 比例、平滑金属反光；概念稿/可选终稿，未接入/不发布；P0 不 waiver；L2 | 19 §4.58 |
 | D134 | **Q 版扳手图标**（用户：Q版/斜45°/顶部反光）：`wrench-q-purple-face.png`（主推带脸）/`wrench-q-purple.png`/`wrench-q-silver-face.png`/`wrench-q.ico`/`wrench-sheet.png`；白底、紫色金属、4角星+高光、悬挂孔；概念稿/可选终稿，未接入/不发布；P0 不 waiver；L2 | 19 §4.57 |
 | D133 | **水墨风紫色彼岸花**（单朵、侧视；参考 OIP-C.webp）：`ink-purple-spiderlily.png`/`ink-sheet.png`；水彩晕+墨线+飞溅；花瓣与花芯分开；长花丝+清楚花药点；白底无字；概念稿待确认，未接入/不发布；P0 不 waiver；L2 | 19 §4.56 |
