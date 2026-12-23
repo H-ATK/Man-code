@@ -14,11 +14,11 @@
 - **新 gap（待修；repair 未交付；independent P10 初步：FI-FIND-01 P0 / FI-FIND-02 P1；P10 未定稿/未提交，HOLD）**：
   - **FI-FIND-01（D01，阻断；independent P10 初步定级 P0；待 P10 定稿）**：`install.sh` 升级/回滚不校验 payload；旧包 `bin/lanc` 截 0 字节仍 `--force` rc0；`lanc --version`/doctor 无输出 rc0 → 静默损坏安装；有效包重装恢复；tar 级损坏已捕获。
   - **FI-FIND-02（B08，F-02；P10 初步 P1）**：Linux fresh 安装 ENOSPC 留半装（无 manifest）；`--uninstall`/`--force` 拒绝；恢复=手工 rm -rf。
-- **readiness c2**：**EVIDENCE 4 / PARTIAL 22 / MISSING 0 / ENV 4 / BLOCKED 1 / DEFECT 0**；REL-07 PARTIAL；`release_gate_ready=false`；IR 30 发现/关闭 14+1；OPEN 7（IR-01/02/03 P0；IR-24 H3；IR-28 flake；IR-29 D16/F-02；IR-30 RHEL 文档）；F-01 closed；IR-26/27/25 closed。
-- **H3/IR-24**：8h overnight **已取消/未启动**（原 22:00 后台 job 已 kill；清单完成/用户开工后重排）；IR-24 OPEN。
+- **readiness c2**：**EVIDENCE 4 / PARTIAL 22 / MISSING 0 / ENV 4 / BLOCKED 1 / DEFECT 0**；REL-07 PARTIAL；`release_gate_ready=false`；P10 草案（未定稿/未提交）：**33 发现；CLOSED_BY_REVIEW 15（含 IR-30）；CLOSED_WITH_LIMITATIONS 1；FIXED 4；PARTIAL 4；OPEN 9（P0 4：IR-01/02/03/31；P1：IR-32；P2：IR-24/28/29/33）**；IR-30 → CLOSED_BY_REVIEW（文档已补；待定稿落库）；readiness 未反映 2 gaps；F-01 closed；IR-26/27/25 closed。
+- **H3/IR-24**：8h overnight **未启动；原 22:00 排期取消（job 未运行/已取消排期）**；清单完成/用户开工后重排；IR-24 OPEN。
 - **C+2/C+3**：**C+2 含 install.sh 缺陷 → 不可 release-ready/发布阻断**；修复→clean VM 复测→**C+3 待 Lead/用户定**→verify/independent P11；C+2 E2 保留为缺陷/证据候选，不静默改；**无发布**。
-- **P10 初步（未定稿/未提交）**：FI-FIND-01 **P0**；FI-FIND-02 **P1**；F-04 `CLOSED_WITH_LIMITATIONS` 不变（§3 29 FI 0/29 待修一致性）；IR-30 应关（文档已补）；IR-29 仍开；readiness 4/22/0/4/1/0 未反映 2 gaps（待 P10/verify）。
-- **H-hold 的 AI**：verify（`bf066a1a`，待命）；independent（P10 暂停/待命）；docs（待命）；repair（外部，FI-FIND 未交付）；mainline（待恢复）；Lead 正在整理清单。**任何人不要开始干活。**
+- **P10 初步（未定稿/未提交）**：FI-FIND-01 **P0**；FI-FIND-02 **P1**；F-04 `CLOSED_WITH_LIMITATIONS` 不变（§3 已同步 15/11/2/1；FI-FIND P0/P1）；IR-30 → CLOSED_BY_REVIEW（P10 草案；文档已补；待定稿落库）；IR-29 仍开；readiness 4/22/0/4/1/0 未反映 2 gaps（待 P10/verify）。
+- **H-hold 的 AI**：verify（`bf066a1a`，待命）；independent（P10 草稿已交，**未定稿/untracked**；HOLD 只读/待命）；docs（待命）；repair（外部，FI-FIND 未交付）；mainline（待恢复）；Lead 正在整理清单。**任何人不要开始干活。**
 - **战略/Pure**：服务器线删除（D108）；聚焦嵌入式+独立生态（D109）；Xtensa Tier3 规划+spike（不入 Gate-L/1.0 must；语言零改动）；8/16 仍不做；Pure 设计 D110（CLI/凭据/改密）+D111（文件索引 DB/安全组/可疑痕迹/IP 国家风险），均设计稿未实现/不新增 Gate。NPU 实机延后（D106）。
 
 ## 2. 决策摘要（详细 `设计文档/19`）
@@ -31,7 +31,7 @@
 
 - 规则：`AGENTS.md`；Gate：`规划清单/Man三环Gate清单.md`；待修：`规划清单/Man语言-待修清单.md`；分工：`规划清单/Man并行AI分工与协作.md`；发射/战略/应用/暴力测试：`BOMB-01全栈首发清单.md`、`全栈炸弹首发与野蛮生长.md`、`Man-App应用版路线.md`、`Man语言暴力测试规划.md`；交接索引：`Man交接清单.md`。
 - 设计：`设计文档/README.md`、`19`（D108–D111）、Pure `14 §12`（CLI/凭据/改密）、`22`（安全架构/文件索引/安全组/IP 风险）、`13 §8.1`（文件索引）、`12`（凭据/远程注记）；spike：`docs/l9.5/xtensa-tier3-spike-plan-2026-12-23.md`。
-- 当前值：`status/manifest.json`（待对齐 C+2/F-04/HOLD）；readiness `docs/l9.5/verify-release-readiness-2026-12-23-c2.*`；F-04 记录 `f04-closure-with-limitations-2026-12-23.md`。
+- 当前值：`status/manifest.json`（已对齐 C+2 冻结/F-04/HOLD/P10；`worktree_clean=false` 含 verify/independent WIP 说明）；readiness `docs/l9.5/verify-release-readiness-2026-12-23-c2.*`；F-04 记录 `f04-closure-with-limitations-2026-12-23.md`。
 - 本次整理改动：AGENTS/HANDOFF/并行分工/三环/待修/交接/BOMB/全栈/Man-App/暴力测试/README/manifest/Pure AGENTS/README + 总览；**HOLD 期间只核对，不开始工作；清单仍会继续改。**
 
 ## 4. 待用户/Lead 决策/动作
@@ -40,9 +40,9 @@
 2. **修复 FI-FIND-01/02**：repair AI（用户已开；Lead 不派修复子智能体）；修后 verify clean VM 复测；F-02/F-03；P0/P1 定级 independent P10。
 3. **主线 B5-R25+ 恢复**（主线会话；E01/E02 P0 需主线/H3）。
 4. **H3 8h overnight 重排**（清单/开工后；C+2 worktree；IR-24）；**Windows clean VM FI**（B01/B02/B03/B04/B05/B08/B09/D01/D03/D04/E03；Lead/用户）；**C03 抓包**；Linux 后期中断补测（可选）；物理/arm64/真实断电逐项用户签。
-5. **F-03/F-02 关闭**（F-02 余项、FI 修复/复测、H3、P0、IR-22/29/30、independent/Lead）；**C+2 发布/C+3 决策**（用户；当前非 release-ready/未发布）。
+5. **F-03/F-02 关闭**（F-02 余项、FI 修复/复测、H3、P0、IR-22/29/33（+IR-24/28）、independent/Lead）；**C+2 发布/C+3 决策**（用户；当前非 release-ready/未发布）。
 6. **Pure/嵌入式/独立生态**：D109–D111 设计；嵌入式 32 位先便宜 MCU；Xtensa Tier3 spike；Pure 安全/CLI/文件索引/安全组/IP；均不抢主线（Gate-L 后发力）；设计/需求稿未实现。
-7. **独立评审 P10**：FI-FIND-01/02 定级、F-04/F-03 口径、IR-29/30/28、readiness；**暂停/待命**（HOLD）。
+7. **独立评审 P10**：FI-FIND-01/02 定级、F-04/F-03 口径、IR-29/33/28、IR-30 落库、readiness；**草稿已交/未定稿/未提交；HOLD 只读/待命**。
 8. **不收尾/不发布**：Gate-L NOT PASSED；1.0 未完成；无发布；P0 不 waiver；L2；C+2 非 release-ready；F-04 带限制关闭；F-03/F-02/FI/H3/29 FI/P0 OPEN。
 
 ## 5. 给各 AI 的 HOLD 指令

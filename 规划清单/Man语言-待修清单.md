@@ -17,10 +17,10 @@
 
 - **F-01**：CLOSED_BY_REVIEW（元数据；C 历史无 SBOM/审计 self-consistency 限制保留）。
 - **F-04**：**CLOSED_WITH_LIMITATIONS**（用户签核 + independent P9 `8c4550f3`；非全过；物理/arm64/Inno 内部/硬断电/磁盘满/同 VM 无快照/RHEL 9 不支持/C 历史限制）；**F-03 不随之关闭**。
-- **F-03 OPEN；F-02 余项 OPEN**（F-02 余项、FI-FIND-01/02、H3、29 FI、P0、IR-22/29/30、independent/Lead 签核）。
+- **F-03 OPEN；F-02 余项 OPEN**（F-02 余项、FI-FIND-01/02、H3、29 FI、P0、IR-22/29/33、independent/Lead 签核）。
 - **29 FI（`b680d0de`）**：EXECUTED 15/PARTIAL 11/NEEDS_MAINLINE 2（E01/E02 P0）/NEEDS_DRILL 1（C03）；A 7/7；Linux 子集；B07 Rocky10 dnf PASS；**非 29/29**。
-- **P10 草稿（未定稿/untracked/未提交；HOLD）**：FI-FIND-01 **P0**（IR-31 OPEN）；FI-FIND-02 **P1**（IR-32 OPEN）；IR-33 P2 文档/readiness 一致性；IR-30 应关（文档已补）；IR-29 OPEN；F-04 不变；**C+2 含 install.sh 缺陷 → 不可 release-ready/发布阻断；repair→clean VM 复测→C+3→verify/independent P11**。
-- **H3**：未启动；原 22:00 排期取消（job 取消）；待清单完成+开工后重排；IR-24 OPEN。
+- **P10 草稿（未定稿/untracked/未提交；HOLD）**：FI-FIND-01 **P0**（IR-31 OPEN）；FI-FIND-02 **P1**（IR-32 OPEN）；IR-33 P2 文档/readiness 一致性；IR-30 → CLOSED_BY_REVIEW（P10 草案；文档已补；待定稿落库）；IR-29 OPEN；F-04 不变；**C+2 含 install.sh 缺陷 → 不可 release-ready/发布阻断；repair→clean VM 复测→C+3→verify/independent P11**。
+- **H3**：未启动；原 22:00 排期取消（原排期取消；job 未运行/已取消）；待清单完成+开工后重排；IR-24 OPEN。
 - **readiness c2**：4/22/0/4/1/0；REL-07 PARTIAL；DEFECT 0 **尚未反映 FI-FIND-01/02 与 IR-31/32/33**；HOLD 后 verify 更新（不写 29/29/F-04 全过/C+2 release-ready）。
 - **P0 不 waiver；无发布；Gate-L NOT PASSED；1.0 未完成；L2。**
 
@@ -29,7 +29,7 @@
 - [ ] **FI-FIND-01（P0 初步；D01；阻断；C+2 不可 release-ready；owner=repair）**：`install.sh` 升级/回滚不校验 payload；旧包 `bin/lanc` 截 0 字节仍 `--force` rc0；`lanc --version`/doctor 无输出 rc0 → **静默损坏安装**；有效包 `--force` 可恢复；tar 级损坏已捕获。**修**：安装/升级/回滚前/后校验 payload（哈希/大小/可执行自检），失败 fail-closed、不写半状态；clean VM 复测；证据保留 `b680d0de`；交 independent/Lead。
 - [ ] **FI-FIND-02（P1 初步；B08；F-02；owner=repair）**：Linux fresh 安装 220MB 磁盘满 ENOSPC rc1 但留半装（无 manifest）；`--uninstall`/`--force` 拒绝 "Refusing to guess..."；恢复=手工 rm -rf。**修**：fresh 失败清理/事务化/半装可安全卸载或显式修复命令；clean VM 复测。
 - [ ] **F-02 余项**：Windows clean VM FI 批次（B01 交互 UAC、B02/B03 版本夹具 0.1.0↔0.1.1、B04/B05/B08/B09/D01/D03/D04/E03）；硬断电/磁盘满（Linux 子集已做；Windows/物理/后期未做）；Inno 内部未读；arm64 clean VM；物理/真机/air-gap（ENV_BLOCKED，用户签）；**C03 抓包窗口**；Linux 后期中断补测（可选）。
-- [ ] **F-03 收口**：待 F-02 余项/FI-FIND-01/02 修复复测/H3/29 FI/E01-E02 P0/IR-22/29/30/independent+Lead 签核；不写全关。
+- [ ] **F-03 收口**：待 F-02 余项/FI-FIND-01/02 修复复测/H3/29 FI/E01-E02 P0/IR-22/29/33/independent+Lead 签核；不写全关。
 - [ ] **IR-29（P2；D16/F-02 口径）**：F-02 Inno smoke 的“安装根用户文件保留”与 D16 `E-DOCTOR-MANIFEST` 对齐（改外部用户数据/显式预期 D16）或书面接受；非构建缺陷；不阻断 F-04/F-03。
 - [ ] **temp hygiene/§18.8 余项**：临时目录卫生余项；§18.8 外部环境（Windows 交互/升级、arm64、网络隔离、Inno 内部等）待环境/用户；不写未做通过。
 - [ ] **修复后流程**：repair 交付 → verify clean VM 复测（FI-FIND-01/02 口径已备）→ independent/Lead 复核 → C+3 候选决策（Lead/用户）→ verify/independent P11；**不改 C/C+1/C+2 归档/候选**。
