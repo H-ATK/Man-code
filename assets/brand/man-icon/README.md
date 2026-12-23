@@ -46,3 +46,17 @@ python assets\brand\man-icon\make_icon.py
 - 文字：Georgia Bold，`#21152F`，基线 y≈802/1024（居中）
 - 花瓣：仅 y≈180–525（在文字上方）；5 片；外圈角约 ±52°、内圈 ±25°、中央 0°；长度约 232–330 px（1x 坐标）
 - 输出：PNG（RGB/RGBA 白底）、ICO 多尺寸
+
+
+## 无文字概念稿（D130；`concepts/`；待选）
+
+用户后续想法：用符号代替 `Man` 文字，并与 Pure 系统的**紫色彼岸花**关联。
+
+- `concepts/concept-a.png`：**A M-Petal** — 两片高外瓣=峰、中央短瓣=谷，三瓣成 M；下方种子菱形。
+- `concepts/concept-b.png`：**B Bud** — 三瓣含苞 + 3 根花丝/花药；Man=含苞/源，Pure=盛开/系统；无字母。
+- `concepts/concept-c.png`：**C Bloom+M** — 五瓣盛开花 + 负形白 M；M 与花一体，但 16px 较弱。
+- `concepts/pure-reference.png`：Pure 风格五瓣盛开花参考。
+- `concepts/concepts-sheet.png`：对比页。
+- 生成：`python assets\brand\man-icon\make_concepts.py`。
+
+状态：**概念稿，待用户选 A/B/C 或混合/调整**；未替换 D129 文字版；未接入安装器/C+3/快捷方式/编辑器；不发布。
