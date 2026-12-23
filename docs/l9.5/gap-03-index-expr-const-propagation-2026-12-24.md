@@ -26,7 +26,7 @@ R5 用常量下标精确选元素（`arr[0]`、`v[0]`）；但写成变量时 MI
 - 新增 `borrow_soundness::index_expr_const_propagation_keeps_element_loan`：**4 冲突 + 4 正例**；`borrow_soundness` 53→**54**；测试总数 **1781**（1785 tests / 6 ignored / cargo-passed 1779 / +2 rerun=1781）；诊断码 102；bins 129。
 - 回归：`l-borrow` 15+6；`borrow_soundness` 54、`ref_container_borrow`、`nll` 6、`move_borrow` 7、`method_receiver` 7、`box_heap` 4、`for_borrow` 9、`replace_swap` 4、`closure_owned_capture` 4、`box_field_move` 2、`replace_drop` 全过；**`checks` 401/0/1 ignored（162.17s）**；`clippy -p l-borrow --all-targets -- -D warnings` 通过；`evidence -Update` → 129/1785/6/1779/1781；`-CheckOnly` OK（B2 `borrow_soundness` 53→54 同步）。
 - 全量门：**通过：`01:28:05–01:40:03`（717.1s ≈12.0min；exit 0；1781 passed / 0 failed / 6 ignored / 146 行；QEMU 8/8 PASS；`QUALITY GATE PASSED`；`EVIDENCE COUNTS OK`；docs Step PASS；孤儿 0）**；窗口 `0fd7f798..HEAD`（无他人提交）；**H3 22:02:06 起 8h 并发（C+2 独立 worktree；elapsed 带噪声；D136–D138；未复核不更新 E02/IR-24/29FI）**；committed crates（除本轮 `crates/l-borrow`+tests）/Cargo/check.ps1/ci.yml 零改动；发布冻结 D121–D138：`release.yml` 已停（`56b9f52b`）；R7 只跑 CI。
-- CI：B6 起仅 `ci`（`release.yml` 已停 `56b9f52b`；D121–D138 发布冻结）；dev-latest 仍存在（R27；非 C+3；IR-39 将删除/尚未删；不新增/不宣传；不得写“已删”）；H3 22:02:06 起 8h 在 C+2 并发（elapsed 带噪声；未复核不更新 E02/IR-24/29FI）；无发布。
+- CI：**R7（`12937520`）CI success（仅 `ci`：4 job 全绿；release 未触发——D121–D138 发布冻结，`release.yml` 已停 `56b9f52b`；无新 dev-latest/Release；H3 22:02:06 起 8h 在 C+2 独立 worktree 并发→elapsed 带噪声，未复核不更新 E02/IR-24/29FI）**；dev-latest 仍存在（R27 `bba86dac`；非 C+3；IR-39 将删除/尚未删；不新增/不宣传；不得写“已删”）；C+3 仅内部冻结（D119/D120；IR-35/IR-38 OPEN）；29FI 22/7/0/0；F-02/F-03/F-04 不变；无发布；P0 不 waiver；L2。
 
 ## 5. 边界（诚实；GAP-03 仍 OPEN）
 - **真正运行时下标**（函数参数/循环变量）仍 `[Index]`：混合基不映射（同基可经 `holder_base` 回退）；常量传播仅 `const`/`cast`/`use` 链、唯一赋值、深度 8 内。
