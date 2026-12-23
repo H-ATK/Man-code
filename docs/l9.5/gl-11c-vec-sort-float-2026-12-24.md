@@ -33,7 +33,7 @@
 - `cargo test -p lanc --test checks vec_`：**37 passed**；`checks` 404→**405**（1 ignored）；总测试 1785→**1786**（1790 tests / 6 ignored / cargo-passed 1784 / +2 rerun=1786）；bins 129；诊断码 102。
 - `evidence -Update` → 129/1790/6/1784/1786；`-CheckOnly` OK（B2 `checks` 405/1 ignored 同步）；`clippy -p l-hir -p l-codegen-llvm --all-targets -- -D warnings` 通过。
 - 全量门：**通过：`04:23:49–04:35:54`（724.2s ≈12.1min；exit 0；1786 passed / 0 failed / 6 ignored / 146 行；QEMU 8/8 PASS；`QUALITY GATE PASSED`；`EVIDENCE COUNTS OK`；docs Step PASS；孤儿 0）**；窗口 `f6c6dfec..HEAD`（无他人提交）；**H3 8h 窗口约 06:02 到点（结果待 Lead/verify 复核；未复核不更新 E02/IR-24/29FI）**；committed crates 仅 `crates/l-hir`+`l-codegen-llvm`+`tests/checks.rs`（其余 crates/Cargo/check.ps1/ci.yml 零改动）；发布冻结 D121–D138：`release.yml` 已停（`56b9f52b`）；R12 只跑 CI。
-- CI：B6 起仅 `ci`（`release.yml` 已停 `56b9f52b`；D121–D138 发布冻结）；dev-latest 仍存在（R27；非 C+3；IR-39 将删除/尚未删；不新增/不宣传；不得写“已删”）；C+3 仅内部冻结；无发布。
+- CI：**R12（`5783cd28`）CI success（仅 `ci`：4 job 全绿；release 未触发——D121–D138 发布冻结，`release.yml` 已停 `56b9f52b`；无新 dev-latest/Release；linux-full 的 QEMU+OVMF apt 步较慢致 CI 约 24min；H3 8h 窗口约 06:02 到点，结果待 Lead/verify 复核，未复核不更新 E02/IR-24/29FI）**；dev-latest 仍存在（R27 `bba86dac`；非 C+3；IR-39 将删除/尚未删；不新增/不宣传；不得写“已删”）；C+3 仅内部冻结（D119/D120；IR-35/IR-38 OPEN）；29FI 22/7/0/0；F-02/F-03/F-04 不变；无发布；P0 不 waiver；L2。
 
 ## 5. 边界（诚实）
 - **NaN 语义是 Man 自定义总序**：NaN 全排最后且彼此相等（稳定）；与 Rust `sort` 的不确定/panic、`f64::total_cmp` 的符号位/payload 区分**不同**——文档已写明；-0.0 与 +0.0 相等（不做 total_cmp 符号区分）；不提供降序/`vec_sort_by`。
