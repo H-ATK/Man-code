@@ -205,3 +205,9 @@ powershell -NoProfile -ExecutionPolicy Bypass -File scripts\contract-all.ps1 -Ch
 - **D183**：Pure **不永久移除**、**保留 1.0/BOMB、慢速开发**（低优先级；Gate-S 前不写实现）；当前主攻=语言+编辑器；其他线暂缓；**D184/D184r**：条件性白帽/安全测试转向（未实施；扫描/渗透/CTF/逆向应做；仅不做 DDoS/CC/DoS 直接拒绝服务攻击工具/服务；不改变当前通用 Pure/1.0/BOMB；需用户批准）；**不写已支持白帽/已纳入 1.0/不做扫描渗透/已计划攻击工具**；不写攻击工具操作细节/教程。
 - **C+4/R28**：C+4 冻结/DEFERRED（含旧 IR-43/IR-45/IR-46；不含 R23–R27；D178 C+5=A）；R28/IR-47 另行同步（本轮不写结论）；R27 clean（B6 27/40）；R27 遗留 Gate/17/21 WIP 由 Lead 同步；R20 HOLD；C+3 冻结/C+2 未动；不发布/P0 不 waiver/L2。
 - 契约现状（未重跑；D183/D184r 未改契约相关代码）：contract-all **0 fail/2 warn/5 info**（R-03 termcheck；binary_stale 瞬态）；contract-bi **0 fail/1 warn/3 info**（R-11）；R-03/R-11 延后；**GL-07 未关闭**；不宣称 0 warn。
+
+## 0.12 D185/D186 状态注（task-67；契约未重跑；GL-07 未关闭）
+
+- **D185**：白帽/安全工具并入 Pure 统一系统、作为可选组件（默认不装；安装时可选；可后加/可卸；不做独立白帽 OS；不进入 TCB/默认启动/默认网络）；默认=日常/办公/通用桌面；扫描/渗透/CTF/逆向等未来应做；仅不做 DDoS/CC/DoS 直接拒绝服务攻击工具/服务；合法授权/隔离/合规；**D186 用户选 A**：可选白帽组件不列入 1.0/BOMB、不阻塞；BOMB/1.0 全清单不变；白帽工具待 Pure 系统开发阶段再写；当前未设计/未实施/未排期；**D186 动机（Kali/不是另一个 Kali/日常可用性优先）**；不写“1.0/BOMB 已含白帽/已排期/已实现/已支持白帽/不做扫描渗透/已计划攻击工具”；不写攻击工具操作细节/教程；**B7 批次重启（用户 2026-12-24 21:5x）：B6 中止于 R28/40（clean 收口 `110b9d2b` + 回填 `2876e8a7`；B6 R29–R40 不再继续；历史保留）；新批 B7 R1–R40 启动（B7 新 goal；B7-R1 = round 1/40）；**暂停（21:4x）已由 B7 重启替代**；另行同步（不写 B7/R28/IR-47 结论）**。
+- **C+4/R28**：C+4 冻结/DEFERRED（含旧 IR-43/IR-45/IR-46；不含 R23–R27；D178 C+5=A）；R28/IR-47 另行同步（不写结论）；R27 clean；R27 遗留 Gate/17/21 WIP 由 Lead 同步；R20 HOLD；C+3 冻结/C+2 未动；不发布/P0 不 waiver/L2。
+- 契约现状（未重跑；D185/D186 未改契约相关代码）：contract-all **0 fail/2 warn/5 info**（R-03 termcheck；binary_stale 瞬态）；contract-bi **0 fail/1 warn/3 info**（R-11）；R-03/R-11 延后；**GL-07 未关闭**；不宣称 0 warn。
