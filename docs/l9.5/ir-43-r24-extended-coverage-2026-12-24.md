@@ -33,7 +33,7 @@ R23（`304ff0ab`）修复条件分支多候选 `vec_push` + 重借用的 FN：`v
 
 ## 4. 全量门/CI（回填）
 - 全量门：**通过：`18:14:41–18:28:20`（818.1s ≈13.6min；exit 0；1798 passed / 0 failed / 6 ignored / 146 行；QEMU 8/8 PASS；TOTAL 34 passed / 0 failed；`QUALITY GATE PASSED`；`EVIDENCE COUNTS OK`；docs Step PASS；孤儿 0）**；窗口 `7086ab0e`（含 Lead/其他线更新；未触碰本线文件）；committed 仅 `tests/borrow_soundness.rs`（核心/其余 crates/Cargo/check.ps1/ci.yml 零改动）；发布冻结 D121–D138：`release.yml` 已停（`56b9f52b`）；R24 只跑 CI。
-- CI（回填）：B6 起仅 `ci`（`release.yml` 已停 `56b9f52b`；D121–D138 发布冻结）；无发布；P0 不 waiver；L2。
+- CI：**`eb2fd0d2` CI run 51565756908 = completed/success（仅 `ci`；4 job 全绿：linux-full、windows-latest、ubuntu-24.04-arm、ubuntu-latest；release 未触发——D121–D138 发布冻结）**。无发布；P0 不 waiver；L2。
 - **IR-43**：修复（R23 `304ff0ab`）待 independent 复核；R24 为扩展回归/证据，不替代独立复核；**不自行关闭**；P0 不 waiver。
 - **C+4**：pinned `7539ff37` 仍含 IR-43 → 不可验收/不重打/不发布/非 release-ready；**R23/R24 不进 C+4**；C+3/C+2 未动；R20 HOLD；无发布；L2。
 
