@@ -453,3 +453,11 @@
 - **N5 residual**：N5/N5a/N5b/N5c 在 R25 rebuild **4/4 exit0=FN**（Rust 4/4 E0506；K8–K12 对照允）→ **R25 只是部分修复；IR-45 保持 OPEN**；R26 WIP 修 N5 族（未提交；verify 未构建）→ 待 R26 提交/门/CI/回填后复核 N5 拒 + 回归。
 - **R25 门/CI**：门 848.2s/1799/0/6/146+QEMU 8/8（R25 记录；verify 未重跑）；CI `51573236079` **success**（4 job 绿；该 head 仅 `ci`；release 未触发；`releases=[]`）；回填 `1eac7c22` docs-only；C+4 不含 R23–R26、仍冻结/deferred/不重打/不发布；C+3/C+2 不动；R20 HOLD；不发布/P0 不 waiver/L2；不代签/不关闭 IR-45。
 - 证据：`verify-ir45-repro-2026-12-24.{md,json}`、`verify-ir45-r12-{r25,r24}.json`、`verify-ir45-rust-results.json`；raw `Man大文件\ir45-verify-2026-12-24\`（62 文件+SHA）；脚本 `scripts/verify-ir45-repro.ps1`、`scripts/verify-ir45-cases/`（28）、`scripts/verify-ir45-rust-cases/`（25）。
+
+### IR45-R26（verify；2026-12-24 20:1x；task-58 最终）
+
+- **R26 `f646277b` 复核（从提交临时构建 `06eee960…`）**：**R25 9/9 拒保持；N5/N5a/N5b/N5c 4/4 拒（E-BORROW-CONFLICT b3）；13/13 对照允；R24 回归 old 允/new 拒；R-12 11/11；`borrow_soundness` 68/68；Rust N5 4/4 E0506**。
+- **R26 门/CI/回填**：门 19:34:01–19:47:50/829.1s/1800/0/6/146+QEMU 8/8（R26 记录；verify 未重跑）；**CI `51578632026` success（4 job 绿；仅 ci；release 未触发；`releases=[]`）；回填 `d8a5bb22` docs-only**。
+- **IR-45 仍 [P0] OPEN**（R25 部分修复→R26 修 N5 族；待 independent P24 复核/Lead 关闭）；**verify 不代签/不关闭**；R24 基线 FN 7 类（+N5 4=11）；R25 9/9、R26 N5 4/4、R12/Rust/测试 67→68/1799→1800；与 P23/v31 一致。
+- **D178 `5f4b0ded`**：**暂不做 C+5；C+4 冻结留档（不验收/不重打/不发布/final DEFERRED）；C+4 不含 R23–R26**；下一候选 B6 40/40 或 Gate-L 里程碑；C+3/C+2 不动；R20 HOLD；不发布/P0 不 waiver/L2。
+- 证据：`verify-ir45-repro-2026-12-24.{md,json}`（最终）、`verify-ir45-r26-repro.json`、`verify-ir45-r12-r26.json`；raw `Man大文件\ir45-verify-2026-12-24\`（R26 + SHA）。

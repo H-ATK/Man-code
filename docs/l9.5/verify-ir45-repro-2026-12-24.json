@@ -1,918 +1,89 @@
 {
-  "schema": "man-verify-ir45-repro/v1",
-  "at": "2026-12-24T19:4x+08:00",
-  "task": "task-58 (verify-release); IR-45 [P0] independent reproduction (R25 fix / R24 baseline)",
-  "ir_status": "IR-45 [P0] OPEN; R25 fixes A/B/G1-G5 9 classes; NOT closed/sign-off by verify; R26 further IR-45-family FN noted separately",
-  "cases_dir": "C:\\Users\\20823\\Desktop\\Man语言开发\\scripts\\verify-ir45-cases",
-  "cases_sha256": {
-    "K3_cond_field_unrelated_allow.man": "5192558f2dba0f26dd08e3dc28533445965029a2307305cceaf5ecc59615a3ca",
-    "K5_cond_vec_q_dead_write_allow.man": "8491f48b6348a31e0a838080e1736f21dbf21f3d022d19d4adb0bdf4f27f8b0f",
-    "G1_cond_single_field_old_d3_write.man": "e9c1d128f0745d026714fc6b7ef2a4be678255ba7048fd894d9d7fbf881d4e70",
-    "K8_cond_field_agg_q_dead_write_allow.man": "e158bccfb2ba1e8cbc4d4c024c1fc9cf41460c942b63f30f6f08ae97854dfef1",
-    "N5b_cond_agg_local_with_field_proj_first_write.man": "9a86101295b6dcecf65e3cc5ebfaff1b004e7d850c1377db21822b8c7114d343",
-    "N5c_cond_outer_agg_agg_rhs_first_write.man": "d46896c82985de6ab9060b78cf0f2aba8a6d84ab0666faa5f6dafc86a159dd7d",
-    "R24_reg_new_b3_reject.man": "8f27d991116a0735fd1a4dd2a4031611433ddca922b6c2bfb1622a7e8fb3a005",
-    "K9_cond_field_agg_q_only_allow.man": "c27ac3a4dfcadaf5cf1d67eb48faf6d81635cd68071f28c9ab9f774d64a07b63",
-    "N5_cond_field_agg_rhs_first_write.man": "0ee339fd04f1331e2219a443040fd4d8a3ba8636b43012a5e0d4897f9bf8c7a8",
-    "G3_cond_agg_two_branch_x_write.man": "18ee377008dfa1f9cece9cb4ada51bfde513aeba5ed12a14b990c6d3554ffdf4",
-    "K11_cond_nested_outer_q_dead_allow.man": "eca90364f9dc580f6d5281492d8526b404ffa5407da13a6031e90bea9250461b",
-    "K4_cond_vec_q_only_allow.man": "4e1e7d09fc1317a90f8e19221adec975cc024f155f25930a427f05202ed6fceb",
-    "K2_cond_field_q_dead_write_allow.man": "b3883f6466fe467c2a08e45f98ef5c979f5710d11962aebe078b98d692e7d1f5",
-    "G4b_cond_agg_single_q_only.man": "38b6542c79234466e0484b3ea9ca41b2245482eeede4cd3f0f8afd4c88dfde15",
-    "A2_cond_field_move_c3_write.man": "7d194265e8e06eeeff5545a973c6b43cce5e9ee50c9f53ac25bdd2eed147c995",
-    "A1_cond_field_move_b3_write.man": "1c09f47f3cc5424fcf508d914f438182b6628965faa9c222ce64db80cb772799",
-    "K7_cond_multi_push_q_only_allow.man": "321e83e5cf05e2ff25c116b5b10c7cc29b8d41186f756199e3c5530fd6a406f1",
-    "K12_cond_agg_field_proj_q_only_allow.man": "7b62148ce4df0cc51a3f98739edca669fc98b24812da83d7ac6055736d1b8315",
-    "K10_cond_agg_field_proj_q_dead_allow.man": "aa5e11d8987e8790ce491b7f0c0ef4a077704e8c51119189236742c558952396",
-    "G3b_cond_agg_two_branch_g_write.man": "eefdd4d1c598262537a9e7a30e4384a1e7af44267564f2bc04cd412e3634ba9d",
-    "K6_cond_agg_q_dead_write_allow.man": "38b6542c79234466e0484b3ea9ca41b2245482eeede4cd3f0f8afd4c88dfde15",
-    "G4_cond_agg_single_old_z_write.man": "b5286c94103d4c0c67f3f1e1ccef0ba0af02a8243ef167f42a2df994bb887fa1",
-    "K1_cond_field_q_only_allow.man": "158f480e18cc48623d2281e8463c093924681cdc1913c1fbc015dca79e352e8f",
-    "R24_reg_old_a3_allow.man": "42f92d6dd572f8b0e48f34f6406150d960e29b2273ecb0e1b53cfa7e2e232ea5",
-    "G2_cond_array_two_branch_y1_write.man": "70d5bde47077845473a906b7cdb418e26618714ae2564467f956665b56661bbc",
-    "B1_cond_vec_move_b3_write.man": "0a6ab9ce12b05291bd5a283ebbc8bb3d514dfed61734cdd0778d0792605bb613",
-    "G5_cond_agg_use_move_old_write.man": "bb0219003f9f50c442deb5264f92bf953284b8b4578536e1a16ac4f073de8fba",
-    "N5a_single_field_agg_rhs_first_write.man": "12c319926f26f74d2d13e47462f5a0dfaa4befa38ba27928062949cdb8a6b637"
-  },
-  "r25": {
-    "label": "R25-57e69437-rebuild",
-    "binary": {
-      "path": "C:\\tmp\\ir45-r25-target\\debug\\lanc.exe",
-      "sha256": "d1727035cdd97d3f96f856aef92642d79ce0a7f491b5fe7268472d6b9059a2b2",
-      "bytes": 7892480,
-      "mtime": "2026-12-24T19:29:19"
-    },
-    "version": [
-      "lanc 0.1.0 (commit unknown)",
-      "LLVM 23.1.7"
-    ],
-    "results": [
-      {
-        "name": "A1_cond_field_move_b3_write",
-        "group": "A",
-        "role": "two-branch field Vec move; write earlier b3",
-        "expected": "reject",
-        "rc": 1,
-        "actual": "reject",
-        "verdict": "AS_EXPECTED",
-        "first_line": "error[E-BORROW-CONFLICT]: 无法写入 `b3`：它正被 `&mut b3` 借用",
-        "has_eborrow": true,
-        "output": "error[E-BORROW-CONFLICT]: 无法写入 `b3`：它正被 `&mut b3` 借用\n  = help: 借用活到持有者的最后一次使用（NLL）：最后一次使用之后即可写/移走；仍活跃时可把引用限制在更小的 `{ }` 作用域里提前结束"
-      },
-      {
-        "name": "A2_cond_field_move_c3_write",
-        "group": "A",
-        "role": "two-branch field Vec move; write else c3",
-        "expected": "reject",
-        "rc": 1,
-        "actual": "reject",
-        "verdict": "AS_EXPECTED",
-        "first_line": "error[E-BORROW-CONFLICT]: 无法写入 `c3`：它正被 `&mut c3` 借用",
-        "has_eborrow": true,
-        "output": "error[E-BORROW-CONFLICT]: 无法写入 `c3`：它正被 `&mut c3` 借用\n  = help: 借用活到持有者的最后一次使用（NLL）：最后一次使用之后即可写/移走；仍活跃时可把引用限制在更小的 `{ }` 作用域里提前结束"
-      },
-      {
-        "name": "B1_cond_vec_move_b3_write",
-        "group": "B",
-        "role": "two-branch Vec local move; write b3",
-        "expected": "reject",
-        "rc": 1,
-        "actual": "reject",
-        "verdict": "AS_EXPECTED",
-        "first_line": "error[E-BORROW-CONFLICT]: 无法写入 `b3`：它正被 `&mut b3` 借用",
-        "has_eborrow": true,
-        "output": "error[E-BORROW-CONFLICT]: 无法写入 `b3`：它正被 `&mut b3` 借用\n  = help: 借用活到持有者的最后一次使用（NLL）：最后一次使用之后即可写/移走；仍活跃时可把引用限制在更小的 `{ }` 作用域里提前结束"
-      },
-      {
-        "name": "G1_cond_single_field_old_d3_write",
-        "group": "G1",
-        "role": "single-branch field move; write old d3",
-        "expected": "reject",
-        "rc": 1,
-        "actual": "reject",
-        "verdict": "AS_EXPECTED",
-        "first_line": "error[E-BORROW-CONFLICT]: 无法写入 `d3`：它正被 `&mut d3` 借用",
-        "has_eborrow": true,
-        "output": "error[E-BORROW-CONFLICT]: 无法写入 `d3`：它正被 `&mut d3` 借用\n  = help: 借用活到持有者的最后一次使用（NLL）：最后一次使用之后即可写/移走；仍活跃时可把引用限制在更小的 `{ }` 作用域里提前结束"
-      },
-      {
-        "name": "G2_cond_array_two_branch_y1_write",
-        "group": "G2",
-        "role": "two-branch array field move; write earlier y1",
-        "expected": "reject",
-        "rc": 1,
-        "actual": "reject",
-        "verdict": "AS_EXPECTED",
-        "first_line": "error[E-BORROW-CONFLICT]: 无法写入 `y1`：它正被 `&mut y1` 借用",
-        "has_eborrow": true,
-        "output": "error[E-BORROW-CONFLICT]: 无法写入 `y1`：它正被 `&mut y1` 借用\n  = help: 借用活到持有者的最后一次使用（NLL）：最后一次使用之后即可写/移走；仍活跃时可把引用限制在更小的 `{ }` 作用域里提前结束"
-      },
-      {
-        "name": "G3_cond_agg_two_branch_x_write",
-        "group": "G3",
-        "role": "two-branch aggregate local move; write earlier x",
-        "expected": "reject",
-        "rc": 1,
-        "actual": "reject",
-        "verdict": "AS_EXPECTED",
-        "first_line": "error[E-BORROW-CONFLICT]: 无法写入 `x`：它正被 `&mut x` 借用",
-        "has_eborrow": true,
-        "output": "error[E-BORROW-CONFLICT]: 无法写入 `x`：它正被 `&mut x` 借用\n  = help: 借用活到持有者的最后一次使用（NLL）：最后一次使用之后即可写/移走；仍活跃时可把引用限制在更小的 `{ }` 作用域里提前结束"
-      },
-      {
-        "name": "G3b_cond_agg_two_branch_g_write",
-        "group": "G3",
-        "role": "two-branch aggregate local move; write else g",
-        "expected": "reject",
-        "rc": 1,
-        "actual": "reject",
-        "verdict": "AS_EXPECTED",
-        "first_line": "error[E-BORROW-CONFLICT]: 无法写入 `g`：它正被 `&mut g` 借用",
-        "has_eborrow": true,
-        "output": "error[E-BORROW-CONFLICT]: 无法写入 `g`：它正被 `&mut g` 借用\n  = help: 借用活到持有者的最后一次使用（NLL）：最后一次使用之后即可写/移走；仍活跃时可把引用限制在更小的 `{ }` 作用域里提前结束"
-      },
-      {
-        "name": "G4_cond_agg_single_old_z_write",
-        "group": "G4",
-        "role": "single-branch aggregate local move; write old z",
-        "expected": "reject",
-        "rc": 1,
-        "actual": "reject",
-        "verdict": "AS_EXPECTED",
-        "first_line": "error[E-BORROW-CONFLICT]: 无法写入 `z`：它正被 `&mut z` 借用",
-        "has_eborrow": true,
-        "output": "error[E-BORROW-CONFLICT]: 无法写入 `z`：它正被 `&mut z` 借用\n  = help: 借用活到持有者的最后一次使用（NLL）：最后一次使用之后即可写/移走；仍活跃时可把引用限制在更小的 `{ }` 作用域里提前结束"
-      },
-      {
-        "name": "G5_cond_agg_use_move_old_write",
-        "group": "G5",
-        "role": "aggregate source s=t single-branch; write old z",
-        "expected": "reject",
-        "rc": 1,
-        "actual": "reject",
-        "verdict": "AS_EXPECTED",
-        "first_line": "error[E-BORROW-CONFLICT]: 无法写入 `z`：它正被 `&mut z` 借用",
-        "has_eborrow": true,
-        "output": "error[E-BORROW-CONFLICT]: 无法写入 `z`：它正被 `&mut z` 借用\n  = help: 借用活到持有者的最后一次使用（NLL）：最后一次使用之后即可写/移走；仍活跃时可把引用限制在更小的 `{ }` 作用域里提前结束"
-      },
-      {
-        "name": "G4b_cond_agg_single_q_only",
-        "group": "G4",
-        "role": "control: *q only + writes after q dead",
-        "expected": "allow",
-        "rc": 0,
-        "actual": "allow",
-        "verdict": "AS_EXPECTED",
-        "first_line": "",
-        "has_eborrow": false,
-        "output": ""
-      },
-      {
-        "name": "K1_cond_field_q_only_allow",
-        "group": "control",
-        "role": "control: *q only",
-        "expected": "allow",
-        "rc": 0,
-        "actual": "allow",
-        "verdict": "AS_EXPECTED",
-        "first_line": "",
-        "has_eborrow": false,
-        "output": ""
-      },
-      {
-        "name": "K2_cond_field_q_dead_write_allow",
-        "group": "control",
-        "role": "control: q dead then writes b3/c3",
-        "expected": "allow",
-        "rc": 0,
-        "actual": "allow",
-        "verdict": "AS_EXPECTED",
-        "first_line": "",
-        "has_eborrow": false,
-        "output": ""
-      },
-      {
-        "name": "K3_cond_field_unrelated_allow",
-        "group": "control",
-        "role": "control: unrelated d3 write",
-        "expected": "allow",
-        "rc": 0,
-        "actual": "allow",
-        "verdict": "AS_EXPECTED",
-        "first_line": "warning[W-UNUSED-VARIABLE]: 局部变量 `d3` 声明了但没被读取",
-        "has_eborrow": false,
-        "output": "warning[W-UNUSED-VARIABLE]: 局部变量 `d3` 声明了但没被读取\n  = help: 删掉它，或改名成 `_` 或 `_` 开头（约定：故意不用，如 RAII 守卫）；只写不读也算未使用"
-      },
-      {
-        "name": "K4_cond_vec_q_only_allow",
-        "group": "control",
-        "role": "control: *q only",
-        "expected": "allow",
-        "rc": 0,
-        "actual": "allow",
-        "verdict": "AS_EXPECTED",
-        "first_line": "",
-        "has_eborrow": false,
-        "output": ""
-      },
-      {
-        "name": "K5_cond_vec_q_dead_write_allow",
-        "group": "control",
-        "role": "control: q dead then writes",
-        "expected": "allow",
-        "rc": 0,
-        "actual": "allow",
-        "verdict": "AS_EXPECTED",
-        "first_line": "",
-        "has_eborrow": false,
-        "output": ""
-      },
-      {
-        "name": "K6_cond_agg_q_dead_write_allow",
-        "group": "control",
-        "role": "control: q dead then writes",
-        "expected": "allow",
-        "rc": 0,
-        "actual": "allow",
-        "verdict": "AS_EXPECTED",
-        "first_line": "",
-        "has_eborrow": false,
-        "output": ""
-      },
-      {
-        "name": "K7_cond_multi_push_q_only_allow",
-        "group": "control",
-        "role": "control: conditional vec_push *q only",
-        "expected": "allow",
-        "rc": 0,
-        "actual": "allow",
-        "verdict": "AS_EXPECTED",
-        "first_line": "",
-        "has_eborrow": false,
-        "output": ""
-      },
-      {
-        "name": "R24_reg_old_a3_allow",
-        "group": "R24reg",
-        "role": "R24 regression: mandatory R18 overwrite clears old candidate a3 (allow)",
-        "expected": "allow",
-        "rc": 0,
-        "actual": "allow",
-        "verdict": "AS_EXPECTED",
-        "first_line": "",
-        "has_eborrow": false,
-        "output": ""
-      },
-      {
-        "name": "R24_reg_new_b3_reject",
-        "group": "R24reg",
-        "role": "R24 regression: mandatory R18 overwrite keeps new candidate b3 (reject)",
-        "expected": "reject",
-        "rc": 1,
-        "actual": "reject",
-        "verdict": "AS_EXPECTED",
-        "first_line": "error[E-BORROW-CONFLICT]: 无法写入 `b3`：它正被 `&mut b3` 借用",
-        "has_eborrow": true,
-        "output": "error[E-BORROW-CONFLICT]: 无法写入 `b3`：它正被 `&mut b3` 借用\n  = help: 借用活到持有者的最后一次使用（NLL）：最后一次使用之后即可写/移走；仍活跃时可把引用限制在更小的 `{ }` 作用域里提前结束"
-      },
-      {
-        "name": "N5_cond_field_agg_rhs_first_write",
-        "group": "N5",
-        "role": "IR-45 residual (R26 doc N5): two-branch agg RHS field projection; write b3",
-        "expected": "allow(pre-fix residual FN)",
-        "rc": 0,
-        "actual": "allow",
-        "verdict": "RESIDUAL_FN",
-        "first_line": "",
-        "has_eborrow": false,
-        "output": ""
-      },
-      {
-        "name": "N5a_single_field_agg_rhs_first_write",
-        "group": "N5",
-        "role": "IR-45 residual (R26 doc N5a): single-branch agg RHS field projection; write b3",
-        "expected": "allow(pre-fix residual FN)",
-        "rc": 0,
-        "actual": "allow",
-        "verdict": "RESIDUAL_FN",
-        "first_line": "",
-        "has_eborrow": false,
-        "output": ""
-      },
-      {
-        "name": "N5b_cond_agg_local_with_field_proj_first_write",
-        "group": "N5",
-        "role": "IR-45 residual (R26 doc N5b): agg local SV2(sb.v) two-branch; write b3",
-        "expected": "allow(pre-fix residual FN)",
-        "rc": 0,
-        "actual": "allow",
-        "verdict": "RESIDUAL_FN",
-        "first_line": "",
-        "has_eborrow": false,
-        "output": ""
-      },
-      {
-        "name": "N5c_cond_outer_agg_agg_rhs_first_write",
-        "group": "N5",
-        "role": "IR-45 residual (R26 doc N5c): nested Outer(Inner(sb.v)) two-branch; write b3",
-        "expected": "allow(pre-fix residual FN)",
-        "rc": 0,
-        "actual": "allow",
-        "verdict": "RESIDUAL_FN",
-        "first_line": "",
-        "has_eborrow": false,
-        "output": ""
-      },
-      {
-        "name": "K8_cond_field_agg_q_dead_write_allow",
-        "group": "control",
-        "role": "N5 control: two-branch agg RHS q dead then writes",
-        "expected": "allow",
-        "rc": 0,
-        "actual": "allow",
-        "verdict": "AS_EXPECTED",
-        "first_line": "",
-        "has_eborrow": false,
-        "output": ""
-      },
-      {
-        "name": "K9_cond_field_agg_q_only_allow",
-        "group": "control",
-        "role": "N5 control: two-branch agg RHS *q only",
-        "expected": "allow",
-        "rc": 0,
-        "actual": "allow",
-        "verdict": "AS_EXPECTED",
-        "first_line": "",
-        "has_eborrow": false,
-        "output": ""
-      },
-      {
-        "name": "K10_cond_agg_field_proj_q_dead_allow",
-        "group": "control",
-        "role": "N5 control: agg local RHS field proj q dead then writes",
-        "expected": "allow",
-        "rc": 0,
-        "actual": "allow",
-        "verdict": "AS_EXPECTED",
-        "first_line": "",
-        "has_eborrow": false,
-        "output": ""
-      },
-      {
-        "name": "K11_cond_nested_outer_q_dead_allow",
-        "group": "control",
-        "role": "N5 control: nested Outer RHS q dead then writes",
-        "expected": "allow",
-        "rc": 0,
-        "actual": "allow",
-        "verdict": "AS_EXPECTED",
-        "first_line": "",
-        "has_eborrow": false,
-        "output": ""
-      },
-      {
-        "name": "K12_cond_agg_field_proj_q_only_allow",
-        "group": "control",
-        "role": "N5 control: agg local RHS field proj *q only",
-        "expected": "allow",
-        "rc": 0,
-        "actual": "allow",
-        "verdict": "AS_EXPECTED",
-        "first_line": "",
-        "has_eborrow": false,
-        "output": ""
-      }
-    ],
-    "reject_classes_total": 9,
-    "reject_classes_rejected": 9,
-    "fn_cases": [],
-    "allow_controls_total": 13,
-    "allow_controls_allowed": 13,
-    "fp_cases": [],
-    "r24_regression_ok": true,
-    "nine_reject_ok": true,
-    "controls_ok": true,
-    "n5": {
-      "mode": "residual",
-      "total": 4,
-      "residual_fn": [
-        "N5_cond_field_agg_rhs_first_write",
-        "N5a_single_field_agg_rhs_first_write",
-        "N5b_cond_agg_local_with_field_proj_first_write",
-        "N5c_cond_outer_agg_agg_rhs_first_write"
-      ],
-      "residual_fn_count": 4,
-      "fixed_count": 0,
-      "all_residual_fn": true,
-      "all_fixed": false
-    }
-  },
-  "baseline_r24": {
-    "label": "R24-eb2fd0d2-rebuild",
-    "binary": {
-      "path": "C:\\tmp\\ir45-r24-target\\debug\\lanc.exe",
-      "sha256": "21d77589ecb44ef9501d7b25cc4fb5eb244b76b04a799df02287a21333256fab",
-      "bytes": 7842304,
-      "mtime": "2026-12-24T19:30:03"
-    },
-    "version": [
-      "lanc 0.1.0 (commit unknown)",
-      "LLVM 23.1.7"
-    ],
-    "results": [
-      {
-        "name": "A1_cond_field_move_b3_write",
-        "group": "A",
-        "role": "two-branch field Vec move; write earlier b3",
-        "expected": "reject",
-        "rc": 0,
-        "actual": "allow",
-        "verdict": "UNSOUND_FN",
-        "first_line": "",
-        "has_eborrow": false,
-        "output": ""
-      },
-      {
-        "name": "A2_cond_field_move_c3_write",
-        "group": "A",
-        "role": "two-branch field Vec move; write else c3",
-        "expected": "reject",
-        "rc": 1,
-        "actual": "reject",
-        "verdict": "AS_EXPECTED",
-        "first_line": "error[E-BORROW-CONFLICT]: 无法写入 `c3`：它正被 `&mut c3` 借用",
-        "has_eborrow": true,
-        "output": "error[E-BORROW-CONFLICT]: 无法写入 `c3`：它正被 `&mut c3` 借用\n  = help: 借用活到持有者的最后一次使用（NLL）：最后一次使用之后即可写/移走；仍活跃时可把引用限制在更小的 `{ }` 作用域里提前结束"
-      },
-      {
-        "name": "B1_cond_vec_move_b3_write",
-        "group": "B",
-        "role": "two-branch Vec local move; write b3",
-        "expected": "reject",
-        "rc": 0,
-        "actual": "allow",
-        "verdict": "UNSOUND_FN",
-        "first_line": "",
-        "has_eborrow": false,
-        "output": ""
-      },
-      {
-        "name": "G1_cond_single_field_old_d3_write",
-        "group": "G1",
-        "role": "single-branch field move; write old d3",
-        "expected": "reject",
-        "rc": 0,
-        "actual": "allow",
-        "verdict": "UNSOUND_FN",
-        "first_line": "",
-        "has_eborrow": false,
-        "output": ""
-      },
-      {
-        "name": "G2_cond_array_two_branch_y1_write",
-        "group": "G2",
-        "role": "two-branch array field move; write earlier y1",
-        "expected": "reject",
-        "rc": 0,
-        "actual": "allow",
-        "verdict": "UNSOUND_FN",
-        "first_line": "",
-        "has_eborrow": false,
-        "output": ""
-      },
-      {
-        "name": "G3_cond_agg_two_branch_x_write",
-        "group": "G3",
-        "role": "two-branch aggregate local move; write earlier x",
-        "expected": "reject",
-        "rc": 0,
-        "actual": "allow",
-        "verdict": "UNSOUND_FN",
-        "first_line": "",
-        "has_eborrow": false,
-        "output": ""
-      },
-      {
-        "name": "G3b_cond_agg_two_branch_g_write",
-        "group": "G3",
-        "role": "two-branch aggregate local move; write else g",
-        "expected": "reject",
-        "rc": 1,
-        "actual": "reject",
-        "verdict": "AS_EXPECTED",
-        "first_line": "error[E-BORROW-CONFLICT]: 无法写入 `g`：它正被 `&mut g` 借用",
-        "has_eborrow": true,
-        "output": "error[E-BORROW-CONFLICT]: 无法写入 `g`：它正被 `&mut g` 借用\n  = help: 借用活到持有者的最后一次使用（NLL）：最后一次使用之后即可写/移走；仍活跃时可把引用限制在更小的 `{ }` 作用域里提前结束"
-      },
-      {
-        "name": "G4_cond_agg_single_old_z_write",
-        "group": "G4",
-        "role": "single-branch aggregate local move; write old z",
-        "expected": "reject",
-        "rc": 0,
-        "actual": "allow",
-        "verdict": "UNSOUND_FN",
-        "first_line": "",
-        "has_eborrow": false,
-        "output": ""
-      },
-      {
-        "name": "G5_cond_agg_use_move_old_write",
-        "group": "G5",
-        "role": "aggregate source s=t single-branch; write old z",
-        "expected": "reject",
-        "rc": 0,
-        "actual": "allow",
-        "verdict": "UNSOUND_FN",
-        "first_line": "",
-        "has_eborrow": false,
-        "output": ""
-      },
-      {
-        "name": "G4b_cond_agg_single_q_only",
-        "group": "G4",
-        "role": "control: *q only + writes after q dead",
-        "expected": "allow",
-        "rc": 0,
-        "actual": "allow",
-        "verdict": "AS_EXPECTED",
-        "first_line": "",
-        "has_eborrow": false,
-        "output": ""
-      },
-      {
-        "name": "K1_cond_field_q_only_allow",
-        "group": "control",
-        "role": "control: *q only",
-        "expected": "allow",
-        "rc": 0,
-        "actual": "allow",
-        "verdict": "AS_EXPECTED",
-        "first_line": "",
-        "has_eborrow": false,
-        "output": ""
-      },
-      {
-        "name": "K2_cond_field_q_dead_write_allow",
-        "group": "control",
-        "role": "control: q dead then writes b3/c3",
-        "expected": "allow",
-        "rc": 0,
-        "actual": "allow",
-        "verdict": "AS_EXPECTED",
-        "first_line": "",
-        "has_eborrow": false,
-        "output": ""
-      },
-      {
-        "name": "K3_cond_field_unrelated_allow",
-        "group": "control",
-        "role": "control: unrelated d3 write",
-        "expected": "allow",
-        "rc": 0,
-        "actual": "allow",
-        "verdict": "AS_EXPECTED",
-        "first_line": "warning[W-UNUSED-VARIABLE]: 局部变量 `d3` 声明了但没被读取",
-        "has_eborrow": false,
-        "output": "warning[W-UNUSED-VARIABLE]: 局部变量 `d3` 声明了但没被读取\n  = help: 删掉它，或改名成 `_` 或 `_` 开头（约定：故意不用，如 RAII 守卫）；只写不读也算未使用"
-      },
-      {
-        "name": "K4_cond_vec_q_only_allow",
-        "group": "control",
-        "role": "control: *q only",
-        "expected": "allow",
-        "rc": 0,
-        "actual": "allow",
-        "verdict": "AS_EXPECTED",
-        "first_line": "",
-        "has_eborrow": false,
-        "output": ""
-      },
-      {
-        "name": "K5_cond_vec_q_dead_write_allow",
-        "group": "control",
-        "role": "control: q dead then writes",
-        "expected": "allow",
-        "rc": 0,
-        "actual": "allow",
-        "verdict": "AS_EXPECTED",
-        "first_line": "",
-        "has_eborrow": false,
-        "output": ""
-      },
-      {
-        "name": "K6_cond_agg_q_dead_write_allow",
-        "group": "control",
-        "role": "control: q dead then writes",
-        "expected": "allow",
-        "rc": 0,
-        "actual": "allow",
-        "verdict": "AS_EXPECTED",
-        "first_line": "",
-        "has_eborrow": false,
-        "output": ""
-      },
-      {
-        "name": "K7_cond_multi_push_q_only_allow",
-        "group": "control",
-        "role": "control: conditional vec_push *q only",
-        "expected": "allow",
-        "rc": 0,
-        "actual": "allow",
-        "verdict": "AS_EXPECTED",
-        "first_line": "",
-        "has_eborrow": false,
-        "output": ""
-      },
-      {
-        "name": "R24_reg_old_a3_allow",
-        "group": "R24reg",
-        "role": "R24 regression: mandatory R18 overwrite clears old candidate a3 (allow)",
-        "expected": "allow",
-        "rc": 0,
-        "actual": "allow",
-        "verdict": "AS_EXPECTED",
-        "first_line": "",
-        "has_eborrow": false,
-        "output": ""
-      },
-      {
-        "name": "R24_reg_new_b3_reject",
-        "group": "R24reg",
-        "role": "R24 regression: mandatory R18 overwrite keeps new candidate b3 (reject)",
-        "expected": "reject",
-        "rc": 1,
-        "actual": "reject",
-        "verdict": "AS_EXPECTED",
-        "first_line": "error[E-BORROW-CONFLICT]: 无法写入 `b3`：它正被 `&mut b3` 借用",
-        "has_eborrow": true,
-        "output": "error[E-BORROW-CONFLICT]: 无法写入 `b3`：它正被 `&mut b3` 借用\n  = help: 借用活到持有者的最后一次使用（NLL）：最后一次使用之后即可写/移走；仍活跃时可把引用限制在更小的 `{ }` 作用域里提前结束"
-      },
-      {
-        "name": "N5_cond_field_agg_rhs_first_write",
-        "group": "N5",
-        "role": "IR-45 residual (R26 doc N5): two-branch agg RHS field projection; write b3",
-        "expected": "allow(pre-fix residual FN)",
-        "rc": 0,
-        "actual": "allow",
-        "verdict": "RESIDUAL_FN",
-        "first_line": "",
-        "has_eborrow": false,
-        "output": ""
-      },
-      {
-        "name": "N5a_single_field_agg_rhs_first_write",
-        "group": "N5",
-        "role": "IR-45 residual (R26 doc N5a): single-branch agg RHS field projection; write b3",
-        "expected": "allow(pre-fix residual FN)",
-        "rc": 0,
-        "actual": "allow",
-        "verdict": "RESIDUAL_FN",
-        "first_line": "",
-        "has_eborrow": false,
-        "output": ""
-      },
-      {
-        "name": "N5b_cond_agg_local_with_field_proj_first_write",
-        "group": "N5",
-        "role": "IR-45 residual (R26 doc N5b): agg local SV2(sb.v) two-branch; write b3",
-        "expected": "allow(pre-fix residual FN)",
-        "rc": 0,
-        "actual": "allow",
-        "verdict": "RESIDUAL_FN",
-        "first_line": "",
-        "has_eborrow": false,
-        "output": ""
-      },
-      {
-        "name": "N5c_cond_outer_agg_agg_rhs_first_write",
-        "group": "N5",
-        "role": "IR-45 residual (R26 doc N5c): nested Outer(Inner(sb.v)) two-branch; write b3",
-        "expected": "allow(pre-fix residual FN)",
-        "rc": 0,
-        "actual": "allow",
-        "verdict": "RESIDUAL_FN",
-        "first_line": "",
-        "has_eborrow": false,
-        "output": ""
-      },
-      {
-        "name": "K8_cond_field_agg_q_dead_write_allow",
-        "group": "control",
-        "role": "N5 control: two-branch agg RHS q dead then writes",
-        "expected": "allow",
-        "rc": 0,
-        "actual": "allow",
-        "verdict": "AS_EXPECTED",
-        "first_line": "",
-        "has_eborrow": false,
-        "output": ""
-      },
-      {
-        "name": "K9_cond_field_agg_q_only_allow",
-        "group": "control",
-        "role": "N5 control: two-branch agg RHS *q only",
-        "expected": "allow",
-        "rc": 0,
-        "actual": "allow",
-        "verdict": "AS_EXPECTED",
-        "first_line": "",
-        "has_eborrow": false,
-        "output": ""
-      },
-      {
-        "name": "K10_cond_agg_field_proj_q_dead_allow",
-        "group": "control",
-        "role": "N5 control: agg local RHS field proj q dead then writes",
-        "expected": "allow",
-        "rc": 0,
-        "actual": "allow",
-        "verdict": "AS_EXPECTED",
-        "first_line": "",
-        "has_eborrow": false,
-        "output": ""
-      },
-      {
-        "name": "K11_cond_nested_outer_q_dead_allow",
-        "group": "control",
-        "role": "N5 control: nested Outer RHS q dead then writes",
-        "expected": "allow",
-        "rc": 0,
-        "actual": "allow",
-        "verdict": "AS_EXPECTED",
-        "first_line": "",
-        "has_eborrow": false,
-        "output": ""
-      },
-      {
-        "name": "K12_cond_agg_field_proj_q_only_allow",
-        "group": "control",
-        "role": "N5 control: agg local RHS field proj *q only",
-        "expected": "allow",
-        "rc": 0,
-        "actual": "allow",
-        "verdict": "AS_EXPECTED",
-        "first_line": "",
-        "has_eborrow": false,
-        "output": ""
-      }
-    ],
-    "reject_classes_total": 9,
-    "reject_classes_rejected": 2,
-    "fn_cases": [
-      "A1_cond_field_move_b3_write",
-      "B1_cond_vec_move_b3_write",
-      "G1_cond_single_field_old_d3_write",
-      "G2_cond_array_two_branch_y1_write",
-      "G3_cond_agg_two_branch_x_write",
-      "G4_cond_agg_single_old_z_write",
-      "G5_cond_agg_use_move_old_write"
-    ],
-    "allow_controls_total": 13,
-    "allow_controls_allowed": 13,
-    "fp_cases": [],
-    "r24_regression_ok": true,
-    "nine_reject_ok": false,
-    "controls_ok": true,
-    "n5": {
-      "mode": "residual",
-      "total": 4,
-      "residual_fn": [
-        "N5_cond_field_agg_rhs_first_write",
-        "N5a_single_field_agg_rhs_first_write",
-        "N5b_cond_agg_local_with_field_proj_first_write",
-        "N5c_cond_outer_agg_agg_rhs_first_write"
-      ],
-      "residual_fn_count": 4,
-      "fixed_count": 0,
-      "all_residual_fn": true,
-      "all_fixed": false
-    }
-  },
-  "verdict": {
-    "r25_nine_reject": true,
-    "r25_controls": true,
-    "r25_r24_regression": true,
-    "n5_mode": "residual",
-    "r25_n5_residual_fn": [
-      "N5_cond_field_agg_rhs_first_write",
-      "N5a_single_field_agg_rhs_first_write",
-      "N5b_cond_agg_local_with_field_proj_first_write",
-      "N5c_cond_outer_agg_agg_rhs_first_write"
-    ],
-    "r25_n5_residual_confirmed": true,
-    "n5_fixed_ok": null,
-    "r24_baseline_fn": "A1_cond_field_move_b3_write,B1_cond_vec_move_b3_write,G1_cond_single_field_old_d3_write,G2_cond_array_two_branch_y1_write,G3_cond_agg_two_branch_x_write,G4_cond_agg_single_old_z_write,G5_cond_agg_use_move_old_write",
-    "r24_baseline_fn_count": 7,
-    "r24_baseline_n5_residual_fn": [
-      "N5_cond_field_agg_rhs_first_write",
-      "N5a_single_field_agg_rhs_first_write",
-      "N5b_cond_agg_local_with_field_proj_first_write",
-      "N5c_cond_outer_agg_agg_rhs_first_write"
-    ],
-    "ir45_reproduced": true,
-    "r25_fix_verified": true,
-    "r26_n5_fix_verified": null
+  "schema": "man-verify-ir45-repro-final/v1",
+  "at": "2026-12-24T20:1x+08:00",
+  "task": "task-58 (verify-release); IR-45 [P0] R25 partial + R26 N5-family fix independent verification",
+  "ir45": {
+    "status": "OPEN [P0]; R25 57e69437 partial (A/B/G1-G5 9 classes); R26 f646277b fixes N5/N5a/N5b/N5c residual; IR-45 remains OPEN pending independent P24 review / Lead; verify does not close/sign off",
+    "p23": "independent P23 29c23e76 / v31 (45 findings; CLOSED 28; OPEN 8; P0 4: IR-01/02/03/IR-45); R24 baseline FN 7 classes; R25 test 8 reject+4 allow; N5 residual; R26 WIP",
+    "d177": "Lead D177/v30 05f35914 (L1 correction); IR-45 registered; v31 docs/P23",
+    "p24": "pending independent P24 R26 review (IR-45 closure decision by independent/Lead; not verify)",
+    "manifest": "status/manifest.json at d8a5bb22 (20:06:57): stage B6-R26/40 IR-45 P0 residual fixed; IR-45 still OPEN awaiting P24; D178 C+4 frozen; open_ir v29 still (Lead sync pending); tests=1800"
   },
   "builds": {
     "r25": {
-      "commit": "57e69437ec... (B6-R25/40; full 57e69437)",
-      "source": "git archive 57e69437 -> C:/tmp/ir45-r25-src; cargo build --offline -p lanc --target-dir C:/tmp/ir45-r25-target",
-      "binary": "C:/tmp/ir45-r25-target/debug/lanc.exe",
+      "commit": "57e69437",
       "sha256": "d1727035cdd97d3f96f856aef92642d79ce0a7f491b5fe7268472d6b9059a2b2",
       "bytes": 7892480,
-      "mtime": "2026-12-24 19:29:19",
-      "note": "R25 rebuild sha differs from mainline 81B96471… (build path/non-determinism); same size; target/debug was overwritten by mainline R26 WIP (47f03102…) at 19:29 and was NOT used"
+      "built": "2026-12-24 19:29:19",
+      "source": "git archive 57e69437; cargo build --offline -p lanc; temp target"
     },
     "r24": {
-      "commit": "eb2fd0d2 (B6-R24/40 tests-only; code=R23)",
-      "source": "git archive eb2fd0d2 -> C:/tmp/ir45-r24-src; cargo build --offline -p lanc --target-dir C:/tmp/ir45-r24-target",
-      "binary": "C:/tmp/ir45-r24-target/debug/lanc.exe",
+      "commit": "eb2fd0d2",
       "sha256": "21d77589ecb44ef9501d7b25cc4fb5eb244b76b04a799df02287a21333256fab",
       "bytes": 7842304,
-      "mtime": "2026-12-24 19:30:03"
-    }
-  },
-  "scope": {
-    "r24_to_r25_crates": "only crates/l-borrow/src/check.rs (+326) and crates/lanc/tests/borrow_soundness.rs (+90); +416 insertions; docs/status/evidence also in commit",
-    "r25_commit_stat": "HANDOFF/KNOWN_PITFALLS/check.rs/borrow_soundness.rs/evidence-counts/ir-45 doc/mainline docs/manifest/Gate/17/21",
-    "c4": "C+4 pinned 7539ff37 is ancestor of R25; 57e69437 is NOT ancestor of 7539ff37 -> C+4 does not contain R25 or R23/R24; C+4 frozen/deferred/no rebuild/no release"
-  },
-  "ci": {
-    "run": 51573236079,
-    "head": "57e6943721a1873178ac6ac53c773dea0a3bd11c8d8b376b786521ddc0ddc24d",
-    "workflow": "ci (only run for head; 1 run)",
-    "status": "completed/success",
-    "jobs": [
-      {
-        "name": "test (ubuntu-24.04-arm)",
-        "conclusion": "success"
-      },
-      {
-        "name": "test (windows-latest)",
-        "conclusion": "success"
-      },
-      {
-        "name": "linux-full (ubuntu; full workspace v1)",
-        "conclusion": "success"
-      },
-      {
-        "name": "test (ubuntu-latest)",
-        "conclusion": "success"
-      }
-    ],
-    "release": "not triggered (only ci; releases=[]; release.yml disabled)",
-    "backfill": "1eac7c22 docs-only (HANDOFF/ir-45 doc/B6 log/manifest/Gate/17/21; 7 files; +13/-13); backfill commit landed 19:31; verified at HEAD 05f35914/1eac7c22",
-    "api": "GitHub API verified by verify (jobs/runs/releases) at 19:28-19:32"
-  },
-  "gate": {
-    "source": "R25 doc §5 + manifest stage (mainline; verify did not rerun full gate: no gate/lock grabbing)",
-    "window": "18:59:55-19:14:04",
-    "elapsed": "848.2s",
-    "result": "1799 passed / 0 failed / 6 ignored / 146 lines; QEMU 8/8; TOTAL 34 passed / 0 failed; QUALITY GATE PASSED; EVIDENCE COUNTS OK",
-    "evidence_counts": {
-      "tests": 1803,
-      "ignored": 6,
-      "cargo_passed": 1797,
-      "gate_expected": 1799,
-      "explicit_ignored_reruns": 2
+      "built": "2026-12-24 19:30:03"
     },
-    "manifest_tests": 1799,
-    "borrow_soundness": 67
-  },
-  "tests": {
-    "r25_borrow_soundness": "cargo test --offline -p lanc --test borrow_soundness (R25 rebuild): 67 passed; 0 failed; 0 ignored; 9.33s (includes R24 10 tests + R25 9 reject/5 allow)",
-    "r12_11_11": {
-      "r25": "correct=11/11 mismatch=0 fp=0 fn=0 (sha d1727035…)",
-      "r24": "correct=11/11 mismatch=0 fp=0 fn=0 (sha 21d77589…)"
+    "r26": {
+      "commit": "f646277b",
+      "sha256": "06eee9602610ae89e32d9595a966a9b7b9cc5fad8712ed35e0a2c3dfff614d62",
+      "bytes": 7901696,
+      "built": "2026-12-24 19:49:31",
+      "source": "git archive f646277b; cargo build --offline -p lanc; temp target"
     },
-    "rustc": "rustc 1.100.1 (20ddd0171 2026-11-25); 25 Rust cases; see rust_results",
+    "note": "mainline target/debug was overwritten by R26 WIP build; verify used only temp rebuilds; R25/R24/R26 debug binaries; sha differ from mainline gate builds (path/non-determinism); sizes consistent"
+  },
+  "cases": {
+    "total": 28,
+    "sha256": {
+      "K3_cond_field_unrelated_allow.man": "5192558f2dba0f26dd08e3dc28533445965029a2307305cceaf5ecc59615a3ca",
+      "K5_cond_vec_q_dead_write_allow.man": "8491f48b6348a31e0a838080e1736f21dbf21f3d022d19d4adb0bdf4f27f8b0f",
+      "G1_cond_single_field_old_d3_write.man": "e9c1d128f0745d026714fc6b7ef2a4be678255ba7048fd894d9d7fbf881d4e70",
+      "K8_cond_field_agg_q_dead_write_allow.man": "e158bccfb2ba1e8cbc4d4c024c1fc9cf41460c942b63f30f6f08ae97854dfef1",
+      "N5b_cond_agg_local_with_field_proj_first_write.man": "9a86101295b6dcecf65e3cc5ebfaff1b004e7d850c1377db21822b8c7114d343",
+      "N5c_cond_outer_agg_agg_rhs_first_write.man": "d46896c82985de6ab9060b78cf0f2aba8a6d84ab0666faa5f6dafc86a159dd7d",
+      "R24_reg_new_b3_reject.man": "8f27d991116a0735fd1a4dd2a4031611433ddca922b6c2bfb1622a7e8fb3a005",
+      "K9_cond_field_agg_q_only_allow.man": "c27ac3a4dfcadaf5cf1d67eb48faf6d81635cd68071f28c9ab9f774d64a07b63",
+      "N5_cond_field_agg_rhs_first_write.man": "0ee339fd04f1331e2219a443040fd4d8a3ba8636b43012a5e0d4897f9bf8c7a8",
+      "G3_cond_agg_two_branch_x_write.man": "18ee377008dfa1f9cece9cb4ada51bfde513aeba5ed12a14b990c6d3554ffdf4",
+      "K11_cond_nested_outer_q_dead_allow.man": "eca90364f9dc580f6d5281492d8526b404ffa5407da13a6031e90bea9250461b",
+      "K4_cond_vec_q_only_allow.man": "4e1e7d09fc1317a90f8e19221adec975cc024f155f25930a427f05202ed6fceb",
+      "K2_cond_field_q_dead_write_allow.man": "b3883f6466fe467c2a08e45f98ef5c979f5710d11962aebe078b98d692e7d1f5",
+      "G4b_cond_agg_single_q_only.man": "38b6542c79234466e0484b3ea9ca41b2245482eeede4cd3f0f8afd4c88dfde15",
+      "A2_cond_field_move_c3_write.man": "7d194265e8e06eeeff5545a973c6b43cce5e9ee50c9f53ac25bdd2eed147c995",
+      "A1_cond_field_move_b3_write.man": "1c09f47f3cc5424fcf508d914f438182b6628965faa9c222ce64db80cb772799",
+      "K7_cond_multi_push_q_only_allow.man": "321e83e5cf05e2ff25c116b5b10c7cc29b8d41186f756199e3c5530fd6a406f1",
+      "K12_cond_agg_field_proj_q_only_allow.man": "7b62148ce4df0cc51a3f98739edca669fc98b24812da83d7ac6055736d1b8315",
+      "K10_cond_agg_field_proj_q_dead_allow.man": "aa5e11d8987e8790ce491b7f0c0ef4a077704e8c51119189236742c558952396",
+      "G3b_cond_agg_two_branch_g_write.man": "eefdd4d1c598262537a9e7a30e4384a1e7af44267564f2bc04cd412e3634ba9d",
+      "K6_cond_agg_q_dead_write_allow.man": "38b6542c79234466e0484b3ea9ca41b2245482eeede4cd3f0f8afd4c88dfde15",
+      "G4_cond_agg_single_old_z_write.man": "b5286c94103d4c0c67f3f1e1ccef0ba0af02a8243ef167f42a2df994bb887fa1",
+      "K1_cond_field_q_only_allow.man": "158f480e18cc48623d2281e8463c093924681cdc1913c1fbc015dca79e352e8f",
+      "R24_reg_old_a3_allow.man": "42f92d6dd572f8b0e48f34f6406150d960e29b2273ecb0e1b53cfa7e2e232ea5",
+      "G2_cond_array_two_branch_y1_write.man": "70d5bde47077845473a906b7cdb418e26618714ae2564467f956665b56661bbc",
+      "B1_cond_vec_move_b3_write.man": "0a6ab9ce12b05291bd5a283ebbc8bb3d514dfed61734cdd0778d0792605bb613",
+      "G5_cond_agg_use_move_old_write.man": "bb0219003f9f50c442deb5264f92bf953284b8b4578536e1a16ac4f073de8fba",
+      "N5a_single_field_agg_rhs_first_write.man": "12c319926f26f74d2d13e47462f5a0dfaa4befa38ba27928062949cdb8a6b637"
+    },
+    "dir": "scripts/verify-ir45-cases",
+    "rust_cases": "scripts/verify-ir45-rust-cases (25)",
     "rust_results": "docs/l9.5/verify-ir45-rust-results.json"
   },
-  "rust": {
-    "reject_9": "A1/A2/B1/G1/G2/G3/G3b/G4/G5: all rc=1 error[E0506] (cannot assign to b3/c3/d3/y1/x/g/z because borrowed)",
-    "n5_4": "N5/N5a/N5b/N5c: all rc=1 error[E0506]",
-    "controls": "K1/K2/K3/G4b/K7 rc=0; K8-K12 rc=0",
-    "r24_reg": "R24_reg_new_b3_reject E0506; R24_reg_old_a3_allow E0506 (Rust conservative; Man R25 allows per R24 regression; safety direction; not an FN)",
-    "note": "Rust 对照：9 FN 类 + N5 4 类均 E0506；controls K1–K3/G4b/K7/K8–K12 均编译通过"
-  },
   "r25_residual": {
-    "n5_family_on_r25": {
-      "mode": "residual",
-      "total": 4,
-      "residual_fn": [
+    "r25": {
+      "nine_reject": true,
+      "controls": true,
+      "r24_regression": true,
+      "n5_residual_fn": [
         "N5_cond_field_agg_rhs_first_write",
         "N5a_single_field_agg_rhs_first_write",
         "N5b_cond_agg_local_with_field_proj_first_write",
         "N5c_cond_outer_agg_agg_rhs_first_write"
       ],
-      "residual_fn_count": 4,
-      "fixed_count": 0,
-      "all_residual_fn": true,
-      "all_fixed": false
+      "n5_residual_fn_count": 4,
+      "r12": "11/11",
+      "borrow_soundness_tests": 67,
+      "rust": "9/9 E0506; N5 4/4 E0506"
     },
-    "interpretation": "R25 fixes A/B/G1–G5 9 classes, but N5/N5a/N5b/N5c remain accepted (exit 0) on R25 -> R25 is a PARTIAL fix; IR-45 [P0] remains OPEN (Lead 19:2x; R26 fixes N5 family)",
     "r24_baseline": {
       "class9_fn": [
         "A1_cond_field_move_b3_write",
@@ -924,7 +95,7 @@
         "G5_cond_agg_use_move_old_write"
       ],
       "class9_fn_count": 7,
-      "already_rejected_on_r24": [
+      "class9_already_rejected": [
         "A2_cond_field_move_c3_write",
         "G3b_cond_agg_two_branch_g_write"
       ],
@@ -934,53 +105,338 @@
         "N5b_cond_agg_local_with_field_proj_first_write",
         "N5c_cond_outer_agg_agg_rhs_first_write"
       ],
-      "note": "R24 baseline FN 7/9 + N5 4/4; A2/G3b already rejected by R24 (last-wins hits else/later branch) — R25 doc table R24 column appears to overstate A(c3)/G3(g); consistent with last-wins root cause; R25 rejects all 9 + N5 fixed by R26"
+      "r12": "11/11",
+      "note": "R24 baseline FN 7 class9 + 4 N5 = 11; aligns independent P23/v31/Lead correction"
     }
   },
-  "r26": {
-    "status": "PENDING at 19:4x: R26 WIP uncommitted (crates/l-borrow/src/check.rs + crates/lanc/tests/borrow_soundness.rs modified; docs/l9.5/ir-45-r26-conditional-agg-rhs-field-projection-2026-12-24.md untracked 19:32); verify did not touch/build R26 WIP; awaiting R26 commit/gate/CI/backfill to build from commit and verify N5 -> reject + R25 9/9 + R24 regression + R12 11/11 + Rust",
-    "doc": "docs/l9.5/ir-45-r26-conditional-agg-rhs-field-projection-2026-12-24.md",
-    "classes": "N5/N5a/N5b/N5c; R26 expects reject (E-BORROW-CONFLICT); R26 doc tests: borrow_soundness 67->68, total 1799->1800"
+  "r26_final": {
+    "nine_reject": true,
+    "controls": true,
+    "r24_regression": true,
+    "n5_fixed": true,
+    "n5_fixed_ok": true,
+    "n5_cases": {
+      "mode": "fixed",
+      "total": 4,
+      "residual_fn": [],
+      "residual_fn_count": 0,
+      "fixed_count": 4,
+      "all_residual_fn": false,
+      "all_fixed": true
+    },
+    "r12_11_11": {
+      "correct": 11,
+      "mismatch": 0,
+      "fp": 0,
+      "fn": 0,
+      "sha": "06eee9602610ae89e32d9595a966a9b7b9cc5fad8712ed35e0a2c3dfff614d62"
+    },
+    "borrow_soundness_tests": 68,
+    "rust_n5": "4/4 E0506 (N5/N5a/N5b/N5c); controls K8-K12 rc=0; R25 9/9 E0506",
+    "result_rows": [
+      {
+        "name": "A1_cond_field_move_b3_write",
+        "rc": 1,
+        "expected": "reject",
+        "verdict": "AS_EXPECTED",
+        "first_line": "error[E-BORROW-CONFLICT]: 无法写入 `b3`：它正被 `&mut b3` 借用"
+      },
+      {
+        "name": "A2_cond_field_move_c3_write",
+        "rc": 1,
+        "expected": "reject",
+        "verdict": "AS_EXPECTED",
+        "first_line": "error[E-BORROW-CONFLICT]: 无法写入 `c3`：它正被 `&mut c3` 借用"
+      },
+      {
+        "name": "B1_cond_vec_move_b3_write",
+        "rc": 1,
+        "expected": "reject",
+        "verdict": "AS_EXPECTED",
+        "first_line": "error[E-BORROW-CONFLICT]: 无法写入 `b3`：它正被 `&mut b3` 借用"
+      },
+      {
+        "name": "G1_cond_single_field_old_d3_write",
+        "rc": 1,
+        "expected": "reject",
+        "verdict": "AS_EXPECTED",
+        "first_line": "error[E-BORROW-CONFLICT]: 无法写入 `d3`：它正被 `&mut d3` 借用"
+      },
+      {
+        "name": "G2_cond_array_two_branch_y1_write",
+        "rc": 1,
+        "expected": "reject",
+        "verdict": "AS_EXPECTED",
+        "first_line": "error[E-BORROW-CONFLICT]: 无法写入 `y1`：它正被 `&mut y1` 借用"
+      },
+      {
+        "name": "G3_cond_agg_two_branch_x_write",
+        "rc": 1,
+        "expected": "reject",
+        "verdict": "AS_EXPECTED",
+        "first_line": "error[E-BORROW-CONFLICT]: 无法写入 `x`：它正被 `&mut x` 借用"
+      },
+      {
+        "name": "G3b_cond_agg_two_branch_g_write",
+        "rc": 1,
+        "expected": "reject",
+        "verdict": "AS_EXPECTED",
+        "first_line": "error[E-BORROW-CONFLICT]: 无法写入 `g`：它正被 `&mut g` 借用"
+      },
+      {
+        "name": "G4_cond_agg_single_old_z_write",
+        "rc": 1,
+        "expected": "reject",
+        "verdict": "AS_EXPECTED",
+        "first_line": "error[E-BORROW-CONFLICT]: 无法写入 `z`：它正被 `&mut z` 借用"
+      },
+      {
+        "name": "G5_cond_agg_use_move_old_write",
+        "rc": 1,
+        "expected": "reject",
+        "verdict": "AS_EXPECTED",
+        "first_line": "error[E-BORROW-CONFLICT]: 无法写入 `z`：它正被 `&mut z` 借用"
+      },
+      {
+        "name": "G4b_cond_agg_single_q_only",
+        "rc": 0,
+        "expected": "allow",
+        "verdict": "AS_EXPECTED",
+        "first_line": ""
+      },
+      {
+        "name": "K1_cond_field_q_only_allow",
+        "rc": 0,
+        "expected": "allow",
+        "verdict": "AS_EXPECTED",
+        "first_line": ""
+      },
+      {
+        "name": "K2_cond_field_q_dead_write_allow",
+        "rc": 0,
+        "expected": "allow",
+        "verdict": "AS_EXPECTED",
+        "first_line": ""
+      },
+      {
+        "name": "K3_cond_field_unrelated_allow",
+        "rc": 0,
+        "expected": "allow",
+        "verdict": "AS_EXPECTED",
+        "first_line": "warning[W-UNUSED-VARIABLE]: 局部变量 `d3` 声明了但没被读取"
+      },
+      {
+        "name": "K4_cond_vec_q_only_allow",
+        "rc": 0,
+        "expected": "allow",
+        "verdict": "AS_EXPECTED",
+        "first_line": ""
+      },
+      {
+        "name": "K5_cond_vec_q_dead_write_allow",
+        "rc": 0,
+        "expected": "allow",
+        "verdict": "AS_EXPECTED",
+        "first_line": ""
+      },
+      {
+        "name": "K6_cond_agg_q_dead_write_allow",
+        "rc": 0,
+        "expected": "allow",
+        "verdict": "AS_EXPECTED",
+        "first_line": ""
+      },
+      {
+        "name": "K7_cond_multi_push_q_only_allow",
+        "rc": 0,
+        "expected": "allow",
+        "verdict": "AS_EXPECTED",
+        "first_line": ""
+      },
+      {
+        "name": "R24_reg_old_a3_allow",
+        "rc": 0,
+        "expected": "allow",
+        "verdict": "AS_EXPECTED",
+        "first_line": ""
+      },
+      {
+        "name": "R24_reg_new_b3_reject",
+        "rc": 1,
+        "expected": "reject",
+        "verdict": "AS_EXPECTED",
+        "first_line": "error[E-BORROW-CONFLICT]: 无法写入 `b3`：它正被 `&mut b3` 借用"
+      },
+      {
+        "name": "N5_cond_field_agg_rhs_first_write",
+        "rc": 1,
+        "expected": "reject(R26 fixed)",
+        "verdict": "AS_EXPECTED",
+        "first_line": "error[E-BORROW-CONFLICT]: 无法写入 `b3`：它正被 `&mut b3` 借用"
+      },
+      {
+        "name": "N5a_single_field_agg_rhs_first_write",
+        "rc": 1,
+        "expected": "reject(R26 fixed)",
+        "verdict": "AS_EXPECTED",
+        "first_line": "error[E-BORROW-CONFLICT]: 无法写入 `b3`：它正被 `&mut b3` 借用"
+      },
+      {
+        "name": "N5b_cond_agg_local_with_field_proj_first_write",
+        "rc": 1,
+        "expected": "reject(R26 fixed)",
+        "verdict": "AS_EXPECTED",
+        "first_line": "error[E-BORROW-CONFLICT]: 无法写入 `b3`：它正被 `&mut b3` 借用"
+      },
+      {
+        "name": "N5c_cond_outer_agg_agg_rhs_first_write",
+        "rc": 1,
+        "expected": "reject(R26 fixed)",
+        "verdict": "AS_EXPECTED",
+        "first_line": "error[E-BORROW-CONFLICT]: 无法写入 `b3`：它正被 `&mut b3` 借用"
+      },
+      {
+        "name": "K8_cond_field_agg_q_dead_write_allow",
+        "rc": 0,
+        "expected": "allow",
+        "verdict": "AS_EXPECTED",
+        "first_line": ""
+      },
+      {
+        "name": "K9_cond_field_agg_q_only_allow",
+        "rc": 0,
+        "expected": "allow",
+        "verdict": "AS_EXPECTED",
+        "first_line": ""
+      },
+      {
+        "name": "K10_cond_agg_field_proj_q_dead_allow",
+        "rc": 0,
+        "expected": "allow",
+        "verdict": "AS_EXPECTED",
+        "first_line": ""
+      },
+      {
+        "name": "K11_cond_nested_outer_q_dead_allow",
+        "rc": 0,
+        "expected": "allow",
+        "verdict": "AS_EXPECTED",
+        "first_line": ""
+      },
+      {
+        "name": "K12_cond_agg_field_proj_q_only_allow",
+        "rc": 0,
+        "expected": "allow",
+        "verdict": "AS_EXPECTED",
+        "first_line": ""
+      }
+    ],
+    "verdict": {
+      "r25_nine_reject": true,
+      "r25_controls": true,
+      "r25_r24_regression": true,
+      "n5_mode": "fixed",
+      "r25_n5_residual_fn": null,
+      "r25_n5_residual_confirmed": null,
+      "n5_fixed_ok": true,
+      "r24_baseline_fn": "NOTE: no baseline binary supplied",
+      "r24_baseline_fn_count": null,
+      "r24_baseline_n5_residual_fn": null,
+      "ir45_reproduced": null,
+      "r25_fix_verified": true,
+      "r26_n5_fix_verified": true
+    }
   },
-  "ir45_status": "IR-45 [P0] OPEN; R25 partial fix (A/B/G1–G5 9/9); R26 WIP fixes N5 family; NOT closed/sign-off by verify; Lead 19:2x registered IR-45; manifest/open_ir still v29 (registration/v30 pending Lead/independent); R26 not in scope of R25 evidence",
-  "c4": "C+4 pinned 7539ff37 does NOT contain R23–R26 (ancestry verified; 57e69437 not ancestor of 7539ff37); C+4 remains frozen/deferred/not-acceptable/not-release-ready/no rebuild/no release; C+3 frozen/C+2 read-only; R20 HOLD",
+  "scope": {
+    "r24_to_r25_crates": "crates/l-borrow/src/check.rs + crates/lanc/tests/borrow_soundness.rs only (+416; 2 files)",
+    "r25_to_r26_crates": "crates/l-borrow/src/check.rs + crates/lanc/tests/borrow_soundness.rs only (+179/-34; 2 files); no other crates/Cargo/CI",
+    "r26_commit_stat": "12 files +265/-49 (HANDOFF/KNOWN_PITFALLS/check.rs/borrow_soundness/evidence-counts/ir-45 r26 doc/mainline docs/manifest/Gate/17/21)",
+    "r25_commit_stat": "13 files (+416 core/test; docs/status/evidence)",
+    "tests": "R25: 1799 total/borrow 67; R26: 1800 total/borrow 68; evidence 1804/6/1798/1800"
+  },
+  "gate": {
+    "r25": {
+      "window": "18:59:55-19:14:04",
+      "elapsed": "848.2s",
+      "result": "1799 passed/0 failed/6 ignored/146 lines; QEMU 8/8; TOTAL 34/0; QUALITY GATE PASSED; EVIDENCE COUNTS OK"
+    },
+    "r26": {
+      "window": "19:34:01-19:47:50",
+      "elapsed": "829.1s",
+      "result": "1800 passed/0 failed/6 ignored/146 lines; QEMU 8/8; TOTAL 34/0; QUALITY GATE PASSED; EVIDENCE COUNTS OK"
+    },
+    "note": "verify did not rerun full gate (no gate/lock grabbing); source R25/R26 docs + manifest; CI independently green"
+  },
+  "ci": {
+    "r25": {
+      "run": 51573236079,
+      "head": "57e69437",
+      "status": "completed/success",
+      "jobs": "4/4 success (linux-full, windows-latest, ubuntu-24.04-arm, ubuntu-latest)",
+      "only_ci": true,
+      "release_triggered": false,
+      "releases": 0,
+      "backfill": "1eac7c22 docs-only (7 files +13/-13); verified"
+    },
+    "r26": {
+      "run": 51578632026,
+      "head": "f646277b",
+      "status": "completed/success",
+      "jobs": "4/4 success (ubuntu-24.04-arm 11:49:09Z, ubuntu-latest 11:49:04Z, linux-full 11:55:41Z, windows-latest 12:02:16Z)",
+      "only_ci": true,
+      "release_triggered": false,
+      "releases": 0,
+      "backfill": "d8a5bb22 docs-only (7 files +20/-20: HANDOFF/ir-45 r26 doc/B6 log/manifest/Gate/17/21); verified at HEAD d8a5bb22",
+      "api": "run status/jobs via GitHub API; releases=[]; R26 doc §5 + backfill confirm only ci"
+    }
+  },
+  "d178_c4": {
+    "d178": "5f4b0ded (user chose A: no C+5 for now; C+4 frozen/archived; not accepted/no rebuild/no release/final DEFERRED; mainline continues R26-R40; next internal candidate at B6 40/40 or Gate-L milestone; C+3/C+2 untouched; no release/P0 no waiver/L2)",
+    "c4": "pinned 7539ff37 contains old IR-43/IR-45 (R22 code); C+4 does NOT contain R23/R24/R25/R26 (7539ff37 is ancestor of 57e69437 and f646277b; f646277b not ancestor of 7539ff37); C+4 frozen/deferred/no rebuild/no release; C+3 frozen/C+2 read-only; R20 HOLD",
+    "r26_not_in_c4": true
+  },
   "evidence": {
-    "archive": "Man大文件/ir45-verify-2026-12-24/ (62 files + SHA256SUMS at R25-residual stage: r25-rebuild/lanc.exe sha d1727035…, r24-rebuild/lanc.exe sha 21d77589…, cases 28, rust-cases 25, r12-r25/r24.json, rust-results.json, logs, r25-residual-repro.json)",
+    "archive": "Man大文件/ir45-verify-2026-12-24/ (R25 residual 62 files + R26: r26-rebuild/lanc.exe sha 06eee960…, verify-ir45-r26-repro.json, verify-ir45-r12-r26.json, r26-logs/; SHA256SUMS)",
     "docs": [
-      "docs/l9.5/verify-ir45-repro-2026-12-24.md",
-      "docs/l9.5/verify-ir45-repro-2026-12-24.json",
-      "docs/l9.5/verify-ir45-r12-r25.json",
-      "docs/l9.5/verify-ir45-r12-r24.json",
+      "docs/l9.5/verify-ir45-repro-2026-12-24.{md,json}",
+      "docs/l9.5/verify-ir45-r26-repro.json",
+      "docs/l9.5/verify-ir45-r12-{r25,r24,r26}.json",
       "docs/l9.5/verify-ir45-rust-results.json"
     ],
     "scripts": [
       "scripts/verify-ir45-repro.ps1",
-      "scripts/verify-ir45-cases/",
-      "scripts/verify-ir45-rust-cases/"
+      "scripts/verify-ir45-cases/ (28)",
+      "scripts/verify-ir45-rust-cases/ (25)"
     ]
   },
-  "verdict_partial": {
-    "r25_fix_verified": true,
+  "verdict": {
+    "r25_partial_fix_verified": true,
     "r25_nine_reject": true,
-    "r25_controls": true,
+    "r25_controls_13": true,
     "r25_r24_regression": true,
-    "r25_n5_residual_fn": [
-      "N5_cond_field_agg_rhs_first_write",
-      "N5a_single_field_agg_rhs_first_write",
-      "N5b_cond_agg_local_with_field_proj_first_write",
-      "N5c_cond_outer_agg_agg_rhs_first_write"
-    ],
-    "r25_n5_residual_confirmed": true,
-    "r24_baseline_fn_count": 7,
-    "r24_baseline_n5_residual_fn": [
-      "N5_cond_field_agg_rhs_first_write",
-      "N5a_single_field_agg_rhs_first_write",
-      "N5b_cond_agg_local_with_field_proj_first_write",
-      "N5c_cond_outer_agg_agg_rhs_first_write"
-    ],
-    "r12_11_11": true,
-    "rust_reject_9": "E0506 x9",
-    "rust_n5_4": "E0506 x4",
-    "conclusion": "R25 partial fix: 9/9 A/B/G1–G5 reject; controls/R24 regression/R12/Rust OK; N5/N5a/N5b/N5c remain FN on R25 (R24 baseline FN 7/9 + N5 4/4); IR-45 OPEN; R26 final pending commit/gate/CI/backfill"
-  }
+    "r25_n5_residual_fn": 4,
+    "r24_baseline_fn_class9": 7,
+    "r24_baseline_n5": 4,
+    "r26_n5_fixed": true,
+    "r26_nine_reject_preserved": true,
+    "r26_controls_13": true,
+    "r26_r24_regression": true,
+    "r26_r12_11_11": true,
+    "r25_r12_11_11": true,
+    "r26_borrow_soundness": 68,
+    "rust_9_reject": "E0506 x9",
+    "rust_n5": "E0506 x4",
+    "r26_ci_success": true,
+    "r26_backfill": "d8a5bb22",
+    "ir45_closed": false,
+    "signoff": false,
+    "next": "independent P24 R26 review -> v32/Lead IR-45 closure; verify does not close/sign off; C+4 frozen/deferred (D178); not release-ready"
+  },
+  "pending": [
+    "independent P24 R26 review / Lead IR-45 closure (v32/v33); verify no sign-off/close",
+    "R26 backfill verified; R26 CI only ci/release not triggered",
+    "D178: C+4 frozen archived; no C+5 now; next internal candidate B6 40/40 or Gate-L milestone",
+    "R27 next (not verified here); GAP-03/GL-11c/GAP-07/25 OPEN; R20 HOLD; no release/P0 no waiver/L2",
+    "manifest open_ir still v29 at HEAD d8a5bb22 (Lead sync v31/v32 pending); P24 pending"
+  ]
 }

@@ -54,3 +54,35 @@
 - 状态协调：Lead 已登记 IR-45；independent P23 `29c23e76`/v31（45 发现/CLOSED 28/OPEN 8；P0 4：IR-01/02/03/IR-45；R24 基线更正；N5 residual；R26 WIP）；verify 本报告与 P23/v31 一致；`status/manifest.json` 19:36 仍 v29（Lead 同步 v31 中）；以 Lead/independent 为准，verify 不自行改共享状态。
 - 限制：R24/R25 为临时独立构建（debug；sha 与 mainline 门构建不同）；R25 门未由 verify 重跑；R26 WIP 未构建/未复核；N5 探针来自 mainline WIP 探针（未提交；内容与 R26 doc 对应）；Rust 对照为等价翻译；单次；非全量 fuzz；非物理。
 - 待：**R26 提交 + 门 + CI + 回填** → verify 构建/复核 N5 族（应拒 E-BORROW-CONFLICT）+ R25 9/9 + R24 回归 + R-12 11/11 + Rust 对照 → 合并最终报告；IR-45 关闭由 independent/Lead（R26 独立复核后）；C+4 不涉及。
+
+---
+
+## 7. R26 最终复核（`f646277b`；R26 rebuild `06eee960…`；19:49–19:5x）——N5 族已修；R25 9/9 保持；IR-45 仍 OPEN（待 independent P24/Lead）
+
+- **R26 commit**：`f646277b`（`fix(gap-03): B6-R26/40——IR-45 候选族扩展：条件分支聚合 RHS 的字段投影/嵌套（N5/N5a/N5b/N5c FN 拒）`）；19:48:45 落库；范围：`git diff 57e69437..f646277b -- crates/` **仅 `crates/l-borrow/src/check.rs`（+143/-…；2 文件合计 +179/-34）+ `crates/lanc/tests/borrow_soundness.rs`（+70）**，无其它 crates/Cargo/CI；docs/status/evidence 另列（commit 共 12 文件 +265/-49）。
+- **R26 rebuild**：`git archive f646277b` → `C:\tmp\ir45-r26-src`；独立 target `C:\tmp\ir45-r26-target`；`cargo build --offline -p lanc` 成功（19:49:31）；二进制 **`06eee9602610ae89e32d9595a966a9b7b9cc5fad8712ed35e0a2c3dfff614d62`**（7,901,696B）；`lanc 0.1.0 (commit unknown); LLVM 23.1.7`；**未用 `target/debug`（R26 WIP/主线构建）**。
+- **R26 复核结果（`-N5Mode fixed`）**：
+  - **R25 A/B/G1–G5 9 类**：**9/9 拒**（E-BORROW-CONFLICT，对应 b3/c3/d3/y1/x/g/z）——R25 修复保持；
+  - **13/13 对照允**（G4b/K1–K3/K4–K7/K8–K12）；**R24 回归** old-a3 允 / new-b3 拒；
+  - **N5 族**：**N5/N5a/N5b/N5c 4/4 拒**（`无法写入 b3：它正被 &mut b3 借用`；`n5_fixed_ok=true`）→ **R26 修复 N5 族生效**；
+  - **`borrow_soundness` 68/68 passed**（R26 rebuild；`cargo test --offline -p lanc --test borrow_soundness`；8.12s；含 R25 9 类/R24 10 测试/R26 `conditional_aggregate_rhs_field_projection` 4 拒+4 允）；
+  - **R-12 11/11**（`verify-ir45-r12-r26.json`；sha `06EEE960…`；correct=11/11 mismatch=0 fp=0 fn=0）；
+  - **Rust 对照**：N5/N5a/N5b/N5c 4/4 **E0506**；R25 9/9 E0506；controls K8–K12/K1–K3/G4b/K7 rc=0（`verify-ir45-r26-repro.json` + `verify-ir45-r26-repro` 与 `verify-ir45-rust-results.json`）。
+- **R26 门 / CI / 回填（核）**：
+  - 全量门（R26 doc/manifest；verify 未重跑/不抢门锁）：**19:34:01–19:47:50（829.1s ≈13.8min）；1800 passed / 0 failed / 6 ignored / 146 行；QEMU 8/8 PASS；TOTAL 34 passed / 0 failed；QUALITY GATE PASSED；EVIDENCE COUNTS OK**；R26 `evidence-counts`：tests 1804 / ignored 6 / cargo_passed 1798 / gate_expected **1800**；`manifest.tests=1800`；`borrow_soundness=68`。
+  - CI **run `51578632026`**（head `f646277b`；created 19:48:21）：**completed/success（API 实查）**；4 job 全绿（`ubuntu-24.04-arm` 11:49:09Z、`ubuntu-latest` 11:49:04Z、`linux-full` 11:55:41Z、`windows-latest` 12:02:16Z）；head 仅 `ci`；**release 未触发**（`releases=[]`）；**回填 `d8a5bb22`** docs-only（7 文件 +20/-20：HANDOFF/ir-45 r26 doc/B6 log/manifest/Gate/17/21）；R25 CI `51573236079` success + 回填 `1eac7c22`（docs-only）；R26 回填见 JSON。
+  - 范围/发布：仅 `ci`（无 release；`releases=[]`；release.yml 停用）；无发布；P0 不 waiver；L2。
+- **C+4**：`7539ff37` 为 R25/R26 祖先；R26 非 `7539ff37` 祖先 → **C+4 不含 R23–R26**；C+4 冻结/deferred/不可验收/非 release-ready/不重打/不发布；C+3 冻结/C+2 只读；R20 HOLD。
+- **IR-45 状态**：**OPEN [P0]**（R25 部分修复→R26 修 N5 族；R26 修复经 verify 独立复核；**不代签/不关闭**；待 independent P24/Lead R26 独立复核→v32/v33 关闭；R26 门/CI/回填以独立/Lead 复核为准）；R24 基线 FN 7 类 + N5 4 类（合计 11 类）已更正/确认；R26 新增测试 68/1800；v31（P23）：45 发现/CLOSED 28/OPEN 8（P0 4：IR-01/02/03/IR-45）；`status/manifest` 19:48 仍 v29（Lead 同步 v31 中）；**不自行改共享状态**。
+- **限制**：R24/R25/R26 为临时 debug 构建（sha 与门构建不同；已注）；R26 门未由 verify 重跑；N5 探针来自 mainline `r26-probe`（R26 commit 后已随 `borrow_soundness.rs` 落库；verify 探针复制）；Rust 等价翻译；单次/非全量 fuzz；非物理。
+- **证据**：raw `Man大文件\ir45-verify-2026-12-24\`（+ R26：`r26-rebuild/lanc.exe`、`verify-ir45-r26-repro.json`、`verify-ir45-r12-r26.json`、`r26-logs/`；最终 SHA256SUMS）；docs `verify-ir45-repro-2026-12-24.{md,json}`、`verify-ir45-r26-repro.json`、`verify-ir45-r12-{r25,r24,r26}.json`、`verify-ir45-rust-results.json`；脚本 `scripts/verify-ir45-repro.ps1`、`scripts/verify-ir45-cases/`（28）、`scripts/verify-ir45-rust-cases/`（25）。
+---
+
+## 8. 最终状态（2026-12-24 20:1x；R26 CI/回填完成；D178；IR-45 仍 OPEN 待 P24）
+
+- **R26 复核完成**：R26 rebuild `06eee960…`（`f646277b`）：**R25 9/9 拒保持；N5/N5a/N5b/N5c 4/4 拒（E-BORROW-CONFLICT b3）；13/13 对照允；R24 回归 old 允/new 拒；R-12 11/11；`borrow_soundness` 68/68；Rust N5 4/4 E0506 / R25 9/9 E0506**；R26 门 829.1s/1800/0/6/146+QEMU 8/8（记录；verify 未重跑）；**CI `51578632026` completed/success（4/4 job 绿；head 仅 `ci`；release 未触发；`releases=[]`）；回填 `d8a5bb22` docs-only**（7 文件 +20/-20）。
+- **R25 部分修复/R26 残项修复均经 verify 独立复核**：R24 基线 FN 7 类（+N5 4 类=11）；R25 9/9 拒但 N5 4/4 FN；R26 N5 4/4 拒；R25/R26 测试 1799→1800、borrow 67→68；与 P23 `29c23e76`/v31 一致。
+- **IR-45 仍 [P0] OPEN**：**不代签/不关闭**；R26 复核后由 **independent P24** 独立复核 → Lead 决定关闭（v32/v33）；`status/manifest` 20:06:57（`d8a5bb22`）stage 已标 "IR-45 仍 OPEN 待 independent P24 复核"；`open_ir` 仍 v29（Lead 同步 v31/v32 中）；verify 不自行改共享状态。
+- **D178（`5f4b0ded`；用户选 A）**：**暂不做 C+5**；**C+4 冻结留档**（不验收/不重打/不发布/final DEFERRED）；**C+4 不含 R23–R26**（`7539ff37` 为 R25/R26 祖先；R26 非其祖先）；下一内部候选等 B6 40/40 或 Gate-L 里程碑；C+3 冻结/C+2 只读；R20 HOLD；R27 待续；不发布/P0 不 waiver/L2。
+- **证据**：raw `Man大文件\ir45-verify-2026-12-24\`（R26 文件已加；最终 SHA256SUMS 更新）；`verify-ir45-repro-2026-12-24.{md,json}`（最终）、`verify-ir45-r26-repro.json`、`verify-ir45-r12-{r25,r24,r26}.json`、`verify-ir45-r26-repro.json`、`verify-ir45-rust-results.json`；`scripts/verify-ir45-repro.ps1`、`cases/` 28、`rust-cases/` 25。
+- **待**：independent P24 R26 复核/IR-45 关闭（v32/v33）；R27 起（非本任务）；C+4 冻结留档；GAP-03/GL-11c/GAP-07/25 OPEN；R20 HOLD；不发布/P0 不 waiver/L2。

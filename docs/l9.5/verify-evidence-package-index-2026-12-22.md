@@ -425,3 +425,7 @@ powershell -NoProfile -ExecutionPolicy Bypass -File scripts\install-verify-artif
 ### 5.21bd IR-45 R25 residual 证据（2026-12-24 19:4x；task-58）
 
 - `verify-ir45-repro-2026-12-24.{md,json}`、`verify-ir45-r12-{r25,r24}.json`、`verify-ir45-rust-results.json`、`scripts/verify-ir45-repro.ps1`、`scripts/verify-ir45-cases/`（28）、`scripts/verify-ir45-rust-cases/`（25）；raw `Man大文件/ir45-verify-2026-12-24/`。R25 部分修复（9/9 拒；N5 residual 4/4 FN）；R24 基线 FN 7 类；R26 待提交/门/CI/回填后复核；IR-45 OPEN；C+4 不涉及；不代签/不关闭；L2。
+
+### 5.21be IR-45 R26 final 证据（2026-12-24 20:1x；task-58 最终）
+
+- `verify-ir45-repro-2026-12-24.{md,json}`（最终：R25 residual + R26 fixed）、`verify-ir45-r26-repro.json`、`verify-ir45-r12-{r25,r24,r26}.json`、`verify-ir45-rust-results.json`；raw `Man大文件/ir45-verify-2026-12-24/`（R25/R24/R26 重建 + cases/rust/logs + SHA）。R26 N5 4/4 拒；R25 9/9；R24 回归；R12 11/11；Rust E0506；R26 CI 51578632026 success + 回填 d8a5bb22；IR-45 仍 OPEN 待 P24；D178 C+4 冻结/deferred；不代签；L2。
