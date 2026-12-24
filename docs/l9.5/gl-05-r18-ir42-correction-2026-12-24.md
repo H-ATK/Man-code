@@ -18,7 +18,7 @@
 - **R21 CI run `51512273795` = success**（仅 `ci`；release 未触发；dev-latest 无新增）+ **回填 `dd410ec0`**。
 - **docs R-12 更正** `d83dba06`（非 R20）+ manifest/verify 接受；本轮 task-45 继续同步。
 - **R18/R19/R20/R21 构建二分复现确认**（R22 矩阵 + P21b 独立复跑一致）。
-- **P21b 关闭 IR-42**（`0693c4c3`）；**GAP-03/GL-11c 仍 OPEN/P0 不 waiver**；**R20 仍 HOLD/不 backfill/不 clean（非引入者）**；**C+3 冻结；C+4 未定/待用户决定**。
+- **P21b 关闭 IR-42**（`0693c4c3`）；**GAP-03/GL-11c 仍 OPEN/P0 不 waiver**；**R20 仍 HOLD/不 backfill/不 clean（非引入者）**；**C+3 冻结；C+4 已启动为内部候选（D167；pinned 7539ff37；见手册第 18 章/README §13；未完成验收/非 release-ready；Linux clean VM/final pending）**。
 - **R21 后残余风险（非阻断关闭；R22+ 探针）**：条件/循环内 `vec_push` 仍 `vec_ambig` → R18 类场景可能仍 FP；R1 静态回退在其它非直线块缺失场景可能仍 FP；`straight_blocks` 依赖块遍历=执行顺序假设。
 
 ## 3. IR-41 / FI-FIND-05 / B04 / 29FI（P21b）
@@ -26,15 +26,15 @@
 - **IR-41 → CLOSED_BY_REVIEW（P1）；FI-FIND-05 关闭**：P20b clean Win11 VM **Fresh/A/B/L 全 PASS**（failed_checks=[]；A/B：中断→重装→单一 `unins000`、reg/菜单 target=`unins000.exe`、卸载 exit0、prefix/unins/menu/reg/path 全清；L：旧 C3 中断→fixed 新装→单一 `unins000`→零残留；4 份 unins 日志 `Removed all? Yes`；145 仅自身 in-use 重试无残留）；raw `C:\ManVM\winfi-b04-p20b\` + 归档 `Man大文件\winfi-round2-2026-12-24\b04-p20b-results\`；verify `8aeed473`/`verify-b04-repair-496-p20b-*` PASS 4/4；P21b 评审核验。
 - **B04 fixed-build → `EXECUTED_VERIFY`（限定；非 C+3）**：full-fix `feb2fe1d…`（repair `89e7dfbe`/`4c014919`：`[InstallDelete]`+`[UninstallDelete]`；full-fix docs `297df6c0`）；**C+3/E4 旧构建（旧 C3 `fb79f43c…`）B04 仍 PARTIAL**（C+3 冻结未重打，不回溯）。
 - **29FI → 采纳 `28/1/0/0`**：B04 fixed-build PASS（**非 C+3**）；E03 PARTIAL；C+3/E4 旧构建 B04-PARTIAL 保留；**非 29/29**。
-- **readiness c3**：保持 `4/24/0/4/1/0`（C+3 候选未变；不因 post-C 修复上调）；**C+4 未定/待用户决定**（范围/构建/干净 VM 复测/29FI+readiness 重算均未启动；不代签）。
+- **readiness c3**：保持 `4/24/0/4/1/0`（C+3 候选未变；不因 post-C 修复上调）；**C+4 已启动为内部候选**（D167；pinned `7539ff37`；archive `candidate-c4-7539ff37`；Windows clean VM P20b+图标 4/4；audit 24/24；29FI 28/1；readiness 4/24；**Linux clean VM/final pending**；未完成验收/非 release-ready；最终验收待 P22/Lead/用户；不代签）。
 - **v26**：**42 发现；CLOSED_BY_REVIEW 26；CWL 1；FIXED 4；PARTIAL 4；OPEN 7（P0 3：IR-01/02/03；P1 0；P2 4：IR-28/29/35/38）**；IR-39/40 CLOSED；dev-latest 已删/无 Release；发布冻结；无发布；P0 不 waiver；L2；F-03/F-02 OPEN；F-04 CWL；Gate-L 未过；1.0 未完成。
 
 ## 4. 手册/教程/示例/HTML（本轮 task-45）
 
 - 教程 §7.2、15 章 §15.3、14 章、README §9–§12、sync §10/§11、requests、plan §19–§21、本文件、`gl-06`/`docs/l7/dogfood-report`/`gl-07`：全部更新为 **IR-42 CLOSED_BY_REVIEW（非 R20；R5+R1；R18 依赖；R18/R19/R20 受影响；R21 修复；R22 矩阵；P21b）**、**IR-41 CLOSED_BY_REVIEW**、**B04 fixed-build / C+3 旧 B04-PARTIAL**、**29FI 28/1（非 C+3；非 29/29）**、**v26**、**R22/R23**、**C+4 未定**。
 - **不写**：GL-05/06/07 关闭；29/29；发布；R20 clean 收口；C+4 已启动/已批准。示例 19 仍按轮分函数；**34/34**（P21b 后 R21 12:29:00 构建重跑 → `gl-05-manual-verify-2026-12-24-p21b.json`；教程 19/19 → `-p21b`；片段 33/33 → `-p21b`；仅新快照，不改变 GL-05 未关闭）。
-- **HTML（当前）**：**317,442 B**；SHA256 **`3e1ec92a60334c9b724eaf88e458737c3a89dd63f9e2fe78b357963b7774d746`**；mtime **2026-12-24 13:27:44**；对应 md **141,460 B@13:27:44**；含 IR-42 CLOSED + 29FI 28/1 + v26/R22 状态；新一期增量待 P21c/Lead 复评；IR-13 旧覆盖不变。
-- **归档**：`Man大文件\manual-html-archive-2026-12-24\` 现 **7 份 HTML**（306,698/`10f743b9…`、307,605/`c32f8156…`、312,043/`0d46e05d…`、314,704/`90db3fa1…`、316,467/`c3b87491…`、318,122/`254477a1…`、**317,442/`3e1ec92a…`（当前）**）+ `README.md`/`SHA256SUMS.txt`（复算全部 MATCH）；大文件不入库；详见 `gl-05-html-archive-2026-12-24.md`。
+- **HTML（当前；task-50 后）**：**318,127 B**；SHA256 **`11eaa7645bbeb959bc2c852299568d221f01ddc466b43523459b7d7f30530d69`**；mtime **2026-12-24 17:22:38**；对应 md **142,012 B@17:22:38**；含 IR-42 CLOSED + 29FI 28/1 + v26/R22 状态；新一期增量待 P21c/Lead 复评；IR-13 旧覆盖不变。
+- **归档**：`Man大文件\manual-html-archive-2026-12-24\` 现 **8 份 HTML**（306,698/`10f743b9…`、307,605/`c32f8156…`、312,043/`0d46e05d…`、314,704/`90db3fa1…`、316,467/`c3b87491…`、318,122/`254477a1…`、317,442/`3e1ec92a…`、**318,127/`11eaa764…`（当前）**）+ `README.md`/`SHA256SUMS.txt`（复算全部 MATCH）；大文件不入库；详见 `gl-05-html-archive-2026-12-24.md`。
 
 ## 5. GL-07 契约现状（2026-12-24 13:27 复跑；只读，不改 18/核心）
 

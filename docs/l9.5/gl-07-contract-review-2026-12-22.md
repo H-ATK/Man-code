@@ -165,3 +165,9 @@ powershell -NoProfile -ExecutionPolicy Bypass -File scripts\contract-all.ps1 -Ch
 - `contract-all -CheckOnly` → **0 fail / 2 warn / 5 info（PASS；areas 全 PASS）**：warn=①`termcheck` 不在 `--help`（**R-03** 仍在）②`binary_stale`（lanc 12:29:00 < 最新 crate 源 13:07:25；瞬态，R22/R23 重建后复跑）；证据 `gl-07-contract-diff-2026-12-24-p21b.{md,json}`。
 - `contract-bi -CheckOnly` → **0 fail / 1 warn / 3 info（PASS）**：warn=`hashmap_entries` 仅在 03 不在 18 §7（**R-11** 仍在）；证据 `gl-07-bi-contract-2026-12-24-p21b.{md,json}`。
 - 状态：**IR-42 → CLOSED_BY_REVIEW（P0）**；IR-41 → CLOSED_BY_REVIEW（P1）；B04 fixed-build EXECUTED_VERIFY（限定；非 C+3）；29FI 28/1；v26 42/CLOSED 26/OPEN 7（P0 3）；R22 `a62031e6`（CI 待回填）；R20 HOLD；C+3 冻结/C+4 未定；**GL-07 未关闭**；R-03/R-11 待 Lead/设计 owner；不改 18/03/核心；不宣称 0 warn；不发布；P0 不 waiver；L2。
+
+## 0.5 2026-12-24 17:19 复核（task-50；C+4/D171/D174 同步；只读，不改 18/核心）
+
+- `contract-all -CheckOnly` → **0 fail / 2 warn / 5 info（PASS；areas 全 PASS）**：warn=①`termcheck` 不在 `--help`（**R-03** 仍在）②`binary_stale`（lanc 12:29:00 < 最新 crate 源 13:07:25；瞬态，待重建后复跑）；证据 `gl-07-contract-diff-2026-12-24-c4.{md,json}`。
+- `contract-bi -CheckOnly` → **0 fail / 1 warn / 3 info（PASS）**：warn=`hashmap_entries` 仅在 03 不在 18 §7（**R-11** 仍在）；证据 `gl-07-bi-contract-2026-12-24-c4.{md,json}`。
+- 状态：**C+4 内部候选**（pinned `7539ff37`；Windows clean VM P20b+图标 4/4；audit 24/24；29FI 28/1；readiness 4/24；**Linux clean VM/final pending**；未完成验收/非 release-ready/未发布）；**D171** BOMB-01=1.0 全清单（A）；**D174** 优化线删除/停止、不优化、默认/兼容性不变；**R-03/R-11 延后/不纳入 C+4**、待 Lead/设计 owner；binary_stale 待重建；不改 18/03/核心；不宣称 0 warn；**GL-07 未关闭**；不发布；P0 不 waiver；L2。
