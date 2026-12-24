@@ -177,3 +177,5 @@
 - 证据：`verify-r12-ir42-r20-2026-12-24.{md,json}`、`verify-r12-ir42-r21-wip-2026-12-24.{json,raw.txt}`、`scripts/verify-r12-ir42-repro.ps1`、`scripts/verify-r12-cases/`。
 
 - **R21/P20b 更新（2026-12-24 13:4x）**：R21 `4c6c80c2` 已提交/门过；verify R21 构建 12:29:00 在 11 用例 **11/11 正确**（正式验收证据）；R21 CI/回填待；R20 CI run success 但 HOLD/不 backfill/不 clean；归因冲突待 independent P21；IR-42 仍 OPEN；**29FI 27/2/0/0 不变**（R-12/IR-42 属 GAP-03/GL-11c 非 29FI）。B04 repair-496 证据已审（31 ALL PASS；full TEMP `feb2fe1d…` A/B/fresh 零残留）；**P20b 干净 VM 待跑**；B04 保持 PARTIAL；IR-41/FI-FIND-05 P1 不关闭；C+3 不受影响。
+
+- **P21 定论（2026-12-24 13:2x）**：IR-42 **非 R20 回归**（P20 撤回；R5 `c318feaa` + R1 `4eec1911` 既有；R18 依赖；R18/R19/R20 受影响；R20 非引入者）；R21 修复 verify 11/11 + P21 24/24；**IR-42 仍 OPEN**（R21 CI run 51512273795 in_progress/回填待；docs R-12 更正；R18/R19 确认或代码链接受；P21b）；R20 HOLD/不 backfill/不 clean；**29FI 27/2/0/0 不变**（R-12/IR-42 属 GAP-03/GL-11c 非 29FI）；B04 P20b 待跑；C+3 不受影响；P0 不 waiver；L2。

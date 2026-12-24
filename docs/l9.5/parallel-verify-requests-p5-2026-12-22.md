@@ -413,3 +413,9 @@
 - **归因冲突未定案**：P20 判 R20 回归 vs R21 分诊非 R20（R5 非入口块 vec_push + R18 依赖 + R1 静态回退）；R21 机制自洽但无 R19/R20 构建/二分实证；P20 为相关性推断；待 **independent P21**；IR-42 仍 OPEN；GAP-03/GL-11c OPEN；R20 HOLD；C+3 不受影响。
 - **B04 repair-496**：`89e7dfbe`/`4c014919`（`[InstallDelete]`+`[UninstallDelete]` unins???.exe/.dat）；smoke **31 ALL PASS**；full TEMP `feb2fe1d…` 91,348,943B A/B/fresh 零残留；基线 F2P；证据已审。**P20b 待干净 VM**：`scripts/verify-winfi-b04-p20b.ps1`（Fresh/A/B/L；重装单一 `unins000`、reg/菜单 target=`unins000.exe`、卸载 exit0、prefix/unins/menu/reg/path 全清；双卸载器或残留=FAIL）；归档 `Man大文件/winfi-round2-2026-12-24/b04-p20b/`；需 Lead/用户 VM；B04 保持 PARTIAL；IR-41 P1 不关闭；C+3 不动。
 - 29FI 27/2；readiness 4/24；v24 42/OPEN 9（P0 4）；F-03/F-02 OPEN；不写 29/29/全过/发布；P0 不 waiver；L2。
+
+### P21-IR42（P21 定论非 R20；IR-42 仍 OPEN；2026-12-24 13:2x）
+
+- **P21 `60cdf009`**：IR-42 **非 R20 回归**（R5 `c318feaa` 非入口块 vec_push + R1 `4eec1911` 静态回退既有；R18 依赖；R18/R19/R20 受影响；R20 非引入者）；**P20 “R20 回归高置信”撤回**；R21 修复验证 **verify 11/11 + P21 24/24**；门 805.9s/1795/borrow 63。
+- **IR-42 仍 OPEN**：待 R21 CI run `51512273795` 完成/回填（verify API 13:02 `in_progress`；git 无 R21 backfill）、docs R-12 更正（task-42；manifest ir42 title 仍旧）、R18/R19 复现确认或代码链接受（P21 代码链已给）、P21b/Lead；IR-42 关闭由 independent/Lead；**R20 HOLD/不 backfill/不 clean**；GAP-03/GL-11c OPEN；P0 不 waiver；C+3 不受影响。
+- 证据：`verify-r21-ir42-2026-12-24.{md,json}` §5；P21 报告 `independent-review-p21-ir42-attribution-r21-b04-2026-12-24.md`；v25 42/CLOSED 24/OPEN 9（P0 4）。

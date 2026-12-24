@@ -106,20 +106,34 @@
     "p20": "R20 回归高置信（a78dbcee；R20 diff + R18/R19 对照；R19 vs R20 重建/二分待主线）",
     "r21_triage": "非 R20：R5 起非入口块 vec_push 映射缺失（bi!=0 仅入口块登记）+ R18 引入依赖 + R1 静态 holder_base 回退；R18/R19 应同复现；R21 doc 注明 P20 的 R20 回归待 R19 构建确认",
     "verify_audit": "R21 机制代码路径自洽且与 P20 观察方向一致；但“非 R20”无 R19/R20 构建/二分实证落库（R19/R20 二进制未留存；仅 R21 12:29 构建）；P20“R20 回归”为相关性推断，R21“非 R20”为代码路径推断；两者均缺 R19/R20 实测 → 归因未定案；待 independent P21 以 R18/R19/R20/R21 构建跑 P20 用例统一；R20 保持 HOLD 与归因无关；IR-42 仍 OPEN；docs R-12 归因措辞待 P21 更正",
-    "verify_stand": "R21 修复本身已验证（11/11+4 新回归测试+门）；归因不由 verify 定；不写最终归因；不关 IR-42/GAP-03/GL-11c；P0 不 waiver"
+    "verify_stand": "R21 修复本身已验证（11/11+4 新回归测试+门）；归因不由 verify 定；不写最终归因；不关 IR-42/GAP-03/GL-11c；P0 不 waiver",
+    "resolution": "P21 60cdf009 定论：非 R20；P20 撤回；R5 c318feaa + R1 4eec1911；R18 依赖；R18/R19/R20 受影响；R21 修复验证（verify 11/11 + P21 24/24）；verify 接受；IR-42 仍 OPEN（CI/backfill、docs 更正、R18/R19 确认/代码链接受、P21b）"
   },
   "impact": {
     "c3": "C+3 E4 9b504a93 不含 R16–R21；C+2/C+3 sums 未变（88ff6f05…/98d3fd81…）；C+3 内部冻结/不发布；B6 不入 C+3",
-    "counts": "v24 42/CLOSED 24/OPEN 9（P0 4：IR-01/02/03/42；P1 1：IR-41；P2 4：IR-28/29/35/38）；29FI 27/2/0/0 不变；readiness 4/24/0/4/1/0 不变；F-03/F-02 OPEN；无发布；P0 不 waiver；L2",
+    "counts": "v25 42/CLOSED 24/OPEN 9（P0 4：IR-01/02/03/42；P1 1：IR-41；P2 4：IR-28/29/35/38）；29FI 27/2/0/0；readiness 4/24/0/4/1/0；F-03/F-02 OPEN；C+3 不含 R16–R21 不受影响；无发布；P0 不 waiver；L2",
     "b04": "repair-496 证据已审；P20b 干净 VM 待跑（verify-b04-repair-496-p20b-2026-12-24.*）；B04 PARTIAL；IR-41 P1 不关闭"
   },
   "needs": [
-    "independent P21 归因统一（R18/R19/R20/R21 构建/二分）",
-    "R21 CI + 回填（带修复/回归/门/CI；clean 由 Lead/independent）；R20 保持 HOLD/不 backfill",
-    "IR-42 关闭由 independent/Lead；GAP-03/GL-11c 仍 OPEN",
-    "B04：P20b clean VM（需 Lead/用户）+ independent；IR-41 P1 不关闭"
+    "R21 CI run 51512273795 完成 + R21 backfill（带修复/回归/门/CI；clean 由 Lead/independent）；R20 保持 HOLD/不 backfill",
+    "docs task-42 R-12 归因更正（非 R20；R5+R1；R18 依赖；R18/R19/R20 受影响；P20 撤回）；manifest ir42 title 待 Lead 同步",
+    "R18/R19 复现确认（可选；P21 §1.3）或代码链接受（P21 已给）；P21b/Lead",
+    "IR-42 关闭由 independent/Lead；GAP-03/GL-11c 仍 OPEN；不写 R20 clean/29-29/发布；P0 不 waiver",
+    "B04：P20b clean VM 待用户/Lead 跑→verify 复核；IR-41 P1 不关闭"
   ],
   "limits": [
     "verify 未构建/未跑门/CI；R21 门/CI 为主线与 Lead 证据；归因待 P21；R20 HOLD；不写 29/29/全过/R20 clean/发布；P0 不 waiver；L2"
-  ]
+  ],
+  "p21_final": {
+    "at": "2026-12-24T13:2x+08:00",
+    "p21_commit": "60cdf009（independent P21/task-41）",
+    "attribution_final": "非 R20 回归（P21 独立代码链核验；P20“R20 回归高置信”撤回/更正）：R5 c318feaa（非入口块 vec_push 仅入口登记 bi!=0）+ R1 4eec1911（静态 holder_base 回退）既有；R18 681d8c10 引入字段到字段 Vec 传播并依赖该映射；R18/R19/R20 均受影响，R20 非引入者；R21 4c6c80c2 修复（直线块+映射门控）；P21 24/24 + verify 11/11 一致",
+    "verify_accept": "verify 接受 P21 定论；supersedes verify-r21-ir42 2026-12-24 §3“归因未定案”；verify 原审查正确指出“缺 R19/R20 重建/二分实证”；P21 以代码链（R5/R1 提交 -S 证据 + R20 diff 对照 + P20 对照集不含 prior-q 组合）完成归因；R18/R19 构建复现仍可作可选确认（P21 §1.3；verify 不构建）；P20 撤回；不写“R20 回归”为最终",
+    "ir42_status": "**仍 OPEN**（未达关闭条件；不提前关闭）：fix 已验证（R21 gate + verify 11/11 + P21 24/24）；待 ①R21 CI run 51512273795 完成 + R21 backfill；②R18/R19 复现确认或代码链接受（P21 代码链已给；Lead/independent 接受口径）；③docs R-12 更正（task-42：由“R20 回归高置信/嫌疑”改“非 R20”；P21 指 docs task-40 仍写 R20）；④P21b/Lead 复核；IR-42 关闭由 independent/Lead",
+    "r21_ci": "verify 查询 GitHub API（13:02）：run 51512273795（head 4c6c80c2；created 12:49:08）status=in_progress、conclusion=null；未 success；R21 backfill 未落（git 无 backfill commit；manifest R21 CI 待回填）；后续 4c014919/073e6545 CI 亦待；R21 clean 收口未完成",
+    "r20": "R20 CI run 51507322840 success（仅 ci）但 HOLD：含 IR-42 既有缺陷（非 R20 引入）→ 不 clean 收口/不 backfill；无 R20 backfill",
+    "r18_r19": "R18/R19 构建未留存；P21 不构建；建议可选 worktree 构建 R19 94fd5592 / R18 681d8c10 跑 verify 11 用例（预期同 FP/FN）；非关闭必需若代码链接受；verify 不构建/不抢门",
+    "docs_corrections_pending": "docs task-42（R-12 归因措辞：gl-05-r18-ir42-correction/sync/requests/plan/19 D159/D161 等“R20 回归高置信/嫌疑”→“非 R20 回归（R5+R1 既有；R18 依赖；R18/R19/R20 受影响；P20 撤回）”）；manifest ir42 title 仍旧（R20 regression）待 Lead 同步；AGENTS 已 D163；verify 不改 docs task-40/状态",
+    "counts": "v25：42 发现/CLOSED 24/OPEN 9（P0 4：IR-01/02/03/42；P1 1：IR-41；P2 4：IR-28/29/35/38）；R21 修复验证 24/24+11/11；29FI 27/2；readiness 4/24；C+3 不含 R16–R21 不受影响；F-03/F-02 OPEN；P0 不 waiver；L2"
+  }
 }
