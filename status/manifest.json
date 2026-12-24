@@ -7,15 +7,15 @@
   "auto_round_status": "B6-R20 完成（GAP-03 双重/多重引用链；borrow_soundness 62；测试 1794；门 1794/0/6/146+QEMU 8/8；R20 CI 待回填）；B6-R21–R40 自动继续（goal max=40 active）",
   "handoff_doc": "C:/Users/20823/Desktop/Man语言开发/规划清单/Man交接清单.md（2026-12-19 迁入项目仓；滚动交接清单：每轮结束直接覆盖“进行到哪一步/下一步做什么”；无 workspace 镜像；已列入 workspace 恢复清单检查）",
   "final_audit": "docs/l9.5/final-audit-2026-12-18-100.md（100/100 收口审计：91–100 已完成/未做/问题/继续方式；Gate-L 未过、无发布；额度用尽→自动轮次停止，需用户续期后从第 243 轮继续）；90/90 见 docs/l9.5/final-audit-2026-12-18-90.md；80/80 见 docs/l9.5/final-audit-2026-12-18-80.md；70/70 见 docs/l9.5/final-audit-2026-12-17-70.md；60/60 见 final-audit-2026-12-17-60.md；50/50 见 final-audit-2026-12-16-50.md",
-  "updated_at": "2026-12-24T12:14:13+08:00",
+  "updated_at": "2026-12-24T12:25:00+08:00",
   "commit": "c5f02341",
   "docs_commit": "4071026d",
   "worktree_clean": false,
   "worktree_notes": "2026-12-24 12:1x：B6-R20 门尝试1 通过（11:57:44–12:14:00/976.5s/1794/0/6/146/QEMU 8/8 PASSED；TOTAL 29/29；R20 CI 待回填）。｜2026-12-24 11:5x：B6-R20 实现/测试完成（GAP-03 双重/多重引用链；borrow_soundness 62；测试 1794；门/CI 待回填）。｜2026-12-24 11:4x：R19 回填——R19（94fd5592）ci success（仅 ci；release 未触发；4 job 全绿）；门尝试1 11:12:27–11:27:55/927.9s/1793/0/6/146/QEMU 8/8 PASSED；B6-R20 待续（自动）。｜2026-12-24 11:2x：B6-R19 门尝试1 通过（11:12:27–11:27:55/927.9s/1793/0/6/146/QEMU 8/8 PASSED；TOTAL 29/29；R19 CI 待回填；窗口无他人提交）。｜2026-12-24 11:1x：用户 11:0x 恢复（goal active → R19 续跑；D151 暂停解除）；B6-R19 实现/测试完成（GAP-03 字段到字段数组/聚合移动；borrow_soundness 61；测试 1793；门/CI 待回填）。｜2026-12-24 09:0x：B6-R18 回填（681d8c10 ci success 仅 ci；门 1134.3s/1792/0/6/146+QEMU 8/8；TOTAL 29/29）；**用户 08:4x 要求本轮结束后暂停 → 自动续轮暂停，B6 R1–R18/40 收口，R19–R40 待恢复**。｜2026-12-24 08:4x：B6-R18 门尝试1 通过（08:28:56–08:47:51/1134.3s/1792/0/6/146/QEMU 8/8 PASSED；TOTAL 29/29；R18 CI 待回填；用户指示本轮结束后暂停 → 收口后暂停自动续轮）。｜2026-12-24 08:5x：B6-R18 实现/测试完成（GAP-03 字段到字段 Vec 移动；borrow_soundness 60；测试 1792；门/CI 待回填）。｜2026-12-24 08:2x：R17 回填——R17（08ff3d6b）ci success（仅 ci；release 未触发；4 job 全绿）；门尝试1 07:55:28–08:08:12/764.5s/1791/0/6/146/QEMU 8/8 PASSED；B6-R18 待续（自动）。｜2026-12-24 08:0x：B6-R17 门尝试1 通过（07:55:28–08:08:12/764.5s/1791/0/6/146/QEMU 8/8 PASSED；TOTAL 29/29；R17 CI 待回填；窗口含 verify task-24 Windows round2 落库）。｜2026-12-24 08:0x：B6-R17 实现/测试完成（GAP-03 多级移动链只重挂当前值事实；borrow_soundness 59；测试 1791；门/CI 待回填）。｜2026-12-24 07:5x：R16 回填——R16（688ca501）ci success（仅 ci；release 未触发；4 job 全绿）；门尝试1 07:22:24–07:34:55/750.2s/1790/0/6/146/QEMU 8/8 PASSED；IR-39 CLOSED（v20；dev-latest 已删）；B6-R17 待续（自动）。｜2026-12-24 07:3x：B6-R16 门尝试1 通过（07:22:24–07:34:55/750.2s/1790/0/6/146/QEMU 8/8 PASSED；R16 CI 待回填；窗口含 Lead D142/D143、independent P17/P18、verify 任务）。｜2026-12-24 07:3x：B6-R16 实现/测试完成（GAP-03 移动/字段移动重挂；borrow_soundness 58；测试 1790；门/CI 待回填）。｜2026-12-24 07:1x：R15 回填——R15（83e45f74）ci success（仅 ci；release 未触发；4 job 全绿）；门尝试2 06:44:42–06:57:03/741.2s/1789/0/6/146/QEMU 8/8 PASSED；B6-R16 待续（自动）。｜2026-12-24 07:0x：B6-R15 完成并提交（GAP-03 重赋值清旧映射/旧贷款；borrow_soundness 57；测试 1789；门尝试1 失败 dyn_storage 首定义误杀→修，尝试2 06:44:42–06:57:03/741.2s/1789/0/6/146/QEMU 8/8 PASSED；R15 CI 待回填）。｜2026-12-24 06:4x：B6-R15 实现/测试完成（GAP-03 重赋值清旧映射/旧贷款；borrow_soundness 57；测试 1789；门/CI 待回填）。｜2026-12-24 06:2x：R14 回填——R14（53cbc4e8）ci success（仅 ci；release 未触发；4 job 全绿）；门尝试1 05:48:34–06:01:34/780.2s/1788/0/6/146/QEMU 8/8 PASSED；H3 已由 Lead D139–D141 双复核验收（SOAK PASSED、E02 EXECUTED_VERIFY、IR-24 CLOSED_BY_REVIEW、29FI 23/6/0/0；以 19/AGENTS 为准）；B6-R15 待续（自动）。｜2026-12-24 06:0x：B6-R14 完成并提交（GAP-03 运行时下标多基保守化；borrow_soundness 56；测试 1788；门尝试1 05:48:34–06:01:34/780.2s/1788/0/6/146/QEMU 8/8 PASSED；R14 CI 待回填）；H3 8h 窗口约 06:02 到点（待复核）。｜2026-12-24 05:5x：B6-R14 实现/测试完成（GAP-03 运行时下标多基保守化；borrow_soundness 56；测试 1788；门/CI 待回填）；H3 8h 窗口约 06:02 到点（待 Lead/verify 复核；未复核不更新 E02/IR-24/29FI）。｜2026-12-24 05:4x：R13 回填——R13（31494a33）ci success（仅 ci；release 未触发；4 job 全绿）；门尝试1 05:08:54–05:20:49/714.9s/1787/0/6/146/QEMU 8/8 PASSED；H3 8h 窗口约 06:02 到点（待复核）；B6-R14 待续（自动）。｜2026-12-24 05:2x：B6-R13 完成并提交（GL-11c 浮点查找；checks 406/1 ignored；测试 1787；门尝试1 05:08:54–05:20:49/714.9s/1787/0/6/146/QEMU 8/8 PASSED；R13 CI 待回填）；H3 8h 窗口约 06:02 到点（待复核）。｜2026-12-24 05:1x：B6-R13 实现/测试完成（GL-11c 浮点查找；checks 406/1 ignored；测试 1787；门/CI 待回填）；H3 8h 窗口约 06:02 到点（待 Lead/verify 复核；未复核不更新 E02/IR-24/29FI）。｜2026-12-24 04:5x：R12 回填——R12（5783cd28）ci success（仅 ci；release 未触发；4 job 全绿；CI 约 24min）；门尝试1 04:23:49–04:35:54/724.2s/1786/0/6/146/QEMU 8/8 PASSED；H3 8h 窗口约 06:02 到点（待复核）；B6-R13 待续（自动）。｜2026-12-24 04:4x：B6-R12 完成并提交（GL-11c `vec_sort(f64/f32)`；checks 405/1 ignored；测试 1786；门尝试1 04:23:49–04:35:54/724.2s/1786/0/6/146/QEMU 8/8 PASSED；R12 CI 待回填）；H3 8h 窗口约 06:02 到点（待复核）。｜2026-12-24 04:3x：B6-R12 实现/测试完成（GL-11c `vec_sort(f64/f32)` NaN 最大总序；checks 405/1 ignored；测试 1786；门/CI 待回填）；H3 8h 窗口约 06:02 到点（待 Lead/verify 复核；未复核不更新 E02/IR-24/29FI）。｜2026-12-24 04:1x：R11 回填——R11（dfa4fd7d）ci success（仅 ci；release 未触发；4 job 全绿）；门尝试1 03:52:33–04:04:26/713.3s/1785/0/6/146/QEMU 8/8 PASSED；H3 8h 窗口约 06:02 到点（待复核）；B6-R12 待续（自动）。｜2026-12-24 04:1x：B6-R11 完成并提交（GL-11c `Vec<String>` 查找；checks 404/1 ignored；测试 1785；门尝试1 03:52:33–04:04:26/713.3s/1785/0/6/146/QEMU 8/8 PASSED；R11 CI 待回填）；H3 8h 窗口约 06:02 到点（结果待 Lead/verify 复核；未复核不更新 E02/IR-24/29FI）。｜2026-12-24 03:5x：B6-R11 实现/测试完成（GL-11c `Vec<String>` 查找；checks 404/1 ignored；测试 1785；门/CI 待回填）；H3 8h 窗口约 06:02 到点（待 Lead/verify 复核；未复核不更新 E02/IR-24/29FI）。｜2026-12-24 03:4x：R10 回填——R10（fd94443c）ci success（仅 ci；release 未触发；4 job 全绿）；门尝试1 03:20:25–03:32:23/717.7s/1784/0/6/146/QEMU 8/8 PASSED；H3 运行中（未复核不更新 E02/IR-24/29FI）；B6-R11 待续（自动）。｜2026-12-24 03:3x：B6-R10 完成并提交（GL-11c `vec_sort(Vec<String>)`；checks 403/1 ignored；测试 1784；门尝试1 03:20:25–03:32:23/717.7s/1784/0/6/146/QEMU 8/8 PASSED；R10 CI 待回填）；H3 运行中（C+2；未复核不更新 E02/IR-24/29FI）。｜2026-12-24 03:2x：B6-R10 实现/测试完成（GL-11c `vec_sort(Vec<String>)`；checks 403/1 ignored；测试 1784；门/CI 待回填）；H3 22:02:06 起 8h（约 06:02 结束；未复核不更新 E02/IR-24/29FI）。｜2026-12-24 03:1x：R9 回填——R9（5946b93d）ci success（仅 ci；release 未触发；4 job 全绿）；门尝试1 02:48:04–02:59:58/714.1s/1783/0/6/146/QEMU 8/8 PASSED；H3 运行中（未复核不更新 E02/IR-24/29FI）；B6-R10 待续（自动）。｜2026-12-24 03:0x：B6-R9 完成并提交（GL-11c `vec_sort(Vec<bool>)`；checks 402/1 ignored；测试 1783；门尝试1 02:48:04–02:59:58/714.1s/1783/0/6/146/QEMU 8/8 PASSED；R9 CI 待回填）；H3 运行中（C+2；未复核不更新 E02/IR-24/29FI）。｜2026-12-24 02:5x：B6-R9 实现/测试完成（GL-11c `vec_sort(Vec<bool>)`；checks 402/1 ignored；测试 1783；门/CI 待回填）；H3 22:02:06 起 8h（约 06:02 结束，未复核不更新 E02/IR-24/29FI）。｜2026-12-24 02:5x：R8 回填——R8（d9b056a7）ci success（仅 ci；release 未触发；4 job 全绿）；门尝试1 02:14:06–02:27:29/803.3s/1782/0/6/146/QEMU 8/8 PASSED；H3 运行中（未复核不更新 E02/IR-24/29FI）；B6-R9 待续（自动）。｜2026-12-24 02:4x：B6-R8 完成并提交（GAP-03 嵌套枚举 payload + 结构体字段里 Vec；borrow_soundness 55；测试 1782；门尝试1 02:14:06–02:27:29/803.3s/1782/0/6/146/QEMU 8/8 PASSED；R8 CI 待回填）；H3 运行中（C+2；未复核不更新 E02/IR-24/29FI）。｜2026-12-24 02:3x：B6-R8 实现/测试完成（GAP-03 嵌套枚举 payload + 结构体字段里 Vec；borrow_soundness 55；测试 1782；checks 401/0/1；clippy 预检通过；门/CI 待回填）；H3 运行中（未复核不更新 E02/IR-24/29FI）。｜2026-12-24 02:0x：R7 回填——R7（12937520）ci success（仅 ci；release 未触发；4 job 全绿）；门尝试1 01:28:05–01:40:03/717.1s/1781/0/6/146/QEMU 8/8 PASSED；H3 运行中（未复核不更新 E02/IR-24/29FI）；B6-R8 待续（自动）。｜2026-12-24 01:5x：B6-R7 完成并提交（GAP-03 下标表达式常量传播；borrow_soundness 54；测试 1781；门尝试1 01:28:05–01:40:03/717.1s/1781/0/6/146/QEMU 8/8 PASSED；R7 CI 待回填）；H3 运行中（C+2；未复核不更新 E02/IR-24/29FI）。｜2026-12-24 01:4x：B6-R7 实现/测试完成（GAP-03 下标表达式常量传播；borrow_soundness 54；测试 1781；checks 401/0/1；clippy 预检通过；门/CI 待回填）；H3 运行中（未复核不更新 E02/IR-24/29FI）。｜2026-12-24 01:2x：R6 回填——R6（0382e118）ci success（仅 ci；release 未触发；4 job 全绿）；门尝试1 00:54:03–01:06:06/722.8s/1780/0/6/146/QEMU 8/8 PASSED；H3 运行中（未复核不更新 E02/IR-24/29FI）；B6-R7 待续（自动）。｜2026-12-24 01:1x：B6-R6 完成并提交（GAP-03 嵌套聚合字段前缀传播；borrow_soundness 53；测试 1780；门尝试1 00:54:03–01:06:06/722.8s/1780/0/6/146/QEMU 8/8 PASSED；R6 CI 待回填）；H3 运行中（C+2；未复核不更新 E02/IR-24/29FI）。｜2026-12-24 01:0x：B6-R6 实现/测试完成（GAP-03 嵌套聚合字段前缀传播；borrow_soundness 53；测试 1780；checks 401/0/1；门/CI 待回填）；H3 运行中（未复核不更新 E02/IR-24/29FI）。｜2026-12-24 00:5x：R5 回填——R5（c318feaa）ci success（仅 ci；release 未触发；4 job 全绿）；门尝试2 00:03:38–00:17:51/852.5s/1779/0/6/146/QEMU 8/8 PASSED；H3 运行中（未复核不更新 E02/IR-24/29FI）；B6-R6 待续（自动）。｜2026-12-24 00:2x：B6-R5 完成并提交（GAP-03 数组/Vec 元素按元素下标基贷款；borrow_soundness 52；测试 1779；门尝试1 clippy 修正后尝试2 00:03:38–00:17:51/852.5s/1779/0/6/146/QEMU 8/8 PASSED；R5 CI 待回填）；H3 运行中（C+2；未复核不更新 E02/IR-24/29FI）。｜2026-12-23 23:5x：B6-R5 实现/测试完成（GAP-03 数组/Vec 元素按元素下标基贷款；borrow_soundness 52；测试 1779；checks 401/0/1；门/CI 待回填）；H3 运行中（未复核不更新 E02/IR-24/29FI）。｜2026-12-23 23:4x：R4 回填——R4（0505cd66）ci success（仅 ci；release 未触发；4 job 全绿）；门 23:11:56–23:25:06/789.8s/1778/0/6/146/QEMU 8/8 PASSED；H3 运行中（未复核不更新 E02/IR-24/29FI）；B6-R5 待续（自动）。｜2026-12-23 23:3x：B6-R4 完成并提交（GAP-03 枚举 payload/match 绑定来源重借用链；borrow_soundness 51；测试 1778；门尝试1 23:11:56–23:25:06/789.8s/1778/0/6/146/QEMU 8/8 PASSED；R4 CI 待回填）；H3 运行中（C+2；并发→elapsed 带噪声；未复核不更新 E02/IR-24/29FI）。｜2026-12-23 23:2x：B6-R4 实现/测试完成（GAP-03 枚举 payload/match 绑定来源重借用链；borrow_soundness 51；测试 1778；checks 401/0/1；门/CI 待回填）；H3 运行中（未复核不更新 E02/IR-24/29FI）。｜2026-12-23 23:0x：R3 回填——R3（cafe99ec）ci success（仅 ci；release 未触发；4 job 全绿）；门 22:35:11–22:48:04/772.8s/1777/0/6/146/QEMU 8/8 PASSED；H3 运行中（未复核不更新 E02/IR-24/29FI）；B6-R4 待续（自动）。｜2026-12-23 22:5x：B6-R3 完成并提交（GAP-03 多基引用字段读/写经字段映射；borrow_soundness 50；测试 1777；门尝试1 22:35:11–22:48:04/772.8s/1777/0/6/146/QEMU 8/8 PASSED；R3 CI 待回填）；H3 运行中（C+2；与门并发→elapsed 带噪声；未复核不更新 E02/IR-24/29FI）。｜2026-12-23 22:5x：B6-R3 实现/测试完成（GAP-03 多基引用字段读/写经字段映射；borrow_soundness 50；测试 1777；checks 401/0/1；门/CI 待回填）；H3 运行中（C+2；未复核不更新 E02/IR-24/29FI）。｜2026-12-23 22:3x：R2 回填——R2（32040a04）ci success（仅 ci；release 未触发；4 job 全绿）；门 21:55:35–22:09:50/854.8s/1776/0/6/146/QEMU 8/8 PASSED；H3 22:02:06 起 8h（未复核不更新 E02/IR-24/29FI）；B6-R3 待续（自动）。｜2026-12-23 22:1x：B6-R2 完成并提交（GAP-03 多基引用字段逐字段基贷款；borrow_soundness 49；测试 1776；门尝试1 21:55:35–22:09:50/854.8s/1776/0/6/146/QEMU 8/8 PASSED；R2 CI 待回填）；H3 22:02:06 启动 8h（C+2；与门并发→elapsed 带噪声；未复核不更新 E02/IR-24/29FI）；发布冻结 D121–D138。｜2026-12-23 22:0x：B6-R2 实现/测试完成（GAP-03 多基引用字段逐字段基贷款；borrow_soundness 49；测试 1776；checks 401/0/1；门/CI 待回填）；B6-R1 完成（CI success 仅 ci）；H3 22:00。｜2026-12-23 21:5x：R1 回填——R1（4eec1911）ci success（仅 ci；release 未触发）；门 21:18:49–21:32:50/841.4s/1775/0/6/146/QEMU 8/8 PASSED；B6-R2 待续（自动）；H3 22:00。｜2026-12-23 21:3x：B6-R1 完成并提交（GAP-03 聚合/字段/数组引用重借用链；borrow_soundness 48；测试 1775；门尝试1 21:18:49–21:32:50/841.4s/1775/0/6/146/QEMU 8/8 PASSED；R1 CI 待回填）；release.yml 停用（56b9f52b）；dev-latest 仍存在 R27（IR-39 将删除/尚未删）；H3 22:00。｜2026-12-23 21:2x：B6-R1 实现/测试完成（GAP-03 聚合/字段/数组引用重借用链；borrow_soundness 48；测试 1775；checks 401/0/1；门/CI 待回填）；B5 终止于 R28 历史；B6 台账已建；发布冻结 D121–D129 不变。｜2026-12-23 21:1x：用户“清除后台待发送目标→重新开40轮→从第一轮开始跑”→ 已核查 scheduled tasks 0/无运行作业；B5 收口于 R28（历史保留）；新 B6 R1–R40（台账 b6；goal-4a9602e2 max=40 active/armed）；B6-R1 WIP（GAP-03 聚合/字段/数组引用重借用链；borrow_soundness 48；checks 401/0/1；门/提交/CI 下一轮）；发布冻结 D121–D129 不变。｜2026-12-23 21:0x：R28 回填——R28（c798dec7）ci success（仅 ci；release 未触发）；门 20:32:54–20:47:29/874.2s/1774/0/6/146/QEMU 8/8 PASSED；**用户“本轮结束后先暂停”：B5-R29 不自动开，待用户恢复**；release.yml 停用（56b9f52b；D126）；dev-latest 仍存在 R27（IR-39 将删除/尚未删）；C+3 仅内部冻结；H3 22:00。｜2026-12-23 20:5x：B5-R28 完成并提交（GAP-03 &mut 参数基础贷款；borrow_soundness 47；测试 1774；门尝试1 20:32:54–20:47:29/874.2s/1774/0/6/146/QEMU 8/8 PASSED；R28 CI 待回填）；release.yml 停用（56b9f52b；D126 核对）；dev-latest 仍存在 R27（IR-39 将删除/尚未删；不新增/不宣传）；H3 22:00。｜2026-12-23 20:45：P14 df364ff5（IR-39: dev-latest still public; user to delete; wording corrected to 将删除/尚未删; 39/OPEN 9）；verify 1b3074a7；D127；D125/D126；H3 22:00；IR-38/35；29FI 22/7；C+3 internal frozen；no release；P0 不 waiver；L2。",
   "tests": 1794,
   "diag_codes": 102,
-  "stage": "B6-R20/40（门尝试1 通过 11:57:44–12:14:00/976.5s/1794/0/6/146+QEMU 8/8；CI 待回填；提交/回填进行中；borrow_soundness 62；测试 1794；R21 待续；全线已恢复 D154；H3/E02/IR-24/29FI 27/2 已收口；IR-39/40 CLOSED；Gate-L 未过；1.0 未完成）",
-  "mainline_round": "B6-R20/40（完成；GAP-03 双重/多重引用链；borrow_soundness 62；测试 1794；门 976.5s/1794/0/6/146+QEMU 8/8；R20 CI 待回填；B6-R21 待续）",
+  "stage": "B6-R20/40（门尝试1 通过 11:57:44–12:14:00/976.5s/1794/0/6/146+QEMU 8/8；提交 ff6bc1b3；CI 待回填；R21 待续；全线已恢复 D154；B04 v4 A/B 确证 P1 条件→FI-FIND-05/IR-41 P1 OPEN、B04 PARTIAL、repair task-36 修复；v22 41/CLOSED 24/OPEN 8；29FI 27/2；H3/E02/IR-24 已收口；IR-39/40 CLOSED；D153 图标资产定稿未接入；Gate-L 未过；1.0 未完成）",
+  "mainline_round": "B6-R20/40（完成；GAP-03 双重/多重引用链；borrow 62；测试 1794；门 976.5s/1794/0/6/146+QEMU 8/8；提交 ff6bc1b3；CI 待回填；B6-R21 待续）",
   "mainline_40_rounds": "B5 历史（R1–R28 完成；B5 终止于 R28；B5 台账 mainline-40-rounds-2026-12-22-b5.md；B5 不入候选）。当前批次=B6（见 b6_batch / mainline_round；台账 mainline-40-rounds-2026-12-23-b6.md；R16 实现/测试完成、门/CI/提交待回填；R17–R40 待续）。",
   "delivery_order": [
     "Gate-L：语言（1.0 质量门 + L8 + L9 + L9.5 + GL-04a..f + GL-08 + 参考手册 + dogfood + 契约生成 + GL-09 地基硬化 + GL-10 稳定性 + COMMON-01）；1.0 完整交付 = Gate-L + 全部设计清单项（D103+D108/D109/D112：服务器除外，其余无排除项；Xtensa Tier3 不入 must；D112 默认应用入 1.0；自研浏览器后续新项；主线先、其他后）",
@@ -386,7 +386,7 @@
     "by": "user",
     "instruction": "让所有ai本轮结束后先暂停",
     "at": "2026-12-24T09:0x+08:00",
-    "state": "ALL_AI_PAUSED_AFTER_CURRENT_ROUND",
+    "state": "RESUMED_D154 (user 12:1x)",
     "mainline": "B6-R18 completed; paused; R19–R40 not started; resume only on user instruction",
     "verify": "task-24 in_progress but B04 v3.1/P19d suspended",
     "independent": "P19c done; P19d suspended",
@@ -732,7 +732,7 @@
     "e01": "EXECUTED",
     "e02": "EXECUTED_VERIFY (H3 8h 5639/5639/0; verify 1d880b94; independent P15 904c38c7; D140)",
     "c03": "EXECUTED_VERIFY limited PASS (C03 v2 full protocol IPv4+IPv6 LOG/DROP; 235 OS DNS/NTP attempts blocked; no product egress; not absolute zero egress; P19c 9cb4c11f)",
-    "windows_fi": "B01 manual non-admin/no UAC; B02/B03/D01 EXECUTED_VERIFY (limited); B04 PARTIAL+FI-FIND-05/IR-41 candidate (v2 partial: registry unins001 exit0 but stale unins000*+prefix remain -> P1 condition; Start Menu untested; v3.1 not run; D151 paused); E03 PARTIAL; verify 5f8ad5c8; P19c 9cb4c11f",
+    "windows_fi": "B01 manual non-admin/no UAC; B02/B03/D01 EXECUTED_VERIFY (limited); B04 PARTIAL + FI-FIND-05/IR-41 P1 OPEN (v4 A/B real paths exit0 but residual stale unins000.dat/.exe + prefix; P0 not supported); E03 PARTIAL; verify 5b8a4c64; independent P19d/P20 c43e4b7b",
     "remaining_partial": [
       "B04",
       "E03"
@@ -757,8 +757,8 @@
     {
       "id": "FI-FIND-05",
       "case": "B04",
-      "severity": "P2 candidate; P1 condition evidence (real path residual unins*/D61 zero-residue); P0 not supported; final grading P19d",
-      "status": "IR-41 OPEN (P2 candidate; partial evidence: real registry unins001 uninstall exit0 but stale unins000.exe/.dat+prefix remain -> P1 condition; Start Menu untested; v3.1 not run; D151 paused; P19d)",
+      "severity": "P1 (real uninstall paths residual stale unins000* + prefix; P0 not supported)",
+      "status": "IR-41 P1 OPEN (P19d/P20 + v4 A/B); repair task-36 fix; B04 PARTIAL; not closed",
       "effect": "B04 PARTIAL; 29FI 27/2; Windows installer recovery; F-03/F-02 unaffected; C+3 frozen/no release"
     }
   ],
@@ -805,8 +805,8 @@
     "note": "C+2 E2；含 install.sh FI-FIND-01 P0/FI-FIND-02 P1（P10 初步）→ 不可 release-ready/发布阻断；C+3 已冻结候选（D119/D120；非 release-ready/未发布）；C/C+1/C+2 归档保留；B5 不入"
   },
   "open_ir": {
-    "version": "v21",
-    "independent_commit": "9cb4c11f",
+    "version": "v22",
+    "independent_commit": "c43e4b7b",
     "findings_total": 41,
     "counts": {
       "CLOSED_BY_REVIEW": 24,
@@ -820,20 +820,21 @@
       "IR-02",
       "IR-03"
     ],
+    "open_p1": [
+      "IR-41"
+    ],
     "open_p2": [
       "IR-28",
       "IR-29",
       "IR-35",
-      "IR-38",
-      "IR-41"
+      "IR-38"
     ],
-    "open_p1": [],
     "ir24": "CLOSED_BY_REVIEW (H3 8h; D140)",
     "ir29": "OPEN (D16/smoke discrepancy; H3 does not close)",
-    "ir39": "CLOSED_BY_REVIEW (user deleted dev-latest; independent API; D148)",
+    "ir39": "CLOSED_BY_REVIEW (user deleted dev-latest; D148)",
     "ir40": "CLOSED_BY_REVIEW (P18c; D146)",
-    "ir41": "OPEN [P2 candidate; partial: registry unins001 exit0 but stale unins000*+prefix remain -> P1 condition; Start Menu untested; v3.1/P19d paused D151; P0 not supported]",
-    "note": "E02 executed; P0 overall not closed; H3 does not close IR-29; F-03/F-02 OPEN; F-04 CWL; C+3 frozen; no release; P0 not waived; L2; IR-39/40 closed; 29FI 27/2 (B04/E03 PARTIAL); B04 FI-FIND-05/IR-41 P2 candidate; R16/R17 CI green (ci only); R18 WIP; P19d pending verify correction/improved repro"
+    "ir41": "OPEN [P1] (B04 Windows installer: stale unins000* residual after interrupted install+reinstall; A registry unins001 + B Start Menu target both exit0 but residual stale unins000.dat/.exe+prefix; real paths confirmed in v4; P0 not supported; repair task-36; P19e)",
+    "note": "E02 executed; P0 overall not closed; H3 does not close IR-29; F-03/F-02 OPEN; F-04 CWL; C+3 frozen; no release; P0 not waived; L2; IR-39/40 closed; v22: IR-41 P1; FI-FIND-05 P1; B04 PARTIAL; 29FI 27/2; R18/R19 pass; R20 gate passed/CI pending; D154 resumed; D153 icon assets only"
   },
   "install": "F-04 带限制关闭：C+2 clean Win11/持久重启/升级回滚、clean Linux VM 59/0/2、Fedora 43 28/0、Rocky 10.3 33/0/1 已做；RHEL/Rocky 9 不支持；真机/物理/arm64/Inno 内部/硬断电 Windows 仍限；C+2 含 install.sh 缺陷→不可 release-ready；C+3 已冻结候选（D119/D120；非 release-ready/未发布）",
   "ci": "**D121–D128 发布冻结**：`release.yml` 已停（主线 `56b9f52b`；仍停用/不恢复）；**B6 R1–R18 仅 ci（R16 `8e0cb7e4`；R17 `15999906`；R18 `6a657255`；release 未触发）；R18 后暂停（R19–R40 待恢复）**；**dev-latest 已删除（用户；独立 API；C+3 未上传；无 Release）**；C+3 仅内部冻结候选（非 release-ready/未发布；IR-35/IR-38 OPEN）；**29FI 27/2（B04/E03 PARTIAL；B04 FI-FIND-05/IR-41 P2 候选/P1 条件证据）**；F-02/F-03 OPEN；F-04 CWL；无发布；P0 不 waiver；L2。",
@@ -968,7 +969,7 @@
     "updated": "2026-12-23 17:56",
     "note": "D140: counts unchanged 4/22/0/4/1/2; E02/H3/IR-24 no longer gap in 29FI; P10/historical note superseded by v15 open_ir"
   },
-  "verify_commit": "5f8ad5c8",
+  "verify_commit": "5b8a4c64",
   "lock": {
     "status": "released_by_lead",
     "released_at": "2026-12-23T18:15:00+08:00",
@@ -1025,8 +1026,8 @@
     "total": 33,
     "counts": "EVIDENCE 4/PARTIAL 24/MISSING 0/ENV 4/BLOCKED 1/NOT_RUN 0/DEFECT 0",
     "release_gate_ready": false,
-    "note": "D151: counts unchanged 4/24/0/4/1/0; 29FI 27/2 (B04/E03 PARTIAL); B04+IR-41 candidate (P1 condition evidence; v3.1/P19d paused); R18 completed/paused; all AI paused; C+3 frozen; F-03/F-02 OPEN; REL-07/09 PARTIAL; independent P19c 9cb4c11f",
-    "updated": "2026-12-24 09:1x"
+    "note": "D155/D156: counts unchanged 4/24/0/4/1/0; 29FI 27/2 (B04/E03 PARTIAL); B04=PARTIAL+FI-FIND-05/IR-41 P1 OPEN (v4 A/B real paths residual stale unins000*; P0 not supported); R18/R19 pass; R20 gate passed/CI pending; D153 icon assets only; C+3 frozen; F-03/F-02 OPEN; independent P19d/P20 c43e4b7b; P19e pending",
+    "updated": "2026-12-24 12:2x"
   },
   "repair_status": "repair-491/494：C+3 本地重打完成并归档；修复侧按用户“没有待修就停止”收口（485–494）；无后台 job",
   "p11": {
@@ -1149,7 +1150,7 @@
     "evidence": "P19b: GET releases=[] (HTTP 200); GET tags=[] (HTTP 200); git ls-remote --tags empty; release.yml disabled 56b9f52b (no on.push, workflow_dispatch only, 3 uploads if:false, contents:read); C+3 not uploaded; C+3 archive 10/10 bad=0; C+2 9/9; dev-latest no longer public",
     "note": "IR-39 closed; do not recreate dev-latest or any Release; publish freeze D121–D126; formal release only after 1.0 full design list + all gates + all tests/acceptance + explicit user approval; other GitHub normal"
   },
-  "independent_commit": "9cb4c11f",
+  "independent_commit": "c43e4b7b",
   "brand_icon": {
     "status": "design_asset_generated_not_integrated",
     "date": "2026-12-23",
@@ -1374,13 +1375,13 @@
   },
   "ir41": {
     "status": "OPEN",
-    "severity": "P2 candidate (P1 if real user path fails; P0 not supported)",
+    "severity": "P1 (B04 real uninstall paths residual stale unins000* + prefix; P0 not supported)",
     "case": "B04",
-    "title": "Interrupted Windows install leaves stale unins000; reinstall creates unins001; verification hardcoded unins000; real user uninstall path untested",
-    "reported_by": "independent P19c (9cb4c11f)",
-    "evidence": "v2 raw c9f51686…; B01 raw 72fc5541…; run1 raw 60c230ab…; B04 interrupted unins000 present / manifest absent / doctor 4 errors; reinstall rc0 complete, registry UninstallString=unins001; verify/repro hardcoded unins000 -> exit1/90s/residual; fresh B02/B03/D01/E03 uninstalls exit0/1s/clean; D01_clean non-fresh; real registry/Start Menu unins001 path untested",
-    "fix": "verify to correct v2 review attribution + improve repro (enumerate unins*.exe/.dat; uninstall via registry UninstallString and Start Menu shortcut; stale unins000 control); P19d",
-    "does_not_change": "B04 PARTIAL; 29FI 27/2; F-03/F-02 OPEN; C+3 frozen; no release; P0 not waived; L2"
+    "title": "Interrupted Windows install leaves stale unins000; reinstall creates unins001; real uninstall (registry/Start Menu target unins001) exits 0 but leaves stale unins000.dat/.exe + prefix",
+    "reported_by": "independent P19c (9cb4c11f); P19d/P20 (c43e4b7b) P1 recommendation; Lead accepted D155/D156",
+    "evidence": "v2 partial A registry unins001 exit0/prefix true/residual unins000.dat+exe; v4 A: interrupt->reinstall (unins000+unins001; registry unins001)->stale unins000 exit1/8s/residual all->registry unins001 exit0/20s/prefix true/residual unins000.dat+exe; v4 B: Start Menu target unins001 exit0/20s/prefix true/residual unins000.dat+exe (interactive_click=false); fresh v3.1 clean; unins log Failed to delete directory (145); P0 not supported",
+    "fix": "repair task-36: clean stale unins* on reinstall/uninstall / zero residue; retest A/B/fresh; next candidate; C+3 frozen",
+    "does_not_change": "29FI 27/2; B04 PARTIAL; F-03/F-02 OPEN; C+3 frozen; no release; P0 not waived; L2"
   },
   "p19c": {
     "commit": "9cb4c11f",
@@ -1418,17 +1419,18 @@
     "raw": "verify-winfi-round2-b01-raw.json 72fc5541…; verify-winfi-round2-v2-raw.json c9f51686…; run1 60c230ab…; host C:\\ManVM\\winfi-round2\\",
     "evidence": "docs/l9.5/verify-winfi-round2-v2-review-2026-12-24.*; independent P19c 9cb4c11f"
   },
-  "all_ai_paused": true,
+  "all_ai_paused": false,
   "task24": {
     "status": "in_progress (suspended by D151)",
     "B04": "PARTIAL+候选; v3.1 run 09:05:01-09:11:03 timed out at outer 360s: fresh install+uninstall exit0/1s/clean, then hung after fresh_uninstall (no Scenario A/B); partial logs copied C:\\ManVM\\winfi-b04-repro-v31; P19d suspended",
     "p19d": "suspended"
   },
   "b04": {
-    "status": "PARTIAL+候选; FI-FIND-05/IR-41 P2 candidate (P1 if real path fails/residual unins*); P0 not supported",
-    "v2_facts": "fresh clean; A stale unins000 exit1/15s/residual; A registry unins001 exit0/90s/prefix true/residual unins000.dat+exe; B not executed (v2 hash-lock crash); v2 hang cause=Get-FileHash locked unins001.dat, not .lnk",
-    "v3_1": "ran 2026-12-24 09:05:01-09:11:03 via helper (outer 360s timeout); progress: pre-clean clean; fresh install rc0; fresh uninstall via registry exit0/1s/prefix false; then hung before Scenario A (no A/B results); partial JSON+progress+unins-fresh.log copied to C:\\ManVM\\winfi-b04-repro-v31; NOT a product conclusion; cause TBD when resumed",
-    "next": "P19d after v3.1 cause fix + run + independent; suspended (D151)"
+    "status": "PARTIAL + P1 defect candidate (FI-FIND-05/IR-41 P1 OPEN); P0 not supported",
+    "v2_facts": "fresh clean; A stale unins000 exit1/15s/residual; A registry unins001 exit0/90s/prefix true/residual unins000.dat+exe; B not executed (v2 hash-lock crash)",
+    "v3_1": "ran 09:05:01-09:11:03; outer 360s timeout; fresh install/uninstall clean; hung after fresh_uninstall before A; A/B not run (D152)",
+    "v4": "A 33s + B 25s (no hang): A interrupt->reinstall unins000+unins001 registry unins001 -> stale unins000 exit1/8s/all residual -> registry unins001 exit0/20s/prefix true/residual unins000.dat+exe; B Start Menu target unins001 exit0/20s/prefix true/residual unins000.dat+exe (interactive_click=false); fresh clean; Failed to delete directory (145); raw C:\\ManVM\\winfi-b04-repro-v4\\final",
+    "next": "repair task-36 fix (stale unins* cleanup/zero residue); verify/independent P19e retest; B04 stays PARTIAL; P19e"
   },
   "icon": {
     "status": "chosen",
@@ -1437,5 +1439,35 @@
     "assets": "assets/brand/man-icon/man-icon.ico (16–256 透明紧裁) + man-icon-1024..16.png + man-icon-white-1024/512.png + preview.png + make_icon.py; source assets/brand/seed-sprout/seed-lycoris*.{svg,png}; old D129 Man+花瓣 archived assets/brand/man-icon/archive/d129-text-petals/",
     "integration": "品牌图标定稿；C+3/安装器/exe/开始菜单快捷方式/编辑器/Pure 未重新打包或改资源；C+3=E4 9b504a93 冻结；B6 不入 C+3；不发布；实际接入需下一次构建/新候选",
     "note": "root README header updated; 19 D153; AGENTS/HANDOFF icon line; not release/not wired"
+  },
+  "p19d": {
+    "commit": "c43e4b7b",
+    "v22_counts": {
+      "findings": 41,
+      "closed_by_review": 24,
+      "cwl": 1,
+      "fixed": 4,
+      "partial": 4,
+      "open": 8,
+      "p0_open": 3,
+      "p1_open": 1,
+      "p2_open": 4
+    },
+    "r18": "pass limited; CI 6a657255",
+    "r19": "pass limited; CI 70f38784",
+    "r20": "ff6bc1b3; gate 976.5s/1794/0/6/146+QEMU 8/8; CI pending; not counted",
+    "b04": "A real path residual -> P1 recommendation; IR-41 P1; FI-FIND-05 P1; B04 PARTIAL; P19e",
+    "icon": "D153 assets verified; C+3/C+2 unchanged; not wired"
+  },
+  "r20": {
+    "commit": "ff6bc1b3",
+    "gate": "attempt1 passed 11:57:44-12:14:00 / 976.5s / 1794/0/6/146 + QEMU 8/8",
+    "ci": "pending/backfill",
+    "r21": "next; not counted"
+  },
+  "repair_tasks": {
+    "task-35": "icon integration prep (Windows installer/shortcuts; C+3 untouched)",
+    "task-36": "FI-FIND-05 P1 fix (stale unins* cleanup/zero residue; post-C; retest A/B/fresh)",
+    "priority": "B04 P1 fix preferred; icon if already in progress"
   }
 }
