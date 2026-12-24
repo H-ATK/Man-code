@@ -15,6 +15,14 @@
 #   4. uninstall: files/manifest/start menu/uninstall entry gone, scratch PATH exactly
 #      restored, real user PATH untouched
 #   5. "dangling" rollback artifact: install-manifest.json version tracks 0.1.1 -> 0.1.0
+#   6. D153/task-35 icon: fixture stages carry man.ico (canonical D153 icon); after
+#      install/upgrade/rollback {app}\man.ico hash + install-manifest entry + Start Menu
+#      Uninstall shortcut IconLocation stay correct; uninstall removes man.ico.
+#
+# TEMP layout: inno.iss is copied to $T\layout\windows together with manifest-helper.ps1,
+# $T\LICENSE and $T\assets\brand\man-icon\man-icon.ico (so the script's relative
+# LicenseFile / IconFile / StageDir paths resolve inside $T); real dist\stage / dist\out
+# are never touched (real dist\out installer hash guarded at the end).
 #
 # NOT covered (still F-02 / F-04 / env): corrupt/truncated Inno installer, damaged
 # uninstaller, install-manifest.json corruption, power-loss during upgrade, disk-full,
@@ -27,6 +35,7 @@ $dist = $PSScriptRoot
 if (-not $InnoIss) { $InnoIss = Join-Path $dist 'inno.iss' }
 $repoDist = Split-Path -Parent $dist
 $repo = Split-Path -Parent $repoDist
+$iconSrc = Join-Path $repo 'assets\brand\man-icon\man-icon.ico'
 $testKey = 'HKCU:\Software\ManLangD61InnoUpgrade\Environment'
 $fail = 0
 
@@ -83,6 +92,12 @@ function Get-FileSha([string]$path) {
     return (Get-FileHash -LiteralPath $path -Algorithm SHA256).Hash.ToLower()
 }
 
+function Get-ShortcutInfo([string]$Path) {
+    $sh = New-Object -ComObject WScript.Shell
+    $sc = $sh.CreateShortcut($Path)
+    return @{ target = [string]$sc.TargetPath; icon = [string]$sc.IconLocation }
+}
+
 # fixture stage with all files inno.iss [Files] expects
 function New-FixtureStage([string]$dst, [string]$ver, [string]$lancText, [string]$readme, [string]$onlyName) {
     if (Test-Path -LiteralPath $dst) { Remove-Item -LiteralPath $dst -Recurse -Force }
@@ -93,12 +108,15 @@ function New-FixtureStage([string]$dst, [string]$ver, [string]$lancText, [string
     Set-Content -LiteralPath (Join-Path $dst 'mans.lock') -Value '{"version":1}' -Encoding ASCII
     Set-Content -LiteralPath (Join-Path $dst 'LICENSE') -Value 'MITNC-1.0 fixture' -Encoding ASCII
     Set-Content -LiteralPath (Join-Path $dst 'sbom.spdx.json') -Value '{}' -Encoding ASCII
+    # D153/task-35: inno.iss now installs {app}\man.ico (required Source); fixtures carry
+    # the canonical D153 icon so upgrade/rollback/uninstall can assert it too.
+    Copy-Item -LiteralPath $iconSrc -Destination (Join-Path $dst 'man.ico') -Force
     New-Item -ItemType Directory -Path (Join-Path $dst 'targets') -Force | Out-Null
     New-Item -ItemType Directory -Path (Join-Path $dst 'lib\man\llvm\bin') -Force | Out-Null
     Set-Content -LiteralPath (Join-Path $dst ('targets\' + $onlyName)) -Value ('only-' + $ver) -Encoding ASCII
     Set-Content -LiteralPath (Join-Path $dst 'lib\man\llvm\bin\fake-llvm.txt') -Value ('llvm-' + $ver) -Encoding ASCII
     $fx = @()
-    foreach ($rel in @('README.md', 'mans.toml', 'mans.lock', 'LICENSE', 'sbom.spdx.json', ('targets/' + $onlyName), 'lib/man/llvm/bin/fake-llvm.txt')) {
+    foreach ($rel in @('README.md', 'mans.toml', 'mans.lock', 'LICENSE', 'sbom.spdx.json', 'man.ico', ('targets/' + $onlyName), 'lib/man/llvm/bin/fake-llvm.txt')) {
         $f = Join-Path $dst $rel
         $fx += [ordered]@{ path = $rel; bytes = (Get-Item -LiteralPath $f).Length; sha256 = (Get-FileSha $f) }
     }
@@ -139,6 +157,16 @@ function Assert-Common([string]$when, [string]$wantVer, [string]$readme, [string
     $llvmEntry = @($man.files) | Where-Object { $_.path -eq 'lib/man/llvm/bin/fake-llvm.txt' } | Select-Object -First 1
     if ($null -ne $llvmEntry -and $llvmEntry.sha256 -eq (Get-FileSha (Join-Path $prefix 'lib\man\llvm\bin\fake-llvm.txt'))) { Ok "${when}: manifest nested llvm hash matches current" } else { Bad "${when}: manifest nested llvm hash stale" }
     if ((Get-ManifestVersion) -eq $wantVer) { Ok "${when}: install-manifest version=$wantVer" } else { Bad "${when}: install-manifest version=$(Get-ManifestVersion)" }
+    # D153/task-35: icon survives install/upgrade/rollback; manifest + Uninstall shortcut track {app}\man.ico.
+    $mi = Join-Path $prefix 'man.ico'
+    if ((Test-Path -LiteralPath $mi) -and ((Get-FileSha $mi) -eq $iconHash)) { Ok "${when}: man.ico present (canonical D153 hash)" } else { Bad "${when}: man.ico missing/wrong hash" }
+    $miEntry = @($man.files) | Where-Object { $_.path -eq 'man.ico' } | Select-Object -First 1
+    if ($null -ne $miEntry -and $miEntry.sha256 -eq $iconHash) { Ok "${when}: install-manifest lists man.ico" } else { Bad "${when}: install-manifest man.ico missing/stale" }
+    $ulnk = @(Get-ChildItem -LiteralPath $group -Filter 'Uninstall*.lnk' -ErrorAction SilentlyContinue) | Select-Object -First 1
+    if ($null -ne $ulnk) {
+        $si = Get-ShortcutInfo $ulnk.FullName
+        if ($si.icon -ieq "$mi,0") { Ok "${when}: Uninstall shortcut icon -> man.ico,0" } else { Bad "${when}: Uninstall shortcut icon wrong [$($si.icon)]" }
+    } else { Bad "${when}: Uninstall shortcut missing" }
     $dn = Get-UninstallDisplayName
     if ($null -ne $dn -and $dn -like "*$wantVer*") { Ok "${when}: uninstall entry -> $dn" } else { Bad "${when}: uninstall entry wrong ($dn)" }
     $n = Get-PathBinCount
@@ -168,6 +196,12 @@ Copy-Item -LiteralPath $InnoIss -Destination (Join-Path $winDir 'inno.iss') -For
 Copy-Item -LiteralPath (Join-Path $repoDist 'windows\manifest-helper.ps1') -Destination $winDir -Force
 # inno.iss: LicenseFile=..\..\LICENSE relative to $T\layout\windows -> $T\LICENSE (repo root LICENSE).
 Copy-Item -LiteralPath (Join-Path (Split-Path -Parent $repoDist) 'LICENSE') -Destination (Join-Path $T 'LICENSE') -Force
+# D153/task-35: SetupIconFile=..\..\assets\brand\man-icon\man-icon.ico relative to
+# $T\layout\windows -> mirror the canonical icon into $T\assets\brand\man-icon\.
+if (-not (Test-Path -LiteralPath $iconSrc)) { throw "canonical Man icon missing: $iconSrc (D153)" }
+$iconHash = Get-FileSha $iconSrc
+New-Item -ItemType Directory -Path (Join-Path $T 'assets\brand\man-icon') -Force | Out-Null
+Copy-Item -LiteralPath $iconSrc -Destination (Join-Path $T 'assets\brand\man-icon\man-icon.ico') -Force
 $iss = Join-Path $winDir 'inno.iss'
 $prefix = Join-Path $T 'ManTest'
 $group = Join-Path $env:APPDATA 'Microsoft\Windows\Start Menu\Programs\Man Language'
@@ -211,6 +245,7 @@ try {
     if ((Get-Raw 'bin\lanc.exe') -eq 'MZ A exe') { Ok 'bin/lanc.exe=A' } else { Bad 'lanc != A' }
     if ((Get-Raw 'targets\A-only.txt') -eq 'only-0.1.0') { Ok 'targets/A-only present' } else { Bad 'targets/A-only missing' }
     if ((Get-Raw 'lib\man\llvm\bin\fake-llvm.txt') -eq 'llvm-0.1.0') { Ok 'nested llvm payload=0.1.0' } else { Bad 'nested llvm payload missing' }
+    if ((Test-Path -LiteralPath (Join-Path $prefix 'man.ico')) -and ((Get-FileSha (Join-Path $prefix 'man.ico')) -eq $iconHash)) { Ok 'man.ico installed (canonical D153 hash)' } else { Bad 'man.ico missing/wrong after install A' }
     if ((Get-ManifestVersion) -eq '0.1.0') { Ok 'install-manifest version=0.1.0' } else { Bad "manifest version=$(Get-ManifestVersion)" }
     if ((Get-PathBinCount) -eq 1) { Ok 'PATH has bin once' } else { Bad "PATH bin count=$(Get-PathBinCount)" }
     if (Test-Path -LiteralPath $group) { Ok 'Start Menu group created' } else { Bad 'Start Menu group missing' }
@@ -251,6 +286,7 @@ try {
     }
     Start-Sleep -Milliseconds 800
     if (-not (Test-Path -LiteralPath (Join-Path $prefix 'bin\lanc.exe'))) { Ok 'bin/lanc.exe removed' } else { Bad 'lanc.exe left' }
+    if (-not (Test-Path -LiteralPath (Join-Path $prefix 'man.ico'))) { Ok 'man.ico removed' } else { Bad 'man.ico left' }
     if (-not (Test-Path -LiteralPath (Join-Path $prefix 'install-manifest.json'))) { Ok 'install-manifest removed' } else { Bad 'install-manifest left' }
     if (-not (Test-Path -LiteralPath (Join-Path $prefix 'targets\A-only.txt'))) { Ok 'targets/A-only removed' } else { Bad 'targets/A-only left' }
     if ((Get-Raw 'my-notes.txt') -eq 'user notes') { Ok 'user file kept by uninstall' } else { Bad 'user file deleted' }

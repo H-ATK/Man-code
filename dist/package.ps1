@@ -15,6 +15,14 @@
 # (Inno/WiX/deb/rpm) are follow-up work; this script only produces the portable
 # zip, which is the common input for all of them.
 #
+# D153 / task-35 (2026-12-24): the finalized Man icon (lycoris seed,
+# assets/brand/man-icon/man-icon.ico) is staged as <stage>\man.ico. Because the
+# manifest is built from the staged tree, man.ico lands in manifest.files, the
+# SBOM file list and both full/portable zips; doctor D16 therefore covers it.
+# The Inno installer (dist/windows/inno.iss) copies it to {app}\man.ico and uses
+# it for SetupIconFile / Start Menu / Uninstall shortcuts. Missing icon => build
+# fails (fail closed).
+#
 # NOTE: ASCII-only on purpose. Windows PowerShell 5.1 reads BOM-less .ps1 as ANSI,
 # so non-ASCII text here gets mangled (and once ate a quote, breaking the parse).
 
@@ -146,6 +154,7 @@ if ($isWindowsHost) {
 # bin/lanc[.exe]   - the only executable
 # README.md        - usage and support boundary
 # mans.toml        - product boundary (spec s0.9)
+# man.ico          - D153 brand icon (assets/brand/man-icon/man-icon.ico)
 # manifest.json    - machine-readable metadata
 $stage = Join-Path $dist 'stage'
 if (Test-Path $stage) { Remove-Item $stage -Recurse -Force }
@@ -155,6 +164,21 @@ Copy-Item $releaseExe (Join-Path $stage "bin\$exeName") -Force
 Copy-Item (Join-Path $root 'README.md') (Join-Path $stage 'README.md') -Force
 Copy-Item (Join-Path $root 'mans.toml') (Join-Path $stage 'mans.toml') -Force
 Copy-Item (Join-Path $root 'LICENSE') (Join-Path $stage 'LICENSE') -Force
+
+# D153 / task-35: stage the finalized Man icon as man.ico (package root). It is
+# enumerated into manifest.files + SBOM below and shipped in both zips; the Inno
+# installer installs it to {app}\man.ico for SetupIconFile/Start Menu/Uninstall.
+# Fail closed: a packaged build must not silently drop the brand icon.
+$iconSrc = Join-Path $root 'assets\brand\man-icon\man-icon.ico'
+if (-not (Test-Path -LiteralPath $iconSrc)) {
+    throw "missing Man icon: $iconSrc (D153 assets/brand/man-icon/man-icon.ico)"
+}
+$iconDst = Join-Path $stage 'man.ico'
+Copy-Item -LiteralPath $iconSrc -Destination $iconDst -Force
+$iconHash = (Get-FileHash -LiteralPath $iconDst -Algorithm SHA256).Hash.ToLower()
+$iconSrcHash = (Get-FileHash -LiteralPath $iconSrc -Algorithm SHA256).Hash.ToLower()
+if ($iconHash -ne $iconSrcHash) { throw "staged man.ico hash mismatch ($iconHash vs $iconSrcHash)" }
+Write-Host ("D153 icon: man.ico ({0} bytes, sha256 {1})" -f (Get-Item -LiteralPath $iconDst).Length, $iconHash)
 
 # The package root carries mans.toml (product boundary) for doctor/spec checks, and
 # doctor D12 runs `pkg verify` there -- a mans.toml without a matching mans.lock

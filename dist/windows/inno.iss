@@ -19,6 +19,18 @@
 ; uninstall, PATH isolated through MAN_INNO_ENV_KEY; D61 manifest + zero-residue assertions;
 ; -Full also asserts bundled LLVM/CRT + clean-PATH doctor/hello).
 ;
+; D153 / task-35 (2026-12-24) icon wiring:
+;   - SetupIconFile = assets/brand/man-icon/man-icon.ico (finalized lycoris-seed icon)
+;   - dist/package.ps1 stages the same ico as <stage>\man.ico; [Files] installs it to
+;     {app}\man.ico (listed in manifest.files / SBOM / doctor D16)
+;   - Start Menu + Uninstall shortcuts use IconFilename="{app}\man.ico";
+;     UninstallDisplayIcon="{app}\man.ico" covers Apps & Features.
+;   - lanc.exe itself has no embedded icon yet (needs a Rust/cargo resource change,
+;     requested from mainline); shortcuts therefore point at {app}\man.ico.
+;   - To compile in a TEMP layout without touching real dist\stage / dist\out:
+;       ISCC /DAppVersion=0.1.0 /DStageDir=<abs stage> /O<abs out> inno.iss
+;     (a stage without man.ico fails the build: the icon is required).
+;
 ; ASCII-only on purpose: ISCC reads BOM-less files as ANSI on some systems.
 
 #ifndef AppVersion
@@ -30,6 +42,19 @@
 ; Stable AppId: must NEVER change, or upgrades install side-by-side.
 ; {{...} is an escaped brace in Inno's preprocessor.
 #define AppId "{{7A1F2C64-3B7E-4F2A-9C55-0D1E2B3A4C60}"
+
+; D153/task-35: [Files] stage dir. Default keeps the historical repo layout
+; (dist\windows\..\stage = dist\stage); smokes/tests override it with an absolute
+; TEMP path so the real dist\stage is never touched.
+#ifndef StageDir
+  #define StageDir "..\stage"
+#endif
+
+; D153/task-35: finalized Man icon (assets/brand/man-icon/man-icon.ico, relative to
+; this script = repo root). Used at compile time for the Setup/uninstaller icon.
+#ifndef IconFile
+  #define IconFile "..\..\assets\brand\man-icon\man-icon.ico"
+#endif
 
 [Setup]
 AppId={#AppId}
@@ -50,9 +75,14 @@ OutputBaseFilename=ManLang-Setup-{#AppVersion}-x64
 Compression=lzma2/max
 SolidCompression=yes
 WizardStyle=modern
+; D153/task-35: installer + uninstaller icon = finalized Man lycoris-seed icon.
+SetupIconFile={#IconFile}
 ; We touch the user PATH -> tell the environment to refresh.
 ChangesEnvironment=yes
 UninstallDisplayName={#AppName} {#AppVersion}
+; D153/task-35: Apps & Features / Uninstall entry icon = installed {app}\man.ico
+; (the .ico is shipped by [Files] and listed in manifest.files).
+UninstallDisplayIcon={app}\man.ico
 LicenseFile=..\..\LICENSE
 ; No "silent telemetry"; no download during install (spec s3.9.10).
 DisableReadyMemo=no
@@ -67,26 +97,32 @@ Name: "desktopicon"; Description: "Create a documentation shortcut"; GroupDescri
 
 [Files]
 ; Everything comes from the portable stage produced by dist/package.ps1 -KeepStage.
-Source: "..\stage\bin\{#AppExe}"; DestDir: "{app}\bin"; Flags: ignoreversion
-Source: "..\stage\README.md"; DestDir: "{app}"; Flags: ignoreversion
-Source: "..\stage\mans.toml"; DestDir: "{app}"; Flags: ignoreversion
-Source: "..\stage\mans.lock"; DestDir: "{app}"; Flags: ignoreversion
-Source: "..\stage\LICENSE"; DestDir: "{app}"; Flags: ignoreversion
-Source: "..\stage\manifest.json"; DestDir: "{app}"; Flags: ignoreversion
-Source: "..\stage\sbom.spdx.json"; DestDir: "{app}"; Flags: ignoreversion
+Source: "{#StageDir}\bin\{#AppExe}"; DestDir: "{app}\bin"; Flags: ignoreversion
+Source: "{#StageDir}\README.md"; DestDir: "{app}"; Flags: ignoreversion
+Source: "{#StageDir}\mans.toml"; DestDir: "{app}"; Flags: ignoreversion
+Source: "{#StageDir}\mans.lock"; DestDir: "{app}"; Flags: ignoreversion
+Source: "{#StageDir}\LICENSE"; DestDir: "{app}"; Flags: ignoreversion
+Source: "{#StageDir}\manifest.json"; DestDir: "{app}"; Flags: ignoreversion
+Source: "{#StageDir}\sbom.spdx.json"; DestDir: "{app}"; Flags: ignoreversion
+; D153/task-35: finalized Man icon (staged as man.ico by dist/package.ps1). Required:
+; deliberately NO skipifsourcedoesntexist -- a stage without man.ico fails the build.
+Source: "{#StageDir}\man.ico"; DestDir: "{app}"; Flags: ignoreversion
 ; Target packages (if any) land next to the toolchain, not in {app}\bin.
-Source: "..\stage\targets\*"; DestDir: "{app}\targets"; Flags: ignoreversion recursesubdirs createallsubdirs skipifsourcedoesntexist
+Source: "{#StageDir}\targets\*"; DestDir: "{app}\targets"; Flags: ignoreversion recursesubdirs createallsubdirs skipifsourcedoesntexist
 ; D53 full payload: private LLVM/LLD + MSVC/UCRT/SDK libs (present when the stage
 ; was built with `package.ps1 -Full`; skip cleanly for a slim stage).
-Source: "..\stage\lib\man\llvm\*"; DestDir: "{app}\lib\man\llvm"; Flags: ignoreversion recursesubdirs createallsubdirs skipifsourcedoesntexist
-Source: "..\stage\lib\man\msvc\*"; DestDir: "{app}\lib\man\msvc"; Flags: ignoreversion recursesubdirs createallsubdirs skipifsourcedoesntexist
+Source: "{#StageDir}\lib\man\llvm\*"; DestDir: "{app}\lib\man\llvm"; Flags: ignoreversion recursesubdirs createallsubdirs skipifsourcedoesntexist
+Source: "{#StageDir}\lib\man\msvc\*"; DestDir: "{app}\lib\man\msvc"; Flags: ignoreversion recursesubdirs createallsubdirs skipifsourcedoesntexist
 ; D61: writes <app>\install-manifest.json at the end of installation (see [Code]).
 Source: "manifest-helper.ps1"; DestDir: "{app}"; Flags: ignoreversion
 
 [Icons]
-Name: "{group}\Man Language Docs"; Filename: "{app}\README.md"
-Name: "{group}\Uninstall Man Language"; Filename: "{uninstallexe}"
-Name: "{userdesktop}\Man Language Docs"; Filename: "{app}\README.md"; Tasks: desktopicon
+; D153/task-35: Start Menu (docs + uninstall) and desktop docs shortcuts use the
+; installed Man icon ({app}\man.ico). lanc.exe has no embedded icon yet, so we do
+; NOT point shortcuts at {app}\bin\lanc.exe. IconFilename is asserted by inno-smoke.
+Name: "{group}\Man Language Docs"; Filename: "{app}\README.md"; IconFilename: "{app}\man.ico"
+Name: "{group}\Uninstall Man Language"; Filename: "{uninstallexe}"; IconFilename: "{app}\man.ico"
+Name: "{userdesktop}\Man Language Docs"; Filename: "{app}\README.md"; Tasks: desktopicon; IconFilename: "{app}\man.ico"
 
 [Run]
 ; Post-install self check: shows the same output as `lanc doctor`.
@@ -136,6 +172,8 @@ Type: files; Name: "{app}\mans.lock"
 Type: files; Name: "{app}\LICENSE"
 Type: files; Name: "{app}\manifest.json"
 Type: files; Name: "{app}\sbom.spdx.json"
+; D153/task-35: old icon is re-copied from the new stage on upgrade/rollback.
+Type: files; Name: "{app}\man.ico"
 Type: files; Name: "{app}\manifest-helper.ps1"
 Type: files; Name: "{app}\install-manifest.json"
 Type: dirifempty; Name: "{app}\lib"
