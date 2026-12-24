@@ -1,6 +1,6 @@
 # R25 新 P0 族扩展（IR-45 候选）：条件分支聚合 RHS 的字段投影/嵌套（B6-R26，2026-12-24 傍晚）
 
-> **状态**：实现/测试完成；全量门/CI 见 §5；**属 R25 新 P0（IR-45 候选）族；待 Lead/independent 登记与独立复核（不自行定号/不自行关闭；P0 不 waiver）**；GAP-03 仍 OPEN；GL-11c 仍 OPEN；**C+4 仍含旧缺陷（pinned `7539ff37`；不验收/不重打/不发布/非 release-ready）**；**R23–R26 不进 C+4**；L2。**范围**：`crates/l-borrow/src/check.rs` + `crates/lanc/tests/borrow_soundness.rs`（+1 测试）；无诊断码/语法/其它 crates；测试 **1799→1800**；`borrow_soundness` 67→**68**；`checks` 406 不变。
+> **状态**：实现/测试完成；全量门/CI 见 §5；**属 IR-45（P0；Lead D177 登记）族**：P23 判 R25 部分修复、**IR-45 保持 OPEN**（R24 基线 FN 7 类 + N5/N5a/N5b/N5c 残项）；R26 修 N5/N5a/N5b/N5c 残项，**IR-45 仍 OPEN，待 independent P24 复核后由 Lead/independent 决定关闭（不自行关闭；P0 不 waiver）**；GAP-03 仍 OPEN；GL-11c 仍 OPEN；**D178：C+4 冻结留档（pinned `7539ff37`；不验收/不重打/不发布/final DEFERRED）；暂不做 C+5；R23–R26 不进 C+4**；L2。**范围**：`crates/l-borrow/src/check.rs` + `crates/lanc/tests/borrow_soundness.rs`（+1 测试）；无诊断码/语法/其它 crates；测试 **1799→1800**；`borrow_soundness` 67→**68**；`checks` 406 不变。
 
 ## 1. 缺陷（R25 族扩展；R25 代码仍 exit 0 的 FN；rustc 1.100.1 拒）
 R25 已修“条件分支移动（字段/Vec/聚合局部）”的 last-wins；但 RHS 为**聚合构造且字段操作数带字段投影/嵌套聚合**时，R25 候选收集跳过非空投影操作数/源临时按字段键保存的候选 → 候选空：
@@ -32,9 +32,9 @@ R25 已修“条件分支移动（字段/Vec/聚合局部）”的 last-wins；�
 
 ## 5. 全量门/CI（回填）
 - 全量门：**通过：`19:34:01–19:47:50`（829.1s ≈13.8min；exit 0；1800 passed / 0 failed / 6 ignored / 146 行；QEMU 8/8 PASS；TOTAL 34 passed / 0 failed；`QUALITY GATE PASSED`；`EVIDENCE COUNTS OK`；docs Step PASS；孤儿 0）**；窗口 `05f35914`（含 Lead/其他线更新；未触碰本线文件）；committed crates 仅 `crates/l-borrow`+`tests/borrow_soundness.rs`（其余 crates/Cargo/check.ps1/ci.yml 零改动）；发布冻结 D121–D138：`release.yml` 已停（`56b9f52b`）；R26 只跑 CI。
-- CI（回填）：B6 起仅 `ci`（`release.yml` 已停 `56b9f52b`；D121–D138 发布冻结）；无发布；P0 不 waiver；L2。
-- **新 P0（IR-45 候选）族**：R25+R26 修复待 Lead/independent 登记与独立复核（不自行定号/不自行关闭）；P0 不 waiver。
-- **C+4**：pinned `7539ff37` 仍含旧缺陷 → 不可验收/不重打/不发布/非 release-ready；**R23–R26 不进 C+4**；C+3/C+2 未动；R20 HOLD；无发布；L2。
+- CI：**`f646277b` CI run 51578632026 = completed/success（仅 `ci`；4 job 全绿：linux-full、windows-latest、ubuntu-24.04-arm、ubuntu-latest；release 未触发——D121–D138 发布冻结）**。无发布；P0 不 waiver；L2。
+- **IR-45（P0）**：D177 登记；P23 判 R25 部分修复、保持 OPEN（R24 基线 FN 7 类；N5/N5a/N5b/N5c 仍 FN）；**R26 修 N5/N5a/N5b/N5c 残项**（独立复跑待 P24）；**IR-45 仍 OPEN，待 independent P24 复核后 closes 由 Lead/independent 决定（不自行关闭）**；P0 不 waiver。
+- **C+4（D178）**：用户选 A——**暂不做 C+5**；C+4 冻结留档（pinned `7539ff37`；含旧 IR-43/IR-45；**不验收/不重打/不发布/非 release-ready/final DEFERRED**）；**R23–R26 不进 C+4**；下一内部候选等 B6 40/40 或 Gate-L 里程碑再定；C+3/C+2 未动；R20 HOLD；无发布；L2。
 
 ## 6. 边界（诚实）
 - 覆盖：条件分支（1–2 分支）字段聚合 RHS（`Inner(sb.v)`）、聚合局部 `SV2(sb.v)`、嵌套 `Outer(Inner(sb.v))` 的写分支值拒；仅 `*q`/q 死后允；N1b/N2/N3/N4/N6/N7 拒。
