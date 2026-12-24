@@ -1843,3 +1843,87 @@ fn conditional_multi_candidate_vec_push_rejects_aliases() {
         &format!("{sv}fn main() i64 {{\n    let mut a3: i64 = 1i64\n    let mut b3: i64 = 2i64\n    let mut c3: i64 = 3i64\n    let mut flag: bool = true\n    let mut sv = SV(vec_new())\n    if flag {{ vec_push(sv.v, &mut a3) }} else {{ vec_push(sv.v, &mut b3) }}\n    let q: &mut i64 = &mut *sv.v[0]\n    c3 = 5i64\n    *q = 6i64\n    return 0\n}}\n"),
     );
 }
+
+// ---------------------------------------------------------------- B6-R24（IR-43 扩展覆盖）：条件多候选的泛化
+/// B6-R24（IR-43 扩展；R23 修复的泛化回归）：条件多候选 `vec_push` 的候选基/传播机制覆盖——
+/// ① 3 候选（if/else if/else）写任一候选基拒、仅 `*q`/q 死后允；② 嵌套字段 `o.i.v` 条件 push 写候选基拒；
+/// ③ 条件 push 后 R18 覆盖（`sa.v=sb.v` 清旧候选，写旧 a3 允、写新 b3 拒）；④ 条件 push 作为 R18 源
+///（`sb.v` 条件候选 → `sa.v=sb.v`、嵌套 `o.i.v=sb.v`）写候选基拒；⑤ 运行时下标 `&mut *sv.v[idx]` 多候选写 b3 拒、仅 `*q` 允；
+/// ⑥ 循环内 if 多候选保守拒（rustc 亦拒 loop push）。
+#[test]
+fn conditional_multi_candidate_vec_push_extended_coverage() {
+    let rej = |name: &str, src: &str, needle: &str| {
+        let s = format!("{HEADER}\n{src}");
+        let (ok, err) = check(name, &s);
+        assert!(!ok, "[{name}] 应被拒绝：\n{s}");
+        assert!(
+            err.contains("E-BORROW-CONFLICT") && err.contains(needle),
+            "[{name}] 应含 E-BORROW-CONFLICT/{needle}：{err}"
+        );
+    };
+    let acc = |name: &str, src: &str| {
+        let s = format!("{HEADER}\n{src}");
+        let (ok, err) = check(name, &s);
+        assert!(ok, "[{name}] 不应被拒绝：{err}\n{s}");
+    };
+    let st = "struct SV {\n    v: Vec<&mut i64>\n}\nstruct Inner {\n    v: Vec<&mut i64>\n}\nstruct Outer {\n    i: Inner\n}\n";
+    let three = "fn main() i64 {\n    let mut a3: i64 = 1i64\n    let mut b3: i64 = 2i64\n    let mut c3: i64 = 3i64\n    let mut f1: bool = false\n    let mut f2: bool = true\n    let mut sv = SV(vec_new())\n    if f1 { vec_push(sv.v, &mut a3) } else if f2 { vec_push(sv.v, &mut b3) } else { vec_push(sv.v, &mut c3) }\n    let q: &mut i64 = &mut *sv.v[0]\n";
+    rej(
+        "r24_three_candidates_write_b3",
+        &format!("{st}{three}    b3 = 5i64\n    *q = 6i64\n    return 0\n}}\n"),
+        "b3",
+    );
+    rej(
+        "r24_three_candidates_write_c3",
+        &format!("{st}{three}    c3 = 5i64\n    *q = 6i64\n    return 0\n}}\n"),
+        "c3",
+    );
+    acc(
+        "r24_three_candidates_q_then_writes_allowed",
+        &format!("{st}{three}    *q = 6i64\n    a3 = 9i64\n    b3 = 9i64\n    c3 = 9i64\n    return 0\n}}\n"),
+    );
+    rej(
+        "r24_nested_field_cond_write_b3",
+        &format!("{st}fn main() i64 {{\n    let mut a3: i64 = 1i64\n    let mut b3: i64 = 2i64\n    let mut flag: bool = false\n    let mut o = Outer(Inner(vec_new()))\n    if flag {{ vec_push(o.i.v, &mut a3) }} else {{ vec_push(o.i.v, &mut b3) }}\n    let q: &mut i64 = &mut *o.i.v[0]\n    b3 = 5i64\n    *q = 6i64\n    return 0\n}}\n"),
+        "b3",
+    );
+    // 条件 push 后 R18 覆盖：旧 a3 候选被清（可写），新 b3 映射保留（写拒）
+    acc(
+        "r24_cond_then_r18_overwrite_old_a3_allowed",
+        &format!("{st}fn main() i64 {{\n    let mut a3: i64 = 1i64\n    let mut b3: i64 = 2i64\n    let mut flag: bool = true\n    let mut sa = SV(vec_new())\n    let mut sb = SV(vec_new())\n    vec_push(sb.v, &mut b3)\n    if flag {{ vec_push(sa.v, &mut a3) }}\n    sa.v = sb.v\n    let q: &mut i64 = &mut *sa.v[0]\n    a3 = 5i64\n    *q = 6i64\n    return 0\n}}\n"),
+    );
+    rej(
+        "r24_cond_then_r18_overwrite_new_b3_rejected",
+        &format!("{st}fn main() i64 {{\n    let mut a3: i64 = 1i64\n    let mut b3: i64 = 2i64\n    let mut flag: bool = true\n    let mut sa = SV(vec_new())\n    let mut sb = SV(vec_new())\n    vec_push(sb.v, &mut b3)\n    if flag {{ vec_push(sa.v, &mut a3) }}\n    sa.v = sb.v\n    let q: &mut i64 = &mut *sa.v[0]\n    b3 = 5i64\n    *q = 6i64\n    return 0\n}}\n"),
+        "b3",
+    );
+    // 条件 push 作为 R18 源（普通 + 嵌套）
+    let cond_src = "    let mut a3: i64 = 1i64\n    let mut b3: i64 = 2i64\n    let mut flag: bool = false\n    let mut sb = SV(vec_new())\n    if flag { vec_push(sb.v, &mut a3) } else { vec_push(sb.v, &mut b3) }\n";
+    rej(
+        "r24_r18_from_cond_source_write_b3",
+        &format!("{st}fn main() i64 {{\n{cond_src}    let mut sa = SV(vec_new())\n    sa.v = sb.v\n    let q: &mut i64 = &mut *sa.v[0]\n    b3 = 5i64\n    *q = 6i64\n    return 0\n}}\n"),
+        "b3",
+    );
+    rej(
+        "r24_nested_r18_from_cond_source_write_b3",
+        &format!("{st}fn main() i64 {{\n{cond_src}    let mut o = Outer(Inner(vec_new()))\n    o.i.v = sb.v\n    let q: &mut i64 = &mut *o.i.v[0]\n    b3 = 5i64\n    *q = 6i64\n    return 0\n}}\n"),
+        "b3",
+    );
+    // 运行时下标多候选
+    let rt = "fn main() i64 {\n    let mut a3: i64 = 1i64\n    let mut b3: i64 = 2i64\n    let mut flag: bool = false\n    let mut idx: usize = 0usize\n    let mut sv = SV(vec_new())\n    if flag { vec_push(sv.v, &mut a3) } else { vec_push(sv.v, &mut b3) }\n    let q: &mut i64 = &mut *sv.v[idx]\n";
+    rej(
+        "r24_runtime_index_cond_write_b3",
+        &format!("{st}{rt}    b3 = 5i64\n    *q = 6i64\n    return 0\n}}\n"),
+        "b3",
+    );
+    acc(
+        "r24_runtime_index_cond_q_only_allowed",
+        &format!("{st}{rt}    *q = 6i64\n    return 0\n}}\n"),
+    );
+    // 循环内 if 多候选：保守拒（rustc 亦拒 loop push）
+    rej(
+        "r24_loop_if_multi_rejected",
+        &format!("{st}fn main() i64 {{\n    let mut a3: i64 = 1i64\n    let mut b3: i64 = 2i64\n    let mut flag: bool = false\n    let mut sv = SV(vec_new())\n    let mut i: i64 = 0i64\n    while i < 1i64 {{\n        if flag {{ vec_push(sv.v, &mut a3) }} else {{ vec_push(sv.v, &mut b3) }}\n        i = i + 1i64\n    }}\n    let q: &mut i64 = &mut *sv.v[0]\n    b3 = 5i64\n    *q = 6i64\n    return 0\n}}\n"),
+        "E-BORROW-CONFLICT",
+    );
+}

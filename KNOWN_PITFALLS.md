@@ -157,6 +157,13 @@
 - **回归**：`crates/lanc/tests/const_array_len.rs`（17 负例）、`crates/lanc/tests/const_len_expr.rs`（表达式正例 + 22 负例）、`l-types` 单测、`const_eval_ops.rs`/`const_eval_float_cast.rs`（共享语义）、`grammar_contract`（G-S-27..30）。
 - **证据**：`docs/l9.5/gl-11a-const-array-len-2026-12-19.md`、`docs/l9.5/gl-11a-const-len-expr-2026-12-19.md`、21 §253/§254。
 
+## P-189（B6-R24，IR-43 扩展覆盖）：条件多候选 `vec_push` 的泛化回归（3 候选/嵌套字段/R18 覆盖与条件源/运行时下标/循环 if）
+- **目的**：验证 R23 `vec_candidates` + R14 多基机制在泛化场景成立并落库；**未改核心代码**。
+- **实测（R23 构建）**：3 候选写 b3/c3 拒、仅 `*q`/q 死后允；嵌套 `o.i.v` 条件 push 写 b3 拒；条件 push 后 `sa.v=sb.v` 写旧 a3 允/写新 b3 拒；条件源 `sb.v` → `sa.v=sb.v` 与嵌套 `o.i.v=sb.v` 写 b3 拒；运行时下标 `&mut *sv.v[idx]` 条件多候选写 b3 拒、仅 `*q` 允；循环内 if 多候选保守拒（rustc 亦拒 loop push）。
+- **测试**：`conditional_multi_candidate_vec_push_extended_coverage`（7 拒+3 允）；borrow 65→66；tests 1798；snapshot 1802/6/1796/1798；B2 66；manifest 1798。
+- **坑**：① 扩展场景依赖候选基在 R18 字段移动（`_11=_7.v`/`sa.v=_11`）/嵌套字段的传播——R23 已加；若新加 Vec 赋值路径需同步 `vec_candidates`；② 循环内 if 多候选在 **loop push 本身**保守冲突（`&mut a3 与 &mut a3 冲突`）而非写 b3——仍拒，方向安全；③ 仅加测试时不要改动核心（避免把“泛化验证”变成新行为）；④ 计数：borrow 66、tests 1798、snapshot 1802/6/1796/1798；⑤ IR-43 仍待 independent 复核，不自行关闭；C+4 不含 R23/R24。
+- **位置**：`crates/lanc/tests/borrow_soundness.rs`；证据 `docs/l9.5/ir-43-r24-extended-coverage-2026-12-24.md`；21 §425；B6 台账 R24。
+
 ## P-188（B6-R23，IR-43）：条件/循环多候选 `vec_push` + 重借用——候选基 + 复用 R14 多基事实
 - **缺陷**：`if flag { vec_push(sv.v,&mut a3) } else { vec_push(sv.v,&mut b3) }; q=&mut *sv.v[0]; a3=5`（或 b3=5）→ R22 exit 0（FN）。根因：非直线 `vec_push` 只记 `vec_ambig` 不登记 `field_base`；条件两候选 → `holder_base[sv]` 歧义 None → q 映射缺失 → 回退聚合根 sv → 写候选基不冲突。
 - **修**：新增 `vec_candidates`（非直线 push 记录候选基并随 field_base/vec_next/vec_ambig 传播/清理）；创建期 `hb.is_none()` 时按 key/prefix 匹配 `vec_candidates`（最长前缀）→ `dyn_elem_bases=候选基`、`dyn_whole=Some(vk)`（复用 R14）→ 代理+逐候选基事实 → 写任一候选基拒；`*q` 允（多事实 holder 歧义→probe 自身）；q 死后允。
