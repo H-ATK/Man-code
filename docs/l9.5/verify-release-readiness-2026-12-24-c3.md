@@ -94,3 +94,5 @@
 - repro v2 `scripts/verify-winfi-b04-repro.ps1`（枚举 unins*/注册表/开始菜单；陈旧对照；PS parse OK；待 Lead/用户跑）→ P19d 定级；旧 repro（硬编码）作陈旧路径对照。
 
 - **B04 repro v2 挂起 → v3**（2026-12-24 09:1x–09:2x）：v2 在 PSDirect 08:45 启动后 >13min 无结果（高置信 `Start-Process` 开始菜单 `.lnk` 启动交互卸载器 + end-only 无进度）；已改 **v3**（不执行 `.lnk`/UI；读快捷方式 target 以 `/VERYSILENT` 跑；硬超时+Kill；增量 `progress.log`/`.partial.json`；自动清残留；预算 280s）；**待 Lead/用户重启 VM 后跑→P19d**；B04 保持 PARTIAL+候选（FI-FIND-05 P2/IR-41 P2）；29FI 27/2、readiness 4/24 不变；F-02/F-03 OPEN。
+
+- **B04 v2 partial 回收 + v3.1（2026-12-24 09:3x）**：**实际卡点=hash 锁**（`[B] reinstall C3` 后 `Get-UninsFiles` 对锁定 `unins001.dat` `Get-FileHash` → null → terminating error；非 `.lnk`）；**partial 证据**：A 注册表 `unins001` 卸载 **exit0 但残留 `unins000.exe/.dat` + prefix**（**满足 P19c 的 P1 条件（P1 证据候选）**）；fresh clean；A stale exit1；B 未执行；**v3.1** 已修（安全 `Get-FileSha` 重试/FileShare.ReadWrite/不抛；重装重试；增量 progress/partial；硬超时；不执行 `.lnk`）待跑→**P19d 定级**；B04 保持 PARTIAL+候选；29FI 27/2、readiness 4/24 不变；F-03/F-02 OPEN。

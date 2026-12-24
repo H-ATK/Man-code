@@ -379,3 +379,7 @@ powershell -NoProfile -ExecutionPolicy Bypass -File scripts\install-verify-artif
 ### 5.21as B04 repro v2 挂起复盘 + v3（2026-12-24 09:2x）
 
 - v2 挂起（>13min；高置信 `.lnk` 交互卸载器 + end-only）；v3 不执行 `.lnk`/UI、硬超时、progress/partial、自动清理、预算 280s；待 Lead/用户重启 VM 跑→P19d；B04 保持 PARTIAL+FI-FIND-05/IR-41 候选。
+
+### 5.21at B04 v2 partial 回收 + v3.1（2026-12-24 09:3x）
+
+- 实际卡点=hash 锁（unins001.dat；非 .lnk）；partial：A registry unins001 exit0 残留 unins000.exe/.dat（P1 证据候选）；fresh clean；B 未执行；v3.1 安全 hash/不抛/重装重试待跑→P19d；B04 保持 PARTIAL+候选。

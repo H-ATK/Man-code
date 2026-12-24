@@ -53,12 +53,42 @@ function Get-StartMenuMan {
   return $out
 }
 function Get-PathMan { $v = [Environment]::GetEnvironmentVariable('Path', 'User'); if ([string]::IsNullOrEmpty($v)) { return @() }; return @($v -split ';' | Where-Object { $_ -match 'Programs\\Man\\bin' }) }
+function Get-FileSha([string]$path) {
+  for ($i = 0; $i -lt 4; $i++) {
+    try { return [ordered]@{ ok = $true; sha256 = (Get-FileHash -LiteralPath $path -Algorithm SHA256 -ErrorAction Stop).Hash.ToLower(); locked = $false } } catch { Start-Sleep -Milliseconds 200 }
+  }
+  try {
+    $fs = [System.IO.File]::Open($path, 'Open', 'Read', 'ReadWrite')
+    try { $sha = [System.Security.Cryptography.SHA256]::Create(); $h = $sha.ComputeHash($fs); return [ordered]@{ ok = $true; sha256 = (([BitConverter]::ToString($h)) -replace '-', '').ToLower(); locked = $false } } finally { if ($fs) { $fs.Dispose() } }
+  } catch { return [ordered]@{ ok = $false; sha256 = $null; locked = $true; error = [string]$_.Exception.Message } }
+}
 function Get-UninsFiles {
-  $P = Get-Prefix; $out = @()
-  if (Test-Path $P) { Get-ChildItem $P -Filter 'unins*' -File -ErrorAction SilentlyContinue | Sort-Object Name | ForEach-Object { $out += [ordered]@{ name = $_.Name; bytes = $_.Length; sha256 = (Get-FileHash $_.FullName -Algorithm SHA256).Hash.ToLower() } } }
+  $out = @(); $P = Get-Prefix
+  try {
+    if (Test-Path -LiteralPath $P) {
+      $items = @(Get-ChildItem -LiteralPath $P -Filter 'unins*' -File -ErrorAction SilentlyContinue | Sort-Object Name)
+      foreach ($f in $items) {
+        try {
+          $bytes = $null; try { $bytes = (Get-Item -LiteralPath $f.FullName -ErrorAction Stop).Length } catch {}
+          $h = Get-FileSha $f.FullName
+          $e = [ordered]@{ name = $f.Name; bytes = $bytes; sha256 = $h.sha256 }
+          if (-not $h.ok) { $e['locked'] = $true; $e['error'] = $h.error }
+          $out += $e
+        } catch { $out += [ordered]@{ name = [string]$f; bytes = $null; sha256 = $null; locked = $true; error = [string]$_.Exception.Message } }
+      }
+    }
+  } catch { Log ('Get-UninsFiles warning (non-fatal): ' + $_.Exception.Message) }
   return $out
 }
-function Get-Residual { $P = Get-Prefix; return [ordered]@{ prefix = (Test-Path $P); uninsFiles = @(Get-UninsFiles); pathMan = @(Get-PathMan); menu = @(Get-StartMenuMan); reg = @(Get-ManRegAll) } }
+function Get-Residual {
+  $P = Get-Prefix; $r = [ordered]@{ prefix = $false; uninsFiles = @(); pathMan = @(); menu = @(); reg = @() }
+  try { $r.prefix = (Test-Path -LiteralPath $P) } catch {}
+  try { $r.uninsFiles = @(Get-UninsFiles) } catch { $r.uninsFiles = @() }
+  try { $r.pathMan = @(Get-PathMan) } catch { $r.pathMan = @() }
+  try { $r.menu = @(Get-StartMenuMan) } catch { $r.menu = @() }
+  try { $r.reg = @(Get-ManRegAll) } catch { $r.reg = @() }
+  return $r
+}
 function Invoke-Cmd([string]$exe, [string[]]$a, [int]$timeoutSec = 30) {
   try {
     $psi = New-Object System.Diagnostics.ProcessStartInfo; $psi.FileName = $exe; $psi.Arguments = ($a | ForEach-Object { if ($_ -match '\s') { '"' + $_ + '"' } else { $_ } }) -join ' '; $psi.UseShellExecute = $false; $psi.RedirectStandardOutput = $true; $psi.RedirectStandardError = $true; $psi.CreateNoWindow = $true
@@ -82,13 +112,17 @@ function Invoke-Silent([string]$exe, [int]$timeoutSec = 90) {
   } catch { return [ordered]@{ exit = -998; err = [string]$_.Exception.Message; timedOut = $false } }
 }
 function Snap {
-  $P = Get-Prefix; $M = Join-Path $P 'install-manifest.json'; $L = Join-Path $P 'bin\lanc.exe'
-  $s = [ordered]@{ prefix = (Test-Path $P); lanc = (Test-Path $L); manifest = (Test-Path $M); manifestVersion = $null; uninsFiles = @(Get-UninsFiles); version = $null; doctor = $null; residual = (Get-Residual) }
-  if (Test-Path $M) { try { $s.manifestVersion = (Get-Content $M -Raw | ConvertFrom-Json).version } catch {} }
-  if (Test-Path $L) {
-    $v = Invoke-Cmd $L @('--version') 20; $s.version = @{ exit = $v.exit; out = ($v.out.Trim() -replace '\r?\n', ' | ') }
-    $d = Invoke-Cmd $L @('doctor') 30; $s.doctor = @{ exit = $d.exit; fails = @(($d.out -split '\r?\n' | Where-Object { $_ -match '\[FAIL\]' }) | ForEach-Object { ($_ -replace '\s+', ' ').Trim() }) }
-  }
+  $s = [ordered]@{ prefix = $false; lanc = $false; manifest = $false; manifestVersion = $null; uninsFiles = @(); version = $null; doctor = $null; residual = (Get-Residual) }
+  try {
+    $P = Get-Prefix; $M = Join-Path $P 'install-manifest.json'; $L = Join-Path $P 'bin\lanc.exe'
+    $s.prefix = (Test-Path -LiteralPath $P); $s.lanc = (Test-Path -LiteralPath $L); $s.manifest = (Test-Path -LiteralPath $M)
+    if ($s.manifest) { try { $s.manifestVersion = (Get-Content -LiteralPath $M -Raw -ErrorAction Stop | ConvertFrom-Json).version } catch {} }
+    try { $s.uninsFiles = @(Get-UninsFiles) } catch {}
+    if ($s.lanc) {
+      $v = Invoke-Cmd $L @('--version') 20; $s.version = @{ exit = $v.exit; out = ($v.out.Trim() -replace '\r?\n', ' | ') }
+      $d = Invoke-Cmd $L @('doctor') 30; $s.doctor = @{ exit = $d.exit; fails = @(($d.out -split '\r?\n' | Where-Object { $_ -match '\[FAIL\]' }) | ForEach-Object { ($_ -replace '\s+', ' ').Trim() }) }
+    }
+  } catch { Log ('Snap warning (non-fatal): ' + $_.Exception.Message) }
   return $s
 }
 function Get-RegTarget([string]$us) {
@@ -137,36 +171,60 @@ function Run-StartMenuTarget([string]$tag, [int]$waitSec) {
   return $resd
 }
 function Remove-ManLeftovers {
-  [void](Kill-ManProcesses)
-  $P = Get-Prefix
-  if (Test-Path $P) { $bk = Join-Path (Split-Path -Parent $P) ('Man-b04-leftover-' + (Get-Date -Format 'HHmmss')); try { Move-Item $P $bk -Force; Log ('cleanup: moved prefix -> ' + $bk) } catch { Log ('cleanup: move prefix failed: ' + $_.Exception.Message) } }
-  foreach ($root in @('HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall')) {
-    try { Get-ChildItem $root -ErrorAction SilentlyContinue | ForEach-Object { $p = Get-ItemProperty $_.PSPath -ErrorAction SilentlyContinue; if ($p.DisplayName -and ($p.DisplayName -match 'Man Language')) { Remove-Item $_.PSPath -Recurse -Force -ErrorAction SilentlyContinue; Log ('cleanup: removed reg ' + $_.PSChildName) } } } catch {}
-  }
-  $menu = Join-Path $env:APPDATA 'Microsoft\Windows\Start Menu\Programs\Man Language'
-  if (Test-Path $menu) { try { Remove-Item $menu -Recurse -Force -ErrorAction SilentlyContinue; Log 'cleanup: removed Start Menu folder' } catch {} }
-  $v = [Environment]::GetEnvironmentVariable('Path', 'User'); if ($v) { $nv = (@($v -split ';' | Where-Object { $_ -notmatch 'Programs\\Man\\bin' }) -join ';'); [Environment]::SetEnvironmentVariable('Path', $nv, 'User'); Log 'cleanup: filtered PATH' }
+  try { [void](Kill-ManProcesses) } catch {}
+  try {
+    $P = Get-Prefix
+    if (Test-Path -LiteralPath $P) {
+      $moved = $false
+      for ($i = 0; $i -lt 4; $i++) {
+        $bk = Join-Path (Split-Path -Parent $P) ('Man-b04-leftover-' + (Get-Date -Format 'HHmmss'))
+        try { Move-Item -LiteralPath $P -Destination $bk -Force -ErrorAction Stop; Log ('cleanup: moved prefix -> ' + $bk); $moved = $true; break } catch { Log ('cleanup: move prefix attempt ' + ($i + 1) + ' failed: ' + $_.Exception.Message); try { [void](Kill-ManProcesses) } catch {}; Start-Sleep -Seconds 1 }
+      }
+      if (-not $moved) { Log 'cleanup: WARN prefix not moved (locked); residual recorded' }
+    }
+  } catch { Log ('cleanup prefix warning: ' + $_.Exception.Message) }
+  try { foreach ($root in @('HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall')) { Get-ChildItem $root -ErrorAction SilentlyContinue | ForEach-Object { $p = Get-ItemProperty $_.PSPath -ErrorAction SilentlyContinue; if ($p.DisplayName -and ($p.DisplayName -match 'Man Language')) { Remove-Item $_.PSPath -Recurse -Force -ErrorAction SilentlyContinue; Log ('cleanup: removed reg ' + $_.PSChildName) } } } } catch {}
+  try { $menu = Join-Path $env:APPDATA 'Microsoft\Windows\Start Menu\Programs\Man Language'; if (Test-Path -LiteralPath $menu) { Remove-Item -LiteralPath $menu -Recurse -Force -ErrorAction SilentlyContinue; Log 'cleanup: removed Start Menu folder' } } catch {}
+  try { $v = [Environment]::GetEnvironmentVariable('Path', 'User'); if ($v) { $nv = (@($v -split ';' | Where-Object { $_ -notmatch 'Programs\\Man\\bin' }) -join ';'); [Environment]::SetEnvironmentVariable('Path', $nv, 'User'); Log 'cleanup: filtered PATH' } } catch {}
   return (Get-Residual)
 }
 function Invoke-InterruptReinstall([string]$tag) {
   Log ("[$tag] install C3 -> wait unins*.exe -> extra wait -> kill")
-  $p = Start-Process -FilePath $C3 -ArgumentList @('/VERYSILENT', '/SUPPRESSMSGBOXES', '/NORESTART', '/SP-') -PassThru
-  $deadline = (Get-Date).AddSeconds($PollUninsSec); $saw = $false
-  while ((Get-Date) -lt $deadline) { if ((@(Get-UninsFiles) | Where-Object { $_.name -match '\.exe$' }).Count -gt 0) { $saw = $true; break }; Start-Sleep -Milliseconds 100 }
-  Start-Sleep -Milliseconds $LateKillExtraMs
-  $killed = @(); Get-Process -ErrorAction SilentlyContinue | Where-Object { $_.ProcessName -match 'ManLang-Setup-C3|^is-|^_iu' } | ForEach-Object { $killed += ($_.ProcessName + ':' + $_.Id); try { Stop-Process -Id $_.Id -Force -ErrorAction SilentlyContinue } catch {} }
-  Start-Sleep -Seconds 2
-  $interrupted = @{ sawUninsBeforeKill = $saw; killed = $killed; setupStillAlive = ($null -ne (Get-Process -Id $p.Id -ErrorAction SilentlyContinue)); snap = (Snap) }
-  Log ("[$tag] interrupted: sawUnins=$saw uninsFiles=$(($interrupted.snap.uninsFiles | ForEach-Object { $_.name }) -join ',') manifest=$($interrupted.snap.manifest) ver=$($interrupted.snap.version.exit)")
-  Log ("[$tag] reinstall C3")
-  $reinstall = @{ run = (Invoke-Silent $C3 $InstallTimeoutSec); snap = (Snap); registry = @(Get-ManRegAll); menu = @(Get-StartMenuMan) }
-  Log ("[$tag] reinstalled: exit=$($reinstall.run.exit) uninsFiles=$(($reinstall.snap.uninsFiles | ForEach-Object { $_.name }) -join ',') reg=$(($reinstall.registry | ForEach-Object { $_.uninstallString }) -join ';')")
+  $interrupted = @{ sawUninsBeforeKill = $false; killed = @(); setupStillAlive = $false; snap = $null }
+  $p = $null
+  try {
+    $p = Start-Process -FilePath $C3 -ArgumentList @('/VERYSILENT', '/SUPPRESSMSGBOXES', '/NORESTART', '/SP-') -PassThru
+    $deadline = (Get-Date).AddSeconds($PollUninsSec)
+    while ((Get-Date) -lt $deadline) { try { if ((@(Get-UninsFiles) | Where-Object { $_.name -match '\.exe$' }).Count -gt 0) { $interrupted.sawUninsBeforeKill = $true; break } } catch {}; Start-Sleep -Milliseconds 150 }
+    Start-Sleep -Milliseconds $LateKillExtraMs
+    $killed = @(); try { Get-Process -ErrorAction SilentlyContinue | Where-Object { $_.ProcessName -match 'ManLang-Setup-C3|^is-|^_iu' } | ForEach-Object { $killed += ($_.ProcessName + ':' + $_.Id); try { Stop-Process -Id $_.Id -Force -ErrorAction SilentlyContinue } catch {} } } catch {}
+    $interrupted.killed = $killed
+    Start-Sleep -Seconds 2
+    try { $interrupted.setupStillAlive = ($null -ne (Get-Process -Id $p.Id -ErrorAction SilentlyContinue)) } catch {}
+    $interrupted.snap = (Snap)
+  } catch { Log ("[$tag] interrupt step warning: " + $_.Exception.Message) }
+  Log ("[$tag] interrupted: sawUnins=$($interrupted.sawUninsBeforeKill) uninsFiles=$(($interrupted.snap.uninsFiles | ForEach-Object { $_.name }) -join ',') manifest=$($interrupted.snap.manifest) ver=$($interrupted.snap.version.exit)")
+  for ($i = 0; $i -lt 10; $i++) { $alive = @(Get-Process -ErrorAction SilentlyContinue | Where-Object { $_.ProcessName -match 'ManLang-Setup-C3|^is-|^_iu|^unins\d+$' }); if ($alive.Count -eq 0) { break }; Start-Sleep -Milliseconds 300 }
+  $run = $null; $attempts = 0
+  for ($try = 1; $try -le 2; $try++) {
+    $attempts = $try
+    Log ("[$tag] reinstall C3 (attempt $try)")
+    try { [void](Kill-ManProcesses) } catch {}
+    Start-Sleep -Milliseconds 400
+    $run = Invoke-Silent $C3 $InstallTimeoutSec
+    if ($run.exit -eq 0) { break }
+    Log ("[$tag] reinstall attempt $try exit=$($run.exit) timedOut=$($run.timedOut); kill/wait and retry")
+    Start-Sleep -Seconds 2
+  }
+  Start-Sleep -Milliseconds 500
+  $reinstall = @{ run = $run; attempts = $attempts; snap = (Snap); registry = @(Get-ManRegAll); menu = @(Get-StartMenuMan) }
+  Log ("[$tag] reinstalled: exit=$($run.exit) attempts=$attempts uninsFiles=$(($reinstall.snap.uninsFiles | ForEach-Object { $_.name }) -join ',') reg=$(($reinstall.registry | ForEach-Object { $_.uninstallString }) -join ';')")
   return @{ interrupted = $interrupted; reinstall = $reinstall }
 }
 $res = [ordered]@{
-  schema = 'man-winfi-b04-repro/v3'; generated_at = (Get-Date).ToString('o')
+  schema = 'man-winfi-b04-repro/v3.1'; generated_at = (Get-Date).ToString('o')
   p19c_correction = 'B04: interrupted install leaves stale unins000; reinstall creates unins001 + registry UninstallString->unins001; old scripts hardcoded unins000 (stale path); v3 tests registry target + shortcut target (silent), stale control, enumerates unins*'
-  v2_hang_note = 'v2 likely hung at Start-Process .lnk: shortcut launched interactive uninstaller (no /VERYSILENT) in PS Direct session, invisible dialog + WaitForExit/cleanup; results were end-only. v3: no .lnk/UI execution; shortcut target read + silent args; hard timeouts+kill; incremental progress.log + partial JSON; auto-clean; budget <=~5min.'
+  v2_hang_note = 'ACTUAL v2 hang (partial logs recovered): after [B] reinstall C3, Get-UninsFiles called Get-FileHash on locked unins001.dat (being used by another process) -> null .Hash -> terminating errors -> catch null-method error at 08:51:40; end-only output; not the .lnk. v3.1: Get-FileSha safe (retries + FileShare.ReadWrite + null/locked, never throws); Get-UninsFiles/Get-Residual/Snap/cleanup never throw; reinstall retry + Kill-ManProcesses/wait; no .lnk/UI (shortcut target silent); hard timeouts; incremental progress.log + partial JSON; auto-clean; budget.'
   env = [ordered]@{ whoami = (& whoami 2>$null | Out-String).Trim(); admin = ([Security.Principal.WindowsPrincipal][Security.Principal.WindowsIdentity]::GetCurrent()).IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator); host = $env:COMPUTERNAME }
   fixtures = @{}; steps = [ordered]@{}; notes = @(
     'v3 shortcut path = shortcut target run with /VERYSILENT (interactive click NOT done; avoids v2 hang)',

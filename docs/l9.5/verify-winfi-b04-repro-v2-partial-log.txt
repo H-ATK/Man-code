@@ -1,0 +1,70 @@
+﻿**********************
+Windows PowerShell transcript start
+Start time: 20261224084547
+Username: DESKTOP-A0RK64T\man
+RunAs User: DESKTOP-A0RK64T\man
+Configuration Name: 
+Machine: DESKTOP-A0RK64T (Microsoft Windows NT 10.0.26100.0)
+Host Application: C:\WINDOWS\System32\WindowsPowerShell\v1.0\powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\verify-winfi-b04-repro.ps1 -FixturesDir C:\Users\man\Desktop\WinFI-R2V2
+Process ID: 5656
+PSVersion: 5.1.26100.10248
+PSEdition: Desktop
+PSCompatibleVersions: 1.0, 2.0, 3.0, 4.0, 5.0, 5.1.26100.10248
+BuildVersion: 10.0.26100.10248
+CLRVersion: 4.0.30319.42000
+WSManStackVersion: 3.0
+PSRemotingProtocolVersion: 2.3
+SerializationVersion: 1.1.0.1
+**********************
+[08:45:47] baseline: {"prefix":false,"uninsFiles":[],"pathMan":[],"menu":[],"reg":[]}
+[08:45:47] reference: fresh install C3; enumerate unins*; registry UninstallString; uninstall via registry target
+[08:46:07] uninstall[fresh]: exe=C:\Users\man\AppData\Local\Programs\Man\unins000.exe exit=0 waited=1s prefix=False uninsFiles=
+[08:46:07] Scenario A: interrupt -> reinstall -> stale unins000 control -> real registry path
+[08:46:07] [A] install C3 -> wait unins*.exe -> extra wait -> kill
+[08:46:10] [A] reinstall C3
+[08:46:45] uninstall[A-stale]: exe=C:\Users\man\AppData\Local\Programs\Man\unins000.exe exit=1 waited=15s prefix=True uninsFiles=unins000.dat,unins000.exe,unins001.dat,unins001.exe
+[08:48:18] uninstall[A-registry]: exe=C:\Users\man\AppData\Local\Programs\Man\unins001.exe exit=0 waited=90s prefix=True uninsFiles=unins000.dat,unins000.exe
+[08:48:18] cleanup: moved prefix to C:\Users\man\AppData\Local\Programs\Man-b04-leftover-084818
+[08:48:18] cleanup: filtered PATH
+[08:48:18] Scenario B: interrupt -> reinstall -> Start Menu Uninstall shortcut
+[08:48:18] [B] install C3 -> wait unins*.exe -> extra wait -> kill
+[08:48:21] [B] reinstall C3
+Get-FileHash : The file 'C:\Users\man\AppData\Local\Programs\Man\unins001.dat' cannot be read: The process cannot 
+access the file 'C:\Users\man\AppData\Local\Programs\Man\unins001.dat' because it is being used by another process.
+At C:\Users\man\Desktop\WinFI-R2V2\verify-winfi-b04-repro.ps1:41 char:178
++ ... .Length; sha256 = (Get-FileHash $_.FullName -Algorithm SHA256).Hash.T ...
++                        ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+    + CategoryInfo          : ReadError: (C:\Users\man\Ap...an\unins001.dat:PSObject) [Write-Error], WriteErrorException
+    + FullyQualifiedErrorId : FileReadError,Get-FileHash
+Get-FileHash : The file 'C:\Users\man\AppData\Local\Programs\Man\unins001.dat' cannot be read:
+The process cannot access the file 'C:\Users\man\AppData\Local\Programs\Man\unins001.dat' because
+it is being used by another process.
+At C:\Users\man\Desktop\WinFI-R2V2\verify-winfi-b04-repro.ps1:41 char:178
++ ... .Length; sha256 = (Get-FileHash $_.FullName -Algorithm SHA256).Hash.T ...
++                        ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+    + CategoryInfo          : ReadError: (C:\Users\man\Ap...an\unins001.dat:PSObject) [Write-Erro
+   r], WriteErrorException
+    + FullyQualifiedErrorId : FileReadError,Get-FileHash
+
+PS>TerminatingError(ForEach-Object): "You cannot call a method on a null-valued expression."
+>> TerminatingError(ForEach-Object): "You cannot call a method on a null-valued expression."
+>> TerminatingError(ForEach-Object): "You cannot call a method on a null-valued expression."
+>> TerminatingError(ForEach-Object): "You cannot call a method on a null-valued expression."
+[08:51:40] ERROR: You cannot call a method on a null-valued expression.
+Get-FileHash : The file 'C:\Users\man\AppData\Local\Programs\Man\unins001.dat' cannot be read: The process cannot 
+access the file 'C:\Users\man\AppData\Local\Programs\Man\unins001.dat' because it is being used by another process.
+At C:\Users\man\Desktop\WinFI-R2V2\verify-winfi-b04-repro.ps1:41 char:178
++ ... .Length; sha256 = (Get-FileHash $_.FullName -Algorithm SHA256).Hash.T ...
++                        ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+    + CategoryInfo          : ReadError: (C:\Users\man\Ap...an\unins001.dat:PSObject) [Write-Error], WriteErrorException
+    + FullyQualifiedErrorId : FileReadError,Get-FileHash
+Get-FileHash : The file 'C:\Users\man\AppData\Local\Programs\Man\unins001.dat' cannot be read:
+The process cannot access the file 'C:\Users\man\AppData\Local\Programs\Man\unins001.dat' because
+it is being used by another process.
+At C:\Users\man\Desktop\WinFI-R2V2\verify-winfi-b04-repro.ps1:41 char:178
++ ... .Length; sha256 = (Get-FileHash $_.FullName -Algorithm SHA256).Hash.T ...
++                        ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+    + CategoryInfo          : ReadError: (C:\Users\man\Ap...an\unins001.dat:PSObject) [Write-Erro
+   r], WriteErrorException
+    + FullyQualifiedErrorId : FileReadError,Get-FileHash
+

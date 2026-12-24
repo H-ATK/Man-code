@@ -377,3 +377,10 @@
 - **v2 挂起**：PSDirect 08:45:39 打开、08:45:43 cleanup+复制；之后 >13min 无结果；无卸载弹窗；guest shell 卡住；主机无结果；helper 日志仅到 copied（328B）。**高置信卡在 `Run-StartMenuUninstall`**（`Start-Process .lnk -PassThru` 启动交互卸载器，无 `/VERYSILENT`；不可见/模态）+ **end-only 输出无进度** + helper 无外部超时；因无 partial 无法证明具体行；旧 v1 repro 被 v2 清理停掉（无结果；陈旧路径对照用 v2 raw）。
 - **v3**（`scripts/verify-winfi-b04-repro.ps1`；schema v3；PS parse OK）：不执行 `.lnk`/UI（读快捷方式 target，`/VERYSILENT`；`interactive_click=false`）；硬超时+Kill（stale 8s/卸载 25s/安装 90s）；**增量 `progress.log`+`.partial.json`**；启动自动清残留；`MaxSeconds=280`；A=late-kill→重装→陈旧 unins000 对照→注册表 unins001；B=late-kill→重装→开始菜单快捷方式 target（silent）；记录 residual/unins*。
 - **待**：用户重启 VM→guest 控制台/带超时 PSDirect 跑 v3（约 2–3min）→回传 `b04-repro/`（progress/partial/final/unins-*.log）→**P19d 定级**（干净→P2；失败/残留 unins*→P1）；B04 保持 PARTIAL+候选；29FI 27/2、readiness 4/24 不变；F-03/F-02 OPEN；不写 29/29；P0 不 waiver；L2。
+
+### B04-REPRO-PARTIAL-V31（v2 实际卡点=hash 锁 + partial 证据 + v3.1；2026-12-24 09:3x）
+
+- **实际卡点不是 .lnk**：partial 日志（`C:\ManVM\winfi-b04-repro-partial\`；归档 `Man大文件\winfi-round2-2026-12-24\b04-repro-v2-partial\`；`b04-repro-v2.log` 4,922B SHA `b9d21cbd…`）显示 `[B] reinstall C3` 后 `Get-UninsFiles` 对锁定 `unins001.dat` `Get-FileHash` → null → terminating error（08:48:21→08:51:40）；end-only 无进度。
+- **partial 证据（重要）**：fresh clean（exit0/1s/全清）；A stale unins000 exit1 全残留；**A 注册表真实路径 unins001 exit0/waited=90s 但残留 `unins000.dat,unins000.exe` + prefix**（uninser log: Removed all? Yes；目录删除失败 145 因陈旧 unins000*）→ **满足 P19c 的 P1 条件（真实卸载后残留 unins*；P1 证据候选，最终 P19d/Lead/independent）**；B（Start Menu）未执行。
+- **v3.1**（`scripts/verify-winfi-b04-repro.ps1`；PS parse OK）：安全 `Get-FileSha`（重试/FileShare.ReadWrite/失败记 null+locked/永不 throw）；Get-UninsFiles/Get-Residual/Snap/清理不抛；重装前 Kill+等待+失败重试；其余同 v3（不执行 `.lnk`/UI；硬超时；增量 progress/partial；自动清理；预算 280s）；**待跑→P19d**。
+- B04 保持 PARTIAL+候选（不关闭）；29FI 27/2、readiness 4/24 不变；F-03/F-02 OPEN；不写 29/29；P0 不 waiver；L2。

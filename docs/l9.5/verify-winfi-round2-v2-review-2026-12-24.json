@@ -1,6 +1,6 @@
 {
   "schema": "man-winfi-round2-v2-review/v1",
-  "at": "2026-12-24T09:2x+08:00",
+  "at": "2026-12-24T09:3x+08:00",
   "task": "task-24",
   "raw": {
     "b01": {
@@ -45,7 +45,7 @@
       ]
     },
     "B04": {
-      "status": "PARTIAL（未通过；FI-FIND-05 候选 P2 / IR-41 [P2] 候选）",
+      "status": "PARTIAL（未通过；FI-FIND-05 候选；**P1 证据候选（registry 真实路径 exit0 但残留 unins000*）**；IR-41 定级由 P19d/Lead/independent）",
       "corrected_attribution": "B04 中断遗留陈旧 unins000.exe（部分 uninstaller）；重装已新建 unins001.exe 并更新注册表 UninstallString→unins001（双卸载器）；原 Uninstall-Product（v2 L97）与旧 repro（L71）硬编码 unins000 → 跑的是陈旧 unins000 → exit=1/90s/残留；D01_clean 非 fresh（也跑陈旧 unins000→exit1，后移 prefix）；真实用户路径（注册表 unins001/开始菜单快捷方式）未测。",
       "not_claimed": "不写\"重装未修复/产品卸载在真实用户路径失败\"；真实路径未测。",
       "real_anomaly": "中断遗留部分 uninstaller + 重装未清理陈旧 unins000（双卸载器/恢复清理不完整）；陈旧 unins000 运行 exit1；真实路径 unins001/开始菜单未测",
@@ -101,33 +101,26 @@
     "summary": "B04 原归因过强：重装已新建 unins001 并更新注册表；脚本硬编码 unins000 跑的是陈旧路径；真实路径未测；真实异常=中断遗留部分 uninstaller+重装未清理陈旧 unins000（双卸载器/恢复清理不完整）"
   },
   "next": [
-    "重启 VM；guest 控制台/带超时 PS Direct 跑 v3（约 2–3min）；回传 b04-repro/progress.log + partial/final json + unins-*.log",
-    "P19d 定级：真实路径（注册表 unins001/快捷方式 target）干净→P2；失败或残留 unins*→P1",
+    "重启 VM（已 clean）→ 跑 v3.1（约 2–3min；PS Direct 或 guest 控制台）；回传 b04-repro/（progress.log/partial/final/unins-*.log）",
+    "P19d：registry 已见 unins000* 残留（P1 条件）；Start Menu 路径确认；最终 P1/P2 定级",
     "B04 保持 PARTIAL+候选、不关闭；F-03/F-02 OPEN；不写 29/29；P0 不 waiver"
   ],
   "repro_v2_hang_v3": {
-    "at": "2026-12-24T09:2x+08:00",
-    "v2_hang": {
-      "observed": "helper 08:45:37 start; 08:45:39 PSDirect opened; 08:45:43 cleanup OK + v2 script copied; 之后 >13min 无结果；guest 无 Man Language 卸载确认/向导弹窗；VM shell 卡住；主机无 b04-repro 结果；旧 helper 日志仅到 copied（C:\\ManVM\\winfi-b04-repro-v2-run.log 328B）",
-      "diagnosis": "v2 最可能卡在 Run-StartMenuUninstall：Start-Process -FilePath <Uninstall .lnk> -PassThru 启动快捷方式（无 /VERYSILENT）→ 交互式卸载器在 PS Direct 会话内不可见；WaitForExit(180000)+锁文件清理/或 Start-Process 等待；且结果/日志 end-only（Out-String 缓冲、结束才写 JSON）+ helper 无外部超时 → 无法定位进度。>13min 超过 v2 名义 180s+90s，说明有阻塞在超时之外（Start-Process/.lnk/清理）或 guest 交互会话被模态阻塞。",
-      "not_proven": "因 v2 无增量日志/partial（v2 helper 启动时清理了 guest b04-repro），无法确定具体阻塞行；高置信=Start Menu .lnk/交互卸载器路径；不再用交互 .lnk 复测。",
-      "old_v1_repro": "旧 v1 repro（08:36）被 v2 helper 清理停止，未产生结果；陈旧路径对照已有 v2 raw（B04_uninstall/D01_clean exit1）可用，不依赖旧 repro。"
+    "at": "2026-12-24T09:3x+08:00",
+    "actual_root_cause": "v2 实际卡点不是 .lnk：回收 partial 日志（C:\\ManVM\\winfi-b04-repro-partial\\；b04-repro-v2.log 4,922B；SHA b9d21cbd…）显示 [08:48:21] [B] reinstall C3 后，Get-UninsFiles 对 unins001.dat 做 Get-FileHash → \"being used by another process\"（多次 ReadError）；随后 \"(Get-FileHash ...).Hash.ToLower()\" 对 null 调方法 → 多次 terminating error → [08:51:40] ERROR: You cannot call a method on a null-valued expression；之后无输出（v2 end-only；final Get-Residual 再次撞锁）；VM shell 卡住。",
+    "partial_evidence": {
+      "fresh": "unins-fresh.log：fresh uninstall exit0/waited=1s/prefix=False/uninsFiles 空；Inno 日志 Uninstallation process succeeded / Removed all? Yes",
+      "A_stale": "uninstall[A-stale]：exe=unins000.exe exit=1 waited=15s prefix=True uninsFiles=unins000.dat,unins000.exe,unins001.dat,unins001.exe（陈旧 unins000 失败全残留）",
+      "A_registry_real": "uninstall[A-registry]：exe=unins001.exe（注册表路径） exit=0 waited=90s prefix=True uninsFiles=unins000.dat,unins000.exe；unins-A-registry.log：Deleting 安装文件/unins001 -> \"Failed to delete directory (145)\"（因陈旧 unins000* 残留）→ Uninstallation process succeeded / Removed all? Yes；即**真实注册表路径卸载成功但残留陈旧 unins000.exe/.dat + prefix 目录**；waited=90s 因 v2 残留轮询把 unins* 算作未清；随后 cleanup 移走 prefix 到 Man-b04-leftover-084818、清 PATH/reg/menu",
+      "B": "B 在 reinstall 后 Get-UninsFiles hash 锁定处崩溃，Start Menu 路径未执行（v3.1 待测）"
     },
-    "v3": {
-      "script": "scripts/verify-winfi-b04-repro.ps1（v3；schema man-winfi-b04-repro/v3；PS parse OK；已复制夹具目录）",
-      "changes": [
-        "不执行 .lnk/UI：读取开始菜单 Uninstall 快捷方式 target/args；对 target 以 /VERYSILENT 运行（记录 interactive_click=false；说明真实交互点击未做）",
-        "每个进程等待都有硬超时（stale 8s/卸载 25s/安装 90s）；超时即 Kill 并记录 timedOut，继续下一步",
-        "每步写增量 progress.log + winfi-b04-repro-result.partial.json（不再 end-only）；结束再写 final",
-        "启动自动清理 Man 残留（move prefix/清 reg/Start Menu/PATH；记录 pre_clean）；按 -NoAutoClean 可关",
-        "全局预算 MaxSeconds=280（≈4–5min）；预算不足跳过后续并记录",
-        "枚举 unins*.exe/.dat（size/SHA）；读注册表 UninstallString；fresh 对照；Scenario A=late-kill→重装→陈旧 unins000 对照(8s)→注册表 unins001 真实路径；Scenario B=late-kill→重装→开始菜单快捷方式 target（silent）真实路径；记录 residual/unins*",
-        "不再 WaitForExit(180000) 无界；不启动 GUI 快捷方式；清理前 Kill Man 进程（unins*/setup）"
-      ],
-      "runtime": "正常约 2–3min；最坏受 MaxSeconds=280 限制（≤~5min）",
-      "outputs": "b04-repro/progress.log、winfi-b04-repro-result.partial.json、winfi-b04-repro-result.json、unins-*.log（b04-repro-v3.log 可选）",
-      "run_advice": "用户重启 VM 后：①helper 停旧进程→重启→收集旧 partial（v2 无）→清 baseline（v3 也会自动清）；②把 v3 复制到 WinFI-R2V2；③建议在 guest 控制台直接运行（可见进度、无 GUI、无模态；PS Direct 也可但建议外层 Job 超时 360s 并回传 progress.log/partial）；④回传 b04-repro 目录"
-    },
-    "b04_status": "B04 保持 PARTIAL+候选（不关闭）；FI-FIND-05 候选 P2（真实路径失败/残留 unins*→P1；P0 不成立）；IR-41 [P2] 候选；29FI 27/2、readiness 4/24 不变；不写 29/29；F-03/F-02 OPEN；P0 不 waiver；L2"
+    "p19c_criterion": "P19c：真实路径失败或真实卸载后残留 unins*/dat（违反 D61 零残留）→ P1。registry 真实路径（unins001）exit0 但残留 unins000.exe/.dat → **已满足 P1 条件（verify 判定：P1 证据候选；最终定级由 P19d/Lead/independent）**；Start Menu 路径待 v3.1；B04 保持 PARTIAL+候选、不关闭。",
+    "v31_fix": "v3.1（scripts/verify-winfi-b04-repro.ps1；schema v3.1；PS parse OK）：Get-FileSha 4×重试 + FileShare.ReadWrite + 失败记 sha256=null/locked（永不 throw）；Get-UninsFiles/Get-Residual/Snap/Remove-ManLeftovers 全部 try/catch 不抛；reinstall 前后 Kill-ManProcesses + 等待 + 失败重试 1 次 + 500ms settle；其余同 v3（不执行 .lnk/UI、快捷方式 target silent、硬超时+Kill、增量 progress/partial、自动清理、预算 280s）；不把 unins.dat 锁当致命，只记录。",
+    "old_v1_repro": "旧 v1 repro 被 v2 清理停掉，无结果；陈旧路径对照=v2 raw + 本次 partial。"
+  },
+  "b04_partial_evidence": {
+    "log": "docs/l9.5/verify-winfi-b04-repro-v2-partial-log.txt（4,922B；SHA b9d21cbd…）",
+    "archive": "Man大文件/winfi-round2-2026-12-24/b04-repro-v2-partial/（b04-repro-v2.log + unins-fresh.log + unins-A-registry.log + SHA256SUMS）",
+    "finding": "A registry unins001 exit0 但残留 unins000.exe/.dat + prefix → P19c P1 条件；fresh clean；A stale exit1；B 未执行（v3.1 待）"
   }
 }
