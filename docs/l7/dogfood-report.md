@@ -138,3 +138,5 @@ lanc test dogfood\editor-core\src
 - `docs/l7/dogfood-plan.md`：D0–D0.8 已落地；D1/D4 被 GL-08 阻塞；D5 报告阶段收口（本文件）；**Gate-L 判定未过**。
 - 请求：**GL-08 G8-1（文件）/G8-2/3（进程/stdio）排期**（R-09）；GL-06 解锁后按 D1→D4→双端/性能→最终报告推进；**不再为行数加模块**。
 - 不宣称：GL-06 完成、≥5k 达标（行数过 5k 但整项未完成）、Gate-L 通过、1.0 完成/发布、Windows+Linux 双端、LSP/DAP 闭环；dogfood ≠ 真机/干净环境。
+
+- **2026-12-24 12:5x task-40 更正**：**IR-42 [P0] OPEN（原 R-12）**——R20 回归高置信（同函数 Vec 元素借用后 R18 → FP 旧 a3 误报 + FN 新 b3 被接受/unsound）；**R20 CI/回填 HOLD（无 backfill；不得 clean 收口）**；**R21 hotfix WIP（verify 11/11 仅临时观察、非验收）**；**v24：42 发现/CLOSED 24/OPEN 9（P0 4：IR-01/02/03/42；P1 1：IR-41；P2 4）**；GL-06 仍 **18/91/5,355、未完成**（不因 IR-42/R20 HOLD 改变；D1/D4 等 GL-08；R-09）；B04 PARTIAL/P1；29FI 27/2；C+3 冻结/未发布；无发布；P0 不 waiver；L2。
