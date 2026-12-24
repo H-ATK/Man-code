@@ -2464,3 +2464,76 @@ fn container_replace_or_borrow_while_element_borrowed() {
         &format!("{st}fn main() i64 {{\n    let mut z1: i64 = 3i64\n    let mut sv = SV(vec_new())\n    vec_push(sv.v, &mut z1)\n    let q: &mut i64 = &mut *sv.v[0]\n    *q = 6i64\n    let r: &SV = &sv\n    let n: i64 = *sv.v[0]\n    return n\n}}\n"),
     );
 }
+
+// ---------------------------------------------------------------- B7-R4（IR-51 候选 / IR-50 族扩展）：嵌套容器/聚合整体替换 与 元素借用互斥
+/// B7-R4（B7 四轮边界探测；R3 `a7ff0f21` 代码 exit 0；rustc 1.100.1 拒）：
+/// **嵌套 Vec/聚合整体替换**——`q=&mut *o.i.v[0]` 后：`o.i.v = sb.v`、`o.i.v = vec_new()`、
+/// `o.i = Inner(..)`（drop 内层 Vec 缓冲区 → q 悬垂/UAF）、`o = Outer(..)`、`o.i.v[0] = &mut y`（嵌套 Vec
+/// sibling 写）旧均 exit 0（FN）。根因：R3 `container_write` 只认「空 place/首字段为 Vec」——
+/// `o.i.v` 首字段 `i` 是 Inner（非 Vec）、`o.i` 目标类型含 Vec 但非首字段 Vec，均漏。
+/// 修：`container_write` 扩为「空 place || 目标类型递归含 Vec || Index 前字段含 Vec」；
+/// 保留：`o.i.x = 9`（嵌套标量字段）、`w.r = &mut y`（引用字段替换，rustc 允）、`w.b = &mut y`
+/// （多字段另一字段，rustc 允）、q 死后替换。
+#[test]
+fn nested_container_replace_while_element_borrowed() {
+    let rej = |name: &str, src: &str, needle: &str| {
+        let s = format!("{HEADER}\n{src}");
+        let (ok, err) = check(name, &s);
+        assert!(!ok, "[{name}] 应被拒绝：\n{s}");
+        assert!(
+            err.contains("E-BORROW-CONFLICT") && err.contains(needle),
+            "[{name}] 应含 E-BORROW-CONFLICT/{needle}：{err}"
+        );
+    };
+    let acc = |name: &str, src: &str| {
+        let s = format!("{HEADER}\n{src}");
+        let (ok, err) = check(name, &s);
+        assert!(ok, "[{name}] 不应被拒绝：{err}\n{s}");
+    };
+    let st = "struct Inner {\n    v: Vec<&mut i64>,\n    x: i64\n}\nstruct Outer {\n    i: Inner\n}\nstruct WR {\n    r: &mut i64\n}\nstruct PM {\n    a: &mut i64,\n    b: &mut i64\n}\n";
+    let init = format!("{st}fn main() i64 {{\n    let mut z1: i64 = 3i64\n    let mut o = Outer(Inner(vec_new(), 0i64))\n    vec_push(o.i.v, &mut z1)\n    let q: &mut i64 = &mut *o.i.v[0]\n");
+    // 嵌套 Vec 替换 / 内层聚合替换 / 外层聚合整体替换 → 拒
+    rej(
+        "b7r4_nested_vec_replace",
+        &format!("{init}    let mut sb = Inner(vec_new(), 0i64)\n    o.i.v = sb.v\n    *q = 6i64\n    return 0\n}}\n"),
+        "o.i.v",
+    );
+    rej(
+        "b7r4_nested_vec_new",
+        &format!("{init}    o.i.v = vec_new()\n    *q = 6i64\n    return 0\n}}\n"),
+        "o.i.v",
+    );
+    rej(
+        "b7r4_nested_struct_replace",
+        &format!("{init}    o.i = Inner(vec_new(), 9i64)\n    *q = 6i64\n    return 0\n}}\n"),
+        "o.i",
+    );
+    rej(
+        "b7r4_outer_replace",
+        &format!("{init}    o = Outer(Inner(vec_new(), 9i64))\n    *q = 6i64\n    return 0\n}}\n"),
+        "o",
+    );
+    // 嵌套 Vec 元素槽 sibling 写 while q live → 拒（rustc 对 Vec 拒）
+    rej(
+        "b7r4_nested_vec_elem_sibling",
+        &format!("{st}fn main() i64 {{\n    let mut y: i64 = 2i64\n    let mut z1: i64 = 3i64\n    let mut z2: i64 = 4i64\n    let mut o = Outer(Inner(vec_new(), 0i64))\n    vec_push(o.i.v, &mut z1)\n    vec_push(o.i.v, &mut z2)\n    let q: &mut i64 = &mut *o.i.v[1]\n    o.i.v[0] = &mut y\n    *q = 6i64\n    return 0\n}}\n"),
+        "o.i.v",
+    );
+    // 正例：嵌套标量字段写 / 引用字段替换（rustc 允）/ 多字段另一字段替换（rustc 允）/ q 死后替换
+    acc(
+        "b7r4_nested_scalar_field_allowed",
+        &format!("{init}    o.i.x = 9i64\n    *q = 6i64\n    return 0\n}}\n"),
+    );
+    acc(
+        "b7r4_ref_field_replace_allowed",
+        &format!("{st}fn main() i64 {{\n    let mut z1: i64 = 3i64\n    let mut y: i64 = 2i64\n    let mut w = WR(&mut z1)\n    let q: &mut i64 = &mut *w.r\n    w.r = &mut y\n    *q = 6i64\n    return 0\n}}\n"),
+    );
+    acc(
+        "b7r4_other_field_replace_allowed",
+        &format!("{st}fn main() i64 {{\n    let mut z1: i64 = 3i64\n    let mut z2: i64 = 4i64\n    let mut y: i64 = 2i64\n    let mut w = PM(&mut z1, &mut z2)\n    let q: &mut i64 = &mut *w.a\n    w.b = &mut y\n    *q = 6i64\n    return 0\n}}\n"),
+    );
+    acc(
+        "b7r4_q_dead_then_nested_replace_allowed",
+        &format!("{init}    *q = 6i64\n    o.i.v = vec_new()\n    o.i = Inner(vec_new(), 9i64)\n    return 0\n}}\n"),
+    );
+}

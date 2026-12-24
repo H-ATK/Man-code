@@ -269,6 +269,30 @@ fn place_ty_of(f: &MirFn, p: &Place) -> Option<l_types::TyId> {
 
 /// 类型里是否（递归）含引用（`&T`/`&mut T`/`&str`/`&dyn`/切片；以及 struct/enum/数组/元组/Vec/Box/闭包 env
 /// 里的引用）。用于把引用值的借用事实搬进容器/字段/enum 载荷时传播给持有者（R5 胖指针 + R6 全部引用）。
+/// B7-R4：类型（递归）是否含 `Vec`——用于判断写地点是否可能 drop 旧 Vec 缓冲区（嵌套字段/结构体整体替换）。
+fn ty_contains_vec(types: &TypeTable, ty: l_types::TyId, depth: u32) -> bool {
+    if depth > 32 {
+        return false;
+    }
+    match types.data(ty) {
+        l_types::TyData::Vec(_) => true,
+        l_types::TyData::Box(inner) => ty_contains_vec(types, *inner, depth + 1),
+        l_types::TyData::Array { elem, .. } => ty_contains_vec(types, *elem, depth + 1),
+        l_types::TyData::Tuple(items) => {
+            items.iter().any(|t| ty_contains_vec(types, *t, depth + 1))
+        }
+        l_types::TyData::Struct(id) => types
+            .struct_def(*id)
+            .map(|d| {
+                d.fields
+                    .iter()
+                    .any(|f| ty_contains_vec(types, f.ty, depth + 1))
+            })
+            .unwrap_or(false),
+        _ => false,
+    }
+}
+
 fn ty_contains_ref(types: &TypeTable, ty: l_types::TyId, depth: u32) -> bool {
     if depth > 32 {
         return false;
@@ -3795,12 +3819,24 @@ fn check_write_place(
     // 不命中；为容器根时保守拒，rustc 对 Vec 亦拒）。
     // 仅「写容器/整体替换」：目标为整个局部或首个字段类型是 Vec（`sv.v = ..`、`sv = ..`、`sv.v[0] = ..`）；
     // 写同结构体其它标量/数组字段（`s.x = ..`、`sa.a[1] = ..`）不算容器整体借用（rustc 对数组字段亦允许）。
-    let container_write = place.projections.is_empty()
-        || matches!(
-            place.projections.first(),
-            Some(Projection::Field { ty, .. })
-                if matches!(types.data(*ty), l_types::TyData::Vec(_))
-        );
+    // B7-R4：嵌套容器/整体替换——目标类型（递归）含 Vec（`o.i.v=..`、`o.i=Inner(..)`、`sv=..`），
+    // 或 Index 前的前缀字段含 Vec（`sv.v[0]=..`、`o.i.v[0]=..`）；标量字段 `o.i.x`/`s.x`、数组字段
+    // `sa.a[1]=..`/`sa.a=[..]` 不含 Vec → 不触发（rustc 对数组字段允许）。
+    let target_has_vec = place_ty_of(f, place).is_some_and(|ty| ty_contains_vec(types, ty, 0));
+    let any_index = place
+        .projections
+        .iter()
+        .any(|p| matches!(p, Projection::Index { .. }));
+    let field_vec_before_index = place
+        .projections
+        .iter()
+        .take_while(|p| !matches!(p, Projection::Index { .. }))
+        .any(|p| {
+            matches!(p, Projection::Field { ty, .. }
+                if matches!(types.data(*ty), l_types::TyData::Vec(_)))
+        });
+    let container_write =
+        place.projections.is_empty() || target_has_vec || (any_index && field_vec_before_index);
     let existing = existing.or_else(|| {
         if !container_write {
             return None;

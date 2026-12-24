@@ -157,6 +157,13 @@
 - **回归**：`crates/lanc/tests/const_array_len.rs`（17 负例）、`crates/lanc/tests/const_len_expr.rs`（表达式正例 + 22 负例）、`l-types` 单测、`const_eval_ops.rs`/`const_eval_float_cast.rs`（共享语义）、`grammar_contract`（G-S-27..30）。
 - **证据**：`docs/l9.5/gl-11a-const-array-len-2026-12-19.md`、`docs/l9.5/gl-11a-const-len-expr-2026-12-19.md`、21 §253/§254。
 
+## P-197（B7-R4，新 P0/IR-51 候选）：嵌套容器/聚合整体替换 与 元素借用互斥
+- **缺陷（R3 代码 FN；rustc 拒）**：`q=&mut *o.i.v[0]` 后 `o.i.v=sb.v` / `o.i.v=vec_new()` / `o.i=Inner(..)`（drop 内层 Vec → q 悬垂/UAF）、`o=Outer(..)`、`o.i.v[0]=&mut y`（嵌套 Vec sibling）旧 exit 0；根因：R3 `container_write` 只认空 place/首字段 Vec——`o.i.v` 首字段 Inner、`o.i` 目标类型含 Vec、Index 前 Vec 在第二位 → 漏。
+- **修**：`ty_contains_vec`（Vec/Box/Array/Tuple/Struct 递归）+ `container_write = place 空 || 目标类型含 Vec || Index 前字段含 Vec`；其余沿用 R3 q 规则。
+- **坑**：① 只用首字段/直接 Vec 不够（嵌套）；② 不能对全部字段递归触发：`o.i.x=9`（嵌套标量）、`s.x=9` 必须允（目标类型 i64、无 Index）；③ 数组字段 `sa.a[1]=`/`sa.a=[..]` 不含 Vec → 不触发（`sa.a=[..]` Man 旧有 FP 仍拒、rustc 允，记录）；④ `w.r=&mut y` 引用字段替换 rustc 允 → 保持允；⑤ 计数：borrow 73→74、tests 1806、snapshot 1810/6/1804/1806、B2 74、manifest 1806；⑥ 新 P0 待 Lead/independent 登记（暂记 IR-51 候选）；IR-50/49/48 候选待登记；IR-47 已 CLOSED（P26 80d14220/v36）；R23–R28/B7-R1..R4 不进 C+4。
+- **测试**：`nested_container_replace_while_element_borrowed`（5 拒+4 允）；borrow 74/74；dyn_storage 3/3；R-12 11/11（binary sha `0AB8F823…`）；示例 19 正确；全部回归 + checks vec_ 38 过；clippy 通过。
+- **位置**：`crates/l-borrow/src/check.rs`、`crates/lanc/tests/borrow_soundness.rs`；证据 `docs/l9.5/ir-51-r4-nested-container-replace-2026-12-25.md`；21 §433；B7 台账 R4。
+
 ## P-196（B7-R3，新 P0/IR-50 候选）：容器整体替换/借用 与 元素借用互斥（drop 旧缓冲区 → q 悬垂）
 - **缺陷（R2 代码 FN；rustc 拒）**：`q=&mut *sv.v[0]` 后 `sv.v = sb.v` / `sv.v = vec_new()`（drop 旧缓冲区 → q 悬垂/UAF）、`sv = SV(vec_new())`、`let r: &SV = &sv` / `&sv.v` 旧均 exit 0；`sv.v[0] = &mut y`（Vec 元素槽 sibling 写 while q）旧 exit 0（rustc 对 Vec 拒）。根因：probe root=sv 不匹配 q 事实（root=z1、ancestors=[sv]）；R20 只覆盖 probe 路径 Deref；R2 只覆盖 Vec 变更操作。
 - **修**：① `check_write_place` 未命中时补容器冲突（仅 `container_write`：place 空=整局部替换 或 首投影字段类型 `Vec`；state 中 holder 引用局部 && root≠probe.root && ancestors.first()==probe.root）；② 创建期：new.root 为非引用容器 && 已有元素 q（holder 引用局部 && ancestors.first()==new.root）→「无法借用 `sv`」；③ 保留 R2/R1。
