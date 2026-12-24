@@ -497,6 +497,9 @@ fn check_fn(f: &MirFn, types: &TypeTable, diags: &mut Vec<Diagnostic>) {
             param_base.push(local);
         }
     }
+    // B6-R27：引用局部重赋值候选基（直写/条件分支写）：条件重赋 → 多基（写任一候选/旧值拒）；
+    // 必经直写 → 覆盖为最后基并重置候选（旧值可写，M0b）。
+    let mut ref_candidates: HashMap<u32, Vec<RefBase>> = HashMap::new();
     let mut ref_bases: HashMap<u32, Option<RefBase>> = param_base
         .iter()
         .map(|&l| {
@@ -1937,19 +1940,46 @@ fn check_fn(f: &MirFn, types: &TypeTable, diags: &mut Vec<Diagnostic>) {
                 } if p.projections.is_empty() => inherit(p.local.0),
                 _ => None,
             };
-            match ref_bases.get(&target) {
-                None => {
-                    ref_bases.insert(target, base);
+            // B6-R27：引用局部重赋值（`r = &mut x`；必经直写 / 条件分支写）——
+            // 直写：覆盖为本次基并重置候选（旧值可写，如 M0b）；条件写：候选累积、ref_bases 置歧义
+            //（创建期 `*r` 走多基 → 写任一候选/旧值拒，如 M1–M3）。
+            let mut new_cands: Vec<RefBase> = Vec::new();
+            if let Some(rb) = base.clone() {
+                new_cands.push(rb);
+            } else if let Rvalue::Use(p) = value {
+                if p.projections.is_empty() {
+                    if let Some(c) = ref_candidates.get(&p.local.0) {
+                        new_cands.extend(c.iter().cloned());
+                    }
                 }
-                Some(existing) => {
-                    let same = match (existing, &base) {
-                        (Some(a), Some(b)) => {
-                            a.root == b.root && a.path == b.path && a.ancestors == b.ancestors
+            }
+            if non_straight {
+                let dst = ref_candidates.entry(target).or_default();
+                for b in new_cands {
+                    if !dst.iter().any(|x| x.root == b.root && x.path == b.path) {
+                        dst.push(b);
+                    }
+                }
+                // 仅**多候选**才置歧义（`r = &mut x` 两分支/旧值+新值）；单候选（分支里的 ref 临时
+                // `_t = &mut a3`、循环内单基）保持精确 Some，避免破坏 vec_push/聚合 RHS 的基解析（R23/R25 回归）。
+                if dst.len() > 1 {
+                    ref_bases.insert(target, None);
+                } else if let Some(b) = dst.first() {
+                    ref_bases.insert(target, Some(b.clone()));
+                }
+            } else {
+                match base {
+                    Some(rb) => {
+                        ref_candidates.insert(target, vec![rb.clone()]);
+                        ref_bases.insert(target, Some(rb));
+                    }
+                    None => {
+                        let dst = ref_candidates.entry(target).or_default();
+                        for b in new_cands {
+                            if !dst.iter().any(|x| x.root == b.root && x.path == b.path) {
+                                dst.push(b);
+                            }
                         }
-                        (None, None) => true,
-                        _ => false,
-                    };
-                    if !same {
                         ref_bases.insert(target, None);
                     }
                 }
@@ -1991,6 +2021,8 @@ fn check_fn(f: &MirFn, types: &TypeTable, diags: &mut Vec<Diagnostic>) {
                     let orig_kind = b.kind;
                     let mut anc: Vec<u32> = Vec::new();
                     let mut rewritten = false;
+                    // B6-R27：引用局部重赋值多候选（条件写）→ 直接 `*r` 走多基（元素基 + 整引用局部代理）。
+                    let mut multi_ref: Option<Vec<RefBase>> = None;
                     if matches!(b.path.first(), Some(Segment::Deref)) {
                         // B6-R20：**引用链解析**——`&mut **r`/`&mut ***r2` 逐层经 `ref_bases` 解到最终基
                         //（`r→r0→x`）；每过一层把该引用局部记入 ancestors（重借用链，创建冲突/读豁免按链）。
@@ -2000,6 +2032,13 @@ fn check_fn(f: &MirFn, types: &TypeTable, diags: &mut Vec<Diagnostic>) {
                         let mut bm = false;
                         while matches!(cur_path.first(), Some(Segment::Deref)) {
                             let Some(Some(rb)) = ref_bases.get(&cur_root).cloned() else {
+                                if a.is_empty() && cur_path.len() == 1 {
+                                    if let Some(cands) = ref_candidates.get(&cur_root).cloned() {
+                                        if !cands.is_empty() {
+                                            multi_ref = Some(cands);
+                                        }
+                                    }
+                                }
                                 break;
                             };
                             a.push(cur_root);
@@ -2040,6 +2079,12 @@ fn check_fn(f: &MirFn, types: &TypeTable, diags: &mut Vec<Diagnostic>) {
                     // + 逐元素基事实（覆盖写/读 a、b 等被借元素）。`dyn_whole = Some(聚合前缀)` 表示启用。
                     let mut dyn_whole: Option<Vec<Segment>> = None;
                     let mut dyn_elem_bases: Vec<RefBase> = Vec::new();
+                    let has_multi_ref = multi_ref.is_some();
+                    if let Some(cands) = multi_ref {
+                        dyn_elem_bases = cands;
+                        dyn_whole = Some(Vec::new());
+                        rewritten = true;
+                    }
                     if !rewritten {
                         // B6-R1/R2/R4/R5：经聚合/字段/数组/Vec 元素里保存的引用重借用（root=h 非 ref 局部）
                         // → 用**最后一个 Deref** 作重借用点；前缀 key：含 Index → 最后一个 Index 的常量下标
@@ -2194,42 +2239,50 @@ fn check_fn(f: &MirFn, types: &TypeTable, diags: &mut Vec<Diagnostic>) {
                         need_maydef = true;
                     }
                     let base_anc = b.ancestors.clone();
-                    for (hi, h) in holders.iter().copied().enumerate() {
-                        let mut bb = b.clone();
-                        bb.holder = Some(h);
-                        // 下游持有者（pass_edges 传播/拷贝）：祖先链补上其上游持有者，读豁免/创建排除按链生效。
-                        if hi > 0 {
-                            let mut a = base_anc.clone();
-                            a.extend(holders[..hi].iter().copied());
-                            bb.ancestors = a;
-                        }
-                        // B6-R1：记录“持有引用的局部 h”的基贷款（供经其字段/下标重借用解析）。
-                        if bb.root != h && bb.root != u32::MAX {
-                            let rec = RefBase {
-                                root: bb.root,
-                                path: bb.path.clone(),
-                                ancestors: bb.ancestors.clone(),
-                                base_mut: bb.kind == BorrowKind::Mut || bb.soft_shared,
-                            };
-                            let ok = match holder_base.get(&h) {
-                                None => {
-                                    holder_base.insert(h, Some(rec.clone()));
-                                    true
-                                }
-                                Some(Some(prev)) => prev.root == rec.root && prev.path == rec.path,
-                                Some(None) => false,
-                            };
-                            if !ok && holder_base.contains_key(&h) {
-                                holder_base.insert(h, None);
+                    // B6-R27：引用局部多候选（`*r` 多基）时**不建主事实**（root=r/[Deref]）——整引用局部
+                    // 代理事实（root=r, path=[]）+ 逐候选元素基事实已覆盖；否则主事实与代理/元素事实同
+                    // `r` 根触发“中间引用 r 正被借用”误报（M1–M3）。
+                    let skip_main = has_multi_ref;
+                    if !skip_main {
+                        for (hi, h) in holders.iter().copied().enumerate() {
+                            let mut bb = b.clone();
+                            bb.holder = Some(h);
+                            // 下游持有者（pass_edges 传播/拷贝）：祖先链补上其上游持有者，读豁免/创建排除按链生效。
+                            if hi > 0 {
+                                let mut a = base_anc.clone();
+                                a.extend(holders[..hi].iter().copied());
+                                bb.ancestors = a;
                             }
+                            // B6-R1：记录“持有引用的局部 h”的基贷款（供经其字段/下标重借用解析）。
+                            if bb.root != h && bb.root != u32::MAX {
+                                let rec = RefBase {
+                                    root: bb.root,
+                                    path: bb.path.clone(),
+                                    ancestors: bb.ancestors.clone(),
+                                    base_mut: bb.kind == BorrowKind::Mut || bb.soft_shared,
+                                };
+                                let ok = match holder_base.get(&h) {
+                                    None => {
+                                        holder_base.insert(h, Some(rec.clone()));
+                                        true
+                                    }
+                                    Some(Some(prev)) => {
+                                        prev.root == rec.root && prev.path == rec.path
+                                    }
+                                    Some(None) => false,
+                                };
+                                if !ok && holder_base.contains_key(&h) {
+                                    holder_base.insert(h, None);
+                                }
+                            }
+                            let id = facts.len();
+                            if bb.root != u32::MAX {
+                                killed_by.entry(bb.root).or_default().push(id);
+                            }
+                            killed_by.entry(h).or_default().push(id);
+                            facts.push(bb);
+                            stmt_new[bi][si].push(id);
                         }
-                        let id = facts.len();
-                        if bb.root != u32::MAX {
-                            killed_by.entry(bb.root).or_default().push(id);
-                        }
-                        killed_by.entry(h).or_default().push(id);
-                        facts.push(bb);
-                        stmt_new[bi][si].push(id);
                     }
                     // B6-R14：运行时下标 + 多基聚合——补建「整聚合代理事实」（root=h，path=聚合前缀）
                     // 与「逐元素基事实」（root=eb.root，path=eb.path，祖先 [h]+eb.ancestors）。
@@ -2237,9 +2290,19 @@ fn check_fn(f: &MirFn, types: &TypeTable, diags: &mut Vec<Diagnostic>) {
                     // `vec_push(v,..)` 等均冲突（与 Rust 一致）；`*q` 读写仍允许（map 多事实歧义 → 走 probe 自身）。
                     if let Some(prefix) = dyn_whole {
                         let h = b.root;
-                        let mut entries: Vec<(u32, Vec<Segment>)> = vec![(h, prefix.clone())];
-                        for eb in &dyn_elem_bases {
-                            entries.push((eb.root, eb.path.clone()));
+                        // B6-R27：引用局部多候选时**先建逐候选元素基事实、后建整引用局部代理**——否则代理
+                        // 事实（root=r）先入 state 后，元素基事实（祖先首=r）触发“中间引用 r 正被借用”误报。
+                        let mut entries: Vec<(u32, Vec<Segment>)> = Vec::new();
+                        if has_multi_ref {
+                            for eb in &dyn_elem_bases {
+                                entries.push((eb.root, eb.path.clone()));
+                            }
+                            entries.push((h, prefix.clone()));
+                        } else {
+                            entries.push((h, prefix.clone()));
+                            for eb in &dyn_elem_bases {
+                                entries.push((eb.root, eb.path.clone()));
+                            }
                         }
                         for (eroot, epath) in entries {
                             let is_whole = eroot == h && epath == prefix;

@@ -157,6 +157,13 @@
 - **回归**：`crates/lanc/tests/const_array_len.rs`（17 负例）、`crates/lanc/tests/const_len_expr.rs`（表达式正例 + 22 负例）、`l-types` 单测、`const_eval_ops.rs`/`const_eval_float_cast.rs`（共享语义）、`grammar_contract`（G-S-27..30）。
 - **证据**：`docs/l9.5/gl-11a-const-array-len-2026-12-19.md`、`docs/l9.5/gl-11a-const-len-expr-2026-12-19.md`、21 §253/§254。
 
+## P-192（B6-R27，新 P0/IR-46 候选）：引用局部重赋值（直写/条件）→ `ref_candidates` + `*r` 多基
+- **缺陷（R26 代码 FN）**：`let mut r:&mut i64=&mut z; r=&mut x; q=&mut *r; x=5`（M0 直写）、`if flag {r=&mut x} else {r=&mut y}; q=&mut *r; x=5/y=5`（M1/M1b）、单分支写 x/旧 z（M2/M3）→ R26 exit 0；rustc 拒。根因：`ref_bases[r]` 因多次不同基 → None → R20 链在 `*r` 断开 → q 事实 root=r，写候选基不冲突。
+- **修**：`ref_candidates` 记录引用局部候选；必经直写覆盖最后基（旧值允，M0b）；非必经写累积候选、**仅多候选**置 ref_bases None（单候选分支临时保持 Some——否则破坏 R23/R25 的基解析）；`*r` 多候选 → `dyn_whole=Some([])`+逐候选元素基事实+整引用局部代理；多候选时跳过主事实、且先元素基后代理（否则“中间引用 r 正被借用”误报）。
+- **坑**：① 非必经块里每个 ref 临时（`_t=&mut a3`）只能单候选 → 必须保持 Some，否则 R23/R25/R26 的 `ref_bases.get(&temp)` 变 None → 全部回退 FN（本轮首版踩中，borrow 4 失败/for_borrow 1 失败）；② 多候选若保留主事实 root=r/[Deref]，代理（root=r）先入 state 或元素事实（祖先首=r）触发 R20 “中间引用 r 正被借用”误报 → 需 `skip_main`+元素先建；③ 直写重赋必须**覆盖** ref_bases（否则 `ref_bases` None 导致 M0 FN）；④ 保守 FP：两分支都覆盖旧值时旧值写也拒（M1c；rustc 允）；⑤ R-12/示例 19/R23–R26 回归全绿；⑥ 计数：borrow 68→69、tests 1801、snapshot 1805/6/1799/1801、B2 69、manifest 1801；⑦ 新 P0 待 Lead/independent 登记（暂记 IR-46 候选）+ 独立复核，不自行关闭；IR-45 已 CLOSED_BY_REVIEW（P24）；C+4 冻结（D178）不含 R23–R27。
+- **测试**：`ref_local_reassignment_candidates`（9 拒+4 允）；borrow 69/69；R-12 11/11；示例 19 正确；全部回归 + `checks vec_` 38 通过；clippy 通过。
+- **位置**：`crates/l-borrow/src/check.rs`、`crates/lanc/tests/borrow_soundness.rs`；证据 `docs/l9.5/ir-46-r27-ref-local-reassign-2026-12-24.md`；21 §428；B6 台账 R27。
+
 ## P-191（B6-R26，IR-45 候选族扩展）：条件分支聚合 RHS 字段投影/嵌套 → 候选需支持投影操作数与字段键
 - **缺陷（R25 代码仍 FN）**：`if flag { o.i = Inner(sb.v) } else { o.i = Inner(sc.v) }; q=&mut *o.i.v[0]; b3=5`（N5）、单分支（N5a）、`s = SV2(sb.v)`（N5b）、`o = Outer(Inner(sb.v))`（N5c）→ R25 exit 0；rustc 拒。
 - **根因**：① R25 候选收集对 Aggregate 字段操作数跳过非空投影（`sb.v`）；② 嵌套聚合先建临时 `_t = Inner(sb.v)`（非必经块）→ 候选按 `(_t,[v,#0])` 保存，而 `o.i = _t` / `o = Outer(_t)` 只查 `(src,[])` → 候选空。

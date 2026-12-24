@@ -2087,3 +2087,90 @@ fn conditional_aggregate_rhs_field_projection() {
         &format!("{st}fn main() i64 {{\n{two_src}    let mut o = Outer(Inner(vec_new()))\n    if flag {{ o = Outer(Inner(sb.v)) }} else {{ o = Outer(Inner(sc.v)) }}\n    let q: &mut i64 = &mut *o.i.v[0]\n    *q = 6i64\n    return 0\n}}\n"),
     );
 }
+
+// ---------------------------------------------------------------- B6-R27（新 P0 候选）：引用局部重赋值（直写/条件写）
+/// B6-R27（R26 后边界探测发现新 P0 FN 族；R26 代码 exit 0；rustc 1.100.1 拒）：
+/// `let mut r: &mut i64 = &mut z; r = &mut x`（直写，M0）或 `if flag { r=&mut x } else { r=&mut y }`（条件，M1）
+/// 后 `q=&mut *r; x=5` → R26 放行（`ref_bases[r]` 因多次不同基置 None → `*r` 链断 → q 事实 root=r，
+/// 写 x/y/z 不冲突）。修：`ref_candidates` 记录引用局部候选；必经直写覆盖为最后基（旧值可写，M0b）；
+/// 条件写/多候选保持多基（`*r` 走元素基 + 整引用局部代理，写任一候选/旧值拒）；`*q`/q 死后/无关值允。
+#[test]
+fn ref_local_reassignment_candidates() {
+    let rej = |name: &str, src: &str, needle: &str| {
+        let s = format!("{HEADER}\n{src}");
+        let (ok, err) = check(name, &s);
+        assert!(!ok, "[{name}] 应被拒绝：\n{s}");
+        assert!(
+            err.contains("E-BORROW-CONFLICT") && err.contains(needle),
+            "[{name}] 应含 E-BORROW-CONFLICT/{needle}：{err}"
+        );
+    };
+    let acc = |name: &str, src: &str| {
+        let s = format!("{HEADER}\n{src}");
+        let (ok, err) = check(name, &s);
+        assert!(ok, "[{name}] 不应被拒绝：{err}\n{s}");
+    };
+    // M0：直写重赋 `r = &mut x` → 写 x 拒（M0b：旧 z 允）
+    let straight = "fn main() i64 {\n    let mut x: i64 = 1i64\n    let mut z: i64 = 3i64\n    let mut r: &mut i64 = &mut z\n    r = &mut x\n    let q: &mut i64 = &mut *r\n";
+    rej(
+        "r27_straight_ref_reassign_write_x",
+        &format!("{straight}    x = 5i64\n    *q = 6i64\n    return 0\n}}\n"),
+        "x",
+    );
+    acc(
+        "r27_straight_ref_reassign_old_z_allowed",
+        &format!("{straight}    z = 5i64\n    *q = 6i64\n    return 0\n}}\n"),
+    );
+    acc(
+        "r27_straight_ref_q_dead_write_allowed",
+        &format!("{straight}    *q = 6i64\n    x = 5i64\n    return 0\n}}\n"),
+    );
+    // M1：两分支条件重赋 → 写 x / 写 y 拒；仅 `*q` 允；q 死后写 x/y/z 允；无关 w 允
+    let cond = "fn main() i64 {\n    let mut x: i64 = 1i64\n    let mut y: i64 = 2i64\n    let mut z: i64 = 3i64\n    let mut flag: bool = true\n    let mut r: &mut i64 = &mut z\n    if flag { r = &mut x } else { r = &mut y }\n    let q: &mut i64 = &mut *r\n";
+    rej(
+        "r27_cond_ref_reassign_write_x",
+        &format!("{cond}    x = 5i64\n    *q = 6i64\n    return 0\n}}\n"),
+        "x",
+    );
+    rej(
+        "r27_cond_ref_reassign_write_y",
+        &format!("{cond}    y = 5i64\n    *q = 6i64\n    return 0\n}}\n"),
+        "y",
+    );
+    acc(
+        "r27_cond_ref_q_only_allowed",
+        &format!("{cond}    *q = 6i64\n    return 0\n}}\n"),
+    );
+    acc(
+        "r27_cond_ref_q_dead_writes_allowed",
+        &format!(
+            "{cond}    *q = 6i64\n    x = 5i64\n    y = 5i64\n    z = 5i64\n    return 0\n}}\n"
+        ),
+    );
+    acc(
+        "r27_cond_ref_unrelated_allowed",
+        &format!(
+            "{cond}    let mut w: i64 = 4i64\n    w = 5i64\n    *q = 6i64\n    return 0\n}}\n"
+        ),
+    );
+    // M2/M3：单分支条件重赋（旧 z 仍可能被 q 借用）→ 写 x / 写旧 z 拒
+    let single = "fn main() i64 {\n    let mut x: i64 = 1i64\n    let mut z: i64 = 3i64\n    let mut flag: bool = true\n    let mut r: &mut i64 = &mut z\n    if flag { r = &mut x }\n    let q: &mut i64 = &mut *r\n";
+    rej(
+        "r27_cond_single_ref_write_x",
+        &format!("{single}    x = 5i64\n    *q = 6i64\n    return 0\n}}\n"),
+        "x",
+    );
+    rej(
+        "r27_cond_single_ref_write_old_z",
+        &format!("{single}    z = 5i64\n    *q = 6i64\n    return 0\n}}\n"),
+        "z",
+    );
+    // q 活跃时重赋 r（`r = &mut w`）→ 拒（代理事实；rustc 亦拒）
+    rej(
+        "r27_cond_ref_reassign_r_while_q_live",
+        &format!(
+            "{cond}    let mut w: i64 = 4i64\n    r = &mut w\n    *q = 6i64\n    return 0\n}}\n"
+        ),
+        "E-BORROW-CONFLICT",
+    );
+}
