@@ -50,8 +50,8 @@ z1 = 5          // R28 exit 0（FN；q 借用聚合使 sv 活跃 → z1 贷款�
 
 ## 5. 全量门/CI（回填）
 - 全量门：**尝试1 失败（工作区 `cargo clippy --all-targets -- -D warnings`：`borrow_soundness.rs` 里 `index_expr_const_propagation_keeps_element_loan` 的 `acc` 闭包在 sibling-allow 用例全部改 rej 后未使用 → `-D unused-variables`；已移除该闭包）**；**尝试2 通过：`22:09:36–22:23:46`（850.2s ≈14.2min；exit 0；1803 passed / 0 failed / 6 ignored / 146 行；QEMU 8/8 PASS；TOTAL 34 passed / 0 failed；`QUALITY GATE PASSED`；`EVIDENCE COUNTS OK`；docs Step PASS；孤儿 0）**；窗口 `ca632b11`（含 Lead/其他线更新）；committed crates 仅 `crates/l-borrow`+`tests/borrow_soundness.rs`；发布冻结 D121–D138：`release.yml` 已停（`56b9f52b`）；B7-R1 只跑 CI。
-- CI（回填）：B7 起仅 `ci`（`release.yml` 已停 `56b9f52b`；D121–D138 发布冻结）；无发布；P0 不 waiver；L2。
-- **新 P0（IR-48 候选）**：B7-R1 修复待 Lead/independent 登记与独立复核（不自行定号/不自行关闭）；P0 不 waiver。
+- CI：**`9fd186bf` CI run 51604123743 = completed/success（仅 `ci`；4 job 全绿：linux-full、windows-latest、ubuntu-24.04-arm、ubuntu-latest；release 未触发——D121–D138 发布冻结）**；无发布；P0 不 waiver；L2。
+- **IR-48 候选待 Lead/independent 登记与独立复核（未登记前不自行定号/不自行关闭；P0 不 waiver）**；**IR-47 已 CLOSED_BY_REVIEW（P26 `80d14220`；v36 47/CLOSED 31/OPEN 7；P0 3：IR-01/02/03；P2 4）**；P0 不 waiver。
 - **IR-47**：CLOSED_BY_REVIEW（P26 `80d14220`；v36 47/CLOSED 31/OPEN 7；P0 3：IR-01/02/03；P2 4）；**IR-46 CLOSED（P25/D182）**；IR-43/44/45 CLOSED（D177/v32）。
 - **C+4（D178）**：冻结留档（pinned `7539ff37`；不验收/不重打/不发布/final DEFERRED）；暂不做 C+5；**R23–R28/B7-R1 不进 C+4**；C+3/C+2 未动；R20 HOLD；无发布；L2。
 - **D179/D180**：范围=语言设计清单+编辑器开发清单（Pure 系统暂缓/慢速保留；BOMB/1.0 全清单暂不修改；Gate-L→Gate-E 不变）；更新安装=先卸载再安装（GAP-35 OPEN）。
