@@ -774,3 +774,30 @@
 | **图标接入 `f4668ab7`/`f128acfb`** | 通过（限定）：dist/package+inno+smokes、docs/l6/l7/assets README/requests；TEMP inno-smoke/upgrade ALL PASS；ico `7b72b228…`/bitmap `e5f0438c…`；D16 7 文件；**C+3/C+2 未变**；真实 full Inno/clean Win11/C+4 待；`lanc.exe` 无嵌入图标→主线请求；不宣称 C+3/C+4 就绪/发布 |
 | **R20/R21/B04** | R20 `ff6bc1b3` 门 976.5s/1794/CI 待回填（R-12 → 暂缓/带缺陷跟踪）；R21 未起（hotfix 待）；B04 PARTIAL；IR-41/FI-FIND-05 P1 OPEN 不关闭；repair task-36 WIP；P20b A/B+fresh；P0 不成立；29FI 27/2；readiness 4/24；F-03/F-02 OPEN；F-04 CWL；C+3 冻结；发布冻结；无发布；P0 不 waiver；L2；Gate-L NOT PASSED；1.0 未完成 |
 | 计数（v24） | 42 发现；CLOSED 24 + CWL 1 + FIXED 4 + PARTIAL 4 + OPEN 9（P0 4；P1 1；P2 4）；P0 5（1/4）；P1 12；P2 25 |
+
+---
+
+## P21（v25）：IR-42 归因更正（**非 R20 回归**）+ R21 修复 + B04 修复 P20b + docs/HTML（2026-12-24 12:5x–13:1x）
+
+> 详证：`independent-review-p21-ir42-attribution-r21-b04-2026-12-24.md`；状态 v25；候选 C §30；复评 §35。**不代签/不发布/P0 不 waiver/L2**。
+
+### P21 状态表（42 发现；v25；无新 IR；IR-42 仍 OPEN）
+
+| 状态 | 计数 | 发现 |
+|---|---|---|
+| CLOSED_BY_REVIEW | **24** | P0 1：IR-31；P1 7：IR-05/07/15/20/26/32/36；P2 16：IR-13/14/17/18/19/21/23/25/27/30/33/34/37/24/40/39 |
+| CLOSED_WITH_LIMITATIONS (user signoff) | 1 | IR-06（F-04；非全过） |
+| FIXED_AWAITING_REVIEW | 4 | IR-04/08/16/22 |
+| PARTIAL | 4 | IR-09/10/11/12 |
+| **OPEN** | **9** | **P0 4**：IR-01/02/03/**42**；**P1 1**：IR-41；**P2 4**：IR-28/29/35/38 |
+
+### P21 关键判定
+
+| 项 | 判定 |
+|---|---|
+| **归因（重点）** | **非 R20 回归**：R5 `c318feaa`（`bi!=0` 入口块 vec_push 映射）+ R1 `4eec1911`（holder_base 静态回退）既有（12-23）；R18 `681d8c10` 依赖触发；R19 继承；**R20 `ff6bc1b3` diff 不触及**；R21 修既有门控；**P20 “R20 回归高置信”撤回**；R18/R19 同复现待构建确认（二分方案）；R20 非引入者但受影响 → 保持 HOLD/不 backfill/不 clean；docs R-12 归因需更正 |
+| **R21 修复** | `4c6c80c2`：straight_blocks+vec_push 门控；borrow 63/1795；新测试 2 允+2 拒；门 805.9s/1795/0/6/146+QEMU 8/8；**P21 24/24（R21 门构建 12:29 sha `5538864A…`）；verify 11/11（R21-4c6c80c2）**；FP 0/FN 0/对照 0 误；残留风险：直线块顺序假设、循环/条件 vec_push 保守 FP、R1 其它回退；GAP-03 OPEN |
+| **IR-42** | **仍 OPEN**（未达关闭）：R21 CI in_progress（51512273795）+ backfill 待；docs R-12 仍写“R20 回归”；R18/R19 确认待；关闭路径：CI success+backfill + docs 更正 + R18/R19 确认（或 Lead/verify 接受代码链）→ independent/Lead 关；P0 不 waiver |
+| **B04** | `89e7dfbe`/`4c014919`：`[InstallDelete]`+`[UninstallDelete]` `unins???`；31 ALL PASS；full TEMP `feb2fe1d…`（91,348,943B）A/B/fresh：**单一 unins000、target=unins000、卸载 exit0、零残留**；F2P 基线 C3 残留；C+3/C+2 未变；**P20b 判据 TEMP 满足**；full-fix JSON 未提交/docs 待补；非 clean Win11/C+4；并发未测；**B04 保持 PARTIAL；IR-41/FI-FIND-05 P1 不关闭**（P21b） |
+| **docs/HTML** | `6abc3b72`：HTML 316,467/`c3b87491…` 匹配（md 138,533）；旧 HTML 归档 5 份+SHA256SUMS 全匹配；34/34、19/19、33/33（R21 WIP 临时）；GL-06 18/91/5355；GL-07 0 fail/2 warn+BI 1 warn；GL-05/06/07 未关；无 overclaim；**R-12 归因需 docs 更正为非 R20**；HTML 增量复评通过（限定） |
+| **R20/R21/状态** | R20 CI 51507322840 success 但 HOLD/不 backfill/不 clean；R21 CI in_progress/backfill 待；R22 待续；v25 42/CLOSED 24/OPEN 9（P0 4：IR-01/02/03/42；P1 1：IR-41；P2 4）；29FI 27/2；readiness 4/24；F-03/F-02 OPEN；F-04 CWL；IR-39/40 CLOSED；dev-latest 已删/无 Release；C+3 冻结；发布冻结；无发布；P0 不 waiver；L2；Gate-L NOT PASSED；1.0 未完成 |

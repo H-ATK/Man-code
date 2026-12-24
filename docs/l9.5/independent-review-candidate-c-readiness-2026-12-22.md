@@ -565,3 +565,17 @@
 - **repair 图标通过（限定）**：TEMP inno-smoke/upgrade ALL PASS；ico/bitmap 哈希；D16 7 文件；C+3/C+2 未变；真实 full/C+4 待；lanc.exe 图标请求主线；不发布。
 - **v24（42 发现）**：CLOSED 24 + CWL 1 + FIXED 4 + PARTIAL 4 + OPEN 9（P0 4：IR-01/02/03/42；P1 1：IR-41；P2 4：IR-28/29/35/38）；R20 CI 待；R21 待；B04 PARTIAL；29FI 27/2；readiness 4/24；F-03/F-02 OPEN；F-04 CWL；C+3 冻结；发布冻结；无发布；P0 不 waiver；L2。
 - **Lead 同步**：open_ir v24/ir42 P0/independent_commit P20；19 D159；AGENTS/HANDOFF；R-12 路由（R21 hotfix/R20 CI 暂缓）；docs R-12 更新；verify/repair；P20b；F-04 不动。
+
+---
+
+## 30. P21：IR-42 归因更正（非 R20）+ R21 修复 + B04 P20b + docs/HTML（2026-12-24 12:5x–13:1x）
+
+> 详证：`independent-review-p21-ir42-attribution-r21-b04-2026-12-24.md`；矩阵 P21；状态 v25；复评 §35。
+
+- **归因更正（P20→P21）**：**非 R20 回归**——R5 `c318feaa`（`bi!=0` 入口块 vec_push 映射）+ R1 `4eec1911`（holder_base 静态回退）既有；R18 `681d8c10` 依赖触发；R19 继承；R20 `ff6bc1b3` diff 不触及；R21 修既有门控；**P20 “R20 回归高置信”撤回**；R18/R19 同复现待构建（二分方案）；R20 非引入者但受影响 → 继续 HOLD/不 backfill/不 clean；docs R-12 归因需更正。
+- **R21 `4c6c80c2`**：straight_blocks+vec_push 门控；borrow 63/1795；新测试 2 允+2 拒；门 805.9s/1795/0/6/146+QEMU 8/8；**P21 24/24（R21 12:29 构建）；verify 11/11（R21-4c6c80c2）**；FP 0/FN 0；残留风险（直线块顺序/循环条件/R1 其它回退）；GAP-03 OPEN。
+- **IR-42 仍 OPEN**：R21 CI in_progress/backfill 待；docs 更正；R18/R19 确认；关闭路径见 §35；P0 不 waiver。
+- **B04**：`89e7dfbe`/`4c014919`：`[InstallDelete]`+`[UninstallDelete]`；31 ALL PASS；full TEMP `feb2fe1d…` A/B/fresh 单一 unins000/target/零残留；F2P；C+3/C+2 未变；**P20b TEMP 满足**；full-fix docs 待；非 clean Win11/C+4；B04 保持 PARTIAL；IR-41 P1 不关闭；P21b。
+- **docs/HTML**：316,467/`c3b87491…` 匹配；归档 5 份+SHA256SUMS 全匹配；34/34、19/19、33/33（R21 WIP 临时）；GL-05/06/07 未关闭；R-12 归因需 docs 更正；增量复评通过（限定）。
+- **v25（42 发现）**：CLOSED 24 + CWL 1 + FIXED 4 + PARTIAL 4 + OPEN 9（P0 4：IR-01/02/03/42；P1 1：IR-41；P2 4：IR-28/29/35/38）；无新 IR；R21 CI/R22；29FI 27/2；readiness 4/24；F-03/F-02 OPEN；F-04 CWL；C+3 冻结；发布冻结；无发布；P0 不 waiver；L2。
+- **Lead 同步**：open_ir/ir42 归因更正；independent_commit P21；19 D163；AGENTS/HANDOFF；docs R-12 更正；full-fix docs；verify/repair；R21 CI/回填；R20 HOLD；P21b；F-04 不动。

@@ -501,3 +501,19 @@
   5. **图标/verify/repair**：下一构建（C+4/新候选）接入 + clean Win11 视觉核验（V-495-1/2）；`lanc.exe` 图标主线请求；task-36 dist 改动分开提交/复核；C+3 仍无图标/不回溯。
   6. **IR-28/29/35/38**：IR-38 owner 修复/决定；IR-35 余项；IR-28 triage；IR-29 D16/F-02；F-03/F-02 OPEN；F-04 CWL。
   7. **P0/Gate-L**：GAP-25/GL-11（B6-R20+）；P0 IR-01/02/03/42；B04/E03 P0 路径仍 PARTIAL；P20b 复核。
+
+---
+
+## 35. P21（IR-42 归因更正 + R21 修复 + B04 P20b + docs/HTML；v25）与 P21b 触发（2026-12-24 12:5x–13:1x）
+
+> 详证：`independent-review-p21-ir42-attribution-r21-b04-2026-12-24.md`；矩阵 P21；状态 v25。
+
+- **已核（P21/task-41）**：归因代码链（R5 `c318feaa`、R1 `4eec1911`、R18 `681d8c10`、R19 `94fd5592`、R20 `ff6bc1b3` 不触及、R21 `4c6c80c2`）→ **非 R20；P20 撤回**；R21 修复独立验证（P21 24/24；verify 11/11；门 805.9s/1795）；IR-42 仍 OPEN（R21 CI in_progress/backfill、docs 更正、R18/R19 确认）；B04 修复 P20b TEMP 满足（单一 unins000/target/零残留/fresh；31 ALL PASS；F2P；C+3 未变；full-fix docs 待）；docs 6abc3b72/HTML 316,467/`c3b87491…`/归档 5 份匹配；R-12 归因需 docs 更正；R20 HOLD；R21 CI/回填；**v25：42/CLOSED 24/OPEN 9（P0 4：IR-01/02/03/42；P1 1：IR-41；P2 4：IR-28/29/35/38）**；无新 IR。
+- **P21b 触发/复评项**：
+  1. **IR-42 关闭评估**：R21 `4c6c80c2` CI success + backfill（仅 ci；release 未触发；dev-latest 已删）→ 核；docs R-12/IR-42 归因更正为非 R20（R5/R1 既有；R18 依赖；R18/R19/R20 受影响；R21 修复；R20 HOLD/不 clean）；**R18/R19 构建复现**（`git worktree` + build R19 `94fd5592`/R18 `681d8c10`，跑 `scripts/verify-r12-ir42-repro.ps1` 或 `%TEMP%\ir_r12` 矩阵：期望 K/B FP + P2/P4/P7/P11 FN；若 R19 意外通过再议）；或 Lead/verify 接受代码链 → independent/Lead 关 IR-42（CLOSED_BY_REVIEW）；P0 不 waiver；GAP-03/GL-11c OPEN；R20 不 backfill；R21 修复；R22+。
+  2. **B04/IR-41**：repair 提交 full-fix docs（`repair-496-b04-fullfix-{A,B,fresh}` + md/requests/索引）；verify 用 full-fix 安装器 clean Win11/full-fix A/B/fresh 复测（单一 unins000、target、零残留、fresh、用户文件保留）；C+4/下一候选决策；C+3 不回溯；通过后 independent/Lead 评 IR-41/FI-FIND-05 关闭；B04 保持 PARTIAL 至 clean Win11/C+4 复测。
+  3. **Lead 同步 v25/D163**：manifest `open_ir`（IR-42 归因更正；仍 OPEN）、`ir42` 字段、`independent_commit`=P21；19 **D163**；AGENTS/HANDOFF；docs R-12 更正；verify R21 复跑归档/引用 + B04 clean Win11；repair full-fix docs；R21 CI/回填；R20 HOLD；R22；F-04 不动；发布冻结；无发布；P0 不 waiver；L2。
+  4. **R21 残留/后续**：straight_blocks 块顺序假设；循环/条件内 vec_push 仍可能 FP（R22+ 探针）；R1 静态回退其它非直线块可能 FP（active-base 校验建议）；R22+；B6 不入 C+3；H3 非性能；仅 core writer。
+  5. **docs**：R-12 归因更正（非 R20）；R21/IR-42 当前状态；34/34 等（R21 WIP 数据仅临时；R21 验收以门构建/verify 11/11 为准）；旧 HTML 归档；GL-05/06/07 不关闭；no 29/29/发布。
+  6. **IR-28/29/35/38**：IR-38 owner；IR-35 余项；IR-28 triage；IR-29 D16/F-02；F-03/F-02 OPEN；F-04 CWL。
+  7. **P0/Gate-L**：GAP-25/GL-11（B6-R21+）；P0 IR-01/02/03/42；B04/E03 P0 路径仍 PARTIAL；P21b 复核。
