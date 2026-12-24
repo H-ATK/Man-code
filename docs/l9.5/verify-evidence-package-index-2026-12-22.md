@@ -433,3 +433,7 @@ powershell -NoProfile -ExecutionPolicy Bypass -File scripts\install-verify-artif
 ### 5.21bf IR-46 R27 证据（2026-12-24 21:0x；task-64；P25 对齐）
 
 - `verify-ir46-repro-2026-12-24.{md,json}`、`verify-ir46-r12-{r27,r26}.json`、`verify-ir46-r23-ir43-regression.json`、`verify-ir46-r24-r26-regression.json`、`verify-ir46-rust-results.json`；raw `Man大文件/ir46-verify-2026-12-24/`；`scripts/verify-ir46-*`。R26 基线 FN 5 类 → R27 5/5 拒；allow5；M1c/q-live 保守；R23–R26/R-12 回归；R27 69/69；R27 CI 51585696897 success + 回填 7b9f5275；P25 4147f146 → IR-46 CLOSED_BY_REVIEW/v34；C+4 冻结/deferred；不代签；L2。
+
+### 5.21bg IR-47 R28 证据（2026-12-24 21:4x；task-69；P26 对齐）
+
+- `verify-ir47-repro-2026-12-24.{md,json}`、`verify-ir47-r12-{r28,r27}.json`、`verify-ir47-r23-ir43-regression.json`、`verify-ir47-r24-r26-regression.json`、`verify-ir47-r27-regression.json`、`verify-ir47-rust-results.json`；raw `Man大文件/ir47-verify-2026-12-24/`；`scripts/verify-ir47-*`。R27 基线 FN 8+2 例/R1b FP → R28 8/8+2/2 拒、R1b 允；R1 旧 z Rust 带 q 拒（P26）；Q4b/Q5b 旧 z 三者拒；R-12/R23–R27 回归；R28 70/70；R28 CI 51592276033 success + 回填 2876e8a7；P26/D188 → IR-47 CLOSED_BY_REVIEW/v36；R28 clean；C+4 冻结；B7 R1 WIP 未触碰；不代签；L2。

@@ -1,0 +1,113 @@
+{
+  "R1_straight_vec_write_x.rs": {
+    "rc": 1,
+    "codes": [
+      "E0506"
+    ],
+    "first_error": "error[E0506]: cannot assign to `x` because it is borrowed"
+  },
+  "R1b_straight_vec_old_z_allow.rs": {
+    "rc": 1,
+    "codes": [
+      "E0506"
+    ],
+    "first_error": "error[E0506]: cannot assign to `z` because it is borrowed"
+  },
+  "Q4b_cond_vec_write_x.rs": {
+    "rc": 1,
+    "codes": [
+      "E0506"
+    ],
+    "first_error": "error[E0506]: cannot assign to `x` because it is borrowed"
+  },
+  "Q4b_cond_vec_write_y.rs": {
+    "rc": 1,
+    "codes": [
+      "E0506"
+    ],
+    "first_error": "error[E0506]: cannot assign to `y` because it is borrowed"
+  },
+  "Q4b_qonly_allow.rs": {
+    "rc": 0,
+    "codes": [],
+    "first_error": ""
+  },
+  "Q4b_qdead_writes_allow.rs": {
+    "rc": 0,
+    "codes": [],
+    "first_error": ""
+  },
+  "R3b_cond_array_write_y.rs": {
+    "rc": 1,
+    "codes": [
+      "E0506"
+    ],
+    "first_error": "error[E0506]: cannot assign to `y` because it is borrowed"
+  },
+  "R3b_cond_array_write_x_extra.rs": {
+    "rc": 1,
+    "codes": [
+      "E0506"
+    ],
+    "first_error": "error[E0506]: cannot assign to `x` because it is borrowed"
+  },
+  "R2b_straight_array_write_x.rs": {
+    "rc": 1,
+    "codes": [
+      "E0506"
+    ],
+    "first_error": "error[E0506]: cannot assign to `x` because it is borrowed"
+  },
+  "R5b_cond_elem_refvar_write_x.rs": {
+    "rc": 1,
+    "codes": [
+      "E0506"
+    ],
+    "first_error": "error[E0506]: cannot assign to `x` because it is borrowed"
+  },
+  "R6_straight_elem_refvar_write_x.rs": {
+    "rc": 1,
+    "codes": [
+      "E0506"
+    ],
+    "first_error": "error[E0506]: cannot assign to `x` because it is borrowed"
+  },
+  "Q5b_cond_ref_field_write_y.rs": {
+    "rc": 1,
+    "codes": [
+      "E0506"
+    ],
+    "first_error": "error[E0506]: cannot assign to `y` because it is borrowed"
+  },
+  "Q5b_cond_ref_field_write_x_extra.rs": {
+    "rc": 1,
+    "codes": [
+      "E0506"
+    ],
+    "first_error": "error[E0506]: cannot assign to `x` because it is borrowed"
+  },
+  "Q5b_qonly_allow.rs": {
+    "rc": 0,
+    "codes": [],
+    "first_error": ""
+  },
+  "Q5b_qdead_writes_allow.rs": {
+    "rc": 0,
+    "codes": [],
+    "first_error": ""
+  },
+  "Q4b_old_z_conservative.rs": {
+    "rc": 1,
+    "codes": [
+      "E0506"
+    ],
+    "first_error": "error[E0506]: cannot assign to `z` because it is borrowed"
+  },
+  "Q5b_old_z_conservative.rs": {
+    "rc": 1,
+    "codes": [
+      "E0506"
+    ],
+    "first_error": "error[E0506]: cannot assign to `z` because it is borrowed"
+  }
+}

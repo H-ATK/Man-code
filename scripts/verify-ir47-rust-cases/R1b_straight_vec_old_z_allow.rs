@@ -1,0 +1,4 @@
+struct SV<'a> { v: Vec<&'a mut i64> }
+struct SA<'a> { a: [&'a mut i64; 2] }
+struct W<'a> { r: &'a mut i64 }
+fn main() { let mut x=1; let mut z=3; let mut sv: SV = SV{v:Vec::new()}; sv.v.push(&mut z); sv.v[0] = &mut x; let q: &mut i64 = &mut *sv.v[0]; z = 5; *q = 6; }
