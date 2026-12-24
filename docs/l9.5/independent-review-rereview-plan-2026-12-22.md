@@ -564,3 +564,7 @@
   7. **v28 校验**：44/CLOSED 26/CWL 1/FIXED 4/PARTIAL 4/OPEN 9（P0 4；P2 5；P1 0）；P0 6（2/4）；P1 12；P2 26；不代签；不发布；P0 不 waiver；L2；Gate-L 未过；1.0 未完成。
 ### P22-D176 更新与 P22b 触发
 - **D176**：IR-43 [P0]/IR-44 [P2] 接受；v28 44/OPEN 9（P0 4：IR-01/02/03/43；P2 5：IR-28/29/35/38/44；P1 0）；**C+4 冻结/不重打/不发布；final 验收 deferred 到 R23 修复/用户决定是否新候选（C+5）**；**R23 授权 B6-R23/40 IR-43 修复轮**（C1–C3 拒、L1/R-12 对照、门/CI；不改无关/C+4/C+3/C+2；不恢复优化；R20 HOLD）；**R23 收口后 independent 复核 IR-43（勿只看声明）**；Lead 修 IR-44（Gate L61/253/260、D175 横幅、README GAP 01..33、review F-05/§4、BOMB §6）→ 修后 independent 复检/关闭意见（不代签）；verify 可继续 Linux/final 证据；docs 下轮同步 IR-43/D176/IR-44；task-51 继续；不发布/P0 不 waiver/L2。
+### P22b 更新（IR-44 关闭 + R23 复核触发）
+- **IR-44 CLOSED_BY_REVIEW（P2）**（D176 `629920c1` 修复通过；残留非阻断 2 项：design-review L5 旧 D169 头、Gate L333/L351 旧余项措辞）；**v29：44/CLOSED 27/OPEN 8（P0 4：IR-01/02/03/43；P2 4：IR-28/29/35/38；P1 0）**。
+- **R23/IR-43 复核触发**：D176 授权 B6-R23/40（C1–C3 拒、L1/R-12 对照、门/CI；不改无关/C+4/C+3/C+2；不恢复优化）；R23 提交/门/CI 后 independent 复核：C1–C3 现应拒、L1 仍拒、R-12 11/11、Rust 对照、测试落库、改动范围（仅相关 crate/tests/docs，不碰 C+4/C+3/C+2/优化）、门/CI 数字、R20 HOLD、GAP-03 仍 OPEN；IR-43 关闭仅在该复核后（勿只看声明）；C+4 保持冻结/不重打/不发布；final 验收 deferred 到 R23/C+5。
+- **C+4/verify/docs**：C+4 冻结；verify 可继续 Linux/final 证据；docs 下轮同步 IR-43/D176/IR-44/v29/HTML；`37f511ff` 复核通过（限定；HTML 318,127/`11eaa764…`；归档 8/8）；不代签/不发布/P0 不 waiver/L2；task-51 继续。

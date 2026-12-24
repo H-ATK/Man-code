@@ -101,3 +101,31 @@
 - **IR-44**：Lead 正在修（Gate L61/253/260 → D171 A；D175 横幅；README GAP 01..33；design-review F-05/§4；BOMB §6）；修后 independent 复检并给关闭意见（不代签）；当前仍 OPEN [P2]。
 - **docs C+4 同步 `37f511ff`**：新增手册第 18 章 C+4 内部候选与已知限制；README v0.3.0/§13；教程维护注（C+4/D171/D174）；HTML **318,127 B/`11eaa7645bbeb959bc2c852299568d221f01ddc466b43523459b7d7f30530d69`** 独立匹配；md 142,012 B；归档 8 HTML **8/8 SHA 匹配**（含 c4 318,127）；示例 34/34、教程 19/19、片段 33/33（-c4）；GL-05/06/07 未关闭；**Linux clean VM/final PENDING；R23 未启动；IR-43/D176 待下轮 docs 同步**；不写已验收/release-ready/发布；E-1 内容与 P21c/P22 一致（C+4 内部候选/非 release-ready；Linux/final pending；IR-43 影响需下轮补记）。
 - **状态**：本 P22 提交后 task-51 继续（R23/IR-43 复核、IR-44 修复复检、verify Linux/final、docs 下轮、C+4 冻结/deferred）；不代签/不发布/P0 不 waiver/L2；R20 HOLD；D174 优化不恢复；C+3/C+2 不动。
+
+## 10. P22b：IR-44 修复复检与关闭意见（D176 `629920c1`）+ docs C+4 `37f511ff` + C+4 冻结/R23 状态
+
+> 触发：Lead 17:2x 采纳 P22（IR-43 P0 / IR-44 P2），请“IR-44 修后复检并给关闭意见（不代签）”；D176 `629920c1` 已提交；docs C+4 `37f511ff` 已落；R23 已授权（D176）；task-51 继续。
+
+### 10.1 IR-44 复检（D176 `629920c1` 修复）
+| IR-44 项 | D176 修复核验（P22b 独立复读当前文件） | 判定 |
+|---|---|---|
+| a. Gate 旧范围行 | `Gate L61` 已改“1.0 全清单（含 P5/W2、完整 U5、GAP-26、长尾等）纳入 BOMB-01 前置（D171 A）；仅硬边界/未来新项/服务器/Xtensa Tier3/GAP-32b 后置”；`L253` 已改“W2/P5/完整 U5/GAP-26/长尾等 1.0 设计项全部 BOMB-01 前置”；`L260` 已改“发射后=未列入既有清单未来新项/更多硬件外设/生态扩展/Windows 兼容扩展/办公增强（非 1.0 清单项）；1.0 清单 P1–P5/W2/P5/完整 U5/GAP-26/长尾为 BOMB-01 前置”；与 BOMB-FULL1/Gate L20–21/BOMB L50/60/168/191 一致 | ✓ 已修 |
+| b. D175 暂停横幅 | Gate L3/README L1/BOMB L6/计划总览 L3/待修 L3 均已改“D176 当前（D175 恢复后）：工作中；主线审计 3f0c90e2 接受；IR-43 P0；C+4 含 IR-43 不验收/不重打/不发布；R23 授权…”；与 AGENTS/HANDOFF/manifest 一致 | ✓ 已修 |
+| c. README GAP 索引 | README L30/L65/L86/L166 均 `GAP-01..33`；无 GAP-01..31/GAP-34 当前引用 | ✓ 已修 |
+| d. design-review F-05/§4 | D176 顶部新增更新：F-05/§4 的 GAP-34 为 D170 历史、D174 后当前 GAP 01..33；F-05 行仍为当时记录（历史） | ✓ 已澄清（历史行保留） |
+| e. BOMB §6 | §6 加 D175/D176 当前状态指针（HANDOFF/AGENTS/manifest）；以下标为 2026-12-19/23 历史计划步骤，D171 A 已覆盖范围口径 | ✓ 已修 |
+| 残留（非阻断、建议清理） | ①`design-list-review` L5 旧 D170 头仍写“当前全体 AI 暂停（D169），恢复需用户明确指令”（与 L1 D176“工作中”并存；L5 为 D170 历史审查头）；②`Gate L333`“P 门 = BOMB-01 前后/发射后的 P1–P5 余项与增长”、`L351`“→ 野蛮生长/P1–P5 余项（P1–P4 核心/办公/W0–W1 纳入…）”仍为旧 ED-55 余项措辞（未列入 IR-44 原三项，属同源措辞；当前规范正文 L20/21/61/253/260 已正确） | 记录（非阻断） |
+- **关闭意见（独立，不代签）**：IR-44 的 5 项实质问题（Gate L61/L253/L260、D175 横幅、README GAP、F-05/§4 历史澄清、BOMB §6）**已修/已澄清**；无当前规范正文范围矛盾；**IR-44 → `CLOSED_BY_REVIEW`（P2；非产品/非阻断）**；残留 2 项为历史头/同源措辞，建议 Lead/docs 下一轮顺手清理（不改关闭结论；如清理后无需重开）。**不代签**其他验收/发布。
+- **计数（v29）**：44 发现；**CLOSED_BY_REVIEW 27**（+IR-44）；CWL 1；FIXED 4；PARTIAL 4；**OPEN 8（P0 4：IR-01/02/03/43；P2 4：IR-28/29/35/38；P1 0）**；27+1+4+4+8=44。
+
+### 10.2 docs C+4 `37f511ff` 复核（限定）
+- HTML **318,127 B/`11eaa7645bbeb959bc2c852299568d221f01ddc466b43523459b7d7f30530d69`** 独立匹配（md 142,012 B）；归档 8 HTML **8/8 SHA 匹配**（含 c4-318127）。
+- 示例 **34/34**、教程 **19/19**、片段 **33/33**（`-c4`）；GL-07 0 fail/2 warn/5 info（R-03/binary_stale）+BI 0 fail/1 warn/3 info（R-11）；GL-05/06/07 未关闭；无 overclaim。
+- 内容：手册第 18 章 C+4 内部候选与已知限制（pinned 7539ff37/archive；10 items/installer 9fd24720；Windows P20b+图标 4/4；audit 24/24；29FI 28/1；readiness 4/24；**Linux clean VM/final PENDING**；未完成验收/非 release-ready/未发布）；README v0.3.0/§13；D171 A/D174；C+4 非 release-ready；R23 未启动（提交时点）。
+- **待下轮 docs 同步**：IR-43 [P0]（条件多候选 vec_push FN；C+4 含/冻结）、D176（采纳/C+4 冻结 deferred/R23 授权）、IR-44 关闭、v29；不写已验收/release-ready/发布。
+
+### 10.3 C+4 冻结 / R23 / verify / 状态
+- **C+4（D176）**：**内部候选冻结、不重打、不发布**；含 IR-43 → 不可验收/release-ready/关闭；Linux/final 证据可继续（verify），C+4 final 验收 deferred 到 R23 修复/用户决定是否新候选（C+5）；C+3 冻结/C+2 未动；C+4 archive/pinned 未变；无 Release/dev-latest。
+- **R23**：D176 已授权 **B6-R23/40 = IR-43 修复轮**（C1–C3 拒、L1/R-12 对照、门/CI；不改无关/C+4/C+3/C+2；不恢复优化）；P22b 核查 17:2x：**R23 尚未提交**（无 crates 改动/R23 文件/提交；授权待执行）；独立将在 R23 收口后复核 IR-43（C1–C3/L1/R-12/门/CI/改动范围；勿只看声明）；task-51 继续。
+- **verify/docs**：verify C+4 Linux/final 证据 WIP（17:2x 无新 Linux 结果/提交；VM/脚本活动可见）；docs WIP 修改 manual 00/17/18（IR-43/D176 同步未提交）；都不写 C+4 已验收/release-ready。
+- **不变**：R20 HOLD；C+3/C+2 不动；D174 优化不恢复；默认/兼容性不变；无发布；P0 不 waiver；L2；Gate-L 未过；1.0 未完成。

@@ -890,3 +890,9 @@
 - **R23 由 D176 授权 B6-R23/40 = IR-43 修复轮**（C1–C3 拒、L1/R-12 对照、门/CI；不改无关/C+4/C+3/C+2；不恢复优化；R20 HOLD）；R23 收口后 independent 复核 IR-43（勿只看声明）；task-51 继续。
 - **IR-44** Lead 修复中（Gate L61/253/260、D175 横幅、README GAP 01..33、review F-05/§4、BOMB §6）；修后 independent 复检/关闭意见（不代签）。
 - **docs C+4 `37f511ff`**：HTML 318,127/`11eaa764…` 独立匹配（md 142,012；归档 8/8；34/34、19/19、33/33（-c4）；Linux/final PENDING；R23 未启动；IR-43/D176 下轮同步）；不写已验收/release-ready/发布。
+### P22b 更新（IR-44 复检关闭；D176；v29）
+- **IR-44 → CLOSED_BY_REVIEW（P2；非产品）**：D176 `629920c1` 修复核验通过——Gate L61/L253/L260→D171 A；D175 横幅→D176 当前/工作中；README GAP-01..33；design-review F-05/§4 历史澄清；BOMB §6 当前指针；残留非阻断（design-review L5 旧 D169 头；Gate L333/L351 旧 P1–P5 余项措辞）建议 Lead/docs 顺手清理。
+- **v29**：**44 发现；CLOSED 27；CWL 1；FIXED 4；PARTIAL 4；OPEN 8（P0 4：IR-01/02/03/43；P2 4：IR-28/29/35/38；P1 0）**；27+1+4+4+8=44。
+- **C+4**：D176 冻结/不重打/不发布/不可验收；final 验收 deferred 到 R23 修复/用户决定 C+5；Linux/final 证据可继续（verify WIP）；C+3/C+2 不动。
+- **R23**：D176 授权 B6-R23/40 IR-43 修复；17:26 尚未提交（无 crates 改动/R23 文件）；independent 在 R23 收口后复核 IR-43（C1–C3/L1/R-12/门/CI/范围；勿只看声明）；task-51 继续。
+- **docs C+4 `37f511ff`**：HTML 318,127/`11eaa764…`；md 142,012；归档 8/8；34/34、19/19、33/33（-c4）；Linux/final PENDING；R23 未启动；IR-43/D176 下轮同步；无 overclaim。

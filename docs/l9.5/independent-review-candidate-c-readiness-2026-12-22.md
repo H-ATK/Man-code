@@ -619,3 +619,6 @@
 - **Lead/恢复后**：D176/v28 同步（open_ir v28、ir43/ir44、independent_commit=P22、C+4 blocked/pending、R23）；R23/IR-43 修复+测试+门/CI+C+4 重建/重验或处置；verify Linux/final；docs C+4；IR-44 修复+复检；F-15 矩阵；R20 HOLD；D174 优化不恢复；无发布/P0/L2。
 ### P22-D176 更新
 - **D176**：IR-43 [P0]/IR-44 [P2] 接受；**C+4 含 IR-43 → 不可验收/release-ready/关闭；C+4 内部候选冻结、不重打、不发布；Linux/final 证据可继续（verify），C+4 final 验收 deferred 到 R23 修复/用户决定是否新候选（C+5）**；**R23 授权 B6-R23/40 IR-43 修复轮**（C1–C3 拒、L1/R-12 对照、门/CI；不改无关/C+4/C+3/C+2；不恢复优化）；R23 收口后 independent 复核 IR-43；Lead 修 IR-44 → 修后复检；task-51 继续；docs C+4 `37f511ff`（HTML 318,127/`11eaa764…`；归档 8/8；Linux/final PENDING；R23 未启动）；v28 44/OPEN 9（P0 4；P2 5；P1 0）。
+### P22b 更新
+- **IR-44 → CLOSED_BY_REVIEW（P2）**：D176 `629920c1` 修复通过（Gate L61/L253/L260、D175 横幅、README GAP、F-05/§4、BOMB §6）；残留非阻断（L5 旧头、L333/L351 措辞）建议清理；**v29：44/CLOSED 27/OPEN 8（P0 4：IR-01/02/03/43；P2 4：IR-28/29/35/38；P1 0）**。
+- **C+4 冻结**（D176）：不重打/不发布/不可验收；final 验收 deferred 到 R23/C+5；verify 可继续 Linux/final 证据；**R23 授权未提交（17:26）**；独立 R23 收口后复核 IR-43（勿只看声明）；docs C+4 `37f511ff`（HTML 318,127/`11eaa764…`；归档 8/8；Linux/final PENDING）；task-51 继续；R20 HOLD/C+3/C+2 不动/无发布/P0 不 waiver/L2。
