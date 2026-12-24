@@ -1,6 +1,6 @@
 # GL-05 文档同步：D179 范围（语言设计清单+编辑器开发清单；Pure 系统暂缓）+ D180 更新安装（先卸载旧版，再安装新版；GAP-35）（task-61；2026-12-24 20:1x）
 
-> 角色：并行 AI-1 `docs-delivery`（task-61）｜范围：只 docs（manual/README/HTML、`docs/l9.5/gl-05/06/07*`、`docs/l7/dogfood-*`）；**未改**设计规范正文/status/核心/CI/C+4 归档/C+3/C+2/主线 WIP；未跑 cargo/check/QEMU/VM；不发布；P0 不 waiver；L2；不代签。触发：用户 2026-12-24 20:1x 指令；19 §5.2/§5.3（D179 `63ab76b8`、D180）+ D181（`d62f911c`，R27/IR-46 另行同步）；主仓 14 §3.9.10/15/22 GAP-35/README（`6a3ceaac`）；编辑器 16/24/AGENTS/README（`b4965c1`）。
+> 角色：并行 AI-1 `docs-delivery`（task-61）｜范围：只 docs（manual/README/HTML、`docs/l9.5/gl-05/06/07*`、`docs/l7/dogfood-*`）；**未改**设计规范正文/status/核心/CI/C+4 归档/C+3/C+2/主线 WIP；未跑 cargo/check/QEMU/VM；不发布；P0 不 waiver；L2；不代签。触发：用户 2026-12-24 20:1x 指令；19 §5.2/§5.3（D179 `63ab76b8`、D180）+ D181（`d62f911c`，R27/IR-46 已收口（D182/v34））；主仓 14 §3.9.10/15/22 GAP-35/README（`6a3ceaac`）；编辑器 16/24/AGENTS/README（`b4965c1`）。
 
 ## 1. D179：当前范围 = 语言设计清单 + 编辑器开发清单；Pure 系统开发暂缓
 
@@ -21,7 +21,7 @@
 ## 3. 与 C+4 / 发布 / R27 口径
 
 - **C+4**：冻结留档（含旧 IR-43/IR-45；不验收/不重打/不发布/final DEFERRED）；D178 用户选 A 暂不做 C+5；下一内部候选等 B6 40/40 或 Gate-L；**C+4 不涉及对外更新**；C+3/C+2 不动；不写 C+4 已验收/已发布/C+5 已定。
-- **R27/IR-46**：另行同步（Lead 另同步 v33）；**本轮不写 R27/IR-46 结论**（docs 原“进行中”字样已改为“R27/IR-46 另行同步”）。
+- **R27/IR-46**：已收口（D182/v34；IR-46 → CLOSED_BY_REVIEW，P25 `4147f146`；详见 `gl-05-r27-ir46-v34-docs-sync-2026-12-24.md`/第 18 章 §18.11）；task-61 时点为另行同步。
 - **不写**：更新已实现/已支持/已验收；GAP-35 关闭；C+4 已验收/已发布；C+5 已定；29/29；R20 clean；不发布/P0 不 waiver/L2。
 
 ## 4. HTML / 归档 / 示例 / 证据
@@ -31,4 +31,4 @@
 
 ## 5. 仍待
 
-- 更新安装 D180 实现/clean VM 验收（GAP-35；repair 待派）；R27/IR-46 另行同步（v33 由 Lead）；C+4 冻结/DEFERRED；下一内部候选（B6 40/40 或 Gate-L 后）；R-03/R-11；binary_stale；R-05/R-09；IR-28/29/35/38；F-03/F-02；C+3 冻结/发布口径。
+- 更新安装 D180 实现/clean VM 验收（GAP-35；repair 待派）；R27/IR-46 已收口（D182/v34）；C+4 冻结/DEFERRED；下一内部候选（B6 40/40 或 Gate-L 后）；R-03/R-11；binary_stale；R-05/R-09；IR-28/29/35/38；F-03/F-02；C+3 冻结/发布口径。
