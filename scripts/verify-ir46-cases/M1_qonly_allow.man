@@ -1,0 +1,15 @@
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+fn main() i64 {
+    let mut x: i64 = 1i64
+    let mut y: i64 = 2i64
+    let mut z: i64 = 3i64
+    let mut flag: bool = true
+    let mut r: &mut i64 = &mut z
+    if flag { r = &mut x } else { r = &mut y }
+    let q: &mut i64 = &mut *r
+    *q = 6i64
+    return 0
+}

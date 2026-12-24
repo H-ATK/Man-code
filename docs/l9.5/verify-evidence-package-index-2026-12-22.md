@@ -429,3 +429,7 @@ powershell -NoProfile -ExecutionPolicy Bypass -File scripts\install-verify-artif
 ### 5.21be IR-45 R26 final 证据（2026-12-24 20:1x；task-58 最终）
 
 - `verify-ir45-repro-2026-12-24.{md,json}`（最终：R25 residual + R26 fixed）、`verify-ir45-r26-repro.json`、`verify-ir45-r12-{r25,r24,r26}.json`、`verify-ir45-rust-results.json`；raw `Man大文件/ir45-verify-2026-12-24/`（R25/R24/R26 重建 + cases/rust/logs + SHA）。R26 N5 4/4 拒；R25 9/9；R24 回归；R12 11/11；Rust E0506；R26 CI 51578632026 success + 回填 d8a5bb22；IR-45 仍 OPEN 待 P24；D178 C+4 冻结/deferred；不代签；L2。
+
+### 5.21bf IR-46 R27 证据（2026-12-24 21:0x；task-64；P25 对齐）
+
+- `verify-ir46-repro-2026-12-24.{md,json}`、`verify-ir46-r12-{r27,r26}.json`、`verify-ir46-r23-ir43-regression.json`、`verify-ir46-r24-r26-regression.json`、`verify-ir46-rust-results.json`；raw `Man大文件/ir46-verify-2026-12-24/`；`scripts/verify-ir46-*`。R26 基线 FN 5 类 → R27 5/5 拒；allow5；M1c/q-live 保守；R23–R26/R-12 回归；R27 69/69；R27 CI 51585696897 success + 回填 7b9f5275；P25 4147f146 → IR-46 CLOSED_BY_REVIEW/v34；C+4 冻结/deferred；不代签；L2。

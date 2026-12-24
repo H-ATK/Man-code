@@ -465,3 +465,11 @@
 ### IR45-P24（verify 记录；2026-12-24 20:1x）
 
 - **independent P24 `ba71e6aa`：IR-45 → CLOSED_BY_REVIEW（P0）；v32 45/CLOSED 29/OPEN 7（P0 3：IR-01/02/03；P2 4）**；R26 N5 族修复经 P24 独立 worktree 构建 `D9660A48…` 复核（N5 R25=0→R26=1；R25 A/B/G=1；K8–K12=0；R24 回归一致），与 verify R26 rebuild `06eee960…` 结果一致（verify：N5 4/4 拒；R25 9/9；13 对照；R24 回归；R12 11/11；R26 68/68；Rust N5 4/4 E0506）。verify 不代签/不关闭；D178 C+4 冻结留档/不验收/不重打/不发布/final DEFERRED/暂不做 C+5；C+4 不含 R23–R26；C+3/C+2 不动；R20 HOLD；不发布/P0 不 waiver/L2。
+
+### IR46-R27（verify；2026-12-24 21:0x；task-64；P25 对齐）
+
+- **R27 `a45b1880` 修复 IR-46 [P0] 复核（临时构建 85f8db52…；R26 baseline 081a71f0…）**：**R26 基线 FN 5 类**（M0 写 x、M1 写 x、M1b 写 y、M2 写 x、M3 写旧 z exit0）→ **R27 5/5 拒**（E-BORROW-CONFLICT）；allow5 5/5 允（M0b/仅*q/q 死后/无关）；**M1c：R26 允→R27 拒（保守 FP；Rust 允）**；**q-live 重赋 r：R27 拒（保守；Rust 1.100.1 等价 rc=0；doc「rustc 亦拒」不准确；P25 记保守）**；**Rust M0/M1/M1b/M2/M3 5/5 E0506**。
+- **回归**：R-12 11/11（R27/R26）；R23 IR-43（C1–C3/L1 拒、对照符合、无 FN）；R24–R26（R25 9/9 拒、13 对照允、R24 回归、N5 4/4 拒）；R27 `borrow_soundness` **69/69**（`ref_local_reassignment_candidates` 实际 **6 拒+5 允**，P25/v34 更正；R27 doc 9+4 偏高；M1c 不在测试）。
+- **R27 门/CI/回填/范围**：门 20:16:46–20:31:52/905.9s/1801/0/6/146+QEMU 8/8（R27 记录；verify 未重跑）；**CI `51585696897` success（4 job 绿；仅 ci；release 未触发；`releases=[]`）；回填 `7b9f5275` docs-only（4 文件 +11/-10）**；crates 仅 `check.rs`+`borrow_soundness.rs`（2 文件 +197/-47）；R27 遗留 Gate/17/21 WIP 非代码未触碰/未提交。
+- **P25 `4147f146`：IR-46 → CLOSED_BY_REVIEW（P0）；v34 46/CLOSED 30/OPEN 7（P0 3：IR-01/02/03；P2 4）**；verify 独立复核与 P25 一致；不代签/不关闭；**C+4 不含 R23–R27、仍冻结/deferred（D178；C+5=A）**；C+3/C+2 不动；R20 HOLD；R28 WIP 未触碰；不发布/P0 不 waiver/L2。
+- 证据：`verify-ir46-repro-2026-12-24.{md,json}`、`verify-ir46-r12-{r27,r26}.json`、`verify-ir46-r23-ir43-regression.json`、`verify-ir46-r24-r26-regression.json`、`verify-ir46-rust-results.json`；raw `Man大文件\ir46-verify-2026-12-24\`（SHA）；`scripts/verify-ir46-repro.ps1`、`verify-ir46-cases/`（12）、`verify-ir46-rust-cases/`（11）。

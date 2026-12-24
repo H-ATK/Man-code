@@ -1,0 +1,279 @@
+{
+  "schema": "man-verify-ir46-repro-final/v1",
+  "at": "2026-12-24T21:0x+08:00",
+  "task": "task-64 (verify-release); IR-46 [P0] R27 fix independent verification (R26 baseline FN)",
+  "ir46": {
+    "status": "CLOSED_BY_REVIEW [P0] per independent P25 4147f146 (20:5x) / v34; R27 a45b1880 fix; verify independent reproduction aligns with P25; verify does not close/sign off",
+    "d181": "Lead D181 d62f911c: R27 a45b1880 IR-46 [P0] OPEN; v33 46/OPEN 8 (P0 4 incl IR-46); CI 51585696897 + backfill 7b9f5275",
+    "p25": "independent P25 4147f146: IR-46 -> CLOSED_BY_REVIEW (P0); v34 46 findings / CLOSED_BY_REVIEW 30 / CWL 1 / FIXED 4 / PARTIAL 4 / OPEN 7 (P0 3: IR-01/02/03; P2 4: IR-28/29/35/38; P1 0); R26 baseline FN 5 classes -> R27 reject; Rust E0506; M1c/q-live conservative; R27 test 6 reject+5 allow (correction)",
+    "p25_doc": "docs/l9.5/independent-review-p25-r27-ir46-2026-12-24.md",
+    "manifest": "HEAD 4147f146; manifest updated 20:55:00 (tests=1801, open_ir v33 46/OPEN 8, IR-46 OPEN, P25/verify pending); Lead v34 sync pending at verify commit",
+    "head": "4147f146"
+  },
+  "builds": {
+    "r27": {
+      "commit": "a45b1880",
+      "binary_sha256": "85f8db52450580249af7fe261be1805a9ecc5df3a4491a907694a554955f89b4",
+      "bytes": 7918592,
+      "built": "2026-12-24 20:48:50",
+      "source": "git archive a45b1880; cargo build --offline -p lanc; temp target C:/tmp/ir46-r27-target"
+    },
+    "r26": {
+      "commit": "f646277b",
+      "binary_sha256": "081a71f0d3e5a629f6c46a6c04febd47920dd2b051309423a7ea25b88f1055f4",
+      "bytes": 7901696,
+      "built": "2026-12-24 20:49:33",
+      "source": "git archive f646277b; cargo build --offline -p lanc; temp target C:/tmp/ir46-r26-target"
+    },
+    "not_used": "target/debug/lanc.exe (mainline/R28 WIP builds; not used); R27 gate build reported 962F2574… only for reference; P25 independent builds 6C9D8336…/D9660A48…"
+  },
+  "cases": {
+    "m_cases": 12,
+    "sha256": {
+      "M1_unrelated_allow.man": "3e62aaed184a04aa8800948e69d1f1b4fbfd310ba14becba57f37a5016fccbb1",
+      "M0_straight_write_x.man": "e89e2a70bace97dcc8b91906e302fba37d1442ba03c7ba724703f2363a0543c6",
+      "M1c_cond_old_z_conservative.man": "192dc506f704e2793fc04465e22a0305ed97a73333508c53b05fe1f478a47bb2",
+      "M3_single_old_z.man": "ab832e419182cf362bebbd70ea2140de85348a05903750fc1164b1ddbcebbc3c",
+      "M0b_straight_old_z_allow.man": "9d996cde8fb6462bd57638a8b8d62e0e0797e414296f28f1221a5f131ed1c87a",
+      "M2_single_write_x.man": "e3d407e1f575e6b3a59101fb7446ccdd90002be485607859ae53db6e44d1a585",
+      "M1_cond_write_x.man": "a0c47b5dcfa5b898bb93a5407c00a5f471696990f9bda174a9a6d5d1ba463e25",
+      "M_q_live_reassign_r.man": "204f6b0a86e8cd3c20d99f0ffcb1817dab1739c677e33336f78f7dbb4e817241",
+      "M1_qonly_allow.man": "9ae972c1a3f8dedd181f58dbdad48779e0d6e497aa90c2d2291a55952569f081",
+      "M1_qdead_writes_allow.man": "24f1106f38cf2c39da0e7696405488759d456522d08b7ece2257d75841071fe4",
+      "M1b_cond_write_y.man": "a5f3103ec6eaa0ea3dfb7515cadedb27b650f203689858d91dfb3ca16da6392b",
+      "M0_qdead_write_x_allow.man": "a67c0d685bff2d4c84b1485b407ed499133694c064a0373aafd224d6752aa800"
+    },
+    "dir": "scripts/verify-ir46-cases",
+    "rust_cases": "scripts/verify-ir46-rust-cases (11)",
+    "rust_results": "docs/l9.5/verify-ir46-rust-results.json"
+  },
+  "r27_results": {
+    "five_fn_reject": true,
+    "allow5": true,
+    "m1c": {
+      "rc": 1,
+      "actual": "reject",
+      "verdict": "CONSERVATIVE_FP_AS_DOCUMENTED",
+      "first_line": "error[E-BORROW-CONFLICT]: 无法写入 `z`：它正被 `&mut z` 借用"
+    },
+    "q_live_reassign_r": {
+      "rc": 1,
+      "actual": "reject",
+      "verdict": "CONSERVATIVE_REJECT",
+      "first_line": "error[E-BORROW-CONFLICT]: `&mut w` 与 `&mut w` 冲突：同一处不能同时有两个可变借用"
+    },
+    "rows": [
+      {
+        "name": "M0_straight_write_x",
+        "rc": 1,
+        "actual": "reject",
+        "verdict": "AS_EXPECTED",
+        "first_line": "error[E-BORROW-CONFLICT]: 无法写入 `x`：它正被 `&mut x` 借用"
+      },
+      {
+        "name": "M1_cond_write_x",
+        "rc": 1,
+        "actual": "reject",
+        "verdict": "AS_EXPECTED",
+        "first_line": "error[E-BORROW-CONFLICT]: 无法写入 `x`：它正被 `&mut x` 借用"
+      },
+      {
+        "name": "M1b_cond_write_y",
+        "rc": 1,
+        "actual": "reject",
+        "verdict": "AS_EXPECTED",
+        "first_line": "error[E-BORROW-CONFLICT]: 无法写入 `y`：它正被 `&mut y` 借用"
+      },
+      {
+        "name": "M2_single_write_x",
+        "rc": 1,
+        "actual": "reject",
+        "verdict": "AS_EXPECTED",
+        "first_line": "error[E-BORROW-CONFLICT]: 无法写入 `x`：它正被 `&mut x` 借用"
+      },
+      {
+        "name": "M3_single_old_z",
+        "rc": 1,
+        "actual": "reject",
+        "verdict": "AS_EXPECTED",
+        "first_line": "error[E-BORROW-CONFLICT]: 无法写入 `z`：它正被 `&mut z` 借用"
+      },
+      {
+        "name": "M0b_straight_old_z_allow",
+        "rc": 0,
+        "actual": "allow",
+        "verdict": "AS_EXPECTED",
+        "first_line": ""
+      },
+      {
+        "name": "M0_qdead_write_x_allow",
+        "rc": 0,
+        "actual": "allow",
+        "verdict": "AS_EXPECTED",
+        "first_line": ""
+      },
+      {
+        "name": "M1_qonly_allow",
+        "rc": 0,
+        "actual": "allow",
+        "verdict": "AS_EXPECTED",
+        "first_line": ""
+      },
+      {
+        "name": "M1_qdead_writes_allow",
+        "rc": 0,
+        "actual": "allow",
+        "verdict": "AS_EXPECTED",
+        "first_line": ""
+      },
+      {
+        "name": "M1_unrelated_allow",
+        "rc": 0,
+        "actual": "allow",
+        "verdict": "AS_EXPECTED",
+        "first_line": "warning[W-UNUSED-VARIABLE]: 局部变量 `w` 声明了但没被读取"
+      },
+      {
+        "name": "M1c_cond_old_z_conservative",
+        "rc": 1,
+        "actual": "reject",
+        "verdict": "CONSERVATIVE_FP_AS_DOCUMENTED",
+        "first_line": "error[E-BORROW-CONFLICT]: 无法写入 `z`：它正被 `&mut z` 借用"
+      },
+      {
+        "name": "M_q_live_reassign_r",
+        "rc": 1,
+        "actual": "reject",
+        "verdict": "CONSERVATIVE_REJECT",
+        "first_line": "error[E-BORROW-CONFLICT]: `&mut w` 与 `&mut w` 冲突：同一处不能同时有两个可变借用"
+      }
+    ],
+    "m1c_note": "M1c (both branches overwrite old z): R26 allow, Rust allow, R27 conservative reject (documented FP; safety direction)",
+    "q_live_note": "q live; r=&mut w: R27 conservative reject; Rust 1.100.1 equivalent rc=0 (conservative FP; R27 doc §3 says rustc also rejects — inaccurate; P25 notes q-live conservative)"
+  },
+  "r26_baseline": {
+    "fn_cases": [
+      "M0_straight_write_x",
+      "M1_cond_write_x",
+      "M1b_cond_write_y",
+      "M2_single_write_x",
+      "M3_single_old_z"
+    ],
+    "fn_count": 5,
+    "allow5": true,
+    "m1c": {
+      "rc": 0,
+      "actual": "allow",
+      "verdict": "AS_EXPECTED",
+      "first_line": ""
+    },
+    "note": "R26 baseline: M0/M1/M1b/M2/M3 exit0 (FN 5 classes); allow5/M1c allow"
+  },
+  "regressions": {
+    "r12_11_11": {
+      "r27": "correct=11/11 mismatch=0 fp=0 fn=0 (sha 85F8DB52…)",
+      "r26": "correct=11/11 mismatch=0 fp=0 fn=0 (sha 081A71F0…)"
+    },
+    "r23_ir43": {
+      "c1_c2_c3": "reject (rc=1 AS_EXPECTED; R23 IR-43 fix preserved)",
+      "l1": "reject (AS_EXPECTED)",
+      "controls": "A1-A4/B1 AS_EXPECTED",
+      "ir43_reproduced": false
+    },
+    "r24_r26_on_r27": {
+      "r25_nine_reject": true,
+      "controls_13": true,
+      "r24_regression": true,
+      "n5_fixed_4": true
+    },
+    "r27_borrow_soundness": "69 passed; 0 failed; 0 ignored (10.48s) on R27 rebuild",
+    "r27_test_count_note": "ref_local_reassignment_candidates actual 6 reject + 5 allow (11 cases) per P25/v34; R27 doc §4 \"9 reject+4 allow\" overstates; M1c not in test; verify 5 reject + q-live reject + M1c conservative + allow5"
+  },
+  "rust": {
+    "m0_m1_m1b_m2_m3": "all rc=1 error[E0506]",
+    "m0b_qonly_qdead_unrelated": "rc=0",
+    "m1c": "rc=0 (Rust allow; R27 conservative reject)",
+    "q_live_reassign_r": "rc=0 (Rust allow; R27 conservative reject)",
+    "compiler": "rustc 1.100.1 (20ddd0171 2026-11-25)",
+    "results_file": "docs/l9.5/verify-ir46-rust-results.json"
+  },
+  "gate": {
+    "window": "20:16:46-20:31:52",
+    "elapsed": "905.9s",
+    "result": "1801 passed/0 failed/6 ignored/146 lines; QEMU 8/8; TOTAL 34/0; QUALITY GATE PASSED; EVIDENCE COUNTS OK",
+    "evidence_counts": {
+      "tests": 1805,
+      "ignored": 6,
+      "cargo_passed": 1799,
+      "gate_expected": 1801
+    },
+    "manifest_tests": 1801,
+    "borrow_soundness": 69,
+    "note": "R27 doc §5 + manifest; verify did not rerun full gate (no gate/lock grabbing); CI independently green"
+  },
+  "ci": {
+    "run": 51585696897,
+    "head": "a45b1880",
+    "status": "completed/success",
+    "jobs": "4/4 success (linux-full, windows-latest, ubuntu-24.04-arm, ubuntu-latest)",
+    "only_ci": true,
+    "release_triggered": false,
+    "releases": 0,
+    "backfill": "7b9f5275 docs-only (4 files +11/-10: HANDOFF, ir-46 r27 doc, B6 log, manifest); verified",
+    "api": "run/jobs/releases via GitHub API",
+    "backfill_stat": "4 files changed, 11 insertions(+), 10 deletions(-)"
+  },
+  "scope": {
+    "r26_to_r27_crates": "only crates/l-borrow/src/check.rs (+157 changed) and crates/lanc/tests/borrow_soundness.rs (+87); 2 files +197/-47; no other crates/Cargo/CI",
+    "r27_commit_stat": "12 files +297/-62 (HANDOFF/KNOWN_PITFALLS/check.rs/borrow_soundness/evidence-counts/ir-46 r27 doc/mainline docs/manifest/Gate/17/21)",
+    "r27_leftover_wip": "Gate/17/21 + docs/manual uncommitted non-code WIP left by R27; verify did not touch/stage; not in commit",
+    "c4": "C+4 pinned 7539ff37 is ancestor of R27 a45b1880; R27 is NOT ancestor of 7539ff37 -> C+4 does NOT contain R23-R27; C+4 frozen/archived/deferred (D178; C+5=A no C+5 now); C+3 frozen/C+2 read-only; R20 HOLD"
+  },
+  "verdict": {
+    "ir46_reproduced": true,
+    "r26_baseline_fn": 5,
+    "r27_five_reject": true,
+    "r27_allow5": true,
+    "m1c_conservative_fp": true,
+    "q_live_conservative_reject": true,
+    "rust_m0_m3_e0506": true,
+    "r12_11_11": true,
+    "r23_r26_regression_ok": true,
+    "r27_borrow_tests": 69,
+    "r27_ci_success": true,
+    "r27_backfill": "7b9f5275",
+    "ir46_closed": "CLOSED_BY_REVIEW [P0] per independent P25 4147f146/v34 (verify did not close/sign off)",
+    "c4": "not in C+4; frozen/deferred; C+5=A; no rebuild/no release",
+    "signoff": false
+  },
+  "pending": [
+    "P25 4147f146 closed IR-46 -> CLOSED_BY_REVIEW (P0); Lead v34 sync pending/performed separately",
+    "R28 WIP next (not verified here); R27 leftover Gate/17/21 WIP untouched",
+    "C+4 frozen/archived (D178; C+5=A); next candidate B6 40/40 or Gate-L milestone",
+    "GAP-03/GL-11c/GAP-07/25 OPEN; R20 HOLD; no release/P0 no waiver/L2",
+    "verify does not sign off/close IR-46 or C+4"
+  ],
+  "evidence": {
+    "archive": "Man大文件/ir46-verify-2026-12-24/ (r27-rebuild/lanc.exe sha 85f8db52…, r26-rebuild/lanc.exe sha 081a71f0…, cases 12, rust-cases 11, rust-results.json, r12-r27/r26.json, r23-ir43-regression.json, r24-r26-regression.json, r27-repro.json, R27 tests/build logs, SHA256SUMS)",
+    "docs": [
+      "docs/l9.5/verify-ir46-repro-2026-12-24.{md,json}",
+      "docs/l9.5/verify-ir46-r12-r27.json",
+      "docs/l9.5/verify-ir46-r12-r26.json",
+      "docs/l9.5/verify-ir46-r23-ir43-regression.json",
+      "docs/l9.5/verify-ir46-r24-r26-regression.json",
+      "docs/l9.5/verify-ir46-rust-results.json"
+    ],
+    "scripts": [
+      "scripts/verify-ir46-repro.ps1",
+      "scripts/verify-ir46-cases/",
+      "scripts/verify-ir46-rust-cases/"
+    ]
+  },
+  "limits": [
+    "R27/R26 temp debug rebuilds (sha differ from mainline gate build; annotated); target/debug not used",
+    "R27 gate not rerun by verify (no gate/lock); CI independently green + R27 tests rerun",
+    "M probes derived from committed R27 test/probes; M1c and q-live are extra per IR-46 doc/P25",
+    "Rust controls are equivalent translations; rustc 1.100.1",
+    "single run; not full fuzz; not physical; R28 WIP untouched"
+  ]
+}

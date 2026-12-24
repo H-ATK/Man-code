@@ -1,0 +1,1 @@
+fn main() { let mut x: i64 = 1; let mut y: i64 = 2; let mut z: i64 = 3; let flag: bool = true; let mut r: &mut i64 = &mut z; if flag { r = &mut x; } else { r = &mut y; } let q: &mut i64 = &mut *r; *q = 6; x = 5; y = 5; z = 5; }
