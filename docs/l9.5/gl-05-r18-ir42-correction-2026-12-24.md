@@ -58,3 +58,8 @@
 
 - **IR-42/IR-41 仍 CLOSED_BY_REVIEW；FI-FIND-05 关闭；IR-43 → CLOSED_BY_REVIEW（P0；fix=R23 `304ff0ab`；P22c `7086ab0e`）**；**L1 循环单候选 = 拒（exit1 `E-BORROW-CONFLICT`；与 rustc E0499 一致；正确保守拒，非 FP）**；**C1–C3 为 FN（R23 已修，修复后拒）**。
 - **C+4 pinned `7539ff37` 仍含旧 IR-43 → 冻结/不可验收/非 release-ready/不可关闭/不重打/不发布/final DEFERRED；R23/R24 不进 C+4；C+5 待用户决定（未定）**；verify `f84899ee`：Linux clean VM **43/0/1**（rpm/E03 NOTE）+ IR-43 复现；R23 门 912.5s/1797；CI `51559858554` success+回填 `dfe2f010`；R24 `eb2fd0d2` 门过/CI 待回填；**v30 44/CLOSED 28/OPEN 7（P0 3：IR-01/02/03；P1 0；P2 4：IR-28/29/35/38）**；GAP-03/GL-11c/GAP-07/25 OPEN；R20 HOLD；C+3 冻结/C+2 未动；GL-05/06/07 未关闭；不发布；P0 不 waiver；L2。
+
+## 9. D178/v32 追加（2026-12-24 20:1x；task-59）
+
+- **IR-42/IR-41 仍 CLOSED_BY_REVIEW；IR-43、IR-44、IR-45 均 CLOSED_BY_REVIEW**（IR-45：P0；R25 `57e69437` 部分 + R26 `f646277b` 修 N5 族；P24 `ba71e6aa`；verify `cb409986`）；**R24 基线更正**（R24 FN 7 类；A c3/G3 g 已拒；R25 测试 8 拒+4 允；R26 测试 4 拒+4 允；R25 报告旧“9 类/9+5”为历史文案）。
+- **C+4 冻结留档（含旧 IR-43/IR-45；不验收/不重打/不发布/final DEFERRED）；D178 用户选 A：暂不做 C+5；R23–R26 不进 C+4；下一内部候选等 B6 40/40 或 Gate-L**；R26 clean（B6 26/40；R27–R40 余 14 轮；R27 WIP 未提交/无门，不写结果）；**v32 45/CLOSED 29/OPEN 7（P0 3：IR-01/02/03；P1 0；P2 4：IR-28/29/35/38）**；GAP-03/GL-11c/GAP-07/25 OPEN；R20 HOLD；C+3 冻结/C+2 未动；GL-05/06/07 未关闭；不发布；P0 不 waiver；L2。

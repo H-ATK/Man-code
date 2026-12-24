@@ -181,3 +181,9 @@ powershell -NoProfile -ExecutionPolicy Bypass -File scripts\contract-all.ps1 -Ch
 
 - **R23 `304ff0ab` 收口**；**IR-43 → CLOSED_BY_REVIEW（P0；P22c `7086ab0e`）**；**C+4 仍含旧 IR-43 → 冻结/不可验收/不关闭/final DEFERRED；C+5 待用户（未定）**；verify `f84899ee`：Linux clean VM **43/0/1**（rpm/E03 NOTE）+ IR-43 复现；**R24 `eb2fd0d2` 扩展回归门过/CI 待回填**（不进 C+4）；**v30 44/CLOSED 28/OPEN 7（P0 3：IR-01/02/03；P1 0；P2 4：IR-28/29/35/38）**；D175/D176；L1 修正（正确保守拒，非 FP；C1–C3 FN 且 R23 已修）；GAP 01..33；R20 HOLD；C+3 冻结/C+2 未动。
 - 契约现状（17:19 `gl-07-*-2026-12-24-c4.*`；D177 未改契约相关代码，未重跑）：contract-all **0 fail/2 warn/5 info**（R-03 termcheck；binary_stale=lanc 12:29:00 < crate 源 13:07:25，瞬态）；contract-bi **0 fail/1 warn/3 info**（R-11）；R-03/R-11 延后；binary_stale 待重建后复跑；**GL-07 未关闭**；不宣称 0 warn；不发布；P0 不 waiver；L2。
+
+## 0.8 D178/v32 状态注（task-59；契约未重跑；GL-07 未关闭）
+
+- **R25/R26/IR-45 收口**：IR-45 → **CLOSED_BY_REVIEW（P0；P24 `ba71e6aa`；fix=R25 `57e69437`+R26 `f646277b`；verify `cb409986`）**；R24 基线 FN 7 类（A c3/G3 g 已拒）；R26 clean（B6 26/40）；**v32 45/CLOSED 29/OPEN 7（P0 3：IR-01/02/03；P1 0；P2 4：IR-28/29/35/38）**；GAP-03/GL-11c/GAP-07/25 OPEN；R27 WIP 未提交/无门（不写结果）；R20 HOLD；C+3 冻结/C+2 未动。
+- **D178/C+4**：用户选 A **暂不做 C+5**；**C+4 冻结留档（含旧 IR-43/IR-45；不验收/不重打/不发布/final DEFERRED）**；R23–R26 不进 C+4；下一内部候选等 B6 40/40 或 Gate-L；C+3/C+2 不动；不发布/P0 不 waiver/L2。
+- 契约现状（未重跑；D178 未改契约相关代码）：contract-all **0 fail/2 warn/5 info**（R-03 termcheck；binary_stale 瞬态）；contract-bi **0 fail/1 warn/3 info**（R-11）；R-03/R-11 延后；**GL-07 未关闭**；不宣称 0 warn；不发布。
