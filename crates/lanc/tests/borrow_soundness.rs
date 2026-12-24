@@ -2693,3 +2693,109 @@ fn array_field_replace_element_borrow_order_precision() {
         "sv.v",
     );
 }
+
+// ---------------------------------------------------------------- B7-R7（新发现 P0 候选，IR-52 候选）：`&mut` 引用从容器元素/字段/下标按值复制出来（重复独占别名）
+/// B7-R7（B7 七轮边界探测；R6 `e4f34957` 代码；rustc 1.100.1 拒 E0507/E0499/E0506）：
+/// **不能把 `&mut` 引用从容器元素/字段/下标按值复制出来**——旧实现允许：
+/// `let r: &mut i64 = sv.v[0]`（两次复制 DB / 复制后写根 DC）、`let r: &mut i64 = w.r`（EC）、
+/// `g(sv.v[0])`（EB 传参）、`let r = vec_get(sv.v,0)`（DE）、`for x in v`（Vec<&mut> 按值 for-each 循环变量
+/// 复制元素引用；BI/BJ/CC/CD）、`for x in a`（数组 for-each；BL）→ 得到两个 `&mut` 独占别名（q 与副本/
+/// 两副本同时活），旧均 exit 0（FN；rustc 拒）。
+/// 修：`check_mut_ref_copy_out`——① 实参/聚合字段中把投影场所的 `&mut` 按值复制 → 拒；② 具名 `&mut` 局部
+/// 从投影场所复制（`Use`）或来自 `VecGet`（vec_get / Vec 按值 for-each 循环变量）→ 拒。
+/// 允许：显式重借用 `&mut *place`、`for x in &v` 借用遍历、`*sv.v[1]`/`*vec_get(v,i)` 编译期临时复制后解引用读、
+/// `&mut` 局部传递、共享 `&`/`&dyn` 复制。
+/// 保守差异：`for x in v`（Vec<&mut>/[&mut] 按值 for-each）一律拒（含 q 已死 CE / 无 q DD）——Man 的 Vec 不消费
+/// 元素（D63），循环变量是复制引用；rustc 消费式 for 允许（DD/CE rustc 允）→ Man 保守拒。
+#[test]
+fn mut_ref_copy_out_of_container_rejected() {
+    let rej = |name: &str, src: &str, needle: &str| {
+        let s = format!("{HEADER}\n{src}");
+        let (ok, err) = check(name, &s);
+        assert!(!ok, "[{name}] 应被拒绝：\n{s}");
+        assert!(
+            err.contains("E-BORROW-CONFLICT") && err.contains(needle),
+            "[{name}] 应含 E-BORROW-CONFLICT/{needle}：{err}"
+        );
+    };
+    let acc = |name: &str, src: &str| {
+        let s = format!("{HEADER}\n{src}");
+        let (ok, err) = check(name, &s);
+        assert!(ok, "[{name}] 不应被拒绝：{err}\n{s}");
+    };
+    let st = "struct SV {\n    v: Vec<&mut i64>\n}\nstruct WR {\n    r: &mut i64\n}\nstruct SA {\n    a: [&mut i64; 2]\n}\n";
+    // DB：两次复制 `sv.v[0]` → 两个 &mut 别名
+    rej(
+        "b7r7_two_copies_mut_elem",
+        &format!("{st}fn main() i64 {{\n    let mut z1: i64 = 3i64\n    let mut sv = SV(vec_new())\n    vec_push(sv.v, &mut z1)\n    let r: &mut i64 = sv.v[0]\n    let s: &mut i64 = sv.v[0]\n    *r = 6i64\n    *s = 7i64\n    return 0\n}}\n"),
+        "不能复制",
+    );
+    // DC：复制后写根 z1（r 仍活）→ 拒
+    rej(
+        "b7r7_copy_then_write_root",
+        &format!("{st}fn main() i64 {{\n    let mut z1: i64 = 3i64\n    let mut sv = SV(vec_new())\n    vec_push(sv.v, &mut z1)\n    let r: &mut i64 = sv.v[0]\n    z1 = 5i64\n    *r = 7i64\n    return 0\n}}\n"),
+        "不能复制",
+    );
+    // EC：复制字段 `w.r`
+    rej(
+        "b7r7_copy_mut_field",
+        &format!("{st}fn main() i64 {{\n    let mut z1: i64 = 3i64\n    let mut w = WR(&mut z1)\n    let r: &mut i64 = w.r\n    z1 = 5i64\n    *r = 7i64\n    return 0\n}}\n"),
+        "不能复制",
+    );
+    // EB：`g(sv.v[0])` 把元素 &mut 按值传给函数（q 仍活）
+    rej(
+        "b7r7_pass_elem_by_value",
+        &format!("{st}fn g(r: &mut i64) i64 {{\n    *r = 9i64\n    return 0\n}}\nfn main() i64 {{\n    let mut z1: i64 = 3i64\n    let mut sv = SV(vec_new())\n    vec_push(sv.v, &mut z1)\n    let q: &mut i64 = &mut *sv.v[0]\n    let n: i64 = g(sv.v[0])\n    *q = 6i64\n    return n\n}}\n"),
+        "按值复制出来",
+    );
+    // DE：`vec_get` 复制 &mut 元素
+    rej(
+        "b7r7_vec_get_mut_elem",
+        &format!("{st}fn main() i64 {{\n    let mut z1: i64 = 3i64\n    let mut sv = SV(vec_new())\n    vec_push(sv.v, &mut z1)\n    let q: &mut i64 = &mut *sv.v[0]\n    let r: &mut i64 = vec_get(sv.v, 0usize)\n    *q = 6i64\n    *r = 7i64\n    return 0\n}}\n"),
+        "不能把 `Vec<&mut T>`",
+    );
+    // BI：Vec<&mut> 按值 for-each（q 活，循环变量与 q 同元素别名）
+    rej(
+        "b7r7_for_vec_mut_elem_while_q",
+        &format!("{st}fn main() i64 {{\n    let mut z1: i64 = 3i64\n    let mut z2: i64 = 4i64\n    let mut sv = SV(vec_new())\n    vec_push(sv.v, &mut z1)\n    vec_push(sv.v, &mut z2)\n    let q: &mut i64 = &mut *sv.v[0]\n    let mut s: i64 = 0i64\n    for x in sv.v {{\n        let t: i64 = *x\n        *q = 6i64\n        s = s + t\n    }}\n    return s\n}}\n"),
+        "不能把 `Vec<&mut T>`",
+    );
+    // BL：数组 [&mut;2] 按值 for-each（q 活）
+    rej(
+        "b7r7_for_array_mut_elem_while_q",
+        &format!("{st}fn main() i64 {{\n    let mut z1: i64 = 3i64\n    let mut z2: i64 = 4i64\n    let mut a: [&mut i64; 2] = [&mut z1, &mut z2]\n    let q: &mut i64 = &mut *a[0]\n    let mut s: i64 = 0i64\n    for x in a {{\n        let t: i64 = *x\n        *q = 6i64\n        s = s + t\n    }}\n    return s\n}}\n"),
+        "不能复制",
+    );
+    // DD/CE：按值 for-each over Vec<&mut>（无 q / q 已死）——Man 保守拒（rustc 消费式 for 允）
+    rej(
+        "b7r7_for_vec_mut_elem_no_q_conservative",
+        &format!("{st}fn main() i64 {{\n    let mut z1: i64 = 3i64\n    let mut z2: i64 = 4i64\n    let mut sv = SV(vec_new())\n    vec_push(sv.v, &mut z1)\n    vec_push(sv.v, &mut z2)\n    let mut s: i64 = 0i64\n    for x in sv.v {{\n        *x = 6i64\n        s = s + *x\n    }}\n    return s\n}}\n"),
+        "不能把 `Vec<&mut T>`",
+    );
+    rej(
+        "b7r7_for_vec_mut_elem_q_dead_conservative",
+        &format!("{st}fn main() i64 {{\n    let mut z1: i64 = 3i64\n    let mut z2: i64 = 4i64\n    let mut sv = SV(vec_new())\n    vec_push(sv.v, &mut z1)\n    vec_push(sv.v, &mut z2)\n    let q: &mut i64 = &mut *sv.v[0]\n    *q = 1i64\n    let mut s: i64 = 0i64\n    for x in sv.v {{\n        let t: i64 = *x\n        s = s + t\n    }}\n    return s\n}}\n"),
+        "不能把 `Vec<&mut T>`",
+    );
+    // 允许：显式重借用传参 / 重借用循环 / 借用遍历 / 兄弟读（临时复制后解引用）/ `*vec_get` 读
+    acc(
+        "b7r7_reborrow_pass_allowed",
+        &format!("{st}fn g(r: &mut i64) i64 {{\n    *r = 9i64\n    return 0\n}}\nfn main() i64 {{\n    let mut z1: i64 = 3i64\n    let mut sv = SV(vec_new())\n    vec_push(sv.v, &mut z1)\n    let n: i64 = g(&mut *sv.v[0])\n    return n\n}}\n"),
+    );
+    acc(
+        "b7r7_reborrow_loop_allowed",
+        &format!("{st}fn main() i64 {{\n    let mut z1: i64 = 3i64\n    let mut z2: i64 = 4i64\n    let mut sv = SV(vec_new())\n    vec_push(sv.v, &mut z1)\n    vec_push(sv.v, &mut z2)\n    let mut i: u64 = 0u64\n    let mut n: u64 = vec_len(sv.v)\n    let mut s: i64 = 0i64\n    while i < n {{\n        let x: &mut i64 = &mut *sv.v[i]\n        *x = 6i64\n        s = s + *x\n        i = i + 1u64\n    }}\n    return s\n}}\n"),
+    );
+    acc(
+        "b7r7_borrow_each_allowed",
+        &format!("{st}fn main() i64 {{\n    let mut z1: i64 = 3i64\n    let mut z2: i64 = 4i64\n    let mut sv = SV(vec_new())\n    vec_push(sv.v, &mut z1)\n    vec_push(sv.v, &mut z2)\n    let mut s: i64 = 0i64\n    for x in &sv.v {{\n        let t: i64 = **x\n        s = s + t\n    }}\n    return s\n}}\n"),
+    );
+    acc(
+        "b7r7_sibling_read_via_index_allowed",
+        &format!("{st}fn main() i64 {{\n    let mut z1: i64 = 3i64\n    let mut z2: i64 = 4i64\n    let mut sv = SV(vec_new())\n    vec_push(sv.v, &mut z1)\n    vec_push(sv.v, &mut z2)\n    let q: &mut i64 = &mut *sv.v[0]\n    let t: i64 = *sv.v[1]\n    *q = 6i64\n    return t\n}}\n"),
+    );
+    acc(
+        "b7r7_vec_get_temp_read_allowed",
+        &format!("{st}fn main() i64 {{\n    let mut z1: i64 = 3i64\n    let mut z2: i64 = 4i64\n    let mut sv = SV(vec_new())\n    vec_push(sv.v, &mut z1)\n    vec_push(sv.v, &mut z2)\n    let q: &mut i64 = &mut *sv.v[0]\n    let t: i64 = *vec_get(sv.v, 1usize)\n    *q = 7i64\n    return t\n}}\n"),
+    );
+}

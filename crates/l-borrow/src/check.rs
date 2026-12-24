@@ -2940,6 +2940,8 @@ fn check_fn(f: &MirFn, types: &TypeTable, diags: &mut Vec<Diagnostic>) {
                     }
                 }
                 Statement::Assign { place, value } => {
+                    // B7-R7：`&mut` 引用不能从容器元素/字段/下标按值复制出来（别名 FN）。
+                    record(&mut found, check_mut_ref_copy_out(f, types, place, value));
                     record(
                         &mut found,
                         check_write_place(f, place, &facts, &state, types),
@@ -3813,6 +3815,105 @@ fn check_vec_mut(
 ) -> Option<Diagnostic> {
     check_write_place(f, vec, facts, state, types)
         .or_else(|| vec_mut_conflict_diag(f, types, vec, facts, state))
+}
+
+/// B7-R7：**不能把 `&mut` 引用从容器元素/字段/下标复制出来**（`let r = sv.v[0]`、`let r = w.r`、
+/// `g(sv.v[0])`、数组/元组字段、数组 for-each 循环变量、`vec_get`/Vec for-each 循环变量）——
+/// 会得到两个独占别名（rustc E0507/E0505）；Man 的 Vec 不消费元素（D63），按值 for-each 循环变量是复制
+/// 元素引用，同样产生别名。允许：显式重借用 `&mut *place`（受借用检查）、局部 `&mut` 传递、共享 `&`/`&dyn`
+/// 复制、编译期临时复制后立即解引用读（`*sv.v[1]` 兄弟读、`*vec_get(v,i)` 读保持原行为）。
+fn check_mut_ref_copy_out(
+    f: &MirFn,
+    types: &TypeTable,
+    place: &Place,
+    value: &Rvalue,
+) -> Option<Diagnostic> {
+    let is_mut_ref = |ty| matches!(types.data(ty), l_types::TyData::Ref { mutable: true, .. });
+    // 闭包 env 内部（`__env.*.capN`，根为 `*const ()` 原始指针/`__env` 局部）：env 的 `&mut` 捕获字段是闭包
+    // 唯一贷款（FnMut 自动改写），复制出来是编译器内部合法访问 → 不套用本规则。
+    let env_root = |root: u32| {
+        f.locals.get(root as usize).is_some_and(|l| {
+            matches!(types.data(l.ty), l_types::TyData::Ptr { .. }) || l.name.starts_with("__env")
+        })
+    };
+    // ① 实参/聚合字段：把投影场所里的 `&mut` 按值复制出来（`g(sv.v[0])`、`(sv.v[0], ..)`、`[w.r, ..]`）。
+    let mut ops: Vec<&Operand> = Vec::new();
+    match value {
+        Rvalue::Call { args, .. } => ops.extend(args.iter()),
+        Rvalue::Aggregate { fields, .. } => ops.extend(fields.iter()),
+        _ => {}
+    }
+    for op in ops {
+        let (Operand::Copy(p) | Operand::Move(p)) = op else {
+            continue;
+        };
+        if p.projections.is_empty() || env_root(p.local.0) {
+            continue;
+        }
+        let Some(ty) = place_ty_of(f, p) else {
+            continue;
+        };
+        if is_mut_ref(ty) {
+            let src = render_place(p, f);
+            return Some(
+                Diagnostic::error(
+                    codes::BORROW_CONFLICT,
+                    f.span,
+                    format!("不能把 `&mut` 引用（`{src}`）按值复制出来：会得到两个独占别名"),
+                )
+                .with_help(
+                    "改用显式重借用 `&mut *place`（受借用检查），或 `for x in &v` 借用遍历；共享 `&`/`&dyn` 仍可复制",
+                ),
+            );
+        }
+    }
+    // ② 目标为具名 `&mut` 局部：从容器元素/字段/下标复制（`let r = sv.v[0]`、`let r = w.r`、数组 for-each 循环变量）。
+    if !place.projections.is_empty() {
+        return None;
+    }
+    let tl = place.local.0;
+    let lt = f.locals.get(tl as usize)?;
+    if !is_mut_ref(lt.ty) || lt.name == "tmp" {
+        return None;
+    }
+    match value {
+        Rvalue::Use(src) if !src.projections.is_empty() => {
+            if env_root(src.local.0) {
+                return None;
+            }
+            let ty = place_ty_of(f, src)?;
+            if !is_mut_ref(ty) {
+                return None;
+            }
+            let src_txt = render_place(src, f);
+            Some(
+                Diagnostic::error(
+                    codes::BORROW_CONFLICT,
+                    f.span,
+                    format!(
+                        "不能复制 `&mut` 引用（`{src_txt}`）：容器元素/字段/下标里的 `&mut` 复制出来会得到两个独占别名"
+                    ),
+                )
+                .with_help(
+                    "改用显式重借用 `&mut *place`（受借用检查）；共享 `&`/`&dyn` 仍可复制；或移动/借用遍历容器",
+                ),
+            )
+        }
+        Rvalue::VecGet { .. } => Some(
+            Diagnostic::error(
+                codes::BORROW_CONFLICT,
+                f.span,
+                format!(
+                    "不能把 `Vec<&mut T>` 的元素复制出来（`vec_get` / 按值 for-each 循环变量 `{}`）：会得到两个独占别名",
+                    local_name(f, tl)
+                ),
+            )
+            .with_help(
+                "改用 `&mut *v[i]` 重借用（受借用检查）或 `for x in &v` 借用遍历；Vec 不消费元素（D63）",
+            ),
+        ),
+        _ => None,
+    }
 }
 
 fn check_write_place(
