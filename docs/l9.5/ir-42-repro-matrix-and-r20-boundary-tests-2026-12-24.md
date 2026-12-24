@@ -42,7 +42,7 @@ Rust 1.100.1 实测（`%TEMP%\rs22`）与 Man 当前行为（R21 构建）一致
 - 全量门：**通过：`13:09:36–13:24:46`（910.1s ≈15.2min；exit 0；1796 passed / 0 failed / 6 ignored / 146 行；QEMU 8/8 PASS；TOTAL 34 passed / 0 failed；`QUALITY GATE PASSED`；`EVIDENCE COUNTS OK`；docs Step PASS；孤儿 0）**；窗口 `8aeed473`（含 Lead 更新；未触碰本线文件）；committed 仅 `tests/borrow_soundness.rs`（核心/其余 crates/Cargo/check.ps1/ci.yml 零改动）；发布冻结 D121–D138：`release.yml` 已停（`56b9f52b`）；R22 只跑 CI。
 - CI：**`a62031e6` CI run 51517506048 = completed/success（仅 `ci`；4 job 全绿：linux-full、windows-latest、ubuntu-24.04-arm、ubuntu-latest；release 未触发——D121–D138 发布冻结）**；C+4 pinned head 公布 `7539ff37`（R22+图标+B04 修复+P21b 闭环+D167），**R22 回填 post-pin 落于其上**。IR-39/IR-40 CLOSED（v20）；C+3 仅内部冻结；无发布；**用户 13:53「本轮结束后先暂停」**：R22 回填后暂停，R23–R40 待用户恢复。
 - **IR-42 状态**：仍 OPEN；本 R22 提供 R18/R19 复现确认（P21 关闭路径项）+ R21 CI/回填（`dd410ec0`）+ docs R-12 更正（`d83dba06`）→ 建议 independent P21b/Lead 评估关闭；**R20 仍 HOLD、不 backfill、不 clean 收口**。
-- **P21 遗留建议（后续轮）**：条件/循环块 `vec_push` 仍保守歧义（可能 FP/FN）；R1 静态回退其它非直线块仍可能 FP；R22+ 可做 active-base 校验/多基保守映射。
+- **P21 遗留建议（后续轮）**：条件/循环块 `vec_push` 保守歧义；**R23 审计实测**（`mainline-audit-2026-12-24.md` §2.4）：条件分支多候选基 → **FN**（C1–C3），循环单候选 → 保守拒（L1）；R1 静态回退其它非直线块仍可能 FP；建议 R23 做多基保守映射/active-base 校验。
 
 ## 5. 边界（诚实）
 - 矩阵仅 11 例（P20/verify 用例集）；不是全量 fuzz/穷举；R18/R19/R20 的“同 6 处”只对这 11 例成立。

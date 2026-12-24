@@ -166,7 +166,7 @@
 ## P-186（B6-R21，IR-42/R-12）：同函数 Vec 元素借用后 R18 组合——非入口块（越界分支）vec_push 映射 + R1 静态回退
 - **缺陷**：`q=&mut *v[0]` 的越界检查把后续语句放进非入口直线块 `bb2`（bb0 switch → bb1 panic / bb2）；scan 的 `vec_push` 映射自 R5 起仅入口块（`bi==0`）登记 → bb2 里 R18 的 `vec_push(sa.v/sb.v)` 丢映射 → `sa.v=sb.v` 后 q3 回退 R1 静态 `holder_base[sa]`=旧 a3 → 写旧 a3 误报（FP）+ 写新 b3 放行（FN）。
 - **修**：scan 前算 `straight_blocks`：非入口块 `b` 若「避开 b 无法到达任何 Return」且前驱 ≤1 → 直线块；`vec_push` 门控改 `bi != 0 && !straight`（条件/循环块仍 ambig）。
-- **坑**：① **不是 R20 回归**——R20 改动不碰 vec_push/`bi!=0`/R1 回退；根因自 R5 起、R18 依赖映射；R19 构建应同复现（独立 P20 的 R20 归因待 R19 构建确认）——分诊沿“映射从哪来/为何缺”；② 越界检查会把函数切成 bb0→bb2，`--emit-mir` 才看得出；③ 直线块判断：避开它还能到 Return 就不是（条件/循环保守）；前驱 ≤1；panic/unreachable 不算正常出口；④ 不要索引遍历 `preds`（clippy `needless_range_loop`）；⑤ R20 CI 实测 success 但按 D159/D160 不 clean 收口/不回填；⑥ 探针 b6r20_r12*；⑦ borrow_soundness 62→63、B2 63、tests 1795、snapshot 1799/6/1793/1795、evidence -Update；⑧ IR-42 不自行关闭（待 P20b/Lead）。
+- **坑**：① **不是 R20 回归**——R20 改动不碰 vec_push/`bi!=0`/R1 回退；根因自 R5 起、R18 依赖映射；R19 构建应同复现（独立 P20 的 R20 归因待 R19 构建确认）——分诊沿“映射从哪来/为何缺”；② 越界检查会把函数切成 bb0→bb2，`--emit-mir` 才看得出；③ 直线块判断：避开它还能到 Return 就不是（条件/循环保守）；前驱 ≤1；panic/unreachable 不算正常出口；④ 不要索引遍历 `preds`（clippy `needless_range_loop`）；⑤ R20 CI 实测 success 但按 D159/D160 不 clean 收口/不回填；⑥ 探针 b6r20_r12*；⑦ borrow_soundness 62→63、B2 63、tests 1795、snapshot 1799/6/1793/1795、evidence -Update；⑧ IR-42 不自行关闭（待 P20b/Lead；**后 P21b `0693c4c3` → CLOSED_BY_REVIEW**）。
 - **测试**：`same_fn_vec_borrow_then_field_vec_move`（R16→R18 旧 a3 允/新 b3 拒；纯 Vec 借用→R18 同）；`borrow_soundness` 63/63；全部回归套件 + `checks vec_` 38 通过；`clippy -p l-borrow` 通过。
 - **位置**：`crates/l-borrow/src/check.rs`、`crates/lanc/tests/borrow_soundness.rs`；证据 `docs/l9.5/ir-42-r12-straight-block-vecpush-2026-12-24.md`；21 §421；B6 台账 R21。
 

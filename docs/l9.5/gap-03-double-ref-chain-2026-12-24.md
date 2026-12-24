@@ -1,6 +1,6 @@
 # GAP-03：双重/多重引用链 `&mut **r`、`&mut ***r2`（引用链基解析 + 重借用别名）（B6-R20，2026-12-24 上午）
 
-> **状态**：实现/测试完成；全量门/CI 见 §4；**IR-42 [P0] OPEN（R-12：同函数 Vec 元素借用后 R18 组合 FP+FN；根因 R5 非入口块 vec_push 映射 + R1 静态回退；R20 非引入者，见 `ir-42-r12-straight-block-vecpush-2026-12-24.md`）→ 按 D159/D160 R20 CI/回填 HOLD、不 clean 收口**；修复见 R21 hotfix；**GAP-03 仍 OPEN**；GL-11c 仍 OPEN；P0 不 waiver；L2。**范围**：`crates/l-borrow/src/check.rs`（ref_bases 基链式解析、R26 事实重写链式解析、map_read_place 链式解析、直接重借用被借中间引用拒绝、祖先别名冲突规则）+ `crates/lanc/tests/borrow_soundness.rs`（+1 测试 `double_ref_chain_resolves_base_and_aliases`）；无诊断码/语法/其它 crates；测试 **1793→1794**；`borrow_soundness` 61→**62**；`checks` 406 不变。
+> **状态**：实现/测试完成；全量门/CI 见 §4；**IR-42（R-12：同函数 Vec 元素借用后 R18 组合 FP+FN；根因 R5 非入口块 vec_push 映射 + R1 静态回退；R20 非引入者）→ 后 P21b `0693c4c3` CLOSED_BY_REVIEW（P0）；按 D159/D160 R20 CI/回填仍 HOLD、不 clean 收口**；修复见 R21 hotfix；**GAP-03 仍 OPEN**；GL-11c 仍 OPEN；P0 不 waiver；L2。**范围**：`crates/l-borrow/src/check.rs`（ref_bases 基链式解析、R26 事实重写链式解析、map_read_place 链式解析、直接重借用被借中间引用拒绝、祖先别名冲突规则）+ `crates/lanc/tests/borrow_soundness.rs`（+1 测试 `double_ref_chain_resolves_base_and_aliases`）；无诊断码/语法/其它 crates；测试 **1793→1794**；`borrow_soundness` 61→**62**；`checks` 406 不变。
 
 ## 1. 缺口（GAP-03 续；`&mut &mut T` 双层引用）
 `r0=&mut x; r=&mut r0; q=&mut **r`（以及 `***r2`）：
