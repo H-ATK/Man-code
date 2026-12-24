@@ -7,8 +7,9 @@
     "d181": "Lead D181 d62f911c: R27 a45b1880 IR-46 [P0] OPEN; v33 46/OPEN 8 (P0 4 incl IR-46); CI 51585696897 + backfill 7b9f5275",
     "p25": "independent P25 4147f146: IR-46 -> CLOSED_BY_REVIEW (P0); v34 46 findings / CLOSED_BY_REVIEW 30 / CWL 1 / FIXED 4 / PARTIAL 4 / OPEN 7 (P0 3: IR-01/02/03; P2 4: IR-28/29/35/38; P1 0); R26 baseline FN 5 classes -> R27 reject; Rust E0506; M1c/q-live conservative; R27 test 6 reject+5 allow (correction)",
     "p25_doc": "docs/l9.5/independent-review-p25-r27-ir46-2026-12-24.md",
-    "manifest": "HEAD 4147f146; manifest updated 20:55:00 (tests=1801, open_ir v33 46/OPEN 8, IR-46 OPEN, P25/verify pending); Lead v34 sync pending at verify commit",
-    "head": "4147f146"
+    "manifest": "D182 2eefe56a synced (after P25 4147f146): open_ir v34; IR-46 CLOSED_BY_REVIEW; 46 findings/CLOSED 30/OPEN 7 (P0 3 IR-01/02/03; P2 4); tests 1801; R28 WIP next; verify commit 9c0c12e6",
+    "head": "4147f146",
+    "d182": "Lead D182 2eefe56a: IR-46 -> CLOSED_BY_REVIEW (P25 4147f146; R27 a45b1880); R27 test correction 6+5; M1c/q-live conservative; v34 46/CLOSED 30/OPEN 7 (P0 3); R28 WIP; C+4 frozen/C+5=A"
   },
   "builds": {
     "r27": {

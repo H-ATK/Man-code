@@ -53,3 +53,8 @@
 - **状态**：IR-46 **CLOSED_BY_REVIEW（P0；P25 `4147f146` / v34）**；D181 `d62f911c` 登记/v33；**Lead v34 全量同步待/按 Lead**（verify 提交时 HEAD `4147f146`；manifest 20:55 仍 v33/IR-46 OPEN，待 Lead 同步）；C+4 冻结/D178；R28 WIP；不发布/P0 不 waiver/L2；verify 不改共享状态。
 - **限制**：R27/R26 临时 debug 构建；R27 门未由 verify 重跑；M 探针由 committed R27 测试/探针构建（M1c/q-live 为 doc/P25 额外探针）；Rust 等价翻译；单次/非全量 fuzz；非物理；R27 遗留 Gate/17/21 WIP 与 R28 WIP 未触碰。
 - **待**：Lead v34 同步；R28 起主线（非 task-64）；C+4 冻结留档（D178）；GAP-03/GL-11c/GAP-07/25 OPEN；R20 HOLD；不代签/不发布/P0 不 waiver/L2。
+---
+
+## 6. D182 同步（`2eefe56a`；21:0x）
+
+- **Lead D182 `2eefe56a`**：IR-46 → CLOSED_BY_REVIEW（P25 `4147f146`；R27 `a45b1880`）；R27 测试更正 6 拒+5 允；M1c/q-live 保守；**v34：46 发现 / CLOSED_BY_REVIEW 30 / CWL 1 / FIXED 4 / PARTIAL 4 / OPEN 7（P0 3：IR-01/02/03；P2 4：IR-28/29/35/38；P1 0）**；R28 WIP；C+4 冻结/C+5=A；不发布/P0 不 waiver/L2。manifest `open_ir` v34 / tests 1801；verify 记录与 P25/D182 对齐；`verify-ir46-repro-2026-12-24.*` 已入库（commit `9c0c12e6`；D182 后补记）。
