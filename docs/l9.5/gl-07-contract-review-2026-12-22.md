@@ -172,7 +172,12 @@ powershell -NoProfile -ExecutionPolicy Bypass -File scripts\contract-all.ps1 -Ch
 - `contract-bi -CheckOnly` → **0 fail / 1 warn / 3 info（PASS）**：warn=`hashmap_entries` 仅在 03 不在 18 §7（**R-11** 仍在）；证据 `gl-07-bi-contract-2026-12-24-c4.{md,json}`。
 - 状态：**C+4 内部候选**（pinned `7539ff37`；Windows clean VM P20b+图标 4/4；audit 24/24；29FI 28/1；readiness 4/24；**Linux clean VM/final pending**；未完成验收/非 release-ready/未发布）；**D171** BOMB-01=1.0 全清单（A）；**D174** 优化线删除/停止、不优化、默认/兼容性不变；**R-03/R-11 延后/不纳入 C+4**、待 Lead/设计 owner；binary_stale 待重建；不改 18/03/核心；不宣称 0 warn；**GL-07 未关闭**；不发布；P0 不 waiver；L2。
 
-## 0.6 D176 状态注（task-54；契约未重跑；GL-07 未关闭）
+## 0.6 D176 状态注（task-54；契约未重跑；GL-07 未关闭；**D177 更新见 §0.7**）
 
 - **IR-43 [P0] OPEN**（条件分支多候选 `vec_push` + 重借用 → unsound FN；R22/C+4 代码含；未修；R23 修复轮、不进 C+4）；**C+4 受影响 → 不可验收/非 release-ready/不关闭；C+4 final DEFERRED；不重打/不发布；P0 不 waiver**；**IR-44 [P2] → CLOSED_BY_REVIEW（P22b `23045dbe`；残留 2 项非阻断）**（Lead 修设计侧；docs 修 manual/README/HTML；不改 18/03/核心）；**v29** 44/CLOSED 27/OPEN 8（P0 4：IR-01/02/03/43；P1 0；P2 4：IR-28/29/35/38）；D175 恢复；R23 未启动；R20 HOLD；C+3 冻结/C+2 未动。
 - 契约现状（17:19 `gl-07-*-2026-12-24-c4.*`；D176 未改代码，未重跑）：contract-all **0 fail/2 warn/5 info**（R-03 termcheck；binary_stale=lanc 12:29:00 < crate 源 13:07:25，瞬态）；contract-bi **0 fail/1 warn/3 info**（R-11）；R-03/R-11 延后；binary_stale 待重建后复跑；**GL-07 未关闭**；不宣称 0 warn；不发布；P0 不 waiver；L2。
+
+## 0.7 D177/v30 状态注（task-55；契约未重跑；GL-07 未关闭）
+
+- **R23 `304ff0ab` 收口**；**IR-43 → CLOSED_BY_REVIEW（P0；P22c `7086ab0e`）**；**C+4 仍含旧 IR-43 → 冻结/不可验收/不关闭/final DEFERRED；C+5 待用户（未定）**；verify `f84899ee`：Linux clean VM **43/0/1**（rpm/E03 NOTE）+ IR-43 复现；**R24 `eb2fd0d2` 扩展回归门过/CI 待回填**（不进 C+4）；**v30 44/CLOSED 28/OPEN 7（P0 3：IR-01/02/03；P1 0；P2 4：IR-28/29/35/38）**；D175/D176；L1 修正（正确保守拒，非 FP；C1–C3 FN 且 R23 已修）；GAP 01..33；R20 HOLD；C+3 冻结/C+2 未动。
+- 契约现状（17:19 `gl-07-*-2026-12-24-c4.*`；D177 未改契约相关代码，未重跑）：contract-all **0 fail/2 warn/5 info**（R-03 termcheck；binary_stale=lanc 12:29:00 < crate 源 13:07:25，瞬态）；contract-bi **0 fail/1 warn/3 info**（R-11）；R-03/R-11 延后；binary_stale 待重建后复跑；**GL-07 未关闭**；不宣称 0 warn；不发布；P0 不 waiver；L2。

@@ -1,0 +1,210 @@
+{
+    "kind":  "man-manual-tutorial-check/1",
+    "generated_at":  "2026-12-24T18:38:59.7895992+08:00",
+    "git_head":  "eb2fd0d2",
+    "root":  "C:\\Users\\20823\\Desktop\\Man语言开发",
+    "doc":  "docs/manual/00-零基础教程.md",
+    "lanc":  {
+                 "path":  "C:\\Users\\20823\\Desktop\\Man语言开发\\target\\debug\\lanc.exe",
+                 "mtime":  "2026-12-24T17:33:58.7405213+08:00"
+             },
+    "scope":  "fenced blocks containing fn main() i64, excluding blocks marked planned/negative (U+2B1C/U+274C); --check only (no run, no output compare)",
+    "totals":  {
+                   "blocks":  19,
+                   "passed":  19,
+                   "failed":  0
+               },
+    "results":  [
+                    {
+                        "block":  "L147-L162",
+                        "first_line":  "#[panic_handler]",
+                        "exit":  0,
+                        "ok":  true,
+                        "codes":  [
+
+                                  ],
+                        "detail":  ""
+                    },
+                    {
+                        "block":  "L298-L310",
+                        "first_line":  "// 以 // 开头的是注释，编译器会忽略",
+                        "exit":  0,
+                        "ok":  true,
+                        "codes":  [
+
+                                  ],
+                        "detail":  ""
+                    },
+                    {
+                        "block":  "L339-L345",
+                        "first_line":  "fn main() i64 {",
+                        "exit":  0,
+                        "ok":  true,
+                        "codes":  [
+
+                                  ],
+                        "detail":  ""
+                    },
+                    {
+                        "block":  "L478-L495",
+                        "first_line":  "#[panic_handler]",
+                        "exit":  0,
+                        "ok":  true,
+                        "codes":  [
+
+                                  ],
+                        "detail":  ""
+                    },
+                    {
+                        "block":  "L519-L528",
+                        "first_line":  "fn text_len(s: \u0026str) i64 {",
+                        "exit":  0,
+                        "ok":  true,
+                        "codes":  [
+                                      "W-UNUSE",
+                                      "W-UNUSED-VARIABLE"
+                                  ],
+                        "detail":  "lanc.exe : warning[W-UNUSED-VARIABLE]: 参数 `s` 声明了但没被读取 | At C:\\Users\\20823\\Desktop\\Man语言开发\\scripts\\manual-tutorial-check.ps1:74 char:17 | +         $out = (\u0026 $bin --check $file 2\u003e\u00261 | Out-String) | +                 ~~~~~~~~~~~~~~~~~~~~~~~~~ |     + CategoryInfo          : NotSpecified: (warning[W-UNUSE...参数 `s` 声明了但没被读取:String) [], RemoteException |     + FullyQualifiedErrorId : NativeCommandError |   |   = help: 删掉它，或改名成 `_` 开头（约定：故意不用的参数） | warning[W-UNUSED-VARIABLE]: 局部变量 `n` 声明了但没被读取 |   = help: 删掉它，或改名成 `_` 或 `_` 开头（约定：故意不用，如 RAII 守卫）；只写不读也算未使用 |"
+                    },
+                    {
+                        "block":  "L545-L558",
+                        "first_line":  "#[panic_handler]",
+                        "exit":  0,
+                        "ok":  true,
+                        "codes":  [
+
+                                  ],
+                        "detail":  ""
+                    },
+                    {
+                        "block":  "L694-L723",
+                        "first_line":  "#[panic_handler]",
+                        "exit":  0,
+                        "ok":  true,
+                        "codes":  [
+
+                                  ],
+                        "detail":  ""
+                    },
+                    {
+                        "block":  "L892-L907",
+                        "first_line":  "#[panic_handler]",
+                        "exit":  0,
+                        "ok":  true,
+                        "codes":  [
+
+                                  ],
+                        "detail":  ""
+                    },
+                    {
+                        "block":  "L970-L983",
+                        "first_line":  "struct Point {",
+                        "exit":  0,
+                        "ok":  true,
+                        "codes":  [
+
+                                  ],
+                        "detail":  ""
+                    },
+                    {
+                        "block":  "L993-L1016",
+                        "first_line":  "#[panic_handler]",
+                        "exit":  0,
+                        "ok":  true,
+                        "codes":  [
+
+                                  ],
+                        "detail":  ""
+                    },
+                    {
+                        "block":  "L1024-L1044",
+                        "first_line":  "#[panic_handler]",
+                        "exit":  0,
+                        "ok":  true,
+                        "codes":  [
+
+                                  ],
+                        "detail":  ""
+                    },
+                    {
+                        "block":  "L1097-L1106",
+                        "first_line":  "fn main() i64 {",
+                        "exit":  0,
+                        "ok":  true,
+                        "codes":  [
+
+                                  ],
+                        "detail":  ""
+                    },
+                    {
+                        "block":  "L1136-L1150",
+                        "first_line":  "fn main() i64 {",
+                        "exit":  0,
+                        "ok":  true,
+                        "codes":  [
+
+                                  ],
+                        "detail":  ""
+                    },
+                    {
+                        "block":  "L1187-L1199",
+                        "first_line":  "fn make() String {",
+                        "exit":  0,
+                        "ok":  true,
+                        "codes":  [
+
+                                  ],
+                        "detail":  ""
+                    },
+                    {
+                        "block":  "L1226-L1252",
+                        "first_line":  "#[panic_handler]",
+                        "exit":  0,
+                        "ok":  true,
+                        "codes":  [
+
+                                  ],
+                        "detail":  ""
+                    },
+                    {
+                        "block":  "L1260-L1289",
+                        "first_line":  "#[panic_handler]",
+                        "exit":  0,
+                        "ok":  true,
+                        "codes":  [
+
+                                  ],
+                        "detail":  ""
+                    },
+                    {
+                        "block":  "L1299-L1314",
+                        "first_line":  "#[panic_handler]",
+                        "exit":  0,
+                        "ok":  true,
+                        "codes":  [
+
+                                  ],
+                        "detail":  ""
+                    },
+                    {
+                        "block":  "L1411-L1426",
+                        "first_line":  "fn read_reg(c: \u0026Cap\u003cMmio\u003cu32\u003e\u003e) u32 {",
+                        "exit":  0,
+                        "ok":  true,
+                        "codes":  [
+
+                                  ],
+                        "detail":  ""
+                    },
+                    {
+                        "block":  "L1438-L1448",
+                        "first_line":  "fn main() i64 {",
+                        "exit":  0,
+                        "ok":  true,
+                        "codes":  [
+
+                                  ],
+                        "detail":  ""
+                    }
+                ]
+}

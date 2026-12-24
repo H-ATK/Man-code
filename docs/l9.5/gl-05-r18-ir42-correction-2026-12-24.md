@@ -18,7 +18,7 @@
 - **R21 CI run `51512273795` = success**（仅 `ci`；release 未触发；dev-latest 无新增）+ **回填 `dd410ec0`**。
 - **docs R-12 更正** `d83dba06`（非 R20）+ manifest/verify 接受；本轮 task-45 继续同步。
 - **R18/R19/R20/R21 构建二分复现确认**（R22 矩阵 + P21b 独立复跑一致）。
-- **P21b 关闭 IR-42**（`0693c4c3`）；**GAP-03/GL-11c 仍 OPEN/P0 不 waiver**；**R20 仍 HOLD/不 backfill/不 clean（非引入者）**；**C+3 冻结；C+4 已启动为内部候选（D167；pinned 7539ff37；见手册第 18 章/README §13；未完成验收/非 release-ready；Linux clean VM/final pending）**。
+- **P21b 关闭 IR-42**（`0693c4c3`）；**GAP-03/GL-11c 仍 OPEN/P0 不 waiver**；**R20 仍 HOLD/不 backfill/不 clean（非引入者）**；**C+3 冻结；C+4 已启动为内部候选（D167；pinned 7539ff37；D177：仍含旧 IR-43 → 冻结/不可验收/不重打/不发布/final DEFERRED；Linux clean VM PASS 43/0/1；R23 已修 IR-43 但不进 C+4；C+5 待用户；不代签）**。
 - **R21 后残余风险（非阻断关闭；R22+ 探针）**：条件/循环内 `vec_push` 仍 `vec_ambig` → R18 类场景可能仍 FP；R1 静态回退在其它非直线块缺失场景可能仍 FP；`straight_blocks` 依赖块遍历=执行顺序假设。
 
 ## 3. IR-41 / FI-FIND-05 / B04 / 29FI（P21b）
@@ -26,7 +26,7 @@
 - **IR-41 → CLOSED_BY_REVIEW（P1）；FI-FIND-05 关闭**：P20b clean Win11 VM **Fresh/A/B/L 全 PASS**（failed_checks=[]；A/B：中断→重装→单一 `unins000`、reg/菜单 target=`unins000.exe`、卸载 exit0、prefix/unins/menu/reg/path 全清；L：旧 C3 中断→fixed 新装→单一 `unins000`→零残留；4 份 unins 日志 `Removed all? Yes`；145 仅自身 in-use 重试无残留）；raw `C:\ManVM\winfi-b04-p20b\` + 归档 `Man大文件\winfi-round2-2026-12-24\b04-p20b-results\`；verify `8aeed473`/`verify-b04-repair-496-p20b-*` PASS 4/4；P21b 评审核验。
 - **B04 fixed-build → `EXECUTED_VERIFY`（限定；非 C+3）**：full-fix `feb2fe1d…`（repair `89e7dfbe`/`4c014919`：`[InstallDelete]`+`[UninstallDelete]`；full-fix docs `297df6c0`）；**C+3/E4 旧构建（旧 C3 `fb79f43c…`）B04 仍 PARTIAL**（C+3 冻结未重打，不回溯）。
 - **29FI → 采纳 `28/1/0/0`**：B04 fixed-build PASS（**非 C+3**）；E03 PARTIAL；C+3/E4 旧构建 B04-PARTIAL 保留；**非 29/29**。
-- **readiness c3**：保持 `4/24/0/4/1/0`（C+3 候选未变；不因 post-C 修复上调）；**C+4 已启动为内部候选**（D167；pinned `7539ff37`；archive `candidate-c4-7539ff37`；Windows clean VM P20b+图标 4/4；audit 24/24；29FI 28/1；readiness 4/24；**Linux clean VM/final pending**；未完成验收/非 release-ready；最终验收待 P22/Lead/用户；不代签）。
+- **readiness c3**：保持 `4/24/0/4/1/0`（C+3 候选未变；不因 post-C 修复上调）；**C+4 已启动为内部候选**（D167；pinned `7539ff37`；archive `candidate-c4-7539ff37`；Windows 4/4；audit 24/24；**Linux PASS 43/0/1**；29FI 28/1；readiness 4/24；**D177：仍含旧 IR-43 → 冻结/不可验收/不重打/不发布/final DEFERRED；C+5 待用户（未定）**；不代签）。
 - **v26**：**42 发现；CLOSED_BY_REVIEW 27；CWL 1；FIXED 4；PARTIAL 4；OPEN 7（P0 3：IR-01/02/03；P1 0；P2 4：IR-28/29/35/38）**；IR-39/40 CLOSED；dev-latest 已删/无 Release；发布冻结；无发布；P0 不 waiver；L2；F-03/F-02 OPEN；F-04 CWL；Gate-L 未过；1.0 未完成。
 
 ## 4. 手册/教程/示例/HTML（本轮 task-45）
@@ -51,5 +51,10 @@
 ## 7. D176 追加（2026-12-24 17:3x；task-54）
 
 - **IR-42/IR-41 仍 CLOSED_BY_REVIEW；FI-FIND-05 关闭（不因 D176 改变）**。
-- **新发现 IR-43 [P0] OPEN**：条件分支多候选 `vec_push` + 重借用 → unsound FN（R22/C+4 代码含；与 IR-42/R-12 不同：R-12 直线块、IR-43 条件/循环块候选基歧义；更早构建/C+3 未测）；未修；**R23 授权为修复轮（不进 C+4）**；**C+4 受影响 → 不可验收/非 release-ready/不关闭；C+4 final 验收 DEFERRED；不重打/不发布；P0 不 waiver**。
+- **新发现 IR-43 [P0]（D176 时点 OPEN；D177 已 CLOSED_BY_REVIEW）**：条件分支多候选 `vec_push` + 重借用 → unsound FN（R22/C+4 代码含；与 IR-42/R-12 不同：R-12 直线块、IR-43 条件/循环块候选基歧义；更早构建/C+3 未测）；未修；**R23 授权为修复轮（不进 C+4）**；**C+4 受影响 → 不可验收/非 release-ready/不关闭；C+4 final 验收 DEFERRED；不重打/不发布；P0 不 waiver**。
 - **IR-44 [P2] → CLOSED_BY_REVIEW（P22b `23045dbe`；D176 `629920c1` 修复复检通过；残留 2 项非阻断）**（Lead 修设计侧；docs 同步 manual/README/HTML 的 D175/D176 横幅、GAP 01..33、IR-43 说明）；**v29** 44/CLOSED 27/OPEN 8（P0 4：IR-01/02/03/43；P1 0；P2 4：IR-28/29/35/38）；D175 恢复；R20 HOLD；C+3 冻结/C+2 未动；GL-05/06/07 未关闭；不发布；P0 不 waiver；L2。
+
+## 8. D177/v30 追加（2026-12-24 18:5x；task-55）
+
+- **IR-42/IR-41 仍 CLOSED_BY_REVIEW；FI-FIND-05 关闭；IR-43 → CLOSED_BY_REVIEW（P0；fix=R23 `304ff0ab`；P22c `7086ab0e`）**；**L1 循环单候选 = 拒（exit1 `E-BORROW-CONFLICT`；与 rustc E0499 一致；正确保守拒，非 FP）**；**C1–C3 为 FN（R23 已修，修复后拒）**。
+- **C+4 pinned `7539ff37` 仍含旧 IR-43 → 冻结/不可验收/非 release-ready/不可关闭/不重打/不发布/final DEFERRED；R23/R24 不进 C+4；C+5 待用户决定（未定）**；verify `f84899ee`：Linux clean VM **43/0/1**（rpm/E03 NOTE）+ IR-43 复现；R23 门 912.5s/1797；CI `51559858554` success+回填 `dfe2f010`；R24 `eb2fd0d2` 门过/CI 待回填；**v30 44/CLOSED 28/OPEN 7（P0 3：IR-01/02/03；P1 0；P2 4：IR-28/29/35/38）**；GAP-03/GL-11c/GAP-07/25 OPEN；R20 HOLD；C+3 冻结/C+2 未动；GL-05/06/07 未关闭；不发布；P0 不 waiver；L2。
