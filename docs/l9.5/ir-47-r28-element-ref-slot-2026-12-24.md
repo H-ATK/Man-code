@@ -1,6 +1,6 @@
 # 新发现 P0（IR 编号待 Lead/independent 登记，暂记 **IR-47 候选**）：元素/引用槽赋值与条件引用字段直接 `&mut`（B6-R28，2026-12-24 傍晚）
 
-> **状态**：实现/测试完成；全量门/CI 见 §5；**新 P0 修复待 Lead/independent 登记与独立复核（不自行定号/不自行关闭；P0 不 waiver）**；IR-46 已 CLOSED_BY_REVIEW（P25 `4147f146`；D182/v34）；GAP-03 仍 OPEN；GL-11c 仍 OPEN；**D178：C+4 冻结留档（pinned `7539ff37`；不验收/不重打/不发布/final DEFERRED；暂不做 C+5）；R23–R28 不进 C+4**；**D179/D180：当前范围=语言设计清单+编辑器开发清单（Pure 系统暂缓；BOMB/1.0 全清单暂不修改；Gate-L→Gate-E 不变）；更新安装=先卸载再安装新版（GAP-35）**；L2。**范围**：`crates/l-borrow/src/check.rs` + `crates/lanc/tests/borrow_soundness.rs`（+1 测试）；无诊断码/语法/其它 crates；测试 **1801→1802**；`borrow_soundness` 69→**70**；`checks` 406 不变。
+> **状态**：实现/测试完成；全量门/CI 见 §5；**IR-47 [P0] 已由 Lead 登记 OPEN（v35）；R28 修复待 independent P26/verify 复核（不自行关闭；P0 不 waiver）**；IR-46 已 CLOSED_BY_REVIEW（P25 `4147f146`；D182/v34）；GAP-03 仍 OPEN；GL-11c 仍 OPEN；**D178：C+4 冻结留档（pinned `7539ff37`；不验收/不重打/不发布/final DEFERRED；暂不做 C+5）；R23–R28 不进 C+4**；**D179/D180：当前范围=语言设计清单+编辑器开发清单（Pure 系统暂缓；BOMB/1.0 全清单暂不修改；Gate-L→Gate-E 不变）；更新安装=先卸载再安装新版（GAP-35）**；L2。**范围**：`crates/l-borrow/src/check.rs` + `crates/lanc/tests/borrow_soundness.rs`（+1 测试）；无诊断码/语法/其它 crates；测试 **1801→1802**；`borrow_soundness` 69→**70**；`checks` 406 不变。
 
 ## 1. 新缺陷（P0 unsound FN 族；R28 发现；R27 代码；rustc 1.100.1 拒）
 **① 元素/引用槽赋值**（`sv.v[0] = &mut x` / `sc.a[0] = ...` / `sv.v[0] = r`）：
@@ -54,8 +54,8 @@ z = 5                     // R27 拒（FP；旧 z 借用已结束；rustc 允）
 
 ## 5. 全量门/CI（回填）
 - 全量门：**通过：`20:58:35–21:12:30`（834.9s ≈13.9min；exit 0；1802 passed / 0 failed / 6 ignored / 146 行；QEMU 8/8 PASS；TOTAL 34 passed / 0 failed；`QUALITY GATE PASSED`；`EVIDENCE COUNTS OK`；docs Step PASS；孤儿 0）**；窗口 `95871809`（含 Lead/其他线更新；未触碰本线文件）；committed crates 仅 `crates/l-borrow`+`tests/borrow_soundness.rs`（其余 crates/Cargo/check.ps1/ci.yml 零改动）；发布冻结 D121–D138：`release.yml` 已停（`56b9f52b`）；R28 只跑 CI。
-- CI（回填）：B6 起仅 `ci`（`release.yml` 已停 `56b9f52b`；D121–D138 发布冻结）；无发布；P0 不 waiver；L2。
-- **新 P0（IR-47 候选）**：R28 修复待 Lead/independent 登记与独立复核（不自行定号/不自行关闭）；P0 不 waiver。
+- CI：**`110b9d2b` CI run 51592276033 = completed/success（仅 `ci`；4 job 全绿：linux-full、windows-latest、ubuntu-24.04-arm、ubuntu-latest；release 未触发——D121–D138 发布冻结）**。无发布；P0 不 waiver；L2。
+- **IR-47 [P0] 已由 Lead 登记 OPEN（v35：47 发现/CLOSED 30/OPEN 8；P0 4：IR-01/02/03/47；P2 4）；R28 修复待 independent P26/verify 复核（不自行关闭；P0 不 waiver）**。
 - **IR-46**：CLOSED_BY_REVIEW（P25 `4147f146`；v34）；GAP-03 仍 OPEN。
 - **C+4（D178）**：冻结留档（pinned `7539ff37`；不验收/不重打/不发布/final DEFERRED）；暂不做 C+5；**R23–R28 不进 C+4**；C+3/C+2 未动；R20 HOLD；无发布；L2。
 - **D179/D180**：当前范围=语言设计清单+编辑器开发清单（Pure 系统暂缓；BOMB/1.0 全清单暂不修改；Gate-L→Gate-E 不变）；更新安装=先卸载旧安装新版（禁止覆盖安装；GAP-35 待实现）。
