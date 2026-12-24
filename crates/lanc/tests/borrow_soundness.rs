@@ -1429,3 +1429,74 @@ fn move_rehomes_ref_loans_to_holder() {
         "struct Inner {\n    v: Vec<&mut i64>\n}\nfn main() i64 {\n    let mut a: i64 = 1i64\n    let mut b: i64 = 2i64\n    let mut o = Inner(vec_new())\n    vec_push(o.v, &mut a)\n    let mut w: Vec<&mut i64> = vec_new()\n    vec_push(w, &mut b)\n    o.v = w\n    let q: &mut i64 = &mut *o.v[0]\n    a = 5i64\n    *q = 6i64\n    return 0\n}\n",
     );
 }
+
+// ---------------------------------------------------------------- B6-R17（GAP-03）：多级移动链——只重挂当前值事实（陈旧旧事实不重挂）
+/// B6-R17（GAP-03 续）：**多级移动链的“陈旧事实重挂”**——`a = b; c = a` 时静态重挂把 holder==a 的事实
+/// 全部改挂 c，但其中还混着 a **旧值**已被丢弃的贷款事实（`a` 首次持有的 z/w）：旧事实被挂到 c 且
+/// `c = a` 时按“新根”保留 → 写旧 z 误报；修复：重挂只针对**源当前映射根**的事实（源 `field_base`/`ref_bases`
+/// 根；无映射如 `Holder<&dyn>` 时退回全量），旧事实保持 holder=源并在 `a = b` 时结束。
+/// 同时回归 R16 边界：`s = S(v2)`（Vec 局部作聚合实参）、`v = w` 后 `vec_push` 计数传递、
+/// `Holder<&dyn>` 聚合移动（旧 c 析构允许 / 新 c2 析构拒绝）。
+#[test]
+fn move_chain_does_not_rehome_stale_loans() {
+    let rej = |name: &str, src: &str| {
+        let s = format!("{HEADER}\n{src}");
+        let (ok, err) = check(name, &s);
+        assert!(!ok, "[{name}] 应被拒绝：\n{s}");
+        assert!(
+            err.contains("E-BORROW-CONFLICT"),
+            "[{name}] 应含 E-BORROW-CONFLICT：{err}"
+        );
+    };
+    let acc = |name: &str, src: &str| {
+        let s = format!("{HEADER}\n{src}");
+        let (ok, err) = check(name, &s);
+        assert!(ok, "[{name}] 不应被拒绝：{err}\n{s}");
+    };
+    let sp = "struct SP {\n    a: &mut i64,\n    b: &mut i64\n}\n";
+    // ① 多级移动链 `a=b; c=a`：x 写拒（c 持有 &mut x）；旧 z/p 写允（陈旧事实不重挂/旧值结束）。
+    let chain_body = "    let mut z: i64 = 1i64\n    let mut w: i64 = 2i64\n    let mut x: i64 = 3i64\n    let mut y: i64 = 4i64\n    let mut p: i64 = 5i64\n    let mut q: i64 = 6i64\n    let mut a = SP(&mut z, &mut w)\n    let mut b = SP(&mut x, &mut y)\n    a = b\n    let mut c = SP(&mut p, &mut q)\n    c = a\n";
+    rej(
+        "b6r17_chain_x",
+        &format!(
+            "{sp}fn main() i64 {{\n{chain_body}    x = 5i64\n    *c.a = 6i64\n    return 0\n}}\n"
+        ),
+    );
+    acc(
+        "b6r17_chain_old_z_p",
+        &format!("{sp}fn main() i64 {{\n{chain_body}    z = 5i64\n    p = 7i64\n    *c.a = 6i64\n    return 0\n}}\n"),
+    );
+    // ② `s = S(v2)`：Vec 局部作聚合实参再移动到字段；b 写拒、旧 a 允。
+    let sv = "struct SV {\n    v: Vec<&mut i64>\n}\n";
+    rej(
+        "b6r17_struct_vec_arg_new_b",
+        &format!("{sv}fn main() i64 {{\n    let mut a: i64 = 1i64\n    let mut b: i64 = 2i64\n    let mut s = SV(vec_new())\n    vec_push(s.v, &mut a)\n    let mut v2: Vec<&mut i64> = vec_new()\n    vec_push(v2, &mut b)\n    s = SV(v2)\n    let q: &mut i64 = &mut *s.v[0]\n    b = 5i64\n    *q = 6i64\n    return 0\n}}\n"),
+    );
+    acc(
+        "b6r17_struct_vec_arg_old_a",
+        &format!("{sv}fn main() i64 {{\n    let mut a: i64 = 1i64\n    let mut b: i64 = 2i64\n    let mut s = SV(vec_new())\n    vec_push(s.v, &mut a)\n    let mut v2: Vec<&mut i64> = vec_new()\n    vec_push(v2, &mut b)\n    s = SV(v2)\n    let q: &mut i64 = &mut *s.v[0]\n    a = 5i64\n    *q = 6i64\n    return 0\n}}\n"),
+    );
+    // ③ `v = w` 后继续 `vec_push`：计数传递正确（v[0]=b、v[1]=c）；旧 a 允。
+    rej(
+        "b6r17_vec_move_push_new_c",
+        "fn main() i64 {\n    let mut a: i64 = 1i64\n    let mut b: i64 = 2i64\n    let mut c: i64 = 3i64\n    let mut v: Vec<&mut i64> = vec_new()\n    vec_push(v, &mut a)\n    let mut w: Vec<&mut i64> = vec_new()\n    vec_push(w, &mut b)\n    v = w\n    vec_push(v, &mut c)\n    let q: &mut i64 = &mut *v[1]\n    c = 5i64\n    *q = 6i64\n    return 0\n}\n",
+    );
+    rej(
+        "b6r17_vec_move_push_new_b",
+        "fn main() i64 {\n    let mut a: i64 = 1i64\n    let mut b: i64 = 2i64\n    let mut c: i64 = 3i64\n    let mut v: Vec<&mut i64> = vec_new()\n    vec_push(v, &mut a)\n    let mut w: Vec<&mut i64> = vec_new()\n    vec_push(w, &mut b)\n    v = w\n    vec_push(v, &mut c)\n    let q: &mut i64 = &mut *v[0]\n    b = 5i64\n    *q = 6i64\n    return 0\n}\n",
+    );
+    acc(
+        "b6r17_vec_move_push_old_a",
+        "fn main() i64 {\n    let mut a: i64 = 1i64\n    let mut b: i64 = 2i64\n    let mut c: i64 = 3i64\n    let mut v: Vec<&mut i64> = vec_new()\n    vec_push(v, &mut a)\n    let mut w: Vec<&mut i64> = vec_new()\n    vec_push(w, &mut b)\n    v = w\n    vec_push(v, &mut c)\n    let q: &mut i64 = &mut *v[0]\n    a = 5i64\n    *q = 6i64\n    return 0\n}\n",
+    );
+    // ④ `Holder<&dyn Trait>` 聚合移动：旧 c 析构允许（旧贷款结束）；新 c2 析构拒绝（h 仍持有 c2）。
+    let dyn_hdr = "trait Op {\n    fn run(&self, x: i64) i64\n}\nstruct S {\n    s: String\n}\nimpl Op for S {\n    fn run(&self, x: i64) i64 {\n        return string_len(self.s) as i64 + x\n    }\n}\nstruct Holder {\n    op: &dyn Op\n}\n";
+    rej(
+        "b6r17_holder_move_drop_new_c2",
+        &format!("{dyn_hdr}fn main() i64 {{\n    let c: S = S(string_from(\"abcd\"))\n    let mut h: Holder = Holder(&c as &dyn Op)\n    let c2: S = S(string_from(\"efgh\"))\n    let mut h2: Holder = Holder(&c2 as &dyn Op)\n    h = h2\n    drop(c2)\n    if h.op.run(1i64) != 5i64 {{\n        return 1i64\n    }}\n    return 0\n}}\n"),
+    );
+    acc(
+        "b6r17_holder_move_drop_old_c",
+        &format!("{dyn_hdr}fn main() i64 {{\n    let c: S = S(string_from(\"abcd\"))\n    let mut h: Holder = Holder(&c as &dyn Op)\n    let c2: S = S(string_from(\"efgh\"))\n    let mut h2: Holder = Holder(&c2 as &dyn Op)\n    h = h2\n    drop(c)\n    if h.op.run(1i64) != 5i64 {{\n        return 1i64\n    }}\n    return 0\n}}\n"),
+    );
+}

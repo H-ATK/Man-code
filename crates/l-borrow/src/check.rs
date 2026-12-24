@@ -1545,8 +1545,23 @@ fn check_fn(f: &MirFn, types: &TypeTable, diags: &mut Vec<Diagnostic>) {
                         && local_is_aggregate(f, types, src)
                         && !local_is_vec(f, types, src);
                     if vec_move || agg_move {
+                        // B6-R17：**只重挂“当前值”的事实**——源局部可能还残留已被前一次赋值丢弃的旧事实
+                        //（多级移动链 `a=b; c=a`：z/w 旧事实 holder 还是 a，但 a 当前映射已是 x/y）。
+                        // 以源当前的 `field_base` 映射根（或 `ref_bases` 根）判定；无映射（如 `Holder<&dyn>`）
+                        // 时退回全量重挂。
+                        let mut map_roots: Vec<u32> = Vec::new();
+                        for ((v, _), b) in &field_base {
+                            if *v == src {
+                                map_roots.push(b.root);
+                            }
+                        }
+                        if let Some(Some(rb)) = ref_bases.get(&src) {
+                            map_roots.push(rb.root);
+                        }
                         for fc in facts.iter_mut() {
-                            if fc.holder == Some(src) {
+                            if fc.holder == Some(src)
+                                && (map_roots.is_empty() || map_roots.contains(&fc.root))
+                            {
                                 fc.holder = Some(def);
                                 fc.ancestors.push(src);
                             }
@@ -1581,9 +1596,18 @@ fn check_fn(f: &MirFn, types: &TypeTable, diags: &mut Vec<Diagnostic>) {
                         && local_is_vec(f, types, src)
                     {
                         // 字段 Vec 移动（`s.v = w`）：holder w → root s，holder_path 前加字段前缀。
+                        // 同样只重挂 w 当前映射根的事实（陈旧旧事实不重挂）。
                         let root = place.local.0;
+                        let mut map_roots: Vec<u32> = Vec::new();
+                        for ((v, _), b) in &field_base {
+                            if *v == src {
+                                map_roots.push(b.root);
+                            }
+                        }
                         for fc in facts.iter_mut() {
-                            if fc.holder == Some(src) {
+                            if fc.holder == Some(src)
+                                && (map_roots.is_empty() || map_roots.contains(&fc.root))
+                            {
                                 fc.holder = Some(root);
                                 let mut nhp = vp.clone();
                                 nhp.extend(fc.holder_path.iter().cloned());

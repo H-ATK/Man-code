@@ -157,6 +157,13 @@
 - **回归**：`crates/lanc/tests/const_array_len.rs`（17 负例）、`crates/lanc/tests/const_len_expr.rs`（表达式正例 + 22 负例）、`l-types` 单测、`const_eval_ops.rs`/`const_eval_float_cast.rs`（共享语义）、`grammar_contract`（G-S-27..30）。
 - **证据**：`docs/l9.5/gl-11a-const-array-len-2026-12-19.md`、`docs/l9.5/gl-11a-const-len-expr-2026-12-19.md`、21 §253/§254。
 
+## P-182（B6-R17，GAP-03）：多级移动链——静态重挂必须按“源当前映射根”门控（陈旧旧事实不重挂）
+- **缺口**：R16 静态重挂把 `holder==源` 的事实全部改挂目标；`a=b; c=a` 时 `a` 还残留旧值 z/w 的旧事实（holder=a）→ `c=a` 把它们也重挂 c → 运行期 `c=a` 按“新根”保留 → 写旧 z 误报「被 &mut z 借用」。
+- **修**：重挂前求源当前映射根 `map_roots = {field_base[(src,_)].root} ∪ {ref_bases[src].root}`；只重挂 `holder==src && (map_roots 空 || root ∈ map_roots)`；字段移动 `s.v=w` 同理；`map_roots` 空（`Holder<&dyn>` 无元素/字段映射）退回全量。
+- **坑**：① `field_list` 含陈旧条目（`a` 首次构造的 z/w 不随 `a=b` 删除）→ 运行期 `c=a` 的 `new_roots` 仍含 z/w；只要旧事实不被重挂、且已在 `a=b` 被结束，就无害——别照 `field_list` 重挂；② 重挂门控要用 **field_base**（会被 R15 scan 更新为当前映射）而非 field_list；③ `Holder<&dyn>` 无字段映射 → 不能把空 map_roots 当“没有要重挂的”（否则 `h=h2` 的 c2 事实不重挂，`drop(c2)` 漏报）；④ 链测试别复用已借用的 z/w 构造 c（会先触发借用冲突）——用独立 p/q；⑤ `drop(c)` 要求 owned（String 结构体），`Counter` 纯数据是 Copy → `E-DROP-COPY`；⑥ `s = S(v2)`、`v=w; vec_push` 计数在 R16 已可，本批纳入回归；⑦ borrow_soundness 58→59、B2 59、tests 1791、snapshot 1795/6/1789/1791、evidence -Update。
+- **测试**：`move_chain_does_not_rehome_stale_loans`（5 拒+4 允）；`borrow_soundness` 59/59；dyn_storage 3、closure_owned_capture 7、nll 2、nll_driver 3、field_moves 3、init_flow 11、for_borrow 4、array_elem_flags 14、method_receiver 9、box_heap 7、ref_container_borrow 2、move_borrow 3 全过；`clippy -p l-borrow` 通过；`evidence -CheckOnly` OK。
+- **位置**：`crates/l-borrow/src/check.rs`、`crates/lanc/tests/borrow_soundness.rs`；证据 `docs/l9.5/gap-03-move-chain-stale-rehome-2026-12-24.md`；21 §417；B6 台账 R17。
+
 ## P-181（B6-R16，GAP-03）：移动/字段移动——贷款持有者重挂（静态 re-home + 目标计 use + 新根保留）
 - **缺口**：`v=w`/`s.v=w`/`s=s2` 的源事实 holder=源，源被移动后 NLL 结束 → 目标持有引用却无事实：`v=w; …; b=5`、`s=s2; x=5; *s.a=6`、`s.v=w; …; b=5` 旧允许；旧 a/z/w 写旧误报。
 - **修**：① 静态 post-pass（`field_list` 标记后、B5-R23 前）：按语句顺序把 holder==源 的事实改挂目标（空目标 Vec←Vec/聚合←聚合：holder=def，ancestors.push(src)，重算 holder_base[def]；字段 `s.v=w`：holder=root，`holder_path=字段前缀+旧 hp`）；② liveness：`Use(p)` 移动赋值到 Vec/聚合目标把目标计 use（重挂后目标在重赋值前“死值”，否则新事实在赋值前被释放）；③ 运行期结束旧事实时新根 = RHS 源映射根 + 重挂事实根（Vec/字段/聚合）；④ scan：`v=w` fresh 且有 push 状态 → 复制映射/计数；字段 Vec 移动复制映射/计数；`s.v=vec_new()` fresh → 计数 0 + `field_fresh` 防后续标歧义。
