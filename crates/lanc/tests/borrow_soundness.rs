@@ -2384,3 +2384,83 @@ fn vec_mutation_while_element_borrowed() {
         &format!("{st}fn main() i64 {{\n    let mut z1: i64 = 3i64\n    let mut z2: i64 = 4i64\n    let mut sv = SV(vec_new())\n    let mut sw = SV(vec_new())\n    vec_push(sv.v, &mut z1)\n    let q: &mut i64 = &mut *sv.v[0]\n    vec_push(sw.v, &mut z2)\n    *q = 6i64\n    return 0\n}}\n"),
     );
 }
+
+// ---------------------------------------------------------------- B7-R3（新发现 P0 候选）：容器整体替换/借用 与 元素借用互斥（drop 旧缓冲区 → q 悬垂）
+/// B7-R3（B7 三轮边界探测；R2 `152baa88` 代码 exit 0；rustc 1.100.1 拒）：
+/// **元素借用活跃期间不能整体替换/借用容器**——`q = &mut *sv.v[0]` 后：
+/// `sv.v = sb.v` / `sv.v = vec_new()`（drop 旧缓冲区 → q 悬垂/UAF）、`sv = SV(vec_new())`、
+/// `let r: &SV = &sv` / `let r: &Vec<&mut i64> = &sv.v`（共享借用容器与 q 冲突）旧均 exit 0（FN）。
+/// 根因：写/借用 `sv`/`sv.v` 的 probe root=sv 不匹配 q 事实（root=z1、ancestors=[sv]）；
+/// R20 祖先冲突只覆盖 probe 路径以 Deref 开头；R2 只覆盖 Vec 变更操作。
+/// 修：① `check_write_place` 未命中时补容器冲突（仅 `container_write`：目标为空或首字段类型 Vec：
+/// `sv.v=..`/`sv=..`/`sv.v[0]=..`；写标量字段 `s.x`、数组字段 `sa.a[1]=` 仍允，rustc 对数组允许）；
+/// ② 创建期：新借用 root 为非引用容器且已有元素 q（holder 引用局部、`ancestors.first()==新 root`）→
+/// 「无法借用 `sv`」（`&sv`/`&sv.v`/`&mut sv`）；排除 `new.root` 为引用局部（R27 `*r` 条件重借用）。
+#[test]
+fn container_replace_or_borrow_while_element_borrowed() {
+    let rej = |name: &str, src: &str, needle: &str| {
+        let s = format!("{HEADER}\n{src}");
+        let (ok, err) = check(name, &s);
+        assert!(!ok, "[{name}] 应被拒绝：\n{s}");
+        assert!(
+            err.contains("E-BORROW-CONFLICT") && err.contains(needle),
+            "[{name}] 应含 E-BORROW-CONFLICT/{needle}：{err}"
+        );
+    };
+    let acc = |name: &str, src: &str| {
+        let s = format!("{HEADER}\n{src}");
+        let (ok, err) = check(name, &s);
+        assert!(ok, "[{name}] 不应被拒绝：{err}\n{s}");
+    };
+    let st = "struct SV {\n    v: Vec<&mut i64>\n}\nstruct SA {\n    a: [&mut i64; 2]\n}\nstruct FS {\n    v: Vec<&mut i64>,\n    x: i64\n}\n";
+    // 整体替换 Vec/结构体 while q live → 拒（drop 旧缓冲区 → q 悬垂）
+    rej(
+        "b7r3_field_vec_overwrite_while_q",
+        &format!("{st}fn main() i64 {{\n    let mut z1: i64 = 3i64\n    let mut sb = SV(vec_new())\n    let mut sv = SV(vec_new())\n    vec_push(sv.v, &mut z1)\n    let q: &mut i64 = &mut *sv.v[0]\n    sv.v = sb.v\n    *q = 6i64\n    return 0\n}}\n"),
+        "sv.v",
+    );
+    rej(
+        "b7r3_field_vec_new_while_q",
+        &format!("{st}fn main() i64 {{\n    let mut z1: i64 = 3i64\n    let mut sv = SV(vec_new())\n    vec_push(sv.v, &mut z1)\n    let q: &mut i64 = &mut *sv.v[0]\n    sv.v = vec_new()\n    *q = 6i64\n    return 0\n}}\n"),
+        "sv.v",
+    );
+    rej(
+        "b7r3_struct_reassign_while_q",
+        &format!("{st}fn main() i64 {{\n    let mut z1: i64 = 3i64\n    let mut sv = SV(vec_new())\n    vec_push(sv.v, &mut z1)\n    let q: &mut i64 = &mut *sv.v[0]\n    sv = SV(vec_new())\n    *q = 6i64\n    return 0\n}}\n"),
+        "sv",
+    );
+    // 共享借用容器本身/字段 while q live → 拒
+    rej(
+        "b7r3_shared_ref_struct_while_q",
+        &format!("{st}fn main() i64 {{\n    let mut z1: i64 = 3i64\n    let mut sv = SV(vec_new())\n    vec_push(sv.v, &mut z1)\n    let q: &mut i64 = &mut *sv.v[0]\n    let r: &SV = &sv\n    *q = 6i64\n    return 0\n}}\n"),
+        "sv",
+    );
+    rej(
+        "b7r3_shared_ref_vec_while_q",
+        &format!("{st}fn main() i64 {{\n    let mut z1: i64 = 3i64\n    let mut sv = SV(vec_new())\n    vec_push(sv.v, &mut z1)\n    let q: &mut i64 = &mut *sv.v[0]\n    let r: &Vec<&mut i64> = &sv.v\n    *q = 6i64\n    return 0\n}}\n"),
+        "sv",
+    );
+    // Vec 元素槽写 sibling while q live → 拒（rustc 对 Vec 亦拒）；数组字段/标量字段写仍允（与 rustc 一致）
+    rej(
+        "b7r3_vec_place_sibling_while_q",
+        &format!("{st}fn main() i64 {{\n    let mut y: i64 = 2i64\n    let mut z1: i64 = 3i64\n    let mut z2: i64 = 4i64\n    let mut sv = SV(vec_new())\n    vec_push(sv.v, &mut z1)\n    vec_push(sv.v, &mut z2)\n    let q: &mut i64 = &mut *sv.v[1]\n    sv.v[0] = &mut y\n    *q = 6i64\n    return 0\n}}\n"),
+        "sv.v",
+    );
+    acc(
+        "b7r3_array_place_sibling_allowed",
+        &format!("{st}fn main() i64 {{\n    let mut y: i64 = 2i64\n    let mut z1: i64 = 3i64\n    let mut z2: i64 = 4i64\n    let mut sa = SA([&mut z1, &mut z2])\n    let q: &mut i64 = &mut *sa.a[0]\n    sa.a[1] = &mut y\n    *q = 6i64\n    return 0\n}}\n"),
+    );
+    acc(
+        "b7r3_scalar_field_write_allowed",
+        &format!("{st}fn main() i64 {{\n    let mut z1: i64 = 3i64\n    let mut s = FS(vec_new(), 1i64)\n    vec_push(s.v, &mut z1)\n    let q: &mut i64 = &mut *s.v[0]\n    s.x = 9i64\n    *q = 6i64\n    return 0\n}}\n"),
+    );
+    // 正例：q 死后再替换/共享借用允
+    acc(
+        "b7r3_q_dead_then_replace_allowed",
+        &format!("{st}fn main() i64 {{\n    let mut z1: i64 = 3i64\n    let mut sv = SV(vec_new())\n    let mut sb = SV(vec_new())\n    vec_push(sv.v, &mut z1)\n    let q: &mut i64 = &mut *sv.v[0]\n    *q = 6i64\n    sv.v = sb.v\n    return 0\n}}\n"),
+    );
+    acc(
+        "b7r3_q_dead_then_shared_ref_allowed",
+        &format!("{st}fn main() i64 {{\n    let mut z1: i64 = 3i64\n    let mut sv = SV(vec_new())\n    vec_push(sv.v, &mut z1)\n    let q: &mut i64 = &mut *sv.v[0]\n    *q = 6i64\n    let r: &SV = &sv\n    let n: i64 = *sv.v[0]\n    return n\n}}\n"),
+    );
+}

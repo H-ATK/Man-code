@@ -157,6 +157,13 @@
 - **回归**：`crates/lanc/tests/const_array_len.rs`（17 负例）、`crates/lanc/tests/const_len_expr.rs`（表达式正例 + 22 负例）、`l-types` 单测、`const_eval_ops.rs`/`const_eval_float_cast.rs`（共享语义）、`grammar_contract`（G-S-27..30）。
 - **证据**：`docs/l9.5/gl-11a-const-array-len-2026-12-19.md`、`docs/l9.5/gl-11a-const-len-expr-2026-12-19.md`、21 §253/§254。
 
+## P-196（B7-R3，新 P0/IR-50 候选）：容器整体替换/借用 与 元素借用互斥（drop 旧缓冲区 → q 悬垂）
+- **缺陷（R2 代码 FN；rustc 拒）**：`q=&mut *sv.v[0]` 后 `sv.v = sb.v` / `sv.v = vec_new()`（drop 旧缓冲区 → q 悬垂/UAF）、`sv = SV(vec_new())`、`let r: &SV = &sv` / `&sv.v` 旧均 exit 0；`sv.v[0] = &mut y`（Vec 元素槽 sibling 写 while q）旧 exit 0（rustc 对 Vec 拒）。根因：probe root=sv 不匹配 q 事实（root=z1、ancestors=[sv]）；R20 只覆盖 probe 路径 Deref；R2 只覆盖 Vec 变更操作。
+- **修**：① `check_write_place` 未命中时补容器冲突（仅 `container_write`：place 空=整局部替换 或 首投影字段类型 `Vec`；state 中 holder 引用局部 && root≠probe.root && ancestors.first()==probe.root）；② 创建期：new.root 为非引用容器 && 已有元素 q（holder 引用局部 && ancestors.first()==new.root）→「无法借用 `sv`」；③ 保留 R2/R1。
+- **坑**：① 不能对所有写场所启用（`s.x=9` 标量字段、`sa.a[1]=&mut y` 数组字段 sibling 写应允，rustc 亦允；`container_write` 限定空路径/首字段 Vec）；② 创建期须排除 `new.root` 为引用局部（R27 `*r` 条件重借用否则误报「无法借用 r」）；③ q 事实识别：holder 引用局部 + `ancestors.first()==容器根`（push/R18 事实 holder 结构体/临时、`let r=v[0]` 复制首项非容器 → 排除）；④ `&mut sv` 创建期同规则拒绝；⑤ 计数：borrow 72→73、tests 1805、snapshot 1809/6/1803/1805、B2 73、manifest 1805；⑥ 新 P0 待 Lead/independent 登记（暂记 IR-50 候选）；IR-49/48 候选待登记；IR-47 已 CLOSED（P26 80d14220/v36）；R23–R28/B7-R1/R2/R3 不进 C+4。
+- **测试**：`container_replace_or_borrow_while_element_borrowed`（6 拒+4 允）；borrow 73/73；dyn_storage 3/3；R-12 11/11（binary sha `659779C5…`）；示例 19 正确；全部回归 + checks vec_ 38 过；clippy 通过。
+- **位置**：`crates/l-borrow/src/check.rs`、`crates/lanc/tests/borrow_soundness.rs`；证据 `docs/l9.5/ir-50-r3-container-replace-borrow-2026-12-25.md`；21 §432；B7 台账 R3。
+
 ## P-195（B7-R2，新 P0/IR-49 候选）：Vec 变更与元素借用互斥（重分配/搬移 → 元素引用悬垂）
 - **缺陷（R1 代码 FN；rustc E0499）**：`struct SV{v:Vec<&mut i64>}; vec_push(sv.v,&mut z1); q=&mut *sv.v[0]; vec_push(sv.v,&mut z2); *q=6` 旧 exit 0（push 可能重分配 → q 悬垂/UAF）；`vec_clear(sv.v)`/`vec_pop(sv.v)`/裸 Vec/共享 q 时 push 同族。根因：写 `sv.v` probe root=sv，不匹配 q 事实（root=z1、ancestors=[sv]）；R20 祖先冲突只覆盖 probe 路径以 Deref 开头。
 - **修**：`vec_mut_conflict_diag` + `check_vec_mut`——Vec 变更操作（push/extend/pop/clear/shrink/reverse/truncate/drain/set/insert/remove/swap_remove/retain/sort/reserve/&mut slice）在 `check_write_place` 未命中时补祖先冲突：`holder` 为引用类型局部 && `root != 容器根` && `ancestors.first() == Some(容器根)`。

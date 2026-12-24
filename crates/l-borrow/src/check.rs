@@ -3179,6 +3179,44 @@ fn check_fn(f: &MirFn, types: &TypeTable, diags: &mut Vec<Diagnostic>) {
                                 }
                             }
                         }
+                        // B7-R3：**借用容器（`&sv`/`&sv.v`/`&mut sv`）与元素借用互斥**——q 经容器元素
+                        // 重借用期间，容器本身仍被 q 的祖先链借用（rustc 拒）；共享/独占新借用均冲突。
+                        if let Some(&ex_id) = state.iter().find(|&&aid| {
+                            let fd = &facts[aid];
+                            let Some(h) = fd.holder else {
+                                return false;
+                            };
+                            let h_is_ref = f.locals.get(h as usize).is_some_and(|l| {
+                                matches!(types.data(l.ty), l_types::TyData::Ref { .. })
+                            });
+                            let new_root_is_container = !matches!(
+                                types.data(f.locals[new.root as usize].ty),
+                                l_types::TyData::Ref { .. }
+                            );
+                            new_root_is_container
+                                && h_is_ref
+                                && fd.root != new.root
+                                && fd.ancestors.first() == Some(&new.root)
+                        }) {
+                            record(
+                                &mut found,
+                                Some(
+                                    Diagnostic::error(
+                                        codes::BORROW_CONFLICT,
+                                        f.span,
+                                        format!(
+                                            "无法借用 `{}`：它正被 `{}` 借用",
+                                            local_name(f, new.root),
+                                            facts[ex_id].render()
+                                        ),
+                                    )
+                                    .with_help(
+                                        "元素借用（`&mut *sv.v[i]`）期间容器整体仍被借用；\n\
+                                         先结束元素借用（NLL）再借用/替换容器",
+                                    ),
+                                ),
+                            );
+                        }
                         for &aid in &state {
                             // B5-R26：重借用链的祖先持有者事实与 new 是**同一条贷款** → 不自冲突。
                             if let Some(h) = facts[aid].holder {
@@ -3749,6 +3787,34 @@ fn check_write_place(
     let existing = conflict_with_excluding(facts, state, &probe, exclude).or_else(|| {
         let orig = make_probe(place, kind, f);
         conflict_with_excluding(facts, state, &orig, exclude)
+    });
+    // B7-R3：**写容器本身/整体替换**（`sv.v = sb.v`、`sv.v = vec_new()`、`sv = SV(..)`）与元素借用互斥——
+    // 替换 Vec 会 drop 旧缓冲区 → q 悬垂/UAF（rustc 拒）；旧写检查只匹配 root/path，不识别
+    // 「q 经容器元素重借用」的祖先链。命中条件同 R2：q 事实 holder 引用局部、root≠容器根、
+    // ancestors.first()==容器根（probe.root）。元素槽写 `sv.v[0]=..` 由 R28 单独处理（probe.root 为元素基则
+    // 不命中；为容器根时保守拒，rustc 对 Vec 亦拒）。
+    // 仅「写容器/整体替换」：目标为整个局部或首个字段类型是 Vec（`sv.v = ..`、`sv = ..`、`sv.v[0] = ..`）；
+    // 写同结构体其它标量/数组字段（`s.x = ..`、`sa.a[1] = ..`）不算容器整体借用（rustc 对数组字段亦允许）。
+    let container_write = place.projections.is_empty()
+        || matches!(
+            place.projections.first(),
+            Some(Projection::Field { ty, .. })
+                if matches!(types.data(*ty), l_types::TyData::Vec(_))
+        );
+    let existing = existing.or_else(|| {
+        if !container_write {
+            return None;
+        }
+        state.iter().find_map(|&id| {
+            let fd = &facts[id];
+            let h = fd.holder?;
+            let h_is_ref = f
+                .locals
+                .get(h as usize)
+                .is_some_and(|l| matches!(types.data(l.ty), l_types::TyData::Ref { .. }));
+            (h_is_ref && fd.root != probe.root && fd.ancestors.first() == Some(&probe.root))
+                .then_some(fd)
+        })
     });
     let existing = existing?;
     Some(
