@@ -157,6 +157,13 @@
 - **回归**：`crates/lanc/tests/const_array_len.rs`（17 负例）、`crates/lanc/tests/const_len_expr.rs`（表达式正例 + 22 负例）、`l-types` 单测、`const_eval_ops.rs`/`const_eval_float_cast.rs`（共享语义）、`grammar_contract`（G-S-27..30）。
 - **证据**：`docs/l9.5/gl-11a-const-array-len-2026-12-19.md`、`docs/l9.5/gl-11a-const-len-expr-2026-12-19.md`、21 §253/§254。
 
+## P-194（B7-R1，新 P0/IR-48 候选）：元素借用保活整个聚合——兄弟元素根写拒
+- **缺陷（R28 代码 FN；rustc 拒）**：`vec_push(sv.v,&mut z1); vec_push(sv.v,&mut z2); q=&mut *sv.v[1]; z1=5; *q=6` 旧 exit 0；q 在 [0] 写 z2、共享 q 写 z1、数组/嵌套/多字段结构体兄弟根写同族；旧 10 个 allow 测试（b6r2/5/6/7/8 的 split_write_other 等）把「q 借一个元素时写兄弟元素根」记 allow（rustc 拒）。根因：q 事实 ancestors 含聚合持有者但 NLL 只按 MIR live 判持有者 → 聚合无后续使用即被杀；且 push 事实 holder_path 为空，R28 槽替换只杀 holder_path==key。
+- **修**：① NLL 三处 retain 的 `anc_live` = 自身活跃的**命名持有者**事实的 ancestors（`holder_is_tmp`/未活跃/pending 不计）；保留条件加 `|| anc_live.contains(&h)`；② 扫描期元素目标记 `slot_old_roots[(bi,si)]`，运行期槽替换杀 `holder==def && (holder_path==key || old_roots.contains(root))`（保留 anc 含 RHS 源）；③ 10 个旧 allow 改 rej + R2/R5/R8 文档注记；新增测试 5 拒+2 允。
+- **坑**：① **祖先保活不能无条件**（只按 state 里有 ancestor 的事实 → 13 个测试爆 FP：tmp holder / pending 事实永远"活跃"→ 聚合持有者永不释放）；必须过滤 `holder_is_tmp` 且该 holder 在对应 live_in/live_after/live_out 中；② 仅保活活跃事实的祖先，q 死后/共享 q 未使用时不保活；③ 旧槽事实 holder_path 为空（push 事实），只按 holder_path 杀不掉 → 需 old_roots；④ 旧 sibling-allow 是过宽 FN（rustc 拒）；改 rej 属口径更正（需 Lead/independent 复核）；⑤ 测试计数：borrow 70→71、tests 1803、snapshot 1807/6/1801/1803、B2 71、manifest 1803；⑥ 新 P0 待 Lead/independent 登记（暂记 IR-48 候选）；IR-47 已 CLOSED（P26 80d14220；v36）；R23–R28/B7-R1 不进 C+4。
+- **测试**：`element_borrow_keeps_aggregate_siblings`（5 拒+2 允）；borrow 71/71；R-12 11/11（binary sha `6C7C23B0…`）；示例 19 正确；全部回归套件 + checks vec_ 38 过；clippy 通过。
+- **位置**：`crates/l-borrow/src/check.rs`、`crates/lanc/tests/borrow_soundness.rs`；证据 `docs/l9.5/ir-48-r1-sibling-element-borrow-2026-12-24.md`；21 §430；B7 台账 R1。
+
 ## P-193（B6-R28，新 P0/IR-47 候选）：元素/引用槽赋值 + 条件引用字段直接 `&mut`
 - **缺陷（R27 代码 FN/FP）**：`sv.v[0] = &mut x`（直写）后写新 x exit 0（FN）、写旧 z 拒（FP）；条件 `if flag { sv.v[0]=&mut x } else { sv.v[0]=&mut y }` 写 x/y exit 0；数组 `sc.a[0]` 同；`sv.v[0]=r`（引用局部移动）写 x exit 0；条件 `w.r = &mut x/y` 写 else y exit 0。根因：扫描对含 `Index` 目标直接 `continue`（映射不更新/无候选）；运行期无“替换槽旧值”结束旧借用；`Use` 引用移动无重挂；字段目标非必经 RHS 缺 `Ref` 臂。
 - **修**：① 语句循环顶部元素目标分支（`place.projections` 含 Index）：`key_from_projections`/`prefix_from_projections`；RHS 基（Ref/Use 引用局部/字段源）；旧基；直写单源更新 `(root,key)` 映射；条件/动态/多源 → 旧基∪RHS 基候选 + 清精确映射；② 元素槽 `= r` 移动重挂（holder=root, holder_path=key, anc+src）；③ 运行期槽替换杀 `holder==root && holder_path==key` 旧事实（保留 anc 含 src 的重挂事实）；④ 字段目标 RHS `Ref` 臂（引用链经 ref_bases/ref_candidates）。

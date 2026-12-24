@@ -587,8 +587,11 @@ fn check_fn(f: &MirFn, types: &TypeTable, diags: &mut Vec<Diagnostic>) {
             }
         }
     }
+    // B7-R1：元素槽直写替换旧值时，运行期按扫描期记录的旧基 root 杀旧贷款事实
+    //（`vec_push(sv.v,&mut z)` 事实 holder=sv、holder_path 为空——R28 的 holder_path==key 杀不到）。
+    let mut slot_old_roots: HashMap<(usize, usize), Vec<u32>> = HashMap::new();
     for (bi, block) in f.blocks.iter().enumerate() {
-        for stmt in &block.stmts {
+        for (si, stmt) in block.stmts.iter().enumerate() {
             let Statement::Assign { place, value } = stmt else {
                 continue;
             };
@@ -684,6 +687,16 @@ fn check_fn(f: &MirFn, types: &TypeTable, diags: &mut Vec<Diagnostic>) {
                 let ck = if dynamic { prefix.clone() } else { key.clone() };
                 if let Some(c) = vec_candidates.get(&(root, ck.clone())) {
                     old.extend(c.iter().cloned());
+                }
+                // B7-R1：记录该槽旧基 root（运行期槽替换时杀旧贷款事实）。
+                {
+                    let mut ors: Vec<u32> = Vec::new();
+                    for b in &old {
+                        if !ors.contains(&b.root) {
+                            ors.push(b.root);
+                        }
+                    }
+                    slot_old_roots.insert((bi, si), ors);
                 }
                 if non_straight || dynamic || rhs.len() > 1 {
                     field_base.retain(|(v, k), _| !(*v == root && under(k)));
@@ -2846,9 +2859,25 @@ fn check_fn(f: &MirFn, types: &TypeTable, diags: &mut Vec<Diagnostic>) {
         let mut defined = defined_in[bi].clone().unwrap_or_default();
         // GL-11b NLL：进入块时，持有者已定义且在到达路径上都不再活跃 → 借用已结束，先释放。
         // R6：pending 持有者若本块/可达后继都不会定义 → 也释放（提前返回路径上未定义的传递持有者）。
+        // B7-R1：**祖先链保活**——活跃事实的 `ancestors` 含持有者 h 时（如 `q = &mut *sv.v[1]` 的
+        // 祖先含 `sv`），h 必须视为活跃：否则 `sv` 在 MIR 里无后续使用 → 同聚合其它元素贷款
+        //（`sv.v[0]` 持 `&mut z1`）被提前释放 → 写 `z1` 误放行（rustc 拒）。仅在带该祖先的事实
+        // 活跃（其持有者为 MIR 活跃的命名局部；tmp/pending 不计）期间保活；事实释放后恢复正常 NLL。
+        let anc_live: BTreeSet<u32> = state
+            .iter()
+            .filter_map(|id| {
+                let fd = &facts[*id];
+                let h0 = fd.holder?;
+                if holder_is_tmp(f, h0) || !nll.live_in[bi].contains(&h0) {
+                    return None;
+                }
+                Some(fd.ancestors.iter().copied())
+            })
+            .flatten()
+            .collect();
         state.retain(|id| match facts[*id].holder {
             Some(h) => {
-                holder_live_or_pending(f, &nll.live_in[bi], &defined, h)
+                (holder_live_or_pending(f, &nll.live_in[bi], &defined, h) || anc_live.contains(&h))
                     && (defined.contains(&h) || may_def_after[bi].contains(&h))
             }
             None => true,
@@ -2886,11 +2915,18 @@ fn check_fn(f: &MirFn, types: &TypeTable, diags: &mut Vec<Diagnostic>) {
                                 Rvalue::Use(p) if p.projections.is_empty() => Some(p.local.0),
                                 _ => None,
                             };
+                            let old_roots: Vec<u32> =
+                                slot_old_roots.get(&(bi, si)).cloned().unwrap_or_default();
                             state.retain(|id| {
                                 let fc = &facts[*id];
+                                let kept = keep_src.is_some_and(|s| fc.ancestors.contains(&s));
+                                if kept {
+                                    return true;
+                                }
+                                // 槽替换：结束旧槽事实（holder_path==key）与旧基 root 的贷款事实
+                                //（push 事实 holder=s、holder_path 为空，靠 old_roots 命中）。
                                 !(fc.holder == Some(def)
-                                    && fc.holder_path == key
-                                    && !(keep_src.is_some_and(|s| fc.ancestors.contains(&s))))
+                                    && (fc.holder_path == key || old_roots.contains(&fc.root)))
                             });
                         }
                     }
@@ -3204,9 +3240,22 @@ fn check_fn(f: &MirFn, types: &TypeTable, diags: &mut Vec<Diagnostic>) {
             }
             // GL-11b NLL：语句之后，持有者若已定义且不再可能活跃（最后一次使用已过/被重赋值），释放借用事实。
             if let Some(live) = nll.live_after[bi].get(si) {
+                // B7-R1：祖先链保活（同块入口）；仅计数自身活跃（MIR 活跃的命名持有者）的事实。
+                let anc_live: BTreeSet<u32> = state
+                    .iter()
+                    .filter_map(|id| {
+                        let fd = &facts[*id];
+                        let h0 = fd.holder?;
+                        if holder_is_tmp(f, h0) || !live.contains(&h0) {
+                            return None;
+                        }
+                        Some(fd.ancestors.iter().copied())
+                    })
+                    .flatten()
+                    .collect();
                 state.retain(|id| match facts[*id].holder {
                     Some(h) => {
-                        holder_live_or_pending(f, live, &defined, h)
+                        (holder_live_or_pending(f, live, &defined, h) || anc_live.contains(&h))
                             && (defined.contains(&h) || may_def_after[bi].contains(&h))
                     }
                     None => true,
@@ -3230,9 +3279,21 @@ fn check_fn(f: &MirFn, types: &TypeTable, diags: &mut Vec<Diagnostic>) {
             _ => {}
         }
         // GL-11b NLL：终结符之后，持有者已定义且在所有后继都不再活跃 → 借用结束，先释放再传播。
+        let anc_live: BTreeSet<u32> = state
+            .iter()
+            .filter_map(|id| {
+                let fd = &facts[*id];
+                let h0 = fd.holder?;
+                if holder_is_tmp(f, h0) || !nll.live_out[bi].contains(&h0) {
+                    return None;
+                }
+                Some(fd.ancestors.iter().copied())
+            })
+            .flatten()
+            .collect();
         state.retain(|id| match facts[*id].holder {
             Some(h) => {
-                holder_live_or_pending(f, &nll.live_out[bi], &defined, h)
+                (holder_live_or_pending(f, &nll.live_out[bi], &defined, h) || anc_live.contains(&h))
                     && (defined.contains(&h) || may_def_after[bi].contains(&h))
             }
             None => true,

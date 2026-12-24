@@ -785,7 +785,7 @@ fn aggregate_multi_base_fields_keep_own_loans() {
         "b6r2_multi_field_b_write_root_then_use",
         &format!("{def}fn main() i64 {{\n    let mut x: i64 = 1i64\n    let mut y: i64 = 2i64\n    let w = PM(&mut x, &mut y)\n    let q: &mut i64 = &mut *w.b\n    y = 5i64\n    let n: i64 = *q\n    return n + y\n}}\n"),
     );
-    acc(
+    rej(
         "b6r2_multi_field_split_other_write",
         &format!("{def}fn main() i64 {{\n    let mut x: i64 = 1i64\n    let mut y: i64 = 2i64\n    let w = PM(&mut x, &mut y)\n    let q: &mut i64 = &mut *w.a\n    y = 5i64\n    *q = 6i64\n    let n: i64 = *q\n    return n + y\n}}\n"),
     );
@@ -962,7 +962,7 @@ fn array_vec_element_reborrow_keeps_element_loan() {
         "b6r5_vec_second_write_root",
         &format!("{vec_head}    let q: &mut i64 = &mut *v[1]\n    b = 5i64\n    *q = 6i64\n    return b\n}}\n"),
     );
-    acc(
+    rej(
         "b6r5_array_split_write_other",
         &format!("{arr_head}    let q: &mut i64 = &mut *arr[0]\n    b = 5i64\n    *q = 6i64\n    let n: i64 = *q\n    return n + b\n}}\n"),
     );
@@ -970,7 +970,7 @@ fn array_vec_element_reborrow_keeps_element_loan() {
         "b6r5_array_read_other",
         &format!("{arr_head}    let q: &mut i64 = &mut *arr[0]\n    let n: i64 = *arr[1]\n    *q = 6i64\n    return n + *q\n}}\n"),
     );
-    acc(
+    rej(
         "b6r5_vec_split_write_other",
         &format!("{vec_head}    let q: &mut i64 = &mut *v[0]\n    b = 5i64\n    *q = 6i64\n    let n: i64 = *q\n    return n + b\n}}\n"),
     );
@@ -1021,11 +1021,11 @@ fn nested_aggregate_field_reborrow_keeps_base_loan() {
         "b6r6_nested_tuple_write_root",
         "struct Inner {\n    r: &mut i64\n}\nstruct Pair {\n    a: (Inner, &mut i64)\n}\nfn main() i64 {\n    let mut x: i64 = 1i64\n    let mut y: i64 = 2i64\n    let p = Pair((Inner(&mut x), &mut y))\n    let q: &mut i64 = &mut *p.a.0.r\n    x = 5i64\n    *q = 6i64\n    return x\n}\n",
     );
-    acc(
+    rej(
         "b6r6_nested_split_write_k",
         &format!("{outer}fn main() i64 {{\n    let mut x: i64 = 1i64\n    let mut y: i64 = 2i64\n    let o = Outer(Inner(&mut x), &mut y)\n    let q: &mut i64 = &mut *o.h.r\n    y = 5i64\n    *q = 6i64\n    let n: i64 = *q\n    return n + y\n}}\n"),
     );
-    acc(
+    rej(
         "b6r6_outer_array_split_write_other",
         &format!("{oa}fn main() i64 {{\n    let mut x: i64 = 1i64\n    let mut y: i64 = 2i64\n    let o = OA([&mut x, &mut y])\n    let q: &mut i64 = &mut *o.a[0]\n    y = 5i64\n    *q = 6i64\n    let n: i64 = *q\n    return n + y\n}}\n"),
     );
@@ -1056,11 +1056,7 @@ fn index_expr_const_propagation_keeps_element_loan() {
             "[{name}] 应含 E-BORROW-CONFLICT：{err}"
         );
     };
-    let acc = |name: &str, src: &str| {
-        let s = format!("{HEADER}\n{src}");
-        let (ok, err) = check(name, &s);
-        assert!(ok, "[{name}] 不应被拒绝：{err}\n{s}");
-    };
+    // B7-R1：本测试的 sibling-allow 用例均已改 rej（无 acc 用例）→ 移除未用闭包。
     let arr = "fn main() i64 {\n    let mut a: i64 = 1i64\n    let mut b: i64 = 2i64\n    let arr: [&mut i64; 2] = [&mut a, &mut b]\n    let i: i64 = 0i64\n";
     let vec = "fn main() i64 {\n    let mut a: i64 = 1i64\n    let mut b: i64 = 2i64\n    let mut v: Vec<&mut i64> = vec_new()\n    vec_push(v, &mut a)\n    vec_push(v, &mut b)\n    let i: i64 = 0i64\n";
     rej(
@@ -1079,19 +1075,19 @@ fn index_expr_const_propagation_keeps_element_loan() {
         "b6r7_vec_i1_write_b",
         "fn main() i64 {\n    let mut a: i64 = 1i64\n    let mut b: i64 = 2i64\n    let mut v: Vec<&mut i64> = vec_new()\n    vec_push(v, &mut a)\n    vec_push(v, &mut b)\n    let i: i64 = 1i64\n    let q: &mut i64 = &mut *v[i as usize]\n    b = 5i64\n    *q = 6i64\n    return b\n}\n",
     );
-    acc(
+    rej(
         "b6r7_array_i0_write_b",
         &format!("{arr}    let q: &mut i64 = &mut *arr[i as usize]\n    b = 5i64\n    *q = 6i64\n    let n: i64 = *q\n    return n + b\n}}\n"),
     );
-    acc(
+    rej(
         "b6r7_array_i1_write_a",
         "fn main() i64 {\n    let mut a: i64 = 1i64\n    let mut b: i64 = 2i64\n    let arr: [&mut i64; 2] = [&mut a, &mut b]\n    let i: i64 = 1i64\n    let q: &mut i64 = &mut *arr[i as usize]\n    a = 5i64\n    *q = 6i64\n    let n: i64 = *q\n    return n + a\n}\n",
     );
-    acc(
+    rej(
         "b6r7_vec_i0_write_b",
         &format!("{vec}    let q: &mut i64 = &mut *v[i as usize]\n    b = 5i64\n    *q = 6i64\n    let n: i64 = *q\n    return n + b\n}}\n"),
     );
-    acc(
+    rej(
         "b6r7_vec_i1_write_a",
         "fn main() i64 {\n    let mut a: i64 = 1i64\n    let mut b: i64 = 2i64\n    let mut v: Vec<&mut i64> = vec_new()\n    vec_push(v, &mut a)\n    vec_push(v, &mut b)\n    let i: i64 = 1i64\n    let q: &mut i64 = &mut *v[i as usize]\n    a = 5i64\n    *q = 6i64\n    let n: i64 = *q\n    return n + a\n}\n",
     );
@@ -1106,6 +1102,7 @@ fn index_expr_const_propagation_keeps_element_loan() {
 /// `EnumPayload` 绑到聚合局部时把内层前缀传播为字段基（祖先补 e）；Vec 映射键改 `(根, 字段前缀)`，
 /// `key_from_projections` 识别 `ptr`+Deref 前导（`*s.v[0]`→`[Field v,#0]`）。
 /// 正例：嵌套枚举写另一字段 y；arm 内读 `*h.r`；`s.v[0]` 时写/读 `s.v[1]`；q 死后再写根。
+/// **B7-R1 更正**：q 借一个元素期间写**兄弟元素根**（`b`/`y`）旧允——rustc 拒（同聚合仍活跃）；现改拒（见 R1）。
 #[test]
 fn enum_nested_payload_and_field_vec_keep_base_loans() {
     let rej = |name: &str, src: &str| {
@@ -1148,7 +1145,7 @@ fn enum_nested_payload_and_field_vec_keep_base_loans() {
         "b6r8_nested_enum_read_arm",
         &format!("{en}fn main() i64 {{\n    let mut x: i64 = 1i64\n    let e = E::A(Inner(&mut x))\n    let n: i64 = match e {{\n        E::A(h) => *h.r,\n        E::B => 0i64\n    }}\n    return n\n}}\n"),
     );
-    acc(
+    rej(
         "b6r8_field_vec_split_write_other",
         &format!("{vs}fn main() i64 {{\n    let mut a: i64 = 1i64\n    let mut b: i64 = 2i64\n    let mut s = VS(vec_new())\n    vec_push(s.v, &mut a)\n    vec_push(s.v, &mut b)\n    let q: &mut i64 = &mut *s.v[0]\n    b = 5i64\n    *q = 6i64\n    let n: i64 = *q\n    return n + b\n}}\n"),
     );
@@ -2254,5 +2251,71 @@ fn element_ref_slot_and_ref_field_conditional() {
         "r28_cond_ref_field_else_write_y",
         &format!("{st}fn main() i64 {{\n    let mut x: i64 = 1i64\n    let mut y: i64 = 2i64\n    let mut z: i64 = 3i64\n    let mut flag: bool = false\n    let mut w = W(&mut z)\n    if flag {{ w.r = &mut x }} else {{ w.r = &mut y }}\n    let q: &mut i64 = &mut *w.r\n    y = 5i64\n    *q = 6i64\n    return 0\n}}\n"),
         "y",
+    );
+}
+
+// ---------------------------------------------------------------- B7-R1（新发现 P0 候选）：元素借用保活整个聚合——兄弟元素根写拒
+/// B7-R1（B7 首轮边界探测；R28 代码 exit 0；rustc 1.100.1 拒）：
+/// **聚合/字段 Vec 中某元素被重借用期间，同聚合其它元素的贷款仍须保活**——
+/// `vec_push(sv.v,&mut z1); vec_push(sv.v,&mut z2); q=&mut *sv.v[1]; z1=5`（或 q 在 [0] 写 z2；
+/// 共享 `&*sv.v[1]` 写 z1；数组/嵌套字段同）旧 exit 0（FN）；根因：q 事实 `ancestors` 含聚合持有者
+/// `sv`，但 NLL 释放只按 MIR `live` 判持有者 → `sv` 无后续使用即被杀；且 `vec_push` 事实
+/// `holder_path` 为空，R28 运行期槽替换只杀 `holder_path==key` → 旧 z 事实残存/误杀不精确。
+/// 修：① NLL 释放时**祖先链保活**（仅计数自身活跃的命名持有者事实的 `ancestors`；tmp/pending 不计）；
+/// ② 元素槽直写替换旧值时按扫描期记录的旧基 root 杀旧贷款事实（`slot_old_roots`）→ 旧 z 允、
+/// 兄弟根写拒；③ 回归更正：旧测试把「q 借一个元素时写兄弟元素根」当 allow（`b`/`y`/`a`）——
+/// rustc 拒（同聚合仍活跃），改为 rej（见 R2/R5/R6/R7/R8 相应用例）。
+#[test]
+fn element_borrow_keeps_aggregate_siblings() {
+    let rej = |name: &str, src: &str, needle: &str| {
+        let s = format!("{HEADER}\n{src}");
+        let (ok, err) = check(name, &s);
+        assert!(!ok, "[{name}] 应被拒绝：\n{s}");
+        assert!(
+            err.contains("E-BORROW-CONFLICT") && err.contains(needle),
+            "[{name}] 应含 E-BORROW-CONFLICT/{needle}：{err}"
+        );
+    };
+    let acc = |name: &str, src: &str| {
+        let s = format!("{HEADER}\n{src}");
+        let (ok, err) = check(name, &s);
+        assert!(ok, "[{name}] 不应被拒绝：{err}\n{s}");
+    };
+    let st = "struct SV {\n    v: Vec<&mut i64>\n}\nstruct SA {\n    a: [&mut i64; 2]\n}\nstruct WR {\n    r: &mut i64\n}\nstruct WO {\n    i: WR,\n    k: &mut i64\n}\n";
+    // 字段 Vec：q 在 [1] 写 z1；q 在 [0] 写 z2；共享读 q 在 [1] 写 z1 → 均拒
+    rej(
+        "b7r1_vec_q1_write_z1",
+        &format!("{st}fn main() i64 {{\n    let mut z1: i64 = 3i64\n    let mut z2: i64 = 4i64\n    let mut sv = SV(vec_new())\n    vec_push(sv.v, &mut z1)\n    vec_push(sv.v, &mut z2)\n    let q: &mut i64 = &mut *sv.v[1]\n    z1 = 5i64\n    *q = 6i64\n    return 0\n}}\n"),
+        "z1",
+    );
+    rej(
+        "b7r1_vec_q0_write_z2",
+        &format!("{st}fn main() i64 {{\n    let mut z1: i64 = 3i64\n    let mut z2: i64 = 4i64\n    let mut sv = SV(vec_new())\n    vec_push(sv.v, &mut z1)\n    vec_push(sv.v, &mut z2)\n    let q: &mut i64 = &mut *sv.v[0]\n    z2 = 5i64\n    *q = 6i64\n    return 0\n}}\n"),
+        "z2",
+    );
+    rej(
+        "b7r1_vec_shared_q1_write_z1",
+        &format!("{st}fn main() i64 {{\n    let mut z1: i64 = 3i64\n    let mut z2: i64 = 4i64\n    let mut sv = SV(vec_new())\n    vec_push(sv.v, &mut z1)\n    vec_push(sv.v, &mut z2)\n    let q: &i64 = &*sv.v[1]\n    z1 = 5i64\n    let n: i64 = *q\n    return n\n}}\n"),
+        "z1",
+    );
+    // 数组字段 & 嵌套字段同族：q 借一个元素，写兄弟根 → 拒
+    rej(
+        "b7r1_array_q0_write_z2",
+        &format!("{st}fn main() i64 {{\n    let mut z1: i64 = 3i64\n    let mut z2: i64 = 4i64\n    let mut sa = SA([&mut z1, &mut z2])\n    let q: &mut i64 = &mut *sa.a[0]\n    z2 = 5i64\n    *q = 6i64\n    return 0\n}}\n"),
+        "z2",
+    );
+    rej(
+        "b7r1_nested_q_write_y",
+        &format!("{st}fn main() i64 {{\n    let mut z1: i64 = 3i64\n    let mut z2: i64 = 4i64\n    let mut wo = WO(WR(&mut z1), &mut z2)\n    let q: &mut i64 = &mut *wo.i.r\n    z2 = 5i64\n    *q = 6i64\n    return 0\n}}\n"),
+        "z2",
+    );
+    // 正例：读兄弟元素允；q 死后再写兄弟根允
+    acc(
+        "b7r1_vec_read_sibling_allowed",
+        &format!("{st}fn main() i64 {{\n    let mut z1: i64 = 3i64\n    let mut z2: i64 = 4i64\n    let mut sv = SV(vec_new())\n    vec_push(sv.v, &mut z1)\n    vec_push(sv.v, &mut z2)\n    let q: &mut i64 = &mut *sv.v[0]\n    let n: i64 = *sv.v[1]\n    *q = 6i64\n    return n\n}}\n"),
+    );
+    acc(
+        "b7r1_vec_after_q_dead_write_allowed",
+        &format!("{st}fn main() i64 {{\n    let mut z1: i64 = 3i64\n    let mut z2: i64 = 4i64\n    let mut sv = SV(vec_new())\n    vec_push(sv.v, &mut z1)\n    vec_push(sv.v, &mut z2)\n    let q: &mut i64 = &mut *sv.v[1]\n    *q = 6i64\n    z1 = 5i64\n    z2 = 5i64\n    return 0\n}}\n"),
     );
 }
