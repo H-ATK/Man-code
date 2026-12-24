@@ -469,3 +469,19 @@
   5. **IR-28/29/35/38**：IR-38 owner 修复/决定；IR-35 余项；IR-28 triage；IR-29 D16/F-02；F-03/F-02 OPEN；P19e。
   6. **状态/清理**：AGENTS/HANDOFF/manifest 待 R20 落库同步；`unins-A-registry.log` docs 引用/归档；`.bak`/`__pycache__`；VM/repro 进程回收（仅 verify 自管）；P19e。
   7. **P0/Gate-L**：GAP-25/GL-11（B6-R20+）；P0 IR-01/02/03；B04/E03 P0 路径仍 PARTIAL；P19e 复核。
+
+---
+
+## 33. P19e（B04 v4 A/B 确证 P1 + R20 + v23）与 P20 触发（2026-12-24 12:15–12:35）
+
+> 详证：`independent-review-p19e-b04-v4-r20-2026-12-24.md`；矩阵 P19e；状态 v23；verify `5e6fece9`。
+
+- **已核（P19e）**：B04 v4 A/B raw/日志/哈希（result-A `f73107da…`、result-B `8166ffcb…`、unins-A `b23fad03…`、unins-B `b2c9bc8e…`）；A/B 真实路径（注册表 unins001 / Start Menu target unins001）exit0，reg/menu/PATH 清，**prefix=true + 残留 unins000.dat(0B)+unins000.exe(4,452,610B)**；Inno 145×3/`Removed all? Yes`；A-stale exit1/8s 全残留；fresh clean（v3.1 partial）；**P1 确证；B04 PARTIAL；FI-FIND-05/IR-41 P1 OPEN 不关闭；P0 不成立**；verify `5e6fece9` §7/归档/SHA256SUMS 一致；R20 `ff6bc1b3` 门 976.5s/1794/0/6/146+QEMU 8/8、CI 待回填（不计收口）；R18/R19 通过；**v23：41 发现/CLOSED 24/OPEN 8（P0 3；P1 1；P2 4）**；无新 IR；R20 CI/回填待；repair/docs WIP 不计。
+- **P20 触发/复评项**：
+  1. **B04 修复复测**：repair task-36（清陈旧 unins000*；零残留）→ verify 复跑 v4 Mode A/B + fresh → independent P20 复核（A/B exit0 且 prefix/unins*/menu/reg/path 全清；fresh 仍 clean）；通过后 IR-41/FI-FIND-05 关闭、B04 转 EXECUTED/关闭评估（由 verify/Lead/independent 定）；不提前关闭；P0 不成立。
+  2. **R20 CI/回填**：核 commit `ff6bc1b3` CI（仅 ci；release 未触发；dev-latest 无新增）/backfill/台账；R21+；GAP-03/GL-11c OPEN/P0 不 waiver/H3 非性能/B6 不入 C+3/仅 core writer。
+  3. **Lead 同步 v23**：manifest `open_ir` v23/`ir41` 证据 v4/`independent_commit`=P19e；19 **D157**；AGENTS/HANDOFF；verify/repair/docs；P19e 任务补登；F-04 不动；发布冻结；无发布；P0 不 waiver；L2。
+  4. **docs task-33**：GL-05/06/07 R16–R19（HTML/示例/负例/GL-06/GL-07/R-11/R-03/binary_stale；不写 29/29/GL-05 关闭/发布）→ P20 审（HTML 大小/SHA、overclaim、旧证据、范围）。
+  5. **repair task-35 图标接入**：dist/inno 图标 SetupIconFile/快捷方式；不重打/不改 C+3；本地证据；C+3/C+2 归档未变；→ P20 审。
+  6. **IR-28/29/35/38**：IR-38 owner 修复/决定；IR-35 余项；IR-28 triage；IR-29 D16/F-02；F-03/F-02 OPEN；F-04 CWL。
+  7. **P0/Gate-L**：GAP-25/GL-11（B6-R20+）；P0 IR-01/02/03；B04/E03 P0 路径仍 PARTIAL；P20 复核。

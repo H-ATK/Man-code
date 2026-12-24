@@ -721,3 +721,30 @@
 | **状态** | IR-39/40 CLOSED；IR-28/29/35/38 OPEN；F-03/F-02 OPEN；F-04 CWL；29FI 27/2；readiness 4/24；C+3 冻结；发布冻结；无发布；P0 不 waiver；L2；Gate-L NOT PASSED；1.0 未完成 |
 | 计数（v22） | 41 发现；CLOSED 24 + CWL 1 + FIXED 4 + PARTIAL 4 + OPEN 8（P0 3；P1 1：IR-41；P2 4：IR-28/29/35/38）；无新 IR |
 | 总判定 | **Gate-L NOT PASSED；1.0 未完成；C+3 内部冻结候选；发布冻结；dev-latest 已删/无 Release；无发布；P0 不 waiver；L2** |
+
+---
+
+## P19e（v23）：B04 v4 A/B 独立复核（P1 确证）+ R20 门/提交/CI + 状态复核（2026-12-24 12:15–12:35）
+
+> 详证：`independent-review-p19e-b04-v4-r20-2026-12-24.md`；状态 v23；候选 C §28；复评 §33。verify `5e6fece9`（B04 v4 review §7/raw 归档）与 P19e 一致。**不代签/不发布/P0 不 waiver/L2**。
+
+### P19e 状态表（41 发现；v23；无新 IR；IR-41 P1 OPEN）
+
+| 状态 | 计数 | 发现 |
+|---|---|---|
+| CLOSED_BY_REVIEW | **24** | P0 1：IR-31；P1 7：IR-05/07/15/20/26/32/36；P2 16：IR-13/14/17/18/19/21/23/25/27/30/33/34/37/24/40/39 |
+| CLOSED_WITH_LIMITATIONS (user signoff) | 1 | IR-06（F-04；非全过） |
+| FIXED_AWAITING_REVIEW | 4 | IR-04/08/16/22 |
+| PARTIAL | 4 | IR-09/10/11/12 |
+| **OPEN** | **8** | **P0 3**：IR-01/02/03；**P1 1**：**IR-41**；**P2 4**：IR-28/29/35/38 |
+
+### P19e 关键判定
+
+| 项 | 判定 |
+|---|---|
+| **B04 v4 A/B** | **P1 确证**：A（33s）中断 `unins000.dat`(0B)+`unins000.exe`(4,452,610B)→重装 exit0（unins000+unins001；注册表 unins001）→陈旧 unins000 对照 exit1/8s/全残留→**注册表 unins001 exit0**、reg/menu/PATH 清、**prefix=true、残留 unins000.dat(0B)+unins000.exe**；B（25s）**Start Menu target=unins001**（silent；interactive_click=false）→**exit0**、同样残留；Inno `Failed to delete directory (145)`×3/`Removed all? Yes`；fresh clean（v3.1 partial）；A/B 均 P1 条件；**不写产品卸载失败/重装未修复**；**P0 不成立**；B04 PARTIAL；FI-FIND-05/IR-41 P1 OPEN 不关闭；repair task-36 修复后 A/B/fresh 零残留复测 |
+| **R20** | `ff6bc1b3` 已提交；门 976.5s/1794/0/6/146+QEMU 8/8；**CI/回填待**（不计已核收口）；R21 待续；GAP-03 OPEN；B6 不入 C+3；H3 非性能；仅 core writer；release 未触发 |
+| **verify 5e6fece9** | v4 A/B review §7；raw 归档 `Man大文件\winfi-round2-2026-12-24\b04-repro-v4\final\`+SHA256SUMS（与 P19e 独立哈希一致）；docs 副本；29FI 27/2、readiness 4/24；P1；B04 PARTIAL；P0 不成立 |
+| **状态** | Lead `3313171d` 同步 v22/IR-41 P1/B04 v4/repair task-36；P19e 后 v23（总数/组合不变：41/CLOSED 24/OPEN 8；P0 3；P1 1；P2 4）；29FI 27/2；readiness 4/24；F-03/F-02 OPEN；F-04 CWL；C+3 冻结；发布冻结；dev-latest 已删/无 Release（API []/[]）；无发布；P0 不 waiver；L2；Gate-L NOT PASSED；1.0 未完成 |
+| **WIP 不计** | repair task-36（dist 未提交）；task-35 图标接入（dist WIP）；docs task-33（R16–R19；manual/examples/gl-05 JSON 未提交）；R21 未起；P20 待 |
+| 总判定 | **Gate-L NOT PASSED；1.0 未完成；C+3 内部冻结候选；发布冻结；无发布；P0 不 waiver；L2** |

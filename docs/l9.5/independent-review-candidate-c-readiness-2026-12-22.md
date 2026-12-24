@@ -541,3 +541,15 @@
 - **D153 图标**：彼岸花种子资产定稿（ICO 7 尺寸/70,332B；PNG/白底/preview/make_icon/旧 D129 归档）；C+3/C+2 归档未变；未接入 C+3/安装器/exe/快捷方式/编辑器/Pure；D154 恢复；无新 IR。
 - **v22（41 发现）**：CLOSED 24 + CWL 1 + FIXED 4 + PARTIAL 4 + OPEN 8（P0 3：IR-01/02/03；P1 1：IR-41；P2 4：IR-28/29/35/38）；29FI 27/2；readiness 4/24；F-03/F-02 OPEN；F-04 CWL；C+3 冻结；发布冻结；无发布；P0 不 waiver；L2。
 - **Lead 同步**：manifest open_ir v22/ir41 P1/independent_commit P19d；readiness notes；AGENTS/HANDOFF（B04 A/P1；R18/R19 CI；R20 WIP；D153；v22）；19 D155/D156；verify 并入 A/P1/归档/v3.1 修/B；repair FI-FIND-05 P1；R20 回填/CI；R21+；P19e；F-04 不动。
+
+---
+
+## 28. P19e：B04 v4 A/B（P1 确证）+ R20 门/CI + v23（2026-12-24 12:15–12:35）
+
+> 详证：`independent-review-p19e-b04-v4-r20-2026-12-24.md`；矩阵 P19e；状态 v23；复评 §33；verify `5e6fece9`。
+
+- **B04 v4 A/B P1 确证**：A 注册表 unins001 exit0 / B Start Menu target=unins001（silent）exit0；reg/menu/PATH 清；但 prefix=true + 残留陈旧 `unins000.dat`(0B)+`unins000.exe`(4,452,610B)；Inno 145×3/`Removed all? Yes`；A-stale unins000 exit1/8s 全残留；fresh clean（v3.1 partial）；**P0 不成立**；B04 保持 PARTIAL；FI-FIND-05/IR-41 **P1 OPEN（不关闭）**；repair task-36 修复后 A/B/fresh 零残留复测；不写产品卸载失败/重装未修复。
+- **R20**：`ff6bc1b3` 门 976.5s/1794/0/6/146+QEMU 8/8；CI/回填待（不计已核收口）；R21 待续；GAP-03 OPEN/B6 不入 C+3/H3 非性能/仅 ci/release 未触发。
+- **verify `5e6fece9`**：v4 review §7 + raw 归档 + SHA256SUMS（与 P19e 独立哈希一致）；29FI 27/2；readiness 4/24。
+- **v23（41 发现）**：CLOSED 24 + CWL 1 + FIXED 4 + PARTIAL 4 + OPEN 8（P0 3：IR-01/02/03；P1 1：IR-41；P2 4：IR-28/29/35/38）；无新 IR；29FI 27/2；readiness 4/24；F-03/F-02 OPEN；F-04 CWL；C+3 冻结；发布冻结；无发布；P0 不 waiver；L2。
+- **Lead 同步**：open_ir v23/ir41 证据 v4/independent_commit P19e；19 D157；AGENTS/HANDOFF；verify/repair/docs；R20 CI/回填；R21+；P20；task 板补 P19e 任务；F-04 不动。
