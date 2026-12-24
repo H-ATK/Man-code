@@ -1,6 +1,6 @@
 {
   "schema": "man-winfi-round2-v2-review/v1",
-  "at": "2026-12-24T09:3x+08:00",
+  "at": "2026-12-24T12:2x+08:00",
   "task": "task-24",
   "raw": {
     "b01": {
@@ -101,8 +101,8 @@
     "summary": "B04 原归因过强：重装已新建 unins001 并更新注册表；脚本硬编码 unins000 跑的是陈旧路径；真实路径未测；真实异常=中断遗留部分 uninstaller+重装未清理陈旧 unins000（双卸载器/恢复清理不完整）"
   },
   "next": [
-    "重启 VM（已 clean）→ 跑 v3.1（约 2–3min；PS Direct 或 guest 控制台）；回传 b04-repro/（progress.log/partial/final/unins-*.log）",
-    "P19d：registry 已见 unins000* 残留（P1 条件）；Start Menu 路径确认；最终 P1/P2 定级",
+    "重启 VM→guest 控制台跑 v4 Mode A（约 60–90s）→ Mode B；回传 b04-repro-v4/（progress/result/unins 日志）",
+    "P19d：A 注册表 unins001 + B Start Menu target 的真实 residual/unins*；P1 条件=真实路径失败或残留 unins*；P0 不成立",
     "B04 保持 PARTIAL+候选、不关闭；F-03/F-02 OPEN；不写 29/29；P0 不 waiver"
   ],
   "repro_v2_hang_v3": {
@@ -122,5 +122,37 @@
     "log": "docs/l9.5/verify-winfi-b04-repro-v2-partial-log.txt（4,922B；SHA b9d21cbd…）",
     "archive": "Man大文件/winfi-round2-2026-12-24/b04-repro-v2-partial/（b04-repro-v2.log + unins-fresh.log + unins-A-registry.log + SHA256SUMS）",
     "finding": "A registry unins001 exit0 但残留 unins000.exe/.dat + prefix → P19c P1 条件；fresh clean；A stale exit1；B 未执行（v3.1 待）"
+  },
+  "repro_v31_hang_v4": {
+    "at": "2026-12-24T12:2x+08:00",
+    "v31_hang": {
+      "observed": "09:05:01 helper 启动；09:05:02 PSDirect opened；09:05:03 script copied；progress：09:05:06 baseline clean → 09:05:07 fresh install → 09:05:33 fresh uninstall via registry → 09:05:41 uninstall[fresh] done exit=0/1s/prefix=False/uninsFiles=；之后无进度；partial.json phase=fresh_install（11,537B；mtime 09:05:33）；console.out 同止；console.err 0B；09:11:03 外层 360s 超时 exited=false exit=-999；guest 进程被杀。",
+      "where": "停点：`Run-Uninstaller` 打出 done 之后、`Log Scenario A` 之前。路径：`Run-RegistryUninstall` return → `Save-State fresh_uninstall`（ConvertTo-Json + Set-Content；当时无 start/done 日志）→ Scenario A Log。无 stderr/无 progress → 无法证明是 Save-State（含 fresh_uninstall 的 log_tail/大对象）还是 return/PSDirect 重定向控制台/句柄继承/文件路径停顿；端到端 PSDirect 无分段输出。",
+      "hypotheses": [
+        "Save-State：ConvertTo-Json/Set-Content 对含 log_tail 的 fresh_uninstall 状态/文件句柄停顿（无日志无法确认）",
+        "PS Direct 重定向控制台/子进程句柄继承（Inno uninstaller）导致 PowerShell 子进程/PSDirect 停顿（console.err 空）",
+        "guest 控制台/PowerShell 会话停滞（VM 后续 shell 卡住）"
+      ],
+      "not_concluded": "v3.1 挂起的唯一根因未能最终定案；fresh 安装/卸载 clean 证据有效。v4 以分段、短步、无大对象、每步日志/Save 前后日志、guest 控制台运行来规避并可定位。"
+    },
+    "v4": {
+      "script": "scripts/verify-winfi-b04-repro.ps1（v4；PS parse OK；已复制夹具目录）",
+      "changes": [
+        "拆分 -Mode A / -Mode B（各自独立，约 60–90s；ModeBudgetSec=120）；-Mode All 可选",
+        "不再跑 fresh 对照（fresh 安装/注册表卸载 clean 已有 v3.1 partial/早前 raw）；A/B 直接 interrupt→reinstall→真实路径",
+        "状态只含小对象：不存 log_tail/不存大日志；每步 Save 且 Save 前后写 progress；每步/每进程 start/done 日志",
+        "poll unins 只查文件名（不 hash）；install 后 settle 1.2s 再枚举/安全 hash（3×重试 + FileShare.ReadWrite；锁定→sha256=null/locked，永不 throw）",
+        "每进程硬超时+Kill（stale 8s/卸载 20s/安装 75s；poll 8×0.5s；kill 前重装等待；reinstall 重试 1 次）；Get-UninsFiles/Get-Residual/Snap/cleanup 全 try/catch 不抛",
+        "启动自动清残留；结束清理；硬预算 120s/mode；超出跳过并记录；不执行 .lnk/UI（B 读快捷方式 target 后 /VERYSILENT；interactive_click=false）",
+        "输出：b04-repro-v4/progress-<mode>.log、result-<mode>.json (+.partial.json)、unins-<mode>-*.log；每步立即落盘"
+      ],
+      "modes": {
+        "A": "interrupt→reinstall（记录 unins*/注册表）→陈旧 unins000 对照→真实注册表 UninstallString（unins001）→residual/unins*",
+        "B": "interrupt→reinstall→读 Start Menu Uninstall 快捷方式 target（COM）→target /VERYSILENT→residual/unins*"
+      },
+      "run": "VM 重启（C:\\ManVM\\winfi-vm-restart.ps1；密码 123456；夹具 WinFI-R2V2 在）→ 复制 v4 到 WinFI-R2V2 → **建议 guest 控制台直接运行**（可见进度）：powershell -NoProfile -ExecutionPolicy Bypass -File .\\verify-winfi-b04-repro.ps1 -Mode A -FixturesDir C:\\Users\\man\\Desktop\\WinFI-R2V2；然后 -Mode B；输出 b04-repro-v4\\ 回传。若 PSDirect：每 mode 单独跑、外层超时 150s，超时也回传 b04-repro-v4\\（progress 每步落盘）。",
+      "target_evidence": "A=古旧 unins000 对照 + 注册表 unins001 真实路径 residual/unins*；B=Start Menu target 真实路径 residual/unins*"
+    },
+    "b04_status": "B04 保持 PARTIAL+候选（不关闭）；P1 条件：真实路径失败或真实卸载后残留 unins*（v2 partial A registry unins001 exit0 但残留 unins000.exe/.dat 已构成 P1 证据候选；v4 复核 A/B）；P0 不成立；FI-FIND-05/IR-41 待 P19d；不写\"产品卸载失败/重装未修复\"；不写 29/29；F-03/F-02 OPEN；P0 不 waiver；L2"
   }
 }

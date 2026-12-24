@@ -384,3 +384,9 @@
 - **partial 证据（重要）**：fresh clean（exit0/1s/全清）；A stale unins000 exit1 全残留；**A 注册表真实路径 unins001 exit0/waited=90s 但残留 `unins000.dat,unins000.exe` + prefix**（uninser log: Removed all? Yes；目录删除失败 145 因陈旧 unins000*）→ **满足 P19c 的 P1 条件（真实卸载后残留 unins*；P1 证据候选，最终 P19d/Lead/independent）**；B（Start Menu）未执行。
 - **v3.1**（`scripts/verify-winfi-b04-repro.ps1`；PS parse OK）：安全 `Get-FileSha`（重试/FileShare.ReadWrite/失败记 null+locked/永不 throw）；Get-UninsFiles/Get-Residual/Snap/清理不抛；重装前 Kill+等待+失败重试；其余同 v3（不执行 `.lnk`/UI；硬超时；增量 progress/partial；自动清理；预算 280s）；**待跑→P19d**。
 - B04 保持 PARTIAL+候选（不关闭）；29FI 27/2、readiness 4/24 不变；F-03/F-02 OPEN；不写 29/29；P0 不 waiver；L2。
+
+### B04-V31-HANG-V4（v3.1 挂起复盘 + v4 分段短版；2026-12-24 12:2x）
+
+- **v3.1 挂起**：09:05:41 `uninstall[fresh] done` 后停（partial phase=fresh_install；11,537B）；停点=Run-RegistryUninstall return→Save-State→Scenario A 之间；console.err 0B；根因未定案；fresh 安装/卸载 clean 有效；partial 归档 `b04-repro-v31-partial/`。
+- **v4** `scripts/verify-winfi-b04-repro.ps1`：Mode A（陈旧 unins000 对照→注册表 unins001）/ Mode B（开始菜单快捷方式 target silent）；各约 60–90s；无 fresh 对照；无 log_tail/大状态；每步+Save 前后日志；安全 hash；硬超时+Kill；预算 120s；自动清理；待重启 VM/guest 控制台跑→**P19d**。
+- P19d 定级：A registry 已有 unins000* 残留（P1 条件证据）；v4 复核 A/B；真实路径失败或残留 unins*→**P1**；P0 不成立；B04 保持 PARTIAL+候选、不关闭；FI-FIND-05/IR-41 待 P19d；29FI 27/2、readiness 4/24 不变；F-03/F-02 OPEN；不写 29/29；P0 不 waiver；L2。

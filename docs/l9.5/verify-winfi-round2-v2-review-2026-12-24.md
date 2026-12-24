@@ -62,3 +62,18 @@
   - 其余同 v3：不执行 `.lnk`/UI（快捷方式 target `/VERYSILENT`；`interactive_click=false`）；硬超时+Kill（stale 8s/卸载 25s/安装 90s）；**每步 `progress.log`+`.partial.json`**；启动自动清残留；`MaxSeconds=280`；A=陈旧 unins000 对照→注册表 unins001；B=开始菜单快捷方式 target（silent）；记录 residual/unins* 残留。
 - **跑法**：VM 已 clean、夹具在 `WinFI-R2V2`；跑 v3.1（约 2–3min；PS Direct 或 guest 控制台；建议外层超时 360s，超时也回传 `b04-repro\`：`progress.log`/`*.partial.json`/`unins-*.log`）→ 回传 → **P19d**。
 - **状态**：B04 保持 PARTIAL+候选（FI-FIND-05；P1 证据候选）；29FI 27/2、readiness 4/24 不变；F-03/F-02 OPEN；C+3 冻结/不发布；不写 29/29；P0 不 waiver；L2。
+
+---
+
+## 6. B04 repro v3.1 挂起复盘 + v4（分段短版；2026-12-24 12:1x–12:2x）
+
+- **v3.1 挂起事实（partial 回收）**：`C:\ManVM\winfi-b04-repro-v31\`（归档 `Man大文件\winfi-round2-2026-12-24\b04-repro-v31-partial\`；docs 副本 `verify-winfi-b04-repro-v31-progress.txt`/`-console.txt`）：helper 09:05:01 启动、09:05:02 PSDirect opened、09:05:03 script copied；progress：09:05:06 baseline clean → 09:05:07 fresh install → 09:05:33 fresh uninstall via registry → **09:05:41 `uninstall[fresh] done: exit=0/1s/prefix=False/uninsFiles=`** → **之后无进度**；`partial.json` phase=`fresh_install`（11,537B；mtime 09:05:33）；console.out 同止、console.err 0B；09:11:03 外层 360s 超时（exited=false/exit=-999）→ guest 进程被杀。
+- **停点定位**：`Run-Uninstaller` 打出 done 之后、`Log Scenario A` 之前。代码路径：`Run-RegistryUninstall` return → **`Save-State 'fresh_uninstall'`**（当时 ConvertTo-Json+Set-Content，无 start/done 日志）→ Scenario A Log。无 stderr/无进度 → **无法证明**是 Save-State（含 `fresh_uninstall` 的 `log_tail`/大对象）还是 return/PS Direct 重定向控制台/句柄继承/文件路径停顿；端到端 PSDirect 无分段输出。**v3.1 唯一根因未最终定案**；fresh 安装/注册表卸载 clean 证据有效。
+- **v4（分段短版；`scripts/verify-winfi-b04-repro.ps1`；PS parse OK；已复制夹具目录）**：
+  - **拆分 `-Mode A` / `-Mode B`**（各自独立，约 60–90s；`ModeBudgetSec=120`；`-Mode All` 可选）；**不再跑 fresh 对照**（已有 v3.1 partial/早前 raw 的 fresh clean）。
+  - **A**：interrupt→reinstall（记录 unins*/注册表）→**陈旧 unins000 对照**→**真实注册表 `UninstallString`（unins001）**→residual/unins*；**B**：interrupt→reinstall→读 Start Menu Uninstall 快捷方式 target（COM）→target `/VERYSILENT`（`interactive_click=false`；不执行 `.lnk`/UI）→residual/unins*。
+  - **可定位**：每步/每进程 start/done 日志；**Save 前后写 progress**；**状态只含小对象（不存 log_tail/大日志）**；逐步 `result-<mode>.partial.json` + final；即使卡住也能看到最后一步。
+  - **防锁/防挂**：poll unins 只查文件名（不 hash）；install 后 settle 1.2s 再安全 hash（3×重试 + FileShare.ReadWrite；锁定→sha256=null/locked，永不 throw）；`Get-UninsFiles`/`Get-Residual`/`Snap`/cleanup 全 try/catch；每进程硬超时+Kill（stale 8s/卸载 20s/安装 75s/poll 8×0.5s）；reinstall 前 Kill+等待+失败重试 1 次；自动清残留；结束清理；预算 120s/mode。
+  - **跑法**：VM 重启（`C:\ManVM\winfi-vm-restart.ps1`；密码 123456；夹具 WinFI-R2V2 在）→ 复制 v4 → **建议 guest 控制台直接运行**：
+    `powershell -NoProfile -ExecutionPolicy Bypass -File .\verify-winfi-b04-repro.ps1 -Mode A -FixturesDir C:\Users\man\Desktop\WinFI-R2V2`；再 `-Mode B`；输出 `b04-repro-v4\`（progress/result/unins 日志）回传。若 PSDirect：每 mode 单独跑、外层超时 150s，超时也回传 `b04-repro-v4\`。
+- **P19d 定级（verify 意见）**：既有 v2 partial：A 注册表 `unins001` 卸载 exit0 但残留 `unins000.exe/.dat` + prefix → **P1 条件（真实卸载后残留 unins*）；P1 证据候选**；v4 复核 A（注册表 unins001）与 B（Start Menu target）的真实 residual/unins*：真实路径失败或残留 unins* → **P1**；若 B 干净但 A 仍残留 → 仍 **P1**（真实注册表路径残留）；P0 不成立；FI-FIND-05/IR-41 定级由 P19d/Lead/independent；**B04 保持 PARTIAL+候选、不关闭**；不写"产品卸载失败/重装未修复"（卸载本身成功，问题是陈旧 unins000* 残留/恢复清理不完整）；不写 29/29；F-03/F-02 OPEN；P0 不 waiver；L2。

@@ -1,0 +1,8 @@
+﻿=== B04 repro v3.1 run 2026-12-24 09:05:01 ===
+09:05:02 PSDirect opened
+09:05:03 v3.1 script copied
+09:11:03 v3.1 result: {"exited":false,"exit":-999,"admin":true,"user":"desktop-a0rk64t\\man","PSComputerName":"Man-F04-Win11-BIOS","RunspaceId":"950d4a8a-4868-4d95-afea-7e859a2df0ab","PSShowComputerName":true}
+09:11:03 guest result files: progress.log, unins-fresh.log, v31-console.err.log, v31-console.out.log, winfi-b04-repro-result.partial.json
+09:11:04 copied 5 files to C:\ManVM\winfi-b04-repro-v31
+09:11:05 progress tail saved
+09:11:05 done

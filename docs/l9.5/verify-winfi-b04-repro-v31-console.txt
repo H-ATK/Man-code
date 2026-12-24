@@ -1,0 +1,8 @@
+[09:05:06] baseline-before: {"prefix":false,"uninsFiles":[],"pathMan":[],"menu":[],"reg":[]}
+[09:05:07] pre-clean Man leftovers
+[09:05:07] cleanup: filtered PATH
+[09:05:07] baseline-after-clean: {"prefix":false,"uninsFiles":[],"pathMan":[],"menu":[],"reg":[]}
+[09:05:07] fresh: install C3
+[09:05:33] fresh: uninstall via registry target
+[09:05:33] uninstall[fresh] start (registry-UninstallString-silent): C:\Users\man\AppData\Local\Programs\Man\unins000.exe (wait 25s)
+[09:05:41] uninstall[fresh] done: exit=0 timedOut=False waited=1s prefix=False uninsFiles=

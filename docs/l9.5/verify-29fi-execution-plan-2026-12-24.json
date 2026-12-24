@@ -1,6 +1,6 @@
 {
   "schema": "man-29fi-execution-plan/v1",
-  "generated_at": "2026-12-24T09:3x+08:00",
+  "generated_at": "2026-12-24T12:2x+08:00",
   "operator": "并行 AI-2 verify-release (task-14)",
   "basis": "29 例 FI 目录（verify-fault-injection-cases-2026-12-22.json；18 破坏性/11 只读）+ 用户 2026-12-23 16:15 “全按建议来” 恢复 + Lead 指示（29 FI 执行计划/可执行项；F-02 断电/磁盘满配合；不默认 waiver；P0 不 waiver）",
   "catalog": "docs/l9.5/verify-fault-injection-cases-2026-12-22.json（保留原样；本计划不改目录）",
@@ -1113,8 +1113,8 @@
     }
   },
   "window_round2": {
-    "at": "2026-12-24T09:3x+08:00",
-    "status": "B01 手工 + v2 完成；P19c/D150 更正 B04 归因；**v2 partial 回收（实际卡点=hash 锁定 unins001.dat，非 .lnk；A registry unins001 exit0 但残留 unins000* → P1 条件；B 未执行）；v3.1 已修（安全 hash/不抛/重装重试）；待跑→P19d**；B04 保持 PARTIAL+候选；29FI 27/2",
+    "at": "2026-12-24T12:2x+08:00",
+    "status": "恢复后：v3.1 挂起复盘（停点 fresh uninstall 之后/Save-State 前后；partial 已归档）；**v4 分段短版就绪**（Mode A/B；无 fresh；无 log_tail；每步/Save 前后日志；安全 hash；硬超时；预算 120s）；待重启 VM/guest 控制台跑→P19d；B04 保持 PARTIAL+候选；29FI 27/2",
     "fixtures": "Man大文件/winfi-round2-2026-12-24/（C3 0.1.0、C2、0.1.1 verify-only 9856abc1…、C2-CORRUPT、C3 full/portable；SHA256SUMS/README）",
     "runbook": "verify-winfi-round2-runbook-2026-12-24.md",
     "script": "scripts/verify-winfi-round2.ps1（PS parse OK；B02/B03/B04/D01/E03-Windows 自动；B01 -CollectB01）",
@@ -1131,9 +1131,9 @@
     "run1_review": "verify-winfi-round2-raw-review-2026-12-24.{md,json}",
     "v2_script": "scripts/verify-winfi-round2.ps1（v2：WorkingDirectory/uninstaller poll/Clean-Baseline/E03 baseline build/doctor fails/hello cleanup；PS parse OK）",
     "pending": [
-      "跑 v3.1（约 2–3min；PS Direct 或 guest 控制台；回传 b04-repro/）→ P19d（registry 已见 unins000* 残留→P1 条件；Start Menu 确认）",
-      "P19d 定级（P1 证据候选/P2；Lead/independent）",
-      "B04 不关闭；E03 仍 PARTIAL（可选补 ucrt/CRT）"
+      "重启 VM；guest 控制台跑 v4 Mode A→Mode B（各约 60–90s；或 PSDirect 每 mode 超时 150s）→ 回传 b04-repro-v4/（progress/result/unins 日志）",
+      "P19d：A 注册表 unins001 + B Start Menu target 的 residual/unins*；P1 条件=真实路径失败或残留 unins*；P0 不成立",
+      "B04 不关闭；E03 仍 PARTIAL"
     ],
     "b04_repro": "scripts/verify-winfi-b04-repro.ps1（v3；PS parse OK；待 Lead/用户）；v2 挂起复盘见 verify-winfi-round2-v2-review-2026-12-24.* §5"
   },
@@ -1243,15 +1243,17 @@
     }
   },
   "winfi_round2_v2_review": {
-    "at": "2026-12-24T09:3x+08:00",
+    "at": "2026-12-24T12:2x+08:00",
     "status": "B04 归因更正（P19c 9cb4c11f/D150）：中断遗留陈旧 unins000；重装新建 unins001/注册表→unins001；脚本硬编码 unins000 跑陈旧路径；真实路径未测；FI-FIND-05 候选 P2（P1 if confirmed；P0 不成立）；IR-41 [P2] 候选；B04 保持 PARTIAL；29FI 27/2；repro v2 待跑；不写 29/29",
     "raw_b01_sha256": "72fc55413131da26a02785a5e778dc45759df05a37f49886eaf6387886a9176d",
     "raw_v2_sha256": "c9f5168611c9376455241f30c5cb83f69435af73eb71a71a25245dce38bf420c",
-    "b04_repro": "scripts/verify-winfi-b04-repro.ps1（v3.1：安全 Get-FileSha/不抛/重装重试；PS parse OK；待跑）",
+    "b04_repro": "scripts/verify-winfi-b04-repro.ps1（v4：Mode A/B 分段；无 fresh 对照；无 log_tail/大状态；每步+Save 前后日志；安全 hash；硬超时；预算 120s/mode；PS parse OK；待跑）",
     "review": "verify-winfi-round2-v2-review-2026-12-24.{md,json}",
     "old_repro": "08:36 启动（硬编码 unins000；陈旧路径对照）；结果回后照收",
     "p19c": "9cb4c11f；v21 41 发现/OPEN 8（P0 3；P2 5：IR-28/29/35/38/41）",
     "repro_v2_hang": "实际根因=Get-UninsFiles 对锁定的 unins001.dat 做 Get-FileHash → null → terminating error（非 .lnk）；partial 回收：A registry unins001 exit0 残留 unins000.exe/.dat（P1 条件）；B 未执行",
-    "b04_partial": "docs/l9.5/verify-winfi-b04-repro-v2-partial-log.txt + Man大文件/winfi-round2-2026-12-24/b04-repro-v2-partial/"
+    "b04_partial": "docs/l9.5/verify-winfi-b04-repro-v2-partial-log.txt + Man大文件/winfi-round2-2026-12-24/b04-repro-v2-partial/",
+    "repro_v31_hang": "v3.1 09:05:41 uninstall[fresh] done 后停；partial phase=fresh_install；停点=Run-RegistryUninstall return→Save-State→Scenario A 之间；无 stderr；根因未定案；v4 分段短版待跑",
+    "b04_status": "B04 保持 PARTIAL+候选；v2 partial A registry unins001 exit0 但残留 unins000.exe/.dat → P1 条件证据；v4 复核 A/B；P19d 定级；不关闭"
   }
 }
