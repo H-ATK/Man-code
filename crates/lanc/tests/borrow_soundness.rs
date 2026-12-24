@@ -2799,3 +2799,76 @@ fn mut_ref_copy_out_of_container_rejected() {
         &format!("{st}fn main() i64 {{\n    let mut z1: i64 = 3i64\n    let mut z2: i64 = 4i64\n    let mut sv = SV(vec_new())\n    vec_push(sv.v, &mut z1)\n    vec_push(sv.v, &mut z2)\n    let q: &mut i64 = &mut *sv.v[0]\n    let t: i64 = *vec_get(sv.v, 1usize)\n    *q = 7i64\n    return t\n}}\n"),
     );
 }
+
+// ---------------------------------------------------------------- B7-R8（新发现 P0 候选，IR-53 候选）：`&mut` 按值赋给字段/元素 未建立移动/重借用跟踪（重复独占别名）
+/// B7-R8（B7 八轮边界探测；R7 `663c0efa` 代码；rustc 1.100.1 对 HB/HA/IA 视为移动/重借用并跟踪）：
+/// **不能把 `&mut` 引用按值赋给字段/元素**——`w.r = q`（HB/KD）、`w.r = sv.v[0]`（HA）、`sv.v[0] = q`（IA）
+/// 旧均 exit 0：既未移动 `q`（q 仍可用），也未建重借用事实（w 仍活时写 `*q`/`z1` 被误允）→ 两个独占别名
+/// （KD：`w.r = q; *q=7; *w.r=6` 旧允；rustc 拒）。Man 仅跟踪 `w.r = &mut *q` 显式重借用
+/// （KA：`w.r=&mut *q; *q=7; *w.r=6` 旧已拒；JC：`w.r=&mut *q; *w.r=6; *q=7` 旧允、rustc 亦允）。
+/// 修：`check_mut_ref_copy_out` 目标扩为「任意 `&mut` 场所」——字段/元素目标 + `Use(&mut)`（源非编译期临时）
+/// → 拒「按值赋给字段/元素」；`VecGet` 进字段/元素 → 拒；显式重借用 RHS（`&mut y`/`&mut *q`）保持；
+/// 编译期临时（`w.r = &mut y` 落 temp）保持。
+/// 已知边界（记录，未改）：`*vec_get(sv.v,0)=6` 临时写（HE）、`*vec_get` 同元素读（ID）仍允；KC `sv.v[0]=&mut *q`
+/// （w 先用后 q）仍保守拒（rustc 或允）。
+#[test]
+fn mut_ref_assign_to_field_or_elem_rejected() {
+    let rej = |name: &str, src: &str, needle: &str| {
+        let s = format!("{HEADER}\n{src}");
+        let (ok, err) = check(name, &s);
+        assert!(!ok, "[{name}] 应被拒绝：\n{s}");
+        assert!(
+            err.contains("E-BORROW-CONFLICT") && err.contains(needle),
+            "[{name}] 应含 E-BORROW-CONFLICT/{needle}：{err}"
+        );
+    };
+    let acc = |name: &str, src: &str| {
+        let s = format!("{HEADER}\n{src}");
+        let (ok, err) = check(name, &s);
+        assert!(ok, "[{name}] 不应被拒绝：{err}\n{s}");
+    };
+    let st = "struct SV {\n    v: Vec<&mut i64>\n}\nstruct WR {\n    r: &mut i64\n}\n";
+    // HB：`w.r = q` 后 q 仍可用 → 拒
+    rej(
+        "b7r8_field_assign_from_local_q",
+        &format!("{st}fn main() i64 {{\n    let mut z1: i64 = 3i64\n    let mut y: i64 = 2i64\n    let mut sv = SV(vec_new())\n    vec_push(sv.v, &mut z1)\n    let mut w = WR(&mut y)\n    let q: &mut i64 = &mut *sv.v[0]\n    w.r = q\n    *w.r = 6i64\n    *q = 7i64\n    return 0\n}}\n"),
+        "按值赋给字段/元素",
+    );
+    // KD：`w.r = q` 后先写 *q 再写 *w.r（w 仍活）→ 拒
+    rej(
+        "b7r8_field_assign_q_write_before_w",
+        &format!("{st}fn main() i64 {{\n    let mut z1: i64 = 3i64\n    let mut y: i64 = 2i64\n    let mut w = WR(&mut y)\n    let q: &mut i64 = &mut z1\n    w.r = q\n    *q = 7i64\n    *w.r = 6i64\n    return 0\n}}\n"),
+        "按值赋给字段/元素",
+    );
+    // HA：`w.r = sv.v[0]`（元素 &mut 复制进字段）→ 拒
+    rej(
+        "b7r8_field_assign_from_elem",
+        &format!("{st}fn main() i64 {{\n    let mut z1: i64 = 3i64\n    let mut y: i64 = 2i64\n    let mut sv = SV(vec_new())\n    vec_push(sv.v, &mut z1)\n    let mut w = WR(&mut y)\n    w.r = sv.v[0]\n    *w.r = 6i64\n    z1 = 7i64\n    return 0\n}}\n"),
+        "按值赋给字段/元素",
+    );
+    // IA：`sv.v[0] = q`（元素槽赋 &mut 局部）→ 拒
+    rej(
+        "b7r8_elem_slot_assign_from_local_q",
+        &format!("{st}fn main() i64 {{\n    let mut z1: i64 = 3i64\n    let mut z2: i64 = 4i64\n    let mut y: i64 = 2i64\n    let mut sv = SV(vec_new())\n    vec_push(sv.v, &mut z1)\n    vec_push(sv.v, &mut z2)\n    let q: &mut i64 = &mut y\n    sv.v[0] = q\n    *sv.v[0] = 6i64\n    *q = 7i64\n    return 0\n}}\n"),
+        "按值赋给字段/元素",
+    );
+    // KA：显式重借用 `w.r = &mut *q` 后先写 *q（w 仍活）→ 既有重借用事实仍拒
+    rej(
+        "b7r8_field_reborrow_q_write_while_w",
+        &format!("{st}fn main() i64 {{\n    let mut z1: i64 = 3i64\n    let mut y: i64 = 2i64\n    let mut w = WR(&mut y)\n    let q: &mut i64 = &mut z1\n    w.r = &mut *q\n    *q = 7i64\n    *w.r = 6i64\n    return 0\n}}\n"),
+        "q.*",
+    );
+    // 允许：显式重借用 `w.r = &mut *q`，w 先死后用 q（JC，rustc 允）；`w.r = &mut y` 基线；局部重借用（JA，rustc 允）
+    acc(
+        "b7r8_field_reborrow_w_dead_then_q_allowed",
+        &format!("{st}fn main() i64 {{\n    let mut z1: i64 = 3i64\n    let mut y: i64 = 2i64\n    let mut w = WR(&mut y)\n    let q: &mut i64 = &mut z1\n    w.r = &mut *q\n    *w.r = 6i64\n    *q = 7i64\n    return 0\n}}\n"),
+    );
+    acc(
+        "b7r8_field_assign_reborrow_literal_allowed",
+        &format!("{st}fn main() i64 {{\n    let mut z1: i64 = 3i64\n    let mut y: i64 = 2i64\n    let mut w = WR(&mut z1)\n    let q: &mut i64 = &mut *w.r\n    w.r = &mut y\n    *q = 6i64\n    return 0\n}}\n"),
+    );
+    acc(
+        "b7r8_local_reborrow_allowed",
+        &format!("{st}fn main() i64 {{\n    let mut z1: i64 = 3i64\n    let q: &mut i64 = &mut z1\n    let r: &mut i64 = &mut *q\n    *r = 1i64\n    *q = 2i64\n    return 0\n}}\n"),
+    );
+}

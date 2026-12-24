@@ -3867,17 +3867,24 @@ fn check_mut_ref_copy_out(
             );
         }
     }
-    // ② 目标为具名 `&mut` 局部：从容器元素/字段/下标复制（`let r = sv.v[0]`、`let r = w.r`、数组 for-each 循环变量）。
-    if !place.projections.is_empty() {
+    // ② 目标为 `&mut` 场所：局部或字段/元素（`let r = sv.v[0]`、`let r = w.r`、`w.r = q`、`w.r = sv.v[0]`、
+    //    `sv.v[0] = q`、`w.r = vec_get(..)`、数组 for-each 循环变量）。
+    let target_ty = place_ty_of(f, place)?;
+    if !is_mut_ref(target_ty) {
         return None;
     }
     let tl = place.local.0;
-    let lt = f.locals.get(tl as usize)?;
-    if !is_mut_ref(lt.ty) || lt.name == "tmp" {
-        return None;
-    }
+    let tname = f
+        .locals
+        .get(tl as usize)
+        .map(|l| l.name.as_str())
+        .unwrap_or("");
+    let target_is_local = place.projections.is_empty();
+    let target_named = target_is_local && tname != "tmp";
+    let target_projected = !target_is_local;
+    let target_txt = render_place(place, f);
     match value {
-        Rvalue::Use(src) if !src.projections.is_empty() => {
+        Rvalue::Use(src) => {
             if env_root(src.local.0) {
                 return None;
             }
@@ -3886,32 +3893,81 @@ fn check_mut_ref_copy_out(
                 return None;
             }
             let src_txt = render_place(src, f);
-            Some(
-                Diagnostic::error(
-                    codes::BORROW_CONFLICT,
-                    f.span,
-                    format!(
-                        "不能复制 `&mut` 引用（`{src_txt}`）：容器元素/字段/下标里的 `&mut` 复制出来会得到两个独占别名"
+            if target_named {
+                if src.projections.is_empty() {
+                    // 局部 `&mut` 复制（`let r = q` / `r = q`）由既有「`&mut` 不能直接复制」规则处理。
+                    return None;
+                }
+                Some(
+                    Diagnostic::error(
+                        codes::BORROW_CONFLICT,
+                        f.span,
+                        format!(
+                            "不能复制 `&mut` 引用（`{src_txt}`）：容器元素/字段/下标里的 `&mut` 复制出来会得到两个独占别名"
+                        ),
+                    )
+                    .with_help(
+                        "改用显式重借用 `&mut *place`（受借用检查）；共享 `&`/`&dyn` 仍可复制；或移动/借用遍历容器",
                     ),
                 )
-                .with_help(
-                    "改用显式重借用 `&mut *place`（受借用检查）；共享 `&`/`&dyn` 仍可复制；或移动/借用遍历容器",
-                ),
-            )
+            } else if target_projected {
+                // B7-R8：`&mut` 按值赋给字段/元素（`w.r = q`、`w.r = sv.v[0]`、`sv.v[0] = q`）——
+                // 既不是移动（q 未失效）也不是显式重借用（无借用事实），旧允许 → 两个独占别名
+                // （`w.r = q; *q=7; *w.r=6` 等 FN；rustc 视为重借用/移动并受借用检查）。
+                // 编译期临时（`w.r = &mut y` / `w.r = &mut *q` 落 temp）保持允许（既有重借用规则已跟踪）。
+                let src_is_tmp = f
+                    .locals
+                    .get(src.local.0 as usize)
+                    .is_some_and(|l| l.name == "tmp");
+                if src_is_tmp {
+                    return None;
+                }
+                Some(
+                    Diagnostic::error(
+                        codes::BORROW_CONFLICT,
+                        f.span,
+                        format!(
+                            "不能把 `&mut` 引用（`{src_txt}`）按值赋给字段/元素（`{target_txt}`）：不会建立移动/重借用跟踪，会得到两个独占别名"
+                        ),
+                    )
+                    .with_help(
+                        "改用显式重借用 `&mut *q`（受借用检查；已跟踪），或移动整个持有者；`w.r = &mut y` 形式仍允许",
+                    ),
+                )
+            } else {
+                None
+            }
         }
-        Rvalue::VecGet { .. } => Some(
-            Diagnostic::error(
-                codes::BORROW_CONFLICT,
-                f.span,
-                format!(
-                    "不能把 `Vec<&mut T>` 的元素复制出来（`vec_get` / 按值 for-each 循环变量 `{}`）：会得到两个独占别名",
-                    local_name(f, tl)
-                ),
-            )
-            .with_help(
-                "改用 `&mut *v[i]` 重借用（受借用检查）或 `for x in &v` 借用遍历；Vec 不消费元素（D63）",
-            ),
-        ),
+        Rvalue::VecGet { .. } => {
+            if target_named {
+                Some(
+                    Diagnostic::error(
+                        codes::BORROW_CONFLICT,
+                        f.span,
+                        format!(
+                            "不能把 `Vec<&mut T>` 的元素复制出来（`vec_get` / 按值 for-each 循环变量 `{}`）：会得到两个独占别名",
+                            local_name(f, tl)
+                        ),
+                    )
+                    .with_help(
+                        "改用 `&mut *v[i]` 重借用（受借用检查）或 `for x in &v` 借用遍历；Vec 不消费元素（D63）",
+                    ),
+                )
+            } else if target_projected {
+                Some(
+                    Diagnostic::error(
+                        codes::BORROW_CONFLICT,
+                        f.span,
+                        format!(
+                            "不能把 `Vec<&mut T>` 的元素复制进字段/元素（`{target_txt}`）：会得到两个独占别名"
+                        ),
+                    )
+                    .with_help("改用 `&mut *v[i]` 重借用（受借用检查）；Vec 不消费元素（D63）"),
+                )
+            } else {
+                None
+            }
+        }
         _ => None,
     }
 }

@@ -157,6 +157,13 @@
 - **回归**：`crates/lanc/tests/const_array_len.rs`（17 负例）、`crates/lanc/tests/const_len_expr.rs`（表达式正例 + 22 负例）、`l-types` 单测、`const_eval_ops.rs`/`const_eval_float_cast.rs`（共享语义）、`grammar_contract`（G-S-27..30）。
 - **证据**：`docs/l9.5/gl-11a-const-array-len-2026-12-19.md`、`docs/l9.5/gl-11a-const-len-expr-2026-12-19.md`、21 §253/§254。
 
+## P-201（B7-R8，新 P0/IR-53 候选）：`&mut` 按值赋给字段/元素 未建立移动/重借用跟踪（重复独占别名）
+- **缺陷（FN；rustc 对 HB/HA/IA 视为移动/重借用并跟踪）**：`w.r = q`（HB/KD）、`w.r = sv.v[0]`（HA）、`sv.v[0] = q`（IA）旧 exit 0——既未移动 q（q 仍可用）也未建重借用事实（w 活时不冲突）→ 两个独占别名；`w.r = q; *q=7; *w.r=6`（KD）旧允；根因：Man 只跟踪显式重借用 `w.r = &mut *q`（KA 拒/JC 允），`Rvalue::Use(&mut)` 赋给字段/元素未跟踪。
+- **修**：`check_mut_ref_copy_out` 目标扩为任意 `&mut` 场所——字段/元素目标 + `Use(&mut)`（源非 temp）→ 拒「按值赋给字段/元素」；`VecGet` 进字段/元素 → 拒；显式重借用/`&mut y` 临时保持（KA 拒/JC 允/K4 允）；局部复制仍由既有规则拒。
+- **坑**：① 不能拒编译期临时源（`w.r = &mut y`/`&mut *q` 落 temp；否则 K4 破坏）；② `w.r = &mut *q` 保持允许（JC 允=rustc 允；KA 拒=rustc 拒）；③ HB/HA/IA rustc 允（重借用+w先死）→ Man 保守拒（记录；可用 `&mut *q`）；④ KC 保守拒；⑤ HE `*vec_get(v,0)=6`/ID 读临时未改（记录）；⑥ 计数：borrow 77→78、tests 1810、snapshot 1814/6/1808/1810、B2 78、manifest 1810；⑦ 新 P0 待 Lead/independent 登记（暂记 IR-53 候选）；IR-52/48..51 候选待登记；IR-47 已 CLOSED（P26 80d14220/v36）；R23–R28/B7-R1..R8 不进 C+4。
+- **测试**：`mut_ref_assign_to_field_or_elem_rejected`（5 拒+3 允）；borrow 78/78；closure 7/7；dyn_storage 3/3；R-12 11/11（binary sha `10739A36…`）；示例 19 正确；全部回归 + checks vec_ 38 过；clippy 通过。
+- **位置**：`crates/l-borrow/src/check.rs`、`crates/lanc/tests/borrow_soundness.rs`；证据 `docs/l9.5/ir-53-r8-mut-ref-assign-field-elem-2026-12-25.md`；21 §437；B7 台账 R8。
+
 ## P-200（B7-R7，新 P0/IR-52 候选）：`&mut` 引用从容器元素/字段/下标按值复制出来（重复独占别名）
 - **缺陷（FN；rustc 拒 E0507/E0499/E0506）**：`let r: &mut i64 = sv.v[0]`（两次复制 DB/复制后写根 DC）、`let r = w.r`（EC）、`g(sv.v[0])`（EB）、`let r = vec_get(sv.v,0)`（DE）、`for x in v`（Vec<&mut> 按值 for-each 循环变量复制元素引用；BI/BJ/CC/CD）、`for x in a`（[&mut]；BL）→ 旧均 exit 0；根因：引用按值复制（Use 投影 / 实参 / VecGet）未视为复制 &mut 产生独占别名；Man 的 Vec 不消费（D63），按值 for-each 是复制元素引用。
 - **修**：`check_mut_ref_copy_out`（运行期 Assign 开头）：① Call 实参/Aggregate 字段为投影 `&mut` 场所 → 拒「按值复制出来」；② 具名 `&mut` 局部（name != "tmp"）← Use(投影 &mut) 或 VecGet → 拒；③ 闭包 env 排除（源根 `Ptr`/名 `__env*`）。
