@@ -3289,3 +3289,81 @@ fn match_arm_mut_ref_copy_rejected() {
         "fn main() i64 {\n    let mut z1: i64 = 3i64\n    let mut z2: i64 = 4i64\n    let mut k: i64 = 0i64\n    let q1: &mut i64 = &mut z1\n    let q2: &mut i64 = &mut z2\n    let r: &mut i64 = match k {\n        0i64 => &mut *q1,\n        _ => &mut *q2\n    }\n    *r = 6i64\n    *q1 = 7i64\n    *q2 = 8i64\n    return 0\n}\n",
     );
 }
+
+// ---------------------------------------------------------------- B7-R15（新发现 P0 候选，IR-59 候选）：闭包 env 捕获具名 `&mut` 局部后原局部仍可用 / 可再次捕获（与 env 别名）
+/// B7-R15（B7 十五轮边界探测；R14 `0506c5f5` 代码；rustc 1.100.1 闭包捕获 `&mut` 局部后为 move/借入，之后再写 `*q` 或二次捕获均拒）：
+/// **闭包 env 对具名 `&mut` 局部的捕获是复制（`_4 = aggregate (&mut i64,){copy q}`）**——捕获后原 `q` 仍可使用、
+/// 且可被多个闭包捕获：`f=||{*q=7}; f(); *q=6`（CL3）、`f=||{*q=7}; *q=6; f()`（CL3b）、两个闭包都捕获 q（CL3c）、
+/// 只读闭包 `||{return *q}` 后 `*q=6`（TA）→ 旧均 exit 0（FN；与 env 中的 `&mut` 同时活）。
+/// 根因：闭包捕获在 MIR 是把具名 `&mut` 局部 copy 进 env 内层聚合（P6 因目标内部名/闭包 env 豁免跳过）；
+/// 捕获后未移动 `q`、未建借用事实。
+/// 修：`check_closure_mut_capture`（独立于 facts，早退前）——① 同一具名 `&mut` 局部被第二个闭包捕获 → 拒
+/// 「不能再次被另一个闭包捕获」；② 捕获后任何对该局部的使用（`*q` 写/读、传参等；同块捕获前使用允许）→ 拒
+/// 「已被闭包捕获（env 复制了一份 `&mut`）…会与闭包 env 中的 `&mut` 形成两个独占别名」。
+/// 允许：捕获前使用（TD）、捕获后不再用 q（TE；f 可多次调用）、不同 `&mut` 局部各被一个闭包捕获（CL3e）、
+/// 字段/整结构捕获 `w`（TB；不在此规则）。
+/// 保守：CL3/CL3d（闭包最后一次使用后/闭包未用后再用 q；rustc NLL 允许）现一律拒。
+#[test]
+fn closure_mut_capture_alias_rejected() {
+    let rej = |name: &str, src: &str, needle: &str| {
+        let s = format!("{HEADER}\n{src}");
+        let (ok, err) = check(name, &s);
+        assert!(!ok, "[{name}] 应被拒绝：\n{s}");
+        assert!(
+            err.contains("E-BORROW-CONFLICT") && err.contains(needle),
+            "[{name}] 应含 E-BORROW-CONFLICT/{needle}：{err}"
+        );
+    };
+    let acc = |name: &str, src: &str| {
+        let s = format!("{HEADER}\n{src}");
+        let (ok, err) = check(name, &s);
+        assert!(ok, "[{name}] 不应被拒绝：{err}\n{s}");
+    };
+    // CL3：闭包捕获 q，调用 f() 后再写 *q → 拒
+    rej(
+        "b7r15_closure_capture_then_q_write",
+        "fn main() i64 {\n    let mut z1: i64 = 3i64\n    let q: &mut i64 = &mut z1\n    let f = || -> i64 {\n        *q = 7i64\n        return 0i64\n    }\n    let a: i64 = f()\n    *q = 6i64\n    return a\n}\n",
+        "已被闭包捕获",
+    );
+    // CL3b：捕获 q 后、再次调用 f 之前写 *q → 拒
+    rej(
+        "b7r15_closure_capture_q_write_before_f",
+        "fn main() i64 {\n    let mut z1: i64 = 3i64\n    let q: &mut i64 = &mut z1\n    let f = || -> i64 {\n        *q = 7i64\n        return 0i64\n    }\n    *q = 6i64\n    let a: i64 = f()\n    return a\n}\n",
+        "已被闭包捕获",
+    );
+    // CL3c：两个闭包都捕获同一 q → 拒
+    rej(
+        "b7r15_two_closures_same_q",
+        "fn main() i64 {\n    let mut z1: i64 = 3i64\n    let q: &mut i64 = &mut z1\n    let f = || -> i64 {\n        *q = 7i64\n        return 0i64\n    }\n    let g = || -> i64 {\n        *q = 8i64\n        return 0i64\n    }\n    let a: i64 = f()\n    let b: i64 = g()\n    return a + b\n}\n",
+        "不能再次被另一个闭包捕获",
+    );
+    // CL3d：闭包创建后未用，再写 *q（rustc NLL 允许；Man 保守拒）
+    rej(
+        "b7r15_closure_unused_then_q_conservative",
+        "fn main() i64 {\n    let mut z1: i64 = 3i64\n    let q: &mut i64 = &mut z1\n    let f = || -> i64 {\n        *q = 7i64\n        return 0i64\n    }\n    *q = 6i64\n    return 0i64\n}\n",
+        "已被闭包捕获",
+    );
+    // TA：只读闭包捕获 q 后写 *q → 拒
+    rej(
+        "b7r15_read_closure_capture_then_q_write",
+        "fn main() i64 {\n    let mut z1: i64 = 3i64\n    let q: &mut i64 = &mut z1\n    let f = || -> i64 { return *q }\n    let a: i64 = f()\n    *q = 6i64\n    return a\n}\n",
+        "已被闭包捕获",
+    );
+    // 允许：捕获前使用（TD）；捕获后不再用 q（TE）；不同 q 各一闭包（CL3e）；整结构捕获 w（TB，记录）
+    acc(
+        "b7r15_q_use_before_capture_allowed",
+        "fn main() i64 {\n    let mut z1: i64 = 3i64\n    let q: &mut i64 = &mut z1\n    *q = 1i64\n    let f = || -> i64 {\n        *q = 7i64\n        return 0i64\n    }\n    let a: i64 = f()\n    return a\n}\n",
+    );
+    acc(
+        "b7r15_q_unused_after_capture_allowed",
+        "fn main() i64 {\n    let mut z1: i64 = 3i64\n    let q: &mut i64 = &mut z1\n    let f = || -> i64 {\n        *q = 7i64\n        return 0i64\n    }\n    let a: i64 = f()\n    let b: i64 = f()\n    return a + b\n}\n",
+    );
+    acc(
+        "b7r15_two_closures_diff_q_allowed",
+        "fn main() i64 {\n    let mut z1: i64 = 3i64\n    let mut y: i64 = 2i64\n    let q: &mut i64 = &mut z1\n    let r: &mut i64 = &mut y\n    let f = || -> i64 {\n        *q = 7i64\n        return 0i64\n    }\n    let g = || -> i64 {\n        *r = 8i64\n        return 0i64\n    }\n    let a: i64 = f()\n    let b: i64 = g()\n    return a + b\n}\n",
+    );
+    acc(
+        "b7r15_struct_field_capture_allowed",
+        "struct WR {\n    r: &mut i64\n}\nfn main() i64 {\n    let mut z1: i64 = 3i64\n    let mut w = WR(&mut z1)\n    let f = || -> i64 {\n        *w.r = 7i64\n        return 0i64\n    }\n    let a: i64 = f()\n    *w.r = 6i64\n    return a\n}\n",
+    );
+}

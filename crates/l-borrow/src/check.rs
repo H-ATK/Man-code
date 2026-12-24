@@ -346,6 +346,158 @@ type VecCandEntry = ((u32, Vec<Segment>), Vec<RefBase>);
 /// B6-R23（IR-43）：`vec_candidates` 快照（复制/传播时用）。
 type VecCandSnapshot = Vec<VecCandEntry>;
 
+/// B7-R15（新发现 P0 候选，IR-59 候选）：**闭包 env 对具名 `&mut` 局部的捕获是复制**（未 move、未建借用事实）——
+/// 捕获后原 `&mut` 局部仍可使用，且同一局部可被多个闭包捕获 → 与 env 中的 `&mut` 同时活（别名 FN；rustc 移动/
+/// 逐闭包借入后拒）。规则（保守）：① 同一具名 `&mut` 局部被第二个闭包捕获 → 拒；② 捕获后任何对该局部的使用
+/// （`*q` 写/读、`g(q)` 传参等；同块捕获前使用允许）→ 拒。字段/元素捕获（`w.r`/`sv.v[0]`）不在此规则。
+fn check_closure_mut_capture(f: &MirFn, types: &TypeTable, diags: &mut Vec<Diagnostic>) {
+    let has_closure = f.blocks.iter().any(|b| {
+        b.stmts.iter().any(|s| {
+            matches!(
+                s,
+                Statement::Assign {
+                    value: Rvalue::Aggregate { ty, .. },
+                    ..
+                } if matches!(types.data(*ty), l_types::TyData::Closure { .. })
+            )
+        })
+    });
+    if !has_closure {
+        return;
+    }
+    // ① env 内层聚合 temp → 捕获的具名 &mut 局部 (local, name)
+    let mut env_of: HashMap<u32, Vec<(u32, String)>> = HashMap::new();
+    let mut env_stmt: HashMap<u32, (usize, usize)> = HashMap::new();
+    for (bi, block) in f.blocks.iter().enumerate() {
+        for (si, stmt) in block.stmts.iter().enumerate() {
+            let Statement::Assign { place, value } = stmt else {
+                continue;
+            };
+            if !is_internal_name(f, place) {
+                continue;
+            }
+            let Rvalue::Aggregate { ty, fields } = value else {
+                continue;
+            };
+            if matches!(types.data(*ty), l_types::TyData::Closure { .. })
+                || !ty_contains_mut_ref(types, *ty, 0)
+            {
+                continue;
+            }
+            let mut caps = Vec::new();
+            for fld in fields {
+                if let Some(p) = operand_place(fld) {
+                    if p.projections.is_empty()
+                        && !is_internal_name(f, p)
+                        && place_ty_of(f, p).is_some_and(|ty| {
+                            matches!(types.data(ty), l_types::TyData::Ref { mutable: true, .. })
+                        })
+                    {
+                        caps.push((p.local.0, render_place(p, f)));
+                    }
+                }
+            }
+            if !caps.is_empty() {
+                env_of.insert(place.local.0, caps);
+                env_stmt.insert(place.local.0, (bi, si));
+            }
+        }
+    }
+    if env_of.is_empty() {
+        return;
+    }
+    // ② 闭包聚合：字段 env temp → 捕获事件；重复捕获 → 拒
+    type CapInfo = ((usize, usize), (usize, usize), String);
+    let mut captured: HashMap<u32, CapInfo> = HashMap::new();
+    for (bi, block) in f.blocks.iter().enumerate() {
+        for (si, stmt) in block.stmts.iter().enumerate() {
+            let Statement::Assign { value, .. } = stmt else {
+                continue;
+            };
+            let Rvalue::Aggregate { ty, fields } = value else {
+                continue;
+            };
+            if !matches!(types.data(*ty), l_types::TyData::Closure { .. }) {
+                continue;
+            }
+            for fld in fields {
+                let Some(p) = operand_place(fld) else {
+                    continue;
+                };
+                let Some(caps) = env_of.get(&p.local.0) else {
+                    continue;
+                };
+                for (q, name) in caps {
+                    if captured.contains_key(q) {
+                        diags.push(
+                            Diagnostic::error(
+                                codes::BORROW_CONFLICT,
+                                f.span,
+                                format!(
+                                    "`&mut` 局部 `{name}` 已被闭包捕获；不能再次被另一个闭包捕获——两个 env 各持一份 `&mut`，会得到两个独占别名"
+                                ),
+                            )
+                            .with_help(
+                                "捕获后不要再使用该 `&mut` 局部，也不要让多个闭包捕获它；先在闭包内用 `&mut *q` 显式重借用",
+                            ),
+                        );
+                        continue;
+                    }
+                    let eb = env_stmt.get(q).copied().unwrap_or((bi, si));
+                    captured.insert(*q, ((bi, si), eb, name.clone()));
+                }
+            }
+        }
+    }
+    if captured.is_empty() {
+        return;
+    }
+    // ③ 捕获后的使用
+    for (q, ((cb, cs), (eb, es), name)) in &captured {
+        let mut bad: Option<(usize, usize, String)> = None;
+        for (bi, block) in f.blocks.iter().enumerate() {
+            for (si, stmt) in block.stmts.iter().enumerate() {
+                let (uses, _defs) = stmt_use_def(f, types, stmt);
+                if !uses.contains(q) {
+                    continue;
+                }
+                if bi == *eb && si == *es {
+                    continue; // 捕获 copy 本身
+                }
+                if bi == *eb && si < *es {
+                    continue; // env 聚合前同块使用
+                }
+                if bi == *cb && si < *cs {
+                    continue; // 捕获前同块使用
+                }
+                let txt = match stmt {
+                    Statement::Assign { place, .. } => render_place(place, f),
+                    _ => String::new(),
+                };
+                bad = Some((bi, si, txt));
+                break;
+            }
+            if bad.is_some() {
+                break;
+            }
+        }
+        if let Some((_b, _s, txt)) = bad {
+            diags.push(
+                Diagnostic::error(
+                    codes::BORROW_CONFLICT,
+                    f.span,
+                    format!(
+                        "`&mut` 局部 `{name}` 已被闭包捕获（env 复制了一份 `&mut`）：之后再使用它（如写 `{txt}`）会与闭包 env 中的 `&mut` 形成两个独占别名"
+                    ),
+                )
+                .with_help(
+                    "闭包捕获后不要再使用该 `&mut` 局部（Rust 语义为 move）；若需在闭包外继续用，先在闭包内用 `&mut *q` 显式重借用，或不要让闭包捕获它",
+                ),
+            );
+        }
+    }
+}
+
 fn check_fn(f: &MirFn, types: &TypeTable, diags: &mut Vec<Diagnostic>) {
     let n = f.blocks.len();
     if n == 0 {
@@ -2877,6 +3029,8 @@ fn check_fn(f: &MirFn, types: &TypeTable, diags: &mut Vec<Diagnostic>) {
             }
         }
     }
+    // B7-R15：闭包捕获具名 `&mut` 局部后原局部仍可用/可再次捕获 → 与 env 别名（独立于 facts，放在早退之前）。
+    check_closure_mut_capture(f, types, diags);
     // B2-R7：**没有任何借用事实 → 借用检查不可能报任何诊断**（全部 BORROW-CONFLICT 都需 facts/state）。
     // 跳过 may-def / NLL / 数据流（对无借用的大函数（H3 100k 行、readall 等）是纯开销；旧实现 O(n²)）。
     if facts.is_empty() {

@@ -157,6 +157,13 @@
 - **回归**：`crates/lanc/tests/const_array_len.rs`（17 负例）、`crates/lanc/tests/const_len_expr.rs`（表达式正例 + 22 负例）、`l-types` 单测、`const_eval_ops.rs`/`const_eval_float_cast.rs`（共享语义）、`grammar_contract`（G-S-27..30）。
 - **证据**：`docs/l9.5/gl-11a-const-array-len-2026-12-19.md`、`docs/l9.5/gl-11a-const-len-expr-2026-12-19.md`、21 §253/§254。
 
+## P-208（B7-R15，新 P0/IR-59 候选）：闭包 env 捕获具名 `&mut` 局部后原局部仍可用 / 可再次捕获（与 env 别名）
+- **缺陷（FN；rustc 闭包捕获 `&mut` 局部后为 move/借入）**：`f=||{*q=7}; f(); *q=6`（CL3）、`f=||{*q=7}; *q=6; f()`（CL3b）、两个闭包都捕获 q（CL3c）、只读闭包 `||{return *q}` 后 `*q=6`（TA）旧均 exit 0；根因：捕获在 MIR 是 `_4 = aggregate (&mut i64,){copy q}`（P6 因内部名/closure env 豁免跳过）；捕获后未移动 q、未建借用事实。
+- **修**：新增 `check_closure_mut_capture`（独立于 facts，早退前）：① env 内层聚合 temp（`Aggregate` 含 &mut 非 Closure）字段为具名 &mut 局部 → `env_of[temp]`；外层 `Aggregate Closure` 关联 → `captured[q]`；② 同一 q 二次捕获 → 拒「不能再次被另一个闭包捕获」；③ 捕获后任何使用 q 的语句（env copy 本身/同块捕获前放行）→ 拒「已被闭包捕获（env 复制了一份 &mut）」。
+- **坑**：① 必须放 `facts.is_empty()` 早退前（闭包捕获可能无 Ref 事实？CL 有 ref；仍保险）；② 区分 env 内层聚合与普通聚合：只认目标**内部名** + 类型含 &mut 且非 Closure；字段必须是**具名 &mut 局部**（闭包 env 捕获 `*q` 时字段 temp → 不误判）；③ 整结构捕获 `w`（WR 含 &mut）字段是 WR 非 &mut → 不触发（TB 保持允）；④ 闭包捕获 owned 值（closure_owned_capture 7/7）不受影响；⑤ 保守：CL3/CL3d（rustc NLL 允）拒；⑥ 计数：borrow 84→85、tests 1817、snapshot 1821/6/1815/1817、B2 85、manifest 1817；⑦ 新 P0 待 Lead/independent 登记（暂记 IR-59 候选）；IR-58/57/56/55/54/53/52/48..51 候选待登记；IR-47 已 CLOSED（P26 80d14220/v36）；R23–R28/B7-R1..R15 不进 C+4。
+- **测试**：`closure_mut_capture_alias_rejected`（5 拒+4 允）；borrow 85/85；closure 7/7；dyn_storage 3/3；R-12 11/11（binary sha `B928F51E…`）；示例 19 正确；16 套件全绿；checks vec_ 38/closure 3 过；clippy 通过（类型别名）。
+- **位置**：`crates/l-borrow/src/check.rs`、`crates/lanc/tests/borrow_soundness.rs`；证据 `docs/l9.5/ir-59-r15-closure-mut-capture-2026-12-25.md`；21 §444；B7 台账 R15。
+
 ## P-207（B7-R14，新 P0/IR-58 候选）：`match` 分支把具名 `&mut` 局部/参数按值复制到内部临时（与 q 别名）
 - **缺陷（FN；rustc 移动 q 后 `*q` E0382）**：`let r: &mut i64 = match k { 0i64 => q, _ => &mut y }` 后 `*q=7; *r=6`（QA/QA2；q 第一/第二分支）、参数 q 同（QA5）旧 exit 0；根因：match lowering `_7 = _4` 把具名 &mut 局部复制到**内部临时**；P6 只查「具名 → 具名」（`let b = a`/`b = a`），内部名目标被跳过 → q 未移动/无借用事实。
 - **修**：`check_mut_ref_copy_out`——目标内部临时 `&mut`（无投影、name=="tmp"/非用户可见）且 `Rvalue::Use(src)` 源为具名 `&mut` 局部/参数（无投影、非内部名、非 env 根）→ 拒「不能复制 `&mut` 引用（…）到临时：`match` 分支/临时传递会得到两个独占别名」；具名←具名仍 P6；`&mut *q` 走 Ref 重借用保持（QA3 拒/QA4 允）。
