@@ -46,10 +46,11 @@ x = 5      // R26 exit 0（FN；rustc 拒）；q 映到 x
 
 ## 5. 全量门/CI（回填）
 - 全量门：**通过：`20:16:46–20:31:52`（905.9s ≈15.1min；exit 0；1801 passed / 0 failed / 6 ignored / 146 行；QEMU 8/8 PASS；TOTAL 34 passed / 0 failed；`QUALITY GATE PASSED`；`EVIDENCE COUNTS OK`；docs Step PASS；孤儿 0）**；窗口 `63ab76b8`（含 Lead/其他线更新；未触碰本线文件）；committed crates 仅 `crates/l-borrow`+`tests/borrow_soundness.rs`（其余 crates/Cargo/check.ps1/ci.yml 零改动）；发布冻结 D121–D138：`release.yml` 已停（`56b9f52b`）；R27 只跑 CI。
-- CI（回填）：B6 起仅 `ci`（`release.yml` 已停 `56b9f52b`；D121–D138 发布冻结）；无发布；P0 不 waiver；L2。
+- CI：**`a45b1880` CI run 51585696897 = completed/success（仅 `ci`；4 job 全绿：linux-full、windows-latest、ubuntu-24.04-arm、ubuntu-latest；release 未触发——D121–D138 发布冻结）**。无发布；P0 不 waiver；L2。
 - **新 P0（IR-46 候选）**：R27 修复待 Lead/independent 登记与独立复核（不自行定号/不自行关闭）；P0 不 waiver。
 - **IR-45**：已 CLOSED_BY_REVIEW（P24 `ba71e6aa`；verify `cb409986`；D177/v32；R25+R26 修复）；GAP-03 仍 OPEN。
 - **C+4（D178）**：用户选 A——暂不做 C+5；C+4 冻结留档（pinned `7539ff37`；含旧 IR-43/IR-45；不验收/不重打/不发布/非 release-ready/final DEFERRED）；**R23–R27 不进 C+4**；C+3/C+2 未动；R20 HOLD；无发布；L2。
+- **D179/D180**：当前范围=语言设计清单+编辑器开发清单（Pure 系统暂缓；BOMB/1.0 全清单暂不修改；Gate-L→Gate-E 不变）；更新安装=先卸载旧版再安装新版（禁止覆盖安装；GAP-35 待实现）；不发布；P0 不 waiver；L2。
 
 ## 6. 边界（诚实）
 - 覆盖：直写/条件（1–2 分支）引用局部重赋值；`*r` 直接重借用；`*q`/q 死后/无关值允；q 活跃重赋 r 拒。
