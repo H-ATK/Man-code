@@ -604,3 +604,18 @@
 - **docs/verify**：docs `11fb1112`（HTML 317,442/`3e1ec92a…`；归档 7/7；34/34、19/19、33/33；GL-05/06/07 未关）；verify `197b3a70`（顶部摘要清理建议）；docs 下轮 C+4 同步。
 - **v27**：42/CLOSED 26/CWL 1/FIXED 4/PARTIAL 4/OPEN 7（P0 3：IR-01/02/03；P1 0；P2 4）；无新 IR；29FI 28/1；readiness c3 4/24；R22 closed；R23 paused；R20 HOLD；C+3/C+2 未动；F-03/F-02 OPEN；F-04 CWL；发布冻结；无发布；P0 不 waiver；L2。
 - **用户暂停**：本轮后暂停；不启动新轮/新任务/R23；恢复需用户明确指令；Lead 同步 v27/D169；C+4 最终验收者=verify/independent/Lead/用户；不代签。
+
+---
+
+## 33. P22：IR-43 [P0] 条件多候选 vec_push FN + IR-44 [P2] 文档一致性 + C+4/D171/D174/D175（2026-12-24 17:17–17:5x）
+
+> 详证：`independent-review-p22-c4-audit-d171-d174-2026-12-24.md`；矩阵 P22；状态 v28；复评 §38。
+
+- **IR-43 [P0] OPEN（新）**：条件分支多候选 `vec_push` + 重借用 → unsound FN（C1–C3 Man exit0 vs rustc E0506；L1 双方拒；独立复跑 + mainline 审计 `3f0c90e2`）；未修；C+4/R22 受影响；GAP-03 P0 OPEN；R23 优先；P0 不 waiver；C+4 不可验收/关闭（需修复+重建/复评或 Lead/用户处置）；更早构建/C+3 未测。
+- **IR-44 [P2] OPEN（新；非产品）**：Gate L61/L253/L260 旧范围 vs D171 A；D175 暂停横幅未更新；README GAP-01..31；design-review F-05/§4；BOMB §6；修复后复检。
+- **C+4**：内部候选/未完成验收/非 release-ready/IR-43 影响：pinned `7539ff37`/archive `candidate-c4-7539ff37`；Windows P20b+图标 4/4；audit 24/24；29FI 28/1；readiness 4/24；**Linux clean VM/final/docs pending**；C+3/C+2 未动；无发布。
+- **D171 A / D174 / D175**：D171 A 主体（BOMB-FULL1 等；残留 IR-44）；D174 撤销通过（无 ZRG/GAP-34、GAP 01..33、优化停止/默认不变、ZRG 本地未跟踪）；D175 顺序（主线审计 `3f0c90e2`、不推 R23；verify/docs WIP；repair 待命；C+3/C+2 不动；R20 HOLD；P0/L2）。
+- **v28（44 发现）**：CLOSED 26 + CWL 1 + FIXED 4 + PARTIAL 4 + OPEN 9（P0 4：IR-01/02/03/43；P2 5：IR-28/29/35/38/44；P1 0）；29FI 28/1；readiness 4/24；C+4 独立 4/24；R23 未启；R20 HOLD；C+3/C+2 不变；F-03/F-02 OPEN；F-04 CWL；IR-39/40 CLOSED；发布冻结；无发布；P0 不 waiver；L2。
+- **Lead/恢复后**：D176/v28 同步（open_ir v28、ir43/ir44、independent_commit=P22、C+4 blocked/pending、R23）；R23/IR-43 修复+测试+门/CI+C+4 重建/重验或处置；verify Linux/final；docs C+4；IR-44 修复+复检；F-15 矩阵；R20 HOLD；D174 优化不恢复；无发布/P0/L2。
+### P22-D176 更新
+- **D176**：IR-43 [P0]/IR-44 [P2] 接受；**C+4 含 IR-43 → 不可验收/release-ready/关闭；C+4 内部候选冻结、不重打、不发布；Linux/final 证据可继续（verify），C+4 final 验收 deferred 到 R23 修复/用户决定是否新候选（C+5）**；**R23 授权 B6-R23/40 IR-43 修复轮**（C1–C3 拒、L1/R-12 对照、门/CI；不改无关/C+4/C+3/C+2；不恢复优化）；R23 收口后 independent 复核 IR-43；Lead 修 IR-44 → 修后复检；task-51 继续；docs C+4 `37f511ff`（HTML 318,127/`11eaa764…`；归档 8/8；Linux/final PENDING；R23 未启动）；v28 44/OPEN 9（P0 4；P2 5；P1 0）。

@@ -546,3 +546,21 @@
   2. **用户暂停/恢复**：R23–R40 暂停；不启动新轮/新任务；恢复需用户明确指令；R20 HOLD；C+3/C+2 不动；发布冻结。
   3. **残留/已知**：`lanc.exe` PE 图标未嵌入（已知限制）；R-03/R-11 延后；E03 PARTIAL；GAP-03/GL-11c OPEN；R21 残留（条件/循环 vec_push FP、R1 fallback FP、straight_blocks 顺序假设）R23+ 探针；B04 并发旧卸载器 edge；IR-28/29/35/38；F-03/F-02；F-04 CWL。
   4. **v27 校验**：42/CLOSED 26/CWL 1/FIXED 4/PARTIAL 4/OPEN 7（P0 3：IR-01/02/03；P1 0；P2 4）；无新 IR；不代签；不发布；P0 不 waiver；L2；Gate-L 未过；1.0 未完成。
+
+---
+
+## 38. P22（IR-43 P0 + IR-44 P2 + C+4/D171/D174/D175 + v28）与 P22b 触发（2026-12-24 17:17–17:5x）
+
+> 详证：`independent-review-p22-c4-audit-d171-d174-2026-12-24.md`；矩阵 P22；状态 v28。
+
+- **已核（P22/task-51）**：IR-43 P0（条件多候选 `vec_push` + 重借用 FN；C1–C3 Man exit0 vs rustc E0506；L1 双方拒；独立复跑 + mainline 审计 `3f0c90e2`；C+4/R22 受影响；未修）；IR-44 P2（Gate L61/L253/L260 旧范围 vs D171 A；D175 暂停横幅；README GAP-01..31；design-review F-05/§4；BOMB §6）；C+4 当前（pinned 7539ff37/archive；Windows P20b+图标 4/4；audit 24/24；29FI 28/1；readiness 4/24；Linux/final/docs pending；IR-43 影响；非 release-ready；不代签）；D171 A 主体/D174 撤销/D175 顺序（主线审计 `3f0c90e2`、不推 R23；verify/docs WIP；repair 待命；C+3/C+2 不动；R20 HOLD）；v28 44/CLOSED 26/OPEN 9（P0 4：IR-01/02/03/43；P2 5：IR-28/29/35/38/44；P1 0）。
+- **P22b 触发/复评项**：
+  1. **R23 / IR-43（优先）**：Lead 确认后主线修条件多候选 `vec_push` FN（保守多基事实，复用 R14；C1–C3 拒 + L1/对照 + R-12 11/11；门/CI；测试落库）；独立复评 IR-43 可关；**C+4 含 IR-43 P0 → 不可验收/关闭/release-ready；需 R23 修复+重建/重验（或新候选）或 Lead/用户明确处置（P0 不 waiver）**；GAP-03 仍 OPEN 直到整体关闭；R23 未启动前不写 R23/C+4 clean。
+  2. **C+4 收尾**：verify C+4 Linux clean VM/final（task-48；phase2/`install.sh` C+4 sums/安装/卸载/零残留/SBOM；当前 pending）；docs C+4 同步/HTML（task-50；`18-C+4内部候选与已知限制（未发布）.md`、`gl-05-c4-docs-sync`、`-c4` 证据；提交/HTML pending；如实写 IR-43/IR-44/pending）；C+4 最终验收/P22b/Lead/用户；C+3 冻结/C+2 既存；不发布。
+  3. **IR-44 修复 + 复检**：Gate L61/L253/L260 → D171 A 口径或标旧 ED-55 历史；D175 暂停横幅 → “工作中/主线先审计、不推 R23；verify/docs C+4；repair 待命”；README GAP-01..33；design-review F-05/§4 历史/更新；BOMB §6；Lead/主线审计/docs；修复后独立复检关闭。
+  4. **D176/v28 同步**：manifest `open_ir` v28（44/CLOSED 26/CWL 1/FIXED 4/PARTIAL 4/OPEN 9；P0 4 含 IR-43；P2 5 含 IR-44；P1 0）、`ir43`/`ir44`、`independent_commit`=P22、R23 状态、C+4 blocked/pending、D171/D174/D175、F-15 pending；AGENTS/HANDOFF；R20 HOLD；C+3/C+2 不动；D174 优化不恢复；F-04 不动；发布冻结；无发布；P0 不 waiver；L2。
+  5. **F-15 / D170 审计余项**：1.0 设计项 × 来源 × Gate/阶段 × 状态 × 证据单一矩阵；25 章逐字规范↔实现↔测试；旧状态/数字/重复清单；C+4/证据；F-15 未完成前不写“设计清单全部审完”。
+  6. **残留**：`lanc.exe` PE 图标；R-03/R-11；E03 PARTIAL；GAP-03/GL-11c/GAP-07/25；IR-28/29/35/38；F-03/F-02；B04 C+3 旧 PARTIAL；R20 HOLD；D174 ZRG 本地文件处置（local/不入清单；Lead 决定清理/归档）；verify 旧文档顶部摘要清理；C+3/C+2 不动；无发布。
+  7. **v28 校验**：44/CLOSED 26/CWL 1/FIXED 4/PARTIAL 4/OPEN 9（P0 4；P2 5；P1 0）；P0 6（2/4）；P1 12；P2 26；不代签；不发布；P0 不 waiver；L2；Gate-L 未过；1.0 未完成。
+### P22-D176 更新与 P22b 触发
+- **D176**：IR-43 [P0]/IR-44 [P2] 接受；v28 44/OPEN 9（P0 4：IR-01/02/03/43；P2 5：IR-28/29/35/38/44；P1 0）；**C+4 冻结/不重打/不发布；final 验收 deferred 到 R23 修复/用户决定是否新候选（C+5）**；**R23 授权 B6-R23/40 IR-43 修复轮**（C1–C3 拒、L1/R-12 对照、门/CI；不改无关/C+4/C+3/C+2；不恢复优化；R20 HOLD）；**R23 收口后 independent 复核 IR-43（勿只看声明）**；Lead 修 IR-44（Gate L61/253/260、D175 横幅、README GAP 01..33、review F-05/§4、BOMB §6）→ 修后 independent 复检/关闭意见（不代签）；verify 可继续 Linux/final 证据；docs 下轮同步 IR-43/D176/IR-44；task-51 继续；不发布/P0 不 waiver/L2。

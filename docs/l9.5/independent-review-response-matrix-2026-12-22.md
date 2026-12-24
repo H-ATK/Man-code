@@ -856,3 +856,37 @@
 | **C+4 未完成验收** | **内部候选/未完成验收/非 release-ready**：verify task-48 已提交 `b5adbbad`（Windows P20b+图标 PASS 4/4；audit 24/24；Linux clean VM PENDING：phase1 staged、phase2 未跑，暂停不启 VM；C+4 29FI 28/1；readiness 4/24；C+4 非 release-ready）；最终验收/P22、docs C+4 同步、Lead v27/D169 待；**用户 13:53/13:5x 暂停 → 不启动新轮/任务/R23；恢复需用户明确指令** |
 | **docs/verify** | docs `11fb1112`：HTML 317,442/`3e1ec92a…` 匹配；归档 7/7；34/34、19/19、33/33；GL-05/06/07 未关；R-12/IR-42/IR-41 CLOSED；B04 fixed-build；29FI 28/1；v26；无 overclaim；verify `197b3a70` addenda/JSON 同步；**verify 顶部摘要待清理**（非阻断）；docs 下轮 C+4 同步 |
 | **计数（v27）** | 42 发现；CLOSED 26 + CWL 1 + FIXED 4 + PARTIAL 4 + OPEN 7（P0 3；P2 4；P1 0）；29FI 28/1；readiness c3 4/24；C+4 readiness 4/24 独立；R20 HOLD；C+3/C+2 不动；无发布；P0 不 waiver；L2；Gate-L 未过；1.0 未完成 |
+
+---
+
+## P22（v28）：IR-43 [P0] 条件多候选 vec_push FN + IR-44 [P2] 文档一致性 + C+4/D171/D174/D175 审计（2026-12-24 17:17–17:5x）
+
+> 详证：`independent-review-p22-c4-audit-d171-d174-2026-12-24.md`；状态 v28；候选 C §33；复评 §38。**不代签/不发布/P0 不 waiver/L2**。
+
+### P22 状态表（44 发现；v28；新 IR-43 P0、IR-44 P2）
+
+| 状态 | 计数 | 发现 |
+|---|---|---|
+| CLOSED_BY_REVIEW | **26** | P0 2：IR-31、IR-42；P1 8：IR-05/07/15/20/26/32/36、IR-41；P2 16：IR-13/14/17/18/19/21/23/25/27/30/33/34/37/24/40/39 |
+| CLOSED_WITH_LIMITATIONS | 1 | IR-06（F-04） |
+| FIXED_AWAITING_REVIEW | 4 | IR-04/08/16/22 |
+| PARTIAL | 4 | IR-09/10/11/12 |
+| **OPEN** | **9** | **P0 4**：IR-01/02/03/**IR-43**；**P2 5**：IR-28/29/35/38/**IR-44**；**P1 0** |
+
+### P22 关键判定
+
+| 项 | 判定 |
+|---|---|
+| **IR-43 [P0]（新）** | **条件分支多候选 `vec_push` + 重借用 → unsound FN**：C1/C2/C3 Man R22-code exit0 接受写被借 a3/b3；rustc 1.100.1 E0506 拒；L1 循环单候选双方拒；独立 P22 复跑；mainline 审计 `3f0c90e2` 同步发现；未修；**C+4 pinned `7539ff37` 含 R22 代码 → 受影响/不可验收**；GAP-03 P0 OPEN/P0 不 waiver；**R23 优先修复**（保守多基映射 + C1–C3/L1/R-12 测试）；更早构建未测、C+3 未测/冻结；R20 HOLD |
+| **IR-44 [P2]（新；非产品/非阻断）** | Gate L61/L253/L260 仍写 P5/W2/完整 U5/长尾“发射后” vs D171 A；D175 恢复后 README/BOMB/Gate/计划总览/待修/design-review 横幅仍“全体 AI 暂停”；README GAP-01..31；design-review F-05/§4 GAP-01..34；BOMB §6 旧；修复后复评 |
+| **C+4 当前** | **内部候选/未完成验收/非 release-ready/受 IR-43 影响/不代签不关闭**：pinned `7539ff37`；archive `candidate-c4-7539ff37`（10 items；verify audit 24/24）；Windows P20b+图标 4/4（raw/verify `b5adbbad`）；29FI 28/1；readiness 4/24；C+3 10/10 `98d3fd81` 冻结/C+2 9/9 `88ff6f05`；**Linux clean VM/final/docs pending**（verify/docs WIP）；无 Release/dev-latest |
+| **D171 A** | 主体通过：BOMB-FULL1 §3.13/CORE-8/P1–P5/UI5/APP5/§2/§5；Gate L17/20/21/29；OQ-SCOPE-01 A；例外一致；D170 历史保留；**残留 Gate L61/L253/L260 + 横幅/README → IR-44**；F-15/25 章审计 pending |
+| **D174** | 撤销通过：当前设计清单/规范无 ZRG-01/GAP-34/STAB7/BOMB-L6；22 GAP-01..33（32a/b/33；27 删除；34 撤销不复用）；17 §3.6.4 审计顺序保留；D170 审计/D173 0-risk 保留；优化停止（无优化提交；task-49 终止；ZRG 仅本地 untracked 不入清单/状态）；默认/兼容性不变；C+4 默认构建 |
+| **D175 恢复** | 顺序通过：主线审计 `3f0c90e2`（R1–R22 证据一致；过期 IR-42 文档修复；新 C1–C3 FN 记录；未改核心；**R23 未启动**）；verify C+4 WIP/pending；docs C+4 同步 WIP；repair 待命；C+3/C+2 不动；R20 HOLD；无发布；P0/L2；D174 优化不恢复 |
+| **计数（v28）** | 44 发现；CLOSED 26 + CWL 1 + FIXED 4 + PARTIAL 4 + OPEN 9（P0 4：IR-01/02/03/43；P2 5：IR-28/29/35/38/44；P1 0）；P0 6（2/4）；P1 12；P2 26（16/2/3/5）；29FI 28/1；readiness 4/24；C+4 独立 4/24；R23 未启；R20 HOLD；C+3/C+2 不变；F-03/F-02 OPEN；F-04 CWL；IR-39/40 CLOSED；无发布；P0 不 waiver；L2；Gate-L 未过；1.0 未完成 |
+### P22-D176 更新（Lead 17:2x 采纳；P22/v28 写入）
+- **IR-43 [P0]/IR-44 [P2] 接受**；v28 **44/OPEN 9（P0 4：IR-01/02/03/43；P2 5：IR-28/29/35/38/44；P1 0）**。
+- **C+4 含 IR-43 → 不可验收/release-ready/关闭**；D176：**C+4 内部候选冻结、不重打、不发布；Linux clean VM/final 证据可继续（verify），C+4 final 验收 deferred 到 R23 修复/用户决定是否新候选（C+5）**；C+3/C+2 不动。
+- **R23 由 D176 授权 B6-R23/40 = IR-43 修复轮**（C1–C3 拒、L1/R-12 对照、门/CI；不改无关/C+4/C+3/C+2；不恢复优化；R20 HOLD）；R23 收口后 independent 复核 IR-43（勿只看声明）；task-51 继续。
+- **IR-44** Lead 修复中（Gate L61/253/260、D175 横幅、README GAP 01..33、review F-05/§4、BOMB §6）；修后 independent 复检/关闭意见（不代签）。
+- **docs C+4 `37f511ff`**：HTML 318,127/`11eaa764…` 独立匹配（md 142,012；归档 8/8；34/34、19/19、33/33（-c4）；Linux/final PENDING；R23 未启动；IR-43/D176 下轮同步）；不写已验收/release-ready/发布。
