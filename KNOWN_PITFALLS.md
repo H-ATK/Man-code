@@ -157,6 +157,13 @@
 - **回归**：`crates/lanc/tests/const_array_len.rs`（17 负例）、`crates/lanc/tests/const_len_expr.rs`（表达式正例 + 22 负例）、`l-types` 单测、`const_eval_ops.rs`/`const_eval_float_cast.rs`（共享语义）、`grammar_contract`（G-S-27..30）。
 - **证据**：`docs/l9.5/gl-11a-const-array-len-2026-12-19.md`、`docs/l9.5/gl-11a-const-len-expr-2026-12-19.md`、21 §253/§254。
 
+## P-184（B6-R19，GAP-03）：字段到字段数组/聚合移动 `sa.a = sb.a`——单条 MIR（字段地点 RHS）复制/重挂/new_roots
+- **缺口**：`sa.a = sb.a`（`[&mut i64;2]`）是**单条** MIR `_5.a = _9.a`（RHS `Use(p)` 投影 `[Field a]`），无临时（Vec 有 `_11` 是因为 drop）；字段目标分支只认 RHS 空投影 → 不复制源字段映射、不重挂 → 新 y1/y2 事实 holder=sb 在 move 后 NLL 死 → `q` 回退 holder_base[sa]=x1 → 写 y1 漏报。
+- **修**：① scan 字段目标：RHS 纯字段地点（`sr`,`sp`）→ 复制 `(sr, sp+尾)` 的 `field_base`/`field_list` 到 `(root, 前缀+尾)`，`vec_next`/`vec_ambig` 前缀键同理；② post-pass 字段目标：RHS 字段地点 → `map_roots` 取 `(sr,sp+...)` 根，`holder==sr && hp` 以 `sp` 开头 → holder=root、hp=目标前缀+`hp[sp.len()..]`、ancestors+=sr；③ 运行期字段杀 `new_roots`：RHS 字段地点 → 源字段前缀映射根 + 重挂事实根；④ 空目标聚合临时 `_11 = _7.a` 通用扩展（保留）。
+- **坑**：① 数组移动是单条语句，**不要**只按 R18 `_11 = _7.v` 临时路径做；要对字段目标 RHS 非空投影直接处理；② `field_base` 复制用 `k.len() > sp.len()` 严格前缀下元素；`field_list` 也复制（供标记/新根/后续传播）；③ 旧 x1/x2 事实 `hp=[]`（scan 清过 field_list）→ 字段杀 hp 空兜底（R18）必需；④ 新 y1/y2 重挂后 hp=[Field a,#i]、ancestors 含 sb → 运行期新根含 y1/y2；⑤ `q=&mut *sa.a[1]` 兄弟下标：映射 #1→y2 正确（q 活跃写 y2 拒、写 y1 允）；⑥ 探针文件 `b6r19_` 前缀；⑦ `*r` 双重引用链（`&mut **r` 写 x）仍漏，留 GAP-03 边界；⑧ borrow_soundness 60→61、B2 61、tests 1793、snapshot 1797/6/1791/1793、evidence -Update。
+- **测试**：`field_to_field_array_move_rehomes`（3 拒+3 允）；`borrow_soundness` 61/61；dyn_storage 3、closure_owned_capture 7、nll 2、nll_driver 3、field_moves 3、init_flow 11、for_borrow 4、array_elem_flags 14、method_receiver 9、box_heap 7、ref_container_borrow 2、move_borrow 3 全过；`clippy -p l-borrow` 通过；`evidence -CheckOnly` OK。
+- **位置**：`crates/l-borrow/src/check.rs`、`crates/lanc/tests/borrow_soundness.rs`；证据 `docs/l9.5/gap-03-field-to-field-array-move-2026-12-24.md`；21 §419；B6 台账 R19。
+
 ## P-183（B6-R18，GAP-03）：字段到字段 Vec 移动 `sa.v = sb.v`——字段源映射复制、`_11 = _7.v` 重挂、旧事实 hp 空兜底
 - **缺口**：`sa.v = sb.v` = `_11 = _7.v; drop(_3.v); _3.v = _11`；① `target_is_vec` 只认 Vec 局部源 → `_11` 歧义；② 字段清理删旧 `field_list` 项 → 旧 a 事实 hp=[] → 字段杀漏 → `a=5` 误报；③ 新 b 无映射 → `q` 回退 holder_base[sa]=旧 a → `b=5` 漏报。
 - **修**：① scan `target_is_vec` 加 `src_field`（纯 Field 前缀 Vec 源）复制元素映射/`field_list`/计数/歧义（去掉前缀尾）；② post-pass 新增 `_11 = _7.v` 重挂：sb 在字段前缀下事实 → holder `_11`、hp 去前缀、ancestors+=sb、重算 holder_base；随后 `_3.v = _11` 字段移动重挂 → sa、hp=前缀+旧 hp；③ 运行期字段重赋值结束旧事实：hp 前缀匹配 **或 hp 为空** 且 root 不在新根集。

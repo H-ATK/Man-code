@@ -1560,3 +1560,57 @@ fn field_to_field_vec_move_rehomes() {
         &format!("{inner}{nested}    let q: &mut i64 = &mut *o.i.v[0]\n    a = 5i64\n    *q = 6i64\n    return 0\n}}\n"),
     );
 }
+
+// ---------------------------------------------------------------- B6-R19（GAP-03）：字段到字段数组/聚合移动 `sa.a = sb.a`（含嵌套）
+/// B6-R19（GAP-03 续）：**字段到字段数组/聚合移动**——与 Vec 不同，`sa.a = sb.a`（`[&mut i64; 2]` 字段）
+/// 是**单条** MIR `_5.a = _9.a`（RHS 为字段地点 `Use(p)` 非空投影，无临时）：R19 前字段分支只处理
+/// RHS 空投影（局部/临时），字段源既不复制映射（q 不指向 y1 → 写 y1 漏报），旧 x1 事实 hp=[] 也不
+/// 被正确关联。修：字段目标分支识别纯字段 RHS（源 `sb`、前缀 `[Field a]`）复制 `field_base`/
+/// `field_list`/计数/歧义到 `(root, 前缀+尾部)`；post-pass 把源字段前缀下的事实重挂到目标（hp=前缀+旧尾、
+/// ancestors+=源）；运行期字段杀 new_roots 取源字段映射根 + 重挂事实根（旧 x1/x2 结束、新 y1/y2 保留）。
+/// 覆盖 `sa.a=sb.a`（y1/y2 写拒、旧 x1 允、兄弟下标写允）与嵌套 `o.i.a=sb.a`。
+#[test]
+fn field_to_field_array_move_rehomes() {
+    let rej = |name: &str, src: &str| {
+        let s = format!("{HEADER}\n{src}");
+        let (ok, err) = check(name, &s);
+        assert!(!ok, "[{name}] 应被拒绝：\n{s}");
+        assert!(
+            err.contains("E-BORROW-CONFLICT"),
+            "[{name}] 应含 E-BORROW-CONFLICT：{err}"
+        );
+    };
+    let acc = |name: &str, src: &str| {
+        let s = format!("{HEADER}\n{src}");
+        let (ok, err) = check(name, &s);
+        assert!(ok, "[{name}] 不应被拒绝：{err}\n{s}");
+    };
+    let sa = "struct SA {\n    a: [&mut i64; 2]\n}\n";
+    let f2f = "fn main() i64 {\n    let mut x1: i64 = 1i64\n    let mut x2: i64 = 2i64\n    let mut y1: i64 = 3i64\n    let mut y2: i64 = 4i64\n    let mut sa = SA([&mut x1, &mut x2])\n    let mut sb = SA([&mut y1, &mut y2])\n    sa.a = sb.a\n";
+    rej(
+        "b6r19_field_arr_new_y1",
+        &format!("{sa}{f2f}    let q: &mut i64 = &mut *sa.a[0]\n    y1 = 5i64\n    *q = 6i64\n    return 0\n}}\n"),
+    );
+    rej(
+        "b6r19_field_arr_new_y2",
+        &format!("{sa}{f2f}    let q: &mut i64 = &mut *sa.a[1]\n    y2 = 5i64\n    *q = 6i64\n    return 0\n}}\n"),
+    );
+    acc(
+        "b6r19_field_arr_old_x1",
+        &format!("{sa}{f2f}    let q: &mut i64 = &mut *sa.a[0]\n    x1 = 5i64\n    *q = 6i64\n    return 0\n}}\n"),
+    );
+    acc(
+        "b6r19_field_arr_sibling_y2",
+        &format!("{sa}{f2f}    let q: &mut i64 = &mut *sa.a[0]\n    y2 = 5i64\n    *q = 6i64\n    return 0\n}}\n"),
+    );
+    let inner = "struct Inner {\n    a: [&mut i64; 2]\n}\nstruct Outer {\n    i: Inner\n}\n";
+    let nested = "fn main() i64 {\n    let mut x1: i64 = 1i64\n    let mut x2: i64 = 2i64\n    let mut y1: i64 = 3i64\n    let mut y2: i64 = 4i64\n    let mut o = Outer(Inner([&mut x1, &mut x2]))\n    let mut sb = Inner([&mut y1, &mut y2])\n    o.i.a = sb.a\n";
+    rej(
+        "b6r19_nested_field_arr_new_y1",
+        &format!("{inner}{nested}    let q: &mut i64 = &mut *o.i.a[0]\n    y1 = 5i64\n    *q = 6i64\n    return 0\n}}\n"),
+    );
+    acc(
+        "b6r19_nested_field_arr_old_x1",
+        &format!("{inner}{nested}    let q: &mut i64 = &mut *o.i.a[0]\n    x1 = 5i64\n    *q = 6i64\n    return 0\n}}\n"),
+    );
+}

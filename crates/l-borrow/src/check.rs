@@ -549,6 +549,51 @@ fn check_fn(f: &MirFn, types: &TypeTable, diags: &mut Vec<Diagnostic>) {
                     field_list.retain(|(v, k, _)| !(*v == root && under(k)));
                     vec_next.retain(|(v, k), _| !(*v == root && under_eq(k)));
                     vec_ambig.retain(|(v, k)| !(*v == root && under_eq(k)));
+                    // B6-R19：字段到字段聚合移动 `sa.a = sb.a`——数组/聚合字段移动是**单条** MIR
+                    // `_5.a = _9.a`（RHS 为字段地点 `Use(p)` 非空投影）：把源字段前缀下的
+                    // `field_base`/`field_list`/推入计数/歧义复制到 `(root, 前缀+尾部)`。
+                    if let Rvalue::Use(p) = value {
+                        let sp: Vec<Segment> = p.projections.iter().map(seg_of).collect();
+                        if !sp.is_empty() && sp.iter().all(|s| matches!(s, Segment::Field(_))) {
+                            let sr = p.local.0;
+                            let fb: Vec<(Vec<Segment>, RefBase)> = field_base
+                                .iter()
+                                .filter(|((v2, k), _)| {
+                                    *v2 == sr && k.len() > sp.len() && k[..sp.len()] == sp[..]
+                                })
+                                .map(|((_, k), b)| (k.clone(), b.clone()))
+                                .collect();
+                            for (k, b) in fb {
+                                let mut nk = prefix.clone();
+                                nk.extend(k[sp.len()..].iter().cloned());
+                                if let std::collections::hash_map::Entry::Vacant(e) =
+                                    field_base.entry((root, nk.clone()))
+                                {
+                                    e.insert(b.clone());
+                                    field_list.push((root, nk, b));
+                                }
+                            }
+                            let fl: Vec<(Vec<Segment>, RefBase)> = field_list
+                                .iter()
+                                .filter(|(v2, k, _)| {
+                                    *v2 == sr && k.len() > sp.len() && k[..sp.len()] == sp[..]
+                                })
+                                .map(|(_, k, b)| (k.clone(), b.clone()))
+                                .collect();
+                            for (k, b) in fl {
+                                let mut nk = prefix.clone();
+                                nk.extend(k[sp.len()..].iter().cloned());
+                                field_base.entry((root, nk.clone())).or_insert(b.clone());
+                                field_list.push((root, nk, b));
+                            }
+                            if let Some(c) = vec_next.get(&(sr, sp.clone())).copied() {
+                                vec_next.insert((root, prefix.clone()), c);
+                            }
+                            if vec_ambig.contains(&(sr, sp.clone())) {
+                                vec_ambig.insert((root, prefix.clone()));
+                            }
+                        }
+                    }
                     // B6-R15：字段聚合重赋值（`s.a = [&mut z,&mut w]`）——从 RHS 聚合临时（`Use(p)`）的
                     // `field_list` 传播新元素基到 `(root, 前缀+内层前缀)`；旧映射已清、旧贷款在 run 阶段按
                     // `holder_path` 前缀结束（新 ref 事实 holder 为临时，但按新映射重借用 `s.a[0]` 挂到新基）。
@@ -1154,6 +1199,42 @@ fn check_fn(f: &MirFn, types: &TypeTable, diags: &mut Vec<Diagnostic>) {
                 fresh_vec.remove(&target);
                 continue;
             }
+            // B6-R19：`sa.a = sb.a` lowering 为 `_11 = _7.a; _3.a = _11`——`_11` 是数组/聚合临时，
+            // 从源字段前缀复制 `field_list`/`field_base`（y1/y2 → `_11`），供 `_3.a = _11` 字段传播与重挂。
+            if place.projections.is_empty() {
+                let tgt_agg = f.locals.get(target as usize).is_some_and(|l| {
+                    matches!(
+                        types.data(l.ty),
+                        l_types::TyData::Array { .. }
+                            | l_types::TyData::Struct(_)
+                            | l_types::TyData::Tuple(_)
+                    )
+                });
+                if tgt_agg {
+                    if let Rvalue::Use(p) = value {
+                        let sp: Vec<Segment> = p.projections.iter().map(seg_of).collect();
+                        if !sp.is_empty() && sp.iter().all(|s| matches!(s, Segment::Field(_))) {
+                            let sr = p.local.0;
+                            let entries: Vec<(Vec<Segment>, RefBase)> = field_list
+                                .iter()
+                                .filter(|(v, k, _)| {
+                                    *v == sr && k.len() > sp.len() && k[..sp.len()] == sp[..]
+                                })
+                                .map(|(_, k, b)| (k.clone(), b.clone()))
+                                .collect();
+                            for (k, b) in entries {
+                                let tail = k[sp.len()..].to_vec();
+                                if let std::collections::hash_map::Entry::Vacant(e) =
+                                    field_base.entry((target, tail.clone()))
+                                {
+                                    e.insert(b.clone());
+                                }
+                                field_list.push((target, tail, b));
+                            }
+                        }
+                    }
+                }
+            }
             // B6-R8：match 绑定**嵌套枚举 payload**（`E::A(Inner)` → `h = payload(e, v, f)` 为聚合局部）：
             // 把 payload 内层基（`Inner.r` 的 `[Field r]`）传播为 `h` 的字段基（祖先补 e）→ `&mut *h.r` 可解析。
             if let Rvalue::EnumPayload {
@@ -1599,7 +1680,16 @@ fn check_fn(f: &MirFn, types: &TypeTable, diags: &mut Vec<Diagnostic>) {
                     {
                         let def = place.local.0;
                         let srcroot = p.local.0;
-                        if local_is_vec(f, types, def) {
+                        let def_agg = f.locals.get(def as usize).is_some_and(|l| {
+                            matches!(
+                                types.data(l.ty),
+                                l_types::TyData::Array { .. }
+                                    | l_types::TyData::Struct(_)
+                                    | l_types::TyData::Tuple(_)
+                                    | l_types::TyData::Vec(_)
+                            )
+                        });
+                        if def_agg {
                             let mut map_roots: Vec<u32> = Vec::new();
                             for ((v2, k), b) in &field_base {
                                 if *v2 == srcroot && k.len() > sp.len() && k[..sp.len()] == sp[..] {
@@ -1698,27 +1788,56 @@ fn check_fn(f: &MirFn, types: &TypeTable, diags: &mut Vec<Diagnostic>) {
                     }
                 } else {
                     let vp: Vec<Segment> = place.projections.iter().map(seg_of).collect();
-                    if vp.iter().all(|s| matches!(s, Segment::Field(_)))
-                        && local_is_vec(f, types, src)
-                    {
-                        // 字段 Vec 移动（`s.v = w`）：holder w → root s，holder_path 前加字段前缀。
-                        // 同样只重挂 w 当前映射根的事实（陈旧旧事实不重挂）。
-                        let root = place.local.0;
-                        let mut map_roots: Vec<u32> = Vec::new();
-                        for ((v, _), b) in &field_base {
-                            if *v == src {
-                                map_roots.push(b.root);
+                    if vp.iter().all(|s| matches!(s, Segment::Field(_))) {
+                        // 字段移动的源：`s.v = w`（src 为 Vec/聚合局部）；或字段到字段
+                        // `sa.a = sb.a`（RHS 非空投影：srcroot=sb、sp=[Field a]）。
+                        let psegs: Vec<Segment> = p.projections.iter().map(seg_of).collect();
+                        if !psegs.is_empty() && psegs.iter().all(|s| matches!(s, Segment::Field(_)))
+                        {
+                            let srcroot = p.local.0;
+                            let root = place.local.0;
+                            let mut map_roots: Vec<u32> = Vec::new();
+                            for ((v2, k), b) in &field_base {
+                                if *v2 == srcroot
+                                    && k.len() > psegs.len()
+                                    && k[..psegs.len()] == psegs[..]
+                                {
+                                    map_roots.push(b.root);
+                                }
                             }
-                        }
-                        for fc in facts.iter_mut() {
-                            if fc.holder == Some(src)
-                                && (map_roots.is_empty() || map_roots.contains(&fc.root))
-                            {
-                                fc.holder = Some(root);
-                                let mut nhp = vp.clone();
-                                nhp.extend(fc.holder_path.iter().cloned());
-                                fc.holder_path = nhp;
-                                fc.ancestors.push(src);
+                            for fc in facts.iter_mut() {
+                                if fc.holder == Some(srcroot)
+                                    && fc.holder_path.len() > psegs.len()
+                                    && fc.holder_path[..psegs.len()] == psegs[..]
+                                    && (map_roots.is_empty() || map_roots.contains(&fc.root))
+                                {
+                                    fc.holder = Some(root);
+                                    let mut nhp = vp.clone();
+                                    nhp.extend(fc.holder_path[psegs.len()..].iter().cloned());
+                                    fc.holder_path = nhp;
+                                    fc.ancestors.push(srcroot);
+                                }
+                            }
+                        } else if local_is_vec(f, types, src) || local_is_aggregate(f, types, src) {
+                            // 字段 Vec/聚合移动（`s.v = w`、`s.a = _11`）：holder src → root s，holder_path 前加字段前缀。
+                            // 同样只重挂 w 当前映射根的事实（陈旧旧事实不重挂）。
+                            let root = place.local.0;
+                            let mut map_roots: Vec<u32> = Vec::new();
+                            for ((v, _), b) in &field_base {
+                                if *v == src {
+                                    map_roots.push(b.root);
+                                }
+                            }
+                            for fc in facts.iter_mut() {
+                                if fc.holder == Some(src)
+                                    && (map_roots.is_empty() || map_roots.contains(&fc.root))
+                                {
+                                    fc.holder = Some(root);
+                                    let mut nhp = vp.clone();
+                                    nhp.extend(fc.holder_path.iter().cloned());
+                                    fc.holder_path = nhp;
+                                    fc.ancestors.push(src);
+                                }
                             }
                         }
                     }
@@ -2040,6 +2159,28 @@ fn check_fn(f: &MirFn, types: &TypeTable, diags: &mut Vec<Diagnostic>) {
                                             && fc.ancestors.contains(&p.local.0)
                                         {
                                             new_roots.push(fc.root);
+                                        }
+                                    }
+                                }
+                                Rvalue::Use(p) if !p.projections.is_empty() => {
+                                    // B6-R19：字段到字段 `sa.a = sb.a`——新根来自源字段前缀下的映射与重挂事实。
+                                    let sp: Vec<Segment> =
+                                        p.projections.iter().map(seg_of).collect();
+                                    if sp.iter().all(|s| matches!(s, Segment::Field(_))) {
+                                        for ((v2, k), b) in &field_base {
+                                            if *v2 == p.local.0
+                                                && k.len() > sp.len()
+                                                && k[..sp.len()] == sp[..]
+                                            {
+                                                new_roots.push(b.root);
+                                            }
+                                        }
+                                        for fc in facts.iter() {
+                                            if fc.holder == Some(place.local.0)
+                                                && fc.ancestors.contains(&p.local.0)
+                                            {
+                                                new_roots.push(fc.root);
+                                            }
                                         }
                                     }
                                 }
