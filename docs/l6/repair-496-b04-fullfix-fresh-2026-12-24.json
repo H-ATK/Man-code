@@ -1,0 +1,84 @@
+{
+    "tag":  "fullfix-fresh",
+    "mode":  "fresh",
+    "installer":  "C:\\Users\\20823\\AppData\\Local\\Temp\\repair496\\ManLang-Setup-FullFix-0.1.0-x64.exe",
+    "installer_sha256":  "feb2fe1d9360e2f7ac23acb6fb1b39e27bffe93c3c0ee65f6a1520a9e5fb1715",
+    "started":  "2026-12-24T12:55:02.0787512+08:00",
+    "t":  "C:\\Users\\20823\\AppData\\Local\\Temp\\repair496-fullfix-fresh",
+    "baseline":  {
+                     "prefix":  false,
+                     "reg":  [
+
+                             ],
+                     "menu":  [
+
+                              ]
+                 },
+    "fresh":  {
+                  "install":  {
+                                  "timedOut":  false,
+                                  "log":  "C:\\Users\\20823\\AppData\\Local\\Temp\\repair496-fullfix-fresh\\logs\\setup-7d97e4.log",
+                                  "exit":  0
+                              },
+                  "installed":  {
+                                    "label":  "fresh-installed",
+                                    "prefix":  true,
+                                    "lanc":  true,
+                                    "manifest":  true,
+                                    "uninsFiles":  [
+                                                       {
+                                                           "name":  "unins000.dat",
+                                                           "bytes":  126607,
+                                                           "sha256":  "6e171397320140252f5810c697c8c3c8bf87d4eb9df17cfd573e1a768674dcca"
+                                                       },
+                                                       {
+                                                           "name":  "unins000.exe",
+                                                           "bytes":  4436226,
+                                                           "sha256":  "ee901270e1bbd9d5b247161593a45c1bea823274582b4388eba8a921bd424f3b"
+                                                       }
+                                                   ],
+                                    "reg":  [
+                                                {
+                                                    "key":  "{7A1F2C64-3B7E-4F2A-9C55-0D1E2B3A4C60}_is1",
+                                                    "display":  "Man Language 0.1.0",
+                                                    "uninstallString":  "\"C:\\Users\\20823\\AppData\\Local\\Temp\\repair496-fullfix-fresh\\Man\\unins000.exe\"",
+                                                    "installLocation":  "C:\\Users\\20823\\AppData\\Local\\Temp\\repair496-fullfix-fresh\\Man\\",
+                                                    "displayIcon":  "C:\\Users\\20823\\AppData\\Local\\Temp\\repair496-fullfix-fresh\\Man\\man.ico"
+                                                }
+                                            ],
+                                    "menu":  [
+                                                 "Man Language Docs.lnk",
+                                                 "Uninstall Man Language.lnk"
+                                             ],
+                                    "pathMan":  [
+                                                    "C:\\Users\\20823\\AppData\\Local\\Temp\\repair496-fullfix-fresh\\Man\\bin"
+                                                ]
+                                },
+                  "uninstall":  {
+                                    "timedOut":  false,
+                                    "log":  "C:\\Users\\20823\\AppData\\Local\\Temp\\repair496-fullfix-fresh\\logs\\unins-fresh.log",
+                                    "waited_s":  1.7,
+                                    "ran":  true,
+                                    "exit":  0
+                                },
+                  "residual":  {
+                                   "prefix":  false,
+                                   "prefixFiles":  [
+
+                                                   ],
+                                   "uninsFiles":  [
+
+                                                  ],
+                                   "reg":  [
+
+                                           ],
+                                   "menu":  [
+
+                                            ],
+                                   "pathMan":  [
+
+                                               ]
+                               }
+              },
+    "finished":  "2026-12-24T12:55:18.6209028+08:00"
+}
