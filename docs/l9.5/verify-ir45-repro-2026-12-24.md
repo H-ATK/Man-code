@@ -86,3 +86,11 @@
 - **D178（`5f4b0ded`；用户选 A）**：**暂不做 C+5**；**C+4 冻结留档**（不验收/不重打/不发布/final DEFERRED）；**C+4 不含 R23–R26**（`7539ff37` 为 R25/R26 祖先；R26 非其祖先）；下一内部候选等 B6 40/40 或 Gate-L 里程碑；C+3 冻结/C+2 只读；R20 HOLD；R27 待续；不发布/P0 不 waiver/L2。
 - **证据**：raw `Man大文件\ir45-verify-2026-12-24\`（R26 文件已加；最终 SHA256SUMS 更新）；`verify-ir45-repro-2026-12-24.{md,json}`（最终）、`verify-ir45-r26-repro.json`、`verify-ir45-r12-{r25,r24,r26}.json`、`verify-ir45-r26-repro.json`、`verify-ir45-rust-results.json`；`scripts/verify-ir45-repro.ps1`、`cases/` 28、`rust-cases/` 25。
 - **待**：independent P24 R26 复核/IR-45 关闭（v32/v33）；R27 起（非本任务）；C+4 冻结留档；GAP-03/GL-11c/GAP-07/25 OPEN；R20 HOLD；不发布/P0 不 waiver/L2。
+---
+
+## 9. P24 独立复核结论（`ba71e6aa`；20:08；v32）——**IR-45 → CLOSED_BY_REVIEW（P0）**
+
+- **independent P24**（`ba71e6aa`；`independent-review-p24-r26-ir45-2026-12-24.md`）：R26 `f646277b` 完成 N5/N5a/N5b/N5c 修复；独立复核（独立 worktree 构建 `D9660A48…`）N5 R25=0→R26=1、R25 A/B/G=1、K8–K12=0、R24 回归一致；**IR-45 → CLOSED_BY_REVIEW（P0）**；**v32：45 发现 / CLOSED_BY_REVIEW 29 / CWL 1 / FIXED 4 / PARTIAL 4 / OPEN 7（P0 3：IR-01/02/03；P2 4：IR-28/29/35/38；P1 0）**；**verify R26 结果（`06eee960…`）与 P24 独立构建（`D9660A48…`）一致**。
+- **verify 口径**：verify 独立复核确认 R25 部分修复（A/B/G1–G5 9/9；N5 4/4 residual FN；R24 基线 FN 7 类）与 R26 残项修复（N5 4/4 拒；R25 9/9 保持；R24 回归；R-12 11/11；Rust N5 4/4 E0506；R26 68/68）；**verify 不代签/不关闭**——IR-45 关闭由 independent P24/Lead（v32）作出；本报告记录并与之对齐。
+- **D178 `5f4b0ded`**：用户选 A——暂不做 C+5；C+4 冻结留档（不验收/不重打/不发布/final DEFERRED）；C+4 pinned `7539ff37` 含旧 IR-43/IR-45、**不含 R23–R26**；R23–R26 不进 C+4；下一内部候选等 B6 40/40 或 Gate-L 里程碑；C+3 冻结/C+2 只读；R20 HOLD；R27 待续；不发布/P0 不 waiver/L2。
+- **状态**：IR-45 **CLOSED_BY_REVIEW（P0；v32）**；P24 已落库；Lead v32 全量同步中/按 Lead；manifest `open_ir` 以 Lead 同步为准；verify 不自行改共享状态；task-58 证据完成；无 sign-off/无发布/P0 不 waiver/L2。

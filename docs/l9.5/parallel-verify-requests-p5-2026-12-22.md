@@ -461,3 +461,7 @@
 - **IR-45 仍 [P0] OPEN**（R25 部分修复→R26 修 N5 族；待 independent P24 复核/Lead 关闭）；**verify 不代签/不关闭**；R24 基线 FN 7 类（+N5 4=11）；R25 9/9、R26 N5 4/4、R12/Rust/测试 67→68/1799→1800；与 P23/v31 一致。
 - **D178 `5f4b0ded`**：**暂不做 C+5；C+4 冻结留档（不验收/不重打/不发布/final DEFERRED）；C+4 不含 R23–R26**；下一候选 B6 40/40 或 Gate-L 里程碑；C+3/C+2 不动；R20 HOLD；不发布/P0 不 waiver/L2。
 - 证据：`verify-ir45-repro-2026-12-24.{md,json}`（最终）、`verify-ir45-r26-repro.json`、`verify-ir45-r12-r26.json`；raw `Man大文件\ir45-verify-2026-12-24\`（R26 + SHA）。
+
+### IR45-P24（verify 记录；2026-12-24 20:1x）
+
+- **independent P24 `ba71e6aa`：IR-45 → CLOSED_BY_REVIEW（P0）；v32 45/CLOSED 29/OPEN 7（P0 3：IR-01/02/03；P2 4）**；R26 N5 族修复经 P24 独立 worktree 构建 `D9660A48…` 复核（N5 R25=0→R26=1；R25 A/B/G=1；K8–K12=0；R24 回归一致），与 verify R26 rebuild `06eee960…` 结果一致（verify：N5 4/4 拒；R25 9/9；13 对照；R24 回归；R12 11/11；R26 68/68；Rust N5 4/4 E0506）。verify 不代签/不关闭；D178 C+4 冻结留档/不验收/不重打/不发布/final DEFERRED/暂不做 C+5；C+4 不含 R23–R26；C+3/C+2 不动；R20 HOLD；不发布/P0 不 waiver/L2。

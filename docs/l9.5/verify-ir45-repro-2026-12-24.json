@@ -3,11 +3,12 @@
   "at": "2026-12-24T20:1x+08:00",
   "task": "task-58 (verify-release); IR-45 [P0] R25 partial + R26 N5-family fix independent verification",
   "ir45": {
-    "status": "OPEN [P0]; R25 57e69437 partial (A/B/G1-G5 9 classes); R26 f646277b fixes N5/N5a/N5b/N5c residual; IR-45 remains OPEN pending independent P24 review / Lead; verify does not close/sign off",
+    "status": "CLOSED_BY_REVIEW [P0] per independent P24 ba71e6aa (20:08) / v32; R25 57e69437 partial (A/B/G1-G5 9 classes) + R26 f646277b fixes N5/N5a/N5b/N5c residual; verify independent R26 verification aligns with P24; verify does not close/sign off; closure by independent/Lead",
     "p23": "independent P23 29c23e76 / v31 (45 findings; CLOSED 28; OPEN 8; P0 4: IR-01/02/03/IR-45); R24 baseline FN 7 classes; R25 test 8 reject+4 allow; N5 residual; R26 WIP",
     "d177": "Lead D177/v30 05f35914 (L1 correction); IR-45 registered; v31 docs/P23",
-    "p24": "pending independent P24 R26 review (IR-45 closure decision by independent/Lead; not verify)",
-    "manifest": "status/manifest.json at d8a5bb22 (20:06:57): stage B6-R26/40 IR-45 P0 residual fixed; IR-45 still OPEN awaiting P24; D178 C+4 frozen; open_ir v29 still (Lead sync pending); tests=1800"
+    "p24": "independent P24 ba71e6aa (2026-12-24 20:08) -> IR-45 CLOSED_BY_REVIEW (P0); v32: 45 findings / CLOSED_BY_REVIEW 29 / CWL 1 / FIXED 4 / PARTIAL 4 / OPEN 7 (P0 3: IR-01/02/03; P2 4: IR-28/29/35/38; P1 0); R26 independent worktree build D9660A48… aligns verify rebuild 06eee960…; N5 R25=0 -> R26=1; R25 A/B/G=1; K8-K12=0; r24 regression same as R25",
+    "manifest": "status/manifest.json at ba71e6aa: open_ir v32? see note; Lead sync pending/performed separately; verify does not edit shared status",
+    "p24_doc": "docs/l9.5/independent-review-p24-r26-ir45-2026-12-24.md"
   },
   "builds": {
     "r25": {
@@ -428,15 +429,15 @@
     "rust_n5": "E0506 x4",
     "r26_ci_success": true,
     "r26_backfill": "d8a5bb22",
-    "ir45_closed": false,
+    "ir45_closed": "CLOSED_BY_REVIEW [P0] per independent P24 ba71e6aa/v32 (verify did not close/sign off; R26 fix independently reproduced; P24 independent build D9660A48 aligns verify 06eee960)",
     "signoff": false,
-    "next": "independent P24 R26 review -> v32/Lead IR-45 closure; verify does not close/sign off; C+4 frozen/deferred (D178); not release-ready"
+    "next": "independent P24 R26 review -> v32/Lead IR-45 closure; verify does not close/sign off; C+4 frozen/deferred (D178); not release-ready",
+    "p24": "IR-45 -> CLOSED_BY_REVIEW (P0); v32 45/CLOSED 29/OPEN 7 (P0 3: IR-01/02/03; P2 4); D178 C+4 frozen/deferred; no C+5"
   },
   "pending": [
-    "independent P24 R26 review / Lead IR-45 closure (v32/v33); verify no sign-off/close",
-    "R26 backfill verified; R26 CI only ci/release not triggered",
+    "P24 closed IR-45 -> CLOSED_BY_REVIEW (P0); Lead v32 sync in progress/performed separately; R27 next (not verified here)",
     "D178: C+4 frozen archived; no C+5 now; next internal candidate B6 40/40 or Gate-L milestone",
-    "R27 next (not verified here); GAP-03/GL-11c/GAP-07/25 OPEN; R20 HOLD; no release/P0 no waiver/L2",
-    "manifest open_ir still v29 at HEAD d8a5bb22 (Lead sync v31/v32 pending); P24 pending"
+    "GAP-03/GL-11c/GAP-07/25 OPEN; R20 HOLD; no release/P0 no waiver/L2",
+    "verify does not sign off/close IR-45 or C+4"
   ]
 }
