@@ -196,18 +196,24 @@ powershell -NoProfile -ExecutionPolicy Bypass -File scripts\contract-all.ps1 -Ch
 
 ## 0.10 D182/v34 状态注（task-65；契约未重跑；GL-07 未关闭）
 
-- **R27/IR-46**：R27 `a45b1880` 收口；**IR-46 → CLOSED_BY_REVIEW（P0；P25 `4147f146`；fix=R27；verify `9c0c12e6`+`6f808132`）**；R26 基线 FN 5 类→R27 5/5 拒（Rust E0506）；**R27 测试更正 6 拒+5 允（非 9+4；M1c 不在测试内/保守拒；q-live R26/R27 拒、Rust 允）**；**v34 46/CLOSED 30/OPEN 7（P0 3：IR-01/02/03；P2 4）**；**R28/IR-47 另行同步（本轮不写 R28/IR-47 结论）**；R27 遗留 Gate/17/21 WIP 由 Lead 同步；R20 HOLD；C+3 冻结/C+2 未动。
-- **C+4/D179/D180**：C+4 冻结留档/不发布/final DEFERRED（含旧 IR-43/IR-45/IR-46；不含 R23–R27；D178 C+5=A）；D179/D180/GAP-35 不变；不发布/P0 不 waiver/L2。
+- **R27/IR-46**：R27 `a45b1880` 收口；**IR-46 → CLOSED_BY_REVIEW（P0；P25 `4147f146`；fix=R27；verify `9c0c12e6`+`6f808132`）**；R26 基线 FN 5 类→R27 5/5 拒（Rust E0506）；**R27 测试更正 6 拒+5 允（非 9+4；M1c 不在测试内/保守拒；q-live R26/R27 拒、Rust 允）**；**v34 46/CLOSED 30/OPEN 7（P0 3：IR-01/02/03；P2 4）**；**R28/IR-47 已收口（D188/v36；IR-47 CLOSED_BY_REVIEW；R28 clean；P26 更正）**；R27 遗留 Gate/17/21 WIP 由 Lead 同步；R20 HOLD；C+3 冻结/C+2 未动。
+- **C+4/D179/D180**：C+4 冻结留档/不发布/final DEFERRED（含旧 IR-43/IR-45/IR-46/IR-47；不含 R23–R28；D178 C+5=A）；D179/D180/GAP-35 不变；不发布/P0 不 waiver/L2。
 - 契约现状（未重跑；D182 未改契约相关代码）：contract-all **0 fail/2 warn/5 info**（R-03 termcheck；binary_stale 瞬态）；contract-bi **0 fail/1 warn/3 info**（R-11）；R-03/R-11 延后；**GL-07 未关闭**；不宣称 0 warn。
 
 ## 0.11 D183/D184r 状态注（task-66；契约未重跑；GL-07 未关闭）
 
 - **D183**：Pure **不永久移除**、**保留 1.0/BOMB、慢速开发**（低优先级；Gate-S 前不写实现）；当前主攻=语言+编辑器；其他线暂缓；**D184/D184r**：条件性白帽/安全测试转向（未实施；扫描/渗透/CTF/逆向应做；仅不做 DDoS/CC/DoS 直接拒绝服务攻击工具/服务；不改变当前通用 Pure/1.0/BOMB；需用户批准）；**不写已支持白帽/已纳入 1.0/不做扫描渗透/已计划攻击工具**；不写攻击工具操作细节/教程。
-- **C+4/R28**：C+4 冻结/DEFERRED（含旧 IR-43/IR-45/IR-46；不含 R23–R27；D178 C+5=A）；R28/IR-47 另行同步（本轮不写结论）；R27 clean（B6 27/40）；R27 遗留 Gate/17/21 WIP 由 Lead 同步；R20 HOLD；C+3 冻结/C+2 未动；不发布/P0 不 waiver/L2。
+- **C+4/R28**：C+4 冻结/DEFERRED（含旧 IR-43/IR-45/IR-46/IR-47；不含 R23–R28；D178 C+5=A）；R28/IR-47 已收口（D188/v36；IR-47 CLOSED_BY_REVIEW；R28 clean；P26 更正）；R27 clean（B6 27/40）；R27 遗留 Gate/17/21 WIP 由 Lead 同步；R20 HOLD；C+3 冻结/C+2 未动；不发布/P0 不 waiver/L2。
 - 契约现状（未重跑；D183/D184r 未改契约相关代码）：contract-all **0 fail/2 warn/5 info**（R-03 termcheck；binary_stale 瞬态）；contract-bi **0 fail/1 warn/3 info**（R-11）；R-03/R-11 延后；**GL-07 未关闭**；不宣称 0 warn。
 
 ## 0.12 D185/D186 状态注（task-67；契约未重跑；GL-07 未关闭）
 
-- **D185**：白帽/安全工具并入 Pure 统一系统、作为可选组件（默认不装；安装时可选；可后加/可卸；不做独立白帽 OS；不进入 TCB/默认启动/默认网络）；默认=日常/办公/通用桌面；扫描/渗透/CTF/逆向等未来应做；仅不做 DDoS/CC/DoS 直接拒绝服务攻击工具/服务；合法授权/隔离/合规；**D186 用户选 A**：可选白帽组件不列入 1.0/BOMB、不阻塞；BOMB/1.0 全清单不变；白帽工具待 Pure 系统开发阶段再写；当前未设计/未实施/未排期；**D186 动机（Kali/不是另一个 Kali/日常可用性优先）**；不写“1.0/BOMB 已含白帽/已排期/已实现/已支持白帽/不做扫描渗透/已计划攻击工具”；不写攻击工具操作细节/教程；**B7 批次重启（用户 2026-12-24 21:5x）：B6 中止于 R28/40（clean 收口 `110b9d2b` + 回填 `2876e8a7`；B6 R29–R40 不再继续；历史保留）；新批 B7 R1–R40 启动（B7 新 goal；B7-R1 = round 1/40）；**暂停（21:4x）已由 B7 重启替代**；另行同步（不写 B7/R28/IR-47 结论）**。
-- **C+4/R28**：C+4 冻结/DEFERRED（含旧 IR-43/IR-45/IR-46；不含 R23–R27；D178 C+5=A）；R28/IR-47 另行同步（不写结论）；R27 clean；R27 遗留 Gate/17/21 WIP 由 Lead 同步；R20 HOLD；C+3 冻结/C+2 未动；不发布/P0 不 waiver/L2。
+- **D185**：白帽/安全工具并入 Pure 统一系统、作为可选组件（默认不装；安装时可选；可后加/可卸；不做独立白帽 OS；不进入 TCB/默认启动/默认网络）；默认=日常/办公/通用桌面；扫描/渗透/CTF/逆向等未来应做；仅不做 DDoS/CC/DoS 直接拒绝服务攻击工具/服务；合法授权/隔离/合规；**D186 用户选 A**：可选白帽组件不列入 1.0/BOMB、不阻塞；BOMB/1.0 全清单不变；白帽工具待 Pure 系统开发阶段再写；当前未设计/未实施/未排期；**D186 动机（Kali/不是另一个 Kali/日常可用性优先）**；不写“1.0/BOMB 已含白帽/已排期/已实现/已支持白帽/不做扫描渗透/已计划攻击工具”；不写攻击工具操作细节/教程；**B7 批次重启（用户 2026-12-24 21:5x）：B6 中止于 R28/40（clean 收口 `110b9d2b` + 回填 `2876e8a7`；B6 R29–R40 不再继续；历史保留）；新批 B7 R1–R40 启动（active/armed；B7-R1 = round 1/40；goal rounds 29–68）；**B7 R1 WIP 未审（不写 B7 R1+ 结果）**；**暂停（21:4x）已由 B7 重启替代**；另行同步（不写 B7/R28/IR-47 结论）**。
+- **C+4/R28**：C+4 冻结/DEFERRED（含旧 IR-43/IR-45/IR-46/IR-47；不含 R23–R28；D178 C+5=A）；R28/IR-47 已收口（D188/v36；IR-47 CLOSED_BY_REVIEW；R28 clean；P26 更正）；R27 clean；R27 遗留 Gate/17/21 WIP 由 Lead 同步；R20 HOLD；C+3 冻结/C+2 未动；不发布/P0 不 waiver/L2。
 - 契约现状（未重跑；D185/D186 未改契约相关代码）：contract-all **0 fail/2 warn/5 info**（R-03 termcheck；binary_stale 瞬态）；contract-bi **0 fail/1 warn/3 info**（R-11）；R-03/R-11 延后；**GL-07 未关闭**；不宣称 0 warn。
+
+## 0.13 D188/v36 状态注（task-70；契约未重跑；GL-07 未关闭）
+
+- **R28/IR-47**：R28 clean；IR-47 → CLOSED_BY_REVIEW（P0；fix=R28 `110b9d2b`；P26 `80d14220`；**verify task-69 最终 `cbe92808`+措辞补充 `bc8be7b6`（D188 `08779060` 对齐）**）；R27 FN 8 例（+2 额外）→ **R28 8/8+2/2 拒**（Rust 8/8 E0506）；R28 测试 7+3；`borrow_soundness` 70/70；总 1802；门 834.9s/1802/0/6/146+QEMU 8/8；CI `51592276033` success+回填 `2876e8a7`；**P26 更正**：R1 旧 z（带 q）R27 拒/R28 允/Rust 带 q 拒（无 q 三者允；不能断言 R27 旧 z 为 rustc FP）；Q5b/条件元素旧 z 三者均拒；Q4b else y 补测 0→1（不在测试内）；**v36 47/CLOSED 31/OPEN 7（P0 3）**；**B6 中止 R28/40 → B7 R1–R40 active/armed（B7-R1=1/40；B7 R1 WIP 未审，不写 B7 R1+ 结果）**。
+- **C+4/D185/D186/D179/D180**：C+4 冻结/DEFERRED（含旧 IR-43/IR-45/IR-46/IR-47；不含 R23–R28；D178 C+5=A）；D185/D186 白帽可选组件不列入 1.0/BOMB、不阻塞；D179/D180/GAP-35 保留；R20 HOLD；C+3 冻结/C+2 未动；不发布/P0 不 waiver/L2。
+- 契约现状（未重跑；D188 未改契约相关代码）：contract-all **0 fail/2 warn/5 info**（R-03 termcheck；binary_stale 瞬态）；contract-bi **0 fail/1 warn/3 info**（R-11）；R-03/R-11 延后；**GL-07 未关闭**；不宣称 0 warn。
