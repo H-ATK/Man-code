@@ -3675,6 +3675,61 @@ fn conflict_with_excluding<'a>(
     })
 }
 
+/// B7-R2：**Vec 变更与元素借用互斥**——`q = &mut *sv.v[0]`（或 `*v[0]`/`*o.i.v[0]`）的
+/// 借用事实 `ancestors` 含容器根（`sv`/`v`/`o`）；push/set/insert/clear/pop/sort/... 会变更容器
+/// （可能重分配/搬移元素 → q 悬垂），rustc 拒（E0499）；Man 旧允许（FN）。对写 `vec` 的
+/// `check_write_place` 未命中时补此祖先冲突检查。
+fn vec_mut_conflict_diag(
+    f: &MirFn,
+    types: &TypeTable,
+    vec: &Place,
+    facts: &[Borrow],
+    state: &BTreeSet<usize>,
+) -> Option<Diagnostic> {
+    let root = vec.local.0;
+    let hit = state.iter().find_map(|&id| {
+        let fd = &facts[id];
+        // 仅「引用局部 q 经容器元素重借用」的事实（holder 是 &/&mut 类型局部）才算元素借用；
+        // R18 字段移动重挂的事实 holder 是结构体/临时（ancestors 记原持有者用于溯源），不算。
+        let h = fd.holder?;
+        let h_is_ref = f
+            .locals
+            .get(h as usize)
+            .is_some_and(|l| matches!(types.data(l.ty), l_types::TyData::Ref { .. }));
+        // 仅「直接经该容器元素重借用」：`ancestors.first() == 容器根`（`&mut *sv.v[i]` 的 a=[sv,...]）；
+        // `let r = v[0]` 复制引用值出来（holder=r、ancestors=[来源链] 首个非容器）不算；R18 重挂
+        //（holder 结构体/临时）由 h_is_ref 排除。
+        (h_is_ref && fd.root != root && fd.ancestors.first() == Some(&root)).then_some(fd)
+    })?;
+    Some(
+        Diagnostic::error(
+            codes::BORROW_CONFLICT,
+            f.span,
+            format!(
+                "无法写入 `{}`：它正被 `{}` 借用",
+                render_place(vec, f),
+                hit.render()
+            ),
+        )
+        .with_help(
+            "Vec 元素借用期间不能变更容器（push/clear/set/sort 等可能重分配使元素引用悬垂）；\
+             借用结束（NLL）后再变更",
+        ),
+    )
+}
+
+/// B7-R2：写 Vec 地点——先普通写冲突；未命中时补「元素借用经该容器派生」的祖先冲突。
+fn check_vec_mut(
+    f: &MirFn,
+    vec: &Place,
+    facts: &[Borrow],
+    state: &BTreeSet<usize>,
+    types: &TypeTable,
+) -> Option<Diagnostic> {
+    check_write_place(f, vec, facts, state, types)
+        .or_else(|| vec_mut_conflict_diag(f, types, vec, facts, state))
+}
+
 fn check_write_place(
     f: &MirFn,
     place: &Place,
@@ -3942,7 +3997,7 @@ fn check_reads_in_rvalue(
     } = rv
     {
         let d = if *mutable {
-            check_write_place(f, vec, facts, state, types)
+            check_vec_mut(f, vec, facts, state, types)
         } else {
             check_place_read(f, vec, BorrowKind::Shared, facts, state)
         };
@@ -4029,7 +4084,7 @@ fn check_reads_in_rvalue(
             return out;
         }
         Rvalue::VecPush { vec, value, .. } => {
-            if let Some(d) = check_write_place(f, vec, facts, state, types) {
+            if let Some(d) = check_vec_mut(f, vec, facts, state, types) {
                 out.push(d);
             }
             // GAP-03 R30：owned 元素（String/Vec/Box/含堆聚合/令牌）移动进 Vec → 按移动判冲突；
@@ -4042,7 +4097,7 @@ fn check_reads_in_rvalue(
         // B5-R16：`vec_extend(v, xs)`——写 `v`（可能增长）+ 读 `xs` 视图；`vec_extend(v, &v)` 自扩展会被
         // 写 `v` 与 `&v` 共享借用冲突拦下（与 `vec_push(v, &v[0])` 同类）。
         Rvalue::VecExtend { vec, src, .. } => {
-            if let Some(d) = check_write_place(f, vec, facts, state, types) {
+            if let Some(d) = check_vec_mut(f, vec, facts, state, types) {
                 out.push(d);
             }
             if let Some(d) = check_read_operand(f, src, facts, state) {
@@ -4054,7 +4109,7 @@ fn check_reads_in_rvalue(
         | Rvalue::VecClear { vec, .. }
         | Rvalue::VecShrinkToFit { vec, .. }
         | Rvalue::VecReverse { vec, .. } => {
-            if let Some(d) = check_write_place(f, vec, facts, state, types) {
+            if let Some(d) = check_vec_mut(f, vec, facts, state, types) {
                 out.push(d);
             }
             return out;
@@ -4168,7 +4223,7 @@ fn check_reads_in_rvalue(
         // 第 258 轮：`vec_truncate` 写 Vec + 读新长度；`vec_drain` 写 Vec + 读起止下标
         // （owned 元素析构在 helper 里；借用侧按写 Vec 处理）。
         Rvalue::VecTruncate { vec, new_len, .. } => {
-            if let Some(d) = check_write_place(f, vec, facts, state, types) {
+            if let Some(d) = check_vec_mut(f, vec, facts, state, types) {
                 out.push(d);
             }
             if let Some(d) = check_read_operand(f, new_len, facts, state) {
@@ -4179,7 +4234,7 @@ fn check_reads_in_rvalue(
         Rvalue::VecDrain {
             vec, start, end, ..
         } => {
-            if let Some(d) = check_write_place(f, vec, facts, state, types) {
+            if let Some(d) = check_vec_mut(f, vec, facts, state, types) {
                 out.push(d);
             }
             for op in [start, end] {
@@ -4195,7 +4250,7 @@ fn check_reads_in_rvalue(
         | Rvalue::VecInsert {
             vec, index, value, ..
         } => {
-            if let Some(d) = check_write_place(f, vec, facts, state, types) {
+            if let Some(d) = check_vec_mut(f, vec, facts, state, types) {
                 out.push(d);
             }
             if let Some(d) = check_read_operand(f, index, facts, state) {
@@ -4208,7 +4263,7 @@ fn check_reads_in_rvalue(
             return out;
         }
         Rvalue::VecRemove { vec, index, .. } => {
-            if let Some(d) = check_write_place(f, vec, facts, state, types) {
+            if let Some(d) = check_vec_mut(f, vec, facts, state, types) {
                 out.push(d);
             }
             if let Some(d) = check_read_operand(f, index, facts, state) {
@@ -4219,7 +4274,7 @@ fn check_reads_in_rvalue(
         // 第 260 轮：`vec_swap_remove` 写 Vec + 读下标；`vec_retain` 写 Vec + 读谓词 fn 指针
         // （回调只拿元素值，不捕获 Vec；写冲突照常按写 Vec 处理）。
         Rvalue::VecSwapRemove { vec, index, .. } => {
-            if let Some(d) = check_write_place(f, vec, facts, state, types) {
+            if let Some(d) = check_vec_mut(f, vec, facts, state, types) {
                 out.push(d);
             }
             if let Some(d) = check_read_operand(f, index, facts, state) {
@@ -4228,7 +4283,7 @@ fn check_reads_in_rvalue(
             return out;
         }
         Rvalue::VecRetain { vec, pred, .. } => {
-            if let Some(d) = check_write_place(f, vec, facts, state, types) {
+            if let Some(d) = check_vec_mut(f, vec, facts, state, types) {
                 out.push(d);
             }
             if let Some(d) = check_read_operand(f, pred, facts, state) {
@@ -4238,7 +4293,7 @@ fn check_reads_in_rvalue(
         }
         // 第 261 轮：`vec_sort` 原地写 Vec（无其它操作数；`&str` 元素比较只读内容）。
         Rvalue::VecSort { vec, .. } => {
-            if let Some(d) = check_write_place(f, vec, facts, state, types) {
+            if let Some(d) = check_vec_mut(f, vec, facts, state, types) {
                 out.push(d);
             }
             return out;
@@ -4354,7 +4409,7 @@ fn check_reads_in_rvalue(
         | Rvalue::VecTryReserve {
             vec, additional, ..
         } => {
-            if let Some(d) = check_write_place(f, vec, facts, state, types) {
+            if let Some(d) = check_vec_mut(f, vec, facts, state, types) {
                 out.push(d);
             }
             if let Some(d) = check_read_operand(f, additional, facts, state) {

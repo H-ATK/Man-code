@@ -2319,3 +2319,68 @@ fn element_borrow_keeps_aggregate_siblings() {
         &format!("{st}fn main() i64 {{\n    let mut z1: i64 = 3i64\n    let mut z2: i64 = 4i64\n    let mut sv = SV(vec_new())\n    vec_push(sv.v, &mut z1)\n    vec_push(sv.v, &mut z2)\n    let q: &mut i64 = &mut *sv.v[1]\n    *q = 6i64\n    z1 = 5i64\n    z2 = 5i64\n    return 0\n}}\n"),
     );
 }
+
+// ---------------------------------------------------------------- B7-R2（新发现 P0 候选）：Vec 变更与元素借用互斥（重分配/搬移 → 元素引用悬垂）
+/// B7-R2（B7 二轮边界探测；R1 `9fd186bf` 代码 exit 0；rustc 1.100.1 拒 E0499）：
+/// **Vec 元素借用活跃期间不能变更容器**——`q = &mut *sv.v[0]`（或 `*v[0]`/共享 `&*sv.v[0]`）后
+/// `vec_push(sv.v, &mut z2)` / `vec_clear(sv.v)` / `vec_pop(sv.v)` 等旧 exit 0（FN）；
+/// push/clear 可能重分配或搬移元素 → q 悬垂（UAF）。根因：写 `sv.v` 的 probe root=sv，
+/// 不匹配 q 事实（root=z1、ancestors=[sv]），R20 祖先冲突只覆盖 probe 路径以 Deref 开头。
+/// 修：`check_vec_mut`（普通写冲突未命中时）补**祖先冲突**——仅计数 holder 为引用类型局部
+/// （q 重借用）且 `ancestors` 含容器根的事实（R18 字段移动重挂事实 holder 为结构体/临时，不算）；
+/// 覆盖 VecPush/VecExtend/VecPop/VecClear/VecShrinkToFit/VecReverse/VecTruncate/VecDrain/
+/// VecSet/VecInsert/VecRemove/VecSwapRemove/VecRetain/VecSort/VecReserve/VecTryReserve 及 `&mut v[a..b]`。
+#[test]
+fn vec_mutation_while_element_borrowed() {
+    let rej = |name: &str, src: &str, needle: &str| {
+        let s = format!("{HEADER}\n{src}");
+        let (ok, err) = check(name, &s);
+        assert!(!ok, "[{name}] 应被拒绝：\n{s}");
+        assert!(
+            err.contains("E-BORROW-CONFLICT") && err.contains(needle),
+            "[{name}] 应含 E-BORROW-CONFLICT/{needle}：{err}"
+        );
+    };
+    let acc = |name: &str, src: &str| {
+        let s = format!("{HEADER}\n{src}");
+        let (ok, err) = check(name, &s);
+        assert!(ok, "[{name}] 不应被拒绝：{err}\n{s}");
+    };
+    let st = "struct SV {\n    v: Vec<&mut i64>\n}\n";
+    // q（&mut）活跃：push / clear / pop / 共享 q 时 push → 拒
+    rej(
+        "b7r2_push_while_q_live",
+        &format!("{st}fn main() i64 {{\n    let mut z1: i64 = 3i64\n    let mut z2: i64 = 4i64\n    let mut sv = SV(vec_new())\n    vec_push(sv.v, &mut z1)\n    let q: &mut i64 = &mut *sv.v[0]\n    vec_push(sv.v, &mut z2)\n    *q = 6i64\n    return 0\n}}\n"),
+        "sv.v",
+    );
+    rej(
+        "b7r2_clear_while_q_live",
+        &format!("{st}fn main() i64 {{\n    let mut z1: i64 = 3i64\n    let mut sv = SV(vec_new())\n    vec_push(sv.v, &mut z1)\n    let q: &mut i64 = &mut *sv.v[0]\n    vec_clear(sv.v)\n    *q = 6i64\n    return 0\n}}\n"),
+        "sv.v",
+    );
+    rej(
+        "b7r2_pop_while_q_live",
+        &format!("{st}fn main() i64 {{\n    let mut z1: i64 = 3i64\n    let mut z2: i64 = 4i64\n    let mut sv = SV(vec_new())\n    vec_push(sv.v, &mut z1)\n    vec_push(sv.v, &mut z2)\n    let q: &mut i64 = &mut *sv.v[0]\n    let p = vec_pop(sv.v)\n    *q = 6i64\n    return 0\n}}\n"),
+        "sv.v",
+    );
+    rej(
+        "b7r2_shared_push_while_q_live",
+        &format!("{st}fn main() i64 {{\n    let mut z1: i64 = 3i64\n    let mut z2: i64 = 4i64\n    let mut sv = SV(vec_new())\n    vec_push(sv.v, &mut z1)\n    let q: &i64 = &*sv.v[0]\n    vec_push(sv.v, &mut z2)\n    let n: i64 = *q\n    return n\n}}\n"),
+        "sv.v",
+    );
+    // 裸 Vec 局部同样拒（`v` 根）
+    rej(
+        "b7r2_bare_push_while_q_live",
+        "fn main() i64 {\n    let mut z1: i64 = 3i64\n    let mut z2: i64 = 4i64\n    let mut v: Vec<&mut i64> = vec_new()\n    vec_push(v, &mut z1)\n    let q: &mut i64 = &mut *v[0]\n    vec_push(v, &mut z2)\n    *q = 6i64\n    return 0\n}\n",
+        "`v`",
+    );
+    // 正例：q 死后再 push 并写旧根；向**别的** Vec push 不受影响
+    acc(
+        "b7r2_q_dead_then_push_allowed",
+        &format!("{st}fn main() i64 {{\n    let mut z1: i64 = 3i64\n    let mut z2: i64 = 4i64\n    let mut sv = SV(vec_new())\n    vec_push(sv.v, &mut z1)\n    let q: &mut i64 = &mut *sv.v[0]\n    *q = 6i64\n    vec_push(sv.v, &mut z2)\n    z1 = 5i64\n    return 0\n}}\n"),
+    );
+    acc(
+        "b7r2_push_other_vec_allowed",
+        &format!("{st}fn main() i64 {{\n    let mut z1: i64 = 3i64\n    let mut z2: i64 = 4i64\n    let mut sv = SV(vec_new())\n    let mut sw = SV(vec_new())\n    vec_push(sv.v, &mut z1)\n    let q: &mut i64 = &mut *sv.v[0]\n    vec_push(sw.v, &mut z2)\n    *q = 6i64\n    return 0\n}}\n"),
+    );
+}

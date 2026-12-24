@@ -157,6 +157,13 @@
 - **回归**：`crates/lanc/tests/const_array_len.rs`（17 负例）、`crates/lanc/tests/const_len_expr.rs`（表达式正例 + 22 负例）、`l-types` 单测、`const_eval_ops.rs`/`const_eval_float_cast.rs`（共享语义）、`grammar_contract`（G-S-27..30）。
 - **证据**：`docs/l9.5/gl-11a-const-array-len-2026-12-19.md`、`docs/l9.5/gl-11a-const-len-expr-2026-12-19.md`、21 §253/§254。
 
+## P-195（B7-R2，新 P0/IR-49 候选）：Vec 变更与元素借用互斥（重分配/搬移 → 元素引用悬垂）
+- **缺陷（R1 代码 FN；rustc E0499）**：`struct SV{v:Vec<&mut i64>}; vec_push(sv.v,&mut z1); q=&mut *sv.v[0]; vec_push(sv.v,&mut z2); *q=6` 旧 exit 0（push 可能重分配 → q 悬垂/UAF）；`vec_clear(sv.v)`/`vec_pop(sv.v)`/裸 Vec/共享 q 时 push 同族。根因：写 `sv.v` probe root=sv，不匹配 q 事实（root=z1、ancestors=[sv]）；R20 祖先冲突只覆盖 probe 路径以 Deref 开头。
+- **修**：`vec_mut_conflict_diag` + `check_vec_mut`——Vec 变更操作（push/extend/pop/clear/shrink/reverse/truncate/drain/set/insert/remove/swap_remove/retain/sort/reserve/&mut slice）在 `check_write_place` 未命中时补祖先冲突：`holder` 为引用类型局部 && `root != 容器根` && `ancestors.first() == Some(容器根)`。
+- **坑**：① 不能只看 `ancestors.contains(root)`：R18 字段移动重挂事实（holder 结构体/临时，ancestors 含原持有者）会误报 `sa.v = sb.v`；须 holder 为引用类型；② 不能只看 holder 为引用：`let r = v[0]`（复制 `&dyn Op` 出来）holder=r 引用、ancestors=[来源链] 含 v → dyn_storage 误报；须 `ancestors.first()==容器根`（`&mut *sv.v[i]` 的 a=[sv,...]）；③ 裸 Vec root=局部；字段 Vec root=结构体；④ 共享 q（`&*sv.v[0]`）同样要拦（push 重分配）；⑤ 只读 `vec_len`/`*sv.v[1]`、q 死后 push、别的 Vec push 仍允；⑥ 计数：borrow 71→72、tests 1804、snapshot 1808/6/1802/1804、B2 72、manifest 1804；⑦ 新 P0 待 Lead/independent 登记（暂记 IR-49 候选）；IR-48 候选亦待登记；IR-47 已 CLOSED（P26 80d14220/v36）；R23–R28/B7-R1/R2 不进 C+4。
+- **测试**：`vec_mutation_while_element_borrowed`（5 拒+2 允）；borrow 72/72；dyn_storage 3/3；R-12 11/11（binary sha `39CF29BC…`）；示例 19 正确；全部回归 + checks vec_ 38 过；clippy 通过。
+- **位置**：`crates/l-borrow/src/check.rs`、`crates/lanc/tests/borrow_soundness.rs`；证据 `docs/l9.5/ir-49-r2-vec-mutation-element-borrow-2026-12-25.md`；21 §431；B7 台账 R2。
+
 ## P-194（B7-R1，新 P0/IR-48 候选）：元素借用保活整个聚合——兄弟元素根写拒
 - **缺陷（R28 代码 FN；rustc 拒）**：`vec_push(sv.v,&mut z1); vec_push(sv.v,&mut z2); q=&mut *sv.v[1]; z1=5; *q=6` 旧 exit 0；q 在 [0] 写 z2、共享 q 写 z1、数组/嵌套/多字段结构体兄弟根写同族；旧 10 个 allow 测试（b6r2/5/6/7/8 的 split_write_other 等）把「q 借一个元素时写兄弟元素根」记 allow（rustc 拒）。根因：q 事实 ancestors 含聚合持有者但 NLL 只按 MIR live 判持有者 → 聚合无后续使用即被杀；且 push 事实 holder_path 为空，R28 槽替换只杀 holder_path==key。
 - **修**：① NLL 三处 retain 的 `anc_live` = 自身活跃的**命名持有者**事实的 ancestors（`holder_is_tmp`/未活跃/pending 不计）；保留条件加 `|| anc_live.contains(&h)`；② 扫描期元素目标记 `slot_old_roots[(bi,si)]`，运行期槽替换杀 `holder==def && (holder_path==key || old_roots.contains(root))`（保留 anc 含 RHS 源）；③ 10 个旧 allow 改 rej + R2/R5/R8 文档注记；新增测试 5 拒+2 允。
