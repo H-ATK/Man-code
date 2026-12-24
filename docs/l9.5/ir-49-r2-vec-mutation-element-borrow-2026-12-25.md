@@ -48,8 +48,8 @@ vec_push(sv.v, &mut z2)   // R1 exit 0（FN；push 可能重分配 → q 悬垂/
 
 ## 5. 全量门/CI（回填）
 - 全量门：**尝试1 失败（环境瞬时：`closure_owned_capture::fnmut_closure_method_calls_auto_mutate_captures` 的 `--run` 链接 `lld-link: error: failed to write output ...\lanc-29416\a.out: permission denied`（clang/lld-link 写输出被拒；该测试单独重跑 7/7 通过、此前独立跑亦通过，非代码问题））**；**尝试2 通过：`22:53:00–23:05:54`（774.3s ≈12.9min；exit 0；1804 passed / 0 failed / 6 ignored / 146 行；QEMU 8/8 PASS；TOTAL 34 passed / 0 failed；`QUALITY GATE PASSED`；`EVIDENCE COUNTS OK`；docs Step PASS；孤儿 0）**；窗口 `4834f474`（含 Lead/其他线更新）；committed crates 仅 `crates/l-borrow`+`tests/borrow_soundness.rs`；发布冻结 D121–D138：`release.yml` 已停（`56b9f52b`）；B7-R2 只跑 CI。
-- CI（回填）：B7 起仅 `ci`（`release.yml` 已停 `56b9f52b`；D121–D138 发布冻结）；无发布；P0 不 waiver；L2。
-- **新 P0（IR-49 候选）**：B7-R2 修复待 Lead/independent 登记与独立复核（不自行定号/不自行关闭）；P0 不 waiver。
+- CI：**`152baa88` CI run 51611141598 = completed/success（仅 `ci`；4 job 全绿：linux-full、windows-latest、ubuntu-24.04-arm、ubuntu-latest；release 未触发——D121–D138 发布冻结）**；无发布；P0 不 waiver；L2。
+- **IR-49 候选（B7-R2）与 IR-48 候选（B7-R1）待 Lead/independent 登记与独立复核（未登记前不自行定号/不自行关闭；P0 不 waiver）**；**IR-47 已 CLOSED_BY_REVIEW（P26 `80d14220`；v36 47/CLOSED 31/OPEN 7；P0 3：IR-01/02/03；P2 4）**；P0 不 waiver。
 - **IR-48 候选**（B7-R1；元素借用保活整个聚合——兄弟元素根写拒）：待 Lead/independent 登记与复核。
 - **IR-47**：CLOSED_BY_REVIEW（P26 `80d14220`；v36 47/CLOSED 31/OPEN 7；P0 3：IR-01/02/03；P2 4）；IR-46 CLOSED（P25/D182）；IR-43/44/45 CLOSED（D177/v32）。
 - **C+4（D178）**：冻结留档（pinned `7539ff37`；不验收/不重打/不发布/final DEFERRED）；暂不做 C+5；**R23–R28/B7-R1/R2 不进 C+4**；C+3/C+2 未动；R20 HOLD；无发布；L2。
