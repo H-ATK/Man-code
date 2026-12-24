@@ -4726,7 +4726,16 @@ fn check_reads_in_rvalue(
         } else {
             let ty = f.locals[place.local.0 as usize].ty;
             if types.data(ty).needs_drop(types) {
-                BorrowKind::Mut
+                // B7-R9：根聚合含堆（needs_drop）但**场所类型是引用**（`sr.v[0]` 的 `&i64`、`&mut i64`、
+                // 字段/数组/元组里的引用）——复制出引用不是移动聚合；按场所类型决定读/移动：
+                // 共享引用 `&T` 按 Shared 拷贝读（修 GE FP：`let r: &i64 = sr.v[0]` 旧报「无法移动」；
+                // rustc 允）；`&mut` 仍由 R7/R8 复制规则拒（此处按 Shared 读，冲突可补报）。
+                let place_ty = place_ty_of(f, place).unwrap_or(ty);
+                if matches!(types.data(place_ty), l_types::TyData::Ref { .. }) {
+                    BorrowKind::Shared
+                } else {
+                    BorrowKind::Mut
+                }
             } else {
                 BorrowKind::Shared
             }

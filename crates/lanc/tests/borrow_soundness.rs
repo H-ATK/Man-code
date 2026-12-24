@@ -2872,3 +2872,61 @@ fn mut_ref_assign_to_field_or_elem_rejected() {
         &format!("{st}fn main() i64 {{\n    let mut z1: i64 = 3i64\n    let q: &mut i64 = &mut z1\n    let r: &mut i64 = &mut *q\n    *r = 1i64\n    *q = 2i64\n    return 0\n}}\n"),
     );
 }
+
+// ---------------------------------------------------------------- B7-R9（精度轮/FP 修复，无新 IR）：共享 `&` 引用从含堆聚合/字段复制出来（修 R7/R8 记录的 GE FP）
+/// B7-R9（B7 九轮；**精度修复，无新 P0**）：`let r: &i64 = sr.v[0]`（`sr: SR { v: Vec<&i64> }`）——
+/// 旧实现按**根聚合** `needs_drop=true` 把场所当移动（kind=Mut）→ 报「无法移动 `sr.v.ptr.*[…]`：它正被 `&z1` 借用」
+/// （GE；rustc 1.100.1 允：`&i64` 是 Copy，复制读出）；根因：`Rvalue::Use` 的读/移动 kind 用**根局部类型**而非
+/// **场所类型**（`sr.v[0]` 类型 `&i64` 无需 drop）。修：根含堆但场所类型是 `Ref`（`&T`/`&mut T`）→ 按 Shared 拷贝读
+/// （`&mut` 仍被 R7/R8 复制规则拒）；共享复制由既有 `&z1` 事实跟踪：`let r = sr.v[0]; z1 = 5; *r` 仍拒
+/// （`无法写入 z1`）。允许：共享 `&` 元素复制（一/两次）、`&String`、传参 `g(sr.v[0])`、字段 `w.r` 共享复制；
+/// 安全保守允许：`let r = sr.v[0]; vec_push(sr.v, &mut z2)` / `sr.v = sb.v`（r 指向栈上 z1，不指向缓冲区）。
+#[test]
+fn shared_ref_copy_out_allowed() {
+    let rej = |name: &str, src: &str, needle: &str| {
+        let s = format!("{HEADER}\n{src}");
+        let (ok, err) = check(name, &s);
+        assert!(!ok, "[{name}] 应被拒绝：\n{s}");
+        assert!(
+            err.contains("E-BORROW-CONFLICT") && err.contains(needle),
+            "[{name}] 应含 E-BORROW-CONFLICT/{needle}：{err}"
+        );
+    };
+    let acc = |name: &str, src: &str| {
+        let s = format!("{HEADER}\n{src}");
+        let (ok, err) = check(name, &s);
+        assert!(ok, "[{name}] 不应被拒绝：{err}\n{s}");
+    };
+    let st = "struct SR {\n    v: Vec<&i64>\n}\nstruct SR2 {\n    v: Vec<&String>\n}\nstruct WS {\n    v: Vec<i64>,\n    r: &i64\n}\n";
+    // GA：共享 & 元素复制（GE 旧 FP）
+    acc(
+        "b7r9_shared_elem_copy_allowed",
+        &format!("{st}fn main() i64 {{\n    let mut z1: i64 = 3i64\n    let mut sr = SR(vec_new())\n    vec_push(sr.v, &z1)\n    let r: &i64 = sr.v[0]\n    let t: i64 = *r\n    return t\n}}\n"),
+    );
+    // 两次共享复制
+    acc(
+        "b7r9_shared_two_copies_allowed",
+        &format!("{st}fn main() i64 {{\n    let mut z1: i64 = 3i64\n    let mut sr = SR(vec_new())\n    vec_push(sr.v, &z1)\n    let r: &i64 = sr.v[0]\n    let s: &i64 = sr.v[0]\n    let t: i64 = *r + *s\n    return t\n}}\n"),
+    );
+    // `&String` 共享元素复制
+    acc(
+        "b7r9_shared_string_copy_allowed",
+        &format!("{st}fn main() i64 {{\n    let mut s: String = string_from(\"abc\")\n    let mut sr = SR2(vec_new())\n    vec_push(sr.v, &s)\n    let r: &String = sr.v[0]\n    let n: usize = string_len(*r)\n    return n as i64\n}}\n"),
+    );
+    // 共享 & 元素按值传参
+    acc(
+        "b7r9_shared_pass_to_fn_allowed",
+        &format!("{st}fn g(r: &i64) i64 {{\n    return *r\n}}\nfn main() i64 {{\n    let mut z1: i64 = 3i64\n    let mut sr = SR(vec_new())\n    vec_push(sr.v, &z1)\n    let n: i64 = g(sr.v[0])\n    return n\n}}\n"),
+    );
+    // 共享 & 字段复制
+    acc(
+        "b7r9_shared_field_copy_allowed",
+        &format!("{st}fn main() i64 {{\n    let mut z1: i64 = 3i64\n    let mut w = WS(vec_new(), &z1)\n    let r: &i64 = w.r\n    let t: i64 = *r\n    return t\n}}\n"),
+    );
+    // 跟踪仍有效：复制后写根 z1（r 仍活）→ 拒
+    rej(
+        "b7r9_shared_copy_then_write_root_rejected",
+        &format!("{st}fn main() i64 {{\n    let mut z1: i64 = 3i64\n    let mut sr = SR(vec_new())\n    vec_push(sr.v, &z1)\n    let r: &i64 = sr.v[0]\n    z1 = 5i64\n    let t: i64 = *r\n    return t\n}}\n"),
+        "z1",
+    );
+}

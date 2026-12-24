@@ -157,6 +157,13 @@
 - **回归**：`crates/lanc/tests/const_array_len.rs`（17 负例）、`crates/lanc/tests/const_len_expr.rs`（表达式正例 + 22 负例）、`l-types` 单测、`const_eval_ops.rs`/`const_eval_float_cast.rs`（共享语义）、`grammar_contract`（G-S-27..30）。
 - **证据**：`docs/l9.5/gl-11a-const-array-len-2026-12-19.md`、`docs/l9.5/gl-11a-const-len-expr-2026-12-19.md`、21 §253/§254。
 
+## P-202（B7-R9，精度轮；无新 IR）：共享 `&` 引用从含堆聚合/字段复制出来（修 R7/R8 记录的 GE FP）
+- **缺陷（FP；rustc 允）**：`let r: &i64 = sr.v[0]`（`sr: SR{v:Vec<&i64>}`）旧报「无法移动 `sr.v.ptr.*[…]`：它正被 `&z1` 借用」；根因：`Rvalue::Use` kind 用**根局部** `needs_drop`（sr 含 Vec→Mut）而非**场所类型**（`&i64` Copy→Shared）；GE 族：`g(sr.v[0])`/`&String`/字段 `w.r` 同误伤。
+- **修**：`Rvalue::Use` kind 选择——根 `needs_drop` 且场所类型为 `Ref`（`&T`/`&mut T`）→ `Shared` 拷贝读；否则旧逻辑。共享复制由既有 `&z1` 事实跟踪：`let r=sr.v[0]; z1=5; *r` 仍拒；`&mut` 复制仍由 R7/R8 拒。
+- **坑**：① 不能把 `Rvalue::Use` 全部改成场所类型（`let x = *s` 等 `*&String` 语义会变；只对 `Ref` 场所且根 needs_drop 时改 Shared）；② 不能放宽 `&mut` 复制（R7/R8 保持）；③ 安全保守允许（rustc 拒/Man 允）：`let r=sr.v[0]; vec_push(sr.v,&mut z2)`、`sr.v=sb.v`（r 指栈 z1，安全）；④ 计数：borrow 78→79、tests 1811、snapshot 1815/6/1809/1811、B2 79、manifest 1811；⑤ 无新 P0/IR；GE 已修（精度项；归并待 Lead/independent）；IR-53/52/48..51 候选待登记；IR-47 CLOSED（P26 80d14220/v36）；R23–R28/B7-R1..R9 不进 C+4。
+- **测试**：`shared_ref_copy_out_allowed`（6 允+1 拒）；borrow 79/79；closure 7/7；dyn_storage 3/3；R-12 11/11（binary sha `FAD0C5F2…`）；示例 19 正确；全部回归 + checks vec_ 38 过；clippy 通过。
+- **位置**：`crates/l-borrow/src/check.rs`、`crates/lanc/tests/borrow_soundness.rs`；证据 `docs/l9.5/b7-r9-shared-ref-copy-out-precision-2026-12-25.md`；21 §438；B7 台账 R9。
+
 ## P-201（B7-R8，新 P0/IR-53 候选）：`&mut` 按值赋给字段/元素 未建立移动/重借用跟踪（重复独占别名）
 - **缺陷（FN；rustc 对 HB/HA/IA 视为移动/重借用并跟踪）**：`w.r = q`（HB/KD）、`w.r = sv.v[0]`（HA）、`sv.v[0] = q`（IA）旧 exit 0——既未移动 q（q 仍可用）也未建重借用事实（w 活时不冲突）→ 两个独占别名；`w.r = q; *q=7; *w.r=6`（KD）旧允；根因：Man 只跟踪显式重借用 `w.r = &mut *q`（KA 拒/JC 允），`Rvalue::Use(&mut)` 赋给字段/元素未跟踪。
 - **修**：`check_mut_ref_copy_out` 目标扩为任意 `&mut` 场所——字段/元素目标 + `Use(&mut)`（源非 temp）→ 拒「按值赋给字段/元素」；`VecGet` 进字段/元素 → 拒；显式重借用/`&mut y` 临时保持（KA 拒/JC 允/K4 允）；局部复制仍由既有规则拒。
@@ -167,7 +174,7 @@
 ## P-200（B7-R7，新 P0/IR-52 候选）：`&mut` 引用从容器元素/字段/下标按值复制出来（重复独占别名）
 - **缺陷（FN；rustc 拒 E0507/E0499/E0506）**：`let r: &mut i64 = sv.v[0]`（两次复制 DB/复制后写根 DC）、`let r = w.r`（EC）、`g(sv.v[0])`（EB）、`let r = vec_get(sv.v,0)`（DE）、`for x in v`（Vec<&mut> 按值 for-each 循环变量复制元素引用；BI/BJ/CC/CD）、`for x in a`（[&mut]；BL）→ 旧均 exit 0；根因：引用按值复制（Use 投影 / 实参 / VecGet）未视为复制 &mut 产生独占别名；Man 的 Vec 不消费（D63），按值 for-each 是复制元素引用。
 - **修**：`check_mut_ref_copy_out`（运行期 Assign 开头）：① Call 实参/Aggregate 字段为投影 `&mut` 场所 → 拒「按值复制出来」；② 具名 `&mut` 局部（name != "tmp"）← Use(投影 &mut) 或 VecGet → 拒；③ 闭包 env 排除（源根 `Ptr`/名 `__env*`）。
-- **坑**：① **必须排除闭包 env**（`__env.*.capN` 的 `&mut` 捕获字段是 FnMut 唯一贷款；否则 closure_owned_capture 3 测试误报）；② 不能对临时复制一刀切（`*sv.v[1]` 兄弟读、`*vec_get` 读经编译期临时复制后解引用，R1 语义允许；仅拒具名目标/实参/聚合）；③ 保守：按值 for-each over Vec<&mut>/[&mut] 一律拒（含 CE/DD；rustc 消费式 for 允）；④ 共享 `&` 复制 GE 仍 FP（旧移动检查；未改）；⑤ 计数：borrow 76→77、tests 1809、snapshot 1813/6/1807/1809、B2 77、manifest 1809；⑥ 新 P0 待 Lead/independent 登记（暂记 IR-52 候选）；IR-48..51 候选待登记；IR-47 已 CLOSED（P26 80d14220/v36）；R23–R28/B7-R1..R7 不进 C+4。
+- **坑**：① **必须排除闭包 env**（`__env.*.capN` 的 `&mut` 捕获字段是 FnMut 唯一贷款；否则 closure_owned_capture 3 测试误报）；② 不能对临时复制一刀切（`*sv.v[1]` 兄弟读、`*vec_get` 读经编译期临时复制后解引用，R1 语义允许；仅拒具名目标/实参/聚合）；③ 保守：按值 for-each over Vec<&mut>/[&mut] 一律拒（含 CE/DD；rustc 消费式 for 允）；④ 共享 `&` 复制 GE 旧 FP 已由 **B7-R9** 修复（见 P-202）；⑤ 计数：borrow 76→77、tests 1809、snapshot 1813/6/1807/1809、B2 77、manifest 1809；⑥ 新 P0 待 Lead/independent 登记（暂记 IR-52 候选）；IR-48..51 候选待登记；IR-47 已 CLOSED（P26 80d14220/v36）；R23–R28/B7-R1..R7 不进 C+4。
 - **测试**：`mut_ref_copy_out_of_container_rejected`（9 拒+5 允）；borrow 77/77；closure 7/7；dyn_storage 3/3；R-12 11/11（binary sha `6DD69567…`）；示例 19 正确；全部回归 + checks vec_ 38 过；clippy 通过。
 - **位置**：`crates/l-borrow/src/check.rs`、`crates/lanc/tests/borrow_soundness.rs`；证据 `docs/l9.5/ir-52-r7-mut-ref-copy-out-2026-12-25.md`；21 §436；B7 台账 R7。
 

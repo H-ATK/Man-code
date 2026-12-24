@@ -61,5 +61,5 @@ let r2: &mut i64 = sv.v[0]     // 旧：允许——第二个 &mut z1（DB）
 
 ## 6. 边界（诚实）
 - 保守：按值 for-each over `Vec<&mut T>`/`[&mut T; N]` 一律拒（DD/CE；rustc 消费式 for 允）——Man 的 for-each 非消费复制（D63）；建议 `for x in &v` 或 `for i in 0..vec_len(v) { let x = &mut *v[i] ... }`。
-- 未覆盖/未改：共享 `&`/`&dyn` 元素复制 `let r: &i64 = sr.v[0]` 仍被旧移动检查拒（GE，**FP**；rustc 允；待后续精度轮）；`*sv.v[0]=6` 兄弟元素经元素引用写（FB）仍允（安全但比 R1 根写拒宽松）；`&mut` 经 `Box`/HashMap 元素复制（Box<&mut> 不支持；HashMap 无元素引用 API）；`*vec_get(v,i)` 直接写（临时复制）未拒。
+- 未覆盖/未改：共享 `&`/`&dyn` 元素复制 `let r: &i64 = sr.v[0]` 旧 FP（GE）已由 **B7-R9** 修复（`b7-r9-shared-ref-copy-out-precision-2026-12-25.md`）；`*sv.v[0]=6` 兄弟元素经元素引用写（FB）仍允（安全但比 R1 根写拒宽松）；`&mut` 经 `Box`/HashMap 元素复制（Box<&mut> 不支持；HashMap 无元素引用 API）；`*vec_get(v,i)` 直接写（临时复制）未拒。
 - **GAP-03 仍 OPEN**；GL-11c/GAP-07/25 仍 OPEN；**Gate-L NOT PASSED；1.0 未完成**；候选树不含 B7；无发布；P0 不 waiver；L2。
