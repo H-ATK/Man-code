@@ -1,6 +1,6 @@
 # GAP-03：双重/多重引用链 `&mut **r`、`&mut ***r2`（引用链基解析 + 重借用别名）（B6-R20，2026-12-24 上午）
 
-> **状态**：实现/测试完成；全量门/CI 见 §4；**GAP-03 仍 OPEN**；GL-11c 仍 OPEN；P0 不 waiver；L2。**范围**：`crates/l-borrow/src/check.rs`（ref_bases 基链式解析、R26 事实重写链式解析、map_read_place 链式解析、直接重借用被借中间引用拒绝、祖先别名冲突规则）+ `crates/lanc/tests/borrow_soundness.rs`（+1 测试 `double_ref_chain_resolves_base_and_aliases`）；无诊断码/语法/其它 crates；测试 **1793→1794**；`borrow_soundness` 61→**62**；`checks` 406 不变。
+> **状态**：实现/测试完成；全量门/CI 见 §4；**IR-42 [P0] OPEN（R-12：同函数 Vec 元素借用后 R18 组合 FP+FN；根因 R5 非入口块 vec_push 映射 + R1 静态回退；R20 非引入者，见 `ir-42-r12-straight-block-vecpush-2026-12-24.md`）→ 按 D159/D160 R20 CI/回填 HOLD、不 clean 收口**；修复见 R21 hotfix；**GAP-03 仍 OPEN**；GL-11c 仍 OPEN；P0 不 waiver；L2。**范围**：`crates/l-borrow/src/check.rs`（ref_bases 基链式解析、R26 事实重写链式解析、map_read_place 链式解析、直接重借用被借中间引用拒绝、祖先别名冲突规则）+ `crates/lanc/tests/borrow_soundness.rs`（+1 测试 `double_ref_chain_resolves_base_and_aliases`）；无诊断码/语法/其它 crates；测试 **1793→1794**；`borrow_soundness` 61→**62**；`checks` 406 不变。
 
 ## 1. 缺口（GAP-03 续；`&mut &mut T` 双层引用）
 `r0=&mut x; r=&mut r0; q=&mut **r`（以及 `***r2`）：
@@ -25,7 +25,7 @@
 - `borrow_soundness` 61→**62**（+1 测试 `double_ref_chain_resolves_base_and_aliases`：5 拒 + 2 允）；总测试 1793→**1794**（1798 tests / 6 ignored / cargo-passed 1792 / +2 rerun=1794）；`checks` 406 不变；bins 129；诊断码 102。
 - `evidence -Update` → 129/1798/6/1792/1794；`-CheckOnly` OK（B2 `borrow_soundness` 62、`checks` 406 同步）；`clippy -p l-borrow --all-targets -- -D warnings` 通过。
 - 全量门：**通过：`11:57:44–12:14:00`（976.5s ≈16.3min；exit 0；1794 passed / 0 failed / 6 ignored / 146 行；QEMU 8/8 PASS；TOTAL 29 passed / 0 failed；`QUALITY GATE PASSED`；`EVIDENCE COUNTS OK`；docs Step PASS；孤儿 0）**；窗口 `70f38784..64fdcce3` 含 Lead D154 恢复全线（AGENTS/文档；未触碰本线文件）；committed crates 仅 `crates/l-borrow`+`tests/borrow_soundness.rs`（其余 crates/Cargo/check.ps1/ci.yml 零改动）；发布冻结 D121–D138：`release.yml` 已停（`56b9f52b`）；R20 只跑 CI。
-- CI（回填）：B6 起仅 `ci`（`release.yml` 已停 `56b9f52b`；D121–D138 发布冻结）；IR-39/IR-40 CLOSED（v20；dev-latest 已删；releases=[]/tags=[]；C+3 未上传）；C+3 仅内部冻结；无发布。
+- CI：`ff6bc1b3` 的 CI（run 51507322840）实测 `completed/success`（仅 `ci`：4 job 全绿；release 未触发——D121–D138 发布冻结）；但 **IR-42 显示 R20 门/CI 未覆盖该组合 → 按 D159/D160 R20 CI/回填 HOLD（不 clean 收口、不 backfill）**；修复见 R21 `ir-42-r12-straight-block-vecpush-2026-12-24.md`；IR-39/IR-40 CLOSED（v20；dev-latest 已删；releases=[]/tags=[]；C+3 未上传）；C+3 仅内部冻结；无发布。
 
 ## 5. 边界（诚实）
 - 覆盖：`&mut **r`/`&mut ***r2` 建借用与 `**r` 读写；`r=&mut r0; q=&mut *r0` 直接重借用被借中间引用；`**r=5; r0=&mut y` 正例；R26/R27/R28 语义保持。

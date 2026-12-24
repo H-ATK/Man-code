@@ -157,6 +157,13 @@
 - **回归**：`crates/lanc/tests/const_array_len.rs`（17 负例）、`crates/lanc/tests/const_len_expr.rs`（表达式正例 + 22 负例）、`l-types` 单测、`const_eval_ops.rs`/`const_eval_float_cast.rs`（共享语义）、`grammar_contract`（G-S-27..30）。
 - **证据**：`docs/l9.5/gl-11a-const-array-len-2026-12-19.md`、`docs/l9.5/gl-11a-const-len-expr-2026-12-19.md`、21 §253/§254。
 
+## P-186（B6-R21，IR-42/R-12）：同函数 Vec 元素借用后 R18 组合——非入口块（越界分支）vec_push 映射 + R1 静态回退
+- **缺陷**：`q=&mut *v[0]` 的越界检查把后续语句放进非入口直线块 `bb2`（bb0 switch → bb1 panic / bb2）；scan 的 `vec_push` 映射自 R5 起仅入口块（`bi==0`）登记 → bb2 里 R18 的 `vec_push(sa.v/sb.v)` 丢映射 → `sa.v=sb.v` 后 q3 回退 R1 静态 `holder_base[sa]`=旧 a3 → 写旧 a3 误报（FP）+ 写新 b3 放行（FN）。
+- **修**：scan 前算 `straight_blocks`：非入口块 `b` 若「避开 b 无法到达任何 Return」且前驱 ≤1 → 直线块；`vec_push` 门控改 `bi != 0 && !straight`（条件/循环块仍 ambig）。
+- **坑**：① **不是 R20 回归**——R20 改动不碰 vec_push/`bi!=0`/R1 回退；根因自 R5 起、R18 依赖映射；R19 构建应同复现（独立 P20 的 R20 归因待 R19 构建确认）——分诊沿“映射从哪来/为何缺”；② 越界检查会把函数切成 bb0→bb2，`--emit-mir` 才看得出；③ 直线块判断：避开它还能到 Return 就不是（条件/循环保守）；前驱 ≤1；panic/unreachable 不算正常出口；④ 不要索引遍历 `preds`（clippy `needless_range_loop`）；⑤ R20 CI 实测 success 但按 D159/D160 不 clean 收口/不回填；⑥ 探针 b6r20_r12*；⑦ borrow_soundness 62→63、B2 63、tests 1795、snapshot 1799/6/1793/1795、evidence -Update；⑧ IR-42 不自行关闭（待 P20b/Lead）。
+- **测试**：`same_fn_vec_borrow_then_field_vec_move`（R16→R18 旧 a3 允/新 b3 拒；纯 Vec 借用→R18 同）；`borrow_soundness` 63/63；全部回归套件 + `checks vec_` 38 通过；`clippy -p l-borrow` 通过。
+- **位置**：`crates/l-borrow/src/check.rs`、`crates/lanc/tests/borrow_soundness.rs`；证据 `docs/l9.5/ir-42-r12-straight-block-vecpush-2026-12-24.md`；21 §421；B6 台账 R21。
+
 ## P-185（B6-R20，GAP-03）：双重/多重引用链 `&mut **r`——ref_bases/R26/map 链式解析 + 直接重借用被借中间引用
 - **缺口**：`r0=&mut x; r=&mut r0; q=&mut **r`：① ref_bases 只解一层 → q 事实 root=r0（非 x）→ `x=5` 漏报；`**r` 写 probe root=r0.[Deref] 映射不到 x → `q=&mut **r; **r=5` 漏报；`***r2` 同；② `r=&mut r0; q=&mut *r0` 未拒（Rust E0499）。
 - **修**：① ref_bases 基计算 `if root_is_ref && path` Deref 开头：`while` 逐层 `ref_bases[cur_root]` 解到最终根（anc 逐层）；② R26 事实重写同样逐层（q 事实 root=x、anc=[r,r0]）；③ `map_read_place` 首层 Deref 后 path 仍 Deref 且 state 有唯一 holder==root、hp 空的 fact → 继续解（`**r=5` 在 r0 事实活跃时→x）；④ 创建冲突：新事实首祖先 `a` 为引用局部且 state 有 `root==a && holder != a` 事实 → 拒（`r2`/`p2`）；⑤ `conflict_with_excluding` 祖先别名：probe path 以 Deref 开头 && fact.root != probe.root && fact.ancestors 含 probe.root && probe.root 无自身活跃事实 → 冲突（`r4`；仅 map probe 生效，orig 回退不触发）。

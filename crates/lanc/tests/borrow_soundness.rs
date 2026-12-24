@@ -1668,3 +1668,53 @@ fn double_ref_chain_resolves_base_and_aliases() {
         "fn main() i64 {\n    let mut x: i64 = 1i64\n    let mut r0: &mut i64 = &mut x\n    let r: &mut &mut i64 = &mut r0\n    let q: &mut i64 = &mut **r\n    *q = 6i64\n    return 0\n}\n",
     );
 }
+
+// ---------------------------------------------------------------- B6-R21（IR-42 / R-12）：同函数跨轮组合——直线块 vec_push 映射
+/// B6-R21（IR-42；R-12 分诊）：**同函数内先 Vec 元素借用、再 R18 字段到字段 Vec 移动**——`q=&mut *v[0]`
+/// 的越界检查把后续语句放进非入口块（bb0 switch → bb1 panic / bb2 直线）；R5 起 scan 只对**入口块**
+/// `vec_push` 记元素基（非入口块一律标歧义），于是 bb2 里 R18 的 `vec_push(sa.v/sb.v)` 丢映射 →
+/// `sa.v=sb.v` 后旧 `a3` 事实被字段杀结束、新 `b3` 无映射：q3 重借用回退静态 `holder_base[sa]`=旧 a3 →
+/// 写旧 `a3` 误报（FP）+ 写新 `b3` 漏报（FN，R18 保证失效）。
+/// 修：**直线块判定**——非入口块若“避开它就无法到达任何 Return”（panic/unreachable 分支不算）且前驱 ≤1，
+/// 其 `vec_push` 也按推入序号记元素基（顺序块/越界检查后的连续块）；条件/循环块仍歧义（保守）。
+/// 本测试锁：同函数 R16→R18 / 仅 Vec 元素借用→R18：旧 a3 允、新 b3 拒。
+#[test]
+fn same_fn_vec_borrow_then_field_vec_move() {
+    let rej = |name: &str, src: &str, needle: &str| {
+        let s = format!("{HEADER}\n{src}");
+        let (ok, err) = check(name, &s);
+        assert!(!ok, "[{name}] 应被拒绝：\n{s}");
+        assert!(
+            err.contains("E-BORROW-CONFLICT") && err.contains(needle),
+            "[{name}] 应含 E-BORROW-CONFLICT/{needle}：{err}"
+        );
+    };
+    let acc = |name: &str, src: &str| {
+        let s = format!("{HEADER}\n{src}");
+        let (ok, err) = check(name, &s);
+        assert!(ok, "[{name}] 不应被拒绝：{err}\n{s}");
+    };
+    let sv = "struct SV {\n    v: Vec<&mut i64>\n}\n";
+    // ① 同函数 R16（v=w; q; a=5; *q=6）→ R18 字段到字段（sa.v=sb.v）
+    let combo = "fn main() i64 {\n    let mut a: i64 = 1i64\n    let mut b: i64 = 2i64\n    let mut v: Vec<&mut i64> = vec_new()\n    vec_push(v, &mut a)\n    let mut w: Vec<&mut i64> = vec_new()\n    vec_push(w, &mut b)\n    v = w\n    let q: &mut i64 = &mut *v[0]\n    a = 5i64\n    *q = 6i64\n    let mut a3: i64 = 3i64\n    let mut b3: i64 = 4i64\n    let mut sa = SV(vec_new())\n    vec_push(sa.v, &mut a3)\n    let mut sb = SV(vec_new())\n    vec_push(sb.v, &mut b3)\n    sa.v = sb.v\n    let q3: &mut i64 = &mut *sa.v[0]\n";
+    acc(
+        "r12_combo_old_a3_allowed",
+        &format!("{sv}{combo}    a3 = 5i64\n    *q3 = 6i64\n    let n3: u64 = vec_len(sa.v)\n    b3 = 7i64\n    if n3 != 1u64 {{ return 1i64 }}\n    return 0\n}}\n"),
+    );
+    rej(
+        "r12_combo_new_b3_rejected",
+        &format!("{sv}{combo}    b3 = 5i64\n    *q3 = 6i64\n    return 0\n}}\n"),
+        "b3",
+    );
+    // ② 仅 Vec 元素借用（q=&mut *v[0]; *q=6）→ R18
+    let borrow_then = "fn main() i64 {\n    let mut a: i64 = 1i64\n    let mut v: Vec<&mut i64> = vec_new()\n    vec_push(v, &mut a)\n    let q: &mut i64 = &mut *v[0]\n    *q = 6i64\n    let mut a3: i64 = 3i64\n    let mut b3: i64 = 4i64\n    let mut sa = SV(vec_new())\n    vec_push(sa.v, &mut a3)\n    let mut sb = SV(vec_new())\n    vec_push(sb.v, &mut b3)\n    sa.v = sb.v\n    let q3: &mut i64 = &mut *sa.v[0]\n";
+    acc(
+        "r12_vec_elem_then_r18_old_a3_allowed",
+        &format!("{sv}{borrow_then}    a3 = 5i64\n    *q3 = 6i64\n    let n3: u64 = vec_len(sa.v)\n    b3 = 7i64\n    if n3 != 1u64 {{ return 1i64 }}\n    return 0\n}}\n"),
+    );
+    rej(
+        "r12_vec_elem_then_r18_new_b3_rejected",
+        &format!("{sv}{borrow_then}    b3 = 5i64\n    *q3 = 6i64\n    return 0\n}}\n"),
+        "b3",
+    );
+}

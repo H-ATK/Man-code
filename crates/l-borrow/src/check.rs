@@ -526,6 +526,48 @@ fn check_fn(f: &MirFn, types: &TypeTable, diags: &mut Vec<Diagnostic>) {
     // B6-R15：记录「当前值来自 VecNew 的局部」——把 `v = vec_new()`（lowering 为 `_t = vec_new(); v = _t`）
     // 视同 Vec 重置（清旧元素映射、推入计数归 0），而不是走通用 Vec 赋值（歧义、残留旧映射）。
     let mut fresh_vec: BTreeSet<u32> = BTreeSet::new();
+    // B6-R20/R-12：**直线块**判定——非入口块若在“所有通向正常 Return 的路径上都必经”（避开它就无法到达任何
+    // Return；panic/unreachable 分支不算）且只有一个前驱，则把其中的 `vec_push` 也按推入序号记元素基
+    //（如 `let q=&mut *v[0];` 的越界检查把后续代码放在 bb2：bb0 switch → bb1 panic / bb2 直线；此前
+    // 非入口块一律标歧义，导致同函数后续 R18 字段到字段移动丢映射 → 旧 a3 误报）。
+    // 条件分支/循环中可能不执行的块仍有正常 Return 路径可绕开 → 不纳入（保守歧义）。
+    let mut straight_blocks: BTreeSet<usize> = BTreeSet::new();
+    {
+        let nblk = f.blocks.len();
+        let mut preds: Vec<usize> = vec![0; nblk];
+        for blk in &f.blocks {
+            for succ in successors(&blk.terminator) {
+                if (succ.0 as usize) < nblk {
+                    preds[succ.0 as usize] += 1;
+                }
+            }
+        }
+        for (b, pred_count) in preds.iter().enumerate().skip(1) {
+            // 避开 b 时能否到达任何 Return？
+            let mut seen = vec![false; nblk];
+            let mut stack = vec![0usize];
+            let mut reaches_return = false;
+            while let Some(cur) = stack.pop() {
+                if seen[cur] || cur == b {
+                    continue;
+                }
+                seen[cur] = true;
+                if matches!(f.blocks[cur].terminator, Terminator::Return { .. }) {
+                    reaches_return = true;
+                    break;
+                }
+                for succ in successors(&f.blocks[cur].terminator) {
+                    let s = succ.0 as usize;
+                    if s < nblk && s != b && !seen[s] {
+                        stack.push(s);
+                    }
+                }
+            }
+            if !reaches_return && *pred_count <= 1 {
+                straight_blocks.insert(b);
+            }
+        }
+    }
     for (bi, block) in f.blocks.iter().enumerate() {
         for stmt in &block.stmts {
             let Statement::Assign { place, value } = stmt else {
@@ -1013,7 +1055,7 @@ fn check_fn(f: &MirFn, types: &TypeTable, diags: &mut Vec<Diagnostic>) {
                         _ => None,
                     };
                     let vk = (vl, vp.clone());
-                    if bi != 0 {
+                    if bi != 0 && !straight_blocks.contains(&bi) {
                         vec_ambig.insert(vk);
                     } else if !vec_ambig.contains(&vk) {
                         let idx = *vec_next.entry(vk.clone()).or_insert(0);
@@ -2776,7 +2818,8 @@ fn check_write_place(
     let existing = conflict_with_excluding(facts, state, &probe, exclude).or_else(|| {
         let orig = make_probe(place, kind, f);
         conflict_with_excluding(facts, state, &orig, exclude)
-    })?;
+    });
+    let existing = existing?;
     Some(
         Diagnostic::error(
             codes::BORROW_CONFLICT,
