@@ -75,3 +75,10 @@
 - **A（33s）**：中断→重装（unins000+unins001；注册表→unins001）→陈旧 unins000 对照 exit1/8s/全残留→**注册表真实 unins001 exit0/20s**；reg/menu/PATH 清；**prefix 残留 + unins000.dat(0B) + unins000.exe(4,452,610B)**；Inno `Failed to delete directory (145)`×3 / `Removed all? Yes`。
 - **B（25s）**：中断→重装→**开始菜单快捷方式 target=unins001.exe**（`interactive_click=false`，/VERYSILENT）→**exit0/20s**；reg/menu/PATH 清；**同样残留 unins000.dat(0B)+unins000.exe(4,452,610B)+prefix**。
 - **结论**：A/B 两条真实用户路径均确证 **P1 条件**（真实卸载 exit0 但残留 unins* + prefix，违反 D61 零残留）；fresh clean；stale unins000 exit1；**FI-FIND-05 P1 / IR-41 P1 OPEN**；**P0 不成立**；**B04 保持 PARTIAL+候选**；**repair task-36** 修复后 verify 复跑 v4 A/B 验证零残留；P19e 待 independent。不写 29/29；不关 F-03/F-02；P0 不 waiver；L2。
+
+---
+
+## 9. B04 repair-496 / P20b（2026-12-24 13:4x）
+
+- repair `89e7dfbe`/`4c014919`：`[InstallDelete]`+`[UninstallDelete]` `unins???.exe/.dat`；smoke 31 ALL PASS；full TEMP `feb2fe1d…`（91,348,943B）A/B/fresh 零残留；基线 F2P；证据已审。
+- **P20b 干净 VM**：归档 `Man大文件\winfi-round2-2026-12-24\b04-p20b\`（fixed full installer + `verify-winfi-b04-p20b.ps1` + SHA256SUMS）复制到 guest `WinFI-R2V2`；guest 控制台：`powershell -NoProfile -ExecutionPolicy Bypass -File .\verify-winfi-b04-p20b.ps1 -Installer .\ManLang-Setup-FullFix-0.1.0-x64.exe -OldInstaller .\ManLang-Setup-C3-0.1.0-x64.exe -FixturesDir C:\Users\man\Desktop\WinFI-R2V2 -Mode All`；输出 `b04-p20b\summary.json` 等；**预期各 mode PASS：单一 `unins000`、reg/菜单 target=`unins000.exe`、卸载 exit0、prefix/unins/menu/reg/path 全清；双卸载器或残留=FAIL**；需 Lead/用户 VM；B04 保持 PARTIAL；IR-41 P1 不关闭；C+3 不动。

@@ -395,3 +395,8 @@ powershell -NoProfile -ExecutionPolicy Bypass -File scripts\install-verify-artif
 ### 5.21aw IR-42 [P0] / R-12 / R20 CI 暂缓 + R21 快照（2026-12-24 13:0x）
 
 - `verify-r12-ir42-r20-2026-12-24.{md,json}`、`verify-r12-ir42-r21-wip-2026-12-24.{json,raw.txt}`、`scripts/verify-r12-ir42-repro.ps1`、`scripts/verify-r12-cases/`：R20 无 backfill/CI 暂缓（不计 clean）；R21 WIP 快照 11/11 符合正确语义（临时非验收）；待 R21 提交/回归/门/CI/independent；B04 task-36 WIP；C+3 不受影响；29FI 27/2；readiness 4/24；P0 不 waiver。
+
+### 5.21ax R21 验收 + B04 repair-496/P20b（2026-12-24 13:4x）
+
+- `verify-r21-ir42-2026-12-24.{md,json}`、`verify-r12-ir42-r21-2026-12-24.{json,raw.txt}`：R21 构建 11/11（正式验收）；R21 CI/回填待；R20 HOLD；归因待 P21；IR-42 OPEN；GAP-03/GL-11c。
+- `verify-b04-repair-496-p20b-2026-12-24.{md,json}`、`scripts/verify-winfi-b04-p20b.ps1`、`Man大文件/winfi-round2-2026-12-24/b04-p20b/`：repair-496 证据审阅；P20b 干净 VM runbook；B04 PARTIAL/IR-41 P1 不关闭。

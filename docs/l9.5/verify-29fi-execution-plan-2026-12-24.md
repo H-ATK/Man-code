@@ -175,3 +175,5 @@
 - **IR-42 [P0] OPEN**：R-12（同函数 Vec 元素借用 + R18 字段到字段 Vec → 旧 a3 误报 FP + 新 b3 接受 exit0 unsound FN）；R20 回归高置信；P20 `a78dbcee` 独立复现；**R20 CI/回填暂缓/无 backfill；R20 不计 clean 收口；若回填须标 IR-42**；R21 hotfix WIP（check.rs +45 未提交；12:26:41 快照 11/11 符合正确语义——临时观察非验收）；待 R21 提交+回归测试+门/CI+independent；GAP-03/GL-11c OPEN；P0 不 waiver。
 - **29FI 不变**：27/2/0/0（B04、E03 PARTIAL）；R-12/IR-42 属 GAP-03/GL-11c，不属 29FI；B04 task-36 WIP（inno.iss +10 `unins???.exe/.dat` 清理；未提交）；IR-41/FI-FIND-05 P1 OPEN 不关闭；P20b 待；C+3 E4 9b504a93 不含 R16–R20 不受影响；F-03/F-02 OPEN；不写 29/29；P0 不 waiver；L2。
 - 证据：`verify-r12-ir42-r20-2026-12-24.{md,json}`、`verify-r12-ir42-r21-wip-2026-12-24.{json,raw.txt}`、`scripts/verify-r12-ir42-repro.ps1`、`scripts/verify-r12-cases/`。
+
+- **R21/P20b 更新（2026-12-24 13:4x）**：R21 `4c6c80c2` 已提交/门过；verify R21 构建 12:29:00 在 11 用例 **11/11 正确**（正式验收证据）；R21 CI/回填待；R20 CI run success 但 HOLD/不 backfill/不 clean；归因冲突待 independent P21；IR-42 仍 OPEN；**29FI 27/2/0/0 不变**（R-12/IR-42 属 GAP-03/GL-11c 非 29FI）。B04 repair-496 证据已审（31 ALL PASS；full TEMP `feb2fe1d…` A/B/fresh 零残留）；**P20b 干净 VM 待跑**；B04 保持 PARTIAL；IR-41/FI-FIND-05 P1 不关闭；C+3 不受影响。

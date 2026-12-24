@@ -1,0 +1,125 @@
+{
+  "schema": "man-verify-r21-ir42/v1",
+  "at": "2026-12-24T13:4x+08:00",
+  "task": "task-24 / P0 IR-42",
+  "r21": {
+    "commit": "4c6c80c2（12:48:53；B6-R21/40；IR-42/R-12 hotfix；check.rs +45/-2；borrow_soundness +50/-0；新测试 same_fn_vec_borrow_then_field_vec_move 4 子例；R20 测试保留；未改 C+3/发布）",
+    "gate": "通过 12:35:12–12:48:38 / 805.9s / 1795 passed / 0 failed / 6 ignored / 146 行 / QEMU 8/8 / docs 示例 34/34（主线记录；verify 不跑门、不代签）",
+    "borrow_tests": "borrow_soundness 63（R20 +1、R21 +1）；总测试 1795（1794→1795）；R20 双重/多链测试保留（测试文件仅 +50/-0）",
+    "ci_backfill": "R21 CI/回填待（git 无 R21 backfill；manifest/文档=CI 待回填）；R21 clean 收口未完成；回填须带修复+回归+门/CI 证据；是否 clean 由 Lead/independent 定",
+    "r20": "ff6bc1b3 CI run 51507322840 实测 completed/success（仅 ci；R21 文档）；但 R20 门/CI 未覆盖 R-12 → 按 D159/D160 HOLD、不 backfill、不 clean 收口；verify 核对无 R20 backfill"
+  },
+  "verify_r21_result": {
+    "binary": {
+      "path": "C:\\Users\\20823\\Desktop\\Man语言开发\\target\\debug\\lanc.exe",
+      "sha256": "5538864a83dc94b9084ac2f565fdb9d6baf4fdba81beb7dae0e31042635d733c",
+      "mtime": "2026-12-24T12:29:00.4027231+08:00",
+      "bytes": 7785984
+    },
+    "summary": {
+      "fn_unsound_accept": 0,
+      "total": 11,
+      "all_correct": true,
+      "mismatch": 0,
+      "correct": 11,
+      "fp_false_reject": 0
+    },
+    "label": "R21-4c6c80c2",
+    "cases": {
+      "P2_priorq_neg.man": {
+        "expected": "Reject",
+        "actual": "Reject",
+        "exit": 1,
+        "verdict": "correct"
+      },
+      "P4_prior_r16_neg.man": {
+        "expected": "Reject",
+        "actual": "Reject",
+        "exit": 1,
+        "verdict": "correct"
+      },
+      "P7_priorq_b3_before_q3.man": {
+        "expected": "Reject",
+        "actual": "Reject",
+        "exit": 1,
+        "verdict": "correct"
+      },
+      "P11_priorq_neg_print.man": {
+        "expected": "Reject",
+        "actual": "Reject",
+        "exit": 1,
+        "verdict": "correct"
+      },
+      "K_priorq_r18_q3_olda3.man": {
+        "expected": "Allow",
+        "actual": "Allow",
+        "exit": 0,
+        "verdict": "correct"
+      },
+      "B_priorr16q_then_r18.man": {
+        "expected": "Allow",
+        "actual": "Allow",
+        "exit": 0,
+        "verdict": "correct"
+      },
+      "P6_r18_alone_neg.man": {
+        "expected": "Reject",
+        "actual": "Reject",
+        "exit": 1,
+        "verdict": "correct"
+      },
+      "P10_split_neg.man": {
+        "expected": "Reject",
+        "actual": "Reject",
+        "exit": 1,
+        "verdict": "correct"
+      },
+      "C_r18_alone.man": {
+        "expected": "Allow",
+        "actual": "Allow",
+        "exit": 0,
+        "verdict": "correct"
+      },
+      "E_only_vw_q.man": {
+        "expected": "Allow",
+        "actual": "Allow",
+        "exit": 0,
+        "verdict": "correct"
+      },
+      "F_r18_then_r16.man": {
+        "expected": "Allow",
+        "actual": "Allow",
+        "exit": 0,
+        "verdict": "correct"
+      }
+    },
+    "result": "R21 提交构建 12:29:00（sha 5538864a…；非 12:26:41 WIP）11/11 符合正确语义：FP K/B Allow；FN P2/P4/P7/P11 Reject(E-BORROW-CONFLICT b3)；P6/P10 Reject；C/E/F Allow；correct=11 mismatch=0 fp=0 fn=0",
+    "artifacts": [
+      "docs/l9.5/verify-r12-ir42-r21-2026-12-24.json",
+      "docs/l9.5/verify-r12-ir42-r21-2026-12-24-raw.txt",
+      "scripts/verify-r12-ir42-repro.ps1",
+      "scripts/verify-r12-cases/"
+    ],
+    "qualification": "正式验收证据（非 WIP 临时观察）；R-12 FP+FN 双向在 R21 构建上已修复；对照未回退；但 IR-42 关闭由 independent P21/Lead；R21 clean 收口待 CI/回填"
+  },
+  "attribution_conflict": {
+    "p20": "R20 回归高置信（a78dbcee；R20 diff + R18/R19 对照；R19 vs R20 重建/二分待主线）",
+    "r21_triage": "非 R20：R5 起非入口块 vec_push 映射缺失（bi!=0 仅入口块登记）+ R18 引入依赖 + R1 静态 holder_base 回退；R18/R19 应同复现；R21 doc 注明 P20 的 R20 回归待 R19 构建确认",
+    "verify_audit": "R21 机制代码路径自洽且与 P20 观察方向一致；但“非 R20”无 R19/R20 构建/二分实证落库（R19/R20 二进制未留存；仅 R21 12:29 构建）；P20“R20 回归”为相关性推断，R21“非 R20”为代码路径推断；两者均缺 R19/R20 实测 → 归因未定案；待 independent P21 以 R18/R19/R20/R21 构建跑 P20 用例统一；R20 保持 HOLD 与归因无关；IR-42 仍 OPEN；docs R-12 归因措辞待 P21 更正",
+    "verify_stand": "R21 修复本身已验证（11/11+4 新回归测试+门）；归因不由 verify 定；不写最终归因；不关 IR-42/GAP-03/GL-11c；P0 不 waiver"
+  },
+  "impact": {
+    "c3": "C+3 E4 9b504a93 不含 R16–R21；C+2/C+3 sums 未变（88ff6f05…/98d3fd81…）；C+3 内部冻结/不发布；B6 不入 C+3",
+    "counts": "v24 42/CLOSED 24/OPEN 9（P0 4：IR-01/02/03/42；P1 1：IR-41；P2 4：IR-28/29/35/38）；29FI 27/2/0/0 不变；readiness 4/24/0/4/1/0 不变；F-03/F-02 OPEN；无发布；P0 不 waiver；L2",
+    "b04": "repair-496 证据已审；P20b 干净 VM 待跑（verify-b04-repair-496-p20b-2026-12-24.*）；B04 PARTIAL；IR-41 P1 不关闭"
+  },
+  "needs": [
+    "independent P21 归因统一（R18/R19/R20/R21 构建/二分）",
+    "R21 CI + 回填（带修复/回归/门/CI；clean 由 Lead/independent）；R20 保持 HOLD/不 backfill",
+    "IR-42 关闭由 independent/Lead；GAP-03/GL-11c 仍 OPEN",
+    "B04：P20b clean VM（需 Lead/用户）+ independent；IR-41 P1 不关闭"
+  ],
+  "limits": [
+    "verify 未构建/未跑门/CI；R21 门/CI 为主线与 Lead 证据；归因待 P21；R20 HOLD；不写 29/29/全过/R20 clean/发布；P0 不 waiver；L2"
+  ]
+}

@@ -405,3 +405,11 @@
 - **verify 快照（补充；非验收）**：R20 二进制 11:53 已被 12:26:41 R21 WIP 覆盖；verify 复制 P20 11 用例（`scripts/verify-r12-cases/`）→ 当前 WIP 二进制 12:26:41（sha `43c2706a…`；check.rs +45 未提交）**11/11 符合正确语义**（FP K/B→Allow；FN P2/P4/P7/P11→Reject b3；P6/P10 Reject；C/E/F Allow）——**临时观察，非验收**；待 R21 提交+正式回归测试+门/CI+independent。
 - **复跑脚本** `scripts/verify-r12-ir42-repro.ps1 -Lanc <R21 构建> -Label R21`；证据 `verify-r12-ir42-r20-2026-12-24.{md,json}`、`verify-r12-ir42-r21-wip-2026-12-24.{json,raw.txt}`。
 - **B04/task-36**：inno.iss +10（`unins???.exe/.dat` 清理陈旧；repair 496）未提交；B04 PARTIAL；IR-41 P1 不关；P20b 待；C+3 不含 R20 不受影响（sums 未变）；29FI 27/2；readiness 4/24；v24 42/OPEN 9（P0 4）；F-03/F-02 OPEN；不写 29/29；L2。
+
+### R21-IR42-P20B（R21 验收 + B04 repair-496/P20b；2026-12-24 13:4x）
+
+- **R21 `4c6c80c2`**：门 805.9s/1795/0/6/146+QEMU 8/8；borrow 63（R20 +1、R21 +1；新 `same_fn_vec_borrow_then_field_vec_move` 4 子例；R20 测试保留）；R21 CI/回填待；R20 CI run 51507322840 success 但 HOLD/不 backfill/不 clean。
+- **verify R21 构建 12:29:00（sha `5538864a…`；非 12:26 WIP）11/11 正确**：FP K/B→Allow；FN P2/P4/P7/P11→Reject（b3）；P6/P10 Reject；C/E/F Allow；**正式验收证据**（`verify-r12-ir42-r21-2026-12-24.{json,raw.txt}`；`verify-r21-ir42-2026-12-24.*`）。
+- **归因冲突未定案**：P20 判 R20 回归 vs R21 分诊非 R20（R5 非入口块 vec_push + R18 依赖 + R1 静态回退）；R21 机制自洽但无 R19/R20 构建/二分实证；P20 为相关性推断；待 **independent P21**；IR-42 仍 OPEN；GAP-03/GL-11c OPEN；R20 HOLD；C+3 不受影响。
+- **B04 repair-496**：`89e7dfbe`/`4c014919`（`[InstallDelete]`+`[UninstallDelete]` unins???.exe/.dat）；smoke **31 ALL PASS**；full TEMP `feb2fe1d…` 91,348,943B A/B/fresh 零残留；基线 F2P；证据已审。**P20b 待干净 VM**：`scripts/verify-winfi-b04-p20b.ps1`（Fresh/A/B/L；重装单一 `unins000`、reg/菜单 target=`unins000.exe`、卸载 exit0、prefix/unins/menu/reg/path 全清；双卸载器或残留=FAIL）；归档 `Man大文件/winfi-round2-2026-12-24/b04-p20b/`；需 Lead/用户 VM；B04 保持 PARTIAL；IR-41 P1 不关闭；C+3 不动。
+- 29FI 27/2；readiness 4/24；v24 42/OPEN 9（P0 4）；F-03/F-02 OPEN；不写 29/29/全过/发布；P0 不 waiver；L2。

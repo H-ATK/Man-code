@@ -1,6 +1,6 @@
 {
   "schema": "man-29fi-execution-plan/v1",
-  "generated_at": "2026-12-24T13:0x+08:00",
+  "generated_at": "2026-12-24T13:4x+08:00",
   "operator": "并行 AI-2 verify-release (task-14)",
   "basis": "29 例 FI 目录（verify-fault-injection-cases-2026-12-22.json；18 破坏性/11 只读）+ 用户 2026-12-23 16:15 “全按建议来” 恢复 + Lead 指示（29 FI 执行计划/可执行项；F-02 断电/磁盘满配合；不默认 waiver；P0 不 waiver）",
   "catalog": "docs/l9.5/verify-fault-injection-cases-2026-12-22.json（保留原样；本计划不改目录）",
@@ -1259,8 +1259,10 @@
     "v22": "**v22（P19d/P20 采纳，independent c43e4b7b）**：41 发现 / CLOSED 24 / OPEN 8（P0 3：IR-01/02/03；**P1 1：IR-41**；P2 4：IR-28/29/35/38）；**FI-FIND-05 P1；IR-41 P1 OPEN**；B04 保持 PARTIAL+候选；P0 不成立；repair task-36；P19e"
   },
   "r12_ir42_note": {
-    "at": "2026-12-24T13:0x+08:00",
+    "at": "2026-12-24T13:4x+08:00",
     "note": "IR-42 [P0] OPEN（R-12/R20 回归；FP+FN）属 GAP-03/GL-11c 编译器借用回归，**非 29FI**；29FI 仍 27/2/0/0（B04、E03 PARTIAL）；B04 task-36 WIP（inno.iss +10 unins??? 清理；未提交）；P20b 待；C+3 不含 R20 不受影响；不写 29/29；P0 不 waiver；L2",
-    "review": "verify-r12-ir42-r20-2026-12-24.{md,json}"
+    "review": "verify-r12-ir42-r20-2026-12-24.{md,json}",
+    "r21": "4c6c80c2；verify R21 构建 11/11（正式验收）；R21 CI/回填待；R20 HOLD；归因待 P21；IR-42 OPEN",
+    "b04_repair_496": "修复证据已审；P20b 待 VM；B04 保持 PARTIAL；IR-41 P1 不关闭"
   }
 }

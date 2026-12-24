@@ -1,0 +1,37 @@
+{
+  "schema": "man-verify-b04-repair-496-p20b/v1",
+  "at": "2026-12-24T13:4x+08:00",
+  "task": "task-24 / task-36",
+  "repair": {
+    "commits": [
+      "89e7dfbe（fix(dist)：inno.iss +22；inno-interrupt-recovery-smoke.ps1 368 行；未改 C+3/C+2/归档/release/crates）",
+      "4c014919（证据/请求 docs：7 文件 +616；repair-496-b04-*）"
+    ],
+    "fix": "[InstallDelete] unins???.exe/.dat（重装/升级/恢复清陈旧卸载器对）+ [UninstallDelete] unins???.exe/.dat（卸载收尾兜底）；仅 Inno 命名不触用户文件；D61 manifest/PATH/菜单/卸载项/图标不变",
+    "smoke": "inno-interrupt-recovery-smoke: result=ALL PASS fail=0（31 PASS）；inno.iss sha 91bf341c6562c24877399af30f19832130bbab8e997c42e3e6ea3c7747fda9af",
+    "baseline": "C+3 真 full（TEMP）：中断→重装双卸载器 unins000*+unins001*、注册表→unins001；A/B 真实路径 exit0 后残留 unins000.*+prefix（与 B04 v4 一致；F2P 对照）",
+    "fullfix": {
+      "installer": "ManLang-Setup-FullFix-0.1.0-x64.exe",
+      "bytes": 91348943,
+      "sha256": "feb2fe1d9360e2f7ac23acb6fb1b39e27bffe93c3c0ee65f6a1520a9e5fb1715",
+      "archive": "Man大文件/winfi-round2-2026-12-24/b04-p20b/",
+      "A": "中断 unins000.dat 0B+exe；重装 exit0 → 单一 unins000.dat 122,369B + unins000.exe 4,436,226B；regTarget=menuTarget=unins000.exe；注册表卸载 exit0/1.8s；residual prefix=false/unins=[]/menu=[]/reg=[]/path=[]",
+      "B": "同 A（Start Menu target=unins000；exit0；零残留）",
+      "fresh": "装 unins000→卸载 exit0→零残留",
+      "evidence": "docs/l6/repair-496-b04-fullfix-{A,B,fresh}-2026-12-24.json；repair-496-b04-smoke-evidence-2026-12-24.json"
+    },
+    "limits": "本机 TEMP（smoke 假 lanc fixture；fullfix 为 TEMP full stage + 真实 inno.iss）；非 clean Win11 VM/非 C+4 候选/非发布；stale000_present 字段为“重装前存在陈旧 000”；以 reinstalled/residual 为准"
+  },
+  "verify_review": "修复与 B04 v4 根因一一对应；证据链完整（31/31 + fullfix A/B/fresh 零残留 + 基线 F2P）；**不提前关闭 B04/IR-41/FI-FIND-05**：待 P20b 干净 VM 独立复测 + independent + Lead/C+4；B04 保持 PARTIAL+候选；IR-41/FI-FIND-05 P1 OPEN；P0 不成立；C+3 冻结不动",
+  "p20b": {
+    "script": "scripts/verify-winfi-b04-p20b.ps1（PS parse OK；已归档 b04-p20b/）",
+    "modes": "Fresh / A（注册表真实路径）/ B（Start Menu target）/ L（Legacy：旧 C3 中断→fixed 新装重装）/ All",
+    "criteria": "重装/安装后单一 unins000.exe+.dat（无 unins001/额外 unins*；dat>1000B）；注册表与开始菜单 target=unins000.exe；卸载 exit0；prefix/unins/menu/reg/path 全清；fresh clean；双卸载器或残留=FAIL",
+    "run": "VM 重启 C:\\ManVM\\winfi-vm-restart.ps1（123456）；复制 b04-p20b\\{ManLang-Setup-FullFix-0.1.0-x64.exe, verify-winfi-b04-p20b.ps1} 到 guest WinFI-R2V2；guest 控制台：powershell -NoProfile -ExecutionPolicy Bypass -File .\\verify-winfi-b04-p20b.ps1 -Installer .\\ManLang-Setup-FullFix-0.1.0-x64.exe -OldInstaller .\\ManLang-Setup-C3-0.1.0-x64.exe -FixturesDir C:\\Users\\man\\Desktop\\WinFI-R2V2 -Mode All；输出 b04-p20b\\summary.json/progress/result/unins 日志；约 2–3 分钟；PSDirect 则每 mode 单独 200s 超时",
+    "needs": "Lead/用户干净 VM + 复制/运行；回传 b04-p20b\\；verify 复核 → independent P20b/P21 → Lead C+4/关闭条件"
+  },
+  "status": "B04 PARTIAL+候选；IR-41/FI-FIND-05 P1 OPEN（不关闭）；P0 不成立；29FI 27/2/0/0；readiness 4/24/0/4/1/0；v24 42/OPEN 9（P0 4）；F-03/F-02 OPEN；C+3 内部冻结；无发布；P0 不 waiver；L2",
+  "limits": [
+    "P20b 待 clean VM；smoke/fullfix 为 TEMP；非发布/C+4；不写 29/29/全过/发布；不关闭 IR-41；L2"
+  ]
+}

@@ -1,6 +1,6 @@
 {
   "schema": "man-release-readiness-audit/v1",
-  "generated_at": "2026-12-24T13:0x+08:00",
+  "generated_at": "2026-12-24T13:4x+08:00",
   "tool": "scripts/verify-c2-readiness.ps1",
   "basis": "C+3 readiness（verify 派生；C+2 基线 + C+3 delta）：E4 9b504a93（E2+repair-485+checks test-only）；D116 本地重打 10 项归档 candidate-c3-9b504a93；E4 CI 51314533415；10 项一致集/Strict/audit-packages/WSL rpm/clean-SDK/clean VM；E01/E02；C03。只读输入；不跑构建；不改 C+2 归档/候选；不写 release-ready/发布。",
   "candidate": {
@@ -116,7 +116,7 @@
       "DEFECT": 0
     },
     "release_gate_ready": false,
-    "note": "C+3/E4 readiness（D119 冻结候选）：EVIDENCE 4/PARTIAL 24/ENV 4/BLOCKED 1/DEFECT 0（4/24/0/4/1/0 不变；REL-08/09 PARTIAL；P11 IR-31/32/33/34 CLOSED_BY_REVIEW；P12 IR-36/37 CLOSED_BY_REVIEW；IR-35 OPEN）；Windows clean Win11 C+3/FI 已归并（29FI 22/7/0/0；B05/B08/B09/D03/D04→EXECUTED；B01/B02/B03/B04/D01/E03/E02 PARTIAL；D01/B04 未跑；不写 29/29）；C+2 保留 DEFECT 2 + IR-36 注；C+3 冻结候选（非 release-ready/未发布；发布由用户；当前不建议发布）；F-04 不变/F-03/F-02 OPEN；P0 不 waiver；L2；P13 f8811bdb（冻结核实成立/Windows FI 审阅通过/IR-38 P2 OPEN/IR-35 OPEN）；D121 用户发布冻结（设计彻底完成前不发布；不上传 C+3 到 dev-latest/GitHub Releases；不对外宣告可用；收口继续；发布解除需完成+用户同意）；D124 最终口径：只停 GitHub Release（其他 GitHub 正常上传；内部测试包仅本地；dev-latest=R27 历史不新增/不删不私有化；停 release.yml Release publish；正式发布待全清单+全测试+用户同意）；D125/D126：设计清单写入“彻底弄完前不上传 Release 包”；release.yml 已停（56b9f52b）；IR-38 Linux 复现完成（跨平台确认；仍 OPEN）；H3 8h 完成（2026-12-24；5639/5639/0；verify 复核）：E02 → EXECUTED_VERIFY；IR-24 建议 CLOSED_BY_REVIEW（带限制；待 P15/Lead）；29FI 23/6/0/0；H3 不关 IR-29；IR-28/35/38/39 仍 OPEN；P0 不 waiver；task-24：C03 C+3 抓包+IPv4 egress-deny（限定；IPv6 漏）；E03-Linux 覆（E03 仍 PARTIAL）；Windows round2 夹具/runbook/脚本就绪待窗口；29FI 23/6/0/0；F-02/F-03 OPEN；Windows round2 v2：B01/B02/B03/D01 EXECUTED（限定）；**B04 未通过/缺陷候选**；E03 PARTIAL；29FI 27/2；F-02/F-03 OPEN；B04 归因更正（P19c/D150）：陈旧 unins000/双卸载器；真实路径未测；FI-FIND-05 P2 候选/IR-41 P2 候选；B04 保持 PARTIAL；29FI 27/2；F-02/F-03 OPEN；B04 v4：A/B 真实路径 exit0 但残留 unins000*+prefix → P1 条件确证；FI-FIND-05 P1/IR-41 P1 OPEN；B04 保持 PARTIAL+候选；29FI 27/2；F-02/F-03 OPEN；IR-42 [P0] OPEN（R-12/R20 回归；R20 CI/回填暂缓；R21 WIP 快照 11/11 临时观察）；v24 42/OPEN 9（P0 4）；29FI 27/2；F-03/F-02 OPEN；C+3 不受影响；P0 不 waiver"
+    "note": "C+3/E4 readiness（D119 冻结候选）：EVIDENCE 4/PARTIAL 24/ENV 4/BLOCKED 1/DEFECT 0（4/24/0/4/1/0 不变；REL-08/09 PARTIAL；P11 IR-31/32/33/34 CLOSED_BY_REVIEW；P12 IR-36/37 CLOSED_BY_REVIEW；IR-35 OPEN）；Windows clean Win11 C+3/FI 已归并（29FI 22/7/0/0；B05/B08/B09/D03/D04→EXECUTED；B01/B02/B03/B04/D01/E03/E02 PARTIAL；D01/B04 未跑；不写 29/29）；C+2 保留 DEFECT 2 + IR-36 注；C+3 冻结候选（非 release-ready/未发布；发布由用户；当前不建议发布）；F-04 不变/F-03/F-02 OPEN；P0 不 waiver；L2；P13 f8811bdb（冻结核实成立/Windows FI 审阅通过/IR-38 P2 OPEN/IR-35 OPEN）；D121 用户发布冻结（设计彻底完成前不发布；不上传 C+3 到 dev-latest/GitHub Releases；不对外宣告可用；收口继续；发布解除需完成+用户同意）；D124 最终口径：只停 GitHub Release（其他 GitHub 正常上传；内部测试包仅本地；dev-latest=R27 历史不新增/不删不私有化；停 release.yml Release publish；正式发布待全清单+全测试+用户同意）；D125/D126：设计清单写入“彻底弄完前不上传 Release 包”；release.yml 已停（56b9f52b）；IR-38 Linux 复现完成（跨平台确认；仍 OPEN）；H3 8h 完成（2026-12-24；5639/5639/0；verify 复核）：E02 → EXECUTED_VERIFY；IR-24 建议 CLOSED_BY_REVIEW（带限制；待 P15/Lead）；29FI 23/6/0/0；H3 不关 IR-29；IR-28/35/38/39 仍 OPEN；P0 不 waiver；task-24：C03 C+3 抓包+IPv4 egress-deny（限定；IPv6 漏）；E03-Linux 覆（E03 仍 PARTIAL）；Windows round2 夹具/runbook/脚本就绪待窗口；29FI 23/6/0/0；F-02/F-03 OPEN；Windows round2 v2：B01/B02/B03/D01 EXECUTED（限定）；**B04 未通过/缺陷候选**；E03 PARTIAL；29FI 27/2；F-02/F-03 OPEN；B04 归因更正（P19c/D150）：陈旧 unins000/双卸载器；真实路径未测；FI-FIND-05 P2 候选/IR-41 P2 候选；B04 保持 PARTIAL；29FI 27/2；F-02/F-03 OPEN；B04 v4：A/B 真实路径 exit0 但残留 unins000*+prefix → P1 条件确证；FI-FIND-05 P1/IR-41 P1 OPEN；B04 保持 PARTIAL+候选；29FI 27/2；F-02/F-03 OPEN；IR-42 [P0] OPEN（R-12/R20 回归；R20 CI/回填暂缓；R21 WIP 快照 11/11 临时观察）；v24 42/OPEN 9（P0 4）；29FI 27/2；F-03/F-02 OPEN；C+3 不受影响；P0 不 waiver；R21 IR-42 hotfix 4c6c80c2（verify R21 构建 11/11；R21 CI/回填待；归因待 P21；R20 HOLD）；B04 repair-496 已审/P20b 待 VM；IR-41 P1 不关；v24 42/OPEN 9（P0 4）；29FI 27/2；F-03/F-02 OPEN；P0 不 waiver"
   },
   "ev": {
     "evidence": "docs\\l9.5\\verify-candidate-c2-evidence-regen-plan-2026-12-23-p14.json",
@@ -1563,7 +1563,9 @@
     "C03 v2 已完成（IPv4+IPv6 egress-deny+正控；OS 后台尝试归因；无产品尝试）；仍单 VM/5min/无长时；不写绝对零外连",
     "B04 repro v2 挂起（>13min；高置信 Start Menu .lnk 交互卸载器；无增量日志/partial）；v3 已改（不执行 .lnk/UI、硬超时、progress/partial、自动清理、预算）；待跑→P19d；B04 保持 PARTIAL+候选；不写 29/29",
     "Windows round2 v4：B04 保持 PARTIAL+候选；**FI-FIND-05 P1 / IR-41 P1 OPEN**（A/B 真实路径 unins001 exit0 但残留 unins000.exe/.dat + prefix；P1 条件确证；P0 不成立；repair task-36；P19e）；29FI 27/2；F-02/F-03 OPEN",
-    "IR-42 [P0] OPEN（R-12 R20 回归；FP+FN；unsound FN）：R20 CI/回填暂缓/无 backfill，R20 不计 clean 收口，若回填须标 IR-42；R21 WIP（check.rs +45 未提交；12:26:41 快照 11/11 符合正确语义，临时观察非验收）；待 R21 提交+回归测试+门/CI+independent；GAP-03/GL-11c OPEN；C+3 不受影响；P0 不 waiver；v24 42/OPEN 9（P0 4）；29FI 27/2；F-03/F-02 OPEN"
+    "IR-42 [P0] OPEN（R-12 R20 回归；FP+FN；unsound FN）：R20 CI/回填暂缓/无 backfill，R20 不计 clean 收口，若回填须标 IR-42；R21 WIP（check.rs +45 未提交；12:26:41 快照 11/11 符合正确语义，临时观察非验收）；待 R21 提交+回归测试+门/CI+independent；GAP-03/GL-11c OPEN；C+3 不受影响；P0 不 waiver；v24 42/OPEN 9（P0 4）；29FI 27/2；F-03/F-02 OPEN",
+    "IR-42 [P0]：R21 hotfix 4c6c80c2 已提交/门 805.9s/1795/borrow 63；verify R21 构建 11/11 正确（正式验收证据）；R21 CI/回填待；R20 CI run success 但 HOLD/无 backfill/不 clean；归因冲突（P20 R20 回归 vs R21 非 R20/R5+R1）待 independent P21；IR-42 仍 OPEN；GAP-03/GL-11c OPEN；P0 不 waiver；C+3 不受影响",
+    "B04：repair-496 证据已审（31 ALL PASS；full TEMP A/B/fresh 零残留）；P20b 干净 VM 待 Lead/用户（single unins000/target=unins000/exit0/零残留；双卸载器或残留=FAIL）；B04 保持 PARTIAL；IR-41/FI-FIND-05 P1 OPEN 不关闭；C+3 不动"
   ],
   "limits": [
     "C+2 候选；未冻结收口；不写 C+2 release-ready/F-04 通过；Gate-L NOT_PASSED；1.0 未完成；无发布；P0 不 waiver",
@@ -1672,7 +1674,12 @@
     "docs/l9.5/verify-r12-ir42-r21-wip-2026-12-24.{json,raw.txt}",
     "scripts/verify-r12-ir42-repro.ps1",
     "scripts/verify-r12-cases/",
-    "docs/l9.5/independent-review-p20-docs-icon-r12-r20-2026-12-24.md"
+    "docs/l9.5/independent-review-p20-docs-icon-r12-r20-2026-12-24.md",
+    "docs/l9.5/verify-r21-ir42-2026-12-24.{md,json}",
+    "docs/l9.5/verify-r12-ir42-r21-2026-12-24.{json,raw.txt}",
+    "docs/l9.5/verify-b04-repair-496-p20b-2026-12-24.{md,json}",
+    "scripts/verify-winfi-b04-p20b.ps1",
+    "Man大文件/winfi-round2-2026-12-24/b04-p20b/"
   ],
   "requests_doc": "docs/l9.5/parallel-verify-requests-p5-2026-12-22.md",
   "playbook_doc": "docs/l9.5/verify-clean-vm-playbook-2026-12-22.md",
@@ -1812,7 +1819,8 @@
     "B04": "**保持 PARTIAL+候选（不关闭）**：v4 A/B 确证 P1 条件——A 注册表 unins001、B Start Menu target unins001 均 exit0；reg/menu/PATH 清；残留陈旧 unins000.exe(4,452,610B)+unins000.dat(0B)+prefix（Inno 145）；fresh clean；**FI-FIND-05 P1；IR-41 P1 OPEN**；P0 不成立；repair task-36；P19e",
     "D01": "EXECUTED_VERIFY（限定；损坏/缺失/合法 C2/C3；卸载全清）",
     "B04_note": "不写\"产品卸载失败/重装未修复\"：unins001 真实卸载成功；问题=中断遗留陈旧 unins000* 未在重装/恢复时清理（双卸载器/恢复清理不完整）",
-    "ir42": "IR-42 [P0] OPEN（R-12/R20 回归；FP+FN）；R20 CI/回填暂缓/无 backfill；R20 不计 clean 收口；若回填须标 IR-42；R21 hotfix 优先；verify 快照 11/11（临时非验收）；待 R21 提交/回归测试/门/CI/independent；GAP-03/GL-11c OPEN；C+3 不受影响；P0 不 waiver"
+    "ir42": "IR-42 [P0] OPEN：R21 hotfix 4c6c80c2 已提交/门过；verify R21 构建 11/11 正确（正式验收证据）；R21 CI/回填待；R20 CI run success 但 HOLD/不 backfill/不 clean；归因冲突待 independent P21；IR-42 关闭由 independent/Lead；GAP-03/GL-11c OPEN；P0 不 waiver；C+3 不受影响",
+    "b04": "B04 保持 PARTIAL+候选；repair-496 证据已审；P20b clean VM 待跑；IR-41/FI-FIND-05 P1 OPEN 不关闭；P0 不成立；C+3 不动；修复随 C+4/新候选"
   },
   "p10_update": {
     "at": "2026-12-23T17:56:12+08:00",
@@ -2385,12 +2393,19 @@
     "v22": "**v22（P19d/P20 采纳，independent c43e4b7b）**：41 发现 / CLOSED 24 / OPEN 8（P0 3：IR-01/02/03；**P1 1：IR-41**；P2 4：IR-28/29/35/38）；**FI-FIND-05 P1；IR-41 P1 OPEN**；B04 保持 PARTIAL+候选；P0 不成立；repair task-36；P19e"
   },
   "ir42_r20": {
-    "at": "2026-12-24T13:0x+08:00",
+    "at": "2026-12-24T13:4x+08:00",
     "status": "IR-42 [P0] OPEN（R-12：R20 回归；FP+FN；unsound FN）；R20 CI/回填暂缓（无 backfill；不计 clean 收口；若回填须标 IR-42）；R21 hotfix WIP（check.rs +45 未提交；12:26:41 快照 11/11 符合正确语义，临时观察非验收）；GAP-03/GL-11c OPEN；P0 不 waiver；C+3 不受影响；v24 42/CLOSED 24/OPEN 9（P0 4）；29FI 27/2；F-03/F-02 OPEN",
-    "review": "verify-r12-ir42-r20-2026-12-24.{md,json}",
-    "snapshot": "verify-r12-ir42-r21-wip-2026-12-24.{json,raw.txt}",
+    "review": "verify-r21-ir42-2026-12-24.{md,json}",
+    "snapshot": "verify-r12-ir42-r21-2026-12-24.{json,raw.txt}",
     "r20_ci": "无 R20 backfill；R20 门 976.5s/1794；CI 待回填/暂缓；R19 回填 70f38784",
     "r21_wip": "check.rs +45/-2 未提交；lanc 12:26:41；no commit/gate/CI/regression tests yet",
-    "b04_task36": "WIP inno.iss +10（unins???.exe/.dat 清理）未提交；IR-41 P1 不关；P20b 待"
+    "b04_task36": "WIP inno.iss +10（unins???.exe/.dat 清理）未提交；IR-41 P1 不关；P20b 待",
+    "r21": "4c6c80c2（门 805.9s/1795/borrow 63；新测试 same_fn_vec_borrow_then_field_vec_move；R20 测试保留）；verify R21 构建 12:29:00（sha 5538864a…）11/11 符合正确语义（FP K/B Allow；FN P2/P4/P7/P11 Reject；对照正确）——正式验收证据；R21 CI/回填待；R20 CI run 51507322840 success 但 HOLD/无 backfill/不 clean；归因冲突（P20 R20 回归 vs R21 非 R20/R5+R1）未定案，待 independent P21；IR-42 仍 OPEN；GAP-03/GL-11c OPEN；P0 不 waiver"
+  },
+  "b04_repair_496": {
+    "at": "2026-12-24T13:4x+08:00",
+    "status": "repair 89e7dfbe/4c014919（[InstallDelete]+[UninstallDelete] unins???；31 ALL PASS；full TEMP feb2fe1d… 91,348,943B A/B/fresh 零残留；基线 F2P）；证据已审阅；**P20b 干净 VM 待跑**（script scripts/verify-winfi-b04-p20b.ps1；Mods Fresh/A/B/L）；B04 保持 PARTIAL；IR-41/FI-FIND-05 P1 OPEN 不关闭；P0 不成立；C+3 不动",
+    "review": "verify-b04-repair-496-p20b-2026-12-24.{md,json}",
+    "archive": "Man大文件/winfi-round2-2026-12-24/b04-p20b/"
   }
 }
