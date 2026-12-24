@@ -636,3 +636,8 @@
 - **C+4（D178）**：用户选 A——**暂不做 C+5；C+4 冻结留档（不验收/不重打/不发布/final DEFERRED）**；R23–R26 不进 C+4；下一内部候选等 B6 40/40 或 Gate-L 里程碑；C+3 冻结/C+2 只读；不代签。
 - **v32**：45/CLOSED 29/OPEN 7（P0 3：IR-01/02/03；P2 4：IR-28/29/35/38；P1 0）；P0 7（4/3）；P1 12；P2 26（17/2/3/4）；29FI 28/1；readiness 4/24；C+4 独立 4/24；R26–R40；无发布/P0 不 waiver/L2。
 - **D177/v31+D178/verify/docs**：Lead 同步 open_ir v32（IR-45 CLOSED；independent_commit=P24；R26 clean/CI/回填；C+4 冻结/D178）；verify task-58（`bf59af98` + R26 repro 对齐；不代签）；docs 下轮同步 R25/R26/IR-45/C+4/D178；R27+/F-15；task-57 收尾。
+### P25 更新（IR-46 关闭；v34；C+4 D178）
+- **IR-46 → CLOSED_BY_REVIEW（P0）**：R27 `a45b1880`；R26 FN 5 类→R27 拒；Rust E0506；M0b/q-only/q-dead/unrelated 允；M3 拒；M1c 保守 FP；q-live 保守拒（Rust 允）；R23–R26 回归/R-12 11/11；R27 测试 6 拒+5 允（非 9+4）；borrow 69/总 1801；门 905.9s/1801/0/6/146+QEMU 8/8；CI `51585696897` success 4 条；回填 `7b9f5275`；范围仅 check.rs+borrow_soundness；GAP-03/GL-11c/GAP-07/25 OPEN；R20 HOLD；R27 clean 收口。
+- **C+4（D178）**：冻结留档/暂不做 C+5/不验收/不重打/不发布/final DEFERRED；含旧 IR-43/IR-45/IR-46；R23–R27 不进 C+4；下一内部候选等 B6 40/40 或 Gate-L；C+3 冻结/C+2 只读；不代签。
+- **v34**：46/CLOSED 30/OPEN 7（P0 3：IR-01/02/03；P2 4：IR-28/29/35/38；P1 0）；P0 8（5 闭）；P1 12；P2 26（17/2/3/4）；30+1+4+4+7=46；29FI 28/1；readiness 4/24；C+4 独立 4/24；R27–R40；无发布/P0 不 waiver/L2。
+- **D179/D180/GAP-35**：仅记录（范围=语言+编辑器/Pure 暂缓；更新=先卸载再安装；GAP-35 OPEN；未实现/未验收）；不代签。**D181/v33→v34**：D181 登记 IR-46 OPEN；P25 关闭 → v34；Lead 同步 open_ir v34；verify task-64 对齐；docs 下轮同步；R28 WIP；task-63 收尾。

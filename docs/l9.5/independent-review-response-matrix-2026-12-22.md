@@ -913,3 +913,10 @@
 - **C+4（D178 `5f4b0ded`）**：用户选 A——**暂不做 C+5；C+4 冻结留档（不验收/不重打/不发布/final DEFERRED）**；R23–R26 不进 C+4；下一内部候选等 B6 40/40 或 Gate-L 里程碑；C+3/C+2 不动；无 Release/dev-latest；不代签。
 - **v32**：**45 发现；CLOSED 29；CWL 1；FIXED 4；PARTIAL 4；OPEN 7（P0 3：IR-01/02/03；P2 4：IR-28/29/35/38；P1 0）**；P0 7（4 闭：IR-31/42/43/45；3 开）；P1 12；P2 26（17/2/3/4）；29+1+4+4+7=45。
 - **D177/v31 + D178**：Lead D177/v31 登记 IR-45 OPEN+R24 基线更正；P24 关闭 → v32；Lead 随后同步 open_ir v32（45/CLOSED 29/OPEN 7；P0 3；P2 4；ir45 CLOSED；independent_commit=P24；R26 clean/CI/回填 d8a5bb22；C+4 冻结/D178；R26–R40）；verify task-58（R25 residual `bf59af98` + R26 repro：n5_fixed/r25_fix_verified/r26_n5_fix_verified；对齐；不代签）；docs 下轮同步 R25/R26/IR-45/C+4/D178；R26 clean 收口；R27+；task-57 收尾。
+### P25 更新（IR-46 关闭；R27 复核；v34）
+- **IR-46 → CLOSED_BY_REVIEW（P0）**：fix=R27 `a45b1880`；CI `51585696897` success 4 条；回填 `7b9f5275`；R26 基线 FN 5 类（M0 写 x、M1 写 x、M1b 写 y、M2 写 x、M3 旧 z）→ R27 全拒；Rust 1.100.1 M0/M1/M1b/M2/M3 E0506；M0b/q-only/q-dead/unrelated 允；M3 拒（Rust 亦拒）；M1c R26/Rust 允→R27 保守拒；q 活跃重赋 r R26/R27 拒、Rust 允（保守拒；报告 rustc-claim 不准确）；R23–R26 回归/R-12 11/11；R27 范围仅 `check.rs`+`borrow_soundness.rs`；borrow 69/总 1801；门 905.9s/1801/0/6/146+QEMU 8/8；不碰 C+4/C+3/C+2/优化。
+- **更正**：R27 测试实际 **6 拒+5 允（11 例）**，非 9+4；M1c 不在测试；历史保留，P25/D181/docs 更正；不新开 IR；IR-46 仍 P0、修复有效。
+- **C+4（D178）**：冻结留档/暂不做 C+5/不验收/不重打/不发布/final DEFERRED；含旧 IR-43/IR-45/IR-46；R23–R27 不进 C+4；下一内部候选等 B6 40/40 或 Gate-L；C+3/C+2 不动；无 Release/dev-latest；不代签。
+- **D179/D180/GAP-35**：仅记录（范围=语言+编辑器/Pure 暂缓；更新=先卸载再安装；GAP-35 OPEN；未实现/未验收）；不代签。
+- **v34**：**46 发现；CLOSED 30；CWL 1；FIXED 4；PARTIAL 4；OPEN 7（P0 3：IR-01/02/03；P2 4：IR-28/29/35/38；P1 0）**；P0 8（5 闭：IR-31/42/43/45/46；3 开）；P1 12；P2 26（17/2/3/4）；30+1+4+4+7=46。
+- **D181/v33→v34**：D181 `d62f911c` 登记 IR-46 OPEN（v33 46/OPEN 8）；P25 关闭 → v34；Lead 同步 open_ir v34（46/CLOSED 30/OPEN 7；P0 3；P2 4；ir46 CLOSED；independent_commit=P25；R27 clean/CI/回填 `7b9f5275`；D179/D180/GAP-35；C+4 冻结/D178；R27–R40）；verify task-64 对齐；docs 下轮同步；R27 遗留 Gate/17/21 WIP 未触碰；R28 WIP；task-63 收尾。
