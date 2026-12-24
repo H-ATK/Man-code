@@ -3071,3 +3071,88 @@ fn vec_get_read_element_borrow_conflict() {
         &format!("{st}fn main() i64 {{\n    let mut z1: i64 = 3i64\n    let mut y1: i64 = 5i64\n    let mut sv = SV(vec_new())\n    let mut sw = SV(vec_new())\n    vec_push(sv.v, &mut z1)\n    vec_push(sw.v, &mut y1)\n    let q: &mut i64 = &mut *sv.v[0]\n    let t: i64 = *vec_get(sw.v, 0usize)\n    *q = 7i64\n    return t\n}}\n"),
     );
 }
+
+// ---------------------------------------------------------------- B7-R12（新发现 P0 候选，IR-56 候选）：`vec_push/vec_set/vec_insert` 把局部/投影 `&mut` 按值放进 Vec（与 q 别名）
+/// B7-R12（B7 十二轮边界探测；R11 `692dcd02` 代码；rustc 1.100.1 移动 q 后 `*q` E0382 拒）：
+/// **不能把 `&mut` 引用（局部 q 或元素/字段投影）按值放进 Vec**——`vec_push(v, q); *q=7; *v[0]=6`（JD）、
+/// `vec_push(v, q); *q=7; *v[0]` 读（KF）、`vec_set(v,0,q)`（KB）、`vec_insert(v,0,q)`（KC）、
+/// `vec_push(v, sv.v[0])`（LA 元素复制）、`vec_push(v, w.r)`（LB 字段复制）旧均 exit 0（FN；Vec 元素与 q 别名）。
+/// 根因：`check_mut_ref_copy_out` 仅覆盖 Call 实参/Aggregate 字段，`VecPush/VecSet/VecInsert` 的 `value`
+/// 操作数未查；局部 q 无投影被 `continue` 跳过。struct/tuple/array 字面量 `WR(q)`/`(q,..)`/`[q,..]`
+/// 旧已由既有「&mut 不能直接复制」拒（JA/JB/JC/JE/JF）。
+/// 修：①a 对 `VecPush/VecSet/VecInsert` 的 value 操作数：类型 `&mut` 且非编译期重借用临时（`&mut *q`/`&mut y`
+/// 落 temp）→ 拒「不能把 &mut 引用（…）按值放进 Vec（vec_push/vec_set/vec_insert）：会得到两个独占别名」；
+/// 显式重借用保持（KA：`vec_push(v,&mut *q); *q=7` 旧已拒；KD：`vec_push(v,&mut *q); *v[0]=6` 允、rustc 允）；
+/// `g(q)` 调用实参保持（LC 允、rustc 允）；`vec_push(v,&mut z)` 正常允（LD）。
+/// 保守：`vec_push(v, q)` 且 q 之后不用（KE；rustc 移动允）现一律拒。
+#[test]
+fn mut_ref_pushed_into_vec_rejected() {
+    let rej = |name: &str, src: &str, needle: &str| {
+        let s = format!("{HEADER}\n{src}");
+        let (ok, err) = check(name, &s);
+        assert!(!ok, "[{name}] 应被拒绝：\n{s}");
+        assert!(
+            err.contains("E-BORROW-CONFLICT") && err.contains(needle),
+            "[{name}] 应含 E-BORROW-CONFLICT/{needle}：{err}"
+        );
+    };
+    let acc = |name: &str, src: &str| {
+        let s = format!("{HEADER}\n{src}");
+        let (ok, err) = check(name, &s);
+        assert!(ok, "[{name}] 不应被拒绝：{err}\n{s}");
+    };
+    let st = "struct SV {\n    v: Vec<&mut i64>\n}\nstruct WR {\n    r: &mut i64\n}\n";
+    // JD：vec_push(v,q) + *q + *v[0] → 拒
+    rej(
+        "b7r12_vec_push_local_q",
+        &format!("{st}fn main() i64 {{\n    let mut z1: i64 = 3i64\n    let mut v: Vec<&mut i64> = vec_new()\n    let q: &mut i64 = &mut z1\n    vec_push(v, q)\n    *q = 7i64\n    *v[0] = 6i64\n    return 0\n}}\n"),
+        "按值放进 Vec",
+    );
+    // KF：vec_push(v,q) + *q 写 + 读 *v[0] → 拒
+    rej(
+        "b7r12_vec_push_q_write_then_read",
+        &format!("{st}fn main() i64 {{\n    let mut z1: i64 = 3i64\n    let mut v: Vec<&mut i64> = vec_new()\n    let q: &mut i64 = &mut z1\n    vec_push(v, q)\n    *q = 7i64\n    let t: i64 = *v[0]\n    return t\n}}\n"),
+        "按值放进 Vec",
+    );
+    // KB/KC：vec_set / vec_insert 局部 q → 拒
+    rej(
+        "b7r12_vec_set_local_q",
+        &format!("{st}fn main() i64 {{\n    let mut z1: i64 = 3i64\n    let mut z2: i64 = 4i64\n    let mut v: Vec<&mut i64> = vec_new()\n    vec_push(v, &mut z2)\n    let q: &mut i64 = &mut z1\n    vec_set(v, 0usize, q)\n    *q = 7i64\n    *v[0] = 6i64\n    return 0\n}}\n"),
+        "按值放进 Vec",
+    );
+    rej(
+        "b7r12_vec_insert_local_q",
+        &format!("{st}fn main() i64 {{\n    let mut z1: i64 = 3i64\n    let mut z2: i64 = 4i64\n    let mut v: Vec<&mut i64> = vec_new()\n    vec_push(v, &mut z2)\n    let q: &mut i64 = &mut z1\n    vec_insert(v, 0usize, q)\n    *q = 7i64\n    *v[0] = 6i64\n    return 0\n}}\n"),
+        "按值放进 Vec",
+    );
+    // KE：vec_push(v,q) 且 q 之后不用（rustc 移动允；Man 保守拒）
+    rej(
+        "b7r12_vec_push_q_unused_conservative",
+        &format!("{st}fn main() i64 {{\n    let mut z1: i64 = 3i64\n    let mut v: Vec<&mut i64> = vec_new()\n    let q: &mut i64 = &mut z1\n    vec_push(v, q)\n    *v[0] = 6i64\n    return 0\n}}\n"),
+        "按值放进 Vec",
+    );
+    // LA/LB：vec_push 元素/字段投影里的 &mut → 拒
+    rej(
+        "b7r12_vec_push_elem_projection",
+        &format!("{st}fn main() i64 {{\n    let mut z1: i64 = 3i64\n    let mut z2: i64 = 4i64\n    let mut sv = SV(vec_new())\n    vec_push(sv.v, &mut z1)\n    let mut v: Vec<&mut i64> = vec_new()\n    vec_push(v, sv.v[0])\n    *sv.v[0] = 6i64\n    return 0\n}}\n"),
+        "按值放进 Vec",
+    );
+    rej(
+        "b7r12_vec_push_field_projection",
+        &format!("{st}fn main() i64 {{\n    let mut z1: i64 = 3i64\n    let mut z2: i64 = 4i64\n    let mut w = WR(&mut z1)\n    let mut v: Vec<&mut i64> = vec_new()\n    vec_push(v, w.r)\n    *w.r = 6i64\n    return 0\n}}\n"),
+        "按值放进 Vec",
+    );
+    // 允许：显式重借用 `&mut *q`（KD；q 不再用）、正常 `&mut z`（LD）、`g(q)` 调用实参（LC，rustc 允）
+    acc(
+        "b7r12_vec_push_reborrow_allowed",
+        &format!("{st}fn main() i64 {{\n    let mut z1: i64 = 3i64\n    let mut v: Vec<&mut i64> = vec_new()\n    let q: &mut i64 = &mut z1\n    vec_push(v, &mut *q)\n    *v[0] = 6i64\n    return 0\n}}\n"),
+    );
+    acc(
+        "b7r12_vec_push_normal_allowed",
+        &format!("{st}fn main() i64 {{\n    let mut z1: i64 = 3i64\n    let mut v: Vec<&mut i64> = vec_new()\n    vec_push(v, &mut z1)\n    *v[0] = 6i64\n    return 0\n}}\n"),
+    );
+    acc(
+        "b7r12_call_reborrow_allowed",
+        &format!("{st}fn g(r: &mut i64) i64 {{\n    *r = 9i64\n    return 0\n}}\nfn main() i64 {{\n    let mut z1: i64 = 3i64\n    let q: &mut i64 = &mut z1\n    let a: i64 = g(q)\n    let b: i64 = g(q)\n    *q = 7i64\n    return a + b\n}}\n"),
+    );
+}

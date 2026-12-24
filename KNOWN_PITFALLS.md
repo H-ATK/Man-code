@@ -157,6 +157,13 @@
 - **回归**：`crates/lanc/tests/const_array_len.rs`（17 负例）、`crates/lanc/tests/const_len_expr.rs`（表达式正例 + 22 负例）、`l-types` 单测、`const_eval_ops.rs`/`const_eval_float_cast.rs`（共享语义）、`grammar_contract`（G-S-27..30）。
 - **证据**：`docs/l9.5/gl-11a-const-array-len-2026-12-19.md`、`docs/l9.5/gl-11a-const-len-expr-2026-12-19.md`、21 §253/§254。
 
+## P-205（B7-R12，新 P0/IR-56 候选）：`vec_push/vec_set/vec_insert` 把局部/投影 `&mut` 按值放进 Vec（与 q 别名）
+- **缺陷（FN；rustc 移动 q 后 `*q` E0382）**：`vec_push(v,q); *q=7; *v[0]=6`（JD/KF）、`vec_set(v,0,q)`（KB）、`vec_insert(v,0,q)`（KC）、`vec_push(v,q)` 且 q 不再用（KE）、`vec_push(v, sv.v[0])`（LA 元素复制）、`vec_push(v, w.r)`（LB 字段复制）旧均 exit 0；根因：`check_mut_ref_copy_out` 只查 Call 实参/Aggregate 字段，VecPush/VecSet/VecInsert 的 `value` 未查；局部 q 无投影被跳过；struct/tuple/array 字面量 `WR(q)`/`(q,..)`/`[q,..]` 旧已由「&mut 不能直接复制」拒。
+- **修**：`check_mut_ref_copy_out` ①a——VecPush/VecSet/VecInsert 的 value 操作数为 `&mut` 且非编译期重借用临时（`&mut *q`/`&mut y` 落 temp）→ 拒「按值放进 Vec」；临时/`g(q)` 调用/`vec_push(v,&mut z)` 保持。
+- **坑**：① 必须保留编译期重借用临时（`vec_push(v,&mut *q)`；KD 允、KA 拒由既有重借用事实跟踪；若一刀切拒 &mut 操作数会误伤 KD/正常 `&mut y`）；② `g(q)` 调用实参不受 ①a 影响（LC 允=rustc 允）；③ 保守：KE（q 不再用）拒；④ struct/tuple/array 字面量旧拒（JA/JB/JC）；⑤ 计数：borrow 81→82、tests 1814、snapshot 1818/6/1812/1814、B2 82、manifest 1814；⑥ 新 P0 待 Lead/independent 登记（暂记 IR-56 候选）；IR-55/54/53/52/48..51 候选待登记；IR-47 已 CLOSED（P26 80d14220/v36）；R23–R28/B7-R1..R12 不进 C+4。
+- **测试**：`mut_ref_pushed_into_vec_rejected`（7 拒+3 允）；borrow 82/82；closure 7/7；dyn_storage 3/3；R-12 11/11（binary sha `6579B54E…`）；示例 19 正确；16 套件全绿；checks vec_ 38 过；clippy 通过。
+- **位置**：`crates/l-borrow/src/check.rs`、`crates/lanc/tests/borrow_soundness.rs`；证据 `docs/l9.5/ir-56-r12-vec-push-local-mut-ref-2026-12-25.md`；21 §441；B7 台账 R12。
+
 ## P-204（B7-R11，新 P0/IR-55 候选）：`*vec_get(v, idx)` 临时读与元素借用互斥（IR-54 读侧）
 - **缺陷（FN；rustc 拒 IndexMut/别名读）**：`let t = *vec_get(sv.v,0)` while q on [0]（ID）、动态下标 `*vec_get(sv.v, idx)` while 容器有 q（ID4）旧均 exit 0；根因：`vec_get` 临时 `&mut` 无 provenance，读 `tmp.*` 不查容器 q；与 HF（`*sv.v[0]` 同元素读已拒）不一致。
 - **修**：扫描期 `scan_vecget_root[(bi,si)] = (容器根, 元素基 root)`（VecGet 常量下标按 field_base 解析）；运行期 `vecget_container/vecget_elem`；读 `tmp.*`（`Rvalue::Use(src)` 且 src 首投影 Deref）——同元素 q（`fd.root==元素基`）→ 拒「同一元素」；动态下标（无解析）且容器有 q → 拒「动态下标临时读」；兄弟常量读允。

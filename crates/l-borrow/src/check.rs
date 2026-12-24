@@ -4004,6 +4004,47 @@ fn check_mut_ref_copy_out(
             matches!(types.data(l.ty), l_types::TyData::Ptr { .. }) || l.name.starts_with("__env")
         })
     };
+    // ①a B7-R12：`vec_push/vec_set/vec_insert` 的**值**操作数为 `&mut` 引用（局部 q 或投影/元素/字段）——
+    // 非编译期重借用临时（`&mut *q`/`&mut y` 落 temp）→ 拒（旧允许 → 与 q 别名；rustc 移动 q 后 *q 拒）。
+    // 显式重借用临时保持（KA 拒/KD 允由既有借用事实跟踪）。
+    let mut vec_vals: Vec<&Operand> = Vec::new();
+    match value {
+        Rvalue::VecPush { value: v, .. }
+        | Rvalue::VecSet { value: v, .. }
+        | Rvalue::VecInsert { value: v, .. } => vec_vals.push(v),
+        _ => {}
+    }
+    for op in vec_vals {
+        let (Operand::Copy(p) | Operand::Move(p)) = op else {
+            continue;
+        };
+        let Some(ty) = place_ty_of(f, p) else {
+            continue;
+        };
+        if !is_mut_ref(ty) {
+            continue;
+        }
+        let is_tmp_local = p.projections.is_empty()
+            && f.locals
+                .get(p.local.0 as usize)
+                .is_some_and(|l| l.name == "tmp");
+        if is_tmp_local {
+            continue;
+        }
+        let src = render_place(p, f);
+        return Some(
+            Diagnostic::error(
+                codes::BORROW_CONFLICT,
+                f.span,
+                format!(
+                    "不能把 `&mut` 引用（`{src}`）按值放进 Vec（`vec_push`/`vec_set`/`vec_insert`）：会得到两个独占别名"
+                ),
+            )
+            .with_help(
+                "改用 `&mut *q` 显式重借用（受借用检查；Vec 持有重借用），或不要保留/再使用原 `&mut`",
+            ),
+        );
+    }
     // ① 实参/聚合字段：把投影场所里的 `&mut` 按值复制出来（`g(sv.v[0])`、`(sv.v[0], ..)`、`[w.r, ..]`）。
     let mut ops: Vec<&Operand> = Vec::new();
     match value {
