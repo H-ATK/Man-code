@@ -9,7 +9,7 @@
 
 - **并行推进（D142，07:2x 用户“能并行的直接并行”）**：主线继续 B6-R16（唯一 core writer；`l-borrow` 热区，不开第二条）；**verify task-24**（29FI 余 6 PARTIAL + F-03/F-02 余项 + C03 抓包）、**independent task-25**（P17 只读审计）、**docs task-26**（GL-05 手册/HTML + GL-06/07 + 状态同步）已启动；repair 待命；Gate-E/S/编辑器/Pure/UI/驱动/Man-App 不并行开工（门序）；不发布/C+3 冻结/P0 不 waiver/L2；需 UAC/窗口由 Lead/用户协调。
 
-- **P19c/P19d + 全体暂停（D149–D151）**：P19c `9cb4c11f` 采纳 **29FI 27/2/0/0**（B04、E03 PARTIAL；B01/B02/B03/D01 EXECUTED）；**B04=PARTIAL+缺陷候选**；verify 更正归因 + v3.1（hash 锁修复）已交，**B04 v3.1 未跑（挂起）**；partial 证据：fresh clean；A 陈旧 unins000 exit1/15s/残留；**A 注册表真实路径（unins001）exit0/90s 但残留陈旧 unins000.exe/.dat + prefix（P1 条件证据；Start Menu 未测）**；**FI-FIND-05/IR-41 P2 候选；真实路径残留 → P1（待 P19d/independent 定）；P0 不成立**；v21 **41 发现/CLOSED 24/OPEN 8（P0 3；P2 5：IR-28/29/35/38/41）**；**用户 09:0x 指示全体 AI 本轮后暂停（D151）**：不跑 v3.1/P19d/新轮/新任务；恢复待用户；不写 29/29；不关 F-03/F-02；不发布；P0 不 waiver；L2。
+- **P19c/P19d + 全体暂停（D149–D151）**：P19c `9cb4c11f` 采纳 **29FI 27/2/0/0**（B04、E03 PARTIAL；B01/B02/B03/D01 EXECUTED）；**B04=PARTIAL+缺陷候选**；verify 更正归因 + v3.1（hash 锁修复）已交，**B04 v3.1 未正常完成**：09:05–09:11 运行，外层 360s 超时；fresh 安装/注册表卸载 clean 后挂起（A/B 未跑）；partial 已回收 `C:\ManVM\winfi-b04-repro-v31\`；**暂停继续，原因/定级待恢复**；partial 证据：fresh clean；A 陈旧 unins000 exit1/15s/残留；**A 注册表真实路径（unins001）exit0/90s 但残留陈旧 unins000.exe/.dat + prefix（P1 条件证据；Start Menu 未测）**；**FI-FIND-05/IR-41 P2 候选；真实路径残留 → P1（待 P19d/independent 定）；P0 不成立**；v21 **41 发现/CLOSED 24/OPEN 8（P0 3；P2 5：IR-28/29/35/38/41）**；**用户 09:0x 指示全体 AI 本轮后暂停（D151）**：不跑 v3.1/P19d/新轮/新任务；恢复待用户；不写 29/29；不关 F-03/F-02；不发布；P0 不 waiver；L2。
 
 
 - **历史说明（D143）**：本文件下文 B5-R25–R28 段为历史摘要（B5 止于 R28）；**当前主线 B6-R16**（`688ca501`；门通过/CI success/已提交），见 B6 段与 `docs/l9.5/mainline-40-rounds-2026-12-23-b6.md`；状态以 D140–D143/19/manifest 为准。

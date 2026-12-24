@@ -400,7 +400,8 @@
       "release/C+3 upload/new Release"
     ],
     "unchanged": "29FI 27/2; B04 PARTIAL; v21 41/CLOSED 24/OPEN 8; F-03/F-02 OPEN; P0 not waived; L2",
-    "resume": "explicit user instruction"
+    "resume": "explicit user instruction",
+    "v31_note": "User ran v3.1 helper at 09:05 (before pause); helper ended 09:11:03 by 360s timeout; hung after fresh uninstall; partial recovered; pause holds; no new AI work"
   },
   "linux_full_ci": {
     "workflow": "ci.yml",
@@ -1420,13 +1421,13 @@
   "all_ai_paused": true,
   "task24": {
     "status": "in_progress (suspended by D151)",
-    "B04": "PARTIAL+候选; v3.1 not run; partial evidence: registry unins001 exit0 but stale unins000.exe/.dat+prefix remain -> P1 condition evidence; Start Menu path untested; final grading P19d",
+    "B04": "PARTIAL+候选; v3.1 run 09:05:01-09:11:03 timed out at outer 360s: fresh install+uninstall exit0/1s/clean, then hung after fresh_uninstall (no Scenario A/B); partial logs copied C:\\ManVM\\winfi-b04-repro-v31; P19d suspended",
     "p19d": "suspended"
   },
   "b04": {
     "status": "PARTIAL+候选; FI-FIND-05/IR-41 P2 candidate (P1 if real path fails/residual unins*); P0 not supported",
     "v2_facts": "fresh clean; A stale unins000 exit1/15s/residual; A registry unins001 exit0/90s/prefix true/residual unins000.dat+exe; B not executed (v2 hash-lock crash); v2 hang cause=Get-FileHash locked unins001.dat, not .lnk",
-    "v3_1": "ready (hash lock guard; hard timeouts; incremental logs); NOT RUN (paused D151)",
-    "next": "P19d after v3.1 + independent; suspended"
+    "v3_1": "ran 2026-12-24 09:05:01-09:11:03 via helper (outer 360s timeout); progress: pre-clean clean; fresh install rc0; fresh uninstall via registry exit0/1s/prefix false; then hung before Scenario A (no A/B results); partial JSON+progress+unins-fresh.log copied to C:\\ManVM\\winfi-b04-repro-v31; NOT a product conclusion; cause TBD when resumed",
+    "next": "P19d after v3.1 cause fix + run + independent; suspended (D151)"
   }
 }
