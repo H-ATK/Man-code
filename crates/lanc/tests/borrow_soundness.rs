@@ -1500,3 +1500,63 @@ fn move_chain_does_not_rehome_stale_loans() {
         &format!("{dyn_hdr}fn main() i64 {{\n    let c: S = S(string_from(\"abcd\"))\n    let mut h: Holder = Holder(&c as &dyn Op)\n    let c2: S = S(string_from(\"efgh\"))\n    let mut h2: Holder = Holder(&c2 as &dyn Op)\n    h = h2\n    drop(c)\n    if h.op.run(1i64) != 5i64 {{\n        return 1i64\n    }}\n    return 0\n}}\n"),
     );
 }
+
+// ---------------------------------------------------------------- B6-R18（GAP-03）：字段到字段 Vec 移动 `sa.v = sb.v`（含嵌套）
+/// B6-R18（GAP-03 续）：**字段到字段的 Vec 移动**——`sa.v = sb.v` lowering 为 `_11 = _7.v; drop(_3.v); _3.v = _11`：
+/// R18 前 ① `_11 = <字段 Vec>` 未复制 `(sb,[Field v])` 的元素映射（目标标歧义）；② 字段清理把旧 `field_list`
+/// 项删掉 → 旧 a 事实 `holder_path` 为空，字段重赋值按前缀结束旧贷款漏杀 → `a=5` 误报；新 b 无映射 → `b=5`
+/// 漏报（q 回退 holder_base 旧 a）。
+/// 修：① `target_is_vec` 识别纯字段 Vec 源（`sb.v`/`o.i.v`）复制元素映射/计数/歧义与其 `field_list`；
+/// ② 静态重挂新增 `_11 = _7.v`：sb 在字段前缀下的 ref 事实改挂 `_11`（hp 去前缀、ancestors+=sb），随后
+/// `_3.v = _11` 的字段移动再挂到 sa（hp 拼回字段前缀）→ 新贷款保持到 sa 最后使用；
+/// ③ 字段重赋值结束旧事实：hp 前缀匹配 **或 hp 为空** 且 root 不在新根集（旧 field_list 已清时的旧事实）。
+/// 覆盖 `sa.v=sb.v`（b 拒/旧 a 允；sa 仍用写 b 拒；sa 最后使用后写 b 允）与嵌套 `o.i.v=sb.v`。
+#[test]
+fn field_to_field_vec_move_rehomes() {
+    let rej = |name: &str, src: &str| {
+        let s = format!("{HEADER}\n{src}");
+        let (ok, err) = check(name, &s);
+        assert!(!ok, "[{name}] 应被拒绝：\n{s}");
+        assert!(
+            err.contains("E-BORROW-CONFLICT"),
+            "[{name}] 应含 E-BORROW-CONFLICT：{err}"
+        );
+    };
+    let acc = |name: &str, src: &str| {
+        let s = format!("{HEADER}\n{src}");
+        let (ok, err) = check(name, &s);
+        assert!(ok, "[{name}] 不应被拒绝：{err}\n{s}");
+    };
+    let sv = "struct SV {\n    v: Vec<&mut i64>\n}\n";
+    let f2f = "fn main() i64 {\n    let mut a: i64 = 1i64\n    let mut b: i64 = 2i64\n    let mut sa = SV(vec_new())\n    vec_push(sa.v, &mut a)\n    let mut sb = SV(vec_new())\n    vec_push(sb.v, &mut b)\n    sa.v = sb.v\n";
+    rej(
+        "b6r18_field_to_field_new_b",
+        &format!("{sv}{f2f}    let q: &mut i64 = &mut *sa.v[0]\n    b = 5i64\n    *q = 6i64\n    return 0\n}}\n"),
+    );
+    rej(
+        "b6r18_field_to_field_new_b_live_sa",
+        &format!(
+            "{sv}{f2f}    b = 5i64\n    let n: u64 = vec_len(sa.v)\n    return n as i64\n}}\n"
+        ),
+    );
+    acc(
+        "b6r18_field_to_field_old_a",
+        &format!("{sv}{f2f}    let q: &mut i64 = &mut *sa.v[0]\n    a = 5i64\n    *q = 6i64\n    return 0\n}}\n"),
+    );
+    acc(
+        "b6r18_field_to_field_b_after_last_use",
+        &format!(
+            "{sv}{f2f}    let n: u64 = vec_len(sa.v)\n    b = 5i64\n    return n as i64\n}}\n"
+        ),
+    );
+    let inner = "struct Inner {\n    v: Vec<&mut i64>\n}\nstruct Outer {\n    i: Inner\n}\n";
+    let nested = "fn main() i64 {\n    let mut a: i64 = 1i64\n    let mut b: i64 = 2i64\n    let mut o = Outer(Inner(vec_new()))\n    vec_push(o.i.v, &mut a)\n    let mut sb = Inner(vec_new())\n    vec_push(sb.v, &mut b)\n    o.i.v = sb.v\n";
+    rej(
+        "b6r18_nested_field_to_field_new_b",
+        &format!("{inner}{nested}    let q: &mut i64 = &mut *o.i.v[0]\n    b = 5i64\n    *q = 6i64\n    return 0\n}}\n"),
+    );
+    acc(
+        "b6r18_nested_field_to_field_old_a",
+        &format!("{inner}{nested}    let q: &mut i64 = &mut *o.i.v[0]\n    a = 5i64\n    *q = 6i64\n    return 0\n}}\n"),
+    );
+}

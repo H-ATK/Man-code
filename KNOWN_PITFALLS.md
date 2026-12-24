@@ -157,6 +157,13 @@
 - **回归**：`crates/lanc/tests/const_array_len.rs`（17 负例）、`crates/lanc/tests/const_len_expr.rs`（表达式正例 + 22 负例）、`l-types` 单测、`const_eval_ops.rs`/`const_eval_float_cast.rs`（共享语义）、`grammar_contract`（G-S-27..30）。
 - **证据**：`docs/l9.5/gl-11a-const-array-len-2026-12-19.md`、`docs/l9.5/gl-11a-const-len-expr-2026-12-19.md`、21 §253/§254。
 
+## P-183（B6-R18，GAP-03）：字段到字段 Vec 移动 `sa.v = sb.v`——字段源映射复制、`_11 = _7.v` 重挂、旧事实 hp 空兜底
+- **缺口**：`sa.v = sb.v` = `_11 = _7.v; drop(_3.v); _3.v = _11`；① `target_is_vec` 只认 Vec 局部源 → `_11` 歧义；② 字段清理删旧 `field_list` 项 → 旧 a 事实 hp=[] → 字段杀漏 → `a=5` 误报；③ 新 b 无映射 → `q` 回退 holder_base[sa]=旧 a → `b=5` 漏报。
+- **修**：① scan `target_is_vec` 加 `src_field`（纯 Field 前缀 Vec 源）复制元素映射/`field_list`/计数/歧义（去掉前缀尾）；② post-pass 新增 `_11 = _7.v` 重挂：sb 在字段前缀下事实 → holder `_11`、hp 去前缀、ancestors+=sb、重算 holder_base；随后 `_3.v = _11` 字段移动重挂 → sa、hp=前缀+旧 hp；③ 运行期字段重赋值结束旧事实：hp 前缀匹配 **或 hp 为空** 且 root 不在新根集。
+- **坑**：① 字段目标清理 `field_list.retain` 导致旧事实 hp 丢失 → 字段杀必须加 hp 空兜底（或保留旧 field_list——但会影响后续 RHS 源查找/新根，选兜底更稳）；② `_11 = _7.v` 的 `src_field` 复制要用 `k.len() > sp.len()`（严格前缀下元素），`vec_next` 计数在精确 key `(sr, sp)`；③ `vec_ambig` 迭代时插入 → 先收集 `Vec` 再插（E0502）；④ 新 b 贷款保持依赖 `_11 = _7.v` 的静态重挂 + `_3.v=_11` 的字段重挂（不然 b 事实 holder=sb 在 move 后 NLL 死，sa 仍用时写 b 漏）；⑤ `hp` 空兜底只对 `root ∉ new_roots` 生效，兄弟字段事实有 hp 不受影响；⑥ 测试命名 b6r18_ 前缀；⑦ 探针 i1/i2/i3/i4（sa 仍用写 b 拒、sa 最后使用后写 b 允、嵌套）；⑧ borrow_soundness 59→60、B2 60、tests 1792、snapshot 1796/6/1790/1792、evidence -Update。
+- **测试**：`field_to_field_vec_move_rehomes`（3 拒+3 允）；`borrow_soundness` 60/60；dyn_storage 3、closure_owned_capture 7、nll 2、nll_driver 3、field_moves 3、init_flow 11、for_borrow 4、array_elem_flags 14、method_receiver 9、box_heap 7、ref_container_borrow 2、move_borrow 3 全过；`clippy -p l-borrow` 通过；`evidence -CheckOnly` OK。
+- **位置**：`crates/l-borrow/src/check.rs`、`crates/lanc/tests/borrow_soundness.rs`；证据 `docs/l9.5/gap-03-field-to-field-vec-move-2026-12-24.md`；21 §418；B6 台账 R18。
+
 ## P-182（B6-R17，GAP-03）：多级移动链——静态重挂必须按“源当前映射根”门控（陈旧旧事实不重挂）
 - **缺口**：R16 静态重挂把 `holder==源` 的事实全部改挂目标；`a=b; c=a` 时 `a` 还残留旧值 z/w 的旧事实（holder=a）→ `c=a` 把它们也重挂 c → 运行期 `c=a` 按“新根”保留 → 写旧 z 误报「被 &mut z 借用」。
 - **修**：重挂前求源当前映射根 `map_roots = {field_base[(src,_)].root} ∪ {ref_bases[src].root}`；只重挂 `holder==src && (map_roots 空 || root ∈ map_roots)`；字段移动 `s.v=w` 同理；`map_roots` 空（`Holder<&dyn>` 无元素/字段映射）退回全量。

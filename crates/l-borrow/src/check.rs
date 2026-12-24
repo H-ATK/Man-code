@@ -1057,6 +1057,19 @@ fn check_fn(f: &MirFn, types: &TypeTable, diags: &mut Vec<Diagnostic>) {
                     }
                     _ => None,
                 };
+                // B6-R18：`sa.v = sb.v` lowering 为 `_11 = _7.v; _3.v = _11`——`_11 = <字段 Vec>`：
+                // 源是纯字段前缀的 Vec（`sb.v`），从 `(sb, [Field v])` 复制元素映射/计数到 `_11`。
+                let src_field: Option<(u32, Vec<Segment>)> = match value {
+                    Rvalue::Use(p) if !p.projections.is_empty() => {
+                        let sp: Vec<Segment> = p.projections.iter().map(seg_of).collect();
+                        if sp.iter().all(|s| matches!(s, Segment::Field(_))) {
+                            Some((p.local.0, sp))
+                        } else {
+                            None
+                        }
+                    }
+                    _ => None,
+                };
                 field_base.retain(|(v, _), _| *v != target);
                 field_list.retain(|(v, _, _)| *v != target);
                 vec_next.retain(|(v, _), _| *v != target);
@@ -1091,6 +1104,49 @@ fn check_fn(f: &MirFn, types: &TypeTable, diags: &mut Vec<Diagnostic>) {
                         vec_ambig.insert((target, k));
                     }
                     fresh_vec.remove(&src);
+                }
+                if let Some((sr, sp)) = src_field {
+                    let entries: Vec<((u32, Vec<Segment>), RefBase)> = field_base
+                        .iter()
+                        .filter(|((v2, k), _)| {
+                            *v2 == sr && k.len() > sp.len() && k[..sp.len()] == sp[..]
+                        })
+                        .map(|(k, b)| (k.clone(), b.clone()))
+                        .collect();
+                    for ((_, k), b) in entries {
+                        let tail = k[sp.len()..].to_vec();
+                        field_base.insert((target, tail.clone()), b.clone());
+                        field_list.push((target, tail, b));
+                        copied = true;
+                    }
+                    let fl: Vec<(Vec<Segment>, RefBase)> = field_list
+                        .iter()
+                        .filter(|(v2, k, _)| {
+                            *v2 == sr && k.len() > sp.len() && k[..sp.len()] == sp[..]
+                        })
+                        .map(|(_, k, b)| (k.clone(), b.clone()))
+                        .collect();
+                    for (k, b) in fl {
+                        let tail = k[sp.len()..].to_vec();
+                        field_list.push((target, tail, b));
+                        copied = true;
+                    }
+                    if let Some(c) = vec_next.get(&(sr, sp.clone())).copied() {
+                        vec_next.insert((target, Vec::new()), c);
+                    }
+                    if vec_ambig.contains(&(sr, sp.clone())) {
+                        vec_ambig.insert((target, Vec::new()));
+                    }
+                    let va: Vec<(u32, Vec<Segment>)> = vec_ambig
+                        .iter()
+                        .filter(|(v2, k)| {
+                            *v2 == sr && k.len() > sp.len() && k[..sp.len()] == sp[..]
+                        })
+                        .cloned()
+                        .collect();
+                    for (_, k) in va {
+                        vec_ambig.insert((target, k[sp.len()..].to_vec()));
+                    }
                 }
                 if !copied {
                     vec_ambig.insert((target, Vec::new()));
@@ -1535,6 +1591,56 @@ fn check_fn(f: &MirFn, types: &TypeTable, diags: &mut Vec<Diagnostic>) {
                 };
                 let Rvalue::Use(p) = value else { continue };
                 if !p.projections.is_empty() {
+                    // B6-R18：`_11 = _7.v`（字段 Vec 移到临时）——把 sb 在 [Field v] 前缀下的 ref 事实
+                    // 改挂到临时 `_11`（hp 去掉前缀、ancestors+=sb）；随后 `_3.v = _11` 再重挂到 sa。
+                    let sp: Vec<Segment> = p.projections.iter().map(seg_of).collect();
+                    if place.projections.is_empty()
+                        && sp.iter().all(|s| matches!(s, Segment::Field(_)))
+                    {
+                        let def = place.local.0;
+                        let srcroot = p.local.0;
+                        if local_is_vec(f, types, def) {
+                            let mut map_roots: Vec<u32> = Vec::new();
+                            for ((v2, k), b) in &field_base {
+                                if *v2 == srcroot && k.len() > sp.len() && k[..sp.len()] == sp[..] {
+                                    map_roots.push(b.root);
+                                }
+                            }
+                            for fc in facts.iter_mut() {
+                                if fc.holder == Some(srcroot)
+                                    && fc.holder_path.len() > sp.len()
+                                    && fc.holder_path[..sp.len()] == sp[..]
+                                    && (map_roots.is_empty() || map_roots.contains(&fc.root))
+                                {
+                                    fc.holder = Some(def);
+                                    fc.holder_path = fc.holder_path[sp.len()..].to_vec();
+                                    fc.ancestors.push(srcroot);
+                                }
+                            }
+                            let mut uniq: Option<(u32, Vec<Segment>)> = None;
+                            let mut multi = false;
+                            for fc in facts.iter() {
+                                if fc.holder == Some(def) {
+                                    match &uniq {
+                                        None => uniq = Some((fc.root, fc.path.clone())),
+                                        Some((r, pth)) if *r == fc.root && *pth == fc.path => {}
+                                        Some(_) => multi = true,
+                                    }
+                                }
+                            }
+                            let rb = if multi {
+                                None
+                            } else {
+                                uniq.map(|(root, path)| RefBase {
+                                    root,
+                                    path,
+                                    ancestors: Vec::new(),
+                                    base_mut: true,
+                                })
+                            };
+                            holder_base.insert(def, rb);
+                        }
+                    }
                     continue;
                 }
                 let src = p.local.0;
@@ -1941,9 +2047,11 @@ fn check_fn(f: &MirFn, types: &TypeTable, diags: &mut Vec<Diagnostic>) {
                             }
                             state.retain(|id| {
                                 let fc = &facts[*id];
+                                let hp_match = (fc.holder_path.len() >= vp.len()
+                                    && fc.holder_path[..vp.len()] == vp[..])
+                                    || fc.holder_path.is_empty();
                                 !(fc.holder == Some(def)
-                                    && fc.holder_path.len() >= vp.len()
-                                    && fc.holder_path[..vp.len()] == vp[..]
+                                    && hp_match
                                     && !new_roots.contains(&fc.root))
                             });
                         }
