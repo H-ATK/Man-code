@@ -115,11 +115,9 @@
     "b04": "repair-496 证据已审；P20b 干净 VM 待跑（verify-b04-repair-496-p20b-2026-12-24.*）；B04 PARTIAL；IR-41 P1 不关闭"
   },
   "needs": [
-    "R21 CI run 51512273795 完成 + R21 backfill（带修复/回归/门/CI；clean 由 Lead/independent）；R20 保持 HOLD/不 backfill",
-    "docs task-42 R-12 归因更正（非 R20；R5+R1；R18 依赖；R18/R19/R20 受影响；P20 撤回）；manifest ir42 title 待 Lead 同步",
-    "R18/R19 复现确认（可选；P21 §1.3）或代码链接受（P21 已给）；P21b/Lead",
-    "IR-42 关闭由 independent/Lead；GAP-03/GL-11c 仍 OPEN；不写 R20 clean/29-29/发布；P0 不 waiver",
-    "B04：P20b clean VM 待用户/Lead 跑→verify 复核；IR-41 P1 不关闭"
+    "IR-42 关闭由 independent/Lead：R18/R19 复现确认（可选）或代码链接受（P21 代码链已给）+ P21b；R21 CI/回填已完成；R20 保持 HOLD/不 backfill",
+    "B04：P20b PASS（4/4）；待 independent P20b/Lead/C+4/关闭流程；IR-41/FI-FIND-05 P1 不提前关闭",
+    "GAP-03/GL-11c 仍 OPEN；不写 29/29/全过/发布；P0 不 waiver；L2"
   ],
   "limits": [
     "verify 未构建/未跑门/CI；R21 门/CI 为主线与 Lead 证据；归因待 P21；R20 HOLD；不写 29/29/全过/R20 clean/发布；P0 不 waiver；L2"
@@ -135,5 +133,14 @@
     "r18_r19": "R18/R19 构建未留存；P21 不构建；建议可选 worktree 构建 R19 94fd5592 / R18 681d8c10 跑 verify 11 用例（预期同 FP/FN）；非关闭必需若代码链接受；verify 不构建/不抢门",
     "docs_corrections_pending": "docs task-42（R-12 归因措辞：gl-05-r18-ir42-correction/sync/requests/plan/19 D159/D161 等“R20 回归高置信/嫌疑”→“非 R20 回归（R5+R1 既有；R18 依赖；R18/R19/R20 受影响；P20 撤回）”）；manifest ir42 title 仍旧（R20 regression）待 Lead 同步；AGENTS 已 D163；verify 不改 docs task-40/状态",
     "counts": "v25：42 发现/CLOSED 24/OPEN 9（P0 4：IR-01/02/03/42；P1 1：IR-41；P2 4：IR-28/29/35/38）；R21 修复验证 24/24+11/11；29FI 27/2；readiness 4/24；C+3 不含 R16–R21 不受影响；F-03/F-02 OPEN；P0 不 waiver；L2"
+  },
+  "r21_ci_backfill_verified": {
+    "at": "2026-12-24T13:2x+08:00",
+    "ci_run": "51512273795（head 4c6c80c2）status=completed / conclusion=success（verify GitHub API 13:07 查询；updated 13:02:14+08；backfill 记录 4 job 全绿）",
+    "backfill": "已落：dd410ec0（docs(gap-03)：R21 CI 回填 run 51512273795 success；4 job 全绿；P21 归因确认非 R20）；manifest mainline_round/auto_round_status=R21 CI success；git 有 R21 回填；R21 CI/回填完成",
+    "docs_attribution": "已更正：d83dba06（docs task-42：R-12→IR-42 归因非 R20；R5 c318feaa+R1 4eec1911；R18 依赖；R18/R19/R20 受影响；R20 非引入者；P20 撤回）；manifest ir42.title 改 non-R20；AGENTS D163；P21 60cdf009；docs/P21 更正完成",
+    "r20": "R20 无 backfill；CI run 51507322840 success 但 HOLD（不 backfill/不 clean 收口）；R20 非引入者但门/CI 未覆盖 R-12；维持 D159/D160",
+    "ir42_remaining": "**IR-42 仍 OPEN（不提前关闭）**：已补齐 R21 修复验证（verify 11/11 + P21 24/24）、R21 门/CI/回填、归因更正（P21 非 R20/P20 撤回）、docs 更正；剩余：R18/R19 复现确认（可选 P21 §1.3；或代码链接受——P21 代码链已给，Lead/independent 接受口径）与 P21b/Lead 关闭；IR-42 关闭由 independent/Lead；GAP-03/GL-11c 仍 OPEN；P0 不 waiver",
+    "counts": "v25 42/CLOSED 24/OPEN 9（P0 4：IR-01/02/03/42；P1 1：IR-41；P2 4：IR-28/29/35/38）；R21 修复+CI/回填完成；R20 HOLD；29FI 27/2；readiness 4/24；C+3 不受影响；F-03/F-02 OPEN；无发布；P0 不 waiver；L2"
   }
 }

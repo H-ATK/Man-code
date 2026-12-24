@@ -1264,6 +1264,8 @@
     "review": "verify-r12-ir42-r20-2026-12-24.{md,json}",
     "r21": "4c6c80c2；verify R21 构建 11/11（正式验收）；R21 CI/回填待；R20 HOLD；归因待 P21；IR-42 OPEN",
     "b04_repair_496": "修复证据已审；P20b 待 VM；B04 保持 PARTIAL；IR-41 P1 不关闭",
-    "p21": "非 R20（P20 撤回；R5 c318feaa + R1 4eec1911 既有；R18 依赖；R18/R19/R20 受影响）；R21 修复 verify 11/11 + P21 24/24；IR-42 仍 OPEN（R21 CI 51512273795 in_progress/回填、docs 更正、R18/R19 确认/代码链接受、P21b）；R20 HOLD；29FI 27/2 不变"
+    "p21": "非 R20（P20 撤回；R5 c318feaa + R1 4eec1911 既有；R18 依赖；R18/R19/R20 受影响）；R21 修复 verify 11/11 + P21 24/24；IR-42 仍 OPEN（R21 CI 51512273795 in_progress/回填、docs 更正、R18/R19 确认/代码链接受、P21b）；R20 HOLD；29FI 27/2 不变",
+    "p20b": "**P20b clean-VM PASS 4/4**（Fresh/A/B/L；单一 unins000；target=unins000；exit0；零残留；fresh clean；L 旧 C3→新装单一 000）；B04 保持 PARTIAL（待 independent P20b/Lead/C+4/关闭流程）；IR-41/FI-FIND-05 P1 不提前关闭；29FI 27/2 不变",
+    "r21_ci": "run 51512273795 completed/success；回填 dd410ec0；R20 HOLD/无 backfill；IR-42 仍 OPEN（R18/R19 或代码链接受 + P21b）"
   }
 }

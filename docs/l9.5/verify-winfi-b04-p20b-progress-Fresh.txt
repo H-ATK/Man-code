@@ -1,0 +1,21 @@
+[13:04:40] === mode Fresh start; installer sha=feb2fe1d9360e2f7; budget 160s ===
+[13:04:40] save:start start
+[13:04:40] save:done start
+[13:04:40] cleanup: filtered PATH
+[13:04:40] save:start pre_clean
+[13:04:40] save:done pre_clean
+[13:04:40] Fresh: install new fixed installer
+[13:05:06] save:start installed
+[13:05:06] save:done installed
+[13:05:06] Fresh: installed rc=0 single000=True unins=unins000.dat,unins000.exe regExe=unins000.exe menuExe=unins000.exe
+[13:05:06] uninstall[fresh-registry] start (registry-UninstallString-silent): C:\Users\man\AppData\Local\Programs\Man\unins000.exe wait=20s
+[13:05:09] uninstall[fresh-registry] done: exit=0 timedOut=False poll=1x0.5s prefix=False uninsFiles= menu=0 reg=0 path=0 clean=True
+[13:05:09] save:start uninstalled
+[13:05:09] save:done uninstalled
+[13:05:09] cleanup: filtered PATH
+[13:05:09] Fresh VERDICT=PASS failed= elapsed=30s
+[13:05:10] save:start final
+[13:05:10] save:done final
+[13:05:10] WROTE C:\Users\man\Desktop\WinFI-R2V2\b04-p20b\result-Fresh.json (elapsed 30s)
+[13:05:10] === mode Fresh end (elapsed 30s) ===
+[13:05:10] WROTE summary.json

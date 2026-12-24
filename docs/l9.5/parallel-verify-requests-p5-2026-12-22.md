@@ -419,3 +419,9 @@
 - **P21 `60cdf009`**：IR-42 **非 R20 回归**（R5 `c318feaa` 非入口块 vec_push + R1 `4eec1911` 静态回退既有；R18 依赖；R18/R19/R20 受影响；R20 非引入者）；**P20 “R20 回归高置信”撤回**；R21 修复验证 **verify 11/11 + P21 24/24**；门 805.9s/1795/borrow 63。
 - **IR-42 仍 OPEN**：待 R21 CI run `51512273795` 完成/回填（verify API 13:02 `in_progress`；git 无 R21 backfill）、docs R-12 更正（task-42；manifest ir42 title 仍旧）、R18/R19 复现确认或代码链接受（P21 代码链已给）、P21b/Lead；IR-42 关闭由 independent/Lead；**R20 HOLD/不 backfill/不 clean**；GAP-03/GL-11c OPEN；P0 不 waiver；C+3 不受影响。
 - 证据：`verify-r21-ir42-2026-12-24.{md,json}` §5；P21 报告 `independent-review-p21-ir42-attribution-r21-b04-2026-12-24.md`；v25 42/CLOSED 24/OPEN 9（P0 4）。
+
+### P20B-PASS + R21 CI（2026-12-24 13:2x）
+
+- **P20b clean-VM PASS 4/4**（run3 13:03:37–13:06:36；Fresh 30s/A 21s/B 24s/L 20s）：单一 `unins000`（dat 103,911B/104,005B + exe 4,436,226B；无 unins001）；reg/菜单 target=`unins000.exe`；卸载 exit0；`prefix=false/unins=[]/menu=0/reg=0/path=0`；fresh clean；**L 旧 C3 中断（unins000.exe 4,452,610B）→ fixed 新装→单一 `unins000`**；4 unins 日志 `Original Uninstall EXE=unins000.exe`；145 出现 2–3 次（自身 in-use）后 `Removed all? Yes`、无残留。归档 `Man大文件/winfi-round2-2026-12-24/b04-p20b/vm-2026-12-24-run3/`（27 文件+SHA）；docs `verify-winfi-b04-p20b-*`。
+- **B04 保持 PARTIAL+候选；IR-41/FI-FIND-05 P1 OPEN 不提前关闭**（待 independent P20b/Lead/C+4/关闭流程）；P0 不成立；C+3 不动；不发布；P0 不 waiver；L2。
+- **R21**：CI run `51512273795` completed/success（4 job 全绿）+ 回填 `dd410ec0`；归因/docs 更正 `d83dba06`（非 R20）；R20 无 backfill/HOLD；**IR-42 仍 OPEN**（R18/R19 复现确认或代码链接受 + P21b/Lead）；GAP-03/GL-11c OPEN。

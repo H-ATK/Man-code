@@ -1,0 +1,27 @@
+[13:06:09] === mode L start; installer sha=feb2fe1d9360e2f7; budget 160s ===
+[13:06:09] save:start start
+[13:06:10] save:done start
+[13:06:10] cleanup: filtered PATH
+[13:06:10] save:start pre_clean
+[13:06:10] save:done pre_clean
+[13:06:10] L: interrupt OLD C3 installer (stale unins000) -> reinstall NEW fixed installer
+[13:06:10] [L-old] interrupt: start installer, poll unins*.exe names, kill setup+.tmp
+[13:06:13] [L-old] interrupted: sawUnins=True unins=unins000.dat,unins000.exe manifest=False
+[13:06:13] save:start interrupted_old
+[13:06:13] save:done interrupted_old
+[13:06:13] [L-new] reinstall new installer attempt 1
+[13:06:27] [L-new] reinstalled: exit=0 attempts=1 unins=unins000.dat:103911,unins000.exe:4436226 regTarget=C:\Users\man\AppData\Local\Programs\Man\unins000.exe menuTarget=C:\Users\man\AppData\Local\Programs\Man\unins000.exe single000=True
+[13:06:27] save:start reinstalled_new
+[13:06:27] save:done reinstalled_new
+[13:06:27] L: after new reinstall single000=True unins=unins000.dat:103911,unins000.exe:4436226 regExe=unins000.exe menuExe=unins000.exe
+[13:06:27] uninstall[registry-real] start (registry-UninstallString-silent): C:\Users\man\AppData\Local\Programs\Man\unins000.exe wait=20s
+[13:06:29] uninstall[registry-real] done: exit=0 timedOut=False poll=1x0.5s prefix=False uninsFiles= menu=0 reg=0 path=0 clean=True
+[13:06:29] save:start uninstalled
+[13:06:29] save:done uninstalled
+[13:06:29] cleanup: filtered PATH
+[13:06:29] L VERDICT=PASS failed= elapsed=20s
+[13:06:29] save:start final
+[13:06:29] save:done final
+[13:06:29] WROTE C:\Users\man\Desktop\WinFI-R2V2\b04-p20b\result-L.json (elapsed 20s)
+[13:06:29] === mode L end (elapsed 20s) ===
+[13:06:29] WROTE summary.json

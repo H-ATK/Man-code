@@ -404,3 +404,8 @@ powershell -NoProfile -ExecutionPolicy Bypass -File scripts\install-verify-artif
 ### 5.21ay P21 定论（IR-42 非 R20）+ R21 CI 状态（2026-12-24 13:2x）
 
 - P21 `60cdf009`：非 R20（R5+R1 既有；R18 依赖；R18/R19/R20 受影响；P20 撤回）；R21 修复 verify 11/11 + P21 24/24；IR-42 仍 OPEN（R21 CI 51512273795 in_progress/回填、docs 更正、R18/R19 确认/代码链接受、P21b）；R20 HOLD；`verify-r21-ir42-2026-12-24.*` §5。
+
+### 5.21az P20b PASS 4/4 + R21 CI success（2026-12-24 13:2x）
+
+- `verify-b04-repair-496-p20b-2026-12-24.*` §4、`verify-winfi-b04-p20b-{summary,result-Fresh/A/B/L}.json`、`-progress-*.txt`、`-helper-run3.log.txt`；归档 `b04-p20b/vm-2026-12-24-run3/`：P20b PASS 4/4；B04 PARTIAL/IR-41 P1 不关闭。
+- `verify-r21-ir42-2026-12-24.*` §6：R21 CI 51512273795 success + 回填 dd410ec0；归因非 R20/docs 更正；R20 HOLD；IR-42 仍 OPEN（R18/R19 或代码链接受 + P21b）。

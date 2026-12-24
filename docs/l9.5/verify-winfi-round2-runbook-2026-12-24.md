@@ -82,3 +82,11 @@
 
 - repair `89e7dfbe`/`4c014919`：`[InstallDelete]`+`[UninstallDelete]` `unins???.exe/.dat`；smoke 31 ALL PASS；full TEMP `feb2fe1d…`（91,348,943B）A/B/fresh 零残留；基线 F2P；证据已审。
 - **P20b 干净 VM**：归档 `Man大文件\winfi-round2-2026-12-24\b04-p20b\`（fixed full installer + `verify-winfi-b04-p20b.ps1` + SHA256SUMS）复制到 guest `WinFI-R2V2`；guest 控制台：`powershell -NoProfile -ExecutionPolicy Bypass -File .\verify-winfi-b04-p20b.ps1 -Installer .\ManLang-Setup-FullFix-0.1.0-x64.exe -OldInstaller .\ManLang-Setup-C3-0.1.0-x64.exe -FixturesDir C:\Users\man\Desktop\WinFI-R2V2 -Mode All`；输出 `b04-p20b\summary.json` 等；**预期各 mode PASS：单一 `unins000`、reg/菜单 target=`unins000.exe`、卸载 exit0、prefix/unins/menu/reg/path 全清；双卸载器或残留=FAIL**；需 Lead/用户 VM；B04 保持 PARTIAL；IR-41 P1 不关闭；C+3 不动。
+
+---
+
+## 10. P20b 结果（2026-12-24 13:03:37–13:06:36；PASS 4/4）
+
+- run3：Fresh 30s PASS；A 21s PASS；B 24s PASS；L 20s PASS；单一 `unins000`；reg/菜单 target=`unins000.exe`；卸载 exit0；prefix/unins/menu/reg/path 全清；fresh clean；L 旧 C3 中断→fixed 新装→单一 000；无 unins001/残留。
+- 归档 `Man大文件\winfi-round2-2026-12-24\b04-p20b\vm-2026-12-24-run3\`（27 文件+SHA）；docs `verify-winfi-b04-p20b-*`；helper 首跑编码失败（13:02；无数据）；run3 成功。
+- 判定：**P20b PASS（4/4）**；**B04 保持 PARTIAL+候选；IR-41/FI-FIND-05 P1 OPEN 不提前关闭**；待 independent P20b/Lead/C+4/关闭流程；C+3 不动；不发布；P0 不 waiver；L2。
