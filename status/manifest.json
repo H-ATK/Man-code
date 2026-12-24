@@ -7,7 +7,7 @@
   "auto_round_status": "B6-R19 完成（GAP-03 字段到字段数组/聚合移动；borrow_soundness 61；测试 1793；门 1793/0/6/146+QEMU 8/8；R19 CI 待回填）；B6-R20–R40 自动继续（goal max=40 active）",
   "handoff_doc": "C:/Users/20823/Desktop/Man语言开发/规划清单/Man交接清单.md（2026-12-19 迁入项目仓；滚动交接清单：每轮结束直接覆盖“进行到哪一步/下一步做什么”；无 workspace 镜像；已列入 workspace 恢复清单检查）",
   "final_audit": "docs/l9.5/final-audit-2026-12-18-100.md（100/100 收口审计：91–100 已完成/未做/问题/继续方式；Gate-L 未过、无发布；额度用尽→自动轮次停止，需用户续期后从第 243 轮继续）；90/90 见 docs/l9.5/final-audit-2026-12-18-90.md；80/80 见 docs/l9.5/final-audit-2026-12-18-80.md；70/70 见 docs/l9.5/final-audit-2026-12-17-70.md；60/60 见 final-audit-2026-12-17-60.md；50/50 见 final-audit-2026-12-16-50.md",
-  "updated_at": "2026-12-24T11:28:07+08:00",
+  "updated_at": "2026-12-24T11:32:00+08:00",
   "commit": "c5f02341",
   "docs_commit": "4071026d",
   "worktree_clean": false,
@@ -1429,5 +1429,13 @@
     "v2_facts": "fresh clean; A stale unins000 exit1/15s/residual; A registry unins001 exit0/90s/prefix true/residual unins000.dat+exe; B not executed (v2 hash-lock crash); v2 hang cause=Get-FileHash locked unins001.dat, not .lnk",
     "v3_1": "ran 2026-12-24 09:05:01-09:11:03 via helper (outer 360s timeout); progress: pre-clean clean; fresh install rc0; fresh uninstall via registry exit0/1s/prefix false; then hung before Scenario A (no A/B results); partial JSON+progress+unins-fresh.log copied to C:\\ManVM\\winfi-b04-repro-v31; NOT a product conclusion; cause TBD when resumed",
     "next": "P19d after v3.1 cause fix + run + independent; suspended (D151)"
+  },
+  "icon": {
+    "status": "chosen",
+    "design": "彼岸花（Lycoris radiata）种子；只保留种子，无芽/土/叶",
+    "decision": "D153 (2026-12-24 user: 就这个。当作man语言的图标)",
+    "assets": "assets/brand/man-icon/man-icon.ico (16–256 透明紧裁) + man-icon-1024..16.png + man-icon-white-1024/512.png + preview.png + make_icon.py; source assets/brand/seed-sprout/seed-lycoris*.{svg,png}; old D129 Man+花瓣 archived assets/brand/man-icon/archive/d129-text-petals/",
+    "integration": "品牌图标定稿；C+3/安装器/exe/开始菜单快捷方式/编辑器/Pure 未重新打包或改资源；C+3=E4 9b504a93 冻结；B6 不入 C+3；不发布；实际接入需下一次构建/新候选",
+    "note": "root README header updated; 19 D153; AGENTS/HANDOFF icon line; not release/not wired"
   }
 }
