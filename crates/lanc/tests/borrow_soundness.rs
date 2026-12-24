@@ -2543,16 +2543,17 @@ fn nested_container_replace_while_element_borrowed() {
 /// 「允许（rustc 允 / 安全保守差异）」锁成回归，防后续精度轮误伤；完整口径见
 /// `docs/l9.5/b7-r5-boundary-regression-2026-12-25.md` 与 `KNOWN_PITFALLS.md` P-198。
 ///
-/// **保守拒绝**（当前 Man 拒；rustc 允或拒，均为保守方向）：① 数组字段整体替换
-/// `sa.a=[&mut y,&mut w]` while q（rustc 允；Man 保守拒，诊断来自静态映射 `&mut y` 重复——K14/S4；
-/// 记录待后续精度轮）；② q 在替换前创建 + 替换后写旧/新根（T1/T2；rustc 拒、Man 亦拒，但理由为
-/// 静态映射保守）；③ `r.v=sb.v`（经 `&mut SV` 引用写容器）；④ `&mut Vec` 参数 push；
-/// ⑤ Box 重赋值/取走 while `&mut *b` 借用。
+/// **保守拒绝**（当前 Man 拒；rustc 允或拒，均为保守方向）：① q 在数组字段整体替换前创建 + 替换后
+/// 写旧根/新根（T1/T2；rustc 拒、Man 亦拒）；② `r.v=sb.v`（经 `&mut SV` 引用写容器）；
+/// ③ `&mut Vec` 参数 push；④ Box 重赋值/取走 while `&mut *b` 借用。
+/// （注：原 ①「数组字段整体替换 `sa.a=[&mut y,&mut w]` while q」的保守 FP 已由 **B7-R6** 修复——
+/// 创建期改用扫描期程序点映射，现与 rustc 一致为**允许**；见 `array_field_replace_element_borrow_order_precision`。）
 ///
-/// **允许**：引用字段替换 `w.r=&mut y`（rustc 允）、多字段另一字段 `w.b=&mut y`（rustc 允）、
-/// 数组 sibling 槽写 `sa.a[1]=&mut y`（rustc 允）、标量字段写 `s.x=9`（rustc 允）、未使用
-/// `&mut sv` 后建 q（rustc 允）、`take(sv.v)`/`EV::A(sv.v)` 移动容器 while q（rustc 拒，Man 安全允：
-/// q 指向栈上被借根，不指向 Vec 缓冲区）。
+/// **允许**：数组字段整体替换 `sa.a=[&mut y,&mut w]` while q（B7-R6 起；rustc 允）、引用字段替换
+/// `w.r=&mut y`（rustc 允）、多字段另一字段 `w.b=&mut y`（rustc 允）、数组 sibling 槽写
+/// `sa.a[1]=&mut y`（rustc 允）、标量字段写 `s.x=9`（rustc 允）、未使用 `&mut sv` 后建 q
+/// （rustc 允）、`take(sv.v)`/`EV::A(sv.v)` 移动容器 while q（rustc 拒，Man 安全允：q 指向栈上
+/// 被借根，不指向 Vec 缓冲区）。
 #[test]
 fn element_borrow_boundary_conservative_and_allowed() {
     let rej = |name: &str, src: &str| {
@@ -2570,12 +2571,7 @@ fn element_borrow_boundary_conservative_and_allowed() {
         assert!(ok, "[{name}] 不应被拒绝：{err}\n{s}");
     };
     let st = "struct SV {\n    v: Vec<&mut i64>\n}\nstruct SA {\n    a: [&mut i64; 2]\n}\nstruct FS {\n    v: Vec<&mut i64>,\n    x: i64\n}\nstruct WR {\n    r: &mut i64\n}\nstruct PM {\n    a: &mut i64,\n    b: &mut i64\n}\n";
-    // 保守拒绝：数组字段整体替换 while q（rustc 允；Man 保守拒）
-    rej(
-        "b7r5_array_whole_replace_conservative",
-        &format!("{st}fn main() i64 {{\n    let mut y: i64 = 2i64\n    let mut w: i64 = 5i64\n    let mut z1: i64 = 3i64\n    let mut z2: i64 = 4i64\n    let mut sa = SA([&mut z1, &mut z2])\n    let q: &mut i64 = &mut *sa.a[0]\n    sa.a = [&mut y, &mut w]\n    *q = 6i64\n    return 0\n}}\n"),
-    );
-    // 保守拒绝：q 在替换前创建，替换后写旧根 z1 / 新根 y（T1/T2；rustc 拒；Man 拒，理由保守）
+    // 保守拒绝：q 在替换前创建，替换后写旧根 z1 / 新根 y（T1/T2；rustc 拒；Man 拒）
     rej(
         "b7r5_q_before_replace_write_old",
         &format!("{st}fn main() i64 {{\n    let mut y: i64 = 2i64\n    let mut w: i64 = 5i64\n    let mut z1: i64 = 3i64\n    let mut z2: i64 = 4i64\n    let mut sa = SA([&mut z1, &mut z2])\n    let q: &mut i64 = &mut *sa.a[0]\n    sa.a = [&mut y, &mut w]\n    z1 = 7i64\n    *q = 6i64\n    return 0\n}}\n"),
@@ -2618,9 +2614,82 @@ fn element_borrow_boundary_conservative_and_allowed() {
         "b7r5_unused_mut_ref_before_q_allowed",
         &format!("{st}fn main() i64 {{\n    let mut z1: i64 = 3i64\n    let mut sv = SV(vec_new())\n    vec_push(sv.v, &mut z1)\n    let r: &mut SV = &mut sv\n    let q: &mut i64 = &mut *sv.v[0]\n    *q = 6i64\n    return 0\n}}\n"),
     );
+    // 允许（B7-R6 起；rustc 允）：数组字段整体替换 while q（扫描期程序点映射 → q 挂旧根 z1；替换后 *q 写 z1 安全）
+    acc(
+        "b7r5_array_whole_replace_allowed",
+        &format!("{st}fn main() i64 {{\n    let mut y: i64 = 2i64\n    let mut w: i64 = 5i64\n    let mut z1: i64 = 3i64\n    let mut z2: i64 = 4i64\n    let mut sa = SA([&mut z1, &mut z2])\n    let q: &mut i64 = &mut *sa.a[0]\n    sa.a = [&mut y, &mut w]\n    *q = 6i64\n    return 0\n}}\n"),
+    );
     // 允许（安全保守差异；rustc 拒）：移动容器 while q（q 指向栈上被借根，不指向 Vec 缓冲区）
     acc(
         "b7r5_take_vec_while_q_allowed",
         &format!("{st}fn take(v: Vec<&mut i64>) i64 {{\n    return 0\n}}\nfn main() i64 {{\n    let mut z1: i64 = 3i64\n    let mut sv = SV(vec_new())\n    vec_push(sv.v, &mut z1)\n    let q: &mut i64 = &mut *sv.v[0]\n    let n: i64 = take(sv.v)\n    *q = 6i64\n    return n\n}}\n"),
+    );
+}
+
+// ---------------------------------------------------------------- B7-R6（精度轮）：数组字段替换 × 元素借用——扫描期程序点映射（修 R5 S4 FP）
+/// B7-R6（B7 六轮；**精度修复，无新 P0**）：`q=&mut *sa.a[0]` 早于 `sa.a=[&mut y,&mut w]` 时，旧实现
+/// 创建期用**最终** field_base 把 q 错挂到新根 y（与替换新事实 root=y 假冲突 → 拒合法代码 S4/K14；
+/// rustc 允）。修：扫描期按程序点记录 Ref 的字段/元素基解析（`scan_ref_base`），创建期优先使用；
+/// 效果：S4 允许（rustc 允）；T1/T2（替换后写旧根 z1 / 新根 y）仍拒且诊断改为正确的 `z1`/`y`
+/// （rustc 拒）；T4（q 后建、写旧根 z1）允（安全保守差异；rustc 拒 E0506）；数组同槽替换/兄弟槽写允
+/// （rustc 允）；Vec 元素槽/字段替换仍拒（rustc 拒）。
+#[test]
+fn array_field_replace_element_borrow_order_precision() {
+    let rej = |name: &str, src: &str, needle: &str| {
+        let s = format!("{HEADER}\n{src}");
+        let (ok, err) = check(name, &s);
+        assert!(!ok, "[{name}] 应被拒绝：\n{s}");
+        assert!(
+            err.contains("E-BORROW-CONFLICT") && err.contains(needle),
+            "[{name}] 应含 E-BORROW-CONFLICT/{needle}：{err}"
+        );
+    };
+    let acc = |name: &str, src: &str| {
+        let s = format!("{HEADER}\n{src}");
+        let (ok, err) = check(name, &s);
+        assert!(ok, "[{name}] 不应被拒绝：{err}\n{s}");
+    };
+    let st = "struct SA {\n    a: [&mut i64; 2]\n}\nstruct SV {\n    v: Vec<&mut i64>\n}\n";
+    let base = format!("{st}fn main() i64 {{\n    let mut y: i64 = 2i64\n    let mut w: i64 = 5i64\n    let mut z1: i64 = 3i64\n    let mut z2: i64 = 4i64\n    let mut sa = SA([&mut z1, &mut z2])\n");
+    // T1/T2：q 在替换前创建；替换后写旧根 z1 / 新根 y → 拒（正确诊断）
+    rej(
+        "b7r6_t1_q_before_write_old_z1",
+        &format!("{base}    let q: &mut i64 = &mut *sa.a[0]\n    sa.a = [&mut y, &mut w]\n    z1 = 7i64\n    *q = 6i64\n    return 0\n}}\n"),
+        "z1",
+    );
+    rej(
+        "b7r6_t2_q_before_write_new_y",
+        &format!("{base}    let q: &mut i64 = &mut *sa.a[0]\n    sa.a = [&mut y, &mut w]\n    y = 7i64\n    *q = 6i64\n    return 0\n}}\n"),
+        "y",
+    );
+    // S4：q 在替换前创建；替换后仅 *q 写旧根 z1 → 允（rustc 允；R5 保守 FP 修复）
+    acc(
+        "b7r6_s4_array_replace_while_q_allowed",
+        &format!("{base}    let q: &mut i64 = &mut *sa.a[0]\n    sa.a = [&mut y, &mut w]\n    *q = 6i64\n    return 0\n}}\n"),
+    );
+    // T4：q 在替换后创建；写旧根 z1 → 允（安全保守差异；rustc 拒 E0506；q 挂新根 y，z1 旧贷款已结束）
+    acc(
+        "b7r6_t4_q_after_write_old_z1_allowed",
+        &format!("{base}    sa.a = [&mut y, &mut w]\n    let q: &mut i64 = &mut *sa.a[0]\n    z1 = 7i64\n    *q = 6i64\n    return 0\n}}\n"),
+    );
+    // 数组同槽替换 while q（q 指向旧根 z1；替换只 drop 旧 &mut z1）→ 允；数组 sibling 槽写 → 允（rustc 均允）
+    acc(
+        "b7r6_array_same_slot_replace_allowed",
+        &format!("{base}    let q: &mut i64 = &mut *sa.a[0]\n    sa.a[0] = &mut y\n    *q = 6i64\n    return 0\n}}\n"),
+    );
+    acc(
+        "b7r6_array_sibling_slot_allowed",
+        &format!("{base}    let q: &mut i64 = &mut *sa.a[0]\n    sa.a[1] = &mut y\n    *q = 6i64\n    return 0\n}}\n"),
+    );
+    // 回归：Vec 元素槽替换/字段整体替换 while q 仍拒（rustc 拒；不得被 R6 放松）
+    rej(
+        "b7r6_vec_elem_replace_still_rejected",
+        &format!("{st}fn main() i64 {{\n    let mut y: i64 = 2i64\n    let mut z1: i64 = 3i64\n    let mut sv = SV(vec_new())\n    vec_push(sv.v, &mut z1)\n    let q: &mut i64 = &mut *sv.v[0]\n    sv.v[0] = &mut y\n    *q = 6i64\n    return 0\n}}\n"),
+        "sv.v",
+    );
+    rej(
+        "b7r6_vec_container_replace_still_rejected",
+        &format!("{st}fn main() i64 {{\n    let mut z1: i64 = 3i64\n    let mut sb = SV(vec_new())\n    let mut sv = SV(vec_new())\n    vec_push(sv.v, &mut z1)\n    let q: &mut i64 = &mut *sv.v[0]\n    sv.v = sb.v\n    *q = 6i64\n    return 0\n}}\n"),
+        "sv.v",
     );
 }

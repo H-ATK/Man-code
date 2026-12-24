@@ -157,9 +157,17 @@
 - **回归**：`crates/lanc/tests/const_array_len.rs`（17 负例）、`crates/lanc/tests/const_len_expr.rs`（表达式正例 + 22 负例）、`l-types` 单测、`const_eval_ops.rs`/`const_eval_float_cast.rs`（共享语义）、`grammar_contract`（G-S-27..30）。
 - **证据**：`docs/l9.5/gl-11a-const-array-len-2026-12-19.md`、`docs/l9.5/gl-11a-const-len-expr-2026-12-19.md`、21 §253/§254。
 
+## P-199（B7-R6，精度轮；无新 IR）：数组字段替换 × 元素借用——扫描期程序点映射（修 R5 S4 保守 FP）
+- **缺陷（FP，非 FN）**：R5 记录 S4/K14——`q=&mut *sa.a[0]; sa.a=[&mut y,&mut w]; *q=6`（rustc 允）Man 拒 `&mut y` 与 `&mut y` 冲突；根因：创建期用**最终** `field_base` 解析 q（q 早于替换 → 错挂新根 y → 与新事实 root=y 假冲突）；T1/T2（替换后写 z1/y；rustc 拒）诊断也错落在替换语句。
+- **修**：扫描循环按程序点记录 `scan_ref_base[(bi,si)] = (root, RefBase)`（`Rvalue::Ref` 且投影含 Deref；用当时 `field_base` 按 `key_from_projections(..dpos)` 解析）；创建期 R1 解析 hb **优先**用该提示（root 匹配）→ 回退 field_base → holder_base。
+- **行为**：S4 允（rustc 允）；T1/T2 拒且诊断 `z1`/`y`（rustc 拒）；T3 拒；T4 允（安全保守差异；rustc 拒 E0506）；数组同槽替换/兄弟槽写允；Vec 元素槽/字段整体替换、结构体整体替换仍拒；AA/AB 拒；AC 允。
+- **坑**：① 提示仅在扫描期 field_base 有字段/元素基时记录（ref 局部链不记，仍走原路径）；② 不要改成「全部用最终映射」（R5 FP）也不要把提示用于非匹配 root；③ 更新 R5 测试（S4 拒→允；T1/T2 仍拒）；④ 计数：borrow 75→76、tests 1808、snapshot 1812/6/1806/1808、B2 76、manifest 1808；⑤ 无新 P0/IR；IR-48..51 候选待 Lead/independent 登记/复核；IR-47 已 CLOSED（P26 80d14220/v36）；R23–R28/B7-R1..R6 不进 C+4。
+- **测试**：`array_field_replace_element_borrow_order_precision`（4 拒+4 允）+ R5 测试更新（5 拒+7 允）；borrow 76/76；dyn_storage 3/3；R-12 11/11（binary sha `A6991821…`）；示例 19 正确；全部回归 + checks vec_ 38 过；clippy 通过。
+- **位置**：`crates/l-borrow/src/check.rs`、`crates/lanc/tests/borrow_soundness.rs`；证据 `docs/l9.5/b7-r6-program-point-map-precision-2026-12-25.md`；21 §435；B7 台账 R6。
+
 ## P-198（B7-R5，边界固化；无新 IR）：元素/聚合借用族保守边界与允许口径
 - **背景**：B7-R1..R4 修元素/聚合借用生命周期族 4 个 P0 候选（IR-48..51）后，锁定边界（测试 `element_borrow_boundary_conservative_and_allowed`，6 拒+6 允；`crates/l-borrow` 未改）。
-- **保守拒绝（当前 Man 拒）**：数组字段整体替换 `sa.a=[&mut y,&mut w]` while q（**rustc 允**；Man 保守拒，诊断 `&mut y` 与 `&mut y` 冲突——根因：q 早于替换创建却在创建期被解析到最终映射的新根 y（静态映射 stale）；**待后续精度轮**）；q 在替换前创建 + 替换后写旧根/新根（T1/T2；rustc 拒，Man 拒但理由为静态映射保守）；`r.v=sb.v`（经 `&mut SV`）；`&mut Vec` 参数 push；Box 重赋值 while `&mut *b`。
+- **保守拒绝（当前 Man 拒）**：~~数组字段整体替换 `sa.a=[&mut y,&mut w]` while q~~（**已由 B7-R6 修复为允许**，见 P-199；rustc 亦允）；q 在替换前创建 + 替换后写旧根/新根（T1/T2；rustc 拒，Man 拒但理由为静态映射保守）；`r.v=sb.v`（经 `&mut SV`）；`&mut Vec` 参数 push；Box 重赋值 while `&mut *b`。
 - **允许**：引用字段替换 `w.r=&mut y`（rustc 允）、多字段另一字段 `w.b=&mut y`（rustc 允）、数组 sibling 槽写 `sa.a[1]=&mut y`（rustc 允）、标量字段写 `s.x=9`（rustc 允）、未使用 `&mut sv` 后建 q（rustc 允）、`take(sv.v)`/`EV::A(sv.v)` 移动容器 while q（rustc 拒 E0505，Man 安全允：q 指向栈上被借根，不指向 Vec 缓冲区）。
 - **其它已验证**：返回引用 v1 一律拒（设计边界）；循环/条件移动检查、`&mut` 隐式重借用（`g(r); g(r)` 允，rustc 允）、`&mut` 复制拒；Vec 变更/容器替换/嵌套替换/动态下标/参数引用/数组 of Vec 均拒；`Vec<Vec<..>>` 下标语法不支持。
 - **坑**：① 不要为了消 S4 FP 在创建期草率改映射（可能引入 FN：q 早于替换应映射旧根）；需按程序点快照/重建；② 锁保守 FP 的测试仅防回归，不代表宣称与 rustc 一致；③ 计数：borrow 74→75、tests 1807、snapshot 1811/6/1805/1807、B2 75、manifest 1807；④ 无新 IR；IR-48..51 候选待 Lead/independent 登记/复核；IR-47 已 CLOSED（P26 80d14220/v36）；R23–R28/B7-R1..R5 不进 C+4。

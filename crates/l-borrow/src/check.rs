@@ -614,12 +614,31 @@ fn check_fn(f: &MirFn, types: &TypeTable, diags: &mut Vec<Diagnostic>) {
     // B7-R1：元素槽直写替换旧值时，运行期按扫描期记录的旧基 root 杀旧贷款事实
     //（`vec_push(sv.v,&mut z)` 事实 holder=sv、holder_path 为空——R28 的 holder_path==key 杀不到）。
     let mut slot_old_roots: HashMap<(usize, usize), Vec<u32>> = HashMap::new();
+    // B7-R6：记录每个 `Ref` 创建点在**扫描期（程序点）**的字段/元素基解析结果。
+    // 修 R5 记录的 S4/K14 保守 FP：`q=&mut *sa.a[0]` 早于 `sa.a=[&mut y,&mut w]` 时，创建期若查
+    // **最终** field_base 会把 q 错挂到新根 y（与替换后的新事实 root=y 假冲突 → 拒合法代码）；
+    // 扫描期 field_base 是 q 所在程序点的正确映射（旧根 z1），创建期优先用该提示。
+    let mut scan_ref_base: HashMap<(usize, usize), (u32, RefBase)> = HashMap::new();
     for (bi, block) in f.blocks.iter().enumerate() {
         for (si, stmt) in block.stmts.iter().enumerate() {
             let Statement::Assign { place, value } = stmt else {
                 continue;
             };
             let target = place.local.0;
+            if let Rvalue::Ref { place: rp, .. } = value {
+                if let Some(dpos) = rp
+                    .projections
+                    .iter()
+                    .rposition(|p| matches!(p, Projection::Deref { .. }))
+                {
+                    if dpos > 0 {
+                        let key = key_from_projections(&rp.projections[..dpos], f);
+                        if let Some(hb) = field_base.get(&(rp.local.0, key)) {
+                            scan_ref_base.insert((bi, si), (rp.local.0, hb.clone()));
+                        }
+                    }
+                }
+            }
             // B6-R25（条件分支多次移动/覆盖）：非直线块内的字段/Vec/聚合赋值不能按“最后一条覆盖”精确映射
             //（`if c { sa.v=sb.v } else { sa.v=sc.v }` 会被后一条覆盖 → q 只挂最后分支 → 写较早分支值漏报）。
             // 改为：旧目标基 ∪ RHS 源基 记入 `vec_candidates`，清除精确映射 → 重借用走 R14 多基保守。
@@ -2275,12 +2294,16 @@ fn check_fn(f: &MirFn, types: &TypeTable, diags: &mut Vec<Diagnostic>) {
                                     }
                                     _ => b.path[..dpos].to_vec(),
                                 };
-                                let hb =
-                                    field_base.get(&(b.root, key.clone())).cloned().or_else(|| {
-                                        match holder_base.get(&b.root) {
-                                            Some(Some(h)) => Some(h.clone()),
-                                            _ => None,
-                                        }
+                                // B7-R6：优先用扫描期程序点提示（q 早于后续替换时不被最终映射污染）；
+                                // 无提示（普通字段/元素借用的顺序/静态场景）回退原 field_base/holder_base。
+                                let hb = scan_ref_base
+                                    .get(&(bi, si))
+                                    .filter(|(r, _)| *r == b.root)
+                                    .map(|(_, hb)| hb.clone())
+                                    .or_else(|| field_base.get(&(b.root, key.clone())).cloned())
+                                    .or_else(|| match holder_base.get(&b.root) {
+                                        Some(Some(h)) => Some(h.clone()),
+                                        _ => None,
                                     });
                                 if hb.is_none() && key == vec![Segment::Index] {
                                     // B6-R14：运行时下标 + 多基/未解析 → 收集该聚合下所有元素基（`#i` 键，
