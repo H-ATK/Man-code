@@ -157,6 +157,12 @@
 - **回归**：`crates/lanc/tests/const_array_len.rs`（17 负例）、`crates/lanc/tests/const_len_expr.rs`（表达式正例 + 22 负例）、`l-types` 单测、`const_eval_ops.rs`/`const_eval_float_cast.rs`（共享语义）、`grammar_contract`（G-S-27..30）。
 - **证据**：`docs/l9.5/gl-11a-const-array-len-2026-12-19.md`、`docs/l9.5/gl-11a-const-len-expr-2026-12-19.md`、21 §253/§254。
 
+## P-187（B6-R22）：IR-42 归因矩阵（R18/R19/R20/R21 同构建同脚本）+ `*r0` 直接访问边界
+- **归因矩阵**：用 `git worktree add --detach` + 共享 `CARGO_TARGET_DIR` 从 R18 `681d8c10`/R19 `94fd5592`/R20 `ff6bc1b3`/R21 `4c6c80c2` 各构建 `lanc`（11–14s/个），跑 verify `scripts\verify-r12-ir42-repro.ps1` 11 例：**R18/R19/R20 均 5/11（2 FP K/B + 4 FN P2/P4/P7/P11，完全一致）；R21 11/11** → 缺陷自 R18 起、R20 非引入者（与 P21 代码链一致）；R18/R19 复现确认完成。
+- **`*r0` 边界**：R20 遗留“`*r0` 直接读写 while r0 被借未系统测”——实测**现有 orig-probe 回退已覆盖**（Rust 一致）：写（`s=&r0` 共享或 `r=&mut r0` 可变活跃）拒；读（`r=&mut r0` 活跃）拒；读（`s=&r0` 共享活跃）允；`r` 死后（NLL）读写允。R22 加测试 `direct_deref_of_borrowed_ref_local`（3 拒+3 允）锁定；**无需新代码规则**。
+- **坑**：① 临时 worktree 构建用独立 `CARGO_TARGET_DIR`（否则污染主 target/与门冲突）；worktree 用完 `git worktree remove --force`；② repro 脚本在当前 pwsh 受执行策略阻止 → 用 `powershell -NoProfile -ExecutionPolicy Bypass -File`；③ R20/R21 首跑空输出即被策略拦（不是 0 例）；查 stderr；④ 临时构建二进制不入库，只入 JSON（含 sha256/mtime）；⑤ 不自行关闭 IR-42（矩阵+建议交 independent P21b/Lead）；R20 仍 HOLD；⑥ 计数：borrow 63→64、tests 1796、snapshot 1800/6/1794/1796、B2 64、manifest 1796。
+- **位置**：`docs/l9.5/ir-42-repro-matrix-and-r20-boundary-tests-2026-12-24.md` + `ir-42-repro-{r18,r19,r20,r21}-2026-12-24.json`；`crates/lanc/tests/borrow_soundness.rs`；21 §422；B6 台账 R22。
+
 ## P-186（B6-R21，IR-42/R-12）：同函数 Vec 元素借用后 R18 组合——非入口块（越界分支）vec_push 映射 + R1 静态回退
 - **缺陷**：`q=&mut *v[0]` 的越界检查把后续语句放进非入口直线块 `bb2`（bb0 switch → bb1 panic / bb2）；scan 的 `vec_push` 映射自 R5 起仅入口块（`bi==0`）登记 → bb2 里 R18 的 `vec_push(sa.v/sb.v)` 丢映射 → `sa.v=sb.v` 后 q3 回退 R1 静态 `holder_base[sa]`=旧 a3 → 写旧 a3 误报（FP）+ 写新 b3 放行（FN）。
 - **修**：scan 前算 `straight_blocks`：非入口块 `b` 若「避开 b 无法到达任何 Return」且前驱 ≤1 → 直线块；`vec_push` 门控改 `bi != 0 && !straight`（条件/循环块仍 ambig）。

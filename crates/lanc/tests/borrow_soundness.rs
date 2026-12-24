@@ -1718,3 +1718,52 @@ fn same_fn_vec_borrow_then_field_vec_move() {
         "b3",
     );
 }
+
+// ---------------------------------------------------------------- B6-R22：R20 边界回归——直接经引用局部解引用（`*r0` 读写）
+/// B6-R22（R20 边界实测锁定）：R20 证据把“`*r0` 直接读写 while r0 被借”列为未系统覆盖；R22 实测确认
+/// 现有 orig-probe 回退已覆盖并与 Rust 一致：`*r0` 写 while `s=&r0`（共享）或 `r=&mut r0`（可变）活跃 → 拒；
+/// `*r0` 读 while `r=&mut r0` 活跃 → 拒；`*r0` 读 while `s=&r0`（共享）活跃 → 允；`r` 死后（NLL）`*r0` 读写允。
+#[test]
+fn direct_deref_of_borrowed_ref_local() {
+    let rej = |name: &str, src: &str, needle: &str| {
+        let s = format!("{HEADER}\n{src}");
+        let (ok, err) = check(name, &s);
+        assert!(!ok, "[{name}] 应被拒绝：\n{s}");
+        assert!(
+            err.contains("E-BORROW-CONFLICT") && err.contains(needle),
+            "[{name}] 应含 E-BORROW-CONFLICT/{needle}：{err}"
+        );
+    };
+    let acc = |name: &str, src: &str| {
+        let s = format!("{HEADER}\n{src}");
+        let (ok, err) = check(name, &s);
+        assert!(ok, "[{name}] 不应被拒绝：{err}\n{s}");
+    };
+    rej(
+        "r22_direct_write_r0_while_mut_borrowed",
+        "fn main() i64 {\n    let mut x: i64 = 1i64\n    let mut r0: &mut i64 = &mut x\n    let r: &mut &mut i64 = &mut r0\n    *r0 = 5i64\n    let z: i64 = **r\n    return z - 5i64\n}\n",
+        "E-BORROW-CONFLICT",
+    );
+    rej(
+        "r22_direct_write_r0_while_shared_borrowed",
+        "fn main() i64 {\n    let mut x: i64 = 1i64\n    let mut r0: &mut i64 = &mut x\n    let s = &r0\n    *r0 = 5i64\n    let z: i64 = **s\n    return z - 5i64\n}\n",
+        "E-BORROW-CONFLICT",
+    );
+    rej(
+        "r22_direct_read_r0_while_mut_borrowed",
+        "fn main() i64 {\n    let mut x: i64 = 1i64\n    let mut r0: &mut i64 = &mut x\n    let r: &mut &mut i64 = &mut r0\n    let y: i64 = *r0\n    let z: i64 = **r\n    return y + z\n}\n",
+        "E-BORROW-CONFLICT",
+    );
+    acc(
+        "r22_direct_read_r0_while_shared_borrowed",
+        "fn main() i64 {\n    let mut x: i64 = 1i64\n    let mut r0: &mut i64 = &mut x\n    let s = &r0\n    let y: i64 = *r0\n    let z: i64 = **s\n    return y + z\n}\n",
+    );
+    acc(
+        "r22_direct_read_r0_mut_borrow_dead",
+        "fn main() i64 {\n    let mut x: i64 = 1i64\n    let mut r0: &mut i64 = &mut x\n    let r: &mut &mut i64 = &mut r0\n    let y: i64 = *r0\n    return y\n}\n",
+    );
+    acc(
+        "r22_direct_write_r0_mut_borrow_dead",
+        "fn main() i64 {\n    let mut x: i64 = 1i64\n    let mut r0: &mut i64 = &mut x\n    let r: &mut &mut i64 = &mut r0\n    *r0 = 5i64\n    let y: i64 = *r0\n    return y - 5i64\n}\n",
+    );
+}
