@@ -1,4 +1,4 @@
-> **2026-12-24 D169/D170 当前**：**全体 AI 本轮结束后暂停（用户 13:53/13:5x；恢复需用户明确指令）**；主线停 B6-R22 clean 收口（`a62031e6`；CI `51517506048` success + 回填 `fee5bfc9`；R23–R40 未启动）；C+4 内部候选已构建/归档（pinned `7539ff37`；Windows clean VM P20b+图标 PASS 4/4；Linux clean VM/final acceptance pending；非 release-ready；不发布）；**D170：ZRG-01 零多余生成（GAP-34）写入 01/12/13/14/15/17/22 与清单；恢复后主线先审计已写完的，不推 R23**；**OQ-SCOPE-01（待用户裁决）**：1.0 全清单 vs BOMB-01 发射后项冲突；发布冻结 D124/D125；Gate-L 未过；1.0 未完成；无发布；P0 不 waiver；L2。**术语**：Gate-L=语言环；1.0 完整交付=Gate-L + 其余全部设计清单项；`docs/l9.5/design-list-review-2026-12-24.md` 为本次审查报告。
+> **2026-12-24 D169–D171 当前**：**全体 AI 本轮结束后暂停（用户 13:53/13:5x；恢复需用户明确指令）**；主线停 B6-R22 clean 收口（`a62031e6`；CI `51517506048` success + 回填 `fee5bfc9`；R23–R40 未启动）；C+4 内部候选已构建/归档（pinned `7539ff37`；Windows clean VM P20b+图标 PASS 4/4；Linux clean VM/final acceptance pending；非 release-ready；不发布）；**D170：ZRG-01 零多余生成（GAP-34）写入 01/12/13/14/15/17/22 与清单；恢复后主线先审计已写完的，不推 R23**；**OQ-SCOPE-01 已裁决 A（D171）：BOMB-01 = 1.0 全清单（W2/P5/完整 U5/GAP-26/长尾等前置）；**发布冻结 D124/D125；Gate-L 未过；1.0 未完成；无发布；P0 不 waiver；L2。**术语**：Gate-L=语言环；1.0 完整交付=Gate-L + 其余全部设计清单项；`docs/l9.5/design-list-review-2026-12-24.md` 为本次审查报告。
 
 # Man 语言设计文档（01–25）
 
