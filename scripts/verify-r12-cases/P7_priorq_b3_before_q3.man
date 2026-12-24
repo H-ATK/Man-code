@@ -1,0 +1,26 @@
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+
+struct SV {
+    v: Vec<&mut i64>
+}
+
+fn main() i64 {
+    let mut pa: i64 = 11i64
+    let mut pv: Vec<&mut i64> = vec_new()
+    vec_push(pv, &mut pa)
+    let pq: &mut i64 = &mut *pv[0]
+    let mut a3: i64 = 1i64
+    let mut b3: i64 = 2i64
+    let mut sa = SV(vec_new())
+    vec_push(sa.v, &mut a3)
+    let mut sb = SV(vec_new())
+    vec_push(sb.v, &mut b3)
+    sa.v = sb.v
+    b3 = 5i64
+    let q3: &mut i64 = &mut *sa.v[0]
+    *q3 = 6i64
+    return 0
+}

@@ -167,3 +167,11 @@
 - **定级**：**FI-FIND-05 = P1；IR-41 = P1 OPEN（不关闭）**；**P0 不成立**；**B04 保持 PARTIAL+候选**；不写"产品卸载失败/重装未修复"（unins001 卸载成功；问题=陈旧 unins000* 未在重装/恢复时清理/双卸载器/恢复清理不完整）；**repair task-36** 修复后 verify 复跑 v4 A/B 验证零残留；P19e。
 - **v22（P19d/P20 采纳）**：**v22（P19d/P20 采纳，independent c43e4b7b）**：41 发现 / CLOSED 24 / OPEN 8（P0 3：IR-01/02/03；**P1 1：IR-41**；P2 4：IR-28/29/35/38）；**FI-FIND-05 P1；IR-41 P1 OPEN**；B04 保持 PARTIAL+候选；P0 不成立；repair task-36；P19e。
 - 29FI 27/2/0/0、readiness 4/24 不变；F-03/F-02 OPEN；不写 29/29；P0 不 waiver；L2。
+
+---
+
+## IR-42 [P0] OPEN（R-12/R20 回归）— 非 29FI（2026-12-24 13:0x）
+
+- **IR-42 [P0] OPEN**：R-12（同函数 Vec 元素借用 + R18 字段到字段 Vec → 旧 a3 误报 FP + 新 b3 接受 exit0 unsound FN）；R20 回归高置信；P20 `a78dbcee` 独立复现；**R20 CI/回填暂缓/无 backfill；R20 不计 clean 收口；若回填须标 IR-42**；R21 hotfix WIP（check.rs +45 未提交；12:26:41 快照 11/11 符合正确语义——临时观察非验收）；待 R21 提交+回归测试+门/CI+independent；GAP-03/GL-11c OPEN；P0 不 waiver。
+- **29FI 不变**：27/2/0/0（B04、E03 PARTIAL）；R-12/IR-42 属 GAP-03/GL-11c，不属 29FI；B04 task-36 WIP（inno.iss +10 `unins???.exe/.dat` 清理；未提交）；IR-41/FI-FIND-05 P1 OPEN 不关闭；P20b 待；C+3 E4 9b504a93 不含 R16–R20 不受影响；F-03/F-02 OPEN；不写 29/29；P0 不 waiver；L2。
+- 证据：`verify-r12-ir42-r20-2026-12-24.{md,json}`、`verify-r12-ir42-r21-wip-2026-12-24.{json,raw.txt}`、`scripts/verify-r12-ir42-repro.ps1`、`scripts/verify-r12-cases/`。

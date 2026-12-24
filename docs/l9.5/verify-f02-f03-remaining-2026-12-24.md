@@ -45,3 +45,4 @@
 - **不写**：不写 29/29、不关 F-03/F-02、不发布；C+3 内部冻结/非 release-ready；P0 不 waiver；L2。
 - **B04 repro v3.1 挂起 + v4（2026-12-24 12:2x）**：v3.1 停点=fresh uninstall 后/Save-State 前后（partial 已回收）；v4 拆分 Mode A/B（各约 60–90s；无 fresh；无 log_tail；每步+Save 前后日志；安全 hash；硬超时；预算 120s）待重启 VM/guest 控制台跑→P19d；B04 保持 PARTIAL+候选；F-03/F-02 仍 OPEN。
 - **B04 v4 结果（2026-12-24 12:16–12:17）**：A 注册表 unins001 + B Start Menu target 均 exit0；reg/menu/PATH 清；残留 unins000.exe/.dat + prefix；**P1 条件确证 → FI-FIND-05 P1 / IR-41 P1 OPEN**；P0 不成立；B04 保持 PARTIAL+候选；repair task-36；P19e；F-03/F-02 仍 OPEN（不关）。
+- **IR-42 [P0] OPEN（R-12/R20 回归；2026-12-24 13:0x）**：R20 回归（旧 a3 FP + 新 b3 unsound FN）；R20 CI/回填暂缓/无 backfill；R20 不计 clean 收口；若回填须标 IR-42；R21 WIP（check.rs +45 未提交；12:26:41 快照 11/11 临时观察非验收）；GAP-03/GL-11c OPEN；C+3 不受影响；B04 task-36 WIP（inno.iss +10；未提交）；IR-41 P1 不关；F-03/F-02 仍 OPEN；29FI 27/2；P0 不 waiver；L2。

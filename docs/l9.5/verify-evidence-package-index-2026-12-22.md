@@ -391,3 +391,7 @@ powershell -NoProfile -ExecutionPolicy Bypass -File scripts\install-verify-artif
 ### 5.21av B04 v4 A/B 确证 P1 条件（2026-12-24 12:4x）
 
 - `verify-winfi-b04-repro-v4-result-A/B.json`、`-progress-A/B.txt`；归档 `b04-repro-v4/final/`：A registry unins001 + B Start Menu target 均 exit0；reg/menu/PATH 清；残留 unins000.exe(4,452,610B)+unins000.dat(0B)+prefix → P1 条件确证；FI-FIND-05 P1/IR-41 P1 OPEN；P0 不成立；B04 保持 PARTIAL+候选；repair task-36；P19e。
+
+### 5.21aw IR-42 [P0] / R-12 / R20 CI 暂缓 + R21 快照（2026-12-24 13:0x）
+
+- `verify-r12-ir42-r20-2026-12-24.{md,json}`、`verify-r12-ir42-r21-wip-2026-12-24.{json,raw.txt}`、`scripts/verify-r12-ir42-repro.ps1`、`scripts/verify-r12-cases/`：R20 无 backfill/CI 暂缓（不计 clean）；R21 WIP 快照 11/11 符合正确语义（临时非验收）；待 R21 提交/回归/门/CI/independent；B04 task-36 WIP；C+3 不受影响；29FI 27/2；readiness 4/24；P0 不 waiver。

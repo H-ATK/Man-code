@@ -397,3 +397,11 @@
 - **A**：中断（unins000.dat/.exe）→重装（unins000+unins001；注册表→unins001）→陈旧 unins000 exit1/8s/全残留→**注册表真实 unins001 exit0/20s**；reg/menu/PATH 清；**残留 unins000.dat(0B, sha e3b0c442…)+unins000.exe(4,452,610B, sha 53bc37b9…)+prefix**；Inno 145×3/`Removed all? Yes`。
 - **B**：中断→重装→**开始菜单快捷方式 target=unins001**（interactive_click=false，/VERYSILENT）→**exit0/20s**；同样残留 unins000.dat(0B)+unins000.exe(4,452,610B)+prefix；cleanup 后 final 全清。
 - **结论**：A/B 两条真实用户路径均 **exit0 但残留陈旧 unins000* + prefix → D61 零残留违反 → P1 条件确证**；fresh clean；stale unins000 exit1；**FI-FIND-05 = P1；IR-41 = P1 OPEN（不关闭）**；**P0 不成立**（应用可用/无数据丢失/安全/启动阻断；卸载 exit0；reg/menu/PATH 清）；**B04 保持 PARTIAL+候选**；不写"产品卸载失败/重装未修复"（unins001 真实卸载成功；问题=中断遗留陈旧 unins000* 未在重装/恢复时清理/双卸载器/恢复清理不完整）；**repair task-36** 修复；P19e 待 verify+independent；29FI 27/2、readiness 4/24 不变；不写 29/29；F-03/F-02 OPEN；P0 不 waiver；L2。
+
+### IR42-R20-VERIFY（R-12 → IR-42 [P0]；R20 CI/回填暂缓 + R21 快照；2026-12-24 13:0x）
+
+- **R20 CI/回填核对**：R20 `ff6bc1b3` 门 976.5s/1794；**无 R20 backfill**（仅 R19 回填 70f38784）；manifest/HANDOFF/D159 均“R20 CI 待回填/暂缓”→ **R20 不计 clean 收口；不得写 clean/no-defect；若回填须标 IR-42 [P0]**；R21 hotfix 优先；GAP-03/GL-11c OPEN；P0 不 waiver。
+- **R-12/IR-42**（P20 `a78dbcee`）：同函数先 Vec 元素借用 + R18 字段到字段 Vec：旧 a3 FP + **新 b3 接受 exit0（unsound FN）**；R20 回归高置信（R19 vs R20 重建/二分待主线）。
+- **verify 快照（补充；非验收）**：R20 二进制 11:53 已被 12:26:41 R21 WIP 覆盖；verify 复制 P20 11 用例（`scripts/verify-r12-cases/`）→ 当前 WIP 二进制 12:26:41（sha `43c2706a…`；check.rs +45 未提交）**11/11 符合正确语义**（FP K/B→Allow；FN P2/P4/P7/P11→Reject b3；P6/P10 Reject；C/E/F Allow）——**临时观察，非验收**；待 R21 提交+正式回归测试+门/CI+independent。
+- **复跑脚本** `scripts/verify-r12-ir42-repro.ps1 -Lanc <R21 构建> -Label R21`；证据 `verify-r12-ir42-r20-2026-12-24.{md,json}`、`verify-r12-ir42-r21-wip-2026-12-24.{json,raw.txt}`。
+- **B04/task-36**：inno.iss +10（`unins???.exe/.dat` 清理陈旧；repair 496）未提交；B04 PARTIAL；IR-41 P1 不关；P20b 待；C+3 不含 R20 不受影响（sums 未变）；29FI 27/2；readiness 4/24；v24 42/OPEN 9（P0 4）；F-03/F-02 OPEN；不写 29/29；L2。
