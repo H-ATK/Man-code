@@ -7,7 +7,7 @@
   "auto_round_status": "B7 批次启动（用户 2026-12-24 21:5x 重启；B6 中止 R28/40、旧 B6 goal 已归档 complete 历史保留）；新 goal `goal-02990ad0-05e1-4b34-95b7-762e6b2abd6e` active/armed（roundsStarted=0；maxGoalRounds=40 → B7-R1 = round 1/40）；IR-47 P0 OPEN 待 P26/verify；C+4 冻结/C+5=A；R20 HOLD；不发布/P0 不 waiver/L2",
   "handoff_doc": "C:/Users/20823/Desktop/Man语言开发/规划清单/Man交接清单.md（2026-12-19 迁入项目仓；滚动交接清单：每轮结束直接覆盖“进行到哪一步/下一步做什么”；无 workspace 镜像；已列入 workspace 恢复清单检查）",
   "final_audit": "docs/l9.5/final-audit-2026-12-18-100.md（100/100 收口审计：91–100 已完成/未做/问题/继续方式；Gate-L 未过、无发布；额度用尽→自动轮次停止，需用户续期后从第 243 轮继续）；90/90 见 docs/l9.5/final-audit-2026-12-18-90.md；80/80 见 docs/l9.5/final-audit-2026-12-18-80.md；70/70 见 docs/l9.5/final-audit-2026-12-17-70.md；60/60 见 final-audit-2026-12-17-60.md；50/50 见 final-audit-2026-12-16-50.md",
-  "updated_at": "2026-12-24T21:45:00+08:00",
+  "updated_at": "2026-12-24T21:40:00+08:00",
   "commit": "c5f02341",
   "docs_commit": "05f35914 (task-55; L1/v30/C+4/R24; HTML 319,864/f84b4e17; archive 10; 34/34,19/19,33/33 -d177)",
   "worktree_clean": true,
@@ -1610,13 +1610,13 @@
     "closure": "GL-05/06/07 NOT closed; R20 not written; no R18 same-function guarantee; no 29/29/no repair/closure claim"
   },
   "html": {
-    "current_size": 326565,
-    "current_sha256": "4b3efa5d8b49e229db302a058d8178d531c56445d449b021ded724d31b4dcaf8",
-    "current_md_size": 149499,
+    "current_size": 327970,
+    "current_sha256": "b5242d1538ab470e38295033e0bf701c276068cea75309d4784e3107c1127917",
+    "current_md_size": 150752,
     "archive_dir": "C:\\Users\\20823\\Desktop\\Man大文件\\manual-html-archive-2026-12-24\\",
-    "archive_count": 14,
+    "archive_count": 15,
     "verified_by_lead": false,
-    "increment_pending": "docs task-66 228db7c5 committed; Lead review pending"
+    "increment_pending": "docs task-67 2e98da8b committed; Lead review pending"
   },
   "p21b": {
     "task": "task-43",
@@ -1722,13 +1722,13 @@
     "p25_ir46": "task-63 (completed; P25 4147f146)",
     "verify_ir46": "task-64 (completed; 9c0c12e6+6f808132; aligned v34)",
     "docs_r27_ir46": "task-65 (completed; 312dc6a6; HTML 324,899/fe49d4d0; archive 13; 34/34·19/19·33/33 -d182)",
-    "docs_r28_ir47": "task-70 to create (R28/IR-47/v36/B6→B7 corrections; no B7 R1+ results)",
+    "docs_r28_ir47": "task-70 (in progress; R28/IR-47/v36 + P26 corrections + B6→B7; no B7 R1+ results; wait window)",
     "pure_whitehat": "D185/D186: unified Pure + optional white-hat toolkit; default not installed; install optional; NOT in 1.0/BOMB (A); tools later during Pure system development; no separate OS; DDoS/CC excluded; lawful/authorized; not implemented",
-    "docs_d183_d184r": "task-66 (completed; 228db7c5; HTML 326,565/4b3efa5d; archive 14; 34/34·19/19·33/33 -d184)",
+    "docs_d183_d184r": "task-66 (completed; 228db7c5; HTML 326,565)",
     "r28_ir47": "R28 110b9d2b committed/gate; CI 51592276033 in_progress; IR-47 candidate not registered; independent P26/verify not yet assigned; R28 not clean",
-    "docs_d185_d186": "task-67 (in progress; D185/D186; HTML 326,565; no R28/IR-47)",
+    "docs_d185_d186": "task-67 (completed; 2e98da8b; HTML 327,970/b5242d15; archive 15; 34/34·19/19·33/33 -d186)",
     "p26_ir47": "task-68 (completed; P26 80d14220; IR-47 CLOSED; R28 clean; v36)",
-    "verify_ir47": "task-69 (in progress; final report pending; P26 aligned)"
+    "verify_ir47": "task-69 (in progress; final report pending; verify files WIP)"
   },
   "r23": {
     "status": "AUTHORIZED; mainline WIP detected: crates/l-borrow/src/check.rs modified uncommitted (no R23 commit yet; no fix claim)",
