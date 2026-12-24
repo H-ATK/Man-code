@@ -27,7 +27,7 @@ R16 的静态 post-pass 把 `holder==源` 的事实**全部**重挂到目标。�
 - `borrow_soundness` 58→**59**（+1 测试 `move_chain_does_not_rehome_stale_loans`：5 拒 + 4 允）；总测试 1790→**1791**（1795 tests / 6 ignored / cargo-passed 1789 / +2 rerun=1791）；`checks` 406 不变；bins 129；诊断码 102。
 - `evidence -Update` → 129/1795/6/1789/1791；`-CheckOnly` OK（B2 `borrow_soundness` 59、`checks` 406 同步）；`clippy -p l-borrow --all-targets -- -D warnings` 通过。
 - 全量门：**通过：`07:55:28–08:08:12`（764.5s ≈12.7min；exit 0；1791 passed / 0 failed / 6 ignored / 146 行；QEMU 8/8 PASS；TOTAL 29 passed / 0 failed（docs task-26 示例 29/29）；`QUALITY GATE PASSED`；`EVIDENCE COUNTS OK`；docs Step PASS；孤儿 0）**；窗口 `8e0cb7e4..f0a2fbb4` 含 verify task-24 Windows round2 落库（docs/verify，无主线代码冲突，未触碰本线文件）；committed crates 仅 `crates/l-borrow`+`tests/borrow_soundness.rs`（其余 crates/Cargo/check.ps1/ci.yml 零改动）；发布冻结 D121–D138：`release.yml` 已停（`56b9f52b`）；R17 只跑 CI。
-- CI（回填）：B6 起仅 `ci`（`release.yml` 已停 `56b9f52b`；D121–D138 发布冻结）；IR-39 CLOSED（v20；dev-latest 已删；releases=[]/tags=[]；C+3 未上传）；C+3 仅内部冻结；无发布。
+- CI：**R17（`08ff3d6b`）ci success（仅 `ci`：4 job 全绿；release 未触发——D121–D138 发布冻结，`release.yml` 已停 `56b9f52b`；无新 Release/dev-latest）**；IR-39/IR-40 CLOSED（v20；dev-latest 已删；releases=[]/tags=[]；C+3 未上传；无 Release）；C+3 仅内部冻结（D119/D120；IR-35/IR-38 OPEN）；H3 已由 Lead D139–D141 双复核验收（SOAK PASSED；E02 EXECUTED_VERIFY、IR-24 CLOSED_BY_REVIEW、29FI 23/6/0/0；以 19/AGENTS 为准）；F-02/F-03 OPEN、F-04 带限制关闭；无发布；P0 不 waiver；L2。
 
 ## 5. 边界（诚实）
 - 覆盖：两级移动链 `a=b; c=a`（引用聚合）；`s = S(v2)` 单层；`v=w` 后 push；`Holder<&dyn>` 单次移动。
