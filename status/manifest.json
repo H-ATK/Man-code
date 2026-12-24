@@ -7,7 +7,7 @@
   "auto_round_status": "B6-R22 完成（门 1796/0/6/146+QEMU 8/8；R22 CI run 51517506048 success + 回填）；IR-42 → CLOSED_BY_REVIEW（P21b 0693c4c3）；R20 CI/回填 HOLD（不 clean 收口）；**用户 13:53「本轮结束后先暂停」：B6-R23–R40 待用户恢复；goal paused**",
   "handoff_doc": "C:/Users/20823/Desktop/Man语言开发/规划清单/Man交接清单.md（2026-12-19 迁入项目仓；滚动交接清单：每轮结束直接覆盖“进行到哪一步/下一步做什么”；无 workspace 镜像；已列入 workspace 恢复清单检查）",
   "final_audit": "docs/l9.5/final-audit-2026-12-18-100.md（100/100 收口审计：91–100 已完成/未做/问题/继续方式；Gate-L 未过、无发布；额度用尽→自动轮次停止，需用户续期后从第 243 轮继续）；90/90 见 docs/l9.5/final-audit-2026-12-18-90.md；80/80 见 docs/l9.5/final-audit-2026-12-18-80.md；70/70 见 docs/l9.5/final-audit-2026-12-17-70.md；60/60 见 final-audit-2026-12-17-60.md；50/50 见 final-audit-2026-12-16-50.md",
-  "updated_at": "2026-12-24T17:36:00+08:00",
+  "updated_at": "2026-12-24T17:30:00+08:00",
   "commit": "c5f02341",
   "docs_commit": "4071026d",
   "worktree_clean": false,
@@ -784,15 +784,15 @@
     "note": "C+2 E2；含 install.sh FI-FIND-01 P0/FI-FIND-02 P1（P10 初步）→ 不可 release-ready/发布阻断；C+3 已冻结候选（D119/D120；非 release-ready/未发布）；C/C+1/C+2 归档保留；B5 不入"
   },
   "open_ir": {
-    "version": "v28",
-    "independent_commit": "2223913e",
+    "version": "v29",
+    "independent_commit": "23045dbe",
     "findings_total": 44,
     "counts": {
-      "CLOSED_BY_REVIEW": 26,
+      "CLOSED_BY_REVIEW": 27,
       "CLOSED_WITH_LIMITATIONS": 1,
       "FIXED": 4,
       "PARTIAL": 4,
-      "OPEN": 9
+      "OPEN": 8
     },
     "open_p0": [
       "IR-01",
@@ -805,8 +805,7 @@
       "IR-28",
       "IR-29",
       "IR-35",
-      "IR-38",
-      "IR-44"
+      "IR-38"
     ],
     "ir24": "CLOSED_BY_REVIEW (H3 8h; D140)",
     "ir29": "OPEN (D16/smoke discrepancy; H3 does not close)",
@@ -814,9 +813,9 @@
     "ir40": "CLOSED_BY_REVIEW (D146)",
     "ir41": "CLOSED_BY_REVIEW (P1; P20b clean VM Fresh/A/B/L PASS; B04 fixed-build EXECUTED_VERIFY limited non-C+3; C+3/E4 old build B04 PARTIAL retained; FI-FIND-05 closed; D165)",
     "ir42": "CLOSED_BY_REVIEW (P0; R21 4c6c80c2 fix verified 11/11+24/24; CI run 51512273795 success + backfill dd410ec0; docs d83dba06 non-R20; R22 a62031e6 R18/R19/R20 5/11 & R21 11/11; independent P21b 0693c4c3 closed; R20 HOLD; GAP-03 OPEN; D165)",
-    "note": "v28: 44 findings; CLOSED 26/CWL 1/FIXED 4/PARTIAL 4/OPEN 9; P0 4 (IR-01/02/03/43); P1 0; P2 5 (IR-28/29/35/38/44); IR-42/IR-41 CLOSED; IR-43 P0 conditional multi-candidate vec_push FN (C+4 affected; R23 fix authorized, not in C+4); IR-44 P2 docs (Lead fixed, recheck pending); C+4 internal candidate frozen, NOT acceptable/release-ready; Linux clean VM/final evidence pending; R20 HOLD; C+3 frozen; C+2 untouched; no release; P0 not waived; L2",
+    "note": "v29: 44 findings; CLOSED 27/CWL 1/FIXED 4/PARTIAL 4/OPEN 8; P0 4 (IR-01/02/03/43); P1 0; P2 4 (IR-28/29/35/38); IR-42/41/44 CLOSED; IR-43 P0 OPEN (C+4 affected; R23 fix authorized, not in C+4); C+4 internal candidate frozen, NOT acceptable/release-ready; Linux clean VM/final evidence pending; R20 HOLD; C+3 frozen; C+2 untouched; no release; P0 not waived; L2",
     "ir43": "OPEN [P0] conditional multi-candidate vec_push FN; mainline audit 3f0c90e2 + independent P22 2223913e independently reproduced; R22 code; C+4 7539ff37 contains IR-43; R23 authorized fix; not in C+4; P0 not waived",
-    "ir44": "OPEN [P2] doc consistency; Lead fixes in 629920c1 (Gate L61/253/260, README GAP 01..33, D175/D176 banners, BOMB §6, review note); independent recheck pending; non-product/non-blocking"
+    "ir44": "CLOSED_BY_REVIEW [P2] (independent P22b 23045dbe; Lead fix 629920c1; residual review L5 + Gate L333/L351 cleaned in 747b8f05+); non-product"
   },
   "install": "F-04 带限制关闭：C+2 clean Win11/持久重启/升级回滚、clean Linux VM 59/0/2、Fedora 43 28/0、Rocky 10.3 33/0/1 已做；RHEL/Rocky 9 不支持；真机/物理/arm64/Inno 内部/硬断电 Windows 仍限；C+2 含 install.sh 缺陷→不可 release-ready；C+3 已冻结候选（D119/D120；非 release-ready/未发布）",
   "ci": "**D121–D128 发布冻结**：`release.yml` 已停（主线 `56b9f52b`；仍停用/不恢复）；**B6 R1–R18 仅 ci（R16 `8e0cb7e4`；R17 `15999906`；R18 `6a657255`；release 未触发）；R18 后暂停（R19–R40 待恢复）**；**dev-latest 已删除（用户；独立 API；C+3 未上传；无 Release）**；C+3 仅内部冻结候选（非 release-ready/未发布；IR-35/IR-38 OPEN）；**29FI 27/2（B04/E03 PARTIAL；B04 FI-FIND-05/IR-41 P2 候选/P1 条件证据）**；F-02/F-03 OPEN；F-04 CWL；无发布；P0 不 waiver；L2。",
@@ -1838,13 +1837,14 @@
   "ir44": {
     "id": "IR-44",
     "priority": "P2",
-    "status": "OPEN (Lead fixed in 629920c1; independent recheck pending)",
+    "status": "CLOSED_BY_REVIEW (P2; independent P22b 23045dbe; Lead fix 629920c1; residual L5/Gate L333/L351 cleaned)",
     "finding": "document/record consistency: Gate L61/253/260 D171 A residual; D175 banners; README GAP 01..31; review F-05/§4 GAP-34 history; BOMB §6 old steps",
     "owner": "Lead; independent recheck"
   },
   "d176": {
     "decision": "accept mainline audit; IR-43 P0 / IR-44 P2; R23 authorized IR-43 fix; C+4 affected -> not acceptable/rebuilt/released",
     "v28": "v28 (independent commit 2223913e): 44 findings; OPEN 9 (P0 4: IR-01/02/03/43; P2 5: IR-28/29/35/38/44)",
-    "tasks": "task-52 audit completed; task-53 R23; task-54 docs; task-51 independent; task-48 verify"
+    "tasks": "task-52 audit completed; task-53 R23; task-54 docs; task-51 independent; task-48 verify",
+    "v29": "v29 (independent commit 23045dbe): 44 findings; OPEN 8 (P0 4: IR-01/02/03/43; P2 4: IR-28/29/35/38); IR-44 CLOSED_BY_REVIEW"
   }
 }

@@ -348,7 +348,7 @@ UX 轨道 = 用户/会话/权限/Windows-like 桌面（完全本地、无云；O
 3. GL-05 参考手册 + GL-06 dogfood + GL-07 契约生成 + GL-01 安装/CI/Linux；
 4. Gate-E（U0–U2 + E0–E5）；
 5. Gate-S（GS-M1..M4）；
-6. 全栈 BUILD→INTEGRATE→STABILIZE（全部产品线/初具雏形/稳定）→ **BOMB-01 全栈炸弹** → 野蛮生长/P1–P5 余项（P1–P4 核心/办公/W0–W1 纳入；P-O 并入套件；不早投/不带病）；
+6. 全栈 BUILD→INTEGRATE→STABILIZE（全部产品线/初具雏形/稳定）→ **BOMB-01 全栈炸弹** → 野蛮生长/未来新项（**D171 A：P1–P5/W2/完整 U5/GAP-26/长尾等 1.0 项纳入 BOMB-01 前置；P-O 并入套件；不早投/不带病**）；
 7. N 轨道（原生应用 N0–N4；P4 后产品/1.x 生态；原生应用不依赖 VM；见 Pure 09、D84）；
 8. MR 轨道（多语言运行时区 MR0–MR4；P4 后/1.x 可选；Man 语言核心不内置其他语言；见 Pure 10、D85）；
 9. CC 轨道（第三方兼容与移植 CC0–CC3；P4 后/1.x 可选；PCK/兼容等级；不强制 Man；见 Pure 11、D86）；
