@@ -1,0 +1,44 @@
+﻿**********************
+Windows PowerShell transcript start
+Start time: 20261224081122
+Username: DESKTOP-A0RK64T\man
+RunAs User: DESKTOP-A0RK64T\man
+Configuration Name: 
+Machine: DESKTOP-A0RK64T (Microsoft Windows NT 10.0.26100.0)
+Host Application: C:\WINDOWS\System32\WindowsPowerShell\v1.0\powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\verify-winfi-round2.ps1 -FixturesDir C:\Users\man\Desktop\WinFI-R2V2 -OutJson C:\Users\man\Desktop\WinFI-R2V2\winfi-round2-v2-result.json
+Process ID: 5656
+PSVersion: 5.1.26100.10248
+PSEdition: Desktop
+PSCompatibleVersions: 1.0, 2.0, 3.0, 4.0, 5.0, 5.1.26100.10248
+BuildVersion: 10.0.26100.10248
+CLRVersion: 4.0.30319.42000
+WSManStackVersion: 3.0
+PSRemotingProtocolVersion: 2.3
+SerializationVersion: 1.1.0.1
+**********************
+[08:11:25] baseline captured
+[08:11:25] clean baseline: uninstalling previous Man if any
+[08:11:27] uninstall: exit=0 waited=1s residual prefix=False unins=False menu=0 reg=0 path=0
+[08:11:29] B02: install C3 0.1.0 -> 0.1.1 fixture
+[08:12:12] B03: downgrade 0.1.1 -> 0.1.0 (C3)
+[08:12:30] uninstall: exit=0 waited=1s residual prefix=False unins=False menu=0 reg=0 path=0
+[08:12:30] B04: clean baseline, start C3 silent then kill mid-install
+[08:12:30] clean baseline: uninstalling previous Man if any
+[08:12:34] B04: reinstall C3 to recover
+[08:14:23] uninstall: exit=1 waited=90s residual prefix=True unins=True menu=3 reg=1 path=1
+[08:14:26] D01: clean baseline, install C3; corrupt C2 attempt; missing; valid C2 rollback; C3 re-upgrade
+[08:14:26] clean baseline: uninstalling previous Man if any
+[08:15:58] uninstall: exit=1 waited=90s residual prefix=True unins=True menu=3 reg=1 path=1
+[08:17:33] uninstall: exit=1 waited=90s residual prefix=True unins=True menu=3 reg=1 path=1
+[08:17:35] baseline: moved leftover prefix to C:\Users\man\AppData\Local\Programs\Man-prev-081735
+[08:17:35] WARN baseline: leftover Man uninstall reg entries: 1
+[08:18:42] uninstall: exit=0 waited=1s residual prefix=False unins=False menu=0 reg=0 path=0
+[08:18:42] E03-Windows: clean baseline, install C3, baseline build, then inject entry/LLVM/lld/lld-link/CRT
+[08:18:42] clean baseline: uninstalling previous Man if any
+[08:19:24] uninstall: exit=0 waited=1s residual prefix=False unins=False menu=0 reg=0 path=0
+[08:19:24] all automated scenarios done
+[08:19:24] WROTE C:\Users\man\Desktop\WinFI-R2V2\winfi-round2-v2-result.json
+**********************
+Windows PowerShell transcript end
+End time: 20261224081924
+**********************

@@ -365,3 +365,8 @@ powershell -NoProfile -ExecutionPolicy Bypass -File scripts\install-verify-artif
 ### 5.21ap C03 C+3 v2 全协议抓包（2026-12-24 08:0x）
 
 - `verify-c03-c3-capture-v2-2026-12-24.*`：IPv4+IPv6 LOG+DROP+正控；OS 尝试 235 归因；无产品尝试；v1 更正；不写绝对零外连。另：`verify-winfi-round2-raw-review-2026-12-24.*`（run1 raw 复核；v2 脚本待重跑）。
+
+### 5.21aq Windows round2 B01+v2 复核归并（2026-12-24 08:4x）
+
+- `verify-winfi-round2-v2-review-2026-12-24.{md,json}`：B01 手工（admin=false/未弹 UAC）→EXECUTED；B02/B03/D01→EXECUTED；**B04 未通过/缺陷候选（卸载 exit1/90s/全残留；非脚本/环境；repro 待）**；E03 仍 PARTIAL；29FI **27/2/0/0**（不写 29/29）；F-02/F-03 OPEN。
+- raw：`verify-winfi-round2-b01-raw.json`（72fc5541…）、`verify-winfi-round2-v2-raw.json`（c9f51686…）；归档 `Man大文件/winfi-round2-2026-12-24/`；`scripts/verify-winfi-b04-repro.ps1` 待跑。

@@ -358,3 +358,10 @@
 ### C03-V2（C+3 全协议 egress-deny/LOG+正控；2026-12-24 08:0x）
 
 - `verify-c03-c3-capture-v2-2026-12-24.{md,json,raw}`；pcap 归档 `c03v2.pcap`（SHA `fe7564cd…`）。IPv4+IPv6 LOG 在 DROP 前；正控 UDP 1.1.1.1:123/2620:2d:4000:1::3f:123 → EPERM + EGRESS4/EGRESS6 各 1；pcap 116（pre-arm 115 OS 后台；post-arm 1 链路本地多播）；armed 窗口 OS DNS/NTP 尝试 235（DNS4 117/DNS6 108/NTP 8）被拦归因；无 443/80/产品尝试；install/version/doctor/new/check rc0；卸载零残留；**v1 LOG 顺序错→EGRESS 0 作废（pcap 保留）**；不写绝对零外连；C03 仍 EXECUTED_VERIFY（限定）；29FI 23/6；P0 不 waiver；L2。
+
+### WINFIR2-V2-B01（B01 手工 + v2 重跑归并；2026-12-24 08:4x）
+
+- **B01 → EXECUTED_VERIFY（限定）**：手工非管理员（env.admin=false）/当前用户/**未弹 UAC**（用户观察）；E4/LLVM 23.1.7/doctor 0/0/manifest 0.1.0/menu3/reg/path1；hello/--run rc0（用户观察）；raw `verify-winfi-round2-b01-raw.json`（SHA `72fc5541…`）。
+- **v2（EXIT=0；admin=true；6/6 SHA；raw SHA `c9f51686…`）**：B02/B03（manifest 0.1.0→0.1.1→0.1.0；B03 卸载 exit0/1s/全清）→EXECUTED；D01（损坏/缺失/合法 C2→be292d70/C3；卸载全清）→EXECUTED；**B04 未通过/缺陷候选**：中断 unins=True→重装 rc0 完整→**卸载 exit=1/90s/全残留**；D01_clean 再卸 exit=1；fresh 正常→非脚本/环境；待 `scripts/verify-winfi-b04-repro.ps1` 根因/定级（不轻放；P0 不 waiver）；E03 覆盖补齐仍 PARTIAL（baseline rc0；A/B/C2/D/F 检出；C ld.lld N/A；E ucrt 未触发；DLL N/A）。
+- **29FI 27/2/0/0**（余 B04/E03；**不写 29/29**）；readiness 4/24/0/4/1/0 不变；F-02/F-03 仍 OPEN；C+3 冻结/不发布；L2。
+- 复核 `verify-winfi-round2-v2-review-2026-12-24.{md,json}`；B04 repro 待 Lead/用户；independent P19c。

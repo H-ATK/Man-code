@@ -1,4 +1,4 @@
-# 29 例故障注入（FI）执行计划与结果——C+2 冻结 E2=`be292d70`（verify-release；**2026-12-24 版：H3 8h 完成→E02 EXECUTED；29FI 23/6/0/0**；23 版保留）
+# 29 例故障注入（FI）执行计划与结果——C+2 冻结 E2=`be292d70`（verify-release；**2026-12-24 版：H3 完成→E02 EXECUTED；B01/B02/B03/D01 归并→29FI 27/2/0/0；B04 缺陷候选/E03 PARTIAL**；23 版保留）
 
 > 角色：并行 AI-2 `verify-release`（task-14）。依据：用户 2026-12-23 16:15 “全按建议来”（pause lifted）；Lead 指示：29 例 FI 执行计划（0/29）→ 列可执行 vs ENV_BLOCKED/需演练/需用户签；先跑可执行项（与 F-02 断电/磁盘满配合）；**不默认 waiver、P0 不 waiver**；F-04 带限制关闭已签核（`f04-closure-with-limitations-2026-12-23.md`）；F-03 保持 OPEN；C+2 非 release-ready/未发布。
 
@@ -6,13 +6,13 @@
 
 ## 0. 结果摘要（本轮执行后；不默认 waiver、P0 不 waiver）
 
-- **29 例处置**：EXECUTED_VERIFY **23** / PARTIAL **6** / NEEDS_MAINLINE **0** / NEEDS_DRILL **0**（**H3 8h 完成→E02 EXECUTED_VERIFY**；剩余 PARTIAL：B01/B02/B03/B04/D01/E03；**非 29/29**）；**不写 29/29 通过**（C03 已执行限定 PASS；**E01 候选证据已由 B5-R25 `b7ed0596` 重生成 + verify 复核 → EXECUTED**；**E02 → EXECUTED_VERIFY（H3 8h 完成 2026-12-24：5639/5639/0；verify 复核）**；FI-FIND-01/02 修复+clean VM 19/19（交付 `28cecbb6`））。
+- **29 例处置**：EXECUTED_VERIFY **27** / PARTIAL **2** / NEEDS_MAINLINE **0** / NEEDS_DRILL **0**（**B01 手工/B02/B03/D01 归并；余 B04（卸载失败缺陷候选）/E03（PARTIAL）**；**非 29/29**）；**不写 29/29 通过**（C03 已执行限定 PASS；**E01 候选证据已由 B5-R25 `b7ed0596` 重生成 + verify 复核 → EXECUTED**；**E02 → EXECUTED_VERIFY（H3 8h 完成 2026-12-24：5639/5639/0；verify 复核）**；FI-FIND-01/02 修复+clean VM 19/19（交付 `28cecbb6`））。
 - **A 组 7/7 PASS**：A01 篡改→sums/strict 拒绝；A02 截断→sums+dpkg -x/tar 失败；A03 sums 篡改→strict 拒绝；A04 C+1 冒充 E2→commit-mismatch（strict+audit-packages）；A05 SBOM 许可篡改→18 findings（基线 0）；A06 禁用内容 0；A07 审计先于 VM 流程。
 - **Linux clean VM**：第一轮 49 PASS/4 FAIL（4 FAIL 均为脚本 bug：C04 路径/cwd、D01/4c 冲突路径）→ fix 轮修正；B04 硬断电（安装早期 ~2s）恢复 clean；D03 损坏 manifest 拒绝+恢复；C04 缺 LLVM→doctor rc1/4 errors、`--check` rc0；D04 标记 1/1/1/0；B09 重复卸载/重装/零残留；B10/D02 工程 hash 保留；E04 回滚启动 PASS。**2 个真实 gap**：**FI-FIND-01**（D01：install.sh 不校验 payload 完整性；0 字节 lanc 仍 --force 安装；随后 version 无输出 rc0/doctor rc0；有效包恢复）；**FI-FIND-02**（B08：fresh 安装磁盘满留半装，无 manifest，--uninstall/--force 拒绝，需手工 rm）。
 - **FI-B07 PASS**：Rocky 10.3（SELinux Enforcing；dnf 4.20.0）离线本地 rpm `dnf install`/`dnf remove` rc0；E2+LLVM/doctor 0/0/SBOM 两路径/零残留/用户文件保留/AVC=0。
 - **H3 8h（2026-12-24 06:02 完成；verify 复核 `verify-h3-overnight-c2-2026-12-24.*`）**：C+2 `be292d70` worktree；5639/5639/0；28803.08s；H3 SOAK PASSED/H3_EXIT=0；5 指标预算内；**200-deep-nesting exit=1 为 stress_h3 显式允许的 0|1（非失败；禁止 101/超时）**；22:00 执行策略/22:01 pwsh 失败→22:02:06 重启成功；主线 B6 并发 29 提交→非静默基准/非性能结论；**E02 → EXECUTED_VERIFY**；**IR-24 建议 CLOSED_BY_REVIEW（带限制；待 P15/Lead）**；H3 不关 IR-29；**不写 29/29**。
 - **Windows/Lead 证据映射（20:2x 更新；Lead winfi；verify 复核 `verify-winfi-c3-review-2026-12-23.*`）**：C+3 full/portable/Inno + C+2↔C+3 同版本升级/回滚；B05（卸载零残留/PATH/菜单/重装）/B08（文件占位 exit4 无半装，非真磁盘满/ACL）/B09（缺失 uninstaller→重装修复）/D03（损坏 manifest→安全卸载+未告警观察）/D04（PATH/菜单/注册项）PASS（限定）→ 归并 EXECUTED_VERIFY；B01（silent PASS；交互 UAC 未自动化）/B02/B03（同版本 PASS；0.1.0↔0.1.1 夹具未跑）/E03（缺 LLVM/slim；DLL/CRT/入口未注入）仍 PARTIAL；D01 Windows 回滚失败/B04 Windows 中断未跑；B10 未复跑。**不写 29/29**；IR-35 仍 OPEN。
-- **未执行/部分（不默认 waiver、P0 不 waiver）**：**E02-H3 已完成（2026-12-24 06:02；E02→EXECUTED）**；**B01/B02/B03/B04/D01/E03 余项**（交互 UAC/版本夹具/Windows 中断/回滚失败/注入；Lead/用户）；**Linux 安装后期中断**（可选）；**物理/arm64/真实断电**（ENV_BLOCKED/用户签）；**Inno 内部**（限制）。**E01 已执行（B5-R25 候选证据；verify 复核）**；**C03 已执行（限定 PASS）**；**P0 不 waiver；不写 29/29**。
+- **未执行/部分（不默认 waiver、P0 不 waiver）**：**E02-H3 已完成（2026-12-24 06:02；E02→EXECUTED）**；**B04（中断→重装→卸载 exit1 残留，缺陷候选；repro 待）/E03（ucrt.lib 未触发/ld.lld N/A/DLL N/A；PARTIAL）**；B01/B02/B03/D01 已归并（限定）；**Linux 安装后期中断**（可选）；**物理/arm64/真实断电**（ENV_BLOCKED/用户签）；**Inno 内部**（限制）。**E01 已执行（B5-R25 候选证据；verify 复核）**；**C03 已执行（限定 PASS）**；**P0 不 waiver；不写 29/29**。
 
 ## 1. 逐例计划与状态（29 例；执行后）
 
@@ -25,10 +25,10 @@
 | FI-A05 | A | SBOM/许可元数据与 LICENSE 不一致（如 MIT vs MITNC） | — | EXECUTED_VERIFY | verify | verify-fi-a-group-2026-12-23.{md,json} |
 | FI-A06 | A | 禁用内容入包（.git/编辑器/UI库/Pure/系统源码） | — | EXECUTED_VERIFY | verify | verify-fi-a-group-2026-12-23.{md,json} |
 | FI-A07 | A | 用未审计/旧资产做 clean-VM 验收 | — | EXECUTED_VERIFY | verify+Lead | verify-fi-a-group-2026-12-23.{md,json} |
-| FI-B01 | B | 干净 Windows VM 双击 Inno 安装（免管理员/免 UAC） | ★无法启动 | PARTIAL | Lead/用户 | winfi-c3-windows-2026-12-23.md；verify-winfi-c3-review-2026-12-23.{md,json}；余：交互双击/UAC 提示未自动化（silent 非管理员 exit0 已 PASS） |
-| FI-B02 | B | Inno 升级（旧候选→新候选） | — | PARTIAL | Lead/用户 | winfi-c3-windows-2026-12-23.md；verify-winfi-c3-review-2026-12-23.{md,json}；余：0.1.0↔0.1.1 版本夹具未构建/未跑（同版本 C+2→C+3 PASS） |
-| FI-B03 | B | Inno 降级/回滚（新候选→旧候选） | ★无法回滚 | PARTIAL | Lead/用户 | winfi-c3-windows-2026-12-23.md；verify-winfi-c3-review-2026-12-23.{md,json}；余：0.1.0↔0.1.1 版本夹具未跑（同版本 C+3→C+2 回滚 PASS） |
-| FI-B04 | B | 安装/升级中断（强杀/断电/VM 快照恢复） | ★无法启动 | PARTIAL | verify（Linux）/Lead-用户（Windows） | verify-fi-linux-vm-2026-12-23.*; verify-f02-late-stage-interruption-2026-12-23.*；余：Windows 中断/快照恢复未跑（Linux 早期+后期限定已做） |
+| FI-B01 | B | 干净 Windows VM 双击 Inno 安装（免管理员/免 UAC） | ★无法启动 | **EXECUTED_VERIFY** | Lead/用户（手工）+ verify 复核 | `verify-winfi-round2-b01-raw.json`（env.admin=false；手工双击/当前用户/用户观察**未弹 UAC**；prefix/lanc/manifest/unins=True；manifest 0.1.0；E4/LLVM 23.1.7；doctor 0/0；menu3/reg/path1；hello/--run rc0 用户观察）；限：手工观察/单次/截图与 hello 记录在用户/Lead 处 |
+| FI-B02 | B | Inno 升级（旧候选→新候选） | — | **EXECUTED_VERIFY** | Lead/用户 + verify 复核 | `verify-winfi-round2-v2-raw.json`：C3 rc0→manifest 0.1.0；**0.1.1 夹具（9856abc1… verify-only）rc0→manifest 0.1.1**；E4/LLVM 23.1.7；doctor 0/0；menu3/reg1/path1 无重复；限：同 E4 payload 仅版本号/elevated token |
+| FI-B03 | B | Inno 降级/回滚（新候选→旧候选） | ★无法回滚 | **EXECUTED_VERIFY** | Lead/用户 + verify 复核 | `verify-winfi-round2-v2-raw.json`：0.1.1→0.1.0 rc0→manifest **0.1.0**；E4；doctor 0/0；`B03_uninstall exit0/waited1s/residual 全清`；限：同 payload/elevated token |
+| FI-B04 | B | 安装/升级中断（强杀/断电/VM 快照恢复） | ★无法启动 | **PARTIAL（未通过；缺陷候选）** | verify（Linux）/Lead-用户（Windows） | Linux 早期/后期限定已做；Windows v2：中断（unins=True/LLVM 未找到/doctor 4 errors）→**重装 rc0 完整**→**卸载 exit=1/waited90s/residual 全在**；D01_clean 再卸仍 exit=1；D01 fresh 卸载 exit0 全清；**缺陷候选（非脚本/环境；高置信 partial uninstaller 未被重装修复；待 repro unins 日志/哈希）**；D04/WinFi 见 `verify-winfi-round2-v2-review-2026-12-24.*`；B04 不通过；P0 不 waiver；Lead/independent 定级 |
 | FI-B05 | B | 卸载零残留 / PATH 恢复 / 可重装 | — | EXECUTED_VERIFY | Lead/用户（Windows）+ verify 复核/Linux | winfi-c3-windows-2026-12-23.md；verify-winfi-c3-review-2026-12-23.{md,json}；f04-windows-clean-vm-c2-2026-12-23.md; verify-fi-linux-vm-2026-12-23.*；限：PATH 顺序/全部注册表子键未逐字节核 |
 | FI-B06 | B | Linux deb/rpm/tar 安装/卸载/升级/回滚 | — | EXECUTED_VERIFY | verify | verify-fi-linux-vm-2026-12-23.{md,json} + raw；verify-f04-candidate-c2-clean-vm-2026-12-23.*; verify-f04-rocky-rhel-clean-vm-2026-12-23.* |
 | FI-B07 | B | Fedora/RHEL 真实 dnf 安装/升级/卸载/SELinux | — | EXECUTED_VERIFY | verify | verify-fi-b07-rocky10-dnf-2026-12-23.{md,json} + raw；verify-f04-rocky-rhel-clean-vm-2026-12-23.*（rpm 原生）；余：Fedora 43 dnf 未单独重跑（Fedora 28/0 为 rpm -ivh；RHEL 10 等效 Rocky 10 dnf 已 PASS）；RHEL 9 不支持边界不变 |
@@ -39,13 +39,13 @@
 | FI-C02 | C | 运行中断网/无网启动（doctor/hello/LSP） | — | EXECUTED_VERIFY | verify/Lead | verify-fi-linux-vm-2026-12-23.{md,json} + raw；verify-fi-linux-vm-2026-12-23.*; verify-f04-candidate-c2-clean-vm-2026-12-23.*；余：Linux hello build/run TCG 环境限制（release/CI/clean Win11 覆盖） |
 | FI-C03 | C | 无强制自动更新/遥测（运行态观察） | — | EXECUTED_VERIFY | verify+Lead | verify-c03-runtime-capture-2026-12-23.{md,json} + raw + verify-c03-static-audit-2026-12-23.json；**PASS 限定**（网络可用+filter-dump pcap+ss 1s；OS 后台 snapd/DNS/NTP 已归因；不宣称绝对零外连） |
 | FI-C04 | C | 缺私有 LLVM/CRT（slim/截断包）或依赖缺失 | — | EXECUTED_VERIFY | verify/Lead | verify-fi-linux-vm-2026-12-23.{md,json} + raw；verify-fi-linux-vm-2026-12-23.*; f04-windows-clean-vm-c2-2026-12-23.md |
-| FI-D01 | D | 回滚失败（旧资产缺失/损坏/不兼容） | ★无法启动/无法回滚 | PARTIAL | verify（Linux）/Lead-用户（Windows） | verify-fi-linux-vm-2026-12-23.*；余：Windows 回滚失败路径未注入（Linux 旧 tar 截断/备份冲突/自动回滚已做） |
+| FI-D01 | D | 回滚失败（旧资产缺失/损坏/不兼容） | ★无法启动/无法回滚 | **EXECUTED_VERIFY** | verify（Linux）/Lead-用户（Windows）+ verify 复核 | Linux 旧 tar 截断/备份冲突/自动回滚；Windows v2：损坏 C2 exit1→C3 完整；缺失→无操作；合法 C2 rc0→C2 `be292d70`/doctor0；C3 rc0→E4；`D01_uninstall exit0/waited1s/residual 全清`；限：损坏夹具=前1MiB截断/elevated token |
 | FI-D02 | D | 回滚后用户数据/工程完整 | ★数据损坏 | EXECUTED_VERIFY | verify/Lead | verify-fi-linux-vm-2026-12-23.{md,json} + raw；verify-fi-linux-vm-2026-12-23.*; f04-windows-clean-vm-c2-persist-upgrade-2026-12-23.md |
 | FI-D03 | D | install-manifest 损坏/与文件不一致 | — | EXECUTED_VERIFY | Lead/用户（Windows）+ verify 复核/Linux | winfi-c3-windows-2026-12-23.md；verify-winfi-c3-review-2026-12-23.{md,json}；verify-fi-linux-vm-2026-12-23.*；**IR-38 [P2] OPEN**（P13：损坏 manifest 后 version/doctor 未告警/未检出；Linux/C+3 clean VM 复现待）；Inno 安全卸载 |
 | FI-D04 | D | PATH/环境变量/开始菜单残留（升级/回滚后） | — | EXECUTED_VERIFY | Lead/用户（Windows）+ verify 复核/Linux | winfi-c3-windows-2026-12-23.md；verify-winfi-c3-review-2026-12-23.{md,json}；verify-fi-linux-vm-2026-12-23.*；限：PATH 顺序/全部注册表子键未逐字节核 |
 | FI-E01 | E | 静默错值回归（-O 级 / Man↔C 差分 / 错编译） | ★静默错值 | EXECUTED_VERIFY | 主线（M-01）+ verify 复核 | `b7ed0596`：conformance ok 15/0/0（108+118=226；target_runs=15）；H2 8/12/6/5；probes 8/0；grammar 5/0；elf_repro equal；`e01-e02-candidate-c2-evidence-2026-12-23.*`；verify 复核 JSON ✓；E02-H3 仍待 |
 | FI-E02 | E | 数据损坏/内存安全回归（越界/溢出/未初始化/use-after-move/double-free） | ★数据损坏/静默错值 | EXECUTED_VERIFY | 主线（M-01/M-05）+ Lead/H3 + verify 复核 | `b7ed0596`：cargo 1747/0/6；H1 120；H2 30（seed 2026122301）；fuzz smoke 2000/1000/500；**H3 8h（2026-12-24）：5639/5639/0；5 指标预算内；H3 SOAK PASSED/H3_EXIT=0；200-deep exit=1 允许负例；verify-h3-overnight-c2-2026-12-24.*；限：C+2 E2/非静默并发/单次 8h/IR-28/不关 IR-29；IR-24 建议 CLOSED_BY_REVIEW（待 P15/Lead）** |
-| FI-E03 | E | 无法启动（full 包缺 DLL/CRT/LLVM/入口损坏） | ★无法启动 | PARTIAL | verify（Linux）/Lead-用户（Windows） | winfi-c3-windows-2026-12-23.md；verify-winfi-c3-review-2026-12-23.{md,json}；verify-fi-linux-vm-2026-12-23.*；余：DLL/CRT/入口损坏未注入（缺 LLVM/slim 已验，可行动错误） |
+| FI-E03 | E | 无法启动（full 包缺 DLL/CRT/LLVM/入口损坏） | ★无法启动 | **PARTIAL** | verify（Linux）/Lead-用户（Windows）+ verify 复核 | Linux：入口 rc127/缺 clang·ld.lld·LLVM doctor/构建可行动；Windows v2：baseline build rc0；A 入口 Start 异常不可执行；DLL=0 static CRT N/A；B 缺 clang doctor 2 errors(D6,D16)+build rc1；C 缺 ld.lld build rc0（Windows 用 lld-link，N/A）；C2 缺 lld-link build rc1；D 缺 LLVM version+doctor 4 errors+build rc1；E 缺 ucrt.lib build rc0（未触发）；F 缺 libvcruntime build rc1；卸载全清；**仍 PARTIAL（ucrt 未验证/ld.lld N/A/DLL N/A/CRT 未逐一；Lead 口径）** |
 | FI-E04 | E | 回滚后无法启动（版本回退后环境/数据不兼容） | ★无法启动/无法回滚 | EXECUTED_VERIFY | Lead/verify | verify-fi-linux-vm-2026-12-23.{md,json} + raw；f04-windows-clean-vm-c2-persist-upgrade-2026-12-23.md; verify-fi-linux-vm-2026-12-23.* |
 
 ## 2. 批次/执行顺序
@@ -117,8 +117,8 @@
 - **归并**：B05/B08/B09/D03/D04 → **EXECUTED_VERIFY**；**29FI = 23 EXECUTED_VERIFY / 6 PARTIAL / 0 / 0**（2026-12-24；H3 完成→E02 EXECUTED；历史 22/7；剩余 B01/B02/B03/B04/D01/E03）；**不写 29/29**；P0 不 waiver；IR-35 **仍 OPEN**（非 GHA/本地重打、musl/C+2 LLVM、Rocky/RHEL/Fedora 未复测、非全新快照/在线未抓包、版本夹具/D01/B04/E03 注入）；F-02/F-03 OPEN；F-04 不变；**C+3 冻结候选（D119；非 release-ready/未发布；发布由用户；当前不建议发布）**。
 - 证据：`winfi-c3-windows-2026-12-23.{md,log.txt}`、`winfi-c3-windows-result-2026-12-23.json`、`winfi-c3-windows-extra-result-2026-12-23.json`、`verify-winfi-c3-review-2026-12-23.{md,json}`；raw `C:\ManVM\winfi-c3*`。
 - **P13（`f8811bdb`）**：冻结核实成立；Windows FI 审阅通过（限定）；**IR-38 [P2] OPEN**（D03 未告警；Linux/C+3 clean VM 复现待）；IR-35 OPEN；29FI 归并 **22/7/0/0**（已做；B05/B08/B09/D03/D04→EXECUTED；B01/B02/B03/B04/D01/E03/E02 PARTIAL）；不写 29/29。
-- **D121 用户发布冻结**：设计彻底完成前不发布/不上传 C+3/不对外宣告；C+3 仅内部冻结候选；29FI 23/6/0/0（2026-12-24；H3 已完成；历史 22/7；非 29/29）、IR-35/IR-38 与 F-02/F-03 收口继续；P0 不 waiver；L2。
-- **D124（最终口径；承 D121–D123）**：只停 GitHub Release（其他 GitHub 正常上传）；内部包仅本地；C+3 内部冻结候选；29FI 23/6/0/0（2026-12-24；H3 已完成；历史 22/7；非 29/29）、IR-35/IR-38、F-02/F-03 收口继续；P0 不 waiver；L2。
+- **D121 用户发布冻结**：设计彻底完成前不发布/不上传 C+3/不对外宣告；C+3 仅内部冻结候选；29FI 27/2/0/0（2026-12-24；H3 已完成；历史 22/7；非 29/29）、IR-35/IR-38 与 F-02/F-03 收口继续；P0 不 waiver；L2。
+- **D124（最终口径；承 D121–D123）**：只停 GitHub Release（其他 GitHub 正常上传）；内部包仅本地；C+3 内部冻结候选；29FI 27/2/0/0（2026-12-24；H3 已完成；历史 22/7；非 29/29）、IR-35/IR-38、F-02/F-03 收口继续；P0 不 waiver；L2。
 - **IR-38 Linux 复现（`verify-ir38-linux-d03-repro-2026-12-23.*`）**：Linux/C+3 clean VM 损坏已装 manifest → `--version`/`doctor` 均 rc0 不告警（跨平台）；plain `--uninstall`/C+2 `--force`/E4 `--force` 重装均 fail-closed rc1（提示手工删除；无静默删除/半删）；Windows Inno 卸载安全；**IR-38 仍 OPEN（P2；非 P0/P1）**；不阻断 C+3 冻结/FI 闭合；**D125/D126**：彻底弄完前不上传 Release 包；release.yml 已停（`56b9f52b`）；其他 GitHub 正常；内部包仅本地；正式发布再恢复；**29FI 22/7/0/0（非 29/29）**；P0 不 waiver；L2。
 
 ---
@@ -128,7 +128,7 @@
 - **证据**：全量 JSON `h3-soak-night-c2-2026-12-23.json`（19,905,568B；SHA256 **`8d71f211…`**）+ 日志 `h3-overnight-c2.log.txt`（606,149B；SHA **`30aa0fcb…`**）+ 原 UTF-16 log + 失败启动日志 + SHA256SUMS（5/5 匹配）；归档 `C:\Users\20823\Desktop\Man大文件\h3-2026-12-23\`；20MB 不入库。
 - **核对**：schema `man-h3-soak/1`；started `2026-12-23T22:02:07.908+08:00` → ended `2026-12-24T06:02:10.986+08:00`；`total_elapsed_s=28803.08`（=8h+3.08s）；iterations **5639**；passed **5639**；failed **0**；iter exit **全 0**；5 指标齐全；逐轮 200-deep exit=1（**脚本允许 0|1**；非失败）；日志去 NUL：5639 ok=True、0 fail/OVER-BUDGET/panicked、**H3 SOAK PASSED**、**H3_EXIT=0**；worktree `candidate-c2-work @ be292d70` clean。
 - **启动/并发**：22:00 执行策略/22:01 pwsh 失败（失败日志 START/空 H3_EXIT）；22:02:06 重启成功（D136）；主线 B6 22:10–06:01 共 29 提交并发 → **非静默基准/非性能结论**；H3 跑 C+2 E2（非 C+3/E4 重跑）。
-- **结论（建议；待 independent P15/Lead）**：**E02 → EXECUTED_VERIFY**；**IR-24 建议 CLOSED_BY_REVIEW（带残余限制）**；**29FI 23/6/0/0（非 29/29）**；readiness c3 计数 4/24/0/4/1/0 不变；**H3 不关 IR-29**；IR-35/38/39/28 OPEN；C+3 内部冻结/不发布；P0 不 waiver；L2。
+- **结论（建议；待 independent P15/Lead）**：**E02 → EXECUTED_VERIFY**；**IR-24 建议 CLOSED_BY_REVIEW（带残余限制）**；**29FI 27/2/0/0（非 29/29）**；readiness c3 计数 4/24/0/4/1/0 不变；**H3 不关 IR-29**；IR-35/38/39/28 OPEN；C+3 内部冻结/不发布；P0 不 waiver；L2。
 
 ---
 
@@ -137,4 +137,15 @@
 - **C03 C+3 抓包（`verify-c03-c3-capture-2026-12-24.*`）**：clean VM C+3；pcap 142 包：pre-arm 119（OS boot/settle：DHCP/DNS `api.snapcraft.io`/`changelogs.ubuntu.com`/`ntp.ubuntu.com`、HTTPS Canonical）；**静止窗口 23 包仅 IPv6 NTP/DNS（ntp.ubuntu.com）**；**IPv4=0；IPv4 egress-deny+LOG 生效（EGRESS 0 尝试）**；**IPv6 未阻断**（iptables IPv4-only）→ **不写绝对零外连**；无 lanc/安装器外连；`new/--check` rc0；`--run` clean VM 缺 crtbeginS.o/-lgcc（环境限制）；**C03 仍 EXECUTED_VERIFY（限定）**。
 - **E03-Linux 注入（`verify-e03-linux-entry-llvm-2026-12-24.*`）**：入口损坏 rc127；缺 clang→doctor rc1/2 errors + build `跑不了 clang` 可行动；缺 ld.lld→build `posix_spawn failed`；缺 LLVM→version `LLVM 未找到`+doctor rc1/4 errors+build rc1；恢复/卸载零残留。**E03 仍 PARTIAL**（Windows DLL/CRT/入口待窗口）。
 - **Windows round2 窗口就绪**：夹具 `Man大文件\winfi-round2-2026-12-24\`（**0.1.1 verify-only 夹具 `9856abc1…`**、C3/C2/C2-CORRUPT/full/portable；SHA256SUMS/README）；`scripts/verify-winfi-round2.ps1`（B02/B03/B04/D01/E03-Windows 自动；B01 `-CollectB01`）+ `run-winfi-round2.cmd` + `verify-winfi-round2-runbook-2026-12-24.md`；**待 Lead/用户 Win11 窗口（约 3–6 分钟 + B01 手工双击/UAC）**；**0.1.1 夹具=同 E4 payload 仅版本号；不进 C+3/不发布**。
-- **F-03/F-02**：`verify-f02-f03-remaining-2026-12-24.md`；仍 OPEN；不擅自关；29FI 23/6/0/0（不写 29/29）；P0 不 waiver；L2。
+- **F-03/F-02**：`verify-f02-f03-remaining-2026-12-24.md`；仍 OPEN；不擅自关；29FI 27/2/0/0（不写 29/29）；P0 不 waiver；L2。
+
+---
+
+## Windows round2：B01 手工 + v2 重跑归并（2026-12-24 08:3x–08:4x；`verify-winfi-round2-v2-review-2026-12-24.*`）
+
+- **B01 → EXECUTED_VERIFY（限定）**：手工非管理员（env.admin=false）双击 C3、当前用户安装、**用户观察未弹 UAC**；manifest 0.1.0/E4/LLVM 23.1.7/doctor 0/0/menu3/reg/path1；hello/--run rc0（用户观察）；限：手工/UAC 用户观察/单次/截图与 hello 记录在用户/Lead 处。
+- **B02 → EXECUTED_VERIFY**：0.1.0→0.1.1 manifest；**B03 → EXECUTED_VERIFY**：→0.1.0 且卸载 exit0/1s/全清；限：0.1.1 同 E4 payload（verify-only）/elevated token。
+- **D01 → EXECUTED_VERIFY**：损坏 C2 exit1 安全、缺失无操作、合法 C2→be292d70、C3→E4、卸载 exit0 全清。
+- **B04 → PARTIAL（未通过；缺陷候选）**：中断（unins=True）→重装 rc0 完整→**卸载 exit=1/90s/全部残留**；D01_clean 再卸 exit=1；D01 fresh 卸载 exit0 全清；**判定：非脚本/环境；B04 中断→重装路径的真实问题候选（高置信 partial uninstaller 未修复；待 unins 日志/哈希 repro）**；B04 不通过；Lead/independent 定级（新 FI-FIND/IR 候选；不轻放）；repro 脚本 `scripts/verify-winfi-b04-repro.ps1` 待 Lead/用户跑。
+- **E03 → PARTIAL**（覆盖补齐）：baseline build rc0；入口不可执行；DLL N/A；缺 clang/lld-link/LLVM/libvcruntime 检出+可行动；ld.lld N/A（Windows 用 lld-link）；ucrt.lib 缺失未触发；按 Lead 口径仍 PARTIAL。
+- **29FI = 27 EXECUTED_VERIFY / 2 PARTIAL（B04、E03）/ 0 / 0**；**不写 29/29**；P0 不 waiver；F-02/F-03 仍 OPEN；IR-35/38/28/29 OPEN；C+3 冻结/不发布；L2。

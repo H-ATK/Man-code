@@ -1,0 +1,24 @@
+﻿**********************
+Windows PowerShell transcript start
+Start time: 20261224080057
+Username: DESKTOP-A0RK64T\man
+RunAs User: DESKTOP-A0RK64T\man
+Configuration Name: 
+Machine: DESKTOP-A0RK64T (Microsoft Windows NT 10.0.26100.0)
+Host Application: C:\WINDOWS\System32\WindowsPowerShell\v1.0\powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\verify-winfi-round2.ps1 -CollectB01
+Process ID: 4208
+PSVersion: 5.1.26100.10248
+PSEdition: Desktop
+PSCompatibleVersions: 1.0, 2.0, 3.0, 4.0, 5.0, 5.1.26100.10248
+BuildVersion: 10.0.26100.10248
+CLRVersion: 4.0.30319.42000
+WSManStackVersion: 3.0
+PSRemotingProtocolVersion: 2.3
+SerializationVersion: 1.1.0.1
+**********************
+[08:00:58] CollectB01: state only (no install/uninstall)
+[08:01:02] WROTE C:\Users\man\Desktop\WinFI-R2\winfi-round2-result.json
+**********************
+Windows PowerShell transcript end
+End time: 20261224080102
+**********************

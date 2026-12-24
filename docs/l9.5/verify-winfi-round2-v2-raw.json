@@ -1,0 +1,1269 @@
+﻿{
+    "schema":  "man-winfi-round2/v2",
+    "generated_at":  "2026-12-24T08:11:22.5597869+08:00",
+    "operator":  "lead/user (Win11 VM)",
+    "fixtures":  {
+                     "C3":  {
+                                "path":  "C:\\Users\\man\\Desktop\\WinFI-R2V2\\ManLang-Setup-C3-0.1.0-x64.exe",
+                                "sha256":  "fb79f43c41d2b09b913db417aef10c7c575b4e93e3fd0f19f04ede7a02c07f54",
+                                "bytes":  91195647
+                            },
+                     "C2C":  {
+                                 "path":  "C:\\Users\\man\\Desktop\\WinFI-R2V2\\ManLang-Setup-C2-CORRUPT-0.1.0-x64.exe",
+                                 "sha256":  "4dcdf433fa7de5edd6af695a59a1af576b00be4cdf8fd98f3247976b5de52ab0",
+                                 "bytes":  1048576
+                             },
+                     "C2":  {
+                                "path":  "C:\\Users\\man\\Desktop\\WinFI-R2V2\\ManLang-Setup-C2-0.1.0-x64.exe",
+                                "sha256":  "faef1cec0533ab40089c81ce508b1263c64da715384d10ae044a5e09578632b8",
+                                "bytes":  91259524
+                            },
+                     "V11":  {
+                                 "path":  "C:\\Users\\man\\Desktop\\WinFI-R2V2\\ManLang-Setup-0.1.1-x64.exe",
+                                 "sha256":  "9856abc1c82f6d00f4efee2313f8694f9f63da344894a92763f62aefb4db04f8",
+                                 "bytes":  91195654
+                             },
+                     "Full":  {
+                                  "path":  "C:\\Users\\man\\Desktop\\WinFI-R2V2\\man-lang-0.1.0-x86_64-pc-windows-msvc-full.zip",
+                                  "sha256":  "5ef6190c6aa0f447f66a5c2e28f7ee87166c257c8c625ae3ff3e9f696ba75792",
+                                  "bytes":  153577381
+                              }
+                 },
+    "limitations":  [
+                        "0.1.1 fixture = same E4 payload, installer version 0.1.1 only (verify-only; not C+3 archive/release)",
+                        "run context: if env.admin=true (elevated token), B01 non-admin/UAC is NOT validated by this run; B01 uses manual non-admin double-click + -CollectB01",
+                        "B04 = silent install force-kill (not power-loss / snapshot revert); partial prefix may remain until reinstall",
+                        "full zip uses static CRT: no product-owned DLLs; DLL-missing injection not applicable; CRT lib/LLVM/lld/entry used instead"
+                    ],
+    "env":  {
+                "whoami":  "desktop-a0rk64t\\man",
+                "os":  "Microsoft Windows NT 10.0.26100.0",
+                "host":  "DESKTOP-A0RK64T",
+                "admin":  true
+            },
+    "steps":  {
+                  "clean_before":  {
+                                       "residual":  {
+                                                        "prefix":  false,
+                                                        "unins":  false,
+                                                        "pathMan":  [
+
+                                                                    ],
+                                                        "menu":  [
+
+                                                                 ],
+                                                        "reg":  [
+
+                                                                ]
+                                                    },
+                                       "snap":  {
+                                                    "prefix":  false,
+                                                    "lanc":  false,
+                                                    "manifest":  false,
+                                                    "unins":  false,
+                                                    "manifestVersion":  null,
+                                                    "version":  null,
+                                                    "doctor":  null,
+                                                    "startmenu":  [
+
+                                                                  ],
+                                                    "uninstallReg":  [
+
+                                                                     ],
+                                                    "pathMan":  [
+
+                                                                ]
+                                                }
+                                   },
+                  "B02_install_010":  {
+                                          "run":  {
+                                                      "exit":  0,
+                                                      "err":  ""
+                                                  },
+                                          "snap":  {
+                                                       "prefix":  true,
+                                                       "lanc":  true,
+                                                       "manifest":  true,
+                                                       "unins":  true,
+                                                       "manifestVersion":  "0.1.0",
+                                                       "version":  {
+                                                                       "exit":  0,
+                                                                       "out":  "lanc 0.1.0 (commit 9b504a935b7b12dfb8260fbba82ce7a59e1523e8d29595639352f2fa1a4263c2) | LLVM 23.1.7 | host x86_64-pc-windows-msvc"
+                                                                   },
+                                                       "doctor":  {
+                                                                      "summary":  "0 errors, 0 warnings",
+                                                                      "fails":  [
+
+                                                                                ],
+                                                                      "exit":  0
+                                                                  },
+                                                       "startmenu":  [
+                                                                         "C:\\Users\\man\\AppData\\Roaming\\Microsoft\\Windows\\Start Menu\\Programs\\Man Language",
+                                                                         "C:\\Users\\man\\AppData\\Roaming\\Microsoft\\Windows\\Start Menu\\Programs\\Man Language\\Man Language Docs.lnk",
+                                                                         "C:\\Users\\man\\AppData\\Roaming\\Microsoft\\Windows\\Start Menu\\Programs\\Man Language\\Uninstall Man Language.lnk"
+                                                                     ],
+                                                       "uninstallReg":  [
+                                                                            {
+                                                                                "key":  "{7A1F2C64-3B7E-4F2A-9C55-0D1E2B3A4C60}_is1",
+                                                                                "display":  "Man Language 0.1.0",
+                                                                                "version":  "0.1.0",
+                                                                                "uninstall":  "\"C:\\Users\\man\\AppData\\Local\\Programs\\Man\\unins000.exe\""
+                                                                            }
+                                                                        ],
+                                                       "pathMan":  [
+                                                                       "C:\\Users\\man\\AppData\\Local\\Programs\\Man\\bin"
+                                                                   ]
+                                                   }
+                                      },
+                  "B02_install_011":  {
+                                          "run":  {
+                                                      "exit":  0,
+                                                      "err":  ""
+                                                  },
+                                          "snap":  {
+                                                       "prefix":  true,
+                                                       "lanc":  true,
+                                                       "manifest":  true,
+                                                       "unins":  true,
+                                                       "manifestVersion":  "0.1.1",
+                                                       "version":  {
+                                                                       "exit":  0,
+                                                                       "out":  "lanc 0.1.0 (commit 9b504a935b7b12dfb8260fbba82ce7a59e1523e8d29595639352f2fa1a4263c2) | LLVM 23.1.7 | host x86_64-pc-windows-msvc"
+                                                                   },
+                                                       "doctor":  {
+                                                                      "summary":  "0 errors, 0 warnings",
+                                                                      "fails":  [
+
+                                                                                ],
+                                                                      "exit":  0
+                                                                  },
+                                                       "startmenu":  [
+                                                                         "C:\\Users\\man\\AppData\\Roaming\\Microsoft\\Windows\\Start Menu\\Programs\\Man Language",
+                                                                         "C:\\Users\\man\\AppData\\Roaming\\Microsoft\\Windows\\Start Menu\\Programs\\Man Language\\Man Language Docs.lnk",
+                                                                         "C:\\Users\\man\\AppData\\Roaming\\Microsoft\\Windows\\Start Menu\\Programs\\Man Language\\Uninstall Man Language.lnk"
+                                                                     ],
+                                                       "uninstallReg":  [
+                                                                            {
+                                                                                "key":  "{7A1F2C64-3B7E-4F2A-9C55-0D1E2B3A4C60}_is1",
+                                                                                "display":  "Man Language 0.1.1",
+                                                                                "version":  "0.1.1",
+                                                                                "uninstall":  "\"C:\\Users\\man\\AppData\\Local\\Programs\\Man\\unins000.exe\""
+                                                                            }
+                                                                        ],
+                                                       "pathMan":  [
+                                                                       "C:\\Users\\man\\AppData\\Local\\Programs\\Man\\bin"
+                                                                   ]
+                                                   }
+                                      },
+                  "B03_install_010":  {
+                                          "run":  {
+                                                      "exit":  0,
+                                                      "err":  ""
+                                                  },
+                                          "snap":  {
+                                                       "prefix":  true,
+                                                       "lanc":  true,
+                                                       "manifest":  true,
+                                                       "unins":  true,
+                                                       "manifestVersion":  "0.1.0",
+                                                       "version":  {
+                                                                       "exit":  0,
+                                                                       "out":  "lanc 0.1.0 (commit 9b504a935b7b12dfb8260fbba82ce7a59e1523e8d29595639352f2fa1a4263c2) | LLVM 23.1.7 | host x86_64-pc-windows-msvc"
+                                                                   },
+                                                       "doctor":  {
+                                                                      "summary":  "0 errors, 0 warnings",
+                                                                      "fails":  [
+
+                                                                                ],
+                                                                      "exit":  0
+                                                                  },
+                                                       "startmenu":  [
+                                                                         "C:\\Users\\man\\AppData\\Roaming\\Microsoft\\Windows\\Start Menu\\Programs\\Man Language",
+                                                                         "C:\\Users\\man\\AppData\\Roaming\\Microsoft\\Windows\\Start Menu\\Programs\\Man Language\\Man Language Docs.lnk",
+                                                                         "C:\\Users\\man\\AppData\\Roaming\\Microsoft\\Windows\\Start Menu\\Programs\\Man Language\\Uninstall Man Language.lnk"
+                                                                     ],
+                                                       "uninstallReg":  [
+                                                                            {
+                                                                                "key":  "{7A1F2C64-3B7E-4F2A-9C55-0D1E2B3A4C60}_is1",
+                                                                                "display":  "Man Language 0.1.0",
+                                                                                "version":  "0.1.0",
+                                                                                "uninstall":  "\"C:\\Users\\man\\AppData\\Local\\Programs\\Man\\unins000.exe\""
+                                                                            }
+                                                                        ],
+                                                       "pathMan":  [
+                                                                       "C:\\Users\\man\\AppData\\Local\\Programs\\Man\\bin"
+                                                                   ]
+                                                   }
+                                      },
+                  "B03_uninstall":  {
+                                        "run":  {
+                                                    "ran":  true,
+                                                    "exit":  0,
+                                                    "waited_s":  1,
+                                                    "residual":  {
+                                                                     "prefix":  false,
+                                                                     "unins":  false,
+                                                                     "pathMan":  [
+
+                                                                                 ],
+                                                                     "menu":  [
+
+                                                                              ],
+                                                                     "reg":  [
+
+                                                                             ]
+                                                                 }
+                                                },
+                                        "snap":  {
+                                                     "prefix":  false,
+                                                     "lanc":  false,
+                                                     "manifest":  false,
+                                                     "unins":  false,
+                                                     "manifestVersion":  null,
+                                                     "version":  null,
+                                                     "doctor":  null,
+                                                     "startmenu":  [
+
+                                                                   ],
+                                                     "uninstallReg":  [
+
+                                                                      ],
+                                                     "pathMan":  [
+
+                                                                 ]
+                                                 }
+                                    },
+                  "B04_clean":  {
+                                    "residual":  {
+                                                     "prefix":  false,
+                                                     "unins":  false,
+                                                     "pathMan":  [
+
+                                                                 ],
+                                                     "menu":  [
+
+                                                              ],
+                                                     "reg":  [
+
+                                                             ]
+                                                 },
+                                    "snap":  {
+                                                 "prefix":  false,
+                                                 "lanc":  false,
+                                                 "manifest":  false,
+                                                 "unins":  false,
+                                                 "manifestVersion":  null,
+                                                 "version":  null,
+                                                 "doctor":  null,
+                                                 "startmenu":  [
+
+                                                               ],
+                                                 "uninstallReg":  [
+
+                                                                  ],
+                                                 "pathMan":  [
+
+                                                             ]
+                                             }
+                                },
+                  "B04_interrupted":  {
+                                          "setupStillAlive":  false,
+                                          "snap":  {
+                                                       "prefix":  true,
+                                                       "lanc":  true,
+                                                       "manifest":  false,
+                                                       "unins":  true,
+                                                       "manifestVersion":  null,
+                                                       "version":  {
+                                                                       "exit":  0,
+                                                                       "out":  "lanc 0.1.0 (commit 9b504a935b7b12dfb8260fbba82ce7a59e1523e8d29595639352f2fa1a4263c2) | LLVM µ£¬µë╛σê░∩╝ê`doctor` τÜä D4 Σ╝ÜΦ»┤µÿÄµÇÄΣ╣êΦúà∩╝ë | host x86_64-pc-windows-msvc"
+                                                                   },
+                                                       "doctor":  {
+                                                                      "summary":  "4 errors, 0 warnings",
+                                                                      "fails":  [
+                                                                                    "[FAIL] D4 (E-DOCTOR-LLVM) µë╛Σ╕ìσê░ `llvm-as`",
+                                                                                    "[FAIL] D5 (E-DOCTOR-LLD) µë╛Σ╕ìσê░ `ld.lld`",
+                                                                                    "[FAIL] D6 (E-DOCTOR-CLANG) µë╛Σ╕ìσê░ `clang`",
+                                                                                    "[FAIL] D16 (E-DOCTOR-MANIFEST) Σ╛┐µÉ║σîàσåàσ«╣Σ╕Ä manifest Σ╕ìΣ╕ÇΦç┤∩╝Ülib/man/llvm/bin/clang.exe∩╝êµûçΣ╗╢Σ╕ìΦºüΣ║å∩╝ëπÇülib/man/llvm/bin/ld.lld.exe∩╝êµûçΣ╗╢Σ╕ìΦºüΣ║å∩╝ëπÇülib/man/llvm/bin/lld-link.exe∩╝êµûçΣ╗╢Σ╕ìΦºüΣ║å∩╝ëπÇülib/man/llvm/bin/llvm-as.exe∩╝êµûçΣ╗╢Σ╕ìΦºüΣ║å∩╝ëπÇülib/man/llvm/bin/llvm-dwarfdump.exe∩╝êµûçΣ╗╢Σ╕ìΦºüΣ║å∩╝ëπÇülib/man/llvm/bin/llvm-objcopy.exe∩╝êµûçΣ╗╢Σ╕ìΦºüΣ║å∩╝ëπÇülib/man/msvc/lib/x64/clang/clang_rt.builtins-x86_64.lib∩╝êµûçΣ╗╢Σ╕ìΦºüΣ║å∩╝ëπÇülib/man/msvc/lib/x64/msvc/libcmt.lib∩╝êµûçΣ╗╢Σ╕ìΦºüΣ║å∩╝ëπÇülib/man/msvc/lib/x64/msvc/libvcruntime.lib∩╝êµûçΣ╗╢Σ╕ìΦºüΣ║å∩╝ëπÇülib/man/msvc/lib/x64/msvc/oldnames.lib∩╝êµûçΣ╗╢Σ╕ìΦºüΣ║å∩╝ëπÇülib/man/msvc/lib/x64/ucrt/libucrt.lib∩╝êµûçΣ╗╢Σ╕ìΦºüΣ║å∩╝ëπÇülib/man/msvc/lib/x64/ucrt/ucrt.lib∩╝êµûçΣ╗╢Σ╕ìΦºüΣ║å∩╝ëπÇülib/man/msvc/lib/x64/ucrt/ucrt.osmode.lib∩╝êµûçΣ╗╢Σ╕ìΦºüΣ║å∩╝ëπÇülib/man/msvc/lib/x64/ucrt/ucrt.osmode_permissive.lib∩╝êµûçΣ╗╢Σ╕ìΦºüΣ║å∩╝ëπÇülib/man/msvc/lib/x64/ucrt/ucrtd.osmode.lib∩╝êµûçΣ╗╢Σ╕ìΦºüΣ║å∩╝ëπÇülib/man/msvc/lib/x64/ucrt/ucrtd.osmode_permissive.lib∩╝êµûçΣ╗╢Σ╕ìΦºüΣ║å∩╝ëπÇülib/man/msvc/lib/x64/um/AclUI.Lib∩╝êµûçΣ╗╢Σ╕ìΦºüΣ║å∩╝ëπÇülib/man/msvc/lib/x64/um/ActiveDS.Lib∩╝êµûçΣ╗╢Σ╕ìΦºüΣ║å∩╝ëπÇülib/man/msvc/lib/x64/um/ADSIid.Lib∩╝êµûçΣ╗╢Σ╕ìΦºüΣ║å∩╝ëπÇülib/man/msvc/lib/x64/um/AdvAPI32.Lib∩╝êµûçΣ╗╢Σ╕ìΦºüΣ║å∩╝ëπÇülib/man/msvc/lib/x64/um/advpack.Lib∩╝êµûçΣ╗╢Σ╕ìΦºüΣ║å∩╝ëπÇülib/man/msvc/lib/x64/um/ahadmin.lib∩╝êµûçΣ╗╢Σ╕ìΦºüΣ║å∩╝ëπÇülib/man/msvc/lib/x64/um/amsi.lib∩╝êµûçΣ╗╢Σ╕ìΦºüΣ║å∩╝ëπÇülib/man/msvc/lib/x64/um/amstrmid.lib∩╝êµûçΣ╗╢Σ╕ìΦºüΣ║å∩╝ëπÇülib/man/msvc/lib/x64/um/api-win-appmodel-processmodel.lib∩╝êµûçΣ╗╢Σ╕ìΦºüΣ║å∩╝ëπÇülib/man/msvc/lib/x64/um/appmgmts.lib∩╝êµûçΣ╗╢Σ╕ìΦºüΣ║å∩╝ëπÇülib/man/msvc/lib/x64/um/appmgr.lib∩╝êµûçΣ╗╢Σ╕ìΦºüΣ║å∩╝ëπÇülib/man/msvc/lib/x64/um/appnotify.lib∩╝êµûçΣ╗╢Σ╕ìΦºüΣ║å∩╝ëπÇülib/man/msvc/lib/x64/um/audiobaseprocessingobject.lib∩╝êµûçΣ╗╢Σ╕ìΦºüΣ║å∩╝ëπÇülib/man/msvc/lib/x64/um/AudioBaseProcessingObjectV140.lib∩╝êµûçΣ╗╢Σ╕ìΦºüΣ║å∩╝ëπÇülib/man/msvc/lib/x64/um/audioeng.lib∩╝êµûçΣ╗╢Σ╕ìΦºüΣ║å∩╝ëπÇülib/man/msvc/lib/x64/um/audiomediatypecrt.lib∩╝êµûçΣ╗╢Σ╕ìΦºüΣ║å∩╝ëπÇülib/man/msvc/lib/x64/um/AuthZ.Lib∩╝êµûçΣ╗╢Σ╕ìΦºüΣ║å∩╝ëπÇülib/man/msvc/lib/x64/um/aux_ulib.lib∩╝êµûçΣ╗╢Σ╕ìΦºüΣ║å∩╝ëπÇülib/man/msvc/lib/x64/um/avifil32.Lib∩╝êµûçΣ╗╢Σ╕ìΦºüΣ║å∩╝ëπÇülib/man/msvc/lib/x64/um/avrt.lib∩╝êµûçΣ╗╢Σ╕ìΦºüΣ║å∩╝ëπÇülib/man/msvc/lib/x64/um/basesrv.lib∩╝êµûçΣ╗╢Σ╕ìΦºüΣ║å∩╝ëπÇülib/man/msvc/lib/x64/um/bcp47mrm.Lib∩╝êµûçΣ╗╢Σ╕ìΦºüΣ║å∩╝ëπÇülib/man/msvc/lib/x64/um/bcrypt.lib∩╝êµûçΣ╗╢Σ╕ìΦºüΣ║å∩╝ëπÇülib/man/msvc/lib/x64/um/bindlink.lib∩╝êµûçΣ╗╢Σ╕ìΦºüΣ║å∩╝ëπÇülib/man/msvc/lib/x64/um/Bits.Lib∩╝êµûçΣ╗╢Σ╕ìΦºüΣ║å∩╝ëπÇülib/man/msvc/lib/x64/um/BluetoothApis.lib∩╝êµûçΣ╗╢Σ╕ìΦºüΣ║å∩╝ëπÇülib/man/msvc/lib/x64/um/bthprops.lib∩╝êµûçΣ╗╢Σ╕ìΦºüΣ║å∩╝ëπÇülib/man/msvc/lib/x64/um/BufferOverflow.lib∩╝êµûçΣ╗╢Σ╕ìΦºüΣ║å∩╝ëπÇülib/man/msvc/lib/x64/um/BufferOverflowU.lib∩╝êµûçΣ╗╢Σ╕ìΦºüΣ║å∩╝ëπÇülib/man/msvc/lib/x64/um/Cabinet.Lib∩╝êµûçΣ╗╢Σ╕ìΦºüΣ║å∩╝ëπÇülib/man/msvc/lib/x64/um/certadm.lib∩╝êµûçΣ╗╢Σ╕ìΦºüΣ║å∩╝ëπÇülib/man/msvc/lib/x64/um/certca.lib∩╝êµûçΣ╗╢Σ╕ìΦºüΣ║å∩╝ëπÇülib/man/msvc/lib/x64/um/certcli.lib∩╝êµûçΣ╗╢Σ╕ìΦºüΣ║å∩╝ëπÇülib/man/msvc/lib/x64/um/CertIdl.Lib∩╝êµûçΣ╗╢Σ╕ìΦºüΣ║å∩╝ëπÇülib/man/msvc/lib/x64/um/CertPolEng.Lib∩╝êµûçΣ╗╢Σ╕ìΦºüΣ║å∩╝ëπÇülib/man/msvc/lib/x64/um/cfgmgr32.lib∩╝êµûçΣ╗╢Σ╕ìΦºüΣ║å∩╝ëπÇülib/man/msvc/lib/x64/um/Chakrart.lib∩╝êµûçΣ╗╢Σ╕ìΦºüΣ║å∩╝ëπÇülib/man/msvc/lib/x64/um/cimfs.lib∩╝êµûçΣ╗╢Σ╕ìΦºüΣ║å∩╝ëπÇülib/man/msvc/lib/x64/um/cldapi.lib∩╝êµûçΣ╗╢Σ╕ìΦºüΣ║å∩╝ëπÇülib/man/msvc/lib/x64/um/clfsw32.lib∩╝êµûçΣ╗╢Σ╕ìΦºüΣ║å∩╝ëπÇülib/man/msvc/lib/x64/um/ClusApi.Lib∩╝êµûçΣ╗╢Σ╕ìΦºüΣ║å∩╝ëπÇülib/man/msvc/lib/x64/um/ComCtl32.Lib∩╝êµûçΣ╗╢Σ╕ìΦºüΣ║å∩╝ëπÇülib/man/msvc/lib/x64/um/ComDlg32.Lib∩╝êµûçΣ╗╢Σ╕ìΦºüΣ║å∩╝ëπÇülib/man/msvc/lib/x64/um/CompPkgSup.lib∩╝êµûçΣ╗╢Σ╕ìΦºüΣ║å∩╝ëπÇülib/man/msvc/lib/x64/um/compstui.lib∩╝êµûçΣ╗╢Σ╕ìΦºüΣ║å∩╝ëπÇülib/man/msvc/lib/x64/um/computecore.lib∩╝êµûçΣ╗╢Σ╕ìΦºüΣ║å∩╝ëπÇülib/man/msvc/lib/x64/um/computenetwork.lib∩╝êµûçΣ╗╢Σ╕ìΦºüΣ║å∩╝ëπÇülib/man/msvc/lib/x64/um/computestorage.lib∩╝êµûçΣ╗╢Σ╕ìΦºüΣ║å∩╝ëπÇülib/man/msvc/lib/x64/um/ComSvcs.Lib∩╝êµûçΣ╗╢Σ╕ìΦºüΣ║å∩╝ëπÇülib/man/msvc/lib/x64/um/CoreMessaging.lib∩╝êµûçΣ╗╢Σ╕ìΦºüΣ║å∩╝ëπÇülib/man/msvc/lib/x64/um/corrEngine.lib∩╝êµûçΣ╗╢Σ╕ìΦºüΣ║å∩╝ëπÇülib/man/msvc/lib/x64/um/Credui.lib∩╝êµûçΣ╗╢Σ╕ìΦºüΣ║å∩╝ëπÇülib/man/msvc/lib/x64/um/Crypt32.Lib∩╝êµûçΣ╗╢Σ╕ìΦºüΣ║å∩╝ëπÇülib/man/msvc/lib/x64/um/cryptdll.lib∩╝êµûçΣ╗╢Σ╕ìΦºüΣ║å∩╝ëπÇülib/man/msvc/lib/x64/um/CryptNet.Lib∩╝êµûçΣ╗╢Σ╕ìΦºüΣ║å∩╝ëπÇülib/man/msvc/lib/x64/um/cryptui.lib∩╝êµûçΣ╗╢Σ╕ìΦºüΣ║å∩╝ëπÇülib/man/msvc/lib/x64/um/cryptxml.lib∩╝êµûçΣ╗╢Σ╕ìΦºüΣ║å∩╝ëπÇülib/man/msvc/lib/x64/um/cscapi.lib∩╝êµûçΣ╗╢Σ╕ìΦºüΣ║å∩╝ëπÇülib/man/msvc/lib/x64/um/cscdll.lib∩╝êµûçΣ╗╢Σ╕ìΦºüΣ║å∩╝ëπÇülib/man/msvc/lib/x64/um/d2d1.lib∩╝êµûçΣ╗╢Σ╕ìΦºüΣ║å∩╝ëπÇülib/man/msvc/lib/x64/um/d3d10.lib∩╝êµûçΣ╗╢Σ╕ìΦºüΣ║å∩╝ëπÇülib/man/msvc/lib/x64/um/d3d10_1.lib∩╝êµûçΣ╗╢Σ╕ìΦºüΣ║å∩╝ëπÇülib/man/msvc/lib/x64/um/d3d11.lib∩╝êµûçΣ╗╢Σ╕ìΦºüΣ║å∩╝ëπÇülib/man/msvc/lib/x64/um/d3d12.lib∩╝êµûçΣ╗╢Σ╕ìΦºüΣ║å∩╝ëπÇülib/man/msvc/lib/x64/um/d3d9.lib∩╝êµûçΣ╗╢Σ╕ìΦºüΣ║å∩╝ëπÇülib/man/msvc/lib/x64/um/d3dcompiler.lib∩╝êµûçΣ╗╢Σ╕ìΦºüΣ║å∩╝ëπÇülib/man/msvc/lib/x64/um/d3dcsx.lib∩╝êµûçΣ╗╢Σ╕ìΦºüΣ║å∩╝ëπÇülib/man/msvc/lib/x64/um/d3dcsxd.lib∩╝êµûçΣ╗╢Σ╕ìΦºüΣ║å∩╝ëπÇülib/man/msvc/lib/x64/um/davclnt.lib∩╝êµûçΣ╗╢Σ╕ìΦºüΣ║å∩╝ëπÇülib/man/msvc/lib/x64/um/DbgEng.Lib∩╝êµûçΣ╗╢Σ╕ìΦºüΣ║å∩╝ëπÇülib/man/msvc/lib/x64/um/DbgHelp.Lib∩╝êµûçΣ╗╢Σ╕ìΦºüΣ║å∩╝ëπÇülib/man/msvc/lib/x64/um/DbgModel.Lib∩╝êµûçΣ╗╢Σ╕ìΦºüΣ║å∩╝ëπÇülib/man/msvc/lib/x64/um/dciman32.lib∩╝êµûçΣ╗╢Σ╕ìΦºüΣ║å∩╝ëπÇülib/man/msvc/lib/x64/um/dcomp.lib∩╝êµûçΣ╗╢Σ╕ìΦºüΣ║å∩╝ëπÇülib/man/msvc/lib/x64/um/ddraw.lib∩╝êµûçΣ╗╢Σ╕ìΦºüΣ║å∩╝ëπÇülib/man/msvc/lib/x64/um/devenum.lib∩╝êµûçΣ╗╢Σ╕ìΦºüΣ║å∩╝ëπÇülib/man/msvc/lib/x64/um/deviceaccess.lib∩╝êµûçΣ╗╢Σ╕ìΦºüΣ║å∩╝ëπÇülib/man/msvc/lib/x64/um/devmgr.lib∩╝êµûçΣ╗╢Σ╕ìΦºüΣ║å∩╝ëπÇülib/man/msvc/lib/x64/um/dflayout.lib∩╝êµûçΣ╗╢Σ╕ìΦºüΣ║å∩╝ëπÇülib/man/msvc/lib/x64/um/DhcpCSvc.Lib∩╝êµûçΣ╗╢Σ╕ìΦºüΣ║å∩╝ëπÇülib/man/msvc/lib/x64/um/DhcpCSvc6.Lib∩╝êµûçΣ╗╢Σ╕ìΦºüΣ║å∩╝ëπÇülib/man/msvc/lib/x64/um/dhcpsapi.lib∩╝êµûçΣ╗╢Σ╕ìΦºüΣ║å∩╝ëπÇülib/man/msvc/lib/x64/um/DiagnosticDataQuery.Lib∩╝êµûçΣ╗╢Σ╕ìΦºüΣ║å∩╝ëπÇülib/man/msvc/lib/x64/um/dinput8.lib∩╝êµûçΣ╗╢Σ╕ìΦºüΣ║å∩╝ëπÇülib/man/msvc/lib/x64/um/directml.lib∩╝êµûçΣ╗╢Σ╕ìΦºüΣ║å∩╝ëπÇülib/man/msvc/lib/x64/um/dloadhelper.lib∩╝êµûçΣ╗╢Σ╕ìΦºüΣ║å∩╝ëπÇülib/man/msvc/lib/x64/um/dmoguids.lib∩╝êµûçΣ╗╢Σ╕ìΦºüΣ║å∩╝ëπÇülib/man/msvc/lib/x64/um/dmprocessxmlfiltered.lib∩╝êµûçΣ╗╢Σ╕ìΦºüΣ║å∩╝ëπÇülib/man/msvc/lib/x64/um/DnsAPI.Lib∩╝êµûçΣ╗╢Σ╕ìΦºüΣ║å∩╝ëπÇülib/man/msvc/lib/x64/um/dnscrcli.lib∩╝êµûçΣ╗╢Σ╕ìΦºüΣ║å∩╝ëπÇülib/man/msvc/lib/x64/um/dnslib.lib∩╝êµûçΣ╗╢Σ╕ìΦºüΣ║å∩╝ëπÇülib/man/msvc/lib/x64/um/dnsperf.lib∩╝êµûçΣ╗╢Σ╕ìΦºüΣ║å∩╝ëπÇülib/man/msvc/lib/x64/um/dnsrpc.lib∩╝êµûçΣ╗╢Σ╕ìΦºüΣ║å∩╝ëπÇülib/man/msvc/lib/x64/um/dnsrslvr.lib∩╝êµûçΣ╗╢Σ╕ìΦºüΣ║å∩╝ëπÇülib/man/msvc/lib/x64/um/dpx.lib∩╝êµûçΣ╗╢Σ╕ìΦºüΣ║å∩╝ëπÇülib/man/msvc/lib/x64/um/dsound.lib∩╝êµûçΣ╗╢Σ╕ìΦºüΣ║å∩╝ëπÇülib/man/msvc/lib/x64/um/DSProp.Lib∩╝êµûçΣ╗╢Σ╕ìΦºüΣ║å∩╝ëπÇülib/man/msvc/lib/x64/um/dssec.lib∩╝êµûçΣ╗╢Σ╕ìΦºüΣ║å∩╝ëπÇülib/man/msvc/lib/x64/um/dststlog.lib∩╝êµûçΣ╗╢Σ╕ìΦºüΣ║å∩╝ëπÇülib/man/msvc/lib/x64/um/DSUIExt.Lib∩╝êµûçΣ╗╢Σ╕ìΦºüΣ║å∩╝ëπÇülib/man/msvc/lib/x64/um/DtcHelp.Lib∩╝êµûçΣ╗╢Σ╕ìΦºüΣ║å∩╝ëπÇülib/man/msvc/lib/x64/um/dwmapi.lib∩╝êµûçΣ╗╢Σ╕ìΦºüΣ║å∩╝ëπÇülib/man/msvc/lib/x64/um/dwrite.lib∩╝êµûçΣ╗╢Σ╕ìΦºüΣ║å∩╝ëπÇülib/man/msvc/lib/x64/um/dxcompiler.lib∩╝êµûçΣ╗╢Σ╕ìΦºüΣ║å∩╝ëπÇülib/man/msvc/lib/x64/um/dxcore.lib∩╝êµûçΣ╗╢Σ╕ìΦºüΣ║å∩╝ëπÇülib/man/msvc/lib/x64/um/dxgi.lib∩╝êµûçΣ╗╢Σ╕ìΦºüΣ║å∩╝ëπÇülib/man/msvc/lib/x64/um/dxguid.lib∩╝êµûçΣ╗╢Σ╕ìΦºüΣ║å∩╝ëπÇülib/man/msvc/lib/x64/um/dxtmsft.lib∩╝êµûçΣ╗╢Σ╕ìΦºüΣ║å∩╝ëπÇülib/man/msvc/lib/x64/um/dxtrans.lib∩╝êµûçΣ╗╢Σ╕ìΦºüΣ║å∩╝ëπÇülib/man/msvc/lib/x64/um/dxva2.lib∩╝êµûçΣ╗╢Σ╕ìΦºüΣ║å∩╝ëπÇülib/man/msvc/lib/x64/um/eappcfg.lib∩╝êµûçΣ╗╢Σ╕ìΦºüΣ║å∩╝ëπÇülib/man/msvc/lib/x64/um/eappprxy.lib∩╝êµûçΣ╗╢Σ╕ìΦºüΣ║å∩╝ëπÇülib/man/msvc/lib/x64/um/easregprov.lib∩╝êµûçΣ╗╢Σ╕ìΦºüΣ║å∩╝ëπÇülib/man/msvc/lib/x64/um/efswrt.lib∩╝êµûçΣ╗╢Σ╕ìΦºüΣ║å∩╝ëπÇülib/man/msvc/lib/x64/um/ehstorguids.lib∩╝êµûçΣ╗╢Σ╕ìΦºüΣ║å∩╝ëπÇülib/man/msvc/lib/x64/um/els.lib∩╝êµûçΣ╗╢Σ╕ìΦºüΣ║å∩╝ëπÇülib/man/msvc/lib/x64/um/ElsCore.lib∩╝êµûçΣ╗╢Σ╕ìΦºüΣ║å∩╝ëπÇülib/man/msvc/lib/x64/um/esent.lib∩╝êµûçΣ╗╢Σ╕ìΦºüΣ║å∩╝ëπÇülib/man/msvc/lib/x64/um/evr.lib∩╝êµûçΣ╗╢Σ╕ìΦºüΣ║å∩╝ëπÇülib/man/msvc/lib/x64/um/FaultRep.Lib∩╝êµûçΣ╗╢Σ╕ìΦºüΣ║å∩╝ëπÇülib/man/msvc/lib/x64/um/feclient.lib∩╝êµûçΣ╗╢Σ╕ìΦºüΣ║å∩╝ëπÇülib/man/msvc/lib/x64/um/FhSvcCtl.lib∩╝êµûçΣ╗╢Σ╕ìΦºüΣ║å∩╝ëπÇülib/man/msvc/lib/x64/um/fileextd.lib∩╝êµûçΣ╗╢Σ╕ìΦºüΣ║å∩╝ëπÇülib/man/msvc/lib/x64/um/fltLib.lib∩╝êµûçΣ╗╢Σ╕ìΦºüΣ║å∩╝ëπÇülib/man/msvc/lib/x64/um/fontsub.lib∩╝êµûçΣ╗╢Σ╕ìΦºüΣ║å∩╝ëπÇülib/man/msvc/lib/x64/um/FrameDyd.Lib∩╝êµûçΣ╗╢Σ╕ìΦºüΣ║å∩╝ëπÇülib/man/msvc/lib/x64/um/FrameDyn.Lib∩╝êµûçΣ╗╢Σ╕ìΦºüΣ║å∩╝ëπÇülib/man/msvc/lib/x64/um/fwpuclnt.lib∩╝êµûçΣ╗╢Σ╕ìΦºüΣ║å∩╝ëπÇülib/man/msvc/lib/x64/um/fxsutility.lib∩╝êµûçΣ╗╢Σ╕ìΦºüΣ║å∩╝ëπÇülib/man/msvc/lib/x64/um/gameinput.lib∩╝êµûçΣ╗╢Σ╕ìΦºüΣ║å∩╝ëπÇülib/man/msvc/lib/x64/um/Gdi32.Lib∩╝êµûçΣ╗╢Σ╕ìΦºüΣ║å∩╝ëπÇülib/man/msvc/lib/x64/um/gdiplus.lib∩╝êµûçΣ╗╢Σ╕ìΦºüΣ║å∩╝ëπÇülib/man/msvc/lib/x64/um/glmf32.lib∩╝êµûçΣ╗╢Σ╕ìΦºüΣ║å∩╝ëπÇülib/man/msvc/lib/x64/um/GlU32.Lib∩╝êµûçΣ╗╢Σ╕ìΦºüΣ║å∩╝ëπÇülib/man/msvc/lib/x64/um/GPEdit.lib∩╝êµûçΣ╗╢Σ╕ìΦºüΣ║å∩╝ëπÇülib/man/msvc/lib/x64/um/gpmuuid.lib∩╝êµûçΣ╗╢Σ╕ìΦºüΣ║å∩╝ëπÇülib/man/msvc/lib/x64/um/hbaapi.lib∩╝êµûçΣ╗╢Σ╕ìΦºüΣ║å∩╝ëπÇülib/man/msvc/lib/x64/um/hhsetup.lib∩╝êµûçΣ╗╢Σ╕ìΦºüΣ║å∩╝ëπÇülib/man/msvc/lib/x64/um/hid.lib∩╝êµûçΣ╗╢Σ╕ìΦºüΣ║å∩╝ëπÇülib/man/msvc/lib/x64/um/HLink.Lib∩╝êµûçΣ╗╢Σ╕ìΦºüΣ║å∩╝ëπÇülib/man/msvc/lib/x64/um/hrtfapo.lib∩╝êµûçΣ╗╢Σ╕ìΦºüΣ║å∩╝ëπÇülib/man/msvc/lib/x64/um/Htmlhelp.Lib∩╝êµûçΣ╗╢Σ╕ìΦºüΣ║å∩╝ëπÇülib/man/msvc/lib/x64/um/httpapi.lib∩╝êµûçΣ╗╢Σ╕ìΦºüΣ║å∩╝ëπÇülib/man/msvc/lib/x64/um/HwReqChk.lib∩╝êµûçΣ╗╢Σ╕ìΦºüΣ║å∩╝ëπÇülib/man/msvc/lib/x64/um/iashlpr.lib∩╝êµûçΣ╗╢Σ╕ìΦºüΣ║å∩╝ëπÇülib/man/msvc/lib/x64/um/Icm32.Lib∩╝êµûçΣ╗╢Σ╕ìΦºüΣ║å∩╝ëπÇülib/man/msvc/lib/x64/um/Icmui.Lib∩╝êµûçΣ╗╢Σ╕ìΦºüΣ║å∩╝ëπÇülib/man/msvc/lib/x64/um/icu.lib∩╝êµûçΣ╗╢Σ╕ìΦºüΣ║å∩╝ëπÇülib/man/msvc/lib/x64/um/icuin.Lib∩╝êµûçΣ╗╢Σ╕ìΦºüΣ║å∩╝ëπÇülib/man/msvc/lib/x64/um/icuuc.lib∩╝êµûçΣ╗╢Σ╕ìΦºüΣ║å∩╝ëπÇülib/man/msvc/lib/x64/um/IEPMAPI.Lib∩╝êµûçΣ╗╢Σ╕ìΦºüΣ║å∩╝ëπÇülib/man/msvc/lib/x64/um/iesetup.lib∩╝êµûçΣ╗╢Σ╕ìΦºüΣ║å∩╝ëπÇülib/man/msvc/lib/x64/um/ImageHlp.Lib∩╝êµûçΣ╗╢Σ╕ìΦºüΣ║å∩╝ëπÇülib/man/msvc/lib/x64/um/imgutil.Lib∩╝êµûçΣ╗╢Σ╕ìΦºüΣ║å∩╝ëπÇülib/man/msvc/lib/x64/um/Imm32.Lib∩╝êµûçΣ╗╢Σ╕ìΦºüΣ║å∩╝ëπÇülib/man/msvc/lib/x64/um/infocardapi.Lib∩╝êµûçΣ╗╢Σ╕ìΦºüΣ║å∩╝ëπÇülib/man/msvc/lib/x64/um/inkobjcore.lib∩╝êµûçΣ╗╢Σ╕ìΦºüΣ║å∩╝ëπÇülib/man/msvc/lib/x64/um/inseng.lib∩╝êµûçΣ╗╢Σ╕ìΦºüΣ║å∩╝ëπÇülib/man/msvc/lib/x64/um/iphlpapi.lib∩╝êµûçΣ╗╢Σ╕ìΦºüΣ║å∩╝ëπÇülib/man/msvc/lib/x64/um/Iprop.Lib∩╝êµûçΣ╗╢Σ╕ìΦºüΣ║å∩╝ëπÇülib/man/msvc/lib/x64/um/iscsidsc.lib∩╝êµûçΣ╗╢Σ╕ìΦºüΣ║å∩╝ëπÇülib/man/msvc/lib/x64/um/IsolatedWindowsEnvironmentUtils.lib∩╝êµûçΣ╗╢Σ╕ìΦºüΣ║å∩╝ëπÇülib/man/msvc/lib/x64/um/jsrt.lib∩╝êµûçΣ╗╢Σ╕ìΦºüΣ║å∩╝ëπÇülib/man/msvc/lib/x64/um/kerbcli.lib∩╝êµûçΣ╗╢Σ╕ìΦºüΣ║å∩╝ëπÇülib/man/msvc/lib/x64/um/kernel32.Lib∩╝êµûçΣ╗╢Σ╕ìΦºüΣ║å∩╝ëπÇülib/man/msvc/lib/x64/um/keycredmgr.lib∩╝êµûçΣ╗╢Σ╕ìΦºüΣ║å∩╝ëπÇülib/man/msvc/lib/x64/um/KSProxy.Lib∩╝êµûçΣ╗╢Σ╕ìΦºüΣ║å∩╝ëπÇülib/man/msvc/lib/x64/um/ksuser.lib∩╝êµûçΣ╗╢Σ╕ìΦºüΣ║å∩╝ëπÇülib/man/msvc/lib/x64/um/ktmw32.lib∩╝êµûçΣ╗╢Σ╕ìΦºüΣ║å∩╝ëπÇülib/man/msvc/lib/x64/um/lamparray.lib∩╝êµûçΣ╗╢Σ╕ìΦºüΣ║å∩╝ëπÇülib/man/msvc/lib/x64/um/LicenseProtection.Lib∩╝êµûçΣ╗╢Σ╕ìΦºüΣ║å∩╝ëπÇülib/man/msvc/lib/x64/um/LoadPerf.Lib∩╝êµûçΣ╗╢Σ╕ìΦºüΣ║å∩╝ëπÇülib/man/msvc/lib/x64/um/locationapi.lib∩╝êµûçΣ╗╢Σ╕ìΦºüΣ║å∩╝ëπÇülib/man/msvc/lib/x64/um/Lz32.Lib∩╝êµûçΣ╗╢Σ╕ìΦºüΣ║å∩╝ëπÇülib/man/msvc/lib/x64/um/magnification.lib∩╝êµûçΣ╗╢Σ╕ìΦºüΣ║å∩╝ëπÇülib/man/msvc/lib/x64/um/MAPI32.Lib∩╝êµûçΣ╗╢Σ╕ìΦºüΣ║å∩╝ëπÇülib/man/msvc/lib/x64/um/mbnapi_uuid.lib∩╝êµûçΣ╗╢Σ╕ìΦºüΣ║å∩╝ëπÇülib/man/msvc/lib/x64/um/mciole32.lib∩╝êµûçΣ╗╢Σ╕ìΦºüΣ║å∩╝ëπÇülib/man/msvc/lib/x64/um/mdmlocalmanagement.lib∩╝êµûçΣ╗╢Σ╕ìΦºüΣ║å∩╝ëπÇülib/man/msvc/lib/x64/um/MDMRegistration.lib∩╝êµûçΣ╗╢Σ╕ìΦºüΣ║å∩╝ëπÇülib/man/msvc/lib/x64/um/Mf.lib∩╝êµûçΣ╗╢Σ╕ìΦºüΣ║å∩╝ëπÇülib/man/msvc/lib/x64/um/Mfcore.lib∩╝êµûçΣ╗╢Σ╕ìΦºüΣ║å∩╝ëπÇülib/man/msvc/lib/x64/um/Mfplat.lib∩╝êµûçΣ╗╢Σ╕ìΦºüΣ║å∩╝ëπÇülib/man/msvc/lib/x64/um/mfplay.lib∩╝êµûçΣ╗╢Σ╕ìΦºüΣ║å∩╝ëπÇülib/man/msvc/lib/x64/um/mfreadwrite.lib∩╝êµûçΣ╗╢Σ╕ìΦºüΣ║å∩╝ëπÇülib/man/msvc/lib/x64/um/mfsensorgroup.lib∩╝êµûçΣ╗╢Σ╕ìΦºüΣ║å∩╝ëπÇülib/man/msvc/lib/x64/um/Mfsrcsnk.lib∩╝êµûçΣ╗╢Σ╕ìΦºüΣ║å∩╝ëπÇülib/man/msvc/lib/x64/um/mfuuid.lib∩╝êµûçΣ╗╢Σ╕ìΦºüΣ║å∩╝ëπÇülib/man/msvc/lib/x64/um/MgmtAPI.Lib∩╝êµûçΣ╗╢Σ╕ìΦºüΣ║å∩╝ëπÇülib/man/msvc/lib/x64/um/mi.lib∩╝êµûçΣ╗╢Σ╕ìΦºüΣ║å∩╝ëπÇülib/man/msvc/lib/x64/um/mincore.lib∩╝êµûçΣ╗╢Σ╕ìΦºüΣ║å∩╝ëπÇülib/man/msvc/lib/x64/um/mincore_downlevel.lib∩╝êµûçΣ╗╢Σ╕ìΦºüΣ║å∩╝ëπÇülib/man/msvc/lib/x64/um/MMC.Lib∩╝êµûçΣ╗╢Σ╕ìΦºüΣ║å∩╝ëπÇülib/man/msvc/lib/x64/um/mmdevapi.lib∩╝êµûçΣ╗╢Σ╕ìΦºüΣ║å∩╝ëπÇülib/man/msvc/lib/x64/um/Mpr.Lib∩╝êµûçΣ╗╢Σ╕ìΦºüΣ║å∩╝ëπÇülib/man/msvc/lib/x64/um/Mprapi.Lib∩╝êµûçΣ╗╢Σ╕ìΦºüΣ║å∩╝ëπÇülib/man/msvc/lib/x64/um/mprsnap.lib∩╝êµûçΣ╗╢Σ╕ìΦºüΣ║å∩╝ëπÇülib/man/msvc/lib/x64/um/MqOA.Lib∩╝êµûçΣ╗╢Σ╕ìΦºüΣ║å∩╝ëπÇülib/man/msvc/lib/x64/um/MqRt.Lib∩╝êµûçΣ╗╢Σ╕ìΦºüΣ║å∩╝ëπÇülib/man/msvc/lib/x64/um/MrmSupport.lib∩╝êµûçΣ╗╢Σ╕ìΦºüΣ║å∩╝ëπÇülib/man/msvc/lib/x64/um/msaatext.lib∩╝êµûçΣ╗╢Σ╕ìΦºüΣ║å∩╝ëπÇülib/man/msvc/lib/x64/um/MSAcm32.Lib∩╝êµûçΣ╗╢Σ╕ìΦºüΣ║å∩╝ëπÇülib/man/msvc/lib/x64/um/Mscms.Lib∩╝êµûçΣ╗╢Σ╕ìΦºüΣ║å∩╝ëπÇülib/man/msvc/lib/x64/um/MsCtfMonitor.lib∩╝êµûçΣ╗╢Σ╕ìΦºüΣ║å∩╝ëπÇülib/man/msvc/lib/x64/um/msdasc.lib∩╝êµûçΣ╗╢Σ╕ìΦºüΣ║å∩╝ëπÇülib/man/msvc/lib/x64/um/msdelta.lib∩╝êµûçΣ╗╢Σ╕ìΦºüΣ║å∩╝ëπÇülib/man/msvc/lib/x64/um/msdmo.lib∩╝êµûçΣ╗╢Σ╕ìΦºüΣ║å∩╝ëπÇülib/man/msvc/lib/x64/um/msdrm.lib∩╝êµûçΣ╗╢Σ╕ìΦºüΣ║å∩╝ëπÇülib/man/msvc/lib/x64/um/Msi.Lib∩╝êµûçΣ╗╢Σ╕ìΦºüΣ║å∩╝ëπÇülib/man/msvc/lib/x64/um/MSImg32.Lib∩╝êµûçΣ╗╢Σ╕ìΦºüΣ║å∩╝ëπÇülib/man/msvc/lib/x64/um/mspatcha.lib∩╝êµûçΣ╗╢Σ╕ìΦºüΣ║å∩╝ëπÇülib/man/msvc/lib/x64/um/mspatchc.lib∩╝êµûçΣ╗╢Σ╕ìΦºüΣ║å∩╝ëπÇülib/man/msvc/lib/x64/um/mspbase.lib∩╝êµûçΣ╗╢Σ╕ìΦºüΣ║å∩╝ëπÇülib/man/msvc/lib/x64/um/msports.lib∩╝êµûçΣ╗╢Σ╕ìΦºüΣ║å∩╝ëπÇülib/man/msvc/lib/x64/um/MSRating.Lib∩╝êµûçΣ╗╢Σ╕ìΦºüΣ║å∩╝ëπÇülib/man/msvc/lib/x64/um/MSTask.Lib∩╝êµûçΣ╗╢Σ╕ìΦºüΣ║å∩╝ëπÇülib/man/msvc/lib/x64/um/msv1_0.lib∩╝êµûçΣ╗╢Σ╕ìΦºüΣ║å∩╝ëπÇülib/man/msvc/lib/x64/um/msvfw32.Lib∩╝êµûçΣ╗╢Σ╕ìΦºüΣ║å∩╝ëπÇülib/man/msvc/lib/x64/um/MsWSock.Lib∩╝êµûçΣ╗╢Σ╕ìΦºüΣ║å∩╝ëπÇülib/man/msvc/lib/x64/um/MsXml2.Lib∩╝êµûçΣ╗╢Σ╕ìΦºüΣ║å∩╝ëπÇülib/man/msvc/lib/x64/um/msxml6.lib∩╝êµûçΣ╗╢Σ╕ìΦºüΣ║å∩╝ëπÇülib/man/msvc/lib/x64/um/Mtx.Lib∩╝êµûçΣ╗╢Σ╕ìΦºüΣ║å∩╝ëπÇülib/man/msvc/lib/x64/um/mtxdm.lib∩╝êµûçΣ╗╢Σ╕ìΦºüΣ║å∩╝ëπÇülib/man/msvc/lib/x64/um/muiload.lib∩╝êµûçΣ╗╢Σ╕ìΦºüΣ║å∩╝ëπÇülib/man/msvc/lib/x64/um/nanosrv.lib∩╝êµûçΣ╗╢Σ╕ìΦºüΣ║å∩╝ëπÇülib/man/msvc/lib/x64/um/ncrypt.lib∩╝êµûçΣ╗╢Σ╕ìΦºüΣ║å∩╝ëπÇülib/man/msvc/lib/x64/um/nddeapi.lib∩╝êµûçΣ╗╢Σ╕ìΦºüΣ║å∩╝ëπÇülib/man/msvc/lib/x64/um/ndfapi.lib∩╝êµûçΣ╗╢Σ╕ìΦºüΣ║å∩╝ëπÇülib/man/msvc/lib/x64/um/ndproxystub.lib∩╝êµûçΣ╗╢Σ╕ìΦºüΣ║å∩╝ëπÇülib/man/msvc/lib/x64/um/NetAPI32.Lib∩╝êµûçΣ╗╢Σ╕ìΦºüΣ║å∩╝ëπÇülib/man/msvc/lib/x64/um/netlib.lib∩╝êµûçΣ╗╢Σ╕ìΦºüΣ║å∩╝ëπÇülib/man/msvc/lib/x64/um/NetSh.Lib∩╝êµûçΣ╗╢Σ╕ìΦºüΣ║å∩╝ëπÇülib/man/msvc/lib/x64/um/newdev.lib∩╝êµûçΣ╗╢Σ╕ìΦºüΣ║å∩╝ëπÇülib/man/msvc/lib/x64/um/ninput.lib∩╝êµûçΣ╗╢Σ╕ìΦºüΣ║å∩╝ëπÇülib/man/msvc/lib/x64/um/normaliz.lib∩╝êµûçΣ╗╢Σ╕ìΦºüΣ║å∩╝ëπÇülib/man/msvc/lib/x64/um/nt.lib∩╝êµûçΣ╗╢Σ╕ìΦºüΣ║å∩╝ëπÇülib/man/msvc/lib/x64/um/ntdll.lib∩╝êµûçΣ╗╢Σ╕ìΦºüΣ║å∩╝ëπÇülib/man/msvc/lib/x64/um/ntdsa.lib∩╝êµûçΣ╗╢Σ╕ìΦºüΣ║å∩╝ëπÇülib/man/msvc/lib/x64/um/NtDsAPI.Lib∩╝êµûçΣ╗╢Σ╕ìΦºüΣ║å∩╝ëπÇülib/man/msvc/lib/x64/um/ntdsatq.lib∩╝êµûçΣ╗╢Σ╕ìΦºüΣ║å∩╝ëπÇülib/man/msvc/lib/x64/um/ntdsetup.lib∩╝êµûçΣ╗╢Σ╕ìΦºüΣ║å∩╝ëπÇülib/man/msvc/lib/x64/um/ntfrsapi.lib∩╝êµûçΣ╗╢Σ╕ìΦºüΣ║å∩╝ëπÇülib/man/msvc/lib/x64/um/ntlanman.lib∩╝êµûçΣ╗╢Σ╕ìΦºüΣ║å∩╝ëπÇülib/man/msvc/lib/x64/um/ntmarta.lib∩╝êµûçΣ╗╢Σ╕ìΦºüΣ║å∩╝ëπÇülib/man/msvc/lib/x64/um/NtQuery.Lib∩╝êµûçΣ╗╢Σ╕ìΦºüΣ║å∩╝ëπÇülib/man/msvc/lib/x64/um/ntstc_libcmt.lib∩╝êµûçΣ╗╢Σ╕ìΦºüΣ║å∩╝ëπÇülib/man/msvc/lib/x64/um/ntstc_msvcrt.lib∩╝êµûçΣ╗╢Σ╕ìΦºüΣ║å∩╝ëπÇülib/man/msvc/lib/x64/um/objsel.lib∩╝êµûçΣ╗╢Σ╕ìΦºüΣ║å∩╝ëπÇülib/man/msvc/lib/x64/um/odbc32.lib∩╝êµûçΣ╗╢Σ╕ìΦºüΣ║å∩╝ëπÇülib/man/msvc/lib/x64/um/odbcbcp.lib∩╝êµûçΣ╗╢Σ╕ìΦºüΣ║å∩╝ëπÇülib/man/msvc/lib/x64/um/odbccp32.lib∩╝êµûçΣ╗╢Σ╕ìΦºüΣ║å∩╝ëπÇülib/man/msvc/lib/x64/um/OemLicense.lib∩╝êµûçΣ╗╢Σ╕ìΦºüΣ║å∩╝ëπÇülib/man/msvc/lib/x64/um/Ole32.Lib∩╝êµûçΣ╗╢Σ╕ìΦºüΣ║å∩╝ëπÇülib/man/msvc/lib/x64/um/OleAcc.Lib∩╝êµûçΣ╗╢Σ╕ìΦºüΣ║å∩╝ëπÇülib/man/msvc/lib/x64/um/OleAut32.Lib∩╝êµûçΣ╗╢Σ╕ìΦºüΣ║å∩╝ëπÇülib/man/msvc/lib/x64/um/olecli32.lib∩╝êµûçΣ╗╢Σ╕ìΦºüΣ║å∩╝ëπÇülib/man/msvc/lib/x64/um/oledb.lib∩╝êµûçΣ╗╢Σ╕ìΦºüΣ║å∩╝ëπÇülib/man/msvc/lib/x64/um/OleDlg.Lib∩╝êµûçΣ╗╢Σ╕ìΦºüΣ║å∩╝ëπÇülib/man/msvc/lib/x64/um/olesvr32.lib∩╝êµûçΣ╗╢Σ╕ìΦºüΣ║å∩╝ëπÇülib/man/msvc/lib/x64/um/ondemandconnroutehelper.lib∩╝êµûçΣ╗╢Σ╕ìΦºüΣ║å∩╝ëπÇülib/man/msvc/lib/x64/um/OneCore.Lib∩╝êµûçΣ╗╢Σ╕ìΦºüΣ║å∩╝ëπÇülib/man/msvc/lib/x64/um/OneCoreUAP.Lib∩╝êµûçΣ╗╢Σ╕ìΦºüΣ║å∩╝ëπÇülib/man/msvc/lib/x64/um/OneCoreUAP_apiset.Lib∩╝êµûçΣ╗╢Σ╕ìΦºüΣ║å∩╝ëπÇülib/man/msvc/lib/x64/um/OneCoreUAP_downlevel.Lib∩╝êµûçΣ╗╢Σ╕ìΦºüΣ║å∩╝ëπÇülib/man/msvc/lib/x64/um/OneCore_apiset.Lib∩╝êµûçΣ╗╢Σ╕ìΦºüΣ║å∩╝ëπÇülib/man/msvc/lib/x64/um/OneCore_downlevel.Lib∩╝êµûçΣ╗╢Σ╕ìΦºüΣ║å∩╝ëπÇülib/man/msvc/lib/x64/um/OpenGL32.Lib∩╝êµûçΣ╗╢Σ╕ìΦºüΣ║å∩╝ëπÇülib/man/msvc/lib/x64/um/opmxbox.Lib∩╝êµûçΣ╗╢Σ╕ìΦºüΣ║å∩╝ëπÇülib/man/msvc/lib/x64/um/osptk.lib∩╝êµûçΣ╗╢Σ╕ìΦºüΣ║å∩╝ëπÇülib/man/msvc/lib/x64/um/pathcch.lib∩╝êµûçΣ╗╢Σ╕ìΦºüΣ║å∩╝ëπÇülib/man/msvc/lib/x64/um/Pdh.Lib∩╝êµûçΣ╗╢Σ╕ìΦºüΣ║å∩╝ëπÇülib/man/msvc/lib/x64/um/PeerDist.lib∩╝êµûçΣ╗╢Σ╕ìΦºüΣ║å∩╝ëπÇülib/man/msvc/lib/x64/um/PhotoAcquireUID.lib∩╝êµûçΣ╗╢Σ╕ìΦºüΣ║å∩╝ëπÇülib/man/msvc/lib/x64/um/PortableDeviceGuids.lib∩╝êµûçΣ╗╢Σ╕ìΦºüΣ║å∩╝ëπÇülib/man/msvc/lib/x64/um/powrprof.lib∩╝êµûçΣ╗╢Σ╕ìΦºüΣ║å∩╝ëπÇülib/man/msvc/lib/x64/um/prntvpt.lib∩╝êµûçΣ╗╢Σ╕ìΦºüΣ║å∩╝ëπÇülib/man/msvc/lib/x64/um/ProjectedFSLib.lib∩╝êµûçΣ╗╢Σ╕ìΦºüΣ║å∩╝ëπÇülib/man/msvc/lib/x64/um/propsys.lib∩╝êµûçΣ╗╢Σ╕ìΦºüΣ║å∩╝ëπÇülib/man/msvc/lib/x64/um/psapi.lib∩╝êµûçΣ╗╢Σ╕ìΦºüΣ║å∩╝ëπÇülib/man/msvc/lib/x64/um/quartz.lib∩╝êµûçΣ╗╢Σ╕ìΦºüΣ║å∩╝ëπÇülib/man/msvc/lib/x64/um/query.lib∩╝êµûçΣ╗╢Σ╕ìΦºüΣ║å∩╝ëπÇülib/man/msvc/lib/x64/um/qwave.lib∩╝êµûçΣ╗╢Σ╕ìΦºüΣ║å∩╝ëπÇülib/man/msvc/lib/x64/um/RASAPI32.Lib∩╝êµûçΣ╗╢Σ╕ìΦºüΣ║å∩╝ëπÇülib/man/msvc/lib/x64/um/RASDlg.Lib∩╝êµûçΣ╗╢Σ╕ìΦºüΣ║å∩╝ëπÇülib/man/msvc/lib/x64/um/rasuser.lib∩╝êµûçΣ╗╢Σ╕ìΦºüΣ║å∩╝ëπÇülib/man/msvc/lib/x64/um/resutils.lib∩╝êµûçΣ╗╢Σ╕ìΦºüΣ║å∩╝ëπÇülib/man/msvc/lib/x64/um/rometadata.lib∩╝êµûçΣ╗╢Σ╕ìΦºüΣ║å∩╝ëπÇülib/man/msvc/lib/x64/um/rpcexts.lib∩╝êµûçΣ╗╢Σ╕ìΦºüΣ║å∩╝ëπÇülib/man/msvc/lib/x64/um/Rpcns4.Lib∩╝êµûçΣ╗╢Σ╕ìΦºüΣ║å∩╝ëπÇülib/man/msvc/lib/x64/um/rpcproxy.lib∩╝êµûçΣ╗╢Σ╕ìΦºüΣ║å∩╝ëπÇülib/man/msvc/lib/x64/um/RpcRT4.Lib∩╝êµûçΣ╗╢Σ╕ìΦºüΣ║å∩╝ëπÇülib/man/msvc/lib/x64/um/rpcutil.lib∩╝êµûçΣ╗╢Σ╕ìΦºüΣ║å∩╝ëπÇülib/man/msvc/lib/x64/um/rstrtmgr.lib∩╝êµûçΣ╗╢Σ╕ìΦºüΣ║å∩╝ëπÇülib/man/msvc/lib/x64/um/Rtm.Lib∩╝êµûçΣ╗╢Σ╕ìΦºüΣ║å∩╝ëπÇülib/man/msvc/lib/x64/um/rtutils.lib∩╝êµûçΣ╗╢Σ╕ìΦºüΣ║å∩╝ëπÇülib/man/msvc/lib/x64/um/RTWorkQ.lib∩╝êµûçΣ╗╢Σ╕ìΦºüΣ║å∩╝ëπÇülib/man/msvc/lib/x64/um/runtimeobject.lib∩╝êµûçΣ╗╢Σ╕ìΦºüΣ║å∩╝ëπÇülib/man/msvc/lib/x64/um/samlib.lib∩╝êµûçΣ╗╢Σ╕ìΦºüΣ║å∩╝ëπÇülib/man/msvc/lib/x64/um/samsrv.lib∩╝êµûçΣ╗╢Σ╕ìΦºüΣ║å∩╝ëπÇülib/man/msvc/lib/x64/um/SAPI.Lib∩╝êµûçΣ╗╢Σ╕ìΦºüΣ║å∩╝ëπÇülib/man/msvc/lib/x64/um/sas.lib∩╝êµûçΣ╗╢Σ╕ìΦºüΣ║å∩╝ëπÇülib/man/msvc/lib/x64/um/sbtsv.lib∩╝êµûçΣ╗╢Σ╕ìΦºüΣ║å∩╝ëπÇülib/man/msvc/lib/x64/um/SCardDlg.Lib∩╝êµûçΣ╗╢Σ╕ìΦºüΣ║å∩╝ëπÇülib/man/msvc/lib/x64/um/scecli.lib∩╝êµûçΣ╗╢Σ╕ìΦºüΣ║å∩╝ëπÇülib/man/msvc/lib/x64/um/scesrv.lib∩╝êµûçΣ╗╢Σ╕ìΦºüΣ║å∩╝ëπÇülib/man/msvc/lib/x64/um/schannel.lib∩╝êµûçΣ╗╢Σ╕ìΦºüΣ║å∩╝ëπÇülib/man/msvc/lib/x64/um/ScrnSave.Lib∩╝êµûçΣ╗╢Σ╕ìΦºüΣ║å∩╝ëπÇülib/man/msvc/lib/x64/um/ScrnSavW.Lib∩╝êµûçΣ╗╢Σ╕ìΦºüΣ║å∩╝ëπÇülib/man/msvc/lib/x64/um/SearchSDK.lib∩╝êµûçΣ╗╢Σ╕ìΦºüΣ║å∩╝ëπÇülib/man/msvc/lib/x64/um/Secur32.Lib∩╝êµûçΣ╗╢Σ╕ìΦºüΣ║å∩╝ëπÇülib/man/msvc/lib/x64/um/security.lib∩╝êµûçΣ╗╢Σ╕ìΦºüΣ║å∩╝ëπÇülib/man/msvc/lib/x64/um/sens.lib∩╝êµûçΣ╗╢Σ╕ìΦºüΣ║å∩╝ëπÇülib/man/msvc/lib/x64/um/SensAPI.Lib∩╝êµûçΣ╗╢Σ╕ìΦºüΣ║å∩╝ëπÇülib/man/msvc/lib/x64/um/sensorsapi.lib∩╝êµûçΣ╗╢Σ╕ìΦºüΣ║å∩╝ëπÇülib/man/msvc/lib/x64/um/SensorsUtils.lib∩╝êµûçΣ╗╢Σ╕ìΦºüΣ║å∩╝ëπÇülib/man/msvc/lib/x64/um/SetupAPI.Lib∩╝êµûçΣ╗╢Σ╕ìΦºüΣ║å∩╝ëπÇülib/man/msvc/lib/x64/um/Sfc.Lib∩╝êµûçΣ╗╢Σ╕ìΦºüΣ║å∩╝ëπÇülib/man/msvc/lib/x64/um/shcore.lib∩╝êµûçΣ╗╢Σ╕ìΦºüΣ║å∩╝ëπÇülib/man/msvc/lib/x64/um/shdocvw.lib∩╝êµûçΣ╗╢Σ╕ìΦºüΣ║å∩╝ëπÇülib/man/msvc/lib/x64/um/shell32.lib∩╝êµûçΣ╗╢Σ╕ìΦºüΣ║å∩╝ëπÇülib/man/msvc/lib/x64/um/ShFolder.Lib∩╝êµûçΣ╗╢Σ╕ìΦºüΣ║å∩╝ëπÇülib/man/msvc/lib/x64/um/ShLwApi.Lib∩╝êµûçΣ╗╢Σ╕ìΦºüΣ║å∩╝ëπÇülib/man/msvc/lib/x64/um/slc.lib∩╝êµûçΣ╗╢Σ╕ìΦºüΣ║å∩╝ëπÇülib/man/msvc/lib/x64/um/slcext.lib∩╝êµûçΣ╗╢Σ╕ìΦºüΣ║å∩╝ëπÇülib/man/msvc/lib/x64/um/slwga.lib∩╝êµûçΣ╗╢Σ╕ìΦºüΣ║å∩╝ëπÇülib/man/msvc/lib/x64/um/SnmpAPI.Lib∩╝êµûçΣ╗╢Σ╕ìΦºüΣ║å∩╝ëπÇülib/man/msvc/lib/x64/um/softintrin.lib∩╝êµûçΣ╗╢Σ╕ìΦºüΣ║å∩╝ëπÇülib/man/msvc/lib/x64/um/spoolss.lib∩╝êµûçΣ╗╢Σ╕ìΦºüΣ║å∩╝ëπÇülib/man/msvc/lib/x64/um/SpOrder.Lib∩╝êµûçΣ╗╢Σ╕ìΦºüΣ║å∩╝ëπÇülib/man/msvc/lib/x64/um/SrClient.lib∩╝êµûçΣ╗╢Σ╕ìΦºüΣ║å∩╝ëπÇülib/man/msvc/lib/x64/um/srpapi.lib∩╝êµûçΣ╗╢Σ╕ìΦºüΣ║å∩╝ëπÇülib/man/msvc/lib/x64/um/ssdpapi.lib∩╝êµûçΣ╗╢Σ╕ìΦºüΣ║å∩╝ëπÇülib/man/msvc/lib/x64/um/Sti.Lib∩╝êµûçΣ╗╢Σ╕ìΦºüΣ║å∩╝ëπÇülib/man/msvc/lib/x64/um/strmbase.lib∩╝êµûçΣ╗╢Σ╕ìΦºüΣ║å∩╝ëπÇülib/man/msvc/lib/x64/um/strmiids.lib∩╝êµûçΣ╗╢Σ╕ìΦºüΣ║å∩╝ëπÇülib/man/msvc/lib/x64/um/strsafe.lib∩╝êµûçΣ╗╢Σ╕ìΦºüΣ║å∩╝ëπÇülib/man/msvc/lib/x64/um/structuredquery.lib∩╝êµûçΣ╗╢Σ╕ìΦºüΣ║å∩╝ëπÇülib/man/msvc/lib/x64/um/Svcguid.Lib∩╝êµûçΣ╗╢Σ╕ìΦºüΣ║å∩╝ëπÇülib/man/msvc/lib/x64/um/swdevice.lib∩╝êµûçΣ╗╢Σ╕ìΦºüΣ║å∩╝ëπÇülib/man/msvc/lib/x64/um/synchronization.lib∩╝êµûçΣ╗╢Σ╕ìΦºüΣ║å∩╝ëπÇülib/man/msvc/lib/x64/um/t2embed.lib∩╝êµûçΣ╗╢Σ╕ìΦºüΣ║å∩╝ëπÇülib/man/msvc/lib/x64/um/Tapi32.Lib∩╝êµûçΣ╗╢Σ╕ìΦºüΣ║å∩╝ëπÇülib/man/msvc/lib/x64/um/tapi32l.lib∩╝êµûçΣ╗╢Σ╕ìΦºüΣ║å∩╝ëπÇülib/man/msvc/lib/x64/um/taskschd.lib∩╝êµûçΣ╗╢Σ╕ìΦºüΣ║å∩╝ëπÇülib/man/msvc/lib/x64/um/tbs.lib∩╝êµûçΣ╗╢Σ╕ìΦºüΣ║å∩╝ëπÇülib/man/msvc/lib/x64/um/tdh.lib∩╝êµûçΣ╗╢Σ╕ìΦºüΣ║å∩╝ëπÇülib/man/msvc/lib/x64/um/tokenbinding.lib∩╝êµûçΣ╗╢Σ╕ìΦºüΣ║å∩╝ëπÇülib/man/msvc/lib/x64/um/Traffic.Lib∩╝êµûçΣ╗╢Σ╕ìΦºüΣ║å∩╝ëπÇülib/man/msvc/lib/x64/um/TranscodeImageUID.lib∩╝êµûçΣ╗╢Σ╕ìΦºüΣ║å∩╝ëπÇülib/man/msvc/lib/x64/um/tsec.lib∩╝êµûçΣ╗╢Σ╕ìΦºüΣ║å∩╝ëπÇülib/man/msvc/lib/x64/um/tspubplugincom.lib∩╝êµûçΣ╗╢Σ╕ìΦºüΣ║å∩╝ëπÇülib/man/msvc/lib/x64/um/twinapi.lib∩╝êµûçΣ╗╢Σ╕ìΦºüΣ║å∩╝ëπÇülib/man/msvc/lib/x64/um/txfw32.lib∩╝êµûçΣ╗╢Σ╕ìΦºüΣ║å∩╝ëπÇülib/man/msvc/lib/x64/um/ualapi.lib∩╝êµûçΣ╗╢Σ╕ìΦºüΣ║å∩╝ëπÇülib/man/msvc/lib/x64/um/UIAutomationCore.lib∩╝êµûçΣ╗╢Σ╕ìΦºüΣ║å∩╝ëπÇülib/man/msvc/lib/x64/um/umpdddi.lib∩╝êµûçΣ╗╢Σ╕ìΦºüΣ║å∩╝ëπÇülib/man/msvc/lib/x64/um/Urlmon.Lib∩╝êµûçΣ╗╢Σ╕ìΦºüΣ║å∩╝ëπÇülib/man/msvc/lib/x64/um/User32.Lib∩╝êµûçΣ╗╢Σ╕ìΦºüΣ║å∩╝ëπÇülib/man/msvc/lib/x64/um/UserEnv.Lib∩╝êµûçΣ╗╢Σ╕ìΦºüΣ║å∩╝ëπÇülib/man/msvc/lib/x64/um/USP10.Lib∩╝êµûçΣ╗╢Σ╕ìΦºüΣ║å∩╝ëπÇülib/man/msvc/lib/x64/um/Uuid.Lib∩╝êµûçΣ╗╢Σ╕ìΦºüΣ║å∩╝ëπÇülib/man/msvc/lib/x64/um/Uxtheme.lib∩╝êµûçΣ╗╢Σ╕ìΦºüΣ║å∩╝ëπÇülib/man/msvc/lib/x64/um/vccomsup.lib∩╝êµûçΣ╗╢Σ╕ìΦºüΣ║å∩╝ëπÇülib/man/msvc/lib/x64/um/vds_uuid.lib∩╝êµûçΣ╗╢Σ╕ìΦºüΣ║å∩╝ëπÇülib/man/msvc/lib/x64/um/veinterop.lib∩╝êµûçΣ╗╢Σ╕ìΦºüΣ║å∩╝ëπÇülib/man/msvc/lib/x64/um/Version.Lib∩╝êµûçΣ╗╢Σ╕ìΦºüΣ║å∩╝ëπÇülib/man/msvc/lib/x64/um/vertdll.lib∩╝êµûçΣ╗╢Σ╕ìΦºüΣ║å∩╝ëπÇülib/man/msvc/lib/x64/um/Vfw32.Lib∩╝êµûçΣ╗╢Σ╕ìΦºüΣ║å∩╝ëπÇülib/man/msvc/lib/x64/um/Virtdisk.Lib∩╝êµûçΣ╗╢Σ╕ìΦºüΣ║å∩╝ëπÇülib/man/msvc/lib/x64/um/vmdevicehost.lib∩╝êµûçΣ╗╢Σ╕ìΦºüΣ║å∩╝ëπÇülib/man/msvc/lib/x64/um/vmsavedstatedumpprovider.lib∩╝êµûçΣ╗╢Σ╕ìΦºüΣ║å∩╝ëπÇülib/man/msvc/lib/x64/um/volatileaccessu.lib∩╝êµûçΣ╗╢Σ╕ìΦºüΣ║å∩╝ëπÇülib/man/msvc/lib/x64/um/vscmgr.lib∩╝êµûçΣ╗╢Σ╕ìΦºüΣ║å∩╝ëπÇülib/man/msvc/lib/x64/um/vssapi.lib∩╝êµûçΣ╗╢Σ╕ìΦºüΣ║å∩╝ëπÇülib/man/msvc/lib/x64/um/vss_uuid.lib∩╝êµûçΣ╗╢Σ╕ìΦºüΣ║å∩╝ëπÇülib/man/msvc/lib/x64/um/vstorinterface.lib∩╝êµûçΣ╗╢Σ╕ìΦºüΣ║å∩╝ëπÇülib/man/msvc/lib/x64/um/wbemuuid.lib∩╝êµûçΣ╗╢Σ╕ìΦºüΣ║å∩╝ëπÇülib/man/msvc/lib/x64/um/wcmapi.lib∩╝êµûçΣ╗╢Σ╕ìΦºüΣ║å∩╝ëπÇülib/man/msvc/lib/x64/um/wcmguid.lib∩╝êµûçΣ╗╢Σ╕ìΦºüΣ║å∩╝ëπÇülib/man/msvc/lib/x64/um/wdsbp.lib∩╝êµûçΣ╗╢Σ╕ìΦºüΣ║å∩╝ëπÇülib/man/msvc/lib/x64/um/wdsClientAPI.LIB∩╝êµûçΣ╗╢Σ╕ìΦºüΣ║å∩╝ëπÇülib/man/msvc/lib/x64/um/wdsmc.lib∩╝êµûçΣ╗╢Σ╕ìΦºüΣ║å∩╝ëπÇülib/man/msvc/lib/x64/um/wdspxe.lib∩╝êµûçΣ╗╢Σ╕ìΦºüΣ║å∩╝ëπÇülib/man/msvc/lib/x64/um/wdstptc.lib∩╝êµûçΣ╗╢Σ╕ìΦºüΣ║å∩╝ëπÇülib/man/msvc/lib/x64/um/webauthn.lib∩╝êµûçΣ╗╢Σ╕ìΦºüΣ║å∩╝ëπÇülib/man/msvc/lib/x64/um/WebServices.lib∩╝êµûçΣ╗╢Σ╕ìΦºüΣ║å∩╝ëπÇülib/man/msvc/lib/x64/um/websocket.lib∩╝êµûçΣ╗╢Σ╕ìΦºüΣ║å∩╝ëπÇülib/man/msvc/lib/x64/um/wecapi.lib∩╝êµûçΣ╗╢Σ╕ìΦºüΣ║å∩╝ëπÇülib/man/msvc/lib/x64/um/Wer.lib∩╝êµûçΣ╗╢Σ╕ìΦºüΣ║å∩╝ëπÇülib/man/msvc/lib/x64/um/wevtapi.lib∩╝êµûçΣ╗╢Σ╕ìΦºüΣ║å∩╝ëπÇülib/man/msvc/lib/x64/um/WiaGuid.Lib∩╝êµûçΣ╗╢Σ╕ìΦºüΣ║å∩╝ëπÇülib/man/msvc/lib/x64/um/wiaservc.lib∩╝êµûçΣ╗╢Σ╕ìΦºüΣ║å∩╝ëπÇülib/man/msvc/lib/x64/um/wiautil.lib∩╝êµûçΣ╗╢Σ╕ìΦºüΣ║å∩╝ëπÇülib/man/msvc/lib/x64/um/WinBio.lib∩╝êµûçΣ╗╢Σ╕ìΦºüΣ║å∩╝ëπÇülib/man/msvc/lib/x64/um/windows.ai.machinelearning.lib∩╝êµûçΣ╗╢Σ╕ìΦºüΣ║å∩╝ëπÇülib/man/msvc/lib/x64/um/windows.data.pdf.lib∩╝êµûçΣ╗╢Σ╕ìΦºüΣ║å∩╝ëπÇülib/man/msvc/lib/x64/um/windows.media.mediacontrol.lib∩╝êµûçΣ╗╢Σ╕ìΦºüΣ║å∩╝ëπÇülib/man/msvc/lib/x64/um/windows.networking.lib∩╝êµûçΣ╗╢Σ╕ìΦºüΣ║å∩╝ëπÇülib/man/msvc/lib/x64/um/windows.ui.lib∩╝êµûçΣ╗╢Σ╕ìΦºüΣ║å∩╝ëπÇülib/man/msvc/lib/x64/um/WindowsApp.lib∩╝êµûçΣ╗╢Σ╕ìΦºüΣ║å∩╝ëπÇülib/man/msvc/lib/x64/um/WindowsApp_downlevel.lib∩╝êµûçΣ╗╢Σ╕ìΦºüΣ║å∩╝ëπÇülib/man/msvc/lib/x64/um/windowscodecs.lib∩╝êµûçΣ╗╢Σ╕ìΦºüΣ║å∩╝ëπÇülib/man/msvc/lib/x64/um/windowscoreheadless.Lib∩╝êµûçΣ╗╢Σ╕ìΦºüΣ║å∩╝ëπÇülib/man/msvc/lib/x64/um/windowscoreheadless_apiset.Lib∩╝êµûçΣ╗╢Σ╕ìΦºüΣ║å∩╝ëπÇülib/man/msvc/lib/x64/um/windowssideshowguids.lib∩╝êµûçΣ╗╢Σ╕ìΦºüΣ║å∩╝ëπÇülib/man/msvc/lib/x64/um/winfax.lib∩╝êµûçΣ╗╢Σ╕ìΦºüΣ║å∩╝ëπÇülib/man/msvc/lib/x64/um/winhttp.lib∩╝êµûçΣ╗╢Σ╕ìΦºüΣ║å∩╝ëπÇülib/man/msvc/lib/x64/um/WinHvEmulation.lib∩╝êµûçΣ╗╢Σ╕ìΦºüΣ║å∩╝ëπÇülib/man/msvc/lib/x64/um/WinHvPlatform.lib∩╝êµûçΣ╗╢Σ╕ìΦºüΣ║å∩╝ëπÇülib/man/msvc/lib/x64/um/wininet.Lib∩╝êµûçΣ╗╢Σ╕ìΦºüΣ║å∩╝ëπÇülib/man/msvc/lib/x64/um/winml.lib∩╝êµûçΣ╗╢Σ╕ìΦºüΣ║å∩╝ëπÇülib/man/msvc/lib/x64/um/WinMM.Lib∩╝êµûçΣ╗╢Σ╕ìΦºüΣ║å∩╝ëπÇülib/man/msvc/lib/x64/um/winsatapi.lib∩╝êµûçΣ╗╢Σ╕ìΦºüΣ║å∩╝ëπÇülib/man/msvc/lib/x64/um/winscard.lib∩╝êµûçΣ╗╢Σ╕ìΦºüΣ║å∩╝ëπÇülib/man/msvc/lib/x64/um/WinSpool.Lib∩╝êµûçΣ╗╢Σ╕ìΦºüΣ║å∩╝ëπÇülib/man/msvc/lib/x64/um/winsqlite3.lib∩╝êµûçΣ╗╢Σ╕ìΦºüΣ║å∩╝ëπÇülib/man/msvc/lib/x64/um/winsta.lib∩╝êµûçΣ╗╢Σ╕ìΦºüΣ║å∩╝ëπÇülib/man/msvc/lib/x64/um/WinStrm.Lib∩╝êµûçΣ╗╢Σ╕ìΦºüΣ║å∩╝ëπÇülib/man/msvc/lib/x64/um/WinTrust.Lib∩╝êµûçΣ╗╢Σ╕ìΦºüΣ║å∩╝ëπÇülib/man/msvc/lib/x64/um/winusb.lib∩╝êµûçΣ╗╢Σ╕ìΦºüΣ║å∩╝ëπÇülib/man/msvc/lib/x64/um/wlanapi.lib∩╝êµûçΣ╗╢Σ╕ìΦºüΣ║å∩╝ëπÇülib/man/msvc/lib/x64/um/wlanui.lib∩╝êµûçΣ╗╢Σ╕ìΦºüΣ║å∩╝ëπÇülib/man/msvc/lib/x64/um/Wldap32.Lib∩╝êµûçΣ╗╢Σ╕ìΦºüΣ║å∩╝ëπÇülib/man/msvc/lib/x64/um/Wldp.Lib∩╝êµûçΣ╗╢Σ╕ìΦºüΣ║å∩╝ëπÇülib/man/msvc/lib/x64/um/wmcodecdspuuid.lib∩╝êµûçΣ╗╢Σ╕ìΦºüΣ║å∩╝ëπÇülib/man/msvc/lib/x64/um/wmip.lib∩╝êµûçΣ╗╢Σ╕ìΦºüΣ║å∩╝ëπÇülib/man/msvc/lib/x64/um/wmiutils.lib∩╝êµûçΣ╗╢Σ╕ìΦºüΣ║å∩╝ëπÇülib/man/msvc/lib/x64/um/wmvcore.lib∩╝êµûçΣ╗╢Σ╕ìΦºüΣ║å∩╝ëπÇülib/man/msvc/lib/x64/um/wnvapi.lib∩╝êµûçΣ╗╢Σ╕ìΦºüΣ║å∩╝ëπÇülib/man/msvc/lib/x64/um/wofutil.lib∩╝êµûçΣ╗╢Σ╕ìΦºüΣ║å∩╝ëπÇülib/man/msvc/lib/x64/um/workspaceax.lib∩╝êµûçΣ╗╢Σ╕ìΦºüΣ║å∩╝ëπÇülib/man/msvc/lib/x64/um/WS2_32.Lib∩╝êµûçΣ╗╢Σ╕ìΦºüΣ║å∩╝ëπÇülib/man/msvc/lib/x64/um/wsbapp_uuid.Lib∩╝êµûçΣ╗╢Σ╕ìΦºüΣ║å∩╝ëπÇülib/man/msvc/lib/x64/um/wsbonline.lib∩╝êµûçΣ╗╢Σ╕ìΦºüΣ║å∩╝ëπÇülib/man/msvc/lib/x64/um/wscapi.lib∩╝êµûçΣ╗╢Σ╕ìΦºüΣ║å∩╝ëπÇülib/man/msvc/lib/x64/um/wsclient.lib∩╝êµûçΣ╗╢Σ╕ìΦºüΣ║å∩╝ëπÇülib/man/msvc/lib/x64/um/wsdapi.lib∩╝êµûçΣ╗╢Σ╕ìΦºüΣ║å∩╝ëπÇülib/man/msvc/lib/x64/um/wsmsvc.lib∩╝êµûçΣ╗╢Σ╕ìΦºüΣ║å∩╝ëπÇülib/man/msvc/lib/x64/um/WSnmp32.Lib∩╝êµûçΣ╗╢Σ╕ìΦºüΣ║å∩╝ëπÇülib/man/msvc/lib/x64/um/WSock32.Lib∩╝êµûçΣ╗╢Σ╕ìΦºüΣ║å∩╝ëπÇülib/man/msvc/lib/x64/um/WtsApi32.Lib∩╝êµûçΣ╗╢Σ╕ìΦºüΣ║å∩╝ëπÇülib/man/msvc/lib/x64/um/wuguid.lib∩╝êµûçΣ╗╢Σ╕ìΦºüΣ║å∩╝ëπÇülib/man/msvc/lib/x64/um/xapobase.lib∩╝êµûçΣ╗╢Σ╕ìΦºüΣ║å∩╝ëπÇülib/man/msvc/lib/x64/um/xapobase2_8.lib∩╝êµûçΣ╗╢Σ╕ìΦºüΣ║å∩╝ëπÇülib/man/msvc/lib/x64/um/xaswitch.lib∩╝êµûçΣ╗╢Σ╕ìΦºüΣ║å∩╝ëπÇülib/man/msvc/lib/x64/um/xaudio2.lib∩╝êµûçΣ╗╢Σ╕ìΦºüΣ║å∩╝ëπÇülib/man/msvc/lib/x64/um/xaudio2_8.lib∩╝êµûçΣ╗╢Σ╕ìΦºüΣ║å∩╝ëπÇülib/man/msvc/lib/x64/um/xinput.lib∩╝êµûçΣ╗╢Σ╕ìΦºüΣ║å∩╝ëπÇülib/man/msvc/lib/x64/um/Xinput9_1_0.lib∩╝êµûçΣ╗╢Σ╕ìΦºüΣ║å∩╝ëπÇülib/man/msvc/lib/x64/um/xinputuap.lib∩╝êµûçΣ╗╢Σ╕ìΦºüΣ║å∩╝ëπÇülib/man/msvc/lib/x64/um/xmllite.lib∩╝êµûçΣ╗╢Σ╕ìΦºüΣ║å∩╝ëπÇülib/man/msvc/lib/x64/um/xolehlp.lib∩╝êµûçΣ╗╢Σ╕ìΦºüΣ║å∩╝ëπÇülib/man/msvc/lib/x64/um/xpsdocumenttargetprint.lib∩╝êµûçΣ╗╢Σ╕ìΦºüΣ║å∩╝ëπÇülib/man/msvc/lib/x64/um/xpsprint.lib∩╝êµûçΣ╗╢Σ╕ìΦºüΣ║å∩╝ëπÇülib/man/llvm/bin/is-QH0SKEMSZ6.tmp∩╝êµ£¬σêùσàÑ manifest τÜäΘó¥σñûµûçΣ╗╢∩╝ë"
+                                                                                ],
+                                                                      "exit":  1
+                                                                  },
+                                                       "startmenu":  [
+
+                                                                     ],
+                                                       "uninstallReg":  [
+
+                                                                        ],
+                                                       "pathMan":  [
+
+                                                                   ]
+                                                   },
+                                          "killed":  [
+                                                         "ManLang-Setup-C3-0.1.0-x64:7840",
+                                                         "ManLang-Setup-C3-0.1.0-x64.tmp:6260"
+                                                     ]
+                                      },
+                  "B04_reinstall":  {
+                                        "run":  {
+                                                    "exit":  0,
+                                                    "err":  ""
+                                                },
+                                        "snap":  {
+                                                     "prefix":  true,
+                                                     "lanc":  true,
+                                                     "manifest":  true,
+                                                     "unins":  true,
+                                                     "manifestVersion":  "0.1.0",
+                                                     "version":  {
+                                                                     "exit":  0,
+                                                                     "out":  "lanc 0.1.0 (commit 9b504a935b7b12dfb8260fbba82ce7a59e1523e8d29595639352f2fa1a4263c2) | LLVM 23.1.7 | host x86_64-pc-windows-msvc"
+                                                                 },
+                                                     "doctor":  {
+                                                                    "summary":  "0 errors, 0 warnings",
+                                                                    "fails":  [
+
+                                                                              ],
+                                                                    "exit":  0
+                                                                },
+                                                     "startmenu":  [
+                                                                       "C:\\Users\\man\\AppData\\Roaming\\Microsoft\\Windows\\Start Menu\\Programs\\Man Language",
+                                                                       "C:\\Users\\man\\AppData\\Roaming\\Microsoft\\Windows\\Start Menu\\Programs\\Man Language\\Man Language Docs.lnk",
+                                                                       "C:\\Users\\man\\AppData\\Roaming\\Microsoft\\Windows\\Start Menu\\Programs\\Man Language\\Uninstall Man Language.lnk"
+                                                                   ],
+                                                     "uninstallReg":  [
+                                                                          {
+                                                                              "key":  "{7A1F2C64-3B7E-4F2A-9C55-0D1E2B3A4C60}_is1",
+                                                                              "display":  "Man Language 0.1.0",
+                                                                              "version":  "0.1.0",
+                                                                              "uninstall":  "\"C:\\Users\\man\\AppData\\Local\\Programs\\Man\\unins001.exe\""
+                                                                          }
+                                                                      ],
+                                                     "pathMan":  [
+                                                                     "C:\\Users\\man\\AppData\\Local\\Programs\\Man\\bin"
+                                                                 ]
+                                                 }
+                                    },
+                  "B04_uninstall":  {
+                                        "run":  {
+                                                    "ran":  true,
+                                                    "exit":  1,
+                                                    "waited_s":  90,
+                                                    "residual":  {
+                                                                     "prefix":  true,
+                                                                     "unins":  true,
+                                                                     "pathMan":  [
+                                                                                     "C:\\Users\\man\\AppData\\Local\\Programs\\Man\\bin"
+                                                                                 ],
+                                                                     "menu":  [
+                                                                                  "C:\\Users\\man\\AppData\\Roaming\\Microsoft\\Windows\\Start Menu\\Programs\\Man Language",
+                                                                                  "C:\\Users\\man\\AppData\\Roaming\\Microsoft\\Windows\\Start Menu\\Programs\\Man Language\\Man Language Docs.lnk",
+                                                                                  "C:\\Users\\man\\AppData\\Roaming\\Microsoft\\Windows\\Start Menu\\Programs\\Man Language\\Uninstall Man Language.lnk"
+                                                                              ],
+                                                                     "reg":  [
+                                                                                 {
+                                                                                     "key":  "{7A1F2C64-3B7E-4F2A-9C55-0D1E2B3A4C60}_is1",
+                                                                                     "display":  "Man Language 0.1.0",
+                                                                                     "version":  "0.1.0",
+                                                                                     "uninstall":  "\"C:\\Users\\man\\AppData\\Local\\Programs\\Man\\unins001.exe\""
+                                                                                 }
+                                                                             ]
+                                                                 }
+                                                },
+                                        "snap":  {
+                                                     "prefix":  true,
+                                                     "lanc":  true,
+                                                     "manifest":  true,
+                                                     "unins":  true,
+                                                     "manifestVersion":  "0.1.0",
+                                                     "version":  {
+                                                                     "exit":  0,
+                                                                     "out":  "lanc 0.1.0 (commit 9b504a935b7b12dfb8260fbba82ce7a59e1523e8d29595639352f2fa1a4263c2) | LLVM 23.1.7 | host x86_64-pc-windows-msvc"
+                                                                 },
+                                                     "doctor":  {
+                                                                    "summary":  "0 errors, 0 warnings",
+                                                                    "fails":  [
+
+                                                                              ],
+                                                                    "exit":  0
+                                                                },
+                                                     "startmenu":  [
+                                                                       "C:\\Users\\man\\AppData\\Roaming\\Microsoft\\Windows\\Start Menu\\Programs\\Man Language",
+                                                                       "C:\\Users\\man\\AppData\\Roaming\\Microsoft\\Windows\\Start Menu\\Programs\\Man Language\\Man Language Docs.lnk",
+                                                                       "C:\\Users\\man\\AppData\\Roaming\\Microsoft\\Windows\\Start Menu\\Programs\\Man Language\\Uninstall Man Language.lnk"
+                                                                   ],
+                                                     "uninstallReg":  [
+                                                                          {
+                                                                              "key":  "{7A1F2C64-3B7E-4F2A-9C55-0D1E2B3A4C60}_is1",
+                                                                              "display":  "Man Language 0.1.0",
+                                                                              "version":  "0.1.0",
+                                                                              "uninstall":  "\"C:\\Users\\man\\AppData\\Local\\Programs\\Man\\unins001.exe\""
+                                                                          }
+                                                                      ],
+                                                     "pathMan":  [
+                                                                     "C:\\Users\\man\\AppData\\Local\\Programs\\Man\\bin"
+                                                                 ]
+                                                 }
+                                    },
+                  "D01_clean":  {
+                                    "residual":  {
+                                                     "prefix":  false,
+                                                     "unins":  false,
+                                                     "pathMan":  [
+                                                                     "C:\\Users\\man\\AppData\\Local\\Programs\\Man\\bin"
+                                                                 ],
+                                                     "menu":  [
+                                                                  "C:\\Users\\man\\AppData\\Roaming\\Microsoft\\Windows\\Start Menu\\Programs\\Man Language",
+                                                                  "C:\\Users\\man\\AppData\\Roaming\\Microsoft\\Windows\\Start Menu\\Programs\\Man Language\\Man Language Docs.lnk",
+                                                                  "C:\\Users\\man\\AppData\\Roaming\\Microsoft\\Windows\\Start Menu\\Programs\\Man Language\\Uninstall Man Language.lnk"
+                                                              ],
+                                                     "reg":  [
+                                                                 {
+                                                                     "key":  "{7A1F2C64-3B7E-4F2A-9C55-0D1E2B3A4C60}_is1",
+                                                                     "display":  "Man Language 0.1.0",
+                                                                     "version":  "0.1.0",
+                                                                     "uninstall":  "\"C:\\Users\\man\\AppData\\Local\\Programs\\Man\\unins001.exe\""
+                                                                 }
+                                                             ]
+                                                 },
+                                    "snap":  {
+                                                 "prefix":  false,
+                                                 "lanc":  false,
+                                                 "manifest":  false,
+                                                 "unins":  false,
+                                                 "manifestVersion":  null,
+                                                 "version":  null,
+                                                 "doctor":  null,
+                                                 "startmenu":  [
+                                                                   "C:\\Users\\man\\AppData\\Roaming\\Microsoft\\Windows\\Start Menu\\Programs\\Man Language",
+                                                                   "C:\\Users\\man\\AppData\\Roaming\\Microsoft\\Windows\\Start Menu\\Programs\\Man Language\\Man Language Docs.lnk",
+                                                                   "C:\\Users\\man\\AppData\\Roaming\\Microsoft\\Windows\\Start Menu\\Programs\\Man Language\\Uninstall Man Language.lnk"
+                                                               ],
+                                                 "uninstallReg":  [
+                                                                      {
+                                                                          "key":  "{7A1F2C64-3B7E-4F2A-9C55-0D1E2B3A4C60}_is1",
+                                                                          "display":  "Man Language 0.1.0",
+                                                                          "version":  "0.1.0",
+                                                                          "uninstall":  "\"C:\\Users\\man\\AppData\\Local\\Programs\\Man\\unins001.exe\""
+                                                                      }
+                                                                  ],
+                                                 "pathMan":  [
+                                                                 "C:\\Users\\man\\AppData\\Local\\Programs\\Man\\bin"
+                                                             ]
+                                             }
+                                },
+                  "D01_install_C3":  {
+                                         "run":  {
+                                                     "exit":  0,
+                                                     "err":  ""
+                                                 },
+                                         "snap":  {
+                                                      "prefix":  true,
+                                                      "lanc":  true,
+                                                      "manifest":  true,
+                                                      "unins":  true,
+                                                      "manifestVersion":  "0.1.0",
+                                                      "version":  {
+                                                                      "exit":  0,
+                                                                      "out":  "lanc 0.1.0 (commit 9b504a935b7b12dfb8260fbba82ce7a59e1523e8d29595639352f2fa1a4263c2) | LLVM 23.1.7 | host x86_64-pc-windows-msvc"
+                                                                  },
+                                                      "doctor":  {
+                                                                     "summary":  "0 errors, 0 warnings",
+                                                                     "fails":  [
+
+                                                                               ],
+                                                                     "exit":  0
+                                                                 },
+                                                      "startmenu":  [
+                                                                        "C:\\Users\\man\\AppData\\Roaming\\Microsoft\\Windows\\Start Menu\\Programs\\Man Language",
+                                                                        "C:\\Users\\man\\AppData\\Roaming\\Microsoft\\Windows\\Start Menu\\Programs\\Man Language\\Man Language Docs.lnk",
+                                                                        "C:\\Users\\man\\AppData\\Roaming\\Microsoft\\Windows\\Start Menu\\Programs\\Man Language\\Uninstall Man Language.lnk"
+                                                                    ],
+                                                      "uninstallReg":  [
+                                                                           {
+                                                                               "key":  "{7A1F2C64-3B7E-4F2A-9C55-0D1E2B3A4C60}_is1",
+                                                                               "display":  "Man Language 0.1.0",
+                                                                               "version":  "0.1.0",
+                                                                               "uninstall":  "\"C:\\Users\\man\\AppData\\Local\\Programs\\Man\\unins000.exe\""
+                                                                           }
+                                                                       ],
+                                                      "pathMan":  [
+                                                                      "C:\\Users\\man\\AppData\\Local\\Programs\\Man\\bin"
+                                                                  ]
+                                                  }
+                                     },
+                  "D01_corrupt_old":  {
+                                          "run":  {
+                                                      "launched":  true,
+                                                      "exited":  true,
+                                                      "exit":  1
+                                                  },
+                                          "snap":  {
+                                                       "prefix":  true,
+                                                       "lanc":  true,
+                                                       "manifest":  true,
+                                                       "unins":  true,
+                                                       "manifestVersion":  "0.1.0",
+                                                       "version":  {
+                                                                       "exit":  0,
+                                                                       "out":  "lanc 0.1.0 (commit 9b504a935b7b12dfb8260fbba82ce7a59e1523e8d29595639352f2fa1a4263c2) | LLVM 23.1.7 | host x86_64-pc-windows-msvc"
+                                                                   },
+                                                       "doctor":  {
+                                                                      "summary":  "0 errors, 0 warnings",
+                                                                      "fails":  [
+
+                                                                                ],
+                                                                      "exit":  0
+                                                                  },
+                                                       "startmenu":  [
+                                                                         "C:\\Users\\man\\AppData\\Roaming\\Microsoft\\Windows\\Start Menu\\Programs\\Man Language",
+                                                                         "C:\\Users\\man\\AppData\\Roaming\\Microsoft\\Windows\\Start Menu\\Programs\\Man Language\\Man Language Docs.lnk",
+                                                                         "C:\\Users\\man\\AppData\\Roaming\\Microsoft\\Windows\\Start Menu\\Programs\\Man Language\\Uninstall Man Language.lnk"
+                                                                     ],
+                                                       "uninstallReg":  [
+                                                                            {
+                                                                                "key":  "{7A1F2C64-3B7E-4F2A-9C55-0D1E2B3A4C60}_is1",
+                                                                                "display":  "Man Language 0.1.0",
+                                                                                "version":  "0.1.0",
+                                                                                "uninstall":  "\"C:\\Users\\man\\AppData\\Local\\Programs\\Man\\unins000.exe\""
+                                                                            }
+                                                                        ],
+                                                       "pathMan":  [
+                                                                       "C:\\Users\\man\\AppData\\Local\\Programs\\Man\\bin"
+                                                                   ]
+                                                   }
+                                      },
+                  "D01_missing_old":  {
+                                          "path":  "C:\\Users\\man\\Desktop\\WinFI-R2V2\\ManLang-Setup-C2-MISSING-x64.exe",
+                                          "note":  "missing old asset: nothing to execute; C3 install must remain intact",
+                                          "snap":  {
+                                                       "prefix":  true,
+                                                       "lanc":  true,
+                                                       "manifest":  true,
+                                                       "unins":  true,
+                                                       "manifestVersion":  "0.1.0",
+                                                       "version":  {
+                                                                       "exit":  0,
+                                                                       "out":  "lanc 0.1.0 (commit 9b504a935b7b12dfb8260fbba82ce7a59e1523e8d29595639352f2fa1a4263c2) | LLVM 23.1.7 | host x86_64-pc-windows-msvc"
+                                                                   },
+                                                       "doctor":  {
+                                                                      "summary":  "0 errors, 0 warnings",
+                                                                      "fails":  [
+
+                                                                                ],
+                                                                      "exit":  0
+                                                                  },
+                                                       "startmenu":  [
+                                                                         "C:\\Users\\man\\AppData\\Roaming\\Microsoft\\Windows\\Start Menu\\Programs\\Man Language",
+                                                                         "C:\\Users\\man\\AppData\\Roaming\\Microsoft\\Windows\\Start Menu\\Programs\\Man Language\\Man Language Docs.lnk",
+                                                                         "C:\\Users\\man\\AppData\\Roaming\\Microsoft\\Windows\\Start Menu\\Programs\\Man Language\\Uninstall Man Language.lnk"
+                                                                     ],
+                                                       "uninstallReg":  [
+                                                                            {
+                                                                                "key":  "{7A1F2C64-3B7E-4F2A-9C55-0D1E2B3A4C60}_is1",
+                                                                                "display":  "Man Language 0.1.0",
+                                                                                "version":  "0.1.0",
+                                                                                "uninstall":  "\"C:\\Users\\man\\AppData\\Local\\Programs\\Man\\unins000.exe\""
+                                                                            }
+                                                                        ],
+                                                       "pathMan":  [
+                                                                       "C:\\Users\\man\\AppData\\Local\\Programs\\Man\\bin"
+                                                                   ]
+                                                   },
+                                          "exists":  false
+                                      },
+                  "D01_valid_C2_rollback":  {
+                                                "run":  {
+                                                            "exit":  0,
+                                                            "err":  ""
+                                                        },
+                                                "snap":  {
+                                                             "prefix":  true,
+                                                             "lanc":  true,
+                                                             "manifest":  true,
+                                                             "unins":  true,
+                                                             "manifestVersion":  "0.1.0",
+                                                             "version":  {
+                                                                             "exit":  0,
+                                                                             "out":  "lanc 0.1.0 (commit be292d707f52b8bc54568d8424d517691de4a24ac1e49927df1992e77d01c250) | LLVM 23.1.7 | host x86_64-pc-windows-msvc"
+                                                                         },
+                                                             "doctor":  {
+                                                                            "summary":  "0 errors, 0 warnings",
+                                                                            "fails":  [
+
+                                                                                      ],
+                                                                            "exit":  0
+                                                                        },
+                                                             "startmenu":  [
+                                                                               "C:\\Users\\man\\AppData\\Roaming\\Microsoft\\Windows\\Start Menu\\Programs\\Man Language",
+                                                                               "C:\\Users\\man\\AppData\\Roaming\\Microsoft\\Windows\\Start Menu\\Programs\\Man Language\\Man Language Docs.lnk",
+                                                                               "C:\\Users\\man\\AppData\\Roaming\\Microsoft\\Windows\\Start Menu\\Programs\\Man Language\\Uninstall Man Language.lnk"
+                                                                           ],
+                                                             "uninstallReg":  [
+                                                                                  {
+                                                                                      "key":  "{7A1F2C64-3B7E-4F2A-9C55-0D1E2B3A4C60}_is1",
+                                                                                      "display":  "Man Language 0.1.0",
+                                                                                      "version":  "0.1.0",
+                                                                                      "uninstall":  "\"C:\\Users\\man\\AppData\\Local\\Programs\\Man\\unins000.exe\""
+                                                                                  }
+                                                                              ],
+                                                             "pathMan":  [
+                                                                             "C:\\Users\\man\\AppData\\Local\\Programs\\Man\\bin"
+                                                                         ]
+                                                         }
+                                            },
+                  "D01_C3_upgrade":  {
+                                         "run":  {
+                                                     "exit":  0,
+                                                     "err":  ""
+                                                 },
+                                         "snap":  {
+                                                      "prefix":  true,
+                                                      "lanc":  true,
+                                                      "manifest":  true,
+                                                      "unins":  true,
+                                                      "manifestVersion":  "0.1.0",
+                                                      "version":  {
+                                                                      "exit":  0,
+                                                                      "out":  "lanc 0.1.0 (commit 9b504a935b7b12dfb8260fbba82ce7a59e1523e8d29595639352f2fa1a4263c2) | LLVM 23.1.7 | host x86_64-pc-windows-msvc"
+                                                                  },
+                                                      "doctor":  {
+                                                                     "summary":  "0 errors, 0 warnings",
+                                                                     "fails":  [
+
+                                                                               ],
+                                                                     "exit":  0
+                                                                 },
+                                                      "startmenu":  [
+                                                                        "C:\\Users\\man\\AppData\\Roaming\\Microsoft\\Windows\\Start Menu\\Programs\\Man Language",
+                                                                        "C:\\Users\\man\\AppData\\Roaming\\Microsoft\\Windows\\Start Menu\\Programs\\Man Language\\Man Language Docs.lnk",
+                                                                        "C:\\Users\\man\\AppData\\Roaming\\Microsoft\\Windows\\Start Menu\\Programs\\Man Language\\Uninstall Man Language.lnk"
+                                                                    ],
+                                                      "uninstallReg":  [
+                                                                           {
+                                                                               "key":  "{7A1F2C64-3B7E-4F2A-9C55-0D1E2B3A4C60}_is1",
+                                                                               "display":  "Man Language 0.1.0",
+                                                                               "version":  "0.1.0",
+                                                                               "uninstall":  "\"C:\\Users\\man\\AppData\\Local\\Programs\\Man\\unins000.exe\""
+                                                                           }
+                                                                       ],
+                                                      "pathMan":  [
+                                                                      "C:\\Users\\man\\AppData\\Local\\Programs\\Man\\bin"
+                                                                  ]
+                                                  }
+                                     },
+                  "D01_uninstall":  {
+                                        "run":  {
+                                                    "ran":  true,
+                                                    "exit":  0,
+                                                    "waited_s":  1,
+                                                    "residual":  {
+                                                                     "prefix":  false,
+                                                                     "unins":  false,
+                                                                     "pathMan":  [
+
+                                                                                 ],
+                                                                     "menu":  [
+
+                                                                              ],
+                                                                     "reg":  [
+
+                                                                             ]
+                                                                 }
+                                                },
+                                        "snap":  {
+                                                     "prefix":  false,
+                                                     "lanc":  false,
+                                                     "manifest":  false,
+                                                     "unins":  false,
+                                                     "manifestVersion":  null,
+                                                     "version":  null,
+                                                     "doctor":  null,
+                                                     "startmenu":  [
+
+                                                                   ],
+                                                     "uninstallReg":  [
+
+                                                                      ],
+                                                     "pathMan":  [
+
+                                                                 ]
+                                                 }
+                                    },
+                  "E03_clean":  {
+                                    "residual":  {
+                                                     "prefix":  false,
+                                                     "unins":  false,
+                                                     "pathMan":  [
+
+                                                                 ],
+                                                     "menu":  [
+
+                                                              ],
+                                                     "reg":  [
+
+                                                             ]
+                                                 },
+                                    "snap":  {
+                                                 "prefix":  false,
+                                                 "lanc":  false,
+                                                 "manifest":  false,
+                                                 "unins":  false,
+                                                 "manifestVersion":  null,
+                                                 "version":  null,
+                                                 "doctor":  null,
+                                                 "startmenu":  [
+
+                                                               ],
+                                                 "uninstallReg":  [
+
+                                                                  ],
+                                                 "pathMan":  [
+
+                                                             ]
+                                             }
+                                },
+                  "E03_install":  {
+                                      "run":  {
+                                                  "exit":  0,
+                                                  "err":  ""
+                                              },
+                                      "snap":  {
+                                                   "prefix":  true,
+                                                   "lanc":  true,
+                                                   "manifest":  true,
+                                                   "unins":  true,
+                                                   "manifestVersion":  "0.1.0",
+                                                   "version":  {
+                                                                   "exit":  0,
+                                                                   "out":  "lanc 0.1.0 (commit 9b504a935b7b12dfb8260fbba82ce7a59e1523e8d29595639352f2fa1a4263c2) | LLVM 23.1.7 | host x86_64-pc-windows-msvc"
+                                                               },
+                                                   "doctor":  {
+                                                                  "summary":  "0 errors, 0 warnings",
+                                                                  "fails":  [
+
+                                                                            ],
+                                                                  "exit":  0
+                                                              },
+                                                   "startmenu":  [
+                                                                     "C:\\Users\\man\\AppData\\Roaming\\Microsoft\\Windows\\Start Menu\\Programs\\Man Language",
+                                                                     "C:\\Users\\man\\AppData\\Roaming\\Microsoft\\Windows\\Start Menu\\Programs\\Man Language\\Man Language Docs.lnk",
+                                                                     "C:\\Users\\man\\AppData\\Roaming\\Microsoft\\Windows\\Start Menu\\Programs\\Man Language\\Uninstall Man Language.lnk"
+                                                                 ],
+                                                   "uninstallReg":  [
+                                                                        {
+                                                                            "key":  "{7A1F2C64-3B7E-4F2A-9C55-0D1E2B3A4C60}_is1",
+                                                                            "display":  "Man Language 0.1.0",
+                                                                            "version":  "0.1.0",
+                                                                            "uninstall":  "\"C:\\Users\\man\\AppData\\Local\\Programs\\Man\\unins000.exe\""
+                                                                        }
+                                                                    ],
+                                                   "pathMan":  [
+                                                                   "C:\\Users\\man\\AppData\\Local\\Programs\\Man\\bin"
+                                                               ]
+                                               }
+                                  },
+                  "E03_dll_inventory":  {
+                                            "dlls":  [
+
+                                                     ],
+                                            "dllCount":  0,
+                                            "note":  "full zip uses static CRT; no product-owned DLLs expected -\u003e DLL-missing injection not applicable; replaced by CRT lib / LLVM / lld / lld-link / entry injections"
+                                        },
+                  "E03_baseline_build":  {
+                                             "dir":  "C:\\Users\\man\\AppData\\Local\\Temp\\winfi-r2-build-baseline",
+                                             "new":  {
+                                                         "exit":  0,
+                                                         "out":  "σ╖▓σê¢σ╗║ `hello/`∩╝Ü |   mans.toml |   mans.lock |   src/main.man |  | Σ╕ïΣ╕Çµ¡Ñ∩╝Ü |   cd hello |   lanc --check src/main.man     # σÅ¬Φ»èµû¡ |   lanc --run   src/main.man     # τ╝ûΦ»æσ╣╢Φ┐ÉΦíî"
+                                                     },
+                                             "check":  {
+                                                           "exit":  0,
+                                                           "out":  ""
+                                                       },
+                                             "build":  {
+                                                           "exit":  0,
+                                                           "out":  "σ╖▓µ₧äσ╗║ `hello` ΓåÆ C:\\Users\\man\\AppData\\Local\\Temp\\winfi-r2-build-baseline\\hello\\target\\hello.exe"
+                                                       },
+                                             "projectDir":  "C:\\Users\\man\\AppData\\Local\\Temp\\winfi-r2-build-baseline\\hello"
+                                         },
+                  "E03A_entry_corrupt":  {
+                                             "version":  {
+                                                             "exit":  -998,
+                                                             "out":  "",
+                                                             "err":  "Exception calling \"Start\" with \"1\" argument(s): \"The specified executable is not a valid application for this OS platform.\"",
+                                                             "wd":  ""
+                                                         },
+                                             "doctor":  {
+                                                            "exit":  -998,
+                                                            "out":  "",
+                                                            "err":  "Exception calling \"Start\" with \"1\" argument(s): \"The specified executable is not a valid application for this OS platform.\"",
+                                                            "wd":  ""
+                                                        },
+                                             "restored":  {
+                                                              "prefix":  true,
+                                                              "lanc":  true,
+                                                              "manifest":  true,
+                                                              "unins":  true,
+                                                              "manifestVersion":  "0.1.0",
+                                                              "version":  {
+                                                                              "exit":  0,
+                                                                              "out":  "lanc 0.1.0 (commit 9b504a935b7b12dfb8260fbba82ce7a59e1523e8d29595639352f2fa1a4263c2) | LLVM 23.1.7 | host x86_64-pc-windows-msvc"
+                                                                          },
+                                                              "doctor":  {
+                                                                             "summary":  "0 errors, 0 warnings",
+                                                                             "fails":  [
+
+                                                                                       ],
+                                                                             "exit":  0
+                                                                         },
+                                                              "startmenu":  [
+                                                                                "C:\\Users\\man\\AppData\\Roaming\\Microsoft\\Windows\\Start Menu\\Programs\\Man Language",
+                                                                                "C:\\Users\\man\\AppData\\Roaming\\Microsoft\\Windows\\Start Menu\\Programs\\Man Language\\Man Language Docs.lnk",
+                                                                                "C:\\Users\\man\\AppData\\Roaming\\Microsoft\\Windows\\Start Menu\\Programs\\Man Language\\Uninstall Man Language.lnk"
+                                                                            ],
+                                                              "uninstallReg":  [
+                                                                                   {
+                                                                                       "key":  "{7A1F2C64-3B7E-4F2A-9C55-0D1E2B3A4C60}_is1",
+                                                                                       "display":  "Man Language 0.1.0",
+                                                                                       "version":  "0.1.0",
+                                                                                       "uninstall":  "\"C:\\Users\\man\\AppData\\Local\\Programs\\Man\\unins000.exe\""
+                                                                                   }
+                                                                               ],
+                                                              "pathMan":  [
+                                                                              "C:\\Users\\man\\AppData\\Local\\Programs\\Man\\bin"
+                                                                          ]
+                                                          }
+                                         },
+                  "E03B_missing_clang":  {
+                                             "moved":  true,
+                                             "version":  {
+                                                             "exit":  0,
+                                                             "out":  "lanc 0.1.0 (commit 9b504a935b7b12dfb8260fbba82ce7a59e1523e8d29595639352f2fa1a4263c2)\nLLVM 23.1.7\nhost x86_64-pc-windows-msvc\n",
+                                                             "err":  "",
+                                                             "wd":  ""
+                                                         },
+                                             "doctor":  {
+                                                            "exit":  1,
+                                                            "out":  "[ok]   D1 lanc 0.1.0 @ C:\\Users\\man\\AppData\\Local\\Programs\\Man\\bin\\lanc.exe\n[ok]   D2 MAN_HOME C:\\Users\\man\\AppData\\Local\\Man\n[skip] D3 std µ£¬σ«ëΦúà∩╝êC:\\Users\\man\\AppData\\Local\\Man\\lib\\man\\std∩╝ëΓÇöΓÇö v1 Φ┐ÿµ▓íµ£ë std∩╝êL8 Σ║ñΣ╗ÿ∩╝ë∩╝îΦ┐ÖΣ╕ìµÿ»ΘöÖΦ»»\n[ok]   D4 llvm-as 23.1.7∩╝êC:\\Users\\man\\AppData\\Local\\Programs\\Man\\lib\\man\\llvm\\bin\\llvm-as.exe∩╝ë\n[ok]   D5 ld.lld LLD 23.1.7 (https://github.com/llvm/llvm-project 6532c21545b74e8dbc62183785d397da73e2442e) (compatible with GNU linkers)∩╝êC:\\Users\\man\\AppData\\Local\\Programs\\Man\\lib\\man\\llvm\\bin\\ld.lld.exe∩╝ë\n[FAIL] D6 (E-DOCTOR-CLANG) µë╛Σ╕ìσê░ `clang`\n        σ╗║Φ««∩╝ÜΦúà clang∩╝êLLVM σ«ëΦúàΦç¬σ╕ª∩╝ë∩╝îµêûµèèσ«âτÜä bin σèáΦ┐¢ PATH\n[ok]   D7 Θ╗ÿΦ«ñ target x86_64-pc-windows-msvc\n[skip] D8 µ▓íτ╗Ö `--target`∩╝îΦ╖│Φ┐çτ¢«µáçµúÇµƒÑ\n[ok]   D9 σîàτ╝ôσ¡ÿ C:\\Users\\man\\AppData\\Local\\Man\\cache\n[ok]   D10 `lanc lsp` µÅíµëïµêÉσèƒ∩╝êinitialize ΓåÆ serverInfo∩╝ë\n[ok]   D11 `--check` σåÆτâƒµ║ÉΘÇÜΦ┐ç\n[skip] D12 σ╜ôσëìτ¢«σ╜òµ▓íµ£ë mans.toml∩╝êσîàσñû∩╝ë∩╝îΦ╖│Φ┐ç\n[skip] D13 Σ║ñσÅë target σîà∩╝ê┬º18.4b∩╝ëΦ┐ÿµ▓íΣ║ñΣ╗ÿ∩╝¢host τ¢«µáçσ╖▓τö▒ D7 Φªåτ¢û\n[skip] D14 τúüτ¢ÿΣ╜ÖΘçÅµúÇµƒÑµ£¬σ«₧τÄ░∩╝êΦªüσàêσ«Üσà¿ΘçÅσîàΣ╜ôτº»σƒ║τ║┐∩╝ë\n[FAIL] D16 (E-DOCTOR-MANIFEST) Σ╛┐µÉ║σîàσåàσ«╣Σ╕Ä manifest Σ╕ìΣ╕ÇΦç┤∩╝Ülib/man/llvm/bin/clang.exe∩╝êµûçΣ╗╢Σ╕ìΦºüΣ║å∩╝ëπÇülib/man/llvm/bin/clang.exe.bak∩╝êµ£¬σêùσàÑ manifest τÜäΘó¥σñûµûçΣ╗╢∩╝ë\n        σ╗║Φ««∩╝ÜΘçìΦúàΣ╛┐µÉ║σîà∩╝¢σªéµ₧£µÿ»Φç¬σ╖▒µö╣τÜä∩╝îΘçìΦ╖æ `dist/package.ps1` τöƒµêÉµû░ manifest\n[skip] D15 doctor Θ╗ÿΦ«ñΣ╕ìΦüöτ╜æ∩╝ê┬º3.9.9∩╝ë∩╝¢Φüöτ╜æµúÇµƒÑσÅ¬σ£¿ `component install` σëìσüÜ\n\n2 errors, 0 warnings\n",
+                                                            "err":  "",
+                                                            "wd":  ""
+                                                        },
+                                             "build":  {
+                                                           "dir":  "C:\\Users\\man\\AppData\\Local\\Temp\\winfi-r2-build-e03b",
+                                                           "new":  {
+                                                                       "exit":  0,
+                                                                       "out":  "σ╖▓σê¢σ╗║ `hello/`∩╝Ü |   mans.toml |   mans.lock |   src/main.man |  | Σ╕ïΣ╕Çµ¡Ñ∩╝Ü |   cd hello |   lanc --check src/main.man     # σÅ¬Φ»èµû¡ |   lanc --run   src/main.man     # τ╝ûΦ»æσ╣╢Φ┐ÉΦíî"
+                                                                   },
+                                                           "check":  {
+                                                                         "exit":  0,
+                                                                         "out":  ""
+                                                                     },
+                                                           "build":  {
+                                                                         "exit":  1,
+                                                                         "out":  "ΘöÖΦ»»∩╝ÜΦ╖æΣ╕ìΣ║å clang∩╝Üprogram not found | µ₧äσ╗║σñ▒Φ┤Ñ∩╝êτ╝ûΦ»æΘ⌐▒σè¿ΘÇÇσç║τáü 1∩╝ë"
+                                                                     },
+                                                           "projectDir":  "C:\\Users\\man\\AppData\\Local\\Temp\\winfi-r2-build-e03b\\hello"
+                                                       },
+                                             "restored":  {
+                                                              "prefix":  true,
+                                                              "lanc":  true,
+                                                              "manifest":  true,
+                                                              "unins":  true,
+                                                              "manifestVersion":  "0.1.0",
+                                                              "version":  {
+                                                                              "exit":  0,
+                                                                              "out":  "lanc 0.1.0 (commit 9b504a935b7b12dfb8260fbba82ce7a59e1523e8d29595639352f2fa1a4263c2) | LLVM 23.1.7 | host x86_64-pc-windows-msvc"
+                                                                          },
+                                                              "doctor":  {
+                                                                             "summary":  "0 errors, 0 warnings",
+                                                                             "fails":  [
+
+                                                                                       ],
+                                                                             "exit":  0
+                                                                         },
+                                                              "startmenu":  [
+                                                                                "C:\\Users\\man\\AppData\\Roaming\\Microsoft\\Windows\\Start Menu\\Programs\\Man Language",
+                                                                                "C:\\Users\\man\\AppData\\Roaming\\Microsoft\\Windows\\Start Menu\\Programs\\Man Language\\Man Language Docs.lnk",
+                                                                                "C:\\Users\\man\\AppData\\Roaming\\Microsoft\\Windows\\Start Menu\\Programs\\Man Language\\Uninstall Man Language.lnk"
+                                                                            ],
+                                                              "uninstallReg":  [
+                                                                                   {
+                                                                                       "key":  "{7A1F2C64-3B7E-4F2A-9C55-0D1E2B3A4C60}_is1",
+                                                                                       "display":  "Man Language 0.1.0",
+                                                                                       "version":  "0.1.0",
+                                                                                       "uninstall":  "\"C:\\Users\\man\\AppData\\Local\\Programs\\Man\\unins000.exe\""
+                                                                                   }
+                                                                               ],
+                                                              "pathMan":  [
+                                                                              "C:\\Users\\man\\AppData\\Local\\Programs\\Man\\bin"
+                                                                          ]
+                                                          }
+                                         },
+                  "E03C_missing_ldlld":  {
+                                             "moved":  true,
+                                             "build":  {
+                                                           "dir":  "C:\\Users\\man\\AppData\\Local\\Temp\\winfi-r2-build-e03c",
+                                                           "new":  {
+                                                                       "exit":  0,
+                                                                       "out":  "σ╖▓σê¢σ╗║ `hello/`∩╝Ü |   mans.toml |   mans.lock |   src/main.man |  | Σ╕ïΣ╕Çµ¡Ñ∩╝Ü |   cd hello |   lanc --check src/main.man     # σÅ¬Φ»èµû¡ |   lanc --run   src/main.man     # τ╝ûΦ»æσ╣╢Φ┐ÉΦíî"
+                                                                   },
+                                                           "check":  {
+                                                                         "exit":  0,
+                                                                         "out":  ""
+                                                                     },
+                                                           "build":  {
+                                                                         "exit":  0,
+                                                                         "out":  "σ╖▓µ₧äσ╗║ `hello` ΓåÆ C:\\Users\\man\\AppData\\Local\\Temp\\winfi-r2-build-e03c\\hello\\target\\hello.exe"
+                                                                     },
+                                                           "projectDir":  "C:\\Users\\man\\AppData\\Local\\Temp\\winfi-r2-build-e03c\\hello"
+                                                       },
+                                             "restored":  {
+                                                              "prefix":  true,
+                                                              "lanc":  true,
+                                                              "manifest":  true,
+                                                              "unins":  true,
+                                                              "manifestVersion":  "0.1.0",
+                                                              "version":  {
+                                                                              "exit":  0,
+                                                                              "out":  "lanc 0.1.0 (commit 9b504a935b7b12dfb8260fbba82ce7a59e1523e8d29595639352f2fa1a4263c2) | LLVM 23.1.7 | host x86_64-pc-windows-msvc"
+                                                                          },
+                                                              "doctor":  {
+                                                                             "summary":  "0 errors, 0 warnings",
+                                                                             "fails":  [
+
+                                                                                       ],
+                                                                             "exit":  0
+                                                                         },
+                                                              "startmenu":  [
+                                                                                "C:\\Users\\man\\AppData\\Roaming\\Microsoft\\Windows\\Start Menu\\Programs\\Man Language",
+                                                                                "C:\\Users\\man\\AppData\\Roaming\\Microsoft\\Windows\\Start Menu\\Programs\\Man Language\\Man Language Docs.lnk",
+                                                                                "C:\\Users\\man\\AppData\\Roaming\\Microsoft\\Windows\\Start Menu\\Programs\\Man Language\\Uninstall Man Language.lnk"
+                                                                            ],
+                                                              "uninstallReg":  [
+                                                                                   {
+                                                                                       "key":  "{7A1F2C64-3B7E-4F2A-9C55-0D1E2B3A4C60}_is1",
+                                                                                       "display":  "Man Language 0.1.0",
+                                                                                       "version":  "0.1.0",
+                                                                                       "uninstall":  "\"C:\\Users\\man\\AppData\\Local\\Programs\\Man\\unins000.exe\""
+                                                                                   }
+                                                                               ],
+                                                              "pathMan":  [
+                                                                              "C:\\Users\\man\\AppData\\Local\\Programs\\Man\\bin"
+                                                                          ]
+                                                          }
+                                         },
+                  "E03C2_missing_lldlink":  {
+                                                "moved":  true,
+                                                "build":  {
+                                                              "dir":  "C:\\Users\\man\\AppData\\Local\\Temp\\winfi-r2-build-e03c2",
+                                                              "new":  {
+                                                                          "exit":  0,
+                                                                          "out":  "σ╖▓σê¢σ╗║ `hello/`∩╝Ü |   mans.toml |   mans.lock |   src/main.man |  | Σ╕ïΣ╕Çµ¡Ñ∩╝Ü |   cd hello |   lanc --check src/main.man     # σÅ¬Φ»èµû¡ |   lanc --run   src/main.man     # τ╝ûΦ»æσ╣╢Φ┐ÉΦíî"
+                                                                      },
+                                                              "check":  {
+                                                                            "exit":  0,
+                                                                            "out":  ""
+                                                                        },
+                                                              "build":  {
+                                                                            "exit":  1,
+                                                                            "out":  "clang σñ▒Φ┤Ñ∩╝Ü | warning: overriding the module target triple with x86_64-pc-windows-msvc19.33.0 [-Woverride-module] | 1 warning generated. | clang: error: unable to execute command: program not executable | clang: error: linker command failed with exit code 1 (use -v to see invocation) |  | µ₧äσ╗║σñ▒Φ┤Ñ∩╝êτ╝ûΦ»æΘ⌐▒σè¿ΘÇÇσç║τáü 1∩╝ë"
+                                                                        },
+                                                              "projectDir":  "C:\\Users\\man\\AppData\\Local\\Temp\\winfi-r2-build-e03c2\\hello"
+                                                          },
+                                                "restored":  {
+                                                                 "prefix":  true,
+                                                                 "lanc":  true,
+                                                                 "manifest":  true,
+                                                                 "unins":  true,
+                                                                 "manifestVersion":  "0.1.0",
+                                                                 "version":  {
+                                                                                 "exit":  0,
+                                                                                 "out":  "lanc 0.1.0 (commit 9b504a935b7b12dfb8260fbba82ce7a59e1523e8d29595639352f2fa1a4263c2) | LLVM 23.1.7 | host x86_64-pc-windows-msvc"
+                                                                             },
+                                                                 "doctor":  {
+                                                                                "summary":  "0 errors, 0 warnings",
+                                                                                "fails":  [
+
+                                                                                          ],
+                                                                                "exit":  0
+                                                                            },
+                                                                 "startmenu":  [
+                                                                                   "C:\\Users\\man\\AppData\\Roaming\\Microsoft\\Windows\\Start Menu\\Programs\\Man Language",
+                                                                                   "C:\\Users\\man\\AppData\\Roaming\\Microsoft\\Windows\\Start Menu\\Programs\\Man Language\\Man Language Docs.lnk",
+                                                                                   "C:\\Users\\man\\AppData\\Roaming\\Microsoft\\Windows\\Start Menu\\Programs\\Man Language\\Uninstall Man Language.lnk"
+                                                                               ],
+                                                                 "uninstallReg":  [
+                                                                                      {
+                                                                                          "key":  "{7A1F2C64-3B7E-4F2A-9C55-0D1E2B3A4C60}_is1",
+                                                                                          "display":  "Man Language 0.1.0",
+                                                                                          "version":  "0.1.0",
+                                                                                          "uninstall":  "\"C:\\Users\\man\\AppData\\Local\\Programs\\Man\\unins000.exe\""
+                                                                                      }
+                                                                                  ],
+                                                                 "pathMan":  [
+                                                                                 "C:\\Users\\man\\AppData\\Local\\Programs\\Man\\bin"
+                                                                             ]
+                                                             }
+                                            },
+                  "E03D_missing_llvm_dir":  {
+                                                "moved":  true,
+                                                "version":  {
+                                                                "exit":  0,
+                                                                "out":  "lanc 0.1.0 (commit 9b504a935b7b12dfb8260fbba82ce7a59e1523e8d29595639352f2fa1a4263c2)\nLLVM µ£¬µë╛σê░∩╝ê`doctor` τÜä D4 Σ╝ÜΦ»┤µÿÄµÇÄΣ╣êΦúà∩╝ë\nhost x86_64-pc-windows-msvc\n",
+                                                                "err":  "",
+                                                                "wd":  ""
+                                                            },
+                                                "doctor":  {
+                                                               "exit":  1,
+                                                               "out":  "[ok]   D1 lanc 0.1.0 @ C:\\Users\\man\\AppData\\Local\\Programs\\Man\\bin\\lanc.exe\n[ok]   D2 MAN_HOME C:\\Users\\man\\AppData\\Local\\Man\n[skip] D3 std µ£¬σ«ëΦúà∩╝êC:\\Users\\man\\AppData\\Local\\Man\\lib\\man\\std∩╝ëΓÇöΓÇö v1 Φ┐ÿµ▓íµ£ë std∩╝êL8 Σ║ñΣ╗ÿ∩╝ë∩╝îΦ┐ÖΣ╕ìµÿ»ΘöÖΦ»»\n[FAIL] D4 (E-DOCTOR-LLVM) µë╛Σ╕ìσê░ `llvm-as`\n        σ╗║Φ««∩╝ÜΦúà LLVM 23.x σ╣╢µèèσ«âσèáΦ┐¢ PATH∩╝ê`C:\\Users\\\u003cu\u003e\\llvm\\bin`∩╝ë\n[FAIL] D5 (E-DOCTOR-LLD) µë╛Σ╕ìσê░ `ld.lld`\n        σ╗║Φ««∩╝ÜLLVM σ«ëΦúàΦç¬σ╕ª lld∩╝¢τí«Φ«ñ `llvm\\bin` σ£¿ PATH Θçî\n[FAIL] D6 (E-DOCTOR-CLANG) µë╛Σ╕ìσê░ `clang`\n        σ╗║Φ««∩╝ÜΦúà clang∩╝êLLVM σ«ëΦúàΦç¬σ╕ª∩╝ë∩╝îµêûµèèσ«âτÜä bin σèáΦ┐¢ PATH\n[ok]   D7 Θ╗ÿΦ«ñ target x86_64-pc-windows-msvc\n[skip] D8 µ▓íτ╗Ö `--target`∩╝îΦ╖│Φ┐çτ¢«µáçµúÇµƒÑ\n[ok]   D9 σîàτ╝ôσ¡ÿ C:\\Users\\man\\AppData\\Local\\Man\\cache\n[ok]   D10 `lanc lsp` µÅíµëïµêÉσèƒ∩╝êinitialize ΓåÆ serverInfo∩╝ë\n[ok]   D11 `--check` σåÆτâƒµ║ÉΘÇÜΦ┐ç\n[skip] D12 σ╜ôσëìτ¢«σ╜òµ▓íµ£ë mans.toml∩╝êσîàσñû∩╝ë∩╝îΦ╖│Φ┐ç\n[skip] D13 Σ║ñσÅë target σîà∩╝ê┬º18.4b∩╝ëΦ┐ÿµ▓íΣ║ñΣ╗ÿ∩╝¢host τ¢«µáçσ╖▓τö▒ D7 Φªåτ¢û\n[skip] D14 τúüτ¢ÿΣ╜ÖΘçÅµúÇµƒÑµ£¬σ«₧τÄ░∩╝êΦªüσàêσ«Üσà¿ΘçÅσîàΣ╜ôτº»σƒ║τ║┐∩╝ë\n[FAIL] D16 (E-DOCTOR-MANIFEST) Σ╛┐µÉ║σîàσåàσ«╣Σ╕Ä manifest Σ╕ìΣ╕ÇΦç┤∩╝Ülib/man/llvm/bin/clang.exe∩╝êµûçΣ╗╢Σ╕ìΦºüΣ║å∩╝ëπÇülib/man/llvm/bin/ld.lld.exe∩╝êµûçΣ╗╢Σ╕ìΦºüΣ║å∩╝ëπÇülib/man/llvm/bin/lld-link.exe∩╝êµûçΣ╗╢Σ╕ìΦºüΣ║å∩╝ëπÇülib/man/llvm/bin/llvm-as.exe∩╝êµûçΣ╗╢Σ╕ìΦºüΣ║å∩╝ëπÇülib/man/llvm/bin/llvm-dwarfdump.exe∩╝êµûçΣ╗╢Σ╕ìΦºüΣ║å∩╝ëπÇülib/man/llvm/bin/llvm-objcopy.exe∩╝êµûçΣ╗╢Σ╕ìΦºüΣ║å∩╝ëπÇülib/man/llvm.bak/bin/clang.exe∩╝êµ£¬σêùσàÑ manifest τÜäΘó¥σñûµûçΣ╗╢∩╝ëπÇülib/man/llvm.bak/bin/ld.lld.exe∩╝êµ£¬σêùσàÑ manifest τÜäΘó¥σñûµûçΣ╗╢∩╝ëπÇülib/man/llvm.bak/bin/lld-link.exe∩╝êµ£¬σêùσàÑ manifest τÜäΘó¥σñûµûçΣ╗╢∩╝ëπÇülib/man/llvm.bak/bin/llvm-as.exe∩╝êµ£¬σêùσàÑ manifest τÜäΘó¥σñûµûçΣ╗╢∩╝ëπÇülib/man/llvm.bak/bin/llvm-dwarfdump.exe∩╝êµ£¬σêùσàÑ manifest τÜäΘó¥σñûµûçΣ╗╢∩╝ëπÇüΓÇªσÅªµ£ë 1 Σ╕¬µ£¬σêùσàÑ manifest τÜäΘó¥σñûµûçΣ╗╢\n        σ╗║Φ««∩╝ÜΘçìΦúàΣ╛┐µÉ║σîà∩╝¢σªéµ₧£µÿ»Φç¬σ╖▒µö╣τÜä∩╝îΘçìΦ╖æ `dist/package.ps1` τöƒµêÉµû░ manifest\n[skip] D15 doctor Θ╗ÿΦ«ñΣ╕ìΦüöτ╜æ∩╝ê┬º3.9.9∩╝ë∩╝¢Φüöτ╜æµúÇµƒÑσÅ¬σ£¿ `component install` σëìσüÜ\n\n4 errors, 0 warnings\n",
+                                                               "err":  "",
+                                                               "wd":  ""
+                                                           },
+                                                "build":  {
+                                                              "dir":  "C:\\Users\\man\\AppData\\Local\\Temp\\winfi-r2-build-e03d",
+                                                              "new":  {
+                                                                          "exit":  0,
+                                                                          "out":  "σ╖▓σê¢σ╗║ `hello/`∩╝Ü |   mans.toml |   mans.lock |   src/main.man |  | Σ╕ïΣ╕Çµ¡Ñ∩╝Ü |   cd hello |   lanc --check src/main.man     # σÅ¬Φ»èµû¡ |   lanc --run   src/main.man     # τ╝ûΦ»æσ╣╢Φ┐ÉΦíî"
+                                                                      },
+                                                              "check":  {
+                                                                            "exit":  0,
+                                                                            "out":  ""
+                                                                        },
+                                                              "build":  {
+                                                                            "exit":  1,
+                                                                            "out":  "ΘöÖΦ»»∩╝ÜΦ╖æΣ╕ìΣ║å clang∩╝Üprogram not found | µ₧äσ╗║σñ▒Φ┤Ñ∩╝êτ╝ûΦ»æΘ⌐▒σè¿ΘÇÇσç║τáü 1∩╝ë"
+                                                                        },
+                                                              "projectDir":  "C:\\Users\\man\\AppData\\Local\\Temp\\winfi-r2-build-e03d\\hello"
+                                                          },
+                                                "restored":  {
+                                                                 "prefix":  true,
+                                                                 "lanc":  true,
+                                                                 "manifest":  true,
+                                                                 "unins":  true,
+                                                                 "manifestVersion":  "0.1.0",
+                                                                 "version":  {
+                                                                                 "exit":  0,
+                                                                                 "out":  "lanc 0.1.0 (commit 9b504a935b7b12dfb8260fbba82ce7a59e1523e8d29595639352f2fa1a4263c2) | LLVM 23.1.7 | host x86_64-pc-windows-msvc"
+                                                                             },
+                                                                 "doctor":  {
+                                                                                "summary":  "0 errors, 0 warnings",
+                                                                                "fails":  [
+
+                                                                                          ],
+                                                                                "exit":  0
+                                                                            },
+                                                                 "startmenu":  [
+                                                                                   "C:\\Users\\man\\AppData\\Roaming\\Microsoft\\Windows\\Start Menu\\Programs\\Man Language",
+                                                                                   "C:\\Users\\man\\AppData\\Roaming\\Microsoft\\Windows\\Start Menu\\Programs\\Man Language\\Man Language Docs.lnk",
+                                                                                   "C:\\Users\\man\\AppData\\Roaming\\Microsoft\\Windows\\Start Menu\\Programs\\Man Language\\Uninstall Man Language.lnk"
+                                                                               ],
+                                                                 "uninstallReg":  [
+                                                                                      {
+                                                                                          "key":  "{7A1F2C64-3B7E-4F2A-9C55-0D1E2B3A4C60}_is1",
+                                                                                          "display":  "Man Language 0.1.0",
+                                                                                          "version":  "0.1.0",
+                                                                                          "uninstall":  "\"C:\\Users\\man\\AppData\\Local\\Programs\\Man\\unins000.exe\""
+                                                                                      }
+                                                                                  ],
+                                                                 "pathMan":  [
+                                                                                 "C:\\Users\\man\\AppData\\Local\\Programs\\Man\\bin"
+                                                                             ]
+                                                             }
+                                            },
+                  "E03E_missing_ucrt_lib":  {
+                                                "moved":  true,
+                                                "build":  {
+                                                              "dir":  "C:\\Users\\man\\AppData\\Local\\Temp\\winfi-r2-build-e03e",
+                                                              "new":  {
+                                                                          "exit":  0,
+                                                                          "out":  "σ╖▓σê¢σ╗║ `hello/`∩╝Ü |   mans.toml |   mans.lock |   src/main.man |  | Σ╕ïΣ╕Çµ¡Ñ∩╝Ü |   cd hello |   lanc --check src/main.man     # σÅ¬Φ»èµû¡ |   lanc --run   src/main.man     # τ╝ûΦ»æσ╣╢Φ┐ÉΦíî"
+                                                                      },
+                                                              "check":  {
+                                                                            "exit":  0,
+                                                                            "out":  ""
+                                                                        },
+                                                              "build":  {
+                                                                            "exit":  0,
+                                                                            "out":  "σ╖▓µ₧äσ╗║ `hello` ΓåÆ C:\\Users\\man\\AppData\\Local\\Temp\\winfi-r2-build-e03e\\hello\\target\\hello.exe"
+                                                                        },
+                                                              "projectDir":  "C:\\Users\\man\\AppData\\Local\\Temp\\winfi-r2-build-e03e\\hello"
+                                                          },
+                                                "restored":  {
+                                                                 "prefix":  true,
+                                                                 "lanc":  true,
+                                                                 "manifest":  true,
+                                                                 "unins":  true,
+                                                                 "manifestVersion":  "0.1.0",
+                                                                 "version":  {
+                                                                                 "exit":  0,
+                                                                                 "out":  "lanc 0.1.0 (commit 9b504a935b7b12dfb8260fbba82ce7a59e1523e8d29595639352f2fa1a4263c2) | LLVM 23.1.7 | host x86_64-pc-windows-msvc"
+                                                                             },
+                                                                 "doctor":  {
+                                                                                "summary":  "0 errors, 0 warnings",
+                                                                                "fails":  [
+
+                                                                                          ],
+                                                                                "exit":  0
+                                                                            },
+                                                                 "startmenu":  [
+                                                                                   "C:\\Users\\man\\AppData\\Roaming\\Microsoft\\Windows\\Start Menu\\Programs\\Man Language",
+                                                                                   "C:\\Users\\man\\AppData\\Roaming\\Microsoft\\Windows\\Start Menu\\Programs\\Man Language\\Man Language Docs.lnk",
+                                                                                   "C:\\Users\\man\\AppData\\Roaming\\Microsoft\\Windows\\Start Menu\\Programs\\Man Language\\Uninstall Man Language.lnk"
+                                                                               ],
+                                                                 "uninstallReg":  [
+                                                                                      {
+                                                                                          "key":  "{7A1F2C64-3B7E-4F2A-9C55-0D1E2B3A4C60}_is1",
+                                                                                          "display":  "Man Language 0.1.0",
+                                                                                          "version":  "0.1.0",
+                                                                                          "uninstall":  "\"C:\\Users\\man\\AppData\\Local\\Programs\\Man\\unins000.exe\""
+                                                                                      }
+                                                                                  ],
+                                                                 "pathMan":  [
+                                                                                 "C:\\Users\\man\\AppData\\Local\\Programs\\Man\\bin"
+                                                                             ]
+                                                             }
+                                            },
+                  "E03F_missing_libvcruntime":  {
+                                                    "moved":  true,
+                                                    "build":  {
+                                                                  "dir":  "C:\\Users\\man\\AppData\\Local\\Temp\\winfi-r2-build-e03f",
+                                                                  "new":  {
+                                                                              "exit":  0,
+                                                                              "out":  "σ╖▓σê¢σ╗║ `hello/`∩╝Ü |   mans.toml |   mans.lock |   src/main.man |  | Σ╕ïΣ╕Çµ¡Ñ∩╝Ü |   cd hello |   lanc --check src/main.man     # σÅ¬Φ»èµû¡ |   lanc --run   src/main.man     # τ╝ûΦ»æσ╣╢Φ┐ÉΦíî"
+                                                                          },
+                                                                  "check":  {
+                                                                                "exit":  0,
+                                                                                "out":  ""
+                                                                            },
+                                                                  "build":  {
+                                                                                "exit":  1,
+                                                                                "out":  "clang σñ▒Φ┤Ñ∩╝Ü | clang: warning: argument unused during compilation: \u0027--ld-path=C:\\Users\\man\\AppData\\Local\\Programs\\Man\\lib\\man\\llvm\\bin\\lld-link.exe\u0027 [-Wunused-command-line-argument] | warning: overriding the module target triple with x86_64-pc-windows-msvc19.33.0 [-Woverride-module] | 1 warning generated. | lld-link: error: could not open \u0027libvcruntime.lib\u0027: no such file or directory | clang: error: linker command failed with exit code 1 (use -v to see invocation) |  | µ₧äσ╗║σñ▒Φ┤Ñ∩╝êτ╝ûΦ»æΘ⌐▒σè¿ΘÇÇσç║τáü 1∩╝ë"
+                                                                            },
+                                                                  "projectDir":  "C:\\Users\\man\\AppData\\Local\\Temp\\winfi-r2-build-e03f\\hello"
+                                                              },
+                                                    "restored":  {
+                                                                     "prefix":  true,
+                                                                     "lanc":  true,
+                                                                     "manifest":  true,
+                                                                     "unins":  true,
+                                                                     "manifestVersion":  "0.1.0",
+                                                                     "version":  {
+                                                                                     "exit":  0,
+                                                                                     "out":  "lanc 0.1.0 (commit 9b504a935b7b12dfb8260fbba82ce7a59e1523e8d29595639352f2fa1a4263c2) | LLVM 23.1.7 | host x86_64-pc-windows-msvc"
+                                                                                 },
+                                                                     "doctor":  {
+                                                                                    "summary":  "0 errors, 0 warnings",
+                                                                                    "fails":  [
+
+                                                                                              ],
+                                                                                    "exit":  0
+                                                                                },
+                                                                     "startmenu":  [
+                                                                                       "C:\\Users\\man\\AppData\\Roaming\\Microsoft\\Windows\\Start Menu\\Programs\\Man Language",
+                                                                                       "C:\\Users\\man\\AppData\\Roaming\\Microsoft\\Windows\\Start Menu\\Programs\\Man Language\\Man Language Docs.lnk",
+                                                                                       "C:\\Users\\man\\AppData\\Roaming\\Microsoft\\Windows\\Start Menu\\Programs\\Man Language\\Uninstall Man Language.lnk"
+                                                                                   ],
+                                                                     "uninstallReg":  [
+                                                                                          {
+                                                                                              "key":  "{7A1F2C64-3B7E-4F2A-9C55-0D1E2B3A4C60}_is1",
+                                                                                              "display":  "Man Language 0.1.0",
+                                                                                              "version":  "0.1.0",
+                                                                                              "uninstall":  "\"C:\\Users\\man\\AppData\\Local\\Programs\\Man\\unins000.exe\""
+                                                                                          }
+                                                                                      ],
+                                                                     "pathMan":  [
+                                                                                     "C:\\Users\\man\\AppData\\Local\\Programs\\Man\\bin"
+                                                                                 ]
+                                                                 }
+                                                },
+                  "E03_uninstall":  {
+                                        "run":  {
+                                                    "ran":  true,
+                                                    "exit":  0,
+                                                    "waited_s":  1,
+                                                    "residual":  {
+                                                                     "prefix":  false,
+                                                                     "unins":  false,
+                                                                     "pathMan":  [
+
+                                                                                 ],
+                                                                     "menu":  [
+
+                                                                              ],
+                                                                     "reg":  [
+
+                                                                             ]
+                                                                 }
+                                                },
+                                        "snap":  {
+                                                     "prefix":  false,
+                                                     "lanc":  false,
+                                                     "manifest":  false,
+                                                     "unins":  false,
+                                                     "manifestVersion":  null,
+                                                     "version":  null,
+                                                     "doctor":  null,
+                                                     "startmenu":  [
+
+                                                                   ],
+                                                     "uninstallReg":  [
+
+                                                                      ],
+                                                     "pathMan":  [
+
+                                                                 ]
+                                                 }
+                                    }
+              },
+    "baseline":  {
+                     "prefix":  true,
+                     "lanc":  true,
+                     "manifest":  true,
+                     "unins":  true,
+                     "manifestVersion":  "0.1.0",
+                     "version":  {
+                                     "exit":  0,
+                                     "out":  "lanc 0.1.0 (commit 9b504a935b7b12dfb8260fbba82ce7a59e1523e8d29595639352f2fa1a4263c2) | LLVM 23.1.7 | host x86_64-pc-windows-msvc"
+                                 },
+                     "doctor":  {
+                                    "summary":  "0 errors, 0 warnings",
+                                    "fails":  [
+
+                                              ],
+                                    "exit":  0
+                                },
+                     "startmenu":  [
+                                       "C:\\Users\\man\\AppData\\Roaming\\Microsoft\\Windows\\Start Menu\\Programs\\Man Language",
+                                       "C:\\Users\\man\\AppData\\Roaming\\Microsoft\\Windows\\Start Menu\\Programs\\Man Language\\Man Language Docs.lnk",
+                                       "C:\\Users\\man\\AppData\\Roaming\\Microsoft\\Windows\\Start Menu\\Programs\\Man Language\\Uninstall Man Language.lnk"
+                                   ],
+                     "uninstallReg":  [
+                                          {
+                                              "key":  "{7A1F2C64-3B7E-4F2A-9C55-0D1E2B3A4C60}_is1",
+                                              "display":  "Man Language 0.1.0",
+                                              "version":  "0.1.0",
+                                              "uninstall":  "\"C:\\Users\\man\\AppData\\Local\\Programs\\Man\\unins000.exe\""
+                                          }
+                                      ],
+                     "pathMan":  [
+                                     "C:\\Users\\man\\AppData\\Local\\Programs\\Man\\bin"
+                                 ]
+                 },
+    "final":  {
+                  "prefix":  false,
+                  "lanc":  false,
+                  "manifest":  false,
+                  "unins":  false,
+                  "manifestVersion":  null,
+                  "version":  null,
+                  "doctor":  null,
+                  "startmenu":  [
+
+                                ],
+                  "uninstallReg":  [
+
+                                   ],
+                  "pathMan":  [
+
+                              ]
+              }
+}

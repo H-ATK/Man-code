@@ -50,3 +50,12 @@
 - **v2 脚本（`scripts/verify-winfi-round2.ps1` 已更新；PS parse OK；夹具目录同步）**：显式 WorkingDirectory；uninstaller 轮询 ≤90s+residual；每组前 Clean-Baseline（并移走 leftover `hello`）；E03 增 baseline build、doctor fails；保留 E03A 异常；记录 admin 限制。
 - **重跑步骤**：① 用户/Lead 先在 guest 清理 `C:\Users\man\Desktop\WinFI-R2\hello`（v2 也会自动移走）；② 非管理员/或现 PS Direct（会记 admin=true）运行 `run-winfi-round2.cmd`（约 5–6min，覆盖 `winfi-round2-result.json`）；③ B01 仍以**非管理员手工双击** + `-CollectB01` + 截图为准；④ 回传 `winfi-round2-result.json`/log/B01；verify 复核后按实际归并（E03 仍 PARTIAL；**不写 29/29**）。
 - **预期验收点**：install 后 unins=True；uninstall 后 prefix/unins/menu/reg/path 全清；E03 baseline build rc0；缺 clang/lld/lld-link/LLVM/ucrt/libvcruntime→build rc≠0 且可行动。
+
+---
+
+## 5. B01 + v2 结果（2026-12-24 08:3x–08:4x；`verify-winfi-round2-v2-review-2026-12-24.*`）
+
+- **B01（手工；admin=false）**：双击 C3/当前用户/**未弹 UAC**（用户观察）；E4/LLVM 23.1.7/doctor 0/0/manifest 0.1.0/menu3/reg/path1；hello/--run rc0（用户观察）→ **EXECUTED_VERIFY（限定）**。
+- **v2（EXIT=0；admin=true；6/6 SHA；08:11:19–08:19:22）**：B02/B03 通过（B03_uninstall exit0/1s/全清）；D01 通过（卸载 exit0/1s/全清）；**B04 未通过/缺陷候选**：中断 unins=True→重装 rc0 完整→**卸载 exit=1/90s/全残留**；D01_clean 再卸 exit=1；fresh 正常 → 非脚本/环境；待 repro 根因/定级；E03 覆盖补齐但仍 PARTIAL（baseline rc0；A/B/C2/D/F 检出；C ld.lld N/A；E ucrt 未触发；DLL N/A）。
+- **29FI 27/2/0/0**（余 B04、E03）；**不写 29/29**；F-02/F-03 OPEN；P0 不 waiver；L2。
+- **B04 定向 repro**：`scripts/verify-winfi-b04-repro.ps1`（PS parse OK；guest 当前 clean 可跑；约 2–3min）：fresh 对照→late-kill（unins 出现后 100ms 杀）→重装→记录 unins exe/dat 哈希→卸载 `/LOG`→失败则二次重装再卸→early-kill 对照→清残留；输出 `b04-repro/winfi-b04-repro-result.json` + `unins-*.log`。**待 Lead/用户跑**。

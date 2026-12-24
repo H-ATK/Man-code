@@ -11,11 +11,11 @@
 | Linux deb/rpm/tar 安装/卸载/升级/回滚 | B06/C01/C02/B04/D01/D03/D04 | EXECUTED（clean VM 19/19、ENOSPC、后期硬中断限定、IR-38 复现） | 已执行（VM/TCG 限定） | — |
 | Rocky 10 dnf / Fedora / RHEL | B07 | Rocky 10 dnf EXECUTED；Fedora 43 dnf 未单独重跑；C+3 Rocky/RHEL/Fedora 未复测 | 部分；C+3 未复测（IR-35） | 环境/Lead（C+3 复测可选） |
 | Windows C+3 full/portable/Inno、C+2↔C+3 升级/回滚、B05/B08/B09/D03/D04 | — | EXECUTED（Lead WinFi 20:1x；verify 复核限定：同一 VM 清理/在线/无抓包） | 已执行（限定） | — |
-| **B01 交互双击/UAC** | FI-B01 | **PARTIAL**（silent 非管理员 PASS；交互/UAC 未自动化） | **脚本/runbook/夹具已备（`verify-winfi-round2-runbook`；`scripts/verify-winfi-round2.ps1`；0.1.1 `9856abc1…`）→ 待窗口** | **Lead/用户**（用户醒着；UAC/向导点击） |
-| **B02/B03 0.1.0↔0.1.1 版本夹具** | FI-B02/B03 | **PARTIAL**（同版本 C+2↔C+3 PASS；版本夹具未跑） | **0.1.1 夹具已构建（verify-only；`9856abc1…`）+ 夹具目录/SHA；脚本自动 0.1.0→0.1.1→0.1.0 → 需窗口** | **Lead/用户**（Win11 窗口；静默自动） |
-| **B04 Windows 中断** | FI-B04 | **PARTIAL**（Linux 早期+后期限定；Windows 中断/快照恢复未做） | **脚本含静默安装强杀+重装恢复（非断电/快照）；需窗口** | **Lead/用户** |
-| **D01 Windows 回滚失败** | FI-D01 | **PARTIAL**（Linux 旧资产截断/备份冲突/自动回滚；Windows 失败注入未做） | **脚本含损坏 C+2/缺失旧资产/合法回滚（`C2-CORRUPT` 夹具）；需窗口** | **Lead/用户** |
-| **E03 Windows DLL/CRT/入口** | FI-E03 | **PARTIAL**（full 缺 LLVM/portable slim 已验；DLL/CRT/入口未注入） | **Linux 入口/LLVM/lld 注入已完成（`verify-e03-linux-entry-llvm-2026-12-24.*`；入口 rc127/clang/ld.lld/LLVM 可行动）**；**仍 PARTIAL**：Windows 入口/LLVM/lld-link/CRT 库注入待窗口（脚本）；full static CRT 无独立 DLL（如实记录） | verify（Linux 已做）/ **Lead/用户**（Windows） |
+| **B01 交互双击/UAC** | FI-B01 | **EXECUTED_VERIFY（限定）**：手工非管理员（env.admin=false）双击 C3、当前用户、**未弹 UAC**（用户观察）；E4/doctor0/manifest0.1.0/hello rc0；raw `verify-winfi-round2-b01-raw.json` | 已执行（手工/UAC 用户观察/单次；截图+hello 记录在用户/Lead 处） | 无需（归档截图可选） |
+| **B02/B03 0.1.0↔0.1.1 版本夹具** | FI-B02/B03 | **EXECUTED_VERIFY（限定）**：v2 manifest 0.1.0→0.1.1→0.1.0；B03 卸载 exit0/1s/全清；0.1.1=同 E4 payload（verify-only） | 已执行（同 payload/elevated token/单次） | 无需 |
+| **B04 Windows 中断** | FI-B04 | **未通过 / 缺陷候选（PARTIAL）**：中断（unins=True）→重装 rc0 完整→**卸载 exit=1/90s/全部残留**；D01_clean 再卸仍 exit=1；D01 fresh 卸载 exit0 全清；中断半装需重装恢复（记录） | **B04 中断→重装→卸载失败=真实问题候选（非脚本/环境；待 unins 日志/哈希 repro 确认根因；Lead/independent 定级/是否新 FI-FIND/IR）**；`scripts/verify-winfi-b04-repro.ps1` 待窗口；**不轻放；P0 不 waiver** | **Lead/用户**（跑 B04 repro ~2–3min）+ Lead/independent（定级） |
+| **D01 Windows 回滚失败** | FI-D01 | **EXECUTED_VERIFY（限定）**：损坏 C2 exit1 安全、缺失无操作、合法 C2→be292d70、C3→E4；卸载 exit0 全清 | 已执行（损坏夹具=前1MiB截断；elevated token） | 无需 |
+| **E03 Windows DLL/CRT/入口** | FI-E03 | **PARTIAL（覆盖补齐）**：v2 baseline build rc0；入口不可执行；DLL=0 static CRT N/A；缺 clang/lld-link/LLVM/libvcruntime 检出+可行动；缺 ld.lld build rc0（Windows N/A）；缺 ucrt.lib build rc0（未触发）；Linux 入口/LLVM/lld 已覆 | **仍 PARTIAL**：ucrt.lib 未验证/ld.lld N/A/DLL N/A/CRT 未逐一（Lead 口径；可选追加）；不阻断 | verify 已做；可选 Lead/用户 |
 | 物理硬断电 / 真实 UEFI / arm64 / 真实 air-gap | B04 物理侧/C01 等 | **ENV_BLOCKED/需用户签**（VM/TCG 非物理；C03 限定） | 未执行；不 waiver | **用户**（环境/签核；如无硬件则记录限制） |
 | Inno 内部未本地读 | — | 限制（记录）；rpm 经 WSL 审；Inno 内容非本地解包 | 未执行（限制） | 记录限制 |
 | C03 运行态抓包 | C03 | 前次 C+2 限定；**C+3 v1（pcap；LOG 顺序错已更正）+ v2（IPv4+IPv6 LOG+DROP+正控；OS 尝试 235 被拦归因；无产品尝试；post-arm 无单播 egress）** | **已执行（限定）**：`verify-c03-c3-capture-2026-12-24.*`（v1+更正）、`...-v2-2026-12-24.*`；不写绝对零外连 | verify |
@@ -40,6 +40,6 @@
 
 - **已备（verify 范围）**：0.1.1 verify-only Inno 夹具（`9856abc1…`；`Man大文件\winfi-round2-2026-12-24\`，SHA256SUMS/README；不进 C+3/不发布）；`scripts/verify-winfi-round2.ps1` + `run-winfi-round2.cmd`（B01 collect / B02 / B03 / B04 / D01 / E03-Windows 自动采集；PS 语法解析 OK）；`verify-winfi-round2-runbook-2026-12-24.md`（精确步骤/预期/判定/限制；报 Lead/用户窗口）。
 - **已执行（限定）**：C+3 clean VM C03 抓包 + IPv4 egress-deny/LOG（`verify-c03-c3-capture-2026-12-24.*`；IPv4=0；IPv6 漏；OS 后台归因）；E03-Linux 注入（`verify-e03-linux-entry-llvm-2026-12-24.*`；入口/LLVM/lld；E03 仍 PARTIAL）。
-- **窗口 run1 已跑（Lead/用户；EXIT=0；6/6 夹具 SHA；env.admin=true）→ raw 复核（`verify-winfi-round2-raw-review-2026-12-24.*`）**：**不按通过归并**；有效=B02/B03/B04/D01 核心 + E03 入口不可执行/DLL=0/缺 clang·LLVM doctor；**脚本缺陷**=uninstaller 异步未等待（SD1/SD2→B03/B04 假残留、D01 起 unins=false/uninstall ran=false）与 `Invoke-Cmd` 无 WorkingDirectory（SD3→E03B build=null、E03C/C2/D/E/F `hello 已存在`，构建级注入未验证）；有效证据内**未发现真实产品缺陷**（unins 待 v2 确认）；B04 半装=中断预期残留（重装恢复）；**待 v2 重跑（约 5–6min；清 leftover hello）+ B01 手工非管理员双击/UAC + `-CollectB01`**；结果回来 verify 复核再按实际归并（E03 仍 PARTIAL；29FI 仍 23/6；不写 29/29）。
+- **窗口 run1 + v2 + B01 已完成 → 复核归并（`verify-winfi-round2-v2-review-2026-12-24.*`；29FI 27/2/0/0；不写 29/29）**：B01 手工非管理员/未弹 UAC→EXECUTED（限定）；B02/B03→EXECUTED；D01→EXECUTED；**B04 未通过/缺陷候选（中断 unins=True→重装 rc0→卸载 exit1/90s/全残留；D01_clean 再卸 exit1；fresh 正常；非脚本/环境；待 repro/定级）**；E03 仍 PARTIAL（覆盖补齐）；F-02/F-03 仍 OPEN；不发布；P0 不 waiver；L2。
 - **未执行/阻塞**：Windows 窗口项（B01/B02/B03/B04/D01/E03-Windows）→ **需 Lead/用户窗口**（用户醒着；脚本/夹具已备，约 3–6 分钟）；物理/arm64/真实断电→ENV_BLOCKED/需用户签；C+3 Rocky/RHEL/Fedora→环境/可选；Inno 内部→限制。
 - **不写**：不写 29/29、不关 F-03/F-02、不发布；C+3 内部冻结/非 release-ready；P0 不 waiver；L2。

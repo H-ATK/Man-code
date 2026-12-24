@@ -1,0 +1,102 @@
+﻿{
+    "schema":  "man-winfi-round2/1",
+    "generated_at":  "2026-12-24T08:00:57.3065616+08:00",
+    "operator":  "lead/user (Win11 VM)",
+    "fixtures":  {
+                     "C3":  {
+                                "path":  "C:\\Users\\man\\Desktop\\WinFI-R2\\ManLang-Setup-C3-0.1.0-x64.exe",
+                                "sha256":  "fb79f43c41d2b09b913db417aef10c7c575b4e93e3fd0f19f04ede7a02c07f54",
+                                "bytes":  91195647
+                            },
+                     "C2C":  {
+                                 "path":  "C:\\Users\\man\\Desktop\\WinFI-R2\\ManLang-Setup-C2-CORRUPT-0.1.0-x64.exe",
+                                 "sha256":  "4dcdf433fa7de5edd6af695a59a1af576b00be4cdf8fd98f3247976b5de52ab0",
+                                 "bytes":  1048576
+                             },
+                     "C2":  {
+                                "path":  "C:\\Users\\man\\Desktop\\WinFI-R2\\ManLang-Setup-C2-0.1.0-x64.exe",
+                                "sha256":  "faef1cec0533ab40089c81ce508b1263c64da715384d10ae044a5e09578632b8",
+                                "bytes":  91259524
+                            },
+                     "V11":  {
+                                 "path":  "C:\\Users\\man\\Desktop\\WinFI-R2\\ManLang-Setup-0.1.1-x64.exe",
+                                 "sha256":  "9856abc1c82f6d00f4efee2313f8694f9f63da344894a92763f62aefb4db04f8",
+                                 "bytes":  91195654
+                             },
+                     "Full":  {
+                                  "path":  "C:\\Users\\man\\Desktop\\WinFI-R2\\man-lang-0.1.0-x86_64-pc-windows-msvc-full.zip",
+                                  "sha256":  "5ef6190c6aa0f447f66a5c2e28f7ee87166c257c8c625ae3ff3e9f696ba75792",
+                                  "bytes":  153577381
+                              }
+                 },
+    "env":  {
+                "whoami":  "desktop-a0rk64t\\man",
+                "os":  "Microsoft Windows NT 10.0.26100.0",
+                "host":  "DESKTOP-A0RK64T",
+                "admin":  false
+            },
+    "steps":  {
+                  "B01_collect":  {
+                                      "prefix":  true,
+                                      "lanc":  true,
+                                      "manifest":  true,
+                                      "unins":  true,
+                                      "manifestVersion":  "0.1.0",
+                                      "version":  {
+                                                      "exit":  0,
+                                                      "out":  "lanc 0.1.0 (commit 9b504a935b7b12dfb8260fbba82ce7a59e1523e8d29595639352f2fa1a4263c2) | LLVM 23.1.7 | host x86_64-pc-windows-msvc"
+                                                  },
+                                      "doctor":  {
+                                                     "summary":  "0 errors, 0 warnings",
+                                                     "exit":  0
+                                                 },
+                                      "startmenu":  [
+                                                        "C:\\Users\\man\\AppData\\Roaming\\Microsoft\\Windows\\Start Menu\\Programs\\Man Language",
+                                                        "C:\\Users\\man\\AppData\\Roaming\\Microsoft\\Windows\\Start Menu\\Programs\\Man Language\\Man Language Docs.lnk",
+                                                        "C:\\Users\\man\\AppData\\Roaming\\Microsoft\\Windows\\Start Menu\\Programs\\Man Language\\Uninstall Man Language.lnk"
+                                                    ],
+                                      "uninstallReg":  [
+                                                           {
+                                                               "key":  "{7A1F2C64-3B7E-4F2A-9C55-0D1E2B3A4C60}_is1",
+                                                               "display":  "Man Language 0.1.0",
+                                                               "version":  "0.1.0",
+                                                               "uninstall":  "\"C:\\Users\\man\\AppData\\Local\\Programs\\Man\\unins000.exe\""
+                                                           }
+                                                       ],
+                                      "pathMan":  [
+                                                      "C:\\Users\\man\\AppData\\Local\\Programs\\Man\\bin"
+                                                  ]
+                                  }
+              },
+    "final":  {
+                  "prefix":  true,
+                  "lanc":  true,
+                  "manifest":  true,
+                  "unins":  true,
+                  "manifestVersion":  "0.1.0",
+                  "version":  {
+                                  "exit":  0,
+                                  "out":  "lanc 0.1.0 (commit 9b504a935b7b12dfb8260fbba82ce7a59e1523e8d29595639352f2fa1a4263c2) | LLVM 23.1.7 | host x86_64-pc-windows-msvc"
+                              },
+                  "doctor":  {
+                                 "summary":  "0 errors, 0 warnings",
+                                 "exit":  0
+                             },
+                  "startmenu":  [
+                                    "C:\\Users\\man\\AppData\\Roaming\\Microsoft\\Windows\\Start Menu\\Programs\\Man Language",
+                                    "C:\\Users\\man\\AppData\\Roaming\\Microsoft\\Windows\\Start Menu\\Programs\\Man Language\\Man Language Docs.lnk",
+                                    "C:\\Users\\man\\AppData\\Roaming\\Microsoft\\Windows\\Start Menu\\Programs\\Man Language\\Uninstall Man Language.lnk"
+                                ],
+                  "uninstallReg":  [
+                                       {
+                                           "key":  "{7A1F2C64-3B7E-4F2A-9C55-0D1E2B3A4C60}_is1",
+                                           "display":  "Man Language 0.1.0",
+                                           "version":  "0.1.0",
+                                           "uninstall":  "\"C:\\Users\\man\\AppData\\Local\\Programs\\Man\\unins000.exe\""
+                                       }
+                                   ],
+                  "pathMan":  [
+                                  "C:\\Users\\man\\AppData\\Local\\Programs\\Man\\bin"
+                              ]
+              }
+}

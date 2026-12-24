@@ -17,7 +17,7 @@
 
 ## 29 FI / F / IR
 
-- **29 FI（2026-12-24 更新）：23/6/0/0**（E01/E02 EXECUTED；H3 8h 完成 5639/5639/0；C03 限定 PASS；剩余 B01/B02/B03/B04/D01/E03；历史 17/12 → 22/7 → 23/6）；**不写 29/29**。
+- **29 FI（2026-12-24 08:4x 更新）：**27/2/0/0**（B01/B02/B03/D01 EXECUTED；B04 缺陷候选；E03 PARTIAL）**（E01/E02 EXECUTED；H3 8h 完成 5639/5639/0；C03 限定 PASS；剩余 B01/B02/B03/B04/D01/E03；历史 17/12 → 22/7 → 23/6）；**不写 29/29**。
 - **F-04**：CLOSED_WITH_LIMITATIONS 不变；**F-03/F-02 OPEN**（不因 C+3 自动关闭）。
 - **IR**：IR-31 [P0] OPEN、IR-32 [P1] OPEN（P11 闭合意见）；IR-33 [P2] OPEN（readiness 已反映 2 gaps）；IR-34 [P2 候选] E4 身份/计数声明；IR-30 closed；IR-29/24/28 open。
 
@@ -44,7 +44,7 @@
 ## Windows clean Win11 C+3/FI 归并 + D119 冻结候选 + P12（2026-12-23 20:3x；verify）
 
 - **Windows clean Win11（Lead `61876013`；`winfi-c3-windows-2026-12-23.*`；verify 复核 `verify-winfi-c3-review-2026-12-23.*`）**：`Man-F04-Win11-BIOS`（Win11 LTSC 26100；user `man` 非管理员；同一 VM 清理 baseline **非全新快照**；在线未抓包）。**C+3 full PASS**（E4/LLVM 23.1.7；doctor 0/0；new/check/build/hello 0）；**portable PASS**（slim 预期 doctor 1/3）；**Inno C+2→C+3→C+2→C+3 升级/回滚 exit0**（C2/C3/C2/C3；doctor 0/0）；**B05/B08（文件占位 exit4 无半装；非真磁盘满/ACL）/B09（缺失→重装修复）/D03（安全卸载+损坏 manifest 未告警观察）/D04 PASS（限定）**；B01/B02/B03/E03 **PARTIAL**；**D01/B04 未跑**；B10 未复跑。**verify 只读复核 raw（未重跑 Win11）**；raw 与 Lead 声明一致。
-- **29FI 归并**：B05/B08/B09/D03/D04 → **EXECUTED_VERIFY**；**29 例 = 23 EXECUTED_VERIFY / 6 PARTIAL / 0 / 0**（2026-12-24；H3 完成→E02 EXECUTED；历史 22/7；剩余 B01/B02/B03/B04/D01/E03）；**不写 29/29**；P0 不 waiver。
+- **29FI 归并**：B05/B08/B09/D03/D04 → **EXECUTED_VERIFY**；**29 例 = 27 EXECUTED_VERIFY / 2 PARTIAL / 0 / 0**（2026-12-24 08:4x；B01/B02/B03/D01 归并；余 **B04（缺陷候选）**、E03（PARTIAL）；历史 23/6→27/2）；**不写 29/29**；P0 不 waiver。
 - **readiness**：C+3 计数 **4/24/0/4/1/0 不变**（REL-07 PARTIAL：Windows 批次已并入；余 E02-H3、B01/B02/B03/B04/D01/E03、IR-35、物理/arm64/真实断电、Windows 注入）；C+2 readiness **DEFECT 2 保留 + IR-36 注**。
 - **P12 `7cb9debe`**：IR-36/IR-37 **CLOSED_BY_REVIEW**；IR-35 **OPEN**；P11 FI 闭合仍成立；C+3 未受 IR-36 影响。
 - **D119（`61876013`；`candidate-c3-freeze-2026-12-23.md`）**：**C+3 冻结为候选**（E4 `9b504a93`；归档 `candidate-c3-9b504a93`；D116 本地重打/`run_id=local`/未上 dev-latest/无签名）；**非 release-ready/未发布；发布由用户；当前不建议发布**；冻结携带 IR-35 边界/D116 声明/IR-36 事件/残余限制。
@@ -73,3 +73,14 @@
 - **Windows round2 窗口就绪**：夹具 `Man大文件\winfi-round2-2026-12-24\`（0.1.1 verify-only `9856abc1…`；C3/C2/C2-CORRUPT/full/portable；SHA256SUMS/README）；`scripts/verify-winfi-round2.ps1`+`run-winfi-round2.cmd`+`verify-winfi-round2-runbook-2026-12-24.md`；**待 Lead/用户 Win11 窗口（约 3–6 分钟 + B01 手工双击/UAC）**；0.1.1 同 E4 payload 仅版本号、不进 C+3/不发布。
 - **F-02/F-03**（`verify-f02-f03-remaining-2026-12-24.md`）：仍 OPEN，不擅自关；29FI **23/6/0/0**（不写 29/29）；C+3 内部冻结/不发布；P0 不 waiver；L2。
 - **C03 C+3 v2（全协议；`verify-c03-c3-capture-v2-2026-12-24.*`）**：IPv4+IPv6 LOG+DROP（LOG 在 DROP 前；正控 EGRESS4+EGRESS6 各 1）；armed 窗口 OS DNS/NTP 尝试 235 次被拦并归因；无 443/80/产品尝试；post-arm 无单播 egress；**v1 LOG 顺序错已更正（EGRESS 0 作废；pcap 保留）**；仍不写绝对零外连；C03 仍 EXECUTED_VERIFY（限定）；非 P0。
+
+---
+
+## Windows round2 v2 归并（2026-12-24 08:4x；`verify-winfi-round2-v2-review-2026-12-24.*`）
+
+- **B01 → EXECUTED_VERIFY（限定）**：手工非管理员（env.admin=false）/当前用户/**未弹 UAC**（用户观察）；E4/LLVM 23.1.7/doctor 0/0/manifest 0.1.0/menu3/reg/path1；hello/--run rc0（用户观察）；限：手工/单次/截图与 hello 记录在用户/Lead 处。
+- **B02/B03 → EXECUTED_VERIFY**：0.1.0→0.1.1→0.1.0 manifest；B03_uninstall exit0/1s/全清；限：同 E4 payload（verify-only）/elevated token。
+- **D01 → EXECUTED_VERIFY**：损坏 C2 exit1 安全、缺失无操作、合法 C2→C2 be292d70、C3→E4；卸载 exit0 全清。
+- **B04 → 未通过/缺陷候选（不轻放）**：中断（unins=True）→重装 rc0 完整→**卸载 exit=1/90s/residual 全在**；D01_clean 再卸 exit=1；D01 fresh 卸载 exit0 全清 → 非脚本/环境，B04 中断→重装路径真实问题候选（高置信 partial uninstaller 未修复；待 `scripts/verify-winfi-b04-repro.ps1` unins 日志/哈希）；Lead/independent 定级（新 FI-FIND/IR 候选）；B04 仍 PARTIAL；P0 不 waiver。
+- **E03 → PARTIAL**（覆盖补齐：baseline rc0；入口/DLL N/A/clang/lld-link/LLVM/libvcruntime；ld.lld Windows N/A；ucrt.lib 未触发）。
+- **29FI = 27 EXECUTED_VERIFY / 2 PARTIAL（B04、E03）/ 0 / 0**；**不写 29/29**；readiness 计数 4/24/0/4/1/0 不变；F-02/F-03 仍 OPEN；C+3 冻结/不发布；L2。
