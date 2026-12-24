@@ -135,6 +135,18 @@ Filename: "{app}\bin\{#AppExe}"; Parameters: "doctor"; Description: "Run `lanc d
 Filename: "{cmd}"; Parameters: "/c exit 0"; Flags: runhidden; RunOnceId: "ManNoop"
 
 [UninstallDelete]
+; F-02/FI-FIND-05 P1 (B04 v4; repair 496) second layer: [InstallDelete] now removes
+; any stale unins* pair on reinstall, but an install created by a pre-fix build (or an
+; edge state where a stale pair coexists with the active uninstaller) can still reach
+; uninstall with unins000.* + unins001.*. The active uninstaller does not own the
+; stale pair -> deleting {app} fails (145) and prefix/unins000* remain after a
+; successful uninstall (D61 zero-residue violation). Delete stale Inno uninstaller
+; files here; the running uninstaller and its own .dat are handled by Inno's
+; self-cleanup. Only Inno-style names (unins + 3 chars + .exe/.dat, e.g.
+; unins000/unins001) in {app} match; user files such as "uninstall-helper.exe" or
+; "my-notes.txt" are not touched.
+Type: files; Name: "{app}\unins???.exe"
+Type: files; Name: "{app}\unins???.dat"
 ; D61: install-manifest.json is written after [Files] extraction, so Inno's own
 ; uninstall log does not know about it; delete it explicitly. Then remove the
 ; directories only when empty (user files are never deleted).
@@ -163,6 +175,16 @@ Type: dirifempty; Name: "{app}"
 ; package root files (all of which are re-created by [Files]/[Code] below); user files in {app}
 ; are never touched.
 [InstallDelete]
+; F-02/FI-FIND-05 P1 (B04 v4; repair 496): an interrupted install can leave a stale
+; incomplete unins000.exe/.dat. A recovery reinstall would otherwise create unins001.*
+; next to it (dual uninstallers; the stale pair is not owned by the active uninstaller
+; and later blocks {app} deletion -> residue). Delete the stale/uninstaller pair before
+; [Files]; Setup then creates its own current uninstaller (unins000) at the end.
+; [UninstallDelete] below is the second layer for installs that predate this fix.
+; Only Inno-style names (unins + 3 chars + .exe/.dat) in {app} match; user files are
+; never touched.
+Type: files; Name: "{app}\unins???.exe"
+Type: files; Name: "{app}\unins???.dat"
 Type: filesandordirs; Name: "{app}\bin"
 Type: filesandordirs; Name: "{app}\targets"
 Type: filesandordirs; Name: "{app}\lib\man"
