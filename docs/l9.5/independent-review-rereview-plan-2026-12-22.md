@@ -533,3 +533,16 @@
   5. **IR-28/29/35/38**：IR-38 owner；IR-35 余项；IR-28 triage；IR-29 D16/F-02；F-03/F-02 OPEN；F-04 CWL。
   6. **B04/C+3/C+4/发布**：C+3 冻结（旧构建 B04 PARTIAL）；C+4 未定；修复/图标在 post-C 源；不回溯 C+3；发布冻结；无发布；P0 不 waiver；L2。
   7. **P0/Gate-L**：GAP-25/GL-11（B6-R22+）；P0 IR-01/02/03；GAP-03 仍 OPEN；P21c 复核。
+
+---
+
+## 37. P21c（R22 clean 收口 + C+4 内部候选 + v27）与 P22/恢复触发（2026-12-24 13:3x–14:0x）
+
+> 详证：`independent-review-p21c-c4-r22-2026-12-24.md`；矩阵 P21c；状态 v27。
+
+- **已核（P21c/task-44）**：R22 clean 收口（`a62031e6` 门 910.1s/1796；CI `51517506048` success 4 job；回填 `fee5bfc9` docs-only；R20 HOLD；R23 暂停）；verify `b5adbbad`（Windows P20b+图标 PASS 4/4、audit 24/24、Linux PENDING、C+4 29FI 28/1、readiness 4/24、C+4 非 release-ready）；C+4 pinned `7539ff37`/范围/无 R23/无 R20 回填/C+3+C+2 未动；archive 35 文件/10 items/SHA 6+4/manifests/provenance/icon/B04/audit；**verify audit 24/24 PASS**；**C+4 Windows clean VM P20b+图标 raw 复核 4/4 PASS**；verify 复核 PASS（文档 untracked）；docs `11fb1112`/HTML 317,442/`3e1ec92a`/归档 7/7；verify `197b3a70`；**v27 42/CLOSED 26/OPEN 7（P0 3；P1 0；P2 4）**；29FI 28/1；readiness c3 4/24；C+4 内部候选/未完成验收/非 release-ready；用户 13:5x 暂停。
+- **P22/恢复后触发/复评项**：
+  1. **C+4 收尾（恢复后）**：Linux clean VM phase2（`install.sh` C+4 sums/安装/卸载/零残留/SBOM；verify `b5adbbad` 明记 PENDING、暂停不启 VM）；C+4 29FI/readiness 定稿（verify 已入库 28/1/0/0；readiness C+4 4/24；C+3 旧 B04 PARTIAL 保留；非 29/29）；C+4 最终验收/P22（independent 最终意见 + Lead/用户）；docs C+4 同步（HTML/手册/C+4 状态/pending）；Lead v27/D169 同步；verify 顶部摘要清理；C+4 archive post-pin/最终状态统一；**C+4 非 release-ready/不发布**。
+  2. **用户暂停/恢复**：R23–R40 暂停；不启动新轮/新任务；恢复需用户明确指令；R20 HOLD；C+3/C+2 不动；发布冻结。
+  3. **残留/已知**：`lanc.exe` PE 图标未嵌入（已知限制）；R-03/R-11 延后；E03 PARTIAL；GAP-03/GL-11c OPEN；R21 残留（条件/循环 vec_push FP、R1 fallback FP、straight_blocks 顺序假设）R23+ 探针；B04 并发旧卸载器 edge；IR-28/29/35/38；F-03/F-02；F-04 CWL。
+  4. **v27 校验**：42/CLOSED 26/CWL 1/FIXED 4/PARTIAL 4/OPEN 7（P0 3：IR-01/02/03；P1 0；P2 4）；无新 IR；不代签；不发布；P0 不 waiver；L2；Gate-L 未过；1.0 未完成。

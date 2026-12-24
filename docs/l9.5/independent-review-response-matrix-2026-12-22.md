@@ -828,3 +828,31 @@
 | **R22** | **已提交 `a62031e6`**（B6-R22/40；P21b 期间落库）：R18/R19/R20/R21 二分（R18/R19/R20 5/11 4FN+2FP；R21 11/11）+ R20 边界 `direct_deref_of_borrowed_ref_local`（borrow 64/1796；未改核心）；4 份 repro JSON+矩阵文档已 tracked；**门 910.1s/1796/0/6/146+QEMU 8/8**；R22 CI run 51517506048 排队/待回填；P21c 复核 |
 | **状态** | R20 HOLD；R21 CI/回填完成；R22 待续；29FI 28/1（建议）；readiness 4/24；F-03/F-02 OPEN；F-04 CWL；IR-39/40 CLOSED；dev-latest 已删/无 Release；C+3 冻结；发布冻结；无发布；P0 不 waiver；L2；Gate-L NOT PASSED；1.0 未完成 |
 | 计数（v26） | 42 发现；CLOSED 26 + CWL 1 + FIXED 4 + PARTIAL 4 + OPEN 7（P0 3；P2 4；P1 0）；P0 5（2/3）；P1 12（8/2/1/1/0）；P2 25（16/2/3/4） |
+
+---
+
+## P21c（v27）：R22 clean 收口 + C+4 内部候选（pinned `7539ff37`/archive/clean Win11 P20b 4/4/audit）+ 用户暂停（2026-12-24 13:3x–14:0x）
+
+> 详证：`independent-review-p21c-c4-r22-2026-12-24.md`；状态 v27；候选 C §32；复评 §37。**不代签/不发布/P0 不 waiver/L2**。
+
+### P21c 状态表（42 发现；v27；无新 IR；IR-42/IR-41 CLOSED 不变）
+
+| 状态 | 计数 | 发现 |
+|---|---|---|
+| CLOSED_BY_REVIEW | **26** | P0 2：IR-31、IR-42；P1 8：IR-05/07/15/20/26/32/36、IR-41；P2 16：IR-13/14/17/18/19/21/23/25/27/30/33/34/37/24/40/39 |
+| CLOSED_WITH_LIMITATIONS | 1 | IR-06（F-04） |
+| FIXED_AWAITING_REVIEW | 4 | IR-04/08/16/22 |
+| PARTIAL | 4 | IR-09/10/11/12 |
+| **OPEN** | **7** | **P0 3**：IR-01/02/03；**P2 4**：IR-28/29/35/38；**P1 0** |
+
+### P21c 关键判定
+
+| 项 | 判定 |
+|---|---|
+| **R22 clean 收口** | **通过**：`a62031e6` 门 910.1s/1796/0/6/146+QEMU 8/8；CI `51517506048` completed/success（4 job；仅 ci；release 未触发）；回填 `fee5bfc9` docs-only（crates diff 空）；R20 HOLD/不 backfill/不 clean；R23–R40 暂停 |
+| **C+4 pinned/范围** | **通过**：pinned `7539ff37`（=R22+图标+B04+P21b/D167 docs；crates diff R22..pin 空；R22/R21/B04/icon/D163 祖先；无 R23；无 R20 回填；C+3 10/10 `98d3fd81` 冻结；C+2 9/9 `88ff6f05` 未动；非 release-ready） |
+| **C+4 构建/归档/audit** | **通过**：archive `candidate-c4-7539ff37` 35 文件/724,215,396B；10 items=9 assets+provenance；SHA 6/6+4/4；installer `9fd24720…`；tar `3482de67…`/deb `230d823e…`/rpm `ca14c317…`；manifests commit=7539ff37；icon/B04 证据；provenance local/非发布；post-pin note；verify audit **PASS 24/24** findings=[]；C+3/C+2 未动 |
+| **C+4 Windows clean VM** | **raw 复核 PASS 4/4**（Fresh/A/B/L；checks 13/15/15/15 全 true；单一 unins000/target/图标断言/卸载 exit0/零残留；L 旧 C3→C+4 单一 000）；verify 复核 PASS；raw 归档 27 文件+SHA；限制：单次/VM/B silent/图标 bitmap 断言/lanc.exe PE 图标限制 |
+| **C+4 未完成验收** | **内部候选/未完成验收/非 release-ready**：verify task-48 已提交 `b5adbbad`（Windows P20b+图标 PASS 4/4；audit 24/24；Linux clean VM PENDING：phase1 staged、phase2 未跑，暂停不启 VM；C+4 29FI 28/1；readiness 4/24；C+4 非 release-ready）；最终验收/P22、docs C+4 同步、Lead v27/D169 待；**用户 13:53/13:5x 暂停 → 不启动新轮/任务/R23；恢复需用户明确指令** |
+| **docs/verify** | docs `11fb1112`：HTML 317,442/`3e1ec92a…` 匹配；归档 7/7；34/34、19/19、33/33；GL-05/06/07 未关；R-12/IR-42/IR-41 CLOSED；B04 fixed-build；29FI 28/1；v26；无 overclaim；verify `197b3a70` addenda/JSON 同步；**verify 顶部摘要待清理**（非阻断）；docs 下轮 C+4 同步 |
+| **计数（v27）** | 42 发现；CLOSED 26 + CWL 1 + FIXED 4 + PARTIAL 4 + OPEN 7（P0 3；P2 4；P1 0）；29FI 28/1；readiness c3 4/24；C+4 readiness 4/24 独立；R20 HOLD；C+3/C+2 不动；无发布；P0 不 waiver；L2；Gate-L 未过；1.0 未完成 |

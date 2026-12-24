@@ -592,3 +592,15 @@
 - **R22 已提交 `a62031e6`**：二分证据（R18/R19/R20 5/11 4FN+2FP；R21 11/11）+ R20 边界测试（borrow 64/1796；未改核心）；4 JSON+矩阵 tracked；门 910.1s/1796/0/6/146+QEMU 8/8；R22 CI 待回填；P21c。
 - **v26（42 发现）**：CLOSED 26 + CWL 1 + FIXED 4 + PARTIAL 4 + OPEN 7（P0 3：IR-01/02/03；P2 4：IR-28/29/35/38；P1 0）；29FI 28/1（建议）；readiness 4/24；F-03/F-02 OPEN；F-04 CWL；C+3 冻结；发布冻结；无发布；P0 不 waiver；L2。
 - **Lead 同步**：open_ir v26/ir42/ir41 CLOSED/independent_commit P21b/fi29 28/1（或 27/2 严格）/readiness notes；19 D165；AGENTS/HANDOFF；docs 下轮；verify 同步；R22 commit；C+4；F-04 不动。
+
+---
+
+## 32. P21c：R22 clean 收口 + C+4 内部候选（pinned `7539ff37`/archive/clean Win11 P20b 4/4/audit）+ v27（2026-12-24 13:3x–14:0x）
+
+> 详证：`independent-review-p21c-c4-r22-2026-12-24.md`；矩阵 P21c；状态 v27；复评 §37。
+
+- **R22 clean 收口通过**：`a62031e6` 门 910.1s/1796/0/6/146+QEMU 8/8；CI `51517506048` success（4 job；仅 ci；release 未触发）；回填 `fee5bfc9` docs-only；R20 HOLD；R23–R40 暂停。
+- **C+4 内部候选（用户 13:3x D167；非 release-ready、不发布）**：pinned `7539ff37`（=R22+图标+B04+P21b/D167 docs；crates diff R22..pin 空；无 R23；无 R20 回填；C+3/C+2 未动）；archive `candidate-c4-7539ff37` 35 文件/724,215,396B/10 items/SHA 6+4/manifests commit=7539ff37/icon+B04 证据/audit 24/24 PASS；Windows clean VM P20b+图标 raw 复核 PASS 4/4；**未完成验收**：Linux clean VM（verify `b5adbbad` 明记 PENDING；phase1 staged、phase2 未跑，暂停不启 VM）、C+4 29FI/readiness 定稿（verify 已入库 28/1；readiness C+4 4/24）、最终验收/P22、docs C+4 同步、Lead 同步；verify `b5adbbad` 已提交（Windows P20b+图标 PASS、audit 24/24）；lanc.exe PE 图标已知限制。
+- **docs/verify**：docs `11fb1112`（HTML 317,442/`3e1ec92a…`；归档 7/7；34/34、19/19、33/33；GL-05/06/07 未关）；verify `197b3a70`（顶部摘要清理建议）；docs 下轮 C+4 同步。
+- **v27**：42/CLOSED 26/CWL 1/FIXED 4/PARTIAL 4/OPEN 7（P0 3：IR-01/02/03；P1 0；P2 4）；无新 IR；29FI 28/1；readiness c3 4/24；R22 closed；R23 paused；R20 HOLD；C+3/C+2 未动；F-03/F-02 OPEN；F-04 CWL；发布冻结；无发布；P0 不 waiver；L2。
+- **用户暂停**：本轮后暂停；不启动新轮/新任务/R23；恢复需用户明确指令；Lead 同步 v27/D169；C+4 最终验收者=verify/independent/Lead/用户；不代签。
