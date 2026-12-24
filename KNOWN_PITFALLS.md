@@ -157,6 +157,15 @@
 - **回归**：`crates/lanc/tests/const_array_len.rs`（17 负例）、`crates/lanc/tests/const_len_expr.rs`（表达式正例 + 22 负例）、`l-types` 单测、`const_eval_ops.rs`/`const_eval_float_cast.rs`（共享语义）、`grammar_contract`（G-S-27..30）。
 - **证据**：`docs/l9.5/gl-11a-const-array-len-2026-12-19.md`、`docs/l9.5/gl-11a-const-len-expr-2026-12-19.md`、21 §253/§254。
 
+## P-198（B7-R5，边界固化；无新 IR）：元素/聚合借用族保守边界与允许口径
+- **背景**：B7-R1..R4 修元素/聚合借用生命周期族 4 个 P0 候选（IR-48..51）后，锁定边界（测试 `element_borrow_boundary_conservative_and_allowed`，6 拒+6 允；`crates/l-borrow` 未改）。
+- **保守拒绝（当前 Man 拒）**：数组字段整体替换 `sa.a=[&mut y,&mut w]` while q（**rustc 允**；Man 保守拒，诊断 `&mut y` 与 `&mut y` 冲突——根因：q 早于替换创建却在创建期被解析到最终映射的新根 y（静态映射 stale）；**待后续精度轮**）；q 在替换前创建 + 替换后写旧根/新根（T1/T2；rustc 拒，Man 拒但理由为静态映射保守）；`r.v=sb.v`（经 `&mut SV`）；`&mut Vec` 参数 push；Box 重赋值 while `&mut *b`。
+- **允许**：引用字段替换 `w.r=&mut y`（rustc 允）、多字段另一字段 `w.b=&mut y`（rustc 允）、数组 sibling 槽写 `sa.a[1]=&mut y`（rustc 允）、标量字段写 `s.x=9`（rustc 允）、未使用 `&mut sv` 后建 q（rustc 允）、`take(sv.v)`/`EV::A(sv.v)` 移动容器 while q（rustc 拒 E0505，Man 安全允：q 指向栈上被借根，不指向 Vec 缓冲区）。
+- **其它已验证**：返回引用 v1 一律拒（设计边界）；循环/条件移动检查、`&mut` 隐式重借用（`g(r); g(r)` 允，rustc 允）、`&mut` 复制拒；Vec 变更/容器替换/嵌套替换/动态下标/参数引用/数组 of Vec 均拒；`Vec<Vec<..>>` 下标语法不支持。
+- **坑**：① 不要为了消 S4 FP 在创建期草率改映射（可能引入 FN：q 早于替换应映射旧根）；需按程序点快照/重建；② 锁保守 FP 的测试仅防回归，不代表宣称与 rustc 一致；③ 计数：borrow 74→75、tests 1807、snapshot 1811/6/1805/1807、B2 75、manifest 1807；④ 无新 IR；IR-48..51 候选待 Lead/independent 登记/复核；IR-47 已 CLOSED（P26 80d14220/v36）；R23–R28/B7-R1..R5 不进 C+4。
+- **测试**：borrow 75/75；dyn_storage 3/3；R-12 11/11（binary sha `488CBF88…`）；示例 19 正确；全部回归 + checks vec_ 38 过；clippy 通过（修 doc list overindent）。
+- **位置**：`crates/lanc/tests/borrow_soundness.rs`；证据 `docs/l9.5/b7-r5-boundary-regression-2026-12-25.md`；21 §434；B7 台账 R5。
+
 ## P-197（B7-R4，新 P0/IR-51 候选）：嵌套容器/聚合整体替换 与 元素借用互斥
 - **缺陷（R3 代码 FN；rustc 拒）**：`q=&mut *o.i.v[0]` 后 `o.i.v=sb.v` / `o.i.v=vec_new()` / `o.i=Inner(..)`（drop 内层 Vec → q 悬垂/UAF）、`o=Outer(..)`、`o.i.v[0]=&mut y`（嵌套 Vec sibling）旧 exit 0；根因：R3 `container_write` 只认空 place/首字段 Vec——`o.i.v` 首字段 Inner、`o.i` 目标类型含 Vec、Index 前 Vec 在第二位 → 漏。
 - **修**：`ty_contains_vec`（Vec/Box/Array/Tuple/Struct 递归）+ `container_write = place 空 || 目标类型含 Vec || Index 前字段含 Vec`；其余沿用 R3 q 规则。

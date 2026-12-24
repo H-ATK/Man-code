@@ -2537,3 +2537,90 @@ fn nested_container_replace_while_element_borrowed() {
         &format!("{init}    *q = 6i64\n    o.i.v = vec_new()\n    o.i = Inner(vec_new(), 9i64)\n    return 0\n}}\n"),
     );
 }
+
+// ---------------------------------------------------------------- B7-R5 边界回归固化（元素/聚合借用族；非语义变更）
+/// B7-R5（B7 五轮；**边界回归固化，不改语义**）：把 B7-R1..R4 边界探测中确认的「保守拒绝」与
+/// 「允许（rustc 允 / 安全保守差异）」锁成回归，防后续精度轮误伤；完整口径见
+/// `docs/l9.5/b7-r5-boundary-regression-2026-12-25.md` 与 `KNOWN_PITFALLS.md` P-198。
+///
+/// **保守拒绝**（当前 Man 拒；rustc 允或拒，均为保守方向）：① 数组字段整体替换
+/// `sa.a=[&mut y,&mut w]` while q（rustc 允；Man 保守拒，诊断来自静态映射 `&mut y` 重复——K14/S4；
+/// 记录待后续精度轮）；② q 在替换前创建 + 替换后写旧/新根（T1/T2；rustc 拒、Man 亦拒，但理由为
+/// 静态映射保守）；③ `r.v=sb.v`（经 `&mut SV` 引用写容器）；④ `&mut Vec` 参数 push；
+/// ⑤ Box 重赋值/取走 while `&mut *b` 借用。
+///
+/// **允许**：引用字段替换 `w.r=&mut y`（rustc 允）、多字段另一字段 `w.b=&mut y`（rustc 允）、
+/// 数组 sibling 槽写 `sa.a[1]=&mut y`（rustc 允）、标量字段写 `s.x=9`（rustc 允）、未使用
+/// `&mut sv` 后建 q（rustc 允）、`take(sv.v)`/`EV::A(sv.v)` 移动容器 while q（rustc 拒，Man 安全允：
+/// q 指向栈上被借根，不指向 Vec 缓冲区）。
+#[test]
+fn element_borrow_boundary_conservative_and_allowed() {
+    let rej = |name: &str, src: &str| {
+        let s = format!("{HEADER}\n{src}");
+        let (ok, err) = check(name, &s);
+        assert!(!ok, "[{name}] 应被拒绝（保守口径）：\n{s}");
+        assert!(
+            err.contains("E-BORROW-CONFLICT"),
+            "[{name}] 应含 E-BORROW-CONFLICT：{err}"
+        );
+    };
+    let acc = |name: &str, src: &str| {
+        let s = format!("{HEADER}\n{src}");
+        let (ok, err) = check(name, &s);
+        assert!(ok, "[{name}] 不应被拒绝：{err}\n{s}");
+    };
+    let st = "struct SV {\n    v: Vec<&mut i64>\n}\nstruct SA {\n    a: [&mut i64; 2]\n}\nstruct FS {\n    v: Vec<&mut i64>,\n    x: i64\n}\nstruct WR {\n    r: &mut i64\n}\nstruct PM {\n    a: &mut i64,\n    b: &mut i64\n}\n";
+    // 保守拒绝：数组字段整体替换 while q（rustc 允；Man 保守拒）
+    rej(
+        "b7r5_array_whole_replace_conservative",
+        &format!("{st}fn main() i64 {{\n    let mut y: i64 = 2i64\n    let mut w: i64 = 5i64\n    let mut z1: i64 = 3i64\n    let mut z2: i64 = 4i64\n    let mut sa = SA([&mut z1, &mut z2])\n    let q: &mut i64 = &mut *sa.a[0]\n    sa.a = [&mut y, &mut w]\n    *q = 6i64\n    return 0\n}}\n"),
+    );
+    // 保守拒绝：q 在替换前创建，替换后写旧根 z1 / 新根 y（T1/T2；rustc 拒；Man 拒，理由保守）
+    rej(
+        "b7r5_q_before_replace_write_old",
+        &format!("{st}fn main() i64 {{\n    let mut y: i64 = 2i64\n    let mut w: i64 = 5i64\n    let mut z1: i64 = 3i64\n    let mut z2: i64 = 4i64\n    let mut sa = SA([&mut z1, &mut z2])\n    let q: &mut i64 = &mut *sa.a[0]\n    sa.a = [&mut y, &mut w]\n    z1 = 7i64\n    *q = 6i64\n    return 0\n}}\n"),
+    );
+    rej(
+        "b7r5_q_before_replace_write_new",
+        &format!("{st}fn main() i64 {{\n    let mut y: i64 = 2i64\n    let mut w: i64 = 5i64\n    let mut z1: i64 = 3i64\n    let mut z2: i64 = 4i64\n    let mut sa = SA([&mut z1, &mut z2])\n    let q: &mut i64 = &mut *sa.a[0]\n    sa.a = [&mut y, &mut w]\n    y = 7i64\n    *q = 6i64\n    return 0\n}}\n"),
+    );
+    // 保守拒绝：经 `&mut SV` 引用写容器 / `&mut Vec` 参数 push / Box 重赋值
+    rej(
+        "b7r5_ref_container_write_while_q",
+        &format!("{st}fn main() i64 {{\n    let mut z1: i64 = 3i64\n    let mut sb = SV(vec_new())\n    let mut sv = SV(vec_new())\n    vec_push(sv.v, &mut z1)\n    let r: &mut SV = &mut sv\n    let q: &mut i64 = &mut *sv.v[0]\n    r.v = sb.v\n    *q = 6i64\n    return 0\n}}\n"),
+    );
+    rej(
+        "b7r5_param_vec_push_while_q",
+        "fn f(v: &mut Vec<&mut i64>, z2: &mut i64) i64 {\n    let q: &mut i64 = &mut *v[0]\n    vec_push(v, z2)\n    *q = 6i64\n    return 0\n}\nfn main() i64 {\n    let mut z1: i64 = 3i64\n    let mut z2: i64 = 4i64\n    let mut v: Vec<&mut i64> = vec_new()\n    vec_push(v, &mut z1)\n    return f(&mut v, &mut z2)\n}\n",
+    );
+    rej(
+        "b7r5_box_reassign_while_r",
+        "fn main() i64 {\n    let mut b: Box<i64> = box_new(1i64)\n    let r: &mut i64 = &mut *b\n    b = box_new(2i64)\n    *r = 5i64\n    return 0\n}\n",
+    );
+    // 允许（rustc 允）：引用字段替换 / 多字段另一字段 / 数组 sibling 槽写 / 标量字段写 / 未用 &mut sv 后建 q
+    acc(
+        "b7r5_ref_field_replace_allowed",
+        &format!("{st}fn main() i64 {{\n    let mut z1: i64 = 3i64\n    let mut y: i64 = 2i64\n    let mut w = WR(&mut z1)\n    let q: &mut i64 = &mut *w.r\n    w.r = &mut y\n    *q = 6i64\n    return 0\n}}\n"),
+    );
+    acc(
+        "b7r5_other_field_replace_allowed",
+        &format!("{st}fn main() i64 {{\n    let mut z1: i64 = 3i64\n    let mut z2: i64 = 4i64\n    let mut y: i64 = 2i64\n    let mut w = PM(&mut z1, &mut z2)\n    let q: &mut i64 = &mut *w.a\n    w.b = &mut y\n    *q = 6i64\n    return 0\n}}\n"),
+    );
+    acc(
+        "b7r5_array_sibling_place_allowed",
+        &format!("{st}fn main() i64 {{\n    let mut y: i64 = 2i64\n    let mut z1: i64 = 3i64\n    let mut z2: i64 = 4i64\n    let mut sa = SA([&mut z1, &mut z2])\n    let q: &mut i64 = &mut *sa.a[0]\n    sa.a[1] = &mut y\n    *q = 6i64\n    return 0\n}}\n"),
+    );
+    acc(
+        "b7r5_scalar_field_write_allowed",
+        &format!("{st}fn main() i64 {{\n    let mut z1: i64 = 3i64\n    let mut s = FS(vec_new(), 1i64)\n    vec_push(s.v, &mut z1)\n    let q: &mut i64 = &mut *s.v[0]\n    s.x = 9i64\n    *q = 6i64\n    return 0\n}}\n"),
+    );
+    acc(
+        "b7r5_unused_mut_ref_before_q_allowed",
+        &format!("{st}fn main() i64 {{\n    let mut z1: i64 = 3i64\n    let mut sv = SV(vec_new())\n    vec_push(sv.v, &mut z1)\n    let r: &mut SV = &mut sv\n    let q: &mut i64 = &mut *sv.v[0]\n    *q = 6i64\n    return 0\n}}\n"),
+    );
+    // 允许（安全保守差异；rustc 拒）：移动容器 while q（q 指向栈上被借根，不指向 Vec 缓冲区）
+    acc(
+        "b7r5_take_vec_while_q_allowed",
+        &format!("{st}fn take(v: Vec<&mut i64>) i64 {{\n    return 0\n}}\nfn main() i64 {{\n    let mut z1: i64 = 3i64\n    let mut sv = SV(vec_new())\n    vec_push(sv.v, &mut z1)\n    let q: &mut i64 = &mut *sv.v[0]\n    let n: i64 = take(sv.v)\n    *q = 6i64\n    return n\n}}\n"),
+    );
+}
