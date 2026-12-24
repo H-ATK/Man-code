@@ -27,7 +27,7 @@
 - **B04 fixed-build → `EXECUTED_VERIFY`（限定；非 C+3）**：full-fix `feb2fe1d…`（repair `89e7dfbe`/`4c014919`：`[InstallDelete]`+`[UninstallDelete]`；full-fix docs `297df6c0`）；**C+3/E4 旧构建（旧 C3 `fb79f43c…`）B04 仍 PARTIAL**（C+3 冻结未重打，不回溯）。
 - **29FI → 采纳 `28/1/0/0`**：B04 fixed-build PASS（**非 C+3**）；E03 PARTIAL；C+3/E4 旧构建 B04-PARTIAL 保留；**非 29/29**。
 - **readiness c3**：保持 `4/24/0/4/1/0`（C+3 候选未变；不因 post-C 修复上调）；**C+4 已启动为内部候选**（D167；pinned `7539ff37`；archive `candidate-c4-7539ff37`；Windows clean VM P20b+图标 4/4；audit 24/24；29FI 28/1；readiness 4/24；**Linux clean VM/final pending**；未完成验收/非 release-ready；最终验收待 P22/Lead/用户；不代签）。
-- **v26**：**42 发现；CLOSED_BY_REVIEW 26；CWL 1；FIXED 4；PARTIAL 4；OPEN 7（P0 3：IR-01/02/03；P1 0；P2 4：IR-28/29/35/38）**；IR-39/40 CLOSED；dev-latest 已删/无 Release；发布冻结；无发布；P0 不 waiver；L2；F-03/F-02 OPEN；F-04 CWL；Gate-L 未过；1.0 未完成。
+- **v26**：**42 发现；CLOSED_BY_REVIEW 27；CWL 1；FIXED 4；PARTIAL 4；OPEN 7（P0 3：IR-01/02/03；P1 0；P2 4：IR-28/29/35/38）**；IR-39/40 CLOSED；dev-latest 已删/无 Release；发布冻结；无发布；P0 不 waiver；L2；F-03/F-02 OPEN；F-04 CWL；Gate-L 未过；1.0 未完成。
 
 ## 4. 手册/教程/示例/HTML（本轮 task-45）
 
@@ -47,3 +47,9 @@
 - 新证据：`gl-05-manual-verify-2026-12-24-p21b.json`（34/34）、`gl-05-tutorial-blocks-2026-12-24-p21b.json`（19/19）、`gl-05-fragments-2026-12-24-p21b.json`（66/19/33）、`gl-05-fragments-check-2026-12-24-p21b.json`（33/33）、`gl-07-contract-diff-2026-12-24-p21b.{md,json}`、`gl-07-bi-contract-2026-12-24-p21b.{md,json}`；历史 `-ir42`/`-p21` 保留。
 - 改：`docs/manual/{00,14,15,README}.md`、`docs/l9.5/{gl-05-b6-manual-sync-r16-r19-2026-12-24.md,gl-05-r18-ir42-correction-2026-12-24.md,gl-05-html-archive-2026-12-24.md,gl-06-dogfood-d0-2026-12-22.md,gl-07-contract-review-2026-12-22.md,parallel-docs-requests-2026-12-22.md,gl-05-06-07-common-01-plan-2026-12-22.md}`、`docs/l7/dogfood-report.md`。
 - 未改：`crates/**`、`.github/**`、`scripts/**`、`status/**`、`AGENTS.md`、`HANDOFF.md`、`设计文档/**`、`规划清单/**`、其他线文件、候选归档、图标资产；归档 HTML 在 `Man大文件`（未入库）。
+
+## 7. D176 追加（2026-12-24 17:3x；task-54）
+
+- **IR-42/IR-41 仍 CLOSED_BY_REVIEW；FI-FIND-05 关闭（不因 D176 改变）**。
+- **新发现 IR-43 [P0] OPEN**：条件分支多候选 `vec_push` + 重借用 → unsound FN（R22/C+4 代码含；与 IR-42/R-12 不同：R-12 直线块、IR-43 条件/循环块候选基歧义；更早构建/C+3 未测）；未修；**R23 授权为修复轮（不进 C+4）**；**C+4 受影响 → 不可验收/非 release-ready/不关闭；C+4 final 验收 DEFERRED；不重打/不发布；P0 不 waiver**。
+- **IR-44 [P2] → CLOSED_BY_REVIEW（P22b `23045dbe`；D176 `629920c1` 修复复检通过；残留 2 项非阻断）**（Lead 修设计侧；docs 同步 manual/README/HTML 的 D175/D176 横幅、GAP 01..33、IR-43 说明）；**v29** 44/CLOSED 27/OPEN 8（P0 4：IR-01/02/03/43；P1 0；P2 4：IR-28/29/35/38）；D175 恢复；R20 HOLD；C+3 冻结/C+2 未动；GL-05/06/07 未关闭；不发布；P0 不 waiver；L2。

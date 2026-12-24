@@ -1,0 +1,688 @@
+{
+    "kind":  "man-manual-verify/1",
+    "generated_at":  "2026-12-24T17:26:10.8776918+08:00",
+    "git_head":  "747b8f05",
+    "root":  "C:\\Users\\20823\\Desktop\\Man语言开发",
+    "lanc":  {
+                 "path":  "C:\\Users\\20823\\Desktop\\Man语言开发\\target\\debug\\lanc.exe",
+                 "mtime":  "2026-12-24T12:29:00.4027231+08:00"
+             },
+    "manifest":  "C:\\Users\\20823\\Desktop\\Man语言开发\\docs\\manual\\examples\\examples.json",
+    "totals":  {
+                   "total":  34,
+                   "passed":  34,
+                   "failed":  0
+               },
+    "results":  [
+                    {
+                        "id":  "01-hello",
+                        "file":  "01-hello.man",
+                        "chapter":  "§1.2",
+                        "mode":  "run",
+                        "status":  "current",
+                        "features":  [
+                                         "print",
+                                         "@ 插值",
+                                         "#[panic_handler]",
+                                         "fn main() i64"
+                                     ],
+                        "ok":  true,
+                        "exit":  0,
+                        "expected_error_code":  null,
+                        "expected_stdout":  [
+                                                "Hello, Man! No.1"
+                                            ],
+                        "actual_stdout":  "Hello, Man! No.1",
+                        "detail":  ""
+                    },
+                    {
+                        "id":  "02-vars-types",
+                        "file":  "02-vars-types.man",
+                        "chapter":  "§2.1/§2.4/§2.5/§2.7",
+                        "mode":  "run",
+                        "status":  "current",
+                        "features":  [
+                                         "let/let mut",
+                                         "const",
+                                         "as 显式转换",
+                                         "bool/char 比较"
+                                     ],
+                        "ok":  true,
+                        "exit":  0,
+                        "expected_error_code":  null,
+                        "expected_stdout":  [
+                                                "x=10 y=17 limit=3 big=255 ok=true ch_ok=true"
+                                            ],
+                        "actual_stdout":  "x=10 y=17 limit=3 big=255 ok=true ch_ok=true",
+                        "detail":  ""
+                    },
+                    {
+                        "id":  "03-control-flow",
+                        "file":  "03-control-flow.man",
+                        "chapter":  "§4",
+                        "mode":  "run",
+                        "status":  "current",
+                        "features":  [
+                                         "if/else if/else",
+                                         "while",
+                                         "for i in a..b",
+                                         "match 字面量"
+                                     ],
+                        "ok":  true,
+                        "exit":  0,
+                        "expected_error_code":  null,
+                        "expected_stdout":  [
+                                                "grade=2 sum=10 range_sum=6 label=20"
+                                            ],
+                        "actual_stdout":  "grade=2 sum=10 range_sum=6 label=20",
+                        "detail":  ""
+                    },
+                    {
+                        "id":  "04-functions-recursion",
+                        "file":  "04-functions-recursion.man",
+                        "chapter":  "§5",
+                        "mode":  "run",
+                        "status":  "current",
+                        "features":  [
+                                         "fn 返回类型写在参数后",
+                                         "return",
+                                         "递归"
+                                     ],
+                        "ok":  true,
+                        "exit":  0,
+                        "expected_error_code":  null,
+                        "expected_stdout":  [
+                                                "add=3 fact(5)=120"
+                                            ],
+                        "actual_stdout":  "add=3 fact(5)=120",
+                        "detail":  ""
+                    },
+                    {
+                        "id":  "05-struct-methods",
+                        "file":  "05-struct-methods.man",
+                        "chapter":  "§6.1/§6.2",
+                        "mode":  "run",
+                        "status":  "current",
+                        "features":  [
+                                         "struct",
+                                         "构造",
+                                         "impl",
+                                         "\u0026self/\u0026mut self"
+                                     ],
+                        "ok":  true,
+                        "exit":  0,
+                        "expected_error_code":  null,
+                        "expected_stdout":  [
+                                                "sum=7 shifted=37"
+                                            ],
+                        "actual_stdout":  "sum=7 shifted=37",
+                        "detail":  ""
+                    },
+                    {
+                        "id":  "06-enum-match",
+                        "file":  "06-enum-match.man",
+                        "chapter":  "§6.4",
+                        "mode":  "run",
+                        "status":  "current",
+                        "features":  [
+                                         "enum 载荷变体",
+                                         "穷尽 match"
+                                     ],
+                        "ok":  true,
+                        "exit":  0,
+                        "expected_error_code":  null,
+                        "expected_stdout":  [
+                                                "circle=75 square=16"
+                                            ],
+                        "actual_stdout":  "circle=75 square=16",
+                        "detail":  ""
+                    },
+                    {
+                        "id":  "07-option-result",
+                        "file":  "07-option-result.man",
+                        "chapter":  "§6.5",
+                        "mode":  "run",
+                        "status":  "current",
+                        "features":  [
+                                         "Option",
+                                         "Result",
+                                         "match",
+                                         "? 传播"
+                                     ],
+                        "ok":  true,
+                        "exit":  0,
+                        "expected_error_code":  null,
+                        "expected_stdout":  [
+                                                "div=6 chain_ok=16 chain_err=99 even=4 none=-1"
+                                            ],
+                        "actual_stdout":  "div=6 chain_ok=16 chain_err=99 even=4 none=-1",
+                        "detail":  ""
+                    },
+                    {
+                        "id":  "08-array-slice-vec",
+                        "file":  "08-array-slice-vec.man",
+                        "chapter":  "§6.3/§6.6",
+                        "mode":  "run",
+                        "status":  "current",
+                        "features":  [
+                                         "[T; N]",
+                                         "\u0026[T] 切片参数",
+                                         "Vec 内建",
+                                         "for 遍历"
+                                     ],
+                        "ok":  true,
+                        "exit":  0,
+                        "expected_error_code":  null,
+                        "expected_stdout":  [
+                                                "slice_sum=10 vec_len=3 first=10 last=30"
+                                            ],
+                        "actual_stdout":  "slice_sum=10 vec_len=3 first=10 last=30",
+                        "detail":  ""
+                    },
+                    {
+                        "id":  "09-string-format",
+                        "file":  "09-string-format.man",
+                        "chapter":  "§2.3/§3.2/§3.3",
+                        "mode":  "run",
+                        "status":  "current",
+                        "features":  [
+                                         "String",
+                                         "format",
+                                         "\u0026str 切片",
+                                         "str_eq/str_contains",
+                                         "\u0026str 插值"
+                                     ],
+                        "ok":  true,
+                        "exit":  0,
+                        "expected_error_code":  null,
+                        "expected_stdout":  [
+                                                "t=hello n=11 eq=true contains=true formatted_len=34"
+                                            ],
+                        "actual_stdout":  "t=hello n=11 eq=true contains=true formatted_len=34",
+                        "detail":  ""
+                    },
+                    {
+                        "id":  "10-ownership-borrow",
+                        "file":  "10-ownership-borrow.man",
+                        "chapter":  "§7",
+                        "mode":  "run",
+                        "status":  "current",
+                        "features":  [
+                                         "\u0026T/\u0026mut T",
+                                         "NLL 借用结束",
+                                         "move",
+                                         "自动析构"
+                                     ],
+                        "ok":  true,
+                        "exit":  0,
+                        "expected_error_code":  null,
+                        "expected_stdout":  [
+                                                "x=42 y=42 z=2 n=8"
+                                            ],
+                        "actual_stdout":  "x=42 y=42 z=2 n=8",
+                        "detail":  ""
+                    },
+                    {
+                        "id":  "11-trait-dyn-closure",
+                        "file":  "11-trait-dyn-closure.man",
+                        "chapter":  "§8.1–§8.3",
+                        "mode":  "run",
+                        "status":  "current",
+                        "features":  [
+                                         "trait/impl",
+                                         "\u0026dyn Trait",
+                                         "捕获闭包"
+                                     ],
+                        "ok":  true,
+                        "exit":  0,
+                        "expected_error_code":  null,
+                        "expected_stdout":  [
+                                                "static=25 dyn=25 closure=15"
+                                            ],
+                        "actual_stdout":  "static=25 dyn=25 closure=15",
+                        "detail":  ""
+                    },
+                    {
+                        "id":  "12-hashmap",
+                        "file":  "12-hashmap.man",
+                        "chapter":  "§6.6",
+                        "mode":  "run",
+                        "status":  "current",
+                        "features":  [
+                                         "HashMap\u003ci64,i64\u003e",
+                                         "insert/get/contains/get_or_insert/len/capacity"
+                                     ],
+                        "ok":  true,
+                        "exit":  0,
+                        "expected_error_code":  null,
+                        "expected_stdout":  [
+                                                "len=3 v1=11 has2=true got3=30 cap_nonzero=true"
+                                            ],
+                        "actual_stdout":  "len=3 v1=11 has2=true got3=30 cap_nonzero=true",
+                        "detail":  ""
+                    },
+                    {
+                        "id":  "13-box",
+                        "file":  "13-box.man",
+                        "chapter":  "§2.2/§6.6",
+                        "mode":  "run",
+                        "status":  "current",
+                        "features":  [
+                                         "Box\u003cT\u003e",
+                                         "box_new",
+                                         "*b 读写",
+                                         "box_take"
+                                     ],
+                        "ok":  true,
+                        "exit":  0,
+                        "expected_error_code":  null,
+                        "expected_stdout":  [
+                                                "b=7 mb=42 n=5"
+                                            ],
+                        "actual_stdout":  "b=7 mb=42 n=5",
+                        "detail":  ""
+                    },
+                    {
+                        "id":  "14-tuples",
+                        "file":  "14-tuples.man",
+                        "chapter":  "§6.1 + GL-04f",
+                        "mode":  "run",
+                        "status":  "current",
+                        "features":  [
+                                         "元组字面量",
+                                         "t.0/t.1",
+                                         "let (x, y) 解构",
+                                         "元组结构体 Pair"
+                                     ],
+                        "ok":  true,
+                        "exit":  0,
+                        "expected_error_code":  null,
+                        "expected_stdout":  [
+                                                "t=7 x=10 y=20 pair=11"
+                                            ],
+                        "actual_stdout":  "t=7 x=10 y=20 pair=11",
+                        "detail":  ""
+                    },
+                    {
+                        "id":  "15-const-static",
+                        "file":  "15-const-static.man",
+                        "chapter":  "§2.7 + GL-11a",
+                        "mode":  "run",
+                        "status":  "current",
+                        "features":  [
+                                         "const/static",
+                                         "const _: () = assert(...)",
+                                         "size_of",
+                                         "static 名 -\u003e *const（unsafe 解引用）"
+                                     ],
+                        "ok":  true,
+                        "exit":  0,
+                        "expected_error_code":  null,
+                        "expected_stdout":  [
+                                                "magic_ok=true version=3 size=8"
+                                            ],
+                        "actual_stdout":  "magic_ok=true version=3 size=8",
+                        "detail":  "",
+                        "audit_exit":  0
+                    },
+                    {
+                        "id":  "16-tests",
+                        "file":  "16-tests.man",
+                        "chapter":  "§10 + GL-11e",
+                        "mode":  "test",
+                        "status":  "current",
+                        "features":  [
+                                         "#[test]",
+                                         "lanc test",
+                                         "i64/() 返回"
+                                     ],
+                        "ok":  true,
+                        "exit":  0,
+                        "expected_error_code":  null,
+                        "expected_stdout":  [
+                                                "adds_positive",
+                                                "unit_ok",
+                                                "2 passed; 0 failed"
+                                            ],
+                        "actual_stdout":  "test adds_positive ... ok\ntest unit_ok ... ok\n\ntest result: ok. 2 passed; 0 failed",
+                        "detail":  ""
+                    },
+                    {
+                        "id":  "17-unsafe-pointer",
+                        "file":  "17-unsafe-pointer.man",
+                        "chapter":  "§9.1",
+                        "mode":  "run",
+                        "status":  "current",
+                        "features":  [
+                                         "unsafe 块",
+                                         "裸指针 *mut T",
+                                         "#[unsafe(reason=...)]",
+                                         "lanc audit unsafe"
+                                     ],
+                        "ok":  true,
+                        "exit":  0,
+                        "expected_error_code":  null,
+                        "expected_stdout":  [
+                                                "x=7"
+                                            ],
+                        "actual_stdout":  "x=7",
+                        "detail":  "",
+                        "audit_exit":  0
+                    },
+                    {
+                        "id":  "18-vec-sort-search",
+                        "file":  "18-vec-sort-search.man",
+                        "chapter":  "§6.6 + B6-R9–R13",
+                        "mode":  "run",
+                        "status":  "current",
+                        "features":  [
+                                         "vec_sort(Vec\u003cbool\u003e/String/f64/f32\u003e)",
+                                         "vec_contains/vec_position/vec_binary_search",
+                                         "NaN 总序 + IEEE 查找语义"
+                                     ],
+                        "ok":  true,
+                        "exit":  0,
+                        "expected_error_code":  null,
+                        "expected_stdout":  [
+                                                "bool=false false true true bs=1,2 pos=0",
+                                                "str=true,false 3,0 bs=1,3,-1",
+                                                "f64=-1 2 3.5 NaN NaN",
+                                                "f64s=true,false 2,-1 bs=2,-1,4",
+                                                "f32=-3 0.5 2.25 contains=true bs=2"
+                                            ],
+                        "actual_stdout":  "bool=false false true true bs=1,2 pos=0\nstr=true,false 3,0 bs=1,3,-1\nf64=-1 2 3.5 NaN NaN\nf64s=true,false 2,-1 bs=2,-1,4\nf32=-3 0.5 2.25 contains=true bs=2",
+                        "detail":  ""
+                    },
+                    {
+                        "id":  "19-gap03-move-rehome",
+                        "file":  "19-gap03-move-rehome.man",
+                        "chapter":  "§7.2 + §15.3（B6-R16–R19）",
+                        "mode":  "run",
+                        "status":  "current",
+                        "features":  [
+                                         "GAP-03 移动/字段移动重挂",
+                                         "多级移动链只重挂当前值",
+                                         "字段到字段 Vec/数组移动",
+                                         "旧贷款结束/新贷款保留（NLL）"
+                                     ],
+                        "ok":  true,
+                        "exit":  0,
+                        "expected_error_code":  null,
+                        "expected_stdout":  [
+                                                "r16=6,5 r17=6,5,7 r18=7,5,1 r19=6,5,4 r19b=5,1"
+                                            ],
+                        "actual_stdout":  "r16=6,5 r17=6,5,7 r18=7,5,1 r19=6,5,4 r19b=5,1",
+                        "detail":  ""
+                    },
+                    {
+                        "id":  "neg-use-after-move",
+                        "file":  "negative/neg-use-after-move.man",
+                        "chapter":  "§7.3",
+                        "mode":  "check",
+                        "status":  "negative",
+                        "features":  [
+                                         "move 后使用 → 编译错误"
+                                     ],
+                        "ok":  true,
+                        "exit":  1,
+                        "expected_error_code":  "E-USE-AFTER-MOVE",
+                        "expected_stdout":  [
+
+                                            ],
+                        "actual_stdout":  "",
+                        "detail":  ""
+                    },
+                    {
+                        "id":  "neg-type-mismatch",
+                        "file":  "negative/neg-type-mismatch.man",
+                        "chapter":  "§2.5",
+                        "mode":  "check",
+                        "status":  "negative",
+                        "features":  [
+                                         "无隐式转换"
+                                     ],
+                        "ok":  true,
+                        "exit":  1,
+                        "expected_error_code":  "E-TYPE-MISMATCH",
+                        "expected_stdout":  [
+
+                                            ],
+                        "actual_stdout":  "",
+                        "detail":  ""
+                    },
+                    {
+                        "id":  "neg-unknown-attr",
+                        "file":  "negative/neg-unknown-attr.man",
+                        "chapter":  "§9/附录 B",
+                        "mode":  "check",
+                        "status":  "negative",
+                        "features":  [
+                                         "未知属性必须报错"
+                                     ],
+                        "ok":  true,
+                        "exit":  1,
+                        "expected_error_code":  "E-ATTR-UNKNOWN",
+                        "expected_stdout":  [
+
+                                            ],
+                        "actual_stdout":  "",
+                        "detail":  ""
+                    },
+                    {
+                        "id":  "neg-attr-unsupported",
+                        "file":  "negative/neg-attr-unsupported.man",
+                        "chapter":  "附录 B/18 章 §5",
+                        "mode":  "check",
+                        "status":  "negative",
+                        "features":  [
+                                         "认得出未实现属性显式报错（不静默忽略）"
+                                     ],
+                        "ok":  true,
+                        "exit":  1,
+                        "expected_error_code":  "E-ATTR-UNSUPPORTED",
+                        "expected_stdout":  [
+
+                                            ],
+                        "actual_stdout":  "",
+                        "detail":  ""
+                    },
+                    {
+                        "id":  "neg-interp-assign",
+                        "file":  "negative/neg-interp-assign.man",
+                        "chapter":  "§3.2.1",
+                        "mode":  "check",
+                        "status":  "negative",
+                        "features":  [
+                                         "@{} 内只能放一个表达式，不能放赋值语句"
+                                     ],
+                        "ok":  true,
+                        "exit":  1,
+                        "expected_error_code":  "E-PARSE-EXPR",
+                        "expected_stdout":  [
+
+                                            ],
+                        "actual_stdout":  "",
+                        "detail":  ""
+                    },
+                    {
+                        "id":  "neg-index-oob",
+                        "file":  "negative/neg-index-oob.man",
+                        "chapter":  "§6.3",
+                        "mode":  "check",
+                        "status":  "negative",
+                        "features":  [
+                                         "常量下标越界编译错"
+                                     ],
+                        "ok":  true,
+                        "exit":  1,
+                        "expected_error_code":  "E-INDEX-OOB",
+                        "expected_stdout":  [
+
+                                            ],
+                        "actual_stdout":  "",
+                        "detail":  ""
+                    },
+                    {
+                        "id":  "neg-match-non-exhaustive",
+                        "file":  "negative/neg-match-non-exhaustive.man",
+                        "chapter":  "§4.5/§6.4",
+                        "mode":  "check",
+                        "status":  "negative",
+                        "features":  [
+                                         "match 必须穷尽"
+                                     ],
+                        "ok":  true,
+                        "exit":  1,
+                        "expected_error_code":  "E-MATCH-NON-EXHAUSTIVE",
+                        "expected_stdout":  [
+
+                                            ],
+                        "actual_stdout":  "",
+                        "detail":  ""
+                    },
+                    {
+                        "id":  "neg-const-assert",
+                        "file":  "negative/neg-const-assert.man",
+                        "chapter":  "§2.7 + GL-11a",
+                        "mode":  "check",
+                        "status":  "negative",
+                        "features":  [
+                                         "编译期断言失败"
+                                     ],
+                        "ok":  true,
+                        "exit":  1,
+                        "expected_error_code":  "E-ASSERT-FAILED",
+                        "expected_stdout":  [
+
+                                            ],
+                        "actual_stdout":  "",
+                        "detail":  ""
+                    },
+                    {
+                        "id":  "neg-unsafe-reason",
+                        "file":  "negative/neg-unsafe-reason.man",
+                        "chapter":  "§9.1",
+                        "mode":  "audit",
+                        "status":  "negative",
+                        "features":  [
+                                         "unsafe 缺理由 → audit 失败"
+                                     ],
+                        "ok":  true,
+                        "exit":  1,
+                        "expected_error_code":  "E-UNSAFE-REASON",
+                        "expected_stdout":  [
+
+                                            ],
+                        "actual_stdout":  "",
+                        "detail":  ""
+                    },
+                    {
+                        "id":  "neg-borrow-runtime-index",
+                        "file":  "negative/neg-borrow-runtime-index.man",
+                        "chapter":  "§7 + §15.3（B6-R14）",
+                        "mode":  "check",
+                        "status":  "negative",
+                        "features":  [
+                                         "运行时下标多基聚合期间写根 → 编译错误"
+                                     ],
+                        "ok":  true,
+                        "exit":  1,
+                        "expected_error_code":  "E-BORROW-CONFLICT",
+                        "expected_stdout":  [
+
+                                            ],
+                        "actual_stdout":  "",
+                        "detail":  ""
+                    },
+                    {
+                        "id":  "neg-borrow-reassign",
+                        "file":  "negative/neg-borrow-reassign.man",
+                        "chapter":  "§7 + §15.3（B6-R15）",
+                        "mode":  "check",
+                        "status":  "negative",
+                        "features":  [
+                                         "Vec 重赋值后新元素贷款保留 → 编译错误"
+                                     ],
+                        "ok":  true,
+                        "exit":  1,
+                        "expected_error_code":  "E-BORROW-CONFLICT",
+                        "expected_stdout":  [
+
+                                            ],
+                        "actual_stdout":  "",
+                        "detail":  ""
+                    },
+                    {
+                        "id":  "neg-gap03-r16-move",
+                        "file":  "negative/neg-gap03-r16-move.man",
+                        "chapter":  "§7.2 + §15.3（B6-R16）",
+                        "mode":  "check",
+                        "status":  "negative",
+                        "features":  [
+                                         "Vec 移动后写新元素（q 活跃）→ 编译错误"
+                                     ],
+                        "ok":  true,
+                        "exit":  1,
+                        "expected_error_code":  "E-BORROW-CONFLICT",
+                        "expected_stdout":  [
+
+                                            ],
+                        "actual_stdout":  "",
+                        "detail":  ""
+                    },
+                    {
+                        "id":  "neg-gap03-r17-chain",
+                        "file":  "negative/neg-gap03-r17-chain.man",
+                        "chapter":  "§7.2 + §15.3（B6-R17）",
+                        "mode":  "check",
+                        "status":  "negative",
+                        "features":  [
+                                         "多级移动链后写当前值 → 编译错误"
+                                     ],
+                        "ok":  true,
+                        "exit":  1,
+                        "expected_error_code":  "E-BORROW-CONFLICT",
+                        "expected_stdout":  [
+
+                                            ],
+                        "actual_stdout":  "",
+                        "detail":  ""
+                    },
+                    {
+                        "id":  "neg-gap03-r18-field-vec",
+                        "file":  "negative/neg-gap03-r18-field-vec.man",
+                        "chapter":  "§7.2 + §15.3（B6-R18）",
+                        "mode":  "check",
+                        "status":  "negative",
+                        "features":  [
+                                         "字段到字段 Vec 移动后写新元素 → 编译错误"
+                                     ],
+                        "ok":  true,
+                        "exit":  1,
+                        "expected_error_code":  "E-BORROW-CONFLICT",
+                        "expected_stdout":  [
+
+                                            ],
+                        "actual_stdout":  "",
+                        "detail":  ""
+                    },
+                    {
+                        "id":  "neg-gap03-r19-field-array",
+                        "file":  "negative/neg-gap03-r19-field-array.man",
+                        "chapter":  "§7.2 + §15.3（B6-R19）",
+                        "mode":  "check",
+                        "status":  "negative",
+                        "features":  [
+                                         "字段到字段数组移动后写新元素 → 编译错误"
+                                     ],
+                        "ok":  true,
+                        "exit":  1,
+                        "expected_error_code":  "E-BORROW-CONFLICT",
+                        "expected_stdout":  [
+
+                                            ],
+                        "actual_stdout":  "",
+                        "detail":  ""
+                    }
+                ]
+}

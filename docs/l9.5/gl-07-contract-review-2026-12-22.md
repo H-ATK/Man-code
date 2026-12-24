@@ -158,16 +158,21 @@ powershell -NoProfile -ExecutionPolicy Bypass -File scripts\contract-all.ps1 -Ch
 ## 0.3 2026-12-24 13:2x 状态注（task-42；契约未重跑）
 
 - 契约复核结果仍以 §0.2（12:18；lanc 11:53:00）为准：contract-all 0 fail/2 warn/5 info（R-03 termcheck；binary_stale 瞬态）、contract-bi 0 fail/1 warn/3 info（R-11）；**未重跑**（本轮只作文档归因更正）。
-- **IR-42 归因（P21 `60cdf009`）**：非 R20 回归（R5 `c318feaa`+R1 `4eec1911` 既有；R18 引入依赖；R18/R19/R20 受影响；R21 `4c6c80c2` 修复已验证；IR-42 已 CLOSED_BY_REVIEW（P21b `0693c4c3`）；R20 CI success 仍 HOLD/不 backfill/不 clean）；**v26** 42/CLOSED 26/OPEN 7（P0 4）。R-03/R-11 未变；R21 重建后 binary_stale 复跑；不改 18/03/核心。
+- **IR-42 归因（P21 `60cdf009`）**：非 R20 回归（R5 `c318feaa`+R1 `4eec1911` 既有；R18 引入依赖；R18/R19/R20 受影响；R21 `4c6c80c2` 修复已验证；IR-42 已 CLOSED_BY_REVIEW（P21b `0693c4c3`）；R20 CI success 仍 HOLD/不 backfill/不 clean）；**v26** 42/CLOSED 27/OPEN 7（P0 4）。R-03/R-11 未变；R21 重建后 binary_stale 复跑；不改 18/03/核心。
 
 ## 0.4 2026-12-24 13:27 复核（P21b 后；只读，不改 18/核心）
 
 - `contract-all -CheckOnly` → **0 fail / 2 warn / 5 info（PASS；areas 全 PASS）**：warn=①`termcheck` 不在 `--help`（**R-03** 仍在）②`binary_stale`（lanc 12:29:00 < 最新 crate 源 13:07:25；瞬态，R22/R23 重建后复跑）；证据 `gl-07-contract-diff-2026-12-24-p21b.{md,json}`。
 - `contract-bi -CheckOnly` → **0 fail / 1 warn / 3 info（PASS）**：warn=`hashmap_entries` 仅在 03 不在 18 §7（**R-11** 仍在）；证据 `gl-07-bi-contract-2026-12-24-p21b.{md,json}`。
-- 状态：**IR-42 → CLOSED_BY_REVIEW（P0）**；IR-41 → CLOSED_BY_REVIEW（P1）；B04 fixed-build EXECUTED_VERIFY（限定；非 C+3）；29FI 28/1；v26 42/CLOSED 26/OPEN 7（P0 3）；R22 `a62031e6`（CI 待回填）；R20 HOLD；C+3 冻结/C+4 未定；**GL-07 未关闭**；R-03/R-11 待 Lead/设计 owner；不改 18/03/核心；不宣称 0 warn；不发布；P0 不 waiver；L2。
+- 状态：**IR-42 → CLOSED_BY_REVIEW（P0）**；IR-41 → CLOSED_BY_REVIEW（P1）；B04 fixed-build EXECUTED_VERIFY（限定；非 C+3）；29FI 28/1；v26 42/CLOSED 27/OPEN 7（P0 3）；R22 `a62031e6`（CI 待回填）；R20 HOLD；C+3 冻结/C+4 未定；**GL-07 未关闭**；R-03/R-11 待 Lead/设计 owner；不改 18/03/核心；不宣称 0 warn；不发布；P0 不 waiver；L2。
 
 ## 0.5 2026-12-24 17:19 复核（task-50；C+4/D171/D174 同步；只读，不改 18/核心）
 
 - `contract-all -CheckOnly` → **0 fail / 2 warn / 5 info（PASS；areas 全 PASS）**：warn=①`termcheck` 不在 `--help`（**R-03** 仍在）②`binary_stale`（lanc 12:29:00 < 最新 crate 源 13:07:25；瞬态，待重建后复跑）；证据 `gl-07-contract-diff-2026-12-24-c4.{md,json}`。
 - `contract-bi -CheckOnly` → **0 fail / 1 warn / 3 info（PASS）**：warn=`hashmap_entries` 仅在 03 不在 18 §7（**R-11** 仍在）；证据 `gl-07-bi-contract-2026-12-24-c4.{md,json}`。
 - 状态：**C+4 内部候选**（pinned `7539ff37`；Windows clean VM P20b+图标 4/4；audit 24/24；29FI 28/1；readiness 4/24；**Linux clean VM/final pending**；未完成验收/非 release-ready/未发布）；**D171** BOMB-01=1.0 全清单（A）；**D174** 优化线删除/停止、不优化、默认/兼容性不变；**R-03/R-11 延后/不纳入 C+4**、待 Lead/设计 owner；binary_stale 待重建；不改 18/03/核心；不宣称 0 warn；**GL-07 未关闭**；不发布；P0 不 waiver；L2。
+
+## 0.6 D176 状态注（task-54；契约未重跑；GL-07 未关闭）
+
+- **IR-43 [P0] OPEN**（条件分支多候选 `vec_push` + 重借用 → unsound FN；R22/C+4 代码含；未修；R23 修复轮、不进 C+4）；**C+4 受影响 → 不可验收/非 release-ready/不关闭；C+4 final DEFERRED；不重打/不发布；P0 不 waiver**；**IR-44 [P2] → CLOSED_BY_REVIEW（P22b `23045dbe`；残留 2 项非阻断）**（Lead 修设计侧；docs 修 manual/README/HTML；不改 18/03/核心）；**v29** 44/CLOSED 27/OPEN 8（P0 4：IR-01/02/03/43；P1 0；P2 4：IR-28/29/35/38）；D175 恢复；R23 未启动；R20 HOLD；C+3 冻结/C+2 未动。
+- 契约现状（17:19 `gl-07-*-2026-12-24-c4.*`；D176 未改代码，未重跑）：contract-all **0 fail/2 warn/5 info**（R-03 termcheck；binary_stale=lanc 12:29:00 < crate 源 13:07:25，瞬态）；contract-bi **0 fail/1 warn/3 info**（R-11）；R-03/R-11 延后；binary_stale 待重建后复跑；**GL-07 未关闭**；不宣称 0 warn；不发布；P0 不 waiver；L2。
