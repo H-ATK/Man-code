@@ -24,7 +24,7 @@
 - `borrow_soundness` 60→**61**（+1 测试 `field_to_field_array_move_rehomes`：3 拒 + 3 允）；总测试 1792→**1793**（1797 tests / 6 ignored / cargo-passed 1791 / +2 rerun=1793）；`checks` 406 不变；bins 129；诊断码 102。
 - `evidence -Update` → 129/1797/6/1791/1793；`-CheckOnly` OK（B2 `borrow_soundness` 61、`checks` 406 同步）；`clippy -p l-borrow --all-targets -- -D warnings` 通过。
 - 全量门：**通过：`11:12:27–11:27:55`（927.9s ≈15.5min；exit 0；1793 passed / 0 failed / 6 ignored / 146 行；QEMU 8/8 PASS；TOTAL 29 passed / 0 failed；`QUALITY GATE PASSED`；`EVIDENCE COUNTS OK`；docs Step PASS；孤儿 0）**；窗口 `cd50d5ec..HEAD`（无他人提交；用户 11:0x 恢复后仅本线改动）；committed crates 仅 `crates/l-borrow`+`tests/borrow_soundness.rs`（其余 crates/Cargo/check.ps1/ci.yml 零改动）；发布冻结 D121–D138：`release.yml` 已停（`56b9f52b`）；R19 只跑 CI。
-- CI（回填）：B6 起仅 `ci`（`release.yml` 已停 `56b9f52b`；D121–D138 发布冻结）；IR-39/IR-40 CLOSED（v20；dev-latest 已删；releases=[]/tags=[]；C+3 未上传）；C+3 仅内部冻结；无发布。
+- CI：**R19（`94fd5592`）ci success（仅 `ci`：4 job 全绿；release 未触发——D121–D138 发布冻结，`release.yml` 已停 `56b9f52b`；无新 Release/dev-latest）**；IR-39/IR-40 CLOSED（v20；dev-latest 已删；releases=[]/tags=[]；C+3 未上传；无 Release）；C+3 仅内部冻结（D119/D120；IR-35/IR-38 OPEN）；H3 已由 Lead D139–D141 双复核验收（SOAK PASSED；E02 EXECUTED_VERIFY、IR-24 CLOSED_BY_REVIEW、29FI 27/2 已收口；以 19/AGENTS 为准）；F-02/F-03 OPEN、F-04 带限制关闭；无发布；P0 不 waiver；L2。
 
 ## 5. 边界（诚实）
 - 覆盖：字段到字段数组移动 `sa.a=sb.a`、嵌套 `o.i.a=sb.a`；子下标（a[0]/a[1]）；旧值结束/新值保持；R18 Vec 路径保持。
