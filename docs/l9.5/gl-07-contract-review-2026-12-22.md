@@ -184,6 +184,12 @@ powershell -NoProfile -ExecutionPolicy Bypass -File scripts\contract-all.ps1 -Ch
 
 ## 0.8 D178/v32 状态注（task-59；契约未重跑；GL-07 未关闭）
 
-- **R25/R26/IR-45 收口**：IR-45 → **CLOSED_BY_REVIEW（P0；P24 `ba71e6aa`；fix=R25 `57e69437`+R26 `f646277b`；verify `cb409986`）**；R24 基线 FN 7 类（A c3/G3 g 已拒）；R26 clean（B6 26/40）；**v32 45/CLOSED 29/OPEN 7（P0 3：IR-01/02/03；P1 0；P2 4：IR-28/29/35/38）**；GAP-03/GL-11c/GAP-07/25 OPEN；R27 WIP 未提交/无门（不写结果）；R20 HOLD；C+3 冻结/C+2 未动。
+- **R25/R26/IR-45 收口**：IR-45 → **CLOSED_BY_REVIEW（P0；P24 `ba71e6aa`；fix=R25 `57e69437`+R26 `f646277b`；verify `cb409986`）**；R24 基线 FN 7 类（A c3/G3 g 已拒）；R26 clean（B6 26/40）；**v32 45/CLOSED 29/OPEN 7（P0 3：IR-01/02/03；P1 0；P2 4：IR-28/29/35/38）**；GAP-03/GL-11c/GAP-07/25 OPEN；R27/IR-46 另行同步（本轮不写 R27/IR-46 结论）；R20 HOLD；C+3 冻结/C+2 未动。
 - **D178/C+4**：用户选 A **暂不做 C+5**；**C+4 冻结留档（含旧 IR-43/IR-45；不验收/不重打/不发布/final DEFERRED）**；R23–R26 不进 C+4；下一内部候选等 B6 40/40 或 Gate-L；C+3/C+2 不动；不发布/P0 不 waiver/L2。
 - 契约现状（未重跑；D178 未改契约相关代码）：contract-all **0 fail/2 warn/5 info**（R-03 termcheck；binary_stale 瞬态）；contract-bi **0 fail/1 warn/3 info**（R-11）；R-03/R-11 延后；**GL-07 未关闭**；不宣称 0 warn；不发布。
+
+## 0.9 D179/D180 状态注（task-61；契约未重跑；GL-07 未关闭）
+
+- **D179**：当前范围=语言设计清单+编辑器开发清单；**Pure 系统开发暂缓**（设计/1.0 保留；BOMB/1.0 全清单暂不修改；恢复需用户明确）；Gate-L→Gate-E 不变；编辑器纳入范围但 Gate-L 未过不写实现；C+4 冻结留档/不发布/final DEFERRED；D178 暂不做 C+5；R27/IR-46 另行同步（本轮不写结论）；R20 HOLD；C+3 冻结/C+2 未动；不发布/P0 不 waiver/L2。
+- **D180**：更新安装统一“先卸载旧版，再安装新版”；**GAP-35 待实现/OPEN；当前安装器未改造；不写更新已实现/已支持/已验收**。
+- 契约现状（未重跑；D179/D180 未改契约相关代码）：contract-all **0 fail/2 warn/5 info**（R-03 termcheck；binary_stale 瞬态）；contract-bi **0 fail/1 warn/3 info**（R-11）；R-03/R-11 延后；**GL-07 未关闭**；不宣称 0 warn。
