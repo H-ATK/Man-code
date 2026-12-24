@@ -62,7 +62,7 @@
 | 19 | `19-风险登记册与决策记录.md` | D1–D174/OQ 索引/R-01..R-26/P0 复核 | 规范（治理记录） |
 | 20 | `20-决策裁决与章内TODO收口.md` | 决策回写、章内 TODO 处置、OQ 体检 | 工程台账（非规范） |
 | 21 | `21-实测记录（第5轮）.md` | 历史实测证据（数字绑定日期/commit） | 历史证据（非规范） |
-| 22 | `22-规范缺口与冻结条件.md` | GAP-01..33 + 关闭条件 + 对外承诺前置 | 规范治理 |
+| 22 | `22-规范缺口与冻结条件.md` | GAP-01..33、GAP-35 + 关闭条件 + 对外承诺前置 | 规范治理 |
 | 23 | `23-并发、内存模型与ISR契约.md` | 执行上下文/数据竞争/happens-before/原子序/Send-Sync/ISR/同步原语/启动内存序 | 规范 |
 | 24 | `24-平台契约与host std.md` | core/alloc/std 分层、allocator/Region/OOM、host std 最小 API、freestanding、FFI/ABI、PlatformSpec | 规范 |
 | 25 | `25-NPU、GPU与加速器设计.md` | D104 最小设计：NPU/GPU/加速器分层、C ABI/FFI、模型/算子、Cap/DMA/IOMMU/安全、性能/支持矩阵、GAP-32（阶段后置；无硬件/实现未验） | 规范（补充设计） |
