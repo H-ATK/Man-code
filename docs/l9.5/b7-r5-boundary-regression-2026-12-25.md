@@ -39,7 +39,8 @@ B7-R1..R4 已修「元素/聚合借用生命周期」族 4 个 P0 候选（IR-48
 
 ## 5. 全量门/CI（回填）
 - 全量门：**通过：尝试1 `00:34:14–00:47:14`（779.4s ≈13.0min；exit 0；1807 passed / 0 failed / 6 ignored / 146 行；QEMU 8/8 PASS；TOTAL 34 passed / 0 failed；`QUALITY GATE PASSED`；`EVIDENCE COUNTS OK`；docs Step PASS；孤儿 0）**；窗口 `4b596025`（含 Lead/其他线更新）；**committed crates 仅 `tests/borrow_soundness.rs`（`crates/l-borrow` 零改动）**；发布冻结 D121–D138：`release.yml` 已停（`56b9f52b`）；B7-R5 只跑 CI。
-- CI（回填）：B7 起仅 `ci`（`release.yml` 已停 `56b9f52b`；D121–D138 发布冻结）；无发布；P0 不 waiver；L2。
+- CI：**`5b169732` CI run 51628038047 = completed/success（仅 `ci`；4 job 全绿：linux-full、windows-latest、ubuntu-24.04-arm、ubuntu-latest；release 未触发——D121–D138 发布冻结）**；无发布；P0 不 waiver；L2。
+- **门树差异说明（诚实）**：尝试1 窗口 `4b596025` 的工作树含 5 行 `MAN_DBG_B7R5` 环境守卫调试打印（未设环境变量不生效；用于 S4 诊断定位）；提交前已移除 → 提交树 `5b169732` 与尝试1 树仅差该 5 行死代码；移除后复验 `borrow_soundness` 75/75、`clippy` 0、`evidence -CheckOnly` OK；**CI 在提交树 `5b169732` 上全绿**。
 - **无新 P0/IR**；**IR-48/49/50/51 候选**（B7-R1..R4）待 Lead/independent 登记与复核；**IR-47 CLOSED_BY_REVIEW（P26 `80d14220`；v36 47/CLOSED 31/OPEN 7）**；IR-46/43/44/45 CLOSED。
 - **C+4（D178）**：冻结留档；暂不做 C+5；**R23–R28/B7-R1..R5 不进 C+4**；C+3/C+2 未动；R20 HOLD；无发布；L2；**D179/D180 范围**不变。
 
