@@ -626,3 +626,8 @@
 - **IR-43 CLOSED_BY_REVIEW（P0）**：R23 `304ff0ab`（check.rs+borrow_soundness.rs；borrow 65；tests 1797）门 912.5s/1797/0/6/146+QEMU 8/8+TOTAL 34/0；CI `51559858554` success 4 job；回填 `dfe2f010`；独立复跑 C1–C3 拒/L1 拒/A-B 对照/R-12 11/11/Rust；GAP-03/GL-11c OPEN；R20 HOLD。
 - **C+4 final**：证据齐（verify `f84899ee`：Windows 4/4/audit 24/24/Linux 43/0/1/IR-43 复现）但 pinned `7539ff37` 仍含旧 IR-43 → 冻结/不重打/不发布/**不可验收/非 release-ready/final DEFERRED**；R23 不进 C+4；C+5 由 Lead/用户；不代签。
 - **v30**：44/CLOSED 28/OPEN 7（P0 3：IR-01/02/03；P2 4：IR-28/29/35/38；P1 0）；P0 6（3/3）；P1 12；P2 26（17/2/3/4）；29FI 28/1；readiness 4/24；C+4 独立 4/24；R23 clean 收口；C+3/C+2 不变；无发布/P0 不 waiver/L2；docs task-54 复核通过（L1 标注 task-55 待修）；docs 下轮同步 IR-43 CLOSED/v30/R23/verify Linux 43/0/1。
+### P23 更新（IR-45 OPEN；R25 部分修复；N5 residual；v31）
+- **IR-45 保持 OPEN [P0]**：R25 `57e69437` 部分修复（R24 FN 7 类；c3/g 已拒；R25 9/9；Rust 9/9；R24 回归/R-12 11/11；测试 8 拒+4 允；原 9 类/9+5 文案更正 P23/D177；不新开 IR）；**N5/N5a/N5b/N5c 仍 FN**（独立 R25 临时构建 `C03B8B12…` exit0；Rust E0506；R26 WIP 修 N5 族；R26 未提交/无门/CI；WIP 构建 N5 拒仅预览非验收）；**关闭仅 R26 独立复核后 → v32（45/CLOSED 29/OPEN 7）**；R25 范围/门 848.2s/1799/0/6/146+QEMU 8/8/CI `51573236079`/回填 `1eac7c22`；GAP-03/GL-11c/GAP-07/25 OPEN；R20 HOLD。
+- **v31**：45/CLOSED 28/OPEN 8（P0 4：IR-01/02/03/45；P2 4：IR-28/29/35/38；P1 0）；P0 7（3/4）；P1 12；P2 26（17/2/3/4）；29FI 28/1；readiness 4/24；C+4 独立 4/24。
+- **C+4**：pinned `7539ff37` 含旧 IR-43/IR-45、不含 R23–R26 → 冻结/不重打/不发布/不可验收/final DEFERRED；C+5 用户/Lead；R23–R26 不进 C+4；不代签。
+- **D177/v31/verify/docs**：Lead D177/v31 登记 IR-45 OPEN+基线更正（不关闭）；D177 `05f35914` v30/L1；verify task-58 复现中（对齐；不代签）；docs task-55 不含 R25/IR-45，下轮另同步；R26 WIP；task-57 继续；R26+/F-15/R20 HOLD/C+3/C+2；无发布/P0 不 waiver/L2。

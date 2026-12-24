@@ -902,3 +902,9 @@
 - **verify `f84899ee`**：Linux 43/0/1 PASS（run1/2 41/2 为测试脚本 bug 已修；rpm/E03 NOTE；raw SHA 4/4）；IR-43 在 C+4 pinned 独立复现（C1–C3 rc0 FN；L1 rc1 正确拒）；无 overclaim。
 - **docs task-54 `c6950106`**：HTML 319,419/`24f1d91e…`；md 143,189；归档 9/9；34/34、19/19、33/33（-d176）；无 overclaim；**L1 误标 FP → docs task-55 待修（非阻断；不新开 IR）**。
 - **v30**：**44 发现；CLOSED 28；CWL 1；FIXED 4；PARTIAL 4；OPEN 7（P0 3：IR-01/02/03；P2 4：IR-28/29/35/38；P1 0）**；28+1+4+4+7=44；P0 6（3/3）；P1 12；P2 26（17/2/3/4）；29FI 28/1；readiness 4/24；C+4 独立 4/24；R23 clean 收口；R20 HOLD；C+3/C+2 不变；F-03/F-02 OPEN；F-04 CWL；IR-39/40/41/42/44 CLOSED；无发布/P0 不 waiver/L2。
+### P23 更新（IR-45 保持 OPEN；R25 部分修复；N5 residual；v31）
+- **IR-45 保持 OPEN [P0]**（不关闭；R25 仅部分修复）：R25 `57e69437` 修复 A/B/G1–G5（R24 基线 **FN 7 类**：A b3、B b3、G1 d3、G2 y1、G3 x、G4 z、G5 z；A c3/G3 g 在 R24 已拒；R25 9/9 拒；Rust 9/9 E0506；R24 回归/R-12 11/11；R25 测试 **8 拒+4 允**；原“9 类/9+5”文案历史保留并更正 P23/D177；不新开 IR）；**但 R26 WIP 报告发现 N5/N5a/N5b/N5c（条件分支聚合 RHS 字段投影/嵌套）R25 仍 exit0 FN**（独立 R25 临时构建 `C03B8B12…` 确认；Rust E0506 拒；R26 WIP 修；R26 未提交/无门/CI/回填；当前 WIP 构建 N5 拒仅预览非验收）；**IR-45 关闭仅在 R26 提交/门/CI/回填后独立复核（P23b/P24）→ 届时 v32（45/CLOSED 29/OPEN 7）**。
+- **v31**：**45 发现；CLOSED 28；CWL 1；FIXED 4；PARTIAL 4；OPEN 8（P0 4：IR-01/02/03/**45**；P2 4：IR-28/29/35/38；P1 0）**；P0 7（3 闭：IR-31/42/43；4 开）；P1 12；P2 26（17/2/3/4）；28+1+4+4+8=45。
+- **R25 轮/证据**：仅 `check.rs`+326/`borrow_soundness.rs`+90；门 848.2s/1799/0/6/146+QEMU 8/8+TOTAL 34/0；CI `51573236079` success 4 job；回填 `1eac7c22`；borrow 67/总 1799；R24 回归/R-12 11/11；GAP-03/GL-11c/GAP-07/25 OPEN；R20 HOLD。
+- **C+4**：pinned `7539ff37` 含旧 IR-43/IR-45、不含 R23–R26 → 冻结/deferred/不可验收/不重打/不发布；R23–R26 不进 C+4；C+5 用户/Lead；不代签。
+- **D177/v31**：Lead D177/v31 登记 IR-45 OPEN + R24 基线更正（不关闭；关闭待 R26）；D177 `05f35914` 已落 v30/L1 修正（不含 R25/IR-45）；verify task-58 复现中（对齐；不代签）；docs task-55 不含 R25/IR-45，下轮另同步；R26 WIP；task-57 继续。
