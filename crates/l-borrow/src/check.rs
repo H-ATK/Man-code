@@ -4004,6 +4004,20 @@ fn check_mut_ref_copy_out(
             matches!(types.data(l.ty), l_types::TyData::Ptr { .. }) || l.name.starts_with("__env")
         })
     };
+    // ①z B7-R13：`vec_extend(v, &w)` 复制 `&mut` 引用元素（slice of `&mut`）→ 重复独占别名（NB/NC/NA/OA；
+    // rustc 对 `&mut` 切片 extend 拒）；元素类型为 `&mut` 即拒（普通 i64/String/结构体 vec_extend 保持）。
+    if let Rvalue::VecExtend { elem, .. } = value {
+        if is_mut_ref(*elem) {
+            return Some(
+                Diagnostic::error(
+                    codes::BORROW_CONFLICT,
+                    f.span,
+                    "不能用 `vec_extend` 复制 `&mut` 引用元素（`&mut T`）：会得到两个独占别名",
+                )
+                .with_help("改用逐元素 `&mut *w[i]` 重借用（受借用检查），或不要保留源 `&mut`"),
+            );
+        }
+    }
     // ①a B7-R12：`vec_push/vec_set/vec_insert` 的**值**操作数为 `&mut` 引用（局部 q 或投影/元素/字段）——
     // 非编译期重借用临时（`&mut *q`/`&mut y` 落 temp）→ 拒（旧允许 → 与 q 别名；rustc 移动 q 后 *q 拒）。
     // 显式重借用临时保持（KA 拒/KD 允由既有借用事实跟踪）。

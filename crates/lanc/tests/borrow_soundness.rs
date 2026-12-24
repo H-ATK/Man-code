@@ -3156,3 +3156,65 @@ fn mut_ref_pushed_into_vec_rejected() {
         &format!("{st}fn g(r: &mut i64) i64 {{\n    *r = 9i64\n    return 0\n}}\nfn main() i64 {{\n    let mut z1: i64 = 3i64\n    let q: &mut i64 = &mut z1\n    let a: i64 = g(q)\n    let b: i64 = g(q)\n    *q = 7i64\n    return a + b\n}}\n"),
     );
 }
+
+// ---------------------------------------------------------------- B7-R13（新发现 P0 候选，IR-57 候选）：`vec_extend` 复制 `&mut` 引用元素（slice of `&mut`）
+/// B7-R13（B7 十三轮边界探测；R12 `36e07f32` 代码；rustc 1.100.1 对 `&mut` 切片 extend 拒）：
+/// **不能用 `vec_extend` 复制 `&mut` 引用元素**——`vec_extend(v, &w)`（`w: Vec<&mut i64>`）或
+/// `vec_extend(v, &sa.a)`（`&[&mut i64; 2]`）旧 exit 0（NA/NB/NC/OA）：把切片里的 `&mut` 引用复制进 Vec，
+/// 源 `w[0]`/`sa.a[0]` 与 `v[0]` 成为两个独占别名（`*v[0]=7` 与 `*w[0]` 读/写重叠）。
+/// 根因：`VecExtend` 未检查元素类型为 `&mut`（R12 只覆盖 VecPush/VecSet/VecInsert 的 value 操作数）。
+/// 修：`check_mut_ref_copy_out` ①z——`Rvalue::VecExtend { elem }` 且 `elem` 为 `&mut T` → 拒
+/// 「不能用 `vec_extend` 复制 `&mut` 引用元素（`&mut T`）：会得到两个独占别名」；普通 `i64`/`String`/
+/// 结构体元素 `vec_extend` 保持（OB/OC 及既有 checks R16 用例）。
+#[test]
+fn vec_extend_mut_ref_elements_rejected() {
+    let rej = |name: &str, src: &str, needle: &str| {
+        let s = format!("{HEADER}\n{src}");
+        let (ok, err) = check(name, &s);
+        assert!(!ok, "[{name}] 应被拒绝：\n{s}");
+        assert!(
+            err.contains("E-BORROW-CONFLICT") && err.contains(needle),
+            "[{name}] 应含 E-BORROW-CONFLICT/{needle}：{err}"
+        );
+    };
+    let acc = |name: &str, src: &str| {
+        let s = format!("{HEADER}\n{src}");
+        let (ok, err) = check(name, &s);
+        assert!(ok, "[{name}] 不应被拒绝：{err}\n{s}");
+    };
+    let st = "struct SA {\n    a: [&mut i64; 2]\n}\n";
+    let build = format!("{st}fn main() i64 {{\n    let mut z1: i64 = 3i64\n    let mut w: Vec<&mut i64> = vec_new()\n    vec_push(w, &mut z1)\n    let mut v: Vec<&mut i64> = vec_new()\n");
+    // NB：extend 后写 *v[0] 再读 *w[0] → 拒
+    rej(
+        "b7r13_vec_extend_then_v_write",
+        &format!("{build}    vec_extend(v, &w)\n    *v[0] = 7i64\n    let t: i64 = *w[0]\n    return t\n}}\n"),
+        "vec_extend",
+    );
+    // NC：extend 后读 *v[0] → 拒
+    rej(
+        "b7r13_vec_extend_then_v_read",
+        &format!("{build}    vec_extend(v, &w)\n    let t: i64 = *v[0]\n    return t\n}}\n"),
+        "vec_extend",
+    );
+    // NA：extend 后写 *w[0] → 拒（即使 &w 借用规则也会拒；新规则先命中）
+    rej(
+        "b7r13_vec_extend_then_w_write",
+        &format!("{build}    vec_extend(v, &w)\n    *w[0] = 6i64\n    return 0\n}}\n"),
+        "vec_extend",
+    );
+    // OA：`vec_extend(v, &sa.a)`（数组字段切片 &mut）→ 拒
+    rej(
+        "b7r13_vec_extend_array_slice",
+        &format!("{st}fn main() i64 {{\n    let mut z1: i64 = 3i64\n    let mut z2: i64 = 4i64\n    let mut sa = SA([&mut z1, &mut z2])\n    let mut v: Vec<&mut i64> = vec_new()\n    vec_extend(v, &sa.a)\n    *v[0] = 7i64\n    *sa.a[0] = 6i64\n    return 0\n}}\n"),
+        "vec_extend",
+    );
+    // 允许：普通 i64 数组/字面量（既有 R16 语义）
+    acc(
+        "b7r13_vec_extend_i64_array_allowed",
+        "fn main() i64 {\n    let a = [1i64, 2i64]\n    let mut v: Vec<i64> = vec_new()\n    vec_extend(v, &a)\n    let t: i64 = vec_get(v, 0usize)\n    return t\n}\n",
+    );
+    acc(
+        "b7r13_vec_extend_i64_literal_allowed",
+        "fn main() i64 {\n    let mut v: Vec<i64> = vec_new()\n    vec_extend(v, &[1i64, 2i64])\n    let t: i64 = vec_get(v, 0usize)\n    return t\n}\n",
+    );
+}

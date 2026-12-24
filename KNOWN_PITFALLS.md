@@ -157,6 +157,13 @@
 - **回归**：`crates/lanc/tests/const_array_len.rs`（17 负例）、`crates/lanc/tests/const_len_expr.rs`（表达式正例 + 22 负例）、`l-types` 单测、`const_eval_ops.rs`/`const_eval_float_cast.rs`（共享语义）、`grammar_contract`（G-S-27..30）。
 - **证据**：`docs/l9.5/gl-11a-const-array-len-2026-12-19.md`、`docs/l9.5/gl-11a-const-len-expr-2026-12-19.md`、21 §253/§254。
 
+## P-206（B7-R13，新 P0/IR-57 候选）：`vec_extend` 复制 `&mut` 引用元素（slice of `&mut`）
+- **缺陷（FN；rustc 对 `&mut` 切片 extend 拒）**：`vec_extend(v,&w)`（`w: Vec<&mut i64>`）后 `*v[0]=7; *w[0]` 读（NB/NC）、`vec_extend(v,&sa.a)`（`&[&mut i64;2]`；OA）旧 exit 0；NA（`*w[0]=6`）旧由 `&w` 借用拒；根因：`VecExtend` 未检查元素类型为 &mut（R12 只覆盖 VecPush/VecSet/VecInsert 的 value 操作数）。
+- **修**：`check_mut_ref_copy_out` ①z——`Rvalue::VecExtend { elem }` 且 `elem` 为 `&mut T` → 拒「不能用 `vec_extend` 复制 `&mut` 引用元素（`&mut T`）：会得到两个独占别名」；普通 i64/String/结构体元素 vec_extend 保持（OB/OC/R16 用例）。
+- **坑**：① 不能拒所有 vec_extend（i64/String/结构体用例多；只按 elem 为 &mut 拒）；② 临时字面量 `&[&mut z1]` 也按 elem 拒（保守）；③ 计数：borrow 82→83、tests 1815、snapshot 1819/6/1813/1815、B2 83、manifest 1815；④ 新 P0 待 Lead/independent 登记（暂记 IR-57 候选）；IR-56/55/54/53/52/48..51 候选待登记；IR-47 已 CLOSED（P26 80d14220/v36）；R23–R28/B7-R1..R13 不进 C+4。
+- **测试**：`vec_extend_mut_ref_elements_rejected`（4 拒+2 允）；borrow 83/83；closure 7/7；dyn_storage 3/3；R-12 11/11（binary sha `C598F3BB…`）；示例 19 正确；16 套件全绿；checks vec_ 38 过；clippy 通过。
+- **位置**：`crates/l-borrow/src/check.rs`、`crates/lanc/tests/borrow_soundness.rs`；证据 `docs/l9.5/ir-57-r13-vec-extend-mut-ref-elements-2026-12-25.md`；21 §442；B7 台账 R13。
+
 ## P-205（B7-R12，新 P0/IR-56 候选）：`vec_push/vec_set/vec_insert` 把局部/投影 `&mut` 按值放进 Vec（与 q 别名）
 - **缺陷（FN；rustc 移动 q 后 `*q` E0382）**：`vec_push(v,q); *q=7; *v[0]=6`（JD/KF）、`vec_set(v,0,q)`（KB）、`vec_insert(v,0,q)`（KC）、`vec_push(v,q)` 且 q 不再用（KE）、`vec_push(v, sv.v[0])`（LA 元素复制）、`vec_push(v, w.r)`（LB 字段复制）旧均 exit 0；根因：`check_mut_ref_copy_out` 只查 Call 实参/Aggregate 字段，VecPush/VecSet/VecInsert 的 `value` 未查；局部 q 无投影被跳过；struct/tuple/array 字面量 `WR(q)`/`(q,..)`/`[q,..]` 旧已由「&mut 不能直接复制」拒。
 - **修**：`check_mut_ref_copy_out` ①a——VecPush/VecSet/VecInsert 的 value 操作数为 `&mut` 且非编译期重借用临时（`&mut *q`/`&mut y` 落 temp）→ 拒「按值放进 Vec」；临时/`g(q)` 调用/`vec_push(v,&mut z)` 保持。
