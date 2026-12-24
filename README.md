@@ -1,5 +1,7 @@
 # Man（Man 语言）
 
+> **2026-12-24 D179/D180/D181 当前**：当前范围=语言设计清单+编辑器开发清单；Pure 系统开发暂缓（设计/1.0 保留；BOMB/1.0 全清单暂不修改）；D180 更新=先卸载旧版再安装新版（语言+编辑器；GAP-35 OPEN）；R27 `a45b1880` IR-46 [P0] OPEN（v33 46/CLOSED 29/OPEN 8；P0 4）；R28 WIP；C+4 冻结/C+5=A；不发布；P0 不 waiver；L2；Gate-L 未过；1.0 未完成。
+
 <p align="center">
   <img src="assets/brand/man-icon/man-icon-256.png" alt="Man 语言图标（彼岸花种子）" width="120">
 </p>
