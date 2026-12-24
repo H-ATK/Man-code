@@ -748,3 +748,29 @@
 | **状态** | Lead `3313171d` 同步 v22/IR-41 P1/B04 v4/repair task-36；P19e 后 v23（总数/组合不变：41/CLOSED 24/OPEN 8；P0 3；P1 1；P2 4）；29FI 27/2；readiness 4/24；F-03/F-02 OPEN；F-04 CWL；C+3 冻结；发布冻结；dev-latest 已删/无 Release（API []/[]）；无发布；P0 不 waiver；L2；Gate-L NOT PASSED；1.0 未完成 |
 | **WIP 不计** | repair task-36（dist 未提交）；task-35 图标接入（dist WIP）；docs task-33（R16–R19；manual/examples/gl-05 JSON 未提交）；R21 未起；P20 待 |
 | 总判定 | **Gate-L NOT PASSED；1.0 未完成；C+3 内部冻结候选；发布冻结；无发布；P0 不 waiver；L2** |
+
+---
+
+## P20（v24）：docs `7a9103c8` + R-12 分诊（**新 IR-42 P0**）+ 图标接入 + R20/R21（2026-12-24 12:2x–12:3x）
+
+> 详证：`independent-review-p20-docs-icon-r12-r20-2026-12-24.md`；状态 v24；候选 C §29；复评 §34。**不代签/不发布/P0 不 waiver/L2**。
+
+### P20 状态表（42 发现；v24；+IR-42 P0）
+
+| 状态 | 计数 | 发现 |
+|---|---|---|
+| CLOSED_BY_REVIEW | **24** | P0 1：IR-31；P1 7：IR-05/07/15/20/26/32/36；P2 16：IR-13/14/17/18/19/21/23/25/27/30/33/34/37/24/40/39 |
+| CLOSED_WITH_LIMITATIONS (user signoff) | 1 | IR-06（F-04；非全过） |
+| FIXED_AWAITING_REVIEW | 4 | IR-04/08/16/22 |
+| PARTIAL | 4 | IR-09/10/11/12 |
+| **OPEN** | **9** | **P0 4**：IR-01/02/03/**42**；**P1 1**：IR-41；**P2 4**：IR-28/29/35/38 |
+
+### P20 关键判定
+
+| 项 | 判定 |
+|---|---|
+| **R-12（重点）** | **成立且含漏报（unsound）**：lanc 11:53（R20 门构建）独立复现——同函数先 Vec 元素借用 q（或 R16 `v=w`+q）再 R18：**旧 a3 写误报**（`无法写入 a3：它正被 &mut a3 借用`）+ **新 b3 写漏报**（R18 负例 `b3=5; *q3=6` 被接受 exit0）；R18 单独/官方负例/拆函数/标量/仅 push 拒；q3 错挂旧 a3；**R20 回归高置信**（docs 对照+R20 diff；P20 未构建 R19/R20 对照→主线重建/二分）；**建议 P0（至少 P1；不按 P2 轻放）；新 IR-42 [P0] OPEN；无新 FI**；**R20 CI/回填暂缓/带 IR-42 跟踪；R21 hotfix + FP/FN 回归测试 + 门/CI**；GAP-03 OPEN/P0 不 waiver；C+3 不含 R20 不受影响 |
+| **docs `7a9103c8`** | 通过（限定）：26 文件全 docs；示例 34/34；教程 19/19；片段 33/33；HTML 314,704/`90db3fa1…` 独立匹配（md 137,136）；GL-06 18/91/5355 未完成；GL-07 0 fail/2 warn（R-03/binary_stale）+BI 0 fail/1 warn（R-11）；GL-05/06/07 未关闭；R20 不写入；overclaim 0；旧证据保留；**旧 HTML 未保留（哈希记录；建议归档）**；**R-12 记录需更新（FP+FN/P0）**；不代签关闭 |
+| **图标接入 `f4668ab7`/`f128acfb`** | 通过（限定）：dist/package+inno+smokes、docs/l6/l7/assets README/requests；TEMP inno-smoke/upgrade ALL PASS；ico `7b72b228…`/bitmap `e5f0438c…`；D16 7 文件；**C+3/C+2 未变**；真实 full Inno/clean Win11/C+4 待；`lanc.exe` 无嵌入图标→主线请求；不宣称 C+3/C+4 就绪/发布 |
+| **R20/R21/B04** | R20 `ff6bc1b3` 门 976.5s/1794/CI 待回填（R-12 → 暂缓/带缺陷跟踪）；R21 未起（hotfix 待）；B04 PARTIAL；IR-41/FI-FIND-05 P1 OPEN 不关闭；repair task-36 WIP；P20b A/B+fresh；P0 不成立；29FI 27/2；readiness 4/24；F-03/F-02 OPEN；F-04 CWL；C+3 冻结；发布冻结；无发布；P0 不 waiver；L2；Gate-L NOT PASSED；1.0 未完成 |
+| 计数（v24） | 42 发现；CLOSED 24 + CWL 1 + FIXED 4 + PARTIAL 4 + OPEN 9（P0 4；P1 1；P2 4）；P0 5（1/4）；P1 12；P2 25 |

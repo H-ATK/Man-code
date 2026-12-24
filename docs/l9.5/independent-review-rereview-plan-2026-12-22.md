@@ -485,3 +485,19 @@
   5. **repair task-35 图标接入**：dist/inno 图标 SetupIconFile/快捷方式；不重打/不改 C+3；本地证据；C+3/C+2 归档未变；→ P20 审。
   6. **IR-28/29/35/38**：IR-38 owner 修复/决定；IR-35 余项；IR-28 triage；IR-29 D16/F-02；F-03/F-02 OPEN；F-04 CWL。
   7. **P0/Gate-L**：GAP-25/GL-11（B6-R20+）；P0 IR-01/02/03；B04/E03 P0 路径仍 PARTIAL；P20 复核。
+
+---
+
+## 34. P20（R-12→IR-42 P0；docs/图标；v24）与 P20b 触发（2026-12-24 12:2x–12:3x）
+
+> 详证：`independent-review-p20-docs-icon-r12-r20-2026-12-24.md`；矩阵 P20；状态 v24。
+
+- **已核（P20/task-38）**：R-12 独立复现（lanc 11:53；FP+unsound FN；矩阵）；**新 IR-42 [P0] OPEN**（R20 回归高置信；待主线重建/二分）；docs `7a9103c8`（34/34；19/19；HTML 314,704/`90db3fa1…`；GL-06 18/91/5355；GL-07 0 fail/2 warn+BI 1 warn；GL-05/06/07 未关；R20 不写入；R-12 记录需更新；旧 HTML 未保留）；repair 图标（TEMP ALL PASS；C+3/C+2 未变；真实 full/C+4 待）；R20 门/CI 待；R21 未起；B04/IR-41 状态；**v24：42 发现/CLOSED 24/OPEN 9（P0 4：IR-01/02/03/42；P1 1：IR-41；P2 4）**；无新 FI。
+- **P20b 触发/复评项**：
+  1. **R-12/IR-42**：主线重建 R19 `94fd5592` vs R20 `ff6bc1b3`/二分跑 P20 最小复现；确认后 **R21 hotfix**（prior Vec 元素借用 + R18 的 q3 旧/新映射；旧 a3 允许、新 b3 必拒）；加 FP+FN 回归测试（prior q、prior R16+q、R18 单独/拆函数/标量/仅 push/R18→R16 对照；R20 双引用测试保持）；重跑门/CI；independent/verify 复评；**R20 CI/回填暂缓/带 IR-42 跟踪**；GAP-03 OPEN/P0 不 waiver；C+3 不含 R20 不受影响。
+  2. **B04/P20b**：repair task-36 修复（清陈旧 unins000*；零残留）→ A/B（注册表/开始菜单 target）+fresh 复测 → verify/independent P20b；IR-41/FI-FIND-05 P1 OPEN 不提前关闭；B04 PARTIAL；P0 不成立；29FI 27/2；readiness 4/24；F-03/F-02。
+  3. **Lead 同步 v24**：manifest `open_ir` v24（42/CLOSED 24/CWL 1/FIXED 4/PARTIAL 4/OPEN 9；P0 4；P1 1；P2 4）/`ir42` P0/`independent_commit`=P20；19 **D159**；AGENTS/HANDOFF；R-12 路由（R21 hotfix；R20 CI 暂缓）；docs R-12 更新；verify/repair；P20b；F-04 不动；发布冻结；无发布；P0 不 waiver；L2。
+  4. **docs**：R-12 改“FP+FN（unsound）/P0 候选/IR-42/R20 回归嫌疑/待主线确认”；不写 R18 同函数保证；示例保持按轮分函数；旧 HTML 归档建议；R-11/R-03/R-05/R-09 仍待；GL-05/06/07 不关闭。
+  5. **图标/verify/repair**：下一构建（C+4/新候选）接入 + clean Win11 视觉核验（V-495-1/2）；`lanc.exe` 图标主线请求；task-36 dist 改动分开提交/复核；C+3 仍无图标/不回溯。
+  6. **IR-28/29/35/38**：IR-38 owner 修复/决定；IR-35 余项；IR-28 triage；IR-29 D16/F-02；F-03/F-02 OPEN；F-04 CWL。
+  7. **P0/Gate-L**：GAP-25/GL-11（B6-R20+）；P0 IR-01/02/03/42；B04/E03 P0 路径仍 PARTIAL；P20b 复核。

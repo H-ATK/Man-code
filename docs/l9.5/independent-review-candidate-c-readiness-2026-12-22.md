@@ -553,3 +553,15 @@
 - **verify `5e6fece9`**：v4 review §7 + raw 归档 + SHA256SUMS（与 P19e 独立哈希一致）；29FI 27/2；readiness 4/24。
 - **v23（41 发现）**：CLOSED 24 + CWL 1 + FIXED 4 + PARTIAL 4 + OPEN 8（P0 3：IR-01/02/03；P1 1：IR-41；P2 4：IR-28/29/35/38）；无新 IR；29FI 27/2；readiness 4/24；F-03/F-02 OPEN；F-04 CWL；C+3 冻结；发布冻结；无发布；P0 不 waiver；L2。
 - **Lead 同步**：open_ir v23/ir41 证据 v4/independent_commit P19e；19 D157；AGENTS/HANDOFF；verify/repair/docs；R20 CI/回填；R21+；P20；task 板补 P19e 任务；F-04 不动。
+
+---
+
+## 29. P20：R-12 分诊（IR-42 P0）+ docs `7a9103c8` + 图标接入 + v24（2026-12-24 12:2x–12:3x）
+
+> 详证：`independent-review-p20-docs-icon-r12-r20-2026-12-24.md`；矩阵 P20；状态 v24；复评 §34。
+
+- **R-12 → 新 IR-42 [P0] OPEN**：同函数先 Vec 元素借用 q（或 R16 `v=w`+q）再 R18 → 旧 a3 写误报 + **新 b3 写漏报（unsound；R18 负例失效）**；R18 单独/官方负例/拆函数/标量/仅 push 拒；q3 错挂旧 a3；**R20 回归高置信**（docs 对照+R20 diff；P20 未构建 R19/R20 对照）；**建议 P0（至少 P1；不按 P2 轻放）**；**R20 CI/回填暂缓/带 IR-42 跟踪；R21 hotfix + FP/FN 回归测试 + 门/CI**；GAP-03 OPEN/P0 不 waiver；C+3 不含 R20 不受影响；无新 FI-FIND。
+- **docs `7a9103c8` 通过（限定）**：34/34；19/19；HTML 314,704/`90db3fa1…`（md 137,136）；GL-06 18/91/5355 未完成；GL-07 0 fail/2 warn + BI 0 fail/1 warn；GL-05/06/07 未关闭；R20 不写入；overclaim 0；R-12 记录需更新（FP+FN/P0）；旧 HTML 未保留（哈希记录）。
+- **repair 图标通过（限定）**：TEMP inno-smoke/upgrade ALL PASS；ico/bitmap 哈希；D16 7 文件；C+3/C+2 未变；真实 full/C+4 待；lanc.exe 图标请求主线；不发布。
+- **v24（42 发现）**：CLOSED 24 + CWL 1 + FIXED 4 + PARTIAL 4 + OPEN 9（P0 4：IR-01/02/03/42；P1 1：IR-41；P2 4：IR-28/29/35/38）；R20 CI 待；R21 待；B04 PARTIAL；29FI 27/2；readiness 4/24；F-03/F-02 OPEN；F-04 CWL；C+3 冻结；发布冻结；无发布；P0 不 waiver；L2。
+- **Lead 同步**：open_ir v24/ir42 P0/independent_commit P20；19 D159；AGENTS/HANDOFF；R-12 路由（R21 hotfix/R20 CI 暂缓）；docs R-12 更新；verify/repair；P20b；F-04 不动。
