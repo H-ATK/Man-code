@@ -50,7 +50,7 @@ b3 = 5      // flag=true 时 q 映到 b3；R24 代码 exit 0（FN；rustc 拒）
 
 ## 5. 全量门/CI（回填）
 - 全量门：**通过：`18:59:55–19:14:04`（848.2s ≈14.1min；exit 0；1799 passed / 0 failed / 6 ignored / 146 行；QEMU 8/8 PASS；TOTAL 34 passed / 0 failed；`QUALITY GATE PASSED`；`EVIDENCE COUNTS OK`；docs Step PASS；孤儿 0）**；窗口 `320c6342`（含 Lead/其他线更新；未触碰本线文件）；committed crates 仅 `crates/l-borrow`+`tests/borrow_soundness.rs`（其余 crates/Cargo/check.ps1/ci.yml 零改动）；发布冻结 D121–D138：`release.yml` 已停（`56b9f52b`）；R25 只跑 CI。
-- CI（回填）：B6 起仅 `ci`（`release.yml` 已停 `56b9f52b`；D121–D138 发布冻结）；无发布；P0 不 waiver；L2。
+- CI：**`57e69437` CI run 51573236079 = completed/success（仅 `ci`；4 job 全绿：linux-full、windows-latest、ubuntu-24.04-arm、ubuntu-latest；release 未触发——D121–D138 发布冻结）**。无发布；P0 不 waiver；L2。
 - **新 P0**：R25 修复待 Lead/independent 登记（IR 编号）与独立复核；**不自行定号/不自行关闭**；P0 不 waiver。
 - **C+4**：pinned `7539ff37` 仍含 IR-43 + 本 P0（旧代码）→ 不可验收/不重打/不发布/非 release-ready；**R23/R24/R25 不进 C+4**；C+3/C+2 未动；R20 HOLD；无发布；L2。
 
