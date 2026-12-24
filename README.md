@@ -1,5 +1,9 @@
 # Man（Man 语言）
 
+<p align="center">
+  <img src="assets/brand/man-icon/man-icon-256.png" alt="Man 语言图标（彼岸花种子）" width="120">
+</p>
+
 Man 是一门静态类型的系统级编程语言，编译器是 `lanc`，源文件后缀为 `.man`。
 
 目前项目处于开发阶段（L0–L7），**1.0 尚未冻结**，接口和语法仍可能调整，暂不建议用于生产环境。

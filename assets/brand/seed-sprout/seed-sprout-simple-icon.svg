@@ -1,0 +1,41 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 1024 1024">
+  <defs>
+    <linearGradient id="seed" x1="0.1" y1="0" x2="0.9" y2="1">
+      <stop offset="0%" stop-color="#E0A463"/>
+      <stop offset="55%" stop-color="#B77341"/>
+      <stop offset="100%" stop-color="#6E412B"/>
+    </linearGradient>
+    <linearGradient id="stem" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0%" stop-color="#2F7439"/>
+      <stop offset="52%" stop-color="#79C563"/>
+      <stop offset="100%" stop-color="#3F8C46"/>
+    </linearGradient>
+    <linearGradient id="leafL" x1="0.85" y1="0.9" x2="0.1" y2="0.05">
+      <stop offset="0%" stop-color="#2F7E3C"/>
+      <stop offset="55%" stop-color="#5FB655"/>
+      <stop offset="100%" stop-color="#B8E98C"/>
+    </linearGradient>
+    <linearGradient id="leafR" x1="0.15" y1="0.9" x2="0.9" y2="0.05">
+      <stop offset="0%" stop-color="#2C793A"/>
+      <stop offset="55%" stop-color="#57B04F"/>
+      <stop offset="100%" stop-color="#AEE283"/>
+    </linearGradient>
+  </defs>
+
+  <g transform="translate(512 512) scale(1.42) translate(-562 -567)">
+    <g transform="translate(500 748) rotate(-17)">
+      <path d="M-100 4 C-100 -44 -46 -68 6 -64 C56 -60 100 -34 102 2 C104 42 60 66 8 68 C-44 70 -100 52 -100 4 Z" fill="url(#seed)"/>
+      <path d="M-24 -64 C-10 -44 2 -28 4 -8 C6 12 -6 34 -22 56" fill="none" stroke="#4A2D2A" stroke-width="6" stroke-linecap="round" opacity="0.8"/>
+      <ellipse cx="46" cy="18" rx="16" ry="8" fill="#4A2D2A" opacity="0.75" transform="rotate(-16 46 18)"/>
+      <path d="M-4 -58 C2 -72 12 -82 24 -88 C18 -72 16 -60 18 -48 Z" fill="#79C563"/>
+    </g>
+
+    <path d="M524 698 C516 650 512 604 526 562 C538 526 560 498 584 474" fill="none" stroke="url(#stem)" stroke-width="20" stroke-linecap="round"/>
+
+    <path d="M568 500 C528 458 468 420 404 400 C366 388 338 390 314 402 C344 454 406 504 478 524 C512 534 544 528 568 500 Z" fill="url(#leafL)"/>
+    <path d="M556 500 C498 474 426 438 332 404" fill="none" stroke="#E9FBC9" stroke-width="5" stroke-linecap="round" opacity="0.9"/>
+
+    <path d="M582 478 C610 424 660 370 722 334 C754 316 786 310 810 316 C792 374 750 432 690 470 C650 496 610 502 582 478 Z" fill="url(#leafR)"/>
+    <path d="M590 474 C648 442 726 392 792 330" fill="none" stroke="#E9FBC9" stroke-width="5" stroke-linecap="round" opacity="0.9"/>
+  </g>
+</svg>

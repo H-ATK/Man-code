@@ -1,0 +1,30 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 1024 1024">
+  <defs>
+    <linearGradient id="bean" x1="0.1" y1="0.05" x2="0.9" y2="0.95">
+      <stop offset="0%" stop-color="#C17B4F"/>
+      <stop offset="45%" stop-color="#965433"/>
+      <stop offset="100%" stop-color="#4C271D"/>
+    </linearGradient>
+    <linearGradient id="gloss" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#FFE2BC" stop-opacity="0.5"/>
+      <stop offset="55%" stop-color="#FFE2BC" stop-opacity="0.06"/>
+      <stop offset="100%" stop-color="#FFE2BC" stop-opacity="0"/>
+    </linearGradient>
+  </defs>
+
+  <rect width="1024" height="1024" fill="#FFFFFF"/>
+
+  <g transform="translate(512 512) rotate(-18)">
+    <path d="M-205 0 C-205 -102 -92 -164 30 -158 C152 -152 225 -78 220 5 C215 96 112 164 -10 158 C-128 152 -205 92 -205 0 Z" fill="url(#bean)"/>
+    <path d="M-205 0 C-205 -102 -92 -164 30 -158 C152 -152 225 -78 220 5 C215 96 112 164 -10 158 C-128 152 -205 92 -205 0 Z" fill="url(#gloss)"/>
+    <!-- coffee crease -->
+    <path d="M28 -155 C-28 -108 62 -58 10 -6 C-42 46 54 92 2 152" fill="none" stroke="#351B15" stroke-width="17" stroke-linecap="round" opacity="0.9"/>
+    <path d="M23 -150 C-22 -106 58 -56 6 -6 C-35 38 32 74 15 112" fill="none" stroke="#EDBE95" stroke-width="4.5" stroke-linecap="round" opacity="0.38"/>
+    <!-- soft gloss -->
+    <path d="M-160 -80 C-120 -125 -60 -145 0 -142" fill="none" stroke="#FFEFD4" stroke-width="14" stroke-linecap="round" opacity="0.34"/>
+    <ellipse cx="-120" cy="-95" rx="70" ry="22" fill="#FFE9C8" opacity="0.22" transform="rotate(-35 -120 -95)"/>
+    <!-- tiny chaff -->
+    <ellipse cx="105" cy="82" rx="18" ry="9" fill="#E8D2A9" opacity="0.8" transform="rotate(-38 105 82)"/>
+    <ellipse cx="105" cy="82" rx="8" ry="4" fill="#8B6A48" opacity="0.65" transform="rotate(-38 105 82)"/>
+  </g>
+</svg>

@@ -1,0 +1,30 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 1024 1024">
+  <defs>
+    <linearGradient id="black" x1="0.15" y1="0.05" x2="0.9" y2="0.95">
+      <stop offset="0%" stop-color="#5C4B3C"/>
+      <stop offset="35%" stop-color="#2E2722"/>
+      <stop offset="100%" stop-color="#11100F"/>
+    </linearGradient>
+    <linearGradient id="rim" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#D9BC8A" stop-opacity="0.65"/>
+      <stop offset="45%" stop-color="#B7996A" stop-opacity="0.15"/>
+      <stop offset="100%" stop-color="#B7996A" stop-opacity="0"/>
+    </linearGradient>
+  </defs>
+
+  <rect width="1024" height="1024" fill="#FFFFFF"/>
+
+  <g transform="translate(512 512) rotate(-20)">
+    <path d="M-235 55 C-225 -45 -155 -118 -42 -143 C72 -168 192 -112 252 -6 C202 74 92 134 -20 144 C-140 155 -238 130 -235 55 Z" fill="url(#black)"/>
+    <path d="M-235 55 C-225 -45 -155 -118 -42 -143 C72 -168 192 -112 252 -6 C202 74 92 134 -20 144 C-140 155 -238 130 -235 55 Z" fill="url(#rim)"/>
+    <!-- smooth gloss -->
+    <path d="M-165 -70 C-115 -115 -45 -137 30 -137" fill="none" stroke="#FFEBC8" stroke-width="18" stroke-linecap="round" opacity="0.4"/>
+    <ellipse cx="-110" cy="-88" rx="86" ry="30" fill="#FFF0D5" opacity="0.2" transform="rotate(-28 -110 -88)"/>
+    <path d="M-196 70 C-170 108 -120 132 -62 142" fill="none" stroke="#C7A97B" stroke-width="6" stroke-linecap="round" opacity="0.35"/>
+    <!-- hilum -->
+    <ellipse cx="-188" cy="20" rx="21" ry="10" fill="#EAD8B4" opacity="0.9" transform="rotate(18 -188 20)"/>
+    <ellipse cx="-188" cy="20" rx="9" ry="4" fill="#8E7350" opacity="0.6" transform="rotate(18 -188 20)"/>
+    <!-- pointed tip accent -->
+    <path d="M232 -26 C240 -14 242 -2 240 8" fill="none" stroke="#FFF0D0" stroke-width="5" stroke-linecap="round" opacity="0.4"/>
+  </g>
+</svg>
