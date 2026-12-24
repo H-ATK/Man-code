@@ -24,7 +24,7 @@
 - `borrow_soundness` 59→**60**（+1 测试 `field_to_field_vec_move_rehomes`：3 拒 + 3 允）；总测试 1791→**1792**（1796 tests / 6 ignored / cargo-passed 1790 / +2 rerun=1792）；`checks` 406 不变；bins 129；诊断码 102。
 - `evidence -Update` → 129/1796/6/1790/1792；`-CheckOnly` OK（B2 `borrow_soundness` 60、`checks` 406 同步）；`clippy -p l-borrow --all-targets -- -D warnings` 通过。
 - 全量门：**通过：`08:28:56–08:47:51`（1134.3s ≈18.9min；exit 0；1792 passed / 0 failed / 6 ignored / 146 行；QEMU 8/8 PASS；TOTAL 29 passed / 0 failed；`QUALITY GATE PASSED`；`EVIDENCE COUNTS OK`；docs Step PASS；孤儿 0）**；窗口 `15999906..94389805` 含 verify task-24 Windows round2/B04 归因更正、D149/D150、independent P19c（docs/verify，无主线代码冲突，未触碰本线文件）；committed crates 仅 `crates/l-borrow`+`tests/borrow_soundness.rs`（其余 crates/Cargo/check.ps1/ci.yml 零改动）；发布冻结 D121–D138：`release.yml` 已停（`56b9f52b`）；R18 只跑 CI。
-- CI（回填）：B6 起仅 `ci`（`release.yml` 已停 `56b9f52b`；D121–D138 发布冻结）；IR-39/IR-40 CLOSED（v20；dev-latest 已删；releases=[]/tags=[]；C+3 未上传）；C+3 仅内部冻结；无发布。
+- CI：**R18（`681d8c10`）ci success（仅 `ci`：4 job 全绿；release 未触发——D121–D138 发布冻结，`release.yml` 已停 `56b9f52b`；无新 Release/dev-latest）**；IR-39/IR-40 CLOSED（v20；dev-latest 已删；releases=[]/tags=[]；C+3 未上传；无 Release）；C+3 仅内部冻结（D119/D120；IR-35/IR-38 OPEN）；H3 已由 Lead D139–D141 双复核验收（SOAK PASSED；E02 EXECUTED_VERIFY、IR-24 CLOSED_BY_REVIEW、29FI 27/2 已收口；以 19/AGENTS 为准）；F-02/F-03 OPEN、F-04 带限制关闭；无发布；P0 不 waiver；L2。
 
 ## 5. 边界（诚实）
 - 覆盖：两层字段 `sa.v=sb.v`、嵌套 `o.i.v=sb.v`（目标两层）；旧事实 hp 空兜底；字段源临时 `_11` 重挂链。
