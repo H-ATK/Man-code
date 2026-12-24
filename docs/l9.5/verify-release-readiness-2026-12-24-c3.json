@@ -1,6 +1,6 @@
 {
   "schema": "man-release-readiness-audit/v1",
-  "generated_at": "2026-12-24T09:0x+08:00",
+  "generated_at": "2026-12-24T09:2x+08:00",
   "tool": "scripts/verify-c2-readiness.ps1",
   "basis": "C+3 readiness（verify 派生；C+2 基线 + C+3 delta）：E4 9b504a93（E2+repair-485+checks test-only）；D116 本地重打 10 项归档 candidate-c3-9b504a93；E4 CI 51314533415；10 项一致集/Strict/audit-packages/WSL rpm/clean-SDK/clean VM；E01/E02；C03。只读输入；不跑构建；不改 C+2 归档/候选；不写 release-ready/发布。",
   "candidate": {
@@ -1561,7 +1561,8 @@
     "task-24：C03 C+3 抓包+IPv4 egress-deny（IPv6 漏；OS 后台归因）；E03-Linux 覆（E03 仍 PARTIAL）；Windows round2 夹具/runbook/脚本就绪、待 Lead/用户窗口（B01/B02/B03/B04/D01/E03-Windows）；29FI 23/6/0/0；F-02/F-03 仍 OPEN",
     "Windows round2 run1 raw 已复核：有效=B02/B03/B04/D01 核心+E03 入口/DLL/缺 clang·LLVM doctor；脚本缺陷（uninstaller 未等待/竞态→unins=false；WorkingDirectory→E03 build 未验）→ v2 重跑；env.admin=true→B01 待手工；未归并；E03 仍 PARTIAL",
     "C03 v2 已完成（IPv4+IPv6 egress-deny+正控；OS 后台尝试归因；无产品尝试）；仍单 VM/5min/无长时；不写绝对零外连",
-    "Windows round2 v2（B04 归因更正 P19c/D150）：B01/B02/B03/D01 EXECUTED（限定）；**B04 保持 PARTIAL+候选（陈旧 unins000/双卸载器；真实路径未测；FI-FIND-05 P2 候选/IR-41 [P2] 候选；P1 if confirmed；P0 不成立）**；E03 PARTIAL；29FI 27/2/0/0；F-02/F-03 OPEN"
+    "Windows round2 v2（B04 归因更正 P19c/D150）：B01/B02/B03/D01 EXECUTED（限定）；**B04 保持 PARTIAL+候选（陈旧 unins000/双卸载器；真实路径未测；FI-FIND-05 P2 候选/IR-41 [P2] 候选；P1 if confirmed；P0 不成立）**；E03 PARTIAL；29FI 27/2/0/0；F-02/F-03 OPEN",
+    "B04 repro v2 挂起（>13min；高置信 Start Menu .lnk 交互卸载器；无增量日志/partial）；v3 已改（不执行 .lnk/UI、硬超时、progress/partial、自动清理、预算）；待跑→P19d；B04 保持 PARTIAL+候选；不写 29/29"
   ],
   "limits": [
     "C+2 候选；未冻结收口；不写 C+2 release-ready/F-04 通过；Gate-L NOT_PASSED；1.0 未完成；无发布；P0 不 waiver",
@@ -1654,7 +1655,8 @@
     "docs/l9.5/verify-winfi-round2-b01-raw.json",
     "docs/l9.5/verify-winfi-round2-v2-raw.json",
     "scripts/verify-winfi-b04-repro.ps1",
-    "docs/l9.5/independent-review-p19c-winfi-b04-29fi-2026-12-24.md"
+    "docs/l9.5/independent-review-p19c-winfi-b04-29fi-2026-12-24.md",
+    "scripts/verify-winfi-b04-repro.ps1（v3）"
   ],
   "requests_doc": "docs/l9.5/parallel-verify-requests-p5-2026-12-22.md",
   "playbook_doc": "docs/l9.5/verify-clean-vm-playbook-2026-12-22.md",
@@ -2344,7 +2346,12 @@
     "raw_b01_sha256": "72fc55413131da26a02785a5e778dc45759df05a37f49886eaf6387886a9176d",
     "raw_v2_sha256": "c9f5168611c9376455241f30c5cb83f69435af73eb71a71a25245dce38bf420c",
     "b04_finding": "B04 归因更正（P19c/D150）：中断遗留陈旧 unins000；重装新建 unins001/注册表→unins001；脚本硬编码 unins000 跑陈旧路径；真实路径（注册表/开始菜单）未测；真实异常=双卸载器/恢复清理不完整；FI-FIND-05 候选 P2（真实路径失败/残留 unins*→P1；P0 不成立）；IR-41 [P2] 候选 OPEN；B04 保持 PARTIAL；repro v2 待跑",
-    "review": "verify-winfi-round2-v2-review-2026-12-24.{md,json}"
+    "review": "verify-winfi-round2-v2-review-2026-12-24.{md,json}",
+    "b04_repro": {
+      "status": "v2 挂起（PSDirect 08:45→>13min；高置信 Start Menu .lnk 交互卸载器 + end-only）；已改 v3（不执行 .lnk/UI；快捷方式 target silent；硬超时+增量 progress/partial+自动清理+预算≤~5min）→ 待 Lead/用户重启 VM 后跑→P19d",
+      "script": "scripts/verify-winfi-b04-repro.ps1（v3）",
+      "review_section": "verify-winfi-round2-v2-review-2026-12-24.md §5"
+    }
   },
   "ir41_fi_find_05": {
     "fi_find_05": "候选 P2（B04 Windows 中断恢复：陈旧 unins000/双卸载器；真实路径待测；真实路径失败或残留 unins*→P1；P0 不成立）",

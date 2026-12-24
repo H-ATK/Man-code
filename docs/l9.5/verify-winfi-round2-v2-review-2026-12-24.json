@@ -1,6 +1,6 @@
 {
   "schema": "man-winfi-round2-v2-review/v1",
-  "at": "2026-12-24T09:0x+08:00",
+  "at": "2026-12-24T09:2x+08:00",
   "task": "task-24",
   "raw": {
     "b01": {
@@ -101,9 +101,33 @@
     "summary": "B04 原归因过强：重装已新建 unins001 并更新注册表；脚本硬编码 unins000 跑的是陈旧路径；真实路径未测；真实异常=中断遗留部分 uninstaller+重装未清理陈旧 unins000（双卸载器/恢复清理不完整）"
   },
   "next": [
-    "guest clean 后跑 repro v2（scripts/verify-winfi-b04-repro.ps1；约 3–4min；PS Direct 或用户）→ 回传 b04-repro/winfi-b04-repro-result.json + unins-*.log",
-    "旧 repro 结果回后作为陈旧路径对照归档",
-    "P19d 复核定级：真实路径干净→P2；真实路径失败或残留 unins*→P1",
-    "B04 保持 PARTIAL+候选；不关闭；P0 不 waiver；F-03/F-02 OPEN"
-  ]
+    "重启 VM；guest 控制台/带超时 PS Direct 跑 v3（约 2–3min）；回传 b04-repro/progress.log + partial/final json + unins-*.log",
+    "P19d 定级：真实路径（注册表 unins001/快捷方式 target）干净→P2；失败或残留 unins*→P1",
+    "B04 保持 PARTIAL+候选、不关闭；F-03/F-02 OPEN；不写 29/29；P0 不 waiver"
+  ],
+  "repro_v2_hang_v3": {
+    "at": "2026-12-24T09:2x+08:00",
+    "v2_hang": {
+      "observed": "helper 08:45:37 start; 08:45:39 PSDirect opened; 08:45:43 cleanup OK + v2 script copied; 之后 >13min 无结果；guest 无 Man Language 卸载确认/向导弹窗；VM shell 卡住；主机无 b04-repro 结果；旧 helper 日志仅到 copied（C:\\ManVM\\winfi-b04-repro-v2-run.log 328B）",
+      "diagnosis": "v2 最可能卡在 Run-StartMenuUninstall：Start-Process -FilePath <Uninstall .lnk> -PassThru 启动快捷方式（无 /VERYSILENT）→ 交互式卸载器在 PS Direct 会话内不可见；WaitForExit(180000)+锁文件清理/或 Start-Process 等待；且结果/日志 end-only（Out-String 缓冲、结束才写 JSON）+ helper 无外部超时 → 无法定位进度。>13min 超过 v2 名义 180s+90s，说明有阻塞在超时之外（Start-Process/.lnk/清理）或 guest 交互会话被模态阻塞。",
+      "not_proven": "因 v2 无增量日志/partial（v2 helper 启动时清理了 guest b04-repro），无法确定具体阻塞行；高置信=Start Menu .lnk/交互卸载器路径；不再用交互 .lnk 复测。",
+      "old_v1_repro": "旧 v1 repro（08:36）被 v2 helper 清理停止，未产生结果；陈旧路径对照已有 v2 raw（B04_uninstall/D01_clean exit1）可用，不依赖旧 repro。"
+    },
+    "v3": {
+      "script": "scripts/verify-winfi-b04-repro.ps1（v3；schema man-winfi-b04-repro/v3；PS parse OK；已复制夹具目录）",
+      "changes": [
+        "不执行 .lnk/UI：读取开始菜单 Uninstall 快捷方式 target/args；对 target 以 /VERYSILENT 运行（记录 interactive_click=false；说明真实交互点击未做）",
+        "每个进程等待都有硬超时（stale 8s/卸载 25s/安装 90s）；超时即 Kill 并记录 timedOut，继续下一步",
+        "每步写增量 progress.log + winfi-b04-repro-result.partial.json（不再 end-only）；结束再写 final",
+        "启动自动清理 Man 残留（move prefix/清 reg/Start Menu/PATH；记录 pre_clean）；按 -NoAutoClean 可关",
+        "全局预算 MaxSeconds=280（≈4–5min）；预算不足跳过后续并记录",
+        "枚举 unins*.exe/.dat（size/SHA）；读注册表 UninstallString；fresh 对照；Scenario A=late-kill→重装→陈旧 unins000 对照(8s)→注册表 unins001 真实路径；Scenario B=late-kill→重装→开始菜单快捷方式 target（silent）真实路径；记录 residual/unins*",
+        "不再 WaitForExit(180000) 无界；不启动 GUI 快捷方式；清理前 Kill Man 进程（unins*/setup）"
+      ],
+      "runtime": "正常约 2–3min；最坏受 MaxSeconds=280 限制（≤~5min）",
+      "outputs": "b04-repro/progress.log、winfi-b04-repro-result.partial.json、winfi-b04-repro-result.json、unins-*.log（b04-repro-v3.log 可选）",
+      "run_advice": "用户重启 VM 后：①helper 停旧进程→重启→收集旧 partial（v2 无）→清 baseline（v3 也会自动清）；②把 v3 复制到 WinFI-R2V2；③建议在 guest 控制台直接运行（可见进度、无 GUI、无模态；PS Direct 也可但建议外层 Job 超时 360s 并回传 progress.log/partial）；④回传 b04-repro 目录"
+    },
+    "b04_status": "B04 保持 PARTIAL+候选（不关闭）；FI-FIND-05 候选 P2（真实路径失败/残留 unins*→P1；P0 不成立）；IR-41 [P2] 候选；29FI 27/2、readiness 4/24 不变；不写 29/29；F-03/F-02 OPEN；P0 不 waiver；L2"
+  }
 }

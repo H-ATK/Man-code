@@ -371,3 +371,9 @@
 - **P19c `9cb4c11f` / D150 更正**：B04 中断遗留**陈旧 unins000**；重装**新建 unins001/注册表→unins001**（双卸载器）；v2 脚本/旧 repro 硬编码 `unins000`→跑的是陈旧路径（exit1/90s/残留）；`D01_clean` 非 fresh；**真实用户路径（注册表 unins001/开始菜单）未测**；**不写"重装未修复/产品卸载失败"**。
 - 真实异常=中断遗留部分 uninstaller+重装未清理陈旧 unins000（双卸载器/恢复清理不完整）；**FI-FIND-05 候选 P2（真实路径失败或残留 unins*→P1；P0 不成立）；IR-41 [P2] 候选 OPEN（P19c 登记；Lead D150）**；**B04 保持 PARTIAL+候选、不关闭**；29FI 27/2、readiness 4/24 不变；v21 41/OPEN 8（P0 3；P2 5）；F-03/F-02 OPEN；不写 29/29；P0 不 waiver；L2。
 - **repro v2** `scripts/verify-winfi-b04-repro.ps1`：枚举 `unins*`；注册表 `UninstallString`/开始菜单快捷方式；陈旧对照；真实路径 unins001/开始菜单各卸一次；记录残留；**待 Lead/用户（clean guest；约 3–4min）→ P19d**。旧 repro 仅陈旧路径对照。
+
+### B04-REPRO-V3（repro v2 挂起复盘 + v3；2026-12-24 09:2x）
+
+- **v2 挂起**：PSDirect 08:45:39 打开、08:45:43 cleanup+复制；之后 >13min 无结果；无卸载弹窗；guest shell 卡住；主机无结果；helper 日志仅到 copied（328B）。**高置信卡在 `Run-StartMenuUninstall`**（`Start-Process .lnk -PassThru` 启动交互卸载器，无 `/VERYSILENT`；不可见/模态）+ **end-only 输出无进度** + helper 无外部超时；因无 partial 无法证明具体行；旧 v1 repro 被 v2 清理停掉（无结果；陈旧路径对照用 v2 raw）。
+- **v3**（`scripts/verify-winfi-b04-repro.ps1`；schema v3；PS parse OK）：不执行 `.lnk`/UI（读快捷方式 target，`/VERYSILENT`；`interactive_click=false`）；硬超时+Kill（stale 8s/卸载 25s/安装 90s）；**增量 `progress.log`+`.partial.json`**；启动自动清残留；`MaxSeconds=280`；A=late-kill→重装→陈旧 unins000 对照→注册表 unins001；B=late-kill→重装→开始菜单快捷方式 target（silent）；记录 residual/unins*。
+- **待**：用户重启 VM→guest 控制台/带超时 PSDirect 跑 v3（约 2–3min）→回传 `b04-repro/`（progress/partial/final/unins-*.log）→**P19d 定级**（干净→P2；失败/残留 unins*→P1）；B04 保持 PARTIAL+候选；29FI 27/2、readiness 4/24 不变；F-03/F-02 OPEN；不写 29/29；P0 不 waiver；L2。

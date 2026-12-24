@@ -44,3 +44,20 @@
 - v2 在 **admin=true**（PS Direct）下；B01 手工为 **admin=false**（非管理员；UAC 用户观察）→ B01 非管理员/UAC 证据成立；B02/B03/D01/E03 为 elevated token 上下文；B04 v2 为 elevated token。
 - 0.1.1=同 E4 payload 仅版本号（verify-only）；B04=静默强杀非断电/快照；B01 手工观察单次；E03 ucrt 未触发/ld.lld N/A/DLL N/A；B04 真实路径待 repro v2；旧 repro=陈旧路径对照。
 - **不写 29/29/全过/发布；不关 F-03/F-02；不关闭 B04；P0 不 waiver；L2**；C+3 内部冻结/非 release-ready。
+
+---
+
+## 5. repro v2 挂起复盘 + repro v3（2026-12-24 09:1x–09:2x）
+
+- **v2 挂起事实**：helper 08:45:37 启动；08:45:39 PSDirect opened；08:45:43 cleanup OK + v2 脚本复制；之后 **>13min 无结果**；guest **无 Man Language 卸载确认/向导弹窗**；VM shell 卡住无法输入新命令；主机无 `b04-repro` 结果；`C:\ManVM\winfi-b04-repro-v2-run.log` 仅到 copied（328B）。
+- **诊断（高置信）**：卡在 **`Run-StartMenuUninstall`**——`Start-Process -FilePath <Uninstall .lnk> -PassThru` 启动快捷方式（**无 `/VERYSILENT`**）→ 交互式卸载器在 PS Direct 会话内不可见/模态；`WaitForExit(180000)` + 锁文件清理/或 Start-Process 等待使其超出名义超时；**且 v2 结果/日志 end-only**（`Out-String` 缓冲、结束才写 JSON）+ helper 无外部超时 → 完全无法定位进度。因无增量日志/partial（v2 helper 启动时清理了 guest `b04-repro`），无法证明具体阻塞行；**不再用交互 `.lnk` 复测**。
+- **旧 v1 repro**：被 v2 helper 清理停止，未产生结果；陈旧路径对照已有 v2 raw（`B04_uninstall`/`D01_clean` exit1），不依赖旧 repro。
+- **repro v3（`scripts/verify-winfi-b04-repro.ps1`；schema v3；PS parse OK；已复制夹具目录）**：
+  1. **不执行 `.lnk`/UI**：读开始菜单 Uninstall 快捷方式 target/args；对 target 以 `/VERYSILENT` 运行（`interactive_click=false`；注明"真实交互点击未做"）——避开 v2 挂起点。
+  2. **每进程硬超时+Kill**：stale 8s/卸载 25s/安装 90s；超时记 `timedOut` 并继续；清理前 Kill `unins*`/setup 进程。
+  3. **增量进度**：每步写 `progress.log` + `winfi-b04-repro-result.partial.json`（不再 end-only）；结束写 final。
+  4. **自动清残留**：启动 move prefix/清 Man reg/Start Menu/PATH（记 `pre_clean`；`-NoAutoClean` 可关）——适配旧 run 残留。
+  5. **预算**：`MaxSeconds=280`（≤~5min；正常约 2–3min）；预算不足跳过并记录。
+  6. 场景：fresh 对照（注册表卸载）；Scenario A=late-kill→重装（记录 unins*/注册表）→**陈旧 unins000 对照**→**注册表 unins001 真实路径**；Scenario B=late-kill→重装→**开始菜单快捷方式 target（silent）真实路径**；记录 residual/unins* 残留。
+- **运行建议**：用户重启 VM 后，helper 停旧进程/重启/清 baseline（v3 也会自动清）；把 v3 复制到 `WinFI-R2V2`；**建议在 guest 控制台直接运行**（可见进度、无 GUI/模态；PS Direct 亦可但建议外层 Job 超时 360s 并回传 `progress.log`/`*.partial.json`）；回传 `b04-repro\` 目录。**P19d 定级**：真实路径干净且无 unins* 残留→P2；真实路径 exit≠0 或残留 `unins*`→P1。
+- **状态**：B04 保持 PARTIAL+候选（不关闭）；FI-FIND-05 候选 P2/IR-41 [P2] 候选；29FI 27/2、readiness 4/24 不变；F-03/F-02 OPEN；不写 29/29；P0 不 waiver；L2。

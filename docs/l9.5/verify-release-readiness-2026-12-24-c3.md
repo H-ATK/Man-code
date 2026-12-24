@@ -92,3 +92,5 @@
 - 更正：B04 中断遗留**陈旧 unins000**；重装已**新建 unins001/注册表→unins001**；v2 脚本与旧 repro 硬编码 `unins000`→跑的是陈旧路径；`D01_clean` 非 fresh；**真实用户路径（注册表 unins001/开始菜单）未测**；不写"重装未修复/产品卸载失败"。
 - 真实异常=中断遗留部分 uninstaller+重装未清理陈旧 unins000（双卸载器/恢复清理不完整）。**FI-FIND-05 候选 P2（真实路径失败或残留 unins*→P1；P0 不成立）；IR-41 [P2] 候选 OPEN**；**B04 保持 PARTIAL+候选、不关闭**；29FI 27/2 不变；readiness 4/24 不变；F-02/F-03 OPEN。
 - repro v2 `scripts/verify-winfi-b04-repro.ps1`（枚举 unins*/注册表/开始菜单；陈旧对照；PS parse OK；待 Lead/用户跑）→ P19d 定级；旧 repro（硬编码）作陈旧路径对照。
+
+- **B04 repro v2 挂起 → v3**（2026-12-24 09:1x–09:2x）：v2 在 PSDirect 08:45 启动后 >13min 无结果（高置信 `Start-Process` 开始菜单 `.lnk` 启动交互卸载器 + end-only 无进度）；已改 **v3**（不执行 `.lnk`/UI；读快捷方式 target 以 `/VERYSILENT` 跑；硬超时+Kill；增量 `progress.log`/`.partial.json`；自动清残留；预算 280s）；**待 Lead/用户重启 VM 后跑→P19d**；B04 保持 PARTIAL+候选（FI-FIND-05 P2/IR-41 P2）；29FI 27/2、readiness 4/24 不变；F-02/F-03 OPEN。

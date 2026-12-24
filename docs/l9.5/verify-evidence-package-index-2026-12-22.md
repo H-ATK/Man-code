@@ -375,3 +375,7 @@ powershell -NoProfile -ExecutionPolicy Bypass -File scripts\install-verify-artif
 
 - `verify-winfi-round2-v2-review-2026-12-24.*`（更正版）：陈旧 unins000/双卸载器（unins001+注册表）；脚本硬编码陈旧路径；真实路径未测；FI-FIND-05 P2 候选/IR-41 [P2] 候选；B04 保持 PARTIAL；29FI 27/2；readiness 4/24；F-02/F-03 OPEN。
 - `scripts/verify-winfi-b04-repro.ps1`（v2：unins* 枚举/注册表/开始菜单/陈旧对照）待 Lead/用户跑→P19d；旧 repro=陈旧对照。
+
+### 5.21as B04 repro v2 挂起复盘 + v3（2026-12-24 09:2x）
+
+- v2 挂起（>13min；高置信 `.lnk` 交互卸载器 + end-only）；v3 不执行 `.lnk`/UI、硬超时、progress/partial、自动清理、预算 280s；待 Lead/用户重启 VM 跑→P19d；B04 保持 PARTIAL+FI-FIND-05/IR-41 候选。
