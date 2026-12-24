@@ -1,6 +1,6 @@
 {
   "schema": "man-winfi-round2-v2-review/v1",
-  "at": "2026-12-24T12:2x+08:00",
+  "at": "2026-12-24T12:4x+08:00",
   "task": "task-24",
   "raw": {
     "b01": {
@@ -45,13 +45,10 @@
       ]
     },
     "B04": {
-      "status": "PARTIAL（未通过；FI-FIND-05 候选；**P1 证据候选（registry 真实路径 exit0 但残留 unins000*）**；IR-41 定级由 P19d/Lead/independent）",
-      "corrected_attribution": "B04 中断遗留陈旧 unins000.exe（部分 uninstaller）；重装已新建 unins001.exe 并更新注册表 UninstallString→unins001（双卸载器）；原 Uninstall-Product（v2 L97）与旧 repro（L71）硬编码 unins000 → 跑的是陈旧 unins000 → exit=1/90s/残留；D01_clean 非 fresh（也跑陈旧 unins000→exit1，后移 prefix）；真实用户路径（注册表 unins001/开始菜单快捷方式）未测。",
-      "not_claimed": "不写\"重装未修复/产品卸载在真实用户路径失败\"；真实路径未测。",
-      "real_anomaly": "中断遗留部分 uninstaller + 重装未清理陈旧 unins000（双卸载器/恢复清理不完整）；陈旧 unins000 运行 exit1；真实路径 unins001/开始菜单未测",
-      "severity": "FI-FIND-05 候选 P2（真实路径失败或真实卸载后残留 unins* → P1；P0 不成立）；IR-41 [P2] 候选 OPEN（P19c 登记；Lead D150 同步）；B04 保持 PARTIAL+候选、不关闭；不轻放；P0 不 waiver",
-      "repro_v2": "scripts/verify-winfi-b04-repro.ps1（枚举 unins*.exe/.dat size/SHA；读注册表 UninstallString/开始菜单快捷方式；陈旧 unins000 对照；按注册表 unins001 与开始菜单各卸载一次；记录残留；PS parse OK；待 Lead/用户跑）",
-      "old_repro": "08:36 启动（硬编码 unins000；只能复现陈旧路径；作为对照）；结果回后照收/归档"
+      "status": "PARTIAL（未通过；FI-FIND-05 P1 / IR-41 P1 OPEN；不关闭）",
+      "basis": "v2 partial + v4 A/B：A 注册表 unins001 exit0、B Start Menu target unins001 exit0；reg/menu/PATH 清空；但 prefix + unins000.dat(0B) + unins000.exe(4,452,610B) 残留；Inno Failed to delete directory (145)×3；fresh clean；stale unins000 exit1",
+      "finding": "真实异常=中断遗留陈旧 unins000* 未在重装/恢复时清理（双卸载器/恢复清理不完整）；真实卸载后残留 unins000* + prefix（D61 零残留违反）→ P1 条件确证（A/B）",
+      "severity": "FI-FIND-05 P1；IR-41 P1 OPEN；P0 不成立；B04 保持 PARTIAL+候选、不关闭；repair task-36；P19e"
     },
     "D01": {
       "status": "EXECUTED_VERIFY",
@@ -79,7 +76,8 @@
     "readiness": "4/24/0/4/1/0 不变（REL-07/09 仍 PARTIAL；B04/IR-41 记 notes/候选）",
     "F-02": "OPEN",
     "F-03": "OPEN",
-    "v21": "41 发现 / CLOSED 24 / OPEN 8（P0 3：IR-01/02/03；P2 5：IR-28/29/35/38/41）；FI-FIND-05 P2 候选；IR-41 [P2] 候选 OPEN"
+    "v21": "41 发现 / CLOSED 24 / OPEN 8（P0 3：IR-01/02/03；P2 5：IR-28/29/35/38/41）；FI-FIND-05 P2 候选；IR-41 [P2] 候选 OPEN",
+    "b04": "B04 PARTIAL+候选；FI-FIND-05 P1 / IR-41 P1 OPEN；P0 不成立；不关闭；不写 29/29"
   },
   "B04_root_cause_opinion": "不是脚本参数/等待（fresh 同函数 exit0/1s 全清）；不是权限/环境（admin=true fresh 卸载成功）；是 B04 中断→重装状态相关：v2 中断态 unins=True→重装后卸载 exit1 全残留；run1 中断态 unins=False→卸载 exit0（当时异步残留被误判为等待缺陷）。高置信=中断留下的部分 uninstaller（unins000.exe 存在、unins000.dat 缺失/不完整）未被重装修复→卸载器启动失败。需 repro 记录 unins exe/dat 哈希与 /LOG。",
   "needs_lead_user": [
@@ -101,9 +99,9 @@
     "summary": "B04 原归因过强：重装已新建 unins001 并更新注册表；脚本硬编码 unins000 跑的是陈旧路径；真实路径未测；真实异常=中断遗留部分 uninstaller+重装未清理陈旧 unins000（双卸载器/恢复清理不完整）"
   },
   "next": [
-    "重启 VM→guest 控制台跑 v4 Mode A（约 60–90s）→ Mode B；回传 b04-repro-v4/（progress/result/unins 日志）",
-    "P19d：A 注册表 unins001 + B Start Menu target 的真实 residual/unins*；P1 条件=真实路径失败或残留 unins*；P0 不成立",
-    "B04 保持 PARTIAL+候选、不关闭；F-03/F-02 OPEN；不写 29/29；P0 不 waiver"
+    "P19e：verify + independent 复核 v4 A/B 证据；确认 FI-FIND-05 P1、IR-41 P1 OPEN；B04 保持 PARTIAL+候选",
+    "repair task-36 修复（清理陈旧 unins*/prefix）；修后 verify 复跑 v4 Mode A/B + 零残留/双卸载器复核",
+    "不写 29/29；不关 B04/F-03/F-02；不发布；P0 不 waiver；L2"
   ],
   "repro_v2_hang_v3": {
     "at": "2026-12-24T09:3x+08:00",
@@ -154,5 +152,55 @@
       "target_evidence": "A=古旧 unins000 对照 + 注册表 unins001 真实路径 residual/unins*；B=Start Menu target 真实路径 residual/unins*"
     },
     "b04_status": "B04 保持 PARTIAL+候选（不关闭）；P1 条件：真实路径失败或真实卸载后残留 unins*（v2 partial A registry unins001 exit0 但残留 unins000.exe/.dat 已构成 P1 证据候选；v4 复核 A/B）；P0 不成立；FI-FIND-05/IR-41 待 P19d；不写\"产品卸载失败/重装未修复\"；不写 29/29；F-03/F-02 OPEN；P0 不 waiver；L2"
+  },
+  "repro_v4_results": {
+    "at": "2026-12-24T12:4x+08:00",
+    "task": "task-24",
+    "raw": {
+      "dir": "C:/ManVM/winfi-b04-repro-v4/final/（11 文件；archive Man大文件/winfi-round2-2026-12-24/b04-repro-v4/final/）",
+      "result_A": {
+        "bytes": 29568,
+        "sha256": "f73107dab1c88a4e…"
+      },
+      "result_B": {
+        "bytes": 24592,
+        "sha256": "8166ffcbc0209ced…"
+      },
+      "docs": "verify-winfi-b04-repro-v4-result-A/B.json、-progress-A/B.txt；unins-A-registry.log/unins-B-startmenu.log 61,493/61,494B 在归档"
+    },
+    "run": "A 12:16:01–12:16:34（33s）；B 12:16:39–12:17:04（25s）；无挂起；env.admin=true；VM 重启后 guest 控制台跑",
+    "A": {
+      "interrupted": "saw unins000.dat/.exe; killed setup:5200 + .tmp:5240; manifest=False",
+      "reinstall": "rc0 attempts=1; unins000.dat/.exe + unins001.dat/.exe; reg Target=unins001.exe",
+      "stale_control": "unins000.exe exit=1 / 8s / prefix=True / 全残留",
+      "real_registry": "registry UninstallString→unins001.exe; exit=0 / 20s; after: prefix=True; unins000.dat 0B sha e3b0c442…; unins000.exe 4,452,610B sha 53bc37b9…; pathMan=[] menu=0 reg=0",
+      "unins_log": "Original Uninstall EXE=unins001.exe; Failed to delete directory (145) ×3; Uninstallation process succeeded; Removed all? Yes",
+      "cleanup": "moved prefix→Man-b04-leftover-121634; final clean"
+    },
+    "B": {
+      "interrupted": "saw unins000.dat/.exe; killed setup:2820 + .tmp:5216; manifest=False",
+      "reinstall": "rc0 attempts=1; unins000+unins001; reg Target=unins001.exe",
+      "startmenu": "shortcut Uninstall Man Language.lnk → target unins001.exe (args empty); shortcut-target-silent; interactive_click=false",
+      "real_path": "unins001.exe exit=0 / 20s; after: prefix=True; unins000.dat 0B + unins000.exe 4,452,610B; pathMan=[] menu=0 reg=0",
+      "unins_log": "Original Uninstall EXE=unins001.exe; Failed to delete directory (145) ×3; Uninstallation process succeeded; Removed all? Yes",
+      "cleanup": "moved prefix→Man-b04-leftover-121704; final clean"
+    },
+    "fresh": "v3.1 partial：fresh install rc0；registry unins000 uninstall exit0/1s/prefix=False/uninsFiles 空 → fresh clean（无陈旧 unins000）",
+    "finding": "A/B 两条真实用户路径（注册表 UninstallString unins001；Start Menu 快捷方式 target unins001）均卸载 exit0，reg/menu/PATH 清空；但 **prefix 残留 + 陈旧 unins000.dat（0B）+ unins000.exe（4,452,610B）**；Inno 日志 Failed to delete directory (145)（因陈旧 unins000*）→ 真实卸载后残留 unins* + prefix → **违反 D61 零残留** → **P1 条件确证（A/B 均满足）**",
+    "severity": "**FI-FIND-05 = P1；IR-41 = P1 OPEN（不关闭）**；P0 不成立（应用可用/无数据丢失/安全/启动阻断；卸载 exit0；reg/menu/PATH 清；残留=陈旧 unins000* 文件+空目录；陈旧 unins000 本身 exit1）；B04 保持 PARTIAL+候选（不关闭）；P19e 独立复核；repair task-36",
+    "not_claimed": "不写\"产品卸载失败/重装未修复\"：unins001 真实卸载 exit0 且清 reg/menu/PATH；问题=中断遗留陈旧 unins000* 未在重装/恢复时清理（双卸载器/恢复清理不完整），真实卸载后残留 unins000* + prefix（D61 零残留违反）",
+    "root_cause": "中断安装遗留部分 uninstaller（unins000.exe 4,452,610B + unins000.dat 0B）；重装新建 unins001 并更新注册表/开始菜单 target→unins001，但**不清理陈旧 unins000.***；真实卸载 unins001 成功移除自身/菜单/注册表/PATH，删除目录时因陈旧 unins000.* 残留失败（145），最终 prefix 与陈旧 unins000.* 留在磁盘",
+    "repair_task36": "修复方向（repair；verify 不实现）：重装/升级/恢复或卸载收尾时清理陈旧 unins*（unins000.exe/.dat 等）与遗留 prefix；或安装器检测已有 unins* 双卸载器并清理；修后 verify 复跑 v4 Mode A/B 预期：真实路径 exit0 后 prefix=False、uninsFiles=[]、menu/reg/path=[]（零残留）；B04/P1 复核；不提前关闭",
+    "limitations": [
+      "elevated token（admin=true）；B01 手工为非管理员",
+      "B 用快捷方式 target + /VERYSILENT（interactive_click=false）；真实交互 UI 点击未做",
+      "A/B 单次；静默强杀（非断电/快照）；kill 时机使 unins000 先出现（unins001 由重装新建）",
+      "VM/非物理；E03/C03 已收；不写 29/29；F-03/F-02 OPEN；P0 不 waiver；L2"
+    ],
+    "next": [
+      "P19e：verify + independent 复核 v4 A/B 证据；确认 FI-FIND-05 P1、IR-41 P1 OPEN；B04 保持 PARTIAL+候选",
+      "repair task-36 修复（清理陈旧 unins*/prefix）；修后 verify 复跑 v4 Mode A/B + 零残留/双卸载器复核",
+      "不写 29/29；不关 B04/F-03/F-02；不发布；P0 不 waiver；L2"
+    ]
   }
 }

@@ -1,0 +1,34 @@
+[12:16:01] === mode A start; budget 120s ===
+[12:16:01] save:start start
+[12:16:01] save:done start
+[12:16:02] baseline-before: {"prefix":false,"uninsFiles":[],"pathMan":[],"menu":[],"reg":[]}
+[12:16:02] auto-clean Man leftovers
+[12:16:02] cleanup: filtered PATH
+[12:16:02] save:start pre_clean
+[12:16:02] save:done pre_clean
+[12:16:02] baseline-after: {"prefix":false,"uninsFiles":[],"pathMan":[],"menu":[],"reg":[]}
+[12:16:02] interrupt -> reinstall
+[12:16:02] [A] interrupt: start C3, poll unins*.exe names, kill
+[12:16:07] [A] interrupted: sawUnins=True manifest=False uninsFiles=unins000.dat,unins000.exe
+[12:16:07] [A] reinstall C3 attempt 1
+[12:16:22] [A] reinstalled: exit=0 attempts=1 manifest=True uninsFiles=unins000.dat,unins000.exe,unins001.dat,unins001.exe regTarget="C:\Users\man\AppData\Local\Programs\Man\unins001.exe"
+[12:16:22] save:start reinstall
+[12:16:22] save:done reinstall
+[12:16:22] A: stale unins000 control
+[12:16:22] uninstall[stale000] start (stale-unins000-control): C:\Users\man\AppData\Local\Programs\Man\unins000.exe wait=8s
+[12:16:28] uninstall[stale000] done: exit=1 timedOut=False poll=8x0.5s prefix=True uninsFiles=unins000.dat,unins000.exe,unins001.dat,unins001.exe
+[12:16:28] save:start stale
+[12:16:28] save:done stale
+[12:16:28] A: real registry path (UninstallString target)
+[12:16:28] registry[registry]: UninstallString="C:\Users\man\AppData\Local\Programs\Man\unins001.exe" -> target=C:\Users\man\AppData\Local\Programs\Man\unins001.exe
+[12:16:28] uninstall[registry] start (registry-UninstallString-silent): C:\Users\man\AppData\Local\Programs\Man\unins001.exe wait=20s
+[12:16:34] uninstall[registry] done: exit=0 timedOut=False poll=8x0.5s prefix=True uninsFiles=unins000.dat,unins000.exe
+[12:16:34] save:start registry_real
+[12:16:34] save:done registry_real
+[12:16:34] cleanup after mode
+[12:16:34] cleanup: moved prefix -> C:\Users\man\AppData\Local\Programs\Man-b04-leftover-121634
+[12:16:34] cleanup: filtered PATH
+[12:16:34] save:start final
+[12:16:34] save:done final
+[12:16:34] WROTE C:\Users\man\Desktop\WinFI-R2V2\b04-repro-v4\result-A.json (elapsed 33s)
+[12:16:34] === mode A end (elapsed 33s) ===

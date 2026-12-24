@@ -1,0 +1,30 @@
+[12:16:39] === mode B start; budget 120s ===
+[12:16:39] save:start start
+[12:16:39] save:done start
+[12:16:39] baseline-before: {"prefix":false,"uninsFiles":[],"pathMan":[],"menu":[],"reg":[]}
+[12:16:39] auto-clean Man leftovers
+[12:16:40] cleanup: filtered PATH
+[12:16:40] save:start pre_clean
+[12:16:40] save:done pre_clean
+[12:16:40] baseline-after: {"prefix":false,"uninsFiles":[],"pathMan":[],"menu":[],"reg":[]}
+[12:16:40] interrupt -> reinstall
+[12:16:40] [B] interrupt: start C3, poll unins*.exe names, kill
+[12:16:43] [B] interrupted: sawUnins=True manifest=False uninsFiles=unins000.dat,unins000.exe
+[12:16:43] [B] reinstall C3 attempt 1
+[12:16:58] [B] reinstalled: exit=0 attempts=1 manifest=True uninsFiles=unins000.dat,unins000.exe,unins001.dat,unins001.exe regTarget="C:\Users\man\AppData\Local\Programs\Man\unins001.exe"
+[12:16:58] save:start reinstall
+[12:16:58] save:done reinstall
+[12:16:58] B: Start Menu Uninstall shortcut target (silent)
+[12:16:58] startmenu[startmenu]: shortcut=C:\Users\man\AppData\Roaming\Microsoft\Windows\Start Menu\Programs\Man Language\Uninstall Man Language.lnk
+[12:16:58] startmenu[startmenu]: target=C:\Users\man\AppData\Local\Programs\Man\unins001.exe args=
+[12:16:58] uninstall[startmenu] start (shortcut-target-silent): C:\Users\man\AppData\Local\Programs\Man\unins001.exe wait=20s
+[12:17:04] uninstall[startmenu] done: exit=0 timedOut=False poll=8x0.5s prefix=True uninsFiles=unins000.dat,unins000.exe
+[12:17:04] save:start startmenu_real
+[12:17:04] save:done startmenu_real
+[12:17:04] cleanup after mode
+[12:17:04] cleanup: moved prefix -> C:\Users\man\AppData\Local\Programs\Man-b04-leftover-121704
+[12:17:04] cleanup: filtered PATH
+[12:17:04] save:start final
+[12:17:04] save:done final
+[12:17:04] WROTE C:\Users\man\Desktop\WinFI-R2V2\b04-repro-v4\result-B.json (elapsed 25s)
+[12:17:04] === mode B end (elapsed 25s) ===

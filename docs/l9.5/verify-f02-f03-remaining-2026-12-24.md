@@ -44,3 +44,4 @@
 - **未执行/阻塞**：Windows 窗口项（B01/B02/B03/B04/D01/E03-Windows）→ **需 Lead/用户窗口**（用户醒着；脚本/夹具已备，约 3–6 分钟）；物理/arm64/真实断电→ENV_BLOCKED/需用户签；C+3 Rocky/RHEL/Fedora→环境/可选；Inno 内部→限制。
 - **不写**：不写 29/29、不关 F-03/F-02、不发布；C+3 内部冻结/非 release-ready；P0 不 waiver；L2。
 - **B04 repro v3.1 挂起 + v4（2026-12-24 12:2x）**：v3.1 停点=fresh uninstall 后/Save-State 前后（partial 已回收）；v4 拆分 Mode A/B（各约 60–90s；无 fresh；无 log_tail；每步+Save 前后日志；安全 hash；硬超时；预算 120s）待重启 VM/guest 控制台跑→P19d；B04 保持 PARTIAL+候选；F-03/F-02 仍 OPEN。
+- **B04 v4 结果（2026-12-24 12:16–12:17）**：A 注册表 unins001 + B Start Menu target 均 exit0；reg/menu/PATH 清；残留 unins000.exe/.dat + prefix；**P1 条件确证 → FI-FIND-05 P1 / IR-41 P1 OPEN**；P0 不成立；B04 保持 PARTIAL+候选；repair task-36；P19e；F-03/F-02 仍 OPEN（不关）。

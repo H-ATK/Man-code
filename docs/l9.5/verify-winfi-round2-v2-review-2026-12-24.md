@@ -77,3 +77,19 @@
   - **跑法**：VM 重启（`C:\ManVM\winfi-vm-restart.ps1`；密码 123456；夹具 WinFI-R2V2 在）→ 复制 v4 → **建议 guest 控制台直接运行**：
     `powershell -NoProfile -ExecutionPolicy Bypass -File .\verify-winfi-b04-repro.ps1 -Mode A -FixturesDir C:\Users\man\Desktop\WinFI-R2V2`；再 `-Mode B`；输出 `b04-repro-v4\`（progress/result/unins 日志）回传。若 PSDirect：每 mode 单独跑、外层超时 150s，超时也回传 `b04-repro-v4\`。
 - **P19d 定级（verify 意见）**：既有 v2 partial：A 注册表 `unins001` 卸载 exit0 但残留 `unins000.exe/.dat` + prefix → **P1 条件（真实卸载后残留 unins*）；P1 证据候选**；v4 复核 A（注册表 unins001）与 B（Start Menu target）的真实 residual/unins*：真实路径失败或残留 unins* → **P1**；若 B 干净但 A 仍残留 → 仍 **P1**（真实注册表路径残留）；P0 不成立；FI-FIND-05/IR-41 定级由 P19d/Lead/independent；**B04 保持 PARTIAL+候选、不关闭**；不写"产品卸载失败/重装未修复"（卸载本身成功，问题是陈旧 unins000* 残留/恢复清理不完整）；不写 29/29；F-03/F-02 OPEN；P0 不 waiver；L2。
+
+---
+
+## 7. repro v4 结果（2026-12-24 12:16–12:17；**A/B 两条真实用户路径均确证 P1 条件**）
+
+> raw：`C:\ManVM\winfi-b04-repro-v4\final\`（11 文件；归档 `Man大文件\winfi-round2-2026-12-24\b04-repro-v4\final\` + SHA256SUMS）；docs：`verify-winfi-b04-repro-v4-result-A.json`（29,568B；SHA `f73107da…`）、`-result-B.json`（24,592B；SHA `8166ffcb…`）、`-progress-A/B.txt`；`unins-A-registry.log`/`unins-B-startmenu.log`（61,493/61,494B，归档）。A 33s、B 25s、**无挂起**；env.admin=true；VM 重启后 guest 控制台跑。
+
+- **A（注册表真实路径）**：12:16:02 中断（saw unins000.dat/.exe；killed setup:5200 + .tmp:5240；manifest=False）→ 12:16:07 重装 rc0 attempts=1（unins000* + unins001*；**注册表 target→unins001.exe**）→ 陈旧 unins000 对照 **exit=1/8s/prefix=True/全残留** → **真实注册表 unins001 exit=0/20s**；之后：**prefix=True；`unins000.dat` 0B（SHA `e3b0c442…`）、`unins000.exe` 4,452,610B（SHA `53bc37b9…`）残留**；pathMan=[]、menu=0、reg=0；Inno 日志：Original Uninstall EXE=`unins001.exe`；`Failed to delete directory (145)` ×3；`Uninstallation process succeeded`；`Removed all? Yes`；cleanup 移走 prefix→`Man-b04-leftover-121634`；final 全清。
+- **B（Start Menu 快捷方式真实路径）**：12:16:40 中断（killed setup:2820 + .tmp:5216；unins000.dat/.exe）→ 重装 rc0（unins000*+unins001*；注册表 target→unins001）→ **开始菜单 `Uninstall Man Language.lnk` target=`unins001.exe`（args 空）** → `shortcut-target-silent`（**`interactive_click=false`**；不执行 `.lnk`/UI）→ **exit=0/20s**；之后：**prefix=True；`unins000.dat` 0B、`unins000.exe` 4,452,610B 残留**；pathMan=[]、menu=0、reg=0；Inno 日志：Original Uninstall EXE=`unins001.exe`；`Failed to delete directory (145)` ×3；`succeeded / Removed all? Yes`；cleanup→`Man-b04-leftover-121704`；final 全清。
+- **fresh 对照**（v3.1 partial）：fresh install rc0 → 注册表 unins000 卸载 **exit0/1s/prefix=False/uninsFiles 空** → 干净（无陈旧 unins000）。
+- **结论（确证）**：**两条真实用户路径（A 注册表 `UninstallString`→unins001；B 开始菜单快捷方式 target→unins001）卸载均 exit=0，注册表/开始菜单/PATH 均清；但磁盘残留陈旧 `unins000.exe`（4,452,610B）+ `unins000.dat`（0B, 空文件）+ prefix 目录**（因陈旧 unins000* 导致目录删除 145）→ **真实卸载后残留 unins* + prefix = 违反 D61 零残留 → P19c 的 P1 条件在 A/B 均成立**。
+- **定级（verify 意见；P19e/independent/Lead 定稿）**：**FI-FIND-05 = P1；IR-41 = P1 OPEN（不关闭）**；**P0 不成立**（应用可用；无数据丢失/安全/启动阻断；卸载 exit0；reg/menu/PATH 清；残留=陈旧 `unins000.*` 文件 + 空目录；陈旧 unins000 自身 exit1）；**B04 保持 PARTIAL+候选、不关闭**；不写"产品卸载失败/重装未修复"——unins001 真实卸载成功，问题=**中断遗留陈旧 `unins000*` 未在重装/恢复时清理（双卸载器/恢复清理不完整）**；不写 29/29；F-03/F-02 OPEN；P0 不 waiver；L2。
+- **修复（repair task-36 准备；verify 不实现）**：重装/升级/恢复或卸载收尾清理陈旧 `unins*`（`unins000.exe/.dat` 等）与遗留 prefix；或安装器检测双卸载器并清理；修后 verify 复跑 v4 Mode A/B 预期：真实路径 exit0 后 `prefix=False`、`uninsFiles=[]`、menu/reg/path=[]（零残留）；B04/P1 复核；不提前关闭。
+- **限制**：elevated token；B=快捷方式 target silent（`interactive_click=false`；真实交互 UI 点击未做）；A/B 单次；静默强杀（非断电/快照）；VM；不写 29/29/F-03/F-02 关闭/发布；P0 不 waiver；L2。
+
+> **v22（P19d/P20 采纳，independent c43e4b7b）**：**v22（P19d/P20 采纳，independent c43e4b7b）**：41 发现 / CLOSED 24 / OPEN 8（P0 3：IR-01/02/03；**P1 1：IR-41**；P2 4：IR-28/29/35/38）；**FI-FIND-05 P1；IR-41 P1 OPEN**；B04 保持 PARTIAL+候选；P0 不成立；repair task-36；P19e。

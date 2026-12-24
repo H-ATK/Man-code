@@ -158,3 +158,12 @@
 - **成立的异常**：中断遗留部分 uninstaller + 重装未清理陈旧 unins000（双卸载器/恢复清理不完整）；陈旧 unins000 运行 exit1。**FI-FIND-05 候选 P2（真实路径失败或残留 unins*→P1；P0 不成立）；IR-41 [P2] 候选 OPEN（P19c 登记；Lead D150）**；B04 保持 **PARTIAL+候选、不关闭**。
 - **repro v2**：`scripts/verify-winfi-b04-repro.ps1`（PS parse OK；已复制夹具目录）：枚举 `unins*.exe/.dat`（size/SHA）；读注册表 `UninstallString`/开始菜单快捷方式；fresh 对照；Scenario A=late-kill→重装→陈旧 unins000 对照→**注册表 unins001 卸载**；Scenario B=late-kill→重装→**开始菜单快捷方式卸载**；记录 residual/unins* 残留；断言 clean baseline。**旧 repro（08:36；硬编码 unins000）仅复现陈旧路径，作对照；结果回后照收**。
 - **验收/定级（P19d）**：真实路径干净且无 unins* 残留→P2；真实路径 exit≠0 或残留 `unins*`→**P1**；B04 不关闭；不写 29/29；P0 不 waiver；F-02/F-03 仍 OPEN；C+3 冻结/不发布；L2。
+
+---
+
+## B04 v4 结果 + v22（2026-12-24 12:4x）
+
+- **v4 A/B 确证 P1 条件**：A 注册表 unins001 exit0/20s；B Start Menu target=unins001 exit0/20s（interactive_click=false）；reg/menu/PATH 清；**残留 unins000.dat(0B)+unins000.exe(4,452,610B)+prefix**；Inno 145×3/`Removed all? Yes`；fresh clean；stale unins000 exit1；raw 归档 `b04-repro-v4/final/`。
+- **定级**：**FI-FIND-05 = P1；IR-41 = P1 OPEN（不关闭）**；**P0 不成立**；**B04 保持 PARTIAL+候选**；不写"产品卸载失败/重装未修复"（unins001 卸载成功；问题=陈旧 unins000* 未在重装/恢复时清理/双卸载器/恢复清理不完整）；**repair task-36** 修复后 verify 复跑 v4 A/B 验证零残留；P19e。
+- **v22（P19d/P20 采纳）**：**v22（P19d/P20 采纳，independent c43e4b7b）**：41 发现 / CLOSED 24 / OPEN 8（P0 3：IR-01/02/03；**P1 1：IR-41**；P2 4：IR-28/29/35/38）；**FI-FIND-05 P1；IR-41 P1 OPEN**；B04 保持 PARTIAL+候选；P0 不成立；repair task-36；P19e。
+- 29FI 27/2/0/0、readiness 4/24 不变；F-03/F-02 OPEN；不写 29/29；P0 不 waiver；L2。

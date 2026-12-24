@@ -67,3 +67,11 @@
 - **v3.1 挂起**：09:05:41 `uninstall[fresh] done` 后停；partial phase=fresh_install（11,537B）；停点=Run-RegistryUninstall return→Save-State→Scenario A 之间；console.err 0B；根因未定案；fresh 安装/注册表卸载 clean 有效。
 - **v4**（`scripts/verify-winfi-b04-repro.ps1`；PS parse OK）：`-Mode A`（interrupt→reinstall→陈旧 unins000 对照→注册表 unins001→residual/unins*）与 `-Mode B`（interrupt→reinstall→开始菜单快捷方式 target `/VERYSILENT`→residual/unins*）拆开；各约 60–90s；无 fresh 对照；无 log_tail/大状态；每步+Save 前后日志；安全 hash（安装后 settle 再 hash；锁定记 null）；硬超时+Kill；预算 120s/mode；自动清残留。
 - **跑法**：重启 VM（`C:\ManVM\winfi-vm-restart.ps1`；密码 123456）→ 复制 v4 → **guest 控制台直接运行** `-Mode A` 再 `-Mode B`；输出 `b04-repro-v4\` 回传；PSDirect 则每 mode 单独跑+外层 150s 超时。P19d 定级：真实路径失败或残留 unins*→P1；否则（A 仍残留 unins000*）→P1 条件；P0 不成立。
+
+---
+
+## 8. B04 repro v4 结果（2026-12-24 12:16–12:17）
+
+- **A（33s）**：中断→重装（unins000+unins001；注册表→unins001）→陈旧 unins000 对照 exit1/8s/全残留→**注册表真实 unins001 exit0/20s**；reg/menu/PATH 清；**prefix 残留 + unins000.dat(0B) + unins000.exe(4,452,610B)**；Inno `Failed to delete directory (145)`×3 / `Removed all? Yes`。
+- **B（25s）**：中断→重装→**开始菜单快捷方式 target=unins001.exe**（`interactive_click=false`，/VERYSILENT）→**exit0/20s**；reg/menu/PATH 清；**同样残留 unins000.dat(0B)+unins000.exe(4,452,610B)+prefix**。
+- **结论**：A/B 两条真实用户路径均确证 **P1 条件**（真实卸载 exit0 但残留 unins* + prefix，违反 D61 零残留）；fresh clean；stale unins000 exit1；**FI-FIND-05 P1 / IR-41 P1 OPEN**；**P0 不成立**；**B04 保持 PARTIAL+候选**；**repair task-36** 修复后 verify 复跑 v4 A/B 验证零残留；P19e 待 independent。不写 29/29；不关 F-03/F-02；P0 不 waiver；L2。

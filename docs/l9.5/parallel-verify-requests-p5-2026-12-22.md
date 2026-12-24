@@ -390,3 +390,10 @@
 - **v3.1 挂起**：09:05:41 `uninstall[fresh] done` 后停（partial phase=fresh_install；11,537B）；停点=Run-RegistryUninstall return→Save-State→Scenario A 之间；console.err 0B；根因未定案；fresh 安装/卸载 clean 有效；partial 归档 `b04-repro-v31-partial/`。
 - **v4** `scripts/verify-winfi-b04-repro.ps1`：Mode A（陈旧 unins000 对照→注册表 unins001）/ Mode B（开始菜单快捷方式 target silent）；各约 60–90s；无 fresh 对照；无 log_tail/大状态；每步+Save 前后日志；安全 hash；硬超时+Kill；预算 120s；自动清理；待重启 VM/guest 控制台跑→**P19d**。
 - P19d 定级：A registry 已有 unins000* 残留（P1 条件证据）；v4 复核 A/B；真实路径失败或残留 unins*→**P1**；P0 不成立；B04 保持 PARTIAL+候选、不关闭；FI-FIND-05/IR-41 待 P19d；29FI 27/2、readiness 4/24 不变；F-03/F-02 OPEN；不写 29/29；P0 不 waiver；L2。
+
+### B04-V4-P1（v4 A/B 确证 P1 条件；2026-12-24 12:4x）
+
+- **raw** `C:\ManVM\winfi-b04-repro-v4\final\`（归档 `Man大文件\winfi-round2-2026-12-24\b04-repro-v4\final\`；docs `verify-winfi-b04-repro-v4-result-A/B.json` + `-progress-A/B.txt`）：A 33s、B 25s、**无挂起**；env.admin=true。
+- **A**：中断（unins000.dat/.exe）→重装（unins000+unins001；注册表→unins001）→陈旧 unins000 exit1/8s/全残留→**注册表真实 unins001 exit0/20s**；reg/menu/PATH 清；**残留 unins000.dat(0B, sha e3b0c442…)+unins000.exe(4,452,610B, sha 53bc37b9…)+prefix**；Inno 145×3/`Removed all? Yes`。
+- **B**：中断→重装→**开始菜单快捷方式 target=unins001**（interactive_click=false，/VERYSILENT）→**exit0/20s**；同样残留 unins000.dat(0B)+unins000.exe(4,452,610B)+prefix；cleanup 后 final 全清。
+- **结论**：A/B 两条真实用户路径均 **exit0 但残留陈旧 unins000* + prefix → D61 零残留违反 → P1 条件确证**；fresh clean；stale unins000 exit1；**FI-FIND-05 = P1；IR-41 = P1 OPEN（不关闭）**；**P0 不成立**（应用可用/无数据丢失/安全/启动阻断；卸载 exit0；reg/menu/PATH 清）；**B04 保持 PARTIAL+候选**；不写"产品卸载失败/重装未修复"（unins001 真实卸载成功；问题=中断遗留陈旧 unins000* 未在重装/恢复时清理/双卸载器/恢复清理不完整）；**repair task-36** 修复；P19e 待 verify+independent；29FI 27/2、readiness 4/24 不变；不写 29/29；F-03/F-02 OPEN；P0 不 waiver；L2。
