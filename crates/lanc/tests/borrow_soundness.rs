@@ -1767,3 +1767,79 @@ fn direct_deref_of_borrowed_ref_local() {
         "fn main() i64 {\n    let mut x: i64 = 1i64\n    let mut r0: &mut i64 = &mut x\n    let r: &mut &mut i64 = &mut r0\n    *r0 = 5i64\n    let y: i64 = *r0\n    return y - 5i64\n}\n",
     );
 }
+
+// ---------------------------------------------------------------- B6-R23（IR-43）：条件/循环多候选 `vec_push` 重借用保守多基
+/// B6-R23（IR-43，P0 unsound FN，audit 3f0c90e2/P22 确认）：条件分支把 `&mut a3`/`&mut b3` 分别 push 进
+/// 同一 Vec（`if flag { vec_push(sv.v,&mut a3) } else { vec_push(sv.v,&mut b3) }`），再 `q=&mut *sv.v[0]`：
+/// R22 前 q 映射缺失 → `holder_base[sv]` 歧义 None → q 事实回退聚合 `sv`，写 `a3`/`b3` 均 exit 0（FN）。
+/// 修：非直线块 `vec_push` 记录**候选元素基**（`vec_candidates`）；重借用经该 Vec 元素而映射缺失时，
+/// 复用 R14 `dyn_whole`/`dyn_elem_bases` 生成整 Vec 代理 + 逐候选基事实 → 写任一候选基在 q 活跃时拒；
+/// 条件单候选仍保守挂唯一候选（写它拒、写无关基允）；`*q` 读写允；q 死后（NLL）候选基写允。
+#[test]
+fn conditional_multi_candidate_vec_push_rejects_aliases() {
+    let rej = |name: &str, src: &str, needle: &str| {
+        let s = format!("{HEADER}\n{src}");
+        let (ok, err) = check(name, &s);
+        assert!(!ok, "[{name}] 应被拒绝：\n{s}");
+        assert!(
+            err.contains("E-BORROW-CONFLICT") && err.contains(needle),
+            "[{name}] 应含 E-BORROW-CONFLICT/{needle}：{err}"
+        );
+    };
+    let acc = |name: &str, src: &str| {
+        let s = format!("{HEADER}\n{src}");
+        let (ok, err) = check(name, &s);
+        assert!(ok, "[{name}] 不应被拒绝：{err}\n{s}");
+    };
+    let sv = "struct SV {\n    v: Vec<&mut i64>\n}\n";
+    let cond = "fn main() i64 {\n    let mut a3: i64 = 1i64\n    let mut b3: i64 = 2i64\n    let mut flag: bool = false\n    let mut sv = SV(vec_new())\n    if flag { vec_push(sv.v, &mut a3) } else { vec_push(sv.v, &mut b3) }\n    let q: &mut i64 = &mut *sv.v[0]\n";
+    // C1：else 路径（sv 持 &mut b3）→ 写 b3 拒
+    rej(
+        "r23_cond_multi_write_b3",
+        &format!("{sv}{cond}    b3 = 5i64\n    *q = 6i64\n    return 0\n}}\n"),
+        "b3",
+    );
+    // C2：then 路径（sv 持 &mut a3）→ 写 a3 拒
+    rej(
+        "r23_cond_multi_write_a3",
+        &format!("{sv}{cond}    a3 = 5i64\n    *q = 6i64\n    return 0\n}}\n"),
+        "a3",
+    );
+    // C3：同时写 a3/b3 → 拒（任一候选基）
+    rej(
+        "r23_cond_multi_write_both",
+        &format!("{sv}{cond}    a3 = 5i64\n    b3 = 7i64\n    *q = 6i64\n    return 0\n}}\n"),
+        "E-BORROW-CONFLICT",
+    );
+    // 循环单候选（L1）：`while i<1 { push a3 }` → 写 a3 拒（与 R22 一致，方向安全）
+    rej(
+        "r23_loop_single_write_a3",
+        &format!("{sv}fn main() i64 {{\n    let mut a3: i64 = 1i64\n    let mut sv = SV(vec_new())\n    let mut i: i64 = 0i64\n    while i < 1i64 {{\n        vec_push(sv.v, &mut a3)\n        i = i + 1i64\n    }}\n    let q: &mut i64 = &mut *sv.v[0]\n    a3 = 5i64\n    *q = 6i64\n    return 0\n}}\n"),
+        "a3",
+    );
+    // 条件单候选：仅 push a3 → 写 a3 拒、写无关 b3 允
+    rej(
+        "r23_cond_single_write_a3",
+        &format!("{sv}fn main() i64 {{\n    let mut a3: i64 = 1i64\n    let mut flag: bool = true\n    let mut sv = SV(vec_new())\n    if flag {{ vec_push(sv.v, &mut a3) }}\n    let q: &mut i64 = &mut *sv.v[0]\n    a3 = 5i64\n    *q = 6i64\n    return 0\n}}\n"),
+        "a3",
+    );
+    acc(
+        "r23_cond_single_write_other_allowed",
+        &format!("{sv}fn main() i64 {{\n    let mut a3: i64 = 1i64\n    let mut b3: i64 = 2i64\n    let mut flag: bool = true\n    let mut sv = SV(vec_new())\n    if flag {{ vec_push(sv.v, &mut a3) }}\n    let q: &mut i64 = &mut *sv.v[0]\n    b3 = 5i64\n    *q = 6i64\n    return 0\n}}\n"),
+    );
+    // `*q` 写允许（无其他活跃借用）
+    acc(
+        "r23_cond_multi_q_write_allowed",
+        &format!("{sv}{cond}    *q = 6i64\n    return 0\n}}\n"),
+    );
+    // q 死（NLL）后写候选基允许
+    acc(
+        "r23_cond_multi_after_q_dead_allowed",
+        &format!("{sv}{cond}    *q = 6i64\n    a3 = 5i64\n    b3 = 7i64\n    return 0\n}}\n"),
+    );
+    // 写无关 c3 允许
+    acc(
+        "r23_cond_multi_write_unrelated_allowed",
+        &format!("{sv}fn main() i64 {{\n    let mut a3: i64 = 1i64\n    let mut b3: i64 = 2i64\n    let mut c3: i64 = 3i64\n    let mut flag: bool = true\n    let mut sv = SV(vec_new())\n    if flag {{ vec_push(sv.v, &mut a3) }} else {{ vec_push(sv.v, &mut b3) }}\n    let q: &mut i64 = &mut *sv.v[0]\n    c3 = 5i64\n    *q = 6i64\n    return 0\n}}\n"),
+    );
+}

@@ -317,6 +317,11 @@ struct RefBase {
     base_mut: bool,
 }
 
+/// B6-R23（IR-43）：`vec_candidates` 的快照条目 `((vec 根, vec 前缀), 候选基列表)`。
+type VecCandEntry = ((u32, Vec<Segment>), Vec<RefBase>);
+/// B6-R23（IR-43）：`vec_candidates` 快照（复制/传播时用）。
+type VecCandSnapshot = Vec<VecCandEntry>;
+
 fn check_fn(f: &MirFn, types: &TypeTable, diags: &mut Vec<Diagnostic>) {
     let n = f.blocks.len();
     if n == 0 {
@@ -523,6 +528,10 @@ fn check_fn(f: &MirFn, types: &TypeTable, diags: &mut Vec<Diagnostic>) {
     // B6-R8：Vec 映射键改为 `(根局部, 字段前缀)`——支持结构体字段里的 Vec（`vec_push(s.v, &mut a)` → `[Field v, #0]`）。
     let mut vec_next: HashMap<(u32, Vec<Segment>), u32> = HashMap::new();
     let mut vec_ambig: BTreeSet<(u32, Vec<Segment>)> = BTreeSet::new();
+    // B6-R23（IR-43）：条件/循环块（非直线）`vec_push` 的**候选元素基**——同一 Vec 可能有多个候选
+    //（`if c { push a } else { push b }`）；经该 Vec 元素重借用时保守改挂**全部候选基 + 整 Vec 代理**
+    //（复用 R14 dyn_whole/dyn_elem_bases），使写任一候选基都与活跃重借用冲突（修条件多候选 FN）。
+    let mut vec_candidates: HashMap<(u32, Vec<Segment>), Vec<RefBase>> = HashMap::new();
     // B6-R15：记录「当前值来自 VecNew 的局部」——把 `v = vec_new()`（lowering 为 `_t = vec_new(); v = _t`）
     // 视同 Vec 重置（清旧元素映射、推入计数归 0），而不是走通用 Vec 赋值（歧义、残留旧映射）。
     let mut fresh_vec: BTreeSet<u32> = BTreeSet::new();
@@ -591,6 +600,7 @@ fn check_fn(f: &MirFn, types: &TypeTable, diags: &mut Vec<Diagnostic>) {
                     field_list.retain(|(v, k, _)| !(*v == root && under(k)));
                     vec_next.retain(|(v, k), _| !(*v == root && under_eq(k)));
                     vec_ambig.retain(|(v, k)| !(*v == root && under_eq(k)));
+                    vec_candidates.retain(|(v, k), _| !(*v == root && under_eq(k)));
                     // B6-R19：字段到字段聚合移动 `sa.a = sb.a`——数组/聚合字段移动是**单条** MIR
                     // `_5.a = _9.a`（RHS 为字段地点 `Use(p)` 非空投影）：把源字段前缀下的
                     // `field_base`/`field_list`/推入计数/歧义复制到 `(root, 前缀+尾部)`。
@@ -633,6 +643,14 @@ fn check_fn(f: &MirFn, types: &TypeTable, diags: &mut Vec<Diagnostic>) {
                             }
                             if vec_ambig.contains(&(sr, sp.clone())) {
                                 vec_ambig.insert((root, prefix.clone()));
+                            }
+                            if let Some(cands) = vec_candidates.get(&(sr, sp.clone())).cloned() {
+                                let dst = vec_candidates.entry((root, prefix.clone())).or_default();
+                                for b in cands {
+                                    if !dst.iter().any(|x| x.root == b.root && x.path == b.path) {
+                                        dst.push(b);
+                                    }
+                                }
                             }
                         }
                     }
@@ -690,6 +708,22 @@ fn check_fn(f: &MirFn, types: &TypeTable, diags: &mut Vec<Diagnostic>) {
                                     }
                                     if vec_ambig.contains(&(src, Vec::new())) {
                                         vec_ambig.insert((root, prefix.clone()));
+                                    }
+                                    // B6-R23（IR-43）：Vec 局部移动/赋值时连候选基一起复制。
+                                    if let Some(cands) =
+                                        vec_candidates.get(&(src, Vec::new())).cloned()
+                                    {
+                                        let dst = vec_candidates
+                                            .entry((root, prefix.clone()))
+                                            .or_default();
+                                        for b in cands {
+                                            if !dst
+                                                .iter()
+                                                .any(|x| x.root == b.root && x.path == b.path)
+                                            {
+                                                dst.push(b);
+                                            }
+                                        }
                                     }
                                     fresh_vec.remove(&src);
                                 }
@@ -768,7 +802,18 @@ fn check_fn(f: &MirFn, types: &TypeTable, diags: &mut Vec<Diagnostic>) {
                                 && !field_fresh
                                 && local_is_vec(f, types, p.local.0) =>
                         {
-                            vec_ambig.insert((root, prefix));
+                            vec_ambig.insert((root, prefix.clone()));
+                            // B6-R23（IR-43）：候选基随 Vec 赋值传播。
+                            if let Some(cands) =
+                                vec_candidates.get(&(p.local.0, Vec::new())).cloned()
+                            {
+                                let dst = vec_candidates.entry((root, prefix)).or_default();
+                                for b in cands {
+                                    if !dst.iter().any(|x| x.root == b.root && x.path == b.path) {
+                                        dst.push(b);
+                                    }
+                                }
+                            }
                         }
                         _ => {}
                     }
@@ -781,6 +826,7 @@ fn check_fn(f: &MirFn, types: &TypeTable, diags: &mut Vec<Diagnostic>) {
                 field_list.retain(|(v, _, _)| *v != target);
                 vec_next.retain(|(v, _), _| *v != target);
                 vec_ambig.retain(|(v, _)| *v != target);
+                vec_candidates.retain(|(v, _), _| *v != target);
                 fresh_vec.remove(&target);
                 // B6-R15：聚合里的 Vec 字段——从字段操作数传播元素映射/推入计数
                 //（`S(v)`：v 已有 push → 复制到 `[Field v]`；`S(vec_new())`：fresh → 计数 0）。
@@ -834,7 +880,15 @@ fn check_fn(f: &MirFn, types: &TypeTable, diags: &mut Vec<Diagnostic>) {
                     let cnt = vec_next.get(&(src, Vec::new())).copied().unwrap_or(0);
                     vec_next.insert((target, prefix.clone()), cnt);
                     if vec_ambig.contains(&(src, Vec::new())) {
-                        vec_ambig.insert((target, prefix));
+                        vec_ambig.insert((target, prefix.clone()));
+                    }
+                    if let Some(cands) = vec_candidates.get(&(src, Vec::new())).cloned() {
+                        let dst = vec_candidates.entry((target, prefix)).or_default();
+                        for b in cands {
+                            if !dst.iter().any(|x| x.root == b.root && x.path == b.path) {
+                                dst.push(b);
+                            }
+                        }
                     }
                 }
             } else if let Rvalue::Use(p) = value {
@@ -848,6 +902,7 @@ fn check_fn(f: &MirFn, types: &TypeTable, diags: &mut Vec<Diagnostic>) {
                     field_list.retain(|(v, _, _)| *v != target);
                     vec_next.retain(|(v, _), _| *v != target);
                     vec_ambig.retain(|(v, _)| *v != target);
+                    vec_candidates.retain(|(v, _), _| *v != target);
                     let entries: Vec<((u32, Vec<Segment>), RefBase)> = field_base
                         .iter()
                         .filter(|((v, _), _)| *v == src)
@@ -876,6 +931,19 @@ fn check_fn(f: &MirFn, types: &TypeTable, diags: &mut Vec<Diagnostic>) {
                         .collect();
                     for (_, k) in va {
                         vec_ambig.insert((target, k));
+                    }
+                    let vc: VecCandSnapshot = vec_candidates
+                        .iter()
+                        .filter(|((v, _), _)| *v == src)
+                        .map(|(k, l)| (k.clone(), l.clone()))
+                        .collect();
+                    for ((_, k), l) in vc {
+                        let dst = vec_candidates.entry((target, k)).or_default();
+                        for b in l {
+                            if !dst.iter().any(|x| x.root == b.root && x.path == b.path) {
+                                dst.push(b);
+                            }
+                        }
                     }
                     fresh_vec.remove(&target);
                 }
@@ -1056,7 +1124,14 @@ fn check_fn(f: &MirFn, types: &TypeTable, diags: &mut Vec<Diagnostic>) {
                     };
                     let vk = (vl, vp.clone());
                     if bi != 0 && !straight_blocks.contains(&bi) {
-                        vec_ambig.insert(vk);
+                        vec_ambig.insert(vk.clone());
+                        // B6-R23（IR-43）：记录该 push 的候选元素基（多候选 → 重借用保守多基）。
+                        if let Some(vb) = vb {
+                            let list = vec_candidates.entry(vk).or_default();
+                            if !list.iter().any(|b| b.root == vb.root && b.path == vb.path) {
+                                list.push(vb);
+                            }
+                        }
                     } else if !vec_ambig.contains(&vk) {
                         let idx = *vec_next.entry(vk.clone()).or_insert(0);
                         if let Some(vb) = vb {
@@ -1076,6 +1151,7 @@ fn check_fn(f: &MirFn, types: &TypeTable, diags: &mut Vec<Diagnostic>) {
                 field_list.retain(|(v, _, _)| *v != target);
                 vec_next.retain(|(v, _), _| *v != target);
                 vec_ambig.retain(|(v, _)| *v != target);
+                vec_candidates.retain(|(v, _), _| *v != target);
                 vec_next.insert((target, Vec::new()), 0);
                 fresh_vec.insert(target);
                 continue;
@@ -1096,6 +1172,7 @@ fn check_fn(f: &MirFn, types: &TypeTable, diags: &mut Vec<Diagnostic>) {
                     field_list.retain(|(v, _, _)| *v != target);
                     vec_next.retain(|(v, _), _| *v != target);
                     vec_ambig.retain(|(v, _)| *v != target);
+                    vec_candidates.retain(|(v, _), _| *v != target);
                     if has_state {
                         let entries: Vec<((u32, Vec<Segment>), RefBase)> = field_base
                             .iter()
@@ -1121,6 +1198,19 @@ fn check_fn(f: &MirFn, types: &TypeTable, diags: &mut Vec<Diagnostic>) {
                             .collect();
                         for (_, k) in va {
                             vec_ambig.insert((target, k));
+                        }
+                        let vc: VecCandSnapshot = vec_candidates
+                            .iter()
+                            .filter(|((v, _), _)| *v == src)
+                            .map(|(k, l)| (k.clone(), l.clone()))
+                            .collect();
+                        for ((_, k), l) in vc {
+                            let dst = vec_candidates.entry((target, k)).or_default();
+                            for b in l {
+                                if !dst.iter().any(|x| x.root == b.root && x.path == b.path) {
+                                    dst.push(b);
+                                }
+                            }
                         }
                     } else {
                         vec_next.insert((target, Vec::new()), 0);
@@ -1161,6 +1251,7 @@ fn check_fn(f: &MirFn, types: &TypeTable, diags: &mut Vec<Diagnostic>) {
                 field_list.retain(|(v, _, _)| *v != target);
                 vec_next.retain(|(v, _), _| *v != target);
                 vec_ambig.retain(|(v, _)| *v != target);
+                vec_candidates.retain(|(v, _), _| *v != target);
                 let mut copied = false;
                 if let Some(src) = src_vec {
                     // B6-R15：`v = w`（Vec 局部移动）——把 w 的元素映射/推入计数复制到 v。
@@ -1189,6 +1280,19 @@ fn check_fn(f: &MirFn, types: &TypeTable, diags: &mut Vec<Diagnostic>) {
                         .collect();
                     for (_, k) in va {
                         vec_ambig.insert((target, k));
+                    }
+                    let vc: VecCandSnapshot = vec_candidates
+                        .iter()
+                        .filter(|((v2, _), _)| *v2 == src)
+                        .map(|(k, l)| (k.clone(), l.clone()))
+                        .collect();
+                    for ((_, k), l) in vc {
+                        let dst = vec_candidates.entry((target, k)).or_default();
+                        for b in l {
+                            if !dst.iter().any(|x| x.root == b.root && x.path == b.path) {
+                                dst.push(b);
+                            }
+                        }
                     }
                     fresh_vec.remove(&src);
                 }
@@ -1233,6 +1337,30 @@ fn check_fn(f: &MirFn, types: &TypeTable, diags: &mut Vec<Diagnostic>) {
                         .collect();
                     for (_, k) in va {
                         vec_ambig.insert((target, k[sp.len()..].to_vec()));
+                    }
+                    if let Some(cands) = vec_candidates.get(&(sr, sp.clone())).cloned() {
+                        let dst = vec_candidates.entry((target, Vec::new())).or_default();
+                        for b in cands {
+                            if !dst.iter().any(|x| x.root == b.root && x.path == b.path) {
+                                dst.push(b);
+                            }
+                        }
+                    }
+                    let vc: VecCandSnapshot = vec_candidates
+                        .iter()
+                        .filter(|((v2, k), _)| {
+                            *v2 == sr && k.len() > sp.len() && k[..sp.len()] == sp[..]
+                        })
+                        .map(|(k, l)| (k.clone(), l.clone()))
+                        .collect();
+                    for ((_, k), l) in vc {
+                        let tail = k[sp.len()..].to_vec();
+                        let dst = vec_candidates.entry((target, tail)).or_default();
+                        for b in l {
+                            if !dst.iter().any(|x| x.root == b.root && x.path == b.path) {
+                                dst.push(b);
+                            }
+                        }
                     }
                 }
                 if !copied {
@@ -1568,6 +1696,49 @@ fn check_fn(f: &MirFn, types: &TypeTable, diags: &mut Vec<Diagnostic>) {
                                     }
                                     if !dyn_elem_bases.is_empty() {
                                         dyn_whole = Some(prefix);
+                                    }
+                                } else if hb.is_none() {
+                                    // B6-R23（IR-43）：条件/循环块 `vec_push` 多候选基（vec_ambig）——
+                                    // 重借用经该 Vec 元素（`&mut *sv.v[0]`）时映射缺失 → 保守改挂全部候选基
+                                    // + 整 Vec 代理（dyn_whole 用 Vec 前缀），写任一候选基都冲突；`*q` 仍允许。
+                                    let h = b.root;
+                                    let prefix = match value {
+                                        Rvalue::Ref { place: rp, .. }
+                                            if rp.projections.len() >= dpos =>
+                                        {
+                                            prefix_from_projections(&rp.projections[..dpos])
+                                        }
+                                        _ => prefix_from_path(&b.path[..dpos]),
+                                    };
+                                    let mut best: Option<(Vec<Segment>, Vec<RefBase>)> = None;
+                                    for ((vg, vk), list) in vec_candidates.iter() {
+                                        if *vg == h
+                                            && !list.is_empty()
+                                            && (key.starts_with(vk) || prefix.starts_with(vk))
+                                        {
+                                            let better = best
+                                                .as_ref()
+                                                .map(|(bp, _)| vk.len() > bp.len())
+                                                .unwrap_or(true);
+                                            if better {
+                                                best = Some((vk.clone(), list.clone()));
+                                            }
+                                        }
+                                    }
+                                    if let Some((vk, list)) = best {
+                                        let mut seen: Vec<(u32, Vec<Segment>)> = Vec::new();
+                                        for eb in list {
+                                            if !seen
+                                                .iter()
+                                                .any(|(r, p)| *r == eb.root && *p == eb.path)
+                                            {
+                                                seen.push((eb.root, eb.path.clone()));
+                                                dyn_elem_bases.push(eb);
+                                            }
+                                        }
+                                        if !dyn_elem_bases.is_empty() {
+                                            dyn_whole = Some(vk);
+                                        }
                                     }
                                 }
                                 if let Some(hb) = hb {

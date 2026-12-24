@@ -157,6 +157,13 @@
 - **回归**：`crates/lanc/tests/const_array_len.rs`（17 负例）、`crates/lanc/tests/const_len_expr.rs`（表达式正例 + 22 负例）、`l-types` 单测、`const_eval_ops.rs`/`const_eval_float_cast.rs`（共享语义）、`grammar_contract`（G-S-27..30）。
 - **证据**：`docs/l9.5/gl-11a-const-array-len-2026-12-19.md`、`docs/l9.5/gl-11a-const-len-expr-2026-12-19.md`、21 §253/§254。
 
+## P-188（B6-R23，IR-43）：条件/循环多候选 `vec_push` + 重借用——候选基 + 复用 R14 多基事实
+- **缺陷**：`if flag { vec_push(sv.v,&mut a3) } else { vec_push(sv.v,&mut b3) }; q=&mut *sv.v[0]; a3=5`（或 b3=5）→ R22 exit 0（FN）。根因：非直线 `vec_push` 只记 `vec_ambig` 不登记 `field_base`；条件两候选 → `holder_base[sv]` 歧义 None → q 映射缺失 → 回退聚合根 sv → 写候选基不冲突。
+- **修**：新增 `vec_candidates`（非直线 push 记录候选基并随 field_base/vec_next/vec_ambig 传播/清理）；创建期 `hb.is_none()` 时按 key/prefix 匹配 `vec_candidates`（最长前缀）→ `dyn_elem_bases=候选基`、`dyn_whole=Some(vk)`（复用 R14）→ 代理+逐候选基事实 → 写任一候选基拒；`*q` 允（多事实 holder 歧义→probe 自身）；q 死后允。
+- **坑**：① 候选基必须随所有 Vec 赋值/字段移动/重置点传播/清理（与 vec_ambig 同点），漏一处会回到 FN；② 多事实使 `holder_fact` 返回 None → `map_read_place` `?` → `*q` 读写走 probe 自身（同 R14，勿“修”成强制唯一）；③ 条件单候选仍走 `holder_base` 唯一基（写 a3 拒/写 b3 允）；循环单候选可能因 loop push 本身冲突在 q 创建期拒（rustc 亦拒 loop push；方向安全）；④ 错误消息顺序可能随事实序变化（C3 先 a3 后 b3 等）；⑤ `Vec<((u32, Vec<Segment>), Vec<RefBase>)>` 触发 clippy `type_complexity` → 用 `VecCandEntry`/`VecCandSnapshot` 别名；⑥ 每轮计数：borrow 64→65、tests 1797、snapshot 1801/6/1795/1797、B2 65、manifest 1797；⑦ IR-43 不自行关闭（待 independent 复核）；R23 不进 C+4；C+4 含 IR-43 不验收/不重打/不发布。
+- **测试**：`conditional_multi_candidate_vec_push_rejects_aliases`（C1/C2/C3 拒、L1 拒、条件单候选 a3 拒/b3 允、`*q` 允、q 死后允、无关 c3 允）；`borrow_soundness` 65/65；R-12 11/11；示例 19 正确；全部回归套件 + `checks vec_` 38 通过；`clippy` 通过。
+- **位置**：`crates/l-borrow/src/check.rs`、`crates/lanc/tests/borrow_soundness.rs`；证据 `docs/l9.5/ir-43-r23-conditional-vecpush-multibase-2026-12-24.md`；21 §424；B6 台账 R23。
+
 ## P-187（B6-R22）：IR-42 归因矩阵（R18/R19/R20/R21 同构建同脚本）+ `*r0` 直接访问边界
 - **归因矩阵**：用 `git worktree add --detach` + 共享 `CARGO_TARGET_DIR` 从 R18 `681d8c10`/R19 `94fd5592`/R20 `ff6bc1b3`/R21 `4c6c80c2` 各构建 `lanc`（11–14s/个），跑 verify `scripts\verify-r12-ir42-repro.ps1` 11 例：**R18/R19/R20 均 5/11（2 FP K/B + 4 FN P2/P4/P7/P11，完全一致）；R21 11/11** → 缺陷自 R18 起、R20 非引入者（与 P21 代码链一致）；R18/R19 复现确认完成。
 - **`*r0` 边界**：R20 遗留“`*r0` 直接读写 while r0 被借未系统测”——实测**现有 orig-probe 回退已覆盖**（Rust 一致）：写（`s=&r0` 共享或 `r=&mut r0` 可变活跃）拒；读（`r=&mut r0` 活跃）拒；读（`s=&r0` 共享活跃）允；`r` 死后（NLL）读写允。R22 加测试 `direct_deref_of_borrowed_ref_local`（3 拒+3 允）锁定；**无需新代码规则**。
