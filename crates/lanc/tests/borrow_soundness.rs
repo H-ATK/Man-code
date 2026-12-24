@@ -2174,3 +2174,85 @@ fn ref_local_reassignment_candidates() {
         "E-BORROW-CONFLICT",
     );
 }
+
+// ---------------------------------------------------------------- B6-R28（新 P0 候选）：元素/引用槽赋值 + 条件引用字段直接 `&mut`
+/// B6-R28（R27 后边界探测发现新 P0 FN 族；R27 代码 exit 0；rustc 1.100.1 拒）：
+/// ① **元素/引用槽赋值** `sv.v[0] = &mut x`（直写/条件）、`sc.a[0] = &mut x`、`sv.v[0] = r`（引用局部源）——
+///    R27 扫描对含 Index 的目标直接跳过 → 映射不更新（直写保留旧 vec_push 基：写旧 z 误报 FP、写新 x 漏报 FN）；
+///    条件写更无候选；修：元素目标扫描（直写更新 `(root,key)` 映射；条件/动态/多源 → 旧基∪RHS 基候选 +
+///    清精确映射）；运行期替换该槽旧值（杀 `holder==root && holder_path==key` 旧事实）；`Use` 引用局部移动
+///    重挂到元素槽（`holder_path=key`）。
+/// ② **条件引用字段直接 `&mut`** `if flag { w.r = &mut x } else { w.r = &mut y }`（RHS 直接 `Rvalue::Ref`）——
+///    字段目标非必经分支 RHS 缺 Ref 臂 → 候选空；修：加 Ref 臂（引用链经 ref_bases/ref_candidates 解析）。
+#[test]
+fn element_ref_slot_and_ref_field_conditional() {
+    let rej = |name: &str, src: &str, needle: &str| {
+        let s = format!("{HEADER}\n{src}");
+        let (ok, err) = check(name, &s);
+        assert!(!ok, "[{name}] 应被拒绝：\n{s}");
+        assert!(
+            err.contains("E-BORROW-CONFLICT") && err.contains(needle),
+            "[{name}] 应含 E-BORROW-CONFLICT/{needle}：{err}"
+        );
+    };
+    let acc = |name: &str, src: &str| {
+        let s = format!("{HEADER}\n{src}");
+        let (ok, err) = check(name, &s);
+        assert!(ok, "[{name}] 不应被拒绝：{err}\n{s}");
+    };
+    let st = "struct SV {\n    v: Vec<&mut i64>\n}\nstruct SA {\n    a: [&mut i64; 2]\n}\nstruct W {\n    r: &mut i64\n}\n";
+    // 直写元素：`sv.v[0] = &mut x` → 写 x 拒；写旧 z 允（旧借用已结束）
+    let straight_vec = "fn main() i64 {\n    let mut x: i64 = 1i64\n    let mut z: i64 = 3i64\n    let mut sv = SV(vec_new())\n    vec_push(sv.v, &mut z)\n    sv.v[0] = &mut x\n    let q: &mut i64 = &mut *sv.v[0]\n";
+    rej(
+        "r28_straight_vec_elem_write_x",
+        &format!("{st}{straight_vec}    x = 5i64\n    *q = 6i64\n    return 0\n}}\n"),
+        "x",
+    );
+    acc(
+        "r28_straight_vec_elem_old_z_allowed",
+        &format!("{st}{straight_vec}    z = 5i64\n    *q = 6i64\n    return 0\n}}\n"),
+    );
+    // 条件元素：`if flag { sv.v[0]=&mut x } else { sv.v[0]=&mut y }` → 写 x / 写 y 拒；仅 `*q`/q 死后允
+    let cond_vec = "fn main() i64 {\n    let mut x: i64 = 1i64\n    let mut y: i64 = 2i64\n    let mut z: i64 = 3i64\n    let mut flag: bool = true\n    let mut sv = SV(vec_new())\n    vec_push(sv.v, &mut z)\n    if flag { sv.v[0] = &mut x } else { sv.v[0] = &mut y }\n    let q: &mut i64 = &mut *sv.v[0]\n";
+    rej(
+        "r28_cond_vec_elem_write_x",
+        &format!("{st}{cond_vec}    x = 5i64\n    *q = 6i64\n    return 0\n}}\n"),
+        "x",
+    );
+    acc(
+        "r28_cond_vec_elem_q_only_allowed",
+        &format!("{st}{cond_vec}    *q = 6i64\n    return 0\n}}\n"),
+    );
+    acc(
+        "r28_cond_vec_elem_q_dead_writes_allowed",
+        &format!("{st}{cond_vec}    *q = 6i64\n    x = 5i64\n    y = 5i64\n    z = 5i64\n    return 0\n}}\n"),
+    );
+    // 数组元素：直写 `sc.a[0]=&mut x` 写 x 拒；条件 `else` 写 y 拒
+    rej(
+        "r28_straight_array_elem_write_x",
+        &format!("{st}fn main() i64 {{\n    let mut x: i64 = 1i64\n    let mut z1: i64 = 3i64\n    let mut z2: i64 = 4i64\n    let mut sc = SA([&mut z1, &mut z2])\n    sc.a[0] = &mut x\n    let q: &mut i64 = &mut *sc.a[0]\n    x = 5i64\n    *q = 6i64\n    return 0\n}}\n"),
+        "x",
+    );
+    rej(
+        "r28_cond_array_elem_else_write_y",
+        &format!("{st}fn main() i64 {{\n    let mut x: i64 = 1i64\n    let mut y: i64 = 2i64\n    let mut z1: i64 = 3i64\n    let mut z2: i64 = 4i64\n    let mut flag: bool = false\n    let mut sc = SA([&mut z1, &mut z2])\n    if flag {{ sc.a[0] = &mut x }} else {{ sc.a[0] = &mut y }}\n    let q: &mut i64 = &mut *sc.a[0]\n    y = 5i64\n    *q = 6i64\n    return 0\n}}\n"),
+        "y",
+    );
+    // 元素槽从引用局部移动：`sv.v[0] = r`（直写）/ 条件 → 写 x 拒
+    rej(
+        "r28_straight_elem_refvar_write_x",
+        &format!("{st}fn main() i64 {{\n    let mut x: i64 = 1i64\n    let mut z: i64 = 3i64\n    let mut r: &mut i64 = &mut x\n    let mut sv = SV(vec_new())\n    vec_push(sv.v, &mut z)\n    sv.v[0] = r\n    let q: &mut i64 = &mut *sv.v[0]\n    x = 5i64\n    *q = 6i64\n    return 0\n}}\n"),
+        "x",
+    );
+    rej(
+        "r28_cond_elem_refvar_write_x",
+        &format!("{st}fn main() i64 {{\n    let mut x: i64 = 1i64\n    let mut y: i64 = 2i64\n    let mut z: i64 = 3i64\n    let mut flag: bool = true\n    let mut r: &mut i64 = &mut x\n    let mut sv = SV(vec_new())\n    vec_push(sv.v, &mut z)\n    if flag {{ sv.v[0] = r }} else {{ sv.v[0] = &mut y }}\n    let q: &mut i64 = &mut *sv.v[0]\n    x = 5i64\n    *q = 6i64\n    return 0\n}}\n"),
+        "x",
+    );
+    // 条件引用字段直接 `&mut`：`if flag { w.r=&mut x } else { w.r=&mut y }` → 写 y 拒
+    rej(
+        "r28_cond_ref_field_else_write_y",
+        &format!("{st}fn main() i64 {{\n    let mut x: i64 = 1i64\n    let mut y: i64 = 2i64\n    let mut z: i64 = 3i64\n    let mut flag: bool = false\n    let mut w = W(&mut z)\n    if flag {{ w.r = &mut x }} else {{ w.r = &mut y }}\n    let q: &mut i64 = &mut *w.r\n    y = 5i64\n    *q = 6i64\n    return 0\n}}\n"),
+        "y",
+    );
+}

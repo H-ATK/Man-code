@@ -157,6 +157,13 @@
 - **回归**：`crates/lanc/tests/const_array_len.rs`（17 负例）、`crates/lanc/tests/const_len_expr.rs`（表达式正例 + 22 负例）、`l-types` 单测、`const_eval_ops.rs`/`const_eval_float_cast.rs`（共享语义）、`grammar_contract`（G-S-27..30）。
 - **证据**：`docs/l9.5/gl-11a-const-array-len-2026-12-19.md`、`docs/l9.5/gl-11a-const-len-expr-2026-12-19.md`、21 §253/§254。
 
+## P-193（B6-R28，新 P0/IR-47 候选）：元素/引用槽赋值 + 条件引用字段直接 `&mut`
+- **缺陷（R27 代码 FN/FP）**：`sv.v[0] = &mut x`（直写）后写新 x exit 0（FN）、写旧 z 拒（FP）；条件 `if flag { sv.v[0]=&mut x } else { sv.v[0]=&mut y }` 写 x/y exit 0；数组 `sc.a[0]` 同；`sv.v[0]=r`（引用局部移动）写 x exit 0；条件 `w.r = &mut x/y` 写 else y exit 0。根因：扫描对含 `Index` 目标直接 `continue`（映射不更新/无候选）；运行期无“替换槽旧值”结束旧借用；`Use` 引用移动无重挂；字段目标非必经 RHS 缺 `Ref` 臂。
+- **修**：① 语句循环顶部元素目标分支（`place.projections` 含 Index）：`key_from_projections`/`prefix_from_projections`；RHS 基（Ref/Use 引用局部/字段源）；旧基；直写单源更新 `(root,key)` 映射；条件/动态/多源 → 旧基∪RHS 基候选 + 清精确映射；② 元素槽 `= r` 移动重挂（holder=root, holder_path=key, anc+src）；③ 运行期槽替换杀 `holder==root && holder_path==key` 旧事实（保留 anc 含 src 的重挂事实）；④ 字段目标 RHS `Ref` 臂（引用链经 ref_bases/ref_candidates）。
+- **坑**：① 元素分支必须放**语句循环顶部**（放字段 `if plain` 的 else 里曾因嵌套位置错→不可达：`vp` 不在作用域、DBG 不触发；重排后 OK）；② `sv.v.ptr.*[i]` 的 projection 是 `[Field v, Field ptr, Deref, Index]`——`key_from_projections` 已处理 `ptr/Deref`；③ 直写元素必须同时**杀旧槽事实**（`holder_path==key`）否则旧 z 仍 FP；④ `Use` 引用移动需重挂+保留（anc 含 src）否则 q 创建冲突/丢事实；⑤ 字段目标 `w.r = &mut x` RHS 是**直接 Ref**（非临时）；⑥ 保守：条件元素旧值也拒、动态 `(root,prefix)` 较粗；⑦ 计数：borrow 69→70、tests 1802、snapshot 1806/6/1800/1802、B2 70、manifest 1802；⑧ 新 P0 待 Lead/independent 登记（暂记 IR-47 候选）+ 独立复核，不自行关闭；IR-46 已 CLOSED_BY_REVIEW（P25）；R27 测试更正 6 拒+5 允、M1c/q-live 保守（P25/D182）；C+4 冻结不含 R23–R28。
+- **测试**：`element_ref_slot_and_ref_field_conditional`（7 拒+3 允）；borrow 70/70；R-12 11/11；示例 19 正确；全部回归 + `checks vec_` 38 通过；clippy 通过。
+- **位置**：`crates/l-borrow/src/check.rs`、`crates/lanc/tests/borrow_soundness.rs`；证据 `docs/l9.5/ir-47-r28-element-ref-slot-2026-12-24.md`；21 §429；B6 台账 R28。
+
 ## P-192（B6-R27，新 P0/IR-46 候选）：引用局部重赋值（直写/条件）→ `ref_candidates` + `*r` 多基
 - **缺陷（R26 代码 FN）**：`let mut r:&mut i64=&mut z; r=&mut x; q=&mut *r; x=5`（M0 直写）、`if flag {r=&mut x} else {r=&mut y}; q=&mut *r; x=5/y=5`（M1/M1b）、单分支写 x/旧 z（M2/M3）→ R26 exit 0；rustc 拒。根因：`ref_bases[r]` 因多次不同基 → None → R20 链在 `*r` 断开 → q 事实 root=r，写候选基不冲突。
 - **修**：`ref_candidates` 记录引用局部候选；必经直写覆盖最后基（旧值允，M0b）；非必经写累积候选、**仅多候选**置 ref_bases None（单候选分支临时保持 Some——否则破坏 R23/R25 的基解析）；`*r` 多候选 → `dyn_whole=Some([])`+逐候选元素基事实+整引用局部代理；多候选时跳过主事实、且先元素基后代理（否则“中间引用 r 正被借用”误报）。
