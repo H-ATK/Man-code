@@ -437,3 +437,5 @@ powershell -NoProfile -ExecutionPolicy Bypass -File scripts\install-verify-artif
 ### 5.21bg IR-47 R28 证据（2026-12-24 21:4x；task-69；P26 对齐）
 
 - `verify-ir47-repro-2026-12-24.{md,json}`、`verify-ir47-r12-{r28,r27}.json`、`verify-ir47-r23-ir43-regression.json`、`verify-ir47-r24-r26-regression.json`、`verify-ir47-r27-regression.json`、`verify-ir47-rust-results.json`；raw `Man大文件/ir47-verify-2026-12-24/`；`scripts/verify-ir47-*`。R27 基线 FN 8+2 例/R1b FP → R28 8/8+2/2 拒、R1b 允；R1 旧 z Rust 带 q 拒（P26）；Q4b/Q5b 旧 z 三者拒；R-12/R23–R27 回归；R28 70/70；R28 CI 51592276033 success + 回填 2876e8a7；P26/D188 → IR-47 CLOSED_BY_REVIEW/v36；R28 clean；C+4 冻结；B7 R1 WIP 未触碰；不代签；L2。
+
+**IR47 措辞对齐 P26（21:4x）**：R1b 旧 z（带 q）R27 拒＝Rust 带 q（非 FP）；R28 允＝语义安全/宽松方向；无 q 三者允；Q4b/Q5b 旧 z 三者拒；不新开 IR；数据不变。`verify-ir47-repro-2026-12-24.{md,json}` 已更新（commit 以本轮为准）。

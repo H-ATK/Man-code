@@ -481,3 +481,5 @@
 - **R28 门/CI/回填/范围**：门 20:58:35–21:12:30/834.9s/1802/0/6/146+QEMU 8/8（R28 记录；verify 未重跑）；**CI `51592276033` success（4 job 绿；仅 ci；release 未触发；`releases=[]`）；回填 `2876e8a7` docs-only（5 文件 +10/-10）**；crates 仅 `check.rs`+`borrow_soundness.rs`（2 文件 +263/-1）；**R28 clean**。
 - **P26 `80d14220` / D188 `1b8e9306` / v36：IR-47 → CLOSED_BY_REVIEW（P0）；47/CLOSED 31/OPEN 7（P0 3：IR-01/02/03；P2 4）**；verify 独立复核与 P26 一致；不代签/不关闭；**B6 中止 R28/40 → B7 R1–R40；B7 R1 WIP 未审、未触碰**；**C+4 不含 R23–R28、冻结/deferred（D178；C+5=A）**；D185/D186 白帽可选组件仅记录；C+3/C+2 不动；R20 HOLD；不发布/P0 不 waiver/L2。
 - 证据：`verify-ir47-repro-2026-12-24.{md,json}`、`verify-ir47-r12-{r28,r27}.json`、`verify-ir47-r23-ir43-regression.json`、`verify-ir47-r24-r26-regression.json`、`verify-ir47-r27-regression.json`、`verify-ir47-rust-results.json`；raw `Man大文件\ir47-verify-2026-12-24\`（SHA）；`scripts/verify-ir47-repro.ps1`、`verify-ir47-cases/`（17）、`verify-ir47-rust-cases/`（17）。
+
+**IR47 措辞对齐 P26（independent-review 21:4x；仅措辞、数据/结论不变）**：R1b 旧 z（带 q）R27 拒 = **Rust 带 q 一致（不称 R27 为 rustc FP）**；R28 允 = 语义安全但**宽松方向**（不与 Rust 带 q 对齐）；无 q 三者均允；Q4b/Q5b 旧 z 三者均拒；Q4b else y 0→1；不新开 IR；verify 不代签/不关闭；IR-47 关闭依据=P26 `80d14220`/D188 `1b8e9306`/v36。

@@ -26,7 +26,7 @@ $spec = @(
   @{ name='Q5b_cond_ref_field_write_y'; kind='reject_req'; role='Q5b conditional ref-field direct &mut; write else y (R27 FN; R28 reject)' },
   @{ name='R3b_cond_array_write_x_extra'; kind='reject_extra'; role='extra: R3b conditional array slot; write x (R27 FN; R28 reject)' },
   @{ name='Q5b_cond_ref_field_write_x_extra'; kind='reject_extra'; role='extra: Q5b conditional ref-field; write x (R27 FN; R28 reject)' },
-  @{ name='R1b_straight_vec_old_z_allow'; kind='old_z_allow'; role='R1b straight Vec slot; write old z: R27 FP reject -> R28 allow; Rust 1.100.1 equivalent E0506 reject (note)' },
+  @{ name='R1b_straight_vec_old_z_allow'; kind='old_z_allow'; role='R1b straight Vec slot; write old z (q live): R27 reject (=Rust with q; not FP) -> R28 allow (semantic-safe; looser than Rust with q; P26 conservative/semantic difference, no new IR)' },
   @{ name='Q4b_qonly_allow'; kind='allow'; role='Q4b *q only (allow)' },
   @{ name='Q4b_qdead_writes_allow'; kind='allow'; role='Q4b q dead then write x/y/z (allow)' },
   @{ name='Q5b_qonly_allow'; kind='allow'; role='Q5b *q only (allow)' },
@@ -52,7 +52,7 @@ function Run-Cases([string]$exe, [string]$elabel, [switch]$Baseline) {
       switch ($c.kind) {
         'reject_req' { $expected = 'allow (pre-fix FN expected on R27)'; $verdict = if ($actual -eq 'allow') { 'BASELINE_FN' } else { 'ALREADY_REJECT' } }
         'reject_extra' { $expected = 'allow (pre-fix FN expected on R27)'; $verdict = if ($actual -eq 'allow') { 'BASELINE_FN' } else { 'ALREADY_REJECT' } }
-        'old_z_allow' { $expected = 'reject (pre-fix FP expected on R27)'; $verdict = if ($actual -eq 'reject') { 'BASELINE_FP' } else { 'AS_EXPECTED' } }
+        'old_z_allow' { $expected = 'reject (R27 with q = Rust with q; not FP)'; $verdict = if ($actual -eq 'reject') { 'BASELINE_OLD_Z_REJECT' } else { 'AS_EXPECTED' } }
         'old_z_cond' { $expected = 'reject (all three reject per P26)'; $verdict = if ($actual -eq 'reject') { 'REJECT_AS_EXPECTED' } else { 'BASELINE_ALLOW' } }
         'allow' { $expected = 'allow'; $verdict = if ($actual -eq 'allow') { 'AS_EXPECTED' } else { 'CONSERVATIVE_REJECT' } }
       }
@@ -84,7 +84,7 @@ function Run-Cases([string]$exe, [string]$elabel, [switch]$Baseline) {
     old_z_cond_total = $ozc.Count; old_z_cond_rejected = @($ozc | Where-Object { $_.actual -eq 'reject' -and $_.has_eborrow }).Count
     old_z_cond_ok = (($ozc.Count -eq 2) -and (@($ozc | Where-Object { $_.actual -eq 'reject' -and $_.has_eborrow }).Count -eq 2))
     baseline_fn = @($rows | Where-Object { $_.verdict -eq 'BASELINE_FN' } | ForEach-Object { $_.name })
-    baseline_fp = @($rows | Where-Object { $_.verdict -eq 'BASELINE_FP' } | ForEach-Object { $_.name })
+    baseline_old_z_reject = @($rows | Where-Object { $_.verdict -eq 'BASELINE_OLD_Z_REJECT' } | ForEach-Object { $_.name })
     required_ok = (($req.Count -eq 8) -and (@($req | Where-Object { $_.actual -eq 'reject' -and $_.has_eborrow }).Count -eq 8))
     extra_ok = (($ext.Count -eq 2) -and (@($ext | Where-Object { $_.actual -eq 'reject' -and $_.has_eborrow }).Count -eq 2))
     controls_ok = (($ctl.Count -eq 4) -and (@($ctl | Where-Object { $_.actual -eq 'allow' }).Count -eq 4))
@@ -112,13 +112,13 @@ $res.verdict = [ordered]@{
   r28_old_z_cond = $res.r28.old_z_cond_ok
   r27_baseline_fn = if ($res.baseline_r27) { $res.baseline_r27.baseline_fn } else { 'NOTE: no baseline binary supplied' }
   r27_baseline_fn_count = if ($res.baseline_r27) { $res.baseline_r27.baseline_fn.Count } else { $null }
-  r27_baseline_fp = if ($res.baseline_r27) { $res.baseline_r27.baseline_fp } else { $null }
+  r27_baseline_old_z_reject = if ($res.baseline_r27) { $res.baseline_r27.baseline_old_z_reject } else { $null }
   r27_baseline_controls = if ($res.baseline_r27) { $res.baseline_r27.controls_ok } else { $null }
-  ir47_reproduced = if ($res.baseline_r27) { (($res.baseline_r27.baseline_fn.Count -ge 8) -and ($res.baseline_r27.baseline_fp -contains 'R1b_straight_vec_old_z_allow')) } else { $null }
+  ir47_reproduced = if ($res.baseline_r27) { (($res.baseline_r27.baseline_fn.Count -ge 8) -and ($res.baseline_r27.baseline_old_z_reject -contains 'R1b_straight_vec_old_z_allow')) } else { $null }
   r28_fix_verified = ($res.r28.required_ok -and $res.r28.extra_ok -and $res.r28.controls_ok -and ($res.r28.old_z.verdict -eq 'AS_EXPECTED'))
 }
 $outDir = Split-Path -Parent $OutJson; if ($outDir -and -not (Test-Path $outDir)) { New-Item -ItemType Directory -Force -Path $outDir | Out-Null }
 [IO.File]::WriteAllText($OutJson, (($res | ConvertTo-Json -Depth 10) + "`n"), (New-Object System.Text.UTF8Encoding($false)))
 "R28 [$Label] required8=$($res.r28.required_ok) extra2=$($res.r28.extra_ok) old_z=$($res.r28.old_z.verdict) controls4=$($res.r28.controls_ok) old_z_cond=$($res.r28.old_z_cond_ok)"
-if ($res.baseline_r27) { "R27 baseline [$BaselineLabel] fn_count=$($res.baseline_r27.baseline_fn.Count) fp=[$($res.baseline_r27.baseline_fp -join ',')] controls=$($res.baseline_r27.controls_ok) old_z_cond=$($res.baseline_r27.old_z_cond_ok)" }
+if ($res.baseline_r27) { "R27 baseline [$BaselineLabel] fn_count=$($res.baseline_r27.baseline_fn.Count) old_z_reject=[$($res.baseline_r27.baseline_old_z_reject -join ',')] controls=$($res.baseline_r27.controls_ok) old_z_cond=$($res.baseline_r27.old_z_cond_ok)" }
 "WROTE $OutJson"

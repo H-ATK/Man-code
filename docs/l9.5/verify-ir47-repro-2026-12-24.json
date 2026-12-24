@@ -1,7 +1,7 @@
 {
   "schema": "man-verify-ir47-repro-final/v1",
-  "at": "2026-12-24T21:4x+08:00",
-  "task": "task-69 (verify-release); IR-47 [P0] R28 fix independent verification (R27 baseline FN/FP)",
+  "at": "2026-12-24T21:5x+08:00",
+  "task": "task-69 (verify-release); IR-47 [P0] R28 fix independent verification (R27 baseline FN; R1b old-z conservative/semantic difference)",
   "ir47": {
     "status": "CLOSED_BY_REVIEW [P0] per independent P26 80d14220 / Lead D188 1b8e9306 / v36; R28 110b9d2b fix; verify independent reproduction aligns with P26; verify does not close/sign off",
     "d187": "Lead D187 5fccdcb0: R28 110b9d2b IR-47 [P0] OPEN; v35 47/OPEN 8; CI 51592276033 success; backfill pending at that time",
@@ -9,7 +9,8 @@
     "p26_doc": "docs/l9.5/independent-review-p26-r28-ir47-2026-12-24.md",
     "d188": "Lead D188 1b8e9306: IR-47 CLOSED/v36; R28 clean (CI 51592276033 + backfill 2876e8a7); B6 ended at R28/40 -> B7 R1-R40; B7 R1 WIP unreviewed",
     "manifest": "HEAD 554820c5; manifest updated 21:45:00: open_ir v36 (47/CLOSED 31/OPEN 7; P0 3: IR-01/02/03; P2 4); tests 1802; R28 clean/IR-47 CLOSED; B7 R1 WIP",
-    "head": "554820c5"
+    "head": "554820c5",
+    "p26_wording": "P26 wording: R1 old z with q -> R27 reject (matches rustc with q; NOT rustc FP) / R28 allow (semantic-safe, looser) / Rust with q reject; without q all three allow; Q4b/Q5b old z all three reject; no new IR"
   },
   "builds": {
     "r28": {
@@ -202,7 +203,7 @@
         "first_line": "error[E-BORROW-CONFLICT]: 无法写入 `z`：它正被 `&mut z` 借用"
       }
     ],
-    "note": "R28: 8 required FN probes reject (E-BORROW-CONFLICT), 2 extra branch probes reject; R1b old z allowed (R27 FP); Q4b/Q5b *q-only/q-dead 4/4 allow; Q4b/Q5b old z with q 2/2 reject (all three reject per P26)"
+    "note": "R28: 8 required FN probes reject (E-BORROW-CONFLICT), 2 extra branch probes reject; R1b old z allowed (R27 reject = Rust with q; NOT FP); Q4b/Q5b *q-only/q-dead 4/4 allow; Q4b/Q5b old z with q 2/2 reject (all three reject per P26)"
   },
   "r27_baseline": {
     "fn_required8": [
@@ -220,9 +221,6 @@
       "Q5b_cond_ref_field_write_x_extra"
     ],
     "fn_count": 10,
-    "fp": [
-      "R1b_straight_vec_old_z_allow"
-    ],
     "controls": true,
     "old_z_cond": true,
     "rows": [
@@ -301,7 +299,7 @@
         "kind": "old_z_allow",
         "rc": 1,
         "actual": "reject",
-        "verdict": "BASELINE_FP"
+        "verdict": "BASELINE_OLD_Z_REJECT"
       },
       {
         "name": "Q4b_qonly_allow",
@@ -346,7 +344,11 @@
         "verdict": "REJECT_AS_EXPECTED"
       }
     ],
-    "note": "R27 baseline: 8 required FN + 2 extra branch FN (R3b x, Q5b x) = 10 exit0; R1b old-z FP reject; Q4b/Q5b old-z reject; controls allow; matches P26 (8 FN + R1b FP + old-z rejections)"
+    "note": "R27 baseline: 8 required FN + 2 extra branch FN (R3b x, Q5b x) = 10 exit0; R1b old-z reject (matches Rust with q; not FP); Q4b/Q5b old-z reject; controls allow; matches P26 (8 FN; R1b old-z=Rust with q; old-z rejections)",
+    "old_z_reject": [
+      "R1b_straight_vec_old_z_allow"
+    ],
+    "old_z_note": "R1b old z with q: R27 reject = Rust E0506 with q (NOT rustc FP); R28 allow is semantic-safe (slot replacement ends old borrow) but looser than Rust with q; P26 conservative/semantic difference, no new IR; without q all three allow"
   },
   "regressions": {
     "r12_11_11": {
@@ -398,7 +400,7 @@
     ],
     "e0506_count": 13,
     "allow_count": 4,
-    "r1_old_z": "R1b old z with q: Rust E0506 reject (P26: R27 reject/R28 allow/Rust with q reject; without q all three allow)",
+    "r1_old_z": "R1b old z with q: Rust E0506 reject; R27 reject matches Rust with q (NOT FP); R28 allow semantic-safe looser than Rust with q; P26: without q all three allow; conservative/semantic difference, no new IR",
     "old_z_cond": "Q4b/Q5b old z with q: Rust E0506 (P26: all three reject)",
     "compiler": "rustc 1.100.1 (20ddd0171 2026-11-25)",
     "results_file": "docs/l9.5/verify-ir47-rust-results.json"
@@ -440,9 +442,6 @@
     "r27_fn_required8": 8,
     "r27_fn_extra2": 2,
     "r27_fn_total": 10,
-    "r27_fp": [
-      "R1b_straight_vec_old_z_allow"
-    ],
     "r28_required8_reject": true,
     "r28_extra2_reject": true,
     "r28_old_z_allow": true,
@@ -453,13 +452,17 @@
     "r23_r27_regression_ok": true,
     "rust_e0506_count": 13,
     "rust_allow_count": 4,
-    "rust_note": "R1b with q E0506; Q4b/Q5b old z E0506 (P26 aligned)",
+    "rust_note": "R1b with q E0506 (R27 reject = Rust with q; not FP); R28 allow looser than Rust with q; Q4b/Q5b old z E0506 (P26 aligned)",
     "r28_ci_success": true,
     "r28_backfill": "2876e8a7",
     "r28_clean": true,
     "ir47_closed": "CLOSED_BY_REVIEW [P0] per independent P26 80d14220 / D188 1b8e9306 / v36 (verify did not close/sign off)",
     "c4": "R28 not in C+4; C+4 frozen/deferred; C+5=A; no rebuild/no release",
-    "signoff": false
+    "signoff": false,
+    "r27_old_z_reject": [
+      "R1b_straight_vec_old_z_allow"
+    ],
+    "old_z_wording": "R1b old-z with q: R27 reject = Rust with q (not FP); R28 allow semantic-safe looser; P26 conservative/semantic difference, no new IR"
   },
   "pending": [
     "P26 80d14220 / D188 1b8e9306: IR-47 CLOSED_BY_REVIEW (P0); v36 47/CLOSED 31/OPEN 7 (P0 3 IR-01/02/03; P2 4)",
