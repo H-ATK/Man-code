@@ -529,3 +529,15 @@
 - **R16 CI 回填 8e0cb7e4；R17 08ff3d6b+15999906（仅 ci；release 未触发；TOTAL 29/29=docs 例）；R18 WIP 不计**。
 - **v21（41 发现）**：CLOSED_BY_REVIEW 24（P0 1/P1 7/P2 16）+ CWL 1 + FIXED 4 + PARTIAL 4 + OPEN 8（P0 3：IR-01/02/03；P2 5：IR-28/29/35/38/41）。
 - **Lead 同步**：manifest fi29 27/2、ir41/open_ir v21、readiness notes、AGENTS/HANDOFF、19 D149/D150；verify 更正/补测；docs 下轮；P19d；F-04 不动；发布冻结；无发布；L2。
+
+---
+
+## 27. P19d/P20：R18/R19/R20 + B04 A（P1）+ D153 图标 + v22（2026-12-24 12:13–12:55）
+
+> 详证：`independent-review-p19d-p20-r18-r19-b04-icon-2026-12-24.md`；矩阵 P19d/P20；状态 v22；复评 §32。
+
+- **B04**：v2 partial A（真实注册表 `unins001`）：exit0 但 `Failed to delete directory (145)`、prefix=True、残留陈旧 `unins000.exe/.dat`（Inno 自报成功）；A-stale unins000 exit1/15s 残留；fresh clean；B（Start Menu）未执行（v2 hash 锁；v3.1 挂起）→ **建议 P1**；FI-FIND-05/IR-41 P2→**P1**（IR-41 P1 OPEN；不关闭）；P0 不成立；B04 保持 PARTIAL；P19e 待 B/v3.1/fix/复测。
+- **R18/R19 通过（限定）**（borrow 60/1792；61/1793；门 1134.3s/1792、927.9s/1793；CI 仅 ci）；**R20 已提交 `ff6bc1b3`/门通过（borrow 62/1794；976.5s/1794/0/6/146+QEMU 8/8）；CI/回填待（不计已核收口）**；GAP-03 OPEN/B6 不入 C+3/H3 非性能/dev-latest 已删/无 Release。
+- **D153 图标**：彼岸花种子资产定稿（ICO 7 尺寸/70,332B；PNG/白底/preview/make_icon/旧 D129 归档）；C+3/C+2 归档未变；未接入 C+3/安装器/exe/快捷方式/编辑器/Pure；D154 恢复；无新 IR。
+- **v22（41 发现）**：CLOSED 24 + CWL 1 + FIXED 4 + PARTIAL 4 + OPEN 8（P0 3：IR-01/02/03；P1 1：IR-41；P2 4：IR-28/29/35/38）；29FI 27/2；readiness 4/24；F-03/F-02 OPEN；F-04 CWL；C+3 冻结；发布冻结；无发布；P0 不 waiver；L2。
+- **Lead 同步**：manifest open_ir v22/ir41 P1/independent_commit P19d；readiness notes；AGENTS/HANDOFF（B04 A/P1；R18/R19 CI；R20 WIP；D153；v22）；19 D155/D156；verify 并入 A/P1/归档/v3.1 修/B；repair FI-FIND-05 P1；R20 回填/CI；R21+；P19e；F-04 不动。

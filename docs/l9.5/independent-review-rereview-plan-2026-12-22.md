@@ -453,3 +453,19 @@
   5. **IR-28/29/35/38**：IR-38 owner 修复/决定；IR-35 余项；IR-28 triage；IR-29 D16/F-02；非阻断；P19d。
   6. **C+3/发布/清理**：C+3 内部冻结候选；发布冻结；C+2 保留（DEFECT 2；只读）；C+1/C 保留；B5 不入；dev-latest 已删；`.bak`/`__pycache__` 清理；P19d。
   7. **P0/Gate-L**：GAP-25/GL-11（B6-R18+）；P0 IR-01/02/03；B04/E03 P0 路径仍 PARTIAL；P19d 复核。
+
+---
+
+## 32. P19d/P20（R18/R19/R20 + B04 A/P1 + D153；v22）与 P19e 触发（2026-12-24 12:13–12:55）
+
+> 详证：`independent-review-p19d-p20-r18-r19-b04-icon-2026-12-24.md`；矩阵 P19d/P20；状态 v22。
+
+- **已核（P19d/P20/task-34）**：R18 `681d8c10`（borrow 60/1792；门 1134.3s/1792/0/6/146+QEMU 8/8；CI `6a657255` 仅 ci）；R19 `94fd5592`（borrow 61/1793；门 927.9s/1793/0/6/146+QEMU 8/8；CI `70f38784` 仅 ci）；R20 已提交 `ff6bc1b3`/门通过（borrow 62/1794；976.5s/1794/0/6/146+QEMU 8/8）；CI/回填待（不计已核收口）；**B04 v2 partial A**：unins001 exit0 但残留陈旧 unins000.exe/.dat+prefix（`Failed to delete directory (145)`；D61）；A-stale exit1/15s；fresh clean；B 未执行（v2 hash 锁；v3.1 挂起）；**建议 P1；IR-41 P2→P1 OPEN（不关闭）；B04 PARTIAL；P0 不成立**；**v22：41/CLOSED 24/OPEN 8（P0 3；P1 1 IR-41；P2 4）**；D153 图标资产定稿/未接入；D154 恢复；无新 IR。
+- **P19e 触发/复评项**：
+  1. **B04**：B（Start Menu target）+ v3.1 挂起修复/复跑 + A 复现；修复后 A/B/fresh 零残留复测（unins*/prefix 清）；**P1 确认**（或数据丢失/安全/启动阻断才 P0）；B04 保持 PARTIAL 至修复验证；IR-41 P1 OPEN 不提前关闭；verify 并入 A/P1/归档日志（`unins-A-registry.log` 225b1826…；`b04-repro-v2.log` b9d21cbd…）；repair FI-FIND-05 P1 修复（清理陈旧 unins000*、零残留）；不发布/C+3 冻结。
+  2. **R20 提交/回填/CI**：双重/多重引用链（borrow 62/1794；WIP 门 976.5s/1794/0/6/146+QEMU 8/8）→ 核 commit/CI（仅 ci；release 未触发）/台账/manifest；R21+；GAP-03/GL-11c OPEN/P0 不 waiver/H3 非性能/B6 不入 C+3/仅 core writer。
+  3. **Lead 同步 v22**：manifest `open_ir` v22（41/CLOSED 24/CWL 1/FIXED 4/PARTIAL 4/OPEN 8；P0 3；P1 1 IR-41；P2 4）/`ir41` P1/`independent_commit`=P19d；`fi29` 27/2；readiness notes（B04 A/P1；4/24 不变）；AGENTS/HANDOFF（B04 A/P1；R18/R19 CI；R20 WIP；D153；v22）；19 **D155/D156**；docs R16–R19 下轮；F-04 不动；发布冻结；无发布；P0 不 waiver；L2。
+  4. **verify/docs/repair**：verify v3.1 修/B/归档/A 复现；docs R16–R19 同步（新触发）；repair 图标接入下一构建准备 + FI-FIND-05 P1 修复（按 Lead 排期）；不发布。
+  5. **IR-28/29/35/38**：IR-38 owner 修复/决定；IR-35 余项；IR-28 triage；IR-29 D16/F-02；F-03/F-02 OPEN；P19e。
+  6. **状态/清理**：AGENTS/HANDOFF/manifest 待 R20 落库同步；`unins-A-registry.log` docs 引用/归档；`.bak`/`__pycache__`；VM/repro 进程回收（仅 verify 自管）；P19e。
+  7. **P0/Gate-L**：GAP-25/GL-11（B6-R20+）；P0 IR-01/02/03；B04/E03 P0 路径仍 PARTIAL；P19e 复核。

@@ -693,3 +693,31 @@
 | **IR/状态** | IR-39/40 CLOSED；open_ir v20；release API []/[]（P19b）；C+3/C+2 归档完整；**新增 IR-41 [P2] OPEN 候选**（B04；P1-if-confirmed；FI-FIND-05 建议）；Lead 同步：manifest `fi29` 23/6→27/2、`ir41`/`open_ir` v21、readiness notes、AGENTS/HANDOFF、19 D149/D150；verify 更正/补测；P19d |
 | 计数（v21） | 41 发现；CLOSED 24 + CWL 1 + FIXED 4 + PARTIAL 4 + OPEN 8（P0 3；P2 5：IR-28/29/35/38/41）；29FI 27/2；readiness 4/24 |
 | 总判定 | **Gate-L NOT PASSED；1.0 未完成；C+3 内部冻结候选；发布冻结；dev-latest 已删/无 Release；无发布；P0 不 waiver；L2** |
+
+---
+
+## P19d/P20（task-34）：R18/R19/R20 + B04 A 路径（P1 建议）+ D153 图标 + v22（2026-12-24 12:13–12:55）
+
+> 详证：`independent-review-p19d-p20-r18-r19-b04-icon-2026-12-24.md`；状态 v22；候选 C §27；复评 §32。**不代签/不发布/P0 不 waiver/L2**。
+
+### P19d/P20 状态表（41 发现；v22；IR-41 P2→P1）
+
+| 状态 | 计数 | 发现 |
+|---|---|---|
+| CLOSED_BY_REVIEW | **24** | P0 1：IR-31；P1 7：IR-05/07/15/20/26/32/36；P2 16：IR-13/14/17/18/19/21/23/25/27/30/33/34/37/24/40/39 |
+| CLOSED_WITH_LIMITATIONS (user signoff) | 1 | IR-06（F-04；非全过） |
+| FIXED_AWAITING_REVIEW | 4 | IR-04/08/16/22 |
+| PARTIAL | 4 | IR-09/10/11/12 |
+| **OPEN** | **8** | **P0 3**：IR-01/02/03；**P1 1**：**IR-41**；**P2 4**：IR-28/29/35/38 |
+
+### P19d/P20 关键判定
+
+| 项 | 判定 |
+|---|---|
+| **B04（重点）** | **A 真实注册表路径成立 → 建议 P1**：v2 partial（`unins-A-registry.log` SHA `225b1826…`；`b04-repro-v2.log` `b9d21cbd…`）——`unins001.exe` 卸载 **exit=0**（Inno `Uninstallation process succeeded`/`Removed all? Yes`），但 `Failed to delete directory (145)` ×2、`prefix=True`、残留陈旧 `unins000.exe/.dat`；A-stale unins000 exit1/15s 全残留；fresh exit0/1s/全清；**B（Start Menu）未执行**（v2 hash 锁崩；v3.1 09:05–09:11 fresh 后挂起，D152）→ 违反零残留 D61；**FI-FIND-05/IR-41 由 P2 升 P1（IR-41 P1 OPEN；不关闭；B/v3.1/fix/复测→P19e）；B04 保持 PARTIAL；P0 不成立** |
+| **R18/R19** | R18 `681d8c10`（borrow 60/1792；门 1134.3s/1792/0/6/146+QEMU 8/8；CI `6a657255` 仅 ci）；R19 `94fd5592`（borrow 61/1793；门 927.9s/1793/0/6/146+QEMU 8/8；CI `70f38784` 仅 ci）；通过（限定）；GAP-03 OPEN；B6 不入 C+3；release 未触发；dev-latest 已删 |
+| **R20** | 已提交 `ff6bc1b3`（P19d 窗口内）；门通过 976.5s/1794/0/6/146+QEMU 8/8；**CI/回填待**（不计已核收口）；R21 待续；P19e |
+| **D153/D154** | 图标=彼岸花种子资产定稿（ICO 7 尺寸/70,332B/`7b72b228…`；PNG/白底/preview/make_icon/旧 D129 归档）；C+3/C+2 归档未变；未接入 C+3/安装器/exe/快捷方式/编辑器/Pure；D151/D152→D154 恢复；AGENTS 12:1x 已记；HANDOFF/manifest 待 R20 同步；无新 IR |
+| **状态** | IR-39/40 CLOSED；IR-28/29/35/38 OPEN；F-03/F-02 OPEN；F-04 CWL；29FI 27/2；readiness 4/24；C+3 冻结；发布冻结；无发布；P0 不 waiver；L2；Gate-L NOT PASSED；1.0 未完成 |
+| 计数（v22） | 41 发现；CLOSED 24 + CWL 1 + FIXED 4 + PARTIAL 4 + OPEN 8（P0 3；P1 1：IR-41；P2 4：IR-28/29/35/38）；无新 IR |
+| 总判定 | **Gate-L NOT PASSED；1.0 未完成；C+3 内部冻结候选；发布冻结；dev-latest 已删/无 Release；无发布；P0 不 waiver；L2** |
