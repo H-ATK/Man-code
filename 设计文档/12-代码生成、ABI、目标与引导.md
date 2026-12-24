@@ -589,6 +589,13 @@ ASSERT(!DEFINED(_start) || _start == 0x200000, "入口必须等于镜像基址�
 
 ---
 
+### 12.3.11 零多余生成（ZRG-01）的后端/链接落点（D170）
+
+- 遵循 01 章 §4.4；**不改 ABI/语言语义**。
+- **IR**：全程序 internalize/DCE/ADCE、常量/字符串合并、单态化去重；release 不生成 `!dbg`/调试段；不可达函数/数据/常量不落盘。
+- **代码生成**：不引入无用运行时元数据/包装；目标必需 `.pdata`/unwind/入口/对齐保留；边界/溢出检查按语言语义保留，只有语义证明或审计 `unchecked` 才消除；不得以 `-Oz`/布局牺牲热路径（A/B 验证）。
+- **链接**：函数/数据分段、`gc-sections`/`/OPT:REF`/ICF、strip、去未引用导入/符号/重复常量；保留 loader/ABI 结构；`/Brepro` 可复现；release 无 PDB/debug。
+- **产物**：按 Profile（release/dev/embedded）输出；未引用/未解释块=0；见 15 章审计门；GAP-34 OPEN。
 ## 12.4 表格与文法
 
 ### 12.4.1 `TyId` → LLVM 类型（全量，穷尽）

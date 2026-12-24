@@ -591,6 +591,13 @@ fn kprint(fmt: Format);                                             // 内核门
 
 ---
 
+### 13.3.11 零多余生成（ZRG-01）的运行时/CRT 落点（D170）
+
+- 遵循 01 章 §4.4；**不改语言语义/panic 契约**。
+- 只为实际用到的 core/std/运行时功能链接；未用 locale/时间/文件/TLS/堆/格式化不引入；panic/错误/检查路径按语义保留（释放仅按显式 Profile/审计）。
+- 构建 Profile：`dev`（`-g`/debug CRT/DWARF/DAP，不进 release）；`release`（无 debug/符号/debug CRT）；`embedded-min`（freestanding、无 CRT/libc、最小启动/panic；无 unwind 仅当目标/ABI 允许）。
+- host 静态 CRT/动态 UCRT/自定义最小运行时为明确取舍（D53 自包含 vs 体积）；不默认牺牲零依赖；`lanc.exe` PE 图标=C+4 已知限制，非生成程序 ZRG 范围。
+- 未用运行时=0；审计/最低界见 15/22；GAP-34 OPEN。
 ## 13.4 表格与文法
 
 ### 13.4.1 分层 API 矩阵

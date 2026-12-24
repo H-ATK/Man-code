@@ -1,5 +1,8 @@
 # Man 语言开发 · 待修清单（修复 AI / 支线；2026-12-23 17:35 开工；清单冻结）
 
+> **2026-12-24 D169/D170 当前**：全体 AI 暂停（恢复需用户明确指令）；C+4 内部候选已构建/归档（非 release-ready；Linux clean VM/final acceptance pending）；**ZRG-01/GAP-34（零多余生成）为 D170 用户新增横切硬约束；恢复后主线先审计已写完的，再推 R23；不在本轮启动**；本文件以下 FI/C+3/F-02/F-03 等为 2026-12-23 快照，当前状态以 `HANDOFF.md`/`AGENTS.md`/manifest 为准。
+
+
 
 > **发布冻结（D124/D125；用户 2026-12-23）**：Man 语言彻底弄完（1.0 全部设计清单+全部门+全部测试/验收+用户明确同意）之前**不上传 Release 包**（不建/不更新 GitHub Release/dev-latest/pre-release/Assets）；内部测试包仅本地；其他 GitHub 正常。
 

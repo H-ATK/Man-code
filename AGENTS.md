@@ -2,7 +2,7 @@
 
 > 2026-12-22 Lead 整理：只保留当前有效规则；旧进度、重复 D 通知、旧 Lead 留言已删（历史见 git 历史）。**决策全文以 `设计文档/19` 为准**，本文只做当前口径索引。
 > 许可证：**MITNC-1.0（MIT + NO CLAUDE，SPDX `LicenseRef-MITNC-1.0`）**，见根目录 `LICENSE`；属 source-available，不是 OSI 开源/FSF 自由软件；排除 Anthropic。
-> ▶ **2026-12-24 14:1x 当前（D140–D169；历史见 git/19）**：**全体 AI 本轮结束后暂停（用户 13:53/13:5x「让所有ai本轮结束后先暂停。shell跑完了」；恢复需明确指令）**：主线停在 **B6-R22**（`a62031e6`；门 910.1s/1796；**CI run 51517506048 success + 回填 `fee5bfc9` → R22 clean 收口**；R23–R40 未启动）；**IR-42/IR-41 CLOSED_BY_REVIEW；FI-FIND-05 关闭**；B04 fixed-build/C+4 EXECUTED_VERIFY；29FI 28/1；readiness c3 4/24；**v27 42/CLOSED 26/OPEN 7（P0 3：IR-01/02/03；P1 0；P2 4）**；**C+4 内部候选：pinned `7539ff37`；archive `candidate-c4-7539ff37`（10 items/35 文件；audit/provenance OK）；Windows clean VM P20b+图标 PASS 4/4；C+4 29FI 28/1；Linux clean VM phase2 PENDING；最终验收 pending；非 release-ready；不发布**；repair task-47 completed；verify task-48 in_progress（Linux pending）；independent P21c completed；C+3/C+2 未动、C+3 冻结；R20 HOLD；发布冻结；无 Release/dev-latest；P0 不 waiver；L2；Gate-L 未过；1.0 未完成。
+> ▶ **2026-12-24 15:5x 当前（D140–D170；历史见 git/19）**：**全体 AI 暂停（用户 13:53/13:5x；D169；恢复需明确指令）**；主线停 **B6-R22 clean 收口**（`a62031e6`；门 910.1s/1796；CI `51517506048` success + 回填 `fee5bfc9`；R23–R40 未启）；IR-42/IR-41 CLOSED_BY_REVIEW；B04 fixed-build/C+4；29FI 28/1；readiness 4/24；**v27 42/CLOSED 26/OPEN 7（P0 3：IR-01/02/03；P1 0；P2 4）**；**C+4 内部候选：pinned `7539ff37`；archive `candidate-c4-7539ff37`（audit/provenance OK）；Windows clean VM P20b+图标 PASS 4/4；Linux clean VM/final acceptance/docs 同步 pending；非 release-ready；不发布**；**D170：ZRG-01 零多余生成（GAP-34；不改语言；不新增 Gate；GAP-34 未关闭不得签核）+ 设计清单审查（`docs/l9.5/design-list-review-2026-12-24.md`）+ OQ-SCOPE-01 待用户裁决 + 恢复后主线先审计已写完的、不推 R23**；C+3/C+2 未动/C+3 冻结；R20 HOLD；发布冻结；无 Release/dev-latest；P0 不 waiver；L2；Gate-L 未过；1.0 未完成。
 
 
 ## 0. 先读什么
@@ -22,7 +22,8 @@
 - **顺序**：先完成主线核心；其他线路在主线上线后按 D72 阶段推进；不抢主线 P0/资源；**BOMB-01 既有 Must 不删；D112 默认应用/白名单（BOMB-APP6..8）与 D113 桌面外壳/品牌开机（BOMB-UI6/7）作为新 Must 追加（用户 2026-12-23 新增）**。
 - **硬平台/硬件边界保留**：8/16 位、XT/AT、macOS host/target、Windows 内核驱动/反作弊、WebView/Electron、C++ ABI/动态加载、通用 Web/后端/云原生；**Xtensa 由 D109 改为 Tier 3 规划（厂商工具链/MIR→C 优先、先 spike、不入 Gate-L/1.0 must、语言零改动；ESP32/S3 先、S2/ESP8266 另列；不承诺全部 Xtensa）**；通用宏/L10 纳入 1.0 但不塞入语言核心。**服务器产品线/服务器完整栈/服务器 profile 已由 D108 从设计文档与 1.0 删除**；只保留 std/Pure 内部必需系统基础；**1.0 = Gate-L + 其余设计清单项（服务器除外，其余无排除项）**；聚焦嵌入式+独立生态。
 - **Android 相关设计/清单已彻底删除**：不再有 Android native/`.so`/JNI/NDK/`cdylib`/JNI 属性/Android 工程/测试/验收条目；不得恢复/写回。编辑器文档中的 Android Studio 风格/主题仅指 IDE 视觉交互参照，不是 Android 目标。
-- **当前阶段（2026-12-24 14:1x）**：**全体 AI 本轮结束后暂停（用户 13:5x）**；主线停 R22 clean 收口（CI success/回填 fee5bfc9；R23 未启）；C+4 内部候选 archive/Windows clean VM PASS 4/4/audit OK；Linux clean VM/final acceptance/docs 同步 pending；C+3 冻结；不发布；P0 不 waiver；L2；恢复需用户明确指令。
+- **ZRG-01 零多余生成（D170；用户 2026-12-24；GAP-34）**：**每个环节不得生成任何情况下都不会用到的字节/产物**；只删“任何合法输入/入口/导出/环境都不会用到”的（死代码/未引用数据/未用 CRT/运行时/debug/重复/非 ABI 空隙）；**可达冷/错/panic/边界/溢出检查/drop/FFI/导出/ABI/loader 必留**；不按覆盖率/体积猜删；不改语言方向/特性/语义/ABI；不新增 Gate/不改 9 条编号；release 无 debug/debug CRT/符号/PDB；每目标最低界 + 静态/动态审计；`GAP-34` 未关闭不得签核 1.0/Gate-L；**恢复后主线先审计已写完的，不推 R23**；详见 `设计文档/01` §4.4、`15` §3.11、`17` §3.6.4、`22` GAP-34、`docs/l9.5/design-list-review-2026-12-24.md`。
+- **当前阶段（2026-12-24 15:5x）**：**全体 AI 暂停（用户 13:53/13:5x；D169；恢复需明确指令）**；主线停 B6-R22 clean 收口（CI success/回填 fee5bfc9；R23 未启）；C+4 内部候选 archive/Windows clean VM PASS 4/4；Linux clean VM/final acceptance/docs 同步 pending；**D170：ZRG-01/GAP-34 写入设计清单 + 设计清单审查 + 恢复后主线先审计已写完的、不推 R23**；OQ-SCOPE-01 待用户裁决；C+3 冻结；不发布；P0 不 waiver；L2。
 - **战略聚焦（D108，2026-12-23 用户）**：**服务器线路已从设计文档/1.0/路线图删除**（服务器应用/Web/后端/云原生、服务器完整栈 GAP-27、服务器 profile、服务器系统软件产品线）；只保留 std/Pure 内部必需系统基础；**聚焦嵌入式 + 独立生态**；**嵌入式仍不支持 8/16**，32/64 为主，优先便宜 32 位 MCU（Cortex-M0+/M3/M4/M7/M33、RISC-V RV32）与 64 位；**Xtensa 纳入 Tier 3 规划**（D109；厂商工具链/MIR→C 优先、先 spike、不入 Gate-L/1.0 must；ESP32/S3 先、S2/ESP8266 另列；不承诺全部；语言零改动）；**XT/AT 仍硬边界**；详见 19 D108/D109。
 
 ### 关键决策索引（全文 19 章）
@@ -42,6 +43,7 @@
 | D110/D111 | Pure CLI/凭据/改密（每窗口 step-up/TPM 密封/Argon2id/改密带外）；文件索引 DB（默认关）、安全组（本地）、可疑痕迹、IP 国家风险 | 19 §4.33–§4.34；Pure 14/22/13 |
 | D112 | Pure 默认应用：Firefox（隔离 Linux VM/PCK，非原生；原生移植不承诺；自研浏览器后置/不进 1.0=后续新项、非既有清单排除）、图片查看/编辑、视频播放；目录/构建白名单（文件与执行保护，不是网络安全组）**（用户 17:1x 已确认两项口径）；BOMB-APP6..8 追加 Must** | 19 §4.35；Pure 23/24/22 §13.4；BOMB-APP6..8 |
 | D144 | **IR-40 残留 R1–R5 修复**（P18 复核 `58308012` 不关闭）：R2–R5 已修（HANDOFF L3/L49/L81 历史、L46 C+3 冻结；AGENTS L5 40 发现 v17；manifest gates/install/ci/candidate_c2）；**R1 未生效（匹配错）——P18b 发现，D145 修复**；**IR-40 仍 OPEN 待 P18c**；不产品/不改 F-04 结论；不发布；P0 不 waiver；L2 | 19 §4.67 |
+| D170 | **ZRG-01 零多余生成写入设计清单 + 设计清单审查 + 恢复后主线先审计（用户 2026-12-24）**：只删任何情况下都不会用到的字节；可达冷/错/panic/检查/FFI/导出/ABI/loader 必留；不改语言；不新增 Gate；GAP-34（1.0/Gate-L 横切硬约束，未关闭不得签核）；落点 01 §4.4/12 §12.3.11/13 §13.3.11/14 §3.9/15 §3.11/17 §3.6.4/22 GAP-34/BOMB-L6/STAB7；审查报告 `docs/l9.5/design-list-review-2026-12-24.md`；**OQ-SCOPE-01（1.0 全清单 vs BOMB 发射后项）待用户裁决**；**恢复后主线先审计已写完的、不推 R23**；C+3/C+2 不动；不发布；P0 不 waiver；L2；D169 暂停继续 | 19 §4.93 |
 | D169 | **全体 AI 本轮结束后暂停（用户 13:53/13:5x「让所有ai本轮结束后先暂停。shell跑完了」）**：主线停 **B6-R22 clean 收口**（`a62031e6`；门 910.1s/1796；CI run 51517506048 success + 回填 `fee5bfc9`；R23–R40 未启动）；repair task-47 completed（C+4 archive 已落）；verify task-48 in_progress（Windows P20b+图标 PASS 4/4、audit 24/24、29FI 28/1、readiness 4/24；Linux clean VM phase2 pending）；independent P21c `734bc8d6` completed；**C+4 内部候选：pinned 7539ff37；archive candidate-c4-7539ff37（35 文件/724,215,396B；10 items；audit/provenance OK；installer 9fd24720…）；Windows clean VM P20b+图标 PASS 4/4；C+4 29FI 28/1；非 release-ready；Linux clean VM/final acceptance/docs C+4 sync pending**；C+3/C+2 未动/C+3 冻结；R20 HOLD；发布冻结；无 Release/dev-latest；P0 不 waiver；L2；v27 42/CLOSED 26/OPEN 7（P0 3）；**恢复需用户明确指令** | 19 §4.92 |
 | D167 | **启动 C+4 内部候选（用户 13:3x“按你的建议来”）**：不发布、不重打 C+3、发布冻结；C+3 E4 9b504a93 冻结；C+4 非 release-ready；范围=当前主线 B6 R1–R22（R21/R22；GAP-03 OPEN）+ D153 图标（安装器/快捷方式/打包；lanc.exe PE 图标已知限制）+ B04 installer fix；R20 HOLD；不含 R23+；R-03/R-11 延后；**pinned base=R22 `a62031e6` + R22 CI/backfill（run 51517506048；待回填；Lead 公布 head）**；`docs/l9.5/candidate-c4-decision-2026-12-24.md`；repair task-47、verify task-48、independent task-44 P21c；docs 后续；C+3/C+2 不动；无 Release/dev-latest；P0 不 waiver；L2 | 19 §4.90 |
 | D166 | **P21b 后 docs/verify 同步（task-45/46）**：verify `197b3a70`（IR-42/IR-41 CLOSED、B04 fixed-build、29FI 28/1、readiness 4/24；R22 CI 待；R20 HOLD）；docs `11fb1112`（20 文件；IR-42/IR-41 CLOSED、B04 fixed-build、29FI 28/1、v26、R22/R23 同步；GL-05/06/07 未关闭；R-03/R-11 仍在；binary_stale 瞬态）；**当前 HTML 317,442/`3e1ec92a…`**（Lead 核；md 141,460；归档 7 份全 MATCH；增量待 P21c/Lead）；示例 34/34、教程 19/19、片段 33/33（-p21b 快照）；R22 CI run 51517506048 待回填、R23 待续；**C+4 待用户决定**；C+3 冻结；不发布；P0 不 waiver；L2 | 19 §4.89 |
@@ -100,8 +102,8 @@
 
 ## 2. 角色与写入规则
 
-- **Lead**：计划/设计/评审/验收/文档；**不写 Man 代码**。当前 Lead 负责 AI 规则/交接/规划文档整理与 D93–D113 文档落地。
-- **主线 AI**：Gate-L 主线代码/测试/证据；当前 **B6-R16/40（688ca501；门尝试1 通过 750.2s/1790/0/6/146+QEMU 8/8；CI 待回填；R17 待续）**；见 `docs/l9.5/mainline-40-rounds-2026-12-23-b6.md`/HANDOFF；**主线优先、唯一 core writer（D142）**；全量门/锁中其他线只读。**修复 AI**：只修；当前无待修 bug/待命；FI-FIND-01/02 已由 P11 CLOSED_BY_REVIEW；候选 C+3=`9b504a93` 已冻结（内部候选/非 release-ready）；B6 不入候选；F-04 带限制关闭；门中只读。
+- **Lead**：计划/设计/评审/验收/文档；**不写 Man 代码**。当前 Lead 负责 AI 规则/交接/规划文档整理与 D93–D170 文档落地。
+- **主线 AI**：Gate-L 主线代码/测试/证据；当前 **B6-R22 clean 收口（a62031e6；门 910.1s/1796；CI 51517506048 success + 回填 fee5bfc9；R23–R40 暂停；恢复后先审计已写完的、不推 R23）**；见 `docs/l9.5/mainline-40-rounds-2026-12-23-b6.md`/HANDOFF；**主线优先、唯一 core writer（D142）**；全量门/锁中其他线只读。**修复 AI**：只修；当前无待修 bug/待命；FI-FIND-01/02 已由 P11 CLOSED_BY_REVIEW；候选 C+3=`9b504a93` 已冻结（内部候选/非 release-ready）；B6 不入候选；F-04 带限制关闭；门中只读。
 - **并行 AI-1 `docs-delivery`**（用户 2026-12-22 批准；`task-1`）：GL-05/06/07 + COMMON-01 文档/交付；只写 `docs/manual/**`、`docs/l7/dogfood-*`、`dogfood/**`、`docs/l9.5/gl-05/06/07/common-01/parallel-docs-*`、`scripts/manual-*`/`contract-*`；不碰核心/共享/主线 WIP；需要核心/CI 改动写请求给 Lead。
 - **并行 AI-2 `verify-release`**（`task-2`）：GL-09/10/11d + 安装/CI/Linux/真机验证；只写 `docs/l9.5/gl-09/10/11d/verify/release/parallel-verify-*`、`scripts/verify-*`/`linux-verify-*`/`install-verify-*`；不碰核心/共享/CI workflow；需要核心/CI 改动写请求给 Lead。
 - **独立评审 AI `independent-review`**（用户 2026-12-22 批准；`task-6`）：Gate-L/1.0 就绪度与证据 L2/L3 独立审计；**只读**，只写 `docs/l9.5/independent-review-*`；不实现、不改被审对象；独立于主线/docs/verify；向 Lead 汇报。
@@ -119,6 +121,7 @@
 - **Gate-L（语言）→ Gate-E（编辑器）→ Gate-S（Pure）**；Gate-L 未过不写编辑器/UI/驱动/Pure 实现；Gate-E 未过不写驱动/嵌入式 UI/Pure/ISO B0 实现。
 - **主线核心先**（P0 GAP-03/07/25、GL-11、真机/性能/手册/dogfood/契约等）；**其他线路后**（嵌入式 post-Gate-E、编辑器 Gate-E、Pure Gate-S、兼容/包验证等；服务器线路已删除 D108）；**聚焦嵌入式（32/64；仍不支持 8/16）+ 独立生态（Pure/Man-App/编辑器/UI/驱动/工具链/包）**；全部在 1.0 内完成。
 - **不新增 Gate、不新增语言语法/第六模式/方言**；**BOMB-01 既有 Must 不删；D112（BOMB-APP6..8）/D113（BOMB-UI6/7）新增 Must（用户要求）；其他不静默加 must**；对外不写“1.0 已发布/可用/已采用”。
+- **恢复后先审计再推轮（D170；用户 2026-12-24）**：恢复后**主线先不推 R23–R40**；先审计已写完的设计清单/设计文档/实现与证据（OQ-SCOPE-01、过期状态、ZRG-01 基线、GAP、C+4 pending 等），审计报告/修复经 Lead 确认后再推 R23。**不改语言方向/特性/语义；ZRG-01 为用户追加横切硬约束（不新增 Gate）。**
 
 ## 4. 四条要求与红线（D73–D75/D90）
 
