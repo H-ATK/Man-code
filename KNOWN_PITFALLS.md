@@ -157,10 +157,17 @@
 - **回归**：`crates/lanc/tests/const_array_len.rs`（17 负例）、`crates/lanc/tests/const_len_expr.rs`（表达式正例 + 22 负例）、`l-types` 单测、`const_eval_ops.rs`/`const_eval_float_cast.rs`（共享语义）、`grammar_contract`（G-S-27..30）。
 - **证据**：`docs/l9.5/gl-11a-const-array-len-2026-12-19.md`、`docs/l9.5/gl-11a-const-len-expr-2026-12-19.md`、21 §253/§254。
 
+## P-204（B7-R11，新 P0/IR-55 候选）：`*vec_get(v, idx)` 临时读与元素借用互斥（IR-54 读侧）
+- **缺陷（FN；rustc 拒 IndexMut/别名读）**：`let t = *vec_get(sv.v,0)` while q on [0]（ID）、动态下标 `*vec_get(sv.v, idx)` while 容器有 q（ID4）旧均 exit 0；根因：`vec_get` 临时 `&mut` 无 provenance，读 `tmp.*` 不查容器 q；与 HF（`*sv.v[0]` 同元素读已拒）不一致。
+- **修**：扫描期 `scan_vecget_root[(bi,si)] = (容器根, 元素基 root)`（VecGet 常量下标按 field_base 解析）；运行期 `vecget_container/vecget_elem`；读 `tmp.*`（`Rvalue::Use(src)` 且 src 首投影 Deref）——同元素 q（`fd.root==元素基`）→ 拒「同一元素」；动态下标（无解析）且容器有 q → 拒「动态下标临时读」；兄弟常量读允。
+- **坑**：① 只拒「同元素常量 / 动态未知」，兄弟常量读保留（R1/EA/FC 语义）；② 动态下标可被 const_local_value 解析时按常量处理（ID3 idx=1 常量→兄弟允）；③ 写侧由 R10 处理（容器任一 q 即拒）；④ `g(*vec_get(v,0))` 直接实参读未走此检查（记录）；⑤ 计数：borrow 80→81、tests 1813、snapshot 1817/6/1811/1813、B2 81、manifest 1813；⑥ 新 P0 待 Lead/independent 登记（暂记 IR-55 候选）；IR-54/53/52/48..51 候选待登记；IR-47 已 CLOSED（P26 80d14220/v36）；R23–R28/B7-R1..R11 不进 C+4。
+- **测试**：`vec_get_read_element_borrow_conflict`（2 拒+4 允）；borrow 81/81；closure 7/7；dyn_storage 3/3；R-12 11/11（binary sha `1611BD99…`）；示例 19 正确；16 套件全绿；checks vec_ 38 过；clippy 通过。
+- **位置**：`crates/l-borrow/src/check.rs`、`crates/lanc/tests/borrow_soundness.rs`；证据 `docs/l9.5/ir-55-r11-vec-get-read-conflict-2026-12-25.md`；21 §440；B7 台账 R11。
+
 ## P-203（B7-R10，新 P0/IR-54 候选）：经元素引用/`vec_get` 临时写 Vec 元素 while 容器有活跃元素借用
 - **缺陷（FN；rustc 拒 IndexMut/借写）**：`*vec_get(sv.v,0)=6`/`*vec_get(sv.v,1)=6` while q（HE/HC）、`*sv.v[0]=6` while q on [1]（FB）、`*sv.v[1]=6` while q on [0]（IC）旧均 exit 0；根因：① `vec_get` 临时 `&mut` 无 provenance，写 `tmp.*` 不查容器 q；② 经元素引用写 `sv.v[...].*` 时 `map_read_place` 排除自身槽事实、不查容器其他元素 q 事实；FA 旧已拒。
 - **修**：① `vec_elem_temps: HashMap<temp, container_root>`（Vec 元素/`vec_get` 复制出的临时 `&mut`）——经临时写 `tmp.*` 时容器有活跃 q → 拒「不能通过元素临时 `&mut` 写元素」；② `check_write_place` fallback：写场所含 Deref 且首个 Index 前有 Vec 字段 → 容器有活跃 q → 拒（`无法写入`）。数组字段不记（`sa.a[...]` 保持允；rustc 允）。
-- **坑**：① 数组 sibling 元素写 `*sa.a[0]=6` 必须保持允（rustc 允；只记 Vec 字段）；② 读路径不改（兄弟读 EA 允；ID `*vec_get` 读仍允，记录）；③ 不能用 `&&` 后 `.then_some` 不括号（运算符优先级；编译错）；④ q 死后写允（q 事实不在 state）；⑤ 计数：borrow 79→80、tests 1812、snapshot 1816/6/1810/1812、B2 80、manifest 1812；⑥ 新 P0 待 Lead/independent 登记（暂记 IR-54 候选）；IR-53/52/48..51 候选待登记；IR-47 已 CLOSED（P26 80d14220/v36）；R23–R28/B7-R1..R10 不进 C+4。
+- **坑**：① 数组 sibling 元素写 `*sa.a[0]=6` 必须保持允（rustc 允；只记 Vec 字段）；② 读路径不改（兄弟读 EA 允；ID `*vec_get` 读仍允，记录）；③ 不能用 `&&` 后 `.then_some` 不括号（运算符优先级；编译错）；④ q 死后写允（q 事实不在 state）；⑤ 计数：borrow 79→80、tests 1812、snapshot 1816/6/1810/1812、B2 80、manifest 1812（ID 读已由 **B7-R11** 修复，见 P-204）；⑥ 新 P0 待 Lead/independent 登记（暂记 IR-54 候选）；IR-53/52/48..51 候选待登记；IR-47 已 CLOSED（P26 80d14220/v36）；R23–R28/B7-R1..R10 不进 C+4。
 - **测试**：`vec_elem_write_through_ref_while_borrowed`（5 拒+5 允）；borrow 80/80；closure 7/7；dyn_storage 3/3；R-12 11/11（binary sha `44FF1149…`）；示例 19 正确；16 套件全绿；checks vec_ 38 过；clippy 通过。
 - **位置**：`crates/l-borrow/src/check.rs`、`crates/lanc/tests/borrow_soundness.rs`；证据 `docs/l9.5/ir-54-r10-vec-elem-ref-write-2026-12-25.md`；21 §439；B7 台账 R10。
 

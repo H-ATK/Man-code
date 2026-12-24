@@ -618,11 +618,16 @@ fn check_fn(f: &MirFn, types: &TypeTable, diags: &mut Vec<Diagnostic>) {
     //（`*sv.v[0]=6`、`*vec_get(sv.v,0)=6`）时若容器有活跃元素借用 q → 拒（R1 兄弟根写拒 / rustc IndexMut 语义；
     // 修 HE/FB 旧允 FN）。数组字段不记（数组元素 disjoint，rustc 允兄弟写）。
     let mut vec_elem_temps: HashMap<u32, u32> = HashMap::new();
+    // B7-R11：`vec_get` 临时 → 容器根 / 元素基 root（扫描期提示）；读 `*tmp` 时同元素 q 互斥。
+    let mut vecget_container: HashMap<u32, u32> = HashMap::new();
+    let mut vecget_elem: HashMap<u32, u32> = HashMap::new();
     // B7-R6：记录每个 `Ref` 创建点在**扫描期（程序点）**的字段/元素基解析结果。
     // 修 R5 记录的 S4/K14 保守 FP：`q=&mut *sa.a[0]` 早于 `sa.a=[&mut y,&mut w]` 时，创建期若查
     // **最终** field_base 会把 q 错挂到新根 y（与替换后的新事实 root=y 假冲突 → 拒合法代码）；
     // 扫描期 field_base 是 q 所在程序点的正确映射（旧根 z1），创建期优先用该提示。
     let mut scan_ref_base: HashMap<(usize, usize), (u32, RefBase)> = HashMap::new();
+    // B7-R11：`vec_get(v, idx)` 在扫描期（程序点）的容器根与元素基 root——用于 `*vec_get(...)` 同元素读与 q 互斥。
+    let mut scan_vecget_root: HashMap<(usize, usize), (u32, u32)> = HashMap::new();
     for (bi, block) in f.blocks.iter().enumerate() {
         for (si, stmt) in block.stmts.iter().enumerate() {
             let Statement::Assign { place, value } = stmt else {
@@ -639,6 +644,33 @@ fn check_fn(f: &MirFn, types: &TypeTable, diags: &mut Vec<Diagnostic>) {
                         let key = key_from_projections(&rp.projections[..dpos], f);
                         if let Some(hb) = field_base.get(&(rp.local.0, key)) {
                             scan_ref_base.insert((bi, si), (rp.local.0, hb.clone()));
+                        }
+                    }
+                }
+            }
+            if let Rvalue::VecGet { vec, index, .. } = value {
+                let all_fields = vec
+                    .projections
+                    .iter()
+                    .all(|p| matches!(p, Projection::Field { .. }));
+                if all_fields {
+                    let cidx = match index {
+                        Operand::Constant(l_mir::mir::ConstValue::Int { value, .. }) => {
+                            Some(*value)
+                        }
+                        Operand::Copy(p) | Operand::Move(p) => const_local_value(f, p.local.0),
+                        Operand::Constant(_) => None,
+                    };
+                    if let Some(i) = cidx {
+                        let mut key: Vec<Segment> = Vec::new();
+                        for p in &vec.projections {
+                            if let Projection::Field { name, .. } = p {
+                                key.push(Segment::Field(name.clone()));
+                            }
+                        }
+                        key.push(Segment::Field(format!("#{i}")));
+                        if let Some(hb) = field_base.get(&(vec.local.0, key)) {
+                            scan_vecget_root.insert((bi, si), (vec.local.0, hb.root));
                         }
                     }
                 }
@@ -2955,6 +2987,12 @@ fn check_fn(f: &MirFn, types: &TypeTable, diags: &mut Vec<Diagnostic>) {
                             match value {
                                 Rvalue::VecGet { vec, .. } => {
                                     vec_elem_temps.insert(tl, vec.local.0);
+                                    vecget_container.insert(tl, vec.local.0);
+                                    if let Some((c, er)) = scan_vecget_root.get(&(bi, si)) {
+                                        if *c == vec.local.0 {
+                                            vecget_elem.insert(tl, *er);
+                                        }
+                                    }
                                 }
                                 Rvalue::Use(src) if !src.projections.is_empty() => {
                                     // 仅当场所在字段链在首个 Index 前出现 Vec 字段 → Vec 元素（数组字段不记）。
@@ -3014,6 +3052,59 @@ fn check_fn(f: &MirFn, types: &TypeTable, diags: &mut Vec<Diagnostic>) {
                                         ),
                                     ),
                                 );
+                            }
+                        }
+                    }
+                    // B7-R11：`*vec_get(v, idx)` 经临时**读**——同元素 q（或动态下标未知）→ 拒（ID；
+                    // 与 `*sv.v[0]` 同元素读被拒 HF 一致；兄弟常量读 EA/FC 仍允）。
+                    if let Rvalue::Use(src) = value {
+                        if !src.projections.is_empty()
+                            && matches!(src.projections.first(), Some(Projection::Deref { .. }))
+                        {
+                            if let Some(&container) = vecget_container.get(&src.local.0) {
+                                let same = vecget_elem.get(&src.local.0).copied();
+                                if let Some(&qid) = state.iter().find(|&&id| {
+                                    let fd = &facts[id];
+                                    let Some(h) = fd.holder else {
+                                        return false;
+                                    };
+                                    h != src.local.0
+                                        && f.locals.get(h as usize).is_some_and(|l| {
+                                            matches!(types.data(l.ty), l_types::TyData::Ref { .. })
+                                        })
+                                        && fd.root != container
+                                        && fd.ancestors.first() == Some(&container)
+                                        && match same {
+                                            Some(er) => fd.root == er,
+                                            None => true,
+                                        }
+                                }) {
+                                    let msg = if same.is_some() {
+                                        format!(
+                                            "不能经 `vec_get` 临时读被借用的同一元素（`{}`）：它正被 `{}` 借用；改用 `&mut *v[i]` 重借用或先结束借用",
+                                            render_place(src, f),
+                                            facts[qid].render()
+                                        )
+                                    } else {
+                                        format!(
+                                            "不能经 `vec_get` 动态下标临时读（下标未知）：容器正被 `{}` 借用；先把下标取为常量或结束借用",
+                                            facts[qid].render()
+                                        )
+                                    };
+                                    record(
+                                        &mut found,
+                                        Some(
+                                            Diagnostic::error(
+                                                codes::BORROW_CONFLICT,
+                                                f.span,
+                                                msg,
+                                            )
+                                            .with_help(
+                                                "元素借用活跃期间不能经 `vec_get` 临时读被借用元素；兄弟元素常量读仍允许（R1 语义）",
+                                            ),
+                                        ),
+                                    );
+                                }
                             }
                         }
                     }

@@ -3012,3 +3012,62 @@ fn vec_elem_write_through_ref_while_borrowed() {
         &format!("{build}    *vec_get(sv.v, 0usize) = 6i64\n    return 0\n}}\n"),
     );
 }
+
+// ---------------------------------------------------------------- B7-R11（新发现 P0 候选，IR-55 候选；IR-54 读侧）：`*vec_get(v, idx)` 临时读与元素借用互斥
+/// B7-R11（B7 十一轮边界探测；R10 `83930562` 代码；rustc 1.100.1 拒 IndexMut/别名读）：
+/// **元素借用活跃期间不能经 `vec_get` 临时读被借用元素**——`let t = *vec_get(sv.v, 0)` while q on [0]
+/// （ID）、动态下标 `*vec_get(sv.v, idx)` while 容器有 q（ID4）旧均 exit 0（FN；经 `vec_get` 复制出的
+/// `&mut` 临时与 q 别名读；`*sv.v[0]` 同元素读 HF 旧已拒 → 读侧不一致）。根因：`vec_get` 临时无 provenance，
+/// 读 `tmp.*` 不查容器 q；动态下标无法确定元素 → 保守。
+/// 修：扫描期 `scan_vecget_root[(bi,si)] = (容器根, 元素基 root)`（`vec_get(v, const i)` 按 `field_base`
+/// 解析）；运行期 `vecget_container/vecget_elem`：`*tmp` 读时——同元素 q（root==元素基）→ 拒「同一元素」；
+/// 动态下标（无解析）→ 拒「动态下标临时读」；兄弟常量读（root 不同）→ 允（R1/EA/FC 语义）。
+/// 允许：兄弟元素常量读（q on [0] 读 [1]；q on [1] 读 [0]）、q 死后读、其它容器读。
+#[test]
+fn vec_get_read_element_borrow_conflict() {
+    let rej = |name: &str, src: &str, needle: &str| {
+        let s = format!("{HEADER}\n{src}");
+        let (ok, err) = check(name, &s);
+        assert!(!ok, "[{name}] 应被拒绝：\n{s}");
+        assert!(
+            err.contains("E-BORROW-CONFLICT") && err.contains(needle),
+            "[{name}] 应含 E-BORROW-CONFLICT/{needle}：{err}"
+        );
+    };
+    let acc = |name: &str, src: &str| {
+        let s = format!("{HEADER}\n{src}");
+        let (ok, err) = check(name, &s);
+        assert!(ok, "[{name}] 不应被拒绝：{err}\n{s}");
+    };
+    let st = "struct SV {\n    v: Vec<&mut i64>\n}\n";
+    let build = format!("{st}fn main() i64 {{\n    let mut z1: i64 = 3i64\n    let mut z2: i64 = 4i64\n    let mut sv = SV(vec_new())\n    vec_push(sv.v, &mut z1)\n    vec_push(sv.v, &mut z2)\n");
+    // ID：同元素 `*vec_get(sv.v,0)` 读 while q on [0] → 拒
+    rej(
+        "b7r11_vec_get_read_same_elem",
+        &format!("{build}    let q: &mut i64 = &mut *sv.v[0]\n    let t: i64 = *vec_get(sv.v, 0usize)\n    *q = 7i64\n    return t\n}}\n"),
+        "被借用的同一元素",
+    );
+    // ID4：动态下标读 while q 活 → 拒（下标未知，保守）
+    rej(
+        "b7r11_vec_get_read_dynamic_idx",
+        &format!("{build}    let mut idx: usize = 0usize\n    let mut flag: bool = true\n    if flag {{\n        idx = 1usize\n    }}\n    let q: &mut i64 = &mut *sv.v[0]\n    let t: i64 = *vec_get(sv.v, idx)\n    *q = 7i64\n    return t\n}}\n"),
+        "动态下标临时读",
+    );
+    // 允许：兄弟元素常量读（q on [0] 读 [1]；q on [1] 读 [0]）、q 死后读、其它容器读
+    acc(
+        "b7r11_vec_get_read_sibling_1_allowed",
+        &format!("{build}    let q: &mut i64 = &mut *sv.v[0]\n    let t: i64 = *vec_get(sv.v, 1usize)\n    *q = 7i64\n    return t\n}}\n"),
+    );
+    acc(
+        "b7r11_vec_get_read_sibling_0_allowed",
+        &format!("{build}    let q: &mut i64 = &mut *sv.v[1]\n    let t: i64 = *vec_get(sv.v, 0usize)\n    *q = 7i64\n    return t\n}}\n"),
+    );
+    acc(
+        "b7r11_vec_get_read_q_dead_allowed",
+        &format!("{st}fn main() i64 {{\n    let mut z1: i64 = 3i64\n    let mut sv = SV(vec_new())\n    vec_push(sv.v, &mut z1)\n    let q: &mut i64 = &mut *sv.v[0]\n    *q = 1i64\n    let t: i64 = *vec_get(sv.v, 0usize)\n    return t\n}}\n"),
+    );
+    acc(
+        "b7r11_vec_get_read_other_vec_allowed",
+        &format!("{st}fn main() i64 {{\n    let mut z1: i64 = 3i64\n    let mut y1: i64 = 5i64\n    let mut sv = SV(vec_new())\n    let mut sw = SV(vec_new())\n    vec_push(sv.v, &mut z1)\n    vec_push(sw.v, &mut y1)\n    let q: &mut i64 = &mut *sv.v[0]\n    let t: i64 = *vec_get(sw.v, 0usize)\n    *q = 7i64\n    return t\n}}\n"),
+    );
+}

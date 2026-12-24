@@ -51,7 +51,7 @@ let q = &mut *sv.v[0]
 - **C+4（D178）**：冻结留档；暂不做 C+5；**R23–R28/B7-R1..R10 不进 C+4**；C+3/C+2 未动；R20 HOLD；无发布；L2；**D179/D180 范围**不变。
 
 ## 6. 边界（诚实）
-- 未改：ID `*vec_get(sv.v,0)` 同元素**读** while q 仍允（与 `*sv.v[0]` 同元素读被拒不一致；读路径未加 provenance）；`*vec_get(v,i)` 无 q 写允（顺序安全）；数组 sibling 元素写允（rustc 允）。
+- 未改：~~ID `*vec_get(sv.v,0)` 同元素**读** while q 仍允~~（已由 **B7-R11** 修复：同元素常量读/动态下标读拒；见 `ir-55-r11-vec-get-read-conflict-2026-12-25.md`）；`*vec_get(v,i)` 无 q 写允（顺序安全）；数组 sibling 元素写允（rustc 允）。
 - 保守：FB/IC（Vec sibling 元素写 while q）现拒（rustc 亦拒）；`*sv.v[0]=6` q 死后允（rustc 亦允）。
 - 未覆盖：HashMap/Box 元素引用（无此类 API/Box<&mut> 不支持）；`&&mut` 嵌套语法不支持；GAP-03 余项（FnOnce/迭代器/线程锁 SMP/ISR/SYN/条件 drop）。
 - **GAP-03 仍 OPEN**；GL-11c/GAP-07/25 仍 OPEN；**Gate-L NOT PASSED；1.0 未完成**；候选树不含 B7；无发布；P0 不 waiver；L2。
