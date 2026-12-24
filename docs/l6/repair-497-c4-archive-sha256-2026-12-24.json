@@ -1,0 +1,74 @@
+{
+    "schema":  "man-candidate-c4-archive/v1",
+    "generated_at":  "2026-12-24T05:57:05Z",
+    "candidate":  "C+4",
+    "release_identifier":  "7539ff37",
+    "commit":  "7539ff37ec5d92394510af6412a2b72883ec8d0b038bd9e731165bb5af0e5866",
+    "pinned_head":  "7539ff37ec5d92394510af6412a2b72883ec8d0b038bd9e731165bb5af0e5866",
+    "pinned_base":  "Lead D168 pinned head 7539ff37ec5d92394510af6412a2b72883ec8d0b038bd9e731165bb5af0e5866 (D167 state; contains R22 a62031e6bb402d11b0beaefc5f48e7b04fbea637d744409a9ce7790cb220415c + icon/B04 fixes + P21b closure/docs + C+4 decision; D168 status 9b99b395 not in source)",
+    "base_r22":  "a62031e6bb402d11b0beaefc5f48e7b04fbea637d744409a9ce7790cb220415c",
+    "r22_ci_run":  "51517506048",
+    "r22_ci_at_pin":  "pending/unconfirmed at pin (backfill docs-only, may land post-pin; NOT claimed success; if CI fails/red -\u003e abort/rebuild)",
+    "r22_backfill_commit":  "not observed at archive time (docs-only; record separately when landed)",
+    "scope":  "B6 R1-R22 (R21 IR-42 hotfix + R22 attribution closure; GAP-03/GL-11c OPEN) + D153 icon (installer/shortcuts/packaging; lanc.exe PE icon not embedded=known limitation) + B04 installer fix; R20 HOLD; excludes R23+; R-03/R-11 deferred",
+    "d153_icon_sha256":  "7b72b2282ad85a7a892fb6094382adbdc003e17e3aa0bd58a114cedf8e43709a",
+    "b04_fix":  "89e7dfbe",
+    "install_sh_sha256":  "38645def84d79e5476d32696fb871fb8a3419ebc6a94e2e71ed9c2cd2fb382a1",
+    "local_build":  true,
+    "release_run":  "local",
+    "is_release":  false,
+    "is_signed":  false,
+    "note":  "C+4 = internal candidate (D167): pinned head 7539ff37ec5d92394510af6412a2b72883ec8d0b038bd9e731165bb5af0e5866 (D167 state; contains R22 + D153 icon + B04 installer fix + P21b closure/docs); R20 HOLD/not backfilled; R23+ excluded; R-03/R-11 not included; local rebuild declared (not built by CI; run_id=local; no GHA run id/run_url); R22 CI run 51517506048: pending/unconfirmed at pin (backfill docs-only, may land post-pin; NOT claimed success; if CI fails/red -\u003e abort/rebuild); 10 items = 9 assets + release-provenance.json; install.sh is the 10th asset (tar unchanged, no installer inside); C+3 E4 9b504a93 frozen/not rebuilt; C+2 kept; non-release-ready/not released; no GitHub Release/dev-latest; clean VM verification/independent review pending",
+    "files":  [
+                  {
+                      "name":  "man-lang-0.1.0-x86_64-pc-windows-msvc-full.zip",
+                      "bytes":  153753123,
+                      "sha256":  "9dda7c0b02534b8e85b976e6269dd1f554758c4fc9ceea3c88bc199f755fbf46"
+                  },
+                  {
+                      "name":  "man-lang-0.1.0-x86_64-pc-windows-msvc-portable.zip",
+                      "bytes":  1947863,
+                      "sha256":  "e1442f4566d139b88455d95b082300f03ab9f7fbda2485c1e31e930f2eafe554"
+                  },
+                  {
+                      "name":  "ManLang-Setup-0.1.0-x64.exe",
+                      "bytes":  91416132,
+                      "sha256":  "9fd247203044a2ec603cf3e19995d6095afed859a5fbfbce0289f7277d096ed5"
+                  },
+                  {
+                      "name":  "man-lang-0.1.0-linux-x86_64-full.tar.gz",
+                      "bytes":  174204804,
+                      "sha256":  "3482de6732c91f0a775ccf3ea3f80730b848088fc5fa9b8425435dade8936393"
+                  },
+                  {
+                      "name":  "man-lang_0.1.0_amd64.deb",
+                      "bytes":  173015770,
+                      "sha256":  "230d823eeecb678d0acded5576f4514868fc991d5333a3f0b441a537a83ce82d"
+                  },
+                  {
+                      "name":  "man-lang-0.1.0-1.x86_64.rpm",
+                      "bytes":  129483238,
+                      "sha256":  "ca14c317c4c6f8b2e54a4664acdafdbe8a13047d3d6bfc27bb1454765aefda7c"
+                  },
+                  {
+                      "name":  "SHA256SUMS",
+                      "bytes":  592,
+                      "sha256":  "d9db2a238f8f879515ba3090ac927d5f333ffcebdc3a01ed9cb33a0e8bbbd5f3"
+                  },
+                  {
+                      "name":  "SHA256SUMS-linux",
+                      "bytes":  372,
+                      "sha256":  "c0afdbc532ea68867b5838701ce92582e671f885c3c88e0b6657aa2df753e634"
+                  },
+                  {
+                      "name":  "install.sh",
+                      "bytes":  33373,
+                      "sha256":  "38645def84d79e5476d32696fb871fb8a3419ebc6a94e2e71ed9c2cd2fb382a1"
+                  },
+                  {
+                      "name":  "release-provenance.json",
+                      "bytes":  12319,
+                      "sha256":  "ff1ce14f9af67aa806f73cd25f888163355da208e816cd4a612fed4be1588bd9"
+                  }
+              ]
+}

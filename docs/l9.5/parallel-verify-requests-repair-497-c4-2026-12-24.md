@@ -1,0 +1,25 @@
+# repair 497（task-47；C+4 内部候选构建/归档）→ verify / independent / Lead 事实与请求（2026-12-24）
+
+> 触发：用户 13:3x 批准 **C+4 内部候选**（D167）；Lead D168 pinned head = **`7539ff37ec5d92394510af6412a2b72883ec8d0b038bd9e731165bb5af0e5866`**（D167 state；含 R22 `a62031e6` + D153 图标 + B04 修 + P21b 闭环/docs + C+4 决策；D168 `9b99b395` 不在源码树；无 R23+）。**不发布、不重打 C+3、发布冻结；C+3 E4 `9b504a93` 冻结；C+2 保留；C+4 非 release-ready；P0 不 waiver；L2。**
+> 归档：`C:\Users\20823\Desktop\Man大文件\candidate-c4-7539ff37\`；证据 `docs/l6/repair-497-c4-internal-candidate-2026-12-24.md`、`docs/l6/repair-497-c4-archive-sha256-2026-12-24.json`；本线不代签。
+
+## 事实（供 verify task-48 / independent task-44 / Lead）
+
+- **pinned/worktree**：`C:\tmp\c4-tree`（detached）HEAD=`7539ff37…`；起点 clean；`a62031e6`/`f4668ab7`/`89e7dfbe`/`4c014919` 均为祖先；D168 `9b99b395` 未入树；无 R23+。
+- **R22 CI run `51517506048`**：**pin 时 pending/unconfirmed**（archive 生成 13:53–13:56 时未观察到回填；archive README/JSON 保留 pending-at-pin、未写 success）。**Post-pin（Lead 13:5x；origin `fee5bfc9`）**：run = **success（4 job 全绿）**；回填提交 **`fee5bfc9`**（docs-only；post-pin）；C+4 pinned 已含 R22 代码 → **无需重打**；archive 追加 `R22-CI-BACKFILL-POSTPIN.md`；**10 items/installer `9fd24720…` 未变**；archive audit 重跑 OK/findings=0。
+- **C+4 official full installer**：归档 `ManLang-Setup-0.1.0-x64.exe` —— **91,416,132B；sha256 `9fd247203044a2ec603cf3e19995d6095afed859a5fbfbce0289f7277d096ed5`**（pinned real full stage + real inno.iss；ISCC 107s；inno-smoke -Full ALL PASS 50 PASS；**非** TEMP full-fix `feb2fe1d…`；最终，不再重打）。
+- **其余产物**：full zip `9dda7c0b…`（153,753,123B，restage 后最终）；portable `e1442f45…`（1,947,863B）；tar `3482de67…`（174,204,804B；manifest.commit=pinned/llvm=23.1.7/files=15/entries 16；install.sh 不入 tar）；deb `230d823e…`（173,015,770B）；rpm `ca14c317…`（129,483,238B）；install.sh `38645def…`（33,373B）；`SHA256SUMS` 6 行/`SHA256SUMS-linux` 4 行；`release-provenance.json` local（assets=9/items_total=10/sums_ok/unlisted=0/run=local）。
+- **Archive/audit**：10 items + `ARCHIVE-SHA256.json`（`man-candidate-c4-archive/v1`）+ `ARCHIVE-README.md` + `LOCAL-BUILD.md` + build/smoke/icon/B04/audit/postprocess logs + `R22-CI-BACKFILL-POSTPIN.md`；artifacts audit Strict `OK/findings=0`；archive audit Strict `OK/findings=0`（extras unlisted-local）；10 items 对 ARCHIVE-SHA256/SHA256SUMS 复核 0 bad。
+- **验证（repair 本机）**：`inno-smoke -Full` 50 PASS（D153 canonical ico `7b72b228…`；Setup/unins/man.ico bitmap `e5f0438c…`；IconLocation/DisplayIcon；clean-PATH LLVM 23.1.7；doctor 0/0；零残留；installer 编译前后同 hash）；`inno-upgrade-smoke` ALL PASS；`inno-interrupt-recovery-smoke` ALL PASS（B04）；Linux tar+install.sh smoke PASS（install/doctor 0/0/corrupt `--force` rc1 拒绝/hello 0/0/0/0/user-keep 保留+uninstall 零残留）。
+- **C+4 clean Win11 P20b/图标（用户/Lead 运行）**：Lead 13:5x 报 **4/4 PASS**（Fresh/A/B/L + `-CheckIcons`；raw 归 verify/Lead）；repair 只读见到 `C:\ManVM\winfi-c4-p20b\mode-Fresh\summary.json` 13:54:35 PASS（installer sha `9fd24720…`）；**本线不代签/不写验收**。
+- **未完成/归他人**：verify task-48（clean Win11 P20b/图标复核、**Linux clean VM**、29FI/readiness C+4 重算、归档 audit、R22 CI/回填核）；independent task-44/P21c/P22；Lead 同步 manifest/HANDOFF/19/acceptance + C+4 验收/关闭口径；C+3 旧构建 B04 PARTIAL 保留、B04 fixed-build（非 C+3）→ C+4 需 clean VM 复核；E03 PARTIAL；R-03/R-11 未纳入；`lanc.exe` PE 图标未嵌入=已知限制；C+3 冻结；无 Release/dev-latest；`release.yml` 不放；不写 C+4 已验收/关闭/1.0/release-ready。
+- **C+3/C+2 未动**：C+3 `SHA256SUMS`=`98d3fd81…`（10/10 bad=0）；C+2 `88ff6f05…`（9/9）；构建前后一致；C+3 未重打。
+
+## 请求
+
+- **V-497-1（verify；clean Win11 P20b/图标复核，owner verify）**：用 C+4 official installer（archive `ManLang-Setup-0.1.0-x64.exe`；sha `9fd24720…`）复核 Fresh/A/B/L + `-CheckIcons`（单一 `unins000`、unins000.dat>1000B、reg/菜单 target=`unins000.exe`、卸载 exit0、零残留；L=旧 C3 中断→C+4 新装；图标 canonical/manifest/IconLocation/DisplayIcon/Setup+unins bitmap；`lanc.exe` PE 无图标记录不判失败）；归档 raw/结论；注意 archive README 的 R22 CI 为 pending-at-pin + addendum post-pin success/`fee5bfc9`。**repair 不代签**。
+- **V-497-2（verify；Linux clean VM，待环境）**：C+4 tar `3482de67…` + install.sh `38645def…`（10th asset；不在 tar）/deb `230d823e…`/rpm `ca14c317…`：安装/卸载/零残留/SBOM/包校验/hello；不可用如实 ENV_BLOCKED；C+3/C+2 不重打。
+- **V-497-3（verify；29FI/readiness/audit）**：C+3 旧 B04 PARTIAL 保留；C+4 B04 fixed-build + P20b 4/4 结果需 clean VM 复核；E03 PARTIAL；非 29/29；readiness c3 4/24 保持 + C+4 独立口径；归档 audit；R22 CI 回填核（run 51517506048 success/4 job、仅 ci、release 未触发；`fee5bfc9`）。
+- **V-497-4（independent；P21c/P22）**：审 pinned `7539ff37`（D167；D168 不在源码）、worktree/archive/audit、范围（R20 HOLD、无 R23、R-03/R-11 未纳入、lanc.exe PE 限制、C+3 冻结/C+2 保留、B04 fixed-build 非 C+3 vs C+3 旧 B04 PARTIAL）、R22 CI post-pin success/`fee5bfc9`、10 items/installer sha；不代签。
+- **L-497-1（Lead）**：C+4 archive 已落 `Man大文件\candidate-c4-7539ff37`（audit OK；installer `9fd24720…`；10 items 不重打）；R22 CI success/`fee5bfc9` 已记录（archive pending-at-pin + addendum）；C+4 Windows clean VM 4/4 PASS 由 Lead/verify 回传；请同步 `status/manifest.json`/`HANDOFF`/`19`/acceptance/待修（本线未改共享/状态）；C+4 验收/关闭/C+4 是否成为新冻结候选由 Lead/用户；C+3 仍冻结；发布冻结/不 dev-latest/不 Release/`release.yml` 停用；P0 不 waiver；L2。
+- **边界**：repair 未改 crates/CI/package.ps1/inno.iss/install.sh（pinned 树原样）；未改 C+3/C+2；未发布/未上传；未写 C+4 验收/关闭/1.0/release-ready；不重打 installer/10 items。
