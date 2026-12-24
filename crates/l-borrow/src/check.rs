@@ -4105,6 +4105,30 @@ fn check_mut_ref_copy_out(
     let target_is_local = place.projections.is_empty();
     let target_named = target_is_local && tname != "tmp";
     let target_projected = !target_is_local;
+    // B7-R14：内部临时（`tmp`）← 具名 `&mut` 局部（`match` 分支 `_7 = _4` 等）——P6 只查「具名 → 具名」，
+    // 匹配分支把 q 复制到临时后未移动/未建事实 → 两个独占别名（QA 旧允；rustc 移动 q 后 `*q` 拒）。
+    // 只拒「内部临时 ← 具名 &mut 局部」；具名 ← 具名仍由 P6 报既有消息；`&mut *q` 走 Ref 不受影响。
+    if target_is_local && !target_named {
+        if let Rvalue::Use(src) = value {
+            if src.projections.is_empty()
+                && !env_root(src.local.0)
+                && !is_internal_name(f, src)
+                && place_ty_of(f, src).is_some_and(is_mut_ref)
+            {
+                let src_txt = render_place(src, f);
+                return Some(
+                    Diagnostic::error(
+                        codes::BORROW_CONFLICT,
+                        f.span,
+                        format!(
+                            "不能复制 `&mut` 引用（`{src_txt}`）到临时：`match` 分支/临时传递会得到两个独占别名"
+                        ),
+                    )
+                    .with_help("改用 `&mut *q` 显式重借用（受借用检查）；或让分支直接 `&mut *q`"),
+                );
+            }
+        }
+    }
     let target_txt = render_place(place, f);
     match value {
         Rvalue::Use(src) => {

@@ -3218,3 +3218,74 @@ fn vec_extend_mut_ref_elements_rejected() {
         "fn main() i64 {\n    let mut v: Vec<i64> = vec_new()\n    vec_extend(v, &[1i64, 2i64])\n    let t: i64 = vec_get(v, 0usize)\n    return t\n}\n",
     );
 }
+
+// ---------------------------------------------------------------- B7-R14（新发现 P0 候选，IR-58 候选）：`match` 分支把具名 `&mut` 局部/参数按值复制到临时（与 q 别名）
+/// B7-R14（B7 十四轮边界探测；R13 `4055195d` 代码；rustc 1.100.1 移动 q 后 `*q` E0382 拒）：
+/// **`match` 分支不能用裸 `&mut` 局部/参数作分支值**——`let r: &mut i64 = match k { 0i64 => q, _ => &mut y }`
+/// 后 `*q=7; *r=6`（QA/QA2；q 在第一/第二分支）、函数参数 q 同（QA5）→ 旧均 exit 0（FN；匹配 lowering 把 q
+/// 复制到内部临时 `_7 = _4`，P6「具名→具名」只查 `let b = a`/`b = a`，临时目标被跳过 → q 未移动、无借用事实）。
+/// 根因：P6 复制规则跳过内部名目标；`match` 分支复制恰走「具名 &mut 局部 → 内部临时」。
+/// 修：`check_mut_ref_copy_out`——目标为内部临时 `&mut` 且 `Rvalue::Use(src)` 源为**具名 `&mut` 局部**
+/// （非内部名、无投影）→ 拒「不能复制 `&mut` 引用（`q`）到临时：`match` 分支/临时传递会得到两个独占别名」；
+/// 具名 ← 具名仍由 P6 报既有「&mut 引用不能直接复制」（QB）；`&mut *q` 走 Ref 重借用保持（QA3：`*q` 先写拒；
+/// QA4：`*r` 先写后 `*q` 允，rustc 亦允）。
+/// 保守：QA7（match 取 q 且 q 之后不用；rustc 移动允）现拒。
+#[test]
+fn match_arm_mut_ref_copy_rejected() {
+    let rej = |name: &str, src: &str, needle: &str| {
+        let s = format!("{HEADER}\n{src}");
+        let (ok, err) = check(name, &s);
+        assert!(!ok, "[{name}] 应被拒绝：\n{s}");
+        assert!(
+            err.contains("E-BORROW-CONFLICT") && err.contains(needle),
+            "[{name}] 应含 E-BORROW-CONFLICT/{needle}：{err}"
+        );
+    };
+    let acc = |name: &str, src: &str| {
+        let s = format!("{HEADER}\n{src}");
+        let (ok, err) = check(name, &s);
+        assert!(ok, "[{name}] 不应被拒绝：{err}\n{s}");
+    };
+    // QA/QA2：match 分支取 q（第一/第二分支）→ 拒
+    rej(
+        "b7r14_match_arm_q_first",
+        "fn main() i64 {\n    let mut z1: i64 = 3i64\n    let mut y: i64 = 2i64\n    let mut k: i64 = 0i64\n    let q: &mut i64 = &mut z1\n    let r: &mut i64 = match k {\n        0i64 => q,\n        _ => &mut y\n    }\n    *q = 7i64\n    *r = 6i64\n    return 0\n}\n",
+        "到临时",
+    );
+    rej(
+        "b7r14_match_arm_q_second",
+        "fn main() i64 {\n    let mut z1: i64 = 3i64\n    let mut y: i64 = 2i64\n    let mut k: i64 = 1i64\n    let q: &mut i64 = &mut z1\n    let r: &mut i64 = match k {\n        0i64 => &mut y,\n        _ => q\n    }\n    *q = 7i64\n    *r = 6i64\n    return 0\n}\n",
+        "到临时",
+    );
+    // QA5：函数参数 q 作分支值 → 拒
+    rej(
+        "b7r14_match_arm_param_q",
+        "fn f(q: &mut i64, k: i64) i64 {\n    let mut y: i64 = 2i64\n    let r: &mut i64 = match k {\n        0i64 => q,\n        _ => &mut y\n    }\n    *q = 7i64\n    *r = 6i64\n    return 0\n}\nfn main() i64 {\n    let mut z1: i64 = 3i64\n    return f(&mut z1, 0i64)\n}\n",
+        "到临时",
+    );
+    // QA7：match 取 q 且 q 之后不用（rustc 移动允；Man 保守拒）
+    rej(
+        "b7r14_match_arm_q_unused_conservative",
+        "fn main() i64 {\n    let mut z1: i64 = 3i64\n    let mut y: i64 = 2i64\n    let mut k: i64 = 0i64\n    let q: &mut i64 = &mut z1\n    let r: &mut i64 = match k {\n        0i64 => q,\n        _ => &mut y\n    }\n    *r = 6i64\n    return 0\n}\n",
+        "到临时",
+    );
+    // QA3：分支显式重借用 `&mut *q` 后先写 *q（r 仍活）→ 既有重借用事实仍拒
+    rej(
+        "b7r14_match_reborrow_q_write_while_r",
+        "fn main() i64 {\n    let mut z1: i64 = 3i64\n    let mut y: i64 = 2i64\n    let mut k: i64 = 0i64\n    let q: &mut i64 = &mut z1\n    let r: &mut i64 = match k {\n        0i64 => &mut *q,\n        _ => &mut y\n    }\n    *q = 7i64\n    *r = 6i64\n    return 0\n}\n",
+        "q.*",
+    );
+    // 允许：分支显式重借用 `&mut *q` 且 r 先死（QA4，rustc 允）；两分支字面量 `&mut y`/`&mut z`
+    acc(
+        "b7r14_match_reborrow_r_dead_then_q_allowed",
+        "fn main() i64 {\n    let mut z1: i64 = 3i64\n    let mut y: i64 = 2i64\n    let mut k: i64 = 0i64\n    let q: &mut i64 = &mut z1\n    let r: &mut i64 = match k {\n        0i64 => &mut *q,\n        _ => &mut y\n    }\n    *r = 6i64\n    *q = 7i64\n    return 0\n}\n",
+    );
+    acc(
+        "b7r14_match_two_literals_allowed",
+        "fn main() i64 {\n    let mut y: i64 = 2i64\n    let mut z: i64 = 2i64\n    let mut k: i64 = 0i64\n    let r: &mut i64 = match k {\n        0i64 => &mut y,\n        _ => &mut z\n    }\n    *r = 6i64\n    return 0\n}\n",
+    );
+    acc(
+        "b7r14_match_two_reborrows_allowed",
+        "fn main() i64 {\n    let mut z1: i64 = 3i64\n    let mut z2: i64 = 4i64\n    let mut k: i64 = 0i64\n    let q1: &mut i64 = &mut z1\n    let q2: &mut i64 = &mut z2\n    let r: &mut i64 = match k {\n        0i64 => &mut *q1,\n        _ => &mut *q2\n    }\n    *r = 6i64\n    *q1 = 7i64\n    *q2 = 8i64\n    return 0\n}\n",
+    );
+}

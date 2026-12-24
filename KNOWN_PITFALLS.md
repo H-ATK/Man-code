@@ -157,6 +157,13 @@
 - **回归**：`crates/lanc/tests/const_array_len.rs`（17 负例）、`crates/lanc/tests/const_len_expr.rs`（表达式正例 + 22 负例）、`l-types` 单测、`const_eval_ops.rs`/`const_eval_float_cast.rs`（共享语义）、`grammar_contract`（G-S-27..30）。
 - **证据**：`docs/l9.5/gl-11a-const-array-len-2026-12-19.md`、`docs/l9.5/gl-11a-const-len-expr-2026-12-19.md`、21 §253/§254。
 
+## P-207（B7-R14，新 P0/IR-58 候选）：`match` 分支把具名 `&mut` 局部/参数按值复制到内部临时（与 q 别名）
+- **缺陷（FN；rustc 移动 q 后 `*q` E0382）**：`let r: &mut i64 = match k { 0i64 => q, _ => &mut y }` 后 `*q=7; *r=6`（QA/QA2；q 第一/第二分支）、参数 q 同（QA5）旧 exit 0；根因：match lowering `_7 = _4` 把具名 &mut 局部复制到**内部临时**；P6 只查「具名 → 具名」（`let b = a`/`b = a`），内部名目标被跳过 → q 未移动/无借用事实。
+- **修**：`check_mut_ref_copy_out`——目标内部临时 `&mut`（无投影、name=="tmp"/非用户可见）且 `Rvalue::Use(src)` 源为具名 `&mut` 局部/参数（无投影、非内部名、非 env 根）→ 拒「不能复制 `&mut` 引用（…）到临时：`match` 分支/临时传递会得到两个独占别名」；具名←具名仍 P6；`&mut *q` 走 Ref 重借用保持（QA3 拒/QA4 允）。
+- **坑**：① 只拒「内部临时 ← 具名 &mut 局部」；不可拒「具名 ← 临时」（`&mut *q`/`&mut y` 落 temp 后赋给 r 是合法重借用）；② 不改 P6 消息（QB/checks 用例）；③ 保守：QA7（q 不再用）拒；QC/QD 数组元素重借用拒（记录）；④ `g(q)` 直接 copy 实参不落 temp（LC 允）；⑤ 计数：borrow 83→84、tests 1816、snapshot 1820/6/1814/1816、B2 84、manifest 1816；⑥ 新 P0 待 Lead/independent 登记（暂记 IR-58 候选）；IR-57/56/55/54/53/52/48..51 候选待登记；IR-47 已 CLOSED（P26 80d14220/v36）；R23–R28/B7-R1..R14 不进 C+4。
+- **测试**：`match_arm_mut_ref_copy_rejected`（5 拒+3 允）；borrow 84/84；closure 7/7；dyn_storage 3/3；R-12 11/11（binary sha `4F26C17A…`）；示例 19 正确；16 套件全绿；checks vec_ 38 过；clippy 通过。
+- **位置**：`crates/l-borrow/src/check.rs`、`crates/lanc/tests/borrow_soundness.rs`；证据 `docs/l9.5/ir-58-r14-match-arm-mut-ref-copy-2026-12-25.md`；21 §443；B7 台账 R14。
+
 ## P-206（B7-R13，新 P0/IR-57 候选）：`vec_extend` 复制 `&mut` 引用元素（slice of `&mut`）
 - **缺陷（FN；rustc 对 `&mut` 切片 extend 拒）**：`vec_extend(v,&w)`（`w: Vec<&mut i64>`）后 `*v[0]=7; *w[0]` 读（NB/NC）、`vec_extend(v,&sa.a)`（`&[&mut i64;2]`；OA）旧 exit 0；NA（`*w[0]=6`）旧由 `&w` 借用拒；根因：`VecExtend` 未检查元素类型为 &mut（R12 只覆盖 VecPush/VecSet/VecInsert 的 value 操作数）。
 - **修**：`check_mut_ref_copy_out` ①z——`Rvalue::VecExtend { elem }` 且 `elem` 为 `&mut T` → 拒「不能用 `vec_extend` 复制 `&mut` 引用元素（`&mut T`）：会得到两个独占别名」；普通 i64/String/结构体元素 vec_extend 保持（OB/OC/R16 用例）。
