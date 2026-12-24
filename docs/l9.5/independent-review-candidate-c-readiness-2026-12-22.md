@@ -517,3 +517,15 @@
 - **R16 CI 待回填（pending）**；R17+ 未起；**verify/C03/E03-Linux/Windows round2 → P19c**。
 - **Lead 同步**：manifest ir39/open_ir v20/AGENTS/HANDOFF/19 D148/D126-D137 口径/docs 下轮；F-04 不动；P19c。
 - **不变**：29FI 23/6；readiness 4/24；F-03/F-02 OPEN；F-04 CWL；C+3 冻结；发布冻结；无发布；P0 不 waiver；L2；Gate-L NOT PASSED；1.0 未完成。
+
+---
+
+## 26. P19c：Windows round2 / 29FI 27/2 + B04 缺陷候选（v21；IR-41 P2 候选）（2026-12-24 08:35–09:35）
+
+> 详证：`independent-review-p19c-winfi-b04-29fi-2026-12-24.md`；矩阵 P19c；状态 v21；复评 §31。
+
+- **B04**：确证状态相关异常（陈旧 unins000 卸载 exit1/90s/残留；重装新建 unins001+注册表但未清陈旧 unins000；D01_clean 非 fresh）；**真实用户路径（registry unins001/开始菜单）未测**（verify 与 repro 脚本硬编码 unins000）→ verify“产品卸载失败/重装未修复”过强；**不建议 P1/P0**；**FI-FIND-05 + IR-41 [P2] 候选**；真实路径失败/残留→P1；P0 不成立；B04 保持 PARTIAL+候选；repro 补测→P19d。
+- **29FI 27/2/0/0 可采纳（限定）**；**readiness 4/24 暂采纳**；F-03/F-02 OPEN；C03 限定 PASS；E03 PARTIAL；C+3 冻结/不发布；P0 不 waiver。
+- **R16 CI 回填 8e0cb7e4；R17 08ff3d6b+15999906（仅 ci；release 未触发；TOTAL 29/29=docs 例）；R18 WIP 不计**。
+- **v21（41 发现）**：CLOSED_BY_REVIEW 24（P0 1/P1 7/P2 16）+ CWL 1 + FIXED 4 + PARTIAL 4 + OPEN 8（P0 3：IR-01/02/03；P2 5：IR-28/29/35/38/41）。
+- **Lead 同步**：manifest fi29 27/2、ir41/open_ir v21、readiness notes、AGENTS/HANDOFF、19 D149/D150；verify 更正/补测；docs 下轮；P19d；F-04 不动；发布冻结；无发布；L2。

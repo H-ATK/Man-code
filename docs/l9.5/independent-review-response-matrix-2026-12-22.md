@@ -665,3 +665,31 @@
 | **verify/Windows** | C03/E03-Linux 新 md/json 未 commit；runbook/夹具/脚本未 commit；Windows round2 运行中；→ **P19c**（不审/不代签） |
 | **状态/Lead 同步** | v19→v20：manifest `ir39`/`open_ir` v20（CLOSED 24/OPEN 7；`open_p2` 去 IR-39）/`independent_commit`；AGENTS/HANDOFF/19 **D148**；D126/D128/D137 口径“已删（独立 API 复核）”；docs 下轮同步；F-04 不动；P19c |
 | 总判定 | **Gate-L NOT PASSED；1.0 未完成；C+3 内部冻结候选；发布冻结；无发布；P0 不 waiver；L2**；29FI 23/6；readiness 4/24；F-03/F-02 OPEN；F-04 CWL |
+
+---
+
+## P19c（task-32）：Windows round2 / 29FI 27/2 + B04 缺陷候选独立审（v21；新 IR-41 + 建议 FI-FIND-05）（2026-12-24 08:35–09:35）
+
+> 详证：`independent-review-p19c-winfi-b04-29fi-2026-12-24.md`；状态 v21；候选 C §26；复评 §31。**不代签/不发布/P0 不 waiver/L2**。
+
+### P19c 状态表（41 发现；v21）
+
+| 状态 | 计数 | 发现 |
+|---|---|---|
+| CLOSED_BY_REVIEW | **24** | P0 1：IR-31；P1 7：IR-05/07/15/20/26/32/36；P2 16：IR-13/14/17/18/19/21/23/25/27/30/33/34/37/24/40/39 |
+| CLOSED_WITH_LIMITATIONS (user signoff) | 1 | IR-06（F-04；非全过） |
+| FIXED_AWAITING_REVIEW | 4 | IR-04/08/16/22 |
+| PARTIAL | 4 | IR-09/10/11/12 |
+| **OPEN** | **8** | **P0 3**：IR-01/02/03；**P2 5**：IR-28/29/35/38/**41**；P1 0 |
+
+### P19c 关键判定
+
+| 项 | 判定 |
+|---|---|
+| **B04（重点）** | **真实状态异常成立；但“用户路径卸载失败”未成立**：v2 raw——中断留部分 `unins000.exe`（manifest false/LLVM 缺/doctor 4 errors）→重装 rc0 完整但**注册表 `UninstallString`=`unins001.exe`**、陈旧 unins000 未清→**verify 脚本硬编码运行 unins000** → exit1/90s/残留全在；`D01_clean` 同（非 fresh）；fresh B02/B03/D01/E03 用 unins000 → exit0/1s/全清；**注册表 unins001/开始菜单真实用户路径 v2 与 repro 均未测**；verify“产品卸载失败/重装未修复”归因**过强/需更正**。**不建议 P1/P0**：建议 **FI-FIND-05 + IR-41 [P2] OPEN 候选**；真实路径失败/残留→**P1**；**P0 不成立**（重装后应用可用/无数据丢失/安全/启动阻断）；B04 保持 PARTIAL+候选；repro 需补测（枚举 unins*、registry UninstallString、开始菜单快捷方式）→ P19d |
+| **29FI/readiness** | **29FI 27/2/0/0 可采纳（限定）**（B01 手工非管理员无 UAC 用户观察；B02/B03 同 payload 版本号；D01 损坏/缺失/合法回滚/再升级；B04 候选、E03 PARTIAL；非 29/29）；**readiness 4/24/0/4/1/0 暂采纳**（REL-07/09 PARTIAL；B04/IR-41 note；DEFECT 计数不变）；**F-03/F-02 OPEN**；P0 不 waiver（B04/E03 P0 路径仍 PARTIAL）；C+3 冻结/不发布 |
+| **C03/E03** | C03 v2 限定 PASS（IPv4+IPv6 LOG+DROP+正控；235 OS DNS/NTP 被拦；无产品尝试；post-arm 无单播；**不写绝对零外连**；v1 LOG 顺序错已更正）；E03-Linux baseline 构建受 clean VM 缺 crt/gcc 环境限制（rc1）→E03 PARTIAL；E03-Windows baseline rc0/入口/缺 clang/lld-link/libvcruntime 可行动；ucrt 未触发/ld.lld N/A/DLL N/A→E03 PARTIAL |
+| **R16/R17/R18** | R16 CI 回填 `8e0cb7e4`（仅 ci；release 未触发）；R17 `08ff3d6b`+`15999906`（门 764.5s/1791/0/6/146+QEMU 8/8；仅 ci；release 未触发；**TOTAL 29/29=docs 例**）；**R18 WIP 不计**（B6-R18 字段到字段 Vec；borrow 60/tests 1792；未提交/无门/CI）；GAP-03 OPEN/P0 不 waiver/B6 不入 C+3/仅 core writer |
+| **IR/状态** | IR-39/40 CLOSED；open_ir v20；release API []/[]（P19b）；C+3/C+2 归档完整；**新增 IR-41 [P2] OPEN 候选**（B04；P1-if-confirmed；FI-FIND-05 建议）；Lead 同步：manifest `fi29` 23/6→27/2、`ir41`/`open_ir` v21、readiness notes、AGENTS/HANDOFF、19 D149/D150；verify 更正/补测；P19d |
+| 计数（v21） | 41 发现；CLOSED 24 + CWL 1 + FIXED 4 + PARTIAL 4 + OPEN 8（P0 3；P2 5：IR-28/29/35/38/41）；29FI 27/2；readiness 4/24 |
+| 总判定 | **Gate-L NOT PASSED；1.0 未完成；C+3 内部冻结候选；发布冻结；dev-latest 已删/无 Release；无发布；P0 不 waiver；L2** |

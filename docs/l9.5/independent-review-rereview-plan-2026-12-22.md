@@ -437,3 +437,19 @@
   5. **C+3/发布/状态**：C+3 内部冻结候选；发布冻结 D121–D126；dev-latest 已删（API 复核）；release.yml 停用；正式发布待 1.0 全清单+全部门+全测试/验收+用户明确同意；C+2 保留（DEFECT 2；只读）；C+1/C 保留；B5 不入；P0 不 waiver；L2。
   6. **清理**：verify 未跟踪 `*.pre-p10.bak`/`dist/linux/__pycache__/` 不入库；P19c。
   7. **P0/Gate-L**：GAP-25/GL-11（B6-R16+）；P0 IR-01/02/03；P19c 复核。
+
+---
+
+## 31. P19c（Windows round2 / 29FI 27/2 + B04 候选；IR-41；v21）与 P19d 触发（2026-12-24 08:35–09:35）
+
+> 详证：`independent-review-p19c-winfi-b04-29fi-2026-12-24.md`；矩阵 P19c；状态 v21。
+
+- **已核（P19c/task-32）**：verify `5b9e0304`/`f0a2fbb4`/`e5fac99f`；v2/B01/run1 raw 哈希匹配；B04 raw/日志/脚本逐步；29FI 27/2（可采纳限定）；readiness 4/24（暂采纳）；C03 v2 限定 PASS；E03-Linux/Windows 边界；R16 CI 回填 8e0cb7e4；R17 08ff3d6b+15999906；R18 WIP 不计；IR-39/40；**B04：陈旧 unins000 路径失败确证；注册表 unins001/开始菜单真实路径未测；不建议 P1/P0；建议 FI-FIND-05 + IR-41 [P2] 候选；v21：41/CLOSED 24/OPEN 8（P0 3；P2 5：IR-28/29/35/38/41）**。
+- **P19d 触发/复评项**：
+  1. **B04 repro 结果 + 真实路径补测**：`b04-repro-result.json`/`unins-*.log`；枚举 unins*.exe/.dat 大小/SHA；按注册表 `UninstallString`（unins001）与开始菜单 Uninstall 快捷方式目标各卸载一次；记录卸载后 unins* 残留；据此定 **P2（仅陈旧 unins000/清理）或 P1（用户路径失败/残留）**；P0 仅在数据丢失/安全/启动阻断时；verify 更正 v2 review 归因；P19d 补审。
+  2. **Lead 同步 v21/IR-41/FI-FIND-05**：manifest `fi29` 23/6→27/2、`ir41`/`open_ir` v21（41/CLOSED 24/CWL 1/FIXED 4/PARTIAL 4/OPEN 8；`open_p2` +IR-41；`independent_commit` P19c）、readiness notes、AGENTS/HANDOFF（29FI 27/2/R16 CI/R17/R18/B04/IR-41）、19 D149/D150；docs 下轮；F-04 不动；C+3 冻结；发布冻结；dev-latest 已删/无 Release；无发布；P0 不 waiver；L2。
+  3. **R18 门/CI/提交**：B6-R18 字段到字段 Vec 移动（borrow_soundness 60/测试 1792 WIP）；R19+；仅 core writer；GAP-03 OPEN/P0 不 waiver/H3 非性能基准/B6 不入 C+3；release 未触发/dev-latest 已删；P19d 抽样。
+  4. **verify 其他**：v2 review 更正；repro 修订；E03 余项（ucrt/DLL/ld.lld N/A 记录）；C03 限制；F-03/F-02 仍 OPEN；29FI 不写 29/29。
+  5. **IR-28/29/35/38**：IR-38 owner 修复/决定；IR-35 余项；IR-28 triage；IR-29 D16/F-02；非阻断；P19d。
+  6. **C+3/发布/清理**：C+3 内部冻结候选；发布冻结；C+2 保留（DEFECT 2；只读）；C+1/C 保留；B5 不入；dev-latest 已删；`.bak`/`__pycache__` 清理；P19d。
+  7. **P0/Gate-L**：GAP-25/GL-11（B6-R18+）；P0 IR-01/02/03；B04/E03 P0 路径仍 PARTIAL；P19d 复核。
