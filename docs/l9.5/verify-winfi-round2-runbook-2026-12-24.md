@@ -104,3 +104,9 @@
 ## 12. C+4 验证（2026-12-24 14:4x；task-48；暂停）
 
 - Windows P20b+图标 **PASS 4/4**（C+4 `9fd24720…`；raw `b04-c4-p20b-results/`；`verify-c4-p20b-2026-12-24.*`）；archive audit **PASS 24/24**（10 items/pinned/无 R23/C+3+C+2 未动/无 Release；`verify-c4-audit-2026-12-24.*`）；R22 CI success+回填 `fee5bfc9`（post-pin；仅 ci；archive pending 不重打）；Linux clean VM **PENDING**（phase1 staged；phase2 未跑；暂停）；C+4 29FI **28/1**（C+3 旧 B04 PARTIAL 保留）；readiness c3 4/24；C+4 非 release-ready；不代签/不发布/P0 不 waiver/L2；暂停。
+
+---
+
+## 13. C+4 final / D176（2026-12-24 18:1x）
+
+- Linux clean VM **PASS 43/0/1**（`verify-c4-linux-2026-12-24.*`；raw `Man大文件/c4-linux-results/`）；IR-43 独立复现 C1–C3 FN、L1 拒、rustc E0506/E0499（`verify-ir43-repro-2026-12-24.*`）；**C+4 含 IR-43 [P0] → 不可验收/非 release-ready/不可关闭；final DEFERRED；不重打；P0 不 waiver；不发布**；29FI 28/1（事实证据；C+3 旧 B04 PARTIAL 保留）；readiness c3 4/24；v29 44/CLOSED 27/8（P0 4）；C+3 冻结/C+2 只读；R23 修复不进 C+4；待 independent/Lead；L2；不代签。

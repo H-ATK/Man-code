@@ -1,0 +1,41 @@
+﻿[13:52:57] archive=C:\Users\20823\AppData\Local\Temp\f04-vm\c4vm\assets tar=man-lang-0.1.0-linux-x86_64-full.tar.gz deb=man-lang_0.1.0_amd64.deb
+[13:52:57] http server pid=36388 port=8033
+[13:52:58] phase1 qemu pid=35960 started net=user
+[13:56:53] phase1 ended exited=True log_bytes=66673
+[13:56:53] phase1 stage marker=False
+[13:56:53] PHASE1 INCOMPLETE - skip phase2
+[13:56:53] ERROR: phase1 stage marker missing
+[17:19:14] archive=C:\Users\20823\Desktop\Man大文件\candidate-c4-7539ff37 tar=man-lang-0.1.0-linux-x86_64-full.tar.gz deb=man-lang_0.1.0_amd64.deb install=38645def84d79e5476d32696fb871fb8a3419ebc6a94e2e71ed9c2cd2fb382a1; SHA256SUMS-linux verified (tar/deb/install)
+[17:19:14] http server pid=26340 port=8033
+[17:19:15] phase1 qemu pid=26660 started net=user
+[17:22:05] phase1 ended exited=True log_bytes=67154
+[17:22:45] phase1 stage marker=False log_bytes=0
+[17:22:45] PHASE1 INCOMPLETE - skip phase2
+[17:22:45] ERROR: phase1 stage marker missing
+[17:27:10] archive=C:\Users\20823\Desktop\Man大文件\candidate-c4-7539ff37 tar=man-lang-0.1.0-linux-x86_64-full.tar.gz deb=man-lang_0.1.0_amd64.deb install=38645def84d79e5476d32696fb871fb8a3419ebc6a94e2e71ed9c2cd2fb382a1; SHA256SUMS-linux verified (tar/deb/install)
+[17:27:10] http server pid=34932 port=8033
+[17:27:10] phase1 qemu pid=33280 started net=user
+[17:30:06] phase1 ended exited=True log_bytes=67885
+[17:30:06] phase1 stage marker=True log_bytes=67885
+[17:30:06] phase2 qemu pid=34100 started net=none
+[17:32:51] phase2 ended exited=True log_bytes=57942
+[17:32:51] phase2 pass=41 fail=2 note=1 summary==== MAN C+4 CLEAN VM OFFLINE TEST SUMMARY: pass=41 fail=2 note=1 ===
+[17:32:51] done
+[17:33:30] archive=C:\Users\20823\Desktop\Man大文件\candidate-c4-7539ff37 tar=man-lang-0.1.0-linux-x86_64-full.tar.gz deb=man-lang_0.1.0_amd64.deb install=38645def84d79e5476d32696fb871fb8a3419ebc6a94e2e71ed9c2cd2fb382a1; SHA256SUMS-linux verified (tar/deb/install)
+[17:33:31] http server pid=8932 port=8033
+[17:33:31] phase1 qemu pid=33320 started net=user
+[17:36:11] phase1 ended exited=True log_bytes=67755
+[17:36:11] phase1 stage marker=True log_bytes=67755
+[17:36:12] phase2 qemu pid=35684 started net=none
+[17:39:12] phase2 ended exited=True log_bytes=59956
+[17:39:12] phase2 pass=41 fail=2 note=1 summary==== MAN C+4 CLEAN VM OFFLINE TEST SUMMARY: pass=41 fail=2 note=1 ===
+[17:39:12] done
+[17:39:30] archive=C:\Users\20823\Desktop\Man大文件\candidate-c4-7539ff37 tar=man-lang-0.1.0-linux-x86_64-full.tar.gz deb=man-lang_0.1.0_amd64.deb install=38645def84d79e5476d32696fb871fb8a3419ebc6a94e2e71ed9c2cd2fb382a1; SHA256SUMS-linux verified (tar/deb/install)
+[17:39:31] http server pid=33816 port=8033
+[17:39:31] phase1 qemu pid=2544 started net=user
+[17:43:36] phase1 ended exited=True log_bytes=66983
+[17:43:36] phase1 stage marker=True log_bytes=66983
+[17:43:36] phase2 qemu pid=26456 started net=none
+[17:47:47] phase2 ended exited=True log_bytes=58935
+[17:47:47] phase2 pass=43 fail=0 note=1 summary==== MAN C+4 CLEAN VM OFFLINE TEST SUMMARY: pass=43 fail=0 note=1 ===
+[17:47:47] done

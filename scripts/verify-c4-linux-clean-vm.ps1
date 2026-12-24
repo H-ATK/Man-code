@@ -7,6 +7,7 @@ param(
   [switch]$KeepOverlay
 )
 $ErrorActionPreference = 'Stop'
+$script:keepOv = $false
 $T = Join-Path $env:TEMP 'f04-vm\c4vm'
 $H = Join-Path $T 'http'
 $Q = 'C:\Program Files\qemu\qemu-system-x86_64.exe'
@@ -27,7 +28,13 @@ $deb = Get-ChildItem -LiteralPath $Archive -Filter '*.deb' | Select-Object -Firs
 $ins = Join-Path $Archive 'install.sh'
 if (-not $tar -or -not $deb -or -not (Test-Path -LiteralPath $ins)) { throw 'C+4 linux assets missing in archive (tar/deb/install.sh)' }
 if (-not (Test-Path -LiteralPath $Base)) { throw "base image missing: $Base" }
-Log ("archive=$Archive tar=$($tar.Name) deb=$($deb.Name)")
+function ShaOf([string]$p) { return (Get-FileHash -LiteralPath $p -Algorithm SHA256).Hash.ToLower() }
+$tarSha = ShaOf $tar.FullName; $debSha = ShaOf $deb.FullName; $insSha = ShaOf $ins
+$sumsLinuxPath = Join-Path $Archive 'SHA256SUMS-linux'
+$sumsText = if (Test-Path -LiteralPath $sumsLinuxPath) { Get-Content -LiteralPath $sumsLinuxPath -Raw -Encoding UTF8 } else { '' }
+$sumsOk = ($sumsText -match [regex]::Escape($tarSha)) -and ($sumsText -match [regex]::Escape($debSha)) -and ($sumsText -match [regex]::Escape($insSha))
+if (-not $sumsOk) { throw "archive SHA256SUMS-linux mismatch: tar=$tarSha deb=$debSha install=$insSha" }
+Log ("archive=$Archive tar=$($tar.Name) deb=$($deb.Name) install=$insSha; SHA256SUMS-linux verified (tar/deb/install)")
 LinkOrCopy $tar.FullName (Join-Path $H 'c4-tar.tar.gz')
 LinkOrCopy $deb.FullName (Join-Path $H 'c4-deb.deb')
 LinkOrCopy $ins (Join-Path $H 'install.sh')
@@ -105,11 +112,16 @@ try {
     Log "$phase ended exited=$exited log_bytes=$(if(Test-Path -LiteralPath $log){(Get-Item -LiteralPath $log).Length}else{0})"
     return $exited
   }
-  $p1 = Run-Phase 'phase1' $P1 'user'
-  $p1log = if (Test-Path -LiteralPath $P1) { Get-Content -LiteralPath $P1 -Encoding UTF8 -Raw } else { '' }
-  Log ("phase1 stage marker=" + [bool]($p1log -match 'C4VM_PHASE1_STAGE_DONE'))
-  if (-not ($p1log -match 'C4VM_PHASE1_STAGE_DONE')) { Log 'PHASE1 INCOMPLETE - skip phase2'; throw 'phase1 stage marker missing' }
-  $p2 = Run-Phase 'phase2' $P2 'none'
+  $ok1 = Run-Phase 'phase1' $P1 'user'
+  $p1log = ''
+  # QEMU may exit a few seconds before the serial log is flushed; poll for the stage marker.
+  for ($i = 0; $i -lt 40; $i++) {
+    if (Test-Path -LiteralPath $P1) { $p1log = Get-Content -LiteralPath $P1 -Encoding UTF8 -Raw; if ($p1log -match 'C4VM_PHASE1_STAGE_DONE') { break } }
+    Start-Sleep -Seconds 1
+  }
+  Log ("phase1 stage marker=" + [bool]($p1log -match 'C4VM_PHASE1_STAGE_DONE') + " log_bytes=" + $(if (Test-Path -LiteralPath $P1) { (Get-Item -LiteralPath $P1).Length } else { 0 }))
+  if (-not ($p1log -match 'C4VM_PHASE1_STAGE_DONE')) { Log 'PHASE1 INCOMPLETE - skip phase2'; $script:keepOv = $true; throw 'phase1 stage marker missing' }
+  $ok2 = Run-Phase 'phase2' $P2 'none'
   $p2log = if (Test-Path -LiteralPath $P2) { Get-Content -LiteralPath $P2 -Encoding UTF8 -Raw } else { '' }
   $lines = @($p2log -split "`r?`n" | Where-Object { $_ -match '^(PASS:|FAIL|NOTE/ENV|=== MAN C\+4|OS=|NET ifaces|ISOLATION|ADDR:|ROUTE:|SHA:|ASSET:|A[0-9]+ |C[0-9]+ |D[0-9]+ |E[0-9]+ )' })
   $lines | ForEach-Object { Write-Host $_.Substring(0, [Math]::Min(200, $_.Length)) }
@@ -123,5 +135,5 @@ try {
   Log ("ERROR: " + $_.Exception.Message); throw
 } finally {
   try { if ($http -and -not $http.HasExited) { Stop-Process -Id $http.Id -Force -ErrorAction SilentlyContinue } } catch {}
-  if (-not $KeepOverlay) { try { Remove-Item -LiteralPath $OV -Force -ErrorAction SilentlyContinue } catch {} }
+  if (-not $KeepOverlay -and -not $script:keepOv) { try { Remove-Item -LiteralPath $OV -Force -ErrorAction SilentlyContinue } catch {} }
 }

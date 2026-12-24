@@ -132,3 +132,12 @@
 - **R22 CI/回填**：run `51517506048` success + 回填 `fee5bfc9`（post-pin docs-only；4 job 全绿；仅 ci；release 未触发）；archive pin 时 pending 标记保留、不重打；R20 HOLD；R23 不入 C+4。
 - **Linux clean VM：PENDING**（phase1 staged：`C4VM_PHASE1_STAGE_DONE`/`NET_UP`/`EXTRACT_OK`；phase2 离线运行因 runner 时序未跑；暂停后不启动新 VM；按用户暂停记录 pending；rpm 原生/离线 NOTE/ENV）。
 - **C+4 29FI 28/1/0/0**（B04 fixed-build C+4 PASS；E03 PARTIAL；非 29/29；C+3 旧 B04 PARTIAL 保留）；**readiness c3 4/24 保持**；C+4 独立 readiness 4/24/0/4/1/0；C+4 **非 release-ready**；待 independent P21c/Lead；不代签；不发布；P0 不 waiver；L2；**暂停，恢复需用户明确指令**。
+
+---
+
+## 13. D176 更新（2026-12-24 18:1x）：C+4 Linux clean VM PASS 43/0/1；IR-43 [P0] → **C+4 不可验收/final DEFERRED**
+
+- **Linux clean VM**：**43 PASS / 0 FAIL / 1 NOTE**（QEMU TCG；Ubuntu 24.04.5；phase1 在线 staging → phase2 `-nic none` 离线；tar/deb/install.sh 安装/卸载/零残留/SBOM/包校验/sums；raw `Man大文件\c4-linux-results\`；`verify-c4-linux-2026-12-24.*`；rpm NOTE/ENV；E03 build NOTE/ENV）。
+- **IR-43 [P0] OPEN**（条件多候选 `vec_push` FN；R22 代码；C+4 含）→ **C+4 不可验收 / 非 release-ready / 不可关闭；final DEFERRED；不重打；P0 不 waiver**；R23 授权修复轮（不进 C+4）；**verify 独立复现**：C1–C3 rc=0（UNSOUND_FN）、L1 rc=1 E-BORROW-CONFLICT、A/B 对照符合、rustc 1.100.1 C1–C3 E0506/L1 E0499+E0506（`verify-ir43-repro-2026-12-24.*`；C+4 pinned portable lanc `377eba05…`；未用 target/debug R23 WIP）。
+- C+4 evidence：Windows P20b+图标 4/4、audit 24/24、Linux 43/0/1、R22 CI success+回填 `fee5bfc9`（post-pin；仅 ci；release 未触发；不重打）；**C+4 29FI 28/1（事实证据；B04 fixed C+4；E03 PARTIAL；非 29/29；C+3 旧 B04 PARTIAL 保留）**；readiness c3 4/24 保持；C+4 独立 4/24（证据口径；not release-ready）；**v29 44/CLOSED 27/OPEN 8（P0 4：IR-01/02/03/43；P1 0；P2 4；IR-44 CLOSED_BY_REVIEW）**。
+- 不代签/不写 C+4 已验收/已通过/已关闭/已发布；C+3 冻结/C+2 只读；R20 HOLD；R23 WIP 未触碰；待 independent/Lead C+4 final + R23 修复 + 用户 C+5 决定；L2。

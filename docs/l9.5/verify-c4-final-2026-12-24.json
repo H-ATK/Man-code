@@ -1,0 +1,33 @@
+{
+  "schema": "man-verify-c4-final/v1",
+  "at": "2026-12-24T18:1x+08:00",
+  "task": "task-48",
+  "candidate": "C+4 internal pinned 7539ff37ec5d92394510af6412a2b72883ec8d0b038bd9e731165bb5af0e5866",
+  "archive": "Man大文件/candidate-c4-7539ff37 (35 files/724,215,396B; 10 items)",
+  "evidence": {
+    "windows_p20b_icons": "PASS 4/4 (Fresh/A/B/L; failed_checks=[]; single unins000; target; exit0; zero residual; L old C3->C4 single 000; icons man.ico canonical/manifest/shortcuts/DisplayIcon/setup+unins bitmap e5f0438c…; lanc.exe PE icon known limitation) -> verify-c4-p20b-2026-12-24.*; raw Man大文件/b04-c4-p20b-results/",
+    "archive_audit": "PASS 24/24 (10 items; pinned; no R23; C+3/C+2 untouched; no Release/tags; release.yml disabled; icon; Linux static; R22 post-pin backfill) -> verify-c4-audit-2026-12-24.*",
+    "linux_clean_vm": "PASS 43/0/1 (QEMU TCG Ubuntu 24.04.5; phase1 online staging; phase2 -nic none; tar/deb/install.sh install/uninstall/zero-residue/SBOM/sums; rpm NOTE/ENV; E03 build NOTE/ENV) -> verify-c4-linux-2026-12-24.*; raw Man大文件/c4-linux-results/",
+    "ir43_repro": "C1/C2/C3 accepted (UNSOUND_FN); L1 rejected (AS_EXPECTED); controls OK; rustc C1-C3 E0506, L1 E0499+E0506; C+4 pinned lanc 377eba05… -> verify-ir43-repro-2026-12-24.*",
+    "r22_ci": "run 51517506048 success + backfill fee5bfc9 (post-pin docs-only; 4 jobs; only ci; release not triggered); archive pin-time pending marker retained; no rebuild; R20 HOLD; R23 not in C+4",
+    "fi29_readiness": {
+      "C4_29FI": "28/1/0/0 (B04 fixed-build C+4 PASS; E03 PARTIAL; non-29/29; evidence only; not acceptance)",
+      "C3_retained": "C+3 29FI 28/1; C+3 old B04 PARTIAL retained",
+      "readiness_c3": "4/24/0/4/1/0 retained",
+      "C4_independent": "4/24/0/4/1/0 (evidence basis; NOT acceptable/release-ready due IR-43 P0)"
+    }
+  },
+  "d176": {
+    "ir43": "OPEN [P0] conditional multi-candidate vec_push FN; R22 code; C+4 contains IR-43 -> NOT acceptable/release-ready/closeable; final DEFERRED; no rebuild; R23 authorized fix round outside C+4; no waiver",
+    "ir44": "CLOSED_BY_REVIEW (P22b 23045dbe; Lead fix 629920c1)",
+    "v29": "44 findings / CLOSED_BY_REVIEW 27 / CWL 1 / FIXED 4 / PARTIAL 4 / OPEN 8 (P0 4: IR-01/02/03/43; P1 0; P2 4: IR-28/29/35/38)",
+    "r23": "WIP in progress; verify did not touch/commit R23 WIP"
+  },
+  "status": "C+4 evidence complete (Windows P20b+icons PASS 4/4; archive audit PASS 24/24; Linux clean VM PASS 43/0/1; IR-43 reproduced) BUT C+4 contains IR-43 [P0] -> NOT acceptable/not release-ready/not closeable; final DEFERRED; no rebuild; no waiver; no release; no sign-off; C+3 froze/C+2 read-only; R20 HOLD; L2; pending independent/Lead C+4 final; R23 fix outside C+4; user decision on C+5",
+  "pending": [
+    "C+4 final acceptance deferred (IR-43/R23 fix; user decision on C+5)",
+    "independent/Lead review of verify C+4 evidence/final; docs task-54 sync",
+    "rpm native/offline (NOTE/ENV); E03 build PARTIAL",
+    "F-02/F-03, IR-28/29/35/38, IR-01/02/03, IR-43 OPEN; R20 HOLD; release frozen"
+  ]
+}

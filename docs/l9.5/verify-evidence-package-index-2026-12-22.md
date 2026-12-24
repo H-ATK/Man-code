@@ -417,3 +417,7 @@ powershell -NoProfile -ExecutionPolicy Bypass -File scripts\install-verify-artif
 ### 5.21bb C+4 验证（P20b/图标/audit；2026-12-24 14:4x；暂停）
 
 - `verify-c4-p20b-2026-12-24.{md,json}`、`verify-c4-audit-2026-12-24.{md,json}`、`verify-c4-29fi-readiness-2026-12-24.{md,json}`、`verify-c4-linux-phase1-stage.txt`；raw `Man大文件/b04-c4-p20b-results/`、`candidate-c4-7539ff37/`、`c4-linux-pending/`。P20b+图标 PASS 4/4；audit PASS 24/24；R22 CI success+回填 fee5bfc9（post-pin；仅 ci）；Linux clean VM pending；C+4 29FI 28/1；非 release-ready；暂停。
+
+### 5.21bc C+4 final 证据（2026-12-24 18:1x；D176）
+
+- `verify-c4-linux-2026-12-24.{md,json}`、`verify-c4-final-2026-12-24.{md,json}`、`verify-ir43-repro-2026-12-24.{md,json}`、`verify-c4-p20b-*`、`verify-c4-audit-*`；raw `Man大文件/c4-linux-results/`、`b04-c4-p20b-results/`、`candidate-c4-7539ff37/`；脚本 `scripts/verify-ir43-repro.ps1`、`scripts/verify-ir43-cases/`、`scripts/verify-c4-linux-*`。**C+4 证据齐（P20b+图标 4/4；audit 24/24；Linux 43/0/1；IR-43 复现 C1–C3 FN/L1 拒）但含 IR-43 [P0] → 不可验收/非 release-ready/不可关闭；final DEFERRED；不重打；P0 不 waiver；不发布；L2**。

@@ -1,0 +1,67 @@
+{
+  "schema": "man-verify-c4-linux/v1",
+  "at": "2026-12-24T18:1x+08:00",
+  "task": "task-48",
+  "candidate": "C+4 internal pinned 7539ff37ec5d92394510af6412a2b72883ec8d0b038bd9e731165bb5af0e5866 (contains IR-43 P0; not acceptable)",
+  "env": {
+    "hypervisor": "QEMU TCG (-accel tcg -cpu max -m 4096 -smp 2)",
+    "os": "Ubuntu 24.04.5 LTS kernel 6.8.0-155-generic",
+    "image": "noble-server-cloudimg-amd64.img fresh overlay 12G",
+    "net": "phase1 user-net staging from host HTTP; phase2 -nic none (lo only; no default route)",
+    "scope": "VM/TCG; not physical/air-gap"
+  },
+  "assets": {
+    "tar": {
+      "name": "man-lang-0.1.0-linux-x86_64-full.tar.gz",
+      "bytes": 174204804,
+      "sha256": "3482de6732c91f0a775ccf3ea3f80730b848088fc5fa9b8425435dade8936393"
+    },
+    "deb": {
+      "name": "man-lang_0.1.0_amd64.deb",
+      "bytes": 173015770,
+      "sha256": "230d823eeecb678d0acded5576f4514868fc991d5333a3f0b441a537a83ce82d"
+    },
+    "install_sh": {
+      "bytes": 33373,
+      "sha256": "38645def84d79e5476d32696fb871fb8a3419ebc6a94e2e71ed9c2cd2fb382a1"
+    },
+    "archive_sums": "SHA256SUMS-linux verified by runner before boot (tar/deb/install); re-verified in guest D6-D8",
+    "rpm": {
+      "name": "man-lang-0.1.0-1.x86_64.rpm",
+      "bytes": 129483238,
+      "sha256": "ca14c317c4c6f8b2e54a4664acdafdbe8a13047d3d6bfc27bb1454765aefda7c",
+      "native_offline_run": "NOT RUN (NOTE/ENV; guest no rpm; static WSL rpm -qpl 30 paths + archive audit)"
+    }
+  },
+  "run": {
+    "runner": "scripts/verify-c4-linux-clean-vm.ps1; scripts/verify-c4-linux-stage.sh; scripts/verify-c4-linux-run-offline.sh",
+    "start": "17:39:30",
+    "phase1": "17:39:31-17:43:36; C4VM_PHASE1_STAGE_DONE 2026-12-24T09:43:40Z; NET_UP; EXTRACT_OK",
+    "phase2": "17:43:36-17:47:47; -nic none; NET ifaces: lo; ADDR: lo only",
+    "summary": "pass=43 fail=0 note=1"
+  },
+  "results": {
+    "A_tar": "A1-A16 PASS: install exit0; version commit 7539ff37+LLVM 23.1.7; doctor 0 errors/0 warnings; manifest commit pinned; SBOM SPDX-2.3/MITNC; LICENSE NO CLAUDE; uninstall exit0; bin/lanc+lib/man removed; user file kept; second uninstall idempotent",
+    "C_deb": "C1-C14 PASS: dpkg -i exit0; version commit pinned+LLVM; doctor 0/0; SBOM both paths identical/MITNC; dpkg -r exit0; /usr/bin/lanc + /usr/lib/man-lang absent; user file kept",
+    "D_validation": "D1-D8,D5b/D5c PASS: install.sh --help; payload validation 15 files; tar manifest commit pinned+SBOM MITNC+LICENSE; tar/deb/install.sh sha == C+4 sums",
+    "E_hello": "E1-E3 PASS: lanc new hello exit0; .man project created; lanc --version; NOTE/ENV E03 build env (crtbeginS.o/-lgcc; build not asserted)",
+    "rpm": "NOT RUN (NOTE/ENV)",
+    "notes": 1
+  },
+  "bugs_fixed_during_runs": [
+    "run1/run2 A5/A6 doctor failed because test wrote user-keep-c4 into payload dir /opt/pkg-c4 before install -> D16 extra file in installed payload; fixed by creating user file at prefix root after install",
+    "serial-getty took over ttyS0 and early-opened fd lost later output; fixed by writing evidence to file and cat > /dev/console at end",
+    "runner $P1/$p1 case-insensitive collision -> marker false; renamed $ok1",
+    "phase1 marker polling added"
+  ],
+  "evidence": {
+    "raw_archive": "Man大文件/c4-linux-results/ (phase1.log sha 1843b332…, phase2.log sha 04285951…, phase2-extract.txt sha bf4d3c9e…, run.log sha dd89e428…, SHA256SUMS)",
+    "docs": [
+      "docs/l9.5/verify-c4-linux-2026-12-24.md",
+      "docs/l9.5/verify-c4-linux-phase1-stage.txt",
+      "docs/l9.5/verify-c4-linux-phase2-serial-extract.txt",
+      "docs/l9.5/verify-c4-linux-run.log.txt"
+    ]
+  },
+  "status": "Linux clean VM evidence PASS 43/0/1; C+4 contains IR-43 P0 -> NOT acceptable/release-ready/closeable; final DEFERRED; no rebuild; no waiver; no release; L2; rpm NOTE/ENV; E03 build NOTE/ENV"
+}

@@ -1,0 +1,58 @@
+=== MAN C+4 CLEAN VM OFFLINE TEST START 2026-12-24T09:44:46Z host=man-c4-vm pinned=7539ff37 ===
+OS=Ubuntu 24.04.5 LTS kernel=6.8.0-155-generic
+NET ifaces: lo 
+ISOLATION: -nic none (only lo expected)
+ADDR: lo               UNKNOWN        127.0.0.1/8 ::1/128 
+Filesystem      Size  Used Avail Use% Mounted on
+/dev/vda1        11G  2.5G  8.2G  23% /
+PASS: A1 C+4 tar install.sh --prefix /opt/man-c4 exit0
+PASS: A2 C+4 tar lanc --version
+PASS: A3 tar lanc version commit pinned 7539ff37
+PASS: A4 tar lanc LLVM 23.1.7
+PASS: A5 C+4 tar lanc doctor exit0
+PASS: A6 tar doctor 0 errors 0 warnings
+PASS: A7 installed manifest commit pinned
+PASS: A8 installed sbom.spdx.json (C+4 tar)
+PASS: A9 installed sbom license MITNC
+PASS: A10 installed sbom SPDX-2.3
+PASS: A11 installed LICENSE MITNC (NO CLAUDE)
+PASS: A12 C+4 tar uninstall exit0
+PASS: A13 uninstall: bin/lanc removed
+PASS: A14 uninstall: lib/man removed
+PASS: A15 uninstall: user file kept
+PASS: A16 second uninstall idempotent exit0
+PASS: C1 dpkg -i C+4 deb exit0
+PASS: C2 deb lanc --version
+PASS: C3 deb version commit pinned 7539ff37
+PASS: C4 deb version LLVM 23.1.7
+PASS: C5 deb doctor exit0
+PASS: C6 deb doctor 0/0
+PASS: C7 deb sbom @ /usr/lib/man-lang
+PASS: C8 deb sbom @ /usr/share/man-lang
+PASS: C9 deb sbom two copies identical
+PASS: C10 deb sbom license MITNC
+PASS: C11 dpkg -r man-lang exit0
+PASS: C12 deb remove: /usr/bin/lanc absent
+PASS: C13 deb remove: /usr/lib/man-lang absent
+PASS: C14 deb remove: user file kept
+ASSET: -rw-r--r-- 1 root root 173015770 Dec 24 09:43 /opt/c4/c4-deb.deb
+ASSET: -rw-r--r-- 1 root root 174204804 Dec 24 09:42 /opt/c4/c4-tar.tar.gz
+ASSET: -rw-r--r-- 1 root root     33373 Dec 24 09:43 /opt/c4/install.sh
+SHA: 3482de6732c91f0a775ccf3ea3f80730b848088fc5fa9b8425435dade8936393  /opt/c4/c4-tar.tar.gz
+SHA: 230d823eeecb678d0acded5576f4514868fc991d5333a3f0b441a537a83ce82d  /opt/c4/c4-deb.deb
+SHA: 38645def84d79e5476d32696fb871fb8a3419ebc6a94e2e71ed9c2cd2fb382a1  /opt/c4/install.sh
+PASS: D6 tar sha256 == C+4 archive sum (3482de67…)
+PASS: D7 deb sha256 == C+4 archive sum (230d823e…)
+PASS: D8 install.sh sha256 == C+4 archive sum (38645def…)
+PASS: D1 install.sh --help exit0
+PASS: D2 install.sh present in extracted tar
+PASS: D3 install log payload validation
+PASS: D4 tar payload manifest commit pinned
+PASS: D5 tar payload sbom present
+PASS: D5b tar payload sbom license MITNC
+PASS: D5c tar payload LICENSE MITNC
+PASS: E1 lanc new hello exit0
+PASS: E2 hello project created (.man)
+PASS: E3 lanc --version
+NOTE/ENV: E03 环境：clean Ubuntu 缺 crtbeginS.o/-lgcc，lanc build 基线可能失败（环境，非 C+4）；本 VM 不据此判产品失败
+=== MAN C+4 CLEAN VM OFFLINE TEST SUMMARY: pass=43 fail=0 note=1 ===

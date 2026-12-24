@@ -1,6 +1,6 @@
 {
   "schema": "man-29fi-execution-plan/v1",
-  "generated_at": "2026-12-24T14:4x+08:00",
+  "generated_at": "2026-12-24T18:1x+08:00",
   "operator": "并行 AI-2 verify-release (task-14)",
   "basis": "29 例 FI 目录（verify-fault-injection-cases-2026-12-22.json；18 破坏性/11 只读）+ 用户 2026-12-23 16:15 “全按建议来” 恢复 + Lead 指示（29 FI 执行计划/可执行项；F-02 断电/磁盘满配合；不默认 waiver；P0 不 waiver）",
   "catalog": "docs/l9.5/verify-fault-injection-cases-2026-12-22.json（保留原样；本计划不改目录）",
@@ -1290,6 +1290,10 @@
     "C4_B04": "EXECUTED_VERIFY (fixed-build C+4; P20b 4/4; limited; non-C+3; C+4 clean VM)",
     "E03": "PARTIAL",
     "C3_retained": "28/1/0/0; C+3 old B04 PARTIAL retained",
-    "note": "C+4 独立口径；C+3 保留；非 29/29；Linux clean VM pending；不代签；不发布；P0 不 waiver；L2"
+    "note": "C+4 29FI 28/1 = installation/execution evidence only; NOT C+4 acceptance; C+3 retained; Linux PASS; IR-43 P0; L2",
+    "linux_clean_vm": "PASS 43/0/1 (evidence; verify-c4-linux-2026-12-24.*)",
+    "ir43": "OPEN [P0]; C+4 contains IR-43 -> NOT acceptable/release-ready/closeable; final DEFERRED; no rebuild; R23 fix outside C+4; no waiver",
+    "final": "C+4 evidence complete (Windows P20b+icons PASS 4/4; archive audit PASS 24/24; Linux clean VM PASS 43/0/1; IR-43 reproduced) BUT C+4 contains IR-43 [P0] -> NOT acceptable/not release-ready/not closeable; final DEFERRED; no rebuild; no waiver; no release; no sign-off; C+3 froze/C+2 read-only; R20 HOLD; L2; pending independent/Lead C+4 final; R23 fix outside C+4; user decision on C+5",
+    "v29": "44 findings / CLOSED_BY_REVIEW 27 / CWL 1 / FIXED 4 / PARTIAL 4 / OPEN 8 (P0 4: IR-01/02/03/43; P1 0; P2 4: IR-28/29/35/38)"
   }
 }

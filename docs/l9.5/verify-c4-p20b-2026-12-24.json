@@ -70,13 +70,7 @@
     "verify_attempt": "verify direct helper failed: Hyper-V permission denied (GUMENG); no VM/data change; user ran successfully",
     "evidence": "verify-c4-p20b-2026-12-24.{md,json}; docs verify-c4-p20b-{summary,result-Fresh/A/B/L}.json, -progress-*.txt, -helper.log.txt"
   },
-  "linux_clean_vm": {
-    "status": "PENDING",
-    "phase1": "staged OK: C4VM_PHASE1_STAGE_DONE 2026-12-24T05:56:57Z; NET_UP; EXTRACT_OK; env QEMU TCG/Ubuntu 24.04.5/noble image; evidence verify-c4-linux-phase1-stage.txt + Man大文件/c4-linux-pending/phase1.log",
-    "phase2": "not run (runner marker timing race; overlay removed); no new VM per user pause; tar/deb/install.sh offline install/uninstall/zero-residue/SBOM pending",
-    "static": "Linux static audit PASS (tar/deb/rpm/install.sh/SBOM/pinned) as in archive audit",
-    "rpm": "native/offline run not done (WSL listing 30 paths; NOTE/ENV)"
-  },
+  "linux_clean_vm": "PASS 43/0/1 (verify-c4-linux-2026-12-24.*)",
   "fi29_readiness": {
     "C+4_29FI": "28/1/0/0 (B04 fixed-build PASS C+4; E03 PARTIAL; non-29/29)",
     "C+3_29FI_retained": "28/1/0/0 (B04 fixed-build non-C+3; C+3 old B04 PARTIAL retained)",
@@ -90,5 +84,7 @@
     "independent P21c / Lead C+4 acceptance/29FI/readiness final adoption",
     "C+4 closure/release decisions by user; C+3 old B04 PARTIAL retained",
     "F-02/F-03/IR-28/29/35/38/GAP-03/GL-11c remain OPEN"
-  ]
+  ],
+  "d176_update": "C+4 evidence only; D176 IR-43 [P0] OPEN -> C+4 NOT acceptable/release-ready/closeable; final DEFERRED; no rebuild; no waiver; L2",
+  "ir43_repro": "C1-C3 FN; L1 reject (verify-ir43-repro-2026-12-24.*)"
 }

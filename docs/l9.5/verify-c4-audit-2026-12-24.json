@@ -316,5 +316,8 @@
     "p20b": "PASS 4/4 (verify-c4-p20b-2026-12-24.*)",
     "linux_clean_vm": "PENDING (phase1 staged; phase2 not run; pause)",
     "fi29_readiness": "C+4 28/1; readiness c3 4/24 retained; C+4 independent 4/24; non-release-ready"
-  }
+  },
+  "d176_update": "archive audit remains PASS 24/24; D176 IR-43 [P0] OPEN -> C+4 NOT acceptable/release-ready/closeable; final DEFERRED; no rebuild; no waiver; L2",
+  "linux_clean_vm": "PASS 43/0/1 (verify-c4-linux-2026-12-24.*)",
+  "ir43_repro": "C1-C3 FN; L1 reject (verify-ir43-repro-2026-12-24.*)"
 }

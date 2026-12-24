@@ -1,6 +1,6 @@
 {
   "schema": "man-release-readiness-audit/v1",
-  "generated_at": "2026-12-24T14:4x+08:00",
+  "generated_at": "2026-12-24T18:1x+08:00",
   "tool": "scripts/verify-c2-readiness.ps1",
   "basis": "C+3 readiness（verify 派生；C+2 基线 + C+3 delta）：E4 9b504a93（E2+repair-485+checks test-only）；D116 本地重打 10 项归档 candidate-c3-9b504a93；E4 CI 51314533415；10 项一致集/Strict/audit-packages/WSL rpm/clean-SDK/clean VM；E01/E02；C03。只读输入；不跑构建；不改 C+2 归档/候选；不写 release-ready/发布。",
   "candidate": {
@@ -116,7 +116,7 @@
       "DEFECT": 0
     },
     "release_gate_ready": false,
-    "note": "B04 P20b clean-VM PASS 4/4；P21b 0693c4c3：IR-42 CLOSED_BY_REVIEW（P0；非 R20；R18/R19/R20 5/11、R21 11/11）、IR-41 CLOSED_BY_REVIEW（P1）、FI-FIND-05 关闭；B04 fixed-build EXECUTED_VERIFY（限定非 C+3）；C+3/E4 旧构建 B04 PARTIAL；C+4 待用户；29FI 28/1（E03 PARTIAL；非 29/29）；v26 42/CLOSED 26/OPEN 7（P0 3：IR-01/02/03；P1 0；P2 4）；readiness c3 4/24；R22 a62031e6 门 910.1s/1796；R22 CI 51517506048 待回填；R20 HOLD；F-03/F-02 OPEN；GAP-03/GL-11c OPEN；C+3 冻结；无发布；P0 不 waiver；L2；C+4：P20b/图标 PASS 4/4；audit PASS 24/24；R22 CI success+回填 fee5bfc9（post-pin；仅 ci；release 未触发）；Linux clean VM PENDING；C+4 29FI 28/1；readiness 4/24；C+4 非 release-ready；暂停"
+    "note": "B04 P20b clean-VM PASS 4/4；P21b 0693c4c3：IR-42 CLOSED_BY_REVIEW（P0；非 R20；R18/R19/R20 5/11、R21 11/11）、IR-41 CLOSED_BY_REVIEW（P1）、FI-FIND-05 关闭；B04 fixed-build EXECUTED_VERIFY（限定非 C+3）；C+3/E4 旧构建 B04 PARTIAL；C+4 待用户；29FI 28/1（E03 PARTIAL；非 29/29）；v26 42/CLOSED 26/OPEN 7（P0 3：IR-01/02/03；P1 0；P2 4）；readiness c3 4/24；R22 a62031e6 门 910.1s/1796；R22 CI 51517506048 待回填；R20 HOLD；F-03/F-02 OPEN；GAP-03/GL-11c OPEN；C+3 冻结；无发布；P0 不 waiver；L2；C+4：P20b/图标 PASS 4/4；audit 24/24；Linux clean VM PASS 43/0/1；R22 CI success+回填 fee5bfc9；**IR-43 P0 → C+4 不可验收/final DEFERRED/不重打/不发布**；29FI 28/1（证据）；readiness c3 4/24；C+4 独立 4/24；v29 44/CLOSED 27/OPEN 8（P0 4）；R23 修复不进 C+4；待 independent/Lead；L2"
   },
   "ev": {
     "evidence": "docs\\l9.5\\verify-candidate-c2-evidence-regen-plan-2026-12-23-p14.json",
@@ -1564,7 +1564,7 @@
     "IR-42 → CLOSED_BY_REVIEW（P0）；IR-41 → CLOSED_BY_REVIEW（P1）；FI-FIND-05 关闭（P21b 0693c4c3 / D165）；B04 修复后构建 EXECUTED_VERIFY（限定非 C+3；P20b 4/4）；C+3/E4 旧构建 B04 仍 PARTIAL；29FI 28/1/0/0（E03 PARTIAL；非 29/29）；v26 42/CLOSED 26/OPEN 7（P0 3：IR-01/02/03；P1 0；P2 4）",
     "R22 a62031e6 门 910.1s/1796（borrow 64；无核心改动）；R22 CI run 51517506048 待回填（回填后核仅 ci/release 未触发）；R20 HOLD/不 backfill/不 clean；R23 待续；C+4 待用户拍板；C+3 冻结/不重打",
     "F-03/F-02 OPEN；F-04 CWL；GAP-03/GL-11c 仍 OPEN；IR-28/29/35/38 OPEN；P0 不 waiver（IR-01/02/03）；C+3 非 release-ready；无发布；L2",
-    "C+4：Windows P20b/图标 PASS 4/4；archive audit PASS 24/24（10 items/pinned/无 R23/C+3+C+2 未动/无 Release/图标/Linux 静态）；R22 CI 51517506048 success+回填 fee5bfc9（post-pin；仅 ci；release 未触发；archive pin 时 pending 标记保留不重打）；**Linux clean VM PENDING**（phase1 staged；phase2 未跑；暂停不再启 VM）；C+4 29FI 28/1（B04 fixed C+4；E03 PARTIAL；非 29/29；C+3 旧 B04 PARTIAL 保留）；readiness c3 4/24 保持、C+4 独立 4/24；C+4 非 release-ready；待 independent P21c/Lead；不代签；不发布；P0 不 waiver；L2"
+    "C+4（D176）：Linux clean VM PASS 43/0/1（QEMU TCG/Ubuntu 24.04.5；phase1 在线 staging→phase2 -nic none；tar/deb/install.sh 安装/卸载/零残留/SBOM/sums；rpm NOTE/ENV）；**IR-43 [P0] OPEN**（条件多候选 vec_push FN；R22/C+4 代码；verify 独立复现 C1–C3 rc0 FN、L1 rc1 E-BORROW-CONFLICT、rustc E0506/E0499）→ **C+4 含 IR-43：不可验收/非 release-ready/不可关闭；final DEFERRED；不重打；P0 不 waiver**；R23 授权修复轮（不进 C+4）；v29 44/CLOSED 27/OPEN 8（P0 4 含 IR-43；P2 4；IR-44 CLOSED_BY_REVIEW）；C+3 冻结/C+2 只读；R20 HOLD；不发布；L2；待 independent/Lead"
   ],
   "limits": [
     "C+2 候选；未冻结收口；不写 C+2 release-ready/F-04 通过；Gate-L NOT_PASSED；1.0 未完成；无发布；P0 不 waiver",
@@ -1694,7 +1694,12 @@
     "docs/l9.5/verify-c4-29fi-readiness-2026-12-24.{md,json}",
     "docs/l9.5/verify-c4-linux-phase1-stage.txt",
     "Man大文件/candidate-c4-7539ff37/",
-    "Man大文件/b04-c4-p20b-results/"
+    "Man大文件/b04-c4-p20b-results/",
+    "docs/l9.5/verify-c4-linux-2026-12-24.{md,json}",
+    "docs/l9.5/verify-c4-final-2026-12-24.{md,json}",
+    "docs/l9.5/verify-ir43-repro-2026-12-24.{md,json}",
+    "Man大文件/c4-linux-results/",
+    "Man大文件/candidate-c4-7539ff37/"
   ],
   "requests_doc": "docs/l9.5/parallel-verify-requests-p5-2026-12-22.md",
   "playbook_doc": "docs/l9.5/verify-clean-vm-playbook-2026-12-22.md",
@@ -1842,7 +1847,7 @@
     "B04_note": "不写\"产品卸载失败/重装未修复\"：unins001 真实卸载成功；问题=中断遗留陈旧 unins000* 未在重装/恢复时清理（双卸载器/恢复清理不完整）",
     "ir42": "IR-42 → CLOSED_BY_REVIEW（P0；P21b 0693c4c3 / D165 674952be）：非 R20；R18/R19/R20 5/11、R21 11/11；R21 修复 verify 11/11 + P21 24/24；R21 CI 51512273795 success + 回填 dd410ec0；docs d83dba06；R20 HOLD/不 backfill/不 clean；GAP-03/GL-11c 仍 OPEN；P0 不 waiver",
     "ir41": "IR-41 → CLOSED_BY_REVIEW（P1）；FI-FIND-05 关闭；P20b clean VM PASS 4/4 + verify 8aeed473 + P21b 复核；B04 fixed-build EXECUTED_VERIFY（限定非 C+3）；C+3 旧构建 B04 PARTIAL 保留",
-    "c4": "C+4 内部候选：Windows P20b+图标 PASS 4/4；archive audit PASS 24/24；R22 CI success+回填 fee5bfc9（post-pin；仅 ci；release 未触发；archive pending 不重打）；Linux clean VM PENDING；C+4 29FI 28/1（B04 fixed C+4；E03 PARTIAL；C+3 旧 B04 PARTIAL 保留；非 29/29）；readiness c3 4/24 保持、C+4 独立 4/24；C+4 非 release-ready；待 independent P21c/Lead；不代签；不发布；P0 不 waiver；L2；暂停"
+    "c4": "C+4 证据已齐（Windows P20b+图标 4/4；audit 24/24；Linux clean VM 43/0/1；IR-43 独立复现 C1–C3 FN/L1 拒/rustc E0506/E0499）→ **C+4 含 IR-43 P0：不可验收/非 release-ready/不可关闭；final DEFERRED；不重打；P0 不 waiver；不发布**；29FI 28/1（证据）；readiness c3 4/24 保持；C+4 独立 4/24；v29 44/CLOSED 27/OPEN 8（P0 4）；C+3 冻结/C+2 只读；R20 HOLD；R23 修复不进 C+4；待 independent/Lead；L2；不代签"
   },
   "p10_update": {
     "at": "2026-12-23T17:56:12+08:00",
@@ -2456,7 +2461,7 @@
     "p20b": "PASS 4/4 + icons (verify-c4-p20b-2026-12-24.*)",
     "archive_audit": "PASS 24/24 (verify-c4-audit-2026-12-24.*; 10 items; pinned; no R23; C+3/C+2 unchanged; no Release/dev-latest; icons; Linux static)",
     "r22": "CI run 51517506048 success per post-pin backfill fee5bfc9 (4 job 全绿; only ci; release not triggered); archive pin-time pending marker retained (no rebuild); R20 HOLD; R23 not in C+4",
-    "linux_clean_vm": "PENDING (phase1 staged; phase2 not run; pause; no new VM)",
+    "linux_clean_vm": "PASS 43/0/1 (verify-c4-linux-2026-12-24.*; QEMU TCG/Ubuntu 24.04.5; phase1 online staging -> phase2 -nic none; tar/deb/install.sh/uninstall/zero-residue/SBOM/sums; rpm NOTE/ENV)",
     "fi29": {
       "C4": "28/1/0/0 (B04 fixed-build C+4 PASS; E03 PARTIAL; non-29/29)",
       "C3_retained": "28/1/0/0 (C+3 old B04 PARTIAL retained)",
@@ -2467,11 +2472,14 @@
       "C4_independent": "4/24/0/4/1/0 (REL-07/09 PARTIAL; F-02/F-03 OPEN; R-03/R-11 open/deferred; non-release-ready)"
     },
     "pending": [
-      "Linux clean VM phase2 (tar/deb/install.sh offline install/uninstall/zero-residue/SBOM); rpm native/offline (NOTE)",
-      "independent P21c / Lead C+4 acceptance/29FI/readiness final adoption",
-      "C+4 closure/release decisions by user; C+3 old B04 PARTIAL retained",
-      "F-02/F-03/IR-28/29/35/38/GAP-03/GL-11c remain OPEN"
+      "C+4 final acceptance deferred (IR-43/R23 fix; user decision on C+5)",
+      "independent/Lead review of verify C+4 evidence/final; docs task-54 sync",
+      "rpm native/offline (NOTE/ENV); E03 build PARTIAL",
+      "F-02/F-03, IR-28/29/35/38, IR-01/02/03, IR-43 OPEN; R20 HOLD; release frozen"
     ],
-    "status": "C+4 Windows P20b/icons PASS; audit PASS; R22 CI post-pin success/backfill; Linux clean VM PENDING; C+4 29FI 28/1; readiness c3 4/24; C+4 non-release-ready; no sign-off; no release; P0 no waiver; L2; paused"
+    "status": "C+4 evidence complete (Windows P20b+icons PASS 4/4; archive audit PASS 24/24; Linux clean VM PASS 43/0/1; IR-43 reproduced) BUT contains IR-43 P0 -> NOT acceptable/not release-ready/not closeable; final DEFERRED; no rebuild; no waiver; no release; C+3 old B04 PARTIAL retained; pending independent/Lead; R23 fix outside C+4; v29",
+    "ir43": "OPEN [P0] conditional multi-candidate vec_push FN; R22/C+4 code; verify reproduction C1-C3 accepted (UNSOUND_FN), L1 rejected, rustc E0506/E0499 (verify-ir43-repro-2026-12-24.*)",
+    "final": "C+4 final DEFERRED/not accepted; contains IR-43 P0 -> NOT acceptable/release-ready/closeable; no rebuild; no waiver; no release; C+3/C+2 untouched; pending R23 fix + independent/Lead; user decision on C+5",
+    "v29": "44/CLOSED 27/OPEN 8 (P0 4 incl IR-43; P1 0; P2 4; IR-44 CLOSED_BY_REVIEW)"
   }
 }

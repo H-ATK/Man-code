@@ -439,3 +439,9 @@
 - **Archive audit：PASS 24/24**（`candidate-c4-7539ff37`；pinned `7539ff37`；10 items；SHA/SBOM；无 R23；C+3/C+2 未动；无 Release/dev-latest；release.yml 停用；图标；Linux tar/deb/rpm/install.sh 静态）；`verify-c4-audit-2026-12-24.*`。
 - **R22**：CI run `51517506048` success + 回填 `fee5bfc9`（post-pin docs-only；4 job 全绿；仅 ci；release 未触发）；archive pin 时 pending 标记保留不重打；R20 HOLD；R23 不入 C+4。
 - **Linux clean VM：PENDING**（phase1 staged；phase2 未跑；暂停不再启 VM；rpm NOTE/ENV）；**C+4 29FI 28/1**（B04 fixed C+4；E03 PARTIAL；非 29/29；C+3 旧 B04 PARTIAL 保留）；readiness c3 4/24 保持、C+4 独立 4/24；C+4 非 release-ready；待 independent P21c/Lead；不代签；不发布；P0 不 waiver；L2；暂停。
+
+### C4-D176（C+4 final；2026-12-24 18:1x；D176）
+
+- **Linux clean VM PASS 43/0/1**（QEMU TCG/Ubuntu 24.04.5；phase1 在线 staging→phase2 `-nic none`；tar/deb/install.sh 安装/卸载/零残留/SBOM/sums；rpm NOTE/ENV；`verify-c4-linux-2026-12-24.*`；raw `Man大文件/c4-linux-results/`）。
+- **IR-43 [P0] 独立复现**：C+4 pinned portable lanc `377eba05…` → C1/C2/C3 rc=0（UNSOUND_FN）；L1 rc=1 E-BORROW-CONFLICT；A/B 对照符合；rustc 1.100.1 C1–C3 E0506、L1 E0499+E0506；`verify-ir43-repro-2026-12-24.*`；未用 target/debug（R23 WIP）。
+- **结论：C+4 证据已齐（P20b+图标 4/4；audit 24/24；Linux 43/0/1；IR-43 复现）但含 IR-43 [P0] → 不可验收/非 release-ready/不可关闭；final DEFERRED；不重打；P0 不 waiver；不发布**；29FI 28/1（事实证据；C+3 旧 B04 PARTIAL 保留）；readiness c3 4/24；C+4 独立 4/24；v29 44/CLOSED 27/OPEN 8（P0 4）；IR-44 CLOSED_BY_REVIEW；C+3 冻结/C+2 只读；R20 HOLD；R23 修复不进 C+4；待 independent/Lead；L2；不代签。

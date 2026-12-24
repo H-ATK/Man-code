@@ -197,3 +197,10 @@
 - **C+4 29FI = 28/1/0/0**：B04 fixed-build → EXECUTED_VERIFY（C+4 clean VM P20b 4/4 + Legacy；限定；非 C+3）；E03 PARTIAL；**非 29/29**；**C+3/E4 旧构建 B04 PARTIAL 保留**（旧 C3；不回溯）；C+3 29FI 28/1 保留。
 - **readiness c3 4/24 保持**；C+4 独立 4/24/0/4/1/0；C+4 非 release-ready；F-03/F-02 OPEN；R-03/R-11 记录；IR-28/29/35/38 OPEN；P0 不 waiver；不发布；L2。
 - **Pending**：Linux clean VM phase2（phase1 staged；未跑；暂停不启新 VM）；rpm 原生/离线（NOTE/ENV）；independent P21c/Lead C+4 验收与 29FI/readiness 最终采纳。不代签；暂停，恢复需用户明确指令。
+
+---
+
+## D176 更新（2026-12-24 18:1x）：Linux clean VM PASS；IR-43 [P0] → C+4 不可验收/final DEFERRED
+
+- **C+4 29FI = 28/1/0/0 为安装/执行事实证据**（B04 fixed-build C+4 PASS；E03 PARTIAL；非 29/29；C+3 旧 B04 PARTIAL 保留；C+3 29FI 28/1 保留）；**不是 C+4 验收**；C+4 含 IR-43 [P0] → 不可验收/非 release-ready/不可关闭；final DEFERRED；不重打；P0 不 waiver。
+- **Linux clean VM PASS 43/0/1**（tar/deb/install.sh 安装/卸载/零残留/SBOM/sums；QEMU TCG/Ubuntu 24.04.5；phase2 `-nic none`；rpm NOTE/ENV）；readiness c3 4/24 保持；C+4 独立 4/24；v29 44/CLOSED 27/8（P0 4 含 IR-43）；IR-44 CLOSED_BY_REVIEW；R23 WIP 未触碰；不发布；L2；待 independent/Lead + R23 修复。

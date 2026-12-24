@@ -1,5 +1,6 @@
-﻿man-c4-vm login: [  143.411426] cloud-init[1066]: Cloud-init v. 26.2-0ubuntu1~24.04.3 running 'modules:config' at Thu, 24 Dec 2026 05:55:41 +0000. Up 141.91 seconds.
-=== C4 stage start 2026-12-24T05:56:02Z ===
+﻿[  161.266414] cloud-init[1088]: Created symlink /etc/systemd/system/multi-user.target.wants/c4-test.service → /etc/systemd/system/c4-test.service.
+Starting [0;1;39mc4-test.service[0m - MAN C+4 clean VM test...
+=== C4 stage start 2026-12-24T09:42:38Z ===
 NET_UP 1x2s
 EXTRACT_OK
-C4VM_PHASE1_STAGE_DONE 2026-12-24T05:56:57Z
+C4VM_PHASE1_STAGE_DONE 2026-12-24T09:43:40Z

@@ -24,3 +24,9 @@
 ## 3. 结论/边界
 
 - **verify audit 结论：PASS（24/24；pinned/10 项/SHA/SBOM/图标/C+3+C+2 未动/无 R23/无 Release）**；**Linux clean VM 运行 pending**（phase1 已成功 staged：`C4VM_PHASE1_STAGE_DONE 2026-12-24T05:56:57Z`、`NET_UP`、`EXTRACT_OK`；phase2 离线因 runner 时序未跑；按用户暂停指令不启动新 VM；证据 `verify-c4-linux-phase1-stage.txt`/`Man大文件\c4-linux-pending\phase1.log`）；未做 rpm 原生/离线运行（静态 WSL listing 30 paths；NOTE/ENV）；**不代签**；C+4 非 release-ready；待 independent P21c/Lead；C+3/C+2 不动；C+3 旧 B04 PARTIAL 保留；不发布；P0 不 waiver；L2；暂停。
+
+---
+
+## D176 更新（2026-12-24 18:1x）
+
+- archive audit PASS 24/24 / 图标 / Linux 静态仍成立；但 C+4 含 **IR-43 [P0]** → **C+4 不可验收/非 release-ready/不可关闭；final DEFERRED；不重打；P0 不 waiver**；Linux clean VM PASS 43/0/1（`verify-c4-linux-2026-12-24.*`）；R23 修复不进 C+4；C+3 冻结/C+2 只读；不发布；L2。
