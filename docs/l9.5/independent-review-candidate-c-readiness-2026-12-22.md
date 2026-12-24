@@ -579,3 +579,16 @@
 - **docs/HTML**：316,467/`c3b87491…` 匹配；归档 5 份+SHA256SUMS 全匹配；34/34、19/19、33/33（R21 WIP 临时）；GL-05/06/07 未关闭；R-12 归因需 docs 更正；增量复评通过（限定）。
 - **v25（42 发现）**：CLOSED 24 + CWL 1 + FIXED 4 + PARTIAL 4 + OPEN 9（P0 4：IR-01/02/03/42；P1 1：IR-41；P2 4：IR-28/29/35/38）；无新 IR；R21 CI/R22；29FI 27/2；readiness 4/24；F-03/F-02 OPEN；F-04 CWL；C+3 冻结；发布冻结；无发布；P0 不 waiver；L2。
 - **Lead 同步**：open_ir/ir42 归因更正；independent_commit P21；19 D163；AGENTS/HANDOFF；docs R-12 更正；full-fix docs；verify/repair；R21 CI/回填；R20 HOLD；P21b；F-04 不动。
+
+---
+
+## 31. P21b：IR-42/IR-41 关闭 + B04 P20b + v26（2026-12-24 13:0x–13:3x）
+
+> 详证：`independent-review-p21b-closures-b04-p20b-2026-12-24.md`；矩阵 P21b；状态 v26；复评 §36。
+
+- **IR-42 → CLOSED_BY_REVIEW（P0）**：R21 修复+CI/回填 `dd410ec0`+docs `d83dba06`+R18/R19/R20/R21 二分（5/11 4FN+2FP vs 11/11；独立复跑）；R20 HOLD；GAP-03 OPEN/P0 不 waiver。
+- **IR-41 → CLOSED_BY_REVIEW（P1）；FI-FIND-05 关闭**：P20b clean VM 4/4 PASS（单一 unins000/target/零残留/fresh/Legacy）；归档 28/28 SHA；verify `8aeed473`；full-fix docs `297df6c0`；**B04 修复后构建 EXECUTED_VERIFY（限定；非 C+3）；C+3 旧构建 PARTIAL**；**29FI 建议 28/1**（B04 fixed-build；E03 PARTIAL；非 29/29；严格 C+3 口径 27/2 + 另记）；**readiness c3 4/24 不变**；C+3 冻结/C+4 未定。
+- **docs `d83dba06`**：HTML 318,122/`254477a1…` 匹配；归档 7 份 6/6；34/34、19/19、33/33（-p21）；GL-05/06/07 未关；R-12 非 R20；无 overclaim。
+- **R22 已提交 `a62031e6`**：二分证据（R18/R19/R20 5/11 4FN+2FP；R21 11/11）+ R20 边界测试（borrow 64/1796；未改核心）；4 JSON+矩阵 tracked；门 910.1s/1796/0/6/146+QEMU 8/8；R22 CI 待回填；P21c。
+- **v26（42 发现）**：CLOSED 26 + CWL 1 + FIXED 4 + PARTIAL 4 + OPEN 7（P0 3：IR-01/02/03；P2 4：IR-28/29/35/38；P1 0）；29FI 28/1（建议）；readiness 4/24；F-03/F-02 OPEN；F-04 CWL；C+3 冻结；发布冻结；无发布；P0 不 waiver；L2。
+- **Lead 同步**：open_ir v26/ir42/ir41 CLOSED/independent_commit P21b/fi29 28/1（或 27/2 严格）/readiness notes；19 D165；AGENTS/HANDOFF；docs 下轮；verify 同步；R22 commit；C+4；F-04 不动。

@@ -517,3 +517,19 @@
   5. **docs**：R-12 归因更正（非 R20）；R21/IR-42 当前状态；34/34 等（R21 WIP 数据仅临时；R21 验收以门构建/verify 11/11 为准）；旧 HTML 归档；GL-05/06/07 不关闭；no 29/29/发布。
   6. **IR-28/29/35/38**：IR-38 owner；IR-35 余项；IR-28 triage；IR-29 D16/F-02；F-03/F-02 OPEN；F-04 CWL。
   7. **P0/Gate-L**：GAP-25/GL-11（B6-R21+）；P0 IR-01/02/03/42；B04/E03 P0 路径仍 PARTIAL；P21b 复核。
+
+---
+
+## 36. P21b（IR-42/IR-41 关闭 + B04 P20b + v26）与 P21c 触发（2026-12-24 13:0x–13:3x）
+
+> 详证：`independent-review-p21b-closures-b04-p20b-2026-12-24.md`；矩阵 P21b；状态 v26。
+
+- **已核（P21b/task-43）**：IR-42 关闭（R21 修复/CI 51512273795 success/回填 dd410ec0/docs d83dba06/**R22 `a62031e6` 二分证据**：R18/R19/R20 5/11 4FN+2FP、R21 11/11；独立复跑；R22 门 910.1s/1796；R22 CI 待回填）；IR-41 关闭（P20b clean VM 4/4；归档 28/28；verify 8aeed473；full-fix docs 297df6c0；B04 fixed-build PASS/C+3 PARTIAL；29FI 28/1 建议；readiness 4/24）；docs d83dba06/HTML 318,122/`254477a1…`/归档 7 份；R22 WIP（不计）；R20 HOLD；v26 42/CLOSED 26/OPEN 7（P0 3；P2 4；P1 0）。
+- **P21c 触发/复评项**：
+  1. **R22 CI/回填**：`a62031e6` 已提交（二分证据 JSON+矩阵+R20 边界 `direct_deref_of_borrowed_ref_local`；borrow 64/测试 1796；未改核心；门 910.1s/1796/0/6/146+QEMU 8/8）；核 R22 CI run 51517506048（仅 ci；release 未触发；dev-latest 无新增；R20 仍 HOLD/不 backfill）；P21c 抽样；R23+。
+  2. **Lead 同步 v26/D165**：manifest `open_ir` v26（42/CLOSED 26/CWL 1/FIXED 4/PARTIAL 4/OPEN 7；P0 3；P1 0；P2 4）/`ir42`/`ir41` CLOSED/`independent_commit`=P21b/`fi29` 28/1 或 27/2 严格/readiness notes；19 **D165**；AGENTS/HANDOFF；docs 下轮（IR-42/IR-41 CLOSED、B04 fixed-build PASS/C+3 PARTIAL、29FI 28/1、C+4 未定）；verify 同步；F-04 不动；发布冻结；无发布；P0 不 waiver；L2。
+  3. **C+4**：范围/构建决策（D153 图标、R21+、installer fix、R-03/R-11 等）；构建/归档/clean VM 复测/29FI/readiness 重算；C+3 保持冻结/不重打；发布冻结；用户拍板；不代签。
+  4. **R22+ 残留**：条件/循环 `vec_push` 保守 FP；R1 静态回退其它非直线块 FP；`straight_blocks` 块顺序假设；B04 并发旧卸载器 edge；R21+ 回归；P21c。
+  5. **IR-28/29/35/38**：IR-38 owner；IR-35 余项；IR-28 triage；IR-29 D16/F-02；F-03/F-02 OPEN；F-04 CWL。
+  6. **B04/C+3/C+4/发布**：C+3 冻结（旧构建 B04 PARTIAL）；C+4 未定；修复/图标在 post-C 源；不回溯 C+3；发布冻结；无发布；P0 不 waiver；L2。
+  7. **P0/Gate-L**：GAP-25/GL-11（B6-R22+）；P0 IR-01/02/03；GAP-03 仍 OPEN；P21c 复核。

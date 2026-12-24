@@ -801,3 +801,30 @@
 | **B04** | `89e7dfbe`/`4c014919`：`[InstallDelete]`+`[UninstallDelete]` `unins???`；31 ALL PASS；full TEMP `feb2fe1d…`（91,348,943B）A/B/fresh：**单一 unins000、target=unins000、卸载 exit0、零残留**；F2P 基线 C3 残留；C+3/C+2 未变；**P20b 判据 TEMP 满足**；full-fix JSON 未提交/docs 待补；非 clean Win11/C+4；并发未测；**B04 保持 PARTIAL；IR-41/FI-FIND-05 P1 不关闭**（P21b） |
 | **docs/HTML** | `6abc3b72`：HTML 316,467/`c3b87491…` 匹配（md 138,533）；旧 HTML 归档 5 份+SHA256SUMS 全匹配；34/34、19/19、33/33（R21 WIP 临时）；GL-06 18/91/5355；GL-07 0 fail/2 warn+BI 1 warn；GL-05/06/07 未关；无 overclaim；**R-12 归因需 docs 更正为非 R20**；HTML 增量复评通过（限定） |
 | **R20/R21/状态** | R20 CI 51507322840 success 但 HOLD/不 backfill/不 clean；R21 CI in_progress/backfill 待；R22 待续；v25 42/CLOSED 24/OPEN 9（P0 4：IR-01/02/03/42；P1 1：IR-41；P2 4）；29FI 27/2；readiness 4/24；F-03/F-02 OPEN；F-04 CWL；IR-39/40 CLOSED；dev-latest 已删/无 Release；C+3 冻结；发布冻结；无发布；P0 不 waiver；L2；Gate-L NOT PASSED；1.0 未完成 |
+
+---
+
+## P21b（v26）：IR-42/IR-41 关闭 + B04 P20b + docs/HTML + R22 WIP（2026-12-24 13:0x–13:3x）
+
+> 详证：`independent-review-p21b-closures-b04-p20b-2026-12-24.md`；状态 v26；候选 C §31；复评 §36。**不代签/不发布/P0 不 waiver/L2**。
+
+### P21b 状态表（42 发现；v26；IR-42/IR-41 CLOSED）
+
+| 状态 | 计数 | 发现 |
+|---|---|---|
+| CLOSED_BY_REVIEW | **26** | P0 2：IR-31、**IR-42**；P1 8：IR-05/07/15/20/26/32/36、**IR-41**；P2 16：IR-13/14/17/18/19/21/23/25/27/30/33/34/37/24/40/39 |
+| CLOSED_WITH_LIMITATIONS (user signoff) | 1 | IR-06（F-04；非全过） |
+| FIXED_AWAITING_REVIEW | 4 | IR-04/08/16/22 |
+| PARTIAL | 4 | IR-09/10/11/12 |
+| **OPEN** | **7** | **P0 3**：IR-01/02/03；**P2 4**：IR-28/29/35/38；**P1 0** |
+
+### P21b 关键判定
+
+| 项 | 判定 |
+|---|---|
+| **IR-42** | **→ CLOSED_BY_REVIEW（P0）**：R21 `4c6c80c2` 修复（gate 805.9s/1795；verify 11/11；P21 24/24）；**R21 CI run 51512273795 completed/success + 回填 `dd410ec0`**（仅 ci；release 未触发；dev-latest 无新增）；docs R-12 更正 `d83dba06`（非 R20）；**R18/R19/R20/R21 二分**：R18/R19/R20 各 5/11（4 FN+2 FP）、R21 11/11（P21b 独立复跑一致）；R20 HOLD/不 backfill/不 clean；GAP-03/GL-11c OPEN/P0 不 waiver；R22 WIP 复现证据待正式提交（不计） |
+| **IR-41/FI-FIND-05/B04** | **IR-41 → CLOSED_BY_REVIEW（P1）；FI-FIND-05 关闭**：P20b clean Win11 VM **Fresh/A/B/L 全 PASS**（单一 unins000、target=unins000、卸载 exit0 零残留、fresh clean、L 旧 C3→fixed 新装单一 000）；归档 28/28 SHA 匹配；verify `8aeed473` PASS 4/4；repair full-fix docs `297df6c0`；F2P；C+3/C+2 未变；**B04 修复后构建 EXECUTED_VERIFY（限定；非 C+3）；C+3/E4 旧构建仍 B04 PARTIAL**；**29FI 建议 28/1**（B04 fixed-build PASS；E03 PARTIAL；非 29/29；严格 C+3 口径 27/2 + 另记）；**readiness c3 4/24 不变**；C+3 冻结/C+4 未定 |
+| **docs `d83dba06`** | 通过（限定）：HTML 318,122/`254477a1…` 独立匹配（md 142,025）；旧 HTML 归档 7 份 6/6 SHA 匹配；34/34、19/19、33/33（-p21）；GL-05/06/07 未关；R-12 更正非 R20；无 overclaim；docs 下轮同步 IR-42/IR-41 CLOSED/B04/29FI/C+4 |
+| **R22** | **已提交 `a62031e6`**（B6-R22/40；P21b 期间落库）：R18/R19/R20/R21 二分（R18/R19/R20 5/11 4FN+2FP；R21 11/11）+ R20 边界 `direct_deref_of_borrowed_ref_local`（borrow 64/1796；未改核心）；4 份 repro JSON+矩阵文档已 tracked；**门 910.1s/1796/0/6/146+QEMU 8/8**；R22 CI run 51517506048 排队/待回填；P21c 复核 |
+| **状态** | R20 HOLD；R21 CI/回填完成；R22 待续；29FI 28/1（建议）；readiness 4/24；F-03/F-02 OPEN；F-04 CWL；IR-39/40 CLOSED；dev-latest 已删/无 Release；C+3 冻结；发布冻结；无发布；P0 不 waiver；L2；Gate-L NOT PASSED；1.0 未完成 |
+| 计数（v26） | 42 发现；CLOSED 26 + CWL 1 + FIXED 4 + PARTIAL 4 + OPEN 7（P0 3；P2 4；P1 0）；P0 5（2/3）；P1 12（8/2/1/1/0）；P2 25（16/2/3/4） |
