@@ -1,6 +1,6 @@
 # IR-43（P0）：条件/循环多候选 `vec_push` + 重借用——保守多基映射（B6-R23，2026-12-24 傍晚）
 
-> **状态**：实现/测试完成；全量门/CI 见 §5；**IR-43 修复待 independent 复核（不自行关闭；P0 不 waiver）**；GAP-03 仍 OPEN；GL-11c 仍 OPEN；C+4 仍含 IR-43（pinned `7539ff37`；**R23 不进 C+4、不重打、不发布**）；L2。**范围**：`crates/l-borrow/src/check.rs`（`vec_candidates` 候选基记录/传播 + 复用 R14 `dyn_whole`/`dyn_elem_bases` 多基）+ `crates/lanc/tests/borrow_soundness.rs`（+1 测试 `conditional_multi_candidate_vec_push_rejects_aliases`）；无诊断码/语法/其它 crates；测试 **1796→1797**；`borrow_soundness` 64→**65**；`checks` 406 不变。
+> **状态**：实现/测试完成；全量门/CI 见 §5；**IR-43 修复待 independent 复核（不自行关闭；P0 不 waiver）**；C+4 仍含 IR-43（不验收/不重打/不发布）；R23 不进 C+4；GAP-03 仍 OPEN；GL-11c 仍 OPEN；C+4 仍含 IR-43（pinned `7539ff37`；**R23 不进 C+4、不重打、不发布**）；L2。**范围**：`crates/l-borrow/src/check.rs`（`vec_candidates` 候选基记录/传播 + 复用 R14 `dyn_whole`/`dyn_elem_bases` 多基）+ `crates/lanc/tests/borrow_soundness.rs`（+1 测试 `conditional_multi_candidate_vec_push_rejects_aliases`）；无诊断码/语法/其它 crates；测试 **1796→1797**；`borrow_soundness` 64→**65**；`checks` 406 不变。
 
 ## 1. 缺陷（IR-43 / P0；`3f0c90e2` 审计 + P22 `2223913e` 确认）
 条件分支多候选 `vec_push` + 重借用：
@@ -41,7 +41,7 @@ R22 代码：**exit 0（接受）** → 写 `a3`/`b3` 在 q 活跃时被放行�
 
 ## 5. 全量门/CI（回填）
 - 全量门：**通过：`17:37:36–17:52:49`（912.5s ≈15.2min；exit 0；1797 passed / 0 failed / 6 ignored / 146 行；QEMU 8/8 PASS；TOTAL 34 passed / 0 failed；`QUALITY GATE PASSED`；`EVIDENCE COUNTS OK`；docs Step PASS；孤儿 0）**；窗口 `452668fd`（含 Lead/其他线更新；未触碰本线文件）；committed crates 仅 `crates/l-borrow`+`tests/borrow_soundness.rs`（其余 crates/Cargo/check.ps1/ci.yml 零改动）；发布冻结 D121–D138：`release.yml` 已停（`56b9f52b`）；R23 只跑 CI。
-- CI（回填）：B6 起仅 `ci`（`release.yml` 已停 `56b9f52b`；D121–D138 发布冻结）；无发布；P0 不 waiver；L2。
+- CI：**`304ff0ab` CI run 51559858554 = completed/success（仅 `ci`；4 job 全绿：linux-full、windows-latest、ubuntu-24.04-arm、ubuntu-latest；release 未触发——D121–D138 发布冻结）**。R23 不进 C+4；C+4 仍含 IR-43（非 release-ready；不重打/不发布）；无发布；P0 不 waiver；L2。
 - **C+4**：pinned `7539ff37` 含 R22 代码 → **含 IR-43**；按 D176 **不可验收/不重打/不发布/非 release-ready**；**R23 不进 C+4**（后续是否 C+5 由 Lead/用户决定）；C+3/C+2 未动/冻结；发布冻结；无 Release/dev-latest。
 - **IR-44**：CLOSED_BY_REVIEW（P22b `23045dbe`；Lead 修复）；非本线。
 
