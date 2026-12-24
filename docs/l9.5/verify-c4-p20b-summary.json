@@ -1,0 +1,25 @@
+{
+    "schema":  "man-winfi-b04-p20b-summary/v1",
+    "at":  "2026-12-24T13:55:39.1170875+08:00",
+    "modes":  {
+                  "L":  {
+                            "verdict":  "PASS",
+                            "failed_checks":  [
+
+                                              ],
+                            "elapsed_s":  22,
+                            "result":  "result-L.json"
+                        }
+              },
+    "installer":  {
+                      "path":  "C:\\Users\\man\\Desktop\\WinFI-R2V2\\ManLang-Setup-C4-0.1.0-x64.exe",
+                      "sha256":  "9fd247203044a2ec603cf3e19995d6095afed859a5fbfbce0289f7277d096ed5",
+                      "bytes":  91416132
+                  },
+    "old_installer":  {
+                          "path":  "C:\\Users\\man\\Desktop\\WinFI-R2V2\\ManLang-Setup-C3-0.1.0-x64.exe",
+                          "sha256":  "fb79f43c41d2b09b913db417aef10c7c575b4e93e3fd0f19f04ede7a02c07f54",
+                          "bytes":  91195647
+                      },
+    "finished_at":  "2026-12-24T13:56:01.7753446+08:00"
+}

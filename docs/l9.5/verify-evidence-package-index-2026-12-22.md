@@ -413,3 +413,7 @@ powershell -NoProfile -ExecutionPolicy Bypass -File scripts\install-verify-artif
 ### 5.21ba P21b 闭环（IR-42/IR-41 CLOSED；B04 fixed-build；29FI 28/1；v26；2026-12-24 13:4x）
 
 - `verify-release-readiness-2026-12-24-c3.*` §11、`verify-29fi-execution-plan-2026-12-24.*`、`verify-b04-repair-496-p20b-2026-12-24.*` §5、`verify-r21-ir42-2026-12-24.*` §7：IR-42/IR-41 CLOSED_BY_REVIEW、FI-FIND-05 关闭、B04 fixed-build EXECUTED_VERIFY（限定非 C+3）、C+3 旧 B04 PARTIAL、C+4 待用户、29FI 28/1、v26、R22 门/CI 待回填、R20 HOLD。
+
+### 5.21bb C+4 验证（P20b/图标/audit；2026-12-24 14:4x；暂停）
+
+- `verify-c4-p20b-2026-12-24.{md,json}`、`verify-c4-audit-2026-12-24.{md,json}`、`verify-c4-29fi-readiness-2026-12-24.{md,json}`、`verify-c4-linux-phase1-stage.txt`；raw `Man大文件/b04-c4-p20b-results/`、`candidate-c4-7539ff37/`、`c4-linux-pending/`。P20b+图标 PASS 4/4；audit PASS 24/24；R22 CI success+回填 fee5bfc9（post-pin；仅 ci）；Linux clean VM pending；C+4 29FI 28/1；非 release-ready；暂停。

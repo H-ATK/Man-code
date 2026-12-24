@@ -1,0 +1,24 @@
+﻿=== C+4 P20b+icons clean-VM run (restart VM + Fresh/A/B/L; pinned 7539ff37; repair task-47 installer) 2026-12-24 13:52:48 ===
+13:52:48 VM before: Running
+13:52:49 Stop-VM -Force OK
+13:52:51 VM after stop: Off
+13:52:52 Start-VM issued
+13:52:54 VM after start: Running
+13:53:16 PSDirect opened after restart
+13:53:16 new installer: ManLang-Setup-C4-0.1.0-x64.exe (91416132B sha=9fd247203044a2ec603cf3e19995d6095afed859a5fbfbce0289f7277d096ed5)
+13:53:55 copied hashes: {"new":"9fd247203044a2ec603cf3e19995d6095afed859a5fbfbce0289f7277d096ed5","old":"fb79f43c41d2b09b913db417aef10c7c575b4e93e3fd0f19f04ede7a02c07f54","script":"44ce669443905d1dfcff0facfbb4eb76f1dc88167151971af1f35b414357def8","PSComputerName":"Man-F04-Win11-BIOS","RunspaceId":"6af16798-fb9b-41c7-ae56-c399e9ae5a65","PSShowComputerName":true}
+13:53:57 pre-clean: {"prefix":false,"manHome":false,"admin":true,"user":"desktop-a0rk64t\\man","PSComputerName":"Man-F04-Win11-BIOS","RunspaceId":"6af16798-fb9b-41c7-ae56-c399e9ae5a65","PSShowComputerName":true}
+13:53:57 === mode Fresh start ===
+13:54:35 mode Fresh result: {"mode":"Fresh","exited":true,"exit":null,"PSComputerName":"Man-F04-Win11-BIOS","RunspaceId":"6af16798-fb9b-41c7-ae56-c399e9ae5a65","PSShowComputerName":true}
+13:54:38 mode Fresh files: console-Fresh.err.log, console-Fresh.out.log, progress-Fresh.log, result-Fresh.json, result-Fresh.partial.json, summary.json, unins-Fresh-fresh-registry.log
+13:54:39 === mode A start ===
+13:55:03 mode A result: {"mode":"A","exited":true,"exit":null,"PSComputerName":"Man-F04-Win11-BIOS","RunspaceId":"6af16798-fb9b-41c7-ae56-c399e9ae5a65","PSShowComputerName":true}
+13:55:07 mode A files: console-A.err.log, console-A.out.log, console-Fresh.err.log, console-Fresh.out.log, progress-A.log, progress-Fresh.log, result-A.json, result-A.partial.json, result-Fresh.json, result-Fresh.partial.json, summary.json, unins-A-registry-real.log, unins-Fresh-fresh-registry.log
+13:55:08 === mode B start ===
+13:55:33 mode B result: {"mode":"B","exited":true,"exit":null,"PSComputerName":"Man-F04-Win11-BIOS","RunspaceId":"6af16798-fb9b-41c7-ae56-c399e9ae5a65","PSShowComputerName":true}
+13:55:37 mode B files: console-A.err.log, console-A.out.log, console-B.err.log, console-B.out.log, console-Fresh.err.log, console-Fresh.out.log, progress-A.log, progress-B.log, progress-Fresh.log, result-A.json, result-A.partial.json, result-B.json, result-B.partial.json, result-Fresh.json, result-Fresh.partial.json, summary.json, unins-A-registry-real.log, unins-B-startmenu-real.log, unins-Fresh-fresh-registry.log
+13:55:38 === mode L start ===
+13:56:01 mode L result: {"mode":"L","exited":true,"exit":null,"PSComputerName":"Man-F04-Win11-BIOS","RunspaceId":"6af16798-fb9b-41c7-ae56-c399e9ae5a65","PSShowComputerName":true}
+13:56:06 mode L files: console-A.err.log, console-A.out.log, console-B.err.log, console-B.out.log, console-Fresh.err.log, console-Fresh.out.log, console-L.err.log, console-L.out.log, progress-A.log, progress-B.log, progress-Fresh.log, progress-L.log, result-A.json, result-A.partial.json, result-B.json, result-B.partial.json, result-Fresh.json, result-Fresh.partial.json, result-L.json, result-L.partial.json, summary.json, unins-A-registry-real.log, unins-B-startmenu-real.log, unins-Fresh-fresh-registry.log, unins-L-registry-real.log
+13:56:10 final files: console-A.err.log, console-A.out.log, console-B.err.log, console-B.out.log, console-Fresh.err.log, console-Fresh.out.log, console-L.err.log, console-L.out.log, progress-A.log, progress-B.log, progress-Fresh.log, progress-L.log, result-A.json, result-A.partial.json, result-B.json, result-B.partial.json, result-Fresh.json, result-Fresh.partial.json, result-L.json, result-L.partial.json, summary.json, unins-A-registry-real.log, unins-B-startmenu-real.log, unins-Fresh-fresh-registry.log, unins-L-registry-real.log
+13:56:10 done

@@ -1,0 +1,5 @@
+﻿man-c4-vm login: [  143.411426] cloud-init[1066]: Cloud-init v. 26.2-0ubuntu1~24.04.3 running 'modules:config' at Thu, 24 Dec 2026 05:55:41 +0000. Up 141.91 seconds.
+=== C4 stage start 2026-12-24T05:56:02Z ===
+NET_UP 1x2s
+EXTRACT_OK
+C4VM_PHASE1_STAGE_DONE 2026-12-24T05:56:57Z

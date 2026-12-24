@@ -98,3 +98,9 @@
 - **IR-41 → CLOSED_BY_REVIEW（P1）；FI-FIND-05 关闭；IR-42 → CLOSED_BY_REVIEW（P0）**（P21b `0693c4c3` / D165 `674952be`）。
 - **B04**：修复后构建（`feb2fe1d…`）→ **EXECUTED_VERIFY（限定：clean VM P20b 4/4 + Legacy；非 C+3/E4；TEMP full）**；**C+3/E4 旧构建 B04 仍 PARTIAL**；**C+4 待用户**；B04 非 29/29。
 - 29FI **28/1/0/0**（E03 PARTIAL；非 29/29）；readiness c3 4/24；v26 42/CLOSED 26/OPEN 7（P0 3）；R22 `a62031e6` 门 910.1s/1796、CI 待回填；R20 HOLD；F-03/F-02 OPEN；C+3 冻结；无发布；P0 不 waiver；L2。
+
+---
+
+## 12. C+4 验证（2026-12-24 14:4x；task-48；暂停）
+
+- Windows P20b+图标 **PASS 4/4**（C+4 `9fd24720…`；raw `b04-c4-p20b-results/`；`verify-c4-p20b-2026-12-24.*`）；archive audit **PASS 24/24**（10 items/pinned/无 R23/C+3+C+2 未动/无 Release；`verify-c4-audit-2026-12-24.*`）；R22 CI success+回填 `fee5bfc9`（post-pin；仅 ci；archive pending 不重打）；Linux clean VM **PENDING**（phase1 staged；phase2 未跑；暂停）；C+4 29FI **28/1**（C+3 旧 B04 PARTIAL 保留）；readiness c3 4/24；C+4 非 release-ready；不代签/不发布/P0 不 waiver/L2；暂停。

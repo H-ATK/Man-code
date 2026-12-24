@@ -1,0 +1,320 @@
+{
+  "schema": "man-verify-c4-audit/v1",
+  "at": "2026-12-24T13:58:11.884710+08:00",
+  "archive": "C:\\Users\\20823\\Desktop\\Man大文件\\candidate-c4-7539ff37",
+  "pinned": "7539ff37ec5d92394510af6412a2b72883ec8d0b038bd9e731165bb5af0e5866",
+  "checks": {
+    "archive_exists": true,
+    "sha256sums_all_ok": true,
+    "installer_present": true,
+    "linux_assets_present": true,
+    "provenance_pinned_head": true,
+    "provenance_not_release": true,
+    "provenance_sums_ok": true,
+    "pinned_exists": true,
+    "no_r23_in_archive": true,
+    "no_r23_as_build_source": true,
+    "c3_unchanged": true,
+    "c2_unchanged": true,
+    "canonical_icon_hash": true,
+    "setup_icon_matches_man": true,
+    "inno_icon_wiring": true,
+    "install_sh_present_static": true,
+    "tar_has_payload": true,
+    "tar_sbom_mitnc": true,
+    "deb_has_bin_and_sbom": true,
+    "no_r23_in_linux": true,
+    "no_remote_tags": true,
+    "release_workflow_no_push_trigger": true,
+    "release_workflow_uploads_disabled": true,
+    "ten_items_manifest": true
+  },
+  "findings": [],
+  "assets": {
+    "installer": [
+      {
+        "name": "ManLang-Setup-0.1.0-x64.exe",
+        "bytes": 91416132,
+        "sha256": "9fd247203044a2ec603cf3e19995d6095afed859a5fbfbce0289f7277d096ed5"
+      }
+    ],
+    "deb": [
+      {
+        "name": "man-lang_0.1.0_amd64.deb",
+        "bytes": 173015770,
+        "sha256": "230d823eeecb678d0acded5576f4514868fc991d5333a3f0b441a537a83ce82d"
+      }
+    ],
+    "rpm": [
+      {
+        "name": "man-lang-0.1.0-1.x86_64.rpm",
+        "bytes": 129483238,
+        "sha256": "ca14c317c4c6f8b2e54a4664acdafdbe8a13047d3d6bfc27bb1454765aefda7c"
+      }
+    ],
+    "tar": [
+      {
+        "name": "man-lang-0.1.0-linux-x86_64-full.tar.gz",
+        "bytes": 174204804,
+        "sha256": "3482de6732c91f0a775ccf3ea3f80730b848088fc5fa9b8425435dade8936393"
+      }
+    ],
+    "zips": [
+      {
+        "name": "man-lang-0.1.0-x86_64-pc-windows-msvc-full.zip",
+        "bytes": 153753123,
+        "sha256": "9dda7c0b02534b8e85b976e6269dd1f554758c4fc9ceea3c88bc199f755fbf46"
+      },
+      {
+        "name": "man-lang-0.1.0-x86_64-pc-windows-msvc-portable.zip",
+        "bytes": 1947863,
+        "sha256": "e1442f4566d139b88455d95b082300f03ab9f7fbda2485c1e31e930f2eafe554"
+      }
+    ],
+    "install_sh": [
+      {
+        "name": "install.sh",
+        "bytes": 33373,
+        "sha256": "38645def84d79e5476d32696fb871fb8a3419ebc6a94e2e71ed9c2cd2fb382a1"
+      }
+    ]
+  },
+  "provenance": {
+    "commit": {
+      "full": "7539ff37ec5d92394510af6412a2b72883ec8d0b038bd9e731165bb5af0e5866",
+      "short": "7539ff37",
+      "source": "arg/git HEAD"
+    },
+    "is_release": false,
+    "is_signed": false,
+    "local_build": true,
+    "ci": {
+      "run_id": "local",
+      "run_url": "",
+      "ref": "candidate-c4",
+      "workflow": "local-rebuild (D167)",
+      "server": "",
+      "repository": "",
+      "note": "local rebuild (D116): no GHA run id/run_url; not a release; E4 CI green is separate evidence"
+    },
+    "note": "Provenance is NOT a signature and NOT a release. 1.0 is unsigned (D48); Gate-L not passed; no released version. LOCAL REBUILD (D116): not built by CI; no GHA run id/run_url; declared local build; E4 CI green recorded separately.",
+    "sums_ok": true,
+    "assets_count": 9,
+    "generated_at": "2026-12-24T05:57:01Z"
+  },
+  "git": {
+    "pinned_full": "7539ff37ec5d92394510af6412a2b72883ec8d0b038bd9e731165bb5af0e5866",
+    "pinned_subject": "7539ff37 docs(D167): 用户 13:3x 批准启动 C+4 内部候选（不发布；C+3 冻结；范围=R22+图标+B04 修复；pinned base=R22+CI 回填；repair task-47/verify task-48/independent task-44）；决策 docs/l9.5/candidate-c4-decision-2026-12-24.md；无 Release/dev-latest；P0 不 waiver；L2",
+    "pinned_is_ancestor_of_head": true,
+    "commits_after_pin": [
+      "fee5bfc9 ﻿docs(gap-03): B6-R22/40——R22 CI 回填（run 51517506048 success；4 job 全绿）+ IR-42 CLOSED_BY_REVIEW + 用户 13:53 本轮后暂停",
+      "9b99b395 docs(D168): C+4 pinned head 7539ff37（R22+图标+B04 修复+P21b 闭环+D167；R22 CI run 51517506048 in_progress，回填 post-pin；若失败中止）；归档 candidate-c4-7539ff37；repair task-47 开始；C+3 冻结；不发布；P0 不 waiver；L2"
+    ],
+    "pinned_history": [
+      "7539ff37 docs(D167): 用户 13:3x 批准启动 C+4 内部候选（不发布；C+3 冻结；范围=R22+图标+B04 修复；pinned base=R22+CI 回填；repair task-47/verify task-48/independent task-44）；决策 docs/l9.5/candidate-c4-decision-2026-12-24.md；无 Release/dev-latest；P0 不 waiver；L2",
+      "64cf776f docs(D166): P21b 后 docs 11fb1112/verify 197b3a70 同步——IR-42/IR-41 CLOSED、B04 fixed-build、29FI 28/1、v26；HTML 317,442/3e1ec92a；R22 CI 待回填；C+4 待用户；不发布；P0 不 waiver；L2",
+      "11fb1112 docs(P21b 后同步/task-45): IR-42 → CLOSED_BY_REVIEW（P0；非 R20；R21 修复+CI/回填 dd410ec0；R22 a62031e6 矩阵）；IR-41 → CLOSED_BY_REVIEW（P1）/FI-FIND-05 关闭；B04 fixed-build EXECUTED_VERIFY（限定；非 C+3）/C+3 旧 B04-PARTIAL；29FI 28/1/0/0（非 29/29）；v26 42/CLOSED 26/OPEN 7（P0 3：IR-01/02/03；P1 0；P2 4）；R22 门 910.1s/1796/CI 待回填；R23 待续；R20 HOLD；C+3 冻结/C+4 未定；教程 §7.2/15/14/README §12/sync §11/requests/plan §21/gl-05-correction 同步；GL-07 现状 0 fail/2 warn/5 info（R-03/binary_stale）+BI 0 fail/1 warn/3 info（R-11）；示例 19 按轮分函数 34/34（-p21b 重跑，仅快照）；HTML 317,442/`3e1ec92a…`（md 141,460；归档 7 HTML）；GL-05/06/07 未关闭；不写 29/29/关闭/发布；P0 不 waiver；L2",
+      "197b3a70 docs(verify): P21b 闭环同步（0693c4c3/D165 674952be）——IR-42/IR-41 CLOSED_BY_REVIEW、FI-FIND-05 关闭；B04 fixed-build EXECUTED_VERIFY（限定非 C+3；P20b 4/4）；C+3/E4 旧构建 B04 PARTIAL/C+4 待用户保留；29FI 28/1/0/0（E03 PARTIAL；非 29/29）；readiness c3 4/24；v26 42/CLOSED 26/OPEN 7（P0 3：IR-01/02/03；P1 0；P2 4）；R22 a62031e6 门 910.1s/1796（borrow 64；无核心改动）；R22 CI 51517506048 待回填（回填后核仅 ci）；R20 HOLD；F-03/F-02 OPEN；C+3 冻结；不代签；不发布；P0 不 waiver；L2；gl-05-qemu 工作区改动非 verify 归属、未纳入",
+      "674952be docs(D165): P21b 0693c4c3 采纳 v26——IR-42/IR-41 CLOSED_BY_REVIEW、FI-FIND-05 关闭、B04 fixed-build EXECUTED_VERIFY（限定非 C+3）、C+3 旧 B04 PARTIAL、29FI 28/1、readiness 4/24；R22 a62031e6 门过/CI 待；C+4 待用户；不发布；P0 不 waiver；L2",
+      "0693c4c3 docs(review): independent P21b/task-43——IR-42 → CLOSED_BY_REVIEW（P0；非 R20 闭环）+ IR-41 → CLOSED_BY_REVIEW（P1；P20b clean VM 4/4）+ B04/29FI/readiness + v26 42/CLOSED 26/OPEN 7",
+      "a62031e6 ﻿test(gap-03): B6-R22/40——IR-42 归因闭证（R18/R19/R20/R21 同构建同脚本矩阵）+ R20 `*r0` 边界回归测试（无核心代码改动）",
+      "8aeed473 docs(verify): P20b clean-VM 复核 PASS 4/4（Fresh/A/B/L；单一 unins000.dat 103,911/104,005B + unins000.exe 4,436,226B；无 unins001/额外；reg/菜单 target=unins000.exe；卸载 exit0；prefix/unins/menu/reg/path 全清；fresh clean；L 旧 C3 中断 4,452,610B→fixed 新装单一 000；4 unins 日志 Removed all? Yes；145 仅自身 in-use 重试无残留）→ 归档 b04-p20b-results/ + run3；B04 保持 PARTIAL、IR-41/FI-FIND-05 P1 不提前关闭；R21 CI run 51512273795 success + 回填 dd410ec0；归因非 R20/docs 更正 d83dba06；R20 HOLD；IR-42 仍 OPEN（R18/R19 或代码链接受 + P21b）；C+3 不动；29FI 27/2、readiness 4/24、v25 42/OPEN 9（P0 4）不变；不写 29/29/全过/发布；P0 不 waiver；L2"
+    ],
+    "r23_after_pin": [],
+    "r23_archive_files": [],
+    "remote_tags": [],
+    "release_workflow_has_on_push": false,
+    "release_workflow_uploads_disabled": true,
+    "r22_backfill_candidates": [
+      "fee5bfc9 ﻿docs(gap-03): B6-R22/40——R22 CI 回填（run 51517506048 success；4 job 全绿）+ IR-42 CLOSED_BY_REVIEW + 用户 13:53 本轮后暂停",
+      "9b99b395 docs(D168): C+4 pinned head 7539ff37（R22+图标+B04 修复+P21b 闭环+D167；R22 CI run 51517506048 in_progress，回填 post-pin；若失败中止）；归档 candidate-c4-7539ff37；repair task-47 开始；C+3 冻结；不发布；P0 不 waiver；L2",
+      "7539ff37 docs(D167): 用户 13:3x 批准启动 C+4 内部候选（不发布；C+3 冻结；范围=R22+图标+B04 修复；pinned base=R22+CI 回填；repair task-47/verify task-48/independent task-44）；决策 docs/l9.5/candidate-c4-decision-2026-12-24.md；无 Release/dev-latest；P0 不 waiver；L2",
+      "64cf776f docs(D166): P21b 后 docs 11fb1112/verify 197b3a70 同步——IR-42/IR-41 CLOSED、B04 fixed-build、29FI 28/1、v26；HTML 317,442/3e1ec92a；R22 CI 待回填；C+4 待用户；不发布；P0 不 waiver；L2",
+      "11fb1112 docs(P21b 后同步/task-45): IR-42 → CLOSED_BY_REVIEW（P0；非 R20；R21 修复+CI/回填 dd410ec0；R22 a62031e6 矩阵）；IR-41 → CLOSED_BY_REVIEW（P1）/FI-FIND-05 关闭；B04 fixed-build EXECUTED_VERIFY（限定；非 C+3）/C+3 旧 B04-PARTIAL；29FI 28/1/0/0（非 29/29）；v26 42/CLOSED 26/OPEN 7（P0 3：IR-01/02/03；P1 0；P2 4）；R22 门 910.1s/1796/CI 待回填；R23 待续；R20 HOLD；C+3 冻结/C+4 未定；教程 §7.2/15/14/README §12/sync §11/requests/plan §21/gl-05-correction 同步；GL-07 现状 0 fail/2 warn/5 info（R-03/binary_stale）+BI 0 fail/1 warn/3 info（R-11）；示例 19 按轮分函数 34/34（-p21b 重跑，仅快照）；HTML 317,442/`3e1ec92a…`（md 141,460；归档 7 HTML）；GL-05/06/07 未关闭；不写 29/29/关闭/发布；P0 不 waiver；L2"
+    ]
+  },
+  "c3_c2": {
+    "c3": {
+      "sums_sha256": "98d3fd81fcfff146e9bf8409ca66c66a2686f911475d8e285fa22df8ad6309f8",
+      "sums_bytes": 592,
+      "files": 29
+    },
+    "c2": {
+      "sums_sha256": "88ff6f05c64beabaa59eca75444d534a35eca5759686d94e308824f1aa537029",
+      "sums_bytes": 514,
+      "files": 14
+    }
+  },
+  "icons": {
+    "canonical_sha256": "7b72b2282ad85a7a892fb6094382adbdc003e17e3aa0bd58a114cedf8e43709a",
+    "expected": "7b72b2282ad85a7a892fb6094382adbdc003e17e3aa0bd58a114cedf8e43709a",
+    "expected_bitmap": "e5f0438c24756f1bee2b6ad2a87aa0b71a1c4c16c7d76171834eb669ef686d54",
+    "setup_bitmap": "e5f0438c24756f1bee2b6ad2a87aa0b71a1c4c16c7d76171834eb669ef686d54",
+    "man_bitmap": "e5f0438c24756f1bee2b6ad2a87aa0b71a1c4c16c7d76171834eb669ef686d54",
+    "setup_matches": true,
+    "setup_bitmap_equals_expected": true,
+    "lanc_pe_icon": "known limitation (D153/C+4; not embedded)",
+    "inno_setup_iconfile": true,
+    "inno_uninstall_displayicon": true,
+    "inno_shortcut_iconfilename": 4
+  },
+  "linux_static": {
+    "install_sh": {
+      "sha256": "38645def84d79e5476d32696fb871fb8a3419ebc6a94e2e71ed9c2cd2fb382a1",
+      "bytes": 33373,
+      "has_uninstall_flag": true,
+      "has_prefix_flag": true,
+      "has_payload_validation": true,
+      "has_sbom_check": true,
+      "mentions_r23": false
+    },
+    "tar": {
+      "name": "man-lang-0.1.0-linux-x86_64-full.tar.gz",
+      "bytes": 174204804,
+      "files": 23,
+      "has_bin_lanc": true,
+      "has_llvm_clang": true,
+      "sbom": [
+        "./sbom.spdx.json"
+      ],
+      "license": [
+        "./LICENSE"
+      ],
+      "manifest": [
+        "./manifest.json"
+      ],
+      "sbom_spdx": "SPDX-2.3",
+      "sbom_license": "CC0-1.0",
+      "sbom_packages": 1
+    },
+    "deb": {
+      "members": [
+        "debian-binary",
+        "control.tar.gz",
+        "data.tar.gz"
+      ],
+      "control": {
+        "Package": "man-lang",
+        "Version": "0.1.0",
+        "Architecture": "amd64"
+      },
+      "files_count": 36,
+      "has_bin_lanc": true,
+      "has_sbom": [
+        "./usr/lib/man-lang/sbom.spdx.json",
+        "./usr/share/man-lang/sbom.spdx.json"
+      ],
+      "has_license": [
+        "./usr/lib/man-lang/LICENSE",
+        "./usr/share/man-lang/LICENSE"
+      ],
+      "sbom_spdx": "SPDX-2.3",
+      "sbom_license": "CC0-1.0",
+      "sbom_packages": 1,
+      "name": "man-lang_0.1.0_amd64.deb",
+      "bytes": 173015770,
+      "sha256": "230d823eeecb678d0acded5576f4514868fc991d5333a3f0b441a537a83ce82d"
+    },
+    "rpm": {
+      "name": "man-lang-0.1.0-1.x86_64.rpm",
+      "bytes": 129483238,
+      "sha256": "ca14c317c4c6f8b2e54a4664acdafdbe8a13047d3d6bfc27bb1454765aefda7c",
+      "wsl_listing_rc": 0,
+      "paths": 30,
+      "error": ""
+    }
+  },
+  "archive_files": [
+    "ARCHIVE-README.md",
+    "ARCHIVE-SHA256.json",
+    "LOCAL-BUILD.md",
+    "ManLang-Setup-0.1.0-x64.exe",
+    "R22-CI-BACKFILL-POSTPIN.md",
+    "SHA256SUMS",
+    "SHA256SUMS-linux",
+    "archive-audit-step.log",
+    "audit-step.log",
+    "b04-interrupt-recovery-evidence.json",
+    "build-linux-musl-lanc.log",
+    "build-linux-package-full.log",
+    "build-win-full-package.log",
+    "build-win-inno-iscc.log",
+    "build-win-portable.log",
+    "build-win-restage-full.log",
+    "icon-evidence.json",
+    "install-verify-artifacts-archive.json",
+    "install-verify-artifacts.json",
+    "install.sh",
+    "man-ico.png",
+    "man-lang-0.1.0-1.x86_64.rpm",
+    "man-lang-0.1.0-linux-x86_64-full.tar.gz",
+    "man-lang-0.1.0-x86_64-pc-windows-msvc-full.zip",
+    "man-lang-0.1.0-x86_64-pc-windows-msvc-portable.zip",
+    "man-lang_0.1.0_amd64.deb",
+    "postprocess-step.log",
+    "provenance-step.log",
+    "release-provenance.json",
+    "setup-icon.png",
+    "smoke-win-inno-full.log",
+    "smoke-win-inno-interrupt-recovery.log",
+    "smoke-win-inno-upgrade.log",
+    "smoke-wsl-linux-tar-installer.log",
+    "unins-icon.png"
+  ],
+  "sha256sums": {
+    "ok": 6,
+    "bad": [],
+    "missing": []
+  },
+  "archive_manifest": {
+    "keys": [
+      "schema",
+      "generated_at",
+      "candidate",
+      "release_identifier",
+      "commit",
+      "pinned_head",
+      "pinned_base",
+      "base_r22",
+      "r22_ci_run",
+      "r22_ci_at_pin"
+    ],
+    "items_count": 10,
+    "items": [
+      "man-lang-0.1.0-x86_64-pc-windows-msvc-full.zip",
+      "man-lang-0.1.0-x86_64-pc-windows-msvc-portable.zip",
+      "ManLang-Setup-0.1.0-x64.exe",
+      "man-lang-0.1.0-linux-x86_64-full.tar.gz",
+      "man-lang_0.1.0_amd64.deb",
+      "man-lang-0.1.0-1.x86_64.rpm",
+      "SHA256SUMS",
+      "SHA256SUMS-linux",
+      "install.sh",
+      "release-provenance.json"
+    ]
+  },
+  "r22_ci": {
+    "run": "51517506048",
+    "note": "API rate-limited (403) during audit; status per Lead/backfill commit; pin 7539ff37; backfill post-pin docs-only expected"
+  },
+  "passed": 24,
+  "failed": 0,
+  "total": 24,
+  "verdict": "PASS",
+  "post_pin_r22": {
+    "ci_run": "51517506048",
+    "result": "success per backfill fee5bfc9 (4 job 全绿; only ci; release not triggered)",
+    "backfill": "fee5bfc9 docs-only post-pin",
+    "archive_pending_marker": "retained at pin; archive not rebuilt",
+    "commits_after_pin": [
+      "9b99b395 (D168 pin announcement)",
+      "fee5bfc9 (R22 CI backfill docs-only)"
+    ],
+    "api_limit": "GitHub API 403 rate-limited during verify; git backfill + release.yml/tags/archive used"
+  },
+  "c4_verification": {
+    "p20b": "PASS 4/4 (verify-c4-p20b-2026-12-24.*)",
+    "linux_clean_vm": "PENDING (phase1 staged; phase2 not run; pause)",
+    "fi29_readiness": "C+4 28/1; readiness c3 4/24 retained; C+4 independent 4/24; non-release-ready"
+  }
+}

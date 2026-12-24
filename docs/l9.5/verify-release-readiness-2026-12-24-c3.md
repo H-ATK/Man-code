@@ -122,3 +122,13 @@
 - **v26**：42 发现 / CLOSED_BY_REVIEW 26 / CWL 1 / FIXED 4 / PARTIAL 4 / OPEN 7（P0 3：IR-01/02/03；**P1 0**；P2 4：IR-28/29/35/38）；42 校验通过。
 - **R22**：`a62031e6`（IR-42 归因闭证矩阵 + R20 `*r0` 边界测试；borrow 64；测试 1796；门 910.1s/1796/0/6/146+QEMU 8/8；无核心代码改动）；**R22 CI run 51517506048 待回填**（verify API 13:27 in_progress；回填后核仅 ci/release 未触发）；R20 HOLD；R23 待续；**P21c 待 R22 CI/C+4**。
 - **状态/边界**：verify 只同步记录，不代签关闭；C+3 冻结/不重打；无发布；P0 不 waiver；L2；task-24 保持 in_progress 至 R22 CI 回填核验/P21c。
+
+---
+
+## 12. C+4 验证结果（2026-12-24 14:4x；task-48；用户 13:5x 暂停）
+
+- **Windows clean VM P20b + 图标：PASS 4/4**（C+4 installer `9fd24720…`/91,416,132B；Fresh/A/B/L；`failed_checks=[]`；single `unins000`；target=`unins000.exe`；卸载 exit0；零残留；L 旧 C3 中断→C+4 新装→单一 000；`-CheckIcons`：man.ico canonical `7b72b228…`/manifest/Docs+Uninstall `IconLocation={app}\man.ico,0`/HKCU DisplayIcon/setup+unins bitmap `e5f0438c…` 全通过；`lanc.exe` PE 图标 known limitation、不判失败）。
+- **Archive audit：PASS 24/24**（`candidate-c4-7539ff37`；pinned `7539ff37`；10 items；SHA/SBOM；无 R23；C+3 `98d3fd81…`/C+2 `88ff6f05…` 未动；无 Release/dev-latest；release.yml 停用；图标；Linux tar/deb/rpm/install.sh 静态）。
+- **R22 CI/回填**：run `51517506048` success + 回填 `fee5bfc9`（post-pin docs-only；4 job 全绿；仅 ci；release 未触发）；archive pin 时 pending 标记保留、不重打；R20 HOLD；R23 不入 C+4。
+- **Linux clean VM：PENDING**（phase1 staged：`C4VM_PHASE1_STAGE_DONE`/`NET_UP`/`EXTRACT_OK`；phase2 离线运行因 runner 时序未跑；暂停后不启动新 VM；按用户暂停记录 pending；rpm 原生/离线 NOTE/ENV）。
+- **C+4 29FI 28/1/0/0**（B04 fixed-build C+4 PASS；E03 PARTIAL；非 29/29；C+3 旧 B04 PARTIAL 保留）；**readiness c3 4/24 保持**；C+4 独立 readiness 4/24/0/4/1/0；C+4 **非 release-ready**；待 independent P21c/Lead；不代签；不发布；P0 不 waiver；L2；**暂停，恢复需用户明确指令**。

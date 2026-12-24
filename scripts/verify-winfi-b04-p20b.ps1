@@ -18,7 +18,9 @@ param(
   [int]$InstallTimeoutSec = 120,
   [int]$UninstallWaitSec = 20,
   [int]$ModeBudgetSec = 160,
-  [switch]$NoAutoClean
+  [switch]$NoAutoClean,
+  [switch]$CheckIcons,
+  [string]$ExpectedIconSha = '7b72b2282ad85a7a892fb6094382adbdc003e17e3aa0bd58a114cedf8e43709a'
 )
 $ErrorActionPreference = 'Continue'
 if ([string]::IsNullOrWhiteSpace($Installer)) { $Installer = Join-Path $FixturesDir 'ManLang-Setup-FullFix-0.1.0-x64.exe' }
@@ -47,7 +49,7 @@ function Get-ManRegAll {
   $out = @()
   try {
     foreach ($root in @('HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall', 'HKLM:\Software\Microsoft\Windows\CurrentVersion\Uninstall')) {
-      try { Get-ChildItem $root -ErrorAction SilentlyContinue | ForEach-Object { try { $p = Get-ItemProperty $_.PSPath -ErrorAction SilentlyContinue; if ($p.DisplayName -and ($p.DisplayName -match 'Man Language')) { $out += [ordered]@{ key = $_.PSChildName; display = $p.DisplayName; version = $p.DisplayVersion; uninstallString = $p.UninstallString } } } catch {} } } catch {}
+      try { Get-ChildItem $root -ErrorAction SilentlyContinue | ForEach-Object { try { $p = Get-ItemProperty $_.PSPath -ErrorAction SilentlyContinue; if ($p.DisplayName -and ($p.DisplayName -match 'Man Language')) { $out += [ordered]@{ key = $_.PSChildName; display = $p.DisplayName; version = $p.DisplayVersion; uninstallString = $p.UninstallString; displayIcon = $p.DisplayIcon } } } catch {} } } catch {}
     }
   } catch {}
   return $out
@@ -108,7 +110,64 @@ function Get-RegTarget([string]$us) {
   return (($us -split '\s+')[0]).Trim()
 }
 function Get-ShortcutInfo([string]$lnk) {
-  try { $sh = New-Object -ComObject WScript.Shell; $sc = $sh.CreateShortcut($lnk); return [ordered]@{ path = $lnk; target = $sc.TargetPath; arguments = $sc.Arguments } } catch { return [ordered]@{ path = $lnk; error = [string]$_.Exception.Message } }
+  try { $sh = New-Object -ComObject WScript.Shell; $sc = $sh.CreateShortcut($lnk); return [ordered]@{ path = $lnk; target = $sc.TargetPath; arguments = $sc.Arguments; icon = [string]$sc.IconLocation } } catch { return [ordered]@{ path = $lnk; error = [string]$_.Exception.Message } }
+}
+function Get-IconBitmapInfo([string]$Path) {
+  # D153/task-35/48: associated 32x32 icon -> PNG bitmap sha256 (no GUI). Works for .exe/.ico.
+  try {
+    Add-Type -AssemblyName System.Drawing
+    $icon = [System.Drawing.Icon]::ExtractAssociatedIcon($Path)
+    if ($null -eq $icon) { return [ordered]@{ hash = ''; error = 'no icon' } }
+    $bmp = $icon.ToBitmap()
+    try {
+      $ms = New-Object System.IO.MemoryStream
+      try {
+        $bmp.Save($ms, [System.Drawing.Imaging.ImageFormat]::Png); $bytes = $ms.ToArray()
+        $sha = [System.Security.Cryptography.SHA256]::Create()
+        try { $hex = ([BitConverter]::ToString($sha.ComputeHash($bytes)) -replace '-', '').ToLower() } finally { $sha.Dispose() }
+        return [ordered]@{ hash = $hex; error = '' }
+      } finally { $ms.Dispose() }
+    } finally { $bmp.Dispose(); $icon.Dispose() }
+  } catch { return [ordered]@{ hash = ''; error = [string]$_.Exception.Message } }
+}
+function Get-IconChecks {
+  $P = Get-Prefix; $iconPath = Join-Path $P 'man.ico'; $manifestPath = Join-Path $P 'install-manifest.json'
+  $r = [ordered]@{
+    installed_path = $iconPath; installed_sha256 = ''; expected_sha256 = $ExpectedIconSha; installed_matches = $false
+    manifest_entry = $null; manifest_matches = $false; shortcuts = @(); shortcut_expected_icon = ($iconPath + ',0'); shortcuts_icon_ok = $false
+    display_icon = ''; registry_display_ok = $false; setup_bitmap = ''; unins_bitmap = ''; man_bitmap = ''
+    setup_matches = $false; unins_matches = $false; lanc_bitmap = ''; lanc_pe_icon_embedded = $false; lanc_note = 'lanc.exe PE icon known limitation (D153/C+4); not required'
+  }
+  try { if (Test-Path -LiteralPath $iconPath) { $r.installed_sha256 = (Get-FileHash -LiteralPath $iconPath -Algorithm SHA256).Hash.ToLower(); $r.installed_matches = ($r.installed_sha256 -eq $ExpectedIconSha) } } catch { Log ('icon sha warning: ' + $_.Exception.Message) }
+  try { if (Test-Path -LiteralPath $manifestPath) { $m = Get-Content -LiteralPath $manifestPath -Raw -ErrorAction Stop | ConvertFrom-Json; $ent = @($m.files | Where-Object { $_.path -eq 'man.ico' }) | Select-Object -First 1; if ($ent) { $r.manifest_entry = [ordered]@{ path = $ent.path; sha256 = $ent.sha256 }; $r.manifest_matches = ($ent.sha256 -eq $ExpectedIconSha) } } } catch { Log ('icon manifest warning: ' + $_.Exception.Message) }
+  try {
+    $docs = Join-Path $env:APPDATA 'Microsoft\Windows\Start Menu\Programs\Man Language\Man Language Docs.lnk'; $unins = Join-Path $env:APPDATA 'Microsoft\Windows\Start Menu\Programs\Man Language\Uninstall Man Language.lnk'
+    $allOk = $true
+    foreach ($pair in @(@('docs', $docs), @('uninstall', $unins))) {
+      if (Test-Path -LiteralPath $pair[1]) { $si = Get-ShortcutInfo $pair[1]; $ok = ($si.icon -ieq ($iconPath + ',0')) -or ($si.icon -like '*man.ico*'); if (-not $ok) { $allOk = $false }; $r.shortcuts += [ordered]@{ name = $pair[0]; path = $pair[1]; target = $si.target; icon = $si.icon; ok = $ok } } else { $allOk = $false; $r.shortcuts += [ordered]@{ name = $pair[0]; missing = $true; ok = $false } }
+    }
+    $r.shortcuts_icon_ok = $allOk
+  } catch { Log ('icon shortcut warning: ' + $_.Exception.Message) }
+  try { $regs = @(Get-ManRegAll); if ($regs.Count -gt 0) { $r.display_icon = [string]$regs[0].displayIcon; $r.registry_display_ok = ($r.display_icon -like '*man.ico*') } } catch { Log ('icon registry warning: ' + $_.Exception.Message) }
+  try {
+    $r.man_bitmap = (Get-IconBitmapInfo $iconPath).hash
+    $r.setup_bitmap = (Get-IconBitmapInfo $Installer).hash
+    $uninsExe = Join-Path $P 'unins000.exe'; if (Test-Path -LiteralPath $uninsExe) { $r.unins_bitmap = (Get-IconBitmapInfo $uninsExe).hash }
+    $lancExe = Join-Path $P 'bin\lanc.exe'; if (Test-Path -LiteralPath $lancExe) { $r.lanc_bitmap = (Get-IconBitmapInfo $lancExe).hash }
+    $r.setup_matches = ([bool]$r.setup_bitmap -and [bool]$r.man_bitmap -and ($r.setup_bitmap -eq $r.man_bitmap))
+    $r.unins_matches = ([bool]$r.unins_bitmap -and [bool]$r.man_bitmap -and ($r.unins_bitmap -eq $r.man_bitmap))
+    $r.lanc_pe_icon_embedded = ([bool]$r.lanc_bitmap -and [bool]$r.man_bitmap -and ($r.lanc_bitmap -eq $r.man_bitmap))
+  } catch { Log ('icon bitmap warning: ' + $_.Exception.Message) }
+  return $r
+}
+function Add-IconChecks($ic) {
+  $script:Res.checks['icon_installed_canonical'] = [bool]$ic.installed_matches
+  $script:Res.checks['icon_manifest'] = [bool]$ic.manifest_matches
+  $script:Res.checks['icon_shortcuts'] = [bool]$ic.shortcuts_icon_ok
+  $script:Res.checks['icon_registry_display'] = [bool]$ic.registry_display_ok
+  $script:Res.checks['icon_setup_bitmap'] = [bool]$ic.setup_matches
+  $script:Res.checks['icon_unins_bitmap'] = [bool]$ic.unins_matches
+  Log ("icons: man.ico_match=$($ic.installed_matches) manifest=$($ic.manifest_matches) shortcuts=$($ic.shortcuts_icon_ok) display=$($ic.registry_display_ok) setup=$($ic.setup_matches) unins=$($ic.unins_matches) lanc_pe_icon_embedded=$($ic.lanc_pe_icon_embedded) [known limitation, not fail]")
 }
 function Get-ShortcutTarget {
   $menu = @(Get-StartMenuMan); $lnk = $menu | Where-Object { $_ -match 'Uninstall.*\.lnk$' } | Select-Object -First 1
@@ -225,6 +284,7 @@ foreach ($m in $modes) {
       $script:Res.checks['single_unins000'] = [bool]$snap.single.single_unins000
       $script:Res.checks['registry_target_unins000'] = ($regExe -eq 'unins000.exe')
       $script:Res.checks['menu_target_unins000'] = ($menuExe -eq 'unins000.exe')
+      if ($CheckIcons) { $ic = Get-IconChecks; $script:Res.steps['icons'] = $ic; Add-IconChecks $ic; Save 'icons' }
       $u = Run-Uninstaller $snap.regTarget 'fresh-registry' $UninstallWaitSec 'registry-UninstallString-silent'
       $script:Res.steps['uninstall'] = $u; Save 'uninstalled'
       $script:Res.checks['uninstall_exit0'] = ($u.exit -eq 0)
@@ -240,6 +300,7 @@ foreach ($m in $modes) {
       $script:Res.checks['registry_target_unins000'] = ($regExe -eq 'unins000.exe')
       $script:Res.checks['menu_target_unins000'] = ($menuExe -eq 'unins000.exe')
       Log ("${m}: pre-uninstall single000=$($snap.single.single_unins000) unins=$(($snap.uninsFiles | ForEach-Object { $_.name + ':' + $_.bytes }) -join ',') regExe=$regExe menuExe=$menuExe")
+      if ($CheckIcons) { $ic = Get-IconChecks; $script:Res.steps['icons'] = $ic; Add-IconChecks $ic; Save 'icons' }
       if ($m -eq 'A') { $u = Run-Uninstaller $snap.regTarget 'registry-real' $UninstallWaitSec 'registry-UninstallString-silent' }
       else { $u = Run-Uninstaller $snap.menuTarget 'startmenu-real' $UninstallWaitSec 'shortcut-target-silent'; $u['interactive_click'] = $false; $u['note'] = 'v5 runs shortcut target /VERYSILENT (interactive click NOT done)' }
       $script:Res.steps['uninstall'] = $u; Save 'uninstalled'
@@ -258,6 +319,7 @@ foreach ($m in $modes) {
       $script:Res.checks['registry_target_unins000'] = ($regExe -eq 'unins000.exe')
       $script:Res.checks['menu_target_unins000'] = ($menuExe -eq 'unins000.exe')
       Log ("L: after new reinstall single000=$($snap.single.single_unins000) unins=$(($snap.uninsFiles | ForEach-Object { $_.name + ':' + $_.bytes }) -join ',') regExe=$regExe menuExe=$menuExe")
+      if ($CheckIcons) { $ic = Get-IconChecks; $script:Res.steps['icons'] = $ic; Add-IconChecks $ic; Save 'icons' }
       $u = Run-Uninstaller $snap.regTarget 'registry-real' $UninstallWaitSec 'registry-UninstallString-silent'
       $script:Res.steps['uninstall'] = $u; Save 'uninstalled'
       $script:Res.checks['uninstall_exit0'] = ($u.exit -eq 0)

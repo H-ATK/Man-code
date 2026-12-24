@@ -1,0 +1,94 @@
+{
+  "schema": "man-verify-c4-29fi-readiness/v1",
+  "at": "2026-12-24T14:4x+08:00",
+  "task": "task-48",
+  "candidate": "C+4 internal (pinned 7539ff37ec5d92394510af6412a2b72883ec8d0b038bd9e731165bb5af0e5866)",
+  "archive": "C:/Users/20823/Desktop/Man大文件/candidate-c4-7539ff37",
+  "installer": {
+    "name": "ManLang-Setup-0.1.0-x64.exe",
+    "bytes": 91416132,
+    "sha256": "9fd247203044a2ec603cf3e19995d6095afed859a5fbfbce0289f7277d096ed5"
+  },
+  "R22": {
+    "ci_run": "51517506048",
+    "status": "success per post-pin backfill fee5bfc9 (4 job 全绿; only ci; release not triggered; API rate-limited during verify)",
+    "backfill": "fee5bfc9 (docs-only post-pin; archive pin-time pending marker retained; archive not rebuilt)",
+    "pin_time": "pending/unconfirmed at pin; post-pin backfill landed",
+    "commit_after_pin": [
+      "9b99b395 (D168 pin announcement)",
+      "fee5bfc9 (R22 CI backfill docs-only)"
+    ]
+  },
+  "archive_audit": {
+    "verdict": "PASS",
+    "passed": 24,
+    "total": 24,
+    "findings": [],
+    "ten_items": true,
+    "pinned_provenance": true,
+    "no_r23": true,
+    "c3_unchanged": "98d3fd81fcfff146…",
+    "c2_unchanged": "88ff6f05c64beaba…",
+    "no_release_tags": true,
+    "release_yml_no_push_and_uploads_disabled": true,
+    "icons": {
+      "canonical": "7b72b2282ad85a7a892fb6094382adbdc003e17e3aa0bd58a114cedf8e43709a",
+      "bitmap": "e5f0438c24756f1bee2b6ad2a87aa0b71a1c4c16c7d76171834eb669ef686d54",
+      "setup_matches": true,
+      "inno_icon_wiring": true
+    },
+    "linux_static": {
+      "tar": "3482de67… 174,204,804B; 23 entries; bin/lanc+LLVM+SBOM SPDX-2.3; manifest pinned/llvm 23.1.7/15 files",
+      "deb": "230d823e… 173,015,770B; 36 entries; /usr/bin/lanc; SBOM x2; man-lang 0.1.0",
+      "rpm": "ca14c317… 129,483,238B; WSL rpm -qpl 30 paths",
+      "install_sh": "38645def… 33,373B; --uninstall/--prefix/payload validation/SBOM; no R23"
+    },
+    "evidence_json": "docs/l9.5/verify-c4-audit-2026-12-24.json",
+    "evidence_md": "docs/l9.5/verify-c4-audit-2026-12-24.md"
+  },
+  "p20b": {
+    "verdict": "PASS 4/4",
+    "modes": {
+      "Fresh": "PASS 37s; single unins000.dat 104,005B + unins000.exe 4,436,226B; reg/menu target unins000; exit0; residual clean",
+      "A": "PASS 23s; interrupted unins000.dat 0B+unins000.exe 4,436,226B; reinstall -> single unins000.dat 103,911B+exe 4,436,226B; reg/menu target unins000; registry uninstall exit0; residual clean",
+      "B": "PASS 24s; same; Start Menu target unins000.exe; shortcut-target-silent /VERYSILENT (interactive_click=false); exit0; residual clean",
+      "L": "PASS 22s; old C3 interrupted (unins000.exe 4,452,610B+0B dat) -> C+4 reinstall -> single unins000.dat 103,911B+exe 4,436,226B (no unins001); reg/menu target unins000; exit0; residual clean"
+    },
+    "failed_checks": [],
+    "icons": {
+      "all_pass": true,
+      "man_ico_sha": "7b72b228…",
+      "manifest": true,
+      "shortcuts": "Docs/Uninstall IconLocation={prefix}\\man.ico,0",
+      "display_icon": "{prefix}\\man.ico",
+      "setup_bitmap": "e5f0438c…",
+      "unins_bitmap": "e5f0438c…",
+      "lanc_pe_icon_embedded": false,
+      "lanc_note": "known limitation (D153/C+4); not embedded; not a failure"
+    },
+    "helper": "user run 13:52:48–13:56:10; VM restart; admin=true; installer 9fd24720…; old C3 fb79f43c…; script 44ce6694…; raw C:/ManVM/winfi-c4-p20b/final + mode-*; archive Man大文件/b04-c4-p20b-results/",
+    "verify_attempt": "verify direct helper failed: Hyper-V permission denied (GUMENG); no VM/data change; user ran successfully",
+    "evidence": "verify-c4-p20b-2026-12-24.{md,json}; docs verify-c4-p20b-{summary,result-Fresh/A/B/L}.json, -progress-*.txt, -helper.log.txt"
+  },
+  "linux_clean_vm": {
+    "status": "PENDING",
+    "phase1": "staged OK: C4VM_PHASE1_STAGE_DONE 2026-12-24T05:56:57Z; NET_UP; EXTRACT_OK; env QEMU TCG/Ubuntu 24.04.5/noble image; evidence verify-c4-linux-phase1-stage.txt + Man大文件/c4-linux-pending/phase1.log",
+    "phase2": "not run (runner marker timing race; overlay removed); no new VM per user pause; tar/deb/install.sh offline install/uninstall/zero-residue/SBOM pending",
+    "static": "Linux static audit PASS (tar/deb/rpm/install.sh/SBOM/pinned) as in archive audit",
+    "rpm": "native/offline run not done (WSL listing 30 paths; NOTE/ENV)"
+  },
+  "fi29_readiness": {
+    "C+4_29FI": "28/1/0/0 (B04 fixed-build PASS C+4; E03 PARTIAL; non-29/29)",
+    "C+3_29FI_retained": "28/1/0/0 (B04 fixed-build non-C+3; C+3 old B04 PARTIAL retained)",
+    "readiness_c3": "4/24/0/4/1/0 retained",
+    "readiness_C4": "4/24/0/4/1/0 independent (REL-07/09 PARTIAL; F-02/F-03 OPEN; R-03/R-11 open/deferred; C+4 non-release-ready)",
+    "v26": "42/CLOSED 26/CWL 1/FIXED 4/PARTIAL 4/OPEN 7 (P0 3: IR-01/02/03; P1 0; P2 4)"
+  },
+  "verdict": "C+4 Windows P20b + icons PASS 4/4; archive audit PASS 24/24; R22 CI post-pin success/backfill fee5bfc9 (only ci, release not triggered; archive pending marker retained, no rebuild); Linux clean VM PENDING (phase1 staged; phase2 not run; pause); C+4 29FI 28/1 independent; readiness c3 4/24 retained; C+4 non-release-ready; no sign-off; no release; P0 no waiver; L2; paused (user 13:5x)",
+  "pending": [
+    "Linux clean VM phase2 (tar/deb/install.sh offline install/uninstall/zero-residue/SBOM); rpm native/offline (NOTE)",
+    "independent P21c / Lead C+4 acceptance/29FI/readiness final adoption",
+    "C+4 closure/release decisions by user; C+3 old B04 PARTIAL retained",
+    "F-02/F-03/IR-28/29/35/38/GAP-03/GL-11c remain OPEN"
+  ]
+}

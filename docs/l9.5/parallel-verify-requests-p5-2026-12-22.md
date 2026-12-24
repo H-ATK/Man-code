@@ -432,3 +432,10 @@
 - **IR-41 → CLOSED_BY_REVIEW（P1）；FI-FIND-05 关闭**；P20b clean VM 4/4（verify 8aeed473；P21b）；B04 修复后构建 → **EXECUTED_VERIFY（限定非 C+3；TEMP full）**；**C+3/E4 旧构建 B04 仍 PARTIAL；C+4 待用户**。
 - **29FI 28/1/0/0**（B04 fixed-build PASS 非 C+3；E03 PARTIAL；非 29/29）；**readiness c3 4/24**；**v26 42/CLOSED 26/CWL 1/FIXED 4/PARTIAL 4/OPEN 7（P0 3：IR-01/02/03；P1 0；P2 4）**。
 - **R22** `a62031e6`（borrow 64；测试 1796；门 910.1s/1796；无核心改动）；**R22 CI run 51517506048 待回填**（回填后核仅 ci/release 未触发）；R20 HOLD；R23 待续；**P21c 待 R22 CI/C+4**；C+3 冻结；无发布；P0 不 waiver；L2。
+
+### C4-P20B-AUDIT（C+4 验证；2026-12-24 14:4x；task-48；暂停）
+
+- **Windows P20b + 图标：PASS 4/4**（C+4 installer `9fd24720…`；Fresh/A/B/L；`failed_checks=[]`；single `unins000`；reg/菜单 target=`unins000.exe`；exit0；零残留；L 旧 C3→C+4 单一 000；图标全断言通过：man.ico canonical/`7b72b228…`、manifest、shortcuts `{app}\man.ico,0`、DisplayIcon、setup/unins bitmap `e5f0438c…`；`lanc.exe` PE 图标 known limitation）；raw `Man大文件/b04-c4-p20b-results/`（27 文件+SHA）；`verify-c4-p20b-2026-12-24.*`。
+- **Archive audit：PASS 24/24**（`candidate-c4-7539ff37`；pinned `7539ff37`；10 items；SHA/SBOM；无 R23；C+3/C+2 未动；无 Release/dev-latest；release.yml 停用；图标；Linux tar/deb/rpm/install.sh 静态）；`verify-c4-audit-2026-12-24.*`。
+- **R22**：CI run `51517506048` success + 回填 `fee5bfc9`（post-pin docs-only；4 job 全绿；仅 ci；release 未触发）；archive pin 时 pending 标记保留不重打；R20 HOLD；R23 不入 C+4。
+- **Linux clean VM：PENDING**（phase1 staged；phase2 未跑；暂停不再启 VM；rpm NOTE/ENV）；**C+4 29FI 28/1**（B04 fixed C+4；E03 PARTIAL；非 29/29；C+3 旧 B04 PARTIAL 保留）；readiness c3 4/24 保持、C+4 独立 4/24；C+4 非 release-ready；待 independent P21c/Lead；不代签；不发布；P0 不 waiver；L2；暂停。

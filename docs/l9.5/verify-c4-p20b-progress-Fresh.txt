@@ -1,0 +1,24 @@
+[13:53:58] === mode Fresh start; installer sha=9fd247203044a2ec; budget 160s ===
+[13:53:58] save:start start
+[13:53:58] save:done start
+[13:53:58] cleanup: filtered PATH
+[13:53:58] save:start pre_clean
+[13:53:58] save:done pre_clean
+[13:53:58] Fresh: install new fixed installer
+[13:54:29] save:start installed
+[13:54:29] save:done installed
+[13:54:29] Fresh: installed rc=0 single000=True unins=unins000.dat,unins000.exe regExe=unins000.exe menuExe=unins000.exe
+[13:54:29] icons: man.ico_match=True manifest=True shortcuts=True display=True setup=True unins=True lanc_pe_icon_embedded=False [known limitation, not fail]
+[13:54:29] save:start icons
+[13:54:29] save:done icons
+[13:54:29] uninstall[fresh-registry] start (registry-UninstallString-silent): C:\Users\man\AppData\Local\Programs\Man\unins000.exe wait=20s
+[13:54:35] uninstall[fresh-registry] done: exit=0 timedOut=False poll=1x0.5s prefix=False uninsFiles= menu=0 reg=0 path=0 clean=True
+[13:54:35] save:start uninstalled
+[13:54:35] save:done uninstalled
+[13:54:35] cleanup: filtered PATH
+[13:54:35] Fresh VERDICT=PASS failed= elapsed=37s
+[13:54:35] save:start final
+[13:54:35] save:done final
+[13:54:35] WROTE C:\Users\man\Desktop\WinFI-R2V2\b04-c4-p20b\result-Fresh.json (elapsed 37s)
+[13:54:35] === mode Fresh end (elapsed 37s) ===
+[13:54:35] WROTE summary.json

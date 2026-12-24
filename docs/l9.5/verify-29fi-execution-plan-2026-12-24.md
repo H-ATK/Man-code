@@ -189,3 +189,11 @@
 - **29FI 采纳 28/1/0/0**：B04 修复后构建（`feb2fe1d…`）→ **EXECUTED_VERIFY**（限定：clean Win11 VM P20b Fresh/A/B/L 4/4 + Legacy；**非 C+3/E4**；TEMP full）；**E03 仍 PARTIAL**（唯一 PARTIAL）；**非 29/29**；**C+3/E4 旧构建 B04 仍 PARTIAL**（旧 C3；C+3 冻结未重打；不回溯）；**C+4 待用户拍板**；B04 非 29/29。
 - **IR-41 → CLOSED_BY_REVIEW（P1）；FI-FIND-05 关闭；IR-42 → CLOSED_BY_REVIEW（P0）**（P21b；R18/R19/R20 5/11、R21 11/11；非 R20；R21 CI success+回填；docs 更正）；**v26 42/CLOSED 26/OPEN 7（P0 3：IR-01/02/03；P1 0；P2 4）**；readiness c3 **4/24 不变**；F-03/F-02 OPEN；P0 不 waiver；L2。
 - **R22**：`a62031e6` 门 910.1s/1796（borrow 64；无核心改动）；CI run `51517506048` 待回填（回填后核仅 ci）；R20 HOLD；**P21c 待 R22 CI/C+4**。
+
+---
+
+## C+4 独立口径（2026-12-24 14:4x；task-48；用户暂停）
+
+- **C+4 29FI = 28/1/0/0**：B04 fixed-build → EXECUTED_VERIFY（C+4 clean VM P20b 4/4 + Legacy；限定；非 C+3）；E03 PARTIAL；**非 29/29**；**C+3/E4 旧构建 B04 PARTIAL 保留**（旧 C3；不回溯）；C+3 29FI 28/1 保留。
+- **readiness c3 4/24 保持**；C+4 独立 4/24/0/4/1/0；C+4 非 release-ready；F-03/F-02 OPEN；R-03/R-11 记录；IR-28/29/35/38 OPEN；P0 不 waiver；不发布；L2。
+- **Pending**：Linux clean VM phase2（phase1 staged；未跑；暂停不启新 VM）；rpm 原生/离线（NOTE/ENV）；independent P21c/Lead C+4 验收与 29FI/readiness 最终采纳。不代签；暂停，恢复需用户明确指令。

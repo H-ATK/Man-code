@@ -1,0 +1,292 @@
+{
+    "schema":  "man-winfi-b04-p20b/v1",
+    "mode":  "L",
+    "label":  "P20b clean VM; repair-496 fixed full installer; verify; 2026-12-24",
+    "generated_at":  "2026-12-24T13:55:39.5064805+08:00",
+    "criteria":  "single unins000.exe/.dat; registry \u0026 Start Menu targets = unins000.exe; uninstall exit0; prefix/unins/menu/reg/PATH all clean; fresh clean; dual or residual=FAIL",
+    "steps":  {
+                  "pre_clean_before":  {
+                                           "residual":  {
+                                                            "prefix":  false,
+                                                            "uninsFiles":  [
+
+                                                                           ],
+                                                            "pathMan":  [
+
+                                                                        ],
+                                                            "menu":  [
+
+                                                                     ],
+                                                            "reg":  [
+
+                                                                    ]
+                                                        }
+                                       },
+                  "pre_clean_after":  {
+                                          "residual":  {
+                                                           "prefix":  false,
+                                                           "uninsFiles":  [
+
+                                                                          ],
+                                                           "pathMan":  [
+
+                                                                       ],
+                                                           "menu":  [
+
+                                                                    ],
+                                                           "reg":  [
+
+                                                                   ]
+                                                       }
+                                      },
+                  "interrupted_old":  {
+                                          "preSnap":  null,
+                                          "killed":  [
+                                                         "ManLang-Setup-C3-0.1.0-x64:2312",
+                                                         "ManLang-Setup-C3-0.1.0-x64.tmp:2320"
+                                                     ],
+                                          "sawUnins":  true,
+                                          "postSnap":  {
+                                                           "prefix":  true,
+                                                           "lanc":  true,
+                                                           "manifest":  false,
+                                                           "manifestVersion":  null,
+                                                           "uninsFiles":  [
+                                                                              {
+                                                                                  "name":  "unins000.dat",
+                                                                                  "bytes":  0,
+                                                                                  "sha256":  "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+                                                                              },
+                                                                              {
+                                                                                  "name":  "unins000.exe",
+                                                                                  "bytes":  4452610,
+                                                                                  "sha256":  "53bc37b93530110474f410b99d1f653701f81d5e3e17f997bef378df6339f5fe"
+                                                                              }
+                                                                          ],
+                                                           "registry":  [
+
+                                                                        ],
+                                                           "regTarget":  null,
+                                                           "menuTarget":  null,
+                                                           "pathMan":  [
+
+                                                                       ],
+                                                           "menu":  [
+
+                                                                    ],
+                                                           "single":  {
+                                                                          "exe_names":  [
+                                                                                            "unins000.exe"
+                                                                                        ],
+                                                                          "dat_names":  [
+                                                                                            "unins000.dat"
+                                                                                        ],
+                                                                          "other_unins":  [
+
+                                                                                          ],
+                                                                          "single_unins000":  false,
+                                                                          "exe":  "unins000.exe",
+                                                                          "dat":  "unins000.dat",
+                                                                          "dat_bytes":  0,
+                                                                          "exe_bytes":  4452610
+                                                                      }
+                                                       }
+                                      },
+                  "reinstalled_new":  {
+                                          "run":  {
+                                                      "exit":  0,
+                                                      "err":  "",
+                                                      "timedOut":  false
+                                                  },
+                                          "attempts":  1,
+                                          "snap":  {
+                                                       "prefix":  true,
+                                                       "lanc":  true,
+                                                       "manifest":  true,
+                                                       "manifestVersion":  "0.1.0",
+                                                       "uninsFiles":  [
+                                                                          {
+                                                                              "name":  "unins000.dat",
+                                                                              "bytes":  103911,
+                                                                              "sha256":  "e90c3e48ee7ce7641011593e807c8ce96d7c5d72f2acb08640ab9e5b37eb2309"
+                                                                          },
+                                                                          {
+                                                                              "name":  "unins000.exe",
+                                                                              "bytes":  4436226,
+                                                                              "sha256":  "ee901270e1bbd9d5b247161593a45c1bea823274582b4388eba8a921bd424f3b"
+                                                                          }
+                                                                      ],
+                                                       "registry":  [
+                                                                        {
+                                                                            "key":  "{7A1F2C64-3B7E-4F2A-9C55-0D1E2B3A4C60}_is1",
+                                                                            "display":  "Man Language 0.1.0",
+                                                                            "version":  "0.1.0",
+                                                                            "uninstallString":  "\"C:\\Users\\man\\AppData\\Local\\Programs\\Man\\unins000.exe\"",
+                                                                            "displayIcon":  "C:\\Users\\man\\AppData\\Local\\Programs\\Man\\man.ico"
+                                                                        }
+                                                                    ],
+                                                       "regTarget":  "C:\\Users\\man\\AppData\\Local\\Programs\\Man\\unins000.exe",
+                                                       "menuTarget":  "C:\\Users\\man\\AppData\\Local\\Programs\\Man\\unins000.exe",
+                                                       "pathMan":  [
+                                                                       "C:\\Users\\man\\AppData\\Local\\Programs\\Man\\bin"
+                                                                   ],
+                                                       "menu":  [
+                                                                    "C:\\Users\\man\\AppData\\Roaming\\Microsoft\\Windows\\Start Menu\\Programs\\Man Language",
+                                                                    "C:\\Users\\man\\AppData\\Roaming\\Microsoft\\Windows\\Start Menu\\Programs\\Man Language\\Man Language Docs.lnk",
+                                                                    "C:\\Users\\man\\AppData\\Roaming\\Microsoft\\Windows\\Start Menu\\Programs\\Man Language\\Uninstall Man Language.lnk"
+                                                                ],
+                                                       "single":  {
+                                                                      "exe_names":  [
+                                                                                        "unins000.exe"
+                                                                                    ],
+                                                                      "dat_names":  [
+                                                                                        "unins000.dat"
+                                                                                    ],
+                                                                      "other_unins":  [
+
+                                                                                      ],
+                                                                      "single_unins000":  true,
+                                                                      "exe":  "unins000.exe",
+                                                                      "dat":  "unins000.dat",
+                                                                      "dat_bytes":  103911,
+                                                                      "exe_bytes":  4436226
+                                                                  }
+                                                   }
+                                      },
+                  "icons":  {
+                                "installed_path":  "C:\\Users\\man\\AppData\\Local\\Programs\\Man\\man.ico",
+                                "installed_sha256":  "7b72b2282ad85a7a892fb6094382adbdc003e17e3aa0bd58a114cedf8e43709a",
+                                "expected_sha256":  "7b72b2282ad85a7a892fb6094382adbdc003e17e3aa0bd58a114cedf8e43709a",
+                                "installed_matches":  true,
+                                "manifest_entry":  {
+                                                       "path":  "man.ico",
+                                                       "sha256":  "7b72b2282ad85a7a892fb6094382adbdc003e17e3aa0bd58a114cedf8e43709a"
+                                                   },
+                                "manifest_matches":  true,
+                                "shortcuts":  [
+                                                  {
+                                                      "name":  "docs",
+                                                      "path":  "C:\\Users\\man\\AppData\\Roaming\\Microsoft\\Windows\\Start Menu\\Programs\\Man Language\\Man Language Docs.lnk",
+                                                      "target":  "C:\\Users\\man\\AppData\\Local\\Programs\\Man\\README.md",
+                                                      "icon":  "C:\\Users\\man\\AppData\\Local\\Programs\\Man\\man.ico,0",
+                                                      "ok":  true
+                                                  },
+                                                  {
+                                                      "name":  "uninstall",
+                                                      "path":  "C:\\Users\\man\\AppData\\Roaming\\Microsoft\\Windows\\Start Menu\\Programs\\Man Language\\Uninstall Man Language.lnk",
+                                                      "target":  "C:\\Users\\man\\AppData\\Local\\Programs\\Man\\unins000.exe",
+                                                      "icon":  "C:\\Users\\man\\AppData\\Local\\Programs\\Man\\man.ico,0",
+                                                      "ok":  true
+                                                  }
+                                              ],
+                                "shortcut_expected_icon":  "C:\\Users\\man\\AppData\\Local\\Programs\\Man\\man.ico,0",
+                                "shortcuts_icon_ok":  true,
+                                "display_icon":  "C:\\Users\\man\\AppData\\Local\\Programs\\Man\\man.ico",
+                                "registry_display_ok":  true,
+                                "setup_bitmap":  "e5f0438c24756f1bee2b6ad2a87aa0b71a1c4c16c7d76171834eb669ef686d54",
+                                "unins_bitmap":  "e5f0438c24756f1bee2b6ad2a87aa0b71a1c4c16c7d76171834eb669ef686d54",
+                                "man_bitmap":  "e5f0438c24756f1bee2b6ad2a87aa0b71a1c4c16c7d76171834eb669ef686d54",
+                                "setup_matches":  true,
+                                "unins_matches":  true,
+                                "lanc_bitmap":  "18bdca4692aed20185b28a48f9a70b9689810a65e925960745640a17cbc2df42",
+                                "lanc_pe_icon_embedded":  false,
+                                "lanc_note":  "lanc.exe PE icon known limitation (D153/C+4); not required"
+                            },
+                  "uninstall":  {
+                                    "ran":  true,
+                                    "exe":  "C:\\Users\\man\\AppData\\Local\\Programs\\Man\\unins000.exe",
+                                    "method":  "registry-UninstallString-silent",
+                                    "exit":  0,
+                                    "timedOut":  false,
+                                    "log":  "C:\\Users\\man\\Desktop\\WinFI-R2V2\\b04-c4-p20b\\unins-L-registry-real.log",
+                                    "log_exists":  true,
+                                    "residual":  {
+                                                     "prefix":  false,
+                                                     "uninsFiles":  [
+
+                                                                    ],
+                                                     "pathMan":  [
+
+                                                                 ],
+                                                     "menu":  [
+
+                                                              ],
+                                                     "reg":  [
+
+                                                             ]
+                                                 },
+                                    "residual_clean":  true
+                                },
+                  "cleanup":  {
+                                  "residual":  {
+                                                   "prefix":  false,
+                                                   "uninsFiles":  [
+
+                                                                  ],
+                                                   "pathMan":  [
+
+                                                               ],
+                                                   "menu":  [
+
+                                                            ],
+                                                   "reg":  [
+
+                                                           ]
+                                               }
+                              }
+              },
+    "checks":  {
+                   "old_interrupt_saw_unins":  true,
+                   "reinstall_exit0":  true,
+                   "single_unins000":  true,
+                   "no_dual_or_extra_unins":  true,
+                   "registry_target_unins000":  true,
+                   "menu_target_unins000":  true,
+                   "icon_installed_canonical":  true,
+                   "icon_manifest":  true,
+                   "icon_shortcuts":  true,
+                   "icon_registry_display":  true,
+                   "icon_setup_bitmap":  true,
+                   "icon_unins_bitmap":  true,
+                   "uninstall_exit0":  true,
+                   "residual_clean":  true,
+                   "final_clean":  true
+               },
+    "verdict":  "PASS",
+    "failed_checks":  [
+
+                      ],
+    "env":  {
+                "admin":  true,
+                "host":  "DESKTOP-A0RK64T",
+                "whoami":  "desktop-a0rk64t\\man"
+            },
+    "installer":  {
+                      "path":  "C:\\Users\\man\\Desktop\\WinFI-R2V2\\ManLang-Setup-C4-0.1.0-x64.exe",
+                      "sha256":  "9fd247203044a2ec603cf3e19995d6095afed859a5fbfbce0289f7277d096ed5",
+                      "bytes":  91416132
+                  },
+    "old_installer":  {
+                          "path":  "C:\\Users\\man\\Desktop\\WinFI-R2V2\\ManLang-Setup-C3-0.1.0-x64.exe",
+                          "sha256":  "fb79f43c41d2b09b913db417aef10c7c575b4e93e3fd0f19f04ede7a02c07f54",
+                          "bytes":  91195647
+                      },
+    "phase":  "final",
+    "elapsed_s":  22,
+    "final":  {
+                  "prefix":  false,
+                  "uninsFiles":  [
+
+                                 ],
+                  "pathMan":  [
+
+                              ],
+                  "menu":  [
+
+                           ],
+                  "reg":  [
+
+                          ]
+              },
+    "finished_at":  "2026-12-24T13:56:01.7273611+08:00"
+}
