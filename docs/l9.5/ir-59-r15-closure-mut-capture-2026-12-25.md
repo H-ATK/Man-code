@@ -11,13 +11,13 @@ let a: i64 = f()
 ```
 - **CL3** 捕获 q → 调用 f() → 再写 `*q=6`；**CL3b** 捕获 q → 写 `*q=6` → 再调用 f()；**CL3c** 两个闭包都捕获同一 q；**TA** 只读闭包 `||{return *q}` 后 `*q=6` → 旧均 exit 0（FN；与 env 中的 `&mut` 同时活）。
 - 根因：闭包捕获在 MIR 是把具名 `&mut` 局部 copy 进 env 内层聚合（`_4 = aggregate (&mut i64,) { copy q }`；P6 因目标内部名/闭包 env 豁免跳过）；捕获后未移动 q、未建借用事实。
-- **保留**：捕获前使用（TD：`*q=1; let f=||{*q=7}; f()`）；捕获后不再用 q（TE；f 可多次调用）；不同 `&mut` 局部各被一个闭包捕获（CL3e）；整结构/字段捕获 `w`（TB）。
+- **保留**：捕获前使用（TD：`*q=1; let f=||{*q=7}; f()`）；捕获后不再用 q（TE；f 可多次调用）；不同 `&mut` 局部各被一个闭包捕获（CL3e）；~~整结构/字段捕获 `w`（TB）~~ → **B7-R16 收窄**：含 `&mut` 聚合捕获后使用/二次捕获拒（TB 改拒；UE/UF 允）。
 
 ## 2. 修（`crates/l-borrow/src/check.rs`，新增 `check_closure_mut_capture`，独立于 facts、放在 `facts.is_empty()` 早退前）
 1. **env 内层聚合识别**：`Assign { place: 内部临时, value: Aggregate { ty, fields } }`，`ty` 含 `&mut` 且非 `Closure`，字段为**具名 `&mut` 局部**（无投影、非内部名）→ `env_of[temp] = [(q, "q")]`、记 env 语句位置；`ty = Closure` 的外层 `aggregate closure { code, env }` 关联；
 2. **① 二次捕获**：同一具名 `&mut` 局部已被捕获后又出现在另一闭包 env → 拒「`&mut` 局部 `q` 已被闭包捕获；不能再次被另一个闭包捕获——两个 env 各持一份 `&mut`，会得到两个独占别名」；
 3. **② 捕获后使用**：捕获后任何 `stmt_use_def` 用到 q 的语句（`*q` 写/读、传参等；env 捕获 copy 本身与同块捕获前的使用放行）→ 拒「`&mut` 局部 `q` 已被闭包捕获（env 复制了一份 `&mut`）：之后再使用它（如写 `q.*`）会与闭包 env 中的 `&mut` 形成两个独占别名」。
-**不改**：R1–R14 语义；P6 具名←具名；闭包捕获 owned 值（`closure_owned_capture` 7/7）；`&mut *q` 重借用；字段/整结构捕获（TB 不在此规则）。
+**不改**：R1–R14 语义；P6 具名←具名；闭包捕获 owned 值（`closure_owned_capture` 7/7）；`&mut *q` 重借用；~~字段/整结构捕获（TB 不在此规则）~~ → **B7-R16 扩展**：含 `&mut` 聚合值（WR/元组/数组）捕获后使用/二次捕获拒（TB/UB/UC 保守拒；UE/UF 允）。
 
 ## 3. 行为（实测；rustc 1.100.1 对照）
 | 用例 | R14 | B7-R15 | rustc |
@@ -30,14 +30,14 @@ let a: i64 = f()
 | TD `*q=1` 在捕获前 | 允 | **允** | 允 |
 | TE 捕获后不再用 q；f 调两次 | 允 | **允** | 允 |
 | CL3e 两个不同 q 各一闭包 | 允 | **允** | 允 |
-| TB 整结构 `w`（含 `&mut` 字段）捕获后 `*w.r=6` | 允 | **允**（记录；rustc 顺序/NLL 亦允） | 允（f 最后使用后借用结束） |
+| TB 整结构 `w`（含 `&mut` 字段）捕获后 `*w.r=6` | 允 | **拒**（B7-R16 收窄；保守；rustc NLL 允） | 允（f 最后使用后借用结束） |
 | TC `sv`（Vec 含 &mut）闭包捕获 → 再用 `sv` | 拒（move） | 拒（move） | 拒 |
 | R-12 对照 11 用例 | 11/11 | **11/11**（`r12-b7r15.json`；binary sha `B928F51E…`） | — |
 | 示例 19 | 正确 | 正确（`r16=6,5 r17=6,5,7 r18=7,5,1 r19=6,5,4 r19b=5,1`） | — |
 | R23–R27/B7-R1..R14 回归 | 通过 | **通过**（borrow 85/85；closure 7/7；16 套件全绿） | — |
 
 ## 4. 测试
-- 新增 `closure_mut_capture_alias_rejected`（**5 拒 + 4 允**）：CL3/CL3b/CL3d/TA → 拒（已被闭包捕获）；CL3c → 拒（不能再次被另一个闭包捕获）；TD/TE/CL3e/TB → 允。
+- 新增 `closure_mut_capture_alias_rejected`（**5 拒 + 4 允**）：CL3/CL3b/CL3d/TA → 拒（已被闭包捕获）；CL3c → 拒（不能再次被另一个闭包捕获）；TD/TE/CL3e → 允；TB → **B7-R16 改为 UE 允许式**（`b7r15_struct_field_capture_unused_after_allowed`）。
 - `borrow_soundness` 84→**85**；总测试 1816→**1817**（1821 tests / 6 ignored / 1815 cargo-passed / +2 rerun）；`checks` 406 不变；bins 129；诊断码 102。
 - 回归：`borrow_soundness` 85/85；`closure_owned_capture` 7/7；`dyn_storage` 3、`ref_container_borrow` 2、`for_borrow` 4、`array_elem_flags` 14、`array_init` 2、`method_receiver` 9、`box_heap` 7、`move_borrow` 3、`nll` 2、`nll_driver` 3、`field_moves` 3、`init_flow` 11、`box_field_move` 6、`enum_elements` 3、`hashmap` 5、`checks vec_` 38、`checks closure` 3 全过；`clippy --all-targets -- -D warnings` 通过（含类型别名化简）。
 - `evidence -Update` → 129/1821/6/1815/1817；`-CheckOnly` OK（B2 85、`checks` 406 同步）；`manifest.tests=1817`。
@@ -51,5 +51,5 @@ let a: i64 = f()
 
 ## 6. 边界（诚实）
 - 保守：CL3/CL3d（闭包最后一次使用后/未用后再用 q；rustc NLL 允许）一律拒；跨块捕获前使用可能误拒（同块放行）。
-- 未覆盖/记录：字段/整结构捕获（TB `w.r`/`sv.v[0]`）不在此规则（TB 顺序允许；`*w.r=6; f()` 若 rustc 拒而 Man 允，记录为后续候选）；捕获 `&mut` 投影进闭包；`&&mut` 嵌套语法不支持；GAP-03 余项（FnOnce/迭代器/线程锁 SMP/ISR/SYN/条件 drop）。
+- 未覆盖/记录：~~字段/整结构捕获（TB `w.r`/`sv.v[0]`）不在此规则~~（**B7-R16 已覆盖**：含 &mut 聚合捕获后用/二次捕获拒；`Vec<&mut>` 仍由 move 检查拒）；捕获 `&mut` 投影进闭包；`&&mut` 嵌套语法不支持；GAP-03 余项（FnOnce/迭代器/线程锁 SMP/ISR/SYN/条件 drop）。
 - **GAP-03 仍 OPEN**；GL-11c/GAP-07/25 仍 OPEN；**Gate-L NOT PASSED；1.0 未完成**；候选树不含 B7；无发布；P0 不 waiver；L2。

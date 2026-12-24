@@ -391,6 +391,8 @@ fn check_closure_mut_capture(f: &MirFn, types: &TypeTable, diags: &mut Vec<Diagn
                         && !is_internal_name(f, p)
                         && place_ty_of(f, p).is_some_and(|ty| {
                             matches!(types.data(ty), l_types::TyData::Ref { mutable: true, .. })
+                                || (ty_contains_mut_ref(types, ty, 0)
+                                    && !ty_contains_vec(types, ty, 0))
                         })
                     {
                         caps.push((p.local.0, render_place(p, f)));
@@ -434,7 +436,7 @@ fn check_closure_mut_capture(f: &MirFn, types: &TypeTable, diags: &mut Vec<Diagn
                                 codes::BORROW_CONFLICT,
                                 f.span,
                                 format!(
-                                    "`&mut` 局部 `{name}` 已被闭包捕获；不能再次被另一个闭包捕获——两个 env 各持一份 `&mut`，会得到两个独占别名"
+                                    "`{name}`（`&mut` 局部或含 `&mut` 的值）已被闭包捕获；不能再次被另一个闭包捕获——两个 env 各持一份 `&mut`，会得到两个独占别名"
                                 ),
                             )
                             .with_help(
@@ -487,7 +489,7 @@ fn check_closure_mut_capture(f: &MirFn, types: &TypeTable, diags: &mut Vec<Diagn
                     codes::BORROW_CONFLICT,
                     f.span,
                     format!(
-                        "`&mut` 局部 `{name}` 已被闭包捕获（env 复制了一份 `&mut`）：之后再使用它（如写 `{txt}`）会与闭包 env 中的 `&mut` 形成两个独占别名"
+                        "`{name}`（`&mut` 局部或含 `&mut` 的值）已被闭包捕获（env 复制了一份含 `&mut` 的值）：之后再使用它（如写 `{txt}`）会与闭包 env 中的 `&mut` 形成两个独占别名"
                     ),
                 )
                 .with_help(

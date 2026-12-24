@@ -3362,8 +3362,78 @@ fn closure_mut_capture_alias_rejected() {
         "b7r15_two_closures_diff_q_allowed",
         "fn main() i64 {\n    let mut z1: i64 = 3i64\n    let mut y: i64 = 2i64\n    let q: &mut i64 = &mut z1\n    let r: &mut i64 = &mut y\n    let f = || -> i64 {\n        *q = 7i64\n        return 0i64\n    }\n    let g = || -> i64 {\n        *r = 8i64\n        return 0i64\n    }\n    let a: i64 = f()\n    let b: i64 = g()\n    return a + b\n}\n",
     );
+    // B7-R16 收窄：整结构捕获 `w` 后**捕获后使用 w** 改为拒（见 closure_aggregate_mut_capture_rejected）；
+    // 这里保留「捕获后不再用 w（f 可多次调用）」为允许（UE）。
     acc(
-        "b7r15_struct_field_capture_allowed",
-        "struct WR {\n    r: &mut i64\n}\nfn main() i64 {\n    let mut z1: i64 = 3i64\n    let mut w = WR(&mut z1)\n    let f = || -> i64 {\n        *w.r = 7i64\n        return 0i64\n    }\n    let a: i64 = f()\n    *w.r = 6i64\n    return a\n}\n",
+        "b7r15_struct_field_capture_unused_after_allowed",
+        "struct WR {\n    r: &mut i64\n}\nfn main() i64 {\n    let mut z1: i64 = 3i64\n    let mut w = WR(&mut z1)\n    let f = || -> i64 {\n        *w.r = 7i64\n        return 0i64\n    }\n    let a: i64 = f()\n    let b: i64 = f()\n    return a + b\n}\n",
+    );
+}
+
+// ---------------------------------------------------------------- B7-R16（新发现 P0 候选，IR-60 候选；IR-59 收窄）：闭包 env 复制含 `&mut` 的聚合值（结构体/元组/数组）后仍可使用/可再次捕获
+/// B7-R16（B7 十六轮边界探测；R15 `62b16adc` 代码；rustc 1.100.1 闭包捕获 `w`（含 `&mut` 字段结构体）按 `&mut` 借入，
+/// 在闭包仍会被再次使用前写 `*w.r` 或二次捕获均拒）：`w=WR(&mut z1); f=||{*w.r=7}; *w.r=6; f()`（UA）→ 旧 exit 0；
+/// `f`/`g` 两闭包都捕获 `w`（UD）→ 旧 exit 0（FN）。根因：R15 只覆盖**具名 `&mut` 局部**（env 字段类型 `&mut T`）；
+/// 含 `&mut` 字段的非 drop 聚合（`WR` 结构体、`(&mut i64, &mut i64)` 元组、`[&mut i64; 2]` 数组）被闭包 env
+/// **按值复制**（`_5 = aggregate (WR,) { copy w }`）而非移动/借用 → w 仍可用、可二次捕获（env 与 w 各持一份 `&mut`）。
+/// 修：`check_closure_mut_capture` 的 env 字段条件扩展为「具名局部，类型为 `&mut T` **或**含 `&mut` 且不含 Vec」；
+/// 消息泛化为「`&mut` 局部或含 `&mut` 的值」；其余（二次捕获/捕获后使用）同 R15。
+/// 允许：捕获后不再用 w（UE）、捕获前使用（UF）。保守：TB（`f(); *w.r=6`）、UB（数组）、UC（元组）捕获后用拒
+///（rustc NLL 在闭包末次使用后允许）。
+#[test]
+fn closure_aggregate_mut_capture_rejected() {
+    let rej = |name: &str, src: &str, needle: &str| {
+        let s = format!("{HEADER}\n{src}");
+        let (ok, err) = check(name, &s);
+        assert!(!ok, "[{name}] 应被拒绝：\n{s}");
+        assert!(
+            err.contains("E-BORROW-CONFLICT") && err.contains(needle),
+            "[{name}] 应含 E-BORROW-CONFLICT/{needle}：{err}"
+        );
+    };
+    let acc = |name: &str, src: &str| {
+        let s = format!("{HEADER}\n{src}");
+        let (ok, err) = check(name, &s);
+        assert!(ok, "[{name}] 不应被拒绝：{err}\n{s}");
+    };
+    let st = "struct WR {\n    r: &mut i64\n}\nstruct SA {\n    a: [&mut i64; 2]\n}\n";
+    // UA：w 捕获后、再次调用 f 前写 *w.r → 拒
+    rej(
+        "b7r16_closure_w_write_then_call",
+        &format!("{st}fn main() i64 {{\n    let mut z1: i64 = 3i64\n    let mut w = WR(&mut z1)\n    let f = || -> i64 {{\n        *w.r = 7i64\n        return 0i64\n    }}\n    *w.r = 6i64\n    let a: i64 = f()\n    return a\n}}\n"),
+        "已被闭包捕获",
+    );
+    // TB：f() 后再写 *w.r（rustc NLL 允；Man 保守拒）
+    rej(
+        "b7r16_closure_w_write_after_call_conservative",
+        &format!("{st}fn main() i64 {{\n    let mut z1: i64 = 3i64\n    let mut w = WR(&mut z1)\n    let f = || -> i64 {{\n        *w.r = 7i64\n        return 0i64\n    }}\n    let a: i64 = f()\n    *w.r = 6i64\n    return a\n}}\n"),
+        "已被闭包捕获",
+    );
+    // UD：两个闭包都捕获同一 w → 拒
+    rej(
+        "b7r16_two_closures_same_w",
+        &format!("{st}fn main() i64 {{\n    let mut z1: i64 = 3i64\n    let mut w = WR(&mut z1)\n    let f = || -> i64 {{\n        *w.r = 7i64\n        return 0i64\n    }}\n    let g = || -> i64 {{\n        *w.r = 8i64\n        return 0i64\n    }}\n    let a: i64 = f()\n    let b: i64 = g()\n    return a + b\n}}\n"),
+        "不能再次被另一个闭包捕获",
+    );
+    // UB：数组字段 sa 捕获后使用（rustc NLL 允；Man 保守拒）
+    rej(
+        "b7r16_closure_array_capture_then_use_conservative",
+        &format!("{st}fn main() i64 {{\n    let mut z1: i64 = 3i64\n    let mut z2: i64 = 4i64\n    let mut sa = SA([&mut z1, &mut z2])\n    let f = || -> i64 {{\n        *sa.a[0] = 7i64\n        return 0i64\n    }}\n    let a: i64 = f()\n    *sa.a[0] = 6i64\n    return a\n}}\n"),
+        "已被闭包捕获",
+    );
+    // UC：元组 t 捕获后使用（rustc NLL 允；Man 保守拒）
+    rej(
+        "b7r16_closure_tuple_capture_then_use_conservative",
+        &format!("{st}fn main() i64 {{\n    let mut z1: i64 = 3i64\n    let mut y: i64 = 2i64\n    let mut t = (&mut z1, &mut y)\n    let f = || -> i64 {{\n        *t.0 = 7i64\n        return 0i64\n    }}\n    let a: i64 = f()\n    *t.0 = 6i64\n    return a\n}}\n"),
+        "已被闭包捕获",
+    );
+    // 允许：捕获后不再用 w（UE，f 两次）；捕获前使用（UF）
+    acc(
+        "b7r16_closure_w_unused_after_allowed",
+        &format!("{st}fn main() i64 {{\n    let mut z1: i64 = 3i64\n    let mut w = WR(&mut z1)\n    let f = || -> i64 {{\n        *w.r = 7i64\n        return 0i64\n    }}\n    let a: i64 = f()\n    let b: i64 = f()\n    return a + b\n}}\n"),
+    );
+    acc(
+        "b7r16_closure_w_use_before_allowed",
+        &format!("{st}fn main() i64 {{\n    let mut z1: i64 = 3i64\n    let mut w = WR(&mut z1)\n    *w.r = 1i64\n    let f = || -> i64 {{\n        *w.r = 7i64\n        return 0i64\n    }}\n    let a: i64 = f()\n    return a\n}}\n"),
     );
 }
