@@ -920,3 +920,11 @@
 - **D179/D180/GAP-35**：仅记录（范围=语言+编辑器/Pure 暂缓；更新=先卸载再安装；GAP-35 OPEN；未实现/未验收）；不代签。
 - **v34**：**46 发现；CLOSED 30；CWL 1；FIXED 4；PARTIAL 4；OPEN 7（P0 3：IR-01/02/03；P2 4：IR-28/29/35/38；P1 0）**；P0 8（5 闭：IR-31/42/43/45/46；3 开）；P1 12；P2 26（17/2/3/4）；30+1+4+4+7=46。
 - **D181/v33→v34**：D181 `d62f911c` 登记 IR-46 OPEN（v33 46/OPEN 8）；P25 关闭 → v34；Lead 同步 open_ir v34（46/CLOSED 30/OPEN 7；P0 3；P2 4；ir46 CLOSED；independent_commit=P25；R27 clean/CI/回填 `7b9f5275`；D179/D180/GAP-35；C+4 冻结/D178；R27–R40）；verify task-64 对齐；docs 下轮同步；R27 遗留 Gate/17/21 WIP 未触碰；R28 WIP；task-63 收尾。
+### P26 更新（IR-47 关闭；R28 clean；暂停；v36）
+- **IR-47 → CLOSED_BY_REVIEW（P0）**：fix=R28 `110b9d2b`；CI `51592276033` success 4 条；回填 `2876e8a7`；R27 基线 FN 8 例（R1 写 x、Q4b 写 x/else y、R2b、R3b、R5b/R6、Q5b else y）→ R28 全拒；Rust 8/8 E0506；Q4b q only/q 死后允；R23–R27 回归/R-12 11/11 保留；R28 范围仅 `check.rs`+`borrow_soundness.rs`；borrow 70/总 1802；门 834.9s/1802/0/6/146+QEMU 8/8；不碰 C+4/C+3/C+2/优化；R28 clean 收口。
+- **更正**：R1 旧 z 带 q：R27 拒/R28 允/Rust 带 q 拒（无 q 允）→ 语义安全但非 rustc 对齐；R27 旧 z 拒与 rustc 一致，不能断言 FP；Q5b/条件元素旧 z：R27/R28/Rust 均拒（对齐）；Q4b else y 为补测（R27=0→R28=1）；R28 测试 7 拒+3 允准确；历史保留，P26/D187/docs 更正；不新开 IR。
+- **C+4（D178）**：冻结留档/暂不做 C+5/不验收/不重打/不发布/final DEFERRED；含旧 IR-43/IR-45/IR-46/IR-47；R23–R28 不进 C+4；下一内部候选等 B6 40/40 或 Gate-L；C+3/C+2 不动；无 Release/dev-latest；不代签。
+- **D185/D186**：白帽可选组件不列入 1.0/BOMB、不阻塞（用户选 A）；BOMB/1.0 不变；待 Pure 系统开发再写；当前未设计/未实施；仅记录不代签。**D179/D180/GAP-35**：仅记录；未实现/未验收。
+- **v36**：**47 发现；CLOSED 31；CWL 1；FIXED 4；PARTIAL 4；OPEN 7（P0 3：IR-01/02/03；P2 4：IR-28/29/35/38；P1 0）**；P0 9（6 闭：IR-31/42/43/45/46/47；3 开）；P1 12；P2 26（17/2/3/4）；31+1+4+4+7=47。
+- **暂停/待办**：`87bd1e6b` 用户暂停；**B6-R28 clean 收口后暂停；R29–R40 未启动（B6 28/40；余 12 轮）；恢复需用户明确指令**；D187/v35 → Lead 落 v36；docs task-67 待；repair task-62 待；verify task-69 对齐；R20 HOLD；task-68 收尾。
+- **B7 更新（21:29–21:30）**：用户「清除待发送目标→重新开 40 轮从 R1 跑」；**B6 中止于 R28/40**（`87bd1e6b` 暂停历史保留；R29–R40(B6) 未启动）；**B7 R1–R40 新批启动**（`4ce4a39e`/`fa5919db`；新 goal active/armed；roundsStarted=0；maxGoalRounds=40 → B7-R1=1/40；goal rounds 29–68；台账 `mainline-40-rounds-2026-12-24-b7.md`）；B7 R1+ 未审/未触碰；本 P26 结论不变（IR-47 CLOSED/v36；R28 clean；B6 28/40）；不代签/不发布/P0 不 waiver/L2。
