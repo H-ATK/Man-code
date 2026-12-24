@@ -1,6 +1,6 @@
 # IR-42（R-12）四版本复现矩阵（R18/R19/R20/R21）+ R20 边界回归：`*r0` 直接访问（B6-R22，2026-12-24 下午）
 
-> **状态**：验证/测试完成；全量门/CI 见 §4；**IR-42 仍 OPEN**（本线提供闭证证据；关闭由 independent P21b / Lead 决定；本线不自行关闭）；R20 CI/回填仍 HOLD（不 clean 收口、不 backfill）；GAP-03 仍 OPEN；GL-11c 仍 OPEN；P0 不 waiver；L2。**范围**：`crates/lanc/tests/borrow_soundness.rs`（+1 测试 `direct_deref_of_borrowed_ref_local`）；**未改核心代码**（R22 为归因闭证 + 边界锁定）；另新增 4 个复现 JSON 证据（`ir-42-repro-{r18,r19,r20,r21}-2026-12-24.json`）；测试 **1795→1796**；`borrow_soundness` 63→**64**；`checks` 406 不变。
+> **状态**：验证/测试完成；全量门/CI 见 §4；**IR-42 → CLOSED_BY_REVIEW（P0；P21b `0693c4c3`/D165：R21 修复 + R22 归因闭证 + CI/回填 + docs；本线提供矩阵证据、不自行关闭）**；R20 CI/回填仍 HOLD（不 clean 收口、不 backfill）；GAP-03 仍 OPEN；GL-11c 仍 OPEN；P0 不 waiver；L2。**范围**：`crates/lanc/tests/borrow_soundness.rs`（+1 测试 `direct_deref_of_borrowed_ref_local`）；**未改核心代码**（R22 为归因闭证 + 边界锁定）；另新增 4 个复现 JSON 证据（`ir-42-repro-{r18,r19,r20,r21}-2026-12-24.json`）；测试 **1795→1796**；`borrow_soundness` 63→**64**；`checks` 406 不变。
 
 ## 1. IR-42 归因矩阵（R18/R19/R20/R21 同构建/同脚本/同 11 用例）
 **方法**：临时 worktree 检出 `681d8c10`（R18）、`94fd5592`（R19）、`ff6bc1b3`（R20）、`4c6c80c2`（R21），共享 `CARGO_TARGET_DIR`（`%TEMP%\man-bisect-target`）各 `cargo build -p lanc`（dev，约 11–14s/个；未改仓库/未污染主 target）；用 verify 的 `scripts/verify-r12-ir42-repro.ps1` 对 `scripts/verify-r12-cases/` 11 例只读 `--check`；worktree 用后即删。**二进制未入库**（SHA 见 JSON `binary.sha256`）。
@@ -38,8 +38,9 @@ Rust 1.100.1 实测（`%TEMP%\rs22`）与 Man 当前行为（R21 构建）一致
 
 ## 4. 测试与证据（回填）
 - `evidence -Update` → 129/1800/6/1794/1796；`-CheckOnly` OK（B2 `borrow_soundness` 64、`checks` 406 同步）；`manifest.tests=1796`。
+- 状态补充（P21b `0693c4c3`/D165）：IR-42 **CLOSED_BY_REVIEW**（P0；非 R20 闭环）；IR-41 亦 CLOSED_BY_REVIEW；B04 fixed-build EXECUTED_VERIFY（限定非 C+3）；29FI 28/1；v26 42/CLOSED 26/OPEN 7（P0 3：IR-01/02/03）；C+4 内部候选启动（D167；pinned base=R22 `a62031e6` + 回填；非 release-ready、不发布）；**R20 仍 HOLD、不 backfill、不 clean 收口**。
 - 全量门：**通过：`13:09:36–13:24:46`（910.1s ≈15.2min；exit 0；1796 passed / 0 failed / 6 ignored / 146 行；QEMU 8/8 PASS；TOTAL 34 passed / 0 failed；`QUALITY GATE PASSED`；`EVIDENCE COUNTS OK`；docs Step PASS；孤儿 0）**；窗口 `8aeed473`（含 Lead 更新；未触碰本线文件）；committed 仅 `tests/borrow_soundness.rs`（核心/其余 crates/Cargo/check.ps1/ci.yml 零改动）；发布冻结 D121–D138：`release.yml` 已停（`56b9f52b`）；R22 只跑 CI。
-- CI（回填）：B6 起仅 `ci`（`release.yml` 已停 `56b9f52b`；D121–D138 发布冻结）；IR-39/IR-40 CLOSED（v20）；C+3 仅内部冻结；无发布。
+- CI：**`a62031e6` CI run 51517506048 = completed/success（仅 `ci`；4 job 全绿：linux-full、windows-latest、ubuntu-24.04-arm、ubuntu-latest；release 未触发——D121–D138 发布冻结）**；C+4 pinned head 公布 `7539ff37`（R22+图标+B04 修复+P21b 闭环+D167），**R22 回填 post-pin 落于其上**。IR-39/IR-40 CLOSED（v20）；C+3 仅内部冻结；无发布；**用户 13:53「本轮结束后先暂停」**：R22 回填后暂停，R23–R40 待用户恢复。
 - **IR-42 状态**：仍 OPEN；本 R22 提供 R18/R19 复现确认（P21 关闭路径项）+ R21 CI/回填（`dd410ec0`）+ docs R-12 更正（`d83dba06`）→ 建议 independent P21b/Lead 评估关闭；**R20 仍 HOLD、不 backfill、不 clean 收口**。
 - **P21 遗留建议（后续轮）**：条件/循环块 `vec_push` 仍保守歧义（可能 FP/FN）；R1 静态回退其它非直线块仍可能 FP；R22+ 可做 active-base 校验/多基保守映射。
 
