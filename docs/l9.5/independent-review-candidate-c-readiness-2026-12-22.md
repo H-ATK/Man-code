@@ -622,3 +622,7 @@
 ### P22b 更新
 - **IR-44 → CLOSED_BY_REVIEW（P2）**：D176 `629920c1` 修复通过（Gate L61/L253/L260、D175 横幅、README GAP、F-05/§4、BOMB §6）；残留非阻断（L5 旧头、L333/L351 措辞）建议清理；**v29：44/CLOSED 27/OPEN 8（P0 4：IR-01/02/03/43；P2 4：IR-28/29/35/38；P1 0）**。
 - **C+4 冻结**（D176）：不重打/不发布/不可验收；final 验收 deferred 到 R23/C+5；verify 可继续 Linux/final 证据；**R23 授权未提交（17:26）**；独立 R23 收口后复核 IR-43（勿只看声明）；docs C+4 `37f511ff`（HTML 318,127/`11eaa764…`；归档 8/8；Linux/final PENDING）；task-51 继续；R20 HOLD/C+3/C+2 不动/无发布/P0 不 waiver/L2。
+### P22c 更新（IR-43 关闭；C+4 final 复核；v30）
+- **IR-43 CLOSED_BY_REVIEW（P0）**：R23 `304ff0ab`（check.rs+borrow_soundness.rs；borrow 65；tests 1797）门 912.5s/1797/0/6/146+QEMU 8/8+TOTAL 34/0；CI `51559858554` success 4 job；回填 `dfe2f010`；独立复跑 C1–C3 拒/L1 拒/A-B 对照/R-12 11/11/Rust；GAP-03/GL-11c OPEN；R20 HOLD。
+- **C+4 final**：证据齐（verify `f84899ee`：Windows 4/4/audit 24/24/Linux 43/0/1/IR-43 复现）但 pinned `7539ff37` 仍含旧 IR-43 → 冻结/不重打/不发布/**不可验收/非 release-ready/final DEFERRED**；R23 不进 C+4；C+5 由 Lead/用户；不代签。
+- **v30**：44/CLOSED 28/OPEN 7（P0 3：IR-01/02/03；P2 4：IR-28/29/35/38；P1 0）；P0 6（3/3）；P1 12；P2 26（17/2/3/4）；29FI 28/1；readiness 4/24；C+4 独立 4/24；R23 clean 收口；C+3/C+2 不变；无发布/P0 不 waiver/L2；docs task-54 复核通过（L1 标注 task-55 待修）；docs 下轮同步 IR-43 CLOSED/v30/R23/verify Linux 43/0/1。

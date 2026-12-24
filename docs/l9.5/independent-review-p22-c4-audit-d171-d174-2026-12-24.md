@@ -129,3 +129,38 @@
 - **R23**：D176 已授权 **B6-R23/40 = IR-43 修复轮**（C1–C3 拒、L1/R-12 对照、门/CI；不改无关/C+4/C+3/C+2；不恢复优化）；P22b 核查 17:2x：**R23 尚未提交**（无 crates 改动/R23 文件/提交；授权待执行）；独立将在 R23 收口后复核 IR-43（C1–C3/L1/R-12/门/CI/改动范围；勿只看声明）；task-51 继续。
 - **verify/docs**：verify C+4 Linux/final 证据 WIP（17:2x 无新 Linux 结果/提交；VM/脚本活动可见）；docs WIP 修改 manual 00/17/18（IR-43/D176 同步未提交）；都不写 C+4 已验收/release-ready。
 - **不变**：R20 HOLD；C+3/C+2 不动；D174 优化不恢复；默认/兼容性不变；无发布；P0 不 waiver；L2；Gate-L 未过；1.0 未完成。
+
+## 11. P22c：R23 修复/门/CI/回填复核 → **IR-43 CLOSED_BY_REVIEW**；verify C+4 Linux/final 证据复核（C+4 仍冻结/DEFERRED）；docs task-54 / v30
+
+> 触发：R23 `304ff0ab` + CI 回填 `dfe2f010`；verify task-48 `f84899ee`（Linux clean VM 43/0/1 + IR-43 独立复现 + final）；docs task-54 `c6950106`；Lead 请“R23 提交构建+门/CI/回填后复跑 IR-43 并给关闭意见；C+4 final 复核（不验收）”。**task-51 继续**。
+
+### 11.1 IR-43 独立复核 → 关闭意见
+| 项 | P22c 复核（独立；勿只看声明） | 判定 |
+|---|---|---|
+| 提交/范围 | R23 `304ff0ab`（B6-R23/40）：**仅** `crates/l-borrow/src/check.rs`（+177）与 `crates/lanc/tests/borrow_soundness.rs`（+76；+1 测试 `conditional_multi_candidate_vec_push_rejects_aliases`）；无其它 crates/Cargo/`check.ps1`/`ci.yml`；**未触碰 C+4/C+3/C+2/优化/候选树/归档**；`git diff 304ff0ab -- crates` 空 | ✓ |
+| 独立复跑（提交源码构建） | 本机 gate 构建 `target/debug/lanc.exe` 17:33:58（sha `51C25762…`；`commit unknown`；源码与 `304ff0ab` 一致；提交源码=门/CI 构建源码）：**C1 exit1、C2 exit1、C3 exit1**（E-BORROW-CONFLICT 写被借 a3/b3）；**L1 exit1**（正确拒）；A1/A2/A3/B1 exit0；A4 exit1；**R-12 11/11**（`P22c-R23-304ff0ab`；fp=0/fn=0/mismatch=0）；rustc 1.100.1 C1–C3 **E0506**、L1 **E0499+E0506** | ✓ |
+| 测试/证据 | `borrow_soundness` 64→**65**；总测试 1796→**1797**；`checks` 406 不变；`evidence -CheckOnly` OK（129/1801/6/1795/1797）；clippy（l-borrow）通过；回归 14 组（dyn_storage/…/checks vec_ 38）通过 | ✓ |
+| 门 | R23 门 **17:37:36–17:52:49**（912.5s；exit0；**1797 passed / 0 failed / 6 ignored / 146 行**；QEMU **8/8**；TOTAL **34/0**；QUALITY GATE PASSED；EVIDENCE COUNTS OK；docs Step PASS；孤儿 0）；窗口 `452668fd`；未触碰 mainline 外 WIP | ✓ |
+| CI/回填 | CI run **`51559858554` = completed/success（仅 `ci`；4 job 全绿：linux-full、ubuntu-24.04-arm、windows-latest、ubuntu-latest；release 未触发）**；回填 **`dfe2f010`**（docs-only；无 crates/C+4/C+3/C+2；保留 Lead 字段；`evidence -CheckOnly` OK）；R22→R23 回填链一致 | ✓ |
+| 边界/状态 | R20 HOLD；**GAP-03/GL-11c/GAP-07/25 仍 OPEN**；未穷举 3+ 候选/嵌套字段 Vec 条件 push/条件 push+R18/动态下标混合；R1 静态回退非直线块仍可能 FP；**不宣称全部条件/循环/ GAP-03 关闭**；**C+4 pinned `7539ff37` 仍含 R22 代码（含旧 IR-43）→ C+4 不验收/不重打/不发布/final DEFERRED；R23 不进 C+4**；C+3 冻结/C+2 只读；R23 不恢复优化 | ✓ |
+- **关闭意见（独立，不代签）**：IR-43 的修复（R23）**已独立复核通过**（C1–C3 拒、L1 拒、A/B 对照、R-12 11/11、Rust 对照、测试落库、门/CI/回填、范围仅 check.rs+borrow_soundness、不碰 C+4/C+3/C+2/优化）；**IR-43 → `CLOSED_BY_REVIEW`（P0；fix=R23 `304ff0ab`；CI `51559858554`；回填 `dfe2f010`）**；**C+4 仍含旧 IR-43（pinned 7539ff37/R22）→ C+4 仍不验收/非 release-ready/不可关闭/final DEFERRED**（IR-43 在主线修复已关闭，但 C+4 旧候选未重打；是否新候选 C+5 由 Lead/用户决定）；**GAP-03 仍 OPEN（IR-01）**；P0 不 waiver；不代签 C+4 验收/发布。
+- **计数（v30）**：44 发现；**CLOSED_BY_REVIEW 28**（+IR-43）；CWL 1；FIXED 4；PARTIAL 4；**OPEN 7（P0 3：IR-01/02/03；P2 4：IR-28/29/35/38；P1 0）**；28+1+4+4+7=44；P0 6（3 闭：IR-31/42/43；3 开：IR-01/02/03）；P1 12（8/2/1/1/0）；P2 26（17/2/3/4）。
+
+### 11.2 verify task-48 `f84899ee` 复核（C+4 final 证据）
+- **Linux clean VM**：`verify-c4-linux-2026-12-24.{md,json}`；QEMU TCG/Ubuntu 24.04.5；phase1 在线 staging → phase2 `-nic none` 离线（仅 lo）；**43 PASS / 0 FAIL / 1 NOTE**（tar 安装/卸载/零残留/用户文件保留/二次卸载幂等；deb 安装/卸载/零残留/SBOM 两路径一致；doctor 0/0；manifest/SBOM/SPDX/MITNC/LICENSE；install.sh + C+4 sums tar `3482de67`/deb `230d823e`/install `38645def`；lanc new hello；rpm NOTE/ENV；E03 build 环境 NOTE）；run1/run2 41/2 为 verify 测试脚本 bug（user-keep 入 payload→D16；tty fd；marker 变量），已修并如实记录；**非产品缺陷**；raw `Man大文件\c4-linux-results\` 5 文件+SHA（4 文件 SHA 独立复核 bad=0）；报告如实限制（VM/TCG/单次/phase1 在线/rpm 未原生/E03 NOTE）。**独立复核通过（限定）**。
+- **IR-43 独立复现**：`verify-ir43-repro-2026-12-24.{md,json}`；用 **C+4 pinned portable `bin/lanc.exe`**（sha `377eba05…`；commit `7539ff37`；未用 R23 WIP 构建）：C1–C3 **rc=0 UNSOUND_FN**；L1 **rc=1 E-BORROW-CONFLICT（正确拒）**；A1–A4/B1 符合；rustc C1–C3 E0506、L1 E0499+E0506；与 P22/P22b 一致；**C+4 pinned 确含 IR-43**。
+- **C+4 final**：`verify-c4-final-2026-12-24.{md,json}`：证据齐（Windows P20b+图标 4/4；audit 24/24；Linux 43/0/1；IR-43 复现；R22 CI success+回填 `fee5bfc9` post-pin/仅 ci；29FI 28/1；readiness c3 4/24；C+4 独立 4/24）→ **但含 IR-43 [P0] → 不验收/非 release-ready/不可关闭；final DEFERRED；不重打；不发布**；无“已验收/已通过/已关闭/已发布” overclaim；与 D176/P22/P22b/v29 一致。**独立复核通过（限定；C+4 仍不验收）**。
+- C+4 最终口径：**证据齐；因 pinned 7539ff37 含 IR-43（R22 代码）→ C+4 仍内部候选冻结/不重打/不发布/不可验收/非 release-ready；final 验收 deferred 到 R23 修复/用户决定是否新候选（C+5）**；C+3 冻结/C+2 只读；无 Release/dev-latest。
+
+### 11.3 docs task-54 `c6950106` 复核
+- HTML **319,419 B/`24f1d91e2dd967549d3738a938fee168c30dde79a0305a261eeea8078996e717`** 独立匹配（md 143,189 B）；归档 **9 HTML 9/9 SHA MATCH**；示例 **34/34**、教程 **19/19**、片段 **33/33**（`-d176`）；GL-07 0 fail/2 warn/5 info + BI 0 fail/1 warn/3 info；GL-05/06/07 未关闭。
+- 口径：C+4 因 IR-43 不验收/不可关闭/非 release-ready/final deferred；IR-44 CLOSED；v29；D175/D176；GAP 01..33；无 overclaim。
+- **L1 标注小错（非产品/非阻断；已派 docs task-55）**：manual 14 L168 与 18 §56 仍把 **L1 循环单候选写成“FP”**；实际 L1 与 rustc E0499 一致，是**正确保守拒（方向安全；非 FP）**；C1–C3 才是 FN（R23 已修）。**P22c 时点 task-55 尚未提交（lock 占用；manual 仍为 FP）**；待 docs 修正；不新开 IR；不影响 IR-43/C+4 结论。docs 仍为 D176 快照（IR-43 OPEN）→ 下一轮 docs 同步 IR-43 CLOSED/v30/R23/verify Linux 43/0/1。
+
+### 11.4 状态/v30/待办
+- **R23 收口**：`304ff0ab` 门绿（912.5s/1797/0/6/146+QEMU 8/8+TOTAL 34/0）+ CI `51559858554` success（4 job；仅 ci）+ 回填 `dfe2f010`；**IR-43 修复已复核关闭（CLOSED_BY_REVIEW）**；**R23 不进 C+4**；R23 clean 收口（B6-R23/40）待 Lead 宣布/同步；R24+ 待 Lead。
+- **C+4**：证据齐（Windows 4/4/audit 24/24/Linux 43/0/1/IR-43 复现）但含旧 IR-43 → **冻结/不重打/不发布/不可验收/final DEFERRED**；C+5 与否由 Lead/用户决定；不代签。
+- **v30**：44 发现；CLOSED 28；CWL 1；FIXED 4；PARTIAL 4；OPEN 7（P0 3：IR-01/02/03；P2 4：IR-28/29/35/38；P1 0）；P0 6（3/3）；P1 12；P2 26（17/2/3/4）；29FI 28/1；readiness c3 4/24；C+4 独立 4/24；R23 clean 收口；R20 HOLD；C+3/C+2 不变；F-03/F-02 OPEN；F-04 CWL；IR-39/40/41/42/44 CLOSED；无发布；P0 不 waiver；L2；Gate-L NOT PASSED；1.0 未完成。
+- **待 Lead**：D177/v30 同步（IR-43 CLOSED；OPEN 7；P0 3 IR-01/02/03；P2 4；`independent_commit`=P22c；R23 收口/R23 CI 回填；C+4 final deferred/C+5 决策；verify `f84899ee`）；docs 下轮同步（IR-43 CLOSED/v30/R23/verify Linux 43/0/1；task-55 L1 标注）；C+4 final 由 Lead/用户决定（不代签）；R24+/F-15/D174 优化不恢复/R20 HOLD/C+3/C+2；无发布/P0/L2。
+- **task-51**：P22/P22b/P22c 完成（IR-43 复核关闭、verify/docs/C+4 final 复核）；可收尾；如需后续 P23/新任务请 Lead 派单。
+- 仅写 `docs/l9.5/independent-review-*`；未改被审/其他线/status/HANDOFF/19/AGENTS/F-04/C+3/C+2/C+4；仅只读 `--check` 探针 + R-12 脚本 + `%TEMP%` 临时输出；未构建/未跑 cargo/check/QEMU/VM；不代签/不发布/P0 不 waiver/L2。

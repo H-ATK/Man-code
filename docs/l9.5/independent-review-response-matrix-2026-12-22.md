@@ -896,3 +896,9 @@
 - **C+4**：D176 冻结/不重打/不发布/不可验收；final 验收 deferred 到 R23 修复/用户决定 C+5；Linux/final 证据可继续（verify WIP）；C+3/C+2 不动。
 - **R23**：D176 授权 B6-R23/40 IR-43 修复；17:26 尚未提交（无 crates 改动/R23 文件）；independent 在 R23 收口后复核 IR-43（C1–C3/L1/R-12/门/CI/范围；勿只看声明）；task-51 继续。
 - **docs C+4 `37f511ff`**：HTML 318,127/`11eaa764…`；md 142,012；归档 8/8；34/34、19/19、33/33（-c4）；Linux/final PENDING；R23 未启动；IR-43/D176 下轮同步；无 overclaim。
+### P22c 更新（IR-43 关闭；R23 复核；verify/docs/C+4 final；v30）
+- **IR-43 → CLOSED_BY_REVIEW（P0）**：R23 `304ff0ab` 修复独立复核通过——C1/C2/C3 exit1、L1 exit1、A/B 对照、R-12 11/11、rustc E0506/E0499；borrow 65/总 1797；门 912.5s/1797/0/6/146+QEMU 8/8+TOTAL 34/0；CI `51559858554` success 4 job；回填 `dfe2f010`；范围仅 `check.rs`+`borrow_soundness.rs`；不碰 C+4/C+3/C+2/优化；GAP-03/GL-11c OPEN；R20 HOLD。
+- **C+4 final**：证据齐（verify `f84899ee`：Windows 4/4/audit 24/24/Linux clean VM **43/0/1**/IR-43 复现）但 pinned `7539ff37` 仍含旧 IR-43（R22）→ **冻结/不重打/不发布/不可验收/非 release-ready/final DEFERRED**；R23 不进 C+4；C+5 由 Lead/用户；不代签。
+- **verify `f84899ee`**：Linux 43/0/1 PASS（run1/2 41/2 为测试脚本 bug 已修；rpm/E03 NOTE；raw SHA 4/4）；IR-43 在 C+4 pinned 独立复现（C1–C3 rc0 FN；L1 rc1 正确拒）；无 overclaim。
+- **docs task-54 `c6950106`**：HTML 319,419/`24f1d91e…`；md 143,189；归档 9/9；34/34、19/19、33/33（-d176）；无 overclaim；**L1 误标 FP → docs task-55 待修（非阻断；不新开 IR）**。
+- **v30**：**44 发现；CLOSED 28；CWL 1；FIXED 4；PARTIAL 4；OPEN 7（P0 3：IR-01/02/03；P2 4：IR-28/29/35/38；P1 0）**；28+1+4+4+7=44；P0 6（3/3）；P1 12；P2 26（17/2/3/4）；29FI 28/1；readiness 4/24；C+4 独立 4/24；R23 clean 收口；R20 HOLD；C+3/C+2 不变；F-03/F-02 OPEN；F-04 CWL；IR-39/40/41/42/44 CLOSED；无发布/P0 不 waiver/L2。

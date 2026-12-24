@@ -568,3 +568,8 @@
 - **IR-44 CLOSED_BY_REVIEW（P2）**（D176 `629920c1` 修复通过；残留非阻断 2 项：design-review L5 旧 D169 头、Gate L333/L351 旧余项措辞）；**v29：44/CLOSED 27/OPEN 8（P0 4：IR-01/02/03/43；P2 4：IR-28/29/35/38；P1 0）**。
 - **R23/IR-43 复核触发**：D176 授权 B6-R23/40（C1–C3 拒、L1/R-12 对照、门/CI；不改无关/C+4/C+3/C+2；不恢复优化）；R23 提交/门/CI 后 independent 复核：C1–C3 现应拒、L1 仍拒、R-12 11/11、Rust 对照、测试落库、改动范围（仅相关 crate/tests/docs，不碰 C+4/C+3/C+2/优化）、门/CI 数字、R20 HOLD、GAP-03 仍 OPEN；IR-43 关闭仅在该复核后（勿只看声明）；C+4 保持冻结/不重打/不发布；final 验收 deferred 到 R23/C+5。
 - **C+4/verify/docs**：C+4 冻结；verify 可继续 Linux/final 证据；docs 下轮同步 IR-43/D176/IR-44/v29/HTML；`37f511ff` 复核通过（限定；HTML 318,127/`11eaa764…`；归档 8/8）；不代签/不发布/P0 不 waiver/L2；task-51 继续。
+### P22c 更新（IR-43 关闭 + C+4 final；后续触发）
+- **IR-43 → CLOSED_BY_REVIEW（P0）**：R23 `304ff0ab` 独立复核通过（C1–C3 拒、L1 拒、A/B 对照、R-12 11/11、Rust、borrow 65/1797、门 912.5s/1797/0/6/146+QEMU 8/8+TOTAL 34/0、CI `51559858554` success 4 job、回填 `dfe2f010`、范围仅 check.rs+borrow_soundness.rs）；**v30：44/CLOSED 28/OPEN 7（P0 3：IR-01/02/03；P2 4：IR-28/29/35/38；P1 0）**。
+- **C+4 final 复核**：verify `f84899ee` Linux 43/0/1 + IR-43 复现；C+4 证据齐但 pinned 7539ff37 仍含旧 IR-43 → **冻结/不重打/不发布/不可验收/非 release-ready/final DEFERRED**；R23 不进 C+4；C+5 由 Lead/用户；不代签。
+- **docs/task-55**：docs task-54 `c6950106` 复核通过（HTML 319,419/`24f1d91e…`；归档 9/9；34/34、19/19、33/33）；L1 误标 FP 待 task-55 修正（非阻断；不新开 IR）；docs 下轮同步 IR-43 CLOSED/v30/R23/verify Linux 43/0/1。
+- **后续触发**：Lead D177/v30 同步（open_ir v30：44/CLOSED 28/OPEN 7；IR-43 CLOSED；独立 commit=P22c；R23 收口；C+4 final deferred/C+5）；C+4 final/用户决定 C+5；docs 同步；F-15 矩阵；R24+ 由 Lead；IR-01/02/03/28/29/35/38；F-03/F-02；R20 HOLD；C+3/C+2；D174 优化不恢复；无发布/P0 不 waiver/L2；若需后续复核/P23 请 Lead 派单。
