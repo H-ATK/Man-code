@@ -57,3 +57,17 @@
 - **TEMP 布局参数**：`inno-smoke.ps1 [-StageDir <abs>] [-OutDir <abs>] [-EvidenceDir <dir>]`（可选；默认仍为 repo 布局）；ISCC 用 `/DStageDir=<abs>` + `/O<abs>` 编译真实 `inno.iss` 到 TEMP，**不碰真实 `dist\stage`/`dist\out`**。
 - **验证**（slim fixture stage + 真实 `inno.iss`；非真实 full/C+4）：`inno-smoke` **ALL PASS**（ISCC 6.7.3 1.328s；Setup 2,251,975B TEMP；setup/unins/ico bitmap `e5f0438c…` 一致）；`inno-upgrade-smoke` **ALL PASS**（A/B 升级/回滚/损坏卸载器恢复/卸载均带 ico 断言；真实 `dist\out` 旧安装器 `788f5538…` 未变）；`package.ps1` 隔离假仓：stage/manifest/SBOM/zip 含 `man.ico`、`doctor` D16 `[ok]（校验 7 个文件）`（旧 `HEAD` package.ps1 无 `man.ico` = F2P）；旧 `dist/out` Inno 图标 `2024f80a…` ≠ man（F2P）。
 - **未做/边界**：真实 full Inno（含 LLVM/CRT）与 clean Win11 视觉检查待下一次构建 + F-04/FI；桌面快捷方式（`desktopicon` 默认未选）仅静态配置，smoke 不写真实桌面；**`lanc.exe` 无嵌入图标**（PE 无 `.rsrc`；需 Rust/cargo 资源改动 → 请求主线；快捷方式暂指 `{app}\man.ico`）；安装器向导品牌图（WizardImageFile）未改；Linux/编辑器/Pure 图标未做。
+
+## 8. 第 496 轮（task-36；FI-FIND-05 P1 / B04 v4）：中断→重装→卸载陈旧 `unins000*` 清理/零残留
+
+> 口径：**C+3 E4 `9b504a93` 冻结不动/未重打/未发布**；本修只在 post-C `dist/windows/inno.iss` + 新回归 smoke；**不宣告 FI-FIND-05/IR-41 关闭/B04 通过**（verify P20 干净 VM 复测 + independent/Lead 后）。详见 `docs/l6/repair-496-fi-find-05-b04-p1-2026-12-24.md`、请求 `docs/l9.5/parallel-verify-requests-repair-496-b04-2026-12-24.md`。
+
+- **根因（B04 v4 raw + 本机复现）**：中断安装留下不完整 `unins000.exe`（4,452,610B）+ `unins000.dat`（0B）、manifest 未写；恢复重装改用 `unins001.*` 并更新注册表/开始菜单 → 双卸载器；`unins001` 卸载只认自己（删产品文件+自身），陈旧 `unins000.*` 不在其日志 → `dirifempty {app}` 两次 `Failed to delete directory (145)`（Inno 仍 `exit 0`、`Removed all? Yes`）→ `prefix`+`unins000.*` 残留（D61 零残留违反）。本机 C+3 真 full 安装器（`fb79f43c…`）TEMP 复现 A/B 与 raw 一致。
+- **修（`inno.iss` 两层，均 `unins???.exe`/`unins???.dat`：仅匹配 `unins`+3 字符 Inno 命名，不碰用户文件）**：
+  - `[InstallDelete]`：重装/升级/恢复先删旧/陈旧卸载器对 → Setup 重建自己的当前卸载器（修复后中断→重装只剩单一 `unins000.*`，不再双卸载器/不再 `unins001`）；陈旧对立即清除。
+  - `[UninstallDelete]`（`dirifempty {app}` 之前）：兜底清理修复前安装/共存态的陈旧对；运行中自身 exe/.dat 由 Inno 自清（日志 in-use 32 属预期）；`{app}` 随后可删、零残留。
+  - 不改 D61 manifest/PATH/菜单/卸载项/图标/退出码语义；`inno.iss` 之前未清理陈旧 `unins*`。
+- **新 smoke `dist/windows/inno-interrupt-recovery-smoke.ps1`**（TEMP 夹具 + 真实 `inno.iss`；`/DStageDir`+`/O`；不碰真实 stage/out）：A 注册表 target / B 开始菜单 target / C fresh / D 用户文件；断言中断态（dat=0B、manifest 无）、重装后**单一**当前卸载器、target==当前卸载器、卸载 exit0、**零残留**、用户文件仅 `my-notes.txt` 保留、真实 PATH 未动、基线干净、finally 清理。
+- **验证（本机 TEMP；非 clean VM/非真实 C+4 full）**：`inno-interrupt-recovery-smoke.ps1` **ALL PASS（31 PASS）**（`inno.iss` sha `91bf341c…`；修后 A/B：重装单一 `unins000`；注册表/开始菜单 target `unins000`；卸载 exit0；prefix/unins/reg/menu/path 全清；fresh 零残留；user 文件保留；真实 PATH 未动）；`inno-smoke.ps1` **ALL PASS**（含图标/D61）；`inno-upgrade-smoke.ps1` **ALL PASS**（升级/回滚/4i 损坏卸载器恢复/图标；真实 `dist\out` `788f5538…` 未变）；基线 C+3 真 full 安装器 A/B 复现残留（F2P；JSON 见 `docs/l6/repair-496-b04-baseline-*`）。
+- **未做/边界**：干净 Win11 VM 的 B04 v4 **P20 复测待 verify**（下一候选）；修复后 VM 上重装应只剩 `unins000`（陈旧 `unins000` 对照步骤将不再适用；若仍双卸载器=FAIL）；`[InstallDelete]` 早期删旧卸载器在「旧卸载器正在运行」并发场景未实测（Inno 会退化新建 `unins001`，`[UninstallDelete]` 兜底）；用户文件恰名 `unins???` 极端边角；C+3 仍无本修/图标（冻结）；B04 保持 PARTIAL+候选；P0 不 waiver；L2。
+- **C+4 步骤**：Lead 定新候选 → 用新 `inno.iss` 重打 Inno（含图标+unins 修）→ `inno-smoke -Full` + `inno-upgrade-smoke` + `inno-interrupt-recovery-smoke` → verify P20 干净 VM v4 复测 → B04/29FI/readiness/FI-FIND-05/IR-41 复核（independent/Lead）；C+3 归档不动；不发布。

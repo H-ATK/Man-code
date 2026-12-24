@@ -1,0 +1,141 @@
+{
+    "tag":  "base-A",
+    "mode":  "interruptA",
+    "installer":  "C:\\Users\\20823\\AppData\\Local\\Temp\\repair496\\ManLang-Setup-C3-0.1.0-x64.exe",
+    "installer_sha256":  "fb79f43c41d2b09b913db417aef10c7c575b4e93e3fd0f19f04ede7a02c07f54",
+    "started":  "2026-12-24T12:24:07.4428643+08:00",
+    "t":  "C:\\Users\\20823\\AppData\\Local\\Temp\\repair496-base-A",
+    "baseline":  {
+                     "prefix":  false,
+                     "reg":  [
+
+                             ],
+                     "menu":  [
+
+                              ]
+                 },
+    "interrupt":  {
+                      "interrupted":  {
+                                          "sawUnins":  true,
+                                          "killed":  [
+                                                         "ManLang-Setup-C3-0.1.0-x64:26752",
+                                                         "ManLang-Setup-C3-0.1.0-x64.tmp:35908"
+                                                     ],
+                                          "snap":  {
+                                                       "label":  "interrupted",
+                                                       "prefix":  true,
+                                                       "lanc":  true,
+                                                       "manifest":  false,
+                                                       "uninsFiles":  [
+                                                                          {
+                                                                              "name":  "unins000.dat",
+                                                                              "bytes":  0,
+                                                                              "sha256":  "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+                                                                          },
+                                                                          {
+                                                                              "name":  "unins000.exe",
+                                                                              "bytes":  4452610,
+                                                                              "sha256":  "53bc37b93530110474f410b99d1f653701f81d5e3e17f997bef378df6339f5fe"
+                                                                          }
+                                                                      ],
+                                                       "reg":  [
+
+                                                               ],
+                                                       "menu":  [
+
+                                                                ],
+                                                       "pathMan":  [
+
+                                                                   ]
+                                                   }
+                                      },
+                      "reinstall":  {
+                                        "timedOut":  false,
+                                        "log":  "C:\\Users\\20823\\AppData\\Local\\Temp\\repair496-base-A\\logs\\setup-590ae8.log",
+                                        "exit":  0
+                                    },
+                      "reinstalled":  {
+                                          "label":  "reinstalled",
+                                          "prefix":  true,
+                                          "lanc":  true,
+                                          "manifest":  true,
+                                          "uninsFiles":  [
+                                                             {
+                                                                 "name":  "unins000.dat",
+                                                                 "bytes":  0,
+                                                                 "sha256":  "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+                                                             },
+                                                             {
+                                                                 "name":  "unins000.exe",
+                                                                 "bytes":  4452610,
+                                                                 "sha256":  "53bc37b93530110474f410b99d1f653701f81d5e3e17f997bef378df6339f5fe"
+                                                             },
+                                                             {
+                                                                 "name":  "unins001.dat",
+                                                                 "bytes":  118831,
+                                                                 "sha256":  "67f01415a8b0251030744a86a6ad62c573d4e70a9742f6c42449892fbcdcb934"
+                                                             },
+                                                             {
+                                                                 "name":  "unins001.exe",
+                                                                 "bytes":  4452610,
+                                                                 "sha256":  "53bc37b93530110474f410b99d1f653701f81d5e3e17f997bef378df6339f5fe"
+                                                             }
+                                                         ],
+                                          "reg":  [
+                                                      {
+                                                          "key":  "{7A1F2C64-3B7E-4F2A-9C55-0D1E2B3A4C60}_is1",
+                                                          "display":  "Man Language 0.1.0",
+                                                          "uninstallString":  "\"C:\\Users\\20823\\AppData\\Local\\Temp\\repair496-base-A\\Man\\unins001.exe\"",
+                                                          "installLocation":  "C:\\Users\\20823\\AppData\\Local\\Temp\\repair496-base-A\\Man\\",
+                                                          "displayIcon":  ""
+                                                      }
+                                                  ],
+                                          "menu":  [
+                                                       "Man Language Docs.lnk",
+                                                       "Uninstall Man Language.lnk"
+                                                   ],
+                                          "pathMan":  [
+                                                          "C:\\Users\\20823\\AppData\\Local\\Temp\\repair496-base-A\\Man\\bin"
+                                                      ]
+                                      },
+                      "regTarget":  "C:\\Users\\20823\\AppData\\Local\\Temp\\repair496-base-A\\Man\\unins001.exe",
+                      "menuTarget":  "C:\\Users\\20823\\AppData\\Local\\Temp\\repair496-base-A\\Man\\unins001.exe",
+                      "stale000_present":  true,
+                      "uninstall":  {
+                                        "timedOut":  false,
+                                        "log":  "C:\\Users\\20823\\AppData\\Local\\Temp\\repair496-base-A\\logs\\unins-registry-real.log",
+                                        "waited_s":  3.2,
+                                        "ran":  true,
+                                        "exit":  0
+                                    },
+                      "residual":  {
+                                       "prefix":  true,
+                                       "prefixFiles":  [
+                                                           "unins000.dat",
+                                                           "unins000.exe"
+                                                       ],
+                                       "uninsFiles":  [
+                                                          {
+                                                              "name":  "unins000.dat",
+                                                              "bytes":  0,
+                                                              "sha256":  "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+                                                          },
+                                                          {
+                                                              "name":  "unins000.exe",
+                                                              "bytes":  4452610,
+                                                              "sha256":  "53bc37b93530110474f410b99d1f653701f81d5e3e17f997bef378df6339f5fe"
+                                                          }
+                                                      ],
+                                       "reg":  [
+
+                                               ],
+                                       "menu":  [
+
+                                                ],
+                                       "pathMan":  [
+
+                                                   ]
+                                   }
+                  },
+    "finished":  "2026-12-24T12:24:35.0977153+08:00"
+}
