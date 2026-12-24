@@ -46,8 +46,8 @@ sa.a = [&mut y, &mut w]    // rustc 允（数组字段整体替换；旧 &mut z1
 
 ## 5. 全量门/CI（回填）
 - 全量门：**通过：尝试1 `01:11:15–01:23:21`（725.6s ≈12.1min；exit 0；1808 passed / 0 failed / 6 ignored / 146 行；QEMU 8/8 PASS；TOTAL 34 passed / 0 failed；`QUALITY GATE PASSED`；`EVIDENCE COUNTS OK`；docs Step PASS；孤儿 0）**；窗口 `c07aac4d`（含 Lead/其他线更新）；committed crates 仅 `crates/l-borrow`+`tests/borrow_soundness.rs`；发布冻结 D121–D138：`release.yml` 已停（`56b9f52b`）；B7-R6 只跑 CI。
-- CI（回填）：B7 起仅 `ci`（`release.yml` 已停 `56b9f52b`；D121–D138 发布冻结）；无发布；P0 不 waiver；L2。
-- **无新 P0/IR**；**R5 记录的 S4 保守 FP 已修（精度项；归并待 Lead/independent）**；**IR-48/49/50/51 候选待 Lead/independent 登记与复核**；**IR-47 CLOSED_BY_REVIEW（P26 `80d14220`；v36 47/CLOSED 31/OPEN 7）**；IR-46/43/44/45 CLOSED。
+- CI：**`e4f34957` CI run 51633834686 = completed/success（仅 `ci`；4 job 全绿：linux-full、windows-latest、ubuntu-24.04-arm、ubuntu-latest；release 未触发——D121–D138 发布冻结）**；无发布；P0 不 waiver；L2。
+- **无新 P0/IR**；**R5 记录的 S4 保守 FP 已修（精度项；归并待 Lead/independent）**；**IR-48/49/50/51 候选（B7-R1..R4）待 Lead/independent 登记与独立复核（未登记前不自行定号/不自行关闭；P0 不 waiver）**；**IR-47 已 CLOSED_BY_REVIEW（P26 `80d14220`；v36 47/CLOSED 31/OPEN 7；P0 3：IR-01/02/03；P2 4）**；IR-46/43/44/45 CLOSED。
 - **C+4（D178）**：冻结留档；暂不做 C+5；**R23–R28/B7-R1..R6 不进 C+4**；C+3/C+2 未动；R20 HOLD；无发布；L2；**D179/D180 范围**不变。
 
 ## 6. 边界（诚实）
