@@ -132,7 +132,8 @@
       "PARTIAL": 12,
       "NEEDS_MAINLINE": 0,
       "NEEDS_DRILL": 0
-    }
+    },
+    "note": "29FI **28/1/0/0**（P21b/Lead 采纳；B04 fixed-build EXECUTED_VERIFY 限定非 C+3；E03 PARTIAL；C+3/E4 旧构建 B04 PARTIAL 另记；C+4 未定；**非 29/29**）；v26 42/CLOSED 26/OPEN 7（P0 3）；readiness c3 4/24；F-03/F-02 OPEN；P0 不 waiver；L2"
   },
   "cases": [
     {
@@ -341,16 +342,17 @@
       "mapped_requirements": "GL-10 S-5；§18.8 #3",
       "environment": "clean Linux VM 硬杀 QEMU 断电 + Windows VM",
       "owner": "verify（Linux）/Lead-用户（Windows）",
-      "execution_status": "PARTIAL",
+      "execution_status": "EXECUTED_VERIFY",
       "p0_losses": [
         "无法启动"
       ],
       "p0": true,
       "batch": "B0-本轮 verify（Linux VM）+ B2（Windows） + Lead winfi clean Win11（C+3）",
       "disposition": "PARTIAL",
-      "evidence": "docs/l9.5/verify-winfi-round2-v2-raw.json（中断遗留陈旧 unins000；重装 rc0 完整并新建 unins001/注册表→unins001；脚本硬编码 unins000→陈旧路径 exit=1/90s/残留；D01_clean 非 fresh 也跑陈旧 unins000→exit1；fresh 卸载 exit0 全清）+ verify-winfi-round2-v2-review-2026-12-24.{md,json}（B04 归因更正版）+ scripts/verify-winfi-b04-repro.ps1（v2；待跑）；**v2 partial 日志（C:\\ManVM\\winfi-b04-repro-partial；归档 b04-repro-v2-partial）**：fresh clean；A 陈旧 unins000 exit1；**A 注册表真实路径 unins001 exit0 但残留 unins000.dat/.exe + prefix（P19c P1 条件）**；B 未执行（hash 锁崩溃）；**v4 A/B（2026-12-24 12:16–12:17；raw C:\\ManVM\\winfi-b04-repro-v4\\final；归档 b04-repro-v4/final）**：A 注册表 unins001 exit0、B Start Menu target unins001 exit0；reg/menu/PATH 清；**prefix + unins000.dat(0B) + unins000.exe(4,452,610B) 残留**；Inno Failed to delete directory (145)×3；stale unins000 exit1；fresh clean",
-      "remaining": "**B04 保持 PARTIAL+候选（不关闭）**；**FI-FIND-05 = P1；IR-41 = P1 OPEN（不关闭）**；**A/B 两条真实用户路径均 exit0 但残留陈旧 unins000.exe/.dat + prefix → P1 条件确证**；P0 不成立；不写\"产品卸载失败/重装未修复\"（unins001 卸载成功；问题=中断遗留陈旧 unins000* 未在重装/恢复时清理/双卸载器/恢复清理不完整）；repair task-36 修复后 verify 复跑 v4 A/B；P19e 独立复核；不写 29/29；P0 不 waiver",
-      "note": "Linux clean VM：安装中强杀 QEMU（硬断电）→ 重启检查半装→恢复（重装/卸载）；Linux 结果见 FI 结果文件；Windows 未做"
+      "evidence": "docs/l9.5/verify-winfi-round2-v2-raw.json（中断遗留陈旧 unins000；重装 rc0 完整并新建 unins001/注册表→unins001；脚本硬编码 unins000→陈旧路径 exit=1/90s/残留；D01_clean 非 fresh 也跑陈旧 unins000→exit1；fresh 卸载 exit0 全清）+ verify-winfi-round2-v2-review-2026-12-24.{md,json}（B04 归因更正版）+ scripts/verify-winfi-b04-repro.ps1（v2；待跑）；**v2 partial 日志（C:\\ManVM\\winfi-b04-repro-partial；归档 b04-repro-v2-partial）**：fresh clean；A 陈旧 unins000 exit1；**A 注册表真实路径 unins001 exit0 但残留 unins000.dat/.exe + prefix（P19c P1 条件）**；B 未执行（hash 锁崩溃）；**v4 A/B（2026-12-24 12:16–12:17；raw C:\\ManVM\\winfi-b04-repro-v4\\final；归档 b04-repro-v4/final）**：A 注册表 unins001 exit0、B Start Menu target unins001 exit0；reg/menu/PATH 清；**prefix + unins000.dat(0B) + unins000.exe(4,452,610B) 残留**；Inno Failed to delete directory (145)×3；stale unins000 exit1；fresh clean；**P21b 0693c4c3 采纳：B04 修复后构建（feb2fe1d…）→ EXECUTED_VERIFY（限定：clean VM P20b 4/4 + Legacy；非 C+3；TEMP full）；C+3/E4 旧构建 B04 仍 PARTIAL；C+4 待用户；IR-41/FI-FIND-05 CLOSED_BY_REVIEW（P1）**",
+      "remaining": "**B04 fixed-build → EXECUTED_VERIFY（限定；非 C+3）；C+3/E4 旧构建 B04 PARTIAL 保留；C+4 待用户拍板；IR-41/FI-FIND-05 已关闭；B04 非 29/29；不回溯 C+3**；E03 仍 PARTIAL；P0 不 waiver；L2",
+      "note": "Linux clean VM：安装中强杀 QEMU（硬断电）→ 重启检查半装→恢复（重装/卸载）；Linux 结果见 FI 结果文件；Windows 未做",
+      "status_note": "B04 fixed-build PASS（P20b clean VM 4/4）非 C+3；C+3 旧构建 B04 PARTIAL；C+4 未定"
     },
     {
       "id": "FI-B05",
@@ -686,7 +688,7 @@
       "batch": "Lead clean Win11 + B0（Linux 缺 LLVM）+ B2（Windows 缺件注入） + Lead winfi clean Win11（C+3）",
       "disposition": "PARTIAL",
       "evidence": "docs/l9.5/verify-winfi-round2-v2-raw.json（baseline build rc0；A 入口不可执行；DLL=0 static CRT N/A；B 缺 clang doctor 2 errors(D6,D16)+build rc1；C 缺 ld.lld build rc0 N/A；C2 缺 lld-link build rc1；D 缺 LLVM version+doctor 4 errors+build rc1；E 缺 ucrt.lib build rc0 未触发；F 缺 libvcruntime build rc1；卸载全清）+ verify-e03-linux-entry-llvm-2026-12-24.*",
-      "remaining": "仍 PARTIAL（Lead 口径；覆盖大幅补齐）：ucrt.lib 缺失未被 hello 触发（未验证）；ld.lld Windows N/A（Linux 已验）；DLL N/A（static CRT）；CRT 库清单未逐一；elevated token；不写 29/29",
+      "remaining": "E03 仍 PARTIAL（ucrt 未触发/ld.lld N/A Windows/DLL N/A）；29FI 28/1 中的唯一 PARTIAL；不写 29/29；P0 不 waiver",
       "note": "Lead clean Win11：full/Inno 自包含启动 PASS、portable slim 缺 LLVM→doctor 预期错误；Linux clean VM 缺 LLVM→可行动错误、`--check` 可用；Windows 缺 DLL/CRT 注入未做"
     },
     {
@@ -731,10 +733,10 @@
     "windows_lead_evidence": "Lead winfi（20:1x–20:2x；C+3 E4）：full/portable/Inno + C+2↔C+3 升级/回滚 + B05/B08/B09/D03/D04 PASS（限定）；B01/B02/B03/E03 PARTIAL；D01/B04 未跑；B10 未复跑；B09/D03/D04 等已归并；verify 只读复核 raw（verify-winfi-c3-review）；不写 29/29",
     "not_executed": "E01/E02 候选证据已重生成（B5-R25）；E02-H3 8h（今晚 22:00）；Windows clean VM 注入批次（Lead/用户）；物理/arm64/真实断电（用户签/ENV_BLOCKED）；Inno 内部（限制）；Linux 后期中断→本轮已做（限定，见 linux_late_stage）",
     "p0": "不 waiver：数据损坏 B10/D02 已执行 + E02 待主线；静默错值 A04 已执行 + E01/E02 待主线；无法启动 E04 已执行 + E03/B01/B04/D01 部分待 Windows/Linux 后期；无法回滚 B03/E04 部分/已执行 + D01 Windows 待；**FI-FIND-01 阻断/P1-or-P0-candidate 待 independent P10 定级**；P0 未关闭项不 waiver",
-    "verdict": "29 例：**27 EXECUTED_VERIFY / 2 PARTIAL（B04、E03）/ 0 / 0**；**不写 29/29**；P0 不 waiver；**B04 保持 PARTIAL+候选（FI-FIND-05 P1；IR-41 P1 OPEN；A/B 真实路径残留 unins000*/prefix → P1 条件确证；P0 不成立；不关闭）**；E03 PARTIAL；F-02/F-03 OPEN；IR-35/38/28/29/41 OPEN；C+3 内部冻结/不发布；L2",
+    "verdict": "29 例：**28 EXECUTED_VERIFY / 1 PARTIAL（E03）/ 0 / 0**（P21b/Lead 采纳；**非 29/29**；B04 依据=fixed-build 非 C+3；C+3/E4 旧构建 B04 仍 PARTIAL；C+4 未定）；**IR-41/FI-FIND-05/IR-42 已关闭（CLOSED_BY_REVIEW）；P0 不 waiver（IR-01/02/03）；E03 PARTIAL**；F-02/F-03 OPEN；IR-28/29/35/38 OPEN；C+3 内部冻结/不发布；L2",
     "gaps": [
-      "B04：FI-FIND-05 P1 / IR-41 P1 OPEN（A/B 真实路径 exit0 但残留陈旧 unins000.exe/.dat + prefix；P1 条件确证；repair task-36 修复/复验；P19e；不关闭）；E03：ucrt 未触发/ld.lld N/A/DLL N/A（PARTIAL）；B01 手工观察限制；B02/B03 同 payload/elevated；D01 损坏夹具限定/D01_clean 非 fresh；B08 非真磁盘满/ACL；B09 损坏 uninstaller 未注入；D03 IR-38；B10 未复跑；物理/arm64/真实断电 ENV_BLOCKED",
-      "F-02/F-03 OPEN；IR-28/29/35/38/41 OPEN；不写 29/29；不发布；P0 不 waiver；L2"
+      "E03 PARTIAL（ucrt 未触发/ld.lld N/A Windows/DLL N/A）——29FI 唯一 PARTIAL；B04 fixed-build 仅限已测构建（非 C+3）；C+3/E4 旧构建 B04 PARTIAL 保留；C+4 待用户；B01 手工非管理员观察；B02/B03 同 payload/elevated；D01 损坏夹具/D01_clean 非 fresh；B08 非真磁盘满/ACL；B09 损坏 uninstaller 未注入；D03 IR-38；B10 未复跑；物理/arm64/真实断电 ENV_BLOCKED",
+      "F-02/F-03 OPEN；IR-28/29/35/38 OPEN；P0 不 waiver（IR-01/02/03）；不写 29/29/全过/发布；L2"
     ],
     "C03": "PASS（限定）：QEMU user-net 网络可用+filter-dump pcap+ss 1s 采样+静态审计；install/version/doctor/new/check/upgrade/rollback/uninstall 全 rc0；pcap 外部流量仅 Ubuntu OS 后台（snapd api.snapcraft.io、DNS、NTP ntp.ubuntu.com，启动/测试窗口内）；ss 仅 systemd* 套接字、无非回环非监听、无 lanc/install 套接字；静态 install.sh 0 URL、lanc 0 URL、llvm-as 仅 llvm.org/github；未发现安装器/lanc 强制更新/遥测/账号外连；不宣称绝对零外连；非 P0",
     "E01": "EXECUTED（B5-R25 b7ed0596；candidate E2）conformance ok 15/0/0（positive 108+negative 118=226；target_runs=15）；H2 stdout_diff=8/diff_exit=12/generated_diff=6/opt_levels=5；miscompile probes 8/0（regression_cases=10）；grammar 5/0（69/17/11/95）；linux_elf_repro equal；verify 复核 JSON ✓；E02 H3 仍待；P10/P11 定最终",
@@ -745,7 +747,7 @@
     "e03_linux": "E03-Linux 注入（2026-12-24）：入口损坏 rc127；缺 clang→doctor 2 errors+build rc1 可行动；缺 ld.lld→build rc1；缺 LLVM→version LLVM 未找到+doctor 4 errors+build rc1；恢复/卸载零残留；E03 仍 PARTIAL（Windows 待窗口）",
     "window_round2": "run1（EXIT=0；6/6 SHA；admin=true）：B02/B03/B04/D01 核心与 E03 入口/DLL/doctor 有效；uninstaller 未等待+WorkingDirectory 两脚本缺陷→v2 重跑；B01 手工 pending；未归并（29FI 23/6）；不写 29/29",
     "c03_c3_v2": "C03 C+3 v2（全协议）：pcap 116（pre-arm 115 OS 后台；post-arm 1 链路本地多播）；IPv4+IPv6 LOG+DROP（LOG 优先）；正控 EGRESS4+EGRESS6 各 1；armed 窗口 OS 尝试 235（DNS4 117/DNS6 108/NTP4 4/NTP6 4）；无 443/80/产品尝试；install/version/doctor/new/check rc0；卸载零残留；不写绝对零外连",
-    "winfi_round2_v2": "B01 手工（admin=false；未弹 UAC；E4/doctor0/hello rc0）→EXECUTED（限定）；B02/B03（0.1.0↔0.1.1；B03 卸载全清）→EXECUTED；D01（损坏/缺失/合法 C2 be292d70/C3；fresh 卸载全清；D01_clean 非 fresh 说明）→EXECUTED；**B04：中断遗留陈旧 unins000→重装 rc0 完整并新建 unins001/注册表→unins001；脚本硬编码 unins000（陈旧路径）exit1/90s/残留；真实路径未测**→PARTIAL+FI-FIND-05/IR-41 候选；E03（baseline rc0；A/B/C2/D/F 检出；ld.lld N/A；ucrt 未触发；DLL N/A）→PARTIAL；**v2 partial 回收：A 注册表 unins001 exit0 但残留 unins000.dat/.exe → P1 条件；fresh clean；A stale exit1；B 未执行（hash 锁）；v3.1 修复 hash 锁/重试/不抛 + reinstall 重试**；**v4 A/B：A 注册表 unins001 exit0、B Start Menu target unins001 exit0；reg/menu/PATH 清；残留 unins000.dat(0B)+unins000.exe(4,452,610B)+prefix → P1 条件确证；FI-FIND-05 P1/IR-41 P1 OPEN；P0 不成立；repair task-36**"
+    "winfi_round2_v2": "B01 手工（admin=false；未弹 UAC；E4/doctor0/hello rc0）→EXECUTED（限定）；B02/B03（0.1.0↔0.1.1；B03 卸载全清）→EXECUTED；D01（损坏/缺失/合法 C2 be292d70/C3；fresh 卸载全清；D01_clean 非 fresh 说明）→EXECUTED；**B04：中断遗留陈旧 unins000→重装 rc0 完整并新建 unins001/注册表→unins001；脚本硬编码 unins000（陈旧路径）exit1/90s/残留；真实路径未测**→PARTIAL+FI-FIND-05/IR-41 候选；E03（baseline rc0；A/B/C2/D/F 检出；ld.lld N/A；ucrt 未触发；DLL N/A）→PARTIAL；**v2 partial 回收：A 注册表 unins001 exit0 但残留 unins000.dat/.exe → P1 条件；fresh clean；A stale exit1；B 未执行（hash 锁）；v3.1 修复 hash 锁/重试/不抛 + reinstall 重试**；**P21b 采纳：B04 修复后构建（feb2fe1d…）EXECUTED_VERIFY（限定：clean VM P20b 4/4 + Legacy；非 C+3；TEMP full）；C+3/E4 旧构建 B04 仍 PARTIAL；IR-41/FI-FIND-05 CLOSED_BY_REVIEW（P1）；C+4 待用户**"
   },
   "lead_disposition": {
     "lead_disposition_at": "2026-12-23T16:48:03+08:00",
@@ -1113,8 +1115,8 @@
     }
   },
   "window_round2": {
-    "at": "2026-12-24T12:4x+08:00",
-    "status": "v4 跑完（A 33s/B 25s；无挂起）：A registry unins001 + B Start Menu target 均 exit0 但残留 unins000.exe/.dat + prefix → **P1 条件确证**；**FI-FIND-05 P1 / IR-41 P1 OPEN**；B04 保持 PARTIAL+候选；P0 不成立；fresh clean；repair task-36；P19e 待 verify+independent；29FI 27/2",
+    "at": "2026-12-24T13:4x+08:00",
+    "status": "P21b 闭环：IR-42/IR-41 CLOSED_BY_REVIEW；FI-FIND-05 关闭；B04 修复后构建 EXECUTED_VERIFY（限定非 C+3）；C+3 旧构建 B04 PARTIAL；C+4 待用户；**29FI 28/1/0/0**（E03 PARTIAL；非 29/29）；readiness c3 4/24；R22 a62031e6 门 910.1s/1796；CI 51517506048 待回填；R20 HOLD",
     "fixtures": "Man大文件/winfi-round2-2026-12-24/（C3 0.1.0、C2、0.1.1 verify-only 9856abc1…、C2-CORRUPT、C3 full/portable；SHA256SUMS/README）",
     "runbook": "verify-winfi-round2-runbook-2026-12-24.md",
     "script": "scripts/verify-winfi-round2.ps1（PS parse OK；B02/B03/B04/D01/E03-Windows 自动；B01 -CollectB01）",
@@ -1131,9 +1133,9 @@
     "run1_review": "verify-winfi-round2-raw-review-2026-12-24.{md,json}",
     "v2_script": "scripts/verify-winfi-round2.ps1（v2：WorkingDirectory/uninstaller poll/Clean-Baseline/E03 baseline build/doctor fails/hello cleanup；PS parse OK）",
     "pending": [
-      "P19e：verify + independent 复核 v4 A/B（P1 定级；B04 保持 PARTIAL+候选）",
-      "repair task-36 修复陈旧 unins* 清理/prefix；修后 verify 复跑 v4 Mode A/B（预期 prefix=False/uninsFiles=[]/menu/reg/path=[] 零残留）",
-      "B04 不关闭；E03 仍 PARTIAL"
+      "R22 CI/回填核（仅 ci）；P21c 待 R22 CI/C+4",
+      "C+4 待用户拍板（内部候选；不发布）；C+3 冻结/不重打",
+      "E03 仍 PARTIAL；F-03/F-02 OPEN；IR-28/29/35/38 OPEN；P0 不 waiver"
     ],
     "b04_repro": "scripts/verify-winfi-b04-repro.ps1（v3；PS parse OK；待 Lead/用户）；v2 挂起复盘见 verify-winfi-round2-v2-review-2026-12-24.* §5"
   },
@@ -1254,18 +1256,32 @@
     "repro_v2_hang": "实际根因=Get-UninsFiles 对锁定的 unins001.dat 做 Get-FileHash → null → terminating error（非 .lnk）；partial 回收：A registry unins001 exit0 残留 unins000.exe/.dat（P1 条件）；B 未执行",
     "b04_partial": "docs/l9.5/verify-winfi-b04-repro-v2-partial-log.txt + Man大文件/winfi-round2-2026-12-24/b04-repro-v2-partial/",
     "repro_v31_hang": "v3.1 09:05:41 uninstall[fresh] done 后停；partial phase=fresh_install；停点=Run-RegistryUninstall return→Save-State→Scenario A 之间；无 stderr；根因未定案；v4 分段短版待跑",
-    "b04_status": "**FI-FIND-05 P1 / IR-41 P1 OPEN（不关闭）**：v4 A/B 两条真实路径均 exit0 但残留 unins000.exe(4,452,610B)+unins000.dat(0B)+prefix（Inno 145）；fresh clean；stale unins000 exit1；P0 不成立；B04 保持 PARTIAL+候选；repair task-36；P19e",
+    "b04_status": "B04 fixed-build → EXECUTED_VERIFY（限定：clean VM P20b 4/4；非 C+3；TEMP full）；C+3/E4 旧构建 B04 仍 PARTIAL；IR-41/FI-FIND-05 CLOSED_BY_REVIEW（P1）；C+4 待用户；B04 非 29/29",
     "repro_v4": "Mode A/B 完成（33s/25s；无挂起）；A registry unins001；B shortcut target unins001（interactive_click=false）；raw 归档 b04-repro-v4/final",
     "v22": "**v22（P19d/P20 采纳，independent c43e4b7b）**：41 发现 / CLOSED 24 / OPEN 8（P0 3：IR-01/02/03；**P1 1：IR-41**；P2 4：IR-28/29/35/38）；**FI-FIND-05 P1；IR-41 P1 OPEN**；B04 保持 PARTIAL+候选；P0 不成立；repair task-36；P19e"
   },
   "r12_ir42_note": {
-    "at": "2026-12-24T13:2x+08:00",
+    "at": "2026-12-24T13:4x+08:00",
     "note": "IR-42 [P0] OPEN（R-12/R20 回归；FP+FN）属 GAP-03/GL-11c 编译器借用回归，**非 29FI**；29FI 仍 27/2/0/0（B04、E03 PARTIAL）；B04 task-36 WIP（inno.iss +10 unins??? 清理；未提交）；P20b 待；C+3 不含 R20 不受影响；不写 29/29；P0 不 waiver；L2",
     "review": "verify-r12-ir42-r20-2026-12-24.{md,json}",
     "r21": "4c6c80c2；verify R21 构建 11/11（正式验收）；R21 CI/回填待；R20 HOLD；归因待 P21；IR-42 OPEN",
     "b04_repair_496": "修复证据已审；P20b 待 VM；B04 保持 PARTIAL；IR-41 P1 不关闭",
     "p21": "非 R20（P20 撤回；R5 c318feaa + R1 4eec1911 既有；R18 依赖；R18/R19/R20 受影响）；R21 修复 verify 11/11 + P21 24/24；IR-42 仍 OPEN（R21 CI 51512273795 in_progress/回填、docs 更正、R18/R19 确认/代码链接受、P21b）；R20 HOLD；29FI 27/2 不变",
     "p20b": "**P20b clean-VM PASS 4/4**（Fresh/A/B/L；单一 unins000；target=unins000；exit0；零残留；fresh clean；L 旧 C3→新装单一 000）；B04 保持 PARTIAL（待 independent P20b/Lead/C+4/关闭流程）；IR-41/FI-FIND-05 P1 不提前关闭；29FI 27/2 不变",
-    "r21_ci": "run 51512273795 completed/success；回填 dd410ec0；R20 HOLD/无 backfill；IR-42 仍 OPEN（R18/R19 或代码链接受 + P21b）"
+    "r21_ci": "run 51512273795 completed/success；回填 dd410ec0；R20 HOLD/无 backfill；IR-42 仍 OPEN（R18/R19 或代码链接受 + P21b）",
+    "status": "**IR-42 → CLOSED_BY_REVIEW（P0；P21b 0693c4c3）**；非 R20；R18/R19/R20 5/11、R21 11/11；R21 CI 51512273795 success + 回填 dd410ec0；docs d83dba06；R20 HOLD；GAP-03/GL-11c 仍 OPEN；P0 不 waiver"
+  },
+  "p21b_closure": {
+    "at": "2026-12-24T13:4x+08:00",
+    "p21b": "0693c4c3（independent P21b/task-43；Lead D165 674952be 采纳 v26）",
+    "ir42": "IR-42 → CLOSED_BY_REVIEW（P0）；R18/R19/R20 各 5/11（2 FP+4 FN）、R21 11/11（R22 a62031e6 矩阵 + P21b 独立复跑）；R21 修复 verify 11/11 + P21 24/24；R21 CI run 51512273795 success + 回填 dd410ec0；docs 更正 d83dba06；非 R20；R20 HOLD/不 backfill/不 clean；R20 非引入者但受影响；GAP-03/GL-11c 仍 OPEN；P0 不 waiver",
+    "ir41": "IR-41 → CLOSED_BY_REVIEW（P1）；FI-FIND-05 关闭；P20b clean VM Fresh/A/B/L PASS 4/4（verify 8aeed473；P21b 复核）；repair 89e7dfbe/4c014919 + full-fix docs 297df6c0",
+    "b04": "B04 修复后构建（feb2fe1d…）→ EXECUTED_VERIFY（限定：clean Win11 VM P20b 4/4 + Legacy L；非 C+3/E4；TEMP full）；**C+3/E4 旧构建 B04 仍 PARTIAL**（旧 C3；C+3 冻结未重打；不回溯）；**C+4 待用户拍板**（内部候选；不发布）；B04 非 29/29",
+    "29fi": "29FI 采纳 28/1/0/0（B04 fixed-build PASS 非 C+3；E03 PARTIAL；C+3/E4 旧构建 B04 PARTIAL 另记；非 29/29；C+4 未定）",
+    "readiness": "readiness c3 保持 4/24/0/4/1/0（C+3 候选未变；不因 post-C 修复上调；C+4 重算）；F-03/F-02 OPEN；F-04 CWL",
+    "v26": "v26：42 发现 / CLOSED_BY_REVIEW 26 / CWL 1 / FIXED 4 / PARTIAL 4 / OPEN 7（P0 3：IR-01/02/03；P1 0；P2 4：IR-28/29/35/38）；42 校验通过",
+    "r22": "R22 `a62031e6`（IR-42 归因闭证 R18/R19/R20/R21 同构建矩阵 + R20 *r0 边界测试；borrow 64；测试 1796；门 910.1s/1796/0/6/146+QEMU 8/8；无核心代码改动）；R22 CI run 51517506048（verify API 13:27 in_progress/待回填；回填后核仅 ci/release 未触发）；R20 HOLD；R23 待续",
+    "c4": "C+4 待用户拍板（内部候选；不发布）；C+3 冻结/不重打；发布冻结；无发布；P0 不 waiver；L2",
+    "not_claimed": "verify 不代签关闭；以上为同步 independent P21b/Lead 口径；B04 fixed-build 仅限已测构建；C+3 旧构建不回溯"
   }
 }

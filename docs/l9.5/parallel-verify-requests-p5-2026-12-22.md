@@ -425,3 +425,10 @@
 - **P20b clean-VM PASS 4/4**（run3 13:03:37–13:06:36；Fresh 30s/A 21s/B 24s/L 20s）：单一 `unins000`（dat 103,911B/104,005B + exe 4,436,226B；无 unins001）；reg/菜单 target=`unins000.exe`；卸载 exit0；`prefix=false/unins=[]/menu=0/reg=0/path=0`；fresh clean；**L 旧 C3 中断（unins000.exe 4,452,610B）→ fixed 新装→单一 `unins000`**；4 unins 日志 `Original Uninstall EXE=unins000.exe`；145 出现 2–3 次（自身 in-use）后 `Removed all? Yes`、无残留。归档 `Man大文件/winfi-round2-2026-12-24/b04-p20b/vm-2026-12-24-run3/`（27 文件+SHA）；docs `verify-winfi-b04-p20b-*`。
 - **B04 保持 PARTIAL+候选；IR-41/FI-FIND-05 P1 OPEN 不提前关闭**（待 independent P20b/Lead/C+4/关闭流程）；P0 不成立；C+3 不动；不发布；P0 不 waiver；L2。
 - **R21**：CI run `51512273795` completed/success（4 job 全绿）+ 回填 `dd410ec0`；归因/docs 更正 `d83dba06`（非 R20）；R20 无 backfill/HOLD；**IR-42 仍 OPEN**（R18/R19 复现确认或代码链接受 + P21b/Lead）；GAP-03/GL-11c OPEN。
+
+### P21B-CLOSED（2026-12-24 13:4x；`0693c4c3` / D165 `674952be`；verify 同步）
+
+- **IR-42 → CLOSED_BY_REVIEW（P0）**：非 R20（P20 撤回）；R18/R19/R20 各 5/11、R21 11/11（R22 `a62031e6` 矩阵 + P21b 复跑）；R21 修复 verify 11/11 + P21 24/24；R21 CI 51512273795 success + 回填 dd410ec0；docs d83dba06；R20 HOLD/不 backfill/不 clean；GAP-03/GL-11c 仍 OPEN；P0 不 waiver。
+- **IR-41 → CLOSED_BY_REVIEW（P1）；FI-FIND-05 关闭**；P20b clean VM 4/4（verify 8aeed473；P21b）；B04 修复后构建 → **EXECUTED_VERIFY（限定非 C+3；TEMP full）**；**C+3/E4 旧构建 B04 仍 PARTIAL；C+4 待用户**。
+- **29FI 28/1/0/0**（B04 fixed-build PASS 非 C+3；E03 PARTIAL；非 29/29）；**readiness c3 4/24**；**v26 42/CLOSED 26/CWL 1/FIXED 4/PARTIAL 4/OPEN 7（P0 3：IR-01/02/03；P1 0；P2 4）**。
+- **R22** `a62031e6`（borrow 64；测试 1796；门 910.1s/1796；无核心改动）；**R22 CI run 51517506048 待回填**（回填后核仅 ci/release 未触发）；R20 HOLD；R23 待续；**P21c 待 R22 CI/C+4**；C+3 冻结；无发布；P0 不 waiver；L2。

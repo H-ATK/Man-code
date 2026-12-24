@@ -119,5 +119,9 @@
   },
   "limits": [
     "verify 未构建/未跑门/CI；R20 二进制被覆盖；R21 WIP 快照 11/11 仅临时观察、非验收；R19/R20 二分待主线；P20 为 R20 主证据；不写 29/29/全过/发布；P0 不 waiver；L2"
-  ]
+  ],
+  "final_resolution": {
+    "at": "2026-12-24T13:4x+08:00",
+    "note": "历史记录：本文件为 12:5x 阶段（R20 归因未定/IR-42 OPEN）快照；最终以 P21/P21b 为准：**非 R20 回归（P20 撤回）**；R5 c318feaa + R1 4eec1911 既有；R18 依赖；R18/R19/R20 各 5/11、R21 11/11；**IR-42 → CLOSED_BY_REVIEW（P0；P21b 0693c4c3）**；R20 HOLD/不 backfill/不 clean；GAP-03/GL-11c 仍 OPEN"
+  }
 }

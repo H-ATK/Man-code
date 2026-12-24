@@ -409,3 +409,7 @@ powershell -NoProfile -ExecutionPolicy Bypass -File scripts\install-verify-artif
 
 - `verify-b04-repair-496-p20b-2026-12-24.*` §4、`verify-winfi-b04-p20b-{summary,result-Fresh/A/B/L}.json`、`-progress-*.txt`、`-helper-run3.log.txt`；归档 `b04-p20b/vm-2026-12-24-run3/`：P20b PASS 4/4；B04 PARTIAL/IR-41 P1 不关闭。
 - `verify-r21-ir42-2026-12-24.*` §6：R21 CI 51512273795 success + 回填 dd410ec0；归因非 R20/docs 更正；R20 HOLD；IR-42 仍 OPEN（R18/R19 或代码链接受 + P21b）。
+
+### 5.21ba P21b 闭环（IR-42/IR-41 CLOSED；B04 fixed-build；29FI 28/1；v26；2026-12-24 13:4x）
+
+- `verify-release-readiness-2026-12-24-c3.*` §11、`verify-29fi-execution-plan-2026-12-24.*`、`verify-b04-repair-496-p20b-2026-12-24.*` §5、`verify-r21-ir42-2026-12-24.*` §7：IR-42/IR-41 CLOSED_BY_REVIEW、FI-FIND-05 关闭、B04 fixed-build EXECUTED_VERIFY（限定非 C+3）、C+3 旧 B04 PARTIAL、C+4 待用户、29FI 28/1、v26、R22 门/CI 待回填、R20 HOLD。

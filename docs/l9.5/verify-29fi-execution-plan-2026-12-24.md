@@ -181,3 +181,11 @@
 - **P21 定论（2026-12-24 13:2x）**：IR-42 **非 R20 回归**（P20 撤回；R5 `c318feaa` + R1 `4eec1911` 既有；R18 依赖；R18/R19/R20 受影响；R20 非引入者）；R21 修复 verify 11/11 + P21 24/24；**IR-42 仍 OPEN**（R21 CI run 51512273795 in_progress/回填待；docs R-12 更正；R18/R19 确认或代码链接受；P21b）；R20 HOLD/不 backfill/不 clean；**29FI 27/2/0/0 不变**（R-12/IR-42 属 GAP-03/GL-11c 非 29FI）；B04 P20b 待跑；C+3 不受影响；P0 不 waiver；L2。
 
 - **R21 CI + P20b（2026-12-24 13:2x）**：**R21 CI run 51512273795 completed/success**（4 job 全绿）+ 回填 `dd410ec0`；R20 无 backfill/HOLD；归因/docs 更正 `d83dba06`（非 R20）；**IR-42 仍 OPEN**（剩 R18/R19 复现确认或代码链接受 + P21b/Lead）。**B04 P20b clean-VM PASS 4/4**（Fresh/A/B/L；单个 `unins000`；reg/菜单 target=`unins000.exe`；卸载 exit0；prefix/unins/menu/reg/path 全清；fresh clean；L 旧 C3→新装单一 000）；**B04 保持 PARTIAL+候选；IR-41/FI-FIND-05 P1 不提前关闭**（待 independent P20b/Lead/C+4/关闭流程）；**29FI 27/2/0/0 不变**；C+3 不动；P0 不 waiver；L2。
+
+---
+
+## P21b 闭环 / 29FI 28/1（2026-12-24 13:4x；`0693c4c3` / D165 `674952be`；verify 同步）
+
+- **29FI 采纳 28/1/0/0**：B04 修复后构建（`feb2fe1d…`）→ **EXECUTED_VERIFY**（限定：clean Win11 VM P20b Fresh/A/B/L 4/4 + Legacy；**非 C+3/E4**；TEMP full）；**E03 仍 PARTIAL**（唯一 PARTIAL）；**非 29/29**；**C+3/E4 旧构建 B04 仍 PARTIAL**（旧 C3；C+3 冻结未重打；不回溯）；**C+4 待用户拍板**；B04 非 29/29。
+- **IR-41 → CLOSED_BY_REVIEW（P1）；FI-FIND-05 关闭；IR-42 → CLOSED_BY_REVIEW（P0）**（P21b；R18/R19/R20 5/11、R21 11/11；非 R20；R21 CI success+回填；docs 更正）；**v26 42/CLOSED 26/OPEN 7（P0 3：IR-01/02/03；P1 0；P2 4）**；readiness c3 **4/24 不变**；F-03/F-02 OPEN；P0 不 waiver；L2。
+- **R22**：`a62031e6` 门 910.1s/1796（borrow 64；无核心改动）；CI run `51517506048` 待回填（回填后核仅 ci）；R20 HOLD；**P21c 待 R22 CI/C+4**。

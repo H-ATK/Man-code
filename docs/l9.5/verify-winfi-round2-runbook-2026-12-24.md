@@ -90,3 +90,11 @@
 - run3：Fresh 30s PASS；A 21s PASS；B 24s PASS；L 20s PASS；单一 `unins000`；reg/菜单 target=`unins000.exe`；卸载 exit0；prefix/unins/menu/reg/path 全清；fresh clean；L 旧 C3 中断→fixed 新装→单一 000；无 unins001/残留。
 - 归档 `Man大文件\winfi-round2-2026-12-24\b04-p20b\vm-2026-12-24-run3\`（27 文件+SHA）；docs `verify-winfi-b04-p20b-*`；helper 首跑编码失败（13:02；无数据）；run3 成功。
 - 判定：**P20b PASS（4/4）**；**B04 保持 PARTIAL+候选；IR-41/FI-FIND-05 P1 OPEN 不提前关闭**；待 independent P20b/Lead/C+4/关闭流程；C+3 不动；不发布；P0 不 waiver；L2。
+
+---
+
+## 11. P21b 闭环（2026-12-24 13:4x）
+
+- **IR-41 → CLOSED_BY_REVIEW（P1）；FI-FIND-05 关闭；IR-42 → CLOSED_BY_REVIEW（P0）**（P21b `0693c4c3` / D165 `674952be`）。
+- **B04**：修复后构建（`feb2fe1d…`）→ **EXECUTED_VERIFY（限定：clean VM P20b 4/4 + Legacy；非 C+3/E4；TEMP full）**；**C+3/E4 旧构建 B04 仍 PARTIAL**；**C+4 待用户**；B04 非 29/29。
+- 29FI **28/1/0/0**（E03 PARTIAL；非 29/29）；readiness c3 4/24；v26 42/CLOSED 26/OPEN 7（P0 3）；R22 `a62031e6` 门 910.1s/1796、CI 待回填；R20 HOLD；F-03/F-02 OPEN；C+3 冻结；无发布；P0 不 waiver；L2。

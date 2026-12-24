@@ -110,3 +110,15 @@
 - **P21 定论 / IR-42 当前（2026-12-24 13:2x；`verify-r21-ir42-2026-12-24.*` §5）**：**非 R20 回归**——P21 `60cdf009` 独立代码链：R5 `c318feaa`（非入口块 vec_push 映射）+ R1 `4eec1911`（静态 holder_base）既有；R18 依赖；R18/R19/R20 均受影响；R20 非引入者；**P20“R20 回归”撤回**；R21 修复验证 **verify 11/11 + P21 24/24**；**IR-42 仍 OPEN**（待 R21 CI run `51512273795` 完成/backfill——verify API 13:02 `in_progress`；docs R-12 更正 task-42；R18/R19 复现确认或代码链接受；P21b）；R20 CI success 但 **HOLD/不 backfill/不 clean**；GAP-03/GL-11c OPEN；C+3 不受影响；v25 42/CLOSED 24/OPEN 9（P0 4）；29FI 27/2；F-03/F-02 OPEN；P0 不 waiver。
 
 - **R21 CI/回填 + P20b 结果（2026-12-24 13:2x；`verify-r21-ir42-2026-12-24.*` §6、`verify-b04-repair-496-p20b-2026-12-24.*` §4）**：**R21 CI run 51512273795 completed/success**（verify API 13:07；updated 13:02:14；4 job 全绿）+ **回填 `dd410ec0`**；归因/docs 更正 `d83dba06`（非 R20；manifest `ir42.title` 已改）；R20 无 backfill/HOLD；**IR-42 仍 OPEN**（剩 R18/R19 复现确认或代码链接受 + P21b/Lead；关闭由 independent/Lead；GAP-03/GL-11c OPEN）。**B04 P20b clean-VM PASS 4/4**（Fresh/A/B/L；单个 `unins000`、reg/菜单 target=`unins000.exe`、卸载 exit0、prefix/unins/menu/reg/path 全清；fresh clean；L 旧 C3 中断→新装→单一 000；无 145 残留/双卸载器）；归档 `b04-p20b/vm-2026-12-24-run3/`；**B04 保持 PARTIAL+候选；IR-41/FI-FIND-05 P1 OPEN 不提前关闭**；待 independent P20b/Lead/C+4；C+3 不动；29FI 27/2、readiness 4/24、v25 42/OPEN 9（P0 4）不变；F-03/F-02 OPEN；P0 不 waiver；L2。
+
+---
+
+## 11. P21b 闭环同步（2026-12-24 13:4x；`0693c4c3` / D165 `674952be`；verify 侧记录同步，不代签）
+
+- **IR-42 → CLOSED_BY_REVIEW（P0）**：P21b 核验全部关闭条件——R21 修复（门 805.9s/1795；verify 11/11；P21 24/24）；**R18/R19/R20 各 5/11（2 FP+4 FN）、R21 11/11**（R22 `a62031e6` 矩阵 + P21b 独立复跑），非 R20 归因实证闭环（R5 `c318feaa`+R1 `4eec1911` 既有；R18 依赖；R20 非引入者；P20 撤回）；R21 CI `51512273795` success + 回填 `dd410ec0`；docs `d83dba06` 更正；R20 HOLD/不 backfill/不 clean。**GAP-03/GL-11c 仍 OPEN；P0 不 waiver**。
+- **IR-41 → CLOSED_BY_REVIEW（P1）；FI-FIND-05 关闭**：P20b clean VM Fresh/A/B/L PASS 4/4（verify 8aeed473；P21b 复核）；repair `89e7dfbe`/`4c014919` + full-fix docs `297df6c0`。
+- **B04**：修复后构建（`feb2fe1d…`）→ **EXECUTED_VERIFY（限定：clean VM P20b 4/4 + Legacy L；非 C+3/E4；TEMP full）**；**C+3/E4 旧构建 B04 仍 PARTIAL**（旧 C3；C+3 冻结未重打；不回溯）；**C+4 待用户拍板**（内部候选，不发布）；B04 非 29/29。
+- **29FI 28/1/0/0**（P21b/Lead 采纳；B04 fixed-build PASS 非 C+3；E03 PARTIAL；C+3/E4 旧构建 B04 PARTIAL 另记；非 29/29）；**readiness c3 4/24/0/4/1/0 不变**（C+3 候选未变；C+4 重算）；F-03/F-02 OPEN；F-04 CWL。
+- **v26**：42 发现 / CLOSED_BY_REVIEW 26 / CWL 1 / FIXED 4 / PARTIAL 4 / OPEN 7（P0 3：IR-01/02/03；**P1 0**；P2 4：IR-28/29/35/38）；42 校验通过。
+- **R22**：`a62031e6`（IR-42 归因闭证矩阵 + R20 `*r0` 边界测试；borrow 64；测试 1796；门 910.1s/1796/0/6/146+QEMU 8/8；无核心代码改动）；**R22 CI run 51517506048 待回填**（verify API 13:27 in_progress；回填后核仅 ci/release 未触发）；R20 HOLD；R23 待续；**P21c 待 R22 CI/C+4**。
+- **状态/边界**：verify 只同步记录，不代签关闭；C+3 冻结/不重打；无发布；P0 不 waiver；L2；task-24 保持 in_progress 至 R22 CI 回填核验/P21c。
