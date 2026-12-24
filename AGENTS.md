@@ -2,7 +2,7 @@
 
 > 2026-12-22 Lead 整理：只保留当前有效规则；旧进度、重复 D 通知、旧 Lead 留言已删（历史见 git 历史）。**决策全文以 `设计文档/19` 为准**，本文只做当前口径索引。
 > 许可证：**MITNC-1.0（MIT + NO CLAUDE，SPDX `LicenseRef-MITNC-1.0`）**，见根目录 `LICENSE`；属 source-available，不是 OSI 开源/FSF 自由软件；排除 Anthropic。
-> ▶ **2026-12-24 15:5x 当前（D140–D173；历史见 git/19）**：**部分恢复：仅 ZRG-01/GAP-34 优化测试线（D172）；D173 用户要求 0 风险 → 默认 release/兼容性不改、不合并任何优化，任务仅报告收口；其他线全部暂停**；主线停 **B6-R22 clean 收口**（`a62031e6`；门 910.1s/1796；CI `51517506048` success + 回填 `fee5bfc9`；R23–R40 未启）；IR-42/IR-41 CLOSED_BY_REVIEW；B04 fixed-build/C+4；29FI 28/1；readiness 4/24；**v27 42/CLOSED 26/OPEN 7（P0 3：IR-01/02/03；P1 0；P2 4）**；**C+4 内部候选：pinned `7539ff37`；archive `candidate-c4-7539ff37`（audit/provenance OK）；Windows clean VM P20b+图标 PASS 4/4；Linux clean VM/final acceptance/docs 同步 pending；非 release-ready；不发布**；**D170：ZRG-01 零多余生成（GAP-34；不改语言；不新增 Gate；GAP-34 未关闭不得签核）+ 设计清单审查（`docs/l9.5/design-list-review-2026-12-24.md`）；D171：OQ-SCOPE-01 裁决 A——BOMB-01 = 1.0 全清单（W2/P5/完整U5/GAP-26/长尾等前置；硬边界/未来新项/服务器/Xtensa Tier3/GAP-32b 除外）+ 恢复后主线先审计已写完的、不推 R23**；C+3/C+2 未动/C+3 冻结；R20 HOLD；发布冻结；无 Release/dev-latest；P0 不 waiver；L2；Gate-L 未过；1.0 未完成。
+> ▶ **2026-12-24 15:5x 当前（D140–D174；历史见 git/19）**：**全体 AI 暂停（优化线已按用户 D174 停止；恢复需用户明确指令）**；**D174：按用户要求删除设计清单中的优化要求并停止优化；不实施/不合并；默认 release/兼容性不变**；主线停 **B6-R22 clean 收口**（`a62031e6`；门 910.1s/1796；CI `51517506048` success + 回填 `fee5bfc9`；R23–R40 未启）；IR-42/IR-41 CLOSED_BY_REVIEW；B04 fixed-build/C+4；29FI 28/1；readiness 4/24；**v27 42/CLOSED 26/OPEN 7（P0 3：IR-01/02/03；P1 0；P2 4）**；**C+4 内部候选：pinned `7539ff37`；archive `candidate-c4-7539ff37`（audit/provenance OK）；Windows clean VM P20b+图标 PASS 4/4；Linux clean VM/final acceptance/docs 同步 pending；非 release-ready；不发布**；**D170：设计清单审查/恢复后主线先审计（`docs/l9.5/design-list-review-2026-12-24.md`；ZRG 部分历史）；D171：OQ-SCOPE-01 裁决 A——BOMB-01 = 1.0 全清单（W2/P5/完整U5/GAP-26/长尾等前置；硬边界/未来新项/服务器/Xtensa Tier3/GAP-32b 除外）+ 恢复后主线先审计已写完的、不推 R23**；C+3/C+2 未动/C+3 冻结；R20 HOLD；发布冻结；无 Release/dev-latest；P0 不 waiver；L2；Gate-L 未过；1.0 未完成。
 
 
 ## 0. 先读什么
@@ -22,8 +22,7 @@
 - **顺序**：先完成主线核心；其他线路在主线上线后按 D72 阶段推进；不抢主线 P0/资源；**BOMB-01 既有 Must 不删；D112 默认应用/白名单（BOMB-APP6..8）与 D113 桌面外壳/品牌开机（BOMB-UI6/7）作为新 Must 追加（用户 2026-12-23 新增）**。 **D171（A）：BOMB-01 = 1.0 全清单（W2/P5/完整 U5/GAP-26/长尾等 1.0 项前置；硬边界/未来新项/服务器/Xtensa Tier3/GAP-32b 除外）。**
 - **硬平台/硬件边界保留**：8/16 位、XT/AT、macOS host/target、Windows 内核驱动/反作弊、WebView/Electron、C++ ABI/动态加载、通用 Web/后端/云原生；**Xtensa 由 D109 改为 Tier 3 规划（厂商工具链/MIR→C 优先、先 spike、不入 Gate-L/1.0 must、语言零改动；ESP32/S3 先、S2/ESP8266 另列；不承诺全部 Xtensa）**；通用宏/L10 纳入 1.0 但不塞入语言核心。**服务器产品线/服务器完整栈/服务器 profile 已由 D108 从设计文档与 1.0 删除**；只保留 std/Pure 内部必需系统基础；**1.0 = Gate-L + 其余设计清单项（服务器除外，其余无排除项）**；聚焦嵌入式+独立生态。
 - **Android 相关设计/清单已彻底删除**：不再有 Android native/`.so`/JNI/NDK/`cdylib`/JNI 属性/Android 工程/测试/验收条目；不得恢复/写回。编辑器文档中的 Android Studio 风格/主题仅指 IDE 视觉交互参照，不是 Android 目标。
-- **ZRG-01 零多余生成（D170；用户 2026-12-24；GAP-34）**：**每个环节不得生成任何情况下都不会用到的字节/产物**；只删“任何合法输入/入口/导出/环境都不会用到”的（死代码/未引用数据/未用 CRT/运行时/debug/重复/非 ABI 空隙）；**可达冷/错/panic/边界/溢出检查/drop/FFI/导出/ABI/loader 必留**；不按覆盖率/体积猜删；不改语言方向/特性/语义/ABI；不新增 Gate/不改 9 条编号；release 无 debug/debug CRT/符号/PDB；每目标最低界 + 静态/动态审计；`GAP-34` 未关闭不得签核 1.0/Gate-L；**恢复后主线先审计已写完的，不推 R23**；详见 `设计文档/01` §4.4、`15` §3.11、`17` §3.6.4、`22` GAP-34、`docs/l9.5/design-list-review-2026-12-24.md`。
-- **当前阶段（2026-12-24 17:0x）**：**仅 ZRG-01/GAP-34 优化测试线（D172；task-49 报告收口）；D173：用户要求 0 风险 → 默认 release/兼容性不改，不合并任何优化（DCE/internalize/custom-min/dynamic/Gy/dev-g 均不实施）；任务只出报告/JSON/脚本**；其他线全部暂停（主线 R23–R40、C+4 Linux/final/docs、verify/docs/independent、release、C+3/C+2 不动）；不发布；P0 不 waiver；L2；GAP-34 OPEN；ZRG 未实施。
+- **当前阶段（2026-12-24 17:0x）**：**全体 AI 暂停（优化线已按用户 D174 停止；恢复需用户明确指令）**；**D174：优化要求已从设计清单删除、不优化；默认 release/兼容性不变**；其他线暂停（主线 R23–R40 未启；C+4 Linux/final/docs pending；verify/docs/independent 暂停；C+3/C+2 不动；release 不动）；不发布；P0 不 waiver；L2；恢复后主线先审计已写完的、不推 R23（D170）。
 - **战略聚焦（D108，2026-12-23 用户）**：**服务器线路已从设计文档/1.0/路线图删除**（服务器应用/Web/后端/云原生、服务器完整栈 GAP-27、服务器 profile、服务器系统软件产品线）；只保留 std/Pure 内部必需系统基础；**聚焦嵌入式 + 独立生态**；**嵌入式仍不支持 8/16**，32/64 为主，优先便宜 32 位 MCU（Cortex-M0+/M3/M4/M7/M33、RISC-V RV32）与 64 位；**Xtensa 纳入 Tier 3 规划**（D109；厂商工具链/MIR→C 优先、先 spike、不入 Gate-L/1.0 must；ESP32/S3 先、S2/ESP8266 另列；不承诺全部；语言零改动）；**XT/AT 仍硬边界**；详见 19 D108/D109。
 
 ### 关键决策索引（全文 19 章）
@@ -43,6 +42,7 @@
 | D110/D111 | Pure CLI/凭据/改密（每窗口 step-up/TPM 密封/Argon2id/改密带外）；文件索引 DB（默认关）、安全组（本地）、可疑痕迹、IP 国家风险 | 19 §4.33–§4.34；Pure 14/22/13 |
 | D112 | Pure 默认应用：Firefox（隔离 Linux VM/PCK，非原生；原生移植不承诺；自研浏览器后置/不进 1.0=后续新项、非既有清单排除）、图片查看/编辑、视频播放；目录/构建白名单（文件与执行保护，不是网络安全组）**（用户 17:1x 已确认两项口径）；BOMB-APP6..8 追加 Must** | 19 §4.35；Pure 23/24/22 §13.4；BOMB-APP6..8 |
 | D144 | **IR-40 残留 R1–R5 修复**（P18 复核 `58308012` 不关闭）：R2–R5 已修（HANDOFF L3/L49/L81 历史、L46 C+3 冻结；AGENTS L5 40 发现 v17；manifest gates/install/ci/candidate_c2）；**R1 未生效（匹配错）——P18b 发现，D145 修复**；**IR-40 仍 OPEN 待 P18c**；不产品/不改 F-04 结论；不发布；P0 不 waiver；L2 | 19 §4.67 |
+| D174 | **撤销 ZRG-01/GAP-34、停止优化（用户 2026-12-24「把设计清单里的优化给删掉吧。先不优化了」）**：从设计清单/规范删除 ZRG-01/GAP-34；停止优化线；不实施/不合并；默认 release/兼容性不变；D170 审查/恢复审计（ZRG 部分历史）、D171 A、D173 0-risk 保留；其他线暂停；不发布；P0 不 waiver；L2；恢复需用户明确指令 | 19 §4.97 |
 | D173 | **用户要求0风险 → 默认产物不做优化合并（用户 2026-12-24）**：默认 release/兼容性保持现状（hello ~115KB；静态 CRT/KERNEL32/ABI/FFI/OS 支持/D53 不变）；优化线只隔离实验+报告；不实施/不合并 DCE/internalize、custom-min、dynamic、`/Gy`、dev `-g`；任何实际优化非0风险；custom-min/dynamic 仅未来 opt-in 候选，需用户批准+完整验证；其他线暂停；不发布；P0 不 waiver；L2；GAP-34 OPEN | 19 §4.96 |
 | D172 | **仅恢复优化测试线（用户 2026-12-24 16:22「现在先测试优化这条线。其他先不动」）**：仅 ZRG-01/GAP-34 基线+隔离实验（task-49 repair + Lead）；其他全部暂停（主线 R23–R40、C+4 Linux/final/docs、verify/docs/independent、release、C+3/C+2）；不改语言/ABI/默认 release；不新增 Gate；不推 R23；不重打/不动 C+4/C+3/C+2；不发布；GAP-34 OPEN；不写已达成；广泛恢复需用户明确指令 | 19 §4.95 |
 | D171 | **OQ-SCOPE-01 裁决 A（用户 2026-12-24）：BOMB-01 = 1.0 全清单**：W2/P5、完整 U5、GAP-26、原后-BOMB 长尾/非产品线等 1.0 设计清单项全部 BOMB-01 前置；D103/D125 不变；B 不采用；硬平台/硬件边界、服务器（D108）、Xtensa Tier3（D109）、D112 后续新项（自研浏览器/原生 Firefox/DRM/专业剪辑/高级修图）、GAP-32b 真实 Ascend 硬件、Windows 内核反作弊/受保护会话/DRM 除外；BOMB §1/§2/§3/§3.13/CORE-8/P1–P5 + Gate §0 + README/计划总览/审查报告同步；用户重申 ZRG“可以不用但有用留；完全无作用才删”；不改语言；不新增 Gate；D169 暂停继续；C+3/C+2 不动；不发布；P0 不 waiver；L2 | 19 §4.94 |
@@ -124,7 +124,7 @@
 - **Gate-L（语言）→ Gate-E（编辑器）→ Gate-S（Pure）**；Gate-L 未过不写编辑器/UI/驱动/Pure 实现；Gate-E 未过不写驱动/嵌入式 UI/Pure/ISO B0 实现。
 - **主线核心先**（P0 GAP-03/07/25、GL-11、真机/性能/手册/dogfood/契约等）；**其他线路后**（嵌入式 post-Gate-E、编辑器 Gate-E、Pure Gate-S、兼容/包验证等；服务器线路已删除 D108）；**聚焦嵌入式（32/64；仍不支持 8/16）+ 独立生态（Pure/Man-App/编辑器/UI/驱动/工具链/包）**；全部在 1.0 内完成。
 - **不新增 Gate、不新增语言语法/第六模式/方言**；**BOMB-01 既有 Must 不删；D112（BOMB-APP6..8）/D113（BOMB-UI6/7）新增 Must（用户要求）；其他不静默加 must**；对外不写“1.0 已发布/可用/已采用”。
-- **恢复后先审计再推轮（D170；用户 2026-12-24）**：恢复后**主线先不推 R23–R40**；先审计已写完的设计清单/设计文档/实现与证据（D171 A 落地、过期状态、ZRG-01 基线、GAP、C+4 pending 等），审计报告/修复经 Lead 确认后再推 R23。**不改语言方向/特性/语义；ZRG-01 为用户追加横切硬约束（不新增 Gate）。**
+- **恢复后先审计再推轮（D170；用户 2026-12-24）**：恢复后**主线先不推 R23–R40**；先审计已写完的设计清单/设计文档/实现与证据（D171 A 落地、过期状态、GAP、C+4 pending 等），审计报告/修复经 Lead 确认后再推 R23。**不改语言方向/特性/语义；ZRG-01/GAP-34 已由 D174 撤销，不再要求；不新增 Gate。**
 
 ## 4. 四条要求与红线（D73–D75/D90）
 
