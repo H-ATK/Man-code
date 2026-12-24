@@ -1,6 +1,6 @@
 {
   "schema": "man-winfi-round2-v2-review/v1",
-  "at": "2026-12-24T08:4x+08:00",
+  "at": "2026-12-24T09:0x+08:00",
   "task": "task-24",
   "raw": {
     "b01": {
@@ -45,17 +45,21 @@
       ]
     },
     "B04": {
-      "status": "PARTIAL（未通过；缺陷候选）",
-      "basis": "v2：中断（unins=True，LLVM 未找到，doctor 4 errors）→重装 rc0 完整→卸载 exit=1/waited90s/residual 全在；D01_clean 再卸仍 exit=1；D01 fresh 卸载 exit0 全清",
-      "finding": "B04 中断→重装→卸载失败：真实产品/安装恢复缺陷候选（非脚本/环境；两次 exit1；fresh 正常）；高置信 partial uninstaller 未被重装修复；待 unins 日志/哈希确认根因",
-      "action": "B04 不通过；保持 PARTIAL；Lead/independent 定级（新 FI-FIND/IR；P0-candidate/P1 不轻放）；跑 verify-winfi-b04-repro.ps1 定位"
+      "status": "PARTIAL（未通过；FI-FIND-05 候选 P2 / IR-41 [P2] 候选）",
+      "corrected_attribution": "B04 中断遗留陈旧 unins000.exe（部分 uninstaller）；重装已新建 unins001.exe 并更新注册表 UninstallString→unins001（双卸载器）；原 Uninstall-Product（v2 L97）与旧 repro（L71）硬编码 unins000 → 跑的是陈旧 unins000 → exit=1/90s/残留；D01_clean 非 fresh（也跑陈旧 unins000→exit1，后移 prefix）；真实用户路径（注册表 unins001/开始菜单快捷方式）未测。",
+      "not_claimed": "不写\"重装未修复/产品卸载在真实用户路径失败\"；真实路径未测。",
+      "real_anomaly": "中断遗留部分 uninstaller + 重装未清理陈旧 unins000（双卸载器/恢复清理不完整）；陈旧 unins000 运行 exit1；真实路径 unins001/开始菜单未测",
+      "severity": "FI-FIND-05 候选 P2（真实路径失败或真实卸载后残留 unins* → P1；P0 不成立）；IR-41 [P2] 候选 OPEN（P19c 登记；Lead D150 同步）；B04 保持 PARTIAL+候选、不关闭；不轻放；P0 不 waiver",
+      "repro_v2": "scripts/verify-winfi-b04-repro.ps1（枚举 unins*.exe/.dat size/SHA；读注册表 UninstallString/开始菜单快捷方式；陈旧 unins000 对照；按注册表 unins001 与开始菜单各卸载一次；记录残留；PS parse OK；待 Lead/用户跑）",
+      "old_repro": "08:36 启动（硬编码 unins000；只能复现陈旧路径；作为对照）；结果回后照收/归档"
     },
     "D01": {
       "status": "EXECUTED_VERIFY",
-      "basis": "v2：损坏 C2 exit1→C3 完整；缺失→无操作；合法 C2→C2 be292d70/doctor0；C3→E4；D01_uninstall exit0/waited1s/residual 全清（并清 B04 残留 menu/reg/path）",
+      "basis": "损坏 C2 exit1→C3 完整；缺失→无操作；合法 C2→C2 be292d70/doctor0；C3→E4；D01 fresh 卸载 exit0/1s/全清（D01_clean 非 fresh：先跑陈旧 unins000 exit1→移 prefix；D01 新装后正常）",
       "limits": [
         "损坏夹具=前1MiB截断",
-        "elevated token"
+        "elevated token",
+        "D01_clean 非 fresh 说明"
       ]
     },
     "E03": {
@@ -71,18 +75,18 @@
     }
   },
   "counts": {
-    "fi29": "27 EXECUTED_VERIFY / 2 PARTIAL / 0 / 0（B01/B02/B03/D01 新增 EXECUTED；余 B04/E03）",
-    "readiness": "4/24/0/4/1/0 不变（REL-07/09 仍 PARTIAL）",
+    "fi29": "27 EXECUTED_VERIFY / 2 PARTIAL（B04、E03）/ 0 / 0（不变；非 29/29）",
+    "readiness": "4/24/0/4/1/0 不变（REL-07/09 仍 PARTIAL；B04/IR-41 记 notes/候选）",
     "F-02": "OPEN",
     "F-03": "OPEN",
-    "nf29": "NOT 29/29；P0 不 waiver"
+    "v21": "41 发现 / CLOSED 24 / OPEN 8（P0 3：IR-01/02/03；P2 5：IR-28/29/35/38/41）；FI-FIND-05 P2 候选；IR-41 [P2] 候选 OPEN"
   },
   "B04_root_cause_opinion": "不是脚本参数/等待（fresh 同函数 exit0/1s 全清）；不是权限/环境（admin=true fresh 卸载成功）；是 B04 中断→重装状态相关：v2 中断态 unins=True→重装后卸载 exit1 全残留；run1 中断态 unins=False→卸载 exit0（当时异步残留被误判为等待缺陷）。高置信=中断留下的部分 uninstaller（unins000.exe 存在、unins000.dat 缺失/不完整）未被重装修复→卸载器启动失败。需 repro 记录 unins exe/dat 哈希与 /LOG。",
   "needs_lead_user": [
-    "B04 定向 repro（Win11；guest 当前 clean；PS Direct 或用户；约 2–3min）：run verify-winfi-b04-repro.ps1 → 回传 b04-repro/winfi-b04-repro-result.json + unins-*.log",
-    "B04 缺陷候选定级/是否新增 FI-FIND/IR（Lead/independent）",
-    "B01 截图/hello 观察记录留存（可选放 Man大文件/winfi-round2-2026-12-24）",
-    "E03 是否追加 ucrt.lib/CRT 库注入或按限 PARTIAL（不阻断）"
+    "跑 repro v2（clean guest；脚本会断言 clean；旧 repro 收尾/清理后）",
+    "P19d 定级（Lead/independent）；IR-41/FI-FIND-05 同步",
+    "B01 截图/hello 记录如需入库",
+    "E03 可选补 ucrt/CRT（不阻断）"
   ],
   "evidence": {
     "md": "verify-winfi-round2-v2-review-2026-12-24.md",
@@ -90,5 +94,16 @@
     "raw_v2": "verify-winfi-round2-v2-raw.json",
     "runbook": "verify-winfi-round2-runbook-2026-12-24.md",
     "b04_repro_script": "scripts/verify-winfi-b04-repro.ps1"
-  }
+  },
+  "p19c_correction": {
+    "independent": "P19c 9cb4c11f（独立评审）",
+    "lead_decision": "D150：FI-FIND-05 候选 P2（真实路径失败/残留 unins*→P1；P0 不成立）；IR-41 [P2] 候选 OPEN；B04 保持 PARTIAL；verify 更正归因+改进 repro→P19d",
+    "summary": "B04 原归因过强：重装已新建 unins001 并更新注册表；脚本硬编码 unins000 跑的是陈旧路径；真实路径未测；真实异常=中断遗留部分 uninstaller+重装未清理陈旧 unins000（双卸载器/恢复清理不完整）"
+  },
+  "next": [
+    "guest clean 后跑 repro v2（scripts/verify-winfi-b04-repro.ps1；约 3–4min；PS Direct 或用户）→ 回传 b04-repro/winfi-b04-repro-result.json + unins-*.log",
+    "旧 repro 结果回后作为陈旧路径对照归档",
+    "P19d 复核定级：真实路径干净→P2；真实路径失败或残留 unins*→P1",
+    "B04 保持 PARTIAL+候选；不关闭；P0 不 waiver；F-03/F-02 OPEN"
+  ]
 }

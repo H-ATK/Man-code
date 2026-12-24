@@ -56,6 +56,6 @@
 ## 5. B01 + v2 结果（2026-12-24 08:3x–08:4x；`verify-winfi-round2-v2-review-2026-12-24.*`）
 
 - **B01（手工；admin=false）**：双击 C3/当前用户/**未弹 UAC**（用户观察）；E4/LLVM 23.1.7/doctor 0/0/manifest 0.1.0/menu3/reg/path1；hello/--run rc0（用户观察）→ **EXECUTED_VERIFY（限定）**。
-- **v2（EXIT=0；admin=true；6/6 SHA；08:11:19–08:19:22）**：B02/B03 通过（B03_uninstall exit0/1s/全清）；D01 通过（卸载 exit0/1s/全清）；**B04 未通过/缺陷候选**：中断 unins=True→重装 rc0 完整→**卸载 exit=1/90s/全残留**；D01_clean 再卸 exit=1；fresh 正常 → 非脚本/环境；待 repro 根因/定级；E03 覆盖补齐但仍 PARTIAL（baseline rc0；A/B/C2/D/F 检出；C ld.lld N/A；E ucrt 未触发；DLL N/A）。
+- **v2（EXIT=0；admin=true；6/6 SHA；08:11:19–08:19:22）**：B02/B03 通过（B03_uninstall exit0/1s/全清）；D01 通过（卸载 exit0/1s/全清）；**B04 归因更正（P19c/D150）**：中断遗留**陈旧 unins000**；重装新建 **unins001/注册表→unins001**（双卸载器）；脚本硬编码 unins000 跑的是**陈旧路径**（exit1/90s/残留）；D01_clean 非 fresh；**真实路径未测**；B04 保持 PARTIAL+候选（FI-FIND-05 P2/IR-41 P2；P1 if confirmed；P0 不成立）；E03 覆盖补齐但仍 PARTIAL（baseline rc0；A/B/C2/D/F 检出；C ld.lld N/A；E ucrt 未触发；DLL N/A）。
 - **29FI 27/2/0/0**（余 B04、E03）；**不写 29/29**；F-02/F-03 OPEN；P0 不 waiver；L2。
-- **B04 定向 repro**：`scripts/verify-winfi-b04-repro.ps1`（PS parse OK；guest 当前 clean 可跑；约 2–3min）：fresh 对照→late-kill（unins 出现后 100ms 杀）→重装→记录 unins exe/dat 哈希→卸载 `/LOG`→失败则二次重装再卸→early-kill 对照→清残留；输出 `b04-repro/winfi-b04-repro-result.json` + `unins-*.log`。**待 Lead/用户跑**。
+- **B04 定向 repro v2（P19c 更正）**：`scripts/verify-winfi-b04-repro.ps1`（PS parse OK；guest 当前 clean；约 3–4min）：枚举 `unins*.exe/.dat`（size/SHA）；读注册表 `UninstallString`/开始菜单快捷方式；fresh 对照；Scenario A=late-kill→重装→**陈旧 unins000 对照**→**注册表 unins001 卸载**；Scenario B=late-kill→重装→**开始菜单快捷方式卸载**；记录 residual/unins* 残留；输出 `b04-repro/winfi-b04-repro-result.json` + `unins-*.log`。**旧 repro（硬编码 unins000）仅作陈旧路径对照，结果回后照收。**

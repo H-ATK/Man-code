@@ -370,3 +370,8 @@ powershell -NoProfile -ExecutionPolicy Bypass -File scripts\install-verify-artif
 
 - `verify-winfi-round2-v2-review-2026-12-24.{md,json}`：B01 手工（admin=false/未弹 UAC）→EXECUTED；B02/B03/D01→EXECUTED；**B04 未通过/缺陷候选（卸载 exit1/90s/全残留；非脚本/环境；repro 待）**；E03 仍 PARTIAL；29FI **27/2/0/0**（不写 29/29）；F-02/F-03 OPEN。
 - raw：`verify-winfi-round2-b01-raw.json`（72fc5541…）、`verify-winfi-round2-v2-raw.json`（c9f51686…）；归档 `Man大文件/winfi-round2-2026-12-24/`；`scripts/verify-winfi-b04-repro.ps1` 待跑。
+
+### 5.21ar B04 归因更正（P19c/D150）+ repro v2（2026-12-24 09:0x）
+
+- `verify-winfi-round2-v2-review-2026-12-24.*`（更正版）：陈旧 unins000/双卸载器（unins001+注册表）；脚本硬编码陈旧路径；真实路径未测；FI-FIND-05 P2 候选/IR-41 [P2] 候选；B04 保持 PARTIAL；29FI 27/2；readiness 4/24；F-02/F-03 OPEN。
+- `scripts/verify-winfi-b04-repro.ps1`（v2：unins* 枚举/注册表/开始菜单/陈旧对照）待 Lead/用户跑→P19d；旧 repro=陈旧对照。

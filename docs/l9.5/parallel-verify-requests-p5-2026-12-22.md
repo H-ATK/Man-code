@@ -365,3 +365,9 @@
 - **v2（EXIT=0；admin=true；6/6 SHA；raw SHA `c9f51686…`）**：B02/B03（manifest 0.1.0→0.1.1→0.1.0；B03 卸载 exit0/1s/全清）→EXECUTED；D01（损坏/缺失/合法 C2→be292d70/C3；卸载全清）→EXECUTED；**B04 未通过/缺陷候选**：中断 unins=True→重装 rc0 完整→**卸载 exit=1/90s/全残留**；D01_clean 再卸 exit=1；fresh 正常→非脚本/环境；待 `scripts/verify-winfi-b04-repro.ps1` 根因/定级（不轻放；P0 不 waiver）；E03 覆盖补齐仍 PARTIAL（baseline rc0；A/B/C2/D/F 检出；C ld.lld N/A；E ucrt 未触发；DLL N/A）。
 - **29FI 27/2/0/0**（余 B04/E03；**不写 29/29**）；readiness 4/24/0/4/1/0 不变；F-02/F-03 仍 OPEN；C+3 冻结/不发布；L2。
 - 复核 `verify-winfi-round2-v2-review-2026-12-24.{md,json}`；B04 repro 待 Lead/用户；independent P19c。
+
+### B04-P19C-CORRECTION（B04 归因更正 + repro v2；2026-12-24 09:0x）
+
+- **P19c `9cb4c11f` / D150 更正**：B04 中断遗留**陈旧 unins000**；重装**新建 unins001/注册表→unins001**（双卸载器）；v2 脚本/旧 repro 硬编码 `unins000`→跑的是陈旧路径（exit1/90s/残留）；`D01_clean` 非 fresh；**真实用户路径（注册表 unins001/开始菜单）未测**；**不写"重装未修复/产品卸载失败"**。
+- 真实异常=中断遗留部分 uninstaller+重装未清理陈旧 unins000（双卸载器/恢复清理不完整）；**FI-FIND-05 候选 P2（真实路径失败或残留 unins*→P1；P0 不成立）；IR-41 [P2] 候选 OPEN（P19c 登记；Lead D150）**；**B04 保持 PARTIAL+候选、不关闭**；29FI 27/2、readiness 4/24 不变；v21 41/OPEN 8（P0 3；P2 5）；F-03/F-02 OPEN；不写 29/29；P0 不 waiver；L2。
+- **repro v2** `scripts/verify-winfi-b04-repro.ps1`：枚举 `unins*`；注册表 `UninstallString`/开始菜单快捷方式；陈旧对照；真实路径 unins001/开始菜单各卸一次；记录残留；**待 Lead/用户（clean guest；约 3–4min）→ P19d**。旧 repro 仅陈旧路径对照。
