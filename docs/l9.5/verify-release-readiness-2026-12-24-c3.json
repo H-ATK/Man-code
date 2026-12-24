@@ -1816,11 +1816,10 @@
     "winfi_round2_v2_at": "2026-12-24T08:4x+08:00",
     "B01": "EXECUTED_VERIFY（限定；手工非管理员/未弹 UAC/当前用户；env.admin=false）",
     "B02_B03": "EXECUTED_VERIFY（限定；0.1.0↔0.1.1 manifest；B03 卸载全清；同 payload/elevated）",
-    "B04": "**保持 PARTIAL+候选（不关闭）**：v4 A/B 确证 P1 条件——A 注册表 unins001、B Start Menu target unins001 均 exit0；reg/menu/PATH 清；残留陈旧 unins000.exe(4,452,610B)+unins000.dat(0B)+prefix（Inno 145）；fresh clean；**FI-FIND-05 P1；IR-41 P1 OPEN**；P0 不成立；repair task-36；P19e",
+    "B04": "**保持 PARTIAL+候选（不关闭）**：v4 A/B 确证 P1 条件——A 注册表 unins001、B Start Menu target unins001 均 exit0；reg/menu/PATH 清；残留陈旧 unins000.exe(4,452,610B)+unins000.dat(0B)+prefix（Inno 145）；fresh clean；**FI-FIND-05 P1；IR-41 P1 OPEN**；P0 不成立；repair task-36；P19e；B04 保持 PARTIAL+候选；repair-496 证据已审；P20b clean VM 待跑；IR-41/FI-FIND-05 P1 OPEN 不关闭；P0 不成立；C+3 不动；修复随 C+4/新候选",
     "D01": "EXECUTED_VERIFY（限定；损坏/缺失/合法 C2/C3；卸载全清）",
     "B04_note": "不写\"产品卸载失败/重装未修复\"：unins001 真实卸载成功；问题=中断遗留陈旧 unins000* 未在重装/恢复时清理（双卸载器/恢复清理不完整）",
-    "ir42": "IR-42 [P0] OPEN：R21 hotfix 4c6c80c2 已提交/门过；verify R21 构建 11/11 正确（正式验收证据）；R21 CI/回填待；R20 CI run success 但 HOLD/不 backfill/不 clean；归因冲突待 independent P21；IR-42 关闭由 independent/Lead；GAP-03/GL-11c OPEN；P0 不 waiver；C+3 不受影响",
-    "b04": "B04 保持 PARTIAL+候选；repair-496 证据已审；P20b clean VM 待跑；IR-41/FI-FIND-05 P1 OPEN 不关闭；P0 不成立；C+3 不动；修复随 C+4/新候选"
+    "ir42": "IR-42 [P0] OPEN：R21 hotfix 4c6c80c2 已提交/门过；verify R21 构建 11/11 正确（正式验收证据）；R21 CI/回填待；R20 CI run success 但 HOLD/不 backfill/不 clean；归因冲突待 independent P21；IR-42 关闭由 independent/Lead；GAP-03/GL-11c OPEN；P0 不 waiver；C+3 不受影响"
   },
   "p10_update": {
     "at": "2026-12-23T17:56:12+08:00",
