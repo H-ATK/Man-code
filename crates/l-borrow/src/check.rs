@@ -1290,24 +1290,43 @@ fn check_fn(f: &MirFn, types: &TypeTable, diags: &mut Vec<Diagnostic>) {
                     place: p, mutable, ..
                 } => {
                     let root = p.local.0;
-                    let mut path = path_of(p);
+                    let path = path_of(p);
                     let root_is_ref = f
                         .locals
                         .get(root as usize)
                         .is_some_and(|l| matches!(types.data(l.ty), l_types::TyData::Ref { .. }));
                     if root_is_ref && matches!(path.first(), Some(Segment::Deref)) {
-                        let rest: Vec<Segment> = path.split_off(1);
-                        ref_bases.get(&root).cloned().flatten().map(|rb| {
-                            let mut anc = vec![root];
+                        // B6-R20：经引用链解析基（`&mut **r`、`&mut ***r2`）——逐层经 ref_bases 解到最终基
+                        //（`r→r0→x`）；若基 root 仍是引用局部且路径以 Deref 开头则继续解。
+                        let mut cur_root = root;
+                        let mut cur_path = path;
+                        let mut anc: Vec<u32> = Vec::new();
+                        let mut resolved: Option<(u32, Vec<Segment>, bool)> = None;
+                        while matches!(cur_path.first(), Some(Segment::Deref)) {
+                            let Some(rb) = ref_bases.get(&cur_root).cloned().flatten() else {
+                                break;
+                            };
+                            anc.push(cur_root);
                             anc.extend(rb.ancestors.iter().copied());
+                            let rest: Vec<Segment> = cur_path[1..].to_vec();
                             let mut bp = rb.path.clone();
                             bp.extend(rest);
-                            RefBase {
-                                root: rb.root,
-                                path: bp,
-                                ancestors: anc,
-                                base_mut: rb.base_mut || *mutable,
+                            resolved = Some((rb.root, bp.clone(), rb.base_mut));
+                            let nr_ref = f.locals.get(rb.root as usize).is_some_and(|l| {
+                                matches!(types.data(l.ty), l_types::TyData::Ref { .. })
+                            });
+                            if nr_ref && matches!(bp.first(), Some(Segment::Deref)) {
+                                cur_root = rb.root;
+                                cur_path = bp;
+                                continue;
                             }
+                            break;
+                        }
+                        resolved.map(|(rr, bp, bm)| RefBase {
+                            root: rr,
+                            path: bp,
+                            ancestors: anc,
+                            base_mut: bm || *mutable,
                         })
                     } else {
                         Some(RefBase {
@@ -1402,19 +1421,40 @@ fn check_fn(f: &MirFn, types: &TypeTable, diags: &mut Vec<Diagnostic>) {
                     let mut anc: Vec<u32> = Vec::new();
                     let mut rewritten = false;
                     if matches!(b.path.first(), Some(Segment::Deref)) {
-                        if let Some(Some(rb)) = ref_bases.get(&b.root) {
-                            let rest: Vec<Segment> = b.path[1..].to_vec();
+                        // B6-R20：**引用链解析**——`&mut **r`/`&mut ***r2` 逐层经 `ref_bases` 解到最终基
+                        //（`r→r0→x`）；每过一层把该引用局部记入 ancestors（重借用链，创建冲突/读豁免按链）。
+                        let mut cur_root = b.root;
+                        let mut cur_path = b.path.clone();
+                        let mut a: Vec<u32> = Vec::new();
+                        let mut bm = false;
+                        while matches!(cur_path.first(), Some(Segment::Deref)) {
+                            let Some(Some(rb)) = ref_bases.get(&cur_root).cloned() else {
+                                break;
+                            };
+                            a.push(cur_root);
+                            a.extend(rb.ancestors.iter().copied());
+                            let rest: Vec<Segment> = cur_path[1..].to_vec();
                             let mut bp = rb.path.clone();
                             bp.extend(rest);
-                            let mut a = vec![b.root];
-                            a.extend(rb.ancestors.iter().copied());
-                            b.root = rb.root;
-                            b.path = bp;
+                            cur_root = rb.root;
+                            cur_path = bp;
+                            bm = bm || rb.base_mut;
+                            let nr_ref = f.locals.get(cur_root as usize).is_some_and(|l| {
+                                matches!(types.data(l.ty), l_types::TyData::Ref { .. })
+                            });
+                            if nr_ref && matches!(cur_path.first(), Some(Segment::Deref)) {
+                                continue;
+                            }
+                            break;
+                        }
+                        if !a.is_empty() {
+                            b.root = cur_root;
+                            b.path = cur_path;
                             b.label = local_name(f, b.root);
                             anc = a;
                             // B5-R27：共享重借用自 `&mut` 基础贷款 → 有效 kind=Mut（直接读/写根拒绝），
                             // 标 soft_shared 以便渲染为 `&`、经源/派生读豁免、按共享传播持有者。
-                            if orig_kind == BorrowKind::Shared && rb.base_mut {
+                            if orig_kind == BorrowKind::Shared && bm {
                                 b.kind = BorrowKind::Mut;
                                 b.soft_shared = true;
                             }
@@ -2215,6 +2255,37 @@ fn check_fn(f: &MirFn, types: &TypeTable, diags: &mut Vec<Diagnostic>) {
                     }
                     for &id in &stmt_new[bi][si] {
                         let new = &facts[id];
+                        // B6-R20：经**直接**解引用某引用局部 `*r0` 建新借用，而 `r0` 本身正被借用（`r=&mut r0`
+                        // 或 `s=&r0`）→ 拒绝。新事实首祖先即被直接解引用的引用局部（`&mut **r` 首祖先
+                        // 为 r；`&mut *r0` 首祖先为 r0；只有 `r0` 被借时才冲突）。
+                        if let Some(&a) = new.ancestors.first() {
+                            if f.locals.get(a as usize).is_some_and(|l| {
+                                matches!(types.data(l.ty), l_types::TyData::Ref { .. })
+                            }) {
+                                if let Some(ex) = state.iter().find(|&&aid| {
+                                    facts[aid].root == a && facts[aid].holder != Some(a)
+                                }) {
+                                    record(
+                                        &mut found,
+                                        Some(
+                                            Diagnostic::error(
+                                                codes::BORROW_CONFLICT,
+                                                f.span,
+                                                format!(
+                                                    "无法借用 `{}`：中间引用 `{}` 正被 `{}` 借用",
+                                                    local_name(f, new.root),
+                                                    local_name(f, a),
+                                                    facts[*ex].render()
+                                                ),
+                                            )
+                                            .with_help(
+                                                "经被借用的引用再重借用需独占；先把中间引用的借用结束（NLL）或缩小作用域",
+                                            ),
+                                        ),
+                                    );
+                                }
+                            }
+                        }
                         for &aid in &state {
                             // B5-R26：重借用链的祖先持有者事实与 new 是**同一条贷款** → 不自冲突。
                             if let Some(h) = facts[aid].holder {
@@ -2549,16 +2620,39 @@ fn map_read_place(
     if let Some((first, rest)) = place.projections.split_first() {
         if matches!(first, Projection::Deref { .. }) {
             let fid = holder_fact(facts, state, place.local.0)?;
+            let mut root = facts[fid].root;
+            let segs: Vec<Segment> = rest.iter().map(seg_of).collect();
             let mut path = facts[fid].path.clone();
-            path.extend(rest.iter().map(seg_of));
+            path.extend(segs.iter().cloned());
+            // B6-R20：`**r`/`***r2`（`r: &mut &mut T`）——首层 Deref 得到 `r` 的基（r0，引用局部）；
+            // 若 `state` 中有唯一 holder==r0、holder_path 空的事实（传递活跃性保留的 r0 事实），继续解一层到 T。
+            // 例：`r0=&mut x; r=&mut r0; q=&mut *r0; **r=5` → probe root x → 与 q 冲突。
+            loop {
+                if !matches!(path.first(), Some(Segment::Deref)) {
+                    break;
+                }
+                let mut hit: Option<usize> = None;
+                let mut cnt = 0usize;
+                for &id in state {
+                    if facts[id].holder == Some(root) && facts[id].holder_path.is_empty() {
+                        if hit.is_none() {
+                            hit = Some(id);
+                        }
+                        cnt += 1;
+                    }
+                }
+                if cnt != 1 {
+                    break;
+                }
+                let id = hit.unwrap();
+                let rest: Vec<Segment> = path[1..].to_vec();
+                let mut np = facts[id].path.clone();
+                np.extend(rest);
+                root = facts[id].root;
+                path = np;
+            }
             return Some((
-                Borrow::new(
-                    facts[fid].root,
-                    path,
-                    kind,
-                    0,
-                    local_name(f, facts[fid].root),
-                ),
+                Borrow::new(root, path, kind, 0, local_name(f, root)),
                 Some(fid),
             ));
         }
@@ -2635,6 +2729,19 @@ fn conflict_with_excluding<'a>(
             if excl_anc.contains(&h) {
                 return None;
             }
+        }
+        // B6-R20：经引用链**直接**解引用访问（probe 路径以 Deref 开头，如 `**r` 写/读 `**r`）时，
+        // 若某活跃事实是经同一引用局部派生的（`facts[id].ancestors` 含 probe.root），则冲突——
+        // `r0=&mut x; r=&mut r0; q=&mut **r; **r=5` 的 `**r` probe root=r0 → 与 q（root=x, anc 含 r0）冲突。
+        // 仅当 probe.root 自身**没有**活跃的引用事实时（`**r` 的 r0 已死/未保留 → probe 停在 r0；
+        // 若 r0 事实还在，map_read_place 已解析到最终根）；`*a` 的 orig 回退 probe root=a 而 a 事实活跃 →
+        // 不触发（共享重借用读源 `*a` 由 B5-R27 豁免）。
+        if matches!(probe.path.first(), Some(Segment::Deref))
+            && facts[id].root != probe.root
+            && facts[id].ancestors.contains(&probe.root)
+            && !state.iter().any(|&j| facts[j].holder == Some(probe.root))
+        {
+            return Some(&facts[id]);
         }
         // B5-R27：经源/派生**读**时跳过“从被访问 ref 派生的 soft 共享重借用”事实——
         // `let a=&mut x; let b=&*a; let y=*a` / `let c=&*b; let y=*b` 允许（与 Rust 一致），
@@ -2843,7 +2950,8 @@ fn check_place_read(
     let existing = conflict_with_excluding(facts, state, &probe, exclude).or_else(|| {
         let orig = make_probe(place, kind, f);
         conflict_with_excluding(facts, state, &orig, exclude)
-    })?;
+    });
+    let existing = existing?;
     let verb = if kind == BorrowKind::Shared {
         "读取"
     } else {

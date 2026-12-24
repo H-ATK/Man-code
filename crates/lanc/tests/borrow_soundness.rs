@@ -1614,3 +1614,57 @@ fn field_to_field_array_move_rehomes() {
         &format!("{inner}{nested}    let q: &mut i64 = &mut *o.i.a[0]\n    x1 = 5i64\n    *q = 6i64\n    return 0\n}}\n"),
     );
 }
+
+// ---------------------------------------------------------------- B6-R20（GAP-03）：双重/多重引用链 `&mut **r`、`&mut ***r2`
+/// B6-R20（GAP-03 续）：**引用链的基解析与重借用别名**——`r0=&mut x; r=&mut r0; q=&mut **r`：
+/// R20 前 ① 新事实只经 `ref_bases` 解**一层**（q 事实 root=r0 而非 x）→ `x=5` 漏报、`r.*.*` 也映射不到 x；
+/// ② 经被借用的中间引用再重借用（`r=&mut r0; q=&mut *r0`）未拒（Rust E0499）。
+/// 修：① ref_bases 基与 R26 事实重写都**逐层**解引用链（`r→r0→x`、`***r2`）；② 直接解引用访问
+/// （`**r` 写/读）在解析失败/经链时与派生事实冲突（祖先含被解引用中间引用）→ `r4` 拒；③ 新建事实的首祖先
+/// 为被直接解引用的引用局部且该局部正被借用（非自身基事实）→ 拒（`r2/q=&mut *r0`）。
+/// 正例：`**r=5; r0=&mut y; *r0=7` 允许（Rust 同，r0 已不被需要）；`q=&mut **r; *q=6` 允许。
+#[test]
+fn double_ref_chain_resolves_base_and_aliases() {
+    let rej = |name: &str, src: &str| {
+        let s = format!("{HEADER}\n{src}");
+        let (ok, err) = check(name, &s);
+        assert!(!ok, "[{name}] 应被拒绝：\n{s}");
+        assert!(
+            err.contains("E-BORROW-CONFLICT"),
+            "[{name}] 应含 E-BORROW-CONFLICT：{err}"
+        );
+    };
+    let acc = |name: &str, src: &str| {
+        let s = format!("{HEADER}\n{src}");
+        let (ok, err) = check(name, &s);
+        assert!(ok, "[{name}] 不应被拒绝：{err}\n{s}");
+    };
+    rej(
+        "b6r20_double_ref_q_write_x",
+        "fn main() i64 {\n    let mut x: i64 = 1i64\n    let mut r0: &mut i64 = &mut x\n    let r: &mut &mut i64 = &mut r0\n    let q: &mut i64 = &mut **r\n    x = 5i64\n    *q = 6i64\n    return 0\n}\n",
+    );
+    rej(
+        "b6r20_triple_ref_q_write_x",
+        "fn main() i64 {\n    let mut x: i64 = 1i64\n    let mut r0: &mut i64 = &mut x\n    let mut r1: &mut &mut i64 = &mut r0\n    let mut r2: &mut &mut &mut i64 = &mut r1\n    let q: &mut i64 = &mut ***r2\n    x = 5i64\n    *q = 6i64\n    return 0\n}\n",
+    );
+    rej(
+        "b6r20_direct_deref_borrowed_mid",
+        "fn main() i64 {\n    let mut x: i64 = 1i64\n    let mut r0: &mut i64 = &mut x\n    let r: &mut &mut i64 = &mut r0\n    let q: &mut i64 = &mut *r0\n    x = 5i64\n    *q = 6i64\n    return 0\n}\n",
+    );
+    rej(
+        "b6r20_write_double_while_q",
+        "fn main() i64 {\n    let mut x: i64 = 1i64\n    let mut r0: &mut i64 = &mut x\n    let r: &mut &mut i64 = &mut r0\n    let q: &mut i64 = &mut **r\n    **r = 5i64\n    *q = 6i64\n    return 0\n}\n",
+    );
+    rej(
+        "b6r20_q_via_r0_write_x",
+        "fn main() i64 {\n    let mut x: i64 = 1i64\n    let mut r0: &mut i64 = &mut x\n    let r: &mut &mut i64 = &mut r0\n    let q: &mut i64 = &mut *r0\n    x = 5i64\n    *q = 6i64\n    return 0\n}\n",
+    );
+    acc(
+        "b6r20_double_ref_write_then_reassign",
+        "fn main() i64 {\n    let mut x: i64 = 1i64\n    let mut y: i64 = 2i64\n    let mut r0: &mut i64 = &mut x\n    let r: &mut &mut i64 = &mut r0\n    **r = 5i64\n    r0 = &mut y\n    *r0 = 7i64\n    return 0\n}\n",
+    );
+    acc(
+        "b6r20_double_ref_q_write_only",
+        "fn main() i64 {\n    let mut x: i64 = 1i64\n    let mut r0: &mut i64 = &mut x\n    let r: &mut &mut i64 = &mut r0\n    let q: &mut i64 = &mut **r\n    *q = 6i64\n    return 0\n}\n",
+    );
+}
