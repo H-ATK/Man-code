@@ -661,29 +661,72 @@ fn check_fn(f: &MirFn, types: &TypeTable, diags: &mut Vec<Diagnostic>) {
                                 if let Some(c) = vec_candidates.get(&(src, Vec::new())) {
                                     cands.extend(c.iter().cloned());
                                 }
+                                // B6-R26：源临时/局部的候选可能按字段/元素键保存（`_t = Inner(sb.v)` →
+                                // `(_t,[v,#0])`）→ 扁平并入目标前缀（q 键以前缀匹配）。
+                                for ((v2, _), l) in vec_candidates.iter() {
+                                    if *v2 == src {
+                                        cands.extend(l.iter().cloned());
+                                    }
+                                }
                                 if let Some(Some(rb)) = ref_bases.get(&src) {
                                     cands.push(rb.clone());
                                 }
                             }
                             Rvalue::Aggregate { fields, .. } => {
+                                // B6-R26：RHS 聚合（`o.i = Inner(sb.v)` / `Outer(Inner(sb.v))`）——聚合字段操作数
+                                // 可为带字段投影的地点（`sb.v`）或嵌套聚合临时；收集其全部基（扁平挂目标前缀，q 键
+                                // 以前缀匹配 → 多基）。
                                 for op in fields {
                                     let (Operand::Copy(p) | Operand::Move(p)) = op else {
                                         continue;
                                     };
-                                    if !p.projections.is_empty() {
-                                        continue;
-                                    }
-                                    if let Some(Some(rb)) = ref_bases.get(&p.local.0) {
-                                        cands.push(rb.clone());
-                                    }
-                                    for (v2, _, b) in field_list.iter() {
-                                        if *v2 == p.local.0 {
-                                            cands.push(b.clone());
+                                    if p.projections.is_empty() {
+                                        if let Some(Some(rb)) = ref_bases.get(&p.local.0) {
+                                            cands.push(rb.clone());
                                         }
-                                    }
-                                    for ((v2, _), b) in field_base.iter() {
-                                        if *v2 == p.local.0 {
-                                            cands.push(b.clone());
+                                        for (v2, _, b) in field_list.iter() {
+                                            if *v2 == p.local.0 {
+                                                cands.push(b.clone());
+                                            }
+                                        }
+                                        for ((v2, _), b) in field_base.iter() {
+                                            if *v2 == p.local.0 {
+                                                cands.push(b.clone());
+                                            }
+                                        }
+                                        if let Some(c) =
+                                            vec_candidates.get(&(p.local.0, Vec::new()))
+                                        {
+                                            cands.extend(c.iter().cloned());
+                                        }
+                                        for ((v2, _), l) in vec_candidates.iter() {
+                                            if *v2 == p.local.0 {
+                                                cands.extend(l.iter().cloned());
+                                            }
+                                        }
+                                    } else {
+                                        let sp: Vec<Segment> =
+                                            p.projections.iter().map(seg_of).collect();
+                                        if sp.iter().all(|s| matches!(s, Segment::Field(_))) {
+                                            for ((v2, k), b) in field_base.iter() {
+                                                if *v2 == p.local.0
+                                                    && k.len() > sp.len()
+                                                    && k[..sp.len()] == sp[..]
+                                                {
+                                                    cands.push(b.clone());
+                                                }
+                                            }
+                                            for (v2, k, b) in field_list.iter() {
+                                                if *v2 == p.local.0
+                                                    && k.len() > sp.len()
+                                                    && k[..sp.len()] == sp[..]
+                                                {
+                                                    cands.push(b.clone());
+                                                }
+                                            }
+                                            if let Some(c) = vec_candidates.get(&(p.local.0, sp)) {
+                                                cands.extend(c.iter().cloned());
+                                            }
                                         }
                                     }
                                 }
@@ -985,30 +1028,62 @@ fn check_fn(f: &MirFn, types: &TypeTable, diags: &mut Vec<Diagnostic>) {
                             continue;
                         };
                         let Some(seg) = names.get(i) else { continue };
-                        if !p.projections.is_empty() {
-                            continue;
-                        }
                         let src = p.local.0;
-                        if let Some(Some(rb)) = ref_bases.get(&src) {
-                            cands.push(((target, vec![seg.clone()]), rb.clone()));
-                        }
-                        for ((v2, k), b) in field_base.iter() {
-                            if *v2 == src {
-                                let mut nk = vec![seg.clone()];
-                                nk.extend(k.iter().cloned());
-                                cands.push(((target, nk), b.clone()));
+                        if p.projections.is_empty() {
+                            if let Some(Some(rb)) = ref_bases.get(&src) {
+                                cands.push(((target, vec![seg.clone()]), rb.clone()));
                             }
-                        }
-                        for (v2, k, b) in field_list.iter() {
-                            if *v2 == src {
-                                let mut nk = vec![seg.clone()];
-                                nk.extend(k.iter().cloned());
-                                cands.push(((target, nk), b.clone()));
+                            for ((v2, k), b) in field_base.iter() {
+                                if *v2 == src {
+                                    let mut nk = vec![seg.clone()];
+                                    nk.extend(k.iter().cloned());
+                                    cands.push(((target, nk), b.clone()));
+                                }
                             }
-                        }
-                        if let Some(c) = vec_candidates.get(&(src, Vec::new())) {
-                            for b in c {
-                                cands.push(((target, vec![seg.clone()]), b.clone()));
+                            for (v2, k, b) in field_list.iter() {
+                                if *v2 == src {
+                                    let mut nk = vec![seg.clone()];
+                                    nk.extend(k.iter().cloned());
+                                    cands.push(((target, nk), b.clone()));
+                                }
+                            }
+                            for ((v2, k), l) in vec_candidates.iter() {
+                                if *v2 == src {
+                                    let mut nk = vec![seg.clone()];
+                                    nk.extend(k.iter().cloned());
+                                    for b in l {
+                                        cands.push(((target, nk.clone()), b.clone()));
+                                    }
+                                }
+                            }
+                        } else {
+                            // B6-R26：聚合字段操作数带字段投影（`SV2(sb.v)` / `Inner(sb.v)`）——从源字段
+                            // 前缀收集基，映射到目标字段键 `[seg]+尾部`。
+                            let sp: Vec<Segment> = p.projections.iter().map(seg_of).collect();
+                            if sp.iter().all(|s| matches!(s, Segment::Field(_))) {
+                                for ((v2, k), b) in field_base.iter() {
+                                    if *v2 == src && k.len() > sp.len() && k[..sp.len()] == sp[..] {
+                                        let mut nk = vec![seg.clone()];
+                                        nk.extend(k[sp.len()..].iter().cloned());
+                                        cands.push(((target, nk), b.clone()));
+                                    }
+                                }
+                                for (v2, k, b) in field_list.iter() {
+                                    if *v2 == src && k.len() > sp.len() && k[..sp.len()] == sp[..] {
+                                        let mut nk = vec![seg.clone()];
+                                        nk.extend(k[sp.len()..].iter().cloned());
+                                        cands.push(((target, nk), b.clone()));
+                                    }
+                                }
+                                for ((v2, k), l) in vec_candidates.iter() {
+                                    if *v2 == src && k.len() > sp.len() && k[..sp.len()] == sp[..] {
+                                        let mut nk = vec![seg.clone()];
+                                        nk.extend(k[sp.len()..].iter().cloned());
+                                        for b in l {
+                                            cands.push(((target, nk.clone()), b.clone()));
+                                        }
+                                    }
+                                }
                             }
                         }
                     }

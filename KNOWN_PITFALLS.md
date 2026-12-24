@@ -157,6 +157,14 @@
 - **回归**：`crates/lanc/tests/const_array_len.rs`（17 负例）、`crates/lanc/tests/const_len_expr.rs`（表达式正例 + 22 负例）、`l-types` 单测、`const_eval_ops.rs`/`const_eval_float_cast.rs`（共享语义）、`grammar_contract`（G-S-27..30）。
 - **证据**：`docs/l9.5/gl-11a-const-array-len-2026-12-19.md`、`docs/l9.5/gl-11a-const-len-expr-2026-12-19.md`、21 §253/§254。
 
+## P-191（B6-R26，IR-45 候选族扩展）：条件分支聚合 RHS 字段投影/嵌套 → 候选需支持投影操作数与字段键
+- **缺陷（R25 代码仍 FN）**：`if flag { o.i = Inner(sb.v) } else { o.i = Inner(sc.v) }; q=&mut *o.i.v[0]; b3=5`（N5）、单分支（N5a）、`s = SV2(sb.v)`（N5b）、`o = Outer(Inner(sb.v))`（N5c）→ R25 exit 0；rustc 拒。
+- **根因**：① R25 候选收集对 Aggregate 字段操作数跳过非空投影（`sb.v`）；② 嵌套聚合先建临时 `_t = Inner(sb.v)`（非必经块）→ 候选按 `(_t,[v,#0])` 保存，而 `o.i = _t` / `o = Outer(_t)` 只查 `(src,[])` → 候选空。
+- **修**：Aggregate 字段操作数支持字段投影（源字段前缀 → 目标 `[seg]+尾部` / 扁平前缀）；空局部操作数收集该局部**全部**候选键（字段/元素键）并映射 `[seg]+k`；字段目标 RHS（Use 局部/临时）把源全部候选扁平并入目标前缀。候选仍走 R25 旧基∪RHS 基 + R23/R14 多基。
+- **坑**：① 候选键的“尾部”映射：`sb.v` 的 field_base 键是 `[Field v,#0]`（Vec 元素），聚合字段名 `v` 要变 `[v,#0]`（尾部保留）；② 字段目标扁平前缀（`(o,[i])`）能匹配 `[i,v,#0]`（starts_with），但会多挂代理；③ 嵌套聚合靠内层 Aggregate 先记录候选、外层空局部再搬键——若外层只查 `(t,[])` 会丢；④ 单分支新值 `b3` 也应拒（新值在 flag=true 时被 q 借用）；旧值同理（R25 已覆盖）；⑤ 计数：borrow 67→68、tests 1800、snapshot 1804/6/1798/1800、B2 68、manifest 1800；⑥ IR-45 候选仍待 Lead/independent 登记与独立复核；C+4 不含 R23–R26。
+- **测试**：`conditional_aggregate_rhs_field_projection`（4 拒+4 允）；borrow 68/68；R-12 11/11；示例 19 正确；全部回归 + `checks vec_` 38 通过；clippy 通过。
+- **位置**：`crates/l-borrow/src/check.rs`、`crates/lanc/tests/borrow_soundness.rs`；证据 `docs/l9.5/ir-45-r26-conditional-agg-rhs-field-projection-2026-12-24.md`；21 §427；B6 台账 R26。
+
 ## P-190（B6-R25，新 P0）：条件分支多次移动 last-wins → 保守多源（`vec_candidates` + `mandatory_blocks`）
 - **缺陷**：`if flag { sa.v=sb.v } else { sa.v=sc.v }; q=&mut *sa.v[0]; b3=5` → R24 exit 0（FN）；`if c { v=w } else { v=u }`、单分支旧值（`if c { sa.v=sb.v }` 后写旧 d3）、数组字段两分支、聚合局部单/两分支、`s=t` 聚合源均同族。根因：扫描按源码顺序 last-wins 覆盖 `field_base`（与运行期 new_roots），q 只挂最后分支/最后值。
 - **修**：① 新增 `mandatory_blocks`（避开它无法到 Return；join 即使 preds>1 也必经）→ `non_straight = bi!=0 && !mandatory_blocks.contains`；必经 join 仍无条件覆盖（清旧候选；R24 回归）。② 非必经块的字段目标 / Vec 局部 / 聚合局部移动：旧目标基 ∪ RHS 源基 记 `vec_candidates`（按 `(root, 字段前缀)` / `(target,[])` / `(target, 字段名+...)`），清精确映射、插 `vec_ambig`、**不清已有候选**（跨分支累积）。③ 重借用走 R23/R14 多基；`*q`/q 死后/无关值允。

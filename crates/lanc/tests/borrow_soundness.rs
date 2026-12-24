@@ -2017,3 +2017,73 @@ fn conditional_multiple_moves_conservative_multibase() {
         &format!("{st}fn main() i64 {{\n    let mut x: i64 = 1i64\n    let mut y: i64 = 2i64\n    let mut z: i64 = 3i64\n    let mut w: i64 = 4i64\n    let mut flag: bool = true\n    let mut s = SP2(&mut z, &mut w)\n    if flag {{ s = SP2(&mut x, &mut y) }}\n    let q: &mut i64 = &mut *s.a\n    *q = 6i64\n    x = 9i64\n    z = 9i64\n    return 0\n}}\n"),
     );
 }
+
+// ---------------------------------------------------------------- B6-R26（IR-45 候选扩展）：条件分支聚合 RHS 字段投影/嵌套
+/// B6-R26（R25 新 P0 族扩展；R25 代码仍 exit 0 的 FN，rustc 1.100.1 拒）：条件分支移动的 RHS 为
+/// **聚合构造且字段操作数带字段投影/嵌套聚合**：
+/// `if flag { o.i = Inner(sb.v) } else { o.i = Inner(sc.v) }`（N5）、单分支（N5a）、
+/// `if flag { s = SV2(sb.v) } else { s = SV2(sc.v) }`（N5b）、`o = Outer(Inner(sb.v))`（N5c）。
+/// 根因：R25 候选收集对 Aggregate 操作数跳过非空投影/嵌套临时，且字段目标未把源临时按字段键保存的候选
+/// 并入前缀 → 候选空 → q 无多基 → 写分支值漏报。修：Aggregate 字段操作数支持字段投影（按字段名+尾部）
+/// 与空局部全候选（含字段/元素键）；字段目标 RHS（Use 局部/临时、Aggregate 空局部）把源全部候选扁平
+/// 并入目标前缀（q 键以前缀匹配）。
+#[test]
+fn conditional_aggregate_rhs_field_projection() {
+    let rej = |name: &str, src: &str, needle: &str| {
+        let s = format!("{HEADER}\n{src}");
+        let (ok, err) = check(name, &s);
+        assert!(!ok, "[{name}] 应被拒绝：\n{s}");
+        assert!(
+            err.contains("E-BORROW-CONFLICT") && err.contains(needle),
+            "[{name}] 应含 E-BORROW-CONFLICT/{needle}：{err}"
+        );
+    };
+    let acc = |name: &str, src: &str| {
+        let s = format!("{HEADER}\n{src}");
+        let (ok, err) = check(name, &s);
+        assert!(ok, "[{name}] 不应被拒绝：{err}\n{s}");
+    };
+    let st = "struct SV {\n    v: Vec<&mut i64>\n}\nstruct SV2 {\n    v: Vec<&mut i64>\n}\nstruct Inner {\n    v: Vec<&mut i64>\n}\nstruct Outer {\n    i: Inner\n}\n";
+    let two_src = "    let mut b3: i64 = 2i64\n    let mut c3: i64 = 3i64\n    let mut flag: bool = true\n    let mut sb = SV(vec_new())\n    let mut sc = SV(vec_new())\n    vec_push(sb.v, &mut b3)\n    vec_push(sc.v, &mut c3)\n";
+    // N5：两分支字段聚合 RHS（`o.i = Inner(sb.v)` / `Inner(sc.v)`）→ 写分支值 b3 拒
+    rej(
+        "r26_field_agg_rhs_write_b3",
+        &format!("{st}fn main() i64 {{\n{two_src}    let mut o = Outer(Inner(vec_new()))\n    if flag {{ o.i = Inner(sb.v) }} else {{ o.i = Inner(sc.v) }}\n    let q: &mut i64 = &mut *o.i.v[0]\n    b3 = 5i64\n    *q = 6i64\n    return 0\n}}\n"),
+        "b3",
+    );
+    // N5a：单分支字段聚合 RHS → 写 b3 拒
+    rej(
+        "r26_single_field_agg_rhs_write_b3",
+        &format!("{st}fn main() i64 {{\n    let mut b3: i64 = 2i64\n    let mut flag: bool = true\n    let mut sb = SV(vec_new())\n    vec_push(sb.v, &mut b3)\n    let mut o = Outer(Inner(vec_new()))\n    if flag {{ o.i = Inner(sb.v) }}\n    let q: &mut i64 = &mut *o.i.v[0]\n    b3 = 5i64\n    *q = 6i64\n    return 0\n}}\n"),
+        "b3",
+    );
+    // N5b：两分支聚合局部 RHS 字段投影（`s = SV2(sb.v)`）→ 写 b3 拒
+    rej(
+        "r26_agg_local_field_proj_write_b3",
+        &format!("{st}fn main() i64 {{\n{two_src}    let mut s = SV2(vec_new())\n    if flag {{ s = SV2(sb.v) }} else {{ s = SV2(sc.v) }}\n    let q: &mut i64 = &mut *s.v[0]\n    b3 = 5i64\n    *q = 6i64\n    return 0\n}}\n"),
+        "b3",
+    );
+    // N5c：嵌套聚合 `o = Outer(Inner(sb.v))` → 写 b3 拒
+    rej(
+        "r26_outer_agg_nested_write_b3",
+        &format!("{st}fn main() i64 {{\n{two_src}    let mut o = Outer(Inner(vec_new()))\n    if flag {{ o = Outer(Inner(sb.v)) }} else {{ o = Outer(Inner(sc.v)) }}\n    let q: &mut i64 = &mut *o.i.v[0]\n    b3 = 5i64\n    *q = 6i64\n    return 0\n}}\n"),
+        "b3",
+    );
+    // 允许：仅 `*q`；q 死后写分支值；聚合字段投影仅 `*q`/q 死后；嵌套仅 *q
+    acc(
+        "r26_field_agg_rhs_q_only_allowed",
+        &format!("{st}fn main() i64 {{\n{two_src}    let mut o = Outer(Inner(vec_new()))\n    if flag {{ o.i = Inner(sb.v) }} else {{ o.i = Inner(sc.v) }}\n    let q: &mut i64 = &mut *o.i.v[0]\n    *q = 6i64\n    return 0\n}}\n"),
+    );
+    acc(
+        "r26_field_agg_rhs_q_dead_writes_allowed",
+        &format!("{st}fn main() i64 {{\n{two_src}    let mut o = Outer(Inner(vec_new()))\n    if flag {{ o.i = Inner(sb.v) }} else {{ o.i = Inner(sc.v) }}\n    let q: &mut i64 = &mut *o.i.v[0]\n    *q = 6i64\n    b3 = 5i64\n    c3 = 7i64\n    return 0\n}}\n"),
+    );
+    acc(
+        "r26_agg_local_field_proj_q_dead_allowed",
+        &format!("{st}fn main() i64 {{\n{two_src}    let mut s = SV2(vec_new())\n    if flag {{ s = SV2(sb.v) }} else {{ s = SV2(sc.v) }}\n    let q: &mut i64 = &mut *s.v[0]\n    *q = 6i64\n    b3 = 5i64\n    c3 = 7i64\n    return 0\n}}\n"),
+    );
+    acc(
+        "r26_outer_agg_nested_q_only_allowed",
+        &format!("{st}fn main() i64 {{\n{two_src}    let mut o = Outer(Inner(vec_new()))\n    if flag {{ o = Outer(Inner(sb.v)) }} else {{ o = Outer(Inner(sc.v)) }}\n    let q: &mut i64 = &mut *o.i.v[0]\n    *q = 6i64\n    return 0\n}}\n"),
+    );
+}
