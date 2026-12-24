@@ -1,6 +1,6 @@
 # Man（Man 语言）
 
-> **2026-12-24 21:2x 当前**：当前主攻=语言设计清单+编辑器开发清单；Pure 保留 1.0/BOMB、慢速开发（不永久移除；BOMB/1.0 全清单不变）；D185 白帽/安全工具并入 Pure 可选组件（默认不装；安装时可选；不做独立白帽 OS；扫描/渗透/CTF/逆向等应做；仅不做 DDoS/CC/DoS；合法授权/合规；用户选 A：不列入 1.0/BOMB、不阻塞；白帽工具待 Pure 系统开发时再写；未实施）；D180 更新=先卸载旧版再安装新版（语言+编辑器；GAP-35 OPEN；安装器未改）；R27 clean/IR-46 → CLOSED_BY_REVIEW（P0；v34 46/CLOSED 30/OPEN 7；P0 3：IR-01/02/03；P2 4；R27 测试 6+5 更正）；R28 WIP（IR-47 候选；未登记）；docs task-65 312dc6a6（HTML 324,899/归档 13）；C+4 冻结/C+5=A；不发布；P0 不 waiver；L2；Gate-L 未过；1.0 未完成。
+> **2026-12-24 21:2x 当前**：当前主攻=语言设计清单+编辑器开发清单；Pure 保留 1.0/BOMB、慢速开发（不永久移除；BOMB/1.0 全清单不变）；D185/D186 白帽/安全工具并入 Pure 可选组件（默认不装；安装时可选；不做独立白帽 OS；扫描/渗透/CTF/逆向等未来应做；仅不做 DDoS/CC/DoS；合法授权/合规；用户选 A：不列入 1.0/BOMB、不阻塞；白帽工具待 Pure 系统开发时再写；为弥补 Kali 类安全系统日常不可用的短板，日常可用性优先；未实施）；D180 更新=先卸载旧版再安装新版（语言+编辑器；GAP-35 OPEN；安装器未改）；R27 clean/IR-46 → CLOSED_BY_REVIEW（P0；v34 46/CLOSED 30/OPEN 7；P0 3：IR-01/02/03；P2 4；R27 测试 6+5 更正）；R28 WIP（IR-47 候选；未登记）；docs task-65 312dc6a6（HTML 324,899/归档 13）；C+4 冻结/C+5=A；不发布；P0 不 waiver；L2；Gate-L 未过；1.0 未完成。
 
 <p align="center">
   <img src="assets/brand/man-icon/man-icon-256.png" alt="Man 语言图标（彼岸花种子）" width="120">
