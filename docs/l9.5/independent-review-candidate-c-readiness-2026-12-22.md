@@ -631,3 +631,8 @@
 - **v31**：45/CLOSED 28/OPEN 8（P0 4：IR-01/02/03/45；P2 4：IR-28/29/35/38；P1 0）；P0 7（3/4）；P1 12；P2 26（17/2/3/4）；29FI 28/1；readiness 4/24；C+4 独立 4/24。
 - **C+4**：pinned `7539ff37` 含旧 IR-43/IR-45、不含 R23–R26 → 冻结/不重打/不发布/不可验收/final DEFERRED；C+5 用户/Lead；R23–R26 不进 C+4；不代签。
 - **D177/v31/verify/docs**：Lead D177/v31 登记 IR-45 OPEN+基线更正（不关闭）；D177 `05f35914` v30/L1；verify task-58 复现中（对齐；不代签）；docs task-55 不含 R25/IR-45，下轮另同步；R26 WIP；task-57 继续；R26+/F-15/R20 HOLD/C+3/C+2；无发布/P0 不 waiver/L2。
+### P24 更新（IR-45 关闭；C+4 D178 冻结/无 C+5；v32）
+- **IR-45 → CLOSED_BY_REVIEW（P0）**：R25 `57e69437` 部分 + R26 `f646277b` N5 族；R26 门 829.1s/1800/0/6/146+QEMU 8/8；CI `51578632026` success 4 job；回填 `d8a5bb22`；独立复核 N5 族 R25 FN→R26 拒、R25 A/B/G 9/9、R24 回归、R-12 11/11、Rust E0506；R26 测试 4 拒+4 允；范围仅 check.rs+borrow_soundness；GAP-03/GL-11c/GAP-07/25 OPEN；R20 HOLD；R26 clean 收口。
+- **C+4（D178）**：用户选 A——**暂不做 C+5；C+4 冻结留档（不验收/不重打/不发布/final DEFERRED）**；R23–R26 不进 C+4；下一内部候选等 B6 40/40 或 Gate-L 里程碑；C+3 冻结/C+2 只读；不代签。
+- **v32**：45/CLOSED 29/OPEN 7（P0 3：IR-01/02/03；P2 4：IR-28/29/35/38；P1 0）；P0 7（4/3）；P1 12；P2 26（17/2/3/4）；29FI 28/1；readiness 4/24；C+4 独立 4/24；R26–R40；无发布/P0 不 waiver/L2。
+- **D177/v31+D178/verify/docs**：Lead 同步 open_ir v32（IR-45 CLOSED；independent_commit=P24；R26 clean/CI/回填；C+4 冻结/D178）；verify task-58（`bf59af98` + R26 repro 对齐；不代签）；docs 下轮同步 R25/R26/IR-45/C+4/D178；R27+/F-15；task-57 收尾。
