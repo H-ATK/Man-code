@@ -1,6 +1,6 @@
 # Man 语言开发 · 待修清单（修复 AI / 支线；2026-12-23 17:35 开工；清单冻结）
 
-> **2026-12-24 D174 当前**：全体 AI 暂停（优化线已按用户 D174 停止；恢复需用户明确指令）；**优化要求已按用户 D174 从设计清单删除、不优化；默认 release/兼容性不变**；D171 A：BOMB-01 = 1.0 全清单；C+4 内部候选已构建/归档（非 release-ready；Linux clean VM/final acceptance pending）；恢复后主线先审计已写完的，再推 R23；本文件以下 FI/C+3/F-02/F-03 等为 2026-12-23 快照，当前状态以 `HANDOFF.md`/`AGENTS.md`/manifest 为准。
+> **2026-12-24 D176 当前（D175 恢复后）**：**工作中**；**主线审计 `3f0c90e2` 已完成并接受（D170：先审计、不推 R23）**；**新发现 IR-43 [P0] OPEN（条件多候选 `vec_push` FN；independent P22 独立确认；R22 代码；C+4 `7539ff37` 含 IR-43 → 不验收/不重打/不发布/非 release-ready）**；**R23 已授权为 IR-43 修复轮（B6-R23/40；不进 C+4）**；**IR-44 [P2] 文档一致性残留修复中（Gate/README/review/BOMB 等）**；verify C+4 Linux clean VM/final 证据（标 IR-43/不验收）；docs task-54 C+4/IR-43 跟进；independent P22/v28；repair 待命；**D174 优化删除/停止不恢复；默认/兼容性不变**；C+3/C+2 不动；不发布；P0 不 waiver；L2；Gate-L 未过；1.0 未完成。
 
 
 
