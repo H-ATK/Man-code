@@ -157,6 +157,13 @@
 - **回归**：`crates/lanc/tests/const_array_len.rs`（17 负例）、`crates/lanc/tests/const_len_expr.rs`（表达式正例 + 22 负例）、`l-types` 单测、`const_eval_ops.rs`/`const_eval_float_cast.rs`（共享语义）、`grammar_contract`（G-S-27..30）。
 - **证据**：`docs/l9.5/gl-11a-const-array-len-2026-12-19.md`、`docs/l9.5/gl-11a-const-len-expr-2026-12-19.md`、21 §253/§254。
 
+## P-190（B6-R25，新 P0）：条件分支多次移动 last-wins → 保守多源（`vec_candidates` + `mandatory_blocks`）
+- **缺陷**：`if flag { sa.v=sb.v } else { sa.v=sc.v }; q=&mut *sa.v[0]; b3=5` → R24 exit 0（FN）；`if c { v=w } else { v=u }`、单分支旧值（`if c { sa.v=sb.v }` 后写旧 d3）、数组字段两分支、聚合局部单/两分支、`s=t` 聚合源均同族。根因：扫描按源码顺序 last-wins 覆盖 `field_base`（与运行期 new_roots），q 只挂最后分支/最后值。
+- **修**：① 新增 `mandatory_blocks`（避开它无法到 Return；join 即使 preds>1 也必经）→ `non_straight = bi!=0 && !mandatory_blocks.contains`；必经 join 仍无条件覆盖（清旧候选；R24 回归）。② 非必经块的字段目标 / Vec 局部 / 聚合局部移动：旧目标基 ∪ RHS 源基 记 `vec_candidates`（按 `(root, 字段前缀)` / `(target,[])` / `(target, 字段名+...)`），清精确映射、插 `vec_ambig`、**不清已有候选**（跨分支累积）。③ 重借用走 R23/R14 多基；`*q`/q 死后/无关值允。
+- **坑**：① 不能用 `straight_blocks` 判条件——join（preds>1）会被误判非必经 → 把 R24“必经覆盖后清旧候选”回归成 FP；必须用 `mandatory_blocks`；② Vec 移动若源来自 `vec_new()` 会走 fresh 分支（B6-R15/R16）→ fresh 分支要加 `&& !non_straight` 才能落到候选路径（B1 首版仍 FN 的原因）；③ 非必经分支上的 `_11=_7.v` 临时也会被候选化 → 后续 `sa.v=_11` 需从 `vec_candidates[(src,[])]` 取 RHS 基（不能只查 field_base）；④ 聚合局部 Aggregate 的 R2/R6 精确记录必须被 continue 跳过，否则又 last-wins；⑤ 候选键要与重借用 key 前缀匹配：字段（`[Field v]`/`[Field a]`）、嵌套（`[Field i, Field v]`）、Vec（`[]`）、聚合字段（`[Field a]`）；⑥ 保守 FP：两分支都覆盖旧值时旧值写也拒（无路径敏感）；带早返回分支的 join 可能被判非必经（保守）；⑦ 计数：borrow 66→67、tests 1799、snapshot 1803/6/1797/1799、B2 67、manifest 1799；⑧ 新 P0 待 Lead/independent 登记编号（暂记 IR-45 候选）+ 独立复核，不自行关闭；C+4 不含 R23/R24/R25。
+- **测试**：`conditional_multiple_moves_conservative_multibase`（9 拒+5 允）；borrow 67/67；R-12 11/11；示例 19 正确；全部回归 + `checks vec_` 38 通过；clippy 通过。
+- **位置**：`crates/l-borrow/src/check.rs`、`crates/lanc/tests/borrow_soundness.rs`；证据 `docs/l9.5/ir-45-r25-conditional-move-multibase-2026-12-24.md`；21 §426；B6 台账 R25。
+
 ## P-189（B6-R24，IR-43 扩展覆盖）：条件多候选 `vec_push` 的泛化回归（3 候选/嵌套字段/R18 覆盖与条件源/运行时下标/循环 if）
 - **目的**：验证 R23 `vec_candidates` + R14 多基机制在泛化场景成立并落库；**未改核心代码**。
 - **实测（R23 构建）**：3 候选写 b3/c3 拒、仅 `*q`/q 死后允；嵌套 `o.i.v` 条件 push 写 b3 拒；条件 push 后 `sa.v=sb.v` 写旧 a3 允/写新 b3 拒；条件源 `sb.v` → `sa.v=sb.v` 与嵌套 `o.i.v=sb.v` 写 b3 拒；运行时下标 `&mut *sv.v[idx]` 条件多候选写 b3 拒、仅 `*q` 允；循环内 if 多候选保守拒（rustc 亦拒 loop push）。

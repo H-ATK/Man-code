@@ -541,6 +541,10 @@ fn check_fn(f: &MirFn, types: &TypeTable, diags: &mut Vec<Diagnostic>) {
     // 非入口块一律标歧义，导致同函数后续 R18 字段到字段移动丢映射 → 旧 a3 误报）。
     // 条件分支/循环中可能不执行的块仍有正常 Return 路径可绕开 → 不纳入（保守歧义）。
     let mut straight_blocks: BTreeSet<usize> = BTreeSet::new();
+    // B6-R25：**必经块**（避开它无法到达任何 Return → 每条路径都执行；如 if/else 汇聚后的 join，即使 preds>1）。
+    // 条件分支块（then/else/循环体）可被绕开 → 不在必经集；R25 的条件移动候选只对“非必经块”启用，
+    // 必经 join 上的 `sa.v=sb.v` 仍按无条件覆盖（清旧候选/精确映射）处理——避免把已覆盖的旧值误报（R24 回归）。
+    let mut mandatory_blocks: BTreeSet<usize> = BTreeSet::new();
     {
         let nblk = f.blocks.len();
         let mut preds: Vec<usize> = vec![0; nblk];
@@ -572,6 +576,9 @@ fn check_fn(f: &MirFn, types: &TypeTable, diags: &mut Vec<Diagnostic>) {
                     }
                 }
             }
+            if !reaches_return {
+                mandatory_blocks.insert(b);
+            }
             if !reaches_return && *pred_count <= 1 {
                 straight_blocks.insert(b);
             }
@@ -583,10 +590,122 @@ fn check_fn(f: &MirFn, types: &TypeTable, diags: &mut Vec<Diagnostic>) {
                 continue;
             };
             let target = place.local.0;
+            // B6-R25（条件分支多次移动/覆盖）：非直线块内的字段/Vec/聚合赋值不能按“最后一条覆盖”精确映射
+            //（`if c { sa.v=sb.v } else { sa.v=sc.v }` 会被后一条覆盖 → q 只挂最后分支 → 写较早分支值漏报）。
+            // 改为：旧目标基 ∪ RHS 源基 记入 `vec_candidates`，清除精确映射 → 重借用走 R14 多基保守。
+            let non_straight = bi != 0 && !mandatory_blocks.contains(&bi);
             if !place.projections.is_empty() {
                 let vp: Vec<Segment> = place.projections.iter().map(seg_of).collect();
                 let plain = vp.iter().all(|s| matches!(s, Segment::Field(_)));
                 if plain {
+                    let root = target;
+                    let prefix = vp.clone();
+                    if non_straight {
+                        // 旧目标基（含此前分支/初始化留下的候选与精确基）
+                        let mut cands: Vec<RefBase> = Vec::new();
+                        let under_eq = |k: &[Segment]| {
+                            k.len() >= prefix.len() && k[..prefix.len()] == prefix[..]
+                        };
+                        for ((v, k), b) in field_base.iter() {
+                            if *v == root && under_eq(k) {
+                                cands.push(b.clone());
+                            }
+                        }
+                        for (v, k, b) in field_list.iter() {
+                            if *v == root && under_eq(k) {
+                                cands.push(b.clone());
+                            }
+                        }
+                        if let Some(prev) = vec_candidates.get(&(root, prefix.clone())) {
+                            cands.extend(prev.iter().cloned());
+                        }
+                        // RHS 源基（字段源/局部 Vec 或聚合/直接聚合）
+                        match value {
+                            Rvalue::Use(p) if !p.projections.is_empty() => {
+                                let sp: Vec<Segment> = p.projections.iter().map(seg_of).collect();
+                                if sp.iter().all(|s| matches!(s, Segment::Field(_))) {
+                                    let sr = p.local.0;
+                                    for ((v2, k), b) in field_base.iter() {
+                                        if *v2 == sr
+                                            && k.len() > sp.len()
+                                            && k[..sp.len()] == sp[..]
+                                        {
+                                            cands.push(b.clone());
+                                        }
+                                    }
+                                    for (v2, k, b) in field_list.iter() {
+                                        if *v2 == sr
+                                            && k.len() > sp.len()
+                                            && k[..sp.len()] == sp[..]
+                                        {
+                                            cands.push(b.clone());
+                                        }
+                                    }
+                                    if let Some(c) = vec_candidates.get(&(sr, sp)) {
+                                        cands.extend(c.iter().cloned());
+                                    }
+                                }
+                            }
+                            Rvalue::Use(p) => {
+                                let src = p.local.0;
+                                for ((v2, _), b) in field_base.iter() {
+                                    if *v2 == src {
+                                        cands.push(b.clone());
+                                    }
+                                }
+                                for (v2, _, b) in field_list.iter() {
+                                    if *v2 == src {
+                                        cands.push(b.clone());
+                                    }
+                                }
+                                if let Some(c) = vec_candidates.get(&(src, Vec::new())) {
+                                    cands.extend(c.iter().cloned());
+                                }
+                                if let Some(Some(rb)) = ref_bases.get(&src) {
+                                    cands.push(rb.clone());
+                                }
+                            }
+                            Rvalue::Aggregate { fields, .. } => {
+                                for op in fields {
+                                    let (Operand::Copy(p) | Operand::Move(p)) = op else {
+                                        continue;
+                                    };
+                                    if !p.projections.is_empty() {
+                                        continue;
+                                    }
+                                    if let Some(Some(rb)) = ref_bases.get(&p.local.0) {
+                                        cands.push(rb.clone());
+                                    }
+                                    for (v2, _, b) in field_list.iter() {
+                                        if *v2 == p.local.0 {
+                                            cands.push(b.clone());
+                                        }
+                                    }
+                                    for ((v2, _), b) in field_base.iter() {
+                                        if *v2 == p.local.0 {
+                                            cands.push(b.clone());
+                                        }
+                                    }
+                                }
+                            }
+                            _ => {}
+                        }
+                        // 清精确映射；候选累积（不按分支清）
+                        field_base.retain(|(v, k), _| !(*v == root && under_eq(k)));
+                        field_list.retain(|(v, k, _)| !(*v == root && under_eq(k)));
+                        vec_next.retain(|(v, k), _| !(*v == root && under_eq(k)));
+                        let dst = vec_candidates.entry((root, prefix.clone())).or_default();
+                        for b in cands {
+                            if !dst.iter().any(|x| x.root == b.root && x.path == b.path) {
+                                dst.push(b);
+                            }
+                        }
+                        vec_ambig.insert((root, prefix));
+                        if let Rvalue::Use(p) = value {
+                            fresh_vec.remove(&p.local.0);
+                        }
+                        continue;
+                    }
                     // B6-R15：纯字段目标重赋值（`s.v = vec_new()` / `s.a = [..]` / `s.x = v`）——
                     // 先清该字段前缀下的旧映射（旧值被覆盖/丢弃）；目标是 Vec 时按 RHS 处理推入计数。
                     let root = target;
@@ -822,6 +941,91 @@ fn check_fn(f: &MirFn, types: &TypeTable, diags: &mut Vec<Diagnostic>) {
             }
             // B6-R15：聚合重赋值（空目标 + Aggregate）→ 先清该根的全部旧映射（R2/R6 随后记录新字段/嵌套基）。
             if let Rvalue::Aggregate { ty, fields } = value {
+                if non_straight {
+                    // B6-R25：条件分支聚合移动（`if c { s=SP2(&mut x,&mut y) } else {...}`）——旧字段基 ∪
+                    // RHS 各字段基 记入按字段键的候选，清精确映射 → 重借用走多基（写任一分支值拒；单分支旧值也拒）。
+                    let mut cands: Vec<((u32, Vec<Segment>), RefBase)> = Vec::new();
+                    for ((v, k), b) in field_base.iter() {
+                        if *v == target {
+                            cands.push(((target, k.clone()), b.clone()));
+                        }
+                    }
+                    for (v, k, b) in field_list.iter() {
+                        if *v == target {
+                            cands.push(((target, k.clone()), b.clone()));
+                        }
+                    }
+                    for ((v, k), l) in vec_candidates.iter() {
+                        if *v == target {
+                            for b in l {
+                                cands.push(((target, k.clone()), b.clone()));
+                            }
+                        }
+                    }
+                    let names: Vec<Segment> = match types.data(*ty) {
+                        l_types::TyData::Struct(sid) => types
+                            .struct_def(*sid)
+                            .map(|sd| {
+                                sd.fields
+                                    .iter()
+                                    .map(|f| Segment::Field(f.name.clone()))
+                                    .collect()
+                            })
+                            .unwrap_or_default(),
+                        l_types::TyData::Tuple(ts) => (0..ts.len())
+                            .map(|i| Segment::Field(i.to_string()))
+                            .collect(),
+                        l_types::TyData::Array { .. } => (0..fields.len())
+                            .map(|i| Segment::Field(format!("#{i}")))
+                            .collect(),
+                        _ => Vec::new(),
+                    };
+                    for (i, op) in fields.iter().enumerate() {
+                        let (Operand::Copy(p) | Operand::Move(p)) = op else {
+                            continue;
+                        };
+                        let Some(seg) = names.get(i) else { continue };
+                        if !p.projections.is_empty() {
+                            continue;
+                        }
+                        let src = p.local.0;
+                        if let Some(Some(rb)) = ref_bases.get(&src) {
+                            cands.push(((target, vec![seg.clone()]), rb.clone()));
+                        }
+                        for ((v2, k), b) in field_base.iter() {
+                            if *v2 == src {
+                                let mut nk = vec![seg.clone()];
+                                nk.extend(k.iter().cloned());
+                                cands.push(((target, nk), b.clone()));
+                            }
+                        }
+                        for (v2, k, b) in field_list.iter() {
+                            if *v2 == src {
+                                let mut nk = vec![seg.clone()];
+                                nk.extend(k.iter().cloned());
+                                cands.push(((target, nk), b.clone()));
+                            }
+                        }
+                        if let Some(c) = vec_candidates.get(&(src, Vec::new())) {
+                            for b in c {
+                                cands.push(((target, vec![seg.clone()]), b.clone()));
+                            }
+                        }
+                    }
+                    field_base.retain(|(v, _), _| *v != target);
+                    field_list.retain(|(v, _, _)| *v != target);
+                    vec_next.retain(|(v, _), _| *v != target);
+                    vec_candidates.retain(|(v, _), _| *v != target);
+                    for (key, b) in cands {
+                        let dst = vec_candidates.entry(key.clone()).or_default();
+                        if !dst.iter().any(|x| x.root == b.root && x.path == b.path) {
+                            dst.push(b);
+                        }
+                        vec_ambig.insert(key);
+                    }
+                    fresh_vec.remove(&target);
+                    continue;
+                }
                 field_base.retain(|(v, _), _| *v != target);
                 field_list.retain(|(v, _, _)| *v != target);
                 vec_next.retain(|(v, _), _| *v != target);
@@ -898,6 +1102,61 @@ fn check_fn(f: &MirFn, types: &TypeTable, diags: &mut Vec<Diagnostic>) {
                     && !local_is_vec(f, types, p.local.0)
                 {
                     let src = p.local.0;
+                    if non_straight {
+                        // B6-R25：条件分支聚合局部移动（`if c { s = t }` / 两分支）——旧目标基 ∪ 源全部基
+                        // 记候选（保 key），清精确映射 → 重借用走多基。
+                        let mut cands: Vec<((u32, Vec<Segment>), RefBase)> = Vec::new();
+                        for ((v, k), b) in field_base.iter() {
+                            if *v == target {
+                                cands.push(((target, k.clone()), b.clone()));
+                            }
+                        }
+                        for (v, k, b) in field_list.iter() {
+                            if *v == target {
+                                cands.push(((target, k.clone()), b.clone()));
+                            }
+                        }
+                        for ((v, k), l) in vec_candidates.iter() {
+                            if *v == target {
+                                for b in l {
+                                    cands.push(((target, k.clone()), b.clone()));
+                                }
+                            }
+                        }
+                        for ((v, k), b) in field_base.iter() {
+                            if *v == src {
+                                cands.push(((target, k.clone()), b.clone()));
+                            }
+                        }
+                        for (v, k, b) in field_list.iter() {
+                            if *v == src {
+                                cands.push(((target, k.clone()), b.clone()));
+                            }
+                        }
+                        for ((v, k), l) in vec_candidates.iter() {
+                            if *v == src {
+                                for b in l {
+                                    cands.push(((target, k.clone()), b.clone()));
+                                }
+                            }
+                        }
+                        if let Some(Some(rb)) = ref_bases.get(&src) {
+                            cands.push(((target, Vec::new()), rb.clone()));
+                        }
+                        field_base.retain(|(v, _), _| *v != target);
+                        field_list.retain(|(v, _, _)| *v != target);
+                        vec_next.retain(|(v, _), _| *v != target);
+                        vec_candidates.retain(|(v, _), _| *v != target);
+                        for (key, b) in cands {
+                            let dst = vec_candidates.entry(key.clone()).or_default();
+                            if !dst.iter().any(|x| x.root == b.root && x.path == b.path) {
+                                dst.push(b);
+                            }
+                            vec_ambig.insert(key);
+                        }
+                        fresh_vec.remove(&target);
+                        continue;
+                    }
                     field_base.retain(|(v, _), _| *v != target);
                     field_list.retain(|(v, _, _)| *v != target);
                     vec_next.retain(|(v, _), _| *v != target);
@@ -1161,6 +1420,7 @@ fn check_fn(f: &MirFn, types: &TypeTable, diags: &mut Vec<Diagnostic>) {
                 if p.projections.is_empty()
                     && fresh_vec.contains(&p.local.0)
                     && local_is_vec(f, types, target)
+                    && !non_straight
                 {
                     // B6-R16：`v = w` 且 w 虽来自 VecNew、但已经 push 过（有元素映射/计数）→ 不是空重置，
                     // 要把 w 的映射/计数复制到 v（`v = vec_new()` 的空临时才计数归 0）。
@@ -1226,6 +1486,72 @@ fn check_fn(f: &MirFn, types: &TypeTable, diags: &mut Vec<Diagnostic>) {
                 .get(target as usize)
                 .is_some_and(|l| matches!(types.data(l.ty), l_types::TyData::Vec(_)));
             if target_is_vec {
+                if non_straight {
+                    // B6-R25：条件分支多次 Vec 赋值（`if c { v=w } else { v=u }`）——旧基 ∪ RHS 源基 记候选，
+                    // 清精确映射；重借用走多基（写任一分支值拒）。
+                    let mut cands: Vec<RefBase> = Vec::new();
+                    for ((v, _), b) in field_base.iter() {
+                        if *v == target {
+                            cands.push(b.clone());
+                        }
+                    }
+                    for (v, _, b) in field_list.iter() {
+                        if *v == target {
+                            cands.push(b.clone());
+                        }
+                    }
+                    if let Some(prev) = vec_candidates.get(&(target, Vec::new())) {
+                        cands.extend(prev.iter().cloned());
+                    }
+                    match value {
+                        Rvalue::Use(p) if p.projections.is_empty() => {
+                            let src = p.local.0;
+                            for ((v2, _), b) in field_base.iter() {
+                                if *v2 == src {
+                                    cands.push(b.clone());
+                                }
+                            }
+                            for (v2, _, b) in field_list.iter() {
+                                if *v2 == src {
+                                    cands.push(b.clone());
+                                }
+                            }
+                            if let Some(c) = vec_candidates.get(&(src, Vec::new())) {
+                                cands.extend(c.iter().cloned());
+                            }
+                            fresh_vec.remove(&src);
+                        }
+                        Rvalue::Use(p) if !p.projections.is_empty() => {
+                            let sp: Vec<Segment> = p.projections.iter().map(seg_of).collect();
+                            let sr = p.local.0;
+                            for ((v2, k), b) in field_base.iter() {
+                                if *v2 == sr && k.len() > sp.len() && k[..sp.len()] == sp[..] {
+                                    cands.push(b.clone());
+                                }
+                            }
+                            for (v2, k, b) in field_list.iter() {
+                                if *v2 == sr && k.len() > sp.len() && k[..sp.len()] == sp[..] {
+                                    cands.push(b.clone());
+                                }
+                            }
+                            if let Some(c) = vec_candidates.get(&(sr, sp)) {
+                                cands.extend(c.iter().cloned());
+                            }
+                        }
+                        _ => {}
+                    }
+                    field_base.retain(|(v, _), _| *v != target);
+                    field_list.retain(|(v, _, _)| *v != target);
+                    vec_next.retain(|(v, _), _| *v != target);
+                    let dst = vec_candidates.entry((target, Vec::new())).or_default();
+                    for b in cands {
+                        if !dst.iter().any(|x| x.root == b.root && x.path == b.path) {
+                            dst.push(b);
+                        }
+                    }
+                    vec_ambig.insert((target, Vec::new()));
+                    continue;
+                }
                 let src_vec = match value {
                     Rvalue::Use(p)
                         if p.projections.is_empty() && local_is_vec(f, types, p.local.0) =>

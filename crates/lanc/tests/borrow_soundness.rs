@@ -1927,3 +1927,93 @@ fn conditional_multi_candidate_vec_push_extended_coverage() {
         "E-BORROW-CONFLICT",
     );
 }
+
+// ---------------------------------------------------------------- B6-R25（条件分支多次移动）：last-wins 映射 → 保守多源
+/// B6-R25（新发现 P0 FN 族；R25 修复）：条件分支对同一目标多次移动/覆盖（`if c { sa.v=sb.v } else { sa.v=sc.v }`
+/// 等）时，R24 前扫描按“最后一条赋值”精确映射 → 重借用只挂最后分支的基 → 写较早分支/旧值漏报（unsound FN）。
+/// 修：非必经块（条件分支/循环体）的字段/Vec/聚合移动改为“旧目标基 ∪ RHS 源基”记入 `vec_candidates`（按目标
+/// 字段/Vec 键），清精确映射 → 重借用走 R14 多基；必经 join 仍按无条件覆盖清旧候选（R24 回归）。
+/// 覆盖：两分支字段 Vec 移动、两分支 Vec 局部移动、单分支字段旧值、两分支数组字段、单分支/两分支聚合局部、
+/// 聚合源移动（`s = t`）；写任一分支/旧值在 q 活跃时拒；`*q`/q 死后/无关值允。
+#[test]
+fn conditional_multiple_moves_conservative_multibase() {
+    let rej = |name: &str, src: &str, needle: &str| {
+        let s = format!("{HEADER}\n{src}");
+        let (ok, err) = check(name, &s);
+        assert!(!ok, "[{name}] 应被拒绝：\n{s}");
+        assert!(
+            err.contains("E-BORROW-CONFLICT") && err.contains(needle),
+            "[{name}] 应含 E-BORROW-CONFLICT/{needle}：{err}"
+        );
+    };
+    let acc = |name: &str, src: &str| {
+        let s = format!("{HEADER}\n{src}");
+        let (ok, err) = check(name, &s);
+        assert!(ok, "[{name}] 不应被拒绝：{err}\n{s}");
+    };
+    let st = "struct SV {\n    v: Vec<&mut i64>\n}\nstruct SA {\n    a: [&mut i64; 2]\n}\nstruct SP2 {\n    a: &mut i64,\n    b: &mut i64\n}\n";
+    // 两分支字段 Vec 移动：写较早分支值 b3 拒 / 写较后分支值 c3 拒
+    let cond_field = "fn main() i64 {\n    let mut b3: i64 = 2i64\n    let mut c3: i64 = 3i64\n    let mut flag: bool = true\n    let mut sa = SV(vec_new())\n    let mut sb = SV(vec_new())\n    let mut sc = SV(vec_new())\n    vec_push(sb.v, &mut b3)\n    vec_push(sc.v, &mut c3)\n    if flag { sa.v = sb.v } else { sa.v = sc.v }\n    let q: &mut i64 = &mut *sa.v[0]\n";
+    rej(
+        "r25_cond_field_write_b3",
+        &format!("{st}{cond_field}    b3 = 5i64\n    *q = 6i64\n    return 0\n}}\n"),
+        "b3",
+    );
+    rej(
+        "r25_cond_field_write_c3",
+        &format!("{st}{cond_field}    c3 = 5i64\n    *q = 6i64\n    return 0\n}}\n"),
+        "c3",
+    );
+    acc(
+        "r25_cond_field_q_only_allowed",
+        &format!("{st}{cond_field}    *q = 6i64\n    return 0\n}}\n"),
+    );
+    acc(
+        "r25_cond_field_q_dead_writes_allowed",
+        &format!("{st}{cond_field}    *q = 6i64\n    b3 = 5i64\n    c3 = 7i64\n    return 0\n}}\n"),
+    );
+    // 单分支字段移动：旧值 d3 仍可能被 q 借用（flag=false 时 sa 保留旧 Vec）→ 写 d3 拒
+    rej(
+        "r25_cond_single_field_old_d3",
+        &format!("{st}fn main() i64 {{\n    let mut d3: i64 = 4i64\n    let mut b3: i64 = 2i64\n    let mut flag: bool = true\n    let mut sa = SV(vec_new())\n    vec_push(sa.v, &mut d3)\n    let mut sb = SV(vec_new())\n    vec_push(sb.v, &mut b3)\n    if flag {{ sa.v = sb.v }}\n    let q: &mut i64 = &mut *sa.v[0]\n    d3 = 5i64\n    *q = 6i64\n    return 0\n}}\n"),
+        "d3",
+    );
+    // 两分支 Vec 局部移动（`if flag { v=w } else { v=u }`）：写较早分支值 b3 拒
+    rej(
+        "r25_cond_vec_local_write_b3",
+        &format!("{st}fn main() i64 {{\n    let mut b3: i64 = 2i64\n    let mut c3: i64 = 3i64\n    let mut flag: bool = true\n    let mut w: Vec<&mut i64> = vec_new()\n    let mut u: Vec<&mut i64> = vec_new()\n    vec_push(w, &mut b3)\n    vec_push(u, &mut c3)\n    let mut v: Vec<&mut i64> = vec_new()\n    if flag {{ v = w }} else {{ v = u }}\n    let q: &mut i64 = &mut *v[0]\n    b3 = 5i64\n    *q = 6i64\n    return 0\n}}\n"),
+        "b3",
+    );
+    acc(
+        "r25_cond_vec_local_q_dead_writes_allowed",
+        &format!("{st}fn main() i64 {{\n    let mut b3: i64 = 2i64\n    let mut c3: i64 = 3i64\n    let mut flag: bool = true\n    let mut w: Vec<&mut i64> = vec_new()\n    let mut u: Vec<&mut i64> = vec_new()\n    vec_push(w, &mut b3)\n    vec_push(u, &mut c3)\n    let mut v: Vec<&mut i64> = vec_new()\n    if flag {{ v = w }} else {{ v = u }}\n    let q: &mut i64 = &mut *v[0]\n    *q = 6i64\n    b3 = 5i64\n    c3 = 7i64\n    return 0\n}}\n"),
+    );
+    // 两分支数组字段移动：写较早分支值 y1 拒
+    rej(
+        "r25_cond_array_write_y1",
+        &format!("{st}fn main() i64 {{\n    let mut z1: i64 = 9i64\n    let mut z2: i64 = 8i64\n    let mut y1: i64 = 3i64\n    let mut y2: i64 = 4i64\n    let mut x1: i64 = 1i64\n    let mut x2: i64 = 2i64\n    let mut flag: bool = true\n    let mut sc = SA([&mut z1, &mut z2])\n    let mut sd = SA([&mut y1, &mut y2])\n    let mut se = SA([&mut x1, &mut x2])\n    if flag {{ sc.a = sd.a }} else {{ sc.a = se.a }}\n    let q: &mut i64 = &mut *sc.a[0]\n    y1 = 5i64\n    *q = 6i64\n    return 0\n}}\n"),
+        "y1",
+    );
+    // 单分支聚合局部移动：旧值 z 仍可能被 q 借用 → 写 z 拒
+    rej(
+        "r25_cond_agg_single_old_z",
+        &format!("{st}fn main() i64 {{\n    let mut x: i64 = 1i64\n    let mut y: i64 = 2i64\n    let mut z: i64 = 3i64\n    let mut w: i64 = 4i64\n    let mut flag: bool = true\n    let mut s = SP2(&mut z, &mut w)\n    if flag {{ s = SP2(&mut x, &mut y) }}\n    let q: &mut i64 = &mut *s.a\n    z = 5i64\n    *q = 6i64\n    return 0\n}}\n"),
+        "z",
+    );
+    // 两分支聚合局部移动：写较早分支值 x 拒
+    rej(
+        "r25_cond_agg_two_branch_x",
+        &format!("{st}fn main() i64 {{\n    let mut x: i64 = 1i64\n    let mut y: i64 = 2i64\n    let mut e: i64 = 3i64\n    let mut f: i64 = 4i64\n    let mut g: i64 = 5i64\n    let mut h: i64 = 6i64\n    let mut flag: bool = true\n    let mut s = SP2(&mut e, &mut f)\n    if flag {{ s = SP2(&mut x, &mut y) }} else {{ s = SP2(&mut g, &mut h) }}\n    let q: &mut i64 = &mut *s.a\n    x = 5i64\n    *q = 6i64\n    return 0\n}}\n"),
+        "x",
+    );
+    // 聚合源移动（`s = t`）单分支：旧值 z 仍可能被 q 借用 → 写 z 拒
+    rej(
+        "r25_cond_agg_use_move_old_z",
+        &format!("{st}fn main() i64 {{\n    let mut x: i64 = 1i64\n    let mut y: i64 = 2i64\n    let mut t = SP2(&mut x, &mut y)\n    let mut z: i64 = 3i64\n    let mut w: i64 = 4i64\n    let mut flag: bool = true\n    let mut s = SP2(&mut z, &mut w)\n    if flag {{ s = t }}\n    let q: &mut i64 = &mut *s.a\n    z = 5i64\n    *q = 6i64\n    return 0\n}}\n"),
+        "z",
+    );
+    acc(
+        "r25_cond_agg_q_dead_writes_allowed",
+        &format!("{st}fn main() i64 {{\n    let mut x: i64 = 1i64\n    let mut y: i64 = 2i64\n    let mut z: i64 = 3i64\n    let mut w: i64 = 4i64\n    let mut flag: bool = true\n    let mut s = SP2(&mut z, &mut w)\n    if flag {{ s = SP2(&mut x, &mut y) }}\n    let q: &mut i64 = &mut *s.a\n    *q = 6i64\n    x = 9i64\n    z = 9i64\n    return 0\n}}\n"),
+    );
+}
