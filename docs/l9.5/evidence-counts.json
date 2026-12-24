@@ -1,13 +1,13 @@
 {
     "schema":  "man-evidence-counts/v1",
-    "generated_at":  "2026-12-25T07:02:38+08:00",
-    "commit":  "3a42681f09c9a964d9688f167fb65ae329b759a0a07f05359ce75683b8d6e6f5",
+    "generated_at":  "2026-12-25T07:39:05+08:00",
+    "commit":  "a5992e36fb4932e0674023ec2b1f4e77a1d815a066f1d7ab95dc4b16a254a90c",
     "method":  "cargo test -p \u003cpkg\u003e --test \u003cbin\u003e -- --list (tests); #[ignore] lines in source (ignored)",
     "totals":  {
-                   "tests":  1822,
+                   "tests":  1823,
                    "ignored":  6,
-                   "cargo_passed":  1816,
-                   "gate_expected":  1818,
+                   "cargo_passed":  1817,
+                   "gate_expected":  1819,
                    "explicit_ignored_reruns":  2
                },
     "bins":  {
@@ -362,7 +362,7 @@
                  "lanc/borrow_soundness":  {
                                                "package":  "lanc",
                                                "kind":  "test",
-                                               "tests":  86,
+                                               "tests":  87,
                                                "ignored":  0
                                            },
                  "lanc/box_field_move":  {

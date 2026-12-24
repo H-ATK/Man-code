@@ -157,6 +157,13 @@
 - **回归**：`crates/lanc/tests/const_array_len.rs`（17 负例）、`crates/lanc/tests/const_len_expr.rs`（表达式正例 + 22 负例）、`l-types` 单测、`const_eval_ops.rs`/`const_eval_float_cast.rs`（共享语义）、`grammar_contract`（G-S-27..30）。
 - **证据**：`docs/l9.5/gl-11a-const-array-len-2026-12-19.md`、`docs/l9.5/gl-11a-const-len-expr-2026-12-19.md`、21 §253/§254。
 
+## P-210（B7-R17，新 P0/IR-61 候选；IR-58/59/60 同族）：`match` 分支的投影/`vec_get`/聚合并发复制 `&mut`（RB/RC/RF/AG_nested）
+- **缺陷（FN；rustc 拒 E0507/E0382/E0502 类）**：RB `match { 0 => w.r, .. }`（q on w.r）、RC `match { 0 => vec_get(sv.v,0), .. }`、RF `match { 0 => (q,1), .. }`、AG_nested `let t=((q,1),2)` 旧均 exit 0；根因：R14 只覆盖「match 分支具名 &mut 局部 → 内部临时」；P6/R7 只覆盖具名目标/投影字段；内部临时目标（match 结果 `_7`、嵌套聚合 `_4`）与 `vec_get` 临时复制被跳过。
+- **修**：`check_mut_ref_copy_out`：① 内部临时 `&mut` 目标 ← `Use(投影 &mut)` → 拒「到临时」（RB）；② 内部临时聚合（非闭包 env）字段为具名 &mut 局部 → 拒「放进聚合/临时」（RF/AG_nested；`is_closure_env_temp` 排除闭包 env 内层聚合）；③ 具名 `&mut` 目标 ← `Use(vec_get 临时)` → 拒「`Vec<&mut T>`」（RC；`is_vecget_temp` 识别；读/写 `_t.*` 目标非 &mut 不受影响）。
+- **坑**：① 不能无条件拒「内部临时 ← VecGet」：R10/R11 的 `*vec_get(...)=6`/`*vec_get(...)` 读都先落 `_t = vec_get` 再 `_t.*`，一刀切会回归（Q3 实测 3 个 R7/R10/R11 测试失败）→ 必须只在「具名 &mut 目标从 vec_get 临时取值」时拒；② 内部临时聚合规则必须排除闭包 env（`is_closure_env_temp`），否则 CL3 式闭包捕获 `(&mut i64,){copy q}` 会被误拒（R15 测试）；③ match 分支 `&mut *q` 走 Ref 临时不受影响；④ 普通元组/字面量/重借用保持；⑤ 计数：borrow 86→87、tests 1819、snapshot 1823/6/1817/1819、B2 87、manifest 1819；⑥ 新 P0 待 Lead/independent 登记（暂记 IR-61 候选）；IR-60/59/58/57/56/55/54/53/52/48..51 候选待登记；IR-47 已 CLOSED（P26 80d14220/v36）；R23–R28/B7-R1..R17 不进 C+4。
+- **测试**：`match_arm_aggregate_projection_copy_rejected`（4 拒+4 允）；borrow 87/87；closure 7/7；checks ref 32、vec_ 38；dyn_storage 3/3；R-12 11/11（binary sha `6145A868…`）；示例 19 正确；16 套件全绿；clippy 通过（doc 空行/单臂 match/doc 列表行修复）。
+- **位置**：`crates/l-borrow/src/check.rs`、`crates/lanc/tests/borrow_soundness.rs`；证据 `docs/l9.5/ir-61-r17-match-projection-vecget-aggregate-copy-2026-12-25.md`；21 §446；B7 台账 R17。
+
 ## P-209（B7-R16，新 P0/IR-60 候选；IR-59 收窄）：闭包 env 复制含 `&mut` 的聚合值（结构体/元组/数组）后原值仍可使用 / 可再次捕获
 - **缺陷（FN；rustc 闭包按 &mut 借入）**：`w=WR(&mut z1); f=||{*w.r=7}; *w.r=6; f()`（UA）、两闭包都捕获 f/g 同一 w（UD）旧 exit 0；根因：R15 只覆盖具名 `&mut` 局部；`WR`/元组/数组（含 &mut、无 drop）被 env 按值复制 `_5 = aggregate (WR,){copy w}` → w 仍可用/可二次捕获；UB/UC/TB 顺序亦允（rustc NLL 允）。
 - **修**：`check_closure_mut_capture` env 字段条件扩展为「具名局部，类型 `&mut T` **或** 含 &mut 且不含 Vec」；消息泛化为「`&mut` 局部或含 `&mut` 的值」；二次捕获/捕获后使用规则同 R15。`Vec<&mut>` 仍由 move 检查拒。

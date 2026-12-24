@@ -4141,6 +4141,49 @@ fn check_vec_mut(
         .or_else(|| vec_mut_conflict_diag(f, types, vec, facts, state))
 }
 
+/// B7-R17：`local` 是否是闭包 env 内层聚合的临时（其值被某个 `aggregate closure { code, env }` 使用）——
+/// 闭包 env 的 `&mut` 捕获由 `check_closure_mut_capture` 单独跟踪，不在裸聚合复制规则内重复报。
+fn is_closure_env_temp(f: &MirFn, types: &TypeTable, local: u32) -> bool {
+    for block in &f.blocks {
+        for stmt in &block.stmts {
+            let Statement::Assign { value, .. } = stmt else {
+                continue;
+            };
+            let Rvalue::Aggregate { ty, fields } = value else {
+                continue;
+            };
+            if !matches!(types.data(*ty), l_types::TyData::Closure { .. }) {
+                continue;
+            }
+            for fld in fields {
+                if operand_place(fld).is_some_and(|p| p.local.0 == local) {
+                    return true;
+                }
+            }
+        }
+    }
+    false
+}
+
+/// B7-R17：`local` 是否由 `Rvalue::VecGet` 定义（`vec_get` 临时）——`match` 分支把 `&mut` 元素复制出来时
+/// 目标具名局部从该临时取值（RC：`_7 = vec_get(...)`；`r = _7`）；读取/写元素值（`_t.*`）不受影响。
+fn is_vecget_temp(f: &MirFn, local: u32) -> bool {
+    for block in &f.blocks {
+        for stmt in &block.stmts {
+            let Statement::Assign { place, value } = stmt else {
+                continue;
+            };
+            if place.projections.is_empty()
+                && place.local.0 == local
+                && matches!(value, Rvalue::VecGet { .. })
+            {
+                return true;
+            }
+        }
+    }
+    false
+}
+
 /// B7-R7：**不能把 `&mut` 引用从容器元素/字段/下标复制出来**（`let r = sv.v[0]`、`let r = w.r`、
 /// `g(sv.v[0])`、数组/元组字段、数组 for-each 循环变量、`vec_get`/Vec for-each 循环变量）——
 /// 会得到两个独占别名（rustc E0507/E0505）；Man 的 Vec 不消费元素（D63），按值 for-each 循环变量是复制
@@ -4226,6 +4269,27 @@ fn check_mut_ref_copy_out(
         let (Operand::Copy(p) | Operand::Move(p)) = op else {
             continue;
         };
+        // B7-R17：非闭包 env 的内部临时聚合并发复制具名 `&mut` 局部（`match` 分支 `(q, 1)`、嵌套 `((q,1),2)`）——
+        // P6 只查具名目标、跳过内部临时；旧允许 → 与 q 别名（RF/AG_nested FN；rustc 移动 q 后 `*q` 拒）。
+        if matches!(value, Rvalue::Aggregate { .. })
+            && is_internal_name(f, place)
+            && !is_closure_env_temp(f, types, place.local.0)
+            && p.projections.is_empty()
+            && !is_internal_name(f, p)
+            && place_ty_of(f, p).is_some_and(is_mut_ref)
+        {
+            let src = render_place(p, f);
+            return Some(
+                Diagnostic::error(
+                    codes::BORROW_CONFLICT,
+                    f.span,
+                    format!(
+                        "不能把 `&mut` 引用（`{src}`）放进聚合/临时（`match` 分支/嵌套聚合）：会得到两个独占别名"
+                    ),
+                )
+                .with_help("改用 `&mut *q` 显式重借用（受借用检查），或让分支直接 `&mut *q`"),
+            );
+        }
         if p.projections.is_empty() || env_root(p.local.0) {
             continue;
         }
@@ -4266,22 +4330,37 @@ fn check_mut_ref_copy_out(
     // 只拒「内部临时 ← 具名 &mut 局部」；具名 ← 具名仍由 P6 报既有消息；`&mut *q` 走 Ref 不受影响。
     if target_is_local && !target_named {
         if let Rvalue::Use(src) = value {
-            if src.projections.is_empty()
-                && !env_root(src.local.0)
-                && !is_internal_name(f, src)
-                && place_ty_of(f, src).is_some_and(is_mut_ref)
-            {
-                let src_txt = render_place(src, f);
-                return Some(
-                    Diagnostic::error(
-                        codes::BORROW_CONFLICT,
-                        f.span,
-                        format!(
-                            "不能复制 `&mut` 引用（`{src_txt}`）到临时：`match` 分支/临时传递会得到两个独占别名"
+            let src_mut = place_ty_of(f, src).is_some_and(is_mut_ref);
+            if src_mut && !env_root(src.local.0) {
+                if src.projections.is_empty() && !is_internal_name(f, src) {
+                    let src_txt = render_place(src, f);
+                    return Some(
+                        Diagnostic::error(
+                            codes::BORROW_CONFLICT,
+                            f.span,
+                            format!(
+                                "不能复制 `&mut` 引用（`{src_txt}`）到临时：`match` 分支/临时传递会得到两个独占别名"
+                            ),
+                        )
+                        .with_help("改用 `&mut *q` 显式重借用（受借用检查）；或让分支直接 `&mut *q`"),
+                    );
+                }
+                // B7-R17：内部临时 ← 投影 `&mut`（`match { 0 => w.r, .. }`；RB）→ 拒
+                if !src.projections.is_empty() {
+                    let src_txt = render_place(src, f);
+                    return Some(
+                        Diagnostic::error(
+                            codes::BORROW_CONFLICT,
+                            f.span,
+                            format!(
+                                "不能复制 `&mut` 引用（`{src_txt}`）到临时：`match` 分支/临时传递会得到两个独占别名"
+                            ),
+                        )
+                        .with_help(
+                            "改用 `&mut *q`/`&mut *w.r` 显式重借用（受借用检查），或让分支直接 `&mut *q`",
                         ),
-                    )
-                    .with_help("改用 `&mut *q` 显式重借用（受借用检查）；或让分支直接 `&mut *q`"),
-                );
+                    );
+                }
             }
         }
     }
@@ -4298,6 +4377,21 @@ fn check_mut_ref_copy_out(
             let src_txt = render_place(src, f);
             if target_named {
                 if src.projections.is_empty() {
+                    // B7-R17：`match` 分支把 `vec_get` 临时 &mut 复制给具名局部（RC：`r = _7`，`_7 = vec_get(...)`）→ 拒；
+                    // 读取/写元素值（`_7.*`）目标类型非 &mut，不在此路径；显式重借用 `&mut *v[i]` 落 Ref 临时，不受影响。
+                    if src.local.0 != tl && is_vecget_temp(f, src.local.0) {
+                        return Some(
+                            Diagnostic::error(
+                                codes::BORROW_CONFLICT,
+                                f.span,
+                                format!(
+                                    "不能把 `Vec<&mut T>` 的元素复制出来（`vec_get` 到 `match` 分支/临时 `{}`）：会得到两个独占别名",
+                                    local_name(f, tl)
+                                ),
+                            )
+                            .with_help("改用 `&mut *v[i]` 重借用（受借用检查），或让分支直接 `&mut *v[i]`"),
+                        );
+                    }
                     // 局部 `&mut` 复制（`let r = q` / `r = q`）由既有「`&mut` 不能直接复制」规则处理。
                     return None;
                 }

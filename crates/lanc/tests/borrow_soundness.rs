@@ -3437,3 +3437,79 @@ fn closure_aggregate_mut_capture_rejected() {
         &format!("{st}fn main() i64 {{\n    let mut z1: i64 = 3i64\n    let mut w = WR(&mut z1)\n    *w.r = 1i64\n    let f = || -> i64 {{\n        *w.r = 7i64\n        return 0i64\n    }}\n    let a: i64 = f()\n    return a\n}}\n"),
     );
 }
+
+// ---------------------------------------------------------------- B7-R17（新发现 P0 候选，IR-61 候选）：`match` 分支的投影/`vec_get`/聚合并发复制 `&mut`（RB/RC/RF/AG_nested）
+/// B7-R17（B7 十七轮边界探测；R16 `8656d67d` 代码；rustc 1.100.1 拒 E0507/E0382/E0502 类）：
+/// **R14 只覆盖「match 分支局部 `&mut` 局部 → 内部临时」，分支值经投影/`vec_get`/聚合仍复制别名**：
+/// - RB `match { 0 => w.r, _ => &mut y }`（`w=WR(&mut z1)`；q on w.r）→ 旧 exit 0；
+/// - RC `match { 0 => vec_get(sv.v,0), _ => &mut y }`（q on 元素）→ 旧 exit 0；
+/// - RF `let t: (&mut i64, i64) = match { 0 => (q, 1i64), _ => (&mut y, 2i64) }` → 旧 exit 0；
+/// - AG_nested `let t = ((q, 1i64), 2i64); *q=7; *t.0.0=6` → 旧 exit 0（嵌套聚合临时 `_4 = aggregate (&mut i64,i64){copy q}`；
+///   P6 聚合规则只查具名目标）。
+///
+/// 根因：P6/R7 只覆盖具名目标/投影字段；内部临时目标（match 结果 `_7`、嵌套聚合 `_4`）被跳过。
+/// 修（`check_mut_ref_copy_out` + `is_vecget_temp`）：① 内部临时 `&mut` 目标 ← `Use(投影 &mut)` → 拒「到临时」（RB）；
+/// ② 内部临时聚合（非闭包 env：`is_closure_env_temp`）字段为具名 `&mut` 局部 → 拒「放进聚合/临时」（RF/AG_nested；
+/// 闭包 env 的 `&mut` 捕获仍由 `check_closure_mut_capture` 跟踪）；③ 具名 `&mut` 目标 ← `Use(vec_get 临时)` → 拒
+/// 「不能把 `Vec<&mut T>` 的元素复制出来（`vec_get` 到 match 分支/临时）」（RC；读/写元素值 `_t.*` 目标非 `&mut` 不受影响）。
+/// 允许：普通元组 `(&mut y, 1)`、match 两分支字面量 `&mut y`/`&mut z2`、match 两分支元组字面量、match 分支 `&mut *q`
+/// 重借用（既有重借用跟踪）；R10/R11 的 `vec_get` 读/写临时保持。
+#[test]
+fn match_arm_aggregate_projection_copy_rejected() {
+    let rej = |name: &str, src: &str, needle: &str| {
+        let s = format!("{HEADER}\n{src}");
+        let (ok, err) = check(name, &s);
+        assert!(!ok, "[{name}] 应被拒绝：\n{s}");
+        assert!(
+            err.contains("E-BORROW-CONFLICT") && err.contains(needle),
+            "[{name}] 应含 E-BORROW-CONFLICT/{needle}：{err}"
+        );
+    };
+    let acc = |name: &str, src: &str| {
+        let s = format!("{HEADER}\n{src}");
+        let (ok, err) = check(name, &s);
+        assert!(ok, "[{name}] 不应被拒绝：{err}\n{s}");
+    };
+    let st = "struct SV {\n    v: Vec<&mut i64>\n}\nstruct WR {\n    r: &mut i64\n}\n";
+    // RB：match 分支取字段投影 w.r → 拒
+    rej(
+        "b7r17_match_arm_field_projection",
+        &format!("{st}fn main() i64 {{\n    let mut z1: i64 = 3i64\n    let mut y: i64 = 2i64\n    let mut k: i64 = 0i64\n    let mut w = WR(&mut z1)\n    let q: &mut i64 = &mut *w.r\n    let r: &mut i64 = match k {{\n        0i64 => w.r,\n        _ => &mut y\n    }}\n    *q = 7i64\n    *r = 6i64\n    return 0\n}}\n"),
+        "到临时",
+    );
+    // RC：match 分支取 vec_get 临时 → 拒
+    rej(
+        "b7r17_match_arm_vec_get",
+        &format!("{st}fn main() i64 {{\n    let mut z1: i64 = 3i64\n    let mut y: i64 = 2i64\n    let mut k: i64 = 0i64\n    let mut sv = SV(vec_new())\n    vec_push(sv.v, &mut z1)\n    let q: &mut i64 = &mut *sv.v[0]\n    let r: &mut i64 = match k {{\n        0i64 => vec_get(sv.v, 0usize),\n        _ => &mut y\n    }}\n    *q = 7i64\n    *r = 6i64\n    return 0\n}}\n"),
+        "Vec<&mut T>",
+    );
+    // RF：match 分支元组 (q, 1) → 拒
+    rej(
+        "b7r17_match_arm_tuple_q",
+        "fn main() i64 {\n    let mut z1: i64 = 3i64\n    let mut y: i64 = 2i64\n    let mut k: i64 = 0i64\n    let q: &mut i64 = &mut z1\n    let t: (&mut i64, i64) = match k {\n        0i64 => (q, 1i64),\n        _ => (&mut y, 2i64)\n    }\n    *q = 7i64\n    let x: i64 = *t.0\n    return x\n}\n",
+        "放进聚合/临时",
+    );
+    // AG_nested：嵌套聚合 ((q,1),2) → 拒
+    rej(
+        "b7r17_nested_aggregate_q",
+        "fn main() i64 {\n    let mut z1: i64 = 3i64\n    let q: &mut i64 = &mut z1\n    let t = ((q, 1i64), 2i64)\n    *q = 7i64\n    *t.0.0 = 6i64\n    return 0\n}\n",
+        "放进聚合/临时",
+    );
+    // 允许：普通元组临时 `&mut y`；match 两分支字面量；match 两分支元组字面量；match 分支 `&mut *q` 重借用
+    acc(
+        "b7r17_plain_tuple_temp_allowed",
+        "fn main() i64 {\n    let mut y: i64 = 2i64\n    let t = (&mut y, 1i64)\n    *t.0 = 6i64\n    return 0\n}\n",
+    );
+    acc(
+        "b7r17_match_literals_allowed",
+        "fn main() i64 {\n    let mut y: i64 = 2i64\n    let mut z2: i64 = 4i64\n    let mut k: i64 = 0i64\n    let r: &mut i64 = match k {\n        0i64 => &mut y,\n        _ => &mut z2\n    }\n    *r = 6i64\n    return 0\n}\n",
+    );
+    acc(
+        "b7r17_match_tuple_literals_allowed",
+        "fn main() i64 {\n    let mut y: i64 = 2i64\n    let mut z2: i64 = 4i64\n    let mut k: i64 = 0i64\n    let t: (&mut i64, i64) = match k {\n        0i64 => (&mut y, 1i64),\n        _ => (&mut z2, 2i64)\n    }\n    *t.0 = 6i64\n    return 0\n}\n",
+    );
+    acc(
+        "b7r17_match_reborrow_allowed",
+        "fn main() i64 {\n    let mut z1: i64 = 3i64\n    let mut y: i64 = 2i64\n    let mut k: i64 = 0i64\n    let q: &mut i64 = &mut z1\n    let r: &mut i64 = match k {\n        0i64 => &mut *q,\n        _ => &mut y\n    }\n    *r = 6i64\n    *q = 7i64\n    return 0\n}\n",
+    );
+}
