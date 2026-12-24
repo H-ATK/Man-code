@@ -32,9 +32,12 @@ python assets\brand\man-icon\make_icon.py
 ## 接入状态（重要）
 
 - **品牌图标定稿**：`man-icon.ico` / `man-icon-*.png` / 白底母版已就绪。
-- **尚未接入**：C+3 安装器/exe/开始菜单快捷方式/编辑器/Pure 均未重新打包或改资源；C+3 = E4 `9b504a93` 保持冻结（未重新打包/未复测）；B6 不入 C+3；**不发布**（D121–D126 发布冻结；`release.yml` 停用；dev-latest 已删）。
-- 实际接入（安装器 `SetupIconFile`、快捷方式 `IconFilename`、`lanc.exe` 资源、编辑器/Pure 图标）需下一次构建/新候选；当前未做，不改变 C+3/发布状态。
-- 其他：D151“全体 AI 暂停”后，用户 11:0x 恢复主线；本图标任务为用户直接指令；不改变主线/验证队列。
+- **下一次构建的源码接入已就绪（task-35，2026-12-24；post-C+3 源改动；未重打/未发布）**：
+  - `dist/package.ps1` 把本目录 `man-icon.ico` stage 为包根 `man.ico`（进 manifest/SBOM/zip；doctor D16 覆盖）；
+  - `dist/windows/inno.iss`：`SetupIconFile`（安装器/卸载器图标）+ `UninstallDisplayIcon`（Apps & Features）+ Start Menu Docs/Uninstall、Desktop Docs 快捷方式 `IconFilename`=`{app}\man.ico`；`[Files]` 安装 `{app}\man.ico`；`[InstallDelete]` 升级清理；
+  - `dist/windows/inno-smoke.ps1` / `inno-upgrade-smoke.ps1` 已加图标/快捷方式 IconLocation/32×32 位图哈希断言（本地 TEMP ALL PASS；证据 `docs/l6/repair-495-*`）。
+- **尚未重打 / 仍缺**：**C+3 = E4 `9b504a93` 冻结，未重新打包/未复测；C+3 的安装器/zip/exe/快捷方式仍无本图标**（不得回填 C+3）；下一次构建（C+4/新候选，由 Lead 定）才生效。**`lanc.exe` 自身无嵌入图标**（PE 无资源段；需 Rust/cargo 资源改动，已列请求给主线；此前快捷方式用 `{app}\man.ico`）。编辑器/Pure/系统 UI 图标未做（各仓后续）；**不发布**（D121–D126 发布冻结；`release.yml` 停用；dev-latest 已删）。
+- 其他：D151“全体 AI 暂停”后，用户 11:0x/12:1x 恢复；本图标任务为用户直接指令；不改变主线/验证队列；接入细节见 `docs/l6/repair-495-icon-integration-2026-12-24.md`。
 
 ## 旧 D129 图标（归档）
 

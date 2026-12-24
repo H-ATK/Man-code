@@ -1,0 +1,52 @@
+{
+    "schema":  "man-icon-inno-smoke/v1",
+    "tool":  "dist/windows/inno-smoke.ps1",
+    "task":  "task-35 D153 icon wiring",
+    "generated_at":  "2026-12-24T12:17:55.1760425+08:00",
+    "full":  false,
+    "custom_layout":  true,
+    "stage":  "C:\\Users\\20823\\AppData\\Local\\Temp\\repair495\\stage",
+    "out_dir":  "C:\\Users\\20823\\AppData\\Local\\Temp\\repair495\\out",
+    "setup":  "C:\\Users\\20823\\AppData\\Local\\Temp\\repair495\\out\\ManLang-Setup-0.1.0-x64.exe",
+    "canonical_icon":  "C:\\Users\\20823\\Desktop\\Man语言开发\\assets\\brand\\man-icon\\man-icon.ico",
+    "notes":  [
+
+              ],
+    "icon":  {
+                 "canonical_src":  "C:\\Users\\20823\\Desktop\\Man语言开发\\assets\\brand\\man-icon\\man-icon.ico",
+                 "canonical_sha256":  "7b72b2282ad85a7a892fb6094382adbdc003e17e3aa0bd58a114cedf8e43709a",
+                 "canonical_bytes":  70332,
+                 "installed_path":  "C:\\Users\\20823\\AppData\\Local\\Temp\\d61-inno-b51ad899\\ManTest\\man.ico",
+                 "installed_sha256":  "7b72b2282ad85a7a892fb6094382adbdc003e17e3aa0bd58a114cedf8e43709a",
+                 "manifest_entry":  {
+                                        "path":  "man.ico",
+                                        "sha256":  "7b72b2282ad85a7a892fb6094382adbdc003e17e3aa0bd58a114cedf8e43709a"
+                                    },
+                 "setup_exe":  {
+                                   "path":  "C:\\Users\\20823\\AppData\\Local\\Temp\\repair495\\out\\ManLang-Setup-0.1.0-x64.exe",
+                                   "bytes":  2251975,
+                                   "setup_icon_bitmap_sha256":  "e5f0438c24756f1bee2b6ad2a87aa0b71a1c4c16c7d76171834eb669ef686d54"
+                               },
+                 "uninstaller":  {
+                                     "path":  "C:\\Users\\20823\\AppData\\Local\\Temp\\d61-inno-b51ad899\\ManTest\\unins000.exe",
+                                     "icon_bitmap_sha256":  "e5f0438c24756f1bee2b6ad2a87aa0b71a1c4c16c7d76171834eb669ef686d54"
+                                 },
+                 "man_ico_bitmap_sha256":  "e5f0438c24756f1bee2b6ad2a87aa0b71a1c4c16c7d76171834eb669ef686d54",
+                 "shortcuts":  [
+                                   {
+                                       "name":  "Man Language Docs.lnk",
+                                       "target":  "C:\\Users\\20823\\AppData\\Local\\Temp\\d61-inno-b51ad899\\ManTest\\README.md",
+                                       "icon_location":  "C:\\Users\\20823\\AppData\\Local\\Temp\\d61-inno-b51ad899\\ManTest\\man.ico,0"
+                                   },
+                                   {
+                                       "name":  "Uninstall Man Language.lnk",
+                                       "target":  "C:\\Users\\20823\\AppData\\Local\\Temp\\d61-inno-b51ad899\\ManTest\\unins000.exe",
+                                       "icon_location":  "C:\\Users\\20823\\AppData\\Local\\Temp\\d61-inno-b51ad899\\ManTest\\man.ico,0"
+                                   }
+                               ],
+                 "shortcut_expected_icon_location":  "C:\\Users\\20823\\AppData\\Local\\Temp\\d61-inno-b51ad899\\ManTest\\man.ico,0",
+                 "display_icon":  "C:\\Users\\20823\\AppData\\Local\\Temp\\d61-inno-b51ad899\\ManTest\\man.ico"
+             },
+    "result":  "ALL PASS",
+    "fail":  0
+}

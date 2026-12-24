@@ -46,3 +46,14 @@
 - **smoke 4i**（`inno-upgrade-smoke.ps1`）：损坏 `unins000.exe` → 卸载失败 + 文件仍在 → 重装 → `unins000.exe` 重建 → **A 原样** → 继续正常卸载零残留；新布局 × `inno-upgrade-smoke.ps1` **ALL PASS**。
 - **布局加固（及事故）**：旧脚本把真实 `dist\stage` 移走备份再还原；一次运行因 `clang.exe` 被其它进程占用 → `Move-Item` 半途失败，`dist\stage` 残缺（448 缺 441）。已从 full zip（`0c7224aa`）重解压恢复（448/0；`-PackageDir -Strict` findings=0）。脚本改为 **TEMP 布局**（`$T\layout\{windows,stage,out}` + `$T\LICENSE`；`LicenseFile=..\..\LICENSE` 相对 `$T\layout\windows` → `$T\LICENSE`），**永不触碰真实 `dist\stage`**；`finally` 清理指向 `$T` 的 HKCU 卸载项与本测试创建的开始菜单组；已清失败运行遗留的键/组。
 - **余项**：Inno 卸载器与安装记录同时损坏的恢复；硬断电/`kill -9`、磁盘不足/只读回滚（Windows/Inno）；clean Windows VM（F-04）。
+
+## 7. 第 495 轮（task-35；D153 图标接入）：Inno/快捷方式/打包图标 + smoke 断言
+
+> 口径：C+3 E4 `9b504a93` 冻结、未重打/未发布；本轮只做**下一次构建的源码接线** + TEMP 验证（`%TEMP%\repair495`）；**不宣告 C+4/C+3 就绪**。详见 `docs/l6/repair-495-icon-integration-2026-12-24.md`。
+
+- **图标**：D153 定稿 `assets/brand/man-icon/man-icon.ico`（70,332B，sha256 `7b72b228…`；旧 D129 归档不用）。
+- **inno.iss 接线**：`SetupIconFile={#IconFile}`（默认 `..\..\assets\brand\man-icon\man-icon.ico`；安装器/卸载器 exe 图标）；`UninstallDisplayIcon={app}\man.ico`；`[Files]` 新增 `{#StageDir}\man.ico` → `{app}\man.ico`（**必需**，缺图标编译失败）；`[Icons]` 3 条（Start Menu Docs、Uninstall、Desktop Docs）全部 `IconFilename: "{app}\man.ico"`；`[InstallDelete]` 增 `{app}\man.ico`。`dist/package.ps1` 把规范 ico stage 为 `man.ico`（进 manifest.files/SBOM/zip/D16；缺失/哈希不符 fail-closed）。
+- **smoke 断言**：`inno-smoke.ps1` 增：stage ico=规范；安装 `{app}\man.ico` sha=规范；install-manifest 列 `man.ico`；Start Menu Docs/Uninstall `.lnk` 的 `IconLocation`=`{app}\man.ico,0`；`Setup.exe`/`unins000.exe`/`man.ico` 关联 32×32 位图哈希一致（`e5f0438c…`）；HKCU `DisplayIcon`→man.ico；卸载后 `man.ico` 清除；`-Full` 列表加 `man.ico`；`-EvidenceDir` 写 JSON+PNG。`inno-upgrade-smoke.ps1` 夹具含 `man.ico` + TEMP 镜像 `assets`，升级/回滚/卸载断言 ico 哈希/manifest/Uninstall 快捷方式 IconLocation。
+- **TEMP 布局参数**：`inno-smoke.ps1 [-StageDir <abs>] [-OutDir <abs>] [-EvidenceDir <dir>]`（可选；默认仍为 repo 布局）；ISCC 用 `/DStageDir=<abs>` + `/O<abs>` 编译真实 `inno.iss` 到 TEMP，**不碰真实 `dist\stage`/`dist\out`**。
+- **验证**（slim fixture stage + 真实 `inno.iss`；非真实 full/C+4）：`inno-smoke` **ALL PASS**（ISCC 6.7.3 1.328s；Setup 2,251,975B TEMP；setup/unins/ico bitmap `e5f0438c…` 一致）；`inno-upgrade-smoke` **ALL PASS**（A/B 升级/回滚/损坏卸载器恢复/卸载均带 ico 断言；真实 `dist\out` 旧安装器 `788f5538…` 未变）；`package.ps1` 隔离假仓：stage/manifest/SBOM/zip 含 `man.ico`、`doctor` D16 `[ok]（校验 7 个文件）`（旧 `HEAD` package.ps1 无 `man.ico` = F2P）；旧 `dist/out` Inno 图标 `2024f80a…` ≠ man（F2P）。
+- **未做/边界**：真实 full Inno（含 LLVM/CRT）与 clean Win11 视觉检查待下一次构建 + F-04/FI；桌面快捷方式（`desktopicon` 默认未选）仅静态配置，smoke 不写真实桌面；**`lanc.exe` 无嵌入图标**（PE 无 `.rsrc`；需 Rust/cargo 资源改动 → 请求主线；快捷方式暂指 `{app}\man.ico`）；安装器向导品牌图（WizardImageFile）未改；Linux/编辑器/Pure 图标未做。
