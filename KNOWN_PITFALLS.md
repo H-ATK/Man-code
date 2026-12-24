@@ -157,6 +157,13 @@
 - **回归**：`crates/lanc/tests/const_array_len.rs`（17 负例）、`crates/lanc/tests/const_len_expr.rs`（表达式正例 + 22 负例）、`l-types` 单测、`const_eval_ops.rs`/`const_eval_float_cast.rs`（共享语义）、`grammar_contract`（G-S-27..30）。
 - **证据**：`docs/l9.5/gl-11a-const-array-len-2026-12-19.md`、`docs/l9.5/gl-11a-const-len-expr-2026-12-19.md`、21 §253/§254。
 
+## P-203（B7-R10，新 P0/IR-54 候选）：经元素引用/`vec_get` 临时写 Vec 元素 while 容器有活跃元素借用
+- **缺陷（FN；rustc 拒 IndexMut/借写）**：`*vec_get(sv.v,0)=6`/`*vec_get(sv.v,1)=6` while q（HE/HC）、`*sv.v[0]=6` while q on [1]（FB）、`*sv.v[1]=6` while q on [0]（IC）旧均 exit 0；根因：① `vec_get` 临时 `&mut` 无 provenance，写 `tmp.*` 不查容器 q；② 经元素引用写 `sv.v[...].*` 时 `map_read_place` 排除自身槽事实、不查容器其他元素 q 事实；FA 旧已拒。
+- **修**：① `vec_elem_temps: HashMap<temp, container_root>`（Vec 元素/`vec_get` 复制出的临时 `&mut`）——经临时写 `tmp.*` 时容器有活跃 q → 拒「不能通过元素临时 `&mut` 写元素」；② `check_write_place` fallback：写场所含 Deref 且首个 Index 前有 Vec 字段 → 容器有活跃 q → 拒（`无法写入`）。数组字段不记（`sa.a[...]` 保持允；rustc 允）。
+- **坑**：① 数组 sibling 元素写 `*sa.a[0]=6` 必须保持允（rustc 允；只记 Vec 字段）；② 读路径不改（兄弟读 EA 允；ID `*vec_get` 读仍允，记录）；③ 不能用 `&&` 后 `.then_some` 不括号（运算符优先级；编译错）；④ q 死后写允（q 事实不在 state）；⑤ 计数：borrow 79→80、tests 1812、snapshot 1816/6/1810/1812、B2 80、manifest 1812；⑥ 新 P0 待 Lead/independent 登记（暂记 IR-54 候选）；IR-53/52/48..51 候选待登记；IR-47 已 CLOSED（P26 80d14220/v36）；R23–R28/B7-R1..R10 不进 C+4。
+- **测试**：`vec_elem_write_through_ref_while_borrowed`（5 拒+5 允）；borrow 80/80；closure 7/7；dyn_storage 3/3；R-12 11/11（binary sha `44FF1149…`）；示例 19 正确；16 套件全绿；checks vec_ 38 过；clippy 通过。
+- **位置**：`crates/l-borrow/src/check.rs`、`crates/lanc/tests/borrow_soundness.rs`；证据 `docs/l9.5/ir-54-r10-vec-elem-ref-write-2026-12-25.md`；21 §439；B7 台账 R10。
+
 ## P-202（B7-R9，精度轮；无新 IR）：共享 `&` 引用从含堆聚合/字段复制出来（修 R7/R8 记录的 GE FP）
 - **缺陷（FP；rustc 允）**：`let r: &i64 = sr.v[0]`（`sr: SR{v:Vec<&i64>}`）旧报「无法移动 `sr.v.ptr.*[…]`：它正被 `&z1` 借用」；根因：`Rvalue::Use` kind 用**根局部** `needs_drop`（sr 含 Vec→Mut）而非**场所类型**（`&i64` Copy→Shared）；GE 族：`g(sr.v[0])`/`&String`/字段 `w.r` 同误伤。
 - **修**：`Rvalue::Use` kind 选择——根 `needs_drop` 且场所类型为 `Ref`（`&T`/`&mut T`）→ `Shared` 拷贝读；否则旧逻辑。共享复制由既有 `&z1` 事实跟踪：`let r=sr.v[0]; z1=5; *r` 仍拒；`&mut` 复制仍由 R7/R8 拒。
@@ -167,7 +174,7 @@
 ## P-201（B7-R8，新 P0/IR-53 候选）：`&mut` 按值赋给字段/元素 未建立移动/重借用跟踪（重复独占别名）
 - **缺陷（FN；rustc 对 HB/HA/IA 视为移动/重借用并跟踪）**：`w.r = q`（HB/KD）、`w.r = sv.v[0]`（HA）、`sv.v[0] = q`（IA）旧 exit 0——既未移动 q（q 仍可用）也未建重借用事实（w 活时不冲突）→ 两个独占别名；`w.r = q; *q=7; *w.r=6`（KD）旧允；根因：Man 只跟踪显式重借用 `w.r = &mut *q`（KA 拒/JC 允），`Rvalue::Use(&mut)` 赋给字段/元素未跟踪。
 - **修**：`check_mut_ref_copy_out` 目标扩为任意 `&mut` 场所——字段/元素目标 + `Use(&mut)`（源非 temp）→ 拒「按值赋给字段/元素」；`VecGet` 进字段/元素 → 拒；显式重借用/`&mut y` 临时保持（KA 拒/JC 允/K4 允）；局部复制仍由既有规则拒。
-- **坑**：① 不能拒编译期临时源（`w.r = &mut y`/`&mut *q` 落 temp；否则 K4 破坏）；② `w.r = &mut *q` 保持允许（JC 允=rustc 允；KA 拒=rustc 拒）；③ HB/HA/IA rustc 允（重借用+w先死）→ Man 保守拒（记录；可用 `&mut *q`）；④ KC 保守拒；⑤ HE `*vec_get(v,0)=6`/ID 读临时未改（记录）；⑥ 计数：borrow 77→78、tests 1810、snapshot 1814/6/1808/1810、B2 78、manifest 1810；⑦ 新 P0 待 Lead/independent 登记（暂记 IR-53 候选）；IR-52/48..51 候选待登记；IR-47 已 CLOSED（P26 80d14220/v36）；R23–R28/B7-R1..R8 不进 C+4。
+- **坑**：① 不能拒编译期临时源（`w.r = &mut y`/`&mut *q` 落 temp；否则 K4 破坏）；② `w.r = &mut *q` 保持允许（JC 允=rustc 允；KA 拒=rustc 拒）；③ HB/HA/IA rustc 允（重借用+w先死）→ Man 保守拒（记录；可用 `&mut *q`）；④ KC 保守拒；⑤ HE `*vec_get(v,0)=6` 已由 **B7-R10** 修复（FB/IC 同修；ID 读仍允，记录）；⑥ 计数：borrow 77→78、tests 1810、snapshot 1814/6/1808/1810、B2 78、manifest 1810；⑦ 新 P0 待 Lead/independent 登记（暂记 IR-53 候选）；IR-52/48..51 候选待登记；IR-47 已 CLOSED（P26 80d14220/v36）；R23–R28/B7-R1..R8 不进 C+4。
 - **测试**：`mut_ref_assign_to_field_or_elem_rejected`（5 拒+3 允）；borrow 78/78；closure 7/7；dyn_storage 3/3；R-12 11/11（binary sha `10739A36…`）；示例 19 正确；全部回归 + checks vec_ 38 过；clippy 通过。
 - **位置**：`crates/l-borrow/src/check.rs`、`crates/lanc/tests/borrow_soundness.rs`；证据 `docs/l9.5/ir-53-r8-mut-ref-assign-field-elem-2026-12-25.md`；21 §437；B7 台账 R8。
 

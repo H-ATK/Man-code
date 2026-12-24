@@ -2930,3 +2930,85 @@ fn shared_ref_copy_out_allowed() {
         "z1",
     );
 }
+
+// ---------------------------------------------------------------- B7-R10（新发现 P0 候选，IR-54 候选）：经元素引用/`vec_get` 临时写 Vec 元素 while 容器有活跃元素借用
+/// B7-R10（B7 十轮边界探测；R9 `1ead6f05` 代码；rustc 1.100.1 拒 IndexMut/借写）：
+/// **元素借用活跃期间不能经元素引用或 `vec_get` 临时写 Vec 元素**——旧实现允许：
+/// `*vec_get(sv.v,0)=6`/`*vec_get(sv.v,1)=6`（HE/HC，临时与槽/ q 别名）、`*sv.v[0]=6`/`*sv.v[1]=6`
+/// while q on sibling（FB/IC；R1「兄弟根写拒」的经元素引用变体）→ 旧均 exit 0（FN）。
+/// 根因：① `vec_get` 临时 `&mut` 无 provenance，写 `tmp.*` 不查容器 q；② 经元素引用写 `sv.v[...].*`
+/// 的 map_read_place 排除自身槽事实、不查容器其他元素 q 事实。
+/// 修：① `vec_elem_temps`（Vec 元素/`vec_get` 复制出的临时 `&mut` → 容器根）——经临时写 `tmp.*` 时
+/// 容器有活跃 q（holder 引用局部、root≠容器根、ancestors.first()==容器根）→ 拒「不能通过元素临时 `&mut` 写元素」；
+/// ② `check_write_place`：写场所含 Deref 且首个 Index 前有 Vec 字段（`sv.v[...]`/`o.i.v[...]`/`t.0[...]`；
+/// 数组字段 `sa.a[...]` 不记，rustc 对数组允许兄弟写）→ 容器有活跃 q → 拒「无法写入」。
+/// 允许：数组 sibling 元素写 `*sa.a[0]=6` while q on [1]（rustc 允）、q 死后经元素/`vec_get` 写、
+/// 兄弟读 `*sv.v[1]`（R1 语义）、`*vec_get` 读（ID 仍允，记录边界）。
+#[test]
+fn vec_elem_write_through_ref_while_borrowed() {
+    let rej = |name: &str, src: &str, needle: &str| {
+        let s = format!("{HEADER}\n{src}");
+        let (ok, err) = check(name, &s);
+        assert!(!ok, "[{name}] 应被拒绝：\n{s}");
+        assert!(
+            err.contains("E-BORROW-CONFLICT") && err.contains(needle),
+            "[{name}] 应含 E-BORROW-CONFLICT/{needle}：{err}"
+        );
+    };
+    let acc = |name: &str, src: &str| {
+        let s = format!("{HEADER}\n{src}");
+        let (ok, err) = check(name, &s);
+        assert!(ok, "[{name}] 不应被拒绝：{err}\n{s}");
+    };
+    let st = "struct SV {\n    v: Vec<&mut i64>\n}\nstruct SA {\n    a: [&mut i64; 2]\n}\n";
+    let build = format!("{st}fn main() i64 {{\n    let mut z1: i64 = 3i64\n    let mut z2: i64 = 4i64\n    let mut sv = SV(vec_new())\n    vec_push(sv.v, &mut z1)\n    vec_push(sv.v, &mut z2)\n");
+    // HE/HC：经 `vec_get` 临时写（同元素/兄弟元素）while q 活 → 拒
+    rej(
+        "b7r10_vec_get_write_same_while_q",
+        &format!("{build}    let q: &mut i64 = &mut *sv.v[0]\n    *vec_get(sv.v, 0usize) = 6i64\n    *q = 7i64\n    return 0\n}}\n"),
+        "不能通过元素临时",
+    );
+    rej(
+        "b7r10_vec_get_write_sibling_while_q",
+        &format!("{build}    let q: &mut i64 = &mut *sv.v[0]\n    *vec_get(sv.v, 1usize) = 6i64\n    *q = 7i64\n    return 0\n}}\n"),
+        "不能通过元素临时",
+    );
+    // FB/IC：经元素引用写 sibling（`*sv.v[0]=6` while q on [1]；`*sv.v[1]=6` while q on [0]）→ 拒
+    rej(
+        "b7r10_deref_write_sibling_q1",
+        &format!("{build}    let q: &mut i64 = &mut *sv.v[1]\n    *sv.v[0] = 6i64\n    *q = 7i64\n    return 0\n}}\n"),
+        "无法写入",
+    );
+    rej(
+        "b7r10_deref_write_sibling_q0",
+        &format!("{build}    let q: &mut i64 = &mut *sv.v[0]\n    *sv.v[1] = 6i64\n    *q = 7i64\n    return 0\n}}\n"),
+        "无法写入",
+    );
+    // FA：经元素引用写同元素 while q 活 → 拒（既有/新增均拒）
+    rej(
+        "b7r10_deref_write_same_while_q",
+        &format!("{build}    let q: &mut i64 = &mut *sv.v[0]\n    *sv.v[0] = 6i64\n    *q = 7i64\n    return 0\n}}\n"),
+        "无法写入",
+    );
+    // 允许：数组 sibling 元素写（rustc 允）；q 死后写；兄弟读；无 q 时 vec_get 写
+    acc(
+        "b7r10_array_sibling_elem_write_allowed",
+        &format!("{st}fn main() i64 {{\n    let mut z1: i64 = 3i64\n    let mut z2: i64 = 4i64\n    let mut sa = SA([&mut z1, &mut z2])\n    let q: &mut i64 = &mut *sa.a[1]\n    *sa.a[0] = 6i64\n    *q = 7i64\n    return 0\n}}\n"),
+    );
+    acc(
+        "b7r10_q_dead_then_deref_write_allowed",
+        &format!("{build}    let q: &mut i64 = &mut *sv.v[1]\n    *q = 1i64\n    *sv.v[0] = 6i64\n    return 0\n}}\n"),
+    );
+    acc(
+        "b7r10_q_dead_then_vec_get_write_allowed",
+        &format!("{build}    let q: &mut i64 = &mut *sv.v[1]\n    *q = 1i64\n    *vec_get(sv.v, 0usize) = 6i64\n    return 0\n}}\n"),
+    );
+    acc(
+        "b7r10_sibling_read_allowed",
+        &format!("{build}    let q: &mut i64 = &mut *sv.v[0]\n    let t: i64 = *sv.v[1]\n    *q = 7i64\n    return t\n}}\n"),
+    );
+    acc(
+        "b7r10_vec_get_write_no_q_allowed",
+        &format!("{build}    *vec_get(sv.v, 0usize) = 6i64\n    return 0\n}}\n"),
+    );
+}

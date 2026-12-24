@@ -56,5 +56,5 @@ w.r = q            // 旧：允许——既未移动 q，也未建重借用事�
 
 ## 6. 边界（诚实）
 - 保守：HB/HA/IA（rustc 视为重借用并允许 w 先死）现一律拒——不建精确移动/重借用跟踪；可用显式 `&mut *q` 重借用（KA 拒/JC 允）替代。KC `sv.v[0]=&mut *q; *sv.v[0]=6; *q=7` 仍保守拒。
-- 未改/未覆盖：HE `*vec_get(sv.v,0)=6` 临时写 while q（FN 候选；需临时 provenance；记录）；ID `*vec_get` 同元素读 while q（与 `*sv.v[0]` 同元素读被拒不一致）；~~GE 共享 `&` 元素复制旧 FP~~（已由 **B7-R9** 修复）；FB 兄弟元素经引用写仍允；`*p`（`&mut &mut`）取 `&mut` 赋值（IE 方言/探针误用，实际被 `*p` 复制规则覆盖路径待后续验证）；Box/HashMap 元素引用 API 不支持/不适用。
+- 未改/未覆盖：~~HE `*vec_get(sv.v,0)=6` 临时写 while q；FB 兄弟元素经引用写~~（已由 **B7-R10** 修复）；ID `*vec_get` 同元素读 while q（与 `*sv.v[0]` 同元素读被拒不一致；读路径未改）；~~GE 共享 `&` 元素复制旧 FP~~（已由 **B7-R9** 修复）；`*p`（`&mut &mut`）取 `&mut` 赋值（IE 方言/探针误用，实际被 `*p` 复制规则覆盖路径待后续验证）；Box/HashMap 元素引用 API 不支持/不适用。
 - **GAP-03 仍 OPEN**；GL-11c/GAP-07/25 仍 OPEN；**Gate-L NOT PASSED；1.0 未完成**；候选树不含 B7；无发布；P0 不 waiver；L2。

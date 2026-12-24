@@ -614,6 +614,10 @@ fn check_fn(f: &MirFn, types: &TypeTable, diags: &mut Vec<Diagnostic>) {
     // B7-R1：元素槽直写替换旧值时，运行期按扫描期记录的旧基 root 杀旧贷款事实
     //（`vec_push(sv.v,&mut z)` 事实 holder=sv、holder_path 为空——R28 的 holder_path==key 杀不到）。
     let mut slot_old_roots: HashMap<(usize, usize), Vec<u32>> = HashMap::new();
+    // B7-R10：记录「从 Vec 元素 / `vec_get` 复制出的临时 `&mut`」→ 容器根局部；随后经该临时**写**元素
+    //（`*sv.v[0]=6`、`*vec_get(sv.v,0)=6`）时若容器有活跃元素借用 q → 拒（R1 兄弟根写拒 / rustc IndexMut 语义；
+    // 修 HE/FB 旧允 FN）。数组字段不记（数组元素 disjoint，rustc 允兄弟写）。
+    let mut vec_elem_temps: HashMap<u32, u32> = HashMap::new();
     // B7-R6：记录每个 `Ref` 创建点在**扫描期（程序点）**的字段/元素基解析结果。
     // 修 R5 记录的 S4/K14 保守 FP：`q=&mut *sa.a[0]` 早于 `sa.a=[&mut y,&mut w]` 时，创建期若查
     // **最终** field_base 会把 q 错挂到新根 y（与替换后的新事实 root=y 假冲突 → 拒合法代码）；
@@ -2940,6 +2944,79 @@ fn check_fn(f: &MirFn, types: &TypeTable, diags: &mut Vec<Diagnostic>) {
                     }
                 }
                 Statement::Assign { place, value } => {
+                    // B7-R10：记录从 Vec 元素 / `vec_get` 复制出的临时 `&mut`（容器根局部）。
+                    if place.projections.is_empty() {
+                        let tl = place.local.0;
+                        let is_tmp = f.locals.get(tl as usize).is_some_and(|l| l.name == "tmp");
+                        let is_mut_ref = place_ty_of(f, place).is_some_and(|ty| {
+                            matches!(types.data(ty), l_types::TyData::Ref { mutable: true, .. })
+                        });
+                        if is_tmp && is_mut_ref {
+                            match value {
+                                Rvalue::VecGet { vec, .. } => {
+                                    vec_elem_temps.insert(tl, vec.local.0);
+                                }
+                                Rvalue::Use(src) if !src.projections.is_empty() => {
+                                    // 仅当场所在字段链在首个 Index 前出现 Vec 字段 → Vec 元素（数组字段不记）。
+                                    let mut container: Option<u32> = None;
+                                    for proj in &src.projections {
+                                        match proj {
+                                            Projection::Field { ty, .. } => {
+                                                if matches!(
+                                                    types.data(*ty),
+                                                    l_types::TyData::Vec(_)
+                                                ) {
+                                                    container = Some(src.local.0);
+                                                    break;
+                                                }
+                                            }
+                                            Projection::Index { .. } => break,
+                                            _ => {}
+                                        }
+                                    }
+                                    if let Some(c) = container {
+                                        vec_elem_temps.insert(tl, c);
+                                    }
+                                }
+                                _ => {}
+                            }
+                        }
+                    }
+                    // B7-R10：经临时 `&mut` 写 Vec 元素 while 容器有活跃元素借用 → 拒（HE/FB）。
+                    if let Some(&container) = vec_elem_temps.get(&place.local.0) {
+                        if matches!(place.projections.first(), Some(Projection::Deref { .. })) {
+                            if let Some(&qid) = state.iter().find(|&&id| {
+                                let fd = &facts[id];
+                                let Some(h) = fd.holder else {
+                                    return false;
+                                };
+                                h != place.local.0
+                                    && f.locals.get(h as usize).is_some_and(|l| {
+                                        matches!(types.data(l.ty), l_types::TyData::Ref { .. })
+                                    })
+                                    && fd.root != container
+                                    && fd.ancestors.first() == Some(&container)
+                            }) {
+                                record(
+                                    &mut found,
+                                    Some(
+                                        Diagnostic::error(
+                                            codes::BORROW_CONFLICT,
+                                            f.span,
+                                            format!(
+                                                "不能通过元素临时 `&mut` 写元素（`{}`）：容器正被 `{}` 借用；改用 `&mut *v[i]` 重借用（受借用检查）",
+                                                render_place(place, f),
+                                                facts[qid].render()
+                                            ),
+                                        )
+                                        .with_help(
+                                            "元素借用活跃期间（容器仍被借用）不能经元素引用/`vec_get` 临时写元素；先结束借用（NLL）或直接 `&mut *v[i]` 重借用",
+                                        ),
+                                    ),
+                                );
+                            }
+                        }
+                    }
                     // B7-R7：`&mut` 引用不能从容器元素/字段/下标按值复制出来（别名 FN）。
                     record(&mut found, check_mut_ref_copy_out(f, types, place, value));
                     record(
@@ -4030,6 +4107,42 @@ fn check_write_place(
                 .is_some_and(|l| matches!(types.data(l.ty), l_types::TyData::Ref { .. }));
             (h_is_ref && fd.root != probe.root && fd.ancestors.first() == Some(&probe.root))
                 .then_some(fd)
+        })
+    });
+    // B7-R10：**经元素引用写元素**（`*sv.v[0] = 6`、`*vec_get(sv.v,0)=6` 落 temp）——写场所含 Deref 且
+    // 其前缀在首个 Index 前有 Vec 字段（`sv.v[...]`/`o.i.v[...]`/`t.0[...]`；数组字段 `sa.a[...]` 不记，
+    // rustc 对数组允许兄弟写）→ 若该 Vec 容器有活跃元素借用 q（holder 引用局部、root≠容器根、
+    // ancestors.first()==容器根）→ 拒（R1 兄弟根写拒 / rustc IndexMut；修 FB 旧允 FN）。
+    let existing = existing.or_else(|| {
+        let has_deref = place
+            .projections
+            .iter()
+            .any(|p| matches!(p, Projection::Deref { .. }));
+        if !has_deref {
+            return None;
+        }
+        let container = place
+            .projections
+            .iter()
+            .take_while(|p| !matches!(p, Projection::Index { .. }))
+            .find_map(|p| match p {
+                Projection::Field { ty, .. }
+                    if matches!(types.data(*ty), l_types::TyData::Vec(_)) =>
+                {
+                    Some(place.local.0)
+                }
+                _ => None,
+            })?;
+        state.iter().find_map(|&id| {
+            let fd = &facts[id];
+            let h = fd.holder?;
+            (h != place.local.0
+                && f.locals
+                    .get(h as usize)
+                    .is_some_and(|l| matches!(types.data(l.ty), l_types::TyData::Ref { .. }))
+                && fd.root != container
+                && fd.ancestors.first() == Some(&container))
+            .then_some(fd)
         })
     });
     let existing = existing?;
