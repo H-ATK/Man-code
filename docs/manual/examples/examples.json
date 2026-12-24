@@ -196,6 +196,18 @@
       ]
     },
     {
+      "id": "19-gap03-move-rehome",
+      "file": "19-gap03-move-rehome.man",
+      "chapter": "§7.2 + §15.3（B6-R16–R19）",
+      "features": ["GAP-03 移动/字段移动重挂", "多级移动链只重挂当前值", "字段到字段 Vec/数组移动", "旧贷款结束/新贷款保留（NLL）"],
+      "status": "current",
+      "mode": "run",
+      "expect_exit": 0,
+      "expect_stdout": [
+        "r16=6,5 r17=6,5,7 r18=7,5,1 r19=6,5,4 r19b=5,1"
+      ]
+    },
+    {
       "id": "neg-use-after-move",
       "file": "negative/neg-use-after-move.man",
       "chapter": "§7.3",
@@ -290,6 +302,42 @@
       "file": "negative/neg-borrow-reassign.man",
       "chapter": "§7 + §15.3（B6-R15）",
       "features": ["Vec 重赋值后新元素贷款保留 → 编译错误"],
+      "status": "negative",
+      "mode": "check",
+      "expect_error_code": "E-BORROW-CONFLICT"
+    },
+    {
+      "id": "neg-gap03-r16-move",
+      "file": "negative/neg-gap03-r16-move.man",
+      "chapter": "§7.2 + §15.3（B6-R16）",
+      "features": ["Vec 移动后写新元素（q 活跃）→ 编译错误"],
+      "status": "negative",
+      "mode": "check",
+      "expect_error_code": "E-BORROW-CONFLICT"
+    },
+    {
+      "id": "neg-gap03-r17-chain",
+      "file": "negative/neg-gap03-r17-chain.man",
+      "chapter": "§7.2 + §15.3（B6-R17）",
+      "features": ["多级移动链后写当前值 → 编译错误"],
+      "status": "negative",
+      "mode": "check",
+      "expect_error_code": "E-BORROW-CONFLICT"
+    },
+    {
+      "id": "neg-gap03-r18-field-vec",
+      "file": "negative/neg-gap03-r18-field-vec.man",
+      "chapter": "§7.2 + §15.3（B6-R18）",
+      "features": ["字段到字段 Vec 移动后写新元素 → 编译错误"],
+      "status": "negative",
+      "mode": "check",
+      "expect_error_code": "E-BORROW-CONFLICT"
+    },
+    {
+      "id": "neg-gap03-r19-field-array",
+      "file": "negative/neg-gap03-r19-field-array.man",
+      "chapter": "§7.2 + §15.3（B6-R19）",
+      "features": ["字段到字段数组移动后写新元素 → 编译错误"],
       "status": "negative",
       "mode": "check",
       "expect_error_code": "E-BORROW-CONFLICT"

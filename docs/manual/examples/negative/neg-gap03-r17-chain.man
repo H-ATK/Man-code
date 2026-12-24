@@ -1,0 +1,31 @@
+// 反例：R17 多级移动链后写当前值 → 期望 E-BORROW-CONFLICT（B6-R17；教程 §7.2/§15.3）
+// 验证：lanc --check docs/manual/examples/negative/neg-gap03-r17-chain.man 应失败并含 E-BORROW-CONFLICT
+// 说明：a = b; c = a 后 c 持有 &mut x；写 x 应拒（Rust 同）。
+//       旧 a 的 z 与 b 的 p 贷款随旧值丢弃结束，可写（正例见 19-gap03-move-rehome.man）。
+
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+
+struct SP {
+    a: &mut i64,
+    b: &mut i64
+}
+
+fn main() i64 {
+    let mut z: i64 = 1i64
+    let mut w: i64 = 2i64
+    let mut x: i64 = 3i64
+    let mut y: i64 = 4i64
+    let mut p: i64 = 5i64
+    let mut q: i64 = 6i64
+    let mut a = SP(&mut z, &mut w)
+    let mut b = SP(&mut x, &mut y)
+    let mut c = SP(&mut p, &mut q)
+    a = b
+    c = a
+    x = 5i64
+    *c.a = 6i64
+    return 0
+}

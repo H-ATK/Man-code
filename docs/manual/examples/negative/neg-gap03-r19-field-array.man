@@ -1,0 +1,27 @@
+// 反例：R19 字段到字段数组移动后写新元素 → 期望 E-BORROW-CONFLICT（B6-R19；教程 §7.2/§15.3）
+// 验证：lanc --check docs/manual/examples/negative/neg-gap03-r19-field-array.man 应失败并含 E-BORROW-CONFLICT
+// 说明：sa.a = sb.a 后 sa 持有 &mut y1/y2；q = &mut *sa.a[0] 活跃期间写 y1 应拒（Rust 同）。
+//       旧 x1 可写、兄弟下标 y2 可写（正例见 19-gap03-move-rehome.man）。
+
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+
+struct SA {
+    a: [&mut i64; 2]
+}
+
+fn main() i64 {
+    let mut x1: i64 = 1i64
+    let mut x2: i64 = 2i64
+    let mut y1: i64 = 3i64
+    let mut y2: i64 = 4i64
+    let mut sa = SA([&mut x1, &mut x2])
+    let mut sb = SA([&mut y1, &mut y2])
+    sa.a = sb.a
+    let q: &mut i64 = &mut *sa.a[0]
+    y1 = 5i64
+    *q = 6i64
+    return 0
+}

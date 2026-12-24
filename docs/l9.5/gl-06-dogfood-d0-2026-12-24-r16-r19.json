@@ -1,0 +1,188 @@
+{
+    "kind":  "man-dogfood-d0/1",
+    "generated_at":  "2026-12-24T12:18:37.3870721+08:00",
+    "git_head":  "3313171d",
+    "root":  "C:\\Users\\20823\\Desktop\\Man语言开发",
+    "scope":  "GL-06 D0 only: pure in-memory modules under dogfood/editor-core/src; lanc test directory discovery; no GL-08 file/process I/O, no QEMU, no cargo",
+    "lanc":  {
+                 "path":  "C:\\Users\\20823\\Desktop\\Man语言开发\\target\\debug\\lanc.exe",
+                 "mtime":  "2026-12-24T11:53:00.5716450+08:00"
+             },
+    "test_run":  {
+                     "exit":  0,
+                     "passed":  91,
+                     "failed":  0,
+                     "ok_lines":  91,
+                     "failed_lines":  0,
+                     "elapsed_seconds":  100.17,
+                     "output_tail":  [
+                                         "test selection.man::collapse_and_clear_make_empty ... ok",
+                                         "test text_buffer.man::push_and_count ... ok",
+                                         "test text_buffer.man::insert_take_and_reinsert ... ok",
+                                         "test text_buffer.man::delete_and_undo_roundtrip ... ok",
+                                         "test text_buffer.man::undo_is_lifo_for_two_deletes ... ok",
+                                         "test text_buffer.man::pop_and_clear ... ok",
+                                         "test undo_redo.man::set_records_undo_depth ... ok",
+                                         "test undo_redo.man::undo_walks_back_and_redo_walks_forward ... ok",
+                                         "test undo_redo.man::new_set_after_undo_clears_redo_branch ... ok",
+                                         "test undo_redo.man::same_text_and_reset_behaviour ... ok",
+                                         "test undo_redo.man::empty_and_short_texts ... ok",
+                                         "test result: ok. 91 passed; 0 failed"
+                                     ]
+                 },
+    "modules":  [
+                    {
+                        "file":  "command.man",
+                        "lines":  134,
+                        "blank":  11,
+                        "tests":  3,
+                        "test_lines":  67,
+                        "code_lines_approx":  56
+                    },
+                    {
+                        "file":  "command_history.man",
+                        "lines":  361,
+                        "blank":  20,
+                        "tests":  5,
+                        "test_lines":  206,
+                        "code_lines_approx":  135
+                    },
+                    {
+                        "file":  "command_palette.man",
+                        "lines":  319,
+                        "blank":  19,
+                        "tests":  5,
+                        "test_lines":  154,
+                        "code_lines_approx":  146
+                    },
+                    {
+                        "file":  "dispatch.man",
+                        "lines":  231,
+                        "blank":  17,
+                        "tests":  4,
+                        "test_lines":  125,
+                        "code_lines_approx":  89
+                    },
+                    {
+                        "file":  "file_tree.man",
+                        "lines":  358,
+                        "blank":  24,
+                        "tests":  6,
+                        "test_lines":  183,
+                        "code_lines_approx":  151
+                    },
+                    {
+                        "file":  "highlight.man",
+                        "lines":  329,
+                        "blank":  21,
+                        "tests":  6,
+                        "test_lines":  138,
+                        "code_lines_approx":  170
+                    },
+                    {
+                        "file":  "json_scan.man",
+                        "lines":  443,
+                        "blank":  17,
+                        "tests":  5,
+                        "test_lines":  126,
+                        "code_lines_approx":  300
+                    },
+                    {
+                        "file":  "lsp_msg.man",
+                        "lines":  310,
+                        "blank":  20,
+                        "tests":  7,
+                        "test_lines":  176,
+                        "code_lines_approx":  114
+                    },
+                    {
+                        "file":  "lsp_session.man",
+                        "lines":  341,
+                        "blank":  23,
+                        "tests":  5,
+                        "test_lines":  192,
+                        "code_lines_approx":  126
+                    },
+                    {
+                        "file":  "multi_cursor.man",
+                        "lines":  386,
+                        "blank":  21,
+                        "tests":  5,
+                        "test_lines":  193,
+                        "code_lines_approx":  172
+                    },
+                    {
+                        "file":  "outline.man",
+                        "lines":  296,
+                        "blank":  18,
+                        "tests":  5,
+                        "test_lines":  134,
+                        "code_lines_approx":  144
+                    },
+                    {
+                        "file":  "path_util.man",
+                        "lines":  338,
+                        "blank":  14,
+                        "tests":  5,
+                        "test_lines":  110,
+                        "code_lines_approx":  214
+                    },
+                    {
+                        "file":  "range_edit.man",
+                        "lines":  257,
+                        "blank":  16,
+                        "tests":  5,
+                        "test_lines":  151,
+                        "code_lines_approx":  90
+                    },
+                    {
+                        "file":  "search.man",
+                        "lines":  306,
+                        "blank":  17,
+                        "tests":  5,
+                        "test_lines":  164,
+                        "code_lines_approx":  125
+                    },
+                    {
+                        "file":  "search_replace.man",
+                        "lines":  211,
+                        "blank":  11,
+                        "tests":  5,
+                        "test_lines":  127,
+                        "code_lines_approx":  73
+                    },
+                    {
+                        "file":  "selection.man",
+                        "lines":  293,
+                        "blank":  24,
+                        "tests":  5,
+                        "test_lines":  141,
+                        "code_lines_approx":  128
+                    },
+                    {
+                        "file":  "text_buffer.man",
+                        "lines":  196,
+                        "blank":  18,
+                        "tests":  5,
+                        "test_lines":  122,
+                        "code_lines_approx":  56
+                    },
+                    {
+                        "file":  "undo_redo.man",
+                        "lines":  246,
+                        "blank":  18,
+                        "tests":  5,
+                        "test_lines":  158,
+                        "code_lines_approx":  70
+                    }
+                ],
+    "totals":  {
+                   "modules":  18,
+                   "lines":  5355,
+                   "blank":  329,
+                   "test_lines":  2667,
+                   "code_lines_approx":  2359,
+                   "tests":  91
+               },
+    "ok":  true
+}

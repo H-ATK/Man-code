@@ -42,6 +42,17 @@
 
 **结论**：文档↔源码无 fail 级漂移；**R-03/R-11 待 Lead/设计 owner 决定**；`binary_stale` 待 R16 重建后复跑确认；**不宣称 0 warn**；契约状态以本次证据为准（14 章/计划旧“0 fail / 0 warn”已更新）。**不改 18/03/核心；不宣称 Gate-L 通过/发布**。
 
+## 0.2 2026-12-24 12:1x 复核（十二期；R19 完成 / R20 已提交；不改 18/核心）
+
+> 触发：D154/task-33；只读复跑（`-CheckOnly` + 证据落 `docs/l9.5`）；**未改 18/03/核心**；证据：`gl-07-contract-diff-2026-12-24-r16-r19.{md,json}`、`gl-07-bi-contract-2026-12-24-r16-r19.{md,json}`；`lanc` 用现有 `target/debug/lanc.exe`（mtime 2026-12-24 11:53:00；未重建）。
+
+| 契约面 | 2026-12-24 07:38（十一期） | **2026-12-24 12:18（十二期）** | 说明 |
+|---|---|---|---|
+| `contract-all -CheckOnly` | 0 fail / 2 warn / 5 info | **0 fail / 2 warn / 5 info（PASS；exit 0）** | areas：diagnostics 102 codes/28 extras/0 missing PASS；attrs PASS；keywords PASS；cli PASS |
+| `contract-bi -CheckOnly` | 0 fail / 1 warn / 3 info | **0 fail / 1 warn / 3 info（PASS；exit 0）** | warn=`hashmap_entries`（03↔18 §7）→ R-11；info 同前 |
+
+**当前 warn**：①`termcheck` 不在 `--help`（R-03，仍在）；②`binary_stale`：本次 `lanc`（11:53:00）早于最新 crate 源（11:54:48，R20 收尾）→ 瞬态，待重建/CI 后重跑应消失（本线未重建）；③bi `hashmap_entries` 仅在 03 不在 18 §7（R-11，仍在）。**结论**：无 fail 级漂移；**不宣称 0 warn**；R-03/R-11 待 Lead/设计 owner；R20 不属本次契约/手册范围。
+
 ## 0. 结果对照（修复前 → 修复后）
 
 | 契约面 | 修复前 fail | 修复后 fail | 修复后 warn | info | 来源 |

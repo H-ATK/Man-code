@@ -1,7 +1,8 @@
-# Gate-L Dogfood 报告（GL-06）— 阶段收口：D0–D0.8；**结论：GL-06 未完成**
+﻿# Gate-L Dogfood 报告（GL-06）— 阶段收口：D0–D0.8；**结论：GL-06 未完成**
 
 > 角色：并行 AI-1 `docs-delivery`（task-4/5/8/10/11/13/16；2026-12-22）｜**状态：🟡 阶段收口报告；GL-06 未完成；不得作为 Gate-L 通过证据**。
 > **2026-12-23 17:35 恢复同步**：清单冻结/HOLD 解除；**D112/D113 为 Pure 1.0 设计稿（未实现），不属 GL-06/GL-08**；QEMU CI Stage 2 已接（B5-R1）；F-04 带限制关闭（真机/arm64/物理仍 ENV_BLOCKED）；**本报告仍为 D0–D0.8 阶段收口，GL-06 未完成；最终版待 D1–D4/GL-08；未重跑 dogfood**。
+> **2026-12-24 12:1x 核对（D154/task-33；十二期）**：按“只读核对/不堆行”复跑 `dogfood/editor-core/verify.ps1` → **18 模块 / 91 tests / 5,355 行（测试 2,667 / 代码+注释 ≈2,359 / 空行 329）PASS**（证据 `docs/l9.5/gl-06-dogfood-d0-2026-12-24-r16-r19.json`）；**未新增模块/测试**（D0.8 已停；GL-08 未落；不堆行）；**GL-06 仍未完成**（D1/D4/10k/双端/DAP/最终报告；R-09）；当前总状态（29FI 27/2、B04/IR-41 P1、v22/v23、R16–R19/R20 已提交、C+3 冻结、D153 图标未接入）不改变 GL-06 结论；B6/GAP-03 不属 GL-06 判定。
 > **2026-12-24 07:3x 核对（D142/task-26；十一期）**：按“只读核对/可安全扩展纯内存测试（不堆行）”要求复跑 `dogfood/editor-core/verify.ps1` → **18 模块 / 91 tests / 5,355 行（测试 2,667 / 代码+注释 ≈2,359 / 空行 329）PASS**（证据 `docs/l9.5/gl-06-dogfood-d0-2026-12-24.json`）；**未新增模块/测试**（D0.8 已明确“行数过 5k 但未完成”，不再为行数加模块；GL-08 G8-1/G8-2 未落，纯内存扩展不推进 GL-06 判定）；**GL-06 仍未完成**（D1 文件 I/O、D4 LSP stdio、10k 性能/内存、双端、DAP、最终报告 D5；R-09）；当前总状态（H3/E02 EXECUTED、IR-24 CLOSED、29FI 23/6/0/0、readiness 4/24/0/4/1/0、B6-R15 完成/R16 在途）不改变 GL-06 结论；D112/D113 仍设计稿未实现。
 > 位置：`docs/l7/dogfood-report.md`（`docs/l7/dogfood-plan.md` 约定的 Gate-L 证据位置；本文件为 **D0–D0.8 阶段收口**，D1–D4 之后需出**最终版**）。
 > 关联：`docs/l7/dogfood-plan.md`、`dogfood/editor-core/README.md`、`dogfood/editor-core/verify.ps1`、`docs/l9.5/gl-06-dogfood-d0-2026-12-22.{md,json}`、`docs/l9.5/gl-06-d0-findings-routing-2026-12-22.md`、`docs/l9.5/parallel-docs-requests-2026-12-22.md` R-09/R-10。

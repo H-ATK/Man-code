@@ -1,0 +1,27 @@
+// 反例：R18 字段到字段 Vec 移动后写新元素 → 期望 E-BORROW-CONFLICT（B6-R18；教程 §7.2/§15.3）
+// 验证：lanc --check docs/manual/examples/negative/neg-gap03-r18-field-vec.man 应失败并含 E-BORROW-CONFLICT
+// 说明：sa.v = sb.v 后 sa 持有 &mut b；q = &mut *sa.v[0] 活跃期间写 b 应拒（Rust 同）。
+//       旧 a 可写；sa 最后一次使用后写 b 允许（正例见 19-gap03-move-rehome.man）。
+
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+
+struct SV {
+    v: Vec<&mut i64>
+}
+
+fn main() i64 {
+    let mut a: i64 = 1i64
+    let mut b: i64 = 2i64
+    let mut sa = SV(vec_new())
+    vec_push(sa.v, &mut a)
+    let mut sb = SV(vec_new())
+    vec_push(sb.v, &mut b)
+    sa.v = sb.v
+    let q: &mut i64 = &mut *sa.v[0]
+    b = 5i64
+    *q = 6i64
+    return 0
+}

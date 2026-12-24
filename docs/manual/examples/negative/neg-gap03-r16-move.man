@@ -1,0 +1,23 @@
+// 反例：R16 Vec 移动后写“新”元素 → 期望 E-BORROW-CONFLICT（B6-R16；教程 §7.2/§15.3）
+// 验证：lanc --check docs/manual/examples/negative/neg-gap03-r16-move.man 应失败并含 E-BORROW-CONFLICT
+// 说明：v = w 后 v 持有 &mut b；q = &mut *v[0] 活跃期间写 b 应拒（Rust 同）。
+//       旧 a 可写、q 最后一次使用后再写 b 是允许的（正例见 19-gap03-move-rehome.man）。
+
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+
+fn main() i64 {
+    let mut a: i64 = 1i64
+    let mut b: i64 = 2i64
+    let mut v: Vec<&mut i64> = vec_new()
+    vec_push(v, &mut a)
+    let mut w: Vec<&mut i64> = vec_new()
+    vec_push(w, &mut b)
+    v = w
+    let q: &mut i64 = &mut *v[0]
+    b = 5i64
+    *q = 6i64
+    return 0
+}

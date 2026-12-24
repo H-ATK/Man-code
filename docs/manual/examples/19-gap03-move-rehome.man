@@ -1,0 +1,123 @@
+// 19-gap03-move-rehome.man -- GAP-03 移动/字段移动重挂（B6-R16–R19；教程 §7.2/§15.3）
+// 状态：✅ 当前可用（2026-12-24 实测，见 docs/l9.5/gl-05-manual-verify-2026-12-24-r16-r19.json）
+// 运行：lanc --run docs/manual/examples/19-gap03-move-rehome.man
+// 预期 stdout（1 行）：r16=6,5 r17=6,5,7 r18=7,5,1 r19=6,5,4 r19b=5,1
+// 说明：只演示 R16–R19 已实现的“旧值贷款结束（旧 a/z/p/x1 可写）/ 新值贷款保留到目标最后一次使用”
+//       正例（Rust NLL 同）；各节写新 b/x/y 与读旧值都在 q/目标最后一次使用之后。
+//       每轮各自一个函数（r16/r17/r18/r19/r19b）；同函数内跨轮混用（如先借用某 Vec 元素再做R18）
+//       当前 lanc 可能出现保守误报（已记观察/请求，待主线分诊），本示例不作为该死角的保证。
+//       写新值仍被拒的负例见 negative/neg-gap03-r16-move.man、neg-gap03-r17-chain.man、
+//       neg-gap03-r18-field-vec.man、neg-gap03-r19-field-array.man；R20 在途不写入本示例。
+
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+
+struct SP {
+    a: &mut i64,
+    b: &mut i64
+}
+
+struct SV {
+    v: Vec<&mut i64>
+}
+
+struct SA {
+    a: [&mut i64; 2]
+}
+
+fn r16() i64 {
+    // R16：v = w（Vec 移动）→ v 持有 &mut b；旧 a 贷款结束（可写）；q/v 死后 b 可读
+    let mut a: i64 = 1i64
+    let mut b: i64 = 2i64
+    let mut v: Vec<&mut i64> = vec_new()
+    vec_push(v, &mut a)
+    let mut w: Vec<&mut i64> = vec_new()
+    vec_push(w, &mut b)
+    v = w
+    let q: &mut i64 = &mut *v[0]
+    a = 5i64
+    *q = 6i64
+    let vb: i64 = b
+    print("r16=@{vb},@{a} ")
+    return 0
+}
+
+fn r17() i64 {
+    // R17：多级移动链 a=b; c=a → c 只重挂当前值（x）；旧 a 的 z 与 b 的 p 贷款已结束
+    let mut z: i64 = 1i64
+    let mut ww: i64 = 2i64
+    let mut x: i64 = 3i64
+    let mut y: i64 = 4i64
+    let mut p: i64 = 5i64
+    let mut qq: i64 = 6i64
+    let mut a2 = SP(&mut z, &mut ww)
+    let mut b2 = SP(&mut x, &mut y)
+    let mut c = SP(&mut p, &mut qq)
+    a2 = b2
+    c = a2
+    z = 5i64
+    p = 7i64
+    *c.a = 6i64
+    print("r17=@{x},@{z},@{p} ")
+    return 0
+}
+
+fn r18() i64 {
+    // R18：字段到字段 Vec 移动 sa.v=sb.v → sa 持有 &mut b；旧 a 可写；sa 最后使用后 b 可写
+    let mut a3: i64 = 1i64
+    let mut b3: i64 = 2i64
+    let mut sa = SV(vec_new())
+    vec_push(sa.v, &mut a3)
+    let mut sb = SV(vec_new())
+    vec_push(sb.v, &mut b3)
+    sa.v = sb.v
+    let q3: &mut i64 = &mut *sa.v[0]
+    a3 = 5i64
+    *q3 = 6i64
+    let n3: u64 = vec_len(sa.v)
+    b3 = 7i64
+    print("r18=@{b3},@{a3},@{n3} ")
+    return 0
+}
+
+fn r19() i64 {
+    // R19：字段到字段数组移动 sa.a=sb.a → sa 持有 &mut y1/y2；旧 x1 可写；q/v 死后 y1/y2 可读
+    let mut x1: i64 = 1i64
+    let mut x2: i64 = 2i64
+    let mut y1: i64 = 3i64
+    let mut y2: i64 = 4i64
+    let mut sc = SA([&mut x1, &mut x2])
+    let mut sd = SA([&mut y1, &mut y2])
+    sc.a = sd.a
+    let q4: &mut i64 = &mut *sc.a[0]
+    x1 = 5i64
+    *q4 = 6i64
+    let v4: i64 = y1
+    let v5: i64 = y2
+    print("r19=@{v4},@{x1},@{v5} ")
+    return 0
+}
+
+fn r19b() i64 {
+    // R19 兄弟下标：q 借用 a[0]（y1）期间写兄弟 a[1]（y2）仍允许；旧 x1 也可写
+    let mut x1b: i64 = 1i64
+    let mut x2b: i64 = 2i64
+    let mut y1b: i64 = 3i64
+    let mut y2b: i64 = 4i64
+    let mut se = SA([&mut x1b, &mut x2b])
+    let mut sf = SA([&mut y1b, &mut y2b])
+    se.a = sf.a
+    let q5: &mut i64 = &mut *se.a[0]
+    y2b = 5i64
+    *q5 = 6i64
+    let v6: i64 = y2b
+    print("r19b=@{v6},@{x1b}")
+    return 0
+}
+
+fn main() i64 {
+    let s: i64 = r16() + r17() + r18() + r19() + r19b()
+    return s
+}
