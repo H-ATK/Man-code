@@ -421,3 +421,7 @@ powershell -NoProfile -ExecutionPolicy Bypass -File scripts\install-verify-artif
 ### 5.21bc C+4 final 证据（2026-12-24 18:1x；D176）
 
 - `verify-c4-linux-2026-12-24.{md,json}`、`verify-c4-final-2026-12-24.{md,json}`、`verify-ir43-repro-2026-12-24.{md,json}`、`verify-c4-p20b-*`、`verify-c4-audit-*`；raw `Man大文件/c4-linux-results/`、`b04-c4-p20b-results/`、`candidate-c4-7539ff37/`；脚本 `scripts/verify-ir43-repro.ps1`、`scripts/verify-ir43-cases/`、`scripts/verify-c4-linux-*`。**C+4 证据齐（P20b+图标 4/4；audit 24/24；Linux 43/0/1；IR-43 复现 C1–C3 FN/L1 拒）但含 IR-43 [P0] → 不可验收/非 release-ready/不可关闭；final DEFERRED；不重打；P0 不 waiver；不发布；L2**。
+
+### 5.21bd IR-45 R25 residual 证据（2026-12-24 19:4x；task-58）
+
+- `verify-ir45-repro-2026-12-24.{md,json}`、`verify-ir45-r12-{r25,r24}.json`、`verify-ir45-rust-results.json`、`scripts/verify-ir45-repro.ps1`、`scripts/verify-ir45-cases/`（28）、`scripts/verify-ir45-rust-cases/`（25）；raw `Man大文件/ir45-verify-2026-12-24/`。R25 部分修复（9/9 拒；N5 residual 4/4 FN）；R24 基线 FN 7 类；R26 待提交/门/CI/回填后复核；IR-45 OPEN；C+4 不涉及；不代签/不关闭；L2。

@@ -1,0 +1,28 @@
+﻿#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+struct SV {
+    v: Vec<&mut i64>
+}
+struct SV2 {
+    v: Vec<&mut i64>
+}
+struct Inner {
+    v: Vec<&mut i64>
+}
+struct Outer {
+    i: Inner
+}fn main() i64 {
+    let mut b3: i64 = 2i64
+    let mut flag: bool = true
+    let mut sb = SV(vec_new())
+    vec_push(sb.v, &mut b3)
+    let mut o = Outer(Inner(vec_new()))
+    if flag { o.i = Inner(sb.v) }
+    let q: &mut i64 = &mut *o.i.v[0]
+    b3 = 5i64
+    *q = 6i64
+    return 0
+}
+

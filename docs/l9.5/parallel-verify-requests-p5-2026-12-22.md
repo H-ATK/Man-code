@@ -445,3 +445,11 @@
 - **Linux clean VM PASS 43/0/1**（QEMU TCG/Ubuntu 24.04.5；phase1 在线 staging→phase2 `-nic none`；tar/deb/install.sh 安装/卸载/零残留/SBOM/sums；rpm NOTE/ENV；`verify-c4-linux-2026-12-24.*`；raw `Man大文件/c4-linux-results/`）。
 - **IR-43 [P0] 独立复现**：C+4 pinned portable lanc `377eba05…` → C1/C2/C3 rc=0（UNSOUND_FN）；L1 rc=1 E-BORROW-CONFLICT；A/B 对照符合；rustc 1.100.1 C1–C3 E0506、L1 E0499+E0506；`verify-ir43-repro-2026-12-24.*`；未用 target/debug（R23 WIP）。
 - **结论：C+4 证据已齐（P20b+图标 4/4；audit 24/24；Linux 43/0/1；IR-43 复现）但含 IR-43 [P0] → 不可验收/非 release-ready/不可关闭；final DEFERRED；不重打；P0 不 waiver；不发布**；29FI 28/1（事实证据；C+3 旧 B04 PARTIAL 保留）；readiness c3 4/24；C+4 独立 4/24；v29 44/CLOSED 27/OPEN 8（P0 4）；IR-44 CLOSED_BY_REVIEW；C+3 冻结/C+2 只读；R20 HOLD；R23 修复不进 C+4；待 independent/Lead；L2；不代签。
+
+### IR45-R25（verify；2026-12-24 19:4x；task-58；R25 residual）
+
+- **R25 `57e69437` 部分修复 IR-45 [P0]**：独立临时构建（`git archive`+cargo，R25 rebuild sha `d1727035…`；R24 rebuild `21d77589…`）：**A/B/G1–G5 9/9 拒**（E-BORROW-CONFLICT）；**13/13 对照允**；R24 回归 old 允/new 拒；R25 `borrow_soundness` **67/67**；R-12 **11/11**；Rust 1.100.1 9/9 **E0506**。
+- **R24 基线 FN 7 类**（A1/B1/G1/G2/G3/G4/G5；A2/G3b 在 R24 已拒；与 P23/v31 一致）；R24 N5 4/4 FN。
+- **N5 residual**：N5/N5a/N5b/N5c 在 R25 rebuild **4/4 exit0=FN**（Rust 4/4 E0506；K8–K12 对照允）→ **R25 只是部分修复；IR-45 保持 OPEN**；R26 WIP 修 N5 族（未提交；verify 未构建）→ 待 R26 提交/门/CI/回填后复核 N5 拒 + 回归。
+- **R25 门/CI**：门 848.2s/1799/0/6/146+QEMU 8/8（R25 记录；verify 未重跑）；CI `51573236079` **success**（4 job 绿；该 head 仅 `ci`；release 未触发；`releases=[]`）；回填 `1eac7c22` docs-only；C+4 不含 R23–R26、仍冻结/deferred/不重打/不发布；C+3/C+2 不动；R20 HOLD；不发布/P0 不 waiver/L2；不代签/不关闭 IR-45。
+- 证据：`verify-ir45-repro-2026-12-24.{md,json}`、`verify-ir45-r12-{r25,r24}.json`、`verify-ir45-rust-results.json`；raw `Man大文件\ir45-verify-2026-12-24\`（62 文件+SHA）；脚本 `scripts/verify-ir45-repro.ps1`、`scripts/verify-ir45-cases/`（28）、`scripts/verify-ir45-rust-cases/`（25）。

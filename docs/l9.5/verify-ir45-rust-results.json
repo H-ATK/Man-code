@@ -1,0 +1,157 @@
+{
+  "A1_cond_field_move_b3_write.rs": {
+    "rc": 1,
+    "codes": [
+      "E0506"
+    ],
+    "first_error": "error[E0506]: cannot assign to `b3` because it is borrowed"
+  },
+  "A2_cond_field_move_c3_write.rs": {
+    "rc": 1,
+    "codes": [
+      "E0506"
+    ],
+    "first_error": "error[E0506]: cannot assign to `c3` because it is borrowed"
+  },
+  "B1_cond_vec_move_b3_write.rs": {
+    "rc": 1,
+    "codes": [
+      "E0506"
+    ],
+    "first_error": "error[E0506]: cannot assign to `b3` because it is borrowed"
+  },
+  "G1_cond_single_field_old_d3_write.rs": {
+    "rc": 1,
+    "codes": [
+      "E0506"
+    ],
+    "first_error": "error[E0506]: cannot assign to `d3` because it is borrowed"
+  },
+  "G2_cond_array_two_branch_y1_write.rs": {
+    "rc": 1,
+    "codes": [
+      "E0506"
+    ],
+    "first_error": "error[E0506]: cannot assign to `y1` because it is borrowed"
+  },
+  "G3_cond_agg_two_branch_x_write.rs": {
+    "rc": 1,
+    "codes": [
+      "E0506"
+    ],
+    "first_error": "error[E0506]: cannot assign to `x` because it is borrowed"
+  },
+  "G3b_cond_agg_two_branch_g_write.rs": {
+    "rc": 1,
+    "codes": [
+      "E0506"
+    ],
+    "first_error": "error[E0506]: cannot assign to `g` because it is borrowed"
+  },
+  "G4_cond_agg_single_old_z_write.rs": {
+    "rc": 1,
+    "codes": [
+      "E0506"
+    ],
+    "first_error": "error[E0506]: cannot assign to `z` because it is borrowed"
+  },
+  "G5_cond_agg_use_move_old_write.rs": {
+    "rc": 1,
+    "codes": [
+      "E0506"
+    ],
+    "first_error": "error[E0506]: cannot assign to `z` because it is borrowed"
+  },
+  "K1_cond_field_q_only_allow.rs": {
+    "rc": 0,
+    "codes": [],
+    "first_error": ""
+  },
+  "K2_cond_field_q_dead_write_allow.rs": {
+    "rc": 0,
+    "codes": [],
+    "first_error": ""
+  },
+  "K3_cond_field_unrelated_allow.rs": {
+    "rc": 0,
+    "codes": [],
+    "first_error": ""
+  },
+  "G4b_cond_agg_single_q_only.rs": {
+    "rc": 0,
+    "codes": [],
+    "first_error": ""
+  },
+  "K7_cond_multi_push_q_only_allow.rs": {
+    "rc": 0,
+    "codes": [],
+    "first_error": ""
+  },
+  "R24_reg_old_a3_allow.rs": {
+    "rc": 1,
+    "codes": [
+      "E0506"
+    ],
+    "first_error": "error[E0506]: cannot assign to `a3` because it is borrowed"
+  },
+  "R24_reg_new_b3_reject.rs": {
+    "rc": 1,
+    "codes": [
+      "E0506"
+    ],
+    "first_error": "error[E0506]: cannot assign to `b3` because it is borrowed"
+  },
+  "N5_cond_field_agg_rhs_first_write.rs": {
+    "rc": 1,
+    "codes": [
+      "E0506"
+    ],
+    "first_error": "error[E0506]: cannot assign to `b3` because it is borrowed"
+  },
+  "N5a_single_field_agg_rhs_first_write.rs": {
+    "rc": 1,
+    "codes": [
+      "E0506"
+    ],
+    "first_error": "error[E0506]: cannot assign to `b3` because it is borrowed"
+  },
+  "N5b_cond_agg_local_with_field_proj_first_write.rs": {
+    "rc": 1,
+    "codes": [
+      "E0506"
+    ],
+    "first_error": "error[E0506]: cannot assign to `b3` because it is borrowed"
+  },
+  "N5c_cond_outer_agg_agg_rhs_first_write.rs": {
+    "rc": 1,
+    "codes": [
+      "E0506"
+    ],
+    "first_error": "error[E0506]: cannot assign to `b3` because it is borrowed"
+  },
+  "K8_cond_field_agg_q_dead_write_allow.rs": {
+    "rc": 0,
+    "codes": [],
+    "first_error": ""
+  },
+  "K9_cond_field_agg_q_only_allow.rs": {
+    "rc": 0,
+    "codes": [],
+    "first_error": ""
+  },
+  "K10_cond_agg_field_proj_q_dead_allow.rs": {
+    "rc": 0,
+    "codes": [],
+    "first_error": ""
+  },
+  "K11_cond_nested_outer_q_dead_allow.rs": {
+    "rc": 0,
+    "codes": [],
+    "first_error": ""
+  },
+  "K12_cond_agg_field_proj_q_only_allow.rs": {
+    "rc": 0,
+    "codes": [],
+    "first_error": ""
+  }
+}
