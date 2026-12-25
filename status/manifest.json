@@ -1,6 +1,6 @@
 {
   "stage": "**暂停中（D191；用户 2026-12-25 09:10：其他所有 AI 本轮结束后暂停；恢复需用户明确）**；B7 19/40=47.5%；R1–R18 收口/IR-48..62 CLOSED；R19 aa2cdc55 提交/门过；IR-63 OPEN（v39 63/CLOSED 46/OPEN 8；P0 4：IR-01/02/03/63；P2 4；P0 25/21 闭）；R19 CI run 51700005618 success + 回填完成；R19 未独立复核（P28/verify 待恢复）；R20–R40 暂停；docs task-73 0d200df3（Lead 收尾）；verify task-72 f8274337；P27 b4dd78e5；docs/verify/independent/repair 已暂停；token-slim：AGENTS 13.2KB、HANDOFF ~4.4KB、manifest ~27KB；C+4 冻结/C+5=A；D185/D186；D179/D180/GAP-35；无发布；P0 不 waiver；L2；Gate-L 未过；1.0 未完成",
-  "updated_at": "2026-12-25T11:05:00+08:00",
+  "updated_at": "2026-12-25T11:30:00+08:00",
   "tests": 1821,
   "commit": "c5f02341",
   "release_status": "NO_RELEASED_VERSION（尚无任何已发布版本；当前开发主线=未来 1.0 本体；1.0 = Gate-L + 其余设计清单项（服务器线已删除 D108；其余无排除项；Xtensa Tier3 不入 must；D112 默认应用/白名单入 1.0；自研浏览器为后续新项、非既有清单排除）；1.0 是未来目标版本/内部验收名；Gate-L 未过；发布由用户决定）",
@@ -269,5 +269,12 @@
     "not_covered": "in-process cheats/injection/aimbot/wallhack; kernel/driver/hypervisor/DMA/physical; user-authorized debug",
     "status": "recorded; Pure slow/paused; no implementation; await user scope/resume",
     "docs": "19 §5.15 D192; Pure 20 protected session/vendor anti-cheat (P3/W2; D103 1.0 deferred; not BOMB must; unimplemented); D192 is memory access-control baseline, not a replacement; open-source trust via official signed/measured/remote attestation (20 §4/5/7); general apps no anti-cheat/DRM promise retained"
+  },
+  "d193": {
+    "scope": "Pure + Windows dual-boot dual-mode; two kernels separated by reboot; default Pure; Windows mode = real Windows for Windows software/single-player games; Pure native first",
+    "online_games": "Pure native only vendor interface/protected session (20); vendor adapts or not supported; Windows mode is full Windows, user-installed online games not a Pure compatibility promise; blocking online games in Windows mode needs separate policy (pending)",
+    "disk": "separate system partitions required; target ESP(shared)+OS-A+OS-B+Recovery+Data+Windows(Pure no write/BitLocker untouched)+optional shared data; single disk 4-6 partitions/resize risk; second disk recommended; installer/P4 unimplemented",
+    "status": "design only; no implementation; no 1.0/BOMB change; Pure slow/paused",
+    "docs": "19 §5.16 D193; Pure 13 target layout; 03 installer P4; 04 Gate-S excludes FS/installer/partition; 20 protected session"
   }
 }
