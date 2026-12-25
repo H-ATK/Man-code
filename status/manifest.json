@@ -1,6 +1,6 @@
 {
   "stage": "**工作中（B8 R1–R40 重启；用户「重新开40轮」；B7 归档 29/40；B8 1/40（R1 收口：CI `51802269662` success + 回填 `99f4a573` CI success）；IR-68/69/70/71/72 候选；v43 67/OPEN 7（P0 3；P2 4）；closed 52；FIXED 4/PARTIAL 4；P0 29/26 闭；R24–R28 批待 P30；不预判 v44）**；B8-R1：**IR-73 候选——`&mut` 引用参数多实参别名（R1/P16 拒；T1 `sh2(a,*a)` FP 修；T2/T3/T4 拒；R3/R4/R10/P15 允）；borrow 100；测试 1832；R-12 11/11；门 937.3s/1832；CI `51802269662` success + 回填 `99f4a573`**；B8 台账 `docs/l9.5/mainline-40-rounds-2026-12-25-b8.md`；B7 归档（R1–R29 收口；R30–R40 未跑）；用户新指令续接；D178 C+4 冻结/C+5=A；D185/D186；D180/GAP-35；repair task-63 完成 202c1efe；无发布/P0 不 waiver/L2；Gate-L 未过；1.0 未完成",
-  "updated_at": "2026-12-25T23:25:19+08:00",
+  "updated_at": "2026-12-25T23:25:49+08:00",
   "tests": 1832,
   "commit": "c5f02341",
   "release_status": "NO_RELEASED_VERSION（尚无任何已发布版本；当前开发主线=未来 1.0 本体；1.0 = Gate-L + 其余设计清单项（服务器线已删除 D108；其余无排除项；Xtensa Tier3 不入 must；D112 默认应用/白名单入 1.0；自研浏览器为后续新项、非既有清单排除）；1.0 是未来目标版本/内部验收名；Gate-L 未过；发布由用户决定）",
@@ -257,10 +257,10 @@
     "paused": true
   },
   "pause": {
-    "status": "LIFTED by user (B8 restart instruction, 2026-12-25 23:0x)",
+    "status": "GOAL PAUSED (harness phase paused) — user instruction to restart B8 received; model cannot resume paused goal; user must resume/click continue in GUI for B8 R2-R40 auto-continuation",
     "user": "先清除后台准备好的待发送目标轮次。然后重新开40轮并每轮结束后自动继续下一轮。就是说重新从第一轮开始跑。跑40轮。继续",
-    "scope": "clear pending scheduled targets (0 scheduled tasks); archive B7 (R1-R29, 29/40; R30-R40 not run); start B8 R1-R40 from round 1; auto-continue each round; Lead to record D-decision",
-    "state": "B8 R1 starting; B7 archived 29/40; R24-R28 batch ready for P30; IR-68..72 candidates; v43 67/OPEN 7"
+    "scope": "scheduled tasks 0; B7 archived 29/40; B8 R1-R40 from round 1; B8-R1 done; goal edited to B8 (maxGoalRounds 68; roundsStarted 28); resume blocked by policy",
+    "state": "B8 R1 done (IR-73 candidate; gate 937.3s/1832; CI success); B8 R2-R40 pending user goal resume"
   },
   "d191": {
     "pause": "user 2026-12-25 09:10; other AIs pause after current round; resume user explicit",
