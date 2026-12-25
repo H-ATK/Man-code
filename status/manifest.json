@@ -1,6 +1,6 @@
 {
   "stage": "**工作中（D201；B7 22/40=55%；R21/R22 提交/门过；IR-63/64/65/66 OPEN/v41；R22 CI in_progress/回填待；P29 待 R23–R24；R23–R24 待）**；R21 52274c2c/IR-65、R22 f5dea3b0/IR-66；P29 R21/R22 复核通过（未 commit；等 R23–R24）；v41 66/CLOSED 46/OPEN 11（P0 7：IR-01/02/03/63/64/65/66；P2 4；P0 28/21 闭）；B7 22/40=55%；R23–R24 待；docs 待 R21–R24 批；verify task-78 加 R21/R22；C+4 冻结/C+5=A；D193–D200/设计 26/27；D185/D186；D180/GAP-35；无发布/P0 不 waiver/L2；Gate-L 未过；1.0 未完成",
-  "updated_at": "2026-12-25T14:20:00+08:00",
+  "updated_at": "2026-12-25T14:07:08+08:00",
   "tests": 1824,
   "commit": "c5f02341",
   "release_status": "NO_RELEASED_VERSION（尚无任何已发布版本；当前开发主线=未来 1.0 本体；1.0 = Gate-L + 其余设计清单项（服务器线已删除 D108；其余无排除项；Xtensa Tier3 不入 must；D112 默认应用/白名单入 1.0；自研浏览器为后续新项、非既有清单排除）；1.0 是未来目标版本/内部验收名；Gate-L 未过；发布由用户决定）",
@@ -136,14 +136,14 @@
     "docs_r20_r24": "task-80 completed; d3f30f18; R20 correction 10+5/G5/G7; HTML 339,516/781bc71d; archive 19; R21-R24 pending",
     "docs_r21_r24": "next docs batch after R21-R24: R21/IR-65, R22/IR-66, R20/R21/R22 closure? no; correct R22 report wording; R23-R24 pending",
     "repair_install_update": "task-62 completed 1f793719; GAP-35 OPEN",
-    "mainline": "R21 52274c2c gate + CI 51727863991 success + backfill (IR-65 candidate); R22 gate passed (IR-66 candidate; borrow 92; tests 1824); R22 CI pending; R23 next"
+    "mainline": "R21 52274c2c gate + CI 51727863991 success + backfill (IR-65 OPEN); R22 f5dea3b0 gate 1088.0s/1824 (IR-66 OPEN; CI run 51735550568 linux-full failure = manc audit flake; rerun pending); R23 next"
   },
   "b7": {
-    "status": "B7 22/40=55%; R20 closed? IR-63/64 OPEN; R21 52274c2c/IR-65 (gate 902.3s/1823; CI 51727863991 success; backfill merged R22 f5dea3b0); R22 f5dea3b0/IR-66 (gate 1088.0s/1824; CI 51735550568 in_progress; backfill pending); P29 R21/R22 reviewed (uncommitted; awaiting R23-R24); R23-R24 pending; IR-63/64/65/66 OPEN; no v42; no release/P0 waiver/L2",
+    "status": "B7 22/40=55%; R1-R18 closed; R19 partial (IR-63 OPEN); R20 e59bfca9 gate/CI/backfill (IR-64 OPEN); R21 52274c2c gate 902.3s/1823 + CI 51727863991 success + backfill (IR-65 OPEN); R22 f5dea3b0 gate 1088.0s/1824 (IR-66 OPEN; CI run 51735550568 linux-full failure = manc audit flake u64...; rerun pending); v41 66/CLOSED46/OPEN11 (P0 7; P2 4; P0 28/21 closed); R21-R24 pending; no release/P0 not waived/L2",
     "rounds_done": 22,
     "rounds_total": 40,
     "current_round": 22,
-    "state": "R21/R22 committed/gated; R21 CI success; R22 CI in progress; IR-65/66 OPEN; P29 awaiting R23-R24",
+    "state": "R22 gate passed; CI run 51735550568 linux-full failure (manc audit flake, unrelated); rerun pending; R21/R22 unreviewed (verify task-78 checked; P29 pending); R23 next",
     "open_batch": [
       "IR-63",
       "IR-64",
@@ -344,16 +344,16 @@
   },
   "r21": {
     "commit": "52274c2c",
-    "candidate": "IR-65",
+    "candidate": "IR-65 OPEN (P0; D201; v41 66/CLOSED46/OPEN11; P0 7; P0 28/21 closed)",
     "gate": "902.3s/1823/0/6/146+QEMU8/8",
     "ci": "success (run 51727863991; 4 job green; ci only)",
-    "review": "unreviewed; P29 R20 passed",
-    "backfill": "this commit (with R22)"
+    "review": "not independently reviewed; verify task-78 checked (N6/N7 extra; M5 Rust E0502)",
+    "backfill": "f5dea3b0 (R22 commit)"
   },
   "r22": {
-    "candidate": "IR-66",
+    "candidate": "IR-66 OPEN (P0; D201; v41)",
     "gate": "1088.0s/1824/0/6/146+QEMU8/8",
-    "ci": "pending",
+    "ci": "run 51735550568: linux-full failure (manc audit u64_values_are_compared_as_unsigned; P-18 flake family; unrelated); ubuntu/arm success; windows pending; rerun pending",
     "borrow": 92,
     "tests": 1824,
     "review": "unreviewed"

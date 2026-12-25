@@ -141,6 +141,8 @@
 - **证据**：第 263 轮 `docs/l9.5/ci-runs-2026-12-16.md` §3.73、21 §249。
 - **2026-12-19 第 264 轮已缓解（修复 AI，`cb0adee`）**：`crates/manc/tests/{audit,cli}.rs` 加 `run_built(&exe)`——产物运行后 stdout 与 stderr 都为空（疑似瞬时启动被拒/未写出）时重试 ≤5 次、间隔 200ms；5 次后仍静默也返回最后一次结果；**非零退出/崩溃/有输出仍照旧失败**。证据 `docs/l6/repair-264-manc-ci-flaky-and-list-cleanup-2026-12-19.md`；`cargo test -p manc` 58 项通过。**不掩盖真正错误**；CI 以实测为准。
 
+- **2026-12-25 新偶发（R22 CI `51735550568` linux-full）**：`crates/manc/tests/audit.rs::u64_values_are_compared_as_unsigned`（L1103 stdout 非 `1\n2\n3`）；同族（`run_built` 重试已启用）；R20/R21 linux-full 绿、Windows 绿；R22 仅改 `l-borrow`+`borrow_soundness`（非 manc）→ 判偶发；重跑见 R22 回填；不据此改 manc。
+
 ## P-19 LLVM 文本 IR 的浮点十六进制常量：必须 64 位双精度位模式、不能带前导 `-`；`float` 也不接受 8 位模式（2026-12-19 主线 R2）
 
 - **症状**：常量折叠得到 `-inf`/NaN 后，`store double -0x7FF0000000000000` 被 clang 拒：`expected value token`；`store float 0x7F800000` 被拒：`floating point constant invalid for type`。
@@ -157,19 +159,19 @@
 - **回归**：`crates/lanc/tests/const_array_len.rs`（17 负例）、`crates/lanc/tests/const_len_expr.rs`（表达式正例 + 22 负例）、`l-types` 单测、`const_eval_ops.rs`/`const_eval_float_cast.rs`（共享语义）、`grammar_contract`（G-S-27..30）。
 - **证据**：`docs/l9.5/gl-11a-const-array-len-2026-12-19.md`、`docs/l9.5/gl-11a-const-len-expr-2026-12-19.md`、21 §253/§254。
 
-## P-215（B7-R22，新 P0 候选/IR-66 候选）：`match` 枚举 payload 移动取出的 `&mut` 绑定别名漏挂事实
-- **缺陷（FN；rustc E0506）**：`enum EV{A(&mut i64),B(&mut i64)}; let e=EV::A(&mut z1); let r=&mut i64=match e{EV::A(q)=>q, EV::B(q)=>q}; z1=5; *r=7`（Q2g；Q2k e=B(z2) 写 z2；Q2j 同）旧 exit 0；根因：`EnumPayload`→`_8`→`_7`→`r` 临时链只更新 `ref_bases`/`ref_candidates`（B6-R4/R27），**未为取出的 &mut 绑定建事实**；`&mut z1` 旧事实随 e 移动结束 → 写 z1 无 fact 命中。
+## P-215（B7-R22，P0/IR-66 OPEN）：`match` 枚举 payload 移动取出的 `&mut` 绑定别名漏挂事实
+- **缺陷（FN；rustc E0506）**：`enum EV{A(&mut i64),B(&mut i64)}; let e=EV::A(&mut z1); let r=&mut i64=match e{EV::A(q)=>q, EV::B(q)=>q}; z1=5; *r=7`（Q2g；Q2k e=B(z2) 写 z2）旧 exit 0；**D202**：真新 FN=Q2g/Q2k（2）；Q2b/Q2o 回归；Q2j or-pattern 解析不支持；Q2o Rust E0506；根因：`EnumPayload`→`_8`→`_7`→`r` 临时链只更新 `ref_bases`/`ref_candidates`（B6-R4/R27），**未为取出的 &mut 绑定建事实**；`&mut z1` 旧事实随 e 移动结束 → 写 z1 无 fact 命中。
 - **修**：事实构建后补段——具名 mut-ref 目标（`Ref{mutable:true}` 且名非 tmp）由 `EnumPayload` 或 `Use(tmp)` 赋值、候选基 `ancestors` 含 `TyData::Enum` 局部（或 EnumPayload 语句）→ 每个候选基建事实（root=基、holder=目标、祖先=基链+[target]；多候选覆盖 A/B 两臂）；已存在同 (holder,root,path) 跳过。
 - **坑**：① 必须限定 Enum 祖先——否则 R14/R17 既有 match 引用路径（QA/RB/RC/RF）可能重复建事实/误报；② 多候选保守：A/B 两臂两根基（Q2n 中若在 r 存活期写 z2 也拒；r 死后允）；③ `let r=q` 直接复制仍由 R9 拒（S1/S2）；`w.r` copy-out 拒（W3）；④ 共享枚举 Q2o 走既有路径（拒）；⑤ 允许 Q2e/Q2p/Q2n/Q2：r 最后一次使用后写根/读根/无关 z2；⑥ 代码 `match` 臂块 `=> {..}`、`if` 表达式语法不支持（Q2l/Q2m/Q4/Q6）；⑦ 计数：borrow 91→92、tests 1824、snapshot 1828/6/1822/1824、B2 92、manifest 1824。
-- **测试**：`enum_payload_match_mut_ref_root_write_rejected`（4 拒+4 允：Q2g/Q2k/Q2b/Q2o 拒；Q2e/Q2p/Q2n/Q2 允）；borrow 92/92；checks ref 32/vec_ 38；16 套件全绿；R-12 11/11（binary sha `EED086CD…`）；示例 19 正确；clippy 通过；evidence OK。
-- **位置**：`crates/l-borrow/src/check.rs`（事实构建后 EnumPayload 补事实段）、`crates/lanc/tests/borrow_soundness.rs`；证据 `docs/l9.5/ir-66-r22-enum-payload-match-mut-ref-alias-2026-12-25.md`；21 §451；B7 台账 R22。**IR-66 候选待 Lead 登记**；IR-63/IR-64 保持 OPEN；IR-65 候选；IR-48..62 CLOSED；IR-47 CLOSED；R23–R28/B7-R1..R22 不进 C+4。
+- **测试**：`enum_payload_match_mut_ref_root_write_rejected`（4 拒+4 允：Q2g/Q2k/Q2b/Q2o 拒；Q2e/Q2p/Q2n/Q2 允）；**D202**：Q2j or-pattern Man 解析不支持；Q2b/Q2o 回归非新 FN；Q2o Rust E0506；borrow 92/92；checks ref 32/vec_ 38；16 套件全绿；R-12 11/11（binary sha `EED086CD…`）；示例 19 正确；clippy 通过；evidence OK。
+- **位置**：`crates/l-borrow/src/check.rs`（事实构建后 EnumPayload 补事实段）、`crates/lanc/tests/borrow_soundness.rs`；证据 `docs/l9.5/ir-66-r22-enum-payload-match-mut-ref-alias-2026-12-25.md`；21 §451；B7 台账 R22。**IR-66 OPEN（P0；D201；v41；verify task-78 已核）**；IR-63/IR-64 保持 OPEN；IR-65 候选；IR-48..62 CLOSED；IR-47 CLOSED；R23–R28/B7-R1..R22 不进 C+4。
 
-## P-214（B7-R21，新 P0 候选/IR-65 候选）：`&mut` 参数字段/嵌套容器写/替换漏挂元素借用事实
+## P-214（B7-R21，P0/IR-65 OPEN）：`&mut` 参数字段/嵌套容器写/替换漏挂元素借用事实
 - **缺陷（FN；rustc E0506/E0499）**：`fn f(o: &mut Outer)` 内 `let q=&mut *vec_get(o.i.v,0usize)` 后：N3 `o.i.v = nv`、M1 `o.i = Inner(nv,1)`、M4 `*o = Outer(Inner(nv,1))`、M3 `o.i.v[0] = &mut y` 旧均 exit 0（替换释放旧 Vec 缓冲/整体替换 → q 悬垂）；根因：`check_write_place` 的 `map_read_place` 对 `o.*.i.v`（首 Deref，无 holder==参数 事实）返回 None → 早退，R3 容器写与通用冲突均不执行；`check_drop` 同路径（M6 字段 drop 语法不支持）。
 - **修**：新增 `alt_deref_param_probe`——首投影 Deref 且 local 为 ref 局部 → 探针 root=参数、path=去掉首 Deref 的剩余路径；`check_write_place` 在 map_read_place None（非 Box 根）且 alt 与活跃事实冲突时以 alt 为 probe 继续通用 + R3；`check_drop` 同样回退。
 - **坑**：① alt 探针**仅**在「与活跃事实冲突」时启用，否则保持 None（避免无关写的假阳性）；② `o.i.x` 标量写不得误报（proxy 路径 `[i,v]` 与 `[i,x]` 不覆盖）；③ 只读 `vec_len(o.i.v)` 保持允（读路径不改）；④ q 死后替换保持允（NLL；M7/M11）；⑤ 动态/代理事实 root=参数（R20 起），alt probe root=参数 才能对上；⑥ M3 槽写报错地点含 `ptr.*[…]`（探针路径）；⑦ 计数：borrow 90→91、tests 1823、snapshot 1827/6/1821/1823、B2 91、manifest 1823。
-- **测试**：`mut_ref_param_field_container_write_rejected`（4 拒+4 允：N3/M1/M4/M3 拒；M5/M7/M10/M11 允）；borrow 91/91；checks ref 32/vec_ 38；16 套件全绿；R-12 11/11（binary sha `84897226…`）；示例 19 正确；clippy 通过；evidence OK。
-- **位置**：`crates/l-borrow/src/check.rs`（`alt_deref_param_probe`、`check_write_place`、`check_drop`）、`crates/lanc/tests/borrow_soundness.rs`；证据 `docs/l9.5/ir-65-r21-mut-ref-param-nested-container-write-2026-12-25.md`；21 §450；B7 台账 R21。**IR-65 候选待 Lead 登记**；IR-63/IR-64 保持 OPEN；IR-48..62 CLOSED；IR-47 CLOSED；R23–R28/B7-R1..R21 不进 C+4。
+- **测试**：`mut_ref_param_field_container_write_rejected`（4 拒+4 允：N3/M1/M4/M3 拒；M5/M7/M10/M11 允）；**D202**：真新 FN=N3/M1/M4/M3；N6/N7 额外变体 R20 允→R21 拒（未入测试）；N5 R18/R19 允→R20 拒；**M5 Rust E0502**（Man 允读元数据）；borrow 91/91；checks ref 32/vec_ 38；16 套件全绿；R-12 11/11（binary sha `84897226…`）；示例 19 正确；clippy 通过；evidence OK。
+- **位置**：`crates/l-borrow/src/check.rs`（`alt_deref_param_probe`、`check_write_place`、`check_drop`）、`crates/lanc/tests/borrow_soundness.rs`；证据 `docs/l9.5/ir-65-r21-mut-ref-param-nested-container-write-2026-12-25.md`；21 §450；B7 台账 R21。**IR-65 OPEN（P0；D201；v41；verify task-78 已核）**；IR-63/IR-64 保持 OPEN；IR-48..62 CLOSED；IR-47 CLOSED；R23–R28/B7-R1..R21 不进 C+4。
 
 ## P-213（B7-R20，P0/IR-64 OPEN；+ D198 必做 YD 残留）：`&mut` 容器参数上元素借用漏挂容器事实 + `vec_get` 常量下标兄弟根写漏报
 - **缺陷（FN；rustc 拒）**：① **IR-64**：`&mut SV`/`&mut Vec<&mut T>` 参数上元素借用（`&mut *vec_get(v,i)`、`&mut *sv.v[i]`）后替换/变更容器——**真新 FN=F1 `*v=nv`（E0506）、F3 `vec_push(sv.v,..)`、F4 `vec_push(*v,..)`（E0499）、G8 `vec_set(*v,..)`、G4 共享+`*v=nv`、G6/G7 动态下标+push** → 旧 exit 0；**G5 `*sv=SV(nv)` 为回归（R19 已拒；非新 FN）**；根因：VecGet 扫描只支持字段投影地点；参数容器无 field_base 映射；直接元素重借用事实 root=参数、祖先 [参数]，R2/R3 旧要求 root!=容器；② **YD（IR-63 残留；D198/P28 必做）**：`idx` 条件恒 0/常量 0 → `&mut *vec_get(sv.v,idx)` 后写兄弟根 z2：R18/R19 允 vs Rust E0506/R1 K4/YC 拒；R19 报告“YD 安全顺序写”不成立（P28 92502d10 更正）。

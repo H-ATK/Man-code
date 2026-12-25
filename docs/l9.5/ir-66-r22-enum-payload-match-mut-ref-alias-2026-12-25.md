@@ -1,6 +1,6 @@
 # B7-R22（新发现 P0 候选，暂记 **IR-66 候选**，待 Lead 登记）：`match` 枚举 payload 移动取出的 `&mut` 绑定别名漏挂事实 → 写被借根漏报（2026-12-25）
 
-> **状态**：实现/测试完成；门/CI（回填 §5）；**IR-63 保持 OPEN（P0；P28 `92502d10`/D198；R19 部分修复；R20 补 YD；v40 64/CLOSED 46/OPEN 9；P0 5：IR-01/02/03/63/64；P2 4；P0 26/21 闭；R19/R20 未独立复核；P29 复核通过 R20；R21–R24 待）**；**IR-64 OPEN（P0；Lead D199；R20 修复；P29 复核通过；G5 回归；G7 探针）**；**IR-65 候选（B7-R21；R21 `52274c2c` 提交/门 902.3s/1823/0/6/146+QEMU 8/8；CI 回填见 R21 记录）**；**IR-66 候选（B7-R22）待 Lead 登记与独立复核（不自行定号/不自行关闭；P0 不 waiver）**；**R21/R22 未独立复核**；**D197 恢复**；**D200/P29 更正**已对齐（R20 10 拒+5 允；G5 回归；G7 探针）；GAP-03/GL-11c/GAP-07/25 仍 OPEN；**D178** C+4 冻结/暂不做 C+5；R23–R28/B7-R1..R22 不进 C+4；**D179/D180**；无发布；P0 不 waiver；L2；Gate-L 未过；1.0 未完成。**范围**：`crates/l-borrow/src/check.rs` + `crates/lanc/tests/borrow_soundness.rs`；测试 **1823→1824**；`borrow_soundness` 91→**92**；`checks` 406 不变；诊断码 102。
+> **状态**：实现/测试完成；门/CI（回填 §5）；**IR-63 保持 OPEN（P0；P28 `92502d10`/D198；R19 部分修复；R20 补 YD；v40 64/CLOSED 46/OPEN 9；P0 5：IR-01/02/03/63/64；P2 4；P0 26/21 闭；R19/R20 未独立复核；P29 复核通过 R20；R21–R24 待）**；**IR-64 OPEN（P0；Lead D199；R20 修复；P29 复核通过；G5 回归；G7 探针）**；**IR-65 候选（B7-R21；R21 `52274c2c` 提交/门 902.3s/1823/0/6/146+QEMU 8/8；CI 回填见 R21 记录）**；**IR-66 OPEN（P0；Lead D201；v41 66/CLOSED 46/OPEN 11；P0 7；P0 28/21 闭；R22 `f5dea3b0` 提交/门 1088.0s/1824；CI 待回填；R22 未独立复核；verify task-78 已核；R23–R24 待）**；**R21/R22 未独立复核**；**D197 恢复**；**D200/P29 更正**已对齐（R20 10 拒+5 允；G5 回归；G7 探针）；GAP-03/GL-11c/GAP-07/25 仍 OPEN；**D178** C+4 冻结/暂不做 C+5；R23–R28/B7-R1..R22 不进 C+4；**D179/D180**；无发布；P0 不 waiver；L2；Gate-L 未过；1.0 未完成。**范围**：`crates/l-borrow/src/check.rs` + `crates/lanc/tests/borrow_soundness.rs`；测试 **1823→1824**；`borrow_soundness` 91→**92**；`checks` 406 不变；诊断码 102。
 
 ## 1. 缺陷（B7-R22 边界探测；R21 `52274c2c` 代码；rustc 1.100.1 拒）
 ```man
@@ -10,9 +10,9 @@ let r: &mut i64 = match e { EV::A(q) => q, EV::B(q) => q }   // payload 移动�
 z1 = 5i64          // Q2g：r 存活期间写被借根 → rustc E0506；旧 exit 0（FN）
 *r = 7i64
 ```
-- **Q2g**（e=A(z1)，写 z1）、**Q2k**（e=B(z2)，写 z2）→ 旧 exit 0（FN；rustc E0506）；**Q2j**（两臂 `EV::A(q)|EV::B(q) => q`）同样。
+- **Q2g**（e=A(z1)，写 z1）、**Q2k**（e=B(z2)，写 z2）→ 旧 exit 0（FN；rustc E0506）；**Q2j or-pattern**（`EV::A(q) | EV::B(q) => q`）Man **解析不支持**（`E-PARSE-TOKEN` 于 `|`）→ 两臂 Q2g/Q2k 覆盖（D202/verify 更正：Q2j 不属 FN）。
 - 根因：`match e { EV::A(q) => q, ... }` 经 `EnumPayload` → `_8` → `_7` → `r` 临时链；B6-R4/R27 只更新 `ref_bases`/`ref_candidates`（供 `&mut *r` 重借），**未为取出的 `&mut` 绑定 `r` 建立借用事实**；`&mut z1` 进入 `e` 的旧事实（holder=临时 `_4`）随 `e` 移动结束 → 写 `z1` 无 fact 命中；`*r` 经 `r` 写允许（holder=r）。
-- **保持（非本轮 FN/已拒）**：Q2b `e` 存活时写 z1；Q2o 共享 `&i64` 枚举写根；`let r = q` 直接复制 `&mut`（R9 `&mut` 不能直接复制）；Q5 `match` 臂 `sv.v[0]` copy-out 拒；S1/S2 直接复制 ref 局部拒。
+- **回归（非新 FN）**：Q2b `e` 存活时写 z1、Q2o 共享 `&i64` 枚举写根（R21/R22 均拒）；`let r = q` 直接复制 `&mut`（R9 `&mut` 不能直接复制）；Q5 `match` 臂 `sv.v[0]` copy-out 拒；S1/S2 直接复制 ref 局部拒。
 - **允许（不得误报）**：Q2e/Q2p r 最后一次使用后写根/读根；Q2n `*r=7` 后写无关 z2；Q2 正常 `*r=7` 后写 z1（r 已死）；Q2n/Q2p 合法 NLL。
 
 ## 2. 修（`crates/l-borrow/src/check.rs`）
@@ -27,12 +27,13 @@ z1 = 5i64          // Q2g：r 存活期间写被借根 → rustc E0506；旧 exi
 | 用例 | R21 | B7-R22 | rustc |
 |---|---|---|---|
 | Q2g e=A(z1)；r=match；`z1=5` while r live | 允（FN） | **拒**（无法写入 `z1`） | E0506 |
-| Q2j/Q2k（e=B(z2)；写 z2） | 允（FN） | **拒**（无法写入 `z2`） | E0506 |
+| Q2k（e=B(z2)；写 z2） | 允（FN） | **拒**（无法写入 `z2`） | E0506 |
+| Q2j or-pattern `A(q)|B(q)` | — | **Man 解析不支持** | E0506（对照） |
 | Q2e/Q2p r 死后写根 / `*r=7` 后 return z1 | 允 | **允** | 允 |
 | Q2n `*r=7` 后写无关 z2 | 允 | **允** | 允 |
 | Q2 正常 `*r=7` 后写 z1 | 允 | **允** | 允 |
-| Q2b e 存活时写 z1 | 拒 | 拒（保持） | E0506 |
-| Q2o 共享 `&i64` 枚举写根 | 拒 | 拒（保持） | E0502 |
+| Q2b e 存活时写 z1 | 拒 | 拒（回归，非新 FN） | E0506 |
+| Q2o 共享 `&i64` 枚举写根 | 拒 | 拒（回归，非新 FN） | **E0506**（报告写 E0502 更正） |
 | S1/S2/W3 直接复制 `&mut` / `w.r` copy-out | 拒 | 拒（保持） | E0507 |
 | R14/R17 match 臂（QA/QA4/RB/RC/RF 等） | 允/拒 | 保持 | — |
 | R20 F/G/H、R21 N3/M1/M3/M4 | 拒/允 | 保持 | — |
@@ -47,12 +48,14 @@ z1 = 5i64          // Q2g：r 存活期间写被借根 → rustc E0506；旧 exi
 
 ## 5. 全量门/CI（回填）
 - 全量门：**通过：尝试1 `13:22:17–13:40:29`（1088.0s ≈18.1min；exit 0；1824 passed / 0 failed / 6 ignored / 146 行；QEMU 8/8 PASS；TOTAL 34 passed / 0 failed；`QUALITY GATE PASSED`；`EVIDENCE COUNTS OK`；docs Step PASS（warn=1）；孤儿 0）**；开跑 HEAD `52274c2c`（B7-R21 收口）；窗内无提交（HEAD 恒定）；B7-R22 只跑 CI。
-- CI（回填）：B7 起仅 `ci`（`release.yml` 已停 `56b9f52b`；D121–D138 发布冻结）；无发布；P0 不 waiver；L2。
+- CI：CI `f5dea3b0` run `51735550568`：**linux-full failure**——`crates/manc/tests/audit.rs:1103 u64_values_are_compared_as_unsigned`（P-18 偶发族；manc audit 输出断言；**非 R22 范围/非 l-borrow**；同 run ubuntu/arm success；windows 待）；**重跑待**（docs 回填提交触发）；B7 起仅 `ci`（`release.yml` 已停 `56b9f52b`；D121–D138 发布冻结）；无发布；P0 不 waiver；L2。
+- **偶发说明（P-18 族）**：`manc` audit 的 `run_built` 已带重试；R20/R21 linux-full 同测试绿；本 R22 仅改 `l-borrow`+`borrow_soundness`，不涉及 `manc`；重跑通过后回填。
 - **IR-63 保持 OPEN（P0；P28 `92502d10`/D198；R19 部分修复；R20 补 YD；v40 64/CLOSED 46/OPEN 9；P0 5：IR-01/02/03/63/64；P2 4；P0 26/21 闭；R19/R20 未独立复核；R21–R24 待）**；**IR-64 OPEN（P0；Lead D199；R20 修复；P29 复核通过；G5 回归；G7 探针）**；**IR-65 候选（B7-R21；`52274c2c` 提交/门 902.3s/1823/0/6/146+QEMU 8/8；CI 待核/回填）**；**IR-66 候选（B7-R22）待 Lead 登记与独立复核**；IR-48..62 CLOSED（P27 `b4dd78e5`/D190/v38）；IR-47 CLOSED（P26 `80d14220`/v36）；P0 不 waiver。
 - **D197** 恢复；**D200/P29** 更正已对齐；**D178** C+4 冻结/暂不做 C+5；R23–R28/B7-R1..R22 不进 C+4；C+3/C+2 未动；R20 HOLD；**D179/D180**；无发布；L2。
 
 ## 6. 边界（诚实）
 - 新事实限定「具名 mut-ref 目标 + EnumPayload/临时链 + 候选基链含 Enum 祖先」；共享 `&i64` 枚举（Q2o）走既有路径；直接复制 `&mut`（S1/S2/W3）仍由 copy-out 规则拒。
+- **D202/verify 更正**：真新 FN=Q2g/Q2k（2）；Q2b/Q2o 回归（R21/R22 均拒；非新 FN）；Q2j or-pattern Man 解析不支持（`E-PARSE-TOKEN`）；Q2o Rust 实际 E0506（非 E0502）；测试 4+4（Q2g/Q2k/Q2b/Q2o；Q2e/Q2p/Q2n/Q2）。
 - 多候选 A/B 两臂保守覆盖两根基（Q2n 中 z2 写若在 r 存活期间也会拒；r 死后允——与 rustc 保守一致；Q2n 当前允因 r 已死）。
 - `match` 臂块 `=> { ... }` 语法不支持（Q2l/Q2m 解析错），非本轮范围；`if` 表达式不支持（Q4/Q6 解析错）。
 - 动态元素基快照/枚举 payload 基映射为既有 B6-R4/R8；GAP-03 余项（FnOnce/迭代器/线程锁 SMP/ISR/SYN/条件 drop）仍 OPEN；**GAP-03/GL-11c/GAP-07/25 仍 OPEN**；**Gate-L NOT PASSED；1.0 未完成**；候选树不含 B7；无发布；P0 不 waiver；L2；**R22 未独立复核**。
