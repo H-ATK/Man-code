@@ -651,3 +651,7 @@
 - **IR-48..62 → CLOSED_BY_REVIEW（P0；15/15）**：R28 基线 FN/FP→B7 R18 拒/允；Rust 1.100.1；R1 旧 10 更正接受；R8/R15/R16 保守项记录；R5/R6/R9 精度无新 P0；R-12 11/11；R23–R28 回归；18 门（R1 850.2s/1803→R18 786.7s/1820）/18 CI（R18 `51694150486`）/18 docs-only 回填；fix 仅 check.rs+borrow_soundness（R5 仅测试）；borrow 88/总 1820；B7 18/40=45%；R19 WIP 未触碰。
 - **v38**：62/CLOSED 46/OPEN 7（P0 3：IR-01/02/03；P2 4：IR-28/29/35/38；P1 0）；P0 24（21 闭）；P1 12；P2 26（17/2/3/4）；29FI 28/1；readiness 4/24；C+4 独立 4/24。
 - **C+4/D189/verify/docs**：C+4 冻结/D178（含旧 IR-43/45/46/47；不含 R23–R28/B7 R1–R18）；C+5=A；D189/v37→Lead 落 v38；verify task-72 对齐；docs task-73 待；B7 R19+ P28；R20 HOLD；C+3/C+2；无发布/P0/L2。
+### P28 更新（IR-63 OPEN；YD 残留；v39）
+- **IR-63 保持 OPEN [P0]**：R19 `aa2cdc55` 部分修复（YA/YB/YC 拒；YL/YM/YN 允；R18 常量保持；R-12/回归；门 1144.4s/1821；CI `51700005618`；回填 `6ae72c4c`）；**残留 YD**（R18/R19 允；Rust E0506；R1 K4/R19 YC 拒；报告“安全顺序写”不成立；YD 不在测试）；R19 部分/未 clean；不给 v40。
+- **v39 保持**：63/CLOSED 46/OPEN 8（P0 4：IR-01/02/03/63；P2 4；P1 0）；P0 25（21 闭）；P1 12；P2 26（17/2/3/4）；29FI 28/1；readiness 4/24；C+4 独立 4/24；B7 19/40=47.5%；R20 WIP。
+- **C+4/D193–D197/verify/docs**：C+4 冻结/D178（不含 R23–R28/B7 R1–R19）；C+5=A；D193–D197 仅记录；设计 26/27 不在本任务；verify task-75 数据对齐（YD Rust E0506；不代签）；docs task-76 待；R20 补 YD/Lead 口径；P29 待派；R20 HOLD；无发布/P0/L2。
