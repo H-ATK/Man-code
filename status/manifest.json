@@ -1,6 +1,6 @@
 {
-  "stage": "**暂停中（D205；用户 2026-12-25 14:12：所有 AI 本轮结束后暂停）**；B7 22/40=55%；R22 f5dea3b0/门 1088.0s/1824；CI 51735550568 failure（P-18 flake；重跑/回填待）；R23–R40 暂停；IR-63/64/65/66 OPEN/v41（66/CLOSED 46/OPEN 11；P0 7；P0 28/21 闭）；P29/verify/docs 暂停（task-81 WIP 未提交；HTML 341,700/83dbe034/归档 22）；repair task-62 完成；设计 26/27 v0.1；C+4 冻结/C+5=A；D185/D186；D180/GAP-35；无发布/P0 不 waiver/L2；Gate-L 未过；1.0 未完成",
-  "updated_at": "2026-12-25T14:22:17+08:00",
+  "stage": "**工作中（D206 恢复；B7 22/40=55%；R22 CI/回填完成；R23–R40 恢复；IR-63/64/65/66 OPEN/v41）**；R22 `f5dea3b0`/门 1088.0s/1824；attempt1 CI P-18 flake；重跑 `78ec2668` run `51736958315` success；回填 `97328c74`；R22 未 clean/未独立复核；R23 启动；P29/verify R23–R24；docs task-81 先交 R21–R22（WIP 23 文件/HTML 341,700/83dbe034/归档 22）；repair task-63；设计 26/27 v0.1；C+4 冻结/C+5=A；D185/D186；D180/GAP-35；无发布/P0 不 waiver/L2；Gate-L 未过；1.0 未完成",
+  "updated_at": "2026-12-25T17:45:00+08:00",
   "tests": 1824,
   "commit": "c5f02341",
   "release_status": "NO_RELEASED_VERSION（尚无任何已发布版本；当前开发主线=未来 1.0 本体；1.0 = Gate-L + 其余设计清单项（服务器线已删除 D108；其余无排除项；Xtensa Tier3 不入 must；D112 默认应用/白名单入 1.0；自研浏览器为后续新项、非既有清单排除）；1.0 是未来目标版本/内部验收名；Gate-L 未过；发布由用户决定）",
@@ -131,19 +131,19 @@
     "increment_pending": "docs task-80 d3f30f18 committed; Lead review pending"
   },
   "tasks": {
-    "p29_r20_r24": "P29 R19-R22 reviewed uncommitted; R22 CI/backfill done; R23-R24 pending (D205 pause)",
-    "verify_r20_r24": "PAUSED (D205); task-78 c3159d0f; R19-R22 checked; R22 CI rerun/backfill pending; R23-R24 paused",
-    "docs_r21_r24": "PAUSED (D205); task-81 WIP 23 files HTML 341,700/83dbe034/archive 22; uncommitted",
-    "repair_install_update": "task-62 completed 1f793719; GAP-35 OPEN",
-    "mainline": "R22 CI/backfill done (attempt1 flake; rerun 51736958315 success); R22 not clean; PAUSED by D205; R23 NOT started",
-    "design_26_27": "v0.1; review/freeze paused"
+    "p29_r20_r24": "task-77 resumed (D206); R19-R22 reviewed/c3159d0f; aligning R22 CI final; R23-R24 pending",
+    "verify_r20_r24": "task-78 resumed (D206); R22 CI rerun success/backfill 97328c74; R23-R24 pending",
+    "docs_r20_r24": "task-80 completed; task-81 WIP 23 files; authorized commit R21-R22 now; R23-R24 later",
+    "repair_install_update": "task-62 completed 1f793719; repair task-63 (D180 revalidation/GAP-35) resumed",
+    "mainline": "R22 CI/backfill complete; R23-R40 resumed",
+    "design_26_27": "v0.1; review/freeze pending"
   },
   "b7": {
-    "status": "B7 22/40=55%; R1-R18 closed; R19 partial (IR-63 OPEN); R20 e59bfca9 gate/CI/backfill (IR-64 OPEN); R21 52274c2c gate 902.3s/1823 + CI 51727863991 success + backfill 78ec2668 (IR-65 OPEN); R22 f5dea3b0 gate 1088.0s/1824 (IR-66 OPEN; attempt1 CI 51735550568 P-18 flake; rerun 51736958315 success on 78ec2668; R22 CI/backfill done); v41 66/CLOSED46/OPEN11 (P0 7; P2 4; P0 28/21 closed); R22 not clean; R23 not started (D205 pause); no release/P0 not waived/L2",
+    "status": "B7 22/40=55% (D206 resume); R22 f5dea3b0/gate 1088.0s/1824; attempt1 CI 51735550568 failure P-18 flake; rerun 78ec2668 run 51736958315 success 4/4; backfill 97328c74; R22 CI/backfill complete; R22 not clean/reviewed; R23-R40 resumed; IR-63/64/65/66 OPEN/v41; P29 R19-R22 reviewed; verify c3159d0f; docs task-81 WIP 23 files; no closure/v42; no release/P0 waiver/L2",
     "rounds_done": 22,
     "rounds_total": 40,
-    "current_round": 22,
-    "state": "R22 CI/backfill done (rerun 51736958315 success; attempt1 flake); R22 not clean; R23 NOT started (D205 pause; resume requires user instruction)",
+    "current_round": 23,
+    "state": "R22 CI/backfill complete; R23-R40 resumed; R23 WIP expected",
     "open_batch": [
       "IR-63",
       "IR-64",
@@ -167,8 +167,7 @@
       "IR-60",
       "IR-61",
       "IR-62"
-    ],
-    "r22_ci": "51735550568 completed/failure attempt1 (P-18 flaky: manc/tests/audit.rs:1103 u64_values_are_compared_as_unsigned; linux-full; R20/R21 same test green; R22 only l-borrow+borrow_soundness; rerun/backfill pending; not R22 code regression evidence)"
+    ]
   },
   "brand_icon": {
     "status": "D153 man-icon assets; not integrated C+4/C+3; see 19/archive"
@@ -253,10 +252,16 @@
     "paused": true
   },
   "pause": {
-    "status": "PAUSED by D205 (2026-12-25 14:12)",
-    "user": "让所有ai本轮结束后先暂停",
-    "scope": "all AIs (mainline/docs/verify/independent/repair) pause after current round/unit; no R23-R40; no new tasks; no partial commits; release locks; resume requires explicit user instruction",
-    "state": "PAUSED by D205 (user 14:12); all AIs pause after current round/unit; R22 CI/backfill done (rerun 51736958315 success on 78ec2668); R22 not clean; R23 NOT started; resume requires explicit user instruction; no release/P0 waiver/L2"
+    "status": "LIFTED by D206 (2026-12-25 17:40)",
+    "user": "全部开始干活",
+    "resumed": [
+      "mainline B7 R23-R40",
+      "independent P29 task-77",
+      "verify task-78",
+      "docs task-81 (commit R21-R22 first)",
+      "repair task-63"
+    ],
+    "note": "D205 pause lifted; no release/P0 waiver/L2; IR-63/64/65/66 OPEN; v41; no closure/v42"
   },
   "d191": {
     "pause": "user 2026-12-25 09:10; other AIs pause after current round; resume user explicit",
@@ -381,5 +386,12 @@
     "user": "pause all AIs after current round",
     "state": "R22 CI flake rerun/backfill pending; R23-R40 paused; docs task-81 WIP held; P29/verify held; resume explicit",
     "no": "release/P0 waiver/1.0/BOMB change/C+5/C+4 revalidation/new tasks/UAC"
+  },
+  "d206": {
+    "user": "全部开始干活 (17:40)",
+    "r22": "CI rerun 78ec2668/51736958315 success; backfill 97328c74; attempt1 P-18; R22 CI/backfill complete; R22 not clean/reviewed",
+    "resume": "mainline R23-R40; P29 R23-R24; verify task-78; docs task-81 commit R21-R22 first; repair task-63",
+    "ir": "IR-63/64/65/66 OPEN; v41; no closure/v42",
+    "docs": "task-81 WIP 23 files HTML 341,700/83dbe034/archive 22; authorize R21-R22 commit; R23-R24 later"
   }
 }
