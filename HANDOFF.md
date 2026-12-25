@@ -14,7 +14,7 @@
 ## 恢复任务
 1. **mainline**：R23–R40；R22 已收口；新 P0 候选报 Lead 登记；R23–R24 到齐后 P29/verify/docs 批次。
 2. **P29（task-77）收口**：R19–R23 复核通过；IR-63/64/65/66/67 → CLOSED；v43；commit/push 中；R24–R28 → P30（task-82）；不预判 v44。
-3. **verify**：task-78 R19–R23 证据；R24–R28 → task-83/P30；不代签/不关闭。
+3. **verify**：task-78 完成 `7190cbfe`（R19–R23 证据；矩阵 330/330）；R24–R28 → task-83/P30；不代签/不关闭。
 4. **docs（task-81）已完成 `8b9cb851`**：R21–R22 批（HTML 342,740/`ceda4dca…`；归档 23）；R23–R24 下一批。
 5. **repair（task-63）**：D180 复验/GAP-35 残项；clean-env 尝试；便携 zip/编辑器侧不扩范围；GAP-35 OPEN；不发布/P0 不 waiver/L2。
 6. **P30/后续批次**：R23–R24 及之后按批；C+4 冻结/C+5=A；设计 26/27 评审。
