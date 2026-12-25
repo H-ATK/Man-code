@@ -37,7 +37,7 @@
 - **锁**：共享文件/提交/全量门前抢 `C:\Users\20823\Desktop\Man本地文件\ai-write.lock`；释放后再离开；门中只读、不跑 cargo/check.cmd、不抢全量门。
 - **只提交自己的文件**：禁止 `git add -A`/`git add .`/整目录盲加；不提交他人 WIP；不 force/reset/clean；push 只推 main；不改 remote；失败即停报告。
 - **全量门**：同一时间只允许一个 `scripts\check.cmd`；轮末只清自己启动的进程/孤儿；禁止全局按名杀。
-- **Token/上下文规则（2026-12-25 起）**：AGENTS ≤8KB、HANDOFF ≤8KB、manifest ≤30KB；历史/长报告不塞状态文件，放 19/台账/报告/`Man大文件\token-slim-2026-12-25\`与 git；**复核/verify 每 5–10 轮或批次**（不逐轮）；docs 每 5–10 轮/里程碑同步（不逐轮重建）；Lead 状态同步只在批次/里程碑（不为每轮改 6 个文件）；agent 最终消息 ≤12 行（commit/门/CI/计数/风险/更正/待办/文件路径），长内容只放文件；不 fork 长上下文（新 subagent 短 brief+文件）；docs/格式/同步可用便宜模型，主线/independent 用强模型；读文件只取需要的段/字段，不整篇 dump 大幅历史；报告/19 新决策 ≤10 行、细节链接报告；**不得为省 token 删证据/降质量/P0 waiver**。
+- **Token/上下文规则（2026-12-25 起）**：AGENTS ≤12KB、HANDOFF ≤8KB、manifest ≤30KB；历史/长报告不塞状态文件，放 19/台账/报告/`Man大文件\token-slim-2026-12-25\`与 git；**复核/verify 每 5–10 轮或批次**（不逐轮）；docs 每 5–10 轮/里程碑同步（不逐轮重建）；Lead 状态同步只在批次/里程碑（不为每轮改 6 个文件）；agent 最终消息 ≤12 行（commit/门/CI/计数/风险/更正/待办/文件路径），长内容只放文件；不 fork 长上下文（新 subagent 短 brief+文件）；docs/格式/同步可用便宜模型，主线/independent 用强模型；读文件只取需要的段/字段，不整篇 dump 大幅历史；报告/19 新决策 ≤10 行、细节链接报告；**不得为省 token 删证据/降质量/P0 waiver**。
 - **批次节奏（当前）**：B7 R1–R18 已批复核 P27；B7 R19+ 按批（建议 R19–R24 等）派 P28/verify；docs 在 B7 R19 门后同步；repair 待窗口；用户决定项搁置。
 
 ## 3. 门/顺序（D72/D103/D170/D179/D183/D185）
@@ -73,4 +73,4 @@
 - Gate：`规划清单/Man三环Gate清单.md`；待修：`规划清单/Man语言-待修清单.md`；计划：`BOMB-01全栈首发清单`、`全栈炸弹首发与野蛮生长`、`Man-App应用版路线`、`Man语言暴力测试规划`；兼容：`compat/README.md`。
 - 规范 `01–25`；决策/开放问题 `19`/`22`；历史证据 `21`、`docs/l6`、`docs/l7`、`docs/l9.5`；技术坑位 `KNOWN_PITFALLS.md`（参考，非规则）。
 - 编辑器/Pure/UI/驱动：各仓 AGENTS/README/设计/规划。
-- **维护**：HANDOFF 整份替换当前内容（禁追加旧副本）；历史在 git/archive；新决策写 19；摘要同步；**AGENTS 只规则/当前阶段，决策表不再复制**；旧版归档 `Man大文件\token-slim-2026-12-25\`；本文件定期瘦身，目标 ≤8KB。
+- **维护**：HANDOFF 整份替换当前内容（禁追加旧副本）；历史在 git/archive；新决策写 19；摘要同步；**AGENTS 只规则/当前阶段，决策表不再复制**；旧版归档 `Man大文件\token-slim-2026-12-25\`；本文件定期瘦身，目标 ≤12KB。
