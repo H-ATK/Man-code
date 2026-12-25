@@ -4,7 +4,7 @@
 
 ## 现在在哪
 - **B7 20/40=50%**；**R20 `e59bfca9` 提交/门 991.7s/1822/0/6/146+QEMU 8/8**；**IR-64 OPEN/P0**（&mut 容器参数元素借用；登记）；**IR-63 保持 OPEN**（R19 部分修复；R20 补 YD；R19/R20 待 P29/verify）；**v40 64/CLOSED 46/OPEN 9（P0 5：IR-01/02/03/63/64；P2 4；P0 26/21 闭）**；R20 CI/回填待；R20 未独立复核；R19 部分修复：`aa2cdc55` 提交/门 **1144.4s/1821/0/6/146+QEMU 8/8**；CI **`51700005618` success**；回填 **`6ae72c4c`**；**IR-63 保持 OPEN/P0**（P28 `92502d10`：R19 部分修复；**YD 残留 FN**：R18/R19 允 vs Rust E0506/R1 K4 拒；R19 报告“YD 安全顺序写”不成立，需更正）；**不给 v40**；v39 **63/CLOSED 46/OPEN 8**（P0 4：IR-01/02/03/63；P2 4；P0 25/21 闭）；verify task-75/docs task-76 对齐；**R19 报告 YD“安全顺序写”已更正（P28/D198；R20 起拒）**。
-- **B7 R20 完成/自测**（`check.rs`+`borrow_soundness.rs`；**IR-64 候选（新 P0 待 Lead 登记）** + **D198 必做 YD 残留修复（IR-63）**）：`&mut` 容器参数元素借用漏挂容器事实（F1/F3/F4/G4/G5/G6/G7/G8 拒）+ YD 三形态拒（常量/条件恒 0/非直线块；与 R1 K4/Rust E0506/YC 对齐）；`borrow_soundness` 89→**90**；总测试 **1822**；R-12 **11/11**；示例 19 正确；16 套件全绿；**门尝试1 通过 `11:59:31–12:16:03`（991.7s；1822/0/6/146；QEMU 8/8；PASSED；evidence OK；孤儿 0；TOTAL 34/34；开跑 HEAD `973ad6cb`；窗内无提交）**；**IR-63 保持 OPEN（P28 `92502d10`/D198；R19 部分；R20 补 YD；不给 v40；v39 63/CLOSED 46/OPEN 8；P0 4；P2 4；P0 25/21 闭）**；**IR-64 候选待 Lead 登记**；**R20 未独立复核**；**门绿；R20 CI 待回填**；R20–R40 恢复；B6 中止 28/40。
+- **B7 R20 完成/自测**（`check.rs`+`borrow_soundness.rs`；**IR-64 候选（新 P0 待 Lead 登记）** + **D198 必做 YD 残留修复（IR-63）**）：`&mut` 容器参数元素借用漏挂容器事实（F1/F3/F4/G4/G5/G6/G7/G8 拒）+ YD 三形态拒（常量/条件恒 0/非直线块；与 R1 K4/Rust E0506/YC 对齐）；`borrow_soundness` 89→**90**；总测试 **1822**；R-12 **11/11**；示例 19 正确；16 套件全绿；**门尝试1 通过 `11:59:31–12:16:03`（991.7s；1822/0/6/146；QEMU 8/8；PASSED；evidence OK；孤儿 0；TOTAL 34/34；开跑 HEAD `973ad6cb`；窗内无提交）**；**IR-63 保持 OPEN（P28 `92502d10`/D198；R19 部分；R20 补 YD；不给 v40；v39 63/CLOSED 46/OPEN 8；P0 4；P2 4；P0 25/21 闭）**；**IR-64 候选待 Lead 登记**；**IR-64 OPEN（P0；Lead D199；v40 64/CLOSED 46/OPEN 9；P0 5：IR-01/02/03/63/64；P2 4；P0 26/21 闭）**；**IR-63 保持 OPEN**；**R20 CI run 51723172241 success（4 job 全绿；仅 ci）；R20 CI/回填完成**；**R20/R19 未独立复核（P29/verify R19 YD+R20–R24 待派）**；R20–R40 恢复；B6 中止 28/40。
 - B7 R1–R18 收口（P27 `b4dd78e5`；IR-48..62 CLOSED；v38）；R28 clean/IR-47 CLOSED/v36；R23–R28/B7 不进 C+4。
 - **设计**：Pure 26（网络/连接）/27（渲染/合成/动画）v0.1（`7ceef88`/`576576b`；**未实现/未冻结**）；D193 双启动双模式；D194/D196 Ethernet/WiFi/蓝牙有限 HCL 入 1.0 Must（BOMB-DRV5）；D195/D196 2D Canvas/软件基线必做、GPU U4 可选（BOMB-UI8）；芯片提案按现状先行；设计评审/冻结待安排。
 - **清单审计**：`docs/l9.5/checklist-audit-2026-12-25.md`（已修 R19 矛盾、暂停→恢复、D194/D195/D196 交叉、BOMB UI 顺序/top、README/三环 banners、Pure 26/27 状态）。
@@ -13,7 +13,7 @@
 ## 正在进行（D197 恢复）
 1. **mainline**：B7 R20 自测完成 → 报告/门/CI/回填；R20–R40；P0 候选登记；不自行关闭。
 2. **P29（task-77，待派）**：R19 YD 复检 + R20–R24 批次；R20 `e59bfca9`/IR-64 + YD；R19 IR-63 与 R20 IR-64 复核；R21–R24 到齐后批；通过才关闭 IR-63/IR-64；不给 v41 预判。
-3. **verify（task-75）已完成 `f9cf3a64`**：R18 FN 3+YD2→R19 3/3+YD2 拒；YD 残留 FN（Rust E0506）；YB 拒/YD 更正；B7 R1–R18 54/54 on R19；borrow 89/1821；IR-63 OPEN/不给 v40；不代签。
+3. **verify（task-78）进行中**：R19 YD 复检 + R20/IR-64；对齐 D200 更正（10+5/G5/G7）；R20 CI 51723172241；R20 backfill/R21–R24 待；**verify（task-75）已完成 `f9cf3a64`**：R18 FN 3+YD2→R19 3/3+YD2 拒；YD 残留 FN（Rust E0506）；YB 拒/YD 更正；B7 R1–R18 54/54 on R19；borrow 89/1821；IR-63 OPEN/不给 v40；不代签。
 4. **docs（task-79）已完成 `56a2d98c`**：R20/IR-64/v40、R19 YD 修复、D199/D180；HTML 338,239/`9cf14a3a…`；归档 18；不写 IR-63/64 关闭/v41/R21+。
 5. **repair（task-62）已完成 `1f793719`**：D180 Inno/tar/deb-rpm；GAP-35 OPEN；clean VM 未跑；便携 zip 未改；不写已支持/已验收。
 6. **P29/verify/docs**：R19 YD 复检 + R20–R24；docs task-79；R21–R24 继续；R20 CI/回填待。
