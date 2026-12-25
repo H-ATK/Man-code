@@ -1,0 +1,973 @@
+{
+  "schema": "man-verify-b7-r1-r18-gate-ci-data/v1",
+  "at": "2026-12-25T09:0x+08:00",
+  "source": "B7 ledger + IR/R5/R6/R9 docs §5 + 21 §430-447; git commits/backfills; GitHub API runs/jobs",
+  "rounds": [
+    {
+      "round": "R1",
+      "commit": "9fd186bf",
+      "commit_full": "9fd186bf79b30e4f47177b6001fb6ab11c2b237d7655b908dc034b668bcb04e9",
+      "prev_commit": "110b9d2b",
+      "backfill": "4834f474",
+      "ci": {
+        "run": 51604123743,
+        "head": "9fd186bf",
+        "status": "completed",
+        "conclusion": "success",
+        "workflow": "ci",
+        "jobs": [
+          "test (ubuntu-24.04-arm)",
+          "test (ubuntu-latest)",
+          "test (windows-latest)",
+          "linux-full (ubuntu; full workspace v1)"
+        ]
+      },
+      "gate": {
+        "window": "22:09:36-22:23:46",
+        "elapsed_s": 850.2,
+        "result": "1803 passed/0 failed/6 ignored/146 lines; QEMU 8/8; TOTAL 34/0; QUALITY GATE PASSED; EVIDENCE COUNTS OK; exit 0",
+        "note": "attempt2 pass; attempt1 failed clippy (-D unused-variables: acc closure after sibling-allow->rej)"
+      },
+      "evidence_counts": {
+        "tests": 1807,
+        "ignored": 6,
+        "cargo_passed": 1801,
+        "gate_expected": 1803
+      },
+      "tests_total": 1803,
+      "borrow_soundness": 71,
+      "scope": {
+        "crates_files": [
+          "crates/l-borrow/src/check.rs",
+          "crates/lanc/tests/borrow_soundness.rs"
+        ],
+        "crates_insertions": 145,
+        "crates_deletions": 21,
+        "other_code_or_ci": [
+          "scripts/verify-ir47-cases/Q4b_cond_vec_write_x.man",
+          "scripts/verify-ir47-cases/Q4b_cond_vec_write_y.man",
+          "scripts/verify-ir47-cases/Q4b_old_z_conservative.man",
+          "scripts/verify-ir47-cases/Q4b_qdead_writes_allow.man",
+          "scripts/verify-ir47-cases/Q4b_qonly_allow.man",
+          "scripts/verify-ir47-cases/Q5b_cond_ref_field_write_x_extra.man",
+          "scripts/verify-ir47-cases/Q5b_cond_ref_field_write_y.man",
+          "scripts/verify-ir47-cases/Q5b_old_z_conservative.man",
+          "scripts/verify-ir47-cases/Q5b_qdead_writes_allow.man",
+          "scripts/verify-ir47-cases/Q5b_qonly_allow.man",
+          "scripts/verify-ir47-cases/R1_straight_vec_write_x.man",
+          "scripts/verify-ir47-cases/R1b_straight_vec_old_z_allow.man",
+          "scripts/verify-ir47-cases/R2b_straight_array_write_x.man",
+          "scripts/verify-ir47-cases/R3b_cond_array_write_x_extra.man",
+          "scripts/verify-ir47-cases/R3b_cond_array_write_y.man",
+          "scripts/verify-ir47-cases/R5b_cond_elem_refvar_write_x.man",
+          "scripts/verify-ir47-cases/R6_straight_elem_refvar_write_x.man",
+          "scripts/verify-ir47-repro.ps1",
+          "scripts/verify-ir47-rust-cases/Q4b_cond_vec_write_x.rs",
+          "scripts/verify-ir47-rust-cases/Q4b_cond_vec_write_y.rs",
+          "scripts/verify-ir47-rust-cases/Q4b_old_z_conservative.rs",
+          "scripts/verify-ir47-rust-cases/Q4b_qdead_writes_allow.rs",
+          "scripts/verify-ir47-rust-cases/Q4b_qonly_allow.rs",
+          "scripts/verify-ir47-rust-cases/Q5b_cond_ref_field_write_x_extra.rs",
+          "scripts/verify-ir47-rust-cases/Q5b_cond_ref_field_write_y.rs",
+          "scripts/verify-ir47-rust-cases/Q5b_old_z_conservative.rs",
+          "scripts/verify-ir47-rust-cases/Q5b_qdead_writes_allow.rs",
+          "scripts/verify-ir47-rust-cases/Q5b_qonly_allow.rs",
+          "scripts/verify-ir47-rust-cases/R1_straight_vec_write_x.rs",
+          "scripts/verify-ir47-rust-cases/R1b_straight_vec_old_z_allow.rs",
+          "scripts/verify-ir47-rust-cases/R2b_straight_array_write_x.rs",
+          "scripts/verify-ir47-rust-cases/R3b_cond_array_write_x_extra.rs",
+          "scripts/verify-ir47-rust-cases/R3b_cond_array_write_y.rs",
+          "scripts/verify-ir47-rust-cases/R5b_cond_elem_refvar_write_x.rs",
+          "scripts/verify-ir47-rust-cases/R6_straight_elem_refvar_write_x.rs"
+        ],
+        "commit_crates_only_expected": true,
+        "commit_files_changed": 12,
+        "check_rs_touched": true,
+        "tests_only": false
+      },
+      "backfill_check": {
+        "files": 7,
+        "docs_only": true,
+        "crates_or_ci_files": [],
+        "msg_mentions_ci_success": true,
+        "ancestor_of_head": true
+      }
+    },
+    {
+      "round": "R2",
+      "commit": "152baa88",
+      "commit_full": "152baa888c9cfcc92873bf0a57eac378f7a25421ed177d61f2bc5f4021bdf399",
+      "prev_commit": "9fd186bf",
+      "backfill": "c336e1af",
+      "ci": {
+        "run": 51611141598,
+        "head": "152baa88",
+        "status": "completed",
+        "conclusion": "success",
+        "workflow": "ci",
+        "jobs": null
+      },
+      "gate": {
+        "window": "22:53:00-23:05:54",
+        "elapsed_s": 774.3,
+        "result": "1804 passed/0 failed/6 ignored/146 lines; QEMU 8/8; TOTAL 34/0; QUALITY GATE PASSED; EVIDENCE COUNTS OK; exit 0",
+        "note": "attempt2 pass; attempt1 env flake (lld-link permission denied in closure_owned_capture; re-run 7/7)"
+      },
+      "evidence_counts": {
+        "tests": 1808,
+        "ignored": 6,
+        "cargo_passed": 1802,
+        "gate_expected": 1804
+      },
+      "tests_total": 1804,
+      "borrow_soundness": 72,
+      "scope": {
+        "crates_files": [
+          "crates/l-borrow/src/check.rs",
+          "crates/lanc/tests/borrow_soundness.rs"
+        ],
+        "crates_insertions": 132,
+        "crates_deletions": 12,
+        "other_code_or_ci": [],
+        "commit_crates_only_expected": true,
+        "commit_files_changed": 12,
+        "check_rs_touched": true,
+        "tests_only": false
+      },
+      "backfill_check": {
+        "files": 7,
+        "docs_only": true,
+        "crates_or_ci_files": [],
+        "msg_mentions_ci_success": true,
+        "ancestor_of_head": true
+      }
+    },
+    {
+      "round": "R3",
+      "commit": "a7ff0f21",
+      "commit_full": "a7ff0f2148d5d81b5112d73fa45fb91afa17ff022c04c4d4ad31702fca366e51",
+      "prev_commit": "152baa88",
+      "backfill": "66956c63",
+      "ci": {
+        "run": 51617009626,
+        "head": "a7ff0f21",
+        "status": "completed",
+        "conclusion": "success",
+        "workflow": "ci",
+        "jobs": null
+      },
+      "gate": {
+        "window": "23:28:10-23:40:29",
+        "elapsed_s": 739.3,
+        "result": "1805 passed/0 failed/6 ignored/146 lines; QEMU 8/8; TOTAL 34/0; QUALITY GATE PASSED; EVIDENCE COUNTS OK; exit 0",
+        "note": "attempt1 pass"
+      },
+      "evidence_counts": {
+        "tests": 1809,
+        "ignored": 6,
+        "cargo_passed": 1803,
+        "gate_expected": 1805
+      },
+      "tests_total": 1805,
+      "borrow_soundness": 73,
+      "scope": {
+        "crates_files": [
+          "crates/l-borrow/src/check.rs",
+          "crates/lanc/tests/borrow_soundness.rs"
+        ],
+        "crates_insertions": 146,
+        "crates_deletions": 0,
+        "other_code_or_ci": [],
+        "commit_crates_only_expected": true,
+        "commit_files_changed": 12,
+        "check_rs_touched": true,
+        "tests_only": false
+      },
+      "backfill_check": {
+        "files": 7,
+        "docs_only": true,
+        "crates_or_ci_files": [],
+        "msg_mentions_ci_success": true,
+        "ancestor_of_head": true
+      }
+    },
+    {
+      "round": "R4",
+      "commit": "26df52ec",
+      "commit_full": "26df52ecfe4302033d3755159e28f7912803528af11629336f1bc082c3435566",
+      "prev_commit": "a7ff0f21",
+      "backfill": "4b596025",
+      "ci": {
+        "run": 51622112966,
+        "head": "26df52ec",
+        "status": "completed",
+        "conclusion": "success",
+        "workflow": "ci",
+        "jobs": null
+      },
+      "gate": {
+        "window": "23:58:27-00:11:19",
+        "elapsed_s": 771.9,
+        "result": "1806 passed/0 failed/6 ignored/146 lines; QEMU 8/8; TOTAL 34/0; QUALITY GATE PASSED; EVIDENCE COUNTS OK; exit 0",
+        "note": "attempt1 pass"
+      },
+      "evidence_counts": {
+        "tests": 1810,
+        "ignored": 6,
+        "cargo_passed": 1804,
+        "gate_expected": 1806
+      },
+      "tests_total": 1806,
+      "borrow_soundness": 74,
+      "scope": {
+        "crates_files": [
+          "crates/l-borrow/src/check.rs",
+          "crates/lanc/tests/borrow_soundness.rs"
+        ],
+        "crates_insertions": 115,
+        "crates_deletions": 6,
+        "other_code_or_ci": [],
+        "commit_crates_only_expected": true,
+        "commit_files_changed": 12,
+        "check_rs_touched": true,
+        "tests_only": false
+      },
+      "backfill_check": {
+        "files": 7,
+        "docs_only": true,
+        "crates_or_ci_files": [],
+        "msg_mentions_ci_success": true,
+        "ancestor_of_head": true
+      }
+    },
+    {
+      "round": "R5",
+      "commit": "5b169732",
+      "commit_full": "5b169732c4b8b726b151e8e4b990d286aaea398e7898e35c1afc81577dea6667",
+      "prev_commit": "26df52ec",
+      "backfill": "c07aac4d",
+      "ci": {
+        "run": 51628038047,
+        "head": "5b169732",
+        "status": "completed",
+        "conclusion": "success",
+        "workflow": "ci",
+        "jobs": null
+      },
+      "gate": {
+        "window": "00:34:14-00:47:14",
+        "elapsed_s": 779.4,
+        "result": "1807 passed/0 failed/6 ignored/146 lines; QEMU 8/8; TOTAL 34/0; QUALITY GATE PASSED; EVIDENCE COUNTS OK; exit 0",
+        "note": "attempt1 pass; gate tree 4b596025 carried 5 lines MAN_DBG_B7R5 debug guard (removed before commit); CI on committed tree 5b169732 green"
+      },
+      "evidence_counts": {
+        "tests": 1811,
+        "ignored": 6,
+        "cargo_passed": 1805,
+        "gate_expected": 1807
+      },
+      "tests_total": 1807,
+      "borrow_soundness": 75,
+      "scope": {
+        "crates_files": [
+          "crates/lanc/tests/borrow_soundness.rs"
+        ],
+        "crates_insertions": 87,
+        "crates_deletions": 0,
+        "other_code_or_ci": [],
+        "commit_crates_only_expected": true,
+        "commit_files_changed": 11,
+        "check_rs_touched": false,
+        "tests_only": true
+      },
+      "backfill_check": {
+        "files": 7,
+        "docs_only": true,
+        "crates_or_ci_files": [],
+        "msg_mentions_ci_success": true,
+        "ancestor_of_head": true
+      }
+    },
+    {
+      "round": "R6",
+      "commit": "e4f34957",
+      "commit_full": "e4f34957dfd1a930c40a42470013ce712f61665ee9ec3f4631a04fd22382af14",
+      "prev_commit": "5b169732",
+      "backfill": "dde31af5",
+      "ci": {
+        "run": 51633834686,
+        "head": "e4f34957",
+        "status": "completed",
+        "conclusion": "success",
+        "workflow": "ci",
+        "jobs": null
+      },
+      "gate": {
+        "window": "01:11:15-01:23:21",
+        "elapsed_s": 725.6,
+        "result": "1808 passed/0 failed/6 ignored/146 lines; QEMU 8/8; TOTAL 34/0; QUALITY GATE PASSED; EVIDENCE COUNTS OK; exit 0",
+        "note": "attempt1 pass"
+      },
+      "evidence_counts": {
+        "tests": 1812,
+        "ignored": 6,
+        "cargo_passed": 1806,
+        "gate_expected": 1808
+      },
+      "tests_total": 1808,
+      "borrow_soundness": 76,
+      "scope": {
+        "crates_files": [
+          "crates/l-borrow/src/check.rs",
+          "crates/lanc/tests/borrow_soundness.rs"
+        ],
+        "crates_insertions": 113,
+        "crates_deletions": 21,
+        "other_code_or_ci": [],
+        "commit_crates_only_expected": true,
+        "commit_files_changed": 12,
+        "check_rs_touched": true,
+        "tests_only": false
+      },
+      "backfill_check": {
+        "files": 7,
+        "docs_only": true,
+        "crates_or_ci_files": [],
+        "msg_mentions_ci_success": true,
+        "ancestor_of_head": true
+      }
+    },
+    {
+      "round": "R7",
+      "commit": "663c0efa",
+      "commit_full": "663c0efa64c9fd6c3760c755cbc206c4b21b37aace540be428706351c0b66c6b",
+      "prev_commit": "e4f34957",
+      "backfill": "75e136df",
+      "ci": {
+        "run": 51639778644,
+        "head": "663c0efa",
+        "status": "completed",
+        "conclusion": "success",
+        "workflow": "ci",
+        "jobs": null
+      },
+      "gate": {
+        "window": "01:49:14-02:01:30",
+        "elapsed_s": 735.8,
+        "result": "1809 passed/0 failed/6 ignored/146 lines; QEMU 8/8; TOTAL 34/0; QUALITY GATE PASSED; EVIDENCE COUNTS OK; exit 0",
+        "note": "attempt1 pass"
+      },
+      "evidence_counts": {
+        "tests": 1813,
+        "ignored": 6,
+        "cargo_passed": 1807,
+        "gate_expected": 1809
+      },
+      "tests_total": 1809,
+      "borrow_soundness": 77,
+      "scope": {
+        "crates_files": [
+          "crates/l-borrow/src/check.rs",
+          "crates/lanc/tests/borrow_soundness.rs"
+        ],
+        "crates_insertions": 207,
+        "crates_deletions": 0,
+        "other_code_or_ci": [],
+        "commit_crates_only_expected": true,
+        "commit_files_changed": 12,
+        "check_rs_touched": true,
+        "tests_only": false
+      },
+      "backfill_check": {
+        "files": 7,
+        "docs_only": true,
+        "crates_or_ci_files": [],
+        "msg_mentions_ci_success": true,
+        "ancestor_of_head": true
+      }
+    },
+    {
+      "round": "R8",
+      "commit": "e77d3390",
+      "commit_full": "e77d33909282b6e63d22552bc905bc6a1f7dd6477108a2668f32f4423b2e71c3",
+      "prev_commit": "663c0efa",
+      "backfill": "eb437f87",
+      "ci": {
+        "run": 51645109168,
+        "head": "e77d3390",
+        "status": "completed",
+        "conclusion": "success",
+        "workflow": "ci",
+        "jobs": null
+      },
+      "gate": {
+        "window": "02:23:19-02:35:37",
+        "elapsed_s": 737.1,
+        "result": "1810 passed/0 failed/6 ignored/146 lines; QEMU 8/8; TOTAL 34/0; QUALITY GATE PASSED; EVIDENCE COUNTS OK; exit 0",
+        "note": "attempt1 pass"
+      },
+      "evidence_counts": {
+        "tests": 1814,
+        "ignored": 6,
+        "cargo_passed": 1808,
+        "gate_expected": 1810
+      },
+      "tests_total": 1810,
+      "borrow_soundness": 78,
+      "scope": {
+        "crates_files": [
+          "crates/l-borrow/src/check.rs",
+          "crates/lanc/tests/borrow_soundness.rs"
+        ],
+        "crates_insertions": 159,
+        "crates_deletions": 30,
+        "other_code_or_ci": [],
+        "commit_crates_only_expected": true,
+        "commit_files_changed": 12,
+        "check_rs_touched": true,
+        "tests_only": false
+      },
+      "backfill_check": {
+        "files": 7,
+        "docs_only": true,
+        "crates_or_ci_files": [],
+        "msg_mentions_ci_success": true,
+        "ancestor_of_head": true
+      }
+    },
+    {
+      "round": "R9",
+      "commit": "1ead6f05",
+      "commit_full": "1ead6f05ba1a1e664ec0c7cfd341e95cc08a63a5d797ec9b33956c51ff593648",
+      "prev_commit": "e77d3390",
+      "backfill": "e6c67a7e",
+      "ci": {
+        "run": 51651172315,
+        "head": "1ead6f05",
+        "status": "completed",
+        "conclusion": "success",
+        "workflow": "ci",
+        "jobs": [
+          "linux-full (ubuntu; full workspace v1)",
+          "test (windows-latest)",
+          "test (ubuntu-24.04-arm)",
+          "test (ubuntu-latest)"
+        ]
+      },
+      "gate": {
+        "window": "03:03:41-03:15:55",
+        "elapsed_s": 734.7,
+        "result": "1811 passed/0 failed/6 ignored/146 lines; QEMU 8/8; TOTAL 34/0; QUALITY GATE PASSED; EVIDENCE COUNTS OK; exit 0",
+        "note": "attempt2 pass; attempt1 failed cli doctor concurrency flake (unit 3/3 pass)"
+      },
+      "evidence_counts": {
+        "tests": 1815,
+        "ignored": 6,
+        "cargo_passed": 1809,
+        "gate_expected": 1811
+      },
+      "tests_total": 1811,
+      "borrow_soundness": 79,
+      "scope": {
+        "crates_files": [
+          "crates/l-borrow/src/check.rs",
+          "crates/lanc/tests/borrow_soundness.rs"
+        ],
+        "crates_insertions": 68,
+        "crates_deletions": 1,
+        "other_code_or_ci": [],
+        "commit_crates_only_expected": true,
+        "commit_files_changed": 14,
+        "check_rs_touched": true,
+        "tests_only": false
+      },
+      "backfill_check": {
+        "files": 7,
+        "docs_only": true,
+        "crates_or_ci_files": [],
+        "msg_mentions_ci_success": true,
+        "ancestor_of_head": true
+      }
+    },
+    {
+      "round": "R10",
+      "commit": "83930562",
+      "commit_full": "83930562b40c613f2ce387bf172e861c40d51044b9a434a8787ac7749f1d6605",
+      "prev_commit": "1ead6f05",
+      "backfill": "3dcccc78",
+      "ci": {
+        "run": 51656394224,
+        "head": "83930562",
+        "status": "completed",
+        "conclusion": "success",
+        "workflow": "ci",
+        "jobs": null
+      },
+      "gate": {
+        "window": "03:39:33-03:51:40",
+        "elapsed_s": 726.6,
+        "result": "1812 passed/0 failed/6 ignored/146 lines; QEMU 8/8; TOTAL 34/0; QUALITY GATE PASSED; EVIDENCE COUNTS OK; exit 0",
+        "note": "attempt1 pass"
+      },
+      "evidence_counts": {
+        "tests": 1816,
+        "ignored": 6,
+        "cargo_passed": 1810,
+        "gate_expected": 1812
+      },
+      "tests_total": 1812,
+      "borrow_soundness": 80,
+      "scope": {
+        "crates_files": [
+          "crates/l-borrow/src/check.rs",
+          "crates/lanc/tests/borrow_soundness.rs"
+        ],
+        "crates_insertions": 195,
+        "crates_deletions": 0,
+        "other_code_or_ci": [],
+        "commit_crates_only_expected": true,
+        "commit_files_changed": 13,
+        "check_rs_touched": true,
+        "tests_only": false
+      },
+      "backfill_check": {
+        "files": 7,
+        "docs_only": true,
+        "crates_or_ci_files": [],
+        "msg_mentions_ci_success": true,
+        "ancestor_of_head": true
+      }
+    },
+    {
+      "round": "R11",
+      "commit": "692dcd02",
+      "commit_full": "692dcd02823e35b953fd07a9f4841b520577a6022e3877b2511d122a29504017",
+      "prev_commit": "83930562",
+      "backfill": "58e81805",
+      "ci": {
+        "run": 51661399329,
+        "head": "692dcd02",
+        "status": "completed",
+        "conclusion": "success",
+        "workflow": "ci",
+        "jobs": null
+      },
+      "gate": {
+        "window": "04:13:43-04:26:07",
+        "elapsed_s": 744.4,
+        "result": "1813 passed/0 failed/6 ignored/146 lines; QEMU 8/8; TOTAL 34/0; QUALITY GATE PASSED; EVIDENCE COUNTS OK; exit 0",
+        "note": "attempt1 pass"
+      },
+      "evidence_counts": {
+        "tests": 1817,
+        "ignored": 6,
+        "cargo_passed": 1811,
+        "gate_expected": 1813
+      },
+      "tests_total": 1813,
+      "borrow_soundness": 81,
+      "scope": {
+        "crates_files": [
+          "crates/l-borrow/src/check.rs",
+          "crates/lanc/tests/borrow_soundness.rs"
+        ],
+        "crates_insertions": 150,
+        "crates_deletions": 0,
+        "other_code_or_ci": [],
+        "commit_crates_only_expected": true,
+        "commit_files_changed": 13,
+        "check_rs_touched": true,
+        "tests_only": false
+      },
+      "backfill_check": {
+        "files": 7,
+        "docs_only": true,
+        "crates_or_ci_files": [],
+        "msg_mentions_ci_success": true,
+        "ancestor_of_head": true
+      }
+    },
+    {
+      "round": "R12",
+      "commit": "36e07f32",
+      "commit_full": "36e07f32c637e7a90d433cbacbc227e345f4878fe5e193b0bf0c61bc9074a7c1",
+      "prev_commit": "692dcd02",
+      "backfill": "1b8f6a4c",
+      "ci": {
+        "run": 51666004106,
+        "head": "36e07f32",
+        "status": "completed",
+        "conclusion": "success",
+        "workflow": "ci",
+        "jobs": [
+          "linux-full (ubuntu; full workspace v1)",
+          "test (ubuntu-latest)",
+          "test (ubuntu-24.04-arm)",
+          "test (windows-latest)"
+        ]
+      },
+      "gate": {
+        "window": "04:46:46-04:59:04",
+        "elapsed_s": 737.8,
+        "result": "1814 passed/0 failed/6 ignored/146 lines; QEMU 8/8; TOTAL 34/0; QUALITY GATE PASSED; EVIDENCE COUNTS OK; exit 0",
+        "note": "attempt1 pass"
+      },
+      "evidence_counts": {
+        "tests": 1818,
+        "ignored": 6,
+        "cargo_passed": 1812,
+        "gate_expected": 1814
+      },
+      "tests_total": 1814,
+      "borrow_soundness": 82,
+      "scope": {
+        "crates_files": [
+          "crates/l-borrow/src/check.rs",
+          "crates/lanc/tests/borrow_soundness.rs"
+        ],
+        "crates_insertions": 126,
+        "crates_deletions": 0,
+        "other_code_or_ci": [],
+        "commit_crates_only_expected": true,
+        "commit_files_changed": 12,
+        "check_rs_touched": true,
+        "tests_only": false
+      },
+      "backfill_check": {
+        "files": 7,
+        "docs_only": true,
+        "crates_or_ci_files": [],
+        "msg_mentions_ci_success": true,
+        "ancestor_of_head": true
+      }
+    },
+    {
+      "round": "R13",
+      "commit": "4055195d",
+      "commit_full": "4055195da9de504585db1588e7ffdeaa6edd06dc6eb527975740835548634648",
+      "prev_commit": "36e07f32",
+      "backfill": "b087ec50",
+      "ci": {
+        "run": 51670652446,
+        "head": "4055195d",
+        "status": "completed",
+        "conclusion": "success",
+        "workflow": "ci",
+        "jobs": null
+      },
+      "gate": {
+        "window": "05:19:33-05:31:45",
+        "elapsed_s": 731.5,
+        "result": "1815 passed/0 failed/6 ignored/146 lines; QEMU 8/8; TOTAL 34/0; QUALITY GATE PASSED; EVIDENCE COUNTS OK; exit 0",
+        "note": "attempt1 pass"
+      },
+      "evidence_counts": {
+        "tests": 1819,
+        "ignored": 6,
+        "cargo_passed": 1813,
+        "gate_expected": 1815
+      },
+      "tests_total": 1815,
+      "borrow_soundness": 83,
+      "scope": {
+        "crates_files": [
+          "crates/l-borrow/src/check.rs",
+          "crates/lanc/tests/borrow_soundness.rs"
+        ],
+        "crates_insertions": 76,
+        "crates_deletions": 0,
+        "other_code_or_ci": [],
+        "commit_crates_only_expected": true,
+        "commit_files_changed": 12,
+        "check_rs_touched": true,
+        "tests_only": false
+      },
+      "backfill_check": {
+        "files": 7,
+        "docs_only": true,
+        "crates_or_ci_files": [],
+        "msg_mentions_ci_success": true,
+        "ancestor_of_head": true
+      }
+    },
+    {
+      "round": "R14",
+      "commit": "0506c5f5",
+      "commit_full": "0506c5f5886d3cbe4bc53c264793f7fe95dd3616e9f0f219d57f109e15292323",
+      "prev_commit": "4055195d",
+      "backfill": "2793295d",
+      "ci": {
+        "run": 51675203575,
+        "head": "0506c5f5",
+        "status": "completed",
+        "conclusion": "success",
+        "workflow": "ci",
+        "jobs": null
+      },
+      "gate": {
+        "window": "05:52:35-06:04:43",
+        "elapsed_s": 727.8,
+        "result": "1816 passed/0 failed/6 ignored/146 lines; QEMU 8/8; TOTAL 34/0; QUALITY GATE PASSED; EVIDENCE COUNTS OK; exit 0",
+        "note": "attempt1 pass"
+      },
+      "evidence_counts": {
+        "tests": 1820,
+        "ignored": 6,
+        "cargo_passed": 1814,
+        "gate_expected": 1816
+      },
+      "tests_total": 1816,
+      "borrow_soundness": 84,
+      "scope": {
+        "crates_files": [
+          "crates/l-borrow/src/check.rs",
+          "crates/lanc/tests/borrow_soundness.rs"
+        ],
+        "crates_insertions": 95,
+        "crates_deletions": 0,
+        "other_code_or_ci": [],
+        "commit_crates_only_expected": true,
+        "commit_files_changed": 12,
+        "check_rs_touched": true,
+        "tests_only": false
+      },
+      "backfill_check": {
+        "files": 7,
+        "docs_only": true,
+        "crates_or_ci_files": [],
+        "msg_mentions_ci_success": true,
+        "ancestor_of_head": true
+      }
+    },
+    {
+      "round": "R15",
+      "commit": "62b16adc",
+      "commit_full": "62b16adc0b1d7e540e2d1f0fa1a8fe91fe28b84334cece0370e18bdd6765a46c",
+      "prev_commit": "0506c5f5",
+      "backfill": "3a42681f",
+      "ci": {
+        "run": 51680155981,
+        "head": "62b16adc",
+        "status": "completed",
+        "conclusion": "success",
+        "workflow": "ci",
+        "jobs": null
+      },
+      "gate": {
+        "window": "06:28:46-06:41:04",
+        "elapsed_s": 738.3,
+        "result": "1817 passed/0 failed/6 ignored/146 lines; QEMU 8/8; TOTAL 34/0; QUALITY GATE PASSED; EVIDENCE COUNTS OK; exit 0",
+        "note": "attempt1 pass"
+      },
+      "evidence_counts": {
+        "tests": 1821,
+        "ignored": 6,
+        "cargo_passed": 1815,
+        "gate_expected": 1817
+      },
+      "tests_total": 1817,
+      "borrow_soundness": 85,
+      "scope": {
+        "crates_files": [
+          "crates/l-borrow/src/check.rs",
+          "crates/lanc/tests/borrow_soundness.rs"
+        ],
+        "crates_insertions": 232,
+        "crates_deletions": 0,
+        "other_code_or_ci": [],
+        "commit_crates_only_expected": true,
+        "commit_files_changed": 12,
+        "check_rs_touched": true,
+        "tests_only": false
+      },
+      "backfill_check": {
+        "files": 7,
+        "docs_only": true,
+        "crates_or_ci_files": [],
+        "msg_mentions_ci_success": true,
+        "ancestor_of_head": true
+      }
+    },
+    {
+      "round": "R16",
+      "commit": "8656d67d",
+      "commit_full": "8656d67d6ab7c4f3cdc9dddbcaae83f19ffc4f42e4abef712a96050867d77224",
+      "prev_commit": "62b16adc",
+      "backfill": "a5992e36",
+      "ci": {
+        "run": 51684751461,
+        "head": "8656d67d",
+        "status": "completed",
+        "conclusion": "success",
+        "workflow": "ci",
+        "jobs": null
+      },
+      "gate": {
+        "window": "07:02:48-07:15:28",
+        "elapsed_s": 760.6,
+        "result": "1818 passed/0 failed/6 ignored/146 lines; QEMU 8/8; TOTAL 34/0; QUALITY GATE PASSED; EVIDENCE COUNTS OK; exit 0",
+        "note": "attempt1 pass"
+      },
+      "evidence_counts": {
+        "tests": 1822,
+        "ignored": 6,
+        "cargo_passed": 1816,
+        "gate_expected": 1818
+      },
+      "tests_total": 1818,
+      "borrow_soundness": 86,
+      "scope": {
+        "crates_files": [
+          "crates/l-borrow/src/check.rs",
+          "crates/lanc/tests/borrow_soundness.rs"
+        ],
+        "crates_insertions": 76,
+        "crates_deletions": 4,
+        "other_code_or_ci": [],
+        "commit_crates_only_expected": true,
+        "commit_files_changed": 13,
+        "check_rs_touched": true,
+        "tests_only": false
+      },
+      "backfill_check": {
+        "files": 7,
+        "docs_only": true,
+        "crates_or_ci_files": [],
+        "msg_mentions_ci_success": true,
+        "ancestor_of_head": true
+      }
+    },
+    {
+      "round": "R17",
+      "commit": "654dab40",
+      "commit_full": "654dab40553be200245e2177e64d62cf6d8c424806ebe26572a8a525655e3cb4",
+      "prev_commit": "8656d67d",
+      "backfill": "990c0c22",
+      "ci": {
+        "run": 51689466158,
+        "head": "654dab40",
+        "status": "completed",
+        "conclusion": "success",
+        "workflow": "ci",
+        "jobs": null
+      },
+      "gate": {
+        "window": "07:39:08-07:51:58",
+        "elapsed_s": 769.2,
+        "result": "1819 passed/0 failed/6 ignored/146 lines; QEMU 8/8; TOTAL 34/0; QUALITY GATE PASSED; EVIDENCE COUNTS OK; exit 0",
+        "note": "attempt1 pass"
+      },
+      "evidence_counts": {
+        "tests": 1823,
+        "ignored": 6,
+        "cargo_passed": 1817,
+        "gate_expected": 1819
+      },
+      "tests_total": 1819,
+      "borrow_soundness": 87,
+      "scope": {
+        "crates_files": [
+          "crates/l-borrow/src/check.rs",
+          "crates/lanc/tests/borrow_soundness.rs"
+        ],
+        "crates_insertions": 185,
+        "crates_deletions": 15,
+        "other_code_or_ci": [],
+        "commit_crates_only_expected": true,
+        "commit_files_changed": 12,
+        "check_rs_touched": true,
+        "tests_only": false
+      },
+      "backfill_check": {
+        "files": 7,
+        "docs_only": true,
+        "crates_or_ci_files": [],
+        "msg_mentions_ci_success": true,
+        "ancestor_of_head": true
+      }
+    },
+    {
+      "round": "R18",
+      "commit": "9cc3add2",
+      "commit_full": "9cc3add26ae7fcdd80a1062e1e558ae3084c31d25e358eda8241ad1ebe42efbf",
+      "prev_commit": "654dab40",
+      "backfill": "79509520",
+      "ci": {
+        "run": 51694150486,
+        "head": "9cc3add2",
+        "status": "completed",
+        "conclusion": "success",
+        "workflow": "ci",
+        "jobs": [
+          "test (ubuntu-24.04-arm)",
+          "linux-full (ubuntu; full workspace v1)",
+          "test (ubuntu-latest)",
+          "test (windows-latest)"
+        ]
+      },
+      "gate": {
+        "window": "08:15:20-08:28:27",
+        "elapsed_s": 786.7,
+        "result": "1820 passed/0 failed/6 ignored/146 lines; QEMU 8/8; TOTAL 34/0; QUALITY GATE PASSED; EVIDENCE COUNTS OK; exit 0",
+        "note": "attempt1 pass"
+      },
+      "evidence_counts": {
+        "tests": 1824,
+        "ignored": 6,
+        "cargo_passed": 1818,
+        "gate_expected": 1820
+      },
+      "tests_total": 1820,
+      "borrow_soundness": 88,
+      "scope": {
+        "crates_files": [
+          "crates/l-borrow/src/check.rs",
+          "crates/lanc/tests/borrow_soundness.rs"
+        ],
+        "crates_insertions": 95,
+        "crates_deletions": 0,
+        "other_code_or_ci": [],
+        "commit_crates_only_expected": true,
+        "commit_files_changed": 12,
+        "check_rs_touched": true,
+        "tests_only": false
+      },
+      "backfill_check": {
+        "files": 7,
+        "docs_only": true,
+        "crates_or_ci_files": [],
+        "msg_mentions_ci_success": true,
+        "ancestor_of_head": true
+      }
+    }
+  ],
+  "totals": {
+    "rounds": 18,
+    "tests_start": 1803,
+    "tests_end": 1820,
+    "borrow_start": 71,
+    "borrow_end": 88,
+    "ci_runs": 18,
+    "ci_all_success": true,
+    "backfills_docs_only_all": true,
+    "scope_only_check_and_borrow_all": true,
+    "gate_failed_attempts": {
+      "R1": "clippy unused acc after sibling-allow->rej (fixed before attempt2)",
+      "R2": "env lld-link permission denied flake (attempt2 pass)",
+      "R9": "cli doctor concurrency flake (attempt2 pass)"
+    },
+    "gate_special_notes": {
+      "R5": "attempt1 tree 4b596025 contained 5 debug-only lines MAN_DBG_B7R5; removed before commit; CI on 5b169732 green"
+    },
+    "R5_tests_only": true
+  },
+  "c4_ancestry": {
+    "c4_pin": "7539ff37",
+    "c4_ancestor_of_R1": true,
+    "c4_ancestor_of_R18": true,
+    "R1_ancestor_of_c4": false,
+    "R18_ancestor_of_c4": false,
+    "c4_ancestor_of_R28": true,
+    "R28_ancestor_of_R1": true
+  }
+}

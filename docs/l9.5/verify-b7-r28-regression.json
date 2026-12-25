@@ -1,0 +1,282 @@
+{
+    "schema":  "man-verify-ir47-repro/v1",
+    "at":  "2026-12-25T09:09:32+08:00",
+    "task":  "task-69 (verify-release); IR-47 [P0] independent reproduction (R28 fix / R27 baseline)",
+    "ir_status":  "IR-47 [P0] OPEN per Lead D187/v35; R28 110b9d2b fix; NOT closed/sign-off by verify; P26 independent review pending",
+    "cases_dir":  "C:\\Users\\20823\\Desktop\\Man语言开发\\scripts\\verify-ir47-cases",
+    "cases_sha256":  {
+                         "R1b_straight_vec_old_z_allow.man":  "310b8b4c97e285d20183ba4071d5afb84f426329b1ae9310bbea90d0641c5caf",
+                         "Q5b_cond_ref_field_write_y.man":  "a285b5ae8f7cb662c4502cf99e83af07686144f11f0bae0342b5f61737578113",
+                         "Q4b_qonly_allow.man":  "ffa8f199372918973d1cdf573e39e6764a3b4ff0311d2ce1a04a4e873b5bab83",
+                         "R6_straight_elem_refvar_write_x.man":  "c68537a4dd48bc29653dad7adbb2364872cada76e6f1271efa189cd069a7aa7b",
+                         "Q5b_qonly_allow.man":  "780b7deace4f4ccf8831bccd6eacff6dd0fd3bb9bd0cdc0972461cf109318ed2",
+                         "Q4b_old_z_conservative.man":  "00c6472fcf497788f993259176ff26177e61c668b0acc309d3b1efd8b82cb292",
+                         "Q4b_cond_vec_write_x.man":  "2201cfcc04d45f36d38dad0e11530c148e63305bd74625823d5dfe6105b5e9ea",
+                         "R3b_cond_array_write_x_extra.man":  "5fda4e6f8b41b579a7b639678210df841742c2ae7fe99b2a3ee3c08ff377cd52",
+                         "Q5b_qdead_writes_allow.man":  "cd852974a70c1ba48cef05aaf60b69075de2477a1e6005696a53d5cfa4902a2d",
+                         "Q4b_cond_vec_write_y.man":  "310fb032b4b3617dc656fa313e9d8c95bcf0a3e9b6755f1d2ed685bdfc9e5c48",
+                         "Q5b_cond_ref_field_write_x_extra.man":  "ef13251ec7186954fe7bd7a13e636ae59234cbc74140c8704a8f0ef7dbe124b1",
+                         "R1_straight_vec_write_x.man":  "da538953d2bdacad8129fd5c512c91ea507c1d60b1ee38557106b473395dd3d8",
+                         "R3b_cond_array_write_y.man":  "f38ea8549b1b02cdad4b202b8d9e18db79065ad720225dc6874df0ff19df9a2b",
+                         "Q5b_old_z_conservative.man":  "2fee77c426d176d455723b6fbc2500c9b75b54c8aa2547198d081c24b283158d",
+                         "Q4b_qdead_writes_allow.man":  "398993a1af528bf3b8cd4d1c1d999e15d412b142295b699b9cc769988211d92b",
+                         "R2b_straight_array_write_x.man":  "a607412cbd89914eec78f041fa3630cdd001f7548b293040a70a3398dcc3c8d0",
+                         "R5b_cond_elem_refvar_write_x.man":  "889bba1edc5ecc8380cb22328e3edd7e9c3d87271526ce141c82f4a7cd883f29"
+                     },
+    "r28":  {
+                "label":  "B7-R18-9cc3add2-rebuild",
+                "binary":  {
+                               "path":  "C:\\tmp\\b7-R18-target\\debug\\lanc.exe",
+                               "sha256":  "8f6ebb3a639132514289887046d038dd78db5eca4916f36e1c86f460f173cb26",
+                               "bytes":  8089600,
+                               "mtime":  "2026-12-25T08:57:22"
+                           },
+                "version":  [
+                                "lanc 0.1.0 (commit unknown)",
+                                "LLVM 23.1.7"
+                            ],
+                "results":  [
+                                {
+                                    "name":  "R1_straight_vec_write_x",
+                                    "kind":  "reject_req",
+                                    "role":  "R1 straight Vec slot assignment; write new x (R27 FN; R28 reject)",
+                                    "expected":  "reject(E-BORROW-CONFLICT)",
+                                    "rc":  1,
+                                    "actual":  "reject",
+                                    "verdict":  "AS_EXPECTED",
+                                    "first_line":  "error[E-BORROW-CONFLICT]: 无法写入 `x`：它正被 `\u0026mut x` 借用",
+                                    "has_eborrow":  true,
+                                    "output":  "error[E-BORROW-CONFLICT]: 无法写入 `x`：它正被 `\u0026mut x` 借用\n  = help: 借用活到持有者的最后一次使用（NLL）：最后一次使用之后即可写/移走；仍活跃时可把引用限制在更小的 `{ }` 作用域里提前结束"
+                                },
+                                {
+                                    "name":  "Q4b_cond_vec_write_x",
+                                    "kind":  "reject_req",
+                                    "role":  "Q4b conditional Vec slot; write x (R27 FN; R28 reject)",
+                                    "expected":  "reject(E-BORROW-CONFLICT)",
+                                    "rc":  1,
+                                    "actual":  "reject",
+                                    "verdict":  "AS_EXPECTED",
+                                    "first_line":  "error[E-BORROW-CONFLICT]: 无法写入 `x`：它正被 `\u0026mut x` 借用",
+                                    "has_eborrow":  true,
+                                    "output":  "error[E-BORROW-CONFLICT]: 无法写入 `x`：它正被 `\u0026mut x` 借用\n  = help: 借用活到持有者的最后一次使用（NLL）：最后一次使用之后即可写/移走；仍活跃时可把引用限制在更小的 `{ }` 作用域里提前结束"
+                                },
+                                {
+                                    "name":  "Q4b_cond_vec_write_y",
+                                    "kind":  "reject_req",
+                                    "role":  "Q4b conditional Vec slot; write else y (R27 FN; R28 reject)",
+                                    "expected":  "reject(E-BORROW-CONFLICT)",
+                                    "rc":  1,
+                                    "actual":  "reject",
+                                    "verdict":  "AS_EXPECTED",
+                                    "first_line":  "error[E-BORROW-CONFLICT]: 无法写入 `y`：它正被 `\u0026mut y` 借用",
+                                    "has_eborrow":  true,
+                                    "output":  "error[E-BORROW-CONFLICT]: 无法写入 `y`：它正被 `\u0026mut y` 借用\n  = help: 借用活到持有者的最后一次使用（NLL）：最后一次使用之后即可写/移走；仍活跃时可把引用限制在更小的 `{ }` 作用域里提前结束"
+                                },
+                                {
+                                    "name":  "R3b_cond_array_write_y",
+                                    "kind":  "reject_req",
+                                    "role":  "R3b conditional array slot; write else y (R27 FN; R28 reject)",
+                                    "expected":  "reject(E-BORROW-CONFLICT)",
+                                    "rc":  1,
+                                    "actual":  "reject",
+                                    "verdict":  "AS_EXPECTED",
+                                    "first_line":  "error[E-BORROW-CONFLICT]: 无法写入 `y`：它正被 `\u0026mut y` 借用",
+                                    "has_eborrow":  true,
+                                    "output":  "error[E-BORROW-CONFLICT]: 无法写入 `y`：它正被 `\u0026mut y` 借用\n  = help: 借用活到持有者的最后一次使用（NLL）：最后一次使用之后即可写/移走；仍活跃时可把引用限制在更小的 `{ }` 作用域里提前结束"
+                                },
+                                {
+                                    "name":  "R2b_straight_array_write_x",
+                                    "kind":  "reject_req",
+                                    "role":  "R2b straight array slot; write x (R27 FN; R28 reject)",
+                                    "expected":  "reject(E-BORROW-CONFLICT)",
+                                    "rc":  1,
+                                    "actual":  "reject",
+                                    "verdict":  "AS_EXPECTED",
+                                    "first_line":  "error[E-BORROW-CONFLICT]: 无法写入 `x`：它正被 `\u0026mut x` 借用",
+                                    "has_eborrow":  true,
+                                    "output":  "error[E-BORROW-CONFLICT]: 无法写入 `x`：它正被 `\u0026mut x` 借用\n  = help: 借用活到持有者的最后一次使用（NLL）：最后一次使用之后即可写/移走；仍活跃时可把引用限制在更小的 `{ }` 作用域里提前结束"
+                                },
+                                {
+                                    "name":  "R5b_cond_elem_refvar_write_x",
+                                    "kind":  "reject_req",
+                                    "role":  "R5b conditional element slot = ref local r; write x (R27 FN; R28 reject)",
+                                    "expected":  "reject(E-BORROW-CONFLICT)",
+                                    "rc":  1,
+                                    "actual":  "reject",
+                                    "verdict":  "AS_EXPECTED",
+                                    "first_line":  "error[E-BORROW-CONFLICT]: 不能把 `\u0026mut` 引用（`r`）按值赋给字段/元素（`sv.v.ptr.*[…]`）：不会建立移动/重借用跟踪，会得到两个独占别名",
+                                    "has_eborrow":  true,
+                                    "output":  "error[E-BORROW-CONFLICT]: 不能把 `\u0026mut` 引用（`r`）按值赋给字段/元素（`sv.v.ptr.*[…]`）：不会建立移动/重借用跟踪，会得到两个独占别名\n  = help: 改用显式重借用 `\u0026mut *q`（受借用检查；已跟踪），或移动整个持有者；`w.r = \u0026mut y` 形式仍允许\nerror[E-BORROW-CONFLICT]: 无法写入 `x`：它正被 `\u0026mut x` 借用\n  = help: 借用活到持有者的最后一次使用（NLL）：最后一次使用之后即可写/移走；仍活跃时可把引用限制在更小的 `{ }` 作用域里提前结束"
+                                },
+                                {
+                                    "name":  "R6_straight_elem_refvar_write_x",
+                                    "kind":  "reject_req",
+                                    "role":  "R6 straight element slot = ref local r; write x (R27 FN; R28 reject)",
+                                    "expected":  "reject(E-BORROW-CONFLICT)",
+                                    "rc":  1,
+                                    "actual":  "reject",
+                                    "verdict":  "AS_EXPECTED",
+                                    "first_line":  "error[E-BORROW-CONFLICT]: 不能把 `\u0026mut` 引用（`r`）按值赋给字段/元素（`sv.v.ptr.*[…]`）：不会建立移动/重借用跟踪，会得到两个独占别名",
+                                    "has_eborrow":  true,
+                                    "output":  "error[E-BORROW-CONFLICT]: 不能把 `\u0026mut` 引用（`r`）按值赋给字段/元素（`sv.v.ptr.*[…]`）：不会建立移动/重借用跟踪，会得到两个独占别名\n  = help: 改用显式重借用 `\u0026mut *q`（受借用检查；已跟踪），或移动整个持有者；`w.r = \u0026mut y` 形式仍允许\nerror[E-BORROW-CONFLICT]: 无法写入 `x`：它正被 `\u0026mut x` 借用\n  = help: 借用活到持有者的最后一次使用（NLL）：最后一次使用之后即可写/移走；仍活跃时可把引用限制在更小的 `{ }` 作用域里提前结束"
+                                },
+                                {
+                                    "name":  "Q5b_cond_ref_field_write_y",
+                                    "kind":  "reject_req",
+                                    "role":  "Q5b conditional ref-field direct \u0026mut; write else y (R27 FN; R28 reject)",
+                                    "expected":  "reject(E-BORROW-CONFLICT)",
+                                    "rc":  1,
+                                    "actual":  "reject",
+                                    "verdict":  "AS_EXPECTED",
+                                    "first_line":  "error[E-BORROW-CONFLICT]: 无法写入 `y`：它正被 `\u0026mut y` 借用",
+                                    "has_eborrow":  true,
+                                    "output":  "error[E-BORROW-CONFLICT]: 无法写入 `y`：它正被 `\u0026mut y` 借用\n  = help: 借用活到持有者的最后一次使用（NLL）：最后一次使用之后即可写/移走；仍活跃时可把引用限制在更小的 `{ }` 作用域里提前结束"
+                                },
+                                {
+                                    "name":  "R3b_cond_array_write_x_extra",
+                                    "kind":  "reject_extra",
+                                    "role":  "extra: R3b conditional array slot; write x (R27 FN; R28 reject)",
+                                    "expected":  "reject(E-BORROW-CONFLICT)",
+                                    "rc":  1,
+                                    "actual":  "reject",
+                                    "verdict":  "AS_EXPECTED",
+                                    "first_line":  "error[E-BORROW-CONFLICT]: 无法写入 `x`：它正被 `\u0026mut x` 借用",
+                                    "has_eborrow":  true,
+                                    "output":  "error[E-BORROW-CONFLICT]: 无法写入 `x`：它正被 `\u0026mut x` 借用\n  = help: 借用活到持有者的最后一次使用（NLL）：最后一次使用之后即可写/移走；仍活跃时可把引用限制在更小的 `{ }` 作用域里提前结束"
+                                },
+                                {
+                                    "name":  "Q5b_cond_ref_field_write_x_extra",
+                                    "kind":  "reject_extra",
+                                    "role":  "extra: Q5b conditional ref-field; write x (R27 FN; R28 reject)",
+                                    "expected":  "reject(E-BORROW-CONFLICT)",
+                                    "rc":  1,
+                                    "actual":  "reject",
+                                    "verdict":  "AS_EXPECTED",
+                                    "first_line":  "error[E-BORROW-CONFLICT]: 无法写入 `x`：它正被 `\u0026mut x` 借用",
+                                    "has_eborrow":  true,
+                                    "output":  "error[E-BORROW-CONFLICT]: 无法写入 `x`：它正被 `\u0026mut x` 借用\n  = help: 借用活到持有者的最后一次使用（NLL）：最后一次使用之后即可写/移走；仍活跃时可把引用限制在更小的 `{ }` 作用域里提前结束"
+                                },
+                                {
+                                    "name":  "R1b_straight_vec_old_z_allow",
+                                    "kind":  "old_z_allow",
+                                    "role":  "R1b straight Vec slot; write old z (q live): R27 reject (=Rust with q; not FP) -\u003e R28 allow (semantic-safe; looser than Rust with q; P26 conservative/semantic difference, no new IR)",
+                                    "expected":  "allow (old z borrow ended; R28 allow; Rust with q E0506)",
+                                    "rc":  0,
+                                    "actual":  "allow",
+                                    "verdict":  "AS_EXPECTED",
+                                    "first_line":  "",
+                                    "has_eborrow":  false,
+                                    "output":  ""
+                                },
+                                {
+                                    "name":  "Q4b_qonly_allow",
+                                    "kind":  "allow",
+                                    "role":  "Q4b *q only (allow)",
+                                    "expected":  "allow",
+                                    "rc":  0,
+                                    "actual":  "allow",
+                                    "verdict":  "AS_EXPECTED",
+                                    "first_line":  "",
+                                    "has_eborrow":  false,
+                                    "output":  ""
+                                },
+                                {
+                                    "name":  "Q4b_qdead_writes_allow",
+                                    "kind":  "allow",
+                                    "role":  "Q4b q dead then write x/y/z (allow)",
+                                    "expected":  "allow",
+                                    "rc":  0,
+                                    "actual":  "allow",
+                                    "verdict":  "AS_EXPECTED",
+                                    "first_line":  "",
+                                    "has_eborrow":  false,
+                                    "output":  ""
+                                },
+                                {
+                                    "name":  "Q5b_qonly_allow",
+                                    "kind":  "allow",
+                                    "role":  "Q5b *q only (allow)",
+                                    "expected":  "allow",
+                                    "rc":  0,
+                                    "actual":  "allow",
+                                    "verdict":  "AS_EXPECTED",
+                                    "first_line":  "",
+                                    "has_eborrow":  false,
+                                    "output":  ""
+                                },
+                                {
+                                    "name":  "Q5b_qdead_writes_allow",
+                                    "kind":  "allow",
+                                    "role":  "Q5b q dead then write x/y/z (allow)",
+                                    "expected":  "allow",
+                                    "rc":  0,
+                                    "actual":  "allow",
+                                    "verdict":  "AS_EXPECTED",
+                                    "first_line":  "",
+                                    "has_eborrow":  false,
+                                    "output":  ""
+                                },
+                                {
+                                    "name":  "Q4b_old_z_conservative",
+                                    "kind":  "old_z_cond",
+                                    "role":  "Q4b conditional element; write old z with q live: R27 reject, R28 reject, Rust E0506 (P26: all three reject)",
+                                    "expected":  "reject (P26: all three reject)",
+                                    "rc":  1,
+                                    "actual":  "reject",
+                                    "verdict":  "AS_EXPECTED",
+                                    "first_line":  "error[E-BORROW-CONFLICT]: 无法写入 `z`：它正被 `\u0026mut z` 借用",
+                                    "has_eborrow":  true,
+                                    "output":  "error[E-BORROW-CONFLICT]: 无法写入 `z`：它正被 `\u0026mut z` 借用\n  = help: 借用活到持有者的最后一次使用（NLL）：最后一次使用之后即可写/移走；仍活跃时可把引用限制在更小的 `{ }` 作用域里提前结束"
+                                },
+                                {
+                                    "name":  "Q5b_old_z_conservative",
+                                    "kind":  "old_z_cond",
+                                    "role":  "Q5b conditional ref-field; write old z with q live: R27 reject, R28 reject, Rust E0506 (P26: all three reject)",
+                                    "expected":  "reject (P26: all three reject)",
+                                    "rc":  1,
+                                    "actual":  "reject",
+                                    "verdict":  "AS_EXPECTED",
+                                    "first_line":  "error[E-BORROW-CONFLICT]: 无法写入 `z`：它正被 `\u0026mut z` 借用",
+                                    "has_eborrow":  true,
+                                    "output":  "error[E-BORROW-CONFLICT]: 无法写入 `z`：它正被 `\u0026mut z` 借用\n  = help: 借用活到持有者的最后一次使用（NLL）：最后一次使用之后即可写/移走；仍活跃时可把引用限制在更小的 `{ }` 作用域里提前结束"
+                                }
+                            ],
+                "req_total":  8,
+                "req_reject_eborrow":  8,
+                "extra_total":  2,
+                "extra_reject_eborrow":  2,
+                "old_z":  {
+                              "rc":  0,
+                              "actual":  "allow",
+                              "verdict":  "AS_EXPECTED",
+                              "first_line":  ""
+                          },
+                "controls_total":  4,
+                "controls_allowed":  4,
+                "old_z_cond_total":  2,
+                "old_z_cond_rejected":  2,
+                "old_z_cond_ok":  true,
+                "baseline_fn":  [
+
+                                ],
+                "baseline_old_z_reject":  [
+
+                                          ],
+                "required_ok":  true,
+                "extra_ok":  true,
+                "controls_ok":  true
+            },
+    "verdict":  {
+                    "r28_required8_reject":  true,
+                    "r28_extra2_reject":  true,
+                    "r28_old_z_allow":  "AS_EXPECTED",
+                    "r28_controls_4":  true,
+                    "r28_old_z_cond":  true,
+                    "r27_baseline_fn":  "NOTE: no baseline binary supplied",
+                    "r27_baseline_fn_count":  null,
+                    "r27_baseline_old_z_reject":  null,
+                    "r27_baseline_controls":  null,
+                    "ir47_reproduced":  null,
+                    "r28_fix_verified":  true
+                }
+}

@@ -483,3 +483,13 @@
 - 证据：`verify-ir47-repro-2026-12-24.{md,json}`、`verify-ir47-r12-{r28,r27}.json`、`verify-ir47-r23-ir43-regression.json`、`verify-ir47-r24-r26-regression.json`、`verify-ir47-r27-regression.json`、`verify-ir47-rust-results.json`；raw `Man大文件\ir47-verify-2026-12-24\`（SHA）；`scripts/verify-ir47-repro.ps1`、`verify-ir47-cases/`（17）、`verify-ir47-rust-cases/`（17）。
 
 **IR47 措辞对齐 P26（independent-review 21:4x；仅措辞、数据/结论不变）**：R1b 旧 z（带 q）R27 拒 = **Rust 带 q 一致（不称 R27 为 rustc FP）**；R28 允 = 语义安全但**宽松方向**（不与 Rust 带 q 对齐）；无 q 三者均允；Q4b/Q5b 旧 z 三者均拒；Q4b else y 0→1；不新开 IR；verify 不代签/不关闭；IR-47 关闭依据=P26 `80d14220`/D188 `1b8e9306`/v36。
+
+### B7-R1-R18/IR48-62（verify；2026-12-25 09:2x；task-72；P27/v38 对齐）
+
+- **B7 R1–R18 / IR-48..62 [P0] 独立复核完成**：临时构建 R28 基线 `ce4b03b8…` + R1..R18（`491069a1…`..`8f6ebb3a…`；未用 target/debug；R19 WIP 未触碰）；**54 探针 × 19 构建；195/195 检查通过**；**R28 FN 34/36 拒探针 + FP 2（S4、R9 GE）+ 16/16 allow** → **R18 36/36 拒、16/16 allow、2/2 FP→允**。
+- **R5/R6/R9**：S4（R5 FP→R6 允）、T1（拒）、GE（R8/R28 FP→R9 允）、GB（拒）、&mut 复制（Man 保守拒；Rust 隐式重借用 rc0）；数组 sibling/T4 允；P27 全量 6 FP→允；R5 仅测试。
+- **Rust 40 例：20 拒 + 20 允**；每候选真实拒例（IR-48 E0506、IR-49 E0499、IR-50/51 E0506、IR-52 E0499、IR-53 KD E0506、IR-54 E0499、IR-55 E0502、IR-56 E0506、IR-57 E0271、IR-58 E0506、IR-59 CL3b E0506/CL3c E0524、IR-60 UA E0506/UD E0499、IR-61 E0499、IR-62 E0506）；保守口径对齐 P27：R8 HB/HA/IA、R15 CL3/CL3d/TA、R16 TB Rust NLL 允（R18 保守拒）；R9 单次 &mut 复制 Rust rc0；IR-54 GB Rust E0506（文档“rustc 允”不准确）。
+- **回归**：R-12 11/11（R28 + R1/R4/R7/R8/R10/R12/R14/R16/R18 共 10 构建）；R23 IR-43、R24–R26、R27、R28 回归 on R18 全通过；R18 `borrow_soundness` 88/88；总 1820。
+- **18 门/CI/回填/范围**：18 门全通过（R1 850.2/1803、R2 774.3/1804、R3 739.3/1805、R4 771.9/1806、R5 779.4/1807、R6 725.6/1808、R7 735.8/1809、R8 737.1/1810、R9 734.7/1811、R10 726.6/1812、R11 744.4/1813、R12 737.8/1814、R13 731.5/1815、R14 727.8/1816、R15 738.3/1817、R16 760.6/1818、R17 769.2/1819、R18 786.7/1820；R1/R2/R9 尝试1 失败已注）；CI 18/18 success（4 job；仅 ci；release 未触发；R18 51694150486）；18 backfill 全 docs-only；crates 仅 check.rs+borrow_soundness（R5 仅测试）；R5 门树 debug 注记；**R1 旧 10 R28=0→R18=1（P27）**。
+- **P27 `b4dd78e5` / D190 `74551ea8` / v38：IR-48..62 → CLOSED_BY_REVIEW（P0；15/15）；62/CLOSED 46/OPEN 7（P0 3：IR-01/02/03；P2 4）**；verify 不代签/不关闭；**R19 WIP/IR-63 未审、不属 task-72**；C+4 不含 R23–R28/B7 R1–R18、冻结/deferred；C+5=A；D185/D186/D189/D190 仅记录；不发布/P0 不 waiver/L2；**用户 09:10 指令：本轮后暂停**。
+- 证据：`verify-b7-r1-r18-ir48-62-repro-2026-12-25.{md,json}`、`verify-b7-r12-rounds.json`、`verify-b7-{r23-ir43,r24-r26,r27,r28}-regression.json`、`verify-b7-rust-results.json`、`verify-b7-r1-r18-gate-ci-data.json`；raw `Man大文件\b7-r1-r18-verify-2026-12-25\`（builds R28+R1..R18、cases 54、rust-cases 40、json/logs、SHA）；`scripts/verify-b7-*`。

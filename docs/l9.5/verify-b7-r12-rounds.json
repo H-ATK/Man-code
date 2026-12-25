@@ -1,0 +1,127 @@
+{
+  "schema": "man-verify-b7-r12-rounds/v1",
+  "at": "2026-12-25T09:1x+08:00",
+  "note": "R-12 11/11 re-run across R28 baseline and B7 round builds (R1,R4,R7,R8,R10,R12,R14,R16,R18); verify task-72",
+  "runs": {
+    "R1": {
+      "label": "B7-R1-rebuild",
+      "summary": {
+        "fn_unsound_accept": 0,
+        "total": 11,
+        "all_correct": true,
+        "mismatch": 0,
+        "correct": 11,
+        "fp_false_reject": 0
+      },
+      "binary_sha256": "491069a125674e2c3480926bfab13db1bb0061de7b3956ad67a4584fa260fae2"
+    },
+    "R10": {
+      "label": "B7-R10-rebuild",
+      "summary": {
+        "fn_unsound_accept": 0,
+        "total": 11,
+        "all_correct": true,
+        "mismatch": 0,
+        "correct": 11,
+        "fp_false_reject": 0
+      },
+      "binary_sha256": "77ba8faee0b9be8265454fb6c5cc1b99cd72a3dfd7d34a597f54e9e3887d0a86"
+    },
+    "R12": {
+      "label": "B7-R12-rebuild",
+      "summary": {
+        "fn_unsound_accept": 0,
+        "total": 11,
+        "all_correct": true,
+        "mismatch": 0,
+        "correct": 11,
+        "fp_false_reject": 0
+      },
+      "binary_sha256": "0387fa21b396162a651eccc720dccefb1ea8c285e635d3acf31a43b945cb60b8"
+    },
+    "R14": {
+      "label": "B7-R14-rebuild",
+      "summary": {
+        "fn_unsound_accept": 0,
+        "total": 11,
+        "all_correct": true,
+        "mismatch": 0,
+        "correct": 11,
+        "fp_false_reject": 0
+      },
+      "binary_sha256": "84c7d00da4d3fcba2ebcda8ae19423c42a45f48a894170edeac28e15b01e9526"
+    },
+    "R16": {
+      "label": "B7-R16-rebuild",
+      "summary": {
+        "fn_unsound_accept": 0,
+        "total": 11,
+        "all_correct": true,
+        "mismatch": 0,
+        "correct": 11,
+        "fp_false_reject": 0
+      },
+      "binary_sha256": "4d9c32c673fcc908130f919cb25d9fb371073a6254fe5439710bdb93afdef4e9"
+    },
+    "R18": {
+      "label": "B7-R18-rebuild",
+      "summary": {
+        "fn_unsound_accept": 0,
+        "total": 11,
+        "all_correct": true,
+        "mismatch": 0,
+        "correct": 11,
+        "fp_false_reject": 0
+      },
+      "binary_sha256": "8f6ebb3a639132514289887046d038dd78db5eca4916f36e1c86f460f173cb26"
+    },
+    "R28": {
+      "label": "B7-R28-rebuild",
+      "summary": {
+        "fn_unsound_accept": 0,
+        "total": 11,
+        "all_correct": true,
+        "mismatch": 0,
+        "correct": 11,
+        "fp_false_reject": 0
+      },
+      "binary_sha256": "ce4b03b86979ddd7adc7dee6b3193bb8e0f592afc1f0a6472ff50e7ab5472b7e"
+    },
+    "R4": {
+      "label": "B7-R4-rebuild",
+      "summary": {
+        "fn_unsound_accept": 0,
+        "total": 11,
+        "all_correct": true,
+        "mismatch": 0,
+        "correct": 11,
+        "fp_false_reject": 0
+      },
+      "binary_sha256": "70875ce5eb8df525dc08a3986fb799193b7d5dc1826c8bd50636a3387608cc11"
+    },
+    "R7": {
+      "label": "B7-R7-rebuild",
+      "summary": {
+        "fn_unsound_accept": 0,
+        "total": 11,
+        "all_correct": true,
+        "mismatch": 0,
+        "correct": 11,
+        "fp_false_reject": 0
+      },
+      "binary_sha256": "e529a3a7fe5f4a9902aed69a594a326430f5fb93cf2244ff33eeea5a673289c1"
+    },
+    "R8": {
+      "label": "B7-R8-rebuild",
+      "summary": {
+        "fn_unsound_accept": 0,
+        "total": 11,
+        "all_correct": true,
+        "mismatch": 0,
+        "correct": 11,
+        "fp_false_reject": 0
+      },
+      "binary_sha256": "7ec46c946c3d21980795001db8276c013c37a82f5c1dcc33e64cd8f0418068f0"
+    }
+  }
+}

@@ -1,0 +1,242 @@
+{
+  "IR48_K3_q1_write_z1.rs": {
+    "rc": 1,
+    "codes": [
+      "E0506"
+    ],
+    "first_error": "error[E0506]: cannot assign to `z1` because it is borrowed"
+  },
+  "IR49_push_while_q.rs": {
+    "rc": 1,
+    "codes": [
+      "E0499"
+    ],
+    "first_error": "error[E0499]: cannot borrow `sv.v` as mutable more than once at a time"
+  },
+  "IR50_F2_replace_vec_new.rs": {
+    "rc": 1,
+    "codes": [
+      "E0506"
+    ],
+    "first_error": "error[E0506]: cannot assign to `sv.v` because it is borrowed"
+  },
+  "IR51_K11_nested_vec_new.rs": {
+    "rc": 1,
+    "codes": [
+      "E0506"
+    ],
+    "first_error": "error[E0506]: cannot assign to `o.i.v` because it is borrowed"
+  },
+  "IR52_DB_two_copies.rs": {
+    "rc": 1,
+    "codes": [
+      "E0499"
+    ],
+    "first_error": "error[E0499]: cannot borrow `sv.v` as mutable more than once at a time"
+  },
+  "IR53_KD_write_q_first.rs": {
+    "rc": 1,
+    "codes": [
+      "E0506"
+    ],
+    "first_error": "error[E0506]: cannot assign to `*q` because it is borrowed"
+  },
+  "IR54_HE_vecget_write.rs": {
+    "rc": 1,
+    "codes": [
+      "E0499"
+    ],
+    "first_error": "error[E0499]: cannot borrow `sv.v` as mutable more than once at a time"
+  },
+  "IR55_ID_vecget_same_read.rs": {
+    "rc": 1,
+    "codes": [
+      "E0502"
+    ],
+    "first_error": "error[E0502]: cannot borrow `sv.v` as immutable because it is also borrowed as mutable"
+  },
+  "IR56_JD_push_q.rs": {
+    "rc": 1,
+    "codes": [
+      "E0506"
+    ],
+    "first_error": "error[E0506]: cannot assign to `*q` because it is borrowed"
+  },
+  "IR57_NB_vec_extend.rs": {
+    "rc": 1,
+    "codes": [
+      "E0271"
+    ],
+    "first_error": "error[E0271]: type mismatch resolving `<&Vec<&mut i64> as IntoIterator>::Item == &mut i64`"
+  },
+  "IR58_QA_match_q_first.rs": {
+    "rc": 1,
+    "codes": [
+      "E0506"
+    ],
+    "first_error": "error[E0506]: cannot assign to `*q` because it is borrowed"
+  },
+  "IR59_CL3_capture_then_use.rs": {
+    "rc": 0,
+    "codes": [],
+    "first_error": ""
+  },
+  "IR60_UA_wr_capture_then_write.rs": {
+    "rc": 1,
+    "codes": [
+      "E0506"
+    ],
+    "first_error": "error[E0506]: cannot assign to `*w.r` because it is borrowed"
+  },
+  "IR61_RB_match_field_proj.rs": {
+    "rc": 1,
+    "codes": [
+      "E0499"
+    ],
+    "first_error": "error[E0499]: cannot borrow `*w.r` as mutable more than once at a time"
+  },
+  "IR62_XA_replace.rs": {
+    "rc": 1,
+    "codes": [
+      "E0506"
+    ],
+    "first_error": "error[E0506]: cannot assign to `sv.v` because it is borrowed"
+  },
+  "IR59_CL3c_two_closures.rs": {
+    "rc": 1,
+    "codes": [
+      "E0524"
+    ],
+    "first_error": "error[E0524]: two closures require unique access to `*q` at the same time"
+  },
+  "IR60_UD_two_closures_w.rs": {
+    "rc": 1,
+    "codes": [
+      "E0499"
+    ],
+    "first_error": "error[E0499]: cannot borrow `*w.r` as mutable more than once at a time"
+  },
+  "R5_R6_T1_old_z_after_replace.rs": {
+    "rc": 1,
+    "codes": [
+      "E0506"
+    ],
+    "first_error": "error[E0506]: cannot assign to `z1` because it is borrowed"
+  },
+  "R9_GE_shared_ref_copy_allow.rs": {
+    "rc": 0,
+    "codes": [],
+    "first_error": ""
+  },
+  "R9_GB_write_root_after_copy_reject.rs": {
+    "rc": 1,
+    "codes": [
+      "E0506"
+    ],
+    "first_error": "error[E0506]: cannot assign to `z1` because it is borrowed"
+  },
+  "R9_mut_copy_still_reject.rs": {
+    "rc": 0,
+    "codes": [],
+    "first_error": ""
+  },
+  "A_IR52_reborrow_arg_allow.rs": {
+    "rc": 0,
+    "codes": [],
+    "first_error": ""
+  },
+  "A_IR53_JC_reborrow_allow.rs": {
+    "rc": 0,
+    "codes": [],
+    "first_error": ""
+  },
+  "A_IR56_KD_reborrow_push_allow.rs": {
+    "rc": 0,
+    "codes": [],
+    "first_error": ""
+  },
+  "A_IR58_QA4_match_reborrow_allow.rs": {
+    "rc": 0,
+    "codes": [],
+    "first_error": ""
+  },
+  "A_IR59_TE_unused_after_allow.rs": {
+    "rc": 0,
+    "codes": [],
+    "first_error": ""
+  },
+  "A_IR60_UE_unused_after_allow.rs": {
+    "rc": 0,
+    "codes": [],
+    "first_error": ""
+  },
+  "A_IR61_match_literal_allow.rs": {
+    "rc": 0,
+    "codes": [],
+    "first_error": ""
+  },
+  "A_IR62_XL_normal_allow.rs": {
+    "rc": 0,
+    "codes": [],
+    "first_error": ""
+  },
+  "A_IR50_G2_array_sibling_allow.rs": {
+    "rc": 0,
+    "codes": [],
+    "first_error": ""
+  },
+  "A_IR54_GB_array_sibling_allow.rs": {
+    "rc": 1,
+    "codes": [
+      "E0506"
+    ],
+    "first_error": "error[E0506]: cannot assign to `*sa.a[_]` because it is borrowed"
+  },
+  "A_R5_R6_S4_array_replace_allow.rs": {
+    "rc": 0,
+    "codes": [],
+    "first_error": ""
+  },
+  "A_IR57_OB_i64_extend_allow.rs": {
+    "rc": 0,
+    "codes": [],
+    "first_error": ""
+  },
+  "IR59_CL3b_capture_then_write_then_call.rs": {
+    "rc": 1,
+    "codes": [
+      "E0506"
+    ],
+    "first_error": "error[E0506]: cannot assign to `*q` because it is borrowed"
+  },
+  "IR59_CL3d_unused_closure_conservative.rs": {
+    "rc": 0,
+    "codes": [],
+    "first_error": ""
+  },
+  "IR59_TA_read_closure_then_write.rs": {
+    "rc": 0,
+    "codes": [],
+    "first_error": ""
+  },
+  "IR53_HB_assign_q_rust_allow_conservative.rs": {
+    "rc": 0,
+    "codes": [],
+    "first_error": ""
+  },
+  "IR53_HA_elem_to_field_rust_allow_conservative.rs": {
+    "rc": 0,
+    "codes": [],
+    "first_error": ""
+  },
+  "IR53_IA_slot_assign_q_rust_allow_conservative.rs": {
+    "rc": 0,
+    "codes": [],
+    "first_error": ""
+  },
+  "IR60_TB_call_then_write_rust_allow_conservative.rs": {
+    "rc": 0,
+    "codes": [],
+    "first_error": ""
+  }
+}

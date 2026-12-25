@@ -1,0 +1,23 @@
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+struct SV { v: Vec<&mut i64> }
+struct SA { a: [&mut i64; 2] }
+struct SR { v: Vec<&i64> }
+struct WR { r: &mut i64 }
+struct Inner { v: Vec<&mut i64>, x: i64 }
+struct Outer { i: Inner }
+struct S { x: i64, v: Vec<&mut i64> }
+fn g(r: &mut i64) i64 { return 0i64 }
+fn gs(r: &i64) i64 { return *r }
+fn main() i64 {
+    let mut z1: i64 = 3i64
+    let mut w: Vec<&mut i64> = vec_new()
+    vec_push(w, &mut z1)
+    let mut v: Vec<&mut i64> = vec_new()
+    vec_extend(v, &w)
+    *v[0] = 7i64
+    let t: i64 = *w[0]
+    return 0
+}
