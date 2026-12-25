@@ -1,6 +1,6 @@
 {
   "stage": "**暂停中（D191；用户 2026-12-25 09:10：其他所有 AI 本轮结束后暂停；恢复需用户明确）**；B7 19/40=47.5%；R1–R18 收口/IR-48..62 CLOSED；R19 aa2cdc55 提交/门过；IR-63 OPEN（v39 63/CLOSED 46/OPEN 8；P0 4：IR-01/02/03/63；P2 4；P0 25/21 闭）；R19 CI run 51700005618 success + 回填完成；R19 未独立复核（P28/verify 待恢复）；R20–R40 暂停；docs task-73 0d200df3（Lead 收尾）；verify task-72 f8274337；P27 b4dd78e5；docs/verify/independent/repair 已暂停；token-slim：AGENTS 13.2KB、HANDOFF ~4.4KB、manifest ~27KB；C+4 冻结/C+5=A；D185/D186；D179/D180/GAP-35；无发布；P0 不 waiver；L2；Gate-L 未过；1.0 未完成",
-  "updated_at": "2026-12-25T12:25:00+08:00",
+  "updated_at": "2026-12-25T12:45:00+08:00",
   "tests": 1821,
   "commit": "c5f02341",
   "release_status": "NO_RELEASED_VERSION（尚无任何已发布版本；当前开发主线=未来 1.0 本体；1.0 = Gate-L + 其余设计清单项（服务器线已删除 D108；其余无排除项；Xtensa Tier3 不入 must；D112 默认应用/白名单入 1.0；自研浏览器为后续新项、非既有清单排除）；1.0 是未来目标版本/内部验收名；Gate-L 未过；发布由用户决定）",
@@ -126,12 +126,10 @@
     "increment_pending": "docs task-73 0d200df3 committed; Lead review pending"
   },
   "tasks": {
-    "p27_b7": "task-71 completed; b4dd78e5; IR-48..62 CLOSED",
-    "verify_b7": "task-72 completed; f8274337; R1-R18 195/195; paused",
-    "docs_b7": "task-73 completed by Lead 0d200df3 (docs paused; v38/P27 + R19 gate snapshot; no R19+)",
-    "p28_r19": "paused until user resume (IR-63 OPEN; R19 CI/backfill done; P28/verify after resume)",
+    "p28_r19": "paused until user resume (IR-63 OPEN; R19 CI/backfill pending)",
     "repair_install_update": "task-62 paused (D180/GAP-35)",
-    "mainline": "R19 aa2cdc55 commit/gate/CI/backfill done; paused before R20 (D191)"
+    "design_26_27": "Lead drafted v0.1 (Pure 7ceef88); design review/freeze pending; other AIs paused",
+    "mainline": "R19 aa2cdc55 commit/gate; CI/backfill pending; R20-R40 paused"
   },
   "b7": {
     "status": "B7 19/40=47.5%; R1-R18 closed (P27; IR-48..62 CLOSED); R19 aa2cdc55 commit/gate 1144.4s/1821/0/6/146+QEMU8/8; R19 CI run 51700005618 success + backfill done; IR-63 OPEN (P0; D191; v39 63/CLOSED 46/OPEN 8; P0 4; P0 25/21 closed; not independently reviewed); R20-R40 PAUSED (D191 user 2026-12-25 09:10); no release/P0 not waived/L2",
@@ -288,5 +286,13 @@
     "scope": "drivers/connectivity (Ethernet, WiFi, BT + stacks/firmware/support matrix/HCL/acceptance); render/animation/visuals (2D Canvas/DisplayList, compositor, timeline/keyframes/easing, Lottie boot, GPU U4 optional, protected display)",
     "status": "design-first requirement recorded; checklist docs/l9.5/pure-design-freeze-drivers-render-2026-12-25.md; no implementation; no 1.0/BOMB change; open questions pending user",
     "open": "1.0/BOMB Must for Ethernet/WiFi/BT? first chipset list; GPU minimum scope; design chapter/review; AIs still paused"
+  },
+  "d196": {
+    "user": "按推荐来 (2026-12-25)",
+    "decisions": "Ethernet/WiFi/BT in 1.0 Must finite HCL (Ethernet first, WiFi/BT later); chipset list Lead proposal pending user review; 2D Canvas/software baseline mandatory, GPU U4 optional, 60fps not all; Lead drafts design chapters; other AIs still paused",
+    "bomb": "added BOMB-DRV5 (Ethernet/WiFi/BT finite HCL) + BOMB-UI8 (2D/software baseline/compositor/timeline/Lottie/protected display; GPU optional); BOMB-SYS2 network; existing Must retained; no new Gate; D171 A unchanged",
+    "design_docs": "Pure 7ceef88: 26-网络与连接, 27-渲染/合成与动画 (v0.1 draft; not implemented/frozen); 02/04/07/25/README/AGENTS updated",
+    "chipsets": "Ethernet: Intel I219-LM/V, I225-V/I226-V; Realtek RTL8111/RTL8125; QEMU virtio-net baseline. WiFi: Intel AX200/AX201/AX210/AX211, MediaTek MT7921/MT7922; second wave RTL8852BE; no WiFi7 first. BT: Intel AX200/AX201/AX210/AX211 BT; generic USB HCI RTL8761B/CSR; HCI/pairing/HID first; audio later; pending user review",
+    "status": "design drafts; no implementation; no release/P0 waiver/L2; Pure slow/paused; other AIs paused"
   }
 }
