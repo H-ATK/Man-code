@@ -1,0 +1,45 @@
+﻿[2026-12-25 12:05:53] === D180 update-helper start: target=C:\Users\20823\AppData\Local\Temp\d61-inno-d180-7db25a2a\ManTest appId={7A1F2C64-3B7E-4F2A-9C55-0D1E2B3A4C60} envKey=Software\ManLangD61InnoUpgrade\Environment ===
+[2026-12-25 12:05:53] D180 candidates: C:\Users\20823\AppData\Local\Temp\d61-inno-d180-7db25a2a\ManTest
+[2026-12-25 12:05:53] D180 valid old roots (install-manifest.json present): <none>
+[2026-12-25 12:05:53] D180 incomplete/no-manifest state: no install-manifest.json at any candidate root -> clean stale Inno bookkeeping only
+[2026-12-25 12:05:53] D180 RESULT: OK (no valid old version; fresh install may proceed)
+[2026-12-25 12:05:59] === D180 update-helper start: target=C:\Users\20823\AppData\Local\Temp\d61-inno-d180-7db25a2a\ManTest appId={7A1F2C64-3B7E-4F2A-9C55-0D1E2B3A4C60} envKey=Software\ManLangD61InnoUpgrade\Environment ===
+[2026-12-25 12:05:59] D180 candidates: C:\Users\20823\AppData\Local\Temp\d61-inno-d180-7db25a2a\ManTest
+[2026-12-25 12:05:59] D180 valid old roots (install-manifest.json present): C:\Users\20823\AppData\Local\Temp\d61-inno-d180-7db25a2a\ManTest
+[2026-12-25 12:05:59] D180 uninstalling old version at C:\Users\20823\AppData\Local\Temp\d61-inno-d180-7db25a2a\ManTest via C:\Users\20823\AppData\Local\Temp\d61-inno-d180-7db25a2a\ManTest\unins000.exe
+[2026-12-25 12:06:01] D180 old uninstaller exit code: 0
+[2026-12-25 12:06:01] D180 removed exact PATH entry: C:\Users\20823\AppData\Local\Temp\d61-inno-d180-7db25a2a\ManTest\bin
+[2026-12-25 12:06:02] D180 old install cleared: C:\Users\20823\AppData\Local\Temp\d61-inno-d180-7db25a2a\ManTest
+[2026-12-25 12:06:02] D180 RESULT: OK (old version uninstalled and verified cleared; new install may proceed)
+[2026-12-25 12:06:06] === D180 update-helper start: target=C:\Users\20823\AppData\Local\Temp\d61-inno-d180-7db25a2a\ManTest appId={7A1F2C64-3B7E-4F2A-9C55-0D1E2B3A4C60} envKey=Software\ManLangD61InnoUpgrade\Environment ===
+[2026-12-25 12:06:06] D180 candidates: C:\Users\20823\AppData\Local\Temp\d61-inno-d180-7db25a2a\ManTest
+[2026-12-25 12:06:06] D180 valid old roots (install-manifest.json present): C:\Users\20823\AppData\Local\Temp\d61-inno-d180-7db25a2a\ManTest
+[2026-12-25 12:06:06] D180 uninstalling old version at C:\Users\20823\AppData\Local\Temp\d61-inno-d180-7db25a2a\ManTest via C:\Users\20823\AppData\Local\Temp\d61-inno-d180-7db25a2a\ManTest\unins000.exe
+[2026-12-25 12:06:08] D180 old uninstaller exit code: 0
+[2026-12-25 12:06:08] D180 removed exact PATH entry: C:\Users\20823\AppData\Local\Temp\d61-inno-d180-7db25a2a\ManTest\bin
+[2026-12-25 12:06:09] D180 old install cleared: C:\Users\20823\AppData\Local\Temp\d61-inno-d180-7db25a2a\ManTest
+[2026-12-25 12:06:09] D180 RESULT: OK (old version uninstalled and verified cleared; new install may proceed)
+[2026-12-25 12:06:14] === D180 update-helper start: target=C:\Users\20823\AppData\Local\Temp\d61-inno-d180-7db25a2a\ManTest appId={7A1F2C64-3B7E-4F2A-9C55-0D1E2B3A4C60} envKey=Software\ManLangD61InnoUpgrade\Environment ===
+[2026-12-25 12:06:14] D180 candidates: C:\Users\20823\AppData\Local\Temp\d61-inno-d180-7db25a2a\ManTest
+[2026-12-25 12:06:14] D180 valid old roots (install-manifest.json present): C:\Users\20823\AppData\Local\Temp\d61-inno-d180-7db25a2a\ManTest
+[2026-12-25 12:06:14] D180 skip empty/truncated old uninstaller: C:\Users\20823\AppData\Local\Temp\d61-inno-d180-7db25a2a\ManTest\unins000.exe
+[2026-12-25 12:06:14] D180 RESULT: ABORT (2): valid old install at C:\Users\20823\AppData\Local\Temp\d61-inno-d180-7db25a2a\ManTest has no usable Inno uninstaller (unins*.exe); cannot perform D180 uninstall-first. Remove it manually, then retry.
+[2026-12-25 12:06:16] === D180 update-helper start: target=C:\Users\20823\AppData\Local\Temp\d61-inno-d180-7db25a2a\ManTest appId={7A1F2C64-3B7E-4F2A-9C55-0D1E2B3A4C60} envKey=Software\ManLangD61InnoUpgrade\Environment ===
+[2026-12-25 12:06:17] D180 candidates: C:\Users\20823\AppData\Local\Temp\d61-inno-d180-7db25a2a\ManTest
+[2026-12-25 12:06:17] D180 valid old roots (install-manifest.json present): C:\Users\20823\AppData\Local\Temp\d61-inno-d180-7db25a2a\ManTest
+[2026-12-25 12:06:17] D180 uninstalling old version at C:\Users\20823\AppData\Local\Temp\d61-inno-d180-7db25a2a\ManTest via C:\Users\20823\AppData\Local\Temp\d61-inno-d180-7db25a2a\ManTest\unins000.exe
+[2026-12-25 12:06:17] D180 old uninstaller exit code: 2
+[2026-12-25 12:06:17] D180 RESULT: ABORT (2): old uninstaller failed with exit code 2: C:\Users\20823\AppData\Local\Temp\d61-inno-d180-7db25a2a\ManTest\unins000.exe; no new version installed.
+[2026-12-25 12:06:24] === D180 update-helper start: target=C:\Users\20823\AppData\Local\Temp\d61-inno-d180-7db25a2a\ManAlt appId={7A1F2C64-3B7E-4F2A-9C55-0D1E2B3A4C60} envKey=Software\ManLangD61InnoUpgrade\Environment ===
+[2026-12-25 12:06:24] D180 candidates: C:\Users\20823\AppData\Local\Temp\d61-inno-d180-7db25a2a\ManAlt
+[2026-12-25 12:06:24] D180 valid old roots (install-manifest.json present): <none>
+[2026-12-25 12:06:24] D180 incomplete/no-manifest state: no install-manifest.json at any candidate root -> clean stale Inno bookkeeping only
+[2026-12-25 12:06:24] D180 RESULT: OK (no valid old version; fresh install may proceed)
+[2026-12-25 12:06:29] === D180 update-helper start: target=C:\Users\20823\AppData\Local\Temp\d61-inno-d180-7db25a2a\ManTest appId={7A1F2C64-3B7E-4F2A-9C55-0D1E2B3A4C60} envKey=Software\ManLangD61InnoUpgrade\Environment ===
+[2026-12-25 12:06:29] D180 candidates: C:\Users\20823\AppData\Local\Temp\d61-inno-d180-7db25a2a\ManAlt | C:\Users\20823\AppData\Local\Temp\d61-inno-d180-7db25a2a\ManTest
+[2026-12-25 12:06:29] D180 valid old roots (install-manifest.json present): C:\Users\20823\AppData\Local\Temp\d61-inno-d180-7db25a2a\ManAlt
+[2026-12-25 12:06:29] D180 uninstalling old version at C:\Users\20823\AppData\Local\Temp\d61-inno-d180-7db25a2a\ManAlt via C:\Users\20823\AppData\Local\Temp\d61-inno-d180-7db25a2a\ManAlt\unins000.exe
+[2026-12-25 12:06:31] D180 old uninstaller exit code: 0
+[2026-12-25 12:06:31] D180 removed exact PATH entry: C:\Users\20823\AppData\Local\Temp\d61-inno-d180-7db25a2a\ManAlt\bin
+[2026-12-25 12:06:32] D180 old install cleared: C:\Users\20823\AppData\Local\Temp\d61-inno-d180-7db25a2a\ManAlt
+[2026-12-25 12:06:32] D180 RESULT: OK (old version uninstalled and verified cleared; new install may proceed)

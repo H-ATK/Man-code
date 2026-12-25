@@ -42,6 +42,9 @@
 ; Stable AppId: must NEVER change, or upgrades install side-by-side.
 ; {{...} is an escaped brace in Inno's preprocessor.
 #define AppId "{{7A1F2C64-3B7E-4F2A-9C55-0D1E2B3A4C60}"
+; D180: same id without the directive-level brace escape, passed to update-helper.ps1
+; so it can look up the real uninstall registry key ({GUID}_is1).
+#define AppIdPlain "{7A1F2C64-3B7E-4F2A-9C55-0D1E2B3A4C60}"
 
 ; D153/task-35: [Files] stage dir. Default keeps the historical repo layout
 ; (dist\windows\..\stage = dist\stage); smokes/tests override it with an absolute
@@ -115,6 +118,10 @@ Source: "{#StageDir}\lib\man\llvm\*"; DestDir: "{app}\lib\man\llvm"; Flags: igno
 Source: "{#StageDir}\lib\man\msvc\*"; DestDir: "{app}\lib\man\msvc"; Flags: ignoreversion recursesubdirs createallsubdirs skipifsourcedoesntexist
 ; D61: writes <app>\install-manifest.json at the end of installation (see [Code]).
 Source: "manifest-helper.ps1"; DestDir: "{app}"; Flags: ignoreversion
+; D180: pre-install update helper (not installed).  InitializeSetup extracts it to {tmp},
+; detects a valid old install, runs its uninstaller silently, verifies it is cleared, and
+; aborts the setup if not.  See dist/windows/update-helper.ps1.
+Source: "update-helper.ps1"; Flags: dontcopy
 
 [Icons]
 ; D153/task-35: Start Menu (docs + uninstall) and desktop docs shortcuts use the
@@ -355,16 +362,69 @@ begin
     RemoveFromPath(ExpandConstant('{app}\bin'));
 end;
 
-{ Guard: refuse to install over a *different* product's directory (spec s3.9.10:
-  never overwrite system LLVM or another Man variant). }
-function InitializeSetup(): Boolean;
+{ D180 (spec s3.9.10): update = uninstall the old version first, then install the new one.
+  Called from PrepareToInstall (the earliest point where the app dir is initialized and
+  before InstallDelete/Files run).  update-helper.ps1 makes the policy decision (valid old
+  install vs incomplete/interrupted install vs fresh), runs the old Inno uninstaller
+  silently, verifies the old install items are cleared, and aborts on any failure/residual.
+  This setup never falls back to overwrite-install. }
+function RunD180UpdateHelper(): Integer;
+var
+  PsExe, Helper, Cmd, HelperLog: string;
+  Code: Integer;
+begin
+  Result := 0;
+  ExtractTemporaryFile('update-helper.ps1');
+  Helper := ExpandConstant('{tmp}\update-helper.ps1');
+  HelperLog := ExpandConstant('{tmp}\d180-update-helper.log');
+  PsExe := ExpandConstant('{sys}\WindowsPowerShell\v1.0\powershell.exe');
+  if not FileExists(PsExe) then
+    PsExe := 'powershell.exe';
+  Cmd := '/c ""' + PsExe + '" -NoProfile -ExecutionPolicy Bypass -File "' + Helper + '"' +
+         ' -AppDir "' + ExpandConstant('{app}') + '"' +
+         ' -AppId "{#AppIdPlain}"' +
+         ' -EnvKey "' + EnvKey() + '"' +
+         ' > "' + HelperLog + '" 2>&1"';
+  Log('D180 update helper: ' + Cmd);
+  if not Exec(ExpandConstant('{cmd}'), Cmd, '', SW_HIDE, ewWaitUntilTerminated, Code) then
+  begin
+    Log('D180 update helper could not start');
+    Result := 99;
+  end
+  else
+  begin
+    Log('D180 update helper exit code ' + IntToStr(Code));
+    Result := Code;
+  end;
+end;
+
+{ D180: runs before InstallDelete/Files; returning a non-empty string aborts the
+  setup (no new version installed).  Also keeps the guard against a *different* product's
+  directory / unverified old install (spec s3.9.10: never overwrite system LLVM or another
+  Man variant; D180: abort, no overwrite fallback). }
+function PrepareToInstall(var NeedsRestart: Boolean): String;
 var
   Existing: string;
+  Code: Integer;
 begin
-  Result := True;
+  Result := '';
+  NeedsRestart := False;
+  Code := RunD180UpdateHelper();
+  if Code <> 0 then
+  begin
+    Log('D180 update aborted; no new version installed (helper exit ' + IntToStr(Code) + ')');
+    Result := 'Man Language update aborted: the previous version could not be removed/verified (' +
+              'helper exit ' + IntToStr(Code) + '). No new version was installed.' + #13#10#13#10 +
+              'No user project files were deleted. See %TEMP%\man-lang-update.log for details, ' +
+              'remove the old installation manually, then run this installer again.';
+    exit;
+  end;
   if RegQueryStringValue(HKCU, 'Software\ManLanguage', 'InstallDir', Existing) then
     if (Existing <> '') and (Existing <> ExpandConstant('{app}')) then
-      if MsgBox('Another Man Language install is registered at:' + #13#10 +
-                Existing + #13#10#13#10 + 'Continue anyway?', mbConfirmation, MB_YESNO) = IDNO then
-        Result := False;
+    begin
+      Log('D180 legacy InstallDir mismatch after old-uninstall check: ' + Existing);
+      Result := 'Another Man Language install is registered at:' + #13#10 +
+                Existing + #13#10#13#10 +
+                'Update aborted to avoid overwriting/coexisting versions. Remove it manually, then retry.';
+    end;
 end;

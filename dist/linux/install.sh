@@ -8,14 +8,26 @@
 # never user files, never follows symlinks out of the install root, and is repeatable.
 #
 # Usage:
-#   ./install.sh                      # install to ~/.local (no sudo)
+#   ./install.sh                      # install to ~/.local (no sudo); if a valid old install exists,
+#                                     #   update = uninstall old first, verify cleared, then install new (D180)
 #   ./install.sh --prefix /usr/local  # may need sudo
-#   ./install.sh --force              # upgrade: validate new payload, back up old install, remove old manifest-listed
-#                                     #          install, then install (auto-rollback on failure)
+#   ./install.sh --update             # explicit update: same D180 uninstall-old-first flow (requires old install)
+#   ./install.sh --force              # compatibility alias for update/reinstall (same D180 flow; D180: no in-place
+#                                     #   overwrite: validate incoming payload, back up old, uninstall old, verify
+#                                     #   cleared, install new; auto-rollback on failure)
 #   ./install.sh --modify-path        # also add a marked PATH block to your shell profile
 #   ./install.sh --uninstall          # remove exactly what install-manifest.json lists
 #   ./install.sh --uninstall --force  # force-clean a partial/unknown install (no manifest), e.g. after ENOSPC/hard kill
 #   ./install.sh --clean-partial      # alias of --uninstall --force (removes <prefix>/lib/man and <prefix>/bin/lanc)
+#
+# D180 (spec ch.14 s3.9.10): "安装新版本 = 先卸载旧版，再安装新版".  When a valid old install
+# exists (install-manifest.json present), the installer backs it up for rollback, runs the same
+# uninstall procedure as `--uninstall`, verifies the old manifest-listed files/symlinks/profile
+# markers and product paths are gone, and only then installs the new version.  If the old
+# uninstall fails or is incomplete, the installer aborts, restores the old install from the
+# backup, and does not install the new version (no in-place overwrite / mixed versions).  A
+# no-manifest partial install is still handled only by explicit `--uninstall --force` /
+# `--clean-partial` (never treated as a valid old version); user files are never deleted.
 #
 # Payload validation (FI-FIND-01, 2026-12-23): before touching any existing install, the
 # incoming package is verified against its manifest.json `files` list (sha256 + bytes,
@@ -42,6 +54,7 @@ schema=1
 
 prefix="${PREFIX:-$HOME/.local}"
 force=0
+update=0
 uninstall=0
 modify_path=0
 
@@ -55,6 +68,7 @@ while [ $# -gt 0 ]; do
         --prefix) [ $# -ge 2 ] || { echo "error: --prefix needs a directory" >&2; exit 2; }; prefix="$2"; shift 2 ;;
         --prefix=*) prefix="${1#--prefix=}"; shift ;;
         --force) force=1; shift ;;
+        --update) update=1; shift ;;
         --clean-partial) uninstall=1; force=1; shift ;;
         --modify-path) modify_path=1; shift ;;
         --uninstall) uninstall=1; shift ;;
@@ -407,52 +421,6 @@ upgrade=0
 existing=0
 install_started=0
 
-# Detect an existing install first (checks only; nothing is modified yet).
-if [ -d "$libdir" ] || [ -e "$bindir/lanc" ]; then
-    existing=1
-    if [ "$force" != "1" ]; then
-        die "$libdir already exists (use --force to upgrade, --uninstall to remove)"
-    fi
-    if [ ! -f "$manifest" ]; then
-        die "existing install has no install-manifest.json; refusing to guess. Re-run with --uninstall --force to clean a partial install, or remove manually: $libdir and $bindir/lanc"
-    fi
-    # F-02 (2026-12-22): refuse to act on a corrupt / non-Man installed manifest.
-    if ! grep -q '"product": "man-lang"' "$manifest" 2>/dev/null || ! grep -q '"files"' "$manifest" 2>/dev/null || ! grep -q '"install_root"' "$manifest" 2>/dev/null; then
-        die "$manifest is corrupt or not a Man install manifest; refusing to guess or delete anything. Remove manually: $libdir and $bindir/lanc"
-    fi
-fi
-
-# FI-FIND-01 (2026-12-23): validate the incoming payload BEFORE backup/uninstall/copy.
-# Corrupt/truncated/unvalidated packages are rejected fail-closed; existing install untouched.
-verify_package_payload
-
-if [ "$existing" = "1" ]; then
-    # F-02/F-03 (2026-12-22): transactional upgrade. Back up the old manifest + listed files
-    # first; if removing the old install or copying the new payload fails (conflict / permission /
-    # IO), the EXIT trap rolls back to the backup, so a failed upgrade never leaves the user
-    # without the previous working install. (Hard power loss is still not journaled.)
-    upgrade=1
-    backup_dir="$work/upgrade-backup"
-    mkdir -p "$backup_dir/files" || die "cannot create backup dir $backup_dir"
-    cp "$manifest" "$backup_dir/install-manifest.json" || die "cannot back up $manifest; upgrade aborted, nothing changed"
-    manifest_files "$manifest" > "$backup_dir/list.tsv" 2>/dev/null || true
-    while IFS="$tab" read -r kind p; do
-        [ -n "$p" ] || continue
-        case "$kind" in file|symlink) ;; *) continue ;; esac
-        safe_rel "$p" || { warn "skip unsafe manifest path in backup: $p"; continue; }
-        src="$root/$p"
-        if [ -e "$src" ] || [ -L "$src" ]; then
-            dst="$backup_dir/files/$p"
-            mkdir -p "$(dirname "$dst")" || die "cannot back up $p; upgrade aborted, nothing changed"
-            cp -P "$src" "$dst" || die "cannot back up $p; upgrade aborted, nothing changed"
-            printf '%s\n' "$p" >> "$backup_dir/backed-up.txt"
-        fi
-    done < "$backup_dir/list.tsv"
-    echo "upgrade: backed up previous install ($(wc -l < "$backup_dir/backed-up.txt" 2>/dev/null || echo 0) files); removing the previous manifest-listed install"
-    install_started=1
-    do_uninstall "$manifest"
-fi
-
 rollback_upgrade() {
     [ -n "$backup_dir" ] || return 0
     [ -d "$backup_dir" ] || return 0
@@ -573,6 +541,85 @@ on_exit() {
     exit "$rc"
 }
 trap on_exit EXIT INT TERM
+
+# Detect an existing install first (checks only; nothing is modified yet).
+if [ -d "$libdir" ] || [ -e "$bindir/lanc" ]; then
+    existing=1
+    # D180: running a newer installer against a valid old install performs the update
+    # automatically (uninstall old -> verify cleared -> install new); no --force needed.
+    # --force remains a compatibility alias; --update is the explicit entry.
+    if [ ! -f "$manifest" ]; then
+        die "existing install has no install-manifest.json; refusing to guess. Re-run with --uninstall --force to clean a partial install, or remove manually: $libdir and $bindir/lanc"
+    fi
+    # F-02 (2026-12-22): refuse to act on a corrupt / non-Man installed manifest.
+    if ! grep -q '"product": "man-lang"' "$manifest" 2>/dev/null || ! grep -q '"files"' "$manifest" 2>/dev/null || ! grep -q '"install_root"' "$manifest" 2>/dev/null; then
+        die "$manifest is corrupt or not a Man install manifest; refusing to guess or delete anything. Remove manually: $libdir and $bindir/lanc"
+    fi
+fi
+if [ "$update" = "1" ] && [ "$existing" != "1" ]; then
+    die "--update: no existing install at $prefix to update (run without --update for a fresh install)"
+fi
+
+# FI-FIND-01 (2026-12-23): validate the incoming payload BEFORE backup/uninstall/copy.
+# Corrupt/truncated/unvalidated packages are rejected fail-closed; existing install untouched.
+verify_package_payload
+
+if [ "$existing" = "1" ]; then
+    # F-02/F-03 (2026-12-22): transactional upgrade. Back up the old manifest + listed files
+    # first; if removing the old install or copying the new payload fails (conflict / permission /
+    # IO), the EXIT trap rolls back to the backup, so a failed upgrade never leaves the user
+    # without the previous working install. (Hard power loss is still not journaled.)
+    upgrade=1
+    backup_dir="$work/upgrade-backup"
+    mkdir -p "$backup_dir/files" || die "cannot create backup dir $backup_dir"
+    cp "$manifest" "$backup_dir/install-manifest.json" || die "cannot back up $manifest; upgrade aborted, nothing changed"
+    manifest_files "$manifest" > "$backup_dir/list.tsv" 2>/dev/null || true
+    while IFS="$tab" read -r kind p; do
+        [ -n "$p" ] || continue
+        case "$kind" in file|symlink) ;; *) continue ;; esac
+        safe_rel "$p" || { warn "skip unsafe manifest path in backup: $p"; continue; }
+        src="$root/$p"
+        if [ -e "$src" ] || [ -L "$src" ]; then
+            dst="$backup_dir/files/$p"
+            mkdir -p "$(dirname "$dst")" || die "cannot back up $p; upgrade aborted, nothing changed"
+            cp -P "$src" "$dst" || die "cannot back up $p; upgrade aborted, nothing changed"
+            printf '%s\n' "$p" >> "$backup_dir/backed-up.txt"
+        fi
+    done < "$backup_dir/list.tsv"
+    manifest_profiles "$manifest" > "$backup_dir/profiles.tsv" 2>/dev/null || true
+    echo "update: backed up previous install ($(wc -l < "$backup_dir/backed-up.txt" 2>/dev/null || echo 0) files); uninstalling the old version first (D180)"
+    install_started=1
+    do_uninstall "$manifest"
+
+    # D180: confirm the old install items are cleared BEFORE installing the new version.
+    # (Old manifest-listed files/symlinks, product entry points, profile marker blocks.)
+    old_res=""
+    [ -f "$manifest" ] && old_res="$old_res manifest"
+    { [ -e "$bindir/lanc" ] || [ -L "$bindir/lanc" ]; } && old_res="$old_res bin/lanc"
+    { [ -e "$libdir/bin/lanc" ] || [ -L "$libdir/bin/lanc" ]; } && old_res="$old_res lib/man/bin/lanc"
+    [ -f "$libdir/manifest.json" ] && old_res="$old_res lib/man/manifest.json"
+    while IFS="$tab" read -r kind p; do
+        [ -n "$p" ] || continue
+        case "$kind" in file|symlink) ;; *) continue ;; esac
+        safe_rel "$p" || continue
+        if [ -e "$root/$p" ] || [ -L "$root/$p" ]; then
+            old_res="$old_res $p"
+        fi
+    done < "$backup_dir/list.tsv"
+    while IFS="$tab" read -r _mk pf; do
+        [ -n "$pf" ] || continue
+        case "$pf" in /*) ;; *) continue ;; esac
+        if [ -f "$pf" ] && grep -qxF "# >>> $marker >>>" "$pf" 2>/dev/null; then
+            old_res="$old_res profile-marker:$pf"
+        fi
+    done < "$backup_dir/profiles.tsv"
+    if [ -n "$old_res" ]; then
+        echo "update: old install was not fully removed:$old_res" >&2
+        die "old uninstall failed/incomplete; refusing to install the new version (previous install will be restored from backup)"
+    fi
+    echo "update: old install uninstalled and verified cleared; installing the new version"
+fi
+
 
 record_dir() {
     d=$1
@@ -722,6 +769,30 @@ if [ "$modify_path" = "1" ]; then
     printf '%s\t%s\n' "$marker" "$profile" >> "$work/profiles.tsv"
 fi
 
+# D180: an update preserves the old install's --modify-path choice.  The old marker block
+# was removed by the old uninstall; re-add the same marked block to the previously recorded
+# profile(s) when the update is not invoked with --modify-path (installer config, not a user
+# file; user-created profile content is never touched).  Uninstall still removes only the
+# marked block.
+if [ "$upgrade" = "1" ] && [ -f "$backup_dir/profiles.tsv" ]; then
+    while IFS="$tab" read -r _mk pf; do
+        [ -n "$pf" ] || continue
+        case "$pf" in /*) ;; *) continue ;; esac
+        if [ -f "$pf" ] && ! grep -qxF "# >>> $marker >>>" "$pf" 2>/dev/null; then
+            if [ -s "$pf" ] && [ "$(tail -c 1 "$pf" | wc -l)" = "0" ]; then
+                printf '\n' >> "$pf"
+            fi
+            {
+                printf '# >>> %s >>>\n' "$marker"
+                printf 'export PATH="%s:$PATH"\n' "$bindir"
+                printf '# <<< %s <<<\n' "$marker"
+            } >> "$pf"
+            echo "update: preserved previous --modify-path block in $pf"
+        fi
+        grep -qF "$pf" "$work/profiles.tsv" 2>/dev/null || printf '%s\t%s\n' "$marker" "$pf" >> "$work/profiles.tsv"
+    done < "$backup_dir/profiles.tsv"
+fi
+
 # ---- post-install verification (FI-FIND-01) --------------------------------
 # 1) every copied file matches the sha256 recorded from the (already validated) source;
 # 2) the installed compiler actually runs (`lanc --version` prints and exits 0).
@@ -781,6 +852,9 @@ mv "$manifest.tmp" "$manifest"
 install_done=1
 
 # ---- report ----------------------------------------------------------------
+if [ "$upgrade" = "1" ]; then
+    echo "update: previous version uninstalled and verified cleared before installing this version (D180)."
+fi
 echo "installed:"
 echo "  $libdir/bin/lanc"
 echo "  $bindir/lanc -> $libdir/bin/lanc"

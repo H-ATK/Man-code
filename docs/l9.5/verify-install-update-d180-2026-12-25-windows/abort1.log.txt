@@ -1,0 +1,28 @@
+﻿2026-12-25 12:10:14.221   Log opened. (Time zone: UTC+08:00)
+2026-12-25 12:10:14.221   Setup version: Inno Setup version 6.7.3
+2026-12-25 12:10:14.221   Original Setup EXE: C:\Users\20823\AppData\Local\Temp\d61-inno-d180-cb348d0b\layout\out\ManLang-Setup-0.1.1-x64.exe
+2026-12-25 12:10:14.221   Setup command line: /SL5="$3E90B48,986530,908800,C:\Users\20823\AppData\Local\Temp\d61-inno-d180-cb348d0b\layout\out\ManLang-Setup-0.1.1-x64.exe" /VERYSILENT /SUPPRESSMSGBOXES /NORESTART /SP- /DIR="C:\Users\20823\AppData\Local\Temp\d61-inno-d180-cb348d0b\ManTest" /MERGETASKS=addtopath /LOG=C:\Users\20823\AppData\Local\Temp\d61-inno-d180-cb348d0b\abort1.log 
+2026-12-25 12:10:14.222   Windows version: 10.0.26300
+2026-12-25 12:10:14.222   Windows architecture: x64 (64-bit)
+2026-12-25 12:10:14.222   Machine types supported by system: x86 x64
+2026-12-25 12:10:14.222   User privileges: None
+2026-12-25 12:10:14.229   Administrative install mode: No
+2026-12-25 12:10:14.229   Install mode root key: HKEY_CURRENT_USER
+2026-12-25 12:10:14.229   64-bit install mode: Yes
+2026-12-25 12:10:14.229   RedirectionGuard status for current process: Enabled in enforcing mode
+2026-12-25 12:10:14.232   Created temporary directory: C:\Users\20823\AppData\Local\Temp\is-4GLPB9WYS2.tmp
+2026-12-25 12:10:14.436   Extracting temporary file: C:\Users\20823\AppData\Local\Temp\is-4GLPB9WYS2.tmp\update-helper.ps1
+2026-12-25 12:10:14.441   D180 update helper: /c ""C:\WINDOWS\system32\WindowsPowerShell\v1.0\powershell.exe" -NoProfile -ExecutionPolicy Bypass -File "C:\Users\20823\AppData\Local\Temp\is-4GLPB9WYS2.tmp\update-helper.ps1" -AppDir "C:\Users\20823\AppData\Local\Temp\d61-inno-d180-cb348d0b\ManTest" -AppId "{7A1F2C64-3B7E-4F2A-9C55-0D1E2B3A4C60}" -EnvKey "Software\ManLangD61InnoUpgrade\Environment" > "C:\Users\20823\AppData\Local\Temp\is-4GLPB9WYS2.tmp\d180-update-helper.log" 2>&1"
+2026-12-25 12:10:16.594   D180 update helper exit code 2
+2026-12-25 12:10:16.594   D180 update aborted; no new version installed (helper exit 2)
+2026-12-25 12:10:16.595   PrepareToInstall failed: Man Language update aborted: the previous version could not be removed/verified (helper exit 2). No new version was installed.
+                          
+                          No user project files were deleted. See %TEMP%\man-lang-update.log for details, remove the old installation manually, then run this installer again.
+2026-12-25 12:10:16.595   Need to restart Windows? No
+2026-12-25 12:10:16.596   Defaulting to OK for suppressed message box (OK):
+                          Man Language update aborted: the previous version could not be removed/verified (helper exit 2). No new version was installed.
+                          
+                          No user project files were deleted. See %TEMP%\man-lang-update.log for details, remove the old installation manually, then run this installer again.
+2026-12-25 12:10:16.596   Got EAbort exception.
+2026-12-25 12:10:16.596   Deinitializing Setup.
+2026-12-25 12:10:16.599   Log closed.

@@ -1,23 +1,33 @@
 #!/bin/sh
-# F-02/F-03 (2026-12-22): Linux tar installer upgrade / downgrade / rollback + fault-injection smoke.
+# D180 (spec ch.14 s3.9.10) + F-02/F-03: Linux tar installer update = uninstall old first,
+# verify cleared, then install new; plus downgrade/rollback + fault-injection smoke.
 #
 # Usage:
 #   sh dist/linux/install-upgrade-smoke.sh
 #   sh dist/linux/install-upgrade-smoke.sh --installer /path/to/other-install.sh   # old-code contrast
 #
-# Covers (WSL/local POSIX sh):
-#   1. install A (v9.9.8): files + bundled lib/ payload + extra root files, user file
-#   2. upgrade A->B (--force): version/files replaced, A-only cleaned, B-only added, user file kept
-#   3. downgrade/rollback B->A (--force): back to A, B-only cleaned, A-only restored, user file kept
-#   4. corrupt installed install-manifest.json: --uninstall and --force upgrade refuse (exit != 0,
+# Covers (WSL/local POSIX sh; TEMP prefix; never touches real installs):
+#   1. install A (v0.1.0): files + bundled lib/ payload + extra root files, user file
+#   1b. corrupt incoming payload rejected; existing A untouched (default update + --force)
+#   2. UPDATE A->B (default invocation, NO --force): old A is uninstalled first and verified
+#      cleared, then B is installed; A-only cleaned, B-only added, user file kept; log proves
+#      the uninstall-old-first order (old-cleared message before new install report)
+#   3. DOWNGRADE/ROLLBACK B->A via explicit --update: same uninstall-old-first flow
+#   3b. update A->B via --force (compatibility alias; same D180 flow), then B->A default
+#   4. corrupt installed install-manifest.json: --uninstall and update refuse (exit != 0,
 #      clear message, nothing deleted, manifest left in place) -> restore manifest
-#   5. mid-copy failure (conflict dir at new-only z-conflict.txt): upgrade exit != 0, reports
-#      "previous install restored", A intact (transactional rollback)
+#   4b. OLD-UNINSTALL FAILURE (read-only product dir): update exit != 0, reports
+#      "old install was not fully removed", restores A from backup, does NOT install B;
+#      user file kept; A remains usable
+#   5. mid-copy failure (conflict at new-only newdir/): new install fails after old was
+#      uninstalled -> exit != 0, reports "previous install restored", A intact
+#   5c. corrupt old payload + failed update -> explicit restore failure, backup kept
 #   6. uninstall after rollback: product files gone, user file kept, second uninstall no-op
-#   7. 481: sbom.spdx.json + MITNC LICENSE are installed/upgraded/rolled back/uninstalled with the payload
+#   7. FI-FIND-02: half-install (no manifest) refused; --uninstall --force / --clean-partial clean
 #
-# NOT covered: real full tar (see docs/l7/release-fault-injection-smoke-linux.md), deb/rpm,
-# clean VM/offline/arm64, hard power loss. No claim of release readiness.
+# D180 scope here is tar only. deb/rpm rely on the package manager's upgrade transaction
+# (documented separately); portable-zip install.ps1 is out of scope.
+# NOT covered: real full tar, clean VM/offline/arm64, hard power loss. No claim of release readiness.
 set -u
 
 here=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)
@@ -97,8 +107,8 @@ make_pkg "$T/pkgA" "0.1.0" "A readme" "llvm-A" "A-only" ""
 make_pkg "$T/pkgB" "0.1.1" "B readme" "llvm-B" "B-only" "z-conflict"
 mkdir -p "$prefix" "$home"
 
-echo "== 1. install A (v0.1.0) =="
-run_inst "$T/pkgA"; rc=$?
+echo "== 1. install A (v0.1.0) with --modify-path =="
+run_inst "$T/pkgA" --modify-path; rc=$?
 [ "$rc" = "0" ] && ok "install A exit 0" || { bad "install A exit $rc"; cat "$T/out.log"; }
 [ "$(val README.md)" = "A readme" ] && ok "README=A" || bad "README != A"
 [ "$(val lib/man/llvm/bin/fake-llvm)" = "llvm-A" ] && ok "bundled lib payload installed" || bad "lib payload missing"
@@ -109,13 +119,15 @@ grep -q 'MITNC-1.0' "$prefix/lib/man/LICENSE" 2>/dev/null && ok "A LICENSE is MI
 [ -x "$prefix/bin/lanc" ] && ok "bin/lanc present" || bad "bin/lanc missing"
 grep -q 'payload validation:' "$T/out.log" && ok "FI-FIND-01: incoming payload validated (sha256+bytes)" || bad "no payload validation output"
 grep -q 'post-install verification:' "$T/out.log" && ok "FI-FIND-01: post-install verification + lanc --version self-check ran" || bad "no post-install verification output"
+grep -qF '# >>> man-lang >>>' "$home/.profile" 2>/dev/null && [ "$(grep -cF '# >>> man-lang >>>' "$home/.profile")" = "1" ] && ok "profile marker added once (A --modify-path)" || bad "profile marker missing/duplicated"
+printf 'user profile content\n' >> "$home/.profile"
 printf 'user notes\n' > "$prefix/lib/man/my-notes.txt"
 
 echo "== 1b. FI-FIND-01: corrupt incoming payload rejected; existing install untouched =="
 cp -R "$T/pkgB" "$T/pkgB-bad1"
 : > "$T/pkgB-bad1/bin/lanc"     # truncated to 0 bytes; manifest still expects the original size/sha256
-run_inst "$T/pkgB-bad1" --force; rc=$?
-[ "$rc" != "0" ] && grep -q 'payload validation failed' "$T/out.log" && ok "corrupt incoming bin/lanc (0 bytes): --force upgrade rejected" || bad "corrupt incoming bin/lanc not rejected (rc=$rc)"
+run_inst "$T/pkgB-bad1"; rc=$?
+[ "$rc" != "0" ] && grep -q 'payload validation failed' "$T/out.log" && ok "corrupt incoming bin/lanc (0 bytes): default update rejected before touching old" || bad "corrupt incoming bin/lanc not rejected (rc=$rc)"
 [ "$(val README.md)" = "A readme" ] && ok "corrupt incoming: A README intact" || bad "corrupt incoming: A README damaged"
 [ -f "$prefix/lib/man/A-only.txt" ] && [ ! -e "$prefix/lib/man/B-only.txt" ] && ok "corrupt incoming: A files intact, no B leak" || bad "corrupt incoming: tree changed"
 [ -x "$prefix/bin/lanc" ] && [ "$("$prefix/bin/lanc" 2>/dev/null)" = "lanc 0.1.0" ] && ok "corrupt incoming: installed lanc still A (runs)" || bad "corrupt incoming: installed lanc broken"
@@ -125,9 +137,15 @@ run_inst "$T/pkgB-bad2" --force; rc=$?
 [ "$rc" != "0" ] && grep -q 'payload validation failed' "$T/out.log" && ok "corrupt incoming README: --force upgrade rejected" || bad "corrupt incoming README not rejected (rc=$rc)"
 [ "$(val README.md)" = "A readme" ] && ok "corrupt incoming README: A intact" || bad "corrupt incoming README: A damaged"
 
-echo "== 2. upgrade A -> B (--force) =="
-run_inst "$T/pkgB" --force; rc=$?
-[ "$rc" = "0" ] && ok "upgrade A->B exit 0" || { bad "upgrade exit $rc"; cat "$T/out.log"; }
+echo "== 2. D180 update A -> B (default invocation: uninstall old first, then install B) =="
+run_inst "$T/pkgB"; rc=$?
+[ "$rc" = "0" ] && ok "update A->B exit 0 (no --force needed)" || { bad "update exit $rc"; cat "$T/out.log"; }
+grep -q 'update: backed up previous install' "$T/out.log" && ok "D180: previous install backed up for rollback" || bad "D180: backup message missing"
+grep -q 'update: old install uninstalled and verified cleared' "$T/out.log" && ok "D180: old install uninstalled and verified cleared before new install" || bad "D180: old-cleared message missing"
+grep -q 'update: previous version uninstalled and verified cleared before installing this version' "$T/out.log" && ok "D180: success report states old version was uninstalled first" || bad "D180: success report missing"
+ln_old=$(grep -n 'update: old install uninstalled and verified cleared' "$T/out.log" | head -n 1 | cut -d: -f1)
+ln_new=$(grep -n 'installed:' "$T/out.log" | head -n 1 | cut -d: -f1)
+if [ -n "$ln_old" ] && [ -n "$ln_new" ] && [ "$ln_old" -lt "$ln_new" ]; then ok "D180: order proven (old-uninstalled-cleared message precedes new install report)"; else bad "D180: order not proven (old=$ln_old new=$ln_new)"; fi
 [ "$(val README.md)" = "B readme" ] && ok "README=B" || bad "README not replaced"
 [ "$(val lib/man/llvm/bin/fake-llvm)" = "llvm-B" ] && ok "lib payload=B" || bad "lib payload not replaced"
 grep -q '"versionInfo":"0.1.1"' "$prefix/lib/man/sbom.spdx.json" 2>/dev/null && ok "B SBOM installed (versionInfo=0.1.1)" || bad "B SBOM not upgraded"
@@ -135,10 +153,13 @@ grep -q '"versionInfo":"0.1.1"' "$prefix/lib/man/sbom.spdx.json" 2>/dev/null && 
 [ -f "$prefix/lib/man/B-only.txt" ] && ok "B-only installed" || bad "B-only missing"
 [ -f "$prefix/lib/man/z-conflict.txt" ] && ok "z-conflict installed (B)" || bad "z-conflict missing (B)"
 [ "$(val my-notes.txt)" = "user notes" ] && ok "user file kept across upgrade" || bad "user file lost"
+grep -q 'update: preserved previous --modify-path block' "$T/out.log" && ok "D180 update: previous --modify-path choice preserved" || bad "D180 update: profile marker preservation message missing"
+[ "$(grep -cF '# >>> man-lang >>>' "$home/.profile" 2>/dev/null)" = "1" ] && grep -qF 'user profile content' "$home/.profile" && ok "D180 update: profile marker once (old removed, new added), user profile content kept" || bad "D180 update: profile marker/user content wrong"
 
-echo "== 3. rollback B -> A (--force) =="
-run_inst "$T/pkgA" --force; rc=$?
-[ "$rc" = "0" ] && ok "rollback B->A exit 0" || { bad "rollback exit $rc"; cat "$T/out.log"; }
+echo "== 3. D180 rollback B -> A (--update explicit entry) =="
+run_inst "$T/pkgA" --update; rc=$?
+[ "$rc" = "0" ] && ok "rollback B->A (--update) exit 0" || { bad "rollback exit $rc"; cat "$T/out.log"; }
+grep -q 'update: old install uninstalled and verified cleared' "$T/out.log" && ok "--update: old B uninstalled and verified cleared first" || bad "--update: old-cleared message missing"
 [ "$(val README.md)" = "A readme" ] && ok "README=A again" || bad "README not rolled back"
 [ "$(val lib/man/llvm/bin/fake-llvm)" = "llvm-A" ] && ok "lib payload back to A" || bad "lib payload not rolled back"
 grep -q '"versionInfo":"0.1.0"' "$prefix/lib/man/sbom.spdx.json" 2>/dev/null && ok "SBOM rolled back to A (versionInfo=0.1.0)" || bad "SBOM not rolled back"
@@ -146,6 +167,15 @@ grep -q '"versionInfo":"0.1.0"' "$prefix/lib/man/sbom.spdx.json" 2>/dev/null && 
 [ ! -e "$prefix/lib/man/z-conflict.txt" ] && ok "z-conflict cleaned on rollback" || bad "z-conflict left"
 [ -f "$prefix/lib/man/A-only.txt" ] && ok "A-only back" || bad "A-only missing"
 [ "$(val my-notes.txt)" = "user notes" ] && ok "user file kept across rollback" || bad "user file lost"
+[ "$(grep -cF '# >>> man-lang >>>' "$home/.profile" 2>/dev/null)" = "1" ] && ok "profile marker once after downgrade" || bad "profile marker wrong after downgrade"
+
+echo "== 3b. D180 update via --force compatibility alias, then default downgrade =="
+run_inst "$T/pkgB" --force; rc=$?
+[ "$rc" = "0" ] && grep -q 'update: old install uninstalled and verified cleared' "$T/out.log" && ok "--force: A->B uses D180 uninstall-old-first flow" || bad "--force update failed (rc=$rc)"
+[ "$(val README.md)" = "B readme" ] && [ -f "$prefix/lib/man/B-only.txt" ] && [ ! -e "$prefix/lib/man/A-only.txt" ] && ok "--force: B installed, A-only cleaned" || bad "--force: B/A state wrong"
+run_inst "$T/pkgA"; rc=$?
+[ "$rc" = "0" ] && grep -q 'update: old install uninstalled and verified cleared' "$T/out.log" && ok "default B->A uses D180 uninstall-old-first flow" || bad "default downgrade failed (rc=$rc)"
+[ "$(val README.md)" = "A readme" ] && [ -f "$prefix/lib/man/A-only.txt" ] && [ ! -e "$prefix/lib/man/B-only.txt" ] && [ "$(val my-notes.txt)" = "user notes" ] && ok "default downgrade: A restored, B-only cleaned, user file kept" || bad "default downgrade: state wrong"
 
 echo "== 4. corrupt installed manifest: refuse, nothing deleted =="
 cp "$prefix/lib/man/install-manifest.json" "$T/manifest.bak"
@@ -154,10 +184,22 @@ run_inst "$T/pkgA" --uninstall; rc=$?
 if [ "$rc" != "0" ] && grep -q 'corrupt\|not a Man install manifest\|refusing' "$T/out.log"; then ok "corrupt manifest: uninstall refused with clear message"; else bad "corrupt uninstall: rc=$rc $(head -1 "$T/out.log")"; fi
 [ -f "$prefix/lib/man/README.md" ] && ok "corrupt manifest: files untouched" || bad "corrupt manifest: files deleted"
 [ -f "$prefix/lib/man/install-manifest.json" ] && ok "corrupt manifest left in place" || bad "corrupt manifest removed"
-run_inst "$T/pkgB" --force; rc=$?
-if [ "$rc" != "0" ] && grep -q 'corrupt\|not a Man install manifest\|refusing' "$T/out.log"; then ok "corrupt manifest: upgrade refused with clear message"; else bad "corrupt upgrade: rc=$rc $(head -1 "$T/out.log")"; fi
+run_inst "$T/pkgB"; rc=$?
+if [ "$rc" != "0" ] && grep -q 'corrupt\|not a Man install manifest\|refusing' "$T/out.log"; then ok "corrupt manifest: update (default) refused with clear message"; else bad "corrupt update: rc=$rc $(head -1 "$T/out.log")"; fi
 [ "$(val README.md)" = "A readme" ] && [ -f "$prefix/lib/man/A-only.txt" ] && ok "corrupt manifest: A intact" || bad "corrupt manifest: A damaged"
 cp "$T/manifest.bak" "$prefix/lib/man/install-manifest.json"
+
+echo "== 4b. D180 old-uninstall failure (read-only product dir) -> abort, restore A, install no B =="
+chmod 500 "$prefix/lib/man"
+run_inst "$T/pkgB" --update; rc=$?
+if [ "$rc" != "0" ] && grep -q 'old install was not fully removed' "$T/out.log" && grep -q 'old uninstall failed/incomplete' "$T/out.log"; then ok "old-uninstall failure: update exit!=0 and reported old not cleared"; else bad "old-uninstall failure: rc=$rc $(tail -3 "$T/out.log" | tr '\n' ' ')"; fi
+if grep -q 'previous install restored' "$T/out.log"; then ok "old-uninstall failure: previous install A restored from backup"; else bad "old-uninstall failure: restore message missing"; fi
+[ "$(val README.md)" = "A readme" ] && [ -f "$prefix/lib/man/A-only.txt" ] && [ ! -e "$prefix/lib/man/B-only.txt" ] && ok "old-uninstall failure: A intact, B not installed" || bad "old-uninstall failure: A/B state wrong"
+[ "$(val my-notes.txt)" = "user notes" ] && ok "old-uninstall failure: user file kept" || bad "old-uninstall failure: user file lost"
+[ -x "$prefix/bin/lanc" ] && [ "$("$prefix/bin/lanc" 2>/dev/null)" = "lanc 0.1.0" ] && ok "old-uninstall failure: A lanc runs (restored)" || bad "old-uninstall failure: A lanc broken"
+grep -q '"versionInfo":"0.1.0"' "$prefix/lib/man/sbom.spdx.json" 2>/dev/null && ok "old-uninstall failure: A manifest/SBOM restored" || bad "old-uninstall failure: A manifest wrong"
+[ "$(grep -cF '# >>> man-lang >>>' "$home/.profile" 2>/dev/null)" = "1" ] && grep -qF 'user profile content' "$home/.profile" && ok "old-uninstall failure: profile marker/user content restored" || bad "old-uninstall failure: profile marker/user content wrong"
+chmod 700 "$prefix/lib/man"
 
 echo "== 5. mid-copy failure -> rollback restores A =="
 # A regular file where B needs a new directory: copying newdir/ fails mid-upgrade.
@@ -210,6 +252,7 @@ run_inst "$T/pkgA" --uninstall; rc=$?
 [ ! -e "$prefix/lib/man/LICENSE" ] && ok "LICENSE removed" || bad "LICENSE left"
 [ ! -e "$prefix/lib/man/install-manifest.json" ] && ok "install-manifest removed" || bad "manifest left"
 [ "$(val my-notes.txt)" = "user notes" ] && ok "user file kept by uninstall" || bad "user file deleted"
+if [ -f "$home/.profile" ] && ! grep -qF '# >>> man-lang >>>' "$home/.profile" && grep -qF 'user profile content' "$home/.profile"; then ok "uninstall: profile marker removed, user profile content kept"; else bad "uninstall: profile marker/user content wrong"; fi
 left=$(find "$prefix/lib/man" -mindepth 1 2>/dev/null | wc -l | tr -d ' ')
 [ "$left" = "1" ] && ok "residue = only user file" || bad "residue: $left entries"
 run_inst "$T/pkgA" --uninstall; rc=$?

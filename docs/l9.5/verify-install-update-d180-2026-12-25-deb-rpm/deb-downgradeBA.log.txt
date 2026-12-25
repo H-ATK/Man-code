@@ -1,0 +1,9 @@
+dpkg: warning: downgrading man-lang (0.1.1) to (0.1.0)
+(Reading database ... 34 files and directories currently installed.)
+Preparing to unpack .../out/man-lang_0.1.0_amd64.deb ...
+Unpacking man-lang (0.1.0) over (0.1.1) ...
+dpkg: man-lang: dependency problems, but configuring anyway as you requested:
+ man-lang depends on libc6; however:
+  Package libc6 is not installed.
+
+Setting up man-lang (0.1.0) ...

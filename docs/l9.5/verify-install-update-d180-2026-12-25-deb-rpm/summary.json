@@ -1,0 +1,8 @@
+{
+  "schema": "man-deb-rpm-d180-update-smoke/v1",
+  "tool": "dist/linux/install-update-deb-rpm-smoke.sh",
+  "rpm_available": true,
+  "failures": 0,
+  "result": "ALL PASS",
+  "note": "deb/rpm use the package manager upgrade transaction (not a literal old-uninstaller-first flow); clean VM not covered; GAP-35 OPEN"
+}

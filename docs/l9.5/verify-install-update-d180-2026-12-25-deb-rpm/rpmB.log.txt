@@ -1,0 +1,37 @@
++ rpmbuild -bb --define _topdir /tmp/man-rpm-vuh50gfv --define _rpmdir /tmp/man-rpm-vuh50gfv/RPMS --define _build_id_links none --target x86_64 /tmp/man-rpm-vuh50gfv/SPECS/man-lang.spec
+Building target platforms: x86_64
+Building for target x86_64
+Executing(%mkbuilddir): /bin/sh -e /var/tmp/rpm-tmp.fQINkF
+Executing(%install): /bin/sh -e /var/tmp/rpm-tmp.F8uo08
++ umask 022
++ cd /tmp/man-rpm-vuh50gfv/BUILD/man-lang-0.1.1-build
++ /usr/bin/rm -rf /tmp/man-rpm-vuh50gfv/BUILD/man-lang-0.1.1-build/BUILDROOT
++ /usr/bin/mkdir -p /tmp/man-rpm-vuh50gfv/BUILD/man-lang-0.1.1-build
++ /usr/bin/mkdir /tmp/man-rpm-vuh50gfv/BUILD/man-lang-0.1.1-build/BUILDROOT
++ rm -rf /tmp/man-rpm-vuh50gfv/BUILD/man-lang-0.1.1-build/BUILDROOT
++ mkdir -p /tmp/man-rpm-vuh50gfv/BUILD/man-lang-0.1.1-build/BUILDROOT/usr/lib/man-lang /tmp/man-rpm-vuh50gfv/BUILD/man-lang-0.1.1-build/BUILDROOT/usr/bin /tmp/man-rpm-vuh50gfv/BUILD/man-lang-0.1.1-build/BUILDROOT/usr/share/doc/man-lang /tmp/man-rpm-vuh50gfv/BUILD/man-lang-0.1.1-build/BUILDROOT/usr/share/man-lang
++ cp -a /tmp/d180-pkg.sHpD4Y/stageB/. /tmp/man-rpm-vuh50gfv/BUILD/man-lang-0.1.1-build/BUILDROOT/usr/lib/man-lang/
++ install -m 0755 /tmp/man-rpm-vuh50gfv/lanc-launcher /tmp/man-rpm-vuh50gfv/BUILD/man-lang-0.1.1-build/BUILDROOT/usr/bin/lanc
++ install -m 0644 /tmp/d180-pkg.sHpD4Y/stageB/README.md /tmp/man-rpm-vuh50gfv/BUILD/man-lang-0.1.1-build/BUILDROOT/usr/share/doc/man-lang/README.md
++ install -m 0644 /tmp/d180-pkg.sHpD4Y/stageB/mans.toml /tmp/man-rpm-vuh50gfv/BUILD/man-lang-0.1.1-build/BUILDROOT/usr/share/man-lang/mans.toml
++ install -m 0644 /tmp/d180-pkg.sHpD4Y/stageB/LICENSE /tmp/man-rpm-vuh50gfv/BUILD/man-lang-0.1.1-build/BUILDROOT/usr/share/man-lang/LICENSE
++ install -m 0644 /tmp/d180-pkg.sHpD4Y/stageB/sbom.spdx.json /tmp/man-rpm-vuh50gfv/BUILD/man-lang-0.1.1-build/BUILDROOT/usr/share/man-lang/sbom.spdx.json
+Processing files: man-lang-0.1.1-1.x86_64
+Provides: man-lang = 0.1.1-1 man-lang(x86-64) = 0.1.1-1
+Requires(rpmlib): rpmlib(LargeFiles) <= 4.12.0-1
+Checking for unpackaged file(s): /usr/lib/rpm/check-files /tmp/man-rpm-vuh50gfv/BUILD/man-lang-0.1.1-build/BUILDROOT
+Wrote: /tmp/man-rpm-vuh50gfv/RPMS/x86_64/man-lang-0.1.1-1.x86_64.rpm
+Executing(rmbuild): /bin/sh -e /var/tmp/rpm-tmp.YO84he
++ umask 022
++ cd /tmp/man-rpm-vuh50gfv/BUILD/man-lang-0.1.1-build
++ test -d /tmp/man-rpm-vuh50gfv/BUILD/man-lang-0.1.1-build
++ /usr/bin/chmod -Rf a+rX,u+w,g-w,o-w /tmp/man-rpm-vuh50gfv/BUILD/man-lang-0.1.1-build
++ rm -rf /tmp/man-rpm-vuh50gfv/BUILD/man-lang-0.1.1-build
++ RPM_EC=0
++ jobs -p
++ exit 0
+rpm -qpl: SBOM/LICENSE/manifest present; License=LicenseRef-MITNC-1.0
+rpm: /tmp/d180-pkg.sHpD4Y/out/man-lang-0.1.1-1.x86_64.rpm
+kind: full
+size: 14567 sha256: 2441ccc561da06713c91f14d5fdc0eb0c9632a859925b1ff70d8f80bbebfc9df
+STRUCT_OK

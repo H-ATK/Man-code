@@ -1,0 +1,110 @@
+== 1. install A (v0.1.0) with --modify-path ==
+PASS: install A exit 0
+PASS: README=A
+PASS: bundled lib payload installed
+PASS: extra root file man-env.sh installed
+PASS: A SBOM installed (versionInfo=0.1.0)
+PASS: A LICENSE is MITNC-1.0
+PASS: A-only installed
+PASS: bin/lanc present
+PASS: FI-FIND-01: incoming payload validated (sha256+bytes)
+PASS: FI-FIND-01: post-install verification + lanc --version self-check ran
+PASS: profile marker added once (A --modify-path)
+== 1b. FI-FIND-01: corrupt incoming payload rejected; existing install untouched ==
+FAIL: corrupt incoming bin/lanc not rejected (rc=1)
+PASS: corrupt incoming: A README intact
+PASS: corrupt incoming: A files intact, no B leak
+PASS: corrupt incoming: installed lanc still A (runs)
+PASS: corrupt incoming README: --force upgrade rejected
+PASS: corrupt incoming README: A intact
+== 2. D180 update A -> B (default invocation: uninstall old first, then install B) ==
+FAIL: update exit 1
+error: /tmp/tmp.wkfkZ8uERY/prefix/lib/man already exists (use --force to upgrade, --uninstall to remove)
+FAIL: D180: backup message missing
+FAIL: D180: old-cleared message missing
+FAIL: D180: success report missing
+FAIL: D180: order not proven (old= new=)
+FAIL: README not replaced
+FAIL: lib payload not replaced
+FAIL: B SBOM not upgraded
+FAIL: A-only left
+FAIL: B-only missing
+FAIL: z-conflict missing (B)
+PASS: user file kept across upgrade
+FAIL: D180 update: profile marker preservation message missing
+PASS: D180 update: profile marker once (old removed, new added), user profile content kept
+== 3. D180 rollback B -> A (--update explicit entry) ==
+FAIL: rollback exit 2
+unknown option: --update
+FAIL: --update: old-cleared message missing
+PASS: README=A again
+PASS: lib payload back to A
+PASS: SBOM rolled back to A (versionInfo=0.1.0)
+PASS: B-only cleaned on rollback
+PASS: z-conflict cleaned on rollback
+PASS: A-only back
+PASS: user file kept across rollback
+PASS: profile marker once after downgrade
+== 3b. D180 update via --force compatibility alias, then default downgrade ==
+FAIL: --force update failed (rc=0)
+PASS: --force: B installed, A-only cleaned
+FAIL: default downgrade failed (rc=1)
+FAIL: default downgrade: state wrong
+== 4. corrupt installed manifest: refuse, nothing deleted ==
+PASS: corrupt manifest: uninstall refused with clear message
+PASS: corrupt manifest: files untouched
+PASS: corrupt manifest left in place
+FAIL: corrupt update: rc=1 error: /tmp/tmp.wkfkZ8uERY/prefix/lib/man already exists (use --force to upgrade, --uninstall to remove)
+FAIL: corrupt manifest: A damaged
+== 4b. D180 old-uninstall failure (read-only product dir) -> abort, restore A, install no B ==
+FAIL: old-uninstall failure: rc=2 unknown option: --update 
+FAIL: old-uninstall failure: restore message missing
+FAIL: old-uninstall failure: A/B state wrong
+PASS: old-uninstall failure: user file kept
+FAIL: old-uninstall failure: A lanc broken
+FAIL: old-uninstall failure: A manifest wrong
+FAIL: old-uninstall failure: profile marker/user content wrong
+== 5. mid-copy failure -> rollback restores A ==
+dist/linux/install-upgrade-smoke.sh: 206: cannot create /tmp/tmp.wkfkZ8uERY/prefix/lib/man/newdir: Is a directory
+FAIL: mid-copy failure: rc=0   export PATH="/tmp/tmp.wkfkZ8uERY/prefix/bin:$PATH"  then:  lanc doctor 
+FAIL: rollback: README=B readme
+FAIL: rollback: payload wrong
+PASS: rollback: bin/lanc present
+FAIL: rollback: A-only missing
+FAIL: rollback: SBOM not restored to A
+FAIL: rollback: B-only leaked
+PASS: rollback: user file kept
+FAIL: rollback: README still B
+FAIL: rollback: z-conflict leaked
+FAIL: rollback: newdir/file.txt leaked
+rm: cannot remove '/tmp/tmp.wkfkZ8uERY/prefix/lib/man/newdir': Is a directory
+== 5c. FI-D01: corrupt old payload + failed upgrade -> explicit restore failure, backup kept ==
+dist/linux/install-upgrade-smoke.sh: 224: cannot create /tmp/tmp.wkfkZ8uERY/prefix/lib/man/newdir: Is a directory
+FAIL: rollback-fail not reported (rc=0)  then:  lanc doctor 
+FAIL: rollback-fail: backup not kept ()
+rm: cannot remove '/tmp/tmp.wkfkZ8uERY/prefix/lib/man/newdir': Is a directory
+FAIL: manual recovery: README=B readme
+FAIL: manual recovery: payload wrong
+PASS: manual recovery: bin/lanc present
+FAIL: known-good README restore failed
+== 6. uninstall after rollback (user file kept; repeatable) ==
+PASS: uninstall exit 0
+PASS: bin/lanc removed
+PASS: lib lanc removed
+PASS: README removed
+PASS: sbom.spdx.json removed
+PASS: LICENSE removed
+PASS: install-manifest removed
+PASS: user file kept by uninstall
+PASS: uninstall: profile marker removed, user profile content kept
+PASS: residue = only user file
+PASS: second uninstall is a no-op
+== 7. FI-FIND-02: half-install (no manifest) refused; --uninstall --force / --clean-partial clean ==
+PASS: half-install: plain --uninstall refuses with guidance
+PASS: half-install: refused uninstall left files intact
+PASS: half-install: --uninstall --force cleans (exit 0)
+PASS: half-install: product paths removed
+PASS: half-install: user file outside product paths kept
+PASS: --clean-partial alias cleans half-install
+
+SOME FAILED

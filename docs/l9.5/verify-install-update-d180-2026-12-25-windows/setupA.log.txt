@@ -1,0 +1,111 @@
+﻿2026-12-25 12:09:48.043   Log opened. (Time zone: UTC+08:00)
+2026-12-25 12:09:48.043   Setup version: Inno Setup version 6.7.3
+2026-12-25 12:09:48.043   Original Setup EXE: C:\Users\20823\AppData\Local\Temp\d61-inno-d180-cb348d0b\layout\out\ManLang-Setup-0.1.0-x64.exe
+2026-12-25 12:09:48.043   Setup command line: /SL5="$42F08F6,986525,908800,C:\Users\20823\AppData\Local\Temp\d61-inno-d180-cb348d0b\layout\out\ManLang-Setup-0.1.0-x64.exe" /VERYSILENT /SUPPRESSMSGBOXES /NORESTART /SP- /DIR="C:\Users\20823\AppData\Local\Temp\d61-inno-d180-cb348d0b\ManTest" /MERGETASKS=addtopath /LOG=C:\Users\20823\AppData\Local\Temp\d61-inno-d180-cb348d0b\setupA.log 
+2026-12-25 12:09:48.043   Windows version: 10.0.26300
+2026-12-25 12:09:48.043   Windows architecture: x64 (64-bit)
+2026-12-25 12:09:48.044   Machine types supported by system: x86 x64
+2026-12-25 12:09:48.044   User privileges: None
+2026-12-25 12:09:48.046   Administrative install mode: No
+2026-12-25 12:09:48.046   Install mode root key: HKEY_CURRENT_USER
+2026-12-25 12:09:48.046   64-bit install mode: Yes
+2026-12-25 12:09:48.046   RedirectionGuard status for current process: Enabled in enforcing mode
+2026-12-25 12:09:48.048   Created temporary directory: C:\Users\20823\AppData\Local\Temp\is-URA0D7AHDV.tmp
+2026-12-25 12:09:48.177   Extracting temporary file: C:\Users\20823\AppData\Local\Temp\is-URA0D7AHDV.tmp\update-helper.ps1
+2026-12-25 12:09:48.181   D180 update helper: /c ""C:\WINDOWS\system32\WindowsPowerShell\v1.0\powershell.exe" -NoProfile -ExecutionPolicy Bypass -File "C:\Users\20823\AppData\Local\Temp\is-URA0D7AHDV.tmp\update-helper.ps1" -AppDir "C:\Users\20823\AppData\Local\Temp\d61-inno-d180-cb348d0b\ManTest" -AppId "{7A1F2C64-3B7E-4F2A-9C55-0D1E2B3A4C60}" -EnvKey "Software\ManLangD61InnoUpgrade\Environment" > "C:\Users\20823\AppData\Local\Temp\is-URA0D7AHDV.tmp\d180-update-helper.log" 2>&1"
+2026-12-25 12:09:49.624   D180 update helper exit code 0
+2026-12-25 12:09:49.624   Found 1 files to register with RestartManager.
+2026-12-25 12:09:49.625   Calling RestartManager's RmGetList.
+2026-12-25 12:09:49.636   RmGetList finished successfully.
+2026-12-25 12:09:49.636   RestartManager found no applications using one of our files.
+2026-12-25 12:09:49.643   Starting the installation process.
+2026-12-25 12:09:49.645   Creating directory: C:\Users\20823\AppData\Local\Temp\d61-inno-d180-cb348d0b\ManTest
+2026-12-25 12:09:49.646   Directory for uninstall files: C:\Users\20823\AppData\Local\Temp\d61-inno-d180-cb348d0b\ManTest
+2026-12-25 12:09:49.646   Creating new uninstall log: C:\Users\20823\AppData\Local\Temp\d61-inno-d180-cb348d0b\ManTest\unins000.dat
+2026-12-25 12:09:49.649   -- File entry --
+2026-12-25 12:09:49.649   Dest filename: C:\Users\20823\AppData\Local\Temp\d61-inno-d180-cb348d0b\ManTest\unins000.exe
+2026-12-25 12:09:49.649   Non-default bitness: 32-bit
+2026-12-25 12:09:49.651   Time stamp of our file: 2026-12-25 12:09:47.848
+2026-12-25 12:09:49.651   Installing the file.
+2026-12-25 12:09:49.663   Successfully installed the file.
+2026-12-25 12:09:49.663   -- File entry --
+2026-12-25 12:09:49.663   Dest filename: C:\Users\20823\AppData\Local\Temp\d61-inno-d180-cb348d0b\ManTest\bin\lanc.exe
+2026-12-25 12:09:49.664   Time stamp of our file: 2026-12-25 12:09:42.000
+2026-12-25 12:09:49.664   Installing the file.
+2026-12-25 12:09:49.664   Creating directory: C:\Users\20823\AppData\Local\Temp\d61-inno-d180-cb348d0b\ManTest\bin
+2026-12-25 12:09:49.665   Successfully installed the file.
+2026-12-25 12:09:49.665   -- File entry --
+2026-12-25 12:09:49.665   Dest filename: C:\Users\20823\AppData\Local\Temp\d61-inno-d180-cb348d0b\ManTest\README.md
+2026-12-25 12:09:49.665   Time stamp of our file: 2026-12-25 12:09:42.000
+2026-12-25 12:09:49.665   Installing the file.
+2026-12-25 12:09:49.666   Successfully installed the file.
+2026-12-25 12:09:49.666   -- File entry --
+2026-12-25 12:09:49.666   Dest filename: C:\Users\20823\AppData\Local\Temp\d61-inno-d180-cb348d0b\ManTest\mans.toml
+2026-12-25 12:09:49.666   Time stamp of our file: 2026-12-25 12:09:42.000
+2026-12-25 12:09:49.666   Installing the file.
+2026-12-25 12:09:49.667   Successfully installed the file.
+2026-12-25 12:09:49.667   -- File entry --
+2026-12-25 12:09:49.667   Dest filename: C:\Users\20823\AppData\Local\Temp\d61-inno-d180-cb348d0b\ManTest\mans.lock
+2026-12-25 12:09:49.667   Time stamp of our file: 2026-12-25 12:09:42.000
+2026-12-25 12:09:49.667   Installing the file.
+2026-12-25 12:09:49.669   Successfully installed the file.
+2026-12-25 12:09:49.669   -- File entry --
+2026-12-25 12:09:49.669   Dest filename: C:\Users\20823\AppData\Local\Temp\d61-inno-d180-cb348d0b\ManTest\LICENSE
+2026-12-25 12:09:49.669   Time stamp of our file: 2026-12-25 12:09:42.000
+2026-12-25 12:09:49.669   Installing the file.
+2026-12-25 12:09:49.669   Successfully installed the file.
+2026-12-25 12:09:49.669   -- File entry --
+2026-12-25 12:09:49.669   Dest filename: C:\Users\20823\AppData\Local\Temp\d61-inno-d180-cb348d0b\ManTest\manifest.json
+2026-12-25 12:09:49.670   Time stamp of our file: 2026-12-25 12:09:42.000
+2026-12-25 12:09:49.670   Installing the file.
+2026-12-25 12:09:49.670   Successfully installed the file.
+2026-12-25 12:09:49.670   -- File entry --
+2026-12-25 12:09:49.670   Dest filename: C:\Users\20823\AppData\Local\Temp\d61-inno-d180-cb348d0b\ManTest\sbom.spdx.json
+2026-12-25 12:09:49.670   Time stamp of our file: 2026-12-25 12:09:42.000
+2026-12-25 12:09:49.670   Installing the file.
+2026-12-25 12:09:49.671   Successfully installed the file.
+2026-12-25 12:09:49.671   -- File entry --
+2026-12-25 12:09:49.671   Dest filename: C:\Users\20823\AppData\Local\Temp\d61-inno-d180-cb348d0b\ManTest\man.ico
+2026-12-25 12:09:49.671   Time stamp of our file: 2026-12-24 11:27:42.000
+2026-12-25 12:09:49.671   Installing the file.
+2026-12-25 12:09:49.676   Successfully installed the file.
+2026-12-25 12:09:49.676   -- File entry --
+2026-12-25 12:09:49.676   Dest filename: C:\Users\20823\AppData\Local\Temp\d61-inno-d180-cb348d0b\ManTest\targets\A-only.txt
+2026-12-25 12:09:49.676   Time stamp of our file: 2026-12-25 12:09:42.000
+2026-12-25 12:09:49.676   Installing the file.
+2026-12-25 12:09:49.677   Creating directory: C:\Users\20823\AppData\Local\Temp\d61-inno-d180-cb348d0b\ManTest\targets
+2026-12-25 12:09:49.677   Successfully installed the file.
+2026-12-25 12:09:49.677   -- File entry --
+2026-12-25 12:09:49.677   Dest filename: C:\Users\20823\AppData\Local\Temp\d61-inno-d180-cb348d0b\ManTest\lib\man\llvm\bin\fake-llvm.txt
+2026-12-25 12:09:49.678   Time stamp of our file: 2026-12-25 12:09:42.000
+2026-12-25 12:09:49.678   Installing the file.
+2026-12-25 12:09:49.678   Creating directory: C:\Users\20823\AppData\Local\Temp\d61-inno-d180-cb348d0b\ManTest\lib
+2026-12-25 12:09:49.678   Creating directory: C:\Users\20823\AppData\Local\Temp\d61-inno-d180-cb348d0b\ManTest\lib\man
+2026-12-25 12:09:49.678   Creating directory: C:\Users\20823\AppData\Local\Temp\d61-inno-d180-cb348d0b\ManTest\lib\man\llvm
+2026-12-25 12:09:49.678   Creating directory: C:\Users\20823\AppData\Local\Temp\d61-inno-d180-cb348d0b\ManTest\lib\man\llvm\bin
+2026-12-25 12:09:49.679   Successfully installed the file.
+2026-12-25 12:09:49.679   -- File entry --
+2026-12-25 12:09:49.679   Dest filename: C:\Users\20823\AppData\Local\Temp\d61-inno-d180-cb348d0b\ManTest\manifest-helper.ps1
+2026-12-25 12:09:49.679   Time stamp of our file: 2026-12-19 16:06:22.000
+2026-12-25 12:09:49.679   Installing the file.
+2026-12-25 12:09:49.681   Successfully installed the file.
+2026-12-25 12:09:49.681   -- Icon entry --
+2026-12-25 12:09:49.681   Dest filename: C:\Users\20823\AppData\Roaming\Microsoft\Windows\Start Menu\Programs\Man Language\Man Language Docs.lnk
+2026-12-25 12:09:49.681   Creating directory: C:\Users\20823\AppData\Roaming\Microsoft\Windows\Start Menu\Programs\Man Language
+2026-12-25 12:09:49.691   Creating the icon.
+2026-12-25 12:09:49.755   Successfully created the icon.
+2026-12-25 12:09:49.762   -- Icon entry --
+2026-12-25 12:09:49.762   Dest filename: C:\Users\20823\AppData\Roaming\Microsoft\Windows\Start Menu\Programs\Man Language\Uninstall Man Language.lnk
+2026-12-25 12:09:49.763   Creating the icon.
+2026-12-25 12:09:49.774   Successfully created the icon.
+2026-12-25 12:09:49.781   Saving uninstall information.
+2026-12-25 12:09:49.781   Creating new uninstall key: HKEY_CURRENT_USER\Software\Microsoft\Windows\CurrentVersion\Uninstall\{7A1F2C64-3B7E-4F2A-9C55-0D1E2B3A4C60}_is1
+2026-12-25 12:09:49.783   Writing uninstall key values.
+2026-12-25 12:09:49.784   Detected previous administrative 64-bit install? No
+2026-12-25 12:09:49.784   Detected previous administrative 32-bit install? No
+2026-12-25 12:09:49.787   Installation process succeeded.
+2026-12-25 12:09:49.788   D61 manifest helper: C:\WINDOWS\system32\WindowsPowerShell\v1.0\powershell.exe /c ""C:\WINDOWS\system32\WindowsPowerShell\v1.0\powershell.exe" -NoProfile -ExecutionPolicy Bypass -File "C:\Users\20823\AppData\Local\Temp\d61-inno-d180-cb348d0b\ManTest\manifest-helper.ps1" -Root "C:\Users\20823\AppData\Local\Temp\d61-inno-d180-cb348d0b\ManTest" -Version "0.1.0" -PathEntry "C:\Users\20823\AppData\Local\Temp\d61-inno-d180-cb348d0b\ManTest\bin" -CreatedRoot true > "C:\Users\20823\AppData\Local\Temp\d61-inno-d180-cb348d0b\ManTest\manifest-helper.log" 2>&1"
+2026-12-25 12:09:51.314   D61 manifest written
+2026-12-25 12:09:52.250   Need to restart Windows? No
+2026-12-25 12:09:52.255   Deinitializing Setup.
+2026-12-25 12:09:52.263   Log closed.

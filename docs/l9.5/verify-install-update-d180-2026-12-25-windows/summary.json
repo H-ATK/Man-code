@@ -1,0 +1,43 @@
+{
+    "schema":  "man-inno-d180-update-smoke/v1",
+    "tool":  "dist/windows/inno-upgrade-smoke.ps1",
+    "started":  "2026-12-25T12:09:43.0868388+08:00",
+    "steps":  [
+                  {
+                      "step":  "0. compile two fixture installers (0.1.0=A, 0.1.1=B; TEMP layout)",
+                      "detail":  "iss=C:\\Users\\20823\\Desktop\\Man语言开发\\dist\\windows\\inno.iss"
+                  },
+                  {
+                      "step":  "1. install A (0.1.0)",
+                      "detail":  ""
+                  },
+                  {
+                      "step":  "2. update A -\u003e B (uninstall old A first, then install B)",
+                      "detail":  ""
+                  },
+                  {
+                      "step":  "3. downgrade B -\u003e A (uninstall old B first, then install A)",
+                      "detail":  ""
+                  },
+                  {
+                      "step":  "4a. failure injection: old uninstaller unusable (0 bytes) -\u003e update aborts",
+                      "detail":  ""
+                  },
+                  {
+                      "step":  "4b. failure injection: old uninstaller replaced by non-Inno exe -\u003e update aborts",
+                      "detail":  ""
+                  },
+                  {
+                      "step":  "5. uninstall A (data kept, PATH restored, no residue)",
+                      "detail":  ""
+                  },
+                  {
+                      "step":  "6. update from a different old root (registry detection): A at alt dir -\u003e B at target",
+                      "detail":  ""
+                  }
+              ],
+    "failures":  0,
+    "helper_log":  "C:\\Users\\20823\\AppData\\Local\\Temp\\d61-inno-d180-cb348d0b\\helper.log",
+    "finished":  "2026-12-25T12:10:38.5241243+08:00",
+    "result":  "ALL PASS"
+}

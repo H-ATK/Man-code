@@ -1,0 +1,89 @@
+{
+  "schema": "man-d180-install-update-evidence/v1",
+  "task": "task-62",
+  "decision": "D180 (user 2026-12-24: uninstall old version first, then install new; avoid conflicts)",
+  "date": "2026-12-25",
+  "status": "language-side installers changed; local + WSL fixture tests pass; clean VM NOT run; GAP-35 OPEN; not published",
+  "scope": {
+    "in": ["Windows Inno (inno.iss + update-helper.ps1)", "Linux tar (install.sh)", "deb/rpm update semantics + smoke", "fixture tests/evidence"],
+    "out": ["portable zip install.ps1 (left unchanged; old -Force in-place upgrade remains; D180/GAP-35 follow-up)", "editor update implementation (Gate-E)", "C+4/C+5/C+3/C+2 archives/candidates (untouched)", "optimization/ZRG (not resumed)", "clean VM (ENV_BLOCKED; not run by repair)", "publish/Release/dev-latest", "full gate/CI"]
+  },
+  "design_refs": ["设计文档/19 §5.3 D180", "设计文档/14 §3.9.3/§3.9.4/§3.9.10", "设计文档/15 install acceptance", "设计文档/22 GAP-35"],
+  "implementation": {
+    "windows_inno": {
+      "entry": "PrepareToInstall() (not InitializeSetup: {app} uninitialized there -> Runtime error; verified)",
+      "helper": "dist/windows/update-helper.ps1 (ExtractTemporaryFile from [Files] dontcopy; not installed)",
+      "valid_old_definition": "install-manifest.json present at a candidate root (HKCU/HKLM Inno uninstall key InstallLocation/UninstallString, legacy HKCU\\Software\\ManLanguage InstallDir, or target {app}); D61 installs always write it",
+      "old_uninstall": "registry UninstallString/QuietUninstallString (existing, non-zero) else non-zero unins???.exe in root; run /VERYSILENT /SUPPRESSMSGBOXES /NORESTART /SP-, timeout 180s; exit != 0 -> ABORT(2)",
+      "verify_cleared": ["old install-manifest.json", "product files (bin/lanc.exe, README.md, mans.toml, mans.lock, manifest.json, LICENSE, sbom.spdx.json, man.ico, manifest-helper.*)", "unins*.exe/.dat", "non-empty bin/lib\\man/targets", "old AppId uninstall registry key", "old PATH entry (helper cleans exact leftover then verifies)", "old Start Menu/desktop shortcuts"],
+      "abort": "exit 2/3 -> PrepareToInstall returns error string -> setup exit != 0; no new version installed; no overwrite fallback",
+      "incomplete_no_manifest": "B04 exception: not a valid old version; do not run stale uninstaller; clean stale Inno unins*/AppId key pointing target/empty/missing; [InstallDelete] replaces known payload; user files kept; fresh install leaves single unins",
+      "unverifiable_old": "no manifest at a different registered root with product markers, or legacy InstallDir pointing another real dir -> ABORT(3), manual cleanup; no guessed deletion",
+      "single_unins": "verified: exactly unins000.exe/.dat after update/downgrade/recovery; stale unins999.* cleaned",
+      "cross_root": "tested: A installed in alt dir (registry), B installer targets normal dir -> old alt detected from registry and uninstalled first; alt user file kept; PATH only new bin; single unins",
+      "user_files": "root-level user file and external project kept; user files inside product dirs may fail the cleared check -> abort (conservative; recorded, not separately tested)",
+      "b04_semantic_change": "valid old install (manifest present) with damaged/unusable uninstaller now ABORTS per D180; only no-manifest interrupted residual is auto-recovered (interrupt smoke PASS). Previous B04 'reinstall over damaged unins' recovery no longer applies to valid old installs."
+    },
+    "linux_tar": {
+      "default_update": "when install-manifest.json exists, running install.sh performs D180 update; no --force needed",
+      "entries": ["default", "--update (explicit; errors if no existing install)", "--force (compatibility alias)"],
+      "update_flow": ["validate incoming payload fail-closed (old untouched)", "validate old manifest shape/corrupt refuse", "backup old manifest+files+profiles", "do_uninstall (same implementation as --uninstall)", "verify old cleared: manifest, bin/lanc, lib/man/bin/lanc, lib/man/manifest.json, all old manifest file/symlink paths, old profile marker blocks", "install new", "post-install verify", "write new manifest", "install_done=1"],
+      "failure": "old uninstall failed/residual -> die; EXIT trap restores old from backup (previous install restored; if restore verify fails -> AUTOMATIC RESTORE FAILED + backup kept); new version NOT installed; new-install failure rolls back old",
+      "profile": "--modify-path choice preserved across update: old marker removed by old uninstall, re-added to previous profile(s) when update not invoked with --modify-path; user profile content kept; uninstall removes only marker",
+      "no_manifest_partial": "still only explicit --uninstall --force / --clean-partial; not treated as a valid old version",
+      "trap_order_fix": "rollback_upgrade/cleanup_fresh/on_exit/trap moved before the update block so old-uninstall verification failure also restores old (found by 4b test; fixed)"
+    },
+    "deb_rpm": {
+      "mechanism": "package-manager upgrade transaction (dpkg/rpm) removes old payload / installs new; NO preinst force-delete hack; differs by design from literal Inno/tar old-uninstaller-first flow; explicitly documented",
+      "fixtures": "make-update-fixture-stage.py builds validated minimal full stages (package_meta.validate_stage_tree); real make-deb.py/make-rpm.py used",
+      "deb": "dpkg --root=<fake> --force-not-root --force-depends: install A -> upgrade B -> downgrade A -> purge; user project/config kept; residue=0; --force-depends only because fake root has no libc6 package record",
+      "rpm": "unshare -Ur + rpm --root=<fake> --nodeps --noscripts: install A -> -U B -> -U --oldpackage A -> -e; user project/config kept; residue=0; rpm_available=true in this WSL",
+      "asserted": ["old-only file removed", "new-only installed", "old manifest replaced", "single package record (no old+new coexistence)", "user project/config kept", "downgrade", "purge/erase residue=0"]
+    }
+  },
+  "tests": {
+    "windows_inno_d180_update": {"file": "docs/l9.5/verify-install-update-d180-2026-12-25-windows/inno-d180-update.log.txt", "pass": 105, "fail": 0, "result": "ALL PASS"},
+    "windows_inno_fresh": {"file": "docs/l9.5/verify-install-update-d180-2026-12-25-windows/inno-smoke.log.txt", "pass": 36, "fail": 0, "result": "ALL PASS"},
+    "windows_inno_interrupt_recovery": {"file": "docs/l9.5/verify-install-update-d180-2026-12-25-windows/inno-interrupt-recovery.log.txt", "pass": 31, "fail": 0, "result": "ALL PASS"},
+    "windows_old_code_contrast": {"file": "docs/l9.5/verify-install-update-d180-2026-12-25-windows/old-code-contrast/run.log.txt", "pass": 81, "fail": 24, "result": "SOME FAILED (expected F2P: old inno.iss lacks D180 old-uninstall/abort; overwrites B)"},
+    "linux_tar_fresh": {"file": "docs/l9.5/verify-install-update-d180-2026-12-25-linux/install-smoke.log.txt", "pass": 57, "fail": 0, "result": "ALL PASS"},
+    "linux_tar_d180_update": {"file": "docs/l9.5/verify-install-update-d180-2026-12-25-linux/install-upgrade-smoke.log.txt", "pass": 91, "fail": 0, "result": "ALL PASS"},
+    "linux_old_code_contrast": {"file": "docs/l9.5/verify-install-update-d180-2026-12-25-linux/old-code-contrast.log.txt", "pass": 51, "fail": 40, "result": "SOME FAILED (expected F2P: old install.sh refuses default update/--update; no D180 markers)"},
+    "deb_rpm_update": {"file": "docs/l9.5/verify-install-update-d180-2026-12-25-deb-rpm/run.log.txt", "pass": 53, "fail": 0, "result": "ALL PASS", "rpm_available": true}
+  },
+  "evidence_dirs": [
+    "docs/l9.5/verify-install-update-d180-2026-12-25-windows/",
+    "docs/l9.5/verify-install-update-d180-2026-12-25-linux/",
+    "docs/l9.5/verify-install-update-d180-2026-12-25-deb-rpm/"
+  ],
+  "changed_files": [
+    "dist/windows/inno.iss",
+    "dist/windows/update-helper.ps1",
+    "dist/windows/inno-upgrade-smoke.ps1",
+    "dist/linux/install.sh",
+    "dist/linux/install-upgrade-smoke.sh",
+    "dist/linux/make-update-fixture-stage.py",
+    "dist/linux/install-update-deb-rpm-smoke.sh",
+    "docs/l9.5/verify-install-update-d180-2026-12-25.md",
+    "docs/l9.5/verify-install-update-d180-2026-12-25.json",
+    "docs/l9.5/verify-install-update-d180-2026-12-25-windows/",
+    "docs/l9.5/verify-install-update-d180-2026-12-25-linux/",
+    "docs/l9.5/verify-install-update-d180-2026-12-25-deb-rpm/"
+  ],
+  "not_verified": [
+    "clean Windows 11 VM update drill (old->new; residue/PATH/shortcuts/registry; user project kept; old-uninstall-failure abort)",
+    "clean Linux VM / real distro (Debian/Ubuntu/Fedora/Rocky) with real full tar/deb/rpm",
+    "real full installer/tar/deb/rpm packages (only TEMP fixtures; C+4/C+5/C+3/C+2 not rebuilt)",
+    "Inno: old uninstaller exits 0 but leaves residue (code path exists; not fault-injected); timeout (180s); legacy key mismatch; multi old installs; user files inside product dirs; disk-full/power-loss/permissions",
+    "Linux tar: real full tar; read-only/ENOSPC/power-loss; --update with no existing install; multi-profile choices",
+    "deb/rpm: real apt/dnf transaction, dependencies (fake root uses --force-depends / --nodeps), clean distro VMs; package-manager upgrade may briefly overlap old/new files during transaction (final state verified clean)",
+    "portable zip install.ps1 D180 (out of scope; old -Force in-place upgrade remains)",
+    "editor update flow (Gate-E)"
+  ],
+  "gap35": "OPEN (not closed; not 'supported/accepted' externally); needs clean-VM evidence + docs/list sync + review",
+  "risk_and_compat": {
+    "default_release": "unchanged; no language/ABI change; installers only",
+    "compat": "Inno/tar now require old uninstall success for valid old installs; valid old with damaged uninstaller aborts (no reinstall-overwrite recovery; manual cleanup needed) - matches D180; B04 no-manifest residual recovery preserved",
+    "archives": "C+4/C+5/C+3/C+2 untouched; no candidate rebuild; no publish"
+  }
+}
