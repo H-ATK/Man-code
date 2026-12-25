@@ -3652,3 +3652,123 @@ fn dynamic_vec_get_reborrow_container_mutation_rejected() {
         &format!("{st}fn main() i64 {{\n    let mut z1: i64 = 3i64\n    let mut z2: i64 = 4i64\n    let mut idx: usize = 0usize\n    let mut sv = SV(vec_new())\n    vec_push(sv.v, &mut z1)\n    let mut flag: bool = true\n    if flag {{\n        idx = 0usize\n    }}\n    let q: &mut i64 = &mut *vec_get(sv.v, idx)\n    vec_push(sv.v, &mut z2)\n    return 0\n}}\n"),
     );
 }
+
+// ---------------------------------------------------------------- B7-R20（新发现 P0 候选，IR-64 候选）：`&mut` 容器参数上的元素借用未挂容器/元素事实
+/// B7-R20（B7 二十轮边界探测；R19 `aa2cdc55` 代码；rustc 1.100.1：`&mut` 容器参数上的元素借用期间替换/变更容器 → 拒）：
+/// **`&mut SV` / `&mut Vec<&mut T>` 参数上的元素借用（`&mut *vec_get(v,i)`、`&mut *sv.v[i]`）未挂容器事实**——
+/// - F1 `fn f(v: &mut Vec<&mut i64>) { q=&mut *vec_get(v,0); *v=nv; *q=7 }` → 旧 exit 0（替换释放旧缓冲 → 悬垂）；
+/// - F3/F4 `fn f(sv:&mut SV)` 内 `vec_push(sv.v,&mut y)` / `fn f(v:&mut Vec<..>)` 内 `vec_push(*v,&mut y)` → 旧 exit 0（重分配 → 悬垂）；
+/// - G6/G7 参数容器动态下标 `&mut *vec_get(sv.v,idx)` / `&mut *sv.v[idx]` 后 `vec_push(sv.v,..)` → 旧 exit 0；
+/// - G8 `vec_set(*v,0,&mut y)` while q live → 旧 exit 0；G4 共享 `&*vec_get(v,0)` + `*v=nv` → 旧 exit 0；
+/// - **YD（D198/P28 `92502d10` 必做；R19 残留 FN）**：`idx` 条件恒 0（非直线块）/常量 0（直线/非直线）→
+///   `&mut *vec_get(sv.v, idx)` 后写兄弟根 `z2=6`：R18/R19 允（与 R1 K4 直接 `&mut *sv.v[0]`、Rust E0506、YC 不一致）
+///   → **R20 起拒**：`vec_get` 重借用统一走动态多基（R14 代理 + 逐元素基，含兄弟元素；常量下标同样）——消息与 K4 一致。
+///
+/// 根因：R19 的 `vec_get` 动态 origin 只处理字段型地点且要求快照非空（参数容器无 field_base 元素映射）；
+/// 直接元素重借用 `&mut *sv.v[i]` 经 `&mut SV` 参数时事实 root=参数、祖先 [参数]，R2/R3 旧要求 `root != 容器` → 漏。
+/// 修：① 扫描期 VecGet 支持 `&mut` 容器参数地点（`[Deref]`/`[Deref,Field...]`），记空快照动态 origin；事实构建
+/// 容器为 ref 局部时建代理事实 root=容器（祖先=holders，避免「中间引用」误报）→ R2/R3 识别；② R2（vec 变更）与
+/// R3（容器写）对参数容器放行「祖先首=容器」或「容器为 ref 局部且事实 root=容器且 ancestors.first==holder」
+/// （排除 `rr=&mut r` 这类纯重借用链事实 → H1 不误报）；③ R14 代理祖先仅对非多候选 ref 容器去容器（R27 多候选保持原链）；
+/// ④ **YD 修复**：扫描期**所有** `vec_get` 都记动态 origin + 扫描期元素基快照（field_base ∪ vec_candidates），事实
+/// 构建先走动态多基（常量下标亦含兄弟元素）——写兄弟根 `z2` 拒；R18 常量精确路径仅作回退。
+///
+/// 允许：G1 参数容器元素正常读写；G2 变更其它 Vec；G3 q 死后 push（NLL）；H1 `rr` 重借用链；H3 条件引用 `*q` 只写；
+/// XL 常量 q 读写；YD 只 `*q` 读写（不写根）仍允。
+#[test]
+fn mut_ref_param_container_element_borrow_rejected() {
+    let rej = |name: &str, src: &str, needle: &str| {
+        let s = format!("{HEADER}\n{src}");
+        let (ok, err) = check(name, &s);
+        assert!(!ok, "[{name}] 应被拒绝：\n{s}");
+        assert!(
+            err.contains("E-BORROW-CONFLICT") && err.contains(needle),
+            "[{name}] 应含 E-BORROW-CONFLICT/{needle}：{err}"
+        );
+    };
+    let acc = |name: &str, src: &str| {
+        let s = format!("{HEADER}\n{src}");
+        let (ok, err) = check(name, &s);
+        assert!(ok, "[{name}] 不应被拒绝：{err}\n{s}");
+    };
+    let st = "struct SV {\n    v: Vec<&mut i64>\n}\n";
+    // F1：&mut Vec 参数上 vec_get 元素借用 + *v 替换 → 拒
+    rej(
+        "b7r20_param_vec_replace",
+        &format!("{st}fn f(v: &mut Vec<&mut i64>) i64 {{\n    let q: &mut i64 = &mut *vec_get(v, 0usize)\n    let nv: Vec<&mut i64> = vec_new()\n    *v = nv\n    *q = 7i64\n    return 0\n}}\nfn main() i64 {{\n    let mut z1: i64 = 3i64\n    let mut v: Vec<&mut i64> = vec_new()\n    vec_push(v, &mut z1)\n    return f(&mut v)\n}}\n"),
+        "v.*",
+    );
+    // F3：&mut SV 参数上直接元素借用 + vec_push(sv.v,..) → 拒
+    rej(
+        "b7r20_param_struct_push",
+        &format!("{st}fn f(sv: &mut SV) i64 {{\n    let mut y: i64 = 5i64\n    let q: &mut i64 = &mut *sv.v[0]\n    vec_push(sv.v, &mut y)\n    *q = 7i64\n    return 0\n}}\nfn main() i64 {{\n    let mut z1: i64 = 3i64\n    let mut sv = SV(vec_new())\n    vec_push(sv.v, &mut z1)\n    return f(&mut sv)\n}}\n"),
+        "sv.*.v",
+    );
+    // F4：&mut Vec 参数上 vec_get 元素借用 + vec_push(*v,..) → 拒
+    rej(
+        "b7r20_param_vec_push",
+        &format!("{st}fn f(v: &mut Vec<&mut i64>) i64 {{\n    let mut y: i64 = 5i64\n    let q: &mut i64 = &mut *vec_get(v, 0usize)\n    vec_push(*v, &mut y)\n    *q = 7i64\n    return 0\n}}\nfn main() i64 {{\n    let mut z1: i64 = 3i64\n    let mut v: Vec<&mut i64> = vec_new()\n    vec_push(v, &mut z1)\n    return f(&mut v)\n}}\n"),
+        "v.*",
+    );
+    // G8：&mut Vec 参数上 vec_get 元素借用 + vec_set(*v,..) → 拒
+    rej(
+        "b7r20_param_vec_set",
+        &format!("{st}fn f(v: &mut Vec<&mut i64>) i64 {{\n    let mut y: i64 = 5i64\n    let q: &mut i64 = &mut *vec_get(v, 0usize)\n    vec_set(*v, 0usize, &mut y)\n    *q = 7i64\n    return 0\n}}\nfn main() i64 {{\n    let mut z1: i64 = 3i64\n    let mut v: Vec<&mut i64> = vec_new()\n    vec_push(v, &mut z1)\n    return f(&mut v)\n}}\n"),
+        "v.*",
+    );
+    // G6：&mut SV 参数上动态下标 vec_get + vec_push(sv.v,..) → 拒
+    rej(
+        "b7r20_param_struct_dyn_vec_get_push",
+        &format!("{st}fn f(sv: &mut SV, idx: usize) i64 {{\n    let mut y: i64 = 5i64\n    let q: &mut i64 = &mut *vec_get(sv.v, idx)\n    vec_push(sv.v, &mut y)\n    *q = 7i64\n    return 0\n}}\nfn main() i64 {{\n    let mut z1: i64 = 3i64\n    let mut sv = SV(vec_new())\n    vec_push(sv.v, &mut z1)\n    return f(&mut sv, 0usize)\n}}\n"),
+        "sv.*.v",
+    );
+    // G4：&mut Vec 参数上共享元素借用 + *v 替换 → 拒（共享借用也阻止释放/替换）
+    rej(
+        "b7r20_param_shared_replace",
+        &format!("{st}fn f(v: &mut Vec<&mut i64>) i64 {{\n    let s: &i64 = &*vec_get(v, 0usize)\n    let nv: Vec<&mut i64> = vec_new()\n    *v = nv\n    let t: i64 = *s\n    return t\n}}\nfn main() i64 {{\n    let mut z1: i64 = 3i64\n    let mut v: Vec<&mut i64> = vec_new()\n    vec_push(v, &mut z1)\n    return f(&mut v)\n}}\n"),
+        "v.*",
+    );
+    // G5：&mut SV 整体替换 `*sv = SV(nv)` while q live → 拒
+    rej(
+        "b7r20_param_struct_whole_replace",
+        &format!("{st}fn f(sv: &mut SV) i64 {{\n    let q: &mut i64 = &mut *sv.v[0]\n    let nv: Vec<&mut i64> = vec_new()\n    *sv = SV(nv)\n    *q = 7i64\n    return 0\n}}\nfn main() i64 {{\n    let mut z1: i64 = 3i64\n    let mut sv = SV(vec_new())\n    vec_push(sv.v, &mut z1)\n    return f(&mut sv)\n}}\n"),
+        "sv.*",
+    );
+    // YD（D198/P28 必做）：常量/条件恒 0 下标 ^vec_get 后写兄弟根 z2 → 拒（与 R1 K4/Rust E0506/YC 一致）
+    rej(
+        "b7r20_yd_cond0_nonstraight_sibling_write",
+        &format!("{st}fn main() i64 {{\n    let mut z1: i64 = 3i64\n    let mut z2: i64 = 4i64\n    let mut idx: usize = 0usize\n    let mut flag: bool = true\n    if flag {{\n        idx = 0usize\n    }}\n    let mut sv = SV(vec_new())\n    vec_push(sv.v, &mut z1)\n    vec_push(sv.v, &mut z2)\n    let q: &mut i64 = &mut *vec_get(sv.v, idx)\n    z2 = 6i64\n    *q = 7i64\n    return 0\n}}\n"),
+        "z2",
+    );
+    rej(
+        "b7r20_yd_straight_const0_sibling_write",
+        &format!("{st}fn main() i64 {{\n    let mut z1: i64 = 3i64\n    let mut z2: i64 = 4i64\n    let mut sv = SV(vec_new())\n    vec_push(sv.v, &mut z1)\n    vec_push(sv.v, &mut z2)\n    let q: &mut i64 = &mut *vec_get(sv.v, 0usize)\n    z2 = 6i64\n    *q = 7i64\n    return 0\n}}\n"),
+        "z2",
+    );
+    rej(
+        "b7r20_yd_nonstraight_const0_sibling_write",
+        &format!("{st}fn main() i64 {{\n    let mut z1: i64 = 3i64\n    let mut z2: i64 = 4i64\n    let mut flag: bool = true\n    if flag {{\n        return 0\n    }}\n    let mut sv = SV(vec_new())\n    vec_push(sv.v, &mut z1)\n    vec_push(sv.v, &mut z2)\n    let q: &mut i64 = &mut *vec_get(sv.v, 0usize)\n    z2 = 6i64\n    *q = 7i64\n    return 0\n}}\n"),
+        "z2",
+    );
+    // 允许：G1 正常读写；G2 其它 Vec；G3 q 死后 push（NLL）；H1 rr 重借用链；H3 条件引用 *q 只写
+    acc(
+        "b7r20_param_read_write_allowed",
+        "fn f(v: &mut Vec<&mut i64>) i64 {\n    let q: &mut i64 = &mut *vec_get(v, 0usize)\n    *q = 7i64\n    let t: i64 = *q\n    return t\n}\nfn main() i64 {\n    let mut z1: i64 = 3i64\n    let mut v: Vec<&mut i64> = vec_new()\n    vec_push(v, &mut z1)\n    return f(&mut v)\n}\n",
+    );
+    acc(
+        "b7r20_param_other_vec_allowed",
+        "fn f(v: &mut Vec<&mut i64>, w: &mut Vec<&mut i64>) i64 {\n    let mut y: i64 = 5i64\n    let q: &mut i64 = &mut *vec_get(v, 0usize)\n    vec_push(*w, &mut y)\n    *q = 7i64\n    return 0\n}\nfn main() i64 {\n    let mut z1: i64 = 3i64\n    let mut z2: i64 = 4i64\n    let mut v: Vec<&mut i64> = vec_new()\n    let mut w: Vec<&mut i64> = vec_new()\n    vec_push(v, &mut z1)\n    vec_push(w, &mut z2)\n    return f(&mut v, &mut w)\n}\n",
+    );
+    acc(
+        "b7r20_param_q_dead_push_allowed",
+        "fn f(v: &mut Vec<&mut i64>) i64 {\n    let mut y: i64 = 5i64\n    let q: &mut i64 = &mut *vec_get(v, 0usize)\n    vec_push(*v, &mut y)\n    return 0\n}\nfn main() i64 {\n    let mut z1: i64 = 3i64\n    let mut v: Vec<&mut i64> = vec_new()\n    vec_push(v, &mut z1)\n    return f(&mut v)\n}\n",
+    );
+    acc(
+        "b7r20_rr_chain_allowed",
+        "fn main() i64 {\n    let mut v: Vec<i64> = vec_new()\n    let mut r: &mut Vec<i64> = &mut v\n    vec_push(r, 1i64)\n    let mut rr: &mut &mut Vec<i64> = &mut r\n    vec_push(*rr, 4i64)\n    let d = vec_len(v) as i64\n    return d\n}\n",
+    );
+    acc(
+        "b7r20_cond_ref_q_only_allowed",
+        "fn main() i64 {\n    let mut x: i64 = 1i64\n    let mut y: i64 = 2i64\n    let mut z: i64 = 3i64\n    let mut flag: bool = true\n    let mut r: &mut i64 = &mut z\n    if flag { r = &mut x } else { r = &mut y }\n    let q: &mut i64 = &mut *r\n    *q = 6i64\n    return 0\n}\n",
+    );
+}

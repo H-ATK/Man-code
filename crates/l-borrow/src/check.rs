@@ -814,7 +814,24 @@ fn check_fn(f: &MirFn, types: &TypeTable, diags: &mut Vec<Diagnostic>) {
                     .projections
                     .iter()
                     .all(|p| matches!(p, Projection::Field { .. }));
-                if all_fields {
+                // B7-R20：容器是 `&mut Vec<...>`/`&mut SV` 参数（`vec_get(v, i)`、`vec_get(sv.v, i)`）：
+                // vec 地点投影为 `[Deref]` 或 `[Deref, Field...]`（或 `[Deref, Field v]`）；元素基未知 →
+                // 记动态 origin（空快照；容器为 ref 局部时事实构建建代理 root=容器、祖先 [容器]）。
+                let deref_param_fields = vec
+                    .projections
+                    .first()
+                    .is_some_and(|p| matches!(p, Projection::Deref { .. }))
+                    && vec
+                        .projections
+                        .iter()
+                        .skip(1)
+                        .all(|p| matches!(p, Projection::Field { .. }))
+                    && f.locals.get(vec.local.0 as usize).is_some_and(|l| {
+                        matches!(types.data(l.ty), l_types::TyData::Ref { mutable: true, .. })
+                    });
+                if !all_fields && !deref_param_fields {
+                    // 其它 vec 地点（复杂投影）不支持
+                } else if all_fields {
                     let cidx = match index {
                         Operand::Constant(l_mir::mir::ConstValue::Int { value, .. }) => {
                             Some(*value)
@@ -822,7 +839,6 @@ fn check_fn(f: &MirFn, types: &TypeTable, diags: &mut Vec<Diagnostic>) {
                         Operand::Copy(p) | Operand::Move(p) => const_local_value(f, p.local.0),
                         Operand::Constant(_) => None,
                     };
-                    let mut got_const = false;
                     if let Some(i) = cidx {
                         let mut key: Vec<Segment> = Vec::new();
                         for p in &vec.projections {
@@ -834,12 +850,11 @@ fn check_fn(f: &MirFn, types: &TypeTable, diags: &mut Vec<Diagnostic>) {
                         if let Some(hb) = field_base.get(&(vec.local.0, key)) {
                             scan_vecget_root.insert((bi, si), (vec.local.0, hb.root));
                             vecget_temp_origin.insert(target, (vec.local.0, hb.clone()));
-                            got_const = true;
                         }
                     }
-                    // B7-R19：常量解析成功但扫描期无精确元素映射（如非直线块 push 后 `vec_get` 索引常量）→
-                    // 也走动态多基（field_base ∪ vec_candidates；YB 旧漏）；真正动态下标同样走此路。
-                    if !got_const {
+                    // B7-R19/R20：**所有** vec_get 重借用都记动态 origin + 扫描期元素基快照（field_base ∪
+                    // vec_candidates）——含常量下标：YD 显示「常量命中单元素」仍须兄弟根写拒（R1 K4/Rust 一致）。
+                    {
                         let container = vec.local.0;
                         let mut prefix: Vec<Segment> = Vec::new();
                         for p in &vec.projections {
@@ -873,6 +888,17 @@ fn check_fn(f: &MirFn, types: &TypeTable, diags: &mut Vec<Diagnostic>) {
                         }
                         vecget_dyn_origin.insert(target, (container, prefix, snap));
                     }
+                } else {
+                    // B7-R20：`&mut` 容器参数上的 `vec_get`（`vec_get(v, i)` / `vec_get(sv.v, i)`）：
+                    // 元素基未知 → 记动态 origin（空快照）；前缀取 Deref 之后的 Field 段。
+                    let container = vec.local.0;
+                    let mut prefix: Vec<Segment> = Vec::new();
+                    for p in vec.projections.iter().skip(1) {
+                        if let Projection::Field { name, .. } = p {
+                            prefix.push(Segment::Field(name.clone()));
+                        }
+                    }
+                    vecget_dyn_origin.insert(target, (container, prefix, Vec::new()));
                 }
             }
             // B6-R25（条件分支多次移动/覆盖）：非直线块内的字段/Vec/聚合赋值不能按“最后一条覆盖”精确映射
@@ -2456,7 +2482,38 @@ fn check_fn(f: &MirFn, types: &TypeTable, diags: &mut Vec<Diagnostic>) {
                     // B7-R18：`&mut *vec_get(v,i)` / `&*vec_get(v,i)`——重借用 VecGet 临时（`_8.*`）：
                     // q 事实挂元素基 + 祖先 [容器]（同 R1 `&mut *sv.v[0]`）；否则容器替换/变更漏报（XA/XB）。
                     if matches!(b.path.first(), Some(Segment::Deref)) {
-                        if let Some((container, hb)) = vecget_temp_origin.get(&b.root).cloned() {
+                        // B7-R20：`vec_get` 重借用统一走动态多基（R14 代理 + 逐元素基）；**常量下标也含兄弟
+                        // 元素**（YD：idx 恒 0 写兄弟根 z2 → 拒；与 R1 K4/Rust/YC 一致）。R18 常量精确路径保留为回退。
+                        if let Some((container, prefix, snap)) =
+                            vecget_dyn_origin.get(&b.root).cloned()
+                        {
+                            // B7-R19：动态下标/无精确映射的 `&mut *vec_get(v, i)` → 走 R14 动态多基
+                            //（整聚合代理 root=容器 + 逐元素基事实；元素基取扫描期快照）。
+                            for eb in snap {
+                                if !dyn_elem_bases
+                                    .iter()
+                                    .any(|x| x.root == eb.root && x.path == eb.path)
+                                {
+                                    dyn_elem_bases.push(eb);
+                                }
+                            }
+                            let container_is_ref =
+                                f.locals.get(container as usize).is_some_and(|l| {
+                                    matches!(types.data(l.ty), l_types::TyData::Ref { .. })
+                                });
+                            if !dyn_elem_bases.is_empty() || container_is_ref {
+                                dyn_whole = Some(prefix.clone());
+                                let mut pth = prefix;
+                                pth.push(Segment::Deref);
+                                pth.push(Segment::Index);
+                                b.root = container;
+                                b.path = pth;
+                                b.label = local_name(f, container);
+                                rewritten = true;
+                            }
+                        } else if let Some((container, hb)) =
+                            vecget_temp_origin.get(&b.root).cloned()
+                        {
                             let rest: Vec<Segment> = b.path[1..].to_vec();
                             let mut bp = hb.path.clone();
                             bp.extend(rest);
@@ -2470,29 +2527,6 @@ fn check_fn(f: &MirFn, types: &TypeTable, diags: &mut Vec<Diagnostic>) {
                             if orig_kind == BorrowKind::Shared && hb.base_mut {
                                 b.kind = BorrowKind::Mut;
                                 b.soft_shared = true;
-                            }
-                        } else if let Some((container, prefix, snap)) =
-                            vecget_dyn_origin.get(&b.root).cloned()
-                        {
-                            // B7-R19：动态下标/无精确映射的 `&mut *vec_get(v, i)` → 走 R14 动态多基
-                            //（整聚合代理 root=容器 + 逐元素基事实；元素基取扫描期快照）。
-                            for eb in snap {
-                                if !dyn_elem_bases
-                                    .iter()
-                                    .any(|x| x.root == eb.root && x.path == eb.path)
-                                {
-                                    dyn_elem_bases.push(eb);
-                                }
-                            }
-                            if !dyn_elem_bases.is_empty() {
-                                dyn_whole = Some(prefix.clone());
-                                let mut pth = prefix;
-                                pth.push(Segment::Deref);
-                                pth.push(Segment::Index);
-                                b.root = container;
-                                b.path = pth;
-                                b.label = local_name(f, container);
-                                rewritten = true;
                             }
                         }
                     }
@@ -2787,7 +2821,17 @@ fn check_fn(f: &MirFn, types: &TypeTable, diags: &mut Vec<Diagnostic>) {
                                 bb.root = eroot;
                                 bb.path = epath.clone();
                                 bb.label = local_name(f, eroot);
-                                let mut a: Vec<u32> = vec![h];
+                                // B7-R20：容器本身是 `&mut` 引用局部（参数 `&mut SV`/`&mut Vec`）时，代理事实
+                                // root=容器；**祖先不放容器**（否则「中间引用」规则会把容器当中间引用误报）——
+                                // 该情况由 R2/R3 的 ref-local 容器特例（root==容器）识别。
+                                // B7-R20：仅「非多候选 + 容器本身是 `&mut` 引用局部（参数容器）」时祖先不放容器
+                                //（否则 R27 多候选引用局部 r 的代理/元素事实祖先链变化 → 重复 &mut x 误报）。
+                                let ref_container = !has_multi_ref
+                                    && f.locals.get(h as usize).is_some_and(|l| {
+                                        matches!(types.data(l.ty), l_types::TyData::Ref { .. })
+                                    });
+                                let mut a: Vec<u32> =
+                                    if ref_container { Vec::new() } else { vec![h] };
                                 if is_whole {
                                     // B6-R14：整聚合代理事实的祖先含本语句持有者——跳过同语句主事实
                                     //（root=h/[Index,Deref]，与代理事实是同一笔贷款）的自冲突。
@@ -4200,7 +4244,16 @@ fn vec_mut_conflict_diag(
         // 仅「直接经该容器元素重借用」：`ancestors.first() == 容器根`（`&mut *sv.v[i]` 的 a=[sv,...]）；
         // `let r = v[0]` 复制引用值出来（holder=r、ancestors=[来源链] 首个非容器）不算；R18 重挂
         //（holder 结构体/临时）由 h_is_ref 排除。
-        (h_is_ref && fd.root != root && fd.ancestors.first() == Some(&root)).then_some(fd)
+        // B7-R20：`&mut` 容器参数上的元素借用事实（root=容器；或代理事实 root=容器）——
+        // 不再要求 root != 容器：分别按「祖先首=容器」或「容器为 ref 局部且事实 root=容器」识别。
+        let root_is_ref = f
+            .locals
+            .get(root as usize)
+            .is_some_and(|l| matches!(types.data(l.ty), l_types::TyData::Ref { .. }));
+        (h_is_ref
+            && (fd.ancestors.first() == Some(&root)
+                || (root_is_ref && fd.root == root && fd.ancestors.first().copied() == fd.holder)))
+            .then_some(fd)
     })?;
     Some(
         Diagnostic::error(
@@ -4615,7 +4668,16 @@ fn check_write_place(
                 .locals
                 .get(h as usize)
                 .is_some_and(|l| matches!(types.data(l.ty), l_types::TyData::Ref { .. }));
-            (h_is_ref && fd.root != probe.root && fd.ancestors.first() == Some(&probe.root))
+            // B7-R20：同 R2——参数容器元素借用事实（祖先首=容器，或容器为 ref 局部且事实 root=容器）。
+            let root_is_ref = f
+                .locals
+                .get(probe.root as usize)
+                .is_some_and(|l| matches!(types.data(l.ty), l_types::TyData::Ref { .. }));
+            (h_is_ref
+                && (fd.ancestors.first() == Some(&probe.root)
+                    || (root_is_ref
+                        && fd.root == probe.root
+                        && fd.ancestors.first().copied() == fd.holder)))
                 .then_some(fd)
         })
     });

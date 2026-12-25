@@ -1,6 +1,6 @@
-# B7-R19（**IR-63 OPEN（P0；Lead D191 登记；v39）**；IR-62 动态下标残留；R19 未独立复核，P28/verify 待）：动态下标 `&mut *vec_get(v, i)` 重借用未挂容器事实 → 容器替换/变更/根写漏报（悬垂/UAF）（2026-12-25 早）
+# B7-R19（**IR-63 OPEN（P0；Lead D191；v39；P28 `92502d10`/D198：R19 部分修复、YD 残留 FN；不给 v40；R20 已补 YD**）**；IR-62 动态下标残留；R19 未独立复核）：动态下标 `&mut *vec_get(v, i)` 重借用未挂容器事实 → 容器替换/变更/根写漏报（悬垂/UAF）（2026-12-25 早）
 
-> **状态**：实现/测试完成；全量门/CI 见 §5（回填）；**IR-48..62 已复核 CLOSED_BY_REVIEW（P27 `b4dd78e5`；Lead D190；v38 62/CLOSED 46/OPEN 7；P0 3：IR-01/02/03；P2 4：IR-28/29/35/38；P0 总 24/21 闭；B7 R1–R18 收口）**；**IR-63 OPEN（P0；Lead D191 登记；v39 63/CLOSED 46/OPEN 8；P0 4：IR-01/02/03/63；P2 4；P0 25/21 闭；R19 未独立复核；P28/verify 待恢复）**；**IR-47 CLOSED_BY_REVIEW（P26 `80d14220`；v36）**；GAP-03/GL-11c 仍 OPEN；**D178**：C+4 冻结留档（pinned `7539ff37`；不验收/不重打/不发布/final DEFERRED；暂不做 C+5）；**R23–R28/B7-R1..R19 不进 C+4**；**D179/D180**：范围=语言设计清单+编辑器开发清单（Pure 系统暂缓/慢速保留；BOMB/1.0 全清单暂不修改；Gate-L→Gate-E 不变；更新安装=先卸载再安装；GAP-35 OPEN）；L2。**用户 2026-12-25 要求「本轮结束后先暂停」**：B7-R19 收口后暂停（不自动进入 R20；恢复待用户指令）。**范围**：`crates/l-borrow/src/check.rs` + `crates/lanc/tests/borrow_soundness.rs`；无诊断码/语法/其它 crates；测试 **1820→1821**；`borrow_soundness` 88→**89**；`checks` 406 不变。
+> **状态**：实现/测试完成；全量门/CI 见 §5（回填）；**IR-48..62 已复核 CLOSED_BY_REVIEW（P27 `b4dd78e5`；Lead D190；v38 62/CLOSED 46/OPEN 7；P0 3：IR-01/02/03；P2 4：IR-28/29/35/38；P0 总 24/21 闭；B7 R1–R18 收口）**；**IR-63 保持 OPEN（P0；P28 `92502d10`/D198：R19 部分修复；YD 残留 FN → R20 已补；不给 v40；v39 63/CLOSED 46/OPEN 8；P0 4：IR-01/02/03/63；P2 4；P0 25/21 闭；R19/R20 待 P29/verify 复核）**；**IR-47 CLOSED_BY_REVIEW（P26 `80d14220`；v36）**；GAP-03/GL-11c 仍 OPEN；**D178**：C+4 冻结留档（pinned `7539ff37`；不验收/不重打/不发布/final DEFERRED；暂不做 C+5）；**R23–R28/B7-R1..R19 不进 C+4**；**D179/D180**：范围=语言设计清单+编辑器开发清单（Pure 系统暂缓/慢速保留；BOMB/1.0 全清单暂不修改；Gate-L→Gate-E 不变；更新安装=先卸载再安装；GAP-35 OPEN）；L2。**用户 2026-12-25 要求「本轮结束后先暂停」**：B7-R19 收口后暂停（不自动进入 R20；恢复待用户指令）。**范围**：`crates/l-borrow/src/check.rs` + `crates/lanc/tests/borrow_soundness.rs`；无诊断码/语法/其它 crates；测试 **1820→1821**；`borrow_soundness` 88→**89**；`checks` 406 不变。
 
 ## 1. 新缺陷（P0 unsound FN；B7-R19 边界探测；R18 `9cc3add2` 代码；rustc 1.100.1：动态下标元素借用期间替换/变更容器/写被借根 → 拒）
 ```man
@@ -10,9 +10,9 @@ let mut sv = SV(vec_new()); vec_push(sv.v, &mut z1); vec_push(sv.v, &mut z2)
 let q: &mut i64 = &mut *vec_get(sv.v, idx)   // 动态下标：`_t = vec_get(_sv.v, copy _idx)`；`_q = ref mut _t.*`
 z2 = 6i64                                     // YC 旧：允许——q 可能指向 z2（别名根写）
 ```
-- **YA** 动态下标 q 后 `sv.v = nv`（替换释放旧缓冲 → 悬垂）；**YB** 后 `vec_push(sv.v, &mut z2)`（重分配 → 悬垂）；**YC** 动态 q（idx 可能 1）后写 `z2=6`；**YD**（idx 恒 0、写 z2）按 Man「push 后根写允许」语义为安全顺序写 → 不作拒绝（记录）；→ YA/YB/YC 旧均 exit 0（FN）。
+- **YA** 动态下标 q 后 `sv.v = nv`（替换释放旧缓冲 → 悬垂）；**YB** 后 `vec_push(sv.v, &mut z2)`（重分配 → 悬垂）；**YC** 动态 q（idx 可能 1）后写 `z2=6`；**YD**（idx 条件恒 0、写兄弟根 z2）：R19 旧允——**P28 `92502d10`/D198 更正为残留 FN**（与 R1 K4 直接 `&mut *sv.v[0]`/Rust E0506/YC 不一致）；**R20（`ir-64`）起三形态拒**；→ YA/YB/YC 旧均 exit 0（FN）。
 - 根因：R18 只覆盖**常量下标** `&mut *vec_get(sv.v, 0)`（`vecget_temp_origin` 常量解析 + 扫描期 field_base 精确元素映射）；动态下标 `const_local_value` 解析失败，或常量解析成功但扫描期无精确映射（如 `if` 之后非直线块 push）→ origin 未命中；事实 root 落 VecGet 临时、ancestors 空，R1/R2/R3 全漏。
-- **保留（允许）**：YL 正常读写（`*q=7; *q`）；YM 变更其它 Vec；YN `q` 之后不再用、直接 push（NLL）；YD（idx 恒 0 写 z2；Man「push 后根写允许」语义）。
+- **保留（允许）**：YL 正常读写（`*q=7; *q`）；YM 变更其它 Vec；YN `q` 之后不再用、直接 push（NLL）；YD 旧“安全顺序写”不成立（P28/D198）→ R20 起拒（不属允许）。
 
 ## 2. 修（`crates/l-borrow/src/check.rs`）
 1. **扫描期动态 origin + 元素基快照**：`vecget_dyn_origin: HashMap<u32, (容器根, Vec 前缀, Vec<RefBase>)>`——`Rvalue::VecGet` 常量解析失败**或**常量解析成功但 `field_base` 无精确映射（非直线块 push）时，记 `(容器, 前缀, 当前元素基快照)`；快照 = `field_base` 中该容器前缀下 `#i` 元素基 ∪ `vec_candidates[(容器,前缀)]`（R23 非直线块 push 候选）；**必须扫描期取快照**：之后 `sv.v = nv` 会清映射（YA2 旧漏）。
@@ -26,7 +26,7 @@ z2 = 6i64                                     // YC 旧：允许——q 可能�
 | YA 动态 q + `sv.v = nv`（非直线块 push） | 允 | **拒**（无法写入 `sv.v`） | 拒 |
 | YB 动态 q + `vec_push(sv.v, &mut z2)` | 允 | **拒**（无法写入 `sv.v`） | 拒 |
 | YC 动态 q（idx 条件 0/1）+ `z2=6` | 允 | **拒**（无法写入 `z2`） | 拒（q 可能指 z2） |
-| YD 动态 q（idx 恒 0）+ `z2=6` | 允 | 允（安全顺序写；Man「push 后根写允许」） | —（记录） |
+| YD 动态 q（idx 恒 0）+ `z2=6` | 允 | 允（**残留 FN；P28/D198 更正**） | **E0506** → R20 修 |
 | YL 动态 q 正常读写 `*q=7; *q` | 允 | **允** | 允 |
 | YM 变更其它 Vec | 允 | **允** | 允 |
 | YN `q` 不再用后直接 `vec_push`（NLL） | 允 | **允** | 允 |
