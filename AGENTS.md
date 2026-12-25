@@ -1,10 +1,10 @@
 # AGENTS.md — 开工须知（AI 规则唯一入口；2026-12-25 瘦身版）
 
 > 许可证：**MITNC-1.0（MIT + NO CLAUDE，SPDX `LicenseRef-MITNC-1.0`）**；source-available，非 OSI/FSF；排除 Anthropic。见 `LICENSE`。
-> **当前阶段（2026-12-25 09:0x）**：**工作中（D190；B7 18/40=45%）**；**B7 R1–R18 收口、IR-48..62 → CLOSED、v38 62/CLOSED 46/OPEN 7（P0 3：IR-01/02/03；P2 4；P0 总 24/21 闭）**；**B7 R19 WIP/门中（IR-63 候选未登记/未审；不写 R19+ 结论）**；B6 中止于 R28/40（历史保留）；当前主攻=**语言设计清单+编辑器开发清单**；Pure 保留 1.0/BOMB、**慢速开发**；D185/D186 白帽/安全工具为 Pure **可选组件**（默认不装、安装可选、不做独立白帽 OS；扫描/渗透/CTF/逆向未来应做；仅不做 DDoS/CC/DoS；合法授权/隔离/合规；用户选 A：**不列入 1.0/BOMB、不阻塞**；待 Pure 系统开发时再写；当前未设计/未实施）；D180 更新=先卸载旧版再安装新版/GAP-35 OPEN；C+4 冻结/C+5=A；D179/D183/D184r/D185/D186；D121–D125 发布冻结；无发布；P0 不 waiver；L2；Gate-L 未过；1.0 未完成。
-> **决策全文在 `设计文档/19`；历史/长报告在 19、B7 台账、`docs/l9.5`、git；本文件只留规则索引与当前阶段，不再复制 81 行决策表。** 旧版 AGENTS/HANDOFF/manifest 归档：`C:\Users\20823\Desktop\Man大文件\token-slim-2026-12-25\` 与 git。
+> **当前阶段（2026-12-25 09:2x）**：**暂停中（D191；用户 09:10：其他所有 AI 本轮结束后暂停；恢复需用户明确指令）**；**B7 19/40=47.5%**；B7 R1–R18 收口、IR-48..62 → CLOSED；**R19 `aa2cdc55` 提交/门 1144.4s/1821/0/6/146+QEMU 8/8；IR-63 → OPEN（P0；v39 63/CLOSED 46/OPEN 8；P0 4：IR-01/02/03/63；P2 4；P0 25/21 闭）；R19 CI/回填待；R19 未独立复核；R20–R40 暂停**；docs task-73 已由 Lead 收尾 `0d200df3`；verify task-72 `f8274337`；P27 `b4dd78e5`；docs/verify/independent/repair 已暂停；token-slim：AGENTS 13.2KB/HANDOFF ~4.4KB/manifest ~27KB；主攻=语言+编辑器；Pure 保留 1.0/BOMB 慢速；D185/D186 白帽可选组件 A（不列入 1.0/BOMB、不阻塞；默认不装；待 Pure 系统开发再写；未设计/未实施）；C+4 冻结/C+5=A；D180/GAP-35；无发布；P0 不 waiver；L2；Gate-L 未过；1.0 未完成。
+> **决策全文在 `设计文档/19`；历史/长报告在 19/台账/`docs/l9.5`/git；旧版归档 `Man大文件\token-slim-2026-12-25\`。本文件只留规则/当前阶段。**
 
-## 0. 先读什么
+
 1. `HANDOFF.md`（当前状态/下一步/待用户决定；≤8KB）
 2. `status/manifest.json`（当前值；≤30KB；只读需要的字段）
 3. 本文件
@@ -38,7 +38,7 @@
 - **只提交自己的文件**：禁止 `git add -A`/`git add .`/整目录盲加；不提交他人 WIP；不 force/reset/clean；push 只推 main；不改 remote；失败即停报告。
 - **全量门**：同一时间只允许一个 `scripts\check.cmd`；轮末只清自己启动的进程/孤儿；禁止全局按名杀。
 - **Token/上下文规则（2026-12-25 起）**：AGENTS ≤14KB、HANDOFF ≤8KB、manifest ≤30KB；历史/长报告不塞状态文件，放 19/台账/报告/`Man大文件\token-slim-2026-12-25\`与 git；**复核/verify 每 5–10 轮或批次**（不逐轮）；docs 每 5–10 轮/里程碑同步（不逐轮重建）；Lead 状态同步只在批次/里程碑（不为每轮改 6 个文件）；agent 最终消息 ≤12 行（commit/门/CI/计数/风险/更正/待办/文件路径），长内容只放文件；不 fork 长上下文（新 subagent 短 brief+文件）；docs/格式/同步可用便宜模型，主线/independent 用强模型；读文件只取需要的段/字段，不整篇 dump 大幅历史；报告/19 新决策 ≤10 行、细节链接报告；**不得为省 token 删证据/降质量/P0 waiver**。
-- **批次节奏（当前）**：B7 R1–R18 已批复核 P27；B7 R19+ 按批（建议 R19–R24 等）派 P28/verify；docs 在 B7 R19 门后同步；repair 待窗口；用户决定项搁置。
+- **暂停节奏（当前）**：用户 2026-12-25 09:10 暂停令生效；docs/verify/independent/repair 已暂停；B7 R20–R40 暂停；R19 CI/回填待；IR-63 OPEN 待 P28/verify；恢复需用户明确指令；暂停期间不接新任务/不新开运行/不发布/P0 不 waiver/L2。
 
 ## 3. 门/顺序（D72/D103/D170/D179/D183/D185）
 - Gate-L → Gate-E → Gate-S；Gate-L 未过不写编辑器/UI/驱动/Pure；Gate-E 未过不写驱动/嵌入式 UI/Pure/ISO B0；主线核心先；其他线后；B7 借还/内存属 Gate-L/GAP-03 主线。
