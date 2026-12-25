@@ -1,6 +1,6 @@
 {
   "stage": "**工作中（D206 恢复；B7 22/40=55%；R22 CI/回填完成；R23–R40 恢复；IR-63/64/65/66 OPEN/v41）**；R22 `f5dea3b0`/门 1088.0s/1824；attempt1 CI P-18 flake；重跑 `78ec2668` run `51736958315` success；回填 `97328c74`；R22 未 clean/未独立复核；R23 启动；P29/verify R23–R24；docs task-81 先交 R21–R22（WIP 23 文件/HTML 341,700/83dbe034/归档 22）；repair task-63；设计 26/27 v0.1；C+4 冻结/C+5=A；D185/D186；D180/GAP-35；无发布/P0 不 waiver/L2；Gate-L 未过；1.0 未完成",
-  "updated_at": "2026-12-25T17:45:00+08:00",
+  "updated_at": "2026-12-25T17:55:00+08:00",
   "tests": 1824,
   "commit": "c5f02341",
   "release_status": "NO_RELEASED_VERSION（尚无任何已发布版本；当前开发主线=未来 1.0 本体；1.0 = Gate-L + 其余设计清单项（服务器线已删除 D108；其余无排除项；Xtensa Tier3 不入 must；D112 默认应用/白名单入 1.0；自研浏览器为后续新项、非既有清单排除）；1.0 是未来目标版本/内部验收名；Gate-L 未过；发布由用户决定）",
@@ -132,7 +132,7 @@
   },
   "tasks": {
     "p29_r20_r24": "task-77 resumed (D206); R19-R22 reviewed/c3159d0f; aligning R22 CI final; R23-R24 pending",
-    "verify_r20_r24": "task-78 resumed (D206); R22 CI rerun success/backfill 97328c74; R23-R24 pending",
+    "verify_r20_r24": "task-78 resumed; 2a6682b5; R22 CI final (attempt1 failure; rerun 78ec2668/51736958315 success; backfill 97328c74); R23-R24 pending; no closure/v42",
     "docs_r20_r24": "task-80 completed; task-81 WIP 23 files; authorized commit R21-R22 now; R23-R24 later",
     "repair_install_update": "task-62 completed 1f793719; repair task-63 (D180 revalidation/GAP-35) resumed",
     "mainline": "R22 CI/backfill complete; R23-R40 resumed",
@@ -393,5 +393,9 @@
     "resume": "mainline R23-R40; P29 R23-R24; verify task-78; docs task-81 commit R21-R22 first; repair task-63",
     "ir": "IR-63/64/65/66 OPEN; v41; no closure/v42",
     "docs": "task-81 WIP 23 files HTML 341,700/83dbe034/archive 22; authorize R21-R22 commit; R23-R24 later"
+  },
+  "d207": {
+    "verify": "2a6682b5; R22 CI final; R21 backfill 78ec2668; R19-R22 checked; matrix 225/225; R23-R24 pending",
+    "status": "IR-63/64/65/66 OPEN/v41; B7 22/40; R23 not committed/no report; P29/verify/docs waiting; no closure/v42"
   }
 }
