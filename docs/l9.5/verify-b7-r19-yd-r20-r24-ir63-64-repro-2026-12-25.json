@@ -2,7 +2,7 @@
   "schema": "man-verify-b7-r19-yd-r20-r24-ir63-64-repro-final/v1",
   "at": "2026-12-25T12:30:22+0800",
   "task": "task-78 (verify-release); B7 R19 YD recheck + R20/IR-64 + IR-63 + R21-R24 (when available); P29 alignment",
-  "status": "IR-63 OPEN; IR-64 OPEN; v40 64/CLOSED 46/OPEN 9 (P0 5: IR-01/02/03/63/64; P2 4); R20 e59bfca9 (IR-64 candidate + YD fix); R19/R20 pending P29/verify; R21-R24 pending; R25+ not in scope",
+  "status": "IR-63/IR-64/IR-65/IR-66 OPEN; v41 66/CLOSED 46/OPEN 11 (P0 7: IR-01/02/03/63/64/65/66; P2 4; P0 28/21 closed); B7 22/40=55%; R19 YD/R20/R21/R22 verified; R22 CI in_progress; R23-R24 pending; P29 R21/R22 review passed (uncommitted); no v42; signoff=False",
   "p28_d198_p29": {
     "p28_d198": "IR-63 OPEN; R19 partial (YA/YB/YC fixed; YD residual FN); YD R18/R19 allow vs Rust E0506/R1 K4/YC; R19 report safe-sequential invalid; R20 must fix YD; no v40 (at P28)",
     "d199": "R20 e59bfca9: IR-64 candidate OPEN; IR-63 kept OPEN (R20 YD fix pending review); v40 64/CLOSED 46/OPEN 9; R20 CI/backfill pending; R19/R20 pending P29/verify; P29/verify R19 YD+R20-R24; docs task-79; C+4 frozen/C+5=A; no release/P0 no waiver/L2",
@@ -966,8 +966,8 @@
     "verify_note": "R20 gate not rerun by verify (no gate/lock; R21 WIP/build); verified via R20 report/21/ledger + CI API runs/jobs + backfill + git scope; R20 tests rerun 90/90; R-12/regressions/B7 probes rerun"
   },
   "r21_r24": {
-    "status": "pending",
-    "note": "R21-R24 not yet available; to be appended when committed/gated (R25+ out of scope)"
+    "status": "R21/R22 included; R23-R24 pending (to be appended when committed/gated); R25+ out of scope",
+    "note": "R23-R24 not yet committed; do not touch WIP"
   },
   "c4_status": {
     "c4": "pinned 7539ff37; C+4 frozen/archived/not accepted/no rebuild/no release/final DEFERRED (D178); C+5=A; C+3/C+2 untouched; R23-R28/B7 R1-R20 not in C+4; R20 HOLD",
@@ -1018,7 +1018,17 @@
     "r20_backfill": "cfa85843 docs-only",
     "r20_test": "10 reject + 5 allow; G5 regression; G7 supplemental; true new FN=7 (F1/F3/F4/G4/G6/G7/G8)",
     "r21_r24": "pending",
-    "signoff": false
+    "signoff": false,
+    "r21_ir65": "N3/M1/M4/M3 fixed R20->R21; our N6/N7 also fixed; N2/N5 kept; M5/M7/M10/M11 allow; Rust 9 reject/3 allow; M5 Rust E0502 vs doc; test 4+4; borrow 91/1823",
+    "r22_ir66": "Q2g/Q2k new FN fixed R21->R22; Q2b/Q2o regression kept reject; allows Q2e/Q2p/Q2n/Q2 allow; Q2j or-pattern parse-unsupported; Rust 4 reject/4 allow; test 4+4; borrow 92/1824",
+    "matrix_raw": "225/225 (45 cases x R18-R22)",
+    "r21_ci": "51727863991 success 4 jobs",
+    "r21_backfill": "bundled in R22 f5dea3b0",
+    "r22_ci": "51735550568 in_progress at report time",
+    "r22_backfill": "pending",
+    "r23_r24": "pending",
+    "v41": "66/CLOSED 46/OPEN 11 (P0 7: IR-01/02/03/63/64/65/66; P2 4; P0 28/21 closed)",
+    "ir63_66": "all OPEN; no v42/close"
   },
   "evidence": {
     "archive": "Man大文件/b7-r19-yd-r20-r24-verify-2026-12-25/ (builds R18-R24 as available, cases 24+new, rust-cases, JSONs, logs, SHA256SUMS)",
@@ -1027,7 +1037,11 @@
       "docs/l9.5/verify-b7-r19-yd-r20-r24-matrix-raw.json (probe matrix)",
       "docs/l9.5/verify-b7-r20-ir64-rust-results.json",
       "docs/l9.5/verify-b7-r20-r12.json",
-      "docs/l9.5/verify-b7-r20-{r23-ir43,r24-r26,r27,r28,r1-r19}-regression.json"
+      "docs/l9.5/verify-b7-r20-{r23-ir43,r24-r26,r27,r28,r1-r19}-regression.json",
+      "docs/l9.5/verify-b7-r21-{r12,r23-ir43-regression,r24-r26-regression,r27-regression,r28-regression}.json",
+      "docs/l9.5/verify-b7-r22-{r12,r23-ir43-regression,r24-r26-regression,r27-regression,r28-regression}.json",
+      "docs/l9.5/verify-b7-r21-ir65-rust-results.json",
+      "docs/l9.5/verify-b7-r22-ir66-rust-results.json"
     ],
     "scripts": [
       "scripts/verify-b7-r19-yd-r20-r24-matrix.py",
@@ -1036,20 +1050,630 @@
       "scripts/verify-b7-r19-ir63-cases/ (9 reused)",
       "scripts/verify-b7-r20-ir64-cases/ (15)",
       "scripts/verify-b7-r20-ir64-rust-cases/ (15)",
-      "scripts/verify-b7-r19-ir63-rust-cases/ (9 reused)"
+      "scripts/verify-b7-r19-ir63-rust-cases/ (9 reused)",
+      "scripts/verify-b7-r21-ir65-cases/ (12)",
+      "scripts/verify-b7-r21-ir65-rust-cases/ (12)",
+      "scripts/verify-b7-r22-ir66-cases/ (8)",
+      "scripts/verify-b7-r22-ir66-rust-cases/ (8)",
+      "scripts/verify-b7-r19-yd-r20-r24-matrix.py (45 probes R18-R22; R23-R24 when available)"
     ]
   },
   "limits": [
     "R18/R19/R20 temp debug rebuilds (sha differ from gate builds; annotated); target/debug not used; R20 gate not rerun; R20 CI/backfill pending at generation -> updated when available; R21-R24 pending (added when committed/gated); R25+ out of scope",
     "Representative probes: IR-63 9 (YAs/YD/YD2/K4/YL/YM/YN), IR-64 15 (8 reject + 7 allow); R20 report test 9+5; R21-R24 probes TBD; Rust equivalents; single run/not fuzz/physical",
     "R19 YD recheck: R18/R19 allow vs R20 reject; P28/D198 correction carried; R19 report safe-sequential claim invalid; verify does not close/sign off",
-    "C+4 frozen; R21+ WIP untouched; P29 pending; D193-D199 record only; GAP-03/GL-11c/GAP-07/25 OPEN; no release/P0 no waiver/L2"
+    "C+4 frozen; R21+ WIP untouched; P29 pending; D193-D199 record only; GAP-03/GL-11c/GAP-07/25 OPEN; no release/P0 no waiver/L2",
+    "R21/R22 temp debug rebuilds; R21/R22 gates not rerun; R22 CI in_progress/backfill pending at generation -> updated when available; R23-R24 pending; Q2j or-pattern parse-unsupported in Man; M5 Rust E0502 vs doc; Q2o Rust E0506 vs doc E0502; P29 not committed (D201)"
   ],
   "pending": [
-    "R21-R24: add when committed/gated (R25+ not in scope)",
-    "P29 task-77 independent review; R19/R20 pending review; IR-63/IR-64 remain OPEN",
-    "R20 CI/backfill verification",
-    "C+4 frozen/C+5=A; D179/D180/GAP-35 OPEN; repair task-62 completed 1f793719 (GAP-35 OPEN); design 26/27 not in scope",
+    "R23-R24: add when committed/gated (R25+ not in scope)",
+    "R22 CI 51735550568 result + backfill verification; R21 CI verified success (4 jobs), backfill bundled R22",
+    "P29 task-77 review (R21/R22 passed per D201; not committed; waiting R23-R24); IR-63/64/65/66 OPEN pending review; no v42/close",
+    "C+4 frozen/C+5=A; D193-D201 record only; D179/D180/GAP-35 OPEN; task-62 done 1f793719; design 26/27 not in scope",
     "verify does not close/sign off; no release/P0 no waiver/L2"
-  ]
+  ],
+  "d201_p29": {
+    "d201": "R21 52274c2c/IR-65 and R22 f5dea3b0/IR-66 registered OPEN; v41 66/CLOSED 46/OPEN 11 (P0 7: IR-01/02/03/63/64/65/66; P2 4; P0 28/21 closed); B7 22/40=55%; R21 gate 902.3s/1823, CI 51727863991 success (backfill in R22); R22 gate 1088.0s/1824, CI 51735550568 in_progress/backfill pending; P29 R21/R22 review passed (uncommitted; waiting R23-R24); R23-R24 pending; IR-63/64/65/66 OPEN; no v42; C+4 frozen/C+5=A; no release/P0 no waiver/L2",
+    "p29_r21_r22": "P29 review passed (not committed; D201); verify independent results align: IR-65 N3/M1/M4/M3 fix; IR-66 Q2g/Q2k new FN; Q2b/Q2o regression; R20 15 probes/R1-R18 152 probes 0 diff (D201); R-12 11/11; R23-R28"
+  },
+  "r21": {
+    "commit": "52274c2c",
+    "build": {
+      "sha256": "bca5c0a6ee8d9bfae2e2b5a83915bcf470787fed5d72236e893f867c21e8f263",
+      "bytes": 8112640,
+      "source": "git archive 52274c2c; temp target C:/tmp/ir65-R21-target"
+    },
+    "gate": {
+      "window": "12:39:16-12:54:23",
+      "elapsed_s": 902.3,
+      "result": "1823 passed/0 failed/6 ignored/146 lines; QEMU 8/8; TOTAL 34/0; QUALITY GATE PASSED; EVIDENCE COUNTS OK; docs Step PASS (warn=2); exit 0",
+      "note": "attempt1 pass; verify did not rerun gate"
+    },
+    "ci": {
+      "run": 51727863991,
+      "head": "52274c2c",
+      "workflow": "ci",
+      "status": "completed/success",
+      "jobs": [
+        "linux-full",
+        "windows-latest",
+        "ubuntu-24.04-arm",
+        "ubuntu-latest"
+      ],
+      "jobs_all_success": true,
+      "only_ci": true,
+      "release_triggered": false,
+      "releases": 0,
+      "note": "API verified run + 4 jobs all success"
+    },
+    "backfill": {
+      "commit": "f5dea3b0",
+      "status": "bundled in R22 fix commit (R21 CI backfill run 51727863991 success; not a separate docs-only commit)",
+      "docs_only_portion": true
+    },
+    "scope": {
+      "crates_files": [
+        "crates/l-borrow/src/check.rs",
+        "crates/lanc/tests/borrow_soundness.rs"
+      ],
+      "insertions": 126,
+      "deletions": 3,
+      "commit_files": 12,
+      "only_check_borrow": true,
+      "tests_added": 1,
+      "borrow_90_to_91": true,
+      "total_1822_to_1823": true
+    },
+    "tests": {
+      "borrow_soundness": "91 passed; 0 failed; 0 ignored (15.71s)",
+      "total": 1823,
+      "new_test": "mut_ref_param_field_container_write_rejected 4 reject + 4 allow (N3/M1/M4/M3; M5/M7/M10/M11)"
+    },
+    "ir65": {
+      "table": [
+        {
+          "case": "IR65_N3_nested_vec_replace",
+          "role": "N3: &mut Outer param; q=&mut *vec_get(o.i.v,0); o.i.v=nv -> dangling; R20 allow -> R21 reject",
+          "R18": "allow",
+          "R19": "allow",
+          "R20": "allow",
+          "R21": "reject",
+          "R22": "reject"
+        },
+        {
+          "case": "IR65_M1_inner_struct_replace",
+          "role": "M1: &mut Outer; q; o.i=Inner(nv,1) -> drops inner Vec; R20 allow -> R21 reject",
+          "R18": "allow",
+          "R19": "allow",
+          "R20": "allow",
+          "R21": "reject",
+          "R22": "reject"
+        },
+        {
+          "case": "IR65_M4_outer_struct_replace",
+          "role": "M4: &mut Outer; q; *o=Outer(Inner(nv,1)) -> whole replace; R20 allow -> R21 reject",
+          "R18": "allow",
+          "R19": "allow",
+          "R20": "allow",
+          "R21": "reject",
+          "R22": "reject"
+        },
+        {
+          "case": "IR65_M3_nested_elem_slot_write",
+          "role": "M3: &mut Outer; q; o.i.v[0]=&mut y -> element slot write; R20 allow -> R21 reject",
+          "R18": "allow",
+          "R19": "allow",
+          "R20": "allow",
+          "R21": "reject",
+          "R22": "reject"
+        },
+        {
+          "case": "IR65_N2_direct_q_replace",
+          "role": "N2 (kept): direct q=&mut *o.i.v[0]; o.i.v=nv; R20/R21 reject",
+          "R18": "reject",
+          "R19": "reject",
+          "R20": "reject",
+          "R21": "reject",
+          "R22": "reject"
+        },
+        {
+          "case": "IR65_N5_vec_pop",
+          "role": "N5 (kept): q on o.i.v element; vec_pop(o.i.v) -> container mutation; R20/R21 reject",
+          "R18": "allow",
+          "R19": "allow",
+          "R20": "reject",
+          "R21": "reject",
+          "R22": "reject"
+        },
+        {
+          "case": "IR65_N6_dyn_index_replace",
+          "role": "N6 (kept): dynamic idx q; o.i.v=nv; R20/R21 reject",
+          "R18": "allow",
+          "R19": "allow",
+          "R20": "allow",
+          "R21": "reject",
+          "R22": "reject"
+        },
+        {
+          "case": "IR65_N7_mut_sv_whole_replace",
+          "role": "N7 (kept): &mut SV; q; *sv=SV(nv); R20/R21 reject",
+          "R18": "allow",
+          "R19": "allow",
+          "R20": "allow",
+          "R21": "reject",
+          "R22": "reject"
+        },
+        {
+          "case": "IR65_M5_allow_read_len",
+          "role": "M5 allow: read vec_len(o.i.v) while q live",
+          "R18": "allow",
+          "R19": "allow",
+          "R20": "allow",
+          "R21": "allow",
+          "R22": "allow"
+        },
+        {
+          "case": "IR65_M7_allow_qdead_replace",
+          "role": "M7 allow: q unused after; o.i.v=nv (NLL)",
+          "R18": "allow",
+          "R19": "allow",
+          "R20": "allow",
+          "R21": "allow",
+          "R22": "allow"
+        },
+        {
+          "case": "IR65_M10_allow_scalar_field_write",
+          "role": "M10 allow: write unrelated scalar o.i.x while q live",
+          "R18": "allow",
+          "R19": "allow",
+          "R20": "allow",
+          "R21": "allow",
+          "R22": "allow"
+        },
+        {
+          "case": "IR65_M11_allow_qdead_inner_replace",
+          "role": "M11 allow: q unused; o.i=Inner(nv,1) (NLL)",
+          "R18": "allow",
+          "R19": "allow",
+          "R20": "allow",
+          "R21": "allow",
+          "R22": "allow"
+        }
+      ],
+      "true_new_fn": [
+        "IR65_N3_nested_vec_replace",
+        "IR65_M1_inner_struct_replace",
+        "IR65_M4_outer_struct_replace",
+        "IR65_M3_nested_elem_slot_write"
+      ],
+      "extra_fixed": [
+        "IR65_N6_dyn_index_replace",
+        "IR65_N7_mut_sv_whole_replace"
+      ],
+      "prior_fixed": [
+        "IR65_N5_vec_pop"
+      ],
+      "kept_reject": [
+        "IR65_N2_direct_q_replace"
+      ],
+      "allows": [
+        "IR65_M5_allow_read_len",
+        "IR65_M7_allow_qdead_replace",
+        "IR65_M10_allow_scalar_field_write",
+        "IR65_M11_allow_qdead_inner_replace"
+      ],
+      "note": "R20 allow -> R21 reject: N3/M1/M4/M3 (doc true new FN 4); our extra N6/N7 also R20 allow -> R21 reject; N5 R18/R19 allow -> R20/R21 reject; N2 reject all; allows M5/M7/M10/M11 all allow; M5 Rust E0502 vs doc \"rustc allow\" discrepancy; Rust 9 reject/3 allow"
+    },
+    "rust": {
+      "total": 12,
+      "reject": 9,
+      "allow": 3,
+      "cases": {
+        "IR65_N3_nested_vec_replace.rs": {
+          "rc": 1,
+          "codes": [
+            "E0506"
+          ],
+          "first": "error[E0506]: cannot assign to `o.i.v` because it is borrowed"
+        },
+        "IR65_M1_inner_struct_replace.rs": {
+          "rc": 1,
+          "codes": [
+            "E0506"
+          ],
+          "first": "error[E0506]: cannot assign to `o.i` because it is borrowed"
+        },
+        "IR65_M4_outer_struct_replace.rs": {
+          "rc": 1,
+          "codes": [
+            "E0506"
+          ],
+          "first": "error[E0506]: cannot assign to `*o` because it is borrowed"
+        },
+        "IR65_M3_nested_elem_slot_write.rs": {
+          "rc": 1,
+          "codes": [
+            "E0499"
+          ],
+          "first": "error[E0499]: cannot borrow `o.i.v` as mutable more than once at a time"
+        },
+        "IR65_N2_direct_q_replace.rs": {
+          "rc": 1,
+          "codes": [
+            "E0506"
+          ],
+          "first": "error[E0506]: cannot assign to `o.i.v` because it is borrowed"
+        },
+        "IR65_N5_vec_pop.rs": {
+          "rc": 1,
+          "codes": [
+            "E0499"
+          ],
+          "first": "error[E0499]: cannot borrow `o.i.v` as mutable more than once at a time"
+        },
+        "IR65_N6_dyn_index_replace.rs": {
+          "rc": 1,
+          "codes": [
+            "E0506"
+          ],
+          "first": "error[E0506]: cannot assign to `o.i.v` because it is borrowed"
+        },
+        "IR65_N7_mut_sv_whole_replace.rs": {
+          "rc": 1,
+          "codes": [
+            "E0506"
+          ],
+          "first": "error[E0506]: cannot assign to `*sv` because it is borrowed"
+        },
+        "IR65_M5_allow_read_len.rs": {
+          "rc": 1,
+          "codes": [
+            "E0502"
+          ],
+          "first": "error[E0502]: cannot borrow `o.i.v` as immutable because it is also borrowed as mutable"
+        },
+        "IR65_M7_allow_qdead_replace.rs": {
+          "rc": 0,
+          "codes": [],
+          "first": ""
+        },
+        "IR65_M10_allow_scalar_field_write.rs": {
+          "rc": 0,
+          "codes": [],
+          "first": ""
+        },
+        "IR65_M11_allow_qdead_inner_replace.rs": {
+          "rc": 0,
+          "codes": [],
+          "first": ""
+        }
+      },
+      "note": "N3/M1/M4 E0506; M3/N5/N6 E0499/E0506; N2/N7 E0506; M5 E0502 (doc says rustc allow - actual reject); M7/M10/M11 allow (M7/M11 need q unused; no let _=q)"
+    },
+    "regressions": {
+      "r12": {
+        "fn_unsound_accept": 0,
+        "total": 11,
+        "all_correct": true,
+        "mismatch": 0,
+        "correct": 11,
+        "fp_false_reject": 0
+      },
+      "r23_ir43": {
+        "ir43_reproduced": false,
+        "l1": true,
+        "controls_ok": true
+      },
+      "r24_r26": {
+        "r25_nine_reject": true,
+        "r25_controls": true,
+        "r25_r24_regression": true,
+        "n5_mode": "fixed",
+        "r25_n5_residual_fn": null,
+        "r25_n5_residual_confirmed": null,
+        "n5_fixed_ok": true,
+        "r24_baseline_fn": "NOTE: no baseline binary supplied",
+        "r24_baseline_fn_count": null,
+        "r24_baseline_n5_residual_fn": null,
+        "ir45_reproduced": null,
+        "r25_fix_verified": true,
+        "r26_n5_fix_verified": true
+      },
+      "r27": {
+        "r27_five_reject": true,
+        "r27_allow5": true,
+        "r27_m1c_conservative_fp": "CONSERVATIVE_FP_AS_DOCUMENTED",
+        "r27_q_live_reassign": "CONSERVATIVE_REJECT",
+        "r26_baseline_fn": "NOTE: no baseline binary supplied",
+        "r26_baseline_fn_count": null,
+        "r26_baseline_allow5": null,
+        "ir46_reproduced": null,
+        "r27_fix_verified": true
+      },
+      "r28": {
+        "r28_required8_reject": true,
+        "r28_extra2_reject": true,
+        "r28_old_z_allow": "AS_EXPECTED",
+        "r28_controls_4": true,
+        "r28_old_z_cond": true,
+        "r27_baseline_fn": "NOTE: no baseline binary supplied",
+        "r27_baseline_fn_count": null,
+        "r27_baseline_old_z_reject": null,
+        "r27_baseline_controls": null,
+        "ir47_reproduced": null,
+        "r28_fix_verified": true
+      },
+      "b7_54_on_r21": "54/54",
+      "matrix": "IR-63 10 + IR-64 15 + IR-65 12 on R21 all as expected"
+    },
+    "status": "IR-65 [P0] OPEN per D201/v41 (candidate, pending review); IR-64/IR-63 OPEN; R21 CI success/backfill in R22; R23-R24 pending"
+  },
+  "r22": {
+    "commit": "f5dea3b0",
+    "build": {
+      "sha256": "128093987b2809364fc56db4c0ff1c24d61c4f5b1fa5b4b72611030de0ac19aa",
+      "bytes": 8117760,
+      "source": "git archive f5dea3b0; temp target C:/tmp/ir66-R22-target"
+    },
+    "gate": {
+      "window": "13:22:17-13:40:29",
+      "elapsed_s": 1088.0,
+      "result": "1824 passed/0 failed/6 ignored/146 lines; QEMU 8/8; TOTAL 34/0; QUALITY GATE PASSED; EVIDENCE COUNTS OK; docs Step PASS (warn=1); exit 0",
+      "note": "attempt1 pass; verify did not rerun gate"
+    },
+    "ci": {
+      "run": 51735550568,
+      "head": "f5dea3b0",
+      "workflow": "ci",
+      "status": "in_progress at 14:00 (to be verified; created 13:56:26)",
+      "note": "R22 CI in_progress/backfill pending at report generation; update when available"
+    },
+    "backfill": {
+      "status": "pending at report generation"
+    },
+    "scope": {
+      "crates_files": [
+        "crates/l-borrow/src/check.rs",
+        "crates/lanc/tests/borrow_soundness.rs"
+      ],
+      "insertions": 143,
+      "deletions": 0,
+      "commit_files": 13,
+      "only_check_borrow": true,
+      "tests_added": 1,
+      "borrow_91_to_92": true,
+      "total_1823_to_1824": true,
+      "note": "commit also carries R21 CI backfill docs"
+    },
+    "tests": {
+      "borrow_soundness": "92 passed; 0 failed; 0 ignored (16.29s)",
+      "total": 1824,
+      "new_test": "enum_payload_match_mut_ref_root_write_rejected 4 reject + 4 allow (Q2g/Q2k/Q2b/Q2o; Q2e/Q2p/Q2n/Q2)"
+    },
+    "ir66": {
+      "table": [
+        {
+          "case": "IR66_Q2g_enum_A_write_z1",
+          "role": "Q2g: e=EV::A(&mut z1); r=match payload; z1=5 while r live; R21 allow -> R22 reject",
+          "R18": "allow",
+          "R19": "allow",
+          "R20": "allow",
+          "R21": "allow",
+          "R22": "reject"
+        },
+        {
+          "case": "IR66_Q2k_enum_B_write_z2",
+          "role": "Q2k: e=EV::B(&mut z2); r=match; z2=5 while r live; R21 allow -> R22 reject",
+          "R18": "allow",
+          "R19": "allow",
+          "R20": "allow",
+          "R21": "allow",
+          "R22": "reject"
+        },
+        {
+          "case": "IR66_Q2b_enum_alive_write_z1",
+          "role": "Q2b (kept): e alive; z1=5 while e alive; R21/R22 reject",
+          "R18": "reject",
+          "R19": "reject",
+          "R20": "reject",
+          "R21": "reject",
+          "R22": "reject"
+        },
+        {
+          "case": "IR66_Q2o_shared_enum_write_z1",
+          "role": "Q2o (kept): shared ES::A(&z1); z1=5 while e alive; R21/R22 reject",
+          "R18": "reject",
+          "R19": "reject",
+          "R20": "reject",
+          "R21": "reject",
+          "R22": "reject"
+        },
+        {
+          "case": "IR66_Q2e_write_after_last_use",
+          "role": "Q2e allow: r last use *r=7; then z1=5",
+          "R18": "allow",
+          "R19": "allow",
+          "R20": "allow",
+          "R21": "allow",
+          "R22": "allow"
+        },
+        {
+          "case": "IR66_Q2p_read_after_last_use",
+          "role": "Q2p allow: r last use *r=7; then read z1",
+          "R18": "allow",
+          "R19": "allow",
+          "R20": "allow",
+          "R21": "allow",
+          "R22": "allow"
+        },
+        {
+          "case": "IR66_Q2n_write_unrelated_z2",
+          "role": "Q2n allow: *r=7; z2=6 (unrelated)",
+          "R18": "allow",
+          "R19": "allow",
+          "R20": "allow",
+          "R21": "allow",
+          "R22": "allow"
+        },
+        {
+          "case": "IR66_Q2_normal_then_write",
+          "role": "Q2 allow: normal *r=7 then write z1 (r dead)",
+          "R18": "allow",
+          "R19": "allow",
+          "R20": "allow",
+          "R21": "allow",
+          "R22": "allow"
+        }
+      ],
+      "true_new_fn": [
+        "IR66_Q2g_enum_A_write_z1",
+        "IR66_Q2k_enum_B_write_z2"
+      ],
+      "regression_kept": [
+        "IR66_Q2b_enum_alive_write_z1",
+        "IR66_Q2o_shared_enum_write_z1"
+      ],
+      "allows": [
+        "IR66_Q2e_write_after_last_use",
+        "IR66_Q2p_read_after_last_use",
+        "IR66_Q2n_write_unrelated_z2",
+        "IR66_Q2_normal_then_write"
+      ],
+      "q2j_or_pattern": "Man parser rejects EV::A(q) | EV::B(q) => q (E-PARSE-TOKEN at |); or-pattern syntax unsupported; two-arm Q2g/Q2k cover; R22 report Q2g/Q2j/Q2k wording refined: Q2g/Q2k new FN; Q2b/Q2o regression; Q2j not parseable in Man",
+      "note": "R21 allow -> R22 reject: Q2g/Q2k (true new FN 2); Q2b/Q2o reject at R21/R22 (regression/pre-existing); allows Q2e/Q2p/Q2n/Q2 all allow; Rust 4 reject/4 allow; Q2o Rust E0506 (doc E0502; note)"
+    },
+    "rust": {
+      "total": 8,
+      "reject": 4,
+      "allow": 4,
+      "cases": {
+        "IR66_Q2g_enum_A_write_z1.rs": {
+          "rc": 1,
+          "codes": [
+            "E0506"
+          ],
+          "first": "error[E0506]: cannot assign to `z1` because it is borrowed"
+        },
+        "IR66_Q2k_enum_B_write_z2.rs": {
+          "rc": 1,
+          "codes": [
+            "E0506"
+          ],
+          "first": "error[E0506]: cannot assign to `z2` because it is borrowed"
+        },
+        "IR66_Q2b_enum_alive_write_z1.rs": {
+          "rc": 1,
+          "codes": [
+            "E0506"
+          ],
+          "first": "error[E0506]: cannot assign to `z1` because it is borrowed"
+        },
+        "IR66_Q2o_shared_enum_write_z1.rs": {
+          "rc": 1,
+          "codes": [
+            "E0506"
+          ],
+          "first": "error[E0506]: cannot assign to `z1` because it is borrowed"
+        },
+        "IR66_Q2e_write_after_last_use.rs": {
+          "rc": 0,
+          "codes": [],
+          "first": ""
+        },
+        "IR66_Q2p_read_after_last_use.rs": {
+          "rc": 0,
+          "codes": [],
+          "first": ""
+        },
+        "IR66_Q2n_write_unrelated_z2.rs": {
+          "rc": 0,
+          "codes": [],
+          "first": ""
+        },
+        "IR66_Q2_normal_then_write.rs": {
+          "rc": 0,
+          "codes": [],
+          "first": ""
+        }
+      },
+      "note": "Q2g/Q2k/Q2b/Q2o E0506; Q2e/Q2p/Q2n/Q2 rc0; Q2o actual E0506 (report says E0502; minor)"
+    },
+    "regressions": {
+      "r12": {
+        "fn_unsound_accept": 0,
+        "total": 11,
+        "all_correct": true,
+        "mismatch": 0,
+        "correct": 11,
+        "fp_false_reject": 0
+      },
+      "r23_ir43": {
+        "ir43_reproduced": false,
+        "l1": true,
+        "controls_ok": true
+      },
+      "r24_r26": {
+        "r25_nine_reject": true,
+        "r25_controls": true,
+        "r25_r24_regression": true,
+        "n5_mode": "fixed",
+        "r25_n5_residual_fn": null,
+        "r25_n5_residual_confirmed": null,
+        "n5_fixed_ok": true,
+        "r24_baseline_fn": "NOTE: no baseline binary supplied",
+        "r24_baseline_fn_count": null,
+        "r24_baseline_n5_residual_fn": null,
+        "ir45_reproduced": null,
+        "r25_fix_verified": true,
+        "r26_n5_fix_verified": true
+      },
+      "r27": {
+        "r27_five_reject": true,
+        "r27_allow5": true,
+        "r27_m1c_conservative_fp": "CONSERVATIVE_FP_AS_DOCUMENTED",
+        "r27_q_live_reassign": "CONSERVATIVE_REJECT",
+        "r26_baseline_fn": "NOTE: no baseline binary supplied",
+        "r26_baseline_fn_count": null,
+        "r26_baseline_allow5": null,
+        "ir46_reproduced": null,
+        "r27_fix_verified": true
+      },
+      "r28": {
+        "r28_required8_reject": true,
+        "r28_extra2_reject": true,
+        "r28_old_z_allow": "AS_EXPECTED",
+        "r28_controls_4": true,
+        "r28_old_z_cond": true,
+        "r27_baseline_fn": "NOTE: no baseline binary supplied",
+        "r27_baseline_fn_count": null,
+        "r27_baseline_old_z_reject": null,
+        "r27_baseline_controls": null,
+        "ir47_reproduced": null,
+        "r28_fix_verified": true
+      },
+      "b7_54_on_r22": "54/54",
+      "matrix": "45 probes (IR-63/64/65/66) on R22 all as expected"
+    },
+    "status": "IR-66 [P0] OPEN per D201/v41; IR-63/64/65/66 OPEN; R22 CI in_progress/backfill pending; R23-R24 pending; P29 R21/R22 review passed (not committed; waiting R23-R24); no v42/close"
+  },
+  "matrix_raw": {
+    "cases": 45,
+    "sets": {
+      "IR63": 10,
+      "IR64": 15,
+      "IR65": 12,
+      "IR66": 8
+    },
+    "builds": [
+      "R18",
+      "R19",
+      "R20",
+      "R21",
+      "R22"
+    ],
+    "checks_passed": 225,
+    "checks_total": 225,
+    "violations": [],
+    "file": "docs/l9.5/verify-b7-r19-yd-r20-r24-matrix-raw.json"
+  }
 }

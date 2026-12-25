@@ -1,0 +1,42 @@
+[
+  {
+    "name": "IR66_Q2g_enum_A_write_z1",
+    "kind": "reject",
+    "role": "Q2g: e=EV::A(&mut z1); r=match payload; z1=5 while r live; R21 allow -> R22 reject"
+  },
+  {
+    "name": "IR66_Q2k_enum_B_write_z2",
+    "kind": "reject",
+    "role": "Q2k: e=EV::B(&mut z2); r=match; z2=5 while r live; R21 allow -> R22 reject"
+  },
+  {
+    "name": "IR66_Q2b_enum_alive_write_z1",
+    "kind": "reject",
+    "role": "Q2b (kept): e alive; z1=5 while e alive; R21/R22 reject"
+  },
+  {
+    "name": "IR66_Q2o_shared_enum_write_z1",
+    "kind": "reject",
+    "role": "Q2o (kept): shared ES::A(&z1); z1=5 while e alive; R21/R22 reject"
+  },
+  {
+    "name": "IR66_Q2e_write_after_last_use",
+    "kind": "allow",
+    "role": "Q2e allow: r last use *r=7; then z1=5"
+  },
+  {
+    "name": "IR66_Q2p_read_after_last_use",
+    "kind": "allow",
+    "role": "Q2p allow: r last use *r=7; then read z1"
+  },
+  {
+    "name": "IR66_Q2n_write_unrelated_z2",
+    "kind": "allow",
+    "role": "Q2n allow: *r=7; z2=6 (unrelated)"
+  },
+  {
+    "name": "IR66_Q2_normal_then_write",
+    "kind": "allow",
+    "role": "Q2 allow: normal *r=7 then write z1 (r dead)"
+  }
+]

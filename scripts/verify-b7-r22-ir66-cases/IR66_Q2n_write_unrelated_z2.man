@@ -1,0 +1,15 @@
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+enum EV { A(&mut i64), B(&mut i64) }
+enum ES { A(&i64), B(&i64) }
+fn main() i64 {
+    let mut z1: i64 = 3i64
+    let mut z2: i64 = 4i64
+    let e: EV = EV::A(&mut z1)
+    let r: &mut i64 = match e { EV::A(q) => q, EV::B(q) => q }
+    *r = 7i64
+    z2 = 6i64
+    return 0
+}

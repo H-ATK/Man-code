@@ -1,6 +1,7 @@
 {
-  "schema": "man-verify-b7-r19-yd-r20-r24-matrix-raw/v1",
-  "at": "2026-12-25T12:30:22+0800",
+  "schema": "man-verify-b7-r19-yd-r20-r24-matrix-raw/v2",
+  "at": "2026-12-25T13:58:15+0800",
+  "note": "45 probes (IR-63 10 + IR-64 15 + IR-65 12 + IR-66 8) across R18..R24 available; R23-R24 new-candidate probes separate",
   "builds": {
     "R18": {
       "path": "C:\\tmp\\ir63-R18-target\\debug\\lanc.exe",
@@ -16,6 +17,16 @@
       "path": "C:\\tmp\\ir64-R20-target\\debug\\lanc.exe",
       "sha256": "0d30a98fd720e5bbda1bc0ba8697230802002df7c32531bd72c4a8e607594b87",
       "bytes": 8109568
+    },
+    "R21": {
+      "path": "C:\\tmp\\ir65-R21-target\\debug\\lanc.exe",
+      "sha256": "bca5c0a6ee8d9bfae2e2b5a83915bcf470787fed5d72236e893f867c21e8f263",
+      "bytes": 8112640
+    },
+    "R22": {
+      "path": "C:\\tmp\\ir66-R22-target\\debug\\lanc.exe",
+      "sha256": "128093987b2809364fc56db4c0ff1c24d61c4f5b1fa5b4b72611030de0ac19aa",
+      "bytes": 8117760
     }
   },
   "cases": [
@@ -25,7 +36,7 @@
       "set": "IR63",
       "round": "R19",
       "role": "IR-63/R19 YA: dynamic idx q; sv.v=nv (replace frees buffer -> dangling)",
-      "dir": "C:\\Users\\20823\\Desktop\\Man语言开发\\scripts\\verify-b7-r19-ir63-cases"
+      "dir": "C:\\Users\\20823\\Desktop\\Man语言开发\\scripts/verify-b7-r19-ir63-cases"
     },
     {
       "name": "YB_dyn_push_while_q",
@@ -33,7 +44,7 @@
       "set": "IR63",
       "round": "R19",
       "role": "IR-63/R19 YB: dynamic idx q; vec_push (realloc -> dangling)",
-      "dir": "C:\\Users\\20823\\Desktop\\Man语言开发\\scripts\\verify-b7-r19-ir63-cases"
+      "dir": "C:\\Users\\20823\\Desktop\\Man语言开发\\scripts/verify-b7-r19-ir63-cases"
     },
     {
       "name": "YC_dyn_root_write_z2",
@@ -41,7 +52,7 @@
       "set": "IR63",
       "round": "R19",
       "role": "IR-63/R19 YC: dynamic idx (0/1) q; z2=6 (q may point z2)",
-      "dir": "C:\\Users\\20823\\Desktop\\Man语言开发\\scripts\\verify-b7-r19-ir63-cases"
+      "dir": "C:\\Users\\20823\\Desktop\\Man语言开发\\scripts/verify-b7-r19-ir63-cases"
     },
     {
       "name": "YD_const_idx0_write_z2_allow",
@@ -49,7 +60,7 @@
       "set": "IR63",
       "round": "R19",
       "role": "IR-63/R19 YD: idx constant 0; z2=6 is safe sequential write (Man push-after-root-write semantics; not rejected)",
-      "dir": "C:\\Users\\20823\\Desktop\\Man语言开发\\scripts\\verify-b7-r19-ir63-cases"
+      "dir": "C:\\Users\\20823\\Desktop\\Man语言开发\\scripts/verify-b7-r19-ir63-cases"
     },
     {
       "name": "YL_dyn_normal_rw_allow",
@@ -57,7 +68,7 @@
       "set": "IR63",
       "round": "R19",
       "role": "IR-63/R19 YL: dynamic q normal read/write *q=7; *q",
-      "dir": "C:\\Users\\20823\\Desktop\\Man语言开发\\scripts\\verify-b7-r19-ir63-cases"
+      "dir": "C:\\Users\\20823\\Desktop\\Man语言开发\\scripts/verify-b7-r19-ir63-cases"
     },
     {
       "name": "YM_dyn_other_vec_allow",
@@ -65,7 +76,7 @@
       "set": "IR63",
       "round": "R19",
       "role": "IR-63/R19 YM: dynamic q; mutate other Vec",
-      "dir": "C:\\Users\\20823\\Desktop\\Man语言开发\\scripts\\verify-b7-r19-ir63-cases"
+      "dir": "C:\\Users\\20823\\Desktop\\Man语言开发\\scripts/verify-b7-r19-ir63-cases"
     },
     {
       "name": "YN_dyn_q_unused_push_allow",
@@ -73,7 +84,7 @@
       "set": "IR63",
       "round": "R19",
       "role": "IR-63/R19 YN: dynamic q unused after; direct vec_push (NLL)",
-      "dir": "C:\\Users\\20823\\Desktop\\Man语言开发\\scripts\\verify-b7-r19-ir63-cases"
+      "dir": "C:\\Users\\20823\\Desktop\\Man语言开发\\scripts/verify-b7-r19-ir63-cases"
     },
     {
       "name": "YD2_cond_always0_write_z2",
@@ -81,7 +92,7 @@
       "set": "IR63",
       "round": "R19",
       "role": "IR-63 residual YD variant: idx conditional always 0 (non-straight block); z2=6; R18/R19 allow (FN); Rust E0506; R1 K4 control rejects",
-      "dir": "C:\\Users\\20823\\Desktop\\Man语言开发\\scripts\\verify-b7-r19-ir63-cases"
+      "dir": "C:\\Users\\20823\\Desktop\\Man语言开发\\scripts/verify-b7-r19-ir63-cases"
     },
     {
       "name": "R1_K4_q0_write_z2_control",
@@ -89,7 +100,7 @@
       "set": "IR63",
       "round": "R19",
       "role": "R1 K4 control: direct q=&mut *sv.v[0]; z2=6; R18/R19 reject; Rust E0506",
-      "dir": "C:\\Users\\20823\\Desktop\\Man语言开发\\scripts\\verify-b7-r19-ir63-cases"
+      "dir": "C:\\Users\\20823\\Desktop\\Man语言开发\\scripts/verify-b7-r19-ir63-cases"
     },
     {
       "name": "YD3_nonstraight_const0_write_z2",
@@ -97,7 +108,7 @@
       "set": "IR63",
       "round": "R19",
       "role": "YD3 non-straight const idx 0 (if flag return 0; pushes after) q; z2=6: R18/R19 allow (residual FN, P28 YD); R20 reject; Rust E0506",
-      "dir": "C:\\Users\\20823\\Desktop\\Man语言开发\\scripts\\verify-b7-r19-ir63-cases"
+      "dir": "C:\\Users\\20823\\Desktop\\Man语言开发\\scripts/verify-b7-r19-ir63-cases"
     },
     {
       "name": "IR64_F1_mut_vec_replace",
@@ -105,7 +116,7 @@
       "set": "IR64",
       "round": "R20",
       "role": "F1: &mut Vec param; q via vec_get; *v=nv (replace) -> dangling; R19 allow -> R20 reject",
-      "dir": "C:\\Users\\20823\\Desktop\\Man语言开发\\scripts\\verify-b7-r20-ir64-cases"
+      "dir": "C:\\Users\\20823\\Desktop\\Man语言开发\\scripts/verify-b7-r20-ir64-cases"
     },
     {
       "name": "IR64_F3_mut_sv_push",
@@ -113,7 +124,7 @@
       "set": "IR64",
       "round": "R20",
       "role": "F3: &mut SV param; q=&mut *sv.v[0]; vec_push(sv.v,..) -> dangling; R19 allow -> R20 reject",
-      "dir": "C:\\Users\\20823\\Desktop\\Man语言开发\\scripts\\verify-b7-r20-ir64-cases"
+      "dir": "C:\\Users\\20823\\Desktop\\Man语言开发\\scripts/verify-b7-r20-ir64-cases"
     },
     {
       "name": "IR64_F4_mut_vec_push_deref",
@@ -121,7 +132,7 @@
       "set": "IR64",
       "round": "R20",
       "role": "F4: &mut Vec param; q; vec_push(*v,..) -> realloc/dangling; R19 allow -> R20 reject",
-      "dir": "C:\\Users\\20823\\Desktop\\Man语言开发\\scripts\\verify-b7-r20-ir64-cases"
+      "dir": "C:\\Users\\20823\\Desktop\\Man语言开发\\scripts/verify-b7-r20-ir64-cases"
     },
     {
       "name": "IR64_G8_vec_set_deref",
@@ -129,7 +140,7 @@
       "set": "IR64",
       "round": "R20",
       "role": "G8: &mut Vec param; q; vec_set(*v,0,..) while q live; R19 allow -> R20 reject",
-      "dir": "C:\\Users\\20823\\Desktop\\Man语言开发\\scripts\\verify-b7-r20-ir64-cases"
+      "dir": "C:\\Users\\20823\\Desktop\\Man语言开发\\scripts/verify-b7-r20-ir64-cases"
     },
     {
       "name": "IR64_G4_shared_replace",
@@ -137,7 +148,7 @@
       "set": "IR64",
       "round": "R20",
       "role": "G4: &mut Vec param; shared &*vec_get(v,0); *v=nv -> dangling; R19 allow -> R20 reject",
-      "dir": "C:\\Users\\20823\\Desktop\\Man语言开发\\scripts\\verify-b7-r20-ir64-cases"
+      "dir": "C:\\Users\\20823\\Desktop\\Man语言开发\\scripts/verify-b7-r20-ir64-cases"
     },
     {
       "name": "IR64_G5_mut_sv_replace",
@@ -145,7 +156,7 @@
       "set": "IR64",
       "round": "R20",
       "role": "G5: &mut SV param; q; *sv=SV(nv) while q live (R19 already reject; keep)",
-      "dir": "C:\\Users\\20823\\Desktop\\Man语言开发\\scripts\\verify-b7-r20-ir64-cases"
+      "dir": "C:\\Users\\20823\\Desktop\\Man语言开发\\scripts/verify-b7-r20-ir64-cases"
     },
     {
       "name": "IR64_G6_dyn_param_push",
@@ -153,7 +164,7 @@
       "set": "IR64",
       "round": "R20",
       "role": "G6: &mut Vec param with dynamic idx; vec_get(v,idx); push(*v) -> realloc; R19 allow -> R20 reject",
-      "dir": "C:\\Users\\20823\\Desktop\\Man语言开发\\scripts\\verify-b7-r20-ir64-cases"
+      "dir": "C:\\Users\\20823\\Desktop\\Man语言开发\\scripts/verify-b7-r20-ir64-cases"
     },
     {
       "name": "IR64_G7_dyn_field_push",
@@ -161,7 +172,7 @@
       "set": "IR64",
       "round": "R20",
       "role": "G7: &mut SV param with dynamic idx; &mut *sv.v[idx]; vec_push(sv.v,..); R19 allow -> R20 reject",
-      "dir": "C:\\Users\\20823\\Desktop\\Man语言开发\\scripts\\verify-b7-r20-ir64-cases"
+      "dir": "C:\\Users\\20823\\Desktop\\Man语言开发\\scripts/verify-b7-r20-ir64-cases"
     },
     {
       "name": "IR64_G1_allow_param_rw",
@@ -169,7 +180,7 @@
       "set": "IR64",
       "round": "R20",
       "role": "G1: &mut Vec param q normal read/write (allow)",
-      "dir": "C:\\Users\\20823\\Desktop\\Man语言开发\\scripts\\verify-b7-r20-ir64-cases"
+      "dir": "C:\\Users\\20823\\Desktop\\Man语言开发\\scripts/verify-b7-r20-ir64-cases"
     },
     {
       "name": "IR64_G2_allow_other_vec",
@@ -177,7 +188,7 @@
       "set": "IR64",
       "round": "R20",
       "role": "G2: &mut SV param q; mutate other Vec w (allow)",
-      "dir": "C:\\Users\\20823\\Desktop\\Man语言开发\\scripts\\verify-b7-r20-ir64-cases"
+      "dir": "C:\\Users\\20823\\Desktop\\Man语言开发\\scripts/verify-b7-r20-ir64-cases"
     },
     {
       "name": "IR64_G3_allow_qdead_push",
@@ -185,7 +196,7 @@
       "set": "IR64",
       "round": "R20",
       "role": "G3: &mut Vec param q unused after; direct vec_push (NLL allow)",
-      "dir": "C:\\Users\\20823\\Desktop\\Man语言开发\\scripts\\verify-b7-r20-ir64-cases"
+      "dir": "C:\\Users\\20823\\Desktop\\Man语言开发\\scripts/verify-b7-r20-ir64-cases"
     },
     {
       "name": "IR64_H1_allow_reborrow_chain",
@@ -193,7 +204,7 @@
       "set": "IR64",
       "round": "R20",
       "role": "H1: rr=&mut r reborrow chain (allow; no false positive)",
-      "dir": "C:\\Users\\20823\\Desktop\\Man语言开发\\scripts\\verify-b7-r20-ir64-cases"
+      "dir": "C:\\Users\\20823\\Desktop\\Man语言开发\\scripts/verify-b7-r20-ir64-cases"
     },
     {
       "name": "IR64_H2_allow_push_param",
@@ -201,7 +212,7 @@
       "set": "IR64",
       "round": "R20",
       "role": "H2: &mut Vec param vec_push(r,..) with no element q (allow)",
-      "dir": "C:\\Users\\20823\\Desktop\\Man语言开发\\scripts\\verify-b7-r20-ir64-cases"
+      "dir": "C:\\Users\\20823\\Desktop\\Man语言开发\\scripts/verify-b7-r20-ir64-cases"
     },
     {
       "name": "IR64_H3_allow_cond_ref",
@@ -209,7 +220,7 @@
       "set": "IR64",
       "round": "R20",
       "role": "H3: conditional ref r + *q only write (allow)",
-      "dir": "C:\\Users\\20823\\Desktop\\Man语言开发\\scripts\\verify-b7-r20-ir64-cases"
+      "dir": "C:\\Users\\20823\\Desktop\\Man语言开发\\scripts/verify-b7-r20-ir64-cases"
     },
     {
       "name": "IR64_YL_allow_veclocal",
@@ -217,7 +228,167 @@
       "set": "IR64",
       "round": "R20",
       "role": "YL: local Vec vec_get q normal read/write (allow; R18/R19/R20)",
-      "dir": "C:\\Users\\20823\\Desktop\\Man语言开发\\scripts\\verify-b7-r20-ir64-cases"
+      "dir": "C:\\Users\\20823\\Desktop\\Man语言开发\\scripts/verify-b7-r20-ir64-cases"
+    },
+    {
+      "name": "IR65_N3_nested_vec_replace",
+      "kind": "reject",
+      "set": "IR65",
+      "round": "R21",
+      "role": "N3: &mut Outer param; q=&mut *vec_get(o.i.v,0); o.i.v=nv -> dangling; R20 allow -> R21 reject",
+      "dir": "C:\\Users\\20823\\Desktop\\Man语言开发\\scripts/verify-b7-r21-ir65-cases"
+    },
+    {
+      "name": "IR65_M1_inner_struct_replace",
+      "kind": "reject",
+      "set": "IR65",
+      "round": "R21",
+      "role": "M1: &mut Outer; q; o.i=Inner(nv,1) -> drops inner Vec; R20 allow -> R21 reject",
+      "dir": "C:\\Users\\20823\\Desktop\\Man语言开发\\scripts/verify-b7-r21-ir65-cases"
+    },
+    {
+      "name": "IR65_M4_outer_struct_replace",
+      "kind": "reject",
+      "set": "IR65",
+      "round": "R21",
+      "role": "M4: &mut Outer; q; *o=Outer(Inner(nv,1)) -> whole replace; R20 allow -> R21 reject",
+      "dir": "C:\\Users\\20823\\Desktop\\Man语言开发\\scripts/verify-b7-r21-ir65-cases"
+    },
+    {
+      "name": "IR65_M3_nested_elem_slot_write",
+      "kind": "reject",
+      "set": "IR65",
+      "round": "R21",
+      "role": "M3: &mut Outer; q; o.i.v[0]=&mut y -> element slot write; R20 allow -> R21 reject",
+      "dir": "C:\\Users\\20823\\Desktop\\Man语言开发\\scripts/verify-b7-r21-ir65-cases"
+    },
+    {
+      "name": "IR65_N2_direct_q_replace",
+      "kind": "reject",
+      "set": "IR65",
+      "round": "R21",
+      "role": "N2 (kept): direct q=&mut *o.i.v[0]; o.i.v=nv; R20/R21 reject",
+      "dir": "C:\\Users\\20823\\Desktop\\Man语言开发\\scripts/verify-b7-r21-ir65-cases"
+    },
+    {
+      "name": "IR65_N5_vec_pop",
+      "kind": "reject",
+      "set": "IR65",
+      "round": "R21",
+      "role": "N5 (kept): q on o.i.v element; vec_pop(o.i.v) -> container mutation; R20/R21 reject",
+      "dir": "C:\\Users\\20823\\Desktop\\Man语言开发\\scripts/verify-b7-r21-ir65-cases"
+    },
+    {
+      "name": "IR65_N6_dyn_index_replace",
+      "kind": "reject",
+      "set": "IR65",
+      "round": "R21",
+      "role": "N6 (kept): dynamic idx q; o.i.v=nv; R20/R21 reject",
+      "dir": "C:\\Users\\20823\\Desktop\\Man语言开发\\scripts/verify-b7-r21-ir65-cases"
+    },
+    {
+      "name": "IR65_N7_mut_sv_whole_replace",
+      "kind": "reject",
+      "set": "IR65",
+      "round": "R21",
+      "role": "N7 (kept): &mut SV; q; *sv=SV(nv); R20/R21 reject",
+      "dir": "C:\\Users\\20823\\Desktop\\Man语言开发\\scripts/verify-b7-r21-ir65-cases"
+    },
+    {
+      "name": "IR65_M5_allow_read_len",
+      "kind": "allow",
+      "set": "IR65",
+      "round": "R21",
+      "role": "M5 allow: read vec_len(o.i.v) while q live",
+      "dir": "C:\\Users\\20823\\Desktop\\Man语言开发\\scripts/verify-b7-r21-ir65-cases"
+    },
+    {
+      "name": "IR65_M7_allow_qdead_replace",
+      "kind": "allow",
+      "set": "IR65",
+      "round": "R21",
+      "role": "M7 allow: q unused after; o.i.v=nv (NLL)",
+      "dir": "C:\\Users\\20823\\Desktop\\Man语言开发\\scripts/verify-b7-r21-ir65-cases"
+    },
+    {
+      "name": "IR65_M10_allow_scalar_field_write",
+      "kind": "allow",
+      "set": "IR65",
+      "round": "R21",
+      "role": "M10 allow: write unrelated scalar o.i.x while q live",
+      "dir": "C:\\Users\\20823\\Desktop\\Man语言开发\\scripts/verify-b7-r21-ir65-cases"
+    },
+    {
+      "name": "IR65_M11_allow_qdead_inner_replace",
+      "kind": "allow",
+      "set": "IR65",
+      "round": "R21",
+      "role": "M11 allow: q unused; o.i=Inner(nv,1) (NLL)",
+      "dir": "C:\\Users\\20823\\Desktop\\Man语言开发\\scripts/verify-b7-r21-ir65-cases"
+    },
+    {
+      "name": "IR66_Q2g_enum_A_write_z1",
+      "kind": "reject",
+      "set": "IR66",
+      "round": "R22",
+      "role": "Q2g: e=EV::A(&mut z1); r=match payload; z1=5 while r live; R21 allow -> R22 reject",
+      "dir": "C:\\Users\\20823\\Desktop\\Man语言开发\\scripts/verify-b7-r22-ir66-cases"
+    },
+    {
+      "name": "IR66_Q2k_enum_B_write_z2",
+      "kind": "reject",
+      "set": "IR66",
+      "round": "R22",
+      "role": "Q2k: e=EV::B(&mut z2); r=match; z2=5 while r live; R21 allow -> R22 reject",
+      "dir": "C:\\Users\\20823\\Desktop\\Man语言开发\\scripts/verify-b7-r22-ir66-cases"
+    },
+    {
+      "name": "IR66_Q2b_enum_alive_write_z1",
+      "kind": "reject",
+      "set": "IR66",
+      "round": "R22",
+      "role": "Q2b (kept): e alive; z1=5 while e alive; R21/R22 reject",
+      "dir": "C:\\Users\\20823\\Desktop\\Man语言开发\\scripts/verify-b7-r22-ir66-cases"
+    },
+    {
+      "name": "IR66_Q2o_shared_enum_write_z1",
+      "kind": "reject",
+      "set": "IR66",
+      "round": "R22",
+      "role": "Q2o (kept): shared ES::A(&z1); z1=5 while e alive; R21/R22 reject",
+      "dir": "C:\\Users\\20823\\Desktop\\Man语言开发\\scripts/verify-b7-r22-ir66-cases"
+    },
+    {
+      "name": "IR66_Q2e_write_after_last_use",
+      "kind": "allow",
+      "set": "IR66",
+      "round": "R22",
+      "role": "Q2e allow: r last use *r=7; then z1=5",
+      "dir": "C:\\Users\\20823\\Desktop\\Man语言开发\\scripts/verify-b7-r22-ir66-cases"
+    },
+    {
+      "name": "IR66_Q2p_read_after_last_use",
+      "kind": "allow",
+      "set": "IR66",
+      "round": "R22",
+      "role": "Q2p allow: r last use *r=7; then read z1",
+      "dir": "C:\\Users\\20823\\Desktop\\Man语言开发\\scripts/verify-b7-r22-ir66-cases"
+    },
+    {
+      "name": "IR66_Q2n_write_unrelated_z2",
+      "kind": "allow",
+      "set": "IR66",
+      "round": "R22",
+      "role": "Q2n allow: *r=7; z2=6 (unrelated)",
+      "dir": "C:\\Users\\20823\\Desktop\\Man语言开发\\scripts/verify-b7-r22-ir66-cases"
+    },
+    {
+      "name": "IR66_Q2_normal_then_write",
+      "kind": "allow",
+      "set": "IR66",
+      "round": "R22",
+      "role": "Q2 allow: normal *r=7 then write z1 (r dead)",
+      "dir": "C:\\Users\\20823\\Desktop\\Man语言开发\\scripts/verify-b7-r22-ir66-cases"
     }
   ],
   "matrix": {
@@ -371,6 +542,126 @@
         "actual": "allow",
         "eb": false,
         "first": "warning[W-UNUSED-VARIABLE]: 局部变量 `t` 声明了但没被读取"
+      },
+      "IR65_N3_nested_vec_replace": {
+        "rc": 0,
+        "actual": "allow",
+        "eb": false,
+        "first": "warning[W-UNUSED-VARIABLE]: 局部变量 `a` 声明了但没被读取"
+      },
+      "IR65_M1_inner_struct_replace": {
+        "rc": 0,
+        "actual": "allow",
+        "eb": false,
+        "first": "warning[W-UNUSED-VARIABLE]: 局部变量 `a` 声明了但没被读取"
+      },
+      "IR65_M4_outer_struct_replace": {
+        "rc": 0,
+        "actual": "allow",
+        "eb": false,
+        "first": "warning[W-UNUSED-VARIABLE]: 局部变量 `a` 声明了但没被读取"
+      },
+      "IR65_M3_nested_elem_slot_write": {
+        "rc": 0,
+        "actual": "allow",
+        "eb": false,
+        "first": "warning[W-UNUSED-VARIABLE]: 局部变量 `a` 声明了但没被读取"
+      },
+      "IR65_N2_direct_q_replace": {
+        "rc": 1,
+        "actual": "reject",
+        "eb": true,
+        "first": "error[E-BORROW-CONFLICT]: 无法写入 `o.*.i.v`：它正被 `&mut o.i.v.ptr.*[…].*` 借用"
+      },
+      "IR65_N5_vec_pop": {
+        "rc": 0,
+        "actual": "allow",
+        "eb": false,
+        "first": "warning[W-UNUSED-VARIABLE]: 局部变量 `p` 声明了但没被读取"
+      },
+      "IR65_N6_dyn_index_replace": {
+        "rc": 0,
+        "actual": "allow",
+        "eb": false,
+        "first": "warning[W-UNUSED-VARIABLE]: 局部变量 `a` 声明了但没被读取"
+      },
+      "IR65_N7_mut_sv_whole_replace": {
+        "rc": 0,
+        "actual": "allow",
+        "eb": false,
+        "first": "warning[W-UNUSED-VARIABLE]: 局部变量 `a` 声明了但没被读取"
+      },
+      "IR65_M5_allow_read_len": {
+        "rc": 0,
+        "actual": "allow",
+        "eb": false,
+        "first": "warning[W-UNUSED-VARIABLE]: 局部变量 `n` 声明了但没被读取"
+      },
+      "IR65_M7_allow_qdead_replace": {
+        "rc": 0,
+        "actual": "allow",
+        "eb": false,
+        "first": "warning[W-UNUSED-VARIABLE]: 局部变量 `q` 声明了但没被读取"
+      },
+      "IR65_M10_allow_scalar_field_write": {
+        "rc": 0,
+        "actual": "allow",
+        "eb": false,
+        "first": "warning[W-UNUSED-VARIABLE]: 局部变量 `a` 声明了但没被读取"
+      },
+      "IR65_M11_allow_qdead_inner_replace": {
+        "rc": 0,
+        "actual": "allow",
+        "eb": false,
+        "first": "warning[W-UNUSED-VARIABLE]: 局部变量 `q` 声明了但没被读取"
+      },
+      "IR66_Q2g_enum_A_write_z1": {
+        "rc": 0,
+        "actual": "allow",
+        "eb": false,
+        "first": ""
+      },
+      "IR66_Q2k_enum_B_write_z2": {
+        "rc": 0,
+        "actual": "allow",
+        "eb": false,
+        "first": ""
+      },
+      "IR66_Q2b_enum_alive_write_z1": {
+        "rc": 1,
+        "actual": "reject",
+        "eb": true,
+        "first": "error[E-BORROW-CONFLICT]: 无法写入 `z1`：它正被 `&mut z1` 借用"
+      },
+      "IR66_Q2o_shared_enum_write_z1": {
+        "rc": 1,
+        "actual": "reject",
+        "eb": true,
+        "first": "error[E-BORROW-CONFLICT]: 无法写入 `z1`：它正被 `&z1` 借用"
+      },
+      "IR66_Q2e_write_after_last_use": {
+        "rc": 0,
+        "actual": "allow",
+        "eb": false,
+        "first": ""
+      },
+      "IR66_Q2p_read_after_last_use": {
+        "rc": 0,
+        "actual": "allow",
+        "eb": false,
+        "first": ""
+      },
+      "IR66_Q2n_write_unrelated_z2": {
+        "rc": 0,
+        "actual": "allow",
+        "eb": false,
+        "first": "warning[W-UNUSED-VARIABLE]: 局部变量 `z2` 声明了但没被读取"
+      },
+      "IR66_Q2_normal_then_write": {
+        "rc": 0,
+        "actual": "allow",
+        "eb": false,
+        "first": ""
       }
     },
     "R19": {
@@ -523,6 +814,126 @@
         "actual": "allow",
         "eb": false,
         "first": "warning[W-UNUSED-VARIABLE]: 局部变量 `t` 声明了但没被读取"
+      },
+      "IR65_N3_nested_vec_replace": {
+        "rc": 0,
+        "actual": "allow",
+        "eb": false,
+        "first": "warning[W-UNUSED-VARIABLE]: 局部变量 `a` 声明了但没被读取"
+      },
+      "IR65_M1_inner_struct_replace": {
+        "rc": 0,
+        "actual": "allow",
+        "eb": false,
+        "first": "warning[W-UNUSED-VARIABLE]: 局部变量 `a` 声明了但没被读取"
+      },
+      "IR65_M4_outer_struct_replace": {
+        "rc": 0,
+        "actual": "allow",
+        "eb": false,
+        "first": "warning[W-UNUSED-VARIABLE]: 局部变量 `a` 声明了但没被读取"
+      },
+      "IR65_M3_nested_elem_slot_write": {
+        "rc": 0,
+        "actual": "allow",
+        "eb": false,
+        "first": "warning[W-UNUSED-VARIABLE]: 局部变量 `a` 声明了但没被读取"
+      },
+      "IR65_N2_direct_q_replace": {
+        "rc": 1,
+        "actual": "reject",
+        "eb": true,
+        "first": "error[E-BORROW-CONFLICT]: 无法写入 `o.*.i.v`：它正被 `&mut o.i.v.ptr.*[…].*` 借用"
+      },
+      "IR65_N5_vec_pop": {
+        "rc": 0,
+        "actual": "allow",
+        "eb": false,
+        "first": "warning[W-UNUSED-VARIABLE]: 局部变量 `p` 声明了但没被读取"
+      },
+      "IR65_N6_dyn_index_replace": {
+        "rc": 0,
+        "actual": "allow",
+        "eb": false,
+        "first": "warning[W-UNUSED-VARIABLE]: 局部变量 `a` 声明了但没被读取"
+      },
+      "IR65_N7_mut_sv_whole_replace": {
+        "rc": 0,
+        "actual": "allow",
+        "eb": false,
+        "first": "warning[W-UNUSED-VARIABLE]: 局部变量 `a` 声明了但没被读取"
+      },
+      "IR65_M5_allow_read_len": {
+        "rc": 0,
+        "actual": "allow",
+        "eb": false,
+        "first": "warning[W-UNUSED-VARIABLE]: 局部变量 `n` 声明了但没被读取"
+      },
+      "IR65_M7_allow_qdead_replace": {
+        "rc": 0,
+        "actual": "allow",
+        "eb": false,
+        "first": "warning[W-UNUSED-VARIABLE]: 局部变量 `q` 声明了但没被读取"
+      },
+      "IR65_M10_allow_scalar_field_write": {
+        "rc": 0,
+        "actual": "allow",
+        "eb": false,
+        "first": "warning[W-UNUSED-VARIABLE]: 局部变量 `a` 声明了但没被读取"
+      },
+      "IR65_M11_allow_qdead_inner_replace": {
+        "rc": 0,
+        "actual": "allow",
+        "eb": false,
+        "first": "warning[W-UNUSED-VARIABLE]: 局部变量 `q` 声明了但没被读取"
+      },
+      "IR66_Q2g_enum_A_write_z1": {
+        "rc": 0,
+        "actual": "allow",
+        "eb": false,
+        "first": ""
+      },
+      "IR66_Q2k_enum_B_write_z2": {
+        "rc": 0,
+        "actual": "allow",
+        "eb": false,
+        "first": ""
+      },
+      "IR66_Q2b_enum_alive_write_z1": {
+        "rc": 1,
+        "actual": "reject",
+        "eb": true,
+        "first": "error[E-BORROW-CONFLICT]: 无法写入 `z1`：它正被 `&mut z1` 借用"
+      },
+      "IR66_Q2o_shared_enum_write_z1": {
+        "rc": 1,
+        "actual": "reject",
+        "eb": true,
+        "first": "error[E-BORROW-CONFLICT]: 无法写入 `z1`：它正被 `&z1` 借用"
+      },
+      "IR66_Q2e_write_after_last_use": {
+        "rc": 0,
+        "actual": "allow",
+        "eb": false,
+        "first": ""
+      },
+      "IR66_Q2p_read_after_last_use": {
+        "rc": 0,
+        "actual": "allow",
+        "eb": false,
+        "first": ""
+      },
+      "IR66_Q2n_write_unrelated_z2": {
+        "rc": 0,
+        "actual": "allow",
+        "eb": false,
+        "first": "warning[W-UNUSED-VARIABLE]: 局部变量 `z2` 声明了但没被读取"
+      },
+      "IR66_Q2_normal_then_write": {
+        "rc": 0,
+        "actual": "allow",
+        "eb": false,
+        "first": ""
       }
     },
     "R20": {
@@ -675,10 +1086,2701 @@
         "actual": "allow",
         "eb": false,
         "first": "warning[W-UNUSED-VARIABLE]: 局部变量 `t` 声明了但没被读取"
+      },
+      "IR65_N3_nested_vec_replace": {
+        "rc": 0,
+        "actual": "allow",
+        "eb": false,
+        "first": "warning[W-UNUSED-VARIABLE]: 局部变量 `a` 声明了但没被读取"
+      },
+      "IR65_M1_inner_struct_replace": {
+        "rc": 0,
+        "actual": "allow",
+        "eb": false,
+        "first": "warning[W-UNUSED-VARIABLE]: 局部变量 `a` 声明了但没被读取"
+      },
+      "IR65_M4_outer_struct_replace": {
+        "rc": 0,
+        "actual": "allow",
+        "eb": false,
+        "first": "warning[W-UNUSED-VARIABLE]: 局部变量 `a` 声明了但没被读取"
+      },
+      "IR65_M3_nested_elem_slot_write": {
+        "rc": 0,
+        "actual": "allow",
+        "eb": false,
+        "first": "warning[W-UNUSED-VARIABLE]: 局部变量 `a` 声明了但没被读取"
+      },
+      "IR65_N2_direct_q_replace": {
+        "rc": 1,
+        "actual": "reject",
+        "eb": true,
+        "first": "error[E-BORROW-CONFLICT]: 无法写入 `o.*.i.v`：它正被 `&mut o.i.v.ptr.*[…].*` 借用"
+      },
+      "IR65_N5_vec_pop": {
+        "rc": 1,
+        "actual": "reject",
+        "eb": true,
+        "first": "error[E-BORROW-CONFLICT]: 无法写入 `o.*.i.v`：它正被 `&mut o.i.v` 借用"
+      },
+      "IR65_N6_dyn_index_replace": {
+        "rc": 0,
+        "actual": "allow",
+        "eb": false,
+        "first": "warning[W-UNUSED-VARIABLE]: 局部变量 `a` 声明了但没被读取"
+      },
+      "IR65_N7_mut_sv_whole_replace": {
+        "rc": 0,
+        "actual": "allow",
+        "eb": false,
+        "first": "warning[W-UNUSED-VARIABLE]: 局部变量 `a` 声明了但没被读取"
+      },
+      "IR65_M5_allow_read_len": {
+        "rc": 0,
+        "actual": "allow",
+        "eb": false,
+        "first": "warning[W-UNUSED-VARIABLE]: 局部变量 `n` 声明了但没被读取"
+      },
+      "IR65_M7_allow_qdead_replace": {
+        "rc": 0,
+        "actual": "allow",
+        "eb": false,
+        "first": "warning[W-UNUSED-VARIABLE]: 局部变量 `q` 声明了但没被读取"
+      },
+      "IR65_M10_allow_scalar_field_write": {
+        "rc": 0,
+        "actual": "allow",
+        "eb": false,
+        "first": "warning[W-UNUSED-VARIABLE]: 局部变量 `a` 声明了但没被读取"
+      },
+      "IR65_M11_allow_qdead_inner_replace": {
+        "rc": 0,
+        "actual": "allow",
+        "eb": false,
+        "first": "warning[W-UNUSED-VARIABLE]: 局部变量 `q` 声明了但没被读取"
+      },
+      "IR66_Q2g_enum_A_write_z1": {
+        "rc": 0,
+        "actual": "allow",
+        "eb": false,
+        "first": ""
+      },
+      "IR66_Q2k_enum_B_write_z2": {
+        "rc": 0,
+        "actual": "allow",
+        "eb": false,
+        "first": ""
+      },
+      "IR66_Q2b_enum_alive_write_z1": {
+        "rc": 1,
+        "actual": "reject",
+        "eb": true,
+        "first": "error[E-BORROW-CONFLICT]: 无法写入 `z1`：它正被 `&mut z1` 借用"
+      },
+      "IR66_Q2o_shared_enum_write_z1": {
+        "rc": 1,
+        "actual": "reject",
+        "eb": true,
+        "first": "error[E-BORROW-CONFLICT]: 无法写入 `z1`：它正被 `&z1` 借用"
+      },
+      "IR66_Q2e_write_after_last_use": {
+        "rc": 0,
+        "actual": "allow",
+        "eb": false,
+        "first": ""
+      },
+      "IR66_Q2p_read_after_last_use": {
+        "rc": 0,
+        "actual": "allow",
+        "eb": false,
+        "first": ""
+      },
+      "IR66_Q2n_write_unrelated_z2": {
+        "rc": 0,
+        "actual": "allow",
+        "eb": false,
+        "first": "warning[W-UNUSED-VARIABLE]: 局部变量 `z2` 声明了但没被读取"
+      },
+      "IR66_Q2_normal_then_write": {
+        "rc": 0,
+        "actual": "allow",
+        "eb": false,
+        "first": ""
+      }
+    },
+    "R21": {
+      "YA_dyn_replace_while_q": {
+        "rc": 1,
+        "actual": "reject",
+        "eb": true,
+        "first": "error[E-BORROW-CONFLICT]: 无法写入 `sv.v`：它正被 `&mut sv.v.*[…]` 借用"
+      },
+      "YB_dyn_push_while_q": {
+        "rc": 1,
+        "actual": "reject",
+        "eb": true,
+        "first": "error[E-BORROW-CONFLICT]: 无法写入 `sv.v`：它正被 `&mut sv.v.*[…]` 借用"
+      },
+      "YC_dyn_root_write_z2": {
+        "rc": 1,
+        "actual": "reject",
+        "eb": true,
+        "first": "error[E-BORROW-CONFLICT]: 无法写入 `z2`：它正被 `&mut z2` 借用"
+      },
+      "YD_const_idx0_write_z2_allow": {
+        "rc": 1,
+        "actual": "reject",
+        "eb": true,
+        "first": "error[E-BORROW-CONFLICT]: 无法写入 `z2`：它正被 `&mut z2` 借用"
+      },
+      "YL_dyn_normal_rw_allow": {
+        "rc": 0,
+        "actual": "allow",
+        "eb": false,
+        "first": "warning[W-UNUSED-VARIABLE]: 局部变量 `t` 声明了但没被读取"
+      },
+      "YM_dyn_other_vec_allow": {
+        "rc": 0,
+        "actual": "allow",
+        "eb": false,
+        "first": ""
+      },
+      "YN_dyn_q_unused_push_allow": {
+        "rc": 0,
+        "actual": "allow",
+        "eb": false,
+        "first": "warning[W-UNUSED-VARIABLE]: 局部变量 `q` 声明了但没被读取"
+      },
+      "YD2_cond_always0_write_z2": {
+        "rc": 1,
+        "actual": "reject",
+        "eb": true,
+        "first": "error[E-BORROW-CONFLICT]: 无法写入 `z2`：它正被 `&mut z2` 借用"
+      },
+      "R1_K4_q0_write_z2_control": {
+        "rc": 1,
+        "actual": "reject",
+        "eb": true,
+        "first": "error[E-BORROW-CONFLICT]: 无法写入 `z2`：它正被 `&mut z2` 借用"
+      },
+      "YD3_nonstraight_const0_write_z2": {
+        "rc": 1,
+        "actual": "reject",
+        "eb": true,
+        "first": "error[E-BORROW-CONFLICT]: 无法写入 `z2`：它正被 `&mut z2` 借用"
+      },
+      "IR64_F1_mut_vec_replace": {
+        "rc": 1,
+        "actual": "reject",
+        "eb": true,
+        "first": "error[E-BORROW-CONFLICT]: 无法写入 `v.*`：它正被 `&mut v.*[…]` 借用"
+      },
+      "IR64_F3_mut_sv_push": {
+        "rc": 1,
+        "actual": "reject",
+        "eb": true,
+        "first": "error[E-BORROW-CONFLICT]: 无法写入 `sv.*.v`：它正被 `&mut sv` 借用"
+      },
+      "IR64_F4_mut_vec_push_deref": {
+        "rc": 1,
+        "actual": "reject",
+        "eb": true,
+        "first": "error[E-BORROW-CONFLICT]: 无法写入 `v.*`：它正被 `&mut v.*[…]` 借用"
+      },
+      "IR64_G8_vec_set_deref": {
+        "rc": 1,
+        "actual": "reject",
+        "eb": true,
+        "first": "error[E-BORROW-CONFLICT]: 无法写入 `v.*`：它正被 `&mut v.*[…]` 借用"
+      },
+      "IR64_G4_shared_replace": {
+        "rc": 1,
+        "actual": "reject",
+        "eb": true,
+        "first": "error[E-BORROW-CONFLICT]: 无法写入 `v.*`：它正被 `&v.*[…]` 借用"
+      },
+      "IR64_G5_mut_sv_replace": {
+        "rc": 1,
+        "actual": "reject",
+        "eb": true,
+        "first": "error[E-BORROW-CONFLICT]: 无法写入 `sv.*`：它正被 `&mut sv.v.ptr.*[…].*` 借用"
+      },
+      "IR64_G6_dyn_param_push": {
+        "rc": 1,
+        "actual": "reject",
+        "eb": true,
+        "first": "error[E-BORROW-CONFLICT]: 无法写入 `v.*`：它正被 `&mut v.*[…]` 借用"
+      },
+      "IR64_G7_dyn_field_push": {
+        "rc": 1,
+        "actual": "reject",
+        "eb": true,
+        "first": "error[E-BORROW-CONFLICT]: 无法写入 `sv.*.v`：它正被 `&mut sv` 借用"
+      },
+      "IR64_G1_allow_param_rw": {
+        "rc": 0,
+        "actual": "allow",
+        "eb": false,
+        "first": "warning[W-UNUSED-VARIABLE]: 局部变量 `t` 声明了但没被读取"
+      },
+      "IR64_G2_allow_other_vec": {
+        "rc": 0,
+        "actual": "allow",
+        "eb": false,
+        "first": "warning[W-UNUSED-VARIABLE]: 局部变量 `a` 声明了但没被读取"
+      },
+      "IR64_G3_allow_qdead_push": {
+        "rc": 0,
+        "actual": "allow",
+        "eb": false,
+        "first": "warning[W-UNUSED-VARIABLE]: 局部变量 `q` 声明了但没被读取"
+      },
+      "IR64_H1_allow_reborrow_chain": {
+        "rc": 0,
+        "actual": "allow",
+        "eb": false,
+        "first": "warning[W-UNUSED-VARIABLE]: 局部变量 `rr` 声明了但没被读取"
+      },
+      "IR64_H2_allow_push_param": {
+        "rc": 0,
+        "actual": "allow",
+        "eb": false,
+        "first": "warning[W-UNUSED-VARIABLE]: 局部变量 `a` 声明了但没被读取"
+      },
+      "IR64_H3_allow_cond_ref": {
+        "rc": 0,
+        "actual": "allow",
+        "eb": false,
+        "first": ""
+      },
+      "IR64_YL_allow_veclocal": {
+        "rc": 0,
+        "actual": "allow",
+        "eb": false,
+        "first": "warning[W-UNUSED-VARIABLE]: 局部变量 `t` 声明了但没被读取"
+      },
+      "IR65_N3_nested_vec_replace": {
+        "rc": 1,
+        "actual": "reject",
+        "eb": true,
+        "first": "error[E-BORROW-CONFLICT]: 无法写入 `o.*.i.v`：它正被 `&mut o.i.v.*[…]` 借用"
+      },
+      "IR65_M1_inner_struct_replace": {
+        "rc": 1,
+        "actual": "reject",
+        "eb": true,
+        "first": "error[E-BORROW-CONFLICT]: 无法写入 `o.*.i`：它正被 `&mut o.i.v.*[…]` 借用"
+      },
+      "IR65_M4_outer_struct_replace": {
+        "rc": 1,
+        "actual": "reject",
+        "eb": true,
+        "first": "error[E-BORROW-CONFLICT]: 无法写入 `o.*`：它正被 `&mut o.i.v.*[…]` 借用"
+      },
+      "IR65_M3_nested_elem_slot_write": {
+        "rc": 1,
+        "actual": "reject",
+        "eb": true,
+        "first": "error[E-BORROW-CONFLICT]: 无法写入 `o.*.i.v.ptr.*[…]`：它正被 `&mut o.i.v` 借用"
+      },
+      "IR65_N2_direct_q_replace": {
+        "rc": 1,
+        "actual": "reject",
+        "eb": true,
+        "first": "error[E-BORROW-CONFLICT]: 无法写入 `o.*.i.v`：它正被 `&mut o.i.v.ptr.*[…].*` 借用"
+      },
+      "IR65_N5_vec_pop": {
+        "rc": 1,
+        "actual": "reject",
+        "eb": true,
+        "first": "error[E-BORROW-CONFLICT]: 无法写入 `o.*.i.v`：它正被 `&mut o.i.v.*[…]` 借用"
+      },
+      "IR65_N6_dyn_index_replace": {
+        "rc": 1,
+        "actual": "reject",
+        "eb": true,
+        "first": "error[E-BORROW-CONFLICT]: 无法写入 `o.*.i.v`：它正被 `&mut o.i.v.*[…]` 借用"
+      },
+      "IR65_N7_mut_sv_whole_replace": {
+        "rc": 1,
+        "actual": "reject",
+        "eb": true,
+        "first": "error[E-BORROW-CONFLICT]: 无法写入 `sv.*`：它正被 `&mut sv.v.*[…]` 借用"
+      },
+      "IR65_M5_allow_read_len": {
+        "rc": 0,
+        "actual": "allow",
+        "eb": false,
+        "first": "warning[W-UNUSED-VARIABLE]: 局部变量 `n` 声明了但没被读取"
+      },
+      "IR65_M7_allow_qdead_replace": {
+        "rc": 0,
+        "actual": "allow",
+        "eb": false,
+        "first": "warning[W-UNUSED-VARIABLE]: 局部变量 `q` 声明了但没被读取"
+      },
+      "IR65_M10_allow_scalar_field_write": {
+        "rc": 0,
+        "actual": "allow",
+        "eb": false,
+        "first": "warning[W-UNUSED-VARIABLE]: 局部变量 `a` 声明了但没被读取"
+      },
+      "IR65_M11_allow_qdead_inner_replace": {
+        "rc": 0,
+        "actual": "allow",
+        "eb": false,
+        "first": "warning[W-UNUSED-VARIABLE]: 局部变量 `q` 声明了但没被读取"
+      },
+      "IR66_Q2g_enum_A_write_z1": {
+        "rc": 0,
+        "actual": "allow",
+        "eb": false,
+        "first": ""
+      },
+      "IR66_Q2k_enum_B_write_z2": {
+        "rc": 0,
+        "actual": "allow",
+        "eb": false,
+        "first": ""
+      },
+      "IR66_Q2b_enum_alive_write_z1": {
+        "rc": 1,
+        "actual": "reject",
+        "eb": true,
+        "first": "error[E-BORROW-CONFLICT]: 无法写入 `z1`：它正被 `&mut z1` 借用"
+      },
+      "IR66_Q2o_shared_enum_write_z1": {
+        "rc": 1,
+        "actual": "reject",
+        "eb": true,
+        "first": "error[E-BORROW-CONFLICT]: 无法写入 `z1`：它正被 `&z1` 借用"
+      },
+      "IR66_Q2e_write_after_last_use": {
+        "rc": 0,
+        "actual": "allow",
+        "eb": false,
+        "first": ""
+      },
+      "IR66_Q2p_read_after_last_use": {
+        "rc": 0,
+        "actual": "allow",
+        "eb": false,
+        "first": ""
+      },
+      "IR66_Q2n_write_unrelated_z2": {
+        "rc": 0,
+        "actual": "allow",
+        "eb": false,
+        "first": "warning[W-UNUSED-VARIABLE]: 局部变量 `z2` 声明了但没被读取"
+      },
+      "IR66_Q2_normal_then_write": {
+        "rc": 0,
+        "actual": "allow",
+        "eb": false,
+        "first": ""
+      }
+    },
+    "R22": {
+      "YA_dyn_replace_while_q": {
+        "rc": 1,
+        "actual": "reject",
+        "eb": true,
+        "first": "error[E-BORROW-CONFLICT]: 无法写入 `sv.v`：它正被 `&mut sv.v.*[…]` 借用"
+      },
+      "YB_dyn_push_while_q": {
+        "rc": 1,
+        "actual": "reject",
+        "eb": true,
+        "first": "error[E-BORROW-CONFLICT]: 无法写入 `sv.v`：它正被 `&mut sv.v.*[…]` 借用"
+      },
+      "YC_dyn_root_write_z2": {
+        "rc": 1,
+        "actual": "reject",
+        "eb": true,
+        "first": "error[E-BORROW-CONFLICT]: 无法写入 `z2`：它正被 `&mut z2` 借用"
+      },
+      "YD_const_idx0_write_z2_allow": {
+        "rc": 1,
+        "actual": "reject",
+        "eb": true,
+        "first": "error[E-BORROW-CONFLICT]: 无法写入 `z2`：它正被 `&mut z2` 借用"
+      },
+      "YL_dyn_normal_rw_allow": {
+        "rc": 0,
+        "actual": "allow",
+        "eb": false,
+        "first": "warning[W-UNUSED-VARIABLE]: 局部变量 `t` 声明了但没被读取"
+      },
+      "YM_dyn_other_vec_allow": {
+        "rc": 0,
+        "actual": "allow",
+        "eb": false,
+        "first": ""
+      },
+      "YN_dyn_q_unused_push_allow": {
+        "rc": 0,
+        "actual": "allow",
+        "eb": false,
+        "first": "warning[W-UNUSED-VARIABLE]: 局部变量 `q` 声明了但没被读取"
+      },
+      "YD2_cond_always0_write_z2": {
+        "rc": 1,
+        "actual": "reject",
+        "eb": true,
+        "first": "error[E-BORROW-CONFLICT]: 无法写入 `z2`：它正被 `&mut z2` 借用"
+      },
+      "R1_K4_q0_write_z2_control": {
+        "rc": 1,
+        "actual": "reject",
+        "eb": true,
+        "first": "error[E-BORROW-CONFLICT]: 无法写入 `z2`：它正被 `&mut z2` 借用"
+      },
+      "YD3_nonstraight_const0_write_z2": {
+        "rc": 1,
+        "actual": "reject",
+        "eb": true,
+        "first": "error[E-BORROW-CONFLICT]: 无法写入 `z2`：它正被 `&mut z2` 借用"
+      },
+      "IR64_F1_mut_vec_replace": {
+        "rc": 1,
+        "actual": "reject",
+        "eb": true,
+        "first": "error[E-BORROW-CONFLICT]: 无法写入 `v.*`：它正被 `&mut v.*[…]` 借用"
+      },
+      "IR64_F3_mut_sv_push": {
+        "rc": 1,
+        "actual": "reject",
+        "eb": true,
+        "first": "error[E-BORROW-CONFLICT]: 无法写入 `sv.*.v`：它正被 `&mut sv` 借用"
+      },
+      "IR64_F4_mut_vec_push_deref": {
+        "rc": 1,
+        "actual": "reject",
+        "eb": true,
+        "first": "error[E-BORROW-CONFLICT]: 无法写入 `v.*`：它正被 `&mut v.*[…]` 借用"
+      },
+      "IR64_G8_vec_set_deref": {
+        "rc": 1,
+        "actual": "reject",
+        "eb": true,
+        "first": "error[E-BORROW-CONFLICT]: 无法写入 `v.*`：它正被 `&mut v.*[…]` 借用"
+      },
+      "IR64_G4_shared_replace": {
+        "rc": 1,
+        "actual": "reject",
+        "eb": true,
+        "first": "error[E-BORROW-CONFLICT]: 无法写入 `v.*`：它正被 `&v.*[…]` 借用"
+      },
+      "IR64_G5_mut_sv_replace": {
+        "rc": 1,
+        "actual": "reject",
+        "eb": true,
+        "first": "error[E-BORROW-CONFLICT]: 无法写入 `sv.*`：它正被 `&mut sv.v.ptr.*[…].*` 借用"
+      },
+      "IR64_G6_dyn_param_push": {
+        "rc": 1,
+        "actual": "reject",
+        "eb": true,
+        "first": "error[E-BORROW-CONFLICT]: 无法写入 `v.*`：它正被 `&mut v.*[…]` 借用"
+      },
+      "IR64_G7_dyn_field_push": {
+        "rc": 1,
+        "actual": "reject",
+        "eb": true,
+        "first": "error[E-BORROW-CONFLICT]: 无法写入 `sv.*.v`：它正被 `&mut sv` 借用"
+      },
+      "IR64_G1_allow_param_rw": {
+        "rc": 0,
+        "actual": "allow",
+        "eb": false,
+        "first": "warning[W-UNUSED-VARIABLE]: 局部变量 `t` 声明了但没被读取"
+      },
+      "IR64_G2_allow_other_vec": {
+        "rc": 0,
+        "actual": "allow",
+        "eb": false,
+        "first": "warning[W-UNUSED-VARIABLE]: 局部变量 `a` 声明了但没被读取"
+      },
+      "IR64_G3_allow_qdead_push": {
+        "rc": 0,
+        "actual": "allow",
+        "eb": false,
+        "first": "warning[W-UNUSED-VARIABLE]: 局部变量 `q` 声明了但没被读取"
+      },
+      "IR64_H1_allow_reborrow_chain": {
+        "rc": 0,
+        "actual": "allow",
+        "eb": false,
+        "first": "warning[W-UNUSED-VARIABLE]: 局部变量 `rr` 声明了但没被读取"
+      },
+      "IR64_H2_allow_push_param": {
+        "rc": 0,
+        "actual": "allow",
+        "eb": false,
+        "first": "warning[W-UNUSED-VARIABLE]: 局部变量 `a` 声明了但没被读取"
+      },
+      "IR64_H3_allow_cond_ref": {
+        "rc": 0,
+        "actual": "allow",
+        "eb": false,
+        "first": ""
+      },
+      "IR64_YL_allow_veclocal": {
+        "rc": 0,
+        "actual": "allow",
+        "eb": false,
+        "first": "warning[W-UNUSED-VARIABLE]: 局部变量 `t` 声明了但没被读取"
+      },
+      "IR65_N3_nested_vec_replace": {
+        "rc": 1,
+        "actual": "reject",
+        "eb": true,
+        "first": "error[E-BORROW-CONFLICT]: 无法写入 `o.*.i.v`：它正被 `&mut o.i.v.*[…]` 借用"
+      },
+      "IR65_M1_inner_struct_replace": {
+        "rc": 1,
+        "actual": "reject",
+        "eb": true,
+        "first": "error[E-BORROW-CONFLICT]: 无法写入 `o.*.i`：它正被 `&mut o.i.v.*[…]` 借用"
+      },
+      "IR65_M4_outer_struct_replace": {
+        "rc": 1,
+        "actual": "reject",
+        "eb": true,
+        "first": "error[E-BORROW-CONFLICT]: 无法写入 `o.*`：它正被 `&mut o.i.v.*[…]` 借用"
+      },
+      "IR65_M3_nested_elem_slot_write": {
+        "rc": 1,
+        "actual": "reject",
+        "eb": true,
+        "first": "error[E-BORROW-CONFLICT]: 无法写入 `o.*.i.v.ptr.*[…]`：它正被 `&mut o.i.v` 借用"
+      },
+      "IR65_N2_direct_q_replace": {
+        "rc": 1,
+        "actual": "reject",
+        "eb": true,
+        "first": "error[E-BORROW-CONFLICT]: 无法写入 `o.*.i.v`：它正被 `&mut o.i.v.ptr.*[…].*` 借用"
+      },
+      "IR65_N5_vec_pop": {
+        "rc": 1,
+        "actual": "reject",
+        "eb": true,
+        "first": "error[E-BORROW-CONFLICT]: 无法写入 `o.*.i.v`：它正被 `&mut o.i.v.*[…]` 借用"
+      },
+      "IR65_N6_dyn_index_replace": {
+        "rc": 1,
+        "actual": "reject",
+        "eb": true,
+        "first": "error[E-BORROW-CONFLICT]: 无法写入 `o.*.i.v`：它正被 `&mut o.i.v.*[…]` 借用"
+      },
+      "IR65_N7_mut_sv_whole_replace": {
+        "rc": 1,
+        "actual": "reject",
+        "eb": true,
+        "first": "error[E-BORROW-CONFLICT]: 无法写入 `sv.*`：它正被 `&mut sv.v.*[…]` 借用"
+      },
+      "IR65_M5_allow_read_len": {
+        "rc": 0,
+        "actual": "allow",
+        "eb": false,
+        "first": "warning[W-UNUSED-VARIABLE]: 局部变量 `n` 声明了但没被读取"
+      },
+      "IR65_M7_allow_qdead_replace": {
+        "rc": 0,
+        "actual": "allow",
+        "eb": false,
+        "first": "warning[W-UNUSED-VARIABLE]: 局部变量 `q` 声明了但没被读取"
+      },
+      "IR65_M10_allow_scalar_field_write": {
+        "rc": 0,
+        "actual": "allow",
+        "eb": false,
+        "first": "warning[W-UNUSED-VARIABLE]: 局部变量 `a` 声明了但没被读取"
+      },
+      "IR65_M11_allow_qdead_inner_replace": {
+        "rc": 0,
+        "actual": "allow",
+        "eb": false,
+        "first": "warning[W-UNUSED-VARIABLE]: 局部变量 `q` 声明了但没被读取"
+      },
+      "IR66_Q2g_enum_A_write_z1": {
+        "rc": 1,
+        "actual": "reject",
+        "eb": true,
+        "first": "error[E-BORROW-CONFLICT]: 无法写入 `z1`：它正被 `&mut z1` 借用"
+      },
+      "IR66_Q2k_enum_B_write_z2": {
+        "rc": 1,
+        "actual": "reject",
+        "eb": true,
+        "first": "error[E-BORROW-CONFLICT]: 无法写入 `z2`：它正被 `&mut z2` 借用"
+      },
+      "IR66_Q2b_enum_alive_write_z1": {
+        "rc": 1,
+        "actual": "reject",
+        "eb": true,
+        "first": "error[E-BORROW-CONFLICT]: 无法写入 `z1`：它正被 `&mut z1` 借用"
+      },
+      "IR66_Q2o_shared_enum_write_z1": {
+        "rc": 1,
+        "actual": "reject",
+        "eb": true,
+        "first": "error[E-BORROW-CONFLICT]: 无法写入 `z1`：它正被 `&z1` 借用"
+      },
+      "IR66_Q2e_write_after_last_use": {
+        "rc": 0,
+        "actual": "allow",
+        "eb": false,
+        "first": ""
+      },
+      "IR66_Q2p_read_after_last_use": {
+        "rc": 0,
+        "actual": "allow",
+        "eb": false,
+        "first": ""
+      },
+      "IR66_Q2n_write_unrelated_z2": {
+        "rc": 0,
+        "actual": "allow",
+        "eb": false,
+        "first": "warning[W-UNUSED-VARIABLE]: 局部变量 `z2` 声明了但没被读取"
+      },
+      "IR66_Q2_normal_then_write": {
+        "rc": 0,
+        "actual": "allow",
+        "eb": false,
+        "first": ""
       }
     }
   },
-  "checks_passed": 75,
-  "checks_total": 75,
+  "checks": [
+    {
+      "case": "YA_dyn_replace_while_q",
+      "at": "R18",
+      "expected": "allow",
+      "actual": "allow",
+      "eb": false,
+      "ok": true,
+      "first": ""
+    },
+    {
+      "case": "YB_dyn_push_while_q",
+      "at": "R18",
+      "expected": "allow",
+      "actual": "allow",
+      "eb": false,
+      "ok": true,
+      "first": ""
+    },
+    {
+      "case": "YC_dyn_root_write_z2",
+      "at": "R18",
+      "expected": "allow",
+      "actual": "allow",
+      "eb": false,
+      "ok": true,
+      "first": ""
+    },
+    {
+      "case": "YD_const_idx0_write_z2_allow",
+      "at": "R18",
+      "expected": "allow",
+      "actual": "allow",
+      "eb": false,
+      "ok": true,
+      "first": ""
+    },
+    {
+      "case": "YD2_cond_always0_write_z2",
+      "at": "R18",
+      "expected": "allow",
+      "actual": "allow",
+      "eb": false,
+      "ok": true,
+      "first": ""
+    },
+    {
+      "case": "YD3_nonstraight_const0_write_z2",
+      "at": "R18",
+      "expected": "allow",
+      "actual": "allow",
+      "eb": false,
+      "ok": true,
+      "first": ""
+    },
+    {
+      "case": "YL_dyn_normal_rw_allow",
+      "at": "R18",
+      "expected": "allow",
+      "actual": "allow",
+      "eb": false,
+      "ok": true,
+      "first": "warning[W-UNUSED-VARIABLE]: 局部变量 `t` 声明了但没被读取"
+    },
+    {
+      "case": "YM_dyn_other_vec_allow",
+      "at": "R18",
+      "expected": "allow",
+      "actual": "allow",
+      "eb": false,
+      "ok": true,
+      "first": ""
+    },
+    {
+      "case": "YN_dyn_q_unused_push_allow",
+      "at": "R18",
+      "expected": "allow",
+      "actual": "allow",
+      "eb": false,
+      "ok": true,
+      "first": "warning[W-UNUSED-VARIABLE]: 局部变量 `q` 声明了但没被读取"
+    },
+    {
+      "case": "R1_K4_q0_write_z2_control",
+      "at": "R18",
+      "expected": "reject",
+      "actual": "reject",
+      "eb": true,
+      "ok": true,
+      "first": "error[E-BORROW-CONFLICT]: 无法写入 `z2`：它正被 `&mut z2` 借用"
+    },
+    {
+      "case": "IR64_F1_mut_vec_replace",
+      "at": "R18",
+      "expected": "allow",
+      "actual": "allow",
+      "eb": false,
+      "ok": true,
+      "first": "warning[W-UNUSED-VARIABLE]: 局部变量 `a` 声明了但没被读取"
+    },
+    {
+      "case": "IR64_F3_mut_sv_push",
+      "at": "R18",
+      "expected": "allow",
+      "actual": "allow",
+      "eb": false,
+      "ok": true,
+      "first": "warning[W-UNUSED-VARIABLE]: 局部变量 `a` 声明了但没被读取"
+    },
+    {
+      "case": "IR64_F4_mut_vec_push_deref",
+      "at": "R18",
+      "expected": "allow",
+      "actual": "allow",
+      "eb": false,
+      "ok": true,
+      "first": "warning[W-UNUSED-VARIABLE]: 局部变量 `a` 声明了但没被读取"
+    },
+    {
+      "case": "IR64_G8_vec_set_deref",
+      "at": "R18",
+      "expected": "allow",
+      "actual": "allow",
+      "eb": false,
+      "ok": true,
+      "first": "warning[W-UNUSED-VARIABLE]: 局部变量 `a` 声明了但没被读取"
+    },
+    {
+      "case": "IR64_G4_shared_replace",
+      "at": "R18",
+      "expected": "allow",
+      "actual": "allow",
+      "eb": false,
+      "ok": true,
+      "first": "warning[W-UNUSED-VARIABLE]: 局部变量 `t` 声明了但没被读取"
+    },
+    {
+      "case": "IR64_G6_dyn_param_push",
+      "at": "R18",
+      "expected": "allow",
+      "actual": "allow",
+      "eb": false,
+      "ok": true,
+      "first": "warning[W-UNUSED-VARIABLE]: 局部变量 `a` 声明了但没被读取"
+    },
+    {
+      "case": "IR64_G7_dyn_field_push",
+      "at": "R18",
+      "expected": "allow",
+      "actual": "allow",
+      "eb": false,
+      "ok": true,
+      "first": "warning[W-UNUSED-VARIABLE]: 局部变量 `a` 声明了但没被读取"
+    },
+    {
+      "case": "IR64_G5_mut_sv_replace",
+      "at": "R18",
+      "expected": "reject",
+      "actual": "reject",
+      "eb": true,
+      "ok": true,
+      "first": "error[E-BORROW-CONFLICT]: 无法写入 `sv.*`：它正被 `&mut sv.v.ptr.*[…].*` 借用"
+    },
+    {
+      "case": "IR64_G1_allow_param_rw",
+      "at": "R18",
+      "expected": "allow",
+      "actual": "allow",
+      "eb": false,
+      "ok": true,
+      "first": "warning[W-UNUSED-VARIABLE]: 局部变量 `t` 声明了但没被读取"
+    },
+    {
+      "case": "IR64_G2_allow_other_vec",
+      "at": "R18",
+      "expected": "allow",
+      "actual": "allow",
+      "eb": false,
+      "ok": true,
+      "first": "warning[W-UNUSED-VARIABLE]: 局部变量 `a` 声明了但没被读取"
+    },
+    {
+      "case": "IR64_G3_allow_qdead_push",
+      "at": "R18",
+      "expected": "allow",
+      "actual": "allow",
+      "eb": false,
+      "ok": true,
+      "first": "warning[W-UNUSED-VARIABLE]: 局部变量 `q` 声明了但没被读取"
+    },
+    {
+      "case": "IR64_H1_allow_reborrow_chain",
+      "at": "R18",
+      "expected": "allow",
+      "actual": "allow",
+      "eb": false,
+      "ok": true,
+      "first": "warning[W-UNUSED-VARIABLE]: 局部变量 `rr` 声明了但没被读取"
+    },
+    {
+      "case": "IR64_H2_allow_push_param",
+      "at": "R18",
+      "expected": "allow",
+      "actual": "allow",
+      "eb": false,
+      "ok": true,
+      "first": "warning[W-UNUSED-VARIABLE]: 局部变量 `a` 声明了但没被读取"
+    },
+    {
+      "case": "IR64_H3_allow_cond_ref",
+      "at": "R18",
+      "expected": "allow",
+      "actual": "allow",
+      "eb": false,
+      "ok": true,
+      "first": ""
+    },
+    {
+      "case": "IR64_YL_allow_veclocal",
+      "at": "R18",
+      "expected": "allow",
+      "actual": "allow",
+      "eb": false,
+      "ok": true,
+      "first": "warning[W-UNUSED-VARIABLE]: 局部变量 `t` 声明了但没被读取"
+    },
+    {
+      "case": "IR65_N3_nested_vec_replace",
+      "at": "R18",
+      "expected": "allow",
+      "actual": "allow",
+      "eb": false,
+      "ok": true,
+      "first": "warning[W-UNUSED-VARIABLE]: 局部变量 `a` 声明了但没被读取"
+    },
+    {
+      "case": "IR65_M1_inner_struct_replace",
+      "at": "R18",
+      "expected": "allow",
+      "actual": "allow",
+      "eb": false,
+      "ok": true,
+      "first": "warning[W-UNUSED-VARIABLE]: 局部变量 `a` 声明了但没被读取"
+    },
+    {
+      "case": "IR65_M4_outer_struct_replace",
+      "at": "R18",
+      "expected": "allow",
+      "actual": "allow",
+      "eb": false,
+      "ok": true,
+      "first": "warning[W-UNUSED-VARIABLE]: 局部变量 `a` 声明了但没被读取"
+    },
+    {
+      "case": "IR65_M3_nested_elem_slot_write",
+      "at": "R18",
+      "expected": "allow",
+      "actual": "allow",
+      "eb": false,
+      "ok": true,
+      "first": "warning[W-UNUSED-VARIABLE]: 局部变量 `a` 声明了但没被读取"
+    },
+    {
+      "case": "IR65_N6_dyn_index_replace",
+      "at": "R18",
+      "expected": "allow",
+      "actual": "allow",
+      "eb": false,
+      "ok": true,
+      "first": "warning[W-UNUSED-VARIABLE]: 局部变量 `a` 声明了但没被读取"
+    },
+    {
+      "case": "IR65_N7_mut_sv_whole_replace",
+      "at": "R18",
+      "expected": "allow",
+      "actual": "allow",
+      "eb": false,
+      "ok": true,
+      "first": "warning[W-UNUSED-VARIABLE]: 局部变量 `a` 声明了但没被读取"
+    },
+    {
+      "case": "IR65_N5_vec_pop",
+      "at": "R18",
+      "expected": "allow",
+      "actual": "allow",
+      "eb": false,
+      "ok": true,
+      "first": "warning[W-UNUSED-VARIABLE]: 局部变量 `p` 声明了但没被读取"
+    },
+    {
+      "case": "IR65_N2_direct_q_replace",
+      "at": "R18",
+      "expected": "reject",
+      "actual": "reject",
+      "eb": true,
+      "ok": true,
+      "first": "error[E-BORROW-CONFLICT]: 无法写入 `o.*.i.v`：它正被 `&mut o.i.v.ptr.*[…].*` 借用"
+    },
+    {
+      "case": "IR65_M5_allow_read_len",
+      "at": "R18",
+      "expected": "allow",
+      "actual": "allow",
+      "eb": false,
+      "ok": true,
+      "first": "warning[W-UNUSED-VARIABLE]: 局部变量 `n` 声明了但没被读取"
+    },
+    {
+      "case": "IR65_M7_allow_qdead_replace",
+      "at": "R18",
+      "expected": "allow",
+      "actual": "allow",
+      "eb": false,
+      "ok": true,
+      "first": "warning[W-UNUSED-VARIABLE]: 局部变量 `q` 声明了但没被读取"
+    },
+    {
+      "case": "IR65_M10_allow_scalar_field_write",
+      "at": "R18",
+      "expected": "allow",
+      "actual": "allow",
+      "eb": false,
+      "ok": true,
+      "first": "warning[W-UNUSED-VARIABLE]: 局部变量 `a` 声明了但没被读取"
+    },
+    {
+      "case": "IR65_M11_allow_qdead_inner_replace",
+      "at": "R18",
+      "expected": "allow",
+      "actual": "allow",
+      "eb": false,
+      "ok": true,
+      "first": "warning[W-UNUSED-VARIABLE]: 局部变量 `q` 声明了但没被读取"
+    },
+    {
+      "case": "IR66_Q2g_enum_A_write_z1",
+      "at": "R18",
+      "expected": "allow",
+      "actual": "allow",
+      "eb": false,
+      "ok": true,
+      "first": ""
+    },
+    {
+      "case": "IR66_Q2k_enum_B_write_z2",
+      "at": "R18",
+      "expected": "allow",
+      "actual": "allow",
+      "eb": false,
+      "ok": true,
+      "first": ""
+    },
+    {
+      "case": "IR66_Q2b_enum_alive_write_z1",
+      "at": "R18",
+      "expected": "reject",
+      "actual": "reject",
+      "eb": true,
+      "ok": true,
+      "first": "error[E-BORROW-CONFLICT]: 无法写入 `z1`：它正被 `&mut z1` 借用"
+    },
+    {
+      "case": "IR66_Q2o_shared_enum_write_z1",
+      "at": "R18",
+      "expected": "reject",
+      "actual": "reject",
+      "eb": true,
+      "ok": true,
+      "first": "error[E-BORROW-CONFLICT]: 无法写入 `z1`：它正被 `&z1` 借用"
+    },
+    {
+      "case": "IR66_Q2e_write_after_last_use",
+      "at": "R18",
+      "expected": "allow",
+      "actual": "allow",
+      "eb": false,
+      "ok": true,
+      "first": ""
+    },
+    {
+      "case": "IR66_Q2p_read_after_last_use",
+      "at": "R18",
+      "expected": "allow",
+      "actual": "allow",
+      "eb": false,
+      "ok": true,
+      "first": ""
+    },
+    {
+      "case": "IR66_Q2n_write_unrelated_z2",
+      "at": "R18",
+      "expected": "allow",
+      "actual": "allow",
+      "eb": false,
+      "ok": true,
+      "first": "warning[W-UNUSED-VARIABLE]: 局部变量 `z2` 声明了但没被读取"
+    },
+    {
+      "case": "IR66_Q2_normal_then_write",
+      "at": "R18",
+      "expected": "allow",
+      "actual": "allow",
+      "eb": false,
+      "ok": true,
+      "first": ""
+    },
+    {
+      "case": "YA_dyn_replace_while_q",
+      "at": "R19",
+      "expected": "reject",
+      "actual": "reject",
+      "eb": true,
+      "ok": true,
+      "first": "error[E-BORROW-CONFLICT]: 无法写入 `sv.v`：它正被 `&mut sv.v.*[…]` 借用"
+    },
+    {
+      "case": "YB_dyn_push_while_q",
+      "at": "R19",
+      "expected": "reject",
+      "actual": "reject",
+      "eb": true,
+      "ok": true,
+      "first": "error[E-BORROW-CONFLICT]: 无法写入 `sv.v`：它正被 `&mut sv.v.*[…]` 借用"
+    },
+    {
+      "case": "YC_dyn_root_write_z2",
+      "at": "R19",
+      "expected": "reject",
+      "actual": "reject",
+      "eb": true,
+      "ok": true,
+      "first": "error[E-BORROW-CONFLICT]: 无法写入 `z2`：它正被 `&mut z2` 借用"
+    },
+    {
+      "case": "YD_const_idx0_write_z2_allow",
+      "at": "R19",
+      "expected": "allow",
+      "actual": "allow",
+      "eb": false,
+      "ok": true,
+      "first": ""
+    },
+    {
+      "case": "YD2_cond_always0_write_z2",
+      "at": "R19",
+      "expected": "reject",
+      "actual": "reject",
+      "eb": true,
+      "ok": true,
+      "first": "error[E-BORROW-CONFLICT]: 无法写入 `z2`：它正被 `&mut z2` 借用"
+    },
+    {
+      "case": "YD3_nonstraight_const0_write_z2",
+      "at": "R19",
+      "expected": "reject",
+      "actual": "reject",
+      "eb": true,
+      "ok": true,
+      "first": "error[E-BORROW-CONFLICT]: 无法写入 `z2`：它正被 `&mut z2` 借用"
+    },
+    {
+      "case": "YL_dyn_normal_rw_allow",
+      "at": "R19",
+      "expected": "allow",
+      "actual": "allow",
+      "eb": false,
+      "ok": true,
+      "first": "warning[W-UNUSED-VARIABLE]: 局部变量 `t` 声明了但没被读取"
+    },
+    {
+      "case": "YM_dyn_other_vec_allow",
+      "at": "R19",
+      "expected": "allow",
+      "actual": "allow",
+      "eb": false,
+      "ok": true,
+      "first": ""
+    },
+    {
+      "case": "YN_dyn_q_unused_push_allow",
+      "at": "R19",
+      "expected": "allow",
+      "actual": "allow",
+      "eb": false,
+      "ok": true,
+      "first": "warning[W-UNUSED-VARIABLE]: 局部变量 `q` 声明了但没被读取"
+    },
+    {
+      "case": "R1_K4_q0_write_z2_control",
+      "at": "R19",
+      "expected": "reject",
+      "actual": "reject",
+      "eb": true,
+      "ok": true,
+      "first": "error[E-BORROW-CONFLICT]: 无法写入 `z2`：它正被 `&mut z2` 借用"
+    },
+    {
+      "case": "IR64_F1_mut_vec_replace",
+      "at": "R19",
+      "expected": "allow",
+      "actual": "allow",
+      "eb": false,
+      "ok": true,
+      "first": "warning[W-UNUSED-VARIABLE]: 局部变量 `a` 声明了但没被读取"
+    },
+    {
+      "case": "IR64_F3_mut_sv_push",
+      "at": "R19",
+      "expected": "allow",
+      "actual": "allow",
+      "eb": false,
+      "ok": true,
+      "first": "warning[W-UNUSED-VARIABLE]: 局部变量 `a` 声明了但没被读取"
+    },
+    {
+      "case": "IR64_F4_mut_vec_push_deref",
+      "at": "R19",
+      "expected": "allow",
+      "actual": "allow",
+      "eb": false,
+      "ok": true,
+      "first": "warning[W-UNUSED-VARIABLE]: 局部变量 `a` 声明了但没被读取"
+    },
+    {
+      "case": "IR64_G8_vec_set_deref",
+      "at": "R19",
+      "expected": "allow",
+      "actual": "allow",
+      "eb": false,
+      "ok": true,
+      "first": "warning[W-UNUSED-VARIABLE]: 局部变量 `a` 声明了但没被读取"
+    },
+    {
+      "case": "IR64_G4_shared_replace",
+      "at": "R19",
+      "expected": "allow",
+      "actual": "allow",
+      "eb": false,
+      "ok": true,
+      "first": "warning[W-UNUSED-VARIABLE]: 局部变量 `t` 声明了但没被读取"
+    },
+    {
+      "case": "IR64_G6_dyn_param_push",
+      "at": "R19",
+      "expected": "allow",
+      "actual": "allow",
+      "eb": false,
+      "ok": true,
+      "first": "warning[W-UNUSED-VARIABLE]: 局部变量 `a` 声明了但没被读取"
+    },
+    {
+      "case": "IR64_G7_dyn_field_push",
+      "at": "R19",
+      "expected": "allow",
+      "actual": "allow",
+      "eb": false,
+      "ok": true,
+      "first": "warning[W-UNUSED-VARIABLE]: 局部变量 `a` 声明了但没被读取"
+    },
+    {
+      "case": "IR64_G5_mut_sv_replace",
+      "at": "R19",
+      "expected": "reject",
+      "actual": "reject",
+      "eb": true,
+      "ok": true,
+      "first": "error[E-BORROW-CONFLICT]: 无法写入 `sv.*`：它正被 `&mut sv.v.ptr.*[…].*` 借用"
+    },
+    {
+      "case": "IR64_G1_allow_param_rw",
+      "at": "R19",
+      "expected": "allow",
+      "actual": "allow",
+      "eb": false,
+      "ok": true,
+      "first": "warning[W-UNUSED-VARIABLE]: 局部变量 `t` 声明了但没被读取"
+    },
+    {
+      "case": "IR64_G2_allow_other_vec",
+      "at": "R19",
+      "expected": "allow",
+      "actual": "allow",
+      "eb": false,
+      "ok": true,
+      "first": "warning[W-UNUSED-VARIABLE]: 局部变量 `a` 声明了但没被读取"
+    },
+    {
+      "case": "IR64_G3_allow_qdead_push",
+      "at": "R19",
+      "expected": "allow",
+      "actual": "allow",
+      "eb": false,
+      "ok": true,
+      "first": "warning[W-UNUSED-VARIABLE]: 局部变量 `q` 声明了但没被读取"
+    },
+    {
+      "case": "IR64_H1_allow_reborrow_chain",
+      "at": "R19",
+      "expected": "allow",
+      "actual": "allow",
+      "eb": false,
+      "ok": true,
+      "first": "warning[W-UNUSED-VARIABLE]: 局部变量 `rr` 声明了但没被读取"
+    },
+    {
+      "case": "IR64_H2_allow_push_param",
+      "at": "R19",
+      "expected": "allow",
+      "actual": "allow",
+      "eb": false,
+      "ok": true,
+      "first": "warning[W-UNUSED-VARIABLE]: 局部变量 `a` 声明了但没被读取"
+    },
+    {
+      "case": "IR64_H3_allow_cond_ref",
+      "at": "R19",
+      "expected": "allow",
+      "actual": "allow",
+      "eb": false,
+      "ok": true,
+      "first": ""
+    },
+    {
+      "case": "IR64_YL_allow_veclocal",
+      "at": "R19",
+      "expected": "allow",
+      "actual": "allow",
+      "eb": false,
+      "ok": true,
+      "first": "warning[W-UNUSED-VARIABLE]: 局部变量 `t` 声明了但没被读取"
+    },
+    {
+      "case": "IR65_N3_nested_vec_replace",
+      "at": "R19",
+      "expected": "allow",
+      "actual": "allow",
+      "eb": false,
+      "ok": true,
+      "first": "warning[W-UNUSED-VARIABLE]: 局部变量 `a` 声明了但没被读取"
+    },
+    {
+      "case": "IR65_M1_inner_struct_replace",
+      "at": "R19",
+      "expected": "allow",
+      "actual": "allow",
+      "eb": false,
+      "ok": true,
+      "first": "warning[W-UNUSED-VARIABLE]: 局部变量 `a` 声明了但没被读取"
+    },
+    {
+      "case": "IR65_M4_outer_struct_replace",
+      "at": "R19",
+      "expected": "allow",
+      "actual": "allow",
+      "eb": false,
+      "ok": true,
+      "first": "warning[W-UNUSED-VARIABLE]: 局部变量 `a` 声明了但没被读取"
+    },
+    {
+      "case": "IR65_M3_nested_elem_slot_write",
+      "at": "R19",
+      "expected": "allow",
+      "actual": "allow",
+      "eb": false,
+      "ok": true,
+      "first": "warning[W-UNUSED-VARIABLE]: 局部变量 `a` 声明了但没被读取"
+    },
+    {
+      "case": "IR65_N6_dyn_index_replace",
+      "at": "R19",
+      "expected": "allow",
+      "actual": "allow",
+      "eb": false,
+      "ok": true,
+      "first": "warning[W-UNUSED-VARIABLE]: 局部变量 `a` 声明了但没被读取"
+    },
+    {
+      "case": "IR65_N7_mut_sv_whole_replace",
+      "at": "R19",
+      "expected": "allow",
+      "actual": "allow",
+      "eb": false,
+      "ok": true,
+      "first": "warning[W-UNUSED-VARIABLE]: 局部变量 `a` 声明了但没被读取"
+    },
+    {
+      "case": "IR65_N5_vec_pop",
+      "at": "R19",
+      "expected": "allow",
+      "actual": "allow",
+      "eb": false,
+      "ok": true,
+      "first": "warning[W-UNUSED-VARIABLE]: 局部变量 `p` 声明了但没被读取"
+    },
+    {
+      "case": "IR65_N2_direct_q_replace",
+      "at": "R19",
+      "expected": "reject",
+      "actual": "reject",
+      "eb": true,
+      "ok": true,
+      "first": "error[E-BORROW-CONFLICT]: 无法写入 `o.*.i.v`：它正被 `&mut o.i.v.ptr.*[…].*` 借用"
+    },
+    {
+      "case": "IR65_M5_allow_read_len",
+      "at": "R19",
+      "expected": "allow",
+      "actual": "allow",
+      "eb": false,
+      "ok": true,
+      "first": "warning[W-UNUSED-VARIABLE]: 局部变量 `n` 声明了但没被读取"
+    },
+    {
+      "case": "IR65_M7_allow_qdead_replace",
+      "at": "R19",
+      "expected": "allow",
+      "actual": "allow",
+      "eb": false,
+      "ok": true,
+      "first": "warning[W-UNUSED-VARIABLE]: 局部变量 `q` 声明了但没被读取"
+    },
+    {
+      "case": "IR65_M10_allow_scalar_field_write",
+      "at": "R19",
+      "expected": "allow",
+      "actual": "allow",
+      "eb": false,
+      "ok": true,
+      "first": "warning[W-UNUSED-VARIABLE]: 局部变量 `a` 声明了但没被读取"
+    },
+    {
+      "case": "IR65_M11_allow_qdead_inner_replace",
+      "at": "R19",
+      "expected": "allow",
+      "actual": "allow",
+      "eb": false,
+      "ok": true,
+      "first": "warning[W-UNUSED-VARIABLE]: 局部变量 `q` 声明了但没被读取"
+    },
+    {
+      "case": "IR66_Q2g_enum_A_write_z1",
+      "at": "R19",
+      "expected": "allow",
+      "actual": "allow",
+      "eb": false,
+      "ok": true,
+      "first": ""
+    },
+    {
+      "case": "IR66_Q2k_enum_B_write_z2",
+      "at": "R19",
+      "expected": "allow",
+      "actual": "allow",
+      "eb": false,
+      "ok": true,
+      "first": ""
+    },
+    {
+      "case": "IR66_Q2b_enum_alive_write_z1",
+      "at": "R19",
+      "expected": "reject",
+      "actual": "reject",
+      "eb": true,
+      "ok": true,
+      "first": "error[E-BORROW-CONFLICT]: 无法写入 `z1`：它正被 `&mut z1` 借用"
+    },
+    {
+      "case": "IR66_Q2o_shared_enum_write_z1",
+      "at": "R19",
+      "expected": "reject",
+      "actual": "reject",
+      "eb": true,
+      "ok": true,
+      "first": "error[E-BORROW-CONFLICT]: 无法写入 `z1`：它正被 `&z1` 借用"
+    },
+    {
+      "case": "IR66_Q2e_write_after_last_use",
+      "at": "R19",
+      "expected": "allow",
+      "actual": "allow",
+      "eb": false,
+      "ok": true,
+      "first": ""
+    },
+    {
+      "case": "IR66_Q2p_read_after_last_use",
+      "at": "R19",
+      "expected": "allow",
+      "actual": "allow",
+      "eb": false,
+      "ok": true,
+      "first": ""
+    },
+    {
+      "case": "IR66_Q2n_write_unrelated_z2",
+      "at": "R19",
+      "expected": "allow",
+      "actual": "allow",
+      "eb": false,
+      "ok": true,
+      "first": "warning[W-UNUSED-VARIABLE]: 局部变量 `z2` 声明了但没被读取"
+    },
+    {
+      "case": "IR66_Q2_normal_then_write",
+      "at": "R19",
+      "expected": "allow",
+      "actual": "allow",
+      "eb": false,
+      "ok": true,
+      "first": ""
+    },
+    {
+      "case": "YA_dyn_replace_while_q",
+      "at": "R20",
+      "expected": "reject",
+      "actual": "reject",
+      "eb": true,
+      "ok": true,
+      "first": "error[E-BORROW-CONFLICT]: 无法写入 `sv.v`：它正被 `&mut sv.v.*[…]` 借用"
+    },
+    {
+      "case": "YB_dyn_push_while_q",
+      "at": "R20",
+      "expected": "reject",
+      "actual": "reject",
+      "eb": true,
+      "ok": true,
+      "first": "error[E-BORROW-CONFLICT]: 无法写入 `sv.v`：它正被 `&mut sv.v.*[…]` 借用"
+    },
+    {
+      "case": "YC_dyn_root_write_z2",
+      "at": "R20",
+      "expected": "reject",
+      "actual": "reject",
+      "eb": true,
+      "ok": true,
+      "first": "error[E-BORROW-CONFLICT]: 无法写入 `z2`：它正被 `&mut z2` 借用"
+    },
+    {
+      "case": "YD_const_idx0_write_z2_allow",
+      "at": "R20",
+      "expected": "reject",
+      "actual": "reject",
+      "eb": true,
+      "ok": true,
+      "first": "error[E-BORROW-CONFLICT]: 无法写入 `z2`：它正被 `&mut z2` 借用"
+    },
+    {
+      "case": "YD2_cond_always0_write_z2",
+      "at": "R20",
+      "expected": "reject",
+      "actual": "reject",
+      "eb": true,
+      "ok": true,
+      "first": "error[E-BORROW-CONFLICT]: 无法写入 `z2`：它正被 `&mut z2` 借用"
+    },
+    {
+      "case": "YD3_nonstraight_const0_write_z2",
+      "at": "R20",
+      "expected": "reject",
+      "actual": "reject",
+      "eb": true,
+      "ok": true,
+      "first": "error[E-BORROW-CONFLICT]: 无法写入 `z2`：它正被 `&mut z2` 借用"
+    },
+    {
+      "case": "YL_dyn_normal_rw_allow",
+      "at": "R20",
+      "expected": "allow",
+      "actual": "allow",
+      "eb": false,
+      "ok": true,
+      "first": "warning[W-UNUSED-VARIABLE]: 局部变量 `t` 声明了但没被读取"
+    },
+    {
+      "case": "YM_dyn_other_vec_allow",
+      "at": "R20",
+      "expected": "allow",
+      "actual": "allow",
+      "eb": false,
+      "ok": true,
+      "first": ""
+    },
+    {
+      "case": "YN_dyn_q_unused_push_allow",
+      "at": "R20",
+      "expected": "allow",
+      "actual": "allow",
+      "eb": false,
+      "ok": true,
+      "first": "warning[W-UNUSED-VARIABLE]: 局部变量 `q` 声明了但没被读取"
+    },
+    {
+      "case": "R1_K4_q0_write_z2_control",
+      "at": "R20",
+      "expected": "reject",
+      "actual": "reject",
+      "eb": true,
+      "ok": true,
+      "first": "error[E-BORROW-CONFLICT]: 无法写入 `z2`：它正被 `&mut z2` 借用"
+    },
+    {
+      "case": "IR64_F1_mut_vec_replace",
+      "at": "R20",
+      "expected": "reject",
+      "actual": "reject",
+      "eb": true,
+      "ok": true,
+      "first": "error[E-BORROW-CONFLICT]: 无法析构 `v.*`：它正被 `&mut v.*[…]` 借用"
+    },
+    {
+      "case": "IR64_F3_mut_sv_push",
+      "at": "R20",
+      "expected": "reject",
+      "actual": "reject",
+      "eb": true,
+      "ok": true,
+      "first": "error[E-BORROW-CONFLICT]: 无法写入 `sv.*.v`：它正被 `&mut sv.v.ptr.*[…].*` 借用"
+    },
+    {
+      "case": "IR64_F4_mut_vec_push_deref",
+      "at": "R20",
+      "expected": "reject",
+      "actual": "reject",
+      "eb": true,
+      "ok": true,
+      "first": "error[E-BORROW-CONFLICT]: 无法写入 `v.*`：它正被 `&mut v.*[…]` 借用"
+    },
+    {
+      "case": "IR64_G8_vec_set_deref",
+      "at": "R20",
+      "expected": "reject",
+      "actual": "reject",
+      "eb": true,
+      "ok": true,
+      "first": "error[E-BORROW-CONFLICT]: 无法写入 `v.*`：它正被 `&mut v.*[…]` 借用"
+    },
+    {
+      "case": "IR64_G4_shared_replace",
+      "at": "R20",
+      "expected": "reject",
+      "actual": "reject",
+      "eb": true,
+      "ok": true,
+      "first": "error[E-BORROW-CONFLICT]: 无法析构 `v.*`：它正被 `&v.*[…]` 借用"
+    },
+    {
+      "case": "IR64_G6_dyn_param_push",
+      "at": "R20",
+      "expected": "reject",
+      "actual": "reject",
+      "eb": true,
+      "ok": true,
+      "first": "error[E-BORROW-CONFLICT]: 无法写入 `v.*`：它正被 `&mut v.*[…]` 借用"
+    },
+    {
+      "case": "IR64_G7_dyn_field_push",
+      "at": "R20",
+      "expected": "reject",
+      "actual": "reject",
+      "eb": true,
+      "ok": true,
+      "first": "error[E-BORROW-CONFLICT]: 无法写入 `sv.*.v`：它正被 `&mut sv.v.ptr.*[…].*` 借用"
+    },
+    {
+      "case": "IR64_G5_mut_sv_replace",
+      "at": "R20",
+      "expected": "reject",
+      "actual": "reject",
+      "eb": true,
+      "ok": true,
+      "first": "error[E-BORROW-CONFLICT]: 无法写入 `sv.*`：它正被 `&mut sv.v.ptr.*[…].*` 借用"
+    },
+    {
+      "case": "IR64_G1_allow_param_rw",
+      "at": "R20",
+      "expected": "allow",
+      "actual": "allow",
+      "eb": false,
+      "ok": true,
+      "first": "warning[W-UNUSED-VARIABLE]: 局部变量 `t` 声明了但没被读取"
+    },
+    {
+      "case": "IR64_G2_allow_other_vec",
+      "at": "R20",
+      "expected": "allow",
+      "actual": "allow",
+      "eb": false,
+      "ok": true,
+      "first": "warning[W-UNUSED-VARIABLE]: 局部变量 `a` 声明了但没被读取"
+    },
+    {
+      "case": "IR64_G3_allow_qdead_push",
+      "at": "R20",
+      "expected": "allow",
+      "actual": "allow",
+      "eb": false,
+      "ok": true,
+      "first": "warning[W-UNUSED-VARIABLE]: 局部变量 `q` 声明了但没被读取"
+    },
+    {
+      "case": "IR64_H1_allow_reborrow_chain",
+      "at": "R20",
+      "expected": "allow",
+      "actual": "allow",
+      "eb": false,
+      "ok": true,
+      "first": "warning[W-UNUSED-VARIABLE]: 局部变量 `rr` 声明了但没被读取"
+    },
+    {
+      "case": "IR64_H2_allow_push_param",
+      "at": "R20",
+      "expected": "allow",
+      "actual": "allow",
+      "eb": false,
+      "ok": true,
+      "first": "warning[W-UNUSED-VARIABLE]: 局部变量 `a` 声明了但没被读取"
+    },
+    {
+      "case": "IR64_H3_allow_cond_ref",
+      "at": "R20",
+      "expected": "allow",
+      "actual": "allow",
+      "eb": false,
+      "ok": true,
+      "first": ""
+    },
+    {
+      "case": "IR64_YL_allow_veclocal",
+      "at": "R20",
+      "expected": "allow",
+      "actual": "allow",
+      "eb": false,
+      "ok": true,
+      "first": "warning[W-UNUSED-VARIABLE]: 局部变量 `t` 声明了但没被读取"
+    },
+    {
+      "case": "IR65_N3_nested_vec_replace",
+      "at": "R20",
+      "expected": "allow",
+      "actual": "allow",
+      "eb": false,
+      "ok": true,
+      "first": "warning[W-UNUSED-VARIABLE]: 局部变量 `a` 声明了但没被读取"
+    },
+    {
+      "case": "IR65_M1_inner_struct_replace",
+      "at": "R20",
+      "expected": "allow",
+      "actual": "allow",
+      "eb": false,
+      "ok": true,
+      "first": "warning[W-UNUSED-VARIABLE]: 局部变量 `a` 声明了但没被读取"
+    },
+    {
+      "case": "IR65_M4_outer_struct_replace",
+      "at": "R20",
+      "expected": "allow",
+      "actual": "allow",
+      "eb": false,
+      "ok": true,
+      "first": "warning[W-UNUSED-VARIABLE]: 局部变量 `a` 声明了但没被读取"
+    },
+    {
+      "case": "IR65_M3_nested_elem_slot_write",
+      "at": "R20",
+      "expected": "allow",
+      "actual": "allow",
+      "eb": false,
+      "ok": true,
+      "first": "warning[W-UNUSED-VARIABLE]: 局部变量 `a` 声明了但没被读取"
+    },
+    {
+      "case": "IR65_N6_dyn_index_replace",
+      "at": "R20",
+      "expected": "allow",
+      "actual": "allow",
+      "eb": false,
+      "ok": true,
+      "first": "warning[W-UNUSED-VARIABLE]: 局部变量 `a` 声明了但没被读取"
+    },
+    {
+      "case": "IR65_N7_mut_sv_whole_replace",
+      "at": "R20",
+      "expected": "allow",
+      "actual": "allow",
+      "eb": false,
+      "ok": true,
+      "first": "warning[W-UNUSED-VARIABLE]: 局部变量 `a` 声明了但没被读取"
+    },
+    {
+      "case": "IR65_N5_vec_pop",
+      "at": "R20",
+      "expected": "reject",
+      "actual": "reject",
+      "eb": true,
+      "ok": true,
+      "first": "error[E-BORROW-CONFLICT]: 无法写入 `o.*.i.v`：它正被 `&mut o.i.v` 借用"
+    },
+    {
+      "case": "IR65_N2_direct_q_replace",
+      "at": "R20",
+      "expected": "reject",
+      "actual": "reject",
+      "eb": true,
+      "ok": true,
+      "first": "error[E-BORROW-CONFLICT]: 无法写入 `o.*.i.v`：它正被 `&mut o.i.v.ptr.*[…].*` 借用"
+    },
+    {
+      "case": "IR65_M5_allow_read_len",
+      "at": "R20",
+      "expected": "allow",
+      "actual": "allow",
+      "eb": false,
+      "ok": true,
+      "first": "warning[W-UNUSED-VARIABLE]: 局部变量 `n` 声明了但没被读取"
+    },
+    {
+      "case": "IR65_M7_allow_qdead_replace",
+      "at": "R20",
+      "expected": "allow",
+      "actual": "allow",
+      "eb": false,
+      "ok": true,
+      "first": "warning[W-UNUSED-VARIABLE]: 局部变量 `q` 声明了但没被读取"
+    },
+    {
+      "case": "IR65_M10_allow_scalar_field_write",
+      "at": "R20",
+      "expected": "allow",
+      "actual": "allow",
+      "eb": false,
+      "ok": true,
+      "first": "warning[W-UNUSED-VARIABLE]: 局部变量 `a` 声明了但没被读取"
+    },
+    {
+      "case": "IR65_M11_allow_qdead_inner_replace",
+      "at": "R20",
+      "expected": "allow",
+      "actual": "allow",
+      "eb": false,
+      "ok": true,
+      "first": "warning[W-UNUSED-VARIABLE]: 局部变量 `q` 声明了但没被读取"
+    },
+    {
+      "case": "IR66_Q2g_enum_A_write_z1",
+      "at": "R20",
+      "expected": "allow",
+      "actual": "allow",
+      "eb": false,
+      "ok": true,
+      "first": ""
+    },
+    {
+      "case": "IR66_Q2k_enum_B_write_z2",
+      "at": "R20",
+      "expected": "allow",
+      "actual": "allow",
+      "eb": false,
+      "ok": true,
+      "first": ""
+    },
+    {
+      "case": "IR66_Q2b_enum_alive_write_z1",
+      "at": "R20",
+      "expected": "reject",
+      "actual": "reject",
+      "eb": true,
+      "ok": true,
+      "first": "error[E-BORROW-CONFLICT]: 无法写入 `z1`：它正被 `&mut z1` 借用"
+    },
+    {
+      "case": "IR66_Q2o_shared_enum_write_z1",
+      "at": "R20",
+      "expected": "reject",
+      "actual": "reject",
+      "eb": true,
+      "ok": true,
+      "first": "error[E-BORROW-CONFLICT]: 无法写入 `z1`：它正被 `&z1` 借用"
+    },
+    {
+      "case": "IR66_Q2e_write_after_last_use",
+      "at": "R20",
+      "expected": "allow",
+      "actual": "allow",
+      "eb": false,
+      "ok": true,
+      "first": ""
+    },
+    {
+      "case": "IR66_Q2p_read_after_last_use",
+      "at": "R20",
+      "expected": "allow",
+      "actual": "allow",
+      "eb": false,
+      "ok": true,
+      "first": ""
+    },
+    {
+      "case": "IR66_Q2n_write_unrelated_z2",
+      "at": "R20",
+      "expected": "allow",
+      "actual": "allow",
+      "eb": false,
+      "ok": true,
+      "first": "warning[W-UNUSED-VARIABLE]: 局部变量 `z2` 声明了但没被读取"
+    },
+    {
+      "case": "IR66_Q2_normal_then_write",
+      "at": "R20",
+      "expected": "allow",
+      "actual": "allow",
+      "eb": false,
+      "ok": true,
+      "first": ""
+    },
+    {
+      "case": "YA_dyn_replace_while_q",
+      "at": "R21",
+      "expected": "reject",
+      "actual": "reject",
+      "eb": true,
+      "ok": true,
+      "first": "error[E-BORROW-CONFLICT]: 无法写入 `sv.v`：它正被 `&mut sv.v.*[…]` 借用"
+    },
+    {
+      "case": "YB_dyn_push_while_q",
+      "at": "R21",
+      "expected": "reject",
+      "actual": "reject",
+      "eb": true,
+      "ok": true,
+      "first": "error[E-BORROW-CONFLICT]: 无法写入 `sv.v`：它正被 `&mut sv.v.*[…]` 借用"
+    },
+    {
+      "case": "YC_dyn_root_write_z2",
+      "at": "R21",
+      "expected": "reject",
+      "actual": "reject",
+      "eb": true,
+      "ok": true,
+      "first": "error[E-BORROW-CONFLICT]: 无法写入 `z2`：它正被 `&mut z2` 借用"
+    },
+    {
+      "case": "YD_const_idx0_write_z2_allow",
+      "at": "R21",
+      "expected": "reject",
+      "actual": "reject",
+      "eb": true,
+      "ok": true,
+      "first": "error[E-BORROW-CONFLICT]: 无法写入 `z2`：它正被 `&mut z2` 借用"
+    },
+    {
+      "case": "YD2_cond_always0_write_z2",
+      "at": "R21",
+      "expected": "reject",
+      "actual": "reject",
+      "eb": true,
+      "ok": true,
+      "first": "error[E-BORROW-CONFLICT]: 无法写入 `z2`：它正被 `&mut z2` 借用"
+    },
+    {
+      "case": "YD3_nonstraight_const0_write_z2",
+      "at": "R21",
+      "expected": "reject",
+      "actual": "reject",
+      "eb": true,
+      "ok": true,
+      "first": "error[E-BORROW-CONFLICT]: 无法写入 `z2`：它正被 `&mut z2` 借用"
+    },
+    {
+      "case": "YL_dyn_normal_rw_allow",
+      "at": "R21",
+      "expected": "allow",
+      "actual": "allow",
+      "eb": false,
+      "ok": true,
+      "first": "warning[W-UNUSED-VARIABLE]: 局部变量 `t` 声明了但没被读取"
+    },
+    {
+      "case": "YM_dyn_other_vec_allow",
+      "at": "R21",
+      "expected": "allow",
+      "actual": "allow",
+      "eb": false,
+      "ok": true,
+      "first": ""
+    },
+    {
+      "case": "YN_dyn_q_unused_push_allow",
+      "at": "R21",
+      "expected": "allow",
+      "actual": "allow",
+      "eb": false,
+      "ok": true,
+      "first": "warning[W-UNUSED-VARIABLE]: 局部变量 `q` 声明了但没被读取"
+    },
+    {
+      "case": "R1_K4_q0_write_z2_control",
+      "at": "R21",
+      "expected": "reject",
+      "actual": "reject",
+      "eb": true,
+      "ok": true,
+      "first": "error[E-BORROW-CONFLICT]: 无法写入 `z2`：它正被 `&mut z2` 借用"
+    },
+    {
+      "case": "IR64_F1_mut_vec_replace",
+      "at": "R21",
+      "expected": "reject",
+      "actual": "reject",
+      "eb": true,
+      "ok": true,
+      "first": "error[E-BORROW-CONFLICT]: 无法写入 `v.*`：它正被 `&mut v.*[…]` 借用"
+    },
+    {
+      "case": "IR64_F3_mut_sv_push",
+      "at": "R21",
+      "expected": "reject",
+      "actual": "reject",
+      "eb": true,
+      "ok": true,
+      "first": "error[E-BORROW-CONFLICT]: 无法写入 `sv.*.v`：它正被 `&mut sv` 借用"
+    },
+    {
+      "case": "IR64_F4_mut_vec_push_deref",
+      "at": "R21",
+      "expected": "reject",
+      "actual": "reject",
+      "eb": true,
+      "ok": true,
+      "first": "error[E-BORROW-CONFLICT]: 无法写入 `v.*`：它正被 `&mut v.*[…]` 借用"
+    },
+    {
+      "case": "IR64_G8_vec_set_deref",
+      "at": "R21",
+      "expected": "reject",
+      "actual": "reject",
+      "eb": true,
+      "ok": true,
+      "first": "error[E-BORROW-CONFLICT]: 无法写入 `v.*`：它正被 `&mut v.*[…]` 借用"
+    },
+    {
+      "case": "IR64_G4_shared_replace",
+      "at": "R21",
+      "expected": "reject",
+      "actual": "reject",
+      "eb": true,
+      "ok": true,
+      "first": "error[E-BORROW-CONFLICT]: 无法写入 `v.*`：它正被 `&v.*[…]` 借用"
+    },
+    {
+      "case": "IR64_G6_dyn_param_push",
+      "at": "R21",
+      "expected": "reject",
+      "actual": "reject",
+      "eb": true,
+      "ok": true,
+      "first": "error[E-BORROW-CONFLICT]: 无法写入 `v.*`：它正被 `&mut v.*[…]` 借用"
+    },
+    {
+      "case": "IR64_G7_dyn_field_push",
+      "at": "R21",
+      "expected": "reject",
+      "actual": "reject",
+      "eb": true,
+      "ok": true,
+      "first": "error[E-BORROW-CONFLICT]: 无法写入 `sv.*.v`：它正被 `&mut sv` 借用"
+    },
+    {
+      "case": "IR64_G5_mut_sv_replace",
+      "at": "R21",
+      "expected": "reject",
+      "actual": "reject",
+      "eb": true,
+      "ok": true,
+      "first": "error[E-BORROW-CONFLICT]: 无法写入 `sv.*`：它正被 `&mut sv.v.ptr.*[…].*` 借用"
+    },
+    {
+      "case": "IR64_G1_allow_param_rw",
+      "at": "R21",
+      "expected": "allow",
+      "actual": "allow",
+      "eb": false,
+      "ok": true,
+      "first": "warning[W-UNUSED-VARIABLE]: 局部变量 `t` 声明了但没被读取"
+    },
+    {
+      "case": "IR64_G2_allow_other_vec",
+      "at": "R21",
+      "expected": "allow",
+      "actual": "allow",
+      "eb": false,
+      "ok": true,
+      "first": "warning[W-UNUSED-VARIABLE]: 局部变量 `a` 声明了但没被读取"
+    },
+    {
+      "case": "IR64_G3_allow_qdead_push",
+      "at": "R21",
+      "expected": "allow",
+      "actual": "allow",
+      "eb": false,
+      "ok": true,
+      "first": "warning[W-UNUSED-VARIABLE]: 局部变量 `q` 声明了但没被读取"
+    },
+    {
+      "case": "IR64_H1_allow_reborrow_chain",
+      "at": "R21",
+      "expected": "allow",
+      "actual": "allow",
+      "eb": false,
+      "ok": true,
+      "first": "warning[W-UNUSED-VARIABLE]: 局部变量 `rr` 声明了但没被读取"
+    },
+    {
+      "case": "IR64_H2_allow_push_param",
+      "at": "R21",
+      "expected": "allow",
+      "actual": "allow",
+      "eb": false,
+      "ok": true,
+      "first": "warning[W-UNUSED-VARIABLE]: 局部变量 `a` 声明了但没被读取"
+    },
+    {
+      "case": "IR64_H3_allow_cond_ref",
+      "at": "R21",
+      "expected": "allow",
+      "actual": "allow",
+      "eb": false,
+      "ok": true,
+      "first": ""
+    },
+    {
+      "case": "IR64_YL_allow_veclocal",
+      "at": "R21",
+      "expected": "allow",
+      "actual": "allow",
+      "eb": false,
+      "ok": true,
+      "first": "warning[W-UNUSED-VARIABLE]: 局部变量 `t` 声明了但没被读取"
+    },
+    {
+      "case": "IR65_N3_nested_vec_replace",
+      "at": "R21",
+      "expected": "reject",
+      "actual": "reject",
+      "eb": true,
+      "ok": true,
+      "first": "error[E-BORROW-CONFLICT]: 无法写入 `o.*.i.v`：它正被 `&mut o.i.v.*[…]` 借用"
+    },
+    {
+      "case": "IR65_M1_inner_struct_replace",
+      "at": "R21",
+      "expected": "reject",
+      "actual": "reject",
+      "eb": true,
+      "ok": true,
+      "first": "error[E-BORROW-CONFLICT]: 无法写入 `o.*.i`：它正被 `&mut o.i.v.*[…]` 借用"
+    },
+    {
+      "case": "IR65_M4_outer_struct_replace",
+      "at": "R21",
+      "expected": "reject",
+      "actual": "reject",
+      "eb": true,
+      "ok": true,
+      "first": "error[E-BORROW-CONFLICT]: 无法写入 `o.*`：它正被 `&mut o.i.v.*[…]` 借用"
+    },
+    {
+      "case": "IR65_M3_nested_elem_slot_write",
+      "at": "R21",
+      "expected": "reject",
+      "actual": "reject",
+      "eb": true,
+      "ok": true,
+      "first": "error[E-BORROW-CONFLICT]: 无法写入 `o.*.i.v.ptr.*[…]`：它正被 `&mut o.i.v` 借用"
+    },
+    {
+      "case": "IR65_N6_dyn_index_replace",
+      "at": "R21",
+      "expected": "reject",
+      "actual": "reject",
+      "eb": true,
+      "ok": true,
+      "first": "error[E-BORROW-CONFLICT]: 无法写入 `o.*.i.v`：它正被 `&mut o.i.v.*[…]` 借用"
+    },
+    {
+      "case": "IR65_N7_mut_sv_whole_replace",
+      "at": "R21",
+      "expected": "reject",
+      "actual": "reject",
+      "eb": true,
+      "ok": true,
+      "first": "error[E-BORROW-CONFLICT]: 无法写入 `sv.*`：它正被 `&mut sv.v.*[…]` 借用"
+    },
+    {
+      "case": "IR65_N5_vec_pop",
+      "at": "R21",
+      "expected": "reject",
+      "actual": "reject",
+      "eb": true,
+      "ok": true,
+      "first": "error[E-BORROW-CONFLICT]: 无法写入 `o.*.i.v`：它正被 `&mut o.i.v.*[…]` 借用"
+    },
+    {
+      "case": "IR65_N2_direct_q_replace",
+      "at": "R21",
+      "expected": "reject",
+      "actual": "reject",
+      "eb": true,
+      "ok": true,
+      "first": "error[E-BORROW-CONFLICT]: 无法写入 `o.*.i.v`：它正被 `&mut o.i.v.ptr.*[…].*` 借用"
+    },
+    {
+      "case": "IR65_M5_allow_read_len",
+      "at": "R21",
+      "expected": "allow",
+      "actual": "allow",
+      "eb": false,
+      "ok": true,
+      "first": "warning[W-UNUSED-VARIABLE]: 局部变量 `n` 声明了但没被读取"
+    },
+    {
+      "case": "IR65_M7_allow_qdead_replace",
+      "at": "R21",
+      "expected": "allow",
+      "actual": "allow",
+      "eb": false,
+      "ok": true,
+      "first": "warning[W-UNUSED-VARIABLE]: 局部变量 `q` 声明了但没被读取"
+    },
+    {
+      "case": "IR65_M10_allow_scalar_field_write",
+      "at": "R21",
+      "expected": "allow",
+      "actual": "allow",
+      "eb": false,
+      "ok": true,
+      "first": "warning[W-UNUSED-VARIABLE]: 局部变量 `a` 声明了但没被读取"
+    },
+    {
+      "case": "IR65_M11_allow_qdead_inner_replace",
+      "at": "R21",
+      "expected": "allow",
+      "actual": "allow",
+      "eb": false,
+      "ok": true,
+      "first": "warning[W-UNUSED-VARIABLE]: 局部变量 `q` 声明了但没被读取"
+    },
+    {
+      "case": "IR66_Q2g_enum_A_write_z1",
+      "at": "R21",
+      "expected": "allow",
+      "actual": "allow",
+      "eb": false,
+      "ok": true,
+      "first": ""
+    },
+    {
+      "case": "IR66_Q2k_enum_B_write_z2",
+      "at": "R21",
+      "expected": "allow",
+      "actual": "allow",
+      "eb": false,
+      "ok": true,
+      "first": ""
+    },
+    {
+      "case": "IR66_Q2b_enum_alive_write_z1",
+      "at": "R21",
+      "expected": "reject",
+      "actual": "reject",
+      "eb": true,
+      "ok": true,
+      "first": "error[E-BORROW-CONFLICT]: 无法写入 `z1`：它正被 `&mut z1` 借用"
+    },
+    {
+      "case": "IR66_Q2o_shared_enum_write_z1",
+      "at": "R21",
+      "expected": "reject",
+      "actual": "reject",
+      "eb": true,
+      "ok": true,
+      "first": "error[E-BORROW-CONFLICT]: 无法写入 `z1`：它正被 `&z1` 借用"
+    },
+    {
+      "case": "IR66_Q2e_write_after_last_use",
+      "at": "R21",
+      "expected": "allow",
+      "actual": "allow",
+      "eb": false,
+      "ok": true,
+      "first": ""
+    },
+    {
+      "case": "IR66_Q2p_read_after_last_use",
+      "at": "R21",
+      "expected": "allow",
+      "actual": "allow",
+      "eb": false,
+      "ok": true,
+      "first": ""
+    },
+    {
+      "case": "IR66_Q2n_write_unrelated_z2",
+      "at": "R21",
+      "expected": "allow",
+      "actual": "allow",
+      "eb": false,
+      "ok": true,
+      "first": "warning[W-UNUSED-VARIABLE]: 局部变量 `z2` 声明了但没被读取"
+    },
+    {
+      "case": "IR66_Q2_normal_then_write",
+      "at": "R21",
+      "expected": "allow",
+      "actual": "allow",
+      "eb": false,
+      "ok": true,
+      "first": ""
+    },
+    {
+      "case": "YA_dyn_replace_while_q",
+      "at": "R22",
+      "expected": "reject",
+      "actual": "reject",
+      "eb": true,
+      "ok": true,
+      "first": "error[E-BORROW-CONFLICT]: 无法写入 `sv.v`：它正被 `&mut sv.v.*[…]` 借用"
+    },
+    {
+      "case": "YB_dyn_push_while_q",
+      "at": "R22",
+      "expected": "reject",
+      "actual": "reject",
+      "eb": true,
+      "ok": true,
+      "first": "error[E-BORROW-CONFLICT]: 无法写入 `sv.v`：它正被 `&mut sv.v.*[…]` 借用"
+    },
+    {
+      "case": "YC_dyn_root_write_z2",
+      "at": "R22",
+      "expected": "reject",
+      "actual": "reject",
+      "eb": true,
+      "ok": true,
+      "first": "error[E-BORROW-CONFLICT]: 无法写入 `z2`：它正被 `&mut z2` 借用"
+    },
+    {
+      "case": "YD_const_idx0_write_z2_allow",
+      "at": "R22",
+      "expected": "reject",
+      "actual": "reject",
+      "eb": true,
+      "ok": true,
+      "first": "error[E-BORROW-CONFLICT]: 无法写入 `z2`：它正被 `&mut z2` 借用"
+    },
+    {
+      "case": "YD2_cond_always0_write_z2",
+      "at": "R22",
+      "expected": "reject",
+      "actual": "reject",
+      "eb": true,
+      "ok": true,
+      "first": "error[E-BORROW-CONFLICT]: 无法写入 `z2`：它正被 `&mut z2` 借用"
+    },
+    {
+      "case": "YD3_nonstraight_const0_write_z2",
+      "at": "R22",
+      "expected": "reject",
+      "actual": "reject",
+      "eb": true,
+      "ok": true,
+      "first": "error[E-BORROW-CONFLICT]: 无法写入 `z2`：它正被 `&mut z2` 借用"
+    },
+    {
+      "case": "YL_dyn_normal_rw_allow",
+      "at": "R22",
+      "expected": "allow",
+      "actual": "allow",
+      "eb": false,
+      "ok": true,
+      "first": "warning[W-UNUSED-VARIABLE]: 局部变量 `t` 声明了但没被读取"
+    },
+    {
+      "case": "YM_dyn_other_vec_allow",
+      "at": "R22",
+      "expected": "allow",
+      "actual": "allow",
+      "eb": false,
+      "ok": true,
+      "first": ""
+    },
+    {
+      "case": "YN_dyn_q_unused_push_allow",
+      "at": "R22",
+      "expected": "allow",
+      "actual": "allow",
+      "eb": false,
+      "ok": true,
+      "first": "warning[W-UNUSED-VARIABLE]: 局部变量 `q` 声明了但没被读取"
+    },
+    {
+      "case": "R1_K4_q0_write_z2_control",
+      "at": "R22",
+      "expected": "reject",
+      "actual": "reject",
+      "eb": true,
+      "ok": true,
+      "first": "error[E-BORROW-CONFLICT]: 无法写入 `z2`：它正被 `&mut z2` 借用"
+    },
+    {
+      "case": "IR64_F1_mut_vec_replace",
+      "at": "R22",
+      "expected": "reject",
+      "actual": "reject",
+      "eb": true,
+      "ok": true,
+      "first": "error[E-BORROW-CONFLICT]: 无法写入 `v.*`：它正被 `&mut v.*[…]` 借用"
+    },
+    {
+      "case": "IR64_F3_mut_sv_push",
+      "at": "R22",
+      "expected": "reject",
+      "actual": "reject",
+      "eb": true,
+      "ok": true,
+      "first": "error[E-BORROW-CONFLICT]: 无法写入 `sv.*.v`：它正被 `&mut sv` 借用"
+    },
+    {
+      "case": "IR64_F4_mut_vec_push_deref",
+      "at": "R22",
+      "expected": "reject",
+      "actual": "reject",
+      "eb": true,
+      "ok": true,
+      "first": "error[E-BORROW-CONFLICT]: 无法写入 `v.*`：它正被 `&mut v.*[…]` 借用"
+    },
+    {
+      "case": "IR64_G8_vec_set_deref",
+      "at": "R22",
+      "expected": "reject",
+      "actual": "reject",
+      "eb": true,
+      "ok": true,
+      "first": "error[E-BORROW-CONFLICT]: 无法写入 `v.*`：它正被 `&mut v.*[…]` 借用"
+    },
+    {
+      "case": "IR64_G4_shared_replace",
+      "at": "R22",
+      "expected": "reject",
+      "actual": "reject",
+      "eb": true,
+      "ok": true,
+      "first": "error[E-BORROW-CONFLICT]: 无法写入 `v.*`：它正被 `&v.*[…]` 借用"
+    },
+    {
+      "case": "IR64_G6_dyn_param_push",
+      "at": "R22",
+      "expected": "reject",
+      "actual": "reject",
+      "eb": true,
+      "ok": true,
+      "first": "error[E-BORROW-CONFLICT]: 无法写入 `v.*`：它正被 `&mut v.*[…]` 借用"
+    },
+    {
+      "case": "IR64_G7_dyn_field_push",
+      "at": "R22",
+      "expected": "reject",
+      "actual": "reject",
+      "eb": true,
+      "ok": true,
+      "first": "error[E-BORROW-CONFLICT]: 无法写入 `sv.*.v`：它正被 `&mut sv` 借用"
+    },
+    {
+      "case": "IR64_G5_mut_sv_replace",
+      "at": "R22",
+      "expected": "reject",
+      "actual": "reject",
+      "eb": true,
+      "ok": true,
+      "first": "error[E-BORROW-CONFLICT]: 无法写入 `sv.*`：它正被 `&mut sv.v.ptr.*[…].*` 借用"
+    },
+    {
+      "case": "IR64_G1_allow_param_rw",
+      "at": "R22",
+      "expected": "allow",
+      "actual": "allow",
+      "eb": false,
+      "ok": true,
+      "first": "warning[W-UNUSED-VARIABLE]: 局部变量 `t` 声明了但没被读取"
+    },
+    {
+      "case": "IR64_G2_allow_other_vec",
+      "at": "R22",
+      "expected": "allow",
+      "actual": "allow",
+      "eb": false,
+      "ok": true,
+      "first": "warning[W-UNUSED-VARIABLE]: 局部变量 `a` 声明了但没被读取"
+    },
+    {
+      "case": "IR64_G3_allow_qdead_push",
+      "at": "R22",
+      "expected": "allow",
+      "actual": "allow",
+      "eb": false,
+      "ok": true,
+      "first": "warning[W-UNUSED-VARIABLE]: 局部变量 `q` 声明了但没被读取"
+    },
+    {
+      "case": "IR64_H1_allow_reborrow_chain",
+      "at": "R22",
+      "expected": "allow",
+      "actual": "allow",
+      "eb": false,
+      "ok": true,
+      "first": "warning[W-UNUSED-VARIABLE]: 局部变量 `rr` 声明了但没被读取"
+    },
+    {
+      "case": "IR64_H2_allow_push_param",
+      "at": "R22",
+      "expected": "allow",
+      "actual": "allow",
+      "eb": false,
+      "ok": true,
+      "first": "warning[W-UNUSED-VARIABLE]: 局部变量 `a` 声明了但没被读取"
+    },
+    {
+      "case": "IR64_H3_allow_cond_ref",
+      "at": "R22",
+      "expected": "allow",
+      "actual": "allow",
+      "eb": false,
+      "ok": true,
+      "first": ""
+    },
+    {
+      "case": "IR64_YL_allow_veclocal",
+      "at": "R22",
+      "expected": "allow",
+      "actual": "allow",
+      "eb": false,
+      "ok": true,
+      "first": "warning[W-UNUSED-VARIABLE]: 局部变量 `t` 声明了但没被读取"
+    },
+    {
+      "case": "IR65_N3_nested_vec_replace",
+      "at": "R22",
+      "expected": "reject",
+      "actual": "reject",
+      "eb": true,
+      "ok": true,
+      "first": "error[E-BORROW-CONFLICT]: 无法写入 `o.*.i.v`：它正被 `&mut o.i.v.*[…]` 借用"
+    },
+    {
+      "case": "IR65_M1_inner_struct_replace",
+      "at": "R22",
+      "expected": "reject",
+      "actual": "reject",
+      "eb": true,
+      "ok": true,
+      "first": "error[E-BORROW-CONFLICT]: 无法写入 `o.*.i`：它正被 `&mut o.i.v.*[…]` 借用"
+    },
+    {
+      "case": "IR65_M4_outer_struct_replace",
+      "at": "R22",
+      "expected": "reject",
+      "actual": "reject",
+      "eb": true,
+      "ok": true,
+      "first": "error[E-BORROW-CONFLICT]: 无法写入 `o.*`：它正被 `&mut o.i.v.*[…]` 借用"
+    },
+    {
+      "case": "IR65_M3_nested_elem_slot_write",
+      "at": "R22",
+      "expected": "reject",
+      "actual": "reject",
+      "eb": true,
+      "ok": true,
+      "first": "error[E-BORROW-CONFLICT]: 无法写入 `o.*.i.v.ptr.*[…]`：它正被 `&mut o.i.v` 借用"
+    },
+    {
+      "case": "IR65_N6_dyn_index_replace",
+      "at": "R22",
+      "expected": "reject",
+      "actual": "reject",
+      "eb": true,
+      "ok": true,
+      "first": "error[E-BORROW-CONFLICT]: 无法写入 `o.*.i.v`：它正被 `&mut o.i.v.*[…]` 借用"
+    },
+    {
+      "case": "IR65_N7_mut_sv_whole_replace",
+      "at": "R22",
+      "expected": "reject",
+      "actual": "reject",
+      "eb": true,
+      "ok": true,
+      "first": "error[E-BORROW-CONFLICT]: 无法写入 `sv.*`：它正被 `&mut sv.v.*[…]` 借用"
+    },
+    {
+      "case": "IR65_N5_vec_pop",
+      "at": "R22",
+      "expected": "reject",
+      "actual": "reject",
+      "eb": true,
+      "ok": true,
+      "first": "error[E-BORROW-CONFLICT]: 无法写入 `o.*.i.v`：它正被 `&mut o.i.v.*[…]` 借用"
+    },
+    {
+      "case": "IR65_N2_direct_q_replace",
+      "at": "R22",
+      "expected": "reject",
+      "actual": "reject",
+      "eb": true,
+      "ok": true,
+      "first": "error[E-BORROW-CONFLICT]: 无法写入 `o.*.i.v`：它正被 `&mut o.i.v.ptr.*[…].*` 借用"
+    },
+    {
+      "case": "IR65_M5_allow_read_len",
+      "at": "R22",
+      "expected": "allow",
+      "actual": "allow",
+      "eb": false,
+      "ok": true,
+      "first": "warning[W-UNUSED-VARIABLE]: 局部变量 `n` 声明了但没被读取"
+    },
+    {
+      "case": "IR65_M7_allow_qdead_replace",
+      "at": "R22",
+      "expected": "allow",
+      "actual": "allow",
+      "eb": false,
+      "ok": true,
+      "first": "warning[W-UNUSED-VARIABLE]: 局部变量 `q` 声明了但没被读取"
+    },
+    {
+      "case": "IR65_M10_allow_scalar_field_write",
+      "at": "R22",
+      "expected": "allow",
+      "actual": "allow",
+      "eb": false,
+      "ok": true,
+      "first": "warning[W-UNUSED-VARIABLE]: 局部变量 `a` 声明了但没被读取"
+    },
+    {
+      "case": "IR65_M11_allow_qdead_inner_replace",
+      "at": "R22",
+      "expected": "allow",
+      "actual": "allow",
+      "eb": false,
+      "ok": true,
+      "first": "warning[W-UNUSED-VARIABLE]: 局部变量 `q` 声明了但没被读取"
+    },
+    {
+      "case": "IR66_Q2g_enum_A_write_z1",
+      "at": "R22",
+      "expected": "reject",
+      "actual": "reject",
+      "eb": true,
+      "ok": true,
+      "first": "error[E-BORROW-CONFLICT]: 无法写入 `z1`：它正被 `&mut z1` 借用"
+    },
+    {
+      "case": "IR66_Q2k_enum_B_write_z2",
+      "at": "R22",
+      "expected": "reject",
+      "actual": "reject",
+      "eb": true,
+      "ok": true,
+      "first": "error[E-BORROW-CONFLICT]: 无法写入 `z2`：它正被 `&mut z2` 借用"
+    },
+    {
+      "case": "IR66_Q2b_enum_alive_write_z1",
+      "at": "R22",
+      "expected": "reject",
+      "actual": "reject",
+      "eb": true,
+      "ok": true,
+      "first": "error[E-BORROW-CONFLICT]: 无法写入 `z1`：它正被 `&mut z1` 借用"
+    },
+    {
+      "case": "IR66_Q2o_shared_enum_write_z1",
+      "at": "R22",
+      "expected": "reject",
+      "actual": "reject",
+      "eb": true,
+      "ok": true,
+      "first": "error[E-BORROW-CONFLICT]: 无法写入 `z1`：它正被 `&z1` 借用"
+    },
+    {
+      "case": "IR66_Q2e_write_after_last_use",
+      "at": "R22",
+      "expected": "allow",
+      "actual": "allow",
+      "eb": false,
+      "ok": true,
+      "first": ""
+    },
+    {
+      "case": "IR66_Q2p_read_after_last_use",
+      "at": "R22",
+      "expected": "allow",
+      "actual": "allow",
+      "eb": false,
+      "ok": true,
+      "first": ""
+    },
+    {
+      "case": "IR66_Q2n_write_unrelated_z2",
+      "at": "R22",
+      "expected": "allow",
+      "actual": "allow",
+      "eb": false,
+      "ok": true,
+      "first": "warning[W-UNUSED-VARIABLE]: 局部变量 `z2` 声明了但没被读取"
+    },
+    {
+      "case": "IR66_Q2_normal_then_write",
+      "at": "R22",
+      "expected": "allow",
+      "actual": "allow",
+      "eb": false,
+      "ok": true,
+      "first": ""
+    }
+  ],
+  "checks_passed": 225,
+  "checks_total": 225,
   "violations": []
 }

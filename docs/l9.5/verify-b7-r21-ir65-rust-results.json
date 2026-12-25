@@ -1,0 +1,80 @@
+{
+  "IR65_N3_nested_vec_replace.rs": {
+    "rc": 1,
+    "codes": [
+      "E0506"
+    ],
+    "first_error": "error[E0506]: cannot assign to `o.i.v` because it is borrowed"
+  },
+  "IR65_M1_inner_struct_replace.rs": {
+    "rc": 1,
+    "codes": [
+      "E0506"
+    ],
+    "first_error": "error[E0506]: cannot assign to `o.i` because it is borrowed"
+  },
+  "IR65_M4_outer_struct_replace.rs": {
+    "rc": 1,
+    "codes": [
+      "E0506"
+    ],
+    "first_error": "error[E0506]: cannot assign to `*o` because it is borrowed"
+  },
+  "IR65_M3_nested_elem_slot_write.rs": {
+    "rc": 1,
+    "codes": [
+      "E0499"
+    ],
+    "first_error": "error[E0499]: cannot borrow `o.i.v` as mutable more than once at a time"
+  },
+  "IR65_N2_direct_q_replace.rs": {
+    "rc": 1,
+    "codes": [
+      "E0506"
+    ],
+    "first_error": "error[E0506]: cannot assign to `o.i.v` because it is borrowed"
+  },
+  "IR65_N5_vec_pop.rs": {
+    "rc": 1,
+    "codes": [
+      "E0499"
+    ],
+    "first_error": "error[E0499]: cannot borrow `o.i.v` as mutable more than once at a time"
+  },
+  "IR65_N6_dyn_index_replace.rs": {
+    "rc": 1,
+    "codes": [
+      "E0506"
+    ],
+    "first_error": "error[E0506]: cannot assign to `o.i.v` because it is borrowed"
+  },
+  "IR65_N7_mut_sv_whole_replace.rs": {
+    "rc": 1,
+    "codes": [
+      "E0506"
+    ],
+    "first_error": "error[E0506]: cannot assign to `*sv` because it is borrowed"
+  },
+  "IR65_M5_allow_read_len.rs": {
+    "rc": 1,
+    "codes": [
+      "E0502"
+    ],
+    "first_error": "error[E0502]: cannot borrow `o.i.v` as immutable because it is also borrowed as mutable"
+  },
+  "IR65_M7_allow_qdead_replace.rs": {
+    "rc": 0,
+    "codes": [],
+    "first_error": ""
+  },
+  "IR65_M10_allow_scalar_field_write.rs": {
+    "rc": 0,
+    "codes": [],
+    "first_error": ""
+  },
+  "IR65_M11_allow_qdead_inner_replace.rs": {
+    "rc": 0,
+    "codes": [],
+    "first_error": ""
+  }
+}

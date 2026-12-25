@@ -1,0 +1,50 @@
+{
+  "IR66_Q2g_enum_A_write_z1.rs": {
+    "rc": 1,
+    "codes": [
+      "E0506"
+    ],
+    "first_error": "error[E0506]: cannot assign to `z1` because it is borrowed"
+  },
+  "IR66_Q2k_enum_B_write_z2.rs": {
+    "rc": 1,
+    "codes": [
+      "E0506"
+    ],
+    "first_error": "error[E0506]: cannot assign to `z2` because it is borrowed"
+  },
+  "IR66_Q2b_enum_alive_write_z1.rs": {
+    "rc": 1,
+    "codes": [
+      "E0506"
+    ],
+    "first_error": "error[E0506]: cannot assign to `z1` because it is borrowed"
+  },
+  "IR66_Q2o_shared_enum_write_z1.rs": {
+    "rc": 1,
+    "codes": [
+      "E0506"
+    ],
+    "first_error": "error[E0506]: cannot assign to `z1` because it is borrowed"
+  },
+  "IR66_Q2e_write_after_last_use.rs": {
+    "rc": 0,
+    "codes": [],
+    "first_error": ""
+  },
+  "IR66_Q2p_read_after_last_use.rs": {
+    "rc": 0,
+    "codes": [],
+    "first_error": ""
+  },
+  "IR66_Q2n_write_unrelated_z2.rs": {
+    "rc": 0,
+    "codes": [],
+    "first_error": ""
+  },
+  "IR66_Q2_normal_then_write.rs": {
+    "rc": 0,
+    "codes": [],
+    "first_error": ""
+  }
+}
