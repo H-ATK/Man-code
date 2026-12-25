@@ -157,6 +157,13 @@
 - **回归**：`crates/lanc/tests/const_array_len.rs`（17 负例）、`crates/lanc/tests/const_len_expr.rs`（表达式正例 + 22 负例）、`l-types` 单测、`const_eval_ops.rs`/`const_eval_float_cast.rs`（共享语义）、`grammar_contract`（G-S-27..30）。
 - **证据**：`docs/l9.5/gl-11a-const-array-len-2026-12-19.md`、`docs/l9.5/gl-11a-const-len-expr-2026-12-19.md`、21 §253/§254。
 
+## P-211（B7-R18，新 P0/IR-62 候选）：`&mut *vec_get(v,i)` 重借用未挂容器事实 → 容器替换/变更漏报（悬垂/UAF）
+- **缺陷（FN；rustc 拒）**：`let q=&mut *vec_get(sv.v,0)` 后 `sv.v=sb.v`（XA）、`vec_push(sv.v,&mut z2)`（XB）、`z1=6`（XN）、共享 `&*vec_get` 后替换（XAshared）旧均 exit 0；根因：MIR `_8=vec_get(...); _7=ref mut _8.*`——Ref 重借用 **VecGet 临时**；事实 root 落临时 `_8`、ancestors 空，R1/R2/R3「ancestors.first()==容器」全漏。
+- **修**：扫描期 `vecget_temp_origin[temp]=(容器, 元素基 RefBase)`（同 R11 提示）；事实构建时 `Ref` 重借用 `temp.*`（`vecget_temp_origin` 命中）→ 改挂元素基 root + 祖先 `[容器]`；共享自 &mut → soft_shared。
+- **坑**：① 必须在**事实构建**改挂（不是 R7 文案规则）；② 只对 `Ref` 的 place 以 Deref 开头且 root 是 vecget temp 生效；③ 共享重借用也要（XAshared）；④ 动态下标无元素基 → 无 origin（残留）；⑤ XK（q 不再用后 push）应允（NLL；若误拒检查 R1 模式）；⑥ 计数：borrow 87→88、tests 1820、snapshot 1824/6/1818/1820、B2 88、manifest 1820；⑦ 新 P0 待 Lead/independent 登记（暂记 IR-62 候选）；IR-61/60/59/58/57/56/55/54/53/52/48..51 候选待登记；IR-47 已 CLOSED（P26 80d14220/v36）；R23–R28/B7-R1..R18 不进 C+4。
+- **测试**：`vec_get_reborrow_container_mutation_rejected`（4 拒+3 允）；borrow 88/88；closure 7/7；checks ref 32/vec_ 38；dyn_storage 3/3；R-12 11/11（binary sha `B51EE6AF…`）；示例 19 正确；16 套件全绿；clippy 通过。
+- **位置**：`crates/l-borrow/src/check.rs`、`crates/lanc/tests/borrow_soundness.rs`；证据 `docs/l9.5/ir-62-r18-vec-get-reborrow-container-facts-2026-12-25.md`；21 §447；B7 台账 R18。
+
 ## P-210（B7-R17，新 P0/IR-61 候选；IR-58/59/60 同族）：`match` 分支的投影/`vec_get`/聚合并发复制 `&mut`（RB/RC/RF/AG_nested）
 - **缺陷（FN；rustc 拒 E0507/E0382/E0502 类）**：RB `match { 0 => w.r, .. }`（q on w.r）、RC `match { 0 => vec_get(sv.v,0), .. }`、RF `match { 0 => (q,1), .. }`、AG_nested `let t=((q,1),2)` 旧均 exit 0；根因：R14 只覆盖「match 分支具名 &mut 局部 → 内部临时」；P6/R7 只覆盖具名目标/投影字段；内部临时目标（match 结果 `_7`、嵌套聚合 `_4`）与 `vec_get` 临时复制被跳过。
 - **修**：`check_mut_ref_copy_out`：① 内部临时 `&mut` 目标 ← `Use(投影 &mut)` → 拒「到临时」（RB）；② 内部临时聚合（非闭包 env）字段为具名 &mut 局部 → 拒「放进聚合/临时」（RF/AG_nested；`is_closure_env_temp` 排除闭包 env 内层聚合）；③ 具名 `&mut` 目标 ← `Use(vec_get 临时)` → 拒「`Vec<&mut T>`」（RC；`is_vecget_temp` 识别；读/写 `_t.*` 目标非 &mut 不受影响）。

@@ -3513,3 +3513,74 @@ fn match_arm_aggregate_projection_copy_rejected() {
         "fn main() i64 {\n    let mut z1: i64 = 3i64\n    let mut y: i64 = 2i64\n    let mut k: i64 = 0i64\n    let q: &mut i64 = &mut z1\n    let r: &mut i64 = match k {\n        0i64 => &mut *q,\n        _ => &mut y\n    }\n    *r = 6i64\n    *q = 7i64\n    return 0\n}\n",
     );
 }
+
+// ---------------------------------------------------------------- B7-R18（新发现 P0 候选，IR-62 候选）：`&mut *vec_get(v,i)` 重借用未挂容器事实 → 容器替换/变更漏报（悬垂/UAF）
+/// B7-R18（B7 十八轮边界探测；R17 `654dab40` 代码；rustc 1.100.1：元素借用期间替换/变更容器（drop 旧缓冲）→ 拒）：
+/// **经 `&mut *vec_get(v,i)`/`&*vec_get(v,i)` 重借用的元素，必须受容器替换/变更约束**——
+/// - XA `let q: &mut i64 = &mut *vec_get(sv.v,0); sv.v = sb.v; *q=7` → 旧 exit 0（替换释放旧 Vec 缓冲 → q 悬垂/UAF）；
+/// - XB `let q = &mut *vec_get(sv.v,0); vec_push(sv.v, &mut z2); *q=7` → 旧 exit 0（push 重分配 → 悬垂）；
+/// - XAshared `let s: &i64 = &*vec_get(sv.v,0); sv.v = sb.v; *s` → 旧 exit 0（共享悬垂）；
+/// - XN `let q = &mut *vec_get(sv.v,0); z1=6; *q=7` → 旧 exit 0（根写与 q 别名）。
+///
+/// 根因：`&mut *vec_get(...)` 的 MIR 为 `_8 = vec_get(...)`；`_7 = ref mut _8.*`——Ref 重借用的是 **VecGet 临时**，
+/// 事实 root 落临时 `_8`、ancestors 空，未挂元素基/容器 → R1/R2/R3 的「ancestors.first()==容器」规则全部漏掉。
+/// 修：扫描期 `vecget_temp_origin[temp] = (容器根, 元素基 RefBase)`（同 R11 提示）；事实构建时 `Ref` 重借用
+/// VecGet 临时（`temp.*`）→ 改挂元素基 root + 祖先 `[容器]`（同 `&mut *sv.v[0]` R1）；共享重借用自 `&mut`
+/// 基 → soft_shared（XAshared）。
+/// 允许：XL 重借用后正常读写（`*q=7; *q`）；XK `q` 之后不再用、直接 `vec_push`（NLL；q 借用已死）；XM 变更**其它** Vec。
+#[test]
+fn vec_get_reborrow_container_mutation_rejected() {
+    let rej = |name: &str, src: &str, needle: &str| {
+        let s = format!("{HEADER}\n{src}");
+        let (ok, err) = check(name, &s);
+        assert!(!ok, "[{name}] 应被拒绝：\n{s}");
+        assert!(
+            err.contains("E-BORROW-CONFLICT") && err.contains(needle),
+            "[{name}] 应含 E-BORROW-CONFLICT/{needle}：{err}"
+        );
+    };
+    let acc = |name: &str, src: &str| {
+        let s = format!("{HEADER}\n{src}");
+        let (ok, err) = check(name, &s);
+        assert!(ok, "[{name}] 不应被拒绝：{err}\n{s}");
+    };
+    let st = "struct SV {\n    v: Vec<&mut i64>\n}\n";
+    let two = format!("{st}fn main() i64 {{\n    let mut z1: i64 = 3i64\n    let mut z2: i64 = 4i64\n    let mut sb = SV(vec_new())\n    vec_push(sb.v, &mut z2)\n    let mut sv = SV(vec_new())\n    vec_push(sv.v, &mut z1)\n");
+    // XA：替换容器（Drop 旧 Vec）→ 拒
+    rej(
+        "b7r18_vec_get_reborrow_then_replace",
+        &format!("{two}    let q: &mut i64 = &mut *vec_get(sv.v, 0usize)\n    sv.v = sb.v\n    *q = 7i64\n    return 0\n}}\n"),
+        "sv.v",
+    );
+    // XB：vec_push 同一容器（可能重分配）→ 拒
+    rej(
+        "b7r18_vec_get_reborrow_then_push",
+        &format!("{st}fn main() i64 {{\n    let mut z1: i64 = 3i64\n    let mut z2: i64 = 4i64\n    let mut sv = SV(vec_new())\n    vec_push(sv.v, &mut z1)\n    let q: &mut i64 = &mut *vec_get(sv.v, 0usize)\n    vec_push(sv.v, &mut z2)\n    *q = 7i64\n    return 0\n}}\n"),
+        "sv.v",
+    );
+    // XAshared：共享重借用后替换容器 → 拒
+    rej(
+        "b7r18_vec_get_shared_reborrow_then_replace",
+        &format!("{two}    let s: &i64 = &*vec_get(sv.v, 0usize)\n    sv.v = sb.v\n    let t: i64 = *s\n    return t\n}}\n"),
+        "sv.v",
+    );
+    // XN：根写 z1 与 q 别名 → 拒
+    rej(
+        "b7r18_vec_get_reborrow_root_write",
+        &format!("{st}fn main() i64 {{\n    let mut z1: i64 = 3i64\n    let mut sv = SV(vec_new())\n    vec_push(sv.v, &mut z1)\n    let q: &mut i64 = &mut *vec_get(sv.v, 0usize)\n    z1 = 6i64\n    *q = 7i64\n    return 0\n}}\n"),
+        "z1",
+    );
+    // 允许：XL 正常读写；XK q 之后不再用（NLL）直接 push；XM 变更其它 Vec
+    acc(
+        "b7r18_vec_get_reborrow_read_write_allowed",
+        &format!("{st}fn main() i64 {{\n    let mut z1: i64 = 3i64\n    let mut z2: i64 = 4i64\n    let mut sv = SV(vec_new())\n    vec_push(sv.v, &mut z1)\n    vec_push(sv.v, &mut z2)\n    let q: &mut i64 = &mut *vec_get(sv.v, 0usize)\n    *q = 7i64\n    let t: i64 = *q\n    return t\n}}\n"),
+    );
+    acc(
+        "b7r18_vec_get_reborrow_dead_before_push_allowed",
+        &format!("{st}fn main() i64 {{\n    let mut z1: i64 = 3i64\n    let mut z2: i64 = 4i64\n    let mut sv = SV(vec_new())\n    vec_push(sv.v, &mut z1)\n    let q: &mut i64 = &mut *vec_get(sv.v, 0usize)\n    vec_push(sv.v, &mut z2)\n    return 0\n}}\n"),
+    );
+    acc(
+        "b7r18_vec_get_reborrow_other_vec_push_allowed",
+        &format!("{two}    let mut y: i64 = 5i64\n    let q: &mut i64 = &mut *vec_get(sv.v, 0usize)\n    vec_push(sb.v, &mut y)\n    *q = 7i64\n    return 0\n}}\n"),
+    );
+}

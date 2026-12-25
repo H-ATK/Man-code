@@ -782,6 +782,9 @@ fn check_fn(f: &MirFn, types: &TypeTable, diags: &mut Vec<Diagnostic>) {
     let mut scan_ref_base: HashMap<(usize, usize), (u32, RefBase)> = HashMap::new();
     // B7-R11：`vec_get(v, idx)` 在扫描期（程序点）的容器根与元素基 root——用于 `*vec_get(...)` 同元素读与 q 互斥。
     let mut scan_vecget_root: HashMap<(usize, usize), (u32, u32)> = HashMap::new();
+    // B7-R18：`vec_get` 临时局部 → (容器根, 元素基 RefBase)（扫描期程序点）；`&mut *vec_get(v,i)` 重借用
+    // 挂元素基 + 祖先 [容器]（否则容器替换/变更 `sv.v=sb.v`/`vec_push` 漏报 → 悬垂/UAF；XA/XB 旧允 FN）。
+    let mut vecget_temp_origin: HashMap<u32, (u32, RefBase)> = HashMap::new();
     for (bi, block) in f.blocks.iter().enumerate() {
         for (si, stmt) in block.stmts.iter().enumerate() {
             let Statement::Assign { place, value } = stmt else {
@@ -825,6 +828,7 @@ fn check_fn(f: &MirFn, types: &TypeTable, diags: &mut Vec<Diagnostic>) {
                         key.push(Segment::Field(format!("#{i}")));
                         if let Some(hb) = field_base.get(&(vec.local.0, key)) {
                             scan_vecget_root.insert((bi, si), (vec.local.0, hb.root));
+                            vecget_temp_origin.insert(target, (vec.local.0, hb.clone()));
                         }
                     }
                 }
@@ -2404,7 +2408,27 @@ fn check_fn(f: &MirFn, types: &TypeTable, diags: &mut Vec<Diagnostic>) {
                     let mut rewritten = false;
                     // B6-R27：引用局部重赋值多候选（条件写）→ 直接 `*r` 走多基（元素基 + 整引用局部代理）。
                     let mut multi_ref: Option<Vec<RefBase>> = None;
+                    // B7-R18：`&mut *vec_get(v,i)` / `&*vec_get(v,i)`——重借用 VecGet 临时（`_8.*`）：
+                    // q 事实挂元素基 + 祖先 [容器]（同 R1 `&mut *sv.v[0]`）；否则容器替换/变更漏报（XA/XB）。
                     if matches!(b.path.first(), Some(Segment::Deref)) {
+                        if let Some((container, hb)) = vecget_temp_origin.get(&b.root).cloned() {
+                            let rest: Vec<Segment> = b.path[1..].to_vec();
+                            let mut bp = hb.path.clone();
+                            bp.extend(rest);
+                            let mut a = vec![container];
+                            a.extend(hb.ancestors.iter().copied());
+                            b.root = hb.root;
+                            b.path = bp;
+                            b.label = local_name(f, b.root);
+                            anc = a;
+                            rewritten = true;
+                            if orig_kind == BorrowKind::Shared && hb.base_mut {
+                                b.kind = BorrowKind::Mut;
+                                b.soft_shared = true;
+                            }
+                        }
+                    }
+                    if !rewritten && matches!(b.path.first(), Some(Segment::Deref)) {
                         // B6-R20：**引用链解析**——`&mut **r`/`&mut ***r2` 逐层经 `ref_bases` 解到最终基
                         //（`r→r0→x`）；每过一层把该引用局部记入 ancestors（重借用链，创建冲突/读豁免按链）。
                         let mut cur_root = b.root;
