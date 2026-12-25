@@ -4072,3 +4072,77 @@ fn aggregate_construction_move_mut_alias_rejected() {
         &format!("{st}fn main() i64 {{\n    let mut z1: i64 = 3i64\n    let mut v: Vec<&mut i64> = vec_new()\n    vec_push(v, &mut z1)\n    let e: EW3 = EW3::A(WRV(v))\n    let w = match e {{ EW3::A(w) => w, EW3::B(w) => w }}\n    z1 = 5i64\n    return 0\n}}\n"),
     );
 }
+
+// ---------------------------------------------------------------- B7-R25：枚举 payload 派生的嵌套 WRV + vec_get 元素引用（R24 残留 S2b/Q1）事实→代理
+/// B7-R25（B7 二十五轮；R24 `b5a4e039` 代码；补齐 R24 残留 **S2b**；rustc 1.100.1：E0506/E0499 拒）：
+/// `enum EW3{A(WRV),B(WRV)}`（`WRV{v:Vec<&mut i64>}`）；`let mut w=match e{...}` 取 w；`let q=&mut *vec_get(w.v,1)`
+/// 的临时根（`vecget_dyn_origin`）容器=派生聚合 w、扫描快照空 → R24 只把 q 事实 root 改挂 w；写兄弟/同元素根不命中：
+/// - Q1 `q=vec_get(w.v,1); z1=5; *q=7`（写兄弟根 while q live）旧 exit 0（FN；E0506）；
+/// - Q2 `q=vec_get(w.v,0); z1=5; *q=7`（写同元素根 while q live）旧 exit 0（FN；E0506）；
+/// - Q7 `q=vec_get(w.v,1); z2=5; *q=7`（写所借元素根 while q live）旧 exit 0（FN；E0506）；
+///
+/// 修：按容器 w 的当前元素根（holder==w 事实 root）为 q 追加**代理事实** root=z1/z2（holder=q，祖先含 w；仅在多元素根时；
+/// 唯一根由 R23 第二段 root 改挂覆盖）；写 z1/z2 while q live 命中；`*q` 仍允；`vec_push(w.v)` 仍拒（Q11 保持，额外出现
+/// 一条 `&mut y` 自冲突诊断，保守方向；不宣称诊断精简）；q 死/NLL 后代理随 q 结束（Q6 允）。
+///
+/// 允许：Q6 `q=vec_get(w.v,1); *q=7; z1=5`；Q9 仅 `*q=7`；Q10 `*q=7` 后 z1=5；S4 `w` 未使用后 `z1=5`（均 Rust 允）。
+#[test]
+fn enum_payload_nested_wrv_vecget_root_write_rejected() {
+    let rej = |name: &str, src: &str, needle: &str| {
+        let s = format!("{HEADER}\n{src}");
+        let (ok, err) = check(name, &s);
+        assert!(!ok, "[{name}] 应被拒绝：\n{s}");
+        assert!(
+            err.contains("E-BORROW-CONFLICT") && err.contains(needle),
+            "[{name}] 应含 E-BORROW-CONFLICT/{needle}：{err}"
+        );
+    };
+    let acc = |name: &str, src: &str| {
+        let s = format!("{HEADER}\n{src}");
+        let (ok, err) = check(name, &s);
+        assert!(ok, "[{name}] 不应被拒绝：{err}\n{s}");
+    };
+    let st = "struct WRV {\n    v: Vec<&mut i64>\n}\nenum EW3 {\n    A(WRV),\n    B(WRV)\n}\n";
+    let head = "    let mut z1: i64 = 3i64\n    let mut z2: i64 = 4i64\n    let mut v: Vec<&mut i64> = vec_new()\n    vec_push(v, &mut z1)\n    vec_push(v, &mut z2)\n    let e: EW3 = EW3::A(WRV(v))\n    let mut w = match e { EW3::A(w) => w, EW3::B(w) => w }\n";
+    // Q1：q 取元素 1；写兄弟根 z1 while q live → 拒
+    rej(
+        "b7r25_enum_wrv_vecget_sibling_root",
+        &format!("{st}fn main() i64 {{\n{head}    let q: &mut i64 = &mut *vec_get(w.v, 1usize)\n    z1 = 5i64\n    *q = 7i64\n    return 0\n}}\n"),
+        "z1",
+    );
+    // Q2：q 取元素 0；写同元素根 z1 while q live → 拒
+    rej(
+        "b7r25_enum_wrv_vecget_same_elem_root",
+        &format!("{st}fn main() i64 {{\n{head}    let q: &mut i64 = &mut *vec_get(w.v, 0usize)\n    z1 = 5i64\n    *q = 7i64\n    return 0\n}}\n"),
+        "z1",
+    );
+    // Q7：q 取元素 1；写所借元素根 z2 while q live → 拒
+    rej(
+        "b7r25_enum_wrv_vecget_elem_root",
+        &format!("{st}fn main() i64 {{\n{head}    let q: &mut i64 = &mut *vec_get(w.v, 1usize)\n    z2 = 5i64\n    *q = 7i64\n    return 0\n}}\n"),
+        "z2",
+    );
+    // Q11：取 w 后 q=vec_get(w.v,0)；vec_push(w.v,&mut y) while q → 拒（回归保持）
+    rej(
+        "b7r25_enum_wrv_vecget_push_while_q",
+        &format!("{st}fn main() i64 {{\n    let mut z1: i64 = 3i64\n    let mut y: i64 = 5i64\n    let mut v: Vec<&mut i64> = vec_new()\n    vec_push(v, &mut z1)\n    let e: EW3 = EW3::A(WRV(v))\n    let mut w = match e {{ EW3::A(w) => w, EW3::B(w) => w }}\n    let q: &mut i64 = &mut *vec_get(w.v, 0usize)\n    vec_push(w.v, &mut y)\n    *q = 7i64\n    return 0\n}}\n"),
+        "w.v",
+    );
+    // 允许：Q9 仅 *q；Q10 *q 后 z1=5；Q6 *q 后 z1=5（同 Q10）；S4 w 未使用后 z1=5
+    acc(
+        "b7r25_enum_wrv_vecget_q_only_allowed",
+        &format!("{st}fn main() i64 {{\n{head}    let q: &mut i64 = &mut *vec_get(w.v, 1usize)\n    *q = 7i64\n    return 0\n}}\n"),
+    );
+    acc(
+        "b7r25_enum_wrv_vecget_q_dead_then_root_allowed",
+        &format!("{st}fn main() i64 {{\n{head}    let q: &mut i64 = &mut *vec_get(w.v, 1usize)\n    *q = 7i64\n    z1 = 5i64\n    return 0\n}}\n"),
+    );
+    acc(
+        "b7r25_enum_wrv_unused_root_write_allowed",
+        &format!("{st}fn main() i64 {{\n{head}    z1 = 5i64\n    return 0\n}}\n"),
+    );
+    acc(
+        "b7r25_enum_wrv_vecget_sibling_after_q_dead_allowed",
+        &format!("{st}fn main() i64 {{\n{head}    let q: &mut i64 = &mut *vec_get(w.v, 0usize)\n    *q = 7i64\n    z2 = 5i64\n    return 0\n}}\n"),
+    );
+}

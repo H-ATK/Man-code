@@ -3100,13 +3100,52 @@ fn check_fn(f: &MirFn, types: &TypeTable, diags: &mut Vec<Diagnostic>) {
         // 后处理（R24）：`vec_get(w.v, i)` 的临时根（`vecget_dyn_origin` 键）且容器是派生聚合 h、扫描快照为空
         // （嵌套 WRV 的 `w.v` 元素基未建）→ 引用事实改挂 root=h + 祖先 [h]（w 的事实经祖先链保活；`vec_push(w.v)`
         // 与写被借根 z1 都能命中；S2b/S3b 旧允 FN）。
-        for fc in facts.iter_mut() {
+        // R25：枚举 payload 派生聚合（w=WRV）的嵌套 Vec 元素基未进扫描快照 → 上面只把 q 事实改挂 root=w；
+        // 写兄弟/同元素根 z1/z2（Q1/Q2/Q7）仍不命中。按容器 w 的当前元素根（holder==w 的事实 root）为 q
+        // 追加**代理事实** root=z1/z2（holder=q，祖先含 w）——`z1/z2=5` while q live 命中；`*q` 仍允（多持有者事实）；
+        // `vec_push(w.v)` 仍由原 root=w 事实命中；q 死/NLL 后代理随 q 结束（Q6 允）。
+        let mut holder_roots: std::collections::HashMap<u32, Vec<u32>> =
+            std::collections::HashMap::new();
+        for fc in facts.iter() {
+            if let Some(h) = fc.holder {
+                if fc.root != h {
+                    holder_roots.entry(h).or_default().push(fc.root);
+                }
+            }
+        }
+        let mut proxies: Vec<(usize, Borrow)> = Vec::new();
+        for (idx, fc) in facts.iter_mut().enumerate() {
             let t = fc.root;
             if let Some((cont, _, bases)) = vecget_dyn_origin.get(&t) {
                 if derived.contains(cont) && bases.is_empty() {
                     fc.ancestors.push(*cont);
                     fc.root = *cont;
                     fc.label = local_name(f, *cont);
+                    // 仅**多元素根**（holder_base 歧义）才需代理；唯一根时下方第二段已把 q 事实 root 改挂到该根
+                    //（再加代理会重复事实并在 push/&mut y 处产生多余自冲突诊断）。
+                    if let Some(rs) = holder_roots.get(cont).filter(|rs| rs.len() > 1) {
+                        for r in rs.iter().copied() {
+                            if r == *cont {
+                                continue;
+                            }
+                            let mut nf = fc.clone();
+                            nf.root = r;
+                            nf.path = Vec::new();
+                            nf.label = local_name(f, r);
+                            proxies.push((idx, nf));
+                        }
+                    }
+                }
+            }
+        }
+        for (orig, nf) in proxies {
+            let id = facts.len();
+            facts.push(nf);
+            for stmts in stmt_new.iter_mut() {
+                for st in stmts.iter_mut() {
+                    if st.contains(&orig) {
+                        st.push(id);
+                    }
                 }
             }
         }

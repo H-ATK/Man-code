@@ -19,7 +19,7 @@ z1 = 5i64                        // o 仍持有 &mut z1 → rustc E0506；旧 ex
 - **S3b** `enum EW3{A(WRV),B(WRV)}`（`WRV{v:Vec<&mut i64>}`）；取 w 后 `q=&mut *vec_get(w.v,0); vec_push(w.v,&mut y); *q=7` → 旧 exit 0（FN；rustc E0499：`w.v` 被 q 借用期间再 push）。
 - **根因**：① R23 重挂只覆盖 `EnumPayload` 目标与 `Use` 移动链；**`Aggregate` 构造（`O(w)`/`(w,1)`）** 把 w 搬入 o 后事实 holder=w 随 w 结束，o 未继承；② `vec_get(w.v,i)` 的临时根（`vecget_dyn_origin`）容器是派生聚合 w、嵌套 `w.v` 元素基快照为空 → 引用事实 root=临时（未挂 w），`vec_push(w.v)` 不命中。
 - **保持/回归**：S6f 直接 `O(WR(&mut z1)); z1=5; *o.w.r=7` 拒（旧拒；R18/pass_edges 保持）；S6g 直接 O 后 `*o.w.r=7; z1=5` 允；S2c `&mut *w.v[1]; z1=5` 拒（R23 直接下标保持）；S1 WR2 两字段、S5 元组 payload 拒（R23 保持）；S7 `w2=w` 拒（R18 保持）；S8 `EW::B` 写无关 z1 允；S4 `WRV` 取 w 未使用后 `z1=5` 允（与 Rust 一致：w 未被借用到写点）；S6b `O(w)` 后 o 未使用 `z1=5` 允（Rust 允）。
-- **残留 FN（未修；诚实）**：**S2b** `let mut w=match...; q=&mut *vec_get(w.v,1); z1=5; *q=7` 仍允（rustc E0506）——`vec_get` 临时事实在 NLL 下未保活 w 的根事实（w 写点前已不活跃，`anc_live` 未覆盖）；记 **R25 候选/IR-68 边界**，不进本测试。
+- **残留 FN（R25 已修）**：**S2b** `let mut w=match...; q=&mut *vec_get(w.v,1); z1=5; *q=7` 在 R24 仍允（rustc E0506）——`vec_get` 临时事实在 NLL 下未保活 w 的根事实；**R25 以 q 代理事实修复（Q1/Q2/Q7 拒；IR-69 候选）**；R24 测试仍不纳入 S2b（保持当轮范围）。
 
 ## 2. 修（`crates/l-borrow/src/check.rs`）
 1. **Aggregate 构造重挂**：R23 的 moved/derived 扫描扩展到 `Rvalue::Aggregate` 聚合目标（`local_is_aggregate`）——把 holder ∈ sources（字段操作数及其 moved 源）的事实改挂到目标 `o`（`ancestors.push(old)`；重算 `holder_base`；`derived.insert(o)`）；`O(w)`/`(w,1)` 后 o 继承 &mut 根事实（S6/S6c/S6d；o 未使用/死后按 NLL 放行 S6b/S6e）。
