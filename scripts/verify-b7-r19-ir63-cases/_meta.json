@@ -1,0 +1,47 @@
+[
+  {
+    "name": "YA_dyn_replace_while_q",
+    "kind": "reject",
+    "role": "IR-63/R19 YA: dynamic idx q; sv.v=nv (replace frees buffer -> dangling)"
+  },
+  {
+    "name": "YB_dyn_push_while_q",
+    "kind": "reject",
+    "role": "IR-63/R19 YB: dynamic idx q; vec_push (realloc -> dangling)"
+  },
+  {
+    "name": "YC_dyn_root_write_z2",
+    "kind": "reject",
+    "role": "IR-63/R19 YC: dynamic idx (0/1) q; z2=6 (q may point z2)"
+  },
+  {
+    "name": "YD_const_idx0_write_z2_allow",
+    "kind": "allow",
+    "role": "IR-63/R19 YD: idx constant 0; z2=6 is safe sequential write (Man push-after-root-write semantics; not rejected)"
+  },
+  {
+    "name": "YL_dyn_normal_rw_allow",
+    "kind": "allow",
+    "role": "IR-63/R19 YL: dynamic q normal read/write *q=7; *q"
+  },
+  {
+    "name": "YM_dyn_other_vec_allow",
+    "kind": "allow",
+    "role": "IR-63/R19 YM: dynamic q; mutate other Vec"
+  },
+  {
+    "name": "YN_dyn_q_unused_push_allow",
+    "kind": "allow",
+    "role": "IR-63/R19 YN: dynamic q unused after; direct vec_push (NLL)"
+  },
+  {
+    "name": "YD2_cond_always0_write_z2",
+    "kind": "residual_yd",
+    "role": "IR-63 residual YD variant: idx conditional always 0 (non-straight block); z2=6; R18/R19 allow (FN); Rust E0506; R1 K4 control rejects"
+  },
+  {
+    "name": "R1_K4_q0_write_z2_control",
+    "kind": "reject_control",
+    "role": "R1 K4 control: direct q=&mut *sv.v[0]; z2=6; R18/R19 reject; Rust E0506"
+  }
+]

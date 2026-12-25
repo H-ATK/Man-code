@@ -443,3 +443,7 @@ powershell -NoProfile -ExecutionPolicy Bypass -File scripts\install-verify-artif
 ### 5.21bh B7 R1–R18/IR-48..62 证据（2026-12-25 09:2x；task-72；P27/v38 对齐）
 
 - `verify-b7-r1-r18-ir48-62-repro-2026-12-25.{md,json}`、`verify-b7-r12-rounds.json`、`verify-b7-{r23-ir43,r24-r26,r27,r28}-regression.json`、`verify-b7-rust-results.json`、`verify-b7-r1-r18-gate-ci-data.json`；raw `Man大文件/b7-r1-r18-verify-2026-12-25/`；`scripts/verify-b7-*`。54 探针×19 构建 195/195；R28 FN 34+FP 2→R18 全修；Rust 40（20 拒/20 允）；R-12 10 构建 11/11；R23–R28 回归；18 门/CI/回填/范围；P27 b4dd78e5/D190/v38：IR-48..62 CLOSED；R19 WIP/IR-63 未审；C+4 冻结；不代签；L2。
+
+### 5.21bi B7 R19/IR-63 证据（2026-12-25 12:0x；task-75；P28/D198 对齐）
+
+- `verify-b7-r19-ir63-repro-2026-12-25.{md,json}`、`verify-b7-r19-rust-results.json`、`verify-b7-r19-r12-{r18,r19}.json`、`verify-b7-r19-{r23-ir43,r24-r26,r27,r28,r18}-regression.json`；raw `Man大文件/b7-r19-verify-2026-12-25/`；`scripts/verify-b7-r19-*`。R19 部分修复（YA/YB/YC 3/3 拒；YD 残留 FN：R18/R19 允 vs Rust E0506；R1 K4/YC 拒）；YL/YM/YN 允；IR-63 OPEN；无 v40；R20 必做 YD；R-12 11/11；R23–R28 + B7 54 探针回归；R19 borrow 89/1821；CI 51700005618 + 回填 6ae72c4c；P28 92502d10/D198；C+4 冻结；不代签；L2。

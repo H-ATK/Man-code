@@ -1,0 +1,440 @@
+{
+  "schema": "man-verify-b7-r19-ir63-repro-final/v1",
+  "at": "2026-12-25T12:0x+08:00",
+  "task": "task-75 (verify-release); B7 R19 / IR-63 [P0] independent reproduction (R18 baseline -> R19 partial fix; YD residual FN)",
+  "ir_status": "IR-63 [P0] OPEN (R19 partial fix; YD residual FN); P28 92502d10 / D198 / D191 / v39 (63/CLOSED 46/OPEN 8; P0 4: IR-01/02/03/63; P2 4); NO v40; R20 must fix YD; verify does not close/sign off; R20 WIP not in scope",
+  "p28_d198_alignment": {
+    "p28": "independent P28 92502d10: R19 partial fix; YA/YB/YC 3/3 R18 allow -> R19 reject; YL/YM/YN 3/3 allow; R18 const XA/XB/XAshared/XN keep reject; R-12 11/11; R23-R28 keep; gate/CI/backfill/scope/tests verified; YD still exit0 at R18/R19 (residual FN); YD vs Rust E0506 / R1 K4 reject / YC reject; R19 report YD safe-sequential claim invalid; IR-63 OPEN; no v40; v39 unchanged; R20 must fix YD",
+    "d198": "Lead D198: R19 partial fix; IR-63 OPEN [P0]; YD residual FN; no v40; R20 must fix YD (const/dynamic/non-straight-block; align R1 K4/Rust/YC); R19 report/allow4 wording corrected; R20 WIP unreviewed; verify/docs align",
+    "verify": "verify confirms: R18 FN 3 (YA/YB/YC) + extra YD2 (conditional always 0) -> R19 rejects YA/YB/YC + YD2; YD (const idx 0) R18 allow, R19 allow = residual FN; Rust E0506 for YD/YD2/K4/YC; R1 K4 control rejects at R18/R19; YL/YM/YN allow; IR-63 OPEN; R19 partial; no v40"
+  },
+  "builds": {
+    "r19": {
+      "path": "C:\\tmp\\ir63-R19-target\\debug\\lanc.exe",
+      "sha256": "268898488857900b07712b3096e3eece384a5e61432208e840f05a3b99d675c3",
+      "bytes": 8105472,
+      "mtime": "2026-12-25T11:48:28",
+      "commit": "aa2cdc55",
+      "source": "git archive aa2cdc55; cargo build --offline -p lanc; temp target C:/tmp/ir63-R19-target"
+    },
+    "r18": {
+      "path": "C:\\tmp\\ir63-R18-target\\debug\\lanc.exe",
+      "sha256": "c047f8e9ea7c3b2e8d1a3a6218a8795499ae3090c563004029ea8882ba4af543",
+      "bytes": 8089600,
+      "mtime": "2026-12-25T11:49:10",
+      "commit": "9cc3add2",
+      "source": "git archive 9cc3add2; cargo build --offline -p lanc; temp target C:/tmp/ir63-R18-target"
+    },
+    "not_used": "target/debug/lanc.exe (R20 WIP; not used); P28 independent builds R19 E68F197D…/R18 038B853B… reference only"
+  },
+  "cases": {
+    "total": 9,
+    "kinds": {
+      "reject": 3,
+      "reject_extra": 1,
+      "residual_yd": 1,
+      "allow": 3,
+      "reject_control": 1
+    },
+    "sha256": {
+      "YB_dyn_push_while_q.man": "34424fd2bd792072b125b97fefda08ebc6a424ab6ea04e6b6974aaf9682020c3",
+      "YD_const_idx0_write_z2_allow.man": "30c199483a2b7787cf224060f5b1833854c1e678fc1940d47b779bbbf23a6c0c",
+      "YA_dyn_replace_while_q.man": "97414b7affb883e959f3f05f39c0afdcc7c48c4e914d6d0664154e212e1ff408",
+      "YM_dyn_other_vec_allow.man": "a967a3cdd91827194f9cb408ec82a94ed83c8c2ecbb14995b1dfa59a1eb05ff2",
+      "YD2_cond_always0_write_z2.man": "d4b03176f3db458a78340299d4bf10a732f17396feac7d8c1d2cb7aa7eb9da97",
+      "YL_dyn_normal_rw_allow.man": "f4c67e3d8d1a6df0478c7a5fbab121b48119ce3f83e493e5c7d90b6e7755f60c",
+      "YC_dyn_root_write_z2.man": "f57e5359f2e6d36ec6f656909add583f32d8e76fd476d008a730eb50ea47cda0",
+      "R1_K4_q0_write_z2_control.man": "1d078ced9e08e2d0040ba09c36b7daa1f191d283400d60f60e438bc6d6d18516",
+      "YN_dyn_q_unused_push_allow.man": "9d68d19c04c4bbce31ece404d182a508d64056420ae9a0b81d9d444f0e2e4466"
+    },
+    "dir": "scripts/verify-b7-r19-ir63-cases",
+    "rust_cases": "scripts/verify-b7-r19-ir63-rust-cases (9)",
+    "rust_results": "docs/l9.5/verify-b7-r19-rust-results.json"
+  },
+  "ir63_probes": {
+    "R18_baseline": [
+      {
+        "name": "YA_dyn_replace_while_q",
+        "kind": "reject",
+        "actual": "allow",
+        "first": ""
+      },
+      {
+        "name": "YB_dyn_push_while_q",
+        "kind": "reject",
+        "actual": "allow",
+        "first": ""
+      },
+      {
+        "name": "YC_dyn_root_write_z2",
+        "kind": "reject",
+        "actual": "allow",
+        "first": ""
+      },
+      {
+        "name": "YD_const_idx0_write_z2_allow",
+        "kind": "residual_yd",
+        "actual": "allow",
+        "first": ""
+      },
+      {
+        "name": "YD2_cond_always0_write_z2",
+        "kind": "reject_extra",
+        "actual": "allow",
+        "first": ""
+      },
+      {
+        "name": "YL_dyn_normal_rw_allow",
+        "kind": "allow",
+        "actual": "allow",
+        "first": "warning[W-UNUSED-VARIABLE]: 局部变量 `t` 声明了但没被读取"
+      },
+      {
+        "name": "YM_dyn_other_vec_allow",
+        "kind": "allow",
+        "actual": "allow",
+        "first": ""
+      },
+      {
+        "name": "YN_dyn_q_unused_push_allow",
+        "kind": "allow",
+        "actual": "allow",
+        "first": "warning[W-UNUSED-VARIABLE]: 局部变量 `q` 声明了但没被读取"
+      },
+      {
+        "name": "R1_K4_q0_write_z2_control",
+        "kind": "reject_control",
+        "actual": "reject",
+        "first": "error[E-BORROW-CONFLICT]: 无法写入 `z2`：它正被 `&mut z2` 借用"
+      }
+    ],
+    "R19": [
+      {
+        "name": "YA_dyn_replace_while_q",
+        "kind": "reject",
+        "actual": "reject",
+        "first": "error[E-BORROW-CONFLICT]: 无法写入 `sv.v`：它正被 `&mut sv.v.*[…]` 借用"
+      },
+      {
+        "name": "YB_dyn_push_while_q",
+        "kind": "reject",
+        "actual": "reject",
+        "first": "error[E-BORROW-CONFLICT]: 无法写入 `sv.v`：它正被 `&mut sv.v.*[…]` 借用"
+      },
+      {
+        "name": "YC_dyn_root_write_z2",
+        "kind": "reject",
+        "actual": "reject",
+        "first": "error[E-BORROW-CONFLICT]: 无法写入 `z2`：它正被 `&mut z2` 借用"
+      },
+      {
+        "name": "YD_const_idx0_write_z2_allow",
+        "kind": "residual_yd",
+        "actual": "allow",
+        "first": ""
+      },
+      {
+        "name": "YD2_cond_always0_write_z2",
+        "kind": "reject_extra",
+        "actual": "reject",
+        "first": "error[E-BORROW-CONFLICT]: 无法写入 `z2`：它正被 `&mut z2` 借用"
+      },
+      {
+        "name": "YL_dyn_normal_rw_allow",
+        "kind": "allow",
+        "actual": "allow",
+        "first": "warning[W-UNUSED-VARIABLE]: 局部变量 `t` 声明了但没被读取"
+      },
+      {
+        "name": "YM_dyn_other_vec_allow",
+        "kind": "allow",
+        "actual": "allow",
+        "first": ""
+      },
+      {
+        "name": "YN_dyn_q_unused_push_allow",
+        "kind": "allow",
+        "actual": "allow",
+        "first": "warning[W-UNUSED-VARIABLE]: 局部变量 `q` 声明了但没被读取"
+      },
+      {
+        "name": "R1_K4_q0_write_z2_control",
+        "kind": "reject_control",
+        "actual": "reject",
+        "first": "error[E-BORROW-CONFLICT]: 无法写入 `z2`：它正被 `&mut z2` 借用"
+      }
+    ],
+    "R19_verdict": {
+      "r18_baseline_fn": [
+        "YA_dyn_replace_while_q",
+        "YB_dyn_push_while_q",
+        "YC_dyn_root_write_z2"
+      ],
+      "r18_baseline_fn_count": 3,
+      "r18_baseline_extra_fn": [
+        "YD2_cond_always0_write_z2"
+      ],
+      "r18_baseline_residual_yd": [
+        "YD_const_idx0_write_z2_allow"
+      ],
+      "r19_reject3_fixed": true,
+      "r19_extra_yd2_fixed": true,
+      "r19_allow3": true,
+      "r19_yd_residual": true,
+      "r19_yd_residual_cases": [
+        "YD_const_idx0_write_z2_allow"
+      ],
+      "r19_k4_control_reject": true,
+      "ir63_reproduced": true,
+      "r19_partial_fix": true,
+      "yd_residual_fn": true,
+      "ir63_closed": false,
+      "signoff": false,
+      "note": "R19 fixes YA/YB/YC and extra YD2 (conditional idx always 0); YD (const idx 0) remains allow on R18 and R19 = residual FN; Rust E0506; R1 K4 control rejects on R18/R19; YC rejects; IR-63 stays OPEN; R20 must fix YD (P28/D198)"
+    },
+    "note": "R18 FN3 (YA/YB/YC) + extra YD2; R19 fixes YA/YB/YC + YD2; YD const id 0 remains allow R18/R19 = residual FN; R1 K4 control rejects R18/R19; YL/YM/YN allow; R19 report YD safe-sequential claim invalid (P28/D198)"
+  },
+  "rust": {
+    "total": 9,
+    "reject_rc1": 6,
+    "allow_rc0": 3,
+    "cases": {
+      "YA_dyn_replace_while_q.rs": {
+        "rc": 1,
+        "codes": [
+          "E0506"
+        ],
+        "first": "error[E0506]: cannot assign to `sv.v` because it is borrowed"
+      },
+      "YB_dyn_push_while_q.rs": {
+        "rc": 1,
+        "codes": [
+          "E0499"
+        ],
+        "first": "error[E0499]: cannot borrow `sv.v` as mutable more than once at a time"
+      },
+      "YC_dyn_root_write_z2.rs": {
+        "rc": 1,
+        "codes": [
+          "E0506"
+        ],
+        "first": "error[E0506]: cannot assign to `z2` because it is borrowed"
+      },
+      "YD_const_idx0_write_z2_allow_manonly.rs": {
+        "rc": 1,
+        "codes": [
+          "E0506"
+        ],
+        "first": "error[E0506]: cannot assign to `z2` because it is borrowed"
+      },
+      "YL_dyn_normal_rw_allow.rs": {
+        "rc": 0,
+        "codes": [],
+        "first": ""
+      },
+      "YM_dyn_other_vec_allow.rs": {
+        "rc": 0,
+        "codes": [],
+        "first": ""
+      },
+      "YN_dyn_q_unused_push_allow.rs": {
+        "rc": 0,
+        "codes": [],
+        "first": ""
+      },
+      "YD2_cond_always0_write_z2.rs": {
+        "rc": 1,
+        "codes": [
+          "E0506"
+        ],
+        "first": "error[E0506]: cannot assign to `z2` because it is borrowed"
+      },
+      "R1_K4_q0_write_z2_control.rs": {
+        "rc": 1,
+        "codes": [
+          "E0506"
+        ],
+        "first": "error[E0506]: cannot assign to `z2` because it is borrowed"
+      }
+    },
+    "note": "Rust 1.100.1: YA E0506 sv.v; YB E0499; YC E0506 z2; YD E0506 z2; YD2 E0506 z2; R1 K4 E0506 z2; YL/YM/YN rc0. YD Rust E0506 confirms YD residual FN (Man R18/R19 allow); YD Man-only safe-sequential claim invalid (P28/D198)"
+  },
+  "regressions": {
+    "r19_borrow_soundness": "89 passed; 0 failed; 0 ignored (16.29s) on R19 rebuild; total tests 1821; IR-63 test 3 reject+3 allow (no YD)",
+    "r12": {
+      "R18": {
+        "fn_unsound_accept": 0,
+        "total": 11,
+        "all_correct": true,
+        "mismatch": 0,
+        "correct": 11,
+        "fp_false_reject": 0
+      },
+      "R19": {
+        "fn_unsound_accept": 0,
+        "total": 11,
+        "all_correct": true,
+        "mismatch": 0,
+        "correct": 11,
+        "fp_false_reject": 0
+      }
+    },
+    "r23_ir43_on_r19": {
+      "c1_c2_c3": "reject",
+      "l1": "reject",
+      "controls": "ok",
+      "ir43_reproduced": false
+    },
+    "r24_r26_on_r19": {
+      "r25_nine_reject": true,
+      "controls_13": true,
+      "r24_regression": true,
+      "n5_fixed_4": true
+    },
+    "r27_on_r19": {
+      "five_reject": true,
+      "allow5": true,
+      "m1c": "CONSERVATIVE_FP_AS_DOCUMENTED",
+      "q_live_reassign": "CONSERVATIVE_REJECT"
+    },
+    "r28_on_r19": {
+      "required8": true,
+      "extra2": true,
+      "old_z": "AS_EXPECTED",
+      "controls4": true,
+      "old_z_cond": true
+    },
+    "r18_b7_probes_on_r19": {
+      "total": 54,
+      "ok": 54,
+      "mismatches": 0
+    },
+    "note": "54 B7 R1-R18 probes on R19 all match R18 expectations (54/54); R-12 11/11 R18/R19; R23-R28 regressions pass; R19 borrow 89/89; total 1821"
+  },
+  "gate_ci_scope": {
+    "commit": "aa2cdc55",
+    "backfill": "6ae72c4c",
+    "gate": {
+      "window": "08:54:09-09:13:13",
+      "elapsed_s": 1144.4,
+      "result": "1821 passed/0 failed/6 ignored/146 lines; QEMU 8/8; TOTAL 34/0; QUALITY GATE PASSED; EVIDENCE COUNTS OK; docs Step PASS; exit 0",
+      "note": "attempt1 pass; gate window included Lead D190/token-slim/docs WIP (non-silent record; P28 note)"
+    },
+    "evidence_counts": {
+      "tests": 1825,
+      "ignored": 6,
+      "cargo_passed": 1819,
+      "gate_expected": 1821
+    },
+    "tests_total": 1821,
+    "borrow_soundness": 89,
+    "ci": {
+      "run": 51700005618,
+      "head": "aa2cdc55",
+      "workflow": "ci",
+      "status": "completed/success",
+      "jobs": [
+        "linux-full",
+        "windows-latest",
+        "ubuntu-24.04-arm",
+        "ubuntu-latest"
+      ],
+      "jobs_all_success": true,
+      "only_ci": true,
+      "release_triggered": false,
+      "releases": 0
+    },
+    "backfill_check": {
+      "commit": "6ae72c4c",
+      "files": 8,
+      "docs_only": true,
+      "crates_or_ci_files": [],
+      "note": "HANDOFF/KNOWN_PITFALLS/ir-63 r19 doc/B7 ledger/manifest/Gate/17/21; none crates/CI/scripts"
+    },
+    "scope": {
+      "crates_files": [
+        "crates/l-borrow/src/check.rs",
+        "crates/lanc/tests/borrow_soundness.rs"
+      ],
+      "insertions": 136,
+      "deletions": 2,
+      "commit_files": 12,
+      "only_check_borrow": true,
+      "tests_added": 1,
+      "borrow_88_to_89": true,
+      "total_1820_to_1821": true
+    },
+    "verify_note": "R19 gate not rerun by verify (no gate/lock; R20 WIP candidate build); verified via R19 doc/21/ledger + CI API run/jobs/releases + backfill stat/docs-only + git scope; R19 tests rerun 89/89; R-12/regressions independently rerun"
+  },
+  "c4_d197_d198": {
+    "c4": "pinned 7539ff37 is ancestor of R19 aa2cdc55; R19 is NOT ancestor of 7539ff37 -> C+4 does NOT contain R23-R28/B7 R1-R19; C+4 frozen/archived/not accepted/no rebuild/no release/final DEFERRED (D178); C+5=A; C+3/C+2 untouched; R20 HOLD",
+    "c4_ancestry": {
+      "c4_ancestor_of_R19": true,
+      "R19_ancestor_of_c4": false
+    },
+    "d193_d196": "record only (Pure+Windows dual boot; Pure drivers/WiFi/BT/2D canvas design v0.1; not implemented/frozen); not part of task-75",
+    "d197": "resume all work; R19 closed; R20 WIP; B7 R20-R40 resumed; verify/docs/repair/P28 resumed",
+    "d198": "P28 92502d10: IR-63 OPEN; R19 partial; YD residual FN; no v40; R20 must fix YD; R20 WIP unreviewed"
+  },
+  "verdict": {
+    "ir63_closed": false,
+    "v40": false,
+    "v39": "63/CLOSED 46/OPEN 8; P0 4: IR-01/02/03/63; P2 4",
+    "r18_fn": [
+      "YA_dyn_replace_while_q",
+      "YB_dyn_push_while_q",
+      "YC_dyn_root_write_z2"
+    ],
+    "r18_extra_fn": [
+      "YD2_cond_always0_write_z2"
+    ],
+    "r18_residual_yd": [
+      "YD_const_idx0_write_z2_allow"
+    ],
+    "r19_reject3_fixed": true,
+    "r19_extra_yd2_fixed": true,
+    "r19_allow3": true,
+    "r19_yd_residual": true,
+    "r19_k4_control_reject": true,
+    "ir63_reproduced": true,
+    "r19_partial_fix": true,
+    "yd_residual_fn": true,
+    "r19_borrow": 89,
+    "r19_total_tests": 1821,
+    "r12_11_11": true,
+    "r23_r28_regression_ok": true,
+    "r18_b7_probes_54_54": true,
+    "r19_gate_ci_backfill_scope_ok": true,
+    "rust_total": 9,
+    "rust_reject": 6,
+    "rust_allow": 3,
+    "signoff": false
+  },
+  "evidence": {
+    "archive": "Man大文件/b7-r19-verify-2026-12-25/ (R18+R19 rebuilds, cases 9, rust-cases 9, JSONs, logs, SHA256SUMS)",
+    "docs": [
+      "docs/l9.5/verify-b7-r19-ir63-repro-2026-12-25.{md,json}",
+      "docs/l9.5/verify-b7-r19-rust-results.json",
+      "docs/l9.5/verify-b7-r19-r12-{r18,r19}.json",
+      "docs/l9.5/verify-b7-r19-{r23-ir43,r24-r26,r27,r28,r18}-regression.json"
+    ],
+    "scripts": [
+      "scripts/verify-b7-r19-ir63-repro.ps1",
+      "scripts/verify-b7-r19-ir63-cases/ (9)",
+      "scripts/verify-b7-r19-ir63-rust-cases/ (9)"
+    ]
+  },
+  "limits": [
+    "R18/R19 temp debug rebuilds (sha differ from gate builds; annotated); target/debug (R20 WIP) not used; R19 gate not rerun by verify (no gate/lock); verified via report/21/ledger + CI API + backfill + git scope; R19 tests rerun 89/89; R-12/regressions rerun; Rust equivalents (vec_get mapped to Vec index; YD/YB etc.)",
+    "Representative probes: 9 IR-63 cases (YA/YB/YC; YD const0; YD2 cond-always-0; YL/YM/YN; R1 K4 control); R19 report/test have 3 reject+3 allow (no YD); YD2 is verify extra variant; YD residual confirmed (const idx 0); P28 YD pattern (idx conditionally always 0 / non-straight) residual also; R1 K4/YC/Rust alignment confirmed",
+    "R19 report YD safe-sequential claim invalid (P28/D198); R19 allow4 only R19 behavior; corrected in this report; no new IR (YD in IR-63 family)",
+    "R18/R19 gate window included other work (non-silent; P28 note); single run; not fuzz/physical; R20 WIP/IR-64 not audited; GAP-03/GL-11c/GAP-07/25 OPEN; no release/P0 no waiver/L2"
+  ],
+  "pending": [
+    "IR-63 OPEN; R20 must fix YD (const/dynamic/non-straight-block; align R1 K4/Rust/YC); no v40; R20 WIP unreviewed; P29 R20-R24 pending",
+    "B7 R20-R40 resumed; R20+ verification another batch",
+    "C+4 frozen/archived (D178; C+5=A); D193-D196 design v0.1 not in scope; D197 resume; D198 alignment",
+    "D179/D180/GAP-35 OPEN; D185/D186 record only; repair task-62 pending; GAP-03/GL-11c/GAP-07/25 OPEN; R20 HOLD; no release/P0 no waiver/L2",
+    "verify does not close/sign off IR-63"
+  ]
+}

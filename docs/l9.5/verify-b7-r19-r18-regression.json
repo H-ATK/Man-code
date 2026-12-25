@@ -1,0 +1,390 @@
+{
+  "schema": "man-verify-b7-r19-r18-regression/v1",
+  "note": "54 B7 R1-R18 probes on R19 vs R18 expected",
+  "cases": {
+    "IR48_K3_q1_write_z1": {
+      "rc": 1,
+      "actual": "reject",
+      "eb": true,
+      "expected_R18": "reject",
+      "ok": true
+    },
+    "IR48_K5_shared_q_write_z1": {
+      "rc": 1,
+      "actual": "reject",
+      "eb": true,
+      "expected_R18": "reject",
+      "ok": true
+    },
+    "IR48_read_sibling_allow": {
+      "rc": 0,
+      "actual": "allow",
+      "eb": false,
+      "expected_R18": "allow",
+      "ok": true
+    },
+    "IR49_push_while_q": {
+      "rc": 1,
+      "actual": "reject",
+      "eb": true,
+      "expected_R18": "reject",
+      "ok": true
+    },
+    "IR49_clear_while_q": {
+      "rc": 1,
+      "actual": "reject",
+      "eb": true,
+      "expected_R18": "reject",
+      "ok": true
+    },
+    "IR49_push_other_vec_allow": {
+      "rc": 0,
+      "actual": "allow",
+      "eb": false,
+      "expected_R18": "allow",
+      "ok": true
+    },
+    "IR50_F2_replace_vec_new": {
+      "rc": 1,
+      "actual": "reject",
+      "eb": true,
+      "expected_R18": "reject",
+      "ok": true
+    },
+    "IR50_F5_shared_borrow_sv": {
+      "rc": 1,
+      "actual": "reject",
+      "eb": true,
+      "expected_R18": "reject",
+      "ok": true
+    },
+    "IR50_G2_array_sibling_allow": {
+      "rc": 0,
+      "actual": "allow",
+      "eb": false,
+      "expected_R18": "allow",
+      "ok": true
+    },
+    "IR51_K11_nested_vec_new": {
+      "rc": 1,
+      "actual": "reject",
+      "eb": true,
+      "expected_R18": "reject",
+      "ok": true
+    },
+    "IR51_K12_nested_sibling_slot": {
+      "rc": 1,
+      "actual": "reject",
+      "eb": true,
+      "expected_R18": "reject",
+      "ok": true
+    },
+    "IR51_K10_scalar_field_allow": {
+      "rc": 0,
+      "actual": "allow",
+      "eb": false,
+      "expected_R18": "allow",
+      "ok": true
+    },
+    "IR52_DB_two_copies": {
+      "rc": 1,
+      "actual": "reject",
+      "eb": true,
+      "expected_R18": "reject",
+      "ok": true
+    },
+    "IR52_EC_field_copy": {
+      "rc": 1,
+      "actual": "reject",
+      "eb": true,
+      "expected_R18": "reject",
+      "ok": true
+    },
+    "IR52_reborrow_arg_allow": {
+      "rc": 0,
+      "actual": "allow",
+      "eb": false,
+      "expected_R18": "allow",
+      "ok": true
+    },
+    "IR53_KD_write_q_first": {
+      "rc": 1,
+      "actual": "reject",
+      "eb": true,
+      "expected_R18": "reject",
+      "ok": true
+    },
+    "IR53_IA_slot_assign_q": {
+      "rc": 1,
+      "actual": "reject",
+      "eb": true,
+      "expected_R18": "reject",
+      "ok": true
+    },
+    "IR53_JC_reborrow_allow": {
+      "rc": 0,
+      "actual": "allow",
+      "eb": false,
+      "expected_R18": "allow",
+      "ok": true
+    },
+    "IR54_HE_vecget_write": {
+      "rc": 1,
+      "actual": "reject",
+      "eb": true,
+      "expected_R18": "reject",
+      "ok": true
+    },
+    "IR54_FB_sibling_write": {
+      "rc": 1,
+      "actual": "reject",
+      "eb": true,
+      "expected_R18": "reject",
+      "ok": true
+    },
+    "IR54_GB_array_sibling_allow": {
+      "rc": 0,
+      "actual": "allow",
+      "eb": false,
+      "expected_R18": "allow",
+      "ok": true
+    },
+    "IR55_ID_vecget_same_read": {
+      "rc": 1,
+      "actual": "reject",
+      "eb": true,
+      "expected_R18": "reject",
+      "ok": true
+    },
+    "IR55_ID4_dynamic_read": {
+      "rc": 1,
+      "actual": "reject",
+      "eb": true,
+      "expected_R18": "reject",
+      "ok": true
+    },
+    "IR55_ID2_sibling_const_allow": {
+      "rc": 0,
+      "actual": "allow",
+      "eb": false,
+      "expected_R18": "allow",
+      "ok": true
+    },
+    "IR56_JD_push_q": {
+      "rc": 1,
+      "actual": "reject",
+      "eb": true,
+      "expected_R18": "reject",
+      "ok": true
+    },
+    "IR56_KB_vec_set_q": {
+      "rc": 1,
+      "actual": "reject",
+      "eb": true,
+      "expected_R18": "reject",
+      "ok": true
+    },
+    "IR56_KD_reborrow_push_allow": {
+      "rc": 0,
+      "actual": "allow",
+      "eb": false,
+      "expected_R18": "allow",
+      "ok": true
+    },
+    "IR57_NB_vec_extend": {
+      "rc": 1,
+      "actual": "reject",
+      "eb": true,
+      "expected_R18": "reject",
+      "ok": true
+    },
+    "IR57_OA_array_slice_extend": {
+      "rc": 1,
+      "actual": "reject",
+      "eb": true,
+      "expected_R18": "reject",
+      "ok": true
+    },
+    "IR57_OB_i64_extend_allow": {
+      "rc": 0,
+      "actual": "allow",
+      "eb": false,
+      "expected_R18": "allow",
+      "ok": true
+    },
+    "IR58_QA_match_q_first": {
+      "rc": 1,
+      "actual": "reject",
+      "eb": true,
+      "expected_R18": "reject",
+      "ok": true
+    },
+    "IR58_QA2_match_q_second": {
+      "rc": 1,
+      "actual": "reject",
+      "eb": true,
+      "expected_R18": "reject",
+      "ok": true
+    },
+    "IR58_QA4_match_reborrow_allow": {
+      "rc": 0,
+      "actual": "allow",
+      "eb": false,
+      "expected_R18": "allow",
+      "ok": true
+    },
+    "IR59_CL3_capture_then_use": {
+      "rc": 1,
+      "actual": "reject",
+      "eb": true,
+      "expected_R18": "reject",
+      "ok": true
+    },
+    "IR59_CL3c_two_closures": {
+      "rc": 1,
+      "actual": "reject",
+      "eb": true,
+      "expected_R18": "reject",
+      "ok": true
+    },
+    "IR59_TD_capture_before_use_allow": {
+      "rc": 0,
+      "actual": "allow",
+      "eb": false,
+      "expected_R18": "allow",
+      "ok": true
+    },
+    "IR60_UA_wr_capture_then_write": {
+      "rc": 1,
+      "actual": "reject",
+      "eb": true,
+      "expected_R18": "reject",
+      "ok": true
+    },
+    "IR60_UD_two_closures_w": {
+      "rc": 1,
+      "actual": "reject",
+      "eb": true,
+      "expected_R18": "reject",
+      "ok": true
+    },
+    "IR60_UE_unused_after_allow": {
+      "rc": 0,
+      "actual": "allow",
+      "eb": false,
+      "expected_R18": "allow",
+      "ok": true
+    },
+    "IR61_RB_match_field_proj": {
+      "rc": 1,
+      "actual": "reject",
+      "eb": true,
+      "expected_R18": "reject",
+      "ok": true
+    },
+    "IR61_RC_match_vecget": {
+      "rc": 1,
+      "actual": "reject",
+      "eb": true,
+      "expected_R18": "reject",
+      "ok": true
+    },
+    "IR61_RF_match_tuple": {
+      "rc": 1,
+      "actual": "reject",
+      "eb": true,
+      "expected_R18": "reject",
+      "ok": true
+    },
+    "IR61_AG_nested": {
+      "rc": 1,
+      "actual": "reject",
+      "eb": true,
+      "expected_R18": "reject",
+      "ok": true
+    },
+    "IR61_allow_match_literal": {
+      "rc": 0,
+      "actual": "allow",
+      "eb": false,
+      "expected_R18": "allow",
+      "ok": true
+    },
+    "IR62_XA_replace": {
+      "rc": 1,
+      "actual": "reject",
+      "eb": true,
+      "expected_R18": "reject",
+      "ok": true
+    },
+    "IR62_XB_push": {
+      "rc": 1,
+      "actual": "reject",
+      "eb": true,
+      "expected_R18": "reject",
+      "ok": true
+    },
+    "IR62_XN_write_z1": {
+      "rc": 1,
+      "actual": "reject",
+      "eb": true,
+      "expected_R18": "reject",
+      "ok": true
+    },
+    "IR62_XL_normal_allow": {
+      "rc": 0,
+      "actual": "allow",
+      "eb": false,
+      "expected_R18": "allow",
+      "ok": true
+    },
+    "R5_R6_S4_array_replace_allow": {
+      "rc": 0,
+      "actual": "allow",
+      "eb": false,
+      "expected_R18": "allow",
+      "ok": true
+    },
+    "R5_R6_T1_old_z_after_replace": {
+      "rc": 1,
+      "actual": "reject",
+      "eb": true,
+      "expected_R18": "reject",
+      "ok": true
+    },
+    "R5_R6_array_sibling_slot_allow": {
+      "rc": 0,
+      "actual": "allow",
+      "eb": false,
+      "expected_R18": "allow",
+      "ok": true
+    },
+    "R9_GE_shared_ref_copy_allow": {
+      "rc": 0,
+      "actual": "allow",
+      "eb": false,
+      "expected_R18": "allow",
+      "ok": true
+    },
+    "R9_GB_write_root_after_copy_reject": {
+      "rc": 1,
+      "actual": "reject",
+      "eb": true,
+      "expected_R18": "reject",
+      "ok": true
+    },
+    "R9_mut_copy_still_reject": {
+      "rc": 1,
+      "actual": "reject",
+      "eb": true,
+      "expected_R18": "reject",
+      "ok": true
+    }
+  },
+  "mismatches": [],
+  "summary": {
+    "total": 54,
+    "ok": 54,
+    "mismatches": 0
+  }
+}

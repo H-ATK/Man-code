@@ -1,0 +1,59 @@
+{
+  "YA_dyn_replace_while_q.rs": {
+    "rc": 1,
+    "codes": [
+      "E0506"
+    ],
+    "first_error": "error[E0506]: cannot assign to `sv.v` because it is borrowed"
+  },
+  "YB_dyn_push_while_q.rs": {
+    "rc": 1,
+    "codes": [
+      "E0499"
+    ],
+    "first_error": "error[E0499]: cannot borrow `sv.v` as mutable more than once at a time"
+  },
+  "YC_dyn_root_write_z2.rs": {
+    "rc": 1,
+    "codes": [
+      "E0506"
+    ],
+    "first_error": "error[E0506]: cannot assign to `z2` because it is borrowed"
+  },
+  "YD_const_idx0_write_z2_allow_manonly.rs": {
+    "rc": 1,
+    "codes": [
+      "E0506"
+    ],
+    "first_error": "error[E0506]: cannot assign to `z2` because it is borrowed"
+  },
+  "YL_dyn_normal_rw_allow.rs": {
+    "rc": 0,
+    "codes": [],
+    "first_error": ""
+  },
+  "YM_dyn_other_vec_allow.rs": {
+    "rc": 0,
+    "codes": [],
+    "first_error": ""
+  },
+  "YN_dyn_q_unused_push_allow.rs": {
+    "rc": 0,
+    "codes": [],
+    "first_error": ""
+  },
+  "YD2_cond_always0_write_z2.rs": {
+    "rc": 1,
+    "codes": [
+      "E0506"
+    ],
+    "first_error": "error[E0506]: cannot assign to `z2` because it is borrowed"
+  },
+  "R1_K4_q0_write_z2_control.rs": {
+    "rc": 1,
+    "codes": [
+      "E0506"
+    ],
+    "first_error": "error[E0506]: cannot assign to `z2` because it is borrowed"
+  }
+}

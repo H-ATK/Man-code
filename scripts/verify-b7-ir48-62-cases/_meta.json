@@ -1,0 +1,326 @@
+[
+  {
+    "name": "IR48_K3_q1_write_z1",
+    "round": "R1",
+    "kind": "reject",
+    "role": "IR-48/R1: field Vec q on [1], write sibling root z1"
+  },
+  {
+    "name": "IR48_K5_shared_q_write_z1",
+    "round": "R1",
+    "kind": "reject",
+    "role": "IR-48/R1: shared q on [1] active, write sibling root z1"
+  },
+  {
+    "name": "IR48_read_sibling_allow",
+    "round": "R1",
+    "kind": "allow",
+    "role": "IR-48/R1 allow: read sibling element while q on [0]"
+  },
+  {
+    "name": "IR49_push_while_q",
+    "round": "R2",
+    "kind": "reject",
+    "role": "IR-49/R2: vec_push while element q live (realloc/UAF)"
+  },
+  {
+    "name": "IR49_clear_while_q",
+    "round": "R2",
+    "kind": "reject",
+    "role": "IR-49/R2: vec_clear while element q live"
+  },
+  {
+    "name": "IR49_push_other_vec_allow",
+    "round": "R2",
+    "kind": "allow",
+    "role": "IR-49/R2 allow: push to other Vec while q live"
+  },
+  {
+    "name": "IR50_F2_replace_vec_new",
+    "round": "R3",
+    "kind": "reject",
+    "role": "IR-50/R3: sv.v = vec_new() while q live (drop old buffer; UAF)"
+  },
+  {
+    "name": "IR50_F5_shared_borrow_sv",
+    "round": "R3",
+    "kind": "reject",
+    "role": "IR-50/R3: &sv shared borrow while q live"
+  },
+  {
+    "name": "IR50_G2_array_sibling_allow",
+    "round": "R3",
+    "kind": "allow",
+    "role": "IR-50/R3 allow: array field sibling slot write while q on [0]"
+  },
+  {
+    "name": "IR51_K11_nested_vec_new",
+    "round": "R4",
+    "kind": "reject",
+    "role": "IR-51/R4: o.i.v = vec_new() while q on nested element (drop inner buffer)"
+  },
+  {
+    "name": "IR51_K12_nested_sibling_slot",
+    "round": "R4",
+    "kind": "reject",
+    "role": "IR-51/R4: o.i.v[0] = &mut x while q on [1]"
+  },
+  {
+    "name": "IR51_K10_scalar_field_allow",
+    "round": "R4",
+    "kind": "allow",
+    "role": "IR-51/R4 allow: nested scalar field write while q on element"
+  },
+  {
+    "name": "IR52_DB_two_copies",
+    "round": "R7",
+    "kind": "reject",
+    "role": "IR-52/R7: copy &mut element twice (two exclusive aliases)"
+  },
+  {
+    "name": "IR52_EC_field_copy",
+    "round": "R7",
+    "kind": "reject",
+    "role": "IR-52/R7: copy &mut out of reference field w.r"
+  },
+  {
+    "name": "IR52_reborrow_arg_allow",
+    "round": "R7",
+    "kind": "allow",
+    "role": "IR-52/R7 allow: explicit reborrow &mut *sv.v[0] passed to g"
+  },
+  {
+    "name": "IR53_KD_write_q_first",
+    "round": "R8",
+    "kind": "reject",
+    "role": "IR-53/R8: w.r = q; *q=7; *w.r=6 (q write while w alias live)"
+  },
+  {
+    "name": "IR53_IA_slot_assign_q",
+    "round": "R8",
+    "kind": "reject",
+    "role": "IR-53/R8: sv.v[0] = q; *sv.v[0]=6; *q=7"
+  },
+  {
+    "name": "IR53_JC_reborrow_allow",
+    "round": "R8",
+    "kind": "allow",
+    "role": "IR-53/R8 allow: explicit reborrow w.r=&mut *q; *w.r=6; *q=7"
+  },
+  {
+    "name": "IR54_HE_vecget_write",
+    "round": "R10",
+    "kind": "reject",
+    "role": "IR-54/R10: *vec_get(sv.v,0)=6 while q on [0]"
+  },
+  {
+    "name": "IR54_FB_sibling_write",
+    "round": "R10",
+    "kind": "reject",
+    "role": "IR-54/R10: *sv.v[0]=6 while q on [1]"
+  },
+  {
+    "name": "IR54_GB_array_sibling_allow",
+    "round": "R10",
+    "kind": "allow",
+    "role": "IR-54/R10 allow: *sa.a[1]=6 while q on a[0] (array sibling)"
+  },
+  {
+    "name": "IR55_ID_vecget_same_read",
+    "round": "R11",
+    "kind": "reject",
+    "role": "IR-55/R11: *vec_get(sv.v,0) read while q on same [0]"
+  },
+  {
+    "name": "IR55_ID4_dynamic_read",
+    "round": "R11",
+    "kind": "reject",
+    "role": "IR-55/R11: *vec_get(sv.v,idx) dynamic read while q live"
+  },
+  {
+    "name": "IR55_ID2_sibling_const_allow",
+    "round": "R11",
+    "kind": "allow",
+    "role": "IR-55/R11 allow: *vec_get(sv.v,1) read while q on [0]"
+  },
+  {
+    "name": "IR56_JD_push_q",
+    "round": "R12",
+    "kind": "reject",
+    "role": "IR-56/R12: vec_push(v,q); *q=7; *v[0]=6"
+  },
+  {
+    "name": "IR56_KB_vec_set_q",
+    "round": "R12",
+    "kind": "reject",
+    "role": "IR-56/R12: vec_set(v,0,q); *q=7; *v[0]=6"
+  },
+  {
+    "name": "IR56_KD_reborrow_push_allow",
+    "round": "R12",
+    "kind": "allow",
+    "role": "IR-56/R12 allow: vec_push(v,&mut *q); *v[0]=6 (q not used after)"
+  },
+  {
+    "name": "IR57_NB_vec_extend",
+    "round": "R13",
+    "kind": "reject",
+    "role": "IR-57/R13: vec_extend(v,&w) copies &mut elements; *v[0]=7; *w[0]"
+  },
+  {
+    "name": "IR57_OA_array_slice_extend",
+    "round": "R13",
+    "kind": "reject",
+    "role": "IR-57/R13: vec_extend(v,&sa.a) &mut array slice"
+  },
+  {
+    "name": "IR57_OB_i64_extend_allow",
+    "round": "R13",
+    "kind": "allow",
+    "role": "IR-57/R13 allow: vec_extend i64 array"
+  },
+  {
+    "name": "IR58_QA_match_q_first",
+    "round": "R14",
+    "kind": "reject",
+    "role": "IR-58/R14: match branch takes q (first branch)"
+  },
+  {
+    "name": "IR58_QA2_match_q_second",
+    "round": "R14",
+    "kind": "reject",
+    "role": "IR-58/R14: match branch takes q (second branch)"
+  },
+  {
+    "name": "IR58_QA4_match_reborrow_allow",
+    "round": "R14",
+    "kind": "allow",
+    "role": "IR-58/R14 allow: match branch &mut *q reborrow; *r=6; *q=7"
+  },
+  {
+    "name": "IR59_CL3_capture_then_use",
+    "round": "R15",
+    "kind": "reject",
+    "role": "IR-59/R15: closure captures q; call; then *q=6"
+  },
+  {
+    "name": "IR59_CL3c_two_closures",
+    "round": "R15",
+    "kind": "reject",
+    "role": "IR-59/R15: two closures capture same q"
+  },
+  {
+    "name": "IR59_TD_capture_before_use_allow",
+    "round": "R15",
+    "kind": "allow",
+    "role": "IR-59/R15 allow: *q=1 before closure capture"
+  },
+  {
+    "name": "IR60_UA_wr_capture_then_write",
+    "round": "R16",
+    "kind": "reject",
+    "role": "IR-60/R16: closure captures w; *w.r=6 before call"
+  },
+  {
+    "name": "IR60_UD_two_closures_w",
+    "round": "R16",
+    "kind": "reject",
+    "role": "IR-60/R16: two closures capture same w"
+  },
+  {
+    "name": "IR60_UE_unused_after_allow",
+    "round": "R16",
+    "kind": "allow",
+    "role": "IR-60/R16 allow: capture w, call twice, w unused after"
+  },
+  {
+    "name": "IR61_RB_match_field_proj",
+    "round": "R17",
+    "kind": "reject",
+    "role": "IR-61/R17: match branch copies field projection w.r &mut"
+  },
+  {
+    "name": "IR61_RC_match_vecget",
+    "round": "R17",
+    "kind": "reject",
+    "role": "IR-61/R17: match branch copies vec_get &mut temp"
+  },
+  {
+    "name": "IR61_RF_match_tuple",
+    "round": "R17",
+    "kind": "reject",
+    "role": "IR-61/R17: match branch tuple (q,1) copies &mut q"
+  },
+  {
+    "name": "IR61_AG_nested",
+    "round": "R17",
+    "kind": "reject",
+    "role": "IR-61/R17: nested aggregate ((q,1),2) copies &mut q"
+  },
+  {
+    "name": "IR61_allow_match_literal",
+    "round": "R17",
+    "kind": "allow",
+    "role": "IR-61/R17 allow: match two &mut literals"
+  },
+  {
+    "name": "IR62_XA_replace",
+    "round": "R18",
+    "kind": "reject",
+    "role": "IR-62/R18: &mut *vec_get; sv.v=sb.v; *q=7 (dangling/UAF)"
+  },
+  {
+    "name": "IR62_XB_push",
+    "round": "R18",
+    "kind": "reject",
+    "role": "IR-62/R18: &mut *vec_get; vec_push; *q=7 (realloc)"
+  },
+  {
+    "name": "IR62_XN_write_z1",
+    "round": "R18",
+    "kind": "reject",
+    "role": "IR-62/R18: &mut *vec_get; z1=6; *q=7"
+  },
+  {
+    "name": "IR62_XL_normal_allow",
+    "round": "R18",
+    "kind": "allow",
+    "role": "IR-62/R18 allow: &mut *vec_get then normal write/read"
+  },
+  {
+    "name": "R5_R6_S4_array_replace_allow",
+    "round": "R6",
+    "kind": "precision",
+    "role": "R5 FP -> R6 allow: array field whole replace while q on old [0]; *q=6"
+  },
+  {
+    "name": "R5_R6_T1_old_z_after_replace",
+    "round": "R6",
+    "kind": "reject",
+    "role": "R6: array field replace + z1=7 (old root); reject z1"
+  },
+  {
+    "name": "R5_R6_array_sibling_slot_allow",
+    "round": "R6",
+    "kind": "allow",
+    "role": "R6 allow: array sibling slot replace while q on [0]"
+  },
+  {
+    "name": "R9_GE_shared_ref_copy_allow",
+    "round": "R9",
+    "kind": "precision",
+    "role": "R8 FP -> R9 allow: copy shared &i64 element sr.v[0]"
+  },
+  {
+    "name": "R9_GB_write_root_after_copy_reject",
+    "round": "R9",
+    "kind": "reject",
+    "role": "R9: shared copy then z1=5 (root write) reject"
+  },
+  {
+    "name": "R9_mut_copy_still_reject",
+    "round": "R9",
+    "kind": "reject",
+    "role": "R9: &mut element copy still rejected (R7/R8 preserved)"
+  }
+]
