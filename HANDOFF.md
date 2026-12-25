@@ -13,7 +13,7 @@
 - **B7-R23（B7 第 23/40 轮，2026-12-25；新 P0 候选 IR-67）**：**枚举 payload 聚合（`EW{A(WR)}`/`EVV{A(Vec<&mut i64>)}`）经 `match` 取出后别名事实丢失**——R1f `EW::A(WR(&mut z1))` 取 w 后 `z1=5`；R2c `EVV::A(v)` 取 w + `q=&mut *w[0]` 后 `z1=5`；R2d `z1=5` 在 q 前 → 旧 exit 0（FN；rustc E0506）；修：moved/derived 扫描 + EnumPayload 聚合/Vec 重挂（重算 holder_base）+ 派生链 Use 预重挂 + root==h 引用事实改挂基；允许 R1b/R2e/R2f/R7；保持 R2b/R9/R10/R3/R5/R6；新测试 `enum_payload_aggregate_extract_mut_alias_rejected`（4 拒+4 允）；`borrow_soundness` 92→**93**；总测试 **1825**；R-12 **11/11**；示例 19 正确；16 套件全绿；`checks ref` 32/`vec_` 38；`clippy` 通过；**IR-67 OPEN（P0；D208；v42 67/CLOSED 46/OPEN 12；P0 8；P0 29/21 闭；verify task-78 `ab50b797` 已核）**；**IR-63/64/65/66 保持 OPEN（v41 66/CLOSED 46/OPEN 11；P0 7；P2 4；P0 28/21 闭；R19–R22 未 clean；P29 未 commit）**；IR-48..62 CLOSED；D206 恢复；D201/D202 对齐；D178 C+4 冻结；B7-R1..R23 不进 C+4；GAP-03/GL-11c/GAP-07/25 仍 OPEN；**门尝试1 通过 `17:53:45–18:09:59`（969.2s；1825/0/6/146；QEMU 8/8；PASSED；evidence OK；孤儿 0；TOTAL 34/34；开跑 `b05cb096`；窗内无提交）**；**CI `51768314744` success（4 全绿；仅 ci）；R23 CI/回填完成**；**D210**：真新 FN=R1f/R2c/R2d（3）；R2b 回归；R9/R10 保持（R10 Rust rc0/Man 保守）；R23 未 clean/未独立复核。
 ## 恢复任务
 1. **mainline**：R23–R40；R22 已收口；新 P0 候选报 Lead 登记；R23–R24 到齐后 P29/verify/docs 批次。
-2. **P29（task-77）收口**：R19–R23 复核通过；IR-63/64/65/66/67 → CLOSED；v43；commit/push 中；R24–R28 → P30（task-82）；不预判 v44。
+2. **P29（task-77）完成 `bfd6d234`**：IR-63/64/65/66/67 → CLOSED；v43；R24–R28 → P30（task-82）；不预判 v44。
 3. **verify**：task-78 完成 `7190cbfe`（R19–R23 证据；矩阵 330/330）；R24–R28 → task-83/P30；不代签/不关闭。
 4. **docs（task-81）已完成 `8b9cb851`**：R21–R22 批（HTML 342,740/`ceda4dca…`；归档 23）；R23–R24 下一批。
 5. **repair（task-63）**：D180 复验/GAP-35 残项；clean-env 尝试；便携 zip/编辑器侧不扩范围；GAP-35 OPEN；不发布/P0 不 waiver/L2。
