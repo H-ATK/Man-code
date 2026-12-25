@@ -1,6 +1,6 @@
 {
-  "stage": "**工作中（D206 恢复；B7 24/40=60%；R24 门过/CI 待回填；IR-68 候选待登记；v43 67/OPEN 7（P0 3；P2 4）；closed 52；FIXED 4/PARTIAL 4；P0 29/26 闭；R25–R40 待）**；R23 2f5aae87 门 969.2s/1825 + CI 51768314744 success + 回填 1866879a（IR-67 CLOSED_BY_REVIEW）；R24 门过（**IR-68 候选**：聚合构造搬入 O(w)/(w,1) + 嵌套 WRV vec_get 元素借用；moved/derived 扩展 Aggregate + vecget 动态根；4 拒+4 允；borrow 94；测试 1826；R-12 11/11；S2b 残留 FN；门 982.7s/1826；CI 待回填）；IR-63..67 CLOSED_BY_REVIEW（P29 bfd6d234；D214）；v43 67/OPEN 7（P0 3：IR-01/02/03；P2 4）；closed 52（51+CWL 1）；FIXED 4/PARTIAL 4；P0 29/26 闭；R24–R28 → P30（task-82/83/84）；D206 恢复；D178 C+4 冻结/C+5=A；D185/D186；D180/GAP-35；repair task-63 完成 202c1efe；不预判 v44；无发布/P0 不 waiver/L2；Gate-L 未过；1.0 未完成",
-  "updated_at": "2026-12-25T18:54:34+08:00",
+  "stage": "**工作中（D206 恢复；B7 24/40=60%；R24 收口（CI `51773760666` success + 回填）；IR-68 候选待登记；v43 67/OPEN 7（P0 3；P2 4）；closed 52；FIXED 4/PARTIAL 4；P0 29/26 闭；R25–R40 待）**；R23 2f5aae87 门 969.2s/1825 + CI 51768314744 success + 回填 1866879a（IR-67 CLOSED_BY_REVIEW）；R24 收口（**IR-68 候选**：聚合构造搬入 O(w)/(w,1) + 嵌套 WRV vec_get 元素借用；moved/derived 扩展 Aggregate + vecget 动态根；4 拒+4 允；borrow 94；测试 1826；R-12 11/11；S2b 残留 FN；门 982.7s/1826；CI `51773760666` success + 回填）；IR-63..67 CLOSED_BY_REVIEW（P29 bfd6d234；D214）；v43 67/OPEN 7（P0 3：IR-01/02/03；P2 4）；closed 52（51+CWL 1）；FIXED 4/PARTIAL 4；P0 29/26 闭；R24–R28 → P30（task-82/83/84）；D206 恢复；D178 C+4 冻结/C+5=A；D185/D186；D180/GAP-35；repair task-63 完成 202c1efe；不预判 v44；无发布/P0 不 waiver/L2；Gate-L 未过；1.0 未完成",
+  "updated_at": "2026-12-25T19:09:34+08:00",
   "tests": 1826,
   "commit": "c5f02341",
   "release_status": "NO_RELEASED_VERSION（尚无任何已发布版本；当前开发主线=未来 1.0 本体；1.0 = Gate-L + 其余设计清单项（服务器线已删除 D108；其余无排除项；Xtensa Tier3 不入 must；D112 默认应用/白名单入 1.0；自研浏览器为后续新项、非既有清单排除）；1.0 是未来目标版本/内部验收名；Gate-L 未过；发布由用户决定）",
@@ -127,20 +127,20 @@
     "increment_pending": "docs task-84 a4a82100 committed (v43/P29 closure); Lead review pending"
   },
   "tasks": {
-    "p29_r20_r24": "P29 finished R19-R23 (bfd6d234; D212/D214): IR-63..67 CLOSED_BY_REVIEW; v43 67/OPEN 7; closed 52; FIXED 4/PARTIAL 4; P0 29/26 closed; R24-R28 -> P30 task-82/83/84 (R24 WIP unreviewed)",
+    "p29_r20_r24": "P29 finished R19-R23 (bfd6d234; D212/D214): IR-63..67 CLOSED_BY_REVIEW; v43 67/OPEN 7; closed 52; FIXED 4/PARTIAL 4; P0 29/26 closed; R24-R28 -> P30 (R24 b5a4e039 unreviewed)",
     "p30_r24_r28": "task-82 independent P30 (R24 WIP); task-83 verify; task-84 docs; no closure until batch",
     "verify_r20_r24": "task-78 completed 7190cbfe (R19-R23 evidence); R24-R28 -> task-83 P30",
     "docs_r21_r24": "R23 batch fa028816 (v42); task-84 a4a82100 (v43/P29 closure; HTML 345,325/0c945b02; archive 26); R24-R28 task-84 next",
     "repair_install_update": "task-62/task-81 completed; GAP-35 OPEN",
-    "mainline": "R23 CI success/backfill; R24 gate passed (982.7s/1826; IR-68 candidate; borrow 94; S2b residual FN); CI/backfill pending; R25 next",
+    "mainline": "R24 b5a4e039 gate 982.7s/1826 + CI 51773760666 success + backfill (IR-68 candidate; S2b residual FN); R25 next (R24-R28 P30 task-82/83/84)",
     "verify_r24_r28": "task-83 pending (R24 WIP; P30)"
   },
   "b7": {
-    "status": "B7 24/40=60%; R1-R18 closed; R19-R23 closed by P29 review (IR-63..67 CLOSED_BY_REVIEW; v43 67/OPEN 7: P0 3 IR-01/02/03, P2 4 IR-28/29/35/38; closed 52 (51+CWL 1); FIXED 4/PARTIAL 4; P0 29/26 closed); R24 gate 982.7s/1826/0/6/146+QEMU 8/8 (IR-68 candidate; borrow 94; tests 1826; S2b residual FN; CI pending; unreviewed; R24-R28 -> P30 task-82/83/84); no release/P0 not waived/L2",
+    "status": "B7 24/40=60%; R1-R18 closed; R19-R23 closed by P29 review (IR-63..67 CLOSED_BY_REVIEW; v43 67/OPEN 7: P0 3, P2 4; closed 52; FIXED 4/PARTIAL 4; P0 29/26 closed); R24 b5a4e039 gate 982.7s/1826 + CI 51773760666 success + backfill (IR-68 candidate; borrow 94; tests 1826; S2b residual FN; unreviewed; R24-R28 -> P30 task-82/83/84); no release/P0 not waived/L2",
     "rounds_done": 24,
     "rounds_total": 40,
     "current_round": 24,
-    "state": "R24 gate passed; CI/backfill pending; S2b residual FN; R24 unreviewed; R24-R28 P30; R25 next",
+    "state": "R24 CI/backfill done; S2b residual FN; R24 unreviewed (P30); R24-R28 P30; R25 next",
     "open_batch": [
       "IR-68(candidate)"
     ],
@@ -443,14 +443,13 @@
     "status": "v43; no v44; docs R24 batch next; no release/P0 waiver/L2"
   },
   "r24": {
+    "commit": "b5a4e039",
     "candidate": "IR-68 (P0 candidate; wait Lead registration/P30)",
-    "fix": "aggregate construction move rehome (O(w)/(w,1)) + nested WRV vec_get dynamic root; S2b residual FN (R25)",
-    "test": "4 reject + 4 allow",
+    "gate": "982.7s/1826/0/6/146+QEMU8/8",
+    "ci": "51773760666 success (4/4; ci only); backfill this commit",
     "borrow": 94,
     "tests": 1826,
-    "gate": "982.7s/1826/0/6/146+QEMU 8/8; TOTAL 34/0; PASS",
-    "ci": "pending",
-    "review": "not independently reviewed",
+    "review": "unreviewed",
     "residual": "S2b (WRV + vec_get element q + sibling root write) still allows (FN; R25 candidate)"
   }
 }
