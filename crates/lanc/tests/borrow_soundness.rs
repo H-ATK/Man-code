@@ -3995,3 +3995,80 @@ fn enum_payload_aggregate_extract_mut_alias_rejected() {
         &format!("{st}fn main() i64 {{\n    let mut z1: i64 = 3i64\n    let mut z2: i64 = 4i64\n    let e: EVB = EVB::B\n    let r: &mut i64 = match e {{ EVB::A(q) => q, EVB::B => &mut z2 }}\n    z1 = 5i64\n    *r = 7i64\n    return 0\n}}\n"),
     );
 }
+
+// ---------------------------------------------------------------- B7-R24（新发现 P0 候选，IR-68 候选）：聚合构造搬入 &mut 别名（`O(w)`/`(w,1)`）+ 嵌套 WRV 的 vec_get 元素借用事实丢失
+/// B7-R24（B7 二十四轮边界探测；R23 `2f5aae87` 代码；rustc 1.100.1：`E0506`/`E0499` 拒）：
+/// 1. **聚合构造搬入**：`let e=EW::A(WR(&mut z1)); let w=match e{EW::A(w)=>w,EW::B(w)=>w}; let o=O(w); z1=5; *o.w.r=7`
+///    （S6）旧 exit 0（FN；rustc E0506）——w 搬入 o 后事实 holder=w 随 w 结束，o 未继承；`let q=&mut *o.w.r; z1=5`（S6c）、
+///    `let t=(w,1i64); z1=5; *t.0.r=7`（S6d）同（旧 FN）；直接 `O(w)` 无 match 的 `O(WR(&mut z1))` 旧已拒（S6f 保持；S6g 允许）。
+///
+/// 2. **嵌套 Vec 字段**：`enum EW3{A(WRV),B(WRV)}`（`WRV{v:Vec<&mut i64>}`）；取 w 后 `q=&mut *vec_get(w.v,0)`；
+///    `vec_push(w.v,&mut y)` while q（S3b）旧 exit 0（FN；rustc E0499）——`vec_get` 临时根未挂 w；`&mut *w.v[1]` 直接下标旧已拒（S2c 保持）。
+///    **残留（未修；诚实）**：S2b `let mut w=match...; q=&mut *vec_get(w.v,1); z1=5; *q=7` 仍允（FN；rustc E0506）——vec_get 临时事实
+///    在 NLL 下未保活 w 的根事实；记 R25 候选/IR-68 边界（不进本测试）。
+///
+/// 修：① R23 moved/derived 重挂扩展到 **Aggregate 聚合目标**（`O(w)`/`(w,1)`；holder∈sources → o；derived+holder_base）；
+/// ② `vec_get` 临时根（`vecget_dyn_origin`）容器为派生聚合且扫描快照为空 → 引用事实 root=容器 + 祖先 [容器]（S3b 拒）。
+///
+/// 允许：S6b `let o=O(w); z1=5`（o 未使用；Rust 允）、S6e `*o.w.r=7` 后 `z1=5`（o 死）、S6g 直接 `O(WR)` 后写（dead）、
+/// S4 `WRV` 取 w 未使用后 `z1=5`（Rust 允：w 未被借用到 z1 写）；S8 `EW::B` 写无关 z1 允。
+#[test]
+fn aggregate_construction_move_mut_alias_rejected() {
+    let rej = |name: &str, src: &str, needle: &str| {
+        let s = format!("{HEADER}\n{src}");
+        let (ok, err) = check(name, &s);
+        assert!(!ok, "[{name}] 应被拒绝：\n{s}");
+        assert!(
+            err.contains("E-BORROW-CONFLICT") && err.contains(needle),
+            "[{name}] 应含 E-BORROW-CONFLICT/{needle}：{err}"
+        );
+    };
+    let acc = |name: &str, src: &str| {
+        let s = format!("{HEADER}\n{src}");
+        let (ok, err) = check(name, &s);
+        assert!(ok, "[{name}] 不应被拒绝：{err}\n{s}");
+    };
+    let st = "struct WR {\n    r: &mut i64\n}\nstruct O {\n    w: WR\n}\nenum EW {\n    A(WR),\n    B(WR)\n}\nstruct WRV {\n    v: Vec<&mut i64>\n}\nenum EW3 {\n    A(WRV),\n    B(WRV)\n}\n";
+    let wr_match = "    let e: EW = EW::A(WR(&mut z1))\n    let w = match e { EW::A(w) => w, EW::B(w) => w }\n";
+    // S6：O(w) 搬入；z1=5 while o live（且随后 *o.w.r=7）→ 拒
+    rej(
+        "b7r24_struct_move_root_write",
+        &format!("{st}fn main() i64 {{\n    let mut z1: i64 = 3i64\n{wr_match}    let o = O(w)\n    z1 = 5i64\n    *o.w.r = 7i64\n    return 0\n}}\n"),
+        "z1",
+    );
+    // S6c：O(w) 后 q=&mut *o.w.r；z1=5 while q live → 拒
+    rej(
+        "b7r24_struct_move_q_live_root_write",
+        &format!("{st}fn main() i64 {{\n    let mut z1: i64 = 3i64\n{wr_match}    let o = O(w)\n    let q: &mut i64 = &mut *o.w.r\n    z1 = 5i64\n    *q = 7i64\n    return 0\n}}\n"),
+        "z1",
+    );
+    // S6d：元组 (w,1) 搬入；z1=5 while t live → 拒
+    rej(
+        "b7r24_tuple_move_root_write",
+        &format!("{st}fn main() i64 {{\n    let mut z1: i64 = 3i64\n{wr_match}    let t = (w, 1i64)\n    z1 = 5i64\n    *t.0.r = 7i64\n    return 0\n}}\n"),
+        "z1",
+    );
+    // S3b：WRV 取 w；q=&mut *vec_get(w.v,0)；vec_push(w.v,&mut y) while q → 拒
+    rej(
+        "b7r24_nested_wrv_vecget_push_while_q",
+        &format!("{st}fn main() i64 {{\n    let mut z1: i64 = 3i64\n    let mut y: i64 = 5i64\n    let mut v: Vec<&mut i64> = vec_new()\n    vec_push(v, &mut z1)\n    let e: EW3 = EW3::A(WRV(v))\n    let mut w = match e {{ EW3::A(w) => w, EW3::B(w) => w }}\n    let q: &mut i64 = &mut *vec_get(w.v, 0usize)\n    vec_push(w.v, &mut y)\n    *q = 7i64\n    return 0\n}}\n"),
+        "w",
+    );
+    // 允许：S6b o 未使用；S6e o 死后再写；S6g 直接 O(WR) 后写（dead）；S4 WRV 取 w 未使用后写根（Rust 允）
+    acc(
+        "b7r24_struct_move_o_unused_allowed",
+        &format!("{st}fn main() i64 {{\n    let mut z1: i64 = 3i64\n{wr_match}    let o = O(w)\n    z1 = 5i64\n    return 0\n}}\n"),
+    );
+    acc(
+        "b7r24_struct_move_o_dead_allowed",
+        &format!("{st}fn main() i64 {{\n    let mut z1: i64 = 3i64\n{wr_match}    let o = O(w)\n    *o.w.r = 7i64\n    z1 = 5i64\n    return 0\n}}\n"),
+    );
+    acc(
+        "b7r24_direct_struct_move_dead_allowed",
+        &format!("{st}fn main() i64 {{\n    let mut z1: i64 = 3i64\n    let o = O(WR(&mut z1))\n    *o.w.r = 7i64\n    z1 = 5i64\n    return 0\n}}\n"),
+    );
+    acc(
+        "b7r24_enum_wrv_unused_root_write_allowed",
+        &format!("{st}fn main() i64 {{\n    let mut z1: i64 = 3i64\n    let mut v: Vec<&mut i64> = vec_new()\n    vec_push(v, &mut z1)\n    let e: EW3 = EW3::A(WRV(v))\n    let w = match e {{ EW3::A(w) => w, EW3::B(w) => w }}\n    z1 = 5i64\n    return 0\n}}\n"),
+    );
+}

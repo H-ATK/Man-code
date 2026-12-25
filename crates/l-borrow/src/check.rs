@@ -3008,9 +3008,14 @@ fn check_fn(f: &MirFn, types: &TypeTable, diags: &mut Vec<Diagnostic>) {
                     }
                     _ => std::collections::BTreeSet::new(),
                 };
-                if matches!(value, Rvalue::EnumPayload { .. })
-                    && (local_is_aggregate(f, types, def) || local_is_vec(f, types, def))
-                {
+                // B7-R24：**聚合构造（`O(w)`/`(w,1)` 等）里的聚合/引用搬入**同样重挂 holder 到目标 `o`——
+                // `let o=O(w); z1=5; *o.w.r=7` 中 w 被搬入 o 后事实 holder=w 随 w 结束 → 写 z1 漏报（S6 旧允 FN；
+                // rustc E0506）。payload 聚合/Vec 目标（R23）与 Aggregate 聚合目标共用重挂逻辑。
+                let rehome_here = (matches!(value, Rvalue::EnumPayload { .. })
+                    && (local_is_aggregate(f, types, def) || local_is_vec(f, types, def)))
+                    || (matches!(value, Rvalue::Aggregate { .. })
+                        && local_is_aggregate(f, types, def));
+                if rehome_here {
                     let mut moved_any = false;
                     for fc in facts.iter_mut() {
                         if let Some(h) = fc.holder {
@@ -3089,6 +3094,19 @@ fn check_fn(f: &MirFn, types: &TypeTable, diags: &mut Vec<Diagnostic>) {
                         };
                         holder_base.insert(def, rb);
                     }
+                }
+            }
+        }
+        // 后处理（R24）：`vec_get(w.v, i)` 的临时根（`vecget_dyn_origin` 键）且容器是派生聚合 h、扫描快照为空
+        // （嵌套 WRV 的 `w.v` 元素基未建）→ 引用事实改挂 root=h + 祖先 [h]（w 的事实经祖先链保活；`vec_push(w.v)`
+        // 与写被借根 z1 都能命中；S2b/S3b 旧允 FN）。
+        for fc in facts.iter_mut() {
+            let t = fc.root;
+            if let Some((cont, _, bases)) = vecget_dyn_origin.get(&t) {
+                if derived.contains(cont) && bases.is_empty() {
+                    fc.ancestors.push(*cont);
+                    fc.root = *cont;
+                    fc.label = local_name(f, *cont);
                 }
             }
         }
