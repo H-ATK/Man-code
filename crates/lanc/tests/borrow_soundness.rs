@@ -4369,3 +4369,82 @@ fn closure_captured_mut_ref_root_write_rejected() {
         "fn main() i64 {\n    let mut z1: i64 = 3i64\n    let r: &i64 = &z1\n    let c = |d: i64| -> i64 {\n        return *r + d\n    }\n    let a = c(0i64)\n    z1 = 5i64\n    return a + z1\n}\n",
     );
 }
+
+// ---------------------------------------------------------------- B7-R29：间接调用（fn 指针）/闭包调用形参种类（R27 近似修正；FP 修复）
+/// B7-R29（B7 二十九轮；R28 `16162997` 代码；R27 称「间接/闭包调用不做形参细化」——本座修其 FP）：
+/// R27 Call 实参检查只看直接 `Fn` 的形参种类：fn 指针 `f: fn(&i64,&i64)->i64` 与闭包 `g: |&Pair,&Pair|` 的实参
+/// 仍按事实 kind 计（`r: &mut` 传 `&` 形参被当 Mut）→ **误报**：
+/// - P1 `let f: fn(&i64,&i64)->i64 = sh; let r:&mut i64=&mut z1; f(r,r)` 旧拒（FN-FP；rustc 允）；
+/// - P3 `g(r,r)`（`g=|a:&Pair,b:&Pair|`）旧拒（FP；rustc 允）；
+/// - P9 `f: fn(&i64,i64)`；`f(r, z1)` 旧拒（FP；rustc 允）；P13 闭包 `g(r, z1)` 旧拒（FP）；
+/// - P15 `fn apply_sh(f: fn(&i64,&i64)->i64, r:&mut i64){ f(r,r) }` 旧拒（FP；rustc 允）。
+///
+/// 修：`Rvalue::Call` 的形参种类扩到 `Callee::Indirect{ptr}`（地点类型 `Fn{params}`）与 `Callee::Closure{code}`
+/// （`Closure` 调用 args[0] 为 env 指针，偏移 1；代码地点类型 `Fn{params}`）；`&mut` 实参→`&` 形参按 Shared（共享重借用），
+/// `&mut` 形参保持 Mut；两两冲突判定不变。
+///
+/// 保持：P2 `f(&mut z1,&mut z1)`、P4 闭包 `g(&mut z1,&mut z1)`、P5 `f(&mut z1, z1)`、P11 `f(r,r)`（fn ptr &mut 形参）、
+/// P14 闭包 `g(&mut z1, z1)` 拒；P12 共享闭包 `g(r,r)` 允。
+///
+/// **残留（诚实；R30 候选）**：R1 `fn g(a:&mut i64){ two(a,a) }`、P16 `fn apply_mut(f: fn(&mut i64,&mut i64), a:&mut i64){ f(a,a) }`
+/// 仍允（rustc E0499）——引用参数无 holder 事实且 `facts.is_empty()` 早退使调用点检查不跑/无条目；R29 试修该族因
+/// `take(a,*a)`（rustc 允）与直接/读拆分及多测试回归未收口，回退；记 R30。
+#[test]
+fn indirect_call_formal_reborrow_and_alias() {
+    let rej = |name: &str, src: &str, needle: &str| {
+        let s = format!("{HEADER}\n{src}");
+        let (ok, err) = check(name, &s);
+        assert!(!ok, "[{name}] 应被拒绝：\n{s}");
+        assert!(
+            err.contains("E-BORROW-CONFLICT") && err.contains(needle),
+            "[{name}] 应含 E-BORROW-CONFLICT/{needle}：{err}"
+        );
+    };
+    let acc = |name: &str, src: &str| {
+        let s = format!("{HEADER}\n{src}");
+        let (ok, err) = check(name, &s);
+        assert!(ok, "[{name}] 不应被拒绝：{err}\n{s}");
+    };
+    let st = "struct Pair {\n    a: i64,\n    b: i64\n}\nfn two(a: &mut i64, b: &mut i64) i64 {\n    *a = 1i64\n    *b = 2i64\n    return 0\n}\nfn sh(a: &i64, b: &i64) i64 {\n    return *a + *b\n}\nfn take(a: &mut i64, b: i64) i64 {\n    *a = 1i64\n    return b\n}\nfn sh_take(a: &i64, b: i64) i64 {\n    return *a + b\n}\nfn apply_sh(f: fn(&i64, &i64) -> i64, r: &mut i64) i64 {\n    return f(r, r)\n}\n";
+    // P2：fn 指针 &mut 形参 + 同根两次 → 拒
+    rej(
+        "b7r29_fnptr_mut_same_root",
+        &format!("{st}fn main() i64 {{\n    let f: fn(&mut i64, &mut i64) -> i64 = two\n    let mut z1: i64 = 3i64\n    let v = f(&mut z1, &mut z1)\n    return v\n}}\n"),
+        "z1",
+    );
+    // P4：闭包 &mut 形参 + 同根两次 → 拒
+    rej(
+        "b7r29_closure_mut_same_root",
+        &format!("{st}fn main() i64 {{\n    let g = |a: &mut i64, b: &mut i64| -> i64 {{\n        *a = 1i64\n        *b = 2i64\n        return 0i64\n    }}\n    let mut z1: i64 = 3i64\n    let v = g(&mut z1, &mut z1)\n    return v\n}}\n"),
+        "z1",
+    );
+    // P5：fn 指针 &mut + 读同根 → 拒
+    rej(
+        "b7r29_fnptr_mut_and_read",
+        &format!("{st}fn main() i64 {{\n    let f: fn(&mut i64, i64) -> i64 = take\n    let mut z1: i64 = 3i64\n    let v = f(&mut z1, z1)\n    return v\n}}\n"),
+        "z1",
+    );
+    // P14：闭包 &mut + 读同根 → 拒
+    rej(
+        "b7r29_closure_mut_and_read",
+        &format!("{st}fn main() i64 {{\n    let g = |a: &mut i64, b: i64| -> i64 {{\n        *a = 1i64\n        return b\n    }}\n    let mut z1: i64 = 3i64\n    let v = g(&mut z1, z1)\n    return v\n}}\n"),
+        "z1",
+    );
+    // 允许：P1 fn 指针共享重借用两次；P3 闭包共享重借用两次；P9 fn 指针共享+读；P15 fn 指针形参内共享两次
+    acc(
+        "b7r29_fnptr_shared_reborrow_twice_allowed",
+        &format!("{st}fn main() i64 {{\n    let f: fn(&i64, &i64) -> i64 = sh\n    let mut z1: i64 = 3i64\n    let r: &mut i64 = &mut z1\n    let v = f(r, r)\n    return v\n}}\n"),
+    );
+    acc(
+        "b7r29_closure_shared_reborrow_twice_allowed",
+        &format!("{st}fn main() i64 {{\n    let mut c = Pair(5i64, 6i64)\n    let r: &mut Pair = &mut c\n    let g = |a: &Pair, b: &Pair| -> i64 {{ return a.a + b.a }}\n    let v = g(r, r)\n    return v\n}}\n"),
+    );
+    acc(
+        "b7r29_fnptr_shared_and_read_allowed",
+        &format!("{st}fn main() i64 {{\n    let f: fn(&i64, i64) -> i64 = sh_take\n    let mut z1: i64 = 3i64\n    let r: &mut i64 = &mut z1\n    let v = f(r, z1)\n    return v\n}}\n"),
+    );
+    acc(
+        "b7r29_fnptr_param_shared_twice_allowed",
+        &format!("{st}fn main() i64 {{\n    let mut z1: i64 = 3i64\n    let v = apply_sh(sh, &mut z1)\n    return v\n}}\n"),
+    );
+}

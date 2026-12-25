@@ -159,6 +159,15 @@
 - **回归**：`crates/lanc/tests/const_array_len.rs`（17 负例）、`crates/lanc/tests/const_len_expr.rs`（表达式正例 + 22 负例）、`l-types` 单测、`const_eval_ops.rs`/`const_eval_float_cast.rs`（共享语义）、`grammar_contract`（G-S-27..30）。
 - **证据**：`docs/l9.5/gl-11a-const-array-len-2026-12-19.md`、`docs/l9.5/gl-11a-const-len-expr-2026-12-19.md`、21 §253/§254。
 
+## P-223（B7-R29，R27/IR-71 近似修正；FP 修复 + R30 残留候选）：间接调用（fn 指针）/闭包调用的形参种类
+- **缺陷（FP；R27 近似）**：R27 Call 实参检查只对直接 `Fn` 查形参种类；fn 指针（`Callee::Indirect`）与闭包（`Callee::Closure`）仍按事实 kind 计 → `r:&mut T` 传 `&T` 形参被当 Mut：P1 `f(r,r)`（`fn(&i64,&i64)`）、P3 闭包 `g(r,r)`（`|&Pair,&Pair|`）、P9 `f(r, z1)`、P13 闭包 `g(r,z1)`、P15 `apply_sh` 内 `f(r,r)` 旧拒（FP；rustc 允）。
+- **修**：`Rvalue::Call` 形参种类扩到 `Indirect{ptr}`（地点类型 `Fn{params}`）与 `Closure{code}`（`Fn{params}`；args[0]=env → 偏移 1）；`&mut`→`&` 形参按 Shared；`&mut` 形参保持 Mut；两两 conflicts 不变。
+- **保持/允许**：P2/P4 &mut 同根拒；P5/P14 &mut+读拒；P11 `f(r,r)`（&mut 形参）拒；P12 共享闭包允；P1/P3/P9/P13/P15 允。
+- **残留 FN（R30 候选）**：R1 `fn g(a:&mut i64){ two(a,a) }`、P16 `apply_mut` 内 `f(a,a)` 仍允（rustc E0499）；根因：引用参数无 holder 事实 + `facts.is_empty()` 早退；R29 试修（直接引用条目 + 读放行）触发 `take(a,*a)`/`*a` 路径/arg_direct 长度/多测试回归，回退。
+- **坑**：① 闭包调用 args[0] 是 env 指针（偏移 1）；② `place_ty_of` 对 `_6.code`/fn ptr 地点取类型；③ `formal_at(ai)` 替代 `formal.get(ai)`；④ 不要为修 R1 直接给 ref 参数合成条目而不处理 `take(a,*a)`（rustc 允）与 `facts.is_empty()` 早退；⑤ 计数：borrow 98→99、tests 1831、snapshot 1835/6/1829/1831、B2 99、manifest 1831。
+- **测试**：`indirect_call_formal_reborrow_and_alias`（4 拒+4 允：P2/P4/P5/P14；P1/P3/P9/P15）；borrow 99/99；method_receiver 9/9；nll_driver 3/3；closure_owned_capture 7/7；checks 406/0/1；16 套件全绿；R-12 11/11（sha `71F2EB83…`）；示例 19 正确；clippy 通过；evidence OK。
+- **位置**：`crates/l-borrow/src/check.rs`（Call 实参检查 Indirect/Closure 形参）；`crates/lanc/tests/borrow_soundness.rs`；证据 `docs/l9.5/ir-73-r29-indirect-closure-formal-params-2026-12-25.md`；21 §458；B7 台账 R29。**R29 为 R27/IR-71 近似修正（不新增 IR）**；**IR-71 候选保持**；IR-68/69/70/72 候选；IR-63..67 CLOSED_BY_REVIEW（P29 `bfd6d234`；D214）；v43 67/OPEN 7（P0 3；P2 4）；closed 52；FIXED 4/PARTIAL 4；P0 29/26 闭；R24–R28 → P30；R23–R28/B7-R1..R29 不进 C+4。
+
 ## P-222（B7-R28，新 P0 候选/IR-72 候选）：闭包捕获 `&mut` 引用局部后，闭包存活期间写/读被借根未检
 - **缺陷（FN；rustc E0506/E0499）**：N1 `r=&mut z1; c=||*r=7; z1=5; c(0)`、N2 闭包同时捕获 z1 与 r（env 两 &mut 同根）、N14 `r=&mut z1; z1=5; c=...`、N17 两级 `r2=&mut *r`、N18 循环内 `z1=5; c(0)` 旧 exit 0；根因：R15 只检查捕获的具名 &mut 局部 q 在捕获后是否再被使用，不追 q 的根 z1 在闭包存活窗口内的写/读；不查 env 字段同根。
 - **修**（`check_closure_mut_capture`）：① `ref_root` 映射（`r=&mut z1`；`r2=&mut *r` 传递到根）；② env 聚合字段根重复 → 拒；③ 捕获的 &mut 引用 q：求闭包本地别名链（Use）与最后使用；窗口（q 定义后、最后使用前）内 root 出现在 uses/defs → 拒；q 定义前/最后使用后放行（N5/N9）。
@@ -173,6 +182,7 @@
 - **保持/允许**：G2/G9 既有拒；G4 不同根；`sh(&z1,&z1)`；`read2(r,1,r)`/`C::sum(r,r)`（B5-R3 共享重借用，method_receiver 9/9）；`p.bump(p.b)`（两阶段，nll_driver 3/3）；H4 不同字段。
 - **边界/坑**：① `check_reads_in_rvalue` 需新增 `fns` 参数（`check_fn` 传 `&mir.fns`）；② `Callee::Fn(fid)` 取 `fid.0`，`params` 是 `l_hir::LocalId` 需 `.0`；③ 两阶段用 `inherent_*` 方法名识别；UFCS `Pair::bump(&mut p,p.b)` 同名前缀会被放行（与 Rust E0503 偏差，记录）；④ 间接/闭包调用不做形参细化；⑤ H6 `two(&mut a[0],&mut a[1])` 拒为 Man 数组元素借用既有保守（J1/J4 同），H9 `take(&mut a[0],a[0])` 允为既有数组路径精度边界；⑥ 计数：borrow 96→97、tests 1829、snapshot 1833/6/1827/1829、B2 97、manifest 1829。
 - **测试**：`call_argument_mut_alias_rejected`（4 拒+4 允：G1/G3/G5/G7；G4、`read2+C::sum`、`p.bump(p.b)`、H4）；borrow 97/97；method_receiver 9/9；nll_driver 3/3；checks 406/0/1；16 套件全绿；R-12 11/11（sha `80C8DDD8…`）；示例 19 正确；clippy 通过；evidence OK。
+- **R29 修正（P-223）**：间接（fn 指针）/闭包调用形参种类 FP 修复（P1/P3/P9/P13/P15 允；P2/P4/P5/P11/P14 保持拒）；**R30 残留：R1 `two(a,a)`/P16 `f(a,a)` 仍允（E0499）**（R29 试修回退）；详见 P-223/ir-73。
 - **位置**：`crates/l-borrow/src/check.rs`（Call 实参检查 + fns 形参种类 + 两阶段）；`crates/lanc/tests/borrow_soundness.rs`；证据 `docs/l9.5/ir-71-r27-call-argument-mut-alias-2026-12-25.md`；21 §456；B7 台账 R27。**IR-71 候选（R27 `3ac30fc1` 门 974.5s/1829/CI `51788558705` success/回填；待 Lead 登记/P30）；IR-68/69/70 候选；IR-63..67 CLOSED_BY_REVIEW（P29 `bfd6d234`；D214）；v43 67/OPEN 7（P0 3；P2 4）；closed 52；FIXED 4/PARTIAL 4；P0 29/26 闭**；R24–R28 → P30；R23–R28/B7-R1..R27 不进 C+4。
 
 ## P-219（B7-R26，新 P0 候选/IR-70 候选）：`vec_push(p, v)` 把含 &mut 的聚合/嵌套 Vec 搬进 Vec p 时元素事实未重挂

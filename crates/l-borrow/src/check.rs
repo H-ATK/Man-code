@@ -5561,29 +5561,69 @@ fn check_reads_in_rvalue(
                 // 方法调用（`inherent_*`）的接收者 `&mut self` 为两阶段借用（`p.bump(p.b)`；nll_driver #3）：
                 // 接收者 Mut 与后续**非引用读实参**（arg_reads）不判冲突（与 Rust 两阶段一致）；自由函数
                 // `take(&mut p, p.b)`（p3）仍拒。
-                let formal: Vec<Option<BorrowKind>> = match callee {
-                    l_mir::Callee::Fn(fid) => fns
-                        .get(fid.0 as usize)
-                        .map(|cf| {
-                            cf.params
+                let ref_kind_of = |ty: l_types::TyId| -> Option<BorrowKind> {
+                    match types.data(ty) {
+                        l_types::TyData::Ref { mutable: true, .. } => Some(BorrowKind::Mut),
+                        l_types::TyData::Ref { mutable: false, .. } => Some(BorrowKind::Shared),
+                        _ => None,
+                    }
+                };
+                // B7-R29：**间接调用（fn 指针）/闭包调用**的形参种类——R27 只看直接 Fn，导致 `f(r,r)`（`fn(&i64,&i64)`，
+                // r:&mut）与闭包 `g(r,r)`（`&Pair` 参数）被按 Mut 误报（P1/P3/P9 FP；rustc 允）。从被调地点类型
+                // `TyData::Fn{params}`/`Closure{params}` 取形参；闭包调用 args[0] 是 env 指针（跳过，偏移 1）。
+                let mut callee_formal: Vec<Option<BorrowKind>> = Vec::new();
+                let mut formal_offset = 0usize;
+                match callee {
+                    l_mir::Callee::Fn(fid) => {
+                        if let Some(cf) = fns.get(fid.0 as usize) {
+                            callee_formal = cf
+                                .params
                                 .iter()
                                 .map(|pid| {
-                                    let ty = cf.locals.get(pid.0 as usize).map(|l| l.ty);
-                                    match ty.map(|ty| types.data(ty)) {
-                                        Some(l_types::TyData::Ref { mutable: true, .. }) => {
-                                            Some(BorrowKind::Mut)
-                                        }
-                                        Some(l_types::TyData::Ref { mutable: false, .. }) => {
-                                            Some(BorrowKind::Shared)
-                                        }
-                                        _ => None,
-                                    }
+                                    cf.locals
+                                        .get(pid.0 as usize)
+                                        .map(|l| ref_kind_of(l.ty))
+                                        .unwrap_or(None)
                                 })
-                                .collect()
-                        })
-                        .unwrap_or_default(),
-                    _ => Vec::new(),
+                                .collect();
+                        }
+                    }
+                    l_mir::Callee::Indirect { ptr } => {
+                        if let Some(p) = operand_place(ptr) {
+                            if let Some(ty) = place_ty_of(f, p) {
+                                callee_formal = match types.data(ty) {
+                                    l_types::TyData::Fn { params, .. }
+                                    | l_types::TyData::Closure { params, .. } => {
+                                        params.iter().map(|ty| ref_kind_of(*ty)).collect()
+                                    }
+                                    _ => Vec::new(),
+                                };
+                            }
+                        }
+                    }
+                    l_mir::Callee::Closure { code } => {
+                        formal_offset = 1;
+                        if let Some(p) = operand_place(code) {
+                            if let Some(ty) = place_ty_of(f, p) {
+                                callee_formal = match types.data(ty) {
+                                    l_types::TyData::Fn { params, .. }
+                                    | l_types::TyData::Closure { params, .. } => {
+                                        params.iter().map(|ty| ref_kind_of(*ty)).collect()
+                                    }
+                                    _ => Vec::new(),
+                                };
+                            }
+                        }
+                    }
+                    _ => {}
+                }
+                let formal_at = |ai: usize| -> Option<BorrowKind> {
+                    if ai < formal_offset {
+                        return None;
+                    }
+                    callee_formal.get(ai - formal_offset).copied().flatten()
                 };
+                let _ = formal_offset;
                 let is_method = match callee {
                     l_mir::Callee::Fn(fid) => fns
                         .get(fid.0 as usize)
@@ -5625,7 +5665,7 @@ fn check_reads_in_rvalue(
                         is_read = true;
                     }
                     // &mut 实参 → & 形参：共享重借用（B5-R3），按 Shared 计，避免 `read2(r,1,r)`/`C::sum(r,r)` 误报。
-                    if formal.get(ai).copied().flatten() == Some(BorrowKind::Shared) {
+                    if formal_at(ai) == Some(BorrowKind::Shared) {
                         for e in ents.iter_mut() {
                             if e.kind == BorrowKind::Mut {
                                 e.kind = BorrowKind::Shared;
