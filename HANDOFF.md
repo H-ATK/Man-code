@@ -6,7 +6,7 @@
 - **B7 22/40=55%**；**R22 收口**：`f5dea3b0` 提交/门 1088.0s/1824/0/6/146+QEMU 8/8；attempt1 CI `51735550568` P-18 偶发 failure；**重跑 `78ec2668` run `51736958315` success（4/4；linux-full 绿）**；**回填 `97328c74`；R22 CI/回填完成**；**R22 未 clean/未独立复核**；R23 未开始（已恢复，启动中）。
 - **IR-63/64/65/66 保持 OPEN；v41 66/CLOSED 46/OPEN 11（P0 7：IR-01/02/03/63/64/65/66；P2 4；P0 28/21 闭）**；**不预判 v42**；R19–R22 未最终 clean/关单。
 - P29 R19 YD/R20/R21/R22 复核通过（未 commit；等 R23–R24）；verify task-78 `c3159d0f`；R22 CI 重跑/回填已核；R23–R24 待加入。
-- docs task-81 WIP：23 文件；HTML 341,700/`83dbe034…`；归档 22；**已授权先提交 R21–R22**（先更新 R22 CI/回填；不写关闭/v42/R23+）；R23–R24 后续批。
+- docs task-81 已完成 `8b9cb851`：R21–R22 批（23 文件；HTML 342,740/`ceda4dca…`；归档 23；R22 CI/回填最终；不写关闭/v42/R23+）；R23–R24 后续批。
 - repair task-62 完成 `1f793719`；GAP-35 OPEN；**task-63（D180 复验/GAP-35 残项）恢复**；clean VM 未跑；便携 zip 未改；不写已支持/已验收。
 - 设计 26/27 v0.1（未实现/未冻结；评审待安排）；D185/D186；C+4 冻结/C+5=A；D180/GAP-35；无发布/P0 不 waiver/L2；Gate-L 未过；1.0 未完成。
 
@@ -14,7 +14,7 @@
 1. **mainline**：R23–R40；R22 已收口；新 P0 候选报 Lead 登记；R23–R24 到齐后 P29/verify/docs 批次。
 2. **independent P29（task-77）**：R22 CI 重跑/回填已完；等 R23–R24；通过且 batch 到齐才关闭 IR-63/64/65/66；不预判 v42。
 3. **verify（task-78）**：R22 CI/回填最终确认；R23–R24 加入；不代签/不关闭。
-4. **docs（task-81）**：更新 R22 CI/回填（attempt1 P-18+rerun success+backfill 97328c74）→ 提交 R21–R22（23 文件；R22 未 clean/未复核；不写关闭/v42/R23+）；R23–R24 下一批。
+4. **docs（task-81）已完成 `8b9cb851`**：R21–R22 批（HTML 342,740/`ceda4dca…`；归档 23）；R23–R24 下一批。
 5. **repair（task-63）**：D180 复验/GAP-35 残项；clean-env 尝试；便携 zip/编辑器侧不扩范围；GAP-35 OPEN；不发布/P0 不 waiver/L2。
 6. **P30/后续批次**：R23–R24 及之后按批；C+4 冻结/C+5=A；设计 26/27 评审。
 
