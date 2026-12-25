@@ -14,7 +14,7 @@
 - 当前值只认 `manifest.json` + `HANDOFF.md`；21/`docs/l6`/`docs/l7`/`docs/l9.5` 是历史/证据；不要从历史数字猜。
 - B7 台账：`docs/l9.5/mainline-40-rounds-2026-12-24-b7.md`；IR 报告 `docs/l9.5/ir-*-2026-12-25.md`；P27 `independent-review-p27-*`。
 
-## 1. 当前口径（D103 + D108–D113 + D171–D190；全文 19）
+## 1. 当前口径（D103 + D108–D113 + D171–D191；全文 19）
 - **1.0 = Gate-L 语言核心 + 其余全部设计清单项**（D103；D171 A：BOMB-01 = 1.0 全清单；W2/P5/完整U5/GAP-26/长尾等前置；硬平台/未来新项/服务器 D108/Xtensa Tier3 D109/GAP-32b 除外）。**缺一项不算 1.0；不发布**；发布仅用户决定，D121–D125 冻结（无 GitHub Release/dev-latest；内部包仅本地）；其他 GitHub 源码/提交/CI 正常。
 - **D108/D109**：服务器线删除；聚焦嵌入式（32/64；8/16、XT/AT 硬边界；Cortex-M0+/M3/M4/M7/M33、RV32/RV64 优先）+ 独立生态；Xtensa（ESP32/S3）Tier3 规划、不入 Gate-L/1.0 must。
 - **顺序/范围**：Gate-L → Gate-E → Gate-S；Gate-L 未过不写编辑器/UI/驱动/Pure 实现；Gate-E 未过不写驱动/嵌入式 UI/Pure/ISO B0；主线核心先，其他线后；D179 当前主攻=语言+编辑器；D183 Pure 保留 1.0/BOMB、慢速（不永久移除）；其他线暂缓；D170 恢复审计已完成；不新增 Gate/语法/第六模式/方言；BOMB Must 不删，不静默加 Must。
@@ -23,13 +23,13 @@
 - **D178**：C+4（pinned `7539ff37`）冻结留档/不验收/不重打/不发布/final DEFERRED；**C+5=A 不做**；下一内部候选等 B7 40/40 或 Gate-L；C+3/C+2 不动；**R23–R28/B7 R1–R18 不进 C+4**。
 - **D180**：更新安装=**先卸载旧版再安装新版**（语言+编辑器；禁止覆盖安装/新旧混放；保留用户工程/配置；旧卸载失败中止；Inno/tar/deb/rpm）；**GAP-35 OPEN/未实现/未验收**；不宣称已支持；repair task-62 待窗口。
 - **D185/D186**：白帽/安全工具并入 Pure 统一系统可选组件（默认不装；安装时可选/默认不勾；可后加/卸；不做独立白帽 OS；不进 TCB/默认启动/默认网络）；工具未来应做扫描/渗透/CTF/逆向/审计取证/漏洞研究/PoC/授权凭据测试/隔离靶场等；**仅明确不做 DDoS/CC/DoS 直接拒绝服务攻击工具/服务**；不做未授权攻击/攻击型黑产/破坏性投放；合法授权/隔离/合规；**用户选 A：不列入 1.0/BOMB、不阻塞**；白帽工具待 Pure 系统开发（Gate-S+）再写；当前未设计/未实现/未排期；Kali 动机：不是另一个 Kali，日常可用性优先，工具来源可混合（Man 原生/隔离 Linux VM·PCK/兼容层，待评估）；D184r 工具范围；不写攻击操作细节/教程/“已支持/已纳入 1.0”。
-- **D189/D190**：B7 R1–R18 复核通过，IR-48..62 CLOSED，v38；B7 R19 WIP/门中（IR-63 候选）；B7 18/40=45%；B6 中止 28/40；**B7 轮次≠GAP-03/Gate-L 完成**；GAP-03/GL-11c/GAP-07/25 仍 OPEN。
+- **D189/D190/D191**：B7 R1–R18 复核通过，IR-48..62 CLOSED，v38；R19 `aa2cdc55`/门过，IR-63 OPEN/v39（63/CLOSED 46/OPEN 8；P0 4）；B7 19/40=47.5%；B6 中止 28/40；**D191 暂停令：其他 AI 本轮后暂停；R20–R40 暂停**；**B7 轮次≠GAP-03/Gate-L 完成**；GAP-03/GL-11c/GAP-07/25 仍 OPEN。
 - **待用户决定（夜间/当前均搁置；不发起 UAC）**：C+4/C+5/下一候选、发布、编辑器提前、白帽启动、Pure 范围调整、任何 waiver/范围变更。**无用户明确同意不发布/不 waiver/不改 1.0/BOMB 全清单**。
 - 其他：NPU/GPU D104–D106（模拟/契约基线；真实 Ascend 后置 GAP-32b）；D93/D94 兼容；D95 烧录 post-Gate-E；D98/D99 `.manpkg`；D108 安全；D112/D113；F-04 带限制关闭；F-03/F-02 OPEN；29FI 28/1；readiness 4/24；C+4 独立 4/24；R20 HOLD。
 
 ## 2. 角色与写入规则
 - **Lead**：计划/设计/评审/验收/文档/状态；**不写 Man 代码**；只写 Lead 文件（19/AGENTS/HANDOFF/manifest/Gate/BOMB/README/docs 索引等）；不代签、不发布。
-- **主线 AI（external）**：唯一 core writer（l-borrow 热区）；B7 R1–R40；每轮修复/测试/门/CI/回填；新 P0 先报候选，不自行关闭；门/锁中其他线只读；当前 B7 R19 门中。
+- **主线 AI（external）**：唯一 core writer（l-borrow 热区）；B7 R1–R40；每轮修复/测试/门/CI/回填；新 P0 先报候选，不自行关闭；门/锁中其他线只读；B7 R19 已提交/门过；CI/回填待；R20–R40 暂停。
 - **并行 1 `docs-delivery`**：GL-05/06/07 + 手册/交付；只写 `docs/manual/**`、`docs/l7/dogfood-*`、`docs/l9.5/gl-05/06/07/common-01/parallel-docs-*`、HTML/local、scripts/manual-*；只 add 自己文件；批量/里程碑同步。
 - **并行 2 `verify-release`**：GL-09/10/11d + 安装/CI/Linux/真机；只写 `docs/l9.5/gl-09/10/11d/verify/release/parallel-verify-*`、`scripts/verify-*`/`linux-verify-*`/`install-verify-*`；独立复现；不代签/不关闭。
 - **独立 `independent-review`**：Gate-L/1.0 就绪度/证据 L2/L3 独立审计；只读，只写 `docs/l9.5/independent-review-*`；不实现/不改被审对象；P27 已收；B7 R19+/P28 待派。
@@ -57,7 +57,7 @@
 - 工具链：D53 full 自包含；D61 安装/卸载零残留；D54 产物/大文件不入库（大文件 `Man大文件`）；D55 官方=stage0；见 14/19。
 - 开发期：不 tag/不发 Release/不 bump；产物只留本地/内部；不上传 GitHub Release/dev-latest；不提交 target/dist/out/日志/临时/密钥；CI/源码/提交正常。
 - 提交：功能/文档/状态分开；中文 commit；只 add 明确拥有文件；push main；失败停报。
-- 测试：`scripts\check.cmd` 绿；H0 smoke 每次；H1/H2/H3 按 D66/门；QEMU/超时回收；孤儿清理；证据计数 `evidence-counts` 与 manifest.tests 对齐（当前 1820；R19 变动以门/回填为准）。
+- 测试：`scripts\check.cmd` 绿；H0 smoke 每次；H1/H2/H3 按 D66/门；QEMU/超时回收；孤儿清理；证据计数 `evidence-counts` 与 manifest.tests 对齐（当前 1821（R19 后）；以门/回填为准）。
 - 发布红线：D121–D125；无 Release/dev-latest；不恢复 release.yml；正式发布需全清单+全门+全测试+用户同意。
 
 ## 6. 仓库/平台边界
