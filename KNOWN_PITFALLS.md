@@ -157,6 +157,13 @@
 - **回归**：`crates/lanc/tests/const_array_len.rs`（17 负例）、`crates/lanc/tests/const_len_expr.rs`（表达式正例 + 22 负例）、`l-types` 单测、`const_eval_ops.rs`/`const_eval_float_cast.rs`（共享语义）、`grammar_contract`（G-S-27..30）。
 - **证据**：`docs/l9.5/gl-11a-const-array-len-2026-12-19.md`、`docs/l9.5/gl-11a-const-len-expr-2026-12-19.md`、21 §253/§254。
 
+## P-215（B7-R22，新 P0 候选/IR-66 候选）：`match` 枚举 payload 移动取出的 `&mut` 绑定别名漏挂事实
+- **缺陷（FN；rustc E0506）**：`enum EV{A(&mut i64),B(&mut i64)}; let e=EV::A(&mut z1); let r=&mut i64=match e{EV::A(q)=>q, EV::B(q)=>q}; z1=5; *r=7`（Q2g；Q2k e=B(z2) 写 z2；Q2j 同）旧 exit 0；根因：`EnumPayload`→`_8`→`_7`→`r` 临时链只更新 `ref_bases`/`ref_candidates`（B6-R4/R27），**未为取出的 &mut 绑定建事实**；`&mut z1` 旧事实随 e 移动结束 → 写 z1 无 fact 命中。
+- **修**：事实构建后补段——具名 mut-ref 目标（`Ref{mutable:true}` 且名非 tmp）由 `EnumPayload` 或 `Use(tmp)` 赋值、候选基 `ancestors` 含 `TyData::Enum` 局部（或 EnumPayload 语句）→ 每个候选基建事实（root=基、holder=目标、祖先=基链+[target]；多候选覆盖 A/B 两臂）；已存在同 (holder,root,path) 跳过。
+- **坑**：① 必须限定 Enum 祖先——否则 R14/R17 既有 match 引用路径（QA/RB/RC/RF）可能重复建事实/误报；② 多候选保守：A/B 两臂两根基（Q2n 中若在 r 存活期写 z2 也拒；r 死后允）；③ `let r=q` 直接复制仍由 R9 拒（S1/S2）；`w.r` copy-out 拒（W3）；④ 共享枚举 Q2o 走既有路径（拒）；⑤ 允许 Q2e/Q2p/Q2n/Q2：r 最后一次使用后写根/读根/无关 z2；⑥ 代码 `match` 臂块 `=> {..}`、`if` 表达式语法不支持（Q2l/Q2m/Q4/Q6）；⑦ 计数：borrow 91→92、tests 1824、snapshot 1828/6/1822/1824、B2 92、manifest 1824。
+- **测试**：`enum_payload_match_mut_ref_root_write_rejected`（4 拒+4 允：Q2g/Q2k/Q2b/Q2o 拒；Q2e/Q2p/Q2n/Q2 允）；borrow 92/92；checks ref 32/vec_ 38；16 套件全绿；R-12 11/11（binary sha `EED086CD…`）；示例 19 正确；clippy 通过；evidence OK。
+- **位置**：`crates/l-borrow/src/check.rs`（事实构建后 EnumPayload 补事实段）、`crates/lanc/tests/borrow_soundness.rs`；证据 `docs/l9.5/ir-66-r22-enum-payload-match-mut-ref-alias-2026-12-25.md`；21 §451；B7 台账 R22。**IR-66 候选待 Lead 登记**；IR-63/IR-64 保持 OPEN；IR-65 候选；IR-48..62 CLOSED；IR-47 CLOSED；R23–R28/B7-R1..R22 不进 C+4。
+
 ## P-214（B7-R21，新 P0 候选/IR-65 候选）：`&mut` 参数字段/嵌套容器写/替换漏挂元素借用事实
 - **缺陷（FN；rustc E0506/E0499）**：`fn f(o: &mut Outer)` 内 `let q=&mut *vec_get(o.i.v,0usize)` 后：N3 `o.i.v = nv`、M1 `o.i = Inner(nv,1)`、M4 `*o = Outer(Inner(nv,1))`、M3 `o.i.v[0] = &mut y` 旧均 exit 0（替换释放旧 Vec 缓冲/整体替换 → q 悬垂）；根因：`check_write_place` 的 `map_read_place` 对 `o.*.i.v`（首 Deref，无 holder==参数 事实）返回 None → 早退，R3 容器写与通用冲突均不执行；`check_drop` 同路径（M6 字段 drop 语法不支持）。
 - **修**：新增 `alt_deref_param_probe`——首投影 Deref 且 local 为 ref 局部 → 探针 root=参数、path=去掉首 Deref 的剩余路径；`check_write_place` 在 map_read_place None（非 Box 根）且 alt 与活跃事实冲突时以 alt 为 probe 继续通用 + R3；`check_drop` 同样回退。

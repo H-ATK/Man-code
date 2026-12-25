@@ -2882,6 +2882,80 @@ fn check_fn(f: &MirFn, types: &TypeTable, diags: &mut Vec<Diagnostic>) {
         }
     }
 
+    // B7-R22：**match/枚举 payload 移动取出的 `&mut` 绑定别名**（`let r = match e { EV::A(q) => q, EV::B(q) => q }`）：
+    // `EnumPayload`/临时链把 &mut 移到具名 ref 局部 r 时只更新 ref_bases/ref_candidates、**未建事实** → 写被借根
+    // （`z1=5` while r live）漏报（Q2g/Q2j/Q2k 旧允 FN；rustc E0506）。为具名 mut-ref 目标补事实（root=各候选基，
+    // holder=r，祖先=基链+[r]）；限定候选基链含 Enum（避免影响 R14/R17 既有 match 引用路径）。
+    {
+        for (bi, block) in f.blocks.iter().enumerate() {
+            for (si, stmt) in block.stmts.iter().enumerate() {
+                let Statement::Assign { place, value } = stmt else {
+                    continue;
+                };
+                if !place.projections.is_empty() {
+                    continue;
+                }
+                let target = place.local.0;
+                let is_mut_ref_named = f.locals.get(target as usize).is_some_and(|l| {
+                    matches!(types.data(l.ty), l_types::TyData::Ref { mutable: true, .. })
+                        && l.name != "tmp"
+                });
+                if !is_mut_ref_named {
+                    continue;
+                }
+                let from_enum_or_temp = match value {
+                    Rvalue::EnumPayload { .. } => true,
+                    Rvalue::Use(p) if p.projections.is_empty() => f
+                        .locals
+                        .get(p.local.0 as usize)
+                        .is_some_and(|l| l.name == "tmp"),
+                    _ => false,
+                };
+                if !from_enum_or_temp {
+                    continue;
+                }
+                let mut bases: Vec<RefBase> =
+                    ref_candidates.get(&target).cloned().unwrap_or_default();
+                if bases.is_empty() {
+                    if let Some(Some(rb)) = ref_bases.get(&target).cloned() {
+                        bases.push(rb);
+                    }
+                }
+                for rb in bases {
+                    let has_enum_anc = rb.ancestors.iter().any(|&a| {
+                        f.locals
+                            .get(a as usize)
+                            .is_some_and(|l| matches!(types.data(l.ty), l_types::TyData::Enum(_)))
+                    });
+                    if !has_enum_anc && !matches!(value, Rvalue::EnumPayload { .. }) {
+                        continue;
+                    }
+                    if facts.iter().any(|fc| {
+                        fc.holder == Some(target) && fc.root == rb.root && fc.path == rb.path
+                    }) {
+                        continue;
+                    }
+                    let mut nf = Borrow::new(
+                        rb.root,
+                        rb.path.clone(),
+                        BorrowKind::Mut,
+                        0,
+                        local_name(f, rb.root),
+                    );
+                    nf.holder = Some(target);
+                    let mut a = rb.ancestors.clone();
+                    a.push(target);
+                    nf.ancestors = a;
+                    let id = facts.len();
+                    killed_by.entry(rb.root).or_default().push(id);
+                    killed_by.entry(target).or_default().push(id);
+                    facts.push(nf);
+                    stmt_new[bi][si].push(id);
+                }
+            }
+        }
+    }
+
     // B6-R3：给聚合字段事实标 `holder_path`（holder==w 且 root/path 与字段基一致）——`*w.a`/`*w.b` 读写
     // 映射据此按字段选基（多基字段各归各的），不再依赖“整持有者唯一基”。
     for (w, prefix, base) in &field_list {

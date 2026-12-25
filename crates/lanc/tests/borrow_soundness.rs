@@ -3850,3 +3850,72 @@ fn mut_ref_param_field_container_write_rejected() {
         &format!("{st}fn f(o: &mut Outer) i64 {{\n{q_dyn}    *q = 7i64\n    let mut nv: Vec<&mut i64> = vec_new()\n    o.i = Inner(nv, 1i64)\n    return 0\n}}\nfn main() i64 {{\n    let mut z1: i64 = 3i64\n    let mut o = Outer(Inner(vec_new(), 1i64))\n    vec_push(o.i.v, &mut z1)\n    return f(&mut o)\n}}\n"),
     );
 }
+
+// ---------------------------------------------------------------- B7-R22（新发现 P0 候选，IR-66 候选）：match 枚举 payload 移动取出的 `&mut` 绑定别名漏挂事实
+/// B7-R22（B7 二十二轮边界探测；R21 `52274c2c` 代码；rustc 1.100.1：枚举 payload 取出的 &mut 绑定存活期间写被借根 → 拒）：
+/// **`let e = EV::A(&mut z1); let r: &mut i64 = match e { EV::A(q) => q, EV::B(q) => q }; z1=5; *r=7` 旧 exit 0**（FN；rustc E0506）。
+/// 根因：枚举 payload 移动（`EnumPayload`）到临时/具名 ref 局部链只更新 `ref_bases`/`ref_candidates`（B6-R4/R27），
+/// **未为取出的 `&mut` 绑定建立事实**；写被借根 `z1` 时无 fact 命中（`z1` 旧事实 holder=_4 已随 e 移动结束）。
+/// 修：事实构建后补一段——具名 mut-ref 目标由 `EnumPayload` 或临时链（`Use(tmp)`）赋值、且候选基链含 Enum 祖先时，
+/// 为每个候选基建事实（root=基、holder=目标、祖先=基链+[目标]）；多候选（A/B 两臂 q）覆盖两根基（z1/z2）。
+/// 允许：Q2e/r 死后写根；Q2p `*r=7` 后 return z1；Q2n `*r=7` 后写无关 z2；Q2 正常 `*r=7` 后写 z1（r 已死）。
+/// 保持：Q2b `e` 存活时写 z1 拒；Q2o 共享 `&i64` 枚举写根拒；`let r = q` 直接复制 &mut 拒；Q5/Q2o 既有路径。
+#[test]
+fn enum_payload_match_mut_ref_root_write_rejected() {
+    let rej = |name: &str, src: &str, needle: &str| {
+        let s = format!("{HEADER}\n{src}");
+        let (ok, err) = check(name, &s);
+        assert!(!ok, "[{name}] 应被拒绝：\n{s}");
+        assert!(
+            err.contains("E-BORROW-CONFLICT") && err.contains(needle),
+            "[{name}] 应含 E-BORROW-CONFLICT/{needle}：{err}"
+        );
+    };
+    let acc = |name: &str, src: &str| {
+        let s = format!("{HEADER}\n{src}");
+        let (ok, err) = check(name, &s);
+        assert!(ok, "[{name}] 不应被拒绝：{err}\n{s}");
+    };
+    let st = "enum EV {\n    A(&mut i64),\n    B(&mut i64)\n}\nenum ES {\n    A(&i64),\n    B(&i64)\n}\n";
+    // Q2g：e=A(z1)；r 取自 match；z1=5 while r live → 拒
+    rej(
+        "b7r22_enum_match_r_live_root_write",
+        &format!("{st}fn main() i64 {{\n    let mut z1: i64 = 3i64\n    let mut z2: i64 = 4i64\n    let e: EV = EV::A(&mut z1)\n    let r: &mut i64 = match e {{ EV::A(q) => q, EV::B(q) => q }}\n    z1 = 5i64\n    *r = 7i64\n    return 0\n}}\n"),
+        "z1",
+    );
+    // Q2k：e=B(z2)；z2=5 while r live → 拒
+    rej(
+        "b7r22_enum_match_b_branch_root_write",
+        &format!("{st}fn main() i64 {{\n    let mut z1: i64 = 3i64\n    let mut z2: i64 = 4i64\n    let e: EV = EV::B(&mut z2)\n    let r: &mut i64 = match e {{ EV::A(q) => q, EV::B(q) => q }}\n    z2 = 5i64\n    *r = 7i64\n    return 0\n}}\n"),
+        "z2",
+    );
+    // Q2b：e 存活时写 z1 → 拒（保持）
+    rej(
+        "b7r22_enum_e_live_root_write",
+        &format!("{st}fn main() i64 {{\n    let mut z1: i64 = 3i64\n    let e: EV = EV::A(&mut z1)\n    z1 = 5i64\n    let r: &mut i64 = match e {{ EV::A(q) => q, EV::B(q) => q }}\n    *r = 7i64\n    return 0\n}}\n"),
+        "z1",
+    );
+    // Q2o：共享 &i64 枚举写根 → 拒（保持）
+    rej(
+        "b7r22_shared_enum_root_write",
+        &format!("{st}fn main() i64 {{\n    let mut z1: i64 = 3i64\n    let e: ES = ES::A(&z1)\n    let s: &i64 = match e {{ ES::A(q) => q, ES::B(q) => q }}\n    z1 = 5i64\n    let t: i64 = *s\n    return t\n}}\n"),
+        "z1",
+    );
+    // 允许：Q2e r 死后写根；Q2p `*r=7` 后 return z1；Q2n `*r=7` 后写无关 z2；Q2 正常 *r
+    acc(
+        "b7r22_enum_match_r_dead_root_write_allowed",
+        &format!("{st}fn main() i64 {{\n    let mut z1: i64 = 3i64\n    let e: EV = EV::A(&mut z1)\n    let r: &mut i64 = match e {{ EV::A(q) => q, EV::B(q) => q }}\n    *r = 7i64\n    z1 = 5i64\n    return 0\n}}\n"),
+    );
+    acc(
+        "b7r22_enum_match_use_then_return_allowed",
+        &format!("{st}fn main() i64 {{\n    let mut z1: i64 = 3i64\n    let e: EV = EV::A(&mut z1)\n    let r: &mut i64 = match e {{ EV::A(q) => q, EV::B(q) => q }}\n    *r = 7i64\n    return z1\n}}\n"),
+    );
+    acc(
+        "b7r22_enum_match_r_dead_unrelated_write_allowed",
+        &format!("{st}fn main() i64 {{\n    let mut z1: i64 = 3i64\n    let mut z2: i64 = 4i64\n    let e: EV = EV::A(&mut z1)\n    let r: &mut i64 = match e {{ EV::A(q) => q, EV::B(q) => q }}\n    *r = 7i64\n    z2 = 6i64\n    return 0\n}}\n"),
+    );
+    acc(
+        "b7r22_enum_match_r_only_allowed",
+        &format!("{st}fn main() i64 {{\n    let mut z1: i64 = 3i64\n    let mut z2: i64 = 4i64\n    let e: EV = EV::A(&mut z1)\n    let r: &mut i64 = match e {{ EV::A(q) => q, EV::B(q) => q }}\n    *r = 7i64\n    z1 = 5i64\n    return 0\n}}\n"),
+    );
+}

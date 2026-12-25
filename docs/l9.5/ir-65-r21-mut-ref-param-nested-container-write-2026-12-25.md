@@ -52,7 +52,7 @@ fn f(o: &mut Outer) i64 {
 
 ## 5. 全量门/CI（回填）
 - 全量门：**通过：尝试1 `12:39:16–12:54:23`（902.3s ≈15.0min；exit 0；1823 passed / 0 failed / 6 ignored / 146 行；QEMU 8/8 PASS；TOTAL 34 passed / 0 failed；`QUALITY GATE PASSED`；`EVIDENCE COUNTS OK`；docs Step PASS（warn=2）；孤儿 0）**；开跑 HEAD `e32333ac`（Lead docs sync/task-80）；窗内无提交（HEAD 恒定）；B7-R21 只跑 CI。
-- CI（回填）：B7 起仅 `ci`（`release.yml` 已停 `56b9f52b`；D121–D138 发布冻结）；无发布；P0 不 waiver；L2。
+- CI：**`52274c2c` CI run 51727863991 = completed/success（仅 `ci`；4 job 全绿：linux-full、windows-latest、ubuntu-24.04-arm、ubuntu-latest；release 未触发——D121–D138 发布冻结）**；R21 CI/回填完成；无发布；P0 不 waiver；L2。
 - **IR-63 保持 OPEN（P0；P28 `92502d10`/D198；R19 部分修复；R20 补 YD；v40 64/CLOSED 46/OPEN 9；P0 5：IR-01/02/03/63/64；P2 4；P0 26/21 闭；R19/R20 未独立复核；R21–R24 待）**；**IR-64 OPEN（P0；Lead D199；R20 修复；P29 复核通过；G5 回归；G7 探针）**；**IR-65 候选待 Lead 登记与独立复核**；IR-48..62 CLOSED（P27 `b4dd78e5`/D190/v38）；IR-47 CLOSED（P26 `80d14220`/v36）；P0 不 waiver。
 - **D197** 恢复；**D200/P29** 更正已对齐；**D178** C+4 冻结/暂不做 C+5；R23–R28/B7-R1..R21 不进 C+4；C+3/C+2 未动；R20 HOLD；**D179/D180**；无发布；L2。
 
