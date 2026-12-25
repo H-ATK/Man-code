@@ -48,8 +48,8 @@ z1 = 5i64          // Q2g：r 存活期间写被借根 → rustc E0506；旧 exi
 
 ## 5. 全量门/CI（回填）
 - 全量门：**通过：尝试1 `13:22:17–13:40:29`（1088.0s ≈18.1min；exit 0；1824 passed / 0 failed / 6 ignored / 146 行；QEMU 8/8 PASS；TOTAL 34 passed / 0 failed；`QUALITY GATE PASSED`；`EVIDENCE COUNTS OK`；docs Step PASS（warn=1）；孤儿 0）**；开跑 HEAD `52274c2c`（B7-R21 收口）；窗内无提交（HEAD 恒定）；B7-R22 只跑 CI。
-- CI：CI `f5dea3b0` run `51735550568`：**linux-full failure**——`crates/manc/tests/audit.rs:1103 u64_values_are_compared_as_unsigned`（P-18 偶发族；manc audit 输出断言；**非 R22 范围/非 l-borrow**；同 run ubuntu/arm success；windows 待）；**重跑待**（docs 回填提交触发）；B7 起仅 `ci`（`release.yml` 已停 `56b9f52b`；D121–D138 发布冻结）；无发布；P0 不 waiver；L2。
-- **偶发说明（P-18 族）**：`manc` audit 的 `run_built` 已带重试；R20/R21 linux-full 同测试绿；本 R22 仅改 `l-borrow`+`borrow_soundness`，不涉及 `manc`；重跑通过后回填。
+- CI：attempt1 `f5dea3b0` run `51735550568`：**linux-full failure**——`crates/manc/tests/audit.rs:1103 u64_values_are_compared_as_unsigned`（P-18 偶发族；manc audit 输出断言；**非 R22 范围/非 l-borrow**；同 run ubuntu/arm success）；**重跑 `78ec2668`（docs-only；代码同 `f5dea3b0`）CI run `51736958315` = completed/success（仅 `ci`；4 job 全绿：linux-full、windows-latest、ubuntu-24.04-arm、ubuntu-latest；linux-full 恢复绿 → attempt1 `51735550568` 失败确认为 P-18 偶发 `manc/tests/audit.rs:1103 u64_values_are_compared_as_unsigned`，非 R22 回归）**；**R22 CI/回填完成**；B7 起仅 `ci`（`release.yml` 已停 `56b9f52b`；D121–D138 发布冻结）；无发布；P0 不 waiver；L2。
+- **偶发说明（P-18 族）**：`manc` audit 的 `run_built` 已带重试；R20/R21 linux-full 同测试绿；本 R22 仅改 `l-borrow`+`borrow_soundness`，不涉及 `manc`；**重跑 `51736958315` 绿 → 确认偶发；R22 CI/回填完成；R22 未 clean/独立复核待（D205 暂停；R23 未开始）**。
 - **IR-63 保持 OPEN（P0；P28 `92502d10`/D198；R19 部分修复；R20 补 YD；v40 64/CLOSED 46/OPEN 9；P0 5：IR-01/02/03/63/64；P2 4；P0 26/21 闭；R19/R20 未独立复核；R21–R24 待）**；**IR-64 OPEN（P0；Lead D199；R20 修复；P29 复核通过；G5 回归；G7 探针）**；**IR-65 候选（B7-R21；`52274c2c` 提交/门 902.3s/1823/0/6/146+QEMU 8/8；CI 待核/回填）**；**IR-66 候选（B7-R22）待 Lead 登记与独立复核**；IR-48..62 CLOSED（P27 `b4dd78e5`/D190/v38）；IR-47 CLOSED（P26 `80d14220`/v36）；P0 不 waiver。
 - **D197** 恢复；**D200/P29** 更正已对齐；**D178** C+4 冻结/暂不做 C+5；R23–R28/B7-R1..R22 不进 C+4；C+3/C+2 未动；R20 HOLD；**D179/D180**；无发布；L2。
 

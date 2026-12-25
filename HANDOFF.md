@@ -3,10 +3,10 @@
 > **用户 2026-12-25 14:12**：「让所有ai本轮结束后先暂停」→ **D205**：全部 AI 完成当前轮/单元后暂停；**不启动 R23–R40**；不接新任务；不提交部分 WIP；释放锁；**恢复需用户明确指令**。历史在 19/台账/git；旧版归档 `Man大文件\token-slim-2026-12-25\`。
 
 ## 暂停时点
-- **B7 22/40=55%**；**R22 `f5dea3b0` 提交/门 1088.0s/1824/0/6/146+QEMU 8/8**；**CI `51735550568`=completed/failure attempt1（P-18 偶发 `manc/tests/audit.rs:1103 u64_values_are_compared_as_unsigned`；R20/R21 同测试绿；R22 仅 l-borrow+borrow_soundness；非 R22 回归证据）**；**重跑/回填待；R22 未 clean；R23 未开始**；R21 回填 `78ec2668`。
+- **B7 22/40=55%**；**R22 `f5dea3b0` 提交/门 1088.0s/1824/0/6/146+QEMU 8/8**；**CI `51735550568`=completed/failure attempt1（P-18 偶发 `manc/tests/audit.rs:1103 u64_values_are_compared_as_unsigned`；R20/R21 同测试绿；R22 仅 l-borrow+borrow_soundness；非 R22 回归证据）**；**重跑 `78ec2668` run `51736958315` = completed/success（4/4；linux-full 绿 → attempt1 确认为 P-18 偶发）；R22 CI/回填完成；R22 未 clean/独立复核待；R23 未开始（D205 暂停）**；R21 回填 `78ec2668`。
 - **IR-63/64/65/66 保持 OPEN；v41 66/CLOSED 46/OPEN 11（P0 7：IR-01/02/03/63/64/65/66；P2 4；P0 28/21 闭）**；**不预判 v42**；R19–R22 均未最终 clean/关单。
 - **P29（task-77）**：R19 YD/R20/R21/R22 复核通过，**未 commit**；等 R23–R24；暂停。
-- **verify task-78**：`c3159d0f`；R19 YD + R20–R22 已核；矩阵 45×R18–R22=225/225；R-12 11/11；B7 54/54；R22 CI 重跑/回填 + R23–R24 待；暂停。
+- **verify task-78**：`c3159d0f`；R19 YD + R20–R22 已核；矩阵 45×R18–R22=225/225；R-12 11/11；B7 54/54；R22 CI 重跑 `51736958315` success + 回填完成；R23–R24 待（D205 暂停）。
 - **docs task-81 WIP**：23 文件；HTML **341,700/`83dbe034…`**；归档 22；`-d202` 快照；**未提交**；等 R22 CI 重跑/回填 + R23–R24；暂停。
 - **repair task-62 完成 `1f793719`**：D180 Inno/tar/deb-rpm；**GAP-35 OPEN**；clean VM 未跑；便携 zip 未改；不写已支持/已验收。
 - **设计 26/27 v0.1**（未实现/未冻结）；D193–D204；D185/D186；C+4 冻结/C+5=A；D180/GAP-35；无发布/P0 不 waiver/L2；Gate-L 未过；1.0 未完成。

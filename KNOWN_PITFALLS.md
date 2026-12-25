@@ -141,7 +141,7 @@
 - **证据**：第 263 轮 `docs/l9.5/ci-runs-2026-12-16.md` §3.73、21 §249。
 - **2026-12-19 第 264 轮已缓解（修复 AI，`cb0adee`）**：`crates/manc/tests/{audit,cli}.rs` 加 `run_built(&exe)`——产物运行后 stdout 与 stderr 都为空（疑似瞬时启动被拒/未写出）时重试 ≤5 次、间隔 200ms；5 次后仍静默也返回最后一次结果；**非零退出/崩溃/有输出仍照旧失败**。证据 `docs/l6/repair-264-manc-ci-flaky-and-list-cleanup-2026-12-19.md`；`cargo test -p manc` 58 项通过。**不掩盖真正错误**；CI 以实测为准。
 
-- **2026-12-25 新偶发（R22 CI `51735550568` linux-full）**：`crates/manc/tests/audit.rs::u64_values_are_compared_as_unsigned`（L1103 stdout 非 `1\n2\n3`）；同族（`run_built` 重试已启用）；R20/R21 linux-full 绿、Windows 绿；R22 仅改 `l-borrow`+`borrow_soundness`（非 manc）→ 判偶发；重跑见 R22 回填；不据此改 manc。
+- **2026-12-25 新偶发（R22 CI `51735550568` linux-full）**：`crates/manc/tests/audit.rs::u64_values_are_compared_as_unsigned`（L1103 stdout 非 `1\n2\n3`）；同族（`run_built` 重试已启用）；R20/R21 linux-full 绿、Windows 绿；R22 仅改 `l-borrow`+`borrow_soundness`（非 manc）→ 判偶发；**重跑 `78ec2668` run `51736958315` = success（4/4；linux-full 绿）→ 确认偶发**；R22 CI/回填完成；不据此改 manc。
 
 ## P-19 LLVM 文本 IR 的浮点十六进制常量：必须 64 位双精度位模式、不能带前导 `-`；`float` 也不接受 8 位模式（2026-12-19 主线 R2）
 
