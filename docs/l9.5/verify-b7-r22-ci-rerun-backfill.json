@@ -1,0 +1,32 @@
+{
+  "schema": "man-verify-r22-ci-rerun-backfill/v1",
+  "at": "2026-12-25T17:4x+08:00",
+  "r22_commit": "f5dea3b0",
+  "attempt1": {
+    "run": 51735550568,
+    "status": "completed/failure",
+    "failure": "P-18 intermittent: crates/manc/tests/audit.rs:1103 u64_values_are_compared_as_unsigned; linux-full; R20/R21 same test green; R22 only l-borrow+borrow_soundness"
+  },
+  "rerun": {
+    "head": "78ec2668",
+    "run": 51736958315,
+    "status": "completed/success",
+    "jobs": [
+      "linux-full",
+      "windows-latest",
+      "ubuntu-24.04-arm",
+      "ubuntu-latest"
+    ],
+    "jobs_all_success": true,
+    "only_ci": true,
+    "release_triggered": false,
+    "releases": 0
+  },
+  "backfill": {
+    "commit": "97328c74",
+    "files": 8,
+    "crates_or_ci_files": [],
+    "docs_only": true
+  },
+  "source": "GitHub API run+jobs+releases; git show 97328c74; D206"
+}

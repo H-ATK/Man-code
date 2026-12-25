@@ -522,3 +522,8 @@
 - 证据：`verify-b7-r19-yd-r20-r24-ir63-64-repro-2026-12-25.{md,json}`、`verify-b7-r19-yd-r20-r24-matrix-raw.json`、`verify-b7-r2{0,1,2}-*`；raw `Man大文件\b7-r19-yd-r20-r24-verify-2026-12-25\`；`scripts/verify-b7-*`。
 
 > **D203 更正（2026-12-25 14:1x）**：R22 CI `51735550568` = **completed/failure（attempt1；P-18 偶发族：`crates/manc/tests/audit.rs:1103 u64_values_are_compared_as_unsigned`；linux-full；R20/R21 同测试绿；R22 仅 l-borrow+borrow_soundness；重跑/回填待）**——不再写 in_progress；**R21 回填 `78ec2668`**；R22 回填待；**R23–R24 待**；IR-63/64/65/66 保持 OPEN/v41；不预判 v42/不关闭；verify 证据已按 D203 更新。
+
+### D206 更新（2026-12-25 17:4x；task-78 恢复）
+
+- **R22 CI/回填最终**：attempt1 `51735550568` completed/failure（P-18 偶发：`crates/manc/tests/audit.rs:1103 u64_values_are_compared_as_unsigned`；R20/R21 同测试绿；R22 仅 l-borrow+borrow_soundness）；**重跑 `78ec2668` run `51736958315` = completed/success（4/4 job；仅 ci；release 未触发；`releases=[]`）**；**回填 `97328c74` docs-only（8 文件；0 crates）**；R22 未 clean/未独立复核；IR-63/64/65/66 保持 OPEN/v41；不预判 v42/不关闭；**R23–R24 恢复后待加入**。
+- 证据：`verify-b7-r19-yd-r20-r24-ir63-64-repro-2026-12-25.{md,json}`、`verify-b7-r22-ci-rerun-backfill.json`；raw `Man大文件\b7-r19-yd-r20-r24-verify-2026-12-25\` 更新。
