@@ -3779,7 +3779,7 @@ fn check_fn(f: &MirFn, types: &TypeTable, diags: &mut Vec<Diagnostic>) {
                     }
                 }
                 Statement::Drop { place } => {
-                    record(&mut found, check_drop(f, place, &facts, &state));
+                    record(&mut found, check_drop(f, types, place, &facts, &state));
                 }
                 _ => {}
             }
@@ -4625,7 +4625,17 @@ fn check_write_place(
     let (probe, exclude) = match map_read_place(f, place, kind, facts, state) {
         Some(x) => x,
         None if box_deref_root(f, types, place) => (make_probe(place, kind, f), None),
-        None => return None,
+        None => {
+            // B7-R21：`&mut` 参数（ref 局部）经字段/嵌套容器写/析构——`o.i.v=nv`、`o.i=Inner(..)`、`*o=Outer(..)`、
+            // `o.i.v[0]=..`：map_read_place 无「holder==参数」事实 → 用「去首 Deref」探针（root=参数、path=剩余路径）
+            // 对照经参数元素重借用的代理/主事实（root=参数；`&mut *vec_get(o.i.v,..)`/`&mut *o.i.v[i]`）。
+            match alt_deref_param_probe(f, types, place, kind) {
+                Some(alt) if conflict_with_excluding(facts, state, &alt, None).is_some() => {
+                    (alt, None)
+                }
+                _ => return None,
+            }
+        }
     };
     // 经引用写：既要对照 referent 上的事实，也要对照「该引用本身」上的 reborrow 事实。
     let existing = conflict_with_excluding(facts, state, &probe, exclude).or_else(|| {
@@ -4735,14 +4745,49 @@ fn check_write_place(
     )
 }
 
+/// B7-R21：`&mut` 参数（ref 局部）经字段/嵌套容器访问的「去首 Deref」探针——`_0.*.i.v` → root=`_0`、path=`[Field i, Field v]`。
+/// 仅用于 `check_write_place`/`check_drop` 在 `map_read_place` 无 holder 事实时的回退；对照经参数元素重借用的
+/// 代理/主事实（root=参数）与容器写（R3）。非 ref-root 或空投影返回 None（保持原 early-return 行为）。
+fn alt_deref_param_probe(
+    f: &MirFn,
+    types: &TypeTable,
+    place: &Place,
+    kind: BorrowKind,
+) -> Option<Borrow> {
+    let (first, rest) = place.projections.split_first()?;
+    if !matches!(first, Projection::Deref { .. }) {
+        return None;
+    }
+    if !f
+        .locals
+        .get(place.local.0 as usize)
+        .is_some_and(|l| matches!(types.data(l.ty), l_types::TyData::Ref { .. }))
+    {
+        return None;
+    }
+    let segs: Vec<Segment> = rest.iter().map(seg_of).collect();
+    Some(Borrow::new(
+        place.local.0,
+        segs,
+        kind,
+        0,
+        local_name(f, place.local.0),
+    ))
+}
+
 fn check_drop(
     f: &MirFn,
+    types: &TypeTable,
     place: &Place,
     facts: &[Borrow],
     state: &BTreeSet<usize>,
 ) -> Option<Diagnostic> {
     let probe = make_probe(place, BorrowKind::Mut, f);
-    let existing = conflict_with_excluding(facts, state, &probe, None)?;
+    // B7-R21：`drop(_0.*.i.v)` 等经 `&mut` 参数字段/嵌套容器析构——首 Deref 无 holder 事实 → 去首 Deref 探针。
+    let existing = conflict_with_excluding(facts, state, &probe, None).or_else(|| {
+        let alt = alt_deref_param_probe(f, types, place, BorrowKind::Mut)?;
+        conflict_with_excluding(facts, state, &alt, None)
+    })?;
     Some(
         Diagnostic::error(
             codes::BORROW_CONFLICT,

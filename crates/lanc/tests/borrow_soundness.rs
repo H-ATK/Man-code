@@ -3772,3 +3772,81 @@ fn mut_ref_param_container_element_borrow_rejected() {
         "fn main() i64 {\n    let mut x: i64 = 1i64\n    let mut y: i64 = 2i64\n    let mut z: i64 = 3i64\n    let mut flag: bool = true\n    let mut r: &mut i64 = &mut z\n    if flag { r = &mut x } else { r = &mut y }\n    let q: &mut i64 = &mut *r\n    *q = 6i64\n    return 0\n}\n",
     );
 }
+
+// ---------------------------------------------------------------- B7-R21（新发现 P0 候选，IR-65 候选）：`&mut` 参数字段/嵌套容器写漏挂元素借用事实
+/// B7-R21（B7 二十一轮边界探测；R20 `e59bfca9` 代码；rustc 1.100.1：`&mut` 参数字段/嵌套容器替换期间元素借用 → 拒）：
+/// **`&mut Outer` 参数上 `q=&mut *vec_get(o.i.v,0)` 后经字段/嵌套容器写/替换漏报**——`map_read_place` 对
+/// `o.*.i.v`（首 Deref、无 holder==参数 事实）返回 None → `check_write_place` 早退、R3 容器写不执行：
+/// - N3 `o.i.v = nv`（替换 Vec 字段）→ 旧 exit 0（释放旧缓冲 → q 悬垂；rustc E0506）；
+/// - M1 `o.i = Inner(nv)`（替换嵌套结构体字段）→ 旧 exit 0（drop 内 Vec → 悬垂；E0506）；
+/// - M4 `*o = Outer(Inner(nv))`（整体替换参数 referent）→ 旧 exit 0（E0506）；
+/// - M3 `o.i.v[0] = &mut y`（元素槽写）→ 旧 exit 0（E0499）。
+///
+/// 修：`alt_deref_param_probe`——首投影 Deref 且 local 为 ref 局部时，探针取 root=参数、path=去掉首 Deref 的剩余路径；
+/// `check_write_place` 在 map_read_place None（且非 Box 根）时用该探针：若与活跃事实冲突 → 以它为 probe 走通用/R3 检查；
+/// 否则保持 None。`check_drop` 同样回退（M6 字段 drop 语法不支持，对称完备）。
+///
+/// 允许：M5 只读 `vec_len(o.i.v)`；M7 q 死后替换 `o.i.v=nv`（NLL）；M10 写无关标量字段 `o.i.x`；M11 q 死后 `o.i=Inner(nv)`。
+///
+/// 保持：N2 `&mut *o.i.v[0]` + `o.i.v=nv` 拒；M8/M9 直接 q 嵌套替换拒；N4 双重元素借用拒；N5 pop/N6 动态下标替换拒；N7 `*sv=SV(nv)` 拒。
+#[test]
+fn mut_ref_param_field_container_write_rejected() {
+    let rej = |name: &str, src: &str, needle: &str| {
+        let s = format!("{HEADER}\n{src}");
+        let (ok, err) = check(name, &s);
+        assert!(!ok, "[{name}] 应被拒绝：\n{s}");
+        assert!(
+            err.contains("E-BORROW-CONFLICT") && err.contains(needle),
+            "[{name}] 应含 E-BORROW-CONFLICT/{needle}：{err}"
+        );
+    };
+    let acc = |name: &str, src: &str| {
+        let s = format!("{HEADER}\n{src}");
+        let (ok, err) = check(name, &s);
+        assert!(ok, "[{name}] 不应被拒绝：{err}\n{s}");
+    };
+    let st =
+        "struct Inner {\n    v: Vec<&mut i64>,\n    x: i64\n}\nstruct Outer {\n    i: Inner\n}\n";
+    let q_dyn = "    let q: &mut i64 = &mut *vec_get(o.i.v, 0usize)\n";
+    // N3：o.i.v = nv → 拒
+    rej(
+        "b7r21_nested_param_vec_field_replace",
+        &format!("{st}fn f(o: &mut Outer) i64 {{\n{q_dyn}    let mut nv: Vec<&mut i64> = vec_new()\n    o.i.v = nv\n    *q = 7i64\n    return 0\n}}\nfn main() i64 {{\n    let mut z1: i64 = 3i64\n    let mut o = Outer(Inner(vec_new(), 1i64))\n    vec_push(o.i.v, &mut z1)\n    return f(&mut o)\n}}\n"),
+        "o.*.i.v",
+    );
+    // M1：o.i = Inner(nv) → 拒
+    rej(
+        "b7r21_nested_param_inner_replace",
+        &format!("{st}fn f(o: &mut Outer) i64 {{\n{q_dyn}    let mut nv: Vec<&mut i64> = vec_new()\n    o.i = Inner(nv, 1i64)\n    *q = 7i64\n    return 0\n}}\nfn main() i64 {{\n    let mut z1: i64 = 3i64\n    let mut o = Outer(Inner(vec_new(), 1i64))\n    vec_push(o.i.v, &mut z1)\n    return f(&mut o)\n}}\n"),
+        "o.*.i",
+    );
+    // M4：*o = Outer(Inner(nv)) → 拒
+    rej(
+        "b7r21_nested_param_whole_outer_replace",
+        &format!("{st}fn f(o: &mut Outer) i64 {{\n{q_dyn}    let mut nv: Vec<&mut i64> = vec_new()\n    *o = Outer(Inner(nv, 1i64))\n    *q = 7i64\n    return 0\n}}\nfn main() i64 {{\n    let mut z1: i64 = 3i64\n    let mut o = Outer(Inner(vec_new(), 1i64))\n    vec_push(o.i.v, &mut z1)\n    return f(&mut o)\n}}\n"),
+        "o.*",
+    );
+    // M3：o.i.v[0] = &mut y（元素槽写）→ 拒
+    rej(
+        "b7r21_nested_param_elem_slot_write",
+        &format!("{st}fn f(o: &mut Outer) i64 {{\n    let mut y: i64 = 5i64\n{q_dyn}    o.i.v[0] = &mut y\n    *q = 7i64\n    return 0\n}}\nfn main() i64 {{\n    let mut z1: i64 = 3i64\n    let mut o = Outer(Inner(vec_new(), 1i64))\n    vec_push(o.i.v, &mut z1)\n    return f(&mut o)\n}}\n"),
+        "o.*.i.v",
+    );
+    // 允许：M5 只读；M7 q 死后替换；M10 写无关标量；M11 q 死后整 Inner 替换
+    acc(
+        "b7r21_nested_param_read_len_allowed",
+        &format!("{st}fn f(o: &mut Outer) i64 {{\n{q_dyn}    let n: i64 = vec_len(o.i.v) as i64\n    *q = 7i64\n    return n\n}}\nfn main() i64 {{\n    let mut z1: i64 = 3i64\n    let mut o = Outer(Inner(vec_new(), 1i64))\n    vec_push(o.i.v, &mut z1)\n    return f(&mut o)\n}}\n"),
+    );
+    acc(
+        "b7r21_nested_param_q_dead_vec_replace_allowed",
+        &format!("{st}fn f(o: &mut Outer) i64 {{\n{q_dyn}    *q = 7i64\n    let mut nv: Vec<&mut i64> = vec_new()\n    o.i.v = nv\n    return 0\n}}\nfn main() i64 {{\n    let mut z1: i64 = 3i64\n    let mut o = Outer(Inner(vec_new(), 1i64))\n    vec_push(o.i.v, &mut z1)\n    return f(&mut o)\n}}\n"),
+    );
+    acc(
+        "b7r21_nested_param_scalar_field_write_allowed",
+        &format!("{st}fn f(o: &mut Outer) i64 {{\n{q_dyn}    o.i.x = 9i64\n    *q = 7i64\n    return o.i.x\n}}\nfn main() i64 {{\n    let mut z1: i64 = 3i64\n    let mut o = Outer(Inner(vec_new(), 1i64))\n    vec_push(o.i.v, &mut z1)\n    return f(&mut o)\n}}\n"),
+    );
+    acc(
+        "b7r21_nested_param_q_dead_inner_replace_allowed",
+        &format!("{st}fn f(o: &mut Outer) i64 {{\n{q_dyn}    *q = 7i64\n    let mut nv: Vec<&mut i64> = vec_new()\n    o.i = Inner(nv, 1i64)\n    return 0\n}}\nfn main() i64 {{\n    let mut z1: i64 = 3i64\n    let mut o = Outer(Inner(vec_new(), 1i64))\n    vec_push(o.i.v, &mut z1)\n    return f(&mut o)\n}}\n"),
+    );
+}
