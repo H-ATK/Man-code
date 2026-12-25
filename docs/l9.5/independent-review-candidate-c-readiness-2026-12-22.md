@@ -655,3 +655,7 @@
 - **IR-63 保持 OPEN [P0]**：R19 `aa2cdc55` 部分修复（YA/YB/YC 拒；YL/YM/YN 允；R18 常量保持；R-12/回归；门 1144.4s/1821；CI `51700005618`；回填 `6ae72c4c`）；**残留 YD**（R18/R19 允；Rust E0506；R1 K4/R19 YC 拒；报告“安全顺序写”不成立；YD 不在测试）；R19 部分/未 clean；不给 v40。
 - **v39 保持**：63/CLOSED 46/OPEN 8（P0 4：IR-01/02/03/63；P2 4；P1 0）；P0 25（21 闭）；P1 12；P2 26（17/2/3/4）；29FI 28/1；readiness 4/24；C+4 独立 4/24；B7 19/40=47.5%；R20 WIP。
 - **C+4/D193–D197/verify/docs**：C+4 冻结/D178（不含 R23–R28/B7 R1–R19）；C+5=A；D193–D197 仅记录；设计 26/27 不在本任务；verify task-75 数据对齐（YD Rust E0506；不代签）；docs task-76 待；R20 补 YD/Lead 口径；P29 待派；R20 HOLD；无发布/P0/L2。
+### P29 更新（R19–R23 收口；IR-63..67 CLOSED；v43）
+- **IR-63/64/65/66/67 → CLOSED_BY_REVIEW [P0]**：R19 YD/R20 IR-64/R21 IR-65/R22 IR-66/R23 IR-67 复核通过；R-12 11/11；回归；CI/回填完成（R22 CI 重跑 success；R23 CI success）；R24 check.rs WIP 未审（不属 P29）。
+- **v43**：67/CLOSED_BY_REVIEW 51/CWL 1/FIXED 4/PARTIAL 4/OPEN 7（P0 3：IR-01/02/03；P2 4；P1 0）；closed 52；P0 29/26 闭；P1 12；P2 26（17/2/3/4）；29FI 28/1；readiness 4/24；C+4 独立 4/24；B7 23/40=57.5%；R24–R28 → P30；不预判 v44。
+- **C+4/D193–D212/verify/docs**：C+4 冻结/D178（不含 R23–R28/B7 R1–R23）；C+5=A；D193–D212 仅记录；设计 26/27 不在本任务；verify task-78 对齐（R24 待；不代签）；docs R23 批 `fa028816`；R24 批更新 v43；R24 WIP 未触碰；P30；R20 HOLD；无发布/P0/L2。
