@@ -1,7 +1,7 @@
 {
-  "stage": "**工作中（D206 恢复；B7 26/40=65%；R26 收口（CI `51782728167` success + 回填）；IR-68/IR-69/IR-70 候选待登记；v43 67/OPEN 7（P0 3；P2 4）；closed 52；FIXED 4/PARTIAL 4；P0 29/26 闭；R27–R40 待）**；R25 d8245cf9 门 819.1s/1827 + CI 51778422827 success + 回填（IR-69 候选；S2b 修）；R26 收口（**IR-70 候选**：vec_push 把含 &mut 聚合/嵌套 Vec 搬进 Vec p 元素事实重挂；C1/C3 拒；4 拒+4 允；borrow 96；测试 1828；R-12 11/11；门 865.8s/1828；CI `51782728167` success + 回填）；IR-63..67 CLOSED_BY_REVIEW（P29 bfd6d234；D214）；v43 67/OPEN 7（P0 3：IR-01/02/03；P2 4）；closed 52（51+CWL 1）；FIXED 4/PARTIAL 4；P0 29/26 闭；R24–R28 → P30（task-82/83/84）；D206 恢复；D178 C+4 冻结/C+5=A；D185/D186；D180/GAP-35；repair task-63 完成 202c1efe；不预判 v44；无发布/P0 不 waiver/L2；Gate-L 未过；1.0 未完成",
-  "updated_at": "2026-12-25T20:23:42+08:00",
-  "tests": 1828,
+  "stage": "**工作中（D206 恢复；B7 27/40=67.5%；R27 门过/CI 待回填；IR-68/69/70/71 候选待登记；v43 67/OPEN 7（P0 3；P2 4）；closed 52；FIXED 4/PARTIAL 4；P0 29/26 闭；R28–R40 待）**；R26 f2c2bc48 门 865.8s/1828 + CI 51782728167 success + 回填（IR-70 候选）；R27 门过（**IR-71 候选**：同一调用多个实参别名；Call 实参检查/形参种类/两阶段；4 拒+4 允；borrow 97；测试 1829；R-12 11/11；门 974.5s/1829；CI 待回填）；IR-63..67 CLOSED_BY_REVIEW（P29 bfd6d234；D214）；v43 67/OPEN 7（P0 3：IR-01/02/03；P2 4）；closed 52（51+CWL 1）；FIXED 4/PARTIAL 4；P0 29/26 闭；R24–R28 → P30（task-82/83/84）；D206 恢复；D178 C+4 冻结/C+5=A；D185/D186；D180/GAP-35；repair task-63 完成 202c1efe；不预判 v44；无发布/P0 不 waiver/L2；Gate-L 未过；1.0 未完成",
+  "updated_at": "2026-12-25T20:56:48+08:00",
+  "tests": 1829,
   "commit": "c5f02341",
   "release_status": "NO_RELEASED_VERSION（尚无任何已发布版本；当前开发主线=未来 1.0 本体；1.0 = Gate-L + 其余设计清单项（服务器线已删除 D108；其余无排除项；Xtensa Tier3 不入 must；D112 默认应用/白名单入 1.0；自研浏览器为后续新项、非既有清单排除）；1.0 是未来目标版本/内部验收名；Gate-L 未过；发布由用户决定）",
   "release_policy": {
@@ -127,24 +127,25 @@
     "increment_pending": "docs task-84 a4a82100 committed (v43/P29 closure); Lead review pending"
   },
   "tasks": {
-    "p29_r20_r24": "P29 finished R19-R23 (bfd6d234; D214): IR-63..67 CLOSED_BY_REVIEW; v43 67/OPEN 7; closed 52; FIXED 4/PARTIAL 4; P0 29/26 closed; R24-R28 -> P30 (R24/R25/R26 unreviewed)",
+    "p29_r20_r24": "P29 finished R19-R23 (bfd6d234; D214): IR-63..67 CLOSED_BY_REVIEW; v43 67/OPEN 7; closed 52; FIXED 4/PARTIAL 4; P0 29/26 closed; R24-R28 -> P30 task-82/83/84 (R24/R25/R26/R27 unreviewed)",
     "p30_r24_r28": "task-82 independent P30 (R24 WIP); task-83 verify; task-84 docs; no closure until batch",
     "verify_r20_r24": "task-78 completed 7190cbfe (R19-R23 evidence); R24-R28 -> task-83 P30",
     "docs_r21_r24": "R23 batch fa028816 (v42); task-84 a4a82100 (v43/P29 closure; HTML 345,325/0c945b02; archive 26); R24-R28 task-84 next",
     "repair_install_update": "task-62/task-81 completed; GAP-35 OPEN",
-    "mainline": "R26 f2c2bc48 gate 865.8s/1828 + CI 51782728167 success + backfill (IR-70 candidate); R27 next (R24-R28 P30 task-82/83/84)",
+    "mainline": "R26 CI success/backfill; R27 gate passed (974.5s/1829; IR-71 candidate; borrow 97); CI/backfill pending; R28 next",
     "verify_r24_r28": "task-83 pending (R24 WIP; P30)"
   },
   "b7": {
-    "status": "B7 26/40=65%; R1-R23 closed (P29: IR-63..67 CLOSED_BY_REVIEW; v43 67/OPEN 7: P0 3, P2 4; closed 52; FIXED 4/PARTIAL 4; P0 29/26 closed); R24 b5a4e039 (IR-68 candidate); R25 d8245cf9 (IR-69 candidate; fixes R24 S2b); R26 f2c2bc48 gate 865.8s/1828+CI 51782728167 success+backfill (IR-70 candidate; borrow 96; tests 1828; unreviewed; R24-R28 -> P30 task-82/83/84); no release/P0 not waived/L2",
-    "rounds_done": 26,
+    "status": "B7 27/40=67.5%; R1-R23 closed (P29: IR-63..67 CLOSED_BY_REVIEW; v43 67/OPEN 7: P0 3, P2 4; closed 52; FIXED 4/PARTIAL 4; P0 29/26 closed); R24 b5a4e039 (IR-68); R25 d8245cf9 (IR-69; fixes R24 S2b); R26 f2c2bc48 (IR-70); R27 gate 974.5s/1829/0/6/146+QEMU 8/8 (call arg alias; G1/G3/G5/G6/G7/G8; IR-71 candidate; borrow 97; tests 1829; CI pending; unreviewed; R24-R28 -> P30 task-82/83/84); no release/P0 not waived/L2",
+    "rounds_done": 27,
     "rounds_total": 40,
-    "current_round": 26,
-    "state": "R26 CI/backfill done; IR-68/69/70 candidates pending Lead registration/P30; R26 unreviewed; R27 next",
+    "current_round": 27,
+    "state": "R27 gate passed; CI/backfill pending; IR-68/69/70/71 candidates pending Lead registration/P30; R28 next",
     "open_batch": [
       "IR-68(candidate)",
       "IR-69(candidate)",
-      "IR-70(candidate)"
+      "IR-70(candidate)",
+      "IR-71(candidate)"
     ],
     "closed_batch": [
       "IR-31",
@@ -473,5 +474,16 @@
     "tests": 1828,
     "review": "unreviewed",
     "notes": "C4 Vec<WR>, B2/B3 O2 hold; A2/C7/D1/D2/A4/B7 allow; C6 vec_get(p,0) unsupported"
+  },
+  "r27": {
+    "candidate": "IR-71 (P0 candidate; wait Lead registration/P30)",
+    "fix": "call-site argument alias check (two &mut same root; mut+read; method two-phase receiver; &mut->& shared reborrow)",
+    "test": "4 reject + 4 allow",
+    "borrow": 97,
+    "tests": 1829,
+    "gate": "974.5s/1829/0/6/146+QEMU 8/8; TOTAL 34/0; PASS; docs warn=1",
+    "ci": "pending",
+    "review": "not independently reviewed",
+    "notes": "G2/G9 hold; read2+C::sum and p.bump(p.b) allow; H6 array disjoint conservative; H9 array same-elem read allow (existing); UFCS/indirect approximation"
   }
 }

@@ -25,7 +25,7 @@ type EnumBaseMap = HashMap<(u32, u32, u32), Vec<EnumBaseEntry>>;
 pub fn check(mir: &Mir, types: &TypeTable) -> Vec<Diagnostic> {
     let mut diags = Vec::new();
     for f in &mir.fns {
-        check_fn(f, types, &mut diags);
+        check_fn(f, &mir.fns, types, &mut diags);
     }
     diags
 }
@@ -500,7 +500,7 @@ fn check_closure_mut_capture(f: &MirFn, types: &TypeTable, diags: &mut Vec<Diagn
     }
 }
 
-fn check_fn(f: &MirFn, types: &TypeTable, diags: &mut Vec<Diagnostic>) {
+fn check_fn(f: &MirFn, fns: &[MirFn], types: &TypeTable, diags: &mut Vec<Diagnostic>) {
     let n = f.blocks.len();
     if n == 0 {
         return;
@@ -3751,7 +3751,7 @@ fn check_fn(f: &MirFn, types: &TypeTable, diags: &mut Vec<Diagnostic>) {
                         &mut found,
                         check_write_place(f, place, &facts, &state, types),
                     );
-                    for d in check_reads_in_rvalue(f, types, value, &facts, &state) {
+                    for d in check_reads_in_rvalue(f, fns, types, value, &facts, &state) {
                         record(&mut found, Some(d));
                     }
                     // B6-R28：元素/下标目标赋值（`sv.v[0] = ...`）——替换该槽旧值，结束旧值借用
@@ -5329,6 +5329,7 @@ fn check_place_read(
 
 fn check_reads_in_rvalue(
     f: &MirFn,
+    fns: &[MirFn],
     types: &TypeTable,
     rv: &Rvalue,
     facts: &[Borrow],
@@ -5416,6 +5417,122 @@ fn check_reads_in_rvalue(
             if let l_mir::Callee::Indirect { ptr } = callee {
                 if let Some(d) = check_read_operand(f, ptr, facts, state) {
                     out.push(d);
+                }
+            }
+            // B7-R27：**同一调用的多个实参别名**——`two(&mut z1, &mut z1)`（G1）、`two(&mut *r, &mut *r)`（G3）、
+            // `take(&mut z1, z1)`（G5）、`field(&mut w, &mut w)`（G7）、`two(&mut *r, &mut z1)`（G8）旧 exit 0（FN；
+            // rustc E0499/E0503）。实参 `&mut z1` 的引用临时事实在各自语句末被 tmp 作用域移出 state，调用点看不到；
+            // 这里按实参收集事实（tmp 持有者/活跃事实）或非引用地点的读访问，两两用 `conflicts` 判定。
+            {
+                // 形参引用种类（直接 Fn 调用）：`&mut` 实参传给 `&` 形参是共享重借用（B5-R3），按 Shared 计；
+                // 方法调用（`inherent_*`）的接收者 `&mut self` 为两阶段借用（`p.bump(p.b)`；nll_driver #3）：
+                // 接收者 Mut 与后续**非引用读实参**（arg_reads）不判冲突（与 Rust 两阶段一致）；自由函数
+                // `take(&mut p, p.b)`（p3）仍拒。
+                let formal: Vec<Option<BorrowKind>> = match callee {
+                    l_mir::Callee::Fn(fid) => fns
+                        .get(fid.0 as usize)
+                        .map(|cf| {
+                            cf.params
+                                .iter()
+                                .map(|pid| {
+                                    let ty = cf.locals.get(pid.0 as usize).map(|l| l.ty);
+                                    match ty.map(|ty| types.data(ty)) {
+                                        Some(l_types::TyData::Ref { mutable: true, .. }) => {
+                                            Some(BorrowKind::Mut)
+                                        }
+                                        Some(l_types::TyData::Ref { mutable: false, .. }) => {
+                                            Some(BorrowKind::Shared)
+                                        }
+                                        _ => None,
+                                    }
+                                })
+                                .collect()
+                        })
+                        .unwrap_or_default(),
+                    _ => Vec::new(),
+                };
+                let is_method = match callee {
+                    l_mir::Callee::Fn(fid) => fns
+                        .get(fid.0 as usize)
+                        .is_some_and(|cf| cf.name.starts_with("inherent_")),
+                    _ => false,
+                };
+                let mut arg_entries: Vec<Vec<Borrow>> = Vec::new();
+                let mut arg_reads: Vec<bool> = Vec::new();
+                for (ai, op) in args.iter().enumerate() {
+                    let Some(p) = operand_place(op) else {
+                        arg_entries.push(Vec::new());
+                        arg_reads.push(false);
+                        continue;
+                    };
+                    let l = p.local.0;
+                    let mut ents: Vec<Borrow> = Vec::new();
+                    let mut any_ref_fact = false;
+                    for (i, fc) in facts.iter().enumerate() {
+                        if fc.holder == Some(l) && (state.contains(&i) || holder_is_tmp(f, l)) {
+                            any_ref_fact = true;
+                            ents.push(fc.clone());
+                        }
+                    }
+                    let is_ref_local = f
+                        .locals
+                        .get(l as usize)
+                        .is_some_and(|x| matches!(types.data(x.ty), l_types::TyData::Ref { .. }));
+                    let mut is_read = false;
+                    if !any_ref_fact && !is_ref_local {
+                        // 非引用实参（读/移动）：根 + 字段/下标前缀；读按 Shared（与 Mut 冲突；两个读不冲突）。
+                        let path = key_from_projections(&p.projections, f);
+                        ents.push(Borrow::new(
+                            l,
+                            path,
+                            BorrowKind::Shared,
+                            0,
+                            local_name(f, l),
+                        ));
+                        is_read = true;
+                    }
+                    // &mut 实参 → & 形参：共享重借用（B5-R3），按 Shared 计，避免 `read2(r,1,r)`/`C::sum(r,r)` 误报。
+                    if formal.get(ai).copied().flatten() == Some(BorrowKind::Shared) {
+                        for e in ents.iter_mut() {
+                            if e.kind == BorrowKind::Mut {
+                                e.kind = BorrowKind::Shared;
+                            }
+                        }
+                    }
+                    arg_entries.push(ents);
+                    arg_reads.push(is_read);
+                }
+                for i in 0..arg_entries.len() {
+                    for j in (i + 1)..arg_entries.len() {
+                        // 两阶段接收者：arg0（&mut self）与后续非引用读实参不判冲突。
+                        if is_method && i == 0 && arg_reads[j] {
+                            continue;
+                        }
+                        let mut hit: Option<String> = None;
+                        for a in &arg_entries[i] {
+                            for b in &arg_entries[j] {
+                                if let Some(reason) = crate::explain(a, b) {
+                                    hit = Some(reason);
+                                    break;
+                                }
+                            }
+                            if hit.is_some() {
+                                break;
+                            }
+                        }
+                        if let Some(reason) = hit {
+                            out.push(
+                                Diagnostic::error(
+                                    codes::BORROW_CONFLICT,
+                                    f.span,
+                                    format!("同一调用的实参冲突：{reason}"),
+                                )
+                                .with_help(
+                                    "同一调用里多个实参不能指向同一处可变借用/读写同一处；拆成两次调用或缩小借用范围",
+                                ),
+                            );
+                        }
+                    }
                 }
             }
             for op in args {

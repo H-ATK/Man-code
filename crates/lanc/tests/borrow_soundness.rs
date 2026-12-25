@@ -4220,3 +4220,77 @@ fn vec_push_aggregate_containing_mut_alias_rejected() {
         &format!("{st}fn main() i64 {{\n    let mut z1: i64 = 3i64\n    let mut v: Vec<&mut i64> = vec_new()\n    vec_push(v, &mut z1)\n    let mut p: Vec<WRV> = vec_new()\n    vec_push(p, WRV(v))\n    z1 = 5i64\n    return 0\n}}\n"),
     );
 }
+
+// ---------------------------------------------------------------- B7-R27：同一调用的多个实参别名（`two(&mut z1, &mut z1)` 等）未检
+/// B7-R27（B7 二十七轮；R26 `f2c2bc48` 代码；rustc 1.100.1：E0499/E0503 拒）：
+/// 同一调用多个实参指向同一处：`two(&mut z1, &mut z1)`（G1）、`two(&mut *r, &mut *r)`（G3）、
+/// `take(&mut z1, z1)`（G5）、`field(&mut w, &mut w)`（G7）、`two(&mut *r, &mut z1)`（G8）旧 exit 0（FN）。
+/// 根因：实参 `&mut z1` 的引用临时事实在各自语句末按 tmp 作用域移出 state；调用点看不到两个实参的借用。
+/// 修：`Rvalue::Call` 实参检查——按实参收集引用事实（tmp 持有者/活跃事实；非引用实参按根+字段/下标读，Shared）两两
+/// `conflicts` 判定；冲突报「同一调用的实参冲突」。保持：G2 `two(&mut z1, r)`/G9 `two(w.r,w.r)` 既有拒。
+/// 允许（Rust 允/既有语义保持）：G4 `two(&mut z1,&mut z2)`；`read2(r,1i64,r)`/`C::sum(r,r)`（`&mut` 实参传 `&` 形参
+/// 共享重借用两次，B5-R3）；`p.bump(p.b)`（两阶段接收者，nll_driver #3）；H4 `two(&mut s.a,&mut s.b)`（不同字段）。
+/// 边界：H6 `two(&mut a[0],&mut a[1])` 拒（Man 数组元素借用既有保守规则 J1/J4 同；非 R27 新 FP）；H9 `take(&mut a[0],a[0])`
+/// 仍允（数组元素非引用实参路径与事实 Index 段不匹配；既有数组下标路径精度限制）。
+#[test]
+fn call_argument_mut_alias_rejected() {
+    let rej = |name: &str, src: &str, needle: &str| {
+        let s = format!("{HEADER}\n{src}");
+        let (ok, err) = check(name, &s);
+        assert!(!ok, "[{name}] 应被拒绝：\n{s}");
+        assert!(
+            err.contains("E-BORROW-CONFLICT") && err.contains(needle),
+            "[{name}] 应含 E-BORROW-CONFLICT/{needle}：{err}"
+        );
+    };
+    let acc = |name: &str, src: &str| {
+        let s = format!("{HEADER}\n{src}");
+        let (ok, err) = check(name, &s);
+        assert!(ok, "[{name}] 不应被拒绝：{err}\n{s}");
+    };
+    let st = "struct S {\n    a: i64,\n    b: i64\n}\nstruct WR {\n    r: &mut i64\n}\nstruct Pair {\n    a: i64,\n    b: i64\n}\nimpl Pair {\n    fn bump(&mut self, k: i64) i64 {\n        self.a = self.a + k\n        return self.a\n    }\n}\nstruct C {\n    n: i64\n}\nimpl C {\n    fn sum(a: &C, b: &C) i64 {\n        return a.n + b.n\n    }\n}\nfn two(a: &mut i64, b: &mut i64) i64 {\n    *a = 1i64\n    *b = 2i64\n    return 0\n}\nfn sh(a: &i64, b: &i64) i64 {\n    return *a + *b\n}\nfn take(a: &mut i64, b: i64) i64 {\n    *a = 1i64\n    return b\n}\nfn field(a: &mut WR, b: &mut WR) i64 {\n    *a.r = 1i64\n    *b.r = 2i64\n    return 0\n}\nfn read2(p: &C, k: i64, q: &C) i64 {\n    return p.n + k + q.n\n}\n";
+    // G1：two(&mut z1, &mut z1) → 拒
+    rej(
+        "b7r27_two_mut_same_root",
+        &format!("{st}fn main() i64 {{\n    let mut z1: i64 = 3i64\n    return two(&mut z1, &mut z1)\n}}\n"),
+        "z1",
+    );
+    // G3：two(&mut *r, &mut *r) → 拒
+    rej(
+        "b7r27_two_reborrow_same_r",
+        &format!("{st}fn main() i64 {{\n    let mut z1: i64 = 3i64\n    let r: &mut i64 = &mut z1\n    return two(&mut *r, &mut *r)\n}}\n"),
+        "z1",
+    );
+    // G5：take(&mut z1, z1) → 拒
+    rej(
+        "b7r27_mut_and_read_same_root",
+        &format!(
+            "{st}fn main() i64 {{\n    let mut z1: i64 = 3i64\n    return take(&mut z1, z1)\n}}\n"
+        ),
+        "z1",
+    );
+    // G7：field(&mut w, &mut w) → 拒
+    rej(
+        "b7r27_field_two_same_w",
+        &format!("{st}fn main() i64 {{\n    let mut z1: i64 = 3i64\n    let mut w: WR = WR(&mut z1)\n    return field(&mut w, &mut w)\n}}\n"),
+        "w",
+    );
+    // 允许：G4 不同根；read2(r,1,r)（&mut→& 共享重借用两次，B5-R3 保持）；Pair::bump(p.b)（两阶段接收者，nll_driver #3 保持）；
+    // H4 不同字段
+    acc(
+        "b7r27_two_different_roots_allowed",
+        &format!("{st}fn main() i64 {{\n    let mut z1: i64 = 3i64\n    let mut z2: i64 = 4i64\n    return two(&mut z1, &mut z2)\n}}\n"),
+    );
+    acc(
+        "b7r27_shared_reborrow_twice_allowed",
+        &format!("{st}fn main() i64 {{\n    let mut c = C(5i64)\n    let r: &mut C = &mut c\n    let b = read2(r, 1i64, r)\n    let f = C::sum(r, r)\n    return b + f\n}}\n"),
+    );
+    acc(
+        "b7r27_method_two_phase_receiver_allowed",
+        &format!("{st}fn main() i64 {{\n    let mut p = Pair(1i64, 2i64)\n    let v = p.bump(p.b)\n    return v\n}}\n"),
+    );
+    acc(
+        "b7r27_disjoint_fields_allowed",
+        &format!("{st}fn main() i64 {{\n    let mut s = S(3i64, 4i64)\n    return two(&mut s.a, &mut s.b)\n}}\n"),
+    );
+}
