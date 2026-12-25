@@ -2,7 +2,7 @@
   "schema": "man-verify-b7-r19-yd-r20-r24-ir63-64-repro-final/v1",
   "at": "2026-12-25T12:30:22+0800",
   "task": "task-78 (verify-release); B7 R19 YD recheck + R20/IR-64 + IR-63 + R21-R24 (when available); P29 alignment",
-  "status": "IR-63/IR-64/IR-65/IR-66 OPEN; v41 66/CLOSED 46/OPEN 11 (P0 7: IR-01/02/03/63/64/65/66; P2 4; P0 28/21 closed); B7 22/40=55%; R19 YD/R20/R21/R22 verified; R22 CI in_progress; R23-R24 pending; P29 R21/R22 review passed (uncommitted); no v42; signoff=False",
+  "status": "IR-63/64/65/66 OPEN; v41 66/CLOSED 46/OPEN 11 (P0 7); B7 22/40=55%; R19 YD/R20/R21/R22 verified; R22 CI completed/failure (P-18 intermittent; rerun/backfill pending); R21 backfill 78ec2668; R23-R24 pending; P29 R21/R22 review passed (uncommitted); no v42; signoff=False",
   "p28_d198_p29": {
     "p28_d198": "IR-63 OPEN; R19 partial (YA/YB/YC fixed; YD residual FN); YD R18/R19 allow vs Rust E0506/R1 K4/YC; R19 report safe-sequential invalid; R20 must fix YD; no v40 (at P28)",
     "d199": "R20 e59bfca9: IR-64 candidate OPEN; IR-63 kept OPEN (R20 YD fix pending review); v40 64/CLOSED 46/OPEN 9; R20 CI/backfill pending; R19/R20 pending P29/verify; P29/verify R19 YD+R20-R24; docs task-79; C+4 frozen/C+5=A; no release/P0 no waiver/L2",
@@ -1023,9 +1023,9 @@
     "r22_ir66": "Q2g/Q2k new FN fixed R21->R22; Q2b/Q2o regression kept reject; allows Q2e/Q2p/Q2n/Q2 allow; Q2j or-pattern parse-unsupported; Rust 4 reject/4 allow; test 4+4; borrow 92/1824",
     "matrix_raw": "225/225 (45 cases x R18-R22)",
     "r21_ci": "51727863991 success 4 jobs",
-    "r21_backfill": "bundled in R22 f5dea3b0",
-    "r22_ci": "51735550568 in_progress at report time",
-    "r22_backfill": "pending",
+    "r21_backfill": "78ec2668 (R21 CI backfill docs commit)",
+    "r22_ci": "51735550568 completed/failure attempt1 (P-18 intermittent in manc audit.rs:1103; rerun/backfill pending; not in_progress)",
+    "r22_backfill": "pending (D203)",
     "r23_r24": "pending",
     "v41": "66/CLOSED 46/OPEN 11 (P0 7: IR-01/02/03/63/64/65/66; P2 4; P0 28/21 closed)",
     "ir63_66": "all OPEN; no v42/close"
@@ -1063,13 +1063,14 @@
     "Representative probes: IR-63 9 (YAs/YD/YD2/K4/YL/YM/YN), IR-64 15 (8 reject + 7 allow); R20 report test 9+5; R21-R24 probes TBD; Rust equivalents; single run/not fuzz/physical",
     "R19 YD recheck: R18/R19 allow vs R20 reject; P28/D198 correction carried; R19 report safe-sequential claim invalid; verify does not close/sign off",
     "C+4 frozen; R21+ WIP untouched; P29 pending; D193-D199 record only; GAP-03/GL-11c/GAP-07/25 OPEN; no release/P0 no waiver/L2",
-    "R21/R22 temp debug rebuilds; R21/R22 gates not rerun; R22 CI in_progress/backfill pending at generation -> updated when available; R23-R24 pending; Q2j or-pattern parse-unsupported in Man; M5 Rust E0502 vs doc; Q2o Rust E0506 vs doc E0502; P29 not committed (D201)"
+    "R21/R22 temp debug rebuilds; R21/R22 gates not rerun; R22 CI in_progress/backfill pending at generation -> updated when available; R23-R24 pending; Q2j or-pattern parse-unsupported in Man; M5 Rust E0502 vs doc; Q2o Rust E0506 vs doc E0502; P29 not committed (D201)",
+    "R22 CI run 51735550568 failure is P-18 intermittent (manc audit u64 unsigned assertion; unrelated to R22 l-borrow diff per D203); rerun/backfill pending"
   ],
   "pending": [
+    "R22 CI rerun/backfill (P-18 intermittent; D203); R21 backfill 78ec2668 verified docs commit",
     "R23-R24: add when committed/gated (R25+ not in scope)",
-    "R22 CI 51735550568 result + backfill verification; R21 CI verified success (4 jobs), backfill bundled R22",
     "P29 task-77 review (R21/R22 passed per D201; not committed; waiting R23-R24); IR-63/64/65/66 OPEN pending review; no v42/close",
-    "C+4 frozen/C+5=A; D193-D201 record only; D179/D180/GAP-35 OPEN; task-62 done 1f793719; design 26/27 not in scope",
+    "C+4 frozen/C+5=A; D193-D203 record only; D179/D180/GAP-35 OPEN; task-62 done 1f793719; design 26/27 not in scope",
     "verify does not close/sign off; no release/P0 no waiver/L2"
   ],
   "d201_p29": {
@@ -1107,9 +1108,8 @@
       "note": "API verified run + 4 jobs all success"
     },
     "backfill": {
-      "commit": "f5dea3b0",
-      "status": "bundled in R22 fix commit (R21 CI backfill run 51727863991 success; not a separate docs-only commit)",
-      "docs_only_portion": true
+      "commit": "78ec2668",
+      "status": "docs-only backfill commit (B7-R21/R22 closure; R21 CI run 51727863991 backfill; D201/D202 corrections); R22 f5dea3b0 message also notes R21 CI backfill"
     },
     "scope": {
       "crates_files": [
@@ -1425,11 +1425,14 @@
       "run": 51735550568,
       "head": "f5dea3b0",
       "workflow": "ci",
-      "status": "in_progress at 14:00 (to be verified; created 13:56:26)",
-      "note": "R22 CI in_progress/backfill pending at report generation; update when available"
+      "status": "completed/failure (attempt 1; updated 14:09:35)",
+      "failure": "linux-full failed at crates/manc/tests/audit.rs:1103 u64_values_are_compared_as_unsigned (P-18 intermittent family; manc audit output assertion; run_built has retry; R20/R21 linux-full same test green; R22 only l-borrow + borrow_soundness)",
+      "rerun": "pending (D203; no attempt 2 at 14:10)",
+      "backfill": "pending",
+      "note": "not in_progress; D203 records intermittent P-18 failure; rerun/backfill pending"
     },
     "backfill": {
-      "status": "pending at report generation"
+      "status": "pending (D203; R22 CI rerun/backfill pending)"
     },
     "scope": {
       "crates_files": [
@@ -1675,5 +1678,6 @@
     "checks_total": 225,
     "violations": [],
     "file": "docs/l9.5/verify-b7-r19-yd-r20-r24-matrix-raw.json"
-  }
+  },
+  "d203": "R22 CI 51735550568 = completed/failure (P-18 intermittent: manc audit.rs:1103 u64_values_are_compared_as_unsigned; R20/R21 green; R22 only l-borrow+borrow_soundness); rerun/backfill pending; R21 backfill 78ec2668; R23-R24 pending; IR-63/64/65/66 OPEN/v41; B7 22/40=55%; no v42; no release/P0 waiver/L2"
 }

@@ -516,7 +516,9 @@
 
 - **R20**：R19 YD 修（YD×3 拒）；IR-64 真新 FN 7=F1/F3/F4/G4/G6/G7/G8；G5 回归；G7 补测；R20 测试 10+5；borrow 90/1822；门 991.7s；CI 51723172241 success；回填 cfa85843；R-12 11/11；R23–R28；B7 54/54；R1–R18 152/0 diff（P29）。
 - **R21/IR-65**：N3/M1/M4/M3 R20 允→R21 拒；本复核额外 N6/N7 亦 R20 允→R21 拒；N5 R18/R19 允→R20/R21 拒；N2 保持拒；M5/M7/M10/M11 允；Rust 9 拒+3 允（M5 Rust E0502 vs 报告；M7/M11 q 未用）；测试 4+4；borrow **91/1823**；门 902.3s；CI **51727863991 success**（4 job）；回填并入 R22。
-- **R22/IR-66**：Q2g/Q2k R21 允→R22 拒（真新 FN 2）；Q2b/Q2o 回归拒（非新 FN）；Q2e/Q2p/Q2n/Q2 允；Q2j or-pattern Man 解析不支持；Rust 4 拒+4 允（Q2o E0506 vs 报告 E0502）；测试 4+4；borrow **92/1824**；门 1088.0s；CI **51735550568 in_progress**/回填待。
+- **R22/IR-66**：Q2g/Q2k R21 允→R22 拒（真新 FN 2）；Q2b/Q2o 回归拒（非新 FN）；Q2e/Q2p/Q2n/Q2 允；Q2j or-pattern Man 解析不支持；Rust 4 拒+4 允（Q2o E0506 vs 报告 E0502）；测试 4+4；borrow **92/1824**；门 1088.0s；CI **51735550568 completed/failure（P-18 偶发；重跑/回填待，D203）**。
 - **矩阵/回归**：45 探针（IR-63 10+IR-64 15+IR-65 12+IR-66 8）× R18–R22 = **225/225 checks**；R-12 11/11（R20/R21/R22）；R23–R28 回归；B7 54/54（R20/R21/R22）；P29 R21/R22 复核通过（未 commit；D201）。
 - **状态**：IR-63/64/65/66 保持 OPEN；v41 66/CLOSED 46/OPEN 11（P0 7）；B7 22/40=55%；不预判 v42/不关闭；R22 CI/回填待；**R23–R24 待加入**；P29 待 R23–R24；C+4 冻结/C+5=A；D193–D201 仅记录；不发布/P0 不 waiver/L2。
 - 证据：`verify-b7-r19-yd-r20-r24-ir63-64-repro-2026-12-25.{md,json}`、`verify-b7-r19-yd-r20-r24-matrix-raw.json`、`verify-b7-r2{0,1,2}-*`；raw `Man大文件\b7-r19-yd-r20-r24-verify-2026-12-25\`；`scripts/verify-b7-*`。
+
+> **D203 更正（2026-12-25 14:1x）**：R22 CI `51735550568` = **completed/failure（attempt1；P-18 偶发族：`crates/manc/tests/audit.rs:1103 u64_values_are_compared_as_unsigned`；linux-full；R20/R21 同测试绿；R22 仅 l-borrow+borrow_soundness；重跑/回填待）**——不再写 in_progress；**R21 回填 `78ec2668`**；R22 回填待；**R23–R24 待**；IR-63/64/65/66 保持 OPEN/v41；不预判 v42/不关闭；verify 证据已按 D203 更新。

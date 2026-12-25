@@ -454,4 +454,6 @@ powershell -NoProfile -ExecutionPolicy Bypass -File scripts\install-verify-artif
 
 ### 5.21bk B7 R19-YD/R20–R22（IR-63/64/65/66）证据（2026-12-25 14:0x；task-78；D201/P29 对齐；R23–R24 待加入）
 
-- `verify-b7-r19-yd-r20-r24-ir63-64-repro-2026-12-25.{md,json}`、`verify-b7-r19-yd-r20-r24-matrix-raw.json`（45 探针×R18–R22，225/225）、`verify-b7-r2{0,1,2}-*`、`verify-b7-r21-ir65-rust-results.json`、`verify-b7-r22-ir66-rust-results.json`；raw `Man大文件/b7-r19-yd-r20-r24-verify-2026-12-25/`；`scripts/verify-b7-*`。R19 YD 修（R20）；IR-64 真新 FN 7；IR-65 N3/M1/M4/M3（+N6/N7）修；IR-66 Q2g/Q2k 新、Q2b/Q2o 回归；borrow 90/91/92，总 1822/1823/1824；R21 CI 51727863991 success；R22 CI 51735550568 in_progress；IR-63/64/65/66 OPEN；v41 66/46/11；B7 22/40；R23–R24 待；C+4 冻结；不代签；L2。
+- `verify-b7-r19-yd-r20-r24-ir63-64-repro-2026-12-25.{md,json}`、`verify-b7-r19-yd-r20-r24-matrix-raw.json`（45 探针×R18–R22，225/225）、`verify-b7-r2{0,1,2}-*`、`verify-b7-r21-ir65-rust-results.json`、`verify-b7-r22-ir66-rust-results.json`；raw `Man大文件/b7-r19-yd-r20-r24-verify-2026-12-25/`；`scripts/verify-b7-*`。R19 YD 修（R20）；IR-64 真新 FN 7；IR-65 N3/M1/M4/M3（+N6/N7）修；IR-66 Q2g/Q2k 新、Q2b/Q2o 回归；borrow 90/91/92，总 1822/1823/1824；R21 CI 51727863991 success；R22 CI 51735550568 completed/failure (P-18 intermittent; rerun/backfill pending, D203)；IR-63/64/65/66 OPEN；v41 66/46/11；B7 22/40；R23–R24 待；C+4 冻结；不代签；L2。
+
+> **D203 更正**：R22 CI 51735550568 = completed/failure（P-18 偶发；重跑/回填待）；R21 回填 78ec2668；R22 回填待；R23–R24 待；证据已更新。
