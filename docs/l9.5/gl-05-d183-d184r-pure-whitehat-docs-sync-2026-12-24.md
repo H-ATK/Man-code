@@ -24,9 +24,9 @@
 
 - 文档同步：README v0.3.6 + §19（§17 标注 D183 调整）、第 16 章（D183/D184r 注 + §16.0）、第 15 章 §15.3、第 18 章 §18.12、第 14/17 章、教程范围/维护注；`gl-05-d183-d184r-pure-whitehat-docs-sync-2026-12-24.md`；c4 sync §11、requests/plan §28/sync §18/gl-06/dogfood/gl-07 §0.11/correction §12/archive §10。
 - 当前 **326,565 B / SHA256 `4b3efa5d8b49e229db302a058d8178d531c56445d449b021ded724d31b4dcaf8` @2026-12-24 21:14:50**（md 149,499 B@21:14:35）；归档 `Man大文件\manual-html-archive-2026-12-24\` 现 **14 份 HTML** + README/SHA256SUMS（**复算 14/14 MATCH**；324,899/`fe49d4d0…` 保留）；`-d184` 重跑（仅快照）：示例 34/34、教程 19/19、片段 33/33；GL-07 仍 0 fail/2 warn/5 info（R-03/binary_stale）+BI 0 fail/1 warn/3 info（R-11）。
-- **R28/IR-47 另行同步（本轮不写 R28/IR-47 结论）**；R27 clean（B6 27/40；R28–R40 余 13 轮）；R27 遗留 Gate/17/21 WIP 由 Lead 同步；C+4 冻结/DEFERRED；C+5=A；D179/D180 保留。
+- **R28/IR-47 已收口（D188/v36；IR-47 CLOSED_BY_REVIEW；R28 clean；P26 更正）**；R27 clean（B6 27/40）；R28 clean（B6 中止 R28/40）；B7 R1–R40 active/armed（B7 R1 WIP 未审）；R27 遗留 Gate/17/21 WIP 由 Lead 同步；C+4 冻结/DEFERRED；C+5=A；D179/D180 保留。
 
 ## 4. 不写 / 仍待
 
 - **不写**：已支持白帽/已纳入 1.0/已计划攻击工具/不做扫描渗透；攻击工具操作细节/教程；R28/IR-47 结论/结果；C+4 已验收/已发布；C+5 已定；更新已实现；29/29；R20 clean；GAP-03 关闭。
-- **仍待**：R28–R40 各轮（R28/IR-47 另行同步）；R27 遗留 Gate/17/21 WIP（Lead）；D180/GAP-35（repair task-62 待）；C+4 冻结/DEFERRED；下一内部候选（B6 40/40 或 Gate-L 后）；R-03/R-11；binary_stale；R-05/R-09；IR-28/29/35/38；F-03/F-02；C+3 冻结/发布口径。
+- **仍待**：R28–R40 各轮（R28/IR-47 已收口（D188/v36；IR-47 CLOSED_BY_REVIEW；R28 clean；P26 更正））；R27 遗留 Gate/17/21 WIP（Lead）；D180/GAP-35（repair task-62 待）；C+4 冻结/DEFERRED；下一内部候选（B6 40/40 或 Gate-L 后）；R-03/R-11；binary_stale；R-05/R-09；IR-28/29/35/38；F-03/F-02；C+3 冻结/发布口径。
