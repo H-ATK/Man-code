@@ -416,7 +416,7 @@
 - **D185**：**白帽/安全工具并入 Pure 统一系统、作为可选组件**（默认不安装；安装时可选、默认不勾；可后加/可卸；**不做独立白帽 OS**；不进入 TCB/默认启动/默认网络）；默认系统=日常/办公/通用桌面；扫描/渗透/CTF/逆向/审计取证/漏洞研究/PoC/授权凭据测试/隔离靶场等（清单/优先度待定）；**仅不做 DDoS/CC/DoS 直接拒绝服务攻击工具/服务**；不做未授权攻击/攻击型黑产/破坏性投放；合法授权/隔离/合规。
 - **D186（用户选 A）**：可选白帽组件**不列入 1.0/BOMB-01 必须交付、不作为阻塞项**；**BOMB/1.0 全清单不变**；**白帽工具待 Pure 系统开发阶段（Gate-S 及之后）再写**；当前不设计/不实现/不排期；1.0/BOMB 当前不含白帽工具 Must；未来若纳入需用户明确再改；不写“1.0/BOMB 已含白帽/已排期/已实现/已支持白帽/不做扫描渗透/已计划攻击工具”；不写攻击工具操作细节/教程。
 - **D186 动机（`de091a15`）**：用户 Kali 经历——工具好用但 Linux 不适合日常；并入 Pure 可选组件以弥补日常短板；**不是做“另一个 Kali”**；日常可用性优先；工具来源可混合（Man 原生/隔离 Linux VM·PCK/兼容层，待系统开发时评估）；默认不装/不进 TCB；不宣称“已支持白帽/已包含 Kali 工具/已纳入 1.0/BOMB”。
-- - **B7 批次重启（21:5x）**：用户「清除待发送目标→重新开 40 轮从 R1 跑」——B6 中止于 R28/40（历史保留）；新批 B7 R1–R40（现 20/40=50%；R19 WIP） 启动（R19 收口（`aa2cdc55`；CI `51700005618` success+回填 `6ae72c4c`；IR-63 OPEN/P0；未独立复核；P28 已复核（R19 部分修复；IR-63 保持 OPEN；YD 残留 FN；v41 不变、不给 v41）；verify task-75 待）；R20 WIP 未审（`check.rs`+`borrow_soundness.rs`；必做 YD；不写 R20+））；另行同步（**本轮不写 B7/R28/IR-47 结论**）。
+- - **B7 批次重启（21:5x）**：用户「清除待发送目标→重新开 40 轮从 R1 跑」——B6 中止于 R28/40（历史保留）；新批 B7 R1–R40（现 20/40=50%；R19 WIP） 启动（R19 收口（`aa2cdc55`；CI `51700005618` success+回填 `6ae72c4c`；IR-63 OPEN/P0；未独立复核；P28 已复核（R19 部分修复；IR-63 保持 OPEN；YD 残留 FN；v42 不变、不给 v42）；verify task-75 待）；R20 WIP 未审（`check.rs`+`borrow_soundness.rs`；必做 YD；不写 R20+））；另行同步（**本轮不写 B7/R28/IR-47 结论**）。
 - **C+4/D178**：C+4 冻结留档/不发布/final DEFERRED（含旧 IR-43/IR-45/IR-46/IR-47；不含 R23–R28；D178 C+5=A）；D179/D180 更新安装/GAP-35 保留；C+3/C+2 不动；29FI 28/1；readiness 4/24；E03 PARTIAL；rpm/E03 NOTE；不发布/P0 不 waiver/L2；GL-05/06/07 未关闭。
 - **HTML/证据**：当前 **330,796/`ccd964af…`@21:37:30**（md 153,192 B@21:37:30）；归档 **15 份 HTML** + README/SHA256SUMS（MATCH）；示例 34/34、教程 19/19、片段 33/33（`-d186` 快照）；GL-07 0 fail/2 warn/5 info（R-03/binary_stale）+BI 0 fail/1 warn/3 info（R-11）。
 
@@ -430,20 +430,20 @@
 - **HTML/证据**：当前 **330,796/`ccd964af…`@21:37:30**（md 153,192 B@21:37:30）；归档 **15 份 HTML** + README/SHA256SUMS（MATCH）；示例 34/34、教程 19/19、片段 33/33（`-d188` 快照）；GL-07 0 fail/2 warn/5 info（R-03/binary_stale）+BI 0 fail/1 warn/3 info（R-11）。
 - **不写/仍待**：不写 B7 R19+ 结果；C+4 已验收/已发布；C+5 已定；白帽已实施；更新已实现；29/29；R20 clean；GAP-03 关闭。仍待：**verify task-69 最终 `cbe92808`+措辞补充 `bc8be7b6`（D188 `08779060` 对齐）**；B7 R19+ 复核另派；D180/GAP-35（repair task-62 待）；C+4 冻结/DEFERRED；下一内部候选；R-03/R-11；binary_stale；R-05/R-09；IR-28/29/35/38；F-03/F-02；C+3 冻结/发布口径。
 
-### D189→D190/P27/v41（task-73；2026-12-25 08:5x）
+### D189→D190/P27/v42（task-73；2026-12-25 08:5x）
 
 - **B7 R1–R18（20/40=50%；P27 已复核通过；verify task-72 待）**：已提交/门/CI/回填；R5/R6/R9 无新 P0；其余 15 轮 = P0 候选 **IR-48..62 → CLOSED_BY_REVIEW（P0；15/15；P27 `b4dd78e5`）**（R1=48、R2=49、R3=50、R4=51、R7=52、R8=53、R10=54、R11=55、R12=56、R13=57、R14=58、R15=59、R16=60、R17=61、R18=62）；P27 已复核关闭；verify task-72 待；**均未复核/未关闭；P0 不 waiver**；R18 `9cc3add2`；门 786.7s/1820/0/6/146+QEMU 8/8；CI `51694150486` success（4 job）+回填 `79509520`；`borrow_soundness` 88/88；总 1820。
-- **v41**：66/CLOSED 46/OPEN 11（P0 7：IR-01/02/03/63/64/65/66；P2 4；P1 0）；P0 总 28（21 闭 + 7 开）；P1 12；P2 26（17/2/3/4）；46+1+4+4+11=66；`independent_commit=b4dd78e5`；verify 待；IR-39/40/41/42/44/45/46/47 CLOSED；29FI 28/1；readiness 4/24；C+4 独立 4/24；R20 HOLD；C+3/C+2 不变；F-03/F-02 OPEN；F-04 CWL；**GAP-03/GL-11c/GAP-07/25 仍 OPEN；B7 轮次≠GAP-03/Gate-L 完成；Gate-L NOT PASSED；1.0 未完成**。
+- **v42**：67/CLOSED 46/OPEN 12（P0 8：IR-01/02/03/63/64/65/66/67；P2 4；P1 0）；P0 总 29（21 闭 + 8 开）；P1 12；P2 26（17/2/3/4）；46+1+4+4+12=67；`independent_commit=b4dd78e5`；verify 待；IR-39/40/41/42/44/45/46/47 CLOSED；29FI 28/1；readiness 4/24；C+4 独立 4/24；R20 HOLD；C+3/C+2 不变；F-03/F-02 OPEN；F-04 CWL；**GAP-03/GL-11c/GAP-07/25 仍 OPEN；B7 轮次≠GAP-03/Gate-L 完成；Gate-L NOT PASSED；1.0 未完成**。
 - **B6→B7**：B6 中止 R28/40（历史保留；R29–R40(B6) 未启）；B7 R1–R18 收口 20/40=50%；**B7 R19 WIP（lock 08:41；cargo 08:49；未审；不写 B7 R19+ 结果）**；余 18 轮；P27 已复核关闭；verify task-72 待；R28 clean/IR-47 CLOSED/v36。
 - **C+4/D178/D185–D186**：C+4 冻结留档/不发布/final DEFERRED；pinned `7539ff37` 含旧 IR-43/IR-45/IR-46/IR-47、**不含 R23–R28/B7 R1–R19**；**R23–R28/B7 R1–R19 不进 C+4**；下一内部候选等 B7 40/40 或 Gate-L；D178 C+5=A；D185/D186/D183/D184r、D179/D180/GAP-35 保留；C+3/C+2 不动；不发布/P0 不 waiver/L2；GL-05/06/07 未关闭。
 - **HTML/证据**：当前 **334,243/`7af8e3d7…`@09:00:19**（md 156,314 B@09:00:14）；归档 **16 份 HTML** + README/SHA256SUMS（MATCH）；示例 34/34、教程 19/19、片段 33/33（`-d189` 快照）；GL-07 0 fail/2 warn/5 info（R-03/binary_stale）+BI 0 fail/1 warn/3 info（R-11）。
 - **不写/仍待**：不写 B7 R19+ 结果；15 个 P0 已关闭/已复核；B7 轮次=GAP-03/Gate-L 完成；C+4 已验收/已发布；C+5 已定；白帽已实施；更新已实现；29/29；R20 clean；GAP-03 关闭。仍待：P27 已独立复核关闭；verify task-72 待；B7 R19+；D180/GAP-35（repair task-62 待）；C+4 冻结/DEFERRED；下一内部候选；R-03/R-11；binary_stale；R-05/R-09；IR-28/29/35/38；F-03/F-02；C+3 冻结/发布口径。
 
-### D191/D197：R19 收口 / IR-63 OPEN / v41 + D193–D198（task-76；2026-12-25 下午）
+### D191/D197：R19 收口 / IR-63 OPEN / v42 + D193–D198（task-76；2026-12-25 下午）
 
-- **R19 收口**：`aa2cdc55`；门 1144.4s/1821/0/6/146+QEMU 8/8；CI `51700005618` success（4 job）+回填 `6ae72c4c`；`borrow_soundness` 89/89；总 1821；`checks` 406；新测试 3 拒+3 允；**IR-63 OPEN/P0**（动态下标 `&mut *vec_get(v, i)` 重借用未挂容器事实；未关闭；**P28 `92502d10` 已复核：R19 部分修复；**IR-63 保持 OPEN（YD 残留 FN）**；v41 不变、不给 v41；verify task-75 待**）
-- **v41**：66/CLOSED 46/OPEN 11（P0 7：IR-01/02/03/63/64/65/66；P2 4；P1 0；P0 28/21 闭）；P1 12；P2 26；46+1+4+4+11=66；IR-39/40/41/42/44/45/46/47/48..62 CLOSED；IR-63 OPEN；IR-64 OPEN；verify task-75/72 待；29FI 28/1；readiness 4/24；C+4 独立 4/24；R20 HOLD；C+3/C+2 不变；F-03/F-02 OPEN；F-04 CWL；**GAP-03/GL-11c/GAP-07/25 仍 OPEN；B7 轮次≠GAP-03/Gate-L 完成**。
-- **B7 22/40=55%**；R1–R18 收口（P27 `b4dd78e5`；verify task-72 待）；B6 中止 R28/40；**R20 WIP 未审（`check.rs`+`borrow_soundness.rs`；必做 YD；不写 R20+）**；D197 恢复 R20–R40；余 18 轮；P28 已复核（R19 部分修复；IR-63 保持 OPEN；YD 残留 FN；v41 不变、不给 v41）；verify task-75 待。
+- **R19 收口**：`aa2cdc55`；门 1144.4s/1821/0/6/146+QEMU 8/8；CI `51700005618` success（4 job）+回填 `6ae72c4c`；`borrow_soundness` 89/89；总 1821；`checks` 406；新测试 3 拒+3 允；**IR-63 OPEN/P0**（动态下标 `&mut *vec_get(v, i)` 重借用未挂容器事实；未关闭；**P28 `92502d10` 已复核：R19 部分修复；**IR-63 保持 OPEN（YD 残留 FN）**；v42 不变、不给 v42；verify task-75 待**）
+- **v42**：67/CLOSED 46/OPEN 12（P0 8：IR-01/02/03/63/64/65/66/67；P2 4；P1 0；P0 29/21 闭）；P1 12；P2 26；46+1+4+4+12=67；IR-39/40/41/42/44/45/46/47/48..62 CLOSED；IR-63 OPEN；IR-64 OPEN；verify task-75/72 待；29FI 28/1；readiness 4/24；C+4 独立 4/24；R20 HOLD；C+3/C+2 不变；F-03/F-02 OPEN；F-04 CWL；**GAP-03/GL-11c/GAP-07/25 仍 OPEN；B7 轮次≠GAP-03/Gate-L 完成**。
+- **B7 23/40=57.5%**；R1–R18 收口（P27 `b4dd78e5`；verify task-72 待）；B6 中止 R28/40；**R20 WIP 未审（`check.rs`+`borrow_soundness.rs`；必做 YD；不写 R20+）**；D197 恢复 R20–R40；余 18 轮；P28 已复核（R19 部分修复；IR-63 保持 OPEN；YD 残留 FN；v42 不变、不给 v42）；verify task-75 待。
 - **D193–D198（设计口径/未实现/未冻结）**：Pure+Windows 双启动双模式（不额外限制 Windows 模式网游；Pure 原生网游仅厂商接口/20 章）；Ethernet/WiFi/蓝牙列入 1.0 Must（有限 HCL；BOMB-DRV5/UI8/SYS2 网络）；2D Canvas/软件基线必做、GPU U4 可选、60fps 不承诺所有硬件；设计 26/27 v0.1（`7ceef88`/`576576b`；评审/冻结待安排）；芯片提案待用户审；D197 清单审计（`checklist-audit-2026-12-25.md`）/其他 AI 全部恢复；不宣称已支持/已实现/已冻结。
 - **C+4/D178/D185–D186**：C+4 冻结（含旧 IR-43/IR-45/IR-46/IR-47；不含 R23–R28/B7 R1–R19；D178 C+5=A）；D185/D186、D183/D184r、D179/D180/GAP-35 保留；C+3/C+2 不动；不发布/P0 不 waiver/L2；GL-05/06/07 未关闭。
 - **HTML/证据**：见 README §23.3；`-d197` 仅快照：示例 34/34、教程 19/19、片段 33/33；归档 17 份 HTML + README/SHA256SUMS（MATCH）；GL-07 0 fail/2 warn/5 info + BI 0 fail/1 warn/3 info。
@@ -451,37 +451,45 @@
 
 ### D198/P28（task-76；2026-12-25 12:0x）
 
-- **P28 `92502d10`：IR-63 保持 OPEN [P0]；不给 v41；v41 66/CLOSED 46/OPEN 11 不变**；R19 部分修复/未 clean/未关闭；**YD 残留 FN**（R18/R19 允 vs Rust E0506/R1 K4/R19 YC 拒；R19“YD 安全顺序写”不成立、需更正；`allow4` 仅 R19 行为；YD 未入 R19 测试 3+3）；**R20 必做 YD**；**verify task-75 `f9cf3a64` 对齐**：R18 FN 3（YA/YB/YC）+YD2 → R19 3/3+YD2 拒；**YD（const idx 0）R18/R19 均允=残留 FN**（Rust E0506；R1 K4 拒；YC 拒）；YL/YM/YN 允；Rust 9=6 拒+3 允；R-12 11/11；B7 R1–R18 54/54 on R19；borrow 89/总 1821；R19 范围 2 文件（`check.rs`+`borrow_soundness.rs`；+136/-2）；verify 不代签；**IR-63 保持 OPEN；不给 v41；v41 不变；R20 必做 YD**。 R20 WIP 未审（不写 R20+）；D193–D198；C+4 冻结/C+5=A；D185/D186；D180/GAP-35；不发布/P0 不 waiver/L2。
+- **P28 `92502d10`：IR-63 保持 OPEN [P0]；不给 v42；v42 67/CLOSED 46/OPEN 12 不变**；R19 部分修复/未 clean/未关闭；**YD 残留 FN**（R18/R19 允 vs Rust E0506/R1 K4/R19 YC 拒；R19“YD 安全顺序写”不成立、需更正；`allow4` 仅 R19 行为；YD 未入 R19 测试 3+3）；**R20 必做 YD**；**verify task-75 `f9cf3a64` 对齐**：R18 FN 3（YA/YB/YC）+YD2 → R19 3/3+YD2 拒；**YD（const idx 0）R18/R19 均允=残留 FN**（Rust E0506；R1 K4 拒；YC 拒）；YL/YM/YN 允；Rust 9=6 拒+3 允；R-12 11/11；B7 R1–R18 54/54 on R19；borrow 89/总 1821；R19 范围 2 文件（`check.rs`+`borrow_soundness.rs`；+136/-2）；verify 不代签；**IR-63 保持 OPEN；不给 v42；v42 不变；R20 必做 YD**。 R20 WIP 未审（不写 R20+）；D193–D198；C+4 冻结/C+5=A；D185/D186；D180/GAP-35；不发布/P0 不 waiver/L2。
 
-### D199：R20/IR-64/v41 + R19 YD 修复 + D180 `1f793719`（task-79；2026-12-25 下午）
+### D199：R20/IR-64/v42 + R19 YD 修复 + D180 `1f793719`（task-79；2026-12-25 下午）
 
-- **R20 收口**：`e59bfca9`；门 991.7s/1822/0/6/146+QEMU 8/8；R20 CI **`51723172241` success（12:28）**；R20 backfill `cfa85843` 已落；IR-64 复核通过（P29）；R20 未 clean/未复核关闭；B7 22/40=55%；R21–R24 待（未到齐；不写 R21+）（**不写 R21+**）。
+- **R20 收口**：`e59bfca9`；门 991.7s/1822/0/6/146+QEMU 8/8；R20 CI **`51723172241` success（12:28）**；R20 backfill `cfa85843` 已落；IR-64 复核通过（P29）；R20 未 clean/未复核关闭；B7 23/40=57.5%；R21–R24 待（未到齐；不写 R21+）（**不写 R21+**）。
 - **IR-64 OPEN/P0**（`&mut` 容器参数元素借用漏挂容器事实；IR-64 真新 FN F1/F3/F4/G4/G6/G7/G8；G5 回归非新 FN；YD 属 IR-63；10 拒+5 允（含 G5+YD×3；G7 补测拒、不在测试）；borrow 90/总 1822；R-12 11/11；未关闭/未复核）；**IR-63 保持 OPEN**（R19 部分修复；R20 补 YD；R19/IR-64 复核通过（P29）；R20 未 clean/未复核关闭；P29 复核通过（IR-64 未关闭）；R20 backfill `cfa85843` 已落；R21–R24 待）。
-- **v41**：66/CLOSED 46/OPEN 11（P0 7：IR-01/02/03/63/64/65/66；P2 4；P1 0；P0 28/21 闭）；P1 12；P2 26；46+1+4+4+11=66；IR-39/40/41/42/44/45/46/47/48..62 CLOSED；IR-63/64/65/66 OPEN；verify task-78 待；29FI 28/1；readiness 4/24；C+4 独立 4/24；R20 HOLD；C+3/C+2 不变；F-03/F-02 OPEN；F-04 CWL；**GAP-03/GL-11c/GAP-07/25 仍 OPEN；B7 轮次≠GAP-03/Gate-L 完成**。
-- **D180/task-62 `1f793719`**：语言侧安装器更新流程；Inno 105P/0F；tar 57/0·91/0；deb/rpm 53/0（包管理器事务）；**GAP-35 OPEN；clean VM 未跑；便携 zip 未改；不写更新已实现/已验收/已支持/已发布**；D193–D198 保留（设计 26/27 v0.1 未实现/未冻结）。
+- **v42**：67/CLOSED 46/OPEN 12（P0 8：IR-01/02/03/63/64/65/66/67；P2 4；P1 0；P0 29/21 闭）；P1 12；P2 26；46+1+4+4+12=67；IR-39/40/41/42/44/45/46/47/48..62 CLOSED；IR-63/64/65/66/67 OPEN；verify task-78 待；29FI 28/1；readiness 4/24；C+4 独立 4/24；R20 HOLD；C+3/C+2 不变；F-03/F-02 OPEN；F-04 CWL；**GAP-03/GL-11c/GAP-07/25 仍 OPEN；B7 轮次≠GAP-03/Gate-L 完成**。
+- **D180/task-62 `1f793719`**：语言侧安装器更新流程；Inno 105P/0F；tar 57/0·91/0；deb/rpm 53/0（包管理器事务）；**GAP-35 OPEN；clean VM 未跑；便携 zip 未改；语言侧 `1f793719` 已实现（D209）；clean VM/便携 zip/编辑器/独立复核未完成；GAP-35 OPEN；不写已验收/已支持/已发布**；D193–D198 保留（设计 26/27 v0.1 未实现/未冻结）。
 - **C+4/D178/D185–D186**：C+4 冻结（含旧 IR-43/IR-45/IR-46/IR-47；不含 R23–R28/B7 R1–R20；D178 C+5=A）；D185/D186、D183/D184r、D179/D180 保留；C+3/C+2 不动；不发布/P0 不 waiver/L2；GL-05/06/07 未关闭。
 - **HTML/证据**：见 README §24.4；`-d199` 仅快照：示例 34/34、教程 19/19、片段 33/33；归档 18 份 HTML + README/SHA256SUMS（MATCH）；GL-07 0 fail/2 warn/5 info + BI 0 fail/1 warn/3 info。
-- **不写/仍待**：不写 IR-63/64 已复核/已关闭；v41；R21+ 结果；R19/R20 已 clean；C+4 已验收/C+5 已定/更新已实现/白帽已实施/29/29；D193–D196 已实现/已冻结。仍待：R20 CI/回填；P29 复核通过（R19 YD+R20）；R20 backfill `cfa85843` 已落；R21–R24 待；R21–R24（到齐后批）；task-62 clean VM（GAP-35 OPEN）；C+4 冻结/DEFERRED；设计 26/27 评审/冻结；D196 芯片清单；R-03/R-11；binary_stale；R-05/R-09；IR-28/29/35/38；F-03/F-02。
+- **不写/仍待**：不写 IR-63/64 已复核/已关闭；v42；R21+ 结果；R19/R20 已 clean；C+4 已验收/C+5 已定/更新已实现/白帽已实施/29/29；D193–D196 已实现/已冻结。仍待：R20 CI/回填；P29 复核通过（R19 YD+R20）；R20 backfill `cfa85843` 已落；R21–R24 待；R21–R24（到齐后批）；task-62 clean VM（GAP-35 OPEN）；C+4 冻结/DEFERRED；设计 26/27 评审/冻结；D196 芯片清单；R-03/R-11；binary_stale；R-05/R-09；IR-28/29/35/38；F-03/F-02。
 
 ### D200/P29 R20 更正（task-80；2026-12-25 12:3x）
 
-- **R20 测试实际 10 拒+5 允**（非 9+5；含 G5+YD×3；G7 补测拒、不在测试）；**G5 回归非新 FN**（R18/R19/R20 均拒）；**IR-64 真新 FN=F1/F3/F4/G4/G6/G7/G8**；**YD 属 IR-63**；R19 YD 已修（R19=0→R20=1；R1 K4/YC R20=1；YL/YM/YN 允）；**IR-64 复核通过（P29；未关闭）**；**IR-63/IR-64/IR-65/IR-66 保持 OPEN；不预判 v41**；**R20 CI `51723172241` success（12:28）**；**R20 backfill `cfa85843` 已落；R21–R24 待**；**R20 未 clean/未复核关闭**；**v41 不变**；R20 报告/verify 需更正 10+5/G5/G7（docs 已更正）；P29 未 commit；R21–R24 未到齐（不写 R21+）；D199/task-62、D193–D198、C+4 冻结/C+5=A、D185/D186 保留；不发布/P0 不 waiver/L2；不代签。
+- **R20 测试实际 10 拒+5 允**（非 9+5；含 G5+YD×3；G7 补测拒、不在测试）；**G5 回归非新 FN**（R18/R19/R20 均拒）；**IR-64 真新 FN=F1/F3/F4/G4/G6/G7/G8**；**YD 属 IR-63**；R19 YD 已修（R19=0→R20=1；R1 K4/YC R20=1；YL/YM/YN 允）；**IR-64 复核通过（P29；未关闭）**；**IR-63/IR-64/IR-65/IR-66/IR-67 保持 OPEN；不预判 v42**；**R20 CI `51723172241` success（12:28）**；**R20 backfill `cfa85843` 已落；R21–R24 待**；**R20 未 clean/未复核关闭**；**v42 不变**；R20 报告/verify 需更正 10+5/G5/G7（docs 已更正）；P29 未 commit；R21–R24 未到齐（不写 R21+）；D199/task-62、D193–D198、C+4 冻结/C+5=A、D185/D186 保留；不发布/P0 不 waiver/L2；不代签。
 
-### D201：R21/R22/IR-65/IR-66/v41（task-81；2026-12-25 14:0x；R23–R24 未到前不提交）
+### D201：R21/R22/IR-65/IR-66/v42（task-81；2026-12-25 14:0x；R23–R24 未到前不提交）
 
 - **R21 `52274c2c`/IR-65 OPEN/P0（未关闭）**：`&mut` 参数字段/嵌套容器写/替换漏挂元素借用事实；N3/M1/M4/M3 R20=0→R21=1；M5/M7/M10/M11 允；测试 4+4；borrow 91/1823；门 902.3s/1823/0/6/146+QEMU 8/8；CI `51727863991` success；回填已落（`78ec2668`）；R-12 11/11；R23–R28 回归。
 - **R22 `f5dea3b0`/IR-66 OPEN/P0（未关闭）**：`match` 枚举 payload 移动取出的 `&mut` 绑定别名漏挂事实；Q2g/Q2k R21=0→R22=1；Q2b/Q2o 保持拒；4 允；测试 4+4（2 新 FN+2 回归）；borrow 92/1824；门 1088.0s/1824/0/6/146+QEMU 8/8；R22 CI `51735550568` R22 CI attempt1 `51735550568` P-18 偶发 failure；重跑 `78ec2668` run `51736958315` success（4/4；linux-full 绿）；回填 `97328c74`；R22 CI/回填完成；R22 未 clean/未独立复核；R-12 11/11；R23–R28 保持；r22_direct_* 6 探针一致。
 - **R22 报告 Q2g/Q2j/Q2k 口径细化**：Q2g/Q2k 新 FN；Q2b/Q2o 回归；Q2j 额外探针（旧 FN，未入测试）；不新开 IR；报告/verify/docs 后续更正（docs 已注明）。
-- **P29**：R21/R22 复核通过；未 commit；等 R23–R24；通过且 batch 到齐才关闭 IR-63/64/65/66；不预判 v42；R23–R24 待（不写 R23+）。
-- **v41**：66/CLOSED 46/OPEN 11（P0 7；P2 4；P0 28/21 闭）；46+1+4+4+11=66；IR-63/64/65/66 OPEN；B7 22/40=55%；GAP-03/GL-11c/GAP-07/25 仍 OPEN；B7 轮次≠GAP-03/Gate-L 完成。
+- **P29**：R21/R22 复核通过；未 commit；等 R23–R24；通过且 batch 到齐才关闭 IR-63/64/65/66；不预判 v42；R23 收口（IR-67 OPEN；未 clean/未复核）；R24 待（不写 R24+）。
+- **v42**：67/CLOSED 46/OPEN 12（P0 7；P2 4；P0 29/21 闭）；46+1+4+4+12=67；IR-63/64/65/66/67 OPEN；B7 23/40=57.5%；GAP-03/GL-11c/GAP-07/25 仍 OPEN；B7 轮次≠GAP-03/Gate-L 完成。
 - **保留**：D200（R20 10+5/G5 回归/G7 补测/IR-64 真新 FN 7/R20 CI `51723172241`+回填 `cfa85843`/R20 未 clean/未复核收口）；D199/task-62（D180 `1f793719`；GAP-35 OPEN）；D193–D198/设计 26/27；C+4 冻结（含旧 IR-43/45/46/47；不含 R23–R28/B7 R1–R20；D178 C+5=A）；D185/D186、D183/D184r、D179/D180；C+3/C+2 不动；不发布/P0 不 waiver/L2；GL-05/06/07 未关闭。
 - **HTML/证据**：见 README §25.3；`-d201` 仅快照：示例 34/34、教程 19/19、片段 33/33；归档 20 份 HTML + README/SHA256SUMS（MATCH）；GL-07 0 fail/2 warn/5 info + BI 0 fail/1 warn/3 info。
 - **不写/仍待**：不写 IR-63/64/65/66 已复核/已关闭；v42；R23+ 结果；R19–R22 已 clean/已复核关闭；C+4 已验收/C+5 已定/更新已实现/白帽已实施/29/29；D193–D196 已实现/已冻结。仍待：R22 CI/回填；R23–R24（不写 R23+；到齐后批）；P29 commit；verify；task-62 clean VM（GAP-35 OPEN）；C+4 冻结/DEFERRED；设计 26/27 评审/冻结；D196 芯片清单；R-03/R-11；binary_stale；R-05/R-09；IR-28/29/35/38；F-03/F-02。
 
 ### D202 / verify `e7b5dd40`（task-81 WIP；2026-12-25 14:0x；仍不提交）
 
-- R21/IR-65 真新 FN 4=N3/M1/M4/M3；额外 N6/N7 亦修；N5 R18/R19 允→R20/R21 拒；M5/M7/M10/M11 允；Rust 9 拒+3 允；M5 Rust E0502 vs 报告“rustc 允”更正；R22/IR-66 Q2g/Q2k 新；Q2b/Q2o 回归；Q2e/Q2p/Q2n/Q2 允；Q2j or-pattern Man 解析不支持（`|` E-PARSE-TOKEN）；Rust 4 拒+4 允；Q2o Rust E0506 vs 报告 E0502 更正；矩阵 45×R18–R22=225/225；R-12 11/11；B7 54/54；P29 R21/R22 复核通过（未 commit）；IR-63/64/65/66 保持 OPEN；v41；R22 CI `51735550568` R22 CI attempt1 `51735550568` P-18 偶发 failure；重跑 `78ec2668` run `51736958315` success（4/4；linux-full 绿）；回填 `97328c74`；R22 CI/回填完成；R22 未 clean/未独立复核；R23–R24 待；不预判 v42；不写关闭/R23+；不发布/P0 不 waiver/L2。
+- R21/IR-65 真新 FN 4=N3/M1/M4/M3；额外 N6/N7 亦修；N5 R18/R19 允→R20/R21 拒；M5/M7/M10/M11 允；Rust 9 拒+3 允；M5 Rust E0502 vs 报告“rustc 允”更正；R22/IR-66 Q2g/Q2k 新；Q2b/Q2o 回归；Q2e/Q2p/Q2n/Q2 允；Q2j or-pattern Man 解析不支持（`|` E-PARSE-TOKEN）；Rust 4 拒+4 允；Q2o Rust E0506 vs 报告 E0502 更正；矩阵 45×R18–R22=225/225；R-12 11/11；B7 54/54；P29 R21/R22 复核通过（未 commit）；IR-63/64/65/66 保持 OPEN；v42；R22 CI `51735550568` R22 CI attempt1 `51735550568` P-18 偶发 failure；重跑 `78ec2668` run `51736958315` success（4/4；linux-full 绿）；回填 `97328c74`；R22 CI/回填完成；R22 未 clean/未独立复核；R23 收口（IR-67 OPEN；未 clean/未复核）；R24 待（不写 R24+）；不预判 v42；不写关闭/R23+；不发布/P0 不 waiver/L2。
 
 ### D206 恢复 / R22 CI 回填完成（task-81；2026-12-25 17:4x）
 
-- R22 CI/回填完成：attempt1 `51735550568` P-18 偶发 failure；重跑 `78ec2668` run `51736958315` success（4/4；linux-full 绿）；回填 `97328c74`；R22 未 clean/未独立复核；R21 回填 `78ec2668`；R22 门 1088.0s/1824；IR-63/64/65/66 OPEN；v41；B7 22/40=55%；R23–R24 待；verify `c3159d0f` 记录 attempt1（D206 后对齐）；不预判 v42；不发布/P0 不 waiver/L2。
+- R22 CI/回填完成：attempt1 `51735550568` P-18 偶发 failure；重跑 `78ec2668` run `51736958315` success（4/4；linux-full 绿）；回填 `97328c74`；R22 未 clean/未独立复核；R21 回填 `78ec2668`；R22 门 1088.0s/1824；IR-63/64/65/66/67 OPEN；v42；B7 23/40=57.5%；R23 收口（IR-67 OPEN；未 clean/未复核）；R24 待（不写 R24+）；verify `c3159d0f` 记录 attempt1（D206 后对齐）；不预判 v42；不发布/P0 不 waiver/L2。
+
+### D208/D209（task-81 后续批；2026-12-25 18:0x；WIP 等 R23 CI/回填 + R24）
+
+- R23 `2f5aae87`/IR-67 OPEN/P0（枚举 payload 聚合含 `&mut` 经 `match` 取出后别名事实丢失；R1f/R2c/R2d R22=0→R23=1；R2b 保持拒；R1b/R2e/R2f/R7 允；测试 4+4；borrow 93/1825；门 969.2s/1825/0/6/146+QEMU 8/8；CI `51768314744` success（4/4；仅 ci）；回填 `1866879a`/回填 `1866879a` 已完成；R23 未 clean/未独立复核；P29 复核通过未 commit）；v42 67/CLOSED 46/OPEN 12（P0 8：IR-01/02/03/63/64/65/66/67；P2 4；P0 29/21 闭）；IR-63/64/65/66/67 保持 OPEN；不预判 v43；B7 23/40=57.5%；R24 待（不写 R24+）；D208/D209：task-63 `202c1efe`/`db5c04d3` 干净树六套 PASS（Inno 104P/0F、inno-smoke 36/0、interrupt 31/0、tar 57/0、upgrade 91/0、deb/rpm 53/0；自复验非独立）；clean-env ENV_BLOCKED；D180 语言侧 `1f793719` 已实现（D209）；clean VM/便携 zip/编辑器/独立复核未完成；GAP-35 OPEN；不写已验收/已支持/已发布；D208/D207/D206/D202/D201/D200/D199/task-62、D193–D198、C+4/C+5、D185/D186 保留；不发布/P0 不 waiver/L2。
+
+### D210 / verify `ab50b797`（task-81 后续批 WIP；2026-12-25 18:3x）
+
+- R23 真新 FN 3=R1f/R2c/R2d；R2b 回归；R9/R10 保持拒（R10 Rust rc0 隐式重借用，Man 保守）；R1b/R2e/R2f/R7 允；Rust 5 拒+5 允；矩阵 55×R18–R23=330/330；R-12 11/11；R23–R28 回归；B7 54/54；borrow 93/1825；R23 门 969.2s/1825；R23 CI `51768314744` success（4/4；仅 ci）；回填 `1866879a`；R23 CI/回填完成；R24 待；R23 未 clean/未复核；IR-63/64/65/66/67 OPEN/v42；不预判 v43；不发布/P0 不 waiver/L2。
