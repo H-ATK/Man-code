@@ -1,0 +1,37 @@
++ rpmbuild -bb --define _topdir /tmp/man-rpm-yr0rfbpq --define _rpmdir /tmp/man-rpm-yr0rfbpq/RPMS --define _build_id_links none --target x86_64 /tmp/man-rpm-yr0rfbpq/SPECS/man-lang.spec
+Building target platforms: x86_64
+Building for target x86_64
+Executing(%mkbuilddir): /bin/sh -e /var/tmp/rpm-tmp.GfcuDS
+Executing(%install): /bin/sh -e /var/tmp/rpm-tmp.MBeknu
++ umask 022
++ cd /tmp/man-rpm-yr0rfbpq/BUILD/man-lang-0.1.1-build
++ /usr/bin/rm -rf /tmp/man-rpm-yr0rfbpq/BUILD/man-lang-0.1.1-build/BUILDROOT
++ /usr/bin/mkdir -p /tmp/man-rpm-yr0rfbpq/BUILD/man-lang-0.1.1-build
++ /usr/bin/mkdir /tmp/man-rpm-yr0rfbpq/BUILD/man-lang-0.1.1-build/BUILDROOT
++ rm -rf /tmp/man-rpm-yr0rfbpq/BUILD/man-lang-0.1.1-build/BUILDROOT
++ mkdir -p /tmp/man-rpm-yr0rfbpq/BUILD/man-lang-0.1.1-build/BUILDROOT/usr/lib/man-lang /tmp/man-rpm-yr0rfbpq/BUILD/man-lang-0.1.1-build/BUILDROOT/usr/bin /tmp/man-rpm-yr0rfbpq/BUILD/man-lang-0.1.1-build/BUILDROOT/usr/share/doc/man-lang /tmp/man-rpm-yr0rfbpq/BUILD/man-lang-0.1.1-build/BUILDROOT/usr/share/man-lang
++ cp -a /tmp/d180-pkg.fQFWX3/stageB/. /tmp/man-rpm-yr0rfbpq/BUILD/man-lang-0.1.1-build/BUILDROOT/usr/lib/man-lang/
++ install -m 0755 /tmp/man-rpm-yr0rfbpq/lanc-launcher /tmp/man-rpm-yr0rfbpq/BUILD/man-lang-0.1.1-build/BUILDROOT/usr/bin/lanc
++ install -m 0644 /tmp/d180-pkg.fQFWX3/stageB/README.md /tmp/man-rpm-yr0rfbpq/BUILD/man-lang-0.1.1-build/BUILDROOT/usr/share/doc/man-lang/README.md
++ install -m 0644 /tmp/d180-pkg.fQFWX3/stageB/mans.toml /tmp/man-rpm-yr0rfbpq/BUILD/man-lang-0.1.1-build/BUILDROOT/usr/share/man-lang/mans.toml
++ install -m 0644 /tmp/d180-pkg.fQFWX3/stageB/LICENSE /tmp/man-rpm-yr0rfbpq/BUILD/man-lang-0.1.1-build/BUILDROOT/usr/share/man-lang/LICENSE
++ install -m 0644 /tmp/d180-pkg.fQFWX3/stageB/sbom.spdx.json /tmp/man-rpm-yr0rfbpq/BUILD/man-lang-0.1.1-build/BUILDROOT/usr/share/man-lang/sbom.spdx.json
+Processing files: man-lang-0.1.1-1.x86_64
+Provides: man-lang = 0.1.1-1 man-lang(x86-64) = 0.1.1-1
+Requires(rpmlib): rpmlib(LargeFiles) <= 4.12.0-1
+Checking for unpackaged file(s): /usr/lib/rpm/check-files /tmp/man-rpm-yr0rfbpq/BUILD/man-lang-0.1.1-build/BUILDROOT
+Wrote: /tmp/man-rpm-yr0rfbpq/RPMS/x86_64/man-lang-0.1.1-1.x86_64.rpm
+Executing(rmbuild): /bin/sh -e /var/tmp/rpm-tmp.TlYsFg
++ umask 022
++ cd /tmp/man-rpm-yr0rfbpq/BUILD/man-lang-0.1.1-build
++ test -d /tmp/man-rpm-yr0rfbpq/BUILD/man-lang-0.1.1-build
++ /usr/bin/chmod -Rf a+rX,u+w,g-w,o-w /tmp/man-rpm-yr0rfbpq/BUILD/man-lang-0.1.1-build
++ rm -rf /tmp/man-rpm-yr0rfbpq/BUILD/man-lang-0.1.1-build
++ RPM_EC=0
++ jobs -p
++ exit 0
+rpm -qpl: SBOM/LICENSE/manifest present; License=LicenseRef-MITNC-1.0
+rpm: /tmp/d180-pkg.fQFWX3/out/man-lang-0.1.1-1.x86_64.rpm
+kind: full
+size: 14567 sha256: 0ca95e8a1ad5c49322b97171f7e65dd29b363992b79c23632f253d5aa4b31f77
+STRUCT_OK

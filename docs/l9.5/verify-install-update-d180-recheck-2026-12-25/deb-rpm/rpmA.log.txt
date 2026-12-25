@@ -1,0 +1,37 @@
++ rpmbuild -bb --define _topdir /tmp/man-rpm-g9csiujs --define _rpmdir /tmp/man-rpm-g9csiujs/RPMS --define _build_id_links none --target x86_64 /tmp/man-rpm-g9csiujs/SPECS/man-lang.spec
+Building target platforms: x86_64
+Building for target x86_64
+Executing(%mkbuilddir): /bin/sh -e /var/tmp/rpm-tmp.g36hlp
+Executing(%install): /bin/sh -e /var/tmp/rpm-tmp.YtmO9n
++ umask 022
++ cd /tmp/man-rpm-g9csiujs/BUILD/man-lang-0.1.0-build
++ /usr/bin/rm -rf /tmp/man-rpm-g9csiujs/BUILD/man-lang-0.1.0-build/BUILDROOT
++ /usr/bin/mkdir -p /tmp/man-rpm-g9csiujs/BUILD/man-lang-0.1.0-build
++ /usr/bin/mkdir /tmp/man-rpm-g9csiujs/BUILD/man-lang-0.1.0-build/BUILDROOT
++ rm -rf /tmp/man-rpm-g9csiujs/BUILD/man-lang-0.1.0-build/BUILDROOT
++ mkdir -p /tmp/man-rpm-g9csiujs/BUILD/man-lang-0.1.0-build/BUILDROOT/usr/lib/man-lang /tmp/man-rpm-g9csiujs/BUILD/man-lang-0.1.0-build/BUILDROOT/usr/bin /tmp/man-rpm-g9csiujs/BUILD/man-lang-0.1.0-build/BUILDROOT/usr/share/doc/man-lang /tmp/man-rpm-g9csiujs/BUILD/man-lang-0.1.0-build/BUILDROOT/usr/share/man-lang
++ cp -a /tmp/d180-pkg.fQFWX3/stageA/. /tmp/man-rpm-g9csiujs/BUILD/man-lang-0.1.0-build/BUILDROOT/usr/lib/man-lang/
++ install -m 0755 /tmp/man-rpm-g9csiujs/lanc-launcher /tmp/man-rpm-g9csiujs/BUILD/man-lang-0.1.0-build/BUILDROOT/usr/bin/lanc
++ install -m 0644 /tmp/d180-pkg.fQFWX3/stageA/README.md /tmp/man-rpm-g9csiujs/BUILD/man-lang-0.1.0-build/BUILDROOT/usr/share/doc/man-lang/README.md
++ install -m 0644 /tmp/d180-pkg.fQFWX3/stageA/mans.toml /tmp/man-rpm-g9csiujs/BUILD/man-lang-0.1.0-build/BUILDROOT/usr/share/man-lang/mans.toml
++ install -m 0644 /tmp/d180-pkg.fQFWX3/stageA/LICENSE /tmp/man-rpm-g9csiujs/BUILD/man-lang-0.1.0-build/BUILDROOT/usr/share/man-lang/LICENSE
++ install -m 0644 /tmp/d180-pkg.fQFWX3/stageA/sbom.spdx.json /tmp/man-rpm-g9csiujs/BUILD/man-lang-0.1.0-build/BUILDROOT/usr/share/man-lang/sbom.spdx.json
+Processing files: man-lang-0.1.0-1.x86_64
+Provides: man-lang = 0.1.0-1 man-lang(x86-64) = 0.1.0-1
+Requires(rpmlib): rpmlib(LargeFiles) <= 4.12.0-1
+Checking for unpackaged file(s): /usr/lib/rpm/check-files /tmp/man-rpm-g9csiujs/BUILD/man-lang-0.1.0-build/BUILDROOT
+Wrote: /tmp/man-rpm-g9csiujs/RPMS/x86_64/man-lang-0.1.0-1.x86_64.rpm
+Executing(rmbuild): /bin/sh -e /var/tmp/rpm-tmp.eEIBQU
++ umask 022
++ cd /tmp/man-rpm-g9csiujs/BUILD/man-lang-0.1.0-build
++ test -d /tmp/man-rpm-g9csiujs/BUILD/man-lang-0.1.0-build
++ /usr/bin/chmod -Rf a+rX,u+w,g-w,o-w /tmp/man-rpm-g9csiujs/BUILD/man-lang-0.1.0-build
++ rm -rf /tmp/man-rpm-g9csiujs/BUILD/man-lang-0.1.0-build
++ RPM_EC=0
++ jobs -p
++ exit 0
+rpm -qpl: SBOM/LICENSE/manifest present; License=LicenseRef-MITNC-1.0
+rpm: /tmp/d180-pkg.fQFWX3/out/man-lang-0.1.0-1.x86_64.rpm
+kind: full
+size: 14571 sha256: 71ade6d815fe42fe5acd6bcdbaaf3fb05b5db1fbd16f471fed62e8d3e3193e29
+STRUCT_OK

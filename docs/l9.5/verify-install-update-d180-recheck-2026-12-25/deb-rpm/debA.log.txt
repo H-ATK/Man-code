@@ -1,0 +1,7 @@
+deb: /tmp/d180-pkg.fQFWX3/out/man-lang_0.1.0_amd64.deb
+kind: full
+size: 7926 sha256: 9b13a00b712d8459a7d9f4a1e10a78b8449248c85a43b3d7b04bd7c112e63ca1
+entries: 18
+ar members: debian-binary control.tar.gz data.tar.gz
+sbom: sbom.spdx.json + LICENSE under /usr/lib/man-lang and /usr/share/man-lang
+STRUCT_OK

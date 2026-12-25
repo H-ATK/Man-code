@@ -1,0 +1,101 @@
+﻿time=2026-12-25T17:46:10.4705547+08:00
+--- 1f793719 show ---
+1f793719 feat(dist): D180 更新安装先卸载旧版再安装新版（Inno/tar/deb-rpm；task-62；GAP-35 OPEN）
+ dist/linux/install-update-deb-rpm-smoke.sh         | 183 +++++++++
+ dist/linux/install-upgrade-smoke.sh                |  89 +++--
+ dist/linux/install.sh                              | 172 +++++---
+ dist/linux/make-update-fixture-stage.py            | 112 ++++++
+ dist/windows/inno-upgrade-smoke.ps1                | 253 ++++++++----
+ dist/windows/inno.iss                              |  74 +++-
+ dist/windows/update-helper.ps1                     | 432 +++++++++++++++++++++
+ .../deb-downgradeBA.log.txt                        |   9 +
+ .../deb-installA.log.txt                           |   9 +
+ .../deb-purge.log.txt                              |   2 +
+ .../deb-upgradeAB.log.txt                          |   8 +
+ .../debA.log.txt                                   |   7 +
+ .../debB.log.txt                                   |   7 +
+ .../rpm-downgradeBA.log.txt                        |   2 +
+ .../rpm-erase.log.txt                              |   2 +
+ .../rpm-init.log.txt                               |   0
+ .../rpm-installA.log.txt                           |   2 +
+ .../rpm-upgradeAB.log.txt                          |   2 +
+ .../rpmA.log.txt                                   |  37 ++
+ .../rpmB.log.txt                                   |  37 ++
+ .../run.log.txt                                    |  58 +++
+ .../stageA.log.txt                                 |   1 +
+ .../stageB.log.txt                                 |   1 +
+ .../summary.json                                   |   8 +
+ .../install-smoke.log.txt                          |  67 ++++
+ .../install-upgrade-smoke.log.txt                  | 104 +++++
+ .../old-code-contrast.log.txt                      | 110 ++++++
+ .../abort0.log.txt                                 |  28 ++
+ .../abort1.log.txt                                 |  28 ++
+ .../helper-full.log.txt                            |  45 +++
+ .../helper.log.txt                                 |  45 +++
+ .../icon-evidence.json                             |  52 +++
+ .../inno-d180-update.log.txt                       | Bin 0 -> 34508 bytes
+ .../inno-interrupt-recovery.log.txt                | Bin 0 -> 4516 bytes
+ .../inno-smoke.log.txt                             | Bin 0 -> 14686 bytes
+ .../interrupt-recovery.json                        | 237 +++++++++++
+ .../man-ico.png                                    | Bin 0 -> 2164 bytes
+ .../old-code-contrast/run.log.txt                  | Bin 0 -> 34346 bytes
+ .../old-code-contrast/summary.json                 |  43 ++
+ .../rollback.log.txt                               | 110 ++++++
+ .../setup-icon.png                                 | Bin 0 -> 2164 bytes
+ .../setupA.log.txt                                 | 111 ++++++
+ .../setupB.log.txt                                 | 110 ++++++
+ .../summary.json                                   |  43 ++
+ .../unins-icon.png                                 | Bin 0 -> 2164 bytes
+ .../verify-install-update-d180-2026-12-25.json     |  89 +++++
+ docs/l9.5/verify-install-update-d180-2026-12-25.md | 121 ++++++
+ 47 files changed, 2700 insertions(+), 150 deletions(-)
+
+--- ancestry / contains ---
+is-ancestor=0
+branches-contain: * main,   remotes/origin/HEAD -> origin/main,   remotes/origin/main
+remote-main-1f793719: 0
+--- changes to D180 files after 1f793719 ---
+
+--- later commits ---
+b05cb096 docs(sync): docs task-81 8b9cb851（R21–R22 批；HTML 342,740/ceda4dca；归档 23；R22 CI/回填最终；R23–R24 下一批）；IR-63/64/65/66 OPEN/v41；不发布/P0 不 waiver/L2
+8b9cb851 docs(task-81): B7 R21/R22 收口——IR-65/IR-66 OPEN/P0（未关闭）；v41 66/CLOSED 46/OPEN 11（P0 7：IR-01/02/03/63/64/65/66；P2 4；P0 28/21 闭）；B7 22/40=55%；R21 52274c2c/门 902.3s/1823/CI 51727863991 success/回填 78ec2668；R22 f5dea3b0/门 1088.0s/1824；R22 CI/回填完成：attempt1 51735550568 P-18 偶发 failure（manc audit u64_values_are_compared_as_unsigned）→ 重跑 78ec2668 run 51736958315 success（4/4；linux-full 绿）→ 回填 97328c74（docs-only 8 文件）；R22 未 clean/未独立复核；R21 真新 FN 4=N3/M1/M4/M3（N6/N7 亦修；N5 R18/R19 允→R20/R21 拒；M5/M7/M10/M11 允；M5 Rust E0502 vs 报告“rustc 允”更正）；R22 Q2g/Q2k 新、Q2b/Q2o 回归、Q2j or-pattern Man 解析不支持（E-PARSE-TOKEN）、Q2o Rust E0506 vs 报告 E0502 更正、Rust 4 拒+4 允；矩阵 45×R18–R22=225/225；R-12 11/11；B7 54/54；verify task-78 e7b5dd40/2a6682b5；P29 R21/R22 复核通过（未 commit）；IR-63/64/65/66 保持 OPEN；不预判 v42；R23–R24 待（不写 R23+）；D202/D201/D200（R20 10+5/G5 回归/G7 补测/IR-64 真新 FN 7/YD 属 IR-63/R20 CI 51723172241+回填 cfa85843）；D199/task-62（D180 1f793719；GAP-35 OPEN；clean VM 未跑；便携 zip 未改；不写更新已实现/已验收/已支持/已发布）；D193–D198/设计 26/27（未实现/未冻结）；C+4 冻结/DEFERRED（含旧 IR-43/45/46/47；不含 R23–R28/B7 R1–R20；C+5=A）；D185/D186、D183/D184r、D179/D180 保留；HTML 342,740/ceda4dca（md 163,344；归档 23/23 MATCH）；示例 34/34、教程 19/19、片段 33/33（-d206）；不写 IR-63/64/65/66 关闭/v42/R23+ 结果/R19–R22 clean-已复核/D180 已验收-已支持/C+4 已验收/C+5 已定/更新已实现/白帽已实施/29/29；不发布/P0 不 waiver/L2
+ce8bd582 docs(D207): verify task-78 恢复更新 2a6682b5——R22 CI 最终（attempt1 P-18 failure；rerun 78ec2668/51736958315 success；回填 97328c74）；R23–R24 待；IR-63/64/65/66 OPEN/v41；不预判 v42；不发布/P0 不 waiver/L2
+2a6682b5 docs(verify): task-78 D206 恢复更新——R22 CI 最终=attempt1 51735550568 P-18 failure → 重跑 78ec2668 run 51736958315 success（4/4；仅 ci；release 未触发）；回填 97328c74 docs-only；R22 未 clean/未独立复核；R23–R24 待加入；IR-63/64/65/66 OPEN/v41；不预判 v42；不关闭；不发布/P0 不 waiver/L2
+3acca603 docs(D206): HANDOFF/B7 台账恢复——全部 AI 恢复；R22 CI/回填完成（attempt1 P-18；rerun 51736958315 success；回填 97328c74）；R23–R40 恢复；P29/verify/docs/repair 任务；不发布/P0 不 waiver/L2
+a5f1a2ff docs(D206): 用户「全部开始干活」——D205 解除；全部 AI 恢复；R22 CI 重跑 51736958315 success/回填 97328c74（attempt1 P-18）；R23–R40 恢复；IR-63/64/65/66 OPEN/v41；docs task-81 先交 R21–R22；repair task-63；不发布/P0 不 waiver/L2
+97328c74 ﻿docs(gap-03): B7-R22 收口回填——attempt1 CI `51735550568` 为 P-18 偶发（manc audit `u64_values_are_compared_as_unsigned`）；重跑 `78ec2668` run `51736958315` success（4/4；linux-full 绿）；R22 CI/回填完成；D205 暂停（R23 未开始）
+397efba9 docs(D205): HANDOFF 暂停版——所有 AI 本轮结束后暂停；B7 22/40；R22 CI P-18 重跑/回填待；R23–R40 暂停；docs task-81 WIP 不提交；P29/verify 暂停；恢复需明确指令；不发布/P0 不 waiver/L2
+eea5e8ee docs(D205): 用户暂停令——所有 AI 本轮结束后暂停；B7 22/40=55%；R22 CI P-18 偶发 failure 重跑/回填待；R23–R40 暂停；docs task-81 WIP 不提交；P29/verify 暂停；恢复需明确指令；不发布/P0 不 waiver/L2
+2b3b9e07 docs(D204): 修正 AGENTS 测试路径（manc/tests/audit.rs:1103）；HANDOFF 对齐 R22 CI 失败 P-18 详情与 verify c3159d0f；R23–R24 待；不预判 v42；不发布/P0 不 waiver/L2
+b264b23b docs(D204): R22 CI 51735550568 失败定位 P-18 偶发（u64_values_are_compared_as_unsigned；R20/R21 绿；R22 仅 l-borrow+borrow_soundness；重跑/回填待）；verify c3159d0f；R23–R24 待；IR-63/64/65/66 OPEN/v41；不预判 v42；不发布/P0 不 waiver/L2
+c3159d0f docs(verify): task-78 D203 更新——R22 CI 51735550568 completed/failure（P-18 偶发；重跑/回填待，不再写 in_progress）；R21 回填 78ec2668；R22 回填待；R23–R24 待；IR-63/64/65/66 OPEN/v41；不预判 v42；不关闭；不发布/P0 不 waiver/L2
+--- portable install.ps1 path/touched ---
+dist\windows\install.ps1
+install.ps1 in 1f793719: 
+--- working tree D180 files diff vs HEAD ---
+?? dist/linux/__pycache__/
+--- R23 WIP / HEAD ---
+HEAD=b05cb096 origin/main=b05cb096
+ M crates/l-borrow/src/check.rs
+ M docs/l9.5/gl-05-qemu-verify-2026-12-22.json
+?? dist/linux/__pycache__/
+?? docs/l9.5/gl-05-fragments-2026-12-25-d201.json
+?? docs/l9.5/gl-05-fragments-2026-12-25-d202.json
+?? docs/l9.5/gl-05-fragments-check-2026-12-25-d201.json
+?? docs/l9.5/gl-05-fragments-check-2026-12-25-d202.json
+?? docs/l9.5/gl-05-manual-verify-2026-12-25-d201.json
+check.rs last commit: f5dea3b0 ﻿fix(gap-03): B7-R22/40——新 P0 候选 IR-66：`match` 枚举 payload 移动取出的 `&mut` 绑定别名漏挂事实；并回填 B7-R21 CI（run 51727863991 success）
+--- HANDOFF D180/GAP35/R22/R23 key lines ---
+> **用户 2026-12-25 17:40**：「全部开始干活」→ **D206**：D205 暂停解除；全部 AI 恢复（mainline R23–R40；P29/verify；docs task-81 先交 R21–R22；repair task-63）。不发布/P0 不 waiver/L2；Gate-L 未通过；1.0 未完成。历史在 19/台账/git；旧版归档 `Man大文件\token-slim-2026-12-25\`。
+- **B7 22/40=55%**；**R22 收口**：`f5dea3b0` 提交/门 1088.0s/1824/0/6/146+QEMU 8/8；attempt1 CI `51735550568` P-18 偶发 failure；**重跑 `78ec2668` run `51736958315` success（4/4；linux-full 绿）**；**回填 `97328c74`；R22 CI/回填完成**；**R22 未 clean/未独立复核**；R23 未开始（已恢复，启动中）。
+- **IR-63/64/65/66 保持 OPEN；v41 66/CLOSED 46/OPEN 11（P0 7：IR-01/02/03/63/64/65/66；P2 4；P0 28/21 闭）**；**不预判 v42**；R19–R22 未最终 clean/关单。
+- P29 R19 YD/R20/R21/R22 复核通过（未 commit；等 R23–R24）；verify task-78 `c3159d0f`；R22 CI 重跑/回填已核；R23–R24 待加入。
+- docs task-81 已完成 `8b9cb851`：R21–R22 批（23 文件；HTML 342,740/`ceda4dca…`；归档 23；R22 CI/回填最终；不写关闭/v42/R23+）；R23–R24 后续批。
+- repair task-62 完成 `1f793719`；GAP-35 OPEN；**task-63（D180 复验/GAP-35 残项）恢复**；clean VM 未跑；便携 zip 未改；不写已支持/已验收。
+- 设计 26/27 v0.1（未实现/未冻结；评审待安排）；D185/D186；C+4 冻结/C+5=A；D180/GAP-35；无发布/P0 不 waiver/L2；Gate-L 未过；1.0 未完成。
+1. **mainline**：R23–R40；R22 已收口；新 P0 候选报 Lead 登记；R23–R24 到齐后 P29/verify/docs 批次。
+2. **independent P29（task-77）**：R22 CI 重跑/回填已完；等 R23–R24；通过且 batch 到齐才关闭 IR-63/64/65/66；不预判 v42。
+3. **verify（task-78）**：R22 CI/回填最终确认；R23–R24 加入；不代签/不关闭。
+4. **docs（task-81）已完成 `8b9cb851`**：R21–R22 批（HTML 342,740/`ceda4dca…`；归档 23）；R23–R24 下一批。
+5. **repair（task-63）**：D180 复验/GAP-35 残项；clean-env 尝试；便携 zip/编辑器侧不扩范围；GAP-35 OPEN；不发布/P0 不 waiver/L2。
+6. **P30/后续批次**：R23–R24 及之后按批；C+4 冻结/C+5=A；设计 26/27 评审。

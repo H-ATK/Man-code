@@ -1,0 +1,237 @@
+{
+    "schema":  "man-inno-interrupt-recovery/v1",
+    "tool":  "dist/windows/inno-interrupt-recovery-smoke.ps1",
+    "generated_at":  "2026-12-25T17:47:58.7756611+08:00",
+    "task":  "FI-FIND-05 P1 / B04 v4 regression (repair 496)",
+    "inno_iss":  "C:\\tmp\\d180-recheck-src\\dist\\windows\\inno.iss",
+    "inno_iss_sha256":  "e5c0fabf3db879a23f5ceda2eec91ffb94b9d6244c0a83d3b85f971343e4dd1d",
+    "notes":  [
+                  "TEMP fixture; real inno.iss; fake MZ lanc.exe; not a clean VM / real-full acceptance",
+                  "interrupt = kill ManLang-Setup* + .tmp as soon as unins*.exe appears; assert manifest absent",
+                  "reinstall must clean the stale unins pair (single current uninstaller); uninstall via registry / Start Menu target must leave zero residue",
+                  "C+3 E4 9b504a93 and real dist/stage|dist/out are not touched; nothing is published"
+              ],
+    "installer":  {
+                      "path":  "C:\\Users\\20823\\AppData\\Local\\Temp\\inno-b04-65a09e64\\out\\ManLang-Setup-0.1.0-x64.exe",
+                      "bytes":  2257029,
+                      "sha256":  "2e45bb222118e02d36b519c75f79fcf9f5ac0274f34941cbf3a8441f988dd3b1"
+                  },
+    "fixture_stage_files":  8,
+    "case_A":  {
+                   "interrupted":  {
+                                       "ok":  true,
+                                       "attempts":  1,
+                                       "killed":  [
+                                                      "ManLang-Setup-0.1.0-x64:37608",
+                                                      "ManLang-Setup-0.1.0-x64.tmp:31384"
+                                                  ],
+                                       "sawUnins":  true,
+                                       "manifest":  false,
+                                       "uninsFiles":  [
+                                                          {
+                                                              "name":  "unins000.dat",
+                                                              "bytes":  0,
+                                                              "sha256":  "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+                                                          },
+                                                          {
+                                                              "name":  "unins000.exe",
+                                                              "bytes":  4436226,
+                                                              "sha256":  "ee901270e1bbd9d5b247161593a45c1bea823274582b4388eba8a921bd424f3b"
+                                                          }
+                                                      ]
+                                   },
+                   "reinstall_exit":  0,
+                   "reinstalled":  {
+                                       "uninsFiles":  [
+                                                          {
+                                                              "name":  "unins000.dat",
+                                                              "bytes":  17991,
+                                                              "sha256":  "434ba8ec18ca95c6765d2102c2ee30f688088cf6108db015da1044c8b984fb06"
+                                                          },
+                                                          {
+                                                              "name":  "unins000.exe",
+                                                              "bytes":  4436226,
+                                                              "sha256":  "ee901270e1bbd9d5b247161593a45c1bea823274582b4388eba8a921bd424f3b"
+                                                          }
+                                                      ],
+                                       "exe":  "unins000.exe"
+                                   },
+                   "registry_target":  "C:\\Users\\20823\\AppData\\Local\\Temp\\inno-b04-65a09e64\\Man\\unins000.exe",
+                   "uninstall":  {
+                                     "ran":  true,
+                                     "timedOut":  false,
+                                     "exit":  0,
+                                     "waited_poll_s":  0.5,
+                                     "target":  "C:\\Users\\20823\\AppData\\Local\\Temp\\inno-b04-65a09e64\\Man\\unins000.exe",
+                                     "log":  "C:\\Users\\20823\\AppData\\Local\\Temp\\inno-b04-65a09e64\\logs\\unins-A-registry.log"
+                                 },
+                   "residual":  {
+                                    "prefix":  false,
+                                    "prefixFiles":  [
+
+                                                    ],
+                                    "uninsFiles":  [
+
+                                                   ],
+                                    "reg":  [
+
+                                            ],
+                                    "menu":  [
+
+                                             ],
+                                    "pathMan":  [
+
+                                                ]
+                                }
+               },
+    "case_B":  {
+                   "interrupted":  {
+                                       "ok":  true,
+                                       "attempts":  1,
+                                       "killed":  [
+                                                      "ManLang-Setup-0.1.0-x64:37876",
+                                                      "ManLang-Setup-0.1.0-x64.tmp:37744"
+                                                  ],
+                                       "sawUnins":  true,
+                                       "manifest":  false,
+                                       "uninsFiles":  [
+                                                          {
+                                                              "name":  "unins000.dat",
+                                                              "bytes":  0,
+                                                              "sha256":  "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+                                                          },
+                                                          {
+                                                              "name":  "unins000.exe",
+                                                              "bytes":  4436226,
+                                                              "sha256":  "ee901270e1bbd9d5b247161593a45c1bea823274582b4388eba8a921bd424f3b"
+                                                          }
+                                                      ]
+                                   },
+                   "reinstall_exit":  0,
+                   "reinstalled":  {
+                                       "uninsFiles":  [
+                                                          {
+                                                              "name":  "unins000.dat",
+                                                              "bytes":  17991,
+                                                              "sha256":  "8b66599844da1917947ac74ac7a15b1d6cac361e70b099cf296c79b66e9563a9"
+                                                          },
+                                                          {
+                                                              "name":  "unins000.exe",
+                                                              "bytes":  4436226,
+                                                              "sha256":  "ee901270e1bbd9d5b247161593a45c1bea823274582b4388eba8a921bd424f3b"
+                                                          }
+                                                      ],
+                                       "exe":  "unins000.exe"
+                                   },
+                   "menu_target":  "C:\\Users\\20823\\AppData\\Local\\Temp\\inno-b04-65a09e64\\Man\\unins000.exe",
+                   "uninstall":  {
+                                     "ran":  true,
+                                     "timedOut":  false,
+                                     "exit":  0,
+                                     "waited_poll_s":  0.5,
+                                     "target":  "C:\\Users\\20823\\AppData\\Local\\Temp\\inno-b04-65a09e64\\Man\\unins000.exe",
+                                     "log":  "C:\\Users\\20823\\AppData\\Local\\Temp\\inno-b04-65a09e64\\logs\\unins-B-startmenu.log"
+                                 },
+                   "residual":  {
+                                    "prefix":  false,
+                                    "prefixFiles":  [
+
+                                                    ],
+                                    "uninsFiles":  [
+
+                                                   ],
+                                    "reg":  [
+
+                                            ],
+                                    "menu":  [
+
+                                             ],
+                                    "pathMan":  [
+
+                                                ]
+                                }
+               },
+    "case_fresh":  {
+                       "install_exit":  0,
+                       "uninstall":  {
+                                         "ran":  true,
+                                         "timedOut":  false,
+                                         "exit":  0,
+                                         "waited_poll_s":  0.5,
+                                         "target":  "C:\\Users\\20823\\AppData\\Local\\Temp\\inno-b04-65a09e64\\Man\\unins000.exe",
+                                         "log":  "C:\\Users\\20823\\AppData\\Local\\Temp\\inno-b04-65a09e64\\logs\\unins-C-fresh.log"
+                                     },
+                       "residual":  {
+                                        "prefix":  false,
+                                        "prefixFiles":  [
+
+                                                        ],
+                                        "uninsFiles":  [
+
+                                                       ],
+                                        "reg":  [
+
+                                                ],
+                                        "menu":  [
+
+                                                 ],
+                                        "pathMan":  [
+
+                                                    ]
+                                    }
+                   },
+    "case_userfile":  {
+                          "interrupted":  {
+                                              "ok":  true,
+                                              "attempts":  1,
+                                              "killed":  [
+                                                             "ManLang-Setup-0.1.0-x64:29124",
+                                                             "ManLang-Setup-0.1.0-x64.tmp:29008"
+                                                         ],
+                                              "sawUnins":  true,
+                                              "manifest":  false,
+                                              "uninsFiles":  [
+                                                                 {
+                                                                     "name":  "unins000.dat",
+                                                                     "bytes":  0,
+                                                                     "sha256":  "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+                                                                 },
+                                                                 {
+                                                                     "name":  "unins000.exe",
+                                                                     "bytes":  4436226,
+                                                                     "sha256":  "ee901270e1bbd9d5b247161593a45c1bea823274582b4388eba8a921bd424f3b"
+                                                                 }
+                                                             ]
+                                          },
+                          "reinstall_exit":  0,
+                          "uninstall":  {
+                                            "ran":  true,
+                                            "timedOut":  false,
+                                            "exit":  0,
+                                            "waited_poll_s":  6,
+                                            "target":  "C:\\Users\\20823\\AppData\\Local\\Temp\\inno-b04-65a09e64\\Man\\unins000.exe",
+                                            "log":  "C:\\Users\\20823\\AppData\\Local\\Temp\\inno-b04-65a09e64\\logs\\unins-D-userfile.log"
+                                        },
+                          "residual":  {
+                                           "prefix":  true,
+                                           "prefixFiles":  [
+                                                               "my-notes.txt"
+                                                           ],
+                                           "uninsFiles":  [
+
+                                                          ],
+                                           "reg":  [
+
+                                                   ],
+                                           "menu":  [
+
+                                                    ],
+                                           "pathMan":  [
+
+                                                       ]
+                                       }
+                      },
+    "real_path_unchanged":  true,
+    "result":  "ALL PASS",
+    "fail":  0
+}

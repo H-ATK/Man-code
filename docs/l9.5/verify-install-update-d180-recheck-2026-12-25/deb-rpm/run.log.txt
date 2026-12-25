@@ -1,0 +1,58 @@
+== 0. build D180 fixture stages + deb/rpm packages (TEMP; version A=0.1.0, B=0.1.1) ==
+PASS: fixture full stages A (0.1.0, A-only) and B (0.1.1, B-only) validated by package_meta
+PASS: built deb A and B (man-lang_0.1.0_amd64.deb, man-lang_0.1.1_amd64.deb)
+PASS: built rpm A and B (man-lang-0.1.0-1.x86_64.rpm, man-lang-0.1.1-1.x86_64.rpm)
+== 1. deb (dpkg fake root): install A -> upgrade B -> downgrade A -> purge ==
+PASS: deb: install A exit 0
+PASS: deb: A-only file installed
+PASS: deb: installed lanc = 0.1.0
+PASS: deb: manifest version=0.1.0
+PASS: deb: README=A
+PASS: deb: dpkg records single installed man-lang 0.1.0
+PASS: deb install A: user project/config kept
+PASS: deb: upgrade A->B exit 0 (package manager transaction)
+PASS: deb upgrade: B-only file installed
+PASS: deb upgrade: old A-only file removed (no old payload left)
+PASS: deb upgrade: installed lanc = 0.1.1
+PASS: deb upgrade: manifest version=0.1.1 (old manifest replaced)
+PASS: deb upgrade: README=B
+PASS: deb upgrade: single package record now 0.1.1
+PASS: deb upgrade: exactly one package record (no old+new coexistence)
+PASS: deb upgrade: dpkg file list references only current payload
+PASS: deb upgrade A->B: user project/config kept
+PASS: deb: downgrade B->A exit 0
+PASS: deb downgrade: A-only restored, B-only removed
+PASS: deb downgrade: manifest/README back to A
+PASS: deb downgrade B->A: user project/config kept
+PASS: deb: purge exit 0
+PASS: deb purge: package files/dirs removed
+PASS: deb purge: no files under /usr (residue=0)
+PASS: deb purge: no package record remains
+PASS: deb purge: user project/config kept
+== 2. rpm (rpm --root fake root): install A -> upgrade B -> downgrade A -> erase ==
+PASS: rpm: install A exit 0
+PASS: rpm: A-only file installed
+PASS: rpm: installed lanc = 0.1.0
+PASS: rpm: manifest version=0.1.0
+PASS: rpm: package record 0.1.0
+PASS: rpm install A: user project/config kept
+PASS: rpm: upgrade A->B exit 0 (package manager transaction)
+PASS: rpm upgrade: B-only file installed
+PASS: rpm upgrade: old A-only file removed (no old payload left)
+PASS: rpm upgrade: installed lanc = 0.1.1
+PASS: rpm upgrade: manifest version=0.1.1 (old manifest replaced)
+PASS: rpm upgrade: README=B
+PASS: rpm upgrade: exactly one package installed (no old+new coexistence)
+PASS: rpm upgrade: package record now 0.1.1
+PASS: rpm upgrade A->B: user project/config kept
+PASS: rpm: downgrade B->A exit 0
+PASS: rpm downgrade: A-only restored, B-only removed
+PASS: rpm downgrade: manifest back to 0.1.0
+PASS: rpm downgrade B->A: user project/config kept
+PASS: rpm: erase exit 0
+PASS: rpm erase: package files/dirs removed
+PASS: rpm erase: no files under /usr (residue=0)
+PASS: rpm erase: no package record remains
+PASS: rpm erase: user project/config kept
+
+ALL PASS

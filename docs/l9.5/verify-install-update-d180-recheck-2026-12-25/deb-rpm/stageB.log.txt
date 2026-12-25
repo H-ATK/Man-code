@@ -1,0 +1,1 @@
+fixture stage OK: /tmp/d180-pkg.fQFWX3/stageB (version=0.1.1, only=B-only, files=12)

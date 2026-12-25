@@ -1,0 +1,22 @@
+﻿commit=1f793719
+files_in_commit=47
+working_tree_mismatch=0
+HEAD_ancestor=0
+origin_main_ancestor=0
+later_changes_to_d180_files=
+--- evidence PASS/FAIL (committed logs) ---
+docs\l9.5\verify-install-update-d180-2026-12-25-windows\inno-d180-update.log.txt PASS=105 FAIL=0
+docs\l9.5\verify-install-update-d180-2026-12-25-windows\inno-smoke.log.txt PASS=36 FAIL=0
+docs\l9.5\verify-install-update-d180-2026-12-25-windows\inno-interrupt-recovery.log.txt PASS=31 FAIL=0
+docs\l9.5\verify-install-update-d180-2026-12-25-windows\old-code-contrast\run.log.txt PASS=81 FAIL=24
+docs\l9.5\verify-install-update-d180-2026-12-25-linux\install-smoke.log.txt PASS=57 FAIL=0
+docs\l9.5\verify-install-update-d180-2026-12-25-linux\install-upgrade-smoke.log.txt PASS=91 FAIL=0
+docs\l9.5\verify-install-update-d180-2026-12-25-linux\old-code-contrast.log.txt PASS=51 FAIL=40
+docs\l9.5\verify-install-update-d180-2026-12-25-deb-rpm\run.log.txt PASS=53 FAIL=0
+--- recheck logs (archive 1f793719) ---
+docs\l9.5\verify-install-update-d180-recheck-2026-12-25\windows\inno-d180-update.log.txt PASS=104 FAIL=0
+docs\l9.5\verify-install-update-d180-recheck-2026-12-25\windows\inno-smoke.log.txt PASS=36 FAIL=0
+docs\l9.5\verify-install-update-d180-recheck-2026-12-25\windows\inno-interrupt-recovery.log.txt PASS=31 FAIL=0
+docs\l9.5\verify-install-update-d180-recheck-2026-12-25\linux\install-smoke.log.txt PASS=57 FAIL=0
+docs\l9.5\verify-install-update-d180-recheck-2026-12-25\linux\install-upgrade-smoke.log.txt PASS=91 FAIL=0
+docs\l9.5\verify-install-update-d180-recheck-2026-12-25\deb-rpm\run.log.txt PASS=53 FAIL=0

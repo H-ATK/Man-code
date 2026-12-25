@@ -1,0 +1,104 @@
+== 1. install A (v0.1.0) with --modify-path ==
+PASS: install A exit 0
+PASS: README=A
+PASS: bundled lib payload installed
+PASS: extra root file man-env.sh installed
+PASS: A SBOM installed (versionInfo=0.1.0)
+PASS: A LICENSE is MITNC-1.0
+PASS: A-only installed
+PASS: bin/lanc present
+PASS: FI-FIND-01: incoming payload validated (sha256+bytes)
+PASS: FI-FIND-01: post-install verification + lanc --version self-check ran
+PASS: profile marker added once (A --modify-path)
+== 1b. FI-FIND-01: corrupt incoming payload rejected; existing install untouched ==
+PASS: corrupt incoming bin/lanc (0 bytes): default update rejected before touching old
+PASS: corrupt incoming: A README intact
+PASS: corrupt incoming: A files intact, no B leak
+PASS: corrupt incoming: installed lanc still A (runs)
+PASS: corrupt incoming README: --force upgrade rejected
+PASS: corrupt incoming README: A intact
+== 2. D180 update A -> B (default invocation: uninstall old first, then install B) ==
+PASS: update A->B exit 0 (no --force needed)
+PASS: D180: previous install backed up for rollback
+PASS: D180: old install uninstalled and verified cleared before new install
+PASS: D180: success report states old version was uninstalled first
+PASS: D180: order proven (old-uninstalled-cleared message precedes new install report)
+PASS: README=B
+PASS: lib payload=B
+PASS: B SBOM installed (versionInfo=0.1.1)
+PASS: A-only cleaned on upgrade
+PASS: B-only installed
+PASS: z-conflict installed (B)
+PASS: user file kept across upgrade
+PASS: D180 update: previous --modify-path choice preserved
+PASS: D180 update: profile marker once (old removed, new added), user profile content kept
+== 3. D180 rollback B -> A (--update explicit entry) ==
+PASS: rollback B->A (--update) exit 0
+PASS: --update: old B uninstalled and verified cleared first
+PASS: README=A again
+PASS: lib payload back to A
+PASS: SBOM rolled back to A (versionInfo=0.1.0)
+PASS: B-only cleaned on rollback
+PASS: z-conflict cleaned on rollback
+PASS: A-only back
+PASS: user file kept across rollback
+PASS: profile marker once after downgrade
+== 3b. D180 update via --force compatibility alias, then default downgrade ==
+PASS: --force: A->B uses D180 uninstall-old-first flow
+PASS: --force: B installed, A-only cleaned
+PASS: default B->A uses D180 uninstall-old-first flow
+PASS: default downgrade: A restored, B-only cleaned, user file kept
+== 4. corrupt installed manifest: refuse, nothing deleted ==
+PASS: corrupt manifest: uninstall refused with clear message
+PASS: corrupt manifest: files untouched
+PASS: corrupt manifest left in place
+PASS: corrupt manifest: update (default) refused with clear message
+PASS: corrupt manifest: A intact
+== 4b. D180 old-uninstall failure (read-only product dir) -> abort, restore A, install no B ==
+PASS: old-uninstall failure: update exit!=0 and reported old not cleared
+PASS: old-uninstall failure: previous install A restored from backup
+PASS: old-uninstall failure: A intact, B not installed
+PASS: old-uninstall failure: user file kept
+PASS: old-uninstall failure: A lanc runs (restored)
+PASS: old-uninstall failure: A manifest/SBOM restored
+PASS: old-uninstall failure: profile marker/user content restored
+== 5. mid-copy failure -> rollback restores A ==
+PASS: mid-copy failure: upgrade exit!=0 and reported rollback
+PASS: rollback: README=A
+PASS: rollback: bundled payload=A
+PASS: rollback: bin/lanc present
+PASS: rollback: A-only restored
+PASS: rollback: SBOM=A
+PASS: rollback: no B-only leaked
+PASS: rollback: user file kept
+PASS: rollback: no B README residue
+PASS: rollback: no z-conflict (B-only) leaked
+PASS: rollback: no newdir/file.txt leaked
+== 5c. FI-D01: corrupt old payload + failed upgrade -> explicit restore failure, backup kept ==
+PASS: corrupt old payload + failed upgrade: rollback reports AUTOMATIC RESTORE FAILED (no false success)
+PASS: rollback-fail: backup kept at /tmp/tmp.38WhtKmfiY/upgrade-backup
+PASS: manual recovery restores the backed-up old state (corrupt old README preserved & still flagged)
+PASS: manual recovery: payload=A
+PASS: manual recovery: bin/lanc present
+PASS: after restoring known-good README: A fully recovered
+== 6. uninstall after rollback (user file kept; repeatable) ==
+PASS: uninstall exit 0
+PASS: bin/lanc removed
+PASS: lib lanc removed
+PASS: README removed
+PASS: sbom.spdx.json removed
+PASS: LICENSE removed
+PASS: install-manifest removed
+PASS: user file kept by uninstall
+PASS: uninstall: profile marker removed, user profile content kept
+PASS: residue = only user file
+PASS: second uninstall is a no-op
+== 7. FI-FIND-02: half-install (no manifest) refused; --uninstall --force / --clean-partial clean ==
+PASS: half-install: plain --uninstall refuses with guidance
+PASS: half-install: refused uninstall left files intact
+PASS: half-install: --uninstall --force cleans (exit 0)
+PASS: half-install: product paths removed
+PASS: half-install: user file outside product paths kept
+PASS: --clean-partial alias cleans half-install
+
+ALL PASS
