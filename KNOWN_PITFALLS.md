@@ -165,7 +165,7 @@
 - **保持/允许**：N6（共享 r+闭包内写 z1）、N7（直接捕获写根）、N10（共享 r+调用前写根）、N13（两闭包同 &mut）拒；允许 N5 闭包未使用后写根、N9/N9b 调用后写根、N8 直接捕获调用后写根、N12 共享捕获调用后写根；root 在 q 定义前写允。
 - **坑**：① `captured` 元组加 closure 局部 `cl`（② 绑 place）；③ 别名链沿 `Use` 空投影传播；④ 窗口含 q 定义后、最后使用前（含多块按 (bi,si) 近似）；⑤ 捕获含 &mut 聚合（`w:WR`）根写未追；闭包逃逸窗口近似；⑥ 计数：borrow 97→98、tests 1830、snapshot 1834/6/1828/1830、B2 98、manifest 1830。
 - **测试**：`closure_captured_mut_ref_root_write_rejected`（4 拒+4 允：N1/N2/N14/N17；N5/N9/N8/N12）；borrow 98/98；closure_owned_capture 7/7；checks 406/0/1；16 套件全绿；R-12 11/11（sha `7122C080…`）；示例 19 正确；clippy 通过；evidence OK。
-- **位置**：`crates/l-borrow/src/check.rs`（`check_closure_mut_capture` 扩展）；`crates/lanc/tests/borrow_soundness.rs`；证据 `docs/l9.5/ir-72-r28-closure-captured-mut-ref-root-write-2026-12-25.md`；21 §457；B7 台账 R28。**IR-72 候选待 Lead 登记/P30；IR-68/69/70/71 候选；IR-63..67 CLOSED_BY_REVIEW（P29 `bfd6d234`；D214）；v43 67/OPEN 7（P0 3；P2 4）；closed 52；FIXED 4/PARTIAL 4；P0 29/26 闭**；R24–R28 → P30；R23–R28/B7-R1..R28 不进 C+4。
+- **位置**：`crates/l-borrow/src/check.rs`（`check_closure_mut_capture` 扩展）；`crates/lanc/tests/borrow_soundness.rs`；证据 `docs/l9.5/ir-72-r28-closure-captured-mut-ref-root-write-2026-12-25.md`；21 §457；B7 台账 R28。**IR-72 候选（R28 `16162997` 门 939.2s/1830/CI `51794124338` success/回填；待 Lead 登记/P30）；IR-68/69/70/71 候选；IR-63..67 CLOSED_BY_REVIEW（P29 `bfd6d234`；D214）；v43 67/OPEN 7（P0 3；P2 4）；closed 52；FIXED 4/PARTIAL 4；P0 29/26 闭**；R24–R28 → P30；R23–R28/B7-R1..R28 不进 C+4。
 
 ## P-221（B7-R27，新 P0 候选/IR-71 候选）：同一调用的多个实参别名未检（`two(&mut z1, &mut z1)` 等）
 - **缺陷（FN；rustc E0499/E0503）**：G1 `two(&mut z1,&mut z1)`、G3 `two(&mut *r,&mut *r)`、G5 `take(&mut z1,z1)`、G6 三同根、G7 `field(&mut w,&mut w)`、G8 `two(&mut *r,&mut z1)` 旧 exit 0；根因：实参 `&mut z1` 的引用临时事实在各自语句末被 tmp 作用域移出 state，调用点看不到。
