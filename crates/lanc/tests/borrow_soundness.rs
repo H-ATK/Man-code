@@ -3919,3 +3919,79 @@ fn enum_payload_match_mut_ref_root_write_rejected() {
         &format!("{st}fn main() i64 {{\n    let mut z1: i64 = 3i64\n    let mut z2: i64 = 4i64\n    let e: EV = EV::A(&mut z1)\n    let r: &mut i64 = match e {{ EV::A(q) => q, EV::B(q) => q }}\n    *r = 7i64\n    z1 = 5i64\n    return 0\n}}\n"),
     );
 }
+
+// ---------------------------------------------------------------- B7-R23（新发现 P0 候选，IR-67 候选）：枚举 payload 聚合（含 &mut 的 struct / Vec）经 match 取出后别名事实丢失
+/// B7-R23（B7 二十三轮边界探测；R22 `f5dea3b0` 代码；rustc 1.100.1：枚举 payload 聚合取出的 &mut 别名存活期间写被借根 → 拒）：
+/// **`enum EW { A(WR), B(WR) }`（`WR{r:&mut i64}`）/ `EVV { A(Vec<&mut i64>), B(...) }`；`let w = match e { EW::A(w)=>w, EW::B(w)=>w }` 后
+/// 事实 holder 仍在被搬进枚举的源（`&mut` 临时 / `v`），match 移动 e 后事实随源结束、聚合 w 未继承 → 写 z1 漏报**：
+/// - R1f `let e=EW::A(WR(&mut z1)); let w=match e{...}; z1=5; *w.r=7` → 旧 exit 0（FN；rustc E0506）；
+/// - R2c `let e=EVV::A(v); let mut w=match e{...}; let q=&mut *w[0]; z1=5; *q=7` → 旧 exit 0（FN；E0506）；
+/// - R2d `...; z1=5; let q=&mut *w[0]; *q=7` → 旧 exit 0（FN；E0506）；
+///
+/// 根因：R22 只处理 ref 型 payload 目标；聚合 payload 的 `EnumPayload` 目标（WR/Vec 临时）未重挂 holder；后续 `Use` 聚合/Vec 移动链
+/// 也未把事实带到 w；且 `q=&mut *w[0]` 的引用事实 root=w（holder_base[w] 在事实构建期尚未建立）写 z1 不命中。
+/// 修：① 顺序扫描维护 `moved[局部]`=已搬入源集合（Aggregate/Use/EnumPayload 传播）；`EnumPayload→聚合/Vec 目标`处把
+/// holder∈moved[源]∪{源} 的事实改挂到目标（重构 holder_base）；② 派生链上 `Use` 聚合/Vec 移动预重挂（与 R18 一致）；
+/// ③ 后处理：派生局部 h（holder_base[h].root≠h）上 root==h 的引用事实改挂基 root+祖先 [h]（R2c 的 q）。
+///
+/// 允许：R1b `*w.r=7` 后 z1=5（w 死/NLL）；R2e `*q=7` 后 z1=5；R2f 仅 `*q=7`；R7 `EVB::B` 单臂。保持：R2b push while q 拒；
+/// R9 `o.w` 字段移动拒（R18）；R10 臂内 `w.r` copy-out 拒；R3/R5/R6（R22）拒；R1/R2 其它。
+#[test]
+fn enum_payload_aggregate_extract_mut_alias_rejected() {
+    let rej = |name: &str, src: &str, needle: &str| {
+        let s = format!("{HEADER}\n{src}");
+        let (ok, err) = check(name, &s);
+        assert!(!ok, "[{name}] 应被拒绝：\n{s}");
+        assert!(
+            err.contains("E-BORROW-CONFLICT") && err.contains(needle),
+            "[{name}] 应含 E-BORROW-CONFLICT/{needle}：{err}"
+        );
+    };
+    let acc = |name: &str, src: &str| {
+        let s = format!("{HEADER}\n{src}");
+        let (ok, err) = check(name, &s);
+        assert!(ok, "[{name}] 不应被拒绝：{err}\n{s}");
+    };
+    let st = "struct WR {\n    r: &mut i64\n}\nenum EW {\n    A(WR),\n    B(WR)\n}\nenum EVV {\n    A(Vec<&mut i64>),\n    B(Vec<&mut i64>)\n}\nenum EVB {\n    A(&mut i64),\n    B\n}\n";
+    // R1f：EW::A(WR(&mut z1)) 取 w；z1=5 while w live → 拒
+    rej(
+        "b7r23_enum_wr_payload_root_write",
+        &format!("{st}fn main() i64 {{\n    let mut z1: i64 = 3i64\n    let e: EW = EW::A(WR(&mut z1))\n    let w = match e {{ EW::A(w) => w, EW::B(w) => w }}\n    z1 = 5i64\n    *w.r = 7i64\n    return 0\n}}\n"),
+        "z1",
+    );
+    // R2c：EVV::A(v) 取 w；q=&mut *w[0]；z1=5 while q live → 拒
+    rej(
+        "b7r23_enum_vec_payload_q_live_root_write",
+        &format!("{st}fn main() i64 {{\n    let mut z1: i64 = 3i64\n    let mut v: Vec<&mut i64> = vec_new()\n    vec_push(v, &mut z1)\n    let e: EVV = EVV::A(v)\n    let mut w: Vec<&mut i64> = match e {{ EVV::A(w) => w, EVV::B(w) => w }}\n    let q: &mut i64 = &mut *w[0]\n    z1 = 5i64\n    *q = 7i64\n    return 0\n}}\n"),
+        "z1",
+    );
+    // R2d：同 R2c 但 z1=5 在 q 之前（w 持有 &mut z1）→ 拒
+    rej(
+        "b7r23_enum_vec_payload_root_write_before_q",
+        &format!("{st}fn main() i64 {{\n    let mut z1: i64 = 3i64\n    let mut v: Vec<&mut i64> = vec_new()\n    vec_push(v, &mut z1)\n    let e: EVV = EVV::A(v)\n    let mut w: Vec<&mut i64> = match e {{ EVV::A(w) => w, EVV::B(w) => w }}\n    z1 = 5i64\n    let q: &mut i64 = &mut *w[0]\n    *q = 7i64\n    return 0\n}}\n"),
+        "z1",
+    );
+    // R2b：取 w 后 q live + vec_push(w,..) → 拒（回归保持）
+    rej(
+        "b7r23_enum_vec_payload_push_while_q",
+        &format!("{st}fn main() i64 {{\n    let mut z1: i64 = 3i64\n    let mut y: i64 = 5i64\n    let mut v: Vec<&mut i64> = vec_new()\n    vec_push(v, &mut z1)\n    let e: EVV = EVV::A(v)\n    let mut w: Vec<&mut i64> = match e {{ EVV::A(w) => w, EVV::B(w) => w }}\n    let q: &mut i64 = &mut *w[0]\n    vec_push(w, &mut y)\n    *q = 7i64\n    return 0\n}}\n"),
+        "w",
+    );
+    // 允许：R1b w 死后再写根；R2e q 死后写根；R2f 仅 *q；R7 EVB::B 单臂
+    acc(
+        "b7r23_enum_wr_payload_dead_root_write_allowed",
+        &format!("{st}fn main() i64 {{\n    let mut z1: i64 = 3i64\n    let e: EW = EW::A(WR(&mut z1))\n    let w = match e {{ EW::A(w) => w, EW::B(w) => w }}\n    *w.r = 7i64\n    z1 = 5i64\n    return 0\n}}\n"),
+    );
+    acc(
+        "b7r23_enum_vec_payload_q_dead_root_write_allowed",
+        &format!("{st}fn main() i64 {{\n    let mut z1: i64 = 3i64\n    let mut v: Vec<&mut i64> = vec_new()\n    vec_push(v, &mut z1)\n    let e: EVV = EVV::A(v)\n    let mut w: Vec<&mut i64> = match e {{ EVV::A(w) => w, EVV::B(w) => w }}\n    let q: &mut i64 = &mut *w[0]\n    *q = 7i64\n    z1 = 5i64\n    return 0\n}}\n"),
+    );
+    acc(
+        "b7r23_enum_vec_payload_q_only_allowed",
+        &format!("{st}fn main() i64 {{\n    let mut z1: i64 = 3i64\n    let mut v: Vec<&mut i64> = vec_new()\n    vec_push(v, &mut z1)\n    let e: EVV = EVV::A(v)\n    let mut w: Vec<&mut i64> = match e {{ EVV::A(w) => w, EVV::B(w) => w }}\n    let q: &mut i64 = &mut *w[0]\n    *q = 7i64\n    return 0\n}}\n"),
+    );
+    acc(
+        "b7r23_enum_b_only_arm_allowed",
+        &format!("{st}fn main() i64 {{\n    let mut z1: i64 = 3i64\n    let mut z2: i64 = 4i64\n    let e: EVB = EVB::B\n    let r: &mut i64 = match e {{ EVB::A(q) => q, EVB::B => &mut z2 }}\n    z1 = 5i64\n    *r = 7i64\n    return 0\n}}\n"),
+    );
+}

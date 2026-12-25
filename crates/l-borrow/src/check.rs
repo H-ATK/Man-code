@@ -2956,6 +2956,164 @@ fn check_fn(f: &MirFn, types: &TypeTable, diags: &mut Vec<Diagnostic>) {
         }
     }
 
+    // B7-R23：**枚举 payload 聚合移动取出的 `&mut` 事实重挂**——`enum EW { A(WR), B(WR) }`（WR 含 `&mut i64`）/
+    // `EVV { A(Vec<&mut i64>), ... }`：`let w = match e { EW::A(w) => w, EW::B(w) => w }` 后，构造期事实 holder 仍在
+    // 被搬进枚举的源局部（`v`/`&mut` 临时），match 移动 e 后事实随源结束，payload 结果 `w`（聚合）未继承 →
+    // 写被借根 `z1=5` 漏报（R1f/R2c/R2d 旧允 FN；rustc E0506）。
+    // 做法：顺序扫描赋值，维护 `moved[局部]` = 已搬入该局部的源局部集合（Aggregate/Use 聚合移动/EnumPayload 传播）；
+    // 在 **EnumPayload → 聚合目标**处，把 holder ∈ moved[枚举源]∪{源} 的事实改挂到 payload 目标（后续 `Use` 聚合移动链
+    // 由 B6-R16 继续改挂到 w）；重算 holder_base[目标]。ref 目标（`EV{A(&mut i64)}`）仍由 R22 处理（避免 R3 误报）。
+    {
+        let mut moved: std::collections::HashMap<u32, std::collections::BTreeSet<u32>> =
+            std::collections::HashMap::new();
+        // payload 聚合派生链（payload 目标及其后续 Use 聚合/Vec 移动目标）
+        let mut derived: std::collections::BTreeSet<u32> = std::collections::BTreeSet::new();
+        for block in &f.blocks {
+            for stmt in &block.stmts {
+                let Statement::Assign { place, value } = stmt else {
+                    continue;
+                };
+                if !place.projections.is_empty() {
+                    continue;
+                }
+                let def = place.local.0;
+                let sources: std::collections::BTreeSet<u32> = match value {
+                    Rvalue::Aggregate { fields, .. } => {
+                        let mut s = std::collections::BTreeSet::new();
+                        for fld in fields {
+                            if let Some(p) = operand_place(fld) {
+                                s.insert(p.local.0);
+                                if let Some(ms) = moved.get(&p.local.0) {
+                                    s.extend(ms.iter().copied());
+                                }
+                            }
+                        }
+                        s
+                    }
+                    Rvalue::Use(p) if p.projections.is_empty() => {
+                        let mut s = std::collections::BTreeSet::new();
+                        s.insert(p.local.0);
+                        if let Some(ms) = moved.get(&p.local.0) {
+                            s.extend(ms.iter().copied());
+                        }
+                        s
+                    }
+                    Rvalue::EnumPayload { place: src, .. } if src.projections.is_empty() => {
+                        let mut s = std::collections::BTreeSet::new();
+                        s.insert(src.local.0);
+                        if let Some(ms) = moved.get(&src.local.0) {
+                            s.extend(ms.iter().copied());
+                        }
+                        s
+                    }
+                    _ => std::collections::BTreeSet::new(),
+                };
+                if matches!(value, Rvalue::EnumPayload { .. })
+                    && (local_is_aggregate(f, types, def) || local_is_vec(f, types, def))
+                {
+                    let mut moved_any = false;
+                    for fc in facts.iter_mut() {
+                        if let Some(h) = fc.holder {
+                            if sources.contains(&h) {
+                                fc.holder = Some(def);
+                                fc.ancestors.push(h);
+                                moved_any = true;
+                            }
+                        }
+                    }
+                    if moved_any {
+                        derived.insert(def);
+                        let mut uniq: Option<(u32, Vec<Segment>)> = None;
+                        let mut multi = false;
+                        for fc in facts.iter() {
+                            if fc.holder == Some(def) {
+                                match &uniq {
+                                    None => uniq = Some((fc.root, fc.path.clone())),
+                                    Some((r, pth)) if *r == fc.root && *pth == fc.path => {}
+                                    Some(_) => multi = true,
+                                }
+                            }
+                        }
+                        let rb = if multi {
+                            None
+                        } else {
+                            uniq.map(|(root, path)| RefBase {
+                                root,
+                                path,
+                                ancestors: Vec::new(),
+                                base_mut: true,
+                            })
+                        };
+                        holder_base.insert(def, rb);
+                    }
+                }
+                if !sources.is_empty() {
+                    let e = moved.entry(def).or_default();
+                    e.extend(sources);
+                }
+                if let Rvalue::Use(p) = value {
+                    if p.projections.is_empty()
+                        && derived.contains(&p.local.0)
+                        && (local_is_aggregate(f, types, def) || local_is_vec(f, types, def))
+                        && (local_is_aggregate(f, types, p.local.0)
+                            || local_is_vec(f, types, p.local.0))
+                    {
+                        let src = p.local.0;
+                        for fc in facts.iter_mut() {
+                            if fc.holder == Some(src) {
+                                fc.holder = Some(def);
+                                fc.ancestors.push(src);
+                            }
+                        }
+                        derived.insert(def);
+                        let mut uniq: Option<(u32, Vec<Segment>)> = None;
+                        let mut multi = false;
+                        for fc in facts.iter() {
+                            if fc.holder == Some(def) {
+                                match &uniq {
+                                    None => uniq = Some((fc.root, fc.path.clone())),
+                                    Some((r, pth)) if *r == fc.root && *pth == fc.path => {}
+                                    Some(_) => multi = true,
+                                }
+                            }
+                        }
+                        let rb = if multi {
+                            None
+                        } else {
+                            uniq.map(|(root, path)| RefBase {
+                                root,
+                                path,
+                                ancestors: Vec::new(),
+                                base_mut: true,
+                            })
+                        };
+                        holder_base.insert(def, rb);
+                    }
+                }
+            }
+        }
+        // 后处理：payload 派生局部（w）上建立的经元素重借用事实（root==w，如 `q=&mut *w[0]`）→ 改挂到 w 的
+        // 基 root（`z1`）+ 祖先含 w；否则写 z1 时 q 事实 root=w 无法命中（R2c 旧允 FN）。
+        for h in derived.iter().copied() {
+            let Some(Some(rb)) = holder_base.get(&h).cloned() else {
+                continue;
+            };
+            if rb.root == h {
+                continue;
+            }
+            for fc in facts.iter_mut() {
+                if fc.root == h && fc.holder != Some(h) {
+                    let mut np = rb.path.clone();
+                    np.extend(fc.path.iter().cloned());
+                    fc.root = rb.root;
+                    fc.path = np;
+                    fc.ancestors.push(h);
+                    fc.label = local_name(f, rb.root);
+                }
+            }
+        }
+    }
+
     // B6-R3：给聚合字段事实标 `holder_path`（holder==w 且 root/path 与字段基一致）——`*w.a`/`*w.b` 读写
     // 映射据此按字段选基（多基字段各归各的），不再依赖“整持有者唯一基”。
     for (w, prefix, base) in &field_list {
@@ -4712,6 +4870,26 @@ fn check_write_place(
         }
     };
     // 经引用写：既要对照 referent 上的事实，也要对照「该引用本身」上的 reborrow 事实。
+    if std::env::var("MAN_DBG_R23C").is_ok() {
+        eprintln!(
+            "DBG R23C write local={} proj={} root={} state={:?} facts={:?}",
+            place.local.0,
+            place.projections.len(),
+            probe.root,
+            state,
+            state
+                .iter()
+                .map(|&i| (
+                    i,
+                    facts[i].render(),
+                    facts[i].root,
+                    facts[i].holder,
+                    facts[i].ancestors.clone(),
+                    facts[i].path.clone()
+                ))
+                .collect::<Vec<_>>()
+        );
+    }
     let existing = conflict_with_excluding(facts, state, &probe, exclude).or_else(|| {
         let orig = make_probe(place, kind, f);
         conflict_with_excluding(facts, state, &orig, exclude)
