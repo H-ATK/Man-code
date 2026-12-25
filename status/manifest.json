@@ -1,6 +1,6 @@
 {
   "stage": "**工作中（D198；B7 19/40=47.5%；R19 部分修复/IR-63 OPEN；R20 WIP 必做 YD；R20–R40 恢复）**；P28 `92502d10`：IR-63 保持 OPEN [P0]（YD 残留 FN；R19 报告“YD 安全顺序写”更正）；不给 v40；v39 63/CLOSED 46/OPEN 8；R20 补 YD（R1 K4/Rust/YC 对齐）；verify task-75/docs task-76 对齐；P29 R20–R24 待派；设计 26/27 v0.1；D193–D197；C+4 冻结/C+5=A；D185/D186；D180/GAP-35；repair task-62 进行中；无发布/P0 不 waiver/L2；Gate-L 未过；1.0 未完成",
-  "updated_at": "2026-12-25T12:05:00+08:00",
+  "updated_at": "2026-12-25T12:20:00+08:00",
   "tests": 1821,
   "commit": "c5f02341",
   "release_status": "NO_RELEASED_VERSION（尚无任何已发布版本；当前开发主线=未来 1.0 本体；1.0 = Gate-L + 其余设计清单项（服务器线已删除 D108；其余无排除项；Xtensa Tier3 不入 must；D112 默认应用/白名单入 1.0；自研浏览器为后续新项、非既有清单排除）；1.0 是未来目标版本/内部验收名；Gate-L 未过；发布由用户决定）",
@@ -128,7 +128,7 @@
   },
   "tasks": {
     "p28_r19": "task-74 completed; P28 92502d10; IR-63 OPEN; YD residual; R20 must fix",
-    "verify_r19": "task-75 (in progress; align P28; YD Rust E0506; not close)",
+    "verify_r19": "task-75 completed; f9cf3a64; aligned P28/D198; IR-63 OPEN; YD residual; R20 must fix; no v40",
     "docs_r19": "task-76 (in progress; IR-63 OPEN; YD correction; no R20+)",
     "p29_r20_r24": "pending after R20+ commit; R20 must fix YD",
     "repair_install_update": "task-62 (in progress; D180/GAP-35)",
@@ -308,6 +308,7 @@
     "decision": "R20 must fix YD (constant/dynamic/non-linear block; align R1 K4/Rust/YC); no YD exception; R19 report/verify allow4 correction",
     "r20": "WIP check.rs+borrow_soundness.rs; cargo/cargo-fmt 11:51; no report/commit; must fix YD; unreviewed",
     "verify_docs": "task-75/task-76 align P28; IR-63 not closed; no R20+ results",
-    "p29": "R20-R24 batch pending after R20+"
+    "p29": "R20-R24 batch pending after R20+",
+    "verify": "task-75 f9cf3a64: R18 FN3+YD2; R19 3/3+YD2 reject; YD R18/R19 allow vs Rust E0506; YB reject correction; B7 R1-R18 54/54 on R19; borrow 89/1821; gate/CI/backfill verified; IR-63 OPEN; no v40"
   }
 }

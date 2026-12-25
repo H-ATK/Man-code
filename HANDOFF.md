@@ -13,7 +13,7 @@
 ## 正在进行（D197 恢复）
 1. **mainline**：B7 R20 WIP → 报告/门/CI/回填；R20–R40；P0 候选登记；不自行关闭。
 2. **P28（task-74）已完成 `92502d10`**：IR-63 保持 OPEN（YD 残留 FN）；不给 v40；R20 必做 YD；R19 报告/verify `allow4` 口径更正；P29 R20–R24 待派。
-3. **verify（task-75）**：R19/IR-63 复现；与 P28 对齐（R18 FN 3；R19 3/3 拒；YD Rust E0506；IR-63 不关闭）；不代签。
+3. **verify（task-75）已完成 `f9cf3a64`**：R18 FN 3+YD2→R19 3/3+YD2 拒；YD 残留 FN（Rust E0506）；YB 拒/YD 更正；B7 R1–R18 54/54 on R19；borrow 89/1821；IR-63 OPEN/不给 v40；不代签。
 4. **docs（task-76）**：R19 部分修复/IR-63 OPEN/v39；YD 残留/更正；不写 IR-63 关闭/v40/R20+。
 5. **repair（task-62）**：D180 语言安装器先卸载后安装/GAP-35；恢复；不碰核心/WIP/候选树。
 6. **P29 R20–R24 批**：待 R20 起；每 5–10 轮/批次；docs 里程碑；Lead 按批次同步。
