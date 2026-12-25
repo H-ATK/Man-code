@@ -1,6 +1,6 @@
 {
   "stage": "**工作中（D206 恢复；B7 23/40=57.5%；R23 门过/CI 待回填；IR-63/64/65/66 OPEN/v41；IR-67 候选待登记；R24–R40 待）**；R22 f5dea3b0 门 1088.0s/1824 + CI attempt1 P-18 偶发/重跑 51736958315 success + 回填 97328c74（IR-66 OPEN）；R21 52274c2c 门 902.3s/1823 + CI 51727863991 success/回填（IR-65 OPEN）；R23 门过（**IR-67 候选**：枚举 payload 聚合（WR/Vec）经 match 取出别名事实丢失；moved/derived 重挂；4 拒+4 允；borrow 93；测试 1825；R-12 11/11；门 969.2s/1825；CI 待回填）；IR-63/64/65/66 OPEN；v41 66/CLOSED 46/OPEN 11（P0 7；P2 4；P0 28/21 闭）；P29 R19–R22 复核通过/未 commit；R23–R24 待；D206 恢复；D201/D202 对齐；D178 C+4 冻结/C+5=A；D185/D186；D180/GAP-35；repair task-62 完成 1f793719；无发布/P0 不 waiver/L2；Gate-L 未过；1.0 未完成",
-  "updated_at": "2026-12-25T18:30:00+08:00",
+  "updated_at": "2026-12-25T18:45:00+08:00",
   "tests": 1825,
   "commit": "c5f02341",
   "release_status": "NO_RELEASED_VERSION（尚无任何已发布版本；当前开发主线=未来 1.0 本体；1.0 = Gate-L + 其余设计清单项（服务器线已删除 D108；其余无排除项；Xtensa Tier3 不入 must；D112 默认应用/白名单入 1.0；自研浏览器为后续新项、非既有清单排除）；1.0 是未来目标版本/内部验收名；Gate-L 未过；发布由用户决定）",
@@ -133,7 +133,7 @@
   },
   "tasks": {
     "p29_r20_r24": "task-77 in progress; R19-R23 reviewed (R23/IR-67 pass); R23 CI in_progress/backfill + R24 pending; no closure/v43",
-    "verify_r20_r24": "task-78 in progress; add R23/IR-67; R23 CI 51768314744 in_progress/backfill pending; R24 pending",
+    "verify_r20_r24": "task-78 in progress; ab50b797; R23/IR-67 added; true FN 3 (R1f/R2c/R2d)+R2b regression; R9/R10 keep reject; Rust 5+5; matrix 330/330; borrow 93/1825; R23 CI 51768314744 in_progress/backfill pending; R24 pending",
     "docs_r21_r24": "task-81 completed 8b9cb851 (R21-R22); next docs batch R23-R24",
     "repair_install_update": "task-62 completed 1f793719; repair board task-81 completed 202c1efe/db5c04d3 (D180 recheck; clean-env ENV_BLOCKED; GAP-35 OPEN; no code changes); docs manual/14/19 stale D180 sync done (Lead); GAP-35 OPEN",
     "mainline": "R23 2f5aae87/gate; CI in_progress; backfill pending; R24 next",
@@ -419,5 +419,9 @@
   "d209": {
     "d180": "language side 1f793719 implemented; task-63 clean-tree recheck 202c1efe/db5c04d3 six suites PASS; clean-env ENV_BLOCKED; portable zip/editor/GAP-35 OPEN; independent/verify/clean VM not accepted; 14/19 status synced; no 已支持/已验收",
     "r23": "R23 2f5aae87/IR-67 OPEN/v42; CI 51768314744 in_progress; R24 pending; no closure/v43"
+  },
+  "d210": {
+    "verify": "ab50b797; R23/IR-67; true FN 3 R1f/R2c/R2d; R2b regression; R9/R10 conservative reject (R10 Rust rc0); Rust 5 reject+5 allow; matrix 330/330; R23 gate; CI in_progress/backfill pending; R24 pending",
+    "status": "IR-63/64/65/66/67 OPEN; v42; B7 23/40; R23 not clean/unreviewed; no closure/v43"
   }
 }
