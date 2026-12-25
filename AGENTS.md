@@ -1,7 +1,7 @@
 # AGENTS.md — 开工须知（AI 规则唯一入口；2026-12-25 瘦身版）
 
 > 许可证：**MITNC-1.0（MIT + NO CLAUDE，SPDX `LicenseRef-MITNC-1.0`）**；source-available，非 OSI/FSF；排除 Anthropic。见 `LICENSE`。
-> **当前阶段（2026-12-25 12:3x）**：**工作中（D199；B7 20/40=50%；R20 提交/门过；IR-63/IR-64 OPEN/v40；R20 CI/回填待；R20 未独立复核）**；**R20 `e59bfca9` 提交/门 991.7s/1822/0/6/146+QEMU 8/8；IR-64 OPEN（P0；&mut 容器参数；登记）；IR-63 保持 OPEN（R19 部分修复；R20 补 YD；R19/R20 待 P29/verify）；v40 64/CLOSED 46/OPEN 9（P0 5：IR-01/02/03/63/64；P2 4；P0 26/21 闭）；R20 CI/回填待；R19/R20 未独立复核；P29/verify R19 YD+R20–R24；docs task-79；repair task-62 完成 `1f793719`（D180；GAP-35 OPEN）**；B6 中止 28/40；docs task-73 `0d200df3`；P27 `b4dd78e5`；verify task-72 `f8274337`；docs task-76/verify task-75/P28 task-74/repair task-62 恢复；设计 26/27 v0.1（`7ceef88`/`576576b`；未实现/未冻结）；D193-D196；token-slim：AGENTS ~15KB/HANDOFF ~5KB/manifest ~27KB；主攻=语言+编辑器；Pure 保留 1.0/BOMB 慢速；D185/D186 白帽可选组件 A（不列入 1.0/BOMB）；C+4 冻结/C+5=A；D180/GAP-35；无发布；P0 不 waiver；L2；Gate-L 未过；1.0 未完成。
+> **当前阶段（2026-12-25 14:0x）**：**工作中（D201；B7 22/40=55%；R21/R22 提交/门过；IR-63/IR-64/IR-65/IR-66 OPEN/v41；R22 CI in_progress/回填待；P29 待 R23–R24；R23–R24 待）**；**R21 `52274c2c`/IR-65（门 902.3s/1823；CI `51727863991` success；回填并入 R22）；R22 `f5dea3b0`/IR-66（门 1088.0s/1824；CI `51735550568` in_progress；回填待）；v41 66/CLOSED 46/OPEN 11（P0 7：IR-01/02/03/63/64/65/66；P2 4；P0 28/21 闭）；P29 R21/R22 复核通过（未 commit；等 R23–R24）；R23–R24 待；docs 待 R21–R24 批；verify task-78 加 R21/R22；C+4 冻结/C+5=A；D193–D201/设计 26/27；D185/D186；D180/GAP-35；无发布/P0 不 waiver/L2；Gate-L 未过；1.0 未完成。**
 > **决策全文在 `设计文档/19`；历史/长报告在 19/台账/`docs/l9.5`/git；旧版归档 `Man大文件\token-slim-2026-12-25\`。本文件只留规则/当前阶段。**
 
 
