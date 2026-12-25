@@ -540,3 +540,5 @@
 - **R23 CI/回填**：CI `51768314744` success（4/4；仅 ci；release 未触发；`releases=[]`）；回填 `1866879a` docs-only（8 文件；0 crates；含 D208 IR-67 OPEN/v42 + D210 更正）；R23 CI/回填完成；R23 未 clean/未独立复核。
 - **P29/D212 收口 R19–R23**：**IR-63/64/65/66/67 → CLOSED_BY_REVIEW**；**v43 67/OPEN 7（P0 3：IR-01/02/03；P2 4）**；closed 52（51+CWL 1）；FIXED 4/PARTIAL 4；P0 29/26 闭；B7 23/40=57.5%；**R24–R28 另派 P30（R24 仅 check.rs WIP；未提交/无报告/未审；不预判 v44）**；verify 不代签/不关闭；C+4 冻结/C+5=A；不发布/P0 不 waiver/L2。
 - 证据：`verify-b7-r19-yd-r20-r24-ir63-64-repro-2026-12-25.{md,json}`、matrix-raw（55×R18–R23=330/330）、R23/R22 CI/回填记录；raw `Man大文件\b7-r19-yd-r20-r24-verify-2026-12-25\`。
+
+> **D212 收尾**：task-78 收尾 R19–R23 证据；**R24–R28 → P30 task-83**；IR-63/64/65/66/67 CLOSED_BY_REVIEW（v43 67/OPEN 7；P0 3；P2 4）；verify 不代签/不关闭；不预判 v44。
