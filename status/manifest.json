@@ -1,6 +1,6 @@
 {
   "stage": "**工作中（D201；B7 22/40=55%；R21/R22 提交/门过；IR-63/64/65/66 OPEN/v41；R22 CI in_progress/回填待；P29 待 R23–R24；R23–R24 待）**；R21 52274c2c/IR-65、R22 f5dea3b0/IR-66；P29 R21/R22 复核通过（未 commit；等 R23–R24）；v41 66/CLOSED 46/OPEN 11（P0 7：IR-01/02/03/63/64/65/66；P2 4；P0 28/21 闭）；B7 22/40=55%；R23–R24 待；docs 待 R21–R24 批；verify task-78 加 R21/R22；C+4 冻结/C+5=A；D193–D200/设计 26/27；D185/D186；D180/GAP-35；无发布/P0 不 waiver/L2；Gate-L 未过；1.0 未完成",
-  "updated_at": "2026-12-25T14:07:08+08:00",
+  "updated_at": "2026-12-25T14:20:00+08:00",
   "tests": 1824,
   "commit": "c5f02341",
   "release_status": "NO_RELEASED_VERSION（尚无任何已发布版本；当前开发主线=未来 1.0 本体；1.0 = Gate-L + 其余设计清单项（服务器线已删除 D108；其余无排除项；Xtensa Tier3 不入 must；D112 默认应用/白名单入 1.0；自研浏览器为后续新项、非既有清单排除）；1.0 是未来目标版本/内部验收名；Gate-L 未过；发布由用户决定）",
@@ -134,12 +134,12 @@
     "p29_r20_r24": "task-77 in progress; R19 YD/R20/R21/R22 reviewed; awaiting R23-R24; no commit; no closure/v42",
     "verify_r20_r24": "task-78 in progress; e7b5dd40; R19 YD + R20-R22 checked; R21 extra N6/N7; N5 R20/R21 reject; M5 Rust E0502 vs report; Q2j or-pattern parse unsupported; Q2o Rust E0506 vs report; matrix 225/225; R22 CI 51735550568 in_progress/backfill pending; R23-R24 pending",
     "docs_r20_r24": "task-80 completed; d3f30f18; R20 correction 10+5/G5/G7; HTML 339,516/781bc71d; archive 19; R21-R24 pending",
-    "docs_r21_r24": "next docs batch after R21-R24: R21/IR-65, R22/IR-66, R20/R21/R22 closure? no; correct R22 report wording; R23-R24 pending",
+    "docs_r21_r24": "task-81 WIP; 23 files; HTML 341,700/83dbe034; archive 22; waiting R22 CI rerun/backfill + R23-R24; no commit; no closure/v42/R23+",
     "repair_install_update": "task-62 completed 1f793719; GAP-35 OPEN",
     "mainline": "R21 52274c2c gate + CI 51727863991 success + backfill (IR-65 OPEN); R22 f5dea3b0 gate 1088.0s/1824 (IR-66 OPEN; CI run 51735550568 linux-full failure = manc audit flake; rerun pending); R23 next"
   },
   "b7": {
-    "status": "B7 22/40=55%; R1-R18 closed; R19 partial (IR-63 OPEN); R20 e59bfca9 gate/CI/backfill (IR-64 OPEN); R21 52274c2c gate 902.3s/1823 + CI 51727863991 success + backfill (IR-65 OPEN); R22 f5dea3b0 gate 1088.0s/1824 (IR-66 OPEN; CI run 51735550568 linux-full failure = manc audit flake u64...; rerun pending); v41 66/CLOSED46/OPEN11 (P0 7; P2 4; P0 28/21 closed); R21-R24 pending; no release/P0 not waived/L2",
+    "status": "B7 22/40=55%; R20 e59bfca9/gate+CI 51723172241/backfill cfa85843; R21 52274c2c/gate 902.3s/1823/CI 51727863991 success/backfill merged+78ec2668; R22 f5dea3b0/gate 1088.0s/1824; CI 51735550568 flaky P-18 rerun pending/backfill pending; IR-63/64/65/66 OPEN; P29 R19-R22 reviewed (uncommitted; awaiting R23-R24); verify e7b5dd40; R23-R24 pending; no closure/v42; no release/P0 waiver/L2",
     "rounds_done": 22,
     "rounds_total": 40,
     "current_round": 22,
@@ -167,7 +167,8 @@
       "IR-60",
       "IR-61",
       "IR-62"
-    ]
+    ],
+    "r22_ci": "51735550568 flaky failure (P-18 family; rerun pending/backfill pending); R21 backfill 78ec2668; R22 backfill pending; R23-R24 pending"
   },
   "brand_icon": {
     "status": "D153 man-icon assets; not integrated C+4/C+3; see 19/archive"
@@ -370,5 +371,11 @@
     "r21": "IR-65 true new FN 4; extra N6/N7 fixed; N5 R20/R21 reject; M5/M7/M10/M11 allow; Rust 9 reject+3 allow; M5 Rust E0502 vs report correction",
     "r22": "IR-66 Q2g/Q2k new; Q2b/Q2o regression; Q2j or-pattern Man parse unsupported; Q2o Rust E0506 vs report E0502 correction; R22 CI in_progress/backfill pending",
     "status": "IR-63/64/65/66 OPEN; v41; B7 22/40; R23-R24 pending; no closure/v42"
+  },
+  "d203": {
+    "r22_ci": "51735550568 flaky P-18 family; rerun pending/backfill pending; no in_progress wording",
+    "r21_backfill": "78ec2668; R21/R22 reports corrections synced",
+    "docs_task81": "WIP 23 files; HTML 341,700/83dbe034; archive 22; not committed; waiting R22 CI rerun/backfill + R23-R24",
+    "status": "IR-63/64/65/66 OPEN; v41; B7 22/40; no closure/v42; R23-R24 pending"
   }
 }
