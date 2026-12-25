@@ -1,6 +1,6 @@
 {
-  "stage": "**工作中（D206 恢复；B7 29/40=72.5%；R29 门过/CI 待回填；IR-68/69/70/71/72 候选；R30 候选 R1/P16；v43 67/OPEN 7（P0 3；P2 4）；closed 52；FIXED 4/PARTIAL 4；P0 29/26 闭；R30–R40 待）**；R28 16162997 门 939.2s/1830 + CI 51794124338 success + 回填（IR-72 候选；R24–R28 批收口）；R29 门过（**R27/IR-71 近似修正**：间接调用/闭包形参种类 FP 修复；4 拒+4 允；borrow 99；测试 1831；R-12 11/11；R30 残留 R1/P16；门 906.3s/1831；CI 待回填）；IR-63..67 CLOSED_BY_REVIEW（P29 bfd6d234；D214）；v43 67/OPEN 7（P0 3：IR-01/02/03；P2 4）；closed 52（51+CWL 1）；FIXED 4/PARTIAL 4；P0 29/26 闭；R24–R28 批待 P30（task-82/83/84）；D206 恢复；D178 C+4 冻结/C+5=A；D185/D186；D180/GAP-35；repair task-63 完成 202c1efe；不预判 v44；无发布/P0 不 waiver/L2；Gate-L 未过；1.0 未完成",
-  "updated_at": "2026-12-25T22:22:58+08:00",
+  "stage": "**工作中（D206 恢复；B7 29/40=72.5%；R29 收口（CI `51799130362` success + 回填）；IR-68/69/70/71/72 候选；R30 候选 R1/P16；v43 67/OPEN 7（P0 3；P2 4）；closed 52；FIXED 4/PARTIAL 4；P0 29/26 闭；**用户 22:4x「本轮结束后先暂停」→ R30–R40 暂停待恢复**）**；R28 16162997 门 939.2s/1830 + CI 51794124338 success + 回填（IR-72 候选；R24–R28 批收口）；R29 收口（**R27/IR-71 近似修正**：间接调用/闭包形参种类 FP 修复；4 拒+4 允；borrow 99；测试 1831；R-12 11/11；R30 残留 R1/P16；门 906.3s/1831；CI `51799130362` success + 回填）；IR-63..67 CLOSED_BY_REVIEW（P29 bfd6d234；D214）；v43 67/OPEN 7（P0 3：IR-01/02/03；P2 4）；closed 52（51+CWL 1）；FIXED 4/PARTIAL 4；P0 29/26 闭；R24–R28 批待 P30（task-82/83/84）；D206 恢复；D178 C+4 冻结/C+5=A；D185/D186；D180/GAP-35；repair task-63 完成 202c1efe；不预判 v44；无发布/P0 不 waiver/L2；Gate-L 未过；1.0 未完成",
+  "updated_at": "2026-12-25T22:37:33+08:00",
   "tests": 1831,
   "commit": "c5f02341",
   "release_status": "NO_RELEASED_VERSION（尚无任何已发布版本；当前开发主线=未来 1.0 本体；1.0 = Gate-L + 其余设计清单项（服务器线已删除 D108；其余无排除项；Xtensa Tier3 不入 must；D112 默认应用/白名单入 1.0；自研浏览器为后续新项、非既有清单排除）；1.0 是未来目标版本/内部验收名；Gate-L 未过；发布由用户决定）",
@@ -132,15 +132,15 @@
     "verify_r20_r24": "task-78 completed 7190cbfe (R19-R23 evidence); R24-R28 -> task-83 P30",
     "docs_r21_r24": "R23 batch fa028816 (v42); task-84 a4a82100 (v43/P29 closure; HTML 345,325/0c945b02; archive 26); R24-R28 task-84 next",
     "repair_install_update": "task-62/task-81 completed; GAP-35 OPEN",
-    "mainline": "R28 CI success/backfill; R29 gate passed (906.3s/1831; indirect/closure formal params FP fix; R27 approx correction; borrow 99); CI/backfill pending; R30 next",
+    "mainline": "R29 8275d8d7 gate 906.3s/1831 + CI 51799130362 success + backfill (R27 approx correction; FP fix; R30 residual R1/P16); paused after R29 per user; R30 pending resume",
     "verify_r24_r28": "task-83 pending (R24 WIP; P30)"
   },
   "b7": {
-    "status": "B7 29/40=72.5%; R1-R23 closed (P29: IR-63..67 CLOSED_BY_REVIEW; v43 67/OPEN 7: P0 3, P2 4; closed 52; FIXED 4/PARTIAL 4; P0 29/26 closed); R24 b5a4e039 (IR-68); R25 d8245cf9 (IR-69; fixes R24 S2b); R26 f2c2bc48 (IR-70); R27 3ac30fc1 (IR-71); R28 16162997 (IR-72); R29 gate 906.3s/1831/0/6/146+QEMU 8/8 (R27 approx correction indirect/closure formal params; FP fix; no new IR; borrow 99; tests 1831; CI pending; R30 residual R1/P16); R24-R28 batch ready for P30; no release/P0 not waived/L2",
+    "status": "B7 29/40=72.5%; R1-R23 closed (P29: IR-63..67 CLOSED_BY_REVIEW; v43 67/OPEN 7: P0 3, P2 4; closed 52; FIXED 4/PARTIAL 4; P0 29/26 closed); R24 b5a4e039 (IR-68); R25 d8245cf9 (IR-69); R26 f2c2bc48 (IR-70); R27 3ac30fc1 (IR-71); R28 16162997 (IR-72); R29 8275d8d7 gate 906.3s/1831+CI 51799130362 success+backfill (R27 approx correction indirect/closure formal params; FP fix; no new IR; borrow 99; tests 1831; unreviewed; R30 residual R1/P16); R24-R28 batch ready for P30; no release/P0 not waived/L2",
     "rounds_done": 29,
     "rounds_total": 40,
     "current_round": 29,
-    "state": "R29 gate passed; CI/backfill pending; R30 candidate R1/P16 (ref-param alias FN); R24-R28 batch ready for P30; R30 next",
+    "state": "R29 CI/backfill done; R29 unreviewed; R30 candidate R1/P16 (ref-param alias FN); R24-R28 batch ready for P30; PAUSED after R29 per user 22:4x (pending Lead D-decision)",
     "open_batch": [
       "IR-68(candidate)",
       "IR-69(candidate)",
@@ -498,14 +498,14 @@
     "notes": "N6/N7/N10/N13 hold; N5/N9/N8/N12 allow; captured aggregate with &mut root write not tracked; escape window approximation"
   },
   "r29": {
+    "commit": "8275d8d7",
     "kind": "R27/IR-71 approximation correction (FP fix; no new P0/IR)",
     "fix": "indirect fn-ptr/closure call formal param kinds (shared reborrow); closure env arg offset 1",
-    "test": "4 reject + 4 allow",
+    "gate": "906.3s/1831/0/6/146+QEMU8/8",
+    "ci": "51799130362 success (4/4; ci only); backfill this commit",
     "borrow": 99,
     "tests": 1831,
-    "gate": "906.3s/1831/0/6/146+QEMU 8/8; TOTAL 34/0; PASS; docs warn=2",
-    "ci": "pending",
-    "review": "not independently reviewed",
+    "review": "unreviewed",
     "residual_r30": "R1 two(a,a) / P16 f(a,a) with &mut ref params still allow (rustc E0499); R29 direct-ref attempt reverted",
     "notes": "P1/P3/P9/P13/P15 allow; P2/P4/P5/P11/P14 hold; P12 allow"
   }
