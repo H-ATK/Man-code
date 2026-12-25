@@ -1,6 +1,6 @@
 {
-  "stage": "**工作中（D198；B7 19/40=47.5%；R19 部分修复/IR-63 OPEN；R20 门过（991.7s/1822；IR-64 候选 + YD 修复；borrow 90；测试 1822；CI/回填待；未审）；R20–R40 恢复）**；P28 `92502d10`：IR-63 保持 OPEN [P0]（YD 残留 FN；R19 报告“YD 安全顺序写”更正）；不给 v40；v39 63/CLOSED 46/OPEN 8；R20 补 YD（R1 K4/Rust/YC 对齐）；verify task-75/docs task-76 对齐；P29 R20–R24 待派；设计 26/27 v0.1；D193–D197；C+4 冻结/C+5=A；D185/D186；D180/GAP-35；repair task-62 进行中；无发布/P0 不 waiver/L2；Gate-L 未过；1.0 未完成",
-  "updated_at": "2026-12-25T12:16:29+08:00",
+  "stage": "**工作中（D199；B7 20/40=50%；R20 提交/门过；IR-63/IR-64 OPEN/v40；R20 CI/回填待；R20 未独立复核）**；mainline R20 `e59bfca9`（IR-64 候选+D198 YD 修复；门 991.7s/1822/0/6/146+QEMU 8/8）；R19 部分修复/IR-63 OPEN；IR-64 已登记 OPEN；v40 64/CLOSED 46/OPEN 9（P0 5：IR-01/02/03/63/64；P2 4；P0 26/21 闭）；P29/verify R19 YD+R20–R24；docs task-79；repair task-62 完成 `1f793719`（D180；Inno 105P/0F；tar 57/0·91/0；deb/rpm 53/0；GAP-35 OPEN；clean VM 未跑）；设计 26/27 v0.1；D193–D198；C+4 冻结/C+5=A；D185/D186；无发布/P0 不 waiver/L2；Gate-L 未过；1.0 未完成",
+  "updated_at": "2026-12-25T12:35:00+08:00",
   "tests": 1822,
   "commit": "c5f02341",
   "release_status": "NO_RELEASED_VERSION（尚无任何已发布版本；当前开发主线=未来 1.0 本体；1.0 = Gate-L + 其余设计清单项（服务器线已删除 D108；其余无排除项；Xtensa Tier3 不入 must；D112 默认应用/白名单入 1.0；自研浏览器为后续新项、非既有清单排除）；1.0 是未来目标版本/内部验收名；Gate-L 未过；发布由用户决定）",
@@ -62,21 +62,22 @@
     "stability": "GL-10 NOT_PASSED（D81）：语义/ABI/行为/发布五项均未过；P0 损失（数据损坏/静默错值/无法启动/无法回滚）不得 waiver；计划 docs/l7/stability-gate-plan.md"
   },
   "open_ir": {
-    "version": "v39",
+    "version": "v40",
     "independent_commit": "b4dd78e5 (P27 IR-48..62)",
-    "findings_total": 63,
+    "findings_total": 64,
     "counts": {
       "CLOSED_BY_REVIEW": 46,
       "CLOSED_WITH_LIMITATIONS": 1,
       "FIXED": 4,
       "PARTIAL": 4,
-      "OPEN": 8
+      "OPEN": 9
     },
     "open_p0": [
       "IR-01",
       "IR-02",
       "IR-03",
-      "IR-63"
+      "IR-63",
+      "IR-64"
     ],
     "open_p1": [],
     "open_p2": [
@@ -91,7 +92,7 @@
     "ir40": "CLOSED_BY_REVIEW (D146)",
     "ir41": "CLOSED_BY_REVIEW (P1; P20b clean VM Fresh/A/B/L PASS; B04 fixed-build EXECUTED_VERIFY limited non-C+3; C+3/E4 old build B04 PARTIAL retained; FI-FIND-05 closed; D165)",
     "ir42": "CLOSED_BY_REVIEW (P0; R21 4c6c80c2 fix verified 11/11+24/24; CI run 51512273795 success + backfill dd410ec0; docs d83dba06 non-R20; R22 a62031e6 R18/R19/R20 5/11 & R21 11/11; independent P21b 0693c4c3 closed; R20 HOLD; GAP-03 OPEN; D165)",
-    "note": "v39 unchanged (P28 92502d10): 63/CLOSED 46/OPEN 8; P0 4 (IR-01/02/03/63); P2 4; P0 total 25/21 closed; IR-63 OPEN (YD residual FN; R20 fix); R19 partial; R20 WIP; C+4 frozen; C+5=A; no release/P0 waiver/L2",
+    "note": "v40 (Lead D199): 64 findings; CLOSED 46/CWL 1/FIXED 4/PARTIAL 4/OPEN 9; P0 5 (IR-01/02/03/63/64); P2 4; P0 total 26 (21 closed incl IR-48..62; 5 open); IR-63 OPEN (R19 partial; R20 YD fix claimed; unreviewed); IR-64 OPEN (R20; &mut param container; unreviewed); B7 20/40=50%; R20 gate 991.7s/1822; CI/backfill pending; P29/verify R19 YD+R20-R24 pending; C+4 frozen; C+5=A; no release/P0 waiver/L2",
     "ir43": "CLOSED_BY_REVIEW (P0; R23 304ff0ab; P22c 7086ab0e; C+4 contains old R22 code)",
     "ir44": "CLOSED_BY_REVIEW (P2; P22b 23045dbe)",
     "ir45": "CLOSED_BY_REVIEW (P0; fix=R25 57e69437 partial + R26 f646277b N5 family; P24 ba71e6aa; verify cb409986; R26 clean; C+4 not in)",
@@ -127,23 +128,27 @@
     "increment_pending": "docs task-76 9b938455 committed; Lead review pending"
   },
   "tasks": {
-    "p28_r19": "task-74 completed; P28 92502d10; IR-63 OPEN; YD residual; R20 must fix",
-    "verify_r19": "task-75 completed; f9cf3a64; aligned P28/D198; IR-63 OPEN; YD residual; R20 must fix; no v40",
-    "docs_r19": "task-76 completed; 9b938455; HTML 337,880/680e2287; archive 17; R19/IR-63 OPEN, no v40/R20+",
-    "p29_r20_r24": "pending after R20 commit; R20 self-test done; IR-64 candidate + YD fixed",
-    "repair_install_update": "task-62 (in progress; D180/GAP-35)",
-    "mainline": "R20 gate passed (IR-64 candidate; YD fixed; borrow 90; tests 1822); CI/backfill pending; R21-R40 next"
+    "p28_r19": "task-74 completed; P28 92502d10; IR-63 OPEN; YD residual",
+    "verify_r19": "task-75 completed; f9cf3a64; aligned P28/D198",
+    "docs_r19": "task-76 completed; 9b938455; HTML 337,880/680e2287; archive 17",
+    "p29_r20_r24": "task-77: independent P29 R19 YD recheck + R20-R24 batch (R20 available; R21-R24 wait)",
+    "verify_r20_r24": "task-78: verify R19 YD recheck + R20-R24",
+    "docs_r20_r24": "task-79: docs R20/IR-64/v40 + R19 YD fix + R20-R24",
+    "repair_install_update": "task-62 completed; 1f793719; GAP-35 OPEN; clean VM not run",
+    "mainline": "R20 e59bfca9 commit/gate; CI/backfill pending; R21-R40 next"
   },
   "b7": {
-    "status": "B7 19/40=47.5%; R1-R18 closed; R19 partial (IR-63 OPEN; P28 92502d10; YD correction); R20 self-test done (IR-64 candidate; YD fixed; borrow 90; tests 1822; gate 991.7s/1822; CI/backfill pending; unreviewed); R20-R40 resumed; P29 pending; no v40",
-    "rounds_done": 19,
+    "status": "B7 20/40=50%; R1-R18 closed; R19 partial (IR-63 OPEN; R20 YD fix claimed); R20 e59bfca9 commit/gate 991.7s/1822/0/6/146+QEMU8/8; IR-64 OPEN (new P0); R20 CI/backfill pending; R19/R20 unreviewed; P29 (R19 YD + R20-R24) pending; R20-R40 continue; no release/P0 waiver/L2",
+    "rounds_done": 20,
     "rounds_total": 40,
     "current_round": 20,
-    "state": "R20 gate passed; CI/backfill pending; unreviewed; R21-R40 next",
+    "state": "R20 committed/gate; CI/backfill pending; IR-63/64 OPEN; R20 unreviewed",
     "open_batch": [
-      "IR-63"
+      "IR-63",
+      "IR-64"
     ],
     "closed_batch": [
+      "IR-31",
       "IR-48",
       "IR-49",
       "IR-50",
@@ -321,5 +326,11 @@
     "ci": "pending",
     "backfill": "pending",
     "review": "not independently reviewed"
+  },
+  "d199": {
+    "r20": "e59bfca9; gate 991.7s/1822/0/6/146+QEMU8/8; CI/backfill pending; IR-64 OPEN; IR-63 OPEN (YD fix claimed); R19/R20 unreviewed; B7 20/40=50%",
+    "v40": "64/CLOSED46/OPEN9 (P0 5: IR-01/02/03/63/64; P2 4); P0 26/21 closed",
+    "task62": "1f793719; 47 files; Inno 105P/0F; smoke 36/0; interrupt31/0; tar57/0/91/0; deb/rpm53/0; F2P; GAP-35 OPEN; clean VM not run; portable zip not changed; deb/rpm package transaction; B04 exception",
+    "p29": "R19 YD recheck + R20-R24; docs task-79; verify task-78; R20 CI/backfill pending"
   }
 }
