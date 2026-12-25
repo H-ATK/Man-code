@@ -1,7 +1,7 @@
 # AGENTS.md — 开工须知（AI 规则唯一入口；2026-12-25 瘦身版）
 
 > 许可证：**MITNC-1.0（MIT + NO CLAUDE，SPDX `LicenseRef-MITNC-1.0`）**；source-available，非 OSI/FSF；排除 Anthropic。见 `LICENSE`。
-> **当前阶段（2026-12-25 14:0x）**：**工作中（D201；B7 22/40=55%；R21/R22 提交/门过；IR-63/IR-64/IR-65/IR-66 OPEN/v41；R22 CI 偶发 P-18 重跑/回填待；R21 回填 78ec2668；P29 待 R23–R24；R23–R24 待）**；**R21 `52274c2c`/IR-65（门 902.3s/1823；CI `51727863991` success；回填并入 R22）；R22 `f5dea3b0`/IR-66（门 1088.0s/1824；CI `51735550568` 偶发 P-18 重跑待；回填待）；v41 66/CLOSED 46/OPEN 11（P0 7：IR-01/02/03/63/64/65/66；P2 4；P0 28/21 闭）；P29 R21/R22 复核通过（未 commit；等 R23–R24）；R23–R24 待；docs 待 R21–R24 批；verify task-78 加 R21/R22；C+4 冻结/C+5=A；D193–D201/设计 26/27；D185/D186；D180/GAP-35；无发布/P0 不 waiver/L2；Gate-L 未过；1.0 未完成。**
+> **当前阶段（2026-12-25 14:2x）**：**暂停中（D205；用户 14:12「让所有ai本轮结束后先暂停」；恢复需用户明确指令）**；**B7 22/40=55%；R22 `f5dea3b0` 提交/门 1088.0s/1824；CI `51735550568` failure（P-18 偶发；重跑/回填待）；R23–R40 暂停**；R21 回填 `78ec2668`；**IR-63/64/65/66 OPEN/v41（66/CLOSED 46/OPEN 11；P0 7：IR-01/02/03/63/64/65/66；P2 4；P0 28/21 闭）**；P29 R19–R22 复核通过（未 commit）；verify task-78 `c3159d0f`；**docs task-81 WIP 23 文件（HTML 341,700/`83dbe034…`、归档 22）未提交**；task-62 `1f793719` 完成；不预判 v42；设计 26/27 v0.1（未实现/未冻结）；C+4 冻结/C+5=A；D185/D186；D180/GAP-35；无发布/P0 不 waiver/L2；Gate-L 未过；1.0 未完成。**
 > **决策全文在 `设计文档/19`；历史/长报告在 19/台账/`docs/l9.5`/git；旧版归档 `Man大文件\token-slim-2026-12-25\`。本文件只留规则/当前阶段。**
 
 
@@ -27,6 +27,7 @@
 - **D196**：按用户「按你推荐来」：**Ethernet/WiFi/蓝牙列入 1.0 Must（有限 HCL；Ethernet 先、WiFi/蓝牙后；芯片清单 Lead 提案，用户 2026-12-25「先这样」按提案先行）**；**2D Canvas/软件基线必做、GPU U4 可选、60fps 不承诺所有硬件**；BOMB 新增 BOMB-DRV5/BOMB-UI8、SYS2 网络；设计章 Pure 26/27 v0.1（`7ceef88`/`576576b`；未实现/未冻结；评审/冻结待安排）；其他 AI 已由 D197 恢复；不新增 Gate；不宣称已实现。
 - **D195**：设计先行——驱动/连接与渲染/动画/视效**先设计冻结契约/接口/验收，再实现**；清单 `docs/l9.5/pure-design-freeze-drivers-render-2026-12-25.md`；不实现/不宣称已支持；**1.0/BOMB 范围已由 D196 确认**；其他 AI 已由 D197 恢复；设计 26/27 评审/冻结待安排。
 - **D194**：Pure 日常可用驱动要求——网络/以太网、WiFi、蓝牙必须适配；**D196 已按用户批准纳入 1.0/BOMB（BOMB-DRV5；有限 HCL；Ethernet 先）**；需补驱动路线/芯片支持列表/固件/栈/真机验收；不宣称已支持；驱动库 post-Gate-E；Pure 慢速。
+- **D205**：用户 2026-12-25 14:12「让所有ai本轮结束后先暂停」：**全部 AI 完成当前轮/单元后暂停**；不启动 R23–R40；不接新任务；不提交部分 WIP；释放锁/清理进程；恢复需用户明确指令；当前 B7 22/40=55%；R22 CI `51735550568` P-18 偶发 failure、重跑/回填待；R23 未开始；IR-63/64/65/66 OPEN/v41；docs task-81 WIP 未提交；verify `c3159d0f`；P29 未 commit；task-62 完成；无发布/P0 不 waiver/L2。
 - **D204**：R22 CI `51735550568` = **completed/failure（attempt1；P-18 偶发：`manc/tests/audit.rs:1103 u64_values_are_compared_as_unsigned`；R20/R21 同测试绿；R22 仅 l-borrow+borrow_soundness；非 R22 回归证据；重跑/回填待）**；verify task-78 `c3159d0f`；R21 回填 `78ec2668`；R23–R24 待；IR-63/64/65/66 OPEN/v41；B7 22/40=55%；不预判 v42；不发布/P0 不 waiver/L2。
 - **D203**：R22 CI `51735550568` = **偶发失败（P-18 族；重跑待/回填待）**（不写 in_progress）；**R21 回填 `78ec2668`**；R22 回填待；R23–R24 待；docs task-81 WIP 23 文件/HTML 341,700/`83dbe034…`/归档 22；IR-63/64/65/66 OPEN/v41；B7 22/40=55%；不预判 v42；不发布/P0 不 waiver/L2。
 - **D202**：verify task-78 `e7b5dd40`：R19 YD + R20–R22 已核；R21/IR-65 真新 FN 4、额外 N6/N7 修、N5 R20/R21 拒、**M5 Rust E0502 vs 报告“rustc 允”更正**；R22/IR-66 Q2g/Q2k 新、Q2b/Q2o 回归、**Q2j or-pattern Man 解析不支持**、**Q2o Rust E0506 vs 报告 E0502 更正**；矩阵 45×R18–R22=225/225；R-12 11/11；B7 54/54；**R22 CI 51735550568 in_progress/回填待；R23–R24 待**；IR-63/64/65/66 OPEN/v41；B7 22/40=55%；不预判 v42；docs task-81 WIP 同步更正；不发布/P0 不 waiver/L2。
