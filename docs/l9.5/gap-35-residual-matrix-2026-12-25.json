@@ -21,6 +21,7 @@
     "ancestor_of_origin_main": true,
     "later_changes_to_d180_files": [],
     "head_at_audit": "b05cb096",
+    "post_audit_state": "R23 commit 2f5aae87 landed after audit and before this docs commit (IR-67 candidate; R23 report/gate/CI/backfill/independent pending); D180 files unchanged; 1f793719 remains sole D180 commit",
     "landing_artifacts": "dist/out is 2026-12-22 pre-D180; no rebuilt real full installer/candidate; C+4 frozen, C+5=A",
     "archive_rerun": {
       "method": "git archive 1f793719 (dist/windows, dist/linux, assets/brand/man-icon, LICENSE) to TEMP; no crates/docs/dist-out; fixtures in TEMP",

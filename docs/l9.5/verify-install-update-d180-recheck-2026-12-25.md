@@ -48,7 +48,8 @@ sh dist/linux/install-update-deb-rpm-smoke.sh --evidence-dir <recheck>/deb-rpm
 ## 3. R22 后主分支状态与 D180 关系
 
 - B7 **22/40=55%**；R22 `f5dea3b0` 提交/门 1088.0s/1824/0/6/146+QEMU 8/8；attempt1 CI `51735550568` P-18 偶发 failure（`manc/tests/audit.rs:1103 u64_values_are_compared_as_unsigned`）；重跑 `78ec2668` run `51736958315` success（4/4；linux-full 绿）；回填 `97328c74`（docs-only 8 文件）；**R22 未 clean/未独立复核**；**IR-63/64/65/66 OPEN/v41（P0 7：IR-01/02/03/63/64/65/66）**；不预判 v42。
-- **R23 进行中**（本次审计时 lock owner=`mainline B7-R23 enum payload aggregate rehome + gate 17:51:25`；`crates/l-borrow/src/check.rs` 已改未提交；无 R23 提交/报告）；R23–R40 恢复；与本任务 docs/证据无交集。
+- **R23 审计时进行中**（audit 17:46–18:05：lock owner=`mainline B7-R23 enum payload aggregate rehome + gate 17:51:25`；`crates/l-borrow/src/check.rs` 已改未提交；无 R23 提交/报告）；R23–R40 恢复；与本任务 docs/证据无交集。
+- **审计后主分支更新（2026-12-25 18:14，提交本文件前核）**：R23 已提交 **`2f5aae87`**（`fix(gap-03): B7-R23/40——新 P0 候选 IR-67：枚举 payload 聚合…`）；R23 报告/门/CI/回填/独立复核待；`1f793719` 仍为唯一 D180 提交、D180 文件未改；本文件 `HEAD` 审计快照为 `b05cb096`（R23 提交前）。
 - 主分支 HEAD `b05cb096`（docs task-81 8b9cb851 R21–R22 批）；`a5f1a2ff`/`3acca603` D206 恢复；`2a6682b5` verify；`ce8bd582` D207；各提交均未触碰 D180 文件；`1f793719` 仍是 D180 唯一实现提交。
 - **D180 在真实产物/候选中尚未落地**：`dist/out/ManLang-Setup-0.1.0-x64.exe` 仍为 **2026-12-22 20:46**（sha256 `788f55381eedf986…`；D180 实现前构建）；full/portable zip 同为 2026-12-22；`dist/stage` 2026-12-23；**未按 D180 重打**。C+4 pinned `candidate-c4-7539ff37` 冻结/DEFERRED；C+5=A；D180 不在 C+4/C+5；下一候选/是否纳入 D180 待 Lead/用户。`dist/windows/install.ps1`（便携 zip）最后提交 `b1d569b8`，仍 `-Force` 原地升级，未改。
 - **编辑器侧**：`Man编辑器开发/设计文档/16-安装、发布与升级.md` §3.3.5、`24-Gate-E验收清单.md` GE-02-7/C-13 已含 D180 口径（`b4965c1`）；编辑器实现待 **Gate-E**；本仓/本轮无编辑器 D180 实现或证据。D180/GAP-35 主仓 14/15/19/22 已登记（`6a3ceaac`/`cb97b528`），但 `14 §3.9.10` 与 `19 D180` 的“当前状态（2026-12-24）安装器代码尚未改造”行**已过时**（实际 `1f793719` 已改代码+本机/WSL 证据）；需 Lead/docs 同步（本任务不改 14/19/22）。

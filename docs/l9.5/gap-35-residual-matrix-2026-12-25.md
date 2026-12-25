@@ -82,4 +82,5 @@
 ## 5. 本轮未做/不改
 
 - 未改任何代码/脚本（仅新增 docs/证据）；未重建/重打 `dist/out`、C+4/C+5/C+3/C+2/候选/归档；未碰 R23 WIP/主线 WIP/共享 docs；未抢锁/未跑 cargo/check 门；未启停 VM/未改 `C:\ManVM`；未发 UAC；未发布；P0 不 waiver；L2；GAP-35 OPEN。
+- **审计后主分支更新（18:14 提交前核）**：R23 已提交 `2f5aae87`（IR-67 候选；R23 报告/门/CI/回填待；D180 文件未改；`1f793719` 仍唯一 D180 提交；本复验审计快照 `b05cb096` 为 R23 提交前）。
 - 证据：`docs/l9.5/verify-install-update-d180-recheck-2026-12-25/`、`docs/l9.5/verify-install-update-d180-recheck-2026-12-25.md`、`docs/l9.5/verify-install-update-d180-clean-env-2026-12-25.md`、本文件 + `gap-35-residual-matrix-2026-12-25.json`。
