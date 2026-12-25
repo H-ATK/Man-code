@@ -1,6 +1,6 @@
 {
   "stage": "**工作中（D206 恢复；B7 23/40=57.5%；R23 收口（CI `51768314744` success + 回填）；IR-63/64/65/66 OPEN/v41；IR-67 OPEN/v42；R24–R40 待）**；R22 f5dea3b0 门 1088.0s/1824 + CI attempt1 P-18 偶发/重跑 51736958315 success + 回填 97328c74（IR-66 OPEN）；R21 52274c2c 门 902.3s/1823 + CI 51727863991 success/回填（IR-65 OPEN）；R23 收口（**IR-67 OPEN/P0；D208；v42**：枚举 payload 聚合（WR/Vec）经 match 取出别名事实丢失；moved/derived 重挂；4 拒+4 允；borrow 93；测试 1825；R-12 11/11；门 969.2s/1825；CI `51768314744` success + 回填；verify task-78（真新 FN 3=R1f/R2c/R2d；R2b 回归；R10 Rust rc0/Man 保守））；IR-63/64/65/66 OPEN；v41 66/CLOSED 46/OPEN 11（P0 7；P2 4；P0 28/21 闭）；P29 R19–R22 复核通过/未 commit；R23–R24 待；D206 恢复；D201/D202 对齐；D178 C+4 冻结/C+5=A；D185/D186；D180/GAP-35；repair task-62 完成 1f793719；无发布/P0 不 waiver/L2；Gate-L 未过；1.0 未完成",
-  "updated_at": "2026-12-25T18:24:55+08:00",
+  "updated_at": "2026-12-25T18:40:00+08:00",
   "tests": 1825,
   "commit": "c5f02341",
   "release_status": "NO_RELEASED_VERSION（尚无任何已发布版本；当前开发主线=未来 1.0 本体；1.0 = Gate-L + 其余设计清单项（服务器线已删除 D108；其余无排除项；Xtensa Tier3 不入 must；D112 默认应用/白名单入 1.0；自研浏览器为后续新项、非既有清单排除）；1.0 是未来目标版本/内部验收名；Gate-L 未过；发布由用户决定）",
@@ -134,13 +134,13 @@
   "tasks": {
     "p29_r20_r24": "P29 R19-R22 reviewed uncommitted; R23 2f5aae87/IR-67 verified (verify task-78 ab50b797; true new FN 3; R2b regression; R10 Rust rc0); R24 next; R23-R24 batch pending",
     "verify_r20_r24": "task-78 in progress; ab50b797; R23/IR-67 added; true FN 3 (R1f/R2c/R2d)+R2b regression; R9/R10 keep reject; Rust 5+5; matrix 330/330; borrow 93/1825; R23 CI 51768314744 in_progress/backfill pending; R24 pending",
-    "docs_r21_r24": "task-81 completed 8b9cb851 (R21-R22); next docs batch R23-R24",
+    "docs_r21_r24": "task-81 completed 8b9cb851 (R21-R22); R23 batch WIP 24 files (HTML 344,296/5556026d; archive 25); authorized commit now; R24 later batch",
     "repair_install_update": "task-62 completed 1f793719; repair board task-81 completed 202c1efe/db5c04d3 (D180 recheck; clean-env ENV_BLOCKED; GAP-35 OPEN; no code changes); docs manual/14/19 stale D180 sync done (Lead); GAP-35 OPEN",
     "mainline": "R23 2f5aae87 gate 969.2s/1825 + CI 51768314744 success + backfill (IR-67 OPEN); R24 next (R23-R24 batch)",
     "design_26_27": "v0.1; review/freeze pending"
   },
   "b7": {
-    "status": "B7 23/40=57.5%; R1-R18 closed; R19 partial (IR-63 OPEN); R20 (IR-64 OPEN); R21 (IR-65 OPEN); R22 (IR-66 OPEN; P-18 flake rerun success); R23 2f5aae87 gate 969.2s/1825 + CI 51768314744 success + backfill (IR-67 OPEN; borrow 93; tests 1825; unreviewed; verify task-78 checked); v42 67/CLOSED46/OPEN12 (P0 8; P2 4; P0 29/21 closed); R23-R24 batch pending; no release/P0 not waived/L2",
+    "status": "B7 23/40=57.5%; R23 2f5aae87/gate 969.2s/1825; CI 51768314744 success; backfill 1866879a; R23 CI/backfill complete; IR-67 OPEN/v42; R24 WIP (check.rs only; no report/commit); P29 R19-R23 reviewed; verify ab50b797; docs task-81 R23 batch authorized; no closure/v43; no release/P0 waiver/L2",
     "rounds_done": 23,
     "rounds_total": 40,
     "current_round": 23,
@@ -169,7 +169,8 @@
       "IR-60",
       "IR-61",
       "IR-62"
-    ]
+    ],
+    "r23_ci": "51768314744 success (4/4; only ci); backfill 1866879a; R23 CI/backfill complete; R23 not clean/unreviewed; R24 WIP (check.rs only)"
   },
   "brand_icon": {
     "status": "D153 man-icon assets; not integrated C+4/C+3; see 19/archive"
@@ -422,5 +423,11 @@
   "d210": {
     "verify": "ab50b797; R23/IR-67; true FN 3 R1f/R2c/R2d; R2b regression; R9/R10 conservative reject (R10 Rust rc0); Rust 5 reject+5 allow; matrix 330/330; R23 gate; CI in_progress/backfill pending; R24 pending",
     "status": "IR-63/64/65/66/67 OPEN; v42; B7 23/40; R23 not clean/unreviewed; no closure/v43"
+  },
+  "d211": {
+    "r23_ci": "51768314744 success 4/4; backfill 1866879a; R23 CI/backfill complete; R23 not clean/unreviewed",
+    "decision": "authorize docs R23 batch now (24 files; R23 CI/backfill final; D208-D210; task-63; no R24+/closure/v43); R24 batch later",
+    "r24": "WIP check.rs only; no report/commit; not reviewed",
+    "docs": "WIP HTML 344,296/5556026d; archive 25; commit R23 batch now; R24 later"
   }
 }
