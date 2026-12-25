@@ -262,3 +262,7 @@ powershell -NoProfile -ExecutionPolicy Bypass -File scripts\contract-all.ps1 -Ch
 ## 0.22 D210 / verify `ab50b797` 追加（task-81 后续批 WIP；2026-12-25 18:3x）
 
 - R23 真新 FN 3=R1f/R2c/R2d；R2b 回归；R9/R10 保持拒（R10 Rust rc0 隐式重借用，Man 保守）；R1b/R2e/R2f/R7 允；Rust 5 拒+5 允；矩阵 55×R18–R23=330/330；R-12 11/11；R23–R28 回归；B7 54/54；R23 CI `51768314744` success（4/4；仅 ci）；回填 `1866879a`；R23 CI/回填完成；R24 待；IR-63/64/65/66/67 OPEN/v42；不预判 v43；不发布/P0 不 waiver/L2；GL-07 未关闭。
+
+## 0.23 D212/D213/D214 状态注（task-84；2026-12-25 18:4x；契约未重跑；GL-07 未关闭）
+
+- **P29 `bfd6d234` 已落库；independent_commit=P29；task-77 完成**；**IR-63/64/65/66/67 → CLOSED_BY_REVIEW**；**v43 67/OPEN 7（P0 3；P2 4）；closed 52（51+CWL 1）；FIXED 4/PARTIAL 4；P0 29/26 闭**；B7 23/40=57.5%；R23 未 clean/未独立复核；不预判 v44；R24–R28 另派 P30（R24 仅 check.rs+borrow_soundness WIP）；不发布/P0 不 waiver/L2；GL-07 未关闭。
