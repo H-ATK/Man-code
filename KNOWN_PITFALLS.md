@@ -159,6 +159,14 @@
 - **回归**：`crates/lanc/tests/const_array_len.rs`（17 负例）、`crates/lanc/tests/const_len_expr.rs`（表达式正例 + 22 负例）、`l-types` 单测、`const_eval_ops.rs`/`const_eval_float_cast.rs`（共享语义）、`grammar_contract`（G-S-27..30）。
 - **证据**：`docs/l9.5/gl-11a-const-array-len-2026-12-19.md`、`docs/l9.5/gl-11a-const-len-expr-2026-12-19.md`、21 §253/§254。
 
+## P-219（B7-R26，新 P0 候选/IR-70 候选）：`vec_push(p, v)` 把含 &mut 的聚合/嵌套 Vec 搬进 Vec p 时元素事实未重挂
+- **缺陷（FN；rustc E0506）**：C1 `Vec<Vec<&mut i64>>`：`vec_push(v,&mut z1); vec_push(p,v); z1=5; vec_push(p,v2)` 旧 exit 0；C3 `Vec<WRV>`（`WRV{v:Vec<&mut i64>}`）：`vec_push(p, WRV(v)); z1=5; vec_push(p, WRV(v2))` 旧 exit 0；根因：vec_push 搬入聚合/Vec 含 &mut，元素事实 holder 仍在 v/临时，移动后随 v 结束，p 未继承（R23/R24 重挂未覆盖 VecPush value 源）。
+- **修**：R23 moved/derived 扫描新增 `Rvalue::VecPush{vec,value}`：容器 vec 空投影且为 Vec → 取 value 源集合（moved[arg]∪{arg}），holder∈源的事实改挂到 p（ancestors.push；derived.insert(p)；重算 holder_base；moved[p] 并入）；p 未使用/已死按 NLL 放行。
+- **保持/允许**：C4 `Vec<WR>` 拒（R2 既有）；B2/B3 `O2(WRV)`+vec_get 拒；B9 拒；A2 `Vec<Vec>` p 未使用后 z1=5 允；C7 `Vec<WR>` p 未使用允；D1 `Vec<Vec>` p 在 z1 前已死允；D2 `Vec<WRV>` p 未使用允；A4 `O2(WRV)` 未使用、B7 `EO::A(O2(WRV))` 未使用允；C6 `vec_get(p,0)` 元素非 Copy → 报错不支持（记录）。
+- **坑**：① `vec_push` MIR 的 place 是 `()` 临时，容器在 `Rvalue::VecPush.vec`（不是 def）→ 目标用 vec.local；② value 源集合需含 moved[arg]（`WRV(v)` 的 v）；③ 仅 vec 空投影；④ 不误杀 p 未使用/已死（A2/C7/D1/D2）；⑤ 计数：borrow 95→96、tests 1828、snapshot 1832/6/1826/1828、B2 96、manifest 1828。
+- **测试**：`vec_push_aggregate_containing_mut_alias_rejected`（4 拒+4 允：C1/C3/C4/B3 拒；A2/C7/D1/D2 允）；borrow 96/96；checks ref 32/vec_ 38；16 套件全绿；R-12 11/11（sha `B4A2197B…`）；示例 19 正确；clippy 通过；evidence OK。
+- **位置**：`crates/l-borrow/src/check.rs`（R23 moved 扫描 + VecPush 重挂）；`crates/lanc/tests/borrow_soundness.rs`；证据 `docs/l9.5/ir-70-r26-vec-push-aggregate-mut-rehome-2026-12-25.md`；21 §455；B7 台账 R26。**IR-70 候选待 Lead 登记/P30；IR-68/IR-69 候选；IR-63..67 CLOSED_BY_REVIEW（P29 `bfd6d234`；D214）；v43 67/OPEN 7（P0 3；P2 4）；closed 52；FIXED 4/PARTIAL 4；P0 29/26 闭**；R24–R28 → P30；R23–R28/B7-R1..R26 不进 C+4。
+
 ## P-218（B7-R25，新 P0 候选/IR-69 候选）：枚举 payload 派生的嵌套 WRV + vec_get 元素引用事实代理（R24 残留 S2b/Q1 修复）
 - **缺陷（FN；rustc E0506）**：`enum EW3{A(WRV),B(WRV)}`（`WRV{v:Vec<&mut i64>}`）取 w 后 `q=&mut *vec_get(w.v,1)`：Q1 `z1=5`（兄弟根）、Q2 `q=vec_get(w.v,0); z1=5`（同元素根）、Q7 `z2=5`（所借元素根）旧 exit 0（FN）；根因：vecget 临时根容器=派生聚合、扫描快照空 → R24 仅把 q 事实 root 改挂 w；写 z1/z2 不命中，w 根事实在 q 借期间随 w NLL 释放。
 - **修**：R24 vecget 后处理处，按容器 w 的当前元素根（holder==w 且 root!=w）为 q 追加**代理事实** root=z1/z2、holder=q、祖先含 w（**仅多元素根**；单根由 R23 第二段改挂，避免重复事实产生 `&mut y` 多余自冲突）；登记到 q 所在 `stmt_new`。

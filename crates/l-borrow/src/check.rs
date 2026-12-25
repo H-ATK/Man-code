@@ -3056,6 +3056,64 @@ fn check_fn(f: &MirFn, types: &TypeTable, diags: &mut Vec<Diagnostic>) {
                     let e = moved.entry(def).or_default();
                     e.extend(sources);
                 }
+                // B7-R26：**`vec_push(p, v)` 把含 &mut 的聚合/Vec 搬进 Vec p**——元素事实 holder 仍在 v（或临时），
+                // 移动后随 v 结束；p 未继承 → `Vec<Vec<&mut>>`/`Vec<WRV>` push 后写被借根漏报（C1/C3 旧允 FN；
+                // rustc E0506）。按 value 源集合把 holder 重挂到容器 p（derived+holder_base）；p 未使用/死后按 NLL 放行
+                //（A2/C7 允）；`Vec<WR>`（C4）保持 R2 既有元素事实。
+                if let Rvalue::VecPush { vec, value: op, .. } = value {
+                    if vec.projections.is_empty() {
+                        let target = vec.local.0;
+                        let mut srcs: std::collections::BTreeSet<u32> =
+                            std::collections::BTreeSet::new();
+                        if let Some(vp) = operand_place(op) {
+                            srcs.insert(vp.local.0);
+                            if vp.projections.is_empty() {
+                                if let Some(ms) = moved.get(&vp.local.0) {
+                                    srcs.extend(ms.iter().copied());
+                                }
+                            }
+                        }
+                        if !srcs.is_empty() && local_is_vec(f, types, target) {
+                            let mut moved_any = false;
+                            for fc in facts.iter_mut() {
+                                if let Some(h) = fc.holder {
+                                    if srcs.contains(&h) {
+                                        fc.holder = Some(target);
+                                        fc.ancestors.push(h);
+                                        moved_any = true;
+                                    }
+                                }
+                            }
+                            if moved_any {
+                                derived.insert(target);
+                                let mut uniq: Option<(u32, Vec<Segment>)> = None;
+                                let mut multi = false;
+                                for fc in facts.iter() {
+                                    if fc.holder == Some(target) {
+                                        match &uniq {
+                                            None => uniq = Some((fc.root, fc.path.clone())),
+                                            Some((r, pth)) if *r == fc.root && *pth == fc.path => {}
+                                            Some(_) => multi = true,
+                                        }
+                                    }
+                                }
+                                let rb = if multi {
+                                    None
+                                } else {
+                                    uniq.map(|(root, path)| RefBase {
+                                        root,
+                                        path,
+                                        ancestors: Vec::new(),
+                                        base_mut: true,
+                                    })
+                                };
+                                holder_base.insert(target, rb);
+                            }
+                            let e = moved.entry(target).or_default();
+                            e.extend(srcs);
+                        }
+                    }
+                }
                 if let Rvalue::Use(p) = value {
                     if p.projections.is_empty()
                         && derived.contains(&p.local.0)

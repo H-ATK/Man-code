@@ -4146,3 +4146,77 @@ fn enum_payload_nested_wrv_vecget_root_write_rejected() {
         &format!("{st}fn main() i64 {{\n{head}    let q: &mut i64 = &mut *vec_get(w.v, 0usize)\n    *q = 7i64\n    z2 = 5i64\n    return 0\n}}\n"),
     );
 }
+
+// ---------------------------------------------------------------- B7-R26：`vec_push(p, v)` 把含 &mut 的聚合/嵌套 Vec 搬进 Vec p（元素事实未重挂）
+/// B7-R26（B7 二十六轮；R25 `d8245cf9` 代码；rustc 1.100.1：E0506 拒）：
+/// **`Vec<T>` 的 T = `Vec<&mut i64>` 或含 `Vec<&mut i64>` 的 struct（`WRV`）**：`vec_push(p, v)` 把含 &mut 的聚合搬进 p；
+/// 元素事实 holder 仍在 v/临时，移动后随 v 结束，p 未继承 → 写被借根漏报：
+/// - C1 `Vec<Vec<&mut i64>>`：`vec_push(v,&mut z1); vec_push(p,v); z1=5; vec_push(p,v2)`（p 之后仍用）旧 exit 0（FN；E0506）；
+/// - C3 `Vec<WRV>`：`vec_push(p, WRV(v)); z1=5; 再 vec_push(p, WRV(v2))` 旧 exit 0（FN；E0506）；
+///
+/// 修（R23 moved/derived 扫描新增 `Rvalue::VecPush`）：按 value 源集合（`moved[arg]∪{arg}`）把 holder 重挂到容器 p
+/// （`derived.insert(p)`；重算 holder_base；`moved[p]` 并入源）；p 未使用/在 z1 写前已死 → 按 NLL 放行（A2/C7/D1/D2 允）。
+///
+/// 保持：C4 `Vec<WR>`（R2 既有元素事实）、B2/B3 `O2(WRV)` + `vec_get`（R24/R25 既有）仍拒。
+///
+/// 允许：A2 `Vec<Vec>` p 未使用后 z1=5；C7 `Vec<WR>` p 未使用；D1 `Vec<Vec>` p 在 z1 写前已死；D2 `Vec<WRV>` p 未使用
+/// （均 Rust 允）。
+#[test]
+fn vec_push_aggregate_containing_mut_alias_rejected() {
+    let rej = |name: &str, src: &str, needle: &str| {
+        let s = format!("{HEADER}\n{src}");
+        let (ok, err) = check(name, &s);
+        assert!(!ok, "[{name}] 应被拒绝：\n{s}");
+        assert!(
+            err.contains("E-BORROW-CONFLICT") && err.contains(needle),
+            "[{name}] 应含 E-BORROW-CONFLICT/{needle}：{err}"
+        );
+    };
+    let acc = |name: &str, src: &str| {
+        let s = format!("{HEADER}\n{src}");
+        let (ok, err) = check(name, &s);
+        assert!(ok, "[{name}] 不应被拒绝：{err}\n{s}");
+    };
+    let st = "struct WR {\n    r: &mut i64\n}\nstruct WRV {\n    v: Vec<&mut i64>\n}\nstruct O2 {\n    w: WRV\n}\n";
+    // C1：Vec<Vec<&mut>>；p 在 z1=5 之后仍用（second push）→ 拒
+    rej(
+        "b7r26_vecvec_push_root_write",
+        &format!("{st}fn main() i64 {{\n    let mut z1: i64 = 3i64\n    let mut y: i64 = 5i64\n    let mut v: Vec<&mut i64> = vec_new()\n    vec_push(v, &mut z1)\n    let mut p: Vec<Vec<&mut i64>> = vec_new()\n    vec_push(p, v)\n    z1 = 5i64\n    let mut v2: Vec<&mut i64> = vec_new()\n    vec_push(v2, &mut y)\n    vec_push(p, v2)\n    return 0\n}}\n"),
+        "z1",
+    );
+    // C3：Vec<WRV>；p 在 z1=5 之后仍用 → 拒
+    rej(
+        "b7r26_vec_wrv_push_root_write",
+        &format!("{st}fn main() i64 {{\n    let mut z1: i64 = 3i64\n    let mut y: i64 = 5i64\n    let mut v: Vec<&mut i64> = vec_new()\n    vec_push(v, &mut z1)\n    let mut p: Vec<WRV> = vec_new()\n    vec_push(p, WRV(v))\n    z1 = 5i64\n    let mut v2: Vec<&mut i64> = vec_new()\n    vec_push(v2, &mut y)\n    vec_push(p, WRV(v2))\n    return 0\n}}\n"),
+        "z1",
+    );
+    // C4：Vec<WR>；WR(&mut z1) 入 Vec 后 z1=5 while p live → 拒（R2 既有保持）
+    rej(
+        "b7r26_vec_wr_push_root_write",
+        &format!("{st}fn main() i64 {{\n    let mut z1: i64 = 3i64\n    let mut y: i64 = 5i64\n    let mut p: Vec<WR> = vec_new()\n    vec_push(p, WR(&mut z1))\n    z1 = 5i64\n    vec_push(p, WR(&mut y))\n    return 0\n}}\n"),
+        "z1",
+    );
+    // B3：O2(WRV(v)) 后 vec_get(o.w.v,0) 取 q；z1=5 while q live → 拒（R24/R25 既有保持）
+    rej(
+        "b7r26_o2_wrv_vecget_root_write",
+        &format!("{st}fn main() i64 {{\n    let mut z1: i64 = 3i64\n    let mut v: Vec<&mut i64> = vec_new()\n    vec_push(v, &mut z1)\n    let o = O2(WRV(v))\n    let q: &mut i64 = &mut *vec_get(o.w.v, 0usize)\n    z1 = 5i64\n    *q = 7i64\n    return 0\n}}\n"),
+        "z1",
+    );
+    // 允许：A2 p 未使用；C7 Vec<WR> p 未使用；D1 p 在 z1 前已死；D2 Vec<WRV> p 未使用
+    acc(
+        "b7r26_vecvec_p_unused_allowed",
+        &format!("{st}fn main() i64 {{\n    let mut z1: i64 = 3i64\n    let mut v: Vec<&mut i64> = vec_new()\n    vec_push(v, &mut z1)\n    let mut p: Vec<Vec<&mut i64>> = vec_new()\n    vec_push(p, v)\n    z1 = 5i64\n    return 0\n}}\n"),
+    );
+    acc(
+        "b7r26_vec_wr_p_unused_allowed",
+        &format!("{st}fn main() i64 {{\n    let mut z1: i64 = 3i64\n    let mut p: Vec<WR> = vec_new()\n    vec_push(p, WR(&mut z1))\n    z1 = 5i64\n    return 0\n}}\n"),
+    );
+    acc(
+        "b7r26_vecvec_p_dead_before_root_allowed",
+        &format!("{st}fn main() i64 {{\n    let mut z1: i64 = 3i64\n    let mut y: i64 = 5i64\n    let mut v: Vec<&mut i64> = vec_new()\n    vec_push(v, &mut z1)\n    let mut p: Vec<Vec<&mut i64>> = vec_new()\n    vec_push(p, v)\n    let mut v2: Vec<&mut i64> = vec_new()\n    vec_push(v2, &mut y)\n    vec_push(p, v2)\n    z1 = 5i64\n    return 0\n}}\n"),
+    );
+    acc(
+        "b7r26_vec_wrv_p_unused_allowed",
+        &format!("{st}fn main() i64 {{\n    let mut z1: i64 = 3i64\n    let mut v: Vec<&mut i64> = vec_new()\n    vec_push(v, &mut z1)\n    let mut p: Vec<WRV> = vec_new()\n    vec_push(p, WRV(v))\n    z1 = 5i64\n    return 0\n}}\n"),
+    );
+}
