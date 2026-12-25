@@ -1,6 +1,6 @@
 # B7-R25（新发现 P0 候选，暂记 **IR-69 候选**，待 Lead 登记/P30 复核）：枚举 payload 派生的嵌套 `WRV` + `vec_get` 元素引用事实代理（R24 残留 S2b/Q1 修复）（2026-12-25）
 
-> **状态**：实现/测试完成；门/CI 回填 §5；**IR-63/64/65/66/67 → CLOSED_BY_REVIEW（P29 `bfd6d234`；D212/D214）；v43 67/OPEN 7（P0 3：IR-01/02/03；P2 4：IR-28/29/35/38）；closed 52（51+CWL 1）；FIXED 4/PARTIAL 4；P0 29/26 闭**；**IR-68 候选（R24；待 Lead 登记/P30）**；**IR-69 候选（B7-R25）待 Lead 登记与 P30 复核（不自行定号/不自行关闭；P0 不 waiver）**；**R25 未独立复核**；**D206 恢复**（B7 R25–R40；R24–R28 → P30）；D178 C+4 冻结/暂不做 C+5；R23–R28/B7-R1..R25 不进 C+4；**D179/D180**；无发布；P0 不 waiver；L2；Gate-L 未过；1.0 未完成。**范围**：`crates/l-borrow/src/check.rs` + `crates/lanc/tests/borrow_soundness.rs`；测试 **1826→1827**；`borrow_soundness` 94→**95**；`checks` 406 不变；诊断码 102。
+> **状态**：实现/测试完成；门/CI 回填 §5；**IR-63/64/65/66/67 → CLOSED_BY_REVIEW（P29 `bfd6d234`；D212/D214）；v43 67/OPEN 7（P0 3：IR-01/02/03；P2 4：IR-28/29/35/38）；closed 52（51+CWL 1）；FIXED 4/PARTIAL 4；P0 29/26 闭**；**IR-68 候选（R24；待 Lead 登记/P30）**；**IR-69 候选（B7-R25）：`d8245cf9` 提交/门 819.1s/1827/CI `51778422827` success/回填；待 Lead 登记与 P30 复核（不自行定号/不自行关闭；P0 不 waiver；v43 67/OPEN 7；closed 52；FIXED 4/PARTIAL 4；P0 29/26 闭）**；**R25 未 clean/未独立复核**；R26 待；**D206 恢复**（B7 R25–R40；R24–R28 → P30）；D178 C+4 冻结/暂不做 C+5；R23–R28/B7-R1..R25 不进 C+4；**D179/D180**；无发布；P0 不 waiver；L2；Gate-L 未过；1.0 未完成。**范围**：`crates/l-borrow/src/check.rs` + `crates/lanc/tests/borrow_soundness.rs`；测试 **1826→1827**；`borrow_soundness` 94→**95**；`checks` 406 不变；诊断码 102。
 
 ## 1. 缺陷（B7-R25；R24 `b5a4e039` 代码；补齐 R24 残留 **S2b**；rustc 1.100.1 拒）
 ```man
@@ -44,8 +44,8 @@ z1 = 5i64                          // Q1：q 活（且随后 *q=7）→ rustc E0
 
 ## 5. 全量门/CI（回填）
 - 全量门：**通过：尝试1 `19:18:32–19:32:11`（819.1s ≈13.7min；exit 0；1827 passed / 0 failed / 6 ignored / 146 行；QEMU 8/8 PASS；TOTAL 34 passed / 0 failed；`QUALITY GATE PASSED`；`EVIDENCE COUNTS OK`；docs Step PASS（warn=1）；孤儿 0）**；开跑 HEAD `d3a95651`；窗内无提交（HEAD 恒定）；B7-R25 只跑 CI。
-- CI（回填）：B7 起仅 `ci`（`release.yml` 已停 `56b9f52b`；D121–D138 发布冻结）；无发布；P0 不 waiver；L2。
-- **IR-63/64/65/66/67 → CLOSED_BY_REVIEW（P29 `bfd6d234`；D212/D214）；v43 67/OPEN 7（P0 3：IR-01/02/03；P2 4：IR-28/29/35/38）；closed 52（51+CWL 1）；FIXED 4/PARTIAL 4；P0 29/26 闭**；**IR-68 候选（R24）**、**IR-69 候选（R25）待 Lead 登记/P30**；IR-48..62 CLOSED（P27 `b4dd78e5`/D190/v38）；IR-47 CLOSED（P26 `80d14220`/v36）；P0 不 waiver。
+- CI：**`d8245cf9` CI run `51778422827` = completed/success（仅 `ci`；4 job 全绿：linux-full、windows-latest、ubuntu-24.04-arm、ubuntu-latest；release 未触发——D121–D138 发布冻结）**；**R25 CI/回填完成**；B7 起仅 `ci`（`release.yml` 已停 `56b9f52b`；D121–D138 发布冻结）；无发布；P0 不 waiver；L2。
+- **IR-63/64/65/66/67 → CLOSED_BY_REVIEW（P29 `bfd6d234`；D212/D214）；v43 67/OPEN 7（P0 3：IR-01/02/03；P2 4：IR-28/29/35/38）；closed 52（51+CWL 1）；FIXED 4/PARTIAL 4；P0 29/26 闭**；**IR-68 候选（R24）**、**IR-69 候选（R25；`d8245cf9` 门 819.1s/1827/CI `51778422827` success/回填；待 Lead 登记/P30）**；IR-48..62 CLOSED（P27 `b4dd78e5`/D190/v38）；IR-47 CLOSED（P26 `80d14220`/v36）；P0 不 waiver。
 - **D206 恢复**；**D214** P29 落库；**D178** C+4 冻结/暂不做 C+5；R23–R28/B7-R1..R25 不进 C+4；C+3/C+2 未动；R20 HOLD；**D179/D180**；无发布；L2。
 
 ## 6. 边界（诚实）
