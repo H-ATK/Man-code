@@ -11,7 +11,8 @@
 | 轮 | 日期 | 主题/提交 | 门 | CI | 状态 |
 |---|---|---|---|---|---|
 | B8-R1 | 2026-12-25 | **新 P0 候选 IR-73：`&mut` 引用参数多实参别名未检（R1 `two(a,a)` / P16 `apply_mut` 内 `f(a,a)`）**；早退放宽 + Call 参数 direct/read + 两阶段豁免；R29 残留已收（T1 `sh2(a,*a)` FP 修）；borrow 99→**100**；测试 1832；**门尝试1 通过 `22:49:05–23:04:50`（937.3s；1832/0/6/146；QEMU 8/8；PASSED；evidence OK；孤儿 0；TOTAL 34/34；开跑 `d8227738`；窗内无提交）** | 见证据；**门绿/CI success；R1 回填** | ✅ 门绿/CI success | `d8227738` + `99f4a573`（CI 回填） |
-| B8-R2–R40 | — | 待续 | — | — | — |
+| B8-R2 | 2026-12-26 | **新 P0 候选 IR-74：闭包捕获含 `&mut` 聚合（`WR`/`O`/`WR2`）根窗口未检（C1/C2/C4/C7/C12）**；`agg_roots` + env 同根（含聚合）+ q 定义 `Ref|Aggregate`；R28 边界收口；borrow 100→**101**；测试 1833；**门/CI 待回填** | 见证据；全量门（回填） | ⏳ 门中/待回填 | 待提交 |
+| B8-R3–R40 | — | 待续 | — | — | — |
 
 ## 接续（B7 尾声 → B8）
 - B7-R29 收口：`8275d8d7` + 回填 `2acacf4b`；R29 = R27/IR-71 近似修正（间接/闭包形参种类 FP 修复；不新增 IR）；R30 候选 = R1 `two(a,a)` / P16 `f(a,a)`（`&mut` 引用参数多实参别名 FN）→ **B8-R1 主题**。
@@ -27,3 +28,11 @@
 - **文档/证据**：`ir-73-r1-ref-param-call-alias-2026-12-25.md`、P-224、P-223 交叉、21 §459、B8 台账 R1、17/三环 B8-R1、HANDOFF、manifest、B2 同步；B7-R29 报告改名 `b7-r29-indirect-closure-formal-params-2026-12-25.md`。
 - **全量门/CI**：**通过：尝试1 `22:49:05–23:04:50`（937.3s ≈15.6min；exit 0；1832 passed / 0 failed / 6 ignored / 146 行；QEMU 8/8 PASS；TOTAL 34 passed / 0 failed；`QUALITY GATE PASSED`；`EVIDENCE COUNTS OK`；docs Step PASS（warn=2）；孤儿 0）**；开跑 HEAD `d8227738`；门期间无提交；B8-R1 只跑 CI。
 - **CI**：**代码 `d8227738` CI run `51802269662` = completed/success（4/4：linux-full、windows-latest、ubuntu-24.04-arm、ubuntu-latest；仅 `ci`）**；**门/回填提交 `99f4a573` CI run `51804273604` = completed/success（4/4；仅 `ci`）**；release 未触发（D121–D138 发布冻结）；**B8-R1 CI/回填完成**；**B8-R1 未 clean/未独立复核**；R2 待（B8 每轮自动继续）。
+
+## B8-R2（2026-12-26，B8 第二轮）— 新 P0 候选 IR-74：闭包捕获含 `&mut` 的聚合（`WR`/`O`/`WR2`）后，闭包存活期间写/读被借根未检；R28 边界收口
+- **触发**：B8-R1 `d8227738` 代码；C1 `w=WR(&mut z1); c=||*w.r=7; z1=5; c(0)`、C2 读闭包、C4 嵌套 `O(WR)`、C7 `z1=5` 在 `w` 定义后捕获前、C12 闭包同时写 z1 与 *w.r（env 同根）旧 exit 0（FN；E0506/E0499）；WR2 多根同理；根因：R28 根窗口只对 `&mut` 引用局部求根，聚合 q 跳过；env 同根只查 ref 局部；q 定义只认 `Ref`。
+- **修**：`check_closure_mut_capture` 加 `agg_roots`（含 &mut 非 Vec 聚合根集合；字段 ref 传递 + 内层聚合递归）；env 同根用 roots_of（含聚合）→ C12 拒；捕获聚合 q 根集合=roots_of(q)；q 定义位置 `Ref|Aggregate`（C7）；窗口内任一 root 出现 uses/defs → 拒。
+- **验证**：新测试 `closure_captured_aggregate_mut_root_rejected`（4 拒+4 允：C1/C2/C4/C7；C3/A4/A2/A3）；`borrow_soundness` **101/101**（100→101）；method_receiver 9/9；nll_driver 3/3；closure_owned_capture 7/7；`checks` 406/0/1；17 套件全绿；R-12 **11/11**（sha `AA8E7161…`）；示例 19 正确；总测试 **1833**；checks 406 不变；clippy 通过；evidence OK（B2 101/checks 406）。
+- **状态**：**IR-74 候选（B8-R2）待 Lead 登记/P30**；**IR-68/69/70/71/72/73 候选**；B7 归档 29/40；B8 2/40=5%；R24–R28 批待 P30；**IR-63..67 CLOSED_BY_REVIEW（P29 `bfd6d234`；D214）；v43 67/OPEN 7（P0 3；P2 4）；closed 52；FIXED 4/PARTIAL 4；P0 29/26 闭**；D178 C+4 冻结；B7-R1..R29/B8-R1..R2 不进 C+4；D179/D180；R20 HOLD；GAP-03/GL-11c/GAP-07/25 仍 OPEN；不预判 v44；无发布；L2；B8-R2 未独立复核。
+- **文档/证据**：`ir-74-r2-closure-captured-aggregate-mut-root-2026-12-26.md`、P-225、P-222 交叉、21 §460、B8 台账 R2、17/三环 B8-R2、HANDOFF、manifest、B2 同步。
+- **全量门/CI**：（回填）。

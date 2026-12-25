@@ -380,6 +380,65 @@ fn check_closure_mut_capture(f: &MirFn, types: &TypeTable, diags: &mut Vec<Diagn
             }
         }
     }
+    // B8-R2：**含 &mut 的聚合**（`w = WR(&mut z1)` / `o = O(WR(&mut z1))` / `WR2(&mut z1,&mut z2)`）→ 全部根集合；
+    // 闭包捕获 w/o 时，根写/读在闭包存活窗口内也要拒（R28 只追 `&mut` 引用局部，C1/C2/C4/C7 旧允 FN；C12 env 同根）。
+    let mut agg_roots: HashMap<u32, Vec<u32>> = HashMap::new();
+    let resolve_root = |mut x: u32| -> u32 {
+        let mut seen: Vec<u32> = Vec::new();
+        while let Some(&n) = ref_root.get(&x) {
+            if seen.contains(&x) || n == x {
+                break;
+            }
+            seen.push(x);
+            x = n;
+        }
+        x
+    };
+    for block in &f.blocks {
+        for stmt in &block.stmts {
+            if let Statement::Assign {
+                place,
+                value: Rvalue::Aggregate { ty, fields },
+            } = stmt
+            {
+                if !place.projections.is_empty()
+                    || !ty_contains_mut_ref(types, *ty, 0)
+                    || ty_contains_vec(types, *ty, 0)
+                {
+                    continue;
+                }
+                let mut rs: Vec<u32> = Vec::new();
+                for fld in fields {
+                    if let Some(p) = operand_place(fld) {
+                        if let Some(&r) = ref_root.get(&p.local.0) {
+                            let rr = resolve_root(r);
+                            if !rs.contains(&rr) {
+                                rs.push(rr);
+                            }
+                        } else if let Some(v) = agg_roots.get(&p.local.0) {
+                            for r in v {
+                                if !rs.contains(r) {
+                                    rs.push(*r);
+                                }
+                            }
+                        }
+                    }
+                }
+                if !rs.is_empty() {
+                    agg_roots.insert(place.local.0, rs);
+                }
+            }
+        }
+    }
+    let roots_of = |l: u32| -> Vec<u32> {
+        if let Some(v) = agg_roots.get(&l) {
+            v.clone()
+        } else if ref_root.contains_key(&l) {
+            vec![resolve_root(l)]
+        } else {
+            Vec::new()
+        }
+    };
     // ① env 内层聚合 temp → 捕获的具名 &mut 局部 (local, name)
     let mut env_of: HashMap<u32, Vec<(u32, String)>> = HashMap::new();
     let mut env_stmt: HashMap<u32, (usize, usize)> = HashMap::new();
@@ -403,8 +462,8 @@ fn check_closure_mut_capture(f: &MirFn, types: &TypeTable, diags: &mut Vec<Diagn
             let mut roots: Vec<u32> = Vec::new();
             for fld in fields {
                 if let Some(p) = operand_place(fld) {
-                    if let Some(r) = ref_root.get(&p.local.0) {
-                        roots.push(*r);
+                    for r in roots_of(p.local.0) {
+                        roots.push(r);
                     }
                 }
             }
@@ -414,10 +473,10 @@ fn check_closure_mut_capture(f: &MirFn, types: &TypeTable, diags: &mut Vec<Diagn
                     Diagnostic::error(
                         codes::BORROW_CONFLICT,
                         f.span,
-                        "闭包环境含多个指向同一处的 `&mut`（如同时捕获 `z1` 与 `r:&mut z1`）——会得到两个独占别名",
+                        "闭包环境含多个指向同一处的 `&mut`（如同时捕获 `z1` 与 `r:&mut z1`/含 `&mut` 的聚合）——会得到两个独占别名",
                     )
                     .with_help(
-                        "不要在同一闭包 env 里重复捕获同一处（同时捕获根与该根的 `&mut` 引用）；只捕获其一，或改用 `&mut *r` 显式重借用",
+                        "不要在同一闭包 env 里重复捕获同一处（同时捕获根与该根的 `&mut` 引用/含 `&mut` 聚合）；只捕获其一，或改用 `&mut *r` 显式重借用",
                     ),
                 );
             }
@@ -540,17 +599,9 @@ fn check_closure_mut_capture(f: &MirFn, types: &TypeTable, diags: &mut Vec<Diagn
     // N1 `r=&mut z1; c=||*r=7; z1=5; c(0)`、N2、N14 `r=&mut z1; z1=5; c=...`、N17 `r2=&mut *r` 两级、N18 循环内；
     // 允许：N5 闭包未使用后写根、N9/N9b 调用后写根（NLL，Rust 允）；N6/N7/N10/N13 既有拒保持；root 在 q 定义前写允。
     for (q, ((_cb, _cs), (eb, es), name, cl)) in &captured {
-        let Some(&direct) = ref_root.get(q) else {
+        let roots = roots_of(*q);
+        if roots.is_empty() {
             continue;
-        };
-        let mut root = direct;
-        let mut seen: Vec<u32> = Vec::new();
-        while let Some(&next) = ref_root.get(&root) {
-            if seen.contains(&root) || next == root {
-                break;
-            }
-            seen.push(root);
-            root = next;
         }
         let mut aliases: std::collections::BTreeSet<u32> = std::collections::BTreeSet::new();
         aliases.insert(*cl);
@@ -580,12 +631,9 @@ fn check_closure_mut_capture(f: &MirFn, types: &TypeTable, diags: &mut Vec<Diagn
         let mut start: (usize, usize) = (*eb, *es);
         for (bi, block) in f.blocks.iter().enumerate() {
             for (si, stmt) in block.stmts.iter().enumerate() {
-                if let Statement::Assign {
-                    place,
-                    value: Rvalue::Ref { .. },
-                } = stmt
-                {
-                    if place.projections.is_empty() && place.local.0 == *q {
+                if let Statement::Assign { place, value } = stmt {
+                    let is_def = matches!(value, Rvalue::Ref { .. } | Rvalue::Aggregate { .. });
+                    if is_def && place.projections.is_empty() && place.local.0 == *q {
                         start = (bi, si);
                     }
                 }
@@ -608,7 +656,7 @@ fn check_closure_mut_capture(f: &MirFn, types: &TypeTable, diags: &mut Vec<Diagn
                     continue;
                 }
                 let (uses, defs) = stmt_use_def(f, types, stmt);
-                if uses.contains(&root) || defs.contains(&root) {
+                if roots.iter().any(|r| uses.contains(r) || defs.contains(r)) {
                     bad = true;
                     break 'outer;
                 }
@@ -620,9 +668,17 @@ fn check_closure_mut_capture(f: &MirFn, types: &TypeTable, diags: &mut Vec<Diagn
                     codes::BORROW_CONFLICT,
                     f.span,
                     format!(
-                        "闭包捕获了 `{name}`（`&mut` 引用，根 `{}`）；闭包存活期间（含调用前）又被写/读 `{}`——闭包 env 持有该 `&mut` 别名",
-                        local_name(f, root),
-                        local_name(f, root)
+                        "闭包捕获了 `{name}`（含 `&mut` 的值/引用，根 {}）；闭包存活期间（含调用前）又被写/读 {}——闭包 env 持有该 `&mut` 别名",
+                        roots
+                            .iter()
+                            .map(|r| format!("`{}`", local_name(f, *r)))
+                            .collect::<Vec<_>>()
+                            .join("、"),
+                        roots
+                            .iter()
+                            .map(|r| format!("`{}`", local_name(f, *r)))
+                            .collect::<Vec<_>>()
+                            .join("、")
                     ),
                 )
                 .with_help(

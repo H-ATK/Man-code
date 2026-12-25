@@ -4523,3 +4523,80 @@ fn ref_param_call_alias_rejected() {
         &format!("{st}fn main() i64 {{\n    let mut z1: i64 = 3i64\n    return apply_sh(sh, &mut z1)\n}}\n"),
     );
 }
+
+// ---------------------------------------------------------------- B8-R2：闭包捕获含 &mut 的聚合（WR/O/WR2）后，闭包存活期间写/读被借根未检
+/// B8-R2（B8 第二轮；B8-R1 `d8227738` 代码；rustc 1.100.1：E0506/E0499 拒）：
+/// R28 的闭包根窗口只追 `&mut` **引用局部**（`r:&mut z1`）；闭包捕获**含 &mut 的聚合**（`w=WR(&mut z1)`、`o=O(WR(&mut z1))`、
+/// `WR2(&mut z1,&mut z2)`）时，根写/读在闭包存活窗口内未检（C1/C2/C4/C7 旧允 FN）；同时捕获 `z1` 与 `w` 时 env 同根未判（C12 旧允 FN）：
+/// - C1 `w=WR(&mut z1); c=||*w.r=7; z1=5; c(0)` → 旧 exit 0（FN；E0506）；
+/// - C2 `w=WR(&mut z1); c=||{ let x=*w.r; x+d }; z1=5; c(0)` → 旧 exit 0（FN；E0506）；
+/// - C4 `o=O(WR(&mut z1)); c=||*o.w.r=7; z1=5; c(0)`（嵌套聚合）→ 旧 exit 0（FN；E0506）；
+/// - C7 `w=WR(&mut z1); z1=5; c=||*w.r=7; c(0)`（捕获前、聚合定义后写根）→ 旧 exit 0（FN；E0506）；
+/// - C12 `w=WR(&mut z1); c=||{ z1=5; *w.r=7 }; c(0)`（env 同根：z1 + w）→ 旧 exit 0（FN；E0499）。
+///
+/// 修（`check_closure_mut_capture`）：① 聚合根表 `agg_roots`（`WR`/`O`/`WR2` 归一化为根集合；嵌套递归；`&mut` 引用传递解析）；
+/// ② env 字段根重复用 `roots_of`（含聚合）→ 拒（C12）；③ 捕获的聚合 q 的根集合 = `roots_of(q)`；q 定义位置改为 `Ref|Aggregate`
+/// 定义语句（C7）；窗口（定义后、闭包最后一次使用前）内任一 root 出现在 uses/defs → 拒（C1/C2/C4/C7；WR2 任一）。
+///
+/// 保持：C8/C11（捕获后再用 w）拒；C3/A4（调用后写根）、A2（w 定义前写根）、A3（w 未被捕获，调用后写根）允。
+///
+/// 边界：含 `&mut` 的 **Vec** 聚合（`Vec<&mut T>`）仍按 R15 排除（不追根）；共享聚合（`&i64` 字段）不追；逃逸窗口近似。
+#[test]
+fn closure_captured_aggregate_mut_root_rejected() {
+    let rej = |name: &str, src: &str, needle: &str| {
+        let s = format!("{HEADER}\n{src}");
+        let (ok, err) = check(name, &s);
+        assert!(!ok, "[{name}] 应被拒绝：\n{s}");
+        assert!(
+            err.contains("E-BORROW-CONFLICT") && err.contains(needle),
+            "[{name}] 应含 E-BORROW-CONFLICT/{needle}：{err}"
+        );
+    };
+    let acc = |name: &str, src: &str| {
+        let s = format!("{HEADER}\n{src}");
+        let (ok, err) = check(name, &s);
+        assert!(ok, "[{name}] 不应被拒绝：{err}\n{s}");
+    };
+    let st = "struct WR {\n    r: &mut i64\n}\nstruct O {\n    w: WR\n}\nstruct WR2 {\n    r: &mut i64,\n    s: &mut i64\n}\n";
+    // C1：WR 聚合捕获；调用前写根 → 拒
+    rej(
+        "b8r2_wr_closure_write_before_call",
+        &format!("{st}fn main() i64 {{\n    let mut z1: i64 = 3i64\n    let mut w: WR = WR(&mut z1)\n    let c = |d: i64| -> i64 {{\n        *w.r = 7i64\n        return d\n    }}\n    z1 = 5i64\n    let a = c(0i64)\n    return a\n}}\n"),
+        "z1",
+    );
+    // C2：WR 聚合捕获（闭包内读 *w.r）；调用前写根 → 拒
+    rej(
+        "b8r2_wr_closure_read_before_call",
+        &format!("{st}fn main() i64 {{\n    let mut z1: i64 = 3i64\n    let w: WR = WR(&mut z1)\n    let c = |d: i64| -> i64 {{\n        let x: i64 = *w.r\n        return x + d\n    }}\n    z1 = 5i64\n    let a = c(0i64)\n    return a\n}}\n"),
+        "z1",
+    );
+    // C4：嵌套 O(WR) 聚合捕获；调用前写根 → 拒
+    rej(
+        "b8r2_nested_aggregate_closure_before_call",
+        &format!("{st}fn main() i64 {{\n    let mut z1: i64 = 3i64\n    let mut o: O = O(WR(&mut z1))\n    let c = |d: i64| -> i64 {{\n        *o.w.r = 7i64\n        return d\n    }}\n    z1 = 5i64\n    let a = c(0i64)\n    return a\n}}\n"),
+        "z1",
+    );
+    // C7：聚合定义后、捕获前写根 → 拒
+    rej(
+        "b8r2_wr_write_before_capture",
+        &format!("{st}fn main() i64 {{\n    let mut z1: i64 = 3i64\n    let mut w: WR = WR(&mut z1)\n    z1 = 5i64\n    let c = |d: i64| -> i64 {{\n        *w.r = 7i64\n        return d\n    }}\n    let a = c(0i64)\n    return a\n}}\n"),
+        "z1",
+    );
+    // 允许：C3 调用后写根；A4 读闭包调用后写根；A2 w 定义前写根；A3 w 未被捕获、调用后写根
+    acc(
+        "b8r2_wr_closure_call_then_write_allowed",
+        &format!("{st}fn main() i64 {{\n    let mut z1: i64 = 3i64\n    let mut w: WR = WR(&mut z1)\n    let c = |d: i64| -> i64 {{\n        *w.r = 7i64\n        return d\n    }}\n    let a = c(0i64)\n    z1 = 5i64\n    return a + z1\n}}\n"),
+    );
+    acc(
+        "b8r2_wr_read_closure_call_then_write_allowed",
+        &format!("{st}fn main() i64 {{\n    let mut z1: i64 = 3i64\n    let w: WR = WR(&mut z1)\n    let c = |d: i64| -> i64 {{\n        let x: i64 = *w.r\n        return x + d\n    }}\n    let a = c(0i64)\n    z1 = 5i64\n    return a + z1\n}}\n"),
+    );
+    acc(
+        "b8r2_write_before_wr_creation_allowed",
+        &format!("{st}fn main() i64 {{\n    let mut z1: i64 = 3i64\n    z1 = 5i64\n    let mut w: WR = WR(&mut z1)\n    let c = |d: i64| -> i64 {{\n        *w.r = 7i64\n        return d\n    }}\n    let a = c(0i64)\n    return a\n}}\n"),
+    );
+    acc(
+        "b8r2_wr_not_captured_call_then_write_allowed",
+        &format!("{st}fn main() i64 {{\n    let mut z1: i64 = 3i64\n    let w: WR = WR(&mut z1)\n    let c = |d: i64| -> i64 {{ return d + 1i64 }}\n    let a = c(0i64)\n    z1 = 5i64\n    return a + z1\n}}\n"),
+    );
+}

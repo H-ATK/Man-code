@@ -159,6 +159,14 @@
 - **回归**：`crates/lanc/tests/const_array_len.rs`（17 负例）、`crates/lanc/tests/const_len_expr.rs`（表达式正例 + 22 负例）、`l-types` 单测、`const_eval_ops.rs`/`const_eval_float_cast.rs`（共享语义）、`grammar_contract`（G-S-27..30）。
 - **证据**：`docs/l9.5/gl-11a-const-array-len-2026-12-19.md`、`docs/l9.5/gl-11a-const-len-expr-2026-12-19.md`、21 §253/§254。
 
+## P-225（B8-R2，新 P0 候选/IR-74 候选）：闭包捕获含 `&mut` 的聚合（`WR`/`O`/`WR2`）后，闭包存活期间写/读被借根未检
+- **缺陷（FN；rustc E0506/E0499）**：C1 `w=WR(&mut z1); c=||*w.r=7; z1=5; c(0)`、C2 读闭包、C4 嵌套 `O(WR)`, C7 `z1=5` 在 `w` 定义后捕获前、C12 闭包同时写 `z1` 与 `*w.r`（env 同根）旧 exit 0；WR2 多根同理；根因：R28 根窗口只对 `&mut` 引用局部（`ref_root`）求根，聚合 q 不在表内→跳过；env 同根只查 ref 局部；q 定义只认 `Ref` 语句（C7 起点错）。
+- **修**（`check_closure_mut_capture`）：① `agg_roots`: 含 &mut 非 Vec 聚合的根集合（字段 ref_root 传递解析 + 内层 agg_roots 递归；WR/O/WR2）；② env 字段根重复用 `roots_of`（含聚合）→ 拒（C12）；③ 捕获的聚合 q 根集合=`roots_of(q)`；q 定义位置改为 `Ref|Aggregate`（C7）；窗口（定义后、闭包最后使用前）内任一 root 出现 uses/defs → 拒（C1/C2/C4/C7；WR2 任一）。
+- **保持/允许**：C8/C11（捕获后再用 w）拒；C3/A4 调用后写根、A2 定义前写根、A3 w 未捕获调用后写根 允。
+- **坑**：① `roots_of` 对聚合返回多根（WR2），窗口任一命中即拒；② env 同根含临时 ref（`_x=ref mut z1`）与聚合 w；③ 聚合定义按语句顺序递归（内层先建）；④ `Vec<&mut T>` 聚合仍排除（R15 不捕获）；共享聚合不追；⑤ 计数：borrow 100→101、tests 1833、snapshot 1837/6/1831/1833、B2 101、manifest 1833。
+- **测试**：`closure_captured_aggregate_mut_root_rejected`（4 拒+4 允：C1/C2/C4/C7；C3/A4/A2/A3）；borrow 101/101；method_receiver 9/9；nll_driver 3/3；closure_owned_capture 7/7；checks 406/0/1；17 套件全绿；R-12 11/11（sha `AA8E7161…`）；示例 19 正确；clippy 通过；evidence OK。
+- **位置**：`crates/l-borrow/src/check.rs`（`check_closure_mut_capture` 扩聚合根）；`crates/lanc/tests/borrow_soundness.rs`；证据 `docs/l9.5/ir-74-r2-closure-captured-aggregate-mut-root-2026-12-26.md`；21 §460；B8 台账 R2。**IR-74 候选（B8-R2）待 Lead 登记/P30**；IR-68..73 候选；IR-63..67 CLOSED_BY_REVIEW（P29 `bfd6d234`；D214）；v43 67/OPEN 7（P0 3；P2 4）；closed 52；FIXED 4/PARTIAL 4；P0 29/26 闭；B8 2/40；R24–R28 批待 P30；不进 C+4。
+
 ## P-224（B8-R1，新 P0 候选/IR-73 候选）：`&mut` 引用参数多实参别名未检（`two(a,a)` / `apply_mut` 内 `f(a,a)`）
 - **缺陷（FN；rustc E0499）**：R1 `fn g(a:&mut i64){ two(a,a) }`、P16 `apply_mut(f: fn(&mut i64,&mut i64), a:&mut i64){ f(a,a) }` 旧 exit 0；根因：引用参数无 holder 事实（`param_base` 只收被 `&mut *a` 重借用的参数）+ `facts.is_empty()` 早退使无 Ref 事实函数不跑调用点检查；B7-R29 试修回退（未分直接参数/局部 r、未处理 `*a` 读、未放宽早退）。
 - **修**（`check.rs`）：① `facts.is_empty()` 早退放宽到「无 Ref/Fn/Closure 局部/参数」；② Call 实参：无投影 ref 局部优先 holder 事实（param base 时标 `arg_direct`）否则合成 root=局部 kind 按 `&mut`/`&`（仅函数参数标 direct）；有投影（`*a`/`a.f`/`o.b`）按根+投影读；③ 两两：`arg_direct` + 后续非引用读放行（Rust 两阶段）；同根两次直接参数 / 直接参数 vs 显式重借用 / 局部 r vs 读 仍拒。
@@ -183,6 +191,7 @@
 - **保持/允许**：N6（共享 r+闭包内写 z1）、N7（直接捕获写根）、N10（共享 r+调用前写根）、N13（两闭包同 &mut）拒；允许 N5 闭包未使用后写根、N9/N9b 调用后写根、N8 直接捕获调用后写根、N12 共享捕获调用后写根；root 在 q 定义前写允。
 - **坑**：① `captured` 元组加 closure 局部 `cl`（② 绑 place）；③ 别名链沿 `Use` 空投影传播；④ 窗口含 q 定义后、最后使用前（含多块按 (bi,si) 近似）；⑤ 捕获含 &mut 聚合（`w:WR`）根写未追；闭包逃逸窗口近似；⑥ 计数：borrow 97→98、tests 1830、snapshot 1834/6/1828/1830、B2 98、manifest 1830。
 - **测试**：`closure_captured_mut_ref_root_write_rejected`（4 拒+4 允：N1/N2/N14/N17；N5/N9/N8/N12）；borrow 98/98；closure_owned_capture 7/7；checks 406/0/1；16 套件全绿；R-12 11/11（sha `7122C080…`）；示例 19 正确；clippy 通过；evidence OK。
+- **B8-R2 已修（IR-74 候选）**：捕获含 `&mut` 的**聚合**（`WR`/`O`/`WR2`）根窗口与 env 同根（C1/C2/C4/C7/C12 拒；C3/A2/A3/A4 允）；`Vec<&mut T>` 聚合/共享聚合仍不追；详见 P-225/`ir-74-r2-closure-captured-aggregate-mut-root-2026-12-26.md`。
 - **位置**：`crates/l-borrow/src/check.rs`（`check_closure_mut_capture` 扩展）；`crates/lanc/tests/borrow_soundness.rs`；证据 `docs/l9.5/ir-72-r28-closure-captured-mut-ref-root-write-2026-12-25.md`；21 §457；B7 台账 R28。**IR-72 候选（R28 `16162997` 门 939.2s/1830/CI `51794124338` success/回填；待 Lead 登记/P30）；IR-68/69/70/71 候选；IR-63..67 CLOSED_BY_REVIEW（P29 `bfd6d234`；D214）；v43 67/OPEN 7（P0 3；P2 4）；closed 52；FIXED 4/PARTIAL 4；P0 29/26 闭**；R24–R28 → P30；R23–R28/B7-R1..R28 不进 C+4。
 
 ## P-221（B7-R27，新 P0 候选/IR-71 候选）：同一调用的多个实参别名未检（`two(&mut z1, &mut z1)` 等）
