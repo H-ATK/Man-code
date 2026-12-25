@@ -502,3 +502,12 @@
 - **门/CI/回填/范围**：R19 门 **08:54:09–09:13:13/1144.4s/1821/0/6/146+QEMU 8/8/TOTAL 34/0**（尝试1 通过；窗口含 Lead D190/token-slim/docs WIP；verify 未重跑）；**CI `51700005618` success**（4 job；仅 ci；release 未触发；`releases=[]`）；**回填 `6ae72c4c` docs-only**（8 文件）；crates 仅 `check.rs`+`borrow_soundness.rs`（2 文件 +136/-2；+1 测试；borrow 88→89；总 1820→1821）。
 - **P28 `92502d10` / D198：IR-63 保持 OPEN（P0）；不给 v40；v39 63/CLOSED 46/OPEN 8（P0 4：IR-01/02/03/63；P2 4）**；R20 必做 YD；**R20 WIP 未审、不属 task-75**；verify 不代签/不关闭；C+4 不含 R23–R28/B7 R1–R19、冻结/deferred；C+5=A；D193–D196/D197/D198 仅记录；不发布/P0 不 waiver/L2。
 - 证据：`verify-b7-r19-ir63-repro-2026-12-25.{md,json}`、`verify-b7-r19-rust-results.json`、`verify-b7-r19-r12-{r18,r19}.json`、`verify-b7-r19-{r23-ir43,r24-r26,r27,r28,r18}-regression.json`；raw `Man大文件\b7-r19-verify-2026-12-25\`（R18/R19 builds、cases 9、rust-cases 9、json/logs、SHA）；`scripts/verify-b7-r19-*`。
+
+### B7-R19-YD/R20/IR63-64（verify；2026-12-25 12:3x；task-78；P29/D200 对齐；R21–R24 待加入）
+
+- **R19 YD 复检**：R18→R19→R20：YD1 直 const0 R18/R19 允（R19 残留 FN）→ **R20 拒**；YD2 条件恒 0（R19 已拒）→ R20 拒；YD3 非直线 const0（R19 已拒）→ R20 拒；YA/YB/YC R18 允→R19/R20 拒；YL/YM/YN 允；R1 K4 控 R18/R19/R20 拒；Rust YD×3/K4/YC E0506、YL/YM/YN rc0；P29 `other_elem_write` R20 拒。
+- **R20/IR-64**：真新 FN 7 = F1/F3/F4/G4/G6/G7/G8（R19 允→R20 拒；Rust 拒）；**G5 回归**（R18/R19/R20 拒，非新 FN）；**G7 补测**（不在测试；R19=0→R20=1）；R20 测试实际 **10 拒+5 允**（含 G5+YD×3；非 9+5）；allow G1/G2/G3/H1/H2/H3/YL 保持；Rust 8 拒+7 允。
+- **回归**：R-12 11/11；R23–R28 回归；B7 54 探针 on R20 = 54/54；verify 矩阵 75/75；P29 R1–R18 152 探针 0 diff；R20 `borrow_soundness` **90/90**；总 **1822**。
+- **R20 门/CI/回填/范围**：门 991.7s/1822/0/6/146+QEMU 8/8（尝试1；verify 未重跑）；CI `51723172241` success（4 job；仅 ci；release 未触发；`releases=[]`）；回填 `cfa85843` docs-only（8 文件）；crates 仅 `check.rs`+`borrow_soundness.rs`（2 文件 +208/-26；+1 测试；borrow 89→90；总 1821→1822）。
+- **状态**：IR-63/IR-64 保持 OPEN；v40 64/CLOSED 46/OPEN 9（P0 5：IR-01/02/03/63/64）；不预判 v41/不关闭；P29 未 commit（D200 `6a270f3a`/`c58c3451`/`cfa85843`）；R21–R24 待加入（R25+ 不属本任务）；C+4 冻结/C+5=A；D193–D200 仅记录；不发布/P0 不 waiver/L2。
+- 证据：`verify-b7-r19-yd-r20-r24-ir63-64-repro-2026-12-25.{md,json}`、`verify-b7-r19-yd-r20-r24-matrix-raw.json`、`verify-b7-r20-ir64-rust-results.json`、`verify-b7-r20-r12.json`、`verify-b7-r20-{r23-ir43,r24-r26,r27,r28,r1-r19}-regression.json`；raw `Man大文件\b7-r19-yd-r20-r24-verify-2026-12-25\`；`scripts/verify-b7-r19-yd-r20-r24-*`、`scripts/verify-b7-r20-*`。

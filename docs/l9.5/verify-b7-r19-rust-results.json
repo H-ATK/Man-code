@@ -55,5 +55,12 @@
       "E0506"
     ],
     "first_error": "error[E0506]: cannot assign to `z2` because it is borrowed"
+  },
+  "YD3_nonstraight_const0_write_z2.rs": {
+    "rc": 1,
+    "codes": [
+      "E0506"
+    ],
+    "first_error": "error[E0506]: cannot assign to `z2` because it is borrowed"
   }
 }

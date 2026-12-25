@@ -1,0 +1,1055 @@
+{
+  "schema": "man-verify-b7-r19-yd-r20-r24-ir63-64-repro-final/v1",
+  "at": "2026-12-25T12:30:22+0800",
+  "task": "task-78 (verify-release); B7 R19 YD recheck + R20/IR-64 + IR-63 + R21-R24 (when available); P29 alignment",
+  "status": "IR-63 OPEN; IR-64 OPEN; v40 64/CLOSED 46/OPEN 9 (P0 5: IR-01/02/03/63/64; P2 4); R20 e59bfca9 (IR-64 candidate + YD fix); R19/R20 pending P29/verify; R21-R24 pending; R25+ not in scope",
+  "p28_d198_p29": {
+    "p28_d198": "IR-63 OPEN; R19 partial (YA/YB/YC fixed; YD residual FN); YD R18/R19 allow vs Rust E0506/R1 K4/YC; R19 report safe-sequential invalid; R20 must fix YD; no v40 (at P28)",
+    "d199": "R20 e59bfca9: IR-64 candidate OPEN; IR-63 kept OPEN (R20 YD fix pending review); v40 64/CLOSED 46/OPEN 9; R20 CI/backfill pending; R19/R20 pending P29/verify; P29/verify R19 YD+R20-R24; docs task-79; C+4 frozen/C+5=A; no release/P0 no waiver/L2",
+    "p29": "D200/P29 progress (not committed): R19 YD fixed by R20; IR-64 review passed; R20 test actually 10 reject + 5 allow (G5 + YDx3); G5 regression not new FN; G7 supplemental reject; IR-64 true new FN = F1/F3/F4/G4/G6/G7/G8; R20 CI 51723172241 success; IR-63/IR-64 OPEN; no v41 prediction",
+    "verify": "R19 YD recheck: R18 allow -> R19 allow (straight const0 residual FN; YD2 cond0/YD3 nonstraight const0 already reject) -> R20 reject all 3 (fixed; Rust E0506; R1 K4/YC reject; YDx3 + other_elem_write per P29); IR-64: F1/F3/F4/G4/G6/G7/G8 true new FN R19 allow -> R20 reject; G7 supplemental (not in test); G5 pre-existing reject R18/R19/R20 (regression, not new FN); allows G1/G2/G3/H1/H2/H3/YL allow; R20 test 10 reject+5 allow; R20 borrow 90/1822; R-12 11/11; R23-R28 pass; B7 54/54 on R20 (+ P29 R1-R18 152 probes 0 diff); IR-63/IR-64 matrix 75/75 checks on R20"
+  },
+  "builds": {
+    "R18": {
+      "commit": "9cc3add2",
+      "sha256": "c047f8e9ea7c3b2e8d1a3a6218a8795499ae3090c563004029ea8882ba4af543",
+      "bytes": 8089600,
+      "path": "C:\\tmp\\ir63-R18-target\\debug\\lanc.exe"
+    },
+    "R19": {
+      "commit": "aa2cdc55",
+      "sha256": "268898488857900b07712b3096e3eece384a5e61432208e840f05a3b99d675c3",
+      "bytes": 8105472,
+      "path": "C:\\tmp\\ir63-R19-target\\debug\\lanc.exe"
+    },
+    "R20": {
+      "commit": "e59bfca9",
+      "sha256": "0d30a98fd720e5bbda1bc0ba8697230802002df7c32531bd72c4a8e607594b87",
+      "bytes": 8109568,
+      "path": "C:\\tmp\\ir64-R20-target\\debug\\lanc.exe"
+    }
+  },
+  "cases": {
+    "total": 25,
+    "sets": {
+      "IR63": 10,
+      "IR64": 15
+    },
+    "dirs": [
+      "scripts/verify-b7-r19-ir63-cases",
+      "scripts/verify-b7-r20-ir64-cases"
+    ],
+    "sha256": {
+      "YA_dyn_replace_while_q": "97414b7affb883e959f3f05f39c0afdcc7c48c4e914d6d0664154e212e1ff408",
+      "YB_dyn_push_while_q": "34424fd2bd792072b125b97fefda08ebc6a424ab6ea04e6b6974aaf9682020c3",
+      "YC_dyn_root_write_z2": "f57e5359f2e6d36ec6f656909add583f32d8e76fd476d008a730eb50ea47cda0",
+      "YD_const_idx0_write_z2_allow": "30c199483a2b7787cf224060f5b1833854c1e678fc1940d47b779bbbf23a6c0c",
+      "YL_dyn_normal_rw_allow": "f4c67e3d8d1a6df0478c7a5fbab121b48119ce3f83e493e5c7d90b6e7755f60c",
+      "YM_dyn_other_vec_allow": "a967a3cdd91827194f9cb408ec82a94ed83c8c2ecbb14995b1dfa59a1eb05ff2",
+      "YN_dyn_q_unused_push_allow": "9d68d19c04c4bbce31ece404d182a508d64056420ae9a0b81d9d444f0e2e4466",
+      "YD2_cond_always0_write_z2": "d4b03176f3db458a78340299d4bf10a732f17396feac7d8c1d2cb7aa7eb9da97",
+      "R1_K4_q0_write_z2_control": "1d078ced9e08e2d0040ba09c36b7daa1f191d283400d60f60e438bc6d6d18516",
+      "YD3_nonstraight_const0_write_z2": "4301ce48e6bc5215dcc10297e637d7aada878fe85facbf5c771ab610adf48ece",
+      "IR64_F1_mut_vec_replace": "c5743fc508e0653b02476e901c26b26a463579e432cf1048ea30561d989cdfa0",
+      "IR64_F3_mut_sv_push": "c331efe4e10b2238cfad699d77005d4140f0e5f9a861da6f4f07324ab84a39f3",
+      "IR64_F4_mut_vec_push_deref": "bfffb78f11c25caae45bc7507195304dbde346503c9ec6848a1a7a96ae4672d8",
+      "IR64_G8_vec_set_deref": "6fa1204cebd9ed94c506104bd583f45f6c4f9054f372b3be877a57f9ed265a71",
+      "IR64_G4_shared_replace": "d9e7e2a74974445c44b3257a6c82642b59d3210386b39781f1f139b26602282b",
+      "IR64_G5_mut_sv_replace": "04d24a5dbaa3b4594b19b40c3c26d41497e0fb5f772b9ba726e76a9c07feda5a",
+      "IR64_G6_dyn_param_push": "ef4fa22cb31b218b8601984bf7c6cdf53ecf35bf5170fa02e0cfab621e292e38",
+      "IR64_G7_dyn_field_push": "66f6bef1f9dd5df3a111e8f90750242ec3e93b633ff8dcf01d04668656c5326e",
+      "IR64_G1_allow_param_rw": "f96daadabed2fe54b2e69d921242472cf181eee4061d20b789af88eb328f436c",
+      "IR64_G2_allow_other_vec": "79742644a3d3fa5e88a2c8578cd3963ed03ef7b0ba510b3171ddb23431f96355",
+      "IR64_G3_allow_qdead_push": "7c6b17574a4e91bce2ef5de24f88274d748e0ea7b96a3a718181e9a47b4b55e3",
+      "IR64_H1_allow_reborrow_chain": "aa31f8e8492542807eca769bbb531a104217e7f6d7e149ac80cbd5933c8d3914",
+      "IR64_H2_allow_push_param": "488ebc22d9c1ae7fdc98da4b74255ff296accfb4656ce8a606ce8ea618a76ebc",
+      "IR64_H3_allow_cond_ref": "9263fdfee90c3d168451a14f52437a16524a958d661ea24a84e8908786e18d7a",
+      "IR64_YL_allow_veclocal": "dcfa412d054ac65799c0faef6ffa04abb3c78d8a3b468c9ac4620104617f573d"
+    },
+    "rust": {
+      "ir64": "scripts/verify-b7-r20-ir64-rust-cases (15)",
+      "ir63": "scripts/verify-b7-r19-ir63-rust-cases (9)"
+    }
+  },
+  "matrix": {
+    "R18": {
+      "YA_dyn_replace_while_q": {
+        "rc": 0,
+        "actual": "allow",
+        "eb": false,
+        "first": ""
+      },
+      "YB_dyn_push_while_q": {
+        "rc": 0,
+        "actual": "allow",
+        "eb": false,
+        "first": ""
+      },
+      "YC_dyn_root_write_z2": {
+        "rc": 0,
+        "actual": "allow",
+        "eb": false,
+        "first": ""
+      },
+      "YD_const_idx0_write_z2_allow": {
+        "rc": 0,
+        "actual": "allow",
+        "eb": false,
+        "first": ""
+      },
+      "YL_dyn_normal_rw_allow": {
+        "rc": 0,
+        "actual": "allow",
+        "eb": false,
+        "first": "warning[W-UNUSED-VARIABLE]: 局部变量 `t` 声明了但没被读取"
+      },
+      "YM_dyn_other_vec_allow": {
+        "rc": 0,
+        "actual": "allow",
+        "eb": false,
+        "first": ""
+      },
+      "YN_dyn_q_unused_push_allow": {
+        "rc": 0,
+        "actual": "allow",
+        "eb": false,
+        "first": "warning[W-UNUSED-VARIABLE]: 局部变量 `q` 声明了但没被读取"
+      },
+      "YD2_cond_always0_write_z2": {
+        "rc": 0,
+        "actual": "allow",
+        "eb": false,
+        "first": ""
+      },
+      "R1_K4_q0_write_z2_control": {
+        "rc": 1,
+        "actual": "reject",
+        "eb": true,
+        "first": "error[E-BORROW-CONFLICT]: 无法写入 `z2`：它正被 `&mut z2` 借用"
+      },
+      "YD3_nonstraight_const0_write_z2": {
+        "rc": 0,
+        "actual": "allow",
+        "eb": false,
+        "first": ""
+      },
+      "IR64_F1_mut_vec_replace": {
+        "rc": 0,
+        "actual": "allow",
+        "eb": false,
+        "first": "warning[W-UNUSED-VARIABLE]: 局部变量 `a` 声明了但没被读取"
+      },
+      "IR64_F3_mut_sv_push": {
+        "rc": 0,
+        "actual": "allow",
+        "eb": false,
+        "first": "warning[W-UNUSED-VARIABLE]: 局部变量 `a` 声明了但没被读取"
+      },
+      "IR64_F4_mut_vec_push_deref": {
+        "rc": 0,
+        "actual": "allow",
+        "eb": false,
+        "first": "warning[W-UNUSED-VARIABLE]: 局部变量 `a` 声明了但没被读取"
+      },
+      "IR64_G8_vec_set_deref": {
+        "rc": 0,
+        "actual": "allow",
+        "eb": false,
+        "first": "warning[W-UNUSED-VARIABLE]: 局部变量 `a` 声明了但没被读取"
+      },
+      "IR64_G4_shared_replace": {
+        "rc": 0,
+        "actual": "allow",
+        "eb": false,
+        "first": "warning[W-UNUSED-VARIABLE]: 局部变量 `t` 声明了但没被读取"
+      },
+      "IR64_G5_mut_sv_replace": {
+        "rc": 1,
+        "actual": "reject",
+        "eb": true,
+        "first": "error[E-BORROW-CONFLICT]: 无法写入 `sv.*`：它正被 `&mut sv.v.ptr.*[…].*` 借用"
+      },
+      "IR64_G6_dyn_param_push": {
+        "rc": 0,
+        "actual": "allow",
+        "eb": false,
+        "first": "warning[W-UNUSED-VARIABLE]: 局部变量 `a` 声明了但没被读取"
+      },
+      "IR64_G7_dyn_field_push": {
+        "rc": 0,
+        "actual": "allow",
+        "eb": false,
+        "first": "warning[W-UNUSED-VARIABLE]: 局部变量 `a` 声明了但没被读取"
+      },
+      "IR64_G1_allow_param_rw": {
+        "rc": 0,
+        "actual": "allow",
+        "eb": false,
+        "first": "warning[W-UNUSED-VARIABLE]: 局部变量 `t` 声明了但没被读取"
+      },
+      "IR64_G2_allow_other_vec": {
+        "rc": 0,
+        "actual": "allow",
+        "eb": false,
+        "first": "warning[W-UNUSED-VARIABLE]: 局部变量 `a` 声明了但没被读取"
+      },
+      "IR64_G3_allow_qdead_push": {
+        "rc": 0,
+        "actual": "allow",
+        "eb": false,
+        "first": "warning[W-UNUSED-VARIABLE]: 局部变量 `q` 声明了但没被读取"
+      },
+      "IR64_H1_allow_reborrow_chain": {
+        "rc": 0,
+        "actual": "allow",
+        "eb": false,
+        "first": "warning[W-UNUSED-VARIABLE]: 局部变量 `rr` 声明了但没被读取"
+      },
+      "IR64_H2_allow_push_param": {
+        "rc": 0,
+        "actual": "allow",
+        "eb": false,
+        "first": "warning[W-UNUSED-VARIABLE]: 局部变量 `a` 声明了但没被读取"
+      },
+      "IR64_H3_allow_cond_ref": {
+        "rc": 0,
+        "actual": "allow",
+        "eb": false,
+        "first": ""
+      },
+      "IR64_YL_allow_veclocal": {
+        "rc": 0,
+        "actual": "allow",
+        "eb": false,
+        "first": "warning[W-UNUSED-VARIABLE]: 局部变量 `t` 声明了但没被读取"
+      }
+    },
+    "R19": {
+      "YA_dyn_replace_while_q": {
+        "rc": 1,
+        "actual": "reject",
+        "eb": true,
+        "first": "error[E-BORROW-CONFLICT]: 无法写入 `sv.v`：它正被 `&mut sv.v.*[…]` 借用"
+      },
+      "YB_dyn_push_while_q": {
+        "rc": 1,
+        "actual": "reject",
+        "eb": true,
+        "first": "error[E-BORROW-CONFLICT]: 无法写入 `sv.v`：它正被 `&mut sv.v.*[…]` 借用"
+      },
+      "YC_dyn_root_write_z2": {
+        "rc": 1,
+        "actual": "reject",
+        "eb": true,
+        "first": "error[E-BORROW-CONFLICT]: 无法写入 `z2`：它正被 `&mut z2` 借用"
+      },
+      "YD_const_idx0_write_z2_allow": {
+        "rc": 0,
+        "actual": "allow",
+        "eb": false,
+        "first": ""
+      },
+      "YL_dyn_normal_rw_allow": {
+        "rc": 0,
+        "actual": "allow",
+        "eb": false,
+        "first": "warning[W-UNUSED-VARIABLE]: 局部变量 `t` 声明了但没被读取"
+      },
+      "YM_dyn_other_vec_allow": {
+        "rc": 0,
+        "actual": "allow",
+        "eb": false,
+        "first": ""
+      },
+      "YN_dyn_q_unused_push_allow": {
+        "rc": 0,
+        "actual": "allow",
+        "eb": false,
+        "first": "warning[W-UNUSED-VARIABLE]: 局部变量 `q` 声明了但没被读取"
+      },
+      "YD2_cond_always0_write_z2": {
+        "rc": 1,
+        "actual": "reject",
+        "eb": true,
+        "first": "error[E-BORROW-CONFLICT]: 无法写入 `z2`：它正被 `&mut z2` 借用"
+      },
+      "R1_K4_q0_write_z2_control": {
+        "rc": 1,
+        "actual": "reject",
+        "eb": true,
+        "first": "error[E-BORROW-CONFLICT]: 无法写入 `z2`：它正被 `&mut z2` 借用"
+      },
+      "YD3_nonstraight_const0_write_z2": {
+        "rc": 1,
+        "actual": "reject",
+        "eb": true,
+        "first": "error[E-BORROW-CONFLICT]: 无法写入 `z2`：它正被 `&mut z2` 借用"
+      },
+      "IR64_F1_mut_vec_replace": {
+        "rc": 0,
+        "actual": "allow",
+        "eb": false,
+        "first": "warning[W-UNUSED-VARIABLE]: 局部变量 `a` 声明了但没被读取"
+      },
+      "IR64_F3_mut_sv_push": {
+        "rc": 0,
+        "actual": "allow",
+        "eb": false,
+        "first": "warning[W-UNUSED-VARIABLE]: 局部变量 `a` 声明了但没被读取"
+      },
+      "IR64_F4_mut_vec_push_deref": {
+        "rc": 0,
+        "actual": "allow",
+        "eb": false,
+        "first": "warning[W-UNUSED-VARIABLE]: 局部变量 `a` 声明了但没被读取"
+      },
+      "IR64_G8_vec_set_deref": {
+        "rc": 0,
+        "actual": "allow",
+        "eb": false,
+        "first": "warning[W-UNUSED-VARIABLE]: 局部变量 `a` 声明了但没被读取"
+      },
+      "IR64_G4_shared_replace": {
+        "rc": 0,
+        "actual": "allow",
+        "eb": false,
+        "first": "warning[W-UNUSED-VARIABLE]: 局部变量 `t` 声明了但没被读取"
+      },
+      "IR64_G5_mut_sv_replace": {
+        "rc": 1,
+        "actual": "reject",
+        "eb": true,
+        "first": "error[E-BORROW-CONFLICT]: 无法写入 `sv.*`：它正被 `&mut sv.v.ptr.*[…].*` 借用"
+      },
+      "IR64_G6_dyn_param_push": {
+        "rc": 0,
+        "actual": "allow",
+        "eb": false,
+        "first": "warning[W-UNUSED-VARIABLE]: 局部变量 `a` 声明了但没被读取"
+      },
+      "IR64_G7_dyn_field_push": {
+        "rc": 0,
+        "actual": "allow",
+        "eb": false,
+        "first": "warning[W-UNUSED-VARIABLE]: 局部变量 `a` 声明了但没被读取"
+      },
+      "IR64_G1_allow_param_rw": {
+        "rc": 0,
+        "actual": "allow",
+        "eb": false,
+        "first": "warning[W-UNUSED-VARIABLE]: 局部变量 `t` 声明了但没被读取"
+      },
+      "IR64_G2_allow_other_vec": {
+        "rc": 0,
+        "actual": "allow",
+        "eb": false,
+        "first": "warning[W-UNUSED-VARIABLE]: 局部变量 `a` 声明了但没被读取"
+      },
+      "IR64_G3_allow_qdead_push": {
+        "rc": 0,
+        "actual": "allow",
+        "eb": false,
+        "first": "warning[W-UNUSED-VARIABLE]: 局部变量 `q` 声明了但没被读取"
+      },
+      "IR64_H1_allow_reborrow_chain": {
+        "rc": 0,
+        "actual": "allow",
+        "eb": false,
+        "first": "warning[W-UNUSED-VARIABLE]: 局部变量 `rr` 声明了但没被读取"
+      },
+      "IR64_H2_allow_push_param": {
+        "rc": 0,
+        "actual": "allow",
+        "eb": false,
+        "first": "warning[W-UNUSED-VARIABLE]: 局部变量 `a` 声明了但没被读取"
+      },
+      "IR64_H3_allow_cond_ref": {
+        "rc": 0,
+        "actual": "allow",
+        "eb": false,
+        "first": ""
+      },
+      "IR64_YL_allow_veclocal": {
+        "rc": 0,
+        "actual": "allow",
+        "eb": false,
+        "first": "warning[W-UNUSED-VARIABLE]: 局部变量 `t` 声明了但没被读取"
+      }
+    },
+    "R20": {
+      "YA_dyn_replace_while_q": {
+        "rc": 1,
+        "actual": "reject",
+        "eb": true,
+        "first": "error[E-BORROW-CONFLICT]: 无法写入 `sv.v`：它正被 `&mut sv.v.*[…]` 借用"
+      },
+      "YB_dyn_push_while_q": {
+        "rc": 1,
+        "actual": "reject",
+        "eb": true,
+        "first": "error[E-BORROW-CONFLICT]: 无法写入 `sv.v`：它正被 `&mut sv.v.*[…]` 借用"
+      },
+      "YC_dyn_root_write_z2": {
+        "rc": 1,
+        "actual": "reject",
+        "eb": true,
+        "first": "error[E-BORROW-CONFLICT]: 无法写入 `z2`：它正被 `&mut z2` 借用"
+      },
+      "YD_const_idx0_write_z2_allow": {
+        "rc": 1,
+        "actual": "reject",
+        "eb": true,
+        "first": "error[E-BORROW-CONFLICT]: 无法写入 `z2`：它正被 `&mut z2` 借用"
+      },
+      "YL_dyn_normal_rw_allow": {
+        "rc": 0,
+        "actual": "allow",
+        "eb": false,
+        "first": "warning[W-UNUSED-VARIABLE]: 局部变量 `t` 声明了但没被读取"
+      },
+      "YM_dyn_other_vec_allow": {
+        "rc": 0,
+        "actual": "allow",
+        "eb": false,
+        "first": ""
+      },
+      "YN_dyn_q_unused_push_allow": {
+        "rc": 0,
+        "actual": "allow",
+        "eb": false,
+        "first": "warning[W-UNUSED-VARIABLE]: 局部变量 `q` 声明了但没被读取"
+      },
+      "YD2_cond_always0_write_z2": {
+        "rc": 1,
+        "actual": "reject",
+        "eb": true,
+        "first": "error[E-BORROW-CONFLICT]: 无法写入 `z2`：它正被 `&mut z2` 借用"
+      },
+      "R1_K4_q0_write_z2_control": {
+        "rc": 1,
+        "actual": "reject",
+        "eb": true,
+        "first": "error[E-BORROW-CONFLICT]: 无法写入 `z2`：它正被 `&mut z2` 借用"
+      },
+      "YD3_nonstraight_const0_write_z2": {
+        "rc": 1,
+        "actual": "reject",
+        "eb": true,
+        "first": "error[E-BORROW-CONFLICT]: 无法写入 `z2`：它正被 `&mut z2` 借用"
+      },
+      "IR64_F1_mut_vec_replace": {
+        "rc": 1,
+        "actual": "reject",
+        "eb": true,
+        "first": "error[E-BORROW-CONFLICT]: 无法析构 `v.*`：它正被 `&mut v.*[…]` 借用"
+      },
+      "IR64_F3_mut_sv_push": {
+        "rc": 1,
+        "actual": "reject",
+        "eb": true,
+        "first": "error[E-BORROW-CONFLICT]: 无法写入 `sv.*.v`：它正被 `&mut sv.v.ptr.*[…].*` 借用"
+      },
+      "IR64_F4_mut_vec_push_deref": {
+        "rc": 1,
+        "actual": "reject",
+        "eb": true,
+        "first": "error[E-BORROW-CONFLICT]: 无法写入 `v.*`：它正被 `&mut v.*[…]` 借用"
+      },
+      "IR64_G8_vec_set_deref": {
+        "rc": 1,
+        "actual": "reject",
+        "eb": true,
+        "first": "error[E-BORROW-CONFLICT]: 无法写入 `v.*`：它正被 `&mut v.*[…]` 借用"
+      },
+      "IR64_G4_shared_replace": {
+        "rc": 1,
+        "actual": "reject",
+        "eb": true,
+        "first": "error[E-BORROW-CONFLICT]: 无法析构 `v.*`：它正被 `&v.*[…]` 借用"
+      },
+      "IR64_G5_mut_sv_replace": {
+        "rc": 1,
+        "actual": "reject",
+        "eb": true,
+        "first": "error[E-BORROW-CONFLICT]: 无法写入 `sv.*`：它正被 `&mut sv.v.ptr.*[…].*` 借用"
+      },
+      "IR64_G6_dyn_param_push": {
+        "rc": 1,
+        "actual": "reject",
+        "eb": true,
+        "first": "error[E-BORROW-CONFLICT]: 无法写入 `v.*`：它正被 `&mut v.*[…]` 借用"
+      },
+      "IR64_G7_dyn_field_push": {
+        "rc": 1,
+        "actual": "reject",
+        "eb": true,
+        "first": "error[E-BORROW-CONFLICT]: 无法写入 `sv.*.v`：它正被 `&mut sv.v.ptr.*[…].*` 借用"
+      },
+      "IR64_G1_allow_param_rw": {
+        "rc": 0,
+        "actual": "allow",
+        "eb": false,
+        "first": "warning[W-UNUSED-VARIABLE]: 局部变量 `t` 声明了但没被读取"
+      },
+      "IR64_G2_allow_other_vec": {
+        "rc": 0,
+        "actual": "allow",
+        "eb": false,
+        "first": "warning[W-UNUSED-VARIABLE]: 局部变量 `a` 声明了但没被读取"
+      },
+      "IR64_G3_allow_qdead_push": {
+        "rc": 0,
+        "actual": "allow",
+        "eb": false,
+        "first": "warning[W-UNUSED-VARIABLE]: 局部变量 `q` 声明了但没被读取"
+      },
+      "IR64_H1_allow_reborrow_chain": {
+        "rc": 0,
+        "actual": "allow",
+        "eb": false,
+        "first": "warning[W-UNUSED-VARIABLE]: 局部变量 `rr` 声明了但没被读取"
+      },
+      "IR64_H2_allow_push_param": {
+        "rc": 0,
+        "actual": "allow",
+        "eb": false,
+        "first": "warning[W-UNUSED-VARIABLE]: 局部变量 `a` 声明了但没被读取"
+      },
+      "IR64_H3_allow_cond_ref": {
+        "rc": 0,
+        "actual": "allow",
+        "eb": false,
+        "first": ""
+      },
+      "IR64_YL_allow_veclocal": {
+        "rc": 0,
+        "actual": "allow",
+        "eb": false,
+        "first": "warning[W-UNUSED-VARIABLE]: 局部变量 `t` 声明了但没被读取"
+      }
+    }
+  },
+  "checks_passed": 75,
+  "checks_total": 75,
+  "violations": [],
+  "yd_recheck": {
+    "table": [
+      {
+        "case": "YA_dyn_replace_while_q",
+        "role": "IR-63/R19 YA: dynamic idx q; sv.v=nv (replace frees buffer -> dangling)",
+        "R18": "allow",
+        "R19": "reject",
+        "R20": "reject"
+      },
+      {
+        "case": "YB_dyn_push_while_q",
+        "role": "IR-63/R19 YB: dynamic idx q; vec_push (realloc -> dangling)",
+        "R18": "allow",
+        "R19": "reject",
+        "R20": "reject"
+      },
+      {
+        "case": "YC_dyn_root_write_z2",
+        "role": "IR-63/R19 YC: dynamic idx (0/1) q; z2=6 (q may point z2)",
+        "R18": "allow",
+        "R19": "reject",
+        "R20": "reject"
+      },
+      {
+        "case": "YD_const_idx0_write_z2_allow",
+        "role": "IR-63/R19 YD: idx constant 0; z2=6 is safe sequential write (Man push-after-root-write semantics; not rejected)",
+        "R18": "allow",
+        "R19": "allow",
+        "R20": "reject"
+      },
+      {
+        "case": "YL_dyn_normal_rw_allow",
+        "role": "IR-63/R19 YL: dynamic q normal read/write *q=7; *q",
+        "R18": "allow",
+        "R19": "allow",
+        "R20": "allow"
+      },
+      {
+        "case": "YM_dyn_other_vec_allow",
+        "role": "IR-63/R19 YM: dynamic q; mutate other Vec",
+        "R18": "allow",
+        "R19": "allow",
+        "R20": "allow"
+      },
+      {
+        "case": "YN_dyn_q_unused_push_allow",
+        "role": "IR-63/R19 YN: dynamic q unused after; direct vec_push (NLL)",
+        "R18": "allow",
+        "R19": "allow",
+        "R20": "allow"
+      },
+      {
+        "case": "YD2_cond_always0_write_z2",
+        "role": "IR-63 residual YD variant: idx conditional always 0 (non-straight block); z2=6; R18/R19 allow (FN); Rust E0506; R1 K4 control rejects",
+        "R18": "allow",
+        "R19": "reject",
+        "R20": "reject"
+      },
+      {
+        "case": "R1_K4_q0_write_z2_control",
+        "role": "R1 K4 control: direct q=&mut *sv.v[0]; z2=6; R18/R19 reject; Rust E0506",
+        "R18": "reject",
+        "R19": "reject",
+        "R20": "reject"
+      },
+      {
+        "case": "YD3_nonstraight_const0_write_z2",
+        "role": "YD3 non-straight const idx 0 (if flag return 0; pushes after) q; z2=6: R18/R19 allow (residual FN, P28 YD); R20 reject; Rust E0506",
+        "R18": "allow",
+        "R19": "reject",
+        "R20": "reject"
+      }
+    ],
+    "note": "YD straight const0: R18 allow -> R19 allow (residual FN per P28/D198) -> R20 reject (fixed); YD2 cond-always-0 and YD3 nonstraight const0: R18 allow -> R19/R20 reject; YA/YB/YC: R18 allow -> R19/R20 reject; YL/YM/YN allow; R1 K4 control reject all; Rust: YD1/YD2/YD3/K4 E0506, YC E0506, YL/YM/YN rc0; P29 also rejected other_elem_write (R20); YDx3 in R20 test"
+  },
+  "ir64_results": {
+    "table": [
+      {
+        "case": "IR64_F1_mut_vec_replace",
+        "role": "F1: &mut Vec param; q via vec_get; *v=nv (replace) -> dangling; R19 allow -> R20 reject",
+        "R18": "allow",
+        "R19": "allow",
+        "R20": "reject"
+      },
+      {
+        "case": "IR64_F3_mut_sv_push",
+        "role": "F3: &mut SV param; q=&mut *sv.v[0]; vec_push(sv.v,..) -> dangling; R19 allow -> R20 reject",
+        "R18": "allow",
+        "R19": "allow",
+        "R20": "reject"
+      },
+      {
+        "case": "IR64_F4_mut_vec_push_deref",
+        "role": "F4: &mut Vec param; q; vec_push(*v,..) -> realloc/dangling; R19 allow -> R20 reject",
+        "R18": "allow",
+        "R19": "allow",
+        "R20": "reject"
+      },
+      {
+        "case": "IR64_G8_vec_set_deref",
+        "role": "G8: &mut Vec param; q; vec_set(*v,0,..) while q live; R19 allow -> R20 reject",
+        "R18": "allow",
+        "R19": "allow",
+        "R20": "reject"
+      },
+      {
+        "case": "IR64_G4_shared_replace",
+        "role": "G4: &mut Vec param; shared &*vec_get(v,0); *v=nv -> dangling; R19 allow -> R20 reject",
+        "R18": "allow",
+        "R19": "allow",
+        "R20": "reject"
+      },
+      {
+        "case": "IR64_G5_mut_sv_replace",
+        "role": "G5: &mut SV param; q; *sv=SV(nv) while q live (R19 already reject; keep)",
+        "R18": "reject",
+        "R19": "reject",
+        "R20": "reject"
+      },
+      {
+        "case": "IR64_G6_dyn_param_push",
+        "role": "G6: &mut Vec param with dynamic idx; vec_get(v,idx); push(*v) -> realloc; R19 allow -> R20 reject",
+        "R18": "allow",
+        "R19": "allow",
+        "R20": "reject"
+      },
+      {
+        "case": "IR64_G7_dyn_field_push",
+        "role": "G7: &mut SV param with dynamic idx; &mut *sv.v[idx]; vec_push(sv.v,..); R19 allow -> R20 reject",
+        "R18": "allow",
+        "R19": "allow",
+        "R20": "reject"
+      },
+      {
+        "case": "IR64_G1_allow_param_rw",
+        "role": "G1: &mut Vec param q normal read/write (allow)",
+        "R18": "allow",
+        "R19": "allow",
+        "R20": "allow"
+      },
+      {
+        "case": "IR64_G2_allow_other_vec",
+        "role": "G2: &mut SV param q; mutate other Vec w (allow)",
+        "R18": "allow",
+        "R19": "allow",
+        "R20": "allow"
+      },
+      {
+        "case": "IR64_G3_allow_qdead_push",
+        "role": "G3: &mut Vec param q unused after; direct vec_push (NLL allow)",
+        "R18": "allow",
+        "R19": "allow",
+        "R20": "allow"
+      },
+      {
+        "case": "IR64_H1_allow_reborrow_chain",
+        "role": "H1: rr=&mut r reborrow chain (allow; no false positive)",
+        "R18": "allow",
+        "R19": "allow",
+        "R20": "allow"
+      },
+      {
+        "case": "IR64_H2_allow_push_param",
+        "role": "H2: &mut Vec param vec_push(r,..) with no element q (allow)",
+        "R18": "allow",
+        "R19": "allow",
+        "R20": "allow"
+      },
+      {
+        "case": "IR64_H3_allow_cond_ref",
+        "role": "H3: conditional ref r + *q only write (allow)",
+        "R18": "allow",
+        "R19": "allow",
+        "R20": "allow"
+      },
+      {
+        "case": "IR64_YL_allow_veclocal",
+        "role": "YL: local Vec vec_get q normal read/write (allow; R18/R19/R20)",
+        "R18": "allow",
+        "R19": "allow",
+        "R20": "allow"
+      }
+    ],
+    "note": "F1/F3/F4/G8/G4/G6/G7: R18/R19 allow -> R20 reject; G5 pre-existing reject at R18/R19/R20 (regression, not new FN); G1/G2/G3/H1/H2/H3/YL allow; R20 test 10 reject + 5 allow (F1/F3/F4/G8/G6/G4/G5 + YDx3; allows G1/G2/G3/H1/H3); G7 supplemental probe not in test; IR-64 true new FN = F1/F3/F4/G4/G6/G7/G8 (7); Rust 8 reject (F1 E0506; F3/F4/G8/G6/G7 E0499; G4/G5 E0506) + 7 allow"
+  },
+  "rust": {
+    "ir64_total": 15,
+    "ir64_reject": 8,
+    "ir64_allow": 7,
+    "ir64_cases": {
+      "IR64_F1_mut_vec_replace.rs": {
+        "rc": 1,
+        "codes": [
+          "E0506"
+        ],
+        "first": "error[E0506]: cannot assign to `*v` because it is borrowed"
+      },
+      "IR64_F3_mut_sv_push.rs": {
+        "rc": 1,
+        "codes": [
+          "E0499",
+          "E0597"
+        ],
+        "first": "error[E0499]: cannot borrow `sv.v` as mutable more than once at a time"
+      },
+      "IR64_F4_mut_vec_push_deref.rs": {
+        "rc": 1,
+        "codes": [
+          "E0499",
+          "E0597"
+        ],
+        "first": "error[E0499]: cannot borrow `*v` as mutable more than once at a time"
+      },
+      "IR64_G8_vec_set_deref.rs": {
+        "rc": 1,
+        "codes": [
+          "E0499",
+          "E0597"
+        ],
+        "first": "error[E0499]: cannot borrow `*v` as mutable more than once at a time"
+      },
+      "IR64_G4_shared_replace.rs": {
+        "rc": 1,
+        "codes": [
+          "E0506"
+        ],
+        "first": "error[E0506]: cannot assign to `*v` because it is borrowed"
+      },
+      "IR64_G5_mut_sv_replace.rs": {
+        "rc": 1,
+        "codes": [
+          "E0506",
+          "E0597"
+        ],
+        "first": "error[E0597]: `y` does not live long enough"
+      },
+      "IR64_G6_dyn_param_push.rs": {
+        "rc": 1,
+        "codes": [
+          "E0499",
+          "E0597"
+        ],
+        "first": "error[E0499]: cannot borrow `*v` as mutable more than once at a time"
+      },
+      "IR64_G7_dyn_field_push.rs": {
+        "rc": 1,
+        "codes": [
+          "E0499",
+          "E0597"
+        ],
+        "first": "error[E0499]: cannot borrow `sv.v` as mutable more than once at a time"
+      },
+      "IR64_G1_allow_param_rw.rs": {
+        "rc": 0,
+        "codes": [],
+        "first": ""
+      },
+      "IR64_G2_allow_other_vec.rs": {
+        "rc": 0,
+        "codes": [],
+        "first": ""
+      },
+      "IR64_G3_allow_qdead_push.rs": {
+        "rc": 0,
+        "codes": [],
+        "first": ""
+      },
+      "IR64_H1_allow_reborrow_chain.rs": {
+        "rc": 0,
+        "codes": [],
+        "first": ""
+      },
+      "IR64_H2_allow_push_param.rs": {
+        "rc": 0,
+        "codes": [],
+        "first": ""
+      },
+      "IR64_H3_allow_cond_ref.rs": {
+        "rc": 0,
+        "codes": [],
+        "first": ""
+      },
+      "IR64_YL_allow_veclocal.rs": {
+        "rc": 0,
+        "codes": [],
+        "first": ""
+      }
+    },
+    "ir63_yd_controls": {
+      "YD_const_idx0_write_z2_allow_manonly.rs": {
+        "rc": 1,
+        "codes": [
+          "E0506"
+        ],
+        "first_error": "error[E0506]: cannot assign to `z2` because it is borrowed"
+      },
+      "YD2_cond_always0_write_z2.rs": {
+        "rc": 1,
+        "codes": [
+          "E0506"
+        ],
+        "first_error": "error[E0506]: cannot assign to `z2` because it is borrowed"
+      },
+      "R1_K4_q0_write_z2_control.rs": {
+        "rc": 1,
+        "codes": [
+          "E0506"
+        ],
+        "first_error": "error[E0506]: cannot assign to `z2` because it is borrowed"
+      },
+      "YC_dyn_root_write_z2.rs": {
+        "rc": 1,
+        "codes": [
+          "E0506"
+        ],
+        "first_error": "error[E0506]: cannot assign to `z2` because it is borrowed"
+      },
+      "YL_dyn_normal_rw_allow.rs": {
+        "rc": 0,
+        "codes": [],
+        "first_error": ""
+      },
+      "YM_dyn_other_vec_allow.rs": {
+        "rc": 0,
+        "codes": [],
+        "first_error": ""
+      },
+      "YN_dyn_q_unused_push_allow.rs": {
+        "rc": 0,
+        "codes": [],
+        "first_error": ""
+      }
+    },
+    "note": "Rust 1.100.1; IR-64 8 reject/7 allow; YD E0506 (residual FN at R18/R19, fixed R20); YD2/K4/YC E0506; YL/YM/YN rc0"
+  },
+  "regressions": {
+    "r20_borrow_soundness": "90 passed; 0 failed; 0 ignored (12.10s) on R20 rebuild; total tests 1822; new test 10 reject + 5 allow (mut_ref_param_container_element_borrow_rejected; includes G5 + YDx3)",
+    "r12": {
+      "fn_unsound_accept": 0,
+      "total": 11,
+      "all_correct": true,
+      "mismatch": 0,
+      "correct": 11,
+      "fp_false_reject": 0
+    },
+    "r23_ir43": {
+      "ir43_reproduced": false,
+      "l1_reject": true,
+      "controls_ok": true
+    },
+    "r24_r26": {
+      "r25_nine_reject": true,
+      "controls_13": true,
+      "r24_regression": true,
+      "n5_fixed_4": true
+    },
+    "r27": {
+      "five_reject": true,
+      "allow5": true,
+      "m1c": "CONSERVATIVE_FP_AS_DOCUMENTED",
+      "q_live_reassign": "CONSERVATIVE_REJECT"
+    },
+    "r28": {
+      "required8": true,
+      "extra2": true,
+      "old_z": "AS_EXPECTED",
+      "controls4": true,
+      "old_z_cond": true
+    },
+    "b7_54_probes_on_r20": {
+      "total": 54,
+      "ok": 54,
+      "mismatches": 0
+    },
+    "note": "R-12 11/11; R23-R28 pass; 54 B7 R1-R18 probes on R20 = 54/54; IR-63 9/9 + IR-64 15/15 on R20; R20 tests 90/90; total 1822"
+  },
+  "r20_gate_ci_scope": {
+    "commit": "e59bfca9",
+    "gate": {
+      "window": "11:59:31-12:16:03",
+      "elapsed_s": 991.7,
+      "result": "1822 passed/0 failed/6 ignored/146 lines; QEMU 8/8; TOTAL 34/0; QUALITY GATE PASSED; EVIDENCE COUNTS OK; docs Step PASS (warn=1); exit 0",
+      "note": "attempt1 pass; H0 etc; R20 report"
+    },
+    "evidence_counts": {
+      "tests": 1826,
+      "ignored": 6,
+      "cargo_passed": 1820,
+      "gate_expected": 1822
+    },
+    "tests_total": 1822,
+    "borrow_soundness": 90,
+    "ci": {
+      "run": 51723172241,
+      "head": "e59bfca9",
+      "workflow": "ci",
+      "status": "completed/success",
+      "jobs": [
+        "linux-full",
+        "windows-latest",
+        "ubuntu-24.04-arm",
+        "ubuntu-latest"
+      ],
+      "jobs_all_success": true,
+      "only_ci": true,
+      "release_triggered": false,
+      "releases": 0
+    },
+    "backfill": {
+      "commit": "cfa85843",
+      "docs_only": true,
+      "files": 8,
+      "crates_or_ci_files": [],
+      "note": "R20 CI backfill + IR-64 OPEN/v40 + D200/P29 corrections"
+    },
+    "scope": {
+      "crates_files": [
+        "crates/l-borrow/src/check.rs",
+        "crates/lanc/tests/borrow_soundness.rs"
+      ],
+      "insertions": 208,
+      "deletions": 26,
+      "commit_files": 12,
+      "only_check_borrow": true,
+      "tests_added": 1,
+      "borrow_89_to_90": true,
+      "total_1821_to_1822": true
+    },
+    "releases": 0,
+    "only_ci": true,
+    "release_triggered": false,
+    "verify_note": "R20 gate not rerun by verify (no gate/lock; R21 WIP/build); verified via R20 report/21/ledger + CI API runs/jobs + backfill + git scope; R20 tests rerun 90/90; R-12/regressions/B7 probes rerun"
+  },
+  "r21_r24": {
+    "status": "pending",
+    "note": "R21-R24 not yet available; to be appended when committed/gated (R25+ out of scope)"
+  },
+  "c4_status": {
+    "c4": "pinned 7539ff37; C+4 frozen/archived/not accepted/no rebuild/no release/final DEFERRED (D178); C+5=A; C+3/C+2 untouched; R23-R28/B7 R1-R20 not in C+4; R20 HOLD",
+    "c4_ancestor_of_R19": true,
+    "c4_ancestor_of_R20": true,
+    "R20_ancestor_of_c4": false,
+    "d193_d199": "record only; D199 R20/IR-64/v40; task-62 done 1f793719; design 26/27 v0.1 not in scope"
+  },
+  "verdict": {
+    "ir63": "OPEN [P0]; R19 partial; R20 YD fix (verify: YD reject; Rust E0506; K4/YC reject); pending P29/R20 review",
+    "ir64": "OPEN [P0]; R20 candidate; verify all F/G reject probes fixed R19->R20; allows preserved",
+    "v40": "64/CLOSED 46/OPEN 9 (P0 5: IR-01/02/03/63/64; P2 4)",
+    "r19_yd": "R18 allow; R19 allow; R20 reject (fixed)",
+    "ir64_fixed_true_new": [
+      "IR64_F1_mut_vec_replace",
+      "IR64_F3_mut_sv_push",
+      "IR64_F4_mut_vec_push_deref",
+      "IR64_G8_vec_set_deref",
+      "IR64_G4_shared_replace",
+      "IR64_G6_dyn_param_push",
+      "IR64_G7_dyn_field_push"
+    ],
+    "ir64_pre_reject_regression": [
+      "IR64_G5_mut_sv_replace"
+    ],
+    "ir64_G7_supplemental": true,
+    "r19_yd_residual_form": "straight const0 (YD1) only; YD2 cond0 and YD3 nonstraight const0 already reject at R19",
+    "ir64_allow_preserved": [
+      "IR64_G1_allow_param_rw",
+      "IR64_G2_allow_other_vec",
+      "IR64_G3_allow_qdead_push",
+      "IR64_H1_allow_reborrow_chain",
+      "IR64_H2_allow_push_param",
+      "IR64_H3_allow_cond_ref",
+      "IR64_YL_allow_veclocal"
+    ],
+    "matrix_checks": "75/75",
+    "r20_borrow": 90,
+    "r20_total": 1822,
+    "r12_11_11": true,
+    "r23_r28_ok": true,
+    "b7_54_on_r20": true,
+    "b7_152_p29": "P29: R1-R18 152 probes 0 diff; verify B7 54/54 + IR 10+15 on R20",
+    "rust_ir64": "8 reject / 7 allow",
+    "rust_yd": "E0506",
+    "r20_gate": true,
+    "r20_ci": "51723172241 success",
+    "r20_backfill": "cfa85843 docs-only",
+    "r20_test": "10 reject + 5 allow; G5 regression; G7 supplemental; true new FN=7 (F1/F3/F4/G4/G6/G7/G8)",
+    "r21_r24": "pending",
+    "signoff": false
+  },
+  "evidence": {
+    "archive": "Man大文件/b7-r19-yd-r20-r24-verify-2026-12-25/ (builds R18-R24 as available, cases 24+new, rust-cases, JSONs, logs, SHA256SUMS)",
+    "docs": [
+      "docs/l9.5/verify-b7-r19-yd-r20-r24-ir63-64-repro-2026-12-25.{md,json}",
+      "docs/l9.5/verify-b7-r19-yd-r20-r24-matrix-raw.json (probe matrix)",
+      "docs/l9.5/verify-b7-r20-ir64-rust-results.json",
+      "docs/l9.5/verify-b7-r20-r12.json",
+      "docs/l9.5/verify-b7-r20-{r23-ir43,r24-r26,r27,r28,r1-r19}-regression.json"
+    ],
+    "scripts": [
+      "scripts/verify-b7-r19-yd-r20-r24-matrix.py",
+      "scripts/verify-b7-r20-ir64-cases-gen.py",
+      "scripts/verify-b7-r20-ir64-rust-cases-gen.py",
+      "scripts/verify-b7-r19-ir63-cases/ (9 reused)",
+      "scripts/verify-b7-r20-ir64-cases/ (15)",
+      "scripts/verify-b7-r20-ir64-rust-cases/ (15)",
+      "scripts/verify-b7-r19-ir63-rust-cases/ (9 reused)"
+    ]
+  },
+  "limits": [
+    "R18/R19/R20 temp debug rebuilds (sha differ from gate builds; annotated); target/debug not used; R20 gate not rerun; R20 CI/backfill pending at generation -> updated when available; R21-R24 pending (added when committed/gated); R25+ out of scope",
+    "Representative probes: IR-63 9 (YAs/YD/YD2/K4/YL/YM/YN), IR-64 15 (8 reject + 7 allow); R20 report test 9+5; R21-R24 probes TBD; Rust equivalents; single run/not fuzz/physical",
+    "R19 YD recheck: R18/R19 allow vs R20 reject; P28/D198 correction carried; R19 report safe-sequential claim invalid; verify does not close/sign off",
+    "C+4 frozen; R21+ WIP untouched; P29 pending; D193-D199 record only; GAP-03/GL-11c/GAP-07/25 OPEN; no release/P0 no waiver/L2"
+  ],
+  "pending": [
+    "R21-R24: add when committed/gated (R25+ not in scope)",
+    "P29 task-77 independent review; R19/R20 pending review; IR-63/IR-64 remain OPEN",
+    "R20 CI/backfill verification",
+    "C+4 frozen/C+5=A; D179/D180/GAP-35 OPEN; repair task-62 completed 1f793719 (GAP-35 OPEN); design 26/27 not in scope",
+    "verify does not close/sign off; no release/P0 no waiver/L2"
+  ]
+}

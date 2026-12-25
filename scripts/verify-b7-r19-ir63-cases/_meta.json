@@ -43,5 +43,10 @@
     "name": "R1_K4_q0_write_z2_control",
     "kind": "reject_control",
     "role": "R1 K4 control: direct q=&mut *sv.v[0]; z2=6; R18/R19 reject; Rust E0506"
+  },
+  {
+    "name": "YD3_nonstraight_const0_write_z2",
+    "kind": "residual_yd",
+    "role": "YD3 non-straight const idx 0 (if flag return 0; pushes after) q; z2=6: R18/R19 allow (residual FN, P28 YD); R20 reject; Rust E0506"
   }
 ]

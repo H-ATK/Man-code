@@ -1,0 +1,336 @@
+{
+  "schema": "man-verify-b7-r20-r1-r19-regression/v1",
+  "note": "54 B7 R1-R18 probes + 9 IR-63 + 15 IR-64 probes on R20; B7 54 compare R18 expected; IR probes in matrix JSON",
+  "cases": {
+    "IR48_K3_q1_write_z1": {
+      "actual": "reject",
+      "eb": true,
+      "expected_R18": "reject",
+      "ok": true
+    },
+    "IR48_K5_shared_q_write_z1": {
+      "actual": "reject",
+      "eb": true,
+      "expected_R18": "reject",
+      "ok": true
+    },
+    "IR48_read_sibling_allow": {
+      "actual": "allow",
+      "eb": false,
+      "expected_R18": "allow",
+      "ok": true
+    },
+    "IR49_push_while_q": {
+      "actual": "reject",
+      "eb": true,
+      "expected_R18": "reject",
+      "ok": true
+    },
+    "IR49_clear_while_q": {
+      "actual": "reject",
+      "eb": true,
+      "expected_R18": "reject",
+      "ok": true
+    },
+    "IR49_push_other_vec_allow": {
+      "actual": "allow",
+      "eb": false,
+      "expected_R18": "allow",
+      "ok": true
+    },
+    "IR50_F2_replace_vec_new": {
+      "actual": "reject",
+      "eb": true,
+      "expected_R18": "reject",
+      "ok": true
+    },
+    "IR50_F5_shared_borrow_sv": {
+      "actual": "reject",
+      "eb": true,
+      "expected_R18": "reject",
+      "ok": true
+    },
+    "IR50_G2_array_sibling_allow": {
+      "actual": "allow",
+      "eb": false,
+      "expected_R18": "allow",
+      "ok": true
+    },
+    "IR51_K11_nested_vec_new": {
+      "actual": "reject",
+      "eb": true,
+      "expected_R18": "reject",
+      "ok": true
+    },
+    "IR51_K12_nested_sibling_slot": {
+      "actual": "reject",
+      "eb": true,
+      "expected_R18": "reject",
+      "ok": true
+    },
+    "IR51_K10_scalar_field_allow": {
+      "actual": "allow",
+      "eb": false,
+      "expected_R18": "allow",
+      "ok": true
+    },
+    "IR52_DB_two_copies": {
+      "actual": "reject",
+      "eb": true,
+      "expected_R18": "reject",
+      "ok": true
+    },
+    "IR52_EC_field_copy": {
+      "actual": "reject",
+      "eb": true,
+      "expected_R18": "reject",
+      "ok": true
+    },
+    "IR52_reborrow_arg_allow": {
+      "actual": "allow",
+      "eb": false,
+      "expected_R18": "allow",
+      "ok": true
+    },
+    "IR53_KD_write_q_first": {
+      "actual": "reject",
+      "eb": true,
+      "expected_R18": "reject",
+      "ok": true
+    },
+    "IR53_IA_slot_assign_q": {
+      "actual": "reject",
+      "eb": true,
+      "expected_R18": "reject",
+      "ok": true
+    },
+    "IR53_JC_reborrow_allow": {
+      "actual": "allow",
+      "eb": false,
+      "expected_R18": "allow",
+      "ok": true
+    },
+    "IR54_HE_vecget_write": {
+      "actual": "reject",
+      "eb": true,
+      "expected_R18": "reject",
+      "ok": true
+    },
+    "IR54_FB_sibling_write": {
+      "actual": "reject",
+      "eb": true,
+      "expected_R18": "reject",
+      "ok": true
+    },
+    "IR54_GB_array_sibling_allow": {
+      "actual": "allow",
+      "eb": false,
+      "expected_R18": "allow",
+      "ok": true
+    },
+    "IR55_ID_vecget_same_read": {
+      "actual": "reject",
+      "eb": true,
+      "expected_R18": "reject",
+      "ok": true
+    },
+    "IR55_ID4_dynamic_read": {
+      "actual": "reject",
+      "eb": true,
+      "expected_R18": "reject",
+      "ok": true
+    },
+    "IR55_ID2_sibling_const_allow": {
+      "actual": "allow",
+      "eb": false,
+      "expected_R18": "allow",
+      "ok": true
+    },
+    "IR56_JD_push_q": {
+      "actual": "reject",
+      "eb": true,
+      "expected_R18": "reject",
+      "ok": true
+    },
+    "IR56_KB_vec_set_q": {
+      "actual": "reject",
+      "eb": true,
+      "expected_R18": "reject",
+      "ok": true
+    },
+    "IR56_KD_reborrow_push_allow": {
+      "actual": "allow",
+      "eb": false,
+      "expected_R18": "allow",
+      "ok": true
+    },
+    "IR57_NB_vec_extend": {
+      "actual": "reject",
+      "eb": true,
+      "expected_R18": "reject",
+      "ok": true
+    },
+    "IR57_OA_array_slice_extend": {
+      "actual": "reject",
+      "eb": true,
+      "expected_R18": "reject",
+      "ok": true
+    },
+    "IR57_OB_i64_extend_allow": {
+      "actual": "allow",
+      "eb": false,
+      "expected_R18": "allow",
+      "ok": true
+    },
+    "IR58_QA_match_q_first": {
+      "actual": "reject",
+      "eb": true,
+      "expected_R18": "reject",
+      "ok": true
+    },
+    "IR58_QA2_match_q_second": {
+      "actual": "reject",
+      "eb": true,
+      "expected_R18": "reject",
+      "ok": true
+    },
+    "IR58_QA4_match_reborrow_allow": {
+      "actual": "allow",
+      "eb": false,
+      "expected_R18": "allow",
+      "ok": true
+    },
+    "IR59_CL3_capture_then_use": {
+      "actual": "reject",
+      "eb": true,
+      "expected_R18": "reject",
+      "ok": true
+    },
+    "IR59_CL3c_two_closures": {
+      "actual": "reject",
+      "eb": true,
+      "expected_R18": "reject",
+      "ok": true
+    },
+    "IR59_TD_capture_before_use_allow": {
+      "actual": "allow",
+      "eb": false,
+      "expected_R18": "allow",
+      "ok": true
+    },
+    "IR60_UA_wr_capture_then_write": {
+      "actual": "reject",
+      "eb": true,
+      "expected_R18": "reject",
+      "ok": true
+    },
+    "IR60_UD_two_closures_w": {
+      "actual": "reject",
+      "eb": true,
+      "expected_R18": "reject",
+      "ok": true
+    },
+    "IR60_UE_unused_after_allow": {
+      "actual": "allow",
+      "eb": false,
+      "expected_R18": "allow",
+      "ok": true
+    },
+    "IR61_RB_match_field_proj": {
+      "actual": "reject",
+      "eb": true,
+      "expected_R18": "reject",
+      "ok": true
+    },
+    "IR61_RC_match_vecget": {
+      "actual": "reject",
+      "eb": true,
+      "expected_R18": "reject",
+      "ok": true
+    },
+    "IR61_RF_match_tuple": {
+      "actual": "reject",
+      "eb": true,
+      "expected_R18": "reject",
+      "ok": true
+    },
+    "IR61_AG_nested": {
+      "actual": "reject",
+      "eb": true,
+      "expected_R18": "reject",
+      "ok": true
+    },
+    "IR61_allow_match_literal": {
+      "actual": "allow",
+      "eb": false,
+      "expected_R18": "allow",
+      "ok": true
+    },
+    "IR62_XA_replace": {
+      "actual": "reject",
+      "eb": true,
+      "expected_R18": "reject",
+      "ok": true
+    },
+    "IR62_XB_push": {
+      "actual": "reject",
+      "eb": true,
+      "expected_R18": "reject",
+      "ok": true
+    },
+    "IR62_XN_write_z1": {
+      "actual": "reject",
+      "eb": true,
+      "expected_R18": "reject",
+      "ok": true
+    },
+    "IR62_XL_normal_allow": {
+      "actual": "allow",
+      "eb": false,
+      "expected_R18": "allow",
+      "ok": true
+    },
+    "R5_R6_S4_array_replace_allow": {
+      "actual": "allow",
+      "eb": false,
+      "expected_R18": "allow",
+      "ok": true
+    },
+    "R5_R6_T1_old_z_after_replace": {
+      "actual": "reject",
+      "eb": true,
+      "expected_R18": "reject",
+      "ok": true
+    },
+    "R5_R6_array_sibling_slot_allow": {
+      "actual": "allow",
+      "eb": false,
+      "expected_R18": "allow",
+      "ok": true
+    },
+    "R9_GE_shared_ref_copy_allow": {
+      "actual": "allow",
+      "eb": false,
+      "expected_R18": "allow",
+      "ok": true
+    },
+    "R9_GB_write_root_after_copy_reject": {
+      "actual": "reject",
+      "eb": true,
+      "expected_R18": "reject",
+      "ok": true
+    },
+    "R9_mut_copy_still_reject": {
+      "actual": "reject",
+      "eb": true,
+      "expected_R18": "reject",
+      "ok": true
+    }
+  },
+  "mismatches": [],
+  "summary": {
+    "total": 54,
+    "ok": 54,
+    "mismatches": 0
+  }
+}

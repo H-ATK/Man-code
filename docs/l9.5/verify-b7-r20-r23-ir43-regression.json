@@ -1,0 +1,132 @@
+{
+    "schema":  "man-verify-ir43-repro/v1",
+    "at":  "2026-12-25T12:22:22+08:00",
+    "task":  "task-48 (verify-release); D176 IR-43 independent reproduction",
+    "source":  "R20-e59bfca9-rebuild (R23 IR-43 regression)",
+    "lanc_path":  "C:\\tmp\\ir64-R20-target\\debug\\lanc.exe",
+    "lanc_sha256":  "0d30a98fd720e5bbda1bc0ba8697230802002df7c32531bd72c4a8e607594b87",
+    "lanc_version_lines":  [
+                               "lanc 0.1.0 (commit unknown)",
+                               "LLVM 23.1.7",
+                               "host x86_64-pc-windows-msvc"
+                           ],
+    "cases_dir":  "C:\\Users\\20823\\Desktop\\Man语言开发\\scripts\\verify-ir43-cases",
+    "expected":  "C1/C2/C3 reject; L1 reject; controls A1/A2/A3/B1 allow, A4 reject",
+    "results":  [
+                    {
+                        "name":  "C1",
+                        "file":  "C1_cond_push_else_b3_write.man",
+                        "role":  "IR-43 FN probe: flag=false, push b3, write b3 while q=\u0026mut *sv.v[0]",
+                        "expected":  "reject",
+                        "rc":  1,
+                        "actual":  "reject",
+                        "verdict":  "AS_EXPECTED",
+                        "first_error_line":  "error[E-BORROW-CONFLICT]: 无法写入 `b3`：它正被 `\u0026mut b3` 借用",
+                        "output":  "error[E-BORROW-CONFLICT]: 无法写入 `b3`：它正被 `\u0026mut b3` 借用\n  = help: 借用活到持有者的最后一次使用（NLL）：最后一次使用之后即可写/移走；仍活跃时可把引用限制在更小的 `{ }` 作用域里提前结束"
+                    },
+                    {
+                        "name":  "C2",
+                        "file":  "C2_cond_push_then_a3_write.man",
+                        "role":  "IR-43 FN probe: flag=true, push a3, write a3 while q active",
+                        "expected":  "reject",
+                        "rc":  1,
+                        "actual":  "reject",
+                        "verdict":  "AS_EXPECTED",
+                        "first_error_line":  "error[E-BORROW-CONFLICT]: 无法写入 `a3`：它正被 `\u0026mut a3` 借用",
+                        "output":  "error[E-BORROW-CONFLICT]: 无法写入 `a3`：它正被 `\u0026mut a3` 借用\n  = help: 借用活到持有者的最后一次使用（NLL）：最后一次使用之后即可写/移走；仍活跃时可把引用限制在更小的 `{ }` 作用域里提前结束"
+                    },
+                    {
+                        "name":  "C3",
+                        "file":  "C3_cond_push_both_writes.man",
+                        "role":  "IR-43 FN probe: push both candidates, write a3 and b3 while q active",
+                        "expected":  "reject",
+                        "rc":  1,
+                        "actual":  "reject",
+                        "verdict":  "AS_EXPECTED",
+                        "first_error_line":  "error[E-BORROW-CONFLICT]: 无法写入 `a3`：它正被 `\u0026mut a3` 借用",
+                        "output":  "error[E-BORROW-CONFLICT]: 无法写入 `a3`：它正被 `\u0026mut a3` 借用\n  = help: 借用活到持有者的最后一次使用（NLL）：最后一次使用之后即可写/移走；仍活跃时可把引用限制在更小的 `{ }` 作用域里提前结束\nerror[E-BORROW-CONFLICT]: 无法写入 `b3`：它正被 `\u0026mut b3` 借用\n  = help: 借用活到持有者的最后一次使用（NLL）：最后一次使用之后即可写/移走；仍活跃时可把引用限制在更小的 `{ }` 作用域里提前结束"
+                    },
+                    {
+                        "name":  "L1",
+                        "file":  "L1_loop_push_a3_write.man",
+                        "role":  "loop single-candidate push; expected conservative reject (direction safe)",
+                        "expected":  "reject",
+                        "rc":  1,
+                        "actual":  "reject",
+                        "verdict":  "AS_EXPECTED",
+                        "first_error_line":  "error[E-BORROW-CONFLICT]: `\u0026mut a3` 与 `\u0026mut a3` 冲突：同一处不能同时有两个可变借用",
+                        "output":  "error[E-BORROW-CONFLICT]: `\u0026mut a3` 与 `\u0026mut a3` 冲突：同一处不能同时有两个可变借用\n  = help: 借用活到持有者（引用变量）的最后一次使用（NLL）；仍活跃时不能写入/移走被借用值\nerror[E-BORROW-CONFLICT]: 无法写入 `a3`：它正被 `\u0026mut a3` 借用\n  = help: 借用活到持有者的最后一次使用（NLL）：最后一次使用之后即可写/移走；仍活跃时可把引用限制在更小的 `{ }` 作用域里提前结束"
+                    },
+                    {
+                        "name":  "A1",
+                        "file":  "A1_cond_q_write_only_allow.man",
+                        "role":  "control: write only via q (allowed)",
+                        "expected":  "allow",
+                        "rc":  0,
+                        "actual":  "allow",
+                        "verdict":  "AS_EXPECTED",
+                        "first_error_line":  "",
+                        "output":  ""
+                    },
+                    {
+                        "name":  "A2",
+                        "file":  "A2_cond_q_dead_then_a3_allow.man",
+                        "role":  "control: q dead before writing a3 (allowed)",
+                        "expected":  "allow",
+                        "rc":  0,
+                        "actual":  "allow",
+                        "verdict":  "AS_EXPECTED",
+                        "first_error_line":  "",
+                        "output":  ""
+                    },
+                    {
+                        "name":  "A3",
+                        "file":  "A3_cond_single_candidate_b3_allow.man",
+                        "role":  "control: single candidate b3, write b3 (allowed)",
+                        "expected":  "allow",
+                        "rc":  0,
+                        "actual":  "allow",
+                        "verdict":  "AS_EXPECTED",
+                        "first_error_line":  "warning[W-UNUSED-VARIABLE]: 局部变量 `b3` 声明了但没被读取",
+                        "output":  "warning[W-UNUSED-VARIABLE]: 局部变量 `b3` 声明了但没被读取\n  = help: 删掉它，或改名成 `_` 或 `_` 开头（约定：故意不用，如 RAII 守卫）；只写不读也算未使用"
+                    },
+                    {
+                        "name":  "A4",
+                        "file":  "A4_cond_single_candidate_a3_reject.man",
+                        "role":  "control: single candidate a3, write a3 (reject)",
+                        "expected":  "reject",
+                        "rc":  1,
+                        "actual":  "reject",
+                        "verdict":  "AS_EXPECTED",
+                        "first_error_line":  "error[E-BORROW-CONFLICT]: 无法写入 `a3`：它正被 `\u0026mut a3` 借用",
+                        "output":  "error[E-BORROW-CONFLICT]: 无法写入 `a3`：它正被 `\u0026mut a3` 借用\n  = help: 借用活到持有者的最后一次使用（NLL）：最后一次使用之后即可写/移走；仍活跃时可把引用限制在更小的 `{ }` 作用域里提前结束"
+                    },
+                    {
+                        "name":  "B1",
+                        "file":  "B1_writes_after_cond_r18_like.man",
+                        "role":  "control: writes after cond, R18-like (allowed)",
+                        "expected":  "allow",
+                        "rc":  0,
+                        "actual":  "allow",
+                        "verdict":  "AS_EXPECTED",
+                        "first_error_line":  "warning[W-UNUSED-VARIABLE]: 局部变量 `c3` 声明了但没被读取",
+                        "output":  "warning[W-UNUSED-VARIABLE]: 局部变量 `c3` 声明了但没被读取\n  = help: 删掉它，或改名成 `_` 或 `_` 开头（约定：故意不用，如 RAII 守卫）；只写不读也算未使用"
+                    }
+                ],
+    "fn_cases":  [
+
+                 ],
+    "fp_cases":  [
+
+                 ],
+    "ir43_fn_probes":  0,
+    "l1_direction_safe_reject":  true,
+    "controls_ok":  true,
+    "ir43_reproduced":  false,
+    "notes":  [
+                  "C1/C2/C3 accepted (exit 0) = unsound FN: writing a borrowed candidate (a3/b3) while q=\u0026mut *sv.v[0] is active.",
+                  "L1 loop single-candidate rejected (E-BORROW-CONFLICT) = direction safe (not an FP).",
+                  "Binary is C+4 pinned portable zip bin/lanc.exe (commit 7539ff37); target/debug/lanc.exe was NOT used (mtime 17:33, commit unknown = R23 WIP, uncommitted).",
+                  "IR-43 [P0] OPEN; C+4 contains R22 code + IR-43 -\u003e not acceptable/not release-ready/not closeable; R23 fix is outside C+4; no waiver; no rebuild."
+              ]
+}

@@ -1,0 +1,99 @@
+{
+  "IR64_F1_mut_vec_replace.rs": {
+    "rc": 1,
+    "codes": [
+      "E0506"
+    ],
+    "first_error": "error[E0506]: cannot assign to `*v` because it is borrowed"
+  },
+  "IR64_F3_mut_sv_push.rs": {
+    "rc": 1,
+    "codes": [
+      "E0499",
+      "E0597"
+    ],
+    "first_error": "error[E0499]: cannot borrow `sv.v` as mutable more than once at a time"
+  },
+  "IR64_F4_mut_vec_push_deref.rs": {
+    "rc": 1,
+    "codes": [
+      "E0499",
+      "E0597"
+    ],
+    "first_error": "error[E0499]: cannot borrow `*v` as mutable more than once at a time"
+  },
+  "IR64_G8_vec_set_deref.rs": {
+    "rc": 1,
+    "codes": [
+      "E0499",
+      "E0597"
+    ],
+    "first_error": "error[E0499]: cannot borrow `*v` as mutable more than once at a time"
+  },
+  "IR64_G4_shared_replace.rs": {
+    "rc": 1,
+    "codes": [
+      "E0506"
+    ],
+    "first_error": "error[E0506]: cannot assign to `*v` because it is borrowed"
+  },
+  "IR64_G5_mut_sv_replace.rs": {
+    "rc": 1,
+    "codes": [
+      "E0506",
+      "E0597"
+    ],
+    "first_error": "error[E0597]: `y` does not live long enough"
+  },
+  "IR64_G6_dyn_param_push.rs": {
+    "rc": 1,
+    "codes": [
+      "E0499",
+      "E0597"
+    ],
+    "first_error": "error[E0499]: cannot borrow `*v` as mutable more than once at a time"
+  },
+  "IR64_G7_dyn_field_push.rs": {
+    "rc": 1,
+    "codes": [
+      "E0499",
+      "E0597"
+    ],
+    "first_error": "error[E0499]: cannot borrow `sv.v` as mutable more than once at a time"
+  },
+  "IR64_G1_allow_param_rw.rs": {
+    "rc": 0,
+    "codes": [],
+    "first_error": ""
+  },
+  "IR64_G2_allow_other_vec.rs": {
+    "rc": 0,
+    "codes": [],
+    "first_error": ""
+  },
+  "IR64_G3_allow_qdead_push.rs": {
+    "rc": 0,
+    "codes": [],
+    "first_error": ""
+  },
+  "IR64_H1_allow_reborrow_chain.rs": {
+    "rc": 0,
+    "codes": [],
+    "first_error": ""
+  },
+  "IR64_H2_allow_push_param.rs": {
+    "rc": 0,
+    "codes": [],
+    "first_error": ""
+  },
+  "IR64_H3_allow_cond_ref.rs": {
+    "rc": 0,
+    "codes": [],
+    "first_error": ""
+  },
+  "IR64_YL_allow_veclocal.rs": {
+    "rc": 0,
+    "codes": [],
+    "first_error": ""
+  }
+}

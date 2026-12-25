@@ -1,0 +1,77 @@
+[
+  {
+    "name": "IR64_F1_mut_vec_replace",
+    "kind": "reject",
+    "role": "F1: &mut Vec param; q via vec_get; *v=nv (replace) -> dangling; R19 allow -> R20 reject"
+  },
+  {
+    "name": "IR64_F3_mut_sv_push",
+    "kind": "reject",
+    "role": "F3: &mut SV param; q=&mut *sv.v[0]; vec_push(sv.v,..) -> dangling; R19 allow -> R20 reject"
+  },
+  {
+    "name": "IR64_F4_mut_vec_push_deref",
+    "kind": "reject",
+    "role": "F4: &mut Vec param; q; vec_push(*v,..) -> realloc/dangling; R19 allow -> R20 reject"
+  },
+  {
+    "name": "IR64_G8_vec_set_deref",
+    "kind": "reject",
+    "role": "G8: &mut Vec param; q; vec_set(*v,0,..) while q live; R19 allow -> R20 reject"
+  },
+  {
+    "name": "IR64_G4_shared_replace",
+    "kind": "reject",
+    "role": "G4: &mut Vec param; shared &*vec_get(v,0); *v=nv -> dangling; R19 allow -> R20 reject"
+  },
+  {
+    "name": "IR64_G5_mut_sv_replace",
+    "kind": "reject",
+    "role": "G5: &mut SV param; q; *sv=SV(nv) while q live (R19 already reject; keep)"
+  },
+  {
+    "name": "IR64_G6_dyn_param_push",
+    "kind": "reject",
+    "role": "G6: &mut Vec param with dynamic idx; vec_get(v,idx); push(*v) -> realloc; R19 allow -> R20 reject"
+  },
+  {
+    "name": "IR64_G7_dyn_field_push",
+    "kind": "reject",
+    "role": "G7: &mut SV param with dynamic idx; &mut *sv.v[idx]; vec_push(sv.v,..); R19 allow -> R20 reject"
+  },
+  {
+    "name": "IR64_G1_allow_param_rw",
+    "kind": "allow",
+    "role": "G1: &mut Vec param q normal read/write (allow)"
+  },
+  {
+    "name": "IR64_G2_allow_other_vec",
+    "kind": "allow",
+    "role": "G2: &mut SV param q; mutate other Vec w (allow)"
+  },
+  {
+    "name": "IR64_G3_allow_qdead_push",
+    "kind": "allow",
+    "role": "G3: &mut Vec param q unused after; direct vec_push (NLL allow)"
+  },
+  {
+    "name": "IR64_H1_allow_reborrow_chain",
+    "kind": "allow",
+    "role": "H1: rr=&mut r reborrow chain (allow; no false positive)"
+  },
+  {
+    "name": "IR64_H2_allow_push_param",
+    "kind": "allow",
+    "role": "H2: &mut Vec param vec_push(r,..) with no element q (allow)"
+  },
+  {
+    "name": "IR64_H3_allow_cond_ref",
+    "kind": "allow",
+    "role": "H3: conditional ref r + *q only write (allow)"
+  },
+  {
+    "name": "IR64_YL_allow_veclocal",
+    "kind": "allow",
+    "role": "YL: local Vec vec_get q normal read/write (allow; R18/R19/R20)"
+  }
+]
