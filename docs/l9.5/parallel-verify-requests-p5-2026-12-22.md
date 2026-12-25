@@ -527,3 +527,10 @@
 
 - **R22 CI/回填最终**：attempt1 `51735550568` completed/failure（P-18 偶发：`crates/manc/tests/audit.rs:1103 u64_values_are_compared_as_unsigned`；R20/R21 同测试绿；R22 仅 l-borrow+borrow_soundness）；**重跑 `78ec2668` run `51736958315` = completed/success（4/4 job；仅 ci；release 未触发；`releases=[]`）**；**回填 `97328c74` docs-only（8 文件；0 crates）**；R22 未 clean/未独立复核；IR-63/64/65/66 保持 OPEN/v41；不预判 v42/不关闭；**R23–R24 恢复后待加入**。
 - 证据：`verify-b7-r19-yd-r20-r24-ir63-64-repro-2026-12-25.{md,json}`、`verify-b7-r22-ci-rerun-backfill.json`；raw `Man大文件\b7-r19-yd-r20-r24-verify-2026-12-25\` 更新。
+
+### R23/IR-67 加入（verify；2026-12-25 18:2x；task-78；D208/P29 对齐；R24 待加入）
+
+- **R23 `2f5aae87`/IR-67**：临时构建 `080cdfb8…`；**真新 FN 3 = R1f/R2c/R2d**（R22 允→R23 拒；Rust E0506）；**R2b 回归**（R22/R23 拒；Rust E0499）；R9/R10 保持拒（R10 Rust rc0 隐式重借用，Man 保守）；R1b/R2e/R2f/R7 允；测试 4+4；Rust 5 拒+5 允；borrow **93/1825**；门 969.2s/1825；**CI 51768314744 in_progress/回填待**；R23 未 clean/未复核。
+- **回归/矩阵**：55 探针×R18–R23 = **330/330**；R-12 11/11；R23–R28 回归；B7 54/54；R1–R22 探针保留。
+- **状态**：IR-63/64/65/66/67 保持 OPEN；v42 67/CLOSED 46/OPEN 12（P0 8：IR-01/02/03/63/64/65/66/67；P2 4；P0 29/21 闭）；B7 23/40=57.5%；不预判 v43/不关闭；**R24 待加入**；P29 R23/IR-67 复核通过（未 commit）；C+4 冻结/C+5=A；不发布/P0 不 waiver/L2。
+- 证据：`verify-b7-r19-yd-r20-r24-ir63-64-repro-2026-12-25.{md,json}`、`verify-b7-r19-yd-r20-r24-matrix-raw.json`、`verify-b7-r23-*`；raw `Man大文件\b7-r19-yd-r20-r24-verify-2026-12-25\`；`scripts/verify-b7-r23-*`。

@@ -1,0 +1,52 @@
+[
+  {
+    "name": "IR67_R1f_struct_payload_write_z1",
+    "kind": "reject",
+    "role": "R1f: EW::A(WR(&mut z1)) -> w; z1=5 while w live; R22 allow -> R23 reject"
+  },
+  {
+    "name": "IR67_R2c_vec_payload_q_write_z1",
+    "kind": "reject",
+    "role": "R2c: EVV::A(v) -> w; q=&mut *w[0]; z1=5 while q live; R22 allow -> R23 reject"
+  },
+  {
+    "name": "IR67_R2d_vec_payload_before_q",
+    "kind": "reject",
+    "role": "R2d: EVV::A(v) -> w; z1=5 before q; R22 allow -> R23 reject"
+  },
+  {
+    "name": "IR67_R2b_vec_push_while_q_kept",
+    "kind": "reject",
+    "role": "R2b (kept): w; q=&mut *w[0]; vec_push(w,&mut y) -> reject R22/R23"
+  },
+  {
+    "name": "IR67_R9_field_move_kept",
+    "kind": "reject",
+    "role": "R9 (kept): let w=o.w field move; z1=5 -> reject R22/R23"
+  },
+  {
+    "name": "IR67_R10_arm_copyout_kept",
+    "kind": "reject",
+    "role": "R10 (kept): w.r copy-out from aggregate payload -> reject R22/R23"
+  },
+  {
+    "name": "IR67_R1b_write_after_last_use",
+    "kind": "allow",
+    "role": "R1b allow: *w.r=7 then z1=5 (w dead)"
+  },
+  {
+    "name": "IR67_R2e_q_then_write",
+    "kind": "allow",
+    "role": "R2e allow: *q=7 then z1=5 (q dead)"
+  },
+  {
+    "name": "IR67_R2f_only_q",
+    "kind": "allow",
+    "role": "R2f allow: only *q=7"
+  },
+  {
+    "name": "IR67_R7_other_branch_allow",
+    "kind": "allow",
+    "role": "R7 allow: EVB::B(&mut z2); r; z1=5 (z1 not borrowed)"
+  }
+]

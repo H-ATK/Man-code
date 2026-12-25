@@ -1,0 +1,17 @@
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+struct WR { r: &mut i64 }
+enum EW { A(WR), B(WR) }
+enum EVV { A(Vec<&mut i64>), B(Vec<&mut i64>) }
+enum EVB { A(&mut i64), B(&mut i64) }
+struct O { w: WR }
+fn main() i64 {
+    let mut z1: i64 = 3i64
+    let o = O(WR(&mut z1))
+    let w = o.w
+    z1 = 5i64
+    *w.r = 7i64
+    return 0
+}

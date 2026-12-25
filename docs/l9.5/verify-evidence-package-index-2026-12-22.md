@@ -459,3 +459,7 @@ powershell -NoProfile -ExecutionPolicy Bypass -File scripts\install-verify-artif
 > **D203 更正**：R22 CI 51735550568 = completed/failure（P-18 偶发；重跑/回填待）；R21 回填 78ec2668；R22 回填待；R23–R24 待；证据已更新。
 
 > **D206**：R22 CI 最终=attempt1 `51735550568` P-18 failure → 重跑 `78ec2668` run `51736958315` success（4/4）；回填 `97328c74` docs-only；R22 未 clean/未独立复核；R23–R24 待加入；IR-63/64/65/66 OPEN/v41；不预判 v42；不关闭。
+
+### 5.21bl B7 R23/IR-67 加入（2026-12-25 18:2x；task-78；D208；R24 待加入）
+
+- `verify-b7-r19-yd-r20-r24-ir63-64-repro-2026-12-25.{md,json}`、matrix-raw（55×R18–R23=330/330）、`verify-b7-r23-*`；raw `Man大文件/b7-r19-yd-r20-r24-verify-2026-12-25/`；`scripts/verify-b7-r23-*`。IR-67 真新 FN 3（R1f/R2c/R2d）+R2b 回归；borrow 93/1825；门 969.2s；CI 51768314744 in_progress；IR-63/64/65/66/67 OPEN；v42 67/46/12；B7 23/40；R24 待；C+4 冻结；不代签；L2。

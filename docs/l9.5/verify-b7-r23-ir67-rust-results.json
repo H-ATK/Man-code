@@ -1,0 +1,62 @@
+{
+  "IR67_R1f_struct_payload_write_z1.rs": {
+    "rc": 1,
+    "codes": [
+      "E0506"
+    ],
+    "first_error": "error[E0506]: cannot assign to `z1` because it is borrowed"
+  },
+  "IR67_R2c_vec_payload_q_write_z1.rs": {
+    "rc": 1,
+    "codes": [
+      "E0506"
+    ],
+    "first_error": "error[E0506]: cannot assign to `z1` because it is borrowed"
+  },
+  "IR67_R2d_vec_payload_before_q.rs": {
+    "rc": 1,
+    "codes": [
+      "E0506"
+    ],
+    "first_error": "error[E0506]: cannot assign to `z1` because it is borrowed"
+  },
+  "IR67_R2b_vec_push_while_q_kept.rs": {
+    "rc": 1,
+    "codes": [
+      "E0499"
+    ],
+    "first_error": "error[E0499]: cannot borrow `w` as mutable more than once at a time"
+  },
+  "IR67_R9_field_move_kept.rs": {
+    "rc": 1,
+    "codes": [
+      "E0506"
+    ],
+    "first_error": "error[E0506]: cannot assign to `z1` because it is borrowed"
+  },
+  "IR67_R10_arm_copyout_kept.rs": {
+    "rc": 0,
+    "codes": [],
+    "first_error": ""
+  },
+  "IR67_R1b_write_after_last_use.rs": {
+    "rc": 0,
+    "codes": [],
+    "first_error": ""
+  },
+  "IR67_R2e_q_then_write.rs": {
+    "rc": 0,
+    "codes": [],
+    "first_error": ""
+  },
+  "IR67_R2f_only_q.rs": {
+    "rc": 0,
+    "codes": [],
+    "first_error": ""
+  },
+  "IR67_R7_other_branch_allow.rs": {
+    "rc": 0,
+    "codes": [],
+    "first_error": ""
+  }
+}
