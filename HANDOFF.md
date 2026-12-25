@@ -14,7 +14,7 @@
 1. **mainline**：B7 R20 自测完成 → 报告/门/CI/回填；R20–R40；P0 候选登记；不自行关闭。
 2. **P29（task-77，待派）**：R19 YD 复检 + R20–R24 批次；R20 `e59bfca9`/IR-64 + YD；R19 IR-63 与 R20 IR-64 复核；R21–R24 到齐后批；通过才关闭 IR-63/IR-64；不给 v41 预判。
 3. **verify（task-75）已完成 `f9cf3a64`**：R18 FN 3+YD2→R19 3/3+YD2 拒；YD 残留 FN（Rust E0506）；YB 拒/YD 更正；B7 R1–R18 54/54 on R19；borrow 89/1821；IR-63 OPEN/不给 v40；不代签。
-4. **docs（task-76）已完成 `9b938455`**：R19 部分修复/IR-63 OPEN/v39；YD 残留/更正；HTML 337,880/`680e2287…`；归档 17；不写 IR-63 关闭/v40/R20+。
+4. **docs（task-79）已完成 `56a2d98c`**：R20/IR-64/v40、R19 YD 修复、D199/D180；HTML 338,239/`9cf14a3a…`；归档 18；不写 IR-63/64 关闭/v41/R21+。
 5. **repair（task-62）已完成 `1f793719`**：D180 Inno/tar/deb-rpm；GAP-35 OPEN；clean VM 未跑；便携 zip 未改；不写已支持/已验收。
 6. **P29/verify/docs**：R19 YD 复检 + R20–R24；docs task-79；R21–R24 继续；R20 CI/回填待。
 7. **设计 26/27**：v0.1 按现状；芯片提案按现状；评审/冻结待安排；**不启动实现**。
