@@ -1,7 +1,7 @@
 {
-  "stage": "**工作中（D206 恢复；B7 29/40=72.5%；R29 收口（CI `51799130362` success + 回填）；IR-68/69/70/71/72 候选；R30 候选 R1/P16；v43 67/OPEN 7（P0 3；P2 4）；closed 52；FIXED 4/PARTIAL 4；P0 29/26 闭；**用户 22:4x「本轮结束后先暂停」→ R30–R40 暂停待恢复**）**；R28 16162997 门 939.2s/1830 + CI 51794124338 success + 回填（IR-72 候选；R24–R28 批收口）；R29 收口（**R27/IR-71 近似修正**：间接调用/闭包形参种类 FP 修复；4 拒+4 允；borrow 99；测试 1831；R-12 11/11；R30 残留 R1/P16；门 906.3s/1831；CI `51799130362` success + 回填）；IR-63..67 CLOSED_BY_REVIEW（P29 bfd6d234；D214）；v43 67/OPEN 7（P0 3：IR-01/02/03；P2 4）；closed 52（51+CWL 1）；FIXED 4/PARTIAL 4；P0 29/26 闭；R24–R28 批待 P30（task-82/83/84）；D206 恢复；D178 C+4 冻结/C+5=A；D185/D186；D180/GAP-35；repair task-63 完成 202c1efe；不预判 v44；无发布/P0 不 waiver/L2；Gate-L 未过；1.0 未完成",
-  "updated_at": "2026-12-25T22:37:33+08:00",
-  "tests": 1831,
+  "stage": "**工作中（B8 R1–R40 重启；用户「重新开40轮」；B7 归档 29/40；B8 1/40（R1 自测完成/门/CI 待回填）；IR-68/69/70/71/72 候选；v43 67/OPEN 7（P0 3；P2 4）；closed 52；FIXED 4/PARTIAL 4；P0 29/26 闭；R24–R28 批待 P30；不预判 v44）**；B8-R1：**IR-73 候选——`&mut` 引用参数多实参别名（R1/P16 拒；T1 `sh2(a,*a)` FP 修；T2/T3/T4 拒；R3/R4/R10/P15 允）；borrow 100；测试 1832；R-12 11/11；门/CI 待回填**；B8 台账 `docs/l9.5/mainline-40-rounds-2026-12-25-b8.md`；B7 归档（R1–R29 收口；R30–R40 未跑）；用户新指令续接；D178 C+4 冻结/C+5=A；D185/D186；D180/GAP-35；repair task-63 完成 202c1efe；无发布/P0 不 waiver/L2；Gate-L 未过；1.0 未完成",
+  "updated_at": "2026-12-25T22:46:03+08:00",
+  "tests": 1832,
   "commit": "c5f02341",
   "release_status": "NO_RELEASED_VERSION（尚无任何已发布版本；当前开发主线=未来 1.0 本体；1.0 = Gate-L + 其余设计清单项（服务器线已删除 D108；其余无排除项；Xtensa Tier3 不入 must；D112 默认应用/白名单入 1.0；自研浏览器为后续新项、非既有清单排除）；1.0 是未来目标版本/内部验收名；Gate-L 未过；发布由用户决定）",
   "release_policy": {
@@ -132,7 +132,7 @@
     "verify_r20_r24": "task-78 completed 7190cbfe (R19-R23 evidence); R24-R28 -> task-83 P30",
     "docs_r21_r24": "R23 batch fa028816 (v42); task-84 a4a82100 (v43/P29 closure; HTML 345,325/0c945b02; archive 26); R24-R28 task-84 next",
     "repair_install_update": "task-62/task-81 completed; GAP-35 OPEN",
-    "mainline": "R29 8275d8d7 gate 906.3s/1831 + CI 51799130362 success + backfill (R27 approx correction; FP fix; R30 residual R1/P16); paused after R29 per user; R30 pending resume",
+    "mainline": "B8 R1 self-test done (IR-73 candidate ref-param multi-arg alias R1/P16; T1 FP fixed; borrow 100; tests 1832); gate/CI pending; R24-R28 batch ready for P30; R2 next",
     "verify_r24_r28": "task-83 pending (R24 WIP; P30)"
   },
   "b7": {
@@ -140,7 +140,7 @@
     "rounds_done": 29,
     "rounds_total": 40,
     "current_round": 29,
-    "state": "R29 CI/backfill done; R29 unreviewed; R30 candidate R1/P16 (ref-param alias FN); R24-R28 batch ready for P30; PAUSED after R29 per user 22:4x (pending Lead D-decision)",
+    "state": "ARCHIVED at 29/40; R30-R40 not run; R24-R28 wait P30; B8 R1 done (IR-73 candidate; borrow 100; tests 1832; gate/CI pending)",
     "open_batch": [
       "IR-68(candidate)",
       "IR-69(candidate)",
@@ -171,7 +171,8 @@
       "IR-65",
       "IR-66",
       "IR-67"
-    ]
+    ],
+    "archived": "B7 closed at 29/40 (R1-R29 done; R30-R40 not run); archived for B8 restart per user instruction; R24-R28 batch ready for P30; IR-68..72 candidates"
   },
   "brand_icon": {
     "status": "D153 man-icon assets; not integrated C+4/C+3; see 19/archive"
@@ -256,16 +257,10 @@
     "paused": true
   },
   "pause": {
-    "status": "LIFTED by D206 (2026-12-25 17:40)",
-    "user": "全部开始干活",
-    "resumed": [
-      "mainline B7 R23-R40",
-      "independent P29 task-77",
-      "verify task-78",
-      "docs task-81 (commit R21-R22 first)",
-      "repair task-63"
-    ],
-    "note": "D205 pause lifted; no release/P0 waiver/L2; IR-63/64/65/66 OPEN; v41; no closure/v42"
+    "status": "LIFTED by user (B8 restart instruction, 2026-12-25 23:0x)",
+    "user": "先清除后台准备好的待发送目标轮次。然后重新开40轮并每轮结束后自动继续下一轮。就是说重新从第一轮开始跑。跑40轮。继续",
+    "scope": "clear pending scheduled targets (0 scheduled tasks); archive B7 (R1-R29, 29/40; R30-R40 not run); start B8 R1-R40 from round 1; auto-continue each round; Lead to record D-decision",
+    "state": "B8 R1 starting; B7 archived 29/40; R24-R28 batch ready for P30; IR-68..72 candidates; v43 67/OPEN 7"
   },
   "d191": {
     "pause": "user 2026-12-25 09:10; other AIs pause after current round; resume user explicit",
@@ -508,5 +503,25 @@
     "review": "unreviewed",
     "residual_r30": "R1 two(a,a) / P16 f(a,a) with &mut ref params still allow (rustc E0499); R29 direct-ref attempt reverted",
     "notes": "P1/P3/P9/P13/P15 allow; P2/P4/P5/P11/P14 hold; P12 allow"
+  },
+  "b8": {
+    "rounds_done": 1,
+    "current_round": 1,
+    "ledger": "docs/l9.5/mainline-40-rounds-2026-12-25-b8.md",
+    "base_head": "2acacf4b",
+    "r1_theme": "&mut ref param multi-arg alias FN (R1 two(a,a) / P16 f(a,a)); keep take(a,*a)/sh2(a,*a) allow; R30 candidate from R29",
+    "status": "B8 1/40=2.5%; R1 self-test done: IR-73 candidate ref-param multi-arg alias (R1/P16 reject; T1 sh2(a,*a) FP fixed; borrow 100; tests 1832; gate/CI pending; unreviewed); R29 residual closed; B7 archived 29/40; R24-R28 wait P30"
+  },
+  "r1": {
+    "commit": "pending",
+    "candidate": "IR-73 (P0 candidate; wait Lead registration/P30)",
+    "fix": "&mut ref param multi-arg alias: early-return relaxation (Ref/Fn/Closure locals) + Call direct-ref param entries + deref read + direct+read two-phase exemption",
+    "test": "4 reject + 4 allow",
+    "borrow": 100,
+    "tests": 1832,
+    "gate": "pending",
+    "ci": "pending",
+    "review": "not independently reviewed",
+    "notes": "R1/P16 reject; T2/T3/T4 reject; R3/T1/R4/R10/P15 allow; R29 residual closed; T1 sh2(a,*a) FP fixed; B7 archived 29/40; IR-68..72 candidates; R24-R28 wait P30"
   }
 }

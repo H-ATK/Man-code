@@ -1,0 +1,28 @@
+# B8 主线 40 轮台账（2026-12-25 起）：GAP-03 P0 借还/内存继续（B8 R1–R40）
+
+> **用户 2026-12-25 22:4x**：「本轮结束后先暂停」→ R29 收口后暂停；**随后用户指示**（本轮）：「先清除后台准备好的待发送目标轮次。然后重新开40轮并每轮结束后自动继续下一轮。就是说重新从第一轮开始跑。跑40轮。继续」→ **B8 R1–R40 重新从第一轮开始；每轮结束自动继续；清除待发送目标（scheduled tasks 0，已核）**。**B7 归档**：R1–R29 已收口（29/40=72.5%；R30–R40 未跑；R24–R28 批待 P30；IR-68..72 候选保持）。**B8 起始 HEAD `2acacf4b`**（B7-R29 回填；工作树含 B8-R1 改动）。历史台账 `mainline-40-rounds-2026-12-24-b7.md`（B7）、`-2026-12-20-b2.md`（B2–B6）保留。
+
+## 规则（B8）
+- 每轮：一个可验证 Gate-L/GAP-03 增量 + 测试/证据/文档/状态/交接/提交推送/CI/回填/孤儿清理；全量门 `scripts\check.cmd`；clippy `-D warnings`；`git commit --only`；锁 `C:\Users\20823\Desktop\Man本地文件\ai-write.lock`；`git push origin HEAD:main`；CI `https://api.github.com/repos/H-ATK/Man-code/actions/runs?head_sha=<sha>`。
+- 约束：D121–D138 发布冻结（无 Release/dev-latest/Assets；仅 `ci`；`release.yml` 停 `56b9f52b`）；C+4 冻结/D178；D179/D180；D185/D186；P0 不 waiver；L2；Gate-L 未过不得宣称完成；1.0 未完成；不碰他人 WIP；不代签；新 P0 报候选（不自行关闭）。
+- 状态：**v43 67/OPEN 7（P0 3：IR-01/02/03；P2 4：IR-28/29/35/38）；closed 52（51+CWL 1）；FIXED 4/PARTIAL 4；P0 29/26 闭**；**IR-63..67 CLOSED_BY_REVIEW（P29 `bfd6d234`；D214）**；**IR-68（R24）/IR-69（R25）/IR-70（R26）/IR-71（R27）/IR-72（R28）候选**；R24–R28 批待 P30；不预判 v44；无发布/P0 不 waiver/L2。
+
+## 轮次表
+| 轮 | 日期 | 主题/提交 | 门 | CI | 状态 |
+|---|---|---|---|---|---|
+| B8-R1 | 2026-12-25 | **新 P0 候选 IR-73：`&mut` 引用参数多实参别名未检（R1 `two(a,a)` / P16 `apply_mut` 内 `f(a,a)`）**；早退放宽 + Call 参数 direct/read + 两阶段豁免；R29 残留已收（T1 `sh2(a,*a)` FP 修）；borrow 99→**100**；测试 1832；**门/CI 待回填** | 见证据；全量门（回填） | ⏳ 门中/待回填 | 待提交 |
+| B8-R2–R40 | — | 待续 | — | — | — |
+
+## 接续（B7 尾声 → B8）
+- B7-R29 收口：`8275d8d7` + 回填 `2acacf4b`；R29 = R27/IR-71 近似修正（间接/闭包形参种类 FP 修复；不新增 IR）；R30 候选 = R1 `two(a,a)` / P16 `f(a,a)`（`&mut` 引用参数多实参别名 FN）→ **B8-R1 主题**。
+- B7-R28 收口：`16162997` + 回填 `5e81e9d2`（IR-72 候选）；R27 `3ac30fc1`（IR-71）；R26 `f2c2bc48`（IR-70）；R25 `d8245cf9`（IR-69）；R24 `b5a4e039`（IR-68）；R24–R28 批已收口待 P30（task-82/83/84）。
+- B7 归档状态：R1–R29 收口；R30–R40 未跑；B7 未 clean/未独立复核；R19–R23 已由 P29 收口（IR-63..67 CLOSED_BY_REVIEW）。
+
+## B8-R1（2026-12-25，B8 重启后第一轮）— 新 P0 候选 IR-73：`&mut` 引用参数多实参别名未检（R1 `two(a,a)` / P16 `f(a,a)`）；R29 残留收口
+- **重启**：用户 23:0x「先清除后台准备好的待发送目标轮次。然后重新开40轮…重新从第一轮开始跑。跑40轮。继续」→ B7 归档 29/40；B8 R1–R40 从第一轮开始（scheduled tasks 0）；起始 `2acacf4b`。
+- **缺陷（FN；rustc E0499）**：R1 `fn g(a:&mut i64){ two(a,a) }`、P16 `apply_mut(f: fn(&mut i64,&mut i64), a:&mut i64){ f(a,a) }` 旧允；根因：引用参数无 holder 事实 + `facts.is_empty()` 早退 + 调用点对无事实 ref 局部跳过；R29 试修回退。
+- **修**：① `facts.is_empty()` 早退放宽到无 Ref/Fn/Closure 局部/参数；② Call 实参：无投影 ref 局部优先 holder 事实（param base 标 direct）否则合成 root=局部、kind 按 `&mut`/`&`（仅函数参数 direct）；有投影（`*a`/`a.f`/`o.b`）按根+投影读；③ 两两：direct + 非引用读放行（两阶段；R3/T1 允）；同根两次直接参数（R1）、直接+显式重借用（T2/T3）、局部 r+读（T4）仍拒。
+- **验证**：新测试 `ref_param_call_alias_rejected`（4 拒+4 允：R1/T2/T3/P16；R3/T1/R4/P15）；`borrow_soundness` **100/100**（99→100）；method_receiver 9/9；nll_driver 3/3；closure_owned_capture 7/7；`checks` 406/0/1；17 套件全绿；R-12 **11/11**（sha `7928D950…`）；示例 19 正确；总测试 **1832**；checks 406 不变；clippy 通过；evidence OK（B2 100/checks 406）。
+- **状态**：**IR-73 候选（B8-R1）待 Lead 登记/P30**；**IR-68/69/70/71/72 候选**；B7 归档 29/40；R24–R28 批待 P30；**IR-63..67 CLOSED_BY_REVIEW（P29 `bfd6d234`；D214）；v43 67/OPEN 7（P0 3；P2 4）；closed 52；FIXED 4/PARTIAL 4；P0 29/26 闭**；B8 1/40=2.5%；D178 C+4 冻结；D179/D180；R20 HOLD；GAP-03/GL-11c/GAP-07/25 仍 OPEN；不预判 v44；无发布；L2；B8-R1 未独立复核。
+- **文档/证据**：`ir-73-r1-ref-param-call-alias-2026-12-25.md`、P-224、P-223 交叉、21 §459、B8 台账 R1、17/三环 B8-R1、HANDOFF、manifest、B2 同步；B7-R29 报告改名 `b7-r29-indirect-closure-formal-params-2026-12-25.md`。
+- **全量门/CI**：（回填）。

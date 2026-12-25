@@ -4448,3 +4448,78 @@ fn indirect_call_formal_reborrow_and_alias() {
         &format!("{st}fn main() i64 {{\n    let mut z1: i64 = 3i64\n    let v = apply_sh(sh, &mut z1)\n    return v\n}}\n"),
     );
 }
+
+// ---------------------------------------------------------------- B8-R1：`&mut` 引用参数多实参别名（R29 残留 FN；R1/P16）
+/// B8-R1（B8 第一轮；B7-R29 `8275d8d7` 代码；rustc 1.100.1：E0499 拒）：
+/// 引用参数 `a: &mut i64` 无 holder 事实 / `facts.is_empty()` 早退，使 `fn g(a:&mut i64){ two(a,a) }`（R1）、
+/// `fn apply_mut(f: fn(&mut i64,&mut i64), a:&mut i64){ f(a,a) }`（P16）旧允（FN；E0499）；`two(a,a)` 同根两次直接参数。
+///
+/// 修（`check_fn` 调用点）：
+/// - `facts.is_empty()` 早退放宽到「无 Ref/Fn/Closure 局部/参数」——含引用参数/函数指针的函数也跑调用点检查；
+/// - Call 实参：**直接引用参数**（`p` 无投影且 local 是 ref 参数）合成 root=参数 的 Mut/Shared 条目（含 param base 事实时标 direct）；
+///   经地点访问（`*a`/`a.f`）按根+投影读（Shared）；直接参数与后续非引用读按 Rust 两阶段放行（`take(a,*a)`/`sh2(a,*a)`）；
+///   同根两次直接参数（R1）或与显式重借用（T2/T3）仍冲突；`take(r,*a)`（r 局部，非参数）不豁免（T4 拒）。
+///
+/// 保持：`take(a,*a)`（R3）、`sh2(a,*a)`（T1）、`sh(a,a)`（R4）、`two(a,b)`（R10）、`apply_sh` 内 `f(r,r)`（P15）允；
+/// `two(a,&mut *a)`（T2）、`two(a,r)`（T3）、`take(r,*a)`（T4）、`apply_mut` 内 `f(a,a)`（P16）拒。
+///
+/// 边界：豁免仅限函数参数的直接引用（局部 `r` 不豁免）；`&mut` 参数与**写/移动**同根仍由既有点位检查；`facts.is_empty` 快路径对含引用参数函数不再跳过。
+#[test]
+fn ref_param_call_alias_rejected() {
+    let rej = |name: &str, src: &str, needle: &str| {
+        let s = format!("{HEADER}\n{src}");
+        let (ok, err) = check(name, &s);
+        assert!(!ok, "[{name}] 应被拒绝：\n{s}");
+        assert!(
+            err.contains("E-BORROW-CONFLICT") && err.contains(needle),
+            "[{name}] 应含 E-BORROW-CONFLICT/{needle}：{err}"
+        );
+    };
+    let acc = |name: &str, src: &str| {
+        let s = format!("{HEADER}\n{src}");
+        let (ok, err) = check(name, &s);
+        assert!(ok, "[{name}] 不应被拒绝：{err}\n{s}");
+    };
+    let st = "fn two(a: &mut i64, b: &mut i64) i64 {\n    *a = 1i64\n    *b = 2i64\n    return 0\n}\nfn take(a: &mut i64, b: i64) i64 {\n    *a = 1i64\n    return b\n}\nfn sh(a: &i64, b: &i64) i64 {\n    return *a + *b\n}\nfn sh2(a: &i64, b: i64) i64 {\n    return *a + b\n}\nfn apply_sh(f: fn(&i64, &i64) -> i64, r: &mut i64) i64 {\n    return f(r, r)\n}\n";
+    // R1：`two(a,a)`（a:&mut 参数同根两次）→ 拒
+    rej(
+        "b8r1_two_a_a",
+        &format!("{st}fn g(a: &mut i64) i64 {{\n    return two(a, a)\n}}\nfn main() i64 {{\n    let mut z1: i64 = 3i64\n    return g(&mut z1)\n}}\n"),
+        "a",
+    );
+    // T2：`two(a, &mut *a)`（直接参数 + 显式重借用）→ 拒
+    rej(
+        "b8r1_two_a_explicit_reborrow",
+        &format!("{st}fn g(a: &mut i64) i64 {{\n    return two(a, &mut *a)\n}}\nfn main() i64 {{\n    let mut z1: i64 = 3i64\n    return g(&mut z1)\n}}\n"),
+        "a",
+    );
+    // T3：`let r=&mut *a; two(a, r)` → 拒
+    rej(
+        "b8r1_two_a_local_reborrow",
+        &format!("{st}fn g(a: &mut i64) i64 {{\n    let r: &mut i64 = &mut *a\n    return two(a, r)\n}}\nfn main() i64 {{\n    let mut z1: i64 = 3i64\n    return g(&mut z1)\n}}\n"),
+        "a",
+    );
+    // P16：fn 指针形参 `f(&mut i64,&mut i64)`；`f(a,a)` → 拒
+    rej(
+        "b8r1_fnptr_param_mut_twice",
+        &format!("{st}fn apply_mut(f: fn(&mut i64, &mut i64) -> i64, a: &mut i64) i64 {{\n    return f(a, a)\n}}\nfn main() i64 {{\n    let mut z1: i64 = 3i64\n    return apply_mut(two, &mut z1)\n}}\n"),
+        "a",
+    );
+    // 允许：R3 `take(a,*a)`；T1 `sh2(a,*a)`；R4 `sh(a,a)`；P15 `apply_sh` 内 `f(r,r)`
+    acc(
+        "b8r1_take_a_deref_allowed",
+        &format!("{st}fn g(a: &mut i64) i64 {{\n    return take(a, *a)\n}}\nfn main() i64 {{\n    let mut z1: i64 = 3i64\n    return g(&mut z1)\n}}\n"),
+    );
+    acc(
+        "b8r1_sh2_a_deref_allowed",
+        &format!("{st}fn g(a: &mut i64) i64 {{\n    return sh2(a, *a)\n}}\nfn main() i64 {{\n    let mut z1: i64 = 3i64\n    return g(&mut z1)\n}}\n"),
+    );
+    acc(
+        "b8r1_sh_a_a_allowed",
+        &format!("{st}fn g(a: &mut i64) i64 {{\n    return sh(a, a)\n}}\nfn main() i64 {{\n    let mut z1: i64 = 3i64\n    return g(&mut z1)\n}}\n"),
+    );
+    acc(
+        "b8r1_fnptr_param_shared_twice_allowed",
+        &format!("{st}fn main() i64 {{\n    let mut z1: i64 = 3i64\n    return apply_sh(sh, &mut z1)\n}}\n"),
+    );
+}

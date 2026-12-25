@@ -3649,7 +3649,18 @@ fn check_fn(f: &MirFn, fns: &[MirFn], types: &TypeTable, diags: &mut Vec<Diagnos
     check_closure_mut_capture(f, types, diags);
     // B2-R7：**没有任何借用事实 → 借用检查不可能报任何诊断**（全部 BORROW-CONFLICT 都需 facts/state）。
     // 跳过 may-def / NLL / 数据流（对无借用的大函数（H3 100k 行、readall 等）是纯开销；旧实现 O(n²)）。
-    if facts.is_empty() {
+    // B8-R1：**无 Ref 事实但含引用/函数指针/闭包局部或参数**（`fn g(a:&mut i64){ two(a,a) }` / `apply_mut` 的 `f(a,a)`）
+    // 也要跑运行期调用点检查——否则引用参数别名漏检（R1/P16 旧允 FN）。平凡无引用函数仍走快路径。
+    if facts.is_empty()
+        && !f.locals.iter().any(|l| {
+            matches!(
+                types.data(l.ty),
+                l_types::TyData::Ref { .. }
+                    | l_types::TyData::Fn { .. }
+                    | l_types::TyData::Closure { .. }
+            )
+        })
+    {
         return;
     }
     // GAP-03 新批 R6：沿 pass_edges 预登记的「下游持有者」事实在其定义语句之前是 pending（不能按活跃性
@@ -5632,28 +5643,28 @@ fn check_reads_in_rvalue(
                 };
                 let mut arg_entries: Vec<Vec<Borrow>> = Vec::new();
                 let mut arg_reads: Vec<bool> = Vec::new();
+                // B8-R1：**直接引用参数**（`fn g(a:&mut i64){ two(a,a) }`）——arg_direct 仅标函数参数（非局部 r），
+                // 与后续**非引用读**（`take(a,*a)`/`sh2(a,*a)`；Rust 两阶段允）放行；同根两次直接参数（R1）或与
+                // 显式重借用（T2/T3）仍冲突拒；t4 `take(r,*a)`（r 局部）不豁免。
+                let mut arg_direct: Vec<bool> = Vec::new();
                 for (ai, op) in args.iter().enumerate() {
                     let Some(p) = operand_place(op) else {
                         arg_entries.push(Vec::new());
                         arg_reads.push(false);
+                        arg_direct.push(false);
                         continue;
                     };
                     let l = p.local.0;
-                    let mut ents: Vec<Borrow> = Vec::new();
-                    let mut any_ref_fact = false;
-                    for (i, fc) in facts.iter().enumerate() {
-                        if fc.holder == Some(l) && (state.contains(&i) || holder_is_tmp(f, l)) {
-                            any_ref_fact = true;
-                            ents.push(fc.clone());
-                        }
-                    }
                     let is_ref_local = f
                         .locals
                         .get(l as usize)
                         .is_some_and(|x| matches!(types.data(x.ty), l_types::TyData::Ref { .. }));
+                    let is_param = f.params.iter().any(|x| x.0 == l);
+                    let mut ents: Vec<Borrow> = Vec::new();
                     let mut is_read = false;
-                    if !any_ref_fact && !is_ref_local {
-                        // 非引用实参（读/移动）：根 + 字段/下标前缀；读按 Shared（与 Mut 冲突；两个读不冲突）。
+                    let mut is_direct = false;
+                    if !p.projections.is_empty() {
+                        // 经地点访问（`*a`/`a.f`/`o.b`）：按根+投影读（Shared）；`*a` 读与显式重借用冲突（t4 拒）。
                         let path = key_from_projections(&p.projections, f);
                         ents.push(Borrow::new(
                             l,
@@ -5663,8 +5674,41 @@ fn check_reads_in_rvalue(
                             local_name(f, l),
                         ));
                         is_read = true;
+                    } else {
+                        let mut any_ref_fact = false;
+                        for (i, fc) in facts.iter().enumerate() {
+                            if fc.holder == Some(l) && (state.contains(&i) || holder_is_tmp(f, l)) {
+                                any_ref_fact = true;
+                                ents.push(fc.clone());
+                            }
+                        }
+                        if !any_ref_fact {
+                            if is_ref_local {
+                                // 引用参数/局部直接按值传：root=该局部；仅参数标 direct（两阶段读豁免）。
+                                let kind = match f.locals.get(l as usize).map(|x| types.data(x.ty))
+                                {
+                                    Some(l_types::TyData::Ref { mutable: true, .. }) => {
+                                        BorrowKind::Mut
+                                    }
+                                    _ => BorrowKind::Shared,
+                                };
+                                ents.push(Borrow::new(l, Vec::new(), kind, 0, local_name(f, l)));
+                                is_direct = is_param;
+                            } else {
+                                ents.push(Borrow::new(
+                                    l,
+                                    Vec::new(),
+                                    BorrowKind::Shared,
+                                    0,
+                                    local_name(f, l),
+                                ));
+                                is_read = true;
+                            }
+                        } else if is_param && is_ref_local {
+                            is_direct = true;
+                        }
                     }
-                    // &mut 实参 → & 形参：共享重借用（B5-R3），按 Shared 计，避免 `read2(r,1,r)`/`C::sum(r,r)` 误报。
+                    // &mut 实参 → & 形参：共享重借用（B5-R3），按 Shared 计，避免 `read2(r,1,r)`/`C::sum(r,r)`/T1 误报。
                     if formal_at(ai) == Some(BorrowKind::Shared) {
                         for e in ents.iter_mut() {
                             if e.kind == BorrowKind::Mut {
@@ -5674,11 +5718,16 @@ fn check_reads_in_rvalue(
                     }
                     arg_entries.push(ents);
                     arg_reads.push(is_read);
+                    arg_direct.push(is_direct);
                 }
                 for i in 0..arg_entries.len() {
                     for j in (i + 1)..arg_entries.len() {
                         // 两阶段接收者：arg0（&mut self）与后续非引用读实参不判冲突。
                         if is_method && i == 0 && arg_reads[j] {
+                            continue;
+                        }
+                        // B8-R1：直接引用参数（`take(a,*a)`/`sh2(a,*a)`）与后续非引用读：Rust 两阶段放行（R3/T1 允）。
+                        if (arg_direct[i] && arg_reads[j]) || (arg_direct[j] && arg_reads[i]) {
                             continue;
                         }
                         let mut hit: Option<String> = None;
