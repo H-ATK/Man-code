@@ -3584,3 +3584,71 @@ fn vec_get_reborrow_container_mutation_rejected() {
         &format!("{two}    let mut y: i64 = 5i64\n    let q: &mut i64 = &mut *vec_get(sv.v, 0usize)\n    vec_push(sb.v, &mut y)\n    *q = 7i64\n    return 0\n}}\n"),
     );
 }
+
+// ---------------------------------------------------------------- B7-R19（新发现 P0 候选，IR-63 候选）：动态下标 `&mut *vec_get(v, i)` 重借用未挂容器事实（R18 动态残留）
+/// B7-R19（B7 十九轮边界探测；R18 `9cc3add2` 代码；rustc 1.100.1：动态下标元素借用期间替换/变更容器/写被借根 → 拒）：
+/// **R18 只覆盖常量下标 `&mut *vec_get(sv.v, 0)`；动态下标（条件赋值/非直线块 push）仍无元素基/容器事实**——
+/// - YA `idx` 条件赋值；`&mut *vec_get(sv.v, idx)` 后 `sv.v = sb.v; *q=7` → 旧 exit 0（替换释放旧缓冲 → 悬垂）；
+/// - YB 同上后 `vec_push(sv.v, &mut z2); *q=7` → 旧 exit 0（重分配 → 悬垂）；
+/// - YC/YD 动态 q 后写元素根 `z2=6`（q 可能指向 z2）→ 旧 exit 0（别名根写）。
+///
+/// 根因：动态下标 `const_local_value` 解析失败（或常量解析成功但扫描期无精确映射——非直线块 push）→ `vecget_temp_origin`
+/// 未命中；事实 root 落 VecGet 临时、ancestors 空。
+/// 修：扫描期 `vecget_dyn_origin[temp] = (容器根, Vec 前缀, **扫描期元素基快照**)`（field_base ∪ vec_candidates；
+/// 必须扫描期快照，后续 `sv.v=nv` 会清映射）；事实构建时 `Ref` 重借用该临时 → 走 R14 动态多基（整聚合代理 root=容器
+/// + 逐元素基事实 root=z1/z2、祖先 [容器]）。
+///
+/// 允许：YL 正常读写（`*q=7; *q`）；YM 变更其它 Vec；YN `q` 之后不再用、直接 push（NLL）。
+///
+/// 注：YD（idx 恒 0、q 必指 z1 时写 z2）为安全顺序写（与 Man「push 后根写允许」语义一致），不作拒绝；
+///
+/// 保守：YC（idx 条件 0/1）写任一元素根均拒。
+#[test]
+fn dynamic_vec_get_reborrow_container_mutation_rejected() {
+    let rej = |name: &str, src: &str, needle: &str| {
+        let s = format!("{HEADER}\n{src}");
+        let (ok, err) = check(name, &s);
+        assert!(!ok, "[{name}] 应被拒绝：\n{s}");
+        assert!(
+            err.contains("E-BORROW-CONFLICT") && err.contains(needle),
+            "[{name}] 应含 E-BORROW-CONFLICT/{needle}：{err}"
+        );
+    };
+    let acc = |name: &str, src: &str| {
+        let s = format!("{HEADER}\n{src}");
+        let (ok, err) = check(name, &s);
+        assert!(ok, "[{name}] 不应被拒绝：{err}\n{s}");
+    };
+    let st = "struct SV {\n    v: Vec<&mut i64>\n}\n";
+    // YA：动态下标 q + 替换容器（非直线块 push；`sv.v = nv` 清映射）→ 拒
+    rej(
+        "b7r19_dyn_vec_get_reborrow_replace",
+        &format!("{st}fn main() i64 {{\n    let mut z1: i64 = 3i64\n    let mut idx: usize = 0usize\n    let mut flag: bool = true\n    if flag {{\n        idx = 0usize\n    }}\n    let mut sv = SV(vec_new())\n    vec_push(sv.v, &mut z1)\n    let q: &mut i64 = &mut *vec_get(sv.v, idx)\n    let mut nv: Vec<&mut i64> = vec_new()\n    sv.v = nv\n    *q = 7i64\n    return 0\n}}\n"),
+        "sv.v",
+    );
+    // YB：动态下标 q + 同一容器 vec_push → 拒
+    rej(
+        "b7r19_dyn_vec_get_reborrow_push",
+        &format!("{st}fn main() i64 {{\n    let mut z1: i64 = 3i64\n    let mut z2: i64 = 4i64\n    let mut idx: usize = 0usize\n    let mut flag: bool = true\n    if flag {{\n        idx = 0usize\n    }}\n    let mut sv = SV(vec_new())\n    vec_push(sv.v, &mut z1)\n    let q: &mut i64 = &mut *vec_get(sv.v, idx)\n    vec_push(sv.v, &mut z2)\n    *q = 7i64\n    return 0\n}}\n"),
+        "sv.v",
+    );
+    // YC：动态下标 q（idx 可能为 1）后写 z2 根 → 拒
+    rej(
+        "b7r19_dyn_vec_get_reborrow_root_write",
+        &format!("{st}fn main() i64 {{\n    let mut z1: i64 = 3i64\n    let mut z2: i64 = 4i64\n    let mut idx: usize = 0usize\n    let mut sv = SV(vec_new())\n    vec_push(sv.v, &mut z1)\n    vec_push(sv.v, &mut z2)\n    let mut flag: bool = true\n    if flag {{\n        idx = 1usize\n    }}\n    let q: &mut i64 = &mut *vec_get(sv.v, idx)\n    z2 = 6i64\n    *q = 7i64\n    return 0\n}}\n"),
+        "z2",
+    );
+    // 允许：YL 正常读写；YM 变更其它 Vec；YN q 不再用后直接 push（NLL）
+    acc(
+        "b7r19_dyn_vec_get_reborrow_read_write_allowed",
+        &format!("{st}fn main() i64 {{\n    let mut z1: i64 = 3i64\n    let mut z2: i64 = 4i64\n    let mut idx: usize = 0usize\n    let mut sv = SV(vec_new())\n    vec_push(sv.v, &mut z1)\n    vec_push(sv.v, &mut z2)\n    let mut flag: bool = true\n    if flag {{\n        idx = 1usize\n    }}\n    let q: &mut i64 = &mut *vec_get(sv.v, idx)\n    *q = 7i64\n    let t: i64 = *q\n    return t\n}}\n"),
+    );
+    acc(
+        "b7r19_dyn_vec_get_reborrow_other_vec_allowed",
+        &format!("{st}fn main() i64 {{\n    let mut z1: i64 = 3i64\n    let mut z2: i64 = 4i64\n    let mut y: i64 = 5i64\n    let mut idx: usize = 0usize\n    let mut sb = SV(vec_new())\n    vec_push(sb.v, &mut z2)\n    let mut sv = SV(vec_new())\n    vec_push(sv.v, &mut z1)\n    let mut flag: bool = true\n    if flag {{\n        idx = 0usize\n    }}\n    let q: &mut i64 = &mut *vec_get(sv.v, idx)\n    vec_push(sb.v, &mut y)\n    *q = 7i64\n    return 0\n}}\n"),
+    );
+    acc(
+        "b7r19_dyn_vec_get_reborrow_dead_before_push_allowed",
+        &format!("{st}fn main() i64 {{\n    let mut z1: i64 = 3i64\n    let mut z2: i64 = 4i64\n    let mut idx: usize = 0usize\n    let mut sv = SV(vec_new())\n    vec_push(sv.v, &mut z1)\n    let mut flag: bool = true\n    if flag {{\n        idx = 0usize\n    }}\n    let q: &mut i64 = &mut *vec_get(sv.v, idx)\n    vec_push(sv.v, &mut z2)\n    return 0\n}}\n"),
+    );
+}

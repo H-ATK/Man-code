@@ -785,6 +785,10 @@ fn check_fn(f: &MirFn, types: &TypeTable, diags: &mut Vec<Diagnostic>) {
     // B7-R18：`vec_get` 临时局部 → (容器根, 元素基 RefBase)（扫描期程序点）；`&mut *vec_get(v,i)` 重借用
     // 挂元素基 + 祖先 [容器]（否则容器替换/变更 `sv.v=sb.v`/`vec_push` 漏报 → 悬垂/UAF；XA/XB 旧允 FN）。
     let mut vecget_temp_origin: HashMap<u32, (u32, RefBase)> = HashMap::new();
+    // B7-R19：`vec_get` 动态下标（索引不可常量解析）或常量无精确映射时，临时 → (容器根, Vec 前缀,
+    // **扫描期程序点**元素基快照)；`&mut *vec_get(v,i)` 重借用走 R14 动态多基（整聚合代理 + 逐元素基）——
+    // 否则容器替换/变更/元素写漏报（YA/YB/YC/YD 旧允 FN）。快照必须取扫描期：后续 `sv.v = nv` 会清映射。
+    let mut vecget_dyn_origin: HashMap<u32, (u32, Vec<Segment>, Vec<RefBase>)> = HashMap::new();
     for (bi, block) in f.blocks.iter().enumerate() {
         for (si, stmt) in block.stmts.iter().enumerate() {
             let Statement::Assign { place, value } = stmt else {
@@ -818,6 +822,7 @@ fn check_fn(f: &MirFn, types: &TypeTable, diags: &mut Vec<Diagnostic>) {
                         Operand::Copy(p) | Operand::Move(p) => const_local_value(f, p.local.0),
                         Operand::Constant(_) => None,
                     };
+                    let mut got_const = false;
                     if let Some(i) = cidx {
                         let mut key: Vec<Segment> = Vec::new();
                         for p in &vec.projections {
@@ -829,7 +834,44 @@ fn check_fn(f: &MirFn, types: &TypeTable, diags: &mut Vec<Diagnostic>) {
                         if let Some(hb) = field_base.get(&(vec.local.0, key)) {
                             scan_vecget_root.insert((bi, si), (vec.local.0, hb.root));
                             vecget_temp_origin.insert(target, (vec.local.0, hb.clone()));
+                            got_const = true;
                         }
+                    }
+                    // B7-R19：常量解析成功但扫描期无精确元素映射（如非直线块 push 后 `vec_get` 索引常量）→
+                    // 也走动态多基（field_base ∪ vec_candidates；YB 旧漏）；真正动态下标同样走此路。
+                    if !got_const {
+                        let container = vec.local.0;
+                        let mut prefix: Vec<Segment> = Vec::new();
+                        for p in &vec.projections {
+                            if let Projection::Field { name, .. } = p {
+                                prefix.push(Segment::Field(name.clone()));
+                            }
+                        }
+                        // **扫描期程序点快照**（容器下当前元素基；含非直线 push 的 vec_candidates）——
+                        // 不能等事实构建时再查：后续 `sv.v = nv` 等会清映射（YA2 旧漏）。
+                        let mut snap: Vec<RefBase> = Vec::new();
+                        for ((g, k), eb) in field_base.iter() {
+                            let elem_key = matches!(
+                                k.last(),
+                                Some(Segment::Field(n)) if n.starts_with('#')
+                            );
+                            if *g == container
+                                && elem_key
+                                && k.len() > prefix.len()
+                                && k[..prefix.len()] == prefix[..]
+                                && !snap.iter().any(|b| b.root == eb.root && b.path == eb.path)
+                            {
+                                snap.push(eb.clone());
+                            }
+                        }
+                        if let Some(list) = vec_candidates.get(&(container, prefix.clone())) {
+                            for eb in list {
+                                if !snap.iter().any(|b| b.root == eb.root && b.path == eb.path) {
+                                    snap.push(eb.clone());
+                                }
+                            }
+                        }
+                        vecget_dyn_origin.insert(target, (container, prefix, snap));
                     }
                 }
             }
@@ -2408,6 +2450,9 @@ fn check_fn(f: &MirFn, types: &TypeTable, diags: &mut Vec<Diagnostic>) {
                     let mut rewritten = false;
                     // B6-R27：引用局部重赋值多候选（条件写）→ 直接 `*r` 走多基（元素基 + 整引用局部代理）。
                     let mut multi_ref: Option<Vec<RefBase>> = None;
+                    // B7-R19：动态多基数组（R14）——声明前置供 R18/R19 的 vec_get 重借用分支使用。
+                    let mut dyn_whole: Option<Vec<Segment>> = None;
+                    let mut dyn_elem_bases: Vec<RefBase> = Vec::new();
                     // B7-R18：`&mut *vec_get(v,i)` / `&*vec_get(v,i)`——重借用 VecGet 临时（`_8.*`）：
                     // q 事实挂元素基 + 祖先 [容器]（同 R1 `&mut *sv.v[0]`）；否则容器替换/变更漏报（XA/XB）。
                     if matches!(b.path.first(), Some(Segment::Deref)) {
@@ -2425,6 +2470,29 @@ fn check_fn(f: &MirFn, types: &TypeTable, diags: &mut Vec<Diagnostic>) {
                             if orig_kind == BorrowKind::Shared && hb.base_mut {
                                 b.kind = BorrowKind::Mut;
                                 b.soft_shared = true;
+                            }
+                        } else if let Some((container, prefix, snap)) =
+                            vecget_dyn_origin.get(&b.root).cloned()
+                        {
+                            // B7-R19：动态下标/无精确映射的 `&mut *vec_get(v, i)` → 走 R14 动态多基
+                            //（整聚合代理 root=容器 + 逐元素基事实；元素基取扫描期快照）。
+                            for eb in snap {
+                                if !dyn_elem_bases
+                                    .iter()
+                                    .any(|x| x.root == eb.root && x.path == eb.path)
+                                {
+                                    dyn_elem_bases.push(eb);
+                                }
+                            }
+                            if !dyn_elem_bases.is_empty() {
+                                dyn_whole = Some(prefix.clone());
+                                let mut pth = prefix;
+                                pth.push(Segment::Deref);
+                                pth.push(Segment::Index);
+                                b.root = container;
+                                b.path = pth;
+                                b.label = local_name(f, container);
+                                rewritten = true;
                             }
                         }
                     }
@@ -2482,8 +2550,6 @@ fn check_fn(f: &MirFn, types: &TypeTable, diags: &mut Vec<Diagnostic>) {
                     // B6-R14（GAP-03）：运行时下标（无法常量解析的 Index）在**多基聚合**上保守化——
                     // 无法确定借的是哪个元素基 → 整聚合代理事实（覆盖 arr[i]/arr[0]/v.len() 等整聚合访问）
                     // + 逐元素基事实（覆盖写/读 a、b 等被借元素）。`dyn_whole = Some(聚合前缀)` 表示启用。
-                    let mut dyn_whole: Option<Vec<Segment>> = None;
-                    let mut dyn_elem_bases: Vec<RefBase> = Vec::new();
                     let has_multi_ref = multi_ref.is_some();
                     if let Some(cands) = multi_ref {
                         dyn_elem_bases = cands;
