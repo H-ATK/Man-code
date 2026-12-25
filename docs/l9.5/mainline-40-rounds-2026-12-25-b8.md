@@ -10,7 +10,7 @@
 ## 轮次表
 | 轮 | 日期 | 主题/提交 | 门 | CI | 状态 |
 |---|---|---|---|---|---|
-| B8-R1 | 2026-12-25 | **新 P0 候选 IR-73：`&mut` 引用参数多实参别名未检（R1 `two(a,a)` / P16 `apply_mut` 内 `f(a,a)`）**；早退放宽 + Call 参数 direct/read + 两阶段豁免；R29 残留已收（T1 `sh2(a,*a)` FP 修）；borrow 99→**100**；测试 1832；**门尝试1 通过 `22:49:05–23:04:50`（937.3s；1832/0/6/146；QEMU 8/8；PASSED；evidence OK；孤儿 0；TOTAL 34/34；开跑 `d8227738`；窗内无提交）** | 见证据；**门绿；R1 CI 待回填** | ✅ 门绿/CI 待回填 | `d8227738` |
+| B8-R1 | 2026-12-25 | **新 P0 候选 IR-73：`&mut` 引用参数多实参别名未检（R1 `two(a,a)` / P16 `apply_mut` 内 `f(a,a)`）**；早退放宽 + Call 参数 direct/read + 两阶段豁免；R29 残留已收（T1 `sh2(a,*a)` FP 修）；borrow 99→**100**；测试 1832；**门尝试1 通过 `22:49:05–23:04:50`（937.3s；1832/0/6/146；QEMU 8/8；PASSED；evidence OK；孤儿 0；TOTAL 34/34；开跑 `d8227738`；窗内无提交）** | 见证据；**门绿/CI success；R1 回填** | ✅ 门绿/CI success | `d8227738` + `99f4a573`（CI 回填） |
 | B8-R2–R40 | — | 待续 | — | — | — |
 
 ## 接续（B7 尾声 → B8）
@@ -25,4 +25,5 @@
 - **验证**：新测试 `ref_param_call_alias_rejected`（4 拒+4 允：R1/T2/T3/P16；R3/T1/R4/P15）；`borrow_soundness` **100/100**（99→100）；method_receiver 9/9；nll_driver 3/3；closure_owned_capture 7/7；`checks` 406/0/1；17 套件全绿；R-12 **11/11**（sha `7928D950…`）；示例 19 正确；总测试 **1832**；checks 406 不变；clippy 通过；evidence OK（B2 100/checks 406）。
 - **状态**：**IR-73 候选（B8-R1）待 Lead 登记/P30**；**IR-68/69/70/71/72 候选**；B7 归档 29/40；R24–R28 批待 P30；**IR-63..67 CLOSED_BY_REVIEW（P29 `bfd6d234`；D214）；v43 67/OPEN 7（P0 3；P2 4）；closed 52；FIXED 4/PARTIAL 4；P0 29/26 闭**；B8 1/40=2.5%；D178 C+4 冻结；D179/D180；R20 HOLD；GAP-03/GL-11c/GAP-07/25 仍 OPEN；不预判 v44；无发布；L2；B8-R1 未独立复核。
 - **文档/证据**：`ir-73-r1-ref-param-call-alias-2026-12-25.md`、P-224、P-223 交叉、21 §459、B8 台账 R1、17/三环 B8-R1、HANDOFF、manifest、B2 同步；B7-R29 报告改名 `b7-r29-indirect-closure-formal-params-2026-12-25.md`。
-- **全量门/CI**：**通过：尝试1 `22:49:05–23:04:50`（937.3s ≈15.6min；exit 0；1832 passed / 0 failed / 6 ignored / 146 行；QEMU 8/8 PASS；TOTAL 34 passed / 0 failed；`QUALITY GATE PASSED`；`EVIDENCE COUNTS OK`；docs Step PASS（warn=2）；孤儿 0）**；开跑 HEAD `d8227738`；窗内无提交（HEAD 恒定）；B8-R1 只跑 CI。
+- **全量门/CI**：**通过：尝试1 `22:49:05–23:04:50`（937.3s ≈15.6min；exit 0；1832 passed / 0 failed / 6 ignored / 146 行；QEMU 8/8 PASS；TOTAL 34 passed / 0 failed；`QUALITY GATE PASSED`；`EVIDENCE COUNTS OK`；docs Step PASS（warn=2）；孤儿 0）**；开跑 HEAD `d8227738`；门期间无提交；B8-R1 只跑 CI。
+- **CI**：**代码 `d8227738` CI run `51802269662` = completed/success（4/4：linux-full、windows-latest、ubuntu-24.04-arm、ubuntu-latest；仅 `ci`）**；**门/回填提交 `99f4a573` CI run `51804273604` = completed/success（4/4；仅 `ci`）**；release 未触发（D121–D138 发布冻结）；**B8-R1 CI/回填完成**；**B8-R1 未 clean/未独立复核**；R2 待（B8 每轮自动继续）。
