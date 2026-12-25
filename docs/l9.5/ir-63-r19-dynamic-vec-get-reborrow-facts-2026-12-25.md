@@ -1,6 +1,6 @@
-# B7-R19（新发现 P0 候选，暂记 **IR-63 候选**，待 Lead 登记；IR-62 动态下标残留）：动态下标 `&mut *vec_get(v, i)` 重借用未挂容器事实 → 容器替换/变更/根写漏报（悬垂/UAF）（2026-12-25 早）
+# B7-R19（**IR-63 OPEN（P0；Lead D191 登记；v39）**；IR-62 动态下标残留；R19 未独立复核，P28/verify 待）：动态下标 `&mut *vec_get(v, i)` 重借用未挂容器事实 → 容器替换/变更/根写漏报（悬垂/UAF）（2026-12-25 早）
 
-> **状态**：实现/测试完成；全量门/CI 见 §5（回填）；**IR-48..62 已复核 CLOSED_BY_REVIEW（P27 `b4dd78e5`；Lead D190；v38 62/CLOSED 46/OPEN 7；P0 3：IR-01/02/03；P2 4：IR-28/29/35/38；P0 总 24/21 闭；B7 R1–R18 收口）**；**IR-63 候选（B7-R19 动态 `&mut *vec_get` 重借用）未登记/未复核（待 Lead/P28；不自行定号/不自行关闭；P0 不 waiver）**；**IR-47 CLOSED_BY_REVIEW（P26 `80d14220`；v36）**；GAP-03/GL-11c 仍 OPEN；**D178**：C+4 冻结留档（pinned `7539ff37`；不验收/不重打/不发布/final DEFERRED；暂不做 C+5）；**R23–R28/B7-R1..R19 不进 C+4**；**D179/D180**：范围=语言设计清单+编辑器开发清单（Pure 系统暂缓/慢速保留；BOMB/1.0 全清单暂不修改；Gate-L→Gate-E 不变；更新安装=先卸载再安装；GAP-35 OPEN）；L2。**用户 2026-12-25 要求「本轮结束后先暂停」**：B7-R19 收口后暂停（不自动进入 R20；恢复待用户指令）。**范围**：`crates/l-borrow/src/check.rs` + `crates/lanc/tests/borrow_soundness.rs`；无诊断码/语法/其它 crates；测试 **1820→1821**；`borrow_soundness` 88→**89**；`checks` 406 不变。
+> **状态**：实现/测试完成；全量门/CI 见 §5（回填）；**IR-48..62 已复核 CLOSED_BY_REVIEW（P27 `b4dd78e5`；Lead D190；v38 62/CLOSED 46/OPEN 7；P0 3：IR-01/02/03；P2 4：IR-28/29/35/38；P0 总 24/21 闭；B7 R1–R18 收口）**；**IR-63 OPEN（P0；Lead D191 登记；v39 63/CLOSED 46/OPEN 8；P0 4：IR-01/02/03/63；P2 4；P0 25/21 闭；R19 未独立复核；P28/verify 待恢复）**；**IR-47 CLOSED_BY_REVIEW（P26 `80d14220`；v36）**；GAP-03/GL-11c 仍 OPEN；**D178**：C+4 冻结留档（pinned `7539ff37`；不验收/不重打/不发布/final DEFERRED；暂不做 C+5）；**R23–R28/B7-R1..R19 不进 C+4**；**D179/D180**：范围=语言设计清单+编辑器开发清单（Pure 系统暂缓/慢速保留；BOMB/1.0 全清单暂不修改；Gate-L→Gate-E 不变；更新安装=先卸载再安装；GAP-35 OPEN）；L2。**用户 2026-12-25 要求「本轮结束后先暂停」**：B7-R19 收口后暂停（不自动进入 R20；恢复待用户指令）。**范围**：`crates/l-borrow/src/check.rs` + `crates/lanc/tests/borrow_soundness.rs`；无诊断码/语法/其它 crates；测试 **1820→1821**；`borrow_soundness` 88→**89**；`checks` 406 不变。
 
 ## 1. 新缺陷（P0 unsound FN；B7-R19 边界探测；R18 `9cc3add2` 代码；rustc 1.100.1：动态下标元素借用期间替换/变更容器/写被借根 → 拒）
 ```man
@@ -43,8 +43,9 @@ z2 = 6i64                                     // YC 旧：允许——q 可能�
 
 ## 5. 全量门/CI（回填）
 - 全量门：**通过：尝试1 `08:54:09–09:13:13`（1144.4s ≈19.1min；exit 0；1821 passed / 0 failed / 6 ignored / 146 行；QEMU 8/8 PASS；TOTAL 34 passed / 0 failed；`QUALITY GATE PASSED`；`EVIDENCE COUNTS OK`；docs Step PASS；孤儿 0）**；窗口含 Lead D190/token-slim 提交（`b4dd78e5`/`74551ea8`/`e4b5273b`/`84b7e6e7`）与并行 docs WIP（非静默窗口；仅记录）；committed crates 仅 `crates/l-borrow`+`tests/borrow_soundness.rs`；发布冻结 D121–D138：`release.yml` 已停（`56b9f52b`）；B7-R19 只跑 CI。
-- CI（回填）：B7 起仅 `ci`（`release.yml` 已停 `56b9f52b`；D121–D138 发布冻结）；无发布；P0 不 waiver；L2。
-- **IR-48..62 已复核 CLOSED_BY_REVIEW（P27 `b4dd78e5`；Lead D190；v38 62/CLOSED 46/OPEN 7；P0 3：IR-01/02/03；P2 4：IR-28/29/35/38；P0 总 24/21 闭；B7 R1–R18 收口）**；**IR-63 候选（B7-R19 动态 `&mut *vec_get` 重借用）未登记/未复核（待 Lead/P28；不自行定号/不自行关闭；P0 不 waiver）**；**IR-47 CLOSED_BY_REVIEW（P26 `80d14220`；v36）**；P0 不 waiver。
+- CI：**`aa2cdc55` CI run 51700005618 = completed/success（仅 `ci`；4 job 全绿：linux-full、windows-latest、ubuntu-24.04-arm、ubuntu-latest；release 未触发——D121–D138 发布冻结）**；无发布；P0 不 waiver；L2。
+- **D191 暂停令（用户 2026-12-25 09:10）：其他所有 AI 本轮结束后暂停；B7 R20–R40 暂停；恢复待用户明确指令**。
+- **IR-48..62 已复核 CLOSED_BY_REVIEW（P27 `b4dd78e5`；Lead D190；v38 62/CLOSED 46/OPEN 7；P0 3：IR-01/02/03；P2 4：IR-28/29/35/38；P0 总 24/21 闭；B7 R1–R18 收口）**；**IR-63 OPEN（P0；Lead D191 登记；v39 63/CLOSED 46/OPEN 8；P0 4：IR-01/02/03/63；P2 4；P0 25/21 闭；R19 未独立复核；P28/verify 待恢复）**；**IR-47 CLOSED_BY_REVIEW（P26 `80d14220`；v36）**；P0 不 waiver。
 - **IR-47 CLOSED_BY_REVIEW（P26 `80d14220`；v36）**；IR-46/43/44/45 CLOSED。
 - **C+4（D178）**：冻结留档；暂不做 C+5；**R23–R28/B7-R1..R19 不进 C+4**；C+3/C+2 未动；R20 HOLD；无发布；L2；**D179/D180 范围**不变。
 

@@ -3,7 +3,7 @@
 > **暂停令（用户 2026-12-25 09:10）：其他所有 AI 本轮结束后先暂停；恢复需用户明确指令。** 本文件只留当前状态/下一步/待用户决定；历史在 19、B7 台账、`docs/l9.5/`、git；旧版归档 `Man大文件\token-slim-2026-12-25\`。
 
 ## 现在在哪（暂停时点）
-- **B7 19/40=47.5%**；**B7 R1–R18 收口**（P27 `b4dd78e5`；IR-48..62 CLOSED；v38）；**B7 R19**：`aa2cdc55` 提交；门 **1144.4s/1821/0/6/146+QEMU 8/8/TOTAL 34/0**；**IR-63 → OPEN（P0；dynamic vec_get reborrow facts）**；R19 **CI/回填待**；**R19 未独立复核**；**R20–R40 暂停**。
+- **B7 19/40=47.5%**；**B7 R1–R18 收口**（P27 `b4dd78e5`；IR-48..62 CLOSED；v38）；**B7 R19**：`aa2cdc55` 提交；门 **1144.4s/1821/0/6/146+QEMU 8/8/TOTAL 34/0**；**CI run 51700005618 success（4 全绿；仅 ci）；R19 CI/回填完成；R19 未独立复核（P28/verify 待恢复）；****IR-63 → OPEN（P0；dynamic vec_get reborrow facts）**；R19 **CI/回填待**；**R19 未独立复核**；**R20–R40 暂停**。
 - **v39：63 发现 / CLOSED 46 / CWL 1 / FIXED 4 / PARTIAL 4 / OPEN 8**（P0 4：IR-01/02/03/63；P2 4；P1 0；P0 总 25/21 闭）；`independent_commit=b4dd78e5`（P27）；R19/IR-63 待 P28/verify（恢复后）。
 - **docs task-73**：Lead 在 docs 暂停后收尾提交 `0d200df3`（21 文件；v38/P27 + R19 门中快照；**未写 R19+/IR-63**；HTML 334,243/`7af8e3d7…`；md 156,314；归档 16/16 MATCH；示例 34/34、教程 19/19、片段 33/33）；docs 已暂停。
 - **verify task-72**：`f8274337` 完成（195/195；R28 FN→R18、Rust、回归、18 门/CI/回填；与 P27 对齐；不代签）；verify 已暂停。
@@ -12,7 +12,7 @@
 - **token 瘦身**：AGENTS 54.6KB→13.2KB；HANDOFF 124.5KB→本文件；manifest 448.8KB→约 27KB；旧版归档 `Man大文件\token-slim-2026-12-25\`+git；记录 `docs/l9.5/token-slim-2026-12-25.md`；后续批次复核/里程碑同步/≤12 行回报。
 
 ## 恢复后第一步（待用户指令）
-1. B7 R19 CI/回填 → 关闭 R19 收口；派 **P28/verify 批**复核 R19/IR-63（R19–R24 等）；B7 R20–R40 继续。
+1. B7 R19 CI/回填**已完成**（`aa2cdc55` + 回填；CI run 51700005618 success）→ 派 **P28/verify 批**复核 R19/IR-63（R19–R24 等）；恢复后 B7 R20–R40 继续（D191 暂停）。
 2. docs 同步 R19/IR-63（v39）；verify/independent 后续；repair task-62（D180/GAP-35）。
 3. 用户决定项：C+4/C+5/下一候选、发布、编辑器提前、白帽启动、Pure 范围、任何 waiver/范围变更。
 4. B7 每 5–10 轮一批复核；docs 每 5–10 轮/里程碑；Lead 状态按批次；token 规则见 AGENTS §2。
