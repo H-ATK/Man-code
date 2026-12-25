@@ -233,7 +233,11 @@ powershell -NoProfile -ExecutionPolicy Bypass -File scripts\contract-all.ps1 -Ch
 
 ## 0.16 D199 状态注（task-79；契约未重跑；GL-07 未关闭）
 
-- **R20 收口**：`e59bfca9`；门 991.7s/1822/0/6/146+QEMU 8/8；R20 CI/回填待；R20 未独立复核；**IR-64 OPEN/P0**（`&mut` 容器参数元素借用漏挂容器事实；未关闭）；**IR-63 保持 OPEN**（R19 部分修复；R20 补 YD；R19/R20 未独立复核；P29/verify 待）；**v40 64/CLOSED 46/OPEN 9（P0 5：IR-01/02/03/63/64；P2 4；P0 26/21 闭）**；B7 **20/40=50%**；R21–R24 继续（不写 R21+）；**GAP-03/GL-11c/GAP-07/25 仍 OPEN；B7 轮次≠GAP-03/Gate-L 完成**。
+- **R20 收口**：`e59bfca9`；门 991.7s/1822/0/6/146+QEMU 8/8；R20 CI **`51723172241` success（12:28）**；R20 backfill `cfa85843` 已落；IR-64 复核通过（P29）；R20 未 clean/未复核关闭；**IR-64 OPEN/P0**（`&mut` 容器参数元素借用漏挂容器事实；未关闭）；**IR-63 保持 OPEN**（R19 部分修复；R20 补 YD；R19/IR-64 复核通过（P29）；R20 未 clean/未复核关闭；P29 复核通过（IR-64 未关闭）；R20 backfill `cfa85843` 已落；R21–R24 待）；**v40 64/CLOSED 46/OPEN 9（P0 5：IR-01/02/03/63/64；P2 4；P0 26/21 闭）**；B7 **20/40=50%**；R21–R24 待（未到齐；不写 R21+）；**GAP-03/GL-11c/GAP-07/25 仍 OPEN；B7 轮次≠GAP-03/Gate-L 完成**。
 - **D180/task-62 `1f793719`**：语言侧安装器更新流程（Inno/tar/deb-rpm；GAP-35 OPEN；clean VM 未跑；便携 zip 未改；不写更新已实现/已验收/已支持/已发布）；**D193–D198 保留**（设计 26/27 v0.1 未实现/未冻结）。
 - **C+4/D185–D186/D179–D180**：C+4 冻结/DEFERRED（含旧 IR-43/IR-45/IR-46/IR-47；不含 R23–R28/B7 R1–R20；D178 C+5=A）；D185/D186 白帽可选组件不列入 1.0/BOMB、不阻塞；D183/D184r、D179/D180 保留；R20 HOLD；C+3 冻结/C+2 未动；不发布/P0 不 waiver/L2。
 - 契约现状（未重跑；D199 未改契约相关代码）：contract-all **0 fail/2 warn/5 info**（R-03 termcheck；binary_stale 瞬态）；contract-bi **0 fail/1 warn/3 info**（R-11）；R-03/R-11 延后；**GL-07 未关闭**；不宣称 0 warn。
+
+## 0.17 D200/P29 状态注（task-80；契约未重跑；GL-07 未关闭）
+
+- R20 测试 **10 拒+5 允**（非 9+5；含 G5+YD×3；G7 补测拒、不在测试）；**G5 回归非新 FN**；**IR-64 真新 FN=F1/F3/F4/G4/G6/G7/G8**；YD 属 IR-63；IR-64 复核通过（P29；未关闭）；**IR-63/IR-64 保持 OPEN；不预判 v41**；**R20 CI `51723172241` success**；**R20 backfill `cfa85843` 已落；R21–R24 待**；R20 未 clean/未复核关闭；v40 不变；R21–R24 未到齐（不写 R21+）；C+4 冻结/DEFERRED（含旧 IR-43/IR-45/IR-46/IR-47；不含 R23–R28/B7 R1–R20；D178 C+5=A）；D185/D186、D183/D184r、D179/D180 保留；不发布/P0 不 waiver/L2；GL-07 未关闭。
