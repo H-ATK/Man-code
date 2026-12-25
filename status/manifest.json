@@ -1,6 +1,6 @@
 {
   "stage": "**工作中（D206 恢复；B7 23/40=57.5%；R23 门过/CI 待回填；IR-63/64/65/66 OPEN/v41；IR-67 候选待登记；R24–R40 待）**；R22 f5dea3b0 门 1088.0s/1824 + CI attempt1 P-18 偶发/重跑 51736958315 success + 回填 97328c74（IR-66 OPEN）；R21 52274c2c 门 902.3s/1823 + CI 51727863991 success/回填（IR-65 OPEN）；R23 门过（**IR-67 候选**：枚举 payload 聚合（WR/Vec）经 match 取出别名事实丢失；moved/derived 重挂；4 拒+4 允；borrow 93；测试 1825；R-12 11/11；门 969.2s/1825；CI 待回填）；IR-63/64/65/66 OPEN；v41 66/CLOSED 46/OPEN 11（P0 7；P2 4；P0 28/21 闭）；P29 R19–R22 复核通过/未 commit；R23–R24 待；D206 恢复；D201/D202 对齐；D178 C+4 冻结/C+5=A；D185/D186；D180/GAP-35；repair task-62 完成 1f793719；无发布/P0 不 waiver/L2；Gate-L 未过；1.0 未完成",
-  "updated_at": "2026-12-25T18:10:12+08:00",
+  "updated_at": "2026-12-25T18:25:00+08:00",
   "tests": 1825,
   "commit": "c5f02341",
   "release_status": "NO_RELEASED_VERSION（尚无任何已发布版本；当前开发主线=未来 1.0 本体；1.0 = Gate-L + 其余设计清单项（服务器线已删除 D108；其余无排除项；Xtensa Tier3 不入 must；D112 默认应用/白名单入 1.0；自研浏览器为后续新项、非既有清单排除）；1.0 是未来目标版本/内部验收名；Gate-L 未过；发布由用户决定）",
@@ -62,15 +62,15 @@
     "stability": "GL-10 NOT_PASSED（D81）：语义/ABI/行为/发布五项均未过；P0 损失（数据损坏/静默错值/无法启动/无法回滚）不得 waiver；计划 docs/l7/stability-gate-plan.md"
   },
   "open_ir": {
-    "version": "v41",
+    "version": "v42",
     "independent_commit": "b4dd78e5 (P27 IR-48..62)",
-    "findings_total": 66,
+    "findings_total": 67,
     "counts": {
       "CLOSED_BY_REVIEW": 46,
       "CLOSED_WITH_LIMITATIONS": 1,
       "FIXED": 4,
       "PARTIAL": 4,
-      "OPEN": 11
+      "OPEN": 12
     },
     "open_p0": [
       "IR-01",
@@ -79,7 +79,8 @@
       "IR-63",
       "IR-64",
       "IR-65",
-      "IR-66"
+      "IR-66",
+      "IR-67"
     ],
     "open_p1": [],
     "open_p2": [
@@ -94,7 +95,7 @@
     "ir40": "CLOSED_BY_REVIEW (D146)",
     "ir41": "CLOSED_BY_REVIEW (P1; P20b clean VM Fresh/A/B/L PASS; B04 fixed-build EXECUTED_VERIFY limited non-C+3; C+3/E4 old build B04 PARTIAL retained; FI-FIND-05 closed; D165)",
     "ir42": "CLOSED_BY_REVIEW (P0; R21 4c6c80c2 fix verified 11/11+24/24; CI run 51512273795 success + backfill dd410ec0; docs d83dba06 non-R20; R22 a62031e6 R18/R19/R20 5/11 & R21 11/11; independent P21b 0693c4c3 closed; R20 HOLD; GAP-03 OPEN; D165)",
-    "note": "v41 (Lead D201): 66 findings; CLOSED 46/CWL 1/FIXED 4/PARTIAL 4/OPEN 11; P0 7 (IR-01/02/03/63/64/65/66); P2 4; P0 total 28 (21 closed; 7 open); IR-63/64/65/66 OPEN; R21 52274c2c/IR-65; R22 f5dea3b0/IR-66; P29 R21/R22 reviewed (uncommitted; awaiting R23-R24); R22 CI 51735550568 in_progress/backfill pending; B7 22/40=55%; no v42; no release/P0 waiver/L2",
+    "note": "v42 (Lead D208): 67 findings; CLOSED 46/CWL 1/FIXED 4/PARTIAL 4/OPEN 12; P0 8 (IR-01/02/03/63/64/65/66/67); P2 4; P0 total 29 (21 closed; 8 open); IR-63/64/65/66/67 OPEN; R23 2f5aae87/IR-67; CI 51768314744 in_progress/backfill pending; R24 pending; P29 R23/IR-67 reviewed; B7 23/40=57.5%; no v43/closure; no release/P0 waiver/L2",
     "ir43": "CLOSED_BY_REVIEW (P0; R23 304ff0ab; P22c 7086ab0e; C+4 contains old R22 code)",
     "ir44": "CLOSED_BY_REVIEW (P2; P22b 23045dbe)",
     "ir45": "CLOSED_BY_REVIEW (P0; fix=R25 57e69437 partial + R26 f646277b N5 family; P24 ba71e6aa; verify cb409986; R26 clean; C+4 not in)",
@@ -131,26 +132,25 @@
     "increment_pending": "docs task-81 8b9cb851 committed; Lead review pending"
   },
   "tasks": {
-    "p29_r20_r24": "P29 R19-R22 reviewed uncommitted; R23 self-test done (IR-67 candidate); R23-R24 batch pending",
-    "verify_r20_r24": "task-78 resumed; 2a6682b5; R22 CI final (attempt1 failure; rerun 78ec2668/51736958315 success; backfill 97328c74); R23-R24 pending; no closure/v42",
-    "docs_r20_r24": "task-80 completed; task-81 completed 8b9cb851 (R21-R22 batch; HTML 342,740/ceda4dca; archive 23; R22 CI/backfill final; IR-63/64/65/66 OPEN; no R23+)",
-    "repair_install_update": "task-62 completed 1f793719; repair task-63 (D180 revalidation/GAP-35) resumed",
-    "mainline": "R22 CI/backfill done (rerun 51736958315 success); R23 gate passed (IR-67 candidate; borrow 93; tests 1825); CI/backfill pending; R24 next",
-    "design_26_27": "v0.1; review/freeze pending",
-    "docs_r21_r24": "next docs batch after R23-R24; task-81 done"
+    "p29_r20_r24": "task-77 in progress; R19-R23 reviewed (R23/IR-67 pass); R23 CI in_progress/backfill + R24 pending; no closure/v43",
+    "verify_r20_r24": "task-78 in progress; add R23/IR-67; R23 CI 51768314744 in_progress/backfill pending; R24 pending",
+    "docs_r21_r24": "task-81 completed 8b9cb851 (R21-R22); next docs batch R23-R24",
+    "repair_install_update": "task-62 completed; task-81 (repair; D180 recheck/GAP-35) completed 202c1efe; GAP-35 OPEN; ENV_BLOCKED; no code changes",
+    "mainline": "R23 2f5aae87/gate; CI in_progress; backfill pending; R24 next",
+    "design_26_27": "v0.1; review/freeze pending"
   },
   "b7": {
-    "status": "B7 23/40=57.5%; R1-R18 closed; R19 partial (IR-63 OPEN); R20 e59bfca9 gate/CI/backfill (IR-64 OPEN); R21 52274c2c gate/CI/backfill (IR-65 OPEN); R22 f5dea3b0 gate/CI rerun/backfill (IR-66 OPEN; P-18 flake); R23 self-test done + gate 969.2s/1825/0/6/146+QEMU 8/8 (IR-67 candidate; borrow 93; tests 1825; CI pending; unreviewed); v41 66/CLOSED46/OPEN11 (P0 7; P2 4; P0 28/21 closed); R23-R24 batch pending; no release/P0 not waived/L2",
+    "status": "B7 23/40=57.5%; R20/R21/R22/R23 committed; R23 2f5aae87/gate 969.2s/1825/0/6/146+QEMU8/8; CI 51768314744 in_progress; R23 backfill pending; IR-67 OPEN/v42; IR-63/64/65/66/67 OPEN; P29 R19-R23 reviewed (uncommitted; R23 CI/backfill+R24 pending); R24 pending; no closure/v43; no release/P0 waiver/L2",
     "rounds_done": 23,
     "rounds_total": 40,
     "current_round": 23,
-    "state": "R23 gate passed; CI/backfill pending; R23 unreviewed; R24 next (R23-R24 batch)",
+    "state": "R23 committed/gated; CI in_progress/backfill pending; R24 pending; IR-67 OPEN/v42",
     "open_batch": [
       "IR-63",
       "IR-64",
       "IR-65",
       "IR-66",
-      "IR-67(candidate)"
+      "IR-67"
     ],
     "closed_batch": [
       "IR-31",
@@ -409,5 +409,11 @@
     "gate": "969.2s/1825/0/6/146+QEMU 8/8; TOTAL 34/0; PASS",
     "ci": "pending",
     "review": "not independently reviewed"
+  },
+  "d208": {
+    "ir67": "R23 2f5aae87/IR-67 OPEN (P0); gate 969.2s/1825; CI 51768314744 in_progress; backfill pending; P29 reviewed; R24 pending",
+    "v42": "67/CLOSED46/OPEN12 (P0 8; P2 4); P0 29/21 closed; B7 23/40=57.5%; no v43/closure",
+    "repair_task63": "202c1efe; 1f793719 intact; clean tree rerun six suites PASS; clean-env ENV_BLOCKED; GAP-35 matrix; no code; GAP-35 OPEN; self-recheck not independent",
+    "docs": "task-81 8b9cb851 R21-R22; HTML 342,740/ceda4dca; archive 23; R23-R24 next"
   }
 }
