@@ -1,7 +1,7 @@
 # AGENTS.md — 开工须知（AI 规则唯一入口；2026-12-25 瘦身版）
 
 > 许可证：**MITNC-1.0（MIT + NO CLAUDE，SPDX `LicenseRef-MITNC-1.0`）**；source-available，非 OSI/FSF；排除 Anthropic。见 `LICENSE`。
-> **当前阶段（2026-12-25 09:2x）**：**暂停中（D191；用户 09:10：其他所有 AI 本轮结束后暂停；恢复需用户明确指令）**；**B7 19/40=47.5%**；B7 R1–R18 收口、IR-48..62 → CLOSED；**R19 `aa2cdc55` 提交/门 1144.4s/1821/0/6/146+QEMU 8/8；IR-63 → OPEN（P0；v39 63/CLOSED 46/OPEN 8；P0 4：IR-01/02/03/63；P2 4；P0 25/21 闭）；R19 CI/回填待；R19 未独立复核；R20–R40 暂停**；docs task-73 已由 Lead 收尾 `0d200df3`；verify task-72 `f8274337`；P27 `b4dd78e5`；docs/verify/independent/repair 已暂停；token-slim：AGENTS 13.2KB/HANDOFF ~4.4KB/manifest ~27KB；主攻=语言+编辑器；Pure 保留 1.0/BOMB 慢速；D185/D186 白帽可选组件 A（不列入 1.0/BOMB、不阻塞；默认不装；待 Pure 系统开发再写；未设计/未实施）；C+4 冻结/C+5=A；D180/GAP-35；无发布；P0 不 waiver；L2；Gate-L 未过；1.0 未完成。
+> **当前阶段（2026-12-25 12:5x）**：**工作中（D197 恢复；B7 19/40=47.5%；R19 收口；R20 WIP 未审）**；**R19 `aa2cdc55` 提交/门 1144.4s/1821/0/6/146+QEMU 8/8；CI `51700005618` success；回填 `6ae72c4c`；IR-63 OPEN/P0；v39 63/CLOSED 46/OPEN 8（P0 4：IR-01/02/03/63；P2 4；P0 25/21 闭）；R19 未独立复核（P28/verify 进行中）；R20 WIP（check.rs；cargo/lanc 11:45；未审）；R20–R40 恢复**；B6 中止 28/40；docs task-73 `0d200df3`；P27 `b4dd78e5`；verify task-72 `f8274337`；docs task-76/verify task-75/P28 task-74/repair task-62 恢复；设计 26/27 v0.1（`7ceef88`/`576576b`；未实现/未冻结）；D193-D196；token-slim：AGENTS ~15KB/HANDOFF ~5KB/manifest ~27KB；主攻=语言+编辑器；Pure 保留 1.0/BOMB 慢速；D185/D186 白帽可选组件 A（不列入 1.0/BOMB）；C+4 冻结/C+5=A；D180/GAP-35；无发布；P0 不 waiver；L2；Gate-L 未过；1.0 未完成。
 > **决策全文在 `设计文档/19`；历史/长报告在 19/台账/`docs/l9.5`/git；旧版归档 `Man大文件\token-slim-2026-12-25\`。本文件只留规则/当前阶段。**
 
 
@@ -24,18 +24,19 @@
 - **D178**：C+4（pinned `7539ff37`）冻结留档/不验收/不重打/不发布/final DEFERRED；**C+5=A 不做**；下一内部候选等 B7 40/40 或 Gate-L；C+3/C+2 不动；**R23–R28/B7 R1–R18 不进 C+4**。
 - **D180**：更新安装=**先卸载旧版再安装新版**（语言+编辑器；禁止覆盖安装/新旧混放；保留用户工程/配置；旧卸载失败中止；Inno/tar/deb/rpm）；**GAP-35 OPEN/未实现/未验收**；不宣称已支持；repair task-62 待窗口。
 - **D185/D186**：白帽/安全工具并入 Pure 统一系统可选组件（默认不装；安装时可选/默认不勾；可后加/卸；不做独立白帽 OS；不进 TCB/默认启动/默认网络）；工具未来应做扫描/渗透/CTF/逆向/审计取证/漏洞研究/PoC/授权凭据测试/隔离靶场等；**仅明确不做 DDoS/CC/DoS 直接拒绝服务攻击工具/服务**；不做未授权攻击/攻击型黑产/破坏性投放；合法授权/隔离/合规；**用户选 A：不列入 1.0/BOMB、不阻塞**；白帽工具待 Pure 系统开发（Gate-S+）再写；当前未设计/未实现/未排期；Kali 动机：不是另一个 Kali，日常可用性优先，工具来源可混合（Man 原生/隔离 Linux VM·PCK/兼容层，待评估）；D184r 工具范围；不写攻击操作细节/教程/“已支持/已纳入 1.0”。
-- **D196**：按用户「按你推荐来」：**Ethernet/WiFi/蓝牙列入 1.0 Must（有限 HCL；Ethernet 先、WiFi/蓝牙后；芯片清单待用户审）**；**2D Canvas/软件基线必做、GPU U4 可选、60fps 不承诺所有硬件**；BOMB 新增 BOMB-DRV5/BOMB-UI8、SYS2 网络；设计章 Pure 26/27 v0.1（`7ceef88`；未实现/未冻结）；其他 AI 暂停；不新增 Gate；不宣称已实现。
-- **D195**：设计先行——驱动/连接（有线/WiFi/蓝牙+栈/固件/支持矩阵/验收）与渲染/动画/视效（2D Canvas/DisplayList、合成器、时间线/关键帧/缓动、Lottie 开机、GPU U4 可选、受保护显示）**先在设计中冻结契约/接口/验收，再实现**；清单 `docs/l9.5/pure-design-freeze-drivers-render-2026-12-25.md`；不实现/不宣称已支持；1.0/BOMB 范围待确认；Pure 慢速/其他 AI 暂停。
-- **D194**：Pure 日常可用驱动要求——网络/以太网、WiFi、蓝牙必须适配（用户 2026-12-25）；**当前缺口：有线网络=P1 network、WiFi=P3/不承诺、蓝牙未列**；需补驱动路线/芯片支持列表/固件/网络与蓝牙栈/真机验收；**不自动改 1.0/BOMB**；不宣称已支持；驱动库 post-Gate-E；Pure 慢速。
+- **D196**：按用户「按你推荐来」：**Ethernet/WiFi/蓝牙列入 1.0 Must（有限 HCL；Ethernet 先、WiFi/蓝牙后；芯片清单 Lead 提案，用户 2026-12-25「先这样」按提案先行）**；**2D Canvas/软件基线必做、GPU U4 可选、60fps 不承诺所有硬件**；BOMB 新增 BOMB-DRV5/BOMB-UI8、SYS2 网络；设计章 Pure 26/27 v0.1（`7ceef88`/`576576b`；未实现/未冻结；评审/冻结待安排）；其他 AI 已由 D197 恢复；不新增 Gate；不宣称已实现。
+- **D195**：设计先行——驱动/连接与渲染/动画/视效**先设计冻结契约/接口/验收，再实现**；清单 `docs/l9.5/pure-design-freeze-drivers-render-2026-12-25.md`；不实现/不宣称已支持；**1.0/BOMB 范围已由 D196 确认**；其他 AI 已由 D197 恢复；设计 26/27 评审/冻结待安排。
+- **D194**：Pure 日常可用驱动要求——网络/以太网、WiFi、蓝牙必须适配；**D196 已按用户批准纳入 1.0/BOMB（BOMB-DRV5；有限 HCL；Ethernet 先）**；需补驱动路线/芯片支持列表/固件/栈/真机验收；不宣称已支持；驱动库 post-Gate-E；Pure 慢速。
+- **D197**：用户 2026-12-25「先这样；整理清单；全部开始干活」：26/27 v0.1/芯片提案按现状；清单审计 `docs/l9.5/checklist-audit-2026-12-25.md`；**其他 AI 全部恢复**（P28/verify/docs/repair；B7 R20–R40）；R19 收口；R20 WIP 未审；设计评审/冻结待安排；不实现/不发布/P0 不 waiver/L2。
 - **D193**：Pure + Windows **双启动双模式**（两内核画线；不同时双内核/不在 Pure 内加载 Windows；默认 Pure；Windows 模式=真实 Windows，跑 Windows 软件/单机游戏；Pure 原生为主；网游 Pure 原生只留厂商接口/20 章受保护会话，厂商适配才支持，否则 Pure 原生不支持；Windows 模式完整 Windows，用户自装网游不属 Pure 兼容承诺；**磁盘需两套系统独立系统分区**：ESP 共用 + OS-A/OS-B + Recovery + Data + Windows 分区不写/BitLocker 不碰；推荐第二块盘；**设计口径/未实现/不改 1.0/BOMB**；Pure 慢速）。
 - **D192**：Pure 内存访问控制式锁定（设计口径；只允许拥有进程自身读写私有内存；其他进程/脚本 raw 访问禁止；脚本沙箱/显式共享/调试需授权；不承诺进程内/透视/自瞄/内核/hypervisor/DMA；厂商/服务器负责反作弊；**未实现/不启动/不自动入 1.0/BOMB**；Pure 慢速）。**与 20 章《受保护会话与厂商反作弊》对齐**：20 章已有官方签名/度量/远程证明/受保护会话/厂商用户态 Guard/服务器权威/开放可审计（未实现）；D192 是内存访问控制基线，不替代 20 章；不称“Pure 无反作弊设计”。
-- **D189/D190/D191**：B7 R1–R18 复核通过，IR-48..62 CLOSED，v38；R19 `aa2cdc55`/门过，IR-63 OPEN/v39（63/CLOSED 46/OPEN 8；P0 4）；B7 19/40=47.5%；B6 中止 28/40；**D191 暂停令：其他 AI 本轮后暂停；R20–R40 暂停**；**B7 轮次≠GAP-03/Gate-L 完成**；GAP-03/GL-11c/GAP-07/25 仍 OPEN。
+- **D189/D190/D191/D197**：B7 R1–R18 复核通过，IR-48..62 CLOSED，v38；R19 `aa2cdc55`/门过/CI `51700005618`/回填 `6ae72c4c`，IR-63 OPEN/v39；B7 19/40=47.5%；R19 未独立复核；R20 WIP；**D191 暂停令已由 D197 解除：其他 AI 全部恢复；R20–R40 恢复**；B6 中止 28/40；**B7 轮次≠GAP-03/Gate-L 完成**；GAP-03/GL-11c/GAP-07/25 仍 OPEN。
 - **待用户决定（夜间/当前均搁置；不发起 UAC）**：C+4/C+5/下一候选、发布、编辑器提前、白帽启动、Pure 范围调整、任何 waiver/范围变更。**无用户明确同意不发布/不 waiver/不改 1.0/BOMB 全清单**。
 - 其他：NPU/GPU D104–D106（模拟/契约基线；真实 Ascend 后置 GAP-32b）；D93/D94 兼容；D95 烧录 post-Gate-E；D98/D99 `.manpkg`；D108 安全；D112/D113；F-04 带限制关闭；F-03/F-02 OPEN；29FI 28/1；readiness 4/24；C+4 独立 4/24；R20 HOLD。
 
 ## 2. 角色与写入规则
 - **Lead**：计划/设计/评审/验收/文档/状态；**不写 Man 代码**；只写 Lead 文件（19/AGENTS/HANDOFF/manifest/Gate/BOMB/README/docs 索引等）；不代签、不发布。
-- **主线 AI（external）**：唯一 core writer（l-borrow 热区）；B7 R1–R40；每轮修复/测试/门/CI/回填；新 P0 先报候选，不自行关闭；门/锁中其他线只读；B7 R19 已提交/门过；CI/回填待；R20–R40 暂停。
+- **主线 AI（external）**：唯一 core writer（l-borrow 热区）；B7 R1–R40；每轮修复/测试/门/CI/回填；新 P0 先报候选，不自行关闭；门/锁中其他线只读；B7 R19 已收口/CI/回填；R20 WIP；R20–R40 恢复。
 - **并行 1 `docs-delivery`**：GL-05/06/07 + 手册/交付；只写 `docs/manual/**`、`docs/l7/dogfood-*`、`docs/l9.5/gl-05/06/07/common-01/parallel-docs-*`、HTML/local、scripts/manual-*；只 add 自己文件；批量/里程碑同步。
 - **并行 2 `verify-release`**：GL-09/10/11d + 安装/CI/Linux/真机；只写 `docs/l9.5/gl-09/10/11d/verify/release/parallel-verify-*`、`scripts/verify-*`/`linux-verify-*`/`install-verify-*`；独立复现；不代签/不关闭。
 - **独立 `independent-review`**：Gate-L/1.0 就绪度/证据 L2/L3 独立审计；只读，只写 `docs/l9.5/independent-review-*`；不实现/不改被审对象；P27 已收；B7 R19+/P28 待派。
@@ -44,7 +45,7 @@
 - **只提交自己的文件**：禁止 `git add -A`/`git add .`/整目录盲加；不提交他人 WIP；不 force/reset/clean；push 只推 main；不改 remote；失败即停报告。
 - **全量门**：同一时间只允许一个 `scripts\check.cmd`；轮末只清自己启动的进程/孤儿；禁止全局按名杀。
 - **Token/上下文规则（2026-12-25 起）**：AGENTS ≤14KB、HANDOFF ≤8KB、manifest ≤30KB；历史/长报告不塞状态文件，放 19/台账/报告/`Man大文件\token-slim-2026-12-25\`与 git；**复核/verify 每 5–10 轮或批次**（不逐轮）；docs 每 5–10 轮/里程碑同步（不逐轮重建）；Lead 状态同步只在批次/里程碑（不为每轮改 6 个文件）；agent 最终消息 ≤12 行（commit/门/CI/计数/风险/更正/待办/文件路径），长内容只放文件；不 fork 长上下文（新 subagent 短 brief+文件）；docs/格式/同步可用便宜模型，主线/independent 用强模型；读文件只取需要的段/字段，不整篇 dump 大幅历史；报告/19 新决策 ≤10 行、细节链接报告；**不得为省 token 删证据/降质量/P0 waiver**。
-- **暂停节奏（当前）**：用户 2026-12-25 09:10 暂停令生效；docs/verify/independent/repair 已暂停；B7 R20–R40 暂停；R19 CI/回填待；IR-63 OPEN 待 P28/verify；恢复需用户明确指令；暂停期间不接新任务/不新开运行/不发布/P0 不 waiver/L2。
+- **恢复节奏（当前；D197）**：用户 2026-12-25 恢复全部工作；mainline B7 R20–R40；docs task-76；verify task-75；independent P28 task-74；repair task-62；B7 R19 已收口/CI/回填；R20 WIP 未审；设计 26/27 v0.1 评审/冻结待安排；不实现/不发布/P0 不 waiver/L2。
 
 ## 3. 门/顺序（D72/D103/D170/D179/D183/D185）
 - Gate-L → Gate-E → Gate-S；Gate-L 未过不写编辑器/UI/驱动/Pure；Gate-E 未过不写驱动/嵌入式 UI/Pure/ISO B0；主线核心先；其他线后；B7 借还/内存属 Gate-L/GAP-03 主线。
