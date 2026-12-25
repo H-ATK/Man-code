@@ -2,7 +2,7 @@
   "schema": "man-verify-b7-r19-yd-r20-r24-ir63-64-repro-final/v1",
   "at": "2026-12-25T12:30:22+0800",
   "task": "task-78 (verify-release); B7 R19 YD recheck + R20/IR-64 + IR-63 + R21-R24 (when available); P29 alignment",
-  "status": "IR-63/64/65/66/67 OPEN; v42 67/CLOSED 46/OPEN 12 (P0 8); B7 23/40=57.5%; R19 YD/R20/R21/R22/R23 verified; R23 CI 51768314744 in_progress/backfill pending; R23 not clean/not reviewed; R24 pending; P29 R23/IR-67 review passed; no v43; signoff=False",
+  "status": "IR-63/64/65/66/67 CLOSED_BY_REVIEW per P29/D212 (v43 67/OPEN 7: P0 3 IR-01/02/03; P2 4; closed 52; P0 29/26); B7 23/40=57.5%; R19 YD/R20/R21/R22/R23 verified; R23 CI 51768314744 success/backfill 1866879a; R22 CI/backfill final; R24 WIP only check.rs (pending, P30 R24-R28); no v44; verify did not close/sign off; signoff=False",
   "p28_d198_p29": {
     "p28_d198": "IR-63 OPEN; R19 partial (YA/YB/YC fixed; YD residual FN); YD R18/R19 allow vs Rust E0506/R1 K4/YC; R19 report safe-sequential invalid; R20 must fix YD; no v40 (at P28)",
     "d199": "R20 e59bfca9: IR-64 candidate OPEN; IR-63 kept OPEN (R20 YD fix pending review); v40 64/CLOSED 46/OPEN 9; R20 CI/backfill pending; R19/R20 pending P29/verify; P29/verify R19 YD+R20-R24; docs task-79; C+4 frozen/C+5=A; no release/P0 no waiver/L2",
@@ -966,8 +966,8 @@
     "verify_note": "R20 gate not rerun by verify (no gate/lock; R21 WIP/build); verified via R20 report/21/ledger + CI API runs/jobs + backfill + git scope; R20 tests rerun 90/90; R-12/regressions/B7 probes rerun"
   },
   "r21_r24": {
-    "status": "R21/R22/R23 included; R24 pending (to be appended when committed/gated); R25+ out of scope",
-    "note": "R24 not committed; do not touch WIP"
+    "status": "R21/R22/R23 included; R24 pending (WIP only check.rs; P30 R24-R28 per D212); R25+ out of scope",
+    "note": "do not touch R24 WIP"
   },
   "c4_status": {
     "c4": "pinned 7539ff37; C+4 frozen/archived/not accepted/no rebuild/no release/final DEFERRED (D178); C+5=A; C+3/C+2 untouched; R23-R28/B7 R1-R20 not in C+4; R20 HOLD",
@@ -1031,11 +1031,13 @@
     "ir63_66": "all OPEN; no v42/close",
     "r22_not_clean": true,
     "r23_ir67": "true new FN 3 (R1f/R2c/R2d) R22->R23 fixed; R2b regression; R9/R10 kept; allows R1b/R2e/R2f/R7; Rust 5 reject/5 allow (R10 Rust rc0 vs Man conservative); test 4+4; borrow 93/1825",
-    "r23_ci": "51768314744 in_progress at report time",
-    "r23_backfill": "pending",
+    "r23_ci": "51768314744 success (4/4; only ci; release not triggered; releases=[]); backfill 1866879a docs-only 8 files",
+    "r23_backfill": "1866879a docs-only",
     "r23_not_clean": true,
     "v42": "67/CLOSED 46/OPEN 12 (P0 8: IR-01/02/03/63/64/65/66/67; P2 4; P0 29/21 closed)",
-    "ir63_67": "all OPEN; no v43/close"
+    "ir63_67": "CLOSED_BY_REVIEW per P29/D212 (v43; OPEN 7: P0 3 IR-01/02/03; P2 4); verify does not close/sign off",
+    "v43": "67/OPEN 7 (P0 3: IR-01/02/03; P2 4); closed 52 (51+CWL 1); FIXED 4/PARTIAL 4; P0 29/26 closed",
+    "r24": "pending; WIP only check.rs; P30 R24-R28; not in task-78 verified set"
   },
   "evidence": {
     "archive": "Man大文件/b7-r19-yd-r20-r24-verify-2026-12-25/ (builds R18-R24 as available, cases 24+new, rust-cases, JSONs, logs, SHA256SUMS)",
@@ -1080,10 +1082,10 @@
     "R23 temp debug rebuild; R23 gate not rerun; R23 CI in_progress/backfill pending at generation; R24 pending; R10 Rust rc0 (implicit reborrow) vs Man conservative reject; R23 r23_cond_* 9 probes per D208/P29 not separately repeated"
   ],
   "pending": [
-    "R24: add when committed/gated (R25+ not in scope)",
-    "R23 CI 51768314744 + backfill (in_progress/pending); R23 not clean/not reviewed; R24 pending",
-    "P29 task-77 review (R19-R23; R24 pending); IR-63/64/65/66/67 OPEN pending review; no v43/close",
-    "C+4 frozen/C+5=A; D193-D208 record only; D179/D180/GAP-35 OPEN; task-62 done 1f793719; task-63 done 202c1efe; design 26/27 not in scope",
+    "R24 pending: WIP only check.rs (P30 R24-R28 per D212); R25+ out of scope; task-78 verified set = R19 YD + R20-R23",
+    "P29 R19-R23 batch: IR-63/64/65/66/67 CLOSED_BY_REVIEW (D212/v43); verify does not sign off/close",
+    "R24 batch updates v43; no v44 prediction; IR-01/02/03 P0 3 + P2 4 remain OPEN",
+    "C+4 frozen/C+5=A; D193-D212 record only; D179/D180/GAP-35 OPEN; task-62 done 1f793719; task-63 done 202c1efe; design 26/27 not in scope",
     "verify does not close/sign off; no release/P0 no waiver/L2"
   ],
   "d201_p29": {
@@ -1732,11 +1734,24 @@
       "run": 51768314744,
       "head": "2f5aae87",
       "workflow": "ci",
-      "status": "in_progress at 18:2x / backfill pending",
-      "note": "R23 CI in_progress/backfill pending at generation; update when available"
+      "status": "completed/success",
+      "jobs": [
+        "linux-full",
+        "windows-latest",
+        "ubuntu-24.04-arm",
+        "ubuntu-latest"
+      ],
+      "jobs_all_success": true,
+      "only_ci": true,
+      "release_triggered": false,
+      "releases": 0,
+      "note": "API verified run + 4 jobs all success"
     },
     "backfill": {
-      "status": "pending (D208)"
+      "commit": "1866879a",
+      "status": "docs-only backfill complete (R23 CI success 51768314744; D208 IR-67 OPEN/v42; D210 corrections; 8 files; 0 crates/CI/scripts)",
+      "files": 8,
+      "crates_or_ci_files": []
     },
     "scope": {
       "crates_files": [
@@ -1958,7 +1973,13 @@
       "r23_r28": "IR-43/R24-R26/R27/R28 pass on R23",
       "matrix": "55 probes x R18-R23 = 330/330 checks"
     },
-    "status": "IR-67 [P0] OPEN per D208/v42; IR-63/64/65/66 OPEN; R23 CI 51768314744 in_progress/backfill pending; R23 not clean/not reviewed; R24 pending; P29 R23/IR-67 review passed (uncommitted); no v43/close"
+    "status": "IR-67 closed by P29/D212 (R19-R23 batch CLOSED_BY_REVIEW); R23 CI 51768314744 success/backfill 1866879a; R23 not clean/not reviewed; R24 WIP only check.rs (P30 R24-R28)"
   },
-  "d208": "R23 2f5aae87/IR-67 OPEN (P0); v42 67/CLOSED 46/OPEN 12 (P0 8: IR-01/02/03/63/64/65/66/67; P2 4; P0 29/21 closed); B7 23/40=57.5%; R23 gate 969.2s/1825; CI 51768314744 in_progress/backfill pending; R24 pending; P29 R23/IR-67 review passed (uncommitted); IR-67 true new FN 3 (R1f/R2c/R2d) + R2b regression; 4+4; borrow 93/1825; r23_cond_* 9 probes no new residual; no v43; no release/P0 no waiver/L2"
+  "d208": "R23 2f5aae87/IR-67 OPEN (P0); v42 67/CLOSED 46/OPEN 12 (P0 8: IR-01/02/03/63/64/65/66/67; P2 4; P0 29/21 closed); B7 23/40=57.5%; R23 gate 969.2s/1825; CI 51768314744 in_progress/backfill pending; R24 pending; P29 R23/IR-67 review passed (uncommitted); IR-67 true new FN 3 (R1f/R2c/R2d) + R2b regression; 4+4; borrow 93/1825; r23_cond_* 9 probes no new residual; no v43; no release/P0 no waiver/L2",
+  "r24_p30": {
+    "status": "R24 pending; R24 WIP only crates/l-borrow/src/check.rs (uncommitted; no report; not audited by verify); R24-R28 assigned P30 per D212; R25+ not in task-78 scope",
+    "note": "do not touch R24 WIP"
+  },
+  "d212": "P29 final R19-R23 batch: IR-63/64/65/66/67 -> CLOSED_BY_REVIEW; v43 67/OPEN 7 (P0 3: IR-01/02/03; P2 4); closed 52 (51+CWL1); FIXED 4/PARTIAL 4; P0 29/26 closed; B7 23/40=57.5%; R24-R28 assigned P30 (R24 only check.rs WIP); no v44 prediction; docs R23 batch fa028816=v42 snapshot, R24 batch updates v43; C+4 frozen/C+5=A; no release/P0 no waiver/L2",
+  "d211": "R23 CI 51768314744 success (4/4); backfill 1866879a; R23 CI/backfill complete; R23 not clean/not independently reviewed; R24 only check.rs WIP; docs deliver R23 batch first; R24 another batch"
 }

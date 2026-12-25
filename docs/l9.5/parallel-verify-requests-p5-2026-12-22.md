@@ -534,3 +534,9 @@
 - **回归/矩阵**：55 探针×R18–R23 = **330/330**；R-12 11/11；R23–R28 回归；B7 54/54；R1–R22 探针保留。
 - **状态**：IR-63/64/65/66/67 保持 OPEN；v42 67/CLOSED 46/OPEN 12（P0 8：IR-01/02/03/63/64/65/66/67；P2 4；P0 29/21 闭）；B7 23/40=57.5%；不预判 v43/不关闭；**R24 待加入**；P29 R23/IR-67 复核通过（未 commit）；C+4 冻结/C+5=A；不发布/P0 不 waiver/L2。
 - 证据：`verify-b7-r19-yd-r20-r24-ir63-64-repro-2026-12-25.{md,json}`、`verify-b7-r19-yd-r20-r24-matrix-raw.json`、`verify-b7-r23-*`；raw `Man大文件\b7-r19-yd-r20-r24-verify-2026-12-25\`；`scripts/verify-b7-r23-*`。
+
+### D211/D212 最终（verify；2026-12-25 18:3x；task-78；R23 CI/回填 + P29 收口）
+
+- **R23 CI/回填**：CI `51768314744` success（4/4；仅 ci；release 未触发；`releases=[]`）；回填 `1866879a` docs-only（8 文件；0 crates；含 D208 IR-67 OPEN/v42 + D210 更正）；R23 CI/回填完成；R23 未 clean/未独立复核。
+- **P29/D212 收口 R19–R23**：**IR-63/64/65/66/67 → CLOSED_BY_REVIEW**；**v43 67/OPEN 7（P0 3：IR-01/02/03；P2 4）**；closed 52（51+CWL 1）；FIXED 4/PARTIAL 4；P0 29/26 闭；B7 23/40=57.5%；**R24–R28 另派 P30（R24 仅 check.rs WIP；未提交/无报告/未审；不预判 v44）**；verify 不代签/不关闭；C+4 冻结/C+5=A；不发布/P0 不 waiver/L2。
+- 证据：`verify-b7-r19-yd-r20-r24-ir63-64-repro-2026-12-25.{md,json}`、matrix-raw（55×R18–R23=330/330）、R23/R22 CI/回填记录；raw `Man大文件\b7-r19-yd-r20-r24-verify-2026-12-25\`。

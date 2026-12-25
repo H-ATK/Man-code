@@ -463,3 +463,5 @@ powershell -NoProfile -ExecutionPolicy Bypass -File scripts\install-verify-artif
 ### 5.21bl B7 R23/IR-67 加入（2026-12-25 18:2x；task-78；D208；R24 待加入）
 
 - `verify-b7-r19-yd-r20-r24-ir63-64-repro-2026-12-25.{md,json}`、matrix-raw（55×R18–R23=330/330）、`verify-b7-r23-*`；raw `Man大文件/b7-r19-yd-r20-r24-verify-2026-12-25/`；`scripts/verify-b7-r23-*`。IR-67 真新 FN 3（R1f/R2c/R2d）+R2b 回归；borrow 93/1825；门 969.2s；CI 51768314744 in_progress；IR-63/64/65/66/67 OPEN；v42 67/46/12；B7 23/40；R24 待；C+4 冻结；不代签；L2。
+
+> **D211/D212**：R23 CI 51768314744 success（4/4）/回填 1866879a docs-only；P29 收口 R19–R23：IR-63/64/65/66/67 CLOSED_BY_REVIEW；v43 67/OPEN 7（P0 3；P2 4）；closed 52；P0 29/26；B7 23/40；R24–R28 P30（R24 仅 check.rs WIP）；verify 不代签/不关闭；不预判 v44；不发布/P0 不 waiver/L2。
