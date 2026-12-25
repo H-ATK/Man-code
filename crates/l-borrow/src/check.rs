@@ -365,6 +365,21 @@ fn check_closure_mut_capture(f: &MirFn, types: &TypeTable, diags: &mut Vec<Diagn
     if !has_closure {
         return;
     }
+    // B7-R28：`&mut` 引用局部 → 根局部（`r = &mut z1`；传递 `r2 = &mut *r` → r → z1）
+    let mut ref_root: HashMap<u32, u32> = HashMap::new();
+    for block in &f.blocks {
+        for stmt in &block.stmts {
+            if let Statement::Assign {
+                place,
+                value: Rvalue::Ref { place: rp, .. },
+            } = stmt
+            {
+                if place.projections.is_empty() {
+                    ref_root.insert(place.local.0, rp.local.0);
+                }
+            }
+        }
+    }
     // ① env 内层聚合 temp → 捕获的具名 &mut 局部 (local, name)
     let mut env_of: HashMap<u32, Vec<(u32, String)>> = HashMap::new();
     let mut env_stmt: HashMap<u32, (usize, usize)> = HashMap::new();
@@ -383,6 +398,28 @@ fn check_closure_mut_capture(f: &MirFn, types: &TypeTable, diags: &mut Vec<Diagn
                 || !ty_contains_mut_ref(types, *ty, 0)
             {
                 continue;
+            }
+            // B7-R28：闭包 env（含 &mut 的聚合）里两个字段根相同 → 两个独占别名（N2：同时捕获 `z1` 与 `r:&mut z1`）。
+            let mut roots: Vec<u32> = Vec::new();
+            for fld in fields {
+                if let Some(p) = operand_place(fld) {
+                    if let Some(r) = ref_root.get(&p.local.0) {
+                        roots.push(*r);
+                    }
+                }
+            }
+            roots.sort_unstable();
+            if roots.windows(2).any(|w| w[0] == w[1]) {
+                diags.push(
+                    Diagnostic::error(
+                        codes::BORROW_CONFLICT,
+                        f.span,
+                        "闭包环境含多个指向同一处的 `&mut`（如同时捕获 `z1` 与 `r:&mut z1`）——会得到两个独占别名",
+                    )
+                    .with_help(
+                        "不要在同一闭包 env 里重复捕获同一处（同时捕获根与该根的 `&mut` 引用）；只捕获其一，或改用 `&mut *r` 显式重借用",
+                    ),
+                );
             }
             let mut caps = Vec::new();
             for fld in fields {
@@ -409,13 +446,14 @@ fn check_closure_mut_capture(f: &MirFn, types: &TypeTable, diags: &mut Vec<Diagn
         return;
     }
     // ② 闭包聚合：字段 env temp → 捕获事件；重复捕获 → 拒
-    type CapInfo = ((usize, usize), (usize, usize), String);
+    type CapInfo = ((usize, usize), (usize, usize), String, u32);
     let mut captured: HashMap<u32, CapInfo> = HashMap::new();
     for (bi, block) in f.blocks.iter().enumerate() {
         for (si, stmt) in block.stmts.iter().enumerate() {
-            let Statement::Assign { value, .. } = stmt else {
+            let Statement::Assign { place, value } = stmt else {
                 continue;
             };
+            let cl = place.local.0;
             let Rvalue::Aggregate { ty, fields } = value else {
                 continue;
             };
@@ -446,7 +484,7 @@ fn check_closure_mut_capture(f: &MirFn, types: &TypeTable, diags: &mut Vec<Diagn
                         continue;
                     }
                     let eb = env_stmt.get(q).copied().unwrap_or((bi, si));
-                    captured.insert(*q, ((bi, si), eb, name.clone()));
+                    captured.insert(*q, ((bi, si), eb, name.clone(), cl));
                 }
             }
         }
@@ -455,7 +493,7 @@ fn check_closure_mut_capture(f: &MirFn, types: &TypeTable, diags: &mut Vec<Diagn
         return;
     }
     // ③ 捕获后的使用
-    for (q, ((cb, cs), (eb, es), name)) in &captured {
+    for (q, ((cb, cs), (eb, es), name, _cl)) in &captured {
         let mut bad: Option<(usize, usize, String)> = None;
         for (bi, block) in f.blocks.iter().enumerate() {
             for (si, stmt) in block.stmts.iter().enumerate() {
@@ -494,6 +532,101 @@ fn check_closure_mut_capture(f: &MirFn, types: &TypeTable, diags: &mut Vec<Diagn
                 )
                 .with_help(
                     "闭包捕获后不要再使用该 `&mut` 局部（Rust 语义为 move）；若需在闭包外继续用，先在闭包内用 `&mut *q` 显式重借用，或不要让闭包捕获它",
+                ),
+            );
+        }
+    }
+    // B7-R28：闭包捕获 `&mut` 引用局部 q（根 root）→ **闭包存活窗口内**（q 定义后、闭包最后一次使用前）写/读 root 拒：
+    // N1 `r=&mut z1; c=||*r=7; z1=5; c(0)`、N2、N14 `r=&mut z1; z1=5; c=...`、N17 `r2=&mut *r` 两级、N18 循环内；
+    // 允许：N5 闭包未使用后写根、N9/N9b 调用后写根（NLL，Rust 允）；N6/N7/N10/N13 既有拒保持；root 在 q 定义前写允。
+    for (q, ((_cb, _cs), (eb, es), name, cl)) in &captured {
+        let Some(&direct) = ref_root.get(q) else {
+            continue;
+        };
+        let mut root = direct;
+        let mut seen: Vec<u32> = Vec::new();
+        while let Some(&next) = ref_root.get(&root) {
+            if seen.contains(&root) || next == root {
+                break;
+            }
+            seen.push(root);
+            root = next;
+        }
+        let mut aliases: std::collections::BTreeSet<u32> = std::collections::BTreeSet::new();
+        aliases.insert(*cl);
+        loop {
+            let mut changed = false;
+            for block in &f.blocks {
+                for stmt in &block.stmts {
+                    if let Statement::Assign {
+                        place,
+                        value: Rvalue::Use(p),
+                    } = stmt
+                    {
+                        if place.projections.is_empty()
+                            && p.projections.is_empty()
+                            && aliases.contains(&p.local.0)
+                            && aliases.insert(place.local.0)
+                        {
+                            changed = true;
+                        }
+                    }
+                }
+            }
+            if !changed {
+                break;
+            }
+        }
+        let mut start: (usize, usize) = (*eb, *es);
+        for (bi, block) in f.blocks.iter().enumerate() {
+            for (si, stmt) in block.stmts.iter().enumerate() {
+                if let Statement::Assign {
+                    place,
+                    value: Rvalue::Ref { .. },
+                } = stmt
+                {
+                    if place.projections.is_empty() && place.local.0 == *q {
+                        start = (bi, si);
+                    }
+                }
+            }
+        }
+        let mut last = start;
+        for (bi, block) in f.blocks.iter().enumerate() {
+            for (si, stmt) in block.stmts.iter().enumerate() {
+                let (uses, _) = stmt_use_def(f, types, stmt);
+                if uses.iter().any(|u| aliases.contains(u)) && (bi, si) > last {
+                    last = (bi, si);
+                }
+            }
+        }
+        let mut bad = false;
+        'outer: for (bi, block) in f.blocks.iter().enumerate() {
+            for (si, stmt) in block.stmts.iter().enumerate() {
+                let pos = (bi, si);
+                if pos <= start || pos > last {
+                    continue;
+                }
+                let (uses, defs) = stmt_use_def(f, types, stmt);
+                if uses.contains(&root) || defs.contains(&root) {
+                    bad = true;
+                    break 'outer;
+                }
+            }
+        }
+        if bad {
+            diags.push(
+                Diagnostic::error(
+                    codes::BORROW_CONFLICT,
+                    f.span,
+                    format!(
+                        "闭包捕获了 `{name}`（`&mut` 引用，根 `{}`）；闭包存活期间（含调用前）又被写/读 `{}`——闭包 env 持有该 `&mut` 别名",
+                        local_name(f, root),
+                        local_name(f, root)
+                    ),
+                )
+                .with_help(
+                    "闭包捕获 `&mut` 引用后、并在其最后一次使用前，不要再写/读被借根；先把闭包调用完（NLL）或缩小作用域",
                 ),
             );
         }

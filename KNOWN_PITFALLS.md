@@ -159,6 +159,14 @@
 - **回归**：`crates/lanc/tests/const_array_len.rs`（17 负例）、`crates/lanc/tests/const_len_expr.rs`（表达式正例 + 22 负例）、`l-types` 单测、`const_eval_ops.rs`/`const_eval_float_cast.rs`（共享语义）、`grammar_contract`（G-S-27..30）。
 - **证据**：`docs/l9.5/gl-11a-const-array-len-2026-12-19.md`、`docs/l9.5/gl-11a-const-len-expr-2026-12-19.md`、21 §253/§254。
 
+## P-222（B7-R28，新 P0 候选/IR-72 候选）：闭包捕获 `&mut` 引用局部后，闭包存活期间写/读被借根未检
+- **缺陷（FN；rustc E0506/E0499）**：N1 `r=&mut z1; c=||*r=7; z1=5; c(0)`、N2 闭包同时捕获 z1 与 r（env 两 &mut 同根）、N14 `r=&mut z1; z1=5; c=...`、N17 两级 `r2=&mut *r`、N18 循环内 `z1=5; c(0)` 旧 exit 0；根因：R15 只检查捕获的具名 &mut 局部 q 在捕获后是否再被使用，不追 q 的根 z1 在闭包存活窗口内的写/读；不查 env 字段同根。
+- **修**（`check_closure_mut_capture`）：① `ref_root` 映射（`r=&mut z1`；`r2=&mut *r` 传递到根）；② env 聚合字段根重复 → 拒；③ 捕获的 &mut 引用 q：求闭包本地别名链（Use）与最后使用；窗口（q 定义后、最后使用前）内 root 出现在 uses/defs → 拒；q 定义前/最后使用后放行（N5/N9）。
+- **保持/允许**：N6（共享 r+闭包内写 z1）、N7（直接捕获写根）、N10（共享 r+调用前写根）、N13（两闭包同 &mut）拒；允许 N5 闭包未使用后写根、N9/N9b 调用后写根、N8 直接捕获调用后写根、N12 共享捕获调用后写根；root 在 q 定义前写允。
+- **坑**：① `captured` 元组加 closure 局部 `cl`（② 绑 place）；③ 别名链沿 `Use` 空投影传播；④ 窗口含 q 定义后、最后使用前（含多块按 (bi,si) 近似）；⑤ 捕获含 &mut 聚合（`w:WR`）根写未追；闭包逃逸窗口近似；⑥ 计数：borrow 97→98、tests 1830、snapshot 1834/6/1828/1830、B2 98、manifest 1830。
+- **测试**：`closure_captured_mut_ref_root_write_rejected`（4 拒+4 允：N1/N2/N14/N17；N5/N9/N8/N12）；borrow 98/98；closure_owned_capture 7/7；checks 406/0/1；16 套件全绿；R-12 11/11（sha `7122C080…`）；示例 19 正确；clippy 通过；evidence OK。
+- **位置**：`crates/l-borrow/src/check.rs`（`check_closure_mut_capture` 扩展）；`crates/lanc/tests/borrow_soundness.rs`；证据 `docs/l9.5/ir-72-r28-closure-captured-mut-ref-root-write-2026-12-25.md`；21 §457；B7 台账 R28。**IR-72 候选待 Lead 登记/P30；IR-68/69/70/71 候选；IR-63..67 CLOSED_BY_REVIEW（P29 `bfd6d234`；D214）；v43 67/OPEN 7（P0 3；P2 4）；closed 52；FIXED 4/PARTIAL 4；P0 29/26 闭**；R24–R28 → P30；R23–R28/B7-R1..R28 不进 C+4。
+
 ## P-221（B7-R27，新 P0 候选/IR-71 候选）：同一调用的多个实参别名未检（`two(&mut z1, &mut z1)` 等）
 - **缺陷（FN；rustc E0499/E0503）**：G1 `two(&mut z1,&mut z1)`、G3 `two(&mut *r,&mut *r)`、G5 `take(&mut z1,z1)`、G6 三同根、G7 `field(&mut w,&mut w)`、G8 `two(&mut *r,&mut z1)` 旧 exit 0；根因：实参 `&mut z1` 的引用临时事实在各自语句末被 tmp 作用域移出 state，调用点看不到。
 - **修**：`Rvalue::Call` 实参检查——按实参收集引用事实（tmp/active）或非引用读（根+key 路径，Shared）；直接 Fn 查形参种类：`&mut`→Mut、`&`→Shared（`&mut`→`&` 共享重借用按 Shared）；两两 `explain/conflicts`；两阶段接收者（`inherent_*` 方法 arg0 Mut 与后续非引用读）不判冲突。

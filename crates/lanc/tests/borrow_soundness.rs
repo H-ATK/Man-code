@@ -4294,3 +4294,78 @@ fn call_argument_mut_alias_rejected() {
         &format!("{st}fn main() i64 {{\n    let mut s = S(3i64, 4i64)\n    return two(&mut s.a, &mut s.b)\n}}\n"),
     );
 }
+
+// ---------------------------------------------------------------- B7-R28：闭包捕获 `&mut` 引用局部后，闭包存活期间写/读被借根未检
+/// B7-R28（B7 二十八轮；R27 `3ac30fc1` 代码；rustc 1.100.1：E0506/E0499 拒）：
+/// 闭包捕获本地 `&mut` 引用 r（或 r2 = &mut *r 两级）后，**闭包存活期间**（r 定义后、闭包最后一次使用前）写/读被借根 z1：
+/// - N1 `let r=&mut z1; let c=||*r=7; z1=5; c(0)` / M1 → 旧 exit 0（FN；E0506）；
+/// - N2 `let r=&mut z1; let c=||{ z1=5; *r=7 }; c(0)`（闭包同时捕获 z1 与 r → env 两个 &mut 同根）→ 旧 exit 0（FN；E0499）；
+/// - N14 `let r=&mut z1; z1=5; let c=||*r=7; c(0)`（捕获前、r 定义后写根）→ 旧 exit 0（FN；E0506）；
+/// - N17 `let r=&mut z1; let r2=&mut *r; let c=||*r2=7; z1=5; c(0)`（两级引用，根解析）→ 旧 exit 0（FN；E0506）；
+///
+/// 修（`check_closure_mut_capture`）：① `&mut` 引用局部→根映射（传递 r2→r→z1）；闭包 env 字段根重复 → 拒（N2）；
+/// ② 捕获的 `&mut` 引用 q：求闭包别名链/最后使用；窗口（q 定义后、最后使用前）内写/读根 → 拒（N1/N14/N17/N18）。
+///
+/// 保持：N6/N7/N10（共享捕获/直接捕获写根）拒；N13 两个闭包捕获同一 `&mut` 拒；N12 共享调用后写根允。
+///
+/// 允许（Rust 允）：N5 闭包未使用后写根；N9 调用后写根（NLL）；N8 直接捕获调用后写根；N12 共享捕获调用后写根。
+///
+/// 边界：捕获**含 &mut 的聚合**（如 `w:WR`）时根写仍不追（R28 只追 `&mut` 引用局部）；闭包经参数/返回逃逸时窗口按本地最后使用近似。
+#[test]
+fn closure_captured_mut_ref_root_write_rejected() {
+    let rej = |name: &str, src: &str, needle: &str| {
+        let s = format!("{HEADER}\n{src}");
+        let (ok, err) = check(name, &s);
+        assert!(!ok, "[{name}] 应被拒绝：\n{s}");
+        assert!(
+            err.contains("E-BORROW-CONFLICT") && err.contains(needle),
+            "[{name}] 应含 E-BORROW-CONFLICT/{needle}：{err}"
+        );
+    };
+    let acc = |name: &str, src: &str| {
+        let s = format!("{HEADER}\n{src}");
+        let (ok, err) = check(name, &s);
+        assert!(ok, "[{name}] 不应被拒绝：{err}\n{s}");
+    };
+    // N1：r 捕获后、调用闭包前写 z1 → 拒（含「闭包捕获」/z1）
+    rej(
+        "b7r28_closure_write_before_call",
+        "fn main() i64 {\n    let mut z1: i64 = 3i64\n    let r: &mut i64 = &mut z1\n    let c = |d: i64| -> i64 {\n        *r = 7i64\n        return d\n    }\n    z1 = 5i64\n    let a = c(0i64)\n    return a\n}\n",
+        "z1",
+    );
+    // N2：闭包同时捕获 z1 与 r（env 两个 &mut 同根）→ 拒
+    rej(
+        "b7r28_closure_env_duplicate_root",
+        "fn main() i64 {\n    let mut z1: i64 = 3i64\n    let r: &mut i64 = &mut z1\n    let c = |d: i64| -> i64 {\n        z1 = 5i64\n        *r = 7i64\n        return d\n    }\n    let a = c(0i64)\n    return a\n}\n",
+        "同一处",
+    );
+    // N14：r 定义后、捕获前写 z1 → 拒
+    rej(
+        "b7r28_write_before_capture",
+        "fn main() i64 {\n    let mut z1: i64 = 3i64\n    let r: &mut i64 = &mut z1\n    z1 = 5i64\n    let c = |d: i64| -> i64 {\n        *r = 7i64\n        return d\n    }\n    let a = c(0i64)\n    return a\n}\n",
+        "z1",
+    );
+    // N17：两级引用 r2=&mut *r；闭包捕获 r2；调用前写 z1 → 拒
+    rej(
+        "b7r28_two_level_ref_capture",
+        "fn main() i64 {\n    let mut z1: i64 = 3i64\n    let r: &mut i64 = &mut z1\n    let r2: &mut i64 = &mut *r\n    let c = |d: i64| -> i64 {\n        *r2 = 7i64\n        return d\n    }\n    z1 = 5i64\n    let a = c(0i64)\n    return a\n}\n",
+        "z1",
+    );
+    // 允许：N5 闭包未使用后写根；N9 调用后写根；N8 直接捕获调用后写根；N12 共享捕获调用后写根
+    acc(
+        "b7r28_unused_closure_root_write_allowed",
+        "fn main() i64 {\n    let mut z1: i64 = 3i64\n    let r: &mut i64 = &mut z1\n    let c = |d: i64| -> i64 {\n        *r = 7i64\n        return d\n    }\n    z1 = 5i64\n    return 0\n}\n",
+    );
+    acc(
+        "b7r28_closure_call_then_root_write_allowed",
+        "fn main() i64 {\n    let mut z1: i64 = 3i64\n    let r: &mut i64 = &mut z1\n    let c = |d: i64| -> i64 {\n        *r = 7i64\n        return d\n    }\n    let a = c(0i64)\n    z1 = 5i64\n    return a + z1\n}\n",
+    );
+    acc(
+        "b7r28_direct_capture_call_then_root_write_allowed",
+        "fn main() i64 {\n    let mut z1: i64 = 3i64\n    let c = |d: i64| -> i64 {\n        z1 = 7i64\n        return z1 + d\n    }\n    let a = c(0i64)\n    z1 = 5i64\n    return a + z1\n}\n",
+    );
+    acc(
+        "b7r28_shared_capture_call_then_root_write_allowed",
+        "fn main() i64 {\n    let mut z1: i64 = 3i64\n    let r: &i64 = &z1\n    let c = |d: i64| -> i64 {\n        return *r + d\n    }\n    let a = c(0i64)\n    z1 = 5i64\n    return a + z1\n}\n",
+    );
+}
