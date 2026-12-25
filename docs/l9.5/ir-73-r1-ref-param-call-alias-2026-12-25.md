@@ -50,7 +50,8 @@ fn apply_mut(f: fn(&mut i64, &mut i64) -> i64, a: &mut i64) i64 {
 - 探针：`%TEMP%\b8r1-probe`（R1/R3/R4/R7/R10/T1–T4/P15/P16 及 `A_*` 干净头对照）。
 
 ## 5. 全量门/CI（回填）
-- 全量门（回填）：⏳；CI（回填）：B7 起仅 `ci`（`release.yml` 已停 `56b9f52b`；D121–D138 发布冻结）。
+- 全量门：**通过：尝试1 `22:49:05–23:04:50`（937.3s ≈15.6min；exit 0；1832 passed / 0 failed / 6 ignored / 146 行；QEMU 8/8 PASS；TOTAL 34 passed / 0 failed；`QUALITY GATE PASSED`；`EVIDENCE COUNTS OK`；docs Step PASS（warn=2）；孤儿 0）**；开跑 HEAD `d8227738`；窗内无提交（HEAD 恒定）；B8-R1 只跑 CI。
+- CI（回填）：B7 起仅 `ci`（`release.yml` 已停 `56b9f52b`；D121–D138 发布冻结）；无发布；P0 不 waiver；L2。
 - **v43 67/OPEN 7（P0 3：IR-01/02/03；P2 4：IR-28/29/35/38）；closed 52（51+CWL 1）；FIXED 4/PARTIAL 4；P0 29/26 闭**；**IR-63..67 CLOSED_BY_REVIEW（P29 `bfd6d234`；D212/D214）**；**IR-68（R24）/IR-69（R25）/IR-70（R26）/IR-71（R27）/IR-72（R28）候选**；**IR-73 候选（B8-R1）待 Lead 登记/P30**；IR-48..62 CLOSED（P27 `b4dd78e5`/D190/v38）；IR-47 CLOSED（P26 `80d14220`/v36）；P0 不 waiver。
 - **B8 R1–R40 重启**（用户 2026-12-25 23:0x；scheduled tasks 0；B7 归档 29/40；R24–R28 批待 P30）；**D178** C+4 冻结/暂不做 C+5；B7-R1..R29/B8-R1 不进 C+4；C+3/C+2 未动；R20 HOLD；**D179/D180**；无发布；L2。
 
