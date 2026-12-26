@@ -672,3 +672,6 @@
 ### P33i 更新（B9-R9 通过；字段读下标无关根；D13 非 FP；B9 9/40；R10 待；P33 终稿待 R10；v55；不预判 v56）
 - **B9-R9 通过**：无关根字段读下标 G2/G3/G6 放行；D13 更正非 FP；G7 R8 已允更正；无关根实参保守 FP→B9-R10+；无新 IR；R-12/回归/CI/回填/范围；R10 WIP 未碰；P33 批次至 R9。
 - **状态**：v55 82/OPEN 7（P0 3；P2 4）；closed 67；P0 44/41；B9 9/40；B8 归档 29/40；P32 归档 `91d2d834`/verify `f1df908c`（task-90 完成）；B7 归档 29/40；不预判 v56；C+4 冻结/D178；C+5=A；D193–D250；教程 v0.3.2；verify task-91/93（B8 R29 完成；B9-R1 完成；B9 R2–R10 待）/task-89（repair zip；不属 P33）；docs task-96/97；R20 HOLD；无发布/P0/L2；**B9-R10 到齐/收口后 P33 终稿（新 IR 候选先报 Lead）**。
+### P33 终稿（B9 R1–R10 10/10 通过；P33 收尾；B9 10/40；v55；不预判 v56）
+- **B9 R1–R10 复核完成（10/10 PASS）**：P33a–P33j + 终稿；IR-80/81/82 发现/登记/CLOSED；array X3/X4（R7）/RB4（R8）/G2/G3/G6（R9）/G1/G4/G5/G8b/G9b/G10–G13/FN5/FN6（R10）收口；残留 NLL 死亡根 FP→B9-R11+；无新 FN/IR；verify 逐轮 + 终稿 `6a0d9dcd`；全量重扫边界已记（0 diff=verify；不归 independent）。
+- **状态**：v55 82/OPEN 7（P0 3；P2 4）；closed 67；P0 44/41；B9 10/40；B8 归档 29/40；P32 归档 `91d2d834`/verify `f1df908c`（task-90/91 完成）；B7 归档 29/40；**R11–R40 不在 P33（R11 WIP 未碰；下一批 P34/R11+ 待 Lead 指派）**；不预判 v56；C+4 冻结/D178；C+5=A；D193–D252；教程 v0.3.2；verify task-91/93（B9 R2–R10 完成 `6a0d9dcd`）；verify task-89（repair zip；不属 P33）；docs task-96/97/98；R20 HOLD；无发布/P0/L2；Gate-L NOT PASSED；1.0 未完成；**P33（task-92）R1–R10 收尾**。
