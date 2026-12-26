@@ -633,3 +633,7 @@
 ### P32 暂停注记（D233；R22–R29 已复核；R30–R31 待恢复；v49；不预判 v50）
 - **D233 暂停**：B8 在 R29 收口后暂停；R30–R40 未开始；P32 已复核 R22–R29（P32a–P32g）；P32 终稿待恢复后 R30–R31；task-90 in_progress；不预判 v50。
 - **状态**：v49 79/OPEN 7（P0 3；P2 4）；closed 64；P0 41/38；IR-78/IR-79 CLOSED；array X3/X4 保守 FP→R30+；B8 29/40；B7 归档 29/40；C+4 冻结/D178；C+5=A；D193–D233；教程 v0.3.2；verify task-91（R29 待补；R30–R31 待）/task-89（repair zip；不属 P32）；docs WIP；R20 HOLD；无发布/P0/L2；**恢复后待 R30–R31 到齐 → P32 终稿**。注记：`independent-review-p32-pause-2026-12-26.md`。
+### P32 终稿/归档更新（B8 归档 29/40；P32 R22–R29 通过；B9 P33 启动；v49；不预判 v50）
+- **P32 归档通过**：B8 R22–R29（8 轮）；IR-78/IR-79 CLOSED；R30–R31 未跑；R29 verify 待补（verify task-93；不代签）；task-90 完成；剩余已知 FP array X3/X4、S7→B9-R2+。
+- **B9/P33**：B9-R1 `f2b1c0c0`/回填 `ed41b771`（门 943.3s/1862；CI `51953235872` success；borrow 130；1/40）；R2 WIP；P33（task-92；R1–R10）启动；R2+ 到齐/收口后按批；新 P0 候选先报 Lead、不自行关闭；不预判 v50。
+- **v49**：79/OPEN 7（P0 3；P2 4）；closed 64；P0 41/38；B8 归档 29/40；B7 归档 29/40；B9 1/40；C+4 冻结/D178；C+5=A；D193–D235；教程 v0.3.2；verify task-91/93（R29 待补；B9 待）/task-89（repair zip；不属 P32）；docs task-94；R20 HOLD；无发布/P0/L2。
