@@ -1,4 +1,6 @@
 # HANDOFF — 当前状态（2026-12-26 17:1x；D219 恢复中；D220 P30 收口）
+> **2026-12-27 02:5x D254**：B9-R11 收口 11/40（`25d6e991`/回填 `59f09965`；门约 807s/1873；CI `51987157446` success；borrow 141；verify `930e2388` 38/38；死亡持有者借用 F_FN2/F_FN3/dead shared/dead method 放行；活跃共享借用→B9-R12+；无新 IR/FN；探针更正；R10 2 diff 预期；R1–R9/B8/B7 0 diff）；B9-R12 WIP；P34a 待；v55 不变；不预判 v56。
+
 > **2026-12-27 02:1x D253**：**P33（B9 R1–R10）收口归档 10/10 PASS**（verify `6a0d9dcd`；independent P33j/终稿 `965e2fb8`；IR-80/81/82 CLOSED；无 B9 遗留 OPEN P0；残留 NLL 死亡借用根→R11+；task-92/93 完成；P33j 全量重扫未完成、0 diff=verify）；B9 10/40；B9-R11 WIP；**P34=B9 R11–R20 启动（task-99/100/101）**；v55 不变；不预判 v56。
 
 > **2026-12-27 02:0x D252**：B9-R10 收口 10/40（`9131995e`/回填 `50c6e1aa`；门 799.3s/1872；CI `51984219172` success；borrow 140；verify `6a0d9dcd` R10 44/44；**P33 终稿 10/10 PASS**；G1/G4/G5/G8b/G9b/G10/G11 放行；NLL 死亡借用根→B9-R11+；R10 无新 IR/FN；0 diff）；B9-R11 WIP；P33j 待；v55 不变；不预判 v56。
