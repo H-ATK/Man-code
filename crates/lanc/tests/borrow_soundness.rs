@@ -7854,3 +7854,89 @@ fn live_shared_borrow_read_allowed_and_live_mut_or_mut_access_rejected() {
         &mk("    let z: i64 = a[0].r.bump(p.b)\n    let y: i64 = o.i\n    return z + y\n"),
     );
 }
+
+// ---------------------------------------------------------------- B9-R13：Vec 共享借用+只读放行（可变借用仍 R10 上界；Vec 死亡可变持有者保守 FP→R14+）
+/// B9-R13（B9 第十三轮；基线 B9-R12 `f0b5d74c`；rustc 1.100.1 对照；**P34=B9 R11–R20**）：
+/// R12 数组已按借用种类区分，但 Vec 仍用 R10 全计数 → `let x=&o; v[0].r.bump(o.i); let y=x.i` 等
+/// 「Vec 共享借用 + 只读」保守 FP（Rust 共享+读允）。修（`crates/l-mir/src/lower.rs` R21）：
+/// 新增 `borrow_all_mut_counts`（全部可变借用根计数：RefMut/方法接收者；不含共享借用）；Vec 分支
+/// 只读访问用 `all_mut_counts`（活跃共享借用不冲突）；`&mut` 访问用 `all_mut_counts + 活跃共享借用`；
+/// 可变借用仍 R10 上界（含当前实参；`&mut Vec` 别名/嵌套容器 VX1/VX2/VX5/Z11 保持拒）；`arg_bcounts`
+/// 仍全计数用于减当前实参。
+/// 允（rustc 允）：`let x=&o; v[0].r.bump(o.i); let y=x.i`、`o.i + 1`、`for { v[0].r.bump(o.i) }`
+/// （x 循环后用）、`let x=&o2; v[0].r.bump(o2.a); let y=x.a`、dead shared `let x=&o; v[0].r.bump(o.i)`
+/// （x 未用）、G4/G9b；数组 R11/R12 全部用例保持。
+/// 拒（rustc 拒）：`let x=&o2; v[0].r.add_mut(&mut o2); let y=x.a`（共享+`&mut` → E0502）；
+/// `let x=&mut o2; v[0].r.bump(o2.a); let y=x.a`（活跃可变+读 → E0503）；`o` 活跃 `v[0].r.bump(p.b);
+/// let y=o.s.a`（E0503）；Vec X1/X2/X5/X6/X7、X3/X4、AR3/AR15；数组 X1/X2/X5/X6/X7 等保持拒。
+/// 保守 FP（→R14+）：Vec 死亡可变持有者 `o=W(&mut p,…); v=…; v[0].r.bump(p.b)`（o 不再用 → Rust NLL
+/// 释放；Vec 仍 R10 可变上界 → 拒）；Vec 可变持有者在循环内使用保守。
+#[test]
+fn vec_shared_read_allowed_and_mut_conservative() {
+    let rej = |name: &str, src: &str| {
+        let s = format!("{HEADER}\n{src}");
+        let (ok, err) = check(name, &s);
+        assert!(!ok, "[{name}] 应被拒绝：{err}\n{s}");
+    };
+    let acc = |name: &str, src: &str| {
+        let s = format!("{HEADER}\n{src}");
+        let (ok, err) = check(name, &s);
+        assert!(ok, "[{name}] 不应被拒绝：{err}\n{s}");
+    };
+    let st = "struct P104 {\n    a: i64,\n    b: i64\n}\nimpl P104 {\n    fn bump(&mut self, k: i64) i64 {\n        self.a += k\n        return self.a\n    }\n    fn add_mut(&mut self, o: &mut P104) i64 {\n        self.a += o.a\n        return self.a\n    }\n}\nstruct W104 {\n    r: &mut P104,\n    s: &mut P104\n}\nstruct O104 {\n    i: i64\n}\n";
+    let mk = |body: &str| {
+        format!("{st}fn main() i64 {{\n    let mut p: P104 = P104(1i64, 2i64)\n    let mut q: P104 = P104(3i64, 4i64)\n    let mut v: Vec<W104> = vec_new()\n    vec_push(v, W104(&mut p, &mut q))\n    let o: O104 = O104(1i64)\n    let mut o2: P104 = P104(9i64, 10i64)\n{body}}}\n")
+    };
+    // 允：Vec 共享借用 + 只读 / 死共享 / G4 / G9b
+    acc("b9r13_vec_live_shared_read_allowed", &mk("    let x: &O104 = &o\n    let z: i64 = v[0].r.bump(o.i)\n    let y: i64 = x.i\n    return z + y\n"));
+    acc("b9r13_vec_live_shared_binary_allowed", &mk("    let x: &O104 = &o\n    let z: i64 = v[0].r.bump(o.i + 1i64)\n    let y: i64 = x.i\n    return z + y\n"));
+    acc("b9r13_vec_live_shared_loop_allowed", &mk("    let x: &O104 = &o\n    for i in 0i64..2i64 {\n        let z: i64 = v[0].r.bump(o.i)\n        if z > 100i64 {\n            break\n        }\n    }\n    let y: i64 = x.i\n    return y\n"));
+    acc("b9r13_vec_live_shared_o2_allowed", &mk("    let x: &P104 = &o2\n    let z: i64 = v[0].r.bump(o2.a)\n    let y: i64 = x.a\n    return z + y\n"));
+    acc(
+        "b9r13_vec_dead_shared_read_allowed",
+        &mk("    let x: &O104 = &o\n    let z: i64 = v[0].r.bump(o.i)\n    return z\n"),
+    );
+    acc(
+        "b9r13_vec_g4_allowed",
+        &mk("    let z: i64 = v[0].r.bump(o.i)\n    return z\n"),
+    );
+    acc(
+        "b9r13_vec_g9b_allowed",
+        &mk("    let z: i64 = v[0].r.add_mut(&mut o2)\n    return z\n"),
+    );
+    // 拒：共享 + &mut；活跃可变 + 读；Vec X1/X2/X5/X6/X7；自读；跨字段
+    rej("b9r13_vec_live_shared_mut_arg_rejected", &mk("    let x: &P104 = &o2\n    let z: i64 = v[0].r.add_mut(&mut o2)\n    let y: i64 = x.a\n    return z + y\n"));
+    rej("b9r13_vec_live_mut_read_rejected", &mk("    let x: &mut P104 = &mut o2\n    let z: i64 = v[0].r.bump(o2.a)\n    let y: i64 = x.a\n    return z + y\n"));
+    rej(
+        "b9r13_vec_root_read_rejected",
+        &mk("    let z: i64 = v[0].r.bump(p.b)\n    return z\n"),
+    );
+    rej(
+        "b9r13_vec_root_read2_rejected",
+        &mk("    let z: i64 = v[0].r.bump(q.b)\n    return z\n"),
+    );
+    rej(
+        "b9r13_vec_root_mut_rejected",
+        &mk("    let z: i64 = v[0].r.add_mut(&mut p)\n    return z\n"),
+    );
+    rej(
+        "b9r13_vec_root_mut2_rejected",
+        &mk("    let z: i64 = v[0].r.add_mut(&mut q)\n    return z\n"),
+    );
+    rej(
+        "b9r13_vec_root_field_rejected",
+        &mk("    let z: i64 = v[0].r.bump(p.a)\n    return z\n"),
+    );
+    rej(
+        "b9r13_vec_self_read_rejected",
+        &mk("    let z: i64 = v[0].r.bump(v[0].r.b + 1i64)\n    return z\n"),
+    );
+    rej(
+        "b9r13_vec_self_mut_rejected",
+        &mk("    let z: i64 = v[0].r.add_mut(&mut *v[0].s)\n    return z\n"),
+    );
+    rej(
+        "b9r13_vec_owner_alive_rejected",
+        &mk("    let z: i64 = v[0].r.bump(p.b)\n    let y: i64 = o.i\n    return z + y\n"),
+    );
+}

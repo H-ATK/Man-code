@@ -2308,7 +2308,9 @@ struct FnBuilder<'a> {
     borrow_scan_disabled: bool,
     /// B9-R11：Vec 接收者仍用 R10 上界（全部借用根计数，不做持有者活跃性；避免 &mut Vec 别名/嵌套容器
     /// 下漏计 → VX1/VX2/VX5/Z11 等保持拒）；`borrow_all_scan_disabled` 对应其未支持表达式回退。
-    borrow_all_counts: std::collections::HashMap<u32, usize>,
+    /// B9-R13：Vec 分支用——全部**可变**借用根计数（RefMut/方法接收者；不含共享借用），
+    /// 与活跃共享借用（`need_mut` 时）合计；使 Vec 共享借用+只读放行而可变借用仍 R10 上界保守。
+    borrow_all_mut_counts: std::collections::HashMap<u32, usize>,
     borrow_all_scan_disabled: bool,
 
     /// 专用返回槽：返回值先落进来，再 `StorageDead` 其它局部，最后 `Return`。
@@ -2541,7 +2543,11 @@ fn vec_plain_arg(
         _ => false,
     }
 }
-fn scan_arg_borrows_expr(e: &HirExpr, roots: &mut std::collections::HashMap<u32, usize>) -> bool {
+fn scan_arg_borrows_expr(
+    e: &HirExpr,
+    roots: &mut std::collections::HashMap<u32, usize>,
+    muts: &mut std::collections::HashMap<u32, usize>,
+) -> bool {
     match &e.kind {
         HirExprKind::Int { .. }
         | HirExprKind::Float { .. }
@@ -2555,14 +2561,14 @@ fn scan_arg_borrows_expr(e: &HirExpr, roots: &mut std::collections::HashMap<u32,
         | HirExprKind::GlobalAddr { .. }
         | HirExprKind::Layout { .. }
         | HirExprKind::PreludeVariant { .. } => true,
-        HirExprKind::Field { base, .. } => scan_arg_borrows_expr(base, roots),
+        HirExprKind::Field { base, .. } => scan_arg_borrows_expr(base, roots, muts),
         HirExprKind::Index { base, index } => {
-            scan_arg_borrows_expr(base, roots) && scan_arg_borrows_expr(index, roots)
+            scan_arg_borrows_expr(base, roots, muts) && scan_arg_borrows_expr(index, roots, muts)
         }
         HirExprKind::Slice { base, start, end } => {
-            scan_arg_borrows_expr(base, roots)
-                && scan_arg_borrows_expr(start, roots)
-                && scan_arg_borrows_expr(end, roots)
+            scan_arg_borrows_expr(base, roots, muts)
+                && scan_arg_borrows_expr(start, roots, muts)
+                && scan_arg_borrows_expr(end, roots, muts)
         }
         HirExprKind::Unary { op, expr } => {
             if matches!(op, UnOp::Ref | UnOp::RefMut) {
@@ -2570,75 +2576,93 @@ fn scan_arg_borrows_expr(e: &HirExpr, roots: &mut std::collections::HashMap<u32,
                     return false;
                 };
                 *roots.entry(r).or_insert(0) += 1;
+                if matches!(op, UnOp::RefMut) {
+                    *muts.entry(r).or_insert(0) += 1;
+                }
             }
-            scan_arg_borrows_expr(expr, roots)
+            scan_arg_borrows_expr(expr, roots, muts)
         }
         HirExprKind::Binary { lhs, rhs, .. } => {
-            scan_arg_borrows_expr(lhs, roots) && scan_arg_borrows_expr(rhs, roots)
+            scan_arg_borrows_expr(lhs, roots, muts) && scan_arg_borrows_expr(rhs, roots, muts)
         }
-        HirExprKind::Cast { expr, .. } => scan_arg_borrows_expr(expr, roots),
-        HirExprKind::Call { args, .. } => args.iter().all(|a| scan_arg_borrows_expr(a, roots)),
+        HirExprKind::Cast { expr, .. } => scan_arg_borrows_expr(expr, roots, muts),
+        HirExprKind::Call { args, .. } => {
+            args.iter().all(|a| scan_arg_borrows_expr(a, roots, muts))
+        }
         HirExprKind::MethodCall { recv, args, .. } => {
             let Some(r) = hir_place_root(recv) else {
                 return false;
             };
             *roots.entry(r).or_insert(0) += 1;
-            scan_arg_borrows_expr(recv, roots)
-                && args.iter().all(|a| scan_arg_borrows_expr(a, roots))
+            *muts.entry(r).or_insert(0) += 1;
+            scan_arg_borrows_expr(recv, roots, muts)
+                && args.iter().all(|a| scan_arg_borrows_expr(a, roots, muts))
         }
         HirExprKind::ArrayLit { elems, .. } | HirExprKind::Tuple { elems } => {
-            elems.iter().all(|a| scan_arg_borrows_expr(a, roots))
+            elems.iter().all(|a| scan_arg_borrows_expr(a, roots, muts))
         }
         // B9-R10 保守：以下表达式可能隐藏借用/未完整遍历 → 禁用无关根放行（回退 R9 规则）。
         _ => false,
     }
 }
-fn scan_arg_borrows_block(b: &HirBlock, roots: &mut std::collections::HashMap<u32, usize>) -> bool {
-    b.stmts.iter().all(|s| scan_arg_borrows_stmt(s, roots))
+fn scan_arg_borrows_block(
+    b: &HirBlock,
+    roots: &mut std::collections::HashMap<u32, usize>,
+    muts: &mut std::collections::HashMap<u32, usize>,
+) -> bool {
+    b.stmts
+        .iter()
+        .all(|s| scan_arg_borrows_stmt(s, roots, muts))
         && b.tail
             .as_ref()
-            .is_none_or(|e| scan_arg_borrows_expr(e, roots))
+            .is_none_or(|e| scan_arg_borrows_expr(e, roots, muts))
 }
-fn scan_arg_borrows_stmt(s: &HirStmt, roots: &mut std::collections::HashMap<u32, usize>) -> bool {
+fn scan_arg_borrows_stmt(
+    s: &HirStmt,
+    roots: &mut std::collections::HashMap<u32, usize>,
+    muts: &mut std::collections::HashMap<u32, usize>,
+) -> bool {
     match s {
         HirStmt::Let { init, .. } => init
             .as_ref()
-            .is_none_or(|e| scan_arg_borrows_expr(e, roots)),
+            .is_none_or(|e| scan_arg_borrows_expr(e, roots, muts)),
         HirStmt::Assign { place, value } => {
-            scan_arg_borrows_expr(place, roots) && scan_arg_borrows_expr(value, roots)
+            scan_arg_borrows_expr(place, roots, muts) && scan_arg_borrows_expr(value, roots, muts)
         }
         HirStmt::AssignOp { place, value, .. } => {
-            scan_arg_borrows_expr(place, roots) && scan_arg_borrows_expr(value, roots)
+            scan_arg_borrows_expr(place, roots, muts) && scan_arg_borrows_expr(value, roots, muts)
         }
-        HirStmt::Semi(e) => scan_arg_borrows_expr(e, roots),
+        HirStmt::Semi(e) => scan_arg_borrows_expr(e, roots, muts),
         HirStmt::While { cond, body } => {
-            scan_arg_borrows_expr(cond, roots) && scan_arg_borrows_block(body, roots)
+            scan_arg_borrows_expr(cond, roots, muts) && scan_arg_borrows_block(body, roots, muts)
         }
         HirStmt::For {
             start, end, body, ..
         } => {
-            scan_arg_borrows_expr(start, roots)
-                && scan_arg_borrows_expr(end, roots)
-                && scan_arg_borrows_block(body, roots)
+            scan_arg_borrows_expr(start, roots, muts)
+                && scan_arg_borrows_expr(end, roots, muts)
+                && scan_arg_borrows_block(body, roots, muts)
         }
         HirStmt::ForEach { iter, body, .. } => {
-            scan_arg_borrows_expr(iter, roots) && scan_arg_borrows_block(body, roots)
+            scan_arg_borrows_expr(iter, roots, muts) && scan_arg_borrows_block(body, roots, muts)
         }
         HirStmt::Unsafe { body } | HirStmt::Unchecked { body } | HirStmt::Loop { body } => {
-            scan_arg_borrows_block(body, roots)
+            scan_arg_borrows_block(body, roots, muts)
         }
         HirStmt::If {
             cond,
             then,
             otherwise,
         } => {
-            scan_arg_borrows_expr(cond, roots)
-                && scan_arg_borrows_block(then, roots)
+            scan_arg_borrows_expr(cond, roots, muts)
+                && scan_arg_borrows_block(then, roots, muts)
                 && otherwise
                     .as_ref()
-                    .is_none_or(|s| scan_arg_borrows_stmt(s, roots))
+                    .is_none_or(|s| scan_arg_borrows_stmt(s, roots, muts))
         }
-        HirStmt::Return(e) => e.as_ref().is_none_or(|e| scan_arg_borrows_expr(e, roots)),
+        HirStmt::Return(e) => e
+            .as_ref()
+            .is_none_or(|e| scan_arg_borrows_expr(e, roots, muts)),
         HirStmt::Break | HirStmt::Continue => true,
         HirStmt::Error => false,
     }
@@ -2824,8 +2848,10 @@ impl<'a> FnBuilder<'a> {
     ) -> Self {
         let (borrow_persistent, borrow_last_use, borrow_loop_used, borrow_scan_disabled) =
             scan_fn_borrows(f);
-        let mut borrow_all_counts = std::collections::HashMap::new();
-        let borrow_all_scan_disabled = !scan_arg_borrows_block(&f.body, &mut borrow_all_counts);
+        let mut all_counts_unused = std::collections::HashMap::new();
+        let mut borrow_all_mut_counts = std::collections::HashMap::new();
+        let borrow_all_scan_disabled =
+            !scan_arg_borrows_block(&f.body, &mut all_counts_unused, &mut borrow_all_mut_counts);
         Self {
             overflow_checks: true,
             types,
@@ -2845,7 +2871,7 @@ impl<'a> FnBuilder<'a> {
             borrow_last_use,
             borrow_loop_used,
             borrow_scan_disabled,
-            borrow_all_counts,
+            borrow_all_mut_counts,
             borrow_all_scan_disabled,
             ret_slot: None,
             tag_ty: TyId(0),
@@ -9388,9 +9414,12 @@ impl<'a> FnBuilder<'a> {
                             // 未支持表达式（match/closure/asm 等）→ 关闭（回退 R9 保守）。
                             let mut arg_bcounts: std::collections::HashMap<u32, usize> =
                                 std::collections::HashMap::new();
+                            let mut arg_mut_bcounts: std::collections::HashMap<u32, usize> =
+                                std::collections::HashMap::new();
                             let mut arg_scan_ok = true;
                             for a in args.iter() {
-                                if !scan_arg_borrows_expr(a, &mut arg_bcounts) {
+                                if !scan_arg_borrows_expr(a, &mut arg_bcounts, &mut arg_mut_bcounts)
+                                {
                                     arg_scan_ok = false;
                                 }
                             }
@@ -9436,7 +9465,32 @@ impl<'a> FnBuilder<'a> {
                                         })
                                         .count()
                                 } else {
-                                    self.borrow_all_counts.get(&r).copied().unwrap_or(0)
+                                    // B9-R13：Vec 保持可变借用 R10 上界（含当前实参）；只读访问下活跃
+                                    // 共享借用不冲突（`let x=&o; v[0].r.bump(o.i); x.i` 放行）；
+                                    // `&mut` 访问下活跃共享借用仍冲突（`let x=&o2; v[0].r.add_mut(&mut o2)` 拒）。
+                                    let mut_total =
+                                        self.borrow_all_mut_counts.get(&r).copied().unwrap_or(0);
+                                    if need_mut {
+                                        let shared_live = self
+                                            .borrow_persistent
+                                            .iter()
+                                            .filter(|(br, h, is_mut)| {
+                                                *br == r
+                                                    && !*is_mut
+                                                    && (*h == rr
+                                                        || self.borrow_loop_used.contains(h)
+                                                        || self
+                                                            .borrow_last_use
+                                                            .get(h)
+                                                            .copied()
+                                                            .unwrap_or(0)
+                                                            > call_pos)
+                                            })
+                                            .count();
+                                        mut_total + shared_live
+                                    } else {
+                                        mut_total
+                                    }
                                 };
                                 let in_args = arg_bcounts.get(&r).copied().unwrap_or(0);
                                 if total > in_args {
