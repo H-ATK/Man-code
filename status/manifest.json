@@ -1,6 +1,6 @@
 {
   "stage": "**工作中（D241；goal active/armed 自动续跑 B9 R1–R40）**；**B9 4/40（B9-R4 已收口/复核/verify：`22bf0702`/回填 `14d14947`；门 825.4s/1865；CI `51967012510` success；borrow 133；P33d/verify `67f53b0e`；**B9-R5 WIP**）**；**v51：80/OPEN 7（P0 3：IR-01/02/03；P2 4；closed 65；P0 42/39）**；**IR-78/IR-79/IR-80 CLOSED；array X3/X4 FP→B9-R5+；Vec X3/X4 非 FP**；**B8 归档 29/40（P32 归档完成 R22–R29；R30–R31 未跑）**；**P33=B9 R1–R10**（R1–R4 复核/verify；R5–R10 待）；docs task-96；repair 待命；C+4 冻结/C+5=A；GAP-35 OPEN；无发布/P0 不 waiver/L2；Gate-L 未过；1.0 未完成",
-  "updated_at": "2026-12-27T00:00:00+08:00",
+  "updated_at": "2026-12-27T00:10:00+08:00",
   "tests": 1865,
   "commit": "c5f02341",
   "release_status": "NO_RELEASED_VERSION（尚无任何已发布版本；当前开发主线=未来 1.0 本体；1.0 = Gate-L + 其余设计清单项（服务器线已删除 D108；其余无排除项；Xtensa Tier3 不入 must；D112 默认应用/白名单入 1.0；自研浏览器为后续新项、非既有清单排除）；1.0 是未来目标版本/内部验收名；Gate-L 未过；发布由用户决定）",
@@ -129,8 +129,8 @@
     "repair_portable": "task-88 completed (0a999265+58256df1); independent verify task-89 completed d89db2aa: 157/0, 25/0, 19/0, F2P 58/99, manual 5/5; GAP-35 OPEN (real zip/clean VM/editor/runtime edges unverified); docs next batch sync; no close",
     "mainline": "B9-R4 closed (22bf0702 gate 825.4s/1865 + CI 51967012510 success + backfill): ref-field assign through &mut field FP fix; R21 S4 correction; B9 4/40; IR-78/79/80 CLOSED_BY_REVIEW; array X3/X4 still FP; R5 next; goal active/armed",
     "docs_r21_r24": "task-87 1c62c5d4; PAUSED D233; next batch R29 closure/verify/P32 pause note after resume; tutorial unchanged",
-    "p33_independent": "task-92 in_progress; P33a R1, P33b R2, P33c R3, P33d R4 reviewed; R5-R10 pending; no v52",
-    "p33_verify": "task-93 in_progress; B9-R1/R2/R3/R4 verified (R4 67f53b0e); R5-R10 pending; no v52",
+    "p33_independent": "task-92 in_progress; P33a R1, P33b R2, P33c R3, P33d R4 reviewed; P33d full rescan boundary recorded; R5-R10 pending; no v52",
+    "p33_verify": "task-93 in_progress; B9-R1/R2/R3/R4 verified; R4 0-diff (R4 verify 67f53b0e); R5-R10 pending; no v52",
     "docs_b9": "task-95 completed (f07acda7); task-96 pending/claiming: B9-R4/P33d/R5 sync; wait window; no v52"
   },
   "b7": {
@@ -913,7 +913,8 @@
       "borrow": 133,
       "tests": 1865,
       "new_ir": "none",
-      "review": "P33d passed; verify 67f53b0e passed; 38/38; Rust 19=6 reject+13 allow; B3/B6 correction; no new IR"
+      "review": "P33d passed; verify 67f53b0e passed; 38/38; Rust 19=6 reject+13 allow; B3/B6 correction; no new IR",
+      "independent_boundary": "P33d passed; full gate probe rescan not completed; 0-diff from verify 67f53b0e only"
     }
   },
   "goal": {
@@ -959,6 +960,7 @@
   },
   "d241": {
     "r4_verify": "67f53b0e; 19 probes x R3/R4=38/38; Rust 19=6 reject+13 allow; R-12 11/11; borrow 133/133; 0 diff; P33d passed; no new IR; B3/B6 R3 already allow (report correction); array X3/X4 FP -> R5+",
-    "b9": "4/40; R5 WIP; R6-R40 pending; P33 R1-R4 reviewed/verified; v51 unchanged; no v52"
+    "b9": "4/40; R5 WIP; R6-R40 pending; P33 R1-R4 reviewed/verified; v51 unchanged; no v52",
+    "independent_boundary": "P33d f2c34043 passed R4; full B8/B9 gate probe rescan not completed under load (aborted; no 0-diff claim); verify 67f53b0e covers 0-diff (R3 19/R2 16/R1 22 probes, B8 171, B7 175); do not attribute 0-diff to independent; v51; R5 WIP"
   }
 }
