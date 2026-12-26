@@ -1,0 +1,211 @@
+{
+  "schema": "man-verify-b9-p33-final/v1",
+  "at": "2026-12-27T01:56:09+0800",
+  "task": "task-93 (verify-release; P33 = B9 R1-R10; final alignment)",
+  "scope": "P33 = B9 R1-R10; verify each round independently (temporary build, probes, Rust 1.100.1, regressions, R-12, borrow_soundness rerun, gate/CI/backfill/scope); align independent reviews P33a-P33j; P33 final after R10 closure; R11-R40 outside P33; no signoff/close; no v56",
+  "rounds": [
+    {
+      "round": "R1",
+      "commit": "f2b1c0c0",
+      "backfill": "ed41b771",
+      "gate": "943.3s/1862",
+      "ci": "51953235872 success",
+      "borrow": 130,
+      "probes": "44/44",
+      "rust": "22=8拒+14允",
+      "finding": "S4/S5/S6 nested reborrow FP fix; S7 nested + array X3/X4 -> next; no new IR",
+      "result": "PASS"
+    },
+    {
+      "round": "R2",
+      "commit": "7fa90759",
+      "backfill": "e958ce17",
+      "gate": "827.5s/1863",
+      "ci": "51961728155 success",
+      "borrow": 131,
+      "probes": "32/32",
+      "rust": "16=5拒+11允",
+      "finding": "S7/S7b/S7c nested reborrow field fix; S7e/S7f R1 already allow (corrected); S7d/S7g kept reject; array X3/X4 -> R3+; no new IR",
+      "result": "PASS"
+    },
+    {
+      "round": "R3",
+      "commit": "b127669d",
+      "backfill": "1c54e2e1",
+      "gate": "862.9s/1864",
+      "ci": "51964280244 success",
+      "borrow": 132,
+      "probes": "38/38",
+      "rust": "19=12拒+7允",
+      "finding": "IR-80 [P0] discovered (loop back-edge field-ref read + root FN; M4/N4/N8/P1/P2/P3/P4 R2 allow -> R3 reject; loop_uses_any conservative closure); IR-80 OPEN -> CLOSED_BY_REVIEW D239; no other new P0",
+      "result": "PASS"
+    },
+    {
+      "round": "R4",
+      "commit": "22bf0702",
+      "backfill": "14d14947",
+      "gate": "825.4s/1865",
+      "ci": "51967012510 success",
+      "borrow": 133,
+      "probes": "38/38",
+      "rust": "19=6拒+13允",
+      "finding": "ref-field assignment mutability FP fix (R21 S4 correction); B3/B6 R3 already allow; array X3/X4 -> R5+; no new IR",
+      "result": "PASS"
+    },
+    {
+      "round": "R5",
+      "commit": "8275f102",
+      "backfill": "33bed442",
+      "gate": "791.0s/1866",
+      "ci": "51969817624 success",
+      "borrow": 134,
+      "probes": "46/46",
+      "rust": "23=11拒+12允",
+      "finding": "IR-81 [P0] discovered (shared-ref &mut self call / &mut field write FN; D1/E1/E3b/F1/F6/E2/E3 R4 allow -> R5 reject; behind_shared_ref/vec_index_immutable conservative closure); IR-81 OPEN -> CLOSED_BY_REVIEW D243; array X3/X4 -> R6+; no other new P0",
+      "result": "PASS"
+    },
+    {
+      "round": "R6",
+      "commit": "0ca19b69",
+      "backfill": "25e428a3",
+      "gate": "810.9s/1867",
+      "ci": "51972248274 success",
+      "borrow": 135,
+      "probes": "48/48",
+      "rust": "24=12拒+12允",
+      "finding": "IR-82 [P0] discovered (explicit &mut *s.r / *s.r=... FN; H1/H2/H3/H5/H11/I6 R5 allow -> R6 reject; I2 R5 already reject corrected; deref_behind_shared conservative closure); IR-82 OPEN -> CLOSED_BY_REVIEW D246; B7 66 diagnostic change (classification unchanged); array X3/X4 -> R7+; no other new P0",
+      "result": "PASS"
+    },
+    {
+      "round": "R7",
+      "commit": "91b62647",
+      "backfill": "4f240ea0",
+      "gate": "786.4s/1868",
+      "ci": "51975097287 success",
+      "borrow": 136,
+      "probes": "40/40",
+      "rust": "20=9拒+11允",
+      "finding": "array X3/X4 FP closed (X3/X4/AR4/AR5/AR9/AR10/AR16); AR3/AR15/X1/X5 kept; RB4 -> R8+; no new IR; R1-R6 probes 2 diffs each (array X3/X4 reject->allow); B8/B7 0 diff",
+      "result": "PASS"
+    },
+    {
+      "round": "R8",
+      "commit": "7910c7d4",
+      "backfill": "e14aa219",
+      "gate": "773.0s/1869",
+      "ci": "51977521469 success",
+      "borrow": 137,
+      "probes": "38/38",
+      "rust": "18=10拒+8允",
+      "finding": "RB4 dynamic-index args FP closed (D1/D2/D3/D6/D8/D12); D5/D10/D11/D13 kept; RB4 probe correction (&[W24;2] slice-param invalid); D13 -> R9+; no new IR; 0 diff",
+      "result": "PASS"
+    },
+    {
+      "round": "R9",
+      "commit": "034556fa",
+      "backfill": "9c3a72df",
+      "gate": "781.0s/1870",
+      "ci": "51981052868 success",
+      "borrow": 138,
+      "probes": "44/44",
+      "rust": "22=10拒+12允",
+      "finding": "field-read index unrelated root G2/G3/G6 allow; D13 corrected non-FP (E0503 aligned; R8 label corrected); G1/G4/G5/G8b/G9b -> R10+; X1/X2/X5/X6/X7 relaxation reverted (P-261); no new IR; 0 diff",
+      "result": "PASS"
+    },
+    {
+      "round": "R10",
+      "commit": "9131995e",
+      "backfill": "50c6e1aa",
+      "gate": "799.3s/1872",
+      "ci": "51984219172 success",
+      "borrow": 140,
+      "probes": "44/44",
+      "rust": "22=10拒+12允",
+      "finding": "unrelated-root args G1/G4/G5/G8b/G9b/G10/G11 allow; X1/X2/X5/X6/X7/mix/Vec X1/Vec X5/AR3/D13 kept; NLL-dead borrow roots FP -> R11+; no new IR; R9 5 diffs expected; B8/B7 0 diff",
+      "result": "PASS"
+    }
+  ],
+  "ir_ledger": {
+    "IR-80": {
+      "round": "R3",
+      "status": "OPEN D238 -> CLOSED_BY_REVIEW D239",
+      "verify": "6c31c0c9",
+      "independent": "P33c b1ff8601"
+    },
+    "IR-81": {
+      "round": "R5",
+      "status": "OPEN D242 -> CLOSED_BY_REVIEW D243",
+      "verify": "33b3cd11",
+      "independent": "P33e a9aada7b"
+    },
+    "IR-82": {
+      "round": "R6",
+      "status": "OPEN D244 -> CLOSED_BY_REVIEW D246",
+      "verify": "bdf438a5",
+      "independent": "P33f 9376e426"
+    },
+    "no_new_IR_rounds": [
+      "R1",
+      "R2",
+      "R4",
+      "R7",
+      "R8",
+      "R9",
+      "R10"
+    ]
+  },
+  "independent": "P33a b0933123; P33b 36116c04; P33c b1ff8601; P33d f2c34043; P33e a9aada7b; P33f 9376e426; P33g 7b114354; P33h a3b1eb37; P33i 099a12b6; P33j pending",
+  "residuals": [
+    "NLL-dead borrow roots (F_FN2/F_FN3/dead shared/dead method) conservative FP -> R11+",
+    "same-field &mut AR3/AR15, X1/X2/X5/X6/X7, Vec X3/X4 non-FP; D13 borrowed-root field index E0503; B7 66 diagnostic change (classification unchanged)",
+    "P33j pending; R11-R40 outside P33; no v56"
+  ],
+  "state": {
+    "v55": {
+      "findings": 82,
+      "open": 7,
+      "open_p0": [
+        "IR-01",
+        "IR-02",
+        "IR-03"
+      ],
+      "open_p2": [
+        "IR-28",
+        "IR-29",
+        "IR-35",
+        "IR-38"
+      ],
+      "closed": 67,
+      "p0_closed": "44/41"
+    },
+    "b9": "10/40",
+    "b8_archived": "29/40",
+    "c4": "frozen",
+    "c5": "A",
+    "gap35": "OPEN",
+    "v56": "not predicted"
+  },
+  "verdict": {
+    "p33_final": "B9 R1-R10 independently verified; 10/10 rounds PASS; IR-80/81/82 discovered/registered->CLOSED_BY_REVIEW; residual FPs scoped to R11+; P33 final written; not signoff/not close; no v56",
+    "signoff": false
+  },
+  "evidence": {
+    "reports": [
+      "docs/l9.5/verify-b9-r1-2026-12-26.{md,json}",
+      "verify-b9-r2-r3-2026-12-26.{md,json}",
+      "verify-b9-r4-2026-12-26.{md,json}",
+      "verify-b9-r5-2026-12-26.{md,json}",
+      "verify-b9-r6-2026-12-27.{md,json}",
+      "verify-b9-r7-2026-12-27.{md,json}",
+      "verify-b9-r8-2026-12-27.{md,json}",
+      "verify-b9-r9-2026-12-27.{md,json}",
+      "verify-b9-r10-2026-12-27.{md,json}",
+      "verify-b9-p33-final-2026-12-27.{md,json}"
+    ],
+    "raw": "Man大文件/b9-r1..b9-r10-verify-*",
+    "scripts": "scripts/verify-b9-r1..r10-*"
+  },
+  "limits": [
+    "P33 final covers R1-R10 only; R11-R40 not in P33; P33j pending at writing; no gate rerun; no fuzz/physical/clean VM/editor/installers; no signoff/close; no v56"
+  ]
+}

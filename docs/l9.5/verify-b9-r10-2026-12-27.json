@@ -1,0 +1,101 @@
+{
+  "schema": "man-verify-b9-r10-p33j/v1",
+  "at": "2026-12-27T01:56:09+0800",
+  "task": "task-93 (verify-release; P33 B9 R1-R10; B9-R10 unit; P33 final after R10)",
+  "status": "B9-R10 independently verified: unrelated-root args G1/G4/G5/G8b/G9b/G10/G11 R9 reject -> R10 allow; X1/X2/X5/X6/X7/mix/Vec X1/Vec X5/AR3/D13 kept reject; R9 G2/R7 X3/A1 allow; NLL-dead borrow-root FP kept reject -> R11+; R9_22 5 diffs expected (G1/G4/G5/G8b/G9b); R8..R1/B8/B7 0 diff; Rust 22=10 reject+12 allow; gate 799.3s/1872/CI 51984219172 success/backfill 50c6e1aa verified; borrow 140/140; R-12 11/11; no new IR; P33j pending; R11 WIP; no v56; no signoff/close",
+  "baseline": {
+    "B9_R9": {
+      "commit": "034556fa",
+      "build": "C:/tmp/b9-R9-target/debug/lanc.exe",
+      "sha256": "efe982ad7c03e2bd1bab1b5c52c1cb9f4da7bded8edd566433b7b195173141b5"
+    },
+    "B9_R10": {
+      "commit": "9131995e",
+      "build": "C:/tmp/b9-R10-target/debug/lanc.exe",
+      "sha256": "e6b209c1e1cee1647360c22184658017dc851937659004b69082d0b62d5c58d5"
+    }
+  },
+  "probes": {
+    "count": 22,
+    "checks": "44/44 (B9R9/B9R10)",
+    "R10_fixed": "G1 a[0].r.bump(o.i); G4 v[0].r.bump(o.i); G5 a[0].r.bump(a[0].r.b+o.i); G8b a[0].r.add_mut(&mut o2); G9b v[0].r.add_mut(&mut o2); G10 a[0].r.bump(o.i+1); G11 a[0].r.bump(av[0].r.b+1): R9 reject -> R10 allow (unrelated roots; Rust allow)",
+    "reject_kept": "X1/X2 p.b/q.b; X5/X6 &mut p/q; X7 p.a; p.b+o.i; Vec X1; Vec X5; AR3 same field; D13 borrowed-root index (E0503-aligned)",
+    "FP_R11": "F_FN2 NLL-dead borrow root: o=W(&mut p); a unrelated; a[0].r.bump(p.b) reject (Rust allow); dead shared: let x=&o; a[0].r.bump(o.i) reject (Rust allow): conservative FP -> R11+",
+    "allow": "R9 G2 (a[o.i] unrelated field index); R7 X3; A1",
+    "regression": "R9 22 probes 5 diffs (G1/G4/G5/G8b/G9b reject->allow; expected R10 fixes); R8 19 0; R7 20 0; R6 24 0; R5 23 0; R4 19 0; R3 19 0; R2 16 0; R1 22 0; B8 171 0; B7 old55/54/66 0 diff; R-12 11/11; borrow 140/140 (27.12s)"
+  },
+  "rust": {
+    "total": 22,
+    "reject": 10,
+    "allow": 12,
+    "note": "X1/X2 E0503; X5/X6 E0499; X7 E0503; mix E0503; Vec X1 E0503; Vec X5 E0499; AR3 E0499; D13 E0503; G1/G4/G5/G8b/G9b/G10/G11 allow; F_FN2/dead_shared allow (NLL-dead; Man conservative reject FP -> R11+); R9 G2 allow; R7 X3 allow; A1 allow"
+  },
+  "gate_ci_backfill_scope": {
+    "gate": "attempt1 PASS 01:41:33-01:54:56 (799.3s; 1872 passed/0 failed/6 ignored/146 lines; QEMU 8/8; PASSED; evidence OK; verify did not rerun)",
+    "ci": {
+      "run": 51984219172,
+      "head": "9131995e",
+      "status": "completed/success",
+      "only_ci": true,
+      "releases": 0
+    },
+    "backfill": {
+      "commit": "50c6e1aa",
+      "files": 9,
+      "crates": 0,
+      "docs_only": true
+    },
+    "crates": "crates/l-mir/src/lower.rs +250/-9; crates/lanc/tests/borrow_soundness.rs +271/-11",
+    "fix_files": 12
+  },
+  "notes": [
+    "R10 function-level borrow-root scan (scan_fn_borrows + plain_ok) allows unrelated roots; dead-borrow NLL not modeled -> conservative FP F_FN2/F_FN3/dead shared/dead method -> R11+",
+    "R10 no new FN (X1/X2/X5/X6/X7 etc kept reject; R9 P-261 lesson)",
+    "No new IR/candidate; R10 wraps P33 B9 R1-R10",
+    "Probe corrections: R10 aprobe p3/q3 ordering; F_FN2 a roots must not include p (o sole p borrow) so Rust allows (NLL) and Man rejects conservatively"
+  ],
+  "v55": {
+    "findings": 82,
+    "open": 7,
+    "open_p0": [
+      "IR-01",
+      "IR-02",
+      "IR-03"
+    ],
+    "open_p2": [
+      "IR-28",
+      "IR-29",
+      "IR-35",
+      "IR-38"
+    ],
+    "closed": 67,
+    "p0_closed": "44/41",
+    "b9": "10/40",
+    "b8_archived": "29/40",
+    "v56": "not predicted"
+  },
+  "verdict": {
+    "b9_r10": "PASS (unrelated-root args fixed; dead-borrow NLL FP -> R11+; no new IR; no new FN)",
+    "p33_batch": "B9 R1-R10 verified; P33 final written; R11+ outside P33",
+    "signoff": false
+  },
+  "evidence": {
+    "docs": [
+      "docs/l9.5/verify-b9-r10-2026-12-27.{md,json}",
+      "docs/l9.5/verify-b9-p33-final-2026-12-27.{md,json}",
+      "docs/l9.5/verify-b9-r10-{matrix-raw,rust-results,r12}.json"
+    ],
+    "scripts": [
+      "scripts/verify-b9-r10-*",
+      "scripts/verify-b9-r10-cases/ (22)",
+      "scripts/verify-b9-r10-rust-cases/ (22)"
+    ],
+    "archive": "Man大文件/b9-r10-verify-2026-12-27/"
+  },
+  "limits": [
+    "B9-R10 only; P33j pending; NLL-dead borrow roots FP -> R11+; no gate rerun; no signoff/close; no v56"
+  ],
+  "pending": [
+    "NLL-dead borrow-root FP -> R11+; P33j pending; B9 R11-R40 next (outside P33); v55 unchanged (82/OPEN 7; P0 44/41); B9 10/40; B8 archived 29/40; C+4 frozen/C+5=A; no release/P0 no waiver/L2"
+  ]
+}

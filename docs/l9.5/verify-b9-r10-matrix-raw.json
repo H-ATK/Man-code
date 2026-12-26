@@ -1,0 +1,471 @@
+{
+  "schema": "man-verify-verify-b9-r10/v1",
+  "at": "2026-12-27T01:45:03+0800",
+  "tagA": "B9R9",
+  "tagB": "B9R10",
+  "builds": {
+    "B9R9": {
+      "path": "C:\\tmp\\b9-R9-target\\debug\\lanc.exe",
+      "sha256": "efe982ad7c03e2bd1bab1b5c52c1cb9f4da7bded8edd566433b7b195173141b5",
+      "bytes": 8502784
+    },
+    "B9R10": {
+      "path": "C:\\tmp\\b9-R10-target\\debug\\lanc.exe",
+      "sha256": "e6b209c1e1cee1647360c22184658017dc851937659004b69082d0b62d5c58d5",
+      "bytes": 8524288
+    }
+  },
+  "cases": [
+    {
+      "name": "B9R10_G1_unrelated_root_scalar_arg_allow",
+      "round": "B9R10",
+      "kind": "allow_fix",
+      "role": "G1 allow: a[0].r.bump(o.i) R9 reject -> R10 allow"
+    },
+    {
+      "name": "B9R10_G4_vec_unrelated_root_arg_allow",
+      "round": "B9R10",
+      "kind": "allow_fix",
+      "role": "G4 allow: v[0].r.bump(o.i) R9 reject -> R10 allow"
+    },
+    {
+      "name": "B9R10_G5_unrelated_root_scalar_expr_allow",
+      "round": "B9R10",
+      "kind": "allow_fix",
+      "role": "G5 allow: a[0].r.bump(a[0].r.b+o.i) R9 reject -> R10 allow"
+    },
+    {
+      "name": "B9R10_G8b_unrelated_root_mut_arg_allow",
+      "round": "B9R10",
+      "kind": "allow_fix",
+      "role": "G8b allow: a[0].r.add_mut(&mut o2) R9 reject -> R10 allow"
+    },
+    {
+      "name": "B9R10_G9b_vec_unrelated_root_mut_allow",
+      "round": "B9R10",
+      "kind": "allow_fix",
+      "role": "G9b allow: v[0].r.add_mut(&mut o2) R9 reject -> R10 allow"
+    },
+    {
+      "name": "B9R10_G10_unrelated_root_scalar_expr2_allow",
+      "round": "B9R10",
+      "kind": "allow_fix",
+      "role": "G10 allow: a[0].r.bump(o.i+1) R9 reject -> R10 allow"
+    },
+    {
+      "name": "B9R10_G11_other_array_read_allow",
+      "round": "B9R10",
+      "kind": "allow_fix",
+      "role": "G11 allow: a[0].r.bump(av[0].r.b+1) (other array unrelated) R9 reject -> R10 allow"
+    },
+    {
+      "name": "B9R10_X1_borrowed_p_arg_kept",
+      "round": "B9R10",
+      "kind": "reject_kept",
+      "role": "X1 kept: a[0].r.bump(p.b) (p borrowed by a init) reject"
+    },
+    {
+      "name": "B9R10_X2_borrowed_q_arg_kept",
+      "round": "B9R10",
+      "kind": "reject_kept",
+      "role": "X2 kept: a[0].r.bump(q.b) reject"
+    },
+    {
+      "name": "B9R10_X5_borrowed_p_mut_kept",
+      "round": "B9R10",
+      "kind": "reject_kept",
+      "role": "X5 kept: a[0].r.add_mut(&mut p) reject"
+    },
+    {
+      "name": "B9R10_X6_borrowed_q_mut_kept",
+      "round": "B9R10",
+      "kind": "reject_kept",
+      "role": "X6 kept: a[0].r.add_mut(&mut q) reject"
+    },
+    {
+      "name": "B9R10_X7_borrowed_p_field_kept",
+      "round": "B9R10",
+      "kind": "reject_kept",
+      "role": "X7 kept: a[0].r.bump(p.a) reject"
+    },
+    {
+      "name": "B9R10_mix_borrowed_plus_unrelated_kept",
+      "round": "B9R10",
+      "kind": "reject_kept",
+      "role": "p.b + o.i (borrowed root + unrelated) reject"
+    },
+    {
+      "name": "B9R10_Vec_X1_borrowed_arg_kept",
+      "round": "B9R10",
+      "kind": "reject_kept",
+      "role": "Vec X1 kept: v[0].r.bump(p.b) reject"
+    },
+    {
+      "name": "B9R10_Vec_X5_borrowed_mut_kept",
+      "round": "B9R10",
+      "kind": "reject_kept",
+      "role": "Vec X5 kept: v[0].r.add_mut(&mut p) reject"
+    },
+    {
+      "name": "B9R10_AR3_same_field_kept",
+      "round": "B9R10",
+      "kind": "reject_kept",
+      "role": "AR3 kept: a[0].r.add_mut(&mut *a[0].r) reject (E0499)"
+    },
+    {
+      "name": "B9R10_D13_borrowed_root_index_kept",
+      "round": "B9R10",
+      "kind": "reject_kept",
+      "role": "D13 kept: a[p.a].r.bump(a[0].r.b+1) reject E0503-aligned"
+    },
+    {
+      "name": "B9R10_F_FN2_dead_borrow_fp_kept",
+      "round": "B9R10",
+      "kind": "reject_kept",
+      "role": "F_FN2 FP kept: o=W(&mut p); a unrelated; a[0].r.bump(p.b) reject (NLL-dead; Rust allow; R11+)"
+    },
+    {
+      "name": "B9R10_dead_shared_fp_kept",
+      "round": "B9R10",
+      "kind": "reject_kept",
+      "role": "dead shared FP kept: let x=&o; a[0].r.bump(o.i) reject (Rust allow; R11+)"
+    },
+    {
+      "name": "B9R10_R9_G2_allow",
+      "round": "B9R10",
+      "kind": "allow",
+      "role": "R9 G2 allow: a[o.i].r.bump(a[0].r.b+1)"
+    },
+    {
+      "name": "B9R10_R7_X3_allow",
+      "round": "B9R10",
+      "kind": "allow",
+      "role": "R7 X3 allow: a[0].r.bump(a[0].r.b+1)"
+    },
+    {
+      "name": "B9R10_A1_allow",
+      "round": "B9R10",
+      "kind": "allow",
+      "role": "R4 A1 allow: immutable w; w.r.a=9"
+    }
+  ],
+  "matrix": {
+    "B9R9": {
+      "B9R10_G1_unrelated_root_scalar_arg_allow": {
+        "rc": 1,
+        "actual": "reject",
+        "eb": true,
+        "first": "error[E-BORROW-CONFLICT]: 不能把 `&mut` 引用（`a[…].r`）按值复制出来：会得到两个独占别名"
+      },
+      "B9R10_G4_vec_unrelated_root_arg_allow": {
+        "rc": 1,
+        "actual": "reject",
+        "eb": true,
+        "first": "error[E-BORROW-CONFLICT]: 不能把 `&mut` 引用（`v.ptr.*[…].r`）按值复制出来：会得到两个独占别名"
+      },
+      "B9R10_G5_unrelated_root_scalar_expr_allow": {
+        "rc": 1,
+        "actual": "reject",
+        "eb": true,
+        "first": "error[E-BORROW-CONFLICT]: 不能把 `&mut` 引用（`a[…].r`）按值复制出来：会得到两个独占别名"
+      },
+      "B9R10_G8b_unrelated_root_mut_arg_allow": {
+        "rc": 1,
+        "actual": "reject",
+        "eb": true,
+        "first": "error[E-BORROW-CONFLICT]: 不能把 `&mut` 引用（`a[…].r`）按值复制出来：会得到两个独占别名"
+      },
+      "B9R10_G9b_vec_unrelated_root_mut_allow": {
+        "rc": 1,
+        "actual": "reject",
+        "eb": true,
+        "first": "error[E-BORROW-CONFLICT]: 不能把 `&mut` 引用（`v.ptr.*[…].r`）按值复制出来：会得到两个独占别名"
+      },
+      "B9R10_G10_unrelated_root_scalar_expr2_allow": {
+        "rc": 1,
+        "actual": "reject",
+        "eb": true,
+        "first": "error[E-BORROW-CONFLICT]: 不能把 `&mut` 引用（`a[…].r`）按值复制出来：会得到两个独占别名"
+      },
+      "B9R10_G11_other_array_read_allow": {
+        "rc": 1,
+        "actual": "reject",
+        "eb": true,
+        "first": "error[E-BORROW-CONFLICT]: 不能把 `&mut` 引用（`a[…].r`）按值复制出来：会得到两个独占别名"
+      },
+      "B9R10_X1_borrowed_p_arg_kept": {
+        "rc": 1,
+        "actual": "reject",
+        "eb": true,
+        "first": "error[E-BORROW-CONFLICT]: 不能把 `&mut` 引用（`a[…].r`）按值复制出来：会得到两个独占别名"
+      },
+      "B9R10_X2_borrowed_q_arg_kept": {
+        "rc": 1,
+        "actual": "reject",
+        "eb": true,
+        "first": "error[E-BORROW-CONFLICT]: 不能把 `&mut` 引用（`a[…].r`）按值复制出来：会得到两个独占别名"
+      },
+      "B9R10_X5_borrowed_p_mut_kept": {
+        "rc": 1,
+        "actual": "reject",
+        "eb": true,
+        "first": "error[E-BORROW-CONFLICT]: `&mut p` 与 `&mut p` 冲突：同一处不能同时有两个可变借用"
+      },
+      "B9R10_X6_borrowed_q_mut_kept": {
+        "rc": 1,
+        "actual": "reject",
+        "eb": true,
+        "first": "error[E-BORROW-CONFLICT]: `&mut q` 与 `&mut q` 冲突：同一处不能同时有两个可变借用"
+      },
+      "B9R10_X7_borrowed_p_field_kept": {
+        "rc": 1,
+        "actual": "reject",
+        "eb": true,
+        "first": "error[E-BORROW-CONFLICT]: 不能把 `&mut` 引用（`a[…].r`）按值复制出来：会得到两个独占别名"
+      },
+      "B9R10_mix_borrowed_plus_unrelated_kept": {
+        "rc": 1,
+        "actual": "reject",
+        "eb": true,
+        "first": "error[E-BORROW-CONFLICT]: 不能把 `&mut` 引用（`a[…].r`）按值复制出来：会得到两个独占别名"
+      },
+      "B9R10_Vec_X1_borrowed_arg_kept": {
+        "rc": 1,
+        "actual": "reject",
+        "eb": true,
+        "first": "error[E-BORROW-CONFLICT]: 不能把 `&mut` 引用（`v.ptr.*[…].r`）按值复制出来：会得到两个独占别名"
+      },
+      "B9R10_Vec_X5_borrowed_mut_kept": {
+        "rc": 1,
+        "actual": "reject",
+        "eb": true,
+        "first": "error[E-BORROW-CONFLICT]: `&mut p` 与 `&mut p` 冲突：同一处不能同时有两个可变借用"
+      },
+      "B9R10_AR3_same_field_kept": {
+        "rc": 1,
+        "actual": "reject",
+        "eb": true,
+        "first": "error[E-BORROW-CONFLICT]: 不能把 `&mut` 引用（`a[…].r`）按值复制出来：会得到两个独占别名"
+      },
+      "B9R10_D13_borrowed_root_index_kept": {
+        "rc": 1,
+        "actual": "reject",
+        "eb": true,
+        "first": "error[E-BORROW-CONFLICT]: 无法读取 `p.a`：它正被 `&mut p` 借用"
+      },
+      "B9R10_F_FN2_dead_borrow_fp_kept": {
+        "rc": 1,
+        "actual": "reject",
+        "eb": true,
+        "first": "error[E-BORROW-CONFLICT]: 不能把 `&mut` 引用（`a[…].r`）按值复制出来：会得到两个独占别名"
+      },
+      "B9R10_dead_shared_fp_kept": {
+        "rc": 1,
+        "actual": "reject",
+        "eb": true,
+        "first": "error[E-BORROW-CONFLICT]: 不能把 `&mut` 引用（`a[…].r`）按值复制出来：会得到两个独占别名"
+      },
+      "B9R10_R9_G2_allow": {
+        "rc": 0,
+        "actual": "allow",
+        "eb": false,
+        "first": ""
+      },
+      "B9R10_R7_X3_allow": {
+        "rc": 0,
+        "actual": "allow",
+        "eb": false,
+        "first": ""
+      },
+      "B9R10_A1_allow": {
+        "rc": 0,
+        "actual": "allow",
+        "eb": false,
+        "first": ""
+      }
+    },
+    "B9R10": {
+      "B9R10_G1_unrelated_root_scalar_arg_allow": {
+        "rc": 0,
+        "actual": "allow",
+        "eb": false,
+        "first": ""
+      },
+      "B9R10_G4_vec_unrelated_root_arg_allow": {
+        "rc": 0,
+        "actual": "allow",
+        "eb": false,
+        "first": ""
+      },
+      "B9R10_G5_unrelated_root_scalar_expr_allow": {
+        "rc": 0,
+        "actual": "allow",
+        "eb": false,
+        "first": ""
+      },
+      "B9R10_G8b_unrelated_root_mut_arg_allow": {
+        "rc": 0,
+        "actual": "allow",
+        "eb": false,
+        "first": ""
+      },
+      "B9R10_G9b_vec_unrelated_root_mut_allow": {
+        "rc": 0,
+        "actual": "allow",
+        "eb": false,
+        "first": ""
+      },
+      "B9R10_G10_unrelated_root_scalar_expr2_allow": {
+        "rc": 0,
+        "actual": "allow",
+        "eb": false,
+        "first": ""
+      },
+      "B9R10_G11_other_array_read_allow": {
+        "rc": 0,
+        "actual": "allow",
+        "eb": false,
+        "first": ""
+      },
+      "B9R10_X1_borrowed_p_arg_kept": {
+        "rc": 1,
+        "actual": "reject",
+        "eb": true,
+        "first": "error[E-BORROW-CONFLICT]: 不能把 `&mut` 引用（`a[…].r`）按值复制出来：会得到两个独占别名"
+      },
+      "B9R10_X2_borrowed_q_arg_kept": {
+        "rc": 1,
+        "actual": "reject",
+        "eb": true,
+        "first": "error[E-BORROW-CONFLICT]: 不能把 `&mut` 引用（`a[…].r`）按值复制出来：会得到两个独占别名"
+      },
+      "B9R10_X5_borrowed_p_mut_kept": {
+        "rc": 1,
+        "actual": "reject",
+        "eb": true,
+        "first": "error[E-BORROW-CONFLICT]: `&mut p` 与 `&mut p` 冲突：同一处不能同时有两个可变借用"
+      },
+      "B9R10_X6_borrowed_q_mut_kept": {
+        "rc": 1,
+        "actual": "reject",
+        "eb": true,
+        "first": "error[E-BORROW-CONFLICT]: `&mut q` 与 `&mut q` 冲突：同一处不能同时有两个可变借用"
+      },
+      "B9R10_X7_borrowed_p_field_kept": {
+        "rc": 1,
+        "actual": "reject",
+        "eb": true,
+        "first": "error[E-BORROW-CONFLICT]: 不能把 `&mut` 引用（`a[…].r`）按值复制出来：会得到两个独占别名"
+      },
+      "B9R10_mix_borrowed_plus_unrelated_kept": {
+        "rc": 1,
+        "actual": "reject",
+        "eb": true,
+        "first": "error[E-BORROW-CONFLICT]: 不能把 `&mut` 引用（`a[…].r`）按值复制出来：会得到两个独占别名"
+      },
+      "B9R10_Vec_X1_borrowed_arg_kept": {
+        "rc": 1,
+        "actual": "reject",
+        "eb": true,
+        "first": "error[E-BORROW-CONFLICT]: 不能把 `&mut` 引用（`v.ptr.*[…].r`）按值复制出来：会得到两个独占别名"
+      },
+      "B9R10_Vec_X5_borrowed_mut_kept": {
+        "rc": 1,
+        "actual": "reject",
+        "eb": true,
+        "first": "error[E-BORROW-CONFLICT]: `&mut p` 与 `&mut p` 冲突：同一处不能同时有两个可变借用"
+      },
+      "B9R10_AR3_same_field_kept": {
+        "rc": 1,
+        "actual": "reject",
+        "eb": true,
+        "first": "error[E-BORROW-CONFLICT]: 不能把 `&mut` 引用（`a[…].r`）按值复制出来：会得到两个独占别名"
+      },
+      "B9R10_D13_borrowed_root_index_kept": {
+        "rc": 1,
+        "actual": "reject",
+        "eb": true,
+        "first": "error[E-BORROW-CONFLICT]: 无法读取 `p.a`：它正被 `&mut p` 借用"
+      },
+      "B9R10_F_FN2_dead_borrow_fp_kept": {
+        "rc": 1,
+        "actual": "reject",
+        "eb": true,
+        "first": "error[E-BORROW-CONFLICT]: 不能把 `&mut` 引用（`a[…].r`）按值复制出来：会得到两个独占别名"
+      },
+      "B9R10_dead_shared_fp_kept": {
+        "rc": 1,
+        "actual": "reject",
+        "eb": true,
+        "first": "error[E-BORROW-CONFLICT]: 不能把 `&mut` 引用（`a[…].r`）按值复制出来：会得到两个独占别名"
+      },
+      "B9R10_R9_G2_allow": {
+        "rc": 0,
+        "actual": "allow",
+        "eb": false,
+        "first": ""
+      },
+      "B9R10_R7_X3_allow": {
+        "rc": 0,
+        "actual": "allow",
+        "eb": false,
+        "first": ""
+      },
+      "B9R10_A1_allow": {
+        "rc": 0,
+        "actual": "allow",
+        "eb": false,
+        "first": ""
+      }
+    }
+  },
+  "diffs": {
+    "r9_22": [
+      {
+        "case": "B9R9_G1_unrelated_root_scalar_arg_fp_kept",
+        "from": "reject",
+        "to": "allow",
+        "first": ""
+      },
+      {
+        "case": "B9R9_G5_unrelated_root_scalar_expr_fp_kept",
+        "from": "reject",
+        "to": "allow",
+        "first": ""
+      },
+      {
+        "case": "B9R9_G8b_unrelated_root_mut_arg_fp_kept",
+        "from": "reject",
+        "to": "allow",
+        "first": ""
+      },
+      {
+        "case": "B9R9_G4_vec_unrelated_root_arg_fp_kept",
+        "from": "reject",
+        "to": "allow",
+        "first": ""
+      },
+      {
+        "case": "B9R9_G9b_vec_unrelated_root_mut_fp_kept",
+        "from": "reject",
+        "to": "allow",
+        "first": ""
+      }
+    ],
+    "r8_19": [],
+    "r7_20": [],
+    "r6_24": [],
+    "r5_23": [],
+    "r4_19": [],
+    "r3_19": [],
+    "r2_16": [],
+    "r1_22": [],
+    "b8_171": [],
+    "b7_old55": [],
+    "b7_54": [],
+    "b7_66": []
+  },
+  "checks_passed": 44,
+  "checks_total": 44,
+  "violations": []
+}
