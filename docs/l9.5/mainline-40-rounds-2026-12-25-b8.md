@@ -8,6 +8,8 @@
 
 > **2026-12-26 17:4x D221**：P31 收口（B8 R1–R21；IR-73..77 CLOSED_BY_REVIEW；v45 77/OPEN 7；independent 39d51f37/verify 8af31022；R21 S6→R22 0b2b508c；P32=B8 R22–R31；不预判 v46）。**B8 22/40=55%（R1–R22；R22 收口/回填；P32 = R22–R31）**。
 
+> **2026-12-26 17:5x D222**：R22 收口（`0b2b508c`/回填 `0cc293a6`；门尝试1 并发 flake→尝试2 1086.1s/1853；CI `51927171521` success；borrow 121；22/40）；R23 WIP；P32=B8 R22–R31；P31/v45 不变；不预判 v46；repair task-88 便携 zip D180 已实现（GAP-35 OPEN；verify task-89）。
+
 ## 规则（B8）
 - 每轮：一个可验证 Gate-L/GAP-03 增量 + 测试/证据/文档/状态/交接/提交推送/CI/回填/孤儿清理；全量门 `scripts\check.cmd`；clippy `-D warnings`；`git commit --only`；锁 `C:\Users\20823\Desktop\Man本地文件\ai-write.lock`；`git push origin HEAD:main`；CI `https://api.github.com/repos/H-ATK/Man-code/actions/runs?head_sha=<sha>`。
 - 约束：D121–D138 发布冻结（无 Release/dev-latest/Assets；仅 `ci`；`release.yml` 停 `56b9f52b`）；C+4 冻结/D178；D179/D180；D185/D186；P0 不 waiver；L2；Gate-L 未过不得宣称完成；1.0 未完成；不碰他人 WIP；不代签；新 P0 报候选（不自行关闭）。
