@@ -1,6 +1,6 @@
 {
-  "stage": "**工作中（D254；goal active/armed 自动续跑 B9 R1–R40）**；**B9 11/40（B9-R11 收口 `25d6e991`/回填 `59f09965`；门约 807s/1873；CI `51987157446` success；borrow 141；verify `930e2388`；**B9-R12 WIP** live-shared borrow kind）**；**v55：82/OPEN 7（P0 3：IR-01/02/03；P2 4；closed 67；P0 44/41）**；**R11 死亡持有者借用 FP 收口；活跃共享借用 FP→B9-R12+；无新 IR/FN；R10 2 diff 预期；R1–R9/B8/B7 0 diff**；**P34=B9 R11–R20（R11 verify 完成；P34a 待 commit；R12–R20 待）**；**B8 归档 29/40（P32 归档 R22–R29；task-90/91 完成）**；docs task-101；repair 待命；C+4 冻结/C+5=A；GAP-35 OPEN；无发布/P0 不 waiver/L2；Gate-L NOT PASSED；1.0 未完成",
-  "updated_at": "2026-12-27T02:59:20+08:00",
+  "stage": "**工作中（D256；goal active/armed 自动续跑 B9 R1–R40）**；**B9 12/40（B9-R12 收口 `f0b5d74c`/回填 `05202acf`；门 825.2s/1874；CI `51991914221` success；borrow 142；verify `ded1f5f6`；**B9-R13 WIP** vec shared read）**；**v55：82/OPEN 7（P0 3：IR-01/02/03；P2 4；closed 67；P0 44/41）**；**R12 活跃共享借用+只读访问放行；Vec 共享+读/循环持有者 FP→B9-R13+；无新 IR/FN；R11 1 diff 预期；R10–R1/B8/B7 0 diff**；**P34=B9 R11–R20（R11/R12 完成；P34b 待 commit；R13–R20 待）**；**B8 归档 29/40（P32 归档 R22–R29；task-90/91 完成）**；docs task-101；repair 待命；C+4 冻结/C+5=A；GAP-35 OPEN；无发布/P0 不 waiver/L2；Gate-L NOT PASSED；1.0 未完成",
+  "updated_at": "2026-12-27T03:10:00+08:00",
   "tests": 1874,
   "commit": "c5f02341",
   "release_status": "NO_RELEASED_VERSION（尚无任何已发布版本；当前开发主线=未来 1.0 本体；1.0 = Gate-L + 其余设计清单项（服务器线已删除 D108；其余无排除项；Xtensa Tier3 不入 must；D112 默认应用/白名单入 1.0；自研浏览器为后续新项、非既有清单排除）；1.0 是未来目标版本/内部验收名；Gate-L 未过；发布由用户决定）",
@@ -132,8 +132,8 @@
     "p33_independent": "task-92 completed (P33 B9 R1-R10 reviewed; P33j+final 965e2fb8); P34 task-99 pending (B9 R11-R20)",
     "p33_verify": "task-93 completed (P33 B9 R1-R10 verify; final 6a0d9dcd 10/10 PASS); P34 task-100 pending (B9 R11-R20)",
     "docs_b9": "task-101 pending/claiming: P33 closure/B9-R11/R12 sync; wait window; no v56",
-    "p34_independent": "task-99 in_progress; P34a R11 committed 987e8848; R12-R20 pending; no v56",
-    "p34_verify": "task-100 in_progress; B9-R11 verified (930e2388); R12-R20 pending; no v56"
+    "p34_independent": "task-99 in_progress; P34a R11 (987e8848), P34b R12 (report pending commit); R13-R20 pending; no v56",
+    "p34_verify": "task-100 in_progress; B9-R11/R12 verified (R11 930e2388; R12 ded1f5f6); R13-R20 pending; no v56"
   },
   "b7": {
     "status": "B7 archived 29/40 (R30-R40 not run); R1-R29 closed; P30 (R24-R29) closed; IR-68..72 CLOSED_BY_REVIEW; v44 72/OPEN 7 (P0 3; P2 4); B8 21/40 (R1-R21), R22 resumed; P31 B8 R1-R21; no v45; no release/P0 waiver/L2",
@@ -871,7 +871,7 @@
     "rounds_done": 12,
     "rounds_total": 40,
     "current_round": 13,
-    "state": "B9-R12 closed (gate 825.2s/1874; CI 51991914221 success 4/4; backfill f0b5d74c; P34=B9 R11-R20 R11/R12 done; P33 archived 10/10 PASS): borrow-kind distinction (PersistScan persistent (root,holder,is_mut); plain_ok(x,need_mut): array read conflicts only with live mut borrow, &mut conflicts with any live borrow; Vec keeps R10 all-counts) -> live shared read FP fixed -> allow; live mut read / shared+&mut / shared unrelated + borrowed-root read / owner alive reject (E0502/E0503); Vec shared+read & loop-held mut holders conservative FP -> R13+; no new IR; borrow 142; tests 1874; unreviewed; IR-78/79/80/81/82 CLOSED_BY_REVIEW; v55 82/OPEN 7 (P0 3; P2 4; closed 67; P0 44/41); B9 12/40; B8/P32 archived R22-R29",
+    "state": "B9-R12 closed 12/40 (f0b5d74c/backfill 05202acf; gate 825.2s/1874; CI 51991914221 success; borrow 142; tests 1874; borrow-kind live shared + read FP closed; Vec shared+read FP -> R13+; no new IR/FN); B9-R13 WIP (vec shared read); R14-R40 pending; P34 R11-R20; v55; no v56; auto-continue active",
     "started_at": "2026-12-26T21:1x+08:00",
     "r1": {
       "commit": "f2b1c0c0",
@@ -1000,16 +1000,14 @@
     },
     "r12": {
       "commit": "f0b5d74c",
-      "kind": "borrow-kind distinction: live shared + read allowed; live mut/shared+&mut rejected; Vec shared+read & loop-held mut holders conservative FP -> R13+; no new IR",
-      "fix": "l-mir lower.rs R21 PersistScan persistent (root,holder,is_mut); plain_ok(x,need_mut) array read conflicts only with live mutable borrow, &mut with any live borrow; Vec keeps R10 borrow_all_counts; arg_same_element/vec_plain_arg pass need_mut",
-      "test": "live_shared_borrow_read_allowed_and_live_mut_or_mut_access_rejected (4 allow + 4 reject); R11 shared-live FP -> allow; R11 test restored (5 allow + 3 reject)",
+      "backfill": "05202acf",
+      "fix": "borrow kind distinction: active shared borrow + read access FP closure; active mut borrow and shared+&mut still reject; Vec shared+read FP -> R13+; loop mutable holder conservative",
+      "gate": "825.2s/1874/0/6/146+QEMU 8/8",
+      "ci": "51991914221 success 4/4",
       "borrow": 142,
       "tests": 1874,
-      "gate": "825.2s/1874/0/6/146+QEMU 8/8; TOTAL 34/0; PASS; docs warn=2; evidence OK; orphan 0; open HEAD f0b5d74c; no commits during gate",
-      "ci": "f0b5d74c run 51991914221 success (4/4; ci only)",
-      "review": "not independently reviewed; P34 R11-R20 review pending",
-      "notes": "X1/X2/X5/X6/X7/D13/Vec X1-X7/AR3/AR15/owner-alive/for-borrowed/mixed/live-mut-read/live-shared-mut-arg reject; Vec shared+read & loop-held mut holders FP -> R13+; R11 test accidentally lost then restored (borrow 142); no new P0",
-      "backfill": "same commit (gate+CI close) + later close commit"
+      "new_ir": "none",
+      "review": "verify ded1f5f6 passed (40/40; Rust 20=8 reject+12 allow); P34b report pending commit; R11 1 diff expected; R10-R1/B8/B7 0 diff"
     }
   },
   "goal": {
@@ -1134,5 +1132,11 @@
   },
   "d255": {
     "p34a": "987e8848 in origin; R11 passed; probe corrections; no new IR; active shared borrow -> R12+; B9 11/40; R12 WIP; v55; no v56"
+  },
+  "d256": {
+    "r12": "closed f0b5d74c/backfill 05202acf; gate 825.2s/1874; CI 51991914221 success; borrow 142; tests 1874; active shared borrow+read fixed; Vec shared+read FP -> R13+; no new IR/FN; B9 12/40; R13 WIP",
+    "verify": "ded1f5f6; 40/40; Rust 20=8 reject+12 allow; R11 1 diff expected; R10-R1/B8/B7 0 diff",
+    "p34b": "report created; commit pending; R12 passed; Vec shared+read -> R13+",
+    "v55": "unchanged; no v56"
   }
 }
