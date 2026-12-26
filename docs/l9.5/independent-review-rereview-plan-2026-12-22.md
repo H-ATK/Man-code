@@ -706,3 +706,5 @@
 ### P34i 更新（B9-R19 通过；B9 19/40；R20 待；P34 终稿待 R20；v55；不预判 v56）
 - **B9-R19 通过**：下标后嵌套兄弟字段 `&mut` FP 收口；本轮未发现新 FP；无新 IR；R-12/回归/CI/回填/范围；verify 待；R20 WIP 未碰；P34 批次至 R19。
 - **状态**：v55 82/OPEN 7（P0 3；P2 4）；closed 67；P0 44/41；B9 19/40；B8 归档 29/40；P32 归档 `91d2d834`/verify `f1df908c`（task-90 完成）；B7 归档 29/40；不预判 v56；C+4 冻结/D178；C+5=A；D193–D269；教程 v0.3.2；verify task-100/101（R19 verify 待）；docs task-102/103/104；R20 HOLD；无发布/P0/L2；task-99 in_progress；**待 B9-R20 到齐 → P34 终稿（新 IR 候选先报 Lead）**。
+### P34i/D271 补记（R20 未收口；B9 19/40；P34 终稿待 R20+verify 或 Lead 决定）
+- D271：R20 停顿核查（无产物；lock 无进程；R20 未收口）；B9 19/40；verify 先做 R16–R19；P34i `ba16b2ed`；**P34 终稿待 R20 收口+verify 或 Lead 决定**；v55 不变；不预判 v56。
