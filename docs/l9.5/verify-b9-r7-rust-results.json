@@ -1,0 +1,120 @@
+{
+  "B9R7_X3_array_self_arg_allow": {
+    "rc": 0,
+    "codes": [],
+    "first_error": ""
+  },
+  "B9R7_X4_array_other_field_mut_allow": {
+    "rc": 0,
+    "codes": [],
+    "first_error": ""
+  },
+  "B9R7_AR4_same_elem_s_field_allow": {
+    "rc": 0,
+    "codes": [],
+    "first_error": ""
+  },
+  "B9R7_AR5_same_elem_two_fields_allow": {
+    "rc": 0,
+    "codes": [],
+    "first_error": ""
+  },
+  "B9R7_AR9_diff_elem_read_allow": {
+    "rc": 0,
+    "codes": [],
+    "first_error": ""
+  },
+  "B9R7_AR10_diff_elem_mut_allow": {
+    "rc": 0,
+    "codes": [],
+    "first_error": ""
+  },
+  "B9R7_AR16_reverse_diff_elem_allow": {
+    "rc": 0,
+    "codes": [],
+    "first_error": ""
+  },
+  "B9R7_AR3_same_field_mut_kept": {
+    "rc": 1,
+    "codes": [
+      "E0499"
+    ],
+    "first_error": "error[E0499]: cannot borrow `*a[_].r` as mutable more than once at a time"
+  },
+  "B9R7_AR15_same_field_diff_elem_kept": {
+    "rc": 1,
+    "codes": [
+      "E0499"
+    ],
+    "first_error": "error[E0499]: cannot borrow `*a[_].r` as mutable more than once at a time"
+  },
+  "B9R7_X1_array_root_arg_kept": {
+    "rc": 1,
+    "codes": [
+      "E0503"
+    ],
+    "first_error": "error[E0503]: cannot use `p.b` because it was mutably borrowed"
+  },
+  "B9R7_X5_array_add_mut_p_kept": {
+    "rc": 1,
+    "codes": [
+      "E0499"
+    ],
+    "first_error": "error[E0499]: cannot borrow `p` as mutable more than once at a time"
+  },
+  "B9R7_RB4_dynamic_index_fp_kept": {
+    "rc": 0,
+    "codes": [],
+    "first_error": ""
+  },
+  "B9R7_Vec_X3_nonfp_kept": {
+    "rc": 1,
+    "codes": [
+      "E0502"
+    ],
+    "first_error": "error[E0502]: cannot borrow `v` as immutable because it is also borrowed as mutable"
+  },
+  "B9R7_Vec_X4_nonfp_kept": {
+    "rc": 1,
+    "codes": [
+      "E0499"
+    ],
+    "first_error": "error[E0499]: cannot borrow `v` as mutable more than once at a time"
+  },
+  "B9R7_H1_ir82_kept": {
+    "rc": 1,
+    "codes": [
+      "E0596"
+    ],
+    "first_error": "error[E0596]: cannot borrow `*s.r` as mutable, as it is behind a `&` reference"
+  },
+  "B9R7_E2_ir81_kept": {
+    "rc": 1,
+    "codes": [
+      "E0594"
+    ],
+    "first_error": "error[E0594]: cannot assign to `sr.r.a`, which is behind a `&` reference"
+  },
+  "B9R7_H6_mut_v_deref_allow": {
+    "rc": 0,
+    "codes": [],
+    "first_error": ""
+  },
+  "B9R7_D2_regression_allow": {
+    "rc": 0,
+    "codes": [],
+    "first_error": ""
+  },
+  "B9R7_A1_regression_allow": {
+    "rc": 0,
+    "codes": [],
+    "first_error": ""
+  },
+  "B9R7_M4_regression_kept": {
+    "rc": 1,
+    "codes": [
+      "E0503"
+    ],
+    "first_error": "error[E0503]: cannot use `p.b` because it was mutably borrowed"
+  }
+}

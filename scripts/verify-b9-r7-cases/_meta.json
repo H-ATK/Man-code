@@ -1,0 +1,122 @@
+[
+  {
+    "name": "B9R7_X3_array_self_arg_allow",
+    "round": "B9R7",
+    "kind": "allow_fix",
+    "role": "X3 allow: a[0].r.bump(a[0].r.b+1) R6 reject -> R7 allow"
+  },
+  {
+    "name": "B9R7_X4_array_other_field_mut_allow",
+    "round": "B9R7",
+    "kind": "allow_fix",
+    "role": "X4 allow: a[0].r.add_mut(&mut *a[0].s) R6 reject -> R7 allow"
+  },
+  {
+    "name": "B9R7_AR4_same_elem_s_field_allow",
+    "round": "B9R7",
+    "kind": "allow_fix",
+    "role": "AR4 allow: a[0].r.bump(a[0].s.b+1) R6 reject -> R7 allow"
+  },
+  {
+    "name": "B9R7_AR5_same_elem_two_fields_allow",
+    "round": "B9R7",
+    "kind": "allow_fix",
+    "role": "AR5 allow: a[0].r.bump(a[0].r.b + a[0].s.b)"
+  },
+  {
+    "name": "B9R7_AR9_diff_elem_read_allow",
+    "round": "B9R7",
+    "kind": "allow_fix",
+    "role": "AR9 allow: a[0].r.bump(a[1].r.b+1) R6 reject -> R7 allow"
+  },
+  {
+    "name": "B9R7_AR10_diff_elem_mut_allow",
+    "round": "B9R7",
+    "kind": "allow_fix",
+    "role": "AR10 allow: a[0].r.add_mut(&mut *a[1].s) R6 reject -> R7 allow"
+  },
+  {
+    "name": "B9R7_AR16_reverse_diff_elem_allow",
+    "round": "B9R7",
+    "kind": "allow_fix",
+    "role": "AR16 allow: a[1].r.bump(a[0].r.b+1) R6 reject -> R7 allow"
+  },
+  {
+    "name": "B9R7_AR3_same_field_mut_kept",
+    "round": "B9R7",
+    "kind": "reject_kept",
+    "role": "AR3 kept: a[0].r.add_mut(&mut *a[0].r) reject (Rust E0499)"
+  },
+  {
+    "name": "B9R7_AR15_same_field_diff_elem_kept",
+    "round": "B9R7",
+    "kind": "reject_kept",
+    "role": "AR15 kept: a[0].r.add_mut(&mut *a[1].r) reject (Rust E0499)"
+  },
+  {
+    "name": "B9R7_X1_array_root_arg_kept",
+    "round": "B9R7",
+    "kind": "reject_kept",
+    "role": "X1 kept: a[0].r.bump(p.b) reject (Rust E0503)"
+  },
+  {
+    "name": "B9R7_X5_array_add_mut_p_kept",
+    "round": "B9R7",
+    "kind": "reject_kept",
+    "role": "X5 kept: a[0].r.add_mut(&mut p) reject (Rust E0499)"
+  },
+  {
+    "name": "B9R7_RB4_dynamic_index_fp_kept",
+    "round": "B9R7",
+    "kind": "reject_kept",
+    "role": "RB4 FP kept: dynamic index via fn param a[i].r.b reject (Rust allow; R8+); local const i was constant-folded (allow), so use fn param"
+  },
+  {
+    "name": "B9R7_Vec_X3_nonfp_kept",
+    "round": "B9R7",
+    "kind": "reject_kept",
+    "role": "Vec X3 kept: v[0].r.bump(v[0].r.b+1) reject (Rust E0502)"
+  },
+  {
+    "name": "B9R7_Vec_X4_nonfp_kept",
+    "round": "B9R7",
+    "kind": "reject_kept",
+    "role": "Vec X4 kept: v[0].r.add_mut(&mut *v[0].s) reject (Rust E0499)"
+  },
+  {
+    "name": "B9R7_H1_ir82_kept",
+    "round": "B9R7",
+    "kind": "reject_kept",
+    "role": "IR-82 H1 kept: s:&W; &mut *s.r reject"
+  },
+  {
+    "name": "B9R7_E2_ir81_kept",
+    "round": "B9R7",
+    "kind": "reject_kept",
+    "role": "IR-81 E2 kept: sr:&mut &W; sr.r.a=9 reject"
+  },
+  {
+    "name": "B9R7_H6_mut_v_deref_allow",
+    "round": "B9R7",
+    "kind": "allow",
+    "role": "R6 H6 allow: mut v; &mut *v[0].r"
+  },
+  {
+    "name": "B9R7_D2_regression_allow",
+    "round": "B9R7",
+    "kind": "allow",
+    "role": "R5 D2 regression: m:&mut W; m.r.bump(1)"
+  },
+  {
+    "name": "B9R7_A1_regression_allow",
+    "round": "B9R7",
+    "kind": "allow",
+    "role": "R4 A1 regression: immutable w; w.r.a=9"
+  },
+  {
+    "name": "B9R7_M4_regression_kept",
+    "round": "B9R7",
+    "kind": "reject_kept",
+    "role": "R3 M4 kept: loop read root reject (IR-80)"
+  }
+]

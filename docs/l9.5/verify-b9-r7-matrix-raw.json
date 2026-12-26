@@ -1,0 +1,479 @@
+{
+  "schema": "man-verify-verify-b9-r7/v1",
+  "at": "2026-12-27T00:29:21+0800",
+  "tagA": "B9R6",
+  "tagB": "B9R7",
+  "builds": {
+    "B9R6": {
+      "path": "C:\\tmp\\b9-R6-target\\debug\\lanc.exe",
+      "sha256": "6c01e478bba30f0be4b1ac2c1b6809222edcd3144266fc63878b8ac070a1ea41",
+      "bytes": 8493056
+    },
+    "B9R7": {
+      "path": "C:\\tmp\\b9-R7-target\\debug\\lanc.exe",
+      "sha256": "c0b4e73c9ed48628c790a755cecb78b3c1791a70b7ee6a50b8ce38b5c9df3f6f",
+      "bytes": 8500224
+    }
+  },
+  "cases": [
+    {
+      "name": "B9R7_X3_array_self_arg_allow",
+      "round": "B9R7",
+      "kind": "allow_fix",
+      "role": "X3 allow: a[0].r.bump(a[0].r.b+1) R6 reject -> R7 allow"
+    },
+    {
+      "name": "B9R7_X4_array_other_field_mut_allow",
+      "round": "B9R7",
+      "kind": "allow_fix",
+      "role": "X4 allow: a[0].r.add_mut(&mut *a[0].s) R6 reject -> R7 allow"
+    },
+    {
+      "name": "B9R7_AR4_same_elem_s_field_allow",
+      "round": "B9R7",
+      "kind": "allow_fix",
+      "role": "AR4 allow: a[0].r.bump(a[0].s.b+1) R6 reject -> R7 allow"
+    },
+    {
+      "name": "B9R7_AR5_same_elem_two_fields_allow",
+      "round": "B9R7",
+      "kind": "allow_fix",
+      "role": "AR5 allow: a[0].r.bump(a[0].r.b + a[0].s.b)"
+    },
+    {
+      "name": "B9R7_AR9_diff_elem_read_allow",
+      "round": "B9R7",
+      "kind": "allow_fix",
+      "role": "AR9 allow: a[0].r.bump(a[1].r.b+1) R6 reject -> R7 allow"
+    },
+    {
+      "name": "B9R7_AR10_diff_elem_mut_allow",
+      "round": "B9R7",
+      "kind": "allow_fix",
+      "role": "AR10 allow: a[0].r.add_mut(&mut *a[1].s) R6 reject -> R7 allow"
+    },
+    {
+      "name": "B9R7_AR16_reverse_diff_elem_allow",
+      "round": "B9R7",
+      "kind": "allow_fix",
+      "role": "AR16 allow: a[1].r.bump(a[0].r.b+1) R6 reject -> R7 allow"
+    },
+    {
+      "name": "B9R7_AR3_same_field_mut_kept",
+      "round": "B9R7",
+      "kind": "reject_kept",
+      "role": "AR3 kept: a[0].r.add_mut(&mut *a[0].r) reject (Rust E0499)"
+    },
+    {
+      "name": "B9R7_AR15_same_field_diff_elem_kept",
+      "round": "B9R7",
+      "kind": "reject_kept",
+      "role": "AR15 kept: a[0].r.add_mut(&mut *a[1].r) reject (Rust E0499)"
+    },
+    {
+      "name": "B9R7_X1_array_root_arg_kept",
+      "round": "B9R7",
+      "kind": "reject_kept",
+      "role": "X1 kept: a[0].r.bump(p.b) reject (Rust E0503)"
+    },
+    {
+      "name": "B9R7_X5_array_add_mut_p_kept",
+      "round": "B9R7",
+      "kind": "reject_kept",
+      "role": "X5 kept: a[0].r.add_mut(&mut p) reject (Rust E0499)"
+    },
+    {
+      "name": "B9R7_RB4_dynamic_index_fp_kept",
+      "round": "B9R7",
+      "kind": "reject_kept",
+      "role": "RB4 FP kept: dynamic index via fn param a[i].r.b reject (Rust allow; R8+); local const i was constant-folded (allow), so use fn param"
+    },
+    {
+      "name": "B9R7_Vec_X3_nonfp_kept",
+      "round": "B9R7",
+      "kind": "reject_kept",
+      "role": "Vec X3 kept: v[0].r.bump(v[0].r.b+1) reject (Rust E0502)"
+    },
+    {
+      "name": "B9R7_Vec_X4_nonfp_kept",
+      "round": "B9R7",
+      "kind": "reject_kept",
+      "role": "Vec X4 kept: v[0].r.add_mut(&mut *v[0].s) reject (Rust E0499)"
+    },
+    {
+      "name": "B9R7_H1_ir82_kept",
+      "round": "B9R7",
+      "kind": "reject_kept",
+      "role": "IR-82 H1 kept: s:&W; &mut *s.r reject"
+    },
+    {
+      "name": "B9R7_E2_ir81_kept",
+      "round": "B9R7",
+      "kind": "reject_kept",
+      "role": "IR-81 E2 kept: sr:&mut &W; sr.r.a=9 reject"
+    },
+    {
+      "name": "B9R7_H6_mut_v_deref_allow",
+      "round": "B9R7",
+      "kind": "allow",
+      "role": "R6 H6 allow: mut v; &mut *v[0].r"
+    },
+    {
+      "name": "B9R7_D2_regression_allow",
+      "round": "B9R7",
+      "kind": "allow",
+      "role": "R5 D2 regression: m:&mut W; m.r.bump(1)"
+    },
+    {
+      "name": "B9R7_A1_regression_allow",
+      "round": "B9R7",
+      "kind": "allow",
+      "role": "R4 A1 regression: immutable w; w.r.a=9"
+    },
+    {
+      "name": "B9R7_M4_regression_kept",
+      "round": "B9R7",
+      "kind": "reject_kept",
+      "role": "R3 M4 kept: loop read root reject (IR-80)"
+    }
+  ],
+  "matrix": {
+    "B9R6": {
+      "B9R7_X3_array_self_arg_allow": {
+        "rc": 1,
+        "actual": "reject",
+        "eb": true,
+        "first": "error[E-BORROW-CONFLICT]: 不能把 `&mut` 引用（`a[…].r`）按值复制出来：会得到两个独占别名"
+      },
+      "B9R7_X4_array_other_field_mut_allow": {
+        "rc": 1,
+        "actual": "reject",
+        "eb": true,
+        "first": "error[E-BORROW-CONFLICT]: 不能把 `&mut` 引用（`a[…].r`）按值复制出来：会得到两个独占别名"
+      },
+      "B9R7_AR4_same_elem_s_field_allow": {
+        "rc": 1,
+        "actual": "reject",
+        "eb": true,
+        "first": "error[E-BORROW-CONFLICT]: 不能把 `&mut` 引用（`a[…].r`）按值复制出来：会得到两个独占别名"
+      },
+      "B9R7_AR5_same_elem_two_fields_allow": {
+        "rc": 1,
+        "actual": "reject",
+        "eb": true,
+        "first": "error[E-BORROW-CONFLICT]: 不能把 `&mut` 引用（`a[…].r`）按值复制出来：会得到两个独占别名"
+      },
+      "B9R7_AR9_diff_elem_read_allow": {
+        "rc": 1,
+        "actual": "reject",
+        "eb": true,
+        "first": "error[E-BORROW-CONFLICT]: 不能把 `&mut` 引用（`a[…].r`）按值复制出来：会得到两个独占别名"
+      },
+      "B9R7_AR10_diff_elem_mut_allow": {
+        "rc": 1,
+        "actual": "reject",
+        "eb": true,
+        "first": "error[E-BORROW-CONFLICT]: 不能把 `&mut` 引用（`a[…].r`）按值复制出来：会得到两个独占别名"
+      },
+      "B9R7_AR16_reverse_diff_elem_allow": {
+        "rc": 1,
+        "actual": "reject",
+        "eb": true,
+        "first": "error[E-BORROW-CONFLICT]: 不能把 `&mut` 引用（`a[…].r`）按值复制出来：会得到两个独占别名"
+      },
+      "B9R7_AR3_same_field_mut_kept": {
+        "rc": 1,
+        "actual": "reject",
+        "eb": true,
+        "first": "error[E-BORROW-CONFLICT]: 不能把 `&mut` 引用（`a[…].r`）按值复制出来：会得到两个独占别名"
+      },
+      "B9R7_AR15_same_field_diff_elem_kept": {
+        "rc": 1,
+        "actual": "reject",
+        "eb": true,
+        "first": "error[E-BORROW-CONFLICT]: 不能把 `&mut` 引用（`a[…].r`）按值复制出来：会得到两个独占别名"
+      },
+      "B9R7_X1_array_root_arg_kept": {
+        "rc": 1,
+        "actual": "reject",
+        "eb": true,
+        "first": "error[E-BORROW-CONFLICT]: 不能把 `&mut` 引用（`a[…].r`）按值复制出来：会得到两个独占别名"
+      },
+      "B9R7_X5_array_add_mut_p_kept": {
+        "rc": 1,
+        "actual": "reject",
+        "eb": true,
+        "first": "error[E-BORROW-CONFLICT]: `&mut p` 与 `&mut p` 冲突：同一处不能同时有两个可变借用"
+      },
+      "B9R7_RB4_dynamic_index_fp_kept": {
+        "rc": 1,
+        "actual": "reject",
+        "eb": false,
+        "first": "error[E-TYPE-MISMATCH]: 只有数组、切片和 `Vec` 能下标访问"
+      },
+      "B9R7_Vec_X3_nonfp_kept": {
+        "rc": 1,
+        "actual": "reject",
+        "eb": true,
+        "first": "error[E-BORROW-CONFLICT]: 不能把 `&mut` 引用（`v.ptr.*[…].r`）按值复制出来：会得到两个独占别名"
+      },
+      "B9R7_Vec_X4_nonfp_kept": {
+        "rc": 1,
+        "actual": "reject",
+        "eb": true,
+        "first": "error[E-BORROW-CONFLICT]: 不能把 `&mut` 引用（`v.ptr.*[…].r`）按值复制出来：会得到两个独占别名"
+      },
+      "B9R7_H1_ir82_kept": {
+        "rc": 1,
+        "actual": "reject",
+        "eb": false,
+        "first": "error[E-ASSIGN-IMMUTABLE]: 不能对不可写地点取 `&mut`：不能通过 `&T` 写"
+      },
+      "B9R7_E2_ir81_kept": {
+        "rc": 1,
+        "actual": "reject",
+        "eb": false,
+        "first": "error[E-ASSIGN-IMMUTABLE]: 不能通过 `&T` 写"
+      },
+      "B9R7_H6_mut_v_deref_allow": {
+        "rc": 0,
+        "actual": "allow",
+        "eb": false,
+        "first": ""
+      },
+      "B9R7_D2_regression_allow": {
+        "rc": 0,
+        "actual": "allow",
+        "eb": false,
+        "first": ""
+      },
+      "B9R7_A1_regression_allow": {
+        "rc": 0,
+        "actual": "allow",
+        "eb": false,
+        "first": ""
+      },
+      "B9R7_M4_regression_kept": {
+        "rc": 1,
+        "actual": "reject",
+        "eb": true,
+        "first": "error[E-BORROW-CONFLICT]: 无法读取 `p.b`：它正被 `&mut p` 借用"
+      }
+    },
+    "B9R7": {
+      "B9R7_X3_array_self_arg_allow": {
+        "rc": 0,
+        "actual": "allow",
+        "eb": false,
+        "first": ""
+      },
+      "B9R7_X4_array_other_field_mut_allow": {
+        "rc": 0,
+        "actual": "allow",
+        "eb": false,
+        "first": ""
+      },
+      "B9R7_AR4_same_elem_s_field_allow": {
+        "rc": 0,
+        "actual": "allow",
+        "eb": false,
+        "first": ""
+      },
+      "B9R7_AR5_same_elem_two_fields_allow": {
+        "rc": 0,
+        "actual": "allow",
+        "eb": false,
+        "first": ""
+      },
+      "B9R7_AR9_diff_elem_read_allow": {
+        "rc": 0,
+        "actual": "allow",
+        "eb": false,
+        "first": ""
+      },
+      "B9R7_AR10_diff_elem_mut_allow": {
+        "rc": 0,
+        "actual": "allow",
+        "eb": false,
+        "first": ""
+      },
+      "B9R7_AR16_reverse_diff_elem_allow": {
+        "rc": 0,
+        "actual": "allow",
+        "eb": false,
+        "first": ""
+      },
+      "B9R7_AR3_same_field_mut_kept": {
+        "rc": 1,
+        "actual": "reject",
+        "eb": true,
+        "first": "error[E-BORROW-CONFLICT]: 不能把 `&mut` 引用（`a[…].r`）按值复制出来：会得到两个独占别名"
+      },
+      "B9R7_AR15_same_field_diff_elem_kept": {
+        "rc": 1,
+        "actual": "reject",
+        "eb": true,
+        "first": "error[E-BORROW-CONFLICT]: 不能把 `&mut` 引用（`a[…].r`）按值复制出来：会得到两个独占别名"
+      },
+      "B9R7_X1_array_root_arg_kept": {
+        "rc": 1,
+        "actual": "reject",
+        "eb": true,
+        "first": "error[E-BORROW-CONFLICT]: 不能把 `&mut` 引用（`a[…].r`）按值复制出来：会得到两个独占别名"
+      },
+      "B9R7_X5_array_add_mut_p_kept": {
+        "rc": 1,
+        "actual": "reject",
+        "eb": true,
+        "first": "error[E-BORROW-CONFLICT]: `&mut p` 与 `&mut p` 冲突：同一处不能同时有两个可变借用"
+      },
+      "B9R7_RB4_dynamic_index_fp_kept": {
+        "rc": 1,
+        "actual": "reject",
+        "eb": false,
+        "first": "error[E-TYPE-MISMATCH]: 只有数组、切片和 `Vec` 能下标访问"
+      },
+      "B9R7_Vec_X3_nonfp_kept": {
+        "rc": 1,
+        "actual": "reject",
+        "eb": true,
+        "first": "error[E-BORROW-CONFLICT]: 不能把 `&mut` 引用（`v.ptr.*[…].r`）按值复制出来：会得到两个独占别名"
+      },
+      "B9R7_Vec_X4_nonfp_kept": {
+        "rc": 1,
+        "actual": "reject",
+        "eb": true,
+        "first": "error[E-BORROW-CONFLICT]: 不能把 `&mut` 引用（`v.ptr.*[…].r`）按值复制出来：会得到两个独占别名"
+      },
+      "B9R7_H1_ir82_kept": {
+        "rc": 1,
+        "actual": "reject",
+        "eb": false,
+        "first": "error[E-ASSIGN-IMMUTABLE]: 不能对不可写地点取 `&mut`：不能通过 `&T` 写"
+      },
+      "B9R7_E2_ir81_kept": {
+        "rc": 1,
+        "actual": "reject",
+        "eb": false,
+        "first": "error[E-ASSIGN-IMMUTABLE]: 不能通过 `&T` 写"
+      },
+      "B9R7_H6_mut_v_deref_allow": {
+        "rc": 0,
+        "actual": "allow",
+        "eb": false,
+        "first": ""
+      },
+      "B9R7_D2_regression_allow": {
+        "rc": 0,
+        "actual": "allow",
+        "eb": false,
+        "first": ""
+      },
+      "B9R7_A1_regression_allow": {
+        "rc": 0,
+        "actual": "allow",
+        "eb": false,
+        "first": ""
+      },
+      "B9R7_M4_regression_kept": {
+        "rc": 1,
+        "actual": "reject",
+        "eb": true,
+        "first": "error[E-BORROW-CONFLICT]: 无法读取 `p.b`：它正被 `&mut p` 借用"
+      }
+    }
+  },
+  "diffs": {
+    "r6_24": [
+      {
+        "case": "B9R6_Arr_X3_fp_kept",
+        "from": "reject",
+        "to": "allow",
+        "first": ""
+      },
+      {
+        "case": "B9R6_Arr_X4_fp_kept",
+        "from": "reject",
+        "to": "allow",
+        "first": ""
+      }
+    ],
+    "r5_23": [
+      {
+        "case": "B9R5_Arr_X3_fp_kept",
+        "from": "reject",
+        "to": "allow",
+        "first": ""
+      },
+      {
+        "case": "B9R5_Arr_X4_fp_kept",
+        "from": "reject",
+        "to": "allow",
+        "first": ""
+      }
+    ],
+    "r4_19": [
+      {
+        "case": "B9R4_Arr_X3_fp_kept",
+        "from": "reject",
+        "to": "allow",
+        "first": ""
+      },
+      {
+        "case": "B9R4_Arr_X4_fp_kept",
+        "from": "reject",
+        "to": "allow",
+        "first": ""
+      }
+    ],
+    "r3_19": [
+      {
+        "case": "B9R3_Arr_X3_fp_kept",
+        "from": "reject",
+        "to": "allow",
+        "first": ""
+      },
+      {
+        "case": "B9R3_Arr_X4_fp_kept",
+        "from": "reject",
+        "to": "allow",
+        "first": ""
+      }
+    ],
+    "r2_16": [
+      {
+        "case": "B9R2_Arr_X3_fp_kept",
+        "from": "reject",
+        "to": "allow",
+        "first": ""
+      },
+      {
+        "case": "B9R2_Arr_X4_fp_kept",
+        "from": "reject",
+        "to": "allow",
+        "first": ""
+      }
+    ],
+    "r1_22": [
+      {
+        "case": "B9R1_Arr_X3_fp_kept",
+        "from": "reject",
+        "to": "allow",
+        "first": ""
+      },
+      {
+        "case": "B9R1_Arr_X4_fp_kept",
+        "from": "reject",
+        "to": "allow",
+        "first": ""
+      }
+    ],
+    "b8_171": [],
+    "b7_old55": [],
+    "b7_54": [],
+    "b7_66": []
+  },
+  "checks_passed": 40,
+  "checks_total": 40,
+  "violations": []
+}

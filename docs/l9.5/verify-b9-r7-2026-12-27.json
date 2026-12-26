@@ -1,0 +1,102 @@
+{
+  "schema": "man-verify-b9-r7-p33g/v1",
+  "at": "2026-12-27T00:40:34+0800",
+  "task": "task-93 (verify-release; P33 B9 R1-R10; B9-R7 unit; align independent task-92 P33g; R8+ WIP)",
+  "status": "B9-R7 independently verified: array X3/X4 FP closed (X3/X4/AR4/AR5/AR9/AR10/AR16 R6 reject -> R7 allow; Rust allow); AR3/AR15 same-field &mut, X1/X5, Vec X3/X4 kept reject; RB4 dynamic index (fn param) kept reject FP -> R8+; no new IR; B9-R1-R7 probes diff only array X3/X4 reject->allow (2 each); B8 171/B7 175 0 diff; gate 786.4s/1868/CI 51975097287 success/backfill 4f240ea0 verified; borrow 136/136; R-12 11/11; P33g pending; R8-R10 pending; no v56; no signoff/close",
+  "baseline": {
+    "B9_R6": {
+      "commit": "0ca19b69",
+      "build": "C:/tmp/b9-R6-target/debug/lanc.exe",
+      "sha256": "6c01e478bba30f0be4b1ac2c1b6809222edcd3144266fc63878b8ac070a1ea41"
+    },
+    "B9_R7": {
+      "commit": "91b62647",
+      "build": "C:/tmp/b9-R7-target/debug/lanc.exe",
+      "sha256": "c0b4e73c9ed48628c790a755cecb78b3c1791a70b7ee6a50b8ce38b5c9df3f6f"
+    }
+  },
+  "probes": {
+    "count": 20,
+    "checks": "40/40 (B9R6/B9R7)",
+    "array_X3_X4_fixed": "X3 a[0].r.bump(a[0].r.b+1); X4 a[0].r.add_mut(&mut *a[0].s); AR4 a[0].r.bump(a[0].s.b+1); AR5 two fields; AR9 a[1].r.b+1; AR10 &mut *a[1].s; AR16 reverse: R6 reject -> R7 allow (Rust allow; array X3/X4 FP closed)",
+    "reject_kept": "AR3 a[0].r.add_mut(&mut *a[0].r); AR15 &mut *a[1].r (same field, Rust E0499); X1 a[0].r.bump(p.b) (E0503); X5 &mut p (E0499); RB4 dynamic index fn-param a[i].r.b reject (FP -> R8+; Rust allow); Vec X3/X4; H1 (IR-82); E2 (IR-81); M4 (IR-80)",
+    "allow": "H6 mut v; &mut *v[0].r; D2 m:&mut W; m.r.bump; A1 immutable w; w.r.a=9",
+    "regression": "R6 24 probes 2 diffs; R5 23 2; R4 19 2; R3 19 2; R2 16 2; R1 22 2 — all array X3/X4 reject->allow (intended FP fix; 12 total); B8 171 0 diff; B7 old55 0 diff; B7 54 0 diff; B7 66 0 diff; R-12 11/11; borrow 136/136 (30.12s)"
+  },
+  "rust": {
+    "total": 20,
+    "reject": 9,
+    "allow": 11,
+    "note": "AR3 E0499; AR15 E0499; X1 E0503; X5 E0499; Vec X3 E0502; Vec X4 E0499; H1 E0596; E2 E0594; M4 E0503; X3/X4/AR4/AR5/AR9/AR10/AR16 allow; RB4 allow; H6/D2/A1 allow"
+  },
+  "gate_ci_backfill_scope": {
+    "gate": "attempt1 PASS 00:25:49-00:38:59 (786.4s; 1868 passed/0 failed/6 ignored/146 lines; QEMU 8/8; PASSED; evidence OK; verify did not rerun)",
+    "ci": {
+      "run": 51975097287,
+      "head": "91b62647",
+      "run_status": "completed/success",
+      "only_ci": true,
+      "releases": 0
+    },
+    "backfill": {
+      "commit": "4f240ea0",
+      "files": 9,
+      "crates": 0,
+      "docs_only": true
+    },
+    "crates": "crates/l-mir/src/lower.rs +158/-2; crates/lanc/tests/borrow_soundness.rs +105/-8",
+    "fix_files": 12
+  },
+  "notes": [
+    "RB4 initial probe used local const i=0 -> Man allowed (constant-folded); switched to fn-param dynamic index (a[i].r.b via rb4(&a,1)) -> reject; Rust RB4 uses usize param -> allow; FP remains -> R8+",
+    "Array X3/X4 fix is l-mir element receiver arg-same-element allowance; no new IR; no safety FN introduced on probes",
+    "AR3/AR15 E0499; Vec X3/X4 stay reject; no other new candidate from R7 probes",
+    "B7 66 diagnostic change noted in R6 persists; R7 B7 66 0 diff"
+  ],
+  "v55": {
+    "findings": 82,
+    "open": 7,
+    "open_p0": [
+      "IR-01",
+      "IR-02",
+      "IR-03"
+    ],
+    "open_p2": [
+      "IR-28",
+      "IR-29",
+      "IR-35",
+      "IR-38"
+    ],
+    "closed": 67,
+    "p0_closed": "44/41",
+    "b9": "7/40",
+    "b8_archived": "29/40",
+    "v56": "not predicted"
+  },
+  "verdict": {
+    "b9_r7": "PASS (array X3/X4 FP closed; Vec X3/X4/AR3/AR15/X1/X5/RB4 kept reject; RB4 FP -> R8+; no new IR)",
+    "p33_batch": "B9-R1-R7 done; R8-R10 pending; no v56",
+    "signoff": false
+  },
+  "evidence": {
+    "docs": [
+      "docs/l9.5/verify-b9-r7-2026-12-27.{md,json}",
+      "docs/l9.5/verify-b9-r7-matrix-raw.json",
+      "docs/l9.5/verify-b9-r7-rust-results.json",
+      "docs/l9.5/verify-b9-r7-r12.json"
+    ],
+    "scripts": [
+      "scripts/verify-b9-r7-*",
+      "scripts/verify-b9-r7-cases/ (20)",
+      "scripts/verify-b9-r7-rust-cases/ (20)"
+    ],
+    "archive": "Man大文件/b9-r7-verify-2026-12-27/"
+  },
+  "limits": [
+    "B9-R7 only; R8-R10 pending; P33g pending; RB4 dynamic-index FP -> R8+; no gate rerun; no signoff/close; no v56"
+  ],
+  "pending": [
+    "array X3/X4 FP closed in R7; RB4 dynamic index FP -> R8+; B9-R8 WIP; R8-R10 pending; P33g pending",
+    "v55 unchanged (82/OPEN 7; P0 44/41); B9 7/40; B8 archived 29/40; C+4 frozen/C+5=A; no release/P0 no waiver/L2"
+  ]
+}
