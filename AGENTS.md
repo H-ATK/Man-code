@@ -1,7 +1,7 @@
 # AGENTS.md — 开工须知（AI 规则唯一入口；2026-12-25 瘦身版）
 
 > 许可证：**MITNC-1.0（MIT + NO CLAUDE，SPDX `LicenseRef-MITNC-1.0`）**；source-available，非 OSI/FSF；排除 Anthropic。见 `LICENSE`。
-> **当前阶段（2026-12-27 04:1x）**：**工作中（D262；goal active/armed 自动续跑 B9 R1–R40）**；**B9 14/40（B9-R14 收口 `6d6c3e4a`/回填 `e8efee58`；门 828.0s/1876；CI `51999215688` success 4/4；borrow 144；verify `5aac0be2`；B9-R15 WIP）**；**v55：82/OPEN 7（P0 3：IR-01/02/03；P2 4；closed 67；P0 44/41）**；**R14 结构兄弟字段互斥借用放行；w→arr/arr→arr2 &mut、Vec 死亡/循环可变持有者 FP→B9-R15+；无新 IR/FN；R13 22/R12..R1/B8/B7 0 diff**；**P34=B9 R11–R20（R11–R14 收口；P34a/P34b/P34c 入库；P34d 待；R15–R20 待）**；**B8 归档 29/40（P32 归档 R22–R29；task-90/91 完成）**；docs task-102；repair 待命；C+4 冻结/C+5=A；GAP-35 OPEN；无发布/P0 不 waiver/L2；Gate-L NOT PASSED；1.0 未完成。**
+> **当前阶段（2026-12-27 04:1x）**：**工作中（D262；goal active/armed 自动续跑 B9 R1–R40）**；**B9 14/40（B9-R14 收口 `6d6c3e4a`/回填 `e8efee58`；门 828.0s/1876；CI `51999215688` success 4/4；borrow 144；verify `5aac0be2`；B9-R15 WIP）**；**v55：82/OPEN 7（P0 3：IR-01/02/03；P2 4；closed 67；P0 44/41）**；**R14 结构兄弟字段互斥借用放行；w→arr/arr→arr2 &mut、Vec 死亡/循环可变持有者 FP→B9-R15+；无新 IR/FN；R13 22/R12..R1/B8/B7 0 diff**；**P34=B9 R11–R20（R11–R14 收口；P34a/P34b/P34c 入库；P34d `812c0ce1` 已入库；R15–R20 待）**；**B8 归档 29/40（P32 归档 R22–R29；task-90/91 完成）**；docs task-102；repair 待命；C+4 冻结/C+5=A；GAP-35 OPEN；无发布/P0 不 waiver/L2；Gate-L NOT PASSED；1.0 未完成。**
 > **决策全文在 `设计文档/19`；历史/长报告在 19/台账/`docs/l9.5`/git；旧版归档 `Man大文件\token-slim-2026-12-25\`。本文件只留规则/当前阶段。**
 
 
