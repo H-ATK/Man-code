@@ -9345,11 +9345,47 @@ impl<'a> FnBuilder<'a> {
                             // `&mut` 同容器按 rustc `a[_]` 字段模型（同字段/整元素拒；不同字段允）；
                             // 其它根（`p.b`/`q.b`/`&mut p`/`&mut q`/`p.a`/`o.i`）→ 拒（X1/X2/X5/X6/X7
                             // 保持拒；无关根 `o.i`/`&mut o` 为剩余保守 FP→R10+）。
+                            // B9-R14：地点路径（根 + 首段起完整段序列；`f:` 字段 / `i:` 下标 / `d` 解引用）。
+                            // 用于结构字段兄弟区判定：同一根、根后首段不同（如 `sa.arr[0].r` vs `sa.w.r`）
+                            // → 不重叠，读/`&mut` 与接收者互斥借用不冲突（Rust 字段模型）。
+                            fn place_segments(e: &HirExpr, out: &mut Vec<String>) -> Option<u32> {
+                                match &e.kind {
+                                    HirExprKind::Local(id) => {
+                                        out.push(format!("l{}", id.0));
+                                        Some(id.0)
+                                    }
+                                    HirExprKind::Field { base, name, .. } => {
+                                        let r = place_segments(base, out)?;
+                                        out.push(format!("f:{name}"));
+                                        Some(r)
+                                    }
+                                    HirExprKind::Index { base, index } => {
+                                        let r = place_segments(base, out)?;
+                                        match &index.kind {
+                                            HirExprKind::Int { value, .. } => {
+                                                out.push(format!("i:{value}"));
+                                            }
+                                            _ => out.push("i:?".to_string()),
+                                        }
+                                        Some(r)
+                                    }
+                                    HirExprKind::Unary {
+                                        op: UnOp::Deref,
+                                        expr,
+                                    } => {
+                                        let r = place_segments(expr, out)?;
+                                        out.push("d".to_string());
+                                        Some(r)
+                                    }
+                                    _ => None,
+                                }
+                            }
                             fn arg_same_element(
                                 e: &HirExpr,
                                 root: u32,
                                 ridx: &[u64],
                                 rfield: Option<&str>,
+                                recv_first: Option<&str>,
                                 types: &l_types::TypeTable,
                                 plain_ok: &dyn Fn(&HirExpr, bool) -> bool,
                             ) -> bool {
@@ -9363,6 +9399,16 @@ impl<'a> FnBuilder<'a> {
                                         None
                                     }
                                 };
+                                // B9-R14：结构字段兄弟区（同根、根后首段不同）→ 允许只读/`&mut`。
+                                let sibling = |x: &HirExpr| -> bool {
+                                    let mut segs = Vec::new();
+                                    let Some(r) = place_segments(x, &mut segs) else {
+                                        return false;
+                                    };
+                                    r == root
+                                        && segs.len() >= 2
+                                        && recv_first.is_some_and(|rf| rf != segs[1])
+                                };
                                 match &e.kind {
                                     HirExprKind::Int { .. }
                                     | HirExprKind::Float { .. }
@@ -9372,6 +9418,7 @@ impl<'a> FnBuilder<'a> {
                                     HirExprKind::Local(_) => ty_is_scalar(e.ty, types),
                                     HirExprKind::Field { .. } | HirExprKind::Index { .. } => {
                                         same_place(e).is_some()
+                                            || sibling(e)
                                             || (ty_is_scalar(e.ty, types) && plain_ok(e, false))
                                     }
                                     HirExprKind::Unary {
@@ -9382,24 +9429,26 @@ impl<'a> FnBuilder<'a> {
                                             // B9-R10：无关根 `&mut`（如 `&mut o2`）——根未被借用且
                                             // 非引用/指针类型 → 与接收者容器无别名，放行；X5/X6 根 p/q
                                             // 曾被借用 → plain_ok=false 仍拒；`&mut` 访问需无活跃借用。
-                                            return plain_ok(target, true);
+                                            // B9-R14：同根兄弟字段（`sa.w.r` vs `sa.arr[0].r`）→ 互斥借用不冲突。
+                                            return plain_ok(target, true) || sibling(target);
                                         }
                                         let post = post_index_fields(target);
                                         let first = post.first().map(|s| s.as_str());
                                         first.is_some() && first != rfield
                                     }
-                                    HirExprKind::Unary { expr: inner, .. } => {
-                                        arg_same_element(inner, root, ridx, rfield, types, plain_ok)
-                                    }
+                                    HirExprKind::Unary { expr: inner, .. } => arg_same_element(
+                                        inner, root, ridx, rfield, recv_first, types, plain_ok,
+                                    ),
                                     HirExprKind::Binary { lhs, rhs, .. } => {
-                                        arg_same_element(lhs, root, ridx, rfield, types, plain_ok)
-                                            && arg_same_element(
-                                                rhs, root, ridx, rfield, types, plain_ok,
-                                            )
+                                        arg_same_element(
+                                            lhs, root, ridx, rfield, recv_first, types, plain_ok,
+                                        ) && arg_same_element(
+                                            rhs, root, ridx, rfield, recv_first, types, plain_ok,
+                                        )
                                     }
-                                    HirExprKind::Cast { expr: inner, .. } => {
-                                        arg_same_element(inner, root, ridx, rfield, types, plain_ok)
-                                    }
+                                    HirExprKind::Cast { expr: inner, .. } => arg_same_element(
+                                        inner, root, ridx, rfield, recv_first, types, plain_ok,
+                                    ),
                                     _ => false,
                                 }
                             }
@@ -9409,6 +9458,13 @@ impl<'a> FnBuilder<'a> {
                                 place_parts(recv, &mut recv_idx, &mut recv_fields, self.types);
                             let rfield = post_index_fields(recv);
                             let array_recv = first_index_base_is_array(recv, self.types);
+                            // B9-R14：接收者首段（字段/下标）供兄弟区判定。
+                            let recv_first_owned = {
+                                let mut segs = Vec::new();
+                                let _ = place_segments(recv, &mut segs);
+                                segs.get(1).cloned()
+                            };
+                            let recv_first = recv_first_owned.as_deref();
                             // B9-R10：无关根实参放行——根局部不在函数借用根集合、类型非引用/指针、
                             // 且不是接收者根（与容器无别名）；`&`/`&mut`/方法/调用/循环均扫描；
                             // 未支持表达式（match/closure/asm 等）→ 关闭（回退 R9 保守）。
@@ -9513,6 +9569,7 @@ impl<'a> FnBuilder<'a> {
                                         recv_root.unwrap(),
                                         &recv_idx,
                                         rfield.first().map(|s| s.as_str()),
+                                        recv_first,
                                         self.types,
                                         &plain_ok,
                                     )

@@ -7869,7 +7869,7 @@ fn live_shared_borrow_read_allowed_and_live_mut_or_mut_access_rejected() {
 /// 拒（rustc 拒）：`let x=&o2; v[0].r.add_mut(&mut o2); let y=x.a`（共享+`&mut` → E0502）；
 /// `let x=&mut o2; v[0].r.bump(o2.a); let y=x.a`（活跃可变+读 → E0503）；`o` 活跃 `v[0].r.bump(p.b);
 /// let y=o.s.a`（E0503）；Vec X1/X2/X5/X6/X7、X3/X4、AR3/AR15；数组 X1/X2/X5/X6/X7 等保持拒。
-/// 保守 FP（→R14+）：Vec 死亡可变持有者 `o=W(&mut p,…); v=…; v[0].r.bump(p.b)`（o 不再用 → Rust NLL
+/// 保守 FP（→R15+；R14 改修结构兄弟字段，Vec 不变）：Vec 死亡可变持有者 `o=W(&mut p,…); v=…; v[0].r.bump(p.b)`（o 不再用 → Rust NLL
 /// 释放；Vec 仍 R10 可变上界 → 拒）；Vec 可变持有者在循环内使用保守。
 #[test]
 fn vec_shared_read_allowed_and_mut_conservative() {
@@ -7938,5 +7938,132 @@ fn vec_shared_read_allowed_and_mut_conservative() {
     rej(
         "b9r13_vec_owner_alive_rejected",
         &mk("    let z: i64 = v[0].r.bump(p.b)\n    let y: i64 = o.i\n    return z + y\n"),
+    );
+}
+
+// ---------------------------------------------------------------- B9-R14：结构字段兄弟区（`sa.arr[0].r` vs `sa.w.r`）放行；同元素/跨界仍拒
+/// B9-R14（B9 第十四轮；基线 B9-R13 `af95bbff`；rustc 1.100.1 对照；**P34=B9 R11–R20**）：
+/// 结构体内数组字段上的元素接收者与**另一字段**（兄弟区）互斥借用：Rust 字段模型允许「`sa.arr[0].r`
+/// 可变借用 + 读/`&mut` `sa.w.r`（或 `sa.w.s`）」；R13 及以前 `arg_same_element` 仅按同根/下标数判
+/// → `sa.arr[0].r.bump(sa.w.r.b)`、`sa.arr[0].r.add_mut(&mut *sa.w.r)` 被保守拒（FP）。
+/// 修（`crates/l-mir/src/lower.rs` R21）：`place_segments`（根 + 完整段序列：`f:` 字段/`i:` 下标/`d` 解引用）；
+/// `arg_same_element` 增 `recv_first`（接收者根后首段）与 `sibling`：同根、根后首段不同（如 `f:arr` vs `f:w`）
+/// → 只读 Field/Index 与 `&mut` 目标放行；同首段仍按原规则（同元素同字段拒、不同字段允）。
+/// 允（rustc 允）：`sa.arr[0].r.bump(sa.w.r.b)` / `sa.w.s.b` / `sa.w.r.b + 1`、`sa.arr[1].r.bump(sa.w.r.b)`、
+/// `sa.arr[0].r.add_mut(&mut *sa.w.r)` / `&mut *sa.w.s`；`sa.arr[0].r.bump(sa.arr[1].r.b)`、
+/// `sa.arr[0].r.bump(sa.arr[0].r.b + 1)`、`sa.arr[0].r.bump(sa.arr2[0].r.b)`、`sa.w.r.bump(sa.w.r.b + 1)`、
+/// `sa.w.r.bump(sa.arr[0].r.b)` 保持允；数组/R11–R13 全部用例保持。
+/// 拒（rustc 拒）：`sa.arr[0].r.bump(p.b)`（E0503）、`sa.arr[0].r.add_mut(&mut p)`（E0499）、
+/// `sa.arr[0].r.add_mut(&mut p3)`（p3 在 sa.w；E0499）、`sa.arr[0].r.add_mut(&mut *sa.arr[1].r)`（E0499）、
+/// `sa.arr[0].r.add_mut(&mut *sa.arr[0].r)`（E0499）、`sa.w.r.bump(p3.b)`（E0503）；a[0]/a[1] 跨索引等保持。
+/// 保守 FP（→R15+）：`sa.w.r.add_mut(&mut *sa.arr[0].r)`（Rust 允；Man 借用检查器以根 `sa` 借 `p3` 后
+/// 再借 `sa` → 拒）；`sa.arr[0].r.add_mut(&mut *sa.arr2[0].r)`（Rust 允；Man `same_place` 未区分下标前
+/// 字段 `arr`/`arr2` → 同元素同字段 → 拒）；Vec 死亡可变持有者/循环可变持有者（R13 边界保留）。
+#[test]
+fn struct_sibling_field_receiver_allowed_and_same_element_mut_rejected() {
+    let rej = |name: &str, src: &str| {
+        let s = format!("{HEADER}\n{src}");
+        let (ok, err) = check(name, &s);
+        assert!(!ok, "[{name}] 应被拒绝：{err}\n{s}");
+    };
+    let acc = |name: &str, src: &str| {
+        let s = format!("{HEADER}\n{src}");
+        let (ok, err) = check(name, &s);
+        assert!(ok, "[{name}] 不应被拒绝：{err}\n{s}");
+    };
+    let st = "struct P105 {\n    a: i64,\n    b: i64\n}\nimpl P105 {\n    fn bump(&mut self, k: i64) i64 {\n        self.a += k\n        return self.a\n    }\n    fn add_mut(&mut self, o: &mut P105) i64 {\n        self.a += o.a\n        return self.a\n    }\n}\nstruct W105 {\n    r: &mut P105,\n    s: &mut P105\n}\nstruct SA105 {\n    arr: [W105; 2],\n    arr2: [W105; 2],\n    w: W105\n}\n";
+    let mk = |body: &str| {
+        format!("{st}fn main() i64 {{\n    let mut p: P105 = P105(1i64, 2i64)\n    let mut q: P105 = P105(3i64, 4i64)\n    let mut r: P105 = P105(5i64, 6i64)\n    let mut s: P105 = P105(7i64, 8i64)\n    let mut p3: P105 = P105(11i64, 12i64)\n    let mut q3: P105 = P105(13i64, 14i64)\n    let mut p4: P105 = P105(21i64, 22i64)\n    let mut q4: P105 = P105(23i64, 24i64)\n    let mut p5: P105 = P105(31i64, 32i64)\n    let mut q5: P105 = P105(33i64, 34i64)\n    let sa: SA105 = SA105([W105(&mut p, &mut q), W105(&mut r, &mut s)], [W105(&mut p4, &mut q4), W105(&mut p5, &mut q5)], W105(&mut p3, &mut q3))\n{body}}}\n")
+    };
+    // 允：兄弟字段（w）只读 / 兄弟字段 W.s / 二元 / 另一元素 / 兄弟 &mut；既有自读/跨索引/arr2 读保持
+    acc(
+        "b9r14_sibling_read_allowed",
+        &mk("    let z: i64 = sa.arr[0].r.bump(sa.w.r.b)\n    return z\n"),
+    );
+    acc(
+        "b9r14_sibling_s_read_allowed",
+        &mk("    let z: i64 = sa.arr[0].r.bump(sa.w.s.b)\n    return z\n"),
+    );
+    acc(
+        "b9r14_sibling_read_binary_allowed",
+        &mk("    let z: i64 = sa.arr[0].r.bump(sa.w.r.b + 1i64)\n    return z\n"),
+    );
+    acc(
+        "b9r14_sibling_other_index_allowed",
+        &mk("    let z: i64 = sa.arr[1].r.bump(sa.w.r.b)\n    return z\n"),
+    );
+    acc(
+        "b9r14_sibling_mut_allowed",
+        &mk("    let z: i64 = sa.arr[0].r.add_mut(&mut *sa.w.r)\n    return z\n"),
+    );
+    acc(
+        "b9r14_sibling_mut_s_allowed",
+        &mk("    let z: i64 = sa.arr[0].r.add_mut(&mut *sa.w.s)\n    return z\n"),
+    );
+    acc(
+        "b9r14_self_read_allowed",
+        &mk("    let z: i64 = sa.arr[0].r.bump(sa.arr[0].r.b + 1i64)\n    return z\n"),
+    );
+    acc(
+        "b9r14_cross_index_read_allowed",
+        &mk("    let z: i64 = sa.arr[0].r.bump(sa.arr[1].r.b)\n    return z\n"),
+    );
+    acc(
+        "b9r14_cross_array_read_allowed",
+        &mk("    let z: i64 = sa.arr[0].r.bump(sa.arr2[0].r.b)\n    return z\n"),
+    );
+    acc(
+        "b9r14_w_self_allowed",
+        &mk("    let z: i64 = sa.w.r.bump(sa.w.r.b + 1i64)\n    return z\n"),
+    );
+    acc(
+        "b9r14_w_receiver_arr_arg_allowed",
+        &mk("    let z: i64 = sa.w.r.bump(sa.arr[0].r.b)\n    return z\n"),
+    );
+    // 拒：借根 p/q/p3；同元素 / 同字段跨索引 &mut；w 根读
+    rej(
+        "b9r14_borrowed_root_p_rejected",
+        &mk("    let z: i64 = sa.arr[0].r.bump(p.b)\n    return z\n"),
+    );
+    rej(
+        "b9r14_borrowed_root_q_rejected",
+        &mk("    let z: i64 = sa.arr[0].r.bump(q.b)\n    return z\n"),
+    );
+    rej(
+        "b9r14_borrowed_root_p3_rejected",
+        &mk("    let z: i64 = sa.arr[0].r.bump(p3.b)\n    return z\n"),
+    );
+    rej(
+        "b9r14_borrowed_root_q3_rejected",
+        &mk("    let z: i64 = sa.arr[0].r.bump(q3.b)\n    return z\n"),
+    );
+    rej(
+        "b9r14_w_root_rejected",
+        &mk("    let z: i64 = sa.w.r.bump(p3.b)\n    return z\n"),
+    );
+    rej(
+        "b9r14_mut_root_p_rejected",
+        &mk("    let z: i64 = sa.arr[0].r.add_mut(&mut p)\n    return z\n"),
+    );
+    rej(
+        "b9r14_mut_root_p3_rejected",
+        &mk("    let z: i64 = sa.arr[0].r.add_mut(&mut p3)\n    return z\n"),
+    );
+    rej(
+        "b9r14_mut_self_rejected",
+        &mk("    let z: i64 = sa.arr[0].r.add_mut(&mut *sa.arr[0].r)\n    return z\n"),
+    );
+    rej(
+        "b9r14_mut_other_index_rejected",
+        &mk("    let z: i64 = sa.arr[0].r.add_mut(&mut *sa.arr[1].r)\n    return z\n"),
+    );
+    // 保守 FP（rustc 允、Man 拒→R15+）：w 接收者 + arr &mut；arr vs arr2 &mut（同字段名、下标前字段不同）
+    rej(
+        "b9r14_fp_w_mut_arr_rejected",
+        &mk("    let z: i64 = sa.w.r.add_mut(&mut *sa.arr[0].r)\n    return z\n"),
+    );
+    rej(
+        "b9r14_fp_arr_mut_arr2_rejected",
+        &mk("    let z: i64 = sa.arr[0].r.add_mut(&mut *sa.arr2[0].r)\n    return z\n"),
     );
 }
