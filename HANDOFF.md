@@ -1,4 +1,6 @@
 # HANDOFF — 当前状态（2026-12-26 17:1x；D219 恢复中；D220 P30 收口）
+> **2026-12-27 00:0x D241**：B9-R4 复核/verify 完成（P33d 通过；verify `67f53b0e`；38/38；Rust 19=6 拒+13 允；0 diff；无新 IR）；B3/B6 R3 已允（R4 报告更正）；array X3/X4 FP→B9-R5+；B9 4/40；B9-R5 WIP；P33 R1–R4 复核/verify；docs task-96；v51 不变；不预判 v52。
+
 > **2026-12-26 23:4x D240**：B9-R4 收口 4/40（`22bf0702`/回填 `14d14947`；门 825.4s/1865；CI `51967012510` success；borrow 133；经 `&mut` 引用字段赋值不再要求 `let mut w` FP 修复；R21 S4 更正；无新 IR；array X3/X4 FP→B9-R5+）；B9-R5 WIP；docs task-95 `f07acda7`/task-96；v51 不变；不预判 v52。
 
 > **2026-12-26 23:2x D239**：**IR-80 → CLOSED_BY_REVIEW [P0]**（B9-R3 `b127669d`/回填 `1c54e2e1`；verify `6c31c0c9`；P33c `b1ff8601`；array X3/X4 FP→B9-R4+）；**v51 80/OPEN 7（P0 3；P2 4；closed 65；P0 42/39）**；B9 3/40；B9-R4 WIP；R5–R40 待；不预判 v52。

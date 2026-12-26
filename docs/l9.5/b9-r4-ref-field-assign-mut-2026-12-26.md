@@ -1,5 +1,8 @@
 # B9-R4（经 `&mut` 引用字段赋值 `w.r.a = 9`/`+=` 不再要求 `let mut w`——**FP 修复**；R21 S4 报告更正；B9 第四轮）——2026-12-26
 
+> **Lead correction（D241，2026-12-26 23:4x）**：R4 报告将 **B3 `(*w.r).a=9`、B6 `v[0].r.a=9`（mut v）列为 R3 拒→R4 允过宽**；verify `67f53b0e` 确认 **B3/B6 在 R3 已允（0→0）**；实际 R3 拒→R4 允为 **A1–A4、B5、B8**（不可变 w/a/o 经 `&mut` 字段赋值 6 FP 修；**R21 S4 更正成立**）；A5/B10/S7 允；B1/B2/C2/E1 拒（`E-ASSIGN-IMMUTABLE`；Rust E0594/E0384）；**array X3/X4 仍 FP→B9-R5+**；Vec X3/X4 非 FP；M4 拒（IR-80 保持）；R4 无新 IR；v51 不变；不预判 v52。
+
+
 > **R21 S4 更正（B9-R4）**：R21 报告 §4 写「S4 `w.r.a = 9`（`let mut w` 与否均可）」——实测 B8-R21–B9-R3 实现要求 `let mut w`（不可变 w 报「这个变量没有用 `let mut` 声明」）；B9-R4 修复后该断言成立（A1/A2/A3/A4/A5/A6 均允）；B9-R4 报告/P-256/21 §491 记录。
 
 > **状态**：实现/测试完成；门/CI 回填 §6；**D239：IR-80 → CLOSED_BY_REVIEW [P0]（B9-R3 `b127669d`/回填 `1c54e2e1` 保守收口；verify `6c31c0c9`；independent P33c `b1ff8601`；M4/N4/N8/P1/P2/P3/P4 改拒；array X3/X4 FP→B9-R4+）；v51 80/CLOSED 64/OPEN 7（P0 3：IR-01/02/03；P2 4：IR-28/29/35/38）；closed 65；P0 42/39 闭**；**B9-R3 收口 3/40（门 862.9s/1864；CI `51964280244` success；borrow 132）；B9-R4 WIP**；**v51 80/OPEN 7**；**B9-R4 未 clean/未独立复核**（P33 R4–R10 待；按批）；D178 C+4 冻结/暂不做 C+5；C+3/C+2 未动；R20 HOLD；**D179/D180**；无发布；P0 不 waiver；L2；Gate-L 未过；1.0 未完成。**范围**：`crates/l-hir/src/check.rs` + `crates/lanc/tests/borrow_soundness.rs`；测试 **1864→1865**；`borrow_soundness` 132→**133**；`checks` 406 不变；诊断码 102。

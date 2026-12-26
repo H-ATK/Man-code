@@ -57,3 +57,4 @@
 - **全量门/CI**：**通过：尝试1 `23:18:01–23:31:50`（825.4s ≈13.8min；exit 0；1865 passed / 0 failed / 6 ignored / 146 行；QEMU 8/8 PASS；TOTAL 34 passed / 0 failed；`QUALITY GATE PASSED`；`EVIDENCE COUNTS OK`；docs Step PASS（warn=1）；孤儿 0）**；开跑 HEAD `22bf0702`；门期间无新提交（HEAD 保持 `22bf0702`）；B9-R4 只跑 CI。
 - **CI**：**`22bf0702` CI run `51967012510` = completed/success（4/4：linux-full、windows-latest、ubuntu-24.04-arm、ubuntu-latest；仅 `ci`）**；release 未触发；**B9-R4 CI/回填完成**；**B9-R4 未 clean/未独立复核**（P33 R4–R10 待；按批）；B9-R5 待（array X3/X4 或 GAP-03 边界）。
 > **2026-12-26 23:4x D240**：B9-R4 收口 4/40（`22bf0702`/回填 `14d14947`；门 825.4s/1865；CI `51967012510` success；borrow 133；经 `&mut` 引用字段赋值不再要求 `let mut w` FP 修复；R21 S4 报告更正；无新 IR）；B9-R5 WIP；array X3/X4 FP→B9-R5+；docs task-95 `f07acda7`/task-96；v51 不变；不预判 v52。
+> **2026-12-27 00:0x D241**：B9-R4 复核/verify 完成（P33d 通过；verify `67f53b0e`；38/38；Rust 19=6 拒+13 允；0 diff；无新 IR）；B3/B6 R3 已允（R4 报告更正）；array X3/X4 FP→B9-R5+；B9 4/40；B9-R5 WIP；v51 不变；不预判 v52。
