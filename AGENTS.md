@@ -1,7 +1,7 @@
 # AGENTS.md — 开工须知（AI 规则唯一入口；2026-12-25 瘦身版）
 
 > 许可证：**MITNC-1.0（MIT + NO CLAUDE，SPDX `LicenseRef-MITNC-1.0`）**；source-available，非 OSI/FSF；排除 Anthropic。见 `LICENSE`。
-> **当前阶段（2026-12-27 00:0x）**：**工作中（D241；goal active/armed 自动续跑 B9 R1–R40）**；**B9 4/40（B9-R4 已收口/复核/verify：`22bf0702`/回填 `14d14947`；门 825.4s/1865；CI `51967012510` success；borrow 133；P33d/verify `67f53b0e`（0 diff=verify；independent 全量重扫未完成，不作 0 diff 声明）；B9-R5 WIP）**；**v51：80/OPEN 7（P0 3：IR-01/02/03；P2 4；closed 65；P0 42/39）**；**IR-78/IR-79/IR-80 CLOSED；array X3/X4 FP→B9-R5+；Vec X3/X4 非 FP**；**B8 归档 29/40（P32 归档完成 R22–R29；R30–R31 未跑）**；**P33=B9 R1–R10**（R1–R4 复核/verify；R5–R10 待）；docs task-96；repair 待命；C+4 冻结/C+5=A；GAP-35 OPEN；无发布/P0 不 waiver/L2；Gate-L 未过；1.0 未完成。**
+> **当前阶段（2026-12-27 00:1x）**：**工作中（D242；goal active/armed 自动续跑 B9 R1–R40）**；**B9 4/40（B9-R4 收口/复核/verify；B9-R5 WIP `8275f102` 门运行中；B9-R5 发现 IR-81）**；**v52：81/OPEN 8（P0 4：IR-01/02/03/81；P2 4；closed 65；P0 43/39）**；**IR-78/IR-79/IR-80 CLOSED；IR-81 [P0] OPEN（经共享引用调 `&mut self`/写 `&mut` 字段 FN；D1/E1/E3b/F1/F6/E2/E3 B9-R4 允→R5 拒；behind_shared_ref 保守收口；R6+ 根解析；未关闭）**；**array X3/X4 FP→B9-R6+；Vec X3/X4 非 FP**；**B8 归档 29/40（P32 归档完成 R22–R29；R30–R31 未跑）**；**P33=B9 R1–R10**（R1–R4 复核/verify；R5 待；R6–R10 待）；docs task-96；repair 待命；C+4 冻结/C+5=A；GAP-35 OPEN；无发布/P0 不 waiver/L2；Gate-L 未过；1.0 未完成。**
 > **决策全文在 `设计文档/19`；历史/长报告在 19/台账/`docs/l9.5`/git；旧版归档 `Man大文件\token-slim-2026-12-25\`。本文件只留规则/当前阶段。**
 
 
@@ -27,6 +27,7 @@
 - **D196**：按用户「按你推荐来」：**Ethernet/WiFi/蓝牙列入 1.0 Must（有限 HCL；Ethernet 先、WiFi/蓝牙后；芯片清单 Lead 提案，用户 2026-12-25「先这样」按提案先行）**；**2D Canvas/软件基线必做、GPU U4 可选、60fps 不承诺所有硬件**；BOMB 新增 BOMB-DRV5/BOMB-UI8、SYS2 网络；设计章 Pure 26/27 v0.1（`7ceef88`/`576576b`；未实现/未冻结；评审/冻结待安排）；其他 AI 已由 D197 恢复；不新增 Gate；不宣称已实现。
 - **D195**：设计先行——驱动/连接与渲染/动画/视效**先设计冻结契约/接口/验收，再实现**；清单 `docs/l9.5/pure-design-freeze-drivers-render-2026-12-25.md`；不实现/不宣称已支持；**1.0/BOMB 范围已由 D196 确认**；其他 AI 已由 D197 恢复；设计 26/27 评审/冻结待安排。
 - **D194**：Pure 日常可用驱动要求——网络/以太网、WiFi、蓝牙必须适配；**D196 已按用户批准纳入 1.0/BOMB（BOMB-DRV5；有限 HCL；Ethernet 先）**；需补驱动路线/芯片支持列表/固件/栈/真机验收；不宣称已支持；驱动库 post-Gate-E；Pure 慢速。
+- **D242**：**IR-81 [P0] OPEN**（B9-R5 发现经共享引用调 `&mut self`/写 `&mut` 字段 FN；D1/E1/E3b/F1/F6/E2/E3 B9-R4 允→R5 改拒；Rust E0596/E0594；`behind_shared_ref`/`vec_index_immutable` 保守收口；R6+ 根解析；未关闭）；**v52 81/OPEN 8（P0 4：IR-01/02/03/81；P2 4；closed 65；P0 43/39）**；B9-R5 WIP `8275f102` 门运行中；B9 4/40；array X3/X4 FP→B9-R6+；不预判 v53；不发布/P0 不 waiver/L2。
 - **D241**：B9-R4 复核/verify 完成（P33d 通过；verify `67f53b0e`；38/38；Rust 19=6 拒+13 允；0 diff；无新 IR）；**B3/B6 R3 已允（R4 报告已更正）**；array X3/X4 FP→B9-R5+；B9 4/40；B9-R5 WIP；P33 R1–R4 复核/verify；docs task-96；v51 不变；不预判 v52；不发布/P0 不 waiver/L2。
 - **D240**：B9-R4 收口 4/40（`22bf0702`/回填 `14d14947`；门 825.4s/1865；CI `51967012510` success；borrow 133；经 `&mut` 引用字段赋值不再要求 `let mut w` FP 修复；R21 S4 报告更正；无新 IR；array X3/X4 FP→B9-R5+）；**B9-R5 WIP**；docs task-95 `f07acda7` 完成/task-96；v51 不变；不预判 v52；不发布/P0 不 waiver/L2。
 - **D239**：**IR-80 → CLOSED_BY_REVIEW [P0]**（B9-R3 `b127669d`/回填 `1c54e2e1` 保守收口；verify `6c31c0c9`；independent P33c `b1ff8601`；M4/N4/N8/P1/P2/P3/P4 改拒；array X3/X4 FP→B9-R5+）；**v51 80/CLOSED 64/OPEN 7（P0 3；P2 4；closed 65；P0 42/39）**；B9-R3 收口 3/40（门 862.9s/1864；CI `51964280244` success；borrow 132）；B9-R4 WIP；R5–R40 待；docs task-95；不预判 v52；不发布/P0 不 waiver/L2。

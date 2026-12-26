@@ -1,4 +1,6 @@
 # HANDOFF — 当前状态（2026-12-26 17:1x；D219 恢复中；D220 P30 收口）
+> **2026-12-27 00:1x D242**：**IR-81 [P0] OPEN**（B9-R5 经共享引用调 `&mut self`/写 `&mut` 字段 FN；D1/E1/E3b/F1/F6/E2/E3 B9-R4 允→R5 拒；Rust E0596/E0594；behind_shared_ref 保守收口；R6+）；**v52 81/OPEN 8（P0 4；P2 4；closed 65；P0 43/39）**；B9-R5 WIP `8275f102` 门运行中；B9 4/40；array X3/X4 FP→B9-R6+；不预判 v53。
+
 > **2026-12-27 00:0x D241**：B9-R4 复核/verify 完成（P33d 通过；verify `67f53b0e`；38/38；Rust 19=6 拒+13 允；0 diff；无新 IR）；B3/B6 R3 已允（R4 报告更正）；array X3/X4 FP→B9-R5+；B9 4/40；B9-R5 WIP；P33 R1–R4 复核/verify；docs task-96；v51 不变；不预判 v52。
 
 > **2026-12-26 23:4x D240**：B9-R4 收口 4/40（`22bf0702`/回填 `14d14947`；门 825.4s/1865；CI `51967012510` success；borrow 133；经 `&mut` 引用字段赋值不再要求 `let mut w` FP 修复；R21 S4 更正；无新 IR；array X3/X4 FP→B9-R5+）；B9-R5 WIP；docs task-95 `f07acda7`/task-96；v51 不变；不预判 v52。
