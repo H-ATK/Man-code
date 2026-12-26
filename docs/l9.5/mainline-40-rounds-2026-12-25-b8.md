@@ -19,7 +19,8 @@
 | B8-R7 | 2026-12-26 | **R15/R16 边界收口（FP 修复；不新增 IR）：闭包捕获 ③ 窗口化（T1/T4/T9/TA/RA1 允；T2/T3/T5 拒）**；闭包别名链 + 最后使用窗口；borrow 105→**106**；测试 1838；**门尝试1 通过 `10:17:29–10:32:41`（908.0s；1838/0/6/146；QEMU 8/8；PASSED；evidence OK；孤儿 0；TOTAL 34/34；开跑 `de7b8ef9`；门期间无提交）**；**CI `51882849733` success（4/4；仅 ci）** | 见证据；**门绿/CI success；R7 回填** | ✅ 门绿/CI success | `de7b8ef9`（门/CI/回填同提交） |
 | B8-R8 | 2026-12-26 | **R27/R1 边界收口（FP 修复；不新增 IR）：实参从左到右 NLL（`add2(*q, z1)` 允；N1h/N1e/N1f/N1l 拒）**；`check_reads_in_rvalue` 逐实参 `call_state`；M1 残留（R9）；borrow 106→**107**；测试 1839；**门尝试1 通过 `10:41:08–10:56:35`（923.1s；1839/0/6/146；QEMU 8/8；PASSED；evidence OK；孤儿 0；TOTAL 34/34；开跑 `7ca47073`；门期间无提交）**；**CI attempt1 `51885420875` failure（P-18 族偶发：linux-full/windows `cargo test --workspace`；ubuntu/arm 绿）→ 重跑 `e3850291` run `51887151721` success（4/4；仅 ci）** | 见证据；**门绿/CI 重跑 success；R8 回填** | ✅ 门绿/CI success（重跑） | `7ca47073`（代码+门）+ `e3850291`（重跑/回填）+ `ea0`（回填完成） |
 | B8-R9 | 2026-12-26 | **R8/R27 边界收口（FP 修复；不新增 IR）：实参临时 `&mut` 借用次序（M1/M1b/M1g/C3 允；M1c/M1d/C1/C2 拒）**；新事实 defer + 读→临时 Mut 豁免；borrow 107→**108**；测试 1840；**门尝试1 通过 `11:22:51–11:38:11`（916.2s；1840/0/6/146；QEMU 8/8；PASSED；evidence OK；孤儿 0；TOTAL 34/34；开跑 `74af7799`；门期间无提交）**；**CI `51889878851` success（4/4；仅 ci）** | 见证据；**门绿/CI success；R9 回填** | ✅ 门绿/CI success | `74af7799`（门/CI/回填同提交） |
-| B8-R10–R40 | — | 待续 | — | — | — |
+| B8-R10 | 2026-12-26 | **R27/R1 边界收口（FN 修复；不新增 IR）：实参临时 `&mut` 借用活到调用（N1/N2/N3/N5/N6/N7 拒；A1–A4 允）**；`arg_tmp_keep` 跨块预扫描 + tmp 释放到调用 + 逐实参排除 + 中间引用共享豁免；borrow 108→**109**；测试 1841；**门/CI 待回填** | 见证据；全量门（回填） | ⏳ 门中/待回填 | 待提交 |
+| B8-R11–R40 | — | 待续 | — | — | — |
 
 ## 接续（B7 尾声 → B8）
 - B7-R29 收口：`8275d8d7` + 回填 `2acacf4b`；R29 = R27/IR-71 近似修正（间接/闭包形参种类 FP 修复；不新增 IR）；R30 候选 = R1 `two(a,a)` / P16 `f(a,a)`（`&mut` 引用参数多实参别名 FN）→ **B8-R1 主题**。
@@ -107,3 +108,11 @@
 - **文档/证据**：`b8-r9-call-arg-temp-mut-order-2026-12-26.md`、P-232、P-231 交叉、21 §467、B8 台账 R9、17/三环 B8-R9、HANDOFF、manifest、B2 同步。
 - **全量门/CI**：**通过：尝试1 `11:22:51–11:38:11`（916.2s ≈15.3min；exit 0；1840 passed / 0 failed / 6 ignored / 146 行；QEMU 8/8 PASS；TOTAL 34 passed / 0 failed；`QUALITY GATE PASSED`；`EVIDENCE COUNTS OK`；docs Step PASS（warn=2）；孤儿 0）**；开跑 HEAD `74af7799`；门期间无提交（HEAD 恒定）；B8-R9 只跑 CI。
 - **CI**：**`74af7799` CI run `51889878851` = completed/success（4/4：linux-full、windows-latest、ubuntu-24.04-arm、ubuntu-latest；仅 `ci`）**；release 未触发；**B8-R9 CI/回填完成**；**B8-R9 未 clean/未独立复核**；R10 待。
+
+## B8-R10（2026-12-26，B8 第十轮）— R27/R1 边界收口（FN 修复；不新增 P0/IR）：实参临时 `&mut` 借用活到调用（元素借用的后续实参读取/别名）
+- **触发**：B8-R9 `74af7799` 代码；H9/N1 `take(&mut a[0], a[0])`、N2 `take(&mut a[0], a[1])`、N3 `take(&mut s.a[0], s.a[0])`、N5 `take(&mut a[0], a[0]+a[1])`、N6/N7 Vec 元素借用 + 读/借 → 旧 allow（FN；rustc E0503/E0502）；根因：tmp 引用事实按语句作用域释放 → 后续实参求值看不到借用；实参检查未按次序排除临时事实；中间引用检查对兼容共享过严。
+- **修**：① 预扫描「tmp 引用临时 → 跨块按块序首次使用为 Call 的 arg j」；事实保留到调用语句末（`arg_tmp_keep`/`call_arg_tmps`；调用末释放）；② Call 臂逐实参 `call_state` 排除：更后实参临时（taj>ai）、方法接收者 arg0 两阶段、直接引用参数、共享重借用临时 + 非引用读；独占不豁免；③ `中间引用`：兼容共享重借用可共存（`f(r,r)` 内 `&*r` 两次 / `apply_sh` 参数 r）；独占仍拒。
+- **验证**：新测试 `call_arg_element_borrow_alias_rejected`（4 允+6 拒：A1–A4；N1/N2/N4/N5/N6/N8）；`borrow_soundness` **109/109**（108→109）；method_receiver 9/9；nll_driver 3/3；closure_owned_capture 7/7；`checks` 406/0/1；17 套件全绿；R-12 **11/11**（sha `959BBDD2…`）；示例 19 正确；总测试 **1841**；checks 406 不变；clippy 通过；evidence OK（B2 109/checks 406）。
+- **状态**：**R10 为 R27/R1 边界收口（FN 修复；不新增 P0/IR）**；**IR-68/69/70/71/72/73/74/75/76/77 候选**；B7 归档 29/40；B8 10/40=25%；R24–R28 批待 P30；**IR-63..67 CLOSED_BY_REVIEW（P29 `bfd6d234`；D214）；v43 67/OPEN 7（P0 3；P2 4）；closed 52；FIXED 4/PARTIAL 4；P0 29/26 闭**；D178 C+4 冻结；B7-R1..R29/B8-R1..R10 不进 C+4；D179/D180；R20 HOLD；GAP-03/GL-11c/GAP-07/25 仍 OPEN；不预判 v44；无发布；L2；B8-R10 未独立复核；**仅 tmp 引用临时作实参时保留到调用；跨块按块序首次使用近似；循环/分支内保守**。
+- **文档/证据**：`b8-r10-call-arg-element-borrow-2026-12-26.md`、P-233、P-231 交叉、21 §468、B8 台账 R10、17/三环 B8-R10、HANDOFF、manifest、B2 同步。
+- **全量门/CI**：（回填）。

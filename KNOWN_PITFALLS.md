@@ -159,6 +159,14 @@
 - **回归**：`crates/lanc/tests/const_array_len.rs`（17 负例）、`crates/lanc/tests/const_len_expr.rs`（表达式正例 + 22 负例）、`l-types` 单测、`const_eval_ops.rs`/`const_eval_float_cast.rs`（共享语义）、`grammar_contract`（G-S-27..30）。
 - **证据**：`docs/l9.5/gl-11a-const-array-len-2026-12-19.md`、`docs/l9.5/gl-11a-const-len-expr-2026-12-19.md`、21 §253/§254。
 
+## P-233（B8-R10，R27/R1 边界收口——FN 修复；不新增 P0/IR）：实参临时 `&mut` 借用活到调用（元素借用的后续实参读取/别名）
+- **缺陷（FN；rustc 拒）**：`take(&mut a[0], a[0])`（H9）旧 allow：arg0 临时 `ref mut a[0]` 事实在 tmp 语句末即释放，arg1 读 `a[0]`/续实参求值语句看不到借用；N1 `take(&mut a[0],a[0])`、N2 `take(&mut a[0],a[1])`、N3 `take(&mut s.a[0],s.a[0])`、N5 `take(&mut a[0],a[0]+a[1])`（add 溢出检查把 call 放后续块）、N6 `take(&mut *vec_get(sv.v,0),*vec_get(sv.v,0))`、N7 `take(&mut *vec_get(v,0),*vec_get(v,1))` → 旧 allow（rustc E0503/E0502）；数组/Vec 下标按整容器借用（N4/N8 已拒）。
+- **修**：① 预扫描「tmp 引用临时 → 跨块按块序首次使用为 Call 的 arg j」；tmp 事实保留到调用语句末（`arg_tmp_keep`/`call_arg_tmps`；调用末释放）；② Call 臂逐实参 `call_state` 排除「更后实参」临时事实（taj>ai）、方法接收者 arg0（两阶段）、直接引用参数、共享重借用临时 + 非引用读；独占临时不豁免；③ `中间引用` 检查：兼容共享重借用可共存（`f(r,r)` 内 `&*r` 两次 / `apply_sh` 参数 r）；独占仍拒。
+- **保持/允**：A1 `let q=&mut a[0]; let x=*q; *q=7`；A2 `take(&mut s.a, s.b)`；A3 不同根；A4 `two(&mut s.a,&mut s.b)`；R8/R9 全部；`p.bump(p.b)`；`take(a,*a)`（直接参数）；`f(r,r)`/`f(r,*r)`。
+- **坑**：① N5 的 call 在 overflow 检查后的下一块 → 预扫描须跨块；② 保留 tmp 事实会回归 `f(r,r)`（共享 `&*r` 两次）→ 中间引用检查须放行兼容共享；③ 直接参数 `take(a,*a)` 需 `arg_directs` 排除；④ 共享重借用临时 + 读 `f(r,*r)` 豁免；⑤ 计数：borrow 108→109、tests 1841、snapshot 1845/6/1839/1841、B2 109、manifest 1841。
+- **测试**：`call_arg_element_borrow_alias_rejected`（4 允+6 拒：A1–A4；N1/N2/N4/N5/N6/N8）；borrow 109/109；method_receiver 9/9；nll_driver 3/3；closure_owned_capture 7/7；checks 406/0/1；17 套件全绿；R-12 11/11（sha `959BBDD2…`）；示例 19 正确；clippy 通过；evidence OK。
+- **位置**：`crates/l-borrow/src/check.rs`（arg_tmp_keep 预扫描 + tmp 释放到调用 + Call 臂逐实参排除 + 中间引用共享豁免）；`crates/lanc/tests/borrow_soundness.rs`；证据 `docs/l9.5/b8-r10-call-arg-element-borrow-2026-12-26.md`；21 §468；B8 台账 R10。**R10 为 R27/R1 边界收口（FN 修复；不新增 P0/IR）**；IR-68..77 候选；IR-63..67 CLOSED_BY_REVIEW（P29 `bfd6d234`；D214）；v43 67/OPEN 7（P0 3；P2 4）；closed 52；FIXED 4/PARTIAL 4；P0 29/26 闭；B8 10/40；R24–R28 批待 P30；不进 C+4。
+
 ## P-232（B8-R9，R8/R27 边界收口——FP 修复；不新增 P0/IR）：实参临时 `&mut` 借用次序（`f2(*q, &mut z1)` / `f2(z1, &mut z1)`）
 - **缺陷（FP；Rust 允）**：M1 `let q=&mut z1; f2(*q, &mut z1)`、M1b `f2(z1, &mut z1)`、M1g `q=&mut z2; q2=&mut z3; f2(*q, &mut z2); *q2=9`、C3 `r=&z1; f2(*r, &mut z1)` 旧 exit 1；根因：① lowering 把 `tmp = ref mut z1` 放在调用前语句，新事实创建点就与「更早实参的最后使用」q 冲突（R8 记录 M1 残留 FP）；② R27 实参两两检查把「arg0 读 z1 + arg1 临时 &mut z1」当重叠（M1b）。
 - **修**：① 新事实创建点（`Rvalue::Ref` 临时，holder 名 `tmp`）若该临时被后续 Call 用作 arg j，且冲突事实持有者 h 是较早实参 i<j 的读穿引用（`*h`）且 h 在 `args[j..]`/后续 stmt 不再使用 → 延迟到 arg j 再判（defer）；② 两两检查：较早实参非引用读（arg_reads[i]）、较后实参临时 `&mut`（全 entry Mut 且 holder tmp）→ 允许（M1b）。
@@ -175,6 +183,7 @@
 - **坑**：① 仅「读穿引用」`*h` 可早结束；引用值实参（`q` 无投影）不剥（N1e）；② 必须检查 args[ai..] 与后续 stmt 是否再用 h（N1l）；③ `(bj,sj) <= (bi,si)` 线性近似；④ 计数：borrow 106→107、tests 1839、snapshot 1843/6/1837/1839、B2 107、manifest 1839。
 - **测试**：`call_arg_left_to_right_nll_allowed`（4 允+4 拒：N1a/N1c/N1j/M7；N1h/N1e/N1f/N1l）；borrow 107/107；method_receiver 9/9；nll_driver 3/3；closure_owned_capture 7/7；checks 406/0/1；17 套件全绿；R-12 11/11（sha `40670739…`）；示例 19 正确；clippy 通过；evidence OK。
 - **B8-R9 已修（R8/R27 边界收口；FP 修复；不新增 IR）**：M1 `f2(*q, &mut z1)`、M1b `f2(z1, &mut z1)`、M1g、C3 → **允**；M1c/M1d/C1/C2/C4/C8 保持拒；详见 P-232/`b8-r9-call-arg-temp-mut-order-2026-12-26.md`。
+- **B8-R10 已收口（R27/R1 边界；FN 修复；不新增 IR）**：`take(&mut a[0], a[0])` 等 N1/N2/N3/N5/N6/N7 由旧 allow → 拒；`p.bump(p.b)`/`take(a,*a)`/`f(r,r)` 保持允；详见 P-233/`b8-r10-call-arg-element-borrow-2026-12-26.md`。
 - **位置**：`crates/l-borrow/src/check.rs`（check_reads_in_rvalue Call 臂逐实参 call_state）；`crates/lanc/tests/borrow_soundness.rs`；证据 `docs/l9.5/b8-r8-call-arg-order-nll-2026-12-26.md`；21 §466；B8 台账 R8。**R8 为 R27/R1 边界收口（FP 修复；不新增 P0/IR；`7ca47073` 门 923.1s/1839 通过；CI attempt1 `51885420875` failure（P-18 族偶发；linux-full/windows `cargo test --workspace`）→ 重跑 `e3850291` run `51887151721` success 4/4；回填）**；IR-68..77 候选；IR-63..67 CLOSED_BY_REVIEW（P29 `bfd6d234`；D214）；v43 67/OPEN 7（P0 3；P2 4）；closed 52；FIXED 4/PARTIAL 4；P0 29/26 闭；B8 8/40；R24–R28 批待 P30；不进 C+4。
 
 ## P-230（B8-R7，R15/R16 边界收口——FP 修复；不新增 P0/IR）：闭包捕获 ③ 窗口化（闭包最后一次使用后/未用闭包后再用捕获局部 → 允）

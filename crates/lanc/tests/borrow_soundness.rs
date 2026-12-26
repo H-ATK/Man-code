@@ -5129,3 +5129,85 @@ fn call_arg_temp_mut_order_allowed() {
         "E-BORROW-CONFLICT",
     );
 }
+
+// ---------------------------------------------------------------- B8-R10：实参临时 `&mut` 借用活到调用（元素借用的后续实参读取/别名；R27/R1 边界 FN 修复）
+/// B8-R10（B8 第十轮；B8-R9 `74af7799` 代码；rustc 1.100.1 对照）：调用实参临时 `&mut` 的借用活到调用返回——
+/// `take(&mut a[0], a[0])`（H9）：arg0 temp `ref mut a[0]` 事实在 tmp 语句末即释放，arg1 读 a[0] / 续实参求值语句
+/// 看不到借用 → 旧 allow（FN；rustc E0503）；数组/Vec 下标按整容器借用（`&mut a[0]` 与读 `a[1]`、`&mut *vec_get(v,0)`
+/// 与读 `*vec_get(v,1)` 均拒；rustc 同）：
+/// - N1 `take(&mut a[0], a[0])`、N2 `take(&mut a[0], a[1])`、N3 `take(&mut s.a[0], s.a[0])`、
+///   N5 `take(&mut a[0], a[0]+a[1])`（add 溢出检查把 call 放后续块）、N6 `take(&mut *vec_get(sv.v,0), *vec_get(sv.v,0))`、
+///   N7 `take(&mut *vec_get(v,0), *vec_get(v,1))` → 旧 allow（FN）；N4 `two(&mut a[0],&mut a[1])`、N8 `two(&mut *vec_get(v,0),&mut *vec_get(v,1))` 已拒。
+///
+/// 修（`check.rs`）：① 预扫描「tmp 引用临时 → 跨块首次使用为 Call 的 arg j」；其事实保留到调用语句末
+///（`arg_tmp_keep`/`call_arg_tmps`；tmp 语句末不再释放，调用语句末释放）→ 后续实参求值语句读到借用；
+/// ② Call 臂逐实参 `call_state` 按实参次序排除：更后实参的临时事实（taj>ai）、两阶段接收者 arg0（is_method &&
+/// arg_reads）、直接引用参数（arg_directs）、共享重借用临时 + 非引用读（`f(r,*r)`/`f(r,r)`）；独占临时不豁免；
+/// ③ `中间引用` 检查：兼容共享重借用可共存（`f(r,r)` 内 `&*r` 两次；`apply_sh` 参数 r 的临时借 root=r）。
+///
+/// 保持/允：A1 `let q=&mut a[0]; let x=*q; *q=7`（经 q 读写）；A2 `take(&mut s.a, s.b)`（不同字段）；A3 不同根；
+/// A4 `two(&mut s.a,&mut s.b)`；R8 N1a/N1c/N1j/M7、R9 M1/M1b/M1g/C3、`p.bump(p.b)`、`take(a,*a)`（直接参数）、
+/// `f(r,r)` 共享重借用两次（P1/P15）保持允。
+///
+/// 边界：仅 tmp 引用临时作实参时保留到调用；临时经非 Call 先用/逃逸 → 不保留（保守）；跨块按块序首次使用近似；
+/// 循环/分支内实参求值保守；数组/Vec 元素按整容器借用（与 rustc 同）。
+#[test]
+fn call_arg_element_borrow_alias_rejected() {
+    let rej = |name: &str, src: &str| {
+        let s = format!("{HEADER}\n{src}");
+        let (ok, err) = check(name, &s);
+        assert!(!ok, "[{name}] 应被拒绝：\n{s}");
+        assert!(
+            err.contains("E-BORROW-CONFLICT"),
+            "[{name}] 应含 E-BORROW-CONFLICT：{err}"
+        );
+    };
+    let acc = |name: &str, src: &str| {
+        let s = format!("{HEADER}\n{src}");
+        let (ok, err) = check(name, &s);
+        assert!(ok, "[{name}] 不应被拒绝：{err}\n{s}");
+    };
+    let st = "struct S {\n    a: i64,\n    b: i64\n}\nstruct SA {\n    a: [i64; 2]\n}\nstruct SV {\n    v: Vec<&mut i64>\n}\nfn take(a: &mut i64, b: i64) i64 {\n    *a = 1i64\n    return b\n}\nfn two(a: &mut i64, b: &mut i64) i64 {\n    *a = 1i64\n    *b = 2i64\n    return 0\n}\n";
+    // 拒：N1 同元素读；N2 兄弟元素读；N4 两 mut 兄弟元素；N5 复合表达式读；N6/N8 Vec 元素借用 + 读/借
+    rej(
+        "b8r10_take_mut_array_elem_read_same",
+        &format!("{st}fn main() i64 {{\n    let mut a: [i64; 2] = [1i64, 2i64]\n    let r: i64 = take(&mut a[0], a[0])\n    return r\n}}\n"),
+    );
+    rej(
+        "b8r10_take_mut_array_elem_read_sibling",
+        &format!("{st}fn main() i64 {{\n    let mut a: [i64; 2] = [1i64, 2i64]\n    let r: i64 = take(&mut a[0], a[1])\n    return r\n}}\n"),
+    );
+    rej(
+        "b8r10_two_mut_array_sibling_elems",
+        &format!("{st}fn main() i64 {{\n    let mut a: [i64; 2] = [1i64, 2i64]\n    let r: i64 = two(&mut a[0], &mut a[1])\n    return r\n}}\n"),
+    );
+    rej(
+        "b8r10_take_mut_array_elem_read_sum",
+        &format!("{st}fn main() i64 {{\n    let mut a: [i64; 2] = [1i64, 2i64]\n    let r: i64 = take(&mut a[0], a[0] + a[1])\n    return r\n}}\n"),
+    );
+    rej(
+        "b8r10_take_mut_vec_elem_read_same",
+        &format!("{st}fn main() i64 {{\n    let mut z1: i64 = 3i64\n    let mut sv: SV = SV(vec_new())\n    vec_push(sv.v, &mut z1)\n    let r: i64 = take(&mut *vec_get(sv.v, 0), *vec_get(sv.v, 0))\n    return r\n}}\n"),
+    );
+    rej(
+        "b8r10_two_mut_vec_sibling_elems",
+        &format!("{st}fn main() i64 {{\n    let mut z1: i64 = 3i64\n    let mut z2: i64 = 4i64\n    let mut v: Vec<&mut i64> = vec_new()\n    vec_push(v, &mut z1)\n    vec_push(v, &mut z2)\n    let r: i64 = two(&mut *vec_get(v, 0), &mut *vec_get(v, 1))\n    return r\n}}\n"),
+    );
+    // 允：A1 经 q 读写；A2 不同字段 &mut + 读；A3 不同根；A4 两 mut 不同字段
+    acc(
+        "b8r10_array_elem_reborrow_through_q_allowed",
+        &format!("{st}fn main() i64 {{\n    let mut a: [i64; 2] = [1i64, 2i64]\n    let q: &mut i64 = &mut a[0]\n    let x: i64 = *q\n    *q = 7i64\n    return x\n}}\n"),
+    );
+    acc(
+        "b8r10_disjoint_field_mut_and_read_allowed",
+        &format!("{st}fn main() i64 {{\n    let mut s: S = S(3i64, 4i64)\n    let r: i64 = take(&mut s.a, s.b)\n    return r\n}}\n"),
+    );
+    acc(
+        "b8r10_distinct_roots_mut_and_read_allowed",
+        &format!("{st}fn main() i64 {{\n    let mut z1: i64 = 3i64\n    let mut z2: i64 = 4i64\n    let r: i64 = take(&mut z1, z2)\n    return r\n}}\n"),
+    );
+    acc(
+        "b8r10_disjoint_mut_fields_allowed",
+        &format!("{st}fn main() i64 {{\n    let mut s: S = S(3i64, 4i64)\n    let r: i64 = two(&mut s.a, &mut s.b)\n    return r\n}}\n"),
+    );
+}

@@ -4203,6 +4203,55 @@ fn check_fn(f: &MirFn, fns: &[MirFn], types: &TypeTable, diags: &mut Vec<Diagnos
     let nll = compute_nll(f, types);
 
     // 2. 块级数据流：in[b] = ∪ out[pred]；worklist 迭代到不动点。
+    // B8-R10：**实参临时 `&mut` 借用活到调用**——`tmp = ref mut a[0]`/`&mut z1` 作为后续 Call 的实参时，
+    // lowering 在续实参求值语句之前创建临时；若仍按「tmp 语句结束即释放」，`take(&mut a[0], a[0])`、
+    // `take(&mut a[0], a[0]+a[1])`、`take(&mut *vec_get(v,0), *vec_get(v,0))` 的后续实参读取看不到借用 → FN。
+    // 识别「tmp 引用临时 → 后续同块首次使用为 Call 的 arg j」：其事实保留到调用语句末；Call 实参检查按
+    // 实参次序排除「更后实参 / 两阶段接收者」的临时事实（M1/M1b/p.bump(p.b) 保持允）。
+    let mut arg_tmp_keep: BTreeSet<(usize, usize)> = BTreeSet::new();
+    let mut call_arg_tmps: HashMap<(usize, usize), Vec<(u32, usize)>> = HashMap::new();
+    for (bi, block) in f.blocks.iter().enumerate() {
+        for (si, stmt) in block.stmts.iter().enumerate() {
+            let Statement::Assign {
+                place,
+                value: Rvalue::Ref { .. },
+            } = stmt
+            else {
+                continue;
+            };
+            if !place.projections.is_empty() || !holder_is_tmp(f, place.local.0) {
+                continue;
+            }
+            let tgt = place.local.0;
+            // B8-R10：跨块（`take(&mut a[0], a[0]+a[1])` 的 add 溢出检查把 call 放到后续块）按块序找
+            // tgt 的首次使用；仅当首次使用是 Call 的实参（arg j）时保留。
+            'find_tmp_use: for (bj, block2) in f.blocks.iter().enumerate() {
+                for (sj, stmt2) in block2.stmts.iter().enumerate() {
+                    if (bj, sj) <= (bi, si) {
+                        continue;
+                    }
+                    let (uses2, _) = stmt_use_def(f, types, stmt2);
+                    if !uses2.contains(&tgt) {
+                        continue;
+                    }
+                    if let Statement::Assign {
+                        value: Rvalue::Call { args: cargs, .. },
+                        ..
+                    } = stmt2
+                    {
+                        if let Some(j) = cargs
+                            .iter()
+                            .position(|op| operand_place(op).is_some_and(|p| p.local.0 == tgt))
+                        {
+                            arg_tmp_keep.insert((bi, si));
+                            call_arg_tmps.entry((bj, sj)).or_default().push((tgt, j));
+                        }
+                    }
+                    break 'find_tmp_use;
+                }
+            }
+        }
+    }
     let mut in_state: Vec<Option<BTreeSet<usize>>> = vec![None; n];
     in_state[0] = Some(param_facts.iter().copied().collect());
     // GL-11b NLL：每个块入口「已经执行过赋值」的局部（may-defined）。传递链里下游持有者（如
@@ -4685,7 +4734,14 @@ fn check_fn(f: &MirFn, fns: &[MirFn], types: &TypeTable, diags: &mut Vec<Diagnos
                                 matches!(types.data(l.ty), l_types::TyData::Ref { .. })
                             }) {
                                 if let Some(ex) = state.iter().find(|&&aid| {
-                                    facts[aid].root == a && facts[aid].holder != Some(a)
+                                    facts[aid].root == a
+                                        && facts[aid].holder != Some(a)
+                                        // B8-R10：兼容的**共享**重借用可共存（`f(r,r)` 中 `&*r` 两次；
+                                        // 现有事实为共享/soft 且新事实亦共享/soft → 不按「中间引用被借用」拒；
+                                        // 独占重借用（`&mut *r0` twice / 与共享冲突）仍拒）。
+                                        && !((facts[aid].kind == BorrowKind::Shared
+                                            || facts[aid].soft_shared)
+                                            && (new.kind == BorrowKind::Shared || new.soft_shared))
                                 }) {
                                     record(
                                         &mut found,
@@ -4881,11 +4937,19 @@ fn check_fn(f: &MirFn, fns: &[MirFn], types: &TypeTable, diags: &mut Vec<Diagnos
                     }
                     // 编译器临时引用（`tmp`）按语句作用域处理：语句结束即释放。
                     // lowering 对临时引用也是这么承诺的；否则 `f(&mut a); a[0]` 会误报。
-                    for &id in &stmt_new[bi][si] {
-                        if let Some(h) = facts[id].holder {
-                            if f.locals[h as usize].name == "tmp" {
-                                state.remove(&id);
+                    // B8-R10：作为后续 Call 实参的 tmp 引用事实保留到调用语句末（见 arg_tmp_keep）。
+                    if !arg_tmp_keep.contains(&(bi, si)) {
+                        for &id in &stmt_new[bi][si] {
+                            if let Some(h) = facts[id].holder {
+                                if f.locals[h as usize].name == "tmp" {
+                                    state.remove(&id);
+                                }
                             }
+                        }
+                    }
+                    if let Some(list) = call_arg_tmps.get(&(bi, si)) {
+                        for &(t, _) in list {
+                            state.retain(|id| facts[*id].holder != Some(t));
                         }
                     }
                 }
@@ -6475,8 +6539,69 @@ fn check_reads_in_rvalue(
                     })
                 })
                 .collect();
+            let arg_temp_holders: Vec<(u32, usize)> = args
+                .iter()
+                .enumerate()
+                .filter_map(|(ai, op)| {
+                    operand_place(op)
+                        .filter(|p| holder_is_tmp(f, p.local.0))
+                        .map(|p| (p.local.0, ai))
+                })
+                .collect();
+            // B8-R10：当前调用是否方法接收者（两阶段）与各实参是否「非引用读」（与 R27 判定一致，供接收者豁免）。
+            let arg_directs: Vec<bool> = args
+                .iter()
+                .map(|op| {
+                    operand_place(op).is_some_and(|p| {
+                        p.projections.is_empty()
+                            && f.params.iter().any(|x| x.0 == p.local.0)
+                            && f.locals.get(p.local.0 as usize).is_some_and(|l| {
+                                matches!(types.data(l.ty), l_types::TyData::Ref { .. })
+                            })
+                    })
+                })
+                .collect();
+            let is_method_here = match callee {
+                l_mir::Callee::Fn(fid) => fns
+                    .get(fid.0 as usize)
+                    .is_some_and(|cf| cf.name.starts_with("inherent_")),
+                _ => false,
+            };
+            let arg_is_read = |op: &Operand| -> bool {
+                let Some(p) = operand_place(op) else {
+                    return false;
+                };
+                if !p.projections.is_empty() {
+                    return true;
+                }
+                let l = p.local.0;
+                if f.locals
+                    .get(l as usize)
+                    .is_some_and(|x| matches!(types.data(x.ty), l_types::TyData::Ref { .. }))
+                {
+                    return false;
+                }
+                !facts.iter().any(|fc| fc.holder == Some(l))
+            };
             for (ai, op) in args.iter().enumerate() {
                 let mut st = state.clone();
+                // B8-R10：排除「更后实参」的临时借用事实（求值次序：当前实参早于更后实参的借用）；
+                // 方法接收者（arg0 两阶段）对后续非引用读实参不生效（`p.bump(p.b)` 保持允）。
+                for &(th, taj) in &arg_temp_holders {
+                    let temp_is_shared = facts.iter().any(|fc| fc.holder == Some(th))
+                        && facts
+                            .iter()
+                            .filter(|fc| fc.holder == Some(th))
+                            .all(|fc| fc.kind == BorrowKind::Shared || fc.soft_shared);
+                    if taj > ai
+                        || ((is_method_here && taj == 0 || arg_directs[taj]) && arg_is_read(op))
+                        // B8-R10：较早实参是**共享重借用**临时（`&*r`/`&z1`）时，后续非引用读（`f(r, *r)`）
+                        // 与其共存（共享视图）；独占临时（`&mut *r`）不豁免。
+                        || (temp_is_shared && arg_is_read(op))
+                    {
+                        st.retain(|id| facts[*id].holder != Some(th));
+                    }
+                }
                 for &ap in arg_places.iter().take(ai) {
                     if let Some((h, true)) = ap {
                         let mut used_later = false;
