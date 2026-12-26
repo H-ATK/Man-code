@@ -1,0 +1,116 @@
+[
+  {
+    "name": "B9R11_F_FN2_dead_holder_borrow_allow",
+    "round": "B9R11",
+    "kind": "allow_fix",
+    "role": "F_FN2 allow: o=W(&mut p); a unrelated; a[0].r.bump(p.b) R10 reject -> R11 allow (Rust NLL allow)"
+  },
+  {
+    "name": "B9R11_F_FN3_dead_holder_mut_allow",
+    "round": "B9R11",
+    "kind": "allow_fix",
+    "role": "F_FN3 allow: o=W(&mut p); a unrelated; a[0].r.add_mut(&mut p) R10 reject -> R11 allow"
+  },
+  {
+    "name": "B9R11_dead_shared_holder_allow",
+    "round": "B9R11",
+    "kind": "allow_fix",
+    "role": "dead shared allow: let x=&o; a[0].r.bump(o.i) (x unused) R10 reject -> R11 allow"
+  },
+  {
+    "name": "B9R11_dead_method_holder_allow",
+    "round": "B9R11",
+    "kind": "allow_fix",
+    "role": "dead method allow: o2.bump(1); a[0].r.bump(o2.a) R10 reject -> R11 allow"
+  },
+  {
+    "name": "B9R11_owner_alive_kept",
+    "round": "B9R11",
+    "kind": "reject_kept",
+    "role": "owner alive kept: a[0].r.bump(p.b); let y=o.s.a reject (Rust E0503)"
+  },
+  {
+    "name": "B9R11_loop_borrowed_arg_kept",
+    "round": "B9R11",
+    "kind": "reject_kept",
+    "role": "loop borrowed arg kept: for { a[0].r.bump(p.b) } reject (Rust E0503)"
+  },
+  {
+    "name": "B9R11_loop_unrelated_holder_allow",
+    "round": "B9R11",
+    "kind": "allow",
+    "role": "loop unrelated holder allow: for { a[0].r.bump(o.i) }"
+  },
+  {
+    "name": "B9R11_active_shared_holder_fp_kept",
+    "round": "B9R11",
+    "kind": "reject_kept",
+    "role": "active shared holder FP kept: let x=&o; a[0].r.bump(o.i); let y=x.i reject (Rust allow; R12+)"
+  },
+  {
+    "name": "B9R11_X1_borrowed_arg_kept",
+    "round": "B9R11",
+    "kind": "reject_kept",
+    "role": "B9R11_X1_borrowed_arg_kept"
+  },
+  {
+    "name": "B9R11_X5_borrowed_mut_kept",
+    "round": "B9R11",
+    "kind": "reject_kept",
+    "role": "B9R11_X5_borrowed_mut_kept"
+  },
+  {
+    "name": "B9R11_mix_borrowed_unrelated_kept",
+    "round": "B9R11",
+    "kind": "reject_kept",
+    "role": "B9R11_mix_borrowed_unrelated_kept"
+  },
+  {
+    "name": "B9R11_AR3_same_field_kept",
+    "round": "B9R11",
+    "kind": "reject_kept",
+    "role": "AR3 kept: same-field &mut"
+  },
+  {
+    "name": "B9R11_D13_borrowed_root_index_kept",
+    "round": "B9R11",
+    "kind": "reject_kept",
+    "role": "B9R11_D13_borrowed_root_index_kept"
+  },
+  {
+    "name": "B9R11_G1_allow",
+    "round": "B9R11",
+    "kind": "allow",
+    "role": "G1 allow: a[0].r.bump(o.i)"
+  },
+  {
+    "name": "B9R11_G8b_allow",
+    "round": "B9R11",
+    "kind": "allow",
+    "role": "G8b allow: a[0].r.add_mut(&mut o2)"
+  },
+  {
+    "name": "B9R11_R9_G2_allow",
+    "round": "B9R11",
+    "kind": "allow",
+    "role": "R9 G2 allow: a[o.i].r.bump(a[0].r.b+1)"
+  },
+  {
+    "name": "B9R11_R7_X3_allow",
+    "round": "B9R11",
+    "kind": "allow",
+    "role": "R7 X3 allow: a[0].r.bump(a[0].r.b+1)"
+  },
+  {
+    "name": "B9R11_Vec_X3_kept",
+    "round": "B9R11",
+    "kind": "reject_kept",
+    "role": "Vec X3 kept (E0502)"
+  },
+  {
+    "name": "B9R11_A1_allow",
+    "round": "B9R11",
+    "kind": "allow",
+    "role": "R4 A1 allow: immutable w; w.r.a=9"
+  }
+]

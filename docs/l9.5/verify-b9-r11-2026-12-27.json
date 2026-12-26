@@ -1,0 +1,102 @@
+{
+  "schema": "man-verify-b9-r11-p34i/v1",
+  "at": "2026-12-27T02:37:12+0800",
+  "task": "task-100 (verify-release; P34 B9 R11-R20; R11 unit; P34i pending; R12-R20 pending)",
+  "status": "B9-R11 independently verified: dead-holder liveness FP closed (F_FN2/F_FN3/dead shared/dead method R10 reject -> R11 allow); owner alive/loop with live holder/active shared/X1/X5/mix/AR3/D13/Vec X3 kept reject; G1/G8b/R9 G2/R7 X3/A1/loop-unrelated allow; R10 2 diffs expected (F_FN2/dead shared); R9..R1/B8/B7 0 diff; Rust 19=8 reject+11 allow; gate ~807s/1873/CI 51987157446 success/backfill 59f09965 verified; borrow 141/141; R-12 11/11; no new IR; P34i pending; R12 WIP; no v56; no signoff/close",
+  "baseline": {
+    "B9_R10": {
+      "commit": "9131995e",
+      "build": "C:/tmp/b9-R10-target/debug/lanc.exe",
+      "sha256": "e6b209c1e1cee1647360c22184658017dc851937659004b69082d0b62d5c58d5"
+    },
+    "B9_R11": {
+      "commit": "25d6e991",
+      "build": "C:/tmp/b9-R11-target/debug/lanc.exe",
+      "sha256": "5da06da99380dcaf212d0d950e9dd2885baded39c0ec296176214eeb1932db76"
+    }
+  },
+  "probes": {
+    "count": 19,
+    "checks": "38/38 (B9R10/B9R11)",
+    "R11_fixed": "F_FN2 o=W(&mut p); a unrelated; a[0].r.bump(p.b) (NLL-dead holder); F_FN3 a[0].r.add_mut(&mut p); dead shared let x=&o; a[0].r.bump(o.i) (x unused); dead method o2.bump(1); a[0].r.bump(o2.a): R10 reject -> R11 allow (Rust allow)",
+    "reject_kept": "owner alive a[0].r.bump(p.b); let y=o.s.a (E0503); loop with o live after loop + a[0].r.bump(p.b) (E0503); active shared let x=&o; a[0].r.bump(o.i); let y=x.i (FP -> R12+; Rust allow); X1/X5/mix (p borrowed by a); AR3; D13 (E0503); Vec X3",
+    "allow": "G1 a[0].r.bump(o.i); G8b a[0].r.add_mut(&mut o2); R9 G2 a[o.i]; R7 X3; A1; loop unrelated a[0].r.bump(o.i)",
+    "regression": "R10 22 probes 2 diffs (F_FN2/dead shared reject->allow; expected R11 fixes); R9 22 0; R8 19 0; R7 20 0; R6 24 0; R5 23 0; R4 19 0; R3 19 0; R2 16 0; R1 22 0; B8 171 0; B7 old55/54/66 0 diff; R-12 11/11; borrow 141/141 (37.17s)"
+  },
+  "rust": {
+    "total": 19,
+    "reject": 8,
+    "allow": 11,
+    "note": "owner alive E0503; loop with o live after loop E0503; X1 E0503; X5 E0499; mix E0503; AR3 E0499; D13 E0503; Vec X3 E0502; F_FN2/F_FN3/dead shared/dead method allow; active shared allow; G1/G8b/R9 G2/R7 X3/A1/loop-unrelated allow"
+  },
+  "gate_ci_backfill_scope": {
+    "gate": "attempt1 PASS 02:05:59-02:19:26 (~807s; 1873 passed/0 failed/6 ignored/146 lines; QEMU 8/8; TOTAL 34/0; QUALITY GATE PASSED; evidence OK; verify did not rerun)",
+    "ci": {
+      "run": 51987157446,
+      "head": "25d6e991",
+      "status": "completed/success",
+      "only_ci": true,
+      "releases": 0
+    },
+    "backfill": {
+      "commit": "59f09965",
+      "files": 9,
+      "crates": 0,
+      "docs_only": true
+    },
+    "crates": "crates/l-mir/src/lower.rs +249/-45; crates/lanc/tests/borrow_soundness.rs +84/-14",
+    "fix_files": 12
+  },
+  "notes": [
+    "R11 PersistScan: persistent borrow holders + NLL-approx liveness (last_use/loop_used); array receivers use holder liveness; Vec still R10 upper bound",
+    "Probe corrections: initial loop probe (o dead; for { a[0].r.bump(p.b) }) is Rust-allowed and R11-allowed (not a reject); corrected to keep o live after loop -> reject (Rust E0503); R11 doc bound applies to live/loop-used holder",
+    "Probe corrections: X1/X5/mix/D13 need p borrowed by a (a=[W(&mut p),W(&mut p2)]); with a unrelated they are Rust-allowed",
+    "No new IR; no new FN; active shared holder FP -> R12+; loop-used holders conservative; holder path-level liveness (o.r dead/o.s live -> reject, Rust E0503)"
+  ],
+  "v55": {
+    "findings": 82,
+    "open": 7,
+    "open_p0": [
+      "IR-01",
+      "IR-02",
+      "IR-03"
+    ],
+    "open_p2": [
+      "IR-28",
+      "IR-29",
+      "IR-35",
+      "IR-38"
+    ],
+    "closed": 67,
+    "p0_closed": "44/41",
+    "b9": "11/40",
+    "b8_archived": "29/40",
+    "v56": "not predicted"
+  },
+  "verdict": {
+    "b9_r11": "PASS (dead-holder liveness FP closed; active shared FP -> R12+; no new IR; no new FN)",
+    "p34_batch": "R11 done; R12-R20 pending; P34i pending; P34 final after R20; no v56",
+    "signoff": false
+  },
+  "evidence": {
+    "docs": [
+      "docs/l9.5/verify-b9-r11-2026-12-27.{md,json}",
+      "docs/l9.5/verify-b9-r11-matrix-raw.json",
+      "docs/l9.5/verify-b9-r11-rust-results.json",
+      "docs/l9.5/verify-b9-r11-r12.json"
+    ],
+    "scripts": [
+      "scripts/verify-b9-r11-*",
+      "scripts/verify-b9-r11-cases/ (19)",
+      "scripts/verify-b9-r11-rust-cases/ (19)"
+    ],
+    "archive": "Man大文件/b9-r11-verify-2026-12-27/"
+  },
+  "limits": [
+    "B9-R11 only; P34i pending; R12-R20 pending; active shared holder FP -> R12+; no gate rerun; no signoff/close; no v56"
+  ],
+  "pending": [
+    "active shared holder FP -> R12+; loop-used holders conservative; P34i pending; B9-R12 WIP; R12-R20 pending; P34 final after R20",
+    "v55 unchanged (82/OPEN 7; P0 44/41); B9 11/40; B8 archived 29/40; C+4 frozen/C+5=A; no release/P0 no waiver/L2"
+  ]
+}
