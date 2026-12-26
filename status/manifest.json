@@ -1,6 +1,6 @@
 {
-  "stage": "**工作中（B8 R1–R40 重启；用户「重新开40轮」；B7 归档 29/40；B8 2/40（R2 自测完成/门/CI 待回填；R1 已收口）；IR-68/69/70/71/72 候选；v43 67/OPEN 7（P0 3；P2 4）；closed 52；FIXED 4/PARTIAL 4；P0 29/26 闭；R24–R28 批待 P30；不预判 v44）**；B8-R1：**IR-73 候选——`&mut` 引用参数多实参别名（R1/P16 拒；T1 `sh2(a,*a)` FP 修；T2/T3/T4 拒；R3/R4/R10/P15 允）；borrow 100；测试 1832；R-12 11/11；门 937.3s/1832；CI `51802269662` success + 回填 `99f4a573`**；B8 台账 `docs/l9.5/mainline-40-rounds-2026-12-25-b8.md`；B7 归档（R1–R29 收口；R30–R40 未跑）；用户新指令续接；D178 C+4 冻结/C+5=A；D185/D186；D180/GAP-35；repair task-63 完成 202c1efe；无发布/P0 不 waiver/L2；Gate-L 未过；1.0 未完成；B8-R2：**IR-74 候选**（闭包捕获含 &mut 聚合 WR/O/WR2 根窗口；C1/C2/C4/C7/C12 拒；C3/A4/A2/A3 允；R28 边界收口；borrow 101；测试 1833；R-12 11/11；门/CI 待回填）",
-  "updated_at": "2026-12-26T07:50:52+08:00",
+  "stage": "**工作中（B8 R1–R40 重启；用户「重新开40轮」；B7 归档 29/40；B8 2/40（R2 收口：门 802.1s/1833/CI `51867036438` success；R1 已收口）；IR-68/69/70/71/72 候选；v43 67/OPEN 7（P0 3；P2 4）；closed 52；FIXED 4/PARTIAL 4；P0 29/26 闭；R24–R28 批待 P30；不预判 v44）**；B8-R1：**IR-73 候选——`&mut` 引用参数多实参别名（R1/P16 拒；T1 `sh2(a,*a)` FP 修；T2/T3/T4 拒；R3/R4/R10/P15 允）；borrow 100；测试 1832；R-12 11/11；门 937.3s/1832；CI `51802269662` success + 回填 `99f4a573`**；B8 台账 `docs/l9.5/mainline-40-rounds-2026-12-25-b8.md`；B7 归档（R1–R29 收口；R30–R40 未跑）；用户新指令续接；D178 C+4 冻结/C+5=A；D185/D186；D180/GAP-35；repair task-63 完成 202c1efe；无发布/P0 不 waiver/L2；Gate-L 未过；1.0 未完成；B8-R2：**IR-74 候选**（闭包捕获含 &mut 聚合 WR/O/WR2 根窗口；C1/C2/C4/C7/C12 拒；C3/A4/A2/A3 允；R28 边界收口；borrow 101；测试 1833；R-12 11/11；门 802.1s/1833/CI `51867036438` success + 回填）",
+  "updated_at": "2026-12-26T08:07:00+08:00",
   "tests": 1833,
   "commit": "c5f02341",
   "release_status": "NO_RELEASED_VERSION（尚无任何已发布版本；当前开发主线=未来 1.0 本体；1.0 = Gate-L + 其余设计清单项（服务器线已删除 D108；其余无排除项；Xtensa Tier3 不入 must；D112 默认应用/白名单入 1.0；自研浏览器为后续新项、非既有清单排除）；1.0 是未来目标版本/内部验收名；Gate-L 未过；发布由用户决定）",
@@ -132,7 +132,7 @@
     "verify_r20_r24": "task-78 completed 7190cbfe (R19-R23 evidence); R24-R28 -> task-83 P30",
     "docs_r21_r24": "R23 batch fa028816 (v42); task-84 a4a82100 (v43/P29 closure; HTML 345,325/0c945b02; archive 26); R24-R28 task-84 next",
     "repair_install_update": "task-62/task-81 completed; GAP-35 OPEN",
-    "mainline": "B8 R2 self-test done (IR-74 candidate closure captured aggregate &mut; borrow 101; tests 1833); gate/CI pending; R1 closed; R24-R28 batch ready for P30; R3 next",
+    "mainline": "B8 R2 b190f221 gate 802.1s/1833 + CI 51867036438 success + backfill (IR-74 candidate; borrow 101); R3 next (R24-R28 batch ready for P30)",
     "verify_r24_r28": "task-83 pending (R24 WIP; P30)"
   },
   "b7": {
@@ -510,7 +510,7 @@
     "ledger": "docs/l9.5/mainline-40-rounds-2026-12-25-b8.md",
     "base_head": "2acacf4b",
     "r1_theme": "&mut ref param multi-arg alias FN (R1 two(a,a) / P16 f(a,a)); keep take(a,*a)/sh2(a,*a) allow; R30 candidate from R29",
-    "status": "B8 2/40=5%; R2 self-test done: IR-74 candidate closure captured aggregate with &mut (C1/C2/C4/C7/C12 reject; C3/A4/A2/A3 allow; borrow 101; tests 1833; gate/CI pending; unreviewed); R1 closed; R28 boundary closed; B7 archived 29/40; R24-R28 wait P30"
+    "status": "B8 2/40=5%; R2 b190f221 gate 802.1s/1833+CI 51867036438 success+backfill (IR-74 candidate closure captured aggregate &mut; borrow 101; tests 1833; unreviewed); R1 closed; R28 boundary closed; B7 archived 29/40; R24-R28 wait P30; R3 next"
   },
   "r1": {
     "commit": "d8227738",
@@ -526,15 +526,16 @@
     "backfill": "99f4a573"
   },
   "r2": {
-    "commit": "pending",
+    "commit": "b190f221",
     "candidate": "IR-74 (P0 candidate; wait Lead registration/P30)",
     "fix": "closure captured aggregate with &mut: agg_roots (WR/O/WR2) + env duplicate roots incl aggregates + captured q def Ref|Aggregate window",
     "test": "4 reject + 4 allow",
     "borrow": 101,
     "tests": 1833,
-    "gate": "pending",
-    "ci": "pending",
-    "review": "not independently reviewed",
-    "notes": "C1/C2/C4/C7/C12 reject; WR2 any root reject; C8/C11 hold; C3/A4/A2/A3 allow; R28 boundary closed; Vec<&mut> aggregate & shared aggregate not tracked; IR-68..73 candidates; R24-R28 wait P30"
+    "gate": "802.1s/1833/0/6/146+QEMU 8/8; TOTAL 34/0; PASS; docs warn=2",
+    "ci": "b190f221 run 51867036438 success (4/4; ci only)",
+    "review": "unreviewed",
+    "notes": "C1/C2/C4/C7/C12 reject; WR2 any root reject; C8/C11 hold; C3/A4/A2/A3 allow; R28 boundary closed; Vec<&mut> aggregate & shared aggregate not tracked; IR-68..73 candidates; R24-R28 wait P30",
+    "backfill": "same commit (gate+CI close)"
   }
 }

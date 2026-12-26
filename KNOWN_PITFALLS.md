@@ -165,7 +165,7 @@
 - **保持/允许**：C8/C11（捕获后再用 w）拒；C3/A4 调用后写根、A2 定义前写根、A3 w 未捕获调用后写根 允。
 - **坑**：① `roots_of` 对聚合返回多根（WR2），窗口任一命中即拒；② env 同根含临时 ref（`_x=ref mut z1`）与聚合 w；③ 聚合定义按语句顺序递归（内层先建）；④ `Vec<&mut T>` 聚合仍排除（R15 不捕获）；共享聚合不追；⑤ 计数：borrow 100→101、tests 1833、snapshot 1837/6/1831/1833、B2 101、manifest 1833。
 - **测试**：`closure_captured_aggregate_mut_root_rejected`（4 拒+4 允：C1/C2/C4/C7；C3/A4/A2/A3）；borrow 101/101；method_receiver 9/9；nll_driver 3/3；closure_owned_capture 7/7；checks 406/0/1；17 套件全绿；R-12 11/11（sha `AA8E7161…`）；示例 19 正确；clippy 通过；evidence OK。
-- **位置**：`crates/l-borrow/src/check.rs`（`check_closure_mut_capture` 扩聚合根）；`crates/lanc/tests/borrow_soundness.rs`；证据 `docs/l9.5/ir-74-r2-closure-captured-aggregate-mut-root-2026-12-26.md`；21 §460；B8 台账 R2。**IR-74 候选（B8-R2）待 Lead 登记/P30**；IR-68..73 候选；IR-63..67 CLOSED_BY_REVIEW（P29 `bfd6d234`；D214）；v43 67/OPEN 7（P0 3；P2 4）；closed 52；FIXED 4/PARTIAL 4；P0 29/26 闭；B8 2/40；R24–R28 批待 P30；不进 C+4。
+- **位置**：`crates/l-borrow/src/check.rs`（`check_closure_mut_capture` 扩聚合根）；`crates/lanc/tests/borrow_soundness.rs`；证据 `docs/l9.5/ir-74-r2-closure-captured-aggregate-mut-root-2026-12-26.md`；21 §460；B8 台账 R2。**IR-74 候选（B8-R2；`b190f221` 门 802.1s/1833/CI `51867036438` success/回填；待 Lead 登记/P30）**；IR-68..73 候选；IR-63..67 CLOSED_BY_REVIEW（P29 `bfd6d234`；D214）；v43 67/OPEN 7（P0 3；P2 4）；closed 52；FIXED 4/PARTIAL 4；P0 29/26 闭；B8 2/40；R24–R28 批待 P30；不进 C+4。
 
 ## P-224（B8-R1，新 P0 候选/IR-73 候选）：`&mut` 引用参数多实参别名未检（`two(a,a)` / `apply_mut` 内 `f(a,a)`）
 - **缺陷（FN；rustc E0499）**：R1 `fn g(a:&mut i64){ two(a,a) }`、P16 `apply_mut(f: fn(&mut i64,&mut i64), a:&mut i64){ f(a,a) }` 旧 exit 0；根因：引用参数无 holder 事实（`param_base` 只收被 `&mut *a` 重借用的参数）+ `facts.is_empty()` 早退使无 Ref 事实函数不跑调用点检查；B7-R29 试修回退（未分直接参数/局部 r、未处理 `*a` 读、未放宽早退）。
