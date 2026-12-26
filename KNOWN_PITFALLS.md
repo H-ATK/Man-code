@@ -166,7 +166,7 @@
 - **确认允**：TR1/TR2/TR5/TR10/TR11/TR12/TR13；既有 inherent 方法（R13/R14 T/M/H）；R8–R12 全部。
 - **坑**：① trait impl 方法名 `impl_*`（不是 `inherent_*`）；② 静态关联函数（无 self）不可享两阶段（ST1 仍拒）；③ 三处判定须同步改（预扫描/per-arg/pair），漏一处则 TR2（直接读实参）或 TR1（复合实参）仍误报；④ 计数：borrow 113→114、tests 1846、snapshot 1850/6/1844/1846、B2 114、manifest 1846。
 - **测试**：`trait_impl_method_two_phase_allowed`（4 允+4 拒：TR1/TR2/TR10/TR12；TR3/TR4/TR14/ST1）；borrow 114/114；method_receiver 9/9；nll_driver 3/3；closure_owned_capture 7/7；checks 406/0/1；17 套件全绿；R-12 11/11（sha `EA81AD1B…`）；示例 19 正确；clippy 通过；evidence OK。
-- **位置**：`crates/l-borrow/src/check.rs`（`is_method_name` + 三处判定）；`crates/lanc/tests/borrow_soundness.rs`；证据 `docs/l9.5/b8-r15-trait-impl-method-two-phase-2026-12-26.md`；21 §473；B8 台账 R15。**R15 为 R27/R13 边界收口（FP 修复；不新增 P0/IR）**；IR-68..77 候选；IR-63..67 CLOSED_BY_REVIEW（P29 `bfd6d234`；D214）；v43 67/OPEN 7（P0 3；P2 4）；closed 52；FIXED 4/PARTIAL 4；P0 29/26 闭；B8 15/40；R24–R28 批待 P30；不进 C+4。
+- **位置**：`crates/l-borrow/src/check.rs`（`is_method_name` + 三处判定）；`crates/lanc/tests/borrow_soundness.rs`；证据 `docs/l9.5/b8-r15-trait-impl-method-two-phase-2026-12-26.md`；21 §473；B8 台账 R15。**R15 为 R27/R13 边界收口（FP 修复；不新增 P0/IR；`46b7bf14` 门 893.3s/1846/CI `51905779713` success/回填）**；IR-68..77 候选；IR-63..67 CLOSED_BY_REVIEW（P29 `bfd6d234`；D214）；v43 67/OPEN 7（P0 3；P2 4）；closed 52；FIXED 4/PARTIAL 4；P0 29/26 闭；B8 15/40；R24–R28 批待 P30；不进 C+4。
 
 ## P-237（B8-R14，R13 边界收口——FP 修复；不新增 P0/IR）：方法接收者两阶段「保留」创建与共享借用
 - **缺陷（FP；Rust 允）**：方法接收者保留创建（`_t = ref mut p`）可与共享借用共存（共享借用在调用激活前结束）：X3 `let r=&p; p.bump(r.b)`、X5 `...; p.bump(r.b); let x=p.a`、X6 两个共享 `p.bump(r.b + s.a)`、X11 `r=&s; s.a.bump(r.a.b)`、X20 `p.bump2(r.b, r.a)`、X21 循环内局部共享 `while { let r=&p; p.bump(r.b) }` 旧 exit 1（`&p` 与 `&mut p` 冲突；R13 只处理了保留窗口读检查，接收者临时创建点仍直接 Mut/Shared 冲突）。
