@@ -8795,8 +8795,37 @@ impl<'a> FnBuilder<'a> {
                                 .projections
                                 .iter()
                                 .any(|p| matches!(p, Projection::Index { .. }));
-                            if !place.projections.is_empty() && !(crosses_elem && !args.is_empty())
-                            {
+                            // B8-R28：元素接收者 + 实参时，若**全部实参都是纯标量字面量/常量/标量局部**
+                            //（Int/Float/Bool/Char 类型；不含字段读/二元/借用/引用局部）→ 实参不涉任何根
+                            // 借用 → 自动重借用安全，允许（R25/R26 保守 FP：`v[0].r.bump(1)`、`v[0].r.bump(z1)`、
+                            // `a[0].r.bump(1)`、`a[0].r.bump(k2)` → 允；rustc 允）；否则（Field/Binary/Unary/
+                            // 引用局部等，如 `bump(p.b)`/`bump(v[0].r.b+1)`/`add_mut(&mut p)`）仍保守不自动重借用
+                            // → 拒（消 FN）。X3/X4（自读/借同元素）仍保守 FP（R29+：真正根解析/实参分析）。
+                            let scalar_ty = |ty: Option<l_types::TyId>| -> bool {
+                                ty.is_some_and(|t| {
+                                    matches!(
+                                        self.types.data(t),
+                                        l_types::TyData::Int { .. }
+                                            | l_types::TyData::Float { .. }
+                                            | l_types::TyData::Bool
+                                            | l_types::TyData::Char
+                                    )
+                                })
+                            };
+                            let elem_args_safe = args.iter().all(|a| {
+                                matches!(
+                                    a.kind,
+                                    HirExprKind::Int { .. }
+                                        | HirExprKind::Float { .. }
+                                        | HirExprKind::Char(_)
+                                        | HirExprKind::Bool(_)
+                                        | HirExprKind::Local(_)
+                                        | HirExprKind::Const(_)
+                                ) && scalar_ty(a.ty)
+                            });
+                            let elem_args_conflict =
+                                crosses_elem && !args.is_empty() && !elem_args_safe;
+                            if !place.projections.is_empty() && !elem_args_conflict {
                                 place.projections.push(Projection::Deref { ty: self_ty });
                                 let tmp = self.new_live_temp(recv_ty);
                                 self.stmt_dead.push(tmp);

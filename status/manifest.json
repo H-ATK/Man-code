@@ -1,7 +1,7 @@
 {
   "stage": "**工作中（D219 恢复；D231）**；**v49：79/OPEN 7（P0 3：IR-01/02/03；P2 4；closed 64；P0 41/38）**；**IR-78/IR-79 CLOSED_BY_REVIEW；X3/X4 区分：Vec 非 FP、array FP、Z3/Z4 FP→R28+**；**B8 27/40=67.5%（R1–R27；R27 收口 `cccdeabd`；门 1110.5s/1859；CI `51944234368` success；borrow 127；R28 WIP）**；**P32=B8 R22–R31**（R22–R27 已复核/verify；R28–R31 待；P32 终稿待齐）；docs 下一批 R27 收口/P32e/verify/X3/X4/R28；repair 待命；C+4 冻结/C+5=A；GAP-35 OPEN；无发布/P0 不 waiver/L2；Gate-L 未过；1.0 未完成",
-  "updated_at": "2026-12-26T20:30:00+08:00",
-  "tests": 1859,
+  "updated_at": "2026-12-26T20:21:57+08:00",
+  "tests": 1860,
   "commit": "c5f02341",
   "release_status": "NO_RELEASED_VERSION（尚无任何已发布版本；当前开发主线=未来 1.0 本体；1.0 = Gate-L + 其余设计清单项（服务器线已删除 D108；其余无排除项；Xtensa Tier3 不入 must；D112 默认应用/白名单入 1.0；自研浏览器为后续新项、非既有清单排除）；1.0 是未来目标版本/内部验收名；Gate-L 未过；发布由用户决定）",
   "release_policy": {
@@ -127,7 +127,7 @@
     "p32_verify": "task-91 in_progress; R22-R27 verified (ac7b6276); R28-R31 pending; X3/X4 distinction; no v50",
     "p31_docs": "P31/v45 + P30/v44 + tutorial v0.3.2; docs task-87/84 WIP; wait lock window",
     "repair_portable": "task-88 completed (0a999265+58256df1); independent verify task-89 completed d89db2aa: 157/0, 25/0, 19/0, F2P 58/99, manual 5/5; GAP-35 OPEN (real zip/clean VM/editor/runtime edges unverified); docs next batch sync; no close",
-    "mainline": "B8 R27 eae13d3c gate 1110.5s/1859 + CI 51944234368 success + backfill (struct/tuple-field Vec element ref-field read FP fix; A10 D230 correction; borrow 127; tests 1859); R28 next (X3/X4/Z3/Z4 root resolution or boundaries); IR-78/IR-79 CLOSED_BY_REVIEW; v49 79/OPEN 7; P32 R22-R26 reviewed/verified; R27 pending; no v50 prediction",
+    "mainline": "B8 R28 self-test done (element receiver scalar/literal args Z3/Z4 FP closure; D231 Vec X3/X4 non-FP, array X3/X4 FP; borrow 128; tests 1860); gate/CI pending; R29 next (array X3/X4 or boundaries); IR-78/IR-79 CLOSED_BY_REVIEW; v49 79/OPEN 7; P32 R22-R27 reviewed/verified; R28-R31 pending; no v50 prediction",
     "docs_r21_r24": "task-87 21e3bdf9; next batch R27 closure/P32e/verify/X3-X4 correction/R28; tutorial unchanged; wait window; no v50"
   },
   "b7": {
@@ -478,19 +478,23 @@
     "ci": "eae13d3c run 51944234368 success (4/4; ci only)",
     "review": "unreviewed (P32c pending R27)",
     "a10_correction": "D230: A10 if-cond branch allowed in both R25/R26 (0->0); actual R25 reject->R26 allow = A1-A4 + plain-field/A10b; R27 no A10 change",
-    "ir": "IR-78/IR-79 CLOSED_BY_REVIEW (D227/D230; not reopened); X3/X4/Z3/Z4 conservative FP -> R28+",
+    "ir": "IR-78/IR-79 CLOSED_BY_REVIEW (D227/D230; not reopened); D231: Vec X3/X4 NOT FP (Rust E0502/E0499; Man reject matches); array X3/X4 FP; Z3/Z4 FP -> R28 (fixed in R28); array X3/X4 -> R29+",
     "notes": "P1/P2/P3/P4/P6/P8/P9 allow; P5/P7 reject; O5-O9 reject; v49 79/OPEN 7; P32 R22-R26 reviewed/verified; R27-R31 pending",
     "backfill": "same commit (gate+CI close) + later close commit"
   },
   "r28": {
-    "commit": "16162997",
-    "candidate": "IR-72 (P0 candidate; wait Lead registration/P30)",
-    "gate": "939.2s/1830/0/6/146+QEMU8/8",
-    "ci": "51794124338 success (4/4; ci only); backfill this commit",
-    "borrow": 98,
-    "tests": 1830,
-    "review": "unreviewed",
-    "notes": "N6/N7/N10/N13 hold; N5/N9/N8/N12 allow; captured aggregate with &mut root write not tracked; escape window approximation"
+    "commit": "pending",
+    "kind": "element receiver + pure scalar/literal args FP closure (Z3/Z4) + D231 X3/X4 distinction (no new IR)",
+    "fix": "lower.rs R21: elem receiver (Index) + args: allow auto-reborrow iff all args are scalar literal/const/scalar local (Int/Float/Char/Bool/Local/Const + scalar type); else conservative reject",
+    "test": "10 allow + 11 reject",
+    "borrow": 128,
+    "tests": 1860,
+    "gate": "pending",
+    "ci": "pending",
+    "review": "not independently reviewed (P32 = B8 R22-R31; R28-R31 pending; P32 final pending)",
+    "d231": "Vec X3/X4 NOT FP (Rust E0502/E0499); array X3/X4 FP -> R29+; Z3/Z4 fixed (allow)",
+    "ir": "IR-78/IR-79 CLOSED_BY_REVIEW (not reopened)",
+    "notes": "VZ1-VZ7/AZ1-AZ3 allow; X1/X2/X5/X6/X7 reject; Vec X3/X4 reject non-FP; array X3/X4 reject FP; v49 79/OPEN 7; P32 R22-R27 reviewed/verified; R28-R31 pending"
   },
   "r29": {
     "commit": "8275d8d7",
@@ -505,10 +509,10 @@
     "notes": "P1/P3/P9/P13/P15 allow; P2/P4/P5/P11/P14 hold; P12 allow"
   },
   "b8": {
-    "rounds_done": 27,
+    "rounds_done": 28,
     "rounds_total": 40,
-    "current_round": 28,
-    "state": "R1-R27 closed (27/40=67.5%); R27 eae13d3c/backfill cccdeabd; gate 1110.5s/1859; CI 51944234368 success; borrow 127; tests 1859; R28 WIP; R29-R31 pending; P32 R22-R31; IR-78/79 CLOSED; v49; no v50"
+    "current_round": 29,
+    "state": "R1-R28 closed (28/40=70%); R28 (pending gate) element receiver + pure scalar/literal args FP closure (Z3/Z4 allow; borrow 128; tests 1860; unreviewed) + D231 X3/X4 distinction (Vec non-FP; array FP -> R29+); IR-78/IR-79 CLOSED_BY_REVIEW; v49 79/OPEN 7; P31 closed; P32=B8 R22-R31 (R22-R27 reviewed/verified; R28-R31 pending; P32 final pending); R29-R40 resumed"
   },
   "r1": {
     "commit": "d8227738",

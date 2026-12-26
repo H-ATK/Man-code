@@ -6247,7 +6247,8 @@ fn vec_elem_ref_field_read_allowed() {
 /// p/q（r→p、s→q）并按 v 被借/根读判冲突，或对实参只含标量/无关局部时允许；本轮不以 FN 换 FP 之外的削弱。
 /// 更正（D226/P32c/verify `06c64e2c`）：W1/W2/B4/D5 **不是 FP**——真实读（`let x = p.b`）rustc 报 E0503 拒，
 /// 先前“rustc 允”源于 `let _ = p.b` 探针不构成读；Man 拒与 rustc 一致；R25 不改允（否则新 FN）；本轮只收口 IR-78。
-/// 残留 FP 候选（R26）：Vec 元素/字段引用接收者带实参的保守拒（Z3/Z4 等）；真正根解析待后续。
+/// 残留（R26→R28）：Vec 元素接收者 + 实参；**Z3/Z4（字面量/纯标量局部）R28 已允（rustc 允）**；根/字段/借用实参
+///（X1–X7）仍保守拒；X3/X4（Vec 自读/借同元素）Rust E0502/E0499 非 FP（D231）；真正根解析/实参分析待后续。
 ///
 /// 边界：仅 Vec 元素接收者（投影含 `Field "ptr"`）+ 有实参 → 保守拒；零实参/结构体字段接收者不变；跨分支保守。
 #[test]
@@ -6301,7 +6302,7 @@ fn vec_elem_receiver_ir78_conservative() {
             "    let w: W25 = W25(&mut p, &mut q)\n    let z: i64 = w.r.bump(1i64)\n    return z\n",
         ),
     );
-    // 拒：IR-78 X1–X8；嵌套 Z11；保守 FP Z3/Z4；结构体根实参 Z6
+    // 拒：IR-78 X1–X8；嵌套 Z11；结构体根实参 Z6（Z3/Z4 于 R28 改允，见下）
     rej(
         "b8r25_x1_vec_recv_root_arg_rejected",
         &mk("    let z: i64 = v[0].r.bump(p.b)\n    return z\n"),
@@ -6335,12 +6336,13 @@ fn vec_elem_receiver_ir78_conservative() {
         &mk("    let z: i64 = v[0].r.bump(p.b)\n    let y: i64 = v[0].s.b\n    return z + y\n"),
     );
     rej("b8r25_z11_nested_vec_recv_arg_rejected", &mk("    let mut vv: Vec<Vec<W25>> = vec_new()\n    let mut v2: Vec<W25> = vec_new()\n    vec_push(v2, W25(&mut p, &mut q))\n    vec_push(vv, v2)\n    let z: i64 = vv[0][0].r.bump(p.b)\n    return z\n"));
-    rej(
-        "b8r25_z3_literal_arg_conservative_rejected",
+    // B8-R28：Z3/Z4（Vec 接收者 + 字面量/纯标量局部实参；实参不涉根）→ 允（rustc 允；R25 保守 FP 已修）
+    acc(
+        "b8r25_z3_literal_arg_allowed_r28",
         &mk("    let z: i64 = v[0].r.bump(1i64)\n    return z\n"),
     );
-    rej(
-        "b8r25_z4_unrelated_arg_conservative_rejected",
+    acc(
+        "b8r25_z4_unrelated_arg_allowed_r28",
         &mk("    let mut z1: i64 = 7i64\n    let z: i64 = v[0].r.bump(z1)\n    return z\n"),
     );
     rej(
@@ -6444,8 +6446,8 @@ fn array_ref_field_read_allowed() {
 /// R25 的保守条件只覆盖 Vec 的 `Field "ptr"`，数组 `a[0]`（`Index` 投影）未覆盖 → R21–R25 有实参时 Man 允而
 /// rustc 拒：X1 `a[0].r.bump(p.b)`、X2 `...q.b`、X5 `a[0].r.add_mut(&mut p)`、X6 `...&mut q`、X7 `...p.a`
 /// （E0503/E0499）；修：`lower.rs` R21 条件扩展为「接收者路径含 `Index`（Vec/数组元素）」+ 有实参 → 不自动
-/// 重借用 → 拒（X1/X2/X5/X6/X7 拒）；X3/X4（rustc 允）与 Z3/Z4（字面量/标量实参；rustc 允）同成**保守 FP**
-/// （R27 候选；真正根解析或实参分析）；零实参 `a[0].r.bump0()` 仍允（Z1/Z2；rustc 允）；结构体字段接收者
+/// 重借用 → 拒（X1/X2/X5/X6/X7 拒）；**Z3/Z4（字面量/纯标量局部实参）R28 已允**；**array X3/X4（rustc 允）仍为
+/// 保守 FP（R29+）**；零实参 `a[0].r.bump0()` 仍允（Z1/Z2；rustc 允）；结构体字段接收者
 /// `w.r.bump(..)` 保持 R21（w 允 / 根实参拒）；嵌套 `vv[0][0]`/`o.arr[0]` 亦覆盖。
 #[test]
 fn array_elem_receiver_ir79_conservative() {
@@ -6509,12 +6511,13 @@ fn array_elem_receiver_ir79_conservative() {
         "b8r26_ir79_x7_array_recv_arg_read_rejected",
         &mk("    let z: i64 = a[0].r.bump(p.a)\n    return z\n"),
     );
-    rej(
-        "b8r26_ir79_z3_array_literal_fp_rejected",
+    // B8-R28：array Z3/Z4（字面量/纯标量局部实参；不涉根）→ 允（rustc 允；R26 保守 FP 已修）
+    acc(
+        "b8r26_ir79_z3_array_literal_allowed_r28",
         &mk("    let z: i64 = a[0].r.bump(1i64)\n    return z\n"),
     );
-    rej(
-        "b8r26_ir79_z4_array_unrelated_arg_fp_rejected",
+    acc(
+        "b8r26_ir79_z4_array_unrelated_arg_allowed_r28",
         &mk("    let mut k2: i64 = 7i64\n    let z: i64 = a[0].r.bump(k2)\n    return z\n"),
     );
     rej(
@@ -6540,7 +6543,7 @@ fn array_elem_receiver_ir79_conservative() {
 /// （根在前）；静态数组 O2/O3/O4 保持；Vec 裸 R1–R10 / 数组 A1–A11 / 结构体 W 保持（回归）。
 ///
 /// 边界：仅 Vec 元素读（含结构体/元组/嵌套字段）；o 后续仍用不剥离；根在前仍拒；动态下标保守；跨分支保守；
-/// **X3/X4/Z3/Z4 保守 FP 仍待 R28+（IR-79 CLOSED_BY_REVIEW；D230）**；IR-78/IR-79 不重开。
+/// Z3/Z4 于 R28 已允（rustc 允）；**array X3/X4 保守 FP 仍待 R29+**；**Vec X3/X4 非 FP（Rust E0502/E0499；D231）**；IR-78/IR-79 不重开。
 #[test]
 fn struct_field_vec_ref_field_read_allowed() {
     let rej = |name: &str, src: &str| {
@@ -6597,5 +6600,129 @@ fn struct_field_vec_ref_field_read_allowed() {
     rej(
         "b8r27_struct_vec_root_first_rejected",
         &mk("    let x: i64 = p.b + o.v[0].r.b\n    return x\n"),
+    );
+}
+
+// ---------------------------------------------------------------- B8-R28：元素接收者 + 纯标量/字面量实参（Z3/Z4 FP 收口；Vec/数组 X3/X4 区分）
+/// B8-R28（B8 第二十八轮；B8-R27 `eae13d3c` 代码；rustc 1.100.1 对照；**D231 X3/X4 区分**）：Vec/数组元素
+/// `&mut` 引用字段方法接收者带实参时，R25/R26 保守一律拒（消 IR-78/IR-79 FN）；但**实参为纯标量字面量/
+/// 常量/标量局部**（Int/Float/Bool/Char；不含字段读/二元/借用/引用局部）时实参不涉任何根借用 → 自动重借用
+/// 安全（rustc 允）：Z3 `v[0].r.bump(1)`、Z4 `v[0].r.bump(z1)`、`v[0].r.bump(C1)`、`v[0].r.add(1,2)`；
+/// 数组 Z3 `a[0].r.bump(1)`、Z4 `a[0].r.bump(k2)`；标量后读 v/根/写根（VZ5/VZ6/VZ7、AZ3）允。
+/// 修（`crates/l-mir/src/lower.rs` R21）：元素接收者（路径含 Index）+ 实参时，若**全部实参**为标量字面量/
+/// 常量/标量局部 → 自动重借用（允）；否则（Field/Binary/Unary/引用局部）仍保守不自动重借用 → 拒。
+/// 保持拒（rustc 拒 / 非 FP）：X1 `v[0].r.bump(p.b)`、X2 `...q.b`、X5 `add_mut(&mut p)`、X6 `...&mut q`、
+/// X7 `...p.a`（E0503/E0499）；**Vec X3 `v[0].r.bump(v[0].r.b+1)`（E0502）、Vec X4 `v[0].r.add_mut(&mut *v[0].s)`
+/// （E0499）非 FP（D231：Man 拒与 rustc 一致）**；array X1/X2/X5/X6/X7 同拒。
+/// 仍为保守 FP（R29+）：**array X3 `a[0].r.bump(a[0].r.b+1)`、array X4 `a[0].r.add_mut(&mut *a[0].s)`**
+/// （rustc 允、Man 拒；自读/借同元素；真正根解析/实参分析待后续）。
+/// 边界：仅纯标量字面量/常量/标量局部实参放行；其余实参保守拒；零实参允；结构体接收者不变；嵌套同；
+/// 跨分支保守；IR-78/IR-79 保持 CLOSED_BY_REVIEW（不重开）；Vec X3/X4 非 FP（D231）。
+#[test]
+fn elem_receiver_scalar_args_allowed() {
+    let rej = |name: &str, src: &str| {
+        let s = format!("{HEADER}\n{src}");
+        let (ok, err) = check(name, &s);
+        assert!(!ok, "[{name}] 应被拒绝：\n{s}");
+        assert!(
+            err.contains("E-BORROW-CONFLICT") || err.contains("E-MOVE"),
+            "[{name}] 应含 E-BORROW-CONFLICT/E-MOVE：{err}"
+        );
+    };
+    let acc = |name: &str, src: &str| {
+        let s = format!("{HEADER}\n{src}");
+        let (ok, err) = check(name, &s);
+        assert!(ok, "[{name}] 不应被拒绝：{err}\n{s}");
+    };
+    let st = "const C28: i64 = 3i64\nstruct P28 {\n    a: i64,\n    b: i64\n}\nimpl P28 {\n    fn bump(&mut self, k: i64) i64 {\n        self.a += k\n        return self.a\n    }\n    fn add(&mut self, x: i64, y: i64) i64 {\n        self.a += x + y\n        return self.a\n    }\n    fn add_mut(&mut self, o: &mut P28) i64 {\n        self.a += o.b\n        return self.a\n    }\n}\nstruct W28 {\n    r: &mut P28,\n    s: &mut P28\n}\n";
+    let mkv = |body: &str| {
+        format!("{st}fn main() i64 {{\n    let mut p: P28 = P28(1i64, 2i64)\n    let mut q: P28 = P28(3i64, 4i64)\n    let mut v: Vec<W28> = vec_new()\n    vec_push(v, W28(&mut p, &mut q))\n{body}}}\n")
+    };
+    let mka = |body: &str| {
+        format!("{st}fn main() i64 {{\n    let mut p: P28 = P28(1i64, 2i64)\n    let mut q: P28 = P28(3i64, 4i64)\n    let a: [W28; 1] = [W28(&mut p, &mut q)]\n{body}}}\n")
+    };
+    acc(
+        "b8r28_vec_literal_arg_allowed",
+        &mkv("    let z: i64 = v[0].r.bump(1i64)\n    return z\n"),
+    );
+    acc(
+        "b8r28_vec_scalar_local_arg_allowed",
+        &mkv("    let mut z1: i64 = 7i64\n    let z: i64 = v[0].r.bump(z1)\n    return z\n"),
+    );
+    acc(
+        "b8r28_vec_const_arg_allowed",
+        &mkv("    let z: i64 = v[0].r.bump(C28)\n    return z\n"),
+    );
+    acc(
+        "b8r28_vec_two_scalar_args_allowed",
+        &mkv("    let z: i64 = v[0].r.add(1i64, 2i64)\n    return z\n"),
+    );
+    acc(
+        "b8r28_vec_scalar_arg_then_v_allowed",
+        &mkv("    let z: i64 = v[0].r.bump(1i64)\n    let y: i64 = v[0].s.b\n    return z + y\n"),
+    );
+    acc(
+        "b8r28_vec_scalar_arg_then_root_allowed",
+        &mkv("    let z: i64 = v[0].r.bump(1i64)\n    let y: i64 = p.b\n    return z + y\n"),
+    );
+    acc(
+        "b8r28_vec_scalar_arg_then_write_root_allowed",
+        &mkv("    let z: i64 = v[0].r.bump(1i64)\n    p.b = 5i64\n    return z + p.b\n"),
+    );
+    acc(
+        "b8r28_array_literal_arg_allowed",
+        &mka("    let z: i64 = a[0].r.bump(1i64)\n    return z\n"),
+    );
+    acc(
+        "b8r28_array_scalar_local_arg_allowed",
+        &mka("    let mut k2: i64 = 7i64\n    let z: i64 = a[0].r.bump(k2)\n    return z\n"),
+    );
+    acc(
+        "b8r28_array_scalar_arg_then_root_allowed",
+        &mka("    let z: i64 = a[0].r.bump(1i64)\n    let y: i64 = p.b\n    return z + y\n"),
+    );
+    rej(
+        "b8r28_vec_root_arg_rejected",
+        &mkv("    let z: i64 = v[0].r.bump(p.b)\n    return z\n"),
+    );
+    rej(
+        "b8r28_vec_other_root_arg_rejected",
+        &mkv("    let z: i64 = v[0].r.bump(q.b)\n    return z\n"),
+    );
+    rej(
+        "b8r28_vec_mut_root_arg_rejected",
+        &mkv("    let z: i64 = v[0].r.add_mut(&mut p)\n    return z\n"),
+    );
+    rej(
+        "b8r28_vec_mut_q_arg_rejected",
+        &mkv("    let z: i64 = v[0].r.add_mut(&mut q)\n    return z\n"),
+    );
+    rej(
+        "b8r28_vec_arg_read_root_rejected",
+        &mkv("    let z: i64 = v[0].r.bump(p.a)\n    return z\n"),
+    );
+    rej(
+        "b8r28_vec_x3_self_read_rejected_nonfp",
+        &mkv("    let z: i64 = v[0].r.bump(v[0].r.b + 1i64)\n    return z\n"),
+    );
+    rej(
+        "b8r28_vec_x4_mut_s_rejected_nonfp",
+        &mkv("    let z: i64 = v[0].r.add_mut(&mut *v[0].s)\n    return z\n"),
+    );
+    rej(
+        "b8r28_array_root_arg_rejected",
+        &mka("    let z: i64 = a[0].r.bump(p.b)\n    return z\n"),
+    );
+    rej(
+        "b8r28_array_mut_root_arg_rejected",
+        &mka("    let z: i64 = a[0].r.add_mut(&mut p)\n    return z\n"),
+    );
+    rej(
+        "b8r28_array_x3_self_read_rejected_fp",
+        &mka("    let z: i64 = a[0].r.bump(a[0].r.b + 1i64)\n    return z\n"),
+    );
+    rej(
+        "b8r28_array_x4_mut_s_rejected_fp",
+        &mka("    let z: i64 = a[0].r.add_mut(&mut *a[0].s)\n    return z\n"),
     );
 }
