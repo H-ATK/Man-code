@@ -1,6 +1,6 @@
 {
   "stage": "**工作中（D242；goal active/armed 自动续跑 B9 R1–R40）**；**B9 4/40（B9-R4 收口/复核/verify；B9-R5 WIP `8275f102` 门运行中；B9-R5 发现 IR-81）**；**v52：81/OPEN 8（P0 4：IR-01/02/03/81；P2 4；closed 65；P0 43/39）**；**IR-78/79/80 CLOSED；IR-81 [P0] OPEN（经共享引用调 `&mut self`/写 `&mut` 字段 FN；D1/E1/E3b/F1/F6/E2/E3 B9-R4 允→R5 拒；behind_shared_ref 保守收口；R6+ 根解析；未关闭）**；**array X3/X4 FP→B9-R6+；Vec X3/X4 非 FP**；**B8 归档 29/40（P32 归档完成 R22–R29；R30–R31 未跑）**；**P33=B9 R1–R10**（R1–R4 复核/verify；R5 待；R6–R10 待）；docs task-96；repair 待命；C+4 冻结/C+5=A；GAP-35 OPEN；无发布/P0 不 waiver/L2；Gate-L 未过；1.0 未完成",
-  "updated_at": "2026-12-27T00:00:00+08:00",
+  "updated_at": "2026-12-26T23:55:28+08:00",
   "tests": 1866,
   "commit": "c5f02341",
   "release_status": "NO_RELEASED_VERSION（尚无任何已发布版本；当前开发主线=未来 1.0 本体；1.0 = Gate-L + 其余设计清单项（服务器线已删除 D108；其余无排除项；Xtensa Tier3 不入 must；D112 默认应用/白名单入 1.0；自研浏览器为后续新项、非既有清单排除）；1.0 是未来目标版本/内部验收名；Gate-L 未过；发布由用户决定）",
@@ -128,7 +128,7 @@
     "p32_verify": "task-91 completed (P32 B8 R22-R29 archive; verify f1df908c; R29 verify 36/36; R30-R31 not run)",
     "p31_docs": "P31/v45 + P30/v44 + tutorial v0.3.2; docs task-87/84 WIP; wait lock window",
     "repair_portable": "task-88 completed (0a999265+58256df1); independent verify task-89 completed d89db2aa: 157/0, 25/0, 19/0, F2P 58/99, manual 5/5; GAP-35 OPEN (real zip/clean VM/editor/runtime edges unverified); docs next batch sync; no close",
-    "mainline": "B9-R5 self-test done (NEW P0 candidate IR-81 shared-ref mutation via &mut field; behind_shared_ref/vec_index_immutable conservative closure; borrow 134; tests 1866); gate/CI pending; B9 5/40; IR-81 report Lead; array X3/X4 still FP; R6 next; goal active/armed",
+    "mainline": "B9-R5 closed (8275f102 gate 791.0s/1866 + CI 51969817624 success + backfill): IR-81 [P0] OPEN (D242; shared-ref mutation via &mut field; conservative closure; R6+ root resolution); B9 5/40; IR-78/79/80 CLOSED_BY_REVIEW; array X3/X4 still FP; R6 next; goal active/armed",
     "docs_r21_r24": "task-87 1c62c5d4; PAUSED D233; next batch R29 closure/verify/P32 pause note after resume; tutorial unchanged",
     "p33_independent": "task-92 in_progress; P33a R1..P33d R4 reviewed; P33e R5 pending (IR-81); R6-R10 pending; no v53",
     "p33_verify": "task-93 in_progress; B9-R1/R2/R3/R4 verified; R5 verify pending; IR-81; R6-R10; no v53",
@@ -869,8 +869,8 @@
   "b9": {
     "rounds_done": 5,
     "rounds_total": 40,
-    "current_round": 5,
-    "state": "B9-R4 closed 4/40; B9-R5 WIP 8275f102 gate running 23:42- (not closed); IR-81 OPEN; array X3/X4 FP -> B9-R6+; R6-R40 pending; P33 R1-R10; v52; no v53; auto-continue active",
+    "current_round": 6,
+    "state": "B9-R5 closed (gate 791.0s/1866; CI 51969817624 success 4/4; backfill 8275f102): IR-81 [P0] OPEN (D242; B9-R5 discovery: mutation through shared ref via &mut field: method s.r.bump / &mut &W assign / &Vec or immut Vec param method; behind_shared_ref/vec_index_immutable conservative closure; D1/E1/E3b/F1/F6/E2/E3 old allow -> reject; D2/D3/D4/E4/E5/E6/E7/E8/F3/F4/F5 remain allow; R6+ root resolution; not closed); borrow 134; tests 1866; unreviewed; IR-78/79/80 CLOSED_BY_REVIEW; array X3/X4 still FP -> B9-R6+; v52 81/OPEN 8 (P0 4: IR-01/02/03/81; P2 4; closed 65; P0 43/39); B9 5/40; B8/P32 archived R22-R29; P33=B9 R1-R10 (R1-R4 reviewed/verified; R5 pending; R6-R10 pending)",
     "started_at": "2026-12-26T21:1x+08:00",
     "r1": {
       "commit": "f2b1c0c0",
@@ -921,7 +921,11 @@
       "commit": "8275f102",
       "kind": "shared-ref &mut self/field write FN (IR-81); behind_shared_ref/vec_index_immutable conservative fix",
       "status": "WIP; gate running; no backfill; not closed",
-      "ir81": "OPEN P0; D1/E1/E3b/F6/F1/E2/E3 B9-R4 allow FN -> R5 reject; Rust E0596/E0594; tests 8+6; borrow 134/1866; no other new P0"
+      "ir81": "OPEN P0; D1/E1/E3b/F6/F1/E2/E3 B9-R4 allow FN -> R5 reject; Rust E0596/E0594; tests 8+6; borrow 134/1866; no other new P0",
+      "gate": "791.0s/1866/0/6/146+QEMU 8/8; TOTAL 34/0; PASS; docs warn=2; open HEAD 8275f102; D242 docs-only during/after gate",
+      "ci": "8275f102 run 51969817624 success (4/4; ci only)",
+      "backfill": "same commit (gate+CI close) + later close commit",
+      "new_p0_candidate": "IR-81 [P0] OPEN (D242; shared-ref mutation via &mut field; B9-R5 conservative closure; R6+ root resolution; not closed)"
     }
   },
   "goal": {

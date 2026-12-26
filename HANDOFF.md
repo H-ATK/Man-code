@@ -16,7 +16,7 @@
 > **2026-12-26 21:55 用户「恢复」→ D235**：新 goal active/armed 自动续跑 **B9 R1–R40**（B9-R1 已收口 1/40；`f2b1c0c0`/回填 `ed41b771`；门 943.3s/1862；CI `51953235872` success；borrow 130；**B9-R2 WIP**）；B8 归档 29/40（R30–R40 未跑）；P32 归档 R22–R29（R29 verify 待）；P33 task-92/93/94 启动；v49 不变；不预判 v50；GAP-35 OPEN；不发布/P0 不 waiver/L2。
 
 
-> **用户 2026-12-26 21:1x**：「先清除后台准备好的待发送目标轮次。然后重新开40轮并每轮结束后自动继续下一轮。就是说重新从第一轮开始跑。跑40轮。继续」→ **D234：B8 归档于 29/40**（R1–R29 已收口 29/40=72.5%；R29 `00fd1cdf`；门 928.0s/1861；CI `51950369896` success；borrow 129；**R30–R40 未跑**）；**新批 B9 R1–R40 从第一轮开始**（B9 台账 `docs/l9.5/mainline-40-rounds-2026-12-26-b9.md`；**B9-R4 收口**（`22bf0702`/门 825.4s/1865/CI `51967012510` success；经 `&mut` 引用字段赋值 `w.r.a=9`/`+=` 不再要求 `let mut w` FP 修复；R21 S4 更正；borrow 133；测试 1865）；**B9 4/40**；**B9-R5–R40 自动续跑中**；P33=B9 R1–R10（R1–R3 已复核/verify；R4 待复核；R5–R10 待）；IR-78/79/80 CLOSED_BY_REVIEW；**scheduled tasks 0；无运行中作业；旧 B8 goal paused（模型无 resume 权限；自动续跑待用户恢复 goal）**；**IR-78/IR-79 CLOSED_BY_REVIEW；array X3/X4 仍 FP；Vec X3/X4 非 FP；Z3/Z4 已允**；**v49 79/OPEN 7（P0 3：IR-01/02/03；P2 4；closed 64；P0 41/38 闭）**；P32 R22–R29 已复核（P32g `3fc06e4c`），R29 verify 待补；C+4 冻结/C+5=A；GAP-35 OPEN；无发布/P0 不 waiver/L2；Gate-L 未过；1.0 未完成。
+> **用户 2026-12-26 21:1x**：「先清除后台准备好的待发送目标轮次。然后重新开40轮并每轮结束后自动继续下一轮。就是说重新从第一轮开始跑。跑40轮。继续」→ **D234：B8 归档于 29/40**（R1–R29 已收口 29/40=72.5%；R29 `00fd1cdf`；门 928.0s/1861；CI `51950369896` success；borrow 129；**R30–R40 未跑**）；**新批 B9 R1–R40 从第一轮开始**（B9 台账 `docs/l9.5/mainline-40-rounds-2026-12-26-b9.md`；**B9-R5 收口**（`8275f102`/门 791.0s/1866/CI `51969817624` success；**IR-81 [P0] OPEN（D242）**：经共享引用调 `&mut self`/写 `&mut` 字段 FN；`behind_shared_ref`/`vec_index_immutable` 保守收口；borrow 134；测试 1866）；**B9 5/40**；**B9-R6–R40 自动续跑中**；P33=B9 R1–R10（R1–R4 已复核/verify；R5 待复核；R6–R10 待）；IR-78/79/80 CLOSED_BY_REVIEW；**scheduled tasks 0；无运行中作业；旧 B8 goal paused（模型无 resume 权限；自动续跑待用户恢复 goal）**；**IR-78/IR-79 CLOSED_BY_REVIEW；array X3/X4 仍 FP；Vec X3/X4 非 FP；Z3/Z4 已允**；**v49 79/OPEN 7（P0 3：IR-01/02/03；P2 4；closed 64；P0 41/38 闭）**；P32 R22–R29 已复核（P32g `3fc06e4c`），R29 verify 待补；C+4 冻结/C+5=A；GAP-35 OPEN；无发布/P0 不 waiver/L2；Gate-L 未过；1.0 未完成。
 >
 > **用户 2026-12-26 21:0x**：「本轮结束后先暂停」「先暂停」→ **D233：B8 在 R29 收口后暂停**（历史；已由 D234 重启替代）；**当前工作**：B9 R1–R40（B9-R1 WIP）；P32 终稿待；repair 待命；教程 v0.3.2；历史在 19/台账/git。
 >
@@ -52,7 +52,7 @@
 ## 教程（v0.3.2）
 - `@` 只在 3.2–3.3/FAQ/附录；第 1–2 章与 4–9 章不散用；普通示例不再开头写 `#[panic_handler]`（当前 host 链接限制，集中附录 H；11.1 裸机保留；host 默认 handler 待办）。
 - 桌面 HTML **254,082 B / `6f814e0a…`**；`76e09be5`；校验 11/11 完整块、39 片段、28/28 模板、34/34 示例；旧 v0.3.0/v0.3.1 作废。docs 归档 v0.3.2 快照待补。
-- docs 下一批：B9-R5/R21 S4 更正/P33；P30/v44、P31/v45、v46/IR-78、v47/v48、v49/IR-79、R23–R29、task-89/GAP-35 已提交。
+- docs 下一批：B9-R6/IR-81/P33；P30/v44、P31/v45、v46/IR-78、v47/v48、v49/IR-79、R23–R29、task-89/GAP-35 已提交。
 
 ## 其他
 - repair：task-62/81 完成；**task-88 便携 zip D180 已实现**（`0a999265`+`58256df1`）；**task-89 独立 verify 通过**（`d89db2aa`；157/0、25/0、19/0；F2P 58/99；manual 5/5）；**GAP-35 仍 OPEN**（真实 zip/clean VM/编辑器/运行时边界未验；clean-env ENV_BLOCKED）；docs 下一批补 task-89/GAP-35 矩阵；不写已支持/已验收/已关闭。

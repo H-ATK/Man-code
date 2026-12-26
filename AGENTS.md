@@ -1,7 +1,7 @@
 # AGENTS.md — 开工须知（AI 规则唯一入口；2026-12-25 瘦身版）
 
 > 许可证：**MITNC-1.0（MIT + NO CLAUDE，SPDX `LicenseRef-MITNC-1.0`）**；source-available，非 OSI/FSF；排除 Anthropic。见 `LICENSE`。
-> **当前阶段（2026-12-27 00:1x）**：**工作中（D242；goal active/armed 自动续跑 B9 R1–R40）**；**B9 4/40（B9-R4 收口/复核/verify；B9-R5 WIP `8275f102` 门运行中；B9-R5 发现 IR-81）**；**v52：81/OPEN 8（P0 4：IR-01/02/03/81；P2 4；closed 65；P0 43/39）**；**IR-78/IR-79/IR-80 CLOSED；IR-81 [P0] OPEN（经共享引用调 `&mut self`/写 `&mut` 字段 FN；D1/E1/E3b/F1/F6/E2/E3 B9-R4 允→R5 拒；behind_shared_ref 保守收口；R6+ 根解析；未关闭）**；**array X3/X4 FP→B9-R6+；Vec X3/X4 非 FP**；**B8 归档 29/40（P32 归档完成 R22–R29；R30–R31 未跑）**；**P33=B9 R1–R10**（R1–R4 复核/verify；R5 待；R6–R10 待）；docs task-96；repair 待命；C+4 冻结/C+5=A；GAP-35 OPEN；无发布/P0 不 waiver/L2；Gate-L 未过；1.0 未完成。**
+> **当前阶段（2026-12-27 00:1x）**：**工作中（D242；goal active/armed 自动续跑 B9 R1–R40）**；**B9 5/40（B9-R5 收口 `8275f102`；门 791.0s/1866；CI `51969817624` success；borrow 134；IR-81 [P0] OPEN（D242）；B9-R6 WIP）**；**v52：81/OPEN 8（P0 4：IR-01/02/03/81；P2 4；closed 65；P0 43/39）**；**IR-78/IR-79/IR-80 CLOSED；IR-81 [P0] OPEN（经共享引用调 `&mut self`/写 `&mut` 字段 FN；D1/E1/E3b/F1/F6/E2/E3 B9-R4 允→R5 拒；behind_shared_ref 保守收口；R6+ 根解析；未关闭）**；**array X3/X4 FP→B9-R6+；Vec X3/X4 非 FP**；**B8 归档 29/40（P32 归档完成 R22–R29；R30–R31 未跑）**；**P33=B9 R1–R10**（R1–R4 复核/verify；R5 待复核；R6–R10 待）；docs task-96；repair 待命；C+4 冻结/C+5=A；GAP-35 OPEN；无发布/P0 不 waiver/L2；Gate-L 未过；1.0 未完成。**
 > **决策全文在 `设计文档/19`；历史/长报告在 19/台账/`docs/l9.5`/git；旧版归档 `Man大文件\token-slim-2026-12-25\`。本文件只留规则/当前阶段。**
 
 
