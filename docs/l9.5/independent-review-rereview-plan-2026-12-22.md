@@ -666,3 +666,6 @@
 ### P33g 更新（B9-R7 通过；array X3/X4 收口；B9 7/40；R8–R10 待；v55；不预判 v56）
 - **B9-R7 通过**：array X3/X4 FP 收口；RB4 动态下标保守 FP→B9-R8+；Vec X3/X4 仍拒；无新 IR；R-12/回归/CI/回填/范围；R8 WIP 未碰；R9–R10 待；P33 批次未齐。
 - **状态**：v55 82/OPEN 7（P0 3；P2 4）；closed 67；P0 44/41；B9 7/40；B8 归档 29/40；P32 归档 `91d2d834`/verify `f1df908c`（task-90 完成）；B7 归档 29/40；不预判 v56；C+4 冻结/D178；C+5=A；D193–D247；教程 v0.3.2；verify task-91/93（B8 R29 完成；B9-R1 完成；B9 R2–R10 待）/task-89（repair zip；不属 P33）；docs task-96/97；R20 HOLD；无发布/P0/L2；**待 B9-R8–R10 到齐 → P33 终稿（新 IR 候选先报 Lead）**。
+### P33h 更新（B9-R8 通过；RB4 收口；B9 8/40；R9–R10 待；v55；不预判 v56）
+- **B9-R8 通过**：RB4 动态下标 FP 收口；D13 字段下标保守 FP→B9-R9+；Vec X3/X4 仍拒；无新 IR；R-12/回归/CI/回填/范围；R9 WIP 未碰；R10 待；P33 批次未齐。
+- **状态**：v55 82/OPEN 7（P0 3；P2 4）；closed 67；P0 44/41；B9 8/40；B8 归档 29/40；P32 归档 `91d2d834`/verify `f1df908c`（task-90 完成）；B7 归档 29/40；不预判 v56；C+4 冻结/D178；C+5=A；D193–D248；教程 v0.3.2；verify task-91/93（B8 R29 完成；B9-R1 完成；B9 R2–R10 待）/task-89（repair zip；不属 P33）；docs task-96/97；R20 HOLD；无发布/P0/L2；**待 B9-R9–R10 到齐 → P33 终稿（新 IR 候选先报 Lead）**。
