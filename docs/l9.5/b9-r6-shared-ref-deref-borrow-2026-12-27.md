@@ -1,5 +1,8 @@
 # B9-R6（**⚠ 新 P0 候选 IR-82**：显式 `&mut *s.r`/`*s.r = …` 经共享引用字段仍可变更；`deref_behind_shared` 保守收口；B9 第六轮）——2026-12-27
 
+> **Lead correction（D244，2026-12-27 00:1x）**：报告将 **I2 `&mut s.r`（`s:&W`）列为 R5 允→R6 拒过宽**；independent P33f 确认 **I2 在 B9-R5 已拒（1→1）**；实际 R6 变化为 **H1/H2/H3/H5/H11/I6 + G1/G4**；保持允 H6–H10/I1/I3/I5；保持拒 G10/G6/G7/G8/G2/G3；**IR-82 仍按 D244 登记（R6 保守收口；H1/H2/H3/H5/H11/I6 改拒）**；array X3/X4→B9-R7+；v54；不预判 v55。
+
+
 > **状态**：实现/测试完成；门/CI 回填 §6；**D243：IR-81 → CLOSED_BY_REVIEW [P0]（B9-R5 `8275f102`/回填 `33bed442` 保守收口；verify `33b3cd11`；independent P33e `a9aada7b`；D1/E1/E3b/F6/F1/E2/E3 改拒；array X3/X4 FP→B9-R6+）；v53 81/CLOSED 65/OPEN 7（P0 3：IR-01/02/03；P2 4；closed 66；P0 43/40）；B9-R5 收口 5/40（门 791.0s/1866；CI `51969817624` success；borrow 134）；B9-R6 WIP；P33 R1–R5 复核/verify；R6–R10 待**；**IR-78/IR-79/IR-80/IR-81 CLOSED_BY_REVIEW（D227/D230/D239/D243）**；**B9-R6 未 clean/未独立复核（P33 R6–R10 待）**；D178 C+4 冻结/暂不做 C+5；C+3/C+2 未动；R20 HOLD；**D179/D180**；无发布；P0 不 waiver；L2；Gate-L 未过；1.0 未完成。**范围**：`crates/l-hir/src/check.rs` + `crates/lanc/tests/borrow_soundness.rs`；测试 **1866→1867**；`borrow_soundness` 134→**135**；`checks` 406 不变；诊断码 102。
 
 ## 1. ⚠ 新 P0 候选 IR-82（B9-R6 发现；**B9-R6 保守收口；报 Lead 登记/复核；不自行登记/关闭**）
