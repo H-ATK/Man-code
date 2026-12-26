@@ -1,6 +1,6 @@
 # B8-R28（元素接收者 + 纯标量/字面量实参——**Z3/Z4 保守 FP 收口**；Vec/数组 X3/X4 区分；R28）——2026-12-26
 
-> **状态**：实现/测试完成；门/CI 回填 §6；**D231：B8 R27 收口（`eae13d3c`/回填 `cccdeabd`；门 1110.5s/1859；CI `51944234368` success；borrow 127；27/40=67.5%）；R27 无新 IR；P32e `b86b0f0f`/verify `ac7b6276`；X3/X4 区分：Vec X3/X4 非 FP（Rust E0502/E0499）、array X3/X4 FP、Z3/Z4 FP→R28+；IR-79 不重开；v49 不变**；**v49 79/OPEN 7（P0 3：IR-01/02/03；P2 4：IR-28/29/35/38）；CLOSED_BY_REVIEW 63；CWL 1；FIXED 4；PARTIAL 4；closed 64；P0 41/38 闭**；**IR-78/IR-79 CLOSED_BY_REVIEW（D227/D230；不重开）**；**B8 R1–R27 已收口（27/40=67.5%；R27 `cccdeabd`；门 1110.5s/1859；CI `51944234368` success；borrow 127）；R28 本轮收口 → 28/40=70%**；**P31 已收口（`39d51f37`/verify `8af31022`）；P32 = B8 R22–R31（R22–R27 已复核/verify；R28–R31 待；P32 终稿待齐；不预判 v50）**；**B8-R28 未 clean/未独立复核**；D178 C+4 冻结/暂不做 C+5；B7-R1..R29/B8-R1..R28 不进 C+4；**D179/D180**；无发布；P0 不 waiver；L2；Gate-L 未过；1.0 未完成。**范围**：`crates/l-mir/src/lower.rs` + `crates/lanc/tests/borrow_soundness.rs`；测试 **1859→1860**；`borrow_soundness` 127→**128**；`checks` 406 不变；诊断码 102。
+> **状态**：实现/测试完成；门/CI 回填 §6；**D231：B8 R27 收口（`eae13d3c`/回填 `cccdeabd`；门 1110.5s/1859；CI `51944234368` success；borrow 127；27/40=67.5%）；R27 无新 IR；P32e `b86b0f0f`/verify `ac7b6276`；X3/X4 区分：Vec X3/X4 非 FP（Rust E0502/E0499）、array X3/X4 FP、Z3/Z4 FP→R28+；IR-79 不重开；v49 不变**；**v49 79/OPEN 7（P0 3：IR-01/02/03；P2 4：IR-28/29/35/38）；CLOSED_BY_REVIEW 63；CWL 1；FIXED 4；PARTIAL 4；closed 64；P0 41/38 闭**；**IR-78/IR-79 CLOSED_BY_REVIEW（D227/D230；不重开）**；**B8 R1–R27 已收口（27/40=67.5%；R27 `cccdeabd`；门 1110.5s/1859；CI `51944234368` success；borrow 127）；R28 本轮收口 → 28/40=70%（`298aac98` 提交/门 941.6s/1860/CI `51947287062` success/回填）**；**P31 已收口（`39d51f37`/verify `8af31022`）；P32 = B8 R22–R31（R22–R27 已复核/verify；R28 待 P32c；R28–R31 待；P32 终稿待齐；不预判 v50）**；**B8-R28 未 clean/未独立复核**（P32c 待 R28；另批）；D178 C+4 冻结/暂不做 C+5；B7-R1..R29/B8-R1..R28 不进 C+4；**D179/D180**；无发布；P0 不 waiver；L2；Gate-L 未过；1.0 未完成。**范围**：`crates/l-mir/src/lower.rs` + `crates/lanc/tests/borrow_soundness.rs`；测试 **1859→1860**；`borrow_soundness` 127→**128**；`checks` 406 不变；诊断码 102。
 
 ## 1. 背景（B8-R28；R25/R26 保守溢出 + D231 X3/X4 区分）
 R25（IR-78）/R26（IR-79）为消 FN，对元素接收者（Vec/数组 `v[0].r.bump(..)`/`a[0].r.bump(..)`）**有实参**一律不自动重借用 → 拒；其中**实参为纯标量字面量/常量/标量局部**的合法调用（rustc 允）被误拒：
@@ -31,7 +31,8 @@ R25（IR-78）/R26（IR-79）为消 FN，对元素接收者（Vec/数组 `v[0].r
 - 探针：`%TEMP%\b8r28-probe`（VZ1–VZ7、AZ1–AZ3、VX1–VX3、AX1–AX3、VX4/AX4）；rustc 对照 `%TEMP%\b8r28-rust`。
 
 ## 5. 全量门/CI（回填）
-- 全量门（回填）：⏳；CI（回填）：B7 起仅 `ci`（`release.yml` 已停 `56b9f52b`；D121–D138 发布冻结）。
+- 全量门：**通过：尝试1 `20:24:17–20:40:02`（941.6s ≈15.7min；exit 0；1860 passed / 0 failed / 6 ignored / 146 行；QEMU 8/8 PASS；TOTAL 34 passed / 0 failed；`QUALITY GATE PASSED`；`EVIDENCE COUNTS OK`；docs Step PASS（warn=2）；孤儿 0）**；开跑 HEAD `298aac98`；门期间无新提交（HEAD 保持 `298aac98`）；B8-R28 只跑 CI。
+- CI：**`298aac98` CI run `51947287062` = completed/success（4/4：linux-full、windows-latest、ubuntu-24.04-arm、ubuntu-latest；仅 `ci`）**；release 未触发；**B8-R28 CI/回填完成**；B7 起仅 `ci`（`release.yml` 已停 `56b9f52b`）；无发布；P0 不 waiver；L2。
 - **v49 79/OPEN 7（P0 3：IR-01/02/03；P2 4：IR-28/29/35/38）；CLOSED_BY_REVIEW 63；CWL 1；FIXED 4；PARTIAL 4；closed 64；P0 41/38 闭**；**IR-78/IR-79 CLOSED_BY_REVIEW（D227/D230；不重开）**；**IR-63..67 CLOSED_BY_REVIEW（P29 `bfd6d234`；D214）；IR-68..72 CLOSED_BY_REVIEW（P30 `1286739c`/verify `ed765d6a`；D220）；IR-73..77 CLOSED_BY_REVIEW（P31 `39d51f37`/verify `8af31022`；D221）**；**array X3/X4 保守 FP→R29+**；**P31 已收口；P32 = B8 R22–R31（R22–R27 已复核/verify；R28–R31 待；P32 终稿待齐；不预判 v50）**；B7 归档 29/40；**D178** C+4 冻结/暂不做 C+5；B7-R1..R29/B8-R1..R28 不进 C+4；C+3/C+2 未动；R20 HOLD；**D179/D180**；无发布；L2。
 
 ## 6. 边界（诚实）
