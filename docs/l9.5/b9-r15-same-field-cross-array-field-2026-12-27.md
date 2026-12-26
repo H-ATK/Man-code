@@ -1,4 +1,4 @@
-# B9-R15（同字段名跨数组字段——`sa.arr[0].r` 与 `sa.arr2[0].r` 互斥借用放行：`add_mut(&mut *sa.arr2[0].r)` 等 FP 收口；同元素/跨索引同字段/借根仍拒；w→arr &mut、Vec 死亡/循环可变持有者 FP→R16+；无新 IR；P34=B9 R11–R20）——2026-12-27
+# B9-R15（同字段名跨数组字段——`sa.arr[0].r` 与 `sa.arr2[0].r` 互斥借用放行：`add_mut(&mut *sa.arr2[0].r)` 等 FP 收口；同元素/跨索引同字段/借根仍拒；w→arr &mut FP→R17+（Vec 死亡/循环持有者 R16 已修）；无新 IR；P34=B9 R11–R20）——2026-12-27
 
 > **状态**：实现/测试完成；门/CI 回填 §6；**D262：B9-R14 收口 14/40（`6d6c3e4a`/回填 `e8efee58`；门 828.0s/1876；CI `51999215688` success 4/4；borrow 144；verify `5aac0be2` 48/48；结构兄弟字段互斥借用放行；w→arr/arr→arr2 &mut、Vec 死亡/循环可变持有者 FP→R15+；无新 IR/FN；R13 22/R12..R1/B8/B7 0 diff）；B9-R15 WIP；P34d `812c0ce1` 已入库；v55 不变；不预判 v56**；**IR-78/IR-79/IR-80/IR-81/IR-82 CLOSED_BY_REVIEW（D227/D230/D239/D243/D246）**；**P33=B9 R1–R10 收口归档 10/10 PASS（verify `6a0d9dcd`；independent P33j/终稿 `965e2fb8`）**；**P34=B9 R11–R20（task-99/100/101；R11–R15 完成；R16–R20 待；P34a/P34b/P34c/P34d 已入库）**；**B9-R15 未 clean/未独立复核**（P34 R11–R20 待复核/终稿；按批）；D178 C+4 冻结/暂不做 C+5；C+3/C+2 未动；R20 HOLD；**D179/D180**；无发布；P0 不 waiver；L2；Gate-L 未过；1.0 未完成。**范围**：`crates/l-mir/src/lower.rs` + `crates/lanc/tests/borrow_soundness.rs`；测试 **1876→1877**；`borrow_soundness` 144→**145**；`checks` 406 不变；诊断码 102。
 
@@ -8,7 +8,7 @@ R14 以「同根且根后首段不同」放行结构兄弟字段（`arr` vs `w`�
 - 同类：`sa.arr[0].r.add_mut(&mut *sa.arr2[1].r)`、`sa.arr[0].r.add_mut(&mut *sa.arr2[0].s)`、`sa.arr[1].r.add_mut(&mut *sa.arr2[0].r)`、`sa.arr2[0].r.add_mut(&mut *sa.arr[0].r)`。
 - **保持允（rustc 允）**：`sa.arr[0].r.bump(sa.arr2[0].r.b)`（读跨数组字段；R14 已允）、R14 兄弟字段（`sa.w`）/自读/跨索引读全部。
 - **保持拒（rustc 拒）**：同元素同字段 `sa.arr[0].r.add_mut(&mut *sa.arr[0].r)`（E0499）、跨索引同字段 `sa.arr[0].r.add_mut(&mut *sa.arr[1].r)`（E0499）、`sa.arr[0].r.bump(p.b)`（E0503）、`sa.w.r.bump(p3.b)`（E0503）、`add_mut(&mut p)`/`add_mut(&mut p3)`（E0499）；R14 全部拒保持。
-- **保守 FP（→R16+）**：`sa.w.r.add_mut(&mut *sa.arr[0].r)`（Rust 允；Man 借用检查器根 `sa` 借 `p3` 后再借 `sa` → 拒）；Vec 死亡可变持有者/循环可变持有者（R13 边界保留）；`sa.arr[0].r.add_mut(&mut *sa.arr[2].r)` 越界由执行期检查；其余 R7–R14 FP 边界保留。
+- **保守 FP**：`sa.w.r.add_mut(&mut *sa.arr[0].r)`（Rust 允；Man 借用检查器根 `sa` 借 `p3` 后再借 `sa` → 拒）；Vec 死亡可变持有者/循环可变持有者（R13 边界保留；**B9-R16 已修：`o` 未用/调用前读/循环内未用 → 允；移动/借出/活跃/容器别名仍拒**）；`sa.arr[0].r.add_mut(&mut *sa.arr[2].r)` 越界由执行期检查；其余 R7–R14 FP 边界保留。
 
 ## 2. 修（`crates/l-mir/src/lower.rs` R21）
 - `arg_same_element` 增 `recv_prefix: &[String]`（接收者首 `i:` 前的段前缀，如 `["l0","f:arr"]`）；`same_place` 除原「同根 + 同下标数」外，要求**实参首 `i:` 前段前缀与 `recv_prefix` 完全一致**；不一致 → 非同一元素（由 `sibling`/`plain_ok` 判）；一致 → 原规则（同元素同字段 `&mut` 拒、不同字段允、跨索引同字段 `&mut` 拒）。

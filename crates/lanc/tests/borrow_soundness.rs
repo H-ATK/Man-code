@@ -7869,6 +7869,7 @@ fn live_shared_borrow_read_allowed_and_live_mut_or_mut_access_rejected() {
 /// 拒（rustc 拒）：`let x=&o2; v[0].r.add_mut(&mut o2); let y=x.a`（共享+`&mut` → E0502）；
 /// `let x=&mut o2; v[0].r.bump(o2.a); let y=x.a`（活跃可变+读 → E0503）；`o` 活跃 `v[0].r.bump(p.b);
 /// let y=o.s.a`（E0503）；Vec X1/X2/X5/X6/X7、X3/X4、AR3/AR15；数组 X1/X2/X5/X6/X7 等保持拒。
+/// B9-R16：Vec 死亡可变持有者（o 未用）已修→允；容器借入/逃逸/活跃仍拒（见 R16 测试）。
 /// 保守 FP（→R15+；R14 改修结构兄弟字段，Vec 不变）：Vec 死亡可变持有者 `o=W(&mut p,…); v=…; v[0].r.bump(p.b)`（o 不再用 → Rust NLL
 /// 释放；Vec 仍 R10 可变上界 → 拒）；Vec 可变持有者在循环内使用保守。
 #[test]
@@ -8167,4 +8168,50 @@ fn same_field_name_cross_array_field_allowed() {
         "b9r15_fp_w_mut_arr_rejected",
         &mk("    let z: i64 = sa.w.r.add_mut(&mut *sa.arr[0].r)\n    return z\n"),
     );
+}
+
+// ---------------------------------------------------------------- B9-R16：Vec 死亡可变持有者放行；逃逸/被借/后续使用/容器别名仍拒
+/// B9-R16（B9 第十六轮；基线 B9-R15 `f2757418`；rustc 1.100.1 对照；**P34=B9 R11–R20**）：
+/// R13 Vec 可变借用仍按 R10 全量计数 → `let o: W = W(&mut p,&mut q); let mut v=…; vec_push(v,W(&mut r3,&mut s3));
+/// v[0].r.bump(p.b)`（o 未用 → Rust 允：NLL 下 o 的借用已死）被保守拒（FP）。
+/// 修（`crates/l-mir/src/lower.rs` R21）：PersistScan 增 `escaped`（裸局部出现于实参/`&`/`&mut`/返回/赋值目标/
+/// 非字段只读链 → 逃逸）；数组/Vec 统一用持久持有者活跃性：持有者 = 接收者根 / 逃逸 / 循环内使用 / 文本最后
+/// 使用晚于本调用；只读只与活跃可变冲突、`&mut` 与任何活跃借用冲突；当前实参由 arg_bcounts 抵消。
+/// 允（rustc 允）：`let o=W(&mut p,&mut q)` 未用（o 死）→ `v[0].r.bump(p.b)` / `p.b+q.b` / `add_mut(&mut p)`；
+/// `let y=o.s.a` 在调用**前**读（o 最后使用在前 → 死）；循环内调用而 o 未用（`let o` 在循环外且未用）；
+/// 容器自建 `vec_push(v, W(&mut r3,&mut s3))` 的 r3/s3 不影响 p。
+/// 拒（rustc 拒）：`vec_push(v,o)` 移动（o 逃逸 → E0503）；`let x=&o; … x.s.a` 借出（o 逃逸 → E0503）；
+/// `o.s.a` 在调用后读（o 活跃 → E0503）；循环后读 `o.s.a`（活跃 → E0503）；`mr=&mut v` 容器别名（`vec_push`/`mr` 逃逸）；
+/// `v[0].r.bump(p.b)` 且 p 经 `vec_push(v,W(&mut p,…))` 借入（容器借 → 仍拒）；`v[0].r.bump(v[0].r.b)` 自读。
+/// 保守 FP（→R17+）：`sa.w.r.add_mut(&mut *sa.arr[0].r)`（Rust 允；Man 借用检查器根 sa 借 p3 后再借 sa）。
+#[test]
+fn vec_dead_holder_liveness_and_escape_conservative() {
+    let rej = |name: &str, src: &str| {
+        let s = format!("{HEADER}\n{src}");
+        let (ok, err) = check(name, &s);
+        assert!(!ok, "[{name}] 应被拒绝：{err}\n{s}");
+    };
+    let acc = |name: &str, src: &str| {
+        let s = format!("{HEADER}\n{src}");
+        let (ok, err) = check(name, &s);
+        assert!(ok, "[{name}] 不应被拒绝：{err}\n{s}");
+    };
+    let st = "struct P107 {\n    a: i64,\n    b: i64\n}\nimpl P107 {\n    fn bump(&mut self, k: i64) i64 {\n        self.a += k\n        return self.a\n    }\n    fn add_mut(&mut self, o: &mut P107) i64 {\n        self.a += o.a\n        return self.a\n    }\n}\nstruct W107 {\n    r: &mut P107,\n    s: &mut P107\n}\n";
+    let mk = |body: &str| {
+        format!("{st}fn main() i64 {{\n    let mut p: P107 = P107(1i64, 2i64)\n    let mut q: P107 = P107(3i64, 4i64)\n    let mut r3: P107 = P107(21i64, 22i64)\n    let mut s3: P107 = P107(23i64, 24i64)\n{body}}}\n")
+    };
+    // 允：o 未用（死）；调用前读 o；循环内调用且 o 未用
+    acc("b9r16_vec_dead_owner_read_allowed", &mk("    let o: W107 = W107(&mut p, &mut q)\n    let mut v: Vec<W107> = vec_new()\n    vec_push(v, W107(&mut r3, &mut s3))\n    let z: i64 = v[0].r.bump(p.b)\n    return z\n"));
+    acc("b9r16_vec_dead_owner_binary_allowed", &mk("    let o: W107 = W107(&mut p, &mut q)\n    let mut v: Vec<W107> = vec_new()\n    vec_push(v, W107(&mut r3, &mut s3))\n    let z: i64 = v[0].r.bump(p.b + q.b)\n    return z\n"));
+    acc("b9r16_vec_dead_owner_mut_allowed", &mk("    let o: W107 = W107(&mut p, &mut q)\n    let mut v: Vec<W107> = vec_new()\n    vec_push(v, W107(&mut r3, &mut s3))\n    let z: i64 = v[0].r.add_mut(&mut p)\n    return z\n"));
+    acc("b9r16_vec_owner_read_before_allowed", &mk("    let o: W107 = W107(&mut p, &mut q)\n    let y: i64 = o.s.a\n    let mut v: Vec<W107> = vec_new()\n    vec_push(v, W107(&mut r3, &mut s3))\n    let z: i64 = v[0].r.bump(p.b)\n    return z + y\n"));
+    acc("b9r16_vec_loop_owner_unused_allowed", &mk("    let mut p2: P107 = P107(11i64, 12i64)\n    let mut q2: P107 = P107(13i64, 14i64)\n    let o: W107 = W107(&mut p2, &mut q2)\n    let mut v: Vec<W107> = vec_new()\n    vec_push(v, W107(&mut r3, &mut s3))\n    let mut i: i64 = 0i64\n    let mut acc: i64 = 0i64\n    while i < 2i64 {\n        let z: i64 = v[0].r.bump(p2.b)\n        acc += z\n        i += 1i64\n    }\n    return acc\n"));
+    // 拒：移动逃逸；借出逃逸；调用后读（活跃）；循环后读；容器别名；容器借入；自读
+    rej("b9r16_vec_escaped_move_rejected", &mk("    let o: W107 = W107(&mut p, &mut q)\n    let mut v: Vec<W107> = vec_new()\n    vec_push(v, o)\n    let z: i64 = v[0].r.bump(p.b)\n    return z\n"));
+    rej("b9r16_vec_borrowed_owner_rejected", &mk("    let o: W107 = W107(&mut p, &mut q)\n    let x: &W107 = &o\n    let mut v: Vec<W107> = vec_new()\n    vec_push(v, W107(&mut r3, &mut s3))\n    let z: i64 = v[0].r.bump(p.b)\n    let y: i64 = x.s.a\n    return z + y\n"));
+    rej("b9r16_vec_owner_alive_rejected", &mk("    let o: W107 = W107(&mut p, &mut q)\n    let mut v: Vec<W107> = vec_new()\n    vec_push(v, W107(&mut r3, &mut s3))\n    let z: i64 = v[0].r.bump(p.b)\n    let y: i64 = o.s.a\n    return z + y\n"));
+    rej("b9r16_vec_loop_owner_alive_rejected", &mk("    let mut p2: P107 = P107(11i64, 12i64)\n    let mut q2: P107 = P107(13i64, 14i64)\n    let o: W107 = W107(&mut p2, &mut q2)\n    let mut v: Vec<W107> = vec_new()\n    vec_push(v, W107(&mut r3, &mut s3))\n    let mut i: i64 = 0i64\n    let mut acc: i64 = 0i64\n    while i < 2i64 {\n        let z: i64 = v[0].r.bump(p2.b)\n        acc += z\n        i += 1i64\n    }\n    let y: i64 = o.s.a\n    return acc + y\n"));
+    rej("b9r16_vec_mr_alias_rejected", &mk("    let mut v: Vec<W107> = vec_new()\n    vec_push(v, W107(&mut p, &mut q))\n    let mr: &mut Vec<W107> = &mut v\n    let z: i64 = mr[0].r.bump(p.b)\n    return z\n"));
+    rej("b9r16_vec_root_borrowed_rejected", &mk("    let mut v: Vec<W107> = vec_new()\n    vec_push(v, W107(&mut p, &mut q))\n    let z: i64 = v[0].r.bump(p.b)\n    return z\n"));
+    rej("b9r16_vec_self_read_rejected", &mk("    let o: W107 = W107(&mut p, &mut q)\n    let mut v: Vec<W107> = vec_new()\n    vec_push(v, W107(&mut r3, &mut s3))\n    let z: i64 = v[0].r.bump(v[0].r.b)\n    return z\n"));
 }
