@@ -1,7 +1,7 @@
 {
     "schema": "man-manual-fragment-templates/1",
-    "generated_at": "2026-12-26T16:30:00+08:00",
-    "note": "教程 v0.3.1 片段模板：按当前 00-零基础教程 代码块更新（移除已删除的旧输出/错误示例/旧 format 片段；保留其余验证项）。",
+    "generated_at": "2026-12-26T16:52:00+08:00",
+    "note": "教程 v0.3.2 片段模板：移除 panic handler 普通示例样板后重映射；旧 fact/panic 重复项不再入模板。",
     "templates": {
         "wrap_main": {
             "prefix": "#[panic_handler]\nfn on_panic() ! {\n    loop { }\n}\n\nfn main() i64 {\n",
@@ -142,20 +142,6 @@
             "category": "fragment-fn",
             "mode": "top-level",
             "note": "顶层声明/函数片段；模板补 panic_handler + fn main() i64 后检查"
-        },
-        {
-            "index": 32,
-            "first_line": "fn fact(n: i64) i64 {",
-            "category": "fragment-fn",
-            "mode": "top-level",
-            "note": "顶层声明/函数片段；模板补 panic_handler + fn main() i64 后检查"
-        },
-        {
-            "index": 5,
-            "first_line": "#[panic_handler]",
-            "category": "complete-main",
-            "mode": "panic-only",
-            "note": "片段只含 panic_handler；模板补 fn main() i64 后检查"
         },
         {
             "index": 37,
