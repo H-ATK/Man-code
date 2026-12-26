@@ -648,3 +648,5 @@
 ### P33c 更新（B9-R3 通过；IR-80 OPEN；B9 3/40；R4–R10 待；v50；不预判 v51）
 - **B9-R3 通过**：循环回边 FN；IR-80 候选确认（D238 OPEN [P0]；R3 保守收口；建议 Lead 收口）；array X3/X4 保守 FP→B9-R4+；无其它新 P0/IR；R-12/回归/CI/回填/范围；R4 WIP 未碰；R5–R10 待；P33 批次未齐。
 - **状态**：v50 80/OPEN 8（P0 4：IR-01/02/03/80；P2 4）；closed 64；P0 42/38；B9 3/40；B8 归档 29/40；P32 归档 `91d2d834`/verify `f1df908c`（task-90 完成）；B7 归档 29/40；不预判 v51；C+4 冻结/D178；C+5=A；D193–D238；教程 v0.3.2；verify task-91/93（B8 R29 完成；B9-R1 完成；B9 R2–R10 待）/task-89（repair zip；不属 P33）；docs task-94；R20 HOLD；无发布/P0/L2；**待 B9-R4–R10 到齐 → P33 终稿（新 IR 候选先报 Lead）**。
+### P33c 补记（D239：IR-80 CLOSED；v51；B9-R4 WIP；R4–R10 待）
+- IR-80 CLOSED_BY_REVIEW [P0]；v51 80/OPEN 7（P0 3；P2 4）；closed 65；P0 42/39；B9 3/40；B9-R4 WIP；R5–R10 待；不预判 v52；task-92 in_progress；待 R4–R10 到齐 → P33 终稿。

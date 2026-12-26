@@ -28,6 +28,11 @@
 - **C+4/D193–D238/verify/docs/repair**：C+4 冻结/D178（含旧 IR-43/45/46/47；不含 R23–R28/B7 R1–R29/B8 R1–R29/B9 R1–R3）；C+5=A；C+3/C+2 不动；D193–D238 仅记录；设计 26/27 不在本任务；教程 v0.3.2（254,082/`6f814e0a`；不审旧 346,974）；verify task-91/93（B8 R29 完成 f1df908c；B9-R1 完成 680605c7；B9 R2–R10 待）；verify task-89（repair 便携 zip；GAP-35 OPEN；不属 P33）；docs task-94 WIP；R20 HOLD；无发布/P0 不 waiver/L2；Gate-L NOT PASSED；1.0 未完成。
 - **待办**：Lead 收口 IR-80（本报告后补记）；B9-R4–R10 到齐/收口 → P33 批次复核；IR-80 R4+ 根解析；array X3/X4 保守 FP→B9-R4+；新 P0 候选逐项（先报 Lead、不自行关闭）；R4+ WIP/锁不碰；verify/docs 对齐；P33 终稿待 R1–R10。
 
+## 2A. 补记（2026-12-26 23:1x；D239 收口）
+
+- **Lead 已收口 IR-80（D239 `02071689`）**：**IR-80 → CLOSED_BY_REVIEW [P0]**（B9-R3 `b127669d`/回填 `1c54e2e1` 保守收口；verify `6c31c0c9`；independent P33c `b1ff8601`；M4/N4/N8/P1/P2/P3/P4 改拒；array X3/X4 FP→B9-R4+）。
+- **v51 更新**：80 发现；**CLOSED_BY_REVIEW 64**；CWL 1；FIXED 4；PARTIAL 4；**OPEN 7（P0 3：IR-01/02/03；P2 4：IR-28/29/35/38；P1 0）**；**closed 65；P0 42/39 闭**；IR-78/IR-79/IR-80 CLOSED；B9-R3 收口 3/40；B9-R4 WIP；R5–R40 待；不预判 v52；不发布/P0 不 waiver/L2。**独立 P33c 结论不变；IR-80 关闭与记录一致；R4–R10 待批。**
+
 ## 3. 签署与限制
 
 - 本意见为独立评审 L2 只读复核（P33c；task-92）：B9-R3 复核**通过**；IR-80 候选确认（D238 OPEN [P0]；R3 保守收口；建议 Lead 收口→CLOSED_BY_REVIEW）；array X3/X4 保守 FP→B9-R4+；v50 80/OPEN 8（P0 4：IR-01/02/03/80；P2 4；closed 64；P0 42/38）；B9 3/40；B8 归档 29/40；B7 归档 29/40；R4 WIP；R5–R10 待；不预判 v51；C+4 冻结/D178；C+5=A；D193–D238 仅记录；设计 26/27 不在本任务；教程 v0.3.2；verify task-91/93/task-89 不代签；docs WIP；R20 HOLD；无发布/P0 不 waiver/L2；Gate-L NOT PASSED；1.0 未完成；不代签 C+4 验收/发布或关闭 IR-01/02/03/28/29/35/38/80。
