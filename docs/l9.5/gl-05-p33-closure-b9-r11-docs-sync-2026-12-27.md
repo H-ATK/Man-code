@@ -64,3 +64,15 @@
 - **verify `2f67a01a`（44/44）/ P34e `9ad29c0b`/2A `639981b8`**：同字段名跨数组字段互斥借用 R14 拒→R15 允（Rust 允）；同元素/跨索引同字段/借根 w 根读保持拒；w→arr &mut、Vec 死亡/循环可变持有者仍拒 FP→R16+；**R14 1 diff 预期（arr→arr2[0].s R14 已允；探针更正）**；**R13–R1/B8/B7 全 0 diff**；Rust 22=7 拒+15 允；R15 无新 IR/无新 FN；P34e 复核通过（`9ad29c0b`（D265 `d2b98c19`）/2A `639981b8`（D266 `e8fbafd3`）；无新 IR；**P34e 诚实边界：全量重扫边界（不作 0 diff 声明）；0 diff=verify**）；P34i 待（按 verify 标注）；B9-R16 WIP（未碰）；R16–R20 待；P34 终稿待 R20。
 - **B9-R16 WIP（不写结果）**：R16 构建/门中；未收口/未复核；**不写 R16 结果/门/CI/回填/borrow/测试**；B9 15/40；R17–R40 待；w→arr &mut、Vec 死亡/循环可变持有者仍 FP→B9-R16+；Vec X3/X4 仍拒（非 FP）。
 - **v55 保持**：82/OPEN 7（P0 3：IR-01/02/03；P2 4；CLOSED_BY_REVIEW 66；CWL 1；closed 67；P0 44/41）；**不预判 v56**。
+
+## 9. B9-R16 收口（D267）：`8abe93ea`/回填 `d7e364e7`；门 779.8s/1878；CI `52004571143` success 4/4；borrow 146；P34f `4e0f1542`；Vec 死亡可变持有者放行；w→arr `&mut`→B9-R17+；B9 16/40；B9-R17 WIP；v55 保持（verify R16 待）
+
+- **B9-R16 收口（B9 16/40=40%；D267 `c1a872e9`）**：`8abe93ea`/回填 `d7e364e7`；门尝试1 通过 **779.8s/1878/0/6/146+QEMU 8/8**；CI **`52004571143` success 4/4（attempt1）**；borrow 146；测试 1878；**Vec 死亡可变持有者放行**：`o=W(&mut p,…)` 未用后 `v[0].r.bump(p.b)`/`add_mut(&mut p)` 等；逃逸/被借/后续使用/容器别名仍拒；**w→arr `&mut` FP→B9-R17+**；`PersistScan.escaped`/`ps_expr in_place`；数组/Vec 统一持久持有者活跃性；新测试（5 允+7 拒）；`l-mir lower.rs`；**R16 无新 IR/无新 FN**；**P34f `4e0f1542` 已入库**（D267；复核通过；无新 IR；Vec 死亡可变持有者→R17+；**P34f 诚实边界：全量重扫边界（不作 0 diff 声明）；0 diff=verify**）；**verify R16 待（不写已 verify）**；B9-R17 WIP；R18–R40 待。
+- **B9-R17 WIP（不写结果）**：`l-borrow/src/check.rs`；未收口/未复核；**不写 R17 结果/门/CI/回填/borrow/测试**；B9 16/40；R18–R40 待；w→arr `&mut` 仍 FP→B9-R17+；Vec X3/X4 仍拒（非 FP）。
+- **v55 保持**：82/OPEN 7（P0 3：IR-01/02/03；P2 4；CLOSED_BY_REVIEW 66；CWL 1；closed 67；P0 44/41）；**不预判 v56**。
+
+## 10. B9-R17 收口（D268）：`7b9c9458`/回填 `525485c7`；门 771.4s/1879；CI `52007057496` success 4/4；borrow 147；P34g `5a9f3712`；字段引用链兄弟区 `&mut` 放行；本轮未发现新 FP；B9 17/40；B9-R18 WIP；v55 保持（verify R16/R17 待）
+
+- **B9-R17 收口（B9 17/40=42.5%；D268 `3a3a2e4e`）**：`7b9c9458`/回填 `525485c7`；门尝试1 通过 **771.4s/1879/0/6/146+QEMU 8/8**；CI **`52007057496` success 4/4（attempt1）**；borrow 147；测试 1879；**字段引用链兄弟区 `&mut` 放行**：`sa.w.r.add_mut(&mut *sa.arr[0].r)` 与反向/`w.s`/`arr[0].s`；同字段/同元素/跨索引/借根仍拒；**B7-R3 容器整体借用保持**；**本轮未发现新 FP**；`Borrow.origin` + B7-R3 `origin_disjoint`；新测试（9 允+6 拒）；`l-borrow lib/check`；**R17 无新 IR/无新 FN**；contract-all warn=2（0 fail；非 R17 代码）；**P34g `5a9f3712` 已入库**（D268；复核通过；无新 IR；全量重扫边界；0 diff=verify）；**verify R16/R17 待（不写已 verify）**；B9-R18 WIP（deep sibling）；R19–R40 待。
+- **B9-R18 WIP（不写结果）**：未收口/未复核；**不写 R18 结果/门/CI/回填/borrow/测试**；B9 17/40；R19–R40 待。
+- **v55 保持**：82/OPEN 7（P0 3：IR-01/02/03；P2 4；CLOSED_BY_REVIEW 66；CWL 1；closed 67；P0 44/41）；**不预判 v56**。
