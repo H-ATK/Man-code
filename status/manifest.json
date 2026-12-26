@@ -1,6 +1,6 @@
 {
-  "stage": "**工作中（D249；goal active/armed 自动续跑 B9 R1–R40）**；**B9 8/40（B9-R8 收口 `7910c7d4`/回填 `e14aa219`；门 773.0s/1869；CI `51977521469` success；borrow 137；P33h `a3b1eb37`；verify `1711b54c`；**B9-R9 WIP** array dynamic index args）**；**v55：82/OPEN 7（P0 3：IR-01/02/03；P2 4；closed 67；P0 44/41）**；**RB4 动态下标 FP 收口（R8）；D13 字段读下标 FP→B9-R9+；Vec X3/X4 非 FP；R7 RB4 探针更正**；**B8 归档 29/40（P32 归档完成 R22–R29；R30–R31 未跑）**；**P33=B9 R1–R10**（R1–R8 复核/verify；R9–R10 待）；docs task-97；repair 待命；C+4 冻结/C+5=A；GAP-35 OPEN；无发布/P0 不 waiver/L2；Gate-L 未过；1.0 未完成",
-  "updated_at": "2026-12-27T01:28:36+08:00",
+  "stage": "**工作中（D251；goal active/armed 自动续跑 B9 R1–R40）**；**B9 9/40（B9-R9 收口 `034556fa`/回填 `9c3a72df`；门 781.0s/1870；CI `51981052868` success；borrow 138；P33i `099a12b6`；verify `85e8d379`；**B9-R10 WIP** receiver-scope matrix）**；**v55：82/OPEN 7（P0 3：IR-01/02/03；P2 4；closed 67；P0 44/41）**；**字段读下标无关根放行（R9）；D13 更正非 FP（E0503 对齐）；G7 R8 已允；无关根实参 G1/G4/G5/G8b/G9b FP→B9-R10+；P-261 回退；无新 IR**；**B8 归档 29/40（P32 归档完成 R22–R29；R30–R31 未跑）**；**P33=B9 R1–R10**（R1–R9 复核/verify；R10 + 终稿待）；docs task-98；repair 待命；C+4 冻结/C+5=A；GAP-35 OPEN；无发布/P0 不 waiver/L2；Gate-L 未过；1.0 未完成",
+  "updated_at": "2026-12-27T01:40:00+08:00",
   "tests": 1870,
   "commit": "c5f02341",
   "release_status": "NO_RELEASED_VERSION（尚无任何已发布版本；当前开发主线=未来 1.0 本体；1.0 = Gate-L + 其余设计清单项（服务器线已删除 D108；其余无排除项；Xtensa Tier3 不入 must；D112 默认应用/白名单入 1.0；自研浏览器为后续新项、非既有清单排除）；1.0 是未来目标版本/内部验收名；Gate-L 未过；发布由用户决定）",
@@ -129,9 +129,9 @@
     "repair_portable": "task-88 completed (0a999265+58256df1); independent verify task-89 completed d89db2aa: 157/0, 25/0, 19/0, F2P 58/99, manual 5/5; GAP-35 OPEN (real zip/clean VM/editor/runtime edges unverified); docs next batch sync; no close",
     "mainline": "B9-R9 closed (034556fa gate 781.0s/1870 + CI 51981052868 success + backfill): field-read index unrelated root allowed; D13 corrected NOT FP; unrelated-root args still FP; no new IR; B9 9/40; IR-78/79/80/81/82 CLOSED_BY_REVIEW; R10 next (last of P33 batch); goal active/armed",
     "docs_r21_r24": "task-87 1c62c5d4; PAUSED D233; next batch R29 closure/verify/P32 pause note after resume; tutorial unchanged",
-    "p33_independent": "task-92 in_progress; P33a R1..P33h R8 reviewed (a3b1eb37); P33h full rescan boundary recorded; R9-R10 pending; no v56",
-    "p33_verify": "task-93 in_progress; B9-R1..R8 verified (R8 1711b54c); R9-R10 pending; no v56",
-    "docs_b9": "task-97 completed (6951c7e6); task-98 pending/claiming: B9-R9/D13/P33i/R10 sync; wait window; no v56"
+    "p33_independent": "task-92 in_progress; P33a R1..P33i R9 reviewed (099a12b6); P33i full rescan boundary recorded; R10 + P33 final pending; no v56",
+    "p33_verify": "task-93 in_progress; B9-R1..R9 verified (R9 85e8d379); R10 pending; P33 final after R10; no v56",
+    "docs_b9": "task-97 completed (6951c7e6); task-98 pending/claiming: B9-R9/P33i/D13/R10 sync; wait window; no v56"
   },
   "b7": {
     "status": "B7 archived 29/40 (R30-R40 not run); R1-R29 closed; P30 (R24-R29) closed; IR-68..72 CLOSED_BY_REVIEW; v44 72/OPEN 7 (P0 3; P2 4); B8 21/40 (R1-R21), R22 resumed; P31 B8 R1-R21; no v45; no release/P0 waiver/L2",
@@ -869,7 +869,7 @@
     "rounds_done": 9,
     "rounds_total": 40,
     "current_round": 10,
-    "state": "B9-R9 closed (gate 781.0s/1870; CI 51981052868 success 4/4; backfill 034556fa): field-read index unrelated root allowed (G2/G3/G6; G7); D13 corrected NOT FP (borrowed-root field index rejected = rust E0503; X1s/X2i); args remain R8-conservative (root==container/scalar only; Vec scalar only); remaining FP G1/G4/G5/G8b/G9b -> R10+; no new IR; borrow 138; tests 1870; unreviewed; IR-78/79/80/81/82 CLOSED_BY_REVIEW; v55 82/OPEN 7 (P0 3; P2 4; closed 67; P0 44/41); B9 9/40; B8/P32 archived R22-R29; P33=B9 R1-R10 (R1-R8 reviewed/verified; R9 pending; R10 pending)",
+    "state": "B9-R9 closed 9/40 (034556fa/backfill 9c3a72df; gate 781.0s/1870; CI 51981052868 success; borrow 138; tests 1870; field-read index unrelated root allowed G2/G3/G6; D13 corrected non-FP=E0503; G7 R8 already allow; no new IR); unrelated-root args G1/G4/G5/G8b/G9b FP -> R10+; B9-R10 WIP (receiver-scope matrix); R11-R40 pending; P33 R1-R10; v55; no v56; auto-continue active",
     "started_at": "2026-12-26T21:1x+08:00",
     "r1": {
       "commit": "f2b1c0c0",
@@ -964,16 +964,14 @@
     },
     "r9": {
       "commit": "034556fa",
-      "kind": "field-read index from unrelated root allowed (G2/G3/G6); D13 corrected NOT FP (E0503); remaining unrelated-root arg FP G1/G4/G5/G8b/G9b -> R10+; no new IR",
-      "fix": "l-mir lower.rs R21 idx_expr_ok scalar field read (index_place_ok) + place_parts field index; args remain R8-conservative",
-      "test": "4 allow + 9 reject; R8 D13 test renamed to borrowed-root reject",
+      "backfill": "9c3a72df",
+      "fix": "field-read index unrelated root allowed (G2/G3/G6); D13 non-FP E0503 correction; unrelated-root args still FP -> R10+; arg widening reverted (P-261)",
+      "gate": "781.0s/1870/0/6/146+QEMU 8/8",
+      "ci": "51981052868 success 4/4",
       "borrow": 138,
       "tests": 1870,
-      "gate": "781.0s/1870/0/6/146+QEMU 8/8; TOTAL 34/0; PASS; docs warn=2; open HEAD 034556fa; no commits during gate",
-      "ci": "034556fa run 51981052868 success (4/4; ci only)",
-      "review": "not independently reviewed",
-      "notes": "R9 attempted broader arg relaxation -> X1/X2/X5/X6/X7 allowed (new FN risk) -> reverted; D13 classification correction to Lead; no new P0",
-      "backfill": "same commit (gate+CI close) + later close commit"
+      "new_ir": "none",
+      "review": "verify 85e8d379 passed (44/44; Rust 22=10 reject+12 allow); P33i 099a12b6 passed; D13/G7 corrections; P-261; 0 diff"
     }
   },
   "goal": {
@@ -1060,9 +1058,16 @@
     "r8": "closed 7910c7d4/backfill e14aa219; gate 773.0s/1869; CI 51977521469 success; borrow 137; tests 1869; RB4 dynamic-index FP closed; no new IR; B9 8/40; R9 WIP",
     "verify": "1711b54c; 38/38; Rust 18=10 reject+8 allow; D13 FP -> R9+; R7 RB4 probe note correction; 0 diff",
     "p33h": "a3b1eb37 passed; no new IR; RB4 closed; D13 -> R9+; full rescan boundary recorded; 0 diff=verify",
-    "v55": "unchanged; no v56"
+    "v55": "unchanged; no v56",
+    "correction": "D251: D13 not FP (E0503 aligned); G7 R8 already allow; R8/D249 annotation corrected"
   },
   "d250": {
     "docs": "task-97 6951c7e6 completed (17 files docs-only); task-98 created; R9 WIP; B9 8/40; v55; no v56"
+  },
+  "d251": {
+    "r9": "closed 034556fa/backfill 9c3a72df; gate 781.0s/1870; CI 51981052868 success; borrow 138; tests 1870; G2/G3/G6 allowed; D13 non-FP corrected; G7 correction; P-261; no new IR; B9 9/40; R10 WIP",
+    "verify": "85e8d379; 44/44; Rust 22=10 reject+12 allow; D13/X1s/X2i=E0503; G1/G4/G5/G8b/G9b FP -> R10+; 0 diff",
+    "p33i": "099a12b6 passed; D13/G7 corrections; no new IR; G1/G4/G5/G8b/G9b -> R10+; full rescan boundary; 0 diff=verify",
+    "v55": "unchanged; no v56"
   }
 }

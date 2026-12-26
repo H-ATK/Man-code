@@ -1,5 +1,8 @@
 # B9-R8（数组元素接收者动态下标实参允许——**RB4 等 FP 收口**；字段下标/同字段 `&mut`/根实参仍拒；无新 IR；B9 第八轮）——2026-12-27
 
+> **Lead correction（D251，2026-12-27 01:4x）**：**D13 `a[p.a].r.b` 不是 FP**——R9/verify `85e8d379`/P33i `099a12b6` 确认被借用根字段读拒与 Rust **E0503 对齐**；R8/D249 “D13 FP→R9+” 标注误差已更正；**G7 在 R8 已允（非 R9 变化）**；实际 R9 变化 **G2/G3/G6 无关根字段读下标 R8 拒→R9 允**；**无关根实参 G1/G4/G5/G8b/G9b 仍 FP→B9-R10+**；X1/X2/X5/X6/X7/Vec/AR3/AR15 保持拒；R9 曾放宽实参致 X1/X2/X5/X6/X7 变允（新 FN）已回退；R9 最终无新 FN/新 IR；v55 不变；不预判 v56。
+
+
 > **状态**：实现/测试完成；门/CI 回填 §6；**D248：B9-R7 收口 7/40（`91b62647`/回填 `4f240ea0`；门 786.4s/1868；CI `51975097287` success；borrow 136；verify `44316d4b` 40/40；P33g `7b114354`；array X3/X4 FP 收口；无新 IR；RB4 动态下标 FP→B9-R8+；R1–R6 各 2 diff 预期；B8/B7 0 diff；B7 66 R7 0 diff）；B9-R8 WIP；v55 不变；不预判 v56**；**IR-78/IR-79/IR-80/IR-81/IR-82 CLOSED_BY_REVIEW（D227/D230/D239/D243/D246）**；**B9-R8 未 clean/未独立复核**（P33 R8–R10 待；按批）；D178 C+4 冻结/暂不做 C+5；C+3/C+2 未动；R20 HOLD；**D179/D180**；无发布；P0 不 waiver；L2；Gate-L 未过；1.0 未完成。**范围**：`crates/l-mir/src/lower.rs` + `crates/lanc/tests/borrow_soundness.rs`；测试 **1868→1869**；`borrow_soundness` 136→**137**；`checks` 406 不变；诊断码 102。
 
 ## 1. 背景/缺陷（B9-R8；基线 B9-R7 `91b62647`；rustc 1.100.1 对照）
