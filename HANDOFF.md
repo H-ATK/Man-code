@@ -19,7 +19,7 @@
 - docs task-87/84 WIP：P30/v44、P31/v45、教程 v0.3.2、B8 R1–R23；等 B8 R23 门/锁窗口提交。
 
 ## 其他
-- repair：task-62/81 完成；**task-88 便携 zip D180 已实现**（`0a999265`+`58256df1`；本机 fixture 157/0、25/0、19/0；旧 F2P 58/99）；**GAP-35 仍 OPEN**（真实 zip/clean VM/编辑器未验）；独立 verify task-89 待；clean-env ENV_BLOCKED。
+- repair：task-62/81 完成；**task-88 便携 zip D180 已实现**（`0a999265`+`58256df1`）；**task-89 独立 verify 通过**（`d89db2aa`；157/0、25/0、19/0；F2P 58/99；manual 5/5）；**GAP-35 仍 OPEN**（真实 zip/clean VM/编辑器/运行时边界未验；clean-env ENV_BLOCKED）；docs 下一批补 task-89/GAP-35 矩阵；不写已支持/已验收/已关闭。
 - D180/GAP-35；C+4 冻结/C+5=A；D185/D186；无发布/P0 不 waiver/L2；Gate-L 未过；1.0 未完成。
 - 待用户决定：host 默认 panic handler 是否列下一优先项；C+4/C+5/发布/编辑器提前/白帽/Pure 范围/waiver；无同意不行动、不发起 UAC。
 - 链接：`status/manifest.json`、`AGENTS.md`、`docs/l9.5/mainline-40-rounds-2026-12-25-b8.md`、`docs/l9.5/p30-closure-*`、`设计文档/19`（D219/D220）。

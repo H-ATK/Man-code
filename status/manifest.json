@@ -1,6 +1,6 @@
 {
-  "stage": "**工作中（D219 恢复；D222）**；**v45：77/OPEN 7（P0 3；P2 4；closed 62；P0 39/36）**；**B8 22/40=55%（R1–R22；R22 `0b2b508c`/回填 `0cc293a6`；门尝试2 1086.1s/1853；CI `51927171521` success；borrow 121；R23 WIP）**；**P32=B8 R22–R31**；**repair task-88 便携 zip D180 已实现（本机 fixture 157/0、25/0、19/0；F2P 58/99）**；**GAP-35 仍 OPEN**（真实 zip/clean VM/编辑器未验；独立 verify task-89 pending）；docs 窗口提交 P30/v44、P31/v45、教程 v0.3.2、B8 R1–R22；C+4 冻结/C+5=A；无发布/P0 不 waiver/L2；Gate-L 未过；1.0 未完成",
-  "updated_at": "2026-12-26T18:00:44+08:00",
+  "stage": "**工作中（D219 恢复；D223）**；**v45：77/OPEN 7（P0 3；P2 4；closed 62；P0 39/36）**；**B8 22/40=55%（R1–R22；R23 WIP `57fa1a0d`；P32=B8 R22–R31）**；**repair task-88 便携 zip D180 已实现 + task-89 独立 verify 通过（157/0、25/0、19/0；F2P 58/99；manual 5/5）**；**GAP-35 仍 OPEN**（真实 zip/clean VM/编辑器/运行时边界未验；不写已支持/已验收/已关闭）；docs task-87 `cb7ee5da` 已提交（P30/v44、P31/v45、教程 v0.3.2、B8 R1–R22、task-88/GAP-35 OPEN）；下一批补 task-89/GAP-35 矩阵；P32 独立/verify 继续；C+4 冻结/C+5=A；无发布/P0 不 waiver/L2；Gate-L 未过；1.0 未完成",
+  "updated_at": "2026-12-26T18:15:00+08:00",
   "tests": 1854,
   "commit": "c5f02341",
   "release_status": "NO_RELEASED_VERSION（尚无任何已发布版本；当前开发主线=未来 1.0 本体；1.0 = Gate-L + 其余设计清单项（服务器线已删除 D108；其余无排除项；Xtensa Tier3 不入 must；D112 默认应用/白名单入 1.0；自研浏览器为后续新项、非既有清单排除）；1.0 是未来目标版本/内部验收名；Gate-L 未过；发布由用户决定）",
@@ -127,12 +127,12 @@
   },
   "tasks": {
     "p31": "CLOSED D221; IR-73..77 CLOSED_BY_REVIEW; v45 77/OPEN 7; independent 39d51f37; verify 8af31022; docs task-87/84 sync",
-    "p32_independent": "B8 R22-R31; R22 closed (0cc293a6); R23 WIP; start R22; R23-R31 as closed; R32-R40 next; no v46",
-    "p32_verify": "B8 R22-R31; start R22; R23+ as closed; R32-R40 next; no v46; plus D180 portable zip independent verify task-89 pending",
+    "p32_independent": "task-90 in_progress; P32a R22 reviewed 7a287c6c; R23 WIP; R24-R31 pending; P32 final after R22-R31; no v46",
+    "p32_verify": "task-91 pending/starting; R22 first; R23 WIP; R23-R31 as closed; P32 final; no v46",
     "p31_docs": "P31/v45 + P30/v44 + tutorial v0.3.2; docs task-87/84 WIP; wait lock window",
-    "repair_portable": "task-88 completed (0a999265 + 58256df1); portable zip D180 implemented local fixture: 157/0, 25/0, 19/0, F2P 58/99; GAP-35 OPEN; independent verify task-89 pending; real zip/clean VM/editor pending; docs next batch",
+    "repair_portable": "task-88 completed (0a999265+58256df1); independent verify task-89 completed d89db2aa: 157/0, 25/0, 19/0, F2P 58/99, manual 5/5; GAP-35 OPEN (real zip/clean VM/editor/runtime edges unverified); docs next batch sync; no close",
     "mainline": "B8 R23 self-test done (R22 residual C1-C3/R8/R12 boundary FP fix; borrow 122; tests 1854); gate/CI pending; R24 next (GAP-03 boundaries); P32=B8 R22-R31; v45 77/OPEN 7; no v46 prediction",
-    "docs_r21_r24": "task-87/84 WIP: P30/v44, P31/v45, tutorial v0.3.2, B8 R1-R22; R22 gate done/lock free window; D180 portable zip docs after verify; archive v0.3.2 pending"
+    "docs_r21_r24": "task-87 committed cb7ee5da (P30/v44, P31/v45, tutorial v0.3.2, B8 R1-R22, task-88/GAP-35 OPEN); next batch: task-89 independent verify + D180/GAP-35 matrix (OPEN); archive v0.3.2 done? verify with docs"
   },
   "b7": {
     "status": "B7 archived 29/40 (R30-R40 not run); R1-R29 closed; P30 (R24-R29) closed; IR-68..72 CLOSED_BY_REVIEW; v44 72/OPEN 7 (P0 3; P2 4); B8 21/40 (R1-R21), R22 resumed; P31 B8 R1-R21; no v45; no release/P0 waiver/L2",
@@ -766,5 +766,11 @@
     "r22": "closed 0b2b508c/backfill 0cc293a6; gate attempt1 flake->attempt2 1086.1s/1853; CI 51927171521 success; borrow 121; tests 1853; B8 22/40; R23 WIP",
     "repair_task88": "0a999265+58256df1; portable zip D180 implemented; 157/0,25/0,19/0; old F2P 58/99; GAP-35 OPEN; verify task-89; real zip/clean VM/editor pending",
     "p32": "R22-R31 (R22 closed; R23 WIP); no v46"
+  },
+  "d223": {
+    "task89": "completed d89db2aa; independent verify portable zip: 157/0, 25/0, 19/0, F2P 58/99, manual 5/5; blob correction; no dist changes; GAP-35 OPEN",
+    "task88": "0a999265+58256df1; 10 files; GAP-35 OPEN",
+    "docs": "task-87 cb7ee5da committed; next batch task-89/D180 matrix; tutorial v0.3.2 unchanged",
+    "b8": "R22 closed; R23 WIP 57fa1a0d; 22/40; P32 R22-R31; v45 unchanged"
   }
 }
