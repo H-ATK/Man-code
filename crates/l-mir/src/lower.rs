@@ -9380,12 +9380,14 @@ impl<'a> FnBuilder<'a> {
                                     _ => None,
                                 }
                             }
+                            #[allow(clippy::too_many_arguments)]
                             fn arg_same_element(
                                 e: &HirExpr,
                                 root: u32,
                                 ridx: &[u64],
                                 rfield: Option<&str>,
                                 recv_first: Option<&str>,
+                                recv_prefix: &[String],
                                 types: &l_types::TypeTable,
                                 plain_ok: &dyn Fn(&HirExpr, bool) -> bool,
                             ) -> bool {
@@ -9393,11 +9395,24 @@ impl<'a> FnBuilder<'a> {
                                     let mut i = Vec::new();
                                     let mut f = Vec::new();
                                     let r = place_parts(x, &mut i, &mut f, types)?;
-                                    if r == root && i.len() == ridx.len() {
-                                        Some(f)
-                                    } else {
-                                        None
+                                    if r != root || i.len() != ridx.len() {
+                                        return None;
                                     }
+                                    // B9-R15：下标前字段前缀必须相同（`sa.arr[0].r` vs `sa.arr2[0].r`
+                                    // 属不同字段兄弟区，不视为同元素；Rust 字段模型允许其互斥借用）。
+                                    let mut segs = Vec::new();
+                                    place_segments(x, &mut segs)?;
+                                    let prefix: Vec<&String> =
+                                        segs.iter().take_while(|s| !s.starts_with("i:")).collect();
+                                    if prefix.len() != recv_prefix.len()
+                                        || !prefix
+                                            .iter()
+                                            .zip(recv_prefix.iter())
+                                            .all(|(a, b)| *a == b)
+                                    {
+                                        return None;
+                                    }
+                                    Some(f)
                                 };
                                 // B9-R14：结构字段兄弟区（同根、根后首段不同）→ 允许只读/`&mut`。
                                 let sibling = |x: &HirExpr| -> bool {
@@ -9437,17 +9452,45 @@ impl<'a> FnBuilder<'a> {
                                         first.is_some() && first != rfield
                                     }
                                     HirExprKind::Unary { expr: inner, .. } => arg_same_element(
-                                        inner, root, ridx, rfield, recv_first, types, plain_ok,
+                                        inner,
+                                        root,
+                                        ridx,
+                                        rfield,
+                                        recv_first,
+                                        recv_prefix,
+                                        types,
+                                        plain_ok,
                                     ),
                                     HirExprKind::Binary { lhs, rhs, .. } => {
                                         arg_same_element(
-                                            lhs, root, ridx, rfield, recv_first, types, plain_ok,
+                                            lhs,
+                                            root,
+                                            ridx,
+                                            rfield,
+                                            recv_first,
+                                            recv_prefix,
+                                            types,
+                                            plain_ok,
                                         ) && arg_same_element(
-                                            rhs, root, ridx, rfield, recv_first, types, plain_ok,
+                                            rhs,
+                                            root,
+                                            ridx,
+                                            rfield,
+                                            recv_first,
+                                            recv_prefix,
+                                            types,
+                                            plain_ok,
                                         )
                                     }
                                     HirExprKind::Cast { expr: inner, .. } => arg_same_element(
-                                        inner, root, ridx, rfield, recv_first, types, plain_ok,
+                                        inner,
+                                        root,
+                                        ridx,
+                                        rfield,
+                                        recv_first,
+                                        recv_prefix,
+                                        types,
+                                        plain_ok,
                                     ),
                                     _ => false,
                                 }
@@ -9459,12 +9502,17 @@ impl<'a> FnBuilder<'a> {
                             let rfield = post_index_fields(recv);
                             let array_recv = first_index_base_is_array(recv, self.types);
                             // B9-R14：接收者首段（字段/下标）供兄弟区判定。
-                            let recv_first_owned = {
+                            let recv_segs_owned = {
                                 let mut segs = Vec::new();
                                 let _ = place_segments(recv, &mut segs);
-                                segs.get(1).cloned()
+                                segs
                             };
-                            let recv_first = recv_first_owned.as_deref();
+                            let recv_first = recv_segs_owned.get(1).map(|s| s.as_str());
+                            let recv_prefix: Vec<String> = recv_segs_owned
+                                .iter()
+                                .take_while(|s| !s.starts_with("i:"))
+                                .cloned()
+                                .collect();
                             // B9-R10：无关根实参放行——根局部不在函数借用根集合、类型非引用/指针、
                             // 且不是接收者根（与容器无别名）；`&`/`&mut`/方法/调用/循环均扫描；
                             // 未支持表达式（match/closure/asm 等）→ 关闭（回退 R9 保守）。
@@ -9570,6 +9618,7 @@ impl<'a> FnBuilder<'a> {
                                         &recv_idx,
                                         rfield.first().map(|s| s.as_str()),
                                         recv_first,
+                                        &recv_prefix,
                                         self.types,
                                         &plain_ok,
                                     )

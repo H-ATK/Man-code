@@ -1,7 +1,7 @@
 {
   "stage": "**工作中（D262；goal active/armed 自动续跑 B9 R1–R40）**；**B9 14/40（B9-R14 收口 `6d6c3e4a`/回填 `e8efee58`；门 828.0s/1876；CI `51999215688` success 4/4；borrow 144；verify `5aac0be2`；**B9-R15 WIP** same_place pre-index prefix）**；**v55：82/OPEN 7（P0 3：IR-01/02/03；P2 4；closed 67；P0 44/41）**；**R14 结构兄弟字段互斥借用放行；w→arr/arr→arr2 &mut、Vec 死亡/循环可变持有者 FP→B9-R15+；无新 IR/FN；R13 22/R12..R1/B8/B7 0 diff**；**P34=B9 R11–R20（R11–R14 收口；P34a/P34b/P34c 入库；P34d `812c0ce1` 已入库；R15–R20 待）**；**B8 归档 29/40（P32 归档 R22–R29；task-90/91 完成）**；docs task-102；repair 待命；C+4 冻结/C+5=A；GAP-35 OPEN；无发布/P0 不 waiver/L2；Gate-L NOT PASSED；1.0 未完成",
-  "updated_at": "2026-12-27T04:10:00+08:00",
-  "tests": 1876,
+  "updated_at": "2026-12-27T04:06:32+08:00",
+  "tests": 1877,
   "commit": "c5f02341",
   "release_status": "NO_RELEASED_VERSION（尚无任何已发布版本；当前开发主线=未来 1.0 本体；1.0 = Gate-L + 其余设计清单项（服务器线已删除 D108；其余无排除项；Xtensa Tier3 不入 must；D112 默认应用/白名单入 1.0；自研浏览器为后续新项、非既有清单排除）；1.0 是未来目标版本/内部验收名；Gate-L 未过；发布由用户决定）",
   "release_policy": {
@@ -127,7 +127,7 @@
     "p32_verify": "task-91 completed (P32 B8 R22-R29 archive; verify f1df908c; R29 verify 36/36; R30-R31 not run)",
     "p31_docs": "P31/v45 + P30/v44 + tutorial v0.3.2; docs task-87/84 WIP; wait lock window",
     "repair_portable": "task-88 completed (0a999265+58256df1); independent verify task-89 completed d89db2aa: 157/0, 25/0, 19/0, F2P 58/99, manual 5/5; GAP-35 OPEN (real zip/clean VM/editor/runtime edges unverified); docs next batch sync; no close",
-    "mainline": "B9-R14 closed (6d6c3e4a gate 828.0s/1876 + CI 51999215688 success + backfill): struct sibling-field disjoint borrows; sa.arr[0].r.bump(sa.w.r.b)/add_mut(&mut *sa.w.r) fixed; w->arr/arr->arr2 &mut, Vec dead/loop FP -> R15+; P34=B9 R11-R20 (R11-R14 done); P33 archived 10/10 PASS; B9 14/40; no new IR; R15 next; goal active/armed",
+    "mainline": "B9-R15 self-test done (same-field-name cross-array-field disjoint borrows; sa.arr[0].r.add_mut(&mut *sa.arr2[0].r) fixed; w->arr &mut, Vec dead/loop FP -> R16+; P34=B9 R11-R20 R11-R15 done; borrow 145; tests 1877); gate/CI pending; B9 15/40; no new IR; R16 next; goal active/armed",
     "docs_r21_r24": "task-87 1c62c5d4; PAUSED D233; next batch R29 closure/verify/P32 pause note after resume; tutorial unchanged",
     "p33_independent": "task-92 completed (P33 B9 R1-R10 reviewed; P33j+final 965e2fb8); P34 task-99 pending (B9 R11-R20)",
     "p33_verify": "task-93 completed (P33 B9 R1-R10 verify; final 6a0d9dcd 10/10 PASS); P34 task-100 pending (B9 R11-R20)",
@@ -868,10 +868,10 @@
     "goal": "old goal edited to B9 objective/budget (roundsStarted 59->99) but phase paused; resume requires user"
   },
   "b9": {
-    "rounds_done": 14,
+    "rounds_done": 15,
     "rounds_total": 40,
-    "current_round": 15,
-    "state": "B9-R14 closed 14/40 (6d6c3e4a/backfill e8efee58; gate 828.0s/1876; CI 51999215688 success 4/4 attempt1; borrow 144; tests 1876; struct sibling field mutual borrow allowed; w->arr/arr->arr2 &mut and Vec dead/loop mutable holder FP -> R15+; no new IR/FN); B9-R15 WIP (same_place pre-index prefix); R16-R40 pending; P34 R11-R20 (P34d pending); v55; no v56; auto-continue active",
+    "current_round": 16,
+    "state": "B9-R15 done (gate pending; P34=B9 R11-R20; R11-R15 done; P33 archived 10/10 PASS): same-field-name cross-array-field disjoint borrows (arg_same_element recv_prefix; same_place requires pre-index field prefix equal; different -> sibling/plain_ok; same prefix old rules) -> sa.arr[0].r.add_mut(&mut *sa.arr2[0].r) etc fixed -> allow; same-element/same-field/cross-index same-field/borrowed-root reject; w->arr &mut, Vec dead/loop mutable holders conservative FP -> R16+; l-mir lower.rs; borrow 145; tests 1877; unreviewed; no new IR; R14 closed/verify 5aac0be2/P34d 812c0ce1; IR-78/79/80/81/82 CLOSED_BY_REVIEW; v55 82/OPEN 7 (P0 3; P2 4; closed 67; P0 44/41); B9 15/40; B8/P32 archived R22-R29",
     "started_at": "2026-12-26T21:1x+08:00",
     "r1": {
       "commit": "f2b1c0c0",
@@ -1034,8 +1034,20 @@
       "borrow": 144,
       "tests": 1876,
       "new_ir": "none",
-      "review": "verify 5aac0be2 passed (48/48; Rust 24=7 reject+17 allow); R13/R12..R1/B8/B7 0 diff; P34d pending",
+      "review": "verify 5aac0be2 48/48; R14 sibling-field fixed; arr->arr2 &mut -> R15 fixed; w->arr &mut, Vec dead/loop -> R16+; no new IR/FN; R13 22/R12..R1/B8/B7 0 diff; P34d 812c0ce1",
       "p34d": "812c0ce1 (origin); R14 passed; no new IR/FN; w->arr/arr->arr2 &mut and Vec dead/loop holder -> R15+; full rescan boundary; 0 diff=verify 5aac0be2"
+    },
+    "r15": {
+      "commit": "pending",
+      "kind": "same-field-name cross-array-field disjoint borrows: sa.arr[0].r.add_mut(&mut *sa.arr2[0].r) etc fixed -> allow; same-element/cross-index same-field/borrowed-root reject; w->arr &mut, Vec dead/loop FP -> R16+; no new IR",
+      "fix": "l-mir lower.rs R21 arg_same_element recv_prefix; same_place requires pre-index field prefix equal; different -> sibling/plain_ok; elem_args_same/Unary/Binary/Cast pass recv_prefix; allow too_many_arguments",
+      "test": "same_field_name_cross_array_field_allowed (9 allow + 7 reject + 1 FP reject); R14 arr->arr2 FP reject -> R15 allow",
+      "borrow": 145,
+      "tests": 1877,
+      "gate": "pending",
+      "ci": "pending",
+      "review": "not independently reviewed; P34 R11-R20 review pending",
+      "notes": "same-element/same-field/cross-index same-field/borrowed-root reject; w->arr &mut and Vec dead/loop FP -> R16+; no new P0"
     }
   },
   "goal": {
