@@ -1,7 +1,7 @@
 # AGENTS.md — 开工须知（AI 规则唯一入口；2026-12-25 瘦身版）
 
 > 许可证：**MITNC-1.0（MIT + NO CLAUDE，SPDX `LicenseRef-MITNC-1.0`）**；source-available，非 OSI/FSF；排除 Anthropic。见 `LICENSE`。
-> **当前阶段（2026-12-27 03:3x）**：**工作中（D259；goal active/armed 自动续跑 B9 R1–R40）**；**B9 13/40（B9-R13 `af95bbff`/回填 `7e1d62b9`；门 808.3s/1875；verify `9b46b21c` 行为通过；CI attempt1 `51994532518` failure=Windows DAP 偶发（linux success；本地 dap 107/107）→重跑待；R13 未 clean；borrow 143；B9-R14 WIP）**；**v55：82/OPEN 7（P0 3：IR-01/02/03；P2 4；closed 67；P0 44/41）**；**Vec 共享借用+只读访问放行（R13）；Vec 死亡可变持有者/循环可变持有者 FP→B9-R14+；无新 IR/FN；P34c `f15168af` 已入库；CI 重跑 `51996376635` 进行中**；**P34=B9 R11–R20（R11–R13 收口；P34a/P34b 入库；P34c 待；R14–R20 待）**；**B8 归档 29/40（P32 归档 R22–R29；task-90/91 完成）**；docs task-102；repair 待命；C+4 冻结/C+5=A；GAP-35 OPEN；无发布/P0 不 waiver/L2；Gate-L NOT PASSED；1.0 未完成。**
+> **当前阶段（2026-12-27 03:3x）**：**工作中（D259；goal active/armed 自动续跑 B9 R1–R40）**；**B9 13/40（B9-R13 `af95bbff`/回填 `7e1d62b9`；门 808.3s/1875；verify `9b46b21c` 行为通过；R13 clean（D261：门 808.3s/1875；CI attempt1 Windows DAP 偶发→重跑 `51996376635` success 4/4；回填 `e512e303`；verify `9b46b21c`；P34c `f15168af`/1A `983b508e`）；borrow 143；B9-R14 WIP）**；**v55：82/OPEN 7（P0 3：IR-01/02/03；P2 4；closed 67；P0 44/41）**；**Vec 共享借用+只读访问放行（R13）；Vec 死亡可变持有者/循环可变持有者 FP→B9-R14+；无新 IR/FN；P34c `f15168af` 已入库；CI 重跑 `51996376635` 进行中**；**P34=B9 R11–R20（R11–R13 收口；P34a/P34b 入库；P34c 待；R14–R20 待）**；**B8 归档 29/40（P32 归档 R22–R29；task-90/91 完成）**；docs task-102；repair 待命；C+4 冻结/C+5=A；GAP-35 OPEN；无发布/P0 不 waiver/L2；Gate-L NOT PASSED；1.0 未完成。**
 > **决策全文在 `设计文档/19`；历史/长报告在 19/台账/`docs/l9.5`/git；旧版归档 `Man大文件\token-slim-2026-12-25\`。本文件只留规则/当前阶段。**
 
 
