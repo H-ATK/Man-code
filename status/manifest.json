@@ -1,6 +1,6 @@
 {
   "stage": "**工作中（D251；goal active/armed 自动续跑 B9 R1–R40）**；**B9 9/40（B9-R9 收口 `034556fa`/回填 `9c3a72df`；门 781.0s/1870；CI `51981052868` success；borrow 138；P33i `099a12b6`；verify `85e8d379`；**B9-R10 WIP** receiver-scope matrix）**；**v55：82/OPEN 7（P0 3：IR-01/02/03；P2 4；closed 67；P0 44/41）**；**字段读下标无关根放行（R9）；D13 更正非 FP（E0503 对齐）；G7 R8 已允；无关根实参 G1/G4/G5/G8b/G9b FP→B9-R10+；P-261 回退；无新 IR**；**B8 归档 29/40（P32 归档完成 R22–R29；R30–R31 未跑）**；**P33=B9 R1–R10**（R1–R9 复核/verify；R10 + 终稿待）；docs task-98；repair 待命；C+4 冻结/C+5=A；GAP-35 OPEN；无发布/P0 不 waiver/L2；Gate-L 未过；1.0 未完成",
-  "updated_at": "2026-12-27T01:39:43+08:00",
+  "updated_at": "2026-12-27T01:55:17+08:00",
   "tests": 1872,
   "commit": "c5f02341",
   "release_status": "NO_RELEASED_VERSION（尚无任何已发布版本；当前开发主线=未来 1.0 本体；1.0 = Gate-L + 其余设计清单项（服务器线已删除 D108；其余无排除项；Xtensa Tier3 不入 must；D112 默认应用/白名单入 1.0；自研浏览器为后续新项、非既有清单排除）；1.0 是未来目标版本/内部验收名；Gate-L 未过；发布由用户决定）",
@@ -127,7 +127,7 @@
     "p32_verify": "task-91 completed (P32 B8 R22-R29 archive; verify f1df908c; R29 verify 36/36; R30-R31 not run)",
     "p31_docs": "P31/v45 + P30/v44 + tutorial v0.3.2; docs task-87/84 WIP; wait lock window",
     "repair_portable": "task-88 completed (0a999265+58256df1); independent verify task-89 completed d89db2aa: 157/0, 25/0, 19/0, F2P 58/99, manual 5/5; GAP-35 OPEN (real zip/clean VM/editor/runtime edges unverified); docs next batch sync; no close",
-    "mainline": "B9-R10 self-test done (unrelated-root args allowed G1/G4/G5/G8b/G9b etc; dead-borrow roots conservative FP -> R11+; P33 B9 R1-R10 all run; borrow 140; tests 1872); gate/CI pending; B9 10/40; no new IR; P33 final pending; R11 next; goal active/armed",
+    "mainline": "B9-R10 closed (9131995e gate 799.3s/1872 + CI 51984219172 success + backfill): unrelated-root args allowed; dead-borrow roots conservative FP -> R11+; P33 B9 R1-R10 all run (R10 pending review; P33 final pending); B9 10/40; no new IR; R11 next; goal active/armed",
     "docs_r21_r24": "task-87 1c62c5d4; PAUSED D233; next batch R29 closure/verify/P32 pause note after resume; tutorial unchanged",
     "p33_independent": "task-92 in_progress; P33a R1..P33i R9 reviewed (099a12b6); P33i full rescan boundary recorded; R10 + P33 final pending; no v56",
     "p33_verify": "task-93 in_progress; B9-R1..R9 verified (R9 85e8d379); R10 pending; P33 final after R10; no v56",
@@ -869,7 +869,7 @@
     "rounds_done": 10,
     "rounds_total": 40,
     "current_round": 11,
-    "state": "B9-R10 done (gate pending; P33 B9 R1-R10 complete): unrelated-root args allowed (G1/G4/G5/G8b/G9b/G10-G13/FN5/FN6; function-level borrow-root counts; plain_ok); dead-borrow roots still conservative FP -> R11+ (F_FN2/F_FN3/dead shared/dead method); X1/X2/X5/X6/X7/D13/Vec X1-X7/AR3/AR15/T3/T4/O3/Q remain reject; l-mir lower.rs scan_fn_borrows/borrow_counts/plain_ok/vec_plain_arg; borrow 140; tests 1872; unreviewed; no new IR; IR-78/79/80/81/82 CLOSED_BY_REVIEW; v55 82/OPEN 7 (P0 3; P2 4; closed 67; P0 44/41); B9 10/40; P33 B9 R1-R10 all run (R1-R9 reviewed/verified; R10 pending; final pending); B8/P32 archived R22-R29",
+    "state": "B9-R10 closed (gate 799.3s/1872; CI 51984219172 success 4/4; backfill 9131995e; P33 B9 R1-R10 complete): unrelated-root args allowed (G1/G4/G5/G8b/G9b/G10-G13/FN5/FN6; function-level borrow-root counts; plain_ok); dead-borrow roots still conservative FP -> R11+; X1/X2/X5/X6/X7/D13/Vec X1-X7/AR3/AR15/T3/T4/O3/V1-V3/Q reject; no new IR; borrow 140; tests 1872; unreviewed; IR-78/79/80/81/82 CLOSED_BY_REVIEW; v55 82/OPEN 7 (P0 3; P2 4; closed 67; P0 44/41); B9 10/40; P33 B9 R1-R10 all run (R1-R9 reviewed/verified; R10 pending; final pending); B8/P32 archived R22-R29",
     "started_at": "2026-12-26T21:1x+08:00",
     "r1": {
       "commit": "f2b1c0c0",
@@ -974,16 +974,17 @@
       "review": "P33i 099a12b6 / verify 85e8d379 44/44; field-read index unrelated root G2/G3/G6; D13 corrected NOT FP (E0503); G1/G4/G5/G8b/G9b -> R10 fixed; R9 relax FN reverted P-261; 0 diff"
     },
     "r10": {
-      "commit": "pending",
+      "commit": "9131995e",
       "kind": "unrelated-root args allowed (G1/G4/G5/G8b/G9b/G10-G13/FN5/FN6); dead-borrow roots conservative FP -> R11+; P33 B9 R1-R10 close round; no new IR",
       "fix": "l-mir lower.rs R21 scan_fn_borrows (borrow counts; unsupported expr -> disable), FnBuilder borrow_counts/borrow_scan_disabled, plain_ok (root != container, non-Ref/Ptr, all borrows inside current args), arg_same_element/vec_plain_arg",
       "test": "receiver_scope_and_loop_control_matrix (11 allow + 13 reject); unrelated_root_args_allowed_and_liveness_fp_boundary (12 allow + 5 reject); R9 five old FP rejects -> allow",
       "borrow": 140,
       "tests": 1872,
-      "gate": "pending",
-      "ci": "pending",
+      "gate": "799.3s/1872/0/6/146+QEMU 8/8; TOTAL 34/0; PASS; docs warn=2; open HEAD 9131995e; no commits during gate",
+      "ci": "9131995e run 51984219172 success (4/4; ci only)",
       "review": "not independently reviewed; P33 final pending",
-      "notes": "X1/X2/X5/X6/X7/D13/Vec X1-X7/AR3/AR15/T3/T4/O3/V1-V3/Q reject; dead-borrow FP F_FN2/F_FN3/dead shared/dead method -> R11+; no new P0"
+      "notes": "X1/X2/X5/X6/X7/D13/Vec X1-X7/AR3/AR15/T3/T4/O3/V1-V3/Q reject; dead-borrow FP F_FN2/F_FN3/dead shared/dead method -> R11+; no new P0",
+      "backfill": "same commit (gate+CI close) + later close commit"
     }
   },
   "goal": {
