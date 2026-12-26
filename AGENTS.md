@@ -1,7 +1,7 @@
 # AGENTS.md — 开工须知（AI 规则唯一入口；2026-12-25 瘦身版）
 
 > 许可证：**MITNC-1.0（MIT + NO CLAUDE，SPDX `LicenseRef-MITNC-1.0`）**；source-available，非 OSI/FSF；排除 Anthropic。见 `LICENSE`。
-> **当前阶段（2026-12-27 07:1x）**：**工作中（D279；goal round 2/45；B9 R1–R40）**；**B9 20/40（R1–R20 收口；R11–R19 复核+verify 已核；R20 收口 `76c4cb33`/回填 `TBD`；门 814.9s/1882；CI `52026559901` success 4/4；borrow 150；P34 R11–R20 全 20 轮完成；P34 终稿待 R20+verify；B9-R21 WIP）**；**R20 深层兄弟字段探针库收口（仅测试/无代码改动；17 允+2 拒；深读/自读/跨元素/跨数组/w×arr+写兄弟区；写同叶/跨元素同叶仍拒；无新 FP/FN；无新 IR；R20 曾停顿后恢复）**；**v55：82/OPEN 7（P0 3：IR-01/02/03；P2 4；closed 67；P0 44/41）**；**P34 interim 2A `10f41ab7` + P34g 2A `686afbcb`；P34 R11–R20 全 20 轮完成；P34 终稿等 R20 verify（10/10）；docs task-105 hold（`8240b81c`）**；**R20 已收口；B9-R21–R40 续跑**；**B8 归档 29/40（P32 归档 R22–R29；task-90/91 完成）**；repair 待命；C+4 冻结/C+5=A；GAP-35 OPEN；无发布/P0 不 waiver/L2；Gate-L NOT PASSED；1.0 未完成。**
+> **当前阶段（2026-12-27 07:1x）**：**工作中（D279；goal round 2/45；B9 R1–R40）**；**B9 20/40（R1–R20 收口；R11–R19 复核+verify 已核；R20 收口 `76c4cb33`/回填 `ee41d1e5`；门 814.9s/1882；CI `52026559901` success 4/4；borrow 150；P34 R11–R20 全 20 轮完成；P34 终稿待 R20+verify；B9-R21 WIP）**；**R20 深层兄弟字段探针库收口（仅测试/无代码改动；17 允+2 拒；深读/自读/跨元素/跨数组/w×arr+写兄弟区；写同叶/跨元素同叶仍拒；无新 FP/FN；无新 IR；R20 曾停顿后恢复）**；**v55：82/OPEN 7（P0 3：IR-01/02/03；P2 4；closed 67；P0 44/41）**；**P34 interim 2A `10f41ab7` + P34g 2A `686afbcb`；P34 R11–R20 全 20 轮完成；P34 终稿等 R20 verify（10/10）；docs task-105 hold（`8240b81c`）**；**R20 已收口；B9-R21–R40 续跑**；**B8 归档 29/40（P32 归档 R22–R29；task-90/91 完成）**；repair 待命；C+4 冻结/C+5=A；GAP-35 OPEN；无发布/P0 不 waiver/L2；Gate-L NOT PASSED；1.0 未完成。**
 > **决策全文在 `设计文档/19`；历史/长报告在 19/台账/`docs/l9.5`/git；旧版归档 `Man大文件\token-slim-2026-12-25\`。本文件只留规则/当前阶段。**
 
 
