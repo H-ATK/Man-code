@@ -662,3 +662,6 @@
 ### P30 更新（R24–R29 复核通过；IR-68..72 候选待登记/收口；v43 不变；D216）
 - **P30 复核通过（未关闭）**：R24–R29/IR-68..72 五候选有效；R29 FP 有效；R29 残余 R1/P16→B8-R1/IR-73（B8 范围）；R-12 11/11；216 探针逐轮 0 diff；回归保持；CI 4/4 各轮；范围仅 check.rs+borrow_soundness。
 - **v43 保持**：67/CLOSED_BY_REVIEW 51/CWL 1/FIXED 4/PARTIAL 4/OPEN 7（P0 3：IR-01/02/03；P2 4；P1 0）；closed 52；P0 29/26 闭；IR-68..72 未登记/未计入；不预判 v44；B7 归档 29/40；B8 20/40（R21 WIP）；C+4 冻结/D178（不含 R23–R28/B7 R1–R29）；C+5=A；D193–D216；教程 v0.3.0；verify/docs WIP；R20 HOLD；无发布/P0/L2；D216 暂停。
+### P31 更新（B8 R1–R21 复核通过；IR-73..77 候选待登记/收口；v44）
+- **P31 复核通过（未关闭）**：B8 R1–R21/IR-73..77 五候选有效；R6–R21 边界修复（FP/FN；无新 IR）；R21 S6 已知 FP→R22；R-12 21 轮全 11/11；B7 255 探针仅 6 FP 缓解（无 FN 回归）；R23–R28 回归保持；CI 21 轮成功；范围仅 check/lower+borrow；B8 21/40；B7 归档 29/40。
+- **v44 保持**：72/CLOSED_BY_REVIEW 56/CWL 1/FIXED 4/PARTIAL 4/OPEN 7（P0 3：IR-01/02/03；P2 4；P1 0）；closed 57；P0 34/31 闭；IR-73..77 未登记/未计入；不预判 v45；R22 `0b2b508c` 不属 P31；C+4 冻结/D178；C+5=A；D193–D220；教程 v0.3.2；verify/docs WIP；R20 HOLD；无发布/P0/L2。
