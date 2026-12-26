@@ -1,0 +1,104 @@
+{
+  "schema": "man-verify-b9-r14-p34d/v1",
+  "at": "2026-12-27T04:00:53+0800",
+  "task": "task-100 (verify-release; P34 B9 R11-R20; R14 unit; P34d pending; R15-R20 pending)",
+  "status": "B9-R14 independently verified: struct sibling-field disjoint borrows FP closed (sa.arr[0].r vs sa.w.r/s read, binary, arr[1], &mut *sa.w.r/s R13 reject -> R14 allow); same element/same field/other index/root p/p3/w root/array cross mut kept reject; w->arr &mut, arr->arr2 &mut, Vec dead/loop mut holder kept FP -> R15+; R13 prior probes 0 diff; R12..R1/B8/B7 0 diff; Rust 24=7 reject+17 allow; gate 828.0s/1876/CI 51999215688 success 4/4 attempt1/backfill e8efee58 verified; borrow 144/144; R-12 11/11; no new IR; P34d pending; R15 WIP; no v56; no signoff/close",
+  "baseline": {
+    "B9_R13": {
+      "commit": "af95bbff",
+      "build": "C:/tmp/b9-R13-target/debug/lanc.exe",
+      "sha256": "0c841309e174b65f6c6c76a363800f81b9aaa333196f5b6d81dd91630823e8b4"
+    },
+    "B9_R14": {
+      "commit": "6d6c3e4a",
+      "build": "C:/tmp/b9-R14-target/debug/lanc.exe",
+      "sha256": "187ab6fb30ffe6ea62ed844106e57d1b3add98827adecb62f225874885c8cd3d"
+    }
+  },
+  "probes": {
+    "count": 24,
+    "checks": "48/48 (B9R13/B9R14)",
+    "R14_fixed": "sa.arr[0].r.bump(sa.w.r.b); sa.arr[0].r.bump(sa.w.s.b); sa.arr[0].r.bump(sa.w.r.b+1); sa.arr[1].r.bump(sa.w.r.b); sa.arr[0].r.add_mut(&mut *sa.w.r); sa.arr[0].r.add_mut(&mut *sa.w.s): R13 reject -> R14 allow (struct sibling fields; Rust allow)",
+    "reject_kept": "sa.arr[0].r.bump(p.b) (E0503); add_mut(&mut p) (E0499); add_mut(&mut p3) (E0499); add_mut(&mut *sa.arr[1].r) (E0499); add_mut(&mut *sa.arr[0].r) (E0499); sa.w.r.bump(p3.b) (E0503); a[0].r.add_mut(&mut *a[1].r) (E0499)",
+    "FP_R15": "sa.w.r.add_mut(&mut *sa.arr[0].r) reject (Rust allow; root sa borrow); sa.arr[0].r.add_mut(&mut *sa.arr2[0].r) reject (Rust allow; same_place pre-index field); Vec dead mut holder and loop mut holder reject (Rust allow)",
+    "allow": "sa.arr[0].r.bump(sa.arr[0].r.b+1); sa.arr[0].r.bump(sa.arr[1].r.b); sa.arr[0].r.bump(sa.arr2[0].r.b); sa.w.r.bump(sa.w.r.b+1); sa.w.r.bump(sa.arr[0].r.b); Vec live shared read; array live shared read",
+    "regression": "R13 22 probes 0 diff; R12 20 0; R11 19 0; R10 22 0; R9 22 0; R8 19 0; R7 20 0; R6 24 0; R5 23 0; R4 19 0; R3 19 0; R2 16 0; R1 22 0; B8 171 0; B7 old55/54/66 0 diff; R-12 11/11; borrow 144/144 (36.96s)"
+  },
+  "rust": {
+    "total": 24,
+    "reject": 7,
+    "allow": 17,
+    "note": "root p E0503; mut p E0499; mut p3 E0499; mut other idx E0499; mut self E0499; w root p3 E0503; array cross E0499; sibling reads/&mut allow; self/other/arr2/w allow; w->arr &mut, arr->arr2 &mut, Vec dead/loop mut holders allow (Rust; Man conservative FP -> R15+)"
+  },
+  "gate_ci_backfill_scope": {
+    "gate": "attempt1 PASS 03:45:48-03:59:39 (828.0s; 1876 passed/0 failed/6 ignored/146 lines; QEMU 8/8; TOTAL 34/0; QUALITY GATE PASSED; evidence OK; verify did not rerun)",
+    "ci": {
+      "run": 51999215688,
+      "head": "6d6c3e4a",
+      "status": "completed/success",
+      "attempt": 1,
+      "only_ci": true,
+      "releases": 0
+    },
+    "backfill": {
+      "commit": "e8efee58",
+      "files": 9,
+      "crates": 0,
+      "docs_only": true
+    },
+    "crates": "crates/l-mir/src/lower.rs +68/-11; crates/lanc/tests/borrow_soundness.rs +128/-1",
+    "fix_files": 12
+  },
+  "notes": [
+    "R14 adds place_segments and sibling detection in arg_same_element: same root with different first segment after root (f:arr vs f:w) -> read/&mut target allowed; same first segment keeps old rules",
+    "Struct sibling probes use positional SA([arr], [arr2], w) with distinct roots for w/arr2; Man supports positional constructors",
+    "Probe correction: initial vbase omitted closing brace for 3 Vec probes -> parse errors; fixed and reran 48/48",
+    "No new IR; no new FN; w->arr/arr->arr2 &mut and Vec dead/loop mut holders scoped to R15+"
+  ],
+  "v55": {
+    "findings": 82,
+    "open": 7,
+    "open_p0": [
+      "IR-01",
+      "IR-02",
+      "IR-03"
+    ],
+    "open_p2": [
+      "IR-28",
+      "IR-29",
+      "IR-35",
+      "IR-38"
+    ],
+    "closed": 67,
+    "p0_closed": "44/41",
+    "b9": "14/40",
+    "b8_archived": "29/40",
+    "v56": "not predicted"
+  },
+  "verdict": {
+    "b9_r14": "PASS (struct sibling-field disjoint borrows FP closed; same element/root kept reject; w->arr/arr->arr2 &mut and Vec dead/loop mut holder FP -> R15+; no new IR)",
+    "p34_batch": "R11-R14 done; R15-R20 pending; P34d pending; P34 final after R20; no v56",
+    "signoff": false
+  },
+  "evidence": {
+    "docs": [
+      "docs/l9.5/verify-b9-r14-2026-12-27.{md,json}",
+      "docs/l9.5/verify-b9-r14-matrix-raw.json",
+      "docs/l9.5/verify-b9-r14-rust-results.json",
+      "docs/l9.5/verify-b9-r14-r12.json"
+    ],
+    "scripts": [
+      "scripts/verify-b9-r14-*",
+      "scripts/verify-b9-r14-cases/ (24)",
+      "scripts/verify-b9-r14-rust-cases/ (24)"
+    ],
+    "archive": "Man大文件/b9-r14-verify-2026-12-27/"
+  },
+  "limits": [
+    "B9-R14 only; P34d pending; R15-R20 pending; w->arr/arr->arr2 &mut and Vec dead/loop mut holder FP -> R15+; no gate rerun; no signoff/close; no v56"
+  ],
+  "pending": [
+    "w->arr/arr->arr2 &mut and Vec dead/loop mut holder FP -> R15+; P34d pending; B9-R15 WIP; R15-R20 pending; P34 final after R20",
+    "v55 unchanged (82/OPEN 7; P0 44/41); B9 14/40; B8 archived 29/40; C+4 frozen/C+5=A; no release/P0 no waiver/L2"
+  ]
+}
