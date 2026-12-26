@@ -653,3 +653,6 @@
 ### P33d 更新（B9-R4 通过；R21 S4 更正；B9 4/40；R5–R10 待；v51；不预判 v52）
 - **B9-R4 通过**：`&mut` 引用字段赋值 FP；R21 S4 更正；array X3/X4 保守 FP→B9-R5+；无新 IR；R-12/回归/CI/回填/范围；R5 WIP 未碰；R6–R10 待；P33 批次未齐。
 - **状态**：v51 80/OPEN 7（P0 3；P2 4）；closed 65；P0 42/39；B9 4/40；B8 归档 29/40；P32 归档 `91d2d834`/verify `f1df908c`（task-90 完成）；B7 归档 29/40；不预判 v52；C+4 冻结/D178；C+5=A；D193–D240；教程 v0.3.2；verify task-91/93（B8 R29 完成；B9-R1 完成；B9 R2–R10 待）/task-89（repair zip；不属 P33）；docs task-95/96；R20 HOLD；无发布/P0/L2；**待 B9-R5–R10 到齐 → P33 终稿（新 IR 候选先报 Lead）**。
+### P33e 更新（B9-R5 通过；IR-81 OPEN；B9 5/40；R6–R10 待；v52；不预判 v53）
+- **B9-R5 通过**：经共享引用调 `&mut self`/写 `&mut` 字段 FN；IR-81 候选确认（D242 OPEN [P0]；R5 保守收口；建议 Lead 收口）；array X3/X4 保守 FP→B9-R6+；无其它新 P0/IR；R-12/回归/CI/回填/范围；R6 WIP 未碰；R7–R10 待；P33 批次未齐。
+- **状态**：v52 81/OPEN 8（P0 4：IR-01/02/03/81；P2 4）；closed 65；P0 43/39；B9 5/40；B8 归档 29/40；P32 归档 `91d2d834`/verify `f1df908c`（task-90 完成）；B7 归档 29/40；不预判 v53；C+4 冻结/D178；C+5=A；D193–D242；教程 v0.3.2；verify task-91/93（B8 R29 完成；B9-R1 完成；B9 R2–R10 待）/task-89（repair zip；不属 P33）；docs task-96；R20 HOLD；无发布/P0/L2；**待 B9-R6–R10 到齐 → P33 终稿（新 IR 候选先报 Lead）**。
