@@ -1,0 +1,130 @@
+{
+  "B9R13_vec_live_shared_read_allow": {
+    "rc": 0,
+    "codes": [],
+    "first_error": ""
+  },
+  "B9R13_vec_live_shared_binary_allow": {
+    "rc": 0,
+    "codes": [],
+    "first_error": ""
+  },
+  "B9R13_vec_live_shared_loop_allow": {
+    "rc": 0,
+    "codes": [],
+    "first_error": ""
+  },
+  "B9R13_vec_live_shared_o2_allow": {
+    "rc": 0,
+    "codes": [],
+    "first_error": ""
+  },
+  "B9R13_vec_dead_shared_allow": {
+    "rc": 0,
+    "codes": [],
+    "first_error": ""
+  },
+  "B9R13_vec_G4_allow": {
+    "rc": 0,
+    "codes": [],
+    "first_error": ""
+  },
+  "B9R13_vec_G9b_allow": {
+    "rc": 0,
+    "codes": [],
+    "first_error": ""
+  },
+  "B9R13_vec_shared_mut_arg_kept": {
+    "rc": 1,
+    "codes": [
+      "E0502"
+    ],
+    "first_error": "error[E0502]: cannot borrow `o2` as mutable because it is also borrowed as immutable"
+  },
+  "B9R13_vec_live_mut_read_kept": {
+    "rc": 1,
+    "codes": [
+      "E0503"
+    ],
+    "first_error": "error[E0503]: cannot use `o2.a` because it was mutably borrowed"
+  },
+  "B9R13_vec_owner_alive_kept": {
+    "rc": 1,
+    "codes": [
+      "E0503"
+    ],
+    "first_error": "error[E0503]: cannot use `p.b` because it was mutably borrowed"
+  },
+  "B9R13_vec_X1_borrowed_arg_kept": {
+    "rc": 1,
+    "codes": [
+      "E0503"
+    ],
+    "first_error": "error[E0503]: cannot use `p.b` because it was mutably borrowed"
+  },
+  "B9R13_vec_X5_borrowed_mut_kept": {
+    "rc": 1,
+    "codes": [
+      "E0499"
+    ],
+    "first_error": "error[E0499]: cannot borrow `p` as mutable more than once at a time"
+  },
+  "B9R13_VX3_kept": {
+    "rc": 1,
+    "codes": [
+      "E0502"
+    ],
+    "first_error": "error[E0502]: cannot borrow `v` as immutable because it is also borrowed as mutable"
+  },
+  "B9R13_VX4_kept": {
+    "rc": 1,
+    "codes": [
+      "E0502"
+    ],
+    "first_error": "error[E0502]: cannot borrow `v` as immutable because it is also borrowed as mutable"
+  },
+  "B9R13_vec_dead_mut_holder_fp_kept": {
+    "rc": 0,
+    "codes": [],
+    "first_error": ""
+  },
+  "B9R13_vec_loop_mut_holder_fp_kept": {
+    "rc": 0,
+    "codes": [],
+    "first_error": ""
+  },
+  "B9R13_AR3_kept": {
+    "rc": 1,
+    "codes": [
+      "E0499"
+    ],
+    "first_error": "error[E0499]: cannot borrow `*a[_].r` as mutable more than once at a time"
+  },
+  "B9R13_array_X1_kept": {
+    "rc": 1,
+    "codes": [
+      "E0503"
+    ],
+    "first_error": "error[E0503]: cannot use `p.b` because it was mutably borrowed"
+  },
+  "B9R13_array_F_FN2_allow": {
+    "rc": 0,
+    "codes": [],
+    "first_error": ""
+  },
+  "B9R13_array_live_shared_allow": {
+    "rc": 0,
+    "codes": [],
+    "first_error": ""
+  },
+  "B9R13_R9_G2_allow": {
+    "rc": 0,
+    "codes": [],
+    "first_error": ""
+  },
+  "B9R13_R7_X3_allow": {
+    "rc": 0,
+    "codes": [],
+    "first_error": ""
+  }
+}

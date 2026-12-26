@@ -1,0 +1,110 @@
+{
+  "schema": "man-verify-b9-r13-p34c/v1",
+  "at": "2026-12-27T03:25:33+0800",
+  "task": "task-100 (verify-release; P34 B9 R11-R20; R13 unit; P34c pending; R14-R20 pending; CI attempt1 failure -> rerun pending)",
+  "status": "B9-R13 behavior independently verified: Vec shared borrow + read-only FP closed (vec live shared read/binary/loop/o2, dead shared R12 reject -> R13 allow; G4/G9b allow); shared+&mut, live mut+read, owner alive, Vec X1/X5/VX3/VX4 kept reject; Vec dead mut holder/loop mut holder FP kept -> R14+; R12 1 diff expected (Vec live shared read reject->allow); R11..R1/B8/B7 0 diff; Rust 22=9 reject+13 allow; gate 808.3s/1875 PASS; backfill 7e1d62b9 docs-only; **CI attempt1 51994532518 = failure (only windows-latest DAP dap_pause_during_step_in_into_long_call_then_continue; other 3 jobs success; local dap 107/107 per Lead; non-R13 regression); rerun pending at verify time; NOT CLEAN**; borrow 143/143; R-12 11/11; no new IR; P34c pending; R14 WIP; no v56; no signoff/close",
+  "baseline": {
+    "B9_R12": {
+      "commit": "f0b5d74c",
+      "build": "C:/tmp/b9-R12-target/debug/lanc.exe",
+      "sha256": "d278b5119b60c4fa1dd76e50faaaa9a9ffd2025882bf8c6bf11ace9b942f3bc3"
+    },
+    "B9_R13": {
+      "commit": "af95bbff",
+      "build": "C:/tmp/b9-R13-target/debug/lanc.exe",
+      "sha256": "0c841309e174b65f6c6c76a363800f81b9aaa333196f5b6d81dd91630823e8b4"
+    }
+  },
+  "probes": {
+    "count": 22,
+    "checks": "44/44 (B9R12/B9R13)",
+    "R13_fixed": "Vec live shared read let x=&o; v[0].r.bump(o.i); let y=x.i; binary o.i+1; loop with x after; o2 field let x=&o2; v[0].r.bump(o2.a); let y=x.a; dead shared let x=&o; v[0].r.bump(o.i): R12 reject -> R13 allow (Rust allow)",
+    "reject_kept": "Vec live shared + &mut arg let x=&o2; v[0].r.add_mut(&mut o2); let y=x.a (Rust E0502); Vec live mut + read (E0503); Vec owner alive (E0503); Vec X1/X5; VX3/VX4; AR3; array X1; array D13-like",
+    "FP_R14": "Vec dead mut holder: o=W(&mut p); v unrelated; v[0].r.bump(p.b) reject (Rust allow; R14+); Vec loop mut holder: o=W(&mut p); for { v[0].r.bump(p.b) } reject (Rust allow; R14+)",
+    "allow": "G4; G9b; array F_FN2; array live shared read; R9 G2; R7 X3",
+    "regression": "R12 20 probes 1 diff (Vec live shared read reject->allow; expected R13 fix); R11 19 0; R10 22 0; R9 22 0; R8 19 0; R7 20 0; R6 24 0; R5 23 0; R4 19 0; R3 19 0; R2 16 0; R1 22 0; B8 171 0; B7 old55/54/66 0 diff; R-12 11/11; borrow 143/143 (31.47s)"
+  },
+  "rust": {
+    "total": 22,
+    "reject": 9,
+    "allow": 13,
+    "note": "shared mut arg E0502; live mut read E0503; owner alive E0503; Vec X1 E0503; Vec X5 E0499; VX3 E0502; VX4 E0502; AR3 E0499; array X1 E0503; Vec dead mut holder/loop mut holder allow (Rust; Man conservative FP -> R14+); live shared read/binary/loop/o2/dead shared allow; G4/G9b allow; array F_FN2/live shared allow; R9 G2/R7 X3 allow"
+  },
+  "gate_ci_backfill_scope": {
+    "gate": "attempt1 PASS 03:06:43-03:20:14 (808.3s; 1875 passed/0 failed/6 ignored/146 lines; QEMU 8/8; TOTAL 34/0; QUALITY GATE PASSED; evidence OK; verify did not rerun)",
+    "ci": {
+      "attempt1": {
+        "run": 51994532518,
+        "head": "af95bbff",
+        "status": "completed/failure",
+        "jobs": "linux-full/ubuntu-latest/ubuntu-24.04-arm success; windows-latest failure",
+        "failure": "crates/lanc/tests/dap.rs:159? dap_pause_during_step_in_into_long_call_then_continue (Windows DAP flake; local dap 107/107 per Lead; non-R13 regression; R13 crates only l-mir+borrow tests)"
+      },
+      "rerun": "pending at verify time (no attempt2 / no new run for af95bbff as of 03:2x)",
+      "clean": false,
+      "only_ci": true,
+      "releases": 0
+    },
+    "backfill": {
+      "commit": "7e1d62b9",
+      "files": 9,
+      "crates": 0,
+      "docs_only": true,
+      "note": "backfill records CI attempt1 failure -> rerun pending; B9 13/40 per Lead record; R13 not clean"
+    },
+    "crates": "crates/l-mir/src/lower.rs +91/-37; crates/lanc/tests/borrow_soundness.rs +86/-0",
+    "fix_files": 12
+  },
+  "notes": [
+    "R13 Vec branch: read-only access uses borrow_all_mut_counts (live mut borrows only); &mut access uses muts + live shared; shared shard stays in arg_bcounts; arrays unchanged (R11/R12)",
+    "Vec dead mutable holder and loop mutable holder remain conservative FP -> R14+; Vec X1/X2/X5/X6/X7/VX3/VX4 kept",
+    "CI attempt1 failure is windows-latest DAP flake; per Lead local dap 107/107; R13 change is l-mir lower.rs + borrow_soundness only; NOT clean until rerun success; rerun pending",
+    "No new IR; no new FN; R13 not clean/not independently closed (P34c pending; CI rerun pending)"
+  ],
+  "v55": {
+    "findings": 82,
+    "open": 7,
+    "open_p0": [
+      "IR-01",
+      "IR-02",
+      "IR-03"
+    ],
+    "open_p2": [
+      "IR-28",
+      "IR-29",
+      "IR-35",
+      "IR-38"
+    ],
+    "closed": 67,
+    "p0_closed": "44/41",
+    "b9": "13/40",
+    "b8_archived": "29/40",
+    "v56": "not predicted"
+  },
+  "verdict": {
+    "b9_r13": "PASS behavior (Vec shared+read FP closed; Vec dead/loop mut holder FP -> R14+; no new IR; no new FN); CI attempt1 failure (Windows DAP flake) -> rerun pending; NOT CLEAN",
+    "p34_batch": "R11-R13 done; R14-R20 pending; P34c pending; P34 final after R20; no v56",
+    "signoff": false
+  },
+  "evidence": {
+    "docs": [
+      "docs/l9.5/verify-b9-r13-2026-12-27.{md,json}",
+      "docs/l9.5/verify-b9-r13-matrix-raw.json",
+      "docs/l9.5/verify-b9-r13-rust-results.json",
+      "docs/l9.5/verify-b9-r13-r12.json"
+    ],
+    "scripts": [
+      "scripts/verify-b9-r13-*",
+      "scripts/verify-b9-r13-cases/ (22)",
+      "scripts/verify-b9-r13-rust-cases/ (22)"
+    ],
+    "archive": "Man大文件/b9-r13-verify-2026-12-27/"
+  },
+  "limits": [
+    "B9-R13 only; CI attempt1 failure/rerun pending; R13 not clean; P34c pending; R14-R20 pending; Vec dead/loop mut holder FP -> R14+; no gate rerun; no signoff/close; no v56"
+  ],
+  "pending": [
+    "CI rerun for af95bbff (attempt2) pending; not clean until success; P34c pending; B9-R14 WIP; R14-R20 pending; P34 final after R20",
+    "v55 unchanged (82/OPEN 7; P0 44/41); B9 13/40 (per Lead record; R13 not clean); B8 archived 29/40; C+4 frozen/C+5=A; no release/P0 no waiver/L2"
+  ]
+}
