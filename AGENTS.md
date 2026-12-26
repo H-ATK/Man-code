@@ -1,7 +1,7 @@
 # AGENTS.md — 开工须知（AI 规则唯一入口；2026-12-25 瘦身版）
 
 > 许可证：**MITNC-1.0（MIT + NO CLAUDE，SPDX `LicenseRef-MITNC-1.0`）**；source-available，非 OSI/FSF；排除 Anthropic。见 `LICENSE`。
-> **当前阶段（2026-12-26 22:1x）**：**工作中（D236；goal active/armed 自动续跑 B9 R1–R40）**；**B9 1/40（B9-R1 已收口并独立复核/verify：`f2b1c0c0`/回填 `ed41b771`；门 943.3s/1862；CI `51953235872` success；borrow 130；P33a `b0933123`/verify `680605c7`；B9-R2 WIP）**；**B8 归档 29/40（P32 归档完成 R22–R29；R30–R31 未跑；task-90/91 completed）**；**v49：79/OPEN 7（P0 3：IR-01/02/03；P2 4；closed 64；P0 41/38）**；**IR-78/IR-79 CLOSED；S7 嵌套重借用 + array X3/X4 FP→B9-R2+；Vec X3/X4 非 FP**；**P33=B9 R1–R10**（task-92/93；R2–R10 待）；docs task-94；repair 待命；C+4 冻结/C+5=A；GAP-35 OPEN；无发布/P0 不 waiver/L2；Gate-L 未过；1.0 未完成。**
+> **当前阶段（2026-12-26 22:1x）**：**工作中（D236；goal active/armed 自动续跑 B9 R1–R40）**；**B9 2/40（B9-R2 收口 `7fa90759`；门 827.5s/1863；CI `51961728155` success；borrow 131；嵌套重借用字段续借豁免 FP；P33a B9-R1 已复核/verify `b0933123`/`680605c7`；B9-R3 WIP）**；**B8 归档 29/40（P32 归档完成 R22–R29；R30–R31 未跑；task-90/91 completed）**；**v49：79/OPEN 7（P0 3：IR-01/02/03；P2 4；closed 64；P0 41/38）**；**IR-78/IR-79 CLOSED；S7 已 B9-R2 修；array X3/X4 FP→B9-R3+；Vec X3/X4 非 FP**；**P33=B9 R1–R10**（task-92/93；R2–R10 待）；docs task-94；repair 待命；C+4 冻结/C+5=A；GAP-35 OPEN；无发布/P0 不 waiver/L2；Gate-L 未过；1.0 未完成。**
 > **决策全文在 `设计文档/19`；历史/长报告在 19/台账/`docs/l9.5`/git；旧版归档 `Man大文件\token-slim-2026-12-25\`。本文件只留规则/当前阶段。**
 
 

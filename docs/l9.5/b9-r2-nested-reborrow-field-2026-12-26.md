@@ -1,6 +1,6 @@
 # B9-R2（嵌套重借用 `r2 = &mut *r`——**B7-R3 字段续借豁免**；B9-R1 边界 FP 修复；B9 第二轮）——2026-12-26
 
-> **状态**：实现/测试完成；门/CI 回填 §6；**D236：B8/P32 归档收尾完成（task-90 `91d2d834`/task-91 `f1df908c`；P32 最终 R22–R29；R30–R31 未跑）；B9-R1 复核/verify 通过（P33a `b0933123`/verify `680605c7`；44/44；Rust 22=8 拒+14 允；S4/S5/S6 修；S7 嵌套+array X3/X4→B9-R2+；无新 IR；0 diff）；B9 1/40；B9-R2 WIP；P33=B9 R1–R10**；**v49 79/OPEN 7（P0 3：IR-01/02/03；P2 4：IR-28/29/35/38）；CLOSED_BY_REVIEW 63；CWL 1；FIXED 4；PARTIAL 4；closed 64；P0 41/38 闭**；**IR-78/IR-79 CLOSED_BY_REVIEW（D227/D230；不重开）**；**B9-R2 未 clean/未独立复核**；D178 C+4 冻结/暂不做 C+5；C+3/C+2 未动；R20 HOLD；**D179/D180**；无发布；P0 不 waiver；L2；Gate-L 未过；1.0 未完成。**范围**：`crates/l-borrow/src/check.rs` + `crates/lanc/tests/borrow_soundness.rs`；测试 **1862→1863**；`borrow_soundness` 130→**131**；`checks` 406 不变；诊断码 102。
+> **状态**：实现/测试完成；门/CI 回填 §6；**D236：B8/P32 归档收尾完成（task-90 `91d2d834`/task-91 `f1df908c`；P32 最终 R22–R29；R30–R31 未跑）；B9-R1 复核/verify 通过（P33a `b0933123`/verify `680605c7`；44/44；Rust 22=8 拒+14 允；S4/S5/S6 修；S7 嵌套+array X3/X4→B9-R2+；无新 IR；0 diff）；B9 1/40；B9-R2 WIP；P33=B9 R1–R10**；**v49 79/OPEN 7（P0 3：IR-01/02/03；P2 4：IR-28/29/35/38）；CLOSED_BY_REVIEW 63；CWL 1；FIXED 4；PARTIAL 4；closed 64；P0 41/38 闭**；**IR-78/IR-79 CLOSED_BY_REVIEW（D227/D230；不重开）**；**B9-R2 未 clean/未独立复核**（P33 R2–R10 待；按批）；D178 C+4 冻结/暂不做 C+5；C+3/C+2 未动；R20 HOLD；**D179/D180**；无发布；P0 不 waiver；L2；Gate-L 未过；1.0 未完成。**范围**：`crates/l-borrow/src/check.rs` + `crates/lanc/tests/borrow_soundness.rs`；测试 **1862→1863**；`borrow_soundness` 130→**131**；`checks` 406 不变；诊断码 102。
 
 ## 1. 背景/缺陷（B9-R2；基线 B9-R1 `f2b1c0c0`；rustc 1.100.1 对照）
 嵌套重借用 `let r = &mut *w.r; let r2 = &mut *r`——lowering 把 `*r` 内联成 `w.r.*`（new.root=w、new.path=`[Field r, Deref]`）；B7-R3「容器整体借用 vs 元素借用」检查看到 w 的 root p 事实 + r 的 root p 事实（ancestors 首 w）→ 误报 `无法借用 w：它正被 &mut p 借用` → 拒（FP）；实际是**续借同一字段引用**（w.r 的 p），不是借容器 w 整体 → rustc 允：
@@ -30,8 +30,9 @@
 - 探针：`%TEMP%\b9r2-probe`（S7/S7b–S7g、S7e/S7f）；rustc 对照 `%TEMP%\b9r2-rust`。
 
 ## 5. 全量门/CI（回填）
-- 全量门（回填）：⏳；CI（回填）：B7 起仅 `ci`（`release.yml` 已停 `56b9f52b`；D121–D138 发布冻结）。
+- 全量门：**通过：尝试1 `22:32:33–22:46:24`（827.5s ≈13.8min；exit 0；1863 passed / 0 failed / 6 ignored / 146 行；QEMU 8/8 PASS；TOTAL 34 passed / 0 failed；`QUALITY GATE PASSED`；`EVIDENCE COUNTS OK`；docs Step PASS（warn=1）；孤儿 0）**；开跑 HEAD `7fa90759`；门期间无新提交（HEAD 保持 `7fa90759`）；B9-R2 只跑 CI。
+- CI：**`7fa90759` CI run `51961728155` = completed/success（4/4：linux-full、windows-latest、ubuntu-24.04-arm、ubuntu-latest；仅 `ci`）**；release 未触发；**B9-R2 CI/回填完成**；B7 起仅 `ci`（`release.yml` 已停 `56b9f52b`）；无发布；P0 不 waiver；L2。
 - **v49 79/OPEN 7（P0 3：IR-01/02/03；P2 4：IR-28/29/35/38）；CLOSED_BY_REVIEW 63；CWL 1；FIXED 4；PARTIAL 4；closed 64；P0 41/38 闭**；**IR-78/IR-79 CLOSED_BY_REVIEW（D227/D230；不重开）**；**IR-63..67 CLOSED_BY_REVIEW（P29 `bfd6d234`；D214）；IR-68..72 CLOSED_BY_REVIEW（P30 `1286739c`/verify `ed765d6a`；D220）；IR-73..77 CLOSED_BY_REVIEW（P31 `39d51f37`/verify `8af31022`；D221）**；**array X3/X4 仍 FP→B9-R3+**；**B8/P32 归档（R22–R29；R30–R31 未跑；P32 终稿 R22–R29；task-90/91 completed）**；**P33 = B9 R1–R10（B9-R1 已复核/verify P33a `b0933123`/verify `680605c7`；R2–R10 待；P33 终稿待；不预判 v50）**；B8 归档 29/40；B7 归档 29/40；**B9 2/40**；**D178** C+4 冻结/暂不做 C+5；C+3/C+2 未动；R20 HOLD；**D179/D180**；无发布；L2。
 
 ## 6. 边界（诚实）
-- B9-R2 只豁免 `[Field f, Deref]` 同字段续借（S7/S7b/S7c/S7e/S7f）；r/w 后续仍用（S7d/S7g）仍拒；B7-R3 容器整体借用保持拒；**array X3/X4 仍 FP（B9-R3+）**；Vec X3/X4 非 FP；Z3/Z4 已允；IR-78/IR-79 保持 CLOSED_BY_REVIEW；R25–R29 保持；R22/R23/R21 结构体保持；R19/R20/R13–R18/R8–R12 保持；GAP-03 余项仍 OPEN；**GAP-03/GL-11c/GAP-07/25 仍 OPEN**；**Gate-L NOT PASSED；1.0 未完成**；候选树不含 B9；无发布；P0 不 waiver；L2；**B9-R2 未 clean/未独立复核**。
+- B9-R2 只豁免 `[Field f, Deref]` 同字段续借（S7/S7b/S7c/S7e/S7f）；r/w 后续仍用（S7d/S7g）仍拒；B7-R3 容器整体借用保持拒；**array X3/X4 仍 FP（B9-R3+）**；Vec X3/X4 非 FP；Z3/Z4 已允；IR-78/IR-79 保持 CLOSED_BY_REVIEW；R25–R29 保持；R22/R23/R21 结构体保持；R19/R20/R13–R18/R8–R12 保持；GAP-03 余项仍 OPEN；**GAP-03/GL-11c/GAP-07/25 仍 OPEN**；**Gate-L NOT PASSED；1.0 未完成**；候选树不含 B9；无发布；P0 不 waiver；L2；**B9-R2 未 clean/未独立复核**（P33 R2–R10 待；按批）。

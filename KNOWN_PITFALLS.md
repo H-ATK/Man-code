@@ -165,7 +165,7 @@
 - **保持拒（rustc 拒）**：S7d `r2.b+p.b; let y=r.a`（r 后续仍用；E0503）；S7g `...; let y=w.s.b`（w 后续仍用；E0503）；B7-R3 容器整体借用 vs 元素借用保持拒。
 - **仍 FP（B9-R3+）**：**array X3/X4** `a[0].r.bump(a[0].r.b+1)`/`a[0].r.add_mut(&mut *a[0].s)`；Vec X3/X4 非 FP（D231）；Z3/Z4 已允（R28）；S1/S2/S3/S4/S5/S6/S8/S9 已允/保持。
 - **测试**：新 `nested_reborrow_field_reborrow_allowed`（5 允+2 拒：S7/S7b/S7c/S7e/S7f；S7d/S7g）；borrow 130→131；总测试 1863；l-mir 53/0；17 套件全绿；R-12 11/11（sha `EFC729A3…`）；示例 19 正确；clippy 通过；evidence OK（B2 131/checks 406）。
-- **位置**：`crates/l-borrow/src/check.rs`（B7-R3 `field_reborrow`）；`crates/lanc/tests/borrow_soundness.rs`；证据 `docs/l9.5/b9-r2-nested-reborrow-field-2026-12-26.md`；21 §489；B9 台账 R2。**B9-R2 为嵌套重借用 B7-R3 字段续借豁免 FP 修复**；IR-78/IR-79 CLOSED_BY_REVIEW（D227/D230）；array X3/X4 仍 FP→B9-R3+；v49 79/OPEN 7（P0 3：IR-01/02/03；P2 4）；CLOSED_BY_REVIEW 63；closed 64；P0 41/38 闭；B8/P32 归档（R22–R29）；P33=B9 R1–R10（R1 已复核/verify；R2–R10 待）；B8 归档 29/40；B9 2/40；不预判 v50；不进 C+4。
+- **位置**：`crates/l-borrow/src/check.rs`（B7-R3 `field_reborrow`）；`crates/lanc/tests/borrow_soundness.rs`；证据 `docs/l9.5/b9-r2-nested-reborrow-field-2026-12-26.md`；21 §489；B9 台账 R2。**B9-R2 为嵌套重借用 B7-R3 字段续借豁免 FP 修复；`7fa90759` 门 827.5s/1863/CI `51961728155` success/回填**；IR-78/IR-79 CLOSED_BY_REVIEW（D227/D230）；array X3/X4 仍 FP→B9-R3+；v49 79/OPEN 7（P0 3：IR-01/02/03；P2 4）；CLOSED_BY_REVIEW 63；closed 64；P0 41/38 闭；B8/P32 归档（R22–R29）；P33=B9 R1–R10（R1 已复核/verify；R2 待复核；R3–R10 待）；B8 归档 29/40；B9 2/40；不预判 v50；不进 C+4。
 
 ## P-253（B9-R1，重借用局部跨根祖先事实 FP 修复；不新增 IR）
 - **FP 修复（Rust 允、旧拒）**：`let r = &mut *w.r`（r 事实 ancestors 含 w）后，二元 `r.b + q.b` / 调用 `f(r.b, q.b)` / 聚合 `(r.b, q.b)`——r.b 最后使用（w 之后不再用）→ r 与其祖先 w 的**全部**借用（w.r 的 p 与 w.s 的 q）均结束 → 读另一根 q 允；R29 剥离祖先事实只剥与 r 同根（p）的 w 事实，w 的 root q 事实仍在 → 拒：S4 `r.b+q.b`、S5 `f(r.b,q.b)`、S6 `(r.b,q.b)`。
