@@ -659,3 +659,6 @@
 - **IR-63/64/65/66/67 → CLOSED_BY_REVIEW [P0]**：R19 YD/R20 IR-64/R21 IR-65/R22 IR-66/R23 IR-67 复核通过；R-12 11/11；回归；CI/回填完成（R22 CI 重跑 success；R23 CI success）；R24 check.rs WIP 未审（不属 P29）。
 - **v43**：67/CLOSED_BY_REVIEW 51/CWL 1/FIXED 4/PARTIAL 4/OPEN 7（P0 3：IR-01/02/03；P2 4；P1 0）；closed 52；P0 29/26 闭；P1 12；P2 26（17/2/3/4）；29FI 28/1；readiness 4/24；C+4 独立 4/24；B7 23/40=57.5%；R24–R28 → P30；不预判 v44。
 - **C+4/D193–D212/verify/docs**：C+4 冻结/D178（不含 R23–R28/B7 R1–R23）；C+5=A；D193–D212 仅记录；设计 26/27 不在本任务；verify task-78 对齐（R24 待；不代签）；docs R23 批 `fa028816`；R24 批更新 v43；R24 WIP 未触碰；P30；R20 HOLD；无发布/P0/L2。
+### P30 更新（R24–R29 复核通过；IR-68..72 候选待登记/收口；v43 不变；D216）
+- **P30 复核通过（未关闭）**：R24–R29/IR-68..72 五候选有效；R29 FP 有效；R29 残余 R1/P16→B8-R1/IR-73（B8 范围）；R-12 11/11；216 探针逐轮 0 diff；回归保持；CI 4/4 各轮；范围仅 check.rs+borrow_soundness。
+- **v43 保持**：67/CLOSED_BY_REVIEW 51/CWL 1/FIXED 4/PARTIAL 4/OPEN 7（P0 3：IR-01/02/03；P2 4；P1 0）；closed 52；P0 29/26 闭；IR-68..72 未登记/未计入；不预判 v44；B7 归档 29/40；B8 20/40（R21 WIP）；C+4 冻结/D178（不含 R23–R28/B7 R1–R29）；C+5=A；D193–D216；教程 v0.3.0；verify/docs WIP；R20 HOLD；无发布/P0/L2；D216 暂停。
