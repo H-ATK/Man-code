@@ -1,0 +1,24 @@
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+struct Pair { a: i64, b: i64 }
+struct W23 { r: &mut Pair, s: &mut Pair }
+fn f23(a: i64, b: i64) i64 {
+    return a + b
+}
+struct P23 { a: i64, b: i64 }
+impl P23 {
+    fn bump(&mut self, k: i64) i64 {
+        self.a += k
+        return self.a
+    }
+}
+struct W23P { r: &mut P23, s: &mut P23 }
+fn main() i64 {
+    let mut p: P23 = P23(1i64, 2i64)
+    let mut q: P23 = P23(3i64, 4i64)
+    let mut w: W23P = W23P(&mut p, &mut q)
+    let v: i64 = w.r.bump(w.r.b + 1i64)
+    return v
+}

@@ -1,8 +1,8 @@
 {
   "schema": "man-verify-b8-r22-r31-p32a/v1",
-  "at": "2026-12-26T18:08:18+0800",
+  "at": "2026-12-26T18:50:16+0800",
   "task": "task-91 (verify-release; P32 B8 R22-R31; R22 unit batch; align independent task-90 P32a; R23-R31 pending)",
-  "status": "R22 independently verified (R21->R22 FP fixes S6/S6d + our C4; C1-C3 residual FP -> R23; B8 171 probes diff only R21_S6; B7 175 0 diff; R-12 11/11; borrow 121/121; Rust 12=4 reject+8 allow; gate attempt1 flake -> attempt2 pass 1086.1s/1853; CI 51927171521 success 4/4; backfill 0cc293a6 docs-only); R23-R31 pending/not closed; R23 commit 57fa1a0d exists (no gate/CI/backfill at check; WIP; not audited/untouched); no v46; no signoff/close; R22 not clean",
+  "status": "P32 R22/R23/R24 verified; IR-78 [P0] OPEN independently confirmed (X1-X7 R21-R24 allow vs Rust E0503/E0502/E0499; X8 matches); W1/W2/B4 R21-R24 reject and Rust E0503 (R24 report \"rustc allow\" corrected); R23/R24 gates/CI/backfills verified; R25 not committed/pending; R26-R31 pending; P32 batch incomplete; no v46; no signoff/close",
   "baseline": {
     "R21": {
       "commit": "0215873d",
@@ -328,32 +328,169 @@
     "r22_clean": false,
     "ir": "none new in R22",
     "v45": "unchanged",
-    "v46": "not predicted",
-    "p32_batch": "R22 only done; R23-R31 pending",
-    "signoff": false
+    "v46": "78/OPEN 8 (P0 4); v47 not predicted",
+    "p32_batch": "R22-R24 done; R25-R31 pending",
+    "signoff": false,
+    "r23": "PASS (FP fix; closed)",
+    "r24": "PASS (FP fix; closed; IR-78 discovered OPEN P0; W1/W2/B4 rustc E0503 correction)",
+    "ir78": "OPEN P0; independently reproduced X1-X7 allow vs Rust reject"
   },
   "evidence": {
     "docs": [
-      "docs/l9.5/verify-b8-r22-r31-p32-2026-12-26.{md,json}",
       "docs/l9.5/verify-b8-r22-matrix-raw.json",
+      "docs/l9.5/verify-b8-r22-r12.json",
+      "docs/l9.5/verify-b8-r22-r31-p32-2026-12-26.{md,json}",
       "docs/l9.5/verify-b8-r22-rust-results.json",
-      "docs/l9.5/verify-b8-r22-r12.json"
+      "docs/l9.5/verify-b8-r23-r12.json",
+      "docs/l9.5/verify-b8-r23-r24-matrix-raw.json",
+      "docs/l9.5/verify-b8-r23-r24-rust-results.json",
+      "docs/l9.5/verify-b8-r24-r12.json"
     ],
     "scripts": [
-      "scripts/verify-b8-r22-matrix.py",
       "scripts/verify-b8-r22-cases-gen.py",
-      "scripts/verify-b8-r22-rust-cases-gen.py",
       "scripts/verify-b8-r22-cases/ (15)",
-      "scripts/verify-b8-r22-rust-cases/ (12)"
+      "scripts/verify-b8-r22-matrix.py",
+      "scripts/verify-b8-r22-rust-cases-gen.py",
+      "scripts/verify-b8-r22-rust-cases/ (12)",
+      "scripts/verify-b8-r23-r24-cases-gen.py",
+      "scripts/verify-b8-r23-r24-cases/",
+      "scripts/verify-b8-r23-r24-matrix.py",
+      "scripts/verify-b8-r23-r24-rust-cases-gen.py",
+      "scripts/verify-b8-r23-r24-rust-cases/"
     ],
-    "archive": "Man大文件/b8-r22-verify-2026-12-26/ (R21+R22 builds, cases, rust-cases, JSONs, logs, SHA)"
+    "archive": "Man大文件/b8-r22-verify-2026-12-26/ + b8-r23-r24-verify-2026-12-26/"
   },
   "limits": [
     "R22 temp debug rebuilds; R21 build reused from P31; gate not rerun by verify; attempt1 cli doctor D10 lsp timeout flake per report; R23-R31 not in this unit; R23 committed 57fa1a0d not audited/not closed; C1-C3 residual FP (Rust allow) -> R23; no clean/signoff; no v46; single run/non-fuzz/non-physical"
   ],
   "pending": [
-    "R23-R31: add to P32 when closed/gated/backfilled; R23 57fa1a0d currently no backfill; R24-R31 not yet; do not touch WIP/lock",
-    "P32 independent task-90: P32a R22 done; R23-R31 pending",
-    "v45 unchanged (77/OPEN 7); no v46; C+4 frozen/C+5=A; B7 29/40; no release/P0 no waiver/L2"
-  ]
+    "R25: not committed; verify IR-78 fix X1-X7 + W1/W2/B4/D5; R26-R31 pending; R23-R31 by batch; do not touch WIP/lock",
+    "IR-78 OPEN P0; R25 expected fix; P32 verify; no v47; no signoff/close",
+    "v46 unchanged (78/OPEN 8; P0 40/36); C+4 frozen/C+5=A; B7 29/40; B8 23/40; no release/P0 no waiver/L2"
+  ],
+  "r23": {
+    "commit": "57fa1a0d",
+    "backfill": "14d14073",
+    "backfill_files": 8,
+    "backfill_crates": 0,
+    "gate": "attempt1 PASS 18:03:04-18:17:51 (884.0s; 1854 passed/0 failed/6 ignored/146 lines; QEMU 8/8; TOTAL 34/0; PASSED; evidence OK; verify did not rerun)",
+    "ci": {
+      "run": 51931952350,
+      "head": "57fa1a0d",
+      "status": "completed/success",
+      "only_ci": true
+    },
+    "borrow": "122/122 (26.63s rerun)",
+    "total": 1854,
+    "crates": "crates/l-borrow/src/check.rs +94/-23; crates/lanc/tests/borrow_soundness.rs +81",
+    "fix_files": 12,
+    "probes": {
+      "count": 12,
+      "R22->R23": "C1/C2/C3/C6 R22 reject -> R23 allow (4 FP fixes); C7/C10 already allow at R21/R22 (report row over-broad; P32b noted C10 row correction and C7 independent-uncovered; verify confirms); C8/C9/C11/C12/M1 reject kept; M2 allow",
+      "regression": "B8 171 R22->R23 0 diff; B7 175 R22->R23 0 diff; R-12 11/11; borrow 122/122"
+    },
+    "rust": {
+      "total": 10,
+      "note": "C1/C2/C3/C6/C7/C10 allow; C8/C9/C11/C12 E0503 (M1 Man-only method form; Rust analog E0503)"
+    },
+    "p32b_alignment": "independent P32b R23 passed (4 diffs C1/C2/C3/C6; C10 row correction; C7 independent-uncovered); verify aligned",
+    "r12": {
+      "fn_unsound_accept": 0,
+      "total": 11,
+      "all_correct": true,
+      "mismatch": 0,
+      "correct": 11,
+      "fp_false_reject": 0
+    },
+    "closed": true,
+    "clean": false
+  },
+  "r24": {
+    "commit": "61d953a9",
+    "backfill": "d66a1d90",
+    "backfill_files": 8,
+    "backfill_crates": 0,
+    "gate": "attempt1 PASS 18:32:44-18:49:03 (975.6s; 1855 passed/0 failed/6 ignored/146 lines; QEMU 8/8; TOTAL 34/0; PASSED; evidence OK; verify did not rerun)",
+    "ci": {
+      "run": 51935210961,
+      "head": "61d953a9",
+      "status": "completed/success",
+      "jobs": [
+        "linux-full",
+        "windows-latest",
+        "ubuntu-24.04-arm",
+        "ubuntu-latest"
+      ],
+      "only_ci": true
+    },
+    "borrow": "123/123 (50.97s rerun)",
+    "total": 1855,
+    "crates": "crates/l-borrow/src/check.rs +22/-35; crates/lanc/tests/borrow_soundness.rs +93",
+    "fix_files": 12,
+    "probes": {
+      "VY": "V1/V2/V6/V7/V18/Y1 R23 reject -> R24 allow; V4/V8/V10/V12/Y6 reject kept; V3/V9/V17 allow",
+      "IR78": "X1-X7 allow R21-R24 (FN); X8 reject",
+      "W": "W1/W2/B4 reject R21-R24 (residual; but Rust E0503 not allow — see correction)",
+      "regression": "B8 171 R23->R24 0 diff; B7 175 R23->R24 0 diff; R-12 11/11; borrow 123/123"
+    },
+    "rust": {
+      "total": 25,
+      "note": "V/Y: V1/V2/V6/V7/V18/Y1 allow, V4/V8/V10/V12/Y6 E0503, V3/V9/V17 allow; IR78 X1 E0503, X2 E0503, X3 E0502, X4 E0499, X5 E0499, X6 E0499, X7 E0503, X8 E0503; W1/W2/B4 E0503 (not allow)"
+    },
+    "r12": {
+      "fn_unsound_accept": 0,
+      "total": 11,
+      "all_correct": true,
+      "mismatch": 0,
+      "correct": 11,
+      "fp_false_reject": 0
+    },
+    "closed": true,
+    "clean": false
+  },
+  "ir78": {
+    "status": "OPEN [P0] per D224; v46 78/OPEN 8 (P0 4: IR-01/02/03/78; P2 4; closed 62; P0 40/36); not fixed in R24; R25 expected; not closed/signoff; P31 coverage gap recorded (P31 R1-R21 did not cover Vec element receivers; R21-R24 allow)",
+    "independent_reproduction": {
+      "X1": "R21-R24 allow; Rust E0503",
+      "X2": "allow; Rust E0503",
+      "X3": "allow; Rust E0502",
+      "X4": "allow; Rust E0499",
+      "X5": "allow; Rust E0499",
+      "X6": "allow; Rust E0499",
+      "X7": "allow; Rust E0503",
+      "X8": "R21-R24 reject; Rust E0503 (consistent)"
+    },
+    "root_cause": "R21 lowering auto-reborrow fact for Vec element field receiver not resolved to element root p/q; R21 before copy rejected (FP), R21+ allow (FN); R24 does not fix",
+    "r25_expected": "fix X1-X7; residual W1/W2/B4/D5 under evaluation; verify R25 when closed",
+    "corrections": [
+      "W1/W2/B4 (loop condition ref-field read then body root read) are Rust E0503 rejects in our independent Rust tests, not \"rustc allow\" as R24 doc says; Man R21-R24 reject aligns with Rust; if R25 allows W1/W2/B4 it may be an FN (verify R25); D5 form not yet evaluated (R25 doc pending)"
+    ]
+  },
+  "v46": {
+    "findings": 78,
+    "open": 8,
+    "open_p0": [
+      "IR-01",
+      "IR-02",
+      "IR-03",
+      "IR-78"
+    ],
+    "open_p2": [
+      "IR-28",
+      "IR-29",
+      "IR-35",
+      "IR-38"
+    ],
+    "closed": 62,
+    "p0_closed": "40/36",
+    "b7": "29/40",
+    "b8": "23/40",
+    "v47": "not predicted"
+  },
+  "p32_batch": "R22/R23/R24 verified; R25 pending (not committed at check); R26-R31 pending; batch incomplete; no v46",
+  "r25_r31_pending": {
+    "R25": "not committed at check (WIP; no doc/commit); IR-78 fix + W1/W2/B4/D5 expected; verify when closed",
+    "R26_R31": "pending",
+    "R24": "closed (61d953a9/d66a1d90; gate 975.6s/1855; CI 51935210961 success)"
+  }
 }

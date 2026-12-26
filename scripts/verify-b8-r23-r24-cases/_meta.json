@@ -1,0 +1,224 @@
+[
+  {
+    "name": "R23_C1_call_p",
+    "round": "R23",
+    "kind": "allow_fix",
+    "role": "C1 f(w.r.b,p.b) R22 reject -> R23 allow"
+  },
+  {
+    "name": "R23_C2_tuple_p",
+    "round": "R23",
+    "kind": "allow_fix",
+    "role": "C2 (w.r.b,p.b) R22 reject -> R23 allow"
+  },
+  {
+    "name": "R23_C3_array_p",
+    "round": "R23",
+    "kind": "allow_fix",
+    "role": "C3 [w.r.b,p.b] R22 reject -> R23 allow"
+  },
+  {
+    "name": "R23_C6_call_q",
+    "round": "R23",
+    "kind": "allow_fix",
+    "role": "C6 f(w.r.b,q.b) R22 reject -> R23 allow"
+  },
+  {
+    "name": "R23_C7_call_s",
+    "round": "R23",
+    "kind": "allow",
+    "role": "C7 f(w.r.b,w.s.b) R22 reject -> R23 allow [R21/R22 already allow in our form: report row over-broad; P32b noted C10 row correction & C7 independent-uncovered; verify confirms]"
+  },
+  {
+    "name": "R23_C10_tuple_s",
+    "round": "R23",
+    "kind": "allow",
+    "role": "C10 (w.r.b,w.s.b) R22 reject -> R23 allow [R21/R22 already allow in our form: report row over-broad; P32b noted C10 row correction & C7 independent-uncovered; verify confirms]"
+  },
+  {
+    "name": "R23_C8_call_then_s_kept",
+    "round": "R23",
+    "kind": "reject_kept",
+    "role": "C8 kept: f(w.r.b,p.b); let y=w.s.b"
+  },
+  {
+    "name": "R23_C9_call_root_first_kept",
+    "round": "R23",
+    "kind": "reject_kept",
+    "role": "C9 kept: f(p.b,w.r.b)"
+  },
+  {
+    "name": "R23_C11_tuple_root_first_kept",
+    "round": "R23",
+    "kind": "reject_kept",
+    "role": "C11 kept: (p.b,w.r.b)"
+  },
+  {
+    "name": "R23_C12_array_then_s_kept",
+    "round": "R23",
+    "kind": "reject_kept",
+    "role": "C12 kept: [w.r.b,p.b]; let y=w.s.b"
+  },
+  {
+    "name": "R23_M1_method_orig_kept",
+    "round": "R23",
+    "kind": "reject_kept",
+    "role": "M1 kept: w.r.bump(p.b) E0503"
+  },
+  {
+    "name": "R23_M2_method_self_allow",
+    "round": "R23",
+    "kind": "allow",
+    "role": "M2 allow: w.r.bump(w.r.b+1)"
+  },
+  {
+    "name": "R24_V1_vec_elem_r_plus_p_allow",
+    "round": "R24",
+    "kind": "allow_fix",
+    "role": "V1 allow: v[0].r.b + p.b R23 reject -> R24 allow"
+  },
+  {
+    "name": "R24_V2_vec_elem_r_plus_q_allow",
+    "round": "R24",
+    "kind": "allow_fix",
+    "role": "V2 allow: v[0].r.b + q.b R23 reject -> R24 allow"
+  },
+  {
+    "name": "R24_V6_call_vec_elem_allow",
+    "round": "R24",
+    "kind": "allow_fix",
+    "role": "V6 allow: f(v[0].r.b,p.b) R23 reject -> R24 allow"
+  },
+  {
+    "name": "R24_V7_tuple_vec_elem_allow",
+    "round": "R24",
+    "kind": "allow_fix",
+    "role": "V7 allow: (v[0].r.b,p.b) R23 reject -> R24 allow"
+  },
+  {
+    "name": "R24_V18_vec_elem_s_plus_q_allow",
+    "round": "R24",
+    "kind": "allow_fix",
+    "role": "V18 allow: v[0].s.b + q.b R23 reject -> R24 allow"
+  },
+  {
+    "name": "R24_Y1_vec_elem_k_plus_p_allow",
+    "round": "R24",
+    "kind": "allow_fix",
+    "role": "Y1 allow: v[0].k + p.b R23 reject -> R24 allow"
+  },
+  {
+    "name": "R24_V4_then_s_kept",
+    "round": "R24",
+    "kind": "reject_kept",
+    "role": "V4 kept: v[0].r.b+p.b; v[0].s.b"
+  },
+  {
+    "name": "R24_V8_root_first_kept",
+    "round": "R24",
+    "kind": "reject_kept",
+    "role": "V8 kept: p.b + v[0].r.b"
+  },
+  {
+    "name": "R24_V10_call_then_s_kept",
+    "round": "R24",
+    "kind": "reject_kept",
+    "role": "V10 kept: f(v[0].r.b,p.b); v[0].s.b"
+  },
+  {
+    "name": "R24_V12_call_root_first_kept",
+    "round": "R24",
+    "kind": "reject_kept",
+    "role": "V12 kept: f(p.b,v[0].r.b)"
+  },
+  {
+    "name": "R24_Y6_k_read_again_kept",
+    "round": "R24",
+    "kind": "reject_kept",
+    "role": "Y6 kept: v[0].k+p.b; v[0].k"
+  },
+  {
+    "name": "R24_V3_self_fields_allow",
+    "round": "R24",
+    "kind": "allow",
+    "role": "V3 allow: v[0].r.b + v[0].s.b"
+  },
+  {
+    "name": "R24_V9_same_elem_allow",
+    "round": "R24",
+    "kind": "allow",
+    "role": "V9 allow: v[0].r.b + v[0].r.a"
+  },
+  {
+    "name": "R24_V17_two_elems_allow",
+    "round": "R24",
+    "kind": "allow",
+    "role": "V17 allow: v[0].r.b + v[1].r.b"
+  },
+  {
+    "name": "IR78_X1_bump_p_b",
+    "round": "R24",
+    "kind": "allow_fn",
+    "role": "X1: v[0].r.bump(p.b) (IR-78; R21-R24 allow FN; Rust reject; R25 fix expected)"
+  },
+  {
+    "name": "IR78_X2_bump_q_b",
+    "round": "R24",
+    "kind": "allow_fn",
+    "role": "X2: v[0].r.bump(q.b) (IR-78; R21-R24 allow FN; Rust reject; R25 fix expected)"
+  },
+  {
+    "name": "IR78_X3_bump_self",
+    "round": "R24",
+    "kind": "allow_fn",
+    "role": "X3: v[0].r.bump(v[0].r.b+1) (IR-78; R21-R24 allow FN; Rust reject; R25 fix expected)"
+  },
+  {
+    "name": "IR78_X4_add_mut_s",
+    "round": "R24",
+    "kind": "allow_fn",
+    "role": "X4: v[0].r.add_mut(&mut *v[0].s) (IR-78; R21-R24 allow FN; Rust reject; R25 fix expected)"
+  },
+  {
+    "name": "IR78_X5_add_mut_p",
+    "round": "R24",
+    "kind": "allow_fn",
+    "role": "X5: v[0].r.add_mut(&mut p) (IR-78; R21-R24 allow FN; Rust reject; R25 fix expected)"
+  },
+  {
+    "name": "IR78_X6_add_mut_q",
+    "round": "R24",
+    "kind": "allow_fn",
+    "role": "X6: v[0].r.add_mut(&mut q) (IR-78; R21-R24 allow FN; Rust reject; R25 fix expected)"
+  },
+  {
+    "name": "IR78_X7_bump_p_a",
+    "round": "R24",
+    "kind": "allow_fn",
+    "role": "X7: v[0].r.bump(p.a) (IR-78; R21-R24 allow FN; Rust reject; R25 fix expected)"
+  },
+  {
+    "name": "IR78_X8_then_s_reject",
+    "round": "R24",
+    "kind": "reject_kept",
+    "role": "X8: v[0].r.bump(p.b); let y=v[0].s.b (reject, consistent) (IR-78; R21-R24 allow FN; Rust reject; R25 fix expected)"
+  },
+  {
+    "name": "R24W_W1_loop_cond_read_body_root",
+    "round": "R24",
+    "kind": "reject_kept",
+    "role": "W1: while w.r.b>0 && i<1 { let x=p.b; i+=1 } (residual FP; Rust allow; R25 candidate) [R21-R24 reject residual FP; R25 candidate; if R25 fixed -> expect allow]"
+  },
+  {
+    "name": "R24W_W2_loop_cond_read_body_root_then_s",
+    "round": "R24",
+    "kind": "reject_kept",
+    "role": "W2: W1 + after w.r.a (residual FP; Rust allow; R25 candidate) [R21-R24 reject residual FP; R25 candidate; if R25 fixed -> expect allow]"
+  },
+  {
+    "name": "R24W_B4_loop_cond_read_body_q",
+    "round": "R24",
+    "kind": "reject_kept",
+    "role": "B4: while w.r.b>0 { let x=q.b } (residual FP; Rust allow; R25 candidate) [R21-R24 reject residual FP; R25 candidate; if R25 fixed -> expect allow]"
+  }
+]
