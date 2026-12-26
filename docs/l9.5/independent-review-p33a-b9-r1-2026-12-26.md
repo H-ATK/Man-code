@@ -29,6 +29,11 @@
 - **C+4/D193–D235/verify/docs/repair**：C+4 冻结/D178（含旧 IR-43/45/46/47；不含 R23–R28/B7 R1–R29/B8 R1–R29/B9 R1）；C+5=A；C+3/C+2 不动；D193–D235 仅记录；设计 26/27 不在本任务；教程 v0.3.2（254,082/`6f814e0a`；不审旧 346,974）；verify task-91/93（B8 R29 待补；B9 R1–R10 待）；verify task-89（repair 便携 zip；GAP-35 OPEN；不属 P33）；docs task-94 WIP；R20 HOLD；无发布/P0 不 waiver/L2；Gate-L NOT PASSED；1.0 未完成。
 - **待办**：B9-R2–R10 到齐/收口 → P33 批次复核；S7/array X3/X4 保守 FP→B9-R2+；新 P0 候选逐项（先报 Lead、不自行关闭；通过且 Lead 登记后按实际关闭/v50+；不预判）；R2+ WIP/锁不碰；verify/docs 对齐；P33 终稿待 R1–R10。
 
+## 2A. 补记（2026-12-26 22:0x；verify 对齐）
+
+- **verify `680605c7`（P33/B9-R1；P33a 对齐；R2–R10 待）**：B9-R1 22 探针×R29/B9-R1=44/44；S4/S5/S6 R29 拒→B9-R1 允；S1/S2/S3/S8/S9 允；T1–T5 拒（Rust E0503）；**S7 嵌套重借用 + array X3/X4 拒（FP→B9-R2+；Rust 允）**；Vec X3/X4 非 FP（Rust E0502/E0499）；Rust 22=8 拒+14 允；R28/R29/R27 探针、B8 171、B7 175 全 0 diff；B9-R1 无新 IR；B9 1/40；B8 归档 29/40；B9-R2 WIP 未碰；R2–R10 待；v49 79/OPEN 7；不预判 v50。**独立 P33a 结论不变；R2–R10 待批。**
+- **P32 归档 verify**：verify `f1df908c`（P32 终稿归档；B8 R22–R29；R30–R31 未跑；task-91 完成）——R29 36/36；Q7 已允确认（P32g 更正）；P32 最终范围 R22–R29 已独立 verify；R30–R31 未运行/未验证；task-90 完成。
+
 ## 3. 签署与限制
 
 - 本意见为独立评审 L2 只读复核（P33a；task-92）：B9-R1 复核**通过**；无新 P0/IR；S7 嵌套重借用、array X3/X4 保守 FP→B9-R2+；v49 不变；不预判 v50；B9 1/40；B8 归档 29/40；B7 归档 29/40；P32 归档 `91d2d834`（task-90 完成）；C+4 冻结/D178；C+5=A；D193–D235 仅记录；设计 26/27 不在本任务；教程 v0.3.2；verify task-91/93/task-89 不代签；docs WIP；R20 HOLD；无发布/P0 不 waiver/L2；Gate-L NOT PASSED；1.0 未完成；不代签 C+4 验收/发布或关闭 IR-01/02/03/28/29/35/38。
