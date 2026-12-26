@@ -1,0 +1,120 @@
+{
+  "R27_P1_r_plus_p": {
+    "rc": 0,
+    "codes": [],
+    "first_error": ""
+  },
+  "R27_P2_r_plus_q": {
+    "rc": 0,
+    "codes": [],
+    "first_error": ""
+  },
+  "R27_P3_call": {
+    "rc": 0,
+    "codes": [],
+    "first_error": ""
+  },
+  "R27_P4_tuple": {
+    "rc": 0,
+    "codes": [],
+    "first_error": ""
+  },
+  "R27_P6_normal_field": {
+    "rc": 0,
+    "codes": [],
+    "first_error": ""
+  },
+  "R27_P8_tuple_field_vec": {
+    "rc": 0,
+    "codes": [],
+    "first_error": ""
+  },
+  "R27_P9_nested_field_vec": {
+    "rc": 0,
+    "codes": [],
+    "first_error": ""
+  },
+  "R27_P5_then_s_kept": {
+    "rc": 1,
+    "codes": [
+      "E0503"
+    ],
+    "first_error": "error[E0503]: cannot use `p.b` because it was mutably borrowed"
+  },
+  "R27_P7_root_first_kept": {
+    "rc": 1,
+    "codes": [
+      "E0503"
+    ],
+    "first_error": "error[E0503]: cannot use `p.b` because it was mutably borrowed"
+  },
+  "R27_O5_p_bump_v_elem": {
+    "rc": 1,
+    "codes": [
+      "E0499"
+    ],
+    "first_error": "error[E0499]: cannot borrow `p` as mutable more than once at a time"
+  },
+  "R27_O6_p_bump_a_elem": {
+    "rc": 1,
+    "codes": [
+      "E0499"
+    ],
+    "first_error": "error[E0499]: cannot borrow `p` as mutable more than once at a time"
+  },
+  "R27_O7_p_bump_w_r": {
+    "rc": 1,
+    "codes": [
+      "E0499"
+    ],
+    "first_error": "error[E0499]: cannot borrow `p` as mutable more than once at a time"
+  },
+  "R27_O8_v_bump_w_s": {
+    "rc": 1,
+    "codes": [
+      "E0499"
+    ],
+    "first_error": "error[E0499]: cannot borrow `p` as mutable more than once at a time"
+  },
+  "R27_O9_w_bump_v_s": {
+    "rc": 1,
+    "codes": [
+      "E0499"
+    ],
+    "first_error": "error[E0499]: cannot borrow `p` as mutable more than once at a time"
+  },
+  "R27_A10_if_cond_read": {
+    "rc": 0,
+    "codes": [],
+    "first_error": ""
+  },
+  "R27_A10b_normal_field": {
+    "rc": 0,
+    "codes": [],
+    "first_error": ""
+  },
+  "R27_X3_v_bump_self": {
+    "rc": 1,
+    "codes": [
+      "E0502"
+    ],
+    "first_error": "error[E0502]: cannot borrow `v` as immutable because it is also borrowed as mutable"
+  },
+  "R27_X4_v_add_mut_s": {
+    "rc": 1,
+    "codes": [
+      "E0499"
+    ],
+    "first_error": "error[E0499]: cannot borrow `v` as mutable more than once at a time"
+  },
+  "R27_Z3_v_bump_const": {
+    "rc": 0,
+    "codes": [],
+    "first_error": ""
+  },
+  "R27_Z4_v_bump_local": {
+    "rc": 0,
+    "codes": [],
+    "first_error": ""
+  }
+}

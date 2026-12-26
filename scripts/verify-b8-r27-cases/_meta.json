@@ -1,0 +1,122 @@
+[
+  {
+    "name": "R27_P1_ov_v_r_plus_p",
+    "round": "R27",
+    "kind": "allow_fix",
+    "role": "P1 allow: o.v[0].r.b+p.b R26 reject -> R27 allow"
+  },
+  {
+    "name": "R27_P2_ov_v_r_plus_q",
+    "round": "R27",
+    "kind": "allow_fix",
+    "role": "P2 allow: +q.b"
+  },
+  {
+    "name": "R27_P3_call",
+    "round": "R27",
+    "kind": "allow_fix",
+    "role": "P3 allow: f(o.v[0].r.b,p.b)"
+  },
+  {
+    "name": "R27_P4_tuple",
+    "round": "R27",
+    "kind": "allow_fix",
+    "role": "P4 allow: (o.v[0].r.b,p.b)"
+  },
+  {
+    "name": "R27_P6_normal_field",
+    "round": "R27",
+    "kind": "allow_fix",
+    "role": "P6 allow: o.v[0].k+p.b"
+  },
+  {
+    "name": "R27_P8_tuple_field_vec",
+    "round": "R27",
+    "kind": "allow_fix",
+    "role": "P8 allow: t.0.v[0].r.b+p.b"
+  },
+  {
+    "name": "R27_P9_nested_field_vec",
+    "round": "R27",
+    "kind": "allow_fix",
+    "role": "P9 allow: o.inner.v[0].r.b+p.b"
+  },
+  {
+    "name": "R27_P5_then_s_kept",
+    "round": "R27",
+    "kind": "reject_kept",
+    "role": "P5 kept: o.v[0].r.b+p.b; o.v[0].s.b"
+  },
+  {
+    "name": "R27_P7_root_first_kept",
+    "round": "R27",
+    "kind": "reject_kept",
+    "role": "P7 kept: p.b+o.v[0].r.b"
+  },
+  {
+    "name": "R27_O5_p_bump_v_elem",
+    "round": "R27",
+    "kind": "reject_kept",
+    "role": "O5 kept: p.bump(v[0].r.b)"
+  },
+  {
+    "name": "R27_O6_p_bump_a_elem",
+    "round": "R27",
+    "kind": "reject_kept",
+    "role": "O6 kept: p.bump(a[0].r.b)"
+  },
+  {
+    "name": "R27_O7_p_bump_w_r",
+    "round": "R27",
+    "kind": "reject_kept",
+    "role": "O7 kept: p.bump(w.r.b)"
+  },
+  {
+    "name": "R27_O8_v_bump_w_s",
+    "round": "R27",
+    "kind": "reject_kept",
+    "role": "O8 kept: v[0].r.bump(w.s.b+1)"
+  },
+  {
+    "name": "R27_O9_w_bump_v_s",
+    "round": "R27",
+    "kind": "reject_kept",
+    "role": "O9 kept: w.r.bump(v[0].s.b+1)"
+  },
+  {
+    "name": "R27_A10_if_cond_read",
+    "round": "R27",
+    "kind": "allow",
+    "role": "A10 if-cond read: R25/R26/R27 allow (D230 correction)"
+  },
+  {
+    "name": "R27_A10b_normal_field_allow",
+    "round": "R27",
+    "kind": "allow",
+    "role": "A10b normal field: a[0].k+p.b allow (R25 reject -> R26/R27 allow)"
+  },
+  {
+    "name": "R27_X3_v_bump_self_residual",
+    "round": "R27",
+    "kind": "reject_kept",
+    "role": "Vec X3: v[0].r.bump(v[0].r.b+1) R25-R27 reject; Rust E0502 reject (aligned, NOT FP; array X3 from R26 is the conservative FP; Rust array allow)"
+  },
+  {
+    "name": "R27_X4_v_add_mut_s_residual",
+    "round": "R27",
+    "kind": "reject_kept",
+    "role": "Vec X4: add_mut(&mut *v[0].s) R25-R27 reject; Rust E0499 reject (aligned, NOT FP; array X4 from R26 is the conservative FP; Rust array allow)"
+  },
+  {
+    "name": "R27_Z3_v_bump_const_residual",
+    "round": "R27",
+    "kind": "reject_kept",
+    "role": "Z3 Vec FP: v[0].r.bump(1) R25-R27 reject (conservative FP; Rust allow; R28+)"
+  },
+  {
+    "name": "R27_Z4_v_bump_local_residual",
+    "round": "R27",
+    "kind": "reject_kept",
+    "role": "Z4 Vec FP: v[0].r.bump(z1) R25-R27 reject (conservative FP; Rust allow; R28+)"
+  }
+]

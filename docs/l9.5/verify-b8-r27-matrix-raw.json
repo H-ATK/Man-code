@@ -1,0 +1,390 @@
+{
+  "schema": "man-verify-b8-r27-struct-field-vec-matrix/v1",
+  "at": "2026-12-26T20:04:50+0800",
+  "builds": {
+    "R26": {
+      "path": "C:\\tmp\\b8-R26-target\\debug\\lanc.exe",
+      "sha256": "190c1f23f8ab004876914b2ae2a2d90feab945c0fb07708a08b1e5f8d6ca6ab7",
+      "bytes": 8446976
+    },
+    "R27": {
+      "path": "C:\\tmp\\b8-R27-target\\debug\\lanc.exe",
+      "sha256": "18981c7cc482f643504e75c3e5a1f96a93d6ca7016691fc74e8acfd7380a96dd",
+      "bytes": 8446464
+    }
+  },
+  "cases": [
+    {
+      "name": "R27_P1_ov_v_r_plus_p",
+      "round": "R27",
+      "kind": "allow_fix",
+      "role": "P1 allow: o.v[0].r.b+p.b R26 reject -> R27 allow"
+    },
+    {
+      "name": "R27_P2_ov_v_r_plus_q",
+      "round": "R27",
+      "kind": "allow_fix",
+      "role": "P2 allow: +q.b"
+    },
+    {
+      "name": "R27_P3_call",
+      "round": "R27",
+      "kind": "allow_fix",
+      "role": "P3 allow: f(o.v[0].r.b,p.b)"
+    },
+    {
+      "name": "R27_P4_tuple",
+      "round": "R27",
+      "kind": "allow_fix",
+      "role": "P4 allow: (o.v[0].r.b,p.b)"
+    },
+    {
+      "name": "R27_P6_normal_field",
+      "round": "R27",
+      "kind": "allow_fix",
+      "role": "P6 allow: o.v[0].k+p.b"
+    },
+    {
+      "name": "R27_P8_tuple_field_vec",
+      "round": "R27",
+      "kind": "allow_fix",
+      "role": "P8 allow: t.0.v[0].r.b+p.b"
+    },
+    {
+      "name": "R27_P9_nested_field_vec",
+      "round": "R27",
+      "kind": "allow_fix",
+      "role": "P9 allow: o.inner.v[0].r.b+p.b"
+    },
+    {
+      "name": "R27_P5_then_s_kept",
+      "round": "R27",
+      "kind": "reject_kept",
+      "role": "P5 kept: o.v[0].r.b+p.b; o.v[0].s.b"
+    },
+    {
+      "name": "R27_P7_root_first_kept",
+      "round": "R27",
+      "kind": "reject_kept",
+      "role": "P7 kept: p.b+o.v[0].r.b"
+    },
+    {
+      "name": "R27_O5_p_bump_v_elem",
+      "round": "R27",
+      "kind": "reject_kept",
+      "role": "O5 kept: p.bump(v[0].r.b)"
+    },
+    {
+      "name": "R27_O6_p_bump_a_elem",
+      "round": "R27",
+      "kind": "reject_kept",
+      "role": "O6 kept: p.bump(a[0].r.b)"
+    },
+    {
+      "name": "R27_O7_p_bump_w_r",
+      "round": "R27",
+      "kind": "reject_kept",
+      "role": "O7 kept: p.bump(w.r.b)"
+    },
+    {
+      "name": "R27_O8_v_bump_w_s",
+      "round": "R27",
+      "kind": "reject_kept",
+      "role": "O8 kept: v[0].r.bump(w.s.b+1)"
+    },
+    {
+      "name": "R27_O9_w_bump_v_s",
+      "round": "R27",
+      "kind": "reject_kept",
+      "role": "O9 kept: w.r.bump(v[0].s.b+1)"
+    },
+    {
+      "name": "R27_A10_if_cond_read",
+      "round": "R27",
+      "kind": "allow",
+      "role": "A10 if-cond read: R25/R26/R27 allow (D230 correction)"
+    },
+    {
+      "name": "R27_A10b_normal_field_allow",
+      "round": "R27",
+      "kind": "allow",
+      "role": "A10b normal field: a[0].k+p.b allow (R25 reject -> R26/R27 allow)"
+    },
+    {
+      "name": "R27_X3_v_bump_self_residual",
+      "round": "R27",
+      "kind": "reject_kept",
+      "role": "Vec X3: v[0].r.bump(v[0].r.b+1) R25-R27 reject; Rust E0502 reject (aligned, NOT FP; array X3 from R26 is the conservative FP; Rust array allow)"
+    },
+    {
+      "name": "R27_X4_v_add_mut_s_residual",
+      "round": "R27",
+      "kind": "reject_kept",
+      "role": "Vec X4: add_mut(&mut *v[0].s) R25-R27 reject; Rust E0499 reject (aligned, NOT FP; array X4 from R26 is the conservative FP; Rust array allow)"
+    },
+    {
+      "name": "R27_Z3_v_bump_const_residual",
+      "round": "R27",
+      "kind": "reject_kept",
+      "role": "Z3 Vec FP: v[0].r.bump(1) R25-R27 reject (conservative FP; Rust allow; R28+)"
+    },
+    {
+      "name": "R27_Z4_v_bump_local_residual",
+      "round": "R27",
+      "kind": "reject_kept",
+      "role": "Z4 Vec FP: v[0].r.bump(z1) R25-R27 reject (conservative FP; Rust allow; R28+)"
+    }
+  ],
+  "matrix": {
+    "R26": {
+      "R27_P1_ov_v_r_plus_p": {
+        "rc": 1,
+        "actual": "reject",
+        "eb": true,
+        "first": "error[E-BORROW-CONFLICT]: 无法读取 `p.b`：它正被 `&mut p` 借用"
+      },
+      "R27_P2_ov_v_r_plus_q": {
+        "rc": 1,
+        "actual": "reject",
+        "eb": true,
+        "first": "error[E-BORROW-CONFLICT]: 无法读取 `q.b`：它正被 `&mut q` 借用"
+      },
+      "R27_P3_call": {
+        "rc": 1,
+        "actual": "reject",
+        "eb": true,
+        "first": "error[E-BORROW-CONFLICT]: 无法读取 `p.b`：它正被 `&mut p` 借用"
+      },
+      "R27_P4_tuple": {
+        "rc": 1,
+        "actual": "reject",
+        "eb": true,
+        "first": "error[E-BORROW-CONFLICT]: 无法读取 `p.b`：它正被 `&mut p` 借用"
+      },
+      "R27_P6_normal_field": {
+        "rc": 1,
+        "actual": "reject",
+        "eb": true,
+        "first": "error[E-BORROW-CONFLICT]: 无法读取 `p.b`：它正被 `&mut p` 借用"
+      },
+      "R27_P8_tuple_field_vec": {
+        "rc": 1,
+        "actual": "reject",
+        "eb": true,
+        "first": "error[E-BORROW-CONFLICT]: 无法读取 `p.b`：它正被 `&mut p` 借用"
+      },
+      "R27_P9_nested_field_vec": {
+        "rc": 1,
+        "actual": "reject",
+        "eb": true,
+        "first": "error[E-BORROW-CONFLICT]: 无法读取 `p.b`：它正被 `&mut p` 借用"
+      },
+      "R27_P5_then_s_kept": {
+        "rc": 1,
+        "actual": "reject",
+        "eb": true,
+        "first": "error[E-BORROW-CONFLICT]: 无法读取 `p.b`：它正被 `&mut p` 借用"
+      },
+      "R27_P7_root_first_kept": {
+        "rc": 1,
+        "actual": "reject",
+        "eb": true,
+        "first": "error[E-BORROW-CONFLICT]: 无法读取 `p.b`：它正被 `&mut p` 借用"
+      },
+      "R27_O5_p_bump_v_elem": {
+        "rc": 1,
+        "actual": "reject",
+        "eb": true,
+        "first": "error[E-BORROW-CONFLICT]: `&mut p` 与 `&mut p` 冲突：同一处不能同时有两个可变借用"
+      },
+      "R27_O6_p_bump_a_elem": {
+        "rc": 1,
+        "actual": "reject",
+        "eb": true,
+        "first": "error[E-BORROW-CONFLICT]: `&mut p` 与 `&mut p` 冲突：同一处不能同时有两个可变借用"
+      },
+      "R27_O7_p_bump_w_r": {
+        "rc": 1,
+        "actual": "reject",
+        "eb": true,
+        "first": "error[E-BORROW-CONFLICT]: `&mut p` 与 `&mut p` 冲突：同一处不能同时有两个可变借用"
+      },
+      "R27_O8_v_bump_w_s": {
+        "rc": 1,
+        "actual": "reject",
+        "eb": true,
+        "first": "error[E-BORROW-CONFLICT]: `&mut p` 与 `&mut p` 冲突：同一处不能同时有两个可变借用"
+      },
+      "R27_O9_w_bump_v_s": {
+        "rc": 1,
+        "actual": "reject",
+        "eb": true,
+        "first": "error[E-BORROW-CONFLICT]: `&mut p` 与 `&mut p` 冲突：同一处不能同时有两个可变借用"
+      },
+      "R27_A10_if_cond_read": {
+        "rc": 0,
+        "actual": "allow",
+        "eb": false,
+        "first": ""
+      },
+      "R27_A10b_normal_field_allow": {
+        "rc": 0,
+        "actual": "allow",
+        "eb": false,
+        "first": ""
+      },
+      "R27_X3_v_bump_self_residual": {
+        "rc": 1,
+        "actual": "reject",
+        "eb": true,
+        "first": "error[E-BORROW-CONFLICT]: 不能把 `&mut` 引用（`v.ptr.*[…].r`）按值复制出来：会得到两个独占别名"
+      },
+      "R27_X4_v_add_mut_s_residual": {
+        "rc": 1,
+        "actual": "reject",
+        "eb": true,
+        "first": "error[E-BORROW-CONFLICT]: 不能把 `&mut` 引用（`v.ptr.*[…].r`）按值复制出来：会得到两个独占别名"
+      },
+      "R27_Z3_v_bump_const_residual": {
+        "rc": 1,
+        "actual": "reject",
+        "eb": true,
+        "first": "error[E-BORROW-CONFLICT]: 不能把 `&mut` 引用（`v.ptr.*[…].r`）按值复制出来：会得到两个独占别名"
+      },
+      "R27_Z4_v_bump_local_residual": {
+        "rc": 1,
+        "actual": "reject",
+        "eb": true,
+        "first": "error[E-BORROW-CONFLICT]: 不能把 `&mut` 引用（`v.ptr.*[…].r`）按值复制出来：会得到两个独占别名"
+      }
+    },
+    "R27": {
+      "R27_P1_ov_v_r_plus_p": {
+        "rc": 0,
+        "actual": "allow",
+        "eb": false,
+        "first": ""
+      },
+      "R27_P2_ov_v_r_plus_q": {
+        "rc": 0,
+        "actual": "allow",
+        "eb": false,
+        "first": ""
+      },
+      "R27_P3_call": {
+        "rc": 0,
+        "actual": "allow",
+        "eb": false,
+        "first": ""
+      },
+      "R27_P4_tuple": {
+        "rc": 0,
+        "actual": "allow",
+        "eb": false,
+        "first": ""
+      },
+      "R27_P6_normal_field": {
+        "rc": 0,
+        "actual": "allow",
+        "eb": false,
+        "first": ""
+      },
+      "R27_P8_tuple_field_vec": {
+        "rc": 0,
+        "actual": "allow",
+        "eb": false,
+        "first": ""
+      },
+      "R27_P9_nested_field_vec": {
+        "rc": 0,
+        "actual": "allow",
+        "eb": false,
+        "first": ""
+      },
+      "R27_P5_then_s_kept": {
+        "rc": 1,
+        "actual": "reject",
+        "eb": true,
+        "first": "error[E-BORROW-CONFLICT]: 无法读取 `p.b`：它正被 `&mut p` 借用"
+      },
+      "R27_P7_root_first_kept": {
+        "rc": 1,
+        "actual": "reject",
+        "eb": true,
+        "first": "error[E-BORROW-CONFLICT]: 无法读取 `p.b`：它正被 `&mut p` 借用"
+      },
+      "R27_O5_p_bump_v_elem": {
+        "rc": 1,
+        "actual": "reject",
+        "eb": true,
+        "first": "error[E-BORROW-CONFLICT]: `&mut p` 与 `&mut p` 冲突：同一处不能同时有两个可变借用"
+      },
+      "R27_O6_p_bump_a_elem": {
+        "rc": 1,
+        "actual": "reject",
+        "eb": true,
+        "first": "error[E-BORROW-CONFLICT]: `&mut p` 与 `&mut p` 冲突：同一处不能同时有两个可变借用"
+      },
+      "R27_O7_p_bump_w_r": {
+        "rc": 1,
+        "actual": "reject",
+        "eb": true,
+        "first": "error[E-BORROW-CONFLICT]: `&mut p` 与 `&mut p` 冲突：同一处不能同时有两个可变借用"
+      },
+      "R27_O8_v_bump_w_s": {
+        "rc": 1,
+        "actual": "reject",
+        "eb": true,
+        "first": "error[E-BORROW-CONFLICT]: `&mut p` 与 `&mut p` 冲突：同一处不能同时有两个可变借用"
+      },
+      "R27_O9_w_bump_v_s": {
+        "rc": 1,
+        "actual": "reject",
+        "eb": true,
+        "first": "error[E-BORROW-CONFLICT]: `&mut p` 与 `&mut p` 冲突：同一处不能同时有两个可变借用"
+      },
+      "R27_A10_if_cond_read": {
+        "rc": 0,
+        "actual": "allow",
+        "eb": false,
+        "first": ""
+      },
+      "R27_A10b_normal_field_allow": {
+        "rc": 0,
+        "actual": "allow",
+        "eb": false,
+        "first": ""
+      },
+      "R27_X3_v_bump_self_residual": {
+        "rc": 1,
+        "actual": "reject",
+        "eb": true,
+        "first": "error[E-BORROW-CONFLICT]: 不能把 `&mut` 引用（`v.ptr.*[…].r`）按值复制出来：会得到两个独占别名"
+      },
+      "R27_X4_v_add_mut_s_residual": {
+        "rc": 1,
+        "actual": "reject",
+        "eb": true,
+        "first": "error[E-BORROW-CONFLICT]: 不能把 `&mut` 引用（`v.ptr.*[…].r`）按值复制出来：会得到两个独占别名"
+      },
+      "R27_Z3_v_bump_const_residual": {
+        "rc": 1,
+        "actual": "reject",
+        "eb": true,
+        "first": "error[E-BORROW-CONFLICT]: 不能把 `&mut` 引用（`v.ptr.*[…].r`）按值复制出来：会得到两个独占别名"
+      },
+      "R27_Z4_v_bump_local_residual": {
+        "rc": 1,
+        "actual": "reject",
+        "eb": true,
+        "first": "error[E-BORROW-CONFLICT]: 不能把 `&mut` 引用（`v.ptr.*[…].r`）按值复制出来：会得到两个独占别名"
+      }
+    }
+  },
+  "r26_probe_diffs": [],
+  "b8_171_diffs": [],
+  "b7_175_diffs": [],
+  "checks_passed": 40,
+  "checks_total": 40,
+  "violations": []
+}
