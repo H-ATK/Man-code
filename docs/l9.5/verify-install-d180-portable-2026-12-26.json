@@ -1,0 +1,196 @@
+{
+  "schema": "man-verify-install-d180-portable/v1",
+  "at": "2026-12-26T18:03:55+0800",
+  "task": "task-89 (verify-release; D180 portable zip independent verify of repair task-88; D222 window)",
+  "status": "repair task-88 D180 portable install.ps1 independently re-verified: new upgrade smoke 157/0; old-code contrast 58/99 (expected F2P); install-smoke 25/0; install-snapshot 19/0; independent manual fixture 5/5 scenarios pass; scope/evidence/cleanup/no-leftovers verified; GAP-35 remains OPEN; not clean VM / not real portable zip / editor not verified; verify does not claim supported/accepted/closed; no signoff/release/P0 waiver/L2",
+  "scope": {
+    "commit": "0a999265",
+    "baseline_correction": "58256df1",
+    "parent": "0cc293a6",
+    "files_0a999265": 10,
+    "files_58256df1": 2,
+    "changed": "dist/windows/install.ps1, dist/windows/install-upgrade-smoke.ps1 + 8 repair evidence/docs files; 58256df1 = 2 repair docs",
+    "core_b8_c4_c5_c3_c2": "none (no crates/.github/scripts/Cargo/B8/C+*/candidate changes in 0cc293a6..58256df1)",
+    "old_install_ps1": "git oid 13cd563da36e50905ddd714ff388c91e2b7b2a20058e167f06733ef64b2da3b5; content sha256 7a24b9f7405d614331f09612e6c20ed71bb3708951143546dc21980268df4181; 21,833 B; unchanged since b1d569b8 through 0cc293a6",
+    "current_install_ps1": "blob e6d728b044b5f1e76cd9200b59100b2c7d176052236649c31be3c4d59a961f97",
+    "dist_other": "not modified; only pre-existing untracked dist/linux/__pycache__"
+  },
+  "independent_rerun": {
+    "new_upgrade_smoke": {
+      "command": "powershell -NoProfile -ExecutionPolicy Bypass -File dist\\windows\\install-upgrade-smoke.ps1 -EvidenceDir docs\\l9.5\\verify-install-d180-portable-2026-12-26\\evidence",
+      "rc": 0,
+      "pass": 157,
+      "fail": 0,
+      "result": "ALL PASS",
+      "log": "docs/l9.5/verify-install-d180-portable-2026-12-26/new-code.log.txt",
+      "summary": {
+        "schema": "man-portable-d180-update-smoke/v1",
+        "tool": "dist/windows/install-upgrade-smoke.ps1",
+        "task": "task-88 D180 portable zip",
+        "started": "2026-12-26T17:58:47.0585220+08:00",
+        "install_src": "C:\\Users\\20823\\Desktop\\Man语言开发\\dist\\windows\\install.ps1",
+        "steps": [
+          "1. fresh install A (v9.9.8) with -ModifyPath",
+          "2. D180 default update A->B (no -Force/-ModifyPath): old uninstall first, verify cleared, install B",
+          "3. D180 -Update downgrade B->A (explicit entry; no -ModifyPath)",
+          "3b. D180 -Force compatibility update A->B",
+          "3c. D180 default downgrade B->A (back to A for fault-injection steps)",
+          "4. fail-closed preflight under default D180 update: existing A untouched",
+          "4f. -Update on fresh prefix refused; no-manifest existing refused",
+          "4g. corrupt installed manifest: uninstall + default update refuse; A intact",
+          "4h. old-uninstall failure injection (old listed file is a non-empty dir): abort + restore A, no B",
+          "4i. mid-copy failure after old uninstall -> rollback restores A",
+          "4j. rollback PATH hygiene: old install without PATH; failed -ModifyPath update does not leak PATH",
+          "5. uninstall after rollback (data kept, PATH restored)",
+          "6. recovery: reinstall A, uninstall again, idempotent"
+        ],
+        "pass": 157,
+        "fail": 0,
+        "result": "ALL PASS",
+        "notes": "TEMP fixtures only; not a clean VM; GAP-35 OPEN; no supported/accepted claim"
+      }
+    },
+    "old_code_contrast": {
+      "command": "powershell ... -File dist\\windows\\install-upgrade-smoke.ps1 -InstallSrc C:\\tmp\\old-install-d180-baseline.ps1 (exact old blob from 0b2b508c/0cc293a6)",
+      "rc": 1,
+      "pass": 58,
+      "fail": 99,
+      "result": "SOME FAILED (expected F2P)",
+      "log": "docs/l9.5/verify-install-d180-portable-2026-12-26/old-code-contrast.log.txt",
+      "why": "old default update refuses existing; no -Update; no D180 markers/order/clear-before-new; old-uninstall residual does not abort/restore; rollback/PATH differ"
+    },
+    "install_smoke": {
+      "command": "powershell ... -File dist\\windows\\install-smoke.ps1",
+      "rc": 0,
+      "pass": 25,
+      "fail": 0,
+      "result": "ALL PASS",
+      "log": "docs/l9.5/verify-install-d180-portable-2026-12-26/install-smoke.log.txt"
+    },
+    "install_snapshot": {
+      "command": "powershell ... -File dist\\windows\\install-snapshot.ps1",
+      "rc": 0,
+      "pass": 19,
+      "fail": 0,
+      "result": "ALL PASS",
+      "log": "docs/l9.5/verify-install-d180-portable-2026-12-26/install-snapshot.log.txt"
+    },
+    "independent_manual": {
+      "scenarios": [
+        "﻿INDEP step1 install A: rc=0 manifest=True",
+        "INDEP after A: path=C:\\Users\\20823\\AppData\\Local\\Temp\\man-verify-d180-indep\\root\\bin",
+        "INDEP step2 default update A->B: rc=0",
+        "INDEP after update: version=9.9.9 manifest_count=1 noteA_exists=False noteB_exists=True userfile=True project=True path_has_bin_once=1 path=C:\\Users\\20823\\AppData\\Local\\Temp\\man-verify-d180-indep\\root\\bin",
+        "INDEP step3 -Update on fresh: rc=1 manifest_exists=False",
+        "INDEP step4 no-manifest existing: rc=1 manifest_exists=False lanc_kept=True",
+        "INDEP step5 uninstall: rc=0 manifest_exists=False lanc_exists=False noteB_exists=False userfile=True project=True path_has_bin=0 path=",
+        "INDEP cleanup: HKCU_scratch=False temp_base=False"
+      ],
+      "result": "5/5 pass",
+      "log": "docs/l9.5/verify-install-d180-portable-2026-12-26/independent-manual.log.txt",
+      "summary": "docs/l9.5/verify-install-d180-portable-2026-12-26/independent-manual-summary.txt",
+      "note": "own A/B packages, own root/scratch PATH key; not repair smoke; verifies default update A->B, single manifest, old-only removed/new-only present, user file+project kept, PATH once, -Update fresh refused, no-manifest refused+lanc kept, -Uninstall removes files+PATH keeps user file/project; cleanup HKCU/temp"
+    }
+  },
+  "d180_behavior_checklist": [
+    {
+      "item": "incoming package validated BEFORE old touched",
+      "evidence": "install.ps1 288-348 F-02 preflight (manifest/product/version/files/path-safe/sha256/bin/lanc PE MZ) before existing/backup; smoke preflight scenarios (corrupt payload/missing/invalid/escaping/non-PE) each 8 checks: A untouched, no B"
+    },
+    {
+      "item": "validate incoming -> backup old -> old manifest uninstall -> verify old cleared (manifest/bin/lanc/old files/old PATH) -> install new",
+      "evidence": "install.ps1 350-452; markers in independent evidence installer-invocations.log: backed up previous install=7, uninstalling the old version first=7, old install uninstalled and verified cleared=6; smoke D180 marker/order: backup, old_cleared, preserved, report, clear_before_report, report_before_installed; single manifest; old manifest replaced"
+    },
+    {
+      "item": "default update / -Update / -Force",
+      "evidence": "smoke default A->B update exit0; -Update downgrade B->A; -Force same D180 flow; -Update on fresh refused (no install); fresh install unaffected"
+    },
+    {
+      "item": "old uninstall failure/residual -> restore old + abort",
+      "evidence": "smoke 4h old listed file is non-empty dir: abort + restore A/no B; markers old install was not fully removed=2, previous install restored=3; rollback restores files+manifest+PATH"
+    },
+    {
+      "item": "new install failure rollback + clean PATH added by failed attempt",
+      "evidence": "smoke 4i mid-copy failure -> rollback restores A; 4j failed -ModifyPath update does not leak PATH; old install without PATH stays without"
+    },
+    {
+      "item": "-ModifyPath preserved across update",
+      "evidence": "smoke update without -ModifyPath: PATH once after update, new manifest records preserved entry; markers preserved previous -ModifyPath=4; explicit -ModifyPath records current bin; manual: PATH has bin once after A->B"
+    },
+    {
+      "item": "no manifest / corrupt manifest refused (no guessing/deleting)",
+      "evidence": "smoke 4f no-manifest existing refused (A untouched/no B), 4f -Update fresh refused, 4g corrupt installed manifest uninstall+default update refuse/A intact; manual no-manifest: rc1, manifest absent, bin/lanc kept"
+    },
+    {
+      "item": "user files/projects preserved",
+      "evidence": "smoke user file kept across update/downgrade; manual user-notes.txt + project kept across A->B and uninstall"
+    },
+    {
+      "item": "single manifest",
+      "evidence": "smoke single install-manifest.json; after update A-only not listed, B-only installed; manual manifest_count=1"
+    },
+    {
+      "item": "-Uninstall unchanged",
+      "evidence": "install.ps1 uninstall block 264-275 unchanged in D180 diff (only comment/old error line removed); install-smoke 25/0 (legacy refused/manual), install-snapshot 19/0; manual uninstall rc0: manifest/lanc/noteB gone, user file+project kept, PATH entry removed"
+    }
+  ],
+  "markers": {
+    "backed_up_previous_install": 7,
+    "uninstalling_old_version_first": 7,
+    "old_install_uninstalled_verified_cleared": 6,
+    "old_install_not_fully_removed": 2,
+    "previous_install_restored": 3,
+    "preserved_previous_modifypath": 4,
+    "refusing": 10,
+    "D180": 60
+  },
+  "cleanup": {
+    "HKCU_scratch": "absent after repair smoke and after independent manual (HKCU:\\Software\\ManLangVerifyD180 removed)",
+    "temp": "no man-upgrade-backup-*/d180 indep dirs left; old d61-inno-d180-* and is-*-uninstall.tmp pre-existing/other-task leftovers not created by this verify",
+    "repo_dist": "unchanged (only pre-existing untracked dist/linux/__pycache__)",
+    "orphans": "none observed from these runs"
+  },
+  "boundaries": [
+    "GAP-35 remains OPEN",
+    "TEMP fixtures only; not clean VM; clean-env ENV_BLOCKED",
+    "real full/portable zip not rebuilt: dist/out portable.zip 1.7MB (12-22 19:23), full.zip 143MB (12-22 19:30), Setup.exe 85.6MB (12-22 20:46) all pre-D180; no new zip on 12-26",
+    "editor Gate-E not verified; LSP/process-stop/single-instance not implemented/tested",
+    "hard-kill/power-loss not journaled (backup retained); disk-full only via injected copy failure; 4h/4j are fixture fault-injection (non-empty dir / mid-copy), not OS-level crash",
+    "no-manifest residue is refused/manual removal (not auto-cleaned; decision pending)",
+    "Inno/tar/deb/rpm not re-verified here (task-62/81 evidence; out of task-89 scope)",
+    "docs sync of GAP-35 matrix/manual etc. pending Lead/docs; not claimed supported/accepted/closed; no release/P0 waiver/L2"
+  ],
+  "corrections": [
+    "repair report old installer identity 13cd563d... is the git object id (SHA-256 repo); content sha256 is 7a24b9f7...; old blob is identical at 0b2b508c/0cc293a6 and unchanged since b1d569b8 (verified)",
+    "repair evidence dir is verify-install-update-d180-portable-*; this independent verify uses verify-install-d180-portable-* and does not overwrite it",
+    "independent rerun counts match repair exactly: 157/0, 25/0, 19/0, 58/99"
+  ],
+  "verdict": {
+    "d180_code_fixture": "PASS (new 157/0; old F2P 58/99; regression 25/0+19/0; manual 5/5)",
+    "supported": "NO",
+    "accepted": "NO",
+    "closed": "NO",
+    "gap35": "OPEN",
+    "clean_vm": "ENV_BLOCKED",
+    "real_portable_zip": "NOT VERIFIED (old build)",
+    "editor": "NOT VERIFIED (Gate-E)",
+    "signoff": false
+  },
+  "evidence": {
+    "dir": "docs/l9.5/verify-install-d180-portable-2026-12-26/",
+    "files": [
+      "new-code.log.txt",
+      "old-code-contrast.log.txt",
+      "install-smoke.log.txt",
+      "install-snapshot.log.txt",
+      "independent-manual.log.txt",
+      "independent-manual-summary.txt",
+      "evidence/summary.json",
+      "evidence/installer-invocations.log.txt"
+    ],
+    "archive": "Man大文件/install-d180-portable-verify-2026-12-26/ (logs + SHA256SUMS)"
+  },
+  "limits": [
+    "see boundaries; GAP-35 OPEN; no supported/accepted/closed claim; verify did not modify dist or repair evidence"
+  ]
+}

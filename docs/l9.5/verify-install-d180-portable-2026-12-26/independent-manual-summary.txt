@@ -1,0 +1,8 @@
+﻿INDEP step1 install A: rc=0 manifest=True
+INDEP after A: path=C:\Users\20823\AppData\Local\Temp\man-verify-d180-indep\root\bin
+INDEP step2 default update A->B: rc=0
+INDEP after update: version=9.9.9 manifest_count=1 noteA_exists=False noteB_exists=True userfile=True project=True path_has_bin_once=1 path=C:\Users\20823\AppData\Local\Temp\man-verify-d180-indep\root\bin
+INDEP step3 -Update on fresh: rc=1 manifest_exists=False
+INDEP step4 no-manifest existing: rc=1 manifest_exists=False lanc_kept=True
+INDEP step5 uninstall: rc=0 manifest_exists=False lanc_exists=False noteB_exists=False userfile=True project=True path_has_bin=0 path=
+INDEP cleanup: HKCU_scratch=False temp_base=False
