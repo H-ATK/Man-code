@@ -1,6 +1,6 @@
 {
   "stage": "**工作中（D219 恢复；D226）**；**v46：78/OPEN 8（P0 4：IR-01/02/03/78；P2 4；closed 62；P0 40/36）**；**IR-78 [P0] OPEN; R25 WIP（IR-78 修复；W1/W2/B4 不得改允——Rust E0503；D5 待测）**；**B8 24/40=60%（R1–R24；R25 WIP）**；**P32=B8 R22–R31**（R22/R23/R24 已复核/verify；R25 待；P32c 待 R25）；R24 报告 W1/W2/B4“rustc 允”已更正；docs `327933c8`；next docs R24/verify/IR-78/P32；repair 待命；C+4 冻结/C+5=A；GAP-35 OPEN；无发布/P0 不 waiver/L2；Gate-L 未过；1.0 未完成",
-  "updated_at": "2026-12-26T18:55:54+08:00",
+  "updated_at": "2026-12-26T19:16:18+08:00",
   "tests": 1856,
   "commit": "c5f02341",
   "release_status": "NO_RELEASED_VERSION（尚无任何已发布版本；当前开发主线=未来 1.0 本体；1.0 = Gate-L + 其余设计清单项（服务器线已删除 D108；其余无排除项；Xtensa Tier3 不入 must；D112 默认应用/白名单入 1.0；自研浏览器为后续新项、非既有清单排除）；1.0 是未来目标版本/内部验收名；Gate-L 未过；发布由用户决定）",
@@ -128,7 +128,7 @@
     "p32_verify": "task-91 in_progress; R22/R23/R24 verified; IR-78/W1/W2/B4/D5 in R25; no v47",
     "p31_docs": "P31/v45 + P30/v44 + tutorial v0.3.2; docs task-87/84 WIP; wait lock window",
     "repair_portable": "task-88 completed (0a999265+58256df1); independent verify task-89 completed d89db2aa: 157/0, 25/0, 19/0, F2P 58/99, manual 5/5; GAP-35 OPEN (real zip/clean VM/editor/runtime edges unverified); docs next batch sync; no close",
-    "mainline": "B8 R25 self-test done (IR-78 P0 conservative closure: Vec element receiver+args no auto-reborrow -> reject; X1-X7/Z11 reject; zero-arg allow; Z3/Z4 conservative FP; borrow 124; tests 1856; D226 W1/W2/B4/D5 correction); IR-78 still OPEN (Lead/P32 review/close); gate/CI pending; R26 next; v46 78/OPEN 8",
+    "mainline": "B8 R25 bfcb0c29 gate 1059.0s/1856 + CI 51937899340 success + backfill (IR-78 P0 conservative closure; X1-X7/Z11 reject; zero-arg allow; Z3/Z4 conservative FP; D226 W1/W2/B4/D5 correction); IR-78 still OPEN (Lead/P32c review/close); R26 next; v46 78/OPEN 8; no v47 prediction",
     "docs_r21_r24": "task-87 327933c8 (IR-78/v46, R23, R24 in-flight, task-89/GAP-35); next batch R24 closure/B8 24/40, verify 06c64e2c, IR-78 progress, P32; no v47; tutorial unchanged"
   },
   "b7": {
@@ -438,19 +438,20 @@
     "backfill": "same commit (gate+CI close) + later close commit"
   },
   "r25": {
-    "commit": "pending",
+    "commit": "bfcb0c29",
     "kind": "IR-78 [P0] conservative closure (Vec element &mut ref-field receiver + args) + D226 correction (W1/W2/B4/D5 not FP)",
     "fix": "lower.rs R21 auto-reborrow condition: receiver projections contain Vec internal Field \"ptr\" and !args.is_empty() -> no auto-reborrow, fallback copy -> rejected; zero-arg still allowed; struct receivers unchanged",
     "test": "7 allow + 12 reject",
     "borrow": 124,
     "tests": 1856,
-    "gate": "pending",
-    "ci": "pending",
-    "review": "not independently reviewed (P32 = B8 R22-R31; R25 pending)",
+    "gate": "1059.0s/1856/0/6/146+QEMU 8/8; TOTAL 34/0; PASS; docs warn=2; open HEAD bfcb0c29",
+    "ci": "bfcb0c29 run 51937899340 success (4/4; ci only)",
+    "review": "unreviewed (P32c pending R25)",
     "ir78": "still OPEN (D224); R25 conservative closure reported; Lead/P32 to review/close; not self-closed",
     "conservative_fp": "Z3 v[0].r.bump(1), Z4 v[0].r.bump(z1) now rejected (rustc allows); real root resolution later",
     "d226_correction": "W1/W2/B4/D5 real read rustc E0503 reject (let _=p.b probe not a read); NOT FP; R25 does not allow",
-    "notes": "X1-X7/Z11 now reject; X8 stays reject; zero-arg Z1/Z2/Z7/Z8/Z9/Z10/Z12 allow; struct Z5 allow/Z6 reject; v46 78/OPEN 8; P32=R22-R31 (R22/R23/R24 reviewed; R25 pending)"
+    "notes": "X1-X7/Z11 now reject; X8 stays reject; zero-arg Z1/Z2/Z7/Z8/Z9/Z10/Z12 allow; struct Z5 allow/Z6 reject; v46 78/OPEN 8; P32=R22-R31 (R22/R23/R24 reviewed; R25 pending)",
+    "backfill": "same commit (gate+CI close) + later close commit"
   },
   "r26": {
     "commit": "f2c2bc48",
@@ -498,7 +499,7 @@
     "rounds_done": 25,
     "rounds_total": 40,
     "current_round": 26,
-    "state": "R1-R25 closed (25/40=62.5%); R25 IR-78 P0 conservative closure (Vec element receiver+args -> reject; X1-X7/Z11 reject; zero-arg allow; Z3/Z4 conservative FP; borrow 124; tests 1856; unreviewed) + D226 correction (W1/W2/B4/D5 rustc E0503; not FP; unchanged); IR-78 still OPEN (Lead/P32 to review/close); v46 78/OPEN 8; P31 closed; P32=B8 R22-R31 (R22/R23/R24 reviewed/verified; R25 pending); R26-R40 resumed"
+    "state": "R1-R25 closed (25/40=62.5%); R25 bfcb0c29 gate 1059.0s/1856+CI 51937899340 success+backfill (IR-78 P0 conservative closure: Vec element receiver+args -> reject; X1-X7/Z11 reject; zero-arg allow; Z3/Z4 conservative FP; D226 W1/W2/B4/D5 correction; borrow 124; tests 1856; unreviewed; P32c pending); IR-78 still OPEN (Lead/P32c to review/close); v46 78/OPEN 8; P31 closed; P32=B8 R22-R31 (R22/R23/R24 reviewed/verified; R25 pending); R26-R40 resumed"
   },
   "r1": {
     "commit": "d8227738",
