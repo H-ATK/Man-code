@@ -9418,7 +9418,7 @@ impl<'a> FnBuilder<'a> {
                                 e: &HirExpr,
                                 root: u32,
                                 ridx: &[u64],
-                                rfield: Option<&str>,
+                                recv_post: &[String],
                                 recv_segs: &[String],
                                 recv_prefix: &[String],
                                 types: &l_types::TypeTable,
@@ -9492,15 +9492,25 @@ impl<'a> FnBuilder<'a> {
                                             // B9-R14：同根兄弟字段（`sa.w.r` vs `sa.arr[0].r`）→ 互斥借用不冲突。
                                             return plain_ok(target, true) || sibling(target);
                                         }
+                                        // B9-R19：同一元素（同前缀/下标数）内**完整下标后字段序列**比较：
+                                        // 首个不同字段 → 不同兄弟字段放行（`arr[0].inner.r` vs
+                                        // `arr[0].inner.s`；跨下标不同叶字段亦放行，Rust 允许）；
+                                        // 相等（同字段）或一方为前缀（整体 vs 子字段）→ 拒。
                                         let post = post_index_fields(target);
-                                        let first = post.first().map(|s| s.as_str());
-                                        first.is_some() && first != rfield
+                                        let mut i = 0;
+                                        while i < recv_post.len() && i < post.len() {
+                                            if recv_post[i] != post[i] {
+                                                return true;
+                                            }
+                                            i += 1;
+                                        }
+                                        false
                                     }
                                     HirExprKind::Unary { expr: inner, .. } => arg_same_element(
                                         inner,
                                         root,
                                         ridx,
-                                        rfield,
+                                        recv_post,
                                         recv_segs,
                                         recv_prefix,
                                         types,
@@ -9511,7 +9521,7 @@ impl<'a> FnBuilder<'a> {
                                             lhs,
                                             root,
                                             ridx,
-                                            rfield,
+                                            recv_post,
                                             recv_segs,
                                             recv_prefix,
                                             types,
@@ -9520,7 +9530,7 @@ impl<'a> FnBuilder<'a> {
                                             rhs,
                                             root,
                                             ridx,
-                                            rfield,
+                                            recv_post,
                                             recv_segs,
                                             recv_prefix,
                                             types,
@@ -9531,7 +9541,7 @@ impl<'a> FnBuilder<'a> {
                                         inner,
                                         root,
                                         ridx,
-                                        rfield,
+                                        recv_post,
                                         recv_segs,
                                         recv_prefix,
                                         types,
@@ -9632,7 +9642,7 @@ impl<'a> FnBuilder<'a> {
                                         a,
                                         recv_root.unwrap(),
                                         &recv_idx,
-                                        rfield.first().map(|s| s.as_str()),
+                                        &rfield,
                                         recv_segs,
                                         &recv_prefix,
                                         self.types,

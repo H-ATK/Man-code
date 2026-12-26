@@ -1,7 +1,7 @@
 {
   "stage": "**工作中（D269；goal active/armed 自动续跑 B9 R1–R40）**；**B9 18/40（B9-R18 收口 `a4a37aea`/回填 `ae57ff22`；门 800.9s/1880；CI `52009625686` success 4/4；borrow 148；P34h `a220f38e`；verify R16/R17/R18 待；**B9-R19 WIP** post-index sibling）**；**v55：82/OPEN 7（P0 3：IR-01/02/03；P2 4；closed 67；P0 44/41）**；**R18 嵌套结构兄弟字段放行（同字段/同元素/跨索引/借根仍拒；B7-R3 容器整体借用保持）；本轮未发现新 FP；无新 IR/FN；Rust 对照探针初版 p3 复用致 E0499 已更正**；**P34=B9 R11–R20（R11–R18 收口；P34a–P34h 入库；R19–R20 待）**；**B8 归档 29/40（P32 归档 R22–R29；task-90/91 完成）**；docs task-104；repair 待命；C+4 冻结/C+5=A；GAP-35 OPEN；无发布/P0 不 waiver/L2；Gate-L NOT PASSED；1.0 未完成",
-  "updated_at": "2026-12-27T05:40:00+08:00",
-  "tests": 1880,
+  "updated_at": "2026-12-27T05:33:33+08:00",
+  "tests": 1881,
   "commit": "c5f02341",
   "release_status": "NO_RELEASED_VERSION（尚无任何已发布版本；当前开发主线=未来 1.0 本体；1.0 = Gate-L + 其余设计清单项（服务器线已删除 D108；其余无排除项；Xtensa Tier3 不入 must；D112 默认应用/白名单入 1.0；自研浏览器为后续新项、非既有清单排除）；1.0 是未来目标版本/内部验收名；Gate-L 未过；发布由用户决定）",
   "release_policy": {
@@ -127,7 +127,7 @@
     "p32_verify": "task-91 completed (P32 B8 R22-R29 archive; verify f1df908c; R29 verify 36/36; R30-R31 not run)",
     "p31_docs": "P31/v45 + P30/v44 + tutorial v0.3.2; docs task-87/84 WIP; wait lock window",
     "repair_portable": "task-88 completed (0a999265+58256df1); independent verify task-89 completed d89db2aa: 157/0, 25/0, 19/0, F2P 58/99, manual 5/5; GAP-35 OPEN (real zip/clean VM/editor/runtime edges unverified); docs next batch sync; no close",
-    "mainline": "B9-R18 closed (a4a37aea gate 800.9s/1880 + CI 52009625686 success + backfill): nested sibling fields; sa.inner.arr[0].r vs sa.inner.w.r read/&mut fixed; same-field/same-element/borrowed-root reject; B7-R3 regressions pass; P34=B9 R11-R20 (R11-R18 done); P33 archived 10/10 PASS; B9 18/40; no new IR; R19 next; goal active/armed",
+    "mainline": "B9-R19 self-test done (post-index nested sibling &mut; sa.arr[0].inner.r vs sa.arr[0].inner.s fixed; same-leaf/borrowed-root reject; B7-R3 regressions pass; P34=B9 R11-R20 R11-R19 done; borrow 149; tests 1881); gate/CI pending; B9 19/40; no new IR; R20 next; goal active/armed",
     "docs_r21_r24": "task-87 1c62c5d4; PAUSED D233; next batch R29 closure/verify/P32 pause note after resume; tutorial unchanged",
     "p33_independent": "task-92 completed (P33 B9 R1-R10 reviewed; P33j+final 965e2fb8); P34 task-99 pending (B9 R11-R20)",
     "p33_verify": "task-93 completed (P33 B9 R1-R10 verify; final 6a0d9dcd 10/10 PASS); P34 task-100 pending (B9 R11-R20)",
@@ -868,10 +868,10 @@
     "goal": "old goal edited to B9 objective/budget (roundsStarted 59->99) but phase paused; resume requires user"
   },
   "b9": {
-    "rounds_done": 18,
+    "rounds_done": 19,
     "rounds_total": 40,
-    "current_round": 19,
-    "state": "B9-R18 closed 18/40 (a4a37aea/backfill ae57ff22; gate 800.9s/1880; CI 52009625686 success 4/4 attempt1; borrow 148; tests 1880; nested struct sibling fields allowed (sa.inner.arr vs sa.inner.w / arr2); same-field/same-element/cross-index/borrow-root still reject; B7-R3 container preserved; no new FP/IR/FN); B9-R19 WIP (post-index sibling); R20-R40 pending; P34 R11-R20 (P34h a220f38e in; verify R16/R17/R18 pending); v55; no v56; auto-continue active",
+    "current_round": 20,
+    "state": "B9-R19 done (gate pending; P34=B9 R11-R20; R11-R19 done; P33 archived 10/10 PASS): post-index nested sibling &mut (rfield -> recv_post: full post-index field list; RefMut same-element compares full post sequences: first differing field -> different leaf allow; equal/prefix -> reject) -> sa.arr[0].inner.r.add_mut(&mut *sa.arr[0].inner.s)/reverse/cross-index inner.s fixed -> allow; same-leaf/cross-index same-leaf/borrowed-root reject; B7-R3 container borrows stay reject; no new IR; borrow 149; tests 1881; unreviewed; R18 closed/P34h a220f38e; IR-78/79/80/81/82 CLOSED_BY_REVIEW; v55 82/OPEN 7 (P0 3; P2 4; closed 67; P0 44/41); B9 19/40; B8/P32 archived R22-R29",
     "started_at": "2026-12-26T21:1x+08:00",
     "r1": {
       "commit": "f2b1c0c0",
@@ -1082,7 +1082,19 @@
       "borrow": 148,
       "tests": 1880,
       "new_ir": "none",
-      "review": "P34h a220f38e in (R18 passed; no new FN/IR; full rescan boundary); verify R16/R17/R18 pending"
+      "review": "P34h a220f38e in repo; verify R16/R17/R18 pending; R19 post-index sibling -> fixed"
+    },
+    "r19": {
+      "commit": "pending",
+      "kind": "post-index nested sibling &mut: sa.arr[0].inner.r vs sa.arr[0].inner.s and reverse/cross-index inner.s fixed -> allow; same-leaf/cross-index same-leaf/borrowed-root reject; B7-R3 container borrows stay reject; no new IR",
+      "fix": "l-mir lower.rs rfield -> recv_post: &[String] (full post-index field list); RefMut same-element branch compares full post-index sequences (first differing field -> allow; equal/prefix -> reject)",
+      "test": "post_index_nested_sibling_mut_allowed (7 allow + 5 reject)",
+      "borrow": 149,
+      "tests": 1881,
+      "gate": "pending",
+      "ci": "pending",
+      "review": "not independently reviewed; P34 R11-R20 review pending",
+      "notes": "same-leaf/cross-index same-leaf/borrowed-root reject; B7-R3 container borrows stay reject; no new FP found; no new P0"
     }
   },
   "goal": {

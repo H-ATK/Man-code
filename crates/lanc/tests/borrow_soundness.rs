@@ -8384,3 +8384,87 @@ fn nested_sibling_field_deep_allowed() {
         &mk("    let z: i64 = sa.inner.w.r.add_mut(&mut *sa.inner.w.r)\n    return z\n"),
     );
 }
+
+// ---------------------------------------------------------------- B9-R19：下标后嵌套兄弟字段 `&mut`——`arr[0].inner.r` vs `arr[0].inner.s` 等放行；同叶/跨索引同叶/借根仍拒
+/// B9-R19（B9 第十九轮；基线 B9-R18 `a4a37ea`；rustc 1.100.1 对照；**P34=B9 R11–R20**）：
+/// R14–R18 对同元素 `&mut` 只比较**下标后首个字段**；嵌套 `arr[0].inner.r` 与 `arr[0].inner.s`
+/// 下标后首字段同为 `inner` → 误判同字段拒（Rust 允：`inner.r` 与 `inner.s` 不同叶字段；跨下标
+/// 不同叶字段 `arr[0].inner.r` vs `arr[1].inner.s` 亦允）。读路径已放行（FP 仅 `&mut`）。
+/// 修（`crates/l-mir/src/lower.rs` R21）：RefMut 同元素分支改为比较**完整下标后字段序列**：
+/// 首个不同字段 → 不同兄弟叶字段放行；序列相等（同字段）或一方为前缀（整体 vs 子字段）→ 拒。
+/// 允（rustc 允）：`sa.arr[0].inner.r.add_mut(&mut *sa.arr[0].inner.s)` 与反向、
+/// `sa.arr[0].inner.r.add_mut(&mut *sa.arr[0].r)`、`sa.arr[0].inner.r.add_mut(&mut *sa.arr[1].inner.s)`、
+/// `sa.arr[0].r.add_mut(&mut *sa.arr[1].s)`、`sa.arr[0].r.add_mut(&mut *sa.arr[0].s)`；
+/// `sa.arr[0].inner.r.bump(sa.arr[0].inner.s.b)`（读）保持；R14–R18 全部允许保持。
+/// 拒（rustc 拒）：`sa.arr[0].inner.r.add_mut(&mut *sa.arr[0].inner.r)`（E0499 同叶）、
+/// `sa.arr[0].inner.r.add_mut(&mut *sa.arr[1].inner.r)`（E0499 跨索引同叶）、`sa.arr[0].inner.r.bump(p.b)`
+/// （E0503）、`sa.arr[0].inner.r.add_mut(&mut p)`（E0499）、`sa.arr[0].r.add_mut(&mut *sa.arr[1].r)`（E0499）；
+/// R14–R18 全部拒保持；B7-R3 容器整体借用保持。
+/// 保守 FP（→R20+）：本轮未发现新 FP；R7–R18 其余边界保留。
+#[test]
+fn post_index_nested_sibling_mut_allowed() {
+    let rej = |name: &str, src: &str| {
+        let s = format!("{HEADER}\n{src}");
+        let (ok, err) = check(name, &s);
+        assert!(!ok, "[{name}] 应被拒绝：{err}\n{s}");
+    };
+    let acc = |name: &str, src: &str| {
+        let s = format!("{HEADER}\n{src}");
+        let (ok, err) = check(name, &s);
+        assert!(ok, "[{name}] 不应被拒绝：{err}\n{s}");
+    };
+    let st = "struct P110 {\n    a: i64,\n    b: i64\n}\nimpl P110 {\n    fn bump(&mut self, k: i64) i64 {\n        self.a += k\n        return self.a\n    }\n    fn add_mut(&mut self, o: &mut P110) i64 {\n        self.a += o.a\n        return self.a\n    }\n}\nstruct Wn110 {\n    r: &mut P110,\n    s: &mut P110\n}\nstruct W2110 {\n    inner: Wn110,\n    r: &mut P110,\n    s: &mut P110\n}\nstruct SA110 {\n    arr: [W2110; 2],\n    w: W2110\n}\n";
+    let mk = |body: &str| {
+        format!("{st}fn main() i64 {{\n    let mut p: P110 = P110(1i64, 2i64)\n    let mut q: P110 = P110(3i64, 4i64)\n    let mut r: P110 = P110(5i64, 6i64)\n    let mut s: P110 = P110(7i64, 8i64)\n    let mut p3: P110 = P110(11i64, 12i64)\n    let mut q3: P110 = P110(13i64, 14i64)\n    let mut p4: P110 = P110(21i64, 22i64)\n    let mut q4: P110 = P110(23i64, 24i64)\n    let mut p5: P110 = P110(31i64, 32i64)\n    let mut q5: P110 = P110(33i64, 34i64)\n    let mut p6: P110 = P110(41i64, 42i64)\n    let mut q6: P110 = P110(43i64, 44i64)\n    let sa: SA110 = SA110([W2110(Wn110(&mut p, &mut q), &mut r, &mut s), W2110(Wn110(&mut p4, &mut q4), &mut p5, &mut q5)], W2110(Wn110(&mut p3, &mut q3), &mut p6, &mut q6))\n{body}}}\n")
+    };
+    // 允：同元素/跨下标不同叶字段；首字段不同；既有跨索引不同字段
+    acc(
+        "b9r19_inner_mut_allowed",
+        &mk("    let z: i64 = sa.arr[0].inner.r.add_mut(&mut *sa.arr[0].inner.s)\n    return z\n"),
+    );
+    acc(
+        "b9r19_inner_mut_rev_allowed",
+        &mk("    let z: i64 = sa.arr[0].inner.s.add_mut(&mut *sa.arr[0].inner.r)\n    return z\n"),
+    );
+    acc(
+        "b9r19_inner_mut_outer_allowed",
+        &mk("    let z: i64 = sa.arr[0].inner.r.add_mut(&mut *sa.arr[0].r)\n    return z\n"),
+    );
+    acc(
+        "b9r19_cross_index_inner_mut_allowed",
+        &mk("    let z: i64 = sa.arr[0].inner.r.add_mut(&mut *sa.arr[1].inner.s)\n    return z\n"),
+    );
+    acc(
+        "b9r19_cross_index_diff_field_allowed",
+        &mk("    let z: i64 = sa.arr[0].r.add_mut(&mut *sa.arr[1].s)\n    return z\n"),
+    );
+    acc(
+        "b9r19_same_index_diff_field_allowed",
+        &mk("    let z: i64 = sa.arr[0].r.add_mut(&mut *sa.arr[0].s)\n    return z\n"),
+    );
+    acc(
+        "b9r19_inner_read_allowed",
+        &mk("    let z: i64 = sa.arr[0].inner.r.bump(sa.arr[0].inner.s.b)\n    return z\n"),
+    );
+    // 拒：同叶/跨下标同叶/借根/根 &mut/跨下标同字段
+    rej(
+        "b9r19_inner_same_mut_rejected",
+        &mk("    let z: i64 = sa.arr[0].inner.r.add_mut(&mut *sa.arr[0].inner.r)\n    return z\n"),
+    );
+    rej(
+        "b9r19_cross_index_same_inner_rejected",
+        &mk("    let z: i64 = sa.arr[0].inner.r.add_mut(&mut *sa.arr[1].inner.r)\n    return z\n"),
+    );
+    rej(
+        "b9r19_borrowed_root_rejected",
+        &mk("    let z: i64 = sa.arr[0].inner.r.bump(p.b)\n    return z\n"),
+    );
+    rej(
+        "b9r19_root_mut_rejected",
+        &mk("    let z: i64 = sa.arr[0].inner.r.add_mut(&mut p)\n    return z\n"),
+    );
+    rej(
+        "b9r19_cross_index_same_field_rejected",
+        &mk("    let z: i64 = sa.arr[0].r.add_mut(&mut *sa.arr[1].r)\n    return z\n"),
+    );
+}
