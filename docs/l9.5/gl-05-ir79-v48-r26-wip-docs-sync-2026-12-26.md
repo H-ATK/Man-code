@@ -1,5 +1,7 @@
 # GL-05 文档同步：IR-79 [P0] OPEN / v48 79/OPEN 8；R26 WIP（不写结果）；R27+ 根解析；P32（task-87 后续；2026-12-26 19:5x；不预判 v49）
 
+> **D229/D230 更新**：R26 收口（B8 26/40）；IR-79 → CLOSED_BY_REVIEW [P0]；v49 79/OPEN 7（P0 3；P2 4；closed 64；P0 41/38）；A10 更正；R27 WIP；见 `gl-05-ir79-closed-v49-r26-a10-docs-sync-2026-12-26.md`；下文本节保留 D228 时点。
+>
 > 角色：并行 AI-1 `docs-delivery`（task-87 后续）｜范围：只 docs（manual/README/HTML 引用、`docs/l9.5/gl-05/06/07*`、`docs/l7/dogfood-*`）；**未改教程/桌面 HTML（Lead 定稿 v0.3.2）、B8 R26+/R27+ WIP、verify-b7、C+4/C+3/C+2**；未改设计规范正文/status/核心/CI/C+4 归档；未跑 cargo/check/QEMU/VM；不发布；P0 不 waiver；L2；不代签。触发：D228 `241abab6`；R26 `31282152`；`ir-79-r26-array-elem-receiver-fn-2026-12-26.md`；`b8-r26-array-ref-field-ir79-2026-12-26.md`；independent P32d；Lead。**R26 WIP（门运行中；不写 R26 结果）；R27–R31 待；P32 未收口**：不写 IR-79 已修/已关闭/v49；提交前报窗口。
 
 ## 1. IR-79 [P0] OPEN / v48（D228；不写已修/已关闭/v49）
