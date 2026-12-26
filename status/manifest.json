@@ -1,6 +1,6 @@
 {
   "stage": "**工作中（D249；goal active/armed 自动续跑 B9 R1–R40）**；**B9 8/40（B9-R8 收口 `7910c7d4`/回填 `e14aa219`；门 773.0s/1869；CI `51977521469` success；borrow 137；P33h `a3b1eb37`；verify `1711b54c`；**B9-R9 WIP** array dynamic index args）**；**v55：82/OPEN 7（P0 3：IR-01/02/03；P2 4；closed 67；P0 44/41）**；**RB4 动态下标 FP 收口（R8）；D13 字段读下标 FP→B9-R9+；Vec X3/X4 非 FP；R7 RB4 探针更正**；**B8 归档 29/40（P32 归档完成 R22–R29；R30–R31 未跑）**；**P33=B9 R1–R10**（R1–R8 复核/verify；R9–R10 待）；docs task-97；repair 待命；C+4 冻结/C+5=A；GAP-35 OPEN；无发布/P0 不 waiver/L2；Gate-L 未过；1.0 未完成",
-  "updated_at": "2026-12-27T01:13:22+08:00",
+  "updated_at": "2026-12-27T01:28:36+08:00",
   "tests": 1870,
   "commit": "c5f02341",
   "release_status": "NO_RELEASED_VERSION（尚无任何已发布版本；当前开发主线=未来 1.0 本体；1.0 = Gate-L + 其余设计清单项（服务器线已删除 D108；其余无排除项；Xtensa Tier3 不入 must；D112 默认应用/白名单入 1.0；自研浏览器为后续新项、非既有清单排除）；1.0 是未来目标版本/内部验收名；Gate-L 未过；发布由用户决定）",
@@ -127,7 +127,7 @@
     "p32_verify": "task-91 completed (P32 B8 R22-R29 archive; verify f1df908c; R29 verify 36/36; R30-R31 not run)",
     "p31_docs": "P31/v45 + P30/v44 + tutorial v0.3.2; docs task-87/84 WIP; wait lock window",
     "repair_portable": "task-88 completed (0a999265+58256df1); independent verify task-89 completed d89db2aa: 157/0, 25/0, 19/0, F2P 58/99, manual 5/5; GAP-35 OPEN (real zip/clean VM/editor/runtime edges unverified); docs next batch sync; no close",
-    "mainline": "B9-R9 self-test done (field-read index unrelated root allowed; D13 corrected NOT FP; unrelated-root args still FP -> R10+; borrow 138; tests 1870); gate/CI pending; B9 9/40; no new IR; R10 next; goal active/armed",
+    "mainline": "B9-R9 closed (034556fa gate 781.0s/1870 + CI 51981052868 success + backfill): field-read index unrelated root allowed; D13 corrected NOT FP; unrelated-root args still FP; no new IR; B9 9/40; IR-78/79/80/81/82 CLOSED_BY_REVIEW; R10 next (last of P33 batch); goal active/armed",
     "docs_r21_r24": "task-87 1c62c5d4; PAUSED D233; next batch R29 closure/verify/P32 pause note after resume; tutorial unchanged",
     "p33_independent": "task-92 in_progress; P33a R1..P33h R8 reviewed (a3b1eb37); P33h full rescan boundary recorded; R9-R10 pending; no v56",
     "p33_verify": "task-93 in_progress; B9-R1..R8 verified (R8 1711b54c); R9-R10 pending; no v56",
@@ -869,7 +869,7 @@
     "rounds_done": 9,
     "rounds_total": 40,
     "current_round": 10,
-    "state": "B9-R9 done (gate pending): field-read index from unrelated root allowed (G2/G3/G6; G7); D13 corrected NOT FP (borrowed-root field index rejected = rust E0503; X1s/X2i); args remain R8-conservative (root==container/scalar only; Vec scalar only); remaining FP G1/G4/G5/G8b/G9b -> R10+; l-mir lower.rs idx_expr_ok field read + place_parts; borrow 138; tests 1870; unreviewed; no new IR; IR-78/79/80/81/82 CLOSED_BY_REVIEW; v55 82/OPEN 7 (P0 3; P2 4; closed 67; P0 44/41); B9 9/40; B8/P32 archived R22-R29; P33=B9 R1-R10 (R1-R8 reviewed/verified; R9-R10 pending)",
+    "state": "B9-R9 closed (gate 781.0s/1870; CI 51981052868 success 4/4; backfill 034556fa): field-read index unrelated root allowed (G2/G3/G6; G7); D13 corrected NOT FP (borrowed-root field index rejected = rust E0503; X1s/X2i); args remain R8-conservative (root==container/scalar only; Vec scalar only); remaining FP G1/G4/G5/G8b/G9b -> R10+; no new IR; borrow 138; tests 1870; unreviewed; IR-78/79/80/81/82 CLOSED_BY_REVIEW; v55 82/OPEN 7 (P0 3; P2 4; closed 67; P0 44/41); B9 9/40; B8/P32 archived R22-R29; P33=B9 R1-R10 (R1-R8 reviewed/verified; R9 pending; R10 pending)",
     "started_at": "2026-12-26T21:1x+08:00",
     "r1": {
       "commit": "f2b1c0c0",
@@ -963,16 +963,17 @@
       "review": "P33h a3b1eb37 / verify 1711b54c 38/38; RB4 dynamic index FP closed; D13 corrected NOT FP in R9 (borrowed-root field index = rust E0503); R7 RB4 probe correction; R1-R7/B8/B7 0 diff"
     },
     "r9": {
-      "commit": "pending",
+      "commit": "034556fa",
       "kind": "field-read index from unrelated root allowed (G2/G3/G6); D13 corrected NOT FP (E0503); remaining unrelated-root arg FP G1/G4/G5/G8b/G9b -> R10+; no new IR",
       "fix": "l-mir lower.rs R21 idx_expr_ok scalar field read (index_place_ok) + place_parts field index; args remain R8-conservative",
       "test": "4 allow + 9 reject; R8 D13 test renamed to borrowed-root reject",
       "borrow": 138,
       "tests": 1870,
-      "gate": "pending",
-      "ci": "pending",
+      "gate": "781.0s/1870/0/6/146+QEMU 8/8; TOTAL 34/0; PASS; docs warn=2; open HEAD 034556fa; no commits during gate",
+      "ci": "034556fa run 51981052868 success (4/4; ci only)",
       "review": "not independently reviewed",
-      "notes": "R9 attempted broader arg relaxation -> X1/X2/X5/X6/X7 allowed (new FN risk) -> reverted; D13 classification correction to Lead; no new P0"
+      "notes": "R9 attempted broader arg relaxation -> X1/X2/X5/X6/X7 allowed (new FN risk) -> reverted; D13 classification correction to Lead; no new P0",
+      "backfill": "same commit (gate+CI close) + later close commit"
     }
   },
   "goal": {
