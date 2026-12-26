@@ -19,6 +19,11 @@
 - 门/CI/回填/范围：门尝试1 808.3s/1875/0/6/146+QEMU 8/8 PASSED；**CI attempt1 `51994532518` failure=仅 windows-latest DAP `dap_pause_during_step_in_into_long_call_then_continue`（linux/ubuntu-latest、arm success；3/4 success；本地 dap 107/107；非 R13 回归）；重跑 run `51996376635` 进行中（ubuntu+arm success；windows/linux-full 进行中）→ 未 success 不写 clean**；回填 `7e1d62b9` docs-only；borrow 143；测试 1875；范围 **`l-mir/src/lower.rs`+borrow**；无其它 crates/C+4/C+3/C+2；无新 IR。
 - 边界/诚实：Vec 共享+只读允；共享+`&mut`/活跃可变+读/`o` 活跃/Vec X1–X7/VX3/VX4/AR3/AR15/数组全部保持拒（Rust E0502/E0503 对齐）；Vec 死亡/循环可变持有者仍 FP→B9-R14+；无新 FN/无新 IR；**全量 B8/B9 gate 探针重扫未完成（不作 0 diff 声明；R13 gate 1875/1875 含 borrow 143；verify `9b46b21c` 44/44、R12 1 项预期 diff、R11..R1/B8/B7 0 diff）**；B7 66 诊断变化（D245/D246；分类不变）保持记录。
 
+## 1A. 补记（2026-12-27 03:3x；CI 重跑结果）
+
+- **R13 CI 重跑 run `51996376635` success 4/4（head `7e1d62b9`；11m22s；回填 `e512e303`/台账补全 `b0ab2876`）**：attempt1 `51994532518` failure 仅 windows-latest DAP `dap_pause_during_step_in_into_long_call_then_continue`；重跑后 4/4 success；**R13 仍未 clean（按 Lead 记录/流程；本报告不写已 clean，clean 状态以 Lead/verify 后续为准）**；B9 13/40（按 Lead 记录）；R14 WIP；v55 不变；不预判 v56。
+- **对齐**：P34c 结论（R13 行为通过；Vec 共享+只读放行；Vec 死亡/循环可变持有者→B9-R14+；无新 IR）不变；CI 重跑实际 success 已记；全量 B8/B9 探针重扫仍未完成（不作 0 diff 声明；0 diff=verify `9b46b21c`：R12 1 项预期 diff、R11..R1/B8/B7 0 diff）。
+
 ## 2. 判定 / 状态 / 待办
 
 - **B9-R13 行为复核通过**；Vec 共享+只读 FP 收口；Vec 死亡/循环可变持有者 FP→B9-R14+；**CI 重跑待；R13 未 clean**；R14 WIP；v55；不预判 v56。
