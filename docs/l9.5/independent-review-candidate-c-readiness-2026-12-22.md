@@ -734,3 +734,6 @@
 ### P34b 更新（B9-R12 通过；活跃共享借用+只读放行；B9 12/40；R13–R20 待；v55）
 - **B9-R12 复核通过**：活跃共享借用+只读访问放行；Vec 共享+读/循环持有者→B9-R13+；无新 IR；测试 1874；borrow 142；CI `51991914221`；门 825.2s/1874；verify `ded1f5f6` 40/40；R-12 11/11。
 - **v55 保持**：82/CLOSED_BY_REVIEW 66/CWL 1/FIXED 4/PARTIAL 4/OPEN 7（P0 3；P2 4；P1 0）；closed 67；P0 44/41；B9 12/40；B8 归档 29/40；P32 归档 `91d2d834`/verify `f1df908c`；task-90 完成；R13 WIP；R14–R20 待；不预判 v56；C+4 冻结/D178；C+5=A；D193–D255；教程 v0.3.2；verify task-100/101；docs task-101；R20 HOLD；无发布/P0/L2；task-99 in_progress。
+### P34c 更新（B9-R13 行为通过；Vec 共享+读放行；CI 重跑待/R13 未 clean；B9 13/40；R14 WIP；v55）
+- **B9-R13 行为通过**：Vec 共享+只读放行；Vec 死亡/循环可变持有者→B9-R14+；无新 IR；测试 1875；borrow 143；门 808.3s/1875；verify `9b46b21c` 44/44；**CI attempt1 仅 windows-latest DAP 偶发→重跑待；R13 未 clean**。
+- **v55 保持**：82/CLOSED_BY_REVIEW 66/CWL 1/FIXED 4/PARTIAL 4/OPEN 7（P0 3；P2 4；P1 0）；closed 67；P0 44/41；B9 13/40（按 Lead 记录）；B8 归档 29/40；P32 归档 `91d2d834`/verify `f1df908c`；task-90 完成；R14 WIP；R15–R20 待；不预判 v56；C+4 冻结/D178；C+5=A；D193–D259；教程 v0.3.2；verify task-100/101；docs task-102；R20 HOLD；无发布/P0/L2；task-99 in_progress。

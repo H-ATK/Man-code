@@ -681,3 +681,6 @@
 ### P34b 更新（B9-R12 通过；B9 12/40；R13–R20 待；P34 终稿待 R20；v55；不预判 v56）
 - **B9-R12 通过**：活跃共享借用+只读访问 FP 收口；Vec 共享+读/循环持有者 FP→B9-R13+；无新 IR；R-12/回归/CI/回填/范围；verify `ded1f5f6` 40/40；R13 WIP 未碰；R14–R20 待；P34 批次至 R12。
 - **状态**：v55 82/OPEN 7（P0 3；P2 4）；closed 67；P0 44/41；B9 12/40；B8 归档 29/40；P32 归档 `91d2d834`/verify `f1df908c`（task-90 完成）；B7 归档 29/40；不预判 v56；C+4 冻结/D178；C+5=A；D193–D255；教程 v0.3.2；verify task-100/101（R12 verify `ded1f5f6`）；docs task-101；R20 HOLD；无发布/P0/L2；task-99 in_progress；**待 B9-R13–R20 到齐 → P34 终稿（新 IR 候选先报 Lead）**。
+### P34c 更新（B9-R13 行为通过；CI 重跑待/R13 未 clean；B9 13/40；R14–R20 待；P34 终稿待 R20；v55；不预判 v56）
+- **B9-R13 行为通过**：Vec 共享+只读放行；Vec 死亡/循环可变持有者 FP→B9-R14+；无新 IR；verify `9b46b21c` 44/44；R12 1 项预期 diff；R11..R1/B8/B7 0 diff；**CI attempt1 仅 windows-latest DAP 偶发→重跑待；未 success 不写 clean**；R14 WIP 未碰；R15–R20 待；P34 批次至 R13（行为）。
+- **状态**：v55 82/OPEN 7（P0 3；P2 4）；closed 67；P0 44/41；B9 13/40（按 Lead 记录）；B8 归档 29/40；P32 归档 `91d2d834`/verify `f1df908c`（task-90 完成）；B7 归档 29/40；不预判 v56；C+4 冻结/D178；C+5=A；D193–D259；教程 v0.3.2；verify task-100/101（R13 verify `9b46b21c`）；docs task-102；R20 HOLD；无发布/P0/L2；task-99 in_progress；**待 R13 CI 重跑结果/R14–R20 到齐 → P34 终稿（新 IR 候选先报 Lead）**。
