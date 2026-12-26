@@ -1,4 +1,6 @@
 # HANDOFF — 当前状态（2026-12-26 17:1x；D219 恢复中；D220 P30 收口）
+> **2026-12-26 22:5x D237**：B9-R2 收口 2/40（`7fa90759`/回填 `e958ce17`；门 827.5s/1863；CI `51961728155` success；borrow 131；S7/S7b/S7c 修；S7e/S7f R1 已允；array X3/X4 FP→B9-R3+；P33b `36116c04`）；B9-R3 WIP；docs task-94 `33e72048`/task-95；verify R2 待；v49 不变；不预判 v50。
+
 > **2026-12-26 22:1x D236**：B8/P32 归档完成（task-90 `91d2d834`/task-91 `f1df908c`；R22–R29；R30–R31 未跑）；B9-R1 复核/verify 通过（P33a `b0933123`/verify `680605c7`；44/44；S4/S5/S6 修；S7+array X3/X4→B9-R2+）；B9 1/40；B9-R2 WIP；P33 R2–R10 待；v49 不变；不预判 v50。
 
 > **2026-12-26 21:55 用户「恢复」→ D235**：新 goal active/armed 自动续跑 **B9 R1–R40**（B9-R1 已收口 1/40；`f2b1c0c0`/回填 `ed41b771`；门 943.3s/1862；CI `51953235872` success；borrow 130；**B9-R2 WIP**）；B8 归档 29/40（R30–R40 未跑）；P32 归档 R22–R29（R29 verify 待）；P33 task-92/93/94 启动；v49 不变；不预判 v50；GAP-35 OPEN；不发布/P0 不 waiver/L2。

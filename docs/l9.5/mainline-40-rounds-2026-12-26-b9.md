@@ -29,3 +29,4 @@
 - **文档/证据**：`b9-r2-nested-reborrow-field-2026-12-26.md`、P-254、P-253 交叉、21 §489、B9 台账 R2、17/三环 B9-R2、HANDOFF、manifest、B2 同步。
 - **全量门/CI**：**通过：尝试1 `22:32:33–22:46:24`（827.5s ≈13.8min；exit 0；1863 passed / 0 failed / 6 ignored / 146 行；QEMU 8/8 PASS；TOTAL 34 passed / 0 failed；`QUALITY GATE PASSED`；`EVIDENCE COUNTS OK`；docs Step PASS（warn=1）；孤儿 0）**；开跑 HEAD `7fa90759`；门期间无新提交（HEAD 保持 `7fa90759`）；B9-R2 只跑 CI。
 - **CI**：**`7fa90759` CI run `51961728155` = completed/success（4/4：linux-full、windows-latest、ubuntu-24.04-arm、ubuntu-latest；仅 `ci`）**；release 未触发；**B9-R2 CI/回填完成**；**B9-R2 未 clean/未独立复核**（P33 R2–R10 待；按批）；B9-R3 待（array X3/X4 或 GAP-03 边界）。
+> **2026-12-26 22:5x D237**：B9-R2 收口 2/40（`7fa90759`/回填 `e958ce17`；门 827.5s/1863；CI `51961728155` success；borrow 131）；嵌套重借用 S7/S7b/S7c 修；S7e/S7f R1 已允；S7d/S7g 拒；array X3/X4 FP→B9-R3+；无新 IR；P33b `36116c04`；B9-R3 WIP；v49 不变；不预判 v50。
