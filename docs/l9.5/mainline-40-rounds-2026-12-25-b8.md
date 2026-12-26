@@ -2,6 +2,8 @@
 
 > **用户 2026-12-25 22:4x**：「本轮结束后先暂停」→ R29 收口后暂停；**随后用户指示**（本轮）：「先清除后台准备好的待发送目标轮次。然后重新开40轮并每轮结束后自动继续下一轮。就是说重新从第一轮开始跑。跑40轮。继续」→ **B8 R1–R40 重新从第一轮开始；每轮结束自动继续；清除待发送目标（scheduled tasks 0，已核）**。**B7 归档**：R1–R29 已收口（29/40=72.5%；R30–R40 未跑；R24–R28 批待 P30；IR-68..72 候选保持）。**B8 起始 HEAD `2acacf4b`**（B7-R29 回填；工作树含 B8-R1 改动）。历史台账 `mainline-40-rounds-2026-12-24-b7.md`（B7）、`-2026-12-20-b2.md`（B2–B6）保留。
 
+> **2026-12-26 16:16 D216 暂停令（用户）**：所有 AI 本轮结束后暂停；mainline **B8 R21 收尾/回填后暂停，不启动 R22–R40**；P30 R24–R29 复核/verify 收尾后暂停；docs WIP 不提交；恢复需用户明确指令。当前 B8 R1–R20 已收口（20/40），R21 WIP；B7 归档 29/40；v43 67/OPEN 7；教程 v0.3.0；不发布/P0 不 waiver/L2。
+
 ## 规则（B8）
 - 每轮：一个可验证 Gate-L/GAP-03 增量 + 测试/证据/文档/状态/交接/提交推送/CI/回填/孤儿清理；全量门 `scripts\check.cmd`；clippy `-D warnings`；`git commit --only`；锁 `C:\Users\20823\Desktop\Man本地文件\ai-write.lock`；`git push origin HEAD:main`；CI `https://api.github.com/repos/H-ATK/Man-code/actions/runs?head_sha=<sha>`。
 - 约束：D121–D138 发布冻结（无 Release/dev-latest/Assets；仅 `ci`；`release.yml` 停 `56b9f52b`）；C+4 冻结/D178；D179/D180；D185/D186；P0 不 waiver；L2；Gate-L 未过不得宣称完成；1.0 未完成；不碰他人 WIP；不代签；新 P0 报候选（不自行关闭）。
