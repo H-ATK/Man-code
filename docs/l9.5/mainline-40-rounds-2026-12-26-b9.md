@@ -176,3 +176,4 @@
 - **文档/证据**：`b9-r13-vec-shared-read-2026-12-27.md`、P-265、P-264 交叉、21 §500、B9 台账 R13、17/三环 B9-R13、HANDOFF、manifest、B2 同步；R12 Vec 共享更正（R13 已修）。
 - **全量门/CI**：（回填）。
 > **2026-12-27 03:3x D258**：B9-R13 收口 13/40（`af95bbff`/回填 `7e1d62b9`；门 808.3s/1875；CI attempt1 `51994532518` failure=Windows DAP 偶发→重跑待；borrow 143；Vec 共享借用+只读访问放行；Vec 死亡可变持有者/循环可变持有者→R14+；无新 IR；P34c 待；R13 未 clean）；B9-R14 WIP；docs task-101 `47578efd`/task-102；v55 不变；不预判 v56。
+> **2026-12-27 03:3x D259**：verify R13 `9b46b21c` 行为通过（44/44；Vec 共享+读放行；R12 1 diff 预期；R11–R1/B8/B7 0 diff）；CI attempt1 `51994532518` failure 仅 windows-latest DAP 偶发（`dap.rs:159`；linux success；本地 dap 107/107）→重跑待；R13 未 clean；P34c 待；B9-R14 WIP；B9 13/40；v55 不变；不预判 v56。

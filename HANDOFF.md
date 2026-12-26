@@ -1,4 +1,6 @@
 # HANDOFF — 当前状态（2026-12-26 17:1x；D219 恢复中；D220 P30 收口）
+> **2026-12-27 03:3x D259**：verify R13 `9b46b21c` 行为通过（44/44；Vec 共享+读放行；R12 1 diff 预期；R11–R1/B8/B7 0 diff）；**CI attempt1 `51994532518` failure 仅 windows-latest DAP 偶发（`dap.rs:159`；linux success；本地 dap 107/107）→重跑待；R13 未 clean**；P34c 待；B9-R14 WIP；B9 13/40；v55 不变；不预判 v56。
+
 > **2026-12-27 03:3x D258**：B9-R13 收口 13/40（`af95bbff`/回填 `7e1d62b9`；门 808.3s/1875；CI attempt1 `51994532518` failure=Windows DAP 偶发（本地 dap 107/107；非 R13 回归）→重跑待）；borrow 143；Vec 共享借用+只读访问放行；Vec 死亡可变持有者/循环可变持有者→R14+；无新 IR；P34c 待；R13 未 clean；B9-R14 WIP；docs task-101 `47578efd`/task-102；v55 不变；不预判 v56。
 
 > **2026-12-27 03:1x D256**：B9-R12 收口 12/40（`f0b5d74c`/回填 `05202acf`；门 825.2s/1874；CI `51991914221` success；borrow 142；verify `ded1f5f6` 40/40；活跃共享借用+只读访问放行；活跃可变/共享+&mut 仍拒；Vec 共享+读/循环持有者→B9-R13+；无新 IR/FN；R11 1 diff 预期；R10–R1/B8/B7 0 diff）；B9-R13 WIP；P34b 待；v55 不变；不预判 v56。
