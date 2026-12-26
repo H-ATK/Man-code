@@ -8,7 +8,7 @@ R13 起 Vec 分支仍用 R10 全量可变借用计数（`borrow_all_mut_counts`�
 - `let y: i64 = o.s.a` 在调用**前**读（`o` 最后使用在前 → NLL 死；Rust 允；R15 拒）；
 - 循环内调用而 `o` 未用（`o` 在循环外、循环后不用；Rust 允；R15 拒）。
 - **保持拒（rustc 拒）**：`vec_push(v, o)`（移动 `o`，Rust E0503）；`let x=&o; … x.s.a`（借出 `o`，E0503）；`o.s.a` 在调用后读（`o` 活跃，E0503）；循环后读 `o.s.a`（E0503）；`mr=&mut v` 容器别名（`vec_push`/`mr` 逃逸）；`vec_push(v, W(&mut p,…))` 后 `v[0].r.bump(p.b)`（容器借入，E0503）；`v[0].r.bump(v[0].r.b)`（自读）；Vec 活跃可受/共享/跨字段等 R11–R13 全拒保持。
-- **保守 FP（→R17+）**：`sa.w.r.add_mut(&mut *sa.arr[0].r)`（Rust 允；Man 借用检查器根 `sa` 借 `p3` 后再借 `sa` → 拒）；其余 R7–R15 FP 边界保留。
+- **保守 FP**：`sa.w.r.add_mut(&mut *sa.arr[0].r)`（Rust 允；Man 借用检查器根 `sa` 借 `p3` 后再借 `sa` → 拒；**B9-R17 已修→允**）；其余 R7–R15 FP 边界保留。
 
 ## 2. 修（`crates/l-mir/src/lower.rs` R21）
 - `PersistScan` 增 `escaped: HashSet<u32>`：`ps_expr` 增 `in_place`；裸局部（非字段/下标只读链基）出现于实参/`&`/`&mut` 操作数/返回/数组·元组元素/赋值目标根 → 逃逸（`&o` 操作数按非地点读；`*p`、字段/下标链按地点读）；`Assign`/`AssignOp` 根记逃逸。
@@ -35,9 +35,9 @@ R13 起 Vec 分支仍用 R10 全量可变借用计数（`borrow_all_mut_counts`�
 ## 5. 全量门/CI（回填）
 - 全量门：**通过：尝试1 `04:31:08–04:44:11`（779.8s ≈13.0min；exit 0；1878 passed / 0 failed / 6 ignored / 146 行；QEMU 8/8 PASS；TOTAL 34 passed / 0 failed；`QUALITY GATE PASSED`；`EVIDENCE COUNTS OK`；docs Step PASS（warn=1）；孤儿 0）**；开跑 HEAD `8abe93ea`；门期间无新提交（HEAD 保持 `8abe93ea`）；B9-R16 只跑 CI。
 - CI：**`8abe93ea` CI run `52004571143` = completed/success（4/4：linux-full、windows-latest、ubuntu-24.04-arm、ubuntu-latest；仅 `ci`；attempt1）**；release 未触发；**B9-R16 CI/回填完成**；B7 起仅 `ci`（`release.yml` 已停 `56b9f52b`）；无发布；P0 不 waiver；L2。
-- **v55 82/OPEN 7（P0 3：IR-01/02/03；P2 4：IR-28/29/35/38）；CLOSED_BY_REVIEW 66；CWL 1；FIXED 4；PARTIAL 4；closed 67；P0 44/41 闭**；**IR-78/IR-79/IR-80/IR-81/IR-82 CLOSED_BY_REVIEW（D227/D230/D239/D243/D246；不重开）**；**P33=B9 R1–R10 收口归档 10/10 PASS（verify `6a0d9dcd`；independent P33j/终稿 `965e2fb8`；无 B9 遗留 OPEN P0）**；**P34=B9 R11–R20 启动（task-99/100/101；R11–R16 完成；R17–R20 待；P34a/P34b/P34c/P34d/P34e 已入库）**；**array X3/X4 已收口（R7）；动态下标 RB4 已收口（R8）；字段读下标无关根放行（R9）；无关根实参 R10 已修；死亡借用根 R11 已修；活跃共享借用 R12 已修；Vec 共享+读 R13 已修；结构兄弟字段 R14 已修；同字段名跨数组字段 R15 已修；Vec 死亡可变持有者 R16 已修；w→arr &mut FP→R17+**；**B8/P32 归档（R22–R29；R30–R31 未跑；P32 终稿 R22–R29；task-90/91 completed）**；B8 归档 29/40；B7 归档 29/40；**B9 16/40（`8abe93ea` 提交/门 779.8s/1878/CI `52004571143` success/回填）**；**D178** C+4 冻结/暂不做 C+5；C+3/C+2 未动；R20 HOLD；**D179/D180**；无发布；L2。
+- **v55 82/OPEN 7（P0 3：IR-01/02/03；P2 4：IR-28/29/35/38）；CLOSED_BY_REVIEW 66；CWL 1；FIXED 4；PARTIAL 4；closed 67；P0 44/41 闭**；**IR-78/IR-79/IR-80/IR-81/IR-82 CLOSED_BY_REVIEW（D227/D230/D239/D243/D246；不重开）**；**P33=B9 R1–R10 收口归档 10/10 PASS（verify `6a0d9dcd`；independent P33j/终稿 `965e2fb8`；无 B9 遗留 OPEN P0）**；**P34=B9 R11–R20 启动（task-99/100/101；R11–R16 完成；R17–R20 待；P34a/P34b/P34c/P34d/P34e 已入库）**；**array X3/X4 已收口（R7）；动态下标 RB4 已收口（R8）；字段读下标无关根放行（R9）；无关根实参 R10 已修；死亡借用根 R11 已修；活跃共享借用 R12 已修；Vec 共享+读 R13 已修；结构兄弟字段 R14 已修；同字段名跨数组字段 R15 已修；Vec 死亡可变持有者 R16 已修；w→arr &mut R17 已修**；**B8/P32 归档（R22–R29；R30–R31 未跑；P32 终稿 R22–R29；task-90/91 completed）**；B8 归档 29/40；B7 归档 29/40；**B9 16/40（`8abe93ea` 提交/门 779.8s/1878/CI `52004571143` success/回填）**；**D178** C+4 冻结/暂不做 C+5；C+3/C+2 未动；R20 HOLD；**D179/D180**；无发布；L2。
 
 ## 6. 边界（诚实）
 - **R16 修**：Vec 可变借用改用持有者 NLL 近似 + 逃逸集合（裸局部出现/传参/借出/移动/赋值/返回 → 恒活跃）；`o` 未用/调用前读/循环内未用且循环后不用 → 死亡放行（Rust 允）；移动/借出/后续使用/容器别名/容器借入 → 拒（E0503 对齐）；数组逻辑统一（R11–R15 行为保持）；无新 FN（escaped 保守放大活跃；R11/R12/R13/R14/R15 全部测试 + mr/Z11 回归通过）。
-- **保守 FP（→R17+）**：`sa.w.r.add_mut(&mut *sa.arr[0].r)`（Rust 允；Man 借用检查器根 sa 借 p3 后再借 sa → 拒）；其余 R7–R15 FP 边界保留。
+- **保守 FP**：`sa.w.r.add_mut(&mut *sa.arr[0].r)`（Rust 允；Man 借用检查器根 sa 借 p3 后再借 sa → 拒；**B9-R17 已修→允**）；其余 R7–R15 FP 边界保留。
 - IR-78/IR-79/IR-80/IR-81/IR-82 保持 CLOSED_BY_REVIEW（不重开）；S7 保持允；R25–R29 保持；B9-R1–R15 回归保持；GAP-03 余项仍 OPEN；**GAP-03/GL-11c/GAP-07/25 仍 OPEN**；**Gate-L NOT PASSED；1.0 未完成**；候选树不含 B9；无发布；P0 不 waiver；L2；**B9-R16 未 clean/未独立复核**（`8abe93ea` 门 779.8s/1878/CI `52004571143` success/回填）；**P34 R11–R20：R11–R16 完成、R17–R20 待；P34 复核/终稿待**。

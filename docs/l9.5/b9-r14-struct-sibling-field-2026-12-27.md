@@ -9,7 +9,7 @@ R13 及以前 `arg_same_element` 只按「同根 + 下标数」判元素/字段 
 - `sa.arr[0].r.add_mut(&mut *sa.w.r)`、`sa.arr[0].r.add_mut(&mut *sa.w.s)`（Rust 允：不同字段 `arr` vs `w`；R13 拒）。
 - **保持允（rustc 允）**：`sa.arr[0].r.bump(sa.arr[0].r.b + 1)`（两阶段）、`sa.arr[0].r.bump(sa.arr[1].r.b)`、`sa.arr[0].r.bump(sa.arr2[0].r.b)`、`sa.w.r.bump(sa.w.r.b + 1)`、`sa.w.r.bump(sa.arr[0].r.b)`；数组/R11–R13 全部。
 - **保持拒（rustc 拒）**：`sa.arr[0].r.bump(p.b)`（E0503）、`sa.arr[0].r.add_mut(&mut p)`（E0499）、`sa.arr[0].r.add_mut(&mut p3)`（p3 在 `sa.w`；E0499）、`sa.arr[0].r.add_mut(&mut *sa.arr[1].r)`（E0499）、`sa.arr[0].r.add_mut(&mut *sa.arr[0].r)`（E0499）、`sa.w.r.bump(p3.b)`（E0503）；`a[0]`/`a[1]` 跨索引 &mut 等。
-- **保守 FP（→R15+）**：`sa.w.r.add_mut(&mut *sa.arr[0].r)`（Rust 允；Man 借用检查器以根 `sa` 借 `p3` 后再借 `sa` → 拒）；`sa.arr[0].r.add_mut(&mut *sa.arr2[0].r)`（Rust 允；Man `same_place` 未区分下标前字段 `arr`/`arr2` → 拒）；Vec 死亡可变持有者/循环可变持有者（R13 边界保留）。
+- **保守 FP（→R15+）**：`sa.w.r.add_mut(&mut *sa.arr[0].r)`（Rust 允；Man 借用检查器以根 `sa` 借 `p3` 后再借 `sa` → 拒；**B9-R17 已修→允**）；`sa.arr[0].r.add_mut(&mut *sa.arr2[0].r)`（Rust 允；Man `same_place` 未区分下标前字段 `arr`/`arr2` → 拒）；Vec 死亡可变持有者/循环可变持有者（R13 边界保留）。
 
 ## 2. 修（`crates/l-mir/src/lower.rs` R21）
 - 新增 `place_segments`（根 + 完整段序列：`f:` 字段 / `i:` 下标（常量 `i:N`，动态 `i:?`）/ `d` 解引用）。

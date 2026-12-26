@@ -3312,6 +3312,8 @@ fn check_fn(f: &MirFn, fns: &[MirFn], types: &TypeTable, diags: &mut Vec<Diagnos
                                 if let Some(hb) = hb {
                                     let h = b.root;
                                     let rest: Vec<Segment> = b.path[dpos + 1..].to_vec();
+                                    // B9-R17：记录祖先 h → 被引用点的字段来源（Deref 前路径）。
+                                    b.origin = b.path[..dpos].to_vec();
                                     let mut bp = hb.path.clone();
                                     bp.extend(rest);
                                     let mut a = vec![h];
@@ -5026,11 +5028,19 @@ fn check_fn(f: &MirFn, fns: &[MirFn], types: &TypeTable, diags: &mut Vec<Diagnos
                                             (Segment::Field(a), Segment::Field(b)) if a == b
                                         )
                                 });
+                            // B9-R17：新借用首段字段与既有事实的「祖先→根字段来源」首段不同
+                            // （`sa.arr[0].r` vs `sa.w.r`；`sa.w.r` vs `sa.arr[0].r`）→ 不同字段
+                            // 兄弟区，不按 B7-R3「借容器整体」判冲突（Rust 字段模型允许）。
+                            let origin_disjoint = matches!(
+                                (new.path.first(), fd.origin.first()),
+                                (Some(Segment::Field(a)), Some(Segment::Field(b))) if a != b
+                            );
                             new_root_is_container
                                 && h_is_ref
                                 && fd.root != new.root
                                 && fd.ancestors.first() == Some(&new.root)
                                 && !field_reborrow
+                                && !origin_disjoint
                         }) {
                             record(
                                 &mut found,

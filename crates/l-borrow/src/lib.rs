@@ -77,6 +77,10 @@ pub struct Borrow {
     /// 记录该引用在 `w` 里的字段路径（`[Field a]` / `[Index]`），供 `*w.a`/`*w.b` 读写映射到各自基
     /// （多基字段各归各的；空 = 直接持有/非聚合/未知）。只用于映射，不参与冲突判定。
     pub holder_path: Vec<Segment>,
+    /// B9-R17：**祖先→根的字段来源路径**——当事实经祖先局部 `a` 的字段引用链解析到根 `r`
+    ///（如 `sa.w.r` → 根 p3、祖先 sa）时，记录从 `a` 到被引用点的路径（`[Field w, Field r]`）；
+    /// 供 B7-R3「容器借用 vs 元素借用」比较：新借用首字段与来源首字段不同 → 不同字段兄弟区不冲突。
+    pub origin: Vec<Segment>,
     /// 附加信息，方便诊断（比如变量名）
     pub label: String,
 }
@@ -98,6 +102,7 @@ impl Borrow {
             ancestors: Vec::new(),
             soft_shared: false,
             holder_path: Vec::new(),
+            origin: Vec::new(),
             label: label.into(),
         }
     }
