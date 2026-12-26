@@ -615,3 +615,6 @@
 - **R22 通过（P32a）**：FP（S6/S6d）；残余 C1–C3→R23+；R-12/回归/CI/回填/范围；R23 WIP 未碰；R24–R31 待；P32 批次未齐；v45 保持 77/OPEN 7（P0 3；P2 4）；closed 62；P0 39/36；不预判 v46；B8 22/40；B7 归档 29/40；C+4 冻结/D178；C+5=A；D193–D222；教程 v0.3.2；verify task-86 完成/task-89 不属 P32；docs WIP；R20 HOLD；无发布/P0/L2；**待 R23–R31 到齐 → P32 批次复核（新 IR 候选待 Lead 登记/收口）**。
 ### P32b 更新（B8 R23 通过；R24–R31 待；v45；不预判 v46）
 - **R23 通过（P32b）**：FP（C1/C2/C3/C6）；C10 更正；C7 未覆盖记录；R-12/回归/CI/回填/范围；R24 WIP 未碰；R25–R31 待；P32 批次未齐；v45 保持 77/OPEN 7（P0 3；P2 4）；closed 62；P0 39/36；不预判 v46；B8 23/40；B7 归档 29/40；C+4 冻结/D178；C+5=A；D193–D223；教程 v0.3.2；verify task-91（P32/R22；R23–R31 待）/task-89（repair zip；不属 P32）；docs WIP；R20 HOLD；无发布/P0/L2；**待 R24–R31 到齐 → P32 批次复核（新 IR 候选待 Lead 登记/收口）**。
+### P32c 更新（IR-78 CLOSED；v47；R26–R31 待；不预判 v48）
+- **R24–R25 通过**：R24 V FP/IR-78；R25 IR-78 保守收口；Z3/Z4 保守 FP→R26+；D226 更正；测试/borrow/CI/门/回填/范围；B7 0 diff；R-12 11/11；R26 WIP 未碰；R27–R31 待；P32 批次未齐。
+- **IR-78 → CLOSED_BY_REVIEW [P0]**；v47 保持 78/OPEN 7（P0 3；P2 4）；closed 63；P0 40/37；B8 25/40；B7 归档 29/40；不预判 v48；C+4 冻结/D178；C+5=A；D193–D227；教程 v0.3.2；verify task-91（R25/关闭待补；R26–R31 待）/task-89（repair zip；不属 P32）；docs WIP；R20 HOLD；无发布/P0/L2；**待 R26–R31 到齐 → P32 终稿（新 IR 候选待 Lead 登记/收口）**。

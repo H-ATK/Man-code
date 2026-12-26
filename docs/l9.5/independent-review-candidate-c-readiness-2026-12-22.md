@@ -671,3 +671,6 @@
 ### P32b 更新（B8 R23 复核通过；R24–R31 待；v45）
 - **R23 复核通过（P32b）**：4 FP 修复（C1/C2/C3/C6）；C10 报告行更正；C7 未覆盖记录；测试 5+5；borrow 122/1854；R-12 11/11；CI `51931952350`；门 884.0s/1854；B8 23/40；R24 WIP；R25–R31 待；不预判 v46。
 - **v45 保持**：77/CLOSED 61/CWL 1/FIXED 4/PARTIAL 4/OPEN 7（P0 3；P2 4）；closed 62；P0 39/36；B7 归档 29/40；C+4 冻结/D178；C+5=A；D193–D223；教程 v0.3.2；verify task-91/task-89 不代签；docs WIP；R20 HOLD；无发布/P0/L2；task-90 待 R24–R31。
+### P32c 更新（IR-78 CLOSED；v47；R26–R31 待）
+- **R24–R25 复核通过**：R24 V FP + IR-78 候选；R25 IR-78 保守收口（X1–X7/Z11 拒；Z3/Z4 新保守 FP→R26+）；D226 更正 W1/W2/B4/D5 非 FP；测试 6+5/7+12；borrow 123/124；CI `51935210961`/`51937899340`；门 975.6s/1059.0s；B7 0 diff；R-12 11/11。
+- **v47**：78/CLOSED_BY_REVIEW 62/CWL 1/FIXED 4/PARTIAL 4/OPEN 7（P0 3；P2 4；P1 0）；closed 63；P0 40/37；IR-78 CLOSED；B8 25/40；B7 归档 29/40；R26 WIP；R27–R31 待；不预判 v48；C+4 冻结/D178；C+5=A；D193–D227；教程 v0.3.2；verify task-91/task-89；docs WIP；R20 HOLD；无发布/P0/L2；task-90 待 R26–R31。
