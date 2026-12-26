@@ -1,6 +1,6 @@
 {
-  "stage": "**工作中（B8 R1–R40 重启；用户「重新开40轮」；B7 归档 29/40；B8 5/40（R5 自测完成/门/CI 待回填；R1–R4 已收口）；IR-68/69/70/71/72 候选；v43 67/OPEN 7（P0 3；P2 4）；closed 52；FIXED 4/PARTIAL 4；P0 29/26 闭；R24–R28 批待 P30；不预判 v44）**；B8-R1：**IR-73 候选——`&mut` 引用参数多实参别名（R1/P16 拒；T1 `sh2(a,*a)` FP 修；T2/T3/T4 拒；R3/R4/R10/P15 允）；borrow 100；测试 1832；R-12 11/11；门 937.3s/1832；CI `51802269662` success + 回填 `99f4a573`**；B8 台账 `docs/l9.5/mainline-40-rounds-2026-12-25-b8.md`；B7 归档（R1–R29 收口；R30–R40 未跑）；用户新指令续接；D178 C+4 冻结/C+5=A；D185/D186；D180/GAP-35；repair task-63 完成 202c1efe；无发布/P0 不 waiver/L2；Gate-L 未过；1.0 未完成；B8-R2：**IR-74 候选**（闭包捕获含 &mut 聚合 WR/O/WR2 根窗口；C1/C2/C4/C7/C12 拒；C3/A4/A2/A3 允；R28 边界收口；borrow 101；测试 1833；R-12 11/11；门 802.1s/1833/CI `51867036438` success + 回填）；B8-R3：**IR-75 候选**（重赋值 &mut 引用字段旧根随聚合存活；F1/J1/J4/J7 拒；H1/H2/H3/H5 允；G1/G2 旧 FP 未修→R4；borrow 102；测试 1834；R-12 11/11；门 794.0s/1834/CI `51869639375` success + 回填）；B8-R4：**IR-76 候选**（vec_pop/vec_remove/vec_swap_remove 取出的 &mut 元素事实；L1/L5/L7/L9 拒；L2/L3/L4/M4 允；聚合 pop 不追→R5；borrow 103；测试 1835；R-12 11/11；门 893.7s/1835/CI `51872227585` success + 回填）；B8-R5：**IR-77 候选**（Vec<WR>/Vec<WR2> pop/remove 聚合元素事实；P1/P4/P5/P6/P7 拒；P2/P3/A1/A2/A3 允；borrow 104；测试 1836；R-12 11/11；门/CI 待回填）",
-  "updated_at": "2026-12-26T09:01:00+08:00",
+  "stage": "**工作中（B8 R1–R40 重启；用户「重新开40轮」；B7 归档 29/40；B8 5/40（R5 收口：门 931.7s/1836/CI `51874835028` success；R1–R4 已收口）；IR-68/69/70/71/72 候选；v43 67/OPEN 7（P0 3；P2 4）；closed 52；FIXED 4/PARTIAL 4；P0 29/26 闭；R24–R28 批待 P30；不预判 v44）**；B8-R1：**IR-73 候选——`&mut` 引用参数多实参别名（R1/P16 拒；T1 `sh2(a,*a)` FP 修；T2/T3/T4 拒；R3/R4/R10/P15 允）；borrow 100；测试 1832；R-12 11/11；门 937.3s/1832；CI `51802269662` success + 回填 `99f4a573`**；B8 台账 `docs/l9.5/mainline-40-rounds-2026-12-25-b8.md`；B7 归档（R1–R29 收口；R30–R40 未跑）；用户新指令续接；D178 C+4 冻结/C+5=A；D185/D186；D180/GAP-35；repair task-63 完成 202c1efe；无发布/P0 不 waiver/L2；Gate-L 未过；1.0 未完成；B8-R2：**IR-74 候选**（闭包捕获含 &mut 聚合 WR/O/WR2 根窗口；C1/C2/C4/C7/C12 拒；C3/A4/A2/A3 允；R28 边界收口；borrow 101；测试 1833；R-12 11/11；门 802.1s/1833/CI `51867036438` success + 回填）；B8-R3：**IR-75 候选**（重赋值 &mut 引用字段旧根随聚合存活；F1/J1/J4/J7 拒；H1/H2/H3/H5 允；G1/G2 旧 FP 未修→R4；borrow 102；测试 1834；R-12 11/11；门 794.0s/1834/CI `51869639375` success + 回填）；B8-R4：**IR-76 候选**（vec_pop/vec_remove/vec_swap_remove 取出的 &mut 元素事实；L1/L5/L7/L9 拒；L2/L3/L4/M4 允；聚合 pop 不追→R5；borrow 103；测试 1835；R-12 11/11；门 893.7s/1835/CI `51872227585` success + 回填）；B8-R5：**IR-77 候选**（Vec<WR>/Vec<WR2> pop/remove 聚合元素事实；P1/P4/P5/P6/P7 拒；P2/P3/A1/A2/A3 允；borrow 104；测试 1836；R-12 11/11；门 931.7s/1836/CI `51874835028` success + 回填）",
+  "updated_at": "2026-12-26T09:19:33+08:00",
   "tests": 1836,
   "commit": "c5f02341",
   "release_status": "NO_RELEASED_VERSION（尚无任何已发布版本；当前开发主线=未来 1.0 本体；1.0 = Gate-L + 其余设计清单项（服务器线已删除 D108；其余无排除项；Xtensa Tier3 不入 must；D112 默认应用/白名单入 1.0；自研浏览器为后续新项、非既有清单排除）；1.0 是未来目标版本/内部验收名；Gate-L 未过；发布由用户决定）",
@@ -132,7 +132,7 @@
     "verify_r20_r24": "task-78 completed 7190cbfe (R19-R23 evidence); R24-R28 -> task-83 P30",
     "docs_r21_r24": "R23 batch fa028816 (v42); task-84 a4a82100 (v43/P29 closure; HTML 345,325/0c945b02; archive 26); R24-R28 task-84 next",
     "repair_install_update": "task-62/task-81 completed; GAP-35 OPEN",
-    "mainline": "B8 R5 self-test done (IR-77 candidate Vec<WR> aggregate pop; borrow 104; tests 1836); gate/CI pending; R6 next (G1/G2 FP); R24-R28 batch ready for P30",
+    "mainline": "B8 R5 7688170a gate 931.7s/1836 + CI 51874835028 success + backfill (IR-77 candidate; borrow 104); R6 next (G1/G2 FP; R24-R28 batch ready for P30)",
     "verify_r24_r28": "task-83 pending (R24 WIP; P30)"
   },
   "b7": {
@@ -510,7 +510,7 @@
     "ledger": "docs/l9.5/mainline-40-rounds-2026-12-25-b8.md",
     "base_head": "2acacf4b",
     "r1_theme": "&mut ref param multi-arg alias FN (R1 two(a,a) / P16 f(a,a)); keep take(a,*a)/sh2(a,*a) allow; R30 candidate from R29",
-    "status": "B8 5/40=12.5%; R5 self-test done: IR-77 candidate Vec<WR> aggregate pop/remove (P1/P4/P5/P6/P7 reject; P2/P3/A1/A2/A3 allow; borrow 104; tests 1836; gate/CI pending; unreviewed); R1-R4 closed; B7 archived 29/40; R24-R28 wait P30; R6 next (G1/G2 FP)"
+    "status": "B8 5/40=12.5%; R5 7688170a gate 931.7s/1836+CI 51874835028 success+backfill (IR-77 candidate Vec<WR> aggregate pop/remove; borrow 104; tests 1836; unreviewed); R1-R4 closed; B7 archived 29/40; R24-R28 wait P30; R6 next (G1/G2 FP)"
   },
   "r1": {
     "commit": "d8227738",
@@ -565,15 +565,16 @@
     "backfill": "same commit (gate+CI close)"
   },
   "r5": {
-    "commit": "pending",
+    "commit": "7688170a",
     "candidate": "IR-77 (P0 candidate; wait Lead registration/P30)",
     "fix": "Vec<WR>/Vec<WR2> aggregate elem pop/remove: agg_roots_scan + pop facts + holder_base + agg_pop_base for &mut *w.r",
     "test": "4 reject + 4 allow",
     "borrow": 104,
     "tests": 1836,
-    "gate": "pending",
-    "ci": "pending",
-    "review": "not independently reviewed",
-    "notes": "P1/P4/P5/P6/P7 reject; P2/P3/A1/A2/A3 allow; Vec<Vec<&mut>> nested containers not tracked; IR-68..76 candidates; R24-R28 wait P30"
+    "gate": "931.7s/1836/0/6/146+QEMU 8/8; TOTAL 34/0; PASS; docs warn=2",
+    "ci": "7688170a run 51874835028 success (4/4; ci only)",
+    "review": "unreviewed",
+    "notes": "P1/P4/P5/P6/P7 reject; P2/P3/A1/A2/A3 allow; Vec<Vec<&mut>> nested containers not tracked; IR-68..76 candidates; R24-R28 wait P30",
+    "backfill": "same commit (gate+CI close)"
   }
 }
