@@ -1,0 +1,164 @@
+[
+  {
+    "name": "R28_VZ1_bump_1",
+    "round": "R28",
+    "kind": "allow_fix",
+    "role": "VZ1 allow: v[0].r.bump(1) R27 reject -> R28 allow"
+  },
+  {
+    "name": "R28_VZ2_bump_local",
+    "round": "R28",
+    "kind": "allow_fix",
+    "role": "VZ2 allow: v[0].r.bump(z1) R27 reject -> R28 allow"
+  },
+  {
+    "name": "R28_VZ4_add_1_2",
+    "round": "R28",
+    "kind": "allow_fix",
+    "role": "VZ4 allow: v[0].r.add(1,2) R27 reject -> R28 allow"
+  },
+  {
+    "name": "R28_VZ5_then_v_s",
+    "round": "R28",
+    "kind": "allow_fix",
+    "role": "VZ5 allow: bump(1); let y=v[0].s.b"
+  },
+  {
+    "name": "R28_VZ6_then_root",
+    "round": "R28",
+    "kind": "allow_fix",
+    "role": "VZ6 allow: bump(1); let x=p.b"
+  },
+  {
+    "name": "R28_VZ7_then_write_root",
+    "round": "R28",
+    "kind": "allow_fix",
+    "role": "VZ7 allow: bump(1); p.b=5"
+  },
+  {
+    "name": "R28_AZ1_bump_1",
+    "round": "R28",
+    "kind": "allow_fix",
+    "role": "AZ1 allow: a[0].r.bump(1) R27 reject -> R28 allow"
+  },
+  {
+    "name": "R28_AZ2_bump_local",
+    "round": "R28",
+    "kind": "allow_fix",
+    "role": "AZ2 allow: a[0].r.bump(k2) R27 reject -> R28 allow"
+  },
+  {
+    "name": "R28_AZ3_then_root",
+    "round": "R28",
+    "kind": "allow_fix",
+    "role": "AZ3 allow: bump(1); let x=p.b"
+  },
+  {
+    "name": "R28_Vec_X1_bump_p_b",
+    "round": "R28",
+    "kind": "reject_kept",
+    "role": "Vec X1 kept: v[0].r.bump(p.b)"
+  },
+  {
+    "name": "R28_Vec_X2_bump_q_b",
+    "round": "R28",
+    "kind": "reject_kept",
+    "role": "Vec X2 kept: v[0].r.bump(q.b)"
+  },
+  {
+    "name": "R28_Vec_X5_add_mut_p",
+    "round": "R28",
+    "kind": "reject_kept",
+    "role": "Vec X5 kept: v[0].r.add_mut(&mut p)"
+  },
+  {
+    "name": "R28_Vec_X6_add_mut_q",
+    "round": "R28",
+    "kind": "reject_kept",
+    "role": "Vec X6 kept: v[0].r.add_mut(&mut q)"
+  },
+  {
+    "name": "R28_Vec_X7_bump_p_a",
+    "round": "R28",
+    "kind": "reject_kept",
+    "role": "Vec X7 kept: v[0].r.bump(p.a)"
+  },
+  {
+    "name": "R28_Arr_X1_bump_p_b",
+    "round": "R28",
+    "kind": "reject_kept",
+    "role": "Arr X1 kept: a[0].r.bump(p.b)"
+  },
+  {
+    "name": "R28_Arr_X2_bump_q_b",
+    "round": "R28",
+    "kind": "reject_kept",
+    "role": "Arr X2 kept: a[0].r.bump(q.b)"
+  },
+  {
+    "name": "R28_Arr_X5_add_mut_p",
+    "round": "R28",
+    "kind": "reject_kept",
+    "role": "Arr X5 kept: a[0].r.add_mut(&mut p)"
+  },
+  {
+    "name": "R28_Arr_X6_add_mut_q",
+    "round": "R28",
+    "kind": "reject_kept",
+    "role": "Arr X6 kept: a[0].r.add_mut(&mut q)"
+  },
+  {
+    "name": "R28_Arr_X7_bump_p_a",
+    "round": "R28",
+    "kind": "reject_kept",
+    "role": "Arr X7 kept: a[0].r.bump(p.a)"
+  },
+  {
+    "name": "R28_Vec_X3_bump_self_nonfp",
+    "round": "R28",
+    "kind": "reject_kept",
+    "role": "Vec X3 non-FP: v[0].r.bump(v[0].r.b+1) reject; Rust E0502"
+  },
+  {
+    "name": "R28_Vec_X4_add_mut_s_nonfp",
+    "round": "R28",
+    "kind": "reject_kept",
+    "role": "Vec X4 non-FP: v[0].r.add_mut(&mut *v[0].s) reject; Rust E0499"
+  },
+  {
+    "name": "R28_Arr_X3_bump_self_fp",
+    "round": "R28",
+    "kind": "reject_kept",
+    "role": "Arr X3 conservative FP: a[0].r.bump(a[0].r.b+1) reject R28; Rust allow; R29+"
+  },
+  {
+    "name": "R28_Arr_X4_add_mut_s_fp",
+    "round": "R28",
+    "kind": "reject_kept",
+    "role": "Arr X4 conservative FP: a[0].r.add_mut(&mut *a[0].s) reject R28; Rust allow; R29+"
+  },
+  {
+    "name": "R28_P1_regression",
+    "round": "R28",
+    "kind": "allow",
+    "role": "P1 regression: o.v[0].r.b+p.b allow"
+  },
+  {
+    "name": "R28_P5_regression",
+    "round": "R28",
+    "kind": "reject_kept",
+    "role": "P5 regression: o.v[0].r.b+p.b; o.v[0].s.b reject"
+  },
+  {
+    "name": "R28_A10_regression",
+    "round": "R28",
+    "kind": "allow",
+    "role": "A10 if-cond read allow (D230)"
+  },
+  {
+    "name": "R28_O5_regression",
+    "round": "R28",
+    "kind": "reject_kept",
+    "role": "O5 regression: p.bump(v[0].r.b) reject"
+  }
+]

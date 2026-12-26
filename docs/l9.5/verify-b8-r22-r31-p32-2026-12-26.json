@@ -1,8 +1,8 @@
 {
   "schema": "man-verify-b8-r22-r31-p32a/v1",
-  "at": "2026-12-26T20:16:27+0800",
+  "at": "2026-12-26T20:45:46+0800",
   "task": "task-91 (verify-release; P32 B8 R22-R31; R22 unit batch; align independent task-90 P32a; R23-R31 pending)",
-  "status": "P32 R22-R27 verified; R27 struct/tuple-field Vec ref-field FP fix independently verified (P1-P4/P6/P8/P9 R26 reject -> R27 allow; P5/P7/O5-O9 reject; R26 probes/B8/B7 0 diff); R27 gate 1110.5s/1859/CI 51944234368 success/backfill cccdeabd verified; IR-78/IR-79 CLOSED_BY_REVIEW; X3/X4 (array FP) + Z3/Z4 FP -> R28+; P32e/R28-R31 pending; no v50; no signoff/close",
+  "status": "P32 R22-R28 verified; R28 element-receiver scalar/literal args (Z3/Z4 FP) independently verified (VZ1/VZ2/VZ4/VZ5/VZ6/VZ7/AZ1/AZ2/AZ3 R27 reject -> R28 allow; X1/X2/X5/X6/X7 reject; Vec X3/X4 reject non-FP; array X3/X4 reject FP -> R29+); R27/R26/R25 probes diffs only Z3/Z4; B8/B7 0 diff; R28 gate 941.6s/1860/CI 51947287062 success/backfill ba536795 verified; P32f passed; R29 WIP; R29-R31 pending; no v50; no signoff/close",
   "baseline": {
     "R21": {
       "commit": "0215873d",
@@ -329,7 +329,7 @@
     "ir": "IR-78/IR-79 CLOSED_BY_REVIEW; X3/X4 array FP + Z3/Z4 FP -> R28+; no new IR in R27",
     "v45": "unchanged",
     "v46": "78/OPEN 8 (P0 4); v47 not predicted",
-    "p32_batch": "R22-R27 done; R28-R31 pending",
+    "p32_batch": "R22-R28 done; R29-R31 pending",
     "signoff": false,
     "r23": "PASS (FP fix; closed)",
     "r24": "PASS (FP fix; closed; IR-78 discovered OPEN P0; W1/W2/B4 rustc E0503 correction)",
@@ -339,7 +339,8 @@
     "ir79": "OPEN P0; R26 conservative closure independently reproduced; X3/X4/Z3/Z4 FP -> R27+; not closed",
     "v48": "79/OPEN 8 (P0 4); v49 not predicted",
     "r27": "PASS (struct/tuple-field Vec FP fix; no new IR; P1-P4/P6/P8/P9 R26->R27 allow; P5/P7/O5-O9 reject; closed)",
-    "v49": "79/OPEN 7 (P0 3); v50 not predicted"
+    "v49": "79/OPEN 7 (P0 3); v50 not predicted",
+    "r28": "PASS (Z3/Z4 FP closed; array X3/X4 FP -> R29+; Vec X3/X4 non-FP; no new IR; closed)"
   },
   "evidence": {
     "docs": [
@@ -359,7 +360,10 @@
       "docs/l9.5/verify-b8-r26-rust-results.json",
       "docs/l9.5/verify-b8-r27-matrix-raw.json",
       "docs/l9.5/verify-b8-r27-r12.json",
-      "docs/l9.5/verify-b8-r27-rust-results.json"
+      "docs/l9.5/verify-b8-r27-rust-results.json",
+      "docs/l9.5/verify-b8-r28-matrix-raw.json",
+      "docs/l9.5/verify-b8-r28-r12.json",
+      "docs/l9.5/verify-b8-r28-rust-results.json"
     ],
     "scripts": [
       "scripts/verify-b8-r22-cases-gen.py",
@@ -386,17 +390,22 @@
       "scripts/verify-b8-r27-cases/",
       "scripts/verify-b8-r27-matrix.py",
       "scripts/verify-b8-r27-rust-cases-gen.py",
-      "scripts/verify-b8-r27-rust-cases/"
+      "scripts/verify-b8-r27-rust-cases/",
+      "scripts/verify-b8-r28-cases-gen.py",
+      "scripts/verify-b8-r28-cases/",
+      "scripts/verify-b8-r28-matrix.py",
+      "scripts/verify-b8-r28-rust-cases-gen.py",
+      "scripts/verify-b8-r28-rust-cases/"
     ],
-    "archive": "Man大文件/b8-r22-verify-2026-12-26/ + b8-r23-r24-verify-2026-12-26/ + b8-r25-verify-2026-12-26/ + b8-r26-verify-2026-12-26/ + b8-r27-verify-2026-12-26/"
+    "archive": "Man大文件/b8-r22-verify-2026-12-26/ + ... + b8-r27-verify-2026-12-26/ + b8-r28-verify-2026-12-26/"
   },
   "limits": [
     "R22 temp debug rebuilds; R21 build reused from P31; gate not rerun by verify; attempt1 cli doctor D10 lsp timeout flake per report; R23-R31 not in this unit; R23 committed 57fa1a0d not audited/not closed; C1-C3 residual FP (Rust allow) -> R23; no clean/signoff; no v46; single run/non-fuzz/non-physical"
   ],
   "pending": [
-    "P32e pending; R28-R31 pending (R28 not started); X3/X4 (array FP) + Z3/Z4 FP -> R28+; no v50",
-    "P32 final after R22-R31; do not touch WIP/lock",
-    "v49 unchanged (79/OPEN 7; P0 41/38); C+4 frozen/C+5=A; B7 29/40; B8 27/40; no release/P0 no waiver/L2"
+    "R29 WIP; array X3/X4 FP -> R29+; R30-R31 pending; P32 final after R22-R31; no v50",
+    "P32f done; P32g+ pending; do not touch WIP/lock",
+    "v49 unchanged (79/OPEN 7; P0 41/38); C+4 frozen/C+5=A; B7 29/40; B8 28/40; no release/P0 no waiver/L2"
   ],
   "r23": {
     "commit": "57fa1a0d",
@@ -519,7 +528,7 @@
     "b8": "25/40",
     "v47": "not predicted"
   },
-  "p32_batch": "R22-R27 verified; R28-R31 pending; P32e pending; batch incomplete; no v50",
+  "p32_batch": "R22-R28 verified; R29 WIP; R29-R31 pending; P32 final pending; no v50",
   "r25_r31_pending": {
     "R25": "not committed at check (WIP; no doc/commit); IR-78 fix + W1/W2/B4/D5 expected; verify when closed",
     "R26_R31": "pending",
@@ -742,12 +751,65 @@
     "closed": 64,
     "p0_closed": "41/38",
     "b7": "29/40",
-    "b8": "27/40",
+    "b8": "28/40",
     "v50": "not predicted"
   },
   "r28_r31_pending": {
     "R27": "closed; verified 40/40; P32e pending",
     "R28_R31": "pending (R28 not started at check)",
     "P32e": "pending"
+  },
+  "r28": {
+    "commit": "298aac98",
+    "backfill": "ba536795",
+    "backfill_files": 8,
+    "backfill_crates": 0,
+    "gate": "attempt1 PASS 20:24:17-20:40:02 (941.6s; 1860 passed/0 failed/6 ignored/146 lines; QEMU 8/8; TOTAL 34/0; PASSED; evidence OK; verify did not rerun)",
+    "ci": {
+      "run": 51947287062,
+      "head": "298aac98",
+      "status": "completed/success",
+      "jobs": [
+        "linux-full",
+        "windows-latest",
+        "ubuntu-24.04-arm",
+        "ubuntu-latest"
+      ],
+      "only_ci": true,
+      "releases": 0
+    },
+    "borrow": "128/128",
+    "total": 1860,
+    "crates": "crates/l-mir/src/lower.rs +31/-2; crates/lanc/tests/borrow_soundness.rs +140/-13",
+    "fix_files": 13,
+    "probes": {
+      "count": 27,
+      "checks": "54/54 (R27/R28)",
+      "allow_fix": "VZ1 v[0].r.bump(1); VZ2 bump(z1); VZ4 add(1,2); VZ5 bump(1);v.s; VZ6 bump(1);root read; VZ7 bump(1);root write; AZ1 a[0].r.bump(1); AZ2 bump(k2); AZ3 bump(1);root read: R27 reject -> R28 allow",
+      "rejects": "Vec/array X1/X2/X5/X6/X7 reject kept; P5/O5 reject; Vec X3/X4 reject (non-FP; Rust E0502/E0499); array X3/X4 reject (conservative FP; Rust allow; R29+)",
+      "regression": "R27 20 probes: only Z3/Z4 allow; R26 25 probes: only Z3/Z4 array allow; R25 25 probes: only Z3/Z4 Vec allow; B8 171 0 diff; B7 175 0 diff; R-12 11/11; borrow 128/128"
+    },
+    "rust": {
+      "total": 27,
+      "reject": 14,
+      "allow": 13,
+      "note": "VZ1/VZ2/VZ4/VZ5/VZ6/VZ7/AZ1/AZ2/AZ3 allow; Vec X1/X2/X7 E0503, X5/X6 E0499; array X1/X2/X7 E0503, X5/X6 E0499; Vec X3 E0502, X4 E0499; array X3/X4 allow; P1 allow, P5 E0503, A10 allow, O5 E0499"
+    },
+    "r12": {
+      "fn_unsound_accept": 0,
+      "total": 11,
+      "all_correct": true,
+      "mismatch": 0,
+      "correct": 11,
+      "fp_false_reject": 0
+    },
+    "closed": true,
+    "clean": false,
+    "p32f_alignment": "independent P32f 8a39e30a R28 passed; Z3/Z4 FP closed; array X3/X4 -> R29+; Vec X3/X4 non-FP; no new IR; v49 unchanged; verify aligned"
+  },
+  "r29_r31_pending": {
+    "R28": "closed; verified 54/54; P32f passed",
+    "R29": "WIP check.rs at check (not committed); array X3/X4 FP -> R29+",
+    "R30_R31": "pending"
   }
 }

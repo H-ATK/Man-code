@@ -1,0 +1,165 @@
+{
+  "R28_VZ1_bump_1": {
+    "rc": 0,
+    "codes": [],
+    "first_error": ""
+  },
+  "R28_VZ2_bump_local": {
+    "rc": 0,
+    "codes": [],
+    "first_error": ""
+  },
+  "R28_VZ4_add_1_2": {
+    "rc": 0,
+    "codes": [],
+    "first_error": ""
+  },
+  "R28_VZ5_then_v_s": {
+    "rc": 0,
+    "codes": [],
+    "first_error": ""
+  },
+  "R28_VZ6_then_root": {
+    "rc": 0,
+    "codes": [],
+    "first_error": ""
+  },
+  "R28_VZ7_then_write_root": {
+    "rc": 0,
+    "codes": [],
+    "first_error": ""
+  },
+  "R28_AZ1_bump_1": {
+    "rc": 0,
+    "codes": [],
+    "first_error": ""
+  },
+  "R28_AZ2_bump_local": {
+    "rc": 0,
+    "codes": [],
+    "first_error": ""
+  },
+  "R28_AZ3_then_root": {
+    "rc": 0,
+    "codes": [],
+    "first_error": ""
+  },
+  "R28_Vec_X1_bump_p_b": {
+    "rc": 1,
+    "codes": [
+      "E0503"
+    ],
+    "first_error": "error[E0503]: cannot use `p.b` because it was mutably borrowed"
+  },
+  "R28_Vec_X2_bump_q_b": {
+    "rc": 1,
+    "codes": [
+      "E0503"
+    ],
+    "first_error": "error[E0503]: cannot use `q.b` because it was mutably borrowed"
+  },
+  "R28_Vec_X5_add_mut_p": {
+    "rc": 1,
+    "codes": [
+      "E0499"
+    ],
+    "first_error": "error[E0499]: cannot borrow `p` as mutable more than once at a time"
+  },
+  "R28_Vec_X6_add_mut_q": {
+    "rc": 1,
+    "codes": [
+      "E0499"
+    ],
+    "first_error": "error[E0499]: cannot borrow `q` as mutable more than once at a time"
+  },
+  "R28_Vec_X7_bump_p_a": {
+    "rc": 1,
+    "codes": [
+      "E0503"
+    ],
+    "first_error": "error[E0503]: cannot use `p.a` because it was mutably borrowed"
+  },
+  "R28_Arr_X1_bump_p_b": {
+    "rc": 1,
+    "codes": [
+      "E0503"
+    ],
+    "first_error": "error[E0503]: cannot use `p.b` because it was mutably borrowed"
+  },
+  "R28_Arr_X2_bump_q_b": {
+    "rc": 1,
+    "codes": [
+      "E0503"
+    ],
+    "first_error": "error[E0503]: cannot use `q.b` because it was mutably borrowed"
+  },
+  "R28_Arr_X5_add_mut_p": {
+    "rc": 1,
+    "codes": [
+      "E0499"
+    ],
+    "first_error": "error[E0499]: cannot borrow `p` as mutable more than once at a time"
+  },
+  "R28_Arr_X6_add_mut_q": {
+    "rc": 1,
+    "codes": [
+      "E0499"
+    ],
+    "first_error": "error[E0499]: cannot borrow `q` as mutable more than once at a time"
+  },
+  "R28_Arr_X7_bump_p_a": {
+    "rc": 1,
+    "codes": [
+      "E0503"
+    ],
+    "first_error": "error[E0503]: cannot use `p.a` because it was mutably borrowed"
+  },
+  "R28_Vec_X3_bump_self": {
+    "rc": 1,
+    "codes": [
+      "E0502"
+    ],
+    "first_error": "error[E0502]: cannot borrow `v` as immutable because it is also borrowed as mutable"
+  },
+  "R28_Vec_X4_add_mut_s": {
+    "rc": 1,
+    "codes": [
+      "E0499"
+    ],
+    "first_error": "error[E0499]: cannot borrow `v` as mutable more than once at a time"
+  },
+  "R28_Arr_X3_bump_self": {
+    "rc": 0,
+    "codes": [],
+    "first_error": ""
+  },
+  "R28_Arr_X4_add_mut_s": {
+    "rc": 0,
+    "codes": [],
+    "first_error": ""
+  },
+  "R28_P1_regression": {
+    "rc": 0,
+    "codes": [],
+    "first_error": ""
+  },
+  "R28_P5_regression": {
+    "rc": 1,
+    "codes": [
+      "E0503"
+    ],
+    "first_error": "error[E0503]: cannot use `p.b` because it was mutably borrowed"
+  },
+  "R28_A10_regression": {
+    "rc": 0,
+    "codes": [],
+    "first_error": ""
+  },
+  "R28_O5_regression": {
+    "rc": 1,
+    "codes": [
+      "E0499"
+    ],
+    "first_error": "error[E0499]: cannot borrow `p` as mutable more than once at a time"
+  }
+}
