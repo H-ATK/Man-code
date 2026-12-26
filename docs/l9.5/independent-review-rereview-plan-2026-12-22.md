@@ -642,3 +642,6 @@
 - **状态**：v49 79/OPEN 7（P0 3；P2 4）；closed 64；P0 41/38；B9 1/40；B8 归档 29/40；P32 归档 `91d2d834`（task-90 完成）；B7 归档 29/40；不预判 v50；C+4 冻结/D178；C+5=A；D193–D235；教程 v0.3.2；verify task-91/93（B8 R29 待补；B9 待）/task-89（repair zip；不属 P33）；docs task-94；R20 HOLD；无发布/P0/L2；**待 B9-R2–R10 到齐 → P33 终稿（新 IR 候选先报 Lead）**。
 ### P32/P33 verify 对齐补记（R29/P32 归档/B9-R1 verify 完成；B9-R2 WIP）
 - P32 最终范围 R22–R29 已独立 verify（`f1df908c`；R30–R31 未跑；task-91 完成）；B9-R1 verify（`680605c7`；44/44；P33a 对齐）；B9-R2 WIP；R2–R10 待；v49 不变；不预判 v50；task-90 完成；task-92 in_progress。
+### P33b 更新（B9-R2 通过；B9 2/40；R3–R10 待；v49；不预判 v50）
+- **B9-R2 通过**：嵌套重借用字段续借 FP；S7e/S7f 更正；array X3/X4 保守 FP→B9-R3+；无新 IR；R-12/回归/CI/回填/范围；R3 WIP 未碰；R4–R10 待；P33 批次未齐。
+- **状态**：v49 79/OPEN 7（P0 3；P2 4）；closed 64；P0 41/38；B9 2/40；B8 归档 29/40；P32 归档 `91d2d834`/verify `f1df908c`（task-90 完成）；B7 归档 29/40；不预判 v50；C+4 冻结/D178；C+5=A；D193–D236；教程 v0.3.2；verify task-91/93（B8 R29 完成；B9-R1 完成；B9 R2–R10 待）/task-89（repair zip；不属 P33）；docs task-94；R20 HOLD；无发布/P0/L2；**待 B9-R3–R10 到齐 → P33 终稿（新 IR 候选先报 Lead）**。

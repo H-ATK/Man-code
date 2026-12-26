@@ -695,3 +695,6 @@
 ### P33a 更新（B9-R1 通过；B9 1/40；v49；R2–R10 待）
 - **B9-R1 复核通过**：重借用局部跨根祖先 FP（S4/S5/S6）；S7 嵌套重借用、array X3/X4→B9-R2+；无新 IR；测试 1862；borrow 130；CI `51953235872`；门 943.3s/1862；B7 0 diff；R-12 11/11。
 - **v49 保持**：79/CLOSED_BY_REVIEW 63/CWL 1/FIXED 4/PARTIAL 4/OPEN 7（P0 3；P2 4；P1 0）；closed 64；P0 41/38；B9 1/40；B8 归档 29/40；P32 归档 `91d2d834`；task-90 完成；R2 WIP；R3–R10 待；不预判 v50；C+4 冻结/D178；C+5=A；D193–D235；教程 v0.3.2；verify task-91/93/task-89；docs task-94；R20 HOLD；无发布/P0/L2。
+### P33b 更新（B9-R2 通过；B9 2/40；v49；R3–R10 待）
+- **B9-R2 复核通过**：嵌套重借用字段续借 FP（S7/S7b/S7c）；S7e/S7f 更正；array X3/X4→B9-R3+；无新 IR；测试 1863；borrow 131；CI `51961728155`；门 827.5s/1863；B7 0 diff；R-12 11/11。
+- **v49 保持**：79/CLOSED_BY_REVIEW 63/CWL 1/FIXED 4/PARTIAL 4/OPEN 7（P0 3；P2 4；P1 0）；closed 64；P0 41/38；B9 2/40；B8 归档 29/40；P32 归档 `91d2d834`/verify `f1df908c`；task-90 完成；R3 WIP；R4–R10 待；不预判 v50；C+4 冻结/D178；C+5=A；D193–D236；教程 v0.3.2；verify task-91/93/task-89；docs task-94；R20 HOLD；无发布/P0/L2。
