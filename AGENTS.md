@@ -1,7 +1,7 @@
 # AGENTS.md — 开工须知（AI 规则唯一入口；2026-12-25 瘦身版）
 
 > 许可证：**MITNC-1.0（MIT + NO CLAUDE，SPDX `LicenseRef-MITNC-1.0`）**；source-available，非 OSI/FSF；排除 Anthropic。见 `LICENSE`。
-> **当前阶段（2026-12-27 04:1x）**：**工作中（D262；goal active/armed 自动续跑 B9 R1–R40）**；**B9 15/40（B9-R15 收口 `f2757418`/回填 `fce62e43`；门 809.0s/1877；CI `52001846488` success 4/4；borrow 145；同字段名跨数组字段放行；w→arr &mut、Vec 死亡/循环可变持有者 FP→R16+；无新 IR；B9-R16 WIP）**；**v55：82/OPEN 7（P0 3：IR-01/02/03；P2 4；closed 67；P0 44/41）**；**R15 同字段名跨数组字段互斥借用放行；w→arr &mut、Vec 死亡/循环可变持有者 FP→R16+；无新 IR/FN；R14 26/R13 22/R12..R1/B8/B7 0 diff**；**P34=B9 R11–R20（R11–R15 收口；P34a/P34b/P34c/P34d 入库；R16–R20 待；P34e 待）**；**B8 归档 29/40（P32 归档 R22–R29；task-90/91 完成）**；docs task-102；repair 待命；C+4 冻结/C+5=A；GAP-35 OPEN；无发布/P0 不 waiver/L2；Gate-L NOT PASSED；1.0 未完成。**
+> **当前阶段（2026-12-27 04:4x）**：**工作中（D264；goal active/armed 自动续跑 B9 R1–R40）**；**B9 15/40（B9-R15 收口 `f2757418`/回填 `fce62e43`；门 809.0s/1877；CI `52001846488` success 4/4；borrow 145；verify `2f67a01a`；B9-R16 WIP）**；**v55：82/OPEN 7（P0 3：IR-01/02/03；P2 4；closed 67；P0 44/41）**；**R15 同字段名跨数组字段互斥借用放行；w→arr &mut、Vec 死亡/循环可变持有者 FP→B9-R16+；无新 IR/FN；R14 1 diff 预期；R13–R1/B8/B7 0 diff**；**P34=B9 R11–R20（R11–R15 收口；P34a/P34b/P34c/P34d 入库；P34e 待；R16–R20 待）**；**B8 归档 29/40（P32 归档 R22–R29；task-90/91 完成）**；docs task-102；repair 待命；C+4 冻结/C+5=A；GAP-35 OPEN；无发布/P0 不 waiver/L2；Gate-L NOT PASSED；1.0 未完成。**
 > **决策全文在 `设计文档/19`；历史/长报告在 19/台账/`docs/l9.5`/git；旧版归档 `Man大文件\token-slim-2026-12-25\`。本文件只留规则/当前阶段。**
 
 
@@ -27,6 +27,7 @@
 - **D196**：按用户「按你推荐来」：**Ethernet/WiFi/蓝牙列入 1.0 Must（有限 HCL；Ethernet 先、WiFi/蓝牙后；芯片清单 Lead 提案，用户 2026-12-25「先这样」按提案先行）**；**2D Canvas/软件基线必做、GPU U4 可选、60fps 不承诺所有硬件**；BOMB 新增 BOMB-DRV5/BOMB-UI8、SYS2 网络；设计章 Pure 26/27 v0.1（`7ceef88`/`576576b`；未实现/未冻结；评审/冻结待安排）；其他 AI 已由 D197 恢复；不新增 Gate；不宣称已实现。
 - **D195**：设计先行——驱动/连接与渲染/动画/视效**先设计冻结契约/接口/验收，再实现**；清单 `docs/l9.5/pure-design-freeze-drivers-render-2026-12-25.md`；不实现/不宣称已支持；**1.0/BOMB 范围已由 D196 确认**；其他 AI 已由 D197 恢复；设计 26/27 评审/冻结待安排。
 - **D194**：Pure 日常可用驱动要求——网络/以太网、WiFi、蓝牙必须适配；**D196 已按用户批准纳入 1.0/BOMB（BOMB-DRV5；有限 HCL；Ethernet 先）**；需补驱动路线/芯片支持列表/固件/栈/真机验收；不宣称已支持；驱动库 post-Gate-E；Pure 慢速。
+- **D264**：B9-R15 收口 15/40（`f2757418`/回填 `fce62e43`；门 809.0s/1877；CI `52001846488` success 4/4；borrow 145；verify `2f67a01a` 44/44；**同字段名跨数组字段互斥借用放行**；w→arr &mut、Vec 死亡/循环可变持有者 FP→R16+；无新 IR/FN；R14 1 diff 预期；R13–R1/B8/B7 0 diff；探针更正）；B9-R16 WIP；P34e 待；v55 不变；不预判 v56；不发布/P0 不 waiver/L2。
 - **D262**：B9-R14 收口 14/40（`6d6c3e4a`/回填 `e8efee58`；门 828.0s/1876；CI `51999215688` success 4/4；borrow 144；verify `5aac0be2` 48/48；**结构兄弟字段互斥借用放行**；w→arr &mut、Vec 死亡/循环可变持有者 FP→R16+；无新 IR/FN；R13 22/R12..R1/B8/B7 0 diff）；B9-R16 WIP；P34d 待；v55 不变；不预判 v56；不发布/P0 不 waiver/L2。
 - **D261**：**B9-R13 clean**（CI 重跑 `51996376635` success 4/4，head `7e1d62b9`，11m22s；回填 `e512e303`/台账 `b0ab2876`；attempt1 仅 windows-latest DAP 偶发；verify `9b46b21c`；P34c `f15168af`/1A `983b508e`；门 808.3s/1875；borrow 143）；B9 13/40；B9-R16 WIP；v55 不变；不预判 v56；不发布/P0 不 waiver/L2。
 - **D256**：B9-R12 收口 12/40（`f0b5d74c`/回填 `05202acf`；门 825.2s/1874；CI `51991914221` success；borrow 142；verify `ded1f5f6` 40/40；**活跃共享借用+只读访问放行**；活跃可变/共享+`&mut` 仍拒；**Vec 共享+读 R13 已修；Vec 死亡可变持有者/循环可变持有者 FP→R15+**；无新 IR/FN；R11 1 diff 预期；R10–R1/B8/B7 0 diff；Rust base 更正 p3/q3）；B9-R13 WIP；P34b 待；v55 不变；不预判 v56；不发布/P0 不 waiver/L2。
