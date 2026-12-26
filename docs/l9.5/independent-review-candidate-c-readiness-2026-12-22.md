@@ -763,3 +763,5 @@
 - D271：R20 WIP 未收口/疑似停顿（05:53:43 后无产物；lock 无进程）；B9 保持 19/40；verify 先做 R16–R19 批次；P34i `ba16b2ed`；P34 终稿待 R20+verify；v55 保持；不预判 v56。
 ### P34 中期汇总（D272；非终稿）：R11–R19（9/10）；R20 未收口；verify R16–R19 待；P34 终稿等 R20+verify
 - `independent-review-p34-interim-r11-r19-2026-12-27.md`（**interim，非终稿**）；R11–R19 通过；R20 未收口/未复核；verify R16–R19 待；P34 终稿 10/10 等 R20+verify；v55、B9 19/40、C+4 冻结/D178、C+5=A、不预判 v56、无发布/P0/L2。
+### P34 interim 2A（verify R16–R19 完成；R16–R19 通过；R17 过宽更正；R20 仍未收口；P34 终稿待 R20）
+- verify `3bb9b12a`：R16 26/26、R17 26/26、R18 26/26、R19 24/24；Rust 13=6+7/13=5+8/13=5+8/12=5+7；borrow 146–149；R-12 11/11；回归 0 diff（除预期）；R17 文档过宽更正（`arr→w`/`w→w.s`/`arr→arr.s` R16 已允；实际仅 `w→arr`/`w→arr.s`）；R20 未收口；P34 终稿 10/10 待 R20；interim 9/10 非终稿；v55 保持；B9 19/40；不预判 v56。

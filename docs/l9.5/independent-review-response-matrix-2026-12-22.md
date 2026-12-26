@@ -1056,3 +1056,7 @@
 - **D271 核查**：R20 自 05:53:43 后无 fix/报告/回填/门产物；lock 05:51:37 无进程；crates 仅 `lanc/tests/borrow_soundness.rs` M；**R20 未收口；B9 保持 19/40**；verify 先做 R16–R19 批次；docs task-105 hold；P34i `ba16b2ed`；P34 终稿待 R20+verify（或 Lead 决定）；v55 保持 82/OPEN 7（P0 3；P2 4；closed 67；P0 44/41）；不预判 v56；C+4 冻结/D178；C+5=A；无发布/P0/L2；task-99 in_progress。
 ### P34 中期汇总（D272；**非终稿/非收口**）：R11–R19（9/10）；R20 未收口/未复核；verify R16–R19 待；P34 终稿等 R20+verify
 - 已交 `independent-review-p34-interim-r11-r19-2026-12-27.md`（**interim，9/10，非终稿**）：R11–R19 逐轮复核通过；无新 IR；R20 未收口/未复核（D271；06:2x 见 cargo/rustc 活动但无报告/commit，不写结果）；verify R16–R19 待；P34 终稿 10/10 等 R20+verify；v55 保持 82/OPEN 7（P0 3；P2 4；closed 67；P0 44/41）；B9 19/40；不预判 v56；C+4 冻结/D178；C+5=A；无发布/P0/L2；task-99 in_progress。
+### P34 interim 2A（verify R16–R19 批次 `3bb9b12a` 完成；R16–R19 复核通过；R17 文档过宽更正；R20 仍未收口；P34 终稿待 R20）
+- **verify R16–R19 批次（`3bb9b12a`）**：R16 26/26（Rust 13=6+7；borrow 146；R15/R14/R13 各 2 预期 diff）；R17 26/26（13=5+8；borrow 147；R16/R15/R14 各 1 预期 diff）；R18 26/26（13=5+8；borrow 148；R17 0 diff）；R19 24/24（12=5+7；borrow 149；R18 0 diff）；R-12 11/11；R12..R1/B8 171/B7 55/54/66 0 diff；R16–R19 无新 IR/FN。
+- **R17 过宽更正**：R17 报告/D268 将 `arr→w`/`w→w.s`/`arr→arr.s` 列为 R16 拒→R17 允**过宽**；R16 实测已允；**R16→R17 实际仅 `w→arr`/`w→arr.s`**（R17 初跑 22/26，4 violations 改标 allow 后 26/26）；P34g 表格沿用 R17 报告过宽已更正（我方 R17 gate 探针 0→0 佐证）；R17 实质修复有效；R18/R19 Rust 探针更正一致。
+- **R20 仍待定**：未收口/未复核（D271；verify 未写 R20）；P34 终稿（10/10）待 R20；interim 9/10 非终稿；v55 保持 82/OPEN 7（P0 3；P2 4；closed 67；P0 44/41）；B9 19/40；不预判 v56；无发布/P0/L2；task-99 in_progress。

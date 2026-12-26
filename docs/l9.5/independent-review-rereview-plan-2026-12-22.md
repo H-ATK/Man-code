@@ -710,3 +710,5 @@
 - D271：R20 停顿核查（无产物；lock 无进程；R20 未收口）；B9 19/40；verify 先做 R16–R19；P34i `ba16b2ed`；**P34 终稿待 R20 收口+verify 或 Lead 决定**；v55 不变；不预判 v56。
 ### P34 中期汇总（D272；非终稿/非收口）：R11–R19（9/10）；P34 终稿 10/10 等 R20+verify
 - `independent-review-p34-interim-r11-r19-2026-12-27.md` 交付（**interim，9/10，非终稿**）；R11–R19 通过；R20 未收口/未复核；verify R16–R19 待；**P34 终稿 10/10 等 R20+verify**（D272）；v55 不变；不预判 v56；无发布/P0/L2；task-99 in_progress。
+### P34 interim 2A（verify R16–R19 完成；仅 R20 待；P34 终稿 10/10 待 R20；interim 9/10）
+- verify `3bb9b12a`（R16–R19 通过；R17 过宽更正；R18/R19 Rust 探针更正）；**P34 终稿只待 R20 收口+复核**；interim `b0f8b535`（9/10 非终稿）；R20 未收口/未复核；v55 不变；不预判 v56；无发布/P0/L2；task-99 in_progress。
