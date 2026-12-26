@@ -1,5 +1,8 @@
 # B8-R24（Vec 元素里的 `&mut` 引用字段读后读根——**R23 边界 FP 修复；同时发现 R21 Vec 元素接收者 FN 候选 IR-78（未修，报 Lead）**）——2026-12-26
 
+> **Lead correction（D226，2026-12-26 18:5x）**：**§4 W1/W2/B4 的“rustc 允”不成立**。verify `06c64e2c` 与 independent P32c 均实测 **Rust E0503 拒**；Man R21–R24 拒与 Rust 一致。**R25 不应把 W1/W2/B4 改允**（否则引入新 FN）；**D5 待 R25/独立测试**。R25 正确方向：**仅修 IR-78（X1–X7 改拒、X8 保持）**，并更正 R24 报告；若 R25 已改允 W1/W2/B4，须报候选/回退。IR-78 仍 OPEN（v46）；不预判 v47。
+
+
 > **状态**：实现/测试完成；门/CI 回填 §5；**D219 恢复（用户 2026-12-26 17:03「全部开始干活」）；D221 P31 收口：IR-73..77 CLOSED_BY_REVIEW；v45 77/OPEN 7（P0 3：IR-01/02/03；P2 4：IR-28/29/35/38）；CLOSED_BY_REVIEW 61；CWL 1；FIXED 4；PARTIAL 4；closed 62；P0 39/36 闭**；**P31 已收口（`39d51f37`/verify `8af31022`）；P32 = B8 R22–R31（R22 起；不预判 v46）；P32a 独立 R22 通过（verify `92ab3b70`）；R23/R24 待 P32**；**B7 归档 29/40**；**B8 R1–R23 已收口；R24 本轮收口 → 24/40=60%**；**IR-63..67 CLOSED_BY_REVIEW（P29 `bfd6d234`；D212/D214）；IR-68..72 CLOSED_BY_REVIEW（P30 `1286739c`/verify `ed765d6a`；D220）；IR-73..77 CLOSED_BY_REVIEW（P31 `39d51f37`/verify `8af31022`；D221）**；**IR-78 [P0] OPEN（R24 发现；R21–R24 Vec 元素 `&mut` 接收者自动重借用 FN；D224 登记；R25 预期修；P31 覆盖缺口记录；未修/未关闭）**；**R6–R9 边界收口（FP）；R10（FN）；R11（FP）；R12（FN+FP）；R13–R15（FP）；R16–R18（FP+FN/FP）；R19–R20（FP）；R21 lowering FP；R22–R23 字段引用读 FP；R24 Vec 元素字段引用读 FP + 新 P0 候选 IR-78**；**B8-R24 未 clean/未独立复核**（P32 另批）；D178 C+4 冻结/暂不做 C+5；B7-R1..R29/B8-R1..R24 不进 C+4；**D179/D180**；无发布；P0 不 waiver；L2；Gate-L 未过；1.0 未完成。**范围**：`crates/l-borrow/src/check.rs` + `crates/lanc/tests/borrow_soundness.rs`；测试 **1854→1855**；`borrow_soundness` 122→**123**；`checks` 406 不变；诊断码 102。
 
 ## 1. 背景/缺陷（B8-R24；B8-R23 `57fa1a0d` 代码；rustc 1.100.1 对照）
