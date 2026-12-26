@@ -1,7 +1,7 @@
 # AGENTS.md — 开工须知（AI 规则唯一入口；2026-12-25 瘦身版）
 
 > 许可证：**MITNC-1.0（MIT + NO CLAUDE，SPDX `LicenseRef-MITNC-1.0`）**；source-available，非 OSI/FSF；排除 Anthropic。见 `LICENSE`。
-> **当前阶段（2026-12-27 06:4x）**：**工作中（D272；goal active/armed；B9 R1–R40）**；**B9 19/40（R1–R19 收口；verify R16–R19 待）**；**B9-R20 WIP 未收口/疑似停顿（05:53:43 后无产物；lock 05:51:37 无进程；不写结果）**；**v55：82/OPEN 7（P0 3：IR-01/02/03；P2 4；closed 67；P0 44/41）**；**P34 终稿等 R20+verify（10/10）；允许 interim R11–R19（9/10，非终稿）；verify 先做 R16–R19；docs task-105 hold**；**P34=B9 R11–R20（R11–R19 收口；P34a–P34i 入库；R20 待）**；**B8 归档 29/40（P32 归档 R22–R29；task-90/91 完成）**；repair 待命；C+4 冻结/C+5=A；GAP-35 OPEN；无发布/P0 不 waiver/L2；Gate-L NOT PASSED；1.0 未完成。**
+> **当前阶段（2026-12-27 06:3x）**：**工作中（D273；goal active/armed；B9 R1–R40）**；**B9 19/40（R1–R19 收口；verify R16–R19 进行中）**；**B9-R20 WIP 未收口/疑似停顿（05:53:43 后无产物；lock 05:51:37；不写结果）**；**v55：82/OPEN 7（P0 3：IR-01/02/03；P2 4；closed 67；P0 44/41）**；**P34 interim `b0f8b535`（R11–R19，9/10；非终稿）；P34 终稿等 R20+verify（10/10）；verify R16–R19 进行中；docs task-105 hold**；**B8 归档 29/40（P32 归档 R22–R29；task-90/91 完成）**；repair 待命；C+4 冻结/C+5=A；GAP-35 OPEN；无发布/P0 不 waiver/L2；Gate-L NOT PASSED；1.0 未完成。**
 > **决策全文在 `设计文档/19`；历史/长报告在 19/台账/`docs/l9.5`/git；旧版归档 `Man大文件\token-slim-2026-12-25\`。本文件只留规则/当前阶段。**
 
 
@@ -27,6 +27,7 @@
 - **D196**：按用户「按你推荐来」：**Ethernet/WiFi/蓝牙列入 1.0 Must（有限 HCL；Ethernet 先、WiFi/蓝牙后；芯片清单 Lead 提案，用户 2026-12-25「先这样」按提案先行）**；**2D Canvas/软件基线必做、GPU U4 可选、60fps 不承诺所有硬件**；BOMB 新增 BOMB-DRV5/BOMB-UI8、SYS2 网络；设计章 Pure 26/27 v0.1（`7ceef88`/`576576b`；未实现/未冻结；评审/冻结待安排）；其他 AI 已由 D197 恢复；不新增 Gate；不宣称已实现。
 - **D195**：设计先行——驱动/连接与渲染/动画/视效**先设计冻结契约/接口/验收，再实现**；清单 `docs/l9.5/pure-design-freeze-drivers-render-2026-12-25.md`；不实现/不宣称已支持；**1.0/BOMB 范围已由 D196 确认**；其他 AI 已由 D197 恢复；设计 26/27 评审/冻结待安排。
 - **D194**：Pure 日常可用驱动要求——网络/以太网、WiFi、蓝牙必须适配；**D196 已按用户批准纳入 1.0/BOMB（BOMB-DRV5；有限 HCL；Ethernet 先）**；需补驱动路线/芯片支持列表/固件/栈/真机验收；不宣称已支持；驱动库 post-Gate-E；Pure 慢速。
+- **D273**：P34 中期汇总 `b0f8b535`（interim，非终稿；R11–R19 9/10；verify R16–R19 待/进行中；R20 未收口）；verify R16–R19 进行中（06:26 rust results；无最终报告）；R20 仍停顿；docs task-105 hold；v55 不变；不预判 v56；不发布/P0 不 waiver/L2。
 - **D272**：P34 终稿口径：等 R20+verify（10/10）；允许 interim R11–R19（9/10，非终稿）；R20 未收口；verify 先做 R16–R19；docs task-105 hold；v55 不变；不预判 v56；不发布/P0 不 waiver/L2。
 - **D271**：R20 停顿核查（06:22–06:23）：R20 自 05:53:43 后无 fix/报告/回填/门产物；lock 05:51:37 无进程；**R20 未收口；B9 保持 19/40**；verify 先做 R16–R19 批次；docs task-105 hold；v55 不变；不预判 v56；不发布/P0 不 waiver/L2。
 - **D270**：B9-R19 收口 19/40（`3686ad55`/回填 `838578dc`；门 789.4s/1881；CI `52012068123` success 4/4；borrow 149；**下标后嵌套兄弟字段 `&mut` 放行**（同叶/跨索引同叶/借根仍拒；B7-R3 容器整体借用保持）；本轮未发现新 FP；无新 IR/FN；P34i `ba16b2ed`；verify R16–R19 待）；B9-R20 WIP；v55 不变；不预判 v56；不发布/P0 不 waiver/L2。
