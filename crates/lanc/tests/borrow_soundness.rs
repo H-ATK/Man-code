@@ -5904,3 +5904,78 @@ fn compound_assign_rhs_deref_before_old_read_allowed() {
         &format!("{st}fn main() i64 {{\n    let mut z1: i64 = 3i64\n    let q: &mut i64 = &mut z1\n    z1 += z1\n    *q = 7i64\n    return z1\n}}\n"),
     );
 }
+
+// ---------------------------------------------------------------- B8-R21：`&mut` 引用字段的方法接收者自动重借用（lowering 修复 FP）
+/// B8-R21（B8 第二十一轮；B8-R20 `cb156138` 代码；rustc 1.100.1 对照）：方法接收者是结构体里的 `&mut` 引用字段
+///（`w.r.bump(..)`；`w.r: &mut Pair`）时，Rust 对方法接收者**自动重借用** `&mut *w.r`（不是把 `&mut` 按值复制出来）；
+/// 旧 lowering 直接 `copy w.r` → `check_mut_ref_copy_out` 报「不能把 `&mut` 引用（`w.r`）按值复制出来」→ FP：
+/// - S2 `w.r.bump(1)`、S5 `w.r.bump(w.r.b + 1)`、R1 `w.r.bump(w.r.b + 1)`、R3 `w.r.add_mut(&mut *w.s)`、
+///   R4 `let s=&w; w.r.bump(s.r.b + 1)` 旧 exit 1（FP；rustc 允）；
+/// - 允许（确认）：S1 `w.r.a` 读；S3 显式 `&mut *w.r`；S4 `w.r.a = 9`（`let mut w` 与否均可）；B1 Box 复合自读；B3、B4。
+///
+/// 修（`crates/l-mir/src/lower.rs` MethodCall Static）：接收者类型已是目标 `&mut self`（`already`）且接收者地点带投影
+///（字段/下标/解引用）时，先 `Deref` 一步取 `&mut` 重借用临时（`_t = ref mut w.*.r.*`）作为接收者实参（与显式
+/// `&mut *w.r` 同形）；局部 `&mut` 变量仍直接传（既有 R6/B5 语义）。
+///
+/// 保持拒（rustc 拒）：R2 `w.r.bump(p.b + 1)`（E0503：经原地点读）；X1 `w.r.add_mut(&mut *w.r)`（E0499 同一引用两次）；
+/// X2 `let r=&mut *w.r; r.bump(p.b+1)`（E0503）；X3 `w.r.add_mut(&mut p)`（E0499）；B2 `let q=&mut b.a; b.bump(*q+1)`
+/// （Box 整体解引用 E0499）。
+///
+/// 已知残留 FP（rustc 允、本实现仍拒；候选 R22）：S6 `w.r.b + p.b`（经 `&mut` 引用字段读后根读；R11 仅剥离 `*h` 形）。
+///
+/// 边界：仅方法接收者（非接收者的 `&mut` 字段复制仍拒）；仅 `&mut` 目标接收者；仅带投影地点；`&` 字段方法不变。
+#[test]
+fn ref_field_method_receiver_auto_reborrow_allowed() {
+    let rej = |name: &str, src: &str| {
+        let s = format!("{HEADER}\n{src}");
+        let (ok, err) = check(name, &s);
+        assert!(!ok, "[{name}] 应被拒绝：\n{s}");
+        assert!(
+            err.contains("E-BORROW-CONFLICT") || err.contains("E-MOVE"),
+            "[{name}] 应含借用/移动错误：{err}"
+        );
+    };
+    let acc = |name: &str, src: &str| {
+        let s = format!("{HEADER}\n{src}");
+        let (ok, err) = check(name, &s);
+        assert!(ok, "[{name}] 不应被拒绝：{err}\n{s}");
+    };
+    let st = "struct P21 {\n    a: i64,\n    b: i64\n}\nimpl P21 {\n    fn bump(&mut self, k: i64) i64 {\n        self.a += k\n        return self.a\n    }\n    fn add_mut(&mut self, o: &mut P21) i64 {\n        self.a += o.a\n        return self.a\n    }\n}\nstruct W21 {\n    r: &mut P21,\n    s: &mut P21\n}\n";
+    let mk = |body: &str| {
+        format!("{st}fn main() i64 {{\n    let mut p: P21 = P21(1i64, 2i64)\n    let mut q: P21 = P21(3i64, 4i64)\n    let mut w: W21 = W21(&mut p, &mut q)\n{body}}}\n")
+    };
+    // 允：S2；S5；R4；R3
+    acc(
+        "b8r21_ref_field_method_simple_allowed",
+        &mk("    let v: i64 = w.r.bump(1i64)\n    return v\n"),
+    );
+    acc(
+        "b8r21_ref_field_method_compound_self_allowed",
+        &mk("    let v: i64 = w.r.bump(w.r.b + 1i64)\n    return v\n"),
+    );
+    acc(
+        "b8r21_ref_field_method_shared_then_self_allowed",
+        &mk("    let s: &W21 = &w\n    let v: i64 = w.r.bump(s.r.b + 1i64)\n    return v\n"),
+    );
+    acc(
+        "b8r21_ref_field_method_disjoint_ref_arg_allowed",
+        &mk("    let v: i64 = w.r.add_mut(&mut *w.s)\n    return v\n"),
+    );
+    // 拒：R2；X1；X2；B2
+    rej(
+        "b8r21_ref_field_method_orig_read_rejected",
+        &mk("    let v: i64 = w.r.bump(p.b + 1i64)\n    return v\n"),
+    );
+    rej(
+        "b8r21_ref_field_method_same_ref_arg_rejected",
+        &mk("    let v: i64 = w.r.add_mut(&mut *w.r)\n    return v\n"),
+    );
+    rej(
+        "b8r21_explicit_reborrow_orig_read_rejected",
+        &mk("    let r: &mut P21 = &mut *w.r\n    let v: i64 = r.bump(p.b + 1i64)\n    return v\n"),
+    );
+    rej(
+        "b8r21_box_field_borrow_compound_rejected",
+        &format!("{st}fn main() i64 {{\n    let mut b: Box<P21> = box_new(P21(1i64, 2i64))\n    let q: &mut i64 = &mut b.a\n    let v: i64 = b.bump(*q + 1i64)\n    return v\n}}\n"),
+    );
+}

@@ -8767,7 +8767,38 @@ impl<'a> FnBuilder<'a> {
                     }
                 }
                 let recv_operand = if already {
-                    self.lower_operand(recv)?
+                    // B8-R21：方法接收者是**字段/地点里的 `&mut` 引用**（`w.r.bump(..)`；w.r: &mut Pair）——
+                    // Rust 对方法接收者自动重借用（`&mut *w.r`），不是把 `&mut` 按值复制出来；旧 lowering
+                    // 直接 `copy w.r` → check_mut_ref_copy_out 报「不能把 &mut 引用（w.r）按值复制出来」（FP）。
+                    // 这里显式重借用 `&mut *place` 到临时（与 `let r=&mut *w.r; r.bump(..)` 同形）。
+                    let recv_is_mut_ref = matches!(
+                        self.types.data(recv_ty),
+                        l_types::TyData::Ref { mutable: true, .. }
+                    );
+                    if recv_is_mut_ref {
+                        if let Some(mut place) = self.try_place(recv) {
+                            if !place.projections.is_empty() {
+                                place.projections.push(Projection::Deref { ty: self_ty });
+                                let tmp = self.new_live_temp(recv_ty);
+                                self.stmt_dead.push(tmp);
+                                self.emit(Statement::Assign {
+                                    place: Place::local(tmp),
+                                    value: Rvalue::Ref {
+                                        place,
+                                        mutable: true,
+                                        ty: recv_ty,
+                                    },
+                                });
+                                Operand::Copy(Place::local(tmp))
+                            } else {
+                                self.lower_operand(recv)?
+                            }
+                        } else {
+                            self.lower_operand(recv)?
+                        }
+                    } else {
+                        self.lower_operand(recv)?
+                    }
                 } else {
                     let needs_place = !deref_chain.is_empty()
                         || matches!(

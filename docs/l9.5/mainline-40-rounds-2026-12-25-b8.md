@@ -2,7 +2,7 @@
 
 > **用户 2026-12-25 22:4x**：「本轮结束后先暂停」→ R29 收口后暂停；**随后用户指示**（本轮）：「先清除后台准备好的待发送目标轮次。然后重新开40轮并每轮结束后自动继续下一轮。就是说重新从第一轮开始跑。跑40轮。继续」→ **B8 R1–R40 重新从第一轮开始；每轮结束自动继续；清除待发送目标（scheduled tasks 0，已核）**。**B7 归档**：R1–R29 已收口（29/40=72.5%；R30–R40 未跑；R24–R28 批待 P30；IR-68..72 候选保持）。**B8 起始 HEAD `2acacf4b`**（B7-R29 回填；工作树含 B8-R1 改动）。历史台账 `mainline-40-rounds-2026-12-24-b7.md`（B7）、`-2026-12-20-b2.md`（B2–B6）保留。
 
-> **2026-12-26 16:16 D216 暂停令（用户）**：所有 AI 本轮结束后暂停；mainline **B8 R21 收尾/回填后暂停，不启动 R22–R40**；P30 R24–R29 复核/verify 收尾后暂停；docs WIP 不提交；恢复需用户明确指令。当前 B8 R1–R20 已收口（20/40），R21 WIP；B7 归档 29/40；v43 67/OPEN 7；教程 v0.3.0；不发布/P0 不 waiver/L2。
+> **2026-12-26 16:16 D216 暂停令（用户）**：所有 AI 本轮结束后暂停；mainline **B8 R21 收尾/回填后暂停，不启动 R22–R40**；P30 R24–R29 复核/verify 收尾后暂停；docs WIP 不提交；恢复需用户明确指令。当前 B8 R1–R21 已收口（21/40），R22–R40 暂停未启；B7 归档 29/40；v43 67/OPEN 7；教程 v0.3.0；不发布/P0 不 waiver/L2。
 
 ## 规则（B8）
 - 每轮：一个可验证 Gate-L/GAP-03 增量 + 测试/证据/文档/状态/交接/提交推送/CI/回填/孤儿清理；全量门 `scripts\check.cmd`；clippy `-D warnings`；`git commit --only`；锁 `C:\Users\20823\Desktop\Man本地文件\ai-write.lock`；`git push origin HEAD:main`；CI `https://api.github.com/repos/H-ATK/Man-code/actions/runs?head_sha=<sha>`。
@@ -32,7 +32,8 @@
 | B8-R18 | 2026-12-26 | **R16 边界收口（FP 修复；不新增 IR）：接收者根上的共享重借用用于字段接收者实参（H1/H2/H7 允；H5/H6 拒）**；`holder_used_after_call` + 中间引用共享现有事实豁免 + `read_state` 派生引用；borrow 116→**117**；测试 1849；**门尝试1 通过 `15:06:52–15:21:51`（894.9s；1849/0/6/146；QEMU 8/8；PASSED；evidence OK；孤儿 0；TOTAL 34/34；开跑 `69f65ac1`；门期间无提交）**；**CI `51913282460` success（4/4；仅 ci）** | 见证据；**门绿/CI success；R18 回填** | ✅ 门绿/CI success | `69f65ac1`（门/CI/回填同提交） |
 | B8-R19 | 2026-12-26 | **赋值求值序边界收口（FP 修复；不新增 IR）：赋值先求值 RHS 再写目标——RHS 直读 `*q`（A5/B5/C1 允；A8/A1/B4/C6 拒；A6 复合赋值残留候选 R20）**；`assign_state` 剥离 RHS 引用局部持有者；borrow 117→**118**；测试 1850；nll `x=*r` 对齐；**门尝试1 通过 `15:32:49–15:47:40`（886.0s；1850/0/6/146；QEMU 8/8；PASSED；evidence OK；孤儿 0；TOTAL 34/34；开跑 `28127bb7`；门期间无提交）**；**CI `51916045646` success（4/4；仅 ci）** | 见证据；**门绿/CI success；R19 回填** | ✅ 门绿/CI success | `28127bb7`（门/CI/回填同提交） |
 | B8-R20 | 2026-12-26 | **R19 残留 A6 收口（复合赋值先 RHS；lowering 修复 FP；不新增 IR）：G1–G6/G12 允（`z1 += *q` 等）；G7/G9/G11/G14 拒**；`AssignOp` RHS 带投影地点先物化（`lower.rs`）；borrow 118→**119**；测试 1851；l-mir 53/0；**门尝试1 通过 `15:58:31–16:14:13`（938.0s；1851/0/6/146；QEMU 8/8；PASSED；evidence OK；孤儿 0；TOTAL 34/34；开跑 `cb156138`；门期间无提交；门后 Lead `6a82c49a` docs-only 未改代码）**；**CI `51918663137` success（4/4；仅 ci）** | 见证据；**门绿/CI success；R20 回填** | ✅ 门绿/CI success | `cb156138`（门/CI/回填同提交） |
-| B8-R21–R40 | — | 待续 | — | — | — |
+| B8-R21 | 2026-12-26 | **`&mut` 引用字段方法接收者边界收口（lowering 修复 FP；不新增 IR）：`w.r.bump(..)` 自动重借用（S2/S5/R1/R3/R4 允；R2/X1/X2/B2 拒；S6 残留候选 R22）**；MethodCall Static 接收者 `&mut *place` 重借用；borrow 119→**120**；测试 1852；l-mir 53/0；**门/CI 待回填** | 见证据；全量门（回填） | ⏳ 门中/待回填 | 待提交 |
+| B8-R22–R40 | — | 暂停（D216）；恢复需用户明确指令 | — | — | — |
 
 ## 接续（B7 尾声 → B8）
 - B7-R29 收口：`8275d8d7` + 回填 `2acacf4b`；R29 = R27/IR-71 近似修正（间接/闭包形参种类 FP 修复；不新增 IR）；R30 候选 = R1 `two(a,a)` / P16 `f(a,a)`（`&mut` 引用参数多实参别名 FN）→ **B8-R1 主题**。
@@ -219,3 +220,11 @@
 - **文档/证据**：`b8-r20-compound-assign-rhs-first-2026-12-26.md`、P-243、P-242 交叉、21 §478、B8 台账 R20、17/三环 B8-R20、HANDOFF、manifest、B2 同步。
 - **全量门/CI**：**通过：尝试1 `15:58:31–16:14:13`（938.0s ≈15.6min；exit 0；1851 passed / 0 failed / 6 ignored / 146 行；QEMU 8/8 PASS；TOTAL 34 passed / 0 failed；`QUALITY GATE PASSED`；`EVIDENCE COUNTS OK`；docs Step PASS（warn=2）；孤儿 0）**；开跑 HEAD `cb156138`；门期间无提交（HEAD 恒定）；B8-R20 只跑 CI。门后 Lead 提交 `6a82c49a`（D215 docs-only：AGENTS/manifest/19）未改代码，不影响本门。
 - **CI**：**`cb156138` CI run `51918663137` = completed/success（4/4：linux-full、windows-latest、ubuntu-24.04-arm、ubuntu-latest；仅 `ci`）**；release 未触发；**B8-R20 CI/回填完成**；**B8-R20 未 clean/未独立复核**；R21 待。
+
+## B8-R21（2026-12-26，B8 第二十一轮）— `&mut` 引用字段方法接收者边界收口（lowering 修复 FP；不新增 P0/IR）：`w.r.bump(..)` 自动重借用
+- **触发**：B8-R20 `cb156138` 代码；S2 `w.r.bump(1)`、S5/R1 `w.r.bump(w.r.b+1)`、R3 `w.r.add_mut(&mut *w.s)`、R4 `let s=&w; w.r.bump(s.r.b+1)` 旧 exit 1（`不能把 &mut 引用（w.r）按值复制出来`；rustc 允：方法接收者自动重借用 `&mut *w.r`）；根因：MethodCall Static `already` 分支直接 `copy w.r`，被 B7-R7 `check_mut_ref_copy_out` 拒。
+- **修（`crates/l-mir/src/lower.rs` MethodCall Static）**：`already` 且目标为 `&mut` 引用、接收者带投影 → place 追加 `Deref { ty: self_ty }`，发射 `_t = ref mut <place>`（`stmt_dead`），以 `Operand::Copy(_t)` 作接收者实参（同显式 `&mut *w.r`）；局部 `&mut` 直传不变；非接收者 `&mut` 字段复制仍拒。
+- **验证**：新测试 `ref_field_method_receiver_auto_reborrow_allowed`（4 允+4 拒：S2/S5/R4/R3；R2/X1/X2/B2）；`borrow_soundness` **120/120**（119→120）；`l-mir` 53/0；`nll` 2/2；method_receiver 9/9；nll_driver 3/3；closure_owned_capture 7/7；`checks` 406/0/1；17 套件全绿；R-12 **11/11**（sha `8D43784A…`）；示例 19 正确；总测试 **1852**；checks 406 不变；clippy 通过；evidence OK（B2 120/checks 406）。
+- **状态**：**R21 为 `&mut` 引用字段方法接收者边界收口（lowering 修复 FP；不新增 P0/IR；残留 S6 候选 R22）**；**D216 暂停令：R21 收尾/回填后暂停，R22–R40 不启动**；**IR-68/69/70/71/72/73/74/75/76/77 候选**；B7 归档 29/40；B8 21/40=52.5%；R24–R28 批待 P30；**IR-63..67 CLOSED_BY_REVIEW（P29 `bfd6d234`；D214）；v43 67/OPEN 7（P0 3；P2 4）；closed 52；FIXED 4/PARTIAL 4；P0 29/26 闭**；D178 C+4 冻结；B7-R1..R29/B8-R1..R21 不进 C+4；D179/D180；R20 HOLD；GAP-03/GL-11c/GAP-07/25 仍 OPEN；不预判 v44；无发布；L2；B8-R21 未独立复核；**仅方法接收者带投影地点自动重借用；非接收者字段复制仍拒；S6 残留**。
+- **文档/证据**：`b8-r21-ref-field-method-receiver-2026-12-26.md`、P-244、P-243 交叉、21 §479、B8 台账 R21、17/三环 B8-R21、HANDOFF、manifest、B2 同步。
+- **全量门/CI**：（回填）。
