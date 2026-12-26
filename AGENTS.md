@@ -1,7 +1,7 @@
 # AGENTS.md — 开工须知（AI 规则唯一入口；2026-12-25 瘦身版）
 
 > 许可证：**MITNC-1.0（MIT + NO CLAUDE，SPDX `LicenseRef-MITNC-1.0`）**；source-available，非 OSI/FSF；排除 Anthropic。见 `LICENSE`。
-> **当前阶段（2026-12-27 05:1x）**：**工作中（D268；goal active/armed 自动续跑 B9 R1–R40）**；**B9 17/40（B9-R17 收口 `7b9c9458`/回填 `525485c7`；门 771.4s/1879；CI `52007057496` success 4/4；borrow 147；P34g `5a9f3712`；verify R16/R17 待；B9-R18 WIP）**；**v55：82/OPEN 7（P0 3：IR-01/02/03；P2 4；closed 67；P0 44/41）**；**R17 字段引用链兄弟区 `&mut` 放行（同字段/同元素/跨索引/借根仍拒；B7-R3 容器整体借用保持）；本轮未发现新 FP；无新 IR/FN**；**P34=B9 R11–R20（R11–R17 收口；P34a–P34g 入库；R18–R20 待）**；**B8 归档 29/40（P32 归档 R22–R29；task-90/91 完成）**；docs task-103；repair 待命；C+4 冻结/C+5=A；GAP-35 OPEN；无发布/P0 不 waiver/L2；Gate-L NOT PASSED；1.0 未完成。**
+> **当前阶段（2026-12-27 05:1x）**：**工作中（D268；goal active/armed 自动续跑 B9 R1–R40）**；**B9 18/40（B9-R18 收口 `a4a37aea`/回填 `TBD`；门 800.9s/1880；CI `52009625686` success 4/4；borrow 148；嵌套兄弟字段放行；无新 IR；B9-R19 WIP）**；**v55：82/OPEN 7（P0 3：IR-01/02/03；P2 4；closed 67；P0 44/41）**；**R18 嵌套结构兄弟字段放行（`sa.inner.arr[0].r` vs `sa.inner.w.r` 读写/`&mut`；同字段/同元素/跨索引/借根仍拒；B7-R3 容器整体借用保持）；本轮未发现新 FP；无新 IR/FN**；**P34=B9 R11–R20（R11–R18 收口；P34a–P34g 入库；R19–R20 待；P34h 待）**；**B8 归档 29/40（P32 归档 R22–R29；task-90/91 完成）**；docs task-103；repair 待命；C+4 冻结/C+5=A；GAP-35 OPEN；无发布/P0 不 waiver/L2；Gate-L NOT PASSED；1.0 未完成。**
 > **决策全文在 `设计文档/19`；历史/长报告在 19/台账/`docs/l9.5`/git；旧版归档 `Man大文件\token-slim-2026-12-25\`。本文件只留规则/当前阶段。**
 
 
