@@ -8468,3 +8468,88 @@ fn post_index_nested_sibling_mut_allowed() {
         &mk("    let z: i64 = sa.arr[0].r.add_mut(&mut *sa.arr[1].r)\n    return z\n"),
     );
 }
+
+// ---------------------------------------------------------------- B9-R20：深层兄弟字段探针库（读/自读/跨元素/跨数组/w×arr、写兄弟区）——读/写兄弟放行；写同叶/跨元素同叶仍拒
+/// B9-R20（B9 第二十轮；基线 B9-R19 `3686ad55`；rustc 1.100.1 对照；**P34=B9 R11–R20 末轮**）：
+/// R14–R19 把兄弟区从「根后首段」升级到「逐段/完整下标后字段序列」；R20 对**深层读/自读/跨元素/
+/// 跨数组/w×arr** 及 **写兄弟区** 做边界矩阵锁定（无代码改动；rustc 对照全部一致）：
+/// 允（rustc 允）：`sa.arr[0].inner.r.bump(sa.arr[0].inner.r.b)`（自读）、`sa.arr[0].inner.r.bump(sa.arr[1].inner.r.b)`
+/// （跨元素同叶读）、`sa.w.inner.r.bump(sa.arr[0].inner.s.b)`、`sa.w.inner.r.add_mut(&mut *sa.arr[0].inner.s)`、
+/// `sa.arr[0].inner.r.bump(sa.arr2[1].inner.s.b)` / `add_mut(&mut *sa.arr2[1].inner.s)`、
+/// `sa.arr[0].r.add_mut(&mut *sa.arr[1].inner.r)` / `sa.arr[0].inner.r.add_mut(&mut *sa.arr[1].r)`、
+/// `sa.w.r.add_mut(&mut *sa.w.inner.r)` / `sa.w.inner.r.add_mut(&mut *sa.w.r)`；
+/// 写兄弟区（rustc 允）：`let x=&mut *sa.arr[0].inner.r; sa.arr[0].inner.s.a = 5; x.a`（同元素兄弟写）、
+/// `sa.arr[0].r.a = 5`（外层字段写）、`sa.arr[1].inner.s.a = 5`（跨元素兄弟写）、`sa.arr2[0].inner.s.a = 5`（跨数组写）、
+/// `sa.w.inner.s.a = 5`（w 写）、写后自读 `sa.arr[0].inner.s.a = 5; sa.arr[0].inner.r.bump(1)`、写后读兄弟 `sa.arr[0].inner.r.a = 5; sa.arr[0].inner.s.bump(1)`。
+/// 拒（rustc 拒 E0506）：`let x=&mut *sa.arr[0].inner.r; sa.arr[0].inner.r.a = 5; x.a`（同叶写）、
+/// `let x=&mut *sa.arr[0].inner.r; sa.arr[1].inner.r.a = 5; x.a`（跨元素同叶写；Rust 视根分歧/借用根为冲突）。
+/// 保守 FP（→R21+）：本轮未发现新 FP；R7–R19 其余边界保留。
+#[test]
+fn nested_sibling_probe_bank_r20() {
+    let rej = |name: &str, src: &str| {
+        let s = format!("{HEADER}\n{src}");
+        let (ok, err) = check(name, &s);
+        assert!(!ok, "[{name}] 应被拒绝：{err}\n{s}");
+    };
+    let acc = |name: &str, src: &str| {
+        let s = format!("{HEADER}\n{src}");
+        let (ok, err) = check(name, &s);
+        assert!(ok, "[{name}] 不应被拒绝：{err}\n{s}");
+    };
+    let st = "struct P111 {\n    a: i64,\n    b: i64\n}\nimpl P111 {\n    fn bump(&mut self, k: i64) i64 {\n        self.a += k\n        return self.a\n    }\n    fn add_mut(&mut self, o: &mut P111) i64 {\n        self.a += o.a\n        return self.a\n    }\n}\nstruct Wn111 {\n    r: &mut P111,\n    s: &mut P111\n}\nstruct W2111 {\n    inner: Wn111,\n    r: &mut P111,\n    s: &mut P111\n}\nstruct SA111 {\n    arr: [W2111; 2],\n    arr2: [W2111; 2],\n    w: W2111\n}\n";
+    let mk = |body: &str| {
+        format!("{st}fn main() i64 {{\n    let mut p: P111 = P111(1i64, 2i64)\n    let mut q: P111 = P111(3i64, 4i64)\n    let mut p4: P111 = P111(21i64, 22i64)\n    let mut q4: P111 = P111(23i64, 24i64)\n    let mut p5: P111 = P111(31i64, 32i64)\n    let mut q5: P111 = P111(33i64, 34i64)\n    let mut p6: P111 = P111(41i64, 42i64)\n    let mut q6: P111 = P111(43i64, 44i64)\n    let mut r7: P111 = P111(51i64, 52i64)\n    let mut s7: P111 = P111(53i64, 54i64)\n    let mut p3: P111 = P111(11i64, 12i64)\n    let mut q3: P111 = P111(13i64, 14i64)\n    let mut p8: P111 = P111(61i64, 62i64)\n    let mut q8: P111 = P111(63i64, 64i64)\n    let mut p9: P111 = P111(71i64, 72i64)\n    let mut q9: P111 = P111(73i64, 74i64)\n    let mut p10: P111 = P111(81i64, 82i64)\n    let mut q10: P111 = P111(83i64, 84i64)\n    let mut p11: P111 = P111(91i64, 92i64)\n    let mut q11: P111 = P111(93i64, 94i64)\n    let sa: SA111 = SA111([W2111(Wn111(&mut p, &mut q), &mut r7, &mut s7), W2111(Wn111(&mut p4, &mut q4), &mut p5, &mut q5)], [W2111(Wn111(&mut p6, &mut q6), &mut p3, &mut q3), W2111(Wn111(&mut p8, &mut q8), &mut p9, &mut q9)], W2111(Wn111(&mut p10, &mut q10), &mut p11, &mut q11))\n{body}}}\n")
+    };
+    // 深层读/自读/跨元素/跨数组/w×arr（允）
+    acc(
+        "b9r20_self_deep_read_allowed",
+        &mk("    let z: i64 = sa.arr[0].inner.r.bump(sa.arr[0].inner.r.b)\n    return z\n"),
+    );
+    acc(
+        "b9r20_cross_elem_deep_read_allowed",
+        &mk("    let z: i64 = sa.arr[0].inner.r.bump(sa.arr[1].inner.r.b)\n    return z\n"),
+    );
+    acc(
+        "b9r20_w_cross_deep_read_allowed",
+        &mk("    let z: i64 = sa.w.inner.r.bump(sa.arr[0].inner.s.b)\n    return z\n"),
+    );
+    acc(
+        "b9r20_w_cross_deep_mut_allowed",
+        &mk("    let z: i64 = sa.w.inner.r.add_mut(&mut *sa.arr[0].inner.s)\n    return z\n"),
+    );
+    acc(
+        "b9r20_arr2_cross_read_allowed",
+        &mk("    let z: i64 = sa.arr[0].inner.r.bump(sa.arr2[1].inner.s.b)\n    return z\n"),
+    );
+    acc(
+        "b9r20_arr2_cross_mut_allowed",
+        &mk("    let z: i64 = sa.arr[0].inner.r.add_mut(&mut *sa.arr2[1].inner.s)\n    return z\n"),
+    );
+    acc(
+        "b9r20_r_vs_inner_r_other_elem_allowed",
+        &mk("    let z: i64 = sa.arr[0].r.add_mut(&mut *sa.arr[1].inner.r)\n    return z\n"),
+    );
+    acc(
+        "b9r20_inner_r_vs_r_other_elem_allowed",
+        &mk("    let z: i64 = sa.arr[0].inner.r.add_mut(&mut *sa.arr[1].r)\n    return z\n"),
+    );
+    acc(
+        "b9r20_w_r_vs_inner_r_allowed",
+        &mk("    let z: i64 = sa.w.r.add_mut(&mut *sa.w.inner.r)\n    return z\n"),
+    );
+    acc(
+        "b9r20_w_inner_r_vs_r_allowed",
+        &mk("    let z: i64 = sa.w.inner.r.add_mut(&mut *sa.w.r)\n    return z\n"),
+    );
+    // 写兄弟区（允）
+    acc("b9r20_write_sibling_allowed", &mk("    let x: &mut P111 = &mut *sa.arr[0].inner.r\n    sa.arr[0].inner.s.a = 5i64\n    let y: i64 = x.a\n    return y\n"));
+    acc("b9r20_write_outer_r_allowed", &mk("    let x: &mut P111 = &mut *sa.arr[0].inner.r\n    sa.arr[0].r.a = 5i64\n    let y: i64 = x.a\n    return y\n"));
+    acc("b9r20_write_other_elem_sibling_allowed", &mk("    let x: &mut P111 = &mut *sa.arr[0].inner.r\n    sa.arr[1].inner.s.a = 5i64\n    let y: i64 = x.a\n    return y\n"));
+    acc("b9r20_write_arr2_sibling_allowed", &mk("    let x: &mut P111 = &mut *sa.arr[0].inner.r\n    sa.arr2[0].inner.s.a = 5i64\n    let y: i64 = x.a\n    return y\n"));
+    acc("b9r20_write_w_sibling_allowed", &mk("    let x: &mut P111 = &mut *sa.arr[0].inner.r\n    sa.w.inner.s.a = 5i64\n    let y: i64 = x.a\n    return y\n"));
+    acc("b9r20_write_then_self_read_allowed", &mk("    sa.arr[0].inner.s.a = 5i64\n    let z: i64 = sa.arr[0].inner.r.bump(1i64)\n    return z\n"));
+    acc("b9r20_write_then_sibling_read_allowed", &mk("    sa.arr[0].inner.r.a = 5i64\n    let z: i64 = sa.arr[0].inner.s.bump(1i64)\n    return z\n"));
+    // 拒：写同叶 / 跨元素同叶（E0506）
+    rej("b9r20_write_same_leaf_rejected", &mk("    let x: &mut P111 = &mut *sa.arr[0].inner.r\n    sa.arr[0].inner.r.a = 5i64\n    let y: i64 = x.a\n    return y\n"));
+    rej("b9r20_write_other_elem_same_leaf_rejected", &mk("    let x: &mut P111 = &mut *sa.arr[0].inner.r\n    sa.arr[1].inner.r.a = 5i64\n    let y: i64 = x.a\n    return y\n"));
+}

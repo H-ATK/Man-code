@@ -159,6 +159,15 @@
 - **回归**：`crates/lanc/tests/const_array_len.rs`（17 负例）、`crates/lanc/tests/const_len_expr.rs`（表达式正例 + 22 负例）、`l-types` 单测、`const_eval_ops.rs`/`const_eval_float_cast.rs`（共享语义）、`grammar_contract`（G-S-27..30）。
 - **证据**：`docs/l9.5/gl-11a-const-array-len-2026-12-19.md`、`docs/l9.5/gl-11a-const-len-expr-2026-12-19.md`、21 §253/§254。
 
+## P-272（B9-R20，深层兄弟字段探针库——读/自读/跨元素/跨数组/w×arr 与写兄弟区矩阵锁定；写同叶/跨元素同叶仍拒；无代码改动；无新 IR）
+- **性质**：P34 末轮边界矩阵锁定（**仅测试、无代码改动**）；`crates/lanc/tests/borrow_soundness.rs` 新增 `nested_sibling_probe_bank_r20`（17 允+2 拒）。
+- **深层读/自读/跨元素/跨数组/w×arr（Rust 允、Man 允）**：`sa.arr[0].inner.r.bump(sa.arr[0].inner.r.b)`；`sa.arr[0].inner.r.bump(sa.arr[1].inner.r.b)`；`sa.w.inner.r.bump(sa.arr[0].inner.s.b)`；`sa.w.inner.r.add_mut(&mut *sa.arr[0].inner.s)`；`sa.arr[0].inner.r.bump(sa.arr2[1].inner.s.b)` / `add_mut(&mut *sa.arr2[1].inner.s)`；`sa.arr[0].r.add_mut(&mut *sa.arr[1].inner.r)` / `sa.arr[0].inner.r.add_mut(&mut *sa.arr[1].r)`；`sa.w.r.add_mut(&mut *sa.w.inner.r)` / `sa.w.inner.r.add_mut(&mut *sa.w.r)`。
+- **写兄弟区（Rust 允、Man 允）**：`let x=&mut *sa.arr[0].inner.r; sa.arr[0].inner.s.a = 5; x.a`；`sa.arr[0].r.a = 5`；`sa.arr[1].inner.s.a = 5`；`sa.arr2[0].inner.s.a = 5`；`sa.w.inner.s.a = 5`；写后自读/写后读兄弟。
+- **写同叶/跨元素同叶（rustc E0506、Man 拒）**：`let x=&mut *sa.arr[0].inner.r; sa.arr[0].inner.r.a = 5; x.a`；`sa.arr[1].inner.r.a = 5; x.a`（Rust 视借用根路径为 `sa`，跨下标同叶仍冲突）。
+- **保守 FP（→R21+）**：本轮未发现新 FP；R7–R19 其余边界保留。**新 FN**：无。
+- **测试**：新 `nested_sibling_probe_bank_r20`（17 允+2 拒）；borrow 149→150；总测试 1882；l-borrow 6/6；l-mir 53/0；l-hir 0/0；17 套件全绿；R-12 11/11（sha `43DF133E…`）；示例 19 正确；clippy 通过；evidence OK（B2 150/checks 406）。
+- **位置**：`crates/lanc/tests/borrow_soundness.rs`；证据 `docs/l9.5/b9-r20-deep-sibling-probe-bank-2026-12-27.md`；21 §507；B9 台账 R20。**B9-R20 无新 IR；P34=B9 R11–R20（R11–R20 完成；P34 终稿待 R20+verify）**；IR-78/IR-79/IR-80/IR-81/IR-82 CLOSED_BY_REVIEW；P33=B9 R1–R10 收口归档 10/10 PASS；verify R16–R19 `3bb9b12a`（R17 过宽更正）；R20 曾停顿（Lead D271/D278/D279）；array X3/X4 已收口（R7）；动态下标已收口（R8）；字段读下标无关根放行（R9）；无关根实参 R10 已修；死亡借用根 R11 已修；活跃共享借用 R12 已修；Vec 共享+读 R13 已修；结构兄弟字段 R14 已修；同字段名跨数组字段 R15 已修；Vec 死亡可变持有者 R16 已修；字段引用链兄弟区 &mut R17 已修；嵌套兄弟字段 R18 已修；下标后嵌套兄弟字段 &mut R19 已修；深层兄弟/写兄弟矩阵锁定 R20；v55 82/OPEN 7（P0 3：IR-01/02/03；P2 4）；CLOSED_BY_REVIEW 66；closed 67；P0 44/41 闭；B8/P32 归档（R22–R29）；B8 归档 29/40；B9 20/40；不预判 v56；不进 C+4。
+
 ## P-271（B9-R19，下标后嵌套兄弟字段 `&mut`——`arr[0].inner.r` 与 `arr[0].inner.s` 等放行；同叶/跨索引同叶/借根仍拒；B7-R3 容器整体借用保持；无新 IR）
 - **FP 收口（Rust 允、R18 拒）**：`sa.arr[0].inner.r.add_mut(&mut *sa.arr[0].inner.s)` 与反向、`sa.arr[0].inner.r.add_mut(&mut *sa.arr[1].inner.s)`（同元素/跨下标不同叶字段）。
 - **修（`crates/l-mir/src/lower.rs` R21）**：`arg_same_element` 的 `rfield: Option<&str>` 改 `recv_post: &[String]`（完整下标后字段序列）；RefMut 同元素分支逐段比较 `recv_post` 与 `post`：首个不同字段 → 不同兄弟叶字段放行；序列相等（同字段）或一方为前缀（整体 vs 子字段）→ 拒。
@@ -166,6 +175,7 @@
 - **保持允**：`sa.arr[0].inner.r.add_mut(&mut *sa.arr[0].r)`、`sa.arr[0].r.add_mut(&mut *sa.arr[1].s)` / `&mut *sa.arr[0].s`、`sa.arr[0].inner.r.bump(sa.arr[0].inner.s.b)`；R14–R18 全部允许。
 - **保守 FP（→R20+）**：本轮未发现新 FP；R7–R18 其余边界保留。
 - **测试**：新 `post_index_nested_sibling_mut_allowed`（7 允+5 拒）；borrow 148→149；总测试 1881；l-borrow 6/6；l-mir 53/0；l-hir 0/0；17 套件全绿；R-12 11/11（sha `43DF133E…`）；示例 19 正确；clippy 通过；evidence OK（B2 149/checks 406）。
+- **B9-R20：深层兄弟字段探针库（读/自读/跨元素/跨数组/w×arr 与写兄弟区；写同叶/跨元素同叶仍拒；无代码改动）**；详见 P-272/`b9-r20-deep-sibling-probe-bank-2026-12-27.md`。
 - **位置**：`crates/l-mir/src/lower.rs`（`recv_post` 完整下标后字段序列 / RefMut 逐段）；`crates/lanc/tests/borrow_soundness.rs`；证据 `docs/l9.5/b9-r19-post-index-sibling-mut-2026-12-27.md`；21 §506；B9 台账 R19。**B9-R19 无新 IR；P34=B9 R11–R20（R11–R19 完成；R20 待）；`3686ad55` 门 789.4s/1881/CI `52012068123` success/回填**；IR-78/IR-79/IR-80/IR-81/IR-82 CLOSED_BY_REVIEW；P33=B9 R1–R10 收口归档 10/10 PASS；array X3/X4 已收口（R7）；动态下标 RB4 已收口（R8）；字段读下标无关根放行（R9）；无关根实参 R10 已修；死亡借用根 R11 已修；活跃共享借用 R12 已修；Vec 共享+读 R13 已修；结构兄弟字段 R14 已修；同字段名跨数组字段 R15 已修；Vec 死亡可变持有者 R16 已修；字段引用链兄弟区 &mut R17 已修；嵌套兄弟字段 R18 已修；下标后嵌套兄弟字段 &mut R19 已修；v55 82/OPEN 7（P0 3：IR-01/02/03；P2 4）；CLOSED_BY_REVIEW 66；closed 67；P0 44/41 闭；B8/P32 归档（R22–R29）；B8 归档 29/40；B9 19/40；不预判 v56；不进 C+4。
 
 ## P-270（B9-R18，嵌套结构兄弟字段——`sa.inner.arr[0].r` 与 `sa.inner.w.r` 读写/`&mut` 放行；同字段/同元素/跨索引/借根仍拒；B7-R3 容器整体借用保持；无新 IR）
