@@ -1,4 +1,6 @@
 # HANDOFF — 当前状态（2026-12-26 17:1x；D219 恢复中；D220 P30 收口）
+> **2026-12-27 04:1x D262**：B9-R14 收口 14/40（`6d6c3e4a`/回填 `e8efee58`；门 828.0s/1876；CI `51999215688` success 4/4；borrow 144；verify `5aac0be2` 48/48；结构兄弟字段互斥借用放行；w→arr/arr→arr2 &mut、Vec 死亡/循环可变持有者→R15+；无新 IR/FN；R13 22/R12..R1/B8/B7 0 diff）；B9-R15 WIP；P34d 待；v55 不变；不预判 v56。
+
 > **2026-12-27 03:4x D261**：B9-R13 CI 重跑 `51996376635` success 4/4（head `7e1d62b9`；11m22s）；回填 `e512e303`/台账 `b0ab2876`；P34c 1A `983b508e`；**R13 clean**（门 808.3s/1875；verify `9b46b21c`；P34c `f15168af`；无新 IR/FN）；B9 13/40；B9-R14 WIP；v55 不变；不预判 v56。
 
 > **2026-12-27 03:3x D259**：verify R13 `9b46b21c` 行为通过（44/44；Vec 共享+读放行；R12 1 diff 预期；R11–R1/B8/B7 0 diff）；**CI attempt1 `51994532518` failure 仅 windows-latest DAP 偶发（`dap.rs:159`；linux success；本地 dap 107/107）→重跑待；R13 未 clean**；P34c 待；B9-R14 WIP；B9 13/40；v55 不变；不预判 v56。

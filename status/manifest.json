@@ -1,6 +1,6 @@
 {
-  "stage": "**工作中（D259；goal active/armed 自动续跑 B9 R1–R40）**；**B9 13/40（B9-R13 `af95bbff`/回填 `7e1d62b9`；门 808.3s/1875；verify `9b46b21c` 行为通过；CI attempt1 `51994532518` failure=Windows DAP 偶发（linux success；本地 dap 107/107）→重跑待；R13 clean（D261：CI 重跑 `51996376635` success 4/4；回填 `e512e303`）；borrow 143；**B9-R14 WIP**）**；**v55：82/OPEN 7（P0 3：IR-01/02/03；P2 4；closed 67；P0 44/41）**；**Vec 共享借用+只读访问放行（R13）；Vec 死亡可变持有者/循环可变持有者 FP→B9-R14+；无新 IR/FN；P34c 待**；**P34=B9 R11–R20（R11–R13 收口；P34a/P34b 入库；P34c `f15168af` 已入库；CI 重跑 `51996376635` 进行中；R14–R20 待）**；**B8 归档 29/40（P32 归档 R22–R29；task-90/91 完成）**；docs task-102；repair 待命；C+4 冻结/C+5=A；GAP-35 OPEN；无发布/P0 不 waiver/L2；Gate-L NOT PASSED；1.0 未完成",
-  "updated_at": "2026-12-27T04:00:09+08:00",
+  "stage": "**工作中（D262；goal active/armed 自动续跑 B9 R1–R40）**；**B9 14/40（B9-R14 收口 `6d6c3e4a`/回填 `e8efee58`；门 828.0s/1876；CI `51999215688` success 4/4；borrow 144；verify `5aac0be2`；**B9-R15 WIP** same_place pre-index prefix）**；**v55：82/OPEN 7（P0 3：IR-01/02/03；P2 4；closed 67；P0 44/41）**；**R14 结构兄弟字段互斥借用放行；w→arr/arr→arr2 &mut、Vec 死亡/循环可变持有者 FP→B9-R15+；无新 IR/FN；R13 22/R12..R1/B8/B7 0 diff**；**P34=B9 R11–R20（R11–R14 收口；P34a/P34b/P34c 入库；P34d 待；R15–R20 待）**；**B8 归档 29/40（P32 归档 R22–R29；task-90/91 完成）**；docs task-102；repair 待命；C+4 冻结/C+5=A；GAP-35 OPEN；无发布/P0 不 waiver/L2；Gate-L NOT PASSED；1.0 未完成",
+  "updated_at": "2026-12-27T04:10:00+08:00",
   "tests": 1876,
   "commit": "c5f02341",
   "release_status": "NO_RELEASED_VERSION（尚无任何已发布版本；当前开发主线=未来 1.0 本体；1.0 = Gate-L + 其余设计清单项（服务器线已删除 D108；其余无排除项；Xtensa Tier3 不入 must；D112 默认应用/白名单入 1.0；自研浏览器为后续新项、非既有清单排除）；1.0 是未来目标版本/内部验收名；Gate-L 未过；发布由用户决定）",
@@ -132,8 +132,8 @@
     "p33_independent": "task-92 completed (P33 B9 R1-R10 reviewed; P33j+final 965e2fb8); P34 task-99 pending (B9 R11-R20)",
     "p33_verify": "task-93 completed (P33 B9 R1-R10 verify; final 6a0d9dcd 10/10 PASS); P34 task-100 pending (B9 R11-R20)",
     "docs_b9": "task-101 completed (47578efd); task-102 pending/claiming: B9-R13 CI rerun/P34c/R14 sync; wait window; no v56",
-    "p34_independent": "task-99 in_progress; P34a R11 987e8848, P34b R12 ff611084, P34c R13 f15168af; tracking CI rerun 51996376635; R14-R20 pending; no v56",
-    "p34_verify": "task-100 in_progress; B9-R11/R12 verified; R13 behavior verified 9b46b21c; CI rerun pending (R13 not clean); R14-R20 pending; no v56"
+    "p34_independent": "task-99 in_progress; P34a R11, P34b R12, P34c R13 in origin; P34d R14 report pending commit; R15-R20 pending; no v56",
+    "p34_verify": "task-100 in_progress; B9-R11-R14 verified (R14 5aac0be2); R15-R20 pending; no v56"
   },
   "b7": {
     "status": "B7 archived 29/40 (R30-R40 not run); R1-R29 closed; P30 (R24-R29) closed; IR-68..72 CLOSED_BY_REVIEW; v44 72/OPEN 7 (P0 3; P2 4); B8 21/40 (R1-R21), R22 resumed; P31 B8 R1-R21; no v45; no release/P0 waiver/L2",
@@ -871,7 +871,7 @@
     "rounds_done": 14,
     "rounds_total": 40,
     "current_round": 15,
-    "state": "B9-R14 closed (gate 828.0s/1876; CI 51999215688 success 4/4 attempt1; backfill 6d6c3e4a; P34=B9 R11-R20 R11-R14 done; P33 archived 10/10 PASS): struct sibling-field disjoint borrows (place_segments f:/i:/d; arg_same_element recv_first/sibling: same root, different first segment after root -> read/&mut allowed; same first segment old rules) -> sa.arr[0].r.bump(sa.w.r.b)/add_mut(&mut *sa.w.r) etc fixed -> allow; same-element/same-field/borrowed-root reject; w->arr &mut, arr->arr2 &mut, Vec dead/loop mutable holders conservative FP -> R15+; no new IR; borrow 144; tests 1876; unreviewed; IR-78/79/80/81/82 CLOSED_BY_REVIEW; v55 82/OPEN 7 (P0 3; P2 4; closed 67; P0 44/41); B9 14/40; B8/P32 archived R22-R29",
+    "state": "B9-R14 closed 14/40 (6d6c3e4a/backfill e8efee58; gate 828.0s/1876; CI 51999215688 success 4/4 attempt1; borrow 144; tests 1876; struct sibling field mutual borrow allowed; w->arr/arr->arr2 &mut and Vec dead/loop mutable holder FP -> R15+; no new IR/FN); B9-R15 WIP (same_place pre-index prefix); R16-R40 pending; P34 R11-R20 (P34d pending); v55; no v56; auto-continue active",
     "started_at": "2026-12-26T21:1x+08:00",
     "r1": {
       "commit": "f2b1c0c0",
@@ -1027,16 +1027,14 @@
     },
     "r14": {
       "commit": "6d6c3e4a",
-      "kind": "struct sibling-field disjoint borrows: sa.arr[0].r.bump(sa.w.r.b)/add_mut(&mut *sa.w.r) etc fixed -> allow; same-element/same-field/borrowed-root reject; w->arr &mut, arr->arr2 &mut, Vec dead/loop mutable holders conservative FP -> R15+; no new IR",
-      "fix": "l-mir lower.rs R21 place_segments (f:/i:/d) + arg_same_element recv_first/sibling (same root, different first segment after root -> read/&mut allowed) + elem_args_same/Unary/Binary/Cast pass recv_first",
-      "test": "struct_sibling_field_receiver_allowed_and_same_element_mut_rejected (11 allow + 9 reject + 2 FP reject)",
+      "backfill": "e8efee58",
+      "fix": "struct sibling field mutual borrow allowed (sa.arr[0].r vs sa.w.r); same-element/cross-index &mut, borrow-root, arr2/ w->arr &mut, Vec dead/loop mutable holder FP -> R15+",
+      "gate": "828.0s/1876/0/6/146+QEMU 8/8",
+      "ci": "51999215688 success 4/4 attempt1",
       "borrow": 144,
       "tests": 1876,
-      "gate": "828.0s/1876/0/6/146+QEMU 8/8; TOTAL 34/0; PASS; docs warn=1; evidence OK; orphan 0; open HEAD 6d6c3e4a; no commits during gate",
-      "ci": "6d6c3e4a run 51999215688 success (4/4; attempt1; ci only)",
-      "review": "not independently reviewed; P34 R11-R20 review pending",
-      "notes": "sa.arr[0].r.bump(p.b)/add_mut(&mut p)/add_mut(&mut p3)/add_mut(&mut *sa.arr[1].r)/add_mut(&mut *sa.arr[0].r)/sa.w.r.bump(p3.b) reject; w->arr &mut and arr->arr2 &mut FP -> R15+; Vec dead/loop mutable FP -> R15+; no new P0",
-      "backfill": "same commit (gate+CI close) + later close commit"
+      "new_ir": "none",
+      "review": "verify 5aac0be2 passed (48/48; Rust 24=7 reject+17 allow); R13/R12..R1/B8/B7 0 diff; P34d pending"
     }
   },
   "goal": {
@@ -1185,5 +1183,10 @@
   "d261": {
     "r13_ci": "rerun 51996376635 success 4/4 (head 7e1d62b9; 11m22s); backfill e512e303; ledger b0ab2876; P34c 1A 983b508e",
     "r13_clean": "R13 clean (D261); B9 13/40; R14 WIP; v55; no v56"
+  },
+  "d262": {
+    "r14": "closed 6d6c3e4a/backfill e8efee58; gate 828.0s/1876; CI 51999215688 success 4/4; borrow 144; tests 1876; sibling field mutual borrow allowed; w->arr/arr->arr2 &mut, Vec dead/loop holder FP -> R15+; no new IR/FN; B9 14/40; R15 WIP",
+    "verify": "5aac0be2; 48/48; Rust 24=7 reject+17 allow; R13/R12..R1/B8/B7 0 diff; P34d report pending commit",
+    "v55": "unchanged; no v56"
   }
 }
