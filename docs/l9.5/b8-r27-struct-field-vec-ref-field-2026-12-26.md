@@ -1,5 +1,8 @@
 # B8-R27（结构体/元组字段里的 Vec 元素 `&mut` 引用字段读后读根——**R26 边界 FP 修复**；含 R26 A10 更正对照；R27）——2026-12-26
 
+> **Lead correction（D231，2026-12-26 20:2x）**：§6 将“X3/X4/Z3/Z4 保守 FP”合并表述过宽；按 verify `ac7b6276`/independent P32e 更正：**Vec X3/X4**（`v[0].r.bump(v[0].r.b+1)` / `add_mut(&mut *v[0].s)`）R25–R27 拒、Rust E0502/E0499 拒（**一致；非 FP**）；**array X3/X4** 才是保守 FP（Rust 数组允）；**Z3/Z4**（Vec 字面量/无关标量实参）保守 FP；array X3/X4 + Z3/Z4 留 R28+；IR-79 不重开；v49 不变；P32 终稿/台账记录。
+
+
 > **状态**：实现/测试完成；门/CI 回填 §6；**D230：IR-79 → CLOSED_BY_REVIEW [P0]（R26 `31282152` 保守收口；verify `28220d81`；independent P32d `4bafb40d`；X1/X2/X5/X6/X7 改拒；X3/X4/Z3/Z4 保守 FP→R27+）；v49 79/OPEN 7（P0 3：IR-01/02/03；P2 4：IR-28/29/35/38）；CLOSED_BY_REVIEW 63；CWL 1；FIXED 4；PARTIAL 4；closed 64；P0 41/38 闭**；**A10 更正（D230：A10 if 条件分支 R25/R26 均允；实际 R25 拒→R26 允为 A1–A4 + 普通字段/A10b）**；**B8 R1–R26 已收口（26/40=65%；R26 `1976aece`；门 1010.6s/1858；CI `51941099709` success；borrow 126）；R27 本轮收口 → 27/40=67.5%（`eae13d3c` 提交/门 1110.5s/1859/CI `51944234368` success/回填）**；**P31 已收口（`39d51f37`/verify `8af31022`）；P32 = B8 R22–R31（R22–R26 已复核/verify；R27 待 P32c；R27–R31 待；P32 终稿待齐；不预判 v50）**；**B8-R27 未 clean/未独立复核**（P32c 待 R27；另批）；D178 C+4 冻结/暂不做 C+5；B7-R1..R29/B8-R1..R27 不进 C+4；**D179/D180**；无发布；P0 不 waiver；L2；Gate-L 未过；1.0 未完成。**范围**：`crates/l-borrow/src/check.rs` + `crates/lanc/tests/borrow_soundness.rs`；测试 **1858→1859**；`borrow_soundness` 126→**127**；`checks` 406 不变；诊断码 102。
 
 ## 1. 背景/缺陷（B8-R27；B8-R26 `31282152` 代码；rustc 1.100.1 对照）
