@@ -1,7 +1,7 @@
 # AGENTS.md — 开工须知（AI 规则唯一入口；2026-12-25 瘦身版）
 
 > 许可证：**MITNC-1.0（MIT + NO CLAUDE，SPDX `LicenseRef-MITNC-1.0`）**；source-available，非 OSI/FSF；排除 Anthropic。见 `LICENSE`。
-> **当前阶段（2026-12-26 21:1x）**：**暂停（D233；用户 2026-12-26 21:0x「本轮结束后先暂停」「先暂停」；B8 在 R29 收口后暂停，R30–R40 未开始，恢复需用户明确指令）**；**v49：79/OPEN 7（P0 3：IR-01/02/03；P2 4；closed 64；P0 41/38）**；**IR-78/IR-79 CLOSED；Vec X3/X4 非 FP；array X3/X4 保守 FP→R30+；Z3/Z4 已收口**；**B8 29/40=72.5%（R1–R29；R29 收口 `00fd1cdf`；门 928.0s/1861；CI `51950369896` success；borrow 129；R30–R40 未开始）**；**P32=B8 R22–R31**（R22–R29 已复核；P32a–P32g；R29 verify 待补；R30–R31 未开始；P32 终稿待恢复）；docs `1c62c5d4`（至 R29 WIP）；暂停后 TEMP 曾见 b9r1-probe（无提交/无进程；不视为启动 B9/R30）；repair 待命；C+4 冻结/C+5=A；GAP-35 OPEN；无发布/P0 不 waiver/L2；Gate-L 未过；1.0 未完成。**
+> **当前阶段（2026-12-26 21:1x）**：**工作中（D234）**；**用户 21:1x「先清除后台准备好的待发送目标轮次。然后重新开40轮并每轮结束后自动继续下一轮。就是说重新从第一轮开始跑。跑40轮。继续」→ B8 归档 29/40（R1–R29 收口；R30–R40 未跑）；新批 B9 R1–R40 从第一轮开始（B9 台账 `docs/l9.5/mainline-40-rounds-2026-12-26-b9.md`；B9-R1 WIP）；scheduled tasks 0；无运行中作业；旧 B8 goal paused（模型无 resume 权限，自动续跑待用户恢复 goal）**；**v49：79/OPEN 7（P0 3：IR-01/02/03；P2 4；closed 64；P0 41/38）**；**IR-78/IR-79 CLOSED；Vec X3/X4 非 FP；array X3/X4 保守 FP→R30+；Z3/Z4 已收口**；**B8 归档 29/40=72.5%（R1–R29；R29 收口 `00fd1cdf`；门 928.0s/1861；CI `51950369896` success；borrow 129；R30–R40 未跑）**；**P32=B8 R22–R31**（R22–R29 已复核；P32a–P32g；R29 verify 待补；R30–R31 未跑；P32 终稿待）；docs `1c62c5d4`（至 R29 WIP）；B9-R1 WIP；repair 待命；C+4 冻结/C+5=A；GAP-35 OPEN；无发布/P0 不 waiver/L2；Gate-L 未过；1.0 未完成。**
 > **决策全文在 `设计文档/19`；历史/长报告在 19/台账/`docs/l9.5`/git；旧版归档 `Man大文件\token-slim-2026-12-25\`。本文件只留规则/当前阶段。**
 
 
