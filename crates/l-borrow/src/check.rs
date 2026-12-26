@@ -21,6 +21,8 @@ use crate::{conflicts, Borrow, BorrowKind, Segment};
 /// B6-R8：枚举 payload 基条目（内层前缀, 基）与映射表（避免复杂类型字面量；clippy::type_complexity）。
 type EnumBaseEntry = (Vec<Segment>, RefBase);
 type EnumBaseMap = HashMap<(u32, u32, u32), Vec<EnumBaseEntry>>;
+/// B8-R13：方法接收者两阶段保留期条目（接收者临时语句位置, 临时局部, 调用语句位置）。
+type ReservedReceiver = ((usize, usize), u32, (usize, usize));
 
 pub fn check(mir: &Mir, types: &TypeTable) -> Vec<Diagnostic> {
     let mut diags = Vec::new();
@@ -4216,6 +4218,10 @@ fn check_fn(f: &MirFn, fns: &[MirFn], types: &TypeTable, diags: &mut Vec<Diagnos
     // 实参次序排除「更后实参 / 两阶段接收者」的临时事实（M1/M1b/p.bump(p.b) 保持允）。
     let mut arg_tmp_keep: BTreeSet<(usize, usize)> = BTreeSet::new();
     let mut call_arg_tmps: HashMap<(usize, usize), Vec<(u32, usize)>> = HashMap::new();
+    // B8-R13：**方法接收者两阶段借用**（`p.bump(p.b + 1)`）——接收者临时 `_t = ref mut p` 在实参求值语句
+    // 期间是「保留」阶段（Rust 两阶段）：允许共享读 `p.*`（`*_t` 的根/字段），不参与读冲突；独占写/借仍冲突。
+    // 仅直接地点接收者（事实 ancestors 为空：`p`/`s.a`）；经引用局部接收者（`r.bump(p.b)`，ancestors 含 r）不豁免。
+    let mut receiver_reserved: Vec<ReservedReceiver> = Vec::new();
     for (bi, block) in f.blocks.iter().enumerate() {
         for (si, stmt) in block.stmts.iter().enumerate() {
             let Statement::Assign {
@@ -4241,7 +4247,12 @@ fn check_fn(f: &MirFn, fns: &[MirFn], types: &TypeTable, diags: &mut Vec<Diagnos
                         continue;
                     }
                     if let Statement::Assign {
-                        value: Rvalue::Call { args: cargs, .. },
+                        value:
+                            Rvalue::Call {
+                                callee,
+                                args: cargs,
+                                ..
+                            },
                         ..
                     } = stmt2
                     {
@@ -4251,6 +4262,16 @@ fn check_fn(f: &MirFn, fns: &[MirFn], types: &TypeTable, diags: &mut Vec<Diagnos
                         {
                             arg_tmp_keep.insert((bi, si));
                             call_arg_tmps.entry((bj, sj)).or_default().push((tgt, j));
+                            let is_method_call = matches!(
+                                callee,
+                                l_mir::Callee::Fn(fid)
+                                    if fns
+                                        .get(fid.0 as usize)
+                                        .is_some_and(|cf| cf.name.starts_with("inherent_"))
+                            );
+                            if is_method_call && j == 0 {
+                                receiver_reserved.push(((bi, si), tgt, (bj, sj)));
+                            }
                         }
                     }
                     break 'find_tmp_use;
@@ -4457,7 +4478,27 @@ fn check_fn(f: &MirFn, fns: &[MirFn], types: &TypeTable, diags: &mut Vec<Diagnos
                         &mut found,
                         check_write_place(f, place, &facts, &state, types),
                     );
-                    for d in check_reads_in_rvalue(f, fns, types, value, &facts, &state, bi, si) {
+                    // B8-R13：方法接收者两阶段保留期（接收者临时语句之后、调用语句之前）的共享读不与被保留的
+                    // 直接接收者事实冲突（`p.bump(p.b + 1)`/`p.bump2(p.a+1,p.b+1)`/`s.a.bump(s.a.b+1)`；Rust 允）。
+                    let reserved_holders: Vec<u32> = receiver_reserved
+                        .iter()
+                        .filter(|(tp, _, cp)| *tp <= (bi, si) && (bi, si) < *cp)
+                        .map(|(_, tg, _)| *tg)
+                        .collect();
+                    let read_state = if reserved_holders.is_empty() {
+                        state.clone()
+                    } else {
+                        let mut rs = state.clone();
+                        rs.retain(|id| {
+                            let fd = &facts[*id];
+                            !(fd.holder.is_some_and(|h| reserved_holders.contains(&h))
+                                && fd.ancestors.is_empty())
+                        });
+                        rs
+                    };
+                    for d in
+                        check_reads_in_rvalue(f, fns, types, value, &facts, &read_state, bi, si)
+                    {
                         record(&mut found, Some(d));
                     }
                     // B6-R28：元素/下标目标赋值（`sv.v[0] = ...`）——替换该槽旧值，结束旧值借用

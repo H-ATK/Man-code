@@ -5352,3 +5352,73 @@ fn aggregate_field_order_nll_and_rehome() {
         &format!("{st}fn main() i64 {{\n    let mut z1: i64 = 3i64\n    let a: [W12; 1] = [W12(&mut z1)]\n    z1 = 5i64\n    *a[0].r = 7i64\n    return 0\n}}\n"),
     );
 }
+
+// ---------------------------------------------------------------- B8-R13：方法接收者两阶段保留期——复合实参里的共享读（R27/R8 边界 FP）
+/// B8-R13（B8 第十三轮；B8-R12 `4858e9d4` 代码；rustc 1.100.1 对照）：方法接收者 `&mut self` 是两阶段借用
+/// （保留→激活）：实参求值期间允许共享读接收者（`p.bump(p.b + 1)`）；旧实现把接收者临时事实在实参求值语句中当
+/// 活跃 Mut 借用 → FP：
+/// - T1 `p.bump(p.b + 1)`、T2 `p.bump(p.a + p.b)`、T3 `p.bump(p.b * 2)`、T5 `p.bump2(p.a+1, p.b+1)`、
+///   T7 `s.a.bump(s.a.b + 1)`、T10 `p.bump(p.b + 1)` → 旧 exit 1（FP；rustc 允）；
+/// - 允许：T4 `p.bump2(p.a, p.b)`、T6、T9 `r.bump(r.b + 1)`、M1 `r.bump(r.b)`、M3 `s.a.bump(s.a.b)`、
+///   M4 `s.a.bump(s.b)`、M5 `p.bump(p.b)`、P1 形参接收者 `p.bump(p.b+1)`/`p.bump(p.b)`。
+///
+/// 修（`check.rs`）：B8-R10 预扫描记录方法调用 arg0 接收者临时（`receiver_reserved`）；实参求值语句
+/// （接收者临时语句之后、调用语句之前）的**读检查**用剥离「直接接收者事实（ancestors 为空）」的 `read_state`
+///（`p`/`s.a` 直接接收者）；独占写/新借仍用全 state（H1 `p.bump(helper(&mut p))` 仍拒）；经引用局部接收者
+///（ancestors 含 r）不豁免（T8 `r.bump(p.b+1)`/M2 `r.bump(p.b)` 仍拒）。
+///
+/// 保持（Rust 拒）：T8、M2、H1、H2 `p.bump(p.b + helper(&mut p))`、K4 `add_mut(&mut p.b)`、自由函数 `take(r, p.b)`（N4）。
+///
+/// 边界：仅方法接收者直接地点；仅读检查窗口（temp 语句 ≤ pos < call 语句）；`&mut` 嵌套实参/写仍冲突；跨块按序近似。
+#[test]
+fn method_two_phase_compound_arg_read_allowed() {
+    let rej = |name: &str, src: &str| {
+        let s = format!("{HEADER}\n{src}");
+        let (ok, err) = check(name, &s);
+        assert!(!ok, "[{name}] 应被拒绝：\n{s}");
+        assert!(
+            err.contains("E-BORROW-CONFLICT"),
+            "[{name}] 应含 E-BORROW-CONFLICT：{err}"
+        );
+    };
+    let acc = |name: &str, src: &str| {
+        let s = format!("{HEADER}\n{src}");
+        let (ok, err) = check(name, &s);
+        assert!(ok, "[{name}] 不应被拒绝：{err}\n{s}");
+    };
+    let st = "struct P13 {\n    a: i64,\n    b: i64\n}\nimpl P13 {\n    fn bump(&mut self, k: i64) i64 {\n        self.a += k\n        return self.a\n    }\n    fn bump2(&mut self, x: i64, y: i64) i64 {\n        self.a += x + y\n        return self.a\n    }\n}\nstruct S13 {\n    a: P13,\n    b: i64\n}\nfn h13(x: &mut P13) i64 {\n    x.a += 1i64\n    return 0\n}\n";
+    // 允：T1；T2；T5；T7
+    acc(
+        "b8r13_method_arg_compound_self_read_allowed",
+        &format!("{st}fn main() i64 {{\n    let mut p: P13 = P13(1i64, 2i64)\n    let v: i64 = p.bump(p.b + 1i64)\n    return v\n}}\n"),
+    );
+    acc(
+        "b8r13_method_arg_sum_self_reads_allowed",
+        &format!("{st}fn main() i64 {{\n    let mut p: P13 = P13(1i64, 2i64)\n    let v: i64 = p.bump(p.a + p.b)\n    return v\n}}\n"),
+    );
+    acc(
+        "b8r13_method_two_args_compound_reads_allowed",
+        &format!("{st}fn main() i64 {{\n    let mut p: P13 = P13(1i64, 2i64)\n    let v: i64 = p.bump2(p.a + 1i64, p.b + 1i64)\n    return v\n}}\n"),
+    );
+    acc(
+        "b8r13_nested_field_receiver_compound_self_allowed",
+        &format!("{st}fn main() i64 {{\n    let mut s: S13 = S13(P13(1i64, 2i64), 3i64)\n    let v: i64 = s.a.bump(s.a.b + 1i64)\n    return v\n}}\n"),
+    );
+    // 拒：T8；M2；H1；H2
+    rej(
+        "b8r13_ref_receiver_orig_compound_rejected",
+        &format!("{st}fn main() i64 {{\n    let mut p: P13 = P13(1i64, 2i64)\n    let r: &mut P13 = &mut p\n    let v: i64 = r.bump(p.b + 1i64)\n    return v\n}}\n"),
+    );
+    rej(
+        "b8r13_ref_receiver_orig_read_rejected",
+        &format!("{st}fn main() i64 {{\n    let mut p: P13 = P13(1i64, 2i64)\n    let r: &mut P13 = &mut p\n    let v: i64 = r.bump(p.b)\n    return v\n}}\n"),
+    );
+    rej(
+        "b8r13_method_arg_nested_mut_receiver_rejected",
+        &format!("{st}fn main() i64 {{\n    let mut p: P13 = P13(1i64, 2i64)\n    let v: i64 = p.bump(h13(&mut p))\n    return v\n}}\n"),
+    );
+    rej(
+        "b8r13_method_arg_self_plus_nested_mut_rejected",
+        &format!("{st}fn main() i64 {{\n    let mut p: P13 = P13(1i64, 2i64)\n    let v: i64 = p.bump(p.b + h13(&mut p))\n    return v\n}}\n"),
+    );
+}

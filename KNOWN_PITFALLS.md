@@ -159,6 +159,15 @@
 - **回归**：`crates/lanc/tests/const_array_len.rs`（17 负例）、`crates/lanc/tests/const_len_expr.rs`（表达式正例 + 22 负例）、`l-types` 单测、`const_eval_ops.rs`/`const_eval_float_cast.rs`（共享语义）、`grammar_contract`（G-S-27..30）。
 - **证据**：`docs/l9.5/gl-11a-const-array-len-2026-12-19.md`、`docs/l9.5/gl-11a-const-len-expr-2026-12-19.md`、21 §253/§254。
 
+## P-236（B8-R13，R27/R8 边界收口——FP 修复；不新增 P0/IR）：方法接收者两阶段保留期——复合实参里的共享读
+- **缺陷（FP；Rust 允）**：方法接收者 `&mut self` 两阶段借用（保留→激活）允许实参求值期间共享读接收者：T1 `p.bump(p.b + 1)`、T2 `p.bump(p.a + p.b)`、T3 `p.bump(p.b * 2)`、T5 `p.bump2(p.a+1, p.b+1)`、T7 `s.a.bump(s.a.b+1)`、T10 旧 exit 1（`无法读取 p.b：它正被 &mut p 借用`；R10 把接收者临时事实保留到调用后，实参求值语句的读检查仍把它当活跃 Mut 借用）；`p.bump(p.b)` 直接读实参由 R10 per-arg 排除已允。
+- **修**：① 预扫描（R10 `arg_tmp_keep` 处）记录方法调用 arg0 接收者临时 `receiver_reserved: Vec<ReservedReceiver>`（接收者临时语句, 临时局部, 调用语句）；② 运行期读检查：位置在 `[temp, call)` 窗口内构造 `read_state`，剥离「holder 为窗口接收者临时且 **ancestors 为空**（直接地点 `p`/`s.a`）」的事实，`check_reads_in_rvalue` 用 `read_state`；写/新借/新事实创建仍用全 state。
+- **保持（Rust 拒）**：T8 `r.bump(p.b + 1)`、M2 `r.bump(p.b)`（经引用局部接收者，ancestors 含 r 不豁免）；H1 `p.bump(helper(&mut p))`、H2 `p.bump(p.b + helper(&mut p))`（`&mut` 嵌套实参在创建点冲突）；K4；自由函数 `take(r, p.b)`。
+- **确认允**：T4/T6/T9/M1/M3/M4/M5/P1（形参接收者 `p.bump(p.b+1)`/`p.bump(p.b)`）。
+- **坑**：① 仅直接地点接收者（ancestors 为空）可豁免；`r.bump(p.b+1)` 若豁免会错放（Rust E0503）；② 只包读检查（`read_state`），写/新事实创建用全 state（H1/H2 仍拒）；③ 窗口 `temp ≤ pos < call`；④ 计数：borrow 111→112、tests 1844、snapshot 1848/6/1842/1844、B2 112、manifest 1844。
+- **测试**：`method_two_phase_compound_arg_read_allowed`（4 允+4 拒：T1/T2/T5/T7；T8/M2/H1/H2）；borrow 112/112；method_receiver 9/9；nll_driver 3/3；closure_owned_capture 7/7；checks 406/0/1；17 套件全绿；R-12 11/11（sha `B05732B3…`）；示例 19 正确；clippy 通过；evidence OK。
+- **位置**：`crates/l-borrow/src/check.rs`（`ReservedReceiver` + 预扫描记录 + 运行期 `read_state`）；`crates/lanc/tests/borrow_soundness.rs`；证据 `docs/l9.5/b8-r13-method-two-phase-compound-arg-2026-12-26.md`；21 §471；B8 台账 R13。**R13 为 R27/R8 边界收口（FP 修复；不新增 P0/IR）**；IR-68..77 候选；IR-63..67 CLOSED_BY_REVIEW（P29 `bfd6d234`；D214）；v43 67/OPEN 7（P0 3；P2 4）；closed 52；FIXED 4/PARTIAL 4；P0 29/26 闭；B8 13/40；R24–R28 批待 P30；不进 C+4。
+
 ## P-235（B8-R12，R8/R24 边界收口——FN+FP 修复；不新增 P0/IR）：聚合字段从左到右 NLL + 重挂仅限含引用聚合
 - **缺陷（FN+FP；rustc 对照）**：B7-R24 重挂对**所有** Aggregate 生效（`[i64;2]`/`(i64,i64)`/`P2(i64,i64)` 也把源事实 holder 重挂到聚合目标）→ q 事实在聚合前按 NLL 释放：D2 `[z1, *q]`、D6 `[*q, z1]; let b=*q`、G1/G3/G4/G5、F1 `[z1,z1]; *q=7` 旧 allow（FN；rustc E0503）；根因：① 普通数据聚合不该重挂（`*q` 是读穿引用，q 未搬入）；② Aggregate 字段检查用同一全量 state，未按字段次序剥离「字段 i 的 `*h` 为 h 最后使用」。
 - **修**：① 重挂仅限**含引用聚合**（`agg_has_ref = ty_contains_ref(ty)`；`O(w)`/`[WR]`/`(WR,..)` 保持，普通数据聚合不重挂）；② `check_reads_in_rvalue` Aggregate 臂字段从左到右：字段 i 为读穿引用 `*h` 且 h 在后续字段/后续 stmt 不再用 → 剥离 holder==h 后查后续字段；`&mut` 聚合字段（`Pm(&mut z1,z1)`）不剥离仍拒。
@@ -203,6 +212,7 @@
 - **B8-R10 已收口（R27/R1 边界；FN 修复；不新增 IR）**：`take(&mut a[0], a[0])` 等 N1/N2/N3/N5/N6/N7 由旧 allow → 拒；`p.bump(p.b)`/`take(a,*a)`/`f(r,r)` 保持允；详见 P-233/`b8-r10-call-arg-element-borrow-2026-12-26.md`。
 - **B8-R11 已修（R8 边界收口；FP 修复；不新增 IR）**：`*q + z1`、`*q == z1`（B1/B3）→ 允；`z1 + *q`、`*q+z1+*q`、后续用 q 仍拒；详见 P-234/`b8-r11-binary-operand-order-nll-2026-12-26.md`。
 - **B8-R12 已收口（R8 边界；FN+FP 修复；不新增 IR）**：聚合字段从左到右 NLL（D1/D3/D4/D5 允；D2/D6/F1 拒）；重挂仅限含引用聚合；详见 P-235/`b8-r12-aggregate-field-order-rehome-2026-12-26.md`。
+- **B8-R13 已修（R27/R8 边界；FP 修复；不新增 IR）**：`p.bump(p.b + 1)`/`p.bump(p.a+p.b)`/`p.bump2(p.a+1,p.b+1)`/`s.a.bump(s.a.b+1)` → 允（方法两阶段保留期共享读）；`r.bump(p.b+1)`、`p.bump(helper(&mut p))` 保持拒；详见 P-236/`b8-r13-method-two-phase-compound-arg-2026-12-26.md`。
 - **位置**：`crates/l-borrow/src/check.rs`（check_reads_in_rvalue Call 臂逐实参 call_state）；`crates/lanc/tests/borrow_soundness.rs`；证据 `docs/l9.5/b8-r8-call-arg-order-nll-2026-12-26.md`；21 §466；B8 台账 R8。**R8 为 R27/R1 边界收口（FP 修复；不新增 P0/IR；`7ca47073` 门 923.1s/1839 通过；CI attempt1 `51885420875` failure（P-18 族偶发；linux-full/windows `cargo test --workspace`）→ 重跑 `e3850291` run `51887151721` success 4/4；回填）**；IR-68..77 候选；IR-63..67 CLOSED_BY_REVIEW（P29 `bfd6d234`；D214）；v43 67/OPEN 7（P0 3；P2 4）；closed 52；FIXED 4/PARTIAL 4；P0 29/26 闭；B8 8/40；R24–R28 批待 P30；不进 C+4。
 
 ## P-230（B8-R7，R15/R16 边界收口——FP 修复；不新增 P0/IR）：闭包捕获 ③ 窗口化（闭包最后一次使用后/未用闭包后再用捕获局部 → 允）
