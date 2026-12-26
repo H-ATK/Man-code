@@ -1,6 +1,6 @@
 {
-  "stage": "**工作中（D235；用户 21:55 恢复；goal active/armed 自动续跑 B9 R1–R40）**；**B9 1/40（B9-R1 收口 `f2b1c0c0`/回填 `ed41b771`；门 943.3s/1862；CI `51953235872` success；borrow 130；**B9-R2 WIP**）；B8 归档 29/40（R30–R40 未跑）**；**v49：79/OPEN 7（P0 3：IR-01/02/03；P2 4；closed 64；P0 41/38）**；**IR-78/IR-79 CLOSED；array X3/X4 + S7 嵌套重借用 FP→B9-R2+；Vec X3/X4 非 FP；Z3/Z4 收口**；**P32=B8 R22–R31**（R22–R29 已复核；R29 verify 待补；P32 归档 R22–R29；R30–R31 未跑）；**P33=B9 R1–R10**（independent task-92 / verify task-93）；docs task-94（D234/B9-R1/B8 归档/P32/R29 verify）；repair 待命；C+4 冻结/C+5=A；GAP-35 OPEN；无发布/P0 不 waiver/L2；Gate-L 未过；1.0 未完成",
-  "updated_at": "2026-12-26T22:00:00+08:00",
+  "stage": "**工作中（D236；goal active/armed 自动续跑 B9 R1–R40）**；**B9 1/40（B9-R1 已收口并独立复核/verify：`f2b1c0c0`/回填 `ed41b771`；门 943.3s/1862；CI `51953235872` success；borrow 130；P33a `b0933123`/verify `680605c7`；**B9-R2 WIP**）**；**B8 归档 29/40（P32 归档完成 R22–R29；R30–R31 未跑；task-90/91 completed）**；**v49：79/OPEN 7（P0 3：IR-01/02/03；P2 4；closed 64；P0 41/38）**；**IR-78/IR-79 CLOSED；S7 嵌套重借用 + array X3/X4 FP→B9-R2+；Vec X3/X4 非 FP**；**P33=B9 R1–R10**（independent task-92 / verify task-93；R2–R10 待）；docs task-94；repair 待命；C+4 冻结/C+5=A；GAP-35 OPEN；无发布/P0 不 waiver/L2；Gate-L 未过；1.0 未完成",
+  "updated_at": "2026-12-26T22:10:00+08:00",
   "tests": 1862,
   "commit": "c5f02341",
   "release_status": "NO_RELEASED_VERSION（尚无任何已发布版本；当前开发主线=未来 1.0 本体；1.0 = Gate-L + 其余设计清单项（服务器线已删除 D108；其余无排除项；Xtensa Tier3 不入 must；D112 默认应用/白名单入 1.0；自研浏览器为后续新项、非既有清单排除）；1.0 是未来目标版本/内部验收名；Gate-L 未过；发布由用户决定）",
@@ -123,15 +123,15 @@
   },
   "tasks": {
     "p31": "CLOSED D221; IR-73..77 CLOSED_BY_REVIEW; v45 77/OPEN 7; independent 39d51f37; verify 8af31022; docs task-87/84 sync",
-    "p32_independent": "task-90 in_progress; P32a R22..P32g R29 reviewed; R29 verify pending; B8 archived -> P32 archive final R22-R29; R30-R31 not run",
-    "p32_verify": "task-91 in_progress; R22-R28 verified; R29 verify pending; B8 archived -> close at R22-R29; R30-R31 not run",
+    "p32_independent": "task-90 completed (P32 B8 R22-R29 archive; independent 91d2d834; R30-R31 not run)",
+    "p32_verify": "task-91 completed (P32 B8 R22-R29 archive; verify f1df908c; R29 verify 36/36; R30-R31 not run)",
     "p31_docs": "P31/v45 + P30/v44 + tutorial v0.3.2; docs task-87/84 WIP; wait lock window",
     "repair_portable": "task-88 completed (0a999265+58256df1); independent verify task-89 completed d89db2aa: 157/0, 25/0, 19/0, F2P 58/99, manual 5/5; GAP-35 OPEN (real zip/clean VM/editor/runtime edges unverified); docs next batch sync; no close",
     "mainline": "B9-R2 WIP (nested reborrow; lock); B9-R1 closed 1/40; B8 archived 29/40; auto-continue goal active; no v50",
     "docs_r21_r24": "task-87 1c62c5d4; PAUSED D233; next batch R29 closure/verify/P32 pause note after resume; tutorial unchanged",
-    "p33_independent": "task-92 pending/claiming; P33 B9 R1-R10 review (R1 first); plus close B8 P32/task-90 at R22-R29 archive; no v50; R30-R31 not run",
-    "p33_verify": "task-93 pending/claiming; B8 R29 verify + close task-91; P33 B9 R1-R10 verify (R1 first); no v50",
-    "docs_b9": "task-94 pending/claiming; D234/B9-R1/B8 archive/P32 archive/R29 verify + task-89/GAP-35; wait window; no v50"
+    "p33_independent": "task-92 in_progress; P33a B9-R1 reviewed (b0933123); R2-R10 pending; no v50",
+    "p33_verify": "task-93 in_progress; B9-R1 verified (680605c7); R2-R10 pending; no v50",
+    "docs_b9": "task-94 pending/claiming; D234/B9-R1/B8 archive/P32/R29 verify + GAP-35; wait window; no v50"
   },
   "b7": {
     "status": "B7 archived 29/40 (R30-R40 not run); R1-R29 closed; P30 (R24-R29) closed; IR-68..72 CLOSED_BY_REVIEW; v44 72/OPEN 7 (P0 3; P2 4); B8 21/40 (R1-R21), R22 resumed; P31 B8 R1-R21; no v45; no release/P0 waiver/L2",
@@ -880,7 +880,7 @@
       "borrow": 130,
       "tests": 1862,
       "new_ir": "none",
-      "review": "pending P33"
+      "review": "P33a b0933123 passed; verify 680605c7 passed; 44/44; Rust 22=8 reject+14 allow; no new IR"
     }
   },
   "goal": {
@@ -898,5 +898,11 @@
     "b9": "B9-R1 closed 1/40 (f2b1c0c0/backfill ed41b771; gate 943.3s/1862; CI 51953235872 success; borrow 130); B9-R2 WIP; array X3/X4 + S7 nested reborrow -> B9-R2+; no new IR",
     "b8": "archived 29/40; R30-R40 not run; R29 00fd1cdf; P32 R22-R29 reviewed; R29 verify pending; P32 final archive range R22-R29",
     "agents": "independent task-92 (P33 B9 R1-R10 + P32/task-90 closure); verify task-93 (B8 R29 verify/task-91 + P33 B9 R1-R10); docs task-94 (B9-R1/B8 archive/P32/R29 verify sync, wait window); repair standby; mainline B9-R2 WIP"
+  },
+  "d236": {
+    "b8_p32": "archived/closed R22-R29 (R30-R31 not run); task-90 independent 91d2d834; task-91 verify f1df908c; R29 verify 36/36; R29 78d71113/backfill 00fd1cdf; gate 928.0s/1861; CI 51950369896; borrow 129; array X3/X4 FP; Vec X3/X4 non-FP",
+    "b9_r1": "verified P33a b0933123 / verify 680605c7 (22 probes x R29/B9-R1=44/44; Rust 22=8 reject+14 allow; S4/S5/S6 fixed; S7 nested + array X3/X4 FP -> B9-R2+; no new IR; 0 diff; borrow 130)",
+    "b9": "1/40; B9-R2 WIP (nested reborrow; lock; uncommitted/untested); R3-R40 pending; P33 R1-R10; docs task-94",
+    "v49": "unchanged 79/OPEN 7; no v50"
   }
 }
