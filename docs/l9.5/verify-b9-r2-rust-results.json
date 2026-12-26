@@ -1,0 +1,92 @@
+{
+  "B9R2_S7_nested_r2_plus_p": {
+    "rc": 0,
+    "codes": [],
+    "first_error": ""
+  },
+  "B9R2_S7b_nested_r2_plus_q": {
+    "rc": 0,
+    "codes": [],
+    "first_error": ""
+  },
+  "B9R2_S7c_r3_nested_plus_p": {
+    "rc": 0,
+    "codes": [],
+    "first_error": ""
+  },
+  "B9R2_S7e_arr_nested_plus_p": {
+    "rc": 0,
+    "codes": [],
+    "first_error": ""
+  },
+  "B9R2_S7f_arr_nested_plus_q": {
+    "rc": 0,
+    "codes": [],
+    "first_error": ""
+  },
+  "B9R2_S7d_then_r_a_kept": {
+    "rc": 1,
+    "codes": [
+      "E0503"
+    ],
+    "first_error": "error[E0503]: cannot use `p.b` because it was mutably borrowed"
+  },
+  "B9R2_S7g_then_w_s_kept": {
+    "rc": 1,
+    "codes": [
+      "E0503"
+    ],
+    "first_error": "error[E0503]: cannot use `p.b` because it was mutably borrowed"
+  },
+  "B9R2_S4_regression": {
+    "rc": 0,
+    "codes": [],
+    "first_error": ""
+  },
+  "B9R2_S1_regression": {
+    "rc": 0,
+    "codes": [],
+    "first_error": ""
+  },
+  "B9R2_S2_regression": {
+    "rc": 0,
+    "codes": [],
+    "first_error": ""
+  },
+  "B9R2_S3_regression": {
+    "rc": 0,
+    "codes": [],
+    "first_error": ""
+  },
+  "B9R2_T1_regression": {
+    "rc": 1,
+    "codes": [
+      "E0503"
+    ],
+    "first_error": "error[E0503]: cannot use `q.b` because it was mutably borrowed"
+  },
+  "B9R2_Arr_X3_fp_kept": {
+    "rc": 0,
+    "codes": [],
+    "first_error": ""
+  },
+  "B9R2_Arr_X4_fp_kept": {
+    "rc": 0,
+    "codes": [],
+    "first_error": ""
+  },
+  "B9R2_Vec_X3_nonfp_kept": {
+    "rc": 1,
+    "codes": [
+      "E0502"
+    ],
+    "first_error": "error[E0502]: cannot borrow `v` as immutable because it is also borrowed as mutable"
+  },
+  "B9R2_Vec_X4_nonfp_kept": {
+    "rc": 1,
+    "codes": [
+      "E0499"
+    ],
+    "first_error": "error[E0499]: cannot borrow `v` as mutable more than once at a time"
+  }
+}

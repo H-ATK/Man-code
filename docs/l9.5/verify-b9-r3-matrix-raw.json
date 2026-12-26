@@ -1,0 +1,379 @@
+{
+  "schema": "man-verify-verify-b9-r3/v1",
+  "at": "2026-12-26T23:03:23+0800",
+  "tagA": "B9R2",
+  "tagB": "B9R3",
+  "builds": {
+    "B9R2": {
+      "path": "C:\\tmp\\b9-R2-target\\debug\\lanc.exe",
+      "sha256": "05fbd14bf4b75c52750d1506380290a8ea1519e4ea37b985f15505f031350cbf",
+      "bytes": 8473600
+    },
+    "B9R3": {
+      "path": "C:\\tmp\\b9-R3-target\\debug\\lanc.exe",
+      "sha256": "1a569770c3390d7075898a117789a6357d0f28a2601e8de3b75273b4fcb255fc",
+      "bytes": 8486912
+    }
+  },
+  "cases": [
+    {
+      "name": "B9R3_M4_for_binary_root",
+      "round": "B9R3",
+      "kind": "reject_fix",
+      "role": "M4: for ... { s += w.r.b+p.b+i } R2 allow -> R3 reject (IR-80; Rust E0503)"
+    },
+    {
+      "name": "B9R3_N4_for_let_binary_root",
+      "round": "B9R3",
+      "kind": "reject_fix",
+      "role": "N4: for ... { let x=w.r.b+p.b; s+=x } R2 allow -> R3 reject"
+    },
+    {
+      "name": "B9R3_N8_for_nested_if",
+      "round": "B9R3",
+      "kind": "reject_fix",
+      "role": "N8: for ... { if w.r.b>0 { s+=w.r.b+p.b+i } } R2 allow -> R3 reject"
+    },
+    {
+      "name": "B9R3_P1_for_call_arg",
+      "round": "B9R3",
+      "kind": "reject_fix",
+      "role": "P1: for ... { s+=f(w.r.b,p.b)+i } R2 allow -> R3 reject"
+    },
+    {
+      "name": "B9R3_P2_for_tuple",
+      "round": "B9R3",
+      "kind": "reject_fix",
+      "role": "P2: for ... { let t=(w.r.b,p.b); s+=t.0+i } R2 allow -> R3 reject"
+    },
+    {
+      "name": "B9R3_P3_reborrow_local_for",
+      "round": "B9R3",
+      "kind": "reject_fix",
+      "role": "P3: r=&mut *w.r; for ... { s+=r.b+p.b+i } R2 allow -> R3 reject"
+    },
+    {
+      "name": "B9R3_P4_for_other_root_q",
+      "round": "B9R3",
+      "kind": "reject_fix",
+      "role": "P4: for ... { s+=w.r.b+q.b+i } R2 allow -> R3 reject"
+    },
+    {
+      "name": "B9R3_M3_for_range_w_r_b_allow",
+      "round": "B9R3",
+      "kind": "allow",
+      "role": "M3 allow: for i in 0..w.r.b { s+=p.b+i }"
+    },
+    {
+      "name": "B9R3_N2_while_body_read_break_allow",
+      "round": "B9R3",
+      "kind": "allow",
+      "role": "N2 allow: while w.r.b>0 { let x=p.b; s+=x; break }"
+    },
+    {
+      "name": "B9R3_N7_while_read_break_allow",
+      "round": "B9R3",
+      "kind": "allow",
+      "role": "N7 allow: while w.r.b>0 { s+=w.r.b+p.b; break }"
+    },
+    {
+      "name": "B9R3_P5_for_range_preheader_allow",
+      "round": "B9R3",
+      "kind": "allow",
+      "role": "P5 allow: for i in 0..(w.r.b+p.b) { s+=i }"
+    },
+    {
+      "name": "B9R3_N3_let_then_root_kept",
+      "round": "B9R3",
+      "kind": "reject_kept",
+      "role": "N3 kept: for ... { let x=w.r.b; s+=x+p.b+i } reject (Rust E0503)"
+    },
+    {
+      "name": "B9R3_N5_root_first_kept",
+      "round": "B9R3",
+      "kind": "reject_kept",
+      "role": "N5 kept: for ... { s+=p.b+w.r.b+i } reject"
+    },
+    {
+      "name": "B9R3_N6_then_w_r_a_kept",
+      "round": "B9R3",
+      "kind": "reject_kept",
+      "role": "N6 kept: for ... { let x=w.r.b+p.b; let y=w.r.a; ... } reject"
+    },
+    {
+      "name": "B9R3_S7_regression",
+      "round": "B9R3",
+      "kind": "allow",
+      "role": "S7 regression: nested reborrow r2.b+p.b allow (B9-R2)"
+    },
+    {
+      "name": "B9R3_Arr_X3_fp_kept",
+      "round": "B9R3",
+      "kind": "reject_kept",
+      "role": "array X3 FP kept (Rust allow; B9-R4+ candidate)"
+    },
+    {
+      "name": "B9R3_Arr_X4_fp_kept",
+      "round": "B9R3",
+      "kind": "reject_kept",
+      "role": "array X4 FP kept (Rust allow)"
+    },
+    {
+      "name": "B9R3_Vec_X3_nonfp_kept",
+      "round": "B9R3",
+      "kind": "reject_kept",
+      "role": "Vec X3 non-FP kept (Rust E0502)"
+    },
+    {
+      "name": "B9R3_Vec_X4_nonfp_kept",
+      "round": "B9R3",
+      "kind": "reject_kept",
+      "role": "Vec X4 non-FP kept (Rust E0499)"
+    }
+  ],
+  "matrix": {
+    "B9R2": {
+      "B9R3_M4_for_binary_root": {
+        "rc": 0,
+        "actual": "allow",
+        "eb": false,
+        "first": ""
+      },
+      "B9R3_N4_for_let_binary_root": {
+        "rc": 0,
+        "actual": "allow",
+        "eb": false,
+        "first": ""
+      },
+      "B9R3_N8_for_nested_if": {
+        "rc": 0,
+        "actual": "allow",
+        "eb": false,
+        "first": ""
+      },
+      "B9R3_P1_for_call_arg": {
+        "rc": 0,
+        "actual": "allow",
+        "eb": false,
+        "first": ""
+      },
+      "B9R3_P2_for_tuple": {
+        "rc": 0,
+        "actual": "allow",
+        "eb": false,
+        "first": ""
+      },
+      "B9R3_P3_reborrow_local_for": {
+        "rc": 0,
+        "actual": "allow",
+        "eb": false,
+        "first": ""
+      },
+      "B9R3_P4_for_other_root_q": {
+        "rc": 0,
+        "actual": "allow",
+        "eb": false,
+        "first": ""
+      },
+      "B9R3_M3_for_range_w_r_b_allow": {
+        "rc": 0,
+        "actual": "allow",
+        "eb": false,
+        "first": ""
+      },
+      "B9R3_N2_while_body_read_break_allow": {
+        "rc": 0,
+        "actual": "allow",
+        "eb": false,
+        "first": ""
+      },
+      "B9R3_N7_while_read_break_allow": {
+        "rc": 0,
+        "actual": "allow",
+        "eb": false,
+        "first": ""
+      },
+      "B9R3_P5_for_range_preheader_allow": {
+        "rc": 0,
+        "actual": "allow",
+        "eb": false,
+        "first": ""
+      },
+      "B9R3_N3_let_then_root_kept": {
+        "rc": 1,
+        "actual": "reject",
+        "eb": true,
+        "first": "error[E-BORROW-CONFLICT]: 无法读取 `p.b`：它正被 `&mut p` 借用"
+      },
+      "B9R3_N5_root_first_kept": {
+        "rc": 1,
+        "actual": "reject",
+        "eb": true,
+        "first": "error[E-BORROW-CONFLICT]: 无法读取 `p.b`：它正被 `&mut p` 借用"
+      },
+      "B9R3_N6_then_w_r_a_kept": {
+        "rc": 1,
+        "actual": "reject",
+        "eb": true,
+        "first": "error[E-BORROW-CONFLICT]: 无法读取 `p.b`：它正被 `&mut p` 借用"
+      },
+      "B9R3_S7_regression": {
+        "rc": 0,
+        "actual": "allow",
+        "eb": false,
+        "first": ""
+      },
+      "B9R3_Arr_X3_fp_kept": {
+        "rc": 1,
+        "actual": "reject",
+        "eb": true,
+        "first": "error[E-BORROW-CONFLICT]: 不能把 `&mut` 引用（`a[…].r`）按值复制出来：会得到两个独占别名"
+      },
+      "B9R3_Arr_X4_fp_kept": {
+        "rc": 1,
+        "actual": "reject",
+        "eb": true,
+        "first": "error[E-BORROW-CONFLICT]: 不能把 `&mut` 引用（`a[…].r`）按值复制出来：会得到两个独占别名"
+      },
+      "B9R3_Vec_X3_nonfp_kept": {
+        "rc": 1,
+        "actual": "reject",
+        "eb": true,
+        "first": "error[E-BORROW-CONFLICT]: 不能把 `&mut` 引用（`v.ptr.*[…].r`）按值复制出来：会得到两个独占别名"
+      },
+      "B9R3_Vec_X4_nonfp_kept": {
+        "rc": 1,
+        "actual": "reject",
+        "eb": true,
+        "first": "error[E-BORROW-CONFLICT]: 不能把 `&mut` 引用（`v.ptr.*[…].r`）按值复制出来：会得到两个独占别名"
+      }
+    },
+    "B9R3": {
+      "B9R3_M4_for_binary_root": {
+        "rc": 1,
+        "actual": "reject",
+        "eb": true,
+        "first": "error[E-BORROW-CONFLICT]: 无法读取 `p.b`：它正被 `&mut p` 借用"
+      },
+      "B9R3_N4_for_let_binary_root": {
+        "rc": 1,
+        "actual": "reject",
+        "eb": true,
+        "first": "error[E-BORROW-CONFLICT]: 无法读取 `p.b`：它正被 `&mut p` 借用"
+      },
+      "B9R3_N8_for_nested_if": {
+        "rc": 1,
+        "actual": "reject",
+        "eb": true,
+        "first": "error[E-BORROW-CONFLICT]: 无法读取 `p.b`：它正被 `&mut p` 借用"
+      },
+      "B9R3_P1_for_call_arg": {
+        "rc": 1,
+        "actual": "reject",
+        "eb": true,
+        "first": "error[E-BORROW-CONFLICT]: 无法读取 `p.b`：它正被 `&mut p` 借用"
+      },
+      "B9R3_P2_for_tuple": {
+        "rc": 1,
+        "actual": "reject",
+        "eb": true,
+        "first": "error[E-BORROW-CONFLICT]: 无法读取 `p.b`：它正被 `&mut p` 借用"
+      },
+      "B9R3_P3_reborrow_local_for": {
+        "rc": 1,
+        "actual": "reject",
+        "eb": true,
+        "first": "error[E-BORROW-CONFLICT]: 无法读取 `p.b`：它正被 `&mut p` 借用"
+      },
+      "B9R3_P4_for_other_root_q": {
+        "rc": 1,
+        "actual": "reject",
+        "eb": true,
+        "first": "error[E-BORROW-CONFLICT]: 无法读取 `q.b`：它正被 `&mut q` 借用"
+      },
+      "B9R3_M3_for_range_w_r_b_allow": {
+        "rc": 0,
+        "actual": "allow",
+        "eb": false,
+        "first": ""
+      },
+      "B9R3_N2_while_body_read_break_allow": {
+        "rc": 0,
+        "actual": "allow",
+        "eb": false,
+        "first": ""
+      },
+      "B9R3_N7_while_read_break_allow": {
+        "rc": 0,
+        "actual": "allow",
+        "eb": false,
+        "first": ""
+      },
+      "B9R3_P5_for_range_preheader_allow": {
+        "rc": 0,
+        "actual": "allow",
+        "eb": false,
+        "first": ""
+      },
+      "B9R3_N3_let_then_root_kept": {
+        "rc": 1,
+        "actual": "reject",
+        "eb": true,
+        "first": "error[E-BORROW-CONFLICT]: 无法读取 `p.b`：它正被 `&mut p` 借用"
+      },
+      "B9R3_N5_root_first_kept": {
+        "rc": 1,
+        "actual": "reject",
+        "eb": true,
+        "first": "error[E-BORROW-CONFLICT]: 无法读取 `p.b`：它正被 `&mut p` 借用"
+      },
+      "B9R3_N6_then_w_r_a_kept": {
+        "rc": 1,
+        "actual": "reject",
+        "eb": true,
+        "first": "error[E-BORROW-CONFLICT]: 无法读取 `p.b`：它正被 `&mut p` 借用"
+      },
+      "B9R3_S7_regression": {
+        "rc": 0,
+        "actual": "allow",
+        "eb": false,
+        "first": ""
+      },
+      "B9R3_Arr_X3_fp_kept": {
+        "rc": 1,
+        "actual": "reject",
+        "eb": true,
+        "first": "error[E-BORROW-CONFLICT]: 不能把 `&mut` 引用（`a[…].r`）按值复制出来：会得到两个独占别名"
+      },
+      "B9R3_Arr_X4_fp_kept": {
+        "rc": 1,
+        "actual": "reject",
+        "eb": true,
+        "first": "error[E-BORROW-CONFLICT]: 不能把 `&mut` 引用（`a[…].r`）按值复制出来：会得到两个独占别名"
+      },
+      "B9R3_Vec_X3_nonfp_kept": {
+        "rc": 1,
+        "actual": "reject",
+        "eb": true,
+        "first": "error[E-BORROW-CONFLICT]: 不能把 `&mut` 引用（`v.ptr.*[…].r`）按值复制出来：会得到两个独占别名"
+      },
+      "B9R3_Vec_X4_nonfp_kept": {
+        "rc": 1,
+        "actual": "reject",
+        "eb": true,
+        "first": "error[E-BORROW-CONFLICT]: 不能把 `&mut` 引用（`v.ptr.*[…].r`）按值复制出来：会得到两个独占别名"
+      }
+    }
+  },
+  "diffs": {
+    "r2_16": [],
+    "r1_22": [],
+    "b8_171": [],
+    "b7_old55": [],
+    "b7_54": [],
+    "b7_66": []
+  },
+  "checks_passed": 38,
+  "checks_total": 38,
+  "violations": []
+}

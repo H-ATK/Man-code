@@ -1,0 +1,180 @@
+{
+  "schema": "man-verify-b9-r2-r3-p33b-p33c/v1",
+  "at": "2026-12-26T23:11:02+0800",
+  "task": "task-93 (verify-release; P33 B9 R1-R10; R2/R3 unit + IR-80; align independent task-92 P33b/P33c; R4-R10 pending)",
+  "status": "B9-R2 and B9-R3 independently verified. R2: S7/S7b/S7c R1 reject -> R2 allow; S7e/S7f R1 already allow (report correction); S7d/S7g reject; array X3/X4 FP -> R4+; Vec X3/X4 non-FP; R1->R2 diff only S7. R3: IR-80 [P0] OPEN independently reproduced: M4/N4/N8/P1/P2/P3/P4 R2 allow -> R3 reject (Rust E0503); M3/N2/N7/P5 allow; N3/N5/N6 reject; loop_uses_any conservative closure; no other new P0; array X3/X4 FP -> R4+; R2/R1 probes + B8 171 + B7 175 0 diff; R3 gate 862.9s/1864/CI 51964280244 success/backfill 1c54e2e1 verified; R2 gate 827.5s/1863/CI 51961728155 success/backfill e958ce17 verified; P33c pending; R4-R10 pending; no v51; no signoff/close",
+  "R2": {
+    "commit": "7fa90759",
+    "backfill": "e958ce17",
+    "backfill_files": 9,
+    "backfill_crates": 0,
+    "gate": "attempt1 PASS 22:32:33-22:46:24 (827.5s; 1863 passed/0 failed/6 ignored/146 lines; QEMU 8/8; PASSED; verify did not rerun)",
+    "ci": {
+      "run": 51961728155,
+      "head": "7fa90759",
+      "status": "completed/success",
+      "jobs": [
+        "linux-full",
+        "windows-latest",
+        "ubuntu-24.04-arm",
+        "ubuntu-latest"
+      ],
+      "only_ci": true,
+      "releases": 0
+    },
+    "borrow": "131/131 (23.10s rerun)",
+    "total": 1863,
+    "crates": "crates/l-borrow/src/check.rs +18; crates/lanc/tests/borrow_soundness.rs +46",
+    "fix_files": 12,
+    "probes": {
+      "count": 16,
+      "checks": "32/32 (B9R1/B9R2)",
+      "fixed": "S7 nested reborrow r2.b+p.b; S7b r2.b+q.b; S7c r3=&mut *r2; R1 reject -> R2 allow",
+      "already_allow": "S7e/S7f array nested reborrow R1 already allow (R2 report line over-broad; P33b correction; verify confirms)",
+      "rejects": "S7d/S7g reject; T1 reject; array X3/X4 FP reject -> R4+; Vec X3/X4 non-FP reject",
+      "regression": "R1 22 probes: 1 diff (B9R1_S7 nested reject->allow); B8 171 0 diff; B7 175 0 diff; R-12 11/11"
+    },
+    "rust": {
+      "total": 16,
+      "reject": 5,
+      "allow": 11,
+      "note": "S7d/S7g/T1 E0503; Vec X3 E0502/X4 E0499; S7/S7b/S7c/S7e/S7f allow; S4/S1/S2/S3 allow; array X3/X4 allow"
+    },
+    "r12": {
+      "fn_unsound_accept": 0,
+      "total": 11,
+      "all_correct": true,
+      "mismatch": 0,
+      "correct": 11,
+      "fp_false_reject": 0
+    },
+    "p33b_alignment": "P33b 36116c04 passed; S7/S7b/S7c fix; S7e/S7f R1 already allow (report correction); array X3/X4 -> R3+ (R3 did not fix; -> R4+); no new IR",
+    "closed": true
+  },
+  "R3": {
+    "commit": "b127669d",
+    "backfill": "1c54e2e1",
+    "backfill_files": 9,
+    "backfill_crates": 0,
+    "gate": "attempt1 PASS 22:54:59-23:09:26 (862.9s; 1864 passed/0 failed/6 ignored/146 lines; QEMU 8/8; PASSED; verify did not rerun)",
+    "ci": {
+      "run": 51964280244,
+      "head": "b127669d",
+      "status": "completed/success",
+      "jobs": [
+        "linux-full",
+        "windows-latest",
+        "ubuntu-24.04-arm",
+        "ubuntu-latest"
+      ],
+      "only_ci": true,
+      "releases": 0
+    },
+    "borrow": "132/132 (28.27s rerun)",
+    "total": 1864,
+    "crates": "crates/l-borrow/src/check.rs +125/-8; crates/lanc/tests/borrow_soundness.rs +53",
+    "fix_files": 12,
+    "probes": {
+      "count": 19,
+      "checks": "38/38 (B9R2/B9R3)",
+      "IR80": "M4 for w.r.b+p.b+i; N4 let x=w.r.b+p.b; N8 nested if; P1 f(w.r.b,p.b); P2 (w.r.b,p.b); P3 r=&mut *w.r; for r.b+p.b; P4 w.r.b+q.b: R2 allow -> R3 reject (Rust E0503) — IR-80 [P0] independently reproduced and conservatively closed in R3",
+      "allow_kept": "M3 for 0..w.r.b; N2 while body read+break; N7 while read+break; P5 range preheader r.b+p.b; S7 nested reborrow",
+      "reject_kept": "N3 let x=w.r.b then p.b; N5 root first; N6 then w.r.a; array X3/X4 FP; Vec X3/X4 non-FP",
+      "regression": "R2 16 probes 0 diff; R1 22 probes 0 diff; B8 171 0 diff; B7 175 0 diff; R-12 11/11"
+    },
+    "rust": {
+      "total": 19,
+      "reject": 12,
+      "allow": 7,
+      "note": "M4/N4/N8/P1/P2/P3/P4 E0503; N3/N5/N6 E0503; Vec X3 E0502/X4 E0499; M3/N2/N7/P5 allow; S7 allow; array X3/X4 allow"
+    },
+    "r12": {
+      "fn_unsound_accept": 0,
+      "total": 11,
+      "all_correct": true,
+      "mismatch": 0,
+      "correct": 11,
+      "fp_false_reject": 0
+    },
+    "p33c_alignment": "P33c pending at check; verify independently reproduces IR-80 and conservative closure",
+    "closed": true
+  },
+  "IR80": {
+    "status": "OPEN [P0] per D238 (c68500cb); v50 80/OPEN 8 (P0 4: IR-01/02/03/80; P2 4; closed 64; P0 42/38); R3 conservative closure with loop_uses_any; not closed; R4+ root resolution; no v51",
+    "independent_reproduction": {
+      "M4": "R2 allow -> R3 reject; Rust E0503",
+      "N4": "allow -> reject; E0503",
+      "N8": "allow -> reject; E0503",
+      "P1": "allow -> reject; E0503",
+      "P2": "allow -> reject; E0503",
+      "P3": "allow -> reject; E0503",
+      "P4": "allow -> reject; E0503"
+    },
+    "allow_kept": [
+      "M3",
+      "N2",
+      "N7",
+      "P5"
+    ],
+    "reject_kept": [
+      "N3",
+      "N5",
+      "N6"
+    ],
+    "gating": "loop_uses_any reachability back-edge conservative closure; break no back-edge and range preheader remain allow (Rust-aligned); array X3/X4 FP -> R4+; Vec X3/X4 non-FP",
+    "note": "B9-R3 has no other new P0; IR-78/IR-79 remain CLOSED_BY_REVIEW; IR-80 remains OPEN; R4+ root resolution; not closed/not signoff"
+  },
+  "v50": {
+    "findings": 80,
+    "open": 8,
+    "open_p0": [
+      "IR-01",
+      "IR-02",
+      "IR-03",
+      "IR-80"
+    ],
+    "open_p2": [
+      "IR-28",
+      "IR-29",
+      "IR-35",
+      "IR-38"
+    ],
+    "closed": 64,
+    "p0_closed": "42/38",
+    "b8_archived": "29/40",
+    "b9": "3/40",
+    "v51": "not predicted"
+  },
+  "p33_batch": "B9-R1/R2/R3 verified; R4-R10 pending; P33c pending; no v51",
+  "verdict": {
+    "r2": "PASS (nested reborrow field-reborrow FP fix; S7e/S7f correction; no new IR)",
+    "r3": "IR-80 [P0] independently reproduced; conservative closure verified; no other new IR; IR-80 OPEN",
+    "p33_batch": "R1-R3 done; R4-R10 pending",
+    "v50": "80/OPEN 8 (P0 4); v51 not predicted",
+    "signoff": false
+  },
+  "evidence": {
+    "docs": [
+      "docs/l9.5/verify-b9-r2-r3-2026-12-26.{md,json}",
+      "docs/l9.5/verify-b9-r2-matrix-raw.json",
+      "docs/l9.5/verify-b9-r2-rust-results.json",
+      "docs/l9.5/verify-b9-r2-r12.json",
+      "docs/l9.5/verify-b9-r3-matrix-raw.json",
+      "docs/l9.5/verify-b9-r3-rust-results.json",
+      "docs/l9.5/verify-b9-r3-r12.json"
+    ],
+    "scripts": [
+      "scripts/verify-b9-r2-*",
+      "scripts/verify-b9-r3-*"
+    ],
+    "archive": "Man大文件/b9-r2-verify-2026-12-26/ + b9-r3-verify-2026-12-26/"
+  },
+  "limits": [
+    "R2/R3 only; R4-R10 pending; array X3/X4 FP not fixed in R3 (R4+ candidate); IR-80 OPEN (R3 conservative closure); P33c pending; no gate rerun; single-run/non-fuzz; no signoff/close; no v51"
+  ],
+  "pending": [
+    "IR-80 OPEN P0 (R3 conservative closure verified); R4+ root resolution; array X3/X4 FP -> R4+; R4-R10 pending; P33c pending",
+    "B9-R4 WIP (not started at check); do not touch WIP/lock",
+    "v50 unchanged (80/OPEN 8; P0 42/38); B9 3/40; B8 archived 29/40; C+4 frozen/C+5=A; no release/P0 no waiver/L2"
+  ]
+}
