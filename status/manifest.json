@@ -1,6 +1,6 @@
 {
   "stage": "**工作中（D249；goal active/armed 自动续跑 B9 R1–R40）**；**B9 8/40（B9-R8 收口 `7910c7d4`/回填 `e14aa219`；门 773.0s/1869；CI `51977521469` success；borrow 137；P33h `a3b1eb37`；verify `1711b54c`；**B9-R9 WIP** array dynamic index args）**；**v55：82/OPEN 7（P0 3：IR-01/02/03；P2 4；closed 67；P0 44/41）**；**RB4 动态下标 FP 收口（R8）；D13 字段读下标 FP→B9-R9+；Vec X3/X4 非 FP；R7 RB4 探针更正**；**B8 归档 29/40（P32 归档完成 R22–R29；R30–R31 未跑）**；**P33=B9 R1–R10**（R1–R8 复核/verify；R9–R10 待）；docs task-97；repair 待命；C+4 冻结/C+5=A；GAP-35 OPEN；无发布/P0 不 waiver/L2；Gate-L 未过；1.0 未完成",
-  "updated_at": "2026-12-27T01:15:00+08:00",
+  "updated_at": "2026-12-27T01:20:00+08:00",
   "tests": 1869,
   "commit": "c5f02341",
   "release_status": "NO_RELEASED_VERSION（尚无任何已发布版本；当前开发主线=未来 1.0 本体；1.0 = Gate-L + 其余设计清单项（服务器线已删除 D108；其余无排除项；Xtensa Tier3 不入 must；D112 默认应用/白名单入 1.0；自研浏览器为后续新项、非既有清单排除）；1.0 是未来目标版本/内部验收名；Gate-L 未过；发布由用户决定）",
@@ -131,7 +131,7 @@
     "docs_r21_r24": "task-87 1c62c5d4; PAUSED D233; next batch R29 closure/verify/P32 pause note after resume; tutorial unchanged",
     "p33_independent": "task-92 in_progress; P33a R1..P33h R8 reviewed (a3b1eb37); P33h full rescan boundary recorded; R9-R10 pending; no v56",
     "p33_verify": "task-93 in_progress; B9-R1..R8 verified (R8 1711b54c); R9-R10 pending; no v56",
-    "docs_b9": "task-96 completed (19001931); task-97 pending/claiming: B9-R8/P33h/D13/R9 sync; wait window; no v56"
+    "docs_b9": "task-97 completed (6951c7e6); task-98 pending/claiming: B9-R9/D13/P33i/R10 sync; wait window; no v56"
   },
   "b7": {
     "status": "B7 archived 29/40 (R30-R40 not run); R1-R29 closed; P30 (R24-R29) closed; IR-68..72 CLOSED_BY_REVIEW; v44 72/OPEN 7 (P0 3; P2 4); B8 21/40 (R1-R21), R22 resumed; P31 B8 R1-R21; no v45; no release/P0 waiver/L2",
@@ -1048,5 +1048,8 @@
     "verify": "1711b54c; 38/38; Rust 18=10 reject+8 allow; D13 FP -> R9+; R7 RB4 probe note correction; 0 diff",
     "p33h": "a3b1eb37 passed; no new IR; RB4 closed; D13 -> R9+; full rescan boundary recorded; 0 diff=verify",
     "v55": "unchanged; no v56"
+  },
+  "d250": {
+    "docs": "task-97 6951c7e6 completed (17 files docs-only); task-98 created; R9 WIP; B9 8/40; v55; no v56"
   }
 }
