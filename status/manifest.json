@@ -1,6 +1,6 @@
 {
-  "stage": "**工作中（D268；goal active/armed 自动续跑 B9 R1–R40）**；**B9 17/40（B9-R17 收口 `7b9c9458`/回填 `525485c7`；门 771.4s/1879；CI `52007057496` success 4/4；borrow 147；P34g `5a9f3712`；verify R16/R17 待；**B9-R18 WIP** deep sibling）**；**v55：82/OPEN 7（P0 3：IR-01/02/03；P2 4；closed 67；P0 44/41）**；**R17 字段引用链兄弟区 `&mut` 放行（同字段/同元素/跨索引/借根仍拒；B7-R3 容器整体借用保持）；本轮未发现新 FP；无新 IR/FN**；**P34=B9 R11–R20（R11–R17 收口；P34a–P34g 入库；R18–R20 待）**；**B8 归档 29/40（P32 归档 R22–R29；task-90/91 完成）**；docs task-103；repair 待命；C+4 冻结/C+5=A；GAP-35 OPEN；无发布/P0 不 waiver/L2；Gate-L NOT PASSED；1.0 未完成",
-  "updated_at": "2026-12-27T05:28:14+08:00",
+  "stage": "**工作中（D269；goal active/armed 自动续跑 B9 R1–R40）**；**B9 18/40（B9-R18 收口 `a4a37aea`/回填 `ae57ff22`；门 800.9s/1880；CI `52009625686` success 4/4；borrow 148；P34h `a220f38e`；verify R16/R17/R18 待；**B9-R19 WIP** post-index sibling）**；**v55：82/OPEN 7（P0 3：IR-01/02/03；P2 4；closed 67；P0 44/41）**；**R18 嵌套结构兄弟字段放行（同字段/同元素/跨索引/借根仍拒；B7-R3 容器整体借用保持）；本轮未发现新 FP；无新 IR/FN；Rust 对照探针初版 p3 复用致 E0499 已更正**；**P34=B9 R11–R20（R11–R18 收口；P34a–P34h 入库；R19–R20 待）**；**B8 归档 29/40（P32 归档 R22–R29；task-90/91 完成）**；docs task-104；repair 待命；C+4 冻结/C+5=A；GAP-35 OPEN；无发布/P0 不 waiver/L2；Gate-L NOT PASSED；1.0 未完成",
+  "updated_at": "2026-12-27T05:40:00+08:00",
   "tests": 1880,
   "commit": "c5f02341",
   "release_status": "NO_RELEASED_VERSION（尚无任何已发布版本；当前开发主线=未来 1.0 本体；1.0 = Gate-L + 其余设计清单项（服务器线已删除 D108；其余无排除项；Xtensa Tier3 不入 must；D112 默认应用/白名单入 1.0；自研浏览器为后续新项、非既有清单排除）；1.0 是未来目标版本/内部验收名；Gate-L 未过；发布由用户决定）",
@@ -132,8 +132,8 @@
     "p33_independent": "task-92 completed (P33 B9 R1-R10 reviewed; P33j+final 965e2fb8); P34 task-99 pending (B9 R11-R20)",
     "p33_verify": "task-93 completed (P33 B9 R1-R10 verify; final 6a0d9dcd 10/10 PASS); P34 task-100 pending (B9 R11-R20)",
     "docs_b9": "task-101 completed (47578efd); task-102 pending/claiming: B9-R13 CI rerun/P34c/R14 sync; wait window; no v56",
-    "p34_independent": "task-99 in_progress; P34a R11 ... P34f R16 (4e0f1542), P34g R17 (5a9f3712) in origin; R18-R20 pending; no v56",
-    "p34_verify": "task-100 in_progress; B9-R11-R15 verified; R16/R17 verify pending; R18-R20 pending; no v56"
+    "p34_independent": "task-99 in_progress; P34a R11 ... P34g R17, P34h R18 (a220f38e) in origin; R19-R20 pending; no v56",
+    "p34_verify": "task-100 in_progress; B9-R11-R15 verified; R16/R17/R18 verify pending; R19-R20 pending; no v56"
   },
   "b7": {
     "status": "B7 archived 29/40 (R30-R40 not run); R1-R29 closed; P30 (R24-R29) closed; IR-68..72 CLOSED_BY_REVIEW; v44 72/OPEN 7 (P0 3; P2 4); B8 21/40 (R1-R21), R22 resumed; P31 B8 R1-R21; no v45; no release/P0 waiver/L2",
@@ -871,7 +871,7 @@
     "rounds_done": 18,
     "rounds_total": 40,
     "current_round": 19,
-    "state": "B9-R18 closed (gate 800.9s/1880; CI 52009625686 success 4/4 attempt1; backfill a4a37aea; P34=B9 R11-R20 R11-R18 done; P33 archived 10/10 PASS): nested sibling fields (recv_first -> recv_segs; sibling full-segment compare; origin_disjoint full-segment compare new.path vs fd.origin; first differing both Field different -> disjoint) -> sa.inner.arr[0].r.bump(sa.inner.w.r.b)/add_mut(&mut *sa.inner.w.r)/reverse/arr2 fixed -> allow; same-field/same-element/cross-index/borrowed-root reject; B7-R3 container borrows stay reject; no new IR; borrow 148; tests 1880; unreviewed; IR-78/79/80/81/82 CLOSED_BY_REVIEW; v55 82/OPEN 7 (P0 3; P2 4; closed 67; P0 44/41); B9 18/40; B8/P32 archived R22-R29",
+    "state": "B9-R18 closed 18/40 (a4a37aea/backfill ae57ff22; gate 800.9s/1880; CI 52009625686 success 4/4 attempt1; borrow 148; tests 1880; nested struct sibling fields allowed (sa.inner.arr vs sa.inner.w / arr2); same-field/same-element/cross-index/borrow-root still reject; B7-R3 container preserved; no new FP/IR/FN); B9-R19 WIP (post-index sibling); R20-R40 pending; P34 R11-R20 (P34h a220f38e in; verify R16/R17/R18 pending); v55; no v56; auto-continue active",
     "started_at": "2026-12-26T21:1x+08:00",
     "r1": {
       "commit": "f2b1c0c0",
@@ -1075,16 +1075,14 @@
     },
     "r18": {
       "commit": "a4a37aea",
-      "kind": "nested sibling fields: sa.inner.arr[0].r vs sa.inner.w.r read/&mut and reverse/arr2 fixed -> allow; same-field/same-element/cross-index/borrowed-root reject; B7-R3 container borrows stay reject; no new IR",
-      "fix": "l-mir lower.rs recv_first -> recv_segs + sibling full-segment compare; l-borrow check.rs origin_disjoint full-segment compare new.path vs fd.origin",
-      "test": "nested_sibling_field_deep_allowed (7 allow + 5 reject)",
+      "backfill": "ae57ff22",
+      "fix": "nested struct sibling fields allowed (inner.arr vs inner.w read/&mut both directions; inner.arr vs inner.arr2); same-field/same-element/cross-index/borrow-root still reject; B7-R3 container preserved; no new FP; initial Rust probe reused p3 -> E0499, corrected to independent field refs (probe error not R18 evidence)",
+      "gate": "800.9s/1880/0/6/146+QEMU 8/8",
+      "ci": "52009625686 success 4/4 attempt1",
       "borrow": 148,
       "tests": 1880,
-      "gate": "800.9s/1880/0/6/146+QEMU 8/8; TOTAL 34/0; PASS; contract-all warn=2 (0 fail; not R18 code); evidence OK; orphan 0; open HEAD a4a37aea; no commits during gate",
-      "ci": "a4a37aea run 52009625686 success (4/4; attempt1; ci only)",
-      "review": "not independently reviewed; P34 R11-R20 review pending",
-      "notes": "same-field/same-element/cross-index/borrowed-root reject; B7-R3 container borrows stay reject; no new FP found; no new P0",
-      "backfill": "same commit (gate+CI close) + later close commit"
+      "new_ir": "none",
+      "review": "P34h a220f38e in (R18 passed; no new FN/IR; full rescan boundary); verify R16/R17/R18 pending"
     }
   },
   "goal": {
@@ -1261,6 +1259,11 @@
   "d268": {
     "r17": "closed 7b9c9458/backfill 525485c7; gate 771.4s/1879; CI 52007057496 success 4/4; borrow 147; tests 1879; field reference chain sibling-region &mut allowed; no new FP/IR/FN; B9 17/40; R18 WIP",
     "p34g": "5a9f3712 in origin; R17 passed; no new FN/IR; full rescan boundary; verify R16/R17 pending",
+    "v55": "unchanged; no v56"
+  },
+  "d269": {
+    "r18": "closed a4a37aea/backfill ae57ff22; gate 800.9s/1880; CI 52009625686 success 4/4; borrow 148; tests 1880; nested sibling fields allowed; no new FP/IR/FN; B9 18/40; R19 WIP",
+    "p34h": "a220f38e in origin; R18 passed; no new FN/IR; full rescan boundary; verify R16/R17/R18 pending",
     "v55": "unchanged; no v56"
   }
 }
