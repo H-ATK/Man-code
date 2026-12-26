@@ -1,0 +1,126 @@
+{
+  "B9R15_arr_mut_arr2_0_allow": {
+    "rc": 0,
+    "codes": [],
+    "first_error": ""
+  },
+  "B9R15_arr_mut_arr2_1_allow": {
+    "rc": 0,
+    "codes": [],
+    "first_error": ""
+  },
+  "B9R15_arr_mut_arr2_s_allow": {
+    "rc": 0,
+    "codes": [],
+    "first_error": ""
+  },
+  "B9R15_arr1_mut_arr2_allow": {
+    "rc": 0,
+    "codes": [],
+    "first_error": ""
+  },
+  "B9R15_arr2_mut_arr_allow": {
+    "rc": 0,
+    "codes": [],
+    "first_error": ""
+  },
+  "B9R15_cross_array_read_allow": {
+    "rc": 0,
+    "codes": [],
+    "first_error": ""
+  },
+  "B9R15_sib_read_allow": {
+    "rc": 0,
+    "codes": [],
+    "first_error": ""
+  },
+  "B9R15_self_read_allow": {
+    "rc": 0,
+    "codes": [],
+    "first_error": ""
+  },
+  "B9R15_other_idx_read_allow": {
+    "rc": 0,
+    "codes": [],
+    "first_error": ""
+  },
+  "B9R15_w_read_arr_allow": {
+    "rc": 0,
+    "codes": [],
+    "first_error": ""
+  },
+  "B9R15_mut_self_kept": {
+    "rc": 1,
+    "codes": [
+      "E0499"
+    ],
+    "first_error": "error[E0499]: cannot borrow `*sa.arr[_].r` as mutable more than once at a time"
+  },
+  "B9R15_mut_other_idx_kept": {
+    "rc": 1,
+    "codes": [
+      "E0499"
+    ],
+    "first_error": "error[E0499]: cannot borrow `*sa.arr[_].r` as mutable more than once at a time"
+  },
+  "B9R15_arr2_cross_kept": {
+    "rc": 1,
+    "codes": [
+      "E0499"
+    ],
+    "first_error": "error[E0499]: cannot borrow `*sa.arr2[_].r` as mutable more than once at a time"
+  },
+  "B9R15_root_p_kept": {
+    "rc": 1,
+    "codes": [
+      "E0503"
+    ],
+    "first_error": "error[E0503]: cannot use `p.b` because it was mutably borrowed"
+  },
+  "B9R15_mut_p_kept": {
+    "rc": 1,
+    "codes": [
+      "E0499"
+    ],
+    "first_error": "error[E0499]: cannot borrow `p` as mutable more than once at a time"
+  },
+  "B9R15_mut_p3_kept": {
+    "rc": 1,
+    "codes": [
+      "E0499"
+    ],
+    "first_error": "error[E0499]: cannot borrow `p3` as mutable more than once at a time"
+  },
+  "B9R15_w_root_p3_kept": {
+    "rc": 1,
+    "codes": [
+      "E0503"
+    ],
+    "first_error": "error[E0503]: cannot use `p3.b` because it was mutably borrowed"
+  },
+  "B9R15_F_w_mut_arr_fp_kept": {
+    "rc": 0,
+    "codes": [],
+    "first_error": ""
+  },
+  "B9R15_F_vec_dead_mut_fp_kept": {
+    "rc": 0,
+    "codes": [],
+    "first_error": ""
+  },
+  "B9R15_F_vec_loop_mut_fp_kept": {
+    "rc": 0,
+    "codes": [],
+    "first_error": ""
+  },
+  "B9R15_vec_live_shared_allow": {
+    "rc": 0,
+    "codes": [],
+    "first_error": ""
+  },
+  "B9R15_array_live_shared_allow": {
+    "rc": 0,
+    "codes": [],
+    "first_error": ""
+  }
+}

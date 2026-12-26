@@ -1,0 +1,134 @@
+[
+  {
+    "name": "B9R15_arr_mut_arr2_0_allow",
+    "round": "B9R15",
+    "kind": "allow_fix",
+    "role": "R14 FP closed: sa.arr[0].r.add_mut(&mut *sa.arr2[0].r) R14 reject -> R15 allow"
+  },
+  {
+    "name": "B9R15_arr_mut_arr2_1_allow",
+    "round": "B9R15",
+    "kind": "allow_fix",
+    "role": "R14 FP closed: sa.arr[0].r.add_mut(&mut *sa.arr2[1].r) R14 reject -> R15 allow"
+  },
+  {
+    "name": "B9R15_arr_mut_arr2_s_allow",
+    "round": "B9R15",
+    "kind": "allow",
+    "role": "R14 already allow (r vs s different field); R15 keep allow: sa.arr[0].r.add_mut(&mut *sa.arr2[0].s)"
+  },
+  {
+    "name": "B9R15_arr1_mut_arr2_allow",
+    "round": "B9R15",
+    "kind": "allow_fix",
+    "role": "R14 FP closed: sa.arr[1].r.add_mut(&mut *sa.arr2[0].r) R14 reject -> R15 allow"
+  },
+  {
+    "name": "B9R15_arr2_mut_arr_allow",
+    "round": "B9R15",
+    "kind": "allow_fix",
+    "role": "R14 FP closed: sa.arr2[0].r.add_mut(&mut *sa.arr[0].r) R14 reject -> R15 allow"
+  },
+  {
+    "name": "B9R15_cross_array_read_allow",
+    "round": "B9R15",
+    "kind": "allow",
+    "role": "keep allow: sa.arr[0].r.bump(sa.arr2[0].r.b)"
+  },
+  {
+    "name": "B9R15_sib_read_allow",
+    "round": "B9R15",
+    "kind": "allow",
+    "role": "R14 keep allow: sa.arr[0].r.bump(sa.w.r.b)"
+  },
+  {
+    "name": "B9R15_self_read_allow",
+    "round": "B9R15",
+    "kind": "allow",
+    "role": "keep allow: sa.arr[0].r.bump(sa.arr[0].r.b+1)"
+  },
+  {
+    "name": "B9R15_other_idx_read_allow",
+    "round": "B9R15",
+    "kind": "allow",
+    "role": "keep allow: sa.arr[0].r.bump(sa.arr[1].r.b)"
+  },
+  {
+    "name": "B9R15_w_read_arr_allow",
+    "round": "B9R15",
+    "kind": "allow",
+    "role": "keep allow: sa.w.r.bump(sa.arr[0].r.b)"
+  },
+  {
+    "name": "B9R15_mut_self_kept",
+    "round": "B9R15",
+    "kind": "reject_kept",
+    "role": "same element kept: sa.arr[0].r.add_mut(&mut *sa.arr[0].r) (E0499)"
+  },
+  {
+    "name": "B9R15_mut_other_idx_kept",
+    "round": "B9R15",
+    "kind": "reject_kept",
+    "role": "cross-index same field kept: sa.arr[0].r.add_mut(&mut *sa.arr[1].r) (E0499)"
+  },
+  {
+    "name": "B9R15_arr2_cross_kept",
+    "round": "B9R15",
+    "kind": "reject_kept",
+    "role": "arr2 cross-index same field kept: sa.arr2[0].r.add_mut(&mut *sa.arr2[1].r) (E0499)"
+  },
+  {
+    "name": "B9R15_root_p_kept",
+    "round": "B9R15",
+    "kind": "reject_kept",
+    "role": "root p kept: sa.arr[0].r.bump(p.b) (E0503)"
+  },
+  {
+    "name": "B9R15_mut_p_kept",
+    "round": "B9R15",
+    "kind": "reject_kept",
+    "role": "mut p kept: sa.arr[0].r.add_mut(&mut p) (E0499)"
+  },
+  {
+    "name": "B9R15_mut_p3_kept",
+    "round": "B9R15",
+    "kind": "reject_kept",
+    "role": "mut p3 kept: sa.arr[0].r.add_mut(&mut p3) (E0499)"
+  },
+  {
+    "name": "B9R15_w_root_p3_kept",
+    "round": "B9R15",
+    "kind": "reject_kept",
+    "role": "w root p3 kept: sa.w.r.bump(p3.b) (E0503)"
+  },
+  {
+    "name": "B9R15_F_w_mut_arr_fp_kept",
+    "round": "B9R15",
+    "kind": "reject_kept",
+    "role": "R14 FP kept: sa.w.r.add_mut(&mut *sa.arr[0].r) reject (Rust allow; R16+)"
+  },
+  {
+    "name": "B9R15_F_vec_dead_mut_fp_kept",
+    "round": "B9R15",
+    "kind": "reject_kept",
+    "role": "R13 FP kept: Vec dead mut holder o=W(&mut p); v unrelated; v[0].r.bump(p.b) reject (Rust allow; R16+)"
+  },
+  {
+    "name": "B9R15_F_vec_loop_mut_fp_kept",
+    "round": "B9R15",
+    "kind": "reject_kept",
+    "role": "R13 FP kept: Vec loop mut holder o=W(&mut p); for { v[0].r.bump(p.b) } reject (Rust allow; R16+)"
+  },
+  {
+    "name": "B9R15_vec_live_shared_allow",
+    "round": "B9R15",
+    "kind": "allow",
+    "role": "R13 keep allow: let x=&o; v[0].r.bump(o.i); let y=x.i"
+  },
+  {
+    "name": "B9R15_array_live_shared_allow",
+    "round": "B9R15",
+    "kind": "allow",
+    "role": "R12 keep allow: let x=&o; a[0].r.bump(o.i); let y=x.i"
+  }
+]
