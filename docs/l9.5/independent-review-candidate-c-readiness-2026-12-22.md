@@ -753,3 +753,6 @@
 ### P34g 更新（B9-R17 通过；字段引用链兄弟区 &mut 放行；B9 17/40；R18–R20 待；v55）
 - **B9-R17 复核通过**：字段引用链兄弟区 `&mut` 放行（同字段/同元素/跨索引/借根仍拒；B7-R3 容器整体借用保持）；本轮未发现新 FP；无新 IR；测试 1879；borrow 147；门 771.4s/1879；CI `52007057496` success 4/4 attempt1；verify 待；R-12 11/11。
 - **v55 保持**：82/CLOSED_BY_REVIEW 66/CWL 1/FIXED 4/PARTIAL 4/OPEN 7（P0 3；P2 4；P1 0）；closed 67；P0 44/41；B9 17/40；B8 归档 29/40；P32 归档 `91d2d834`/verify `f1df908c`；task-90 完成；R18 WIP；R19–R20 待；不预判 v56；C+4 冻结/D178；C+5=A；D193–D267；教程 v0.3.2；verify task-100/101；docs task-102；R20 HOLD；无发布/P0/L2；task-99 in_progress。
+### P34h 更新（B9-R18 通过；嵌套兄弟字段放行；B9 18/40；R19–R20 待；v55）
+- **B9-R18 复核通过**：嵌套结构兄弟字段放行；本轮未发现新 FP；无新 IR；测试 1880；borrow 148；门 800.9s/1880；CI `52009625686` success 4/4 attempt1；verify 待；R-12 11/11。
+- **v55 保持**：82/CLOSED_BY_REVIEW 66/CWL 1/FIXED 4/PARTIAL 4/OPEN 7（P0 3；P2 4；P1 0）；closed 67；P0 44/41；B9 18/40；B8 归档 29/40；P32 归档 `91d2d834`/verify `f1df908c`；task-90 完成；R19 WIP；R20 待；不预判 v56；C+4 冻结/D178；C+5=A；D193–D269；教程 v0.3.2；verify task-100/101；docs task-102/103；R20 HOLD；无发布/P0/L2；task-99 in_progress。

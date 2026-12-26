@@ -700,3 +700,6 @@
 ### P34g 更新（B9-R17 通过；B9 17/40；R18–R20 待；P34 终稿待 R20；v55；不预判 v56）
 - **B9-R17 通过**：字段引用链兄弟区 `&mut` FP 收口；本轮未发现新 FP；无新 IR；R-12/回归/CI/回填/范围；verify 待；R18 WIP 未碰；R19–R20 待；P34 批次至 R17。
 - **状态**：v55 82/OPEN 7（P0 3；P2 4）；closed 67；P0 44/41；B9 17/40；B8 归档 29/40；P32 归档 `91d2d834`/verify `f1df908c`（task-90 完成）；B7 归档 29/40；不预判 v56；C+4 冻结/D178；C+5=A；D193–D267；教程 v0.3.2；verify task-100/101（R17 verify 待）；docs task-102；R20 HOLD；无发布/P0/L2；task-99 in_progress；**待 B9-R18–R20 到齐 → P34 终稿（新 IR 候选先报 Lead）**。
+### P34h 更新（B9-R18 通过；B9 18/40；R19–R20 待；P34 终稿待 R20；v55；不预判 v56）
+- **B9-R18 通过**：嵌套结构兄弟字段 FP 收口；本轮未发现新 FP；无新 IR；R-12/回归/CI/回填/范围；verify 待；R19 WIP 未碰；R20 待；P34 批次至 R18。
+- **状态**：v55 82/OPEN 7（P0 3；P2 4）；closed 67；P0 44/41；B9 18/40；B8 归档 29/40；P32 归档 `91d2d834`/verify `f1df908c`（task-90 完成）；B7 归档 29/40；不预判 v56；C+4 冻结/D178；C+5=A；D193–D269；教程 v0.3.2；verify task-100/101（R18 verify 待）；docs task-102/103；R20 HOLD；无发布/P0/L2；task-99 in_progress；**待 B9-R19–R20 到齐 → P34 终稿（新 IR 候选先报 Lead）**。
