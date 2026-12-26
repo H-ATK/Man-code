@@ -6848,3 +6848,49 @@ fn reborrow_local_other_root_ancestor_allowed() {
     rej("b9r1_tuple_other_root_then_w_s_rejected", &mk("    let r: &mut P91 = &mut *w.r\n    let t: (i64, i64) = (r.b, q.b)\n    let y: i64 = w.s.b\n    return t.0 + t.1 + y\n"));
     rej("b9r1_call_other_root_then_w_s_rejected", &mk("    let r: &mut P91 = &mut *w.r\n    let x: i64 = f91(r.b, q.b)\n    let y: i64 = w.s.b\n    return x + y\n"));
 }
+
+// ---------------------------------------------------------------- B9-R2：嵌套重借用 `r2 = &mut *r`（B7-R3 字段重借用豁免；B9-R1 边界 FP）
+/// B9-R2（B9 第二轮；基线 B9-R1 `f2b1c0c0`；rustc 1.100.1 对照）：`let r = &mut *w.r; let r2 = &mut *r;`——
+/// lowering 把 `*r` 内联为 `w.r.*`（new.root=w、new.path=[Field r, Deref]）；B7-R3「容器整体借用 vs 元素借用」
+/// 检查见 w 的 root p 事实 + r 的 root p 事实（ancestors 首 w）→ 误判「无法借用 w」→ 拒（FP）；
+/// 实际是**续借同一字段引用**（w.r 的 p），不是借容器 w 整体 → 允：S7 `r2.b+p.b`、S7b `r2.b+q.b`、S7c `r3=&mut *r2; r3.b+p.b`、
+/// S7e/S7f 数组元素嵌套重借用 `r=&mut *a[0].r; r2=&mut *r; r2.b+p.b/q.b`（rustc 允）。
+/// 修（`check.rs` B7-R3 检查）：若 new.path == [Field f, Deref] 且存在 holder==new.root、同 root、holder_path==[Field f]
+/// 的事实 → 视为同一字段引用续借（`field_reborrow`）→ 不按容器借用拒。
+/// 保持拒（rustc 拒）：S7d `r2.b+p.b; let y=r.a`（r 后续仍用；E0503）；S7g `r2.b+p.b; let y=w.s.b`（w 后续仍用；E0503）；
+/// B7-R3 容器整体借用（`&mut *sv`/`&mut sv` 与元素借用）保持拒（B7 回归）。
+/// 边界：仅 [Field f, Deref] 同字段续借豁免；容器整体借用仍拒；r/w 后续仍用仍拒；array X3/X4 仍 FP→B9-R3+；
+/// Vec X3/X4 非 FP；Z3/Z4 已允；IR-78/IR-79 CLOSED_BY_REVIEW（不重开）。
+#[test]
+fn nested_reborrow_field_reborrow_allowed() {
+    let rej = |name: &str, src: &str| {
+        let s = format!("{HEADER}\n{src}");
+        let (ok, err) = check(name, &s);
+        assert!(!ok, "[{name}] 应被拒绝：\n{s}");
+        assert!(
+            err.contains("E-BORROW-CONFLICT"),
+            "[{name}] 应含 E-BORROW-CONFLICT：{err}"
+        );
+    };
+    let acc = |name: &str, src: &str| {
+        let s = format!("{HEADER}\n{src}");
+        let (ok, err) = check(name, &s);
+        assert!(ok, "[{name}] 不应被拒绝：{err}\n{s}");
+    };
+    let st = "struct P92 {\n    a: i64,\n    b: i64\n}\nstruct W92 {\n    r: &mut P92,\n    s: &mut P92\n}\n";
+    let mk = |body: &str| {
+        format!("{st}fn main() i64 {{\n    let mut p: P92 = P92(1i64, 2i64)\n    let mut q: P92 = P92(3i64, 4i64)\n    let w: W92 = W92(&mut p, &mut q)\n{body}}}\n")
+    };
+    let mka = |body: &str| {
+        format!("{st}fn main() i64 {{\n    let mut p: P92 = P92(1i64, 2i64)\n    let mut q: P92 = P92(3i64, 4i64)\n    let a: [W92; 1] = [W92(&mut p, &mut q)]\n{body}}}\n")
+    };
+    // 允：S7；S7b；S7c；S7e；S7f
+    acc("b9r2_nested_reborrow_root_allowed", &mk("    let r: &mut P92 = &mut *w.r\n    let r2: &mut P92 = &mut *r\n    let x: i64 = r2.b + p.b\n    return x\n"));
+    acc("b9r2_nested_reborrow_other_root_allowed", &mk("    let r: &mut P92 = &mut *w.r\n    let r2: &mut P92 = &mut *r\n    let x: i64 = r2.b + q.b\n    return x\n"));
+    acc("b9r2_triple_nested_reborrow_allowed", &mk("    let r: &mut P92 = &mut *w.r\n    let r2: &mut P92 = &mut *r\n    let r3: &mut P92 = &mut *r2\n    let x: i64 = r3.b + p.b\n    return x\n"));
+    acc("b9r2_array_nested_reborrow_root_allowed", &mka("    let r: &mut P92 = &mut *a[0].r\n    let r2: &mut P92 = &mut *r\n    let x: i64 = r2.b + p.b\n    return x\n"));
+    acc("b9r2_array_nested_reborrow_other_root_allowed", &mka("    let r: &mut P92 = &mut *a[0].r\n    let r2: &mut P92 = &mut *r\n    let x: i64 = r2.b + q.b\n    return x\n"));
+    // 拒：S7d；S7g
+    rej("b9r2_nested_then_r_used_rejected", &mk("    let r: &mut P92 = &mut *w.r\n    let r2: &mut P92 = &mut *r\n    let x: i64 = r2.b + p.b\n    let y: i64 = r.a\n    return x + y\n"));
+    rej("b9r2_nested_then_w_used_rejected", &mk("    let r: &mut P92 = &mut *w.r\n    let r2: &mut P92 = &mut *r\n    let x: i64 = r2.b + p.b\n    let y: i64 = w.s.b\n    return x + y\n"));
+}

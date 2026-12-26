@@ -159,21 +159,30 @@
 - **回归**：`crates/lanc/tests/const_array_len.rs`（17 负例）、`crates/lanc/tests/const_len_expr.rs`（表达式正例 + 22 负例）、`l-types` 单测、`const_eval_ops.rs`/`const_eval_float_cast.rs`（共享语义）、`grammar_contract`（G-S-27..30）。
 - **证据**：`docs/l9.5/gl-11a-const-array-len-2026-12-19.md`、`docs/l9.5/gl-11a-const-len-expr-2026-12-19.md`、21 §253/§254。
 
+## P-254（B9-R2，嵌套重借用 `r2 = &mut *r`——B7-R3 字段续借豁免；不新增 IR）
+- **FP 修复（Rust 允、旧拒）**：`let r = &mut *w.r; let r2 = &mut *r`——lowering 把 `*r` 内联为 `w.r.*`（new.root=w、new.path=`[Field r, Deref]`）；B7-R3「容器整体借用 vs 元素借用」检查见 w 的 root p 事实 + r 的 root p 事实（ancestors 首 w）→ 误报 `无法借用 w` → 拒（FP）；实际是**续借同一字段引用**（w.r 的 p）→ rustc 允：S7 `r2.b+p.b`、S7b `r2.b+q.b`、S7c `r3=&mut *r2; r3.b+p.b`、S7e/S7f 数组元素嵌套 `r=&mut *a[0].r; r2=&mut *r; r2.b+p.b/q.b`。
+- **修（`check.rs` B7-R3 检查）**：冲突闭包新增 `field_reborrow`：`new.path == [Field f, Deref]`（长度 2）且存在 `holder==new.root && root==fd.root && holder_path==[Field f]` 的事实 → 同一字段引用续借 → 不按 B7-R3 拒；容器整体借用仍拒。
+- **保持拒（rustc 拒）**：S7d `r2.b+p.b; let y=r.a`（r 后续仍用；E0503）；S7g `...; let y=w.s.b`（w 后续仍用；E0503）；B7-R3 容器整体借用 vs 元素借用保持拒。
+- **仍 FP（B9-R3+）**：**array X3/X4** `a[0].r.bump(a[0].r.b+1)`/`a[0].r.add_mut(&mut *a[0].s)`；Vec X3/X4 非 FP（D231）；Z3/Z4 已允（R28）；S1/S2/S3/S4/S5/S6/S8/S9 已允/保持。
+- **测试**：新 `nested_reborrow_field_reborrow_allowed`（5 允+2 拒：S7/S7b/S7c/S7e/S7f；S7d/S7g）；borrow 130→131；总测试 1863；l-mir 53/0；17 套件全绿；R-12 11/11（sha `EFC729A3…`）；示例 19 正确；clippy 通过；evidence OK（B2 131/checks 406）。
+- **位置**：`crates/l-borrow/src/check.rs`（B7-R3 `field_reborrow`）；`crates/lanc/tests/borrow_soundness.rs`；证据 `docs/l9.5/b9-r2-nested-reborrow-field-2026-12-26.md`；21 §489；B9 台账 R2。**B9-R2 为嵌套重借用 B7-R3 字段续借豁免 FP 修复**；IR-78/IR-79 CLOSED_BY_REVIEW（D227/D230）；array X3/X4 仍 FP→B9-R3+；v49 79/OPEN 7（P0 3：IR-01/02/03；P2 4）；CLOSED_BY_REVIEW 63；closed 64；P0 41/38 闭；B8/P32 归档（R22–R29）；P33=B9 R1–R10（R1 已复核/verify；R2–R10 待）；B8 归档 29/40；B9 2/40；不预判 v50；不进 C+4。
+
 ## P-253（B9-R1，重借用局部跨根祖先事实 FP 修复；不新增 IR）
 - **FP 修复（Rust 允、旧拒）**：`let r = &mut *w.r`（r 事实 ancestors 含 w）后，二元 `r.b + q.b` / 调用 `f(r.b, q.b)` / 聚合 `(r.b, q.b)`——r.b 最后使用（w 之后不再用）→ r 与其祖先 w 的**全部**借用（w.r 的 p 与 w.s 的 q）均结束 → 读另一根 q 允；R29 剥离祖先事实只剥与 r 同根（p）的 w 事实，w 的 root q 事实仍在 → 拒：S4 `r.b+q.b`、S5 `f(r.b,q.b)`、S6 `(r.b,q.b)`。
 - **修（`check.rs` R22/R8/R12）**：祖先 a 不再用（`holder_used_in_ops_or_later` 假）→ 剥离其**全部**根事实（`holder==a`；不再限同根）→ S4/S5/S6 允。
 - **保持拒（rustc 拒）**：T1 `...; w.s.b`、T2 `...; w.r.a`、T4/T5 后 `w.s.b`（w 后续仍用；E0503）；T3 `q.b + r.b`（根在前；E0503）。
 - **仍 FP（B9-R2+）**：**S7 嵌套重借用** `let r=&mut *w.r; let r2=&mut *r; r2.b+p.b`（Rust 允、Man 拒“无法借用 w”）；**array X3/X4** `a[0].r.bump(a[0].r.b+1)`/`a[0].r.add_mut(&mut *a[0].s)`；Vec X3/X4 非 FP（D231）；Z3/Z4 已允（R28）；S1 `w.r.bump(w.s.b+1)`/S2 `w.r.add_mut(&mut *w.s)`/S3 `r.b+w.s.b`/S8/S9 已允（保持）。
 - **测试**：新 `reborrow_local_other_root_ancestor_allowed`（5 允+5 拒：S4/S5/S6/S8/S9；T1/T2/T3/T4/T5）；borrow 129→130；总测试 1862；l-mir 53/0；17 套件全绿；R-12 11/11（sha `29479F5B…`）；示例 19 正确；clippy 通过；evidence OK（B2 130/checks 406）。
-- **位置**：`crates/l-borrow/src/check.rs`（R22/R8/R12 祖先全根剥离）；`crates/lanc/tests/borrow_soundness.rs`；证据 `docs/l9.5/b9-r1-reborrow-ancestor-other-root-2026-12-26.md`；21 §488；B9 台账 R1。**B9-R1 为重借用局部跨根祖先事实 FP 修复；`f2b1c0c0` 门 943.3s/1862/CI `51953235872` success/回填**；IR-78/IR-79 CLOSED_BY_REVIEW（D227/D230）；array X3/X4 + S7 嵌套重借用仍 FP→B9-R2+；v49 79/OPEN 7（P0 3：IR-01/02/03；P2 4）；CLOSED_BY_REVIEW 63；closed 64；P0 41/38 闭；P32 = B8 R22–R31（R22–R29 已复核 P32g；R29 verify 待补；R30–R31 未跑）；B8 归档 29/40；B9 1/40；不预判 v50；不进 C+4。
+- **B9-R2 已修（嵌套重借用 `r2=&mut *r`；B7-R3 字段续借豁免）**：S7/S7b/S7c/S7e/S7f 允；S7d/S7g 仍拒；array X3/X4 仍 FP→B9-R3+；详见 P-254/`b9-r2-nested-reborrow-field-2026-12-26.md`。
+- **位置**：`crates/l-borrow/src/check.rs`（R22/R8/R12 祖先全根剥离）；`crates/lanc/tests/borrow_soundness.rs`；证据 `docs/l9.5/b9-r1-reborrow-ancestor-other-root-2026-12-26.md`；21 §488；B9 台账 R1。**B9-R1 为重借用局部跨根祖先事实 FP 修复；`f2b1c0c0` 门 943.3s/1862/CI `51953235872` success/回填**；IR-78/IR-79 CLOSED_BY_REVIEW（D227/D230）；array X3/X4 仍 FP→B9-R3+（S7 嵌套重借用 B9-R2 已修）；v49 79/OPEN 7（P0 3：IR-01/02/03；P2 4）；CLOSED_BY_REVIEW 63；closed 64；P0 41/38 闭；P32 = B8 R22–R31（R22–R29 已复核 P32g；R29 verify 待补；R30–R31 未跑）；B8 归档 29/40；B9 1/40；不预判 v50；不进 C+4。
 
 ## P-252（B8-R29，重借用局部 `r = &mut *w.r` 后二元/调用/聚合读根 FP 修复；不新增 IR）
 - **FP 修复（Rust 允、旧拒）**：重借用局部 `r = &mut *w.r`（r 事实 ancestors 含 w）后，二元 `r.b + p.b` / 调用 `f(r.b, p.b)` / 聚合 `(r.b, p.b)`——`r.b` 是 r 最后使用（w 之后不再用）→ 求值 rhs/后续字段时 r 与其祖先 w 的同根借用均已结束 → 读根允；旧剥离只删 `holder==r` 事实，祖先 w 的 root p 事实仍在 → 拒：R1 `let r=&mut *w.r; r.b+p.b`、R5 `f(r.b,p.b)`、R6 `(r.b,p.b)`、Q7 `let r=&mut *v[0].r; r.b+p.b`（Vec 元素重借用）。
 - **修（`check.rs`）**：新增 `holder_used_in_ops_or_later`（剩余操作数/字段 + 后续 stmt；R22 跳过 overflow_flag）；R22 Binary / R8 Call / R12 Aggregate 剥离 `holder==h` 事实时，收集被剥事实 `ancestors` 与 `root`；祖先 a 若不再用 → 一并剥离 `holder==a` 且同根事实（`w` 的 root p）。
 - **保持拒（rustc 拒）**：R2 `...; w.s.b`、R3 `...; w.r.a`（w 后续仍用；E0503）；R4 `...; r.a`（r 后续仍用；E0503）；R7 `p.b + r.b`（根在前；E0503）。
 - **测试**：新 `reborrow_local_ancestor_strip_allowed`（4 允+4 拒：R1/R5/R6/Q7；R2/R3/R4/R7）；borrow 128→129；总测试 1861；l-mir 53/0；17 套件全绿；R-12 11/11（sha `9726EECF…`）；示例 19 正确；clippy 通过；evidence OK（B2 129/checks 406）。
-- **B9-R1 已修（重借用局部跨根祖先事实：`r.b+q.b`/`f(r.b,q.b)`/`(r.b,q.b)`）**：S4/S5/S6 允；T1–T5 仍拒；S7 嵌套重借用 + array X3/X4 仍 FP→B9-R2+；详见 P-253/`b9-r1-reborrow-ancestor-other-root-2026-12-26.md`。
-- **位置**：`crates/l-borrow/src/check.rs`（`holder_used_in_ops_or_later` + R22/R8/R12 祖先剥离）；`crates/lanc/tests/borrow_soundness.rs`；证据 `docs/l9.5/b8-r29-reborrow-local-ancestor-2026-12-26.md`；21 §487；B8 台账 R29。**R29 为重借用局部祖先事实剥离 FP 修复；`78d71113` 门 928.0s/1861/CI `51950369896` success/回填**；IR-78/IR-79 CLOSED_BY_REVIEW（D227/D230；不重开）；array X3/X4 仍 FP→B9-R2+（B8 R30 未跑）；Z3/Z4 已 R28 允；Vec X3/X4 非 FP（D231）；v49 79/OPEN 7（P0 3：IR-01/02/03；P2 4）；CLOSED_BY_REVIEW 63；closed 64；P0 41/38 闭；P32 = B8 R22–R31（R22–R28 已复核/verify；R29 待 P32c；R29–R31 待）；B8 29/40；B7 归档 29/40；不预判 v50；不进 C+4。
+- **B9-R1 已修（重借用局部跨根祖先事实：`r.b+q.b`/`f(r.b,q.b)`/`(r.b,q.b)`）**：S4/S5/S6 允；T1–T5 仍拒；S7 嵌套重借用（B9-R2 已修） + array X3/X4 仍 FP→B9-R3+；详见 P-253/`b9-r1-reborrow-ancestor-other-root-2026-12-26.md`。
+- **位置**：`crates/l-borrow/src/check.rs`（`holder_used_in_ops_or_later` + R22/R8/R12 祖先剥离）；`crates/lanc/tests/borrow_soundness.rs`；证据 `docs/l9.5/b8-r29-reborrow-local-ancestor-2026-12-26.md`；21 §487；B8 台账 R29。**R29 为重借用局部祖先事实剥离 FP 修复；`78d71113` 门 928.0s/1861/CI `51950369896` success/回填**；IR-78/IR-79 CLOSED_BY_REVIEW（D227/D230；不重开）；array X3/X4 仍 FP→B9-R3+（B8 R30 未跑）；Z3/Z4 已 R28 允；Vec X3/X4 非 FP（D231）；v49 79/OPEN 7（P0 3：IR-01/02/03；P2 4）；CLOSED_BY_REVIEW 63；closed 64；P0 41/38 闭；P32 = B8 R22–R31（R22–R28 已复核/verify；R29 待 P32c；R29–R31 待）；B8 29/40；B7 归档 29/40；不预判 v50；不进 C+4。
 
 ## P-251（B8-R28，元素接收者 + 纯标量/字面量实参——Z3/Z4 保守 FP 收口；D231 X3/X4 区分；不新增 IR）
 - **FP 修复（Rust 允、R25/R26 保守拒）**：Vec/数组元素 `&mut` 引用字段方法接收者带**纯标量字面量/常量/标量局部**实参（实参不涉任何根借用）→ 自动重借用安全（rustc 允）：Z3 `v[0].r.bump(1)`、`a[0].r.bump(1)`；Z4 `v[0].r.bump(z1)`、`a[0].r.bump(k2)`（标量局部）；`v[0].r.bump(C1)`（常量）、`v[0].r.add(1,2)`（多标量）；标量后读 v/根/写根（VZ5/VZ6/VZ7、AZ3）允。
@@ -181,8 +190,8 @@
 - **D231 X3/X4 区分**：**Vec** X3 `v[0].r.bump(v[0].r.b+1)`（rustc E0502）、X4 `v[0].r.add_mut(&mut *v[0].s)`（rustc E0499）——Man 拒与 rustc 一致，**非 FP**；**array** X3 `a[0].r.bump(a[0].r.b+1)`、X4 `a[0].r.add_mut(&mut *a[0].s)`——rustc 允、Man 拒，**仍为保守 FP（R29+）**。
 - **保持拒（rustc 拒）**：X1 `v[0].r.bump(p.b)`、X2 `...q.b`、X5 `add_mut(&mut p)`、X6 `...&mut q`、X7 `...p.a`（Vec/array）；Vec X3/X4（非 FP）；零实参仍允；结构体接收者不变；嵌套同。
 - **测试**：新 `elem_receiver_scalar_args_allowed`（10 允+11 拒）；R25/R26 测试 Z3/Z4 改允（`*_allowed_r28`）；borrow 127→128；总测试 1860；l-mir 53/0；17 套件全绿；R-12 11/11（sha `45E00385…`）；示例 19 正确；clippy 通过；evidence OK（B2 128/checks 406）。
-- **B8-R29 已修（重借用局部 `r=&mut *w.r` 后 `r.b+p.b`/`f(r.b,p.b)`/`(r.b,p.b)` 祖先事实剥离）**：R1/R5/R6/Q7 允；R2/R3/R4/R7 仍拒；array X3/X4 仍 FP→B9-R2+（B8 R30 未跑）；详见 P-252/`b8-r29-reborrow-local-ancestor-2026-12-26.md`。
-- **B9-R1 已修（重借用局部跨根祖先事实；R29 边界）**；array X3/X4 仍 FP→B9-R2+；详见 P-253。
+- **B8-R29 已修（重借用局部 `r=&mut *w.r` 后 `r.b+p.b`/`f(r.b,p.b)`/`(r.b,p.b)` 祖先事实剥离）**：R1/R5/R6/Q7 允；R2/R3/R4/R7 仍拒；array X3/X4 仍 FP→B9-R3+（B8 R30 未跑）；详见 P-252/`b8-r29-reborrow-local-ancestor-2026-12-26.md`。
+- **B9-R1 已修（重借用局部跨根祖先事实；R29 边界）**；array X3/X4 仍 FP→B9-R3+；详见 P-253。
 - **位置**：`crates/l-mir/src/lower.rs`（R21 `elem_args_safe`）；`crates/lanc/tests/borrow_soundness.rs`；证据 `docs/l9.5/b8-r28-elem-receiver-scalar-args-2026-12-26.md`；21 §486；B8 台账 R28。**R28 为元素接收者纯标量实参 Z3/Z4 FP 收口 + D231 X3/X4 区分；`298aac98` 门 941.6s/1860/CI `51947287062` success/回填**；IR-78/IR-79 CLOSED_BY_REVIEW（D227/D230；不重开）；array X3/X4 FP→B9-R2+（B8 R30 未跑）；v49 79/OPEN 7（P0 3：IR-01/02/03；P2 4）；CLOSED_BY_REVIEW 63；closed 64；P0 41/38 闭；P32 = B8 R22–R31（R22–R27 已复核/verify；R28 待 P32c；R28–R31 待）；B8 28/40；B7 归档 29/40；不预判 v50；不进 C+4。
 
 ## P-250（B8-R27，结构体/元组字段里的 Vec 元素 `&mut` 引用字段读 FP 修复；含 D230 A10 更正对照；不新增 IR）

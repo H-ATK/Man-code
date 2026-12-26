@@ -5009,10 +5009,28 @@ fn check_fn(f: &MirFn, fns: &[MirFn], types: &TypeTable, diags: &mut Vec<Diagnos
                                 types.data(f.locals[new.root as usize].ty),
                                 l_types::TyData::Ref { .. }
                             );
+                            // B9-R2：**经同一字段引用再重借用**（`r=&mut *w.r; r2=&mut *r`；MIR 把 `*r` 内联成
+                            // `w.r.*` → new.root=w、new.path=[Field r, Deref]）——被引用的 r 事实（root p、
+                            // ancestors 首 w）与 w 的字段事实（holder w、root p、holder_path [Field r]）同源；
+                            // 这是续借同一字段引用，不是「元素借用期间借容器整体」→ 不按 B7-R3 拒。
+                            let field_reborrow = matches!(
+                                (new.path.first(), new.path.get(1)),
+                                (Some(Segment::Field(_)), Some(Segment::Deref))
+                            ) && new.path.len() == 2
+                                && facts.iter().any(|wf| {
+                                    wf.holder == Some(new.root)
+                                        && wf.root == fd.root
+                                        && wf.holder_path.len() == 1
+                                        && matches!(
+                                            (&new.path[0], &wf.holder_path[0]),
+                                            (Segment::Field(a), Segment::Field(b)) if a == b
+                                        )
+                                });
                             new_root_is_container
                                 && h_is_ref
                                 && fd.root != new.root
                                 && fd.ancestors.first() == Some(&new.root)
+                                && !field_reborrow
                         }) {
                             record(
                                 &mut found,
