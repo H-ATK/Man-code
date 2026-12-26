@@ -7405,7 +7405,8 @@ fn array_elem_dynamic_index_args_allowed() {
 /// 剩余保守 FP（rustc 允、Man 仍拒→R10+）：无关根实参 G1 `a[0].r.bump(o.i)`、G4 `v[0].r.bump(o.i)`、
 /// G5 `a[0].r.bump(a[0].r.b + o.i)`、G8b `a[0].r.add_mut(&mut o2)`、G9b `v[0].r.add_mut(&mut o2)`
 /// （R9 曾尝试全部放行，但借用检查无法在数组自动重借用事实下拦住 `p.b`/`&mut p` → X1/X2/X5/X6/X7 变允，
-/// 已回退；无关根实参待真正根解析 R10+）。
+/// 已回退；**B9-R10 以函数级借用根计数 + 非引用/指针根判定修 G1/G4/G5/G8b/G9b → 允**；本测试五例已
+/// 转 `acc`；剩余 FP 为「已死亡借用的根」——NLL 可释放但 R10 计数保守拒→R11+）。
 #[test]
 fn field_index_unrelated_root_allowed_borrowed_root_rejected() {
     let rej = |name: &str, src: &str| {
@@ -7459,25 +7460,284 @@ fn field_index_unrelated_root_allowed_borrowed_root_rejected() {
         "b9r9_field_index_borrowed_mut_rejected",
         &mk("    let z: i64 = a[p.a].r.add_mut(&mut *a[0].s)\n    return z\n"),
     );
-    // 剩余保守 FP（rustc 允、Man 拒；R10+）：无关根实参 / 无关根 &mut 实参
-    rej(
-        "b9r9_fp_unrelated_scalar_arg_rejected",
+    // B9-R10：五例无关根实参已由 R10 修（G1/G4/G5/G8b/G9b）→ 允；锁定 R9 旧 FP 收口。
+    acc(
+        "b9r10_unrelated_scalar_arg_allowed",
         &mk("    let z: i64 = a[0].r.bump(o.i)\n    return z\n"),
     );
-    rej(
-        "b9r9_fp_unrelated_scalar_binary_rejected",
+    acc(
+        "b9r10_unrelated_scalar_binary_allowed",
         &mk("    let z: i64 = a[0].r.bump(a[0].r.b + o.i)\n    return z\n"),
     );
-    rej(
-        "b9r9_fp_unrelated_mut_arg_rejected",
+    acc(
+        "b9r10_unrelated_mut_arg_allowed",
         &mk("    let z: i64 = a[0].r.add_mut(&mut o2)\n    return z\n"),
     );
-    rej(
-        "b9r9_fp_vec_unrelated_scalar_arg_rejected",
+    acc(
+        "b9r10_vec_unrelated_scalar_arg_allowed",
         &mkv("    let z: i64 = v[0].r.bump(o.i)\n    return z\n"),
     );
-    rej(
-        "b9r9_fp_vec_unrelated_mut_arg_rejected",
+    acc(
+        "b9r10_vec_unrelated_mut_arg_allowed",
         &mkv("    let z: i64 = v[0].r.add_mut(&mut o2)\n    return z\n"),
+    );
+}
+
+// ---------------------------------------------------------------- B9-R10：接收者作用域/循环控制/嵌套数组/&mut Vec 回归矩阵（P33 B9 R1–R10 收尾）
+/// B9-R10（B9 第十轮；基线 B9-R9 `034556fa`；rustc 1.100.1 对照；**R10 为 P33 B9 R1–R10 收尾轮**）：
+/// R9 探针覆盖但未入测试的接收者作用域/控制流边界，全部以 rustc 对照锁定：
+/// 允（rustc 允）：T1 `t.0.r.bump(t.0.r.b+1)`、T2 `t.0.r.add_mut(&mut *t.0.s)`、O1 `o.w.r.bump(o.w.r.b+1)`、
+/// O2 `o.w.r.add_mut(&mut *o.w.s)`、O4 `o.arr[0].r.bump(o.arr[0].r.b+1)`、O5 `o.arr[0].r.add_mut(&mut *o.arr[0].s)`、
+/// U1 `t.0.r.a=9`、U3 `o.arr[0].r.a=9`、MA9 `aa[0][1].r.bump(aa[0][1].r.b+1)`、MA10
+/// `aa[0][0].r.add_mut(&mut *aa[0][0].s)`、Q2 循环内 break 后读根 `p.b`（w 不再使用）。
+/// 拒（rustc 拒/保守）：T3 `t.0.r.bump(p.b)`、T4 同字段 `&mut *t.0.r`、O3 `o.w.r.bump(p.b)`、O6
+/// `o.arr[0].r.bump(r.b)`、V1/V2/V3 `&mut Vec` 接收者（`mr[0].r.bump(mr[0].r.b+1)` /
+/// `mr[0].r.add_mut(&mut *mr[0].s)` / `mr[0].r.bump(p.b)`；Rust E0502/E0499/E0503；D231 非 FP）；
+/// Q1 循环 continue 读根、Q3 条件 break 读根、Q4 循环内 w/p 同迭代、Q5 循环内先 w 后根、Q6 循环后 w 读根、
+/// Q7 循环读根后 w、MA11 嵌套数组同字段不同下标 `&mut *aa[0][1].r`（E0499）。
+/// 说明：R9 已把「无关根实参 G1/G4/G5/G8b/G9b」登记为剩余 FP→R11+（需真正根解析；R9 曾放宽但 X1/X2/X5/X6/X7
+/// 变允已回退）；本轮不重复其拒绝用例（R9 测试已锁）。
+#[test]
+fn receiver_scope_and_loop_control_matrix() {
+    let rej = |name: &str, src: &str| {
+        let s = format!("{HEADER}\n{src}");
+        let (ok, err) = check(name, &s);
+        assert!(!ok, "[{name}] 应被拒绝：{err}\n{s}");
+    };
+    let acc = |name: &str, src: &str| {
+        let s = format!("{HEADER}\n{src}");
+        let (ok, err) = check(name, &s);
+        assert!(ok, "[{name}] 不应被拒绝：{err}\n{s}");
+    };
+    let st = "struct P100 {\n    a: i64,\n    b: i64\n}\nimpl P100 {\n    fn bump(&mut self, k: i64) i64 {\n        self.a += k\n        return self.a\n    }\n    fn add_mut(&mut self, o: &mut P100) i64 {\n        self.a += o.a\n        return self.a\n    }\n}\nstruct W100 {\n    r: &mut P100,\n    s: &mut P100\n}\nstruct O100 {\n    w: W100,\n    arr: [W100; 1]\n}\n";
+    // t: (W, i64)
+    let mk_t = |body: &str| {
+        format!("{st}fn main() i64 {{\n    let mut p: P100 = P100(1i64, 2i64)\n    let mut q: P100 = P100(3i64, 4i64)\n    let t: (W100, i64) = (W100(&mut p, &mut q), 5i64)\n{body}}}\n")
+    };
+    // o: O { w: W(p,q), arr: [W(r,s)] }（w 借 p/q；arr 借 r/s）
+    let mk_o = |body: &str| {
+        format!("{st}fn main() i64 {{\n    let mut p: P100 = P100(1i64, 2i64)\n    let mut q: P100 = P100(3i64, 4i64)\n    let mut r: P100 = P100(5i64, 6i64)\n    let mut s: P100 = P100(7i64, 8i64)\n    let o: O100 = O100(W100(&mut p, &mut q), [W100(&mut r, &mut s)])\n{body}}}\n")
+    };
+    // aa: [[W;2];1]（aa[0][0] 借 p/q；aa[0][1] 借 r/s）
+    let mk_aa = |body: &str| {
+        format!("{st}fn main() i64 {{\n    let mut p: P100 = P100(1i64, 2i64)\n    let mut q: P100 = P100(3i64, 4i64)\n    let mut r: P100 = P100(5i64, 6i64)\n    let mut s: P100 = P100(7i64, 8i64)\n    let aa: [[W100; 2]; 1] = [[W100(&mut p, &mut q), W100(&mut r, &mut s)]]\n{body}}}\n")
+    };
+    // mr: &mut Vec<W> = &mut v（v 借 p/q）
+    let mk_mr = |body: &str| {
+        format!("{st}fn main() i64 {{\n    let mut p: P100 = P100(1i64, 2i64)\n    let mut q: P100 = P100(3i64, 4i64)\n    let mut v: Vec<W100> = vec_new()\n    vec_push(v, W100(&mut p, &mut q))\n    let mr: &mut Vec<W100> = &mut v\n{body}}}\n")
+    };
+    // 允：元组/结构体字段接收者（同元素自读/不同字段 &mut）；数组字段元素；嵌套数组；循环 break 后读根
+    acc(
+        "b9r10_tuple_self_read_allowed",
+        &mk_t("    let z: i64 = t.0.r.bump(t.0.r.b + 1i64)\n    return z\n"),
+    );
+    acc(
+        "b9r10_tuple_mut_other_allowed",
+        &mk_t("    let z: i64 = t.0.r.add_mut(&mut *t.0.s)\n    return z\n"),
+    );
+    acc(
+        "b9r10_struct_self_read_allowed",
+        &mk_o("    let z: i64 = o.w.r.bump(o.w.r.b + 1i64)\n    return z\n"),
+    );
+    acc(
+        "b9r10_struct_mut_other_allowed",
+        &mk_o("    let z: i64 = o.w.r.add_mut(&mut *o.w.s)\n    return z\n"),
+    );
+    acc(
+        "b9r10_struct_array_self_read_allowed",
+        &mk_o("    let z: i64 = o.arr[0].r.bump(o.arr[0].r.b + 1i64)\n    return z\n"),
+    );
+    acc(
+        "b9r10_struct_array_mut_other_allowed",
+        &mk_o("    let z: i64 = o.arr[0].r.add_mut(&mut *o.arr[0].s)\n    return z\n"),
+    );
+    acc(
+        "b9r10_tuple_field_assign_allowed",
+        &mk_t("    t.0.r.a = 9i64\n    return t.0.r.b\n"),
+    );
+    acc(
+        "b9r10_struct_array_field_assign_allowed",
+        &mk_o("    o.arr[0].r.a = 9i64\n    return o.arr[0].r.b\n"),
+    );
+    acc(
+        "b9r10_nested_array_self_read_allowed",
+        &mk_aa("    let z: i64 = aa[0][1].r.bump(aa[0][1].r.b + 1i64)\n    return z\n"),
+    );
+    acc(
+        "b9r10_nested_array_mut_other_allowed",
+        &mk_aa("    let z: i64 = aa[0][0].r.add_mut(&mut *aa[0][0].s)\n    return z\n"),
+    );
+    acc("b9r10_loop_break_then_root_allowed", &mk_o("    for i in 0i64..3i64 {\n        let x: i64 = o.w.r.b\n        if i > 0i64 {\n            break\n        }\n        if x > 100i64 {\n            break\n        }\n    }\n    let y: i64 = p.b\n    return y\n"));
+    // 拒：根实参/同字段 &mut；&mut Vec 接收者；循环控制读根；嵌套数组同字段不同下标
+    rej(
+        "b9r10_tuple_root_arg_rejected",
+        &mk_t("    let z: i64 = t.0.r.bump(p.b)\n    return z\n"),
+    );
+    rej(
+        "b9r10_tuple_same_field_mut_rejected",
+        &mk_t("    let z: i64 = t.0.r.add_mut(&mut *t.0.r)\n    return z\n"),
+    );
+    rej(
+        "b9r10_struct_root_arg_rejected",
+        &mk_o("    let z: i64 = o.w.r.bump(p.b)\n    return z\n"),
+    );
+    rej(
+        "b9r10_struct_array_root_arg_rejected",
+        &mk_o("    let z: i64 = o.arr[0].r.bump(r.b)\n    return z\n"),
+    );
+    rej(
+        "b9r10_mutvec_self_read_rejected",
+        &mk_mr("    let z: i64 = mr[0].r.bump(mr[0].r.b + 1i64)\n    return z\n"),
+    );
+    rej(
+        "b9r10_mutvec_mut_other_rejected",
+        &mk_mr("    let z: i64 = mr[0].r.add_mut(&mut *mr[0].s)\n    return z\n"),
+    );
+    rej(
+        "b9r10_mutvec_root_arg_rejected",
+        &mk_mr("    let z: i64 = mr[0].r.bump(p.b)\n    return z\n"),
+    );
+    rej("b9r10_loop_continue_root_rejected", &mk_o("    let mut s2: i64 = 0i64\n    for i in 0i64..3i64 {\n        if i > 1i64 {\n            continue\n        }\n        s2 += o.w.r.b + p.b + i\n    }\n    return s2\n"));
+    rej("b9r10_loop_cond_break_root_rejected", &mk_o("    for i in 0i64..3i64 {\n        let x: i64 = o.w.r.b\n        if i > 0i64 {\n            break\n        }\n        let z: i64 = p.b\n        if z > 100i64 {\n            break\n        }\n        let y: i64 = x + z\n        if y > 100i64 {\n            break\n        }\n    }\n    return 0\n"));
+    rej("b9r10_loop_both_reads_rejected", &mk_o("    loop {\n        let x: i64 = o.w.r.b\n        let y: i64 = p.b\n        if x + y > 0i64 {\n            break\n        }\n    }\n    return 0\n"));
+    rej("b9r10_loop_before_w_break_rejected", &mk_o("    loop {\n        if o.w.r.b > 0i64 {\n            break\n        }\n        let y: i64 = p.b\n    }\n    return 0\n"));
+    rej("b9r10_loop_root_then_w_after_rejected", &mk_o("    let mut s2: i64 = 0i64\n    loop {\n        s2 += p.b\n        if s2 > 0i64 {\n            break\n        }\n    }\n    let z: i64 = o.w.r.b\n    return z\n"));
+    rej("b9r10_for_root_then_w_after_rejected", &mk_o("    let mut s2: i64 = 0i64\n    for i in 0i64..3i64 {\n        s2 += p.b + i\n    }\n    let z: i64 = o.w.r.b\n    return z\n"));
+    rej(
+        "b9r10_nested_array_same_field_mut_rejected",
+        &mk_aa("    let z: i64 = aa[0][0].r.add_mut(&mut *aa[0][1].r)\n    return z\n"),
+    );
+}
+
+// ---------------------------------------------------------------- B9-R10：无关根实参放行（G1/G4/G5/G8b/G9b/G10–G13/FN5–FN6）；死亡借用根仍保守拒（FP）
+/// B9-R10（B9 第十轮；基线 B9-R9 `034556fa`；rustc 1.100.1 对照；**P33 B9 R1–R10 收尾**）：
+/// R9 把 G1/G4/G5/G8b/G9b 记为剩余 FP→R10+；R10 修：`lower.rs` 新增函数级 `scan_fn_borrows`（统计
+/// 函数体内 `&`/`&mut`/方法接收者/调用实参的借用根次数；match/closure/asm 等未支持表达式 → 关闭放行、
+/// 回退 R9 保守），方法调用实参判定：
+/// `arg_same_element`（数组接收者）：只读标量字段/下标或 `&mut` 目标，若根**不是**接收者根、且该根
+/// 借用**全部**发生在当前调用实参内（`total > arg_bcounts` 则拒；容器初始化里的 `&mut p` 等仍计入）、
+/// 且根类型非引用/指针 → 放行（`plain_ok`）；同容器根仍走 R7–R9 规则（`a[_]` 字段模型）。
+/// `vec_plain_arg`（Vec 接收者）：标量/只读标量/`&mut` 目标且 `plain_ok`（含 v 的 X3/X4 与曾被借用根
+/// X1/X2/X5/X6/X7 仍拒）。
+/// 允（rustc 允）：G1 `a[0].r.bump(o.i)`、G4 `v[0].r.bump(o.i)`、G5 `a[0].r.bump(a[0].r.b+o.i)`、G8b
+/// `a[0].r.add_mut(&mut o2)`、G9b `v[0].r.add_mut(&mut o2)`、G10 `o.i + 1`、G11 另一数组 `av[0].r.b`、
+/// G12 另一数组 `&mut *av[0].s`、G13 `o.r.a`（o 持有无关根 p/q；a 持 r3/s3）、FN5 `o.r.b`、FN6
+/// `&mut *o.r`。
+/// 保持拒（rustc 拒）：X1/X2/X5/X6/X7（p/q 被 a 初始化借用）；D13/X1s（p.a 被借用 E0503）；Vec
+/// X1–X7；AR3/AR15 同字段 `&mut`；`p.b + o.i`（p 被 a 借用 E0503）。
+/// 保守 FP（rustc 允、Man 拒→R11+；**借用的 NLL 死亡未建模**）：F_FN2 `o=W(&mut p,…); a=…;
+/// a[0].r.bump(p.b)`（o 不再用 → NLL 释放 o.r 对 p 的借用；Man 计数仍见 p 被 o 借用→拒）；F_FN3
+/// `a[0].r.add_mut(&mut p)` 同；`let x=&o; a[0].r.bump(o.i)`（x 死亡；Man 见 o 被共享借用→拒）；
+/// `o2.bump(1); a[0].r.bump(o2.a)`（方法借用结束；Man 见 o2 被借用→拒）。R10 计数为「曾借用」上界，
+/// 保守无 FN；待 NLL 感知借用根活跃性 R11+。
+#[test]
+fn unrelated_root_args_allowed_and_liveness_fp_boundary() {
+    let rej = |name: &str, src: &str| {
+        let s = format!("{HEADER}\n{src}");
+        let (ok, err) = check(name, &s);
+        assert!(!ok, "[{name}] 应被拒绝：{err}\n{s}");
+    };
+    let acc = |name: &str, src: &str| {
+        let s = format!("{HEADER}\n{src}");
+        let (ok, err) = check(name, &s);
+        assert!(ok, "[{name}] 不应被拒绝：{err}\n{s}");
+    };
+    let st = "struct P101 {\n    a: i64,\n    b: i64\n}\nimpl P101 {\n    fn bump(&mut self, k: i64) i64 {\n        self.a += k\n        return self.a\n    }\n    fn add_mut(&mut self, o: &mut P101) i64 {\n        self.a += o.a\n        return self.a\n    }\n}\nstruct W101 {\n    r: &mut P101,\n    s: &mut P101\n}\nstruct O101 {\n    i: i64\n}\n";
+    let mk = |body: &str| {
+        format!("{st}fn main() i64 {{\n    let mut p: P101 = P101(1i64, 2i64)\n    let mut q: P101 = P101(3i64, 4i64)\n    let mut r: P101 = P101(5i64, 6i64)\n    let mut s: P101 = P101(7i64, 8i64)\n    let a: [W101; 2] = [W101(&mut p, &mut q), W101(&mut r, &mut s)]\n    let o: O101 = O101(1i64)\n    let mut o2: P101 = P101(9i64, 10i64)\n{body}}}\n")
+    };
+    let mkv = |body: &str| {
+        format!("{st}fn main() i64 {{\n    let mut p: P101 = P101(1i64, 2i64)\n    let mut q: P101 = P101(3i64, 4i64)\n    let mut v: Vec<W101> = vec_new()\n    vec_push(v, W101(&mut p, &mut q))\n    let o: O101 = O101(1i64)\n    let mut o2: P101 = P101(9i64, 10i64)\n{body}}}\n")
+    };
+    // 允：G1；G4；G5；G8b；G9b；G10
+    acc(
+        "b9r10_g1_unrelated_scalar_arg_allowed",
+        &mk("    let z: i64 = a[0].r.bump(o.i)\n    return z\n"),
+    );
+    acc(
+        "b9r10_g4_vec_unrelated_scalar_allowed",
+        &mkv("    let z: i64 = v[0].r.bump(o.i)\n    return z\n"),
+    );
+    acc(
+        "b9r10_g5_unrelated_binary_allowed",
+        &mk("    let z: i64 = a[0].r.bump(a[0].r.b + o.i)\n    return z\n"),
+    );
+    acc(
+        "b9r10_g8b_unrelated_mut_arg_allowed",
+        &mk("    let z: i64 = a[0].r.add_mut(&mut o2)\n    return z\n"),
+    );
+    acc(
+        "b9r10_g9b_vec_unrelated_mut_arg_allowed",
+        &mkv("    let z: i64 = v[0].r.add_mut(&mut o2)\n    return z\n"),
+    );
+    acc(
+        "b9r10_g10_unrelated_expr_allowed",
+        &mk("    let z: i64 = a[0].r.bump(o.i + 1i64)\n    return z\n"),
+    );
+    // 允：G11–G13（另一容器/持有无关根的 W）
+    let mk_av = format!("{st}fn main() i64 {{\n    let mut p: P101 = P101(1i64, 2i64)\n    let mut q: P101 = P101(3i64, 4i64)\n    let mut r: P101 = P101(5i64, 6i64)\n    let mut s: P101 = P101(7i64, 8i64)\n    let a: [W101; 2] = [W101(&mut p, &mut q), W101(&mut r, &mut s)]\n    let mut p2: P101 = P101(11i64, 12i64)\n    let mut q2: P101 = P101(13i64, 14i64)\n    let av: [W101; 1] = [W101(&mut p2, &mut q2)]\n{{body}}}}\n");
+    acc(
+        "b9r10_g11_other_array_read_allowed",
+        &mk_av.replace(
+            "{body}",
+            "    let z: i64 = a[0].r.bump(av[0].r.b + 1i64)\n    return z\n",
+        ),
+    );
+    acc(
+        "b9r10_g12_other_array_mut_allowed",
+        &mk_av.replace(
+            "{body}",
+            "    let z: i64 = a[0].r.add_mut(&mut *av[0].s)\n    return z\n",
+        ),
+    );
+    let mk_o = format!("{st}fn main() i64 {{\n    let mut p: P101 = P101(1i64, 2i64)\n    let mut q: P101 = P101(3i64, 4i64)\n    let mut r: P101 = P101(5i64, 6i64)\n    let mut s: P101 = P101(7i64, 8i64)\n    let mut r3: P101 = P101(15i64, 16i64)\n    let mut s3: P101 = P101(17i64, 18i64)\n    let o: W101 = W101(&mut p, &mut q)\n    let a: [W101; 1] = [W101(&mut r3, &mut s3)]\n{{body}}}}\n");
+    acc(
+        "b9r10_g13_owner_field_read_allowed",
+        &mk_o.replace(
+            "{body}",
+            "    let z: i64 = a[0].r.bump(o.r.a)\n    return z\n",
+        ),
+    );
+    acc(
+        "b9r10_fn5_owner_ref_field_read_allowed",
+        &mk_o.replace(
+            "{body}",
+            "    let z: i64 = a[0].r.bump(o.r.b)\n    return z\n",
+        ),
+    );
+    acc(
+        "b9r10_fn6_owner_ref_field_mut_allowed",
+        &mk_o.replace(
+            "{body}",
+            "    let z: i64 = a[0].r.add_mut(&mut *o.r)\n    return z\n",
+        ),
+    );
+    // 拒：借用根（rustc 拒）；见 R7/R9/R10 矩阵；此处锁 p.b + o.i 混合
+    rej(
+        "b9r10_borrowed_root_mixed_rejected",
+        &mk("    let z: i64 = a[0].r.bump(p.b + o.i)\n    return z\n"),
+    );
+    // 保守 FP（rustc 允、Man 拒；NLL 死亡借用未建模→R11+）
+    rej(
+        "b9r10_fp_owner_dead_read_rejected",
+        &mk_o.replace(
+            "{body}",
+            "    let z: i64 = a[0].r.bump(p.b)\n    return z\n",
+        ),
+    );
+    rej(
+        "b9r10_fp_owner_dead_mut_rejected",
+        &mk_o.replace(
+            "{body}",
+            "    let z: i64 = a[0].r.add_mut(&mut p)\n    return z\n",
+        ),
+    );
+    rej(
+        "b9r10_fp_dead_shared_borrow_rejected",
+        &mk("    let x: &O101 = &o\n    let z: i64 = a[0].r.bump(o.i)\n    return z\n"),
+    );
+    rej(
+        "b9r10_fp_dead_method_borrow_rejected",
+        &mk("    o2.bump(1i64)\n    let z: i64 = a[0].r.bump(o2.a)\n    return z\n"),
     );
 }

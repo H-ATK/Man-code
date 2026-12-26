@@ -2299,6 +2299,12 @@ struct FnBuilder<'a> {
     /// 词法块栈：每项是块开始时的 `locals.len()`。
     scopes: Vec<usize>,
 
+    /// B9-R10：函数内借用次数（`&`/`&mut`/方法接收者/调用实参）按根局部计数；用于「无关根实参」
+    /// 放行判定（根的借用全部发生在当前调用实参内、且类型非引用/指针、且非接收者根 → 与容器无别名）。
+    borrow_counts: std::collections::HashMap<u32, usize>,
+    /// 扫描遇到未支持表达式（match/closure/asm 等）→ 禁用无关根放行（保守回退 R9 规则）。
+    borrow_scan_disabled: bool,
+
     /// 专用返回槽：返回值先落进来，再 `StorageDead` 其它局部，最后 `Return`。
     /// 这样 `return x` 不会因为 `x` 被提前释放而违反"用之前必须 live"。
     ret_slot: Option<LocalId>,
@@ -2457,6 +2463,182 @@ struct FnBuilder<'a> {
     diags: Vec<Diagnostic>,
 }
 
+// ---------------------------------------------------------------- B9-R10：函数级借用根扫描（无关根实参放行）
+/// HIR 地点根局部（Local/Field/Index/Deref 链）；其它 → None。
+fn hir_place_root(e: &HirExpr) -> Option<u32> {
+    match &e.kind {
+        HirExprKind::Local(id) => Some(id.0),
+        HirExprKind::Field { base, .. } => hir_place_root(base),
+        HirExprKind::Index { base, .. } => hir_place_root(base),
+        HirExprKind::Unary {
+            op: UnOp::Deref,
+            expr,
+        } => hir_place_root(expr),
+        _ => None,
+    }
+}
+/// HIR 地点根局部的类型（Local.ty 沿 Field/Index/Deref 回溯）。
+fn hir_place_root_ty(e: &HirExpr) -> Option<l_types::TyId> {
+    match &e.kind {
+        HirExprKind::Local(_) => e.ty,
+        HirExprKind::Field { base, .. } => hir_place_root_ty(base),
+        HirExprKind::Index { base, .. } => hir_place_root_ty(base),
+        HirExprKind::Unary {
+            op: UnOp::Deref,
+            expr,
+        } => hir_place_root_ty(expr),
+        _ => None,
+    }
+}
+/// Vec 接收者无关根实参（B9-R10）：标量字面量/局部；或只读标量/`&mut` 目标，其根满足 plain_ok
+///（未被函数内借用、非引用/指针、非接收者根 v；含 v 的 `v[0].r.b`/`&mut *v[0].s` 仍拒）。
+fn vec_plain_arg(
+    e: &HirExpr,
+    types: &l_types::TypeTable,
+    plain_ok: &dyn Fn(&HirExpr) -> bool,
+) -> bool {
+    match &e.kind {
+        HirExprKind::Int { .. }
+        | HirExprKind::Float { .. }
+        | HirExprKind::Char(_)
+        | HirExprKind::Bool(_)
+        | HirExprKind::Const(_) => true,
+        HirExprKind::Local(_) => e.ty.is_some_and(|t| {
+            matches!(
+                types.data(t),
+                l_types::TyData::Int { .. }
+                    | l_types::TyData::Float { .. }
+                    | l_types::TyData::Bool
+                    | l_types::TyData::Char
+            )
+        }),
+        HirExprKind::Field { .. } | HirExprKind::Index { .. } => {
+            e.ty.is_some_and(|t| {
+                matches!(
+                    types.data(t),
+                    l_types::TyData::Int { .. }
+                        | l_types::TyData::Float { .. }
+                        | l_types::TyData::Bool
+                        | l_types::TyData::Char
+                )
+            }) && plain_ok(e)
+        }
+        HirExprKind::Unary {
+            op: UnOp::RefMut,
+            expr: target,
+        } => plain_ok(target),
+        HirExprKind::Unary { expr: inner, .. } => vec_plain_arg(inner, types, plain_ok),
+        HirExprKind::Binary { lhs, rhs, .. } => {
+            vec_plain_arg(lhs, types, plain_ok) && vec_plain_arg(rhs, types, plain_ok)
+        }
+        HirExprKind::Cast { expr: inner, .. } => vec_plain_arg(inner, types, plain_ok),
+        _ => false,
+    }
+}
+fn scan_borrows_expr(e: &HirExpr, roots: &mut std::collections::HashMap<u32, usize>) -> bool {
+    match &e.kind {
+        HirExprKind::Int { .. }
+        | HirExprKind::Float { .. }
+        | HirExprKind::Char(_)
+        | HirExprKind::Str(_)
+        | HirExprKind::Bool(_)
+        | HirExprKind::Local(_)
+        | HirExprKind::Const(_)
+        | HirExprKind::LibConst { .. }
+        | HirExprKind::FnRef { .. }
+        | HirExprKind::GlobalAddr { .. }
+        | HirExprKind::Layout { .. }
+        | HirExprKind::PreludeVariant { .. } => true,
+        HirExprKind::Field { base, .. } => scan_borrows_expr(base, roots),
+        HirExprKind::Index { base, index } => {
+            scan_borrows_expr(base, roots) && scan_borrows_expr(index, roots)
+        }
+        HirExprKind::Slice { base, start, end } => {
+            scan_borrows_expr(base, roots)
+                && scan_borrows_expr(start, roots)
+                && scan_borrows_expr(end, roots)
+        }
+        HirExprKind::Unary { op, expr } => {
+            if matches!(op, UnOp::Ref | UnOp::RefMut) {
+                let Some(r) = hir_place_root(expr) else {
+                    return false;
+                };
+                *roots.entry(r).or_insert(0) += 1;
+            }
+            scan_borrows_expr(expr, roots)
+        }
+        HirExprKind::Binary { lhs, rhs, .. } => {
+            scan_borrows_expr(lhs, roots) && scan_borrows_expr(rhs, roots)
+        }
+        HirExprKind::Cast { expr, .. } => scan_borrows_expr(expr, roots),
+        HirExprKind::Call { args, .. } => args.iter().all(|a| scan_borrows_expr(a, roots)),
+        HirExprKind::MethodCall { recv, args, .. } => {
+            let Some(r) = hir_place_root(recv) else {
+                return false;
+            };
+            *roots.entry(r).or_insert(0) += 1;
+            scan_borrows_expr(recv, roots) && args.iter().all(|a| scan_borrows_expr(a, roots))
+        }
+        HirExprKind::ArrayLit { elems, .. } | HirExprKind::Tuple { elems } => {
+            elems.iter().all(|a| scan_borrows_expr(a, roots))
+        }
+        // B9-R10 保守：以下表达式可能隐藏借用/未完整遍历 → 禁用无关根放行（回退 R9 规则）。
+        _ => false,
+    }
+}
+fn scan_borrows_block(b: &HirBlock, roots: &mut std::collections::HashMap<u32, usize>) -> bool {
+    b.stmts.iter().all(|s| scan_borrows_stmt(s, roots))
+        && b.tail.as_ref().is_none_or(|e| scan_borrows_expr(e, roots))
+}
+fn scan_borrows_stmt(s: &HirStmt, roots: &mut std::collections::HashMap<u32, usize>) -> bool {
+    match s {
+        HirStmt::Let { init, .. } => init.as_ref().is_none_or(|e| scan_borrows_expr(e, roots)),
+        HirStmt::Assign { place, value } => {
+            scan_borrows_expr(place, roots) && scan_borrows_expr(value, roots)
+        }
+        HirStmt::AssignOp { place, value, .. } => {
+            scan_borrows_expr(place, roots) && scan_borrows_expr(value, roots)
+        }
+        HirStmt::Semi(e) => scan_borrows_expr(e, roots),
+        HirStmt::While { cond, body } => {
+            scan_borrows_expr(cond, roots) && scan_borrows_block(body, roots)
+        }
+        HirStmt::For {
+            start, end, body, ..
+        } => {
+            scan_borrows_expr(start, roots)
+                && scan_borrows_expr(end, roots)
+                && scan_borrows_block(body, roots)
+        }
+        HirStmt::ForEach { iter, body, .. } => {
+            scan_borrows_expr(iter, roots) && scan_borrows_block(body, roots)
+        }
+        HirStmt::Unsafe { body } | HirStmt::Unchecked { body } | HirStmt::Loop { body } => {
+            scan_borrows_block(body, roots)
+        }
+        HirStmt::If {
+            cond,
+            then,
+            otherwise,
+        } => {
+            scan_borrows_expr(cond, roots)
+                && scan_borrows_block(then, roots)
+                && otherwise
+                    .as_ref()
+                    .is_none_or(|s| scan_borrows_stmt(s, roots))
+        }
+        HirStmt::Return(e) => e.as_ref().is_none_or(|e| scan_borrows_expr(e, roots)),
+        HirStmt::Break | HirStmt::Continue => true,
+        HirStmt::Error => false,
+    }
+}
+/// 扫描函数体：返回（曾被借用的根局部集合，是否因未支持表达式禁用无关根放行）。
+fn scan_fn_borrows(f: &HirFn) -> (std::collections::HashMap<u32, usize>, bool) {
+    let mut roots = std::collections::HashMap::new();
+    let ok = scan_borrows_block(&f.body, &mut roots);
+    (roots, !ok)
+}
+
 impl<'a> FnBuilder<'a> {
     fn new(
         types: &'a TypeTable,
@@ -2466,6 +2648,7 @@ impl<'a> FnBuilder<'a> {
         strings: &'a mut Vec<String>,
         dyn_thunks: &'a mut Vec<TyId>,
     ) -> Self {
+        let (borrow_counts, borrow_scan_disabled) = scan_fn_borrows(f);
         Self {
             overflow_checks: true,
             types,
@@ -2481,6 +2664,8 @@ impl<'a> FnBuilder<'a> {
             current: None,
             loops: Vec::new(),
             scopes: Vec::new(),
+            borrow_counts,
+            borrow_scan_disabled,
             ret_slot: None,
             tag_ty: TyId(0),
             trap: None,
@@ -8946,7 +9131,10 @@ impl<'a> FnBuilder<'a> {
                                     _ => false,
                                 }
                             }
-                            // 数组接收者实参（R7–R9 保守）：只读/借用构造仅允许根==接收者根或纯标量；
+                            // 数组接收者实参（R7–R10 保守）：只读/借用构造仅允许根==接收者根或纯标量；
+                            // 剩余 FP（rustc 允、Man 仍拒→R11+）：无关根标量实参 G1 `a[0].r.bump(o.i)`、
+                            // G5 `a[0].r.bump(a[0].r.b + o.i)`、无关根 `&mut` 实参 G8b `a[0].r.add_mut(&mut o2)`；
+                            // 以及 Vec 的 G4/G9b；需真正根解析（R9 曾放宽→X1/X2/X5/X6/X7 变允，已回退）。
                             // `&mut` 同容器按 rustc `a[_]` 字段模型（同字段/整元素拒；不同字段允）；
                             // 其它根（`p.b`/`q.b`/`&mut p`/`&mut q`/`p.a`/`o.i`）→ 拒（X1/X2/X5/X6/X7
                             // 保持拒；无关根 `o.i`/`&mut o` 为剩余保守 FP→R10+）。
@@ -8956,6 +9144,7 @@ impl<'a> FnBuilder<'a> {
                                 ridx: &[u64],
                                 rfield: Option<&str>,
                                 types: &l_types::TypeTable,
+                                plain_ok: &dyn Fn(&HirExpr) -> bool,
                             ) -> bool {
                                 let same_place = |x: &HirExpr| -> Option<Vec<String>> {
                                     let mut i = Vec::new();
@@ -8976,27 +9165,33 @@ impl<'a> FnBuilder<'a> {
                                     HirExprKind::Local(_) => ty_is_scalar(e.ty, types),
                                     HirExprKind::Field { .. } | HirExprKind::Index { .. } => {
                                         same_place(e).is_some()
+                                            || (ty_is_scalar(e.ty, types) && plain_ok(e))
                                     }
                                     HirExprKind::Unary {
                                         op: UnOp::RefMut,
                                         expr: target,
                                     } => {
-                                        let Some(_) = same_place(target) else {
-                                            return false;
-                                        };
+                                        if same_place(target).is_none() {
+                                            // B9-R10：无关根 `&mut`（如 `&mut o2`）——根未被借用且
+                                            // 非引用/指针类型 → 与接收者容器无别名，放行；X5/X6 根 p/q
+                                            // 曾被借用 → plain_ok=false 仍拒。
+                                            return plain_ok(target);
+                                        }
                                         let post = post_index_fields(target);
                                         let first = post.first().map(|s| s.as_str());
                                         first.is_some() && first != rfield
                                     }
                                     HirExprKind::Unary { expr: inner, .. } => {
-                                        arg_same_element(inner, root, ridx, rfield, types)
+                                        arg_same_element(inner, root, ridx, rfield, types, plain_ok)
                                     }
                                     HirExprKind::Binary { lhs, rhs, .. } => {
-                                        arg_same_element(lhs, root, ridx, rfield, types)
-                                            && arg_same_element(rhs, root, ridx, rfield, types)
+                                        arg_same_element(lhs, root, ridx, rfield, types, plain_ok)
+                                            && arg_same_element(
+                                                rhs, root, ridx, rfield, types, plain_ok,
+                                            )
                                     }
                                     HirExprKind::Cast { expr: inner, .. } => {
-                                        arg_same_element(inner, root, ridx, rfield, types)
+                                        arg_same_element(inner, root, ridx, rfield, types, plain_ok)
                                     }
                                     _ => false,
                                 }
@@ -9007,6 +9202,45 @@ impl<'a> FnBuilder<'a> {
                                 place_parts(recv, &mut recv_idx, &mut recv_fields, self.types);
                             let rfield = post_index_fields(recv);
                             let array_recv = first_index_base_is_array(recv, self.types);
+                            // B9-R10：无关根实参放行——根局部不在函数借用根集合、类型非引用/指针、
+                            // 且不是接收者根（与容器无别名）；`&`/`&mut`/方法/调用/循环均扫描；
+                            // 未支持表达式（match/closure/asm 等）→ 关闭（回退 R9 保守）。
+                            let mut arg_bcounts: std::collections::HashMap<u32, usize> =
+                                std::collections::HashMap::new();
+                            let mut arg_scan_ok = true;
+                            for a in args.iter() {
+                                if !scan_borrows_expr(a, &mut arg_bcounts) {
+                                    arg_scan_ok = false;
+                                }
+                            }
+                            let plain_ok = |x: &HirExpr| -> bool {
+                                let Some(rr) = recv_root else {
+                                    return false;
+                                };
+                                if self.borrow_scan_disabled || !arg_scan_ok {
+                                    return false;
+                                }
+                                let Some(r) = hir_place_root(x) else {
+                                    return false;
+                                };
+                                if r == rr {
+                                    return false;
+                                }
+                                // B9-R10：根的借用必须**全部**发生在当前调用实参内（减去 arg_bcounts；
+                                // 数组/容器初始化里的 `&mut p` 等仍计入 → X1/X2/X5/X6/X7 拒）。
+                                let total = self.borrow_counts.get(&r).copied().unwrap_or(0);
+                                let in_args = arg_bcounts.get(&r).copied().unwrap_or(0);
+                                if total > in_args {
+                                    return false;
+                                }
+                                let Some(ty) = hir_place_root_ty(x) else {
+                                    return false;
+                                };
+                                !matches!(
+                                    self.types.data(ty),
+                                    l_types::TyData::Ref { .. } | l_types::TyData::Ptr { .. }
+                                )
+                            };
                             let elem_args_same = array_recv
                                 && recv_root.is_some()
                                 && !args.is_empty()
@@ -9017,11 +9251,18 @@ impl<'a> FnBuilder<'a> {
                                         &recv_idx,
                                         rfield.first().map(|s| s.as_str()),
                                         self.types,
+                                        &plain_ok,
                                     )
                                 });
+                            // Vec 接收者：纯标量（R28）或无关根实参（R10：G4/G9b）；含 v 的实参
+                            //（X3/X4）与曾被借用根（X1/X2/X5/X6/X7）仍拒。
+                            let elem_args_unrelated_vec = !array_recv
+                                && recv_root.is_some()
+                                && !args.is_empty()
+                                && args.iter().all(|a| vec_plain_arg(a, self.types, &plain_ok));
                             let elem_args_conflict = crosses_elem
                                 && !args.is_empty()
-                                && !(elem_args_safe || elem_args_same);
+                                && !(elem_args_safe || elem_args_same || elem_args_unrelated_vec);
                             if !place.projections.is_empty() && !elem_args_conflict {
                                 place.projections.push(Projection::Deref { ty: self_ty });
                                 let tmp = self.new_live_temp(recv_ty);
