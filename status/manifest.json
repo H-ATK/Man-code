@@ -1,6 +1,6 @@
 {
   "stage": "**工作中（D219 恢复；D224）**；**v46：78/OPEN 8（P0 4：IR-01/02/03/78；P2 4；closed 62；P0 40/36）**；**IR-78 [P0] OPEN（R24 发现；Vec 元素接收者 FN；R25 预期修；P31 覆盖缺口记录；不预判 v47）**；**B8 23/40=57.5%（R1–R23；R23 收口；R24 WIP `61d953a9` 门运行中；R25 WIP）**；**P32=B8 R22–R31**（R22/R23 已复核；R24 复核中；verify R22 已核、R23–R24 待）；docs 下一批 IR-78/v46、R23/R24、task-89/GAP-35；repair 待命；C+4 冻结/C+5=A；GAP-35 OPEN；无发布/P0 不 waiver/L2；Gate-L 未过；1.0 未完成",
-  "updated_at": "2026-12-26T18:45:00+08:00",
+  "updated_at": "2026-12-26T18:49:30+08:00",
   "tests": 1855,
   "commit": "c5f02341",
   "release_status": "NO_RELEASED_VERSION（尚无任何已发布版本；当前开发主线=未来 1.0 本体；1.0 = Gate-L + 其余设计清单项（服务器线已删除 D108；其余无排除项；Xtensa Tier3 不入 must；D112 默认应用/白名单入 1.0；自研浏览器为后续新项、非既有清单排除）；1.0 是未来目标版本/内部验收名；Gate-L 未过；发布由用户决定）",
@@ -128,7 +128,7 @@
     "p32_verify": "task-91 in_progress; R22 92ab3b70; R23-R24 pending; IR-78 in P32 verify; R25+ as closed; no v47",
     "p31_docs": "P31/v45 + P30/v44 + tutorial v0.3.2; docs task-87/84 WIP; wait lock window",
     "repair_portable": "task-88 completed (0a999265+58256df1); independent verify task-89 completed d89db2aa: 157/0, 25/0, 19/0, F2P 58/99, manual 5/5; GAP-35 OPEN (real zip/clean VM/editor/runtime edges unverified); docs next batch sync; no close",
-    "mainline": "B8 R24 self-test done (Vec element ref-field read FP fix; borrow 123; tests 1855); NEW P0 candidate IR-78 (R21 Vec-element receiver auto-reborrow FN; X1-X7 Man allow vs rustc reject; unfixed; report Lead/P32); R25 residual (loop body root read); gate/CI pending; P32=B8 R22-R31 (P32a R22 verified; R23/R24 pending); v45 77/OPEN 7",
+    "mainline": "B8 R24 61d953a9 gate 975.6s/1855 + CI 51935210961 success + backfill (Vec element ref-field read FP fix; borrow 123; tests 1855); IR-78 [P0] OPEN (D224; R21-R24 Vec-element receiver FN; R25 expected fix); R25 next (fix IR-78); P32=B8 R22-R31 (P32a R22 verified; P32b R23 reviewed; R24 pending); v46 78/OPEN 8; no v47 prediction",
     "docs_r21_r24": "task-87 cb7ee5da; next batch: IR-78/v46, R23/R24, task-89/GAP-35 matrix, B8 23/40; no v47; wait window"
   },
   "b7": {
@@ -424,17 +424,18 @@
     "status": "v43; no v44; docs R24 batch next; no release/P0 waiver/L2"
   },
   "r24": {
-    "commit": "pending",
+    "commit": "61d953a9",
     "kind": "Vec element ref-field read FP fix + NEW P0 candidate IR-78 (R21 Vec-element receiver auto-reborrow FN; unfixed, reported to Lead) + R25 residual",
     "fix": "ref_field_strip_prefix Vec element case ([Field ptr] + Vec local + fact holder==v/holder_path==[] -> empty prefix); R22 uses helper; R8/R12 shared",
     "test": "6 allow + 5 reject",
     "borrow": 123,
     "tests": 1855,
-    "gate": "pending",
-    "ci": "pending",
-    "review": "not independently reviewed (P32 = B8 R22-R31)",
-    "new_p0_candidate": "IR-78: X1 v[0].r.bump(p.b), X2 ...q.b, X3 ...v[0].r.b+1, X4 add_mut(&mut *v[0].s), X5 &mut p, X6 &mut q, X7 ...p.a: Man allow vs rustc E0503/E0502/E0499; X8 reject; root: R21 auto-reborrow fact root=v path instead of p/q; R21 passed P31 review; not fixed/not closed; Lead/P32",
-    "residual": "R25 loop body root read after field-ref cond (W1/W2/B4/D5; rustc allow, Man reject)"
+    "gate": "975.6s/1855/0/6/146+QEMU 8/8; TOTAL 34/0; PASS; docs warn=2; open HEAD 61d953a9",
+    "ci": "61d953a9 run 51935210961 success (4/4; ci only)",
+    "review": "unreviewed (P32a R22 verified 92ab3b70; P32b R23 reviewed 07effaad; R24 pending)",
+    "new_p0_candidate": "IR-78 [P0] OPEN (D224; R24 discovery; R21-R24 Vec-element receiver auto-reborrow FN; X1-X7 Man allow vs rustc reject; R25 expected fix; P31 coverage gap; not fixed/not closed)",
+    "residual": "R25 loop body root read after field-ref cond (W1/W2/B4/D5; rustc allow, Man reject)",
+    "backfill": "same commit (gate+CI close) + later close commit"
   },
   "r25": {
     "commit": "d8245cf9",
@@ -489,10 +490,10 @@
     "notes": "P1/P3/P9/P13/P15 allow; P2/P4/P5/P11/P14 hold; P12 allow"
   },
   "b8": {
-    "rounds_done": 23,
+    "rounds_done": 24,
     "rounds_total": 40,
-    "current_round": 24,
-    "state": "R1-R23 closed (23/40=57.5%); R23 57fa1a0d/backfill 14d14073; gate 884.0s/1854; CI 51931952350 success; R24 WIP 61d953a9 gate running; R25 WIP expected IR-78+W1/W2/B4/D5; P32 R22-R31; IR-78 OPEN; v46; no v47"
+    "current_round": 25,
+    "state": "R1-R24 closed (24/40=60%); R24 61d953a9 gate 975.6s/1855+CI 51935210961 success+backfill (Vec element ref-field read FP fix; borrow 123; tests 1855; unreviewed; P32a R22 verified; P32b R23 reviewed); IR-78 [P0] OPEN (D224; R21-R24 Vec-element receiver FN; R25 expected fix; P31 coverage gap); R25 residual; v46 78/OPEN 8; P32=B8 R22-R31 (R24 pending); R25-R40 resumed"
   },
   "r1": {
     "commit": "d8227738",
