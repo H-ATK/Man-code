@@ -166,7 +166,7 @@
 - **确认允**：G8 `z1 += *q + 1`；G10 `*q += *q`；G13 `z1 += *q + z1`；R19 A5/B5/C1 等保持。
 - **坑**：① `Rvalue::Use` 接 `Place`（不是 Operand）；② 用 `place_ty(&p)` 推临时类型；③ 仅带投影地点读物化（简单局部 `z1 += z1` 不物化 → G14 仍拒）；④ 位/移位复合（`&=` 等）语言不支持（E-PARSE-EXPR）；⑤ 计数：borrow 118→119、tests 1851、snapshot 1855/6/1849/1851、B2 119、manifest 1851；⑥ `l-mir` 单测 53/0。
 - **测试**：`compound_assign_rhs_deref_before_old_read_allowed`（4 允+4 拒：G1/G2/G6/G12；G7/G9/G11/G14）；borrow 119/119；nll 2/2；l-mir 53/0；method_receiver 9/9；nll_driver 3/3；closure_owned_capture 7/7；checks 406/0/1；17 套件全绿；R-12 11/11（sha `0F9F8F29…`）；示例 19 正确；clippy 通过；evidence OK。
-- **位置**：`crates/l-mir/src/lower.rs`（AssignOp RHS 物化）；`crates/lanc/tests/borrow_soundness.rs`；证据 `docs/l9.5/b8-r20-compound-assign-rhs-first-2026-12-26.md`；21 §478；B8 台账 R20。**R20 为 R19 残留 A6 收口（复合赋值先 RHS；lowering 修复 FP；不新增 P0/IR）**；IR-68..77 候选；IR-63..67 CLOSED_BY_REVIEW（P29 `bfd6d234`；D214）；v43 67/OPEN 7（P0 3；P2 4）；closed 52；FIXED 4/PARTIAL 4；P0 29/26 闭；B8 20/40；R24–R28 批待 P30；不进 C+4。
+- **位置**：`crates/l-mir/src/lower.rs`（AssignOp RHS 物化）；`crates/lanc/tests/borrow_soundness.rs`；证据 `docs/l9.5/b8-r20-compound-assign-rhs-first-2026-12-26.md`；21 §478；B8 台账 R20。**R20 为 R19 残留 A6 收口（复合赋值先 RHS；lowering 修复 FP；不新增 P0/IR；`cb156138` 门 938.0s/1851/CI `51918663137` success/回填）**；IR-68..77 候选；IR-63..67 CLOSED_BY_REVIEW（P29 `bfd6d234`；D214）；v43 67/OPEN 7（P0 3；P2 4）；closed 52；FIXED 4/PARTIAL 4；P0 29/26 闭；B8 20/40；R24–R28 批待 P30；不进 C+4。
 
 ## P-242（B8-R19，赋值求值序边界收口——FP 修复；不新增 P0/IR）：赋值先求值 RHS 再写目标——RHS 直读 `*q`
 - **缺陷（FP；Rust 允）**：赋值是**先求值 RHS、再写目标**（rustc）：`let q=&mut z1; z1 = *q`（A5）、`let q=&mut p.a; p.a = *q`（B5）、`let q=&mut a[0]; a[0] = *q`（C1）→ RHS 读穿 `*q` 后 q 借用结束，写目标不再被 q 借 → rustc 允；旧实现先查写目标（state 仍含 q 事实）→ FP（A5 旧 `无法写入 z1：它正被 &mut z1 借用`）。
