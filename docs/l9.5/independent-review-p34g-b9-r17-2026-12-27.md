@@ -26,6 +26,12 @@
 - **C+4/D193–D267/verify/docs/repair**：C+4 冻结/D178（含旧 IR-43/45/46/47；不含 R23–R28/B7 R1–R29/B8 R1–R29/B9 R1–R17）；C+5=A；C+3/C+2 不动；D193–D267 仅记录；设计 26/27 不在本任务；教程 v0.3.2（254,082/`6f814e0a`；不审旧 346,974）；verify task-100/101（R17 verify 待）；docs task-102；verify task-89（repair 便携 zip；GAP-35 OPEN；不属 P34）；R20 HOLD；无发布/P0 不 waiver/L2；Gate-L NOT PASSED；1.0 未完成。
 - **待办**：verify R17；R18–R20 到齐/收口 → P34 批次复核；新 P0 候选逐项（先报 Lead、不自行关闭）；R18+ WIP/锁不碰；P34 终稿待 R20。
 
+## 2A. 更正（2026-12-27 06:3x；verify R16–R19 批次 `3bb9b12a`）
+
+- **R17 报告/D268 与 P34g 表格「R16 拒→R17 允」过宽**：R17 将 `sa.arr[0].r.add_mut(&mut *sa.w.r)`、`sa.w.r.add_mut(&mut *sa.w.s)`、`sa.arr[0].r.add_mut(&mut *sa.arr[0].s)` 等列为「R16 拒→R17 允」；verify R16–R19 矩阵显示 `arr→w`、`w→w.s`、`arr→arr.s` 在 **R16 已允**（R17 初跑 22/26，4 violations，改标 allow 后 26/26）；**R16→R17 实际修复仅 `w→arr`、`w→arr.s`**。
+- **本评审 P34g 的偏差**：P34g 表格/R 列表沿用了 R17 报告的过宽表述；但 P34g 自身 R17 gate 探针实测已显示 `arr_mut_w`、`w_mut_w_s`、`arr_mut_arr_s` 为 **0→0**、仅 `w_mut_arr`/`w_mut_arr_s` 为 **1→0**——本应据此界定「实际修复仅 w→arr/w→arr.s」；现按 verify 更正。
+- **结论不变**：R17 实质修复（`w→arr` `&mut` FP 收口）有效；`arr→w`/`w→w.s`/`arr→arr.s` R16 已允（非 R17 修复）；同字段/同元素/跨索引/借根仍拒；B7-R3 容器整体借用保持；本轮未发现新 FP；无新 FN/IR；R17 复核通过维持（D268 口径按 verify 更正）。R18/R19 Rust 探针更正（P34h/P34i 已记录）与 verify 一致。
+
 ## 3. 签署与限制
 
 - 本意见为独立评审 L2 只读复核（P34g；task-99）：B9-R17 复核**通过**；字段引用链兄弟区 `&mut` FP 收口；本轮未发现新 FP；无新 P0/IR；v55 82/OPEN 7（P0 3；P2 4；closed 67；P0 44/41）；B9 17/40；B8 归档 29/40；B7 归档 29/40；R18 WIP；R19–R20 待；不预判 v56；C+4 冻结/D178；C+5=A；D193–D267 仅记录；设计 26/27 不在本任务；教程 v0.3.2；verify task-100/101/task-89 不代签；docs WIP；R20 HOLD；无发布/P0 不 waiver/L2；Gate-L NOT PASSED；1.0 未完成；不代签 C+4 验收/发布或关闭 IR-01/02/03/28/29/35/38。
