@@ -1,6 +1,6 @@
 {
-  "stage": "**暂停中（D216；恢复需用户明确指令）**；**教程 v0.3.2 `76e09be5`/桌面 HTML 254,082/`6f814e0a`**（普通示例不再开头写 `#[panic_handler]`；它是当前 host 链接限制，非头文件/语言声明，集中附录 H；11.1 裸机保留）；校验 11/11 完整块、39 片段、28/28 模板、34/34 示例；**B8 21/40（R1–R21；R21 收口/回填完成；D216 暂停；不启 R22–R40）**；B7 归档 29/40；P30 independent `1286739c`/verify `ed765d6a` 完成（IR-68..72 待登记；v43 67/OPEN 7；不预判 v44）；docs WIP 保留；D180/GAP-35；C+4 冻结/C+5=A；无发布/P0 不 waiver/L2；Gate-L 未过；1.0 未完成",
-  "updated_at": "2026-12-26T16:39:46+08:00",
+  "stage": "**工作中（D219 恢复；用户 2026-12-26 17:03「全部开始干活」）**；**D220 P30 收口**：B7 R24–R29 复核通过；**IR-68..72 CLOSED_BY_REVIEW**；**v44 72/CLOSED_BY_REVIEW 56/CWL 1/FIXED 4/PARTIAL 4/OPEN 7（P0 3：IR-01/02/03；P2 4；P1 0）；closed 57；P0 34/31 闭**；**B7 归档 29/40**；**B8 21/40=52.5%**（R1–R21 收口；R21 `0215873d`/回填 `e53004f3`；门 859.8s/1852；CI `51921479878` success；borrow 120；S6 残余→R22）；**R22–R40 恢复**；**P31 B8 R1–R21 复核/verify**（IR-73..77 候选；R22+ 不入批；不预判 v45）；docs task-84 同步 P30/v44/教程 v0.3.2（HTML 254,082/`6f814e0a`；旧 v0.3.0/v0.3.1 作废）；D180/GAP-35；C+4 冻结/C+5=A；无发布/P0 不 waiver/L2；Gate-L 未过；1.0 未完成",
+  "updated_at": "2026-12-26T17:15:00+08:00",
   "tests": 1852,
   "commit": "c5f02341",
   "release_status": "NO_RELEASED_VERSION（尚无任何已发布版本；当前开发主线=未来 1.0 本体；1.0 = Gate-L + 其余设计清单项（服务器线已删除 D108；其余无排除项；Xtensa Tier3 不入 must；D112 默认应用/白名单入 1.0；自研浏览器为后续新项、非既有清单排除）；1.0 是未来目标版本/内部验收名；Gate-L 未过；发布由用户决定）",
@@ -62,11 +62,11 @@
     "stability": "GL-10 NOT_PASSED（D81）：语义/ABI/行为/发布五项均未过；P0 损失（数据损坏/静默错值/无法启动/无法回滚）不得 waiver；计划 docs/l7/stability-gate-plan.md"
   },
   "open_ir": {
-    "version": "v43",
-    "independent_commit": "bfd6d234 (P29 R19-R23 closure/v43)",
-    "findings_total": 67,
+    "version": "v44",
+    "independent_commit": "1286739c (P30 R24-R29 closure/v44); verify ed765d6a",
+    "findings_total": 72,
     "counts": {
-      "CLOSED_BY_REVIEW": 51,
+      "CLOSED_BY_REVIEW": 56,
       "CLOSED_WITH_LIMITATIONS": 1,
       "FIXED": 4,
       "PARTIAL": 4,
@@ -84,20 +84,18 @@
       "IR-35",
       "IR-38"
     ],
-    "ir24": "CLOSED_BY_REVIEW (H3 8h; D140)",
-    "ir29": "OPEN (D16/smoke discrepancy; H3 does not close)",
-    "ir39": "CLOSED_BY_REVIEW (D148)",
-    "ir40": "CLOSED_BY_REVIEW (D146)",
-    "ir41": "CLOSED_BY_REVIEW (P1; P20b clean VM Fresh/A/B/L PASS; B04 fixed-build EXECUTED_VERIFY limited non-C+3; C+3/E4 old build B04 PARTIAL retained; FI-FIND-05 closed; D165)",
-    "ir42": "CLOSED_BY_REVIEW (P0; R21 4c6c80c2 fix verified 11/11+24/24; CI run 51512273795 success + backfill dd410ec0; docs d83dba06 non-R20; R22 a62031e6 R18/R19/R20 5/11 & R21 11/11; independent P21b 0693c4c3 closed; R20 HOLD; GAP-03 OPEN; D165)",
-    "note": "v43 (P29 bfd6d234; D212/D214): 67 findings; CLOSED_BY_REVIEW 51/CWL 1/FIXED 4/PARTIAL 4/OPEN 7; P0 3 (IR-01/02/03); P2 4 (IR-28/29/35/38); P0 total 29 (26 closed; 3 open); IR-63/64/65/66/67 CLOSED_BY_REVIEW; B7 23/40=57.5%; R24 WIP; R24-R28 P30; no v44; no release/P0 waiver/L2",
-    "ir43": "CLOSED_BY_REVIEW (P0; R23 304ff0ab; P22c 7086ab0e; C+4 contains old R22 code)",
-    "ir44": "CLOSED_BY_REVIEW (P2; P22b 23045dbe)",
-    "ir45": "CLOSED_BY_REVIEW (P0; fix=R25 57e69437 partial + R26 f646277b N5 family; P24 ba71e6aa; verify cb409986; R26 clean; C+4 not in)",
-    "ir46": "CLOSED_BY_REVIEW (P0; fix=R27 a45b1880; P25 4147f146; verify task-64 final pending; R26 FN 5 classes -> R27 reject; R27 test 6+5 correction; C+4 not in)",
-    "ir47": "CLOSED_BY_REVIEW (P0; fix=R28 110b9d2b; P26 80d14220; R28 clean; CI 51592276033 success; backfill 2876e8a7; R27 FN 8 -> R28 8/8 reject; R1 old z/Q4b corrections; not in C+4)",
-    "ir63": "OPEN (P0; R19 partial; R20 YD fixed per P29; R19 YD recheck passed; IR-63 closure pending R20 backfill + R21-R24 review; v39/v40 unchanged)",
-    "ir64": "OPEN (P0; R20; P29 reviewed: true new FN F1/F3/F4/G4/G6/G7/G8; G5 regression not new FN; G7 supplementary reject; R20 tests actual 10 reject+5 allow; closure pending R20 backfill + R21-R24 review; v40 unchanged)"
+    "closed_total": 57,
+    "p0": {
+      "total": 34,
+      "closed": 31,
+      "open": 3
+    },
+    "ir68": "CLOSED_BY_REVIEW (P0; R24 b5a4e039; S6/S6c/S6d/S3b; S2b->R25; P30 1286739c; verify ed765d6a; D220)",
+    "ir69": "CLOSED_BY_REVIEW (P0; R25 d8245cf9; Q1/Q2/Q7; S2b fixed; Q11 extra diag; P30; D220)",
+    "ir70": "CLOSED_BY_REVIEW (P0; R26 f2c2bc48; C1/C3; P30; D220)",
+    "ir71": "CLOSED_BY_REVIEW (P0; R27 3ac30fc1; G1/G3/G5/G6/G7/G8; P30; D220)",
+    "ir72": "CLOSED_BY_REVIEW (P0; R28 16162997; N1/N2/N14/N17/N18; P30; D220)",
+    "note": "v44 (D220; P30 closed): 72 findings; CLOSED_BY_REVIEW 56/CWL 1/FIXED 4/PARTIAL 4/OPEN 7; P0 3 (IR-01/02/03); P2 4; P0 34/31 closed; closed 57; IR-68..72 CLOSED_BY_REVIEW; R29 no new IR (FP); R1/P16 residual->B8-R1/IR-73; B7 29/40 archived; B8 21/40 (R1-R21), R22 resumed; P31 B8 R1-R21 review; no v45; no release/P0 waiver/L2"
   },
   "c4": {
     "status": "INTERNAL CANDIDATE — **contains IR-43 P0 (R22 code) → NOT acceptable/release-ready/closed; no waiver; not rebuilt**; Windows P20b+icon PASS 4/4; audit 24/24; 29FI 28/1; readiness 4/24; Linux clean VM/final evidence still pending/continuing; final acceptance deferred until R23 fix / user decision on new candidate (C+5)",
@@ -128,18 +126,19 @@
     "archive_pending": "docs task-84 to add v0.3.2 snapshot; v0.3.0/v0.3.1 snapshots superseded"
   },
   "tasks": {
-    "p30_r24_r28": "independent 1286739c + verify ed765d6a done; IR-68..72 candidates pending Lead registration/v44; task-82 in_progress; docs task-84 WIP held; pause D216",
-    "verify_r20_r24": "task-78 completed; task-83 completed ed765d6a (P30 R24-R29; 1116/1116); paused; no new batch",
-    "docs_r21_r24": "task-81 R23; task-84 v0.3.0/v0.3.1 superseded by v0.3.2 76e09be5; WIP 21 files held; archive v0.3.2 snapshot pending; P30 closure pending",
-    "repair_install_update": "task-62/task-81 completed; GAP-35 OPEN; standby",
-    "mainline": "D216 PAUSED: B8 R21 收口/回填完成（0215873d；门 859.8s/1852；CI 51921479878 success；&mut ref-field method receiver auto-reborrow lowering FP fix；borrow 120；S6 residual candidate R22）；R1-R21 closed；R22–R40 不启动（恢复需用户明确指令）"
+    "p30": "CLOSED D220; IR-68..72 CLOSED_BY_REVIEW; v44 72/OPEN 7; independent 1286739c; verify ed765d6a; docs task-84 sync",
+    "p31_independent": "B8 R1-R21 review; IR-73..77 candidates; R22+ not in batch; start D219",
+    "p31_verify": "B8 R1-R21 verify; start D219",
+    "p31_docs": "after P30/v44/v0.3.2; B8 R1-R21; docs task-84 WIP resume",
+    "docs_r21_r24": "task-81 R23; task-84 v44/P30/tutorial v0.3.2 WIP; archive v0.3.2 pending; P31 next",
+    "repair_install_update": "task-62/task-81 completed; GAP-35 OPEN; clean-env ENV_BLOCKED; resume/standby",
+    "mainline": "B8 R1-R21 closed; R22 resumed (D219); R22 S6 residual; R22-R40 active"
   },
   "b7": {
-    "status": "B7 29/40=72.5% archived (R30-R40 not run); R1-R23 closed (v43 67/OPEN 7; P0 3; P2 4; closed 52; P0 29/26); R24-R29 ready/P30 in progress (IR-68..72 candidates); B8 20/40=50% closed (R1-R20), R21 WIP, R22-R40 paused (D216); no v44/closure; no release/P0 waiver/L2",
+    "status": "B7 archived 29/40 (R30-R40 not run); R1-R29 closed; P30 (R24-R29) closed; IR-68..72 CLOSED_BY_REVIEW; v44 72/OPEN 7 (P0 3; P2 4); B8 21/40 (R1-R21), R22 resumed; P31 B8 R1-R21; no v45; no release/P0 waiver/L2",
     "rounds_done": 29,
     "rounds_total": 40,
-    "current_round": 21,
-    "state": "B7 archived 29/40; B8 20/40 closed, R21 WIP, paused after R21 (D216); P30 R24-R29 in progress"
+    "state": "ARCHIVED at 29/40; P30 closed; R30-R40 not run; B8 R1-R21 closed; R22 resumed"
   },
   "brand_icon": {
     "status": "D153 man-icon assets; not integrated C+4/C+3; see 19/archive"
@@ -228,10 +227,9 @@
     "backfill": "same commit (gate+CI close)"
   },
   "pause": {
-    "status": "PAUSED by D216 (2026-12-26 16:16)",
-    "user": "让所有ai本轮结束后先暂停",
-    "scope": "all AIs pause after current round/unit; mainline finishes B8 R21 then stops (no R22-R40); independent/verify finish current P30 unit then stop; docs hold WIP; repair standby; no partial commits; locks release; resume requires explicit user instruction",
-    "state": "B8 20/40 closed (R1-R20); R21 WIP; B7 archived 29/40; P30 R24-R29 in progress; IR-68..72 candidates; v43 67/OPEN 7; tutorial v0.3.0 b9be414f; no release/P0 waiver/L2"
+    "status": "RESUMED by D219 (2026-12-26 17:03)",
+    "user": "全部开始干活",
+    "scope": "all AIs resumed; mainline B8 R22-R40; independent/verify P31 B8 R1-R21; docs P30/v44/tutorial v0.3.2 + P31; repair D180 residual/standby; no release/P0 waiver/L2"
   },
   "d191": {
     "pause": "user 2026-12-25 09:10; other AIs pause after current round; resume user explicit",
@@ -484,11 +482,9 @@
   },
   "b8": {
     "rounds_done": 21,
-    "current_round": 21,
-    "ledger": "docs/l9.5/mainline-40-rounds-2026-12-25-b8.md",
-    "base_head": "2acacf4b",
-    "r1_theme": "&mut ref param multi-arg alias FN (R1 two(a,a) / P16 f(a,a)); keep take(a,*a)/sh2(a,*a) allow; R30 candidate from R29",
-    "status": "B8 21/40=52.5%; R21 0215873d gate 859.8s/1852+CI 51921479878 success+backfill (&mut ref-field method receiver auto-reborrow lowering FP fix; borrow 120; tests 1852; l-mir 53/0; unreviewed; S6 residual candidate R22); R1-R20 closed; D216 PAUSED after R21 (R22-R40 not started; resume on explicit user instruction); B7 archived 29/40; R24-R28 wait P30"
+    "rounds_total": 40,
+    "current_round": 22,
+    "state": "R1-R21 closed (21/40=52.5%); R22 resumed D219; R21 S6 residual candidate R22; IR-73..77 candidates; P31 B8 R1-R21 review; R22+ not in P31"
   },
   "r1": {
     "commit": "d8227738",
@@ -745,5 +741,14 @@
     "clarify": "not header/import, not user/language requirement; current host linker has no default panic handler; reachable panic paths need it; bare-metal must provide by design; host std/runtime gap; tutorial presentation fixed; no compiler change",
     "tutorial": "v0.3.2 76e09be5; remove handler boilerplate from ordinary examples (P.5,3.2.1,5.1,5.4,6.2,6.3,8.1-8.3); appendix H; UART keeps; HTML 254,082/6f814e0a; checks 11/11, 39 fragments, 28/28 templates, 34/34 examples",
     "pause": "D216 active; B8 20/40 R21 WIP; P30 pending registration"
+  },
+  "d219": {
+    "user": "全部开始干活",
+    "state": "all AIs resumed; B8 R22-R40; P31 B8 R1-R21 independent/verify; docs P30/v44/v0.3.2; repair standby",
+    "p30": "closed D220; v44 72/OPEN 7; IR-68..72 CLOSED_BY_REVIEW"
+  },
+  "d220": {
+    "p30": "closed; IR-68..72 CLOSED_BY_REVIEW; v44 72/CLOSED_BY_REVIEW 56/CWL 1/FIXED 4/PARTIAL 4/OPEN 7; closed 57; P0 34/31; B7 29/40 archived; R1/P16->B8-R1/IR-73; no v45",
+    "evidence": "independent 1286739c; verify ed765d6a; docs/l9.5/p30-closure-b7-r24-r29-v44-2026-12-26.md"
   }
 }

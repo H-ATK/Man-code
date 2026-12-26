@@ -4,6 +4,8 @@
 
 > **2026-12-26 16:16 D216 暂停令（用户）**：所有 AI 本轮结束后暂停；mainline **B8 R21 收尾/回填后暂停，不启动 R22–R40**；P30 R24–R29 复核/verify 收尾后暂停；docs WIP 不提交；恢复需用户明确指令。当前 B8 R1–R21 已收口（21/40），R22–R40 暂停未启；B7 归档 29/40；v43 67/OPEN 7；教程 v0.3.0；不发布/P0 不 waiver/L2。
 
+> **2026-12-26 17:03 D219 恢复（用户「全部开始干活」）**：B8 R1–R21 已收口（21/40=52.5%）；R22–R40 恢复；P31 复核/verify = B8 R1–R21；IR-73..77 候选；R22+ 不入 P31；不预判 v45。D220 P30 已收口（v44）。
+
 ## 规则（B8）
 - 每轮：一个可验证 Gate-L/GAP-03 增量 + 测试/证据/文档/状态/交接/提交推送/CI/回填/孤儿清理；全量门 `scripts\check.cmd`；clippy `-D warnings`；`git commit --only`；锁 `C:\Users\20823\Desktop\Man本地文件\ai-write.lock`；`git push origin HEAD:main`；CI `https://api.github.com/repos/H-ATK/Man-code/actions/runs?head_sha=<sha>`。
 - 约束：D121–D138 发布冻结（无 Release/dev-latest/Assets；仅 `ci`；`release.yml` 停 `56b9f52b`）；C+4 冻结/D178；D179/D180；D185/D186；P0 不 waiver；L2；Gate-L 未过不得宣称完成；1.0 未完成；不碰他人 WIP；不代签；新 P0 报候选（不自行关闭）。

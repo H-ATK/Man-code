@@ -7,6 +7,8 @@
 
 > **2026-12-25 12:4x D197 恢复**：用户「先这样；整理清单；全部开始干活」→ B7 R20–R40 恢复；R19 已收口（`aa2cdc55`/CI `51700005618`/回填 `6ae72c4c`；IR-63 OPEN；R19 未独立复核）；R20 WIP；P28/verify/docs 恢复；不发布/P0 不 waiver/L2。
 
+> **2026-12-26 17:03 D219/D220**：P30 收口（R24–R29；IR-68..72 CLOSED_BY_REVIEW；v44 72/OPEN 7；B7 归档 29/40；R30–R40 未跑）；证据 `p30-closure-b7-r24-r29-v44-2026-12-26.md`；B8 21/40，R22 恢复；P31 B8 R1–R21。
+
 ## 基线（B7-R0；2026-12-24 21:5x）
 - B7 goal：`goal-02990ad0-05e1-4b34-95b7-762e6b2abd6e`（active/armed；roundsStarted=0；maxGoalRounds=40）。
 - HEAD `4ce4a39e`（B7 启动文档提交；基于 `87bd1e6b`）；B6 收口 `110b9d2b` + 回填 `2876e8a7`。
