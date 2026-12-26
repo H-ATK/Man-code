@@ -21,7 +21,8 @@
 | B8-R9 | 2026-12-26 | **R8/R27 边界收口（FP 修复；不新增 IR）：实参临时 `&mut` 借用次序（M1/M1b/M1g/C3 允；M1c/M1d/C1/C2 拒）**；新事实 defer + 读→临时 Mut 豁免；borrow 107→**108**；测试 1840；**门尝试1 通过 `11:22:51–11:38:11`（916.2s；1840/0/6/146；QEMU 8/8；PASSED；evidence OK；孤儿 0；TOTAL 34/34；开跑 `74af7799`；门期间无提交）**；**CI `51889878851` success（4/4；仅 ci）** | 见证据；**门绿/CI success；R9 回填** | ✅ 门绿/CI success | `74af7799`（门/CI/回填同提交） |
 | B8-R10 | 2026-12-26 | **R27/R1 边界收口（FN 修复；不新增 IR）：实参临时 `&mut` 借用活到调用（N1/N2/N3/N5/N6/N7 拒；A1–A4 允）**；`arg_tmp_keep` 跨块预扫描 + tmp 释放到调用 + 逐实参排除 + 中间引用共享豁免；borrow 108→**109**；测试 1841；**门尝试1 通过 `11:54:07–12:09:54`（943.8s；1841/0/6/146；QEMU 8/8；PASSED；evidence OK；孤儿 0；TOTAL 34/34；开跑 `4e49337a`；门期间无提交）**；**CI `51893191027` success（4/4；仅 ci）** | 见证据；**门绿/CI success；R10 回填** | ✅ 门绿/CI success | `4e49337a`（门/CI/回填同提交） |
 | B8-R11 | 2026-12-26 | **R8/R27 边界收口（FP 修复；不新增 IR）：二元操作数从左到右 NLL（`*q + z1`/`*q == z1` 允；`z1 + *q`/`*q+z1+*q` 拒）**；Binary 臂 lhs→rhs 剥离 + overflow_flag 跳过；borrow 109→**110**；测试 1842；**门尝试1 通过 `12:17:56–12:34:04`（964.8s；1842/0/6/146；QEMU 8/8；PASSED；evidence OK；孤儿 0；TOTAL 34/34；开跑 `fd7eb8a7`；门期间无提交）**；**CI `51895670415` success（4/4；仅 ci）** | 见证据；**门绿/CI success；R11 回填** | ✅ 门绿/CI success | `fd7eb8a7`（门/CI/回填同提交） |
-| B8-R12–R40 | — | 待续 | — | — | — |
+| B8-R12 | 2026-12-26 | **R8/R24 边界收口（FN+FP 修复；不新增 IR）：聚合字段从左到右 NLL + 重挂仅限含引用聚合（D2/D6/F1 拒；D1/D3/D4/D5 允；B6–B8/R1–R3 保持）**；`agg_has_ref` + Aggregate 字段顺序剥离；borrow 110→**111**；测试 1843；**门/CI 待回填** | 见证据；全量门（回填） | ⏳ 门中/待回填 | 待提交 |
+| B8-R13–R40 | — | 待续 | — | — | — |
 
 ## 接续（B7 尾声 → B8）
 - B7-R29 收口：`8275d8d7` + 回填 `2acacf4b`；R29 = R27/IR-71 近似修正（间接/闭包形参种类 FP 修复；不新增 IR）；R30 候选 = R1 `two(a,a)` / P16 `f(a,a)`（`&mut` 引用参数多实参别名 FN）→ **B8-R1 主题**。
@@ -127,3 +128,11 @@
 - **文档/证据**：`b8-r11-binary-operand-order-nll-2026-12-26.md`、P-234、P-231 交叉、21 §469、B8 台账 R11、17/三环 B8-R11、HANDOFF、manifest、B2 同步。
 - **全量门/CI**：**通过：尝试1 `12:17:56–12:34:04`（964.8s ≈16.1min；exit 0；1842 passed / 0 failed / 6 ignored / 146 行；QEMU 8/8 PASS；TOTAL 34 passed / 0 failed；`QUALITY GATE PASSED`；`EVIDENCE COUNTS OK`；docs Step PASS（warn=2）；孤儿 0）**；开跑 HEAD `fd7eb8a7`；门期间无提交（HEAD 恒定）；B8-R11 只跑 CI。
 - **CI**：**`fd7eb8a7` CI run `51895670415` = completed/success（4/4：linux-full、windows-latest、ubuntu-24.04-arm、ubuntu-latest；仅 `ci`）**；release 未触发；**B8-R11 CI/回填完成**；**B8-R11 未 clean/未独立复核**；R12 待。
+
+## B8-R12（2026-12-26，B8 第十二轮）— R8/R24 边界收口（FN+FP 修复；不新增 P0/IR）：聚合字段从左到右 NLL + 重挂仅限含引用聚合
+- **触发**：B8-R11 `fd7eb8a7` 代码；B7-R24 重挂对所有 Aggregate 生效（`[i64;2]` 也重挂）→ q 事实在聚合前释放：D2 `[z1, *q]`、D6 `[*q, z1]; let b=*q`、G1/G3/G4/G5、F1 `[z1,z1]; *q=7` 旧 allow（FN；rustc E0503）；根因：普通数据聚合不该重挂；Aggregate 字段检查用同一全量 state。
+- **修**：① 重挂仅限含引用聚合（`agg_has_ref = ty_contains_ref(ty)`；`O(w)`/`[WR]`/`(WR,..)` 保持；普通数据聚合不重挂）；② Aggregate 臂字段从左到右：字段 i 为读穿引用 `*h` 且 h 在后续字段/后续 stmt 不再用 → 剥离 holder==h 后查后续字段；`&mut` 聚合字段（`Pm(&mut z1,z1)`）不剥离仍拒。
+- **验证**：新测试 `aggregate_field_order_nll_and_rehome`（4 允+6 拒：D1/D3/D4/D5；D2/D6/F1/B8/R1/R2）；`borrow_soundness` **111/111**（110→111）；method_receiver 9/9；nll_driver 3/3；closure_owned_capture 7/7；`checks` 406/0/1；17 套件全绿；R-12 **11/11**（sha `D3E1233E…`）；示例 19 正确；总测试 **1843**；checks 406 不变；clippy 通过；evidence OK（B2 111/checks 406）。
+- **状态**：**R12 为 R8/R24 边界收口（FN+FP 修复；不新增 P0/IR）**；**IR-68/69/70/71/72/73/74/75/76/77 候选**；B7 归档 29/40；B8 12/40=30%；R24–R28 批待 P30；**IR-63..67 CLOSED_BY_REVIEW（P29 `bfd6d234`；D214）；v43 67/OPEN 7（P0 3；P2 4）；closed 52；FIXED 4/PARTIAL 4；P0 29/26 闭**；D178 C+4 冻结；B7-R1..R29/B8-R1..R12 不进 C+4；D179/D180；R20 HOLD；GAP-03/GL-11c/GAP-07/25 仍 OPEN；不预判 v44；无发布；L2；B8-R12 未独立复核；**普通数据聚合不重挂；含引用聚合重挂保持；字段顺序线性近似**。
+- **文档/证据**：`b8-r12-aggregate-field-order-rehome-2026-12-26.md`、P-235、P-217/P-231 交叉、21 §470、B8 台账 R12、17/三环 B8-R12、HANDOFF、manifest、B2 同步。
+- **全量门/CI**：（回填）。

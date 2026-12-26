@@ -5276,3 +5276,79 @@ fn binary_operand_left_to_right_nll_allowed() {
         "fn main() i64 {\n    let mut z1: i64 = 3i64\n    let q: &mut i64 = &mut z1\n    let b: bool = z1 < *q\n    return 0\n}\n",
     );
 }
+
+// ---------------------------------------------------------------- B8-R12：聚合字段从左到右 NLL + 重挂仅限含引用聚合（R8/R24 边界；FN+FP）
+/// B8-R12（B8 第十二轮；B8-R11 `fd7eb8a7` 代码；rustc 1.100.1 对照）：聚合（数组/元组/结构体）字段从左到右求值；
+/// 普通数据聚合里的 `*q` 只是读穿引用，q 未被搬入聚合（B7-R24 重挂曾把 q 事实挂到聚合目标 → 在聚合前按 NLL 释放）：
+/// - D2 `[z1, *q]` → 旧 allow（FN；rustc E0503：字段0 读 z1 时 q 仍活）；D6 `[*q, z1]; let b=*q` → 旧 allow（FN；
+///   q 后续仍用 → 字段1 读 z1 冲突）；G1/G3/G4/G5 同类 → 现拒；
+/// - D1 `[*q, z1]`、D3 `(*q, z1)`、D4 `S12(*q, z1)`、D5 `[*q,*q]` → 允（字段0 `*q` 为 q 最后使用，字段1 读 z1 不再冲突）。
+///
+/// 修（`check.rs`）：① 聚合字段检查改为从左到右：字段 i 为读穿引用 `*h` 且 h 在后续字段/后续 stmt 不再用 → 剥离
+/// holder==h 后查后续字段；`&mut` 聚合字段（`M12(&mut z1, z1)`）不剥离，仍拒；② B7-R24 聚合重挂仅限**含引用聚合**
+///（`O12(w)`/`[W12]`/`(W12,..)`）；普通数据聚合不再重挂（q 事实留在 q → NLL 正确到字段/后续使用）。
+///
+/// 保持（Rust 拒）：B6/B7/B8 `M12(&mut a[0], a[0])`/`(&mut a[0], a[0])`/`M12(&mut z1, z1)`；F1 `[z1,z1]; *q=7`；
+/// R1 `o=O12(w); z1=5; *o.w.r=7`、R2 `[W12(&mut z1)]`、R3 `(W12(&mut z1),9)` 重挂仍拒。
+///
+/// 边界：仅读穿引用 `*h` 且最后使用在当前字段才剥离；聚合字段里的 `&mut` 临时（`M12(&mut z1,z1)`）不剥离；跨块按 stmt 线性近似。
+#[test]
+fn aggregate_field_order_nll_and_rehome() {
+    let rej = |name: &str, src: &str| {
+        let s = format!("{HEADER}\n{src}");
+        let (ok, err) = check(name, &s);
+        assert!(!ok, "[{name}] 应被拒绝：\n{s}");
+        assert!(
+            err.contains("E-BORROW-CONFLICT"),
+            "[{name}] 应含 E-BORROW-CONFLICT：{err}"
+        );
+    };
+    let acc = |name: &str, src: &str| {
+        let s = format!("{HEADER}\n{src}");
+        let (ok, err) = check(name, &s);
+        assert!(ok, "[{name}] 不应被拒绝：{err}\n{s}");
+    };
+    let st = "struct S12 {\n    a: i64,\n    b: i64\n}\nstruct M12 {\n    a: &mut i64,\n    b: i64\n}\nstruct W12 {\n    r: &mut i64\n}\nstruct O12 {\n    w: W12\n}\n";
+    // 允：D1；D3；D4；D5
+    acc(
+        "b8r12_array_read_q_then_root_allowed",
+        &format!("{st}fn main() i64 {{\n    let mut z1: i64 = 3i64\n    let q: &mut i64 = &mut z1\n    let a: [i64; 2] = [*q, z1]\n    return a[0] + a[1]\n}}\n"),
+    );
+    acc(
+        "b8r12_tuple_read_q_then_root_allowed",
+        &format!("{st}fn main() i64 {{\n    let mut z1: i64 = 3i64\n    let q: &mut i64 = &mut z1\n    let t: (i64, i64) = (*q, z1)\n    return t.0 + t.1\n}}\n"),
+    );
+    acc(
+        "b8r12_struct_read_q_then_root_allowed",
+        &format!("{st}fn main() i64 {{\n    let mut z1: i64 = 3i64\n    let q: &mut i64 = &mut z1\n    let p: S12 = S12(*q, z1)\n    return p.a + p.b\n}}\n"),
+    );
+    acc(
+        "b8r12_array_read_q_twice_allowed",
+        &format!("{st}fn main() i64 {{\n    let mut z1: i64 = 3i64\n    let q: &mut i64 = &mut z1\n    let a: [i64; 2] = [*q, *q]\n    return a[0] + a[1]\n}}\n"),
+    );
+    // 拒：D2；D6；F1；B8；R1 重挂；R2 重挂
+    rej(
+        "b8r12_array_root_before_read_q_rejected",
+        &format!("{st}fn main() i64 {{\n    let mut z1: i64 = 3i64\n    let q: &mut i64 = &mut z1\n    let a: [i64; 2] = [z1, *q]\n    return a[0] + a[1]\n}}\n"),
+    );
+    rej(
+        "b8r12_array_read_q_root_then_q_use_rejected",
+        &format!("{st}fn main() i64 {{\n    let mut z1: i64 = 3i64\n    let q: &mut i64 = &mut z1\n    let a: [i64; 2] = [*q, z1]\n    let b: i64 = *q\n    return a[0] + a[1] + b\n}}\n"),
+    );
+    rej(
+        "b8r12_array_root_reads_while_q_live_rejected",
+        &format!("{st}fn main() i64 {{\n    let mut z1: i64 = 3i64\n    let q: &mut i64 = &mut z1\n    let a: [i64; 2] = [z1, z1]\n    *q = 7i64\n    return a[0] + a[1]\n}}\n"),
+    );
+    rej(
+        "b8r12_struct_mut_and_read_same_rejected",
+        &format!("{st}fn main() i64 {{\n    let mut z1: i64 = 3i64\n    let p: M12 = M12(&mut z1, z1)\n    *p.a = 7i64\n    return p.b\n}}\n"),
+    );
+    rej(
+        "b8r12_rehome_o_w_root_write_rejected",
+        &format!("{st}fn main() i64 {{\n    let mut z1: i64 = 3i64\n    let w: W12 = W12(&mut z1)\n    let o: O12 = O12(w)\n    z1 = 5i64\n    *o.w.r = 7i64\n    return 0\n}}\n"),
+    );
+    rej(
+        "b8r12_rehome_array_wr_root_write_rejected",
+        &format!("{st}fn main() i64 {{\n    let mut z1: i64 = 3i64\n    let a: [W12; 1] = [W12(&mut z1)]\n    z1 = 5i64\n    *a[0].r = 7i64\n    return 0\n}}\n"),
+    );
+}

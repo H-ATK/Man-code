@@ -159,6 +159,14 @@
 - **回归**：`crates/lanc/tests/const_array_len.rs`（17 负例）、`crates/lanc/tests/const_len_expr.rs`（表达式正例 + 22 负例）、`l-types` 单测、`const_eval_ops.rs`/`const_eval_float_cast.rs`（共享语义）、`grammar_contract`（G-S-27..30）。
 - **证据**：`docs/l9.5/gl-11a-const-array-len-2026-12-19.md`、`docs/l9.5/gl-11a-const-len-expr-2026-12-19.md`、21 §253/§254。
 
+## P-235（B8-R12，R8/R24 边界收口——FN+FP 修复；不新增 P0/IR）：聚合字段从左到右 NLL + 重挂仅限含引用聚合
+- **缺陷（FN+FP；rustc 对照）**：B7-R24 重挂对**所有** Aggregate 生效（`[i64;2]`/`(i64,i64)`/`P2(i64,i64)` 也把源事实 holder 重挂到聚合目标）→ q 事实在聚合前按 NLL 释放：D2 `[z1, *q]`、D6 `[*q, z1]; let b=*q`、G1/G3/G4/G5、F1 `[z1,z1]; *q=7` 旧 allow（FN；rustc E0503）；根因：① 普通数据聚合不该重挂（`*q` 是读穿引用，q 未搬入）；② Aggregate 字段检查用同一全量 state，未按字段次序剥离「字段 i 的 `*h` 为 h 最后使用」。
+- **修**：① 重挂仅限**含引用聚合**（`agg_has_ref = ty_contains_ref(ty)`；`O(w)`/`[WR]`/`(WR,..)` 保持，普通数据聚合不重挂）；② `check_reads_in_rvalue` Aggregate 臂字段从左到右：字段 i 为读穿引用 `*h` 且 h 在后续字段/后续 stmt 不再用 → 剥离 holder==h 后查后续字段；`&mut` 聚合字段（`Pm(&mut z1,z1)`）不剥离仍拒。
+- **行为**：D2/D6/G1/G3/G4/G5/F1 **拒**（旧 FN）；D1 `[*q, z1]`、D3 `(*q, z1)`、D4 `P2(*q,z1)`、D5 `[*q,*q]`、F3 **允**；B6/B7/B8（`&mut` 聚合字段 + 读同根）保持拒；R1/R2/R3 重挂保持拒。
+- **坑**：① 不能对所有 Aggregate 重挂（B7-R24 本意是含引用聚合搬入；数据聚合重挂导致 q 事实提前释放）；② 普通聚合字段的 `*q` 读穿引用需按字段顺序剥离（同 R11 二元）；③ `&mut` 聚合字段临时不剥离（B6–B8 保持拒）；④ 计数：borrow 110→111、tests 1843、snapshot 1847/6/1841/1843、B2 111、manifest 1843；⑤ 测试 struct 名勿与 HEADER 已有 `P2` 重名（用 `S12/M12/W12/O12`）。
+- **测试**：`aggregate_field_order_nll_and_rehome`（4 允+6 拒：D1/D3/D4/D5；D2/D6/F1/B8/R1/R2）；borrow 111/111；method_receiver 9/9；nll_driver 3/3；closure_owned_capture 7/7；checks 406/0/1；17 套件全绿；R-12 11/11（sha `D3E1233E…`）；示例 19 正确；clippy 通过；evidence OK。
+- **位置**：`crates/l-borrow/src/check.rs`（重挂 `agg_has_ref` 限制；Aggregate 臂字段顺序剥离）；`crates/lanc/tests/borrow_soundness.rs`；证据 `docs/l9.5/b8-r12-aggregate-field-order-rehome-2026-12-26.md`；21 §470；B8 台账 R12。**R12 为 R8/R24 边界收口（FN+FP 修复；不新增 P0/IR）**；IR-68..77 候选；IR-63..67 CLOSED_BY_REVIEW（P29 `bfd6d234`；D214）；v43 67/OPEN 7（P0 3；P2 4）；closed 52；FIXED 4/PARTIAL 4；P0 29/26 闭；B8 12/40；R24–R28 批待 P30；不进 C+4。
+
 ## P-234（B8-R11，R8/R27 边界收口——FP 修复；不新增 P0/IR）：二元操作数从左到右 NLL（`*q + z1` / `*q == z1`）
 - **缺陷（FP；Rust 允）**：B1 `let q=&mut z1; let r=*q + z1`、B3 `*q == z1` 旧 exit 1（`无法读取 z1：它正被 &mut z1 借用`；lhs `*q` 是 q 最后使用，之后 rhs 读 z1 不再与 q 冲突）；根因：`check_reads_in_rvalue` 未单列 Binary 臂 → 默认 `collect_operands` 全量 state 检查 rhs。
 - **修**：新增 `Rvalue::Binary/BinaryUnchecked` 臂：先查 lhs（全 state）；lhs 为读穿引用 `*h` 且 h 在 rhs/后续 stmt 不再用 → 剥离 holder==h 事实后查 rhs；`overflow_flag` 同表达式复读不算后续使用；否则 rhs 全 state。
@@ -194,6 +202,7 @@
 - **B8-R9 已修（R8/R27 边界收口；FP 修复；不新增 IR）**：M1 `f2(*q, &mut z1)`、M1b `f2(z1, &mut z1)`、M1g、C3 → **允**；M1c/M1d/C1/C2/C4/C8 保持拒；详见 P-232/`b8-r9-call-arg-temp-mut-order-2026-12-26.md`。
 - **B8-R10 已收口（R27/R1 边界；FN 修复；不新增 IR）**：`take(&mut a[0], a[0])` 等 N1/N2/N3/N5/N6/N7 由旧 allow → 拒；`p.bump(p.b)`/`take(a,*a)`/`f(r,r)` 保持允；详见 P-233/`b8-r10-call-arg-element-borrow-2026-12-26.md`。
 - **B8-R11 已修（R8 边界收口；FP 修复；不新增 IR）**：`*q + z1`、`*q == z1`（B1/B3）→ 允；`z1 + *q`、`*q+z1+*q`、后续用 q 仍拒；详见 P-234/`b8-r11-binary-operand-order-nll-2026-12-26.md`。
+- **B8-R12 已收口（R8 边界；FN+FP 修复；不新增 IR）**：聚合字段从左到右 NLL（D1/D3/D4/D5 允；D2/D6/F1 拒）；重挂仅限含引用聚合；详见 P-235/`b8-r12-aggregate-field-order-rehome-2026-12-26.md`。
 - **位置**：`crates/l-borrow/src/check.rs`（check_reads_in_rvalue Call 臂逐实参 call_state）；`crates/lanc/tests/borrow_soundness.rs`；证据 `docs/l9.5/b8-r8-call-arg-order-nll-2026-12-26.md`；21 §466；B8 台账 R8。**R8 为 R27/R1 边界收口（FP 修复；不新增 P0/IR；`7ca47073` 门 923.1s/1839 通过；CI attempt1 `51885420875` failure（P-18 族偶发；linux-full/windows `cargo test --workspace`）→ 重跑 `e3850291` run `51887151721` success 4/4；回填）**；IR-68..77 候选；IR-63..67 CLOSED_BY_REVIEW（P29 `bfd6d234`；D214）；v43 67/OPEN 7（P0 3；P2 4）；closed 52；FIXED 4/PARTIAL 4；P0 29/26 闭；B8 8/40；R24–R28 批待 P30；不进 C+4。
 
 ## P-230（B8-R7，R15/R16 边界收口——FP 修复；不新增 P0/IR）：闭包捕获 ③ 窗口化（闭包最后一次使用后/未用闭包后再用捕获局部 → 允）
@@ -307,6 +316,7 @@
 - **保持/允许**：S6f 直接 `O(WR(&mut z1))` 拒（旧拒）；S6g 直接 O 后写允；S2c 直接下标 `w.v[1]` 拒；S1/S5/S7 拒；S6b `O(w)` 未使用后写根允；S6e/S6g 死后再写允；S4 `WRV` 未使用后写根允；S8 `EW::B` 无关 z1 允；**S2b（WRV + vec_get 元素 q + 写兄弟根 z1）在 R24 仍允；R25 已修（Q1/Q2/Q7 拒；IR-69 候选）**；S4/S6b 与 Rust 一致（Rust 允）。
 - **坑**：① `local_is_aggregate` 含 Struct/Tuple/Array（不含 Vec）；② 只给 Aggregate 聚合目标重挂，不能把 ref 目标当聚合（R3 早写误报）；③ `vec_get` 临时根改挂 root=容器会让 `*q` 仍允（自身持有者排除）而 `vec_push(w.v)` 命中；④ S2b 的 NLL 保活（`anc_live`）未覆盖 vec_get 临时→容器根事实，留 R25；⑤ 计数：borrow 93→94、tests 1826、snapshot 1830/6/1824/1826、B2 94、manifest 1826。
 - **测试**：`aggregate_construction_move_mut_alias_rejected`（4 拒+4 允：S6/S6c/S6d/S3b 拒；S6b/S6e/S6g/S4 允）；borrow 94/94；checks ref 32/vec_ 38；16 套件全绿；R-12 11/11（sha `F16E4FB5…`）；示例 19 正确；clippy 通过；evidence OK。
+- **B8-R12 已收口（R8/R24 边界；FN+FP 修复；不新增 IR）**：重挂仅限含引用聚合（`O(w)`/`[WR]`/`(WR,..)` 保持；普通数据聚合不重挂）；聚合字段按字段顺序剥离读穿引用（D1/D3/D4/D5 允；D2/D6/F1 拒）；B6/B7/B8 保持拒；详见 P-235/`b8-r12-aggregate-field-order-rehome-2026-12-26.md`。
 - **位置**：`crates/l-borrow/src/check.rs`（R23 moved/derived 扩展 + vecget 动态根）；`crates/lanc/tests/borrow_soundness.rs`；证据 `docs/l9.5/ir-68-r24-aggregate-construction-and-nested-wrv-vecget-2026-12-25.md`；21 §453；B7 台账 R24。**IR-68 候选（R24 `b5a4e039` 门 982.7s/1826/CI `51773760666` success/回填；待 Lead 登记/P30）**；**IR-63..67 CLOSED_BY_REVIEW（P29 `bfd6d234`；D214）；v43 67/OPEN 7（P0 3；P2 4）；closed 52；FIXED 4/PARTIAL 4；P0 29/26 闭**；R24–R28 → P30；R23–R28/B7-R1..R24 不进 C+4。
 
 ## P-216（B7-R23，P0/IR-67 OPEN）：枚举 payload 聚合（含 &mut 的 struct / Vec）经 match 取出后别名事实丢失

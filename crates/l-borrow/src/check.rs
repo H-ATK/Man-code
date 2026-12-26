@@ -3590,10 +3590,16 @@ fn check_fn(f: &MirFn, fns: &[MirFn], types: &TypeTable, diags: &mut Vec<Diagnos
                 // B7-R24：**聚合构造（`O(w)`/`(w,1)` 等）里的聚合/引用搬入**同样重挂 holder 到目标 `o`——
                 // `let o=O(w); z1=5; *o.w.r=7` 中 w 被搬入 o 后事实 holder=w 随 w 结束 → 写 z1 漏报（S6 旧允 FN；
                 // rustc E0506）。payload 聚合/Vec 目标（R23）与 Aggregate 聚合目标共用重挂逻辑。
+                // B8-R12：Aggregate 重挂仅限**含引用的聚合**（`O(w)`/`WR`/元组/数组含 `&mut`）——普通数据聚合
+                // （`[i64;2]`/`(i64,i64)`/`P2(i64,i64)`）里 `*q` 只是读穿引用（q 未被搬入），把 q 事实重挂到
+                // 聚合目标会让它在聚合前按 NLL 释放 → `[*q, z1]`/`(*q,z1)` 后续字段/后续读漏检（D2/D6 旧 FN）。
+                let agg_has_ref =
+                    matches!(value, Rvalue::Aggregate { ty, .. } if ty_contains_ref(types, *ty, 0));
                 let rehome_here = (matches!(value, Rvalue::EnumPayload { .. })
                     && (local_is_aggregate(f, types, def) || local_is_vec(f, types, def)))
                     || (matches!(value, Rvalue::Aggregate { .. })
-                        && local_is_aggregate(f, types, def));
+                        && local_is_aggregate(f, types, def)
+                        && agg_has_ref);
                 if rehome_here {
                     let mut moved_any = false;
                     for fc in facts.iter_mut() {
@@ -6691,9 +6697,45 @@ fn check_reads_in_rvalue(
             return out;
         }
         Rvalue::Aggregate { fields, .. } => {
-            for op in fields {
-                if let Some(d) = check_move_or_read_operand(f, types, op, facts, state) {
+            // B8-R12：**聚合字段从左到右 NLL**——`(*q, z1)`/`[*q, z1]`/`P2(*q, z1)`：字段 i 为读穿引用 `*h` 且 h 在
+            // 后续字段/后续 stmt 不再用 → 剥离 holder==h 事实后查后续字段（Rust 允）；`[z1, *q]`（根在前）、
+            // `[*q, z1]; *q`（后续仍用 q）→ 不剥离，仍拒（rustc E0503）。`&mut` 聚合字段（`Pm(&mut z1, z1)`）不剥离 → 仍拒。
+            let mut st = state.clone();
+            for (fi, op) in fields.iter().enumerate() {
+                if let Some(d) = check_move_or_read_operand(f, types, op, facts, &st) {
                     out.push(d);
+                }
+                if let Some(p) = operand_place(op) {
+                    let h = p.local.0;
+                    let is_ref = f
+                        .locals
+                        .get(h as usize)
+                        .is_some_and(|x| matches!(types.data(x.ty), l_types::TyData::Ref { .. }));
+                    if is_ref && matches!(p.projections.first(), Some(Projection::Deref { .. })) {
+                        let mut used_later = fields.iter().skip(fi + 1).any(|op2| {
+                            operand_place(op2).is_some_and(|q| q.local.0 == h)
+                                || l_mir::verify::used_locals_operand(op2)
+                                    .iter()
+                                    .any(|l| l.0 == h)
+                        });
+                        if !used_later {
+                            'scan_after_agg: for (bj, block2) in f.blocks.iter().enumerate() {
+                                for (sj, stmt2) in block2.stmts.iter().enumerate() {
+                                    if (bj, sj) <= (bi, si) {
+                                        continue;
+                                    }
+                                    let (uses2, _) = stmt_use_def(f, types, stmt2);
+                                    if uses2.contains(&h) {
+                                        used_later = true;
+                                        break 'scan_after_agg;
+                                    }
+                                }
+                            }
+                        }
+                        if !used_later {
+                            st.retain(|id| facts[*id].holder != Some(h));
+                        }
+                    }
                 }
             }
             return out;
