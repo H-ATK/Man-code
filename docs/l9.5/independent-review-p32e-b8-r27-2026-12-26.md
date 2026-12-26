@@ -1,5 +1,8 @@
 # 独立评审 P32e：B8 R27 单元复核——**R27 通过（结构体/元组字段 Vec 元素字段引用读 FP；无新 IR；A10 更正对照）**；X3/X4/Z3/Z4 保守 FP→R28+；R28–R31 待；v49 不变（不预判 v50）（2026-12-26 19:5x–20:2x；D219–D230）
 
+> **Lead clarification（D231，2026-12-26 20:2x）**：P32e 的 **X3/X4 指 R26 array X3/X4**（`a[0].r.bump(a[0].r.b+1)` / `add_mut(&mut *a[0].s)`；保守 FP；Rust 数组允）；**Vec X3/X4**（`v[0].r.bump(v[0].r.b+1)` / `add_mut(&mut *v[0].s)`）R25–R27 拒、Rust E0502/E0499 拒（一致；**非 FP**，verify `ac7b6276` 区分）；Z3/Z4（Vec 字面量/无关标量实参）保守 FP；以上 array X3/X4 与 Z3/Z4 留 R28+；IR-79 不重开；v49 不变；不预判 v50。
+
+
 > 角色：独立评审 AI `independent-review`（task-90；L2 只读；只写 `docs/l9.5/independent-review-*`）。触发：D230 IR-79 CLOSED/v49（79/OPEN 7；B8 26/40）；R27 `eae13d3c`/回填 `cccdeabd`（门 1110.5s/1859/0/6/146+QEMU 8/8；CI `51944234368` success 4/4；B8 27/40=67.5%）；P32 = B8 R22–R31（R22–R26 已复核 P32a–P32d；R27 本单元；R28–R31 待）；不预判 v50；不碰 R28+ WIP/锁。
 > **结论（P32e；不代签/不发布/P0 不 waiver/L2）**：
 > - **R27 复核通过**：`eae13d3c`（结构体/元组字段里的 Vec 元素 `&mut` 引用字段读后读根 FP 修复；A10 更正对照；X3/X4/Z3/Z4 保守 FP 留 R28+；**无新 P0/IR**）；**P1–P4/P6/P8/P9 R26 拒→R27 允**（7 允；Rust P1–P4/P6/P8/P9 = 0）；P5/P7 保持拒（Rust E0503）；O5–O9 根/接收者冲突保持拒；A10 按 D230 更正（R25/R26 均允；R27 保持）；测试 7 允+2 拒；borrow 127/1859；R-12 11/11；B8 R1–R26 gate 探针 0 diff；B7 255 探针 0 diff；范围仅 check.rs+borrow；回填 docs-only；CI `51944234368` success 4/4；门 1110.5s/1859+QEMU 8/8；evidence 1863/1859/6/1857。

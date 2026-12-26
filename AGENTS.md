@@ -1,7 +1,7 @@
 # AGENTS.md — 开工须知（AI 规则唯一入口；2026-12-25 瘦身版）
 
 > 许可证：**MITNC-1.0（MIT + NO CLAUDE，SPDX `LicenseRef-MITNC-1.0`）**；source-available，非 OSI/FSF；排除 Anthropic。见 `LICENSE`。
-> **当前阶段（2026-12-26 20:1x）**：**工作中（D219 恢复；D230）**；**v49：79/OPEN 7（P0 3：IR-01/02/03；P2 4；closed 64；P0 41/38）**；**IR-78/IR-79 CLOSED_BY_REVIEW；X3/X4/Z3/Z4 保守 FP→R27+；A10 更正**；**B8 26/40=65%（R1–R26；R26 收口 `1976aece`；门 1010.6s/1858；CI `51941099709` success；borrow 126；R27 WIP）**；**P32=B8 R22–R31**（R22–R26 已复核/verify；R27–R31 待；P32 终稿待齐）；docs 下一批 IR-79/v49、R26、A10 更正、verify；repair 待命；C+4 冻结/C+5=A；GAP-35 OPEN；无发布/P0 不 waiver/L2；Gate-L 未过；1.0 未完成。**
+> **当前阶段（2026-12-26 20:3x）**：**工作中（D219 恢复；D231）**；**v49：79/OPEN 7（P0 3：IR-01/02/03；P2 4；closed 64；P0 41/38）**；**IR-78/IR-79 CLOSED_BY_REVIEW；X3/X4 区分：Vec 非 FP、array FP、Z3/Z4 FP→R28+**；**B8 27/40=67.5%（R1–R27；R27 收口 `cccdeabd`；门 1110.5s/1859；CI `51944234368` success；borrow 127；R28 WIP）**；**P32=B8 R22–R31**（R22–R27 已复核/verify；R28–R31 待；P32 终稿待齐）；docs 下一批 R27 收口/P32e/verify/X3/X4/R28；repair 待命；C+4 冻结/C+5=A；GAP-35 OPEN；无发布/P0 不 waiver/L2；Gate-L 未过；1.0 未完成。**
 > **决策全文在 `设计文档/19`；历史/长报告在 19/台账/`docs/l9.5`/git；旧版归档 `Man大文件\token-slim-2026-12-25\`。本文件只留规则/当前阶段。**
 
 
@@ -27,6 +27,7 @@
 - **D196**：按用户「按你推荐来」：**Ethernet/WiFi/蓝牙列入 1.0 Must（有限 HCL；Ethernet 先、WiFi/蓝牙后；芯片清单 Lead 提案，用户 2026-12-25「先这样」按提案先行）**；**2D Canvas/软件基线必做、GPU U4 可选、60fps 不承诺所有硬件**；BOMB 新增 BOMB-DRV5/BOMB-UI8、SYS2 网络；设计章 Pure 26/27 v0.1（`7ceef88`/`576576b`；未实现/未冻结；评审/冻结待安排）；其他 AI 已由 D197 恢复；不新增 Gate；不宣称已实现。
 - **D195**：设计先行——驱动/连接与渲染/动画/视效**先设计冻结契约/接口/验收，再实现**；清单 `docs/l9.5/pure-design-freeze-drivers-render-2026-12-25.md`；不实现/不宣称已支持；**1.0/BOMB 范围已由 D196 确认**；其他 AI 已由 D197 恢复；设计 26/27 评审/冻结待安排。
 - **D194**：Pure 日常可用驱动要求——网络/以太网、WiFi、蓝牙必须适配；**D196 已按用户批准纳入 1.0/BOMB（BOMB-DRV5；有限 HCL；Ethernet 先）**；需补驱动路线/芯片支持列表/固件/栈/真机验收；不宣称已支持；驱动库 post-Gate-E；Pure 慢速。
+- **D231**：B8 R27 收口（`eae13d3c`/回填 `cccdeabd`；门 1110.5s/1859；CI `51944234368` success；borrow 127；27/40=67.5%；R28 WIP）；R27 无新 IR；P32e `b86b0f0f`/verify `ac7b6276`；**X3/X4 区分：Vec X3/X4 非 FP（Rust E0502/E0499）；array X3/X4 FP；Z3/Z4 FP→R28+**；IR-79 不重开；v49 不变；不预判 v50；不发布/P0 不 waiver/L2。
 - **D230**：**IR-79 → CLOSED_BY_REVIEW [P0]**（R26 `31282152` 保守收口；verify `28220d81`；independent P32d `4bafb40d`；X1/X2/X5/X6/X7 改拒；X3/X4/Z3/Z4 保守 FP→R27+）；**v49 79/CLOSED 63/OPEN 7（P0 3；P2 4；closed 64；P0 41/38）**；A10 更正（R25/R26 均允；实际变化 A1–A4/A10b）；B8 26/40；R27 WIP；P32 终稿待 R27–R31；不预判 v50；不发布/P0 不 waiver/L2。
 - **D229**：B8 R26 收口（`31282152`/回填 `1976aece`；门 1010.6s/1858；CI `51941099709` success；borrow 126；26/40=65%；R27 WIP）；IR-79 仍 OPEN；docs `501eb257`（IR-79/v48、R26 WIP、R24/R25、IR-78/v47、task-89/GAP-35）；R26 无其它新 P0；v48 不变；不预判 v49；不发布/P0 不 waiver/L2。
 - **D228**：**IR-79 [P0] OPEN**（R26 发现数组元素接收者 FN；R25 允→R26 保守收口 X1/X2/X5/X6/X7 改拒；X3/X4/Z3/Z4 保守 FP→R27+；R27+ 根解析；**v48 79/OPEN 8（P0 4；P2 4；closed 63；P0 41/37）**）；R26 WIP `31282152` 门运行中；R27–R31 待；P32；docs 下一批 IR-79/v48、R26；不预判 v49；不发布/P0 不 waiver/L2。

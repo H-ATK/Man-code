@@ -1,6 +1,6 @@
 {
-  "stage": "**工作中（D219 恢复；D230）**；**v49：79/OPEN 7（P0 3：IR-01/02/03；P2 4；closed 64；P0 41/38）**；**IR-78/IR-79 CLOSED_BY_REVIEW；X3/X4/Z3/Z4 保守 FP→R27+；A10 更正**；**B8 26/40=65%（R1–R26；R26 收口 `1976aece`；门 1010.6s/1858；CI `51941099709` success；borrow 126；R27 WIP）**；**P32=B8 R22–R31**（R22–R26 已复核/verify；R27 待；R28–R31 待；P32 终稿待齐）；docs 下一批 IR-79/v49、R26、A10 更正、verify；repair 待命；C+4 冻结/C+5=A；GAP-35 OPEN；无发布/P0 不 waiver/L2；Gate-L 未过；1.0 未完成",
-  "updated_at": "2026-12-26T20:15:44+08:00",
+  "stage": "**工作中（D219 恢复；D231）**；**v49：79/OPEN 7（P0 3：IR-01/02/03；P2 4；closed 64；P0 41/38）**；**IR-78/IR-79 CLOSED_BY_REVIEW；X3/X4 区分：Vec 非 FP、array FP、Z3/Z4 FP→R28+**；**B8 27/40=67.5%（R1–R27；R27 收口 `cccdeabd`；门 1110.5s/1859；CI `51944234368` success；borrow 127；R28 WIP）**；**P32=B8 R22–R31**（R22–R27 已复核/verify；R28–R31 待；P32 终稿待齐）；docs 下一批 R27 收口/P32e/verify/X3/X4/R28；repair 待命；C+4 冻结/C+5=A；GAP-35 OPEN；无发布/P0 不 waiver/L2；Gate-L 未过；1.0 未完成",
+  "updated_at": "2026-12-26T20:30:00+08:00",
   "tests": 1859,
   "commit": "c5f02341",
   "release_status": "NO_RELEASED_VERSION（尚无任何已发布版本；当前开发主线=未来 1.0 本体；1.0 = Gate-L + 其余设计清单项（服务器线已删除 D108；其余无排除项；Xtensa Tier3 不入 must；D112 默认应用/白名单入 1.0；自研浏览器为后续新项、非既有清单排除）；1.0 是未来目标版本/内部验收名；Gate-L 未过；发布由用户决定）",
@@ -123,12 +123,12 @@
   },
   "tasks": {
     "p31": "CLOSED D221; IR-73..77 CLOSED_BY_REVIEW; v45 77/OPEN 7; independent 39d51f37; verify 8af31022; docs task-87/84 sync",
-    "p32_independent": "task-90 in_progress; P32a R22, P32b R23, P32c R24-R25, P32d R26 reviewed (4bafb40d); IR-79 CLOSED; R27-R31 pending; P32 final; no v50",
-    "p32_verify": "task-91 in_progress; R22-R26 verified (28220d81); IR-79 CLOSED; X3/X4/Z3/Z4 conservative FP; R27-R31 pending; no v50",
+    "p32_independent": "task-90 in_progress; P32a R22, P32b R23, P32c R24-R25, P32d R26, P32e R27 reviewed (b86b0f0f); R28-R31 pending; P32 final; no v50",
+    "p32_verify": "task-91 in_progress; R22-R27 verified (ac7b6276); R28-R31 pending; X3/X4 distinction; no v50",
     "p31_docs": "P31/v45 + P30/v44 + tutorial v0.3.2; docs task-87/84 WIP; wait lock window",
     "repair_portable": "task-88 completed (0a999265+58256df1); independent verify task-89 completed d89db2aa: 157/0, 25/0, 19/0, F2P 58/99, manual 5/5; GAP-35 OPEN (real zip/clean VM/editor/runtime edges unverified); docs next batch sync; no close",
     "mainline": "B8 R27 eae13d3c gate 1110.5s/1859 + CI 51944234368 success + backfill (struct/tuple-field Vec element ref-field read FP fix; A10 D230 correction; borrow 127; tests 1859); R28 next (X3/X4/Z3/Z4 root resolution or boundaries); IR-78/IR-79 CLOSED_BY_REVIEW; v49 79/OPEN 7; P32 R22-R26 reviewed/verified; R27 pending; no v50 prediction",
-    "docs_r21_r24": "task-87 501eb257; next batch: IR-79/v49, R26 closure/verify, A10 correction, P32; tutorial unchanged; wait window; no v50"
+    "docs_r21_r24": "task-87 21e3bdf9; next batch R27 closure/P32e/verify/X3-X4 correction/R28; tutorial unchanged; wait window; no v50"
   },
   "b7": {
     "status": "B7 archived 29/40 (R30-R40 not run); R1-R29 closed; P30 (R24-R29) closed; IR-68..72 CLOSED_BY_REVIEW; v44 72/OPEN 7 (P0 3; P2 4); B8 21/40 (R1-R21), R22 resumed; P31 B8 R1-R21; no v45; no release/P0 waiver/L2",
@@ -508,7 +508,7 @@
     "rounds_done": 27,
     "rounds_total": 40,
     "current_round": 28,
-    "state": "R1-R27 closed (27/40=67.5%); R27 eae13d3c gate 1110.5s/1859+CI 51944234368 success+backfill (struct/tuple-field Vec element ref-field read FP fix; A10 D230 correction; borrow 127; tests 1859; unreviewed; P32c pending); IR-78/IR-79 CLOSED_BY_REVIEW; X3/X4/Z3/Z4 conservative FP -> R28+; v49 79/OPEN 7; P31 closed; P32=B8 R22-R31 (R22-R26 reviewed/verified; R27 pending; R27-R31 pending; P32 final pending); R28-R40 resumed"
+    "state": "R1-R27 closed (27/40=67.5%); R27 eae13d3c/backfill cccdeabd; gate 1110.5s/1859; CI 51944234368 success; borrow 127; tests 1859; R28 WIP; R29-R31 pending; P32 R22-R31; IR-78/79 CLOSED; v49; no v50"
   },
   "r1": {
     "commit": "d8227738",
@@ -823,5 +823,10 @@
     "ir79": "CLOSED_BY_REVIEW; R26 31282152; verify 28220d81; independent 4bafb40d; X1/X2/X5/X6/X7 fixed; X3/X4/Z3/Z4 conservative FP->R27+; A10 correction; D230",
     "v49": "79/CLOSED_BY_REVIEW 63/CWL 1/FIXED 4/PARTIAL 4/OPEN 7; closed 64; P0 41/38; P2 4; P1 0; no v50",
     "r26": "26/40=65%; R27 WIP; R28-R31 pending; P32 final after R22-R31"
+  },
+  "d231": {
+    "r27": "closed eae13d3c/backfill cccdeabd; gate 1110.5s/1859; CI 51944234368 success; borrow 127; tests 1859; B8 27/40=67.5%; R28 WIP; no new IR",
+    "p32e": "independent b86b0f0f R27 pass; verify ac7b6276; X3/X4 distinction: Vec X3/X4 non-FP (Rust E0502/E0499); array X3/X4 FP; Z3/Z4 FP -> R28+; IR-79 not reopened; v49",
+    "docs": "21e3bdf9 (R26/IR-79/A10/R27 WIP); next batch R27 closure/P32e/verify/X3/X4/R28"
   }
 }
