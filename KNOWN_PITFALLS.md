@@ -159,6 +159,15 @@
 - **回归**：`crates/lanc/tests/const_array_len.rs`（17 负例）、`crates/lanc/tests/const_len_expr.rs`（表达式正例 + 22 负例）、`l-types` 单测、`const_eval_ops.rs`/`const_eval_float_cast.rs`（共享语义）、`grammar_contract`（G-S-27..30）。
 - **证据**：`docs/l9.5/gl-11a-const-array-len-2026-12-19.md`、`docs/l9.5/gl-11a-const-len-expr-2026-12-19.md`、21 §253/§254。
 
+## P-241（B8-R18，R16 边界收口——FP 修复；不新增 P0/IR）：接收者根上的共享重借用用于字段接收者实参
+- **缺陷（FP；Rust 允）**：经 `&mut` 参数/引用的字段接收者（`s.a`）两阶段保留期间，从该根共享重借用出的引用 `r:&SA=&*s` 用于实参读（`r.b`/`r.a.b`）→ rustc 允；旧 R10 中间引用检查把 `&*s` 共享事实当「中间引用 s 被借」：H1 `fn g(s:&mut SA){ let r:&SA=&*s; s.a.bump(r.b+1) }` 旧 exit 1（`无法借用 s：中间引用 s 正被 &s 借用`）；H2 `s.a.bump(r.a.b+1)`；H7 `s.a.bump(r.b + s.a.b)` 同。
+- **修**：① 新增 `holder_used_after_call(f,types,nll,h,call_pos)`（线性后续使用 + `nll.live_after[call]`）；② 中间引用拒绝 `find` 加排除：接收者保留创建（`tp==(bi,si)`）时现有事实为**共享/soft** 且其持有者 `!holder_used_after_call(..., cp)` → 不按中间引用拒；r 调用后用（H5）仍拒；`&mut` 现有事实不豁免；③ `read_state`「经祖先访问」扩展：读局部 u ∈ ancestors 或存在事实 `holder==u` 且 ancestors 与接收者 ancestors 相交（从祖先共享重借用出的引用）→ 算经祖先。
+- **保持（Rust 拒）**：H5 `let r:&SA=&*s; s.a.bump(r.b+1); let x=r.a.b`（r 调用后仍用；E0502）；H6 局部同；`let r=&mut s; r.a.bump(s.b+1)`（R16 原地点读）；`let r=&mut s; r.bump(s.b+1)`。
+- **确认允**：H3/H4 局部 `let r=&s; s.a.bump(r.b+1)`/`r.a.b+1`。
+- **坑**：① 共享事实仅当持有者调用后不活跃才放行（`nll.live_after[call]` 含循环回边）；② `&mut` 现有事实不豁免；③ 读局部需支持「从祖先共享重借用出的引用」（r 事实 ancestors 含 s）；④ 计数：borrow 116→117、tests 1849、snapshot 1853/6/1847/1849、B2 117、manifest 1849。
+- **测试**：`param_shared_reborrow_in_field_receiver_args_allowed`（4 允+4 拒：H1/H2/H7/H3；H5/H6/R16 原地点读/整接收者原地点读）；borrow 117/117；method_receiver 9/9；nll_driver 3/3；closure_owned_capture 7/7；checks 406/0/1；17 套件全绿；R-12 11/11（sha `39CCF1B8…`）；示例 19 正确；clippy 通过；evidence OK。
+- **位置**：`crates/l-borrow/src/check.rs`（`holder_used_after_call` + 中间引用共享现有事实豁免 + `read_state` 派生引用）；`crates/lanc/tests/borrow_soundness.rs`；证据 `docs/l9.5/b8-r18-shared-reborrow-receiver-root-2026-12-26.md`；21 §476；B8 台账 R18。**R18 为 R16 边界收口（FP 修复；不新增 P0/IR）**；IR-68..77 候选；IR-63..67 CLOSED_BY_REVIEW（P29 `bfd6d234`；D214）；v43 67/OPEN 7（P0 3；P2 4）；closed 52；FIXED 4/PARTIAL 4；P0 29/26 闭；B8 18/40；R24–R28 批待 P30；不进 C+4。
+
 ## P-240（B8-R17，R16 边界收口——FP 修复；不新增 P0/IR）：经 `&mut` 参数/引用的字段接收者 + 不相交 `&mut` 实参
 - **缺陷（FP；Rust 允）**：方法接收者是经 `&mut` 参数/引用的字段（`s.a`/`r.a`），实参是对**不相交字段**的 `&mut`（`s.b`/`r.b`）→ rustc 允（接收者保留 + 不相交）；旧 R10 中间引用检查把保留的 `&mut s.a` 当「中间引用 s 被借」：N1 `fn g(s:&mut SA){ s.a.add_mut(&mut s.b) }` 旧 exit 1（`无法借用 s：中间引用 s 正被 &mut s.a 借用`）。
 - **修**：① 新增 `paths_disjoint(a,b)`（互不为前缀；`[a]`/`[b]` disjoint；`[]`/`[b]` 相交）；② 中间引用拒绝 `find` 加排除：现有事实 holder 为当前语句保留窗口内方法接收者临时（`receiver_reserved`: tp ≤ (bi,si) < cp）且 `paths_disjoint(new.path, facts[aid].path)` → 不按中间引用拒；后续通用冲突按路径判（disjoint 放行/相交拒）。
@@ -176,6 +185,7 @@
 - **坑**：① ancestors 非空时不能用「全部读局部」——须按 stmt 读局部 ⊆ ancestors 判经祖先访问；② 经原地点读（`s.b`）须单独拒（disjoint `[a]` vs `[b]` 不冲突）；③ 读局部过滤只保留 Ref/Struct/Enum/Tuple/Array/Vec/Box（标量索引 i 不计，`s.a.bump(s.a.b+i)` 仍开）；④ 窗口 `temp ≤ stmt ≤ call`；⑤ 计数：borrow 114→115、tests 1847、snapshot 1851/6/1845/1847、B2 115、manifest 1847。
 - **测试**：`field_receiver_through_ref_two_phase`（4 允+4 拒：F_self_compound/F_ref_local_field_self/F_after_sibling_write/F_after_field_write；F_ref_local_field_orig/R_a_orig_direct/R_whole_orig_compound/`r.bump(p.b)`）；borrow 115/115；method_receiver 9/9；nll_driver 3/3；closure_owned_capture 7/7；checks 406/0/1；17 套件全绿；R-12 11/11（sha `17431271…`）；示例 19 正确；clippy 通过；evidence OK。
 - **B8-R17 已修（R16 边界；FP 修复；不新增 IR）**：经 `&mut` 参数/引用字段接收者 + 不相交 `&mut` 实参——`fn g(s:&mut SA){ s.a.add_mut(&mut s.b) }`、`r.a.add_mut(&mut r.b)` → 允；同字段 `&mut s.a`、整接收者 `s.add_all(&mut s.b)`、经原地点 `&mut s.b` 仍拒；详见 P-240/`b8-r17-field-receiver-disjoint-mut-arg-2026-12-26.md`。
+- **B8-R18 已修（R16 边界；FP 修复；不新增 IR）**：`let r:&SA=&*s; s.a.bump(r.b+1)`/`r.a.b+1`/`r.b+s.a.b` → 允（r 调用后不活跃）；`r` 调用后仍用、`r=&mut s; r.a.bump(s.b+1)` 仍拒；详见 P-241/`b8-r18-shared-reborrow-receiver-root-2026-12-26.md`。
 - **位置**：`crates/l-borrow/src/check.rs`（R13 `read_state` 扩展 + 原地点读祖先根拒绝）；`crates/lanc/tests/borrow_soundness.rs`；证据 `docs/l9.5/b8-r16-field-receiver-through-ref-2026-12-26.md`；21 §474；B8 台账 R16。**R16 为 R13 边界收口（FP+FN 修复；不新增 P0/IR；`9c7d8bcf` 门 917.3s/1847/CI `51908376631` success/回填）**；IR-68..77 候选；IR-63..67 CLOSED_BY_REVIEW（P29 `bfd6d234`；D214）；v43 67/OPEN 7（P0 3；P2 4）；closed 52；FIXED 4/PARTIAL 4；P0 29/26 闭；B8 16/40；R24–R28 批待 P30；不进 C+4。
 
 ## P-238（B8-R15，R27/R13 边界收口——FP 修复；不新增 P0/IR）：trait impl 方法接收者两阶段（`impl_*`）

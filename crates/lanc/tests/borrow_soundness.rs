@@ -5694,3 +5694,73 @@ fn method_field_receiver_disjoint_mut_arg_allowed() {
         &format!("{st}fn main() i64 {{\n    let mut s: S17 = S17(P17(1i64, 2i64), P17(3i64, 4i64))\n    let r: &mut S17 = &mut s\n    let rr: &mut S17 = &mut *r\n    let v: i64 = rr.a.bump(s.b.a + 1i64)\n    return v\n}}\n"),
     );
 }
+
+// ---------------------------------------------------------------- B8-R18：接收者根上的共享重借用用于字段接收者实参（R16 边界 FP）
+/// B8-R18（B8 第十八轮；B8-R17 `a2ac0398` 代码；rustc 1.100.1 对照）：经 `&mut` 参数/引用的字段接收者
+///（`s.a`）两阶段保留期间，从该根共享重借用出的引用 `r:&SA=&*s` 用于实参读（`r.b`/`r.a.b`）→ rustc 允；
+/// 旧 R10 中间引用检查把 `&*s` 共享事实当「中间引用 s 被借」→ FP：
+/// - H1 `fn g(s:&mut SA){ let r:&SA=&*s; s.a.bump(r.b+1) }` 旧 exit 1（`无法借用 s：中间引用 s 正被 &s 借用`；rustc 允）；
+/// - H2 `s.a.bump(r.a.b+1)`、H7 `s.a.bump(r.b + s.a.b)` → 旧 exit 1（FP；rustc 允）；
+/// - H3/H4 局部 `let r=&s; s.a.bump(r.b+1)`/`r.a.b+1` → 允（确认）。
+///
+/// 修（`check.rs`）：① 中间引用拒绝对**共享/soft 现有事实**在接收者保留创建时放行——其持有者在调用后不再活跃
+/// （`holder_used_after_call`：线性后续使用 + `nll.live_after[call]`；H5/H6 `...; let x=r.a` 仍拒）；
+/// ② `read_state` 的「经祖先访问」扩展：读局部为从祖先共享重借用出的引用（事实 ancestors 含祖先）也算经祖先
+///（H1/H2/H7）。
+///
+/// 保持拒：H5 `let r:&SA=&*s; s.a.bump(r.b+1); let x=r.a.b`（r 调用后仍用；E0502）；H6 局部同；
+/// `let r=&mut s; r.a.bump(s.b+1)`（R16 原地点读）；`let r=&mut s; r.bump(s.b+1)`（T8）。
+///
+/// 边界：仅共享/soft 现有事实 + 调用后不活跃；r 调用后用仍拒；`&mut` 现有事实（R16 原地点拒）不豁免；跨分支保守。
+#[test]
+fn param_shared_reborrow_in_field_receiver_args_allowed() {
+    let rej = |name: &str, src: &str| {
+        let s = format!("{HEADER}\n{src}");
+        let (ok, err) = check(name, &s);
+        assert!(!ok, "[{name}] 应被拒绝：\n{s}");
+        assert!(
+            err.contains("E-BORROW-CONFLICT"),
+            "[{name}] 应含 E-BORROW-CONFLICT：{err}"
+        );
+    };
+    let acc = |name: &str, src: &str| {
+        let s = format!("{HEADER}\n{src}");
+        let (ok, err) = check(name, &s);
+        assert!(ok, "[{name}] 不应被拒绝：{err}\n{s}");
+    };
+    let st = "struct P18 {\n    a: i64,\n    b: i64\n}\nimpl P18 {\n    fn bump(&mut self, k: i64) i64 {\n        self.a += k\n        return self.a\n    }\n}\nstruct S18 {\n    a: P18,\n    b: i64\n}\nfn g18(s: &mut S18) i64 {\n    let r: &S18 = &*s\n    let v: i64 = s.a.bump(r.b + 1i64)\n    return v\n}\n";
+    // 允：H1；H2；H7；H3
+    acc(
+        "b8r18_param_shared_reborrow_sibling_arg_allowed",
+        &format!("{st}fn main() i64 {{\n    let mut s: S18 = S18(P18(1i64, 2i64), 3i64)\n    return g18(&mut s)\n}}\n"),
+    );
+    acc(
+        "b8r18_param_shared_reborrow_receiver_field_arg_allowed",
+        &format!("{st}fn h18(s: &mut S18) i64 {{\n    let r: &S18 = &*s\n    let v: i64 = s.a.bump(r.a.b + 1i64)\n    return v\n}}\nfn main() i64 {{\n    let mut s: S18 = S18(P18(1i64, 2i64), 3i64)\n    return h18(&mut s)\n}}\n"),
+    );
+    acc(
+        "b8r18_param_shared_reborrow_both_reads_allowed",
+        &format!("{st}fn h18(s: &mut S18) i64 {{\n    let r: &S18 = &*s\n    let v: i64 = s.a.bump(r.b + s.a.b)\n    return v\n}}\nfn main() i64 {{\n    let mut s: S18 = S18(P18(1i64, 2i64), 3i64)\n    return h18(&mut s)\n}}\n"),
+    );
+    acc(
+        "b8r18_local_shared_reborrow_sibling_arg_allowed",
+        &format!("{st}fn main() i64 {{\n    let mut s: S18 = S18(P18(1i64, 2i64), 3i64)\n    let r: &S18 = &s\n    let v: i64 = s.a.bump(r.b + 1i64)\n    return v\n}}\n"),
+    );
+    // 拒：H5；H6；R16 原地点读；T8 整接收者原地点读
+    rej(
+        "b8r18_param_shared_reborrow_used_after_rejected",
+        &format!("{st}fn h18(s: &mut S18) i64 {{\n    let r: &S18 = &*s\n    let v: i64 = s.a.bump(r.b + 1i64)\n    let x: i64 = r.a.b\n    return v + x\n}}\nfn main() i64 {{\n    let mut s: S18 = S18(P18(1i64, 2i64), 3i64)\n    return h18(&mut s)\n}}\n"),
+    );
+    rej(
+        "b8r18_local_shared_reborrow_used_after_rejected",
+        &format!("{st}fn main() i64 {{\n    let mut s: S18 = S18(P18(1i64, 2i64), 3i64)\n    let r: &S18 = &s\n    let v: i64 = s.a.bump(r.b + 1i64)\n    let x: i64 = r.a.b\n    return v + x\n}}\n"),
+    );
+    rej(
+        "b8r18_ref_field_receiver_orig_read_rejected",
+        &format!("{st}fn main() i64 {{\n    let mut s: S18 = S18(P18(1i64, 2i64), 3i64)\n    let r: &mut S18 = &mut s\n    let v: i64 = r.a.bump(s.b + 1i64)\n    return v\n}}\n"),
+    );
+    rej(
+        "b8r18_ref_receiver_orig_read_rejected",
+        &format!("{st}fn main() i64 {{\n    let mut p: P18 = P18(1i64, 2i64)\n    let r: &mut P18 = &mut p\n    let v: i64 = r.bump(p.b + 1i64)\n    return v\n}}\n"),
+    );
+}

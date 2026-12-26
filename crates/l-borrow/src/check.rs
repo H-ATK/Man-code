@@ -728,6 +728,32 @@ fn check_closure_mut_capture(f: &MirFn, types: &TypeTable, diags: &mut Vec<Diagn
     }
 }
 
+/// B8-R18：持有者 `h` 在 `call_pos` 之后是否仍活跃——后续语句有使用，或位于 `nll.live_after[call]`
+///（循环回边/分支；接收者两阶段保留/共享重借用豁免用）。
+fn holder_used_after_call(
+    f: &MirFn,
+    types: &TypeTable,
+    nll: &NllLive,
+    h: u32,
+    call_pos: (usize, usize),
+) -> bool {
+    for (bj, block2) in f.blocks.iter().enumerate() {
+        for (sj, stmt2) in block2.stmts.iter().enumerate() {
+            if (bj, sj) <= call_pos {
+                continue;
+            }
+            let (uses2, _) = stmt_use_def(f, types, stmt2);
+            if uses2.contains(&h) {
+                return true;
+            }
+        }
+    }
+    nll.live_after
+        .get(call_pos.0)
+        .and_then(|v| v.get(call_pos.1))
+        .is_some_and(|l| l.contains(&h))
+}
+
 fn check_fn(f: &MirFn, fns: &[MirFn], types: &TypeTable, diags: &mut Vec<Diagnostic>) {
     let n = f.blocks.len();
     if n == 0 {
@@ -4527,8 +4553,19 @@ fn check_fn(f: &MirFn, fns: &[MirFn], types: &TypeTable, diags: &mut Vec<Diagnos
                                 return false;
                             }
                             // 经祖先引用访问（`r.a.b`/`s.a.b` 经 `r`/`s`）：读局部全在 ancestors 内 → 豁免。
+                            // B8-R18：从祖先共享重借用出的引用（`let r:&SA=&*s`，r 事实 ancestors 含 s）也算
+                            // 经祖先访问（`s.a.bump(r.b+1)`/`s.a.bump(r.a.b+1)`；rustc 允）。
                             let via_anc = !read_locals.is_empty()
-                                && read_locals.iter().all(|u| fd.ancestors.contains(u));
+                                && read_locals.iter().all(|u| {
+                                    fd.ancestors.contains(u)
+                                        || facts.iter().any(|f2| {
+                                            f2.holder == Some(*u)
+                                                && f2
+                                                    .ancestors
+                                                    .iter()
+                                                    .any(|x| fd.ancestors.contains(x))
+                                        })
+                                });
                             !via_anc
                         });
                         rs
@@ -4885,6 +4922,21 @@ fn check_fn(f: &MirFn, fns: &[MirFn], types: &TypeTable, diags: &mut Vec<Diagnos
                                                 && (bi, si) < *cp
                                                 && facts[aid].holder == Some(*tmp)
                                         }) && paths_disjoint(&new.path, &facts[aid].path))
+                                        // B8-R18：接收者保留创建期间，现有事实是**共享/soft 重借用**且其持有者
+                                        // 在调用后不再活跃（`let r:&SA=&*s; s.a.bump(r.b+1)`；r 最后用于实参）
+                                        // → 不按「中间引用 s 正被 &s 借」拒；r 调用后仍用（H5）→ 仍拒。
+                                        && !((facts[aid].kind == BorrowKind::Shared
+                                            || facts[aid].soft_shared)
+                                            && receiver_reserved.iter().any(|(tp, _, cp)| {
+                                                *tp == (bi, si)
+                                                    && !holder_used_after_call(
+                                                        f,
+                                                        types,
+                                                        &nll,
+                                                        facts[aid].holder.unwrap_or(u32::MAX),
+                                                        *cp,
+                                                    )
+                                            }))
                                 }) {
                                     record(
                                         &mut found,

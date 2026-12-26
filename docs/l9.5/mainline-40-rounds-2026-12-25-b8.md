@@ -27,7 +27,8 @@
 | B8-R15 | 2026-12-26 | **R27/R13 边界收口（FP 修复；不新增 IR）：trait impl 方法接收者两阶段（`impl_*`）（TR1/TR2/TR5/TR10/TR11/TR12/TR13 允；TR3/TR4/TR14/ST1 拒）**；`is_method_name` 三处判定；borrow 113→**114**；测试 1846；**门尝试1 通过 `13:55:09–14:10:06`（893.3s；1846/0/6/146；QEMU 8/8；PASSED；evidence OK；孤儿 0；TOTAL 34/34；开跑 `46b7bf14`；门期间无提交）**；**CI `51905779713` success（4/4；仅 ci）** | 见证据；**门绿/CI success；R15 回填** | ✅ 门绿/CI success | `46b7bf14`（门/CI/回填同提交） |
 | B8-R16 | 2026-12-26 | **R13 边界收口（FP+FN 修复；不新增 IR）：经 `&mut` 参数/引用字段接收者两阶段（F_self_compound/F_ref_local_field_self 允；F_ref_local_field_orig/R_a_orig_direct 拒）**；`read_state` ancestors 扩展 + 原地点读祖先根拒绝；borrow 114→**115**；测试 1847；**门尝试1 通过 `14:19:50–14:35:12`（917.3s；1847/0/6/146；QEMU 8/8；PASSED；evidence OK；孤儿 0；TOTAL 34/34；开跑 `9c7d8bcf`；门期间无提交）**；**CI `51908376631` success（4/4；仅 ci）** | 见证据；**门绿/CI success；R16 回填** | ✅ 门绿/CI success | `9c7d8bcf`（门/CI/回填同提交） |
 | B8-R17 | 2026-12-26 | **R16 边界收口（FP 修复；不新增 IR）：经 `&mut` 参数/引用字段接收者 + 不相交 `&mut` 实参（N1 `s.a.add_mut(&mut s.b)` 允；N2/N3/N9/N6 拒）**；`paths_disjoint` + 中间引用保留接收者 disjoint 豁免；borrow 115→**116**；测试 1848；**门尝试1 通过 `14:43:08–14:58:37`（924.4s；1848/0/6/146；QEMU 8/8；PASSED；evidence OK；孤儿 0；TOTAL 34/34；开跑 `a2ac0398`；门期间无提交）**；**CI `51910827189` success（4/4；仅 ci）** | 见证据；**门绿/CI success；R17 回填** | ✅ 门绿/CI success | `a2ac0398`（门/CI/回填同提交） |
-| B8-R18–R40 | — | 待续 | — | — | — |
+| B8-R18 | 2026-12-26 | **R16 边界收口（FP 修复；不新增 IR）：接收者根上的共享重借用用于字段接收者实参（H1/H2/H7 允；H5/H6 拒）**；`holder_used_after_call` + 中间引用共享现有事实豁免 + `read_state` 派生引用；borrow 116→**117**；测试 1849；**门/CI 待回填** | 见证据；全量门（回填） | ⏳ 门中/待回填 | 待提交 |
+| B8-R19–R40 | — | 待续 | — | — | — |
 
 ## 接续（B7 尾声 → B8）
 - B7-R29 收口：`8275d8d7` + 回填 `2acacf4b`；R29 = R27/IR-71 近似修正（间接/闭包形参种类 FP 修复；不新增 IR）；R30 候选 = R1 `two(a,a)` / P16 `f(a,a)`（`&mut` 引用参数多实参别名 FN）→ **B8-R1 主题**。
@@ -187,3 +188,11 @@
 - **文档/证据**：`b8-r17-field-receiver-disjoint-mut-arg-2026-12-26.md`、P-240、P-239 交叉、21 §475、B8 台账 R17、17/三环 B8-R17、HANDOFF、manifest、B2 同步。
 - **全量门/CI**：**通过：尝试1 `14:43:08–14:58:37`（924.4s ≈15.4min；exit 0；1848 passed / 0 failed / 6 ignored / 146 行；QEMU 8/8 PASS；TOTAL 34 passed / 0 failed；`QUALITY GATE PASSED`；`EVIDENCE COUNTS OK`；docs Step PASS（warn=2）；孤儿 0）**；开跑 HEAD `a2ac0398`；门期间无提交（HEAD 恒定）；B8-R17 只跑 CI。
 - **CI**：**`a2ac0398` CI run `51910827189` = completed/success（4/4：linux-full、windows-latest、ubuntu-24.04-arm、ubuntu-latest；仅 `ci`）**；release 未触发；**B8-R17 CI/回填完成**；**B8-R17 未 clean/未独立复核**；R18 待。
+
+## B8-R18（2026-12-26，B8 第十八轮）— R16 边界收口（FP 修复；不新增 P0/IR）：接收者根上的共享重借用用于字段接收者实参
+- **触发**：B8-R17 `a2ac0398` 代码；H1 `fn g(s:&mut SA){ let r:&SA=&*s; s.a.bump(r.b+1) }`、H2 `r.a.b+1`、H7 `r.b + s.a.b` 旧 exit 1（`无法借用 s：中间引用 s 正被 &s 借用`；rustc 允：r 从 s 共享重借用、最后用于实参、调用后不活跃）；根因：中间引用检查把共享 `&*s` 事实当中间引用被借；`read_state` 只认读局部 ∈ ancestors，不认从祖先共享重借用出的引用。
+- **修**：① 新增 `holder_used_after_call`（线性后续 + `nll.live_after[call]`）；② 中间引用拒绝：接收者保留创建时共享/soft 现有事实且持有者调用后不活跃 → 不按中间引用拒；③ `read_state` 经祖先：读局部 ∈ ancestors 或为从祖先共享重借用出的引用（事实 ancestors 相交）。
+- **验证**：新测试 `param_shared_reborrow_in_field_receiver_args_allowed`（4 允+4 拒：H1/H2/H7/H3；H5/H6/R16 原地点读/整接收者原地点读）；`borrow_soundness` **117/117**（116→117）；method_receiver 9/9；nll_driver 3/3；closure_owned_capture 7/7；`checks` 406/0/1；17 套件全绿；R-12 **11/11**（sha `39CCF1B8…`）；示例 19 正确；总测试 **1849**；checks 406 不变；clippy 通过；evidence OK（B2 117/checks 406）。
+- **状态**：**R18 为 R16 边界收口（FP 修复；不新增 P0/IR）**；**IR-68/69/70/71/72/73/74/75/76/77 候选**；B7 归档 29/40；B8 18/40=45%；R24–R28 批待 P30；**IR-63..67 CLOSED_BY_REVIEW（P29 `bfd6d234`；D214）；v43 67/OPEN 7（P0 3；P2 4）；closed 52；FIXED 4/PARTIAL 4；P0 29/26 闭**；D178 C+4 冻结；B7-R1..R29/B8-R1..R18 不进 C+4；D179/D180；R20 HOLD；GAP-03/GL-11c/GAP-07/25 仍 OPEN；不预判 v44；无发布；L2；B8-R18 未独立复核；**仅共享/soft 现有事实 + 调用后不活跃；派生共享引用算经祖先**。
+- **文档/证据**：`b8-r18-shared-reborrow-receiver-root-2026-12-26.md`、P-241、P-239 交叉、21 §476、B8 台账 R18、17/三环 B8-R18、HANDOFF、manifest、B2 同步。
+- **全量门/CI**：（回填）。
