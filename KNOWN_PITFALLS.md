@@ -159,6 +159,15 @@
 - **回归**：`crates/lanc/tests/const_array_len.rs`（17 负例）、`crates/lanc/tests/const_len_expr.rs`（表达式正例 + 22 负例）、`l-types` 单测、`const_eval_ops.rs`/`const_eval_float_cast.rs`（共享语义）、`grammar_contract`（G-S-27..30）。
 - **证据**：`docs/l9.5/gl-11a-const-array-len-2026-12-19.md`、`docs/l9.5/gl-11a-const-len-expr-2026-12-19.md`、21 §253/§254。
 
+## P-230（B8-R7，R15/R16 边界收口——FP 修复；不新增 P0/IR）：闭包捕获 ③ 窗口化（闭包最后一次使用后/未用闭包后再用捕获局部 → 允）
+- **缺陷（FP；Rust 允）**：T1 `r=&mut z1; c=||*r=7; c(0); *r=8`、T4 `w=WR(&mut z1); c=||*w.r=7; c(0); *w.r=8`、T9 闭包未用 `*r=8`、TA `f=||*q; f(); *q=6`、RA1 `r=&mut z2` 在闭包存活期间（rustc 允：捕获 *r 而非 r）旧一律拒；根因：R15 ③ 扫描 q 所有使用（仅跳过捕获构造），未按闭包存活窗口限定。
+- **修**（`check_closure_mut_capture` ③）：与 R28 同法求闭包别名链（Use 复制/移动）与**最后一次使用** `last`；仅窗口（捕获后 `(eb,es)`、`last` 前）内 uses 含 q → 拒；`last` 后/闭包未用 → 允；② 重复捕获拒保留；R28/R2 根窗口保留。
+- **保持（Rust 拒）**：T2 `*r=8; c(0)`；T3 `c(0); *r=8; c(1)`；T5/C8 `*w.r=8; c(0)`；CL3b（写前调用）；CL3c/UD 两闭包同捕获。
+- **测试更新**：R15/R16 保守固化用例 CL3、CL3d、TA、TB、UB、UC 由 rej→acc（rustc 允）；CL3b/CL3c/UA/UD 保持拒；新测试 `closure_capture_use_after_last_use_allowed`（5 允+3 拒：T1/T4/T9/TA/RA1；T2/T3/T5）。
+- **坑**：① 窗口起点捕获 stmt `(eb,es)`、终点闭包 last use（别名链传播）；② `last` 初始 `(cb,cs)`（闭包未用→*r=8 允）；③ 闭包别名经 Use 复制/移动；④ RA1：闭包捕获 *r 而非 r，r 重赋值允许（rustc 允）；⑤ 计数：borrow 105→106、tests 1838、snapshot 1842/6/1836/1838、B2 106、manifest 1838。
+- **测试**：`closure_capture_use_after_last_use_allowed`（5 允+3 拒）；borrow 106/106；method_receiver 9/9；nll_driver 3/3；closure_owned_capture 7/7；checks 406/0/1；17 套件全绿；R-12 11/11（sha `4E8FEF7C…`）；示例 19 正确；clippy 通过；evidence OK。
+- **位置**：`crates/l-borrow/src/check.rs`（`check_closure_mut_capture` ③ 窗口化）；`crates/lanc/tests/borrow_soundness.rs`；证据 `docs/l9.5/b8-r7-closure-capture-use-after-last-use-2026-12-26.md`；21 §465；B8 台账 R7。**R7 为 R15/R16 边界收口（FP 修复；不新增 P0/IR）**；IR-68..77 候选；IR-63..67 CLOSED_BY_REVIEW（P29 `bfd6d234`；D214）；v43 67/OPEN 7（P0 3；P2 4）；closed 52；FIXED 4/PARTIAL 4；P0 29/26 闭；B8 7/40；R24–R28 批待 P30；不进 C+4。
+
 ## P-229（B8-R6，R3/R5 边界收口——FP 修复；不新增 P0/IR）：重赋值旧借结束语义（局部引用重赋值 / 整聚合重赋值）
 - **缺陷（FP；Rust 允）**：G1 `r=&mut z1; q=&mut *r; r=&mut z2; *q=7`、G2 `w=WR(&mut z1); q=&mut *w.r; w=WR(&mut z2); *q=7`、K8 `WR2` 整重赋值、G2o 嵌套 `O(WR)`、T1 元组、G1d `*r=7; *q=8` 旧 exit 1（FP）：R3/R5 已记边界；根因：① `&mut *r` 用 `ref_bases[r]` 最终基（z2）→ q 挂 z2 与 `r=&mut z2` 假冲突；② `check_write_place` 祖先回退对 `place.projections.is_empty()` 无条件生效（本意仅 Vec 容器写）→ 整聚合 WR 重赋值被 q（ancestors=[w]）误拦。
 - **修**：① `scan_deref_base` 顺序扫描引用局部当前基（`r=&mut z1`→z1；`r=&mut r0`→**r0 本身**保留中间层；`r2=&mut *r` 逐层解；非直线/分支→None）；`&mut *r` 事实首层用程序点快照（q 挂 z1；G1/G1b/G1d；R20 双链保持拒）；② `container_write` 仅 Vec 容器写/整体替换（`place 空且局部含 Vec || target_has_vec || Index 前字段含 Vec`）；整聚合（非 Vec：WR/O/WR2/元组）重赋值允（G2/G2o/K8/T1）；Vec 整体/字段替换仍拒（V1/V2）。
@@ -317,6 +326,7 @@
 - **修**：`check_closure_mut_capture` env 字段条件扩展为「具名局部，类型 `&mut T` **或** 含 &mut 且不含 Vec」；消息泛化为「`&mut` 局部或含 `&mut` 的值」；二次捕获/捕获后使用规则同 R15。`Vec<&mut>` 仍由 move 检查拒。
 - **坑**：① 不能只看 `&mut T`（WR/元组/数组字段类型不是 Ref）；② 不能把 `Vec<&mut>` 纳入（move 检查已有语义；否则消息/顺序变化）；③ 闭包 env 内层聚合字段若是聚合（WR）→ env_of 记 w；捕获后使用检测按 `stmt_use_def` 含 w（`*w.r=6` 的 place base 是 w）；④ TB/UB/UC 保守拒（rustc NLL 允）；UE/UF 允；⑤ R15 测试 TB 改为 UE 允许式；⑥ 计数：borrow 85→86、tests 1818、snapshot 1822/6/1816/1818、B2 86、manifest 1818；⑦ 新 P0 待 Lead/independent 登记（暂记 IR-60 候选）；IR-59/58/57/56/55/54/53/52/48..51 候选待登记；IR-47 已 CLOSED（P26 80d14220/v36）；R23–R28/B7-R1..R16 不进 C+4。
 - **测试**：`closure_aggregate_mut_capture_rejected`（5 拒+2 允）；borrow 86/86；closure 7/7；dyn_storage 3/3；R-12 11/11（binary sha `AFAD2017…`）；示例 19 正确；16 套件全绿；checks vec_ 38 过；clippy 通过。
+- **B8-R7 已修（R15/R16 边界收口；FP 修复；不新增 IR）**：闭包最后一次使用后/未用闭包后再用捕获的 `&mut` 局部/聚合 → **允**（T1/T4/T9/TA/RA1；rustc NLL 允）；存活期间（捕获后、最后使用前）仍拒（T2/T3/T5/CL3b）；详见 P-230/`b8-r7-closure-capture-use-after-last-use-2026-12-26.md`。
 - **位置**：`crates/l-borrow/src/check.rs`、`crates/lanc/tests/borrow_soundness.rs`；证据 `docs/l9.5/ir-60-r16-closure-aggregate-mut-capture-2026-12-25.md`；21 §445；B7 台账 R16。
 
 ## P-208（B7-R15，新 P0/IR-59 候选）：闭包 env 捕获具名 `&mut` 局部后原局部仍可用 / 可再次捕获（与 env 别名）
@@ -324,6 +334,7 @@
 - **修**：新增 `check_closure_mut_capture`（独立于 facts，早退前）：① env 内层聚合 temp（`Aggregate` 含 &mut 非 Closure）字段为具名 &mut 局部 → `env_of[temp]`；外层 `Aggregate Closure` 关联 → `captured[q]`；② 同一 q 二次捕获 → 拒「不能再次被另一个闭包捕获」；③ 捕获后任何使用 q 的语句（env copy 本身/同块捕获前放行）→ 拒「已被闭包捕获（env 复制了一份 &mut）」。
 - **坑**：① 必须放 `facts.is_empty()` 早退前（闭包捕获可能无 Ref 事实？CL 有 ref；仍保险）；② 区分 env 内层聚合与普通聚合：只认目标**内部名** + 类型含 &mut 且非 Closure；字段必须是**具名 &mut 局部**（闭包 env 捕获 `*q` 时字段 temp → 不误判）；③ 整结构捕获 `w`（WR 含 &mut）字段是 WR 非 &mut → 不触发（TB 保持允）；④ 闭包捕获 owned 值（closure_owned_capture 7/7）不受影响；⑤ 保守：CL3/CL3d（rustc NLL 允）拒；⑥ 计数：borrow 84→85、tests 1817、snapshot 1821/6/1815/1817、B2 85、manifest 1817；⑦ 新 P0 待 Lead/independent 登记（暂记 IR-59 候选；TB 整结构捕获已由 **B7-R16** 收窄为拒，见 P-209）；IR-58/57/56/55/54/53/52/48..51 候选待登记；IR-47 已 CLOSED（P26 80d14220/v36）；R23–R28/B7-R1..R15 不进 C+4。
 - **测试**：`closure_mut_capture_alias_rejected`（5 拒+4 允）；borrow 85/85；closure 7/7；dyn_storage 3/3；R-12 11/11（binary sha `B928F51E…`）；示例 19 正确；16 套件全绿；checks vec_ 38/closure 3 过；clippy 通过（类型别名）。
+- **B8-R7 已修（R15/R16 边界收口；FP 修复；不新增 IR）**：闭包最后一次使用后/未用闭包后再用捕获的 `&mut` 局部/聚合 → **允**（T1/T4/T9/TA/RA1；rustc NLL 允）；存活期间（捕获后、最后使用前）仍拒（T2/T3/T5/CL3b）；详见 P-230/`b8-r7-closure-capture-use-after-last-use-2026-12-26.md`。
 - **位置**：`crates/l-borrow/src/check.rs`、`crates/lanc/tests/borrow_soundness.rs`；证据 `docs/l9.5/ir-59-r15-closure-mut-capture-2026-12-25.md`；21 §444；B7 台账 R15。
 
 ## P-207（B7-R14，新 P0/IR-58 候选）：`match` 分支把具名 `&mut` 局部/参数按值复制到内部临时（与 q 别名）

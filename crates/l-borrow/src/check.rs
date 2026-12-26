@@ -551,23 +551,54 @@ fn check_closure_mut_capture(f: &MirFn, types: &TypeTable, diags: &mut Vec<Diagn
     if captured.is_empty() {
         return;
     }
-    // ③ 捕获后的使用
-    for (q, ((cb, cs), (eb, es), name, _cl)) in &captured {
+    // ③ 捕获后的使用——**仅闭包存活期间**（捕获后、闭包最后一次使用前）再用 q 拒；
+    // B8-R7：闭包最后一次使用之后再用 q（`c(0); *r=8`）Rust NLL 允（T1/T4/T9；旧版一律拒 → FP）。
+    for (q, ((cb, cs), (eb, es), name, cl)) in &captured {
+        // 闭包别名链（Use 复制/移动）与最后一次使用（同 R28）。
+        let mut aliases: std::collections::BTreeSet<u32> = std::collections::BTreeSet::new();
+        aliases.insert(*cl);
+        loop {
+            let mut changed = false;
+            for block in &f.blocks {
+                for stmt in &block.stmts {
+                    if let Statement::Assign {
+                        place,
+                        value: Rvalue::Use(p),
+                    } = stmt
+                    {
+                        if place.projections.is_empty()
+                            && p.projections.is_empty()
+                            && aliases.contains(&p.local.0)
+                            && aliases.insert(place.local.0)
+                        {
+                            changed = true;
+                        }
+                    }
+                }
+            }
+            if !changed {
+                break;
+            }
+        }
+        let mut last = (*cb, *cs);
+        for (bi, block) in f.blocks.iter().enumerate() {
+            for (si, stmt) in block.stmts.iter().enumerate() {
+                let (uses, _) = stmt_use_def(f, types, stmt);
+                if uses.iter().any(|a| aliases.contains(a)) && (bi, si) > last {
+                    last = (bi, si);
+                }
+            }
+        }
         let mut bad: Option<(usize, usize, String)> = None;
         for (bi, block) in f.blocks.iter().enumerate() {
             for (si, stmt) in block.stmts.iter().enumerate() {
+                let pos = (bi, si);
+                if pos <= (*eb, *es) || pos > last {
+                    continue; // 捕获前 / 闭包最后一次使用后（NLL）→ 允
+                }
                 let (uses, _defs) = stmt_use_def(f, types, stmt);
                 if !uses.contains(q) {
                     continue;
-                }
-                if bi == *eb && si == *es {
-                    continue; // 捕获 copy 本身
-                }
-                if bi == *eb && si < *es {
-                    continue; // env 聚合前同块使用
-                }
-                if bi == *cb && si < *cs {
-                    continue; // 捕获前同块使用
                 }
                 let txt = match stmt {
                     Statement::Assign { place, .. } => render_place(place, f),
@@ -586,11 +617,11 @@ fn check_closure_mut_capture(f: &MirFn, types: &TypeTable, diags: &mut Vec<Diagn
                     codes::BORROW_CONFLICT,
                     f.span,
                     format!(
-                        "`{name}`（`&mut` 局部或含 `&mut` 的值）已被闭包捕获（env 复制了一份含 `&mut` 的值）：之后再使用它（如写 `{txt}`）会与闭包 env 中的 `&mut` 形成两个独占别名"
+                        "`{name}`（`&mut` 局部或含 `&mut` 的值）已被闭包捕获（env 复制了一份含 `&mut` 的值）：闭包仍存活期间（捕获后、最后一次使用前）再使用它（如写 `{txt}`）会与闭包 env 中的 `&mut` 别名冲突"
                     ),
                 )
                 .with_help(
-                    "闭包捕获后不要再使用该 `&mut` 局部（Rust 语义为 move）；若需在闭包外继续用，先在闭包内用 `&mut *q` 显式重借用，或不要让闭包捕获它",
+                    "闭包最后一次使用之后可再用该局部（NLL）；存活期间如需在闭包外继续用，先在闭包内用 `&mut *q` 显式重借用，或不要让闭包捕获它",
                 ),
             );
         }
