@@ -1,8 +1,8 @@
 {
   "schema": "man-verify-b8-r22-r31-p32a/v1",
-  "at": "2026-12-26T19:16:52+0800",
+  "at": "2026-12-26T19:46:00+0800",
   "task": "task-91 (verify-release; P32 B8 R22-R31; R22 unit batch; align independent task-90 P32a; R23-R31 pending)",
-  "status": "P32 R22/R23/R24/R25 verified; IR-78 [P0] R25 conservative fix independently verified (X1-X7 R24 allow->R25 reject; X8 reject; Z3/Z4/Z11 conservative FP; W1/W2/B4/D5 real-read reject Rust E0503; D5 ignore form Rust allow/Man reject conservative); R25 gate 1059.0s/1856/CI 51937899340 success/backfill 78a162c4 verified; IR-78 still OPEN pending Lead/P32 closure decision; P32c pending; R26-R31 pending; no v47; no signoff/close",
+  "status": "P32 R22-R26 verified; IR-79 [P0] OPEN (D228): R26 conservative fix independently verified (X1/X2/X5/X6/X7 R25 allow -> R26 reject; X3/X4 + Z3/Z4 conservative FP; R25 probes/B8/B7 0 diff); R26 gate 1010.6s/1858/CI 51941099709 success/backfill 1976aece verified; R27 WIP; P32d pending; R27-R31 pending; IR-79 not closed; no v49; no signoff/close",
   "baseline": {
     "R21": {
       "commit": "0215873d",
@@ -329,12 +329,15 @@
     "ir": "none new in R22",
     "v45": "unchanged",
     "v46": "78/OPEN 8 (P0 4); v47 not predicted",
-    "p32_batch": "R22-R25 done; R26-R31 pending",
+    "p32_batch": "R22-R26 done; R27-R31 pending",
     "signoff": false,
     "r23": "PASS (FP fix; closed)",
     "r24": "PASS (FP fix; closed; IR-78 discovered OPEN P0; W1/W2/B4 rustc E0503 correction)",
     "ir78": "R25 conservative fix verified; still OPEN pending Lead/P32 closure; no FN for X1-X7; Z3/Z4/Z11 FP cost",
-    "r25": "PASS (IR-78 conservative fix verified; Z3/Z4/Z11 conservative FP known; W correction)"
+    "r25": "PASS (IR-78 conservative fix verified; Z3/Z4/Z11 conservative FP known; W correction)",
+    "r26": "PASS (A FP fix; IR-79 conservative closure; X1/X2/X5/X6/X7 reject; X3/X4/Z3/Z4 conservative FP; closed)",
+    "ir79": "OPEN P0; R26 conservative closure independently reproduced; X3/X4/Z3/Z4 FP -> R27+; not closed",
+    "v48": "79/OPEN 8 (P0 4); v49 not predicted"
   },
   "evidence": {
     "docs": [
@@ -348,7 +351,10 @@
       "docs/l9.5/verify-b8-r24-r12.json",
       "docs/l9.5/verify-b8-r25-matrix-raw.json",
       "docs/l9.5/verify-b8-r25-r12.json",
-      "docs/l9.5/verify-b8-r25-rust-results.json"
+      "docs/l9.5/verify-b8-r25-rust-results.json",
+      "docs/l9.5/verify-b8-r26-matrix-raw.json",
+      "docs/l9.5/verify-b8-r26-r12.json",
+      "docs/l9.5/verify-b8-r26-rust-results.json"
     ],
     "scripts": [
       "scripts/verify-b8-r22-cases-gen.py",
@@ -365,17 +371,22 @@
       "scripts/verify-b8-r25-cases/",
       "scripts/verify-b8-r25-matrix.py",
       "scripts/verify-b8-r25-rust-cases-gen.py",
-      "scripts/verify-b8-r25-rust-cases/"
+      "scripts/verify-b8-r25-rust-cases/",
+      "scripts/verify-b8-r26-cases-gen.py",
+      "scripts/verify-b8-r26-cases/",
+      "scripts/verify-b8-r26-matrix.py",
+      "scripts/verify-b8-r26-rust-cases-gen.py",
+      "scripts/verify-b8-r26-rust-cases/"
     ],
-    "archive": "Man大文件/b8-r22-verify-2026-12-26/ + b8-r23-r24-verify-2026-12-26/ + b8-r25-verify-2026-12-26/"
+    "archive": "Man大文件/b8-r22-verify-2026-12-26/ + b8-r23-r24-verify-2026-12-26/ + b8-r25-verify-2026-12-26/ + b8-r26-verify-2026-12-26/"
   },
   "limits": [
     "R22 temp debug rebuilds; R21 build reused from P31; gate not rerun by verify; attempt1 cli doctor D10 lsp timeout flake per report; R23-R31 not in this unit; R23 committed 57fa1a0d not audited/not closed; C1-C3 residual FP (Rust allow) -> R23; no clean/signoff; no v46; single run/non-fuzz/non-physical"
   ],
   "pending": [
-    "P32c (independent R24/R25/IR-78) pending; IR-78 closure decision Lead/P32 (R25 conservative fix verified; still OPEN)",
-    "R26-R31: add when closed/gated; P32 final after R22-R31; do not touch WIP/lock",
-    "v46 unchanged (78/OPEN 8; P0 40/36); no v47; C+4 frozen/C+5=A; B7 29/40; B8 25/40; no release/P0 no waiver/L2"
+    "IR-79 OPEN P0; R26 conservative closure verified; X3/X4/Z3/Z4 FP -> R27+; R27 WIP; P32d pending; R27-R31 pending; no v49",
+    "P32 final after R22-R31; do not touch WIP/lock",
+    "v48 unchanged (79/OPEN 8; P0 41/37); C+4 frozen/C+5=A; B7 29/40; B8 26/40; no release/P0 no waiver/L2"
   ],
   "r23": {
     "commit": "57fa1a0d",
@@ -498,7 +509,7 @@
     "b8": "25/40",
     "v47": "not predicted"
   },
-  "p32_batch": "R22-R25 verified; R26-R31 pending; P32c pending; batch incomplete; no v47",
+  "p32_batch": "R22-R26 verified; R27 WIP; R27-R31 pending; P32d pending; batch incomplete; no v49",
   "r25_r31_pending": {
     "R25": "not committed at check (WIP; no doc/commit); IR-78 fix + W1/W2/B4/D5 expected; verify when closed",
     "R26_R31": "pending",
@@ -557,5 +568,97 @@
     "R25": "closed; verified 125/125; IR-78 fix conservative verified; still OPEN pending Lead/P32 closure",
     "R26_R31": "pending (R26 not started at check)",
     "P32c": "pending"
+  },
+  "r26": {
+    "commit": "31282152",
+    "backfill": "1976aece",
+    "backfill_files": 8,
+    "backfill_crates": 0,
+    "gate": "attempt1 PASS 19:27:29-19:44:23 (1010.6s; 1858 passed/0 failed/6 ignored/146 lines; QEMU 8/8; TOTAL 34/0; PASSED; evidence OK; verify did not rerun)",
+    "ci": {
+      "run": 51941099709,
+      "head": "31282152",
+      "status": "completed/success",
+      "jobs": [
+        "linux-full",
+        "windows-latest",
+        "ubuntu-24.04-arm",
+        "ubuntu-latest"
+      ],
+      "only_ci": true,
+      "releases": 0
+    },
+    "borrow": "126/126 (45.97s rerun)",
+    "total": 1858,
+    "crates": "crates/l-borrow/src/check.rs +81/-6; crates/l-mir/src/lower.rs +12/-4; crates/lanc/tests/borrow_soundness.rs +174",
+    "fix_files": 13,
+    "probes": {
+      "count": 25,
+      "checks": "50/50 (R25/R26)",
+      "A": "A1/A2/A3/A4/A10b normal-field R25 reject -> R26 allow; A5/A6/A7 allow both; A10 if-cond allow both in our form (R26 doc A10 FP not reproduced; A10b is the change); A8/A9/A11 reject kept",
+      "IR79": "X1/X2/X5/X6/X7 R25 allow -> R26 reject (conservative fix; Rust E0503/E0499); X3/X4 R25 allow -> R26 reject (conservative FP; Rust allow); Z3/Z4 array R25 allow -> R26 reject (conservative FP; Rust allow; R27+); Z1/Z2/Z5 allow; Z6 reject",
+      "regression": "R25 25 probes R25->R26 0 diff; B8 171 0 diff; B7 175 0 diff; R-12 11/11; borrow 126/126"
+    },
+    "rust": {
+      "total": 25,
+      "reject": 9,
+      "allow": 16,
+      "note": "A8/A9/A11 E0503; X1/X2/X7 E0503; X5/X6 E0499; X3/X4 allow; Z3/Z4 allow; Z6 E0503; A1-A7/A10/A10b allow; Z1/Z2/Z5 allow"
+    },
+    "r12": {
+      "fn_unsound_accept": 0,
+      "total": 11,
+      "all_correct": true,
+      "mismatch": 0,
+      "correct": 11,
+      "fp_false_reject": 0
+    },
+    "closed": true,
+    "clean": false
+  },
+  "ir79": {
+    "status": "OPEN [P0] per D228 (241abab6); v48 79/OPEN 8 (P0 4: IR-01/02/03/79; P2 4; closed 63; P0 41/37); R26 conservative closure; not closed; R27+ true root resolution; no v49",
+    "independent_reproduction": {
+      "X1": "R25 allow -> R26 reject; Rust E0503",
+      "X2": "allow -> reject; Rust E0503",
+      "X5": "allow -> reject; Rust E0499",
+      "X6": "allow -> reject; Rust E0499",
+      "X7": "allow -> reject; Rust E0503",
+      "X3": "allow -> reject (conservative FP; Rust allow)",
+      "X4": "allow -> reject (conservative FP; Rust allow)",
+      "Z1/Z2": "allow both",
+      "Z3/Z4": "array R25 allow -> R26 reject (conservative FP; Rust allow; R27+)",
+      "Z5": "allow",
+      "Z6": "reject"
+    },
+    "root_cause": "R21 lowering auto-reborrow fact for array element field receiver (Index) not resolved to element root p/q; R25 covered only Vec ptr; R26 conservative: receiver path containing Index + args -> no auto-reborrow -> copy-out reject",
+    "r26_closure": "conservative closure removes X1/X2/X5/X6/X7 FN; X3/X4 + Z3/Z4 remain conservative FP (Rust allow) -> R27+",
+    "verify": "independently confirmed: 50/50 checks; X1/X2/X5/X6/X7 reject; X3/X4/Z3/Z4 conservative FP; X8/struct/reject kept; Rust 25=9 reject+16 allow; B8/B7 0 diff; R25 probes 0 diff; not closed/signoff; no v49"
+  },
+  "v48": {
+    "findings": 79,
+    "open": 8,
+    "open_p0": [
+      "IR-01",
+      "IR-02",
+      "IR-03",
+      "IR-79"
+    ],
+    "open_p2": [
+      "IR-28",
+      "IR-29",
+      "IR-35",
+      "IR-38"
+    ],
+    "closed": 63,
+    "p0_closed": "41/37",
+    "b7": "29/40",
+    "b8": "26/40",
+    "v49": "not predicted"
+  },
+  "r27_r31_pending": {
+    "R27": "WIP at check (not committed); IR-79 X3/X4/Z3/Z4 conservative FP + root resolution; verify when closed",
+    "R28_R31": "pending",
+    "P32d": "pending"
   }
 }

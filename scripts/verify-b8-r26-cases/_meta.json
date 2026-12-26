@@ -1,0 +1,152 @@
+[
+  {
+    "name": "R26_A1_arr_r_plus_p",
+    "round": "R26",
+    "kind": "allow_fix",
+    "role": "A1 allow: a[0].r.b+p.b R25 reject -> R26 allow"
+  },
+  {
+    "name": "R26_A2_arr_r_plus_q",
+    "round": "R26",
+    "kind": "allow_fix",
+    "role": "A2 allow: a[0].r.b+q.b"
+  },
+  {
+    "name": "R26_A3_call",
+    "round": "R26",
+    "kind": "allow_fix",
+    "role": "A3 allow: f(a[0].r.b,p.b)"
+  },
+  {
+    "name": "R26_A4_tuple",
+    "round": "R26",
+    "kind": "allow_fix",
+    "role": "A4 allow: (a[0].r.b,p.b)"
+  },
+  {
+    "name": "R26_A5_then_p_b",
+    "round": "R26",
+    "kind": "allow",
+    "role": "A5 allow: a[0].r.b; p.b [R25 already allow; not R26 change]"
+  },
+  {
+    "name": "R26_A6_alone",
+    "round": "R26",
+    "kind": "allow",
+    "role": "A6 allow: a[0].r.b alone [R25 already allow; not R26 change]"
+  },
+  {
+    "name": "R26_A7_then_s",
+    "round": "R26",
+    "kind": "allow",
+    "role": "A7 allow: a[0].r.b; a[0].s.b [R25 already allow; not R26 change]"
+  },
+  {
+    "name": "R26_A10_if_cond_read_root",
+    "round": "R26",
+    "kind": "allow",
+    "role": "A10 allow: if a[0].r.b>0 { p.b } [R25/R26 already allow in our form; R26 doc A10 FP not reproduced; A10b normal field is R25 reject->R26 allow]"
+  },
+  {
+    "name": "R26_A10b_normal_field",
+    "round": "R26",
+    "kind": "allow_fix",
+    "role": "normal field allow: a[0].k+p.b"
+  },
+  {
+    "name": "R26_A8_then_s_kept",
+    "round": "R26",
+    "kind": "reject_kept",
+    "role": "A8 kept: a[0].r.b; p.b; a[0].s.b"
+  },
+  {
+    "name": "R26_A9_root_first_kept",
+    "round": "R26",
+    "kind": "reject_kept",
+    "role": "A9 kept: p.b+a[0].r.b"
+  },
+  {
+    "name": "R26_A11_while_read_kept",
+    "round": "R26",
+    "kind": "reject_kept",
+    "role": "A11 kept: while a[0].r.b>0 { let x=p.b }"
+  },
+  {
+    "name": "IR79_X1_bump_p_b",
+    "round": "R26",
+    "kind": "reject_fix",
+    "role": "IR-79 X1: a[0].r.bump(p.b) R25 allow -> R26 reject (conservative fix; Rust E0503)"
+  },
+  {
+    "name": "IR79_X2_bump_q_b",
+    "round": "R26",
+    "kind": "reject_fix",
+    "role": "IR-79 X2: a[0].r.bump(q.b) R25 allow -> R26 reject"
+  },
+  {
+    "name": "IR79_X5_add_mut_p",
+    "round": "R26",
+    "kind": "reject_fix",
+    "role": "IR-79 X5: a[0].r.add_mut(&mut p) R25 allow -> R26 reject"
+  },
+  {
+    "name": "IR79_X6_add_mut_q",
+    "round": "R26",
+    "kind": "reject_fix",
+    "role": "IR-79 X6: a[0].r.add_mut(&mut q) R25 allow -> R26 reject"
+  },
+  {
+    "name": "IR79_X7_bump_p_a",
+    "round": "R26",
+    "kind": "reject_fix",
+    "role": "IR-79 X7: a[0].r.bump(p.a) R25 allow -> R26 reject"
+  },
+  {
+    "name": "IR79_X3_bump_self",
+    "round": "R26",
+    "kind": "reject_fix",
+    "role": "IR-79 X3: a[0].r.bump(a[0].r.b+1) R25 allow -> R26 reject (conservative FP; Rust allow)"
+  },
+  {
+    "name": "IR79_X4_add_mut_s",
+    "round": "R26",
+    "kind": "reject_fix",
+    "role": "IR-79 X4: a[0].r.add_mut(&mut *a[0].s) R25 allow -> R26 reject (conservative FP; Rust allow)"
+  },
+  {
+    "name": "IR79_Z1_bump0_allow",
+    "round": "R26",
+    "kind": "allow",
+    "role": "Z1: a[0].r.bump0() allow"
+  },
+  {
+    "name": "IR79_Z2_bump0_then_p_b_allow",
+    "round": "R26",
+    "kind": "allow",
+    "role": "Z2: bump0(); let x=p.b allow"
+  },
+  {
+    "name": "IR79_Z3_bump_const_conservative_fp",
+    "round": "R26",
+    "kind": "reject_fix",
+    "role": "Z3: a[0].r.bump(1) reject R25/R26 (conservative FP; Rust allow; R27 candidate) [array R25 allow -> R26 reject; conservative FP; Rust allow]"
+  },
+  {
+    "name": "IR79_Z4_bump_local_conservative_fp",
+    "round": "R26",
+    "kind": "reject_fix",
+    "role": "Z4: a[0].r.bump(z1) reject R25/R26 (conservative FP; Rust allow; R27 candidate) [array R25 allow -> R26 reject; conservative FP; Rust allow]"
+  },
+  {
+    "name": "IR79_Z5_struct_receiver_allow",
+    "round": "R26",
+    "kind": "allow",
+    "role": "Z5: struct w.r.bump(1) allow"
+  },
+  {
+    "name": "IR79_Z6_struct_receiver_orig_kept",
+    "round": "R26",
+    "kind": "reject_kept",
+    "role": "Z6: struct w.r.bump(p.b) reject"
+  }
+]
