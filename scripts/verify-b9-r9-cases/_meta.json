@@ -1,0 +1,134 @@
+[
+  {
+    "name": "B9R9_G2_unrelated_root_field_index_allow",
+    "round": "B9R9",
+    "kind": "allow_fix",
+    "role": "G2 allow: a[o.i].r.bump(a[0].r.b+1) R8 reject -> R9 allow"
+  },
+  {
+    "name": "B9R9_G3_unrelated_root_field_index_mut_allow",
+    "round": "B9R9",
+    "kind": "allow_fix",
+    "role": "G3 allow: a[o.i].r.add_mut(&mut *a[0].s) R8 reject -> R9 allow"
+  },
+  {
+    "name": "B9R9_G6_unrelated_root_field_index_arg_allow",
+    "round": "B9R9",
+    "kind": "allow_fix",
+    "role": "G6 allow: a[0].r.bump(a[o.i].r.b+1) R8 reject -> R9 allow"
+  },
+  {
+    "name": "B9R9_G7_unrelated_root_field_index_scalar_allow",
+    "round": "B9R9",
+    "kind": "allow",
+    "role": "G7 allow: a[o.i].r.bump(1) (R8 already allow)"
+  },
+  {
+    "name": "B9R9_G1_unrelated_root_scalar_arg_fp_kept",
+    "round": "B9R9",
+    "kind": "reject_kept",
+    "role": "G1 FP kept: a[0].r.bump(o.i) reject (Rust allow; R10+)"
+  },
+  {
+    "name": "B9R9_G5_unrelated_root_scalar_expr_fp_kept",
+    "round": "B9R9",
+    "kind": "reject_kept",
+    "role": "G5 FP kept: a[0].r.bump(a[0].r.b+o.i) reject (Rust allow; R10+)"
+  },
+  {
+    "name": "B9R9_G8b_unrelated_root_mut_arg_fp_kept",
+    "round": "B9R9",
+    "kind": "reject_kept",
+    "role": "G8b FP kept: a[0].r.add_mut(&mut o2) reject (Rust allow; R10+)"
+  },
+  {
+    "name": "B9R9_G4_vec_unrelated_root_arg_fp_kept",
+    "round": "B9R9",
+    "kind": "reject_kept",
+    "role": "G4 FP kept: v[0].r.bump(o.i) reject (Rust allow; R10+)"
+  },
+  {
+    "name": "B9R9_G9b_vec_unrelated_root_mut_fp_kept",
+    "round": "B9R9",
+    "kind": "reject_kept",
+    "role": "G9b FP kept: v[0].r.add_mut(&mut o2) reject (Rust allow; R10+)"
+  },
+  {
+    "name": "B9R9_D13_borrowed_root_index_e0503",
+    "round": "B9R9",
+    "kind": "reject_kept",
+    "role": "D13 correction: a[p.a] where p borrowed by a[0].r -> reject E0503-aligned (non-FP; R8 label corrected)"
+  },
+  {
+    "name": "B9R9_X1s_borrowed_root_scalar_index",
+    "round": "B9R9",
+    "kind": "reject_kept",
+    "role": "X1s: a[p.a].r.bump(1) borrowed root index -> E0503-aligned reject"
+  },
+  {
+    "name": "B9R9_X2i_borrowed_q_index",
+    "round": "B9R9",
+    "kind": "reject_kept",
+    "role": "X2i: a[q.a].r.bump(1) borrowed root index -> E0503-aligned reject"
+  },
+  {
+    "name": "B9R9_X1_man_root_arg_kept",
+    "round": "B9R9",
+    "kind": "reject_kept",
+    "role": "X1 kept: a[0].r.bump(p.b) reject (Rust E0503)"
+  },
+  {
+    "name": "B9R9_X5_man_root_mut_arg_kept",
+    "round": "B9R9",
+    "kind": "reject_kept",
+    "role": "X5 kept: a[0].r.add_mut(&mut p) reject (Rust E0499)"
+  },
+  {
+    "name": "B9R9_AR3_same_field_kept",
+    "round": "B9R9",
+    "kind": "reject_kept",
+    "role": "AR3 kept: a[0].r.add_mut(&mut *a[0].r) reject (E0499)"
+  },
+  {
+    "name": "B9R9_Vec_X3_kept",
+    "round": "B9R9",
+    "kind": "reject_kept",
+    "role": "Vec X3 kept: v[0].r.bump(v[0].r.b+1) reject (E0502)"
+  },
+  {
+    "name": "B9R9_H1_ir82_kept",
+    "round": "B9R9",
+    "kind": "reject_kept",
+    "role": "IR-82 H1 kept: s:&W; &mut *s.r reject"
+  },
+  {
+    "name": "B9R9_E2_ir81_kept",
+    "round": "B9R9",
+    "kind": "reject_kept",
+    "role": "IR-81 E2 kept: sr:&mut &W; sr.r.a=9 reject"
+  },
+  {
+    "name": "B9R9_M4_kept",
+    "round": "B9R9",
+    "kind": "reject_kept",
+    "role": "IR-80 M4 kept: loop read root reject"
+  },
+  {
+    "name": "B9R9_R8_D1_allow",
+    "round": "B9R9",
+    "kind": "allow",
+    "role": "R8 D1 allow: a[0].r.bump(a[i].r.b+1)"
+  },
+  {
+    "name": "B9R9_R7_X3_allow",
+    "round": "B9R9",
+    "kind": "allow",
+    "role": "R7 X3 allow: a[0].r.bump(a[0].r.b+1)"
+  },
+  {
+    "name": "B9R9_A1_allow",
+    "round": "B9R9",
+    "kind": "allow",
+    "role": "R4 A1 allow: immutable w; w.r.a=9"
+  }
+]

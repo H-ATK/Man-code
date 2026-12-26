@@ -1,0 +1,104 @@
+{
+  "schema": "man-verify-b9-r9-p33i/v1",
+  "at": "2026-12-27T01:29:23+0800",
+  "task": "task-93 (verify-release; P33 B9 R1-R10; B9-R9 unit; align independent task-92 P33i; R10 WIP; P33 final after R10)",
+  "status": "B9-R9 independently verified: unrelated-root field-read index G2/G3/G6 R8 reject -> R9 allow; G7 allow; borrowed-root index D13/X1s/X2i reject E0503-aligned (D13 classification corrected non-FP; R8 label corrected); remaining unrelated-root args G1/G4/G5/G8b/G9b kept reject FP -> R10+; X1/X5/AR3/Vec X3/H1/E2/M4 kept; R8 D1/R7 X3/A1 allow; R1-R8/B8/B7 all 0 diff; Rust 22=10 reject+12 allow; gate 781.0s/1870/CI 51981052868 success/backfill 9c3a72df verified; borrow 138/138; R-12 11/11; no new IR; R9 attempted relaxation reverted; P33i pending; R10 WIP; no v56; no signoff/close",
+  "baseline": {
+    "B9_R8": {
+      "commit": "7910c7d4",
+      "build": "C:/tmp/b9-R8-target/debug/lanc.exe",
+      "sha256": "c501ab99c9c0752f48332bdcc6be11add552a9f370bb8a935cd297b3f3fe1ed6"
+    },
+    "B9_R9": {
+      "commit": "034556fa",
+      "build": "C:/tmp/b9-R9-target/debug/lanc.exe",
+      "sha256": "efe982ad7c03e2bd1bab1b5c52c1cb9f4da7bded8edd566433b7b195173141b5"
+    }
+  },
+  "probes": {
+    "count": 22,
+    "checks": "44/44 (B9R8/B9R9)",
+    "R9_fixed": "G2 a[o.i].r.bump(a[0].r.b+1); G3 a[o.i].r.add_mut(&mut *a[0].s); G6 a[0].r.bump(a[o.i].r.b+1): R8 reject -> R9 allow (unrelated root o, field-read index; Rust allow)",
+    "allow": "G7 a[o.i].r.bump(1) (R8 already allow); R8 D1; R7 X3; A1",
+    "D13_correction": "D13 a[p.a].r.bump(a[0].r.b+1); X1s a[p.a].r.bump(1); X2i a[q.a].r.bump(1): reject; D13 label corrected non-FP (borrowed root p read under &mut p => E0503 aligned; R8/D249 FP label corrected)",
+    "FP_R10": "G1 a[0].r.bump(o.i); G4 v[0].r.bump(o.i); G5 a[0].r.bump(a[0].r.b+o.i); G8b a[0].r.add_mut(&mut o2); G9b v[0].r.add_mut(&mut o2): reject FP -> R10+",
+    "reject_kept": "X1 a[0].r.bump(p.b); X5 a[0].r.add_mut(&mut p); AR3 same-field; Vec X3; H1 (IR-82); E2 (IR-81); M4 (IR-80)",
+    "regression": "R8 19 probes 0 diff; R7 20 0; R6 24 0; R5 23 0; R4 19 0; R3 19 0; R2 16 0; R1 22 0; B8 171 0; B7 old55/54/66 0 diff; R-12 11/11; borrow 138/138 (34.93s)"
+  },
+  "rust": {
+    "total": 22,
+    "reject": 10,
+    "allow": 12,
+    "note": "D13/X1s/X2i E0503 (Rust uses p.a as usize); X1 E0503; X5 E0499; AR3 E0499; Vec X3 E0502; H1 E0596; E2 E0594; M4 E0503; G2/G3/G6/G7 allow; G1/G4/G5/G8b/G9b allow (Rust; Man conservative reject FP -> R10+); R8 D1/R7 X3/A1 allow"
+  },
+  "gate_ci_backfill_scope": {
+    "gate": "attempt1 PASS 01:15:11-01:28:16 (781.0s; 1870 passed/0 failed/6 ignored/146 lines; QEMU 8/8; PASSED; evidence OK; verify did not rerun)",
+    "ci": {
+      "run": 51981052868,
+      "head": "034556fa",
+      "status": "completed/success",
+      "only_ci": true,
+      "releases": 0
+    },
+    "backfill": {
+      "commit": "9c3a72df",
+      "files": 9,
+      "crates": 0,
+      "docs_only": true
+    },
+    "crates": "crates/l-mir/src/lower.rs +40/-31; crates/lanc/tests/borrow_soundness.rs +95/-1",
+    "fix_files": 12
+  },
+  "notes": [
+    "D13 classification corrected by R9: not FP; borrowed-root field-read index is reject E0503-aligned; R8/D249 FP label corrected (D249 records correction)",
+    "R9 attempted full arg relaxation then reverted (X1/X2/X5/X6/X7 became allow = new FN); final R9 keeps R8 conservative arg rules; recorded in R9 report/P-261; no new FN in final R9",
+    "G1/G4/G5/G8b/G9b remain conservative FP -> R10+ (unrelated-root args); G2/G3/G6 are actual R9 fix",
+    "No new IR/candidate; no new P0"
+  ],
+  "v55": {
+    "findings": 82,
+    "open": 7,
+    "open_p0": [
+      "IR-01",
+      "IR-02",
+      "IR-03"
+    ],
+    "open_p2": [
+      "IR-28",
+      "IR-29",
+      "IR-35",
+      "IR-38"
+    ],
+    "closed": 67,
+    "p0_closed": "44/41",
+    "b9": "9/40",
+    "b8_archived": "29/40",
+    "v56": "not predicted"
+  },
+  "verdict": {
+    "b9_r9": "PASS (unrelated-root field-read index G2/G3/G6 fixed; D13 correction E0503; remaining unrelated-root args FP -> R10+; no new IR)",
+    "p33_batch": "B9-R1-R9 done; R10 pending; P33 final after R10; no v56",
+    "signoff": false
+  },
+  "evidence": {
+    "docs": [
+      "docs/l9.5/verify-b9-r9-2026-12-27.{md,json}",
+      "docs/l9.5/verify-b9-r9-matrix-raw.json",
+      "docs/l9.5/verify-b9-r9-rust-results.json",
+      "docs/l9.5/verify-b9-r9-r12.json"
+    ],
+    "scripts": [
+      "scripts/verify-b9-r9-*",
+      "scripts/verify-b9-r9-cases/ (22)",
+      "scripts/verify-b9-r9-rust-cases/ (22)"
+    ],
+    "archive": "Man大文件/b9-r9-verify-2026-12-27/"
+  },
+  "limits": [
+    "B9-R9 only; R10 pending; P33i pending; G1/G4/G5/G8b/G9b FP -> R10+; no gate rerun; no signoff/close; no v56"
+  ],
+  "pending": [
+    "G2/G3/G6 fixed; D13 corrected non-FP; unrelated-root args G1/G4/G5/G8b/G9b FP -> R10+; B9-R10 WIP; P33i pending; P33 final after R10",
+    "v55 unchanged (82/OPEN 7; P0 44/41); B9 9/40; B8 archived 29/40; C+4 frozen/C+5=A; no release/P0 no waiver/L2"
+  ]
+}
