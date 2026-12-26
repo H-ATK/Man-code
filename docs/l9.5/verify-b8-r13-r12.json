@@ -1,0 +1,122 @@
+{
+    "schema":  "man-verify-r12-ir42/v1",
+    "label":  "B8-R13-rebuild",
+    "at":  "2026-12-26T17:21:19.7436686+08:00",
+    "binary":  {
+                   "path":  "C:\\tmp\\b8-R13-target\\debug\\lanc.exe",
+                   "sha256":  "e45aa809d608e07ff0e7f6bb3626f6af813b22e774848c19a4b4ebf824415dea",
+                   "mtime":  "2026-12-26T17:14:37.9476281+08:00",
+                   "bytes":  8401920
+               },
+    "expected_semantics":  "Allow=exit0; Reject=nonzero+E-BORROW-CONFLICT",
+    "cases":  {
+                  "P2_priorq_neg.man":  {
+                                            "file":  "P2_priorq_neg.man",
+                                            "expected":  "Reject",
+                                            "actual":  "Reject",
+                                            "exit":  1,
+                                            "verdict":  "correct",
+                                            "first_line":  "lanc.exe : error[E-BORROW-CONFLICT]: 无法写入 `b3`：它正被 `\u0026mut b3` 借用",
+                                            "output":  "lanc.exe : error[E-BORROW-CONFLICT]: 无法写入 `b3`：它正被 `\u0026mut b3` 借用\r\nAt C:\\Users\\20823\\Desktop\\Man语言开发\\scripts\\verify-r12-ir42-repro.ps1:36 char:10\r\n+   $out = \u0026 $Lanc --check $f 2\u003e\u00261 | Out-String\r\n+          ~~~~~~~~~~~~~~~~~~~~~~~\r\n    + CategoryInfo          : NotSpecified: (error[E-BORROW-...正被 `\u0026mut b3` 借用:String) [], RemoteException\r\n    + FullyQualifiedErrorId : NativeCommandError\r\n \r\n  = help: 借用活到持有者的最后一次使用（NLL）：最后一次使用之后即可写/移走；仍活跃时可把引用限制在更小的 `{ }` 作用域里提前结束"
+                                        },
+                  "P4_prior_r16_neg.man":  {
+                                               "file":  "P4_prior_r16_neg.man",
+                                               "expected":  "Reject",
+                                               "actual":  "Reject",
+                                               "exit":  1,
+                                               "verdict":  "correct",
+                                               "first_line":  "lanc.exe : error[E-BORROW-CONFLICT]: 无法写入 `b3`：它正被 `\u0026mut b3` 借用",
+                                               "output":  "lanc.exe : error[E-BORROW-CONFLICT]: 无法写入 `b3`：它正被 `\u0026mut b3` 借用\r\nAt C:\\Users\\20823\\Desktop\\Man语言开发\\scripts\\verify-r12-ir42-repro.ps1:36 char:10\r\n+   $out = \u0026 $Lanc --check $f 2\u003e\u00261 | Out-String\r\n+          ~~~~~~~~~~~~~~~~~~~~~~~\r\n    + CategoryInfo          : NotSpecified: (error[E-BORROW-...正被 `\u0026mut b3` 借用:String) [], RemoteException\r\n    + FullyQualifiedErrorId : NativeCommandError\r\n \r\n  = help: 借用活到持有者的最后一次使用（NLL）：最后一次使用之后即可写/移走；仍活跃时可把引用限制在更小的 `{ }` 作用域里提前结束"
+                                           },
+                  "P7_priorq_b3_before_q3.man":  {
+                                                     "file":  "P7_priorq_b3_before_q3.man",
+                                                     "expected":  "Reject",
+                                                     "actual":  "Reject",
+                                                     "exit":  1,
+                                                     "verdict":  "correct",
+                                                     "first_line":  "lanc.exe : error[E-BORROW-CONFLICT]: 无法写入 `b3`：它正被 `\u0026mut b3` 借用",
+                                                     "output":  "lanc.exe : error[E-BORROW-CONFLICT]: 无法写入 `b3`：它正被 `\u0026mut b3` 借用\r\nAt C:\\Users\\20823\\Desktop\\Man语言开发\\scripts\\verify-r12-ir42-repro.ps1:36 char:10\r\n+   $out = \u0026 $Lanc --check $f 2\u003e\u00261 | Out-String\r\n+          ~~~~~~~~~~~~~~~~~~~~~~~\r\n    + CategoryInfo          : NotSpecified: (error[E-BORROW-...正被 `\u0026mut b3` 借用:String) [], RemoteException\r\n    + FullyQualifiedErrorId : NativeCommandError\r\n \r\n  = help: 借用活到持有者的最后一次使用（NLL）：最后一次使用之后即可写/移走；仍活跃时可把引用限制在更小的 `{ }` 作用域里提前结束"
+                                                 },
+                  "P11_priorq_neg_print.man":  {
+                                                   "file":  "P11_priorq_neg_print.man",
+                                                   "expected":  "Reject",
+                                                   "actual":  "Reject",
+                                                   "exit":  1,
+                                                   "verdict":  "correct",
+                                                   "first_line":  "lanc.exe : error[E-BORROW-CONFLICT]: 无法写入 `b3`：它正被 `\u0026mut b3` 借用",
+                                                   "output":  "lanc.exe : error[E-BORROW-CONFLICT]: 无法写入 `b3`：它正被 `\u0026mut b3` 借用\r\nAt C:\\Users\\20823\\Desktop\\Man语言开发\\scripts\\verify-r12-ir42-repro.ps1:36 char:10\r\n+   $out = \u0026 $Lanc --check $f 2\u003e\u00261 | Out-String\r\n+          ~~~~~~~~~~~~~~~~~~~~~~~\r\n    + CategoryInfo          : NotSpecified: (error[E-BORROW-...正被 `\u0026mut b3` 借用:String) [], RemoteException\r\n    + FullyQualifiedErrorId : NativeCommandError\r\n \r\n  = help: 借用活到持有者的最后一次使用（NLL）：最后一次使用之后即可写/移走；仍活跃时可把引用限制在更小的 `{ }` 作用域里提前结束"
+                                               },
+                  "K_priorq_r18_q3_olda3.man":  {
+                                                    "file":  "K_priorq_r18_q3_olda3.man",
+                                                    "expected":  "Allow",
+                                                    "actual":  "Allow",
+                                                    "exit":  0,
+                                                    "verdict":  "correct",
+                                                    "first_line":  "lanc.exe : warning[W-UNUSED-VARIABLE]: 局部变量 `pq` 声明了但没被读取",
+                                                    "output":  "lanc.exe : warning[W-UNUSED-VARIABLE]: 局部变量 `pq` 声明了但没被读取\r\nAt C:\\Users\\20823\\Desktop\\Man语言开发\\scripts\\verify-r12-ir42-repro.ps1:36 char:10\r\n+   $out = \u0026 $Lanc --check $f 2\u003e\u00261 | Out-String\r\n+          ~~~~~~~~~~~~~~~~~~~~~~~\r\n    + CategoryInfo          : NotSpecified: (warning[W-UNUSE...量 `pq` 声明了但没被读取:String) [], RemoteException\r\n    + FullyQualifiedErrorId : NativeCommandError\r\n \r\n  = help: 删掉它，或改名成 `_` 或 `_` 开头（约定：故意不用，如 RAII 守卫）；只写不读也算未使用"
+                                                },
+                  "B_priorr16q_then_r18.man":  {
+                                                   "file":  "B_priorr16q_then_r18.man",
+                                                   "expected":  "Allow",
+                                                   "actual":  "Allow",
+                                                   "exit":  0,
+                                                   "verdict":  "correct",
+                                                   "first_line":  "lanc.exe : warning[W-UNUSED-VARIABLE]: 局部变量 `pq` 声明了但没被读取",
+                                                   "output":  "lanc.exe : warning[W-UNUSED-VARIABLE]: 局部变量 `pq` 声明了但没被读取\r\nAt C:\\Users\\20823\\Desktop\\Man语言开发\\scripts\\verify-r12-ir42-repro.ps1:36 char:10\r\n+   $out = \u0026 $Lanc --check $f 2\u003e\u00261 | Out-String\r\n+          ~~~~~~~~~~~~~~~~~~~~~~~\r\n    + CategoryInfo          : NotSpecified: (warning[W-UNUSE...量 `pq` 声明了但没被读取:String) [], RemoteException\r\n    + FullyQualifiedErrorId : NativeCommandError\r\n \r\n  = help: 删掉它，或改名成 `_` 或 `_` 开头（约定：故意不用，如 RAII 守卫）；只写不读也算未使用"
+                                               },
+                  "P6_r18_alone_neg.man":  {
+                                               "file":  "P6_r18_alone_neg.man",
+                                               "expected":  "Reject",
+                                               "actual":  "Reject",
+                                               "exit":  1,
+                                               "verdict":  "correct",
+                                               "first_line":  "lanc.exe : error[E-BORROW-CONFLICT]: 无法写入 `b3`：它正被 `\u0026mut b3` 借用",
+                                               "output":  "lanc.exe : error[E-BORROW-CONFLICT]: 无法写入 `b3`：它正被 `\u0026mut b3` 借用\r\nAt C:\\Users\\20823\\Desktop\\Man语言开发\\scripts\\verify-r12-ir42-repro.ps1:36 char:10\r\n+   $out = \u0026 $Lanc --check $f 2\u003e\u00261 | Out-String\r\n+          ~~~~~~~~~~~~~~~~~~~~~~~\r\n    + CategoryInfo          : NotSpecified: (error[E-BORROW-...正被 `\u0026mut b3` 借用:String) [], RemoteException\r\n    + FullyQualifiedErrorId : NativeCommandError\r\n \r\n  = help: 借用活到持有者的最后一次使用（NLL）：最后一次使用之后即可写/移走；仍活跃时可把引用限制在更小的 `{ }` 作用域里提前结束"
+                                           },
+                  "P10_split_neg.man":  {
+                                            "file":  "P10_split_neg.man",
+                                            "expected":  "Reject",
+                                            "actual":  "Reject",
+                                            "exit":  1,
+                                            "verdict":  "correct",
+                                            "first_line":  "lanc.exe : error[E-BORROW-CONFLICT]: 无法写入 `b3`：它正被 `\u0026mut b3` 借用",
+                                            "output":  "lanc.exe : error[E-BORROW-CONFLICT]: 无法写入 `b3`：它正被 `\u0026mut b3` 借用\r\nAt C:\\Users\\20823\\Desktop\\Man语言开发\\scripts\\verify-r12-ir42-repro.ps1:36 char:10\r\n+   $out = \u0026 $Lanc --check $f 2\u003e\u00261 | Out-String\r\n+          ~~~~~~~~~~~~~~~~~~~~~~~\r\n    + CategoryInfo          : NotSpecified: (error[E-BORROW-...正被 `\u0026mut b3` 借用:String) [], RemoteException\r\n    + FullyQualifiedErrorId : NativeCommandError\r\n \r\n  = help: 借用活到持有者的最后一次使用（NLL）：最后一次使用之后即可写/移走；仍活跃时可把引用限制在更小的 `{ }` 作用域里提前结束"
+                                        },
+                  "C_r18_alone.man":  {
+                                          "file":  "C_r18_alone.man",
+                                          "expected":  "Allow",
+                                          "actual":  "Allow",
+                                          "exit":  0,
+                                          "verdict":  "correct",
+                                          "first_line":  "",
+                                          "output":  ""
+                                      },
+                  "E_only_vw_q.man":  {
+                                          "file":  "E_only_vw_q.man",
+                                          "expected":  "Allow",
+                                          "actual":  "Allow",
+                                          "exit":  0,
+                                          "verdict":  "correct",
+                                          "first_line":  "lanc.exe : warning[W-UNUSED-VARIABLE]: 局部变量 `pq` 声明了但没被读取",
+                                          "output":  "lanc.exe : warning[W-UNUSED-VARIABLE]: 局部变量 `pq` 声明了但没被读取\r\nAt C:\\Users\\20823\\Desktop\\Man语言开发\\scripts\\verify-r12-ir42-repro.ps1:36 char:10\r\n+   $out = \u0026 $Lanc --check $f 2\u003e\u00261 | Out-String\r\n+          ~~~~~~~~~~~~~~~~~~~~~~~\r\n    + CategoryInfo          : NotSpecified: (warning[W-UNUSE...量 `pq` 声明了但没被读取:String) [], RemoteException\r\n    + FullyQualifiedErrorId : NativeCommandError\r\n \r\n  = help: 删掉它，或改名成 `_` 或 `_` 开头（约定：故意不用，如 RAII 守卫）；只写不读也算未使用"
+                                      },
+                  "F_r18_then_r16.man":  {
+                                             "file":  "F_r18_then_r16.man",
+                                             "expected":  "Allow",
+                                             "actual":  "Allow",
+                                             "exit":  0,
+                                             "verdict":  "correct",
+                                             "first_line":  "lanc.exe : warning[W-UNUSED-VARIABLE]: 局部变量 `pq` 声明了但没被读取",
+                                             "output":  "lanc.exe : warning[W-UNUSED-VARIABLE]: 局部变量 `pq` 声明了但没被读取\r\nAt C:\\Users\\20823\\Desktop\\Man语言开发\\scripts\\verify-r12-ir42-repro.ps1:36 char:10\r\n+   $out = \u0026 $Lanc --check $f 2\u003e\u00261 | Out-String\r\n+          ~~~~~~~~~~~~~~~~~~~~~~~\r\n    + CategoryInfo          : NotSpecified: (warning[W-UNUSE...量 `pq` 声明了但没被读取:String) [], RemoteException\r\n    + FullyQualifiedErrorId : NativeCommandError\r\n \r\n  = help: 删掉它，或改名成 `_` 或 `_` 开头（约定：故意不用，如 RAII 守卫）；只写不读也算未使用"
+                                         }
+              },
+    "summary":  {
+                    "fn_unsound_accept":  0,
+                    "total":  11,
+                    "all_correct":  true,
+                    "mismatch":  0,
+                    "correct":  11,
+                    "fp_false_reject":  0
+                },
+    "note":  "verify read-only --check snapshot; NOT acceptance; R21 acceptance requires commit+regression tests+gate+CI+independent; R20 binary (11:53:00) overwritten; P20 matrix is R20 evidence; no cargo/build/gate run here"
+}

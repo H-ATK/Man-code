@@ -1,0 +1,62 @@
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+struct WR { r: &mut i64 }
+struct WR2 { r: &mut i64, s: &mut i64 }
+struct O { w: WR }
+struct Pair { a: i64, b: i64 }
+struct S { a: i64, b: i64 }
+fn two(a: &mut i64, b: &mut i64) i64 {
+    *a = 1i64
+    *b = 2i64
+    return 0
+}
+fn take(a: &mut i64, b: i64) i64 {
+    *a = 1i64
+    return b
+}
+fn sh(a: &i64, b: &i64) i64 {
+    return *a + *b
+}
+fn sh2(a: &i64, b: i64) i64 {
+    return *a + b
+}
+fn tm(a: &mut i64, b: &mut i64) i64 {
+    *a = 1i64
+    *b = 2i64
+    return 0
+}
+fn add2(a: i64, b: i64) i64 {
+    return a + b
+}
+fn add3(a: i64, b: i64, c: i64) i64 {
+    return a + b + c
+}
+fn take2(a: &mut i64, b: i64) i64 {
+    *a = 1i64
+    return b
+}
+fn take3(a: i64, b: &mut i64) i64 {
+    *b = 1i64
+    return a
+}
+fn f2(a: i64, b: &mut i64) i64 {
+    *b = a
+    return a
+}
+fn f3(a: &mut i64, b: i64) i64 {
+    *a = b
+    return b
+}
+fn main() i64 {
+    let mut z1: i64 = 3i64
+    let mut z2: i64 = 4i64
+    let mut v: Vec<&mut i64> = vec_new()
+    vec_push(v, &mut z1)
+    vec_push(v, &mut z2)
+    let q: &mut i64 = vec_remove(v, 0usize)
+    z1 = 5i64
+    *q = 7i64
+    return 0
+}

@@ -1,0 +1,332 @@
+{
+  "IR73_R1_ref_param_alias": {
+    "rc": 1,
+    "codes": [
+      "E0499"
+    ],
+    "first_error": "error[E0499]: cannot borrow `*a` as mutable more than once at a time"
+  },
+  "IR73_T2_mut_and_reborrow": {
+    "rc": 1,
+    "codes": [
+      "E0499"
+    ],
+    "first_error": "error[E0499]: cannot borrow `*a` as mutable more than once at a time"
+  },
+  "IR73_T4_local_reborrow_read": {
+    "rc": 1,
+    "codes": [
+      "E0503"
+    ],
+    "first_error": "error[E0503]: cannot use `*a` because it was mutably borrowed"
+  },
+  "IR73_R3_take_a_read_a_allow": {
+    "rc": 0,
+    "codes": [],
+    "first_error": ""
+  },
+  "IR73_R4_sh_a_a_allow": {
+    "rc": 0,
+    "codes": [],
+    "first_error": ""
+  },
+  "IR73_P15_apply_sh_allow": {
+    "rc": 0,
+    "codes": [],
+    "first_error": ""
+  },
+  "IR74_C1_closure_agg_write": {
+    "rc": 1,
+    "codes": [
+      "E0506",
+      "E0596"
+    ],
+    "first_error": "error[E0506]: cannot assign to `z1` because it is borrowed"
+  },
+  "IR74_C2_closure_agg_read": {
+    "rc": 1,
+    "codes": [
+      "E0506"
+    ],
+    "first_error": "error[E0506]: cannot assign to `z1` because it is borrowed"
+  },
+  "IR74_C12_env_same_root": {
+    "rc": 1,
+    "codes": [
+      "E0499",
+      "E0596"
+    ],
+    "first_error": "error[E0499]: cannot borrow `z1` as mutable more than once at a time"
+  },
+  "IR74_C3_call_then_write_allow": {
+    "rc": 1,
+    "codes": [
+      "E0596"
+    ],
+    "first_error": "error[E0596]: cannot borrow `c` as mutable, as it is not declared as mutable"
+  },
+  "IR75_F1_field_reassign_write_old": {
+    "rc": 1,
+    "codes": [
+      "E0506"
+    ],
+    "first_error": "error[E0506]: cannot assign to `z1` because it is borrowed"
+  },
+  "IR75_J4_nested_reassign_old": {
+    "rc": 1,
+    "codes": [
+      "E0506"
+    ],
+    "first_error": "error[E0506]: cannot assign to `z1` because it is borrowed"
+  },
+  "IR75_H1_w_unused_allow": {
+    "rc": 0,
+    "codes": [],
+    "first_error": ""
+  },
+  "IR75_H5_q_old_then_reassign_allow": {
+    "rc": 0,
+    "codes": [],
+    "first_error": ""
+  },
+  "IR76_L1_vec_pop_write_root": {
+    "rc": 1,
+    "codes": [
+      "E0506"
+    ],
+    "first_error": "error[E0506]: cannot assign to `z1` because it is borrowed"
+  },
+  "IR76_L5_two_pops": {
+    "rc": 1,
+    "codes": [
+      "E0506"
+    ],
+    "first_error": "error[E0506]: cannot assign to `z1` because it is borrowed"
+  },
+  "IR76_M2_remove_boundary_rust_reject": {
+    "rc": 0,
+    "codes": [],
+    "first_error": ""
+  },
+  "IR76_L2_use_then_write_allow": {
+    "rc": 0,
+    "codes": [],
+    "first_error": ""
+  },
+  "IR77_P1_vec_wr_pop_write": {
+    "rc": 1,
+    "codes": [
+      "E0506"
+    ],
+    "first_error": "error[E0506]: cannot assign to `z1` because it is borrowed"
+  },
+  "IR77_P5_vec_wr2_pop_write_z2": {
+    "rc": 1,
+    "codes": [
+      "E0506"
+    ],
+    "first_error": "error[E0506]: cannot assign to `z2` because it is borrowed"
+  },
+  "IR77_pop_write_then_root_allow": {
+    "rc": 0,
+    "codes": [],
+    "first_error": ""
+  },
+  "R6_G1_local_ref_reassign_allow": {
+    "rc": 0,
+    "codes": [],
+    "first_error": ""
+  },
+  "R6_G1b_reassign_write_z1_kept": {
+    "rc": 1,
+    "codes": [
+      "E0506"
+    ],
+    "first_error": "error[E0506]: cannot assign to `z1` because it is borrowed"
+  },
+  "R7_T1_closure_last_use_then_ref_use_allow": {
+    "rc": 0,
+    "codes": [],
+    "first_error": ""
+  },
+  "R7_write_before_call_kept": {
+    "rc": 1,
+    "codes": [
+      "E0506"
+    ],
+    "first_error": "error[E0506]: cannot assign to `z1` because it is borrowed"
+  },
+  "R8_N1a_add2_q_then_z1_allow": {
+    "rc": 0,
+    "codes": [],
+    "first_error": ""
+  },
+  "R8_N1h_add2_z1_q_kept": {
+    "rc": 1,
+    "codes": [
+      "E0503"
+    ],
+    "first_error": "error[E0503]: cannot use `z1` because it was mutably borrowed"
+  },
+  "R9_M1_f2_q_temp_mut_allow": {
+    "rc": 0,
+    "codes": [],
+    "first_error": ""
+  },
+  "R9_M1c_f3_mut_read_kept": {
+    "rc": 1,
+    "codes": [
+      "E0503"
+    ],
+    "first_error": "error[E0503]: cannot use `z1` because it was mutably borrowed"
+  },
+  "R10_N1_take_array_elem_read_reject": {
+    "rc": 1,
+    "codes": [
+      "E0503"
+    ],
+    "first_error": "error[E0503]: cannot use `a[_]` because it was mutably borrowed"
+  },
+  "R10_A2_take_disjoint_fields_allow": {
+    "rc": 0,
+    "codes": [],
+    "first_error": ""
+  },
+  "R11_B1_binary_q_plus_z1_allow": {
+    "rc": 0,
+    "codes": [],
+    "first_error": ""
+  },
+  "R11_B2_binary_z1_plus_q_kept": {
+    "rc": 1,
+    "codes": [
+      "E0503"
+    ],
+    "first_error": "error[E0503]: cannot use `z1` because it was mutably borrowed"
+  },
+  "R12_D2_array_z1_q_reject": {
+    "rc": 1,
+    "codes": [
+      "E0503"
+    ],
+    "first_error": "error[E0503]: cannot use `z1` because it was mutably borrowed"
+  },
+  "R12_D1_array_q_z1_allow": {
+    "rc": 0,
+    "codes": [],
+    "first_error": ""
+  },
+  "R13_T1_method_compound_self_allow": {
+    "rc": 0,
+    "codes": [],
+    "first_error": ""
+  },
+  "R13_T8_ref_receiver_orig_kept": {
+    "rc": 1,
+    "codes": [
+      "E0503"
+    ],
+    "first_error": "error[E0503]: cannot use `p.b` because it was mutably borrowed"
+  },
+  "R14_X3_shared_then_receiver_allow": {
+    "rc": 0,
+    "codes": [],
+    "first_error": ""
+  },
+  "R14_X4_shared_used_after_call_kept": {
+    "rc": 1,
+    "codes": [
+      "E0502"
+    ],
+    "first_error": "error[E0502]: cannot borrow `p` as mutable because it is also borrowed as immutable"
+  },
+  "R15_TR1_trait_compound_self_allow": {
+    "rc": 0,
+    "codes": [],
+    "first_error": ""
+  },
+  "R15_TR3_mut_shared_kept": {
+    "rc": 1,
+    "codes": [
+      "E0499"
+    ],
+    "first_error": "error[E0499]: cannot borrow `p` as mutable more than once at a time"
+  },
+  "R16_F_self_compound_allow": {
+    "rc": 0,
+    "codes": [],
+    "first_error": ""
+  },
+  "R16_F_ref_local_field_orig_reject": {
+    "rc": 1,
+    "codes": [
+      "E0503"
+    ],
+    "first_error": "error[E0503]: cannot use `s.b` because it was mutably borrowed"
+  },
+  "R17_N1_disjoint_mut_arg_allow": {
+    "rc": 0,
+    "codes": [],
+    "first_error": ""
+  },
+  "R17_N2_same_field_mut_kept": {
+    "rc": 1,
+    "codes": [
+      "E0499"
+    ],
+    "first_error": "error[E0499]: cannot borrow `s.a` as mutable more than once at a time"
+  },
+  "R18_H1_shared_reborrow_allow": {
+    "rc": 0,
+    "codes": [],
+    "first_error": ""
+  },
+  "R18_H5_shared_used_after_call_kept": {
+    "rc": 1,
+    "codes": [
+      "E0502"
+    ],
+    "first_error": "error[E0502]: cannot borrow `s.a` as mutable because it is also borrowed as immutable"
+  },
+  "R19_A5_assign_rhs_q_allow": {
+    "rc": 0,
+    "codes": [],
+    "first_error": ""
+  },
+  "R19_A8_assign_q_then_q_kept": {
+    "rc": 1,
+    "codes": [
+      "E0506"
+    ],
+    "first_error": "error[E0506]: cannot assign to `z1` because it is borrowed"
+  },
+  "R20_G1_compound_rhs_q_allow": {
+    "rc": 0,
+    "codes": [],
+    "first_error": ""
+  },
+  "R20_G7_compound_q_later_kept": {
+    "rc": 1,
+    "codes": [
+      "E0503"
+    ],
+    "first_error": "error[E0503]: cannot use `z1` because it was mutably borrowed"
+  },
+  "R21_S2_ref_field_method_allow": {
+    "rc": 0,
+    "codes": [],
+    "first_error": ""
+  },
+  "R21_R2_orig_read_kept": {
+    "rc": 1,
+    "codes": [
+      "E0503"
+    ],
+    "first_error": "error[E0503]: cannot use `p.b` because it was mutably borrowed"
+  },
+  "R21_S6_residual_fp_rust_allow": {
+    "rc": 0,
+    "codes": [],
+    "first_error": ""
+  }
+}

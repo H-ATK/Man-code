@@ -1,0 +1,1192 @@
+{
+  "schema": "man-verify-b8-r1-r21-ir73-77-repro-final/v1",
+  "at": "2026-12-26T17:42:16+0800",
+  "task": "task-86 (verify-release; P31 D219/D220; B8 R1-R21 independent verify; R22+ not in P31; align independent task-85)",
+  "status": "P31 independent review passed (IR-73..77 candidates valid; not registered/closed; v44 unchanged 72/OPEN 7; no v45); verify: 3762/3762 probe checks; R-12 11/11 all 21; borrow 100-120 (all rerun ok); gates 21/21 (report; not rerun); CI 21/21 final success (R8 attempt1 P-18 family -> rerun 51887151721 success); backfills docs-only; Rust 54=29 reject+25 allow; B8 21/40; B7 29/40; B8 R22 0b2b508c not in P31/untouched",
+  "builds": {
+    "R0": {
+      "sha256": "aa9bfdc5a820e5aec158c38accd24644bb4f2d950348dd5243083a6f83f2d345",
+      "bytes": 8201728,
+      "path": "C:\\tmp\\ir68-R29-target\\debug\\lanc.exe"
+    },
+    "R1": {
+      "sha256": "66abe6a17881a8e6dd0da4c64932c01a86cfc5e3ce6e891f8f2d6d2afd817c4d",
+      "bytes": 8204288,
+      "path": "C:\\tmp\\b8-R1-target\\debug\\lanc.exe"
+    },
+    "R2": {
+      "sha256": "d752051caadf2e2a058393f24faeb2f56109ca1c792e48b2267b484b1dbea18f",
+      "bytes": 8216064,
+      "path": "C:\\tmp\\b8-R2-target\\debug\\lanc.exe"
+    },
+    "R3": {
+      "sha256": "0824dee860b2eea26741d566b5d678294bb9de65f8a2a57b79608cf3adc68a7b",
+      "bytes": 8222208,
+      "path": "C:\\tmp\\b8-R3-target\\debug\\lanc.exe"
+    },
+    "R4": {
+      "sha256": "36b2a8efc1cbdbd5cbe36f85a262ebbce780ae2ede7d93144789dc24cbdb38b8",
+      "bytes": 8262656,
+      "path": "C:\\tmp\\b8-R4-target\\debug\\lanc.exe"
+    },
+    "R5": {
+      "sha256": "f396c3142f0a25592d98261cd6f6f0888383e3ad768f0a02738326d91d6eb321",
+      "bytes": 8268288,
+      "path": "C:\\tmp\\b8-R5-target\\debug\\lanc.exe"
+    },
+    "R6": {
+      "sha256": "11f327812ae212bf77ffa961a4cf787b6eda3907d4fc11d48e05f109e0455bce",
+      "bytes": 8285696,
+      "path": "C:\\tmp\\b8-R6-target\\debug\\lanc.exe"
+    },
+    "R7": {
+      "sha256": "e13413422179d217adf30ab92cd9fbe6892a4d5b87232c5e43a83b9896f7460f",
+      "bytes": 8288256,
+      "path": "C:\\tmp\\b8-R7-target\\debug\\lanc.exe"
+    },
+    "R8": {
+      "sha256": "339254f81329272fffaaa6bc62229999d705dc00514c4607dc1b257ba1c769e7",
+      "bytes": 8302080,
+      "path": "C:\\tmp\\b8-R8-target\\debug\\lanc.exe"
+    },
+    "R9": {
+      "sha256": "6795a0f145721070b54a171008518b43e77fa90f8cfdce14720a3f254cf4d9da",
+      "bytes": 8310272,
+      "path": "C:\\tmp\\b8-R9-target\\debug\\lanc.exe"
+    },
+    "R10": {
+      "sha256": "1c13050b386865c004d0b4dd8f5bab9a6382db4cd471f4589f5d128e57476f58",
+      "bytes": 8374272,
+      "path": "C:\\tmp\\b8-R10-target\\debug\\lanc.exe"
+    },
+    "R11": {
+      "sha256": "211819b51b692ea8a01a9ad8434d74cf6de1f225663f142fa120e2158d4dce53",
+      "bytes": 8382976,
+      "path": "C:\\tmp\\b8-R11-target\\debug\\lanc.exe"
+    },
+    "R12": {
+      "sha256": "1471e827baeb3039ae0c1b054826f9a8927634a5a3d2b971828cca204e1c0635",
+      "bytes": 8391680,
+      "path": "C:\\tmp\\b8-R12-target\\debug\\lanc.exe"
+    },
+    "R13": {
+      "sha256": "e45aa809d608e07ff0e7f6bb3626f6af813b22e774848c19a4b4ebf824415dea",
+      "bytes": 8401920,
+      "path": "C:\\tmp\\b8-R13-target\\debug\\lanc.exe"
+    },
+    "R14": {
+      "sha256": "f372a5d5410e2dd0fb66db6cd78d30f01400249c7957e599c5b4b6353b2d7157",
+      "bytes": 8404992,
+      "path": "C:\\tmp\\b8-R14-target\\debug\\lanc.exe"
+    },
+    "R15": {
+      "sha256": "cc4013bfc08d42d652a48746ba50293e560f6d93735fb12d37aa58365a5c9893",
+      "bytes": 8405504,
+      "path": "C:\\tmp\\b8-R15-target\\debug\\lanc.exe"
+    },
+    "R16": {
+      "sha256": "93f68f213c9c48e99de6d67a6814838d9ce9533328e217020315567b0bec8363",
+      "bytes": 8414720,
+      "path": "C:\\tmp\\b8-R16-target\\debug\\lanc.exe"
+    },
+    "R17": {
+      "sha256": "0509f05e033a235a74ce6a02fd7f0059f9f756bfbe4c104c473b6cf9fde49bd4",
+      "bytes": 8416256,
+      "path": "C:\\tmp\\b8-R17-target\\debug\\lanc.exe"
+    },
+    "R18": {
+      "sha256": "762ed5f588f9851492688e3b49e60daed9d3ff4f8d0c76f4412a69fc77e4ce6c",
+      "bytes": 8419328,
+      "path": "C:\\tmp\\b8-R18-target\\debug\\lanc.exe"
+    },
+    "R19": {
+      "sha256": "2440d1e1a82f9689924d4c2d28ad91e194a7a64e620bcd03e58c7a370f39d9bc",
+      "bytes": 8426496,
+      "path": "C:\\tmp\\b8-R19-target\\debug\\lanc.exe"
+    },
+    "R20": {
+      "sha256": "5c196f44a8d63123d7c2a6ffe1fc9e934aede66752dd8037428196357ef33c34",
+      "bytes": 8428032,
+      "path": "C:\\tmp\\b8-R20-target\\debug\\lanc.exe"
+    },
+    "R21": {
+      "sha256": "004432172e72ddb11dc850bc70f88789c662bc72d19c7aa0e24e6404da74fcb6",
+      "bytes": 8429568,
+      "path": "C:\\tmp\\b8-R21-target\\debug\\lanc.exe"
+    }
+  },
+  "probes": {
+    "total": 171,
+    "by_round": {
+      "R1": 11,
+      "R2": 9,
+      "R3": 10,
+      "R4": 12,
+      "R5": 6,
+      "R6": 4,
+      "R7": 4,
+      "R8": 7,
+      "R9": 8,
+      "R10": 7,
+      "R11": 9,
+      "R12": 7,
+      "R13": 10,
+      "R14": 7,
+      "R15": 9,
+      "R16": 7,
+      "R17": 7,
+      "R18": 5,
+      "R19": 9,
+      "R20": 12,
+      "R21": 11
+    },
+    "by_kind": {
+      "reject_fix": 29,
+      "reject_kept": 49,
+      "allow": 35,
+      "allow_fix": 58
+    },
+    "dir": "scripts/verify-b8-r1-r21-cases (171)",
+    "runs": "171 x 22 builds (R0=B7 R29 + R1-R21) = 3762",
+    "checks": "3762/3762",
+    "violations": 0,
+    "raw": "docs/l9.5/verify-b8-r1-r21-matrix-raw.json"
+  },
+  "rounds": [
+    {
+      "round": "R1",
+      "commit": "d8227738",
+      "ir": "IR-73",
+      "tests": "4+4",
+      "borrow": 100,
+      "total": 1832,
+      "gate_s": 937.3,
+      "gate_tests": 1832,
+      "gate_warn": 2,
+      "ci_run": 51802269662,
+      "ci_final": "success",
+      "backfill": [
+        "99f4a573",
+        "28755d21"
+      ],
+      "scope": "check.rs,borrow_soundness",
+      "diff": "+136/-12",
+      "file": "docs/l9.5/verify-b8-r{n}-r12.json"
+    },
+    {
+      "round": "R2",
+      "commit": "b190f221",
+      "ir": "IR-74",
+      "tests": "4+4",
+      "borrow": 101,
+      "total": 1833,
+      "gate_s": 802.1,
+      "gate_tests": 1833,
+      "gate_warn": 2,
+      "ci_run": 51867036438,
+      "ci_final": "success",
+      "backfill": [
+        "0b27470f",
+        "4d94152a"
+      ],
+      "scope": "check.rs,borrow_soundness",
+      "diff": "+157/-24",
+      "file": "docs/l9.5/verify-b8-r{n}-r12.json"
+    },
+    {
+      "round": "R3",
+      "commit": "ef06a329",
+      "ir": "IR-75",
+      "tests": "4+4",
+      "borrow": 102,
+      "total": 1834,
+      "gate_s": 794.0,
+      "gate_tests": 1834,
+      "gate_warn": 2,
+      "ci_run": 51869639375,
+      "ci_final": "success",
+      "backfill": [
+        "0c9ea407"
+      ],
+      "scope": "check.rs,borrow_soundness",
+      "diff": "+152/-0",
+      "file": "docs/l9.5/verify-b8-r{n}-r12.json"
+    },
+    {
+      "round": "R4",
+      "commit": "b46e6ca6",
+      "ir": "IR-76",
+      "tests": "4+4",
+      "borrow": 103,
+      "total": 1835,
+      "gate_s": 893.7,
+      "gate_tests": 1835,
+      "gate_warn": 1,
+      "ci_run": 51872227585,
+      "ci_final": "success",
+      "backfill": [
+        "9de34b49"
+      ],
+      "scope": "check.rs,borrow_soundness",
+      "diff": "+259/-0",
+      "file": "docs/l9.5/verify-b8-r{n}-r12.json"
+    },
+    {
+      "round": "R5",
+      "commit": "7688170a",
+      "ir": "IR-77",
+      "tests": "4+4",
+      "borrow": 104,
+      "total": 1836,
+      "gate_s": 931.7,
+      "gate_tests": 1836,
+      "gate_warn": 2,
+      "ci_run": 51874835028,
+      "ci_final": "success",
+      "backfill": [
+        "55d09fa8"
+      ],
+      "scope": "check.rs,borrow_soundness",
+      "diff": "+194/-6",
+      "file": "docs/l9.5/verify-b8-r{n}-r12.json"
+    },
+    {
+      "round": "R6",
+      "commit": "07cd5366",
+      "ir": "boundary fix (no new IR)",
+      "tests": "4+4",
+      "borrow": 105,
+      "total": 1837,
+      "gate_s": 855.9,
+      "gate_tests": 1837,
+      "gate_warn": 1,
+      "ci_run": 51880049358,
+      "ci_final": "success",
+      "backfill": [
+        "98d851a9"
+      ],
+      "scope": "check.rs,borrow_soundness",
+      "diff": "+215/-2",
+      "file": "docs/l9.5/verify-b8-r{n}-r12.json"
+    },
+    {
+      "round": "R7",
+      "commit": "de7b8ef9",
+      "ir": "boundary fix (no new IR)",
+      "tests": "4+4",
+      "borrow": 106,
+      "total": 1838,
+      "gate_s": 908.0,
+      "gate_tests": 1838,
+      "gate_warn": 2,
+      "ci_run": 51882849733,
+      "ci_final": "success",
+      "backfill": [
+        "5728b75c"
+      ],
+      "scope": "check.rs,borrow_soundness",
+      "diff": "+130/-33",
+      "file": "docs/l9.5/verify-b8-r{n}-r12.json"
+    },
+    {
+      "round": "R8",
+      "commit": "7ca47073",
+      "ir": "boundary fix (no new IR)",
+      "tests": "4+4",
+      "borrow": 107,
+      "total": 1839,
+      "gate_s": 923.1,
+      "gate_tests": 1839,
+      "gate_warn": 1,
+      "ci_run": 51885420875,
+      "ci_final": "attempt1 failure (P-18 family) -> rerun 51887151721 success 4/4",
+      "backfill": [
+        "27ef3d8f",
+        "e3850291"
+      ],
+      "scope": "check.rs,borrow_soundness",
+      "diff": "+128/-3",
+      "file": "docs/l9.5/verify-b8-r{n}-r12.json"
+    },
+    {
+      "round": "R9",
+      "commit": "74af7799",
+      "ir": "boundary fix (no new IR)",
+      "tests": "4+4",
+      "borrow": 108,
+      "total": 1840,
+      "gate_s": 916.2,
+      "gate_tests": 1840,
+      "gate_warn": 2,
+      "ci_run": 51889878851,
+      "ci_final": "success",
+      "backfill": [
+        "eddcb567"
+      ],
+      "scope": "check.rs,borrow_soundness",
+      "diff": "+188/-0",
+      "file": "docs/l9.5/verify-b8-r{n}-r12.json"
+    },
+    {
+      "round": "R10",
+      "commit": "4e49337a",
+      "ir": "boundary fix (no new IR)",
+      "tests": "4+4",
+      "borrow": 109,
+      "total": 1841,
+      "gate_s": 943.8,
+      "gate_tests": 1841,
+      "gate_warn": 2,
+      "ci_run": 51893191027,
+      "ci_final": "success",
+      "backfill": [
+        "ba4aa289"
+      ],
+      "scope": "check.rs,borrow_soundness",
+      "diff": "+212/-5",
+      "file": "docs/l9.5/verify-b8-r{n}-r12.json"
+    },
+    {
+      "round": "R11",
+      "commit": "fd7eb8a7",
+      "ir": "boundary fix (no new IR)",
+      "tests": "4+4",
+      "borrow": 110,
+      "total": 1842,
+      "gate_s": 964.8,
+      "gate_tests": 1842,
+      "gate_warn": 2,
+      "ci_run": 51895670415,
+      "ci_final": "success",
+      "backfill": [
+        "c3fadaa8"
+      ],
+      "scope": "check.rs,borrow_soundness",
+      "diff": "+117/-0",
+      "file": "docs/l9.5/verify-b8-r{n}-r12.json"
+    },
+    {
+      "round": "R12",
+      "commit": "4858e9d4",
+      "ir": "boundary fix (no new IR)",
+      "tests": "4+4",
+      "borrow": 111,
+      "total": 1843,
+      "gate_s": 907.5,
+      "gate_tests": 1843,
+      "gate_warn": 2,
+      "ci_run": 51898529134,
+      "ci_final": "success",
+      "backfill": [
+        "5c3414a0"
+      ],
+      "scope": "check.rs,borrow_soundness",
+      "diff": "+121/-3",
+      "file": "docs/l9.5/verify-b8-r{n}-r12.json"
+    },
+    {
+      "round": "R13",
+      "commit": "c7e66662",
+      "ir": "boundary fix (no new IR)",
+      "tests": "4+4",
+      "borrow": 112,
+      "total": 1844,
+      "gate_s": 910.1,
+      "gate_tests": 1844,
+      "gate_warn": 2,
+      "ci_run": 51901077315,
+      "ci_final": "success",
+      "backfill": [
+        "c21ff243"
+      ],
+      "scope": "check.rs,borrow_soundness",
+      "diff": "+113/-2",
+      "file": "docs/l9.5/verify-b8-r{n}-r12.json"
+    },
+    {
+      "round": "R14",
+      "commit": "019e65a6",
+      "ir": "boundary fix (no new IR)",
+      "tests": "4+4",
+      "borrow": 113,
+      "total": 1845,
+      "gate_s": 902.3,
+      "gate_tests": 1845,
+      "gate_warn": 2,
+      "ci_run": 51903439549,
+      "ci_final": "success",
+      "backfill": [
+        "2c1276e4"
+      ],
+      "scope": "check.rs,borrow_soundness",
+      "diff": "+106/-0",
+      "file": "docs/l9.5/verify-b8-r{n}-r12.json"
+    },
+    {
+      "round": "R15",
+      "commit": "46b7bf14",
+      "ir": "boundary fix (no new IR)",
+      "tests": "4+4",
+      "borrow": 114,
+      "total": 1846,
+      "gate_s": 893.3,
+      "gate_tests": 1846,
+      "gate_warn": 2,
+      "ci_run": 51905779713,
+      "ci_final": "success",
+      "backfill": [
+        "d414f626"
+      ],
+      "scope": "check.rs,borrow_soundness",
+      "diff": "+77/-3",
+      "file": "docs/l9.5/verify-b8-r{n}-r12.json"
+    },
+    {
+      "round": "R16",
+      "commit": "9c7d8bcf",
+      "ir": "boundary fix (no new IR)",
+      "tests": "4+4",
+      "borrow": 115,
+      "total": 1847,
+      "gate_s": 917.3,
+      "gate_tests": 1847,
+      "gate_warn": 2,
+      "ci_run": 51908376631,
+      "ci_final": "success",
+      "backfill": [
+        "da0426f3",
+        "00ecbbd0"
+      ],
+      "scope": "check.rs,borrow_soundness",
+      "diff": "+156/-6",
+      "file": "docs/l9.5/verify-b8-r{n}-r12.json"
+    },
+    {
+      "round": "R17",
+      "commit": "a2ac0398",
+      "ir": "boundary fix (no new IR)",
+      "tests": "4+4",
+      "borrow": 116,
+      "total": 1848,
+      "gate_s": 924.4,
+      "gate_tests": 1848,
+      "gate_warn": 2,
+      "ci_run": 51910827189,
+      "ci_final": "success",
+      "backfill": [
+        "cc9c8ba6"
+      ],
+      "scope": "check.rs,borrow_soundness",
+      "diff": "+83/-0",
+      "file": "docs/l9.5/verify-b8-r{n}-r12.json"
+    },
+    {
+      "round": "R18",
+      "commit": "69f65ac1",
+      "ir": "boundary fix (no new IR)",
+      "tests": "4+4",
+      "borrow": 117,
+      "total": 1849,
+      "gate_s": 894.9,
+      "gate_tests": 1849,
+      "gate_warn": 2,
+      "ci_run": 51913282460,
+      "ci_final": "success",
+      "backfill": [
+        "f54d1d8d"
+      ],
+      "scope": "check.rs,borrow_soundness",
+      "diff": "+123/-1",
+      "file": "docs/l9.5/verify-b8-r{n}-r12.json"
+    },
+    {
+      "round": "R19",
+      "commit": "28127bb7",
+      "ir": "boundary fix (no new IR)",
+      "tests": "4+4",
+      "borrow": 118,
+      "total": 1850,
+      "gate_s": 886.0,
+      "gate_tests": 1850,
+      "gate_warn": 2,
+      "ci_run": 51916045646,
+      "ci_final": "success",
+      "backfill": [
+        "54b18391",
+        "739cef4c"
+      ],
+      "scope": "check.rs,nll.rs,borrow_soundness",
+      "diff": "+119/-9",
+      "file": "docs/l9.5/verify-b8-r{n}-r12.json"
+    },
+    {
+      "round": "R20",
+      "commit": "cb156138",
+      "ir": "boundary fix (no new IR)",
+      "tests": "4+4",
+      "borrow": 119,
+      "total": 1851,
+      "gate_s": 938.0,
+      "gate_tests": 1851,
+      "gate_warn": 2,
+      "ci_run": 51918663137,
+      "ci_final": "success",
+      "backfill": [
+        "c0b10536"
+      ],
+      "scope": "l-mir/lower.rs,borrow_soundness",
+      "diff": "+85/-1",
+      "file": "docs/l9.5/verify-b8-r{n}-r12.json"
+    },
+    {
+      "round": "R21",
+      "commit": "0215873d",
+      "ir": "boundary fix (no new IR)",
+      "tests": "4+4",
+      "borrow": 120,
+      "total": 1852,
+      "gate_s": 859.8,
+      "gate_tests": 1852,
+      "gate_warn": 2,
+      "ci_run": 51921479878,
+      "ci_final": "success",
+      "backfill": [
+        "e53004f3"
+      ],
+      "scope": "l-mir/lower.rs,borrow_soundness",
+      "diff": "+107/-1",
+      "file": "docs/l9.5/verify-b8-r{n}-r12.json"
+    }
+  ],
+  "regression": {
+    "old55": {
+      "R0": {
+        "passed": 55,
+        "total": 55
+      },
+      "R21": {
+        "passed": 55,
+        "total": 55
+      }
+    },
+    "b7_54": {
+      "R0": {
+        "passed": 54,
+        "total": 54
+      },
+      "R21": {
+        "passed": 54,
+        "total": 54
+      }
+    },
+    "ir68_72": {
+      "R0": {
+        "passed": 66,
+        "total": 66
+      },
+      "R21": {
+        "passed": 66,
+        "total": 66
+      }
+    },
+    "note": "intentional behavior changes at R21 vs B7 R29: (1) B7 IR59_CL3_capture_then_use reject->allow (R7 closure-use-after-last-use window; Rust allow; intentional); (2) IR71_H9 take(&mut a[0],a[0]) allow->reject (R10 array-elem temp borrow; Rust E0503; intentional); (3) R29_R1/P16 ref-param alias allow->reject (R1 IR-73 fixed; Rust E0499; intentional). old55 55/55 both. No unexpected regression. Counts above treat these 4 as expected; raw diffs: b7_54 R21 53/54, ir68_72 R21 63/66 before exceptions."
+  },
+  "findings_and_corrections": [
+    "R1-R5/IR-73..77: baseline B7 R29 allow -> R1..R5 reject confirmed independently (IR-73 R1/P16/two(a,a), T2/T3/T4; IR-74 C1/C2/C4/C7/C12/WR2; IR-75 F1/J1/J2/J4/J7/J8; IR-76 L1/L5/L7/L9/M1(bare)/M3/M5; IR-77 P1/P4/P5/P6); allows preserved. R1 T1 sh2(a,*a) FP fixed (baseline reject -> R1+ allow).",
+    "R6-R21 boundary fixes verified: R6 G1/G2 allow (G1b/G2z reject); R7 T1/T4/T9 allow (write-before-call reject); R8 N1a/M7 allow; R9 M1/M1b/M1g/C3 allow; R10 N1/N2/N5 reject; R11 B1/B3/C1 allow; R12 D2/D6/F1 reject; R13 T1/T2/T3/T5/T7 allow; R14 X3/X5/X6/X11 allow; R15 TR1/TR2/TR5/TR10/TR11 allow; R16 F_self_compound/F_ref_local_field_self allow, F_ref_local_field_orig/R_a_orig_direct reject; R17 N1/N8 allow; R18 H1/H2/H7 allow; R19 A5/B5/C1/C5 allow; R20 G1-G6/G8/G10 allow; R21 S2/S5/R3/R4 allow (R2/X1/X2/X3 reject).",
+    "Window nuance (no new IR; R21 final green): R10 introduced temporary receiver/argument FPs fixed progressively R13-R18: R13 T1/T2/T3/T5/T7 + R15 TR1/TR10/TR11 + R16 F_self_compound/F_ref_local_field_self + R17 N1 allow R0-R9, reject R10-(R12/R14/R15/R16), allow from R13/R15/R16/R17; R13 H1/H2 reject from R10; R17 N6/N9 reject from R16; R17 N8/N4 allow all; R18 H3 allow from R14; R19 C3 & R20 G13 allow from R11; R19 B1 / R20 G8/G10 allow all; R21 S6 reject all R0-R21 (known residual FP; Rust allow; candidate R22; not P31).",
+    "IR-76 probe-form correction: M1/M3/M5 with q-unused (`let q=vec_remove(...); z1=5`) are ALLOWED all rounds (Rust also allows; bare call hits E-UNUSED-RESULT); doc table \"M1/M3/M5 拒 / Rust E0506\" does not hold for q-unused form; L1/L5/L7/L9 reject (Rust E0506) and L2/L3/L4/M4 allow confirmed. M2 (`remove(0); z2=5`) Rust actually allows in our test (doc claimed E0506) — Rust boundary correction.",
+    "R8 CI: attempt1 run 51885420875 completed/failure (linux-full + windows-latest cargo test --workspace; P-18 family; ubuntu/arm green); rerun on e3850291 run 51887151721 success 4/4 (API); backfills 27ef3d8f/e3850291 docs-only; 20 other rounds attempt1 success; final 21/21 success; releases=0.",
+    "Scope: R1-R18 check.rs+borrow_soundness; R19 check.rs+nll.rs+borrow_soundness (+119/-9); R20-R21 l-mir/lower.rs+borrow_soundness (lowering; +85/-1, +107/-1). Backfills all docs-only (0 crates); R1 has 99f4a573+28755d21; R2 0b27470f+4d94152a; R8 27ef3d8f+e3850291; R16 da0426f3+00ecbbd0; R19 54b18391+739cef4c (latter ledger notes); R3-R7/R9-R15/R17/R18/R20/R21 single backfill.",
+    "B8 probes vs Rust: R29 R1/P16 Rust E0499 (now reject at R21); IR71 H9 Rust E0503 (now reject at R21); R21 S6 Rust allow (Man rejects; residual FP candidate R22); R21 R2 E0503; R17 N2 E0499; R13 T8 E0503; R15 TR3 E0499; R16 F_ref_local_field_orig E0503; R18 H5 E0502; R19 A8 E0506; R20 G7 E0506; IR-76 M2/M1-unused Rust allow (see correction).",
+    "P31 alignment: independent-review-p31 (task-85, 17:37) passed: B8 R1-R21 21 rounds; IR-73..77 valid P0 candidates; R6-R21 boundary fixes; R21 S6 known residual FP -> R22 (not P31; R22 0b2b508c handled separately, untouched); no new P0; B8 21/40; B7 29/40; v44 unchanged (72/CLOSED 57/OPEN 7: P0 3 IR-01/02/03; P2 4; closed 57; P0 34/31); IR-73..77 not registered/closed; no v45."
+  ],
+  "rust": {
+    "total": 54,
+    "reject": 29,
+    "allow": 25,
+    "cases": {
+      "IR73_R1_ref_param_alias": {
+        "rc": 1,
+        "codes": [
+          "E0499"
+        ],
+        "first": "error[E0499]: cannot borrow `*a` as mutable more than once at a time"
+      },
+      "IR73_T2_mut_and_reborrow": {
+        "rc": 1,
+        "codes": [
+          "E0499"
+        ],
+        "first": "error[E0499]: cannot borrow `*a` as mutable more than once at a time"
+      },
+      "IR73_T4_local_reborrow_read": {
+        "rc": 1,
+        "codes": [
+          "E0503"
+        ],
+        "first": "error[E0503]: cannot use `*a` because it was mutably borrowed"
+      },
+      "IR73_R3_take_a_read_a_allow": {
+        "rc": 0,
+        "codes": [],
+        "first": ""
+      },
+      "IR73_R4_sh_a_a_allow": {
+        "rc": 0,
+        "codes": [],
+        "first": ""
+      },
+      "IR73_P15_apply_sh_allow": {
+        "rc": 0,
+        "codes": [],
+        "first": ""
+      },
+      "IR74_C1_closure_agg_write": {
+        "rc": 1,
+        "codes": [
+          "E0506",
+          "E0596"
+        ],
+        "first": "error[E0506]: cannot assign to `z1` because it is borrowed"
+      },
+      "IR74_C2_closure_agg_read": {
+        "rc": 1,
+        "codes": [
+          "E0506"
+        ],
+        "first": "error[E0506]: cannot assign to `z1` because it is borrowed"
+      },
+      "IR74_C12_env_same_root": {
+        "rc": 1,
+        "codes": [
+          "E0499",
+          "E0596"
+        ],
+        "first": "error[E0499]: cannot borrow `z1` as mutable more than once at a time"
+      },
+      "IR74_C3_call_then_write_allow": {
+        "rc": 1,
+        "codes": [
+          "E0596"
+        ],
+        "first": "error[E0596]: cannot borrow `c` as mutable, as it is not declared as mutable"
+      },
+      "IR75_F1_field_reassign_write_old": {
+        "rc": 1,
+        "codes": [
+          "E0506"
+        ],
+        "first": "error[E0506]: cannot assign to `z1` because it is borrowed"
+      },
+      "IR75_J4_nested_reassign_old": {
+        "rc": 1,
+        "codes": [
+          "E0506"
+        ],
+        "first": "error[E0506]: cannot assign to `z1` because it is borrowed"
+      },
+      "IR75_H1_w_unused_allow": {
+        "rc": 0,
+        "codes": [],
+        "first": ""
+      },
+      "IR75_H5_q_old_then_reassign_allow": {
+        "rc": 0,
+        "codes": [],
+        "first": ""
+      },
+      "IR76_L1_vec_pop_write_root": {
+        "rc": 1,
+        "codes": [
+          "E0506"
+        ],
+        "first": "error[E0506]: cannot assign to `z1` because it is borrowed"
+      },
+      "IR76_L5_two_pops": {
+        "rc": 1,
+        "codes": [
+          "E0506"
+        ],
+        "first": "error[E0506]: cannot assign to `z1` because it is borrowed"
+      },
+      "IR76_M2_remove_boundary_rust_reject": {
+        "rc": 0,
+        "codes": [],
+        "first": ""
+      },
+      "IR76_L2_use_then_write_allow": {
+        "rc": 0,
+        "codes": [],
+        "first": ""
+      },
+      "IR77_P1_vec_wr_pop_write": {
+        "rc": 1,
+        "codes": [
+          "E0506"
+        ],
+        "first": "error[E0506]: cannot assign to `z1` because it is borrowed"
+      },
+      "IR77_P5_vec_wr2_pop_write_z2": {
+        "rc": 1,
+        "codes": [
+          "E0506"
+        ],
+        "first": "error[E0506]: cannot assign to `z2` because it is borrowed"
+      },
+      "IR77_pop_write_then_root_allow": {
+        "rc": 0,
+        "codes": [],
+        "first": ""
+      },
+      "R6_G1_local_ref_reassign_allow": {
+        "rc": 0,
+        "codes": [],
+        "first": ""
+      },
+      "R6_G1b_reassign_write_z1_kept": {
+        "rc": 1,
+        "codes": [
+          "E0506"
+        ],
+        "first": "error[E0506]: cannot assign to `z1` because it is borrowed"
+      },
+      "R7_T1_closure_last_use_then_ref_use_allow": {
+        "rc": 0,
+        "codes": [],
+        "first": ""
+      },
+      "R7_write_before_call_kept": {
+        "rc": 1,
+        "codes": [
+          "E0506"
+        ],
+        "first": "error[E0506]: cannot assign to `z1` because it is borrowed"
+      },
+      "R8_N1a_add2_q_then_z1_allow": {
+        "rc": 0,
+        "codes": [],
+        "first": ""
+      },
+      "R8_N1h_add2_z1_q_kept": {
+        "rc": 1,
+        "codes": [
+          "E0503"
+        ],
+        "first": "error[E0503]: cannot use `z1` because it was mutably borrowed"
+      },
+      "R9_M1_f2_q_temp_mut_allow": {
+        "rc": 0,
+        "codes": [],
+        "first": ""
+      },
+      "R9_M1c_f3_mut_read_kept": {
+        "rc": 1,
+        "codes": [
+          "E0503"
+        ],
+        "first": "error[E0503]: cannot use `z1` because it was mutably borrowed"
+      },
+      "R10_N1_take_array_elem_read_reject": {
+        "rc": 1,
+        "codes": [
+          "E0503"
+        ],
+        "first": "error[E0503]: cannot use `a[_]` because it was mutably borrowed"
+      },
+      "R10_A2_take_disjoint_fields_allow": {
+        "rc": 0,
+        "codes": [],
+        "first": ""
+      },
+      "R11_B1_binary_q_plus_z1_allow": {
+        "rc": 0,
+        "codes": [],
+        "first": ""
+      },
+      "R11_B2_binary_z1_plus_q_kept": {
+        "rc": 1,
+        "codes": [
+          "E0503"
+        ],
+        "first": "error[E0503]: cannot use `z1` because it was mutably borrowed"
+      },
+      "R12_D2_array_z1_q_reject": {
+        "rc": 1,
+        "codes": [
+          "E0503"
+        ],
+        "first": "error[E0503]: cannot use `z1` because it was mutably borrowed"
+      },
+      "R12_D1_array_q_z1_allow": {
+        "rc": 0,
+        "codes": [],
+        "first": ""
+      },
+      "R13_T1_method_compound_self_allow": {
+        "rc": 0,
+        "codes": [],
+        "first": ""
+      },
+      "R13_T8_ref_receiver_orig_kept": {
+        "rc": 1,
+        "codes": [
+          "E0503"
+        ],
+        "first": "error[E0503]: cannot use `p.b` because it was mutably borrowed"
+      },
+      "R14_X3_shared_then_receiver_allow": {
+        "rc": 0,
+        "codes": [],
+        "first": ""
+      },
+      "R14_X4_shared_used_after_call_kept": {
+        "rc": 1,
+        "codes": [
+          "E0502"
+        ],
+        "first": "error[E0502]: cannot borrow `p` as mutable because it is also borrowed as immutable"
+      },
+      "R15_TR1_trait_compound_self_allow": {
+        "rc": 0,
+        "codes": [],
+        "first": ""
+      },
+      "R15_TR3_mut_shared_kept": {
+        "rc": 1,
+        "codes": [
+          "E0499"
+        ],
+        "first": "error[E0499]: cannot borrow `p` as mutable more than once at a time"
+      },
+      "R16_F_self_compound_allow": {
+        "rc": 0,
+        "codes": [],
+        "first": ""
+      },
+      "R16_F_ref_local_field_orig_reject": {
+        "rc": 1,
+        "codes": [
+          "E0503"
+        ],
+        "first": "error[E0503]: cannot use `s.b` because it was mutably borrowed"
+      },
+      "R17_N1_disjoint_mut_arg_allow": {
+        "rc": 0,
+        "codes": [],
+        "first": ""
+      },
+      "R17_N2_same_field_mut_kept": {
+        "rc": 1,
+        "codes": [
+          "E0499"
+        ],
+        "first": "error[E0499]: cannot borrow `s.a` as mutable more than once at a time"
+      },
+      "R18_H1_shared_reborrow_allow": {
+        "rc": 0,
+        "codes": [],
+        "first": ""
+      },
+      "R18_H5_shared_used_after_call_kept": {
+        "rc": 1,
+        "codes": [
+          "E0502"
+        ],
+        "first": "error[E0502]: cannot borrow `s.a` as mutable because it is also borrowed as immutable"
+      },
+      "R19_A5_assign_rhs_q_allow": {
+        "rc": 0,
+        "codes": [],
+        "first": ""
+      },
+      "R19_A8_assign_q_then_q_kept": {
+        "rc": 1,
+        "codes": [
+          "E0506"
+        ],
+        "first": "error[E0506]: cannot assign to `z1` because it is borrowed"
+      },
+      "R20_G1_compound_rhs_q_allow": {
+        "rc": 0,
+        "codes": [],
+        "first": ""
+      },
+      "R20_G7_compound_q_later_kept": {
+        "rc": 1,
+        "codes": [
+          "E0503"
+        ],
+        "first": "error[E0503]: cannot use `z1` because it was mutably borrowed"
+      },
+      "R21_S2_ref_field_method_allow": {
+        "rc": 0,
+        "codes": [],
+        "first": ""
+      },
+      "R21_R2_orig_read_kept": {
+        "rc": 1,
+        "codes": [
+          "E0503"
+        ],
+        "first": "error[E0503]: cannot use `p.b` because it was mutably borrowed"
+      },
+      "R21_S6_residual_fp_rust_allow": {
+        "rc": 0,
+        "codes": [],
+        "first": ""
+      }
+    },
+    "note": "54 cases = 29 reject + 25 allow; key: R1 g_two E0499; R1 R3/T1/P15 allow; IR74 C1/C2/C12 E0506/E0499; IR75 F1/J4 E0506, H1/H5 allow; IR76 L1/L5 E0506, L2 allow, M2 allow (doc correction); IR77 P1/P5 E0506, allow; boundaries per round; R21 S2 allow/R2 E0503/S6 allow (Rust; Man residual FP); R29 R1/P16 E0499 (now fixed at R21); H9 E0503 (now fixed at R21)."
+  },
+  "gate_ci_backfill_scope": {
+    "gates": "R1-R21 all attempt1 pass: 937.3/802.1/794.0/893.7/931.7/855.9/908.0/923.1/916.2/943.8/964.8/907.5/910.1/902.3/893.3/917.3/924.4/894.9/886.0/938.0/859.8s; tests 1832-1852; 0 failed/6 ignored/146 lines/QEMU 8/8/TOTAL 34/0/PASSED/evidence OK; docs Step warn 1 for R4/R6/R8, 2 otherwise; verify did not rerun gates",
+    "ci": "R1 51802269662, R2 51867036438, R3 51869639375, R4 51872227585, R5 51874835028, R6 51880049358, R7 51882849733, R8 attempt1 51885420875 failure -> rerun 51887151721 success (head e3850291; 4/4), R9 51889878851, R10 51893191027, R11 51895670415, R12 51898529134, R13 51901077315, R14 51903439549, R15 51905779713, R16 51908376631, R17 51910827189, R18 51913282460, R19 51916045646, R20 51918663137, R21 51921479878; 21/21 final success; jobs R1/R21 4/4; only ci; releases=[]",
+    "backfills": "all docs-only 0 crates: {\"R1\": [\"99f4a573\", \"28755d21\"], \"R2\": [\"0b27470f\", \"4d94152a\"], \"R3\": [\"0c9ea407\"], \"R4\": [\"9de34b49\"], \"R5\": [\"55d09fa8\"], \"R6\": [\"98d851a9\"], \"R7\": [\"5728b75c\"], \"R8\": [\"27ef3d8f\", \"e3850291\"], \"R9\": [\"eddcb567\"], \"R10\": [\"ba4aa289\"], \"R11\": [\"c3fadaa8\"], \"R12\": [\"5c3414a0\"], \"R13\": [\"c21ff243\"], \"R14\": [\"2c1276e4\"], \"R15\": [\"d414f626\"], \"R16\": [\"da0426f3\", \"00ecbbd0\"], \"R17\": [\"cc9c8ba6\"], \"R18\": [\"f54d1d8d\"], \"R19\": [\"54b18391\", \"739cef4c\"], \"R20\": [\"c0b10536\"], \"R21\": [\"e53004f3\"]}",
+    "scope": "R1-R18 check.rs+borrow_soundness; R19 +nll.rs; R20-R21 l-mir/lower.rs+borrow_soundness; diffs {\"R1\": \"+136/-12\", \"R2\": \"+157/-24\", \"R3\": \"+152/-0\", \"R4\": \"+259/-0\", \"R5\": \"+194/-6\", \"R6\": \"+215/-2\", \"R7\": \"+130/-33\", \"R8\": \"+128/-3\", \"R9\": \"+188/-0\", \"R10\": \"+212/-5\", \"R11\": \"+117/-0\", \"R12\": \"+121/-3\", \"R13\": \"+113/-2\", \"R14\": \"+106/-0\", \"R15\": \"+77/-3\", \"R16\": \"+156/-6\", \"R17\": \"+83/-0\", \"R18\": \"+123/-1\", \"R19\": \"+119/-9\", \"R20\": \"+85/-1\", \"R21\": \"+107/-1\"}"
+  },
+  "r12": {
+    "R1": {
+      "correct": 11,
+      "mismatch": 0,
+      "fp": null,
+      "fn": null
+    },
+    "R2": {
+      "correct": 11,
+      "mismatch": 0,
+      "fp": null,
+      "fn": null
+    },
+    "R3": {
+      "correct": 11,
+      "mismatch": 0,
+      "fp": null,
+      "fn": null
+    },
+    "R4": {
+      "correct": 11,
+      "mismatch": 0,
+      "fp": null,
+      "fn": null
+    },
+    "R5": {
+      "correct": 11,
+      "mismatch": 0,
+      "fp": null,
+      "fn": null
+    },
+    "R6": {
+      "correct": 11,
+      "mismatch": 0,
+      "fp": null,
+      "fn": null
+    },
+    "R7": {
+      "correct": 11,
+      "mismatch": 0,
+      "fp": null,
+      "fn": null
+    },
+    "R8": {
+      "correct": 11,
+      "mismatch": 0,
+      "fp": null,
+      "fn": null
+    },
+    "R9": {
+      "correct": 11,
+      "mismatch": 0,
+      "fp": null,
+      "fn": null
+    },
+    "R10": {
+      "correct": 11,
+      "mismatch": 0,
+      "fp": null,
+      "fn": null
+    },
+    "R11": {
+      "correct": 11,
+      "mismatch": 0,
+      "fp": null,
+      "fn": null
+    },
+    "R12": {
+      "correct": 11,
+      "mismatch": 0,
+      "fp": null,
+      "fn": null
+    },
+    "R13": {
+      "correct": 11,
+      "mismatch": 0,
+      "fp": null,
+      "fn": null
+    },
+    "R14": {
+      "correct": 11,
+      "mismatch": 0,
+      "fp": null,
+      "fn": null
+    },
+    "R15": {
+      "correct": 11,
+      "mismatch": 0,
+      "fp": null,
+      "fn": null
+    },
+    "R16": {
+      "correct": 11,
+      "mismatch": 0,
+      "fp": null,
+      "fn": null
+    },
+    "R17": {
+      "correct": 11,
+      "mismatch": 0,
+      "fp": null,
+      "fn": null
+    },
+    "R18": {
+      "correct": 11,
+      "mismatch": 0,
+      "fp": null,
+      "fn": null
+    },
+    "R19": {
+      "correct": 11,
+      "mismatch": 0,
+      "fp": null,
+      "fn": null
+    },
+    "R20": {
+      "correct": 11,
+      "mismatch": 0,
+      "fp": null,
+      "fn": null
+    },
+    "R21": {
+      "correct": 11,
+      "mismatch": 0,
+      "fp": null,
+      "fn": null
+    }
+  },
+  "tests": {
+    "borrow_counts": "R1-R21: 100,101,102,103,104,105,106,107,108,109,110,111,112,113,114,115,116,117,118,119,120; all rerun pass; totals 1832-1852",
+    "counts": {
+      "R1": "100/100",
+      "R2": "101/101",
+      "R3": "102/102",
+      "R4": "103/103",
+      "R5": "104/104",
+      "R6": "105/105",
+      "R7": "106/106",
+      "R8": "107/107",
+      "R9": "108/108",
+      "R10": "109/109",
+      "R11": "110/110",
+      "R12": "111/111",
+      "R13": "112/112",
+      "R14": "113/113",
+      "R15": "114/114",
+      "R16": "115/115",
+      "R17": "116/116",
+      "R18": "117/117",
+      "R19": "118/118",
+      "R20": "119/119",
+      "R21": "120/120"
+    }
+  },
+  "p31_alignment": {
+    "p31": "independent-review-p31-b8-r1-r21-ir73-77-2026-12-26.md (17:37): review passed; IR-73..77 candidates valid; R6-R21 boundary; R21 S6 residual -> R22 (not P31); B8 21/40; B7 29/40; v44 unchanged; IR-73..77 pending Lead registration; no v45",
+    "verify": "aligned; 3762/3762; R-12 11/11; borrow 100-120; B7 29/40; B8 21/40; B8 R22 0b2b508c untouched/not audited; no signoff/close; no v45"
+  },
+  "v44": {
+    "findings": 72,
+    "closed_by_review": 57,
+    "closed": 57,
+    "open": 7,
+    "open_p0": [
+      "IR-01",
+      "IR-02",
+      "IR-03"
+    ],
+    "open_p2": [
+      "IR-28",
+      "IR-29",
+      "IR-35",
+      "IR-38"
+    ],
+    "p0_closed": "34/31",
+    "b7": "29/40",
+    "b8": "21/40",
+    "ir73_77": "candidates pending Lead registration (not counted/not closed)",
+    "v45": "not predicted"
+  },
+  "verdict": {
+    "p31": true,
+    "matrix": "3762/3762",
+    "r12": "11/11 x21",
+    "borrow": "100-120 run all",
+    "tests": "1832-1852",
+    "gates": "21/21 report",
+    "ci": "21/21 final success (R8 rerun)",
+    "backfills": "21/21 docs-only",
+    "rust": "54=29 reject+25 allow",
+    "regression": "old55 55/55; B7 54 54/54; IR68-72 66/66; 4 intentional changes vs B7 R29 (CL3, H9, R1, P16)",
+    "ir73_77": "valid candidates; not closed",
+    "signoff": false
+  },
+  "c4_d219": {
+    "c4": "frozen/D178; does not contain R23-R28/B7 R1-R29/B8 R1-R21; C+5=A; C+3/C+2 untouched; R20 HOLD",
+    "d219_d220": "resumed 17:03; P30 closed (IR-68..72 CLOSED; v44 72/OPEN 7; closed 57; P0 34/31); B7 29/40; B8 21/40; R22 resumed; B8 R22 0b2b508c not in P31; tutorials v0.3.2 (not audited); no release/P0 no waiver/L2"
+  },
+  "evidence": {
+    "archive": "Man大文件/b8-r1-r21-verify-2026-12-26/ (R0+R1-R21 builds, 171 cases, 54 rust-cases, JSONs, logs, SHA256SUMS)",
+    "docs": [
+      "docs/l9.5/verify-b8-r1-r21-ir73-77-repro-2026-12-26.{md,json}",
+      "docs/l9.5/verify-b8-r1-r21-matrix-raw.json",
+      "docs/l9.5/verify-b8-r1-r21-rust-results.json",
+      "docs/l9.5/verify-b8-r1-r12.json",
+      "docs/l9.5/verify-b8-r2-r12.json",
+      "docs/l9.5/verify-b8-r3-r12.json",
+      "docs/l9.5/verify-b8-r4-r12.json",
+      "docs/l9.5/verify-b8-r5-r12.json",
+      "docs/l9.5/verify-b8-r6-r12.json",
+      "docs/l9.5/verify-b8-r7-r12.json",
+      "docs/l9.5/verify-b8-r8-r12.json",
+      "docs/l9.5/verify-b8-r9-r12.json",
+      "docs/l9.5/verify-b8-r10-r12.json",
+      "docs/l9.5/verify-b8-r11-r12.json",
+      "docs/l9.5/verify-b8-r12-r12.json",
+      "docs/l9.5/verify-b8-r13-r12.json",
+      "docs/l9.5/verify-b8-r14-r12.json",
+      "docs/l9.5/verify-b8-r15-r12.json",
+      "docs/l9.5/verify-b8-r16-r12.json",
+      "docs/l9.5/verify-b8-r17-r12.json",
+      "docs/l9.5/verify-b8-r18-r12.json",
+      "docs/l9.5/verify-b8-r19-r12.json",
+      "docs/l9.5/verify-b8-r20-r12.json",
+      "docs/l9.5/verify-b8-r21-r12.json"
+    ],
+    "scripts": [
+      "scripts/verify-b8-r1-r21-matrix.py",
+      "scripts/verify-b8-r1-r21-cases-gen.py",
+      "scripts/verify-b8-r1-r21-rust-cases-gen.py",
+      "scripts/verify-b8-r1-r21-cases/ (171)",
+      "scripts/verify-b8-r1-r21-rust-cases/ (54)"
+    ]
+  },
+  "limits": [
+    "R0 = B7 R29 8275d8d7 build reused from prior task (sha 080cdfb8...); R1-R21 temp debug rebuilds; gates not rerun by verify; R8 rerun run head e3850291 (docs-only backfill commit, same code as 7ca47073); probe forms differ from mainline probes for some boundary cases (window/allow differences recorded); M1/M3/M5 q-unused and M2 Rust boundary corrections; R21 S6 residual FP (R22 candidate; not P31); B8 R22 0b2b508c not audited/untouched; R22+ not in P31; single run/non-fuzz/non-physical; IR-73..77 not closed/signoff; no v45"
+  ],
+  "pending": [
+    "IR-73..77 candidate registration/closure by Lead/independent (P31 passed; not closed; no v45)",
+    "B8 R22 0b2b508c (R21 S6/R11 boundary) handled separately by mainline/P30x; not audited in P31; R22+ resumed",
+    "B7 R30-R40 not run (B7 archive 29/40)",
+    "C+4 frozen/C+5=A; D179/D180/GAP-35 OPEN; design 26/27 not in scope; tutorials v0.3.2 not audited",
+    "verify does not close/sign off; no release/P0 no waiver/L2"
+  ]
+}

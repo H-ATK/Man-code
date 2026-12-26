@@ -1,0 +1,70 @@
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+struct WR { r: &mut i64 }
+struct WR2 { r: &mut i64, s: &mut i64 }
+struct O { w: WR }
+struct Pair { a: i64, b: i64 }
+struct S { a: i64, b: i64 }
+fn two(a: &mut i64, b: &mut i64) i64 {
+    *a = 1i64
+    *b = 2i64
+    return 0
+}
+fn take(a: &mut i64, b: i64) i64 {
+    *a = 1i64
+    return b
+}
+fn sh(a: &i64, b: &i64) i64 {
+    return *a + *b
+}
+fn sh2(a: &i64, b: i64) i64 {
+    return *a + b
+}
+fn tm(a: &mut i64, b: &mut i64) i64 {
+    *a = 1i64
+    *b = 2i64
+    return 0
+}
+fn add2(a: i64, b: i64) i64 {
+    return a + b
+}
+fn add3(a: i64, b: i64, c: i64) i64 {
+    return a + b + c
+}
+fn take2(a: &mut i64, b: i64) i64 {
+    *a = 1i64
+    return b
+}
+fn take3(a: i64, b: &mut i64) i64 {
+    *b = 1i64
+    return a
+}
+fn f2(a: i64, b: &mut i64) i64 {
+    *b = a
+    return a
+}
+fn f3(a: &mut i64, b: i64) i64 {
+    *a = b
+    return b
+}
+struct P21 { a: i64, b: i64 }
+impl P21 {
+    fn bump(&mut self, k: i64) i64 {
+        self.a += k
+        return self.a
+    }
+    fn add_mut(&mut self, o: &mut P21) i64 {
+        self.a += o.a
+        return self.a
+    }
+}
+struct W21 { r: &mut P21, s: &mut P21 }
+fn main() i64 {
+    let mut p: P21 = P21(1i64, 2i64)
+    let mut q: P21 = P21(3i64, 4i64)
+    let mut w: W21 = W21(&mut p, &mut q)
+    let x: i64 = w.r.a
+    return x
+}

@@ -551,3 +551,13 @@
 - **门/CI/回填/范围**：门 982.7/819.1/865.8/974.5/939.2/906.3s（1826–1831；verify 未重跑）；CI 51773760666/51778422827/51782728167/51788558705/51794124338/51799130362 全 success（4 job；仅 ci；release 未触发；releases=[]）；回填 ecf36a01/599c05a4/7a6c7436/ca367533/5e81e9d2/2acacf4b 均 docs-only（8 文件/0 crates；R24 回填为独立 commit）；crates 仅 check.rs+borrow_soundness（+98/-3…+139/-20）。
 - **P30/状态**：P30 复核通过（IR-68..72 候选有效；R29 FP 有效；R1/P16→B8-R1/IR-73 候选）；**IR-68..72 待 Lead 登记/收口；v43 不变 67/OPEN 7（P0 3；P2 4）；不预判 v44**；B7 归档 29/40；B8 20/40；C+4 冻结/C+5=A；不代签/不关闭；不发布/P0 不 waiver/L2；**D216 暂停：本单元完成并提交后暂停**。
 - 证据：`verify-b7-r24-r29-ir68-72-repro-2026-12-26.{md,json}`、matrix-raw、rust-results、r12×6、r29 regressions×4；raw `Man大文件\b7-r24-r29-verify-2026-12-26\`（R23–R29 builds、66 新+old55+B7 54 cases、31 rust-cases、JSONs、logs、SHA）；`scripts/verify-b7-r24-r29-*`。
+
+### B8-R1-R21/IR-73..77（verify；2026-12-26 17:5x；task-86；P31/P31 对齐；D219/D220；不预判 v45）
+
+- **范围**：B8 R1–R21（R1–R5 → IR-73..77 候选；R6–R21 边界修复，无新 IR；R21 S6 残余 FP→R22）；B7 归档 29/40；B8 21/40；B8 R22 `0b2b508c` 不入 P31、未触碰/未审。
+- **独立复核**：R0=B7 R29 `080cdfb8…` + R1–R21 临时构建（未用 target/debug）；**171 探针×22=3762/3762 checks**（0 violations；raw matrix）；R-12 11/11×21；borrow 100–120 全复跑；总 1832–1852；Rust 54=29 拒+25 允；B7 回归：old55 55/55；B7 54 54/54；IR68–72 66/66（4 项有意变更：CL3 R7 窗口允；H9 R10 拒；R29 R1/P16 R1 拒；均 Rust 对齐）。
+- **逐轮**：R1 IR-73（two(a,a)/P16 拒；T1 sh2(a,*a) FP 修）；R2 IR-74（C1/C2/C4/C7/C12/WR2 拒）；R3 IR-75（F1/J1/J2/J4/J7/J8 拒）；R4 IR-76（L1/L5/L7/L9 拒；M1/M3/M5 q-unused 允=文档表更正）；R5 IR-77（P1/P4/P5/P6 拒）；R6 G1/G2 允；R7 T1/T4/T9 允；R8 N1a/M7 允；R9 M1/M1b/M1g/C3 允；R10 N1/N2/N5 拒；R11 B1/B3/C1 允；R12 D2/D6/F1 拒；R13 T1/T2/T3/T5/T7 允；R14 X3/X5/X6/X11 允；R15 TR1/TR2/TR5/TR10/TR11 允；R16 F_self_compound/F_ref_local_field_self 允、F_ref_local_field_orig/R_a_orig_direct 拒；R17 N1/N8 允；R18 H1/H2/H7 允；R19 A5/B5/C1/C5 允；R20 G1–G6 等允；R21 S2/S5/R3/R4 允（S6 残余 FP）。
+- **门/CI/回填/范围**：门 21/21 报告（937.3/802.1/794.0/893.7/931.7/855.9/908.0/923.1/916.2/943.8/964.8/907.5/910.1/902.3/893.3/917.3/924.4/894.9/886.0/938.0/859.8s；1832–1852；verify 未重跑）；CI 21/21 最终 success（**R8 attempt1 51885420875 failure P-18 族→rerun 51887151721 success 4/4**）；回填 21/21 docs-only；范围 R1–R18 check.rs+borrow；R19 +nll.rs；R20–R21 l-mir/lower.rs+borrow。
+- **更正/边界**：IR-76 M1/M3/M5 q-unused 允（Rust 允；bare E-UNUSED-RESULT；doc 表不适用）；M2 Rust 实测 allow（doc E0506 更正）；R10–R12/窗口（R13–R18 逐步收敛；无新 P0）；R21 S6 残余 FP（Rust allow→R22）；R8 CI 重跑。
+- **P31/状态**：P31 复核通过（IR-73..77 有效；R6–R21 边界；R21 S6→R22；v44 保持 72/OPEN 7；closed 57；P0 34/31；不预判 v45）；IR-73..77 待 Lead 登记/收口；不代签/不关闭；C+4 冻结/C+5=A；B8 R22 未审/未碰；不发布/P0 不 waiver/L2。
+- 证据：`verify-b8-r1-r21-ir73-77-repro-2026-12-26.{md,json}`、matrix-raw、rust-results、r12×21；raw `Man大文件\b8-r1-r21-verify-2026-12-26\`；`scripts/verify-b8-r1-r21-*`。
