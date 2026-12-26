@@ -1,0 +1,146 @@
+[
+  {
+    "name": "B9R6_H1_shared_r_mut_deref_kept",
+    "round": "B9R6",
+    "kind": "reject_fix",
+    "role": "H1: s:&W; &mut *s.r R5 allow -> R6 reject (IR-82; Rust E0596)"
+  },
+  {
+    "name": "B9R6_H2_fn_shared_param_mut_deref",
+    "round": "B9R6",
+    "kind": "reject_fix",
+    "role": "H2: fn f(s:&W){&mut *s.r} R5 allow -> R6 reject (E0596)"
+  },
+  {
+    "name": "B9R6_H3_mut_shared_rr_mut_deref",
+    "round": "B9R6",
+    "kind": "reject_fix",
+    "role": "H3: rr:&mut &W; &mut *rr.r R5 allow -> R6 reject (E0596)"
+  },
+  {
+    "name": "B9R6_H5_fn_vec_param_mut_deref",
+    "round": "B9R6",
+    "kind": "reject_fix",
+    "role": "H5: fn f(v:Vec<W>){&mut *v[0].r} R5 allow -> R6 reject (E0596)"
+  },
+  {
+    "name": "B9R6_H11_shared_star_assign_kept",
+    "round": "B9R6",
+    "kind": "reject_fix",
+    "role": "H11: *s.r = Pair(7,8) via shared R5 allow -> R6 reject (Rust E0594)"
+  },
+  {
+    "name": "B9R6_I2_mut_s_r_borrow_kept",
+    "round": "B9R6",
+    "kind": "reject_kept",
+    "role": "I2 correction: &mut s.r R5 already reject (D244; verify confirms reject at R5/R6; not R6 fix)"
+  },
+  {
+    "name": "B9R6_I6_double_deref_mut_kept",
+    "round": "B9R6",
+    "kind": "reject_fix",
+    "role": "I6: &mut *(*s).r via shared R5 allow -> R6 reject (E0596)"
+  },
+  {
+    "name": "B9R6_H6_mut_v_mut_deref_allow",
+    "round": "B9R6",
+    "kind": "allow",
+    "role": "H6 allow: mut v; &mut *v[0].r"
+  },
+  {
+    "name": "B9R6_H7_mut_w_mut_deref_allow",
+    "round": "B9R6",
+    "kind": "allow",
+    "role": "H7 allow: m:&mut W; &mut *m.r [probe fix: mut w required for &mut w]"
+  },
+  {
+    "name": "B9R6_H8_owned_w_mut_deref_allow",
+    "round": "B9R6",
+    "kind": "allow",
+    "role": "H8 allow: owned w; &mut *w.r"
+  },
+  {
+    "name": "B9R6_H9_array_mut_deref_allow",
+    "round": "B9R6",
+    "kind": "allow",
+    "role": "H9 allow: a[0].r; &mut *a[0].r"
+  },
+  {
+    "name": "B9R6_H10_tuple_mut_deref_allow",
+    "round": "B9R6",
+    "kind": "allow",
+    "role": "H10 allow: t.0.r; &mut *t.0.r"
+  },
+  {
+    "name": "B9R6_I1_write_ref_slot_allow",
+    "round": "B9R6",
+    "kind": "allow",
+    "role": "I1 allow: sr:&mut &Pair; *sr = &q (write ref slot)"
+  },
+  {
+    "name": "B9R6_I3_mut_w_r_borrow_allow",
+    "round": "B9R6",
+    "kind": "allow",
+    "role": "I3 allow: mut w; &mut w.r"
+  },
+  {
+    "name": "B9R6_B1_shared_field_assign_kept",
+    "round": "B9R6",
+    "kind": "reject_kept",
+    "role": "B1 kept: s:&W; s.r.a = 9 reject"
+  },
+  {
+    "name": "B9R6_D1_ir81_kept",
+    "round": "B9R6",
+    "kind": "reject_kept",
+    "role": "IR-81 D1 kept: s:&W; s.r.bump(1) reject"
+  },
+  {
+    "name": "B9R6_E2_ir81_kept",
+    "round": "B9R6",
+    "kind": "reject_kept",
+    "role": "IR-81 E2 kept: sr:&mut &W; sr.r.a=9 reject"
+  },
+  {
+    "name": "B9R6_D2_regression_allow",
+    "round": "B9R6",
+    "kind": "allow",
+    "role": "R5 D2 regression: m:&mut W; m.r.bump(1) allow [probe fix: mut w required for &mut w]"
+  },
+  {
+    "name": "B9R6_A1_regression_allow",
+    "round": "B9R6",
+    "kind": "allow",
+    "role": "R4 A1 regression: immutable w; w.r.a = 9 allow"
+  },
+  {
+    "name": "B9R6_S7_regression_allow",
+    "round": "B9R6",
+    "kind": "allow",
+    "role": "R3/R4 S7 nested reborrow allow"
+  },
+  {
+    "name": "B9R6_M4_regression_kept",
+    "round": "B9R6",
+    "kind": "reject_kept",
+    "role": "R3 M4 loop read root reject (IR-80)"
+  },
+  {
+    "name": "B9R6_Arr_X3_fp_kept",
+    "round": "B9R6",
+    "kind": "reject_kept",
+    "role": "array X3 FP kept (Rust allow; R7+)"
+  },
+  {
+    "name": "B9R6_Arr_X4_fp_kept",
+    "round": "B9R6",
+    "kind": "reject_kept",
+    "role": "array X4 FP kept (Rust allow; R7+)"
+  },
+  {
+    "name": "B9R6_Vec_X3_nonfp_kept",
+    "round": "B9R6",
+    "kind": "reject_kept",
+    "role": "Vec X3 non-FP kept (Rust E0502)"
+  }
+]

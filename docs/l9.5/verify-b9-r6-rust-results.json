@@ -1,0 +1,146 @@
+{
+  "B9R6_H1_shared_r_mut_deref_kept": {
+    "rc": 1,
+    "codes": [
+      "E0596"
+    ],
+    "first_error": "error[E0596]: cannot borrow `*s.r` as mutable, as it is behind a `&` reference"
+  },
+  "B9R6_H2_fn_shared_param_mut_deref": {
+    "rc": 1,
+    "codes": [
+      "E0596"
+    ],
+    "first_error": "error[E0596]: cannot borrow `*s.r` as mutable, as it is behind a `&` reference"
+  },
+  "B9R6_H3_mut_shared_rr_mut_deref": {
+    "rc": 1,
+    "codes": [
+      "E0596"
+    ],
+    "first_error": "error[E0596]: cannot borrow `*rr.r` as mutable, as it is behind a `&` reference"
+  },
+  "B9R6_H5_fn_vec_param_mut_deref": {
+    "rc": 1,
+    "codes": [
+      "E0596"
+    ],
+    "first_error": "error[E0596]: cannot borrow `v` as mutable, as it is not declared as mutable"
+  },
+  "B9R6_H11_shared_star_assign_kept": {
+    "rc": 1,
+    "codes": [
+      "E0594"
+    ],
+    "first_error": "error[E0594]: cannot assign to `*s.r`, which is behind a `&` reference"
+  },
+  "B9R6_I2_mut_s_r_borrow_kept": {
+    "rc": 1,
+    "codes": [
+      "E0596"
+    ],
+    "first_error": "error[E0596]: cannot borrow `s.r` as mutable, as it is behind a `&` reference"
+  },
+  "B9R6_I6_double_deref_mut_kept": {
+    "rc": 1,
+    "codes": [
+      "E0596"
+    ],
+    "first_error": "error[E0596]: cannot borrow `*s.r` as mutable, as it is behind a `&` reference"
+  },
+  "B9R6_H6_mut_v_mut_deref_allow": {
+    "rc": 0,
+    "codes": [],
+    "first_error": ""
+  },
+  "B9R6_H7_mut_w_mut_deref_allow": {
+    "rc": 0,
+    "codes": [],
+    "first_error": ""
+  },
+  "B9R6_H8_owned_w_mut_deref_allow": {
+    "rc": 0,
+    "codes": [],
+    "first_error": ""
+  },
+  "B9R6_H9_array_mut_deref_allow": {
+    "rc": 0,
+    "codes": [],
+    "first_error": ""
+  },
+  "B9R6_H10_tuple_mut_deref_allow": {
+    "rc": 0,
+    "codes": [],
+    "first_error": ""
+  },
+  "B9R6_I1_write_ref_slot_allow": {
+    "rc": 0,
+    "codes": [],
+    "first_error": ""
+  },
+  "B9R6_I3_mut_w_r_borrow_allow": {
+    "rc": 0,
+    "codes": [],
+    "first_error": ""
+  },
+  "B9R6_B1_shared_field_assign_kept": {
+    "rc": 1,
+    "codes": [
+      "E0594"
+    ],
+    "first_error": "error[E0594]: cannot assign to `s.r.a`, which is behind a `&` reference"
+  },
+  "B9R6_D1_ir81_kept": {
+    "rc": 1,
+    "codes": [
+      "E0596"
+    ],
+    "first_error": "error[E0596]: cannot borrow `*s.r` as mutable, as it is behind a `&` reference"
+  },
+  "B9R6_E2_ir81_kept": {
+    "rc": 1,
+    "codes": [
+      "E0594"
+    ],
+    "first_error": "error[E0594]: cannot assign to `sr.r.a`, which is behind a `&` reference"
+  },
+  "B9R6_D2_regression_allow": {
+    "rc": 0,
+    "codes": [],
+    "first_error": ""
+  },
+  "B9R6_A1_regression_allow": {
+    "rc": 0,
+    "codes": [],
+    "first_error": ""
+  },
+  "B9R6_S7_regression_allow": {
+    "rc": 0,
+    "codes": [],
+    "first_error": ""
+  },
+  "B9R6_M4_regression_kept": {
+    "rc": 1,
+    "codes": [
+      "E0503"
+    ],
+    "first_error": "error[E0503]: cannot use `p.b` because it was mutably borrowed"
+  },
+  "B9R6_Arr_X3_fp_kept": {
+    "rc": 0,
+    "codes": [],
+    "first_error": ""
+  },
+  "B9R6_Arr_X4_fp_kept": {
+    "rc": 0,
+    "codes": [],
+    "first_error": ""
+  },
+  "B9R6_Vec_X3_nonfp_kept": {
+    "rc": 1,
+    "codes": [
+      "E0502"
+    ],
+    "first_error": "error[E0502]: cannot borrow `v` as immutable because it is also borrowed as mutable"
+  }
+}

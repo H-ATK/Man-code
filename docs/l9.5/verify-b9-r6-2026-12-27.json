@@ -1,0 +1,108 @@
+{
+  "schema": "man-verify-b9-r6-p33f-ir82/v1",
+  "at": "2026-12-27T00:17:15+0800",
+  "task": "task-93 (verify-release; P33 B9 R1-R10; B9-R6 unit + IR-82; align independent task-92 P33f; R7+ WIP)",
+  "status": "B9-R6 independently verified; IR-82 [P0] OPEN independently reproduced: H1/H2/H3/H5 (explicit &mut *s.r via shared ref) + H11 (*s.r = ...) + I6 (double-deref) R5 allow -> R6 reject (Rust E0596/E0594); I2 R5 already reject (D244 correction; verify confirms); H6-H10/I1/I3 allow; array X3/X4 FP kept -> R7+; Vec X3 non-FP; R5/R4/R3/R2/R1 probes + B8 171 + B7 old55/54 0 diff; B7 66 one reject->reject diagnostic-only change; R6 gate 810.9s/1867/CI 51972248274 success/backfill 25e428a3 verified; borrow 135/135; R-12 11/11; P33f pending; R7-R10 pending; no v55; no signoff/close",
+  "baseline": {
+    "B9_R5": {
+      "commit": "8275f102",
+      "build": "C:/tmp/b9-R5-target/debug/lanc.exe",
+      "sha256": "c3c4f6b161dddd5854fd75fa3f581a43ca40b0117d2b1e078edbb7e81f6d1805"
+    },
+    "B9_R6": {
+      "commit": "0ca19b69",
+      "build": "C:/tmp/b9-R6-target/debug/lanc.exe",
+      "sha256": "6c01e478bba30f0be4b1ac2c1b6809222edcd3144266fc63878b8ac070a1ea41"
+    }
+  },
+  "probes": {
+    "count": 24,
+    "checks": "48/48 (B9R5/B9R6)",
+    "IR82_fixed": "H1 s:&W; &mut *s.r; H2 fn f(s:&W){&mut *s.r}; H3 rr:&mut &W; &mut *rr.r; H5 fn f(v:Vec<W>){&mut *v[0].r}; H11 *s.r = ...; I6 &mut *(*s).r: R5 allow -> R6 reject (Rust E0596/E0594)",
+    "I2_correction": "I2 &mut s.r via shared: R5 already reject (D244 correction; verify confirms R5/R6 reject; not R6 fix)",
+    "allow_kept": "H6 mut v; &mut *v[0].r; H7 m:&mut W; &mut *m.r (mut w); H8 owned w; &mut *w.r; H9 array &mut *a[0].r; H10 tuple &mut *t.0.r; I1 *sr=&q; I3 mut w; &mut w.r; R5 D2/A1; S7",
+    "reject_kept": "B1; D1 (IR-81); E2 (IR-81); M4 (IR-80); array X3/X4 FP (R7+); Vec X3 non-FP",
+    "regression": "R5 23 probes 0 diff; R4 19 probes 0 diff; R3 19 probes 0 diff; R2 16 probes 0 diff; R1 22 probes 0 diff; B8 171 0 diff; B7 old55 0 diff; B7 54 0 diff; B7 66 1 reject->reject diagnostic-only diff (IR68_S2c_direct_subscript_kept_reject: E-BORROW-CONFLICT -> E-ASSIGN-IMMUTABLE; classification unchanged); R-12 11/11; borrow 135/135 (27.52s)"
+  },
+  "rust": {
+    "total": 24,
+    "reject": 12,
+    "allow": 12,
+    "note": "H1/H2/H3/H5 E0596; H11 E0594; I2 E0596; I6 E0596; B1 E0594; D1 E0596; E2 E0594; M4 E0503; Vec X3 E0502; H6-H10/I1/I3/D2/A1/S7/array X3/X4 allow"
+  },
+  "gate_ci_backfill_scope": {
+    "gate": "attempt1 PASS 00:02:31-00:16:05 (810.9s; 1867 passed/0 failed/6 ignored/146 lines; QEMU 8/8; PASSED; evidence OK; verify did not rerun)",
+    "ci": {
+      "run": 51972248274,
+      "head": "0ca19b69",
+      "status": "completed/success",
+      "only_ci": true,
+      "releases": 0
+    },
+    "backfill": {
+      "commit": "25e428a3",
+      "files": 9,
+      "crates": 0,
+      "docs_only": true
+    },
+    "crates": "crates/l-hir/src/check.rs +18/-1; crates/lanc/tests/borrow_soundness.rs +87",
+    "fix_files": 12
+  },
+  "notes": [
+    "H7/D2 initial probes used immutable w with &mut w -> false reject; fixed to let mut w; H7/D2 now allow; Rust same fix",
+    "I2 reclassified reject_kept per D244 correction (R5 already reject; verify confirms)",
+    "B7 66 IR68_S2c_direct_subscript_kept_reject: reject in both R5/R6; diagnostic changed E-BORROW-CONFLICT -> E-ASSIGN-IMMUTABLE (reject->reject; classification unchanged; note diagnostic shift)",
+    "Reject codes accepted: E-BORROW-CONFLICT, E-ASSIGN-IMMUTABLE, E-TYPE-MISMATCH (R5/R6 mutability/method diagnostics; probes compiled/allow at prior round)"
+  ],
+  "ir82": {
+    "status": "OPEN [P0] per D244 (a8913b7c); v54 82/OPEN 8 (P0 4: IR-01/02/03/82; P2 4; closed 66; P0 44/40); R6 conservative closure; not closed; R7+ root resolution; no v55",
+    "verified": true
+  },
+  "v54": {
+    "findings": 82,
+    "open": 8,
+    "open_p0": [
+      "IR-01",
+      "IR-02",
+      "IR-03",
+      "IR-82"
+    ],
+    "open_p2": [
+      "IR-28",
+      "IR-29",
+      "IR-35",
+      "IR-38"
+    ],
+    "closed": 66,
+    "p0_closed": "44/40",
+    "b9": "6/40",
+    "b8_archived": "29/40",
+    "v55": "not predicted"
+  },
+  "verdict": {
+    "b9_r6": "IR-82 [P0] independently reproduced; conservative closure verified; I2 correction confirmed; no other new P0; IR-82 OPEN",
+    "p33_batch": "B9-R1-R6 done; R7-R10 pending; no v55",
+    "signoff": false
+  },
+  "evidence": {
+    "docs": [
+      "docs/l9.5/verify-b9-r6-2026-12-27.{md,json}",
+      "docs/l9.5/verify-b9-r6-matrix-raw.json",
+      "docs/l9.5/verify-b9-r6-rust-results.json",
+      "docs/l9.5/verify-b9-r6-r12.json"
+    ],
+    "scripts": [
+      "scripts/verify-b9-r6-*",
+      "scripts/verify-b9-r6-cases/ (24)",
+      "scripts/verify-b9-r6-rust-cases/ (24)"
+    ],
+    "archive": "Man大文件/b9-r6-verify-2026-12-27/"
+  },
+  "limits": [
+    "B9-R6 only; R7-R10 pending; P33f pending; array X3/X4 FP not fixed (R7+); IR-82 OPEN; B7 66 diagnostic-only change; no gate rerun; no signoff/close; no v55"
+  ],
+  "pending": [
+    "IR-82 OPEN (R6 conservative closure verified; R7+ root resolution); array X3/X4 FP -> R7+; B9-R7 WIP; R7-R10 pending; P33f pending",
+    "v54 unchanged (82/OPEN 8; P0 44/40); B9 6/40; B8 archived 29/40; C+4 frozen/C+5=A; no release/P0 no waiver/L2"
+  ]
+}
