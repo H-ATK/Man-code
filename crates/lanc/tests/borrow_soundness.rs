@@ -7625,11 +7625,9 @@ fn receiver_scope_and_loop_control_matrix() {
 /// `&mut *o.r`。
 /// 保持拒（rustc 拒）：X1/X2/X5/X6/X7（p/q 被 a 初始化借用）；D13/X1s（p.a 被借用 E0503）；Vec
 /// X1–X7；AR3/AR15 同字段 `&mut`；`p.b + o.i`（p 被 a 借用 E0503）。
-/// 保守 FP（rustc 允、Man 拒→R11+；**借用的 NLL 死亡未建模**）：F_FN2 `o=W(&mut p,…); a=…;
-/// a[0].r.bump(p.b)`（o 不再用 → NLL 释放 o.r 对 p 的借用；Man 计数仍见 p 被 o 借用→拒）；F_FN3
-/// `a[0].r.add_mut(&mut p)` 同；`let x=&o; a[0].r.bump(o.i)`（x 死亡；Man 见 o 被共享借用→拒）；
-/// `o2.bump(1); a[0].r.bump(o2.a)`（方法借用结束；Man 见 o2 被借用→拒）。R10 计数为「曾借用」上界，
-/// 保守无 FN；待 NLL 感知借用根活跃性 R11+。
+/// B9-R11：F_FN2/F_FN3/dead shared/dead method 四例由上界计数 FP 改为允（借用持有者死亡→NLL 释放；
+/// 见 R11 测试）；R10 保留的保守 FP 为「持有者仍活跃的共享借用」`let x=&o; …; x.i`（Rust 共享+读允，
+/// Man 仍拒→R12+）与循环内使用持有者（保守视为跨回边活跃）。
 #[test]
 fn unrelated_root_args_allowed_and_liveness_fp_boundary() {
     let rej = |name: &str, src: &str| {
@@ -7717,27 +7715,99 @@ fn unrelated_root_args_allowed_and_liveness_fp_boundary() {
         "b9r10_borrowed_root_mixed_rejected",
         &mk("    let z: i64 = a[0].r.bump(p.b + o.i)\n    return z\n"),
     );
-    // 保守 FP（rustc 允、Man 拒；NLL 死亡借用未建模→R11+）
-    rej(
-        "b9r10_fp_owner_dead_read_rejected",
+    // B9-R11：死亡持有者（o 不再使用）→ NLL 释放 p 借用；原 R10 保守 FP 改为允。
+    acc(
+        "b9r11_dead_owner_read_allowed",
         &mk_o.replace(
             "{body}",
             "    let z: i64 = a[0].r.bump(p.b)\n    return z\n",
         ),
     );
-    rej(
-        "b9r10_fp_owner_dead_mut_rejected",
+    acc(
+        "b9r11_dead_owner_mut_allowed",
         &mk_o.replace(
             "{body}",
             "    let z: i64 = a[0].r.add_mut(&mut p)\n    return z\n",
         ),
     );
-    rej(
-        "b9r10_fp_dead_shared_borrow_rejected",
+    acc(
+        "b9r11_dead_shared_borrow_allowed",
         &mk("    let x: &O101 = &o\n    let z: i64 = a[0].r.bump(o.i)\n    return z\n"),
     );
-    rej(
-        "b9r10_fp_dead_method_borrow_rejected",
+    acc(
+        "b9r11_dead_method_borrow_allowed",
         &mk("    o2.bump(1i64)\n    let z: i64 = a[0].r.bump(o2.a)\n    return z\n"),
     );
+}
+
+// ---------------------------------------------------------------- B9-R11：借用持有者 NLL 近似活跃性（死亡持有者放行；活跃共享借用仍保守拒）
+/// B9-R11（B9 第十一轮；基线 B9-R10 `9131995e`；rustc 1.100.1 对照；**P34=B9 R11–R20 首轮**）：
+/// R10「曾借用」上界导致死亡借用根的 FP：F_FN2/F_FN3（`o=W(&mut p,…)` 后 o 不再使用 → NLL 释放 p 借用；
+/// `a[0].r.bump(p.b)` / `add_mut(&mut p)` 应允）、`let x=&o; a[0].r.bump(o.i)`（x 死亡 → 共享借用结束）、
+/// `o2.bump(1); a[0].r.bump(o2.a)`（方法借用结束）。R11 在 `lower.rs` 以**持久借用记录（根, 持有者）+
+/// 持有者活跃性**替代上界计数：
+/// `scan_fn_borrows` 重写为 `PersistScan`：`let` 初始化/赋值的借用归持有者；方法实参借用归接收者根
+/// （裸局部接收者归该局部）；自由函数实参归当前持有者或首参裸局部容器；方法接收者借用与其它临时借用
+/// 忽略；记录每个局部 `last_use`（Local 出现最大 span.end）与 `loop_used`（循环体内出现/声明）；
+/// 未支持表达式（match/closure/asm/format 等）→ disabled 回退 R10 保守。
+/// `plain_ok`：根持久借用中**持有者活跃**（持有者==接收者根 / `loop_used` / `last_use > 调用接收者起点`）
+/// 的计数减去当前实参借用（`arg_bcounts`）后须为 0；活跃持有者共享借用仍计（保守）。
+/// 允（rustc 允）：F_FN2 `o=W(&mut p,…); a=…; a[0].r.bump(p.b)`、F_FN3 同 `&mut p`、dead shared
+/// `let x=&o; a[0].r.bump(o.i)`（x 未用）、dead method `o2.bump(1); a[0].r.bump(o2.a)`、
+/// `for i { a[0].r.bump(o.i) }`（o 无关）；R10 的 G1/G4/G5/G8b/G9b/G10–G13/FN5/FN6 保持允。
+/// 保持拒（rustc 拒）：X1/X2/X5/X6/X7；D13/X1s；`p.b + o.i`；Vec X1–X7；AR3/AR15；R_owner_alive
+/// `a[0].r.bump(p.b); let y=o.s.a`（o 活跃 → Rust E0503）；`for { a[0].r.bump(p.b) }`（E0503）。
+/// 保守 FP（rustc 允、Man 拒→R12+）：`let x=&o; a[0].r.bump(o.i); let y=x.i`（共享借用持有者 x 活跃；
+/// Rust 共享+读允，Man 活跃借用一律计→拒）；循环内使用的持有者保守视为跨回边活跃（loop-used）。
+#[test]
+fn dead_borrow_holder_liveness_allowed_and_shared_live_fp_boundary() {
+    let rej = |name: &str, src: &str| {
+        let s = format!("{HEADER}\n{src}");
+        let (ok, err) = check(name, &s);
+        assert!(!ok, "[{name}] 应被拒绝：{err}\n{s}");
+    };
+    let acc = |name: &str, src: &str| {
+        let s = format!("{HEADER}\n{src}");
+        let (ok, err) = check(name, &s);
+        assert!(ok, "[{name}] 不应被拒绝：{err}\n{s}");
+    };
+    let st = "struct P102 {\n    a: i64,\n    b: i64\n}\nimpl P102 {\n    fn bump(&mut self, k: i64) i64 {\n        self.a += k\n        return self.a\n    }\n    fn add_mut(&mut self, o: &mut P102) i64 {\n        self.a += o.a\n        return self.a\n    }\n}\nstruct W102 {\n    r: &mut P102,\n    s: &mut P102\n}\nstruct O102 {\n    i: i64\n}\n";
+    // o 持有 p/q；a 持有 r3/s3
+    let mk_o = |body: &str| {
+        format!("{st}fn main() i64 {{\n    let mut p: P102 = P102(1i64, 2i64)\n    let mut q: P102 = P102(3i64, 4i64)\n    let mut r3: P102 = P102(15i64, 16i64)\n    let mut s3: P102 = P102(17i64, 18i64)\n    let o: W102 = W102(&mut p, &mut q)\n    let a: [W102; 1] = [W102(&mut r3, &mut s3)]\n{body}}}\n")
+    };
+    // a 持有 p/q/r/s；o:O102
+    let mk = |body: &str| {
+        format!("{st}fn main() i64 {{\n    let mut p: P102 = P102(1i64, 2i64)\n    let mut q: P102 = P102(3i64, 4i64)\n    let mut r: P102 = P102(5i64, 6i64)\n    let mut s: P102 = P102(7i64, 8i64)\n    let a: [W102; 2] = [W102(&mut p, &mut q), W102(&mut r, &mut s)]\n    let o: O102 = O102(1i64)\n    let mut o2: P102 = P102(9i64, 10i64)\n{body}}}\n")
+    };
+    // 允：死亡持有者（F_FN2/F_FN3/dead shared/dead method）；循环内无关根
+    acc(
+        "b9r11_dead_owner_read_allowed",
+        &mk_o("    let z: i64 = a[0].r.bump(p.b)\n    return z\n"),
+    );
+    acc(
+        "b9r11_dead_owner_mut_allowed",
+        &mk_o("    let z: i64 = a[0].r.add_mut(&mut p)\n    return z\n"),
+    );
+    acc(
+        "b9r11_dead_shared_borrow_allowed",
+        &mk("    let x: &O102 = &o\n    let z: i64 = a[0].r.bump(o.i)\n    return z\n"),
+    );
+    acc(
+        "b9r11_dead_method_borrow_allowed",
+        &mk("    o2.bump(1i64)\n    let z: i64 = a[0].r.bump(o2.a)\n    return z\n"),
+    );
+    acc("b9r11_for_unrelated_arg_allowed", &mk("    for i in 0i64..2i64 {\n        let z: i64 = a[0].r.bump(o.i)\n        if z > 100i64 {\n            break\n        }\n    }\n    return 0\n"));
+    // 拒（rustc 拒）：o 活跃（o.s 后用）→ E0503；循环内借用根 → E0503；混合
+    rej(
+        "b9r11_owner_alive_read_rejected",
+        &mk_o("    let z: i64 = a[0].r.bump(p.b)\n    let y: i64 = o.s.a\n    return z + y\n"),
+    );
+    rej("b9r11_for_borrowed_arg_rejected", &mk("    for i in 0i64..2i64 {\n        let z: i64 = a[0].r.bump(p.b)\n        if z > 100i64 {\n            break\n        }\n    }\n    return 0\n"));
+    rej(
+        "b9r11_borrowed_root_mixed_rejected",
+        &mk("    let z: i64 = a[0].r.bump(p.b + o.i)\n    return z\n"),
+    );
+    // 保守 FP（rustc 允、Man 拒→R12+）：共享借用持有者仍活跃（x 后用）
+    rej("b9r11_fp_live_shared_borrow_rejected", &mk("    let x: &O102 = &o\n    let z: i64 = a[0].r.bump(o.i)\n    let y: i64 = x.i\n    return z + y\n"));
 }

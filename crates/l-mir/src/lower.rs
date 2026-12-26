@@ -2299,11 +2299,17 @@ struct FnBuilder<'a> {
     /// 词法块栈：每项是块开始时的 `locals.len()`。
     scopes: Vec<usize>,
 
-    /// B9-R10：函数内借用次数（`&`/`&mut`/方法接收者/调用实参）按根局部计数；用于「无关根实参」
-    /// 放行判定（根的借用全部发生在当前调用实参内、且类型非引用/指针、且非接收者根 → 与容器无别名）。
-    borrow_counts: std::collections::HashMap<u32, usize>,
-    /// 扫描遇到未支持表达式（match/closure/asm 等）→ 禁用无关根放行（保守回退 R9 规则）。
+    /// B9-R11：持久借用记录（借用根, 持有者局部）与 NLL 近似活跃性（最后文本使用位置/循环内使用）；
+    /// 用于「无关根实参」放行判定——持有者死亡（文本最后使用早于调用且不在循环内）→ 其借用不计。
+    borrow_persistent: Vec<(u32, u32)>,
+    borrow_last_use: std::collections::HashMap<u32, usize>,
+    borrow_loop_used: HashSet<u32>,
+    /// 扫描遇到未支持表达式（match/closure/asm 等）→ 禁用无关根放行（保守回退 R9/R10 规则）。
     borrow_scan_disabled: bool,
+    /// B9-R11：Vec 接收者仍用 R10 上界（全部借用根计数，不做持有者活跃性；避免 &mut Vec 别名/嵌套容器
+    /// 下漏计 → VX1/VX2/VX5/Z11 等保持拒）；`borrow_all_scan_disabled` 对应其未支持表达式回退。
+    borrow_all_counts: std::collections::HashMap<u32, usize>,
+    borrow_all_scan_disabled: bool,
 
     /// 专用返回槽：返回值先落进来，再 `StorageDead` 其它局部，最后 `Return`。
     /// 这样 `return x` 不会因为 `x` 被提前释放而违反"用之前必须 live"。
@@ -2535,7 +2541,7 @@ fn vec_plain_arg(
         _ => false,
     }
 }
-fn scan_borrows_expr(e: &HirExpr, roots: &mut std::collections::HashMap<u32, usize>) -> bool {
+fn scan_arg_borrows_expr(e: &HirExpr, roots: &mut std::collections::HashMap<u32, usize>) -> bool {
     match &e.kind {
         HirExprKind::Int { .. }
         | HirExprKind::Float { .. }
@@ -2549,14 +2555,14 @@ fn scan_borrows_expr(e: &HirExpr, roots: &mut std::collections::HashMap<u32, usi
         | HirExprKind::GlobalAddr { .. }
         | HirExprKind::Layout { .. }
         | HirExprKind::PreludeVariant { .. } => true,
-        HirExprKind::Field { base, .. } => scan_borrows_expr(base, roots),
+        HirExprKind::Field { base, .. } => scan_arg_borrows_expr(base, roots),
         HirExprKind::Index { base, index } => {
-            scan_borrows_expr(base, roots) && scan_borrows_expr(index, roots)
+            scan_arg_borrows_expr(base, roots) && scan_arg_borrows_expr(index, roots)
         }
         HirExprKind::Slice { base, start, end } => {
-            scan_borrows_expr(base, roots)
-                && scan_borrows_expr(start, roots)
-                && scan_borrows_expr(end, roots)
+            scan_arg_borrows_expr(base, roots)
+                && scan_arg_borrows_expr(start, roots)
+                && scan_arg_borrows_expr(end, roots)
         }
         HirExprKind::Unary { op, expr } => {
             if matches!(op, UnOp::Ref | UnOp::RefMut) {
@@ -2565,78 +2571,244 @@ fn scan_borrows_expr(e: &HirExpr, roots: &mut std::collections::HashMap<u32, usi
                 };
                 *roots.entry(r).or_insert(0) += 1;
             }
-            scan_borrows_expr(expr, roots)
+            scan_arg_borrows_expr(expr, roots)
         }
         HirExprKind::Binary { lhs, rhs, .. } => {
-            scan_borrows_expr(lhs, roots) && scan_borrows_expr(rhs, roots)
+            scan_arg_borrows_expr(lhs, roots) && scan_arg_borrows_expr(rhs, roots)
         }
-        HirExprKind::Cast { expr, .. } => scan_borrows_expr(expr, roots),
-        HirExprKind::Call { args, .. } => args.iter().all(|a| scan_borrows_expr(a, roots)),
+        HirExprKind::Cast { expr, .. } => scan_arg_borrows_expr(expr, roots),
+        HirExprKind::Call { args, .. } => args.iter().all(|a| scan_arg_borrows_expr(a, roots)),
         HirExprKind::MethodCall { recv, args, .. } => {
             let Some(r) = hir_place_root(recv) else {
                 return false;
             };
             *roots.entry(r).or_insert(0) += 1;
-            scan_borrows_expr(recv, roots) && args.iter().all(|a| scan_borrows_expr(a, roots))
+            scan_arg_borrows_expr(recv, roots)
+                && args.iter().all(|a| scan_arg_borrows_expr(a, roots))
         }
         HirExprKind::ArrayLit { elems, .. } | HirExprKind::Tuple { elems } => {
-            elems.iter().all(|a| scan_borrows_expr(a, roots))
+            elems.iter().all(|a| scan_arg_borrows_expr(a, roots))
         }
         // B9-R10 保守：以下表达式可能隐藏借用/未完整遍历 → 禁用无关根放行（回退 R9 规则）。
         _ => false,
     }
 }
-fn scan_borrows_block(b: &HirBlock, roots: &mut std::collections::HashMap<u32, usize>) -> bool {
-    b.stmts.iter().all(|s| scan_borrows_stmt(s, roots))
-        && b.tail.as_ref().is_none_or(|e| scan_borrows_expr(e, roots))
+fn scan_arg_borrows_block(b: &HirBlock, roots: &mut std::collections::HashMap<u32, usize>) -> bool {
+    b.stmts.iter().all(|s| scan_arg_borrows_stmt(s, roots))
+        && b.tail
+            .as_ref()
+            .is_none_or(|e| scan_arg_borrows_expr(e, roots))
 }
-fn scan_borrows_stmt(s: &HirStmt, roots: &mut std::collections::HashMap<u32, usize>) -> bool {
+fn scan_arg_borrows_stmt(s: &HirStmt, roots: &mut std::collections::HashMap<u32, usize>) -> bool {
     match s {
-        HirStmt::Let { init, .. } => init.as_ref().is_none_or(|e| scan_borrows_expr(e, roots)),
+        HirStmt::Let { init, .. } => init
+            .as_ref()
+            .is_none_or(|e| scan_arg_borrows_expr(e, roots)),
         HirStmt::Assign { place, value } => {
-            scan_borrows_expr(place, roots) && scan_borrows_expr(value, roots)
+            scan_arg_borrows_expr(place, roots) && scan_arg_borrows_expr(value, roots)
         }
         HirStmt::AssignOp { place, value, .. } => {
-            scan_borrows_expr(place, roots) && scan_borrows_expr(value, roots)
+            scan_arg_borrows_expr(place, roots) && scan_arg_borrows_expr(value, roots)
         }
-        HirStmt::Semi(e) => scan_borrows_expr(e, roots),
+        HirStmt::Semi(e) => scan_arg_borrows_expr(e, roots),
         HirStmt::While { cond, body } => {
-            scan_borrows_expr(cond, roots) && scan_borrows_block(body, roots)
+            scan_arg_borrows_expr(cond, roots) && scan_arg_borrows_block(body, roots)
         }
         HirStmt::For {
             start, end, body, ..
         } => {
-            scan_borrows_expr(start, roots)
-                && scan_borrows_expr(end, roots)
-                && scan_borrows_block(body, roots)
+            scan_arg_borrows_expr(start, roots)
+                && scan_arg_borrows_expr(end, roots)
+                && scan_arg_borrows_block(body, roots)
         }
         HirStmt::ForEach { iter, body, .. } => {
-            scan_borrows_expr(iter, roots) && scan_borrows_block(body, roots)
+            scan_arg_borrows_expr(iter, roots) && scan_arg_borrows_block(body, roots)
         }
         HirStmt::Unsafe { body } | HirStmt::Unchecked { body } | HirStmt::Loop { body } => {
-            scan_borrows_block(body, roots)
+            scan_arg_borrows_block(body, roots)
         }
         HirStmt::If {
             cond,
             then,
             otherwise,
         } => {
-            scan_borrows_expr(cond, roots)
-                && scan_borrows_block(then, roots)
+            scan_arg_borrows_expr(cond, roots)
+                && scan_arg_borrows_block(then, roots)
                 && otherwise
                     .as_ref()
-                    .is_none_or(|s| scan_borrows_stmt(s, roots))
+                    .is_none_or(|s| scan_arg_borrows_stmt(s, roots))
         }
-        HirStmt::Return(e) => e.as_ref().is_none_or(|e| scan_borrows_expr(e, roots)),
+        HirStmt::Return(e) => e.as_ref().is_none_or(|e| scan_arg_borrows_expr(e, roots)),
         HirStmt::Break | HirStmt::Continue => true,
         HirStmt::Error => false,
     }
 }
 /// 扫描函数体：返回（曾被借用的根局部集合，是否因未支持表达式禁用无关根放行）。
-fn scan_fn_borrows(f: &HirFn) -> (std::collections::HashMap<u32, usize>, bool) {
-    let mut roots = std::collections::HashMap::new();
-    let ok = scan_borrows_block(&f.body, &mut roots);
-    (roots, !ok)
+// B9-R11：持久借用扫描（持有者 + NLL 近似活跃性）——let/赋值初始化的借用归持有者；方法实参借用归
+// 接收者根（或裸局部接收者）；自由函数实参借用归当前 let/赋值持有者（否则首参裸局部容器）；
+// 其它临时借用忽略；循环体内使用/声明 → loop_used（保守视为跨回边活跃）；未支持表达式 → disabled。
+struct PersistScan {
+    persistent: Vec<(u32, u32)>,
+    last_use: std::collections::HashMap<u32, usize>,
+    loop_used: HashSet<u32>,
+    disabled: bool,
+}
+impl PersistScan {
+    fn note_use(&mut self, id: u32, end: usize, in_loop: bool) {
+        let e = self.last_use.entry(id).or_insert(0);
+        if end > *e {
+            *e = end;
+        }
+        if in_loop {
+            self.loop_used.insert(id);
+        }
+    }
+}
+fn ps_expr(e: &HirExpr, holder: Option<u32>, in_loop: bool, s: &mut PersistScan) -> bool {
+    match &e.kind {
+        HirExprKind::Int { .. }
+        | HirExprKind::Float { .. }
+        | HirExprKind::Char(_)
+        | HirExprKind::Str(_)
+        | HirExprKind::Bool(_)
+        | HirExprKind::Const(_)
+        | HirExprKind::LibConst { .. }
+        | HirExprKind::FnRef { .. }
+        | HirExprKind::GlobalAddr { .. }
+        | HirExprKind::Layout { .. }
+        | HirExprKind::PreludeVariant { .. } => true,
+        HirExprKind::Local(id) => {
+            s.note_use(id.0, e.span.end, in_loop);
+            true
+        }
+        HirExprKind::Field { base, .. } => ps_expr(base, holder, in_loop, s),
+        HirExprKind::Index { base, index } => {
+            ps_expr(base, holder, in_loop, s) && ps_expr(index, holder, in_loop, s)
+        }
+        HirExprKind::Slice { base, start, end } => {
+            ps_expr(base, holder, in_loop, s)
+                && ps_expr(start, holder, in_loop, s)
+                && ps_expr(end, holder, in_loop, s)
+        }
+        HirExprKind::Unary { op, expr } => {
+            if matches!(op, UnOp::Ref | UnOp::RefMut) {
+                if let (Some(h), Some(r)) = (holder, hir_place_root(expr)) {
+                    s.persistent.push((r, h));
+                }
+            }
+            ps_expr(expr, holder, in_loop, s)
+        }
+        HirExprKind::Binary { lhs, rhs, .. } => {
+            ps_expr(lhs, holder, in_loop, s) && ps_expr(rhs, holder, in_loop, s)
+        }
+        HirExprKind::Cast { expr, .. } => ps_expr(expr, holder, in_loop, s),
+        HirExprKind::Call { args, .. } => {
+            let arg_holder = match holder {
+                Some(h) => Some(h),
+                None => args.first().and_then(|a| match &a.kind {
+                    HirExprKind::Local(id) => Some(id.0),
+                    _ => None,
+                }),
+            };
+            args.iter().all(|a| ps_expr(a, arg_holder, in_loop, s))
+        }
+        HirExprKind::MethodCall { recv, args, .. } => {
+            let recv_role = match &recv.kind {
+                HirExprKind::Local(id) => Some(id.0),
+                _ => hir_place_root(recv),
+            };
+            let arg_holder = recv_role.or(holder);
+            ps_expr(recv, holder, in_loop, s)
+                && args.iter().all(|a| ps_expr(a, arg_holder, in_loop, s))
+        }
+        HirExprKind::ArrayLit { elems, .. } | HirExprKind::Tuple { elems } => {
+            elems.iter().all(|a| ps_expr(a, holder, in_loop, s))
+        }
+        _ => {
+            s.disabled = true;
+            false
+        }
+    }
+}
+fn ps_block(b: &HirBlock, holder: Option<u32>, in_loop: bool, s: &mut PersistScan) -> bool {
+    b.stmts.iter().all(|st| ps_stmt(st, in_loop, s))
+        && b.tail
+            .as_ref()
+            .is_none_or(|e| ps_expr(e, holder, in_loop, s))
+}
+fn ps_stmt(st: &HirStmt, in_loop: bool, s: &mut PersistScan) -> bool {
+    match st {
+        HirStmt::Let { local, init, .. } => {
+            if in_loop {
+                s.loop_used.insert(local.0);
+            }
+            init.as_ref()
+                .is_none_or(|e| ps_expr(e, Some(local.0), in_loop, s))
+        }
+        HirStmt::Assign { place, value } => {
+            let h = hir_place_root(place);
+            if let Some(hh) = h {
+                if in_loop {
+                    s.loop_used.insert(hh);
+                }
+            }
+            ps_expr(place, h, in_loop, s) && ps_expr(value, h, in_loop, s)
+        }
+        HirStmt::AssignOp { place, value, .. } => {
+            let h = hir_place_root(place);
+            if let Some(hh) = h {
+                if in_loop {
+                    s.loop_used.insert(hh);
+                }
+            }
+            ps_expr(place, h, in_loop, s) && ps_expr(value, h, in_loop, s)
+        }
+        HirStmt::Semi(e) => ps_expr(e, None, in_loop, s),
+        HirStmt::While { cond, body } => {
+            ps_expr(cond, None, true, s) && ps_block(body, None, true, s)
+        }
+        HirStmt::For {
+            start, end, body, ..
+        } => {
+            ps_expr(start, None, true, s)
+                && ps_expr(end, None, true, s)
+                && ps_block(body, None, true, s)
+        }
+        HirStmt::ForEach { iter, body, .. } => {
+            ps_expr(iter, None, true, s) && ps_block(body, None, true, s)
+        }
+        HirStmt::Unsafe { body } | HirStmt::Unchecked { body } | HirStmt::Loop { body } => {
+            ps_block(body, None, true, s)
+        }
+        HirStmt::If {
+            cond,
+            then,
+            otherwise,
+        } => {
+            ps_expr(cond, None, in_loop, s)
+                && ps_block(then, None, in_loop, s)
+                && otherwise.as_ref().is_none_or(|st| ps_stmt(st, in_loop, s))
+        }
+        HirStmt::Return(e) => e.as_ref().is_none_or(|e| ps_expr(e, None, in_loop, s)),
+        HirStmt::Break | HirStmt::Continue => true,
+        HirStmt::Error => false,
+    }
+}
+type PersistScanResult = (
+    Vec<(u32, u32)>,
+    std::collections::HashMap<u32, usize>,
+    HashSet<u32>,
+    bool,
+);
+fn scan_fn_borrows(f: &HirFn) -> PersistScanResult {
+    let mut s = PersistScan {
+        persistent: Vec::new(),
+        last_use: std::collections::HashMap::new(),
+        loop_used: HashSet::new(),
+        disabled: false,
+    };
+    let ok = ps_block(&f.body, None, false, &mut s);
+    (s.persistent, s.last_use, s.loop_used, s.disabled || !ok)
 }
 
 impl<'a> FnBuilder<'a> {
@@ -2648,7 +2820,10 @@ impl<'a> FnBuilder<'a> {
         strings: &'a mut Vec<String>,
         dyn_thunks: &'a mut Vec<TyId>,
     ) -> Self {
-        let (borrow_counts, borrow_scan_disabled) = scan_fn_borrows(f);
+        let (borrow_persistent, borrow_last_use, borrow_loop_used, borrow_scan_disabled) =
+            scan_fn_borrows(f);
+        let mut borrow_all_counts = std::collections::HashMap::new();
+        let borrow_all_scan_disabled = !scan_arg_borrows_block(&f.body, &mut borrow_all_counts);
         Self {
             overflow_checks: true,
             types,
@@ -2664,8 +2839,12 @@ impl<'a> FnBuilder<'a> {
             current: None,
             loops: Vec::new(),
             scopes: Vec::new(),
-            borrow_counts,
+            borrow_persistent,
+            borrow_last_use,
+            borrow_loop_used,
             borrow_scan_disabled,
+            borrow_all_counts,
+            borrow_all_scan_disabled,
             ret_slot: None,
             tag_ty: TyId(0),
             trap: None,
@@ -9209,7 +9388,7 @@ impl<'a> FnBuilder<'a> {
                                 std::collections::HashMap::new();
                             let mut arg_scan_ok = true;
                             for a in args.iter() {
-                                if !scan_borrows_expr(a, &mut arg_bcounts) {
+                                if !scan_arg_borrows_expr(a, &mut arg_bcounts) {
                                     arg_scan_ok = false;
                                 }
                             }
@@ -9217,7 +9396,10 @@ impl<'a> FnBuilder<'a> {
                                 let Some(rr) = recv_root else {
                                     return false;
                                 };
-                                if self.borrow_scan_disabled || !arg_scan_ok {
+                                if self.borrow_scan_disabled
+                                    || self.borrow_all_scan_disabled
+                                    || !arg_scan_ok
+                                {
                                     return false;
                                 }
                                 let Some(r) = hir_place_root(x) else {
@@ -9226,9 +9408,31 @@ impl<'a> FnBuilder<'a> {
                                 if r == rr {
                                     return false;
                                 }
-                                // B9-R10：根的借用必须**全部**发生在当前调用实参内（减去 arg_bcounts；
-                                // 数组/容器初始化里的 `&mut p` 等仍计入 → X1/X2/X5/X6/X7 拒）。
-                                let total = self.borrow_counts.get(&r).copied().unwrap_or(0);
+                                // B9-R11：根的**持久且活跃**借用——持有者仍活跃（=接收者根/循环内使用/
+                                // 文本最后使用晚于本调用）的借用计数；减去当前调用实参内的借用
+                                //（G8b/G9b/G12 的 `&mut o2` 归接收者根、被 arg_bcounts 抵消；容器初始化
+                                // 里的 `&mut p` 持有者 a 活跃 → X1/X2/X5/X6/X7 仍拒；持有者 o/x 已死亡
+                                // → F_FN2/F_FN3/dead shared 放行）。
+                                let call_pos = recv.span.start;
+                                // 数组接收者：R11 持有者活跃性；Vec 接收者：R10 上界（全部借用计数）。
+                                let total = if array_recv {
+                                    self.borrow_persistent
+                                        .iter()
+                                        .filter(|(br, h)| {
+                                            *br == r
+                                                && (*h == rr
+                                                    || self.borrow_loop_used.contains(h)
+                                                    || self
+                                                        .borrow_last_use
+                                                        .get(h)
+                                                        .copied()
+                                                        .unwrap_or(0)
+                                                        > call_pos)
+                                        })
+                                        .count()
+                                } else {
+                                    self.borrow_all_counts.get(&r).copied().unwrap_or(0)
+                                };
                                 let in_args = arg_bcounts.get(&r).copied().unwrap_or(0);
                                 if total > in_args {
                                     return false;
