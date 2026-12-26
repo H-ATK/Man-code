@@ -1,0 +1,116 @@
+[
+  {
+    "name": "B9R20_self_deep_read_allow",
+    "round": "B9R20",
+    "kind": "allow",
+    "role": "self deep read: sa.arr[0].inner.r.bump(sa.arr[0].inner.r.b)"
+  },
+  {
+    "name": "B9R20_cross_elem_deep_read_allow",
+    "round": "B9R20",
+    "kind": "allow",
+    "role": "cross-element same-leaf read: sa.arr[0].inner.r.bump(sa.arr[1].inner.r.b)"
+  },
+  {
+    "name": "B9R20_w_cross_deep_read_allow",
+    "round": "B9R20",
+    "kind": "allow",
+    "role": "w x arr deep read: sa.w.inner.r.bump(sa.arr[0].inner.s.b)"
+  },
+  {
+    "name": "B9R20_w_cross_deep_mut_allow",
+    "round": "B9R20",
+    "kind": "allow",
+    "role": "w x arr deep mut: sa.w.inner.r.add_mut(&mut *sa.arr[0].inner.s)"
+  },
+  {
+    "name": "B9R20_arr2_cross_read_allow",
+    "round": "B9R20",
+    "kind": "allow",
+    "role": "cross-array deep read: sa.arr[0].inner.r.bump(sa.arr2[1].inner.s.b)"
+  },
+  {
+    "name": "B9R20_arr2_cross_mut_allow",
+    "round": "B9R20",
+    "kind": "allow",
+    "role": "cross-array deep mut: sa.arr[0].inner.r.add_mut(&mut *sa.arr2[1].inner.s)"
+  },
+  {
+    "name": "B9R20_r_vs_inner_r_other_elem_allow",
+    "round": "B9R20",
+    "kind": "allow",
+    "role": "outer r vs inner r other element: sa.arr[0].r.add_mut(&mut *sa.arr[1].inner.r)"
+  },
+  {
+    "name": "B9R20_inner_r_vs_r_other_elem_allow",
+    "round": "B9R20",
+    "kind": "allow",
+    "role": "inner r vs outer r other element: sa.arr[0].inner.r.add_mut(&mut *sa.arr[1].r)"
+  },
+  {
+    "name": "B9R20_w_r_vs_inner_r_allow",
+    "round": "B9R20",
+    "kind": "allow",
+    "role": "w r vs w inner r: sa.w.r.add_mut(&mut *sa.w.inner.r)"
+  },
+  {
+    "name": "B9R20_w_inner_r_vs_r_allow",
+    "round": "B9R20",
+    "kind": "allow",
+    "role": "w inner r vs w r: sa.w.inner.r.add_mut(&mut *sa.w.r)"
+  },
+  {
+    "name": "B9R20_write_sibling_allow",
+    "round": "B9R20",
+    "kind": "allow",
+    "role": "write sibling while inner.r borrowed: x=&mut *sa.arr[0].inner.r; sa.arr[0].inner.s.a=5"
+  },
+  {
+    "name": "B9R20_write_outer_r_allow",
+    "round": "B9R20",
+    "kind": "allow",
+    "role": "write outer r while inner.r borrowed: x=&mut *sa.arr[0].inner.r; sa.arr[0].r.a=5"
+  },
+  {
+    "name": "B9R20_write_other_elem_sibling_allow",
+    "round": "B9R20",
+    "kind": "allow",
+    "role": "write other-element sibling while inner.r borrowed: sa.arr[1].inner.s.a=5"
+  },
+  {
+    "name": "B9R20_write_arr2_sibling_allow",
+    "round": "B9R20",
+    "kind": "allow",
+    "role": "write arr2 sibling while inner.r borrowed: sa.arr2[0].inner.s.a=5"
+  },
+  {
+    "name": "B9R20_write_w_sibling_allow",
+    "round": "B9R20",
+    "kind": "allow",
+    "role": "write w sibling while inner.r borrowed: sa.w.inner.s.a=5"
+  },
+  {
+    "name": "B9R20_write_then_self_read_allow",
+    "round": "B9R20",
+    "kind": "allow",
+    "role": "write sibling then self read: inner.s.a=5; inner.r.bump(1)"
+  },
+  {
+    "name": "B9R20_write_then_sibling_read_allow",
+    "round": "B9R20",
+    "kind": "allow",
+    "role": "write sibling then sibling read: inner.r.a=5; inner.s.bump(1)"
+  },
+  {
+    "name": "B9R20_write_same_leaf_kept",
+    "round": "B9R20",
+    "kind": "reject_kept",
+    "role": "kept reject: write same leaf while &mut *inner.r active (Rust E0506)"
+  },
+  {
+    "name": "B9R20_write_other_elem_same_leaf_kept",
+    "round": "B9R20",
+    "kind": "reject_kept",
+    "role": "kept reject: write cross-element same leaf while &mut *arr[0].inner.r active (R20 doc says Rust E0506; verify)"
+  }
+]

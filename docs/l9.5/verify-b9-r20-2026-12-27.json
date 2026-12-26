@@ -1,0 +1,97 @@
+{
+  "schema": "man-verify-b9-r20-p34j/v1",
+  "at": "2026-12-27T07:59:22+0800",
+  "task": "task-100 (verify-release; P34 B9 R11-R20; R20 unit; P34 final pending independent)",
+  "status": "B9-R20 independently verified: test/matrix lock round with NO code change (only borrow_soundness.rs +85 tests); 19-probe bank reconstructed: 17 allow + 2 reject; Man checks 38/38 on R19-code binary (crates identical R19->R20); Rust 19=17 allow+2 reject E0506; regressions R19..R1/B8/B7 all 0 diff; R-12 11/11; borrow 150/150 (R20 test file on R19 code, 30.47s); gate 814.9s/1882/CI 52026559901 success 4/4 attempt1/backfill ee41d1e5 verified; scope crates/lanc/tests/borrow_soundness.rs +85/-0 only (no product code); no new FP/FN/IR; B9 20/40; R20 not clean (Lead); R21 WIP untouched; P34 final pending independent; no v56; no signoff/close",
+  "baseline": {
+    "B9_R19": {
+      "commit": "3686ad55",
+      "build": "C:/tmp/b9-R19-target/debug/lanc.exe",
+      "sha256": "2e8af53a223b406b042c73584c1b3861d90fa9a3c5360ffb562f30f82f6e6245"
+    },
+    "R20_build": "no rebuild: R20 has no product-code change (git diff 3686ad55..76c4cb33 -- crates/ = crates/lanc/tests/borrow_soundness.rs only); R19 binary used for R20 behavior; R20 test file applied to temp R19 src for borrow 150"
+  },
+  "probes": {
+    "count": 19,
+    "checks": "38/38 (17 allow + 2 reject on R19-code binary)",
+    "allow": "self deep read; cross-element same-leaf read; w x arr deep read/mut; cross-array deep read/mut; outer r vs inner r other element; inner r vs outer r other element; w r vs inner r and reverse; write sibling (inner.s); write outer r; write other-element sibling; write arr2 sibling; write w sibling; write then self read; write then sibling read",
+    "reject": "write same leaf while &mut *inner.r active (Rust E0506); write cross-element same leaf while &mut *arr[0].inner.r active (Rust E0506; R20 doc claim confirmed)",
+    "regression": "R19 12 0; R18 13 0; R17 13 0; R16 13 0; R15 22 0; R14 24 0; R13 22 0; R12 20 0; R11 19 0; R10 22 0; R9 22 0; R8 19 0; R7 20 0; R6 24 0; R5 23 0; R4 19 0; R3 19 0; R2 16 0; R1 22 0; B8 171 0; B7 old55/54/66 0 diff; R-12 11/11; borrow 150/150 (30.47s)"
+  },
+  "rust": {
+    "total": 19,
+    "reject": 2,
+    "allow": 17,
+    "note": "2 rejects both E0506 (same leaf; cross-element same leaf); all 17 allow; R20 doc Rust claims confirmed"
+  },
+  "gate_ci_backfill_scope": {
+    "gate": "attempt1 PASS 07:42:32-07:56:11 (814.9s; 1882 passed/0 failed/6 ignored/146 lines; QEMU 8/8; TOTAL 34/0; QUALITY GATE PASSED; evidence OK; verify did not rerun)",
+    "ci": {
+      "run": 52026559901,
+      "head": "76c4cb33",
+      "status": "completed/success",
+      "attempt": 1,
+      "only_ci": true,
+      "releases": 0
+    },
+    "backfill": {
+      "commit": "ee41d1e5",
+      "files": 9,
+      "crates": 0,
+      "docs_only": true
+    },
+    "crates": "crates/lanc/tests/borrow_soundness.rs +85/-0 only; no product code changes",
+    "fix_files": 10
+  },
+  "notes": [
+    "R20 is a test/matrix lock round: no product-code change; test nested_sibling_probe_bank_r20 17 allow + 2 reject; no new FP/FN",
+    "R20 probes reconstructed independently from R20 test/doc; run on R19 binary because crates identical between R19 and R20; R20 test file applied to temp R19 src for borrow 150 rerun; no rebuild while R21 lock/window active",
+    "Rust 2 rejects E0506 verified (including cross-element same-leaf; R20 doc Rust E0506 claim confirmed)",
+    "R20 not clean/not independently closed by Lead; verify passes behavior; R21 WIP untouched; no R21 result; P34 final pending independent"
+  ],
+  "v55": {
+    "findings": 82,
+    "open": 7,
+    "open_p0": [
+      "IR-01",
+      "IR-02",
+      "IR-03"
+    ],
+    "open_p2": [
+      "IR-28",
+      "IR-29",
+      "IR-35",
+      "IR-38"
+    ],
+    "closed": 67,
+    "p0_closed": "44/41",
+    "b9": "20/40",
+    "b8_archived": "29/40",
+    "v56": "not predicted"
+  },
+  "verdict": {
+    "b9_r20": "PASS (test/matrix lock round; 17 allow + 2 reject; Rust 19=17+2 E0506; regressions 0 diff; no new IR/FN; no product-code change)",
+    "p34": "R11-R20 verified (10/10); P34j pending; P34 final pending independent; R21 WIP not touched; no v56; no signoff/close",
+    "signoff": false
+  },
+  "evidence": {
+    "docs": [
+      "docs/l9.5/verify-b9-r20-2026-12-27.{md,json}",
+      "docs/l9.5/verify-b9-r20-matrix-raw.json",
+      "docs/l9.5/verify-b9-r20-rust-results.json",
+      "docs/l9.5/verify-b9-r20-r12.json"
+    ],
+    "scripts": [
+      "scripts/verify-b9-r20-*",
+      "scripts/verify-b9-r20-cases/ (19)",
+      "scripts/verify-b9-r20-rust-cases/ (19)"
+    ],
+    "archive": "Man大文件/b9-r20-verify-2026-12-27/"
+  },
+  "limits": [
+    "B9-R19-R20 boundary; R20 no product-code change so R19 binary used (no R20 rebuild); R20 not clean; P34j/final pending independent; R21 WIP untouched; no gate rerun; no signoff/close; no v56"
+  ],
+  "pending": [
+    "P34j + P34 final (independent) after R20 verify; R20 clean per Lead; B9-R21 WIP; B9 20/40; v55 unchanged; C+4 frozen/C+5=A; GAP-35 OPEN; no release/P0 no waiver/L2"
+  ]
+}
