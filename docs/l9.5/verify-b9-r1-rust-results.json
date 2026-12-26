@@ -1,0 +1,128 @@
+{
+  "B9R1_S4_reborrow_other_root_q": {
+    "rc": 0,
+    "codes": [],
+    "first_error": ""
+  },
+  "B9R1_S5_call_other_root_q": {
+    "rc": 0,
+    "codes": [],
+    "first_error": ""
+  },
+  "B9R1_S6_tuple_other_root_q": {
+    "rc": 0,
+    "codes": [],
+    "first_error": ""
+  },
+  "B9R1_S1_self_bump_w_s": {
+    "rc": 0,
+    "codes": [],
+    "first_error": ""
+  },
+  "B9R1_S2_self_add_mut_w_s": {
+    "rc": 0,
+    "codes": [],
+    "first_error": ""
+  },
+  "B9R1_S3_reborrow_then_w_s": {
+    "rc": 0,
+    "codes": [],
+    "first_error": ""
+  },
+  "B9R1_S8_arr_reborrow_plus_p": {
+    "rc": 0,
+    "codes": [],
+    "first_error": ""
+  },
+  "B9R1_S9_arr_reborrow_call_p": {
+    "rc": 0,
+    "codes": [],
+    "first_error": ""
+  },
+  "B9R1_T1_then_w_s_kept": {
+    "rc": 1,
+    "codes": [
+      "E0503"
+    ],
+    "first_error": "error[E0503]: cannot use `q.b` because it was mutably borrowed"
+  },
+  "B9R1_T2_then_w_r_a_kept": {
+    "rc": 1,
+    "codes": [
+      "E0503"
+    ],
+    "first_error": "error[E0503]: cannot use `q.b` because it was mutably borrowed"
+  },
+  "B9R1_T3_root_first_kept": {
+    "rc": 1,
+    "codes": [
+      "E0503"
+    ],
+    "first_error": "error[E0503]: cannot use `q.b` because it was mutably borrowed"
+  },
+  "B9R1_T4_tuple_then_s_kept": {
+    "rc": 1,
+    "codes": [
+      "E0503"
+    ],
+    "first_error": "error[E0503]: cannot use `q.b` because it was mutably borrowed"
+  },
+  "B9R1_T5_call_then_s_kept": {
+    "rc": 1,
+    "codes": [
+      "E0503"
+    ],
+    "first_error": "error[E0503]: cannot use `q.b` because it was mutably borrowed"
+  },
+  "B9R1_S7_nested_reborrow_fp": {
+    "rc": 0,
+    "codes": [],
+    "first_error": ""
+  },
+  "B9R1_Arr_X3_fp_kept": {
+    "rc": 0,
+    "codes": [],
+    "first_error": ""
+  },
+  "B9R1_Arr_X4_fp_kept": {
+    "rc": 0,
+    "codes": [],
+    "first_error": ""
+  },
+  "B9R1_Vec_X3_nonfp_kept": {
+    "rc": 1,
+    "codes": [
+      "E0502"
+    ],
+    "first_error": "error[E0502]: cannot borrow `v` as immutable because it is also borrowed as mutable"
+  },
+  "B9R1_Vec_X4_nonfp_kept": {
+    "rc": 1,
+    "codes": [
+      "E0499"
+    ],
+    "first_error": "error[E0499]: cannot borrow `v` as mutable more than once at a time"
+  },
+  "B9R1_R29_R1_regression": {
+    "rc": 0,
+    "codes": [],
+    "first_error": ""
+  },
+  "B9R1_R29_R2_regression": {
+    "rc": 1,
+    "codes": [
+      "E0503"
+    ],
+    "first_error": "error[E0503]: cannot use `p.b` because it was mutably borrowed"
+  },
+  "B9R1_R29_Q7_regression": {
+    "rc": 0,
+    "codes": [],
+    "first_error": ""
+  },
+  "B9R1_Z3_regression": {
+    "rc": 0,
+    "codes": [],
+    "first_error": ""
+  }
+}

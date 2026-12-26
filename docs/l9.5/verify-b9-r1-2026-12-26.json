@@ -1,0 +1,101 @@
+{
+  "schema": "man-verify-b9-r1-p33a/v1",
+  "at": "2026-12-26T22:04:07+0800",
+  "task": "task-93 (verify-release; P33 B9 R1-R10; B9-R1 unit; align independent task-92 P33a; R2+ WIP)",
+  "status": "B9-R1 independently verified (reborrow-local cross-root ancestor FP fix; S4/S5/S6 R29 reject -> B9-R1 allow; T1-T5 reject; S7 nested reborrow + array X3/X4 FP kept -> B9-R2+; no new IR; gate 943.3s/1862; CI 51953235872 success; backfill ed41b771; borrow 130/130); P33a aligned; B9-R2 WIP; no v50; no signoff/close",
+  "baseline": {
+    "B8_R29": {
+      "commit": "78d71113",
+      "build": "C:/tmp/b8-R29-target/debug/lanc.exe",
+      "sha256": "df7fd0eeaf57bb0738198f1ea2179c0c62be3582987c074aa68d49611b10f277"
+    },
+    "B9_R1": {
+      "commit": "f2b1c0c0",
+      "build": "C:/tmp/b9-R1-target/debug/lanc.exe",
+      "sha256": "4145b56141c0ef17525e2d446a5a8bd5af23a8a4c84f021615f265e17b8add61"
+    }
+  },
+  "probes": {
+    "count": 22,
+    "checks": "44/44 (R29/B9R1)",
+    "S4_S5_S6": "R29 reject -> B9-R1 allow (3 FP fixes: r.b+q.b, f(r.b,q.b), (r.b,q.b))",
+    "allow_kept": "S1 w.r.bump(w.s.b+1); S2 w.r.add_mut(&mut *w.s); S3 r.b+w.s.b; S8 r=&mut *a[0].r; r.b+p.b; S9 f(r.b,p.b); R29 R1/Q7; Z3",
+    "reject_kept": "T1/T2/T4/T5 (w.s.b/w.r.a after); T3 q.b+r.b; S7 nested reborrow r2=&mut *r (FP -> B9-R2+; Rust allow); array X3/X4 (FP -> B9-R2+; Rust allow); Vec X3/X4 (non-FP; Rust E0502/E0499)",
+    "regression": "R28 27 probes 0 diff; R29 18 probes 0 diff; R27 20 probes 0 diff; B8 171 0 diff; B7 175 0 diff; R-12 11/11; borrow 130/130 (23.96s)"
+  },
+  "rust": {
+    "total": 22,
+    "reject": 8,
+    "allow": 14,
+    "note": "S4/S5/S6/S1/S2/S3/S8/S9 allow; T1-T5 E0503; S7 allow (FP); array X3/X4 allow (FP); Vec X3/X4 E0502/E0499; R29 R2 E0503; R1/Q7/Z3 allow"
+  },
+  "gate_ci_backfill_scope": {
+    "gate": "attempt1 PASS 21:17:43-21:33:30 (943.3s; 1862 passed/0 failed/6 ignored/146 lines; QEMU 8/8; PASSED; evidence OK; verify did not rerun)",
+    "ci": {
+      "run": 51953235872,
+      "head": "f2b1c0c0",
+      "status": "completed/success",
+      "only_ci": true,
+      "releases": 0
+    },
+    "backfill": {
+      "commit": "ed41b771",
+      "files": 8,
+      "crates": 0,
+      "docs_only": true
+    },
+    "crates": "crates/l-borrow/src/check.rs +6/-19; crates/lanc/tests/borrow_soundness.rs +62",
+    "fix_files": 14
+  },
+  "p33a_alignment": "independent P33a (22:03) B9-R1 passed; S4/S5/S6 FP fix; T1-T5 reject; S7 nested reborrow + array X3/X4 FP -> B9-R2+; no new IR; v49 unchanged; verify aligned",
+  "v49": {
+    "findings": 79,
+    "open": 7,
+    "open_p0": [
+      "IR-01",
+      "IR-02",
+      "IR-03"
+    ],
+    "open_p2": [
+      "IR-28",
+      "IR-29",
+      "IR-35",
+      "IR-38"
+    ],
+    "closed": 64,
+    "p0_closed": "41/38",
+    "b9": "1/40",
+    "b8_archived": "29/40",
+    "v50": "not predicted"
+  },
+  "verdict": {
+    "b9_r1": "PASS (cross-root ancestor FP fix; no new IR; S7 + array X3/X4 -> B9-R2+)",
+    "p33_batch": "B9-R1 done; R2-R10 pending; no v50",
+    "signoff": false
+  },
+  "evidence": {
+    "docs": [
+      "docs/l9.5/verify-b9-r1-2026-12-26.{md,json}",
+      "docs/l9.5/verify-b9-r1-matrix-raw.json",
+      "docs/l9.5/verify-b9-r1-rust-results.json",
+      "docs/l9.5/verify-b9-r1-r12.json"
+    ],
+    "scripts": [
+      "scripts/verify-b9-r1-matrix.py",
+      "scripts/verify-b9-r1-matrix-cfg.json",
+      "scripts/verify-b9-r1-cases-gen.py",
+      "scripts/verify-b9-r1-rust-cases-gen.py",
+      "scripts/verify-b9-r1-cases/ (22)",
+      "scripts/verify-b9-r1-rust-cases/ (22)"
+    ],
+    "archive": "Man大文件/b9-r1-verify-2026-12-26/ (R29/R1 builds, cases, rust-cases, JSONs, logs, SHA)"
+  },
+  "limits": [
+    "B9-R1 only; R2-R10 pending; S7 nested reborrow and array X3/X4 FP not fixed (B9-R2+ candidate); no gate rerun (per report); single-run/non-fuzz/non-physical; no signoff/close; no v50"
+  ],
+  "pending": [
+    "B9-R2 WIP (check.rs + borrow tests); R2-R10 when closed/batched; verify R2+ probes/regression/R-12/borrow/gate/CI/backfill/scope; P33 final after R1-R10",
+    "array X3/X4 and S7 FP -> B9-R2+; new P0 candidates report Lead; do not touch WIP/lock",
+    "v49 unchanged (79/OPEN 7; P0 41/38); B9 1/40; B8 archived 29/40; C+4 frozen/C+5=A; no release/P0 no waiver/L2"
+  ]
+}
