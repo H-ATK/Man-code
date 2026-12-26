@@ -1,5 +1,8 @@
 # B8-R26（数组元素里的 `&mut` 引用字段读后读根——**FP 修复**；同时发现数组元素接收者 FN 候选 **IR-79** 并保守收口；R26）——2026-12-26
 
+> **Lead correction（D230，2026-12-26 20:0x）**：§4 把 **A10（if 条件分支）列为“R25 拒→R26 允”过宽**；verify `28220d81` 与 independent P32d 一致：`array_cond_branch_root_allowed` R25/R26 **均允（0→0）**；实际 R25 拒→R26 允的是 **A1–A4 + `array_plain_field`（A10b）**；A8/A9/A11 保持拒（Rust E0503）。R26 测试/报告/台账按此更正；IR-79 仍按 D230 收口（X1/X2/X5/X6/X7 改拒；X3/X4/Z3/Z4 保守 FP→R27+）。
+
+
 > **状态**：实现/测试完成；门/CI 回填 §6；**D228：IR-79 [P0] OPEN（R26 发现；R26 保守收口；X3/X4/Z3/Z4 保守 FP→R27+）；v48 79/OPEN 8（P0 4：IR-01/02/03/79；P2 4）；CLOSED_BY_REVIEW 62；closed 63；P0 41/37 闭**；**D227：IR-78 → CLOSED_BY_REVIEW [P0]（R25 `bfcb0c29` 保守收口；verify `55b2040d`；independent P32c `80b1e129`；Z3/Z4 保守 FP→R26+；P31 覆盖缺口记录）；v47 78/OPEN 7（P0 3：IR-01/02/03；P2 4：IR-28/29/35/38）；CLOSED_BY_REVIEW 62；CWL 1；FIXED 4；PARTIAL 4；closed 63；P0 40/37 闭**；**B8 R1–R25 已收口（25/40=62.5%；R25 `78a162c4`；门 1059.0s/1856；CI `51937899340` success；borrow 124）；R26 本轮收口 → 26/40=65%**；**P31 已收口（`39d51f37`/verify `8af31022`）；P32 = B8 R22–R31（R22–R25 已复核/verify；R26–R31 待；P32 终稿待齐；不预判 v48）**；**IR-79 [P0] OPEN（R26 发现；D228 登记；R26 保守收口完成；`31282152` 提交/门 1010.6s/1858/CI `51941099709` success/回填；X3/X4/Z3/Z4 保守 FP→R27+；待 Lead/P32c 复核/关闭；不自行关闭）**；**B8-R26 未 clean/未独立复核**（P32c 待 R26；另批）；D178 C+4 冻结/暂不做 C+5；B7-R1..R29/B8-R1..R26 不进 C+4；**D179/D180**；无发布；P0 不 waiver；L2；Gate-L 未过；1.0 未完成。**范围**：`crates/l-borrow/src/check.rs` + `crates/l-mir/src/lower.rs` + `crates/lanc/tests/borrow_soundness.rs`；测试 **1856→1858**；`borrow_soundness` 124→**126**；`checks` 406 不变；诊断码 102。
 
 ## 1. 背景/缺陷（B8-R26；B8-R25 `bfcb0c29` 代码；rustc 1.100.1 对照）
