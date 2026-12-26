@@ -8232,6 +8232,13 @@ impl Checker<'_> {
         }
     }
 
+    /// B9-R6：`*inner` 写/取 `&mut` 时，`inner` 这个 `&mut`/`*mut` 引用是否经共享引用取得——
+    /// `s:&W` 的 `s.r`、`rr:&mut &W` 的 `rr.r`、`vr:&Vec<W>` 的 `vr[0].r` → true（`*s.r = …`/`&mut *s.r`
+    /// 位于 `&` 之后，Rust E0594/E0596）；本地 `sr:&mut &Pair` 的 `*sr = &q`（写引用槽本身）→ false（Rust 允）。
+    fn deref_behind_shared(&self, inner: &HirExpr) -> bool {
+        !matches!(inner.kind, HirExprKind::Local(_)) && self.behind_shared_ref(inner)
+    }
+
     fn place_mutability(&self, expr: &HirExpr) -> PlaceMut {
         match &expr.kind {
             HirExprKind::Local(id) => {
@@ -8258,7 +8265,17 @@ impl Checker<'_> {
                 expr: inner,
             } => match inner.ty.map(|t| self.types.data(t)) {
                 Some(TyData::Ptr { mutable: true, .. })
-                | Some(TyData::Ref { mutable: true, .. }) => PlaceMut::Yes,
+                | Some(TyData::Ref { mutable: true, .. }) => {
+                    // B9-R6：`*s.r = …`/`&mut *s.r`（shared 之后）→ 拒（E0594/E0596）；`&mut *v[0].r`
+                    // 需 mut v（E0596）；`*w.r`/`*m.r`/`*a[0].r`/`*t.0.r`/`*r`/`*sr`（引用槽）→ 允。
+                    if self.deref_behind_shared(inner) {
+                        PlaceMut::No("不能通过 `&T` 写".to_string())
+                    } else if self.vec_index_immutable(inner) {
+                        PlaceMut::No("这个变量没有用 `let mut` 声明".to_string())
+                    } else {
+                        PlaceMut::Yes
+                    }
+                }
                 Some(TyData::Ptr { .. }) | Some(TyData::Ref { .. }) => {
                     PlaceMut::No("不能通过 `*const T` / `&T` 写".to_string())
                 }

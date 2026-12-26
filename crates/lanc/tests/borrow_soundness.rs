@@ -7130,3 +7130,90 @@ fn shared_ref_mut_field_method_fp_closed() {
         &mk("    let r: &mut P95 = &mut p\n    let z: i64 = r.bump(1i64)\n    return z\n"),
     );
 }
+
+// ---------------------------------------------------------------- B9-R6：显式 `&mut *s.r`/`*s.r = …` 共享引用屏障（⚠ 新 P0 候选 IR-82；`deref_behind_shared`）
+/// B9-R6（B9 第六轮；**⚠ 新 P0 候选 IR-82**；基线 B9-R5 `8275f102`；rustc 1.100.1 对照）：**经共享引用字段显式取
+/// `&mut`/解引用写**——`let s: &W = &w; let r: &mut Pair = &mut *s.r`（旧 `place_mutability` Unary Deref 只看
+/// `inner.ty` 为 `&mut Pair` → 允 = **FN**；Rust **E0596**）；同类：`fn f(s:&W){ &mut *s.r }`（E0596）、
+/// `rr:&mut &W; &mut *rr.r`（E0596）、`vr:&Vec<W>; &mut *vr[0].r`（E0596）、`fn f(v:Vec<W>){ &mut *v[0].r }`
+/// （E0596：需 mut v）、`*s.r = Pair(...)`（E0594）；`&mut s.r`（借引用槽本身）已由 Field mut 拒；Rust 全拒，
+/// 旧 Man 允。
+/// 修（`crates/l-hir/src/check.rs`）：`place_mutability` Unary Deref——inner 类型 `&mut`/`*mut` 时：
+/// `deref_behind_shared(inner)`（inner 非本地且 `behind_shared_ref(inner)`）→ 拒「不能通过 &T 写」；
+/// `vec_index_immutable(inner)` → 拒「这个变量没有用 let mut 声明」；其余 Yes；新增 `deref_behind_shared`
+/// （本地 `sr:&mut &Pair` 的 `*sr = &q` 写引用槽 → false，Rust 允）。
+/// 保持允（rustc 允）：H6 `mut v; &mut *v[0].r`；H7 `m:&mut W; &mut *m.r`；H8 `let w=W; &mut *w.r`；H9 `a[0].r`；
+/// H10 `t.0.r`；I1 `sr:&mut &Pair; *sr=&q`；I3 `mut w; &mut w.r`；I5 `mut v; &mut *v[0].r`；`&mut *r`（r:&mut Pair）。
+/// 保持拒（rustc 拒）：H1/H2/H3/H5/H11/I2/I4/I6；B1/B2/C2/E11；B9-R5 D1/E1/E3b/F1/F6/E2/E3 收口保持；B9-R4 回归。
+/// 边界：共享引用/`&mut &W` 内层 `&W`/`&Vec`/不可写 Vec 下标 → 拒；owned/`&mut W`/数组/元组/`&mut Vec`/引用槽
+/// → 允；array X3/X4 仍 FP→B9-R7+；Vec X3/X4 非 FP；IR-78/79/80/81 CLOSED_BY_REVIEW（不重开）。
+#[test]
+fn shared_ref_deref_borrow_fp_closed() {
+    let rej = |name: &str, src: &str, code: &str| {
+        let s = format!("{HEADER}\n{src}");
+        let (ok, err) = check(name, &s);
+        assert!(!ok, "[{name}] 应被拒绝：\n{s}");
+        assert!(err.contains(code), "[{name}] 应含 {code}：{err}");
+    };
+    let acc = |name: &str, src: &str| {
+        let s = format!("{HEADER}\n{src}");
+        let (ok, err) = check(name, &s);
+        assert!(ok, "[{name}] 不应被拒绝：{err}\n{s}");
+    };
+    let st = "struct P96 {\n    a: i64,\n    b: i64\n}\nstruct W96 {\n    r: &mut P96,\n    s: &mut P96\n}\n";
+    let mk = |body: &str| {
+        format!("{st}fn main() i64 {{\n    let mut p: P96 = P96(1i64, 2i64)\n    let mut q: P96 = P96(3i64, 4i64)\n    let w: W96 = W96(&mut p, &mut q)\n{body}}}\n")
+    };
+    let mka = |body: &str| {
+        format!("{st}fn main() i64 {{\n    let mut p: P96 = P96(1i64, 2i64)\n    let mut q: P96 = P96(3i64, 4i64)\n    let a: [W96; 1] = [W96(&mut p, &mut q)]\n{body}}}\n")
+    };
+    let mkt = |body: &str| {
+        format!("{st}fn main() i64 {{\n    let mut p: P96 = P96(1i64, 2i64)\n    let mut q: P96 = P96(3i64, 4i64)\n    let t: (W96, i64) = (W96(&mut p, &mut q), 5i64)\n{body}}}\n")
+    };
+    let mkv = |body: &str| {
+        format!("{st}fn main() i64 {{\n    let mut p: P96 = P96(1i64, 2i64)\n    let mut q: P96 = P96(3i64, 4i64)\n    let mut v: Vec<W96> = vec_new()\n    vec_push(v, W96(&mut p, &mut q))\n{body}}}\n")
+    };
+    // 拒（FN 收口）：H1；H2；H3；H5；H11；I2；I6
+    rej("b9r6_shared_borrow_mut_deref_rejected", &mk("    let s: &W96 = &w\n    let r: &mut P96 = &mut *s.r\n    r.a = 9i64\n    return r.b\n"), "不能通过 `&T` 写");
+    rej("b9r6_shared_param_borrow_mut_deref_rejected", &format!("{st}fn f(s: &W96) i64 {{\n    let r: &mut P96 = &mut *s.r\n    r.a = 9i64\n    return r.b\n}}\nfn main() i64 {{\n    let mut p: P96 = P96(1i64, 2i64)\n    let mut q: P96 = P96(3i64, 4i64)\n    let w: W96 = W96(&mut p, &mut q)\n    return f(&w)\n}}\n"), "不能通过 `&T` 写");
+    rej("b9r6_mutmut_shared_borrow_mut_deref_rejected", &mk("    let rr: &mut &W96 = &mut &w\n    let r: &mut P96 = &mut *rr.r\n    r.a = 9i64\n    return r.b\n"), "不能通过 `&T` 写");
+    rej("b9r6_immut_vec_param_borrow_mut_deref_rejected", &format!("{st}fn f(v: Vec<W96>) i64 {{\n    let r: &mut P96 = &mut *v[0].r\n    r.a = 9i64\n    return r.b\n}}\nfn main() i64 {{\n    let mut p: P96 = P96(1i64, 2i64)\n    let mut q: P96 = P96(3i64, 4i64)\n    let mut v: Vec<W96> = vec_new()\n    vec_push(v, W96(&mut p, &mut q))\n    return f(v)\n}}\n"), "没有用 `let mut`");
+    rej(
+        "b9r6_shared_deref_assign_rejected",
+        &mk("    let s: &W96 = &w\n    *s.r = P96(7i64, 8i64)\n    return s.r.b\n"),
+        "不能通过 `&T` 写",
+    );
+    rej(
+        "b9r6_shared_borrow_field_rejected",
+        &mk("    let s: &W96 = &w\n    let r: &mut &mut P96 = &mut s.r\n    return s.r.b\n"),
+        "不能通过 `&T` 写",
+    );
+    rej("b9r6_double_deref_shared_rejected", &mk("    let s: &W96 = &w\n    let r: &mut P96 = &mut *(*s).r\n    r.a = 9i64\n    return r.b\n"), "不能通过 `&T` 写");
+    // 允（rustc 允）：H6；H7；H8；H9；H10；I1；I3；I5
+    acc(
+        "b9r6_mut_vec_borrow_mut_deref_allowed",
+        &mkv("    let r: &mut P96 = &mut *v[0].r\n    r.a = 9i64\n    return r.b\n"),
+    );
+    acc("b9r6_mutref_struct_borrow_mut_deref_allowed", &mk("    let m: &mut W96 = &mut W96(&mut p, &mut q)\n    let r: &mut P96 = &mut *m.r\n    r.a = 9i64\n    return r.b\n"));
+    acc(
+        "b9r6_owned_struct_borrow_mut_deref_allowed",
+        &mk("    let r: &mut P96 = &mut *w.r\n    r.a = 9i64\n    return r.b\n"),
+    );
+    acc(
+        "b9r6_array_elem_borrow_mut_deref_allowed",
+        &mka("    let r: &mut P96 = &mut *a[0].r\n    r.a = 9i64\n    return r.b\n"),
+    );
+    acc(
+        "b9r6_tuple_elem_borrow_mut_deref_allowed",
+        &mkt("    let r: &mut P96 = &mut *t.0.r\n    r.a = 9i64\n    return r.b\n"),
+    );
+    acc(
+        "b9r6_assign_ref_slot_allowed",
+        &mk("    let sr: &mut &P96 = &mut &p\n    *sr = &q\n    return sr.b\n"),
+    );
+    acc("b9r6_borrow_ref_field_mut_container_allowed", &mk("    let mut w2: W96 = W96(&mut p, &mut q)\n    let r: &mut &mut P96 = &mut w2.r\n    (*r).a = 9i64\n    return r.b\n"));
+    acc(
+        "b9r6_mut_vec_borrow_deref_assign_allowed",
+        &mkv("    let r: &mut P96 = &mut *v[0].r\n    *r = P96(7i64, 8i64)\n    return r.b\n"),
+    );
+}

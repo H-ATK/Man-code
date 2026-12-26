@@ -159,15 +159,24 @@
 - **回归**：`crates/lanc/tests/const_array_len.rs`（17 负例）、`crates/lanc/tests/const_len_expr.rs`（表达式正例 + 22 负例）、`l-types` 单测、`const_eval_ops.rs`/`const_eval_float_cast.rs`（共享语义）、`grammar_contract`（G-S-27..30）。
 - **证据**：`docs/l9.5/gl-11a-const-array-len-2026-12-19.md`、`docs/l9.5/gl-11a-const-len-expr-2026-12-19.md`、21 §253/§254。
 
-## P-257（B9-R5，**IR-81 [P0] OPEN（D242）**：经共享引用调 `&mut self`/写 `&mut` 字段仍可变更；`behind_shared_ref`/`vec_index_immutable` 保守收口；R6+ 根解析；不自行关闭）
-- **⚠ IR-81 [P0] OPEN（B9-R5 发现；D242 登记；B9-R5 保守收口；R6+ 根解析；待 P33 复核/关闭；不自行关闭）**：Rust 拒绝、旧 Man 允 = **FN**：
+## P-258（B9-R6，**⚠ 新 P0 候选 IR-82**：显式 `&mut *s.r`/`*s.r = …` 经共享引用字段仍可变更；`deref_behind_shared` 保守收口；不自行登记/关闭）
+- **⚠ 新 P0 候选 IR-82（B9-R6 发现；B9-R6 保守收口；报 Lead 登记/复核；不自行登记/关闭）**：Rust 拒、旧 Man 允 = **FN**：H1 `let s:&W=&w; let r:&mut Pair=&mut *s.r; r.a=9`（E0596；旧 Unary Deref 只看 inner.ty 为 `&mut T` → 允）；H2 `fn f(s:&W){&mut *s.r}`（E0596）；H3 `rr:&mut &W; &mut *rr.r`（E0596）；H5 `fn f(v:Vec<W>){&mut *v[0].r}`（E0596：需 mut v）；H11 `*s.r = Pair(7,8)`（E0594）；I2 `&mut s.r`（E0596）；I6 `&mut *(*s).r`（E0596）。
+- **修（`crates/l-hir/src/check.rs`）**：`place_mutability` Unary Deref（inner `&mut`/`*mut`）：`deref_behind_shared(inner)` → No("不能通过 &T 写")；`vec_index_immutable(inner)` → No("这个变量没有用 let mut 声明")；其余 Yes；新增 `deref_behind_shared(inner)`（`!Local` 且 `behind_shared_ref`；本地 `sr:&mut &Pair` 的 `*sr=&q` 写引用槽 → false）。
+- **保持允（rustc 允）**：H6 `mut v; &mut *v[0].r`；H7 `m:&mut W; &mut *m.r`；H8 `let w=W; &mut *w.r`；H9 `a[0].r`；H10 `t.0.r`；I1 `*sr=&q`；I3 `mut w; &mut w.r`；I5 `mut v; &mut *v[0].r`；`&mut *r`。
+- **保持拒（rustc 拒）**：H1/H2/H3/H5/H11/I2/I4/I6；B1/B2/C2/E11；B9-R5 D1/E1/E3b/F1/F6/E2/E3 收口保持；B9-R4 回归保持。
+- **测试**：新 `shared_ref_deref_borrow_fp_closed`（8 允+7 拒）；borrow 134→135；总测试 1867；l-mir 53/0；l-hir 0/0；17 套件全绿；R-12 11/11（sha `FFBBFB0D…`）；示例 19 正确；clippy 通过；evidence OK（B2 135/checks 406）。
+- **位置**：`crates/l-hir/src/check.rs`（`deref_behind_shared` + Unary Deref）；`crates/lanc/tests/borrow_soundness.rs`；证据 `docs/l9.5/b9-r6-shared-ref-deref-borrow-2026-12-27.md`；21 §493；B9 台账 R6。**B9-R6 为显式 `&mut *s.r`/`*s.r=…` 共享引用屏障 FN 保守收口（新 P0 候选 IR-82；报 Lead；不自行登记/关闭）**；IR-78/IR-79/IR-80/IR-81 CLOSED_BY_REVIEW（D227/D230/D239/D243）；array X3/X4 仍 FP→B9-R7+；v53 81/OPEN 7（P0 3：IR-01/02/03；P2 4）；CLOSED_BY_REVIEW 65；closed 66；P0 43/40 闭；B8/P32 归档（R22–R29）；P33=B9 R1–R10（R1–R5 复核/verify；R6–R10 待）；B8 归档 29/40；B9 6/40；不预判 v54；不进 C+4。
+
+## P-257（B9-R5，**IR-81 CLOSED_BY_REVIEW（D243）（D242）**：经共享引用调 `&mut self`/写 `&mut` 字段仍可变更；`behind_shared_ref`/`vec_index_immutable` 保守收口；R6+ 根解析；不自行关闭）
+- **⚠ IR-81 CLOSED_BY_REVIEW（D243）（B9-R5 发现；D242 登记；B9-R5 保守收口；R6+ 根解析；待 P33 复核/关闭；不自行关闭）**：Rust 拒绝、旧 Man 允 = **FN**：
   - 方法接收者：`let s: &W = &w; s.r.bump(1)`（`s.r` 已是 `&mut Pair`，旧 `recv_ty == m.recv_ty` 跳过检查 → 允；Rust E0596）；`rr: &mut &W; rr.r.bump(1)`；`vr: &Vec<W>; vr[0].r.bump(1)`；`fn f(s: &W){s.r.bump(1)}`；`fn f(v: Vec<W>){v[0].r.bump(1)}`（需 mut v）；
   - 写 `&mut` 字段：`sr: &mut &W; sr.r.a = 9`（旧落到 Local `&mut` → 允；Rust E0594）；`s: &W; s.r.a = 9` 已由 B9-R4 拒。
 - **修（`crates/l-hir/src/check.rs`）**：`type_behind_shared(ty)`（类型链含 `&T`）、`behind_shared_ref(expr)`（共享引用屏障，不含 Vec mut）、`vec_index_immutable(expr)`（不可写 Vec 下标）；方法接收者 `&mut self`：`behind_shared_ref(recv)` → 拒「不能通过 &T 调用 &mut self 方法」；`vec_index_immutable` → 拒「要求接收者可写」；`place_mutability` Field/Index：base `&mut T` 且 `behind_shared_ref(base)` → 拒「不能通过 &T 写」；Vec 下标屏障落回递归判 mut v。
 - **保持允（rustc 允）**：D2 `m:&mut W; m.r.bump`；D3 `t.0.r.a=9`；D4 `a[0].r.a+=1`；E4 `mr:&mut Vec<W>; mr[0].r.bump`；E5 `mut v; v[0].r.bump`；E6/E7 `a[0].r.bump`/`t.0.r.bump`；E8 `r.bump`；F3/F4/F5 参数方法；B9-R4 A1–A6/B3/B5/B6/B8/B10 回归。
 - **保持拒（rustc 拒）**：B1 `s.r.a=9`；B2 `w.r=&mut q`；C2 `a[0].r=&mut q`；E11 `let r:&mut Pair = s.r`（不能复制）；D1/E1/E3b/E2/F6/F1 已收口。
 - **测试**：新 `shared_ref_mut_field_method_fp_closed`（8 允+6 拒）；borrow 133→134；总测试 1866；l-mir 53/0；l-hir 0/0；17 套件全绿；R-12 11/11（sha `116BBDC9…`）；示例 19 正确；clippy 通过；evidence OK（B2 134/checks 406）。
-- **位置**：`crates/l-hir/src/check.rs`（`type_behind_shared`/`behind_shared_ref`/`vec_index_immutable` + 方法接收者/Field-Index）；`crates/lanc/tests/borrow_soundness.rs`；证据 `docs/l9.5/b9-r5-shared-ref-mut-field-2026-12-26.md`；21 §492；B9 台账 R5。**B9-R5 为共享引用屏障 FN 保守收口；`8275f102` 门 791.0s/1866/CI `51969817624` success/回填；IR-81 [P0] OPEN（D242；R6+ 根解析）；** IR-78/IR-79/IR-80 CLOSED_BY_REVIEW（D227/D230/D239）；array X3/X4 仍 FP→B9-R6+；v51 80/OPEN 7（P0 3：IR-01/02/03；P2 4）；CLOSED_BY_REVIEW 64；closed 65；P0 42/39 闭；B8/P32 归档（R22–R29）；P33=B9 R1–R10（R1–R4 复核/verify；R5–R10 待）；B8 归档 29/40；B9 5/40；不预判 v52；不进 C+4。
+- **B9-R6：显式 `&mut *s.r`/`*s.r=…` 共享引用屏障 FN 保守收口（新 P0 候选 IR-82；报 Lead）**：H1/H2/H3/H5/H11/I2/I6 旧允→拒；H6/H7/H8/H9/H10/I1/I3/I5 保持允；详见 P-258/`b9-r6-shared-ref-deref-borrow-2026-12-27.md`。
+- **位置**：`crates/l-hir/src/check.rs`（`type_behind_shared`/`behind_shared_ref`/`vec_index_immutable` + 方法接收者/Field-Index）；`crates/lanc/tests/borrow_soundness.rs`；证据 `docs/l9.5/b9-r5-shared-ref-mut-field-2026-12-26.md`；21 §492；B9 台账 R5。**B9-R5 为共享引用屏障 FN 保守收口；`8275f102` 门 791.0s/1866/CI `51969817624` success/回填；IR-81 CLOSED_BY_REVIEW（D243）（D242；R6+ 根解析）；** IR-78/IR-79/IR-80 CLOSED_BY_REVIEW（D227/D230/D239）；array X3/X4 仍 FP→B9-R7+；v51 80/OPEN 7（P0 3：IR-01/02/03；P2 4）；CLOSED_BY_REVIEW 64；closed 65；P0 42/39 闭；B8/P32 归档（R22–R29）；P33=B9 R1–R10（R1–R4 复核/verify；R5–R10 待）；B8 归档 29/40；B9 5/40；不预判 v52；不进 C+4。
 
 ## P-256（B9-R4，经 `&mut` 引用字段赋值 `w.r.a = 9`/`+=` 不再要求 `let mut w`——FP 修复；R21 S4 报告更正；不新增 IR）
 - **R21 S4 更正**：R21 报告 §4 写「S4 `w.r.a = 9`（`let mut w` 与否均可）」——实测 B8-R21–B9-R3 实现要求 `let mut w`（不可变 w 报 `这个变量没有用 let mut 声明`；FP）；**B9-R4 修复后该断言成立**（A1/A2/A3/A4/A5/A6 均允）。
