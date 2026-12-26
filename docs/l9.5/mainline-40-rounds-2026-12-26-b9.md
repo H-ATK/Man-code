@@ -16,3 +16,4 @@
 - **文档/证据**：`b9-r1-reborrow-ancestor-other-root-2026-12-26.md`、P-253、P-252/P-251 交叉、21 §488、B9 台账 R1、17/三环 B9-R1、HANDOFF、manifest、B2 同步。
 - **全量门/CI**：**通过：尝试1 `21:17:43–21:33:30`（943.3s ≈15.7min；exit 0；1862 passed / 0 failed / 6 ignored / 146 行；QEMU 8/8 PASS；TOTAL 34 passed / 0 failed；`QUALITY GATE PASSED`；`EVIDENCE COUNTS OK`；docs Step PASS（warn=2）；孤儿 0）**；开跑 HEAD `f2b1c0c0`；门期间无新提交（HEAD 保持 `f2b1c0c0`）；B9-R1 只跑 CI。
 - **CI**：**`f2b1c0c0` CI run `51953235872` = completed/success（4/4：linux-full、windows-latest、ubuntu-24.04-arm、ubuntu-latest；仅 `ci`）**；release 未触发；**B9-R1 CI/回填完成**；**B9-R1 未 clean/未独立复核**（B9 首轮；按批）；B9-R2 待（S7 嵌套重借用/array X3/X4 或 GAP-03 边界）；**旧 B8 goal paused；自动续跑待用户恢复 goal**。
+> **2026-12-26 22:0x D235**：用户 21:55「恢复」；goal active/armed；B9-R1 收口（`f2b1c0c0`/回填 `ed41b771`；门 943.3s/1862；CI `51953235872` success；borrow 130；1/40）；B9-R2 WIP；B8 归档 29/40；P32 归档 R22–R29（R29 verify 待）；P33 task-92/93/94；v49 不变；不预判 v50。
