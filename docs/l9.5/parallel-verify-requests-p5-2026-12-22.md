@@ -561,3 +561,10 @@
 - **更正/边界**：IR-76 M1/M3/M5 q-unused 允（Rust 允；bare E-UNUSED-RESULT；doc 表不适用）；M2 Rust 实测 allow（doc E0506 更正）；R10–R12/窗口（R13–R18 逐步收敛；无新 P0）；R21 S6 残余 FP（Rust allow→R22）；R8 CI 重跑。
 - **P31/状态**：P31 复核通过（IR-73..77 有效；R6–R21 边界；R21 S6→R22；v44 保持 72/OPEN 7；closed 57；P0 34/31；不预判 v45）；IR-73..77 待 Lead 登记/收口；不代签/不关闭；C+4 冻结/C+5=A；B8 R22 未审/未碰；不发布/P0 不 waiver/L2。
 - 证据：`verify-b8-r1-r21-ir73-77-repro-2026-12-26.{md,json}`、matrix-raw、rust-results、r12×21；raw `Man大文件\b8-r1-r21-verify-2026-12-26\`；`scripts/verify-b8-r1-r21-*`。
+
+### P32/B8-R22 首单元（verify；2026-12-26 18:1x；task-91；P32a 对齐；D222/D223；R23–R31 待）
+
+- **R22 `0b2b508c`/回填 `0cc293a6`**：R21 残留 S6 收口 / R11 边界收口（不新增 IR）；R21→R22 **S6/S6d（及 verify 额外观察 C4 赋值）拒→允**；S6g/S6h/R1/R2 保持拒；**C1–C3 残留 FP→R23+**；R-12 11/11；borrow 121/121；Rust 12=4拒+8允；B8 171 探针仅 1 diff（R21_S6）；B7 175 0 diff；探针 201/201。
+- **门/CI/回填/范围**：门尝试1 flake（cli doctor D10 lsp 超时 3 测试）→尝试2 通过 1086.1s/1853；CI 51927171521 success 4/4；回填 0cc293a6 docs-only；crates 仅 check.rs+borrow_soundness；R22 未 clean/未收口。
+- **状态**：P32a 独立 R22 通过；v45 不变（77/OPEN 7）；不预判 v46；R23 `57fa1a0d` 已提交但无回填/门/CI 未核（WIP；不碰/未审）；R24–R31 待；P32 批次未到齐；不代签/不关闭；C+4 冻结/C+5=A；不发布/P0 不 waiver/L2。
+- 证据：`verify-b8-r22-r31-p32-2026-12-26.{md,json}`、`verify-b8-r22-matrix-raw.json`、`verify-b8-r22-rust-results.json`、`verify-b8-r22-r12.json`；raw `Man大文件\b8-r22-verify-2026-12-26\`；`scripts/verify-b8-r22-*`。

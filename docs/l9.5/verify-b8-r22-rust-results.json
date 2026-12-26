@@ -1,0 +1,70 @@
+{
+  "R22_S6_rhs_p_root_allow": {
+    "rc": 0,
+    "codes": [],
+    "first_error": ""
+  },
+  "R22_S6d_rhs_q_root_allow": {
+    "rc": 0,
+    "codes": [],
+    "first_error": ""
+  },
+  "R22_S6e_self_rhs_allow": {
+    "rc": 0,
+    "codes": [],
+    "first_error": ""
+  },
+  "R22_S6b_other_field_allow": {
+    "rc": 0,
+    "codes": [],
+    "first_error": ""
+  },
+  "R22_S6g_w_used_later_s_kept": {
+    "rc": 1,
+    "codes": [
+      "E0503"
+    ],
+    "first_error": "error[E0503]: cannot use `p.b` because it was mutably borrowed"
+  },
+  "R22_S6h_w_used_later_r_kept": {
+    "rc": 1,
+    "codes": [
+      "E0503"
+    ],
+    "first_error": "error[E0503]: cannot use `p.b` because it was mutably borrowed"
+  },
+  "R22_R1_root_first_kept": {
+    "rc": 1,
+    "codes": [
+      "E0503"
+    ],
+    "first_error": "error[E0503]: cannot use `p.b` because it was mutably borrowed"
+  },
+  "R22_R2_q_then_s_use_kept": {
+    "rc": 1,
+    "codes": [
+      "E0503"
+    ],
+    "first_error": "error[E0503]: cannot use `q.b` because it was mutably borrowed"
+  },
+  "R22_C1_call_arg_rust_allow": {
+    "rc": 0,
+    "codes": [],
+    "first_error": ""
+  },
+  "R22_C2_tuple_rust_allow": {
+    "rc": 0,
+    "codes": [],
+    "first_error": ""
+  },
+  "R22_C3_array_rust_allow": {
+    "rc": 0,
+    "codes": [],
+    "first_error": ""
+  },
+  "R22_C4_assign_binary_allow": {
+    "rc": 0,
+    "codes": [],
+    "first_error": ""
+  }
+}

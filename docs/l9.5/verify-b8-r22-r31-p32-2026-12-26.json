@@ -1,0 +1,359 @@
+{
+  "schema": "man-verify-b8-r22-r31-p32a/v1",
+  "at": "2026-12-26T18:08:18+0800",
+  "task": "task-91 (verify-release; P32 B8 R22-R31; R22 unit batch; align independent task-90 P32a; R23-R31 pending)",
+  "status": "R22 independently verified (R21->R22 FP fixes S6/S6d + our C4; C1-C3 residual FP -> R23; B8 171 probes diff only R21_S6; B7 175 0 diff; R-12 11/11; borrow 121/121; Rust 12=4 reject+8 allow; gate attempt1 flake -> attempt2 pass 1086.1s/1853; CI 51927171521 success 4/4; backfill 0cc293a6 docs-only); R23-R31 pending/not closed; R23 commit 57fa1a0d exists (no gate/CI/backfill at check; WIP; not audited/untouched); no v46; no signoff/close; R22 not clean",
+  "baseline": {
+    "R21": {
+      "commit": "0215873d",
+      "build": "C:/tmp/b8-R21-target/debug/lanc.exe",
+      "sha256": "004432172e72ddb11dc850bc70f88789c662bc72d19c7aa0e24e6404da74fcb6"
+    },
+    "R22": {
+      "commit": "0b2b508c",
+      "build": "C:/tmp/b8-R22-target/debug/lanc.exe",
+      "sha256": "160ad801c6b7a913b09050fde83e0dd35d10818d6a152c6636e9a4320ec80990"
+    }
+  },
+  "probes": {
+    "r22_cases": 15,
+    "r22_checks": "201/201",
+    "r22_matrix": {
+      "R21": {
+        "R22_S6_rhs_p_root_allow": {
+          "rc": 1,
+          "actual": "reject",
+          "eb": true,
+          "first": "error[E-BORROW-CONFLICT]: 无法读取 `p.b`：它正被 `&mut p` 借用"
+        },
+        "R22_S6d_rhs_q_root_allow": {
+          "rc": 1,
+          "actual": "reject",
+          "eb": true,
+          "first": "error[E-BORROW-CONFLICT]: 无法读取 `q.b`：它正被 `&mut q` 借用"
+        },
+        "R22_S6e_self_rhs_allow": {
+          "rc": 0,
+          "actual": "allow",
+          "eb": false,
+          "first": ""
+        },
+        "R22_S6b_other_field_allow": {
+          "rc": 0,
+          "actual": "allow",
+          "eb": false,
+          "first": ""
+        },
+        "R22_S7_two_fields_r_allow": {
+          "rc": 0,
+          "actual": "allow",
+          "eb": false,
+          "first": ""
+        },
+        "R22_S8_r_a_plus_s_b_allow": {
+          "rc": 0,
+          "actual": "allow",
+          "eb": false,
+          "first": ""
+        },
+        "R22_S6g_w_used_later_s_kept": {
+          "rc": 1,
+          "actual": "reject",
+          "eb": true,
+          "first": "error[E-BORROW-CONFLICT]: 无法读取 `p.b`：它正被 `&mut p` 借用"
+        },
+        "R22_S6h_w_used_later_r_kept": {
+          "rc": 1,
+          "actual": "reject",
+          "eb": true,
+          "first": "error[E-BORROW-CONFLICT]: 无法读取 `p.b`：它正被 `&mut p` 借用"
+        },
+        "R22_R1_root_first_kept": {
+          "rc": 1,
+          "actual": "reject",
+          "eb": true,
+          "first": "error[E-BORROW-CONFLICT]: 无法读取 `p.b`：它正被 `&mut p` 借用"
+        },
+        "R22_R2_q_then_s_use_kept": {
+          "rc": 1,
+          "actual": "reject",
+          "eb": true,
+          "first": "error[E-BORROW-CONFLICT]: 无法读取 `q.b`：它正被 `&mut q` 借用"
+        },
+        "R22_C1_call_arg_residual": {
+          "rc": 1,
+          "actual": "reject",
+          "eb": true,
+          "first": "error[E-BORROW-CONFLICT]: 无法读取 `p.b`：它正被 `&mut p` 借用"
+        },
+        "R22_C2_tuple_residual": {
+          "rc": 1,
+          "actual": "reject",
+          "eb": true,
+          "first": "error[E-BORROW-CONFLICT]: 无法读取 `p.b`：它正被 `&mut p` 借用"
+        },
+        "R22_C3_array_residual": {
+          "rc": 1,
+          "actual": "reject",
+          "eb": true,
+          "first": "error[E-BORROW-CONFLICT]: 无法读取 `p.b`：它正被 `&mut p` 借用"
+        },
+        "R22_C4_assign_binary_allow": {
+          "rc": 1,
+          "actual": "reject",
+          "eb": true,
+          "first": "error[E-BORROW-CONFLICT]: 无法读取 `p.b`：它正被 `&mut p` 借用"
+        },
+        "R22_C5_vec_push_allow": {
+          "rc": 0,
+          "actual": "allow",
+          "eb": false,
+          "first": ""
+        }
+      },
+      "R22": {
+        "R22_S6_rhs_p_root_allow": {
+          "rc": 0,
+          "actual": "allow",
+          "eb": false,
+          "first": ""
+        },
+        "R22_S6d_rhs_q_root_allow": {
+          "rc": 0,
+          "actual": "allow",
+          "eb": false,
+          "first": ""
+        },
+        "R22_S6e_self_rhs_allow": {
+          "rc": 0,
+          "actual": "allow",
+          "eb": false,
+          "first": ""
+        },
+        "R22_S6b_other_field_allow": {
+          "rc": 0,
+          "actual": "allow",
+          "eb": false,
+          "first": ""
+        },
+        "R22_S7_two_fields_r_allow": {
+          "rc": 0,
+          "actual": "allow",
+          "eb": false,
+          "first": ""
+        },
+        "R22_S8_r_a_plus_s_b_allow": {
+          "rc": 0,
+          "actual": "allow",
+          "eb": false,
+          "first": ""
+        },
+        "R22_S6g_w_used_later_s_kept": {
+          "rc": 1,
+          "actual": "reject",
+          "eb": true,
+          "first": "error[E-BORROW-CONFLICT]: 无法读取 `p.b`：它正被 `&mut p` 借用"
+        },
+        "R22_S6h_w_used_later_r_kept": {
+          "rc": 1,
+          "actual": "reject",
+          "eb": true,
+          "first": "error[E-BORROW-CONFLICT]: 无法读取 `p.b`：它正被 `&mut p` 借用"
+        },
+        "R22_R1_root_first_kept": {
+          "rc": 1,
+          "actual": "reject",
+          "eb": true,
+          "first": "error[E-BORROW-CONFLICT]: 无法读取 `p.b`：它正被 `&mut p` 借用"
+        },
+        "R22_R2_q_then_s_use_kept": {
+          "rc": 1,
+          "actual": "reject",
+          "eb": true,
+          "first": "error[E-BORROW-CONFLICT]: 无法读取 `q.b`：它正被 `&mut q` 借用"
+        },
+        "R22_C1_call_arg_residual": {
+          "rc": 1,
+          "actual": "reject",
+          "eb": true,
+          "first": "error[E-BORROW-CONFLICT]: 无法读取 `p.b`：它正被 `&mut p` 借用"
+        },
+        "R22_C2_tuple_residual": {
+          "rc": 1,
+          "actual": "reject",
+          "eb": true,
+          "first": "error[E-BORROW-CONFLICT]: 无法读取 `p.b`：它正被 `&mut p` 借用"
+        },
+        "R22_C3_array_residual": {
+          "rc": 1,
+          "actual": "reject",
+          "eb": true,
+          "first": "error[E-BORROW-CONFLICT]: 无法读取 `p.b`：它正被 `&mut p` 借用"
+        },
+        "R22_C4_assign_binary_allow": {
+          "rc": 0,
+          "actual": "allow",
+          "eb": false,
+          "first": ""
+        },
+        "R22_C5_vec_push_allow": {
+          "rc": 0,
+          "actual": "allow",
+          "eb": false,
+          "first": ""
+        }
+      }
+    },
+    "b8_171_r21_vs_r22": {
+      "diffs": [
+        {
+          "case": "R21_S6_residual_fp_kept",
+          "R21": "reject",
+          "R22": "allow",
+          "eb21": true,
+          "eb22": false,
+          "first22": ""
+        }
+      ],
+      "note": "expected only R21_S6 (R21 reject -> R22 allow)"
+    },
+    "b7_175_r21_vs_r22": {
+      "diffs": [],
+      "note": "expected 0 diff"
+    },
+    "raw": "docs/l9.5/verify-b8-r22-matrix-raw.json"
+  },
+  "r22_results": {
+    "fixed_fp": [
+      "S6 w.r.b + p.b R21 reject -> R22 allow",
+      "S6d w.r.b + q.b R21 reject -> R22 allow",
+      "our C4 z = w.r.b + p.b R21 reject -> R22 allow (R22 doc C4 允; P32a 8-probe set did not include C4)"
+    ],
+    "allow_kept": [
+      "S6e w.r.b+w.r.b (R21 already allow)",
+      "S6b w.r.b+w.s.b (R21 already allow)",
+      "S7 w.r.a+w.r.b",
+      "S8 w.r.a+w.s.b",
+      "C4/C5 (R22)"
+    ],
+    "reject_kept": [
+      "S6g w.r.b+p.b; w.s.b",
+      "S6h w.r.b+p.b; w.r.a",
+      "R1 p.b+w.r.b",
+      "R2 w.r.b+q.b; w.s.b"
+    ],
+    "residual_fp": [
+      "C1 f(w.r.b,p.b)",
+      "C2 (w.r.b,p.b)",
+      "C3 [w.r.b,p.b] — R22 reject (Rust allow; candidate R23; R23 57fa1a0d committed but not closed/not audited)"
+    ],
+    "rust": {
+      "total": 12,
+      "reject": 4,
+      "allow": 8,
+      "note": "S6/S6d/S6e/S6b/C4 allow; S6g/S6h/R1/R2 E0503; C1/C2/C3 Rust allow (residual FP)"
+    },
+    "regression": {
+      "b8_171": "R21->R22 diff only R21_S6 (reject->allow; matches R22 doc)",
+      "b7_175": "0 diff",
+      "r12": "11/11 (correct=11 mismatch=0 fp=0 fn=0)",
+      "borrow": "121/121 (37.46s)"
+    }
+  },
+  "gate_ci_backfill_scope": {
+    "gate_attempt1": "FAILED 17:18:16-17:32:26 (845.2s): -p lanc --test cli 3 doctor tests D10 lanc lsp 5s init timeout (cli doctor flake; report/ledger) — verify did not rerun gate",
+    "gate_attempt2": "PASS 17:33:14-17:51:24 (1086.1s; 1853 passed/0 failed/6 ignored/146 lines; QEMU 8/8; TOTAL 34/0; PASSED; evidence OK; docs Step warn=2; orphans 0)",
+    "ci": {
+      "run": 51927171521,
+      "head": "0b2b508c",
+      "status": "completed/success",
+      "jobs": [
+        "linux-full (ubuntu; full workspace v1)",
+        "test (windows-latest)",
+        "test (ubuntu-24.04-arm)",
+        "test (ubuntu-latest)"
+      ],
+      "only_ci": true,
+      "release_triggered": false,
+      "releases": 0
+    },
+    "backfill": {
+      "commit": "0cc293a6",
+      "files": 8,
+      "crates_or_ci_files": 0,
+      "docs_only": true
+    },
+    "scope": {
+      "fix_commit": "0b2b508c",
+      "crates_files": [
+        "crates/l-borrow/src/check.rs (+50/-2)",
+        "crates/lanc/tests/borrow_soundness.rs (+75)"
+      ],
+      "other_files": "doc/evidence/manifest/HANDOFF/etc (12 files total; fix commit includes docs/evidence per B8 convention)",
+      "no_other_crates_ci": true
+    }
+  },
+  "p32a_alignment": {
+    "doc": "independent-review-p32a-b8-r22-2026-12-26.md (18:00): R22 pass; R21->R22 only S6/S6d 2 FP fixes among their 8 probes; S6g/S6h/R1/R2 kept; C1-C3 residual -> R23+; v45 unchanged; R23 WIP; no v46",
+    "verify": "aligned; additional observation: our C4 (z=w.r.b+p.b) is R21 reject->R22 allow, consistent with R22 doc C4 允; P32a 8-probe set did not include C4; no contradiction/blocker"
+  },
+  "v45": {
+    "findings": 77,
+    "open": 7,
+    "open_p0": [
+      "IR-01",
+      "IR-02",
+      "IR-03"
+    ],
+    "open_p2": [
+      "IR-28",
+      "IR-29",
+      "IR-35",
+      "IR-38"
+    ],
+    "closed": 62,
+    "p0_closed": "39/36",
+    "b7": "29/40",
+    "b8": "22/40",
+    "v46": "not predicted"
+  },
+  "r23_r31_pending": {
+    "R23": "57fa1a0d committed 2026-12-26 ~18:04 (R22 residual C1-C3 / R8/R12 boundary; no backfill at verify; ledger section exists; not closed; WIP per D223; no gate/CI/backfill verified; NOT audited/untouched)",
+    "R24_R31": "not yet",
+    "batch": "P32 R22-R31 incomplete; R23-R31 to be added when closed/gated; no v46",
+    "wip": "none touched; no lock/gate"
+  },
+  "verdict": {
+    "r22": "PASS (FP fix; no new IR; C1-C3 residual -> R23)",
+    "r22_clean": false,
+    "ir": "none new in R22",
+    "v45": "unchanged",
+    "v46": "not predicted",
+    "p32_batch": "R22 only done; R23-R31 pending",
+    "signoff": false
+  },
+  "evidence": {
+    "docs": [
+      "docs/l9.5/verify-b8-r22-r31-p32-2026-12-26.{md,json}",
+      "docs/l9.5/verify-b8-r22-matrix-raw.json",
+      "docs/l9.5/verify-b8-r22-rust-results.json",
+      "docs/l9.5/verify-b8-r22-r12.json"
+    ],
+    "scripts": [
+      "scripts/verify-b8-r22-matrix.py",
+      "scripts/verify-b8-r22-cases-gen.py",
+      "scripts/verify-b8-r22-rust-cases-gen.py",
+      "scripts/verify-b8-r22-cases/ (15)",
+      "scripts/verify-b8-r22-rust-cases/ (12)"
+    ],
+    "archive": "Man大文件/b8-r22-verify-2026-12-26/ (R21+R22 builds, cases, rust-cases, JSONs, logs, SHA)"
+  },
+  "limits": [
+    "R22 temp debug rebuilds; R21 build reused from P31; gate not rerun by verify; attempt1 cli doctor D10 lsp timeout flake per report; R23-R31 not in this unit; R23 committed 57fa1a0d not audited/not closed; C1-C3 residual FP (Rust allow) -> R23; no clean/signoff; no v46; single run/non-fuzz/non-physical"
+  ],
+  "pending": [
+    "R23-R31: add to P32 when closed/gated/backfilled; R23 57fa1a0d currently no backfill; R24-R31 not yet; do not touch WIP/lock",
+    "P32 independent task-90: P32a R22 done; R23-R31 pending",
+    "v45 unchanged (77/OPEN 7); no v46; C+4 frozen/C+5=A; B7 29/40; no release/P0 no waiver/L2"
+  ]
+}

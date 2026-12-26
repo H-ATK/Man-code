@@ -473,3 +473,7 @@ powershell -NoProfile -ExecutionPolicy Bypass -File scripts\install-verify-artif
 ### 5.21bn B8 R1–R21/IR-73..77 证据（2026-12-26 17:5x；task-86；P31 对齐；D219/D220）
 
 - `verify-b8-r1-r21-ir73-77-repro-2026-12-26.{md,json}`、`verify-b8-r1-r21-matrix-raw.json`（171×22=3762/3762）、`verify-b8-r1-r21-rust-results.json`（54=29拒+25允）、`verify-b8-r1..21-r12.json`；raw `Man大文件/b8-r1-r21-verify-2026-12-26/`；`scripts/verify-b8-r1-r21-*`。R1–R5 IR-73..77 候选新 FN 修；R6–R21 边界修；门 21/21/CI 21/21（R8 重跑）；回填 docs-only；P31 复核通过；IR-73..77 待登记/不关闭；v44 不变/不预判 v45；B8 R22 未审未碰；不代签；L2。
+
+### 5.21bo B8 R22 P32a 证据（2026-12-26 18:1x；task-91；P32a 对齐；R23–R31 待）
+
+- `verify-b8-r22-r31-p32-2026-12-26.{md,json}`、`verify-b8-r22-matrix-raw.json`（201/201 + regressions）、`verify-b8-r22-rust-results.json`（12=4拒+8允）、`verify-b8-r22-r12.json`；raw `Man大文件/b8-r22-verify-2026-12-26/`；`scripts/verify-b8-r22-*`。R22 通过（FP 修；C1–C3→R23）；门尝试1 flake→尝试2 1086.1s/1853；CI 51927171521 success；回填 0cc293a6 docs-only；v45 不变/不预判 v46；R23 57fa1a0d 未审；R23–R31 待；不代签；L2。

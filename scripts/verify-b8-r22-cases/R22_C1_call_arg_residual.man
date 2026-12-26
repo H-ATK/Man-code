@@ -1,0 +1,16 @@
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+struct Pair { a: i64, b: i64 }
+struct W22 { r: &mut Pair, s: &mut Pair }
+fn f(a: i64, b: i64) i64 {
+    return a + b
+}
+fn main() i64 {
+    let mut p: Pair = Pair(1i64, 2i64)
+    let mut q: Pair = Pair(3i64, 4i64)
+    let mut w: W22 = W22(&mut p, &mut q)
+    let x: i64 = f(w.r.b, p.b)
+    return x
+}

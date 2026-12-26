@@ -1,0 +1,314 @@
+{
+  "schema": "man-verify-b8-r22-p32a-matrix-raw/v1",
+  "at": "2026-12-26T18:07:43+0800",
+  "builds": {
+    "R21": {
+      "path": "C:\\tmp\\b8-R21-target\\debug\\lanc.exe",
+      "sha256": "004432172e72ddb11dc850bc70f88789c662bc72d19c7aa0e24e6404da74fcb6",
+      "bytes": 8429568
+    },
+    "R22": {
+      "path": "C:\\tmp\\b8-R22-target\\debug\\lanc.exe",
+      "sha256": "160ad801c6b7a913b09050fde83e0dd35d10818d6a152c6636e9a4320ec80990",
+      "bytes": 8432128
+    }
+  },
+  "r22_cases": [
+    {
+      "name": "R22_S6_rhs_p_root_allow",
+      "round": "R22",
+      "kind": "allow_fix",
+      "role": "S6: w.r.b + p.b R21 reject -> R22 allow"
+    },
+    {
+      "name": "R22_S6d_rhs_q_root_allow",
+      "round": "R22",
+      "kind": "allow_fix",
+      "role": "S6d: w.r.b + q.b R21 reject -> R22 allow"
+    },
+    {
+      "name": "R22_S6e_self_rhs_allow",
+      "round": "R22",
+      "kind": "allow",
+      "role": "S6e allow: w.r.b + w.r.b (R21 already allowed)"
+    },
+    {
+      "name": "R22_S6b_other_field_allow",
+      "round": "R22",
+      "kind": "allow",
+      "role": "S6b allow: w.r.b + w.s.b (R21 already allowed)"
+    },
+    {
+      "name": "R22_S7_two_fields_r_allow",
+      "round": "R22",
+      "kind": "allow",
+      "role": "S7 allow: w.r.a + w.r.b"
+    },
+    {
+      "name": "R22_S8_r_a_plus_s_b_allow",
+      "round": "R22",
+      "kind": "allow",
+      "role": "S8 allow: w.r.a + w.s.b"
+    },
+    {
+      "name": "R22_S6g_w_used_later_s_kept",
+      "round": "R22",
+      "kind": "reject_kept",
+      "role": "S6g kept: w.r.b + p.b; let y=w.s.b"
+    },
+    {
+      "name": "R22_S6h_w_used_later_r_kept",
+      "round": "R22",
+      "kind": "reject_kept",
+      "role": "S6h kept: w.r.b + p.b; let y=w.r.a"
+    },
+    {
+      "name": "R22_R1_root_first_kept",
+      "round": "R22",
+      "kind": "reject_kept",
+      "role": "R1 kept: p.b + w.r.b"
+    },
+    {
+      "name": "R22_R2_q_then_s_use_kept",
+      "round": "R22",
+      "kind": "reject_kept",
+      "role": "R2 kept: w.r.b + q.b; let y=w.s.b"
+    },
+    {
+      "name": "R22_C1_call_arg_residual",
+      "round": "R22",
+      "kind": "reject_kept",
+      "role": "C1 residual FP: f(w.r.b,p.b) R22 reject; candidate R23+"
+    },
+    {
+      "name": "R22_C2_tuple_residual",
+      "round": "R22",
+      "kind": "reject_kept",
+      "role": "C2 residual FP: (w.r.b,p.b) R22 reject; candidate R23+"
+    },
+    {
+      "name": "R22_C3_array_residual",
+      "round": "R22",
+      "kind": "reject_kept",
+      "role": "C3 residual FP: [w.r.b,p.b] R22 reject; candidate R23+"
+    },
+    {
+      "name": "R22_C4_assign_binary_allow",
+      "round": "R22",
+      "kind": "allow_fix",
+      "role": "C4: z = w.r.b + p.b R21 reject -> R22 allow (doc C4 允; P32a 8-probe set did not include C4)"
+    },
+    {
+      "name": "R22_C5_vec_push_allow",
+      "round": "R22",
+      "kind": "allow",
+      "role": "C5 allow: vec_push(v,w.r.b); p.b"
+    }
+  ],
+  "r22_matrix": {
+    "R21": {
+      "R22_S6_rhs_p_root_allow": {
+        "rc": 1,
+        "actual": "reject",
+        "eb": true,
+        "first": "error[E-BORROW-CONFLICT]: 无法读取 `p.b`：它正被 `&mut p` 借用"
+      },
+      "R22_S6d_rhs_q_root_allow": {
+        "rc": 1,
+        "actual": "reject",
+        "eb": true,
+        "first": "error[E-BORROW-CONFLICT]: 无法读取 `q.b`：它正被 `&mut q` 借用"
+      },
+      "R22_S6e_self_rhs_allow": {
+        "rc": 0,
+        "actual": "allow",
+        "eb": false,
+        "first": ""
+      },
+      "R22_S6b_other_field_allow": {
+        "rc": 0,
+        "actual": "allow",
+        "eb": false,
+        "first": ""
+      },
+      "R22_S7_two_fields_r_allow": {
+        "rc": 0,
+        "actual": "allow",
+        "eb": false,
+        "first": ""
+      },
+      "R22_S8_r_a_plus_s_b_allow": {
+        "rc": 0,
+        "actual": "allow",
+        "eb": false,
+        "first": ""
+      },
+      "R22_S6g_w_used_later_s_kept": {
+        "rc": 1,
+        "actual": "reject",
+        "eb": true,
+        "first": "error[E-BORROW-CONFLICT]: 无法读取 `p.b`：它正被 `&mut p` 借用"
+      },
+      "R22_S6h_w_used_later_r_kept": {
+        "rc": 1,
+        "actual": "reject",
+        "eb": true,
+        "first": "error[E-BORROW-CONFLICT]: 无法读取 `p.b`：它正被 `&mut p` 借用"
+      },
+      "R22_R1_root_first_kept": {
+        "rc": 1,
+        "actual": "reject",
+        "eb": true,
+        "first": "error[E-BORROW-CONFLICT]: 无法读取 `p.b`：它正被 `&mut p` 借用"
+      },
+      "R22_R2_q_then_s_use_kept": {
+        "rc": 1,
+        "actual": "reject",
+        "eb": true,
+        "first": "error[E-BORROW-CONFLICT]: 无法读取 `q.b`：它正被 `&mut q` 借用"
+      },
+      "R22_C1_call_arg_residual": {
+        "rc": 1,
+        "actual": "reject",
+        "eb": true,
+        "first": "error[E-BORROW-CONFLICT]: 无法读取 `p.b`：它正被 `&mut p` 借用"
+      },
+      "R22_C2_tuple_residual": {
+        "rc": 1,
+        "actual": "reject",
+        "eb": true,
+        "first": "error[E-BORROW-CONFLICT]: 无法读取 `p.b`：它正被 `&mut p` 借用"
+      },
+      "R22_C3_array_residual": {
+        "rc": 1,
+        "actual": "reject",
+        "eb": true,
+        "first": "error[E-BORROW-CONFLICT]: 无法读取 `p.b`：它正被 `&mut p` 借用"
+      },
+      "R22_C4_assign_binary_allow": {
+        "rc": 1,
+        "actual": "reject",
+        "eb": true,
+        "first": "error[E-BORROW-CONFLICT]: 无法读取 `p.b`：它正被 `&mut p` 借用"
+      },
+      "R22_C5_vec_push_allow": {
+        "rc": 0,
+        "actual": "allow",
+        "eb": false,
+        "first": ""
+      }
+    },
+    "R22": {
+      "R22_S6_rhs_p_root_allow": {
+        "rc": 0,
+        "actual": "allow",
+        "eb": false,
+        "first": ""
+      },
+      "R22_S6d_rhs_q_root_allow": {
+        "rc": 0,
+        "actual": "allow",
+        "eb": false,
+        "first": ""
+      },
+      "R22_S6e_self_rhs_allow": {
+        "rc": 0,
+        "actual": "allow",
+        "eb": false,
+        "first": ""
+      },
+      "R22_S6b_other_field_allow": {
+        "rc": 0,
+        "actual": "allow",
+        "eb": false,
+        "first": ""
+      },
+      "R22_S7_two_fields_r_allow": {
+        "rc": 0,
+        "actual": "allow",
+        "eb": false,
+        "first": ""
+      },
+      "R22_S8_r_a_plus_s_b_allow": {
+        "rc": 0,
+        "actual": "allow",
+        "eb": false,
+        "first": ""
+      },
+      "R22_S6g_w_used_later_s_kept": {
+        "rc": 1,
+        "actual": "reject",
+        "eb": true,
+        "first": "error[E-BORROW-CONFLICT]: 无法读取 `p.b`：它正被 `&mut p` 借用"
+      },
+      "R22_S6h_w_used_later_r_kept": {
+        "rc": 1,
+        "actual": "reject",
+        "eb": true,
+        "first": "error[E-BORROW-CONFLICT]: 无法读取 `p.b`：它正被 `&mut p` 借用"
+      },
+      "R22_R1_root_first_kept": {
+        "rc": 1,
+        "actual": "reject",
+        "eb": true,
+        "first": "error[E-BORROW-CONFLICT]: 无法读取 `p.b`：它正被 `&mut p` 借用"
+      },
+      "R22_R2_q_then_s_use_kept": {
+        "rc": 1,
+        "actual": "reject",
+        "eb": true,
+        "first": "error[E-BORROW-CONFLICT]: 无法读取 `q.b`：它正被 `&mut q` 借用"
+      },
+      "R22_C1_call_arg_residual": {
+        "rc": 1,
+        "actual": "reject",
+        "eb": true,
+        "first": "error[E-BORROW-CONFLICT]: 无法读取 `p.b`：它正被 `&mut p` 借用"
+      },
+      "R22_C2_tuple_residual": {
+        "rc": 1,
+        "actual": "reject",
+        "eb": true,
+        "first": "error[E-BORROW-CONFLICT]: 无法读取 `p.b`：它正被 `&mut p` 借用"
+      },
+      "R22_C3_array_residual": {
+        "rc": 1,
+        "actual": "reject",
+        "eb": true,
+        "first": "error[E-BORROW-CONFLICT]: 无法读取 `p.b`：它正被 `&mut p` 借用"
+      },
+      "R22_C4_assign_binary_allow": {
+        "rc": 0,
+        "actual": "allow",
+        "eb": false,
+        "first": ""
+      },
+      "R22_C5_vec_push_allow": {
+        "rc": 0,
+        "actual": "allow",
+        "eb": false,
+        "first": ""
+      }
+    }
+  },
+  "b8_171_r21_vs_r22": {
+    "diffs": [
+      {
+        "case": "R21_S6_residual_fp_kept",
+        "R21": "reject",
+        "R22": "allow",
+        "eb21": true,
+        "eb22": false,
+        "first22": ""
+      }
+    ],
+    "note": "expected only R21_S6 (R21 reject -> R22 allow)"
+  },
+  "b7_175_r21_vs_r22": {
+    "diffs": [],
+    "note": "expected 0 diff"
+  },
+  "checks_passed": 201,
+  "checks_total": 201,
+  "violations": []
+}
