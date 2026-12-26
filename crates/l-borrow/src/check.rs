@@ -2654,7 +2654,118 @@ fn check_fn(f: &MirFn, fns: &[MirFn], types: &TypeTable, diags: &mut Vec<Diagnos
     // 扫描期按推入/弹出栈跟踪容器元素基：`vec_pop_roots[(bi,si)] = (容器, 被弹出元素基列表)`；`vec_remove` 取全部栈基。
     // 仅直线/入口块（非直线/循环清栈，保守不建）；聚合元素（Vec<WR>）不追（R5 候选）；`vec_push` 的 `&mut` 值基来自 `ref_bases`。
     let mut vec_pop_roots: HashMap<(usize, usize), (u32, Vec<RefBase>)> = HashMap::new();
+    let mut scan_deref_base: HashMap<(usize, usize), (u32, Option<RefBase>)> = HashMap::new();
     {
+        // B8-R6：**引用局部重赋值前的程序点基**（`r=&mut z1; q=&mut *r; r=&mut z2`——q 应挂 z1 而非最终 z2；
+        // G1 旧 FP）。顺序扫描维护每个 ref 局部当前基；`&mut *r`/`&*r` 语句记录快照 `scan_deref_base`；
+        // 非直线块赋值/分支 → 置 None（回退既有 ref_bases/多候选保守路径）。
+        {
+            let mut cur_base: HashMap<u32, Option<RefBase>> = HashMap::new();
+            for prm in &f.params {
+                let pl = prm.0;
+                if let Some(l) = f.locals.get(pl as usize) {
+                    if let l_types::TyData::Ref { mutable, .. } = types.data(l.ty) {
+                        cur_base.insert(
+                            pl,
+                            Some(RefBase {
+                                root: pl,
+                                path: Vec::new(),
+                                ancestors: Vec::new(),
+                                base_mut: *mutable,
+                            }),
+                        );
+                    }
+                }
+            }
+            for (bi, block) in f.blocks.iter().enumerate() {
+                let straight = bi == 0 || straight_blocks.contains(&bi);
+                for (si, stmt) in block.stmts.iter().enumerate() {
+                    let Statement::Assign { place, value } = stmt else {
+                        continue;
+                    };
+                    if let Rvalue::Ref {
+                        place: rp, mutable, ..
+                    } = value
+                    {
+                        let rp_is_ref_local = f.locals.get(rp.local.0 as usize).is_some_and(|l| {
+                            matches!(types.data(l.ty), l_types::TyData::Ref { .. })
+                        });
+                        if straight
+                            && rp_is_ref_local
+                            && matches!(rp.projections.first(), Some(Projection::Deref { .. }))
+                        {
+                            if let Some(Some(b)) = cur_base.get(&rp.local.0).cloned() {
+                                scan_deref_base.insert((bi, si), (rp.local.0, Some(b)));
+                            }
+                        }
+                        if place.projections.is_empty() {
+                            let tgt = place.local.0;
+                            let tgt_is_ref = f.locals.get(tgt as usize).is_some_and(|l| {
+                                matches!(types.data(l.ty), l_types::TyData::Ref { .. })
+                            });
+                            if tgt_is_ref {
+                                let base = if !straight {
+                                    None
+                                } else if rp.projections.is_empty() {
+                                    // 直接取某局部地址：`&mut z1` → root=z1；`r = &mut r0`（r0 为引用局部）→ r 指向 r0 本身
+                                    //（不是 r0 的基！`&mut **r`/`&mut ***r2` 需保留中间引用层，R20：祖先含 r0）→ root=rp.local/[]。
+                                    Some(RefBase {
+                                        root: rp.local.0,
+                                        path: Vec::new(),
+                                        ancestors: Vec::new(),
+                                        base_mut: *mutable,
+                                    })
+                                } else {
+                                    // 经解引用链（`r2 = &mut *r`）：按 cur_base 逐层解析（最多 6 层）。
+                                    let mut cur = rp.local.0;
+                                    let mut cpath: Vec<Segment> =
+                                        rp.projections.iter().map(seg_of).collect();
+                                    let mut anc: Vec<u32> = Vec::new();
+                                    let mut res: Option<RefBase> = None;
+                                    let mut guard = 0usize;
+                                    while matches!(cpath.first(), Some(Segment::Deref)) && guard < 6
+                                    {
+                                        let Some(Some(rb)) = cur_base.get(&cur).cloned() else {
+                                            break;
+                                        };
+                                        anc.push(cur);
+                                        anc.extend(rb.ancestors.iter().copied());
+                                        let rest: Vec<Segment> = cpath[1..].to_vec();
+                                        let mut bp = rb.path.clone();
+                                        bp.extend(rest);
+                                        res = Some(RefBase {
+                                            root: rb.root,
+                                            path: bp.clone(),
+                                            ancestors: anc.clone(),
+                                            base_mut: rb.base_mut || *mutable,
+                                        });
+                                        let nr = f.locals.get(rb.root as usize).is_some_and(|l| {
+                                            matches!(types.data(l.ty), l_types::TyData::Ref { .. })
+                                        });
+                                        if nr && matches!(bp.first(), Some(Segment::Deref)) {
+                                            cur = rb.root;
+                                            cpath = bp;
+                                            guard += 1;
+                                            continue;
+                                        }
+                                        break;
+                                    }
+                                    res
+                                };
+                                cur_base.insert(tgt, base);
+                            }
+                        }
+                    } else if place.projections.is_empty() {
+                        let tgt = place.local.0;
+                        if f.locals.get(tgt as usize).is_some_and(|l| {
+                            matches!(types.data(l.ty), l_types::TyData::Ref { .. })
+                        }) {
+                            cur_base.insert(tgt, None);
+                        }
+                    }
+                }
+            }
+        }
         // B8-R5：**含 &mut 的聚合元素**（`Vec<WR>`/`Vec<WR2>`）——聚合构造根表（`WR(&mut z1)` → [z1]；`WR2` → [z1,z2]；
         // 字段 ref 基来自 `ref_bases`，内层聚合递归）。`vec_push(v, WR(&mut z1))` 的聚合临时/局部据此压栈，pop/remove 取出后为 w 建根事实。
         let mut agg_roots_scan: HashMap<u32, Vec<u32>> = HashMap::new();
@@ -2956,8 +3067,22 @@ fn check_fn(f: &MirFn, fns: &[MirFn], types: &TypeTable, diags: &mut Vec<Diagnos
                         let mut cur_path = b.path.clone();
                         let mut a: Vec<u32> = Vec::new();
                         let mut bm = false;
+                        let mut first_layer = true;
                         while matches!(cur_path.first(), Some(Segment::Deref)) {
-                            let Some(Some(rb)) = ref_bases.get(&cur_root).cloned() else {
+                            let snap = if first_layer {
+                                scan_deref_base
+                                    .get(&(bi, si))
+                                    .filter(|(r, _)| *r == cur_root)
+                                    .and_then(|(_, ob)| ob.clone())
+                            } else {
+                                None
+                            };
+                            first_layer = false;
+                            let rb_opt = match snap {
+                                Some(rb) => Some(rb),
+                                None => ref_bases.get(&cur_root).cloned().flatten(),
+                            };
+                            let Some(rb) = rb_opt else {
                                 if a.is_empty() && cur_path.len() == 1 {
                                     if let Some(cands) = ref_candidates.get(&cur_root).cloned() {
                                         if !cands.is_empty() {
@@ -5597,8 +5722,15 @@ fn check_write_place(
             matches!(p, Projection::Field { ty, .. }
                 if matches!(types.data(*ty), l_types::TyData::Vec(_)))
         });
+    // B8-R6：**祖先冲突仅针对 Vec 容器写/整体替换**——整聚合（非 Vec，如 `w=WR(&mut z2)`、`o=O(..)`、`WR2`、元组）
+    // 重赋值不使 `q=&mut *w.r` 悬垂（q 指向 z1；旧 WR 被 drop），Rust 允（g2/g2o/k8/t1）；Vec 整体/字段替换仍拒
+    //（v1/v2/ov1：drop 旧缓冲区 → E0506）。`place.projections.is_empty()` 仅当局部类型含 Vec 才算容器写。
+    let local_whole_has_vec = place.projections.is_empty()
+        && f.locals
+            .get(place.local.0 as usize)
+            .is_some_and(|l| ty_contains_vec(types, l.ty, 0));
     let container_write =
-        place.projections.is_empty() || target_has_vec || (any_index && field_vec_before_index);
+        local_whole_has_vec || target_has_vec || (any_index && field_vec_before_index);
     let existing = existing.or_else(|| {
         if !container_write {
             return None;

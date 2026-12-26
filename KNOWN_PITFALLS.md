@@ -159,6 +159,14 @@
 - **回归**：`crates/lanc/tests/const_array_len.rs`（17 负例）、`crates/lanc/tests/const_len_expr.rs`（表达式正例 + 22 负例）、`l-types` 单测、`const_eval_ops.rs`/`const_eval_float_cast.rs`（共享语义）、`grammar_contract`（G-S-27..30）。
 - **证据**：`docs/l9.5/gl-11a-const-array-len-2026-12-19.md`、`docs/l9.5/gl-11a-const-len-expr-2026-12-19.md`、21 §253/§254。
 
+## P-229（B8-R6，R3/R5 边界收口——FP 修复；不新增 P0/IR）：重赋值旧借结束语义（局部引用重赋值 / 整聚合重赋值）
+- **缺陷（FP；Rust 允）**：G1 `r=&mut z1; q=&mut *r; r=&mut z2; *q=7`、G2 `w=WR(&mut z1); q=&mut *w.r; w=WR(&mut z2); *q=7`、K8 `WR2` 整重赋值、G2o 嵌套 `O(WR)`、T1 元组、G1d `*r=7; *q=8` 旧 exit 1（FP）：R3/R5 已记边界；根因：① `&mut *r` 用 `ref_bases[r]` 最终基（z2）→ q 挂 z2 与 `r=&mut z2` 假冲突；② `check_write_place` 祖先回退对 `place.projections.is_empty()` 无条件生效（本意仅 Vec 容器写）→ 整聚合 WR 重赋值被 q（ancestors=[w]）误拦。
+- **修**：① `scan_deref_base` 顺序扫描引用局部当前基（`r=&mut z1`→z1；`r=&mut r0`→**r0 本身**保留中间层；`r2=&mut *r` 逐层解；非直线/分支→None）；`&mut *r` 事实首层用程序点快照（q 挂 z1；G1/G1b/G1d；R20 双链保持拒）；② `container_write` 仅 Vec 容器写/整体替换（`place 空且局部含 Vec || target_has_vec || Index 前字段含 Vec`）；整聚合（非 Vec：WR/O/WR2/元组）重赋值允（G2/G2o/K8/T1）；Vec 整体/字段替换仍拒（V1/V2）。
+- **保持（Rust 拒）**：G1b `r=&mut z2; z1=5; *q=7`；G2z `w=WR(&mut z2); z1=5; *q=7`；V1 `v=vec_new()`；V2 `s.v=vec_new()`；H4（R3）；R20 双引链。
+- **坑**：① `r=&mut r0` 不能解成 r0 的基（否则 `**r` 祖先丢 r0 → R20 回归；首版曾致 `b6r20_write_double_while_q` + method_receiver 回归，已修）；② `container_write` 原 `place.projections.is_empty()` 过宽（整 WR 重赋值被祖先规则误拦）；③ 仅当局部类型含 Vec 才算 Vec 整体写；④ 非直线/分支仍保守多候选（条件写 FP 保留）；⑤ 计数：borrow 104→105、tests 1837、snapshot 1841/6/1835/1837、B2 105、manifest 1837。
+- **测试**：`reassign_old_borrow_ended_allowed`（4 允+4 拒：G1/G1d/G2/K8；G1b/G2z/V1/V2）；borrow 105/105；method_receiver 9/9；nll_driver 3/3；closure_owned_capture 7/7；checks 406/0/1；17 套件全绿；R-12 11/11（sha `5C5F1285…`）；示例 19 正确；clippy 通过；evidence OK。
+- **位置**：`crates/l-borrow/src/check.rs`（scan_deref_base + ref-chain 首层快照；container_write Vec-only）；`crates/lanc/tests/borrow_soundness.rs`；证据 `docs/l9.5/b8-r6-reassign-old-borrow-ended-2026-12-26.md`；21 §464；B8 台账 R6。**R6 为 R3/R5 边界收口（FP 修复；不新增 P0/IR）**；IR-68..77 候选；IR-63..67 CLOSED_BY_REVIEW（P29 `bfd6d234`；D214）；v43 67/OPEN 7（P0 3；P2 4）；closed 52；FIXED 4/PARTIAL 4；P0 29/26 闭；B8 6/40；R24–R28 批待 P30；不进 C+4。
+
 ## P-228（B8-R5，新 P0 候选/IR-77 候选）：聚合元素（`Vec<WR>`/`Vec<WR2>`）pop/remove 取出的含 `&mut` 聚合未建事实
 - **缺陷（FN；rustc E0506）**：P1 `v.push(WR(&mut z1)); let w:WR=vec_pop(v); z1=5; *w.r=7`、P4 pop 后 `q=&mut *w.r; z1=5`、P5 `Vec<WR2>` pop 后 z2=5、P6 先存局部 w0 再 push/pop、P7 `vec_remove(v,0)` 取 WR 后 z1=5 旧允；根因：R4 只追 `Vec<&mut T>` 引用元素；聚合值 push 无 ref_bases → 栈清空；pop 后 w 无根事实；`&mut *w.r` 无 holder_base 不能改挂根。
 - **修**：① `agg_roots_scan`（含 &mut 非 Vec 聚合构造根表；VecPush 聚合值回退）；② `q_tracked` 扩到含 &mut 非 Vec 聚合 → `vec_pop_roots` 记录；为 w 建 holder=w 根事实（多根多条）；`holder_base[w]` 单根=基/多根=歧义；③ `agg_pop_base` 预计算 + R26 重借用解析回退 → `&mut *w.r` 改挂根 z1 + 祖先 [w]（P4 拒）。
@@ -182,6 +190,7 @@
 - **修**：字段重赋值（`place` 全字段投影且 `place_ty_of == &mut 引用`）杀旧事实前记 `stale_field_roots (owner, old_root, pos)`；运行期循环后求 owner 最后使用 `last`；窗口 `(pos,last]` 内 old_root 出现 uses/defs → 拒；`last==pos` 放行（H1/H3）。旧事实仍按原逻辑杀（不干扰 `*w.r` 解析）。
 - **保持/允许**：H1 `w.r=&mut z2; z1=5`（w 未再用）；H2 `w.r=&mut z2; *w.r=7; z1=5`；H3 `z2=5; z1=5`；H5 `q=&mut *w.r; w.r=&mut z2; *q=7`；J5 嵌套；J3 重赋值前写根（既有拒）；J6 同根（既有拒）。
 - **对照/未修**：局部 `r=&mut z2` 重赋值（m1）与整聚合 `w=WR(&mut z2)`（g2）Rust 允、Man 仍保守拒（G1/G2 旧 FP；R4 候选）；聚合/Vec 字段整值替换（`sa.v=sb.v`/`s.a=WR(..)`）旧根结束（Rust 亦结束）→ 不记（首版曾导致 R12 combo FP，已加「仅 &mut 引用字段」限制修复）。
+- **B8-R6 已修（R3/R5 边界收口；FP 修复；不新增 IR）**：G1 `r=&mut z1; q=&mut *r; r=&mut z2; *q=7`、G2 `w=WR(&mut z1); q=&mut *w.r; w=WR(&mut z2); *q=7`（及 K8/G2o/T1）→ **允**（Rust 允）；G1b/G2z/V1/V2 保持拒；详见 P-229/`b8-r6-reassign-old-borrow-ended-2026-12-26.md`。
 - **坑**：① 只在字段类型 &mut 引用时记 stale；② stale 检查放运行期循环**之后**（记录发生在循环内）；③ 旧事实仍杀，避免 `*w.r` 被旧根干扰；④ 窗口 owner 最后使用按 `stmt_use_def` uses（`*w.r`/`w.r=` 都算）；⑤ 计数：borrow 101→102、tests 1834、snapshot 1838/6/1832/1834、B2 102、manifest 1834。
 - **测试**：`reassigned_mut_field_old_root_borrow_rejected`（4 拒+4 允：F1/J1/J4/J7；H1/H2/H3/H5）；borrow 102/102；method_receiver 9/9；nll_driver 3/3；closure_owned_capture 7/7；checks 406/0/1；17 套件全绿；R-12 11/11（sha `207724D7…`）；示例 19 正确；clippy 通过；evidence OK。
 - **位置**：`crates/l-borrow/src/check.rs`（字段重赋值杀旧前记 stale + 运行期后窗口检查）；`crates/lanc/tests/borrow_soundness.rs`；证据 `docs/l9.5/ir-75-r3-reassigned-mut-field-old-root-2026-12-26.md`；21 §461；B8 台账 R3。**IR-75 候选（B8-R3；`ef06a329` 门 794.0s/1834/CI `51869639375` success/回填；待 Lead 登记/P30）**；IR-68..74 候选；IR-63..67 CLOSED_BY_REVIEW（P29 `bfd6d234`；D214）；v43 67/OPEN 7（P0 3；P2 4）；closed 52；FIXED 4/PARTIAL 4；P0 29/26 闭；B8 3/40；R24–R28 批待 P30；不进 C+4。

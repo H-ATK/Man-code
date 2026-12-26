@@ -15,7 +15,8 @@
 | B8-R3 | 2026-12-26 | **新 P0 候选 IR-75：重赋值 `&mut` 引用字段后旧根借用未随聚合存活（F1/J1/J4/J7/J8）**；`stale_field_roots` + owner 最后使用窗口；G1/G2 旧 FP 未修（R4 候选）；borrow 101→**102**；测试 1834；**门尝试1 通过 `08:16:56–08:30:13`（794.0s；1834/0/6/146；QEMU 8/8；PASSED；evidence OK；孤儿 0；TOTAL 34/34；开跑 `ef06a329`；门期间无提交）**；**CI `51869639375` success（4/4；仅 ci）** | 见证据；**门绿/CI success；R3 回填** | ✅ 门绿/CI success | `ef06a329`（门/CI/回填同提交） |
 | B8-R4 | 2026-12-26 | **新 P0 候选 IR-76：`vec_pop`/`vec_remove`/`vec_swap_remove` 取出的 `&mut` 元素未建事实（L1/L5/L7/L9/M1/M3/M5）**；容器元素栈 + pop 事实 + 运行期释放旧事实；聚合 pop 不追（R5 候选）；borrow 102→**103**；测试 1835；**门尝试1 通过 `08:40:12–08:55:09`（893.7s；1835/0/6/146；QEMU 8/8；PASSED；evidence OK；孤儿 0；TOTAL 34/34；开跑 `b46e6ca6`；门期间无提交）**；**CI `51872227585` success（4/4；仅 ci）** | 见证据；**门绿/CI success；R4 回填** | ✅ 门绿/CI success | `b46e6ca6`（门/CI/回填同提交） |
 | B8-R5 | 2026-12-26 | **新 P0 候选 IR-77：聚合元素（`Vec<WR>`/`Vec<WR2>`）pop/remove 取出的含 &mut 聚合未建事实（P1/P4/P5/P6/P7）**；`agg_roots_scan` + pop 聚合事实 + `agg_pop_base`/holder_base；borrow 103→**104**；测试 1836；**门尝试1 通过 `09:03:37–09:19:12`（931.7s；1836/0/6/146；QEMU 8/8；PASSED；evidence OK；孤儿 0；TOTAL 34/34；开跑 `7688170a`；门期间无提交）**；**CI `51874835028` success（4/4；仅 ci）** | 见证据；**门绿/CI success；R5 回填** | ✅ 门绿/CI success | `7688170a`（门/CI/回填同提交） |
-| B8-R6–R40 | — | 待续 | — | — | — |
+| B8-R6 | 2026-12-26 | **R3/R5 边界收口（FP 修复；不新增 IR）：重赋值旧借结束（G1/G2/K8/G2o/T1 允；G1b/G2z/V1/V2 拒）**；`scan_deref_base` + ref-chain 首层快照 + `container_write` Vec-only；borrow 104→**105**；测试 1837；**门/CI 待回填** | 见证据；全量门（回填） | ⏳ 门中/待回填 | 待提交 |
+| B8-R7–R40 | — | 待续 | — | — | — |
 
 ## 接续（B7 尾声 → B8）
 - B7-R29 收口：`8275d8d7` + 回填 `2acacf4b`；R29 = R27/IR-71 近似修正（间接/闭包形参种类 FP 修复；不新增 IR）；R30 候选 = R1 `two(a,a)` / P16 `f(a,a)`（`&mut` 引用参数多实参别名 FN）→ **B8-R1 主题**。
@@ -67,3 +68,11 @@
 - **文档/证据**：`ir-77-r5-vec-pop-aggregate-mut-elem-2026-12-26.md`、P-228、21 §463、B8 台账 R5、17/三环 B8-R5、HANDOFF、manifest、B2 同步。
 - **全量门/CI**：**通过：尝试1 `09:03:37–09:19:12`（931.7s ≈15.5min；exit 0；1836 passed / 0 failed / 6 ignored / 146 行；QEMU 8/8 PASS；TOTAL 34 passed / 0 failed；`QUALITY GATE PASSED`；`EVIDENCE COUNTS OK`；docs Step PASS（warn=2）；孤儿 0）**；开跑 HEAD `7688170a`；门期间无提交（HEAD 恒定）；B8-R5 只跑 CI。
 - **CI**：**`7688170a` CI run `51874835028` = completed/success（4/4：linux-full、windows-latest、ubuntu-24.04-arm、ubuntu-latest；仅 `ci`）**；release 未触发；**B8-R5 CI/回填完成**；**B8-R5 未 clean/未独立复核**；R6 待。
+
+## B8-R6（2026-12-26，B8 第六轮）— R3/R5 边界收口（FP 修复；不新增 P0/IR）：重赋值旧借结束语义（局部引用重赋值 / 整聚合重赋值）
+- **触发**：B8-R5 `7688170a` 代码；R3/R5 边界 G1 `r=&mut z1; q=&mut *r; r=&mut z2; *q=7`、G2 `w=WR(&mut z1); q=&mut *w.r; w=WR(&mut z2); *q=7`、K8 `WR2`、G2o 嵌套 `O(WR)`、T1 元组、G1d `*r=7; *q=8` 旧 exit 1（FP；Rust 允）；根因：`&mut *r` 用最终基 z2；`check_write_place` 祖先回退对空投影无条件生效（本意仅 Vec 容器写）。
+- **修**：`scan_deref_base` 顺序扫描引用局部当前基（`r=&mut z1`→z1；`r=&mut r0`→r0 本身保留中间层；`r2=&mut *r` 逐层解；非直线/分支→None）；`&mut *r` 事实首层用快照；`container_write` 仅 Vec 容器写/整体替换（`place 空且局部含 Vec || target_has_vec || Index 前字段含 Vec`）；整聚合（非 Vec）重赋值允；Vec 整体/字段替换仍拒。
+- **验证**：新测试 `reassign_old_borrow_ended_allowed`（4 允+4 拒：G1/G1d/G2/K8；G1b/G2z/V1/V2）；`borrow_soundness` **105/105**（104→105）；method_receiver 9/9；nll_driver 3/3；closure_owned_capture 7/7；`checks` 406/0/1；17 套件全绿；R-12 **11/11**（sha `5C5F1285…`）；示例 19 正确；总测试 **1837**；checks 406 不变；clippy 通过；evidence OK（B2 105/checks 406）。
+- **状态**：**R6 为 R3/R5 边界收口（FP 修复；不新增 P0/IR）**；**IR-68/69/70/71/72/73/74/75/76/77 候选**；B7 归档 29/40；B8 6/40=15%；R24–R28 批待 P30；**IR-63..67 CLOSED_BY_REVIEW（P29 `bfd6d234`；D214）；v43 67/OPEN 7（P0 3；P2 4）；closed 52；FIXED 4/PARTIAL 4；P0 29/26 闭**；D178 C+4 冻结；B7-R1..R29/B8-R1..R6 不进 C+4；D179/D180；R20 HOLD；GAP-03/GL-11c/GAP-07/25 仍 OPEN；不预判 v44；无发布；L2；B8-R6 未独立复核；**条件/分支重赋值 FP 保留；Vec 重赋值仍拒**。
+- **文档/证据**：`b8-r6-reassign-old-borrow-ended-2026-12-26.md`、P-229、P-226 交叉、21 §464、B8 台账 R6、17/三环 B8-R6、HANDOFF、manifest、B2 同步。
+- **全量门/CI**：（回填）。

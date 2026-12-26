@@ -4834,3 +4834,84 @@ fn vec_pop_remove_aggregate_mut_elem_rejected() {
         &format!("{st}fn main() i64 {{\n    let mut z1: i64 = 3i64\n    let mut v: Vec<WR> = vec_new()\n    vec_push(v, WR(&mut z1))\n    let w: WR = vec_pop(v)\n    z1 = 5i64\n    return 0\n}}\n"),
     );
 }
+
+// ---------------------------------------------------------------- B8-R6：重赋值旧借结束语义（局部引用重赋值 / 整聚合重赋值 → 旧借随旧值结束；FP 修复）
+/// B8-R6（B8 第六轮；B8-R5 `7688170a` 代码；rustc 1.100.1 对照）：R3/R5 边界——**局部引用重赋值**与**整聚合（非 Vec）重赋值**
+/// 后旧借随旧值结束（Rust 允），Man 旧保守多基/祖先规则误报（G1/G2 旧 FP）：
+/// - G1 `r=&mut z1; q=&mut *r; r=&mut z2; *q=7` → 旧 exit 1（FP；Rust 允：q 仍指向 z1）；
+/// - G2 `w=WR(&mut z1); q=&mut *w.r; w=WR(&mut z2); *q=7` → 旧 exit 1（FP；`无法写入 w`；Rust 允：q 仍指向 z1）；
+/// - K8 `WR2` 整聚合重赋值 + q；G2o 嵌套 `O(WR)` 整聚合重赋值；T1 元组重赋值；G1d `*r=7; *q=8` 两借均用 → 均应允。
+///
+/// 修（`check.rs`）：① `scan_deref_base` 顺序扫描引用局部当前基（`r=&mut z1` → z1；`r=&mut r0` → **r0 本身** 保留中间层；
+/// 非直线/分支 → None 回退保守多候选）；`&mut *r` 事实构建首层用该程序点快照（q 挂 z1，不挂最终 z2；G1/G1b/G1d）；
+/// ② `check_write_place` 祖先冲突回退仅对 **Vec 容器写/整体替换** 生效（`local_whole_has_vec || target_has_vec || 字段 Vec 下标`）：
+/// 整聚合（非 Vec：WR/O/WR2/元组）重赋值不使 `q=&mut *w.r` 悬垂（旧 WR 被 drop；q 指向 z1）→ 允（G2/G2o/K8/T1）；
+/// Vec 整体/字段替换仍拒（V1 `v=vec_new()`、V2 `s.v=vec_new()`；drop 旧缓冲区 → E0506）。
+///
+/// 保持（Rust 拒）：G1b `r=&mut z2; z1=5; *q=7`（旧根 z1 写）；G2z `w=WR(&mut z2); z1=5; *q=7`；V1/V2；H4（R3）；R20 双引用链
+/// (`**r=5` while q) 保持拒；H5（R3 `q; w.r=&mut z2; *q=7`）允。
+///
+/// 边界：非直线/分支重赋值仍回退既有保守多候选（条件写 FP 保留）；仅整体写（非 Vec 聚合）；Vec 元素借用祖先规则保留；
+/// 聚合含 Vec（`O{ v: Vec<..> }` 整替换）仍拒。
+#[test]
+fn reassign_old_borrow_ended_allowed() {
+    let rej = |name: &str, src: &str, needle: &str| {
+        let s = format!("{HEADER}\n{src}");
+        let (ok, err) = check(name, &s);
+        assert!(!ok, "[{name}] 应被拒绝：\n{s}");
+        assert!(
+            err.contains("E-BORROW-CONFLICT") && err.contains(needle),
+            "[{name}] 应含 E-BORROW-CONFLICT/{needle}：{err}"
+        );
+    };
+    let acc = |name: &str, src: &str| {
+        let s = format!("{HEADER}\n{src}");
+        let (ok, err) = check(name, &s);
+        assert!(ok, "[{name}] 不应被拒绝：{err}\n{s}");
+    };
+    let st = "struct WR {\n    r: &mut i64\n}\nstruct O {\n    w: WR\n}\nstruct WR2 {\n    a: &mut i64,\n    b: &mut i64\n}\nstruct SV {\n    v: Vec<&mut i64>\n}\n";
+    // G1：局部引用重赋值 + q；*q 写（q 仍指 z1）→ 允
+    acc(
+        "b8r6_local_ref_reassign_while_reborrow_allowed",
+        &format!("{st}fn main() i64 {{\n    let mut z1: i64 = 3i64\n    let mut z2: i64 = 4i64\n    let mut r: &mut i64 = &mut z1\n    let q: &mut i64 = &mut *r\n    r = &mut z2\n    *q = 7i64\n    return 0\n}}\n"),
+    );
+    // G1d：重赋值后 *r=7（z2）与 *q=8（z1）两借均用 → 允
+    acc(
+        "b8r6_local_ref_reassign_use_both_allowed",
+        &format!("{st}fn main() i64 {{\n    let mut z1: i64 = 3i64\n    let mut z2: i64 = 4i64\n    let mut r: &mut i64 = &mut z1\n    let q: &mut i64 = &mut *r\n    r = &mut z2\n    *r = 7i64\n    *q = 8i64\n    return 0\n}}\n"),
+    );
+    // G2：整 WR 重赋值 + q；*q 写（q 仍指 z1）→ 允
+    acc(
+        "b8r6_whole_wr_reassign_while_reborrow_allowed",
+        &format!("{st}fn main() i64 {{\n    let mut z1: i64 = 3i64\n    let mut z2: i64 = 4i64\n    let mut w: WR = WR(&mut z1)\n    let q: &mut i64 = &mut *w.r\n    w = WR(&mut z2)\n    *q = 7i64\n    return 0\n}}\n"),
+    );
+    // K8：WR2 整聚合重赋值 + q；*q 写 → 允
+    acc(
+        "b8r6_wr2_whole_reassign_allowed",
+        &format!("{st}fn main() i64 {{\n    let mut z1: i64 = 3i64\n    let mut z2: i64 = 4i64\n    let mut z3: i64 = 5i64\n    let mut z4: i64 = 6i64\n    let mut w: WR2 = WR2(&mut z1, &mut z2)\n    let q: &mut i64 = &mut *w.a\n    w = WR2(&mut z3, &mut z4)\n    *q = 7i64\n    return 0\n}}\n"),
+    );
+    // G1b：重赋值后写旧根 z1（q 仍活着）→ 拒
+    rej(
+        "b8r6_local_reassign_then_old_root_write",
+        &format!("{st}fn main() i64 {{\n    let mut z1: i64 = 3i64\n    let mut z2: i64 = 4i64\n    let mut r: &mut i64 = &mut z1\n    let q: &mut i64 = &mut *r\n    r = &mut z2\n    z1 = 5i64\n    *q = 7i64\n    return 0\n}}\n"),
+        "z1",
+    );
+    // G2z：整 WR 重赋值后写旧根 z1 → 拒
+    rej(
+        "b8r6_whole_reassign_then_old_root_write",
+        &format!("{st}fn main() i64 {{\n    let mut z1: i64 = 3i64\n    let mut z2: i64 = 4i64\n    let mut w: WR = WR(&mut z1)\n    let q: &mut i64 = &mut *w.r\n    w = WR(&mut z2)\n    z1 = 5i64\n    *q = 7i64\n    return 0\n}}\n"),
+        "z1",
+    );
+    // V1：Vec 整体重赋值（drop 旧缓冲区）while 元素借用 → 拒
+    rej(
+        "b8r6_vec_whole_reassign_while_elem_rejected",
+        &format!("{st}fn main() i64 {{\n    let mut z1: i64 = 3i64\n    let mut v: Vec<&mut i64> = vec_new()\n    vec_push(v, &mut z1)\n    let q: &mut i64 = &mut *vec_get(v, 0)\n    v = vec_new()\n    *q = 7i64\n    return 0\n}}\n"),
+        "v",
+    );
+    // V2：Vec 字段重赋值 while 元素借用 → 拒
+    rej(
+        "b8r6_sv_field_reassign_while_elem_rejected",
+        &format!("{st}fn main() i64 {{\n    let mut z1: i64 = 3i64\n    let mut s: SV = SV(vec_new())\n    vec_push(s.v, &mut z1)\n    let q: &mut i64 = &mut *vec_get(s.v, 0)\n    s.v = vec_new()\n    *q = 7i64\n    return 0\n}}\n"),
+        "s.v",
+    );
+}
