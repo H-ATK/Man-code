@@ -1,6 +1,6 @@
 {
-  "stage": "**工作中（D271；goal active/armed；B9 R1–R40）**；**B9 19/40（R1–R19 收口；verify R16–R19 待）**；**B9-R20 WIP 未收口/疑似停顿（05:53:43 后无产物；lock 05:51:37 无进程；无 fix/报告/回填；不写结果）**；**v55：82/OPEN 7（P0 3：IR-01/02/03；P2 4；closed 67；P0 44/41）**；**R19 下标后嵌套兄弟字段 `&mut` 放行；无新 IR/FN；P34i `ba16b2ed`**；**P34=B9 R11–R20（R11–R19 收口；P34a–P34i 入库；R20 待；P34 终稿待 R20+verify）**；**B8 归档 29/40（P32 归档 R22–R29；task-90/91 完成）**；verify 先做 R16–R19 批次；docs task-105 hold；repair 待命；C+4 冻结/C+5=A；GAP-35 OPEN；无发布/P0 不 waiver/L2；Gate-L NOT PASSED；1.0 未完成",
-  "updated_at": "2026-12-27T06:30:00+08:00",
+  "stage": "**工作中（D272；goal active/armed；B9 R1–R40）**；**B9 19/40（R1–R19 收口；verify R16–R19 待）**；**B9-R20 WIP 未收口/疑似停顿（05:53:43 后无产物；lock 05:51:37 无进程；不写结果）**；**v55：82/OPEN 7（P0 3：IR-01/02/03；P2 4；closed 67；P0 44/41）**；**P34 终稿等 R20+verify（10/10）；允许 interim R11–R19（9/10，非终稿）；verify 先做 R16–R19；docs task-105 hold**；**P34=B9 R11–R20（R11–R19 收口；P34a–P34i 入库；R20 待）**；**B8 归档 29/40（P32 归档 R22–R29；task-90/91 完成）**；repair 待命；C+4 冻结/C+5=A；GAP-35 OPEN；无发布/P0 不 waiver/L2；Gate-L NOT PASSED；1.0 未完成",
+  "updated_at": "2026-12-27T06:40:00+08:00",
   "tests": 1881,
   "commit": "c5f02341",
   "release_status": "NO_RELEASED_VERSION（尚无任何已发布版本；当前开发主线=未来 1.0 本体；1.0 = Gate-L + 其余设计清单项（服务器线已删除 D108；其余无排除项；Xtensa Tier3 不入 must；D112 默认应用/白名单入 1.0；自研浏览器为后续新项、非既有清单排除）；1.0 是未来目标版本/内部验收名；Gate-L 未过；发布由用户决定）",
@@ -132,8 +132,8 @@
     "p33_independent": "task-92 completed (P33 B9 R1-R10 reviewed; P33j+final 965e2fb8); P34 task-99 pending (B9 R11-R20)",
     "p33_verify": "task-93 completed (P33 B9 R1-R10 verify; final 6a0d9dcd 10/10 PASS); P34 task-100 pending (B9 R11-R20)",
     "docs_b9": "task-101 completed (47578efd); task-102 pending/claiming: B9-R13 CI rerun/P34c/R14 sync; wait window; no v56",
-    "p34_independent": "task-99 in_progress; P34a R11 ... P34h R18, P34i R19 (ba16b2ed) in origin; R20 pending; P34 final after R20+verify; no v56",
-    "p34_verify": "task-100 in_progress; B9-R11-R15 verified; R16-R19 verify pending; R20 pending; P34 final after R20; no v56"
+    "p34_independent": "task-99 in_progress; P34a R11 ... P34i R19 in origin; R20 pending (unclosed/stalled); interim R11-R19 requested (non-final); P34 final after R20+verify; no v56",
+    "p34_verify": "task-100 in_progress; B9-R11-R15 verified; R16-R19 verify batch requested (resumed); R20 pending; P34 final after R20; no v56"
   },
   "b7": {
     "status": "B7 archived 29/40 (R30-R40 not run); R1-R29 closed; P30 (R24-R29) closed; IR-68..72 CLOSED_BY_REVIEW; v44 72/OPEN 7 (P0 3; P2 4); B8 21/40 (R1-R21), R22 resumed; P31 B8 R1-R21; no v45; no release/P0 waiver/L2",
@@ -1283,6 +1283,10 @@
     "v55": "unchanged; no v56"
   },
   "d271": {
-    "r20_stall": "R20 not closed; last R20 artifact 05:53:43 b9r20-r12.json; lock 05:51:37 stale; no processes; no fix/report/backfill; B9 stays 19/40; verify R16-R19 requested; docs task-105 hold; no v56"
+    "r20_stall": "R20 not closed; last R20 artifact 05:53:43 b9r20-r12.json; lock 05:51:37 stale; no processes; no fix/report/backfill; B9 stays 19/40; verify R16-R19 requested; docs task-105 hold; no v56",
+    "p34_decision": "D272: P34 final waits R20+verify; interim R11-R19 allowed (non-final); verify R16-R19 requested; docs task-105 hold"
+  },
+  "d272": {
+    "p34_final": "waits R20 closure + verify (10/10); interim R11-R19 (9/10) allowed, must mark non-final; R20 unclosed; verify R16-R19 requested; docs hold; no v56"
   }
 }
