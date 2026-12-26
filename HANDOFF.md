@@ -24,13 +24,13 @@
 ## P31 已收口（D221）：B8 R1–R21；IR-73..77 CLOSED_BY_REVIEW；v45 77/OPEN 7；independent `39d51f37`/verify `8af31022`；**P32 = B8 R22–R31**（R22 起；不预判 v46）。
 
 ## B8 主线
-- **R1–R28 已收口（28/40=70%）**；R28 `298aac98`/门 941.6s/1860/CI `51947287062` success/回填（R28 收口提交）；元素接收者 + 纯标量/字面量实参 Z3/Z4 FP 收口；**D231：Vec X3/X4 非 FP、array X3/X4 FP（R29+）**；**IR-78/IR-79 CLOSED_BY_REVIEW（D227/D230；不重开）**；borrow 128；测试 1860；**P32 = B8 R22–R31**（R22–R27 已复核/verify；R28 待 P32c；R28–R31 待；P32 终稿待齐）；**R29–R40 恢复中**；命中门/CI/回填按轮。
+- **R1–R29 已收口（29/40=72.5%）**；R29 `PENDING`/门 `PENDING`/CI `PENDING`/回填 `PENDING`；重借用局部 `r=&mut *w.r` 后 `r.b+p.b`/`f(r.b,p.b)`/`(r.b,p.b)` 祖先事实剥离 FP 修复；**IR-78/IR-79 CLOSED_BY_REVIEW（D227/D230；不重开）**；**array X3/X4 仍 FP→R30+；Vec X3/X4 非 FP；Z3/Z4 已允**；borrow 129；测试 1861；**P32 = B8 R22–R31**（R22–R28 已复核/verify；R29–R31 待；P32 终稿待齐）；**R30–R40 恢复中**；命中门/CI/回填按轮。
 - B7 归档 29/40；B7 轮次/B8 轮次≠GAP-03/Gate-L 完成。
 
 ## 教程（v0.3.2）
 - `@` 只在 3.2–3.3/FAQ/附录；第 1–2 章与 4–9 章不散用；普通示例不再开头写 `#[panic_handler]`（当前 host 链接限制，集中附录 H；11.1 裸机保留；host 默认 handler 待办）。
 - 桌面 HTML **254,082 B / `6f814e0a…`**；`76e09be5`；校验 11/11 完整块、39 片段、28/28 模板、34/34 示例；旧 v0.3.0/v0.3.1 作废。docs 归档 v0.3.2 快照待补。
-- docs 下一批：R28/X3/X4/P32；P30/v44、P31/v45、v46/IR-78、v47/v48、v49/IR-79、R23–R28、task-89/GAP-35 已提交。
+- docs 下一批：R29/array X3/X4/P32；P30/v44、P31/v45、v46/IR-78、v47/v48、v49/IR-79、R23–R28、task-89/GAP-35 已提交。
 
 ## 其他
 - repair：task-62/81 完成；**task-88 便携 zip D180 已实现**（`0a999265`+`58256df1`）；**task-89 独立 verify 通过**（`d89db2aa`；157/0、25/0、19/0；F2P 58/99；manual 5/5）；**GAP-35 仍 OPEN**（真实 zip/clean VM/编辑器/运行时边界未验；clean-env ENV_BLOCKED）；docs 下一批补 task-89/GAP-35 矩阵；不写已支持/已验收/已关闭。

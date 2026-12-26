@@ -6726,3 +6726,63 @@ fn elem_receiver_scalar_args_allowed() {
         &mka("    let z: i64 = a[0].r.add_mut(&mut *a[0].s)\n    return z\n"),
     );
 }
+
+// ---------------------------------------------------------------- B8-R29：重借用局部 `r = &mut *w.r` 后二元/调用/聚合读根（R28 边界 FP）
+/// B8-R29（B8 第二十九轮；B8-R28 `298aac98` 代码；rustc 1.100.1 对照）：重借用局部 `r = &mut *w.r`（r 事实
+/// ancestors 含 w）后，二元 `r.b + p.b` / 调用 `f(r.b, p.b)` / 聚合 `(r.b, p.b)`——`r.b` 是 r 的最后使用（w 之后
+/// 不再用）→ 求值 rhs/后续字段时 r 与其祖先 w 的同根借用均已结束 → 读根允；旧剥离只删 holder==r 事实，祖先 w
+/// 的 root p 事实仍在（r 事实祖先链保留 w 事实）→ 拒：R1 `let r=&mut *w.r; r.b + p.b`、R5 `f(r.b,p.b)`、
+/// R6 `(r.b,p.b)`、Q7 `let r=&mut *v[0].r; r.b + p.b`（Vec 元素重借用）旧拒（FP；rustc 允）。
+/// 修（`check.rs`）：新增 `holder_used_in_ops_or_later`（剩余操作数 + 后续 stmt；跳过 overflow）；R22 Binary /
+/// R8 Call / R12 Aggregate 在剥离 holder==h 事实时，收集被剥事实的祖先 `ancestors` 与根，若祖先持有者在剩余
+/// 操作数/后续 stmt 不再用 → 一并剥离该祖先持有的同根事实（`w` 的 root p）→ 允。
+/// 保持拒（rustc 拒）：R2 `...; let y=w.s.b`（w 后续仍用）、R3 `...; let y=w.r.a`、R4 `...; let y=r.a`（r 后续
+/// 仍用）、R7 `p.b + r.b`（根在前）；均保持拒（E0503）。
+/// 边界：仅重借用局部祖先同根事实随最后使用剥离；祖先后续仍用/根在前仍拒；跨分支保守；Z3/Z4 已 R28 允；
+/// array X3/X4 仍 FP（R29+ 未修）；Vec X3/X4 非 FP（D231）；IR-78/IR-79 CLOSED_BY_REVIEW（不重开）。
+#[test]
+fn reborrow_local_ancestor_strip_allowed() {
+    let rej = |name: &str, src: &str| {
+        let s = format!("{HEADER}\n{src}");
+        let (ok, err) = check(name, &s);
+        assert!(!ok, "[{name}] 应被拒绝：\n{s}");
+        assert!(
+            err.contains("E-BORROW-CONFLICT"),
+            "[{name}] 应含 E-BORROW-CONFLICT：{err}"
+        );
+    };
+    let acc = |name: &str, src: &str| {
+        let s = format!("{HEADER}\n{src}");
+        let (ok, err) = check(name, &s);
+        assert!(ok, "[{name}] 不应被拒绝：{err}\n{s}");
+    };
+    let st = "struct P29 {\n    a: i64,\n    b: i64\n}\nstruct W29 {\n    r: &mut P29,\n    s: &mut P29\n}\nfn f29(x: i64, y: i64) i64 {\n    return x + y\n}\n";
+    let mk = |body: &str| {
+        format!("{st}fn main() i64 {{\n    let mut p: P29 = P29(1i64, 2i64)\n    let mut q: P29 = P29(3i64, 4i64)\n    let w: W29 = W29(&mut p, &mut q)\n{body}}}\n")
+    };
+    let mkv = |body: &str| {
+        format!("{st}fn main() i64 {{\n    let mut p: P29 = P29(1i64, 2i64)\n    let mut q: P29 = P29(3i64, 4i64)\n    let mut v: Vec<W29> = vec_new()\n    vec_push(v, W29(&mut p, &mut q))\n{body}}}\n")
+    };
+    // 允：R1；R5；R6；Q7
+    acc(
+        "b8r29_reborrow_local_bin_root_allowed",
+        &mk("    let r: &mut P29 = &mut *w.r\n    let x: i64 = r.b + p.b\n    return x\n"),
+    );
+    acc(
+        "b8r29_reborrow_local_call_root_allowed",
+        &mk("    let r: &mut P29 = &mut *w.r\n    let x: i64 = f29(r.b, p.b)\n    return x\n"),
+    );
+    acc("b8r29_reborrow_local_tuple_root_allowed", &mk("    let r: &mut P29 = &mut *w.r\n    let t: (i64, i64) = (r.b, p.b)\n    return t.0 + t.1\n"));
+    acc(
+        "b8r29_vec_reborrow_local_bin_root_allowed",
+        &mkv("    let r: &mut P29 = &mut *v[0].r\n    let x: i64 = r.b + p.b\n    return x\n"),
+    );
+    // 拒：R2；R3；R4；R7
+    rej("b8r29_then_w_used_rejected", &mk("    let r: &mut P29 = &mut *w.r\n    let x: i64 = r.b + p.b\n    let y: i64 = w.s.b\n    return x + y\n"));
+    rej("b8r29_then_w_r_used_rejected", &mk("    let r: &mut P29 = &mut *w.r\n    let x: i64 = r.b + p.b\n    let y: i64 = w.r.a\n    return x + y\n"));
+    rej("b8r29_then_r_used_rejected", &mk("    let r: &mut P29 = &mut *w.r\n    let x: i64 = r.b + p.b\n    let y: i64 = r.a\n    return x + y\n"));
+    rej(
+        "b8r29_root_first_rejected",
+        &mk("    let r: &mut P29 = &mut *w.r\n    let x: i64 = p.b + r.b\n    return x\n"),
+    );
+}
