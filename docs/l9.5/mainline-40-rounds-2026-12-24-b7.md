@@ -9,6 +9,8 @@
 
 > **2026-12-26 17:03 D219/D220**：P30 收口（R24–R29；IR-68..72 CLOSED_BY_REVIEW；v44 72/OPEN 7；B7 归档 29/40；R30–R40 未跑）；证据 `p30-closure-b7-r24-r29-v44-2026-12-26.md`；B8 21/40，R22 恢复；P31 B8 R1–R21。
 
+> **2026-12-26 17:4x D221**：P31 收口（B8 R1–R21/IR-73..77；v45 77/OPEN 7；P30 v44 保留；B7 归档 29/40 不变）。
+
 ## 基线（B7-R0；2026-12-24 21:5x）
 - B7 goal：`goal-02990ad0-05e1-4b34-95b7-762e6b2abd6e`（active/armed；roundsStarted=0；maxGoalRounds=40）。
 - HEAD `4ce4a39e`（B7 启动文档提交；基于 `87bd1e6b`）；B6 收口 `110b9d2b` + 回填 `2876e8a7`。

@@ -2,6 +2,9 @@
 
 > **用户 2026-12-26 17:03**：「全部开始干活」→ **D219 恢复全部 AI**；**当前工作**：主线 B8 R22–R40；independent/verify **P31 = B8 R1–R21 复核/verify**；docs P30/v44/教程 v0.3.2 + P31；repair D180 残项/待命。历史在 19/台账/git；旧版归档 `Man大文件\token-slim-2026-12-25\`。
 
+## P31 已收口（D221）
+- independent `39d51f37`、verify `8af31022`；B8 **R1–R21** 复核通过；**IR-73..77 → CLOSED_BY_REVIEW（P0；fix R1–R5）**；R6–R21 边界修复无新 IR；R21 S6 FP→R22 `0b2b508c`；**v45：77/CLOSED_BY_REVIEW 61/CWL 1/FIXED 4/PARTIAL 4/OPEN 7（P0 3；P2 4；P1 0）；closed 62；P0 39/36**；证据 `docs/l9.5/p31-closure-b8-r1-r21-v45-2026-12-26.md`；不预判 v46。
+
 ## P30 已收口（D220）
 - independent `1286739c`、verify `ed765d6a`；B7 **R24–R29** 复核通过；**IR-68..72 → CLOSED_BY_REVIEW（P0；fix R24–R28）**；R29 无新 IR（FP）；R1/P16 残余→B8-R1/IR-73 候选；**v44：72 findings / CLOSED_BY_REVIEW 56 / CWL 1 / FIXED 4 / PARTIAL 4 / OPEN 7（P0 3：IR-01/02/03；P2 4；P1 0）；closed 57；P0 34/31 闭**；B7 归档 **29/40**（R30–R40 未跑）；证据 `docs/l9.5/p30-closure-b7-r24-r29-v44-2026-12-26.md`。
 - **P31（进行中）**：B8 R1–R21（21 轮；IR-73..77 候选；R6–R21 边界修复；R21 S6 残余→R22 已修）；R22+ 不入 P31；不预判 v45；通过且 Lead 登记 IR-73..77 后按实际 v45。
@@ -13,7 +16,7 @@
 ## 教程（v0.3.2）
 - `@` 只在 3.2–3.3/FAQ/附录；第 1–2 章与 4–9 章不散用；普通示例不再开头写 `#[panic_handler]`（当前 host 链接限制，集中附录 H；11.1 裸机保留；host 默认 handler 待办）。
 - 桌面 HTML **254,082 B / `6f814e0a…`**；`76e09be5`；校验 11/11 完整块、39 片段、28/28 模板、34/34 示例；旧 v0.3.0/v0.3.1 作废。docs 归档 v0.3.2 快照待补。
-- docs task-84 WIP：P30/v44、教程 v0.3.2、B8 R1–R21/P31 后续；恢复后按窗口提交。
+- docs task-87/84 WIP：P30/v44、P31/v45、教程 v0.3.2、B8 R1–R21；等 B8 R22 门/锁窗口提交。
 
 ## 其他
 - repair：task-62/81 完成；GAP-35 OPEN；clean-env ENV_BLOCKED；恢复后查残项/待命。
