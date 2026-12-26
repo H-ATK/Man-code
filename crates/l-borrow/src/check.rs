@@ -5592,6 +5592,97 @@ fn seg_of(p: &Projection) -> Segment {
 /// B8-R23：实参/聚合字段读若为「读穿引用」（`*h`：引用局部首投影 Deref；或经结构体 `&mut` 引用字段
 /// `w.r.b`：第一处 Deref 前的字段段 = holder_path 命中事实）→ 返回应剥离的 holder_path 前缀
 ///（空 Vec = 剥离 holder 的全部事实，旧 R8/R12 行为；非空 = 仅该字段借用，另按是否后续经 w 决定其它字段）。
+/// B9-R3：**循环回边持有者使用**——R22/R8/R12 的 `used_later` 只按程序顺序线性扫后续 stmt，漏掉循环回边
+///（`for i in 0..3 { w.r.b + p.b }`：w.r.b 是 lhs，但下一轮还会再借 w.r；Rust E0503 拒，旧 Man 允 = FN）。
+/// 保守判定：若当前 (bi,si) 位于某循环内（存在回边 u→v 且 v 可达 u），且该循环的 stmts/终结符使用 holders
+///（h 或其祖先）任一局部 → 视为「后续仍用」→ 不剥离（拒）。`for` 的 range 在 preheader（不在循环块内）不受影响；
+/// `while ... { ...; break }` 等 Rust 可允的 break 场景会保守拒（FP，B9-R4+ 可细化）。
+#[allow(clippy::needless_range_loop, clippy::collapsible_match)]
+fn loop_uses_any(
+    f: &MirFn,
+    types: &TypeTable,
+    bi: usize,
+    _si: usize,
+    holders: &BTreeSet<u32>,
+) -> bool {
+    let n = f.blocks.len();
+    let succ = |b: usize| -> Vec<usize> {
+        match &f.blocks[b].terminator {
+            Terminator::Goto { target } => vec![target.0 as usize],
+            Terminator::SwitchInt {
+                targets, otherwise, ..
+            } => {
+                let mut v: Vec<usize> = targets.iter().map(|(_, t)| t.0 as usize).collect();
+                v.push(otherwise.0 as usize);
+                v
+            }
+            Terminator::Return { .. } | Terminator::Unreachable => Vec::new(),
+        }
+    };
+    // 可达表（n 小；每轮 O(n^2) 可接受）。
+    let mut reach = vec![vec![false; n]; n];
+    for s in 0..n {
+        let mut stack = vec![s];
+        while let Some(x) = stack.pop() {
+            if reach[s][x] {
+                continue;
+            }
+            reach[s][x] = true;
+            for y in succ(x) {
+                stack.push(y);
+            }
+        }
+    }
+    let op_uses = |op: &Operand, holders: &BTreeSet<u32>| -> bool {
+        operand_place(op).is_some_and(|p| holders.contains(&p.local.0))
+            || l_mir::verify::used_locals_operand(op)
+                .iter()
+                .any(|l| holders.contains(&l.0))
+    };
+    for u in 0..n {
+        for v in succ(u) {
+            if !reach[v][u] {
+                continue;
+            }
+            // 回边 u→v 的循环体：v 可达且可达 u 的块（含 u）。
+            let mut in_loop = vec![false; n];
+            for x in 0..n {
+                if x == u || (reach[v][x] && reach[x][u]) {
+                    in_loop[x] = true;
+                }
+            }
+            if !in_loop[bi] {
+                continue;
+            }
+            for x in 0..n {
+                if !in_loop[x] {
+                    continue;
+                }
+                for stmt in &f.blocks[x].stmts {
+                    let (uses, _) = stmt_use_def(f, types, stmt);
+                    if uses.iter().any(|l| holders.contains(l)) {
+                        return true;
+                    }
+                }
+                match &f.blocks[x].terminator {
+                    Terminator::SwitchInt { discriminant, .. } => {
+                        if op_uses(discriminant, holders) {
+                            return true;
+                        }
+                    }
+                    Terminator::Return { value: Some(op) } => {
+                        if op_uses(op, holders) {
+                            return true;
+                        }
+                    }
+                    _ => {}
+                }
+            }
+        }
+    }
+    false
+}
+
 /// B8-R29：重借用局部（`r = &mut *w.r`；`r.b + p.b`）——剥离后代事实 `holder==h` 时，若其祖先事实
 ///（`r` 事实 `ancestors` 含 `w`）的持有者在剩余操作数/后续 stmt 不再用，则一并剥离该祖先持有的同根
 /// 事实（`w` 的 root p 事实）→ `r.b + p.b`/`f(r.b,p.b)`/`(r.b,p.b)` 允（rustc 允）；祖先后续仍用
@@ -7061,7 +7152,15 @@ fn check_reads_in_rvalue(
                         // B8-R23：实参经 `&mut` 引用字段读（`f(w.r.b, p.b)`/`(w.r.b, p.b)`/`[w.r.b, p.b]`）：
                         // 该实参是 w.r 借用的最后使用（w 在后续实参/后续 stmt 不再用）→ 剥离该 holder_path
                         // 事实；后续实参不经 w 时，w 的其它字段借用一并剥离（`f(w.r.b, q.b)` 允；rustc 允）。
-                        let mut used_later = false;
+                        let mut holders = BTreeSet::new();
+                        holders.insert(h);
+                        for &id in st.iter() {
+                            let fd = &facts[id];
+                            if fd.holder == Some(h) {
+                                holders.extend(fd.ancestors.iter().copied());
+                            }
+                        }
+                        let mut used_later = loop_uses_any(f, types, bi, si, &holders);
                         for op2 in args.iter().skip(ai) {
                             if operand_place(op2).is_some_and(|p2| p2.local.0 == h)
                                 || l_mir::verify::used_locals_operand(op2)
@@ -7146,7 +7245,16 @@ fn check_reads_in_rvalue(
                 // → 求值 rhs 时剥离；rhs 不经 w/v 读写则其它字段借用一并剥离（`w.r.b + q.b`/`v[0].r.b + q.b`）。
                 let strip_prefix = ref_field_strip_prefix(f, types, facts, state, p);
                 if let Some(prefix) = strip_prefix {
-                    let mut used_later = operand_place(rhs).is_some_and(|q| q.local.0 == h)
+                    let mut holders = BTreeSet::new();
+                    holders.insert(h);
+                    for &id in state.iter() {
+                        let fd = &facts[id];
+                        if fd.holder == Some(h) {
+                            holders.extend(fd.ancestors.iter().copied());
+                        }
+                    }
+                    let mut used_later = loop_uses_any(f, types, bi, si, &holders)
+                        || operand_place(rhs).is_some_and(|q| q.local.0 == h)
                         || l_mir::verify::used_locals_operand(rhs)
                             .iter()
                             .any(|l| l.0 == h);
@@ -7234,12 +7342,21 @@ fn check_reads_in_rvalue(
                         // B8-R23：聚合字段经 `&mut` 引用字段读（`(w.r.b, p.b)`/`[w.r.b, p.b]`）：字段 i 是
                         // w.r 借用最后使用（w 在后续字段/后续 stmt 不再用）→ 剥离该 holder_path 事实；
                         // 后续字段不经 w 时 w 其它字段借用一并剥离（`(w.r.b, w.s.b)` 保留其它字段）。
-                        let mut used_later = fields.iter().skip(fi + 1).any(|op2| {
-                            operand_place(op2).is_some_and(|q| q.local.0 == h)
-                                || l_mir::verify::used_locals_operand(op2)
-                                    .iter()
-                                    .any(|l| l.0 == h)
-                        });
+                        let mut holders = BTreeSet::new();
+                        holders.insert(h);
+                        for &id in st.iter() {
+                            let fd = &facts[id];
+                            if fd.holder == Some(h) {
+                                holders.extend(fd.ancestors.iter().copied());
+                            }
+                        }
+                        let mut used_later = loop_uses_any(f, types, bi, si, &holders)
+                            || fields.iter().skip(fi + 1).any(|op2| {
+                                operand_place(op2).is_some_and(|q| q.local.0 == h)
+                                    || l_mir::verify::used_locals_operand(op2)
+                                        .iter()
+                                        .any(|l| l.0 == h)
+                            });
                         if !used_later {
                             'scan_after_agg: for (bj, block2) in f.blocks.iter().enumerate() {
                                 for (sj, stmt2) in block2.stmts.iter().enumerate() {

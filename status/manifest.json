@@ -1,7 +1,7 @@
 {
   "stage": "**工作中（D237；goal active/armed 自动续跑 B9 R1–R40）**；**B9 2/40（B9-R2 收口 `7fa90759`/回填 `e958ce17`；门 827.5s/1863；CI `51961728155` success；borrow 131；P33b `36116c04`；**B9-R3 WIP**）**；**B8 归档 29/40（P32 归档完成 R22–R29；R30–R31 未跑）**；**v49：79/OPEN 7（P0 3：IR-01/02/03；P2 4；closed 64；P0 41/38）**；**IR-78/IR-79 CLOSED；S7 已收口；array X3/X4 FP→B9-R3+；Vec X3/X4 非 FP**；**P33=B9 R1–R10**（R1 复核/verify；R2 复核、verify 待；R3–R10 待）；docs task-94 `33e72048` 完成；task-95 B9-R2/R3；repair 待命；C+4 冻结/C+5=A；GAP-35 OPEN；无发布/P0 不 waiver/L2；Gate-L 未过；1.0 未完成",
-  "updated_at": "2026-12-26T22:55:00+08:00",
-  "tests": 1863,
+  "updated_at": "2026-12-26T22:53:06+08:00",
+  "tests": 1864,
   "commit": "c5f02341",
   "release_status": "NO_RELEASED_VERSION（尚无任何已发布版本；当前开发主线=未来 1.0 本体；1.0 = Gate-L + 其余设计清单项（服务器线已删除 D108；其余无排除项；Xtensa Tier3 不入 must；D112 默认应用/白名单入 1.0；自研浏览器为后续新项、非既有清单排除）；1.0 是未来目标版本/内部验收名；Gate-L 未过；发布由用户决定）",
   "release_policy": {
@@ -127,7 +127,7 @@
     "p32_verify": "task-91 completed (P32 B8 R22-R29 archive; verify f1df908c; R29 verify 36/36; R30-R31 not run)",
     "p31_docs": "P31/v45 + P30/v44 + tutorial v0.3.2; docs task-87/84 WIP; wait lock window",
     "repair_portable": "task-88 completed (0a999265+58256df1); independent verify task-89 completed d89db2aa: 157/0, 25/0, 19/0, F2P 58/99, manual 5/5; GAP-35 OPEN (real zip/clean VM/editor/runtime edges unverified); docs next batch sync; no close",
-    "mainline": "B9-R3 WIP; B9-R2 closed 2/40; B8 archived 29/40; auto-continue goal active; no v50",
+    "mainline": "B9-R3 self-test done (NEW P0 candidate IR-80 loop back-edge FN; loop_uses_any conservative closure; borrow 132; tests 1864); gate/CI pending; B9 3/40; IR-80 report Lead; array X3/X4 still FP; R4 next; goal active/armed",
     "docs_r21_r24": "task-87 1c62c5d4; PAUSED D233; next batch R29 closure/verify/P32 pause note after resume; tutorial unchanged",
     "p33_independent": "task-92 in_progress; P33a B9-R1 (b0933123), P33b B9-R2 (36116c04) reviewed; R3-R10 pending; no v50",
     "p33_verify": "task-93 in_progress; B9-R1 (680605c7) verified; B9-R2 verify pending; R3-R10 pending; no v50",
@@ -866,10 +866,10 @@
     "goal": "old goal edited to B9 objective/budget (roundsStarted 59->99) but phase paused; resume requires user"
   },
   "b9": {
-    "rounds_done": 2,
+    "rounds_done": 3,
     "rounds_total": 40,
-    "current_round": 3,
-    "state": "B9-R2 closed 2/40 (7fa90759/backfill e958ce17; gate 827.5s/1863; CI 51961728155 success; borrow 131; tests 1863; no new IR); B9-R3 WIP; array X3/X4 FP -> B9-R3+; S7 closed; R4-R40 pending; P33 R1-R10 (R1 reviewed/verified; R2 reviewed/verify pending); v49; no v50; auto-continue active",
+    "current_round": 4,
+    "state": "B9-R3 done (gate pending): NEW P0 candidate IR-80 loop back-edge field-ref read + root FN; loop_uses_any conservative closure (M4/N4/N8/P1/P2/P3/P4 old allow -> reject; N2/N7/M3/N9/P5/M1 remain allow; N3/N5/N6 reject); borrow 132; tests 1864; unreviewed; IR-80 unregistered/not closed; report Lead; array X3/X4 still FP -> B9-R4+; B9 3/40; B8/P32 archived R22-R29; P33=B9 R1-R10; v49 79/OPEN 7",
     "started_at": "2026-12-26T21:1x+08:00",
     "r1": {
       "commit": "f2b1c0c0",
@@ -891,7 +891,19 @@
       "borrow": 131,
       "tests": 1863,
       "new_ir": "none",
-      "review": "P33b 36116c04 passed; verify pending"
+      "review": "P33b 36116c04 (reviewed; R2 verify pending)"
+    },
+    "r3": {
+      "commit": "pending",
+      "kind": "NEW P0 candidate IR-80: loop back-edge field-ref read + root FN; loop_uses_any conservative closure",
+      "fix": "check.rs loop_uses_any (reachability/back-edge; loop blocks) + R22/R8/R12 holders loop guard -> used_later -> no strip",
+      "test": "8 reject + 6 allow",
+      "borrow": 132,
+      "tests": 1864,
+      "gate": "pending",
+      "ci": "pending",
+      "review": "not independently reviewed",
+      "new_p0_candidate": "IR-80 (unregistered): loop back-edge field-ref read+root FN; M4/N4/N8/P1/P2/P3/P4 old Man allow vs rustc E0503; B9-R3 conservative closure now reject; N2/N7/M3/N9/P5/M1 remain allow matching rustc; report Lead; do not self-register/close"
     }
   },
   "goal": {

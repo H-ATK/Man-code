@@ -6894,3 +6894,56 @@ fn nested_reborrow_field_reborrow_allowed() {
     rej("b9r2_nested_then_r_used_rejected", &mk("    let r: &mut P92 = &mut *w.r\n    let r2: &mut P92 = &mut *r\n    let x: i64 = r2.b + p.b\n    let y: i64 = r.a\n    return x + y\n"));
     rej("b9r2_nested_then_w_used_rejected", &mk("    let r: &mut P92 = &mut *w.r\n    let r2: &mut P92 = &mut *r\n    let x: i64 = r2.b + p.b\n    let y: i64 = w.s.b\n    return x + y\n"));
 }
+
+// ---------------------------------------------------------------- B9-R3：循环回边持有者使用（新 P0 候选 FN 收口；loop-body 字段引用读+根）
+/// B9-R3（B9 第三轮；**新 P0 候选**；基线 B9-R2 `7fa90759`；rustc 1.100.1 对照）：R22/R8/R12 的 `used_later`
+/// 只按程序顺序线性扫后续 stmt，漏掉**循环回边**——`for i in 0..3 { w.r.b + p.b }` 中 w.r.b 是 lhs，但下一轮
+/// 还会再借 w.r（回边）；rustc 以 E0503 拒，旧 Man 剥离后允 = **FN**：M4 `for ... { s += w.r.b + p.b + i }`、
+/// N4 `let x=w.r.b+p.b`、N8 嵌套 if、P1 `f(w.r.b,p.b)`、P2 `(w.r.b,p.b)`、P3 `r=&mut *w.r; for ... { r.b+p.b }`、
+/// P4 `w.r.b+q.b`（旧允；Rust 拒）。
+/// 修（`check.rs`）：新增 `loop_uses_any`——可达表找回边 u→v（v 可达 u），循环块 = v 可达且可达 u（含 u）；
+/// 若当前 (bi,si) 在该循环内且循环 stmts/终结符使用 holders（h 或其祖先）任一 → used_later=true → 不剥离
+/// → 拒（M4/N4/N8/P1/P2/P3/P4 改拒）；`for` range 在 preheader（不在循环块）→ P5 `for i in 0..(w.r.b+p.b)` 仍允。
+/// 保持允（rustc 允）：M3 `for i in 0..w.r.b { s += p.b+i }`、N2 `while w.r.b>0 { let x=p.b; i+=1; break }`、
+/// N7 `while w.r.b>0 { s += w.r.b+p.b; break }`（break 无回边）、N9 `for i in 0..w.r.b { ... } let y=p.b`、P5、
+/// M1 `match w.r.b { 0=>p.b, _=>p.a }`。
+/// 保持拒（rustc 拒）：N3 `let x=w.r.b; s+=x+p.b`、N5 根在前、N6 后 `w.r.a`（E0503）；B9-R2 嵌套重借用保持允。
+/// 边界：循环回边持有者使用保守不剥离；break 无回边场景按可达表自然允（N2/N7）；跨分支/嵌套循环保守；
+/// array X3/X4 仍 FP→B9-R4+；Vec X3/X4 非 FP；IR-78/IR-79 CLOSED_BY_REVIEW（不重开）。
+#[test]
+fn loop_body_field_ref_read_fp_closed() {
+    let rej = |name: &str, src: &str| {
+        let s = format!("{HEADER}\n{src}");
+        let (ok, err) = check(name, &s);
+        assert!(!ok, "[{name}] 应被拒绝：\n{s}");
+        assert!(
+            err.contains("E-BORROW-CONFLICT"),
+            "[{name}] 应含 E-BORROW-CONFLICT：{err}"
+        );
+    };
+    let acc = |name: &str, src: &str| {
+        let s = format!("{HEADER}\n{src}");
+        let (ok, err) = check(name, &s);
+        assert!(ok, "[{name}] 不应被拒绝：{err}\n{s}");
+    };
+    let st = "struct P93 {\n    a: i64,\n    b: i64\n}\nstruct W93 {\n    r: &mut P93,\n    s: &mut P93\n}\nfn f93(x: i64, y: i64) i64 {\n    return x + y\n}\n";
+    let mk = |body: &str| {
+        format!("{st}fn main() i64 {{\n    let mut p: P93 = P93(1i64, 2i64)\n    let mut q: P93 = P93(3i64, 4i64)\n    let w: W93 = W93(&mut p, &mut q)\n{body}}}\n")
+    };
+    // 拒：M4；N4；N8；P1；P2；P3；P4；N3
+    rej("b9r3_for_body_bin_root_rejected", &mk("    let mut s: i64 = 0i64\n    for i in 0i64..3i64 {\n        s += w.r.b + p.b + i\n    }\n    return s\n"));
+    rej("b9r3_for_body_let_bin_root_rejected", &mk("    let mut s: i64 = 0i64\n    for i in 0i64..3i64 {\n        let x: i64 = w.r.b + p.b\n        s += x + i\n    }\n    return s\n"));
+    rej("b9r3_for_nested_if_bin_root_rejected", &mk("    let mut s: i64 = 0i64\n    for i in 0i64..3i64 {\n        if w.r.b > 0i64 {\n            s += w.r.b + p.b\n        }\n        s += i\n    }\n    return s\n"));
+    rej("b9r3_for_call_root_rejected", &mk("    let mut s: i64 = 0i64\n    for i in 0i64..3i64 {\n        s += f93(w.r.b, p.b) + i\n    }\n    return s\n"));
+    rej("b9r3_for_tuple_root_rejected", &mk("    let mut s: i64 = 0i64\n    for i in 0i64..3i64 {\n        let t: (i64, i64) = (w.r.b, p.b)\n        s += t.0 + t.1 + i\n    }\n    return s\n"));
+    rej("b9r3_reborrow_outside_loop_rejected", &mk("    let r: &mut P93 = &mut *w.r\n    let mut s: i64 = 0i64\n    for i in 0i64..3i64 {\n        s += r.b + p.b + i\n    }\n    return s\n"));
+    rej("b9r3_for_body_other_root_rejected", &mk("    let mut s: i64 = 0i64\n    for i in 0i64..3i64 {\n        s += w.r.b + q.b + i\n    }\n    return s\n"));
+    rej("b9r3_for_sep_stmts_rejected", &mk("    let mut s: i64 = 0i64\n    for i in 0i64..3i64 {\n        let x: i64 = w.r.b\n        s += x + p.b + i\n    }\n    return s\n"));
+    // 允：M3；N2；N7；N9；P5；M1
+    acc("b9r3_for_range_field_body_root_allowed", &mk("    let mut s: i64 = 0i64\n    for i in 0i64..w.r.b {\n        s += p.b + i\n    }\n    return s\n"));
+    acc("b9r3_while_body_root_break_allowed", &mk("    let mut i: i64 = 0i64\n    while w.r.b > 0i64 {\n        let x: i64 = p.b\n        i += x\n        break\n    }\n    return i\n"));
+    acc("b9r3_while_cond_body_bin_break_allowed", &mk("    let mut s: i64 = 0i64\n    while w.r.b > 0i64 {\n        s += w.r.b + p.b\n        break\n    }\n    return s\n"));
+    acc("b9r3_for_range_root_after_allowed", &mk("    let mut s: i64 = 0i64\n    for i in 0i64..w.r.b {\n        s += i\n    }\n    let y: i64 = p.b\n    return s + y\n"));
+    acc("b9r3_for_range_bin_offset_allowed", &mk("    let mut s: i64 = 0i64\n    for i in 0i64..(w.r.b + p.b) {\n        s += i\n    }\n    return s\n"));
+    acc("b9r3_match_arms_roots_allowed", &mk("    let x: i64 = match w.r.b {\n        0i64 => p.b\n        _ => p.a\n    }\n    return x\n"));
+}
