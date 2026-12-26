@@ -260,3 +260,4 @@
 > **2026-12-27 07:0x D276**：docs interim 批次 `8240b81c`（16 docs-only；verify R16–R19/R17 更正/P34 interim 2A/R20 停顿；未写 R20 结果）；task-105 保持 in_progress/hold、不另建 task-106；R20 仍未收口；v55 不变；不预判 v56。
 > **2026-12-27 07:0x D277**：P34g 2A `686afbcb`（R17 过宽更正）；docs `8240b81c`；R20 仍停顿；goal block 被拒（需 human turn/goal round），下一 goal round 若仍停则标 blocked；task-105 hold；B9 19/40；v55 不变；不预判 v56。
 > **2026-12-27 07:1x D278**：goal round 1/45；R20 仍停顿（06:38:37；lock 05:51:37 无进程；不写结果）；block 被拒（需 3 连续 goal round）；Lead 出 `docs/l9.5/b9-r20-r40-continuation-plan-2026-12-27.md`（R20 恢复检查表 + P34/P35/P36 批次）；B9 19/40；v55 不变；不预判 v56。
+> **2026-12-27 07:1x D279**：goal round 2/45；R20 WIP 只读观察——`borrow_soundness.rs` +85 行测试库 `nested_sibling_probe_bank_r20`（未提交；注释称无代码改动；无新 FP）；R20 仍未收口；block 需第 3 轮；B9 19/40；v55 不变；不预判 v56。

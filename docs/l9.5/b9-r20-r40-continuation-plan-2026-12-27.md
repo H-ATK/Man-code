@@ -2,8 +2,9 @@
 
 > 状态：**计划稿**；不是收口/验收证据。当前 **B9 19/40**（R1–R19 收口；R11–R19 复核+verify 已核）；**B9-R20 WIP 未收口/疑似停顿**；P34 interim 2A `10f41ab7`（R11–R19，9/10，非终稿）；P34 终稿（10/10）只待 R20；v55 不变；GAP-35 OPEN；不预判 v56；不发布/P0 不 waiver/L2；Gate-L NOT PASSED；1.0 未完成。
 
-## 1. 当前事实（截至 2026-12-27 06:38）
-- R20 最后产物：`%TEMP%\b9r20-r12.json`（05:53:43）；`crates/lanc/tests/borrow_soundness.rs` WIP（mtime 05:52:56）；lock `ai-write.lock` mtime 05:51:37（owner `mainline B9-R20 write sibling`）；06:22–06:38 多次核查无 cargo/rustc/qemu/lanc/check 进程；无 R20 fix/报告/回填/CI/门产物；HEAD `7338a9bd`。
+## 1. 当前事实（截至 2026-12-27 06:39）
+- R20 最后产物：`%TEMP%\b9r20-r12.json`（05:53:43）；`crates/lanc/tests/borrow_soundness.rs` WIP（mtime 05:52:56）；lock `ai-write.lock` mtime 05:51:37（owner `mainline B9-R20 write sibling`）；06:22–06:39 多次核查无 cargo/rustc/qemu/lanc/check 进程；无 R20 fix/报告/回填/CI/门产物；HEAD `ad27129a`。
+- **R20 WIP 观察（只读 diff；未触碰）**：工作树仅 `crates/lanc/tests/borrow_soundness.rs` +85 行——新增 `nested_sibling_probe_bank_r20` 测试（测试库/边界矩阵；注释称“无代码改动；rustc 对照全部一致”）：深读/自读/跨元素/跨数组/w×arr + 写兄弟区；同叶写/跨元素同叶写保持拒（Rust E0506）；**本轮未发现新 FP**。该测试未提交；R20 尚未收口/门/CI/回填/复核；恢复后主线需按实际提交测试并完成门/CI/回填（若仅测试矩阵锁定，不得写成新行为修复）。
 - 已入库证据：R16–R19 verify `3bb9b12a`（26/26、26/26、26/26、24/24；borrow 146–149；R-12 11/11；无新 IR/FN）；R17 过宽更正（D274）；P34g 2A `686afbcb`；P34 interim 2A `10f41ab7`；docs interim `8240b81c`；task-105 hold；P34a–P34i 入库。
 - **R20 未收口/未复核；不写 R20 结果**。
 

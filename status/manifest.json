@@ -1,6 +1,6 @@
 {
-  "stage": "**工作中（D278；goal round 1/45；B9 R1–R40）**；**B9 19/40（R1–R19 收口；R11–R19 复核+verify 已核）**；**B9-R20 WIP 未收口/疑似停顿（05:53:43 后无产物；lock 05:51:37 无进程；不写结果）**；**v55：82/OPEN 7（P0 3：IR-01/02/03；P2 4；closed 67；P0 44/41）**；**P34 interim 2A `10f41ab7` + P34g 2A `686afbcb`；P34 终稿等 R20+verify（10/10）；docs task-105 hold（`8240b81c`）**；**R20–R40 续跑预案 `docs/l9.5/b9-r20-r40-continuation-plan-2026-12-27.md`；block 需 3 连续 goal round**；**B8 归档 29/40（P32 归档 R22–R29；task-90/91 完成）**；repair 待命；C+4 冻结/C+5=A；GAP-35 OPEN；无发布/P0 不 waiver/L2；Gate-L NOT PASSED；1.0 未完成",
-  "updated_at": "2026-12-27T07:10:00+08:00",
+  "stage": "**工作中（D279；goal round 2/45；B9 R1–R40）**；**B9 19/40（R1–R19 收口；R11–R19 复核+verify 已核）**；**B9-R20 WIP 未收口/疑似停顿（WIP 仅测试 +85 行 `nested_sibling_probe_bank_r20`；05:53:43 后无产物；lock 05:51:37 无进程；不写结果）**；**v55：82/OPEN 7（P0 3：IR-01/02/03；P2 4；closed 67；P0 44/41）**；**P34 interim 2A `10f41ab7` + P34g 2A `686afbcb`；P34 终稿等 R20+verify（10/10）；docs task-105 hold（`8240b81c`）**；**R20–R40 续跑预案已含 R20 WIP 观察；block 需第 3 轮**；**B8 归档 29/40（P32 归档 R22–R29；task-90/91 完成）**；repair 待命；C+4 冻结/C+5=A；GAP-35 OPEN；无发布/P0 不 waiver/L2；Gate-L NOT PASSED；1.0 未完成",
+  "updated_at": "2026-12-27T07:15:00+08:00",
   "tests": 1881,
   "commit": "c5f02341",
   "release_status": "NO_RELEASED_VERSION（尚无任何已发布版本；当前开发主线=未来 1.0 本体；1.0 = Gate-L + 其余设计清单项（服务器线已删除 D108；其余无排除项；Xtensa Tier3 不入 must；D112 默认应用/白名单入 1.0；自研浏览器为后续新项、非既有清单排除）；1.0 是未来目标版本/内部验收名；Gate-L 未过；发布由用户决定）",
@@ -1096,6 +1096,9 @@
       "tests": 1881,
       "new_ir": "none",
       "review": "P34i ba16b2ed in (R19 passed; no new FN/IR; full rescan boundary); verify R16/R17/R18/R19 pending"
+    },
+    "r20": {
+      "wip": "crates/lanc/tests/borrow_soundness.rs +85 lines uncommitted (nested_sibling_probe_bank_r20; test matrix; comment says no code change; Rust unchanged); R20 unclosed; no gate/CI/backfill/report; verify/review pending"
     }
   },
   "goal": {
@@ -1306,9 +1309,12 @@
   "d277": {
     "p34g_2a": "686afbcb in origin (R17 correction); docs 8240b81c; R20 unclosed; goal block attempted but rejected (requires human turn/goal round); goal remains active/armed; no v56"
   },
-  "goals": "goal-84f6ab9d... active/armed; round 1/45; block attempt rejected (requires 3 consecutive goal rounds); R20 stalled; will block after 3 consecutive goal rounds if persists",
+  "goals": "goal-84f6ab9d... active/armed; round 2/45; R20 stalled; block eligible after 3 consecutive goal rounds (round 3)",
   "d278": {
     "goal_round": "1/45; R20 still stalled (06:38:37; lock 05:51:37; no proc; no R20 artifacts); goal block rejected (needs 3 consecutive goal rounds); continuation plan created docs/l9.5/b9-r20-r40-continuation-plan-2026-12-27.md; B9 19/40; no v56"
   },
-  "plan_docs": "docs/l9.5/b9-r20-r40-continuation-plan-2026-12-27.md (Lead plan; R20 recovery checklist + P34/P35/P36 batches)"
+  "plan_docs": "docs/l9.5/b9-r20-r40-continuation-plan-2026-12-27.md (Lead plan; R20 recovery checklist + P34/P35/P36 batches)",
+  "d279": {
+    "goal_round": "2/45; R20 still stalled (06:39:12; lock 05:51:37 no proc); R20 WIP is test-only +85 lines nested_sibling_probe_bank_r20 (uncommitted; no code change per comment); R20 unclosed; block eligible round 3; B9 19/40; no v56"
+  }
 }
