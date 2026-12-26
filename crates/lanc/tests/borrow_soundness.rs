@@ -5557,3 +5557,72 @@ fn trait_impl_method_two_phase_allowed() {
         &format!("{st}fn main() i64 {{\n    let mut p: P15 = P15(1i64, 2i64)\n    let v: i64 = P15::assoc(&mut p, p.b)\n    return v\n}}\n"),
     );
 }
+
+// ---------------------------------------------------------------- B8-R16：经 `&mut` 参数/引用的字段接收者两阶段（R13 边界 FP+FN）
+/// B8-R16（B8 第十六轮；B8-R15 `46b7bf14` 代码；rustc 1.100.1 对照）：方法接收者是**经 `&mut` 参数/引用的字段**
+///（`fn g(s:&mut SA){ s.a.bump(..) }`、`let r=&mut s; r.a.bump(..)`）时同样是两阶段保留；R13 只豁免了
+/// 直接地点接收者（事实 ancestors 为空）：
+/// - FP：F_self_compound `fn g(s:&mut SA){ s.a.bump(s.a.b + 1) }`、F_ref_local_field_self
+///   `let r=&mut s; r.a.bump(r.a.b + 1)` 旧 exit 1（`无法读取 s.*.a.b：它正被 &mut s.a 借用`；rustc 允）；
+/// - FN：F_ref_local_field_orig `let r=&mut s; r.a.bump(s.b + 1)`、R_a_orig_direct `r.a.bump(s.b)` 旧 allow
+///   （rustc E0503：经原地点 `s.b` 读祖先 `r` 的 &mut 根）；
+/// - 允许（确认）：F_self_direct、F_sibling_compound/direct、F_after_sibling_write、F_after_field_write；
+///   R_a_self_plus_one（经 `r` 读）；B1 Box 方法自读、L1 循环复合自读、N1 嵌套异接收者。
+///
+/// 修（`check.rs`）：R13 保留窗口 `read_state` 扩展——接收者事实 ancestors 非空时，仅当本 stmt 的聚合/引用读局部
+/// 全在 ancestors 内（经该祖先引用访问）才豁免；并新增「经原地点读祖先借用的根」检查（`r=&mut s; r.a.bump(s.b+1)`
+/// → 读 `s` 非经 `r` → 拒；rustc E0503）。`p.bump(p.b+1)` 等直接地点路径保持；`r.bump(p.b)`/`r.bump(p.b+1)` 仍拒。
+///
+/// 边界：读局部按聚合/引用型过滤（标量索引忽略）；仅保留窗口（temp ≤ stmt ≤ call）；跨分支保守；非经祖先的原地点读拒。
+#[test]
+fn field_receiver_through_ref_two_phase() {
+    let rej = |name: &str, src: &str| {
+        let s = format!("{HEADER}\n{src}");
+        let (ok, err) = check(name, &s);
+        assert!(!ok, "[{name}] 应被拒绝：\n{s}");
+        assert!(
+            err.contains("E-BORROW-CONFLICT"),
+            "[{name}] 应含 E-BORROW-CONFLICT：{err}"
+        );
+    };
+    let acc = |name: &str, src: &str| {
+        let s = format!("{HEADER}\n{src}");
+        let (ok, err) = check(name, &s);
+        assert!(ok, "[{name}] 不应被拒绝：{err}\n{s}");
+    };
+    let st = "struct P16 {\n    a: i64,\n    b: i64\n}\nimpl P16 {\n    fn bump(&mut self, k: i64) i64 {\n        self.a += k\n        return self.a\n    }\n}\nstruct S16 {\n    a: P16,\n    b: i64\n}\nfn g16(s: &mut S16) i64 {\n    let v: i64 = s.a.bump(s.a.b + 1i64)\n    return v\n}\n";
+    // 允：F_self_compound；F_ref_local_field_self；F_after_sibling_write；F_after_field_write
+    acc(
+        "b8r16_param_field_receiver_compound_self_allowed",
+        &format!("{st}fn main() i64 {{\n    let mut s: S16 = S16(P16(1i64, 2i64), 3i64)\n    return g16(&mut s)\n}}\n"),
+    );
+    acc(
+        "b8r16_ref_local_field_receiver_self_allowed",
+        &format!("{st}fn main() i64 {{\n    let mut s: S16 = S16(P16(1i64, 2i64), 3i64)\n    let r: &mut S16 = &mut s\n    let v: i64 = r.a.bump(r.a.b + 1i64)\n    return v\n}}\n"),
+    );
+    acc(
+        "b8r16_param_field_receiver_then_sibling_write_allowed",
+        &format!("{st}fn h16(s: &mut S16) i64 {{\n    let v: i64 = s.a.bump(s.a.b + 1i64)\n    s.b = 9i64\n    return v + s.b\n}}\nfn main() i64 {{\n    let mut s: S16 = S16(P16(1i64, 2i64), 3i64)\n    return h16(&mut s)\n}}\n"),
+    );
+    acc(
+        "b8r16_param_field_receiver_then_field_write_allowed",
+        &format!("{st}fn h16(s: &mut S16) i64 {{\n    let v: i64 = s.a.bump(s.a.b + 1i64)\n    s.a.b = 9i64\n    return v + s.a.b\n}}\nfn main() i64 {{\n    let mut s: S16 = S16(P16(1i64, 2i64), 3i64)\n    return h16(&mut s)\n}}\n"),
+    );
+    // 拒：F_ref_local_field_orig；R_a_orig_direct；R_whole_orig_compound；r.bump(p.b)
+    rej(
+        "b8r16_ref_local_field_receiver_orig_compound_rejected",
+        &format!("{st}fn main() i64 {{\n    let mut s: S16 = S16(P16(1i64, 2i64), 3i64)\n    let r: &mut S16 = &mut s\n    let v: i64 = r.a.bump(s.b + 1i64)\n    return v\n}}\n"),
+    );
+    rej(
+        "b8r16_ref_local_field_receiver_orig_direct_rejected",
+        &format!("{st}fn main() i64 {{\n    let mut s: S16 = S16(P16(1i64, 2i64), 3i64)\n    let r: &mut S16 = &mut s\n    let v: i64 = r.a.bump(s.b)\n    return v\n}}\n"),
+    );
+    rej(
+        "b8r16_ref_receiver_orig_compound_rejected",
+        &format!("{st}fn main() i64 {{\n    let mut p: P16 = P16(1i64, 2i64)\n    let r: &mut P16 = &mut p\n    let v: i64 = r.bump(p.b + 1i64)\n    return v\n}}\n"),
+    );
+    rej(
+        "b8r16_ref_receiver_orig_direct_rejected",
+        &format!("{st}fn main() i64 {{\n    let mut p: P16 = P16(1i64, 2i64)\n    let r: &mut P16 = &mut p\n    let v: i64 = r.bump(p.b)\n    return v\n}}\n"),
+    );
+}

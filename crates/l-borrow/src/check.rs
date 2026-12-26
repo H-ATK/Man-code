@@ -4484,24 +4484,105 @@ fn check_fn(f: &MirFn, fns: &[MirFn], types: &TypeTable, diags: &mut Vec<Diagnos
                         &mut found,
                         check_write_place(f, place, &facts, &state, types),
                     );
-                    // B8-R13：方法接收者两阶段保留期（接收者临时语句之后、调用语句之前）的共享读不与被保留的
-                    // 直接接收者事实冲突（`p.bump(p.b + 1)`/`p.bump2(p.a+1,p.b+1)`/`s.a.bump(s.a.b+1)`；Rust 允）。
-                    let reserved_holders: Vec<u32> = receiver_reserved
+                    // B8-R13/R16：方法接收者两阶段保留期（接收者临时语句之后、调用语句之前）的共享读不与被保留的
+                    // 接收者事实冲突：① 直接地点接收者（ancestors 空：`p.bump(p.b+1)`/`s.a.bump(s.a.b+1)`）；
+                    // ② B8-R16：经 `&mut` 参数/引用/字段的接收者（ancestors 非空，如 `fn g(s:&mut SA){ s.a.bump(s.a.b+1) }`
+                    //、`let r=&mut s; r.a.bump(r.a.b+1)`）——**当本 stmt 的读都经该祖先引用**时豁免（读经原地点 `s.b`
+                    // 则经祖先 `r` 仍被借 → 拒）。
+                    let reserved_temps: Vec<u32> = receiver_reserved
                         .iter()
                         .filter(|(tp, _, cp)| *tp <= (bi, si) && (bi, si) < *cp)
                         .map(|(_, tg, _)| *tg)
                         .collect();
-                    let read_state = if reserved_holders.is_empty() {
+                    // 聚合/引用型读局部（忽略标量索引/常量临时）。
+                    let read_locals: BTreeSet<u32> = l_mir::verify::used_locals(value)
+                        .into_iter()
+                        .map(|l| l.0)
+                        .filter(|l| {
+                            f.locals.get(*l as usize).is_some_and(|loc| {
+                                matches!(
+                                    types.data(loc.ty),
+                                    l_types::TyData::Ref { .. }
+                                        | l_types::TyData::Struct(_)
+                                        | l_types::TyData::Enum(_)
+                                        | l_types::TyData::Tuple(_)
+                                        | l_types::TyData::Array { .. }
+                                        | l_types::TyData::Vec(_)
+                                        | l_types::TyData::Box(_)
+                                )
+                            })
+                        })
+                        .collect();
+                    let read_state = if reserved_temps.is_empty() {
                         state.clone()
                     } else {
                         let mut rs = state.clone();
                         rs.retain(|id| {
                             let fd = &facts[*id];
-                            !(fd.holder.is_some_and(|h| reserved_holders.contains(&h))
-                                && fd.ancestors.is_empty())
+                            let reserved = fd.holder.is_some_and(|h| reserved_temps.contains(&h));
+                            if !reserved {
+                                return true;
+                            }
+                            if fd.ancestors.is_empty() {
+                                return false;
+                            }
+                            // 经祖先引用访问（`r.a.b`/`s.a.b` 经 `r`/`s`）：读局部全在 ancestors 内 → 豁免。
+                            let via_anc = !read_locals.is_empty()
+                                && read_locals.iter().all(|u| fd.ancestors.contains(u));
+                            !via_anc
                         });
                         rs
                     };
+                    // B8-R16：经**原地点**读祖先借用的根（`r=&mut s; r.a.bump(s.b+1)`：读 `s.b` 而非经 `r`）→ 拒
+                    //（rustc E0503；祖先引用 `r`/`s` 的 &mut 仍借整根）。仅接收者事实 ancestors 非空时适用。
+                    let stmt_pos = (bi, si);
+                    if receiver_reserved
+                        .iter()
+                        .any(|(tp, _, cp)| *tp <= stmt_pos && stmt_pos <= *cp)
+                    {
+                        let mut orig_hit: Option<(u32, u32)> = None;
+                        'chk_orig: for (tp, tmp, cp) in &receiver_reserved {
+                            if *tp > stmt_pos || stmt_pos > *cp {
+                                continue;
+                            }
+                            let Some(ft) = facts
+                                .iter()
+                                .find(|fc| fc.holder == Some(*tmp) && !fc.ancestors.is_empty())
+                            else {
+                                continue;
+                            };
+                            for &a in &ft.ancestors {
+                                for fa in facts.iter().filter(|fc| fc.holder == Some(a)) {
+                                    let ra = fa.root;
+                                    if read_locals.contains(&ra) && !ft.ancestors.contains(&ra) {
+                                        orig_hit = Some((ra, *tmp));
+                                        break 'chk_orig;
+                                    }
+                                }
+                            }
+                        }
+                        if let Some((ra, tmp)) = orig_hit {
+                            record(
+                                &mut found,
+                                Some(
+                                    Diagnostic::error(
+                                        codes::BORROW_CONFLICT,
+                                        f.span,
+                                        format!(
+                                            "无法读取 `{}`：它正被 `{}` 借用（经 `&mut` 接收者重借用）",
+                                            local_name(f, ra),
+                                            local_name(f, tmp)
+                                        ),
+                                    )
+                                    .with_help(
+                                        "方法接收者 `&mut` 重借用期间（两阶段）只能经同一引用/参数读被借对象；\n\
+                                         经原地点访问（如 `r=&mut s; r.a.bump(s.b+1)`）在 Rust 中仍冲突；\n\
+                                         改用经该引用的访问（`r.b`）或先结束借用",
+                                    ),
+                                ),
+                            );
+                        }
+                    }
                     for d in
                         check_reads_in_rvalue(f, fns, types, value, &facts, &read_state, bi, si)
                     {

@@ -25,7 +25,8 @@
 | B8-R13 | 2026-12-26 | **R27/R8 边界收口（FP 修复；不新增 IR）：方法接收者两阶段保留期——复合实参共享读（T1/T2/T3/T5/T7/T10 允；T8/M2/H1/H2 拒）**；`receiver_reserved` + 窗口 `read_state`；borrow 111→**112**；测试 1844；**门尝试1 通过 `13:09:54–13:25:07`（910.1s；1844/0/6/146；QEMU 8/8；PASSED；evidence OK；孤儿 0；TOTAL 34/34；开跑 `c7e66662`；门期间无提交）**；**CI `51901077315` success（4/4；仅 ci）** | 见证据；**门绿/CI success；R13 回填** | ✅ 门绿/CI success | `c7e66662`（门/CI/回填同提交） |
 | B8-R14 | 2026-12-26 | **R13 边界收口（FP 修复；不新增 IR）：方法接收者两阶段保留创建与共享借用（X3/X5/X6/X11/X20/X21 允；X4/X8/X15/X19 拒）**；共享事实放行 + NLL `live_after[call]`；borrow 112→**113**；测试 1845；**门尝试1 通过 `13:32:18–13:47:24`（902.3s；1845/0/6/146；QEMU 8/8；PASSED；evidence OK；孤儿 0；TOTAL 34/34；开跑 `019e65a6`；门期间无提交）**；**CI `51903439549` success（4/4；仅 ci）** | 见证据；**门绿/CI success；R14 回填** | ✅ 门绿/CI success | `019e65a6`（门/CI/回填同提交） |
 | B8-R15 | 2026-12-26 | **R27/R13 边界收口（FP 修复；不新增 IR）：trait impl 方法接收者两阶段（`impl_*`）（TR1/TR2/TR5/TR10/TR11/TR12/TR13 允；TR3/TR4/TR14/ST1 拒）**；`is_method_name` 三处判定；borrow 113→**114**；测试 1846；**门尝试1 通过 `13:55:09–14:10:06`（893.3s；1846/0/6/146；QEMU 8/8；PASSED；evidence OK；孤儿 0；TOTAL 34/34；开跑 `46b7bf14`；门期间无提交）**；**CI `51905779713` success（4/4；仅 ci）** | 见证据；**门绿/CI success；R15 回填** | ✅ 门绿/CI success | `46b7bf14`（门/CI/回填同提交） |
-| B8-R16–R40 | — | 待续 | — | — | — |
+| B8-R16 | 2026-12-26 | **R13 边界收口（FP+FN 修复；不新增 IR）：经 `&mut` 参数/引用字段接收者两阶段（F_self_compound/F_ref_local_field_self 允；F_ref_local_field_orig/R_a_orig_direct 拒）**；`read_state` ancestors 扩展 + 原地点读祖先根拒绝；borrow 114→**115**；测试 1847；**门/CI 待回填** | 见证据；全量门（回填） | ⏳ 门中/待回填 | 待提交 |
+| B8-R17–R40 | — | 待续 | — | — | — |
 
 ## 接续（B7 尾声 → B8）
 - B7-R29 收口：`8275d8d7` + 回填 `2acacf4b`；R29 = R27/IR-71 近似修正（间接/闭包形参种类 FP 修复；不新增 IR）；R30 候选 = R1 `two(a,a)` / P16 `f(a,a)`（`&mut` 引用参数多实参别名 FN）→ **B8-R1 主题**。
@@ -167,3 +168,11 @@
 - **文档/证据**：`b8-r15-trait-impl-method-two-phase-2026-12-26.md`、P-238、P-236 交叉、21 §473、B8 台账 R15、17/三环 B8-R15、HANDOFF、manifest、B2 同步。
 - **全量门/CI**：**通过：尝试1 `13:55:09–14:10:06`（893.3s ≈14.9min；exit 0；1846 passed / 0 failed / 6 ignored / 146 行；QEMU 8/8 PASS；TOTAL 34 passed / 0 failed；`QUALITY GATE PASSED`；`EVIDENCE COUNTS OK`；docs Step PASS（warn=2）；孤儿 0）**；开跑 HEAD `46b7bf14`；门期间无提交（HEAD 恒定）；B8-R15 只跑 CI。
 - **CI**：**`46b7bf14` CI run `51905779713` = completed/success（4/4：linux-full、windows-latest、ubuntu-24.04-arm、ubuntu-latest；仅 `ci`）**；release 未触发；**B8-R15 CI/回填完成**；**B8-R15 未 clean/未独立复核**；R16 待。
+
+## B8-R16（2026-12-26，B8 第十六轮）— R13 边界收口（FP+FN 修复；不新增 P0/IR）：经 `&mut` 参数/引用的字段接收者两阶段
+- **触发**：B8-R15 `46b7bf14` 代码；FP：F_self_compound `fn g(s:&mut SA){ s.a.bump(s.a.b+1) }`、F_ref_local_field_self `let r=&mut s; r.a.bump(r.a.b+1)` 旧 exit 1（R13 只豁免 ancestors 为空的直接接收者）；FN：F_ref_local_field_orig `r.a.bump(s.b+1)`、R_a_orig_direct `r.a.bump(s.b)` 旧 allow（经原地点读祖先 r 的 &mut 根；rustc E0503）。
+- **修**：① R13 保留窗口 `read_state` 扩展：计算 stmt 聚合/引用型读局部（忽略标量索引/常量）；接收者事实 ancestors 非空时仅当 read_locals ⊆ ancestors（经祖先引用）才豁免；② 新增「经原地点读祖先借用根」检查（temp ≤ stmt ≤ call；read_locals 含祖先事实 root ra 且 ra∉ancestors → 拒）。
+- **验证**：新测试 `field_receiver_through_ref_two_phase`（4 允+4 拒：F_self_compound/F_ref_local_field_self/F_after_sibling_write/F_after_field_write；F_ref_local_field_orig/R_a_orig_direct/R_whole_orig_compound/`r.bump(p.b)`）；`borrow_soundness` **115/115**（114→115）；method_receiver 9/9；nll_driver 3/3；closure_owned_capture 7/7；`checks` 406/0/1；17 套件全绿；R-12 **11/11**（sha `17431271…`）；示例 19 正确；总测试 **1847**；checks 406 不变；clippy 通过；evidence OK（B2 115/checks 406）。
+- **状态**：**R16 为 R13 边界收口（FP+FN 修复；不新增 P0/IR）**；**IR-68/69/70/71/72/73/74/75/76/77 候选**；B7 归档 29/40；B8 16/40=40%；R24–R28 批待 P30；**IR-63..67 CLOSED_BY_REVIEW（P29 `bfd6d234`；D214）；v43 67/OPEN 7（P0 3；P2 4）；closed 52；FIXED 4/PARTIAL 4；P0 29/26 闭**；D178 C+4 冻结；B7-R1..R29/B8-R1..R16 不进 C+4；D179/D180；R20 HOLD；GAP-03/GL-11c/GAP-07/25 仍 OPEN；不预判 v44；无发布；L2；B8-R16 未独立复核；**读局部过滤 Ref/Struct/Enum/Tuple/Array/Vec/Box；窗口 temp ≤ stmt ≤ call；跨分支保守**。
+- **文档/证据**：`b8-r16-field-receiver-through-ref-2026-12-26.md`、P-239、P-236 交叉、21 §474、B8 台账 R16、17/三环 B8-R16、HANDOFF、manifest、B2 同步。
+- **全量门/CI**：（回填）。

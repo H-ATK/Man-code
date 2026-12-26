@@ -159,6 +159,16 @@
 - **回归**：`crates/lanc/tests/const_array_len.rs`（17 负例）、`crates/lanc/tests/const_len_expr.rs`（表达式正例 + 22 负例）、`l-types` 单测、`const_eval_ops.rs`/`const_eval_float_cast.rs`（共享语义）、`grammar_contract`（G-S-27..30）。
 - **证据**：`docs/l9.5/gl-11a-const-array-len-2026-12-19.md`、`docs/l9.5/gl-11a-const-len-expr-2026-12-19.md`、21 §253/§254。
 
+## P-239（B8-R16，R13 边界收口——FP+FN 修复；不新增 P0/IR）：经 `&mut` 参数/引用的字段接收者两阶段
+- **FP（旧 exit 1；rustc 允）**：F_self_compound `fn g(s:&mut SA){ s.a.bump(s.a.b + 1) }`、F_ref_local_field_self `let r=&mut s; r.a.bump(r.a.b + 1)`：R13 保留窗口 `read_state` 仅剥离 ancestors 为空的直接接收者事实；经 `&mut` 参数/引用字段接收者（ancestors [s]/[r]）仍在 state → 经同一引用/参数读 `s.a.b`/`r.a.b` 被误拦。
+- **FN（旧 allow；rustc E0503）**：F_ref_local_field_orig `let r=&mut s; r.a.bump(s.b + 1)`、R_a_orig_direct `r.a.bump(s.b)`：经**原地点** `s.b` 读祖先 `r` 的 &mut 根；r 事实按 NLL 提前释放 + 接收者事实仅覆盖 `[a]` → 漏拦。
+- **修**：① `read_state`：计算本 stmt 聚合/引用型读局部（`used_locals` 过滤 Ref/Struct/Enum/Tuple/Array/Vec/Box；忽略标量索引/常量）；接收者事实 ancestors 非空时仅当 `read_locals ⊆ ancestors`（经祖先引用）才豁免；ancestors 空保持原豁免；② 新增「经原地点读祖先借用根」检查（temp ≤ stmt ≤ call）：接收者事实 ancestors 非空时，对祖先 a 的持有事实 root ra，若 read_locals 含 ra 且 ra∉ancestors → 拒（`无法读取 s：它正被 <tmp> 借用（经 &mut 接收者重借用）`）。
+- **保持/允**：F_self_direct `s.a.bump(s.a.b)`；F_sibling_compound/direct；F_after_sibling_write/F_after_field_write；R_a_self_plus_one `r.a.bump(r.a.b+1)`；B1 Box 自读；L1 循环复合；N1 嵌套异接收者。
+- **保持拒**：R_whole_orig_compound `r.bump(p.b+1)`；`r.bump(p.b)`；N2 `p.bump(p.bump(p.b))`；T8/M2。
+- **坑**：① ancestors 非空时不能用「全部读局部」——须按 stmt 读局部 ⊆ ancestors 判经祖先访问；② 经原地点读（`s.b`）须单独拒（disjoint `[a]` vs `[b]` 不冲突）；③ 读局部过滤只保留 Ref/Struct/Enum/Tuple/Array/Vec/Box（标量索引 i 不计，`s.a.bump(s.a.b+i)` 仍开）；④ 窗口 `temp ≤ stmt ≤ call`；⑤ 计数：borrow 114→115、tests 1847、snapshot 1851/6/1845/1847、B2 115、manifest 1847。
+- **测试**：`field_receiver_through_ref_two_phase`（4 允+4 拒：F_self_compound/F_ref_local_field_self/F_after_sibling_write/F_after_field_write；F_ref_local_field_orig/R_a_orig_direct/R_whole_orig_compound/`r.bump(p.b)`）；borrow 115/115；method_receiver 9/9；nll_driver 3/3；closure_owned_capture 7/7；checks 406/0/1；17 套件全绿；R-12 11/11（sha `17431271…`）；示例 19 正确；clippy 通过；evidence OK。
+- **位置**：`crates/l-borrow/src/check.rs`（R13 `read_state` 扩展 + 原地点读祖先根拒绝）；`crates/lanc/tests/borrow_soundness.rs`；证据 `docs/l9.5/b8-r16-field-receiver-through-ref-2026-12-26.md`；21 §474；B8 台账 R16。**R16 为 R13 边界收口（FP+FN 修复；不新增 P0/IR）**；IR-68..77 候选；IR-63..67 CLOSED_BY_REVIEW（P29 `bfd6d234`；D214）；v43 67/OPEN 7（P0 3；P2 4）；closed 52；FIXED 4/PARTIAL 4；P0 29/26 闭；B8 16/40；R24–R28 批待 P30；不进 C+4。
+
 ## P-238（B8-R15，R27/R13 边界收口——FP 修复；不新增 P0/IR）：trait impl 方法接收者两阶段（`impl_*`）
 - **缺陷（FP；Rust 允）**：trait impl 方法（MIR 名 `impl_Tr_Pair_bumpT`）同样是 `&mut self` 两阶段接收者；R27/R13/R14 方法判定只认 `inherent_*` → 被当自由函数：TR1 `p.bumpT(p.b + 1)`、TR2 `p.bumpT(p.b)`、TR5 `let r=&p; p.bumpT(r.b)`、TR10 `s.a.bumpT(s.a.b+1)`、TR11 `p.bump2T(p.a+1,p.b+1)`、TR12 `s.a.addT(&mut s.b)`、TR13 两共享 `p.bumpT(r.b+s.a)` 旧 exit 1（FP）；`impl_*` 名由 `resolve.rs` 生成（`impl_{trait}_{ty}_{method}`），`inherent_*` 为 `inherent_{ty}_{method}`。
 - **修**：新增 `is_method_name(name) = starts_with("inherent_") || starts_with("impl_")`；三处方法判定改用：① R10 预扫描 `is_method_call`（`receiver_reserved`）；② R27 实参两两 `is_method`；③ R10 per-arg `is_method_here`。
@@ -186,6 +196,7 @@
 - **测试**：`method_two_phase_compound_arg_read_allowed`（4 允+4 拒：T1/T2/T5/T7；T8/M2/H1/H2）；borrow 112/112；method_receiver 9/9；nll_driver 3/3；closure_owned_capture 7/7；checks 406/0/1；17 套件全绿；R-12 11/11（sha `B05732B3…`）；示例 19 正确；clippy 通过；evidence OK。
 - **B8-R14 已修（R13 边界；FP 修复；不新增 IR）**：`let r=&p; p.bump(r.b)`、两共享 `p.bump(r.b+s.a)`、`s.a.bump(r.a.b)`、`p.bump2(r.b,r.a)`、循环内局部共享 → 允；`r` 调用后仍用、`r=&mut p`、循环跨迭代（X15）、第二共享调用后用 → 仍拒；详见 P-237/`b8-r14-receiver-reservation-shared-borrow-2026-12-26.md`。
 - **B8-R15 已修（R27/R13 边界；FP 修复；不新增 IR）**：trait impl 方法 `impl_*` 纳入方法两阶段判定（`p.bumpT(p.b+1)`/`p.bumpT(p.b)`/`r.b`→允；TR3/TR4/TR14/静态 ST1 仍拒）；详见 P-238/`b8-r15-trait-impl-method-two-phase-2026-12-26.md`。
+- **B8-R16 已修（R13 边界；FP+FN 修复；不新增 IR）**：经 `&mut` 参数/引用字段接收者两阶段——`fn g(s:&mut SA){ s.a.bump(s.a.b+1) }`、`let r=&mut s; r.a.bump(r.a.b+1)` 旧 FP → 允；`let r=&mut s; r.a.bump(s.b+1)`/`r.a.bump(s.b)` 旧 FN → 拒（E0503）；详见 P-239/`b8-r16-field-receiver-through-ref-2026-12-26.md`。
 - **位置**：`crates/l-borrow/src/check.rs`（`ReservedReceiver` + 预扫描记录 + 运行期 `read_state`）；`crates/lanc/tests/borrow_soundness.rs`；证据 `docs/l9.5/b8-r13-method-two-phase-compound-arg-2026-12-26.md`；21 §471；B8 台账 R13。**R13 为 R27/R8 边界收口（FP 修复；不新增 P0/IR；`c7e66662` 门 910.1s/1844/CI `51901077315` success/回填）**；IR-68..77 候选；IR-63..67 CLOSED_BY_REVIEW（P29 `bfd6d234`；D214）；v43 67/OPEN 7（P0 3；P2 4）；closed 52；FIXED 4/PARTIAL 4；P0 29/26 闭；B8 13/40；R24–R28 批待 P30；不进 C+4。
 
 ## P-235（B8-R12，R8/R24 边界收口——FN+FP 修复；不新增 P0/IR）：聚合字段从左到右 NLL + 重挂仅限含引用聚合
