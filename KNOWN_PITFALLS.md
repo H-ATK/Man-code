@@ -159,6 +159,14 @@
 - **回归**：`crates/lanc/tests/const_array_len.rs`（17 负例）、`crates/lanc/tests/const_len_expr.rs`（表达式正例 + 22 负例）、`l-types` 单测、`const_eval_ops.rs`/`const_eval_float_cast.rs`（共享语义）、`grammar_contract`（G-S-27..30）。
 - **证据**：`docs/l9.5/gl-11a-const-array-len-2026-12-19.md`、`docs/l9.5/gl-11a-const-len-expr-2026-12-19.md`、21 §253/§254。
 
+## P-232（B8-R9，R8/R27 边界收口——FP 修复；不新增 P0/IR）：实参临时 `&mut` 借用次序（`f2(*q, &mut z1)` / `f2(z1, &mut z1)`）
+- **缺陷（FP；Rust 允）**：M1 `let q=&mut z1; f2(*q, &mut z1)`、M1b `f2(z1, &mut z1)`、M1g `q=&mut z2; q2=&mut z3; f2(*q, &mut z2); *q2=9`、C3 `r=&z1; f2(*r, &mut z1)` 旧 exit 1；根因：① lowering 把 `tmp = ref mut z1` 放在调用前语句，新事实创建点就与「更早实参的最后使用」q 冲突（R8 记录 M1 残留 FP）；② R27 实参两两检查把「arg0 读 z1 + arg1 临时 &mut z1」当重叠（M1b）。
+- **修**：① 新事实创建点（`Rvalue::Ref` 临时，holder 名 `tmp`）若该临时被后续 Call 用作 arg j，且冲突事实持有者 h 是较早实参 i<j 的读穿引用（`*h`）且 h 在 `args[j..]`/后续 stmt 不再使用 → 延迟到 arg j 再判（defer）；② 两两检查：较早实参非引用读（arg_reads[i]）、较后实参临时 `&mut`（全 entry Mut 且 holder tmp）→ 允许（M1b）。
+- **保持（Rust 拒）**：M1c `f3(&mut z1, z1)`；M1d `f2(*q,&mut z1); *q=9`；C1 `q=&mut z1; r=&mut z1; f2(*q, r)`（具名 r）；C2 `r=&z1; f2(*r,&mut z1); *r`；C4 `f4(*q,&mut z1,*q)`；C8 具名 r 后写。
+- **坑**：① 仅 `tmp` 引用临时可延迟（具名 r 不可，C1/C8）；② 必须检查 args[j..] 与后续 stmt 是否再用 h（M1d/C2/C4）；③ 跨块/循环不延迟（保守）；④ 计数：borrow 107→108、tests 1840、snapshot 1844/6/1838/1840、B2 108、manifest 1840。
+- **测试**：`call_arg_temp_mut_order_allowed`（4 允+4 拒：M1/M1b/M1g/C3；M1c/M1d/C1/C2）；borrow 108/108；method_receiver 9/9；nll_driver 3/3；closure_owned_capture 7/7；checks 406/0/1；17 套件全绿；R-12 11/11（sha `0E737C1D…`）；示例 19 正确；clippy 通过；evidence OK。
+- **位置**：`crates/l-borrow/src/check.rs`（新事实创建点 defer + Call 臂两两读→临时 Mut 豁免）；`crates/lanc/tests/borrow_soundness.rs`；证据 `docs/l9.5/b8-r9-call-arg-temp-mut-order-2026-12-26.md`；21 §467；B8 台账 R9。**R9 为 R8/R27 边界收口（FP 修复；不新增 P0/IR）**；IR-68..77 候选；IR-63..67 CLOSED_BY_REVIEW（P29 `bfd6d234`；D214）；v43 67/OPEN 7（P0 3；P2 4）；closed 52；FIXED 4/PARTIAL 4；P0 29/26 闭；B8 9/40；R24–R28 批待 P30；不进 C+4。
+
 ## P-231（B8-R8，R27/R1 边界收口——FP 修复；不新增 P0/IR）：实参从左到右 NLL（`add2(*q, z1)`；q 最后使用在较早实参 → 后续读根允）
 - **缺陷（FP；Rust 允）**：N1a `let q=&mut z1; add2(*q, z1)` 旧 exit 1（`无法读取 z1：它正被 &mut z1 借用`；arg0 `*q` 是 q 最后使用，之后 arg1 读 z1 不再与 q 冲突）；Rust 允。
 - **修**：`check_reads_in_rvalue` 增 `bi,si`；Call 臂逐实参构造 `call_state`：较早实参 aj<ai 为**读穿引用** `*h` 且 h 在 `args[ai..]`/后续 stmt 不再用 → 移除 holder==h 事实后再查该实参；两两 arg_entries 检查（R27/R29/R1）不变。
@@ -166,6 +174,7 @@
 - **残留（R9 候选）**：M1 `f2(*q, &mut z1)` 仍 Man 保守拒（Rust 允；`&mut` 临时事实在调用前语句创建，早于 arg0 的 `*q` 最后使用；需临时借用延迟到实参次序）。
 - **坑**：① 仅「读穿引用」`*h` 可早结束；引用值实参（`q` 无投影）不剥（N1e）；② 必须检查 args[ai..] 与后续 stmt 是否再用 h（N1l）；③ `(bj,sj) <= (bi,si)` 线性近似；④ 计数：borrow 106→107、tests 1839、snapshot 1843/6/1837/1839、B2 107、manifest 1839。
 - **测试**：`call_arg_left_to_right_nll_allowed`（4 允+4 拒：N1a/N1c/N1j/M7；N1h/N1e/N1f/N1l）；borrow 107/107；method_receiver 9/9；nll_driver 3/3；closure_owned_capture 7/7；checks 406/0/1；17 套件全绿；R-12 11/11（sha `40670739…`）；示例 19 正确；clippy 通过；evidence OK。
+- **B8-R9 已修（R8/R27 边界收口；FP 修复；不新增 IR）**：M1 `f2(*q, &mut z1)`、M1b `f2(z1, &mut z1)`、M1g、C3 → **允**；M1c/M1d/C1/C2/C4/C8 保持拒；详见 P-232/`b8-r9-call-arg-temp-mut-order-2026-12-26.md`。
 - **位置**：`crates/l-borrow/src/check.rs`（check_reads_in_rvalue Call 臂逐实参 call_state）；`crates/lanc/tests/borrow_soundness.rs`；证据 `docs/l9.5/b8-r8-call-arg-order-nll-2026-12-26.md`；21 §466；B8 台账 R8。**R8 为 R27/R1 边界收口（FP 修复；不新增 P0/IR；`7ca47073` 门 923.1s/1839 通过；CI attempt1 `51885420875` failure（P-18 族偶发；linux-full/windows `cargo test --workspace`）→ 重跑 `e3850291` run `51887151721` success 4/4；回填）**；IR-68..77 候选；IR-63..67 CLOSED_BY_REVIEW（P29 `bfd6d234`；D214）；v43 67/OPEN 7（P0 3；P2 4）；closed 52；FIXED 4/PARTIAL 4；P0 29/26 闭；B8 8/40；R24–R28 批待 P30；不进 C+4。
 
 ## P-230（B8-R7，R15/R16 边界收口——FP 修复；不新增 P0/IR）：闭包捕获 ③ 窗口化（闭包最后一次使用后/未用闭包后再用捕获局部 → 允）

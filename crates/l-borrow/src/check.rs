@@ -4746,8 +4746,108 @@ fn check_fn(f: &MirFn, fns: &[MirFn], types: &TypeTable, diags: &mut Vec<Diagnos
                                 ),
                             );
                         }
+                        // B8-R9：**实参临时 `&mut` 借用创建点延迟**——`f2(*q, &mut z1)`（M1）： lowering 把
+                        // `tmp = ref mut z1` 放在调用前语句，而 q 的最后使用是调用 arg0 `*q`；Rust 求值顺序为
+                        // arg0 读 *q → arg1 借 &mut z1（允）。若本 stmt 新建的是「将被下一调用用作 arg j 的临时
+                        // `&mut`」，且冲突事实的持有者 h 是较早实参 i<j 的读穿引用（`*h`/`*r`）且 h 在该调用
+                        // args[j..]/后续 stmt 不再使用 → 延迟到 arg j 再判（跳过该冲突）；q 后续仍用/引用实参
+                        // （M1d）/具名局部（非 tmp）不延迟。
+                        let mut defer_tmp_holder: Option<u32> = None;
+                        let mut defer_holders: BTreeSet<u32> = BTreeSet::new();
+                        if let Statement::Assign {
+                            place: dp,
+                            value: Rvalue::Ref { .. },
+                        } = stmt
+                        {
+                            if dp.projections.is_empty() && holder_is_tmp(f, dp.local.0) {
+                                let tgt = dp.local.0;
+                                let mut found_call: Option<(usize, usize, &Vec<Operand>)> = None;
+                                for (sj, stmt2) in block.stmts.iter().enumerate().skip(si + 1) {
+                                    let (uses2, _) = stmt_use_def(f, types, stmt2);
+                                    if !uses2.contains(&tgt) {
+                                        continue;
+                                    }
+                                    if let Statement::Assign {
+                                        value: Rvalue::Call { args: cargs, .. },
+                                        ..
+                                    } = stmt2
+                                    {
+                                        if let Some(j) = cargs.iter().position(|op| {
+                                            operand_place(op).is_some_and(|p| p.local.0 == tgt)
+                                        }) {
+                                            found_call = Some((bi, sj, cargs));
+                                            let _ = j;
+                                        }
+                                    }
+                                    break;
+                                }
+                                if let Some((cb, cs, cargs)) = found_call {
+                                    let jpos = cargs
+                                        .iter()
+                                        .position(|op| {
+                                            operand_place(op).is_some_and(|p| p.local.0 == tgt)
+                                        })
+                                        .unwrap_or(0);
+                                    for op in cargs.iter().take(jpos) {
+                                        let Some(p) = operand_place(op) else {
+                                            continue;
+                                        };
+                                        let h = p.local.0;
+                                        let is_ref = f.locals.get(h as usize).is_some_and(|x| {
+                                            matches!(types.data(x.ty), l_types::TyData::Ref { .. })
+                                        });
+                                        if !is_ref
+                                            || !matches!(
+                                                p.projections.first(),
+                                                Some(Projection::Deref { .. })
+                                            )
+                                        {
+                                            continue;
+                                        }
+                                        let mut used_later = false;
+                                        for op2 in cargs.iter().skip(jpos) {
+                                            if let Some(p2) = operand_place(op2) {
+                                                if p2.local.0 == h {
+                                                    used_later = true;
+                                                    break;
+                                                }
+                                            }
+                                        }
+                                        if !used_later {
+                                            'scan_after_call: for (bj, block2) in
+                                                f.blocks.iter().enumerate()
+                                            {
+                                                for (sj, stmt2) in block2.stmts.iter().enumerate() {
+                                                    if (bj, sj) <= (cb, cs) {
+                                                        continue;
+                                                    }
+                                                    let (uses2, _) = stmt_use_def(f, types, stmt2);
+                                                    if uses2.contains(&h) {
+                                                        used_later = true;
+                                                        break 'scan_after_call;
+                                                    }
+                                                }
+                                            }
+                                        }
+                                        if !used_later {
+                                            defer_holders.insert(h);
+                                        }
+                                    }
+                                    if !defer_holders.is_empty() {
+                                        defer_tmp_holder = Some(tgt);
+                                    }
+                                }
+                            }
+                        }
                         for &aid in &state {
                             // B5-R26：重借用链的祖先持有者事实与 new 是**同一条贷款** → 不自冲突。
+                            if defer_tmp_holder == new.holder
+                                && facts[aid]
+                                    .holder
+                                    .is_some_and(|h| defer_holders.contains(&h))
+                            {
+                                continue;
+                            }
                             if let Some(h) = facts[aid].holder {
                                 if new.ancestors.contains(&h) {
                                     continue;
@@ -6315,6 +6415,18 @@ fn check_reads_in_rvalue(
                         }
                         // B8-R1：直接引用参数（`take(a,*a)`/`sh2(a,*a)`）与后续非引用读：Rust 两阶段放行（R3/T1 允）。
                         if (arg_direct[i] && arg_reads[j]) || (arg_direct[j] && arg_reads[i]) {
+                            continue;
+                        }
+                        // B8-R9：较早实参为**非引用读**、较后实参为**临时 `&mut`**（`f2(z1, &mut z1)`；M1b）——
+                        // 求值顺序：先读 z1 完成，再借 &mut z1 → Rust 允（反序 `f3(&mut z1, z1)` M1c 仍拒）。
+                        if arg_reads[i]
+                            && !arg_reads[j]
+                            && !arg_entries[j].is_empty()
+                            && arg_entries[j].iter().all(|e| {
+                                e.kind == BorrowKind::Mut
+                                    && e.holder.is_some_and(|h| holder_is_tmp(f, h))
+                            })
+                        {
                             continue;
                         }
                         let mut hit: Option<String> = None;

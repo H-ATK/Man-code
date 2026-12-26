@@ -5053,3 +5053,79 @@ fn call_arg_left_to_right_nll_allowed() {
         "z1",
     );
 }
+
+// ---------------------------------------------------------------- B8-R9：实参临时 `&mut` 借用次序（`f2(*q, &mut z1)` / `f2(z1, &mut z1)`；R8 边界收口 FP）
+/// B8-R9（B8 第九轮；B8-R8 `7ca47073` 代码；rustc 1.100.1 对照）：调用实参从左到右求值，`&mut` 实参的临时借用
+/// 概念上在其实参位置创建；lowering 把 `tmp = ref mut z1` 放在调用前语句，旧检查在临时创建点就与「更早实参的最后使用」
+/// 冲突（R8 记录的 M1 残留 FP）：
+/// - M1 `let q=&mut z1; f2(*q, &mut z1)` → 旧 exit 1（FP；rustc 允：arg0 读 *q 是 q 最后使用 → arg1 借 &mut z1）；
+/// - M1b `f2(z1, &mut z1)` → 旧 exit 1（FP；Rust 求值顺序：先读 z1 完成，再借 &mut z1）；
+/// - M1g `q=&mut z2; q2=&mut z3; f2(*q, &mut z2); *q2=9` → 旧 exit 1（FP；q 最后使用 arg0，&mut z2 随后）；
+/// - C3 `r=&z1; f2(*r, &mut z1)`（r 最后使用 arg0）→ 旧 exit 1（FP）；均允。
+///
+/// 修（`check.rs`）：① 新事实创建点（`Rvalue::Ref` 临时，holder 名 `tmp`）——若该临时将被后续 Call 用作 arg j，
+/// 且冲突事实持有者 h 是较早实参 i<j 的读穿引用（`*h`）且 h 在 args[j..]/后续 stmt 不再使用 → 延迟到 arg j 再判
+///（defer，跳过该冲突）；具名局部（C1 `r=&mut z1`）/引用实参/后续仍用（M1d）/q 在后续实参仍用（C4）不延迟；
+/// ② 同一调用实参两两检查：较早实参为非引用读（arg_reads[i]）、较后实参为临时 `&mut`（全部 entry Mut 且 holder tmp）
+/// → 求值顺序允许（M1b）；反序 `f3(&mut z1, z1)`（M1c）仍拒。
+///
+/// 保持（Rust 拒）：M1c `f3(&mut z1, z1)`；M1d `f2(*q,&mut z1); *q=9`；C1 `q=&mut z1; r=&mut z1; f2(*q, r)`；
+/// C2 `r=&z1; f2(*r,&mut z1); *r`；C4 `f4(*q,&mut z1,*q)`；C8 具名 r 后写；M1e/M1j/C5 允（确认）。
+///
+/// 边界：仅 `tmp` 引用临时可延迟；Call 后的临时若被别的语句先用、跨块/循环 → 不延迟（保守）；逃逸按 stmt 线性近似。
+#[test]
+fn call_arg_temp_mut_order_allowed() {
+    let rej = |name: &str, src: &str, needle: &str| {
+        let s = format!("{HEADER}\n{src}");
+        let (ok, err) = check(name, &s);
+        assert!(!ok, "[{name}] 应被拒绝：\n{s}");
+        assert!(
+            err.contains("E-BORROW-CONFLICT") && err.contains(needle),
+            "[{name}] 应含 E-BORROW-CONFLICT/{needle}：{err}"
+        );
+    };
+    let acc = |name: &str, src: &str| {
+        let s = format!("{HEADER}\n{src}");
+        let (ok, err) = check(name, &s);
+        assert!(ok, "[{name}] 不应被拒绝：{err}\n{s}");
+    };
+    let st = "fn f2(a: i64, b: &mut i64) i64 {\n    *b = 1i64\n    return a\n}\nfn f3(a: &mut i64, b: i64) i64 {\n    *a = 1i64\n    return b\n}\nfn f4(a: i64, b: &mut i64, c: i64) i64 {\n    *b = 1i64\n    return a + c\n}\n";
+    // 允许：M1；M1b；M1g；C3
+    acc(
+        "b8r9_call_read_q_then_mut_root_allowed",
+        &format!("{st}fn main() i64 {{\n    let mut z1: i64 = 3i64\n    let q: &mut i64 = &mut z1\n    let r: i64 = f2(*q, &mut z1)\n    return r\n}}\n"),
+    );
+    acc(
+        "b8r9_call_read_root_then_mut_root_allowed",
+        &format!("{st}fn main() i64 {{\n    let mut z1: i64 = 3i64\n    let r: i64 = f2(z1, &mut z1)\n    return r\n}}\n"),
+    );
+    acc(
+        "b8r9_call_read_q_then_mut_root_other_ref_allowed",
+        &format!("{st}fn main() i64 {{\n    let mut z2: i64 = 4i64\n    let mut z3: i64 = 5i64\n    let q: &mut i64 = &mut z2\n    let q2: &mut i64 = &mut z3\n    let r: i64 = f2(*q, &mut z2)\n    *q2 = 9i64\n    return r\n}}\n"),
+    );
+    acc(
+        "b8r9_call_read_shared_q_then_mut_root_allowed",
+        &format!("{st}fn main() i64 {{\n    let mut z1: i64 = 3i64\n    let r: &i64 = &z1\n    let x: i64 = f2(*r, &mut z1)\n    return x\n}}\n"),
+    );
+    // 拒：M1c；M1d；C1；C2
+    rej(
+        "b8r9_call_mut_root_then_read_root_rejected",
+        &format!("{st}fn main() i64 {{\n    let mut z1: i64 = 3i64\n    let r: i64 = f3(&mut z1, z1)\n    return r\n}}\n"),
+        "同一调用的实参冲突",
+    );
+    rej(
+        "b8r9_call_read_q_mut_root_then_q_use_rejected",
+        &format!("{st}fn main() i64 {{\n    let mut z1: i64 = 3i64\n    let q: &mut i64 = &mut z1\n    let r: i64 = f2(*q, &mut z1)\n    *q = 9i64\n    return r\n}}\n"),
+        "E-BORROW-CONFLICT",
+    );
+    rej(
+        "b8r9_named_mut_before_call_rejected",
+        &format!("{st}fn main() i64 {{\n    let mut z1: i64 = 3i64\n    let q: &mut i64 = &mut z1\n    let r: &mut i64 = &mut z1\n    let x: i64 = f2(*q, r)\n    return x\n}}\n"),
+        "E-BORROW-CONFLICT",
+    );
+    rej(
+        "b8r9_shared_used_after_call_rejected",
+        &format!("{st}fn main() i64 {{\n    let mut z1: i64 = 3i64\n    let r: &i64 = &z1\n    let x: i64 = f2(*r, &mut z1)\n    let y: i64 = *r\n    return x + y\n}}\n"),
+        "E-BORROW-CONFLICT",
+    );
+}

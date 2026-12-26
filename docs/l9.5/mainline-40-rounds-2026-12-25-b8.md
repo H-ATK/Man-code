@@ -18,7 +18,8 @@
 | B8-R6 | 2026-12-26 | **R3/R5 边界收口（FP 修复；不新增 IR）：重赋值旧借结束（G1/G2/K8/G2o/T1 允；G1b/G2z/V1/V2 拒）**；`scan_deref_base` + ref-chain 首层快照 + `container_write` Vec-only；borrow 104→**105**；测试 1837；**门尝试1 通过 `09:51:21–10:05:40`（855.9s；1837/0/6/146；QEMU 8/8；PASSED；evidence OK；孤儿 0；TOTAL 34/34；开跑 `07cd5366`；门期间无提交）**；**CI `51880049358` success（4/4；仅 ci）** | 见证据；**门绿/CI success；R6 回填** | ✅ 门绿/CI success | `07cd5366`（门/CI/回填同提交） |
 | B8-R7 | 2026-12-26 | **R15/R16 边界收口（FP 修复；不新增 IR）：闭包捕获 ③ 窗口化（T1/T4/T9/TA/RA1 允；T2/T3/T5 拒）**；闭包别名链 + 最后使用窗口；borrow 105→**106**；测试 1838；**门尝试1 通过 `10:17:29–10:32:41`（908.0s；1838/0/6/146；QEMU 8/8；PASSED；evidence OK；孤儿 0；TOTAL 34/34；开跑 `de7b8ef9`；门期间无提交）**；**CI `51882849733` success（4/4；仅 ci）** | 见证据；**门绿/CI success；R7 回填** | ✅ 门绿/CI success | `de7b8ef9`（门/CI/回填同提交） |
 | B8-R8 | 2026-12-26 | **R27/R1 边界收口（FP 修复；不新增 IR）：实参从左到右 NLL（`add2(*q, z1)` 允；N1h/N1e/N1f/N1l 拒）**；`check_reads_in_rvalue` 逐实参 `call_state`；M1 残留（R9）；borrow 106→**107**；测试 1839；**门尝试1 通过 `10:41:08–10:56:35`（923.1s；1839/0/6/146；QEMU 8/8；PASSED；evidence OK；孤儿 0；TOTAL 34/34；开跑 `7ca47073`；门期间无提交）**；**CI attempt1 `51885420875` failure（P-18 族偶发：linux-full/windows `cargo test --workspace`；ubuntu/arm 绿）→ 重跑 `e3850291` run `51887151721` success（4/4；仅 ci）** | 见证据；**门绿/CI 重跑 success；R8 回填** | ✅ 门绿/CI success（重跑） | `7ca47073`（代码+门）+ `e3850291`（重跑/回填）+ `ea0`（回填完成） |
-| B8-R9–R40 | — | 待续 | — | — | — |
+| B8-R9 | 2026-12-26 | **R8/R27 边界收口（FP 修复；不新增 IR）：实参临时 `&mut` 借用次序（M1/M1b/M1g/C3 允；M1c/M1d/C1/C2 拒）**；新事实 defer + 读→临时 Mut 豁免；borrow 107→**108**；测试 1840；**门/CI 待回填** | 见证据；全量门（回填） | ⏳ 门中/待回填 | 待提交 |
+| B8-R10–R40 | — | 待续 | — | — | — |
 
 ## 接续（B7 尾声 → B8）
 - B7-R29 收口：`8275d8d7` + 回填 `2acacf4b`；R29 = R27/IR-71 近似修正（间接/闭包形参种类 FP 修复；不新增 IR）；R30 候选 = R1 `two(a,a)` / P16 `f(a,a)`（`&mut` 引用参数多实参别名 FN）→ **B8-R1 主题**。
@@ -97,3 +98,11 @@
 - **文档/证据**：`b8-r8-call-arg-order-nll-2026-12-26.md`、P-231、21 §466、B8 台账 R8、17/三环 B8-R8、HANDOFF、manifest、B2 同步。
 - **全量门/CI**：**通过：尝试1 `10:41:08–10:56:35`（923.1s ≈15.4min；exit 0；1839 passed / 0 failed / 6 ignored / 146 行；QEMU 8/8 PASS；TOTAL 34 passed / 0 failed；`QUALITY GATE PASSED`；`EVIDENCE COUNTS OK`；docs Step PASS（warn=1）；孤儿 0）**；开跑 HEAD `7ca47073`；门期间无提交（HEAD 恒定）；B8-R8 只跑 CI。
 - **CI**：**attempt1 `7ca47073` CI run `51885420875` = completed/failure（linux-full + windows-latest 的 `cargo test --workspace --no-fail-fast` 失败；ubuntu-latest/arm 绿；同 R22/P-18 族：`manc` 旧 crate `audit.rs` 输出偶发（P-18；CI 日志需 auth 不可读；R8 仅改 `l-borrow`+`borrow_soundness`，本地门/workspace 1839 全绿；非 R8 回归证据）；按 P-18 以同代码下一次 CI 为准 → 重跑 `e3850291` run `51887151721` = completed/success（4/4：linux-full、windows-latest、ubuntu-24.04-arm、ubuntu-latest；仅 `ci`）→ P-18 族偶发成立；**B8-R8 CI/回填完成**；**B8-R8 未 clean/未独立复核**；R9 待。
+
+## B8-R9（2026-12-26，B8 第九轮）— R8/R27 边界收口（FP 修复；不新增 P0/IR）：实参临时 `&mut` 借用次序（`f2(*q, &mut z1)` / `f2(z1, &mut z1)`）
+- **触发**：B8-R8 `7ca47073` 代码；M1 `let q=&mut z1; f2(*q, &mut z1)`（R8 残留 FP）、M1b `f2(z1, &mut z1)`、M1g `q=&mut z2; q2=&mut z3; f2(*q, &mut z2); *q2=9`、C3 `r=&z1; f2(*r, &mut z1)` 旧 exit 1（rustc 允）；根因：`tmp = ref mut z1` 临时创建点早于「arg0 `*q` 为 q 最后使用」；R27 两两检查把「arg0 读 z1 + arg1 临时 &mut z1」当重叠。
+- **修**：① 新事实创建点（`Rvalue::Ref` 临时 holder `tmp`）若该临时被后续 Call 用作 arg j 且冲突持有者 h 是较早实参读穿引用（`*h`）并在 args[j..]/后续 stmt 不再用 → 延迟到 arg j（defer）；② 两两检查：较早实参非引用读 + 较后实参临时 `&mut`（全 entry Mut 且 holder tmp）→ 允许（M1b）；反序/具名局部/后续仍用保持拒。
+- **验证**：新测试 `call_arg_temp_mut_order_allowed`（4 允+4 拒：M1/M1b/M1g/C3；M1c/M1d/C1/C2）；`borrow_soundness` **108/108**（107→108）；method_receiver 9/9；nll_driver 3/3；closure_owned_capture 7/7；`checks` 406/0/1；17 套件全绿；R-12 **11/11**（sha `0E737C1D…`）；示例 19 正确；总测试 **1840**；checks 406 不变；clippy 通过；evidence OK（B2 108/checks 406）。
+- **状态**：**R9 为 R8/R27 边界收口（FP 修复；不新增 P0/IR）**；**IR-68/69/70/71/72/73/74/75/76/77 候选**；B7 归档 29/40；B8 9/40=22.5%；R24–R28 批待 P30；**IR-63..67 CLOSED_BY_REVIEW（P29 `bfd6d234`；D214）；v43 67/OPEN 7（P0 3；P2 4）；closed 52；FIXED 4/PARTIAL 4；P0 29/26 闭**；D178 C+4 冻结；B7-R1..R29/B8-R1..R9 不进 C+4；D179/D180；R20 HOLD；GAP-03/GL-11c/GAP-07/25 仍 OPEN；不预判 v44；无发布；L2；B8-R9 未独立复核；**仅 tmp 引用临时可延迟；跨块/循环不延迟（保守）**。
+- **文档/证据**：`b8-r9-call-arg-temp-mut-order-2026-12-26.md`、P-232、P-231 交叉、21 §467、B8 台账 R9、17/三环 B8-R9、HANDOFF、manifest、B2 同步。
+- **全量门/CI**：（回填）。
