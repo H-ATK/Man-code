@@ -731,3 +731,6 @@
 ### P34a 更新（B9-R11 通过；死亡持有者借用收口；B9 11/40；R12–R20 待；v55）
 - **B9-R11 复核通过**：F_FN2/F_FN3/dead shared/dead method FP 收口；活跃共享借用→B9-R12+；无新 IR；测试 1873；borrow 141；CI `51987157446`；门约 807s/1873；verify `930e2388` 38/38；R-12 11/11。
 - **v55 保持**：82/CLOSED_BY_REVIEW 66/CWL 1/FIXED 4/PARTIAL 4/OPEN 7（P0 3；P2 4；P1 0）；closed 67；P0 44/41；B9 11/40；B8 归档 29/40；P32 归档 `91d2d834`/verify `f1df908c`；task-90 完成；R12 WIP；R13–R20 待；不预判 v56；C+4 冻结/D178；C+5=A；D193–D253；教程 v0.3.2；verify task-100/101；docs task-101；R20 HOLD；无发布/P0/L2；task-99 in_progress。
+### P34b 更新（B9-R12 通过；活跃共享借用+只读放行；B9 12/40；R13–R20 待；v55）
+- **B9-R12 复核通过**：活跃共享借用+只读访问放行；Vec 共享+读/循环持有者→B9-R13+；无新 IR；测试 1874；borrow 142；CI `51991914221`；门 825.2s/1874；verify `ded1f5f6` 40/40；R-12 11/11。
+- **v55 保持**：82/CLOSED_BY_REVIEW 66/CWL 1/FIXED 4/PARTIAL 4/OPEN 7（P0 3；P2 4；P1 0）；closed 67；P0 44/41；B9 12/40；B8 归档 29/40；P32 归档 `91d2d834`/verify `f1df908c`；task-90 完成；R13 WIP；R14–R20 待；不预判 v56；C+4 冻结/D178；C+5=A；D193–D255；教程 v0.3.2；verify task-100/101；docs task-101；R20 HOLD；无发布/P0/L2；task-99 in_progress。
