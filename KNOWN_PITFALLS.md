@@ -159,6 +159,15 @@
 - **回归**：`crates/lanc/tests/const_array_len.rs`（17 负例）、`crates/lanc/tests/const_len_expr.rs`（表达式正例 + 22 负例）、`l-types` 单测、`const_eval_ops.rs`/`const_eval_float_cast.rs`（共享语义）、`grammar_contract`（G-S-27..30）。
 - **证据**：`docs/l9.5/gl-11a-const-array-len-2026-12-19.md`、`docs/l9.5/gl-11a-const-len-expr-2026-12-19.md`、21 §253/§254。
 
+## P-228（B8-R5，新 P0 候选/IR-77 候选）：聚合元素（`Vec<WR>`/`Vec<WR2>`）pop/remove 取出的含 `&mut` 聚合未建事实
+- **缺陷（FN；rustc E0506）**：P1 `v.push(WR(&mut z1)); let w:WR=vec_pop(v); z1=5; *w.r=7`、P4 pop 后 `q=&mut *w.r; z1=5`、P5 `Vec<WR2>` pop 后 z2=5、P6 先存局部 w0 再 push/pop、P7 `vec_remove(v,0)` 取 WR 后 z1=5 旧允；根因：R4 只追 `Vec<&mut T>` 引用元素；聚合值 push 无 ref_bases → 栈清空；pop 后 w 无根事实；`&mut *w.r` 无 holder_base 不能改挂根。
+- **修**：① `agg_roots_scan`（含 &mut 非 Vec 聚合构造根表；VecPush 聚合值回退）；② `q_tracked` 扩到含 &mut 非 Vec 聚合 → `vec_pop_roots` 记录；为 w 建 holder=w 根事实（多根多条）；`holder_base[w]` 单根=基/多根=歧义；③ `agg_pop_base` 预计算 + R26 重借用解析回退 → `&mut *w.r` 改挂根 z1 + 祖先 [w]（P4 拒）。
+- **保持/允许**：P2 `*w.r=7; z1=5`；P3 w 未用后写根；A1 读后写根；A2 pop 后 push 其它 WR、用 w；A3 写无关 z2、用 w。
+- **边界**：`Vec<Vec<&mut>>` 等嵌套容器元素不追；Vec 元素「容器未再用即释放」既有近似（R4）；动态下标 remove 保守多基；非直线/循环清栈。
+- **坑**：① `agg_roots_scan` 须在 vec_stack 扫描前、事实循环前；② 聚合 push 值可能为内联临时或局部 w0（P6）→ 都查 `agg_roots_scan`；③ pop 聚合 q 事实建在事实循环**之后**，`holder_base[w]` 设置太晚 → 需 `agg_pop_base` 在 R26 查询处回退（P4）；④ popper 事实也必须 `holder_base.insert(q,hb)` 供后续 `&mut *w.r`/`*w.r`；⑤ 计数：borrow 103→104、tests 1836、snapshot 1840/6/1834/1836、B2 104、manifest 1836。
+- **测试**：`vec_pop_remove_aggregate_mut_elem_rejected`（4 拒+4 允：P1/P4/P5/P7；A1/A2/A3/P3）；borrow 104/104；method_receiver 9/9；nll_driver 3/3；closure_owned_capture 7/7；checks 406/0/1；17 套件全绿；R-12 11/11（sha `DECDCF66…`）；示例 19 正确；clippy 通过；evidence OK。
+- **位置**：`crates/l-borrow/src/check.rs`（agg_roots_scan + pop 聚合事实 + agg_pop_base + holder_base）；`crates/lanc/tests/borrow_soundness.rs`；证据 `docs/l9.5/ir-77-r5-vec-pop-aggregate-mut-elem-2026-12-26.md`；21 §463；B8 台账 R5。**IR-77 候选（B8-R5）待 Lead 登记/P30**；IR-68..76 候选；IR-63..67 CLOSED_BY_REVIEW（P29 `bfd6d234`；D214）；v43 67/OPEN 7（P0 3；P2 4）；closed 52；FIXED 4/PARTIAL 4；P0 29/26 闭；B8 5/40；R24–R28 批待 P30；不进 C+4。
+
 ## P-227（B8-R4，新 P0 候选/IR-76 候选）：`vec_pop`/`vec_remove`/`vec_swap_remove` 取出的 `&mut` 元素未建事实（根写/读未检）
 - **缺陷（FN；rustc E0506）**：L1 `v.push(&mut z1); let q=&mut i64=vec_pop(v); z1=5; *q=7`、L5 两弹旧根 z1、L7 pop 后 push z2 再写 z1、L9 `vec_remove(v,0)` 后写 z1、M1/M3/M5 remove/swap_remove 写所选根旧允；根因：VecPop/VecRemove/VecSwapRemove 无事实建置（R24/25/26 只覆盖 vec_get/vec_push）；容器旧元素事实也不随弹出释放。
 - **修**：扫描期容器元素栈（`ref_bases`；VecPush 压栈；VecPop 弹栈；VecRemove/SwapRemove 常量下标取该元素、动态取全部，之后清栈；VecClear/Truncate/Drain/Set/Insert/Extend/Sort/Retain/Reverse/ShrinkToFit 清栈；非直线清栈）→ `vec_pop_roots[(bi,si)]=(容器, 基列表)`；为 q（&mut ref 局部）建 holder=q 的 Mut 根事实（stmt_new/killed_by）；运行期 VecPop/Remove 先释放容器对弹/删元素的旧事实（holder==容器 && root∈弹/删根）再按 q 新事实检查 → z1=5 与 &mut q 冲突；再次 push 同根与 q 冲突（L6/L8 保持拒）。

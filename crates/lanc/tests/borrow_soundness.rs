@@ -4757,3 +4757,80 @@ fn vec_pop_remove_mut_elem_alias_rejected() {
         &format!("{vv}    let mut z2: i64 = 4i64\n    let mut v: Vec<&mut i64> = vec_new()\n    vec_push(v, &mut z1)\n    vec_push(v, &mut z2)\n    let q: &mut i64 = vec_remove(v, 0u64)\n    *q = 7i64\n    z1 = 5i64\n    return 0\n}}\n"),
     );
 }
+
+// ---------------------------------------------------------------- B8-R5：聚合元素（`Vec<WR>`/`Vec<WR2>`）pop/remove 取出的含 &mut 聚合未建事实
+/// B8-R5（B8 第五轮；B8-R4 `b46e6ca6` 代码；rustc 1.100.1：E0506 拒）：
+/// R4 只追 `Vec<&mut T>` 的 `&mut` 引用元素；**聚合元素**（`Vec<WR>`/`Vec<WR2>`，聚合内含 `&mut`）经 `vec_pop`/`vec_remove` 取出后
+/// 未为 w 建根事实 → 根写/读未检（P1/P5/P6/P7 旧允 FN）；`&mut *w.r` 重借用也因无 holder_base 漏（P4 旧允 FN）：
+/// - P1 `v.push(WR(&mut z1)); let w:WR=vec_pop(v); z1=5; *w.r=7` → 旧 exit 0（FN；E0506）；
+/// - P4 `w=pop; let q=&mut *w.r; z1=5; *q=7` → 旧 exit 0（FN；E0506）；
+/// - P5 `Vec<WR2>` pop 后写 z2（w.r/w.s 双根）→ 旧 exit 0（FN；E0506）；
+/// - P7 `let w:WR=vec_remove(v,0); z1=5; *w.r=7` → 旧 exit 0（FN；E0506）；P6（先存局部 w0 再 push/pop）同族。
+///
+/// 修（`check.rs`）：① `agg_roots_scan`：含 &mut 非 Vec 聚合构造根表（`WR(&mut z1)`→[z1]；`WR2`→[z1,z2]；字段 ref 基 `ref_bases` + 内层递归）；
+/// VecPush 压栈时聚合值回退到 `agg_roots_scan`；② `q_tracked` 扩到「&mut 引用 或 含 &mut 非 Vec 聚合」→ `vec_pop_roots` 记录；为 w 建 holder=w 的根事实
+/// （多根 WR2 建多条；`holder_base[w]` 单根=基/多根=歧义）；③ `agg_pop_base` 预计算并在 R26 重借用解析中回退 → `&mut *w.r` 改挂根 z1 + 祖先 [w]（P4）。
+///
+/// 保持/允许（rustc 允）：P2 `*w.r=7; z1=5`；P3 `w=pop; z1=5`（w 未用）；A1 读 `*w.r` 后写根；A2 pop 后 push 其它 WR、用 w；A3 写无关 z2、用 w。
+///
+/// 边界：`Vec<Vec<&mut>>` 等嵌套容器元素不追；Vec 元素事实「容器未再用即释放」等既有近似（R4）；动态下标 remove 保守多基；非直线/循环清栈。
+#[test]
+fn vec_pop_remove_aggregate_mut_elem_rejected() {
+    let rej = |name: &str, src: &str, needle: &str| {
+        let s = format!("{HEADER}\n{src}");
+        let (ok, err) = check(name, &s);
+        assert!(!ok, "[{name}] 应被拒绝：\n{s}");
+        assert!(
+            err.contains("E-BORROW-CONFLICT") && err.contains(needle),
+            "[{name}] 应含 E-BORROW-CONFLICT/{needle}：{err}"
+        );
+    };
+    let acc = |name: &str, src: &str| {
+        let s = format!("{HEADER}\n{src}");
+        let (ok, err) = check(name, &s);
+        assert!(ok, "[{name}] 不应被拒绝：{err}\n{s}");
+    };
+    let st =
+        "struct WR {\n    r: &mut i64\n}\nstruct WR2 {\n    r: &mut i64,\n    s: &mut i64\n}\n";
+    // P1：WR 聚合 pop 后、w 仍使用（*w.r=7）期间写根 z1 → 拒
+    rej(
+        "b8r5_pop_wr_root_write_before_use",
+        &format!("{st}fn main() i64 {{\n    let mut z1: i64 = 3i64\n    let mut v: Vec<WR> = vec_new()\n    vec_push(v, WR(&mut z1))\n    let w: WR = vec_pop(v)\n    z1 = 5i64\n    *w.r = 7i64\n    return 0\n}}\n"),
+        "z1",
+    );
+    // P4：WR pop 后经 w.r 重借用 q；写根 z1 → 拒
+    rej(
+        "b8r5_pop_wr_then_reborrow_root_write",
+        &format!("{st}fn main() i64 {{\n    let mut z1: i64 = 3i64\n    let mut v: Vec<WR> = vec_new()\n    vec_push(v, WR(&mut z1))\n    let w: WR = vec_pop(v)\n    let q: &mut i64 = &mut *w.r\n    z1 = 5i64\n    *q = 7i64\n    return 0\n}}\n"),
+        "z1",
+    );
+    // P5：WR2 双根聚合 pop 后写第二根 z2 → 拒
+    rej(
+        "b8r5_pop_wr2_two_roots",
+        &format!("{st}fn main() i64 {{\n    let mut z1: i64 = 3i64\n    let mut z2: i64 = 4i64\n    let mut v: Vec<WR2> = vec_new()\n    vec_push(v, WR2(&mut z1, &mut z2))\n    let w: WR2 = vec_pop(v)\n    z2 = 5i64\n    *w.r = 7i64\n    return 0\n}}\n"),
+        "z2",
+    );
+    // P7：vec_remove 取出的 WR 聚合；写根 z1 → 拒
+    rej(
+        "b8r5_remove_wr_root_write",
+        &format!("{st}fn main() i64 {{\n    let mut z1: i64 = 3i64\n    let mut v: Vec<WR> = vec_new()\n    vec_push(v, WR(&mut z1))\n    let w: WR = vec_remove(v, 0u64)\n    z1 = 5i64\n    *w.r = 7i64\n    return 0\n}}\n"),
+        "z1",
+    );
+    // 允许：A1 读 *w.r 后写根；A2 pop 后 push 其它 WR、用 w；A3 写无关 z2、用 w；P3 w 未用后写根
+    acc(
+        "b8r5_pop_wr_read_then_root_write_allowed",
+        &format!("{st}fn main() i64 {{\n    let mut z1: i64 = 3i64\n    let mut v: Vec<WR> = vec_new()\n    vec_push(v, WR(&mut z1))\n    let w: WR = vec_pop(v)\n    let a: i64 = *w.r\n    z1 = 5i64\n    return a\n}}\n"),
+    );
+    acc(
+        "b8r5_pop_wr_then_push_other_use_allowed",
+        &format!("{st}fn main() i64 {{\n    let mut z1: i64 = 3i64\n    let mut z2: i64 = 4i64\n    let mut v: Vec<WR> = vec_new()\n    vec_push(v, WR(&mut z1))\n    let w: WR = vec_pop(v)\n    vec_push(v, WR(&mut z2))\n    *w.r = 7i64\n    return 0\n}}\n"),
+    );
+    acc(
+        "b8r5_pop_wr_write_other_root_allowed",
+        &format!("{st}fn main() i64 {{\n    let mut z1: i64 = 3i64\n    let mut z2: i64 = 4i64\n    let mut v: Vec<WR> = vec_new()\n    vec_push(v, WR(&mut z1))\n    let w: WR = vec_pop(v)\n    z2 = 5i64\n    *w.r = 7i64\n    return 0\n}}\n"),
+    );
+    acc(
+        "b8r5_pop_wr_then_root_write_unused_allowed",
+        &format!("{st}fn main() i64 {{\n    let mut z1: i64 = 3i64\n    let mut v: Vec<WR> = vec_new()\n    vec_push(v, WR(&mut z1))\n    let w: WR = vec_pop(v)\n    z1 = 5i64\n    return 0\n}}\n"),
+    );
+}

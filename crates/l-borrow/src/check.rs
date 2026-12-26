@@ -2655,6 +2655,45 @@ fn check_fn(f: &MirFn, fns: &[MirFn], types: &TypeTable, diags: &mut Vec<Diagnos
     // 仅直线/入口块（非直线/循环清栈，保守不建）；聚合元素（Vec<WR>）不追（R5 候选）；`vec_push` 的 `&mut` 值基来自 `ref_bases`。
     let mut vec_pop_roots: HashMap<(usize, usize), (u32, Vec<RefBase>)> = HashMap::new();
     {
+        // B8-R5：**含 &mut 的聚合元素**（`Vec<WR>`/`Vec<WR2>`）——聚合构造根表（`WR(&mut z1)` → [z1]；`WR2` → [z1,z2]；
+        // 字段 ref 基来自 `ref_bases`，内层聚合递归）。`vec_push(v, WR(&mut z1))` 的聚合临时/局部据此压栈，pop/remove 取出后为 w 建根事实。
+        let mut agg_roots_scan: HashMap<u32, Vec<u32>> = HashMap::new();
+        for block in &f.blocks {
+            for stmt in &block.stmts {
+                let Statement::Assign {
+                    place,
+                    value: Rvalue::Aggregate { ty, fields },
+                } = stmt
+                else {
+                    continue;
+                };
+                if !place.projections.is_empty()
+                    || !ty_contains_mut_ref(types, *ty, 0)
+                    || ty_contains_vec(types, *ty, 0)
+                {
+                    continue;
+                }
+                let mut rs: Vec<u32> = Vec::new();
+                for fld in fields {
+                    if let Some(p) = operand_place(fld) {
+                        if let Some(Some(rb)) = ref_bases.get(&p.local.0) {
+                            if !rs.contains(&rb.root) {
+                                rs.push(rb.root);
+                            }
+                        } else if let Some(v) = agg_roots_scan.get(&p.local.0) {
+                            for r in v {
+                                if !rs.contains(r) {
+                                    rs.push(*r);
+                                }
+                            }
+                        }
+                    }
+                }
+                if !rs.is_empty() {
+                    agg_roots_scan.insert(place.local.0, rs);
+                }
+            }
+        }
         let mut vec_stack: HashMap<(u32, Vec<Segment>), Vec<Vec<RefBase>>> = HashMap::new();
         let vec_key = |p: &Place| -> Option<(u32, Vec<Segment>)> {
             let segs: Vec<Segment> = p.projections.iter().map(seg_of).collect();
@@ -2680,6 +2719,15 @@ fn check_fn(f: &MirFn, fns: &[MirFn], types: &TypeTable, diags: &mut Vec<Diagnos
                                     if p.projections.is_empty() {
                                         if let Some(Some(rb)) = ref_bases.get(&p.local.0) {
                                             rs.push(rb.clone());
+                                        } else if let Some(roots) = agg_roots_scan.get(&p.local.0) {
+                                            for r in roots {
+                                                rs.push(RefBase {
+                                                    root: *r,
+                                                    path: Vec::new(),
+                                                    ancestors: Vec::new(),
+                                                    base_mut: true,
+                                                });
+                                            }
                                         }
                                     }
                                 }
@@ -2701,15 +2749,16 @@ fn check_fn(f: &MirFn, fns: &[MirFn], types: &TypeTable, diags: &mut Vec<Diagnos
                             } else {
                                 None
                             };
-                            let q_is_mut_ref = place.projections.is_empty()
+                            let q_tracked = place.projections.is_empty()
                                 && place_ty_of(f, place).is_some_and(|ty| {
                                     matches!(
                                         types.data(ty),
                                         l_types::TyData::Ref { mutable: true, .. }
-                                    )
+                                    ) || (ty_contains_mut_ref(types, ty, 0)
+                                        && !ty_contains_vec(types, ty, 0))
                                 });
                             if let Some(rs) = popped {
-                                if q_is_mut_ref {
+                                if q_tracked {
                                     vec_pop_roots.insert((bi, si), (k.0, rs));
                                 }
                             } else {
@@ -2753,14 +2802,15 @@ fn check_fn(f: &MirFn, fns: &[MirFn], types: &TypeTable, diags: &mut Vec<Diagnos
                             } else {
                                 Vec::new()
                             };
-                            let q_is_mut_ref = place.projections.is_empty()
+                            let q_tracked = place.projections.is_empty()
                                 && place_ty_of(f, place).is_some_and(|ty| {
                                     matches!(
                                         types.data(ty),
                                         l_types::TyData::Ref { mutable: true, .. }
-                                    )
+                                    ) || (ty_contains_mut_ref(types, ty, 0)
+                                        && !ty_contains_vec(types, ty, 0))
                                 });
-                            if straight && !all.is_empty() && q_is_mut_ref {
+                            if straight && !all.is_empty() && q_tracked {
                                 vec_pop_roots.insert((bi, si), (k.0, all));
                             }
                             vec_stack.remove(&k);
@@ -2786,6 +2836,45 @@ fn check_fn(f: &MirFn, fns: &[MirFn], types: &TypeTable, diags: &mut Vec<Diagnos
                     vec_stack.remove(&k);
                 }
             }
+        }
+    }
+    // B8-R5：聚合 pop 出 q（`let w: WR = vec_pop(v)`）→ 预计算 q 的基（单根=基；多根=歧义），供 R26 在事实构建循环里
+    // **先于** holder_base 建立时解析 `&mut *w.r` 重借用（P4：q 事实 root=z1 祖先 [w]；无此则 q 事实 root=w 漏报）。
+    let mut agg_pop_base: HashMap<u32, Option<RefBase>> = HashMap::new();
+    for (bi, block) in f.blocks.iter().enumerate() {
+        for (si, stmt) in block.stmts.iter().enumerate() {
+            let Statement::Assign { place, value } = stmt else {
+                continue;
+            };
+            if !place.projections.is_empty()
+                || !matches!(
+                    value,
+                    Rvalue::VecPop { .. } | Rvalue::VecRemove { .. } | Rvalue::VecSwapRemove { .. }
+                )
+            {
+                continue;
+            }
+            let Some((_c, roots)) = vec_pop_roots.get(&(bi, si)) else {
+                continue;
+            };
+            let q = place.local.0;
+            let q_is_agg = f.locals.get(q as usize).is_some_and(|l| {
+                ty_contains_mut_ref(types, l.ty, 0) && !ty_contains_vec(types, l.ty, 0)
+            });
+            if !q_is_agg {
+                continue;
+            }
+            let hb = if roots.len() == 1 {
+                Some(RefBase {
+                    root: roots[0].root,
+                    path: roots[0].path.clone(),
+                    ancestors: Vec::new(),
+                    base_mut: true,
+                })
+            } else {
+                None
+            };
+            agg_pop_base.insert(q, hb);
         }
     }
     let mut holder_base: HashMap<u32, Option<RefBase>> = HashMap::new();
@@ -2946,6 +3035,10 @@ fn check_fn(f: &MirFn, fns: &[MirFn], types: &TypeTable, diags: &mut Vec<Diagnos
                                     .map(|(_, hb)| hb.clone())
                                     .or_else(|| field_base.get(&(b.root, key.clone())).cloned())
                                     .or_else(|| match holder_base.get(&b.root) {
+                                        Some(Some(h)) => Some(h.clone()),
+                                        _ => None,
+                                    })
+                                    .or_else(|| match agg_pop_base.get(&b.root) {
                                         Some(Some(h)) => Some(h.clone()),
                                         _ => None,
                                     });
@@ -3860,6 +3953,24 @@ fn check_fn(f: &MirFn, fns: &[MirFn], types: &TypeTable, diags: &mut Vec<Diagnos
                 continue;
             };
             let q = place.local.0;
+            // B8-R5：聚合 q（`let w: WR = vec_pop(v)` / `WR2`）设 `holder_base[w]`（单根=基；多根=歧义），
+            // 使 `&mut *w.r` 重借用按 R26 改挂根 z1 + 祖先 [w]（P4 拒），`*w.r` 写仍按基/自身事实（P2 允）。
+            let q_is_agg = f.locals.get(q as usize).is_some_and(|l| {
+                ty_contains_mut_ref(types, l.ty, 0) && !ty_contains_vec(types, l.ty, 0)
+            });
+            if q_is_agg {
+                let hb = if roots.len() == 1 {
+                    Some(RefBase {
+                        root: roots[0].root,
+                        path: roots[0].path.clone(),
+                        ancestors: Vec::new(),
+                        base_mut: true,
+                    })
+                } else {
+                    None
+                };
+                holder_base.insert(q, hb);
+            }
             for rb in roots {
                 let mut b = Borrow::new(
                     rb.root,
