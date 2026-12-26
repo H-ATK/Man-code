@@ -2650,6 +2650,144 @@ fn check_fn(f: &MirFn, fns: &[MirFn], types: &TypeTable, diags: &mut Vec<Diagnos
     // 修：记录每个**持有引用的局部** h 的“基贷款”（由 R6 传播事实给出：root/path/祖先/base_mut；
     // 多个不同基 → 歧义 None）；新建事实若经 `h.字段/下标.*` 重借用（root=h 非 ref 局部、路径在
     // Deref 前有字段/下标前缀）且 h 有唯一基 → 改挂基 root + 祖先链 [h, ...]，与 R26/R27 同一套冲突规则。
+    // B8-R4：**`q = vec_pop(v)` / `vec_remove(v, i)` 取出的 `&mut` 元素**未建事实→根写/读漏检（L1/L5/L7/L9；rustc E0506）。
+    // 扫描期按推入/弹出栈跟踪容器元素基：`vec_pop_roots[(bi,si)] = (容器, 被弹出元素基列表)`；`vec_remove` 取全部栈基。
+    // 仅直线/入口块（非直线/循环清栈，保守不建）；聚合元素（Vec<WR>）不追（R5 候选）；`vec_push` 的 `&mut` 值基来自 `ref_bases`。
+    let mut vec_pop_roots: HashMap<(usize, usize), (u32, Vec<RefBase>)> = HashMap::new();
+    {
+        let mut vec_stack: HashMap<(u32, Vec<Segment>), Vec<Vec<RefBase>>> = HashMap::new();
+        let vec_key = |p: &Place| -> Option<(u32, Vec<Segment>)> {
+            let segs: Vec<Segment> = p.projections.iter().map(seg_of).collect();
+            if segs.iter().all(|s| matches!(s, Segment::Field(_))) {
+                Some((p.local.0, segs))
+            } else {
+                None
+            }
+        };
+        for (bi, block) in f.blocks.iter().enumerate() {
+            let straight = bi == 0 || straight_blocks.contains(&bi);
+            for (si, stmt) in block.stmts.iter().enumerate() {
+                let Statement::Assign { place, value } = stmt else {
+                    continue;
+                };
+                let mut clear_key: Option<(u32, Vec<Segment>)> = None;
+                match value {
+                    Rvalue::VecPush { vec, value: op, .. } => {
+                        if let Some(k) = vec_key(vec) {
+                            let roots: Vec<RefBase> = if straight {
+                                let mut rs = Vec::new();
+                                if let Some(p) = operand_place(op) {
+                                    if p.projections.is_empty() {
+                                        if let Some(Some(rb)) = ref_bases.get(&p.local.0) {
+                                            rs.push(rb.clone());
+                                        }
+                                    }
+                                }
+                                rs
+                            } else {
+                                Vec::new()
+                            };
+                            if straight && !roots.is_empty() {
+                                vec_stack.entry(k).or_default().push(roots);
+                            } else {
+                                vec_stack.remove(&k);
+                            }
+                        }
+                    }
+                    Rvalue::VecPop { vec, .. } => {
+                        if let Some(k) = vec_key(vec) {
+                            let popped = if straight {
+                                vec_stack.get_mut(&k).and_then(|st| st.pop())
+                            } else {
+                                None
+                            };
+                            let q_is_mut_ref = place.projections.is_empty()
+                                && place_ty_of(f, place).is_some_and(|ty| {
+                                    matches!(
+                                        types.data(ty),
+                                        l_types::TyData::Ref { mutable: true, .. }
+                                    )
+                                });
+                            if let Some(rs) = popped {
+                                if q_is_mut_ref {
+                                    vec_pop_roots.insert((bi, si), (k.0, rs));
+                                }
+                            } else {
+                                vec_stack.remove(&k);
+                            }
+                        }
+                    }
+                    Rvalue::VecRemove { vec, index, .. }
+                    | Rvalue::VecSwapRemove { vec, index, .. } => {
+                        if let Some(k) = vec_key(vec) {
+                            let all = if straight {
+                                let mut rs: Vec<RefBase> = Vec::new();
+                                if let Some(st) = vec_stack.get(&k) {
+                                    // 常量下标取该元素基；动态/越界 → 取全部元素基（保守多基）。
+                                    let cidx = match index {
+                                        Operand::Constant(l_mir::mir::ConstValue::Int {
+                                            value,
+                                            ..
+                                        }) => Some(*value as usize),
+                                        _ => None,
+                                    };
+                                    if let Some(i) = cidx {
+                                        if let Some(grp) = st.get(i) {
+                                            rs = grp.clone();
+                                        }
+                                    }
+                                    if rs.is_empty() {
+                                        for grp in st.iter() {
+                                            for rb in grp {
+                                                if !rs
+                                                    .iter()
+                                                    .any(|x| x.root == rb.root && x.path == rb.path)
+                                                {
+                                                    rs.push(rb.clone());
+                                                }
+                                            }
+                                        }
+                                    }
+                                }
+                                rs
+                            } else {
+                                Vec::new()
+                            };
+                            let q_is_mut_ref = place.projections.is_empty()
+                                && place_ty_of(f, place).is_some_and(|ty| {
+                                    matches!(
+                                        types.data(ty),
+                                        l_types::TyData::Ref { mutable: true, .. }
+                                    )
+                                });
+                            if straight && !all.is_empty() && q_is_mut_ref {
+                                vec_pop_roots.insert((bi, si), (k.0, all));
+                            }
+                            vec_stack.remove(&k);
+                        }
+                    }
+                    Rvalue::VecClear { vec, .. }
+                    | Rvalue::VecTruncate { vec, .. }
+                    | Rvalue::VecDrain { vec, .. }
+                    | Rvalue::VecSet { vec, .. }
+                    | Rvalue::VecInsert { vec, .. }
+                    | Rvalue::VecExtend { vec, .. }
+                    | Rvalue::VecSort { vec, .. }
+                    | Rvalue::VecRetain { vec, .. }
+                    | Rvalue::VecReverse { vec, .. }
+                    | Rvalue::VecShrinkToFit { vec, .. } => {
+                        if let Some(k) = vec_key(vec) {
+                            clear_key = Some(k);
+                        }
+                    }
+                    _ => {}
+                }
+                if let Some(k) = clear_key {
+                    vec_stack.remove(&k);
+                }
+            }
+        }
+    }
     let mut holder_base: HashMap<u32, Option<RefBase>> = HashMap::new();
     // B8-R3：**重赋值 `&mut` 字段后旧根仍被借用**（F1 `w.r=&mut z2; z1=5; *w.r=7` → rustc E0506）：记录被覆盖的旧根，
     // 窗口（重赋值后、聚合最后一次使用前）内写/读旧根 → 拒（放在写根检查之前；旧事实仍按原逻辑杀，避免干扰 `*w.r` 解析）。
@@ -3704,6 +3842,42 @@ fn check_fn(f: &MirFn, fns: &[MirFn], types: &TypeTable, diags: &mut Vec<Diagnos
             }
         }
     }
+    // B8-R4：为弹/删出的 `&mut` 元素建事实（root=元素根，holder=q；q 为新持有者）——`*q` 写、根写/读、再次 push 同根均按事实冲突。
+    for (bi, block) in f.blocks.iter().enumerate() {
+        for (si, stmt) in block.stmts.iter().enumerate() {
+            let Statement::Assign { place, value } = stmt else {
+                continue;
+            };
+            if !place.projections.is_empty()
+                || !matches!(
+                    value,
+                    Rvalue::VecPop { .. } | Rvalue::VecRemove { .. } | Rvalue::VecSwapRemove { .. }
+                )
+            {
+                continue;
+            }
+            let Some((_cont, roots)) = vec_pop_roots.get(&(bi, si)).cloned() else {
+                continue;
+            };
+            let q = place.local.0;
+            for rb in roots {
+                let mut b = Borrow::new(
+                    rb.root,
+                    rb.path.clone(),
+                    BorrowKind::Mut,
+                    0,
+                    local_name(f, rb.root),
+                );
+                b.holder = Some(q);
+                b.label = local_name(f, q);
+                let id = facts.len();
+                killed_by.entry(b.root).or_default().push(id);
+                killed_by.entry(q).or_default().push(id);
+                facts.push(b);
+                stmt_new[bi][si].push(id);
+            }
+        }
+    }
     // B7-R15：闭包捕获具名 `&mut` 局部后原局部仍可用/可再次捕获 → 与 env 别名（独立于 facts，放在早退之前）。
     check_closure_mut_capture(f, types, diags);
     // B2-R7：**没有任何借用事实 → 借用检查不可能报任何诊断**（全部 BORROW-CONFLICT 都需 facts/state）。
@@ -3816,6 +3990,13 @@ fn check_fn(f: &MirFn, fns: &[MirFn], types: &TypeTable, diags: &mut Vec<Diagnos
                     }
                 }
                 Statement::Assign { place, value } => {
+                    // B8-R4：`vec_pop`/`vec_remove` 取出元素后，容器不再持有该元素的旧事实（弹/删出）；先释放再检查新 q 事实。
+                    if let Some((cont, roots)) = vec_pop_roots.get(&(bi, si)) {
+                        state.retain(|id| {
+                            !(facts[*id].holder == Some(*cont)
+                                && roots.iter().any(|rb| rb.root == facts[*id].root))
+                        });
+                    }
                     // B7-R10：记录从 Vec 元素 / `vec_get` 复制出的临时 `&mut`（容器根局部）。
                     if place.projections.is_empty() {
                         let tl = place.local.0;

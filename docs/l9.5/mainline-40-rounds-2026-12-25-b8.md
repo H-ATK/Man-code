@@ -13,7 +13,8 @@
 | B8-R1 | 2026-12-25 | **新 P0 候选 IR-73：`&mut` 引用参数多实参别名未检（R1 `two(a,a)` / P16 `apply_mut` 内 `f(a,a)`）**；早退放宽 + Call 参数 direct/read + 两阶段豁免；R29 残留已收（T1 `sh2(a,*a)` FP 修）；borrow 99→**100**；测试 1832；**门尝试1 通过 `22:49:05–23:04:50`（937.3s；1832/0/6/146；QEMU 8/8；PASSED；evidence OK；孤儿 0；TOTAL 34/34；开跑 `d8227738`；窗内无提交）** | 见证据；**门绿/CI success；R1 回填** | ✅ 门绿/CI success | `d8227738` + `99f4a573`（CI 回填） |
 | B8-R2 | 2026-12-26 | **新 P0 候选 IR-74：闭包捕获含 `&mut` 聚合（`WR`/`O`/`WR2`）根窗口未检（C1/C2/C4/C7/C12）**；`agg_roots` + env 同根（含聚合）+ q 定义 `Ref|Aggregate`；R28 边界收口；borrow 100→**101**；测试 1833；**门尝试1 通过 `07:53:14–08:06:39`（802.1s；1833/0/6/146；QEMU 8/8；PASSED；evidence OK；孤儿 0；TOTAL 34/34；开跑 `b190f221`；门期间无提交）**；**CI `51867036438` success（4/4；仅 ci）** | 见证据；**门绿/CI success；R2 回填** | ✅ 门绿/CI success | `b190f221`（门/CI/回填同提交） |
 | B8-R3 | 2026-12-26 | **新 P0 候选 IR-75：重赋值 `&mut` 引用字段后旧根借用未随聚合存活（F1/J1/J4/J7/J8）**；`stale_field_roots` + owner 最后使用窗口；G1/G2 旧 FP 未修（R4 候选）；borrow 101→**102**；测试 1834；**门尝试1 通过 `08:16:56–08:30:13`（794.0s；1834/0/6/146；QEMU 8/8；PASSED；evidence OK；孤儿 0；TOTAL 34/34；开跑 `ef06a329`；门期间无提交）**；**CI `51869639375` success（4/4；仅 ci）** | 见证据；**门绿/CI success；R3 回填** | ✅ 门绿/CI success | `ef06a329`（门/CI/回填同提交） |
-| B8-R4–R40 | — | 待续 | — | — | — |
+| B8-R4 | 2026-12-26 | **新 P0 候选 IR-76：`vec_pop`/`vec_remove`/`vec_swap_remove` 取出的 `&mut` 元素未建事实（L1/L5/L7/L9/M1/M3/M5）**；容器元素栈 + pop 事实 + 运行期释放旧事实；聚合 pop 不追（R5 候选）；borrow 102→**103**；测试 1835；**门/CI 待回填** | 见证据；全量门（回填） | ⏳ 门中/待回填 | 待提交 |
+| B8-R5–R40 | — | 待续 | — | — | — |
 
 ## 接续（B7 尾声 → B8）
 - B7-R29 收口：`8275d8d7` + 回填 `2acacf4b`；R29 = R27/IR-71 近似修正（间接/闭包形参种类 FP 修复；不新增 IR）；R30 候选 = R1 `two(a,a)` / P16 `f(a,a)`（`&mut` 引用参数多实参别名 FN）→ **B8-R1 主题**。
@@ -47,3 +48,11 @@
 - **文档/证据**：`ir-75-r3-reassigned-mut-field-old-root-2026-12-26.md`、P-226、21 §461、B8 台账 R3、17/三环 B8-R3、HANDOFF、manifest、B2 同步。
 - **全量门/CI**：**通过：尝试1 `08:16:56–08:30:13`（794.0s ≈13.2min；exit 0；1834 passed / 0 failed / 6 ignored / 146 行；QEMU 8/8 PASS；TOTAL 34 passed / 0 failed；`QUALITY GATE PASSED`；`EVIDENCE COUNTS OK`；docs Step PASS（warn=2）；孤儿 0）**；开跑 HEAD `ef06a329`；门期间无提交（HEAD 恒定）；B8-R3 只跑 CI。
 - **CI**：**`ef06a329` CI run `51869639375` = completed/success（4/4：linux-full、windows-latest、ubuntu-24.04-arm、ubuntu-latest；仅 `ci`）**；release 未触发；**B8-R3 CI/回填完成**；**B8-R3 未 clean/未独立复核**；R4 待。
+
+## B8-R4（2026-12-26，B8 第四轮）— 新 P0 候选 IR-76：`vec_pop`/`vec_remove`/`vec_swap_remove` 取出的 `&mut` 元素未建事实（根写/读未检）
+- **触发**：B8-R3 `ef06a329` 代码；L1 `v.push(&mut z1); let q=&mut i64=vec_pop(v); z1=5; *q=7`、L5 两弹旧根 z1、L7 pop 后 push z2 再写 z1、L9 `vec_remove(v,0)` 后写 z1、M1/M3/M5 remove/swap_remove 写所选根旧允（FN；E0506）；根因：VecPop/VecRemove/VecSwapRemove 无事实建置；容器旧元素事实不随弹出释放。
+- **修**：扫描期容器元素栈（ref_bases；VecPush 压栈；VecPop 弹栈；VecRemove/SwapRemove 常量下标取元素、动态取全部后清栈；VecClear/Truncate/Drain/Set/Insert/Extend/Sort/Retain/Reverse/ShrinkToFit 清栈；非直线清栈）→ `vec_pop_roots[(bi,si)]`；为 q（&mut ref 局部）建 holder=q 的 Mut 根事实（stmt_new/killed_by）；运行期 VecPop/Remove 先释放容器旧元素事实（holder==容器 && root∈根）再按 q 新事实检查 → z1=5 与 &mut q 冲突；再次 push 同根与 q 冲突（L6/L8 保持拒）。
+- **验证**：新测试 `vec_pop_remove_mut_elem_alias_rejected`（4 拒+4 允：L1/L5/L7/L9；L2/L3/L4/M4）；`borrow_soundness` **103/103**（102→103）；method_receiver 9/9；nll_driver 3/3；closure_owned_capture 7/7；`checks` 406/0/1；17 套件全绿；R-12 **11/11**（sha `3ADA9092…`）；示例 19 正确；总测试 **1835**；checks 406 不变；clippy 通过；evidence OK（B2 103/checks 406）。
+- **状态**：**IR-76 候选（B8-R4）待 Lead 登记/P30**；**IR-68/69/70/71/72/73/74/75 候选**；B7 归档 29/40；B8 4/40=10%；R24–R28 批待 P30；**IR-63..67 CLOSED_BY_REVIEW（P29 `bfd6d234`；D214）；v43 67/OPEN 7（P0 3；P2 4）；closed 52；FIXED 4/PARTIAL 4；P0 29/26 闭**；D178 C+4 冻结；B7-R1..R29/B8-R1..R4 不进 C+4；D179/D180；R20 HOLD；GAP-03/GL-11c/GAP-07/25 仍 OPEN；不预判 v44；无发布；L2；B8-R4 未独立复核；**聚合 pop 不追（R5 候选）；M2 既有边界**。
+- **文档/证据**：`ir-76-r4-vec-pop-remove-mut-elem-2026-12-26.md`、P-227、21 §462、B8 台账 R4、17/三环 B8-R4、HANDOFF、manifest、B2 同步。
+- **全量门/CI**：（回填）。
