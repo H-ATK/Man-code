@@ -17,7 +17,8 @@
 | B8-R5 | 2026-12-26 | **新 P0 候选 IR-77：聚合元素（`Vec<WR>`/`Vec<WR2>`）pop/remove 取出的含 &mut 聚合未建事实（P1/P4/P5/P6/P7）**；`agg_roots_scan` + pop 聚合事实 + `agg_pop_base`/holder_base；borrow 103→**104**；测试 1836；**门尝试1 通过 `09:03:37–09:19:12`（931.7s；1836/0/6/146；QEMU 8/8；PASSED；evidence OK；孤儿 0；TOTAL 34/34；开跑 `7688170a`；门期间无提交）**；**CI `51874835028` success（4/4；仅 ci）** | 见证据；**门绿/CI success；R5 回填** | ✅ 门绿/CI success | `7688170a`（门/CI/回填同提交） |
 | B8-R6 | 2026-12-26 | **R3/R5 边界收口（FP 修复；不新增 IR）：重赋值旧借结束（G1/G2/K8/G2o/T1 允；G1b/G2z/V1/V2 拒）**；`scan_deref_base` + ref-chain 首层快照 + `container_write` Vec-only；borrow 104→**105**；测试 1837；**门尝试1 通过 `09:51:21–10:05:40`（855.9s；1837/0/6/146；QEMU 8/8；PASSED；evidence OK；孤儿 0；TOTAL 34/34；开跑 `07cd5366`；门期间无提交）**；**CI `51880049358` success（4/4；仅 ci）** | 见证据；**门绿/CI success；R6 回填** | ✅ 门绿/CI success | `07cd5366`（门/CI/回填同提交） |
 | B8-R7 | 2026-12-26 | **R15/R16 边界收口（FP 修复；不新增 IR）：闭包捕获 ③ 窗口化（T1/T4/T9/TA/RA1 允；T2/T3/T5 拒）**；闭包别名链 + 最后使用窗口；borrow 105→**106**；测试 1838；**门尝试1 通过 `10:17:29–10:32:41`（908.0s；1838/0/6/146；QEMU 8/8；PASSED；evidence OK；孤儿 0；TOTAL 34/34；开跑 `de7b8ef9`；门期间无提交）**；**CI `51882849733` success（4/4；仅 ci）** | 见证据；**门绿/CI success；R7 回填** | ✅ 门绿/CI success | `de7b8ef9`（门/CI/回填同提交） |
-| B8-R8–R40 | — | 待续 | — | — | — |
+| B8-R8 | 2026-12-26 | **R27/R1 边界收口（FP 修复；不新增 IR）：实参从左到右 NLL（`add2(*q, z1)` 允；N1h/N1e/N1f/N1l 拒）**；`check_reads_in_rvalue` 逐实参 `call_state`；M1 残留（R9）；borrow 106→**107**；测试 1839；**门/CI 待回填** | 见证据；全量门（回填） | ⏳ 门中/待回填 | 待提交 |
+| B8-R9–R40 | — | 待续 | — | — | — |
 
 ## 接续（B7 尾声 → B8）
 - B7-R29 收口：`8275d8d7` + 回填 `2acacf4b`；R29 = R27/IR-71 近似修正（间接/闭包形参种类 FP 修复；不新增 IR）；R30 候选 = R1 `two(a,a)` / P16 `f(a,a)`（`&mut` 引用参数多实参别名 FN）→ **B8-R1 主题**。
@@ -87,3 +88,11 @@
 - **文档/证据**：`b8-r7-closure-capture-use-after-last-use-2026-12-26.md`、P-230、P-208/P-209 交叉、21 §465、B8 台账 R7、17/三环 B8-R7、HANDOFF、manifest、B2 同步。
 - **全量门/CI**：**通过：尝试1 `10:17:29–10:32:41`（908.0s ≈15.1min；exit 0；1838 passed / 0 failed / 6 ignored / 146 行；QEMU 8/8 PASS；TOTAL 34 passed / 0 failed；`QUALITY GATE PASSED`；`EVIDENCE COUNTS OK`；docs Step PASS（warn=2）；孤儿 0）**；开跑 HEAD `de7b8ef9`；门期间无提交（HEAD 恒定）；B8-R7 只跑 CI。
 - **CI**：**`de7b8ef9` CI run `51882849733` = completed/success（4/4：linux-full、windows-latest、ubuntu-24.04-arm、ubuntu-latest；仅 `ci`）**；release 未触发；**B8-R7 CI/回填完成**；**B8-R7 未 clean/未独立复核**；R8 待。
+
+## B8-R8（2026-12-26，B8 第八轮）— R27/R1 边界收口（FP 修复；不新增 P0/IR）：实参从左到右 NLL（`add2(*q, z1)`；q 最后使用在较早实参 → 后续读根允）
+- **触发**：B8-R7 `de7b8ef9` 代码；N1a `let q=&mut z1; add2(*q, z1)` 旧 exit 1（FP；Rust 允：arg0 `*q` 为 q 最后使用，arg1 读 z1 不再冲突）；根因：Call 臂逐实参用同一全量 state，未按较早实参结束 q 最后使用剥离 q 事实。
+- **修**：`check_reads_in_rvalue` 增 `bi,si`；Call 臂逐实参构造 `call_state`：较早实参 aj<ai 为读穿引用 `*h` 且 h 在 `args[ai..]`/后续 stmt 不再用 → 移除 holder==h 事实后再查该实参；两两 arg_entries 检查（R27/R29/R1）不变。
+- **验证**：新测试 `call_arg_left_to_right_nll_allowed`（4 允+4 拒：N1a/N1c/N1j/M7；N1h/N1e/N1f/N1l）；`borrow_soundness` **107/107**（106→107）；method_receiver 9/9；nll_driver 3/3；closure_owned_capture 7/7；`checks` 406/0/1；17 套件全绿；R-12 **11/11**（sha `40670739…`）；示例 19 正确；总测试 **1839**；checks 406 不变；clippy 通过；evidence OK（B2 107/checks 406）。
+- **状态**：**R8 为 R27/R1 边界收口（FP 修复；不新增 P0/IR）**；**IR-68/69/70/71/72/73/74/75/76/77 候选**；B7 归档 29/40；B8 8/40=20%；R24–R28 批待 P30；**IR-63..67 CLOSED_BY_REVIEW（P29 `bfd6d234`；D214）；v43 67/OPEN 7（P0 3；P2 4）；closed 52；FIXED 4/PARTIAL 4；P0 29/26 闭**；D178 C+4 冻结；B7-R1..R29/B8-R1..R8 不进 C+4；D179/D180；R20 HOLD；GAP-03/GL-11c/GAP-07/25 仍 OPEN；不预判 v44；无发布；L2；B8-R8 未独立复核；**M1 `f2(*q,&mut z1)` 残留 FP（R9 候选）**。
+- **文档/证据**：`b8-r8-call-arg-order-nll-2026-12-26.md`、P-231、21 §466、B8 台账 R8、17/三环 B8-R8、HANDOFF、manifest、B2 同步。
+- **全量门/CI**：（回填）。

@@ -4981,3 +4981,75 @@ fn closure_capture_use_after_last_use_allowed() {
         &format!("{st}fn main() i64 {{\n    let mut z1: i64 = 3i64\n    let mut z2: i64 = 4i64\n    let mut r: &mut i64 = &mut z1\n    let c = |d: i64| -> i64 {{\n        *r = 7i64\n        return d\n    }}\n    r = &mut z2\n    let a: i64 = c(0i64)\n    return a\n}}\n"),
     );
 }
+
+// ---------------------------------------------------------------- B8-R8：实参从左到右 NLL（`add2(*q, z1)`；q 最后使用在较早实参 → 后续读根允）
+/// B8-R8（B8 第八轮；B8-R7 `de7b8ef9` 代码；rustc 1.100.1 对照）：调用实参从左到右求值——`q=&mut z1; add2(*q, z1)`：
+/// arg0 `*q` 是 q 的最后使用（读穿引用），之后 arg1 读 z1 不再与 q 冲突（Rust 允；Man 旧按全 state 检查 arg1 → FP）：
+/// - N1a `let q=&mut z1; add2(*q, z1)` → 旧 exit 1（FP；Rust 允）；
+/// - N1c `add2(*q,*q)`、N1j q 未用 `add2(1,z1)`、M7 `add2(*q,z1); z1=5` → 均应允。
+///
+/// 修（`check_reads_in_rvalue` Call 臂逐实参）：传递 `(bi,si)`；对每个实参 ai 构造 `call_state`——对较早实参 aj<ai 为
+/// **读穿引用**（`*h`，非引用值传递）且 h 在 args[ai..]/后续 stmt 不再使用时，移除 holder==h 的事实后再查该实参
+/// → `add2(*q, z1)` arg1 不再与 q 冲突。
+///
+/// 保持（Rust 拒）：N1h `add2(z1,*q)`（arg0 读 z1 时 q 仍活）；N1e `take2(q, z1)`（q 作引用实参，借用持续到调用返回）；
+/// N1f `take3(z1,q)`；N1l `add3(*q,z1,*q)`（q 在后续实参仍用）。
+///
+/// 边界：`f2(*q, &mut z1)`（M1；arg1 `&mut` 临时事实在调用前语句创建，早于 arg0 的 `*q` 最后使用）仍 Man 保守拒（Rust 允；
+/// 需临时借用延迟到实参次序，R9 候选）；`check_move_or_read_operand` 仍按 `call_state`；条件/循环/逃逸按 stmt 线性近似。
+#[test]
+fn call_arg_left_to_right_nll_allowed() {
+    let rej = |name: &str, src: &str, needle: &str| {
+        let s = format!("{HEADER}\n{src}");
+        let (ok, err) = check(name, &s);
+        assert!(!ok, "[{name}] 应被拒绝：\n{s}");
+        assert!(
+            err.contains("E-BORROW-CONFLICT") && err.contains(needle),
+            "[{name}] 应含 E-BORROW-CONFLICT/{needle}：{err}"
+        );
+    };
+    let acc = |name: &str, src: &str| {
+        let s = format!("{HEADER}\n{src}");
+        let (ok, err) = check(name, &s);
+        assert!(ok, "[{name}] 不应被拒绝：{err}\n{s}");
+    };
+    let st = "fn add2(x: i64, y: i64) i64 {\n    return x + y\n}\nfn take2(x: &mut i64, y: i64) i64 {\n    *x = 1i64\n    return y\n}\nfn take3(x: i64, y: &mut i64) i64 {\n    *y = 2i64\n    return x\n}\nfn add3(x: i64, y: i64, z: i64) i64 {\n    return x + y + z\n}\n";
+    // 允许：N1a；N1c；N1j（q 未用）；M7（调用后写根）
+    acc(
+        "b8r8_call_read_q_then_root_allowed",
+        &format!("{st}fn main() i64 {{\n    let mut z1: i64 = 3i64\n    let q: &mut i64 = &mut z1\n    let r: i64 = add2(*q, z1)\n    return r\n}}\n"),
+    );
+    acc(
+        "b8r8_call_read_q_twice_allowed",
+        &format!("{st}fn main() i64 {{\n    let mut z1: i64 = 3i64\n    let q: &mut i64 = &mut z1\n    let r: i64 = add2(*q, *q)\n    return r\n}}\n"),
+    );
+    acc(
+        "b8r8_call_q_unused_root_read_allowed",
+        &format!("{st}fn main() i64 {{\n    let mut z1: i64 = 3i64\n    let q: &mut i64 = &mut z1\n    let r: i64 = add2(1i64, z1)\n    return r\n}}\n"),
+    );
+    acc(
+        "b8r8_call_read_q_then_root_then_write_allowed",
+        &format!("{st}fn main() i64 {{\n    let mut z1: i64 = 3i64\n    let q: &mut i64 = &mut z1\n    let r: i64 = add2(*q, z1)\n    z1 = 5i64\n    return r + z1\n}}\n"),
+    );
+    // 拒：N1h；N1e；N1f；N1l
+    rej(
+        "b8r8_call_root_before_read_q_rejected",
+        &format!("{st}fn main() i64 {{\n    let mut z1: i64 = 3i64\n    let q: &mut i64 = &mut z1\n    let r: i64 = add2(z1, *q)\n    return r\n}}\n"),
+        "z1",
+    );
+    rej(
+        "b8r8_call_ref_arg_then_root_read_rejected",
+        &format!("{st}fn main() i64 {{\n    let mut z1: i64 = 3i64\n    let q: &mut i64 = &mut z1\n    let r: i64 = take2(q, z1)\n    return r\n}}\n"),
+        "z1",
+    );
+    rej(
+        "b8r8_call_root_then_ref_arg_rejected",
+        &format!("{st}fn main() i64 {{\n    let mut z1: i64 = 3i64\n    let q: &mut i64 = &mut z1\n    let r: i64 = take3(z1, q)\n    return r\n}}\n"),
+        "z1",
+    );
+    rej(
+        "b8r8_call_read_q_root_read_q_rejected",
+        &format!("{st}fn main() i64 {{\n    let mut z1: i64 = 3i64\n    let q: &mut i64 = &mut z1\n    let r: i64 = add3(*q, z1, *q)\n    return r\n}}\n"),
+        "z1",
+    );
+}

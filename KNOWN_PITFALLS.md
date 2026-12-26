@@ -159,6 +159,15 @@
 - **回归**：`crates/lanc/tests/const_array_len.rs`（17 负例）、`crates/lanc/tests/const_len_expr.rs`（表达式正例 + 22 负例）、`l-types` 单测、`const_eval_ops.rs`/`const_eval_float_cast.rs`（共享语义）、`grammar_contract`（G-S-27..30）。
 - **证据**：`docs/l9.5/gl-11a-const-array-len-2026-12-19.md`、`docs/l9.5/gl-11a-const-len-expr-2026-12-19.md`、21 §253/§254。
 
+## P-231（B8-R8，R27/R1 边界收口——FP 修复；不新增 P0/IR）：实参从左到右 NLL（`add2(*q, z1)`；q 最后使用在较早实参 → 后续读根允）
+- **缺陷（FP；Rust 允）**：N1a `let q=&mut z1; add2(*q, z1)` 旧 exit 1（`无法读取 z1：它正被 &mut z1 借用`；arg0 `*q` 是 q 最后使用，之后 arg1 读 z1 不再与 q 冲突）；Rust 允。
+- **修**：`check_reads_in_rvalue` 增 `bi,si`；Call 臂逐实参构造 `call_state`：较早实参 aj<ai 为**读穿引用** `*h` 且 h 在 `args[ai..]`/后续 stmt 不再用 → 移除 holder==h 事实后再查该实参；两两 arg_entries 检查（R27/R29/R1）不变。
+- **保持（Rust 拒）**：N1h `add2(z1,*q)`（根在前）；N1e `take2(q, z1)`（引用值实参，借用持续到调用返回）；N1f `take3(z1,q)`；N1l `add3(*q,z1,*q)`（后续实参仍用）。
+- **残留（R9 候选）**：M1 `f2(*q, &mut z1)` 仍 Man 保守拒（Rust 允；`&mut` 临时事实在调用前语句创建，早于 arg0 的 `*q` 最后使用；需临时借用延迟到实参次序）。
+- **坑**：① 仅「读穿引用」`*h` 可早结束；引用值实参（`q` 无投影）不剥（N1e）；② 必须检查 args[ai..] 与后续 stmt 是否再用 h（N1l）；③ `(bj,sj) <= (bi,si)` 线性近似；④ 计数：borrow 106→107、tests 1839、snapshot 1843/6/1837/1839、B2 107、manifest 1839。
+- **测试**：`call_arg_left_to_right_nll_allowed`（4 允+4 拒：N1a/N1c/N1j/M7；N1h/N1e/N1f/N1l）；borrow 107/107；method_receiver 9/9；nll_driver 3/3；closure_owned_capture 7/7；checks 406/0/1；17 套件全绿；R-12 11/11（sha `40670739…`）；示例 19 正确；clippy 通过；evidence OK。
+- **位置**：`crates/l-borrow/src/check.rs`（check_reads_in_rvalue Call 臂逐实参 call_state）；`crates/lanc/tests/borrow_soundness.rs`；证据 `docs/l9.5/b8-r8-call-arg-order-nll-2026-12-26.md`；21 §466；B8 台账 R8。**R8 为 R27/R1 边界收口（FP 修复；不新增 P0/IR）**；IR-68..77 候选；IR-63..67 CLOSED_BY_REVIEW（P29 `bfd6d234`；D214）；v43 67/OPEN 7（P0 3；P2 4）；closed 52；FIXED 4/PARTIAL 4；P0 29/26 闭；B8 8/40；R24–R28 批待 P30；不进 C+4。
+
 ## P-230（B8-R7，R15/R16 边界收口——FP 修复；不新增 P0/IR）：闭包捕获 ③ 窗口化（闭包最后一次使用后/未用闭包后再用捕获局部 → 允）
 - **缺陷（FP；Rust 允）**：T1 `r=&mut z1; c=||*r=7; c(0); *r=8`、T4 `w=WR(&mut z1); c=||*w.r=7; c(0); *w.r=8`、T9 闭包未用 `*r=8`、TA `f=||*q; f(); *q=6`、RA1 `r=&mut z2` 在闭包存活期间（rustc 允：捕获 *r 而非 r）旧一律拒；根因：R15 ③ 扫描 q 所有使用（仅跳过捕获构造），未按闭包存活窗口限定。
 - **修**（`check_closure_mut_capture` ③）：与 R28 同法求闭包别名链（Use 复制/移动）与**最后一次使用** `last`；仅窗口（捕获后 `(eb,es)`、`last` 前）内 uses 含 q → 拒；`last` 后/闭包未用 → 允；② 重复捕获拒保留；R28/R2 根窗口保留。

@@ -4402,7 +4402,7 @@ fn check_fn(f: &MirFn, fns: &[MirFn], types: &TypeTable, diags: &mut Vec<Diagnos
                         &mut found,
                         check_write_place(f, place, &facts, &state, types),
                     );
-                    for d in check_reads_in_rvalue(f, fns, types, value, &facts, &state) {
+                    for d in check_reads_in_rvalue(f, fns, types, value, &facts, &state, bi, si) {
                         record(&mut found, Some(d));
                     }
                     // B6-R28：元素/下标目标赋值（`sv.v[0] = ...`）——替换该槽旧值，结束旧值借用
@@ -6055,6 +6055,7 @@ fn check_place_read(
     )
 }
 
+#[allow(clippy::too_many_arguments)]
 fn check_reads_in_rvalue(
     f: &MirFn,
     fns: &[MirFn],
@@ -6062,6 +6063,8 @@ fn check_reads_in_rvalue(
     rv: &Rvalue,
     facts: &[Borrow],
     state: &BTreeSet<usize>,
+    bi: usize,
+    si: usize,
 ) -> Vec<Diagnostic> {
     let mut out = Vec::new();
     // 第 297 轮（A2）：数组/切片/Vec 断言——a/b/msg 均按读检查（不 move、不写）。
@@ -6341,8 +6344,58 @@ fn check_reads_in_rvalue(
                     }
                 }
             }
-            for op in args {
-                if let Some(d) = check_move_or_read_operand(f, types, op, facts, state) {
+            // B8-R8：**实参从左到右的 NLL**——`add2(*q, z1)`（q=&mut z1）：arg0 `*q` 是 q 的最后使用（读穿引用），
+            // 之后 arg1 读 z1 不再与 q 冲突（rustc 允；N1a 旧 FP）；若 q 在后续实参/后续语句仍用（N1l）或 arg0 是
+            // 引用值传递（N1e `take2(q, z1)`，借用持续到调用返回）→ 不移除 q 事实，仍拒。
+            let arg_places: Vec<Option<(u32, bool)>> = args
+                .iter()
+                .map(|op| {
+                    operand_place(op).map(|p| {
+                        let h = p.local.0;
+                        let is_ref = f.locals.get(h as usize).is_some_and(|x| {
+                            matches!(types.data(x.ty), l_types::TyData::Ref { .. })
+                        });
+                        (
+                            h,
+                            is_ref
+                                && matches!(p.projections.first(), Some(Projection::Deref { .. })),
+                        )
+                    })
+                })
+                .collect();
+            for (ai, op) in args.iter().enumerate() {
+                let mut st = state.clone();
+                for &ap in arg_places.iter().take(ai) {
+                    if let Some((h, true)) = ap {
+                        let mut used_later = false;
+                        for op2 in args.iter().skip(ai) {
+                            if let Some(p2) = operand_place(op2) {
+                                if p2.local.0 == h {
+                                    used_later = true;
+                                    break;
+                                }
+                            }
+                        }
+                        if !used_later {
+                            'scan_later: for (bj, block2) in f.blocks.iter().enumerate() {
+                                for (sj, stmt2) in block2.stmts.iter().enumerate() {
+                                    if (bj, sj) <= (bi, si) {
+                                        continue;
+                                    }
+                                    let (uses, _) = stmt_use_def(f, types, stmt2);
+                                    if uses.contains(&h) {
+                                        used_later = true;
+                                        break 'scan_later;
+                                    }
+                                }
+                            }
+                        }
+                        if !used_later {
+                            st.retain(|id| facts[*id].holder != Some(h));
+                        }
+                    }
+                }
+                if let Some(d) = check_move_or_read_operand(f, types, op, facts, &st) {
                     out.push(d);
                 }
             }
