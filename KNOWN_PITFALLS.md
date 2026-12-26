@@ -159,6 +159,15 @@
 - **回归**：`crates/lanc/tests/const_array_len.rs`（17 负例）、`crates/lanc/tests/const_len_expr.rs`（表达式正例 + 22 负例）、`l-types` 单测、`const_eval_ops.rs`/`const_eval_float_cast.rs`（共享语义）、`grammar_contract`（G-S-27..30）。
 - **证据**：`docs/l9.5/gl-11a-const-array-len-2026-12-19.md`、`docs/l9.5/gl-11a-const-len-expr-2026-12-19.md`、21 §253/§254。
 
+## P-249（B8-R26，数组元素 `&mut` 引用字段读 FP 修复 + **新 P0 候选 IR-79**（数组元素接收者 FN；R26 保守收口）+ Z3/Z4 仍 FP；不新增 IR（除候选））
+- **FP 修复（Rust 允、旧拒）**：`a: [W; 1]` 元素含 `&mut` 引用字段；经元素字段引用读（`a[0].r.b`）后读根（`p.b`/`q.b`）在二元/调用/聚合——Rust NLL：`a[0]` 是 a 最后使用 → 借用结束 → 后续读根允；旧 helper 只认结构体/Vec（`Field "ptr"`），R6 数组事实 `holder_path==[Field "#0", Field r]` 与投影 `[Index(0), Field r, Deref]` 不命中 → 拒：A1 `a[0].r.b+p.b`、A2 `+q.b`、A3 `f(a[0].r.b,p.b)`、A4 `(a[0].r.b,p.b)`；普通字段 `a[0].k+p.b` 同。
+- **修（`check.rs` `ref_field_strip_prefix`）**：常量 Index 归一为 `Field("#i")`（与 R6 一致；动态下标保留 Index 保守）；精确 holder_path → 返前缀；数组普通字段读无 Deref/无精确命中时，元素事实 holder_path 以元素前缀开头 → 返空前缀（同 Vec Y1）。R22/R8/R12 共用。
+- **⚠ 新 P0 候选 IR-79（R26 发现；R26 保守收口；报 Lead 登记/复核；不自行关闭）**：**数组元素** `&mut` 引用字段方法接收者（`a[0].r.bump(..)`；R25 只覆盖 Vec `Field "ptr"`，数组 `Index` 未覆盖）有实参时 R21–R25 Man 允而 rustc 拒：X1 `a[0].r.bump(p.b)`、X2 `...q.b`、X5 `a[0].r.add_mut(&mut p)`、X6 `...&mut q`、X7 `...p.a`（E0503/E0499）；X3 `a[0].r.bump(a[0].r.b+1)`、X4 `add_mut(&mut *a[0].s)` rustc 允。修（`lower.rs` R21 条件）：R25 条件由 Vec `Field "ptr"` 扩展为「接收者路径含 `Index`（Vec/数组元素）」+ 有实参 → 不自动重借用 → 拒；X1/X2/X5/X6/X7 拒；X3/X4 与 Z3/Z4 保守 FP；零实参允（Z1/Z2）；结构体接收者不变（Z5 允/Z6 拒）；嵌套 `vv[0][0]`/`o.arr[0]` 覆盖；R26 前 `copy a[0].r` 拒（FP），R21 引入 FN。
+- **Z3/Z4 仍保守 FP**：Vec/数组接收者 + 字面量/无关标量实参（`v[0].r.bump(1)`/`bump(z1)`、`a[0].r.bump(1)`/`bump(k2)`）rustc 允、R25/R26 拒（R27 候选：真正根解析/实参分析）。
+- **保持拒（rustc 拒）**：A8 `a[0].r.b; p.b; a[0].s.b`；A9 `p.b+a[0].r.b`；A11 while 体真实读 p.b（E0503；`let _` 假读不算）；X1/X2/X5/X6/X7；Z6 `w.r.bump(p.b)`。
+- **测试**：`array_ref_field_read_allowed`（9 允+3 拒）+ `array_elem_receiver_ir79_conservative`（3 允+10 拒）；borrow 124→126；总测试 1858；l-mir 53/0；17 套件全绿；R-12 11/11（sha `AB8923D2…`）；示例 19 正确；clippy 通过；evidence OK（B2 126/checks 406）。
+- **位置**：`crates/l-borrow/src/check.rs`（helper 数组归一/回退）；`crates/l-mir/src/lower.rs`（R21 `crosses_elem`）；`crates/lanc/tests/borrow_soundness.rs`；证据 `docs/l9.5/b8-r26-array-ref-field-ir79-2026-12-26.md`；21 §484；B8 台账 R26。**R26 为数组元素字段引用读 FP 修复 + 新 P0 候选 IR-79（保守收口）+ Z3/Z4 仍 FP**；IR-78 CLOSED_BY_REVIEW（D227；不重开）；v47 78/OPEN 7（P0 3：IR-01/02/03；P2 4）；CLOSED_BY_REVIEW 62；closed 63；P0 40/37 闭；P32 = B8 R22–R31（R22–R25 已复核/verify；R26–R31 待）；B8 26/40；B7 归档 29/40；不预判 v48；不进 C+4。
+
 ## P-248（B8-R25，**IR-78 [P0] 保守收口**——Vec 元素 `&mut` 引用字段接收者 + 实参；D226 W1/W2/B4/D5 更正；不新增 IR）
 - **IR-78 [P0] OPEN（D224；R24 发现）**：R21 lowering 对 Vec 元素 `&mut` 引用字段方法接收者自动重借用只把事实挂容器 v（root=v 路径 `[ptr,Deref,Index,r,Deref]`），未解析到元素根 p/q → 实参读/借原根漏检：X1 `v[0].r.bump(p.b)`、X2 `...q.b`、X3 `...v[0].r.b+1`、X4 `v[0].r.add_mut(&mut *v[0].s)`、X5 `...&mut p`、X6 `...&mut q`、X7 `...p.a`（Man 允 vs rustc E0503/E0502/E0499）；嵌套 vv 同（Z11）。
 - **修（`crates/l-mir/src/lower.rs` R21 自动重借用条件；保守收口）**：接收者投影含 Vec 内部 `Field "ptr"` 且 `!args.is_empty()` → **不自动重借用**，回落 `copy v[0].r` → `check_mut_ref_copy_out` 拒（X1–X7/Z11/X8 全拒；消 FN）。零实参 `v[0].r.bump0()` 仍自动重借用允许（Z1/Z2/Z7/Z8/Z9/Z10/Z12；rustc 允）；结构体字段接收者 `w.r.bump(..)` 不变（Z5 允/Z6 拒）；check.rs 未改。
@@ -166,6 +175,7 @@
 - **D226 更正（R24 报告/P-247/21 §482）**：W1 `while w.r.b>0 && i<1 { let x=p.b; i+=1 }`、W2（+ 后 `w.r.a`）、B4 `while w.r.b>0 { let x=q.b }`、D5 的**真实读** rustc 报 E0503 拒；原探针 `let _ = p.b` 不构成读 → “rustc 允”错误；Man 拒与 rustc 一致、**非 FP**；**R25 不改允**（否则新 FN）。
 - **坑**：① 只对 Vec 元素（投影含 `Field "ptr"`）+ 有实参保守拒；零实参仍允；② 结构体字段接收者不受影响；③ 不可把 W1/W2/B4/D5 改允（D226；`let _ = p.b` 是假读）；④ 计数：borrow 123→124、tests 1856、snapshot 1860/6/1854/1856、B2 124、manifest 1856。
 - **测试**：`vec_elem_receiver_ir78_conservative`（7 允+12 拒：Z1/Z2/Z7/Z8/Z9/Z10/Z5；X1–X8/Z11/Z3/Z4/Z6）；borrow 124/124；nll 2/2；l-mir 53/0；checks 406/0/1；17 套件全绿；R-12 11/11（sha `58449A09…`）；示例 19 正确；clippy 通过；evidence OK。
+- **B8-R26 已修（数组元素字段引用读；FP 修复）+ IR-79 候选保守收口**：`a[0].r.b+p.b`、`+q.b`、`f(a[0].r.b,p.b)`、`(a[0].r.b,p.b)`、`a[0].k+p.b` → 允；`a[0].r.bump(p.b)` 等数组接收者 X1/X2/X5/X6/X7 改拒（R25 只覆盖 Vec）；X3/X4 与 Z3/Z4 保守 FP；详见 P-249/`b8-r26-array-ref-field-ir79-2026-12-26.md`。
 - **位置**：`crates/l-mir/src/lower.rs`（R21 条件）；`crates/lanc/tests/borrow_soundness.rs`；证据 `docs/l9.5/b8-r25-ir78-conservative-vec-receiver-2026-12-26.md`；21 §483；B8 台账 R25。**R25 为 IR-78 [P0] 保守收口 + D226 更正**；`bfcb0c29` 门 1059.0s/1856/CI `51937899340` success/回填；IR-78 仍 OPEN（R25 收口待 Lead/P32c 复核/关闭；不自行关闭）；v46 78/OPEN 8（P0 4：IR-01/02/03/78；P2 4）；P32 = B8 R22–R31（R22/R23/R24 已复核/verify；R25 待）；B8 25/40=62.5%；B7 归档 29/40；不预判 v47；不进 C+4。
 
 ## P-247（B8-R24，R23 边界收口——Vec 元素字段引用读 FP 修复 + **新 P0 候选 IR-78** + R25 更正（D226）；不新增 IR（除候选））

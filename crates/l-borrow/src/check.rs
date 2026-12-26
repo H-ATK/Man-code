@@ -5589,14 +5589,71 @@ fn ref_field_strip_prefix(
     if is_ref && matches!(p.projections.first(), Some(Projection::Deref { .. })) {
         return Some(Vec::new());
     }
-    let d = p
+    let d_opt = p
         .projections
         .iter()
-        .position(|x| matches!(x, Projection::Deref { .. }))?;
+        .position(|x| matches!(x, Projection::Deref { .. }));
+    let is_array = f
+        .locals
+        .get(h as usize)
+        .is_some_and(|x| matches!(types.data(x.ty), l_types::TyData::Array { .. }));
+    let Some(d) = d_opt else {
+        // B8-R26：数组元素**普通字段**读（`a[0].k + p.b`）无 Deref（投影 `[Index(0), Field k]`）——按常量
+        // Index 归一为 `Field("#i")` 找元素前缀；若存在该 holder 的元素事实（holder_path 以 `[Field "#i"]`
+        // 开头）→ 返空前缀（a 最后使用且 rhs 不经 a → 该 holder 借用已死；与 Vec Y1 同）。
+        if is_array {
+            let mut pref: Vec<Segment> = Vec::new();
+            let mut last_elem: Option<usize> = None;
+            for pr in &p.projections {
+                match pr {
+                    Projection::Index {
+                        const_index, index, ..
+                    } => {
+                        if let Some(i) = const_index.or_else(|| const_local_value(f, index.0)) {
+                            pref.push(Segment::Field(format!("#{i}")));
+                            last_elem = Some(pref.len() - 1);
+                        } else {
+                            pref.push(Segment::Index);
+                        }
+                    }
+                    _ => pref.push(seg_of(pr)),
+                }
+            }
+            if let Some(ep) = last_elem {
+                let elem_prefix = &pref[..=ep];
+                if state.iter().any(|&aid| {
+                    facts[aid].holder == Some(h)
+                        && facts[aid].holder_path.len() >= elem_prefix.len()
+                        && facts[aid].holder_path[..elem_prefix.len()] == *elem_prefix
+                }) {
+                    return Some(Vec::new());
+                }
+            }
+        }
+        return None;
+    };
     if d == 0 {
         return None;
     }
-    let prefix: Vec<Segment> = p.projections[..d].iter().map(seg_of).collect();
+    // B8-R26：**数组元素里的 `&mut` 引用字段**（`a[0].r.b + p.b`；a: [W;1]）——R6 数组元素事实
+    // `holder==a, holder_path==[Field "#0", Field r]`；投影 `[Index(0), Field r, Deref, ...]`。前缀把
+    // **常量** Index 归一为 `Field("#i")`（与 R6 key_from_projections 一致）；动态下标保留 Index（不匹配，
+    // 保守）。嵌套数组 `o.arr[0]...` 同（`[Field arr, Field "#0", ...]`）。
+    let prefix: Vec<Segment> = p.projections[..d]
+        .iter()
+        .map(|pr| match pr {
+            Projection::Index {
+                const_index, index, ..
+            } => {
+                if let Some(i) = const_index.or_else(|| const_local_value(f, index.0)) {
+                    Segment::Field(format!("#{i}"))
+                } else {
+                    Segment::Index
+                }
+            }
+            _ => seg_of(pr),
+        })
+        .collect();
     // B8-R24：**Vec 元素里的 `&mut` 引用字段**（`v[0].r.b + p.b`；v: Vec<W>）——投影 `[Field ptr, Deref,
     // Index, Field r, Deref, ...]`；R5 推入聚合的元素事实 `holder==v, holder_path==[]`（root p/q）。
     // 首 Deref 前为 `[Field "ptr"]` 且 v 为 Vec → 与 `*h` 同视为剥离 holder 全部事实（v 的 r/s 两借用；
@@ -5618,10 +5675,28 @@ fn ref_field_strip_prefix(
         .iter()
         .any(|&aid| facts[aid].holder == Some(h) && facts[aid].holder_path == prefix)
     {
-        Some(prefix)
-    } else {
-        None
+        return Some(prefix);
     }
+    // B8-R26：数组元素**普通字段**读（`a[0].k + p.b`；无 holder_path 精确命中）——若前缀含常量元素段
+    // `Field("#i")`（裸数组或嵌套字段数组），且存在该 holder 的数组元素事实（holder_path 以元素前缀开头：
+    // 如 `[Field "#0"]` / `[Field arr, Field "#0"]`）→ 与 Vec 普通字段读（Y1）同：整个 holder 的借用按
+    // a 的最后使用（a 之后不用且 rhs 不经 a）视为已死 → 返回空前缀（剥 holder 全部事实）。
+    if is_array {
+        if let Some(ep) = prefix
+            .iter()
+            .rposition(|s| matches!(s, Segment::Field(n) if n.starts_with('#')))
+        {
+            let elem_prefix = &prefix[..=ep];
+            if state.iter().any(|&aid| {
+                facts[aid].holder == Some(h)
+                    && facts[aid].holder_path.len() >= elem_prefix.len()
+                    && facts[aid].holder_path[..elem_prefix.len()] == *elem_prefix
+            }) {
+                return Some(Vec::new());
+            }
+        }
+    }
+    None
 }
 
 /// 把「经引用的读/写」映射到被借用根的路径（GAP-02 provenance-lite）。

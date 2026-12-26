@@ -6348,3 +6348,177 @@ fn vec_elem_receiver_ir78_conservative() {
         &mk("    let w: W25 = W25(&mut p, &mut q)\n    let z: i64 = w.r.bump(p.b)\n    return z\n"),
     );
 }
+
+// ---------------------------------------------------------------- B8-R26：数组元素里的 `&mut` 引用字段读后读根（A1–A4 边界 FP）+ 数组元素接收者 IR-79 候选保守收口
+/// B8-R26（B8 第二十六轮；B8-R25 `bfc b0c29` 代码；rustc 1.100.1 对照）：`a: [W; 1]` 数组元素聚合含 `&mut`
+/// 引用字段，经元素字段引用读（`a[0].r.b`）后读根（`p.b`/`q.b`）在二元/调用/聚合中——Rust NLL：`a[0]` 是 a 的
+/// 最后使用 → 元素内借用结束 → 后续读根允；旧 `ref_field_strip_prefix` 只认结构体字段/Vec 元素（`Field "ptr"`），
+/// 数组事实 `holder_path==[Field "#0", Field r]` 与投影 `[Index(0), Field r, Deref, ...]` 不命中 → 拒：
+/// - A1 `a[0].r.b + p.b`、A2 `+ q.b`、A3 `f(a[0].r.b,p.b)`、A4 `(a[0].r.b,p.b)` 旧拒（FP；rustc 允）。
+///
+/// 修（`check.rs` `ref_field_strip_prefix`）：前缀构建把**常量** Index 归一为 `Field("#i")`（与 R6 数组元素事实
+/// 一致；动态下标保留 Index 保守）；精确 holder_path 命中 → 返该前缀；数组**普通字段**读（`a[0].k + p.b`）无精确
+/// 命中时，若存在元素事实 holder_path 以元素前缀（`[Field "#0"]`）开头 → 返空前缀（与 Vec 普通字段 Y1 同：
+/// a 最后使用且 rhs 不经 a → 该 holder 借用已死）。R22 Binary / R8 Call / R12 Aggregate 共用 helper（R23）。
+///
+/// 保持拒（rustc 拒）：A8 `a[0].r.b; p.b; a[0].s.b`；A9 `p.b + a[0].r.b`（根在前）；A11 while 体真实读 p.b
+/// （D226：真实读 rustc E0503；`let _` 假读不算）；A5/A6/A7/A10 允（a 最后使用/条件；rustc 允）。
+///
+/// **新 P0 候选 IR-79（B8-R26 发现；同类 R21 数组元素接收者 FN；R26 已保守收口，报 Lead 登记/复核）**：
+/// 数组元素 `&mut` 引用字段方法接收者（`a[0].r.bump(..)`；R25 仅覆盖 Vec 的 `Field "ptr"`，数组 `Index` 未覆盖）
+/// 有实参时 R21–R25 Man 允而 rustc 拒：X1 `a[0].r.bump(p.b)`、X2 `...q.b`、X5 `a[0].r.add_mut(&mut p)`、
+/// X6 `...&mut q`、X7 `...p.a`（E0503/E0499）；X3 `v[0]`/`a[0]` 自读、X4 `add_mut(&mut *a[0].s)` rustc 允。
+/// 修（`lower.rs` R21 条件）：R25 的 Vec 条件扩展为「接收者路径含 `Index`（Vec 或数组元素）」+ 有实参 →
+/// 保守不自动重借用 → 拒（X1/X2/X5/X6/X7 拒；X3/X4 与 Z3/Z4 同成保守 FP；零实参仍允 Z1/Z2）；结构体字段
+/// 接收者（无 Index：`w.r.bump`）保持 R21。**Z3/Z4（Vec/数组接收者 + 字面量/无关标量实参；rustc 允）仍为
+/// 保守 FP（R27 候选；真正根解析/实参分析）**。
+///
+/// 边界：仅数组元素字段引用读 + 普通字段读（常量下标）；动态下标保守不匹配；a 后续仍用不剥离；根在前仍拒；
+/// Vec/结构体接收者语义保持（R24/R25 回归）；跨分支保守。
+#[test]
+fn array_ref_field_read_allowed() {
+    let rej = |name: &str, src: &str| {
+        let s = format!("{HEADER}\n{src}");
+        let (ok, err) = check(name, &s);
+        assert!(!ok, "[{name}] 应被拒绝：\n{s}");
+        assert!(
+            err.contains("E-BORROW-CONFLICT"),
+            "[{name}] 应含 E-BORROW-CONFLICT：{err}"
+        );
+    };
+    let acc = |name: &str, src: &str| {
+        let s = format!("{HEADER}\n{src}");
+        let (ok, err) = check(name, &s);
+        assert!(ok, "[{name}] 不应被拒绝：{err}\n{s}");
+    };
+    let st = "struct P26 {\n    a: i64,\n    b: i64\n}\nstruct W26 {\n    r: &mut P26,\n    s: &mut P26,\n    k: i64\n}\nfn f26(x: i64, y: i64) i64 {\n    return x + y\n}\n";
+    let mk = |body: &str| {
+        format!("{st}fn main() i64 {{\n    let mut p: P26 = P26(1i64, 2i64)\n    let mut q: P26 = P26(3i64, 4i64)\n    let a: [W26; 1] = [W26(&mut p, &mut q, 7i64)]\n{body}}}\n")
+    };
+    // 允：A1；A2；A3；A4；A5；A6；A7；A10
+    acc(
+        "b8r26_array_ref_bin_root_allowed",
+        &mk("    let x: i64 = a[0].r.b + p.b\n    return x\n"),
+    );
+    acc(
+        "b8r26_array_ref_bin_other_root_allowed",
+        &mk("    let x: i64 = a[0].r.b + q.b\n    return x\n"),
+    );
+    acc(
+        "b8r26_array_ref_call_root_allowed",
+        &mk("    let x: i64 = f26(a[0].r.b, p.b)\n    return x\n"),
+    );
+    acc(
+        "b8r26_array_ref_tuple_root_allowed",
+        &mk("    let t: (i64, i64) = (a[0].r.b, p.b)\n    return t.0 + t.1\n"),
+    );
+    acc(
+        "b8r26_array_ref_then_root_allowed",
+        &mk("    let x: i64 = a[0].r.b\n    let y: i64 = p.b\n    return x + y\n"),
+    );
+    acc(
+        "b8r26_array_ref_alone_allowed",
+        &mk("    let x: i64 = a[0].r.b\n    return x\n"),
+    );
+    acc(
+        "b8r26_array_two_reads_allowed",
+        &mk("    let x: i64 = a[0].r.b\n    let y: i64 = a[0].s.b\n    return x + y\n"),
+    );
+    acc(
+        "b8r26_array_cond_branch_root_allowed",
+        &mk("    if a[0].r.b > 0i64 {\n        return p.b\n    }\n    return 0\n"),
+    );
+    acc(
+        "b8r26_array_plain_field_bin_root_allowed",
+        &mk("    let x: i64 = a[0].k + p.b\n    return x\n"),
+    );
+    rej("b8r26_array_read_root_read_rejected", &mk("    let x: i64 = a[0].r.b\n    let y: i64 = p.b\n    let z: i64 = a[0].s.b\n    return x + y + z\n"));
+    rej(
+        "b8r26_array_root_first_rejected",
+        &mk("    let x: i64 = p.b + a[0].r.b\n    return x\n"),
+    );
+    rej("b8r26_array_while_body_root_rejected", &mk("    let mut i: i64 = 0i64\n    while a[0].r.b > 0i64 && i < 1i64 {\n        let x: i64 = p.b\n        i += 1i64\n    }\n    return i\n"));
+}
+/// B8-R26（**新 P0 候选 IR-79** 保守收口）：数组元素 `&mut` 引用字段方法接收者（`a[0].r.bump(..)`）+ 实参——
+///
+/// R25 的保守条件只覆盖 Vec 的 `Field "ptr"`，数组 `a[0]`（`Index` 投影）未覆盖 → R21–R25 有实参时 Man 允而
+/// rustc 拒：X1 `a[0].r.bump(p.b)`、X2 `...q.b`、X5 `a[0].r.add_mut(&mut p)`、X6 `...&mut q`、X7 `...p.a`
+/// （E0503/E0499）；修：`lower.rs` R21 条件扩展为「接收者路径含 `Index`（Vec/数组元素）」+ 有实参 → 不自动
+/// 重借用 → 拒（X1/X2/X5/X6/X7 拒）；X3/X4（rustc 允）与 Z3/Z4（字面量/标量实参；rustc 允）同成**保守 FP**
+/// （R27 候选；真正根解析或实参分析）；零实参 `a[0].r.bump0()` 仍允（Z1/Z2；rustc 允）；结构体字段接收者
+/// `w.r.bump(..)` 保持 R21（w 允 / 根实参拒）；嵌套 `vv[0][0]`/`o.arr[0]` 亦覆盖。
+#[test]
+fn array_elem_receiver_ir79_conservative() {
+    let rej = |name: &str, src: &str| {
+        let s = format!("{HEADER}\n{src}");
+        let (ok, err) = check(name, &s);
+        assert!(!ok, "[{name}] 应被拒绝：\n{s}");
+        assert!(
+            err.contains("E-BORROW-CONFLICT") || err.contains("E-MOVE"),
+            "[{name}] 应含 E-BORROW-CONFLICT/E-MOVE：{err}"
+        );
+    };
+    let acc = |name: &str, src: &str| {
+        let s = format!("{HEADER}\n{src}");
+        let (ok, err) = check(name, &s);
+        assert!(ok, "[{name}] 不应被拒绝：{err}\n{s}");
+    };
+    let st = "struct P26 {\n    a: i64,\n    b: i64\n}\nimpl P26 {\n    fn bump(&mut self, k: i64) i64 {\n        self.a += k\n        return self.a\n    }\n    fn bump0(&mut self) i64 {\n        self.a += 1i64\n        return self.a\n    }\n    fn add_mut(&mut self, o: &mut P26) i64 {\n        self.a += o.b\n        return self.a\n    }\n}\nstruct W26 {\n    r: &mut P26,\n    s: &mut P26\n}\n";
+    let mk = |body: &str| {
+        format!("{st}fn main() i64 {{\n    let mut p: P26 = P26(1i64, 2i64)\n    let mut q: P26 = P26(3i64, 4i64)\n    let a: [W26; 1] = [W26(&mut p, &mut q)]\n{body}}}\n")
+    };
+    acc(
+        "b8r26_array_zero_arg_allowed",
+        &mk("    let z: i64 = a[0].r.bump0()\n    return z\n"),
+    );
+    acc(
+        "b8r26_array_zero_arg_then_root_allowed",
+        &mk("    let z: i64 = a[0].r.bump0()\n    let y: i64 = p.b\n    return z + y\n"),
+    );
+    acc(
+        "b8r26_struct_recv_arg_allowed",
+        &mk(
+            "    let w: W26 = W26(&mut p, &mut q)\n    let z: i64 = w.r.bump(1i64)\n    return z\n",
+        ),
+    );
+    rej(
+        "b8r26_ir79_x1_array_recv_root_rejected",
+        &mk("    let z: i64 = a[0].r.bump(p.b)\n    return z\n"),
+    );
+    rej(
+        "b8r26_ir79_x2_array_recv_q_rejected",
+        &mk("    let z: i64 = a[0].r.bump(q.b)\n    return z\n"),
+    );
+    rej(
+        "b8r26_ir79_x3_array_recv_self_rejected",
+        &mk("    let z: i64 = a[0].r.bump(a[0].r.b + 1i64)\n    return z\n"),
+    );
+    rej(
+        "b8r26_ir79_x4_array_recv_mut_s_rejected",
+        &mk("    let z: i64 = a[0].r.add_mut(&mut *a[0].s)\n    return z\n"),
+    );
+    rej(
+        "b8r26_ir79_x5_array_recv_mut_root_rejected",
+        &mk("    let z: i64 = a[0].r.add_mut(&mut p)\n    return z\n"),
+    );
+    rej(
+        "b8r26_ir79_x6_array_recv_mut_q_rejected",
+        &mk("    let z: i64 = a[0].r.add_mut(&mut q)\n    return z\n"),
+    );
+    rej(
+        "b8r26_ir79_x7_array_recv_arg_read_rejected",
+        &mk("    let z: i64 = a[0].r.bump(p.a)\n    return z\n"),
+    );
+    rej(
+        "b8r26_ir79_z3_array_literal_fp_rejected",
+        &mk("    let z: i64 = a[0].r.bump(1i64)\n    return z\n"),
+    );
+    rej(
+        "b8r26_ir79_z4_array_unrelated_arg_fp_rejected",
+        &mk("    let mut k2: i64 = 7i64\n    let z: i64 = a[0].r.bump(k2)\n    return z\n"),
+    );
+    rej(
+        "b8r26_struct_recv_root_arg_rejected",
+        &mk("    let w: W26 = W26(&mut p, &mut q)\n    let z: i64 = w.r.bump(p.b)\n    return z\n"),
+    );
+}

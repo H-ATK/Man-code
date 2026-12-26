@@ -1,7 +1,7 @@
 {
   "stage": "**工作中（D219 恢复；D227）**；**v47：78/OPEN 7（P0 3：IR-01/02/03；P2 4；closed 63；P0 40/37）**；**IR-78 CLOSED_BY_REVIEW（R25 保守收口；verify 55b2040d；independent 80b1e129；Z3/Z4 保守 FP→R26+；P31 覆盖缺口记录）**；**B8 25/40=62.5%（R1–R25；R25 收口 `78a162c4`；门 1059.0s/1856；CI `51937899340` success；borrow 124；R26 WIP）**；**P32=B8 R22–R31**（R22–R25 已复核/verify；R26–R31 待；P32 终稿待齐）；docs 下一批 R25/IR-78/v47/Z3/Z4（等窗口）；repair 待命；C+4 冻结/C+5=A；GAP-35 OPEN；无发布/P0 不 waiver/L2；Gate-L 未过；1.0 未完成",
-  "updated_at": "2026-12-26T19:30:00+08:00",
-  "tests": 1856,
+  "updated_at": "2026-12-26T19:25:16+08:00",
+  "tests": 1858,
   "commit": "c5f02341",
   "release_status": "NO_RELEASED_VERSION（尚无任何已发布版本；当前开发主线=未来 1.0 本体；1.0 = Gate-L + 其余设计清单项（服务器线已删除 D108；其余无排除项；Xtensa Tier3 不入 must；D112 默认应用/白名单入 1.0；自研浏览器为后续新项、非既有清单排除）；1.0 是未来目标版本/内部验收名；Gate-L 未过；发布由用户决定）",
   "release_policy": {
@@ -127,7 +127,7 @@
     "p32_verify": "task-91 in_progress; R22/R23/R24/R25 verified (55b2040d); IR-78; Z3/Z4 conservative FP; R26-R31 pending; no v48",
     "p31_docs": "P31/v45 + P30/v44 + tutorial v0.3.2; docs task-87/84 WIP; wait lock window",
     "repair_portable": "task-88 completed (0a999265+58256df1); independent verify task-89 completed d89db2aa: 157/0, 25/0, 19/0, F2P 58/99, manual 5/5; GAP-35 OPEN (real zip/clean VM/editor/runtime edges unverified); docs next batch sync; no close",
-    "mainline": "B8 R25 bfcb0c29 gate 1059.0s/1856 + CI 51937899340 success + backfill (IR-78 P0 conservative closure; X1-X7/Z11 reject; zero-arg allow; Z3/Z4 conservative FP; D226 W1/W2/B4/D5 correction); IR-78 still OPEN (Lead/P32c review/close); R26 next; v46 78/OPEN 8; no v47 prediction",
+    "mainline": "B8 R26 self-test done (array element ref-field read FP fix; NEW P0 candidate IR-79 array element receiver FN; R26 conservative closure; Z3/Z4 still FP; borrow 126; tests 1858); IR-79 report Lead/P32; IR-78 CLOSED_BY_REVIEW; gate/CI pending; R27 next (Z3/Z4 root resolution or boundaries); v47 78/OPEN 7; no v48 prediction",
     "docs_r21_r24": "task-87 327933c8; next batch: R25/IR-78 v47, Z3/Z4 residual, R24 closure/verify, P32; tutorial unchanged; wait window; no v48"
   },
   "b7": {
@@ -453,14 +453,18 @@
     "backfill": "same commit (gate+CI close) + later close commit"
   },
   "r26": {
-    "commit": "f2c2bc48",
-    "candidate": "IR-70 (P0 candidate; wait Lead registration/P30)",
-    "gate": "865.8s/1828/0/6/146+QEMU8/8",
-    "ci": "51782728167 success (4/4; ci only); backfill this commit",
-    "borrow": 96,
-    "tests": 1828,
-    "review": "unreviewed",
-    "notes": "C4 Vec<WR>, B2/B3 O2 hold; A2/C7/D1/D2/A4/B7 allow; C6 vec_get(p,0) unsupported"
+    "commit": "pending",
+    "kind": "array element ref-field read FP fix + NEW P0 candidate IR-79 (array element receiver auto-reborrow FN; conservative closure; report Lead) + Z3/Z4 still conservative FP (R27)",
+    "fix": "check.rs ref_field_strip_prefix: constant Index normalized to Field(\"#i\"); exact holder_path; array plain-field fallback (element prefix) ; lower.rs R21 crosses_elem: any Index + args -> no auto-reborrow (reject)",
+    "test": "9 allow + 3 reject (array read) + 3 allow + 10 reject (IR-79)",
+    "borrow": 126,
+    "tests": 1858,
+    "gate": "pending",
+    "ci": "pending",
+    "review": "not independently reviewed (P32 = B8 R22-R31; R26-R31 pending; P32 final pending)",
+    "new_p0_candidate": "IR-79: array element &mut ref-field receiver a[0].r.bump(..) with args: X1 a[0].r.bump(p.b), X2 ...q.b, X5 add_mut(&mut p), X6 ...&mut q, X7 ...p.a: R21-R25 Man allow vs rustc E0503/E0499; R26 conservative closure (now reject); X3/X4 + Z3/Z4 conservative FP; unregistered/not closed; report Lead/P32",
+    "z3_z4": "Z3 v[0].r.bump(1), Z4 v[0].r.bump(z1) and array analogs still conservative FP (rustc allow); R27 candidate",
+    "ir78": "CLOSED_BY_REVIEW (D227; R25; not reopened)"
   },
   "r27": {
     "commit": "3ac30fc1",
@@ -495,10 +499,10 @@
     "notes": "P1/P3/P9/P13/P15 allow; P2/P4/P5/P11/P14 hold; P12 allow"
   },
   "b8": {
-    "rounds_done": 25,
+    "rounds_done": 26,
     "rounds_total": 40,
-    "current_round": 26,
-    "state": "R1-R25 closed (25/40=62.5%); R25 bfcb0c29/backfill 78a162c4; gate 1059.0s/1856; CI 51937899340 success; borrow 124; tests 1856; R26 WIP; R27-R31 pending; P32 R22-R31; IR-78 CLOSED_BY_REVIEW; v47; no v48"
+    "current_round": 27,
+    "state": "R1-R26 closed (26/40=65%); R26 array element ref-field read FP fix (borrow 126; tests 1858; unreviewed) + NEW P0 candidate IR-79 (array element receiver FN; R26 conservative closure; report Lead) + Z3/Z4 still FP (R27); IR-78 CLOSED_BY_REVIEW (D227); v47 78/OPEN 7; P31 closed; P32=B8 R22-R31 (R22-R25 reviewed/verified; R26-R31 pending; P32 final pending); R27-R40 resumed"
   },
   "r1": {
     "commit": "d8227738",

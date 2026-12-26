@@ -8785,10 +8785,18 @@ impl<'a> FnBuilder<'a> {
                             // （消 FN；代价：`v[0].r.bump(1)` 等有实参的合法调用暂 FP，记入报告/P-248；零实参
                             // `v[0].r.bump0()` 仍自动重借用允许——无实参无根冲突）。结构体字段 `w.r.bump(..)`
                             // 不受影响（R21 保持）；真正修复（自动重借用解析到根 p/q 并按 v 被借/根读判冲突）待后续。
-                            let crosses_vec = place.projections.iter().any(
-                                |p| matches!(p, Projection::Field { name, .. } if name == "ptr"),
-                            );
-                            if !place.projections.is_empty() && !(crosses_vec && !args.is_empty()) {
+                            // B8-R26：**数组元素**接收者（`a[0].r.bump(p.b)`；投影含 Index，无 Vec 的 `ptr`
+                            // 字段）与 Vec 元素同类：R21 自动重借用事实挂容器 a/v 而非元素根 p/q → 有实参同样
+                            // 漏检（数组 X1/X2/X5/X6/X7：Man 允 vs rustc E0503/E0499）；故把 R25 的 Vec 条件
+                            // 扩展为「接收者路径含 Index（Vec 或数组元素）」+ 有实参 → 保守不自动重借用 → 拒；
+                            // 数组 X3/X4（rustc 允）与 Z3/Z4 同属保守 FP；零实参仍允许；结构体字段接收者
+                            //（`w.r.bump`，无 Index）保持 R21；嵌套 `vv[0][0]`/`o.arr[0]` 亦覆盖。
+                            let crosses_elem = place
+                                .projections
+                                .iter()
+                                .any(|p| matches!(p, Projection::Index { .. }));
+                            if !place.projections.is_empty() && !(crosses_elem && !args.is_empty())
+                            {
                                 place.projections.push(Projection::Deref { ty: self_ty });
                                 let tmp = self.new_live_temp(recv_ty);
                                 self.stmt_dead.push(tmp);
