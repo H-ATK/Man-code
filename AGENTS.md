@@ -1,7 +1,7 @@
 # AGENTS.md — 开工须知（AI 规则唯一入口；2026-12-25 瘦身版）
 
 > 许可证：**MITNC-1.0（MIT + NO CLAUDE，SPDX `LicenseRef-MITNC-1.0`）**；source-available，非 OSI/FSF；排除 Anthropic。见 `LICENSE`。
-> **当前阶段（2026-12-26 23:2x）**：**工作中（D239；goal active/armed 自动续跑 B9 R1–R40）**；**B9 3/40（B9-R3 收口 `b127669d`/回填 `1c54e2e1`；门 862.9s/1864；CI `51964280244` success；borrow 132；P33c `b1ff8601`；verify `6c31c0c9`；B9-R4 WIP）**；**v51：80/OPEN 7（P0 3：IR-01/02/03；P2 4；closed 65；P0 42/39）**；**IR-80 → CLOSED_BY_REVIEW（R3 保守收口；array X3/X4 FP→B9-R5+；Vec X3/X4 非 FP）**；**B8 归档 29/40（P32 归档完成 R22–R29；R30–R31 未跑）**；**P33=B9 R1–R10**（R1–R3 复核/verify；R4–R10 待）；docs task-95；repair 待命；C+4 冻结/C+5=A；GAP-35 OPEN；无发布/P0 不 waiver/L2；Gate-L 未过；1.0 未完成。**
+> **当前阶段（2026-12-26 23:2x）**：**工作中（D239；goal active/armed 自动续跑 B9 R1–R40）**；**B9 4/40（B9-R4 收口 `22bf0702`；门 825.4s/1865；CI `51967012510` success；borrow 133；经 `&mut` 引用字段赋值不再要求 `let mut w` FP 修复；R21 S4 更正；B9-R5 WIP）**；**v51：80/OPEN 7（P0 3：IR-01/02/03；P2 4；closed 65；P0 42/39）**；**IR-80 → CLOSED_BY_REVIEW（R3 保守收口；array X3/X4 FP→B9-R5+；Vec X3/X4 非 FP）**；**B8 归档 29/40（P32 归档完成 R22–R29；R30–R31 未跑）**；**P33=B9 R1–R10**（R1–R3 复核/verify；R4 待复核；R5–R10 待）；docs task-95；repair 待命；C+4 冻结/C+5=A；GAP-35 OPEN；无发布/P0 不 waiver/L2；Gate-L 未过；1.0 未完成。**
 > **决策全文在 `设计文档/19`；历史/长报告在 19/台账/`docs/l9.5`/git；旧版归档 `Man大文件\token-slim-2026-12-25\`。本文件只留规则/当前阶段。**
 
 
