@@ -1,6 +1,6 @@
 # B8-R9（R8/R27 边界收口——**FP 修复；不新增 P0/IR**）：实参临时 `&mut` 借用次序（`f2(*q, &mut z1)` / `f2(z1, &mut z1)`）——2026-12-26
 
-> **状态**：实现/测试完成；门/CI 回填 §5；**B8 R1–R40 重启（用户 2026-12-25 23:0x；B7 归档 29/40；R24–R28 批待 P30）**；**v43 67/OPEN 7（P0 3：IR-01/02/03；P2 4：IR-28/29/35/38）；closed 52（51+CWL 1）；FIXED 4/PARTIAL 4；P0 29/26 闭**；**IR-63..67 CLOSED_BY_REVIEW（P29 `bfd6d234`；D212/D214）**；**IR-68（R24）/IR-69（R25）/IR-70（R26）/IR-71（R27）/IR-72（R28）/IR-73（B8-R1）/IR-74（B8-R2）/IR-75（B8-R3）/IR-76（B8-R4）/IR-77（B8-R5）候选**；**R6/R7/R8/R9 为边界收口（FP 修复；均不新增 P0/IR）**；**B8-R9 未 clean/未独立复核**；D178 C+4 冻结/暂不做 C+5；B7-R1..R29/B8-R1..R9 不进 C+4；**D179/D180**；无发布；P0 不 waiver；L2；Gate-L 未过；1.0 未完成。**范围**：`crates/l-borrow/src/check.rs` + `crates/lanc/tests/borrow_soundness.rs`；测试 **1839→1840**；`borrow_soundness` 107→**108**；`checks` 406 不变；诊断码 102。
+> **状态**：实现/测试完成；门/CI 回填 §5；**B8 R1–R40 重启（用户 2026-12-25 23:0x；B7 归档 29/40；R24–R28 批待 P30）**；**v43 67/OPEN 7（P0 3：IR-01/02/03；P2 4：IR-28/29/35/38）；closed 52（51+CWL 1）；FIXED 4/PARTIAL 4；P0 29/26 闭**；**IR-63..67 CLOSED_BY_REVIEW（P29 `bfd6d234`；D212/D214）**；**IR-68（R24）/IR-69（R25）/IR-70（R26）/IR-71（R27）/IR-72（R28）/IR-73（B8-R1）/IR-74（B8-R2）/IR-75（B8-R3）/IR-76（B8-R4）/IR-77（B8-R5）候选**；**R6/R7/R8/R9 为边界收口（FP 修复；均不新增 P0/IR）；`74af7799` 提交/门 916.2s/1840/CI `51889878851` success/回填；B8-R9 未 clean/未独立复核**；D178 C+4 冻结/暂不做 C+5；B7-R1..R29/B8-R1..R9 不进 C+4；**D179/D180**；无发布；P0 不 waiver；L2；Gate-L 未过；1.0 未完成。**范围**：`crates/l-borrow/src/check.rs` + `crates/lanc/tests/borrow_soundness.rs`；测试 **1839→1840**；`borrow_soundness` 107→**108**；`checks` 406 不变；诊断码 102。
 
 ## 1. 背景/缺陷（B8-R9；B8-R8 `7ca47073` 代码；rustc 1.100.1 对照）
 调用实参从左到右求值，`&mut` 实参的临时借用概念上在其实参位置创建；lowering 把 `tmp = ref mut z1` 放在调用前语句，旧检查在临时创建点就与「更早实参的最后使用」冲突（R8 记录的 M1 残留 FP）：
@@ -44,7 +44,8 @@ let r: i64 = f2(*q, &mut z1)   // M1：arg0 *q 为 q 最后使用 → arg1 借 &
 - 探针：`%TEMP%\b8r9-probe`（M1/M1b/M1c/M1d/M1e/M1g/M1j/C1/C2/C3/C4/C5/C8）；rustc 对照 `%TEMP%\b8r9-rust`。
 
 ## 5. 全量门/CI（回填）
-- 全量门（回填）：⏳；CI（回填）：B7 起仅 `ci`（`release.yml` 已停 `56b9f52b`；D121–D138 发布冻结）。
+- 全量门：**通过：尝试1 `11:22:51–11:38:11`（916.2s ≈15.3min；exit 0；1840 passed / 0 failed / 6 ignored / 146 行；QEMU 8/8 PASS；TOTAL 34 passed / 0 failed；`QUALITY GATE PASSED`；`EVIDENCE COUNTS OK`；docs Step PASS（warn=2）；孤儿 0）**；开跑 HEAD `74af7799`；门期间无提交（HEAD 恒定）；B8-R9 只跑 CI。
+- CI：**`74af7799` CI run `51889878851` = completed/success（4/4：linux-full、windows-latest、ubuntu-24.04-arm、ubuntu-latest；仅 `ci`）**；release 未触发；**B8-R9 CI/回填完成**；B7 起仅 `ci`（`release.yml` 已停 `56b9f52b`）；无发布；P0 不 waiver；L2。
 - **v43 67/OPEN 7（P0 3：IR-01/02/03；P2 4：IR-28/29/35/38）；closed 52（51+CWL 1）；FIXED 4/PARTIAL 4；P0 29/26 闭**；**IR-63..67 CLOSED_BY_REVIEW（P29 `bfd6d234`；D212/D214）**；**IR-68（R24）/IR-69（R25）/IR-70（R26）/IR-71（R27）/IR-72（R28）/IR-73（B8-R1）/IR-74（B8-R2）/IR-75（B8-R3）/IR-76（B8-R4）/IR-77（B8-R5）候选**；**R6/R7/R8/R9 为边界收口（不新增 P0/IR）**；IR-48..62 CLOSED（P27 `b4dd78e5`/D190/v38）；IR-47 CLOSED（P26 `80d14220`/v36）；P0 不 waiver。
 - **B8 R1–R40 重启**（用户 2026-12-25 23:0x；scheduled tasks 0；B7 归档 29/40；R24–R28 批待 P30）；**D178** C+4 冻结/暂不做 C+5；B7-R1..R29/B8-R1..R9 不进 C+4；C+3/C+2 未动；R20 HOLD；**D179/D180**；无发布；L2。
 

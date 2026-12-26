@@ -165,7 +165,7 @@
 - **保持（Rust 拒）**：M1c `f3(&mut z1, z1)`；M1d `f2(*q,&mut z1); *q=9`；C1 `q=&mut z1; r=&mut z1; f2(*q, r)`（具名 r）；C2 `r=&z1; f2(*r,&mut z1); *r`；C4 `f4(*q,&mut z1,*q)`；C8 具名 r 后写。
 - **坑**：① 仅 `tmp` 引用临时可延迟（具名 r 不可，C1/C8）；② 必须检查 args[j..] 与后续 stmt 是否再用 h（M1d/C2/C4）；③ 跨块/循环不延迟（保守）；④ 计数：borrow 107→108、tests 1840、snapshot 1844/6/1838/1840、B2 108、manifest 1840。
 - **测试**：`call_arg_temp_mut_order_allowed`（4 允+4 拒：M1/M1b/M1g/C3；M1c/M1d/C1/C2）；borrow 108/108；method_receiver 9/9；nll_driver 3/3；closure_owned_capture 7/7；checks 406/0/1；17 套件全绿；R-12 11/11（sha `0E737C1D…`）；示例 19 正确；clippy 通过；evidence OK。
-- **位置**：`crates/l-borrow/src/check.rs`（新事实创建点 defer + Call 臂两两读→临时 Mut 豁免）；`crates/lanc/tests/borrow_soundness.rs`；证据 `docs/l9.5/b8-r9-call-arg-temp-mut-order-2026-12-26.md`；21 §467；B8 台账 R9。**R9 为 R8/R27 边界收口（FP 修复；不新增 P0/IR）**；IR-68..77 候选；IR-63..67 CLOSED_BY_REVIEW（P29 `bfd6d234`；D214）；v43 67/OPEN 7（P0 3；P2 4）；closed 52；FIXED 4/PARTIAL 4；P0 29/26 闭；B8 9/40；R24–R28 批待 P30；不进 C+4。
+- **位置**：`crates/l-borrow/src/check.rs`（新事实创建点 defer + Call 臂两两读→临时 Mut 豁免）；`crates/lanc/tests/borrow_soundness.rs`；证据 `docs/l9.5/b8-r9-call-arg-temp-mut-order-2026-12-26.md`；21 §467；B8 台账 R9。**R9 为 R8/R27 边界收口（FP 修复；不新增 P0/IR；`74af7799` 门 916.2s/1840/CI `51889878851` success/回填）**；IR-68..77 候选；IR-63..67 CLOSED_BY_REVIEW（P29 `bfd6d234`；D214）；v43 67/OPEN 7（P0 3；P2 4）；closed 52；FIXED 4/PARTIAL 4；P0 29/26 闭；B8 9/40；R24–R28 批待 P30；不进 C+4。
 
 ## P-231（B8-R8，R27/R1 边界收口——FP 修复；不新增 P0/IR）：实参从左到右 NLL（`add2(*q, z1)`；q 最后使用在较早实参 → 后续读根允）
 - **缺陷（FP；Rust 允）**：N1a `let q=&mut z1; add2(*q, z1)` 旧 exit 1（`无法读取 z1：它正被 &mut z1 借用`；arg0 `*q` 是 q 最后使用，之后 arg1 读 z1 不再与 q 冲突）；Rust 允。
