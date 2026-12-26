@@ -703,3 +703,6 @@
 - **v50**：80/CLOSED_BY_REVIEW 63/CWL 1/FIXED 4/PARTIAL 4/OPEN 8（P0 4：IR-01/02/03/80；P2 4；P1 0）；closed 64；P0 42/38；B9 3/40；B8 归档 29/40；P32 归档 `91d2d834`/verify `f1df908c`；task-90 完成；R4 WIP；R5–R10 待；不预判 v51；C+4 冻结/D178；C+5=A；D193–D238；教程 v0.3.2；verify task-91/93/task-89；docs task-94；R20 HOLD；无发布/P0/L2。
 ### P33c 补记（D239：IR-80 CLOSED；v51；B9-R4 WIP）
 - IR-80 CLOSED_BY_REVIEW [P0]；v51 80/CLOSED 64/OPEN 7（P0 3；P2 4；closed 65；P0 42/39）；B9 3/40；B9-R4 WIP；array X3/X4→B9-R4+；不预判 v52；C+4 冻结/D178；C+5=A；D193–D239；教程 v0.3.2；R20 HOLD；无发布/P0/L2；task-90 完成；task-92 in_progress。
+### P33d 更新（B9-R4 通过；R21 S4 更正；B9 4/40；v51；R5–R10 待）
+- **B9-R4 复核通过**：`&mut` 引用字段赋值 FP（A1–A4/B5）；B1/B2/C1/C2 保持；R21 S4 更正；array X3/X4→B9-R5+；无新 IR；测试 1865；borrow 133；CI `51967012510`；门 825.4s/1865；R-12 11/11。
+- **v51 保持**：80/CLOSED_BY_REVIEW 64/CWL 1/FIXED 4/PARTIAL 4/OPEN 7（P0 3；P2 4；P1 0）；closed 65；P0 42/39；B9 4/40；B8 归档 29/40；P32 归档 `91d2d834`/verify `f1df908c`；task-90 完成；R5 WIP；R6–R10 待；不预判 v52；C+4 冻结/D178；C+5=A；D193–D240；教程 v0.3.2；verify task-91/93/task-89；docs task-95/96；R20 HOLD；无发布/P0/L2。
