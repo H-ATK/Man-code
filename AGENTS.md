@@ -1,7 +1,7 @@
 # AGENTS.md — 开工须知（AI 规则唯一入口；2026-12-25 瘦身版）
 
 > 许可证：**MITNC-1.0（MIT + NO CLAUDE，SPDX `LicenseRef-MITNC-1.0`）**；source-available，非 OSI/FSF；排除 Anthropic。见 `LICENSE`。
-> **当前阶段（2026-12-27 00:5x）**：**工作中（D248；goal active/armed 自动续跑 B9 R1–R40）**；**B9 7/40（B9-R7 收口 `91b62647`/回填 `4f240ea0`；门 786.4s/1868；CI `51975097287` success；borrow 136；P33g `7b114354`；verify `44316d4b`；B9-R8 WIP）**；**v55：82/OPEN 7（P0 3：IR-01/02/03；P2 4；closed 67；P0 44/41）**；**array X3/X4 FP 收口（R7）；RB4 动态下标 FP→B9-R8+；Vec X3/X4 非 FP；B7 66 R7 0 diff**；**B8 归档 29/40（P32 归档完成 R22–R29；R30–R31 未跑）**；**P33=B9 R1–R10**（R1–R7 复核/verify；R8–R10 待）；docs task-97；repair 待命；C+4 冻结/C+5=A；GAP-35 OPEN；无发布/P0 不 waiver/L2；Gate-L 未过；1.0 未完成。**
+> **当前阶段（2026-12-27 00:5x）**：**工作中（D248；goal active/armed 自动续跑 B9 R1–R40）**；**B9 8/40（B9-R8 收口 `7910c7d4`；门 773.0s/1869；CI `51977521469` success；borrow 137；动态下标 RB4 收口；无新 IR；B9-R9 WIP）**；**v55：82/OPEN 7（P0 3：IR-01/02/03；P2 4；closed 67；P0 44/41）**；**array X3/X4 FP 收口（R7）；RB4 动态下标已收口（R8；字段下标/调用仍 FP→R9+）；Vec X3/X4 非 FP；B7 66 R7 0 diff**；**B8 归档 29/40（P32 归档完成 R22–R29；R30–R31 未跑）**；**P33=B9 R1–R10**（R1–R7 复核/verify；R8 待复核；R9–R10 待）；docs task-97；repair 待命；C+4 冻结/C+5=A；GAP-35 OPEN；无发布/P0 不 waiver/L2；Gate-L 未过；1.0 未完成。**
 > **决策全文在 `设计文档/19`；历史/长报告在 19/台账/`docs/l9.5`/git；旧版归档 `Man大文件\token-slim-2026-12-25\`。本文件只留规则/当前阶段。**
 
 
@@ -27,7 +27,7 @@
 - **D196**：按用户「按你推荐来」：**Ethernet/WiFi/蓝牙列入 1.0 Must（有限 HCL；Ethernet 先、WiFi/蓝牙后；芯片清单 Lead 提案，用户 2026-12-25「先这样」按提案先行）**；**2D Canvas/软件基线必做、GPU U4 可选、60fps 不承诺所有硬件**；BOMB 新增 BOMB-DRV5/BOMB-UI8、SYS2 网络；设计章 Pure 26/27 v0.1（`7ceef88`/`576576b`；未实现/未冻结；评审/冻结待安排）；其他 AI 已由 D197 恢复；不新增 Gate；不宣称已实现。
 - **D195**：设计先行——驱动/连接与渲染/动画/视效**先设计冻结契约/接口/验收，再实现**；清单 `docs/l9.5/pure-design-freeze-drivers-render-2026-12-25.md`；不实现/不宣称已支持；**1.0/BOMB 范围已由 D196 确认**；其他 AI 已由 D197 恢复；设计 26/27 评审/冻结待安排。
 - **D194**：Pure 日常可用驱动要求——网络/以太网、WiFi、蓝牙必须适配；**D196 已按用户批准纳入 1.0/BOMB（BOMB-DRV5；有限 HCL；Ethernet 先）**；需补驱动路线/芯片支持列表/固件/栈/真机验收；不宣称已支持；驱动库 post-Gate-E；Pure 慢速。
-- **D248**：B9-R7 收口 7/40（`91b62647`/回填 `4f240ea0`；门 786.4s/1868；CI `51975097287` success；borrow 136；verify `44316d4b` 40/40；P33g `7b114354`；**array X3/X4 FP 收口**；无新 IR；**RB4 动态下标 FP→B9-R8+**；R1–R6 各 2 diff 预期；B8/B7 0 diff；B7 66 R7 0 diff）；B9-R8 WIP；v55 不变；不预判 v56；不发布/P0 不 waiver/L2。
+- **D248**：B9-R7 收口 7/40（`91b62647`/回填 `4f240ea0`；门 786.4s/1868；CI `51975097287` success；borrow 136；verify `44316d4b` 40/40；P33g `7b114354`；**array X3/X4 FP 收口**；无新 IR；**RB4 动态下标已收口（B9-R8；字段下标/调用仍 FP）**；R1–R6 各 2 diff 预期；B8/B7 0 diff；B7 66 R7 0 diff）；B9-R8 WIP；v55 不变；不预判 v56；不发布/P0 不 waiver/L2。
 - **D246**：**IR-82 → CLOSED_BY_REVIEW [P0]**（B9-R6 `0ca19b69`/回填 `25e428a3` 保守收口；verify `bdf438a5`；independent P33f `9376e426`；H1/H2/H3/H5/H11/I6 改拒；I2 R5 已拒更正；array X3/X4 FP→B9-R7+；B7 66 诊断变化分类不变）；**v55 82/CLOSED 66/OPEN 7（P0 3；P2 4；closed 67；P0 44/41）**；B9-R6 收口 6/40（门 810.9s/1867；CI `51972248274` success；borrow 135）；B9-R7 WIP；R8–R40 待；docs task-96；不预判 v56；不发布/P0 不 waiver/L2。
 - **D245**：B9-R6 收口 6/40（`0ca19b69`/回填 `25e428a3`；门 810.9s/1867；CI `51972248274` success；borrow 135；verify `bdf438a5` 48/48；I2 更正确认；B7 66 诊断变化 E-BORROW-CONFLICT→E-ASSIGN-IMMUTABLE 分类不变）；B9-R7 WIP；IR-82 仍 OPEN（P33f 待）；array X3/X4 FP→B9-R7+；v54 不变；不预判 v55；不发布/P0 不 waiver/L2。
 - **D244**：**IR-82 [P0] OPEN**（B9-R6 经共享引用字段显式 `&mut *s.r`/`*s.r = …` FN；H1/H2/H3/H5/H11/I6 B9-R5 允→R6 改拒；Rust E0596/E0594；I2 R5 已拒更正；`deref_behind_shared` 保守收口；R7+ 根解析；未关闭）；**v54 82/OPEN 8（P0 4：IR-01/02/03/82；P2 4；closed 66；P0 44/40）**；B9-R6 WIP `0ca19b69` 门运行中；B9 5/40；array X3/X4 FP→B9-R7+；不预判 v55；不发布/P0 不 waiver/L2。
