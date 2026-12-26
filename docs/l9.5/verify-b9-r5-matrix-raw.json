@@ -1,0 +1,453 @@
+{
+  "schema": "man-verify-verify-b9-r5/v1",
+  "at": "2026-12-26T23:45:22+0800",
+  "tagA": "B9R4",
+  "tagB": "B9R5",
+  "builds": {
+    "B9R4": {
+      "path": "C:\\tmp\\b9-R4-target\\debug\\lanc.exe",
+      "sha256": "d5f59a388f82f11b9bb3cea6ede88a253aa33813a1db78e4022acacf64031612",
+      "bytes": 8489984
+    },
+    "B9R5": {
+      "path": "C:\\tmp\\b9-R5-target\\debug\\lanc.exe",
+      "sha256": "c3c4f6b161dddd5854fd75fa3f581a43ca40b0117d2b1e078edbb7e81f6d1805",
+      "bytes": 8492032
+    }
+  },
+  "cases": [
+    {
+      "name": "B9R5_D1_shared_s_r_bump_kept",
+      "round": "B9R5",
+      "kind": "reject_fix",
+      "role": "D1: s:&W; s.r.bump(1) R4 allow -> R5 reject (IR-81; Rust E0596)"
+    },
+    {
+      "name": "B9R5_E1_mut_shared_rr_bump_kept",
+      "round": "B9R5",
+      "kind": "reject_fix",
+      "role": "E1: rr:&mut &W; rr.r.bump(1) R4 allow -> R5 reject (Rust E0596)"
+    },
+    {
+      "name": "B9R5_E3b_shared_vec_elem_bump_kept",
+      "round": "B9R5",
+      "kind": "reject_fix",
+      "role": "E3b: vr:&Vec<W>; vr[0].r.bump(1) R4 allow -> R5 reject (Rust E0596)"
+    },
+    {
+      "name": "B9R5_F6_fn_shared_param_bump",
+      "round": "B9R5",
+      "kind": "reject_fix",
+      "role": "F6: fn f(s:&W){s.r.bump(1)} R4 allow -> R5 reject (Rust E0596)"
+    },
+    {
+      "name": "B9R5_F1_fn_vec_param_bump",
+      "round": "B9R5",
+      "kind": "reject_fix",
+      "role": "F1: fn f(v:Vec<W>){v[0].r.bump(1)} R4 allow -> R5 reject (Rust E0596)"
+    },
+    {
+      "name": "B9R5_E2_mut_shared_sr_insert_kept",
+      "round": "B9R5",
+      "kind": "reject_fix",
+      "role": "E2: sr:&mut &W; sr.r.a = 9 R4 allow -> R5 reject (Rust E0594)"
+    },
+    {
+      "name": "B9R5_E3_mut_shared_sr_plus_kept",
+      "round": "B9R5",
+      "kind": "reject_fix",
+      "role": "E3: sr:&mut &W; sr.r.a += 1 R4 allow -> R5 reject (Rust E0594)"
+    },
+    {
+      "name": "B9R5_D2_mut_w_r_bump_allow",
+      "round": "B9R5",
+      "kind": "allow",
+      "role": "D2 allow: m:&mut W; m.r.bump(1)"
+    },
+    {
+      "name": "B9R5_D3_tuple_field_assign_allow",
+      "round": "B9R5",
+      "kind": "allow",
+      "role": "D3 allow: t.0.r.a = 9"
+    },
+    {
+      "name": "B9R5_D4_array_field_plus_allow",
+      "round": "B9R5",
+      "kind": "allow",
+      "role": "D4 allow: a[0].r.a += 1"
+    },
+    {
+      "name": "B9R5_E4_mut_vec_ref_bump_allow",
+      "round": "B9R5",
+      "kind": "allow",
+      "role": "E4 allow: mr:&mut Vec<W>; mr[0].r.bump(1)"
+    },
+    {
+      "name": "B9R5_E5_mut_v_bump_allow",
+      "round": "B9R5",
+      "kind": "allow",
+      "role": "E5 allow: mut v; v[0].r.bump(1)"
+    },
+    {
+      "name": "B9R5_E6_array_bump_allow",
+      "round": "B9R5",
+      "kind": "allow",
+      "role": "E6 allow: a[0].r.bump(1)"
+    },
+    {
+      "name": "B9R5_E7_tuple_bump_allow",
+      "round": "B9R5",
+      "kind": "allow",
+      "role": "E7 allow: t.0.r.bump(1)"
+    },
+    {
+      "name": "B9R5_E8_mut_ref_bump_allow",
+      "round": "B9R5",
+      "kind": "allow",
+      "role": "E8 allow: r:&mut Pair; r.bump(1)"
+    },
+    {
+      "name": "B9R5_B1_shared_field_assign_kept",
+      "round": "B9R5",
+      "kind": "reject_kept",
+      "role": "B1 kept: s:&W; s.r.a = 9 reject"
+    },
+    {
+      "name": "B9R5_E11_copy_mut_ref_kept",
+      "round": "B9R5",
+      "kind": "reject_kept",
+      "role": "E11 kept: let r:&mut Pair = s.r (copy &mut out of shared) reject"
+    },
+    {
+      "name": "B9R5_A1_regression_immut_w_assign",
+      "round": "B9R5",
+      "kind": "allow",
+      "role": "R4 regression: immutable w; w.r.a = 9 allow (R21 S4)"
+    },
+    {
+      "name": "B9R5_S7_regression",
+      "round": "B9R5",
+      "kind": "allow",
+      "role": "R3/R4 regression: S7 nested reborrow allow"
+    },
+    {
+      "name": "B9R5_M4_regression",
+      "round": "B9R5",
+      "kind": "reject_kept",
+      "role": "R3 regression: M4 loop read root reject (IR-80)"
+    },
+    {
+      "name": "B9R5_Arr_X3_fp_kept",
+      "round": "B9R5",
+      "kind": "reject_kept",
+      "role": "array X3 FP kept (Rust allow; R6+)"
+    },
+    {
+      "name": "B9R5_Arr_X4_fp_kept",
+      "round": "B9R5",
+      "kind": "reject_kept",
+      "role": "array X4 FP kept (Rust allow; R6+)"
+    },
+    {
+      "name": "B9R5_Vec_X3_nonfp_kept",
+      "round": "B9R5",
+      "kind": "reject_kept",
+      "role": "Vec X3 non-FP kept (Rust E0502)"
+    }
+  ],
+  "matrix": {
+    "B9R4": {
+      "B9R5_D1_shared_s_r_bump_kept": {
+        "rc": 0,
+        "actual": "allow",
+        "eb": false,
+        "first": ""
+      },
+      "B9R5_E1_mut_shared_rr_bump_kept": {
+        "rc": 0,
+        "actual": "allow",
+        "eb": false,
+        "first": ""
+      },
+      "B9R5_E3b_shared_vec_elem_bump_kept": {
+        "rc": 0,
+        "actual": "allow",
+        "eb": false,
+        "first": ""
+      },
+      "B9R5_F6_fn_shared_param_bump": {
+        "rc": 0,
+        "actual": "allow",
+        "eb": false,
+        "first": ""
+      },
+      "B9R5_F1_fn_vec_param_bump": {
+        "rc": 0,
+        "actual": "allow",
+        "eb": false,
+        "first": ""
+      },
+      "B9R5_E2_mut_shared_sr_insert_kept": {
+        "rc": 0,
+        "actual": "allow",
+        "eb": false,
+        "first": ""
+      },
+      "B9R5_E3_mut_shared_sr_plus_kept": {
+        "rc": 0,
+        "actual": "allow",
+        "eb": false,
+        "first": ""
+      },
+      "B9R5_D2_mut_w_r_bump_allow": {
+        "rc": 0,
+        "actual": "allow",
+        "eb": false,
+        "first": ""
+      },
+      "B9R5_D3_tuple_field_assign_allow": {
+        "rc": 0,
+        "actual": "allow",
+        "eb": false,
+        "first": ""
+      },
+      "B9R5_D4_array_field_plus_allow": {
+        "rc": 0,
+        "actual": "allow",
+        "eb": false,
+        "first": ""
+      },
+      "B9R5_E4_mut_vec_ref_bump_allow": {
+        "rc": 0,
+        "actual": "allow",
+        "eb": false,
+        "first": ""
+      },
+      "B9R5_E5_mut_v_bump_allow": {
+        "rc": 0,
+        "actual": "allow",
+        "eb": false,
+        "first": ""
+      },
+      "B9R5_E6_array_bump_allow": {
+        "rc": 0,
+        "actual": "allow",
+        "eb": false,
+        "first": ""
+      },
+      "B9R5_E7_tuple_bump_allow": {
+        "rc": 0,
+        "actual": "allow",
+        "eb": false,
+        "first": ""
+      },
+      "B9R5_E8_mut_ref_bump_allow": {
+        "rc": 0,
+        "actual": "allow",
+        "eb": false,
+        "first": ""
+      },
+      "B9R5_B1_shared_field_assign_kept": {
+        "rc": 1,
+        "actual": "reject",
+        "eb": false,
+        "first": "error[E-ASSIGN-IMMUTABLE]: 不能通过 `&T` 写"
+      },
+      "B9R5_E11_copy_mut_ref_kept": {
+        "rc": 1,
+        "actual": "reject",
+        "eb": true,
+        "first": "error[E-BORROW-CONFLICT]: 不能复制 `&mut` 引用（`s.*.r`）：容器元素/字段/下标里的 `&mut` 复制出来会得到两个独占别名"
+      },
+      "B9R5_A1_regression_immut_w_assign": {
+        "rc": 0,
+        "actual": "allow",
+        "eb": false,
+        "first": ""
+      },
+      "B9R5_S7_regression": {
+        "rc": 0,
+        "actual": "allow",
+        "eb": false,
+        "first": ""
+      },
+      "B9R5_M4_regression": {
+        "rc": 1,
+        "actual": "reject",
+        "eb": true,
+        "first": "error[E-BORROW-CONFLICT]: 无法读取 `p.b`：它正被 `&mut p` 借用"
+      },
+      "B9R5_Arr_X3_fp_kept": {
+        "rc": 1,
+        "actual": "reject",
+        "eb": true,
+        "first": "error[E-BORROW-CONFLICT]: 不能把 `&mut` 引用（`a[…].r`）按值复制出来：会得到两个独占别名"
+      },
+      "B9R5_Arr_X4_fp_kept": {
+        "rc": 1,
+        "actual": "reject",
+        "eb": true,
+        "first": "error[E-BORROW-CONFLICT]: 不能把 `&mut` 引用（`a[…].r`）按值复制出来：会得到两个独占别名"
+      },
+      "B9R5_Vec_X3_nonfp_kept": {
+        "rc": 1,
+        "actual": "reject",
+        "eb": true,
+        "first": "error[E-BORROW-CONFLICT]: 不能把 `&mut` 引用（`v.ptr.*[…].r`）按值复制出来：会得到两个独占别名"
+      }
+    },
+    "B9R5": {
+      "B9R5_D1_shared_s_r_bump_kept": {
+        "rc": 1,
+        "actual": "reject",
+        "eb": false,
+        "first": "error[E-TYPE-MISMATCH]: 不能通过 `&T` 调用 `&mut self` 方法 `bump`"
+      },
+      "B9R5_E1_mut_shared_rr_bump_kept": {
+        "rc": 1,
+        "actual": "reject",
+        "eb": false,
+        "first": "error[E-TYPE-MISMATCH]: 不能通过 `&T` 调用 `&mut self` 方法 `bump`"
+      },
+      "B9R5_E3b_shared_vec_elem_bump_kept": {
+        "rc": 1,
+        "actual": "reject",
+        "eb": false,
+        "first": "error[E-TYPE-MISMATCH]: 不能通过 `&T` 调用 `&mut self` 方法 `bump`"
+      },
+      "B9R5_F6_fn_shared_param_bump": {
+        "rc": 1,
+        "actual": "reject",
+        "eb": false,
+        "first": "error[E-TYPE-MISMATCH]: 不能通过 `&T` 调用 `&mut self` 方法 `bump`"
+      },
+      "B9R5_F1_fn_vec_param_bump": {
+        "rc": 1,
+        "actual": "reject",
+        "eb": false,
+        "first": "error[E-TYPE-MISMATCH]: `&mut self` 方法 `bump` 要求接收者可写（`let mut`）"
+      },
+      "B9R5_E2_mut_shared_sr_insert_kept": {
+        "rc": 1,
+        "actual": "reject",
+        "eb": false,
+        "first": "error[E-ASSIGN-IMMUTABLE]: 不能通过 `&T` 写"
+      },
+      "B9R5_E3_mut_shared_sr_plus_kept": {
+        "rc": 1,
+        "actual": "reject",
+        "eb": false,
+        "first": "error[E-ASSIGN-IMMUTABLE]: 不能通过 `&T` 写"
+      },
+      "B9R5_D2_mut_w_r_bump_allow": {
+        "rc": 0,
+        "actual": "allow",
+        "eb": false,
+        "first": ""
+      },
+      "B9R5_D3_tuple_field_assign_allow": {
+        "rc": 0,
+        "actual": "allow",
+        "eb": false,
+        "first": ""
+      },
+      "B9R5_D4_array_field_plus_allow": {
+        "rc": 0,
+        "actual": "allow",
+        "eb": false,
+        "first": ""
+      },
+      "B9R5_E4_mut_vec_ref_bump_allow": {
+        "rc": 0,
+        "actual": "allow",
+        "eb": false,
+        "first": ""
+      },
+      "B9R5_E5_mut_v_bump_allow": {
+        "rc": 0,
+        "actual": "allow",
+        "eb": false,
+        "first": ""
+      },
+      "B9R5_E6_array_bump_allow": {
+        "rc": 0,
+        "actual": "allow",
+        "eb": false,
+        "first": ""
+      },
+      "B9R5_E7_tuple_bump_allow": {
+        "rc": 0,
+        "actual": "allow",
+        "eb": false,
+        "first": ""
+      },
+      "B9R5_E8_mut_ref_bump_allow": {
+        "rc": 0,
+        "actual": "allow",
+        "eb": false,
+        "first": ""
+      },
+      "B9R5_B1_shared_field_assign_kept": {
+        "rc": 1,
+        "actual": "reject",
+        "eb": false,
+        "first": "error[E-ASSIGN-IMMUTABLE]: 不能通过 `&T` 写"
+      },
+      "B9R5_E11_copy_mut_ref_kept": {
+        "rc": 1,
+        "actual": "reject",
+        "eb": true,
+        "first": "error[E-BORROW-CONFLICT]: 不能复制 `&mut` 引用（`s.*.r`）：容器元素/字段/下标里的 `&mut` 复制出来会得到两个独占别名"
+      },
+      "B9R5_A1_regression_immut_w_assign": {
+        "rc": 0,
+        "actual": "allow",
+        "eb": false,
+        "first": ""
+      },
+      "B9R5_S7_regression": {
+        "rc": 0,
+        "actual": "allow",
+        "eb": false,
+        "first": ""
+      },
+      "B9R5_M4_regression": {
+        "rc": 1,
+        "actual": "reject",
+        "eb": true,
+        "first": "error[E-BORROW-CONFLICT]: 无法读取 `p.b`：它正被 `&mut p` 借用"
+      },
+      "B9R5_Arr_X3_fp_kept": {
+        "rc": 1,
+        "actual": "reject",
+        "eb": true,
+        "first": "error[E-BORROW-CONFLICT]: 不能把 `&mut` 引用（`a[…].r`）按值复制出来：会得到两个独占别名"
+      },
+      "B9R5_Arr_X4_fp_kept": {
+        "rc": 1,
+        "actual": "reject",
+        "eb": true,
+        "first": "error[E-BORROW-CONFLICT]: 不能把 `&mut` 引用（`a[…].r`）按值复制出来：会得到两个独占别名"
+      },
+      "B9R5_Vec_X3_nonfp_kept": {
+        "rc": 1,
+        "actual": "reject",
+        "eb": true,
+        "first": "error[E-BORROW-CONFLICT]: 不能把 `&mut` 引用（`v.ptr.*[…].r`）按值复制出来：会得到两个独占别名"
+      }
+    }
+  },
+  "diffs": {
+    "r4_19": [],
+    "r3_19": [],
+    "r2_16": [],
+    "r1_22": [],
+    "b8_171": [],
+    "b7_old55": [],
+    "b7_54": [],
+    "b7_66": []
+  },
+  "checks_passed": 46,
+  "checks_total": 46,
+  "violations": []
+}
