@@ -4600,3 +4600,82 @@ fn closure_captured_aggregate_mut_root_rejected() {
         &format!("{st}fn main() i64 {{\n    let mut z1: i64 = 3i64\n    let w: WR = WR(&mut z1)\n    let c = |d: i64| -> i64 {{ return d + 1i64 }}\n    let a = c(0i64)\n    z1 = 5i64\n    return a + z1\n}}\n"),
     );
 }
+
+// ---------------------------------------------------------------- B8-R3：重赋值 `&mut` 引用字段后，旧根借用未随聚合存活（F1/m2/m4/J4/J7/J8）
+/// B8-R3（B8 第三轮；B8-R2 `b190f221` 代码；rustc 1.100.1：E0506/E0499 拒）：
+/// `w.r = &mut z2` 重赋值聚合的 `&mut` 引用字段后，旧根 z1 的借用**不随字段覆盖结束**，而是随聚合 w 存活到其最后一次使用
+/// （Rust 语义；局部 `r=&mut z2` 重赋值不同：旧借用结束，m1 允）：
+/// - F1 `w=WR(&mut z1); w.r=&mut z2; z1=5; *w.r=7` → 旧 exit 0（FN；E0506；f1b/f1c 在 w 最后使用后写 z1 允）；
+/// - J1（m2）`w.r=&mut z2; z1=5; let x=*w.r; return x` → 旧 exit 0（FN；E0506）；
+/// - J4 嵌套 `o=O(WR(&mut z1)); o.w.r=&mut z2; z1=5; *o.w.r=7` → 旧 exit 0（FN；E0506）；
+/// - J7 `w.r=&mut z2; *w.r=7; z1=5; *w.r=8`（最后使用前写旧根）→ 旧 exit 0（FN；E0506）；
+/// - J8 二次重赋值 `w.r=&mut z2; w.r=&mut z3; z2=6; *w.r=7`（旧根 z2）→ 旧 exit 0（FN；E0506）。
+///
+/// 修（`check.rs`）：字段重赋值（`place` 字段投影且**字段类型为 `&mut` 引用**）在杀旧事实前记录被覆盖的 Mut 根 `(owner, old_root, pos)`；
+/// 运行期循环后：求 owner 最后一次使用 `last`；窗口（pos, last] 内 old_root 出现在 uses/defs → 拒（`重赋值 w 的 &mut 字段后，旧根 z1…`）。
+/// 限制为 `&mut` 引用字段（聚合/Vec 字段整值替换 `sa.v=sb.v` 旧值被 drop、旧根结束；R12 combo 允）。
+///
+/// 保持/允许：H1 `w.r=&mut z2; z1=5`（w 未再用）；H2 `w.r=&mut z2; *w.r=7; z1=5`；H3 `w.r=&mut z2; z2=5; z1=5`；
+/// H5 `q=&mut *w.r; w.r=&mut z2; *q=7`（不涉旧根）；J5 嵌套写新后写旧；J3 `z1=5` 在重赋值前（旧事实既有拒）；J6 同根（既有拒）。
+///
+/// 边界：仅 `&mut` 引用字段重赋值；**局部引用重赋值**（`r=&mut z2` 后旧根结束，m1 允）与**整聚合重赋值**（`w=WR(&mut z2)`，g2 允）
+/// 仍是 Man 保守多基近似（G1/G2 旧 FP，未在 R3 修）；窗口按最后使用线性近似；聚合字段聚合/Vec 整值替换不追旧根（Rust 亦结束）。
+#[test]
+fn reassigned_mut_field_old_root_borrow_rejected() {
+    let rej = |name: &str, src: &str, needle: &str| {
+        let s = format!("{HEADER}\n{src}");
+        let (ok, err) = check(name, &s);
+        assert!(!ok, "[{name}] 应被拒绝：\n{s}");
+        assert!(
+            err.contains("E-BORROW-CONFLICT") && err.contains(needle),
+            "[{name}] 应含 E-BORROW-CONFLICT/{needle}：{err}"
+        );
+    };
+    let acc = |name: &str, src: &str| {
+        let s = format!("{HEADER}\n{src}");
+        let (ok, err) = check(name, &s);
+        assert!(ok, "[{name}] 不应被拒绝：{err}\n{s}");
+    };
+    let st = "struct WR {\n    r: &mut i64\n}\nstruct O {\n    w: WR\n}\n";
+    // F1：字段重赋值后、w 仍使用（*w.r=7）期间写旧根 z1 → 拒
+    rej(
+        "b8r3_reassign_field_then_root_write",
+        &format!("{st}fn main() i64 {{\n    let mut z1: i64 = 3i64\n    let mut z2: i64 = 4i64\n    let mut w: WR = WR(&mut z1)\n    w.r = &mut z2\n    z1 = 5i64\n    *w.r = 7i64\n    return 0\n}}\n"),
+        "z1",
+    );
+    // J1（m2）：重赋值后、w 仍使用（读 *w.r）期间写旧根 z1 → 拒
+    rej(
+        "b8r3_reassign_field_then_read_then_root_write",
+        &format!("{st}fn main() i64 {{\n    let mut z1: i64 = 3i64\n    let mut z2: i64 = 4i64\n    let mut w: WR = WR(&mut z1)\n    w.r = &mut z2\n    z1 = 5i64\n    let x: i64 = *w.r\n    return x\n}}\n"),
+        "z1",
+    );
+    // J4：嵌套字段 `o.w.r = &mut z2` 后写旧根 z1 → 拒
+    rej(
+        "b8r3_nested_field_reassign_then_root_write",
+        &format!("{st}fn main() i64 {{\n    let mut z1: i64 = 3i64\n    let mut z2: i64 = 4i64\n    let mut o: O = O(WR(&mut z1))\n    o.w.r = &mut z2\n    z1 = 5i64\n    *o.w.r = 7i64\n    return 0\n}}\n"),
+        "z1",
+    );
+    // J7：重赋值→写新→写旧根→再写新（w 最后使用前写旧根）→ 拒
+    rej(
+        "b8r3_reassign_write_new_then_old_root",
+        &format!("{st}fn main() i64 {{\n    let mut z1: i64 = 3i64\n    let mut z2: i64 = 4i64\n    let mut w: WR = WR(&mut z1)\n    w.r = &mut z2\n    *w.r = 7i64\n    z1 = 5i64\n    *w.r = 8i64\n    return 0\n}}\n"),
+        "z1",
+    );
+    // 允许：H1/H2/H3（w 最后使用后写旧根）；H5（重借用后仅 *q 用，不涉旧根）
+    acc(
+        "b8r3_reassign_then_root_write_w_unused_allowed",
+        &format!("{st}fn main() i64 {{\n    let mut z1: i64 = 3i64\n    let mut z2: i64 = 4i64\n    let mut w: WR = WR(&mut z1)\n    w.r = &mut z2\n    z1 = 5i64\n    return 0\n}}\n"),
+    );
+    acc(
+        "b8r3_reassign_write_new_then_root_write_allowed",
+        &format!("{st}fn main() i64 {{\n    let mut z1: i64 = 3i64\n    let mut z2: i64 = 4i64\n    let mut w: WR = WR(&mut z1)\n    w.r = &mut z2\n    *w.r = 7i64\n    z1 = 5i64\n    return 0\n}}\n"),
+    );
+    acc(
+        "b8r3_reassign_then_new_and_old_root_write_allowed",
+        &format!("{st}fn main() i64 {{\n    let mut z1: i64 = 3i64\n    let mut z2: i64 = 4i64\n    let mut w: WR = WR(&mut z1)\n    w.r = &mut z2\n    z2 = 5i64\n    z1 = 5i64\n    return 0\n}}\n"),
+    );
+    acc(
+        "b8r3_reborrow_then_reassign_use_reborrow_allowed",
+        &format!("{st}fn main() i64 {{\n    let mut z1: i64 = 3i64\n    let mut z2: i64 = 4i64\n    let mut w: WR = WR(&mut z1)\n    let q: &mut i64 = &mut *w.r\n    w.r = &mut z2\n    *q = 7i64\n    return 0\n}}\n"),
+    );
+}

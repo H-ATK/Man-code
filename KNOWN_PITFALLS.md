@@ -159,6 +159,15 @@
 - **回归**：`crates/lanc/tests/const_array_len.rs`（17 负例）、`crates/lanc/tests/const_len_expr.rs`（表达式正例 + 22 负例）、`l-types` 单测、`const_eval_ops.rs`/`const_eval_float_cast.rs`（共享语义）、`grammar_contract`（G-S-27..30）。
 - **证据**：`docs/l9.5/gl-11a-const-array-len-2026-12-19.md`、`docs/l9.5/gl-11a-const-len-expr-2026-12-19.md`、21 §253/§254。
 
+## P-226（B8-R3，新 P0 候选/IR-75 候选）：重赋值 `&mut` 引用字段后，旧根借用未随聚合存活
+- **缺陷（FN；rustc E0506/E0499）**：F1 `w=WR(&mut z1); w.r=&mut z2; z1=5; *w.r=7`、J1 `z1=5; let x=*w.r`、J2 `z1=5; let y=&mut *w.r`、J4 嵌套 `o.w.r=&mut z2; z1=5; *o.w.r=7`、J7 `w.r=&mut z2; *w.r=7; z1=5; *w.r=8`、J8 `w.r=&mut z2; w.r=&mut z3; z2=6; *w.r=7` 旧允（E0506）；根因：字段重赋值 `w.r=&mut z2` 杀 holder==w、字段前缀旧事实（root z1）→ 当成旧借结束；Rust 语义：覆盖 `&mut` 引用字段不结束旧根借用，旧根随聚合 w 存活到最后使用。
+- **修**：字段重赋值（`place` 全字段投影且 `place_ty_of == &mut 引用`）杀旧事实前记 `stale_field_roots (owner, old_root, pos)`；运行期循环后求 owner 最后使用 `last`；窗口 `(pos,last]` 内 old_root 出现 uses/defs → 拒；`last==pos` 放行（H1/H3）。旧事实仍按原逻辑杀（不干扰 `*w.r` 解析）。
+- **保持/允许**：H1 `w.r=&mut z2; z1=5`（w 未再用）；H2 `w.r=&mut z2; *w.r=7; z1=5`；H3 `z2=5; z1=5`；H5 `q=&mut *w.r; w.r=&mut z2; *q=7`；J5 嵌套；J3 重赋值前写根（既有拒）；J6 同根（既有拒）。
+- **对照/未修**：局部 `r=&mut z2` 重赋值（m1）与整聚合 `w=WR(&mut z2)`（g2）Rust 允、Man 仍保守拒（G1/G2 旧 FP；R4 候选）；聚合/Vec 字段整值替换（`sa.v=sb.v`/`s.a=WR(..)`）旧根结束（Rust 亦结束）→ 不记（首版曾导致 R12 combo FP，已加「仅 &mut 引用字段」限制修复）。
+- **坑**：① 只在字段类型 &mut 引用时记 stale；② stale 检查放运行期循环**之后**（记录发生在循环内）；③ 旧事实仍杀，避免 `*w.r` 被旧根干扰；④ 窗口 owner 最后使用按 `stmt_use_def` uses（`*w.r`/`w.r=` 都算）；⑤ 计数：borrow 101→102、tests 1834、snapshot 1838/6/1832/1834、B2 102、manifest 1834。
+- **测试**：`reassigned_mut_field_old_root_borrow_rejected`（4 拒+4 允：F1/J1/J4/J7；H1/H2/H3/H5）；borrow 102/102；method_receiver 9/9；nll_driver 3/3；closure_owned_capture 7/7；checks 406/0/1；17 套件全绿；R-12 11/11（sha `207724D7…`）；示例 19 正确；clippy 通过；evidence OK。
+- **位置**：`crates/l-borrow/src/check.rs`（字段重赋值杀旧前记 stale + 运行期后窗口检查）；`crates/lanc/tests/borrow_soundness.rs`；证据 `docs/l9.5/ir-75-r3-reassigned-mut-field-old-root-2026-12-26.md`；21 §461；B8 台账 R3。**IR-75 候选（B8-R3）待 Lead 登记/P30**；IR-68..74 候选；IR-63..67 CLOSED_BY_REVIEW（P29 `bfd6d234`；D214）；v43 67/OPEN 7（P0 3；P2 4）；closed 52；FIXED 4/PARTIAL 4；P0 29/26 闭；B8 3/40；R24–R28 批待 P30；不进 C+4。
+
 ## P-225（B8-R2，新 P0 候选/IR-74 候选）：闭包捕获含 `&mut` 的聚合（`WR`/`O`/`WR2`）后，闭包存活期间写/读被借根未检
 - **缺陷（FN；rustc E0506/E0499）**：C1 `w=WR(&mut z1); c=||*w.r=7; z1=5; c(0)`、C2 读闭包、C4 嵌套 `O(WR)`, C7 `z1=5` 在 `w` 定义后捕获前、C12 闭包同时写 `z1` 与 `*w.r`（env 同根）旧 exit 0；WR2 多根同理；根因：R28 根窗口只对 `&mut` 引用局部（`ref_root`）求根，聚合 q 不在表内→跳过；env 同根只查 ref 局部；q 定义只认 `Ref` 语句（C7 起点错）。
 - **修**（`check_closure_mut_capture`）：① `agg_roots`: 含 &mut 非 Vec 聚合的根集合（字段 ref_root 传递解析 + 内层 agg_roots 递归；WR/O/WR2）；② env 字段根重复用 `roots_of`（含聚合）→ 拒（C12）；③ 捕获的聚合 q 根集合=`roots_of(q)`；q 定义位置改为 `Ref|Aggregate`（C7）；窗口（定义后、闭包最后使用前）内任一 root 出现 uses/defs → 拒（C1/C2/C4/C7；WR2 任一）。

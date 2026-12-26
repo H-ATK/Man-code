@@ -2651,6 +2651,9 @@ fn check_fn(f: &MirFn, fns: &[MirFn], types: &TypeTable, diags: &mut Vec<Diagnos
     // 多个不同基 → 歧义 None）；新建事实若经 `h.字段/下标.*` 重借用（root=h 非 ref 局部、路径在
     // Deref 前有字段/下标前缀）且 h 有唯一基 → 改挂基 root + 祖先链 [h, ...]，与 R26/R27 同一套冲突规则。
     let mut holder_base: HashMap<u32, Option<RefBase>> = HashMap::new();
+    // B8-R3：**重赋值 `&mut` 字段后旧根仍被借用**（F1 `w.r=&mut z2; z1=5; *w.r=7` → rustc E0506）：记录被覆盖的旧根，
+    // 窗口（重赋值后、聚合最后一次使用前）内写/读旧根 → 拒（放在写根检查之前；旧事实仍按原逻辑杀，避免干扰 `*w.r` 解析）。
+    let mut stale_field_roots: Vec<(u32, u32, (usize, usize))> = Vec::new();
     for (bi, block) in f.blocks.iter().enumerate() {
         for (si, stmt) in block.stmts.iter().enumerate() {
             if let Statement::Assign { place, value } = stmt {
@@ -4173,6 +4176,27 @@ fn check_fn(f: &MirFn, fns: &[MirFn], types: &TypeTable, diags: &mut Vec<Diagnos
                                 }
                                 _ => {}
                             }
+                            // B8-R3：重赋值 **`&mut` 引用字段**前记录被覆盖的旧根（旧 `&mut` 借用不随字段覆盖结束，随聚合存活）；
+                            // 聚合/Vec 字段整值替换（`sa.v = sb.v` / `s.a = WR(..)`）旧值被 drop，旧根借用结束（R12 combo 允）→ 不记。
+                            let mut stale_add: Vec<u32> = Vec::new();
+                            let is_mut_ref_field = place_ty_of(f, place).is_some_and(|ty| {
+                                matches!(types.data(ty), l_types::TyData::Ref { mutable: true, .. })
+                            });
+                            if is_mut_ref_field {
+                                for id in state.iter() {
+                                    let fc = &facts[*id];
+                                    let hp_match = (fc.holder_path.len() >= vp.len()
+                                        && fc.holder_path[..vp.len()] == vp[..])
+                                        || fc.holder_path.is_empty();
+                                    if fc.holder == Some(def)
+                                        && hp_match
+                                        && !new_roots.contains(&fc.root)
+                                        && fc.kind == BorrowKind::Mut
+                                    {
+                                        stale_add.push(fc.root);
+                                    }
+                                }
+                            }
                             state.retain(|id| {
                                 let fc = &facts[*id];
                                 let hp_match = (fc.holder_path.len() >= vp.len()
@@ -4182,6 +4206,9 @@ fn check_fn(f: &MirFn, fns: &[MirFn], types: &TypeTable, diags: &mut Vec<Diagnos
                                     && hp_match
                                     && !new_roots.contains(&fc.root))
                             });
+                            for old_root in stale_add {
+                                stale_field_roots.push((def, old_root, (bi, si)));
+                            }
                         }
                     }
                     // GL-11b NLL：简单局部被重新赋值 = 旧值生命周期结束，旧持有者的借用事实先释放
@@ -4427,6 +4454,52 @@ fn check_fn(f: &MirFn, fns: &[MirFn], types: &TypeTable, diags: &mut Vec<Diagnos
         }
     }
 
+    // B8-R3：重赋值 `&mut` 字段后旧根窗口检查（F1/m2/m4/m6/nested：旧 root 在聚合 w 最后使用前被写/读 → 拒；
+    // H1/H2/H3 在最后使用后写根允；H5 仅 `*q` 不涉旧 root 允；旧 root 写/读由已有 facts 或本窗口覆盖）。
+    for (owner, old_root, pos) in &stale_field_roots {
+        let mut last = *pos;
+        for (bi, block) in f.blocks.iter().enumerate() {
+            for (si, stmt) in block.stmts.iter().enumerate() {
+                let (uses, _) = stmt_use_def(f, types, stmt);
+                if uses.contains(owner) && (bi, si) > last {
+                    last = (bi, si);
+                }
+            }
+        }
+        if last == *pos {
+            continue;
+        }
+        let mut bad = false;
+        'outer: for (bi, block) in f.blocks.iter().enumerate() {
+            for (si, stmt) in block.stmts.iter().enumerate() {
+                let p = (bi, si);
+                if p <= *pos || p > last {
+                    continue;
+                }
+                let (uses, defs) = stmt_use_def(f, types, stmt);
+                if uses.contains(old_root) || defs.contains(old_root) {
+                    bad = true;
+                    break 'outer;
+                }
+            }
+        }
+        if bad {
+            diags.push(
+                Diagnostic::error(
+                    codes::BORROW_CONFLICT,
+                    f.span,
+                    format!(
+                        "重赋值 `{}` 的 `&mut` 字段后，旧根 `{}` 在聚合仍被使用期间被写/读——覆盖字段不结束旧 `&mut` 借用（Rust 语义）",
+                        local_name(f, *owner),
+                        local_name(f, *old_root)
+                    ),
+                )
+                .with_help(
+                    "重赋值 `&mut` 字段后、在聚合最后一次使用前不要再写/读旧根；先让聚合最后一次使用完成（NLL）或改用局部 `&mut` 变量重赋值",
+                ),
+            );
+        }
+    }
     diags.extend(found.into_values());
 }
 
