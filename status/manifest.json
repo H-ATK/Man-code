@@ -1,6 +1,6 @@
 {
-  "stage": "**工作中（D256；goal active/armed 自动续跑 B9 R1–R40）**；**B9 12/40（B9-R12 收口 `f0b5d74c`/回填 `05202acf`；门 825.2s/1874；CI `51991914221` success；borrow 142；verify `ded1f5f6`；**B9-R13 WIP** vec shared read）**；**v55：82/OPEN 7（P0 3：IR-01/02/03；P2 4；closed 67；P0 44/41）**；**R12 活跃共享借用+只读访问放行；Vec 共享+读/循环持有者 FP→B9-R13+；无新 IR/FN；R11 1 diff 预期；R10–R1/B8/B7 0 diff**；**P34=B9 R11–R20（R11/R12 完成；P34b `ff611084` 已入库；R13–R20 待）**；**B8 归档 29/40（P32 归档 R22–R29；task-90/91 完成）**；docs task-101；repair 待命；C+4 冻结/C+5=A；GAP-35 OPEN；无发布/P0 不 waiver/L2；Gate-L NOT PASSED；1.0 未完成",
-  "updated_at": "2026-12-27T03:21:31+08:00",
+  "stage": "**工作中（D258；goal active/armed 自动续跑 B9 R1–R40）**；**B9 13/40（B9-R13 收口 `af95bbff`/回填 `7e1d62b9`；门 808.3s/1875；CI attempt1 `51994532518` failure=Windows DAP 偶发→重跑待；borrow 143；**B9-R14 WIP**）**；**v55：82/OPEN 7（P0 3：IR-01/02/03；P2 4；closed 67；P0 44/41）**；**Vec 共享借用+只读访问放行（R13）；Vec 死亡可变持有者/循环可变持有者 FP→B9-R14+；无新 IR；P34c 待；R13 未 clean**；**P34=B9 R11–R20（R11–R13 收口；P34a/P34b 入库；P34c 待；R14–R20 待）**；**B8 归档 29/40（P32 归档 R22–R29；task-90/91 完成）**；docs task-101 `47578efd` 完成；task-102；repair 待命；C+4 冻结/C+5=A；GAP-35 OPEN；无发布/P0 不 waiver/L2；Gate-L NOT PASSED；1.0 未完成",
+  "updated_at": "2026-12-27T03:35:00+08:00",
   "tests": 1875,
   "commit": "c5f02341",
   "release_status": "NO_RELEASED_VERSION（尚无任何已发布版本；当前开发主线=未来 1.0 本体；1.0 = Gate-L + 其余设计清单项（服务器线已删除 D108；其余无排除项；Xtensa Tier3 不入 must；D112 默认应用/白名单入 1.0；自研浏览器为后续新项、非既有清单排除）；1.0 是未来目标版本/内部验收名；Gate-L 未过；发布由用户决定）",
@@ -131,9 +131,9 @@
     "docs_r21_r24": "task-87 1c62c5d4; PAUSED D233; next batch R29 closure/verify/P32 pause note after resume; tutorial unchanged",
     "p33_independent": "task-92 completed (P33 B9 R1-R10 reviewed; P33j+final 965e2fb8); P34 task-99 pending (B9 R11-R20)",
     "p33_verify": "task-93 completed (P33 B9 R1-R10 verify; final 6a0d9dcd 10/10 PASS); P34 task-100 pending (B9 R11-R20)",
-    "docs_b9": "task-101 pending/claiming: P33 closure/B9-R11/R12 sync; wait window; no v56",
-    "p34_independent": "task-99 in_progress; P34a R11 987e8848, P34b R12 ff611084; R13-R20 pending; no v56",
-    "p34_verify": "task-100 in_progress; B9-R11/R12 verified (R11 930e2388; R12 ded1f5f6); R13-R20 pending; no v56"
+    "docs_b9": "task-101 completed (47578efd); task-102 pending/claiming: B9-R13 CI rerun/P34c/R14 sync; wait window; no v56",
+    "p34_independent": "task-99 in_progress; P34a R11 987e8848, P34b R12 ff611084; P34c R13 pending; R14-R20 pending; no v56",
+    "p34_verify": "task-100 in_progress; B9-R11/R12 verified; R13 verify pending (P34c); R14-R20 pending; no v56"
   },
   "b7": {
     "status": "B7 archived 29/40 (R30-R40 not run); R1-R29 closed; P30 (R24-R29) closed; IR-68..72 CLOSED_BY_REVIEW; v44 72/OPEN 7 (P0 3; P2 4); B8 21/40 (R1-R21), R22 resumed; P31 B8 R1-R21; no v45; no release/P0 waiver/L2",
@@ -871,7 +871,7 @@
     "rounds_done": 13,
     "rounds_total": 40,
     "current_round": 14,
-    "state": "B9-R13 gate PASSED (808.3s/1875; af95bbff) + CI attempt1 51994532518 failure (windows DAP flake dap_pause_during_step_in_into_long_call_then_continue; local dap 107/107 green; non-R13) -> rerun pending; P34=B9 R11-R20 R11/R12/R13 done; P33 archived 10/10 PASS: Vec shared+read allowed; mutable borrows stay R10 upper bound; Vec dead mutable holder/loop-held FP -> R14+; no new IR; borrow 143; tests 1875; unreviewed; IR-78/79/80/81/82 CLOSED_BY_REVIEW; v55 82/OPEN 7 (P0 3; P2 4; closed 67; P0 44/41); B9 13/40; B8/P32 archived R22-R29",
+    "state": "B9-R13 closed 13/40 (af95bbff/backfill 7e1d62b9; gate 808.3s/1875; CI attempt1 51994532518 failure - Windows DAP flake, local dap 107/107, NOT R13 regression; rerun pending; borrow 143; tests 1875; Vec shared borrow+read FP closed; Vec dead-mut/loop-mut holder FP -> R14+; no new IR); B9-R14 WIP; R15-R40 pending; P34 R11-R20 (P34a/P34b in; P34c pending); v55; no v56; auto-continue active",
     "started_at": "2026-12-26T21:1x+08:00",
     "r1": {
       "commit": "f2b1c0c0",
@@ -1012,16 +1012,14 @@
     },
     "r13": {
       "commit": "af95bbff",
-      "kind": "Vec shared+read allowed (all_mut_counts + live shared for &mut); mutable borrows stay R10 upper bound; Vec dead mutable holder/loop-held FP -> R14+; no new IR",
-      "fix": "l-mir lower.rs R21 borrow_all_mut_counts (RefMut/method recv only); scan_arg_borrows_* add muts; Vec read total=all_mut_counts; &mut total=all_mut_counts+live shared; arg_bcounts subtract; borrow_all_counts field removed",
-      "test": "vec_shared_read_allowed_and_mut_conservative (7 allow + 10 reject)",
+      "backfill": "7e1d62b9",
+      "fix": "Vec shared borrow + read-only access FP closure; mutable borrow still R10 upper bound; Vec dead-mut/loop-mut holder FP -> R14+",
+      "gate": "808.3s/1875/0/6/146+QEMU 8/8",
+      "ci": "attempt1 51994532518 failure (Windows DAP flake; local dap 107/107; NOT R13 regression); rerun pending",
       "borrow": 143,
       "tests": 1875,
-      "gate": "808.3s/1875/0/6/146+QEMU 8/8; TOTAL 34/0; PASS; docs warn=1; evidence OK; orphan 0; open HEAD af95bbff; no commits during gate",
-      "ci": "af95bbff run 51994532518 attempt1 failure: only windows-latest Tests (dap_pause_during_step_in_into_long_call_then_continue at dap.rs:15998; pause reply race; linux-full/ubuntu-arm/ubuntu-latest success; local dap 107/107; non-R13); rerun pending",
-      "review": "not independently reviewed; P34 R11-R20 review pending",
-      "notes": "Vec X1/X2/X5/X6/X7/VX3/VX4/array cases reject; shared+&mut/live-mut-read/owner-alive reject (E0502/E0503); Vec dead-mut & loop-held mutable conservative FP -> R14+; no new P0",
-      "backfill": "pending rerun"
+      "new_ir": "none",
+      "review": "P34c pending; not clean/reviewed yet"
     }
   },
   "goal": {
@@ -1155,5 +1153,10 @@
   },
   "d257": {
     "p34b": "ff611084 in origin; R12 passed; no new IR/FN; Vec shared+read/loop mutable -> R13+; boundary; B9 12/40; R13 WIP; v55; no v56"
+  },
+  "d258": {
+    "r13": "closed af95bbff/backfill 7e1d62b9; gate 808.3s/1875; CI attempt1 51994532518 failure Windows DAP flake; rerun pending; borrow 143; tests 1875; Vec shared+read FP closed; Vec dead-mut/loop-mut holder -> R14+; no new IR; B9 13/40; R14 WIP",
+    "p34c": "pending",
+    "docs": "task-101 47578efd completed; task-102 created; v55; no v56"
   }
 }
