@@ -1,6 +1,6 @@
 # B9-R1（重借用局部跨根祖先事实——**R29 边界 FP 修复**；B9 第一轮）——2026-12-26
 
-> **状态**：实现/测试完成；门/CI 回填 §6；**D234：用户 2026-12-26 21:1x「先清除后台准备好的待发送目标轮次。然后重新开40轮并每轮结束后自动继续下一轮。就是说重新从第一轮开始跑。跑40轮。继续」→ B8 归档 29/40（R1–R29 收口；R30–R40 未跑；R29 已复核 P32g `3fc06e4c`；R29 verify 待补；P32 终稿待 R29–R31）；新批 B9 R1–R40 从第一轮开始**；**scheduled tasks 0；无运行中作业；旧 B8 goal paused（模型无 resume 权限；自动续跑待用户恢复 goal）**；**v49 79/OPEN 7（P0 3：IR-01/02/03；P2 4：IR-28/29/35/38）；CLOSED_BY_REVIEW 63；CWL 1；FIXED 4；PARTIAL 4；closed 64；P0 41/38 闭**；**IR-78/IR-79 CLOSED_BY_REVIEW（D227/D230；不重开）**；**B9-R1 未 clean/未独立复核**；D178 C+4 冻结/暂不做 C+5；C+3/C+2 未动；R20 HOLD；**D179/D180**；无发布；P0 不 waiver；L2；Gate-L 未过；1.0 未完成。**范围**：`crates/l-borrow/src/check.rs` + `crates/lanc/tests/borrow_soundness.rs`；测试 **1861→1862**；`borrow_soundness` 129→**130**；`checks` 406 不变；诊断码 102。
+> **状态**：实现/测试完成；门/CI 回填 §6；**D234：用户 2026-12-26 21:1x「先清除后台准备好的待发送目标轮次。然后重新开40轮并每轮结束后自动继续下一轮。就是说重新从第一轮开始跑。跑40轮。继续」→ B8 归档 29/40（R1–R29 收口；R30–R40 未跑；R29 已复核 P32g `3fc06e4c`；R29 verify 待补；P32 终稿待 R29–R31）；新批 B9 R1–R40 从第一轮开始**；**scheduled tasks 0；无运行中作业；旧 B8 goal paused（模型无 resume 权限；自动续跑待用户恢复 goal）**；**v49 79/OPEN 7（P0 3：IR-01/02/03；P2 4：IR-28/29/35/38）；CLOSED_BY_REVIEW 63；CWL 1；FIXED 4；PARTIAL 4；closed 64；P0 41/38 闭**；**IR-78/IR-79 CLOSED_BY_REVIEW（D227/D230；不重开）**；**B9-R1 未 clean/未独立复核**（B9 首轮；按批）；D178 C+4 冻结/暂不做 C+5；C+3/C+2 未动；R20 HOLD；**D179/D180**；无发布；P0 不 waiver；L2；Gate-L 未过；1.0 未完成。**范围**：`crates/l-borrow/src/check.rs` + `crates/lanc/tests/borrow_soundness.rs`；测试 **1861→1862**；`borrow_soundness` 129→**130**；`checks` 406 不变；诊断码 102。
 
 ## 1. 背景/缺陷（B9-R1；基线 B8 R29 `00fd1cdf`；rustc 1.100.1 对照）
 重借用局部 `r = &mut *w.r`（r 事实 ancestors 含 w）后，二元 `r.b + q.b` / 调用 `f(r.b, q.b)` / 聚合 `(r.b, q.b)`——`r.b` 是 r 最后使用（w 之后不再用）→ r 与其祖先 w 的**全部**借用（w.r 的 p 与 w.s 的 q）均已结束 → 读另一根 q 允（rustc 允）；R29 剥离祖先事实时只剥**与 r 同根**（p）的 w 事实，w 的 root q 事实（`w.s`）仍在 → 拒：
@@ -32,7 +32,8 @@
 - 探针：`%TEMP%\b9r1-probe`（S1–S9、T1–T5）；rustc 对照 `%TEMP%\b9r1-rust`。
 
 ## 5. 全量门/CI（回填）
-- 全量门（回填）：⏳；CI（回填）：B7 起仅 `ci`（`release.yml` 已停 `56b9f52b`；D121–D138 发布冻结）。
+- 全量门：**通过：尝试1 `21:17:43–21:33:30`（943.3s ≈15.7min；exit 0；1862 passed / 0 failed / 6 ignored / 146 行；QEMU 8/8 PASS；TOTAL 34 passed / 0 failed；`QUALITY GATE PASSED`；`EVIDENCE COUNTS OK`；docs Step PASS（warn=2）；孤儿 0）**；开跑 HEAD `f2b1c0c0`；门期间无新提交（HEAD 保持 `f2b1c0c0`）；B9-R1 只跑 CI。
+- CI：**`f2b1c0c0` CI run `51953235872` = completed/success（4/4：linux-full、windows-latest、ubuntu-24.04-arm、ubuntu-latest；仅 `ci`）**；release 未触发；**B9-R1 CI/回填完成**；B7 起仅 `ci`（`release.yml` 已停 `56b9f52b`）；无发布；P0 不 waiver；L2。
 - **v49 79/OPEN 7（P0 3：IR-01/02/03；P2 4：IR-28/29/35/38）；CLOSED_BY_REVIEW 63；CWL 1；FIXED 4；PARTIAL 4；closed 64；P0 41/38 闭**；**IR-78/IR-79 CLOSED_BY_REVIEW（D227/D230；不重开）**；**IR-63..67 CLOSED_BY_REVIEW（P29 `bfd6d234`；D214）；IR-68..72 CLOSED_BY_REVIEW（P30 `1286739c`/verify `ed765d6a`；D220）；IR-73..77 CLOSED_BY_REVIEW（P31 `39d51f37`/verify `8af31022`；D221）**；**array X3/X4 仍 FP→B9-R2+**；**P32 = B8 R22–R31（R22–R29 已复核 P32g `3fc06e4c`；R29 verify 待补；R30–R31 未跑；P32 终稿待；不预判 v50）**；B8 归档 29/40；B7 归档 29/40；**B9 1/40**；**D178** C+4 冻结/暂不做 C+5；C+3/C+2 未动；R20 HOLD；**D179/D180**；无发布；L2。
 
 ## 6. 边界（诚实）

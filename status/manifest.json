@@ -1,6 +1,6 @@
 {
   "stage": "**暂停（D233；用户 2026-12-26 21:0x「本轮结束后先暂停」「先暂停」；恢复需用户明确指令）**；**v49：79/OPEN 7（P0 3：IR-01/02/03；P2 4；closed 64；P0 41/38）**；**IR-78/IR-79 CLOSED；Vec X3/X4 非 FP；array X3/X4 保守 FP→R30+；Z3/Z4 已收口**；**B8 29/40=72.5%（R1–R29；R29 收口 `00fd1cdf`；门 928.0s/1861；CI `51950369896` success；borrow 129；R30–R40 未开始）**；**P32=B8 R22–R31**（R22–R29 已复核；P32a–P32g；R29 verify 待补；R30–R31 未开始；P32 终稿待恢复）；docs `1c62c5d4`（至 R29 WIP）；R29 收口/verify/P32 暂停注记下一批；**暂停后 TEMP 曾见 b9r1-probe（21:10；无提交/无进程；不视为启动 B9/R30）**；repair 待命；C+4 冻结/C+5=A；GAP-35 OPEN；无发布/P0 不 waiver/L2；Gate-L 未过；1.0 未完成",
-  "updated_at": "2026-12-26T21:15:37+08:00",
+  "updated_at": "2026-12-26T21:33:49+08:00",
   "tests": 1862,
   "commit": "c5f02341",
   "release_status": "NO_RELEASED_VERSION（尚无任何已发布版本；当前开发主线=未来 1.0 本体；1.0 = Gate-L + 其余设计清单项（服务器线已删除 D108；其余无排除项；Xtensa Tier3 不入 must；D112 默认应用/白名单入 1.0；自研浏览器为后续新项、非既有清单排除）；1.0 是未来目标版本/内部验收名；Gate-L 未过；发布由用户决定）",
@@ -127,7 +127,7 @@
     "p32_verify": "task-91 in_progress/PAUSED D233; R22-R28 verified; R29 verify pending; R30-R31 not started; resume requires explicit instruction",
     "p31_docs": "P31/v45 + P30/v44 + tutorial v0.3.2; docs task-87/84 WIP; wait lock window",
     "repair_portable": "task-88 completed (0a999265+58256df1); independent verify task-89 completed d89db2aa: 157/0, 25/0, 19/0, F2P 58/99, manual 5/5; GAP-35 OPEN (real zip/clean VM/editor/runtime edges unverified); docs next batch sync; no close",
-    "mainline": "B9-R1 self-test done (reborrow-local cross-root ancestor fact strip FP fix; borrow 130; tests 1862); gate/CI pending; B9 1/40; B8 archived 29/40; R2 next (S7 nested reborrow or array X3/X4); scheduled tasks 0; old B8 goal paused (model cannot resume; auto-continue awaits user goal resume)",
+    "mainline": "B9-R1 closed (f2b1c0c0 gate 943.3s/1862 + CI 51953235872 success + backfill): reborrow-local cross-root ancestor fact strip FP fix; B9 1/40; B8 archived 29/40; R2 next (S7 nested reborrow or array X3/X4 or GAP-03 boundary); scheduled tasks 0; old B8 goal paused (model cannot resume; auto-continue awaits user goal resume)",
     "docs_r21_r24": "task-87 1c62c5d4; PAUSED D233; next batch R29 closure/verify/P32 pause note after resume; tutorial unchanged"
   },
   "b7": {
@@ -866,19 +866,20 @@
     "rounds_done": 1,
     "rounds_total": 40,
     "current_round": 2,
-    "state": "B9-R1 done (self-test; gate pending): reborrow-local cross-root ancestor fact strip (R29 boundary FP fix; S4/S5/S6 allow; T1-T5 reject; S7 nested reborrow + array X3/X4 still FP -> B9-R2+); borrow 130; tests 1862; unreviewed; base=B8 R29 close 00fd1cdf; IR-78/IR-79 CLOSED_BY_REVIEW; v49 79/OPEN 7; P32 R22-R29 reviewed; R30-R31 not run; auto-continue awaits user goal resume (model cannot resume paused goal)",
+    "state": "B9-R1 closed (closed; gate 943.3s/1862; CI 51953235872 success 4/4; backfill f2b1c0c0): reborrow-local cross-root ancestor fact strip (S4/S5/S6 allow; T1-T5 reject; S7 nested reborrow + array X3/X4 still FP -> B9-R2+); borrow 130; tests 1862; unreviewed; base=B8 R29 close 00fd1cdf; IR-78/IR-79 CLOSED_BY_REVIEW; v49 79/OPEN 7; P32 R22-R29 reviewed; R29 verify pending; R30-R31 not run; auto-continue awaits user goal resume (model cannot resume paused goal)",
     "started_at": "2026-12-26T21:1x+08:00",
     "r1": {
-      "commit": "pending",
+      "commit": "f2b1c0c0",
       "kind": "reborrow-local cross-root ancestor fact strip FP fix (no new IR)",
       "fix": "check.rs R22/R8/R12: strip ALL facts of ancestor holder a when a unused in remaining ops/later stmts (no longer same-root only)",
       "test": "5 allow + 5 reject",
       "borrow": 130,
       "tests": 1862,
-      "gate": "pending",
-      "ci": "pending",
+      "gate": "943.3s/1862/0/6/146+QEMU 8/8; TOTAL 34/0; PASS; docs warn=2; open HEAD f2b1c0c0",
+      "ci": "f2b1c0c0 run 51953235872 success (4/4; ci only)",
       "review": "not independently reviewed",
-      "notes": "S4 r.b+q.b, S5 f(r.b,q.b), S6 (r.b,q.b) allow; T1/T2/T3/T4/T5 reject; S7 nested reborrow + array X3/X4 still FP -> B9-R2+"
+      "notes": "S4 r.b+q.b, S5 f(r.b,q.b), S6 (r.b,q.b) allow; T1/T2/T3/T4/T5 reject; S7 nested reborrow + array X3/X4 still FP -> B9-R2+",
+      "backfill": "same commit (gate+CI close) + later close commit"
     }
   }
 }
