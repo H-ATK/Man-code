@@ -1,0 +1,103 @@
+{
+  "schema": "man-verify-b9-r12-p34b/v1",
+  "at": "2026-12-27T02:59:51+0800",
+  "task": "task-100 (verify-release; P34 B9 R11-R20; R12 unit; P34b pending; R13-R20 pending)",
+  "status": "B9-R12 independently verified: live shared borrow + read-only access FP closed (live shared read/binary/loop/o2 field R11 reject -> R12 allow); live mut read, live shared + &mut arg, shared unrelated + read borrowed root, owner alive, X1/X5/AR3/D13 kept reject; Vec live shared + read FP kept -> R13+; R11 1 diff expected (active shared holder reject->allow); R10..R1/B8/B7 0 diff; Rust 20=8 reject+12 allow; gate 825.2s/1874/CI 51991914221 success/backfill 05202acf verified; borrow 142/142; R-12 11/11; no new IR; P34b pending; R13 WIP; no v56; no signoff/close",
+  "baseline": {
+    "B9_R11": {
+      "commit": "25d6e991",
+      "build": "C:/tmp/b9-R11-target/debug/lanc.exe",
+      "sha256": "5da06da99380dcaf212d0d950e9dd2885baded39c0ec296176214eeb1932db76"
+    },
+    "B9_R12": {
+      "commit": "f0b5d74c",
+      "build": "C:/tmp/b9-R12-target/debug/lanc.exe",
+      "sha256": "d278b5119b60c4fa1dd76e50faaaa9a9ffd2025882bf8c6bf11ace9b942f3bc3"
+    }
+  },
+  "probes": {
+    "count": 20,
+    "checks": "40/40 (B9R11/B9R12)",
+    "R12_fixed": "live shared read: let x=&o; a[0].r.bump(o.i); let y=x.i; live shared binary o.i+1; loop a[0].r.bump(o.i) with x after loop; o2 field: let x=&o2; a[0].r.bump(o2.a); let y=x.a: R11 reject -> R12 allow (Rust allow; borrow-kind distinction)",
+    "reject_kept": "live mut borrow + read: let x=&mut o2; a[0].r.bump(o2.a); let y=x.a (Rust E0503); live shared + &mut arg: let x=&o2; a[0].r.add_mut(&mut o2); let y=x.a (Rust E0502); shared unrelated x + read p.b (p borrowed by a; E0503); owner alive; X1/X5; AR3; D13",
+    "FP_R13": "Vec live shared + read: let x=&o; v[0].r.bump(o.i); let y=x.i reject (Rust allow; Vec still R10 upper bound) -> R13+",
+    "allow": "F_FN2 dead holder; dead shared; G1; G8b; R9 G2; R7 X3; A1",
+    "regression": "R11 19 probes 1 diff (active shared holder reject->allow; expected R12 fix); R10 22 0; R9 22 0; R8 19 0; R7 20 0; R6 24 0; R5 23 0; R4 19 0; R3 19 0; R2 16 0; R1 22 0; B8 171 0; B7 old55/54/66 0 diff; R-12 11/11; borrow 142/142 (40.76s)"
+  },
+  "rust": {
+    "total": 20,
+    "reject": 8,
+    "allow": 12,
+    "note": "live mut read E0503; live shared + &mut E0502; shared unrelated + read borrowed E0503; owner alive E0503; X1 E0503; X5 E0499; AR3 E0499; D13 E0503; live shared read/binary/loop/o2 allow; Vec live shared read allow (Rust); F_FN2/dead shared/G1/G8b/R9 G2/R7 X3/A1 allow"
+  },
+  "gate_ci_backfill_scope": {
+    "gate": "attempt1 PASS 02:45:13-02:59:02 (825.2s; 1874 passed/0 failed/6 ignored/146 lines; QEMU 8/8; TOTAL 34/0; QUALITY GATE PASSED; evidence OK; verify did not rerun)",
+    "ci": {
+      "run": 51991914221,
+      "head": "f0b5d74c",
+      "status": "completed/success",
+      "only_ci": true,
+      "releases": 0
+    },
+    "backfill": {
+      "commit": "05202acf",
+      "files": 9,
+      "crates": 0,
+      "docs_only": true
+    },
+    "crates": "crates/l-mir/src/lower.rs +18/-13; crates/lanc/tests/borrow_soundness.rs +48/-5",
+    "fix_files": 12
+  },
+  "notes": [
+    "R12 adds borrow kind to persistent borrow records: array read-only access only conflicts with live mut borrow; &mut access conflicts with any live borrow; Vec keeps R10 upper bound",
+    "Vec shared + read FP -> R13+; loop-used mutable holders conservative; no new FN; no new IR",
+    "Probe construction: a=[W(&mut p2),W(&mut p3)] for unrelated roots; X1/X5/D13/shared-unrelated-read use a borrowing p",
+    "Rust base initially duplicated p2 borrow -> E0499; fixed to p3/q3; Rust 20=8+12"
+  ],
+  "v55": {
+    "findings": 82,
+    "open": 7,
+    "open_p0": [
+      "IR-01",
+      "IR-02",
+      "IR-03"
+    ],
+    "open_p2": [
+      "IR-28",
+      "IR-29",
+      "IR-35",
+      "IR-38"
+    ],
+    "closed": 67,
+    "p0_closed": "44/41",
+    "b9": "12/40",
+    "b8_archived": "29/40",
+    "v56": "not predicted"
+  },
+  "verdict": {
+    "b9_r12": "PASS (live shared + read-only FP closed; live mut/shared+&mut/borrowed root kept reject; Vec shared+read FP -> R13+; no new IR)",
+    "p34_batch": "R11-R12 done; R13-R20 pending; P34b pending; P34 final after R20; no v56",
+    "signoff": false
+  },
+  "evidence": {
+    "docs": [
+      "docs/l9.5/verify-b9-r12-2026-12-27.{md,json}",
+      "docs/l9.5/verify-b9-r12-matrix-raw.json",
+      "docs/l9.5/verify-b9-r12-rust-results.json",
+      "docs/l9.5/verify-b9-r12-r12.json"
+    ],
+    "scripts": [
+      "scripts/verify-b9-r12-*",
+      "scripts/verify-b9-r12-cases/ (20)",
+      "scripts/verify-b9-r12-rust-cases/ (20)"
+    ],
+    "archive": "Man大文件/b9-r12-verify-2026-12-27/"
+  },
+  "limits": [
+    "B9-R12 only; P34b pending; R13-R20 pending; Vec shared+read FP -> R13+; loop-used mutable holders conservative; no gate rerun; no signoff/close; no v56"
+  ],
+  "pending": [
+    "Vec shared+read FP -> R13+; loop-used mutable holders conservative; P34b pending; B9-R13 WIP; R13-R20 pending; P34 final after R20",
+    "v55 unchanged (82/OPEN 7; P0 44/41); B9 12/40; B8 archived 29/40; C+4 frozen/C+5=A; no release/P0 no waiver/L2"
+  ]
+}
