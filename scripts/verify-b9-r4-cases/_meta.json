@@ -1,0 +1,116 @@
+[
+  {
+    "name": "B9R4_A1_immut_w_r_a_assign",
+    "round": "B9R4",
+    "kind": "allow_fix",
+    "role": "A1 allow: immutable w; w.r.a = 9 R3 reject -> R4 allow"
+  },
+  {
+    "name": "B9R4_A2_immut_w_r_a_loop",
+    "round": "B9R4",
+    "kind": "allow_fix",
+    "role": "A2 allow: immutable w; loop w.r.a = 9"
+  },
+  {
+    "name": "B9R4_A3_immut_w_r_a_plus_eq",
+    "round": "B9R4",
+    "kind": "allow_fix",
+    "role": "A3 allow: immutable w; w.r.a += 1"
+  },
+  {
+    "name": "B9R4_A4_immut_w_r_a_plus_eq_loop",
+    "round": "B9R4",
+    "kind": "allow_fix",
+    "role": "A4 allow: immutable w; loop w.r.a += 1"
+  },
+  {
+    "name": "B9R4_A5_mut_w_r_a_assign",
+    "round": "B9R4",
+    "kind": "allow",
+    "role": "A5 allow: mut w; w.r.a = 9"
+  },
+  {
+    "name": "B9R4_B3_deref_w_r_a_assign",
+    "round": "B9R4",
+    "kind": "allow",
+    "role": "B3 allow: (*w.r).a = 9 [R3 already allow; not R4 change; verify observation]"
+  },
+  {
+    "name": "B9R4_B5_immut_arr_elem_assign",
+    "round": "B9R4",
+    "kind": "allow_fix",
+    "role": "B5 allow: immutable a; a[0].r.a = 9"
+  },
+  {
+    "name": "B9R4_B6_mut_vec_elem_assign",
+    "round": "B9R4",
+    "kind": "allow",
+    "role": "B6 allow: mut v; v[0].r.a = 9 [R3 already allow; not R4 change; verify observation]"
+  },
+  {
+    "name": "B9R4_B8_immut_o_w_r_a_assign",
+    "round": "B9R4",
+    "kind": "allow_fix",
+    "role": "B8 allow: immutable o; o.w.r.a = 9"
+  },
+  {
+    "name": "B9R4_B10_immut_w_r_bump",
+    "round": "B9R4",
+    "kind": "allow",
+    "role": "B10 allow: immutable w; w.r.bump(1) (R21 method receiver)"
+  },
+  {
+    "name": "B9R4_B1_shared_ref_assign_kept",
+    "round": "B9R4",
+    "kind": "reject_kept",
+    "role": "B1 kept: s:&W24; s.r.a = 9 reject (Rust E0594)"
+  },
+  {
+    "name": "B9R4_B2_immut_w_r_rebind_kept",
+    "round": "B9R4",
+    "kind": "reject_kept",
+    "role": "B2 kept: immutable w; w.r = &mut q reject (Rust E0594)"
+  },
+  {
+    "name": "B9R4_C2_immut_arr_r_rebind_kept",
+    "round": "B9R4",
+    "kind": "reject_kept",
+    "role": "C2 kept: immutable a; a[0].r = &mut q reject (Rust E0594)"
+  },
+  {
+    "name": "B9R4_E1_immut_local_assign_kept",
+    "round": "B9R4",
+    "kind": "reject_kept",
+    "role": "E1 kept: x=1; x=2 reject"
+  },
+  {
+    "name": "B9R4_Arr_X3_fp_kept",
+    "round": "B9R4",
+    "kind": "reject_kept",
+    "role": "array X3 FP kept (Rust allow; R5+)"
+  },
+  {
+    "name": "B9R4_Arr_X4_fp_kept",
+    "round": "B9R4",
+    "kind": "reject_kept",
+    "role": "array X4 FP kept (Rust allow; R5+)"
+  },
+  {
+    "name": "B9R4_Vec_X3_nonfp_kept",
+    "round": "B9R4",
+    "kind": "reject_kept",
+    "role": "Vec X3 non-FP kept (Rust E0502)"
+  },
+  {
+    "name": "B9R4_S7_regression",
+    "round": "B9R4",
+    "kind": "allow",
+    "role": "S7 regression: nested reborrow r2.b+p.b allow (B9-R2)"
+  },
+  {
+    "name": "B9R4_M4_regression",
+    "round": "B9R4",
+    "kind": "reject_kept",
+    "role": "M4 regression: loop read root reject (IR-80; B9-R3)"
+  }
+]

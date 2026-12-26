@@ -1,0 +1,107 @@
+{
+  "schema": "man-verify-b9-r4-p33d/v1",
+  "at": "2026-12-26T23:33:04+0800",
+  "task": "task-93 (verify-release; P33 B9 R1-R10; B9-R4 unit; align independent task-92 P33d; R5+ WIP)",
+  "status": "B9-R4 independently verified (ref-field assignment mutability FP fix: A1-A4/B5/B8 R3 reject -> R4 allow; B3/B6 R3 already allow; B1/B2/C2/E1 reject E-ASSIGN-IMMUTABLE; array X3/X4 FP kept -> R5+; Vec X3/X4 non-FP; no new IR; R21 S4 report correction; gate 825.4s/1865; CI 51967012510 success; backfill 14d14947; borrow 133/133); P33d pending; B9-R5 WIP; R5-R10 pending; no v52; no signoff/close",
+  "baseline": {
+    "B9_R3": {
+      "commit": "b127669d",
+      "build": "C:/tmp/b9-R3-target/debug/lanc.exe",
+      "sha256": "1a569770c3390d7075898a117789a6357d0f28a2601e8de3b75273b4fcb255fc"
+    },
+    "B9_R4": {
+      "commit": "22bf0702",
+      "build": "C:/tmp/b9-R4-target/debug/lanc.exe",
+      "sha256": "d5f59a388f82f11b9bb3cea6ede88a253aa33813a1db78e4022acacf64031612"
+    }
+  },
+  "probes": {
+    "count": 19,
+    "checks": "38/38 (B9R3/B9R4)",
+    "fixed": "A1 immutable w; w.r.a = 9; A2 loop assign; A3 w.r.a += 1; A4 loop +=; B5 immutable a; a[0].r.a = 9; B8 immutable o; o.w.r.a = 9: R3 reject -> R4 allow",
+    "already_allow": "B3 (*w.r).a = 9; B6 mut v; v[0].r.a = 9: R3 already allow (R4 report over-broad; verify observation)",
+    "allow": "A5 mut w; B10 w.r.bump(1)",
+    "reject_kept": "B1 s:&W24; s.r.a=9; B2 immutable w; w.r=&mut q; C2 immutable a; a[0].r=&mut q; E1 x=1; x=2 (E-ASSIGN-IMMUTABLE; Rust E0594/E0384)",
+    "array_X3_X4": "array X3/X4 FP kept reject (Rust allow; R5+); Vec X3/X4 non-FP reject; S7 allow; M4 reject (IR-80)",
+    "regression": "R3 19 probes 0 diff; R2 16 probes 0 diff; R1 22 probes 0 diff; B8 171 0 diff; B7 175 0 diff; R-12 11/11; borrow 133/133 (49.46s)"
+  },
+  "rust": {
+    "total": 19,
+    "reject": 6,
+    "allow": 13,
+    "note": "B1 E0594; B2 E0499/E0594; C2 E0499/E0594; E1 E0384; Vec X3 E0502; M4 E0503; A1-A5/B3/B5/B6/B8/B10 allow; array X3/X4 allow; S7 allow; Vec X4 not in Rust set (R3 Rust E0499); probes confirm Vec X4 reject"
+  },
+  "gate_ci_backfill_scope": {
+    "gate": "attempt1 PASS 23:18:01-23:31:50 (825.4s; 1865 passed/0 failed/6 ignored/146 lines; QEMU 8/8; PASSED; evidence OK; verify did not rerun)",
+    "ci": {
+      "run": 51967012510,
+      "head": "22bf0702",
+      "status": "completed/success",
+      "only_ci": true,
+      "releases": 0
+    },
+    "backfill": {
+      "commit": "14d14947",
+      "files": 9,
+      "crates": 0,
+      "docs_only": true
+    },
+    "crates": "crates/l-hir/src/check.rs +53; crates/lanc/tests/borrow_soundness.rs +86",
+    "fix_files": 14
+  },
+  "notes": [
+    "R4 changes l-hir mutability (not borrow); rejects are E-ASSIGN-IMMUTABLE not E-BORROW-CONFLICT; matrix accept updated accordingly",
+    "R21 S4: R4 makes R21 report assertion true (immutable w; w.r.a=9 allowed); R21-B9R3 required let mut w",
+    "B3/B6 R3 already allow; R4 report lists them under changed rows (over-broad; verify observation)"
+  ],
+  "p33d_alignment": "P33d pending at check; verify independently reproduced R4 behavior and corrections",
+  "v51": {
+    "findings": 80,
+    "open": 7,
+    "open_p0": [
+      "IR-01",
+      "IR-02",
+      "IR-03"
+    ],
+    "open_p2": [
+      "IR-28",
+      "IR-29",
+      "IR-35",
+      "IR-38"
+    ],
+    "closed": 65,
+    "p0_closed": "42/39",
+    "b9": "4/40",
+    "b8_archived": "29/40",
+    "v52": "not predicted"
+  },
+  "verdict": {
+    "b9_r4": "PASS (ref-field assignment mutability FP fix; R21 S4 correction; no new IR; array X3/X4 -> R5+)",
+    "p33_batch": "B9-R1-R4 done; R5-R10 pending; no v52",
+    "signoff": false
+  },
+  "evidence": {
+    "docs": [
+      "docs/l9.5/verify-b9-r4-2026-12-26.{md,json}",
+      "docs/l9.5/verify-b9-r4-matrix-raw.json",
+      "docs/l9.5/verify-b9-r4-rust-results.json",
+      "docs/l9.5/verify-b9-r4-r12.json"
+    ],
+    "scripts": [
+      "scripts/verify-b9-r4-matrix.py",
+      "scripts/verify-b9-r4-matrix-cfg.json",
+      "scripts/verify-b9-r4-cases-gen.py",
+      "scripts/verify-b9-r4-rust-cases-gen.py",
+      "scripts/verify-b9-r4-cases/ (19)",
+      "scripts/verify-b9-r4-rust-cases/ (19)"
+    ],
+    "archive": "Man大文件/b9-r4-verify-2026-12-26/"
+  },
+  "limits": [
+    "B9-R4 only; R5-R10 pending; P33d pending; array X3/X4 FP not fixed (R5+); Vec X4 Rust not recompiled (R3 Rust E0499; probes reject); no gate rerun; no signoff/close; no v52"
+  ],
+  "pending": [
+    "B9-R5 WIP (not committed at check); R5-R10 when closed/batched; array X3/X4 FP -> R5+; P33 final after R1-R10; P33d pending",
+    "v51 unchanged (80/OPEN 7; P0 42/39); B9 4/40; B8 archived 29/40; C+4 frozen/C+5=A; no release/P0 no waiver/L2"
+  ]
+}

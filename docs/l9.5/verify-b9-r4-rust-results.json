@@ -1,0 +1,111 @@
+{
+  "B9R4_A1_immut_w_r_a_assign": {
+    "rc": 0,
+    "codes": [],
+    "first_error": ""
+  },
+  "B9R4_A2_immut_w_r_a_loop": {
+    "rc": 0,
+    "codes": [],
+    "first_error": ""
+  },
+  "B9R4_A3_immut_w_r_a_plus_eq": {
+    "rc": 0,
+    "codes": [],
+    "first_error": ""
+  },
+  "B9R4_A4_immut_w_r_a_plus_eq_loop": {
+    "rc": 0,
+    "codes": [],
+    "first_error": ""
+  },
+  "B9R4_A5_mut_w_r_a_assign": {
+    "rc": 0,
+    "codes": [],
+    "first_error": ""
+  },
+  "B9R4_B3_deref_w_r_a_assign": {
+    "rc": 0,
+    "codes": [],
+    "first_error": ""
+  },
+  "B9R4_B5_immut_arr_elem_assign": {
+    "rc": 0,
+    "codes": [],
+    "first_error": ""
+  },
+  "B9R4_B6_mut_vec_elem_assign": {
+    "rc": 0,
+    "codes": [],
+    "first_error": ""
+  },
+  "B9R4_B8_immut_o_w_r_a_assign": {
+    "rc": 0,
+    "codes": [],
+    "first_error": ""
+  },
+  "B9R4_B10_immut_w_r_bump": {
+    "rc": 0,
+    "codes": [],
+    "first_error": ""
+  },
+  "B9R4_B1_shared_ref_assign_kept": {
+    "rc": 1,
+    "codes": [
+      "E0594"
+    ],
+    "first_error": "error[E0594]: cannot assign to `s.r.a`, which is behind a `&` reference"
+  },
+  "B9R4_B2_immut_w_r_rebind_kept": {
+    "rc": 1,
+    "codes": [
+      "E0499",
+      "E0594"
+    ],
+    "first_error": "error[E0594]: cannot assign to `w.r`, as `w` is not declared as mutable"
+  },
+  "B9R4_C2_immut_arr_r_rebind_kept": {
+    "rc": 1,
+    "codes": [
+      "E0499",
+      "E0594"
+    ],
+    "first_error": "error[E0594]: cannot assign to `a[_].r`, as `a` is not declared as mutable"
+  },
+  "B9R4_E1_immut_local_assign_kept": {
+    "rc": 1,
+    "codes": [
+      "E0384"
+    ],
+    "first_error": "error[E0384]: cannot assign twice to immutable variable `x`"
+  },
+  "B9R4_Arr_X3_fp_kept": {
+    "rc": 0,
+    "codes": [],
+    "first_error": ""
+  },
+  "B9R4_Arr_X4_fp_kept": {
+    "rc": 0,
+    "codes": [],
+    "first_error": ""
+  },
+  "B9R4_Vec_X3_nonfp_kept": {
+    "rc": 1,
+    "codes": [
+      "E0502"
+    ],
+    "first_error": "error[E0502]: cannot borrow `v` as immutable because it is also borrowed as mutable"
+  },
+  "B9R4_S7_regression": {
+    "rc": 0,
+    "codes": [],
+    "first_error": ""
+  },
+  "B9R4_M4_regression": {
+    "rc": 1,
+    "codes": [
+      "E0503"
+    ],
+    "first_error": "error[E0503]: cannot use `p.b` because it was mutably borrowed"
+  }
+}
