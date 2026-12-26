@@ -12,7 +12,7 @@
 |---|---|---|---|---|---|
 | B8-R1 | 2026-12-25 | **新 P0 候选 IR-73：`&mut` 引用参数多实参别名未检（R1 `two(a,a)` / P16 `apply_mut` 内 `f(a,a)`）**；早退放宽 + Call 参数 direct/read + 两阶段豁免；R29 残留已收（T1 `sh2(a,*a)` FP 修）；borrow 99→**100**；测试 1832；**门尝试1 通过 `22:49:05–23:04:50`（937.3s；1832/0/6/146；QEMU 8/8；PASSED；evidence OK；孤儿 0；TOTAL 34/34；开跑 `d8227738`；窗内无提交）** | 见证据；**门绿/CI success；R1 回填** | ✅ 门绿/CI success | `d8227738` + `99f4a573`（CI 回填） |
 | B8-R2 | 2026-12-26 | **新 P0 候选 IR-74：闭包捕获含 `&mut` 聚合（`WR`/`O`/`WR2`）根窗口未检（C1/C2/C4/C7/C12）**；`agg_roots` + env 同根（含聚合）+ q 定义 `Ref|Aggregate`；R28 边界收口；borrow 100→**101**；测试 1833；**门尝试1 通过 `07:53:14–08:06:39`（802.1s；1833/0/6/146；QEMU 8/8；PASSED；evidence OK；孤儿 0；TOTAL 34/34；开跑 `b190f221`；门期间无提交）**；**CI `51867036438` success（4/4；仅 ci）** | 见证据；**门绿/CI success；R2 回填** | ✅ 门绿/CI success | `b190f221`（门/CI/回填同提交） |
-| B8-R3 | 2026-12-26 | **新 P0 候选 IR-75：重赋值 `&mut` 引用字段后旧根借用未随聚合存活（F1/J1/J4/J7/J8）**；`stale_field_roots` + owner 最后使用窗口；G1/G2 旧 FP 未修（R4 候选）；borrow 101→**102**；测试 1834；**门/CI 待回填** | 见证据；全量门（回填） | ⏳ 门中/待回填 | 待提交 |
+| B8-R3 | 2026-12-26 | **新 P0 候选 IR-75：重赋值 `&mut` 引用字段后旧根借用未随聚合存活（F1/J1/J4/J7/J8）**；`stale_field_roots` + owner 最后使用窗口；G1/G2 旧 FP 未修（R4 候选）；borrow 101→**102**；测试 1834；**门尝试1 通过 `08:16:56–08:30:13`（794.0s；1834/0/6/146；QEMU 8/8；PASSED；evidence OK；孤儿 0；TOTAL 34/34；开跑 `ef06a329`；门期间无提交）**；**CI `51869639375` success（4/4；仅 ci）** | 见证据；**门绿/CI success；R3 回填** | ✅ 门绿/CI success | `ef06a329`（门/CI/回填同提交） |
 | B8-R4–R40 | — | 待续 | — | — | — |
 
 ## 接续（B7 尾声 → B8）
@@ -45,4 +45,5 @@
 - **验证**：新测试 `reassigned_mut_field_old_root_borrow_rejected`（4 拒+4 允：F1/J1/J4/J7；H1/H2/H3/H5）；`borrow_soundness` **102/102**（101→102）；method_receiver 9/9；nll_driver 3/3；closure_owned_capture 7/7；`checks` 406/0/1；17 套件全绿；R-12 **11/11**（sha `207724D7…`）；示例 19 正确；总测试 **1834**；checks 406 不变；clippy 通过；evidence OK（B2 102/checks 406）。
 - **状态**：**IR-75 候选（B8-R3）待 Lead 登记/P30**；**IR-68/69/70/71/72/73/74 候选**；B7 归档 29/40；B8 3/40=7.5%；R24–R28 批待 P30；**IR-63..67 CLOSED_BY_REVIEW（P29 `bfd6d234`；D214）；v43 67/OPEN 7（P0 3；P2 4）；closed 52；FIXED 4/PARTIAL 4；P0 29/26 闭**；D178 C+4 冻结；B7-R1..R29/B8-R1..R3 不进 C+4；D179/D180；R20 HOLD；GAP-03/GL-11c/GAP-07/25 仍 OPEN；不预判 v44；无发布；L2；B8-R3 未独立复核；**G1/G2 旧 FP 未修（R4 候选）**。
 - **文档/证据**：`ir-75-r3-reassigned-mut-field-old-root-2026-12-26.md`、P-226、21 §461、B8 台账 R3、17/三环 B8-R3、HANDOFF、manifest、B2 同步。
-- **全量门/CI**：（回填）。
+- **全量门/CI**：**通过：尝试1 `08:16:56–08:30:13`（794.0s ≈13.2min；exit 0；1834 passed / 0 failed / 6 ignored / 146 行；QEMU 8/8 PASS；TOTAL 34 passed / 0 failed；`QUALITY GATE PASSED`；`EVIDENCE COUNTS OK`；docs Step PASS（warn=2）；孤儿 0）**；开跑 HEAD `ef06a329`；门期间无提交（HEAD 恒定）；B8-R3 只跑 CI。
+- **CI**：**`ef06a329` CI run `51869639375` = completed/success（4/4：linux-full、windows-latest、ubuntu-24.04-arm、ubuntu-latest；仅 `ci`）**；release 未触发；**B8-R3 CI/回填完成**；**B8-R3 未 clean/未独立复核**；R4 待。
