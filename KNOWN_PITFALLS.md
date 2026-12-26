@@ -166,7 +166,7 @@
 - **确认允**：H3/H4 局部 `let r=&s; s.a.bump(r.b+1)`/`r.a.b+1`。
 - **坑**：① 共享事实仅当持有者调用后不活跃才放行（`nll.live_after[call]` 含循环回边）；② `&mut` 现有事实不豁免；③ 读局部需支持「从祖先共享重借用出的引用」（r 事实 ancestors 含 s）；④ 计数：borrow 116→117、tests 1849、snapshot 1853/6/1847/1849、B2 117、manifest 1849。
 - **测试**：`param_shared_reborrow_in_field_receiver_args_allowed`（4 允+4 拒：H1/H2/H7/H3；H5/H6/R16 原地点读/整接收者原地点读）；borrow 117/117；method_receiver 9/9；nll_driver 3/3；closure_owned_capture 7/7；checks 406/0/1；17 套件全绿；R-12 11/11（sha `39CCF1B8…`）；示例 19 正确；clippy 通过；evidence OK。
-- **位置**：`crates/l-borrow/src/check.rs`（`holder_used_after_call` + 中间引用共享现有事实豁免 + `read_state` 派生引用）；`crates/lanc/tests/borrow_soundness.rs`；证据 `docs/l9.5/b8-r18-shared-reborrow-receiver-root-2026-12-26.md`；21 §476；B8 台账 R18。**R18 为 R16 边界收口（FP 修复；不新增 P0/IR）**；IR-68..77 候选；IR-63..67 CLOSED_BY_REVIEW（P29 `bfd6d234`；D214）；v43 67/OPEN 7（P0 3；P2 4）；closed 52；FIXED 4/PARTIAL 4；P0 29/26 闭；B8 18/40；R24–R28 批待 P30；不进 C+4。
+- **位置**：`crates/l-borrow/src/check.rs`（`holder_used_after_call` + 中间引用共享现有事实豁免 + `read_state` 派生引用）；`crates/lanc/tests/borrow_soundness.rs`；证据 `docs/l9.5/b8-r18-shared-reborrow-receiver-root-2026-12-26.md`；21 §476；B8 台账 R18。**R18 为 R16 边界收口（FP 修复；不新增 P0/IR；`69f65ac1` 门 894.9s/1849/CI `51913282460` success/回填）**；IR-68..77 候选；IR-63..67 CLOSED_BY_REVIEW（P29 `bfd6d234`；D214）；v43 67/OPEN 7（P0 3；P2 4）；closed 52；FIXED 4/PARTIAL 4；P0 29/26 闭；B8 18/40；R24–R28 批待 P30；不进 C+4。
 
 ## P-240（B8-R17，R16 边界收口——FP 修复；不新增 P0/IR）：经 `&mut` 参数/引用的字段接收者 + 不相交 `&mut` 实参
 - **缺陷（FP；Rust 允）**：方法接收者是经 `&mut` 参数/引用的字段（`s.a`/`r.a`），实参是对**不相交字段**的 `&mut`（`s.b`/`r.b`）→ rustc 允（接收者保留 + 不相交）；旧 R10 中间引用检查把保留的 `&mut s.a` 当「中间引用 s 被借」：N1 `fn g(s:&mut SA){ s.a.add_mut(&mut s.b) }` 旧 exit 1（`无法借用 s：中间引用 s 正被 &mut s.a 借用`）。
