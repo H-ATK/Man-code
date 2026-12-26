@@ -43,3 +43,24 @@
 - **B9-R14 WIP（不写结果）**：R14 构建/门中；未收口/未复核；**不写 R14 结果/门/CI/回填/borrow/测试**；B9 13/40；R15–R40 待；Vec 死亡可变持有者/循环可变持有者仍 FP→B9-R14+；Vec X3/X4 仍拒（非 FP）。
 - **P34=B9 R11–R20**：R11–R13 收口；P34a/P34b 入库；P34c 待；R14–R20 进行中；P34 终稿待 R20；**不写 R14+ 结果**。
 - **v55 保持**：82/OPEN 7（P0 3：IR-01/02/03；P2 4；CLOSED_BY_REVIEW 66；CWL 1；closed 67；P0 44/41）；**不预判 v56**。
+
+## 6. B9-R13 clean（D261）：CI 重跑 `51996376635` success 4/4；回填 `e512e303`/台账 `b0ab2876`；verify `9b46b21c`；P34c `f15168af`/1A `983b508e`；B9 13/40；B9-R14 WIP；v55 保持
+
+- **B9-R13 clean（D261 `8516efa7`）**：门尝试1 通过 **808.3s/1875/0/6/146+QEMU 8/8**；**CI attempt1 `51994532518` failure 仅 windows-latest DAP 偶发 `dap_pause_during_step_in_into_long_call_then_continue`（linux success；本地 dap 107/107；非 R13 回归）→ 重跑 `51996376635` success 4/4（head `7e1d62b9`；11m22s）**；**回填 `e512e303`/台账 `b0ab2876`；R13 clean**；borrow 143；测试 1875；**Vec 共享借用+只读访问放行**；Vec 死亡可变持有者/循环可变持有者 FP→B9-R14+；无新 IR；**B9 13/40=32.5%**；B9-R14 WIP；R15–R40 待。
+- **verify `9b46b21c`（44/44）/ P34c `f15168af`/1A `983b508e`**：B9-R13 独立 verify 44/44（22 探针×B9R12/R13）；Vec 共享借用+只读 R12 拒→R13 允（Rust 允）；Vec 共享+`&mut`（E0502）、活跃可变+读（E0503）、owner alive（E0503）、Vec X1/X5/VX3/VX4、AR3、array X1 保持拒；**Vec 死亡可变持有者/循环可变持有者仍拒 FP→R14+**；**R12 1 diff 预期（Vec live shared read 拒→允）**；R11..R1/B8/B7 全 0 diff；Rust 22=9 拒+13 允；R13 无新 IR/无新 FN；P34c 复核通过（`f15168af`；1A 补记 `983b508e`；行为通过；无新 IR/FN；**P34c 诚实边界：全量重扫边界（不作 0 diff 声明）；0 diff=verify**）；P34c 已入库；R14–R20 待；P34 终稿待 R20。
+- **B9-R14 WIP（不写结果）**：R14 构建/门中；未收口/未复核；**不写 R14 结果/门/CI/回填/borrow/测试**；B9 13/40；R15–R40 待；Vec 死亡可变持有者/循环可变持有者仍 FP→B9-R14+；Vec X3/X4 仍拒（非 FP）。
+- **v55 保持**：82/OPEN 7（P0 3：IR-01/02/03；P2 4；CLOSED_BY_REVIEW 66；CWL 1；closed 67；P0 44/41）；**不预判 v56**。
+
+## 7. B9-R14 收口（D262）：`6d6c3e4a`/回填 `e8efee58`；门 828.0s/1876；CI `51999215688` success 4/4；borrow 144；verify `5aac0be2` 48/48；P34d `812c0ce1`；结构兄弟字段互斥借用放行；B9 14/40；B9-R15 WIP；v55 保持
+
+- **B9-R14 收口（B9 14/40=35%；D262 `e6bd8450`）**：`6d6c3e4a`/回填 `e8efee58`；门尝试1 通过 **828.0s/1876/0/6/146+QEMU 8/8**；CI **`51999215688` success 4/4（attempt1）**；borrow 144；测试 1876；**结构字段兄弟区互斥借用放行**：`sa.arr[0].r` 与 `sa.w.r`（`sa.arr[0].r.bump(sa.w.r.b)`/`add_mut(&mut *sa.w.r)` 等）；同元素/借根仍拒；**w→arr/arr→arr2 &mut、Vec 死亡/循环可变持有者 FP→R15+**；`place_segments`/`arg_same_element` sibling/`recv_first`；`l-mir lower.rs`；**R14 无新 IR/无新 FN**；B9-R15 WIP；R16–R40 待。
+- **verify `5aac0be2`（48/48）/ P34d `812c0ce1`**：结构兄弟字段互斥借用 R13 拒→R14 允（Rust 允）；同元素/同字段跨索引 `&mut`、借根 p/p3、w 根读、数组跨索引 `&mut` 保持拒；**FP→R15+：`sa.w.r.add_mut(&mut *sa.arr[0].r)`、`sa.arr[0].r.add_mut(&mut *sa.arr2[0].r)`、Vec 死亡/循环可变持有者**；**R13 22/R12..R1 探针、B8 171、B7 old55/54/66 全 0 diff**；Rust 24=7 拒+17 允；R14 无新 IR/无新 FN；探针 vbase 初版漏 `}` 已修正；P34d 复核通过（`812c0ce1` 已入库；D263 `1467738c`；无新 IR；w→arr/arr→arr2 &mut、Vec 死亡/循环可变持有者→R15+；**P34d 诚实边界：全量重扫边界（不作 0 diff 声明）；0 diff=verify**）；P34i 待（按 verify 标注）；B9-R15 WIP（未碰）；R15–R20 待；P34 终稿待 R20。
+- **B9-R15 WIP（不写结果）**：R15 构建/门中；未收口/未复核；**不写 R15 结果/门/CI/回填/borrow/测试**；B9 14/40；R16–R40 待；w→arr/arr→arr2 &mut、Vec 死亡/循环可变持有者仍 FP→B9-R15+；Vec X3/X4 仍拒（非 FP）。
+- **v55 保持**：82/OPEN 7（P0 3：IR-01/02/03；P2 4；CLOSED_BY_REVIEW 66；CWL 1；closed 67；P0 44/41）；**不预判 v56**。
+
+## 8. B9-R15 收口（D264）：`f2757418`/回填 `fce62e43`；门 809.0s/1877；CI `52001846488` success 4/4；borrow 145；verify `2f67a01a` 44/44；P34e `9ad29c0b`/2A `639981b8`；同字段名跨数组字段互斥借用放行；B9 15/40；B9-R16 WIP；v55 保持
+
+- **B9-R15 收口（B9 15/40=37.5%；D264 `b11891cd`）**：`f2757418`/回填 `fce62e43`；门尝试1 通过 **809.0s/1877/0/6/146+QEMU 8/8**；CI **`52001846488` success 4/4（attempt1）**；borrow 145；测试 1877；**同字段名跨数组字段互斥借用放行**：`sa.arr[0].r` 与 `sa.arr2[0].r`；同元素/跨索引同字段/借根仍拒；**w→arr &mut、Vec 死亡/循环可变持有者 FP→B9-R16+**；`recv_prefix`/`same_place` 前缀；`l-mir lower.rs`；**R15 无新 IR/无新 FN**；**R15 收口（门/CI/verify 齐；D266 记 R15 clean 确认）**；B9-R16 WIP；R17–R40 待。
+- **verify `2f67a01a`（44/44）/ P34e `9ad29c0b`/2A `639981b8`**：同字段名跨数组字段互斥借用 R14 拒→R15 允（Rust 允）；同元素/跨索引同字段/借根 w 根读保持拒；w→arr &mut、Vec 死亡/循环可变持有者仍拒 FP→R16+；**R14 1 diff 预期（arr→arr2[0].s R14 已允；探针更正）**；**R13–R1/B8/B7 全 0 diff**；Rust 22=7 拒+15 允；R15 无新 IR/无新 FN；P34e 复核通过（`9ad29c0b`（D265 `d2b98c19`）/2A `639981b8`（D266 `e8fbafd3`）；无新 IR；**P34e 诚实边界：全量重扫边界（不作 0 diff 声明）；0 diff=verify**）；P34i 待（按 verify 标注）；B9-R16 WIP（未碰）；R16–R20 待；P34 终稿待 R20。
+- **B9-R16 WIP（不写结果）**：R16 构建/门中；未收口/未复核；**不写 R16 结果/门/CI/回填/borrow/测试**；B9 15/40；R17–R40 待；w→arr &mut、Vec 死亡/循环可变持有者仍 FP→B9-R16+；Vec X3/X4 仍拒（非 FP）。
+- **v55 保持**：82/OPEN 7（P0 3：IR-01/02/03；P2 4；CLOSED_BY_REVIEW 66；CWL 1；closed 67；P0 44/41）；**不预判 v56**。
