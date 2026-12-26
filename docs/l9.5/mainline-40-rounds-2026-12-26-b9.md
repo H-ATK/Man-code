@@ -97,3 +97,4 @@
 - **状态**：**B9-R7 为 array X3/X4 FP 收口（无新 IR）**；**IR-78/IR-79/IR-80/IR-81/IR-82 CLOSED_BY_REVIEW（D227/D230/D239/D243/D246；不重开）**；**v55 82/OPEN 7（P0 3；P2 4）；CLOSED_BY_REVIEW 66；closed 67；P0 44/41 闭**；**array X3/X4 已收口（R7；Vec X3/X4 仍拒；动态下标 RB4 仍 FP→R8+）**；**B8/P32 归档（R22–R29；R30–R31 未跑；P32 终稿 R22–R29；task-90/91 completed）**；**P33 = B9 R1–R10（R1–R6 已复核/verify；R7–R10 待；P33 终稿待；不预判 v56）**；B8 归档 29/40；B7 归档 29/40；B9 7/40；D178 C+4 冻结；C+3/C+2 未动；D179/D180；R20 HOLD；GAP-03/GL-11c/GAP-07/25 仍 OPEN；无发布；P0 不 waiver；L2；B9-R7 未独立复核；**B7 66 诊断变化（D245/D246；分类不变）**：E-BORROW-CONFLICT→E-ASSIGN-IMMUTABLE（仍拒）。
 - **文档/证据**：`b9-r7-array-elem-same-element-args-2026-12-27.md`、P-259、P-258 交叉、21 §494、B9 台账 R7、17/三环 B9-R7、HANDOFF、manifest、B2 同步。
 - **全量门/CI**：（回填）。
+> **2026-12-27 00:5x D248**：B9-R7 收口 7/40（`91b62647`/回填 `4f240ea0`；门 786.4s/1868；CI `51975097287` success；borrow 136；verify `44316d4b` 40/40；P33g `7b114354`；array X3/X4 FP 收口；无新 IR）；RB4 动态下标 FP→B9-R8+；B9-R8 WIP；v55 不变；不预判 v56。
