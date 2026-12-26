@@ -108,3 +108,4 @@
 - **状态**：**B9-R8 为 RB4/动态下标 FP 收口（无新 IR；`7910c7d4` 提交/门 773.0s/1869/CI `51977521469` success/回填）**；**IR-78/IR-79/IR-80/IR-81/IR-82 CLOSED_BY_REVIEW（D227/D230/D239/D243/D246；不重开）**；**v55 82/OPEN 7（P0 3；P2 4）；CLOSED_BY_REVIEW 66；closed 67；P0 44/41 闭**；**array X3/X4 已收口（R7）；动态下标 RB4 已收口（R8）；字段下标/调用索引仍 FP→R9+**；**B8/P32 归档（R22–R29；R30–R31 未跑；P32 终稿 R22–R29；task-90/91 completed）**；**P33 = B9 R1–R10（R1–R7 已复核/verify；R8 待复核；R9–R10 待；P33 终稿待；不预判 v56）**；B8 归档 29/40；B7 归档 29/40；B9 8/40；D178 C+4 冻结；C+3/C+2 未动；D179/D180；R20 HOLD；GAP-03/GL-11c/GAP-07/25 仍 OPEN；无发布；P0 不 waiver；L2；B9-R8 未独立复核；无新 IR。
 - **文档/证据**：`b9-r8-array-dynamic-index-args-2026-12-27.md`、P-260、P-259 交叉、21 §495、B9 台账 R8、17/三环 B9-R8、HANDOFF、manifest、B2 同步。
 - **全量门/CI**：（回填）。
+> **2026-12-27 01:1x D249**：B9-R8 收口 8/40（`7910c7d4`/回填 `e14aa219`；门 773.0s/1869；CI `51977521469` success；borrow 137；verify `1711b54c` 38/38；P33h `a3b1eb37`；RB4 动态下标 FP 收口；无新 IR）；D13 字段读下标 FP→B9-R9+；R7 RB4 探针更正；B9-R9 WIP；v55 不变；不预判 v56。
