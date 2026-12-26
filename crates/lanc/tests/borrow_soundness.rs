@@ -7033,3 +7033,100 @@ fn ref_field_assign_mut_allowed() {
         &mka("    a[0].r = &mut q\n    return a[0].r.b\n"),
     );
 }
+
+// ---------------------------------------------------------------- B9-R5：共享引用屏障（⚠ 新 P0 候选 IR-81：经共享引用调 `&mut self`/写 `&mut` 字段；+ `&mut &W`/不可变 Vec）
+/// B9-R5（B9 第五轮；**⚠ 新 P0 候选 IR-81**；基线 B9-R4 `22bf0702`；rustc 1.100.1 对照）：**经共享引用调 `&mut self`
+/// 方法 / 写 `&mut` 字段仍可变更**——`let s: &W = &w; s.r.bump(1)`（`s.r` 类型已是 `&mut Pair`，旧 `recv_ty ==
+/// m.recv_ty` 直接跳过接收者检查 → 允 = **FN**；Rust E0596）；同类：`rr: &mut &W; rr.r.bump(1)`（E0596）、
+/// `vr: &Vec<W>; vr[0].r.bump(1)`（E0596）、`sr: &mut &W; sr.r.a = 9`（E0594；旧 `place_mutability` 落到 Local
+/// `&mut` → 允 = **FN**；Rust 拒）、`fn f(s: &W) { s.r.bump(1) }`（E0596）、`fn f(v: Vec<W>) { v[0].r.bump(1) }`
+/// （E0596：需 `mut v`）；Rust 全拒，旧 Man 允。
+/// 修（`crates/l-hir/src/check.rs`）：新增 `type_behind_shared`（类型链 `&`/`&mut`/`Box` 含共享引用）、
+/// `behind_shared_ref`（共享引用屏障，不含 Vec mut 要求）、`vec_index_immutable`（接收者链经不可写 Vec 下标）；
+/// 方法接收者 `&mut self`：`behind_shared_ref(recv)` → 拒「不能通过 &T 调用 &mut self 方法」；`vec_index_immutable`
+/// → 拒「要求接收者可写（let mut）」；`place_mutability` Field/Index：base 为 `&mut T` 且 `behind_shared_ref(base)`
+/// → 拒「不能通过 &T 写」；Vec 下标屏障仍落回递归判 mut v。
+/// 保持允（rustc 允）：D2 `m: &mut W; m.r.bump`；D3 `t.0.r.a = 9`（元组）；D4 `a[0].r.a += 1`（数组）；E4
+/// `mr: &mut Vec<W>; mr[0].r.bump`；E5 `mut v; v[0].r.bump`；E6 `a[0].r.bump`；E7 `t.0.r.bump`；E8 `r: &mut Pair;
+/// r.bump`；F3/F4/F5 数组/元组/结构体参数方法；B9-R4 A1–A6/B3/B5/B6/B8/B10 回归（w.r.a=9、不可变数组 a[0].r.a=9、
+/// mut v[0].r.a=9 等）。
+/// 保持拒（rustc 拒）：B1 `s.r.a=9`；B2 `w.r=&mut q`；C2 `a[0].r=&mut q`；E11 `let r:&mut Pair = s.r`（不能复制）。
+/// 边界：共享引用（含 `&mut &W` 内层 `&W`、`&Vec`、不可写 Vec 下标的 `&mut self`）→ 拒；`&mut W`/owned/数组/元组
+/// 经 `&mut` 字段 → 允；array X3/X4 仍 FP→B9-R6+；Vec X3/X4 非 FP；IR-78/79/80 CLOSED_BY_REVIEW（不重开）。
+#[test]
+fn shared_ref_mut_field_method_fp_closed() {
+    let rej = |name: &str, src: &str, code: &str| {
+        let s = format!("{HEADER}\n{src}");
+        let (ok, err) = check(name, &s);
+        assert!(!ok, "[{name}] 应被拒绝：\n{s}");
+        assert!(err.contains(code), "[{name}] 应含 {code}：{err}");
+    };
+    let acc = |name: &str, src: &str| {
+        let s = format!("{HEADER}\n{src}");
+        let (ok, err) = check(name, &s);
+        assert!(ok, "[{name}] 不应被拒绝：{err}\n{s}");
+    };
+    let st = "struct P95 {\n    a: i64,\n    b: i64\n}\nimpl P95 {\n    fn bump(&mut self, k: i64) i64 {\n        self.a += k\n        return self.a\n    }\n}\nstruct W95 {\n    r: &mut P95,\n    s: &mut P95\n}\n";
+    let mk = |body: &str| {
+        format!("{st}fn main() i64 {{\n    let mut p: P95 = P95(1i64, 2i64)\n    let mut q: P95 = P95(3i64, 4i64)\n    let w: W95 = W95(&mut p, &mut q)\n{body}}}\n")
+    };
+    let mka = |body: &str| {
+        format!("{st}fn main() i64 {{\n    let mut p: P95 = P95(1i64, 2i64)\n    let mut q: P95 = P95(3i64, 4i64)\n    let a: [W95; 1] = [W95(&mut p, &mut q)]\n{body}}}\n")
+    };
+    let mkt = |body: &str| {
+        format!("{st}fn main() i64 {{\n    let mut p: P95 = P95(1i64, 2i64)\n    let mut q: P95 = P95(3i64, 4i64)\n    let t: (W95, i64) = (W95(&mut p, &mut q), 5i64)\n{body}}}\n")
+    };
+    let mkv = |body: &str| {
+        format!("{st}fn main() i64 {{\n    let mut p: P95 = P95(1i64, 2i64)\n    let mut q: P95 = P95(3i64, 4i64)\n    let mut v: Vec<W95> = vec_new()\n    vec_push(v, W95(&mut p, &mut q))\n{body}}}\n")
+    };
+    // 拒（FN 收口）：D1；E1；E3b；E2；E3；F1；F6
+    rej(
+        "b9r5_shared_struct_receiver_rejected",
+        &mk("    let s: &W95 = &w\n    let z: i64 = s.r.bump(1i64)\n    return z\n"),
+        "不能通过 `&T` 调用",
+    );
+    rej(
+        "b9r5_mutmut_shared_receiver_rejected",
+        &mk("    let rr: &mut &W95 = &mut &w\n    let z: i64 = rr.r.bump(1i64)\n    return z\n"),
+        "不能通过 `&T` 调用",
+    );
+    rej(
+        "b9r5_shared_vec_receiver_rejected",
+        &mkv("    let vr: &Vec<W95> = &v\n    let z: i64 = vr[0].r.bump(1i64)\n    return z\n"),
+        "不能通过 `&T` 调用",
+    );
+    rej(
+        "b9r5_mutmut_shared_assign_rejected",
+        &mk("    let sr: &mut &W95 = &mut &w\n    sr.r.a = 9i64\n    return sr.r.b\n"),
+        "不能通过 `&T` 写",
+    );
+    rej("b9r5_shared_param_method_rejected", &format!("{st}fn f(s: &W95) i64 {{\n    let z: i64 = s.r.bump(1i64)\n    return z\n}}\nfn main() i64 {{\n    let mut p: P95 = P95(1i64, 2i64)\n    let mut q: P95 = P95(3i64, 4i64)\n    let w: W95 = W95(&mut p, &mut q)\n    return f(&w)\n}}\n"), "不能通过 `&T` 调用");
+    rej("b9r5_immut_vec_param_method_rejected", &format!("{st}fn f(v: Vec<W95>) i64 {{\n    let z: i64 = v[0].r.bump(1i64)\n    return z\n}}\nfn main() i64 {{\n    let mut p: P95 = P95(1i64, 2i64)\n    let mut q: P95 = P95(3i64, 4i64)\n    let mut v: Vec<W95> = vec_new()\n    vec_push(v, W95(&mut p, &mut q))\n    return f(v)\n}}\n"), "要求接收者可写");
+    // 允（rustc 允）：D2；D3；D4；E4；E5；E6；E7；E8
+    acc("b9r5_mut_ref_struct_receiver_allowed", &mk("    let m: &mut W95 = &mut W95(&mut p, &mut q)\n    let z: i64 = m.r.bump(1i64)\n    return z\n"));
+    acc(
+        "b9r5_tuple_field_assign_allowed",
+        &mkt("    t.0.r.a = 9i64\n    return t.0.r.b\n"),
+    );
+    acc(
+        "b9r5_array_elem_compound_assign_allowed",
+        &mka("    a[0].r.a += 1i64\n    return a[0].r.b\n"),
+    );
+    acc("b9r5_mutref_vec_receiver_allowed", &mkv("    let mr: &mut Vec<W95> = &mut v\n    let z: i64 = mr[0].r.bump(1i64)\n    return z\n"));
+    acc(
+        "b9r5_mut_vec_receiver_allowed",
+        &mkv("    let z: i64 = v[0].r.bump(1i64)\n    return z\n"),
+    );
+    acc(
+        "b9r5_array_elem_receiver_allowed",
+        &mka("    let z: i64 = a[0].r.bump(1i64)\n    return z\n"),
+    );
+    acc(
+        "b9r5_tuple_elem_receiver_allowed",
+        &mkt("    let z: i64 = t.0.r.bump(1i64)\n    return z\n"),
+    );
+    acc(
+        "b9r5_mut_ref_pair_receiver_allowed",
+        &mk("    let r: &mut P95 = &mut p\n    let z: i64 = r.bump(1i64)\n    return z\n"),
+    );
+}

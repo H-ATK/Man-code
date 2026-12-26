@@ -5563,18 +5563,24 @@ impl Checker<'_> {
                 // B5-R2（GAP-03）：沿 `Ref`/`Box` 接收者链检查**任意层**共享 `&T`——旧只看最外层，
                 // 嵌套 `&mut &T`/`&mut &mut &T` 会漏判“经共享引用调 `&mut self`”。链上全为可变引用（或
                 // Box）时再按地点可写性判定（`&mut &mut C` 非 `let mut` 局部：经 `&mut` 写允许 → Yes）。
-                if receiver == HirReceiver::RefMut && recv_ty != m.recv_ty {
-                    let mut shared_ref = false;
-                    let mut chain_ty = recv_ty;
-                    loop {
-                        match self.types.data(chain_ty).clone() {
-                            l_types::TyData::Ref { mutable: false, .. } => {
-                                shared_ref = true;
-                                break;
+                // B9-R5：接收者表达式位于**共享引用**之后（`let s: &W = &w; s.r.bump(1)`——`s.r` 类型已是
+                // `&mut Pair`，旧 `recv_ty == m.recv_ty` 直接跳过检查 → 允 = FN；Rust E0596）→ 一律拒；即使
+                // recv 类型已是 `&mut T`。`w.r.bump`（w owned）/`m.r.bump`（m:&mut W）/`v[0].r.bump`（mut v）/
+                // 数组 `a[0].r.bump` 不在共享引用之后 → 仍允。
+                if receiver == HirReceiver::RefMut {
+                    let mut shared_ref = self.behind_shared_ref(recv);
+                    if !shared_ref && recv_ty != m.recv_ty {
+                        let mut chain_ty = recv_ty;
+                        loop {
+                            match self.types.data(chain_ty).clone() {
+                                l_types::TyData::Ref { mutable: false, .. } => {
+                                    shared_ref = true;
+                                    break;
+                                }
+                                l_types::TyData::Ref { inner, .. } => chain_ty = inner,
+                                l_types::TyData::Box(inner) => chain_ty = inner,
+                                _ => break,
                             }
-                            l_types::TyData::Ref { inner, .. } => chain_ty = inner,
-                            l_types::TyData::Box(inner) => chain_ty = inner,
-                            _ => break,
                         }
                     }
                     if shared_ref {
@@ -5586,7 +5592,10 @@ impl Checker<'_> {
                             )
                             .with_help("需要 `&mut T` 接收者（可变地点或 `&mut` 引用）"),
                         );
-                    } else if !matches!(self.place_mutability(recv), PlaceMut::Yes) {
+                    } else if self.vec_index_immutable(recv)
+                        || (recv_ty != m.recv_ty
+                            && !matches!(self.place_mutability(recv), PlaceMut::Yes))
+                    {
                         self.diags.push(
                             Diagnostic::error(
                                 codes::TYPE_MISMATCH,
@@ -8147,38 +8156,77 @@ impl Checker<'_> {
     /// B9-R4：表达式是否位于**共享引用**之后（`s: &W` → `s.r.a` 不可写，Rust E0594；`w: W`/`r: &mut W`
     /// → `w.r.a` 可写）。用于 `&mut` 引用字段自动解引用的写权限判定：`w.r.a = 9` 只需可读 `w.r`（&mut 字段），
     /// 不要求 `let mut w`；`s.r.a = 9`（s: &W）仍拒。`Index` 保守视为共享屏障（`v[0].r.a` 仍要求 mut v）。
-    fn behind_shared(&self, expr: &HirExpr) -> bool {
+    /// B9-R5：类型链（`&`/`&mut`/`Box`）中是否含**共享引用** `&T`——`&mut &W` 的 `rr.r.a`/`rr.r.bump()`
+    /// 仍位于共享引用之后（Rust E0594/E0596）；`&mut W` 只有可变引用 → false。
+    fn type_behind_shared(&self, ty: Option<l_types::TyId>) -> bool {
+        let mut cur = ty;
+        while let Some(t) = cur {
+            match self.types.data(t) {
+                TyData::Ref { mutable: false, .. } => return true,
+                TyData::Ref { inner, .. } | TyData::Box(inner) => cur = Some(*inner),
+                _ => return false,
+            }
+        }
+        false
+    }
+
+    /// 共享引用屏障（不含 Vec 下标的 mut 要求）：`s:&W` 的 `s.r`、`rr:&mut &W` 的 `rr.r`、`vr:&Vec<W>` 的
+    /// `vr[0].r` → true；`w`/`m:&mut W`/`v:Vec<W>`（可写）→ false。
+    fn behind_shared_ref(&self, expr: &HirExpr) -> bool {
         match &expr.kind {
-            HirExprKind::Local(_) => matches!(
-                expr.ty.map(|t| self.types.data(t)),
-                Some(TyData::Ref { mutable: false, .. })
-            ),
+            HirExprKind::Local(_) => self.type_behind_shared(expr.ty),
             HirExprKind::Field { base, .. } => {
-                self.behind_shared(base)
-                    || matches!(
-                        base.ty.map(|t| self.types.data(t)),
-                        Some(TyData::Ref { mutable: false, .. })
-                    )
+                self.behind_shared_ref(base) || self.type_behind_shared(base.ty)
             }
             HirExprKind::Unary {
                 op: UnOp::Deref,
                 expr: inner,
-            } => {
-                self.behind_shared(inner)
-                    || matches!(
-                        inner.ty.map(|t| self.types.data(t)),
-                        Some(TyData::Ref { mutable: false, .. })
-                    )
+            } => self.behind_shared_ref(inner) || self.type_behind_shared(inner.ty),
+            HirExprKind::Index { base, .. } => {
+                self.behind_shared_ref(base) || self.type_behind_shared(base.ty)
             }
-            // B9-R4：数组下标是 place 访问（不要求 mut 数组）→ `a[0].r.a = 9` 可写（Rust 允）；Vec 下标共享访问
-            // 视为屏障（`v[0].r.a` 仍要求 mut v 并经 IndexMut；`&Vec`/`&mut Vec` 依 base 判定）。
+            _ => false,
+        }
+    }
+
+    fn behind_shared(&self, expr: &HirExpr) -> bool {
+        match &expr.kind {
+            HirExprKind::Local(_) => self.type_behind_shared(expr.ty),
+            HirExprKind::Field { base, .. } => {
+                self.behind_shared(base) || self.type_behind_shared(base.ty)
+            }
+            HirExprKind::Unary {
+                op: UnOp::Deref,
+                expr: inner,
+            } => self.behind_shared(inner) || self.type_behind_shared(inner.ty),
+            // B9-R4：Vec 下标共享访问视为屏障（`v[0].r.a` 仍要求 mut v 并经 IndexMut；`&Vec`/`&mut Vec` 依
+            // base 判定）；数组下标是 place 不视为屏障（B9-R4）。
             HirExprKind::Index { base, .. } => {
                 self.behind_shared(base)
-                    || matches!(
-                        base.ty.map(|t| self.types.data(t)),
-                        Some(TyData::Ref { mutable: false, .. })
-                    )
+                    || self.type_behind_shared(base.ty)
                     || matches!(base.ty.map(|t| self.types.data(t)), Some(TyData::Vec(_)))
+            }
+            _ => false,
+        }
+    }
+
+    /// B9-R5：接收者地点链是否经**不可写 Vec 下标**（`fn f(v: Vec<W>) { v[0].r.bump(1) }`——Rust E0596：
+    /// 需 `mut v` / `&mut Vec`）；数组下标（place）不要求 mut。`v` 可写 / `mr: &mut Vec` / `a[0].r` → false。
+    fn vec_index_immutable(&self, expr: &HirExpr) -> bool {
+        match &expr.kind {
+            HirExprKind::Field { base, .. } => self.vec_index_immutable(base),
+            HirExprKind::Unary {
+                op: UnOp::Deref,
+                expr: inner,
+            } => self.vec_index_immutable(inner),
+            HirExprKind::Index { base, .. } => {
+                if matches!(base.ty.map(|t| self.types.data(t)), Some(TyData::Vec(_)))
+                    && !matches!(self.place_mutability(base), PlaceMut::Yes)
+                {
+                    true
+                } else {
+                    self.vec_index_immutable(base)
+                }
             }
             _ => false,
         }
@@ -8253,8 +8301,15 @@ impl Checker<'_> {
                 //（`w` 不必 `let mut`；Rust 允）；`s.r.a = 9`（s: &W）在共享引用之后 → 仍拒（Rust E0594）。
                 if let Some(bt) = base.ty.map(|t| self.types.data(t)) {
                     match bt {
-                        TyData::Ref { mutable: true, .. } if !self.behind_shared(base) => {
-                            return PlaceMut::Yes;
+                        TyData::Ref { mutable: true, .. } => {
+                            // B9-R5：`&mut &W`/`&mut &Vec` 链内含共享引用（`sr.r.a = 9`；Rust E0594）→ 拒；
+                            // Vec 下标屏障（`v[0].r.a` 需 mut v）→ 落到递归按 mut v 判；其余 → 可写。
+                            if self.behind_shared_ref(base) {
+                                return PlaceMut::No("不能通过 `&T` 写".to_string());
+                            }
+                            if !self.behind_shared(base) {
+                                return PlaceMut::Yes;
+                            }
                         }
                         TyData::Ref { mutable: false, .. } => {
                             return PlaceMut::No("不能通过 `&T` 写".to_string());
