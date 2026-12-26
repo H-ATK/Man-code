@@ -1,0 +1,28 @@
+{
+  "schema": "man-portable-d180-old-code-contrast/v1",
+  "tool": "dist/windows/install-upgrade-smoke.ps1 -InstallSrc <old install.ps1>",
+  "task": "task-88 D180 portable zip (F2P contrast)",
+  "date": "2026-12-26",
+  "old_installer": {
+    "blob": "13cd563da36e50905ddd714ff388c91e2b7b2a20058e167f06733ef64b2da3b5",
+    "source_commit": "0b2b508c (B8 R22; parent of task-88 commit; D180 unchanged)",
+    "last_change_commit": "b1d569b8 (2026-12-22, pre-D180)",
+    "path": "dist/windows/install.ps1"
+  },
+  "pass": 58,
+  "fail": 99,
+  "result": "SOME FAILED (expected F2P)",
+  "why_f2p": [
+    "old installer default update on existing install refuses: 'already exists (use -Force to upgrade, -Uninstall to remove)' (D180 default update expected)",
+    "old installer has no -Update parameter",
+    "old -Force path has no D180 markers/order and no 'old install cleared before new install' verification",
+    "old installer does not abort/restore on old-uninstall residual (no 'old install was not fully removed'); default update refused before old-uninstall injection",
+    "old -Force rollback/PATH behavior differs from D180 expectations"
+  ],
+  "new_code": {
+    "smoke": "new-code.log.txt: 157 PASS / 0 FAIL (ALL PASS)",
+    "install_smoke": "install-smoke.log.txt: 25 PASS / 0 FAIL (ALL PASS)",
+    "install_snapshot": "install-snapshot.log.txt: 19 PASS / 0 FAIL (ALL PASS; extra regression)"
+  },
+  "notes": "TEMP fixtures only; not a clean VM; GAP-35 OPEN; no supported/accepted claim"
+}

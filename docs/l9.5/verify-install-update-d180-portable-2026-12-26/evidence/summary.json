@@ -1,0 +1,26 @@
+﻿{
+    "schema":  "man-portable-d180-update-smoke/v1",
+    "tool":  "dist/windows/install-upgrade-smoke.ps1",
+    "task":  "task-88 D180 portable zip",
+    "started":  "2026-12-26T17:52:42.7390335+08:00",
+    "install_src":  "C:\\Users\\20823\\Desktop\\Man语言开发\\dist\\windows\\install.ps1",
+    "steps":  [
+                  "1. fresh install A (v9.9.8) with -ModifyPath",
+                  "2. D180 default update A-\u003eB (no -Force/-ModifyPath): old uninstall first, verify cleared, install B",
+                  "3. D180 -Update downgrade B-\u003eA (explicit entry; no -ModifyPath)",
+                  "3b. D180 -Force compatibility update A-\u003eB",
+                  "3c. D180 default downgrade B-\u003eA (back to A for fault-injection steps)",
+                  "4. fail-closed preflight under default D180 update: existing A untouched",
+                  "4f. -Update on fresh prefix refused; no-manifest existing refused",
+                  "4g. corrupt installed manifest: uninstall + default update refuse; A intact",
+                  "4h. old-uninstall failure injection (old listed file is a non-empty dir): abort + restore A, no B",
+                  "4i. mid-copy failure after old uninstall -\u003e rollback restores A",
+                  "4j. rollback PATH hygiene: old install without PATH; failed -ModifyPath update does not leak PATH",
+                  "5. uninstall after rollback (data kept, PATH restored)",
+                  "6. recovery: reinstall A, uninstall again, idempotent"
+              ],
+    "pass":  157,
+    "fail":  0,
+    "result":  "ALL PASS",
+    "notes":  "TEMP fixtures only; not a clean VM; GAP-35 OPEN; no supported/accepted claim"
+}

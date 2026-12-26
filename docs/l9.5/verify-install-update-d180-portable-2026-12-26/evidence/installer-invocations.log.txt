@@ -1,0 +1,166 @@
+﻿### 17:52:45 exit=0 prefix=C:\Users\20823\AppData\Local\Temp\d180-portable-0fa91129\prefix args=-NoProfile -ExecutionPolicy Bypass -File C:\Users\20823\AppData\Local\Temp\d180-portable-0fa91129\stageA\install.ps1 -Prefix C:\Users\20823\AppData\Local\Temp\d180-portable-0fa91129\prefix -ModifyPath
+package preflight ok: version=9.9.8 files=8 sha256+PE verified
+installed:
+  C:\Users\20823\AppData\Local\Temp\d180-portable-0fa91129\prefix\bin\lanc.exe
+  C:\Users\20823\AppData\Local\Temp\d180-portable-0fa91129\prefix\install-manifest.json
+PATH: added C:\Users\20823\AppData\Local\Temp\d180-portable-0fa91129\prefix\bin to the user PATH -- open a new shell.
+
+then:  lanc doctor
+
+
+### 17:52:47 exit=0 prefix=C:\Users\20823\AppData\Local\Temp\d180-portable-0fa91129\prefix args=-NoProfile -ExecutionPolicy Bypass -File C:\Users\20823\AppData\Local\Temp\d180-portable-0fa91129\stageB\install.ps1 -Prefix C:\Users\20823\AppData\Local\Temp\d180-portable-0fa91129\prefix
+package preflight ok: version=9.9.9 files=9 sha256+PE verified
+update: backed up previous install (9 files) to C:\Users\20823\AppData\Local\Temp\man-upgrade-backup-a536c74f
+update: uninstalling the old version first (D180)
+update: old install uninstalled and verified cleared; installing the new version
+update: preserved previous -ModifyPath entry: C:\Users\20823\AppData\Local\Temp\d180-portable-0fa91129\prefix\bin
+update: previous version uninstalled and verified cleared before installing this version (D180).
+installed:
+  C:\Users\20823\AppData\Local\Temp\d180-portable-0fa91129\prefix\bin\lanc.exe
+  C:\Users\20823\AppData\Local\Temp\d180-portable-0fa91129\prefix\install-manifest.json
+
+then:  lanc doctor
+
+
+### 17:52:49 exit=0 prefix=C:\Users\20823\AppData\Local\Temp\d180-portable-0fa91129\prefix args=-NoProfile -ExecutionPolicy Bypass -File C:\Users\20823\AppData\Local\Temp\d180-portable-0fa91129\stageA\install.ps1 -Prefix C:\Users\20823\AppData\Local\Temp\d180-portable-0fa91129\prefix -Update
+package preflight ok: version=9.9.8 files=8 sha256+PE verified
+update: backed up previous install (10 files) to C:\Users\20823\AppData\Local\Temp\man-upgrade-backup-6f78f7a4
+update: uninstalling the old version first (D180)
+update: old install uninstalled and verified cleared; installing the new version
+update: preserved previous -ModifyPath entry: C:\Users\20823\AppData\Local\Temp\d180-portable-0fa91129\prefix\bin
+update: previous version uninstalled and verified cleared before installing this version (D180).
+installed:
+  C:\Users\20823\AppData\Local\Temp\d180-portable-0fa91129\prefix\bin\lanc.exe
+  C:\Users\20823\AppData\Local\Temp\d180-portable-0fa91129\prefix\install-manifest.json
+
+then:  lanc doctor
+
+
+### 17:52:51 exit=0 prefix=C:\Users\20823\AppData\Local\Temp\d180-portable-0fa91129\prefix args=-NoProfile -ExecutionPolicy Bypass -File C:\Users\20823\AppData\Local\Temp\d180-portable-0fa91129\stageB\install.ps1 -Prefix C:\Users\20823\AppData\Local\Temp\d180-portable-0fa91129\prefix -Force
+package preflight ok: version=9.9.9 files=9 sha256+PE verified
+update: backed up previous install (9 files) to C:\Users\20823\AppData\Local\Temp\man-upgrade-backup-561e6ad3
+update: uninstalling the old version first (D180)
+update: old install uninstalled and verified cleared; installing the new version
+update: preserved previous -ModifyPath entry: C:\Users\20823\AppData\Local\Temp\d180-portable-0fa91129\prefix\bin
+update: previous version uninstalled and verified cleared before installing this version (D180).
+installed:
+  C:\Users\20823\AppData\Local\Temp\d180-portable-0fa91129\prefix\bin\lanc.exe
+  C:\Users\20823\AppData\Local\Temp\d180-portable-0fa91129\prefix\install-manifest.json
+
+then:  lanc doctor
+
+
+### 17:52:53 exit=0 prefix=C:\Users\20823\AppData\Local\Temp\d180-portable-0fa91129\prefix args=-NoProfile -ExecutionPolicy Bypass -File C:\Users\20823\AppData\Local\Temp\d180-portable-0fa91129\stageA\install.ps1 -Prefix C:\Users\20823\AppData\Local\Temp\d180-portable-0fa91129\prefix
+package preflight ok: version=9.9.8 files=8 sha256+PE verified
+update: backed up previous install (10 files) to C:\Users\20823\AppData\Local\Temp\man-upgrade-backup-fb7aed2a
+update: uninstalling the old version first (D180)
+update: old install uninstalled and verified cleared; installing the new version
+update: preserved previous -ModifyPath entry: C:\Users\20823\AppData\Local\Temp\d180-portable-0fa91129\prefix\bin
+update: previous version uninstalled and verified cleared before installing this version (D180).
+installed:
+  C:\Users\20823\AppData\Local\Temp\d180-portable-0fa91129\prefix\bin\lanc.exe
+  C:\Users\20823\AppData\Local\Temp\d180-portable-0fa91129\prefix\install-manifest.json
+
+then:  lanc doctor
+
+
+### 17:52:55 exit=1 prefix=C:\Users\20823\AppData\Local\Temp\d180-portable-0fa91129\prefix args=-NoProfile -ExecutionPolicy Bypass -File C:\Users\20823\AppData\Local\Temp\d180-portable-0fa91129\stageC\install.ps1 -Prefix C:\Users\20823\AppData\Local\Temp\d180-portable-0fa91129\prefix
+error: package file corrupted (sha256 mismatch): bin/lanc.exe -- refusing to install (existing install untouched)
+
+
+### 17:52:58 exit=1 prefix=C:\Users\20823\AppData\Local\Temp\d180-portable-0fa91129\prefix args=-NoProfile -ExecutionPolicy Bypass -File C:\Users\20823\AppData\Local\Temp\d180-portable-0fa91129\stageD\install.ps1 -Prefix C:\Users\20823\AppData\Local\Temp\d180-portable-0fa91129\prefix
+error: bin/lanc.exe is not a PE executable (missing MZ header) -- package is corrupt; refusing to install (existing install untouched)
+
+
+### 17:53:00 exit=1 prefix=C:\Users\20823\AppData\Local\Temp\d180-portable-0fa91129\prefix args=-NoProfile -ExecutionPolicy Bypass -File C:\Users\20823\AppData\Local\Temp\d180-portable-0fa91129\stageE\install.ps1 -Prefix C:\Users\20823\AppData\Local\Temp\d180-portable-0fa91129\prefix
+error: manifest.json is not valid JSON -- package is corrupt; refusing to install (existing install untouched)
+
+
+### 17:53:02 exit=1 prefix=C:\Users\20823\AppData\Local\Temp\d180-portable-0fa91129\prefix args=-NoProfile -ExecutionPolicy Bypass -File C:\Users\20823\AppData\Local\Temp\d180-portable-0fa91129\stageF\install.ps1 -Prefix C:\Users\20823\AppData\Local\Temp\d180-portable-0fa91129\prefix
+error: package file missing: sub/ghost.txt -- refusing to install (existing install untouched)
+
+
+### 17:53:04 exit=1 prefix=C:\Users\20823\AppData\Local\Temp\d180-portable-0fa91129\prefix args=-NoProfile -ExecutionPolicy Bypass -File C:\Users\20823\AppData\Local\Temp\d180-portable-0fa91129\stageG\install.ps1 -Prefix C:\Users\20823\AppData\Local\Temp\d180-portable-0fa91129\prefix
+error: manifest.json entry escapes the package dir: ../evil.txt -- refusing to install (existing install untouched)
+
+
+### 17:53:06 exit=1 prefix=C:\Users\20823\AppData\Local\Temp\d180-portable-0fa91129\fresh-update-prefix args=-NoProfile -ExecutionPolicy Bypass -File C:\Users\20823\AppData\Local\Temp\d180-portable-0fa91129\stageB\install.ps1 -Prefix C:\Users\20823\AppData\Local\Temp\d180-portable-0fa91129\fresh-update-prefix -Update
+package preflight ok: version=9.9.9 files=9 sha256+PE verified
+error: -Update: no existing install at C:\Users\20823\AppData\Local\Temp\d180-portable-0fa91129\fresh-update-prefix to update (run without -Update for a fresh install)
+
+
+### 17:53:08 exit=1 prefix=C:\Users\20823\AppData\Local\Temp\d180-portable-0fa91129\prefix args=-NoProfile -ExecutionPolicy Bypass -File C:\Users\20823\AppData\Local\Temp\d180-portable-0fa91129\stageB\install.ps1 -Prefix C:\Users\20823\AppData\Local\Temp\d180-portable-0fa91129\prefix
+package preflight ok: version=9.9.9 files=9 sha256+PE verified
+error: existing install has no install-manifest.json; refusing to guess (not treated as a valid old version). Remove manually: C:\Users\20823\AppData\Local\Temp\d180-portable-0fa91129\prefix
+
+
+### 17:53:10 exit=1 prefix=C:\Users\20823\AppData\Local\Temp\d180-portable-0fa91129\prefix args=-NoProfile -ExecutionPolicy Bypass -File C:\Users\20823\AppData\Local\Temp\d180-portable-0fa91129\stageA\install.ps1 -Prefix C:\Users\20823\AppData\Local\Temp\d180-portable-0fa91129\prefix -Uninstall
+error: C:\Users\20823\AppData\Local\Temp\d180-portable-0fa91129\prefix\install-manifest.json is corrupt or not a Man install manifest (schema=1 / product=man-lang / files expected); refusing to guess or delete anything. Remove manually: C:\Users\20823\AppData\Local\Temp\d180-portable-0fa91129\prefix
+
+
+### 17:53:12 exit=1 prefix=C:\Users\20823\AppData\Local\Temp\d180-portable-0fa91129\prefix args=-NoProfile -ExecutionPolicy Bypass -File C:\Users\20823\AppData\Local\Temp\d180-portable-0fa91129\stageB\install.ps1 -Prefix C:\Users\20823\AppData\Local\Temp\d180-portable-0fa91129\prefix
+package preflight ok: version=9.9.9 files=9 sha256+PE verified
+error: C:\Users\20823\AppData\Local\Temp\d180-portable-0fa91129\prefix\install-manifest.json is corrupt or not a Man install manifest (schema=1 / product=man-lang / files expected); refusing to guess or delete anything. Remove manually: C:\Users\20823\AppData\Local\Temp\d180-portable-0fa91129\prefix
+
+
+### 17:53:14 exit=1 prefix=C:\Users\20823\AppData\Local\Temp\d180-portable-0fa91129\prefix args=-NoProfile -ExecutionPolicy Bypass -File C:\Users\20823\AppData\Local\Temp\d180-portable-0fa91129\stageB\install.ps1 -Prefix C:\Users\20823\AppData\Local\Temp\d180-portable-0fa91129\prefix
+package preflight ok: version=9.9.9 files=9 sha256+PE verified
+update: backed up previous install (8 files) to C:\Users\20823\AppData\Local\Temp\man-upgrade-backup-3a943850
+update: uninstalling the old version first (D180)
+warning: could not remove: C:\Users\20823\AppData\Local\Temp\d180-portable-0fa91129\prefix\A-only.txt
+upgrade failed: old install was not fully removed: A-only.txt; refusing to install the new version
+rolling back to the previous install...
+error: upgrade failed: old install was not fully removed: A-only.txt; refusing to install the new version; previous install restored (v9.9.8).
+
+
+### 17:53:16 exit=1 prefix=C:\Users\20823\AppData\Local\Temp\d180-portable-0fa91129\prefix args=-NoProfile -ExecutionPolicy Bypass -File C:\Users\20823\AppData\Local\Temp\d180-portable-0fa91129\stageB\install.ps1 -Prefix C:\Users\20823\AppData\Local\Temp\d180-portable-0fa91129\prefix
+package preflight ok: version=9.9.9 files=9 sha256+PE verified
+update: backed up previous install (9 files) to C:\Users\20823\AppData\Local\Temp\man-upgrade-backup-5d3f6335
+update: uninstalling the old version first (D180)
+update: old install uninstalled and verified cleared; installing the new version
+upgrade failed: You cannot call a method on a null-valued expression.
+rolling back to the previous install...
+error: upgrade failed: You cannot call a method on a null-valued expression.; previous install restored (v9.9.8).
+
+
+### 17:53:18 exit=0 prefix=C:\Users\20823\AppData\Local\Temp\d180-portable-0fa91129\prefix2 args=-NoProfile -ExecutionPolicy Bypass -File C:\Users\20823\AppData\Local\Temp\d180-portable-0fa91129\stageA\install.ps1 -Prefix C:\Users\20823\AppData\Local\Temp\d180-portable-0fa91129\prefix2
+package preflight ok: version=9.9.8 files=8 sha256+PE verified
+installed:
+  C:\Users\20823\AppData\Local\Temp\d180-portable-0fa91129\prefix2\bin\lanc.exe
+  C:\Users\20823\AppData\Local\Temp\d180-portable-0fa91129\prefix2\install-manifest.json
+
+then:  lanc doctor
+
+
+### 17:53:21 exit=1 prefix=C:\Users\20823\AppData\Local\Temp\d180-portable-0fa91129\prefix2 args=-NoProfile -ExecutionPolicy Bypass -File C:\Users\20823\AppData\Local\Temp\d180-portable-0fa91129\stageB\install.ps1 -Prefix C:\Users\20823\AppData\Local\Temp\d180-portable-0fa91129\prefix2 -ModifyPath
+package preflight ok: version=9.9.9 files=9 sha256+PE verified
+update: backed up previous install (9 files) to C:\Users\20823\AppData\Local\Temp\man-upgrade-backup-e6879402
+update: uninstalling the old version first (D180)
+update: old install uninstalled and verified cleared; installing the new version
+upgrade failed: You cannot call a method on a null-valued expression.
+rolling back to the previous install...
+error: upgrade failed: You cannot call a method on a null-valued expression.; previous install restored (v9.9.8).
+
+
+### 17:53:23 exit=0 prefix=C:\Users\20823\AppData\Local\Temp\d180-portable-0fa91129\prefix args=-NoProfile -ExecutionPolicy Bypass -File C:\Users\20823\AppData\Local\Temp\d180-portable-0fa91129\stageA\install.ps1 -Prefix C:\Users\20823\AppData\Local\Temp\d180-portable-0fa91129\prefix -Uninstall
+uninstalled: files listed in C:\Users\20823\AppData\Local\Temp\d180-portable-0fa91129\prefix\install-manifest.json are gone (user files kept).
+
+
+### 17:53:25 exit=0 prefix=C:\Users\20823\AppData\Local\Temp\d180-portable-0fa91129\prefix args=-NoProfile -ExecutionPolicy Bypass -File C:\Users\20823\AppData\Local\Temp\d180-portable-0fa91129\stageA\install.ps1 -Prefix C:\Users\20823\AppData\Local\Temp\d180-portable-0fa91129\prefix -ModifyPath
+package preflight ok: version=9.9.8 files=8 sha256+PE verified
+installed:
+  C:\Users\20823\AppData\Local\Temp\d180-portable-0fa91129\prefix\bin\lanc.exe
+  C:\Users\20823\AppData\Local\Temp\d180-portable-0fa91129\prefix\install-manifest.json
+PATH: added C:\Users\20823\AppData\Local\Temp\d180-portable-0fa91129\prefix\bin to the user PATH -- open a new shell.
+
+then:  lanc doctor
+
+
+### 17:53:27 exit=0 prefix=C:\Users\20823\AppData\Local\Temp\d180-portable-0fa91129\prefix args=-NoProfile -ExecutionPolicy Bypass -File C:\Users\20823\AppData\Local\Temp\d180-portable-0fa91129\stageA\install.ps1 -Prefix C:\Users\20823\AppData\Local\Temp\d180-portable-0fa91129\prefix -Uninstall
+uninstalled: files listed in C:\Users\20823\AppData\Local\Temp\d180-portable-0fa91129\prefix\install-manifest.json are gone (user files kept).
+
+
+### 17:53:30 exit=0 prefix=C:\Users\20823\AppData\Local\Temp\d180-portable-0fa91129\prefix args=-NoProfile -ExecutionPolicy Bypass -File C:\Users\20823\AppData\Local\Temp\d180-portable-0fa91129\stageA\install.ps1 -Prefix C:\Users\20823\AppData\Local\Temp\d180-portable-0fa91129\prefix -Uninstall
+nothing to uninstall
+
+

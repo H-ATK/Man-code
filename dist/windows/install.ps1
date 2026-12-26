@@ -8,8 +8,20 @@
 #
 # Usage:
 #   powershell -File install.ps1 [-Prefix <dir>] [-ModifyPath]
-#   powershell -File install.ps1 -Force          # upgrade (old manifest cleaned first)
+#   powershell -File install.ps1 -Update         # D180 explicit update (requires an old install)
+#   powershell -File install.ps1 -Force          # compatibility alias for update (same D180 flow)
 #   powershell -File install.ps1 -Uninstall
+#
+# D180 (spec ch.14 s3.9.10): update = uninstall the old version FIRST, verify the old install
+# items are cleared, then install the new version; in-place overwrite / old+new coexistence is
+# forbidden. A valid old install is one with install-manifest.json. When it exists, running a
+# new version's install.ps1 performs the update automatically (also via -Update / -Force
+# compatibility): validate incoming package -> back up old install -> old manifest uninstall ->
+# verify old manifest/files/bin/PATH cleared -> install new. If the old uninstall fails or is
+# incomplete, ABORT and restore the old install from the backup (no new version installed).
+# User files/projects are kept; the old -ModifyPath choice is preserved across an update.
+# A no-manifest/partial install is NOT treated as a valid old version (remove manually; see
+# -Uninstall pre-D61 guidance).
 #
 # Default prefix: %LOCALAPPDATA%\Man (per-user, no admin).
 # -ModifyPath appends <root>\bin to the USER PATH (HKCU\Environment) only.
@@ -17,6 +29,7 @@
 param(
     [string]$Prefix = (Join-Path $env:LOCALAPPDATA 'Man'),
     [switch]$Force,
+    [switch]$Update,
     [switch]$ModifyPath,
     [switch]$Uninstall
 )
@@ -200,6 +213,54 @@ function Uninstall-FromManifest([string]$ManifestFile) {
     }
 }
 
+function Test-PathEntryPresent([string]$Entry) {
+    if ([string]::IsNullOrWhiteSpace($Entry)) { return $false }
+    $current = Get-UserPathValue
+    if ($null -eq $current) { return $false }
+    foreach ($part in ($current -split ';')) {
+        if ($part -ne '' -and $part.TrimEnd('\') -ieq $Entry.TrimEnd('\')) { return $true }
+    }
+    return $false
+}
+
+# D180: remove only exact PATH entries recorded by the old manifest if the normal uninstall left
+# one behind (defensive second layer, same idea as the Inno update helper). Never touches other
+# entries. Verification below still fails if an old entry cannot be cleared.
+function Remove-OldPathResidue($OldManifest) {
+    foreach ($pe in @($OldManifest.path_entries)) {
+        if ($null -eq $pe) { continue }
+        if ($pe.scope -ne 'user' -or [string]::IsNullOrEmpty([string]$pe.value)) { continue }
+        if (Test-PathEntryPresent ([string]$pe.value)) {
+            $previousExisted = $true
+            if ($null -ne $pe.previous_existed) { $previousExisted = [bool]$pe.previous_existed }
+            Remove-PathEntry ([string]$pe.value) $previousExisted
+            Warn "removed residual old PATH entry: $($pe.value)"
+        }
+    }
+}
+
+# D180: confirm the old install items are cleared BEFORE installing the new version.
+# Returns a list of leftover items (empty = cleared). Checks: old install-manifest.json,
+# bin\lanc.exe, every old manifest-listed file path, and old user PATH entries.
+function Test-OldInstallCleared($OldManifest) {
+    $left = New-Object System.Collections.Generic.List[string]
+    if (Test-Path -LiteralPath $ManifestPath) { $left.Add('install-manifest.json') }
+    if (Test-Path -LiteralPath (Join-Path $BinDir 'lanc.exe')) { $left.Add('bin/lanc.exe') }
+    foreach ($of in @($OldManifest.files)) {
+        if ($null -eq $of) { continue }
+        $full = Resolve-InRoot ([string]$of.path)
+        if ($null -eq $full) { continue }
+        if (Test-Path -LiteralPath $full) { $left.Add([string]$of.path) }
+    }
+    foreach ($pe in @($OldManifest.path_entries)) {
+        if ($null -eq $pe) { continue }
+        if ($pe.scope -eq 'user' -and -not [string]::IsNullOrEmpty([string]$pe.value)) {
+            if (Test-PathEntryPresent ([string]$pe.value)) { $left.Add("PATH:$($pe.value)") }
+        }
+    }
+    return @($left)
+}
+
 if ($Uninstall) {
     if (-not (Test-Path -LiteralPath $ManifestPath)) {
         if (Test-Path -LiteralPath (Join-Path $BinDir 'lanc.exe')) {
@@ -290,21 +351,22 @@ $upgrade = $false
 $backupDir = ''
 $backupFiles = @()
 $oldManifestObj = $null
-if ((Test-Path -LiteralPath $ManifestPath) -or (Test-Path -LiteralPath (Join-Path $BinDir 'lanc.exe'))) {
-    if (-not $Force) {
-        Fail "$Root already exists (use -Force to upgrade, -Uninstall to remove)"
-    }
+$existing = (Test-Path -LiteralPath $ManifestPath) -or (Test-Path -LiteralPath (Join-Path $BinDir 'lanc.exe'))
+if ($existing) {
+    # D180: a valid old install (install-manifest.json present) is updated by uninstalling it
+    # first and verifying it is cleared. Default invocation, -Update and -Force all use this
+    # same D180 flow; no in-place overwrite fallback.
     if (-not (Test-Path -LiteralPath $ManifestPath)) {
-        Fail "existing install has no install-manifest.json; refusing to guess. Remove manually: $Root"
+        Fail "existing install has no install-manifest.json; refusing to guess (not treated as a valid old version). Remove manually: $Root"
     }
     $oldManifestObj = Read-InstalledManifest $ManifestPath
     if (-not (Test-InstalledManifestShape $oldManifestObj)) {
         Fail "$ManifestPath is corrupt or not a Man install manifest (schema=1 / product=man-lang / files expected); refusing to guess or delete anything. Remove manually: $Root"
     }
-    # F-02 (2026-12-22): transactional upgrade. Copy the old install (manifest + all listed
+    # F-02 (2026-12-22): transactional update. Copy the old install (manifest + all listed
     # files that still exist) to a temp backup BEFORE deleting anything. If removing the old
     # install or copying the new payload fails (disk full / permission / read-only / conflict /
-    # interrupt), roll back to the backup so a failed upgrade never leaves the user without the
+    # interrupt), roll back to the backup so a failed update never leaves the user without the
     # previous working version. (Hard power-loss is still not journaled -- see F-02 remainder.)
     $upgrade = $true
     $backupDir = Join-Path $env:TEMP ("man-upgrade-backup-" + [Guid]::NewGuid().ToString('N').Substring(0, 8))
@@ -328,7 +390,9 @@ if ((Test-Path -LiteralPath $ManifestPath) -or (Test-Path -LiteralPath (Join-Pat
             }
         }
     }
-    Write-Host "upgrade: backed up previous install ($($backupFiles.Count) files) to $backupDir"
+    Write-Host "update: backed up previous install ($($backupFiles.Count) files) to $backupDir"
+} elseif ($Update) {
+    Fail "-Update: no existing install at $Root to update (run without -Update for a fresh install)"
 }
 
 $version = [string]$pkg.version
@@ -372,13 +436,22 @@ function Add-File([string]$Source, [string]$Destination) {
     $script:installedDest[$Destination.ToLower()] = $true
 }
 
-$rootCreated = -not (Test-Path -LiteralPath $Root)
-
 $installErr = ''
+$rootCreated = $false
+$addedPathEntries = @()
 try {
     if ($upgrade) {
-        Write-Host "upgrade: removing the previous manifest-listed install"
+        Write-Host "update: uninstalling the old version first (D180)"
         Uninstall-FromManifest $ManifestPath
+        Remove-OldPathResidue $oldManifestObj
+        $resid = @(Test-OldInstallCleared $oldManifestObj)
+        if ($resid.Count -gt 0) {
+            throw "old install was not fully removed: $($resid -join ', '); refusing to install the new version"
+        }
+        $rootCreated = -not (Test-Path -LiteralPath $Root)
+        Write-Host "update: old install uninstalled and verified cleared; installing the new version"
+    } else {
+        $rootCreated = -not (Test-Path -LiteralPath $Root)
     }
 
     Ensure-Dir $Root
@@ -411,9 +484,24 @@ try {
     }
 
     $pathEntries = @()
+    # D180: an update preserves the old install's -ModifyPath choice when the new install is
+    # not invoked with -ModifyPath (installer config, not a user file). Explicit -ModifyPath
+    # records the current bin dir below; user files are never touched.
+    if ($upgrade -and -not $ModifyPath) {
+        foreach ($pe in @($oldManifestObj.path_entries)) {
+            if ($null -eq $pe) { continue }
+            if ($pe.scope -eq 'user' -and -not [string]::IsNullOrEmpty([string]$pe.value)) {
+                $was = Add-PathEntry ([string]$pe.value)
+                $pathEntries += [ordered]@{ scope = 'user'; value = [string]$pe.value; previous_existed = $was }
+                $addedPathEntries += @{ value = [string]$pe.value; previous_existed = $was }
+                Write-Host "update: preserved previous -ModifyPath entry: $($pe.value)"
+            }
+        }
+    }
     if ($ModifyPath) {
         $existed = Add-PathEntry $BinDir
-        $pathEntries = @([ordered]@{ scope = 'user'; value = $BinDir; previous_existed = $existed })
+        $pathEntries += [ordered]@{ scope = 'user'; value = $BinDir; previous_existed = $existed }
+        $addedPathEntries += @{ value = $BinDir; previous_existed = $existed }
     }
 
     $manifest = [ordered]@{
@@ -458,7 +546,11 @@ catch {
                 Copy-Item -LiteralPath (Join-Path (Join-Path $backupDir 'files') $relO) -Destination $dstO -Force -ErrorAction Stop
             }
             Copy-Item -LiteralPath (Join-Path $backupDir 'install-manifest.json') -Destination $ManifestPath -Force -ErrorAction Stop
-            # 4) restore the PATH entries the old install had added (idempotent; no duplicates)
+            # 4) remove PATH entries added by this failed attempt, then restore the old ones
+            foreach ($ae in @($addedPathEntries)) {
+                if ($null -eq $ae) { continue }
+                Remove-PathEntry ([string]$ae.value) ([bool]$ae.previous_existed)
+            }
             foreach ($pe in @($oldManifestObj.path_entries)) {
                 if ($null -eq $pe) { continue }
                 if ($pe.scope -eq 'user' -and -not [string]::IsNullOrEmpty([string]$pe.value)) { Add-PathEntry ([string]$pe.value) | Out-Null }
@@ -480,6 +572,9 @@ catch {
 
 if ($upgrade -and $backupDir) { Remove-Item -LiteralPath $backupDir -Recurse -Force -ErrorAction SilentlyContinue }
 
+if ($upgrade) {
+    Write-Host "update: previous version uninstalled and verified cleared before installing this version (D180)."
+}
 Write-Host "installed:"
 Write-Host "  $BinDir\lanc.exe"
 Write-Host "  $ManifestPath"
