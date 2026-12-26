@@ -4876,6 +4876,15 @@ fn check_fn(f: &MirFn, fns: &[MirFn], types: &TypeTable, diags: &mut Vec<Diagnos
                                         && !((facts[aid].kind == BorrowKind::Shared
                                             || facts[aid].soft_shared)
                                             && (new.kind == BorrowKind::Shared || new.soft_shared))
+                                        // B8-R17：方法接收者两阶段保留创建（`&mut s.a` 保留）期间，经 &mut
+                                        // 参数对**不相交字段**再借（`s.a.add_mut(&mut s.b)`；`&mut s.b`
+                                        // 路径 [b] 与保留事实 [a] disjoint）→ 不按「中间引用被借用」拒；
+                                        // 同字段 `&mut s.a`、整对象 `s.add_all(&mut s.b)` 仍拒（路径相交）。
+                                        && !(receiver_reserved.iter().any(|(tp, tmp, cp)| {
+                                            *tp <= (bi, si)
+                                                && (bi, si) < *cp
+                                                && facts[aid].holder == Some(*tmp)
+                                        }) && paths_disjoint(&new.path, &facts[aid].path))
                                 }) {
                                     record(
                                         &mut found,
@@ -7987,6 +7996,12 @@ fn collect_refs(rv: &Rvalue, out: &mut Vec<Borrow>, f: &MirFn) {
 fn collect_operand_refs(op: &Operand, out: &mut Vec<Borrow>, f: &MirFn) {
     let _ = (op, out, f);
     // v1：操作数本身不产生新借用（`&x` 已在 Rvalue::Ref 里处理）
+}
+
+/// B8-R17：两条投影路径是否互不相交（互不为前缀；`[a]` 与 `[b]` disjoint；`[]` 与 `[b]` 相交）。
+fn paths_disjoint(a: &[Segment], b: &[Segment]) -> bool {
+    let n = a.len().min(b.len());
+    a[..n] != b[..n]
 }
 
 fn path_of(place: &Place) -> Vec<Segment> {

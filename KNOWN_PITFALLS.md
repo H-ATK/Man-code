@@ -159,6 +159,14 @@
 - **回归**：`crates/lanc/tests/const_array_len.rs`（17 负例）、`crates/lanc/tests/const_len_expr.rs`（表达式正例 + 22 负例）、`l-types` 单测、`const_eval_ops.rs`/`const_eval_float_cast.rs`（共享语义）、`grammar_contract`（G-S-27..30）。
 - **证据**：`docs/l9.5/gl-11a-const-array-len-2026-12-19.md`、`docs/l9.5/gl-11a-const-len-expr-2026-12-19.md`、21 §253/§254。
 
+## P-240（B8-R17，R16 边界收口——FP 修复；不新增 P0/IR）：经 `&mut` 参数/引用的字段接收者 + 不相交 `&mut` 实参
+- **缺陷（FP；Rust 允）**：方法接收者是经 `&mut` 参数/引用的字段（`s.a`/`r.a`），实参是对**不相交字段**的 `&mut`（`s.b`/`r.b`）→ rustc 允（接收者保留 + 不相交）；旧 R10 中间引用检查把保留的 `&mut s.a` 当「中间引用 s 被借」：N1 `fn g(s:&mut SA){ s.a.add_mut(&mut s.b) }` 旧 exit 1（`无法借用 s：中间引用 s 正被 &mut s.a 借用`）。
+- **修**：① 新增 `paths_disjoint(a,b)`（互不为前缀；`[a]`/`[b]` disjoint；`[]`/`[b]` 相交）；② 中间引用拒绝 `find` 加排除：现有事实 holder 为当前语句保留窗口内方法接收者临时（`receiver_reserved`: tp ≤ (bi,si) < cp）且 `paths_disjoint(new.path, facts[aid].path)` → 不按中间引用拒；后续通用冲突按路径判（disjoint 放行/相交拒）。
+- **行为**：N1 `s.a.add_mut(&mut s.b)`、N8 `r.a.add_mut(&mut r.b)`、N10 局部、N4 嵌套 `o.a.a.bump(o.b+1)`、N5 reborrow、N7 `r.a.bump(r.b.a+1)` 允；N2 同字段 `s.a.add_mut(&mut s.a)`、N3 整接收者 `s.add_all(&mut s.b)`、N9 `r.a.add_mut(&mut s.b)`、N11 `r.a.add_mut(&mut s.a)`、N6 reborrow 原地点读 拒。
+- **坑**：① 仅保留窗口内**接收者临时**事实 + 路径 disjoint 豁免；② 整接收者（路径 []）与 [b] 相交 → N3 仍拒；③ 同字段 [a] vs [a] → 仍拒；④ 经原地点读写由 R16 规则拒；⑤ 计数：borrow 115→116、tests 1848、snapshot 1852/6/1846/1848、B2 116、manifest 1848。
+- **测试**：`method_field_receiver_disjoint_mut_arg_allowed`（4 允+4 拒：N1/N8/N4/N7；N2/N3/N9/N6）；borrow 116/116；method_receiver 9/9；nll_driver 3/3；closure_owned_capture 7/7；checks 406/0/1；17 套件全绿；R-12 11/11（sha `0DD802F0…`）；示例 19 正确；clippy 通过；evidence OK。
+- **位置**：`crates/l-borrow/src/check.rs`（`paths_disjoint` + 中间引用保留接收者 disjoint 豁免）；`crates/lanc/tests/borrow_soundness.rs`；证据 `docs/l9.5/b8-r17-field-receiver-disjoint-mut-arg-2026-12-26.md`；21 §475；B8 台账 R17。**R17 为 R16 边界收口（FP 修复；不新增 P0/IR）**；IR-68..77 候选；IR-63..67 CLOSED_BY_REVIEW（P29 `bfd6d234`；D214）；v43 67/OPEN 7（P0 3；P2 4）；closed 52；FIXED 4/PARTIAL 4；P0 29/26 闭；B8 17/40；R24–R28 批待 P30；不进 C+4。
+
 ## P-239（B8-R16，R13 边界收口——FP+FN 修复；不新增 P0/IR）：经 `&mut` 参数/引用的字段接收者两阶段
 - **FP（旧 exit 1；rustc 允）**：F_self_compound `fn g(s:&mut SA){ s.a.bump(s.a.b + 1) }`、F_ref_local_field_self `let r=&mut s; r.a.bump(r.a.b + 1)`：R13 保留窗口 `read_state` 仅剥离 ancestors 为空的直接接收者事实；经 `&mut` 参数/引用字段接收者（ancestors [s]/[r]）仍在 state → 经同一引用/参数读 `s.a.b`/`r.a.b` 被误拦。
 - **FN（旧 allow；rustc E0503）**：F_ref_local_field_orig `let r=&mut s; r.a.bump(s.b + 1)`、R_a_orig_direct `r.a.bump(s.b)`：经**原地点** `s.b` 读祖先 `r` 的 &mut 根；r 事实按 NLL 提前释放 + 接收者事实仅覆盖 `[a]` → 漏拦。
@@ -167,6 +175,7 @@
 - **保持拒**：R_whole_orig_compound `r.bump(p.b+1)`；`r.bump(p.b)`；N2 `p.bump(p.bump(p.b))`；T8/M2。
 - **坑**：① ancestors 非空时不能用「全部读局部」——须按 stmt 读局部 ⊆ ancestors 判经祖先访问；② 经原地点读（`s.b`）须单独拒（disjoint `[a]` vs `[b]` 不冲突）；③ 读局部过滤只保留 Ref/Struct/Enum/Tuple/Array/Vec/Box（标量索引 i 不计，`s.a.bump(s.a.b+i)` 仍开）；④ 窗口 `temp ≤ stmt ≤ call`；⑤ 计数：borrow 114→115、tests 1847、snapshot 1851/6/1845/1847、B2 115、manifest 1847。
 - **测试**：`field_receiver_through_ref_two_phase`（4 允+4 拒：F_self_compound/F_ref_local_field_self/F_after_sibling_write/F_after_field_write；F_ref_local_field_orig/R_a_orig_direct/R_whole_orig_compound/`r.bump(p.b)`）；borrow 115/115；method_receiver 9/9；nll_driver 3/3；closure_owned_capture 7/7；checks 406/0/1；17 套件全绿；R-12 11/11（sha `17431271…`）；示例 19 正确；clippy 通过；evidence OK。
+- **B8-R17 已修（R16 边界；FP 修复；不新增 IR）**：经 `&mut` 参数/引用字段接收者 + 不相交 `&mut` 实参——`fn g(s:&mut SA){ s.a.add_mut(&mut s.b) }`、`r.a.add_mut(&mut r.b)` → 允；同字段 `&mut s.a`、整接收者 `s.add_all(&mut s.b)`、经原地点 `&mut s.b` 仍拒；详见 P-240/`b8-r17-field-receiver-disjoint-mut-arg-2026-12-26.md`。
 - **位置**：`crates/l-borrow/src/check.rs`（R13 `read_state` 扩展 + 原地点读祖先根拒绝）；`crates/lanc/tests/borrow_soundness.rs`；证据 `docs/l9.5/b8-r16-field-receiver-through-ref-2026-12-26.md`；21 §474；B8 台账 R16。**R16 为 R13 边界收口（FP+FN 修复；不新增 P0/IR；`9c7d8bcf` 门 917.3s/1847/CI `51908376631` success/回填）**；IR-68..77 候选；IR-63..67 CLOSED_BY_REVIEW（P29 `bfd6d234`；D214）；v43 67/OPEN 7（P0 3；P2 4）；closed 52；FIXED 4/PARTIAL 4；P0 29/26 闭；B8 16/40；R24–R28 批待 P30；不进 C+4。
 
 ## P-238（B8-R15，R27/R13 边界收口——FP 修复；不新增 P0/IR）：trait impl 方法接收者两阶段（`impl_*`）

@@ -5626,3 +5626,71 @@ fn field_receiver_through_ref_two_phase() {
         &format!("{st}fn main() i64 {{\n    let mut p: P16 = P16(1i64, 2i64)\n    let r: &mut P16 = &mut p\n    let v: i64 = r.bump(p.b)\n    return v\n}}\n"),
     );
 }
+
+// ---------------------------------------------------------------- B8-R17：经 `&mut` 参数/引用的字段接收者 + 不相交 `&mut` 实参（R16 边界 FP）
+/// B8-R17（B8 第十七轮；B8-R16 `9c7d8bcf` 代码；rustc 1.100.1 对照）：方法接收者是经 `&mut` 参数/引用的字段
+///（`s.a` / `r.a`）且实参是对**不相交字段**的 `&mut`（`s.b` / `r.b`）→ Rust 允许（接收者保留期 + 不相交）；
+/// 旧 R10 中间引用检查把保留的 `&mut s.a` 当「中间引用 s 被借」→ FP：
+/// - N1 `fn g(s:&mut SA){ s.a.add_mut(&mut s.b) }` 旧 exit 1（`无法借用 s：中间引用 s 正被 &mut s.a 借用`；rustc 允）；
+/// - 允许（确认）：N4 嵌套 `o.a.a.bump(o.b+1)`；N5 reborrow `rr.a.bump(rr.a.b+1)`；N7 `r.a.bump(r.b.a+1)`；
+///   N8 `r.a.add_mut(&mut r.b)`；N10 局部 `s.a.add_mut(&mut s.b)`。
+///
+/// 修（`check.rs`）：中间引用拒绝中，对**方法接收者保留创建**（`receiver_reserved` 窗口）的现有事实，若新事实路径与
+/// 之 `paths_disjoint`（[b] vs [a]）→ 不按中间引用拒；同字段（N2 `&mut s.a`）、整对象（N3 `s.add_all(&mut s.b)`，
+/// 接收者事实路径 [] 与 [b] 相交）→ 仍拒（路径相交/通用冲突）。
+///
+/// 保持拒：N6 `rr.a.bump(s.b.a+1)`（经原地点读祖先根）；N9 `r.a.add_mut(&mut s.b)`（原地点写根）；N11 `r.a.add_mut(&mut s.a)`。
+///
+/// 边界：仅保留窗口内接收者事实 + 路径 disjoint 豁免；相交路径仍拒；读豁免见 R16；跨分支保守。
+#[test]
+fn method_field_receiver_disjoint_mut_arg_allowed() {
+    let rej = |name: &str, src: &str| {
+        let s = format!("{HEADER}\n{src}");
+        let (ok, err) = check(name, &s);
+        assert!(!ok, "[{name}] 应被拒绝：\n{s}");
+        assert!(
+            err.contains("E-BORROW-CONFLICT"),
+            "[{name}] 应含 E-BORROW-CONFLICT：{err}"
+        );
+    };
+    let acc = |name: &str, src: &str| {
+        let s = format!("{HEADER}\n{src}");
+        let (ok, err) = check(name, &s);
+        assert!(ok, "[{name}] 不应被拒绝：{err}\n{s}");
+    };
+    let st = "struct P17 {\n    a: i64,\n    b: i64\n}\nimpl P17 {\n    fn bump(&mut self, k: i64) i64 {\n        self.a += k\n        return self.a\n    }\n    fn add_mut(&mut self, o: &mut P17) i64 {\n        self.a += o.a\n        return self.a\n    }\n}\nstruct S17 {\n    a: P17,\n    b: P17\n}\nimpl S17 {\n    fn add_all(&mut self, o: &mut P17) i64 {\n        self.a.a += o.a\n        return self.a.a\n    }\n}\nstruct O17 {\n    a: S17,\n    b: i64\n}\nfn g17(s: &mut S17) i64 {\n    let v: i64 = s.a.add_mut(&mut s.b)\n    return v\n}\n";
+    // 允：N1；N8；N4；N7
+    acc(
+        "b8r17_param_field_receiver_disjoint_mut_arg_allowed",
+        &format!("{st}fn main() i64 {{\n    let mut s: S17 = S17(P17(1i64, 2i64), P17(3i64, 4i64))\n    return g17(&mut s)\n}}\n"),
+    );
+    acc(
+        "b8r17_ref_field_receiver_disjoint_mut_via_ref_allowed",
+        &format!("{st}fn main() i64 {{\n    let mut s: S17 = S17(P17(1i64, 2i64), P17(3i64, 4i64))\n    let r: &mut S17 = &mut s\n    let v: i64 = r.a.add_mut(&mut r.b)\n    return v\n}}\n"),
+    );
+    acc(
+        "b8r17_nested_field_receiver_sibling_read_allowed",
+        &format!("{st}fn h17(o: &mut O17) i64 {{\n    let v: i64 = o.a.a.bump(o.b + 1i64)\n    return v\n}}\nfn main() i64 {{\n    let mut o: O17 = O17(S17(P17(1i64, 2i64), P17(3i64, 4i64)), 5i64)\n    return h17(&mut o)\n}}\n"),
+    );
+    acc(
+        "b8r17_ref_local_field_receiver_sibling_via_ref_allowed",
+        &format!("{st}fn main() i64 {{\n    let mut s: S17 = S17(P17(1i64, 2i64), P17(3i64, 4i64))\n    let r: &mut S17 = &mut s\n    let v: i64 = r.a.bump(r.b.a + 1i64)\n    return v\n}}\n"),
+    );
+    // 拒：N2；N3；N9；N6
+    rej(
+        "b8r17_param_field_receiver_same_field_mut_arg_rejected",
+        &format!("{st}fn h17(s: &mut S17) i64 {{\n    let v: i64 = s.a.add_mut(&mut s.a)\n    return v\n}}\nfn main() i64 {{\n    let mut s: S17 = S17(P17(1i64, 2i64), P17(3i64, 4i64))\n    return h17(&mut s)\n}}\n"),
+    );
+    rej(
+        "b8r17_param_whole_receiver_field_mut_arg_rejected",
+        &format!("{st}fn h17(s: &mut S17) i64 {{\n    let v: i64 = s.add_all(&mut s.b)\n    return v\n}}\nfn main() i64 {{\n    let mut s: S17 = S17(P17(1i64, 2i64), P17(3i64, 4i64))\n    return h17(&mut s)\n}}\n"),
+    );
+    rej(
+        "b8r17_ref_field_receiver_orig_mut_arg_rejected",
+        &format!("{st}fn main() i64 {{\n    let mut s: S17 = S17(P17(1i64, 2i64), P17(3i64, 4i64))\n    let r: &mut S17 = &mut s\n    let v: i64 = r.a.add_mut(&mut s.b)\n    return v\n}}\n"),
+    );
+    rej(
+        "b8r17_reborrow_field_receiver_orig_read_rejected",
+        &format!("{st}fn main() i64 {{\n    let mut s: S17 = S17(P17(1i64, 2i64), P17(3i64, 4i64))\n    let r: &mut S17 = &mut s\n    let rr: &mut S17 = &mut *r\n    let v: i64 = rr.a.bump(s.b.a + 1i64)\n    return v\n}}\n"),
+    );
+}
