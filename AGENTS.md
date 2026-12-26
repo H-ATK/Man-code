@@ -1,7 +1,7 @@
 # AGENTS.md — 开工须知（AI 规则唯一入口；2026-12-25 瘦身版）
 
 > 许可证：**MITNC-1.0（MIT + NO CLAUDE，SPDX `LicenseRef-MITNC-1.0`）**；source-available，非 OSI/FSF；排除 Anthropic。见 `LICENSE`。
-> **当前阶段（2026-12-27 07:0x）**：**工作中（D277；goal active/armed；B9 R1–R40）**；**B9 19/40（R1–R19 收口；R11–R19 verify 已核）**；**B9-R20 WIP 未收口/疑似停顿（05:53:43 后无产物；lock 05:51:37 无进程；不写结果）**；**v55：82/OPEN 7（P0 3：IR-01/02/03；P2 4；closed 67；P0 44/41）**；**P34 interim 2A `10f41ab7` + P34g 2A `686afbcb`（R17 更正）；P34 终稿等 R20+verify（10/10）；docs task-105 hold（`8240b81c`）**；**goal block 被拒（需 human turn/goal round）；下一 goal round 若 R20 仍停则标 blocked**；**B8 归档 29/40（P32 归档 R22–R29；task-90/91 完成）**；repair 待命；C+4 冻结/C+5=A；GAP-35 OPEN；无发布/P0 不 waiver/L2；Gate-L NOT PASSED；1.0 未完成。**
+> **当前阶段（2026-12-27 07:1x）**：**工作中（D278；goal round 1/45；B9 R1–R40）**；**B9 19/40（R1–R19 收口；R11–R19 复核+verify 已核）**；**B9-R20 WIP 未收口/疑似停顿（05:53:43 后无产物；lock 05:51:37 无进程；不写结果）**；**v55：82/OPEN 7（P0 3：IR-01/02/03；P2 4；closed 67；P0 44/41）**；**P34 interim 2A `10f41ab7` + P34g 2A `686afbcb`；P34 终稿等 R20+verify（10/10）；docs task-105 hold（`8240b81c`）**；**R20–R40 续跑预案 `docs/l9.5/b9-r20-r40-continuation-plan-2026-12-27.md`；block 需 3 连续 goal round**；**B8 归档 29/40（P32 归档 R22–R29；task-90/91 完成）**；repair 待命；C+4 冻结/C+5=A；GAP-35 OPEN；无发布/P0 不 waiver/L2；Gate-L NOT PASSED；1.0 未完成。**
 > **决策全文在 `设计文档/19`；历史/长报告在 19/台账/`docs/l9.5`/git；旧版归档 `Man大文件\token-slim-2026-12-25\`。本文件只留规则/当前阶段。**
 
 
@@ -27,6 +27,7 @@
 - **D196**：按用户「按你推荐来」：**Ethernet/WiFi/蓝牙列入 1.0 Must（有限 HCL；Ethernet 先、WiFi/蓝牙后；芯片清单 Lead 提案，用户 2026-12-25「先这样」按提案先行）**；**2D Canvas/软件基线必做、GPU U4 可选、60fps 不承诺所有硬件**；BOMB 新增 BOMB-DRV5/BOMB-UI8、SYS2 网络；设计章 Pure 26/27 v0.1（`7ceef88`/`576576b`；未实现/未冻结；评审/冻结待安排）；其他 AI 已由 D197 恢复；不新增 Gate；不宣称已实现。
 - **D195**：设计先行——驱动/连接与渲染/动画/视效**先设计冻结契约/接口/验收，再实现**；清单 `docs/l9.5/pure-design-freeze-drivers-render-2026-12-25.md`；不实现/不宣称已支持；**1.0/BOMB 范围已由 D196 确认**；其他 AI 已由 D197 恢复；设计 26/27 评审/冻结待安排。
 - **D194**：Pure 日常可用驱动要求——网络/以太网、WiFi、蓝牙必须适配；**D196 已按用户批准纳入 1.0/BOMB（BOMB-DRV5；有限 HCL；Ethernet 先）**；需补驱动路线/芯片支持列表/固件/栈/真机验收；不宣称已支持；驱动库 post-Gate-E；Pure 慢速。
+- **D278**：goal round 1/45；R20 仍停顿（06:38:37；lock 05:51:37 无进程；不写结果）；block 被拒（需 3 连续 goal round）；Lead 出 `docs/l9.5/b9-r20-r40-continuation-plan-2026-12-27.md`（R20 恢复检查表 + P34/P35/P36 批次）；B9 19/40；v55 不变；不预判 v56；不发布/P0 不 waiver/L2。
 - **D277**：P34g 2A `686afbcb`（R17 过宽更正）；docs `8240b81c`；R20 仍停顿；goal block 被拒（需 human turn/goal round），下一 goal round 若仍停则标 blocked；task-105 hold；B9 19/40；v55 不变；不预判 v56；不发布/P0 不 waiver/L2。
 - **D276**：docs interim 批次 `8240b81c`（16 docs-only；verify R16–R19/R17 更正/P34 interim 2A/R20 停顿；未写 R20 结果）；task-105 保持 in_progress/hold、不另建 task-106；R20 仍未收口；v55 不变；不预判 v56；不发布/P0 不 waiver/L2。
 - **D275**：P34 interim 2A `10f41ab7`（含 verify R16–R19 `3bb9b12a` 与 R17 过宽更正；仍 9/10、非终稿）；R20 仍未收口；P34 终稿等 R20；docs task-105；v55 不变；不预判 v56；不发布/P0 不 waiver/L2。
