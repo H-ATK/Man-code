@@ -4942,6 +4942,17 @@ fn check_fn(f: &MirFn, fns: &[MirFn], types: &TypeTable, diags: &mut Vec<Diagnos
                                 }
                             }
                         }
+                        // B8-R14：**方法接收者两阶段「保留」创建**（`_t = ref mut p`）与**共享借用**可共存——
+                        // `let r=&p; p.bump(r.b)`（X3/X5/X6）：接收者保留期允许共享借用到调用激活前；若共享持有者
+                        // h 在调用语句之后仍使用（X4 `...; let x=r.a`）→ 激活时仍借 → 不豁免、仍拒。
+                        let receiver_call_pos: Option<(usize, usize)> = receiver_reserved
+                            .iter()
+                            .find(|(tp, _, _)| *tp == (bi, si))
+                            .map(|(_, _, cp)| *cp);
+                        // B8-R14：共享借用在**调用之后是否仍活跃**以 NLL 为准（含循环回边/分支；X15
+                        // `while { p.bump(r.b) }` 中 r 跨迭代活跃 → 激活时仍借 → 不豁免、仍拒）。
+                        let recv_live_after: Option<&BTreeSet<u32>> = receiver_call_pos
+                            .and_then(|(cb, cs)| nll.live_after.get(cb).and_then(|v| v.get(cs)));
                         for &aid in &state {
                             // B5-R26：重借用链的祖先持有者事实与 new 是**同一条贷款** → 不自冲突。
                             if defer_tmp_holder == new.holder
@@ -4950,6 +4961,34 @@ fn check_fn(f: &MirFn, fns: &[MirFn], types: &TypeTable, diags: &mut Vec<Diagnos
                                     .is_some_and(|h| defer_holders.contains(&h))
                             {
                                 continue;
+                            }
+                            if let Some(call_pos) = receiver_call_pos {
+                                if let Some(h) = facts[aid].holder {
+                                    let shared = facts[aid].kind == BorrowKind::Shared
+                                        || facts[aid].soft_shared;
+                                    if shared && h != new.holder.unwrap_or(u32::MAX) {
+                                        let mut used_after = false;
+                                        'scan_after_recv: for (bj, block2) in
+                                            f.blocks.iter().enumerate()
+                                        {
+                                            for (sj, stmt2) in block2.stmts.iter().enumerate() {
+                                                if (bj, sj) <= call_pos {
+                                                    continue;
+                                                }
+                                                let (uses2, _) = stmt_use_def(f, types, stmt2);
+                                                if uses2.contains(&h) {
+                                                    used_after = true;
+                                                    break 'scan_after_recv;
+                                                }
+                                            }
+                                        }
+                                        if !used_after
+                                            && !recv_live_after.is_some_and(|l| l.contains(&h))
+                                        {
+                                            continue;
+                                        }
+                                    }
+                                }
                             }
                             if let Some(h) = facts[aid].holder {
                                 if new.ancestors.contains(&h) {

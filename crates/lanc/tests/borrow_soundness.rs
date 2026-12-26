@@ -5422,3 +5422,70 @@ fn method_two_phase_compound_arg_read_allowed() {
         &format!("{st}fn main() i64 {{\n    let mut p: P13 = P13(1i64, 2i64)\n    let v: i64 = p.bump(p.b + h13(&mut p))\n    return v\n}}\n"),
     );
 }
+
+// ---------------------------------------------------------------- B8-R14：方法接收者两阶段「保留」创建与共享借用（R13 边界 FP）
+/// B8-R14（B8 第十四轮；B8-R13 `c7e66662` 代码；rustc 1.100.1 对照）：方法接收者 `&mut self` 是两阶段借用；
+/// **保留创建**（`_t = ref mut p`）可与共享借用共存，只要该共享借用在调用激活前已结束（其持有者不在调用后活跃）：
+/// - X3 `let r=&p; p.bump(r.b)` → 旧 exit 1（FP；rustc 允：r 最后使用在实参，激活前结束）；
+/// - X5 `...; p.bump(r.b); let x=p.a`、X6 两个共享 `r,s` 均最后用于实参、X11 `r=&s; s.a.bump(r.a.b)`、
+///   X20 `p.bump2(r.b, r.a)`、X21 循环内局部共享 `while { let r=&p; p.bump(r.b) }` → 均允（旧拒 = FP）。
+///
+/// 修（`check.rs`）：新事实创建循环对**方法接收者保留创建**（当前 stmt 在 `receiver_reserved` 中）放行冲突的
+/// **共享/soft 事实**：其持有者 h 在调用之后无线性使用且不在 `nll.live_after[call]`（含循环回边/分支）→ 跳过冲突；
+/// 否则仍拒（X4 `...; let x=r.a`；X15 `while { p.bump(r.b) }` r 跨迭代活跃；X19 第二个共享 s 调用后用）。
+///
+/// 保持（Rust 拒）：X4、X8 `let r=&mut p; p.bump(r.b)`（独占）、X15、X19；M8 `p.add_mut(&mut p)`；H1/H2。
+///
+/// 边界：仅共享/soft 事实可放行；NLL `live_after[call]` + 线性后续使用双判（保守）；循环回边由 NLL 捕获；跨分支保守。
+#[test]
+fn method_two_phase_shared_receiver_borrow_allowed() {
+    let rej = |name: &str, src: &str| {
+        let s = format!("{HEADER}\n{src}");
+        let (ok, err) = check(name, &s);
+        assert!(!ok, "[{name}] 应被拒绝：\n{s}");
+        assert!(
+            err.contains("E-BORROW-CONFLICT"),
+            "[{name}] 应含 E-BORROW-CONFLICT：{err}"
+        );
+    };
+    let acc = |name: &str, src: &str| {
+        let s = format!("{HEADER}\n{src}");
+        let (ok, err) = check(name, &s);
+        assert!(ok, "[{name}] 不应被拒绝：{err}\n{s}");
+    };
+    let st = "struct P14 {\n    a: i64,\n    b: i64\n}\nimpl P14 {\n    fn bump(&mut self, k: i64) i64 {\n        self.a += k\n        return self.a\n    }\n}\nstruct S14 {\n    a: P14,\n    b: i64\n}\n";
+    // 允：X3；X6；X11；X21
+    acc(
+        "b8r14_shared_ref_arg_last_use_allowed",
+        &format!("{st}fn main() i64 {{\n    let mut p: P14 = P14(1i64, 2i64)\n    let r: &P14 = &p\n    let v: i64 = p.bump(r.b)\n    return v\n}}\n"),
+    );
+    acc(
+        "b8r14_two_shared_args_allowed",
+        &format!("{st}fn main() i64 {{\n    let mut p: P14 = P14(1i64, 2i64)\n    let r: &P14 = &p\n    let s: &P14 = &p\n    let v: i64 = p.bump(r.b + s.a)\n    return v\n}}\n"),
+    );
+    acc(
+        "b8r14_shared_parent_ref_field_arg_allowed",
+        &format!("{st}fn main() i64 {{\n    let mut s: S14 = S14(P14(1i64, 2i64), 3i64)\n    let r: &S14 = &s\n    let v: i64 = s.a.bump(r.a.b)\n    return v\n}}\n"),
+    );
+    acc(
+        "b8r14_loop_local_shared_arg_allowed",
+        &format!("{st}fn main() i64 {{\n    let mut p: P14 = P14(1i64, 2i64)\n    let mut i: i64 = 0i64\n    while i < 2i64 {{\n        let r: &P14 = &p\n        let v: i64 = p.bump(r.b)\n        i += 1i64\n    }}\n    return 0\n}}\n"),
+    );
+    // 拒：X4；X8；X15；X19
+    rej(
+        "b8r14_shared_used_after_call_rejected",
+        &format!("{st}fn main() i64 {{\n    let mut p: P14 = P14(1i64, 2i64)\n    let r: &P14 = &p\n    let v: i64 = p.bump(r.b)\n    let x: i64 = r.a\n    return v + x\n}}\n"),
+    );
+    rej(
+        "b8r14_mut_ref_arg_self_rejected",
+        &format!("{st}fn main() i64 {{\n    let mut p: P14 = P14(1i64, 2i64)\n    let r: &mut P14 = &mut p\n    let v: i64 = p.bump(r.b)\n    return v\n}}\n"),
+    );
+    rej(
+        "b8r14_loop_shared_carried_rejected",
+        &format!("{st}fn main() i64 {{\n    let mut p: P14 = P14(1i64, 2i64)\n    let r: &P14 = &p\n    let mut i: i64 = 0i64\n    while i < 2i64 {{\n        let v: i64 = p.bump(r.b)\n        i += 1i64\n    }}\n    return 0\n}}\n"),
+    );
+    rej(
+        "b8r14_second_shared_used_after_rejected",
+        &format!("{st}fn main() i64 {{\n    let mut p: P14 = P14(1i64, 2i64)\n    let r: &P14 = &p\n    let s: &P14 = &p\n    let v: i64 = p.bump(r.b)\n    let x: i64 = s.a\n    return v + x\n}}\n"),
+    );
+}

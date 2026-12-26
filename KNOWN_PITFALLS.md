@@ -159,6 +159,15 @@
 - **回归**：`crates/lanc/tests/const_array_len.rs`（17 负例）、`crates/lanc/tests/const_len_expr.rs`（表达式正例 + 22 负例）、`l-types` 单测、`const_eval_ops.rs`/`const_eval_float_cast.rs`（共享语义）、`grammar_contract`（G-S-27..30）。
 - **证据**：`docs/l9.5/gl-11a-const-array-len-2026-12-19.md`、`docs/l9.5/gl-11a-const-len-expr-2026-12-19.md`、21 §253/§254。
 
+## P-237（B8-R14，R13 边界收口——FP 修复；不新增 P0/IR）：方法接收者两阶段「保留」创建与共享借用
+- **缺陷（FP；Rust 允）**：方法接收者保留创建（`_t = ref mut p`）可与共享借用共存（共享借用在调用激活前结束）：X3 `let r=&p; p.bump(r.b)`、X5 `...; p.bump(r.b); let x=p.a`、X6 两个共享 `p.bump(r.b + s.a)`、X11 `r=&s; s.a.bump(r.a.b)`、X20 `p.bump2(r.b, r.a)`、X21 循环内局部共享 `while { let r=&p; p.bump(r.b) }` 旧 exit 1（`&p` 与 `&mut p` 冲突；R13 只处理了保留窗口读检查，接收者临时创建点仍直接 Mut/Shared 冲突）。
+- **修**：新事实创建冲突循环：若当前 stmt 在 `receiver_reserved`（方法接收者保留创建）→ 对冲突的**共享/soft** 事实放行：持有者 h 在调用之后无线性使用（stmt > call_pos）且不在 `nll.live_after[call]`（含循环回边/分支）→ continue；否则仍拒。
+- **保持（Rust 拒）**：X4 `let r=&p; p.bump(r.b); let x=r.a`；X8 `let r=&mut p; p.bump(r.b)`（独占）；X15 `while { p.bump(r.b) }`（r 跨迭代；NLL live_after[call] 含 r）；X19 第二个共享 s 调用后仍用；M8 `p.add_mut(&mut p)`；H1/H2。
+- **行为**：X3/X5/X6/X11/X20/X21 允（旧 FP）；X4/X8/X15/X19 拒（X15 旧 FN 修复）；T/M/H/R13 保持。
+- **坑**：① 仅共享/soft 事实可放行（X8 独占仍拒）；② 判「调用后仍活跃」须用 NLL `live_after[call]`（循环回边 X15）而非只扫线性后续；③ 只对 `receiver_reserved` 的接收者临时创建 stmt；④ 计数：borrow 112→113、tests 1845、snapshot 1849/6/1843/1845、B2 113、manifest 1845。
+- **测试**：`method_two_phase_shared_receiver_borrow_allowed`（4 允+4 拒：X3/X6/X11/X21；X4/X8/X15/X19）；borrow 113/113；method_receiver 9/9；nll_driver 3/3；closure_owned_capture 7/7；checks 406/0/1；17 套件全绿；R-12 11/11（sha `046A69FC…`）；示例 19 正确；clippy 通过；evidence OK。
+- **位置**：`crates/l-borrow/src/check.rs`（新事实创建循环：接收者保留创建 + 共享事实放行 + NLL live_after[call]）；`crates/lanc/tests/borrow_soundness.rs`；证据 `docs/l9.5/b8-r14-receiver-reservation-shared-borrow-2026-12-26.md`；21 §472；B8 台账 R14。**R14 为 R13 边界收口（FP 修复；不新增 P0/IR）**；IR-68..77 候选；IR-63..67 CLOSED_BY_REVIEW（P29 `bfd6d234`；D214）；v43 67/OPEN 7（P0 3；P2 4）；closed 52；FIXED 4/PARTIAL 4；P0 29/26 闭；B8 14/40；R24–R28 批待 P30；不进 C+4。
+
 ## P-236（B8-R13，R27/R8 边界收口——FP 修复；不新增 P0/IR）：方法接收者两阶段保留期——复合实参里的共享读
 - **缺陷（FP；Rust 允）**：方法接收者 `&mut self` 两阶段借用（保留→激活）允许实参求值期间共享读接收者：T1 `p.bump(p.b + 1)`、T2 `p.bump(p.a + p.b)`、T3 `p.bump(p.b * 2)`、T5 `p.bump2(p.a+1, p.b+1)`、T7 `s.a.bump(s.a.b+1)`、T10 旧 exit 1（`无法读取 p.b：它正被 &mut p 借用`；R10 把接收者临时事实保留到调用后，实参求值语句的读检查仍把它当活跃 Mut 借用）；`p.bump(p.b)` 直接读实参由 R10 per-arg 排除已允。
 - **修**：① 预扫描（R10 `arg_tmp_keep` 处）记录方法调用 arg0 接收者临时 `receiver_reserved: Vec<ReservedReceiver>`（接收者临时语句, 临时局部, 调用语句）；② 运行期读检查：位置在 `[temp, call)` 窗口内构造 `read_state`，剥离「holder 为窗口接收者临时且 **ancestors 为空**（直接地点 `p`/`s.a`）」的事实，`check_reads_in_rvalue` 用 `read_state`；写/新借/新事实创建仍用全 state。
@@ -166,6 +175,7 @@
 - **确认允**：T4/T6/T9/M1/M3/M4/M5/P1（形参接收者 `p.bump(p.b+1)`/`p.bump(p.b)`）。
 - **坑**：① 仅直接地点接收者（ancestors 为空）可豁免；`r.bump(p.b+1)` 若豁免会错放（Rust E0503）；② 只包读检查（`read_state`），写/新事实创建用全 state（H1/H2 仍拒）；③ 窗口 `temp ≤ pos < call`；④ 计数：borrow 111→112、tests 1844、snapshot 1848/6/1842/1844、B2 112、manifest 1844。
 - **测试**：`method_two_phase_compound_arg_read_allowed`（4 允+4 拒：T1/T2/T5/T7；T8/M2/H1/H2）；borrow 112/112；method_receiver 9/9；nll_driver 3/3；closure_owned_capture 7/7；checks 406/0/1；17 套件全绿；R-12 11/11（sha `B05732B3…`）；示例 19 正确；clippy 通过；evidence OK。
+- **B8-R14 已修（R13 边界；FP 修复；不新增 IR）**：`let r=&p; p.bump(r.b)`、两共享 `p.bump(r.b+s.a)`、`s.a.bump(r.a.b)`、`p.bump2(r.b,r.a)`、循环内局部共享 → 允；`r` 调用后仍用、`r=&mut p`、循环跨迭代（X15）、第二共享调用后用 → 仍拒；详见 P-237/`b8-r14-receiver-reservation-shared-borrow-2026-12-26.md`。
 - **位置**：`crates/l-borrow/src/check.rs`（`ReservedReceiver` + 预扫描记录 + 运行期 `read_state`）；`crates/lanc/tests/borrow_soundness.rs`；证据 `docs/l9.5/b8-r13-method-two-phase-compound-arg-2026-12-26.md`；21 §471；B8 台账 R13。**R13 为 R27/R8 边界收口（FP 修复；不新增 P0/IR；`c7e66662` 门 910.1s/1844/CI `51901077315` success/回填）**；IR-68..77 候选；IR-63..67 CLOSED_BY_REVIEW（P29 `bfd6d234`；D214）；v43 67/OPEN 7（P0 3；P2 4）；closed 52；FIXED 4/PARTIAL 4；P0 29/26 闭；B8 13/40；R24–R28 批待 P30；不进 C+4。
 
 ## P-235（B8-R12，R8/R24 边界收口——FN+FP 修复；不新增 P0/IR）：聚合字段从左到右 NLL + 重挂仅限含引用聚合
