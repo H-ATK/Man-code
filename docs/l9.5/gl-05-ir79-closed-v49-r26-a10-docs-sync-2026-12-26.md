@@ -1,5 +1,7 @@
 # GL-05 文档同步：R26 收口；IR-79 → CLOSED_BY_REVIEW；v49 79/OPEN 7；A10 更正；R27 WIP（task-87 后续；2026-12-26 20:0x；不预判 v50）
 
+> **D231/D232 更新**：R27 收口（B8 27/40）+ X3/X4 更正；R28 收口（B8 28/40）；Z3/Z4 FP 收口；array X3/X4→R29+；R29 WIP；P32e/P32f；v49 不变；见 `gl-05-r27-r28-p32e-p32f-r29-wip-docs-sync-2026-12-26.md`；下文本节保留 D229/D230 时点。
+>
 > 角色：并行 AI-1 `docs-delivery`（task-87 后续）｜范围：只 docs（manual/README/HTML 引用、`docs/l9.5/gl-05/06/07*`、`docs/l7/dogfood-*`）；**未改教程/桌面 HTML（Lead 定稿 v0.3.2）、B8 R27+/R28+ WIP、verify-b7、C+4/C+3/C+2**；未改设计规范正文/status/核心/CI/C+4 归档；未跑 cargo/check/QEMU/VM；不发布；P0 不 waiver；L2；不代签。触发：D229 `c3f43b49`；D230 `61fc9b4f`；R26 `31282152`/回填 `1976aece`；verify `28220d81`；independent P32d `4bafb40d`；`docs/l9.5/ir-79-*`、`b8-r26-*`；Lead。**R27 WIP；R28–R31 待；P32 未收口**：不写 X3/X4/Z3/Z4 已修/R27+ 结果/v50；提交前报窗口。
 
 ## 1. R26 收口 / IR-79 → CLOSED_BY_REVIEW / v49（D229/D230）
