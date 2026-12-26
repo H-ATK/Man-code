@@ -6922,7 +6922,36 @@ fn check_reads_in_rvalue(
                     .locals
                     .get(h as usize)
                     .is_some_and(|x| matches!(types.data(x.ty), l_types::TyData::Ref { .. }));
-                if is_ref && matches!(p.projections.first(), Some(Projection::Deref { .. })) {
+                // B8-R22：lhs 经**结构体里的 `&mut` 引用字段**读（`w.r.b + p.b`；w: W{r:&mut Pair}）——
+                // 取 `w.r` 的第一处 Deref 前的字段段 `[Field r]` 作 holder_path；`w` 的事实 holder==w 且
+                // holder_path==[Field r] 即该字段借用的根 p（同 w 的另一字段 `w.s` 是 root q，不剥离）。
+                // lhs 是该字段借用的最后使用（w 在 rhs/后续不再用）→ 求值 rhs 时只剥离该 holder_path 的事实
+                // （`w.r.b + p.b` 允；`w.r.b + q.b` 仍拒；w 后续仍用 → 保守不剥离）。
+                let strip_prefix: Option<Vec<Segment>> = if is_ref
+                    && matches!(p.projections.first(), Some(Projection::Deref { .. }))
+                {
+                    Some(Vec::new())
+                } else if let Some(d) = p
+                    .projections
+                    .iter()
+                    .position(|x| matches!(x, Projection::Deref { .. }))
+                {
+                    if d >= 1 {
+                        let prefix: Vec<Segment> = p.projections[..d].iter().map(seg_of).collect();
+                        if state.iter().any(|&aid| {
+                            facts[aid].holder == Some(h) && facts[aid].holder_path == prefix
+                        }) {
+                            Some(prefix)
+                        } else {
+                            None
+                        }
+                    } else {
+                        None
+                    }
+                } else {
+                    None
+                };
+                if let Some(prefix) = strip_prefix {
                     let mut used_later = operand_place(rhs).is_some_and(|q| q.local.0 == h)
                         || l_mir::verify::used_locals_operand(rhs)
                             .iter()
@@ -6951,7 +6980,26 @@ fn check_reads_in_rvalue(
                         }
                     }
                     if !used_later {
-                        rhs_state.retain(|id| facts[*id].holder != Some(h));
+                        // B8-R22：rhs 若**不经 w** 读（`w.r.b + p.b`/`+ q.b`）：w 的其它字段借用（未再使用）
+                        // 也视为已死 → 一并剥离（`w.r.b + q.b` rustc 允；S6d）；rhs 经 w 读（`w.s.b`/`w.r.a`）
+                        // 则保留其它字段事实（`w.r.b + w.s.b` S6b）；lhs 为引用局部 `*h` 时保持旧行为（剥离 h 全部）。
+                        let rhs_uses_h = operand_place(rhs).is_some_and(|q| q.local.0 == h)
+                            || l_mir::verify::used_locals_operand(rhs)
+                                .iter()
+                                .any(|l| l.0 == h);
+                        rhs_state.retain(|id| {
+                            let fd = &facts[*id];
+                            if fd.holder != Some(h) {
+                                return true;
+                            }
+                            if prefix.is_empty() {
+                                return false;
+                            }
+                            if fd.holder_path == prefix {
+                                return false;
+                            }
+                            rhs_uses_h
+                        });
                     }
                 }
             }

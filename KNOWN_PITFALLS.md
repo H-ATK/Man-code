@@ -159,6 +159,15 @@
 - **回归**：`crates/lanc/tests/const_array_len.rs`（17 负例）、`crates/lanc/tests/const_len_expr.rs`（表达式正例 + 22 负例）、`l-types` 单测、`const_eval_ops.rs`/`const_eval_float_cast.rs`（共享语义）、`grammar_contract`（G-S-27..30）。
 - **证据**：`docs/l9.5/gl-11a-const-array-len-2026-12-19.md`、`docs/l9.5/gl-11a-const-len-expr-2026-12-19.md`、21 §253/§254。
 
+## P-245（B8-R22，R21 残留 S6 收口 / R11 边界收口——FP 修复；不新增 P0/IR）：经 `&mut` 引用字段读后读根
+- **缺陷（FP；Rust 允）**：二元 lhs 经结构体 `&mut` 引用字段读（`w.r.b`；`w: W{r:&mut Pair,s:&mut Pair}`），rhs 读该字段借用的根（`p.b`）——Rust NLL：lhs 是 `w.r` 借用最后使用（w 之后不再用）→ rhs 求值时 w.r 借 p 已结束 → 允；旧 R11 只剥离 `*h` 形式 → 拒：S6 `w.r.b + p.b`、S6d `w.r.b + q.b`（w.s 借 q 未用 → 已死；rustc 允）、S6e `w.r.b + w.r.b`、S6b `w.r.b + w.s.b`、S7 `w.r.a + w.r.b`、S8 `w.r.a + w.s.b`。
+- **修（`check.rs` R11 Binary）**：lhs 首投影 Deref+引用局部 → 旧行为；否则取第一处 Deref 前的字段段作 `prefix`（如 `[Field r]`），若存在事实 `holder==lhs.local && holder_path==prefix` → 经字段引用读；`w` 在 rhs/后续不再用（跳过 overflow_flag）→ 求值 rhs 前剥离：该 holder_path 事实 + 若 rhs 不经 w 则 w 其它字段事实（`w.s` 未用已死）；rhs 经 w 保留其它字段事实。
+- **保持拒（rustc 拒）**：S6g `w.r.b+p.b; let y=w.s.b`（w 后续仍用；E0503）；S6h `...; let y=w.r.a`；R1 `p.b + w.r.b`（根在前）；R2 `w.r.b+q.b; let y=w.s.b`（q.b 读时 w.s 仍活）。
+- **已知残留（Rust 允、仍拒；候选 R23+）**：C1 `f(w.r.b, p.b)`、C2 `(w.r.b,p.b)`、C3 `[w.r.b,p.b]`（R8/R12 只处理 `*h`）；C4 `z=w.r.b+p.b`、C5 `vec_push(v,w.r.b);p.b` 已允。
+- **坑**：① 事实 `holder_path` 区分 w 的两条借用（r→p、s→q）；② 仅剥离 holder_path 命中前缀的事实；rhs 不经 w 时其它字段借用（未用）一并剥离（S6d）；③ w 后续仍用保守不剥离；④ 仅 Binary；调用/聚合残留；⑤ 计数：borrow 120→121、tests 1853、snapshot 1857/6/1851/1853、B2 121、manifest 1853。
+- **测试**：`ref_field_binary_rhs_root_allowed`（4 允+4 拒：S6/S6d/S6e/S6b；S6g/S6h/R1/R2）；borrow 121/121；nll 2/2；l-mir 53/0；method_receiver 9/9；nll_driver 3/3；closure_owned_capture 7/7；checks 406/0/1；17 套件全绿；R-12 11/11（sha `BC397F03…`）；示例 19 正确；clippy 通过；evidence OK。
+- **位置**：`crates/l-borrow/src/check.rs`（R11 字段引用读剥离）；`crates/lanc/tests/borrow_soundness.rs`；证据 `docs/l9.5/b8-r22-ref-field-binary-rhs-root-2026-12-26.md`；21 §480；B8 台账 R22。**R22 为 R21 残留 S6 收口 / R11 边界收口（FP 修复；不新增 P0/IR；残留 C1–C3 候选 R23+）**；v44 72/OPEN 7（P0 3；P2 4）；CLOSED_BY_REVIEW 56；closed 57；P0 34/31 闭；IR-73..77 候选；B8 22/40；P31 B8 R1–R21（R22+ 不入批）；B7 归档 29/40；不预判 v45；不进 C+4。
+
 ## P-244（B8-R21，`&mut` 引用字段方法接收者边界收口——lowering 修复 FP；不新增 P0/IR）：`w.r.bump(..)` 自动重借用
 - **缺陷（FP；Rust 允）**：方法接收者是结构体里的 `&mut` 引用字段（`w.r.bump(..)`；`w.r: &mut Pair`）时，Rust 对方法接收者**自动重借用** `&mut *w.r`（不是把 `&mut` 按值复制出来）；旧 lowering 直接 `copy w.r` → `check_mut_ref_copy_out` 报「不能把 `&mut` 引用（`w.r`）按值复制出来」：S2 `w.r.bump(1)`、S5/R1 `w.r.bump(w.r.b+1)`、R3 `w.r.add_mut(&mut *w.s)`、R4 `let s=&w; w.r.bump(s.r.b+1)` 旧 exit 1（FP）。
 - **修（`crates/l-mir/src/lower.rs` MethodCall Static）**：`already`（recv.ty == &mut self 参数类型）且目标为 `&mut` 引用、接收者 `try_place` 带投影 → place 追加 `Deref { ty: self_ty }`，发射 `_t = ref mut <place>`（`stmt_dead`），以 `Operand::Copy(_t)` 作接收者实参（同显式 `&mut *w.r`）；局部 `&mut` 变量仍直传；非接收者 `&mut` 字段复制仍拒（B7-R7）。
@@ -167,6 +176,7 @@
 - **已知残留 FP（Rust 允、仍拒；候选 R22；D216 暂停期间不启动）**：S6 `w.r.b + p.b`（经 `&mut` 引用字段读后读根；R11 仅剥离 `*h` 形）。
 - **坑**：① 自动重借用要 `&mut *place`（place 追加 Deref），不是 `&mut place`；② `already` 且接收者带投影才重借用；局部变量直传不变；③ 只方法接收者；④ `check.rs` 未改（本轮仅 lowering）；⑤ 计数：borrow 119→120、tests 1852、snapshot 1856/6/1850/1852、B2 120、manifest 1852。
 - **测试**：`ref_field_method_receiver_auto_reborrow_allowed`（4 允+4 拒：S2/S5/R4/R3；R2/X1/X2/B2）；borrow 120/120；nll 2/2；l-mir 53/0；method_receiver 9/9；nll_driver 3/3；closure_owned_capture 7/7；checks 406/0/1；17 套件全绿；R-12 11/11（sha `8D43784A…`）；示例 19 正确；clippy 通过；evidence OK。
+- **B8-R22 已修（R21 残留 S6 / R11 边界；FP 修复；不新增 IR）**：`w.r.b + p.b`/`w.r.b+q.b`/`w.r.b+w.r.b`/`w.r.b+w.s.b` → 允（字段引用读后读根；w 后续不用）；S6g/S6h/R1/R2 仍拒；C1–C3（调用/聚合）残留候选 R23+；详见 P-245/`b8-r22-ref-field-binary-rhs-root-2026-12-26.md`。
 - **位置**：`crates/l-mir/src/lower.rs`（MethodCall Static 接收者自动重借用）；`crates/lanc/tests/borrow_soundness.rs`；证据 `docs/l9.5/b8-r21-ref-field-method-receiver-2026-12-26.md`；21 §479；B8 台账 R21。**R21 为 `&mut` 引用字段方法接收者边界收口（lowering 修复 FP；不新增 P0/IR；残留 S6 候选 R22；`0215873d` 门 859.8s/1852/CI `51921479878` success/回填）**；D216 暂停（R22–R40 不启动）；IR-68..77 候选；IR-63..67 CLOSED_BY_REVIEW（P29 `bfd6d234`；D214）；v43 67/OPEN 7（P0 3；P2 4）；closed 52；FIXED 4/PARTIAL 4；P0 29/26 闭；B8 21/40；R24–R28 批待 P30；不进 C+4。
 
 ## P-243（B8-R20，R19 残留 A6 收口——复合赋值先求值 RHS；lowering 修复 FP；不新增 P0/IR）

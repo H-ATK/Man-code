@@ -5979,3 +5979,78 @@ fn ref_field_method_receiver_auto_reborrow_allowed() {
         &format!("{st}fn main() i64 {{\n    let mut b: Box<P21> = box_new(P21(1i64, 2i64))\n    let q: &mut i64 = &mut b.a\n    let v: i64 = b.bump(*q + 1i64)\n    return v\n}}\n"),
     );
 }
+
+// ---------------------------------------------------------------- B8-R22：经 `&mut` 引用字段读后读根（R21 残留 S6；R11 边界 FP）
+/// B8-R22（B8 第二十二轮；B8-R21 `0215873d` 代码；rustc 1.100.1 对照）：二元 lhs 经**结构体 `&mut` 引用字段**读
+///（`w.r.b`；w: W{r:&mut Pair, s:&mut Pair}），rhs 读该字段借用的根（`p.b`）——Rust NLL：lhs 是 `w.r` 借用的最后
+/// 使用（w 之后不再用）→ 求值 rhs 时 w.r 借 p 已结束 → 允；旧 R11 只剥离 `*h` 形式 → 拒（R21 残留 S6）：
+/// - S6 `w.r.b + p.b`、S6d `w.r.b + q.b`（w.s 借用 q 未被使用 → NLL 已死；rustc 允）、S6e `w.r.b + w.r.b`、
+///   S6b `w.r.b + w.s.b`、S7 `w.r.a + w.r.b`、S8 `w.r.a + w.s.b` 旧拒（FP；rustc 允）。
+///
+/// 修（`check.rs` R11 Binary）：lhs 经字段 `Deref`（首 Deref 前的字段段 = holder_path，如 `[Field r]`）；若存在
+/// 事实 `holder==lhs.local && holder_path==prefix` → 取其为该字段借用；`w` 在 rhs/后续不再用（跳过 overflow_flag）
+/// 时求值 rhs 前剥离：该 holder_path 的事实 + 若 rhs 不经 w 则 w 的**其它字段**事实（S6/S6d；w.s 未被使用已死）；
+/// rhs 经 w（`w.s.b`/`w.r.a`）保留其它字段事实（S6b/S7）。
+///
+/// 保持拒（rustc 拒）：S6g `w.r.b+p.b; let y=w.s.b`（w 后续仍用 → 不剥离；E0503）；S6h `...; let y=w.r.a`；
+/// R1 `p.b + w.r.b`（根在前）；R2 `w.r.b+q.b; let y=w.s.b`（q.b 读时 w.s 仍活）；`w.r.b + p.b; w.r.a`。
+///
+/// 已知残留（Rust 允、本实现仍拒；候选 R23+）：C1 `f(w.r.b, p.b)`（调用实参）、C2 `(w.r.b, p.b)`、C3 `[w.r.b, p.b]`
+/// （聚合字段）——R8/R12 只处理 `*h` 形式；不以本轮通过。
+///
+/// 边界：仅 Binary lhs；仅字段 `&mut`/`&` 引用且 holder_path 命中；w 后续仍用保守不剥离；非经 w 的 rhs 才剥离其它字段；跨分支保守。
+#[test]
+fn ref_field_binary_rhs_root_allowed() {
+    let rej = |name: &str, src: &str| {
+        let s = format!("{HEADER}\n{src}");
+        let (ok, err) = check(name, &s);
+        assert!(!ok, "[{name}] 应被拒绝：\n{s}");
+        assert!(
+            err.contains("E-BORROW-CONFLICT"),
+            "[{name}] 应含 E-BORROW-CONFLICT：{err}"
+        );
+    };
+    let acc = |name: &str, src: &str| {
+        let s = format!("{HEADER}\n{src}");
+        let (ok, err) = check(name, &s);
+        assert!(ok, "[{name}] 不应被拒绝：{err}\n{s}");
+    };
+    let st = "struct P22 {\n    a: i64,\n    b: i64\n}\nstruct W22 {\n    r: &mut P22,\n    s: &mut P22\n}\n";
+    let mk = |body: &str| {
+        format!("{st}fn main() i64 {{\n    let mut p: P22 = P22(1i64, 2i64)\n    let mut q: P22 = P22(3i64, 4i64)\n    let w: W22 = W22(&mut p, &mut q)\n{body}}}\n")
+    };
+    // 允：S6；S6d；S6e；S6b
+    acc(
+        "b8r22_ref_field_binary_root_rhs_allowed",
+        &mk("    let x: i64 = w.r.b + p.b\n    return x\n"),
+    );
+    acc(
+        "b8r22_ref_field_binary_other_root_rhs_allowed",
+        &mk("    let x: i64 = w.r.b + q.b\n    return x\n"),
+    );
+    acc(
+        "b8r22_ref_field_binary_same_ref_allowed",
+        &mk("    let x: i64 = w.r.b + w.r.b\n    return x\n"),
+    );
+    acc(
+        "b8r22_ref_field_binary_other_field_rhs_allowed",
+        &mk("    let x: i64 = w.r.b + w.s.b\n    return x\n"),
+    );
+    // 拒：S6g；S6h；R1；R2
+    rej(
+        "b8r22_ref_field_binary_then_other_field_rejected",
+        &mk("    let x: i64 = w.r.b + p.b\n    let y: i64 = w.s.b\n    return x + y\n"),
+    );
+    rej(
+        "b8r22_ref_field_binary_then_same_field_rejected",
+        &mk("    let x: i64 = w.r.b + p.b\n    let y: i64 = w.r.a\n    return x + y\n"),
+    );
+    rej(
+        "b8r22_root_then_ref_field_binary_rejected",
+        &mk("    let x: i64 = p.b + w.r.b\n    return x\n"),
+    );
+    rej(
+        "b8r22_ref_field_binary_other_root_then_ref_rejected",
+        &mk("    let x: i64 = w.r.b + q.b\n    let y: i64 = w.s.b\n    return x + y\n"),
+    );
+}

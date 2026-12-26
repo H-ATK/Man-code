@@ -35,7 +35,8 @@
 | B8-R19 | 2026-12-26 | **赋值求值序边界收口（FP 修复；不新增 IR）：赋值先求值 RHS 再写目标——RHS 直读 `*q`（A5/B5/C1 允；A8/A1/B4/C6 拒；A6 复合赋值残留候选 R20）**；`assign_state` 剥离 RHS 引用局部持有者；borrow 117→**118**；测试 1850；nll `x=*r` 对齐；**门尝试1 通过 `15:32:49–15:47:40`（886.0s；1850/0/6/146；QEMU 8/8；PASSED；evidence OK；孤儿 0；TOTAL 34/34；开跑 `28127bb7`；门期间无提交）**；**CI `51916045646` success（4/4；仅 ci）** | 见证据；**门绿/CI success；R19 回填** | ✅ 门绿/CI success | `28127bb7`（门/CI/回填同提交） |
 | B8-R20 | 2026-12-26 | **R19 残留 A6 收口（复合赋值先 RHS；lowering 修复 FP；不新增 IR）：G1–G6/G12 允（`z1 += *q` 等）；G7/G9/G11/G14 拒**；`AssignOp` RHS 带投影地点先物化（`lower.rs`）；borrow 118→**119**；测试 1851；l-mir 53/0；**门尝试1 通过 `15:58:31–16:14:13`（938.0s；1851/0/6/146；QEMU 8/8；PASSED；evidence OK；孤儿 0；TOTAL 34/34；开跑 `cb156138`；门期间无提交；门后 Lead `6a82c49a` docs-only 未改代码）**；**CI `51918663137` success（4/4；仅 ci）** | 见证据；**门绿/CI success；R20 回填** | ✅ 门绿/CI success | `cb156138`（门/CI/回填同提交） |
 | B8-R21 | 2026-12-26 | **`&mut` 引用字段方法接收者边界收口（lowering 修复 FP；不新增 IR）：`w.r.bump(..)` 自动重借用（S2/S5/R1/R3/R4 允；R2/X1/X2/B2 拒；S6 残留候选 R22）**；MethodCall Static 接收者 `&mut *place` 重借用；borrow 119→**120**；测试 1852；l-mir 53/0；**门尝试1 通过 `16:24:55–16:39:19`（859.8s；1852/0/6/146；QEMU 8/8；PASSED；evidence OK；孤儿 0；TOTAL 34/34；开跑 `0215873d`；门期间/门后他人 docs-only 提交未改代码）**；**CI `51921479878` success（4/4；仅 ci）** | 见证据；**门绿/CI success；R21 回填** | ✅ 门绿/CI success | `0215873d`（门/CI/回填同提交） |
-| B8-R22–R40 | — | 暂停（D216）；恢复需用户明确指令 | — | — | — |
+| B8-R22 | 2026-12-26 | **R21 残留 S6 收口 / R11 边界收口（FP 修复；不新增 IR）：经 `&mut` 引用字段读后读根（S6/S6d/S6e/S6b/S7/S8 允；S6g/S6h/R1/R2 拒；C1–C3 残留候选 R23+）**；R11 字段引用读 holder_path 剥离；borrow 120→**121**；测试 1853；**门/CI 待回填** | 见证据；全量门（回填） | ⏳ 门中/待回填 | 待提交 |
+| B8-R23–R40 | — | 待续（D219 恢复） | — | — | — |
 
 ## 接续（B7 尾声 → B8）
 - B7-R29 收口：`8275d8d7` + 回填 `2acacf4b`；R29 = R27/IR-71 近似修正（间接/闭包形参种类 FP 修复；不新增 IR）；R30 候选 = R1 `two(a,a)` / P16 `f(a,a)`（`&mut` 引用参数多实参别名 FN）→ **B8-R1 主题**。
@@ -231,3 +232,11 @@
 - **文档/证据**：`b8-r21-ref-field-method-receiver-2026-12-26.md`、P-244、P-243 交叉、21 §479、B8 台账 R21、17/三环 B8-R21、HANDOFF、manifest、B2 同步。
 - **全量门/CI**：**通过：尝试1 `16:24:55–16:39:19`（859.8s ≈14.3min；exit 0；1852 passed / 0 failed / 6 ignored / 146 行；QEMU 8/8 PASS；TOTAL 34 passed / 0 failed；`QUALITY GATE PASSED`；`EVIDENCE COUNTS OK`；docs Step PASS（warn=2）；孤儿 0）**；开跑 HEAD `0215873d`；门期间/门后他人 docs-only 提交（D217/D218 教程/状态）未改代码；B8-R21 只跑 CI。
 - **CI**：**`0215873d` CI run `51921479878` = completed/success（4/4：linux-full、windows-latest、ubuntu-24.04-arm、ubuntu-latest；仅 `ci`）**；release 未触发；**B8-R21 CI/回填完成**；**B8-R21 未 clean/未独立复核**；**D216 暂停：R22–R40 不启动**；R22 待恢复。
+
+## B8-R22（2026-12-26，B8 第二十二轮；D219 恢复后首轮）— R21 残留 S6 收口 / R11 边界收口（FP 修复；不新增 P0/IR）：经 `&mut` 引用字段读后读根
+- **触发**：B8-R21 `0215873d` 代码；S6 `w.r.b + p.b`、S6d `w.r.b + q.b`、S6e `w.r.b + w.r.b`、S6b `w.r.b + w.s.b`、S7 `w.r.a + w.r.b`、S8 `w.r.a + w.s.b` 旧 exit 1（`无法读取 p.b：它正被 &mut p 借用`；rustc 允：lhs 是 w.r 借用最后使用，w 之后不再用 → rhs 求值时借用已结束）；根因：R11 只剥离 lhs 为 `*h` 的引用局部，不认经字段 `&mut` 引用读（`[Field r, Deref, ...]`）。
+- **修（`check.rs` R11 Binary）**：第一处 Deref 前字段段作 prefix（`[Field r]`）；事实 holder==lhs.local 且 holder_path==prefix → 经字段引用读；w 在 rhs/后续不用（跳过 overflow_flag）→ rhs 前剥离：该 holder_path 事实 + 若 rhs 不经 w 则 w 其它字段事实（w.s 未用已死）；rhs 经 w 保留其它字段事实。
+- **验证**：新测试 `ref_field_binary_rhs_root_allowed`（4 允+4 拒：S6/S6d/S6e/S6b；S6g/S6h/R1/R2）；`borrow_soundness` **121/121**（120→121）；`l-mir` 53/0；`nll` 2/2；method_receiver 9/9；nll_driver 3/3；closure_owned_capture 7/7；`checks` 406/0/1；17 套件全绿；R-12 **11/11**（sha `BC397F03…`）；示例 19 正确；总测试 **1853**；checks 406 不变；clippy 通过；evidence OK（B2 121/checks 406）。
+- **状态**：**R22 为 R21 残留 S6 收口 / R11 边界收口（FP 修复；不新增 P0/IR；残留 C1–C3 候选 R23+）**；**v44 72/OPEN 7（P0 3：IR-01/02/03；P2 4：IR-28/29/35/38）；CLOSED_BY_REVIEW 56；CWL 1；FIXED 4；PARTIAL 4；closed 57；P0 34/31 闭**；**IR-63..67 CLOSED_BY_REVIEW（P29 `bfd6d234`；D214）；IR-68..72 CLOSED_BY_REVIEW（P30 `1286739c`/verify `ed765d6a`；D220）**；**IR-73..77 候选**；**P31 = B8 R1–R21 复核/verify（R22+ 不入批；不预判 v45）**；B7 归档 29/40；B8 22/40=55%；D178 C+4 冻结；B7-R1..R29/B8-R1..R22 不进 C+4；D179/D180；R20 HOLD；GAP-03/GL-11c/GAP-07/25 仍 OPEN；无发布；P0 不 waiver；L2；B8-R22 未独立复核；**仅 Binary lhs 字段引用读；w 后续仍用不剥离；调用/聚合残留**。
+- **文档/证据**：`b8-r22-ref-field-binary-rhs-root-2026-12-26.md`、P-245、P-244 交叉、21 §480、B8 台账 R22、17/三环 B8-R22、HANDOFF、manifest、B2 同步。
+- **全量门/CI**：（回填）。
