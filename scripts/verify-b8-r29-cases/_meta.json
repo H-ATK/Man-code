@@ -1,0 +1,110 @@
+[
+  {
+    "name": "R29_R1_reborrow_w_r_plus_p",
+    "round": "R29",
+    "kind": "allow_fix",
+    "role": "R1 allow: let r=&mut *w.r; r.b+p.b R28 reject -> R29 allow"
+  },
+  {
+    "name": "R29_R5_reborrow_call_p",
+    "round": "R29",
+    "kind": "allow_fix",
+    "role": "R5 allow: let r=&mut *w.r; f(r.b,p.b)"
+  },
+  {
+    "name": "R29_R6_reborrow_tuple_p",
+    "round": "R29",
+    "kind": "allow_fix",
+    "role": "R6 allow: let r=&mut *w.r; (r.b,p.b)"
+  },
+  {
+    "name": "R29_Q7_reborrow_vec_r_plus_p",
+    "round": "R29",
+    "kind": "allow",
+    "role": "Q7 allow (R26-R29 already allow; R29 report row over-broad; P32g noted R28 already allow; verify confirms R26-R29 allow)"
+  },
+  {
+    "name": "R29_R2_then_w_s_kept",
+    "round": "R29",
+    "kind": "reject_kept",
+    "role": "R2 kept: r.b+p.b; w.s.b"
+  },
+  {
+    "name": "R29_R3_then_w_r_a_kept",
+    "round": "R29",
+    "kind": "reject_kept",
+    "role": "R3 kept: r.b+p.b; w.r.a"
+  },
+  {
+    "name": "R29_R4_then_r_a_kept",
+    "round": "R29",
+    "kind": "reject_kept",
+    "role": "R4 kept: r.b+p.b; r.a"
+  },
+  {
+    "name": "R29_R7_root_first_kept",
+    "round": "R29",
+    "kind": "reject_kept",
+    "role": "R7 kept: p.b + r.b"
+  },
+  {
+    "name": "R29_Z3_vec_bump_1_allow",
+    "round": "R29",
+    "kind": "allow",
+    "role": "Z3 allow: v[0].r.bump(1) (R28 fixed)"
+  },
+  {
+    "name": "R29_Z4_vec_bump_local_allow",
+    "round": "R29",
+    "kind": "allow",
+    "role": "Z4 allow: v[0].r.bump(z1) (R28 fixed)"
+  },
+  {
+    "name": "R29_Arr_X3_fp_kept",
+    "round": "R29",
+    "kind": "reject_kept",
+    "role": "array X3 FP kept: a[0].r.bump(a[0].r.b+1) reject (Rust allow; R30+ not run)"
+  },
+  {
+    "name": "R29_Arr_X4_fp_kept",
+    "round": "R29",
+    "kind": "reject_kept",
+    "role": "array X4 FP kept: a[0].r.add_mut(&mut *a[0].s) reject (Rust allow; R30+ not run)"
+  },
+  {
+    "name": "R29_Vec_X3_nonfp_kept",
+    "round": "R29",
+    "kind": "reject_kept",
+    "role": "Vec X3 non-FP kept: v[0].r.bump(v[0].r.b+1) reject (Rust E0502)"
+  },
+  {
+    "name": "R29_Vec_X4_nonfp_kept",
+    "round": "R29",
+    "kind": "reject_kept",
+    "role": "Vec X4 non-FP kept: v[0].r.add_mut(&mut *v[0].s) reject (Rust E0499)"
+  },
+  {
+    "name": "R29_P1_regression",
+    "round": "R29",
+    "kind": "allow",
+    "role": "P1 regression: o.v[0].r.b+p.b allow"
+  },
+  {
+    "name": "R29_P5_regression",
+    "round": "R29",
+    "kind": "reject_kept",
+    "role": "P5 regression: o.v[0].r.b+p.b; o.v[0].s.b reject"
+  },
+  {
+    "name": "R29_A10_regression",
+    "round": "R29",
+    "kind": "allow",
+    "role": "A10 regression: if a[0].r.b>0 { x=p.b } allow"
+  },
+  {
+    "name": "R29_X1_vec_kept",
+    "round": "R29",
+    "kind": "reject_kept",
+    "role": "Vec X1 kept: v[0].r.bump(p.b) reject"
+  }
+]

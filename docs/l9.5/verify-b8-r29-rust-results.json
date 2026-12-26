@@ -1,0 +1,108 @@
+{
+  "R29_R1_reborrow_w_r_plus_p": {
+    "rc": 0,
+    "codes": [],
+    "first_error": ""
+  },
+  "R29_R5_reborrow_call_p": {
+    "rc": 0,
+    "codes": [],
+    "first_error": ""
+  },
+  "R29_R6_reborrow_tuple_p": {
+    "rc": 0,
+    "codes": [],
+    "first_error": ""
+  },
+  "R29_Q7_reborrow_vec_r_plus_p": {
+    "rc": 0,
+    "codes": [],
+    "first_error": ""
+  },
+  "R29_R2_then_w_s_kept": {
+    "rc": 1,
+    "codes": [
+      "E0503"
+    ],
+    "first_error": "error[E0503]: cannot use `p.b` because it was mutably borrowed"
+  },
+  "R29_R3_then_w_r_a_kept": {
+    "rc": 1,
+    "codes": [
+      "E0503"
+    ],
+    "first_error": "error[E0503]: cannot use `p.b` because it was mutably borrowed"
+  },
+  "R29_R4_then_r_a_kept": {
+    "rc": 1,
+    "codes": [
+      "E0503"
+    ],
+    "first_error": "error[E0503]: cannot use `p.b` because it was mutably borrowed"
+  },
+  "R29_R7_root_first_kept": {
+    "rc": 1,
+    "codes": [
+      "E0503"
+    ],
+    "first_error": "error[E0503]: cannot use `p.b` because it was mutably borrowed"
+  },
+  "R29_Z3_vec_bump_1_allow": {
+    "rc": 0,
+    "codes": [],
+    "first_error": ""
+  },
+  "R29_Z4_vec_bump_local_allow": {
+    "rc": 0,
+    "codes": [],
+    "first_error": ""
+  },
+  "R29_Arr_X3_fp_kept": {
+    "rc": 0,
+    "codes": [],
+    "first_error": ""
+  },
+  "R29_Arr_X4_fp_kept": {
+    "rc": 0,
+    "codes": [],
+    "first_error": ""
+  },
+  "R29_Vec_X3_nonfp_kept": {
+    "rc": 1,
+    "codes": [
+      "E0502"
+    ],
+    "first_error": "error[E0502]: cannot borrow `v` as immutable because it is also borrowed as mutable"
+  },
+  "R29_Vec_X4_nonfp_kept": {
+    "rc": 1,
+    "codes": [
+      "E0499"
+    ],
+    "first_error": "error[E0499]: cannot borrow `v` as mutable more than once at a time"
+  },
+  "R29_P1_regression": {
+    "rc": 0,
+    "codes": [],
+    "first_error": ""
+  },
+  "R29_P5_regression": {
+    "rc": 1,
+    "codes": [
+      "E0503"
+    ],
+    "first_error": "error[E0503]: cannot use `p.b` because it was mutably borrowed"
+  },
+  "R29_A10_regression": {
+    "rc": 0,
+    "codes": [],
+    "first_error": ""
+  },
+  "R29_X1_vec_kept": {
+    "rc": 1,
+    "codes": [
+      "E0503"
+    ],
+    "first_error": "error[E0503]: cannot use `p.b` because it was mutably borrowed"
+  }
+}

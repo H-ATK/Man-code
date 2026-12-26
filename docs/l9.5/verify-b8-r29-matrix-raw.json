@@ -1,0 +1,361 @@
+{
+  "schema": "man-verify-verify-b8-r29/v1",
+  "at": "2026-12-26T22:02:11+0800",
+  "tagA": "R28",
+  "tagB": "R29",
+  "builds": {
+    "R28": {
+      "path": "C:\\tmp\\b8-R28-target\\debug\\lanc.exe",
+      "sha256": "8f3df2f5ab73c2a7a3cfc5701309ec6f6f6bd5b8b083d6c97bce4952dd69249d",
+      "bytes": 8446976
+    },
+    "R29": {
+      "path": "C:\\tmp\\b8-R29-target\\debug\\lanc.exe",
+      "sha256": "df7fd0eeaf57bb0738198f1ea2179c0c62be3582987c074aa68d49611b10f277",
+      "bytes": 8472576
+    }
+  },
+  "cases": [
+    {
+      "name": "R29_R1_reborrow_w_r_plus_p",
+      "round": "R29",
+      "kind": "allow_fix",
+      "role": "R1 allow: let r=&mut *w.r; r.b+p.b R28 reject -> R29 allow"
+    },
+    {
+      "name": "R29_R5_reborrow_call_p",
+      "round": "R29",
+      "kind": "allow_fix",
+      "role": "R5 allow: let r=&mut *w.r; f(r.b,p.b)"
+    },
+    {
+      "name": "R29_R6_reborrow_tuple_p",
+      "round": "R29",
+      "kind": "allow_fix",
+      "role": "R6 allow: let r=&mut *w.r; (r.b,p.b)"
+    },
+    {
+      "name": "R29_Q7_reborrow_vec_r_plus_p",
+      "round": "R29",
+      "kind": "allow",
+      "role": "Q7 allow (R26-R29 already allow; R29 report row over-broad; P32g noted R28 already allow; verify confirms R26-R29 allow)"
+    },
+    {
+      "name": "R29_R2_then_w_s_kept",
+      "round": "R29",
+      "kind": "reject_kept",
+      "role": "R2 kept: r.b+p.b; w.s.b"
+    },
+    {
+      "name": "R29_R3_then_w_r_a_kept",
+      "round": "R29",
+      "kind": "reject_kept",
+      "role": "R3 kept: r.b+p.b; w.r.a"
+    },
+    {
+      "name": "R29_R4_then_r_a_kept",
+      "round": "R29",
+      "kind": "reject_kept",
+      "role": "R4 kept: r.b+p.b; r.a"
+    },
+    {
+      "name": "R29_R7_root_first_kept",
+      "round": "R29",
+      "kind": "reject_kept",
+      "role": "R7 kept: p.b + r.b"
+    },
+    {
+      "name": "R29_Z3_vec_bump_1_allow",
+      "round": "R29",
+      "kind": "allow",
+      "role": "Z3 allow: v[0].r.bump(1) (R28 fixed)"
+    },
+    {
+      "name": "R29_Z4_vec_bump_local_allow",
+      "round": "R29",
+      "kind": "allow",
+      "role": "Z4 allow: v[0].r.bump(z1) (R28 fixed)"
+    },
+    {
+      "name": "R29_Arr_X3_fp_kept",
+      "round": "R29",
+      "kind": "reject_kept",
+      "role": "array X3 FP kept: a[0].r.bump(a[0].r.b+1) reject (Rust allow; R30+ not run)"
+    },
+    {
+      "name": "R29_Arr_X4_fp_kept",
+      "round": "R29",
+      "kind": "reject_kept",
+      "role": "array X4 FP kept: a[0].r.add_mut(&mut *a[0].s) reject (Rust allow; R30+ not run)"
+    },
+    {
+      "name": "R29_Vec_X3_nonfp_kept",
+      "round": "R29",
+      "kind": "reject_kept",
+      "role": "Vec X3 non-FP kept: v[0].r.bump(v[0].r.b+1) reject (Rust E0502)"
+    },
+    {
+      "name": "R29_Vec_X4_nonfp_kept",
+      "round": "R29",
+      "kind": "reject_kept",
+      "role": "Vec X4 non-FP kept: v[0].r.add_mut(&mut *v[0].s) reject (Rust E0499)"
+    },
+    {
+      "name": "R29_P1_regression",
+      "round": "R29",
+      "kind": "allow",
+      "role": "P1 regression: o.v[0].r.b+p.b allow"
+    },
+    {
+      "name": "R29_P5_regression",
+      "round": "R29",
+      "kind": "reject_kept",
+      "role": "P5 regression: o.v[0].r.b+p.b; o.v[0].s.b reject"
+    },
+    {
+      "name": "R29_A10_regression",
+      "round": "R29",
+      "kind": "allow",
+      "role": "A10 regression: if a[0].r.b>0 { x=p.b } allow"
+    },
+    {
+      "name": "R29_X1_vec_kept",
+      "round": "R29",
+      "kind": "reject_kept",
+      "role": "Vec X1 kept: v[0].r.bump(p.b) reject"
+    }
+  ],
+  "matrix": {
+    "R28": {
+      "R29_R1_reborrow_w_r_plus_p": {
+        "rc": 1,
+        "actual": "reject",
+        "eb": true,
+        "first": "error[E-BORROW-CONFLICT]: 无法读取 `p.b`：它正被 `&mut p` 借用"
+      },
+      "R29_R5_reborrow_call_p": {
+        "rc": 1,
+        "actual": "reject",
+        "eb": true,
+        "first": "error[E-BORROW-CONFLICT]: 无法读取 `p.b`：它正被 `&mut p` 借用"
+      },
+      "R29_R6_reborrow_tuple_p": {
+        "rc": 1,
+        "actual": "reject",
+        "eb": true,
+        "first": "error[E-BORROW-CONFLICT]: 无法读取 `p.b`：它正被 `&mut p` 借用"
+      },
+      "R29_Q7_reborrow_vec_r_plus_p": {
+        "rc": 0,
+        "actual": "allow",
+        "eb": false,
+        "first": ""
+      },
+      "R29_R2_then_w_s_kept": {
+        "rc": 1,
+        "actual": "reject",
+        "eb": true,
+        "first": "error[E-BORROW-CONFLICT]: 无法读取 `p.b`：它正被 `&mut p` 借用"
+      },
+      "R29_R3_then_w_r_a_kept": {
+        "rc": 1,
+        "actual": "reject",
+        "eb": true,
+        "first": "error[E-BORROW-CONFLICT]: 无法读取 `p.b`：它正被 `&mut p` 借用"
+      },
+      "R29_R4_then_r_a_kept": {
+        "rc": 1,
+        "actual": "reject",
+        "eb": true,
+        "first": "error[E-BORROW-CONFLICT]: 无法读取 `p.b`：它正被 `&mut p` 借用"
+      },
+      "R29_R7_root_first_kept": {
+        "rc": 1,
+        "actual": "reject",
+        "eb": true,
+        "first": "error[E-BORROW-CONFLICT]: 无法读取 `p.b`：它正被 `&mut p` 借用"
+      },
+      "R29_Z3_vec_bump_1_allow": {
+        "rc": 0,
+        "actual": "allow",
+        "eb": false,
+        "first": ""
+      },
+      "R29_Z4_vec_bump_local_allow": {
+        "rc": 0,
+        "actual": "allow",
+        "eb": false,
+        "first": ""
+      },
+      "R29_Arr_X3_fp_kept": {
+        "rc": 1,
+        "actual": "reject",
+        "eb": true,
+        "first": "error[E-BORROW-CONFLICT]: 不能把 `&mut` 引用（`a[…].r`）按值复制出来：会得到两个独占别名"
+      },
+      "R29_Arr_X4_fp_kept": {
+        "rc": 1,
+        "actual": "reject",
+        "eb": true,
+        "first": "error[E-BORROW-CONFLICT]: 不能把 `&mut` 引用（`a[…].r`）按值复制出来：会得到两个独占别名"
+      },
+      "R29_Vec_X3_nonfp_kept": {
+        "rc": 1,
+        "actual": "reject",
+        "eb": true,
+        "first": "error[E-BORROW-CONFLICT]: 不能把 `&mut` 引用（`v.ptr.*[…].r`）按值复制出来：会得到两个独占别名"
+      },
+      "R29_Vec_X4_nonfp_kept": {
+        "rc": 1,
+        "actual": "reject",
+        "eb": true,
+        "first": "error[E-BORROW-CONFLICT]: 不能把 `&mut` 引用（`v.ptr.*[…].r`）按值复制出来：会得到两个独占别名"
+      },
+      "R29_P1_regression": {
+        "rc": 0,
+        "actual": "allow",
+        "eb": false,
+        "first": ""
+      },
+      "R29_P5_regression": {
+        "rc": 1,
+        "actual": "reject",
+        "eb": true,
+        "first": "error[E-BORROW-CONFLICT]: 无法读取 `p.b`：它正被 `&mut p` 借用"
+      },
+      "R29_A10_regression": {
+        "rc": 0,
+        "actual": "allow",
+        "eb": false,
+        "first": ""
+      },
+      "R29_X1_vec_kept": {
+        "rc": 1,
+        "actual": "reject",
+        "eb": true,
+        "first": "error[E-BORROW-CONFLICT]: 不能把 `&mut` 引用（`v.ptr.*[…].r`）按值复制出来：会得到两个独占别名"
+      }
+    },
+    "R29": {
+      "R29_R1_reborrow_w_r_plus_p": {
+        "rc": 0,
+        "actual": "allow",
+        "eb": false,
+        "first": ""
+      },
+      "R29_R5_reborrow_call_p": {
+        "rc": 0,
+        "actual": "allow",
+        "eb": false,
+        "first": ""
+      },
+      "R29_R6_reborrow_tuple_p": {
+        "rc": 0,
+        "actual": "allow",
+        "eb": false,
+        "first": ""
+      },
+      "R29_Q7_reborrow_vec_r_plus_p": {
+        "rc": 0,
+        "actual": "allow",
+        "eb": false,
+        "first": ""
+      },
+      "R29_R2_then_w_s_kept": {
+        "rc": 1,
+        "actual": "reject",
+        "eb": true,
+        "first": "error[E-BORROW-CONFLICT]: 无法读取 `p.b`：它正被 `&mut p` 借用"
+      },
+      "R29_R3_then_w_r_a_kept": {
+        "rc": 1,
+        "actual": "reject",
+        "eb": true,
+        "first": "error[E-BORROW-CONFLICT]: 无法读取 `p.b`：它正被 `&mut p` 借用"
+      },
+      "R29_R4_then_r_a_kept": {
+        "rc": 1,
+        "actual": "reject",
+        "eb": true,
+        "first": "error[E-BORROW-CONFLICT]: 无法读取 `p.b`：它正被 `&mut p` 借用"
+      },
+      "R29_R7_root_first_kept": {
+        "rc": 1,
+        "actual": "reject",
+        "eb": true,
+        "first": "error[E-BORROW-CONFLICT]: 无法读取 `p.b`：它正被 `&mut p` 借用"
+      },
+      "R29_Z3_vec_bump_1_allow": {
+        "rc": 0,
+        "actual": "allow",
+        "eb": false,
+        "first": ""
+      },
+      "R29_Z4_vec_bump_local_allow": {
+        "rc": 0,
+        "actual": "allow",
+        "eb": false,
+        "first": ""
+      },
+      "R29_Arr_X3_fp_kept": {
+        "rc": 1,
+        "actual": "reject",
+        "eb": true,
+        "first": "error[E-BORROW-CONFLICT]: 不能把 `&mut` 引用（`a[…].r`）按值复制出来：会得到两个独占别名"
+      },
+      "R29_Arr_X4_fp_kept": {
+        "rc": 1,
+        "actual": "reject",
+        "eb": true,
+        "first": "error[E-BORROW-CONFLICT]: 不能把 `&mut` 引用（`a[…].r`）按值复制出来：会得到两个独占别名"
+      },
+      "R29_Vec_X3_nonfp_kept": {
+        "rc": 1,
+        "actual": "reject",
+        "eb": true,
+        "first": "error[E-BORROW-CONFLICT]: 不能把 `&mut` 引用（`v.ptr.*[…].r`）按值复制出来：会得到两个独占别名"
+      },
+      "R29_Vec_X4_nonfp_kept": {
+        "rc": 1,
+        "actual": "reject",
+        "eb": true,
+        "first": "error[E-BORROW-CONFLICT]: 不能把 `&mut` 引用（`v.ptr.*[…].r`）按值复制出来：会得到两个独占别名"
+      },
+      "R29_P1_regression": {
+        "rc": 0,
+        "actual": "allow",
+        "eb": false,
+        "first": ""
+      },
+      "R29_P5_regression": {
+        "rc": 1,
+        "actual": "reject",
+        "eb": true,
+        "first": "error[E-BORROW-CONFLICT]: 无法读取 `p.b`：它正被 `&mut p` 借用"
+      },
+      "R29_A10_regression": {
+        "rc": 0,
+        "actual": "allow",
+        "eb": false,
+        "first": ""
+      },
+      "R29_X1_vec_kept": {
+        "rc": 1,
+        "actual": "reject",
+        "eb": true,
+        "first": "error[E-BORROW-CONFLICT]: 不能把 `&mut` 引用（`v.ptr.*[…].r`）按值复制出来：会得到两个独占别名"
+      }
+    }
+  },
+  "diffs": {
+    "r27_20": [],
+    "r28_27": [],
+    "b8_171": [],
+    "b7_old55": [],
+    "b7_54": [],
+    "b7_66": []
+  },
+  "checks_passed": 36,
+  "checks_total": 36,
+  "violations": []
+}
