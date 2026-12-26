@@ -28,6 +28,11 @@
 - **C+4/D193–D244/verify/docs/repair**：C+4 冻结/D178（含旧 IR-43/45/46/47；不含 R23–R28/B7 R1–R29/B8 R1–R29/B9 R1–R6）；C+5=A；C+3/C+2 不动；D193–D244 仅记录；设计 26/27 不在本任务；教程 v0.3.2（254,082/`6f814e0a`；不审旧 346,974）；verify task-91/93（B8 R29 完成 f1df908c；B9-R1 完成 680605c7；B9 R2–R10 待）；verify task-89（repair 便携 zip；GAP-35 OPEN；不属 P33）；docs task-96 WIP；R20 HOLD；无发布/P0 不 waiver/L2；Gate-L NOT PASSED；1.0 未完成。
 - **待办**：Lead 收口 IR-82（本报告后补记）；B9-R7–R10 到齐/收口 → P33 批次复核；IR-82 R7+ 根解析；array X3/X4 保守 FP→B9-R7+；新 P0 候选逐项（先报 Lead、不自行关闭）；R7+ WIP/锁不碰；verify/docs 对齐；P33 终稿待 R1–R10。
 
+## 2A. 补记（2026-12-27 00:2x；D246 收口）
+
+- **Lead 已收口 IR-82（D246 `45943429`）**：**IR-82 → CLOSED_BY_REVIEW [P0]**（B9-R6 `0ca19b69`/回填 `25e428a3` 保守收口；verify `bdf438a5`；independent P33f `9376e426`；H1/H2/H3/H5/H11/I6 改拒；I2 R5 已拒更正；array X3/X4 FP→B9-R7+；B7 66 诊断变化分类不变）。
+- **v55 更新**：82 发现；**CLOSED_BY_REVIEW 66**；CWL 1；FIXED 4；PARTIAL 4；**OPEN 7（P0 3：IR-01/02/03；P2 4：IR-28/29/35/38；P1 0）**；**closed 67；P0 44/41 闭**；IR-78/IR-79/IR-80/IR-81/IR-82 CLOSED；B9-R6 收口 6/40；B9-R7 WIP；R8–R40 待；不预判 v56；不发布/P0 不 waiver/L2；全量重扫边界（0 diff=verify；不归 independent）已记；**独立 P33f 结论不变；IR-82 关闭与记录一致；R7–R10 待批。**
+
 ## 3. 签署与限制
 
 - 本意见为独立评审 L2 只读复核（P33f；task-92）：B9-R6 复核**通过**；IR-82 候选确认（D244 OPEN [P0]；R6 保守收口；建议 Lead 收口→CLOSED_BY_REVIEW）；I2 R5 已拒更正；array X3/X4 保守 FP→B9-R7+；v54 82/OPEN 8（P0 4：IR-01/02/03/82；P2 4；closed 66；P0 44/40）；B9 6/40；B8 归档 29/40；B7 归档 29/40；R7 WIP；R8–R10 待；不预判 v55；C+4 冻结/D178；C+5=A；D193–D244 仅记录；设计 26/27 不在本任务；教程 v0.3.2；verify task-91/93/task-89 不代签；docs WIP；R20 HOLD；无发布/P0 不 waiver/L2；Gate-L NOT PASSED；1.0 未完成；不代签 C+4 验收/发布或关闭 IR-01/02/03/28/29/35/38/82。

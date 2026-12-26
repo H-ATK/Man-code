@@ -714,3 +714,5 @@
 ### P33f 更新（B9-R6 通过；IR-82 OPEN；B9 6/40；R7–R10 待；v54）
 - **B9-R6 复核通过**：经共享引用字段显式 `&mut *s.r`/`*s.r=…` FN；IR-82 候选确认（D244 OPEN [P0]）；I2 更正；建议 Lead 收口→CLOSED_BY_REVIEW；array X3/X4→B9-R7+；无其它新 P0/IR；测试 1867；borrow 135；CI `51972248274`；门 810.9s/1867；R-12 11/11。
 - **v54**：82/CLOSED_BY_REVIEW 65/CWL 1/FIXED 4/PARTIAL 4/OPEN 8（P0 4：IR-01/02/03/82；P2 4；P1 0）；closed 66；P0 44/40；B9 6/40；B8 归档 29/40；P32 归档 `91d2d834`/verify `f1df908c`；task-90 完成；R7 WIP；R8–R10 待；不预判 v55；C+4 冻结/D178；C+5=A；D193–D244；教程 v0.3.2；verify task-91/93/task-89；docs task-96；R20 HOLD；无发布/P0/L2。
+### P33f 补记（D246：IR-82 CLOSED；v55；B9-R7 WIP）
+- IR-82 CLOSED_BY_REVIEW [P0]；v55 82/CLOSED 66/OPEN 7（P0 3；P2 4；closed 67；P0 44/41）；B9 6/40；B9-R7 WIP；array X3/X4→B9-R7+；B7 66 诊断变化分类不变；不预判 v56；C+4 冻结/D178；C+5=A；D193–D246；教程 v0.3.2；R20 HOLD；无发布/P0/L2；task-90 完成；task-92 in_progress。
