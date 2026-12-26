@@ -159,6 +159,15 @@
 - **回归**：`crates/lanc/tests/const_array_len.rs`（17 负例）、`crates/lanc/tests/const_len_expr.rs`（表达式正例 + 22 负例）、`l-types` 单测、`const_eval_ops.rs`/`const_eval_float_cast.rs`（共享语义）、`grammar_contract`（G-S-27..30）。
 - **证据**：`docs/l9.5/gl-11a-const-array-len-2026-12-19.md`、`docs/l9.5/gl-11a-const-len-expr-2026-12-19.md`、21 §253/§254。
 
+## P-234（B8-R11，R8/R27 边界收口——FP 修复；不新增 P0/IR）：二元操作数从左到右 NLL（`*q + z1` / `*q == z1`）
+- **缺陷（FP；Rust 允）**：B1 `let q=&mut z1; let r=*q + z1`、B3 `*q == z1` 旧 exit 1（`无法读取 z1：它正被 &mut z1 借用`；lhs `*q` 是 q 最后使用，之后 rhs 读 z1 不再与 q 冲突）；根因：`check_reads_in_rvalue` 未单列 Binary 臂 → 默认 `collect_operands` 全量 state 检查 rhs。
+- **修**：新增 `Rvalue::Binary/BinaryUnchecked` 臂：先查 lhs（全 state）；lhs 为读穿引用 `*h` 且 h 在 rhs/后续 stmt 不再用 → 剥离 holder==h 事实后查 rhs；`overflow_flag` 同表达式复读不算后续使用；否则 rhs 全 state。
+- **保持（Rust 拒）**：B2 `z1 + *q`；B5 `*q + z1 + *q`；C2 `*q+z1; *q=9`；C7 `z1 < *q`；C3 `z1+*q; z1=5`；C15 `*q+z1; z1+*q`；聚合/元组 B6/B7/B8 仍拒。
+- **确认允**：C1 `*q + z1; z1=5`；C6 `*q < z1`；B4/C8 `*q+*q`；C14 `*q + z2 + z1`。
+- **坑**：① `*q + z1` 的 add 后紧跟 `overflow_flag(copy _q.* Add copy z1)` 复读 q → 扫描后续使用须跳过 `Rvalue::OverflowFlag` 语句；② 仅读穿引用 `*h` 且 h 最后使用在 lhs 才剥离；③ 聚合/元组构造不走 Binary（已拒，保持）；④ 计数：borrow 109→110、tests 1842、snapshot 1846/6/1840/1842、B2 110、manifest 1842。
+- **测试**：`binary_operand_left_to_right_nll_allowed`（4 允+4 拒：B1/B3/C1/C6；B2/B5/C2/C7）；borrow 110/110；method_receiver 9/9；nll_driver 3/3；closure_owned_capture 7/7；checks 406/0/1；17 套件全绿；R-12 11/11（sha `874152CD…`）；示例 19 正确；clippy 通过；evidence OK。
+- **位置**：`crates/l-borrow/src/check.rs`（`check_reads_in_rvalue` 新增 Binary 臂）；`crates/lanc/tests/borrow_soundness.rs`；证据 `docs/l9.5/b8-r11-binary-operand-order-nll-2026-12-26.md`；21 §469；B8 台账 R11。**R11 为 R8/R27 边界收口（FP 修复；不新增 P0/IR）**；IR-68..77 候选；IR-63..67 CLOSED_BY_REVIEW（P29 `bfd6d234`；D214）；v43 67/OPEN 7（P0 3；P2 4）；closed 52；FIXED 4/PARTIAL 4；P0 29/26 闭；B8 11/40；R24–R28 批待 P30；不进 C+4。
+
 ## P-233（B8-R10，R27/R1 边界收口——FN 修复；不新增 P0/IR）：实参临时 `&mut` 借用活到调用（元素借用的后续实参读取/别名）
 - **缺陷（FN；rustc 拒）**：`take(&mut a[0], a[0])`（H9）旧 allow：arg0 临时 `ref mut a[0]` 事实在 tmp 语句末即释放，arg1 读 `a[0]`/续实参求值语句看不到借用；N1 `take(&mut a[0],a[0])`、N2 `take(&mut a[0],a[1])`、N3 `take(&mut s.a[0],s.a[0])`、N5 `take(&mut a[0],a[0]+a[1])`（add 溢出检查把 call 放后续块）、N6 `take(&mut *vec_get(sv.v,0),*vec_get(sv.v,0))`、N7 `take(&mut *vec_get(v,0),*vec_get(v,1))` → 旧 allow（rustc E0503/E0502）；数组/Vec 下标按整容器借用（N4/N8 已拒）。
 - **修**：① 预扫描「tmp 引用临时 → 跨块按块序首次使用为 Call 的 arg j」；tmp 事实保留到调用语句末（`arg_tmp_keep`/`call_arg_tmps`；调用末释放）；② Call 臂逐实参 `call_state` 排除「更后实参」临时事实（taj>ai）、方法接收者 arg0（两阶段）、直接引用参数、共享重借用临时 + 非引用读；独占临时不豁免；③ `中间引用` 检查：兼容共享重借用可共存（`f(r,r)` 内 `&*r` 两次 / `apply_sh` 参数 r）；独占仍拒。
@@ -184,6 +193,7 @@
 - **测试**：`call_arg_left_to_right_nll_allowed`（4 允+4 拒：N1a/N1c/N1j/M7；N1h/N1e/N1f/N1l）；borrow 107/107；method_receiver 9/9；nll_driver 3/3；closure_owned_capture 7/7；checks 406/0/1；17 套件全绿；R-12 11/11（sha `40670739…`）；示例 19 正确；clippy 通过；evidence OK。
 - **B8-R9 已修（R8/R27 边界收口；FP 修复；不新增 IR）**：M1 `f2(*q, &mut z1)`、M1b `f2(z1, &mut z1)`、M1g、C3 → **允**；M1c/M1d/C1/C2/C4/C8 保持拒；详见 P-232/`b8-r9-call-arg-temp-mut-order-2026-12-26.md`。
 - **B8-R10 已收口（R27/R1 边界；FN 修复；不新增 IR）**：`take(&mut a[0], a[0])` 等 N1/N2/N3/N5/N6/N7 由旧 allow → 拒；`p.bump(p.b)`/`take(a,*a)`/`f(r,r)` 保持允；详见 P-233/`b8-r10-call-arg-element-borrow-2026-12-26.md`。
+- **B8-R11 已修（R8 边界收口；FP 修复；不新增 IR）**：`*q + z1`、`*q == z1`（B1/B3）→ 允；`z1 + *q`、`*q+z1+*q`、后续用 q 仍拒；详见 P-234/`b8-r11-binary-operand-order-nll-2026-12-26.md`。
 - **位置**：`crates/l-borrow/src/check.rs`（check_reads_in_rvalue Call 臂逐实参 call_state）；`crates/lanc/tests/borrow_soundness.rs`；证据 `docs/l9.5/b8-r8-call-arg-order-nll-2026-12-26.md`；21 §466；B8 台账 R8。**R8 为 R27/R1 边界收口（FP 修复；不新增 P0/IR；`7ca47073` 门 923.1s/1839 通过；CI attempt1 `51885420875` failure（P-18 族偶发；linux-full/windows `cargo test --workspace`）→ 重跑 `e3850291` run `51887151721` success 4/4；回填）**；IR-68..77 候选；IR-63..67 CLOSED_BY_REVIEW（P29 `bfd6d234`；D214）；v43 67/OPEN 7（P0 3；P2 4）；closed 52；FIXED 4/PARTIAL 4；P0 29/26 闭；B8 8/40；R24–R28 批待 P30；不进 C+4。
 
 ## P-230（B8-R7，R15/R16 边界收口——FP 修复；不新增 P0/IR）：闭包捕获 ③ 窗口化（闭包最后一次使用后/未用闭包后再用捕获局部 → 允）

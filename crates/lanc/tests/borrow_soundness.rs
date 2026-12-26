@@ -5211,3 +5211,68 @@ fn call_arg_element_borrow_alias_rejected() {
         &format!("{st}fn main() i64 {{\n    let mut s: S = S(3i64, 4i64)\n    let r: i64 = two(&mut s.a, &mut s.b)\n    return r\n}}\n"),
     );
 }
+
+// ---------------------------------------------------------------- B8-R11：二元操作数从左到右 NLL（`*q + z1` / `*q == z1`；R8 边界收口 FP）
+/// B8-R11（B8 第十一轮；B8-R10 `4e49337a` 代码；rustc 1.100.1 对照）：二元运算操作数从左到右求值——`q=&mut z1; *q + z1`：
+/// lhs `*q` 是 q 的最后使用（读穿引用），之后 rhs 读 z1 不再与 q 冲突（Rust 允；Man 旧按全 state 检查 rhs → FP）：
+/// - B1 `let r = *q + z1` → 旧 exit 1（FP；Rust 允）；B3 `*q == z1` → 旧 exit 1（FP；Rust 允）；
+/// - C1 `*q + z1; z1=5`、C6 `*q < z1`、B4 `*q + *q`、C8 `*q + *q; z1=5`、C14 `*q + z2 + z1` → 允（确认）。
+///
+/// 修（`check_reads_in_rvalue` 新增 `Rvalue::Binary/BinaryUnchecked` 臂）：先查 lhs（全 state）；lhs 为读穿引用 `*h`
+/// 且 h 在 rhs 与后续 stmt 不再使用 → 剥离 holder==h 的事实后查 rhs（`overflow_flag` 同表达式复读不算后续使用）；
+/// 否则（B2 `z1 + *q`、B5 `*q+z1+*q`、C2 调用后再用 q、C7 `z1 < *q`、C15）保持拒。
+///
+/// 保持（Rust 拒）：B2 `z1 + *q`；B5 `*q + z1 + *q`；C2 `*q+z1; *q=9`；C7 `z1 < *q`；C3 `z1+*q; z1=5`；C15。
+///
+/// 边界：仅二元（算术/比较/位）；聚合/元组构造 B6/B7/B8 仍拒（Rust 拒）；逻辑短路/其他 rvalue 未改；条件/循环按 stmt 线性近似。
+#[test]
+fn binary_operand_left_to_right_nll_allowed() {
+    let rej = |name: &str, src: &str| {
+        let s = format!("{HEADER}\n{src}");
+        let (ok, err) = check(name, &s);
+        assert!(!ok, "[{name}] 应被拒绝：\n{s}");
+        assert!(
+            err.contains("E-BORROW-CONFLICT"),
+            "[{name}] 应含 E-BORROW-CONFLICT：{err}"
+        );
+    };
+    let acc = |name: &str, src: &str| {
+        let s = format!("{HEADER}\n{src}");
+        let (ok, err) = check(name, &s);
+        assert!(ok, "[{name}] 不应被拒绝：{err}\n{s}");
+    };
+    // 允：B1；B3；C1；C6
+    acc(
+        "b8r11_binary_read_q_then_root_allowed",
+        "fn main() i64 {\n    let mut z1: i64 = 3i64\n    let q: &mut i64 = &mut z1\n    let r: i64 = *q + z1\n    return r\n}\n",
+    );
+    acc(
+        "b8r11_binary_eq_read_q_then_root_allowed",
+        "fn main() i64 {\n    let mut z1: i64 = 3i64\n    let q: &mut i64 = &mut z1\n    let b: bool = *q == z1\n    return 0\n}\n",
+    );
+    acc(
+        "b8r11_binary_read_q_root_then_root_write_allowed",
+        "fn main() i64 {\n    let mut z1: i64 = 3i64\n    let q: &mut i64 = &mut z1\n    let r: i64 = *q + z1\n    z1 = 5i64\n    return r + z1\n}\n",
+    );
+    acc(
+        "b8r11_binary_lt_read_q_then_root_allowed",
+        "fn main() i64 {\n    let mut z1: i64 = 3i64\n    let q: &mut i64 = &mut z1\n    let b: bool = *q < z1\n    return 0\n}\n",
+    );
+    // 拒：B2；B5；C2；C7
+    rej(
+        "b8r11_binary_root_before_read_q_rejected",
+        "fn main() i64 {\n    let mut z1: i64 = 3i64\n    let q: &mut i64 = &mut z1\n    let r: i64 = z1 + *q\n    return r\n}\n",
+    );
+    rej(
+        "b8r11_binary_read_q_root_read_q_rejected",
+        "fn main() i64 {\n    let mut z1: i64 = 3i64\n    let q: &mut i64 = &mut z1\n    let r: i64 = *q + z1 + *q\n    return r\n}\n",
+    );
+    rej(
+        "b8r11_binary_read_q_root_then_q_use_rejected",
+        "fn main() i64 {\n    let mut z1: i64 = 3i64\n    let q: &mut i64 = &mut z1\n    let r: i64 = *q + z1\n    *q = 9i64\n    return r\n}\n",
+    );
+    rej(
+        "b8r11_binary_lt_root_before_read_q_rejected",
+        "fn main() i64 {\n    let mut z1: i64 = 3i64\n    let q: &mut i64 = &mut z1\n    let b: bool = z1 < *q\n    return 0\n}\n",
+    );
+}

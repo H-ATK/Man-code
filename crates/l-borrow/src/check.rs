@@ -6638,6 +6638,58 @@ fn check_reads_in_rvalue(
             }
             return out;
         }
+        // B8-R11：**二元操作数从左到右 NLL**——`*q + z1` / `*q == z1`：lhs 为读穿引用 `*h` 且 h 的最后使用
+        // 在 lhs（rhs/后续 stmt 不再用 h）→ 求值 rhs 时剥离 holder==h 的事实（Rust 允）；`z1 + *q`（根在
+        // 前）/`*q + z1 + *q`（后续仍用 q）→ 不剥离，仍拒（rustc E0503）。
+        Rvalue::Binary { lhs, rhs, .. } | Rvalue::BinaryUnchecked { lhs, rhs, .. } => {
+            if let Some(d) = check_move_or_read_operand(f, types, lhs, facts, state) {
+                out.push(d);
+            }
+            let mut rhs_state = state.clone();
+            if let Some(p) = operand_place(lhs) {
+                let h = p.local.0;
+                let is_ref = f
+                    .locals
+                    .get(h as usize)
+                    .is_some_and(|x| matches!(types.data(x.ty), l_types::TyData::Ref { .. }));
+                if is_ref && matches!(p.projections.first(), Some(Projection::Deref { .. })) {
+                    let mut used_later = operand_place(rhs).is_some_and(|q| q.local.0 == h)
+                        || l_mir::verify::used_locals_operand(rhs)
+                            .iter()
+                            .any(|l| l.0 == h);
+                    if !used_later {
+                        'scan_after_bin: for (bj, block2) in f.blocks.iter().enumerate() {
+                            for (sj, stmt2) in block2.stmts.iter().enumerate() {
+                                if (bj, sj) <= (bi, si) {
+                                    continue;
+                                }
+                                // overflow_flag 是同一算术表达式的溢出检查（重读两操作数；不另做借用检查）
+                                // → 不算 h 的「后续使用」（`*q + z1` 后紧跟 overflow_flag 仍应剥离 q）。
+                                if let Statement::Assign {
+                                    value: Rvalue::OverflowFlag { .. },
+                                    ..
+                                } = stmt2
+                                {
+                                    continue;
+                                }
+                                let (uses2, _) = stmt_use_def(f, types, stmt2);
+                                if uses2.contains(&h) {
+                                    used_later = true;
+                                    break 'scan_after_bin;
+                                }
+                            }
+                        }
+                    }
+                    if !used_later {
+                        rhs_state.retain(|id| facts[*id].holder != Some(h));
+                    }
+                }
+            }
+            if let Some(d) = check_move_or_read_operand(f, types, rhs, facts, &rhs_state) {
+                out.push(d);
+            }
+            return out;
+        }
         Rvalue::Aggregate { fields, .. } => {
             for op in fields {
                 if let Some(d) = check_move_or_read_operand(f, types, op, facts, state) {
