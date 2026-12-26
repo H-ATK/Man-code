@@ -8823,8 +8823,164 @@ impl<'a> FnBuilder<'a> {
                                         | HirExprKind::Const(_)
                                 ) && scalar_ty(a.ty)
                             });
-                            let elem_args_conflict =
-                                crosses_elem && !args.is_empty() && !elem_args_safe;
+                            // B9-R7：**数组**元素接收者 + 实参全为「同元素自读/借不同字段」时允许自动重借用
+                            //（X3 `a[0].r.bump(a[0].r.b + 1)`、X4 `a[0].r.add_mut(&mut *a[0].s)`；rustc 允；
+                            // R25–R28 保守 FP）。保守条件：① 接收者首 Index 的基类型是数组（Vec 仍拒：Vec 下标
+                            // 借容器；Vec X3/X4 非 FP）；② 每个实参要么纯标量（R28），要么只访问**同一容器、同一
+                            // 索引前缀**：字段/下标/一元/二元/强转递归，根局部==接收者根、索引常量前缀==接收者
+                            // 索引前缀；③ 实参中的 `&mut` 目标（如 `&mut *a[0].s`）只能是同元素**不同字段**（首字段
+                            // != 接收者首字段；同字段 `&mut *a[0].r` → 拒，rustc E0499；整元素 → 拒）；其它根
+                            //（`p.b`/`q.b`/`&mut p`/`&mut q`/`p.a`）→ 拒（X1/X2/X5/X6/X7 保持拒）；不同索引/动态
+                            // 下标/调用/块 → 拒（保守 FP）。
+                            fn place_parts(
+                                e: &HirExpr,
+                                idx: &mut Vec<u64>,
+                                fields: &mut Vec<String>,
+                            ) -> Option<u32> {
+                                match &e.kind {
+                                    HirExprKind::Local(id) => Some(id.0),
+                                    HirExprKind::Field { base, name } => {
+                                        let r = place_parts(base, idx, fields)?;
+                                        fields.push(name.clone());
+                                        Some(r)
+                                    }
+                                    HirExprKind::Index { base, index } => {
+                                        let v = match &index.kind {
+                                            HirExprKind::Int { value, .. } => *value,
+                                            _ => return None,
+                                        };
+                                        let r = place_parts(base, idx, fields)?;
+                                        idx.push(v);
+                                        Some(r)
+                                    }
+                                    HirExprKind::Unary {
+                                        op: UnOp::Deref,
+                                        expr: inner,
+                                    } => place_parts(inner, idx, fields),
+                                    _ => None,
+                                }
+                            }
+                            fn post_index_fields(e: &HirExpr) -> Vec<String> {
+                                match &e.kind {
+                                    HirExprKind::Field { base, name } => {
+                                        let mut v = post_index_fields(base);
+                                        v.push(name.clone());
+                                        v
+                                    }
+                                    HirExprKind::Index { .. } => Vec::new(),
+                                    HirExprKind::Unary {
+                                        op: UnOp::Deref,
+                                        expr: inner,
+                                    } => post_index_fields(inner),
+                                    _ => Vec::new(),
+                                }
+                            }
+                            fn first_index_base_is_array(
+                                e: &HirExpr,
+                                types: &l_types::TypeTable,
+                            ) -> bool {
+                                match &e.kind {
+                                    HirExprKind::Field { base, .. } => {
+                                        first_index_base_is_array(base, types)
+                                    }
+                                    HirExprKind::Index { base, .. } => matches!(
+                                        base.ty.map(|t| types.data(t)),
+                                        Some(l_types::TyData::Array { .. })
+                                    ),
+                                    HirExprKind::Unary {
+                                        op: UnOp::Deref,
+                                        expr,
+                                    } => first_index_base_is_array(expr, types),
+                                    _ => false,
+                                }
+                            }
+                            fn arg_same_element(
+                                e: &HirExpr,
+                                root: u32,
+                                ridx: &[u64],
+                                rfield: Option<&str>,
+                                types: &l_types::TypeTable,
+                            ) -> bool {
+                                let scalar = |ty: Option<l_types::TyId>| -> bool {
+                                    ty.is_some_and(|t| {
+                                        matches!(
+                                            types.data(t),
+                                            l_types::TyData::Int { .. }
+                                                | l_types::TyData::Float { .. }
+                                                | l_types::TyData::Bool
+                                                | l_types::TyData::Char
+                                        )
+                                    })
+                                };
+                                let same_place = |x: &HirExpr| -> Option<Vec<String>> {
+                                    let mut i = Vec::new();
+                                    let mut f = Vec::new();
+                                    let r = place_parts(x, &mut i, &mut f)?;
+                                    // 同容器、同样长度的常量索引（同元素或不同元素）；不同元素/不同字段由
+                                    // `&mut` 首字段规则与 Rust 的 `a[_]` 模型对齐（见下）。
+                                    if r == root && i.len() == ridx.len() {
+                                        Some(f)
+                                    } else {
+                                        None
+                                    }
+                                };
+                                match &e.kind {
+                                    HirExprKind::Int { .. }
+                                    | HirExprKind::Float { .. }
+                                    | HirExprKind::Char(_)
+                                    | HirExprKind::Bool(_)
+                                    | HirExprKind::Const(_) => true,
+                                    HirExprKind::Local(_) => scalar(e.ty),
+                                    HirExprKind::Field { .. } | HirExprKind::Index { .. } => {
+                                        same_place(e).is_some()
+                                    }
+                                    HirExprKind::Unary {
+                                        op: UnOp::RefMut,
+                                        expr: target,
+                                    } => {
+                                        let Some(_) = same_place(target) else {
+                                            return false;
+                                        };
+                                        // rustc 对 `a[_].r`/`a[_].s` 按**字段后缀**区分：同字段（即使不同下标，
+                                        // `a[0].r` vs `&mut *a[1].r`）→ E0499 拒；不同字段（`&mut *a[0].s` /
+                                        // `&mut *a[1].s`）→ 允；整元素（无字段后缀）→ 保守拒。
+                                        let post = post_index_fields(target);
+                                        let first = post.first().map(|s| s.as_str());
+                                        first.is_some() && first != rfield
+                                    }
+                                    HirExprKind::Unary { expr: inner, .. } => {
+                                        arg_same_element(inner, root, ridx, rfield, types)
+                                    }
+                                    HirExprKind::Binary { lhs, rhs, .. } => {
+                                        arg_same_element(lhs, root, ridx, rfield, types)
+                                            && arg_same_element(rhs, root, ridx, rfield, types)
+                                    }
+                                    HirExprKind::Cast { expr: inner, .. } => {
+                                        arg_same_element(inner, root, ridx, rfield, types)
+                                    }
+                                    _ => false,
+                                }
+                            }
+                            let mut recv_idx: Vec<u64> = Vec::new();
+                            let mut recv_fields: Vec<String> = Vec::new();
+                            let recv_root = place_parts(recv, &mut recv_idx, &mut recv_fields);
+                            let rfield = post_index_fields(recv);
+                            let array_recv = first_index_base_is_array(recv, self.types);
+                            let elem_args_same = array_recv
+                                && recv_root.is_some()
+                                && !args.is_empty()
+                                && args.iter().all(|a| {
+                                    arg_same_element(
+                                        a,
+                                        recv_root.unwrap(),
+                                        &recv_idx,
+                                        rfield.first().map(|s| s.as_str()),
+                                        self.types,
+                                    )
+                                });
+                            let elem_args_conflict = crosses_elem
+                                && !args.is_empty()
+                                && !(elem_args_safe || elem_args_same);
                             if !place.projections.is_empty() && !elem_args_conflict {
                                 place.projections.push(Projection::Deref { ty: self_ty });
                                 let tmp = self.new_live_temp(recv_ty);

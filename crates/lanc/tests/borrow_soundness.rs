@@ -6491,12 +6491,13 @@ fn array_elem_receiver_ir79_conservative() {
         "b8r26_ir79_x2_array_recv_q_rejected",
         &mk("    let z: i64 = a[0].r.bump(q.b)\n    return z\n"),
     );
-    rej(
-        "b8r26_ir79_x3_array_recv_self_rejected",
+    // B9-R7：array X3/X4（同元素自读/借不同字段；rustc 允）由保守 FP 改为允许。
+    acc(
+        "b9r7_array_elem_self_read_allowed",
         &mk("    let z: i64 = a[0].r.bump(a[0].r.b + 1i64)\n    return z\n"),
     );
-    rej(
-        "b8r26_ir79_x4_array_recv_mut_s_rejected",
+    acc(
+        "b9r7_array_elem_mut_other_field_allowed",
         &mk("    let z: i64 = a[0].r.add_mut(&mut *a[0].s)\n    return z\n"),
     );
     rej(
@@ -6717,12 +6718,13 @@ fn elem_receiver_scalar_args_allowed() {
         "b8r28_array_mut_root_arg_rejected",
         &mka("    let z: i64 = a[0].r.add_mut(&mut p)\n    return z\n"),
     );
-    rej(
-        "b8r28_array_x3_self_read_rejected_fp",
+    // B9-R7：array X3/X4 改为允许（同元素自读/借不同字段；rustc 允）。
+    acc(
+        "b9r7_array_self_read_allowed_r28",
         &mka("    let z: i64 = a[0].r.bump(a[0].r.b + 1i64)\n    return z\n"),
     );
-    rej(
-        "b8r28_array_x4_mut_s_rejected_fp",
+    acc(
+        "b9r7_array_mut_other_field_allowed_r28",
         &mka("    let z: i64 = a[0].r.add_mut(&mut *a[0].s)\n    return z\n"),
     );
 }
@@ -7215,5 +7217,100 @@ fn shared_ref_deref_borrow_fp_closed() {
     acc(
         "b9r6_mut_vec_borrow_deref_assign_allowed",
         &mkv("    let r: &mut P96 = &mut *v[0].r\n    *r = P96(7i64, 8i64)\n    return r.b\n"),
+    );
+}
+
+// ---------------------------------------------------------------- B9-R7：数组元素接收者同元素/同字段实参（array X3/X4 FP 收口；Vec X3/X4 仍拒）
+/// B9-R7（B9 第七轮；基线 B9-R6 `0ca19b69`；rustc 1.100.1 对照）：**数组元素接收者 + 同元素自读/借不同字段实参**
+/// ——R25–R28 保守一律拒（array X3/X4 FP）；rustc 允：X3 `a[0].r.bump(a[0].r.b + 1)`、X4
+/// `a[0].r.add_mut(&mut *a[0].s)`（`a: [W;1]`；`a[0].r`→p、`a[0].s`→q）；同类：`a[0].r.bump(a[0].s.b + 1)`、
+/// `a[0].r.bump(a[0].r.b + a[0].s.b)`、不同元素 `a[0].r.bump(a[1].r.b + 1)` / `a[0].r.add_mut(&mut *a[1].s)`
+/// （`[W(p,q),W(r,s)]`；rustc 允）、反向 `a[1].r.bump(a[0].r.b + 1)`。
+/// 修（`crates/l-mir/src/lower.rs` R21 元素接收者）：`elem_args_safe`（R28 纯标量）之外新增
+/// `elem_args_same`——仅**数组**接收者（首 Index 的基类型 Array；Vec 仍拒）且全部实参满足：根局部==接收者根、
+/// 常量索引个数==接收者索引个数；字段/下标/一元/二元/强转递归；`&mut` 目标（`&mut *a[0].s`）必须**同元素或不同
+/// 元素的不同字段**（首字段 != 接收者首字段；同字段 `&mut *a[0].r`/`&mut *a[1].r` → 拒，rustc E0499；整元素 →
+/// 拒；其它根 `p`/`q` → 拒）。
+/// 保持拒（rustc 拒）：X1 `a[0].r.bump(p.b)`、X2 `q.b`、X5 `add_mut(&mut p)`、X6 `&mut q`、X7 `p.a`；AR3
+/// `a[0].r.add_mut(&mut *a[0].r)`、AR15 `a[0].r.add_mut(&mut *a[1].r)`（同字段 E0499）；AR17 `&mut a[1]`（不可写）；
+/// **Vec X3 `v[0].r.bump(v[0].r.b+1)`、Vec X4 `v[0].r.add_mut(&mut *v[0].s)` 保持拒（D231 非 FP：Rust E0502/E0499）**。
+/// 保持允：array Z3/Z4（标量实参）、零实参、结构体接收者、不同元素读/不同字段借。
+/// 边界：仅数组接收者（Vec 拒）；仅常量索引且个数一致（动态下标/不同长度索引/调用/块 → 保守拒）；`&mut` 仅按
+/// 字段后缀判（rustc `a[_]` 模型）；array X3/X4 至此收口；array 其它根/同字段仍拒；GAP-03 余项仍 OPEN。
+#[test]
+fn array_elem_same_element_args_allowed() {
+    let rej = |name: &str, src: &str| {
+        let s = format!("{HEADER}\n{src}");
+        let (ok, err) = check(name, &s);
+        assert!(!ok, "[{name}] 应被拒绝：{err}\n{s}");
+    };
+    let acc = |name: &str, src: &str| {
+        let s = format!("{HEADER}\n{src}");
+        let (ok, err) = check(name, &s);
+        assert!(ok, "[{name}] 不应被拒绝：{err}\n{s}");
+    };
+    let st = "struct P97 {\n    a: i64,\n    b: i64\n}\nimpl P97 {\n    fn bump(&mut self, k: i64) i64 {\n        self.a += k\n        return self.a\n    }\n    fn add_mut(&mut self, o: &mut P97) i64 {\n        self.a += o.a\n        return self.a\n    }\n}\nstruct W97 {\n    r: &mut P97,\n    s: &mut P97\n}\n";
+    let mk1 = |body: &str| {
+        format!("{st}fn main() i64 {{\n    let mut p: P97 = P97(1i64, 2i64)\n    let mut q: P97 = P97(3i64, 4i64)\n    let a: [W97; 1] = [W97(&mut p, &mut q)]\n{body}}}\n")
+    };
+    let mk2 = |body: &str| {
+        format!("{st}fn main() i64 {{\n    let mut p: P97 = P97(1i64, 2i64)\n    let mut q: P97 = P97(3i64, 4i64)\n    let mut r: P97 = P97(5i64, 6i64)\n    let mut s: P97 = P97(7i64, 8i64)\n    let a: [W97; 2] = [W97(&mut p, &mut q), W97(&mut r, &mut s)]\n{body}}}\n")
+    };
+    let mkv = |body: &str| {
+        format!("{st}fn main() i64 {{\n    let mut p: P97 = P97(1i64, 2i64)\n    let mut q: P97 = P97(3i64, 4i64)\n    let mut v: Vec<W97> = vec_new()\n    vec_push(v, W97(&mut p, &mut q))\n{body}}}\n")
+    };
+    // 允：X3；X4；读另一字段；同读两字段；不同元素读/借；反向
+    acc(
+        "b9r7_x3_self_read_allowed",
+        &mk1("    let z: i64 = a[0].r.bump(a[0].r.b + 1i64)\n    return z\n"),
+    );
+    acc(
+        "b9r7_x4_mut_other_field_allowed",
+        &mk1("    let z: i64 = a[0].r.add_mut(&mut *a[0].s)\n    return z\n"),
+    );
+    acc(
+        "b9r7_read_other_field_allowed",
+        &mk1("    let z: i64 = a[0].r.bump(a[0].s.b + 1i64)\n    return z\n"),
+    );
+    acc(
+        "b9r7_read_both_fields_allowed",
+        &mk1("    let z: i64 = a[0].r.bump(a[0].r.b + a[0].s.b)\n    return z\n"),
+    );
+    acc(
+        "b9r7_other_elem_read_allowed",
+        &mk2("    let z: i64 = a[0].r.bump(a[1].r.b + 1i64)\n    return z\n"),
+    );
+    acc(
+        "b9r7_other_elem_mut_other_field_allowed",
+        &mk2("    let z: i64 = a[0].r.add_mut(&mut *a[1].s)\n    return z\n"),
+    );
+    acc(
+        "b9r7_reverse_other_elem_read_allowed",
+        &mk2("    let z: i64 = a[1].r.bump(a[0].r.b + 1i64)\n    return z\n"),
+    );
+    // 拒：同字段 &mut（同/不同下标）；根实参；Vec X3/X4 保持拒
+    rej(
+        "b9r7_same_field_mut_rejected",
+        &mk1("    let z: i64 = a[0].r.add_mut(&mut *a[0].r)\n    return z\n"),
+    );
+    rej(
+        "b9r7_same_field_other_elem_mut_rejected",
+        &mk2("    let z: i64 = a[0].r.add_mut(&mut *a[1].r)\n    return z\n"),
+    );
+    rej(
+        "b9r7_root_p_arg_rejected",
+        &mk1("    let z: i64 = a[0].r.add_mut(&mut p)\n    return z\n"),
+    );
+    rej(
+        "b9r7_root_q_arg_rejected",
+        &mk1("    let z: i64 = a[0].r.add_mut(&mut q)\n    return z\n"),
+    );
+    rej(
+        "b9r7_vec_x3_rejected",
+        &mkv("    let z: i64 = v[0].r.bump(v[0].r.b + 1i64)\n    return z\n"),
+    );
+    rej(
+        "b9r7_vec_x4_rejected",
+        &mkv("    let z: i64 = v[0].r.add_mut(&mut *v[0].s)\n    return z\n"),
     );
 }
