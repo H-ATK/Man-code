@@ -1,6 +1,6 @@
 {
-  "stage": "**工作中（D219 恢复；D226）**；**v46：78/OPEN 8（P0 4：IR-01/02/03/78；P2 4；closed 62；P0 40/36）**；**IR-78 [P0] OPEN; R25 WIP（IR-78 修复；W1/W2/B4 不得改允——Rust E0503；D5 待测）**；**B8 24/40=60%（R1–R24；R25 WIP）**；**P32=B8 R22–R31**（R22/R23/R24 已复核/verify；R25 待；P32c 待 R25）；R24 报告 W1/W2/B4“rustc 允”已更正；docs `327933c8`；next docs R24/verify/IR-78/P32；repair 待命；C+4 冻结/C+5=A；GAP-35 OPEN；无发布/P0 不 waiver/L2；Gate-L 未过；1.0 未完成",
-  "updated_at": "2026-12-26T19:16:18+08:00",
+  "stage": "**工作中（D219 恢复；D227）**；**v47：78/OPEN 7（P0 3：IR-01/02/03；P2 4；closed 63；P0 40/37）**；**IR-78 CLOSED_BY_REVIEW（R25 保守收口；verify 55b2040d；independent 80b1e129；Z3/Z4 保守 FP→R26+；P31 覆盖缺口记录）**；**B8 25/40=62.5%（R1–R25；R25 收口 `78a162c4`；门 1059.0s/1856；CI `51937899340` success；borrow 124；R26 WIP）**；**P32=B8 R22–R31**（R22–R25 已复核/verify；R26–R31 待；P32 终稿待齐）；docs 下一批 R25/IR-78/v47/Z3/Z4（等窗口）；repair 待命；C+4 冻结/C+5=A；GAP-35 OPEN；无发布/P0 不 waiver/L2；Gate-L 未过；1.0 未完成",
+  "updated_at": "2026-12-26T19:30:00+08:00",
   "tests": 1856,
   "commit": "c5f02341",
   "release_status": "NO_RELEASED_VERSION（尚无任何已发布版本；当前开发主线=未来 1.0 本体；1.0 = Gate-L + 其余设计清单项（服务器线已删除 D108；其余无排除项；Xtensa Tier3 不入 must；D112 默认应用/白名单入 1.0；自研浏览器为后续新项、非既有清单排除）；1.0 是未来目标版本/内部验收名；Gate-L 未过；发布由用户决定）",
@@ -62,21 +62,20 @@
     "stability": "GL-10 NOT_PASSED（D81）：语义/ABI/行为/发布五项均未过；P0 损失（数据损坏/静默错值/无法启动/无法回滚）不得 waiver；计划 docs/l7/stability-gate-plan.md"
   },
   "open_ir": {
-    "version": "v46",
-    "independent_commit": "P31 39d51f37 closed v45; IR-78 registration D224 (P32c pending)",
+    "version": "v47",
+    "independent_commit": "80b1e129 (P32c R24-R25/IR-78 closure/v47); verify 55b2040d",
     "findings_total": 78,
     "counts": {
-      "CLOSED_BY_REVIEW": 61,
+      "CLOSED_BY_REVIEW": 62,
       "CLOSED_WITH_LIMITATIONS": 1,
       "FIXED": 4,
       "PARTIAL": 4,
-      "OPEN": 8
+      "OPEN": 7
     },
     "open_p0": [
       "IR-01",
       "IR-02",
-      "IR-03",
-      "IR-78"
+      "IR-03"
     ],
     "open_p1": [],
     "open_p2": [
@@ -85,14 +84,14 @@
       "IR-35",
       "IR-38"
     ],
-    "closed_total": 62,
+    "closed_total": 63,
     "p0": {
       "total": 40,
-      "closed": 36,
-      "open": 4
+      "closed": 37,
+      "open": 3
     },
-    "ir78": "OPEN (P0; R24 61d953a9 discovery; Vec element receiver v[0].r.bump(p.b) X1-X7 R21-R24 allow FN vs Rust E0503/E0502/E0499; P31 did not cover Vec element receiver; R25 expected fix; no close; D224)",
-    "note": "v46 (D224; IR-78 registered OPEN): 78 findings; CLOSED_BY_REVIEW 61/CWL 1/FIXED 4/PARTIAL 4/OPEN 8 (P0 4: IR-01/02/03/78; P2 4); closed 62; P0 40/36; P31/v45 unchanged; R24 WIP gate; R25 expected fix; no v47 pre-judge; no release/P0 waiver/L2"
+    "ir78": "CLOSED_BY_REVIEW (P0; R24 discovery; R25 bfcb0c29 conservative fix; verify 55b2040d; independent 80b1e129; X1-X7 fixed; Z3/Z4 conservative FP -> R26+; P31 coverage gap recorded; D227)",
+    "note": "v47 (D227; IR-78 CLOSED_BY_REVIEW): 78 findings; CLOSED_BY_REVIEW 62/CWL 1/FIXED 4/PARTIAL 4/OPEN 7 (P0 3: IR-01/02/03; P2 4); closed 63; P0 40/37; B8 25/40; R25 78a162c4; R26-R31 pending; P32 final after R22-R31; no v48 pre-judge; no release/P0 waiver/L2"
   },
   "c4": {
     "status": "INTERNAL CANDIDATE — **contains IR-43 P0 (R22 code) → NOT acceptable/release-ready/closed; no waiver; not rebuilt**; Windows P20b+icon PASS 4/4; audit 24/24; 29FI 28/1; readiness 4/24; Linux clean VM/final evidence still pending/continuing; final acceptance deferred until R23 fix / user decision on new candidate (C+5)",
@@ -124,12 +123,12 @@
   },
   "tasks": {
     "p31": "CLOSED D221; IR-73..77 CLOSED_BY_REVIEW; v45 77/OPEN 7; independent 39d51f37; verify 8af31022; docs task-87/84 sync",
-    "p32_independent": "task-90 in_progress; P32c R24 review done; R25 WIP; monitor IR-78 fix + W1/W2/B4 (must not allow; Rust E0503) + D5; P32 final after R22-R31; no v47",
-    "p32_verify": "task-91 in_progress; R22/R23/R24 verified; IR-78/W1/W2/B4/D5 in R25; no v47",
+    "p32_independent": "task-90 in_progress; P32a R22, P32b R23, P32c R24-R25 reviewed (80b1e129); IR-78 CLOSED; R26-R31 pending; P32 final; no v48",
+    "p32_verify": "task-91 in_progress; R22/R23/R24/R25 verified (55b2040d); IR-78; Z3/Z4 conservative FP; R26-R31 pending; no v48",
     "p31_docs": "P31/v45 + P30/v44 + tutorial v0.3.2; docs task-87/84 WIP; wait lock window",
     "repair_portable": "task-88 completed (0a999265+58256df1); independent verify task-89 completed d89db2aa: 157/0, 25/0, 19/0, F2P 58/99, manual 5/5; GAP-35 OPEN (real zip/clean VM/editor/runtime edges unverified); docs next batch sync; no close",
     "mainline": "B8 R25 bfcb0c29 gate 1059.0s/1856 + CI 51937899340 success + backfill (IR-78 P0 conservative closure; X1-X7/Z11 reject; zero-arg allow; Z3/Z4 conservative FP; D226 W1/W2/B4/D5 correction); IR-78 still OPEN (Lead/P32c review/close); R26 next; v46 78/OPEN 8; no v47 prediction",
-    "docs_r21_r24": "task-87 327933c8 (IR-78/v46, R23, R24 in-flight, task-89/GAP-35); next batch R24 closure/B8 24/40, verify 06c64e2c, IR-78 progress, P32; no v47; tutorial unchanged"
+    "docs_r21_r24": "task-87 327933c8; next batch: R25/IR-78 v47, Z3/Z4 residual, R24 closure/verify, P32; tutorial unchanged; wait window; no v48"
   },
   "b7": {
     "status": "B7 archived 29/40 (R30-R40 not run); R1-R29 closed; P30 (R24-R29) closed; IR-68..72 CLOSED_BY_REVIEW; v44 72/OPEN 7 (P0 3; P2 4); B8 21/40 (R1-R21), R22 resumed; P31 B8 R1-R21; no v45; no release/P0 waiver/L2",
@@ -499,7 +498,7 @@
     "rounds_done": 25,
     "rounds_total": 40,
     "current_round": 26,
-    "state": "R1-R25 closed (25/40=62.5%); R25 bfcb0c29 gate 1059.0s/1856+CI 51937899340 success+backfill (IR-78 P0 conservative closure: Vec element receiver+args -> reject; X1-X7/Z11 reject; zero-arg allow; Z3/Z4 conservative FP; D226 W1/W2/B4/D5 correction; borrow 124; tests 1856; unreviewed; P32c pending); IR-78 still OPEN (Lead/P32c to review/close); v46 78/OPEN 8; P31 closed; P32=B8 R22-R31 (R22/R23/R24 reviewed/verified; R25 pending); R26-R40 resumed"
+    "state": "R1-R25 closed (25/40=62.5%); R25 bfcb0c29/backfill 78a162c4; gate 1059.0s/1856; CI 51937899340 success; borrow 124; tests 1856; R26 WIP; R27-R31 pending; P32 R22-R31; IR-78 CLOSED_BY_REVIEW; v47; no v48"
   },
   "r1": {
     "commit": "d8227738",
@@ -794,5 +793,10 @@
   "d226": {
     "correction": "W1/W2/B4 Rust E0503 reject (independent P32c + verify 06c64e2c); R24 report §4 \"rustc allow\" wrong; R25 must NOT allow W1/W2/B4; D5 pending R25; R25 correct=fix IR-78 only (X1-X7 reject, X8 keep) + correct report; if R25 allows W1/W2/B4 -> new FN candidate/revert",
     "p32c": "R24 review done; IR-78 confirmed; no new candidate beyond IR-78; R25 WIP; IR-78 OPEN; v46 unchanged; P32 final after R22-R31; no v47"
+  },
+  "d227": {
+    "ir78": "CLOSED_BY_REVIEW P0; R25 bfcb0c29/78a162c4; verify 55b2040d; independent 80b1e129; X1-X7 fixed; Z3/Z4 conservative FP -> R26+; P31 coverage gap; no new FN",
+    "v47": "78/CLOSED_BY_REVIEW 62/CWL 1/FIXED 4/PARTIAL 4/OPEN 7; closed 63; P0 40/37; P2 4; P1 0; no v48",
+    "b8": "25/40=62.5%; R26 WIP; R27-R31 pending; P32 final after R22-R31"
   }
 }

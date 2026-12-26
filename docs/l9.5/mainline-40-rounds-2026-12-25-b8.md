@@ -16,6 +16,8 @@
 
 > **2026-12-26 18:5x D226**：W1/W2/B4 独立 Rust 均 E0503 拒（R24 §4“rustc 允”更正；R24 报告加 Lead correction）；**R25 不得改允 W1/W2/B4**；D5 待 R25；R25 仅修 IR-78（X1–X7 改拒/X8 保持）+更正报告；R25 WIP；IR-78 OPEN；v46；不预判 v47。
 
+> **2026-12-26 19:2x D227**：IR-78 → CLOSED_BY_REVIEW [P0]（R25 `bfcb0c29`/回填 `78a162c4`；verify `55b2040d`；independent P32c `80b1e129`；X1–X7 改拒；Z3/Z4 保守 FP→R26+；P31 覆盖缺口）；v47 78/OPEN 7（P0 3；P2 4；closed 63；P0 40/37）；B8 25/40=62.5%；R26 WIP；P32 终稿待 R26–R31；不预判 v48。
+
 ## 规则（B8）
 - 每轮：一个可验证 Gate-L/GAP-03 增量 + 测试/证据/文档/状态/交接/提交推送/CI/回填/孤儿清理；全量门 `scripts\check.cmd`；clippy `-D warnings`；`git commit --only`；锁 `C:\Users\20823\Desktop\Man本地文件\ai-write.lock`；`git push origin HEAD:main`；CI `https://api.github.com/repos/H-ATK/Man-code/actions/runs?head_sha=<sha>`。
 - 约束：D121–D138 发布冻结（无 Release/dev-latest/Assets；仅 `ci`；`release.yml` 停 `56b9f52b`）；C+4 冻结/D178；D179/D180；D185/D186；P0 不 waiver；L2；Gate-L 未过不得宣称完成；1.0 未完成；不碰他人 WIP；不代签；新 P0 报候选（不自行关闭）。
