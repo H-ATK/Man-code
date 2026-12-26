@@ -686,3 +686,6 @@
 - **状态**：v55 82/OPEN 7（P0 3；P2 4）；closed 67；P0 44/41；B9 13/40（按 Lead 记录）；B8 归档 29/40；P32 归档 `91d2d834`/verify `f1df908c`（task-90 完成）；B7 归档 29/40；不预判 v56；C+4 冻结/D178；C+5=A；D193–D259；教程 v0.3.2；verify task-100/101（R13 verify `9b46b21c`）；docs task-102；R20 HOLD；无发布/P0/L2；task-99 in_progress；**待 R13 CI 重跑结果/R14–R20 到齐 → P34 终稿（新 IR 候选先报 Lead）**。
 ### P34c 1A 补记（R13 CI 重跑 success 4/4；R13 仍未 clean；R14–R20 待；P34 终稿待 R20）
 - R13 CI 重跑 `51996376635` success 4/4（11m22s）；attempt1 仅 windows-latest DAP 偶发；**R13 仍未 clean（按 Lead 记录）**；B9 13/40；R14 WIP 未碰；R15–R20 待；P34 终稿待 R20；v55；不预判 v56。
+### P34d 更新（B9-R14 通过；B9 14/40；R15–R20 待；P34 终稿待 R20；v55；不预判 v56）
+- **B9-R14 通过**：结构兄弟字段 FP 收口；w→arr/arr→arr2 `&mut`、Vec 死亡/循环可变持有者 FP→B9-R15+；无新 IR；R-12/回归/CI/回填/范围；verify `5aac0be2` 48/48；R13 22/R12..R1、B8 171、B7 0 diff；R15 WIP 未碰；R16–R20 待；P34 批次至 R14。
+- **状态**：v55 82/OPEN 7（P0 3；P2 4）；closed 67；P0 44/41；B9 14/40；B8 归档 29/40；P32 归档 `91d2d834`/verify `f1df908c`（task-90 完成）；B7 归档 29/40；不预判 v56；C+4 冻结/D178；C+5=A；D193–D261；教程 v0.3.2；verify task-100/101（R14 verify `5aac0be2`）；docs task-102；R20 HOLD；无发布/P0/L2；task-99 in_progress；**待 B9-R15–R20 到齐 → P34 终稿（新 IR 候选先报 Lead）**。
