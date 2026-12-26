@@ -5658,13 +5658,12 @@ fn ref_field_strip_prefix(
     // Index, Field r, Deref, ...]`；R5 推入聚合的元素事实 `holder==v, holder_path==[]`（root p/q）。
     // 首 Deref 前为 `[Field "ptr"]` 且 v 为 Vec → 与 `*h` 同视为剥离 holder 全部事实（v 的 r/s 两借用；
     // rustc：`v[0].r.b + p.b`/`+ q.b` 允；`v[0].r.b + v[0].s.b` 自身读冲突豁免）。
-    let vec_elem = f
-        .locals
-        .get(h as usize)
-        .is_some_and(|x| matches!(types.data(x.ty), l_types::TyData::Vec(_)));
-    if vec_elem
-        && prefix.len() == 1
-        && matches!(&prefix[0], Segment::Field(n) if n == "ptr")
+    // B8-R27：Vec 元素读不止裸 Vec（`v[0]`），也含 **结构体/元组字段里的 Vec**（`o.v[0]`/`t.0[0]`）——
+    // 投影 `[Field v, Field ptr, Deref, Index, ...]`，首 Deref 前前缀以 `Field "ptr"` 结尾；R5 元素事实
+    // `holder==o, holder_path==[]`（与裸 Vec 同）。故只要前缀以 `Field "ptr"` 结尾且 holder_path 为空
+    // → 与 `*h` 同剥 holder 全部事实（o 最后使用且 rhs 不经 o；`o.v[0].r.b+p.b` 允；o 后续仍用不剥）。
+    let vec_ptr_tail = matches!(prefix.last(), Some(Segment::Field(n)) if n == "ptr");
+    if vec_ptr_tail
         && state
             .iter()
             .any(|&aid| facts[aid].holder == Some(h) && facts[aid].holder_path.is_empty())

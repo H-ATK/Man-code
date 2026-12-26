@@ -58,7 +58,8 @@
 | B8-R24 | 2026-12-26 | **Vec 元素里的 `&mut` 引用字段读后读根（R23 边界 FP 修复；发现新 P0 候选 IR-78；R25 残留）**：V1/V2/V6/V7/V18/Y1 允；V4/V8/V10/V12/Y6 拒；`ref_field_strip_prefix` Vec 元素情形；borrow 122→**123**；测试 1855；**门尝试1 通过 `18:32:44–18:49:03`（975.6s；1855/0/6/146；QEMU 8/8；PASSED；evidence OK；孤儿 0；TOTAL 34/34；开跑 `61d953a9`；门期间/门后他人 docs-only 提交未改代码）**；**CI `51935210961` success（4/4；仅 ci）** | 见证据；**门绿/CI success；R24 回填** | ✅ 门绿/CI success | `61d953a9`（门/CI/回填同提交） |
 | B8-R25 | 2026-12-26 | **IR-78 [P0] 保守收口（R25 发现项；Vec 元素 `&mut` 引用字段接收者 + 实参 → 不自动重借用/拒；X1–X7 改拒/X8 保持；零实参允；Z3/Z4 保守 FP）+ D226 更正（W1/W2/B4/D5 Rust E0503 拒、非 FP、不改允）**；`lower.rs` R21 条件；borrow 123→**124**；测试 1856；**门尝试1 通过 `18:58:13–19:15:55`（1059.0s；1856/0/6/146；QEMU 8/8；PASSED；evidence OK；孤儿 0；TOTAL 34/34；开跑 `bfcb0c29`；门期间无新提交）**；**CI `51937899340` success（4/4；仅 ci）** | 见证据；**门绿/CI success；R25 回填** | ✅ 门绿/CI success | `bfcb0c29`（门/CI/回填同提交） |
 | B8-R26 | 2026-12-26 | **数组元素里的 `&mut` 引用字段读后读根（FP 修复）+ 新 P0 候选 IR-79（数组元素接收者 FN；R26 保守收口）+ Z3/Z4 仍 FP**：A1/A2/A3/A4/普通字段允；A8/A9/A11 拒；X1/X2/X5/X6/X7 改拒；X3/X4 与 Z3/Z4 保守 FP；helper 数组归一/回退 + `lower.rs` `crosses_elem`；borrow 124→**126**；测试 1858；**门尝试1 通过 `19:27:29–19:44:23`（1010.6s；1858/0/6/146；QEMU 8/8；PASSED；evidence OK；孤儿 0；TOTAL 34/34；开跑 `31282152`；门期间/门后他人 docs-only 提交未改代码）**；**CI `51941099709` success（4/4；仅 ci）** | 见证据；**门绿/CI success；R26 回填** | ✅ 门绿/CI success | `31282152`（门/CI/回填同提交） |
-| B8-R27–R40 | — | 待续（D219 恢复；P32 = R22–R31） | — | — | — |
+| B8-R27 | 2026-12-26 | **结构体/元组字段里的 Vec 元素 `&mut` 引用字段读后读根（R26 边界 FP 修复；含 D230 A10 更正对照）**：P1/P2/P3/P4/P6/P8/P9 允；P5/P7 拒；O5–O9 拒；helper Vec 前缀尾部判定；borrow 126→**127**；测试 1859；**门/CI 待回填** | 见证据；全量门（回填） | ⏳ 门中/待回填 | 待提交 |
+| B8-R28–R40 | — | 待续（D219 恢复；P32 = R22–R31） | — | — | — |
 
 ## 接续（B7 尾声 → B8）
 - B7-R29 收口：`8275d8d7` + 回填 `2acacf4b`；R29 = R27/IR-71 近似修正（间接/闭包形参种类 FP 修复；不新增 IR）；R30 候选 = R1 `two(a,a)` / P16 `f(a,a)`（`&mut` 引用参数多实参别名 FN）→ **B8-R1 主题**。
@@ -305,3 +306,13 @@
 - **文档/证据**：`b8-r26-array-ref-field-ir79-2026-12-26.md`、P-249、P-248 交叉、21 §484、B8 台账 R26、17/三环 B8-R26、HANDOFF、manifest、B2 同步；**IR-79 报 Lead/P32**。
 - **全量门/CI**：**通过：尝试1 `19:27:29–19:44:23`（1010.6s ≈16.8min；exit 0；1858 passed / 0 failed / 6 ignored / 146 行；QEMU 8/8 PASS；TOTAL 34 passed / 0 failed；`QUALITY GATE PASSED`；`EVIDENCE COUNTS OK`；docs Step PASS（warn=1）；孤儿 0）**；开跑 HEAD `31282152`；门期间/门后他人 docs-only 提交（D228 IR-79 登记 `241abab6`）未改代码；B8-R26 只跑 CI。
 - **CI**：**`31282152` CI run `51941099709` = completed/success（4/4：linux-full、windows-latest、ubuntu-24.04-arm、ubuntu-latest；仅 `ci`）**；release 未触发；**B8-R26 CI/回填完成**；**B8-R26 未 clean/未独立复核**（P32c 待 R26）；R27 待（X3/X4/Z3/Z4 保守 FP 根解析）。
+
+## B8-R27（2026-12-26，B8 第二十七轮）— 结构体/元组字段里的 Vec 元素 `&mut` 引用字段读后读根（R26 边界 FP 修复）+ D230 A10 更正对照
+- **触发**：B8-R26 `31282152` 代码；P1 `o.v[0].r.b+p.b`、P2 `+q.b`、P3 `f(o.v[0].r.b,p.b)`、P4 `(o.v[0].r.b,p.b)`、P6 普通字段 `o.v[0].k+p.b`、P8 `t.0.v[0].r.b+p.b`、P9 `o.inner.v[0].r.b+p.b` 旧 exit 1（`无法读取 p.b`；rustc 允：`o.v[0]` 是 o 最后使用）；根因 helper 的 Vec 情形只认裸 Vec 前缀 `[Field "ptr"]`/Vec local，结构体前缀 `[Field v, Field ptr]` 不命中（事实 holder==o, holder_path==[]）。
+- **修（`check.rs` helper）**：Vec 情形扩展为「前缀以 `Field "ptr"` 结尾 + 事实 holder==local/holder_path==[]」→ 返空前缀；覆盖裸 Vec/结构体/元组/嵌套字段；R22/R8/R12 共用。
+- **D230 A10 更正**：A10（if 条件分支 `if a[0].r.b>0 { return p.b }`）R25/R26 **均允（0→0）**；实际 R25 拒→R26 允为 A1–A4 + 普通字段/A10b；R26 报告顶部 Lead correction + R27 同步；R27 不改 A10。
+- **保持拒**：P5 `...; o.v[0].s.b`、P7 `p.b+o.v[0].r.b`（E0503）；O5 `p.bump(v[0].r.b)`、O6 `p.bump(a[0].r.b)`、O7 `p.bump(w.r.b)`、O8 `v[0].r.bump(w.s.b+1)`、O9 `w.r.bump(v[0].s.b+1)`（E0499/E0503）；A8/A9/A11 保持拒。
+- **验证**：新测试 `struct_field_vec_ref_field_read_allowed`（7 允+2 拒：P1/P2/P3/P4/P6/P8/P9；P5/P7）；`borrow_soundness` **127/127**（126→127）；`l-mir` 53/0；`nll` 2/2；`checks` 406/0/1；17 套件全绿；R-12 **11/11**（sha `396A308C…`）；示例 19 正确；总测试 **1859**；checks 406 不变；clippy 通过；evidence OK（B2 127/checks 406）。
+- **状态**：**R27 为结构体/元组字段 Vec 元素字段引用读 FP 修复 + A10 更正对照**；**IR-78/IR-79 CLOSED_BY_REVIEW（D227/D230；不重开）**；**X3/X4/Z3/Z4 保守 FP→R28+**；**v49 79/OPEN 7（P0 3：IR-01/02/03；P2 4：IR-28/29/35/38）；CLOSED_BY_REVIEW 63；CWL 1；FIXED 4；PARTIAL 4；closed 64；P0 41/38 闭**；**IR-63..67 CLOSED_BY_REVIEW（P29 `bfd6d234`；D214）；IR-68..72 CLOSED_BY_REVIEW（P30 `1286739c`/verify `ed765d6a`；D220）；IR-73..77 CLOSED_BY_REVIEW（P31 `39d51f37`/verify `8af31022`；D221）**；**P31 已收口；P32 = B8 R22–R31（R22–R26 已复核/verify；R27–R31 待；P32 终稿待齐；不预判 v50）**；B7 归档 29/40；B8 27/40=67.5%；D178 C+4 冻结；B7-R1..R29/B8-R1..R27 不进 C+4；D179/D180；R20 HOLD；GAP-03/GL-11c/GAP-07/25 仍 OPEN；无发布；P0 不 waiver；L2；B8-R27 未独立复核；**仅 Vec 元素读（结构体/元组/嵌套字段）；o 后续仍用不剥离；根在前仍拒**。
+- **文档/证据**：`b8-r27-struct-field-vec-ref-field-2026-12-26.md`、P-250、P-249 交叉、21 §485、R26 A10 更正同步、B8 台账 R27、17/三环 B8-R27、HANDOFF、manifest、B2 同步。
+- **全量门/CI**：（回填）。

@@ -159,6 +159,14 @@
 - **回归**：`crates/lanc/tests/const_array_len.rs`（17 负例）、`crates/lanc/tests/const_len_expr.rs`（表达式正例 + 22 负例）、`l-types` 单测、`const_eval_ops.rs`/`const_eval_float_cast.rs`（共享语义）、`grammar_contract`（G-S-27..30）。
 - **证据**：`docs/l9.5/gl-11a-const-array-len-2026-12-19.md`、`docs/l9.5/gl-11a-const-len-expr-2026-12-19.md`、21 §253/§254。
 
+## P-250（B8-R27，结构体/元组字段里的 Vec 元素 `&mut` 引用字段读 FP 修复；含 D230 A10 更正对照；不新增 IR）
+- **FP 修复（Rust 允、旧拒）**：Vec 元素聚合含 `&mut` 引用字段，但 Vec 在**结构体/元组/嵌套字段**（`o.v[0]`/`t.0.v[0]`/`o.inner.v[0]`；投影 `[Field v, Field ptr, Deref, Index, Field r, Deref, ...]`），经元素字段引用读后读根（`p.b`/`q.b`）在二元/调用/聚合——Rust NLL：`o.v[0]` 是 o 最后使用 → 借用结束 → 后续读根允；R26 helper Vec 情形只认裸 Vec 前缀 `[Field "ptr"]`（或 Vec local），结构体前缀 `[Field v, Field ptr]` 不命中 → 拒：P1 `o.v[0].r.b+p.b`、P2 `+q.b`、P3 `f(o.v[0].r.b,p.b)`、P4 `(o.v[0].r.b,p.b)`、P6 普通字段 `o.v[0].k+p.b`、P8 `t.0.v[0].r.b+p.b`、P9 `o.inner.v[0].r.b+p.b`。
+- **修（`check.rs` `ref_field_strip_prefix`）**：Vec 情形由「前缀恰为 `[Field "ptr"]` 且 local Vec」扩展为「前缀以 `Field "ptr"` 结尾且事实 holder==local、holder_path==[]」→ 返空前缀（剥 holder 全部；与裸 Vec 同：o 最后使用且 rhs 不经 o）；覆盖裸 Vec/结构体字段/元组字段/嵌套字段；R22/R8/R12 共用。
+- **A10 更正（D230）**：R26 §4 把 A10（if 条件分支 `if a[0].r.b>0 { return p.b }`）列为“R25 拒→R26 允”过宽；verify `28220d81`/P32d 实测 R25/R26 **均允（0→0）**；实际 R25 拒→R26 允为 **A1–A4 + 普通字段/A10b**；R26 报告顶部 Lead correction；R27 不改 A10（保持允）。
+- **保持拒（rustc 拒）**：P5 `o.v[0].r.b+p.b; o.v[0].s.b`（o 后续仍用；E0503）；P7 `p.b+o.v[0].r.b`（根在前）；O5 `p.bump(v[0].r.b)`、O6 `p.bump(a[0].r.b)`、O7 `p.bump(w.r.b)`、O8 `v[0].r.bump(w.s.b+1)`、O9 `w.r.bump(v[0].s.b+1)`（E0499/E0503）。
+- **测试**：`struct_field_vec_ref_field_read_allowed`（7 允+2 拒：P1/P2/P3/P4/P6/P8/P9；P5/P7）；borrow 126→127；总测试 1859；l-mir 53/0；17 套件全绿；R-12 11/11（sha `396A308C…`）；示例 19 正确；clippy 通过；evidence OK（B2 127/checks 406）。
+- **位置**：`crates/l-borrow/src/check.rs`（Vec 情形前缀尾部判定）；`crates/lanc/tests/borrow_soundness.rs`；证据 `docs/l9.5/b8-r27-struct-field-vec-ref-field-2026-12-26.md`；21 §485；B8 台账 R27。**R27 为结构体/元组字段 Vec 元素字段引用读 FP 修复 + A10 更正对照**；IR-78/IR-79 CLOSED_BY_REVIEW（D227/D230；不重开）；X3/X4/Z3/Z4 保守 FP→R28+；v49 79/OPEN 7（P0 3：IR-01/02/03；P2 4）；CLOSED_BY_REVIEW 63；closed 64；P0 41/38 闭；P32 = B8 R22–R31（R22–R26 已复核/verify；R27–R31 待）；B8 27/40；B7 归档 29/40；不预判 v50；不进 C+4。
+
 ## P-249（B8-R26，数组元素 `&mut` 引用字段读 FP 修复 + **新 P0 候选 IR-79**（数组元素接收者 FN；R26 保守收口）+ Z3/Z4 仍 FP；不新增 IR（除候选））
 - **FP 修复（Rust 允、旧拒）**：`a: [W; 1]` 元素含 `&mut` 引用字段；经元素字段引用读（`a[0].r.b`）后读根（`p.b`/`q.b`）在二元/调用/聚合——Rust NLL：`a[0]` 是 a 最后使用 → 借用结束 → 后续读根允；旧 helper 只认结构体/Vec（`Field "ptr"`），R6 数组事实 `holder_path==[Field "#0", Field r]` 与投影 `[Index(0), Field r, Deref]` 不命中 → 拒：A1 `a[0].r.b+p.b`、A2 `+q.b`、A3 `f(a[0].r.b,p.b)`、A4 `(a[0].r.b,p.b)`；普通字段 `a[0].k+p.b` 同。
 - **修（`check.rs` `ref_field_strip_prefix`）**：常量 Index 归一为 `Field("#i")`（与 R6 一致；动态下标保留 Index 保守）；精确 holder_path → 返前缀；数组普通字段读无 Deref/无精确命中时，元素事实 holder_path 以元素前缀开头 → 返空前缀（同 Vec Y1）。R22/R8/R12 共用。
@@ -166,6 +174,7 @@
 - **Z3/Z4 仍保守 FP**：Vec/数组接收者 + 字面量/无关标量实参（`v[0].r.bump(1)`/`bump(z1)`、`a[0].r.bump(1)`/`bump(k2)`）rustc 允、R25/R26 拒（R27 候选：真正根解析/实参分析）。
 - **保持拒（rustc 拒）**：A8 `a[0].r.b; p.b; a[0].s.b`；A9 `p.b+a[0].r.b`；A11 while 体真实读 p.b（E0503；`let _` 假读不算）；X1/X2/X5/X6/X7；Z6 `w.r.bump(p.b)`。
 - **测试**：`array_ref_field_read_allowed`（9 允+3 拒）+ `array_elem_receiver_ir79_conservative`（3 允+10 拒）；borrow 124→126；总测试 1858；l-mir 53/0；17 套件全绿；R-12 11/11（sha `AB8923D2…`）；示例 19 正确；clippy 通过；evidence OK（B2 126/checks 406）。
+- **B8-R27 已修（结构体/元组字段 Vec 元素字段引用读；FP 修复）**：`o.v[0].r.b+p.b`、`+q.b`、`f(o.v[0].r.b,p.b)`、`(o.v[0].r.b,p.b)`、`o.v[0].k+p.b`、`t.0.v[0].r.b+p.b`、`o.inner.v[0].r.b+p.b` → 允；P5/P7 仍拒；A10 按 D230 更正（R25/R26 均允）；详见 P-250/`b8-r27-struct-field-vec-ref-field-2026-12-26.md`。
 - **位置**：`crates/l-borrow/src/check.rs`（helper 数组归一/回退）；`crates/l-mir/src/lower.rs`（R21 `crosses_elem`）；`crates/lanc/tests/borrow_soundness.rs`；证据 `docs/l9.5/b8-r26-array-ref-field-ir79-2026-12-26.md`；21 §484；B8 台账 R26。**R26 为数组元素字段引用读 FP 修复 + IR-79 [P0] OPEN（D228；R26 保守收口；X3/X4/Z3/Z4 保守 FP→R27+）+ Z3/Z4 仍 FP；`31282152` 门 1010.6s/1858/CI `51941099709` success/回填**；IR-78 CLOSED_BY_REVIEW（D227；不重开）；v48 79/OPEN 8（P0 4：IR-01/02/03/79；P2 4）；CLOSED_BY_REVIEW 62；closed 63；P0 41/37 闭；P32 = B8 R22–R31（R22–R25 已复核/verify；R26 待 P32c；R27–R31 待）；B8 26/40；B7 归档 29/40；不预判 v49；不进 C+4。
 
 ## P-248（B8-R25，**IR-78 [P0] 保守收口**——Vec 元素 `&mut` 引用字段接收者 + 实参；D226 W1/W2/B4/D5 更正；不新增 IR）

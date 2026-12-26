@@ -6522,3 +6522,80 @@ fn array_elem_receiver_ir79_conservative() {
         &mk("    let w: W26 = W26(&mut p, &mut q)\n    let z: i64 = w.r.bump(p.b)\n    return z\n"),
     );
 }
+
+// ---------------------------------------------------------------- B8-R27：结构体/元组字段里的 Vec 元素 `&mut` 引用字段读后读根（R26 边界 FP）
+/// B8-R27（B8 第二十七轮；B8-R26 `31282152` 代码；rustc 1.100.1 对照）：Vec 元素聚合含 `&mut` 引用字段，
+/// 但 Vec 位于**结构体/元组字段**（`o.v[0]`/`t.0.v[0]`/`o.inner.v[0]`；投影 `[Field v, Field ptr, Deref,
+/// Index, Field r, Deref, ...]`），经元素字段引用读后读根（`p.b`/`q.b`）在二元/调用/聚合——Rust NLL：`o.v[0]`
+/// 是 o 最后使用 → 元素内借用结束 → 后续读根允；R26 helper 的 Vec 情形只认裸 Vec 前缀 `[Field "ptr"]`（或
+/// Vec local），结构体前缀 `[Field v, Field ptr]` 不命中 → 拒：
+/// - P1 `o.v[0].r.b + p.b`、P2 `+ q.b`、P3 `f(o.v[0].r.b,p.b)`、P4 `(o.v[0].r.b,p.b)`、P6 普通字段
+///   `o.v[0].k + p.b`、P8 元组字段 `t.0.v[0].r.b + p.b`、P9 嵌套 `o.inner.v[0].r.b + p.b` 旧拒（FP；rustc 允）。
+///
+/// 修（`check.rs` `ref_field_strip_prefix`）：Vec 情形由「裸 Vec 前缀 `[Field "ptr"]`」扩展为「前缀以
+/// `Field "ptr"` 结尾且存在事实 holder==local、holder_path==[]」→ 返空前缀（剥 holder 全部事实；与裸 Vec
+/// 同：o 最后使用且 rhs 不经 o）；R22 Binary/R8 Call/R12 Aggregate 共用 helper。
+///
+/// 保持拒（rustc 拒）：P5 `o.v[0].r.b+p.b; let y=o.v[0].s.b`（o 后续仍用；E0503）；P7 `p.b + o.v[0].r.b`
+/// （根在前）；静态数组 O2/O3/O4 保持；Vec 裸 R1–R10 / 数组 A1–A11 / 结构体 W 保持（回归）。
+///
+/// 边界：仅 Vec 元素读（含结构体/元组/嵌套字段）；o 后续仍用不剥离；根在前仍拒；动态下标保守；跨分支保守；
+/// **X3/X4/Z3/Z4 保守 FP 仍待 R28+（IR-79 CLOSED_BY_REVIEW；D230）**；IR-78/IR-79 不重开。
+#[test]
+fn struct_field_vec_ref_field_read_allowed() {
+    let rej = |name: &str, src: &str| {
+        let s = format!("{HEADER}\n{src}");
+        let (ok, err) = check(name, &s);
+        assert!(!ok, "[{name}] 应被拒绝：\n{s}");
+        assert!(
+            err.contains("E-BORROW-CONFLICT"),
+            "[{name}] 应含 E-BORROW-CONFLICT：{err}"
+        );
+    };
+    let acc = |name: &str, src: &str| {
+        let s = format!("{HEADER}\n{src}");
+        let (ok, err) = check(name, &s);
+        assert!(ok, "[{name}] 不应被拒绝：{err}\n{s}");
+    };
+    let st = "struct P27 {\n    a: i64,\n    b: i64\n}\nstruct W27 {\n    r: &mut P27,\n    s: &mut P27,\n    k: i64\n}\nstruct OV27 {\n    v: Vec<W27>,\n    k: i64\n}\nstruct OI27 {\n    inner: OV27,\n    k: i64\n}\nfn f27(x: i64, y: i64) i64 {\n    return x + y\n}\n";
+    let mk = |body: &str| {
+        format!("{st}fn main() i64 {{\n    let mut p: P27 = P27(1i64, 2i64)\n    let mut q: P27 = P27(3i64, 4i64)\n    let mut o: OV27 = OV27(vec_new(), 5i64)\n    vec_push(o.v, W27(&mut p, &mut q, 7i64))\n{body}}}\n")
+    };
+    // 允：P1；P2；P3；P4；P6；P8；P9
+    acc(
+        "b8r27_struct_vec_bin_root_allowed",
+        &mk("    let x: i64 = o.v[0].r.b + p.b\n    return x\n"),
+    );
+    acc(
+        "b8r27_struct_vec_bin_other_root_allowed",
+        &mk("    let x: i64 = o.v[0].r.b + q.b\n    return x\n"),
+    );
+    acc(
+        "b8r27_struct_vec_call_root_allowed",
+        &mk("    let x: i64 = f27(o.v[0].r.b, p.b)\n    return x\n"),
+    );
+    acc(
+        "b8r27_struct_vec_tuple_root_allowed",
+        &mk("    let t: (i64, i64) = (o.v[0].r.b, p.b)\n    return t.0 + t.1\n"),
+    );
+    acc(
+        "b8r27_struct_vec_plain_field_root_allowed",
+        &mk("    let x: i64 = o.v[0].k + p.b\n    return x\n"),
+    );
+    acc(
+        "b8r27_tuple_vec_bin_root_allowed",
+        &mk("    let t: (OV27, i64) = (o, 5i64)\n    let x: i64 = t.0.v[0].r.b + p.b\n    return x\n"),
+    );
+    acc(
+        "b8r27_nested_struct_vec_bin_root_allowed",
+        &mk("    let oi: OI27 = OI27(o, 9i64)\n    let x: i64 = oi.inner.v[0].r.b + p.b\n    return x\n"),
+    );
+    rej(
+        "b8r27_struct_vec_bin_then_o_used_rejected",
+        &mk("    let x: i64 = o.v[0].r.b + p.b\n    let y: i64 = o.v[0].s.b\n    return x + y\n"),
+    );
+    rej(
+        "b8r27_struct_vec_root_first_rejected",
+        &mk("    let x: i64 = p.b + o.v[0].r.b\n    return x\n"),
+    );
+}
