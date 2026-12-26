@@ -1,6 +1,8 @@
 # HANDOFF — 当前状态（2026-12-26 17:1x；D219 恢复中；D220 P30 收口）
 
-> **用户 2026-12-26 17:03**：「全部开始干活」→ **D219 恢复全部 AI**；**当前工作**：主线 B8 R22–R40（R22 收口；P32 = R22–R31）；independent/verify **P31 已收口（v45）**；docs P30/v44、P31/v45、教程 v0.3.2；repair D180 残项/待命。历史在 19/台账/git；旧版归档 `Man大文件\token-slim-2026-12-25\`。
+> **用户 2026-12-26 21:0x**：「本轮结束后先暂停」「先暂停」→ **D233：B8 在 R29 收口后暂停**（R1–R29 已收口 29/40=72.5%；R29 `00fd1cdf`；门 928.0s/1861；CI `51950369896` success；borrow 129；**R30–R40 未开始；恢复需用户明确指令**）；**IR-78/IR-79 CLOSED_BY_REVIEW；array X3/X4 仍 FP（R30+ 候选）；Vec X3/X4 非 FP；Z3/Z4 已允**；**v49 79/OPEN 7（P0 3：IR-01/02/03；P2 4；closed 64；P0 41/38 闭）**；P32 R22–R28 已复核/verify（R28 verify `32a30c62`），R29 待 P32c；C+4 冻结/C+5=A；GAP-35 OPEN；无发布/P0 不 waiver/L2；Gate-L 未过；1.0 未完成。
+>
+> **用户 2026-12-26 17:03**：「全部开始干活」→ **D219 恢复全部 AI**（历史）；**当前工作**：主线 B8 **已暂停于 R29**；independent/verify **P31 已收口（v45）**；docs P30/v44、P31/v45、教程 v0.3.2；repair D180 残项/待命。历史在 19/台账/git；旧版归档 `Man大文件\token-slim-2026-12-25\`。
 
 ## P31 已收口（D221）
 - independent `39d51f37`、verify `8af31022`；B8 **R1–R21** 复核通过；**IR-73..77 → CLOSED_BY_REVIEW（P0；fix R1–R5）**；R6–R21 边界修复无新 IR；R21 S6 FP→R22 `0b2b508c`；**v45：77/CLOSED_BY_REVIEW 61/CWL 1/FIXED 4/PARTIAL 4/OPEN 7（P0 3；P2 4；P1 0）；closed 62；P0 39/36**；证据 `docs/l9.5/p31-closure-b8-r1-r21-v45-2026-12-26.md`；不预判 v46。
@@ -24,13 +26,13 @@
 ## P31 已收口（D221）：B8 R1–R21；IR-73..77 CLOSED_BY_REVIEW；v45 77/OPEN 7；independent `39d51f37`/verify `8af31022`；**P32 = B8 R22–R31**（R22 起；不预判 v46）。
 
 ## B8 主线
-- **R1–R29 已收口（29/40=72.5%）**；R29 `78d71113`/门 928.0s/1861/CI `51950369896` success/回填（R29 收口提交）；重借用局部 `r=&mut *w.r` 后 `r.b+p.b`/`f(r.b,p.b)`/`(r.b,p.b)` 祖先事实剥离 FP 修复；**IR-78/IR-79 CLOSED_BY_REVIEW（D227/D230；不重开）**；**array X3/X4 仍 FP→R30+；Vec X3/X4 非 FP；Z3/Z4 已允**；borrow 129；测试 1861；**P32 = B8 R22–R31**（R22–R28 已复核/verify；R29 待 P32c；R29–R31 待；P32 终稿待齐）；**R30–R40 恢复中**；命中门/CI/回填按轮。
+- **R1–R29 已收口（29/40=72.5%）**；**D233 暂停（用户 2026-12-26 21:0x「先暂停」）：B8 在 R29 收口后暂停；R30–R40 未开始；不启动 R30；恢复需用户明确指令**；R29 `78d71113`/门 928.0s/1861/CI `51950369896` success/回填（R29 收口提交）；重借用局部 `r=&mut *w.r` 后 `r.b+p.b`/`f(r.b,p.b)`/`(r.b,p.b)` 祖先事实剥离 FP 修复；**IR-78/IR-79 CLOSED_BY_REVIEW（D227/D230；不重开）**；**array X3/X4 仍 FP→R30+；Vec X3/X4 非 FP；Z3/Z4 已允**；borrow 129；测试 1861；**P32 = B8 R22–R31**（R22–R28 已复核/verify；R29 待 P32c；R29–R31 待；P32 终稿待齐）；**R30–R40 恢复中**；命中门/CI/回填按轮。
 - B7 归档 29/40；B7 轮次/B8 轮次≠GAP-03/Gate-L 完成。
 
 ## 教程（v0.3.2）
 - `@` 只在 3.2–3.3/FAQ/附录；第 1–2 章与 4–9 章不散用；普通示例不再开头写 `#[panic_handler]`（当前 host 链接限制，集中附录 H；11.1 裸机保留；host 默认 handler 待办）。
 - 桌面 HTML **254,082 B / `6f814e0a…`**；`76e09be5`；校验 11/11 完整块、39 片段、28/28 模板、34/34 示例；旧 v0.3.0/v0.3.1 作废。docs 归档 v0.3.2 快照待补。
-- docs 下一批：R29/array X3/X4/P32；P30/v44、P31/v45、v46/IR-78、v47/v48、v49/IR-79、R23–R29、task-89/GAP-35 已提交。
+- docs 下一批（恢复后）：R29/array X3/X4/P32；P30/v44、P31/v45、v46/IR-78、v47/v48、v49/IR-79、R23–R29、task-89/GAP-35 已提交。
 
 ## 其他
 - repair：task-62/81 完成；**task-88 便携 zip D180 已实现**（`0a999265`+`58256df1`）；**task-89 独立 verify 通过**（`d89db2aa`；157/0、25/0、19/0；F2P 58/99；manual 5/5）；**GAP-35 仍 OPEN**（真实 zip/clean VM/编辑器/运行时边界未验；clean-env ENV_BLOCKED）；docs 下一批补 task-89/GAP-35 矩阵；不写已支持/已验收/已关闭。

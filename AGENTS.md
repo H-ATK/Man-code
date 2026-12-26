@@ -1,7 +1,7 @@
 # AGENTS.md — 开工须知（AI 规则唯一入口；2026-12-25 瘦身版）
 
 > 许可证：**MITNC-1.0（MIT + NO CLAUDE，SPDX `LicenseRef-MITNC-1.0`）**；source-available，非 OSI/FSF；排除 Anthropic。见 `LICENSE`。
-> **当前阶段（2026-12-26 20:5x）**：**工作中（D219 恢复；D232）**；**v49：79/OPEN 7（P0 3：IR-01/02/03；P2 4；closed 64；P0 41/38）**；**IR-78/IR-79 CLOSED；Vec X3/X4 非 FP；array X3/X4 保守 FP→R29+；Z3/Z4 已收口**；**B8 28/40=70%（R1–R28；R28 收口 `ba536795`；门 941.6s/1860；CI `51947287062` success；borrow 128；R29 WIP）**；**P32=B8 R22–R31**（R22–R28 已复核/verify；R28 verify `32a30c62`；R29–R31 待；P32 终稿待齐）；docs 下一批 R28 收口/verify/R29；repair 待命；C+4 冻结/C+5=A；GAP-35 OPEN；无发布/P0 不 waiver/L2；Gate-L 未过；1.0 未完成。**
+> **当前阶段（2026-12-26 21:1x）**：**暂停（用户 2026-12-26 21:0x「本轮结束后先暂停」「先暂停」；D233；B8 在 R29 收口后暂停，R30–R40 未开始，恢复需用户明确指令）**；**v49：79/OPEN 7（P0 3：IR-01/02/03；P2 4；closed 64；P0 41/38）**；**IR-78/IR-79 CLOSED；Vec X3/X4 非 FP；array X3/X4 保守 FP→R30+；Z3/Z4 已收口**；**B8 29/40=72.5%（R1–R29 已收口；R29 收口 `00fd1cdf`；门 928.0s/1861；CI `51950369896` success；borrow 129；R30–R40 未开始）**；**P32=B8 R22–R31**（R22–R28 已复核/verify；R28 verify `32a30c62`；R29 待 P32c；R30–R31 待；P32 终稿待齐）；docs 下一批 R28 收口/verify/R29；repair 待命；C+4 冻结/C+5=A；GAP-35 OPEN；无发布/P0 不 waiver/L2；Gate-L 未过；1.0 未完成。**
 > **决策全文在 `设计文档/19`；历史/长报告在 19/台账/`docs/l9.5`/git；旧版归档 `Man大文件\token-slim-2026-12-25\`。本文件只留规则/当前阶段。**
 
 
