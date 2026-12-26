@@ -677,3 +677,6 @@
 ### P32d 更新（IR-79 CLOSED；v49；R27–R31 待）
 - **R26 复核通过**：数组 FP + IR-79 保守收口（X1/X2/X5/X6/X7 改拒；X3/X4/Z3/Z4 保守 FP→R27+）；测试 1858；borrow 126；CI `51941099709`；门 1010.6s/1858；B7 0 diff；R-12 11/11。
 - **v49**：79/CLOSED_BY_REVIEW 63/CWL 1/FIXED 4/PARTIAL 4/OPEN 7（P0 3；P2 4；P1 0）；closed 64；P0 41/38；IR-79 CLOSED；B8 26/40；B7 归档 29/40；R27 WIP；R28–R31 待；不预判 v50；C+4 冻结/D178；C+5=A；D193–D229；教程 v0.3.2；verify task-91/task-89；docs WIP；R20 HOLD；无发布/P0/L2；task-90 待 R27–R31。
+### P32e 更新（B8 R27 通过；v49；R28–R31 待）
+- **R27 复核通过**：结构体/元组字段 Vec 元素字段读 FP；无新 IR；X3/X4/Z3/Z4→R28+；测试 1859；borrow 127；CI `51944234368`；门 1110.5s/1859；B7 0 diff；R-12 11/11。
+- **v49 保持**：79/CLOSED_BY_REVIEW 63/CWL 1/FIXED 4/PARTIAL 4/OPEN 7（P0 3；P2 4；P1 0）；closed 64；P0 41/38；B8 27/40；B7 归档 29/40；R28 WIP；R29–R31 待；不预判 v50；C+4 冻结/D178；C+5=A；D193–D230；教程 v0.3.2；verify task-91/task-89；docs WIP；R20 HOLD；无发布/P0/L2；task-90 待 R28–R31。
