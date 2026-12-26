@@ -1,7 +1,7 @@
 # AGENTS.md — 开工须知（AI 规则唯一入口；2026-12-25 瘦身版）
 
 > 许可证：**MITNC-1.0（MIT + NO CLAUDE，SPDX `LicenseRef-MITNC-1.0`）**；source-available，非 OSI/FSF；排除 Anthropic。见 `LICENSE`。
-> **当前阶段（2026-12-27 02:0x）**：**工作中（D252；goal active/armed 自动续跑 B9 R1–R40）**；**B9 10/40（B9-R10 收口 `9131995e`/回填 `50c6e1aa`；门 799.3s/1872；CI `51984219172` success；borrow 140；B9-R11 WIP）**；**v55：82/OPEN 7（P0 3：IR-01/02/03；P2 4；closed 67；P0 44/41）**；**R10 无关根实参 G1/G4/G5/G8b/G9b/G10/G11 放行；NLL 死亡借用根 FP→B9-R11+；R10 无新 IR/无新 FN**；**P33=B9 R1–R10：verify 终稿 10/10 PASS（`6a0d9dcd`）；P33j 待；R11–R40 不在 P33**；**B8 归档 29/40（P32 归档完成 R22–R29；R30–R31 未跑）**；docs task-98；repair 待命；C+4 冻结/C+5=A；GAP-35 OPEN；无发布/P0 不 waiver/L2；Gate-L 未过；1.0 未完成。**
+> **当前阶段（2026-12-27 02:1x）**：**工作中（D253；goal active/armed 自动续跑 B9 R1–R40）**；**P33=B9 R1–R10 收口归档（10/10 PASS；verify `6a0d9dcd`；independent P33j/终稿 `965e2fb8`；IR-80/81/82 CLOSED；无 B9 遗留 OPEN P0；task-92/93 完成）**；**B9 10/40（R1–R10 收口）；B9-R11 WIP（NLL 死亡借用根 FP→R11+；门/CI/回填待）**；**v55：82/OPEN 7（P0 3：IR-01/02/03；P2 4；closed 67；P0 44/41）**；**P34=B9 R11–R20 启动（task-99/100/101）**；**B8 归档 29/40（P32 归档 R22–R29；task-90/91 完成）**；docs task-101；repair 待命；C+4 冻结/C+5=A；GAP-35 OPEN；无发布/P0 不 waiver/L2；Gate-L NOT PASSED；1.0 未完成。**
 > **决策全文在 `设计文档/19`；历史/长报告在 19/台账/`docs/l9.5`/git；旧版归档 `Man大文件\token-slim-2026-12-25\`。本文件只留规则/当前阶段。**
 
 
@@ -27,6 +27,7 @@
 - **D196**：按用户「按你推荐来」：**Ethernet/WiFi/蓝牙列入 1.0 Must（有限 HCL；Ethernet 先、WiFi/蓝牙后；芯片清单 Lead 提案，用户 2026-12-25「先这样」按提案先行）**；**2D Canvas/软件基线必做、GPU U4 可选、60fps 不承诺所有硬件**；BOMB 新增 BOMB-DRV5/BOMB-UI8、SYS2 网络；设计章 Pure 26/27 v0.1（`7ceef88`/`576576b`；未实现/未冻结；评审/冻结待安排）；其他 AI 已由 D197 恢复；不新增 Gate；不宣称已实现。
 - **D195**：设计先行——驱动/连接与渲染/动画/视效**先设计冻结契约/接口/验收，再实现**；清单 `docs/l9.5/pure-design-freeze-drivers-render-2026-12-25.md`；不实现/不宣称已支持；**1.0/BOMB 范围已由 D196 确认**；其他 AI 已由 D197 恢复；设计 26/27 评审/冻结待安排。
 - **D194**：Pure 日常可用驱动要求——网络/以太网、WiFi、蓝牙必须适配；**D196 已按用户批准纳入 1.0/BOMB（BOMB-DRV5；有限 HCL；Ethernet 先）**；需补驱动路线/芯片支持列表/固件/栈/真机验收；不宣称已支持；驱动库 post-Gate-E；Pure 慢速。
+- **D253**：**P33（B9 R1–R10）收口归档 10/10 PASS**（verify `6a0d9dcd`；independent P33j/终稿 `965e2fb8`；IR-80/81/82 CLOSED；无 B9 遗留 OPEN P0；残留 NLL 死亡借用根 FP→R11+；task-92/93 完成；P33j 全量重扫未完成、0 diff=verify）；B9 10/40；B9-R11 WIP；**P34=B9 R11–R20 启动（task-99/100/101）**；v55 不变；不预判 v56；不发布/P0 不 waiver/L2。
 - **D252**：B9-R10 收口 10/40（`9131995e`/回填 `50c6e1aa`；门 799.3s/1872；CI `51984219172` success；borrow 140；verify `6a0d9dcd` R10 44/44；**P33 终稿 10/10 PASS**；G1/G4/G5/G8b/G9b/G10/G11 放行；NLL 死亡借用根 FP→B9-R11+；R10 无新 IR/FN；0 diff）；B9-R11 WIP；P33j 待；v55 不变；不预判 v56；不发布/P0 不 waiver/L2。
 - **D251**：B9-R9 收口 9/40（`034556fa`/回填 `9c3a72df`；门 781.0s/1870；CI `51981052868` success；borrow 138；verify `85e8d379` 44/44；P33i `099a12b6`；**字段读下标无关根 G2/G3/G6 放行**；**D13 更正非 FP=E0503 对齐；G7 R8 已允**；**无关根实参 G1/G4/G5/G8b/G9b R10 已修；死亡借用根 FP→R11+**；R9 放宽实参新 FN 已回退 P-261；无新 IR；0 diff）；B9-R10 WIP；v55 不变；不预判 v56；不发布/P0 不 waiver/L2。
 - **D249**：B9-R8 收口 8/40（`7910c7d4`/回填 `e14aa219`；门 773.0s/1869；CI `51977521469` success；borrow 137；verify `1711b54c` 38/38；P33h `a3b1eb37`；**RB4 动态下标 FP 收口**；无新 IR；**D13 更正非 FP（E0503 对齐）；无关根实参 R10 已修；死亡借用根 FP→R11+**；R7 RB4 探针更正；R1–R7/B8/B7 0 diff）；B9-R9 WIP；v55 不变；不预判 v56；不发布/P0 不 waiver/L2。

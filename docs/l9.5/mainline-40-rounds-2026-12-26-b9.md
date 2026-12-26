@@ -136,3 +136,4 @@
 - **文档/证据**：`b9-r10-unrelated-root-args-2026-12-27.md`、P-262、P-261 交叉、21 §497、B9 台账 R10、17/三环 B9-R10、HANDOFF、manifest、B2 同步；R9 G1 更正（R10 已修）。
 - **全量门/CI**：（回填）。
 > **2026-12-27 02:0x D252**：B9-R10 收口 10/40（`9131995e`/回填 `50c6e1aa`；门 799.3s/1872；CI `51984219172` success；borrow 140；verify `6a0d9dcd` R10 44/44；P33 终稿 10/10 PASS；G1/G4/G5/G8b/G9b/G10/G11 放行；NLL 死亡借用根 FP→R11+；无新 IR/FN）；B9-R11 WIP；P33j 待；v55 不变；不预判 v56。
+> **2026-12-27 02:1x D253**：**P33（B9 R1–R10）收口归档 10/10 PASS**（verify `6a0d9dcd`；independent P33j/终稿 `965e2fb8`；IR-80/81/82 CLOSED；无 B9 遗留 OPEN P0；残留 NLL 死亡借用根 FP→R11+；task-92/93 完成；P33j 全量重扫未完成、0 diff=verify）；B9 10/40；B9-R11 WIP；P34=B9 R11–R20 启动（task-99/100/101）；v55 不变；不预判 v56。
