@@ -1,4 +1,6 @@
 # HANDOFF — 当前状态（2026-12-26 17:1x；D219 恢复中；D220 P30 收口）
+> **2026-12-27 00:2x D245**：B9-R6 收口 6/40（`0ca19b69`/回填 `25e428a3`；门 810.9s/1867；CI `51972248274` success；borrow 135；verify `bdf438a5` 48/48；I2 更正确认；B7 66 诊断变化分类不变）；B9-R7 WIP；IR-82 仍 OPEN（P33f 待）；array X3/X4 FP→B9-R7+；v54 不变；不预判 v55。
+
 > **2026-12-27 00:1x D244**：**IR-82 [P0] OPEN**（B9-R6 经共享引用字段显式 `&mut *s.r`/`*s.r = …` FN；H1/H2/H3/H5/H11/I6 B9-R5 允→R6 拒；Rust E0596/E0594；I2 R5 已拒更正；deref_behind_shared 保守收口；R7+）；**v54 82/OPEN 8（P0 4；P2 4；closed 66；P0 44/40）**；B9-R6 WIP `0ca19b69` 门运行中；B9 5/40；array X3/X4 FP→B9-R7+；不预判 v55。
 
 > **2026-12-27 00:1x D243**：**IR-81 → CLOSED_BY_REVIEW [P0]**（B9-R5 `8275f102`/回填 `33bed442`；verify `33b3cd11`；P33e `a9aada7b`；array X3/X4 FP→B9-R6+）；**v53 81/OPEN 7（P0 3；P2 4；closed 66；P0 43/40）**；B9 5/40；B9-R6 WIP；R7–R40 待；不预判 v54。
