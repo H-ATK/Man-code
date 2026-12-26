@@ -85,3 +85,4 @@
 - **全量门/CI**：（回填）。
 > **2026-12-27 00:1x D244**：**IR-82 [P0] OPEN**（B9-R6 经共享引用字段显式 `&mut *s.r`/`*s.r = …` FN；H1/H2/H3/H5/H11/I6 B9-R5 允→R6 拒；Rust E0596/E0594；I2 R5 已拒更正；deref_behind_shared 保守收口；R7+）；v54 82/OPEN 8（P0 4；P2 4；closed 66；P0 44/40）；B9-R6 WIP `0ca19b69` 门运行中；B9 5/40；array X3/X4 FP→R7+；不预判 v55。
 > **2026-12-27 00:2x D245**：B9-R6 收口 6/40（`0ca19b69`/回填 `25e428a3`；门 810.9s/1867；CI `51972248274` success；borrow 135；verify `bdf438a5` 48/48；I2 更正确认；B7 66 诊断变化分类不变）；B9-R7 WIP；IR-82 仍 OPEN（P33f 待）；array X3/X4 FP→R7+；v54 不变；不预判 v55。
+> **2026-12-27 00:3x D246**：**IR-82 → CLOSED_BY_REVIEW [P0]**（B9-R6 `0ca19b69`/回填 `25e428a3`；verify `bdf438a5`；P33f `9376e426`）；v55 82/CLOSED 66/OPEN 7（P0 3；P2 4；closed 67；P0 44/41）；B9-R6 收口 6/40（门 810.9s/1867；CI `51972248274` success；borrow 135）；B9-R7 WIP；array X3/X4 FP→R7+；B7 66 诊断变化分类不变；不预判 v56。

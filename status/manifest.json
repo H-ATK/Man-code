@@ -1,6 +1,6 @@
 {
-  "stage": "**工作中（D245；goal active/armed 自动续跑 B9 R1–R40）**；**B9 6/40（B9-R6 收口 `0ca19b69`/回填 `25e428a3`；门 810.9s/1867；CI `51972248274` success；borrow 135；verify `bdf438a5`；**B9-R7 WIP**）**；**v54：82/OPEN 8（P0 4：IR-01/02/03/82；P2 4；closed 66；P0 44/40）**；**IR-78/79/80/81 CLOSED；IR-82 [P0] OPEN（经共享引用字段显式 `&mut *s.r`/`*s.r=…` FN；R6 保守收口；P33f 待；R7+ 根解析；未关闭）**；**array X3/X4 FP→B9-R7+；B7 66 诊断变化（分类不变）**；**B8 归档 29/40（P32 归档完成 R22–R29；R30–R31 未跑）**；**P33=B9 R1–R10**（R1–R5 复核/verify；R6 verify 完成、P33f 待；R7–R10 待）；docs task-96；repair 待命；C+4 冻结/C+5=A；GAP-35 OPEN；无发布/P0 不 waiver/L2；Gate-L 未过；1.0 未完成",
-  "updated_at": "2026-12-27T00:25:00+08:00",
+  "stage": "**工作中（D246；goal active/armed 自动续跑 B9 R1–R40）**；**B9 6/40（B9-R6 收口 `0ca19b69`/回填 `25e428a3`；门 810.9s/1867；CI `51972248274` success；borrow 135；P33f `9376e426`；verify `bdf438a5`；**B9-R7 WIP**）**；**v55：82/OPEN 7（P0 3：IR-01/02/03；P2 4；closed 67；P0 44/41）**；**IR-82 → CLOSED_BY_REVIEW（R6 保守收口；array X3/X4 FP→B9-R7+；B7 66 诊断变化分类不变）**；**B8 归档 29/40（P32 归档完成 R22–R29；R30–R31 未跑）**；**P33=B9 R1–R10**（R1–R6 复核/verify；R7–R10 待）；docs task-96；repair 待命；C+4 冻结/C+5=A；GAP-35 OPEN；无发布/P0 不 waiver/L2；Gate-L 未过；1.0 未完成",
+  "updated_at": "2026-12-27T00:30:00+08:00",
   "tests": 1867,
   "commit": "c5f02341",
   "release_status": "NO_RELEASED_VERSION（尚无任何已发布版本；当前开发主线=未来 1.0 本体；1.0 = Gate-L + 其余设计清单项（服务器线已删除 D108；其余无排除项；Xtensa Tier3 不入 must；D112 默认应用/白名单入 1.0；自研浏览器为后续新项、非既有清单排除）；1.0 是未来目标版本/内部验收名；Gate-L 未过；发布由用户决定）",
@@ -62,21 +62,20 @@
     "stability": "GL-10 NOT_PASSED（D81）：语义/ABI/行为/发布五项均未过；P0 损失（数据损坏/静默错值/无法启动/无法回滚）不得 waiver；计划 docs/l7/stability-gate-plan.md"
   },
   "open_ir": {
-    "version": "v54",
-    "independent_commit": "IR-82 registration D244 (P33f pending); v53 a9aada7b IR-81 closed",
+    "version": "v55",
+    "independent_commit": "9376e426 (P33f B9-R6/IR-82 closure); verify bdf438a5",
     "findings_total": 82,
     "counts": {
-      "CLOSED_BY_REVIEW": 65,
+      "CLOSED_BY_REVIEW": 66,
       "CLOSED_WITH_LIMITATIONS": 1,
       "FIXED": 4,
       "PARTIAL": 4,
-      "OPEN": 8
+      "OPEN": 7
     },
     "open_p0": [
       "IR-01",
       "IR-02",
-      "IR-03",
-      "IR-82"
+      "IR-03"
     ],
     "open_p1": [],
     "open_p2": [
@@ -85,14 +84,14 @@
       "IR-35",
       "IR-38"
     ],
-    "closed_total": 66,
+    "closed_total": 67,
     "p0": {
       "total": 44,
-      "closed": 40,
-      "open": 4
+      "closed": 41,
+      "open": 3
     },
-    "ir82": "OPEN (P0; B9-R6 0ca19b69 discovery; shared-ref field &mut *s.r/*s.r write FN H1/H2/H3/H5/H11/I6 B9-R5 allow->R6 reject; Rust E0596/E0594; I2 R5 already reject correction; deref_behind_shared conservative fix; R7+ root resolution; D244)",
-    "note": "v54 (D244; IR-82 registered OPEN): 82 findings; CLOSED_BY_REVIEW 65/CWL 1/FIXED 4/PARTIAL 4/OPEN 8 (P0 4: IR-01/02/03/82; P2 4); closed 66; P0 44/40; B9 5/40; R6 WIP/gate; R7-R40 pending; P33 R1-R10; no v55 pre-judge; no release/P0 waiver/L2"
+    "ir82": "CLOSED_BY_REVIEW (P0; B9-R6 0ca19b69 conservative fix; verify bdf438a5; independent 9376e426; shared-ref deref FN fixed; I2 R5 already reject corrected; array X3/X4 FP -> B9-R7+; B7 66 diagnostic change class unchanged; D246)",
+    "note": "v55 (D246; IR-82 CLOSED_BY_REVIEW): 82 findings; CLOSED_BY_REVIEW 66/CWL 1/FIXED 4/PARTIAL 4/OPEN 7 (P0 3; P2 4); closed 67; P0 44/41; B9 6/40; R7 WIP; R8-R40 pending; P33 R1-R10; no v56 pre-judge; no release/P0 waiver/L2"
   },
   "c4": {
     "status": "INTERNAL CANDIDATE — **contains IR-43 P0 (R22 code) → NOT acceptable/release-ready/closed; no waiver; not rebuilt**; Windows P20b+icon PASS 4/4; audit 24/24; 29FI 28/1; readiness 4/24; Linux clean VM/final evidence still pending/continuing; final acceptance deferred until R23 fix / user decision on new candidate (C+5)",
@@ -130,9 +129,9 @@
     "repair_portable": "task-88 completed (0a999265+58256df1); independent verify task-89 completed d89db2aa: 157/0, 25/0, 19/0, F2P 58/99, manual 5/5; GAP-35 OPEN (real zip/clean VM/editor/runtime edges unverified); docs next batch sync; no close",
     "mainline": "B9-R6 closed (0ca19b69 gate 810.9s/1867 + CI 51972248274 success + backfill): IR-82 [P0] OPEN (D244; explicit &mut *s.r / *s.r=... shared-ref mutation; conservative closure; R7+ root resolution); B9 6/40; IR-78/79/80/81 CLOSED_BY_REVIEW; array X3/X4 still FP; R7 next; goal active/armed",
     "docs_r21_r24": "task-87 1c62c5d4; PAUSED D233; next batch R29 closure/verify/P32 pause note after resume; tutorial unchanged",
-    "p33_independent": "task-92 in_progress; P33a R1..P33e R5 reviewed; P33f R6 pending (IR-82); R7-R10 pending; no v55",
-    "p33_verify": "task-93 in_progress; B9-R1/R2/R3/R4/R5/R6 verified (R6 bdf438a5); R7-R10 pending; no v55",
-    "docs_b9": "task-96 pending/claiming: B9-R6/P33f/IR-82/R7 sync; wait window; no v55"
+    "p33_independent": "task-92 in_progress; P33a R1..P33f R6 reviewed (9376e426); R7-R10 pending; no v56",
+    "p33_verify": "task-93 in_progress; B9-R1..R6 verified (R6 bdf438a5); R7-R10 pending; no v56",
+    "docs_b9": "task-96 pending/claiming: B9-R6/P33f/IR-82-v55/R7 sync; wait window; no v56"
   },
   "b7": {
     "status": "B7 archived 29/40 (R30-R40 not run); R1-R29 closed; P30 (R24-R29) closed; IR-68..72 CLOSED_BY_REVIEW; v44 72/OPEN 7 (P0 3; P2 4); B8 21/40 (R1-R21), R22 resumed; P31 B8 R1-R21; no v45; no release/P0 waiver/L2",
@@ -939,7 +938,7 @@
       "new_p0_candidate": "IR-82 [P0] OPEN (D244; explicit &mut *s.r / *s.r=... shared-ref mutation; B9-R6 conservative closure; R7+ root resolution; not closed; I2 R5 already rejected corrected)",
       "borrow": 135,
       "tests": 1867,
-      "review": "verify bdf438a5 passed (48/48; Rust 24=12 reject+12 allow); P33f pending"
+      "review": "verified bdf438a5 passed; P33f 9376e426 passed; IR-82 CLOSED_BY_REVIEW; I2 correction; B7 66 diagnostic change; array X3/X4 FP -> R7+"
     }
   },
   "goal": {
@@ -1006,5 +1005,10 @@
     "r6": "closed 0ca19b69/backfill 25e428a3; gate 810.9s/1867; CI 51972248274 success; borrow 135; tests 1867; B9 6/40; R7 WIP",
     "verify": "bdf438a5; 48/48; Rust 24=12 reject+12 allow; I2 correction confirmed; B7 66 reject->reject diagnostic change (class unchanged); array X3/X4 FP -> R7+",
     "ir82": "OPEN; P33f pending; R7+ root resolution; v54 unchanged; no v55"
+  },
+  "d246": {
+    "ir82": "CLOSED_BY_REVIEW; B9-R6 0ca19b69/25e428a3; verify bdf438a5; independent 9376e426; H1/H2/H3/H5/H11/I6 fixed; I2 R5 already reject corrected; array X3/X4 FP -> R7+; B7 66 diagnostic change class unchanged; no new IR",
+    "v55": "82/CLOSED_BY_REVIEW 66/CWL 1/FIXED 4/PARTIAL 4/OPEN 7; closed 67; P0 44/41; P2 4; P1 0; no v56",
+    "b9": "6/40; R7 WIP; R8-R40 pending; P33 R1-R10; docs task-96"
   }
 }
