@@ -7,7 +7,9 @@
 
 ## P30 已收口（D220）
 - independent `1286739c`、verify `ed765d6a`；B7 **R24–R29** 复核通过；**IR-68..72 → CLOSED_BY_REVIEW（P0；fix R24–R28）**；R29 无新 IR（FP）；R1/P16 残余→B8-R1/IR-73 候选；**v44：72 findings / CLOSED_BY_REVIEW 56 / CWL 1 / FIXED 4 / PARTIAL 4 / OPEN 7（P0 3：IR-01/02/03；P2 4；P1 0）；closed 57；P0 34/31 闭**；B7 归档 **29/40**（R30–R40 未跑）；证据 `docs/l9.5/p30-closure-b7-r24-r29-v44-2026-12-26.md`。
-- **P31 已收口（D221）**：B8 R1–R21；IR-73..77 CLOSED_BY_REVIEW；v45 77/OPEN 7；independent `39d51f37`/verify `8af31022`；**P32 = B8 R22–R31**（R22 起；不预判 v46）。
+- **v46 变更（D224）**：**IR-78 [P0] OPEN**（R24 发现的 Vec 元素接收者 FN；R21–R24 允；Rust 拒；R25 预期修；P31 未覆盖记录）；v46 78/OPEN 8（P0 4；P2 4；closed 62；P0 40/36）；P31/v45 结论不变；不预判 v47。
+
+## P31 已收口（D221）：B8 R1–R21；IR-73..77 CLOSED_BY_REVIEW；v45 77/OPEN 7；independent `39d51f37`/verify `8af31022`；**P32 = B8 R22–R31**（R22 起；不预判 v46）。
 
 ## B8 主线
 - **R1–R24 已收口（24/40=60%）**；R24 `PENDING`/门 `PENDING`/CI `PENDING`/回填 `PENDING`；Vec 元素字段引用读 FP 修复；**新 P0 候选 IR-78（R21 Vec 元素 `&mut` 接收者自动重借用 FN：X1–X7 Man 允 vs rustc 拒；未修/报 Lead/P32）**；残留候选 R25（循环体读根）；borrow 123；测试 1855；**P32 = B8 R22–R31**（R24 起；P32a 独立 R22 通过 verify `92ab3b70`；R23/R24 待 P32）；**R25–R40 恢复中**；命中门/CI/回填按轮。
