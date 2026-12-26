@@ -4506,9 +4506,45 @@ fn check_fn(f: &MirFn, fns: &[MirFn], types: &TypeTable, diags: &mut Vec<Diagnos
                     }
                     // B7-R7：`&mut` 引用不能从容器元素/字段/下标按值复制出来（别名 FN）。
                     record(&mut found, check_mut_ref_copy_out(f, types, place, value));
+                    // B8-R19：赋值是**先求值 RHS、再写目标**（rustc）：`let q=&mut z1; z1 = *q`、
+                    // `let q=&mut p.a; p.a = *q` —— 直接 RHS（`Rvalue::Use`）读穿 `*q` 且 q 的最后使用即本
+                    // 语句、q 不在写目标（`*q = ..` 的 place.local==q 不算）→ 写检查前剥离 q 事实（RHS 读后
+                    // q 借用结束；rustc 允）；q 本语句后仍用（`z1=*q; *q=7`）不剥离、仍拒。
+                    let mut rhs_strip_holders: Vec<u32> = Vec::new();
+                    if matches!(value, Rvalue::Use(_)) {
+                        for loc in l_mir::verify::used_locals(value) {
+                            let h = loc.0;
+                            // 仅**引用局部**（`let q=&mut z1`）且 q 本身未被再借（`let r=&mut r0; *r0`
+                            // 里 r0 被 r 借 → 不剥离；`*w.a` 的 w 是聚合局部 → 不剥离）。
+                            let h_is_ref = f.locals.get(h as usize).is_some_and(|l| {
+                                matches!(types.data(l.ty), l_types::TyData::Ref { .. })
+                            });
+                            let h_borrowed = state
+                                .iter()
+                                .any(|&aid| facts[aid].root == h && facts[aid].holder != Some(h));
+                            if h != place.local.0
+                                && h_is_ref
+                                && !h_borrowed
+                                && !holder_used_after_call(f, types, &nll, h, (bi, si))
+                            {
+                                rhs_strip_holders.push(h);
+                            }
+                        }
+                    }
+                    let assign_state = if rhs_strip_holders.is_empty() {
+                        state.clone()
+                    } else {
+                        let mut s = state.clone();
+                        s.retain(|id| {
+                            !facts[*id]
+                                .holder
+                                .is_some_and(|h| rhs_strip_holders.contains(&h))
+                        });
+                        s
+                    };
                     record(
                         &mut found,
-                        check_write_place(f, place, &facts, &state, types),
+                        check_write_place(f, place, &facts, &assign_state, types),
                     );
                     // B8-R13/R16：方法接收者两阶段保留期（接收者临时语句之后、调用语句之前）的共享读不与被保留的
                     // 接收者事实冲突：① 直接地点接收者（ancestors 空：`p.bump(p.b+1)`/`s.a.bump(s.a.b+1)`）；
@@ -4540,9 +4576,9 @@ fn check_fn(f: &MirFn, fns: &[MirFn], types: &TypeTable, diags: &mut Vec<Diagnos
                         })
                         .collect();
                     let read_state = if reserved_temps.is_empty() {
-                        state.clone()
+                        assign_state.clone()
                     } else {
-                        let mut rs = state.clone();
+                        let mut rs = assign_state.clone();
                         rs.retain(|id| {
                             let fd = &facts[*id];
                             let reserved = fd.holder.is_some_and(|h| reserved_temps.contains(&h));

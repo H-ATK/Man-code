@@ -5764,3 +5764,74 @@ fn param_shared_reborrow_in_field_receiver_args_allowed() {
         &format!("{st}fn main() i64 {{\n    let mut p: P18 = P18(1i64, 2i64)\n    let r: &mut P18 = &mut p\n    let v: i64 = r.bump(p.b + 1i64)\n    return v\n}}\n"),
     );
 }
+
+// ---------------------------------------------------------------- B8-R19：赋值先求值 RHS 再写目标——RHS 直读 `*q`（R19 新族 FP）
+/// B8-R19（B8 第十九轮；B8-R18 `69f65ac1` 代码；rustc 1.100.1 对照）：赋值是**先求值 RHS、再写目标**：
+/// `let q=&mut z1; z1 = *q`（A5）、`let q=&mut p.a; p.a = *q`（B5）、`let q=&mut a[0]; a[0] = *q`（C1）
+/// → RHS 读穿 `*q` 后 q 借用结束（q 最后使用即本语句），写目标不再被 q 借 → rustc 允；旧实现先查写目标
+/// （state 仍含 q 事实）→ FP：
+/// - A5 `z1 = *q` 旧 exit 1（`无法写入 z1：它正被 &mut z1 借用`）；B5 `p.a = *q`；C1 `a[0] = *q`；
+/// - C5 `p.a = *q; p.b = 9`、C3 `z1 = *q + z1`（R11 先剥离 q）、C4 `z1 = *q + *q`、A2 `*q = *q` → 允。
+///
+/// 修（`check.rs`）：`Statement::Assign` 且 RHS 为 `Rvalue::Use`（直接读）时，若 RHS 使用的持有者 h 不是写目标
+/// 局部（排除 `*q = ..`）且 `!holder_used_after_call(h, (bi,si))`（q 本语句后不再活跃）→ 构造 `assign_state`
+/// 剥离 h 事实用于写检查与 RHS 读检查；q 语句后仍用（A8/B9/C6）、写目标经 q（A1）、RHS 读根而 q 活跃（A3/A4/B4）仍拒。
+///
+/// 保持拒（Rust 拒）：A8 `z1=*q; *q=7`（E0506）；B9 同；C2 `a[0]=*q; *q=7`；C6 循环后用；A1 `*q=z1`（E0503）；
+/// A3 `*q=z1+1`；A4 `*q+=z1`；B4 `z1=z1+*q`（E0503）。
+///
+/// 已知残留（Rust 允、本实现仍拒；候选 R20）：复合赋值 `z1 += *q`（A6；MIR 降为 lhs 先读的 add）——不以本轮通过。
+///
+/// 边界：仅 `Rvalue::Use` 直接 RHS；仅写目标局部 != h、h 语句后不活跃；`*q = ..` 目标不剥离；复合赋值残留。
+#[test]
+fn assign_rhs_deref_before_write_allowed() {
+    let rej = |name: &str, src: &str| {
+        let s = format!("{HEADER}\n{src}");
+        let (ok, err) = check(name, &s);
+        assert!(!ok, "[{name}] 应被拒绝：\n{s}");
+        assert!(
+            err.contains("E-BORROW-CONFLICT"),
+            "[{name}] 应含 E-BORROW-CONFLICT：{err}"
+        );
+    };
+    let acc = |name: &str, src: &str| {
+        let s = format!("{HEADER}\n{src}");
+        let (ok, err) = check(name, &s);
+        assert!(ok, "[{name}] 不应被拒绝：{err}\n{s}");
+    };
+    let st = "struct P19 {\n    a: i64,\n    b: i64\n}\n";
+    // 允：A5；B5；C1；C5
+    acc(
+        "b8r19_root_assign_deref_rhs_allowed",
+        &format!("{st}fn main() i64 {{\n    let mut z1: i64 = 3i64\n    let q: &mut i64 = &mut z1\n    z1 = *q\n    return z1\n}}\n"),
+    );
+    acc(
+        "b8r19_field_assign_deref_rhs_allowed",
+        &format!("{st}fn main() i64 {{\n    let mut p: P19 = P19(1i64, 2i64)\n    let q: &mut i64 = &mut p.a\n    p.a = *q\n    return p.a\n}}\n"),
+    );
+    acc(
+        "b8r19_array_assign_deref_rhs_allowed",
+        &format!("{st}fn main() i64 {{\n    let mut a: [i64; 2] = [1i64, 2i64]\n    let q: &mut i64 = &mut a[0]\n    a[0] = *q\n    return a[0]\n}}\n"),
+    );
+    acc(
+        "b8r19_field_assign_deref_then_sibling_allowed",
+        &format!("{st}fn main() i64 {{\n    let mut p: P19 = P19(1i64, 2i64)\n    let q: &mut i64 = &mut p.a\n    p.a = *q\n    p.b = 9i64\n    return p.a + p.b\n}}\n"),
+    );
+    // 拒：A8；A1；B4；C6
+    rej(
+        "b8r19_root_assign_deref_then_use_rejected",
+        &format!("{st}fn main() i64 {{\n    let mut z1: i64 = 3i64\n    let q: &mut i64 = &mut z1\n    z1 = *q\n    *q = 7i64\n    return z1\n}}\n"),
+    );
+    rej(
+        "b8r19_deref_assign_root_rhs_rejected",
+        &format!("{st}fn main() i64 {{\n    let mut z1: i64 = 3i64\n    let q: &mut i64 = &mut z1\n    *q = z1\n    return z1\n}}\n"),
+    );
+    rej(
+        "b8r19_root_assign_root_plus_deref_rejected",
+        &format!("{st}fn main() i64 {{\n    let mut z1: i64 = 3i64\n    let q: &mut i64 = &mut z1\n    z1 = z1 + *q\n    return z1\n}}\n"),
+    );
+    rej(
+        "b8r19_root_assign_deref_then_loop_use_rejected",
+        &format!("{st}fn main() i64 {{\n    let mut z1: i64 = 3i64\n    let q: &mut i64 = &mut z1\n    z1 = *q\n    let mut i: i64 = 0i64\n    while i < 1i64 {{\n        *q = 7i64\n        i += 1i64\n    }}\n    return z1\n}}\n"),
+    );
+}

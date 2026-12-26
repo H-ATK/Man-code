@@ -159,6 +159,17 @@
 - **回归**：`crates/lanc/tests/const_array_len.rs`（17 负例）、`crates/lanc/tests/const_len_expr.rs`（表达式正例 + 22 负例）、`l-types` 单测、`const_eval_ops.rs`/`const_eval_float_cast.rs`（共享语义）、`grammar_contract`（G-S-27..30）。
 - **证据**：`docs/l9.5/gl-11a-const-array-len-2026-12-19.md`、`docs/l9.5/gl-11a-const-len-expr-2026-12-19.md`、21 §253/§254。
 
+## P-242（B8-R19，赋值求值序边界收口——FP 修复；不新增 P0/IR）：赋值先求值 RHS 再写目标——RHS 直读 `*q`
+- **缺陷（FP；Rust 允）**：赋值是**先求值 RHS、再写目标**（rustc）：`let q=&mut z1; z1 = *q`（A5）、`let q=&mut p.a; p.a = *q`（B5）、`let q=&mut a[0]; a[0] = *q`（C1）→ RHS 读穿 `*q` 后 q 借用结束，写目标不再被 q 借 → rustc 允；旧实现先查写目标（state 仍含 q 事实）→ FP（A5 旧 `无法写入 z1：它正被 &mut z1 借用`）。
+- **修**：`Statement::Assign` 且 RHS 为 `Rvalue::Use` 时，RHS 使用的持有者 h 若 ① 是引用局部（`TyData::Ref`）；② 不被再借（无 `root==h && holder!=Some(h)` 事实）；③ `h != place.local.0`（写目标不经过 h；`*q=..` 不剥离）；④ `!holder_used_after_call(h,(bi,si))`（语句后不活跃）→ 构造 `assign_state` 剥离 h 用于写检查与 RHS 读（R13 `read_state` 也基于它）。
+- **保持（Rust 拒）**：A8 `z1=*q; *q=7`（E0506）；B9 同；C2 `a[0]=*q; *q=7`；C6 `z1=*q; while {*q=7}`；A1 `*q=z1`（E0503）；A3 `*q=z1+1`；A4 `*q+=z1`；B4 `z1=z1+*q`（E0503）。
+- **确认允**：A2 `*q=*q`；C3 `z1=*q+z1`；C4 `z1=*q+*q`；C5 `p.a=*q; p.b=9`；B1/B2/B6/B7/B8。
+- **已知残留 FP（Rust 允、本实现仍拒；候选 R20）**：复合赋值 A6 `z1 += *q`（MIR 降为 lhs 先读的 `add`；Rust 先求值 RHS）——本轮不声称修复。
+- **nll 测试对齐**：`nll_conflict_shared_read_in_write.man`（`let r=&x; x=*r`）经 rustc 验证允 → 移入正向 §14；负向保留持有者活跃用例。
+- **坑**：① 仅引用局部 + 不被再借 + 非写目标 + 语句后不活跃；② `*w.a` 的 w 是聚合局部 → 不剥离（否则 b6r3 FN）；③ `let r=&mut r0; *r0` 里 r0 被 r 借 → 不剥离（否则 r22 FN）；④ 写目标 `*q` 不剥离；⑤ 复合赋值残留；⑥ 计数：borrow 117→118、tests 1850、snapshot 1854/6/1848/1850、B2 118、manifest 1850。
+- **测试**：`assign_rhs_deref_before_write_allowed`（4 允+4 拒：A5/B5/C1/C5；A8/A1/B4/C6）；borrow 118/118；nll 2/2（正向 §14 + 负向调整）；method_receiver 9/9；nll_driver 3/3；closure_owned_capture 7/7；checks 406/0/1；17 套件全绿；R-12 11/11（sha `042BD4E4…`）；示例 19 正确；clippy 通过；evidence OK。
+- **位置**：`crates/l-borrow/src/check.rs`（Assign `assign_state`：RHS 引用局部持有者剥离条件）；`crates/lanc/tests/borrow_soundness.rs`；`crates/lanc/tests/nll.rs`；证据 `docs/l9.5/b8-r19-assign-rhs-before-write-2026-12-26.md`；21 §477；B8 台账 R19。**R19 为赋值求值序边界收口（FP 修复；不新增 P0/IR；残留复合赋值候选 R20）**；IR-68..77 候选；IR-63..67 CLOSED_BY_REVIEW（P29 `bfd6d234`；D214）；v43 67/OPEN 7（P0 3；P2 4）；closed 52；FIXED 4/PARTIAL 4；P0 29/26 闭；B8 19/40；R24–R28 批待 P30；不进 C+4。
+
 ## P-241（B8-R18，R16 边界收口——FP 修复；不新增 P0/IR）：接收者根上的共享重借用用于字段接收者实参
 - **缺陷（FP；Rust 允）**：经 `&mut` 参数/引用的字段接收者（`s.a`）两阶段保留期间，从该根共享重借用出的引用 `r:&SA=&*s` 用于实参读（`r.b`/`r.a.b`）→ rustc 允；旧 R10 中间引用检查把 `&*s` 共享事实当「中间引用 s 被借」：H1 `fn g(s:&mut SA){ let r:&SA=&*s; s.a.bump(r.b+1) }` 旧 exit 1（`无法借用 s：中间引用 s 正被 &s 借用`）；H2 `s.a.bump(r.a.b+1)`；H7 `s.a.bump(r.b + s.a.b)` 同。
 - **修**：① 新增 `holder_used_after_call(f,types,nll,h,call_pos)`（线性后续使用 + `nll.live_after[call]`）；② 中间引用拒绝 `find` 加排除：接收者保留创建（`tp==(bi,si)`）时现有事实为**共享/soft** 且其持有者 `!holder_used_after_call(..., cp)` → 不按中间引用拒；r 调用后用（H5）仍拒；`&mut` 现有事实不豁免；③ `read_state`「经祖先访问」扩展：读局部 u ∈ ancestors 或存在事实 `holder==u` 且 ancestors 与接收者 ancestors 相交（从祖先共享重借用出的引用）→ 算经祖先。
@@ -166,6 +177,7 @@
 - **确认允**：H3/H4 局部 `let r=&s; s.a.bump(r.b+1)`/`r.a.b+1`。
 - **坑**：① 共享事实仅当持有者调用后不活跃才放行（`nll.live_after[call]` 含循环回边）；② `&mut` 现有事实不豁免；③ 读局部需支持「从祖先共享重借用出的引用」（r 事实 ancestors 含 s）；④ 计数：borrow 116→117、tests 1849、snapshot 1853/6/1847/1849、B2 117、manifest 1849。
 - **测试**：`param_shared_reborrow_in_field_receiver_args_allowed`（4 允+4 拒：H1/H2/H7/H3；H5/H6/R16 原地点读/整接收者原地点读）；borrow 117/117；method_receiver 9/9；nll_driver 3/3；closure_owned_capture 7/7；checks 406/0/1；17 套件全绿；R-12 11/11（sha `39CCF1B8…`）；示例 19 正确；clippy 通过；evidence OK。
+- **B8-R19 已修（赋值求值序；FP 修复；不新增 IR）**：`let q=&mut z1; z1=*q`/`p.a=*q`/`a[0]=*q` → 允；`*q=z1`、`z1=*q; *q=7`、`z1=z1+*q` 仍拒；复合赋值 `z1 += *q` 残留候选 R20；详见 P-242/`b8-r19-assign-rhs-before-write-2026-12-26.md`。
 - **位置**：`crates/l-borrow/src/check.rs`（`holder_used_after_call` + 中间引用共享现有事实豁免 + `read_state` 派生引用）；`crates/lanc/tests/borrow_soundness.rs`；证据 `docs/l9.5/b8-r18-shared-reborrow-receiver-root-2026-12-26.md`；21 §476；B8 台账 R18。**R18 为 R16 边界收口（FP 修复；不新增 P0/IR；`69f65ac1` 门 894.9s/1849/CI `51913282460` success/回填）**；IR-68..77 候选；IR-63..67 CLOSED_BY_REVIEW（P29 `bfd6d234`；D214）；v43 67/OPEN 7（P0 3；P2 4）；closed 52；FIXED 4/PARTIAL 4；P0 29/26 闭；B8 18/40；R24–R28 批待 P30；不进 C+4。
 
 ## P-240（B8-R17，R16 边界收口——FP 修复；不新增 P0/IR）：经 `&mut` 参数/引用的字段接收者 + 不相交 `&mut` 实参

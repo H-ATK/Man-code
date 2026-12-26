@@ -163,6 +163,12 @@ fn main() i64 {
     *pw = 3i64
     if w2 != 3i64 { return 14i64 }
 
+    // 14. 赋值先求值 RHS：`let r = &x; x = *r`（B8-R19；rustc 允：r 最后用于 RHS，写 x 时 r 借用已结束）
+    let mut w3 = 1i64
+    let rw3 = &w3
+    w3 = *rw3
+    if w3 != 1i64 { return 15i64 }
+
     return 0i64
 }
 "#;
@@ -182,18 +188,15 @@ fn nll_releases_borrows_at_last_use_and_runs() {
     let _ = std::fs::remove_dir_all(&home);
 }
 
-/// 负向：持有者仍活跃（或同一条写语句里还要读）时的冲突照旧报 `E-BORROW-CONFLICT`。
+/// 负向：持有者仍活跃时的冲突照旧报 `E-BORROW-CONFLICT`。
+/// B8-R19：`let r=&x; x=*r` 已按 rustc 改为允许（赋值先求值 RHS；r 最后用于 RHS）→ 移入正向用例 §14；
+/// 持有者调用后仍用（`x=?` 后 `*r`）等仍拒。
 #[test]
 fn active_borrows_still_reject_writes() {
     let cases: Vec<(&str, &str, &str)> = vec![
         (
             "nll_conflict_shared_use_after.man",
             "fn f() {\n    let mut x = 1i64\n    let r = &x\n    x = 2i64\n    let y = *r\n}\n",
-            "无法写入 `x`",
-        ),
-        (
-            "nll_conflict_shared_read_in_write.man",
-            "fn f() {\n    let mut x = 1i64\n    let r = &x\n    x = *r\n}\n",
             "无法写入 `x`",
         ),
         (
