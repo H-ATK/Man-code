@@ -24,7 +24,7 @@ R10 以「函数内曾借用根计数（`borrow_counts`）」放行无关根实�
 | G1/G4/G5/G8b/G9b/G10–G13/FN5/FN6；`for i { a[0].r.bump(o.i) }` | 允 | 保持允 | 允 |
 | `o` 活跃 `a[0].r.bump(p.b); let y=o.s.a`；`for { a[0].r.bump(p.b) }`；`p.b + o.i`；X1/X2/X5/X6/X7；D13/X1s；Vec X1–X7；AR3/AR15；T3/T4/O3/V1–V3/Q1/Q3–Q7/MA11 | 拒 | **保持拒** | E0503/E0499/E0502 |
 | R7–R10 全部允许/拒用例（含 G2/G3/G6/G7） | — | 保持一致（`borrow_soundness` 141/141） | 允/拒一致 |
-| **保守 FP（R11 边界→R12+）**：`let x=&o; a[0].r.bump(o.i); let y=x.i`（共享持有者活跃；Rust 允） | 拒 | 拒（保守） | 允 |
+| **保守 FP（R11 边界；B9-R12 已修→允）**：`let x=&o; a[0].r.bump(o.i); let y=x.i`（共享持有者活跃；Rust 允） | 拒 | 拒（保守） | 允 |
 | R-12 对照 11 用例 | 11/11 | **11/11**（`r12-b9r11.json`；sha `9B52E9B2…`） | — |
 | 示例 19 | 正确 | 正确（`r16=6,5 r17=6,5,7 r18=7,5,1 r19=6,5,4 r19b=5,1`） | — |
 
@@ -38,9 +38,9 @@ R10 以「函数内曾借用根计数（`borrow_counts`）」放行无关根实�
 ## 5. 全量门/CI（回填）
 - 全量门：**通过：尝试1 `02:05:59–02:19:26`（约 807s ≈13.5min；日志完整 `QUALITY GATE PASSED`；1873 passed / 0 failed / 6 ignored / 146 行；QEMU 8/8 PASS；TOTAL 34 passed / 0 failed；`EVIDENCE COUNTS OK`；docs Step PASS（warn=2）；孤儿 0；开跑 HEAD `25d6e991`；门期间无新提交（HEAD 保持 `25d6e991`）；B9-R11 只跑 CI；后台包装进程在日志完成后未退出，已 `job_kill`（无 cargo/rustc/lanc/qemu 残留进程））**。
 - CI：**`25d6e991` CI run `51987157446` = completed/success（4/4：linux-full、windows-latest、ubuntu-24.04-arm、ubuntu-latest；仅 `ci`）**；release 未触发；**B9-R11 CI/回填完成**；B7 起仅 `ci`（`release.yml` 已停 `56b9f52b`）；无发布；P0 不 waiver；L2。
-- **v55 82/OPEN 7（P0 3：IR-01/02/03；P2 4：IR-28/29/35/38）；CLOSED_BY_REVIEW 66；CWL 1；FIXED 4；PARTIAL 4；closed 67；P0 44/41 闭**；**IR-78/IR-79/IR-80/IR-81/IR-82 CLOSED_BY_REVIEW（D227/D230/D239/D243/D246；不重开）**；**P33=B9 R1–R10 收口归档 10/10 PASS（verify `6a0d9dcd`；independent P33j/终稿 `965e2fb8`；无 B9 遗留 OPEN P0）**；**P34=B9 R11–R20 启动（task-99/100/101；R11 WIP；R12–R20 待）**；**array X3/X4 已收口（R7）；动态下标 RB4 已收口（R8）；字段读下标无关根放行（R9）；无关根实参 R10 已修；死亡借用根 F_FN2/F_FN3/dead shared/dead method R11 已修；活跃共享借用 FP→R12+**；**B8/P32 归档（R22–R29；R30–R31 未跑；P32 终稿 R22–R29；task-90/91 completed）**；B8 归档 29/40；B7 归档 29/40；**B9 11/40（`25d6e991` 提交/门约 807s/1873/CI `51987157446` success/回填）**；**D178** C+4 冻结/暂不做 C+5；C+3/C+2 未动；R20 HOLD；**D179/D180**；无发布；L2。
+- **v55 82/OPEN 7（P0 3：IR-01/02/03；P2 4：IR-28/29/35/38）；CLOSED_BY_REVIEW 66；CWL 1；FIXED 4；PARTIAL 4；closed 67；P0 44/41 闭**；**IR-78/IR-79/IR-80/IR-81/IR-82 CLOSED_BY_REVIEW（D227/D230/D239/D243/D246；不重开）**；**P33=B9 R1–R10 收口归档 10/10 PASS（verify `6a0d9dcd`；independent P33j/终稿 `965e2fb8`；无 B9 遗留 OPEN P0）**；**P34=B9 R11–R20 启动（task-99/100/101；R11 WIP；R12–R20 待）**；**array X3/X4 已收口（R7）；动态下标 RB4 已收口（R8）；字段读下标无关根放行（R9）；无关根实参 R10 已修；死亡借用根 F_FN2/F_FN3/dead shared/dead method R11 已修；活跃共享借用 R12 已修；Vec 共享+读/循环持有者 FP→R13+**；**B8/P32 归档（R22–R29；R30–R31 未跑；P32 终稿 R22–R29；task-90/91 completed）**；B8 归档 29/40；B7 归档 29/40；**B9 11/40（`25d6e991` 提交/门约 807s/1873/CI `51987157446` success/回填）**；**D178** C+4 冻结/暂不做 C+5；C+3/C+2 未动；R20 HOLD；**D179/D180**；无发布；L2。
 
 ## 6. 边界（诚实）
 - **R11 修**：F_FN2/F_FN3/dead shared/dead method 允（Rust 允）；G1/G4/G5/G8b/G9b/G10–G13/FN5/FN6 保持允；X1/X2/X5/X6/X7、D13、Vec X1–X7、AR3/AR15、`o` 活跃、循环内借用根、`p.b + o.i` 保持拒；Vec 分支回退 R10 上界（避免 `&mut Vec` 别名/嵌套容器漏计；R11 曾因 Vec 用持有者活跃性导致 `mr[0].r.bump(p.b)`/Z11 变允，已修）。
-- **保守 FP（→R12+）**：**活跃共享借用** `let x=&o; a[0].r.bump(o.i); let y=x.i`（Rust 共享+读允；R11 活跃借用一律计→拒）；**循环内使用持有者**保守视为跨回边活跃；holder 路径级 liveness（如 o.r 死亡但 o.s 活跃；Rust 实测 E0503，故 R11 拒一致）；其余 R7–R10 FP 边界保留。
+- **保守 FP**：**活跃共享借用** `let x=&o; a[0].r.bump(o.i); let y=x.i`——**B9-R12 已修（借用种类区分→允）**；R11 当时活跃借用一律计→拒；R11 后剩余 FP 为 Vec 共享+读/循环内可变持有者（→R13+）；holder 路径级 liveness（o.r 死亡但 o.s 活跃；Rust E0503，R11 拒一致）；其余 R7–R10 FP 边界保留。
 - IR-78/IR-79/IR-80/IR-81/IR-82 保持 CLOSED_BY_REVIEW（不重开）；S7 保持允；R25–R29 保持；B9-R1–R10 回归保持；GAP-03 余项仍 OPEN；**GAP-03/GL-11c/GAP-07/25 仍 OPEN**；**Gate-L NOT PASSED；1.0 未完成**；候选树不含 B9；无发布；P0 不 waiver；L2；**B9-R11 未 clean/未独立复核**（`25d6e991` 门约 807s/1873/CI `51987157446` success/回填）；**P34 R11–R20：R11 完成、R12–R20 待；P34 复核/终稿待**。

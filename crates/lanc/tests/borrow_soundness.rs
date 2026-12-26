@@ -7757,8 +7757,7 @@ fn unrelated_root_args_allowed_and_liveness_fp_boundary() {
 /// `for i { a[0].r.bump(o.i) }`（o 无关）；R10 的 G1/G4/G5/G8b/G9b/G10–G13/FN5/FN6 保持允。
 /// 保持拒（rustc 拒）：X1/X2/X5/X6/X7；D13/X1s；`p.b + o.i`；Vec X1–X7；AR3/AR15；R_owner_alive
 /// `a[0].r.bump(p.b); let y=o.s.a`（o 活跃 → Rust E0503）；`for { a[0].r.bump(p.b) }`（E0503）。
-/// 保守 FP（rustc 允、Man 拒→R12+）：`let x=&o; a[0].r.bump(o.i); let y=x.i`（共享借用持有者 x 活跃；
-/// Rust 共享+读允，Man 活跃借用一律计→拒）；循环内使用的持有者保守视为跨回边活跃（loop-used）。
+
 #[test]
 fn dead_borrow_holder_liveness_allowed_and_shared_live_fp_boundary() {
     let rej = |name: &str, src: &str| {
@@ -7778,7 +7777,7 @@ fn dead_borrow_holder_liveness_allowed_and_shared_live_fp_boundary() {
     };
     // a 持有 p/q/r/s；o:O102
     let mk = |body: &str| {
-        format!("{st}fn main() i64 {{\n    let mut p: P102 = P102(1i64, 2i64)\n    let mut q: P102 = P102(3i64, 4i64)\n    let mut r: P102 = P102(5i64, 6i64)\n    let mut s: P102 = P102(7i64, 8i64)\n    let a: [W102; 2] = [W102(&mut p, &mut q), W102(&mut r, &mut s)]\n    let o: O102 = O102(1i64)\n    let mut o2: P102 = P102(9i64, 10i64)\n{body}}}\n")
+        format!("{st}fn main() i64 {{\n    let mut p: P102 = P102(1i64, 2i64)\n    let mut q: P102 = P102(3i64, 4i64)\n    let mut r: P102 = P102(5i64, 6i64)\n    let mut s: P102 = P102(7i64, 8i64)\n    let a: [W102; 2] = [W102(&mut p, &mut q), W102(&mut r, &mut s)]\n    let o: O102 = O102(1i64)\n    let mut o2: P102 = P102(9i64, 11i64)\n{body}}}\n")
     };
     // 允：死亡持有者（F_FN2/F_FN3/dead shared/dead method）；循环内无关根
     acc(
@@ -7808,6 +7807,50 @@ fn dead_borrow_holder_liveness_allowed_and_shared_live_fp_boundary() {
         "b9r11_borrowed_root_mixed_rejected",
         &mk("    let z: i64 = a[0].r.bump(p.b + o.i)\n    return z\n"),
     );
-    // 保守 FP（rustc 允、Man 拒→R12+）：共享借用持有者仍活跃（x 后用）
-    rej("b9r11_fp_live_shared_borrow_rejected", &mk("    let x: &O102 = &o\n    let z: i64 = a[0].r.bump(o.i)\n    let y: i64 = x.i\n    return z + y\n"));
+}
+
+// ---------------------------------------------------------------- B9-R12：借用种类区分（活跃共享借用 + 只读放行；活跃可变/共享+&mut 拒）
+/// B9-R12（B9 第十二轮；基线 B9-R11 `25d6e991`；rustc 1.100.1 对照；**P34=B9 R11–R20**）：
+/// R11 活跃持有者一律计 → `let x=&o; a[0].r.bump(o.i); let y=x.i` 为保守 FP（Rust 共享+读允）。
+/// 修（`crates/l-mir/src/lower.rs` R21）：`PersistScan` 持久借用记录增**借用种类**（`Unary Ref`=shared /
+/// `RefMut`=mut）；`plain_ok(x, need_mut)`：数组接收者只读访问（`need_mut=false`）只与活跃**可变**借用
+/// 冲突；`&mut` 访问（`need_mut=true`）与任何活跃借用冲突；Vec 仍用 R10 上界（不变）。
+/// 允（rustc 允）：`let x=&o; a[0].r.bump(o.i); let y=x.i`、`o.i + 1`、`for { a[0].r.bump(o.i) }`
+/// （x 循环后用）、`let x=&o2; a[0].r.bump(o2.a); let y=x.a`；R11 的 F_FN2/F_FN3/dead shared/dead method
+/// 与 R10 G1/G4/G5/G8b/G9b/G10–G13 保持允。
+/// 拒（rustc 拒）：`let x=&mut o2; a[0].r.bump(o2.a); let y=x.a`（活跃可变借用 + 读 → E0503）；
+/// `let x=&o2; a[0].r.add_mut(&mut o2); let y=x.a`（共享 + `&mut` → E0502）；`let x=&o; a[0].r.bump(p.b);
+/// let y=x.i`（p 被 a 可变借用 → E0503）；`o` 活跃 `a[0].r.bump(p.b); let y=o.s.a`（E0503）；X1/X2/X5/X6/X7；
+/// Vec X1–X7；AR3/AR15；`p.b + o.i`。
+/// 剩余保守 FP（→R13+）：Vec 接收者共享借用+读（`let x=&o; v[0].r.bump(o.i); let y=x.i`；Vec 仍用 R10
+/// 上界全计数 → 拒；Rust 允）；循环内使用可变持有者保守视为跨回边活跃。
+#[test]
+fn live_shared_borrow_read_allowed_and_live_mut_or_mut_access_rejected() {
+    let rej = |name: &str, src: &str| {
+        let s = format!("{HEADER}\n{src}");
+        let (ok, err) = check(name, &s);
+        assert!(!ok, "[{name}] 应被拒绝：{err}\n{s}");
+    };
+    let acc = |name: &str, src: &str| {
+        let s = format!("{HEADER}\n{src}");
+        let (ok, err) = check(name, &s);
+        assert!(ok, "[{name}] 不应被拒绝：{err}\n{s}");
+    };
+    let st = "struct P103 {\n    a: i64,\n    b: i64\n}\nimpl P103 {\n    fn bump(&mut self, k: i64) i64 {\n        self.a += k\n        return self.a\n    }\n    fn add_mut(&mut self, o: &mut P103) i64 {\n        self.a += o.a\n        return self.a\n    }\n}\nstruct W103 {\n    r: &mut P103,\n    s: &mut P103\n}\nstruct O103 {\n    i: i64\n}\n";
+    let mk = |body: &str| {
+        format!("{st}fn main() i64 {{\n    let mut p: P103 = P103(1i64, 2i64)\n    let mut q: P103 = P103(3i64, 4i64)\n    let mut r: P103 = P103(5i64, 6i64)\n    let mut s: P103 = P103(7i64, 8i64)\n    let a: [W103; 2] = [W103(&mut p, &mut q), W103(&mut r, &mut s)]\n    let o: O103 = O103(1i64)\n    let mut o2: P103 = P103(9i64, 10i64)\n{body}}}\n")
+    };
+    // 允：活跃共享借用 + 只读（read / binary / loop / o2）
+    acc("b9r12_live_shared_read_allowed", &mk("    let x: &O103 = &o\n    let z: i64 = a[0].r.bump(o.i)\n    let y: i64 = x.i\n    return z + y\n"));
+    acc("b9r12_live_shared_binary_allowed", &mk("    let x: &O103 = &o\n    let z: i64 = a[0].r.bump(o.i + 1i64)\n    let y: i64 = x.i\n    return z + y\n"));
+    acc("b9r12_live_shared_loop_allowed", &mk("    let x: &O103 = &o\n    for i in 0i64..2i64 {\n        let z: i64 = a[0].r.bump(o.i)\n        if z > 100i64 {\n            break\n        }\n    }\n    let y: i64 = x.i\n    return y\n"));
+    acc("b9r12_live_shared_o2_allowed", &mk("    let x: &P103 = &o2\n    let z: i64 = a[0].r.bump(o2.a)\n    let y: i64 = x.a\n    return z + y\n"));
+    // 拒：活跃可变借用 + 读；共享 + &mut；共享无关 + 读被 a 借用的根；o 活跃
+    rej("b9r12_live_mut_read_rejected", &mk("    let x: &mut P103 = &mut o2\n    let z: i64 = a[0].r.bump(o2.a)\n    let y: i64 = x.a\n    return z + y\n"));
+    rej("b9r12_live_shared_mut_arg_rejected", &mk("    let x: &P103 = &o2\n    let z: i64 = a[0].r.add_mut(&mut o2)\n    let y: i64 = x.a\n    return z + y\n"));
+    rej("b9r12_live_shared_borrowed_root_read_rejected", &mk("    let x: &O103 = &o\n    let z: i64 = a[0].r.bump(p.b)\n    let y: i64 = x.i\n    return z + y\n"));
+    rej(
+        "b9r12_owner_alive_read_rejected",
+        &mk("    let z: i64 = a[0].r.bump(p.b)\n    let y: i64 = o.i\n    return z + y\n"),
+    );
 }

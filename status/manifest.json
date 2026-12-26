@@ -1,7 +1,7 @@
 {
   "stage": "**工作中（D254；goal active/armed 自动续跑 B9 R1–R40）**；**B9 11/40（B9-R11 收口 `25d6e991`/回填 `59f09965`；门约 807s/1873；CI `51987157446` success；borrow 141；verify `930e2388`；**B9-R12 WIP** live-shared borrow kind）**；**v55：82/OPEN 7（P0 3：IR-01/02/03；P2 4；closed 67；P0 44/41）**；**R11 死亡持有者借用 FP 收口；活跃共享借用 FP→B9-R12+；无新 IR/FN；R10 2 diff 预期；R1–R9/B8/B7 0 diff**；**P34=B9 R11–R20（R11 verify 完成；P34a 待 commit；R12–R20 待）**；**B8 归档 29/40（P32 归档 R22–R29；task-90/91 完成）**；docs task-101；repair 待命；C+4 冻结/C+5=A；GAP-35 OPEN；无发布/P0 不 waiver/L2；Gate-L NOT PASSED；1.0 未完成",
-  "updated_at": "2026-12-27T02:45:00+08:00",
-  "tests": 1873,
+  "updated_at": "2026-12-27T02:43:08+08:00",
+  "tests": 1874,
   "commit": "c5f02341",
   "release_status": "NO_RELEASED_VERSION（尚无任何已发布版本；当前开发主线=未来 1.0 本体；1.0 = Gate-L + 其余设计清单项（服务器线已删除 D108；其余无排除项；Xtensa Tier3 不入 must；D112 默认应用/白名单入 1.0；自研浏览器为后续新项、非既有清单排除）；1.0 是未来目标版本/内部验收名；Gate-L 未过；发布由用户决定）",
   "release_policy": {
@@ -127,7 +127,7 @@
     "p32_verify": "task-91 completed (P32 B8 R22-R29 archive; verify f1df908c; R29 verify 36/36; R30-R31 not run)",
     "p31_docs": "P31/v45 + P30/v44 + tutorial v0.3.2; docs task-87/84 WIP; wait lock window",
     "repair_portable": "task-88 completed (0a999265+58256df1); independent verify task-89 completed d89db2aa: 157/0, 25/0, 19/0, F2P 58/99, manual 5/5; GAP-35 OPEN (real zip/clean VM/editor/runtime edges unverified); docs next batch sync; no close",
-    "mainline": "B9-R11 closed (25d6e991 gate ~807s/1873 + CI 51987157446 success + backfill): dead-borrow holder liveness; F_FN2/F_FN3/dead shared/dead method fixed; live shared borrow/loop-held FP -> R12+; P34=B9 R11-R20 first round; P33 archived 10/10 PASS; B9 11/40; no new IR; R12 next; goal active/armed",
+    "mainline": "B9-R12 self-test done (borrow-kind distinction; live shared read allowed; live mut/shared+&mut reject; Vec shared+read/loop-held FP -> R13+; P34=B9 R11-R20 R11/R12 done; borrow 142; tests 1874); gate/CI pending; B9 12/40; no new IR; R13 next; goal active/armed",
     "docs_r21_r24": "task-87 1c62c5d4; PAUSED D233; next batch R29 closure/verify/P32 pause note after resume; tutorial unchanged",
     "p33_independent": "task-92 completed (P33 B9 R1-R10 reviewed; P33j+final 965e2fb8); P34 task-99 pending (B9 R11-R20)",
     "p33_verify": "task-93 completed (P33 B9 R1-R10 verify; final 6a0d9dcd 10/10 PASS); P34 task-100 pending (B9 R11-R20)",
@@ -868,10 +868,10 @@
     "goal": "old goal edited to B9 objective/budget (roundsStarted 59->99) but phase paused; resume requires user"
   },
   "b9": {
-    "rounds_done": 11,
+    "rounds_done": 12,
     "rounds_total": 40,
-    "current_round": 12,
-    "state": "B9-R11 closed 11/40 (25d6e991/backfill 59f09965; gate ~807s/1873; CI 51987157446 success; borrow 141; tests 1873; dead-holder borrow FP closed; active shared borrow FP -> R12+; no new IR/FN); B9-R12 WIP (live-shared borrow kind); R13-R40 pending; P34 R11-R20; v55; no v56; auto-continue active",
+    "current_round": 13,
+    "state": "B9-R12 done (gate pending; P34=B9 R11-R20; R11/R12 done; P33 archived 10/10 PASS): borrow-kind distinction (PersistScan persistent (root,holder,mut); plain_ok(x,need_mut): array read conflicts only with live mut borrow, &mut conflicts with any live borrow; Vec keeps R10 all-counts) -> live shared read (let x=&o; a[0].r.bump(o.i); let y=x.i etc) FP fixed -> allow; live mut read / shared+&mut / shared unrelated + borrowed-root read / owner alive reject (E0502/E0503); Vec shared+read and loop-held mut holders conservative FP -> R13+; l-mir lower.rs; borrow 142; tests 1874; unreviewed; no new IR; IR-78/79/80/81/82 CLOSED_BY_REVIEW; v55 82/OPEN 7 (P0 3; P2 4; closed 67; P0 44/41); B9 12/40; B8/P32 archived R22-R29",
     "started_at": "2026-12-26T21:1x+08:00",
     "r1": {
       "commit": "f2b1c0c0",
@@ -995,8 +995,20 @@
       "borrow": 141,
       "tests": 1873,
       "new_ir": "none",
-      "review": "verify 930e2388 passed (38/38; Rust 19=8 reject+11 allow); P34a pending; probe corrections; R10 2 diffs expected; R1-R9/B8/B7 0 diff",
+      "review": "verify 930e2388 38/38; R11 death-holder FP fixed; live shared borrow FP -> R12 fixed; no new IR/FN; R10 2 diff expected; R1-R9/B8/B7 0 diff; P34a 987e8848",
       "p34a": "987e8848 (in origin via ed74315a); R11 passed; no new IR; active shared borrow -> R12+"
+    },
+    "r12": {
+      "commit": "pending",
+      "kind": "borrow-kind distinction: live shared + read allowed; live mut/shared+&mut rejected; Vec shared+read & loop-held mut holders conservative FP -> R13+; no new IR",
+      "fix": "l-mir lower.rs R21 PersistScan persistent (root,holder,is_mut); plain_ok(x,need_mut) array read conflicts only with live mutable borrow, &mut with any live borrow; Vec keeps R10 borrow_all_counts; arg_same_element/vec_plain_arg pass need_mut",
+      "test": "live_shared_borrow_read_allowed_and_live_mut_or_mut_access_rejected (4 allow + 4 reject); R11 shared-live FP -> allow; R11 test restored (5 allow + 3 reject)",
+      "borrow": 142,
+      "tests": 1874,
+      "gate": "pending",
+      "ci": "pending",
+      "review": "not independently reviewed; P34 R11-R20 review pending",
+      "notes": "X1/X2/X5/X6/X7/D13/Vec X1-X7/AR3/AR15/owner-alive/for-borrowed/mixed/live-mut-read/live-shared-mut-arg reject; Vec shared+read & loop-held mut holders FP -> R13+; R11 test accidentally lost then restored (borrow 142); no new P0"
     }
   },
   "goal": {

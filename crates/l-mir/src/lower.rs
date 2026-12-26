@@ -2301,7 +2301,7 @@ struct FnBuilder<'a> {
 
     /// B9-R11：持久借用记录（借用根, 持有者局部）与 NLL 近似活跃性（最后文本使用位置/循环内使用）；
     /// 用于「无关根实参」放行判定——持有者死亡（文本最后使用早于调用且不在循环内）→ 其借用不计。
-    borrow_persistent: Vec<(u32, u32)>,
+    borrow_persistent: Vec<(u32, u32, bool)>,
     borrow_last_use: std::collections::HashMap<u32, usize>,
     borrow_loop_used: HashSet<u32>,
     /// 扫描遇到未支持表达式（match/closure/asm 等）→ 禁用无关根放行（保守回退 R9/R10 规则）。
@@ -2501,7 +2501,7 @@ fn hir_place_root_ty(e: &HirExpr) -> Option<l_types::TyId> {
 fn vec_plain_arg(
     e: &HirExpr,
     types: &l_types::TypeTable,
-    plain_ok: &dyn Fn(&HirExpr) -> bool,
+    plain_ok: &dyn Fn(&HirExpr, bool) -> bool,
 ) -> bool {
     match &e.kind {
         HirExprKind::Int { .. }
@@ -2527,12 +2527,12 @@ fn vec_plain_arg(
                         | l_types::TyData::Bool
                         | l_types::TyData::Char
                 )
-            }) && plain_ok(e)
+            }) && plain_ok(e, false)
         }
         HirExprKind::Unary {
             op: UnOp::RefMut,
             expr: target,
-        } => plain_ok(target),
+        } => plain_ok(target, true),
         HirExprKind::Unary { expr: inner, .. } => vec_plain_arg(inner, types, plain_ok),
         HirExprKind::Binary { lhs, rhs, .. } => {
             vec_plain_arg(lhs, types, plain_ok) && vec_plain_arg(rhs, types, plain_ok)
@@ -2648,7 +2648,7 @@ fn scan_arg_borrows_stmt(s: &HirStmt, roots: &mut std::collections::HashMap<u32,
 // 接收者根（或裸局部接收者）；自由函数实参借用归当前 let/赋值持有者（否则首参裸局部容器）；
 // 其它临时借用忽略；循环体内使用/声明 → loop_used（保守视为跨回边活跃）；未支持表达式 → disabled。
 struct PersistScan {
-    persistent: Vec<(u32, u32)>,
+    persistent: Vec<(u32, u32, bool)>,
     last_use: std::collections::HashMap<u32, usize>,
     loop_used: HashSet<u32>,
     disabled: bool,
@@ -2693,7 +2693,9 @@ fn ps_expr(e: &HirExpr, holder: Option<u32>, in_loop: bool, s: &mut PersistScan)
         HirExprKind::Unary { op, expr } => {
             if matches!(op, UnOp::Ref | UnOp::RefMut) {
                 if let (Some(h), Some(r)) = (holder, hir_place_root(expr)) {
-                    s.persistent.push((r, h));
+                    // B9-R12：记录借用种类（shared/mut）——只读访问只与活跃**可变**借用冲突；
+                    // `&mut` 访问与任何活跃借用冲突。
+                    s.persistent.push((r, h, matches!(op, UnOp::RefMut)));
                 }
             }
             ps_expr(expr, holder, in_loop, s)
@@ -2795,7 +2797,7 @@ fn ps_stmt(st: &HirStmt, in_loop: bool, s: &mut PersistScan) -> bool {
     }
 }
 type PersistScanResult = (
-    Vec<(u32, u32)>,
+    Vec<(u32, u32, bool)>,
     std::collections::HashMap<u32, usize>,
     HashSet<u32>,
     bool,
@@ -9323,7 +9325,7 @@ impl<'a> FnBuilder<'a> {
                                 ridx: &[u64],
                                 rfield: Option<&str>,
                                 types: &l_types::TypeTable,
-                                plain_ok: &dyn Fn(&HirExpr) -> bool,
+                                plain_ok: &dyn Fn(&HirExpr, bool) -> bool,
                             ) -> bool {
                                 let same_place = |x: &HirExpr| -> Option<Vec<String>> {
                                     let mut i = Vec::new();
@@ -9344,7 +9346,7 @@ impl<'a> FnBuilder<'a> {
                                     HirExprKind::Local(_) => ty_is_scalar(e.ty, types),
                                     HirExprKind::Field { .. } | HirExprKind::Index { .. } => {
                                         same_place(e).is_some()
-                                            || (ty_is_scalar(e.ty, types) && plain_ok(e))
+                                            || (ty_is_scalar(e.ty, types) && plain_ok(e, false))
                                     }
                                     HirExprKind::Unary {
                                         op: UnOp::RefMut,
@@ -9353,8 +9355,8 @@ impl<'a> FnBuilder<'a> {
                                         if same_place(target).is_none() {
                                             // B9-R10：无关根 `&mut`（如 `&mut o2`）——根未被借用且
                                             // 非引用/指针类型 → 与接收者容器无别名，放行；X5/X6 根 p/q
-                                            // 曾被借用 → plain_ok=false 仍拒。
-                                            return plain_ok(target);
+                                            // 曾被借用 → plain_ok=false 仍拒；`&mut` 访问需无活跃借用。
+                                            return plain_ok(target, true);
                                         }
                                         let post = post_index_fields(target);
                                         let first = post.first().map(|s| s.as_str());
@@ -9392,7 +9394,7 @@ impl<'a> FnBuilder<'a> {
                                     arg_scan_ok = false;
                                 }
                             }
-                            let plain_ok = |x: &HirExpr| -> bool {
+                            let plain_ok = |x: &HirExpr, need_mut: bool| -> bool {
                                 let Some(rr) = recv_root else {
                                     return false;
                                 };
@@ -9416,10 +9418,13 @@ impl<'a> FnBuilder<'a> {
                                 let call_pos = recv.span.start;
                                 // 数组接收者：R11 持有者活跃性；Vec 接收者：R10 上界（全部借用计数）。
                                 let total = if array_recv {
+                                    // B9-R12：只读访问（need_mut=false）只与活跃**可变**借用冲突；
+                                    // `&mut` 访问（need_mut=true）与任何活跃借用冲突。
                                     self.borrow_persistent
                                         .iter()
-                                        .filter(|(br, h)| {
+                                        .filter(|(br, h, is_mut)| {
                                             *br == r
+                                                && (need_mut || *is_mut)
                                                 && (*h == rr
                                                     || self.borrow_loop_used.contains(h)
                                                     || self
