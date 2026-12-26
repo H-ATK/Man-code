@@ -76,3 +76,15 @@
 - **B9-R17 收口（B9 17/40=42.5%；D268 `3a3a2e4e`）**：`7b9c9458`/回填 `525485c7`；门尝试1 通过 **771.4s/1879/0/6/146+QEMU 8/8**；CI **`52007057496` success 4/4（attempt1）**；borrow 147；测试 1879；**字段引用链兄弟区 `&mut` 放行**：`sa.w.r.add_mut(&mut *sa.arr[0].r)` 与反向/`w.s`/`arr[0].s`；同字段/同元素/跨索引/借根仍拒；**B7-R3 容器整体借用保持**；**本轮未发现新 FP**；`Borrow.origin` + B7-R3 `origin_disjoint`；新测试（9 允+6 拒）；`l-borrow lib/check`；**R17 无新 IR/无新 FN**；contract-all warn=2（0 fail；非 R17 代码）；**P34g `5a9f3712` 已入库**（D268；复核通过；无新 IR；全量重扫边界；0 diff=verify）；**verify R16/R17 待（不写已 verify）**；B9-R18 WIP（deep sibling）；R19–R40 待。
 - **B9-R18 WIP（不写结果）**：未收口/未复核；**不写 R18 结果/门/CI/回填/borrow/测试**；B9 17/40；R19–R40 待。
 - **v55 保持**：82/OPEN 7（P0 3：IR-01/02/03；P2 4；CLOSED_BY_REVIEW 66；CWL 1；closed 67；P0 44/41）；**不预判 v56**。
+
+## 11. B9-R18 收口（D269）：`a4a37aea`/回填 `ae57ff22`；门 800.9s/1880；CI `52009625686` success 4/4；borrow 148；P34h `a220f38e`；嵌套结构兄弟字段放行；本轮未发现新 FP；B9 18/40；B9-R19 WIP；v55 保持（verify R16/R17/R18 待）
+
+- **B9-R18 收口（B9 18/40=45%；D269 `56c2a290`）**：`a4a37aea`/回填 `ae57ff22`；门尝试1 通过 **800.9s/1880/0/6/146+QEMU 8/8**；CI **`52009625686` success 4/4（attempt1）**；borrow 148；测试 1880；**嵌套结构兄弟字段放行**：`sa.inner.arr[0].r` 与 `sa.inner.w.r` 读写/`&mut`；同字段/同元素/跨索引/借根仍拒；**B7-R3 容器整体借用保持**；**本轮未发现新 FP**；`recv_segs`/`sibling` 逐段 + `origin_disjoint` 逐段；新测试（7 允+5 拒）；`l-mir lower.rs`/`l-borrow check.rs`；**R18 无新 IR/无新 FN**；contract-all warn=2（0 fail；非 R18 代码）；**Rust 对照探针初版 p3 复用致 E0499 已更正**；**P34h `a220f38e` 已入库**（D269；复核通过；无新 IR；嵌套结构兄弟字段→R19+；**P34h 诚实边界：全量重扫边界（不作 0 diff 声明）；0 diff=verify**）；**verify R16/R17/R18 待（不写已 verify）**；B9-R19 WIP（post-index sibling）；R20–R40 待。
+- **B9-R19 WIP（不写结果）**：未收口/未复核；**不写 R19 结果/门/CI/回填/borrow/测试**；B9 18/40；R20–R40 待。
+- **v55 保持**：82/OPEN 7（P0 3：IR-01/02/03；P2 4；CLOSED_BY_REVIEW 66；CWL 1；closed 67；P0 44/41）；**不预判 v56**。
+
+## 12. B9-R19 收口（D270）：`3686ad55`/回填 `838578dc`；门 789.4s/1881；CI `52012068123` success 4/4；borrow 149；P34i `ba16b2ed`；下标后嵌套兄弟字段 `&mut` 放行；本轮未发现新 FP；B9 19/40；B9-R20 WIP；v55 保持（verify R16–R19 待）
+
+- **B9-R19 收口（B9 19/40=47.5%；D270 `9dbe404f`）**：`3686ad55`/回填 `838578dc`；门尝试1 通过 **789.4s/1881/0/6/146+QEMU 8/8**；CI **`52012068123` success 4/4（attempt1）**；borrow 149；测试 1881；**下标后嵌套兄弟字段 `&mut` 放行**：`sa.arr[0].inner.r` 与 `sa.arr[0].inner.s`/`sa.arr[1].inner.s` 等；同叶/跨索引同叶/借根仍拒；**B7-R3 容器整体借用保持**；**本轮未发现新 FP**；`recv_post` 完整下标后字段序列逐段；新测试（7 允+5 拒）；`l-mir lower.rs`；**R19 无新 IR/无新 FN**；contract-all warn=2（0 fail；非 R19 代码）；**P34i `ba16b2ed` 已入库**（D270；复核通过；无新 IR；下标后嵌套兄弟字段→R20+；**P34i 诚实边界：全量重扫边界（不作 0 diff 声明）；0 diff=verify**）；**verify R16–R19 待（不写已 verify）**；B9-R20 WIP（write sibling）；R21–R40 待。
+- **B9-R20 WIP（不写结果）**：未收口/未复核；**不写 R20 结果/门/CI/回填/borrow/测试**；B9 19/40；R21–R40 待。
+- **v55 保持**：82/OPEN 7（P0 3：IR-01/02/03；P2 4；CLOSED_BY_REVIEW 66；CWL 1；closed 67；P0 44/41）；**不预判 v56**。
