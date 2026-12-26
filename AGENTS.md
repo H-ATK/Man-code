@@ -1,7 +1,7 @@
 # AGENTS.md — 开工须知（AI 规则唯一入口；2026-12-25 瘦身版）
 
 > 许可证：**MITNC-1.0（MIT + NO CLAUDE，SPDX `LicenseRef-MITNC-1.0`）**；source-available，非 OSI/FSF；排除 Anthropic。见 `LICENSE`。
-> **当前阶段（2026-12-26 23:2x）**：**工作中（D239；goal active/armed 自动续跑 B9 R1–R40）**；**B9 4/40（B9-R4 收口 `22bf0702`；门 825.4s/1865；CI `51967012510` success；borrow 133；经 `&mut` 引用字段赋值不再要求 `let mut w` FP 修复；R21 S4 更正；B9-R5 WIP）**；**v51：80/OPEN 7（P0 3：IR-01/02/03；P2 4；closed 65；P0 42/39）**；**IR-80 → CLOSED_BY_REVIEW（R3 保守收口；array X3/X4 FP→B9-R5+；Vec X3/X4 非 FP）**；**B8 归档 29/40（P32 归档完成 R22–R29；R30–R31 未跑）**；**P33=B9 R1–R10**（R1–R3 复核/verify；R4 待复核；R5–R10 待）；docs task-95；repair 待命；C+4 冻结/C+5=A；GAP-35 OPEN；无发布/P0 不 waiver/L2；Gate-L 未过；1.0 未完成。**
+> **当前阶段（2026-12-26 23:4x）**：**工作中（D240；goal active/armed 自动续跑 B9 R1–R40）**；**B9 4/40（B9-R4 收口 `22bf0702`/回填 `14d14947`；门 825.4s/1865；CI `51967012510` success；borrow 133；R21 S4 更正；B9-R5 WIP）**；**v51：80/OPEN 7（P0 3：IR-01/02/03；P2 4；closed 65；P0 42/39）**；**IR-78/IR-79/IR-80 CLOSED；array X3/X4 FP→B9-R5+；Vec X3/X4 非 FP**；**B8 归档 29/40（P32 归档完成 R22–R29；R30–R31 未跑）**；**P33=B9 R1–R10**（R1–R3 复核/verify；R4 待；R5–R10 待）；docs task-95 `f07acda7` 完成；task-96；repair 待命；C+4 冻结/C+5=A；GAP-35 OPEN；无发布/P0 不 waiver/L2；Gate-L 未过；1.0 未完成。**
 > **决策全文在 `设计文档/19`；历史/长报告在 19/台账/`docs/l9.5`/git；旧版归档 `Man大文件\token-slim-2026-12-25\`。本文件只留规则/当前阶段。**
 
 
@@ -27,6 +27,7 @@
 - **D196**：按用户「按你推荐来」：**Ethernet/WiFi/蓝牙列入 1.0 Must（有限 HCL；Ethernet 先、WiFi/蓝牙后；芯片清单 Lead 提案，用户 2026-12-25「先这样」按提案先行）**；**2D Canvas/软件基线必做、GPU U4 可选、60fps 不承诺所有硬件**；BOMB 新增 BOMB-DRV5/BOMB-UI8、SYS2 网络；设计章 Pure 26/27 v0.1（`7ceef88`/`576576b`；未实现/未冻结；评审/冻结待安排）；其他 AI 已由 D197 恢复；不新增 Gate；不宣称已实现。
 - **D195**：设计先行——驱动/连接与渲染/动画/视效**先设计冻结契约/接口/验收，再实现**；清单 `docs/l9.5/pure-design-freeze-drivers-render-2026-12-25.md`；不实现/不宣称已支持；**1.0/BOMB 范围已由 D196 确认**；其他 AI 已由 D197 恢复；设计 26/27 评审/冻结待安排。
 - **D194**：Pure 日常可用驱动要求——网络/以太网、WiFi、蓝牙必须适配；**D196 已按用户批准纳入 1.0/BOMB（BOMB-DRV5；有限 HCL；Ethernet 先）**；需补驱动路线/芯片支持列表/固件/栈/真机验收；不宣称已支持；驱动库 post-Gate-E；Pure 慢速。
+- **D240**：B9-R4 收口 4/40（`22bf0702`/回填 `14d14947`；门 825.4s/1865；CI `51967012510` success；borrow 133；经 `&mut` 引用字段赋值不再要求 `let mut w` FP 修复；R21 S4 报告更正；无新 IR；array X3/X4 FP→B9-R5+）；**B9-R5 WIP**；docs task-95 `f07acda7` 完成/task-96；v51 不变；不预判 v52；不发布/P0 不 waiver/L2。
 - **D239**：**IR-80 → CLOSED_BY_REVIEW [P0]**（B9-R3 `b127669d`/回填 `1c54e2e1` 保守收口；verify `6c31c0c9`；independent P33c `b1ff8601`；M4/N4/N8/P1/P2/P3/P4 改拒；array X3/X4 FP→B9-R5+）；**v51 80/CLOSED 64/OPEN 7（P0 3；P2 4；closed 65；P0 42/39）**；B9-R3 收口 3/40（门 862.9s/1864；CI `51964280244` success；borrow 132）；B9-R4 WIP；R5–R40 待；docs task-95；不预判 v52；不发布/P0 不 waiver/L2。
 - **D238**：**IR-80 [P0] OPEN**（B9-R3 发现循环回边字段引用读+根 FN；M4/N4/N8/P1/P2/P3/P4 B9-R2 允→R3 改拒；Rust E0503；`loop_uses_any` 可达表保守收口；R4+ 根解析；未关闭）；**v50 80/OPEN 8（P0 4：IR-01/02/03/80；P2 4；closed 64；P0 42/38）**；B9-R3 WIP `b127669d` 门运行中；B9 2/40；array X3/X4 FP→B9-R5+；docs task-94/95；不预判 v51；不发布/P0 不 waiver/L2。
 - **D237**：**B9-R2 收口 2/40**（`7fa90759`/回填 `e958ce17`；门 827.5s/1863；CI `51961728155` success；borrow 131；S7/S7b/S7c R1 拒→R2 允；S7e/S7f R1 已允（报告更正）；S7d/S7g 拒；array X3/X4 FP→B9-R5+（B9-R3 修循环回边 FN/IR-80 候选）；无新 IR；P33b `36116c04`）；**B9-R3 WIP**；docs task-94 `33e72048` 完成；task-95；verify R2 待；v49 不变；不预判 v50；不发布/P0 不 waiver/L2。

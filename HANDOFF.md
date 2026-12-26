@@ -1,4 +1,6 @@
 # HANDOFF — 当前状态（2026-12-26 17:1x；D219 恢复中；D220 P30 收口）
+> **2026-12-26 23:4x D240**：B9-R4 收口 4/40（`22bf0702`/回填 `14d14947`；门 825.4s/1865；CI `51967012510` success；borrow 133；经 `&mut` 引用字段赋值不再要求 `let mut w` FP 修复；R21 S4 更正；无新 IR；array X3/X4 FP→B9-R5+）；B9-R5 WIP；docs task-95 `f07acda7`/task-96；v51 不变；不预判 v52。
+
 > **2026-12-26 23:2x D239**：**IR-80 → CLOSED_BY_REVIEW [P0]**（B9-R3 `b127669d`/回填 `1c54e2e1`；verify `6c31c0c9`；P33c `b1ff8601`；array X3/X4 FP→B9-R4+）；**v51 80/OPEN 7（P0 3；P2 4；closed 65；P0 42/39）**；B9 3/40；B9-R4 WIP；R5–R40 待；不预判 v52。
 
 > **2026-12-26 23:1x D238**：**IR-80 [P0] OPEN**（B9-R3 循环回边字段引用读+根 FN；M4/N4/N8/P1/P2/P3/P4 B9-R2 允→R3 拒；Rust E0503；loop_uses_any 保守收口；R4+）；**v50 80/OPEN 8（P0 4；P2 4；closed 64；P0 42/38）**；B9-R3 WIP `b127669d` 门运行中；B9 2/40；array X3/X4 FP→B9-R4+；不预判 v51；不发布/P0 不 waiver/L2。

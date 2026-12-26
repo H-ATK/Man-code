@@ -1,6 +1,6 @@
 {
-  "stage": "**工作中（D239；goal active/armed 自动续跑 B9 R1–R40）**；**B9 3/40（B9-R3 收口 `b127669d`/回填 `1c54e2e1`；门 862.9s/1864；CI `51964280244` success；borrow 132；P33c `b1ff8601`；verify `6c31c0c9`；**B9-R4 WIP**）**；**v51：80/OPEN 7（P0 3：IR-01/02/03；P2 4；closed 65；P0 42/39）**；**IR-80 → CLOSED_BY_REVIEW（R3 保守收口；array X3/X4 FP→B9-R4+；Vec X3/X4 非 FP）**；**B8 归档 29/40（P32 归档完成 R22–R29；R30–R31 未跑）**；**P33=B9 R1–R10**（R1–R3 复核/verify；R4–R10 待）；docs task-95；repair 待命；C+4 冻结/C+5=A；GAP-35 OPEN；无发布/P0 不 waiver/L2；Gate-L 未过；1.0 未完成",
-  "updated_at": "2026-12-26T23:32:10+08:00",
+  "stage": "**工作中（D240；goal active/armed 自动续跑 B9 R1–R40）**；**B9 4/40（B9-R4 收口 `22bf0702`/回填 `14d14947`；门 825.4s/1865；CI `51967012510` success；borrow 133；R21 S4 更正；**B9-R5 WIP**）**；**v51：80/OPEN 7（P0 3：IR-01/02/03；P2 4；closed 65；P0 42/39）**；**IR-78/IR-79/IR-80 CLOSED；array X3/X4 FP→B9-R5+；Vec X3/X4 非 FP**；**B8 归档 29/40（P32 归档完成 R22–R29；R30–R31 未跑）**；**P33=B9 R1–R10**（R1–R3 复核/verify；R4 待；R5–R10 待）；docs task-95 `f07acda7` 完成；task-96；repair 待命；C+4 冻结/C+5=A；GAP-35 OPEN；无发布/P0 不 waiver/L2；Gate-L 未过；1.0 未完成",
+  "updated_at": "2026-12-26T23:45:00+08:00",
   "tests": 1865,
   "commit": "c5f02341",
   "release_status": "NO_RELEASED_VERSION（尚无任何已发布版本；当前开发主线=未来 1.0 本体；1.0 = Gate-L + 其余设计清单项（服务器线已删除 D108；其余无排除项；Xtensa Tier3 不入 must；D112 默认应用/白名单入 1.0；自研浏览器为后续新项、非既有清单排除）；1.0 是未来目标版本/内部验收名；Gate-L 未过；发布由用户决定）",
@@ -129,9 +129,9 @@
     "repair_portable": "task-88 completed (0a999265+58256df1); independent verify task-89 completed d89db2aa: 157/0, 25/0, 19/0, F2P 58/99, manual 5/5; GAP-35 OPEN (real zip/clean VM/editor/runtime edges unverified); docs next batch sync; no close",
     "mainline": "B9-R4 closed (22bf0702 gate 825.4s/1865 + CI 51967012510 success + backfill): ref-field assign through &mut field FP fix; R21 S4 correction; B9 4/40; IR-78/79/80 CLOSED_BY_REVIEW; array X3/X4 still FP; R5 next; goal active/armed",
     "docs_r21_r24": "task-87 1c62c5d4; PAUSED D233; next batch R29 closure/verify/P32 pause note after resume; tutorial unchanged",
-    "p33_independent": "task-92 in_progress; P33a B9-R1, P33b B9-R2, P33c B9-R3 reviewed; R4-R10 pending; no v52",
-    "p33_verify": "task-93 in_progress; B9-R1/R2/R3 verified (6c31c0c9); R4-R10 pending; no v52",
-    "docs_b9": "task-94 completed (33e72048); task-95 pending/claiming: B9-R3/IR-80/v51/R4 sync; wait window; no v52"
+    "p33_independent": "task-92 in_progress; P33a R1, P33b R2, P33c R3 reviewed; P33d R4 pending; R5-R10 pending; no v52",
+    "p33_verify": "task-93 in_progress; B9-R1/R2/R3 verified; R4 verify pending; R5-R10 pending; no v52",
+    "docs_b9": "task-95 completed (f07acda7); task-96 pending/claiming: B9-R4/P33d/R5 sync; wait window; no v52"
   },
   "b7": {
     "status": "B7 archived 29/40 (R30-R40 not run); R1-R29 closed; P30 (R24-R29) closed; IR-68..72 CLOSED_BY_REVIEW; v44 72/OPEN 7 (P0 3; P2 4); B8 21/40 (R1-R21), R22 resumed; P31 B8 R1-R21; no v45; no release/P0 waiver/L2",
@@ -869,7 +869,7 @@
     "rounds_done": 4,
     "rounds_total": 40,
     "current_round": 5,
-    "state": "B9-R4 closed (gate 825.4s/1865; CI 51967012510 success 4/4; backfill 22bf0702): ref-field assign through &mut field no longer requires let mut w (FP fix; R21 S4 correction); A1-A6/B3/B5/B6/B8/B10 allow; B1/B2/C2 reject; borrow 133; tests 1865; unreviewed; IR-78/79/80 CLOSED_BY_REVIEW; array X3/X4 still FP -> B9-R5+; v51 80/OPEN 7 (P0 3; P2 4; closed 65; P0 42/39); B9 4/40; B8/P32 archived R22-R29; P33=B9 R1-R10 (R1-R3 reviewed/verified; R4 pending; R5-R10 pending)",
+    "state": "B9-R4 closed 4/40 (22bf0702/backfill 14d14947; gate 825.4s/1865; CI 51967012510 success; borrow 133; tests 1865; no new IR); B9-R5 WIP; array X3/X4 FP -> B9-R5+; R6-R40 pending; P33 R1-R10; v51; no v52; auto-continue active",
     "started_at": "2026-12-26T21:1x+08:00",
     "r1": {
       "commit": "f2b1c0c0",
@@ -906,17 +906,14 @@
     },
     "r4": {
       "commit": "22bf0702",
-      "kind": "ref-field assignment through &mut field no longer requires let mut w (FP fix; R21 S4 correction; no new IR)",
-      "fix": "l-hir check.rs place_mutability Field/Index: base &mut T and !behind_shared -> Yes; &T -> No; behind_shared helper (Local shared ref/Field/Deref/Index; Array index not barrier; Vec index barrier)",
-      "test": "9 allow + 3 reject",
+      "backfill": "14d14947",
+      "fix": "ref-field assign through &mut field no longer requires let mut w FP fix; R21 S4 report correction",
+      "gate": "825.4s/1865/0/6/146+QEMU 8/8",
+      "ci": "51967012510 success 4/4",
       "borrow": 133,
       "tests": 1865,
-      "gate": "825.4s/1865/0/6/146+QEMU 8/8; TOTAL 34/0; PASS; docs warn=1; open HEAD 22bf0702",
-      "ci": "22bf0702 run 51967012510 success (4/4; ci only)",
-      "review": "not independently reviewed",
-      "r21_s4_correction": "R21 report S4 claimed let mut w or not both ok; actual B8-R21-R3 required let mut w (FP); B9-R4 fixes so both ok; B1/B2/C2 still reject",
-      "notes": "A1/A2/A3/A4/B3/B5/B6/B8/B10 allow; B1/B2/C2 reject; array X3/X4 still FP -> B9-R5+",
-      "backfill": "same commit (gate+CI close) + later close commit"
+      "new_ir": "none",
+      "review": "P33d pending; verify R4 pending"
     }
   },
   "goal": {
@@ -954,5 +951,10 @@
     "ir80": "CLOSED_BY_REVIEW; B9-R3 b127669d/1c54e2e1; verify 6c31c0c9; independent b1ff8601; M4/N4/N8/P1/P2/P3/P4 fixed; array X3/X4 FP -> R4+; no new IR",
     "v51": "80/CLOSED_BY_REVIEW 64/CWL 1/FIXED 4/PARTIAL 4/OPEN 7; closed 65; P0 42/39; P2 4; P1 0; no v52",
     "b9": "3/40; R4 WIP; R5-R40 pending; P33 R1-R10; docs task-95"
+  },
+  "d240": {
+    "r4": "closed 22bf0702/backfill 14d14947; gate 825.4s/1865; CI 51967012510 success; borrow 133; tests 1865; R21 S4 correction; no new IR; array X3/X4 FP -> R5+; B9 4/40; R5 WIP",
+    "docs": "task-95 f07acda7 completed; task-96 created (R4/P33d/R5)",
+    "v51": "unchanged 80/OPEN 7; no v52"
   }
 }
