@@ -1,25 +1,25 @@
 {
     "kind":  "man-manual-fragments/1",
-    "generated_at":  "2026-12-26T16:13:55.6077626+08:00",
-    "git_head":  "6a82c49a",
+    "generated_at":  "2026-12-26T16:28:08.8507099+08:00",
+    "git_head":  "ed765d6a",
     "doc":  "00-零基础教程.md",
     "scope":  "inventory + invariant check of tutorial code fences; NOT a per-fragment type-check (partial snippets/commands/output cannot be checked standalone); complete fn main blocks are checked by manual-tutorial-check.ps1",
     "totals":  {
-                   "blocks":  66,
-                   "fence_markers":  132,
+                   "blocks":  62,
+                   "fence_markers":  124,
                    "categories":  {
-                                      "fragment-other":  25,
+                                      "fragment-other":  23,
                                       "command":  7,
-                                      "complete-main":  19,
-                                      "planned-fragment":  5,
+                                      "complete-main":  18,
+                                      "planned-fragment":  4,
                                       "fragment-fn":  8,
                                       "entry-qemu":  2
                                   },
-                   "complete_main":  19,
+                   "complete_main":  18,
                    "entry_qemu":  2,
                    "command":  7,
-                   "planned":  5,
-                   "fragments":  33,
+                   "planned":  4,
+                   "fragments":  31,
                    "old_print":  0,
                    "hash_comments":  0
                },
@@ -27,12 +27,12 @@
                        {
                            "id":  "fences_even",
                            "ok":  true,
-                           "detail":  "fence markers=132; inFence=False"
+                           "detail":  "fence markers=124; inFence=False"
                        },
                        {
                            "id":  "complete_main_count_equals_tutorial_json",
                            "ok":  true,
-                           "detail":  "complete-main=19; tutorial-json blocks=19 passed=19"
+                           "detail":  "complete-main=18; tutorial-json blocks=18 passed=18"
                        },
                        {
                            "id":  "tutorial_json_all_passed",
@@ -60,8 +60,8 @@
     "blocks":  [
                    {
                        "index":  1,
-                       "start_line":  67,
-                       "end_line":  69,
+                       "start_line":  68,
+                       "end_line":  70,
                        "lang":  "text",
                        "category":  "fragment-other",
                        "lines":  1,
@@ -72,8 +72,8 @@
                    },
                    {
                        "index":  2,
-                       "start_line":  99,
-                       "end_line":  105,
+                       "start_line":  100,
+                       "end_line":  106,
                        "lang":  "text",
                        "category":  "fragment-other",
                        "lines":  5,
@@ -84,8 +84,8 @@
                    },
                    {
                        "index":  3,
-                       "start_line":  120,
-                       "end_line":  123,
+                       "start_line":  121,
+                       "end_line":  124,
                        "lang":  "text",
                        "category":  "command",
                        "lines":  2,
@@ -96,8 +96,8 @@
                    },
                    {
                        "index":  4,
-                       "start_line":  127,
-                       "end_line":  130,
+                       "start_line":  128,
+                       "end_line":  131,
                        "lang":  "text",
                        "category":  "command",
                        "lines":  2,
@@ -108,8 +108,8 @@
                    },
                    {
                        "index":  5,
-                       "start_line":  149,
-                       "end_line":  164,
+                       "start_line":  150,
+                       "end_line":  165,
                        "lang":  "text",
                        "category":  "complete-main",
                        "lines":  14,
@@ -120,8 +120,8 @@
                    },
                    {
                        "index":  6,
-                       "start_line":  257,
-                       "end_line":  265,
+                       "start_line":  258,
+                       "end_line":  266,
                        "lang":  "text",
                        "category":  "fragment-other",
                        "lines":  7,
@@ -132,8 +132,8 @@
                    },
                    {
                        "index":  7,
-                       "start_line":  287,
-                       "end_line":  290,
+                       "start_line":  288,
+                       "end_line":  291,
                        "lang":  "text",
                        "category":  "command",
                        "lines":  2,
@@ -144,20 +144,20 @@
                    },
                    {
                        "index":  8,
-                       "start_line":  300,
-                       "end_line":  312,
+                       "start_line":  301,
+                       "end_line":  306,
                        "lang":  "text",
                        "category":  "complete-main",
-                       "lines":  11,
+                       "lines":  4,
                        "planned":  false,
                        "has_fn_main":  true,
                        "has_entry":  false,
-                       "first_line":  "// 以 // 开头的是注释，编译器会忽略"
+                       "first_line":  "// 最小可运行程序"
                    },
                    {
                        "index":  9,
-                       "start_line":  316,
-                       "end_line":  319,
+                       "start_line":  310,
+                       "end_line":  313,
                        "lang":  "text",
                        "category":  "command",
                        "lines":  2,
@@ -168,44 +168,20 @@
                    },
                    {
                        "index":  10,
-                       "start_line":  323,
-                       "end_line":  325,
-                       "lang":  "text",
-                       "category":  "fragment-other",
-                       "lines":  1,
-                       "planned":  false,
-                       "has_fn_main":  false,
-                       "has_entry":  false,
-                       "first_line":  "Hello, Man! No.1"
-                   },
-                   {
-                       "index":  11,
-                       "start_line":  341,
-                       "end_line":  347,
+                       "start_line":  326,
+                       "end_line":  330,
                        "lang":  "text",
                        "category":  "complete-main",
-                       "lines":  5,
+                       "lines":  3,
                        "planned":  false,
                        "has_fn_main":  true,
                        "has_entry":  false,
                        "first_line":  "fn main() i64 {"
                    },
                    {
-                       "index":  12,
-                       "start_line":  360,
-                       "end_line":  362,
-                       "lang":  "text",
-                       "category":  "fragment-other",
-                       "lines":  1,
-                       "planned":  false,
-                       "has_fn_main":  false,
-                       "has_entry":  false,
-                       "first_line":  "let x: i64 = \"不是数字\""
-                   },
-                   {
-                       "index":  13,
-                       "start_line":  366,
-                       "end_line":  374,
+                       "index":  11,
+                       "start_line":  343,
+                       "end_line":  351,
                        "lang":  "text",
                        "category":  "fragment-other",
                        "lines":  7,
@@ -215,69 +191,45 @@
                        "first_line":  "error[E-TYPE-MISMATCH]: ..."
                    },
                    {
-                       "index":  14,
-                       "start_line":  410,
-                       "end_line":  415,
-                       "lang":  "text",
-                       "category":  "fragment-other",
-                       "lines":  4,
-                       "planned":  false,
-                       "has_fn_main":  false,
-                       "has_entry":  false,
-                       "first_line":  "let x = 10          // 不可变：x 不能重新赋值"
-                   },
-                   {
-                       "index":  15,
-                       "start_line":  480,
-                       "end_line":  497,
-                       "lang":  "text",
-                       "category":  "complete-main",
-                       "lines":  16,
-                       "planned":  false,
-                       "has_fn_main":  true,
-                       "has_entry":  false,
-                       "first_line":  "#[panic_handler]"
-                   },
-                   {
-                       "index":  16,
-                       "start_line":  509,
-                       "end_line":  513,
+                       "index":  12,
+                       "start_line":  387,
+                       "end_line":  391,
                        "lang":  "text",
                        "category":  "fragment-other",
                        "lines":  3,
                        "planned":  false,
                        "has_fn_main":  false,
                        "has_entry":  false,
-                       "first_line":  "let s: String = format(\"x=@{7}\\n\")"
+                       "first_line":  "let x = 10          // 不可变：x 不能重新赋值"
                    },
                    {
-                       "index":  17,
-                       "start_line":  521,
-                       "end_line":  530,
+                       "index":  13,
+                       "start_line":  455,
+                       "end_line":  466,
                        "lang":  "text",
                        "category":  "complete-main",
-                       "lines":  8,
+                       "lines":  10,
                        "planned":  false,
                        "has_fn_main":  true,
                        "has_entry":  false,
-                       "first_line":  "fn text_len(s: \u0026str) i64 {"
+                       "first_line":  "fn main() i64 {"
                    },
                    {
-                       "index":  18,
-                       "start_line":  547,
-                       "end_line":  560,
+                       "index":  14,
+                       "start_line":  480,
+                       "end_line":  485,
                        "lang":  "text",
                        "category":  "complete-main",
-                       "lines":  12,
+                       "lines":  4,
                        "planned":  false,
                        "has_fn_main":  true,
                        "has_entry":  false,
-                       "first_line":  "#[panic_handler]"
+                       "first_line":  "fn main() i64 {"
                    },
                    {
-                       "index":  19,
-                       "start_line":  591,
-                       "end_line":  595,
+                       "index":  15,
+                       "start_line":  517,
+                       "end_line":  521,
                        "lang":  "text",
                        "category":  "planned-fragment",
                        "lines":  3,
@@ -287,9 +239,9 @@
                        "first_line":  "let a: i32 = 1"
                    },
                    {
-                       "index":  20,
-                       "start_line":  603,
-                       "end_line":  607,
+                       "index":  16,
+                       "start_line":  529,
+                       "end_line":  533,
                        "lang":  "text",
                        "category":  "fragment-other",
                        "lines":  3,
@@ -299,9 +251,9 @@
                        "first_line":  "let x: u8 = 255"
                    },
                    {
-                       "index":  21,
-                       "start_line":  616,
-                       "end_line":  623,
+                       "index":  17,
+                       "start_line":  542,
+                       "end_line":  549,
                        "lang":  "text",
                        "category":  "fragment-other",
                        "lines":  6,
@@ -311,9 +263,9 @@
                        "first_line":  "const LIMIT: i64 = 100"
                    },
                    {
-                       "index":  22,
-                       "start_line":  663,
-                       "end_line":  668,
+                       "index":  18,
+                       "start_line":  584,
+                       "end_line":  589,
                        "lang":  "text",
                        "category":  "fragment-other",
                        "lines":  4,
@@ -323,9 +275,9 @@
                        "first_line":  "let name = \"Man\""
                    },
                    {
-                       "index":  23,
-                       "start_line":  672,
-                       "end_line":  675,
+                       "index":  19,
+                       "start_line":  593,
+                       "end_line":  596,
                        "lang":  "text",
                        "category":  "fragment-other",
                        "lines":  2,
@@ -335,9 +287,9 @@
                        "first_line":  "hello Man, n=3"
                    },
                    {
-                       "index":  24,
-                       "start_line":  696,
-                       "end_line":  725,
+                       "index":  20,
+                       "start_line":  617,
+                       "end_line":  646,
                        "lang":  "text",
                        "category":  "complete-main",
                        "lines":  28,
@@ -347,9 +299,9 @@
                        "first_line":  "#[panic_handler]"
                    },
                    {
-                       "index":  25,
-                       "start_line":  729,
-                       "end_line":  736,
+                       "index":  21,
+                       "start_line":  650,
+                       "end_line":  657,
                        "lang":  "text",
                        "category":  "fragment-other",
                        "lines":  6,
@@ -359,9 +311,9 @@
                        "first_line":  "a=1 b=2"
                    },
                    {
-                       "index":  26,
-                       "start_line":  740,
-                       "end_line":  746,
+                       "index":  22,
+                       "start_line":  661,
+                       "end_line":  667,
                        "lang":  "text",
                        "category":  "planned-fragment",
                        "lines":  5,
@@ -371,9 +323,9 @@
                        "first_line":  "print(\"@{a += b}\\n\")       // ❌ 赋值是语句，不能当表达式"
                    },
                    {
-                       "index":  27,
-                       "start_line":  750,
-                       "end_line":  752,
+                       "index":  23,
+                       "start_line":  671,
+                       "end_line":  673,
                        "lang":  "text",
                        "category":  "fragment-other",
                        "lines":  1,
@@ -383,9 +335,9 @@
                        "first_line":  "error[E-PARSE-EXPR]: `@{...}` 里的表达式无法解析：`a += b`"
                    },
                    {
-                       "index":  28,
-                       "start_line":  773,
-                       "end_line":  778,
+                       "index":  24,
+                       "start_line":  694,
+                       "end_line":  699,
                        "lang":  "text",
                        "category":  "fragment-other",
                        "lines":  4,
@@ -395,9 +347,9 @@
                        "first_line":  "let x = 7"
                    },
                    {
-                       "index":  29,
-                       "start_line":  802,
-                       "end_line":  811,
+                       "index":  25,
+                       "start_line":  725,
+                       "end_line":  734,
                        "lang":  "text",
                        "category":  "fragment-other",
                        "lines":  8,
@@ -407,9 +359,9 @@
                        "first_line":  "let score = 87"
                    },
                    {
-                       "index":  30,
-                       "start_line":  819,
-                       "end_line":  825,
+                       "index":  26,
+                       "start_line":  742,
+                       "end_line":  748,
                        "lang":  "text",
                        "category":  "fragment-other",
                        "lines":  5,
@@ -419,21 +371,21 @@
                        "first_line":  "let mut i = 0"
                    },
                    {
-                       "index":  31,
-                       "start_line":  829,
-                       "end_line":  840,
+                       "index":  27,
+                       "start_line":  752,
+                       "end_line":  763,
                        "lang":  "text",
                        "category":  "fragment-other",
                        "lines":  10,
                        "planned":  false,
                        "has_fn_main":  false,
                        "has_entry":  false,
-                       "first_line":  "// 左闭右开：[0, 5)，打印 0 1 2 3 4"
+                       "first_line":  "// 左闭右开：[0, 5)，依次处理 0 1 2 3 4"
                    },
                    {
-                       "index":  32,
-                       "start_line":  849,
-                       "end_line":  857,
+                       "index":  28,
+                       "start_line":  772,
+                       "end_line":  780,
                        "lang":  "text",
                        "category":  "fragment-other",
                        "lines":  7,
@@ -443,9 +395,9 @@
                        "first_line":  "let mut n = 0"
                    },
                    {
-                       "index":  33,
-                       "start_line":  863,
-                       "end_line":  871,
+                       "index":  29,
+                       "start_line":  786,
+                       "end_line":  794,
                        "lang":  "text",
                        "category":  "fragment-other",
                        "lines":  7,
@@ -455,9 +407,9 @@
                        "first_line":  "let x = 2"
                    },
                    {
-                       "index":  34,
-                       "start_line":  894,
-                       "end_line":  909,
+                       "index":  30,
+                       "start_line":  817,
+                       "end_line":  832,
                        "lang":  "text",
                        "category":  "complete-main",
                        "lines":  14,
@@ -467,9 +419,9 @@
                        "first_line":  "#[panic_handler]"
                    },
                    {
-                       "index":  35,
-                       "start_line":  919,
-                       "end_line":  926,
+                       "index":  31,
+                       "start_line":  842,
+                       "end_line":  849,
                        "lang":  "text",
                        "category":  "fragment-fn",
                        "lines":  6,
@@ -479,9 +431,9 @@
                        "first_line":  "fn max(a: i64, b: i64) i64 {"
                    },
                    {
-                       "index":  36,
-                       "start_line":  933,
-                       "end_line":  940,
+                       "index":  32,
+                       "start_line":  856,
+                       "end_line":  863,
                        "lang":  "text",
                        "category":  "fragment-fn",
                        "lines":  6,
@@ -491,9 +443,9 @@
                        "first_line":  "fn fact(n: i64) i64 {"
                    },
                    {
-                       "index":  37,
-                       "start_line":  947,
-                       "end_line":  952,
+                       "index":  33,
+                       "start_line":  870,
+                       "end_line":  875,
                        "lang":  "text",
                        "category":  "fragment-fn",
                        "lines":  4,
@@ -503,9 +455,9 @@
                        "first_line":  "#[panic_handler]"
                    },
                    {
-                       "index":  38,
-                       "start_line":  972,
-                       "end_line":  985,
+                       "index":  34,
+                       "start_line":  895,
+                       "end_line":  908,
                        "lang":  "text",
                        "category":  "complete-main",
                        "lines":  12,
@@ -515,9 +467,9 @@
                        "first_line":  "struct Point {"
                    },
                    {
-                       "index":  39,
-                       "start_line":  995,
-                       "end_line":  1018,
+                       "index":  35,
+                       "start_line":  918,
+                       "end_line":  941,
                        "lang":  "text",
                        "category":  "complete-main",
                        "lines":  22,
@@ -527,9 +479,9 @@
                        "first_line":  "#[panic_handler]"
                    },
                    {
-                       "index":  40,
-                       "start_line":  1026,
-                       "end_line":  1046,
+                       "index":  36,
+                       "start_line":  949,
+                       "end_line":  969,
                        "lang":  "text",
                        "category":  "complete-main",
                        "lines":  19,
@@ -539,9 +491,9 @@
                        "first_line":  "#[panic_handler]"
                    },
                    {
-                       "index":  41,
-                       "start_line":  1055,
-                       "end_line":  1067,
+                       "index":  37,
+                       "start_line":  978,
+                       "end_line":  990,
                        "lang":  "text",
                        "category":  "fragment-fn",
                        "lines":  11,
@@ -551,9 +503,9 @@
                        "first_line":  "enum Shape {"
                    },
                    {
-                       "index":  42,
-                       "start_line":  1075,
-                       "end_line":  1089,
+                       "index":  38,
+                       "start_line":  998,
+                       "end_line":  1012,
                        "lang":  "text",
                        "category":  "fragment-fn",
                        "lines":  13,
@@ -563,9 +515,9 @@
                        "first_line":  "fn divide(a: i64, b: i64) Result\u003ci64, i64\u003e {"
                    },
                    {
-                       "index":  43,
-                       "start_line":  1099,
-                       "end_line":  1108,
+                       "index":  39,
+                       "start_line":  1022,
+                       "end_line":  1031,
                        "lang":  "text",
                        "category":  "complete-main",
                        "lines":  8,
@@ -575,9 +527,9 @@
                        "first_line":  "fn main() i64 {"
                    },
                    {
-                       "index":  44,
-                       "start_line":  1138,
-                       "end_line":  1152,
+                       "index":  40,
+                       "start_line":  1061,
+                       "end_line":  1075,
                        "lang":  "text",
                        "category":  "complete-main",
                        "lines":  13,
@@ -587,21 +539,21 @@
                        "first_line":  "fn main() i64 {"
                    },
                    {
-                       "index":  45,
-                       "start_line":  1169,
-                       "end_line":  1175,
+                       "index":  41,
+                       "start_line":  1092,
+                       "end_line":  1098,
                        "lang":  "text",
-                       "category":  "planned-fragment",
+                       "category":  "fragment-other",
                        "lines":  5,
-                       "planned":  true,
+                       "planned":  false,
                        "has_fn_main":  false,
                        "has_entry":  false,
                        "first_line":  "let s: String = string_from(\"hello\")"
                    },
                    {
-                       "index":  46,
-                       "start_line":  1184,
-                       "end_line":  1196,
+                       "index":  42,
+                       "start_line":  1107,
+                       "end_line":  1119,
                        "lang":  "text",
                        "category":  "complete-main",
                        "lines":  11,
@@ -611,9 +563,9 @@
                        "first_line":  "fn make() String {"
                    },
                    {
-                       "index":  47,
-                       "start_line":  1223,
-                       "end_line":  1249,
+                       "index":  43,
+                       "start_line":  1146,
+                       "end_line":  1172,
                        "lang":  "text",
                        "category":  "complete-main",
                        "lines":  25,
@@ -623,9 +575,9 @@
                        "first_line":  "#[panic_handler]"
                    },
                    {
-                       "index":  48,
-                       "start_line":  1257,
-                       "end_line":  1286,
+                       "index":  44,
+                       "start_line":  1180,
+                       "end_line":  1209,
                        "lang":  "text",
                        "category":  "complete-main",
                        "lines":  28,
@@ -635,9 +587,9 @@
                        "first_line":  "#[panic_handler]"
                    },
                    {
-                       "index":  49,
-                       "start_line":  1296,
-                       "end_line":  1311,
+                       "index":  45,
+                       "start_line":  1219,
+                       "end_line":  1234,
                        "lang":  "text",
                        "category":  "complete-main",
                        "lines":  14,
@@ -647,9 +599,9 @@
                        "first_line":  "#[panic_handler]"
                    },
                    {
-                       "index":  50,
-                       "start_line":  1322,
-                       "end_line":  1328,
+                       "index":  46,
+                       "start_line":  1245,
+                       "end_line":  1251,
                        "lang":  "text",
                        "category":  "planned-fragment",
                        "lines":  5,
@@ -659,9 +611,9 @@
                        "first_line":  "// ⬜ 规划示例：当前 lanc 不能编译；用户泛型尚未实现"
                    },
                    {
-                       "index":  51,
-                       "start_line":  1357,
-                       "end_line":  1364,
+                       "index":  47,
+                       "start_line":  1280,
+                       "end_line":  1287,
                        "lang":  "text",
                        "category":  "fragment-other",
                        "lines":  6,
@@ -669,6 +621,54 @@
                        "has_fn_main":  false,
                        "has_entry":  false,
                        "first_line":  "let x: i64 = 1"
+                   },
+                   {
+                       "index":  48,
+                       "start_line":  1296,
+                       "end_line":  1301,
+                       "lang":  "text",
+                       "category":  "fragment-fn",
+                       "lines":  4,
+                       "planned":  false,
+                       "has_fn_main":  false,
+                       "has_entry":  false,
+                       "first_line":  "#[naked]"
+                   },
+                   {
+                       "index":  49,
+                       "start_line":  1311,
+                       "end_line":  1317,
+                       "lang":  "text",
+                       "category":  "fragment-fn",
+                       "lines":  5,
+                       "planned":  false,
+                       "has_fn_main":  false,
+                       "has_entry":  false,
+                       "first_line":  "#[interrupt(0)]"
+                   },
+                   {
+                       "index":  50,
+                       "start_line":  1327,
+                       "end_line":  1342,
+                       "lang":  "text",
+                       "category":  "complete-main",
+                       "lines":  14,
+                       "planned":  false,
+                       "has_fn_main":  true,
+                       "has_entry":  false,
+                       "first_line":  "fn read_reg(c: \u0026Cap\u003cMmio\u003cu32\u003e\u003e) u32 {"
+                   },
+                   {
+                       "index":  51,
+                       "start_line":  1354,
+                       "end_line":  1364,
+                       "lang":  "text",
+                       "category":  "complete-main",
+                       "lines":  9,
+                       "planned":  false,
+                       "has_fn_main":  true,
+                       "has_entry":  false,
+                       "first_line":  "fn main() i64 {"
                    },
                    {
                        "index":  52,
@@ -680,60 +680,12 @@
                        "planned":  false,
                        "has_fn_main":  false,
                        "has_entry":  false,
-                       "first_line":  "#[naked]"
-                   },
-                   {
-                       "index":  53,
-                       "start_line":  1388,
-                       "end_line":  1394,
-                       "lang":  "text",
-                       "category":  "fragment-fn",
-                       "lines":  5,
-                       "planned":  false,
-                       "has_fn_main":  false,
-                       "has_entry":  false,
-                       "first_line":  "#[interrupt(0)]"
-                   },
-                   {
-                       "index":  54,
-                       "start_line":  1408,
-                       "end_line":  1423,
-                       "lang":  "text",
-                       "category":  "complete-main",
-                       "lines":  14,
-                       "planned":  false,
-                       "has_fn_main":  true,
-                       "has_entry":  false,
-                       "first_line":  "fn read_reg(c: \u0026Cap\u003cMmio\u003cu32\u003e\u003e) u32 {"
-                   },
-                   {
-                       "index":  55,
-                       "start_line":  1435,
-                       "end_line":  1445,
-                       "lang":  "text",
-                       "category":  "complete-main",
-                       "lines":  9,
-                       "planned":  false,
-                       "has_fn_main":  true,
-                       "has_entry":  false,
-                       "first_line":  "fn main() i64 {"
-                   },
-                   {
-                       "index":  56,
-                       "start_line":  1454,
-                       "end_line":  1459,
-                       "lang":  "text",
-                       "category":  "fragment-fn",
-                       "lines":  4,
-                       "planned":  false,
-                       "has_fn_main":  false,
-                       "has_entry":  false,
                        "first_line":  "#[no_alloc]"
                    },
                    {
-                       "index":  57,
-                       "start_line":  1481,
-                       "end_line":  1488,
+                       "index":  53,
+                       "start_line":  1400,
+                       "end_line":  1407,
                        "lang":  "text",
                        "category":  "planned-fragment",
                        "lines":  6,
@@ -743,9 +695,9 @@
                        "first_line":  "// ⬜ 规划：inline mod 当前未实现（07 章 §3.2；lanc --check 报 E-PARSE-ITEM）；下面仅展示目标语法"
                    },
                    {
-                       "index":  58,
-                       "start_line":  1516,
-                       "end_line":  1521,
+                       "index":  54,
+                       "start_line":  1435,
+                       "end_line":  1440,
                        "lang":  "text",
                        "category":  "command",
                        "lines":  4,
@@ -755,9 +707,9 @@
                        "first_line":  "lanc new demo"
                    },
                    {
-                       "index":  59,
-                       "start_line":  1559,
-                       "end_line":  1577,
+                       "index":  55,
+                       "start_line":  1478,
+                       "end_line":  1496,
                        "lang":  "text",
                        "category":  "entry-qemu",
                        "lines":  17,
@@ -767,9 +719,9 @@
                        "first_line":  "#[entry]"
                    },
                    {
-                       "index":  60,
-                       "start_line":  1589,
-                       "end_line":  1592,
+                       "index":  56,
+                       "start_line":  1508,
+                       "end_line":  1511,
                        "lang":  "text",
                        "category":  "command",
                        "lines":  2,
@@ -779,9 +731,9 @@
                        "first_line":  "lanc --boot-image -o uart.elf uart.man"
                    },
                    {
-                       "index":  61,
-                       "start_line":  1600,
-                       "end_line":  1607,
+                       "index":  57,
+                       "start_line":  1519,
+                       "end_line":  1526,
                        "lang":  "text",
                        "category":  "command",
                        "lines":  6,
@@ -791,9 +743,9 @@
                        "first_line":  "lanc new qdemo                       # 生成 qdemo/{mans.toml, mans.lock, src/main.man}"
                    },
                    {
-                       "index":  62,
-                       "start_line":  1617,
-                       "end_line":  1652,
+                       "index":  58,
+                       "start_line":  1536,
+                       "end_line":  1571,
                        "lang":  "text",
                        "category":  "entry-qemu",
                        "lines":  34,
@@ -803,9 +755,9 @@
                        "first_line":  "fn putc(ch: u8) {"
                    },
                    {
-                       "index":  63,
-                       "start_line":  1752,
-                       "end_line":  1757,
+                       "index":  59,
+                       "start_line":  1671,
+                       "end_line":  1676,
                        "lang":  "text",
                        "category":  "fragment-other",
                        "lines":  4,
@@ -815,9 +767,9 @@
                        "first_line":  "let mut a = 1"
                    },
                    {
-                       "index":  64,
-                       "start_line":  1761,
-                       "end_line":  1763,
+                       "index":  60,
+                       "start_line":  1680,
+                       "end_line":  1682,
                        "lang":  "text",
                        "category":  "fragment-other",
                        "lines":  1,
@@ -827,9 +779,9 @@
                        "first_line":  "print(\"a+b=@{a + b}\\n\")   // 只计算并打印，不改 a"
                    },
                    {
-                       "index":  65,
-                       "start_line":  1799,
-                       "end_line":  1803,
+                       "index":  61,
+                       "start_line":  1718,
+                       "end_line":  1722,
                        "lang":  "text",
                        "category":  "fragment-other",
                        "lines":  3,
@@ -839,9 +791,9 @@
                        "first_line":  "let mut fn return if else while for in loop break continue"
                    },
                    {
-                       "index":  66,
-                       "start_line":  1891,
-                       "end_line":  1896,
+                       "index":  62,
+                       "start_line":  1810,
+                       "end_line":  1815,
                        "lang":  "text",
                        "category":  "fragment-other",
                        "lines":  4,
