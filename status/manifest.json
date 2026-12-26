@@ -1,6 +1,6 @@
 {
-  "stage": "**工作中（D238；goal active/armed 自动续跑 B9 R1–R40）**；**B9 2/40（B9-R2 收口；B9-R3 WIP `b127669d` 门运行中；B9-R3 发现 IR-80）**；**v50：80/OPEN 8（P0 4：IR-01/02/03/80；P2 4；closed 64；P0 42/38）**；**IR-78/IR-79 CLOSED；IR-80 [P0] OPEN（循环回边字段引用读+根 FN；M4/N4/N8/P1/P2/P3/P4 B9-R2 允→R3 拒；loop_uses_any 保守收口；R4+ 根解析；未关闭）**；**array X3/X4 FP→B9-R4+；Vec X3/X4 非 FP**；**B8 归档 29/40（P32 归档完成 R22–R29；R30–R31 未跑；task-90/91 completed）**；**P33=B9 R1–R10**（R1/R2 复核；R3 待；R4–R10 待）；docs task-94 `33e72048` 完成；task-95；repair 待命；C+4 冻结/C+5=A；GAP-35 OPEN；无发布/P0 不 waiver/L2；Gate-L 未过；1.0 未完成",
-  "updated_at": "2026-12-26T23:09:49+08:00",
+  "stage": "**工作中（D239；goal active/armed 自动续跑 B9 R1–R40）**；**B9 3/40（B9-R3 收口 `b127669d`/回填 `1c54e2e1`；门 862.9s/1864；CI `51964280244` success；borrow 132；P33c `b1ff8601`；verify `6c31c0c9`；**B9-R4 WIP**）**；**v51：80/OPEN 7（P0 3：IR-01/02/03；P2 4；closed 65；P0 42/39）**；**IR-80 → CLOSED_BY_REVIEW（R3 保守收口；array X3/X4 FP→B9-R4+；Vec X3/X4 非 FP）**；**B8 归档 29/40（P32 归档完成 R22–R29；R30–R31 未跑）**；**P33=B9 R1–R10**（R1–R3 复核/verify；R4–R10 待）；docs task-95；repair 待命；C+4 冻结/C+5=A；GAP-35 OPEN；无发布/P0 不 waiver/L2；Gate-L 未过；1.0 未完成",
+  "updated_at": "2026-12-26T23:25:00+08:00",
   "tests": 1864,
   "commit": "c5f02341",
   "release_status": "NO_RELEASED_VERSION（尚无任何已发布版本；当前开发主线=未来 1.0 本体；1.0 = Gate-L + 其余设计清单项（服务器线已删除 D108；其余无排除项；Xtensa Tier3 不入 must；D112 默认应用/白名单入 1.0；自研浏览器为后续新项、非既有清单排除）；1.0 是未来目标版本/内部验收名；Gate-L 未过；发布由用户决定）",
@@ -62,21 +62,20 @@
     "stability": "GL-10 NOT_PASSED（D81）：语义/ABI/行为/发布五项均未过；P0 损失（数据损坏/静默错值/无法启动/无法回滚）不得 waiver；计划 docs/l7/stability-gate-plan.md"
   },
   "open_ir": {
-    "version": "v50",
-    "independent_commit": "IR-80 registration D238 (P33c pending); v49 4bafb40d IR-79 closed",
+    "version": "v51",
+    "independent_commit": "b1ff8601 (P33c B9-R3/IR-80 closure); verify 6c31c0c9",
     "findings_total": 80,
     "counts": {
-      "CLOSED_BY_REVIEW": 63,
+      "CLOSED_BY_REVIEW": 64,
       "CLOSED_WITH_LIMITATIONS": 1,
       "FIXED": 4,
       "PARTIAL": 4,
-      "OPEN": 8
+      "OPEN": 7
     },
     "open_p0": [
       "IR-01",
       "IR-02",
-      "IR-03",
-      "IR-80"
+      "IR-03"
     ],
     "open_p1": [],
     "open_p2": [
@@ -85,14 +84,14 @@
       "IR-35",
       "IR-38"
     ],
-    "closed_total": 64,
+    "closed_total": 65,
     "p0": {
       "total": 42,
-      "closed": 38,
-      "open": 4
+      "closed": 39,
+      "open": 3
     },
-    "ir80": "OPEN (P0; B9-R3 b127669d discovery; loop back-edge field ref read+root M4/N4/N8/P1/P2/P3/P4 B9-R2 allow->R3 reject; Rust E0503; loop_uses_any conservative fix; R4+ root resolution; D238)",
-    "note": "v50 (D238; IR-80 registered OPEN): 80 findings; CLOSED_BY_REVIEW 63/CWL 1/FIXED 4/PARTIAL 4/OPEN 8 (P0 4: IR-01/02/03/80; P2 4); closed 64; P0 42/38; B9 2/40; R3 WIP/gate running; R4-R40 pending; P33 R1-R10; no v51 pre-judge; no release/P0 waiver/L2"
+    "ir80": "CLOSED_BY_REVIEW (P0; B9-R3 b127669d conservative fix; verify 6c31c0c9; independent b1ff8601; loop back-edge FN fixed; array X3/X4 conservative FP -> B9-R4+; D239)",
+    "note": "v51 (D239; IR-80 CLOSED_BY_REVIEW): 80 findings; CLOSED_BY_REVIEW 64/CWL 1/FIXED 4/PARTIAL 4/OPEN 7 (P0 3; P2 4); closed 65; P0 42/39; B9 3/40; R4 WIP; R5-R40 pending; P33 R1-R10; no v52 pre-judge; no release/P0 waiver/L2"
   },
   "c4": {
     "status": "INTERNAL CANDIDATE — **contains IR-43 P0 (R22 code) → NOT acceptable/release-ready/closed; no waiver; not rebuilt**; Windows P20b+icon PASS 4/4; audit 24/24; 29FI 28/1; readiness 4/24; Linux clean VM/final evidence still pending/continuing; final acceptance deferred until R23 fix / user decision on new candidate (C+5)",
@@ -130,9 +129,9 @@
     "repair_portable": "task-88 completed (0a999265+58256df1); independent verify task-89 completed d89db2aa: 157/0, 25/0, 19/0, F2P 58/99, manual 5/5; GAP-35 OPEN (real zip/clean VM/editor/runtime edges unverified); docs next batch sync; no close",
     "mainline": "B9-R3 closed (b127669d gate 862.9s/1864 + CI 51964280244 success + backfill): IR-80 [P0] OPEN (D238; loop back-edge FN; conservative closure; R4+ root resolution); B9 3/40; array X3/X4 still FP; B8/P32 archived; P33=B9 R1-R10 (R1 reviewed/verified; R2 reviewed, verify pending; R3 pending); R4 next (IR-80 root resolution or array X3/X4 or GAP-03 boundary); goal active/armed",
     "docs_r21_r24": "task-87 1c62c5d4; PAUSED D233; next batch R29 closure/verify/P32 pause note after resume; tutorial unchanged",
-    "p33_independent": "task-92 in_progress; P33a B9-R1, P33b B9-R2 reviewed; P33c B9-R3 pending (IR-80); R4-R10 pending; no v51",
-    "p33_verify": "task-93 in_progress; B9-R1 verified; B9-R2/R3 verify pending; IR-80; R4-R10; no v51",
-    "docs_b9": "task-94 completed (33e72048); task-95 pending/claiming: B9-R2/P33b/R3/IR-80/v50 sync; wait window; no v51"
+    "p33_independent": "task-92 in_progress; P33a B9-R1, P33b B9-R2, P33c B9-R3 reviewed; R4-R10 pending; no v52",
+    "p33_verify": "task-93 in_progress; B9-R1/R2/R3 verified (6c31c0c9); R4-R10 pending; no v52",
+    "docs_b9": "task-94 completed (33e72048); task-95 pending/claiming: B9-R3/IR-80/v51/R4 sync; wait window; no v52"
   },
   "b7": {
     "status": "B7 archived 29/40 (R30-R40 not run); R1-R29 closed; P30 (R24-R29) closed; IR-68..72 CLOSED_BY_REVIEW; v44 72/OPEN 7 (P0 3; P2 4); B8 21/40 (R1-R21), R22 resumed; P31 B8 R1-R21; no v45; no release/P0 waiver/L2",
@@ -870,7 +869,7 @@
     "rounds_done": 3,
     "rounds_total": 40,
     "current_round": 4,
-    "state": "B9-R3 closed (gate 862.9s/1864; CI 51964280244 success 4/4; backfill b127669d): IR-80 [P0] OPEN (D238; B9-R3 discovery: loop back-edge field-ref read+root FN; loop_uses_any conservative closure; M4/N4/N8/P1/P2/P3/P4 old allow -> reject; N2/N7/M3/N9/P5/M1 remain allow; N3/N5/N6 reject; R4+ root resolution; not closed); borrow 132; tests 1864; unreviewed; array X3/X4 still FP -> B9-R4+; v50 80/OPEN 8 (P0 4: IR-01/02/03/80; P2 4; closed 64; P0 42/38); B9 3/40; B8/P32 archived R22-R29; P33=B9 R1-R10 (R1 reviewed/verified; R2 reviewed, verify pending; R3 pending; R4-R10 pending)",
+    "state": "B9-R3 closed 3/40 (b127669d/backfill 1c54e2e1; gate 862.9s/1864; CI 51964280244 success; borrow 132; tests 1864; IR-80 CLOSED_BY_REVIEW; no other new IR); B9-R4 WIP; array X3/X4 FP -> B9-R4+; R5-R40 pending; P33 R1-R10; v51; no v52; auto-continue active",
     "started_at": "2026-12-26T21:1x+08:00",
     "r1": {
       "commit": "f2b1c0c0",
@@ -896,13 +895,13 @@
     },
     "r3": {
       "commit": "b127669d",
-      "kind": "loop back-edge field ref read+root FN (IR-80); loop_uses_any conservative fix",
-      "status": "WIP; gate running 22:55-; no backfill; not closed",
-      "ir80": "OPEN P0; M4/N4/N8/P1/P2/P3/P4 B9-R2 allow FN -> R3 reject; Rust E0503; tests 8+6; borrow 132/1864; R3 no other new P0",
-      "gate": "862.9s/1864/0/6/146+QEMU 8/8; TOTAL 34/0; PASS; docs warn=1; open HEAD b127669d; D238 docs-only during/after gate",
-      "ci": "b127669d run 51964280244 success (4/4; ci only)",
-      "backfill": "same commit (gate+CI close) + later close commit",
-      "new_p0_candidate": "IR-80 [P0] OPEN (D238; loop back-edge field-ref read+root FN; B9-R3 conservative closure; R4+ root resolution; not closed)"
+      "backfill": "1c54e2e1",
+      "fix": "loop back-edge field ref read+root FN; loop_uses_any conservative closure",
+      "gate": "862.9s/1864/0/6/146+QEMU 8/8",
+      "ci": "51964280244 success 4/4",
+      "borrow": 132,
+      "tests": 1864,
+      "ir80": "CLOSED_BY_REVIEW (P33c b1ff8601; verify 6c31c0c9); array X3/X4 FP -> B9-R4+"
     }
   },
   "goal": {
@@ -935,5 +934,10 @@
     "ir80": "registered OPEN P0; v50 80/OPEN 8; P0 4 (IR-01/02/03/80); P2 4; closed 64; P0 42/38; loop back-edge FN; loop_uses_any conservative; R4+; no v51",
     "r3": "WIP b127669d; gate running; not closed; B9 2/40; array X3/X4 FP -> R4+",
     "docs": "task-94 33e72048 complete; task-95 next batch; P33c/R3 verify pending"
+  },
+  "d239": {
+    "ir80": "CLOSED_BY_REVIEW; B9-R3 b127669d/1c54e2e1; verify 6c31c0c9; independent b1ff8601; M4/N4/N8/P1/P2/P3/P4 fixed; array X3/X4 FP -> R4+; no new IR",
+    "v51": "80/CLOSED_BY_REVIEW 64/CWL 1/FIXED 4/PARTIAL 4/OPEN 7; closed 65; P0 42/39; P2 4; P1 0; no v52",
+    "b9": "3/40; R4 WIP; R5-R40 pending; P33 R1-R10; docs task-95"
   }
 }
