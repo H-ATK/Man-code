@@ -8832,31 +8832,62 @@ impl<'a> FnBuilder<'a> {
                             // != 接收者首字段；同字段 `&mut *a[0].r` → 拒，rustc E0499；整元素 → 拒）；其它根
                             //（`p.b`/`q.b`/`&mut p`/`&mut q`/`p.a`）→ 拒（X1/X2/X5/X6/X7 保持拒）；不同索引/动态
                             // 下标/调用/块 → 拒（保守 FP）。
+                            // B9-R8：下标表达式安全性——常量/标量局部/标量二元·一元·强转（`a[i]`、
+                            // `a[i+1]`、`a[0]`）；字段读/调用等（`a[p.a]`）保守拒（FP 边界）。
+                            fn idx_expr_ok(e: &HirExpr, types: &l_types::TypeTable) -> bool {
+                                let scalar = |ty: Option<l_types::TyId>| -> bool {
+                                    ty.is_some_and(|t| {
+                                        matches!(
+                                            types.data(t),
+                                            l_types::TyData::Int { .. }
+                                                | l_types::TyData::Float { .. }
+                                                | l_types::TyData::Bool
+                                                | l_types::TyData::Char
+                                        )
+                                    })
+                                };
+                                match &e.kind {
+                                    HirExprKind::Int { .. } | HirExprKind::Const(_) => true,
+                                    HirExprKind::Local(_) => scalar(e.ty),
+                                    HirExprKind::Binary { lhs, rhs, .. } => {
+                                        idx_expr_ok(lhs, types) && idx_expr_ok(rhs, types)
+                                    }
+                                    HirExprKind::Unary { expr: inner, .. } => {
+                                        idx_expr_ok(inner, types)
+                                    }
+                                    HirExprKind::Cast { expr: inner, .. } => {
+                                        idx_expr_ok(inner, types)
+                                    }
+                                    _ => false,
+                                }
+                            }
                             fn place_parts(
                                 e: &HirExpr,
                                 idx: &mut Vec<u64>,
                                 fields: &mut Vec<String>,
+                                types: &l_types::TypeTable,
                             ) -> Option<u32> {
                                 match &e.kind {
                                     HirExprKind::Local(id) => Some(id.0),
                                     HirExprKind::Field { base, name } => {
-                                        let r = place_parts(base, idx, fields)?;
+                                        let r = place_parts(base, idx, fields, types)?;
                                         fields.push(name.clone());
                                         Some(r)
                                     }
                                     HirExprKind::Index { base, index } => {
                                         let v = match &index.kind {
                                             HirExprKind::Int { value, .. } => *value,
+                                            _ if idx_expr_ok(index, types) => 0,
                                             _ => return None,
                                         };
-                                        let r = place_parts(base, idx, fields)?;
+                                        let r = place_parts(base, idx, fields, types)?;
                                         idx.push(v);
                                         Some(r)
                                     }
                                     HirExprKind::Unary {
                                         op: UnOp::Deref,
                                         expr: inner,
-                                    } => place_parts(inner, idx, fields),
+                                    } => place_parts(inner, idx, fields, types),
                                     _ => None,
                                 }
                             }
@@ -8915,7 +8946,7 @@ impl<'a> FnBuilder<'a> {
                                 let same_place = |x: &HirExpr| -> Option<Vec<String>> {
                                     let mut i = Vec::new();
                                     let mut f = Vec::new();
-                                    let r = place_parts(x, &mut i, &mut f)?;
+                                    let r = place_parts(x, &mut i, &mut f, types)?;
                                     // 同容器、同样长度的常量索引（同元素或不同元素）；不同元素/不同字段由
                                     // `&mut` 首字段规则与 Rust 的 `a[_]` 模型对齐（见下）。
                                     if r == root && i.len() == ridx.len() {
@@ -8963,7 +8994,8 @@ impl<'a> FnBuilder<'a> {
                             }
                             let mut recv_idx: Vec<u64> = Vec::new();
                             let mut recv_fields: Vec<String> = Vec::new();
-                            let recv_root = place_parts(recv, &mut recv_idx, &mut recv_fields);
+                            let recv_root =
+                                place_parts(recv, &mut recv_idx, &mut recv_fields, self.types);
                             let rfield = post_index_fields(recv);
                             let array_recv = first_index_base_is_array(recv, self.types);
                             let elem_args_same = array_recv

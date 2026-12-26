@@ -7314,3 +7314,76 @@ fn array_elem_same_element_args_allowed() {
         &mkv("    let z: i64 = v[0].r.add_mut(&mut *v[0].s)\n    return z\n"),
     );
 }
+
+// ---------------------------------------------------------------- B9-R8：动态下标数组元素接收者同元素/同字段实参（RB4 等 FP 收口；字段下标/根/同字段仍拒）
+/// B9-R8（B9 第八轮；基线 B9-R7 `91b62647`；rustc 1.100.1 对照）：R7 允许数组元素接收者同元素/同字段实参，但
+/// `place_parts` 只接受**常量** Index → 动态下标（`a[i]`、`a[i+1]`）仍保守拒（R7 边界 FP）：RB4
+/// `let i=1; a[0].r.bump(a[i].r.b + 1)`、D2 `i=0`、D3 `a[0].r.add_mut(&mut *a[i].s)`、D4 `i=1`、D6
+/// `a[i].r.bump(a[i].r.b + 1)`、D8 `a[i].r.bump(a[j].r.b + 1)`、D9 `a[i].r.add_mut(&mut *a[i].s)`、D12
+/// `a[i].r.add_mut(&mut *a[i + 1].s)`——Rust 均允（`a[_]` 模型；同字段 `&mut` 仍 E0499）；旧 Man 拒。
+/// 修（`crates/l-mir/src/lower.rs` R21）：新增 `idx_expr_ok`（常量/标量局部/标量二元·一元·强转；字段读/调用等保守拒）；
+/// `place_parts` 的 Index 接受安全动态下标（占位，仅索引个数参与同根判定）；其余 R7 规则（仅数组接收者、根局部==
+/// 接收者根、`&mut` 字段后缀首字段非空且 != 接收者首字段）不变。
+/// 保持拒（rustc 拒/保守）：D5 `a[0].r.add_mut(&mut *a[i].r)`、D10 `a[i].r.add_mut(&mut *a[j].r)`（同字段
+/// E0499）；D11 `a[i].r.bump(p.b)`（根 p，E0503）；D13 `a[p.a]` 字段读下标（Man 保守拒；Rust 需 usize 索引，
+/// 类型层面本不支持；FP 边界）；Vec X3/X4 保持拒（D231）；X1/X2/X5/X6/X7 保持拒；动态下标 + 不同根/同字段不变。
+/// 边界：动态下标仅限安全标量表达式（局部/常量/标量运算/强转）；`a[p.a]`/调用索引 → 保守拒；R7 的常量索引
+/// 同元素/同字段规则不变。
+#[test]
+fn array_elem_dynamic_index_args_allowed() {
+    let rej = |name: &str, src: &str| {
+        let s = format!("{HEADER}\n{src}");
+        let (ok, err) = check(name, &s);
+        assert!(!ok, "[{name}] 应被拒绝：{err}\n{s}");
+    };
+    let acc = |name: &str, src: &str| {
+        let s = format!("{HEADER}\n{src}");
+        let (ok, err) = check(name, &s);
+        assert!(ok, "[{name}] 不应被拒绝：{err}\n{s}");
+    };
+    let st = "struct P98 {\n    a: i64,\n    b: i64\n}\nimpl P98 {\n    fn bump(&mut self, k: i64) i64 {\n        self.a += k\n        return self.a\n    }\n    fn add_mut(&mut self, o: &mut P98) i64 {\n        self.a += o.a\n        return self.a\n    }\n}\nstruct W98 {\n    r: &mut P98,\n    s: &mut P98\n}\n";
+    let mk = |body: &str| {
+        format!("{st}fn main() i64 {{\n    let mut p: P98 = P98(1i64, 2i64)\n    let mut q: P98 = P98(3i64, 4i64)\n    let mut r: P98 = P98(5i64, 6i64)\n    let mut s: P98 = P98(7i64, 8i64)\n    let a: [W98; 2] = [W98(&mut p, &mut q), W98(&mut r, &mut s)]\n{body}}}\n")
+    };
+    // 允：D1；D2；D3；D4；D6；D8；D9；D12
+    acc(
+        "b9r8_dyn_arg_const_recv_allowed",
+        &mk("    let i: i64 = 1i64\n    let z: i64 = a[0].r.bump(a[i].r.b + 1i64)\n    return z\n"),
+    );
+    acc(
+        "b9r8_dyn_arg_self_allowed",
+        &mk("    let i: i64 = 0i64\n    let z: i64 = a[0].r.bump(a[i].r.b + 1i64)\n    return z\n"),
+    );
+    acc(
+        "b9r8_dyn_mut_other_allowed",
+        &mk("    let i: i64 = 0i64\n    let z: i64 = a[0].r.add_mut(&mut *a[i].s)\n    return z\n"),
+    );
+    acc(
+        "b9r8_dyn_mut_other2_allowed",
+        &mk("    let i: i64 = 1i64\n    let z: i64 = a[0].r.add_mut(&mut *a[i].s)\n    return z\n"),
+    );
+    acc(
+        "b9r8_dyn_recv_self_allowed",
+        &mk("    let i: i64 = 0i64\n    let z: i64 = a[i].r.bump(a[i].r.b + 1i64)\n    return z\n"),
+    );
+    acc("b9r8_dyn_both_allowed", &mk("    let i: i64 = 1i64\n    let j: i64 = 0i64\n    let z: i64 = a[i].r.bump(a[j].r.b + 1i64)\n    return z\n"));
+    acc(
+        "b9r8_dyn_recv_mut_allowed",
+        &mk("    let i: i64 = 0i64\n    let z: i64 = a[i].r.add_mut(&mut *a[i].s)\n    return z\n"),
+    );
+    acc("b9r8_dyn_plus_one_allowed", &mk("    let i: i64 = 0i64\n    let z: i64 = a[i].r.add_mut(&mut *a[i + 1i64].s)\n    return z\n"));
+    // 拒：D5；D10；D11；D13
+    rej(
+        "b9r8_dyn_same_field_rejected",
+        &mk("    let i: i64 = 0i64\n    let z: i64 = a[0].r.add_mut(&mut *a[i].r)\n    return z\n"),
+    );
+    rej("b9r8_dyn_same_field_ij_rejected", &mk("    let i: i64 = 0i64\n    let j: i64 = 1i64\n    let z: i64 = a[i].r.add_mut(&mut *a[j].r)\n    return z\n"));
+    rej(
+        "b9r8_dyn_recv_root_rejected",
+        &mk("    let i: i64 = 0i64\n    let z: i64 = a[i].r.bump(p.b)\n    return z\n"),
+    );
+    rej(
+        "b9r8_field_index_conservative_rejected",
+        &mk("    let z: i64 = a[p.a].r.bump(a[0].r.b + 1i64)\n    return z\n"),
+    );
+}
