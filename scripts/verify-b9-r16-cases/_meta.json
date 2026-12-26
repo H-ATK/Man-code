@@ -1,0 +1,80 @@
+[
+  {
+    "name": "B9R16_v_dead_unused_allow",
+    "round": "B9R16",
+    "kind": "allow_fix",
+    "role": "R15 FP closed: o unused; v[0].r.bump(p.b) R15 reject -> R16 allow"
+  },
+  {
+    "name": "B9R16_v_dead_binary_allow",
+    "round": "B9R16",
+    "kind": "allow_fix",
+    "role": "R15 FP closed: v[0].r.bump(p.b+q.b) R15 reject -> R16 allow"
+  },
+  {
+    "name": "B9R16_v_dead_mut_allow",
+    "round": "B9R16",
+    "kind": "allow_fix",
+    "role": "R15 FP closed: v[0].r.add_mut(&mut p) R15 reject -> R16 allow"
+  },
+  {
+    "name": "B9R16_v_read_before_allow",
+    "round": "B9R16",
+    "kind": "allow_fix",
+    "role": "R15 FP closed: let y=o.s.a before call R15 reject -> R16 allow"
+  },
+  {
+    "name": "B9R16_v_loop_dead_allow",
+    "round": "B9R16",
+    "kind": "allow_fix",
+    "role": "R15 FP closed: loop v[0].r.bump(p.b) with o unused R15 reject -> R16 allow"
+  },
+  {
+    "name": "B9R16_v_push_move_kept",
+    "round": "B9R16",
+    "kind": "reject_kept",
+    "role": "kept reject: vec_push(v, o) move (Rust E0503)"
+  },
+  {
+    "name": "B9R16_v_borrowed_kept",
+    "round": "B9R16",
+    "kind": "reject_kept",
+    "role": "kept reject: let x=&o; x used after; v[0].r.bump(p.b) (E0503)"
+  },
+  {
+    "name": "B9R16_v_after_kept",
+    "round": "B9R16",
+    "kind": "reject_kept",
+    "role": "kept reject: o.s.a read after call (E0503)"
+  },
+  {
+    "name": "B9R16_v_loop_after_kept",
+    "round": "B9R16",
+    "kind": "reject_kept",
+    "role": "kept reject: loop then o.s.a read (E0503)"
+  },
+  {
+    "name": "B9R16_v_push_elem_p_kept",
+    "round": "B9R16",
+    "kind": "reject_kept",
+    "role": "kept reject: vec_push(v, W(&mut p,...)); v[0].r.bump(p.b) (E0503)"
+  },
+  {
+    "name": "B9R16_v_self_kept",
+    "round": "B9R16",
+    "kind": "reject_kept",
+    "role": "kept reject: v[0].r.bump(v[0].r.b+1) (E0502)"
+  },
+  {
+    "name": "B9R16_v_live_shared_allow",
+    "round": "B9R16",
+    "kind": "allow",
+    "role": "R13 keep allow: let x=&o; v[0].r.bump(o.i); let y=x.i"
+  },
+  {
+    "name": "B9R16_F_w_mut_arr_kept",
+    "round": "B9R16",
+    "kind": "reject_kept",
+    "role": "R16 FP kept: sa.w.r.add_mut(&mut *sa.arr[0].r) reject (Rust allow; R17+)"
+  }
+]

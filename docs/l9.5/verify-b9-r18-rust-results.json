@@ -1,0 +1,77 @@
+{
+  "B9R18_deep_read_allow": {
+    "rc": 0,
+    "codes": [],
+    "first_error": ""
+  },
+  "B9R18_deep_read_s_allow": {
+    "rc": 0,
+    "codes": [],
+    "first_error": ""
+  },
+  "B9R18_deep_mut_allow": {
+    "rc": 0,
+    "codes": [],
+    "first_error": ""
+  },
+  "B9R18_deep_mut_rev_allow": {
+    "rc": 0,
+    "codes": [],
+    "first_error": ""
+  },
+  "B9R18_deep_mut_arr2_allow": {
+    "rc": 0,
+    "codes": [],
+    "first_error": ""
+  },
+  "B9R18_inner2_read_allow": {
+    "rc": 0,
+    "codes": [],
+    "first_error": ""
+  },
+  "B9R18_inner2_mut_allow": {
+    "rc": 0,
+    "codes": [],
+    "first_error": ""
+  },
+  "B9R18_deep_borrowed_kept": {
+    "rc": 1,
+    "codes": [
+      "E0503"
+    ],
+    "first_error": "error[E0503]: cannot use `p1.b` because it was mutably borrowed"
+  },
+  "B9R18_deep_self_kept": {
+    "rc": 1,
+    "codes": [
+      "E0499"
+    ],
+    "first_error": "error[E0499]: cannot borrow `*sa.inner.arr[_].r` as mutable more than once at a time"
+  },
+  "B9R18_deep_other_idx_kept": {
+    "rc": 1,
+    "codes": [
+      "E0499"
+    ],
+    "first_error": "error[E0499]: cannot borrow `*sa.inner.arr[_].r` as mutable more than once at a time"
+  },
+  "B9R18_deep_w_root_kept": {
+    "rc": 1,
+    "codes": [
+      "E0503"
+    ],
+    "first_error": "error[E0503]: cannot use `p9.b` because it was mutably borrowed"
+  },
+  "B9R18_deep_w_self_kept": {
+    "rc": 1,
+    "codes": [
+      "E0499"
+    ],
+    "first_error": "error[E0499]: cannot borrow `*sa.inner.w.r` as mutable more than once at a time"
+  },
+  "B9R18_deep_self_read_allow": {
+    "rc": 0,
+    "codes": [],
+    "first_error": ""
+  }
+}

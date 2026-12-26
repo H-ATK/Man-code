@@ -1,0 +1,72 @@
+{
+  "B9R19_inner_mut_allow": {
+    "rc": 0,
+    "codes": [],
+    "first_error": ""
+  },
+  "B9R19_inner_mut_rev_allow": {
+    "rc": 0,
+    "codes": [],
+    "first_error": ""
+  },
+  "B9R19_cross_index_inner_allow": {
+    "rc": 0,
+    "codes": [],
+    "first_error": ""
+  },
+  "B9R19_inner_outer_allow": {
+    "rc": 0,
+    "codes": [],
+    "first_error": ""
+  },
+  "B9R19_cross_index_diff_allow": {
+    "rc": 0,
+    "codes": [],
+    "first_error": ""
+  },
+  "B9R19_same_index_diff_allow": {
+    "rc": 0,
+    "codes": [],
+    "first_error": ""
+  },
+  "B9R19_inner_read_allow": {
+    "rc": 0,
+    "codes": [],
+    "first_error": ""
+  },
+  "B9R19_inner_same_kept": {
+    "rc": 1,
+    "codes": [
+      "E0499"
+    ],
+    "first_error": "error[E0499]: cannot borrow `*sa.arr[_].inner.r` as mutable more than once at a time"
+  },
+  "B9R19_cross_index_same_inner_kept": {
+    "rc": 1,
+    "codes": [
+      "E0499"
+    ],
+    "first_error": "error[E0499]: cannot borrow `*sa.arr[_].inner.r` as mutable more than once at a time"
+  },
+  "B9R19_borrowed_p_kept": {
+    "rc": 1,
+    "codes": [
+      "E0503"
+    ],
+    "first_error": "error[E0503]: cannot use `p1.b` because it was mutably borrowed"
+  },
+  "B9R19_root_mut_kept": {
+    "rc": 1,
+    "codes": [
+      "E0499"
+    ],
+    "first_error": "error[E0499]: cannot borrow `p1` as mutable more than once at a time"
+  },
+  "B9R19_cross_index_same_field_kept": {
+    "rc": 1,
+    "codes": [
+      "E0499"
+    ],
+    "first_error": "error[E0499]: cannot borrow `*sa.arr[_].r` as mutable more than once at a time"
+  }
+}

@@ -1,0 +1,80 @@
+[
+  {
+    "name": "B9R17_w_mut_arr_allow",
+    "round": "B9R17",
+    "kind": "allow_fix",
+    "role": "R16 FP closed: sa.w.r.add_mut(&mut *sa.arr[0].r) R16 reject -> R17 allow"
+  },
+  {
+    "name": "B9R17_w_mut_arr_s_allow",
+    "round": "B9R17",
+    "kind": "allow_fix",
+    "role": "R16 FP closed: sa.w.r.add_mut(&mut *sa.arr[0].s) R16 reject -> R17 allow"
+  },
+  {
+    "name": "B9R17_arr_mut_w_allow",
+    "round": "B9R17",
+    "kind": "allow",
+    "role": "R16 already allow (verified: B9R17_arr_mut_w_allow); R17 keeps allow"
+  },
+  {
+    "name": "B9R17_arr_mut_w_s_allow",
+    "round": "B9R17",
+    "kind": "allow",
+    "role": "R16 already allow (verified: B9R17_arr_mut_w_s_allow); R17 keeps allow"
+  },
+  {
+    "name": "B9R17_w_mut_w_s_allow",
+    "round": "B9R17",
+    "kind": "allow",
+    "role": "R16 already allow (verified: B9R17_w_mut_w_s_allow); R17 keeps allow"
+  },
+  {
+    "name": "B9R17_arr_mut_arr_s_allow",
+    "round": "B9R17",
+    "kind": "allow",
+    "role": "R16 already allow (verified: B9R17_arr_mut_arr_s_allow); R17 keeps allow"
+  },
+  {
+    "name": "B9R17_w_self_kept",
+    "round": "B9R17",
+    "kind": "reject_kept",
+    "role": "kept reject: sa.w.r.add_mut(&mut *sa.w.r) (E0499)"
+  },
+  {
+    "name": "B9R17_arr_self_kept",
+    "round": "B9R17",
+    "kind": "reject_kept",
+    "role": "kept reject: sa.arr[0].r.add_mut(&mut *sa.arr[0].r) (E0499)"
+  },
+  {
+    "name": "B9R17_arr_other_idx_kept",
+    "round": "B9R17",
+    "kind": "reject_kept",
+    "role": "kept reject: sa.arr[0].r.add_mut(&mut *sa.arr[1].r) (E0499)"
+  },
+  {
+    "name": "B9R17_root_p_kept",
+    "round": "B9R17",
+    "kind": "reject_kept",
+    "role": "kept reject: sa.arr[0].r.bump(p.b) (E0503)"
+  },
+  {
+    "name": "B9R17_w_root_p3_kept",
+    "round": "B9R17",
+    "kind": "reject_kept",
+    "role": "kept reject: sa.w.r.bump(p3.b) (E0503)"
+  },
+  {
+    "name": "B9R17_arr2_mut_allow",
+    "round": "B9R17",
+    "kind": "allow",
+    "role": "R15 keep allow: sa.arr[0].r.add_mut(&mut *sa.arr2[0].r)"
+  },
+  {
+    "name": "B9R17_w_read_arr_allow",
+    "round": "B9R17",
+    "kind": "allow",
+    "role": "R14 keep allow: sa.w.r.bump(sa.arr[0].r.b)"
+  }
+]

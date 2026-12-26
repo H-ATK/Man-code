@@ -1,0 +1,211 @@
+{
+  "schema": "man-verify-b9-r16-r19-p34f-i/v1",
+  "at": "2026-12-27T06:32:11+0800",
+  "task": "task-100 (verify-release; P34 B9 R11-R20; R16-R19 batch; P34 interim 9/10; R20 stalled/unclosed; P34 final pending R20)",
+  "status": "B9-R16-R19 independently verified batch: R16 Vec dead mutable holder allow; R17 field-ref chain sibling &mut (w->arr); R18 nested sibling fields; R19 post-index nested sibling &mut; each 26/26 or 24/24 probes, Rust 13/13/13/12, gates/CI success attempt1/backfill docs-only verified, borrow 146/147/148/149, R-12 11/11, regressions 0 diff except expected FP fixes (R15/R14/R13 2 each for R16; R16/R15/R14 1 each for R17); no new IR; R17 doc over-broad correction (4 probes already allow at R16); R20 not verified/not written (stalled; lock stale 05:51:37 no process; R20 WIP only borrow_soundness.rs test; untouched); P34 final pending R20; no v56; no signoff/close",
+  "rounds": [
+    {
+      "round": "R16",
+      "commit": "8abe93ea",
+      "backfill": "d7e364e7",
+      "gate": "779.8s/1878 (04:31:08-04:44:11)",
+      "ci": {
+        "run": 52004571143,
+        "status": "completed/success",
+        "attempt": 1
+      },
+      "borrow": 146,
+      "probes": 13,
+      "checks": "26/26",
+      "rust": {
+        "total": 13,
+        "reject": 6,
+        "allow": 7,
+        "reject_cases": [
+          "v_push_move_kept",
+          "v_borrowed_kept",
+          "v_after_kept",
+          "v_loop_after_kept",
+          "v_push_elem_p_kept",
+          "v_self_kept"
+        ]
+      },
+      "scope": "crates/l-mir/src/lower.rs +83/-79; crates/lanc/tests/borrow_soundness.rs +47/-0",
+      "fix_files": 12,
+      "finding": "Vec dead mutable holder allow: o unused; v[0].r.bump(p.b)/p.b+q.b/add_mut(&mut p); read o.s.a before call; loop o unused R15 reject -> R16 allow; vec_push(v,o) move, &o borrowed, o used after call/loop, vec_push element p, self v[0] kept reject; w->arr &mut FP -> R17+",
+      "regression": "R15 22: 2 diffs (F_vec_dead/F_loop reject->allow); R14 24: 2; R13 22: 2; R12..R1/B8/B7 0 diff; R-12 11/11; borrow 146/146 (26.46s)"
+    },
+    {
+      "round": "R17",
+      "commit": "7b9c9458",
+      "backfill": "525485c7",
+      "gate": "771.4s/1879 (04:52:29-05:05:24)",
+      "ci": {
+        "run": 52007057496,
+        "status": "completed/success",
+        "attempt": 1
+      },
+      "borrow": 147,
+      "probes": 13,
+      "checks": "26/26",
+      "rust": {
+        "total": 13,
+        "reject": 5,
+        "allow": 8,
+        "reject_cases": [
+          "w_self_kept",
+          "arr_self_kept",
+          "arr_other_idx_kept",
+          "root_p_kept",
+          "w_root_p3_kept"
+        ]
+      },
+      "scope": "crates/l-borrow/src/check.rs +10/-0; crates/l-borrow/src/lib.rs +5/-0; crates/lanc/tests/borrow_soundness.rs +97/-10 (+ docs)",
+      "fix_files": 15,
+      "finding": "field-ref chain sibling &mut: sa.w.r.add_mut(&mut *sa.arr[0].r)/&mut *sa.arr[0].s R16 reject -> R17 allow; w/arr self, cross-index, root p/p3 kept reject; correction: only w->arr and w->arr.s are actual R16->R17 fixes; arr->w, w->w.s, arr->arr.s were already allow at R16",
+      "regression": "R16 13: 1 diff (F_w_mut_arr reject->allow); R15 22: 1; R14 24: 1; R13..R1/B8/B7 0 diff; R-12 11/11; borrow 147/147 (26.60s)"
+    },
+    {
+      "round": "R18",
+      "commit": "a4a37aea",
+      "backfill": "ae57ff22",
+      "gate": "800.9s/1880 (05:14:28-05:27:52)",
+      "ci": {
+        "run": 52009625686,
+        "status": "completed/success",
+        "attempt": 1
+      },
+      "borrow": 148,
+      "probes": 13,
+      "checks": "26/26",
+      "rust": {
+        "total": 13,
+        "reject": 5,
+        "allow": 8,
+        "reject_cases": [
+          "deep_borrowed_kept",
+          "deep_self_kept",
+          "deep_other_idx_kept",
+          "deep_w_root_kept",
+          "deep_w_self_kept"
+        ]
+      },
+      "scope": "crates/l-borrow/src/check.rs +19/-7; crates/l-mir/src/lower.rs +23/-11; crates/lanc/tests/borrow_soundness.rs +82/-0",
+      "fix_files": 12,
+      "finding": "nested sibling fields: sa.inner.arr[0].r.bump(sa.inner.w.r.b)/w.s.b; &mut *sa.inner.w.r and reverse; &mut *sa.inner.arr2[0].r R17 reject -> R18 allow; inner vs inner2 read/&mut keep allow; root p, self/other-index, w root/self kept reject",
+      "regression": "R17 13: 0 diff; R15/R14/R13..R1/B8/B7 0 diff; R-12 11/11; borrow 148/148 (27.19s)"
+    },
+    {
+      "round": "R19",
+      "commit": "3686ad55",
+      "backfill": "838578dc",
+      "gate": "789.4s/1881 (05:35:16-05:48:29)",
+      "ci": {
+        "run": 52012068123,
+        "status": "completed/success",
+        "attempt": 1
+      },
+      "borrow": 149,
+      "probes": 12,
+      "checks": "24/24",
+      "rust": {
+        "total": 12,
+        "reject": 5,
+        "allow": 7,
+        "reject_cases": [
+          "inner_same_kept",
+          "cross_index_same_inner_kept",
+          "borrowed_p_kept",
+          "root_mut_kept",
+          "cross_index_same_field_kept"
+        ]
+      },
+      "scope": "crates/l-mir/src/lower.rs +18/-8; crates/lanc/tests/borrow_soundness.rs +84/-0",
+      "fix_files": 11,
+      "finding": "post-index nested sibling mut: sa.arr[0].inner.r.add_mut(&mut *sa.arr[0].inner.s) and reverse; &mut *sa.arr[1].inner.s R18 reject -> R19 allow; inner vs outer r; cross-index r vs s; same-index r vs s keep allow; same inner leaf/cross-index same inner leaf/root p/root &mut/cross-index same field kept reject",
+      "regression": "R18 13: 0 diff; R15/R14/R13..R1/B8/B7 0 diff; R-12 11/11; borrow 149/149 (27.34s)"
+    }
+  ],
+  "corrections": [
+    "R17 doc/D268 lists arr->w, w->w.s, arr->arr.s as R16 reject; our R16/R17 matrices show those 4 probes were already allow at R16 (R17 matrix 22/26 -> 4 violations; reclassified to allow; rerun 26/26); actual R16->R17 fixes = w->arr and w->arr.s only; R17 remains valid",
+    "R18/R19 Rust probe construction initially reused p3/p4 or duplicated P21/SA; fixed with distinct p1..p20/p1..p24 roots; R18 5 reject+8 allow, R19 5 reject+7 allow; no product FP inferred from probe bugs",
+    "R18 allow_fix probes were rejected at R17 and allowed at R18 (R18 matrix 26/26 with allow_fix); R19 allow_fix probes rejected at R18 and allowed at R19 (24/24)"
+  ],
+  "gate_ci_backfill_scope": {
+    "R16": {
+      "gate": "779.8s/1878",
+      "ci": 52004571143,
+      "backfill": "d7e364e7 (9 docs-only)"
+    },
+    "R17": {
+      "gate": "771.4s/1879",
+      "ci": 52007057496,
+      "backfill": "525485c7 (9 docs-only)"
+    },
+    "R18": {
+      "gate": "800.9s/1880",
+      "ci": 52009625686,
+      "backfill": "ae57ff22 (9 docs-only)"
+    },
+    "R19": {
+      "gate": "789.4s/1881",
+      "ci": 52012068123,
+      "backfill": "838578dc (9 docs-only)"
+    },
+    "notes": "all CI completed/success attempt1 4/4; releases=[]; all backfills 9 files docs-only, 0 crates/CI/scripts; vs R16-R19 no gate rerun by verify"
+  },
+  "R20_state": {
+    "status": "not closed; stalled (no fix/report/backfill/gate artifacts after 05:53:43 per Lead D271/D272/D273); B9 19/40; lock 05:51:37 stale, no gate process at 06:29/06:2x; R20 WIP only crates/lanc/tests/borrow_soundness.rs (untouched by verify); no R20 result written",
+    "verify_did": "read-only checks only; did not touch R20 WIP/lock; did not run gate; ran temp builds/probes/Rust/R-12/borrow for R16-R19 commits only when lock/gate idle"
+  },
+  "P34": {
+    "interim": "b0f8b535 (R11-R19 9/10, non-final)",
+    "P34f": "4e0f1542 (R16)",
+    "P34g": "5a9f3712 (R17)",
+    "P34h": "a220f38e (R18)",
+    "P34i": "ba16b2ed (R19)",
+    "final": "pending R20 closure + verify; R20 unclosed"
+  },
+  "v55": {
+    "findings": 82,
+    "open": 7,
+    "open_p0": [
+      "IR-01",
+      "IR-02",
+      "IR-03"
+    ],
+    "open_p2": [
+      "IR-28",
+      "IR-29",
+      "IR-35",
+      "IR-38"
+    ],
+    "closed": 67,
+    "p0_closed": "44/41",
+    "b9": "19/40",
+    "b8_archived": "29/40",
+    "v56": "not predicted"
+  },
+  "verdict": {
+    "r16_r19": "PASS (behavior, probes, Rust, regressions, R-12, borrow, gates/CI/backfill verified; no new IR; no new FP; R17 doc over-broad correction)",
+    "p34": "R11-R19 verified (9/10); R20 pending/stalled; P34 final not written; no v56; no signoff/close"
+  },
+  "evidence": {
+    "docs": [
+      "docs/l9.5/verify-b9-r16-r19-2026-12-27.{md,json}",
+      "verify-b9-r16..r19-{matrix-raw,rust-results,r12}.json"
+    ],
+    "scripts": [
+      "scripts/verify-b9-r16..r19-cases/",
+      "scripts/verify-b9-r16..r19-rust-cases/",
+      "scripts/verify-b9-r16-r19-*-gen.py"
+    ],
+    "archive": "Man大文件/b9-r16-r19-verify-2026-12-27/"
+  },
+  "limits": [
+    "R16-R19 only; R20 not verified (unclosed/stalled); P34 final not written; no gate rerun; no fuzz/physical/clean VM/editor/installers; no signoff/close; no v56"
+  ],
+  "pending": [
+    "R20 closure + verify; P34 final (R11-R20 10/10) after R20; B9 19/40; v55 unchanged; C+4 frozen/C+5=A; GAP-35 OPEN; no release/P0 no waiver/L2"
+  ]
+}

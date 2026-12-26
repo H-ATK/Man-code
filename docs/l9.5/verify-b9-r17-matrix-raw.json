@@ -1,0 +1,306 @@
+{
+  "schema": "man-verify-verify-b9-r17/v1",
+  "at": "2026-12-27T06:29:24+0800",
+  "tagA": "R16",
+  "tagB": "R17",
+  "builds": {
+    "R16": {
+      "path": "C:\\tmp\\b9-R16-target\\debug\\lanc.exe",
+      "sha256": "7a358c10201ab3705961ae9d2f0d98a53795542144cdde8071f9465df514ec12",
+      "bytes": 8554496
+    },
+    "R17": {
+      "path": "C:\\tmp\\b9-R17-target\\debug\\lanc.exe",
+      "sha256": "b2c7e539a814349bd3335703460270e3c7b0fa82818501956805d653966f3568",
+      "bytes": 8555520
+    }
+  },
+  "cases": [
+    {
+      "name": "B9R17_w_mut_arr_allow",
+      "round": "B9R17",
+      "kind": "allow_fix",
+      "role": "R16 FP closed: sa.w.r.add_mut(&mut *sa.arr[0].r) R16 reject -> R17 allow"
+    },
+    {
+      "name": "B9R17_w_mut_arr_s_allow",
+      "round": "B9R17",
+      "kind": "allow_fix",
+      "role": "R16 FP closed: sa.w.r.add_mut(&mut *sa.arr[0].s) R16 reject -> R17 allow"
+    },
+    {
+      "name": "B9R17_arr_mut_w_allow",
+      "round": "B9R17",
+      "kind": "allow",
+      "role": "R16 already allow (verified: B9R17_arr_mut_w_allow); R17 keeps allow"
+    },
+    {
+      "name": "B9R17_arr_mut_w_s_allow",
+      "round": "B9R17",
+      "kind": "allow",
+      "role": "R16 already allow (verified: B9R17_arr_mut_w_s_allow); R17 keeps allow"
+    },
+    {
+      "name": "B9R17_w_mut_w_s_allow",
+      "round": "B9R17",
+      "kind": "allow",
+      "role": "R16 already allow (verified: B9R17_w_mut_w_s_allow); R17 keeps allow"
+    },
+    {
+      "name": "B9R17_arr_mut_arr_s_allow",
+      "round": "B9R17",
+      "kind": "allow",
+      "role": "R16 already allow (verified: B9R17_arr_mut_arr_s_allow); R17 keeps allow"
+    },
+    {
+      "name": "B9R17_w_self_kept",
+      "round": "B9R17",
+      "kind": "reject_kept",
+      "role": "kept reject: sa.w.r.add_mut(&mut *sa.w.r) (E0499)"
+    },
+    {
+      "name": "B9R17_arr_self_kept",
+      "round": "B9R17",
+      "kind": "reject_kept",
+      "role": "kept reject: sa.arr[0].r.add_mut(&mut *sa.arr[0].r) (E0499)"
+    },
+    {
+      "name": "B9R17_arr_other_idx_kept",
+      "round": "B9R17",
+      "kind": "reject_kept",
+      "role": "kept reject: sa.arr[0].r.add_mut(&mut *sa.arr[1].r) (E0499)"
+    },
+    {
+      "name": "B9R17_root_p_kept",
+      "round": "B9R17",
+      "kind": "reject_kept",
+      "role": "kept reject: sa.arr[0].r.bump(p.b) (E0503)"
+    },
+    {
+      "name": "B9R17_w_root_p3_kept",
+      "round": "B9R17",
+      "kind": "reject_kept",
+      "role": "kept reject: sa.w.r.bump(p3.b) (E0503)"
+    },
+    {
+      "name": "B9R17_arr2_mut_allow",
+      "round": "B9R17",
+      "kind": "allow",
+      "role": "R15 keep allow: sa.arr[0].r.add_mut(&mut *sa.arr2[0].r)"
+    },
+    {
+      "name": "B9R17_w_read_arr_allow",
+      "round": "B9R17",
+      "kind": "allow",
+      "role": "R14 keep allow: sa.w.r.bump(sa.arr[0].r.b)"
+    }
+  ],
+  "matrix": {
+    "R16": {
+      "B9R17_w_mut_arr_allow": {
+        "rc": 1,
+        "actual": "reject",
+        "eb": true,
+        "first": "error[E-BORROW-CONFLICT]: 无法借用 `sa`：它正被 `&mut p3` 借用"
+      },
+      "B9R17_w_mut_arr_s_allow": {
+        "rc": 1,
+        "actual": "reject",
+        "eb": true,
+        "first": "error[E-BORROW-CONFLICT]: 无法借用 `sa`：它正被 `&mut p3` 借用"
+      },
+      "B9R17_arr_mut_w_allow": {
+        "rc": 0,
+        "actual": "allow",
+        "eb": false,
+        "first": ""
+      },
+      "B9R17_arr_mut_w_s_allow": {
+        "rc": 0,
+        "actual": "allow",
+        "eb": false,
+        "first": ""
+      },
+      "B9R17_w_mut_w_s_allow": {
+        "rc": 0,
+        "actual": "allow",
+        "eb": false,
+        "first": ""
+      },
+      "B9R17_arr_mut_arr_s_allow": {
+        "rc": 0,
+        "actual": "allow",
+        "eb": false,
+        "first": ""
+      },
+      "B9R17_w_self_kept": {
+        "rc": 1,
+        "actual": "reject",
+        "eb": true,
+        "first": "error[E-BORROW-CONFLICT]: `&mut p3` 与 `&mut p3` 冲突：同一处不能同时有两个可变借用"
+      },
+      "B9R17_arr_self_kept": {
+        "rc": 1,
+        "actual": "reject",
+        "eb": true,
+        "first": "error[E-BORROW-CONFLICT]: 不能把 `&mut` 引用（`sa.arr[…].r`）按值复制出来：会得到两个独占别名"
+      },
+      "B9R17_arr_other_idx_kept": {
+        "rc": 1,
+        "actual": "reject",
+        "eb": true,
+        "first": "error[E-BORROW-CONFLICT]: 不能把 `&mut` 引用（`sa.arr[…].r`）按值复制出来：会得到两个独占别名"
+      },
+      "B9R17_root_p_kept": {
+        "rc": 1,
+        "actual": "reject",
+        "eb": true,
+        "first": "error[E-BORROW-CONFLICT]: 不能把 `&mut` 引用（`sa.arr[…].r`）按值复制出来：会得到两个独占别名"
+      },
+      "B9R17_w_root_p3_kept": {
+        "rc": 1,
+        "actual": "reject",
+        "eb": true,
+        "first": "error[E-BORROW-CONFLICT]: 无法读取 `p3`：它正被 `tmp` 借用（经 `&mut` 接收者重借用）"
+      },
+      "B9R17_arr2_mut_allow": {
+        "rc": 0,
+        "actual": "allow",
+        "eb": false,
+        "first": ""
+      },
+      "B9R17_w_read_arr_allow": {
+        "rc": 0,
+        "actual": "allow",
+        "eb": false,
+        "first": ""
+      }
+    },
+    "R17": {
+      "B9R17_w_mut_arr_allow": {
+        "rc": 0,
+        "actual": "allow",
+        "eb": false,
+        "first": ""
+      },
+      "B9R17_w_mut_arr_s_allow": {
+        "rc": 0,
+        "actual": "allow",
+        "eb": false,
+        "first": ""
+      },
+      "B9R17_arr_mut_w_allow": {
+        "rc": 0,
+        "actual": "allow",
+        "eb": false,
+        "first": ""
+      },
+      "B9R17_arr_mut_w_s_allow": {
+        "rc": 0,
+        "actual": "allow",
+        "eb": false,
+        "first": ""
+      },
+      "B9R17_w_mut_w_s_allow": {
+        "rc": 0,
+        "actual": "allow",
+        "eb": false,
+        "first": ""
+      },
+      "B9R17_arr_mut_arr_s_allow": {
+        "rc": 0,
+        "actual": "allow",
+        "eb": false,
+        "first": ""
+      },
+      "B9R17_w_self_kept": {
+        "rc": 1,
+        "actual": "reject",
+        "eb": true,
+        "first": "error[E-BORROW-CONFLICT]: `&mut p3` 与 `&mut p3` 冲突：同一处不能同时有两个可变借用"
+      },
+      "B9R17_arr_self_kept": {
+        "rc": 1,
+        "actual": "reject",
+        "eb": true,
+        "first": "error[E-BORROW-CONFLICT]: 不能把 `&mut` 引用（`sa.arr[…].r`）按值复制出来：会得到两个独占别名"
+      },
+      "B9R17_arr_other_idx_kept": {
+        "rc": 1,
+        "actual": "reject",
+        "eb": true,
+        "first": "error[E-BORROW-CONFLICT]: 不能把 `&mut` 引用（`sa.arr[…].r`）按值复制出来：会得到两个独占别名"
+      },
+      "B9R17_root_p_kept": {
+        "rc": 1,
+        "actual": "reject",
+        "eb": true,
+        "first": "error[E-BORROW-CONFLICT]: 不能把 `&mut` 引用（`sa.arr[…].r`）按值复制出来：会得到两个独占别名"
+      },
+      "B9R17_w_root_p3_kept": {
+        "rc": 1,
+        "actual": "reject",
+        "eb": true,
+        "first": "error[E-BORROW-CONFLICT]: 无法读取 `p3`：它正被 `tmp` 借用（经 `&mut` 接收者重借用）"
+      },
+      "B9R17_arr2_mut_allow": {
+        "rc": 0,
+        "actual": "allow",
+        "eb": false,
+        "first": ""
+      },
+      "B9R17_w_read_arr_allow": {
+        "rc": 0,
+        "actual": "allow",
+        "eb": false,
+        "first": ""
+      }
+    }
+  },
+  "diffs": {
+    "r16_13": [
+      {
+        "case": "B9R16_F_w_mut_arr_kept",
+        "from": "reject",
+        "to": "allow",
+        "first": ""
+      }
+    ],
+    "r15_22": [
+      {
+        "case": "B9R15_F_w_mut_arr_fp_kept",
+        "from": "reject",
+        "to": "allow",
+        "first": ""
+      }
+    ],
+    "r14_24": [
+      {
+        "case": "B9R14_F_w_mut_arr_fp_kept",
+        "from": "reject",
+        "to": "allow",
+        "first": ""
+      }
+    ],
+    "r13_22": [],
+    "r12_20": [],
+    "r11_19": [],
+    "r10_22": [],
+    "r9_22": [],
+    "r8_19": [],
+    "r7_20": [],
+    "r6_24": [],
+    "r5_23": [],
+    "r4_19": [],
+    "r3_19": [],
+    "r2_16": [],
+    "r1_22": [],
+    "b8_171": [],
+    "b7_old55": [],
+    "b7_54": [],
+    "b7_66": []
+  },
+  "checks_passed": 26,
+  "checks_total": 26,
+  "violations": []
+}

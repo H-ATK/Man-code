@@ -1,0 +1,74 @@
+[
+  {
+    "name": "B9R19_inner_mut_allow",
+    "round": "B9R19",
+    "kind": "allow_fix",
+    "role": "R18 FP closed: sa.arr[0].inner.r.add_mut(&mut *sa.arr[0].inner.s) R18 reject -> R19 allow"
+  },
+  {
+    "name": "B9R19_inner_mut_rev_allow",
+    "round": "B9R19",
+    "kind": "allow_fix",
+    "role": "R18 FP closed: sa.arr[0].inner.s.add_mut(&mut *sa.arr[0].inner.r) R18 reject -> R19 allow"
+  },
+  {
+    "name": "B9R19_cross_index_inner_allow",
+    "round": "B9R19",
+    "kind": "allow_fix",
+    "role": "R18 FP closed: sa.arr[0].inner.r.add_mut(&mut *sa.arr[1].inner.s) R18 reject -> R19 allow"
+  },
+  {
+    "name": "B9R19_inner_outer_allow",
+    "round": "B9R19",
+    "kind": "allow",
+    "role": "R18 keep allow: sa.arr[0].inner.r.add_mut(&mut *sa.arr[0].r)"
+  },
+  {
+    "name": "B9R19_cross_index_diff_allow",
+    "round": "B9R19",
+    "kind": "allow",
+    "role": "R19 locked allow: sa.arr[0].r.add_mut(&mut *sa.arr[1].s)"
+  },
+  {
+    "name": "B9R19_same_index_diff_allow",
+    "round": "B9R19",
+    "kind": "allow",
+    "role": "R19 locked allow: sa.arr[0].r.add_mut(&mut *sa.arr[0].s)"
+  },
+  {
+    "name": "B9R19_inner_read_allow",
+    "round": "B9R19",
+    "kind": "allow",
+    "role": "keep allow: sa.arr[0].inner.r.bump(sa.arr[0].inner.s.b)"
+  },
+  {
+    "name": "B9R19_inner_same_kept",
+    "round": "B9R19",
+    "kind": "reject_kept",
+    "role": "kept reject: sa.arr[0].inner.r.add_mut(&mut *sa.arr[0].inner.r) (E0499)"
+  },
+  {
+    "name": "B9R19_cross_index_same_inner_kept",
+    "round": "B9R19",
+    "kind": "reject_kept",
+    "role": "kept reject: sa.arr[0].inner.r.add_mut(&mut *sa.arr[1].inner.r) (E0499)"
+  },
+  {
+    "name": "B9R19_borrowed_p_kept",
+    "round": "B9R19",
+    "kind": "reject_kept",
+    "role": "kept reject: sa.arr[0].inner.r.bump(p1.b) (E0503)"
+  },
+  {
+    "name": "B9R19_root_mut_kept",
+    "round": "B9R19",
+    "kind": "reject_kept",
+    "role": "kept reject: sa.arr[0].inner.r.add_mut(&mut p1) (E0499)"
+  },
+  {
+    "name": "B9R19_cross_index_same_field_kept",
+    "round": "B9R19",
+    "kind": "reject_kept",
+    "role": "kept reject: sa.arr[0].r.add_mut(&mut *sa.arr[1].r) (E0499)"
+  }
+]

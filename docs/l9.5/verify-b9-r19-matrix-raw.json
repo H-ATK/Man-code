@@ -1,0 +1,267 @@
+{
+  "schema": "man-verify-verify-b9-r19/v1",
+  "at": "2026-12-27T06:28:42+0800",
+  "tagA": "R18",
+  "tagB": "R19",
+  "builds": {
+    "R18": {
+      "path": "C:\\tmp\\b9-R18-target\\debug\\lanc.exe",
+      "sha256": "8fa4260a435d9e55bb0ecf7e1ab97b5f1ba61c25cd9d0cbc21e172f25f28da40",
+      "bytes": 8555520
+    },
+    "R19": {
+      "path": "C:\\tmp\\b9-R19-target\\debug\\lanc.exe",
+      "sha256": "2e8af53a223b406b042c73584c1b3861d90fa9a3c5360ffb562f30f82f6e6245",
+      "bytes": 8555520
+    }
+  },
+  "cases": [
+    {
+      "name": "B9R19_inner_mut_allow",
+      "round": "B9R19",
+      "kind": "allow_fix",
+      "role": "R18 FP closed: sa.arr[0].inner.r.add_mut(&mut *sa.arr[0].inner.s) R18 reject -> R19 allow"
+    },
+    {
+      "name": "B9R19_inner_mut_rev_allow",
+      "round": "B9R19",
+      "kind": "allow_fix",
+      "role": "R18 FP closed: sa.arr[0].inner.s.add_mut(&mut *sa.arr[0].inner.r) R18 reject -> R19 allow"
+    },
+    {
+      "name": "B9R19_cross_index_inner_allow",
+      "round": "B9R19",
+      "kind": "allow_fix",
+      "role": "R18 FP closed: sa.arr[0].inner.r.add_mut(&mut *sa.arr[1].inner.s) R18 reject -> R19 allow"
+    },
+    {
+      "name": "B9R19_inner_outer_allow",
+      "round": "B9R19",
+      "kind": "allow",
+      "role": "R18 keep allow: sa.arr[0].inner.r.add_mut(&mut *sa.arr[0].r)"
+    },
+    {
+      "name": "B9R19_cross_index_diff_allow",
+      "round": "B9R19",
+      "kind": "allow",
+      "role": "R19 locked allow: sa.arr[0].r.add_mut(&mut *sa.arr[1].s)"
+    },
+    {
+      "name": "B9R19_same_index_diff_allow",
+      "round": "B9R19",
+      "kind": "allow",
+      "role": "R19 locked allow: sa.arr[0].r.add_mut(&mut *sa.arr[0].s)"
+    },
+    {
+      "name": "B9R19_inner_read_allow",
+      "round": "B9R19",
+      "kind": "allow",
+      "role": "keep allow: sa.arr[0].inner.r.bump(sa.arr[0].inner.s.b)"
+    },
+    {
+      "name": "B9R19_inner_same_kept",
+      "round": "B9R19",
+      "kind": "reject_kept",
+      "role": "kept reject: sa.arr[0].inner.r.add_mut(&mut *sa.arr[0].inner.r) (E0499)"
+    },
+    {
+      "name": "B9R19_cross_index_same_inner_kept",
+      "round": "B9R19",
+      "kind": "reject_kept",
+      "role": "kept reject: sa.arr[0].inner.r.add_mut(&mut *sa.arr[1].inner.r) (E0499)"
+    },
+    {
+      "name": "B9R19_borrowed_p_kept",
+      "round": "B9R19",
+      "kind": "reject_kept",
+      "role": "kept reject: sa.arr[0].inner.r.bump(p1.b) (E0503)"
+    },
+    {
+      "name": "B9R19_root_mut_kept",
+      "round": "B9R19",
+      "kind": "reject_kept",
+      "role": "kept reject: sa.arr[0].inner.r.add_mut(&mut p1) (E0499)"
+    },
+    {
+      "name": "B9R19_cross_index_same_field_kept",
+      "round": "B9R19",
+      "kind": "reject_kept",
+      "role": "kept reject: sa.arr[0].r.add_mut(&mut *sa.arr[1].r) (E0499)"
+    }
+  ],
+  "matrix": {
+    "R18": {
+      "B9R19_inner_mut_allow": {
+        "rc": 1,
+        "actual": "reject",
+        "eb": true,
+        "first": "error[E-BORROW-CONFLICT]: 不能把 `&mut` 引用（`sa.arr[…].inner.r`）按值复制出来：会得到两个独占别名"
+      },
+      "B9R19_inner_mut_rev_allow": {
+        "rc": 1,
+        "actual": "reject",
+        "eb": true,
+        "first": "error[E-BORROW-CONFLICT]: 不能把 `&mut` 引用（`sa.arr[…].inner.s`）按值复制出来：会得到两个独占别名"
+      },
+      "B9R19_cross_index_inner_allow": {
+        "rc": 1,
+        "actual": "reject",
+        "eb": true,
+        "first": "error[E-BORROW-CONFLICT]: 不能把 `&mut` 引用（`sa.arr[…].inner.r`）按值复制出来：会得到两个独占别名"
+      },
+      "B9R19_inner_outer_allow": {
+        "rc": 0,
+        "actual": "allow",
+        "eb": false,
+        "first": ""
+      },
+      "B9R19_cross_index_diff_allow": {
+        "rc": 0,
+        "actual": "allow",
+        "eb": false,
+        "first": ""
+      },
+      "B9R19_same_index_diff_allow": {
+        "rc": 0,
+        "actual": "allow",
+        "eb": false,
+        "first": ""
+      },
+      "B9R19_inner_read_allow": {
+        "rc": 0,
+        "actual": "allow",
+        "eb": false,
+        "first": ""
+      },
+      "B9R19_inner_same_kept": {
+        "rc": 1,
+        "actual": "reject",
+        "eb": true,
+        "first": "error[E-BORROW-CONFLICT]: 不能把 `&mut` 引用（`sa.arr[…].inner.r`）按值复制出来：会得到两个独占别名"
+      },
+      "B9R19_cross_index_same_inner_kept": {
+        "rc": 1,
+        "actual": "reject",
+        "eb": true,
+        "first": "error[E-BORROW-CONFLICT]: 不能把 `&mut` 引用（`sa.arr[…].inner.r`）按值复制出来：会得到两个独占别名"
+      },
+      "B9R19_borrowed_p_kept": {
+        "rc": 1,
+        "actual": "reject",
+        "eb": true,
+        "first": "error[E-BORROW-CONFLICT]: 不能把 `&mut` 引用（`sa.arr[…].inner.r`）按值复制出来：会得到两个独占别名"
+      },
+      "B9R19_root_mut_kept": {
+        "rc": 1,
+        "actual": "reject",
+        "eb": true,
+        "first": "error[E-BORROW-CONFLICT]: `&mut p1` 与 `&mut p1` 冲突：同一处不能同时有两个可变借用"
+      },
+      "B9R19_cross_index_same_field_kept": {
+        "rc": 1,
+        "actual": "reject",
+        "eb": true,
+        "first": "error[E-BORROW-CONFLICT]: 不能把 `&mut` 引用（`sa.arr[…].r`）按值复制出来：会得到两个独占别名"
+      }
+    },
+    "R19": {
+      "B9R19_inner_mut_allow": {
+        "rc": 0,
+        "actual": "allow",
+        "eb": false,
+        "first": ""
+      },
+      "B9R19_inner_mut_rev_allow": {
+        "rc": 0,
+        "actual": "allow",
+        "eb": false,
+        "first": ""
+      },
+      "B9R19_cross_index_inner_allow": {
+        "rc": 0,
+        "actual": "allow",
+        "eb": false,
+        "first": ""
+      },
+      "B9R19_inner_outer_allow": {
+        "rc": 0,
+        "actual": "allow",
+        "eb": false,
+        "first": ""
+      },
+      "B9R19_cross_index_diff_allow": {
+        "rc": 0,
+        "actual": "allow",
+        "eb": false,
+        "first": ""
+      },
+      "B9R19_same_index_diff_allow": {
+        "rc": 0,
+        "actual": "allow",
+        "eb": false,
+        "first": ""
+      },
+      "B9R19_inner_read_allow": {
+        "rc": 0,
+        "actual": "allow",
+        "eb": false,
+        "first": ""
+      },
+      "B9R19_inner_same_kept": {
+        "rc": 1,
+        "actual": "reject",
+        "eb": true,
+        "first": "error[E-BORROW-CONFLICT]: 不能把 `&mut` 引用（`sa.arr[…].inner.r`）按值复制出来：会得到两个独占别名"
+      },
+      "B9R19_cross_index_same_inner_kept": {
+        "rc": 1,
+        "actual": "reject",
+        "eb": true,
+        "first": "error[E-BORROW-CONFLICT]: 不能把 `&mut` 引用（`sa.arr[…].inner.r`）按值复制出来：会得到两个独占别名"
+      },
+      "B9R19_borrowed_p_kept": {
+        "rc": 1,
+        "actual": "reject",
+        "eb": true,
+        "first": "error[E-BORROW-CONFLICT]: 不能把 `&mut` 引用（`sa.arr[…].inner.r`）按值复制出来：会得到两个独占别名"
+      },
+      "B9R19_root_mut_kept": {
+        "rc": 1,
+        "actual": "reject",
+        "eb": true,
+        "first": "error[E-BORROW-CONFLICT]: `&mut p1` 与 `&mut p1` 冲突：同一处不能同时有两个可变借用"
+      },
+      "B9R19_cross_index_same_field_kept": {
+        "rc": 1,
+        "actual": "reject",
+        "eb": true,
+        "first": "error[E-BORROW-CONFLICT]: 不能把 `&mut` 引用（`sa.arr[…].r`）按值复制出来：会得到两个独占别名"
+      }
+    }
+  },
+  "diffs": {
+    "r18_13": [],
+    "r15_22": [],
+    "r14_24": [],
+    "r13_22": [],
+    "r12_20": [],
+    "r11_19": [],
+    "r10_22": [],
+    "r9_22": [],
+    "r8_19": [],
+    "r7_20": [],
+    "r6_24": [],
+    "r5_23": [],
+    "r4_19": [],
+    "r3_19": [],
+    "r2_16": [],
+    "r1_22": [],
+    "b8_171": [],
+    "b7_old55": [],
+    "b7_54": [],
+    "b7_66": []
+  },
+  "checks_passed": 24,
+  "checks_total": 24,
+  "violations": []
+}

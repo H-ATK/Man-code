@@ -1,0 +1,323 @@
+{
+  "schema": "man-verify-verify-b9-r16/v1",
+  "at": "2026-12-27T06:27:08+0800",
+  "tagA": "R15",
+  "tagB": "R16",
+  "builds": {
+    "R15": {
+      "path": "C:\\tmp\\b9-R15-target\\debug\\lanc.exe",
+      "sha256": "a8782ce0ab882b6f9f428059bffd7435b8418a7909381af17b338874e2a6b693",
+      "bytes": 8554496
+    },
+    "R16": {
+      "path": "C:\\tmp\\b9-R16-target\\debug\\lanc.exe",
+      "sha256": "7a358c10201ab3705961ae9d2f0d98a53795542144cdde8071f9465df514ec12",
+      "bytes": 8554496
+    }
+  },
+  "cases": [
+    {
+      "name": "B9R16_v_dead_unused_allow",
+      "round": "B9R16",
+      "kind": "allow_fix",
+      "role": "R15 FP closed: o unused; v[0].r.bump(p.b) R15 reject -> R16 allow"
+    },
+    {
+      "name": "B9R16_v_dead_binary_allow",
+      "round": "B9R16",
+      "kind": "allow_fix",
+      "role": "R15 FP closed: v[0].r.bump(p.b+q.b) R15 reject -> R16 allow"
+    },
+    {
+      "name": "B9R16_v_dead_mut_allow",
+      "round": "B9R16",
+      "kind": "allow_fix",
+      "role": "R15 FP closed: v[0].r.add_mut(&mut p) R15 reject -> R16 allow"
+    },
+    {
+      "name": "B9R16_v_read_before_allow",
+      "round": "B9R16",
+      "kind": "allow_fix",
+      "role": "R15 FP closed: let y=o.s.a before call R15 reject -> R16 allow"
+    },
+    {
+      "name": "B9R16_v_loop_dead_allow",
+      "round": "B9R16",
+      "kind": "allow_fix",
+      "role": "R15 FP closed: loop v[0].r.bump(p.b) with o unused R15 reject -> R16 allow"
+    },
+    {
+      "name": "B9R16_v_push_move_kept",
+      "round": "B9R16",
+      "kind": "reject_kept",
+      "role": "kept reject: vec_push(v, o) move (Rust E0503)"
+    },
+    {
+      "name": "B9R16_v_borrowed_kept",
+      "round": "B9R16",
+      "kind": "reject_kept",
+      "role": "kept reject: let x=&o; x used after; v[0].r.bump(p.b) (E0503)"
+    },
+    {
+      "name": "B9R16_v_after_kept",
+      "round": "B9R16",
+      "kind": "reject_kept",
+      "role": "kept reject: o.s.a read after call (E0503)"
+    },
+    {
+      "name": "B9R16_v_loop_after_kept",
+      "round": "B9R16",
+      "kind": "reject_kept",
+      "role": "kept reject: loop then o.s.a read (E0503)"
+    },
+    {
+      "name": "B9R16_v_push_elem_p_kept",
+      "round": "B9R16",
+      "kind": "reject_kept",
+      "role": "kept reject: vec_push(v, W(&mut p,...)); v[0].r.bump(p.b) (E0503)"
+    },
+    {
+      "name": "B9R16_v_self_kept",
+      "round": "B9R16",
+      "kind": "reject_kept",
+      "role": "kept reject: v[0].r.bump(v[0].r.b+1) (E0502)"
+    },
+    {
+      "name": "B9R16_v_live_shared_allow",
+      "round": "B9R16",
+      "kind": "allow",
+      "role": "R13 keep allow: let x=&o; v[0].r.bump(o.i); let y=x.i"
+    },
+    {
+      "name": "B9R16_F_w_mut_arr_kept",
+      "round": "B9R16",
+      "kind": "reject_kept",
+      "role": "R16 FP kept: sa.w.r.add_mut(&mut *sa.arr[0].r) reject (Rust allow; R17+)"
+    }
+  ],
+  "matrix": {
+    "R15": {
+      "B9R16_v_dead_unused_allow": {
+        "rc": 1,
+        "actual": "reject",
+        "eb": true,
+        "first": "error[E-BORROW-CONFLICT]: 不能把 `&mut` 引用（`v.ptr.*[…].r`）按值复制出来：会得到两个独占别名"
+      },
+      "B9R16_v_dead_binary_allow": {
+        "rc": 1,
+        "actual": "reject",
+        "eb": true,
+        "first": "error[E-BORROW-CONFLICT]: 不能把 `&mut` 引用（`v.ptr.*[…].r`）按值复制出来：会得到两个独占别名"
+      },
+      "B9R16_v_dead_mut_allow": {
+        "rc": 1,
+        "actual": "reject",
+        "eb": true,
+        "first": "error[E-BORROW-CONFLICT]: 不能把 `&mut` 引用（`v.ptr.*[…].r`）按值复制出来：会得到两个独占别名"
+      },
+      "B9R16_v_read_before_allow": {
+        "rc": 1,
+        "actual": "reject",
+        "eb": true,
+        "first": "error[E-BORROW-CONFLICT]: 不能把 `&mut` 引用（`v.ptr.*[…].r`）按值复制出来：会得到两个独占别名"
+      },
+      "B9R16_v_loop_dead_allow": {
+        "rc": 1,
+        "actual": "reject",
+        "eb": true,
+        "first": "error[E-BORROW-CONFLICT]: 不能把 `&mut` 引用（`v.ptr.*[…].r`）按值复制出来：会得到两个独占别名"
+      },
+      "B9R16_v_push_move_kept": {
+        "rc": 1,
+        "actual": "reject",
+        "eb": true,
+        "first": "error[E-BORROW-CONFLICT]: 不能把 `&mut` 引用（`v.ptr.*[…].r`）按值复制出来：会得到两个独占别名"
+      },
+      "B9R16_v_borrowed_kept": {
+        "rc": 1,
+        "actual": "reject",
+        "eb": true,
+        "first": "error[E-BORROW-CONFLICT]: 不能把 `&mut` 引用（`v.ptr.*[…].r`）按值复制出来：会得到两个独占别名"
+      },
+      "B9R16_v_after_kept": {
+        "rc": 1,
+        "actual": "reject",
+        "eb": true,
+        "first": "error[E-BORROW-CONFLICT]: 不能把 `&mut` 引用（`v.ptr.*[…].r`）按值复制出来：会得到两个独占别名"
+      },
+      "B9R16_v_loop_after_kept": {
+        "rc": 1,
+        "actual": "reject",
+        "eb": true,
+        "first": "error[E-BORROW-CONFLICT]: 不能把 `&mut` 引用（`v.ptr.*[…].r`）按值复制出来：会得到两个独占别名"
+      },
+      "B9R16_v_push_elem_p_kept": {
+        "rc": 1,
+        "actual": "reject",
+        "eb": true,
+        "first": "error[E-BORROW-CONFLICT]: 不能把 `&mut` 引用（`v.ptr.*[…].r`）按值复制出来：会得到两个独占别名"
+      },
+      "B9R16_v_self_kept": {
+        "rc": 1,
+        "actual": "reject",
+        "eb": true,
+        "first": "error[E-BORROW-CONFLICT]: 不能把 `&mut` 引用（`v.ptr.*[…].r`）按值复制出来：会得到两个独占别名"
+      },
+      "B9R16_v_live_shared_allow": {
+        "rc": 0,
+        "actual": "allow",
+        "eb": false,
+        "first": ""
+      },
+      "B9R16_F_w_mut_arr_kept": {
+        "rc": 1,
+        "actual": "reject",
+        "eb": true,
+        "first": "error[E-BORROW-CONFLICT]: 无法借用 `sa`：它正被 `&mut p3` 借用"
+      }
+    },
+    "R16": {
+      "B9R16_v_dead_unused_allow": {
+        "rc": 0,
+        "actual": "allow",
+        "eb": false,
+        "first": ""
+      },
+      "B9R16_v_dead_binary_allow": {
+        "rc": 0,
+        "actual": "allow",
+        "eb": false,
+        "first": ""
+      },
+      "B9R16_v_dead_mut_allow": {
+        "rc": 0,
+        "actual": "allow",
+        "eb": false,
+        "first": ""
+      },
+      "B9R16_v_read_before_allow": {
+        "rc": 0,
+        "actual": "allow",
+        "eb": false,
+        "first": ""
+      },
+      "B9R16_v_loop_dead_allow": {
+        "rc": 0,
+        "actual": "allow",
+        "eb": false,
+        "first": ""
+      },
+      "B9R16_v_push_move_kept": {
+        "rc": 1,
+        "actual": "reject",
+        "eb": true,
+        "first": "error[E-BORROW-CONFLICT]: 不能把 `&mut` 引用（`v.ptr.*[…].r`）按值复制出来：会得到两个独占别名"
+      },
+      "B9R16_v_borrowed_kept": {
+        "rc": 1,
+        "actual": "reject",
+        "eb": true,
+        "first": "error[E-BORROW-CONFLICT]: 不能把 `&mut` 引用（`v.ptr.*[…].r`）按值复制出来：会得到两个独占别名"
+      },
+      "B9R16_v_after_kept": {
+        "rc": 1,
+        "actual": "reject",
+        "eb": true,
+        "first": "error[E-BORROW-CONFLICT]: 不能把 `&mut` 引用（`v.ptr.*[…].r`）按值复制出来：会得到两个独占别名"
+      },
+      "B9R16_v_loop_after_kept": {
+        "rc": 1,
+        "actual": "reject",
+        "eb": true,
+        "first": "error[E-BORROW-CONFLICT]: 不能把 `&mut` 引用（`v.ptr.*[…].r`）按值复制出来：会得到两个独占别名"
+      },
+      "B9R16_v_push_elem_p_kept": {
+        "rc": 1,
+        "actual": "reject",
+        "eb": true,
+        "first": "error[E-BORROW-CONFLICT]: 不能把 `&mut` 引用（`v.ptr.*[…].r`）按值复制出来：会得到两个独占别名"
+      },
+      "B9R16_v_self_kept": {
+        "rc": 1,
+        "actual": "reject",
+        "eb": true,
+        "first": "error[E-BORROW-CONFLICT]: 不能把 `&mut` 引用（`v.ptr.*[…].r`）按值复制出来：会得到两个独占别名"
+      },
+      "B9R16_v_live_shared_allow": {
+        "rc": 0,
+        "actual": "allow",
+        "eb": false,
+        "first": ""
+      },
+      "B9R16_F_w_mut_arr_kept": {
+        "rc": 1,
+        "actual": "reject",
+        "eb": true,
+        "first": "error[E-BORROW-CONFLICT]: 无法借用 `sa`：它正被 `&mut p3` 借用"
+      }
+    }
+  },
+  "diffs": {
+    "r15_22": [
+      {
+        "case": "B9R15_F_vec_dead_mut_fp_kept",
+        "from": "reject",
+        "to": "allow",
+        "first": ""
+      },
+      {
+        "case": "B9R15_F_vec_loop_mut_fp_kept",
+        "from": "reject",
+        "to": "allow",
+        "first": ""
+      }
+    ],
+    "r14_24": [
+      {
+        "case": "B9R14_F_vec_dead_mut_fp_kept",
+        "from": "reject",
+        "to": "allow",
+        "first": ""
+      },
+      {
+        "case": "B9R14_F_vec_loop_mut_fp_kept",
+        "from": "reject",
+        "to": "allow",
+        "first": ""
+      }
+    ],
+    "r13_22": [
+      {
+        "case": "B9R13_vec_dead_mut_holder_fp_kept",
+        "from": "reject",
+        "to": "allow",
+        "first": ""
+      },
+      {
+        "case": "B9R13_vec_loop_mut_holder_fp_kept",
+        "from": "reject",
+        "to": "allow",
+        "first": ""
+      }
+    ],
+    "r12_20": [],
+    "r11_19": [],
+    "r10_22": [],
+    "r9_22": [],
+    "r8_19": [],
+    "r7_20": [],
+    "r6_24": [],
+    "r5_23": [],
+    "r4_19": [],
+    "r3_19": [],
+    "r2_16": [],
+    "r1_22": [],
+    "b8_171": [],
+    "b7_old55": [],
+    "b7_54": [],
+    "b7_66": []
+  },
+  "checks_passed": 26,
+  "checks_total": 26,
+  "violations": []
+}

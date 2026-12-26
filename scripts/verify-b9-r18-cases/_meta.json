@@ -1,0 +1,80 @@
+[
+  {
+    "name": "B9R18_deep_read_allow",
+    "round": "B9R18",
+    "kind": "allow_fix",
+    "role": "R17 FP closed: sa.inner.arr[0].r.bump(sa.inner.w.r.b) R17 reject -> R18 allow"
+  },
+  {
+    "name": "B9R18_deep_read_s_allow",
+    "round": "B9R18",
+    "kind": "allow_fix",
+    "role": "R17 FP closed: sa.inner.arr[0].r.bump(sa.inner.w.s.b) R17 reject -> R18 allow"
+  },
+  {
+    "name": "B9R18_deep_mut_allow",
+    "round": "B9R18",
+    "kind": "allow_fix",
+    "role": "R17 FP closed: sa.inner.arr[0].r.add_mut(&mut *sa.inner.w.r) R17 reject -> R18 allow"
+  },
+  {
+    "name": "B9R18_deep_mut_rev_allow",
+    "round": "B9R18",
+    "kind": "allow_fix",
+    "role": "R17 FP closed: sa.inner.w.r.add_mut(&mut *sa.inner.arr[0].r) R17 reject -> R18 allow"
+  },
+  {
+    "name": "B9R18_deep_mut_arr2_allow",
+    "round": "B9R18",
+    "kind": "allow_fix",
+    "role": "R17 FP closed: sa.inner.arr[0].r.add_mut(&mut *sa.inner.arr2[0].r) R17 reject -> R18 allow"
+  },
+  {
+    "name": "B9R18_inner2_read_allow",
+    "round": "B9R18",
+    "kind": "allow",
+    "role": "R14 keep allow: sa.inner.arr[0].r.bump(sa.inner2.w.r.b)"
+  },
+  {
+    "name": "B9R18_inner2_mut_allow",
+    "round": "B9R18",
+    "kind": "allow",
+    "role": "R14 keep allow: sa.inner.arr[0].r.add_mut(&mut *sa.inner2.w.r)"
+  },
+  {
+    "name": "B9R18_deep_borrowed_kept",
+    "round": "B9R18",
+    "kind": "reject_kept",
+    "role": "kept reject: sa.inner.arr[0].r.bump(p.b) (E0503)"
+  },
+  {
+    "name": "B9R18_deep_self_kept",
+    "round": "B9R18",
+    "kind": "reject_kept",
+    "role": "kept reject: sa.inner.arr[0].r.add_mut(&mut *sa.inner.arr[0].r) (E0499)"
+  },
+  {
+    "name": "B9R18_deep_other_idx_kept",
+    "round": "B9R18",
+    "kind": "reject_kept",
+    "role": "kept reject: sa.inner.arr[0].r.add_mut(&mut *sa.inner.arr[1].r) (E0499)"
+  },
+  {
+    "name": "B9R18_deep_w_root_kept",
+    "round": "B9R18",
+    "kind": "reject_kept",
+    "role": "kept reject: sa.inner.w.r.bump(p9.b) (E0503)"
+  },
+  {
+    "name": "B9R18_deep_w_self_kept",
+    "round": "B9R18",
+    "kind": "reject_kept",
+    "role": "kept reject: sa.inner.w.r.add_mut(&mut *sa.inner.w.r) (E0499)"
+  },
+  {
+    "name": "B9R18_deep_self_read_allow",
+    "round": "B9R18",
+    "kind": "allow",
+    "role": "keep allow: sa.inner.arr[0].r.bump(sa.inner.arr[0].r.b+1)"
+  }
+]

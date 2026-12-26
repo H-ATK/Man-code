@@ -1,0 +1,77 @@
+{
+  "B9R17_w_mut_arr_allow": {
+    "rc": 0,
+    "codes": [],
+    "first_error": ""
+  },
+  "B9R17_w_mut_arr_s_allow": {
+    "rc": 0,
+    "codes": [],
+    "first_error": ""
+  },
+  "B9R17_arr_mut_w_allow": {
+    "rc": 0,
+    "codes": [],
+    "first_error": ""
+  },
+  "B9R17_arr_mut_w_s_allow": {
+    "rc": 0,
+    "codes": [],
+    "first_error": ""
+  },
+  "B9R17_w_mut_w_s_allow": {
+    "rc": 0,
+    "codes": [],
+    "first_error": ""
+  },
+  "B9R17_arr_mut_arr_s_allow": {
+    "rc": 0,
+    "codes": [],
+    "first_error": ""
+  },
+  "B9R17_w_self_kept": {
+    "rc": 1,
+    "codes": [
+      "E0499"
+    ],
+    "first_error": "error[E0499]: cannot borrow `*sa.w.r` as mutable more than once at a time"
+  },
+  "B9R17_arr_self_kept": {
+    "rc": 1,
+    "codes": [
+      "E0499"
+    ],
+    "first_error": "error[E0499]: cannot borrow `*sa.arr[_].r` as mutable more than once at a time"
+  },
+  "B9R17_arr_other_idx_kept": {
+    "rc": 1,
+    "codes": [
+      "E0499"
+    ],
+    "first_error": "error[E0499]: cannot borrow `*sa.arr[_].r` as mutable more than once at a time"
+  },
+  "B9R17_root_p_kept": {
+    "rc": 1,
+    "codes": [
+      "E0503"
+    ],
+    "first_error": "error[E0503]: cannot use `p1.b` because it was mutably borrowed"
+  },
+  "B9R17_w_root_p3_kept": {
+    "rc": 1,
+    "codes": [
+      "E0503"
+    ],
+    "first_error": "error[E0503]: cannot use `p9.b` because it was mutably borrowed"
+  },
+  "B9R17_arr2_mut_allow": {
+    "rc": 0,
+    "codes": [],
+    "first_error": ""
+  },
+  "B9R17_w_read_arr_allow": {
+    "rc": 0,
+    "codes": [],
+    "first_error": ""
+  }
+}
