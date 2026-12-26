@@ -7,7 +7,9 @@
 
 ## P30 已收口（D220）
 - independent `1286739c`、verify `ed765d6a`；B7 **R24–R29** 复核通过；**IR-68..72 → CLOSED_BY_REVIEW（P0；fix R24–R28）**；R29 无新 IR（FP）；R1/P16 残余→B8-R1/IR-73 候选；**v44：72 findings / CLOSED_BY_REVIEW 56 / CWL 1 / FIXED 4 / PARTIAL 4 / OPEN 7（P0 3：IR-01/02/03；P2 4；P1 0）；closed 57；P0 34/31 闭**；B7 归档 **29/40**（R30–R40 未跑）；证据 `docs/l9.5/p30-closure-b7-r24-r29-v44-2026-12-26.md`。
-- **D227**：**IR-78 → CLOSED_BY_REVIEW [P0]**（R25 `bfcb0c29`/回填 `78a162c4`；verify `55b2040d`；independent P32c `80b1e129`；X1–X7 改拒；Z3/Z4 保守 FP→R26+；P31 覆盖缺口记录；P31/v45 不变）；**v47 78/CLOSED 62/OPEN 7（P0 3；P2 4；closed 63；P0 40/37）**；R25 收口 25/40=62.5%（门 1059.0s/1856；CI `51937899340` success；borrow 124）；R26 WIP；P32 终稿待 R26–R31；不预判 v48。
+- **D228**：**IR-79 [P0] OPEN**（R26 发现数组元素接收者 FN；R26 保守收口 X1/X2/X5/X6/X7 改拒；X3/X4/Z3/Z4 保守 FP→R27+）；**v48 79/OPEN 8（P0 4；P2 4；closed 63；P0 41/37）**；R26 WIP `31282152` 门运行中；R27–R31 待；P32；不预判 v49。
+
+## D227**IR-78 → CLOSED_BY_REVIEW [P0]**（R25 `bfcb0c29`/回填 `78a162c4`；verify `55b2040d`；independent P32c `80b1e129`；X1–X7 改拒；Z3/Z4 保守 FP→R26+；P31 覆盖缺口记录；P31/v45 不变）；**v47 78/CLOSED 62/OPEN 7（P0 3；P2 4；closed 63；P0 40/37）**；R25 收口 25/40=62.5%（门 1059.0s/1856；CI `51937899340` success；borrow 124）；R26 WIP；P32 终稿待 R26–R31；不预判 v48。
 
 ## v46 变更（D224）：**IR-78 [P0] OPEN**（R24 发现的 Vec 元素接收者 FN；R21–R24 允；Rust 拒；R25 预期修；P31 未覆盖记录）；v46 78/OPEN 8（P0 4；P2 4；closed 62；P0 40/36）；P31/v45 结论不变；不预判 v47。
 
