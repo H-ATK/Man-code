@@ -1,7 +1,7 @@
 # AGENTS.md — 开工须知（AI 规则唯一入口；2026-12-25 瘦身版）
 
 > 许可证：**MITNC-1.0（MIT + NO CLAUDE，SPDX `LicenseRef-MITNC-1.0`）**；source-available，非 OSI/FSF；排除 Anthropic。见 `LICENSE`。
-> **当前阶段（2026-12-26 21:1x）**：**暂停（用户 2026-12-26 21:0x「本轮结束后先暂停」「先暂停」；D233；B8 在 R29 收口后暂停，R30–R40 未开始，恢复需用户明确指令）**；**v49：79/OPEN 7（P0 3：IR-01/02/03；P2 4；closed 64；P0 41/38）**；**IR-78/IR-79 CLOSED；Vec X3/X4 非 FP；array X3/X4 保守 FP→R30+；Z3/Z4 已收口**；**B8 29/40=72.5%（R1–R29 已收口；R29 收口 `00fd1cdf`；门 928.0s/1861；CI `51950369896` success；borrow 129；R30–R40 未开始）**；**P32=B8 R22–R31**（R22–R28 已复核/verify；R28 verify `32a30c62`；R29 待 P32c；R30–R31 待；P32 终稿待齐）；docs 下一批 R28 收口/verify/R29；repair 待命；C+4 冻结/C+5=A；GAP-35 OPEN；无发布/P0 不 waiver/L2；Gate-L 未过；1.0 未完成。**
+> **当前阶段（2026-12-26 21:1x）**：**暂停（D233；用户 2026-12-26 21:0x「本轮结束后先暂停」「先暂停」；B8 在 R29 收口后暂停，R30–R40 未开始，恢复需用户明确指令）**；**v49：79/OPEN 7（P0 3：IR-01/02/03；P2 4；closed 64；P0 41/38）**；**IR-78/IR-79 CLOSED；Vec X3/X4 非 FP；array X3/X4 保守 FP→R30+；Z3/Z4 已收口**；**B8 29/40=72.5%（R1–R29；R29 收口 `00fd1cdf`；门 928.0s/1861；CI `51950369896` success；borrow 129；R30–R40 未开始）**；**P32=B8 R22–R31**（R22–R29 已复核；P32a–P32g；R29 verify 待补；R30–R31 未开始；P32 终稿待恢复）；docs `1c62c5d4`（至 R29 WIP）；暂停后 TEMP 曾见 b9r1-probe（无提交/无进程；不视为启动 B9/R30）；repair 待命；C+4 冻结/C+5=A；GAP-35 OPEN；无发布/P0 不 waiver/L2；Gate-L 未过；1.0 未完成。**
 > **决策全文在 `设计文档/19`；历史/长报告在 19/台账/`docs/l9.5`/git；旧版归档 `Man大文件\token-slim-2026-12-25\`。本文件只留规则/当前阶段。**
 
 
@@ -27,6 +27,7 @@
 - **D196**：按用户「按你推荐来」：**Ethernet/WiFi/蓝牙列入 1.0 Must（有限 HCL；Ethernet 先、WiFi/蓝牙后；芯片清单 Lead 提案，用户 2026-12-25「先这样」按提案先行）**；**2D Canvas/软件基线必做、GPU U4 可选、60fps 不承诺所有硬件**；BOMB 新增 BOMB-DRV5/BOMB-UI8、SYS2 网络；设计章 Pure 26/27 v0.1（`7ceef88`/`576576b`；未实现/未冻结；评审/冻结待安排）；其他 AI 已由 D197 恢复；不新增 Gate；不宣称已实现。
 - **D195**：设计先行——驱动/连接与渲染/动画/视效**先设计冻结契约/接口/验收，再实现**；清单 `docs/l9.5/pure-design-freeze-drivers-render-2026-12-25.md`；不实现/不宣称已支持；**1.0/BOMB 范围已由 D196 确认**；其他 AI 已由 D197 恢复；设计 26/27 评审/冻结待安排。
 - **D194**：Pure 日常可用驱动要求——网络/以太网、WiFi、蓝牙必须适配；**D196 已按用户批准纳入 1.0/BOMB（BOMB-DRV5；有限 HCL；Ethernet 先）**；需补驱动路线/芯片支持列表/固件/栈/真机验收；不宣称已支持；驱动库 post-Gate-E；Pure 慢速。
+- **D233**：**暂停（用户 2026-12-26 21:0x「本轮结束后先暂停」「先暂停」）**；B8 在 R29 收口后暂停（R1–R29 已收口 29/40=72.5%；R29 `78d71113`/回填 `00fd1cdf`；门 928.0s/1861；CI `51950369896` success；borrow 129；**R30–R40 未开始；恢复需用户明确指令**）；P32 R22–R29 已复核（P32g `3fc06e4c`）；R29 verify 待补；docs `1c62c5d4`（至 R29 WIP）；暂停后 TEMP 曾见 b9r1-probe（无提交/无进程；不视为 B9/R30）；v49 不变；array X3/X4 FP→R30+；不发布/P0 不 waiver/L2。
 - **D232**：B8 R28 收口（`298aac98`/回填 `ba536795`；门 941.6s/1860；CI `51947287062` success；borrow 128；28/40=70%；R29 WIP）；R28 元素接收者+纯标量/字面量实参（Z3/Z4 FP 收口）；array X3/X4 FP→R29+；Vec X3/X4 非 FP；R28 无新 IR；P32f `8a39e30a`；v49 不变；不预判 v50；不发布/P0 不 waiver/L2。
 - **D231**：B8 R27 收口（`eae13d3c`/回填 `cccdeabd`；门 1110.5s/1859；CI `51944234368` success；borrow 127；27/40=67.5%；R28 WIP）；R27 无新 IR；P32e `b86b0f0f`/verify `ac7b6276`；**X3/X4 区分：Vec X3/X4 非 FP（Rust E0502/E0499）；array X3/X4 FP；Z3/Z4 FP→R28+**；IR-79 不重开；v49 不变；不预判 v50；不发布/P0 不 waiver/L2。
 - **D230**：**IR-79 → CLOSED_BY_REVIEW [P0]**（R26 `31282152` 保守收口；verify `28220d81`；independent P32d `4bafb40d`；X1/X2/X5/X6/X7 改拒；X3/X4/Z3/Z4 保守 FP→R27+）；**v49 79/CLOSED 63/OPEN 7（P0 3；P2 4；closed 64；P0 41/38）**；A10 更正（R25/R26 均允；实际变化 A1–A4/A10b）；B8 26/40；R27 WIP；P32 终稿待 R27–R31；不预判 v50；不发布/P0 不 waiver/L2。
