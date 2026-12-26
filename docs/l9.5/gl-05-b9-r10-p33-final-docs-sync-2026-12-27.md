@@ -1,5 +1,7 @@
 # GL-05 文档同步：B9-R10 收口（B9 10/40；无关根实参 G1/G4/G5/G8b/G9b/G10/G11；NLL 死亡根→R11+）；P33 终稿 verify 10/10 PASS（P33j 待）；B9-R11 WIP（task-98；2026-12-27；不预判 v56）
 
+> **D253 更新**：P33（B9 R1–R10）收口归档 10/10 PASS（D253 `1b93fa2d`；verify `6a0d9dcd`；independent P33j/终稿 `965e2fb8`）；无 B9 遗留 OPEN P0；残留 NLL 死亡借用根→R11+；P34=B9 R11–R20 启动；B9 10/40；B9-R11 WIP；见 `gl-05-p33-closure-b9-r11-docs-sync-2026-12-27.md`；下文本节保留 D252 时点。
+>
 > 角色：并行 AI-1 `docs-delivery`（task-98）｜范围：只 docs（manual/README/HTML 引用、`docs/l9.5/gl-05/06/07*`、`docs/l7/dogfood-*`）；**未改教程/桌面 HTML（Lead 定稿 v0.3.2）、B9-R11+ WIP、verify-b7、C+4/C+3/C+2**；未改设计规范正文/status/核心/CI/C+4 归档；未跑 cargo/check/QEMU/VM；不发布；P0 不 waiver；L2；不代签。触发：D252 `d7bf56b4`；B9-R10 `9131995e`/回填 `50c6e1aa`；verify `6a0d9dcd`；`b9-r10-unrelated-root-args-2026-12-27.md`；`verify-b9-p33-final-2026-12-27.md`；B9 台账 `mainline-40-rounds-2026-12-26-b9.md`；Lead task-98。**B9-R11 WIP（不写结果）；R12–R40 待；P33j 待（终稿独立复核）**：不写 B9 R11+ 结果/v56；提交前报窗口。
 
 ## 1. B9-R10 收口（B9 10/40）/ P33 终稿 / P33j / B9-R11 WIP
