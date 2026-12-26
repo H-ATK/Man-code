@@ -6947,3 +6947,89 @@ fn loop_body_field_ref_read_fp_closed() {
     acc("b9r3_for_range_bin_offset_allowed", &mk("    let mut s: i64 = 0i64\n    for i in 0i64..(w.r.b + p.b) {\n        s += i\n    }\n    return s\n"));
     acc("b9r3_match_arms_roots_allowed", &mk("    let x: i64 = match w.r.b {\n        0i64 => p.b\n        _ => p.a\n    }\n    return x\n"));
 }
+
+// ---------------------------------------------------------------- B9-R4：经 `&mut` 引用字段赋值（`w.r.a = 9`/`+=`）不再要求 `let mut w`（FP 修复；R21 S4 报告更正）
+/// B9-R4（B9 第四轮；基线 B9-R3 `b127669d`；rustc 1.100.1 对照）：`w: W { r: &mut Pair, s: &mut Pair }` 不可变绑定；
+/// 经 `&mut` 字段写 referent——`w.r.a = 9`、`w.r.a += 1`、循环内 `w.r.a = 9`、`a[0].r.a = 9`（`a: [W;1]` 不可变）、
+/// `o.w.r.a = 9`（`o: O { w: W }` 不可变）、`v[0].r.a = 9`（`mut v`）、`(*w.r).a = 9`、`w.r.bump(1)`——Rust 均允
+/// （写的是 referent，不要求容器 `let mut`；数组下标是 place，不要求 mut a）；旧 `place_mutability` 对
+/// `Field`/`Index` 只递归 base → `w` 不可变 → 误报「这个变量没有用 `let mut` 声明」→ 拒（FP；**R21 报告 §4 S4
+/// 「`let mut w` 与否均可」与实现不符，B9-R4 更正并修复**）。
+/// 修（`crates/l-hir/src/check.rs`）：`place_mutability` 的 `Field`/`Index` 分支——base 类型为 `&mut T` 且
+/// `behind_shared(base)` 为假 → `Yes`；`&T` base → `No("不能通过 &T 写")`；其余递归；新增 `behind_shared`
+/// （Local 共享引用 / Field 递归+base 共享 / Deref 同理 / Index 递归+base 共享或 Vec；数组下标不视为屏障）。
+/// 保持拒（rustc 拒）：B1 `s: &W; s.r.a = 9`（E0594；`不能通过 &T 写`）；B2 `w.r = &mut q`（不可变 w；E0594）；
+/// C2 `a[0].r = &mut q`（不可变 a；E0594）；E1 `x = 1`（不可变局部）、`g()` 通过 `&T` 写等既有规则不变。
+/// 边界：仅 `&mut` 引用字段/自动解引用的写；`&T`/共享引用之后仍拒；`&mut` 局部保持；raw ptr/Box 既有逻辑不变；
+/// array X3/X4 仍 FP→B9-R5+；Vec X3/X4 非 FP；IR-80 CLOSED_BY_REVIEW（不重开）。
+#[test]
+fn ref_field_assign_mut_allowed() {
+    let rej = |name: &str, src: &str| {
+        let s = format!("{HEADER}\n{src}");
+        let (ok, err) = check(name, &s);
+        assert!(!ok, "[{name}] 应被拒绝：\n{s}");
+        assert!(
+            err.contains("E-ASSIGN-IMMUTABLE") || err.contains("E-BORROW-CONFLICT"),
+            "[{name}] 应含 E-ASSIGN-IMMUTABLE/E-BORROW-CONFLICT：{err}"
+        );
+    };
+    let acc = |name: &str, src: &str| {
+        let s = format!("{HEADER}\n{src}");
+        let (ok, err) = check(name, &s);
+        assert!(ok, "[{name}] 不应被拒绝：{err}\n{s}");
+    };
+    let st = "struct P94 {\n    a: i64,\n    b: i64\n}\nimpl P94 {\n    fn bump(&mut self, k: i64) i64 {\n        self.a += k\n        return self.a\n    }\n}\nstruct W94 {\n    r: &mut P94,\n    s: &mut P94\n}\nstruct O94 {\n    w: W94\n}\n";
+    let mk = |body: &str| {
+        format!("{st}fn main() i64 {{\n    let mut p: P94 = P94(1i64, 2i64)\n    let mut q: P94 = P94(3i64, 4i64)\n    let w: W94 = W94(&mut p, &mut q)\n{body}}}\n")
+    };
+    let mka = |body: &str| {
+        format!("{st}fn main() i64 {{\n    let mut p: P94 = P94(1i64, 2i64)\n    let mut q: P94 = P94(3i64, 4i64)\n    let a: [W94; 1] = [W94(&mut p, &mut q)]\n{body}}}\n")
+    };
+    let mkv = |body: &str| {
+        format!("{st}fn main() i64 {{\n    let mut p: P94 = P94(1i64, 2i64)\n    let mut q: P94 = P94(3i64, 4i64)\n    let mut v: Vec<W94> = vec_new()\n    vec_push(v, W94(&mut p, &mut q))\n{body}}}\n")
+    };
+    // 允：A1；A2；A3；A4；A5；A6；B3；B5；B6；B8；B10
+    acc(
+        "b9r4_assign_through_mut_field_allowed",
+        &mk("    w.r.a = 9i64\n    return w.r.b\n"),
+    );
+    acc("b9r4_assign_through_mut_field_in_loop_allowed", &mk("    let mut s: i64 = 0i64\n    for i in 0i64..3i64 {\n        w.r.a = 9i64\n        s += i\n    }\n    return s + w.r.b\n"));
+    acc(
+        "b9r4_compound_assign_through_mut_field_allowed",
+        &mk("    w.r.a += 1i64\n    return w.r.b\n"),
+    );
+    acc("b9r4_compound_assign_in_loop_allowed", &mk("    let mut s: i64 = 0i64\n    for i in 0i64..3i64 {\n        w.r.a += 1i64\n        s += i\n    }\n    return s + w.r.b\n"));
+    acc(
+        "b9r4_explicit_deref_assign_allowed",
+        &mk("    (*w.r).a = 9i64\n    return w.r.b\n"),
+    );
+    acc(
+        "b9r4_array_elem_mut_field_assign_allowed",
+        &mka("    a[0].r.a = 9i64\n    return a[0].r.b\n"),
+    );
+    acc(
+        "b9r4_vec_elem_mut_field_assign_allowed",
+        &mkv("    v[0].r.a = 9i64\n    return v[0].r.b\n"),
+    );
+    acc(
+        "b9r4_nested_struct_mut_field_assign_allowed",
+        &mk("    let o: O94 = O94(w)\n    o.w.r.a = 9i64\n    return o.w.r.b\n"),
+    );
+    acc(
+        "b9r4_method_on_mut_field_still_allowed",
+        &mk("    let z: i64 = w.r.bump(1i64)\n    return z\n"),
+    );
+    // 拒：B1；B2；C2
+    rej(
+        "b9r4_shared_ref_field_assign_rejected",
+        &mk("    let s: &W94 = &w\n    s.r.a = 9i64\n    return s.r.b\n"),
+    );
+    rej(
+        "b9r4_ref_field_reassign_immutable_rejected",
+        &mk("    w.r = &mut q\n    return w.r.b\n"),
+    );
+    rej(
+        "b9r4_array_ref_field_reassign_immutable_rejected",
+        &mka("    a[0].r = &mut q\n    return a[0].r.b\n"),
+    );
+}

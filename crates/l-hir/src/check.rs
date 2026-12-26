@@ -8144,6 +8144,46 @@ impl Checker<'_> {
         *first = node;
     }
 
+    /// B9-R4：表达式是否位于**共享引用**之后（`s: &W` → `s.r.a` 不可写，Rust E0594；`w: W`/`r: &mut W`
+    /// → `w.r.a` 可写）。用于 `&mut` 引用字段自动解引用的写权限判定：`w.r.a = 9` 只需可读 `w.r`（&mut 字段），
+    /// 不要求 `let mut w`；`s.r.a = 9`（s: &W）仍拒。`Index` 保守视为共享屏障（`v[0].r.a` 仍要求 mut v）。
+    fn behind_shared(&self, expr: &HirExpr) -> bool {
+        match &expr.kind {
+            HirExprKind::Local(_) => matches!(
+                expr.ty.map(|t| self.types.data(t)),
+                Some(TyData::Ref { mutable: false, .. })
+            ),
+            HirExprKind::Field { base, .. } => {
+                self.behind_shared(base)
+                    || matches!(
+                        base.ty.map(|t| self.types.data(t)),
+                        Some(TyData::Ref { mutable: false, .. })
+                    )
+            }
+            HirExprKind::Unary {
+                op: UnOp::Deref,
+                expr: inner,
+            } => {
+                self.behind_shared(inner)
+                    || matches!(
+                        inner.ty.map(|t| self.types.data(t)),
+                        Some(TyData::Ref { mutable: false, .. })
+                    )
+            }
+            // B9-R4：数组下标是 place 访问（不要求 mut 数组）→ `a[0].r.a = 9` 可写（Rust 允）；Vec 下标共享访问
+            // 视为屏障（`v[0].r.a` 仍要求 mut v 并经 IndexMut；`&Vec`/`&mut Vec` 依 base 判定）。
+            HirExprKind::Index { base, .. } => {
+                self.behind_shared(base)
+                    || matches!(
+                        base.ty.map(|t| self.types.data(t)),
+                        Some(TyData::Ref { mutable: false, .. })
+                    )
+                    || matches!(base.ty.map(|t| self.types.data(t)), Some(TyData::Vec(_)))
+            }
+            _ => false,
+        }
+    }
+
     fn place_mutability(&self, expr: &HirExpr) -> PlaceMut {
         match &expr.kind {
             HirExprKind::Local(id) => {
@@ -8209,6 +8249,19 @@ impl Checker<'_> {
             },
 
             HirExprKind::Field { base, .. } | HirExprKind::Index { base, .. } => {
+                // B9-R4：`w.r.a = 9`/`w.r.a += 1`（w: W，字段 r: &mut Pair）——自动经 `&mut` 字段写；只需可读 `w.r`
+                //（`w` 不必 `let mut`；Rust 允）；`s.r.a = 9`（s: &W）在共享引用之后 → 仍拒（Rust E0594）。
+                if let Some(bt) = base.ty.map(|t| self.types.data(t)) {
+                    match bt {
+                        TyData::Ref { mutable: true, .. } if !self.behind_shared(base) => {
+                            return PlaceMut::Yes;
+                        }
+                        TyData::Ref { mutable: false, .. } => {
+                            return PlaceMut::No("不能通过 `&T` 写".to_string());
+                        }
+                        _ => {}
+                    }
+                }
                 self.place_mutability(base)
             }
 

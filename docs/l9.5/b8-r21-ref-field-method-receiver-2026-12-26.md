@@ -1,5 +1,8 @@
 # B8-R21（`&mut` 引用字段的方法接收者自动重借用——**lowering 修复 FP；不新增 P0/IR**）——2026-12-26
 
+> **Lead correction（B9-R4，2026-12-26）**：§4 S4「`w.r.a = 9`（`let mut w` 与否均可）」不实——B8-R21–B9-R3 实现要求 `let mut w`（不可变 w 报 `这个变量没有用 let mut 声明`；FP）；**B9-R4 已修复**（`place_mutability` Field/Index + `behind_shared`；现 `let mut w` 与否均可；s: &W 的 `s.r.a = 9` 仍拒）；见 `b9-r4-ref-field-assign-mut-2026-12-26.md`/P-256。
+
+
 > **状态**：实现/测试完成；门/CI 回填 §5；**D216 暂停令（用户 2026-12-26 16:16「让所有ai本轮结束后先暂停」）**：**B8 R21 收尾/回填后暂停；R22–R40 不启动**；**B8 R1–R20 已收口；R21 本轮收口 → 21/40**；B7 归档 29/40；P30 R24–R29 复核/verify 收尾后暂停；docs WIP 不提交；恢复需用户明确指令；**v43 67/OPEN 7（P0 3：IR-01/02/03；P2 4：IR-28/29/35/38）；closed 52（51+CWL 1）；FIXED 4/PARTIAL 4；P0 29/26 闭**；**IR-63..67 CLOSED_BY_REVIEW（P29 `bfd6d234`；D212/D214）**；**IR-68（R24）/IR-69（R25）/IR-70（R26）/IR-71（R27）/IR-72（R28）/IR-73（B8-R1）/IR-74（B8-R2）/IR-75（B8-R3）/IR-76（B8-R4）/IR-77（B8-R5）候选**；**R6–R9 为边界收口（FP 修复）；R10 为 R27/R1 边界收口（FN 修复）；R11 为 R8 边界收口（FP 修复）；R12 为 R8/R24 边界收口（FN+FP 修复）；R13–R15 为 R27 边界收口（FP 修复）；R16–R18 为 R13 边界收口（FP+FN/FP 修复）；R19–R20 为赋值求值序边界收口（FP 修复）；R21 为 `&mut` 引用字段方法接收者边界收口（lowering 修复 FP；均不新增 P0/IR）；`0215873d` 提交/门 859.8s/1852/CI `51921479878` success/回填；B8-R21 未 clean/未独立复核**；D178 C+4 冻结/暂不做 C+5；B7-R1..R29/B8-R1..R21 不进 C+4；**D179/D180**；无发布；P0 不 waiver；L2；Gate-L 未过；1.0 未完成。**范围**：`crates/l-mir/src/lower.rs` + `crates/lanc/tests/borrow_soundness.rs`；测试 **1851→1852**；`borrow_soundness` 119→**120**；`checks` 406 不变；诊断码 102。
 
 ## 1. 背景/缺陷（B8-R21；B8-R20 `cb156138` 代码；rustc 1.100.1 对照）
