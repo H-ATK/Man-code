@@ -2,6 +2,8 @@
 
 > **D236 更新**：B9-R1 复核/verify 通过（P33a `b0933123`/verify `680605c7`；44/44；Rust 22=8 拒+14 允；S4/S5/S6 修；S7+array X3/X4→B9-R2+；无新 IR）；B8/P32 归档收尾完成（task-90 `91d2d834`/task-91 `f1df908c`；R29 verify 完成；P32 最终 R22–R29 已独立 verify；R30–R31 未跑）；B9 1/40；B9-R2 WIP；P33 R2–R10 待；v49 不变；不预判 v50。
 >
+> **D237 更新**：B9-R2 收口（B9 2/40；P33b `36116c04`）；S7 已收口；array X3/X4→B9-R3+；B9-R3 WIP；P33 进度（R1 复核/verify；R2 复核；R2 verify 待）；见 `gl-05-b9-r2-p33b-b9-r3-wip-docs-sync-2026-12-26.md`；下文本节保留 D233–D236 时点。
+>
 > 角色：并行 AI-1 `docs-delivery`（task-94）｜范围：只 docs（manual/README/HTML 引用、`docs/l9.5/gl-05/06/07*`、`docs/l7/dogfood-*`）；**未改教程/桌面 HTML（Lead 定稿 v0.3.2）、B9-R2+ WIP、verify-b7、C+4/C+3/C+2**；未改设计规范正文/status/核心/CI/C+4 归档；未跑 cargo/check/QEMU/VM；不发布；P0 不 waiver；L2；不代签。触发：D233 暂停（用户 21:0x）；D234 `43863e5b`（用户 21:1x 重启 40 轮）；D235 `0ee09e58`（用户 21:55「恢复」）；R29 `78d71113`/回填 `00fd1cdf`；B9-R1 `f2b1c0c0`/回填 `ed41b771`；P32g `3fc06e4c`；独立 P32 暂停注记 `0b2e94d0`；`docs/l9.5/mainline-40-rounds-2026-12-26-b9.md`；`b9-r1-*`；`b8-r29-*`；Lead。**B9-R2 WIP（不写结果）；B9-R3–R40 待；B8 R30–R40 未跑**：不写 B9 R2+ 结果/v50/array X3/X4 已修；提交前报窗口。
 
 ## 1. B8 归档 29/40 / R29 收口 / P32 归档（R22–R29；R30–R31 未跑；R29 verify `f1df908c`）
