@@ -1,5 +1,7 @@
 # GL-05 文档同步：IR-80 → CLOSED_BY_REVIEW；v51 80/OPEN 7（closed 65；P0 42/39）；B9-R3 收口（B9 3/40）；array X3/X4→B9-R5+；B9-R4 WIP；P33 R1–R3 复核/verify（task-95；2026-12-26 23:2x；不预判 v52）
 
+> **D240 更新**：B9-R4 收口（B9 4/40；`14d14947`；门 825.4s/1865；CI `51967012510` success；borrow 133）；P33d `f2c34043`/verify `67f53b0e`（38/38；B3/B6 R3 已允）；array X3/X4→B9-R5+；B9-R5 WIP；v51 保持；见 `gl-05-b9-r4-closed-r5-wip-docs-sync-2026-12-26.md`；下文本节保留 D239 时点。
+>
 > 角色：并行 AI-1 `docs-delivery`（task-95）｜范围：只 docs（manual/README/HTML 引用、`docs/l9.5/gl-05/06/07*`、`docs/l7/dogfood-*`）；**未改教程/桌面 HTML（Lead 定稿 v0.3.2）、B9-R4+ WIP、verify-b7、C+4/C+3/C+2**；未改设计规范正文/status/核心/CI/C+4 归档；未跑 cargo/check/QEMU/VM；不发布；P0 不 waiver；L2；不代签。触发：D239 `02071689`；`d49d821b`/`6a9bebe5`；verify `6c31c0c9`；independent P33c `b1ff8601`；B9-R3 `b127669d`/回填 `1c54e2e1`；B9-R4 `22bf0702`；`ir-80-r3-loop-backedge-ref-root-fn-2026-12-26.md`；`independent-review-p33c-b9-r3-ir80-2026-12-26.md`；`b9-r4-ref-field-assign-mut-2026-12-26.md`；Lead task-95。**B9-R4 WIP（不写结果）；R5–R40 待；P33 未收口**：不写 B9 R4+ 结果/v52；提交前报窗口。
 
 ## 1. IR-80 → CLOSED_BY_REVIEW / v51（D239）

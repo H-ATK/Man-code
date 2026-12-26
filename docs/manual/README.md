@@ -1,6 +1,6 @@
 # Man 语言参考手册（GL-05 骨架）
 
-> 状态：🟡 **v0.4.15 草稿（2026-12-26；D238–D239：**B9-R3 收口** `b127669d`/回填 `1c54e2e1`（门 862.9s/1864/0/6/146+QEMU 8/8；CI `51964280244` success；borrow 132；循环回边字段引用读+根 FN；`loop_uses_any` 保守收口；M4/N4/N8/P1/P2/P3/P4 旧允→拒；N2/N7/M3/N9/P5/M1 保持允；N3/N5/N6 保持拒；**B9 3/40=7.5%**）；**IR-80 → CLOSED_BY_REVIEW [P0]**（D239；R3 保守收口；verify `6c31c0c9`；independent P33c `b1ff8601`；IR-78/IR-79 保持 CLOSED_BY_REVIEW；**array X3/X4 仍 FP→B9-R5+**（B9-R4 内容=引用字段赋值 FP；R4 WIP 不写结果）；Vec X3/X4 非 FP）；**v51：80 findings / CLOSED_BY_REVIEW 64 / CWL 1 / FIXED 4 / PARTIAL 4 / OPEN 7（P0 3：IR-01/02/03；P2 4：IR-28/29/35/38；P1 0）；closed 65（64+CWL 1）；P0 42/39 闭**（计数更正 `6a9bebe5`：closed_total 65）；**B9-R4 WIP `22bf0702`（不写结果）；R5–R40 待**；**P33=B9 R1–R10（R1–R3 复核/verify 完成；R4–R10 待）**；**不预判 v52**；**B8 归档 29/40（R30–R40 未跑）；P32 归档完成（R22–R29；R29 verify `f1df908c`；task-90/91 完成）**；**task-89 独立 verify 通过（`d89db2aa`）；GAP-35 仍 OPEN**（真实 portable zip 仍 12-22 旧构建未重打；clean-env ENV_BLOCKED；编辑器未验；D180 语言侧 `1f793719` 保留；不写已支持/已验收/已关闭）；**教程 v0.3.2（Lead `76e09be5`；旧 v0.3.0/v0.3.1 作废；本批不改教程/桌面 HTML）**；HTML **254,082/`6f814e0a…`**@16:32:30；归档 27；`-v032`：示例 34/34、完整块 11/11、片段清单 39（模板 28/28）；P30/v44、P31/v45、D224/v46、D227/v47、D228/v48、D230/v49、D238/v50 保留；B7 归档 29/40；B8 归档 29/40；D180 语言侧 `1f793719` 已实现（D209）；task-63 `202c1efe`/`db5c04d3` 干净树六套 PASS（自复验非独立）；clean VM/编辑器/独立复核未完成；GAP-35 OPEN；不写已验收/已支持/已发布；D207/D206/D202/D201/D200/D199/task-62；D193–D198/设计 26/27（未实现/未冻结）；C+4 冻结/DEFERRED（含旧 IR-43/45/46/47；不含 R23–R28/B7 R1–R29；C+5=A）；D185/D186、D183/D184r、D179/D180 保留；IR-48..62 CLOSED；GAP-03/GL-11c/GAP-07/25 仍 OPEN；B7/B8/B9 轮次≠GAP-03/Gate-L 完成；无发布/P0 不 waiver/L2；不代签**。
+> 状态：🟡 **v0.4.21 草稿（2026-12-27；D243–D246：**IR-81 → CLOSED_BY_REVIEW [P0]**（D243；B9-R5 `8275f102`/回填 `33bed442`；verify `33b3cd11`；P33e `a9aada7b`；门 791.0s/1866；CI `51969817624` success；borrow 134；**B9 5/40**；**v53 81/OPEN 7；closed 66；P0 43/40**）；**B9-R6 收口** `0ca19b69`/回填 `25e428a3`（门 810.9s/1867/0/6/146+QEMU 8/8；CI `51972248274` success；borrow 135；经共享引用字段显式 `&mut *s.r`/`*s.r = …` FN；`deref_behind_shared` 保守收口；H1/H2/H3/H5/H11/I6 R5 允→R6 拒；I2 R5 已拒更正；verify `bdf438a5` 48/48；P33f `9376e426`（复核通过；IR-82 候选确认）；**B7 66 一个 reject→reject 诊断变化（E-BORROW-CONFLICT→E-ASSIGN-IMMUTABLE；分类不变）**；**B9 6/40=15%**）；**IR-82 → CLOSED_BY_REVIEW [P0]**（D246；R6 保守收口；verify `bdf438a5`；P33f `9376e426`；H1/H2/H3/H5/H11/I6 改拒；I2 更正；IR-78/IR-79/IR-80/IR-81 保持 CLOSED_BY_REVIEW）；**v55：82 findings / CLOSED_BY_REVIEW 66 / CWL 1 / FIXED 4 / PARTIAL 4 / OPEN 7（P0 3：IR-01/02/03；P2 4：IR-28/29/35/38；P1 0）；closed 67（66+CWL 1）；P0 44/41 闭**；**B9-R7 WIP（不写结果）；R8–R40 待**；**array X3/X4 仍 FP→B9-R7+**；Vec X3/X4 非 FP；**P33=B9 R1–R10（R1–R6 复核/verify 完成；R7–R10 待）**；**不预判 v56**；**B8 归档 29/40（R30–R40 未跑）；P32 归档完成（R22–R29；R29 verify `f1df908c`；task-90/91 完成）**；**task-89 独立 verify 通过（`d89db2aa`）；GAP-35 仍 OPEN**（真实 portable zip 仍 12-22 旧构建未重打；clean-env ENV_BLOCKED；编辑器未验；D180 语言侧 `1f793719` 保留；不写已支持/已验收/已关闭）；**教程 v0.3.2（Lead `76e09be5`；旧 v0.3.0/v0.3.1 作废；本批不改教程/桌面 HTML）**；HTML **254,082/`6f814e0a…`**@16:32:30；归档 27；`-v032`：示例 34/34、完整块 11/11、片段清单 39（模板 28/28）；P30/v44、P31/v45、D224/v46、D227/v47、D228/v48、D230/v49、D238/v50、D239/v51、D242/v52、D243/v53、D244/v54 保留；B7 归档 29/40；B8 归档 29/40；D180 语言侧 `1f793719` 已实现（D209）；task-63 `202c1efe`/`db5c04d3` 干净树六套 PASS（自复验非独立）；clean VM/编辑器/独立复核未完成；GAP-35 OPEN；不写已验收/已支持/已发布；D207/D206/D202/D201/D200/D199/task-62；D193–D198/设计 26/27（未实现/未冻结）；C+4 冻结/DEFERRED（含旧 IR-43/45/46/47；不含 R23–R28/B7 R1–R29；C+5=A）；D185/D186、D183/D184r、D179/D180 保留；IR-48..62 CLOSED；GAP-03/GL-11c/GAP-07/25 仍 OPEN；B7/B8/B9 轮次≠GAP-03/Gate-L 完成；无发布/P0 不 waiver/L2；不代签**。
 > 用途：语言环出口的**用户文档**，不是设计规范；设计冲突以 `Man语言开发\设计文档/` 为准。
 > 纪律：Gate-L 未过，不写编辑器实现；**D183：当前主攻 = 语言设计清单 + 编辑器开发清单；Pure 不永久移除、保留 1.0/BOMB、慢速开发（低优先级；Gate-L→Gate-E→Gate-S 不变；Gate-S 前不写实现）**；**D185/D186：白帽/安全工具为 Pure 可选组件（默认不装；不做独立白帽 OS）；用户选 A：不列入 1.0/BOMB、不阻塞；白帽工具待 Pure 系统开发时再写；当前未设计/未实施**；本手册先定章节与验收。
 >
@@ -894,7 +894,7 @@
 - **保留**：D215–D238、B7/B8 归档 29/40、R24–R29 收口、IR-78/IR-79 CLOSED、IR-80 OPEN、v47/v48/v49 保留、task-63、D180 语言侧 `1f793719` 已实现、C+4 冻结/DEFERRED（含旧 IR-43/45/46/47；不含 R23–R28/B7 R1–R29；C+5=A）、D185/D186、D193–D198/设计 26/27（未实现/未冻结）；不发布/P0 不 waiver/L2；不代签。
 - **不写**：IR-80 已修/已关闭/已复核；B9 R3+ 结果（B9-R3 WIP 未审；R4–R40 待；P33 未收口）；array X3/X4 已修；v51；B8 R30–R40 结果（未跑）；B9 收口/clean；C+5/发布；P0 waiver；B7/B8/B9 轮次=Gate-L/1.0；更新已验收/已支持/已发布（语言侧 `1f793719` 已实现仅按 D209）；GAP-35 已关闭/已支持/已验收；C+4 已验收/已发布；29/29；GAP-03 关闭；设计 26/27 已冻结；D196 芯片已确认。
 
-## 38. 2026-12-26 D239：IR-80 → CLOSED_BY_REVIEW；v51 80/OPEN 7（closed 65；P0 42/39）；B9-R3 收口（B9 3/40）；array X3/X4→B9-R5+；B9-R4 WIP；P33 R1–R3 复核/verify；不预判 v52
+## 38. 2026-12-26 D239：IR-80 → CLOSED_BY_REVIEW；v51 80/OPEN 7（closed 65；P0 42/39）；B9-R3 收口（B9 3/40）；array X3/X4→B9-R5+；B9-R4 WIP；P33 R1–R3 复核/verify；不预判 v52（D239 时点；**D240/R4 收口见 §39**）
 
 > 触发：D239 `02071689`；`d49d821b`/`6a9bebe5`；verify `6c31c0c9`；independent P33c `b1ff8601`；B9-R3 `b127669d`/回填 `1c54e2e1`；B9-R4 `22bf0702`；`ir-80-r3-loop-backedge-ref-root-fn-2026-12-26.md`；`independent-review-p33c-b9-r3-ir80-2026-12-26.md`；`b9-r4-ref-field-assign-mut-2026-12-26.md`；Lead task-95。只改 docs 范围；**不改教程/桌面 HTML（Lead 定稿 v0.3.2）、B9-R4+ WIP、verify-b7、C+4/C+3/C+2**；未跑 cargo/check/QEMU/VM；不发布；P0 不 waiver；L2；不代签。**B9-R4 WIP（不写结果）；R5–R40 待；P33 未收口**：不写 IR-80 已修/已关闭（已收口）之外的 R4+ 结果/v52；提交前报窗口。
 
@@ -913,3 +913,83 @@
 - **教程 v0.3.2（Lead `76e09be5`；本批不改教程/桌面 HTML）**：`@` 仅 3.2–3.3/FAQ/附录；普通示例无 `#[panic_handler]` 开头（附录 H；裸机保留）；旧 v0.3.0/v0.3.1 作废；**HTML 254,082 B / `6f814e0a79f6950d4202dc5ae67235a7a65494a32fbc63009d7d47262d43a4c5` @16:32:30**；归档 `Man语言-零基础教程-2026-12-26-v032-254082.html`；**27 份 + 27/27 MATCH**；`-v032`：示例 34/34、完整块 11/11、片段清单 39（模板 28/28）。
 - **保留**：D215–D239、B7/B8 归档 29/40、R24–R29 收口、IR-78/IR-79/IR-80 CLOSED、v47/v48/v49/v50 保留、task-63、D180 语言侧 `1f793719` 已实现、C+4 冻结/DEFERRED（含旧 IR-43/45/46/47；不含 R23–R28/B7 R1–R29；C+5=A）、D185/D186、D193–D198/设计 26/27（未实现/未冻结）；不发布/P0 不 waiver/L2；不代签。
 - **不写**：B9 R4+ 结果（B9-R4 WIP 未审；R5–R40 待；P33 未收口）；array X3/X4 已修；v52；B8 R30–R40 结果（未跑）；B9 收口/clean；C+5/发布；P0 waiver；B7/B8/B9 轮次=Gate-L/1.0；更新已验收/已支持/已发布（语言侧 `1f793719` 已实现仅按 D209）；GAP-35 已关闭/已支持/已验收；C+4 已验收/已发布；29/29；GAP-03 关闭；设计 26/27 已冻结；D196 芯片已确认。
+
+## 39. 2026-12-26 D240–D241：B9-R4 收口（B9 4/40；R21 S4 更正）；P33d/verify（38/38；B3/B6 更正；诚实边界）；array X3/X4→B9-R5+；B9-R5 WIP；v51 保持；不预判 v52（D240–D241 时点；**D242/IR-81/v52 见 §40**）
+
+> 触发：D240；B9-R4 `22bf0702`/回填 `14d14947`；B9 台账 `docs/l9.5/mainline-40-rounds-2026-12-26-b9.md`；`b9-r4-ref-field-assign-mut-2026-12-26.md`；Lead task-96。只改 docs 范围；**不改教程/桌面 HTML（Lead 定稿 v0.3.2）、B9-R5+ WIP、verify-b7、C+4/C+3/C+2**；未跑 cargo/check/QEMU/VM；不发布；P0 不 waiver；L2；不代签。**B9-R5 WIP（不写结果）；R6–R40 待；P33 未收口**：不写 B9 R5+ 结果/v52；提交前报窗口。
+
+### 39.1 B9-R4 收口（B9 4/40）/ B9-R5 WIP / P33 / v51
+
+- **B9-R4 收口（B9 4/40=10%）**：`22bf0702`/回填 `14d14947`；门 **825.4s/1865/0/6/146+QEMU 8/8**；CI **`51967012510` success**；borrow 132→**133**；测试 1865；R-12 11/11；B9-R4=经 `&mut` 引用字段赋值 `w.r.a=9`/`+=` 不再要求 `let mut w`（FP 修复；**R21 S4 报告更正**；`l-hir check.rs` `behind_shared`+Field/Index mutability）：A1–A6/B3/B5/B6/B8/B10 允；B1/B2/C2 拒；**R4 无其它新 P0；无新 IR**；**array X3/X4 仍 FP→B9-R5+**；Vec X3/X4 非 FP；B9-R5 WIP；R6–R40 待；B7 归档 29/40。
+- **B9-R5 WIP（不写结果）**：R5 构建中；**未收口/未复核；不写 R5 结果/门/CI/回填/borrow/测试**；B9 4/40；R6–R40 待；array X3/X4 仍 FP→B9-R5+。
+- **P33 = B9 R1–R10**：R1 复核/verify（P33a `b0933123`/verify `680605c7`；44/44；Rust 22=8 拒+14 允）；R2 复核/verify（P33b `36116c04`；verify `6c31c0c9`：32/32；Rust 16=5 拒+11 允）；R3 复核/verify（P33c `b1ff8601`；verify `6c31c0c9`：38/38；Rust 19=12 拒+7 允）；**R4 复核/verify（P33d `f2c34043`；verify `67f53b0e`：38/38；**P33d 诚实边界：独立全量 B8/B9 gate 探针重扫未完成（不作 0 diff 声明）；0 diff 由 verify `67f53b0e` 覆盖**；**A1–A4/B5/B8 R3 拒→R4 允（6 FP 修；R21 S4 更正）**；B3/B6 R3 已允（R4 报告行过宽；verify 观察）；B10/A5/S7 允；B1/B2/C2/E1 拒（E-ASSIGN-IMMUTABLE；Rust E0594/E0384）；array X3/X4→R5+；Vec X3/X4 非 FP；M4 拒（IR-80）；Rust 19=6 拒+13 允；R3/R2/R1 探针、B8 171、B7 175 0 diff；B9-R4 无新 IR）**；R5–R10 待；P33 终稿待 R1–R10；**不预判 v52**。
+- **v51 保持**：**80 findings / CLOSED_BY_REVIEW 64 / CWL 1 / FIXED 4 / PARTIAL 4 / OPEN 7（P0 3：IR-01/02/03；P2 4：IR-28/29/35/38；P1 0）；closed 65（64+CWL 1）；P0 42/39 闭**；IR-78/IR-79/IR-80 CLOSED_BY_REVIEW；**不预判 v52**；无 P0 waiver。
+- **B9-R3 收口（保留）**：`b127669d`/回填 `1c54e2e1`；门 862.9s/1864；CI `51964280244` success；borrow 132；IR-80 → CLOSED_BY_REVIEW；array X3/X4→B9-R5+；Vec X3/X4 非 FP。
+
+### 39.2 B8/P32 归档 / task-89 / 教程 / 不写（保留）
+
+- **B8 归档 29/40**：R1–R29 收口；R30–R40 未跑；R29 verify `f1df908c`；P32 归档完成（R22–R29；task-90 `91d2d834`/task-91 `f1df908c` 完成）。
+- **task-89/GAP-35**：verify 通过（`d89db2aa`；157/0、25/0、19/0；旧 F2P 58/99；manual 5/5）；**GAP-35 仍 OPEN**（真实 portable zip 仍 12-22 旧构建未重打；clean-env ENV_BLOCKED；编辑器未验；停进程/单实例/硬杀/磁盘满/4h/4j 未覆盖；Inno/tar/deb/rpm 不在 task-88；D180 语言侧 `1f793719` 保留）；**不写已支持/已验收/已关闭**。
+- **教程 v0.3.2（Lead `76e09be5`；本批不改教程/桌面 HTML）**：`@` 仅 3.2–3.3/FAQ/附录；普通示例无 `#[panic_handler]` 开头（附录 H；裸机保留）；旧 v0.3.0/v0.3.1 作废；**HTML 254,082 B / `6f814e0a79f6950d4202dc5ae67235a7a65494a32fbc63009d7d47262d43a4c5` @16:32:30**；归档 `Man语言-零基础教程-2026-12-26-v032-254082.html`；**27 份 + 27/27 MATCH**；`-v032`：示例 34/34、完整块 11/11、片段清单 39（模板 28/28）。
+- **保留**：D215–D240、B7/B8 归档 29/40、R24–R29 收口、IR-78/IR-79/IR-80 CLOSED、v47/v48/v49/v50 保留、task-63、D180 语言侧 `1f793719` 已实现、C+4 冻结/DEFERRED（含旧 IR-43/45/46/47；不含 R23–R28/B7 R1–R29；C+5=A）、D185/D186、D193–D198/设计 26/27（未实现/未冻结）；不发布/P0 不 waiver/L2；不代签。
+- **不写**：B9 R5+ 结果（B9-R5 WIP 未审；R6–R40 待；P33 未收口）；array X3/X4 已修；v52；B8 R30–R40 结果（未跑）；B9 收口/clean；C+5/发布；P0 waiver；B7/B8/B9 轮次=Gate-L/1.0；更新已验收/已支持/已发布（语言侧 `1f793719` 已实现仅按 D209）；GAP-35 已关闭/已支持/已验收；C+4 已验收/已发布；29/29；GAP-03 关闭；设计 26/27 已冻结；D196 芯片已确认。
+
+## 40. 2026-12-26/27 D242：IR-81 [P0] OPEN / v52 81/OPEN 8；B9-R5 WIP（发现 IR-81）；array X3/X4→B9-R6+；P33；不预判 v53（D242 时点；**D243/IR-81 收口/v53 见 §41**）
+
+> 触发：D242 `d76822aa`；B9-R5 `8275f102`；`ir-81-r5-shared-ref-mut-fn-2026-12-26.md`；B9 台账 `docs/l9.5/mainline-40-rounds-2026-12-26-b9.md`；Lead task-96 更新。只改 docs 范围；**不改教程/桌面 HTML（Lead 定稿 v0.3.2）、B9-R5+ WIP、verify-b7、C+4/C+3/C+2**；未跑 cargo/check/QEMU/VM；不发布；P0 不 waiver；L2；不代签。**B9-R5 WIP（门运行中；不写 R5+ 结果；若收口写 5/40 按实际）；R6–R40 待；P33 未收口**：不写 IR-81 已修/已关闭/v53；提交前报窗口。
+
+### 40.1 IR-81 [P0] OPEN / v52（D242）
+
+- **IR-81 [P0] OPEN（未关闭；不预判 v53）**：B9-R5 发现**经共享引用调 `&mut self`/写 `&mut` 字段 FN**；D1/E1/E3b/F1/F6/E2/E3 在 B9-R4 允（FN）→R5 改拒；Rust E0596/E0594；`behind_shared_ref`/`vec_index_immutable` 保守收口；**R6+ 根解析**；**OPEN/P0；未修复/未关闭**；IR-78/IR-79/IR-80 保持 CLOSED_BY_REVIEW；R5 无其它新 P0（按实际）；记录 `docs/l9.5/ir-81-*`。
+- **v52**：**81 findings / CLOSED_BY_REVIEW 64 / CWL 1 / FIXED 4 / PARTIAL 4 / OPEN 8（P0 4：IR-01/02/03/81；P2 4：IR-28/29/35/38；P1 0）；closed 65（64+CWL 1）；P0 43/39 闭**；IR-48..62 CLOSED；IR-63..80 CLOSED_BY_REVIEW；**IR-81 OPEN**；**不预判 v53**；B7 归档 29/40；B8 归档 29/40；B9 4/40（R5 收口后 5/40 按实际）；P33=B9 R1–R10。
+- **B9-R5 WIP（不写结果）**：`8275f102`；B9-R5=经共享引用调 `&mut self`/写 `&mut` 字段 FN（发现 IR-81；`behind_shared_ref`/`vec_index_immutable` 保守收口）；**门运行中；未收口/未复核**；B9 4/40（收口后 5/40 按实际）；R6–R40 待；**不写 R5 结果/门/CI/回填/borrow/测试**；**array X3/X4 仍 FP→B9-R6+**；Vec X3/X4 非 FP；S7 已收口（R2）。
+- **P33 = B9 R1–R10**：R1 复核/verify（P33a `b0933123`/verify `680605c7`；44/44）；R2 复核/verify（P33b `36116c04`；verify `6c31c0c9`：32/32）；R3 复核/verify（P33c `b1ff8601`；verify `6c31c0c9`：38/38）；R4 复核/verify（P33d `f2c34043`/verify `67f53b0e`：38/38；**诚实边界：独立全量 B8/B9 gate 探针重扫未完成（不作 0 diff 声明）；0 diff 由 verify 覆盖**）；**R5 待（P33e/verify R5 到齐后写；按实际）**；R6–R10 待；P33 终稿待 R1–R10；**不预判 v53**。
+- **B9-R4 收口（保留）**：`22bf0702`/回填 `14d14947`；门 825.4s/1865；CI `51967012510` success；borrow 133；R21 S4 更正；无新 IR；R4 无其它新 P0。
+
+### 40.2 B8/P32 归档 / task-89 / 教程 / 不写（保留）
+
+- **B8 归档 29/40**：R1–R29 收口；R30–R40 未跑；R29 verify `f1df908c`；P32 归档完成（R22–R29；task-90 `91d2d834`/task-91 `f1df908c` 完成）。
+- **task-89/GAP-35**：verify 通过（`d89db2aa`；157/0、25/0、19/0；旧 F2P 58/99；manual 5/5）；**GAP-35 仍 OPEN**（真实 portable zip 仍 12-22 旧构建未重打；clean-env ENV_BLOCKED；编辑器未验；停进程/单实例/硬杀/磁盘满/4h/4j 未覆盖；Inno/tar/deb/rpm 不在 task-88；D180 语言侧 `1f793719` 保留）；**不写已支持/已验收/已关闭**。
+- **教程 v0.3.2（Lead `76e09be5`；本批不改教程/桌面 HTML）**：`@` 仅 3.2–3.3/FAQ/附录；普通示例无 `#[panic_handler]` 开头（附录 H；裸机保留）；旧 v0.3.0/v0.3.1 作废；**HTML 254,082 B / `6f814e0a79f6950d4202dc5ae67235a7a65494a32fbc63009d7d47262d43a4c5` @16:32:30**；归档 `Man语言-零基础教程-2026-12-26-v032-254082.html`；**27 份 + 27/27 MATCH**；`-v032`：示例 34/34、完整块 11/11、片段清单 39（模板 28/28）。
+- **保留**：D215–D242、B7/B8 归档 29/40、R24–R29 收口、IR-78/IR-79/IR-80 CLOSED、IR-81 OPEN、v47/v48/v49/v50/v51 保留、task-63、D180 语言侧 `1f793719` 已实现、C+4 冻结/DEFERRED（含旧 IR-43/45/46/47；不含 R23–R28/B7 R1–R29；C+5=A）、D185/D186、D193–D198/设计 26/27（未实现/未冻结）；不发布/P0 不 waiver/L2；不代签。
+- **不写**：IR-81 已修/已关闭/已复核；B9 R5+ 结果（B9-R5 WIP 未审；R6–R40 待；P33 未收口）；array X3/X4 已修；v53；B8 R30–R40 结果（未跑）；B9 收口/clean；C+5/发布；P0 waiver；B7/B8/B9 轮次=Gate-L/1.0；更新已验收/已支持/已发布（语言侧 `1f793719` 已实现仅按 D209）；GAP-35 已关闭/已支持/已验收；C+4 已验收/已发布；29/29；GAP-03 关闭；设计 26/27 已冻结；D196 芯片已确认。
+
+## 41. 2026-12-27 D243：IR-81 → CLOSED_BY_REVIEW；v53 81/OPEN 7（closed 66；P0 43/40）；B9-R5 收口（B9 5/40）；array X3/X4→B9-R6+；B9-R6 WIP；P33 R1–R5 复核/verify；不预判 v54（D243 时点；**D244/IR-82/v54 见 §42**）
+
+> 触发：D243 `9e0658da`；`c3daa658`/`fda22f9c`；verify `33b3cd11`；independent P33e `a9aada7b`；B9-R5 `8275f102`/回填 `33bed442`；`ir-81-*`；B9 台账 `mainline-40-rounds-2026-12-26-b9.md`；Lead task-96 更新。只改 docs 范围；**不改教程/桌面 HTML（Lead 定稿 v0.3.2）、B9-R6+ WIP、verify-b7、C+4/C+3/C+2**；未跑 cargo/check/QEMU/VM；不发布；P0 不 waiver；L2；不代签。**B9-R6 WIP（不写结果）；R7–R40 待；P33 未收口**：不写 B9 R6+ 结果/v54；提交前报窗口。
+
+### 41.1 IR-81 → CLOSED_BY_REVIEW / v53（D243）
+
+- **IR-81 → CLOSED_BY_REVIEW [P0]（D243）**：B9-R5 `8275f102`/回填 `33bed442` 保守收口；verify `33b3cd11`；independent P33e `a9aada7b` 复核通过；**D1/E1/E3b/F6/F1/E2/E3 旧允→拒**；D2/D3/D4/E4/E5/E6/E7/E8/F3/F4/F5 保持允；B1/B2/C2/E11 保持拒；Rust E0596/E0594；`behind_shared_ref`/`vec_index_immutable` 保守收口；**array X3/X4 仍 FP→B9-R6+**；Vec X3/X4 非 FP；R5 无其它新 P0（按实际）；IR-78/IR-79/IR-80 保持 CLOSED_BY_REVIEW；**R6+ 根解析**。
+- **v53**：**81 findings；CLOSED_BY_REVIEW 65；CWL 1；FIXED 4；PARTIAL 4；OPEN 7（P0 3：IR-01/02/03；P2 4：IR-28/29/35/38；P1 0）；closed 66（65+CWL 1）；P0 43/40 闭**；IR-48..62 CLOSED；IR-63..81 CLOSED_BY_REVIEW；**不预判 v54**；无 P0 waiver。
+- **B9-R5 收口（B9 5/40=12.5%）**：`8275f102`/回填 `33bed442`；门 **791.0s/1866/0/6/146+QEMU 8/8**；CI **`51969817624` success**；borrow 133→**134**；测试 1866；R-12 11/11；B9-R5=经共享引用调 `&mut self`/写 `&mut` 字段 FN；B9-R6 WIP；R7–R40 待；B7 归档 29/40。
+- **B9-R6 WIP（不写结果）**：R6 构建中；**未收口/未复核；不写 R6 结果/门/CI/回填/borrow/测试**；B9 5/40；R7–R40 待；array X3/X4 仍 FP→B9-R6+。
+
+### 41.2 P33 / B8-P32 / task-89 / 教程 / 不写（保留）
+
+- **P33 = B9 R1–R10**：R1 复核/verify（P33a `b0933123`/verify `680605c7`；44/44；Rust 22=8 拒+14 允）；R2 复核/verify（P33b `36116c04`；verify `6c31c0c9`：32/32；Rust 16=5 拒+11 允）；R3 复核/verify（P33c `b1ff8601`；verify `6c31c0c9`：38/38；Rust 19=12 拒+7 允）；R4 复核/verify（P33d `f2c34043`/verify `67f53b0e`：38/38；Rust 19=6 拒+13 允；B3/B6 R3 已允（R4 报告行过宽；已更正））；**R5 复核/verify**（P33e `a9aada7b`；verify `33b3cd11`；IR-81 D1/E1/E3b/F6/F1/E2/E3 改拒；Rust E0596/E0594；**P33e 诚实边界：independent 全量 B8/B9 探针重扫未完成（不作 0 diff 声明）；0 diff 由 verify `33b3cd11` 覆盖**）；**R6–R10 待**；P33 终稿待 R1–R10；**不预判 v54**。
+- **B8/P32 归档**：B8 归档 29/40（R1–R29；R30–R40 未跑）；P32 归档完成（R22–R29；R29 verify `f1df908c`；task-90 `91d2d834`/task-91 `f1df908c` 完成）。
+- **task-89/GAP-35**：verify 通过（`d89db2aa`；157/0、25/0、19/0；旧 F2P 58/99；manual 5/5）；**GAP-35 仍 OPEN**（真实 portable zip 仍 12-22 旧构建未重打；clean-env ENV_BLOCKED；编辑器未验；停进程/单实例/硬杀/磁盘满/4h/4j 未覆盖；Inno/tar/deb/rpm 不在 task-88；D180 语言侧 `1f793719` 保留）；**不写已支持/已验收/已关闭**。
+- **教程 v0.3.2（Lead `76e09be5`；本批不改教程/桌面 HTML）**：`@` 仅 3.2–3.3/FAQ/附录；普通示例无 `#[panic_handler]` 开头（附录 H；裸机保留）；旧 v0.3.0/v0.3.1 作废；**HTML 254,082 B / `6f814e0a79f6950d4202dc5ae67235a7a65494a32fbc63009d7d47262d43a4c5` @16:32:30**；归档 `Man语言-零基础教程-2026-12-26-v032-254082.html`；**27 份 + 27/27 MATCH**；`-v032`：示例 34/34、完整块 11/11、片段清单 39（模板 28/28）。
+- **保留**：D215–D243、B7/B8 归档 29/40、R24–R29 收口、IR-78/IR-79/IR-80/IR-81 CLOSED、v47/v48/v49/v50/v51/v52 保留、task-63、D180 语言侧 `1f793719` 已实现、C+4 冻结/DEFERRED（含旧 IR-43/45/46/47；不含 R23–R28/B7 R1–R29；C+5=A）、D185/D186、D193–D198/设计 26/27（未实现/未冻结）；不发布/P0 不 waiver/L2；不代签。
+- **不写**：B9 R6+ 结果（B9-R6 WIP 未审；R7–R40 待；P33 未收口）；array X3/X4 已修；v54；B8 R30–R40 结果（未跑）；B9 收口/clean；C+5/发布；P0 waiver；B7/B8/B9 轮次=Gate-L/1.0；更新已验收/已支持/已发布（语言侧 `1f793719` 已实现仅按 D209）；GAP-35 已关闭/已支持/已验收；C+4 已验收/已发布；29/29；GAP-03 关闭；设计 26/27 已冻结；D196 芯片已确认。
+
+## 42. 2026-12-27 D244–D246：IR-82 → CLOSED_BY_REVIEW；v55 82/OPEN 7（closed 67；P0 44/41）；B9-R6 收口（B9 6/40；verify 48/48；B7 66 诊断变化）；B9-R7 WIP；array X3/X4→B9-R7+；P33 R1–R6；不预判 v56
+
+> 触发：D244 `a8913b7c`；B9-R6 `0ca19b69`；B9 台账 `docs/l9.5/mainline-40-rounds-2026-12-26-b9.md`；Lead task-96 更新。只改 docs 范围；**不改教程/桌面 HTML（Lead 定稿 v0.3.2）、B9-R6+ WIP、verify-b7、C+4/C+3/C+2**；未跑 cargo/check/QEMU/VM；不发布；P0 不 waiver；L2；不代签。**B9-R6 WIP（门运行中；不写 R6+ 结果；若收口写 6/40 按实际）；R7–R40 待；P33 未收口**：不写 IR-82 已修/已关闭/v55；提交前报窗口。
+
+### 42.1 IR-82 [P0] → CLOSED_BY_REVIEW / v55（D244 OPEN→D246 CLOSED；D245 仍 OPEN）
+
+- **IR-82 → CLOSED_BY_REVIEW [P0]（D246；D244 登记 OPEN）**：B9-R6 `0ca19b69`/回填 `25e428a3` 保守收口；verify `bdf438a5`；independent P33f `9376e426` 复核通过；**H1/H2/H3/H5/H11/I6 改拒**；I2 R5 已拒更正确认（非 R6 修）；`deref_behind_shared` 保守收口；**array X3/X4 仍 FP→B9-R7+**；Vec X3/X4 非 FP；**B7 66 一个 reject→reject 诊断变化（E-BORROW-CONFLICT→E-ASSIGN-IMMUTABLE；分类不变）**；**R7+ 根解析**；IR-78/IR-79/IR-80/IR-81 保持 CLOSED_BY_REVIEW；R6 无其它新 P0。
+- **v55**：**82 findings / CLOSED_BY_REVIEW 66 / CWL 1 / FIXED 4 / PARTIAL 4 / OPEN 7（P0 3：IR-01/02/03；P2 4：IR-28/29/35/38；P1 0）；closed 67（66+CWL 1）；P0 44/41 闭**；IR-48..62 CLOSED；IR-63..82 CLOSED_BY_REVIEW；**不预判 v56**；B7 归档 29/40；B8 归档 29/40；B9 6/40（B9-R6 收口；B9-R7 WIP）；P33=B9 R1–R10。
+- **B9-R6 收口（B9 6/40=15%；D245）**：`0ca19b69`/回填 `25e428a3`；门 **810.9s/1867/0/6/146+QEMU 8/8**；CI **`51972248274` success**；borrow 134→**135**；测试 1867；R-12 11/11；B9-R6=经共享引用字段显式 `&mut *s.r`/`*s.r = …` FN；**verify `bdf438a5` 48/48**；I2 更正确认（R5 已拒；非 R6 修）；**B7 66 一个 reject→reject 诊断变化（IR68_S2c：E-BORROW-CONFLICT→E-ASSIGN-IMMUTABLE；分类不变）**；R6 无其它新 P0；**IR-82 仍 OPEN（P33f 待；R7+ 根解析）**；**B9-R7 WIP（不写结果）；R8–R40 待**；**array X3/X4 仍 FP→B9-R7+**；Vec X3/X4 非 FP；S7 已收口（R2）。
+- **P33 = B9 R1–R10**：R1 复核/verify（P33a `b0933123`/verify `680605c7`；44/44）；R2 复核/verify（P33b `36116c04`；verify `6c31c0c9`：32/32）；R3 复核/verify（P33c `b1ff8601`；verify `6c31c0c9`：38/38）；R4 复核/verify（P33d `f2c34043`/verify `67f53b0e`：38/38；B3/B6 R3 已允（R4 报告行过宽；已更正））；R5 复核/verify（P33e `a9aada7b`/verify `33b3cd11`；**诚实边界：independent 全量 B8/B9 探针重扫未完成（不作 0 diff 声明）；0 diff 由 verify 覆盖**）；**R6 verify 完成（`bdf438a5`；48/48）+ P33f `9376e426`（B9-R6 复核通过；IR-82 候选确认）；R7–R10 待**；P33 终稿待 R1–R10；**不预判 v56**。
+- **B9-R5 收口（保留）**：`8275f102`/回填 `33bed442`；门 791.0s/1866；CI `51969817624` success；borrow 134；IR-81 → CLOSED_BY_REVIEW；array X3/X4→B9-R6+；Vec X3/X4 非 FP。
+
+### 42.2 B8/P32 归档 / task-89 / 教程 / 不写（保留）
+
+- **B8 归档 29/40**：R1–R29 收口；R30–R40 未跑；R29 verify `f1df908c`；P32 归档完成（R22–R29；task-90 `91d2d834`/task-91 `f1df908c` 完成）。
+- **task-89/GAP-35**：verify 通过（`d89db2aa`；157/0、25/0、19/0；旧 F2P 58/99；manual 5/5）；**GAP-35 仍 OPEN**（真实 portable zip 仍 12-22 旧构建未重打；clean-env ENV_BLOCKED；编辑器未验；停进程/单实例/硬杀/磁盘满/4h/4j 未覆盖；Inno/tar/deb/rpm 不在 task-88；D180 语言侧 `1f793719` 保留）；**不写已支持/已验收/已关闭**。
+- **教程 v0.3.2（Lead `76e09be5`；本批不改教程/桌面 HTML）**：`@` 仅 3.2–3.3/FAQ/附录；普通示例无 `#[panic_handler]` 开头（附录 H；裸机保留）；旧 v0.3.0/v0.3.1 作废；**HTML 254,082 B / `6f814e0a79f6950d4202dc5ae67235a7a65494a32fbc63009d7d47262d43a4c5` @16:32:30**；归档 `Man语言-零基础教程-2026-12-26-v032-254082.html`；**27 份 + 27/27 MATCH**；`-v032`：示例 34/34、完整块 11/11、片段清单 39（模板 28/28）。
+- **保留**：D215–D246、B7/B8 归档 29/40、R24–R29 收口、IR-78/IR-79/IR-80/IR-81/IR-82 CLOSED、v47/v48/v49/v50/v51/v52/v53/v54 保留、task-63、D180 语言侧 `1f793719` 已实现、C+4 冻结/DEFERRED（含旧 IR-43/45/46/47；不含 R23–R28/B7 R1–R29；C+5=A）、D185/D186、D193–D198/设计 26/27（未实现/未冻结）；不发布/P0 不 waiver/L2；不代签。
+- **不写**：B9 R7+ 结果（B9-R7 WIP 未审；R8–R40 待；P33 未收口）；array X3/X4 已修；v56；B8 R30–R40 结果（未跑）；B9 收口/clean；C+5/发布；P0 waiver；B7/B8/B9 轮次=Gate-L/1.0；更新已验收/已支持/已发布（语言侧 `1f793719` 已实现仅按 D209）；GAP-35 已关闭/已支持/已验收；C+4 已验收/已发布；29/29；GAP-03 关闭；设计 26/27 已冻结；D196 芯片已确认。

@@ -248,3 +248,25 @@
 ## 44. D239 追加（task-95；2026-12-26 23:3x；WIP 等窗口）
 
 - IR-80 → CLOSED_BY_REVIEW/v51（80/OPEN 7；P0 3；closed 65；P0 42/39）；B9-R3 收口（B9 3/40）；array X3/X4→B9-R5+；B9-R4 WIP；P33 R1–R3 复核/verify；B8/P32 归档保持；task-89/GAP-35 OPEN；教程 v0.3.2/HTML 254,082/`6f814e0a…`@16:32:30 不变；归档 27/27 MATCH；不写 B9 R4+ 结果/array X3/X4 已修/v52/B9 收口/已验收/已支持/已发布。
+
+## 45. D240/D241 追加（task-96；2026-12-27 00:0x；WIP 等窗口）
+
+- B9-R4 收口（B9 4/40；R21 S4 更正）；P33d/verify；array X3/X4→B9-R5+；B9-R5 WIP；v51 保持；P33 R1–R4 复核/verify；B8/P32 归档保持；task-89/GAP-35 OPEN；教程 v0.3.2/HTML 254,082/`6f814e0a…`@16:32:30 不变；归档 27/27 MATCH；不写 B9 R5+ 结果/array X3/X4 已修/v52/B9 收口/已验收/已支持/已发布。
+
+- D241 补：P33d 诚实边界——独立全量 B8/B9 gate 探针重扫未完成（不作 0 diff 声明）；0 diff 由 verify 67f53b0e 覆盖；B9-R4 复核/verify 通过（P33d f2c34043/verify 67f53b0e；38/38；A1–A4/B5/B8 6 FP 修；B3/B6 R3 已允（R4 报告行过宽）；B1/B2/C2/E1 拒（E-ASSIGN-IMMUTABLE）；array X3/X4→B9-R5+；Vec X3/X4 非 FP；M4 拒（IR-80）；Rust 19=6 拒+13 允；无新 IR）；B9 4/40；B9-R5 WIP；v51 保持；不预判 v52；教程/HTML 不变；GAP-35 OPEN。
+
+## 46. D242 追加（task-96；2026-12-27 00:0x；WIP 等窗口）
+
+- IR-81 [P0] OPEN/v52（81/OPEN 8；P0 4；closed 65；P0 43/39）；B9-R5 WIP；array X3/X4→B9-R6+；B9 4/40；P33 R1–R4 复核/verify；B9-R4 收口保留；B8/P32 归档保持；task-89/GAP-35 OPEN；教程 v0.3.2/HTML 254,082/`6f814e0a…`@16:32:30 不变；归档 27/27 MATCH；不写 IR-81 已修/已关闭/v53/B9 R5+ 结果/array X3/X4 已修/B9 收口/已验收/已支持/已发布。
+
+## 47. D243 追加（task-96；2026-12-27 00:0x；WIP 等窗口）
+
+- IR-81 → CLOSED_BY_REVIEW/v53（81/OPEN 7；P0 3；closed 66；P0 43/40）；B9-R5 收口（B9 5/40）；array X3/X4→B9-R6+；B9-R6 WIP；P33 R1–R5 复核/verify；B9-R4 收口保留；B8/P32 归档保持；task-89/GAP-35 OPEN；教程 v0.3.2/HTML 254,082/`6f814e0a…`@16:32:30 不变；归档 27/27 MATCH；不写 B9 R6+ 结果/array X3/X4 已修/v54/B9 收口/已验收/已支持/已发布。
+
+## 48. D244 追加（task-96；2026-12-27 00:1x；WIP 等窗口）
+
+- IR-82 [P0] OPEN/v54（82/OPEN 8；P0 4；closed 66；P0 44/40）；B9-R6 WIP；array X3/X4→B9-R7+；B9 5/40；P33 R1–R5 复核/verify；B9-R5 收口保留；B8/P32 归档保持；task-89/GAP-35 OPEN；教程 v0.3.2/HTML 254,082/`6f814e0a…`@16:32:30 不变；归档 27/27 MATCH；不写 IR-82 已修/已关闭/v55/B9 R6+ 结果/array X3/X4 已修/B9 收口/已验收/已支持/已发布。
+
+## 49. D246 追加（task-96；2026-12-27 00:2x；WIP 等窗口）
+
+- IR-82 → CLOSED_BY_REVIEW/v55（82/OPEN 7；P0 3；closed 67；P0 44/41）；B9-R6 收口（B9 6/40）；B9-R7 WIP；array X3/X4→B9-R7+；P33 R1–R6 复核/verify；B9-R5 收口保留；B8/P32 归档保持；task-89/GAP-35 OPEN；教程 v0.3.2/HTML 254,082/`6f814e0a…`@16:32:30 不变；归档 27/27 MATCH；不写 B9 R7+ 结果/array X3/X4 已修/v56/B9 收口/已验收/已支持/已发布。
