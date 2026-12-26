@@ -747,3 +747,6 @@
 - **v55 保持**：82/CLOSED_BY_REVIEW 66/CWL 1/FIXED 4/PARTIAL 4/OPEN 7（P0 3；P2 4；P1 0）；closed 67；P0 44/41；B9 15/40；B8 归档 29/40；P32 归档 `91d2d834`/verify `f1df908c`；task-90 完成；R16 WIP；R17–R20 待；不预判 v56；C+4 冻结/D178；C+5=A；D193–D263；教程 v0.3.2；verify task-100/101；docs task-102；R20 HOLD；无发布/P0/L2；task-99 in_progress。
 ### P34e 2A 补记（verify `2f67a01a` 44/44；R15 clean；R16 WIP；v55）
 - verify `2f67a01a` 44/44；R14 1 项预期 diff；R13..R1/B8/B7 0 diff；R15 clean（D264）；B9 15/40；R16 WIP；v55 保持；不预判 v56。
+### P34f 更新（B9-R16 通过；Vec 死亡可变持有者放行；B9 16/40；R17–R20 待；v55）
+- **B9-R16 复核通过**：Vec 死亡可变持有者放行（逃逸/被借/活跃/容器别名仍拒）；w→arr `&mut`→B9-R17+；无新 IR；测试 1878；borrow 146；门 779.8s/1878；CI `52004571143` success 4/4 attempt1；verify 待；R-12 11/11。
+- **v55 保持**：82/CLOSED_BY_REVIEW 66/CWL 1/FIXED 4/PARTIAL 4/OPEN 7（P0 3；P2 4；P1 0）；closed 67；P0 44/41；B9 16/40；B8 归档 29/40；P32 归档 `91d2d834`/verify `f1df908c`；task-90 完成；R17 WIP；R18–R20 待；不预判 v56；C+4 冻结/D178；C+5=A；D193–D266；教程 v0.3.2；verify task-100/101；docs task-102；R20 HOLD；无发布/P0/L2；task-99 in_progress。
