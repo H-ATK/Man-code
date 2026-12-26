@@ -26,6 +26,11 @@
 - **C+4/D193–D263/verify/docs/repair**：C+4 冻结/D178（含旧 IR-43/45/46/47；不含 R23–R28/B7 R1–R29/B8 R1–R29/B9 R1–R15）；C+5=A；C+3/C+2 不动；D193–D263 仅记录；设计 26/27 不在本任务；教程 v0.3.2（254,082/`6f814e0a`；不审旧 346,974）；verify task-100/101（R15 verify 待）；docs task-102；verify task-89（repair 便携 zip；GAP-35 OPEN；不属 P34）；R20 HOLD；无发布/P0 不 waiver/L2；Gate-L NOT PASSED；1.0 未完成。
 - **待办**：verify R15；R16–R20 到齐/收口 → P34 批次复核；w→arr `&mut`、Vec 死亡/循环可变持有者 FP→B9-R16+；新 P0 候选逐项（先报 Lead、不自行关闭）；R16+ WIP/锁不碰；P34 终稿待 R20。
 
+## 2A. 补记（2026-12-27 04:4x；verify `2f67a01a`）
+
+- **verify `2f67a01a`（P34/B9-R15；22 探针×B9R14/R15=44/44；R14 1 项预期 diff=F_arr_mut_arr2_fp_kept 拒→允；R13..R1/B8/B7 全 0 diff；Rust 22=7 拒+15 允；R15 无新 IR/无新 FN）**：同字段名跨数组字段互斥借用放行（`sa.arr[0].r.add_mut(&mut *sa.arr2[0].r)`、`&mut *sa.arr2[1].r`、`sa.arr[1].r→arr2[0].r`、`sa.arr2[0].r→arr[0].r` R14 拒→R15 允）；同元素/跨索引同字段/arr2 跨索引 `&mut`、借根 p/p3、w 根读保持拒；FP→R16+：`sa.w.r.add_mut(&mut *sa.arr[0].r)`、Vec 死亡/循环可变持有者；跨数组读/兄弟读/自读/跨索引读/w 读 arr、arr2[0].s 保持允；**探针更正：arr→arr2[0].s 在 R14 已允（r vs s），初版误标 allow_fix 已改 allow**。
+- **对齐**：P34e 结论（R15 通过；同字段名跨数组字段收口；w→arr `&mut`、Vec 死亡/循环可变持有者→B9-R16+；无新 IR）不变；R16 WIP 未碰；v55 不变；不预判 v56；R16–R20 待。
+
 ## 3. 签署与限制
 
 - 本意见为独立评审 L2 只读复核（P34e；task-99）：B9-R15 复核**通过**；同字段名跨数组字段 FP 收口；w→arr `&mut`、Vec 死亡/循环可变持有者 FP→B9-R16+；无新 P0/IR；v55 82/OPEN 7（P0 3；P2 4；closed 67；P0 44/41）；B9 15/40；B8 归档 29/40；B7 归档 29/40；R16 WIP；R17–R20 待；不预判 v56；C+4 冻结/D178；C+5=A；D193–D263 仅记录；设计 26/27 不在本任务；教程 v0.3.2；verify task-100/101/task-89 不代签；docs WIP；R20 HOLD；无发布/P0 不 waiver/L2；Gate-L NOT PASSED；1.0 未完成；不代签 C+4 验收/发布或关闭 IR-01/02/03/28/29/35/38。
