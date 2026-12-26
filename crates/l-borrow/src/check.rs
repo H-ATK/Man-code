@@ -7075,12 +7075,10 @@ fn check_reads_in_rvalue(
                                         .iter()
                                         .any(|l| l.0 == h)
                             });
-                            let mut strip_roots: BTreeSet<u32> = BTreeSet::new();
                             let mut strip_ancs: BTreeSet<u32> = BTreeSet::new();
                             for &id in st.iter() {
                                 let fd = &facts[id];
                                 if fd.holder == Some(h) {
-                                    strip_roots.insert(fd.root);
                                     for a in &fd.ancestors {
                                         strip_ancs.insert(*a);
                                     }
@@ -7102,10 +7100,7 @@ fn check_reads_in_rvalue(
                             let rest: Vec<&Operand> = args.iter().skip(ai).collect();
                             for a in strip_ancs {
                                 if !holder_used_in_ops_or_later(f, types, &rest, bi, si, a, false) {
-                                    st.retain(|id| {
-                                        let fd = &facts[*id];
-                                        !(fd.holder == Some(a) && strip_roots.contains(&fd.root))
-                                    });
+                                    st.retain(|id| facts[*id].holder != Some(a));
                                 }
                             }
                         }
@@ -7168,12 +7163,10 @@ fn check_reads_in_rvalue(
                             || l_mir::verify::used_locals_operand(rhs)
                                 .iter()
                                 .any(|l| l.0 == h);
-                        let mut strip_roots: BTreeSet<u32> = BTreeSet::new();
                         let mut strip_ancs: BTreeSet<u32> = BTreeSet::new();
                         for &id in state.iter() {
                             let fd = &facts[id];
                             if fd.holder == Some(h) {
-                                strip_roots.insert(fd.root);
                                 for a in &fd.ancestors {
                                     strip_ancs.insert(*a);
                                 }
@@ -7192,13 +7185,12 @@ fn check_reads_in_rvalue(
                             }
                             rhs_uses_h
                         });
-                        // B8-R29：重借用局部祖先事实（`r=&mut *w.r` → r 事实 ancestors 含 w）随 r 剥离（若 w 不再用）。
+                        // B8-R29/B9-R1：重借用局部祖先事实（`r=&mut *w.r` → r 事实 ancestors 含 w）随 r 剥离（若 w 不再用）。
+                        // B9-R1：祖先 w 不再用时剥离其**全部**根事实（w.r 的 p 与 w.s 的 q 均随 w 死）——`r.b + q.b`
+                        // / `f(r.b, q.b)` / `(r.b, q.b)` 允（rustc 允）；w 后续仍用则保留（E0503）。
                         for a in strip_ancs {
                             if !holder_used_in_ops_or_later(f, types, &[rhs], bi, si, a, true) {
-                                rhs_state.retain(|id| {
-                                    let fd = &facts[*id];
-                                    !(fd.holder == Some(a) && strip_roots.contains(&fd.root))
-                                });
+                                rhs_state.retain(|id| facts[*id].holder != Some(a));
                             }
                         }
                     }
@@ -7251,12 +7243,10 @@ fn check_reads_in_rvalue(
                                         .iter()
                                         .any(|l| l.0 == h)
                             });
-                            let mut strip_roots: BTreeSet<u32> = BTreeSet::new();
                             let mut strip_ancs: BTreeSet<u32> = BTreeSet::new();
                             for &id in st.iter() {
                                 let fd = &facts[id];
                                 if fd.holder == Some(h) {
-                                    strip_roots.insert(fd.root);
                                     for a in &fd.ancestors {
                                         strip_ancs.insert(*a);
                                     }
@@ -7278,10 +7268,7 @@ fn check_reads_in_rvalue(
                             let rest: Vec<&Operand> = fields.iter().skip(fi + 1).collect();
                             for a in strip_ancs {
                                 if !holder_used_in_ops_or_later(f, types, &rest, bi, si, a, false) {
-                                    st.retain(|id| {
-                                        let fd = &facts[*id];
-                                        !(fd.holder == Some(a) && strip_roots.contains(&fd.root))
-                                    });
+                                    st.retain(|id| facts[*id].holder != Some(a));
                                 }
                             }
                         }

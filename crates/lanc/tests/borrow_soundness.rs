@@ -6786,3 +6786,65 @@ fn reborrow_local_ancestor_strip_allowed() {
         &mk("    let r: &mut P29 = &mut *w.r\n    let x: i64 = p.b + r.b\n    return x\n"),
     );
 }
+
+// ---------------------------------------------------------------- B9-R1：重借用局部跨根祖先事实（R29 边界 FP 修复；array X3/X4 仍 FP）
+/// B9-R1（B9 第一轮；基线 B8 R29 `00fd1cdf`；rustc 1.100.1 对照）：`let r = &mut *w.r`（r 事实 ancestors 含 w）
+/// 后，二元 `r.b + q.b` / 调用 `f(r.b, q.b)` / 聚合 `(r.b, q.b)`——r.b 最后使用（w 之后不再用）→ r 与其祖先 w
+/// 的全部同根/其它根借用均结束 → 读另一根 q 允（rustc 允）；R29 剥离祖先事实时只剥**与 r 同根**（p）的 w 事实，
+/// w 的 root q 事实（w.s）仍在 → 拒：S4 `r.b+q.b`、S5 `f(r.b,q.b)`、S6 `(r.b,q.b)` 旧拒（FP）；S8 `r=&mut *a[0].r;
+/// r.b+p.b`/S9 `f(r.b,p.b)`（数组元素重借用）已允（保持）。
+/// 修（`check.rs` R22/R8/R12）：祖先 a 不再用时剥离其**全部**根事实（`holder==a`；不再限同根）→ S4/S5/S6 允；
+/// w 后续仍用（T1 `...; w.s.b`、T2 `...; w.r.a`、T4/T5 后 `w.s.b`）→ 保留 → 仍拒（E0503）；根在前 T3 `q.b+r.b` 拒。
+/// 边界：仅重借用局部祖先同持有者事实随最后使用剥离；w 后续仍用/根在前仍拒；S7 嵌套重借用 `r2=&mut *r; r2.b+p.b`
+/// 仍 FP→B9-R2+；array X3/X4 仍 FP；Vec X3/X4 非 FP；Z3/Z4 已允；IR-78/IR-79 CLOSED_BY_REVIEW（不重开）。
+#[test]
+fn reborrow_local_other_root_ancestor_allowed() {
+    let rej = |name: &str, src: &str| {
+        let s = format!("{HEADER}\n{src}");
+        let (ok, err) = check(name, &s);
+        assert!(!ok, "[{name}] 应被拒绝：\n{s}");
+        assert!(
+            err.contains("E-BORROW-CONFLICT"),
+            "[{name}] 应含 E-BORROW-CONFLICT：{err}"
+        );
+    };
+    let acc = |name: &str, src: &str| {
+        let s = format!("{HEADER}\n{src}");
+        let (ok, err) = check(name, &s);
+        assert!(ok, "[{name}] 不应被拒绝：{err}\n{s}");
+    };
+    let st = "struct P91 {\n    a: i64,\n    b: i64\n}\nstruct W91 {\n    r: &mut P91,\n    s: &mut P91\n}\nfn f91(x: i64, y: i64) i64 {\n    return x + y\n}\n";
+    let mk = |body: &str| {
+        format!("{st}fn main() i64 {{\n    let mut p: P91 = P91(1i64, 2i64)\n    let mut q: P91 = P91(3i64, 4i64)\n    let w: W91 = W91(&mut p, &mut q)\n{body}}}\n")
+    };
+    let mka = |body: &str| {
+        format!("{st}fn main() i64 {{\n    let mut p: P91 = P91(1i64, 2i64)\n    let mut q: P91 = P91(3i64, 4i64)\n    let a: [W91; 1] = [W91(&mut p, &mut q)]\n{body}}}\n")
+    };
+    // 允：S4；S5；S6；S8；S9
+    acc(
+        "b9r1_reborrow_other_root_bin_allowed",
+        &mk("    let r: &mut P91 = &mut *w.r\n    let x: i64 = r.b + q.b\n    return x\n"),
+    );
+    acc(
+        "b9r1_reborrow_other_root_call_allowed",
+        &mk("    let r: &mut P91 = &mut *w.r\n    let x: i64 = f91(r.b, q.b)\n    return x\n"),
+    );
+    acc("b9r1_reborrow_other_root_tuple_allowed", &mk("    let r: &mut P91 = &mut *w.r\n    let t: (i64, i64) = (r.b, q.b)\n    return t.0 + t.1\n"));
+    acc(
+        "b9r1_array_reborrow_bin_allowed",
+        &mka("    let r: &mut P91 = &mut *a[0].r\n    let x: i64 = r.b + p.b\n    return x\n"),
+    );
+    acc(
+        "b9r1_array_reborrow_call_allowed",
+        &mka("    let r: &mut P91 = &mut *a[0].r\n    let x: i64 = f91(r.b, p.b)\n    return x\n"),
+    );
+    // 拒：T1；T2；T3；T4；T5
+    rej("b9r1_other_root_then_w_s_rejected", &mk("    let r: &mut P91 = &mut *w.r\n    let x: i64 = r.b + q.b\n    let y: i64 = w.s.b\n    return x + y\n"));
+    rej("b9r1_other_root_then_w_r_rejected", &mk("    let r: &mut P91 = &mut *w.r\n    let x: i64 = r.b + q.b\n    let y: i64 = w.r.a\n    return x + y\n"));
+    rej(
+        "b9r1_other_root_first_rejected",
+        &mk("    let r: &mut P91 = &mut *w.r\n    let x: i64 = q.b + r.b\n    return x\n"),
+    );
+    rej("b9r1_tuple_other_root_then_w_s_rejected", &mk("    let r: &mut P91 = &mut *w.r\n    let t: (i64, i64) = (r.b, q.b)\n    let y: i64 = w.s.b\n    return t.0 + t.1 + y\n"));
+    rej("b9r1_call_other_root_then_w_s_rejected", &mk("    let r: &mut P91 = &mut *w.r\n    let x: i64 = f91(r.b, q.b)\n    let y: i64 = w.s.b\n    return x + y\n"));
+}
