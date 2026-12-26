@@ -5489,3 +5489,71 @@ fn method_two_phase_shared_receiver_borrow_allowed() {
         &format!("{st}fn main() i64 {{\n    let mut p: P14 = P14(1i64, 2i64)\n    let r: &P14 = &p\n    let s: &P14 = &p\n    let v: i64 = p.bump(r.b)\n    let x: i64 = s.a\n    return v + x\n}}\n"),
     );
 }
+
+// ---------------------------------------------------------------- B8-R15：trait impl 方法接收者两阶段（`impl_*`；R27/R13 边界 FP）
+/// B8-R15（B8 第十五轮；B8-R14 `019e65a6` 代码；rustc 1.100.1 对照）：trait impl 方法（MIR 名 `impl_Tr_Pair_bumpT`）
+/// 同样是方法接收者 `&mut self` 两阶段借用；R27/R13/R14 的方法判定只认 `inherent_*` → trait impl 方法被当自由函数：
+/// - TR1 `p.bumpT(p.b + 1)` → 旧 exit 1（FP；rustc 允）；TR2 `p.bumpT(p.b)` → 旧 exit 1（同一调用实参冲突；rustc 允）；
+/// - TR5 `let r=&p; p.bumpT(r.b)`、TR10 `s.a.bumpT(s.a.b + 1)`、TR11 `p.bump2T(p.a+1, p.b+1)`、
+///   TR12 `s.a.addT(&mut s.b)`（不同字段）、TR13 两个共享 `p.bumpT(r.b + s.a)` → 均允（旧拒 = FP）。
+///
+/// 修（`check.rs`）：方法判定统一为 `is_method_name` = `inherent_*` **或** `impl_*`（R13 接收者保留记录 / R10 per-arg
+/// 两阶段排除 / R27 实参两两两阶段豁免三处）；自由函数与静态关联函数（无 self；ST1 `P15::assoc(&mut p, p.b)`）不享两阶段。
+///
+/// 保持（Rust 拒）：TR3 `let r=&mut p; p.bumpT(r.b)`（独占）；TR4 `let r=&p; p.bumpT(r.b); let x=r.a`（调用后仍用）；
+/// TR14 `p.addT(&mut p)`；ST1 静态关联 `P15::assoc(&mut p, p.b)`（无 self，自由函数语义）。
+///
+/// 边界：仅 `inherent_*`/`impl_*` 方法（含 self 接收者调用形态）；静态关联函数/自由函数不享两阶段；dyn/trait 对象方法
+///（若为间接调用）仍按既有间接调用规则；跨分支保守；R13/R14 保留窗口与共享放行同样适用于 trait impl 方法。
+#[test]
+fn trait_impl_method_two_phase_allowed() {
+    let rej = |name: &str, src: &str| {
+        let s = format!("{HEADER}\n{src}");
+        let (ok, err) = check(name, &s);
+        assert!(!ok, "[{name}] 应被拒绝：\n{s}");
+        assert!(
+            err.contains("E-BORROW-CONFLICT"),
+            "[{name}] 应含 E-BORROW-CONFLICT：{err}"
+        );
+    };
+    let acc = |name: &str, src: &str| {
+        let s = format!("{HEADER}\n{src}");
+        let (ok, err) = check(name, &s);
+        assert!(ok, "[{name}] 不应被拒绝：{err}\n{s}");
+    };
+    let st = "struct P15 {\n    a: i64,\n    b: i64\n}\nimpl P15 {\n    fn assoc(x: &mut P15, k: i64) i64 {\n        x.a += k\n        return x.a\n    }\n}\ntrait Tr15 {\n    fn bumpT(&mut self, k: i64) i64\n    fn bump2T(&mut self, x: i64, y: i64) i64\n    fn addT(&mut self, o: &mut P15) i64\n}\nimpl Tr15 for P15 {\n    fn bumpT(&mut self, k: i64) i64 {\n        self.a += k\n        return self.a\n    }\n    fn bump2T(&mut self, x: i64, y: i64) i64 {\n        self.a += x + y\n        return self.a\n    }\n    fn addT(&mut self, o: &mut P15) i64 {\n        self.a += o.a\n        return self.a\n    }\n}\nstruct S15 {\n    a: P15,\n    b: P15\n}\n";
+    // 允：TR1；TR2；TR10；TR12
+    acc(
+        "b8r15_trait_impl_compound_self_allowed",
+        &format!("{st}fn main() i64 {{\n    let mut p: P15 = P15(1i64, 2i64)\n    let v: i64 = p.bumpT(p.b + 1i64)\n    return v\n}}\n"),
+    );
+    acc(
+        "b8r15_trait_impl_direct_self_allowed",
+        &format!("{st}fn main() i64 {{\n    let mut p: P15 = P15(1i64, 2i64)\n    let v: i64 = p.bumpT(p.b)\n    return v\n}}\n"),
+    );
+    acc(
+        "b8r15_trait_impl_field_receiver_compound_allowed",
+        &format!("{st}fn main() i64 {{\n    let mut s: S15 = S15(P15(1i64, 2i64), P15(3i64, 4i64))\n    let v: i64 = s.a.bumpT(s.a.b + 1i64)\n    return v\n}}\n"),
+    );
+    acc(
+        "b8r15_trait_impl_disjoint_mut_arg_allowed",
+        &format!("{st}fn main() i64 {{\n    let mut s: S15 = S15(P15(1i64, 2i64), P15(3i64, 4i64))\n    let v: i64 = s.a.addT(&mut s.b)\n    return v\n}}\n"),
+    );
+    // 拒：TR3；TR4；TR14；ST1
+    rej(
+        "b8r15_trait_impl_mut_ref_arg_rejected",
+        &format!("{st}fn main() i64 {{\n    let mut p: P15 = P15(1i64, 2i64)\n    let r: &mut P15 = &mut p\n    let v: i64 = p.bumpT(r.b)\n    return v\n}}\n"),
+    );
+    rej(
+        "b8r15_trait_impl_shared_used_after_rejected",
+        &format!("{st}fn main() i64 {{\n    let mut p: P15 = P15(1i64, 2i64)\n    let r: &P15 = &p\n    let v: i64 = p.bumpT(r.b)\n    let x: i64 = r.a\n    return v + x\n}}\n"),
+    );
+    rej(
+        "b8r15_trait_impl_same_root_mut_arg_rejected",
+        &format!("{st}fn main() i64 {{\n    let mut p: P15 = P15(1i64, 2i64)\n    let v: i64 = p.addT(&mut p)\n    return v\n}}\n"),
+    );
+    rej(
+        "b8r15_inherent_static_mut_read_rejected",
+        &format!("{st}fn main() i64 {{\n    let mut p: P15 = P15(1i64, 2i64)\n    let v: i64 = P15::assoc(&mut p, p.b)\n    return v\n}}\n"),
+    );
+}

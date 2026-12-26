@@ -24,6 +24,12 @@ type EnumBaseMap = HashMap<(u32, u32, u32), Vec<EnumBaseEntry>>;
 /// B8-R13：方法接收者两阶段保留期条目（接收者临时语句位置, 临时局部, 调用语句位置）。
 type ReservedReceiver = ((usize, usize), u32, (usize, usize));
 
+/// B8-R15：方法调用判定（两阶段 `&mut self` 接收者）——固有方法 `inherent_*` 与 trait impl 方法 `impl_*`
+///（`impl Tr for Pair { fn bumpT(..) }` 名字形如 `impl_Tr_Pair_bumpT`）。
+fn is_method_name(name: &str) -> bool {
+    name.starts_with("inherent_") || name.starts_with("impl_")
+}
+
 pub fn check(mir: &Mir, types: &TypeTable) -> Vec<Diagnostic> {
     let mut diags = Vec::new();
     for f in &mir.fns {
@@ -4267,7 +4273,7 @@ fn check_fn(f: &MirFn, fns: &[MirFn], types: &TypeTable, diags: &mut Vec<Diagnos
                                 l_mir::Callee::Fn(fid)
                                     if fns
                                         .get(fid.0 as usize)
-                                        .is_some_and(|cf| cf.name.starts_with("inherent_"))
+                                        .is_some_and(|cf| is_method_name(&cf.name))
                             );
                             if is_method_call && j == 0 {
                                 receiver_reserved.push(((bi, si), tgt, (bj, sj)));
@@ -6475,7 +6481,7 @@ fn check_reads_in_rvalue(
                 let is_method = match callee {
                     l_mir::Callee::Fn(fid) => fns
                         .get(fid.0 as usize)
-                        .is_some_and(|cf| cf.name.starts_with("inherent_")),
+                        .is_some_and(|cf| is_method_name(&cf.name)),
                     _ => false,
                 };
                 let mut arg_entries: Vec<Vec<Borrow>> = Vec::new();
@@ -6650,7 +6656,7 @@ fn check_reads_in_rvalue(
             let is_method_here = match callee {
                 l_mir::Callee::Fn(fid) => fns
                     .get(fid.0 as usize)
-                    .is_some_and(|cf| cf.name.starts_with("inherent_")),
+                    .is_some_and(|cf| is_method_name(&cf.name)),
                 _ => false,
             };
             let arg_is_read = |op: &Operand| -> bool {

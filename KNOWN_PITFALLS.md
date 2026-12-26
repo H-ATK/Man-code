@@ -159,6 +159,15 @@
 - **回归**：`crates/lanc/tests/const_array_len.rs`（17 负例）、`crates/lanc/tests/const_len_expr.rs`（表达式正例 + 22 负例）、`l-types` 单测、`const_eval_ops.rs`/`const_eval_float_cast.rs`（共享语义）、`grammar_contract`（G-S-27..30）。
 - **证据**：`docs/l9.5/gl-11a-const-array-len-2026-12-19.md`、`docs/l9.5/gl-11a-const-len-expr-2026-12-19.md`、21 §253/§254。
 
+## P-238（B8-R15，R27/R13 边界收口——FP 修复；不新增 P0/IR）：trait impl 方法接收者两阶段（`impl_*`）
+- **缺陷（FP；Rust 允）**：trait impl 方法（MIR 名 `impl_Tr_Pair_bumpT`）同样是 `&mut self` 两阶段接收者；R27/R13/R14 方法判定只认 `inherent_*` → 被当自由函数：TR1 `p.bumpT(p.b + 1)`、TR2 `p.bumpT(p.b)`、TR5 `let r=&p; p.bumpT(r.b)`、TR10 `s.a.bumpT(s.a.b+1)`、TR11 `p.bump2T(p.a+1,p.b+1)`、TR12 `s.a.addT(&mut s.b)`、TR13 两共享 `p.bumpT(r.b+s.a)` 旧 exit 1（FP）；`impl_*` 名由 `resolve.rs` 生成（`impl_{trait}_{ty}_{method}`），`inherent_*` 为 `inherent_{ty}_{method}`。
+- **修**：新增 `is_method_name(name) = starts_with("inherent_") || starts_with("impl_")`；三处方法判定改用：① R10 预扫描 `is_method_call`（`receiver_reserved`）；② R27 实参两两 `is_method`；③ R10 per-arg `is_method_here`。
+- **保持（Rust 拒）**：TR3 `let r=&mut p; p.bumpT(r.b)`；TR4 `let r=&p; p.bumpT(r.b); let x=r.a`；TR14 `p.addT(&mut p)`；TR15 `s.a.addT(&mut s.a)`；ST1 `P15::assoc(&mut p, p.b)`（静态关联函数，无 self，不享两阶段）。
+- **确认允**：TR1/TR2/TR5/TR10/TR11/TR12/TR13；既有 inherent 方法（R13/R14 T/M/H）；R8–R12 全部。
+- **坑**：① trait impl 方法名 `impl_*`（不是 `inherent_*`）；② 静态关联函数（无 self）不可享两阶段（ST1 仍拒）；③ 三处判定须同步改（预扫描/per-arg/pair），漏一处则 TR2（直接读实参）或 TR1（复合实参）仍误报；④ 计数：borrow 113→114、tests 1846、snapshot 1850/6/1844/1846、B2 114、manifest 1846。
+- **测试**：`trait_impl_method_two_phase_allowed`（4 允+4 拒：TR1/TR2/TR10/TR12；TR3/TR4/TR14/ST1）；borrow 114/114；method_receiver 9/9；nll_driver 3/3；closure_owned_capture 7/7；checks 406/0/1；17 套件全绿；R-12 11/11（sha `EA81AD1B…`）；示例 19 正确；clippy 通过；evidence OK。
+- **位置**：`crates/l-borrow/src/check.rs`（`is_method_name` + 三处判定）；`crates/lanc/tests/borrow_soundness.rs`；证据 `docs/l9.5/b8-r15-trait-impl-method-two-phase-2026-12-26.md`；21 §473；B8 台账 R15。**R15 为 R27/R13 边界收口（FP 修复；不新增 P0/IR）**；IR-68..77 候选；IR-63..67 CLOSED_BY_REVIEW（P29 `bfd6d234`；D214）；v43 67/OPEN 7（P0 3；P2 4）；closed 52；FIXED 4/PARTIAL 4；P0 29/26 闭；B8 15/40；R24–R28 批待 P30；不进 C+4。
+
 ## P-237（B8-R14，R13 边界收口——FP 修复；不新增 P0/IR）：方法接收者两阶段「保留」创建与共享借用
 - **缺陷（FP；Rust 允）**：方法接收者保留创建（`_t = ref mut p`）可与共享借用共存（共享借用在调用激活前结束）：X3 `let r=&p; p.bump(r.b)`、X5 `...; p.bump(r.b); let x=p.a`、X6 两个共享 `p.bump(r.b + s.a)`、X11 `r=&s; s.a.bump(r.a.b)`、X20 `p.bump2(r.b, r.a)`、X21 循环内局部共享 `while { let r=&p; p.bump(r.b) }` 旧 exit 1（`&p` 与 `&mut p` 冲突；R13 只处理了保留窗口读检查，接收者临时创建点仍直接 Mut/Shared 冲突）。
 - **修**：新事实创建冲突循环：若当前 stmt 在 `receiver_reserved`（方法接收者保留创建）→ 对冲突的**共享/soft** 事实放行：持有者 h 在调用之后无线性使用（stmt > call_pos）且不在 `nll.live_after[call]`（含循环回边/分支）→ continue；否则仍拒。
@@ -176,6 +185,7 @@
 - **坑**：① 仅直接地点接收者（ancestors 为空）可豁免；`r.bump(p.b+1)` 若豁免会错放（Rust E0503）；② 只包读检查（`read_state`），写/新事实创建用全 state（H1/H2 仍拒）；③ 窗口 `temp ≤ pos < call`；④ 计数：borrow 111→112、tests 1844、snapshot 1848/6/1842/1844、B2 112、manifest 1844。
 - **测试**：`method_two_phase_compound_arg_read_allowed`（4 允+4 拒：T1/T2/T5/T7；T8/M2/H1/H2）；borrow 112/112；method_receiver 9/9；nll_driver 3/3；closure_owned_capture 7/7；checks 406/0/1；17 套件全绿；R-12 11/11（sha `B05732B3…`）；示例 19 正确；clippy 通过；evidence OK。
 - **B8-R14 已修（R13 边界；FP 修复；不新增 IR）**：`let r=&p; p.bump(r.b)`、两共享 `p.bump(r.b+s.a)`、`s.a.bump(r.a.b)`、`p.bump2(r.b,r.a)`、循环内局部共享 → 允；`r` 调用后仍用、`r=&mut p`、循环跨迭代（X15）、第二共享调用后用 → 仍拒；详见 P-237/`b8-r14-receiver-reservation-shared-borrow-2026-12-26.md`。
+- **B8-R15 已修（R27/R13 边界；FP 修复；不新增 IR）**：trait impl 方法 `impl_*` 纳入方法两阶段判定（`p.bumpT(p.b+1)`/`p.bumpT(p.b)`/`r.b`→允；TR3/TR4/TR14/静态 ST1 仍拒）；详见 P-238/`b8-r15-trait-impl-method-two-phase-2026-12-26.md`。
 - **位置**：`crates/l-borrow/src/check.rs`（`ReservedReceiver` + 预扫描记录 + 运行期 `read_state`）；`crates/lanc/tests/borrow_soundness.rs`；证据 `docs/l9.5/b8-r13-method-two-phase-compound-arg-2026-12-26.md`；21 §471；B8 台账 R13。**R13 为 R27/R8 边界收口（FP 修复；不新增 P0/IR；`c7e66662` 门 910.1s/1844/CI `51901077315` success/回填）**；IR-68..77 候选；IR-63..67 CLOSED_BY_REVIEW（P29 `bfd6d234`；D214）；v43 67/OPEN 7（P0 3；P2 4）；closed 52；FIXED 4/PARTIAL 4；P0 29/26 闭；B8 13/40；R24–R28 批待 P30；不进 C+4。
 
 ## P-235（B8-R12，R8/R24 边界收口——FN+FP 修复；不新增 P0/IR）：聚合字段从左到右 NLL + 重挂仅限含引用聚合
