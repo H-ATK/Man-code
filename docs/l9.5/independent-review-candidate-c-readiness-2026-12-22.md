@@ -728,3 +728,6 @@
 ### P33 终稿（B9 R1–R10 10/10 PASS；IR-80/81/82 CLOSED；B9 10/40；v55）
 - **B9 R1–R10 10/10 通过**（P33a–P33j+终稿；verify `6a0d9dcd`）；IR-80/81/82 CLOSED_BY_REVIEW [P0]；array X3/X4/RB4/G2/G3/G6/G1/G4/G5/G8b/G9b/G10–G13/FN5/FN6 收口；残留 NLL 死亡根 FP→B9-R11+；R10 无新 FN/IR；更正保留。
 - **v55**：82/CLOSED_BY_REVIEW 66/CWL 1/FIXED 4/PARTIAL 4/OPEN 7（P0 3：IR-01/02/03；P2 4；P1 0）；closed 67；P0 44/41；B9 10/40；B8 归档 29/40；P32 归档 `91d2d834`/verify `f1df908c`；task-90/91 完成；R11–R40 不在 P33；不预判 v56；C+4 冻结/D178；C+5=A；D193–D252；教程 v0.3.2；verify task-91/93；verify task-89；docs task-96/97/98；R20 HOLD；无发布/P0/L2；Gate-L NOT PASSED；1.0 未完成；P33（task-92）收尾。
+### P34a 更新（B9-R11 通过；死亡持有者借用收口；B9 11/40；R12–R20 待；v55）
+- **B9-R11 复核通过**：F_FN2/F_FN3/dead shared/dead method FP 收口；活跃共享借用→B9-R12+；无新 IR；测试 1873；borrow 141；CI `51987157446`；门约 807s/1873；verify `930e2388` 38/38；R-12 11/11。
+- **v55 保持**：82/CLOSED_BY_REVIEW 66/CWL 1/FIXED 4/PARTIAL 4/OPEN 7（P0 3；P2 4；P1 0）；closed 67；P0 44/41；B9 11/40；B8 归档 29/40；P32 归档 `91d2d834`/verify `f1df908c`；task-90 完成；R12 WIP；R13–R20 待；不预判 v56；C+4 冻结/D178；C+5=A；D193–D253；教程 v0.3.2；verify task-100/101；docs task-101；R20 HOLD；无发布/P0/L2；task-99 in_progress。
