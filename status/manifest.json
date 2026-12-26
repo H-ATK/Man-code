@@ -1,6 +1,6 @@
 {
-  "stage": "**工作中（D219 恢复；D224）**；**v46：78/OPEN 8（P0 4：IR-01/02/03/78；P2 4；closed 62；P0 40/36）**；**IR-78 [P0] OPEN（R24 发现；Vec 元素接收者 FN；R25 预期修；P31 覆盖缺口记录；不预判 v47）**；**B8 23/40=57.5%（R1–R23；R23 收口；R24 WIP `61d953a9` 门运行中；R25 WIP）**；**P32=B8 R22–R31**（R22/R23 已复核；R24 复核中；verify R22 已核、R23–R24 待）；docs 下一批 IR-78/v46、R23/R24、task-89/GAP-35；repair 待命；C+4 冻结/C+5=A；GAP-35 OPEN；无发布/P0 不 waiver/L2；Gate-L 未过；1.0 未完成",
-  "updated_at": "2026-12-26T18:49:30+08:00",
+  "stage": "**工作中（D219 恢复；D225）**；**v46：78/OPEN 8（P0 4：IR-01/02/03/78；P2 4；closed 62；P0 40/36）**；**IR-78 [P0] OPEN（未修/未关闭；R25 预期修 X1–X7 + W1/W2/B4/D5；P31 覆盖缺口记录）**；**B8 24/40=60%（R1–R24；R24 收口 `d66a1d90`；门 975.6s/1855；CI `51935210961` success；borrow 123；R25 WIP）**；**P32=B8 R22–R31**（R22/R23 已复核/verify；R24 独立 P32c 待；R25–R31 待）；docs `327933c8`（IR-78/v46、R23、R24 在途、task-89/GAP-35）；next docs R24 收口/verify/IR-78；repair 待命；C+4 冻结/C+5=A；GAP-35 OPEN；无发布/P0 不 waiver/L2；Gate-L 未过；1.0 未完成",
+  "updated_at": "2026-12-26T19:00:00+08:00",
   "tests": 1855,
   "commit": "c5f02341",
   "release_status": "NO_RELEASED_VERSION（尚无任何已发布版本；当前开发主线=未来 1.0 本体；1.0 = Gate-L + 其余设计清单项（服务器线已删除 D108；其余无排除项；Xtensa Tier3 不入 must；D112 默认应用/白名单入 1.0；自研浏览器为后续新项、非既有清单排除）；1.0 是未来目标版本/内部验收名；Gate-L 未过；发布由用户决定）",
@@ -124,12 +124,12 @@
   },
   "tasks": {
     "p31": "CLOSED D221; IR-73..77 CLOSED_BY_REVIEW; v45 77/OPEN 7; independent 39d51f37; verify 8af31022; docs task-87/84 sync",
-    "p32_independent": "task-90 in_progress; P32a R22 7a287c6c, P32b R23 07effaad reviewed; P32c R24/R25 pending; IR-78 registered OPEN (D224); R24-R31; P32 final after R22-R31; no v47",
-    "p32_verify": "task-91 in_progress; R22 92ab3b70; R23-R24 pending; IR-78 in P32 verify; R25+ as closed; no v47",
+    "p32_independent": "task-90 in_progress; P32a R22, P32b R23 reviewed; P32c R24/R25 pending (R24 closed; R25 WIP IR-78 fix); R26-R31; P32 final; no v47",
+    "p32_verify": "task-91 in_progress; R22 92ab3b70, R23/R24 06c64e2c; IR-78 OPEN; R25+ as closed; D5 pending R25; no v47",
     "p31_docs": "P31/v45 + P30/v44 + tutorial v0.3.2; docs task-87/84 WIP; wait lock window",
     "repair_portable": "task-88 completed (0a999265+58256df1); independent verify task-89 completed d89db2aa: 157/0, 25/0, 19/0, F2P 58/99, manual 5/5; GAP-35 OPEN (real zip/clean VM/editor/runtime edges unverified); docs next batch sync; no close",
     "mainline": "B8 R24 61d953a9 gate 975.6s/1855 + CI 51935210961 success + backfill (Vec element ref-field read FP fix; borrow 123; tests 1855); IR-78 [P0] OPEN (D224; R21-R24 Vec-element receiver FN; R25 expected fix); R25 next (fix IR-78); P32=B8 R22-R31 (P32a R22 verified; P32b R23 reviewed; R24 pending); v46 78/OPEN 8; no v47 prediction",
-    "docs_r21_r24": "task-87 cb7ee5da; next batch: IR-78/v46, R23/R24, task-89/GAP-35 matrix, B8 23/40; no v47; wait window"
+    "docs_r21_r24": "task-87 327933c8 (IR-78/v46, R23, R24 in-flight, task-89/GAP-35); next batch R24 closure/B8 24/40, verify 06c64e2c, IR-78 progress, P32; no v47; tutorial unchanged"
   },
   "b7": {
     "status": "B7 archived 29/40 (R30-R40 not run); R1-R29 closed; P30 (R24-R29) closed; IR-68..72 CLOSED_BY_REVIEW; v44 72/OPEN 7 (P0 3; P2 4); B8 21/40 (R1-R21), R22 resumed; P31 B8 R1-R21; no v45; no release/P0 waiver/L2",
@@ -493,7 +493,7 @@
     "rounds_done": 24,
     "rounds_total": 40,
     "current_round": 25,
-    "state": "R1-R24 closed (24/40=60%); R24 61d953a9 gate 975.6s/1855+CI 51935210961 success+backfill (Vec element ref-field read FP fix; borrow 123; tests 1855; unreviewed; P32a R22 verified; P32b R23 reviewed); IR-78 [P0] OPEN (D224; R21-R24 Vec-element receiver FN; R25 expected fix; P31 coverage gap); R25 residual; v46 78/OPEN 8; P32=B8 R22-R31 (R24 pending); R25-R40 resumed"
+    "state": "R1-R24 closed (24/40=60%); R24 61d953a9/backfill d66a1d90; gate 975.6s/1855; CI 51935210961 success; borrow 123; tests 1855; R25 WIP (IR-78 + W1/W2/B4/D5 expected fix); P32 R22-R31; IR-78 OPEN; v46; no v47"
   },
   "r1": {
     "commit": "d8227738",
@@ -779,5 +779,10 @@
     "ir78": "registered OPEN P0; v46 78/OPEN 8; P0 40/36; closed 62; X1-X7 R21-R24 FN; Rust E0503/E0502/E0499; P31 coverage gap recorded; R25 expected fix; no close",
     "r23": "closed 23/40; 57fa1a0d/backfill 14d14073; gate 884.0s/1854; CI 51931952350; no new IR",
     "r24": "WIP 61d953a9 gate running; P32c pending; R25 WIP"
+  },
+  "d225": {
+    "r24": "closed 61d953a9/backfill d66a1d90; gate 975.6s/1855; CI 51935210961 success; borrow 123; tests 1855; B8 24/40=60%; R25 WIP",
+    "verify": "06c64e2c P32 R23/R24 + IR-78; R-12 11/11; W1/W2/B4 Rust E0503 correction; D5 pending R25; task-91 in_progress",
+    "docs": "327933c8 IR-78/v46 + R23 + R24 in-flight + task-89/GAP-35; next batch R24 closure/verify/IR-78/P32; tutorial unchanged"
   }
 }

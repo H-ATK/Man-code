@@ -12,6 +12,8 @@
 
 > **2026-12-26 18:3x D224**：IR-78 [P0] 登记 OPEN（R24 发现；Vec 元素接收者 FN；X1–X7 R21–R24 允；Rust E0503/E0502/E0499；P31 未覆盖记录；R25 预期修）；v46 78/OPEN 8（P0 4；P2 4；closed 62；P0 40/36）；R23 收口（57fa1a0d/回填 14d14073；门 884.0s/1854；CI 51931952350；23/40）；R24 WIP 61d953a9 门运行中；R25 WIP；P32 R22–R31；不预判 v47。
 
+> **2026-12-26 18:5x D225**：R24 收口（`61d953a9`/回填 `d66a1d90`；门 975.6s/1855；CI `51935210961` success；borrow 123；24/40=60%）；R25 WIP（IR-78 + W1/W2/B4/D5 预期修）；verify `06c64e2c`（P32 R23/R24+IR-78；D5 待 R25）；docs `327933c8`；IR-78 仍 OPEN；v46；不预判 v47。
+
 ## 规则（B8）
 - 每轮：一个可验证 Gate-L/GAP-03 增量 + 测试/证据/文档/状态/交接/提交推送/CI/回填/孤儿清理；全量门 `scripts\check.cmd`；clippy `-D warnings`；`git commit --only`；锁 `C:\Users\20823\Desktop\Man本地文件\ai-write.lock`；`git push origin HEAD:main`；CI `https://api.github.com/repos/H-ATK/Man-code/actions/runs?head_sha=<sha>`。
 - 约束：D121–D138 发布冻结（无 Release/dev-latest/Assets；仅 `ci`；`release.yml` 停 `56b9f52b`）；C+4 冻结/D178；D179/D180；D185/D186；P0 不 waiver；L2；Gate-L 未过不得宣称完成；1.0 未完成；不碰他人 WIP；不代签；新 P0 报候选（不自行关闭）。

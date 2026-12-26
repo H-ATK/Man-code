@@ -1,7 +1,7 @@
 # AGENTS.md — 开工须知（AI 规则唯一入口；2026-12-25 瘦身版）
 
 > 许可证：**MITNC-1.0（MIT + NO CLAUDE，SPDX `LicenseRef-MITNC-1.0`）**；source-available，非 OSI/FSF；排除 Anthropic。见 `LICENSE`。
-> **当前阶段（2026-12-26 18:4x）**：**工作中（D219 恢复；D224）**；**v46：78/OPEN 8（P0 4：IR-01/02/03/78；P2 4；closed 62；P0 40/36）**；**IR-78 [P0] OPEN（R24 发现；Vec 元素接收者 FN；R25 预期修；P31 覆盖缺口记录；不预判 v47）**；**B8 23/40=57.5%（R1–R23；R23 收口 `14d14073`；R24 WIP `61d953a9` 门运行中；R25 WIP）**；**P32=B8 R22–R31**（R22/R23 已复核；R24 复核中；verify R22 已核、R23–R24 待）；docs 下一批 IR-78/v46、R23/R24、task-89/GAP-35；repair 待命；C+4 冻结/C+5=A；GAP-35 OPEN；无发布/P0 不 waiver/L2；Gate-L 未过；1.0 未完成。**
+> **当前阶段（2026-12-26 19:0x）**：**工作中（D219 恢复；D225）**；**v46：78/OPEN 8（P0 4：IR-01/02/03/78；P2 4；closed 62；P0 40/36）**；**IR-78 [P0] OPEN（未修/未关闭；R25 预期修；P31 覆盖缺口记录）**；**B8 24/40=60%（R1–R24；R24 收口 `d66a1d90`；门 975.6s/1855；CI `51935210961` success；borrow 123；R25 WIP）**；**P32=B8 R22–R31**（R22/R23 已复核/verify；R24 独立 P32c 待；R25–R31 待）；docs `327933c8`（IR-78/v46、R23、R24 在途、task-89/GAP-35；next R24/verify/IR-78）；repair 待命；C+4 冻结/C+5=A；GAP-35 OPEN；无发布/P0 不 waiver/L2；Gate-L 未过；1.0 未完成。**
 > **决策全文在 `设计文档/19`；历史/长报告在 19/台账/`docs/l9.5`/git；旧版归档 `Man大文件\token-slim-2026-12-25\`。本文件只留规则/当前阶段。**
 
 
@@ -27,6 +27,7 @@
 - **D196**：按用户「按你推荐来」：**Ethernet/WiFi/蓝牙列入 1.0 Must（有限 HCL；Ethernet 先、WiFi/蓝牙后；芯片清单 Lead 提案，用户 2026-12-25「先这样」按提案先行）**；**2D Canvas/软件基线必做、GPU U4 可选、60fps 不承诺所有硬件**；BOMB 新增 BOMB-DRV5/BOMB-UI8、SYS2 网络；设计章 Pure 26/27 v0.1（`7ceef88`/`576576b`；未实现/未冻结；评审/冻结待安排）；其他 AI 已由 D197 恢复；不新增 Gate；不宣称已实现。
 - **D195**：设计先行——驱动/连接与渲染/动画/视效**先设计冻结契约/接口/验收，再实现**；清单 `docs/l9.5/pure-design-freeze-drivers-render-2026-12-25.md`；不实现/不宣称已支持；**1.0/BOMB 范围已由 D196 确认**；其他 AI 已由 D197 恢复；设计 26/27 评审/冻结待安排。
 - **D194**：Pure 日常可用驱动要求——网络/以太网、WiFi、蓝牙必须适配；**D196 已按用户批准纳入 1.0/BOMB（BOMB-DRV5；有限 HCL；Ethernet 先）**；需补驱动路线/芯片支持列表/固件/栈/真机验收；不宣称已支持；驱动库 post-Gate-E；Pure 慢速。
+- **D225**：B8 R24 收口（`61d953a9`/回填 `d66a1d90`；门 975.6s/1855；CI `51935210961` success；borrow 123；24/40=60%）；R25 WIP（IR-78 + W1/W2/B4/D5 预期修）；verify `06c64e2c`（P32 R23/R24 + IR-78；D5 待 R25）；docs `327933c8`（IR-78/v46、R23、R24 在途、task-89/GAP-35；next R24/verify/P32）；IR-78 仍 OPEN；v46；不预判 v47；不发布/P0 不 waiver/L2。
 - **D224**：**IR-78 [P0] OPEN**（R24 发现；Vec 元素接收者 `v[0].r.bump(p.b)` X1–X7 R21–R24 允 vs Rust 拒；R25 预期修；P31 未覆盖记录）；**v46 78/OPEN 8（P0 4；P2 4；closed 62；P0 40/36）**；R23 收口（B8 23/40）；R24 WIP 61d953a9 门运行中；R25 WIP；P32 R22–R31；docs 下一批 IR-78/v46、R23/R24、task-89/GAP-35；不预判 v47；不发布/P0 不 waiver/L2。
 - **D223**：D180 便携 zip 独立 verify 通过（task-89 `d89db2aa`；157/0、25/0、19/0；F2P 58/99；manual 5/5；task-88 `0a999265`+`58256df1`）；**GAP-35 仍 OPEN**（真实 zip/clean VM/编辑器/运行时边界）；docs task-87 `cb7ee5da` 已提交；下一批补 task-89/GAP-35 矩阵；B8 R23 WIP；v45 不变；不发布/P0 不 waiver/L2。
 - **D222**：B8 R22 收口（`0b2b508c`/回填 `0cc293a6`；门尝试1 flake→尝试2 1086.1s/1853；CI `51927171521` success；borrow 121；22/40；R23 WIP）；**P32=B8 R22–R31**；**repair task-88 便携 zip D180 已实现**（`0a999265`+`58256df1`；157/0、25/0、19/0；旧 F2P 58/99；GAP-35 OPEN；真实 zip/clean VM/编辑器未验；verify task-89）；不发布/P0 不 waiver/L2。
