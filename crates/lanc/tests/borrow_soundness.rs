@@ -5835,3 +5835,72 @@ fn assign_rhs_deref_before_write_allowed() {
         &format!("{st}fn main() i64 {{\n    let mut z1: i64 = 3i64\n    let q: &mut i64 = &mut z1\n    z1 = *q\n    let mut i: i64 = 0i64\n    while i < 1i64 {{\n        *q = 7i64\n        i += 1i64\n    }}\n    return z1\n}}\n"),
     );
 }
+
+// ---------------------------------------------------------------- B8-R20：复合赋值先求值 RHS 再读旧值（R19 残留 A6；lowering 修复 FP）
+/// B8-R20（B8 第二十轮；B8-R19 `28127bb7` 代码；rustc 1.100.1 对照）：复合赋值 `L op= RHS` 按 Rust 语义
+/// **先求值 RHS、再读旧值**；`z1 += *q` 中 RHS 读穿 `*q` 后 q 借用结束，随后读旧值 z1 不再冲突 → rustc 允。
+/// R19 因 MIR 降为 `add(copy z1, copy q.*)`（lhs 先读）仍拒（A6 残留 FP）：
+/// - G1 `z1 += *q`、G2 `z1 -= *q`、G3 `z1 *= *q`、G4 `z1 /= *q`、G5 `z1 %= *q`、G6 `p.a += *q`、
+///   G12 `a[0] += *q` 旧拒（FP；rustc 允）；
+/// - 允许（确认）：G8 `z1 += *q + 1`、G10 `*q += *q`、G13 `z1 += *q + z1`。
+///
+/// 修（`crates/l-mir/src/lower.rs` AssignOp）：RHS 为带投影地点读（`*q`/`p.a`/`a[i]`）时先物化成临时
+///（`_r = q.*`）再读旧值（`add(copy z1, copy _r)`）；简单局部/常量不物化（`z1 += 2` 不变）。
+///
+/// 保持拒（rustc 拒）：G7 `z1 += *q; *q=7`（q 调用后仍用）；G9 `z1 += z1 + *q`（RHS 内先读 z1 时 q 活）；
+/// G11 `*q += z1`（写目标经 q，RHS 读根）；G14 `z1 += z1; *q=7`（读 z1 时 q 活）。
+///
+/// 边界：仅 RHS 带投影地点读物化；RHS 简单局部（`z1 += z1`）保持原序；`-=`/`*=`/`/=`/`%=` 同修；
+/// 位/移位复合（`&=` 等）语言不支持（E-PARSE-EXPR）；`lowering` 变更，check.rs 逻辑未改。
+#[test]
+fn compound_assign_rhs_deref_before_old_read_allowed() {
+    let rej = |name: &str, src: &str| {
+        let s = format!("{HEADER}\n{src}");
+        let (ok, err) = check(name, &s);
+        assert!(!ok, "[{name}] 应被拒绝：\n{s}");
+        assert!(
+            err.contains("E-BORROW-CONFLICT"),
+            "[{name}] 应含 E-BORROW-CONFLICT：{err}"
+        );
+    };
+    let acc = |name: &str, src: &str| {
+        let s = format!("{HEADER}\n{src}");
+        let (ok, err) = check(name, &s);
+        assert!(ok, "[{name}] 不应被拒绝：{err}\n{s}");
+    };
+    let st = "struct P20 {\n    a: i64,\n    b: i64\n}\n";
+    // 允：G1；G2；G6；G12
+    acc(
+        "b8r20_add_assign_deref_allowed",
+        &format!("{st}fn main() i64 {{\n    let mut z1: i64 = 3i64\n    let q: &mut i64 = &mut z1\n    z1 += *q\n    return z1\n}}\n"),
+    );
+    acc(
+        "b8r20_sub_assign_deref_allowed",
+        &format!("{st}fn main() i64 {{\n    let mut z1: i64 = 3i64\n    let q: &mut i64 = &mut z1\n    z1 -= *q\n    return z1\n}}\n"),
+    );
+    acc(
+        "b8r20_field_add_assign_deref_allowed",
+        &format!("{st}fn main() i64 {{\n    let mut p: P20 = P20(1i64, 2i64)\n    let q: &mut i64 = &mut p.a\n    p.a += *q\n    return p.a\n}}\n"),
+    );
+    acc(
+        "b8r20_array_add_assign_deref_allowed",
+        &format!("{st}fn main() i64 {{\n    let mut a: [i64; 2] = [1i64, 2i64]\n    let q: &mut i64 = &mut a[0]\n    a[0] += *q\n    return a[0]\n}}\n"),
+    );
+    // 拒：G7；G9；G11；G14
+    rej(
+        "b8r20_add_assign_deref_then_use_rejected",
+        &format!("{st}fn main() i64 {{\n    let mut z1: i64 = 3i64\n    let q: &mut i64 = &mut z1\n    z1 += *q\n    *q = 7i64\n    return z1\n}}\n"),
+    );
+    rej(
+        "b8r20_add_assign_root_plus_deref_rejected",
+        &format!("{st}fn main() i64 {{\n    let mut z1: i64 = 3i64\n    let q: &mut i64 = &mut z1\n    z1 += z1 + *q\n    return z1\n}}\n"),
+    );
+    rej(
+        "b8r20_deref_add_assign_root_rhs_rejected",
+        &format!("{st}fn main() i64 {{\n    let mut z1: i64 = 3i64\n    let q: &mut i64 = &mut z1\n    *q += z1\n    return z1\n}}\n"),
+    );
+    rej(
+        "b8r20_add_assign_root_then_use_rejected",
+        &format!("{st}fn main() i64 {{\n    let mut z1: i64 = 3i64\n    let q: &mut i64 = &mut z1\n    z1 += z1\n    *q = 7i64\n    return z1\n}}\n"),
+    );
+}

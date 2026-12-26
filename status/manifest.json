@@ -1,7 +1,7 @@
 {
-  "stage": "**工作中（B8 R1–R40 重启；用户「重新开40轮」；B7 归档 29/40；B8 18/40（R18 收口：门 894.9s/1849/CI `51913282460` success；R1–R17 已收口）；IR-68/69/70/71/72 候选；v43 67/OPEN 7（P0 3；P2 4）；closed 52；FIXED 4/PARTIAL 4；P0 29/26 闭；R24–R28 批待 P30；不预判 v44）**；B8-R1：**IR-73 候选——`&mut` 引用参数多实参别名（R1/P16 拒；T1 `sh2(a,*a)` FP 修；T2/T3/T4 拒；R3/R4/R10/P15 允）；borrow 100；测试 1832；R-12 11/11；门 937.3s/1832；CI `51802269662` success + 回填 `99f4a573`**；B8 台账 `docs/l9.5/mainline-40-rounds-2026-12-25-b8.md`；B7 归档（R1–R29 收口；R30–R40 未跑）；用户新指令续接；D178 C+4 冻结/C+5=A；D185/D186；D180/GAP-35；repair task-63 完成 202c1efe；无发布/P0 不 waiver/L2；Gate-L 未过；1.0 未完成；B8-R2：**IR-74 候选**（闭包捕获含 &mut 聚合 WR/O/WR2 根窗口；C1/C2/C4/C7/C12 拒；C3/A4/A2/A3 允；R28 边界收口；borrow 101；测试 1833；R-12 11/11；门 802.1s/1833/CI `51867036438` success + 回填）；B8-R3：**IR-75 候选**（重赋值 &mut 引用字段旧根随聚合存活；F1/J1/J4/J7 拒；H1/H2/H3/H5 允；G1/G2 旧 FP 未修→R4；borrow 102；测试 1834；R-12 11/11；门 794.0s/1834/CI `51869639375` success + 回填）；B8-R4：**IR-76 候选**（vec_pop/vec_remove/vec_swap_remove 取出的 &mut 元素事实；L1/L5/L7/L9 拒；L2/L3/L4/M4 允；聚合 pop 不追→R5；borrow 103；测试 1835；R-12 11/11；门 893.7s/1835/CI `51872227585` success + 回填）；B8-R5：**IR-77 候选**（Vec<WR>/Vec<WR2> pop/remove 聚合元素事实；P1/P4/P5/P6/P7 拒；P2/P3/A1/A2/A3 允；borrow 104；测试 1836；R-12 11/11；门 931.7s/1836/CI `51874835028` success + 回填）；B8-R6：**R3/R5 边界收口（FP 修复；不新增 IR）**（G1/G1d/G2/G2o/K8/T1 允；G1b/G2z/V1/V2 拒；scan_deref_base + container_write Vec-only；borrow 105；测试 1837；R-12 11/11；门 855.9s/1837/CI `51880049358` success + 回填）；B8-R7：**R15/R16 边界收口（FP 修复；不新增 IR）**（闭包捕获 ③ 窗口化；T1/T4/T9/TA/RA1 允；T2/T3/T5 拒；borrow 106；测试 1838；R-12 11/11；门 908.0s/1838/CI `51882849733` success + 回填）；B8-R8：**R27/R1 边界收口（FP 修复；不新增 IR）**（实参从左到右 NLL；N1a/N1c/N1j/M7 允；N1h/N1e/N1f/N1l 拒；M1 残留→R9；borrow 107；测试 1839；R-12 11/11；门 923.1s/1839 通过；CI attempt1 `51885420875` failure（P-18 族偶发）→ 重跑 `e3850291` run `51887151721` success 4/4；回填）；B8-R9：**R8/R27 边界收口（FP 修复；不新增 IR）**（实参临时 `&mut` 借用次序；M1/M1b/M1g/C3 允；M1c/M1d/C1/C2 拒；borrow 108；测试 1840；R-12 11/11；门 916.2s/1840/CI `51889878851` success + 回填）；B8-R10：**R27/R1 边界收口（FN 修复；不新增 IR）**（实参临时 `&mut` 借用活到调用；N1/N2/N3/N5/N6/N7 拒；A1–A4 允；borrow 109；测试 1841；R-12 11/11；门 943.8s/1841/CI `51893191027` success + 回填）；B8-R11：**R8/R27 边界收口（FP 修复；不新增 IR）**（二元操作数从左到右 NLL；B1/B3/C1/C6 允；B2/B5/C2/C7 拒；borrow 110；测试 1842；R-12 11/11；门 964.8s/1842/CI `51895670415` success + 回填）；B8-R12：**R8/R24 边界收口（FN+FP 修复；不新增 IR）**（聚合字段从左到右 NLL + 重挂仅限含引用聚合；D2/D6/F1 拒；D1/D3/D4/D5 允；borrow 111；测试 1843；R-12 11/11；门 907.5s/1843/CI `51898529134` success + 回填）；B8-R13：**R27/R8 边界收口（FP 修复；不新增 IR）**（方法接收者两阶段保留期复合实参共享读；T1/T2/T5/T7 允；T8/M2/H1/H2 拒；borrow 112；测试 1844；R-12 11/11；门 910.1s/1844/CI `51901077315` success + 回填）；B8-R14：**R13 边界收口（FP 修复；不新增 IR）**（接收者保留创建与共享借用；X3/X6/X11/X21 允；X4/X8/X15/X19 拒；borrow 113；测试 1845；R-12 11/11；门 902.3s/1845/CI `51903439549` success + 回填）；B8-R15：**R27/R13 边界收口（FP 修复；不新增 IR）**（trait impl 方法 `impl_*` 两阶段；TR1/TR2/TR10/TR12 允；TR3/TR4/TR14/ST1 拒；borrow 114；测试 1846；R-12 11/11；门 893.3s/1846/CI `51905779713` success + 回填）；B8-R16：**R13 边界收口（FP+FN 修复；不新增 IR）**（经 `&mut` 参数/引用字段接收者两阶段；F_self_compound/F_ref_local_field_self 允；F_ref_local_field_orig/R_a_orig_direct 拒；borrow 115；测试 1847；R-12 11/11；门 917.3s/1847/CI `51908376631` success + 回填）；B8-R17：**R16 边界收口（FP 修复；不新增 IR）**（经 `&mut` 参数/引用字段接收者 + 不相交 `&mut` 实参；N1 `s.a.add_mut(&mut s.b)` 允；N2/N3/N9/N6 拒；borrow 116；测试 1848；R-12 11/11；门 924.4s/1848/CI `51910827189` success + 回填）；B8-R18：**R16 边界收口（FP 修复；不新增 IR）**（接收者根共享重借用用于字段接收者实参；H1/H2/H7 允；H5/H6 拒；borrow 117；测试 1849；R-12 11/11；门 894.9s/1849/CI `51913282460` success + 回填）；B8-R19：**赋值求值序边界收口（FP 修复；不新增 IR）**（赋值先求值 RHS 再写目标；A5/B5/C1 允；A8/A1/B4/C6 拒；A6 复合赋值残留候选 R20；borrow 118；测试 1850；R-12 11/11；门 886.0s/1850/CI `51916045646` success + 回填）",
-  "updated_at": "2026-12-26T15:48:06+08:00",
-  "tests": 1850,
+  "stage": "**工作中（B8 R1–R40 重启；用户「重新开40轮」；B7 归档 29/40；B8 18/40（R18 收口：门 894.9s/1849/CI `51913282460` success；R1–R17 已收口）；IR-68/69/70/71/72 候选；v43 67/OPEN 7（P0 3；P2 4）；closed 52；FIXED 4/PARTIAL 4；P0 29/26 闭；R24–R28 批待 P30；不预判 v44）**；B8-R1：**IR-73 候选——`&mut` 引用参数多实参别名（R1/P16 拒；T1 `sh2(a,*a)` FP 修；T2/T3/T4 拒；R3/R4/R10/P15 允）；borrow 100；测试 1832；R-12 11/11；门 937.3s/1832；CI `51802269662` success + 回填 `99f4a573`**；B8 台账 `docs/l9.5/mainline-40-rounds-2026-12-25-b8.md`；B7 归档（R1–R29 收口；R30–R40 未跑）；用户新指令续接；D178 C+4 冻结/C+5=A；D185/D186；D180/GAP-35；repair task-63 完成 202c1efe；无发布/P0 不 waiver/L2；Gate-L 未过；1.0 未完成；B8-R2：**IR-74 候选**（闭包捕获含 &mut 聚合 WR/O/WR2 根窗口；C1/C2/C4/C7/C12 拒；C3/A4/A2/A3 允；R28 边界收口；borrow 101；测试 1833；R-12 11/11；门 802.1s/1833/CI `51867036438` success + 回填）；B8-R3：**IR-75 候选**（重赋值 &mut 引用字段旧根随聚合存活；F1/J1/J4/J7 拒；H1/H2/H3/H5 允；G1/G2 旧 FP 未修→R4；borrow 102；测试 1834；R-12 11/11；门 794.0s/1834/CI `51869639375` success + 回填）；B8-R4：**IR-76 候选**（vec_pop/vec_remove/vec_swap_remove 取出的 &mut 元素事实；L1/L5/L7/L9 拒；L2/L3/L4/M4 允；聚合 pop 不追→R5；borrow 103；测试 1835；R-12 11/11；门 893.7s/1835/CI `51872227585` success + 回填）；B8-R5：**IR-77 候选**（Vec<WR>/Vec<WR2> pop/remove 聚合元素事实；P1/P4/P5/P6/P7 拒；P2/P3/A1/A2/A3 允；borrow 104；测试 1836；R-12 11/11；门 931.7s/1836/CI `51874835028` success + 回填）；B8-R6：**R3/R5 边界收口（FP 修复；不新增 IR）**（G1/G1d/G2/G2o/K8/T1 允；G1b/G2z/V1/V2 拒；scan_deref_base + container_write Vec-only；borrow 105；测试 1837；R-12 11/11；门 855.9s/1837/CI `51880049358` success + 回填）；B8-R7：**R15/R16 边界收口（FP 修复；不新增 IR）**（闭包捕获 ③ 窗口化；T1/T4/T9/TA/RA1 允；T2/T3/T5 拒；borrow 106；测试 1838；R-12 11/11；门 908.0s/1838/CI `51882849733` success + 回填）；B8-R8：**R27/R1 边界收口（FP 修复；不新增 IR）**（实参从左到右 NLL；N1a/N1c/N1j/M7 允；N1h/N1e/N1f/N1l 拒；M1 残留→R9；borrow 107；测试 1839；R-12 11/11；门 923.1s/1839 通过；CI attempt1 `51885420875` failure（P-18 族偶发）→ 重跑 `e3850291` run `51887151721` success 4/4；回填）；B8-R9：**R8/R27 边界收口（FP 修复；不新增 IR）**（实参临时 `&mut` 借用次序；M1/M1b/M1g/C3 允；M1c/M1d/C1/C2 拒；borrow 108；测试 1840；R-12 11/11；门 916.2s/1840/CI `51889878851` success + 回填）；B8-R10：**R27/R1 边界收口（FN 修复；不新增 IR）**（实参临时 `&mut` 借用活到调用；N1/N2/N3/N5/N6/N7 拒；A1–A4 允；borrow 109；测试 1841；R-12 11/11；门 943.8s/1841/CI `51893191027` success + 回填）；B8-R11：**R8/R27 边界收口（FP 修复；不新增 IR）**（二元操作数从左到右 NLL；B1/B3/C1/C6 允；B2/B5/C2/C7 拒；borrow 110；测试 1842；R-12 11/11；门 964.8s/1842/CI `51895670415` success + 回填）；B8-R12：**R8/R24 边界收口（FN+FP 修复；不新增 IR）**（聚合字段从左到右 NLL + 重挂仅限含引用聚合；D2/D6/F1 拒；D1/D3/D4/D5 允；borrow 111；测试 1843；R-12 11/11；门 907.5s/1843/CI `51898529134` success + 回填）；B8-R13：**R27/R8 边界收口（FP 修复；不新增 IR）**（方法接收者两阶段保留期复合实参共享读；T1/T2/T5/T7 允；T8/M2/H1/H2 拒；borrow 112；测试 1844；R-12 11/11；门 910.1s/1844/CI `51901077315` success + 回填）；B8-R14：**R13 边界收口（FP 修复；不新增 IR）**（接收者保留创建与共享借用；X3/X6/X11/X21 允；X4/X8/X15/X19 拒；borrow 113；测试 1845；R-12 11/11；门 902.3s/1845/CI `51903439549` success + 回填）；B8-R15：**R27/R13 边界收口（FP 修复；不新增 IR）**（trait impl 方法 `impl_*` 两阶段；TR1/TR2/TR10/TR12 允；TR3/TR4/TR14/ST1 拒；borrow 114；测试 1846；R-12 11/11；门 893.3s/1846/CI `51905779713` success + 回填）；B8-R16：**R13 边界收口（FP+FN 修复；不新增 IR）**（经 `&mut` 参数/引用字段接收者两阶段；F_self_compound/F_ref_local_field_self 允；F_ref_local_field_orig/R_a_orig_direct 拒；borrow 115；测试 1847；R-12 11/11；门 917.3s/1847/CI `51908376631` success + 回填）；B8-R17：**R16 边界收口（FP 修复；不新增 IR）**（经 `&mut` 参数/引用字段接收者 + 不相交 `&mut` 实参；N1 `s.a.add_mut(&mut s.b)` 允；N2/N3/N9/N6 拒；borrow 116；测试 1848；R-12 11/11；门 924.4s/1848/CI `51910827189` success + 回填）；B8-R18：**R16 边界收口（FP 修复；不新增 IR）**（接收者根共享重借用用于字段接收者实参；H1/H2/H7 允；H5/H6 拒；borrow 117；测试 1849；R-12 11/11；门 894.9s/1849/CI `51913282460` success + 回填）；B8-R19：**赋值求值序边界收口（FP 修复；不新增 IR）**（赋值先求值 RHS 再写目标；A5/B5/C1 允；A8/A1/B4/C6 拒；A6 复合赋值残留候选 R20；borrow 118；测试 1850；R-12 11/11；门 886.0s/1850/CI `51916045646` success + 回填）；B8-R20：**R19 残留 A6 收口（复合赋值先 RHS；lowering 修复 FP；不新增 IR）**（G1–G6/G12 允；G7/G9/G11/G14 拒；borrow 119；测试 1851；l-mir 53/0；R-12 11/11；门/CI 待回填）",
+  "updated_at": "2026-12-26T15:56:19+08:00",
+  "tests": 1851,
   "commit": "c5f02341",
   "release_status": "NO_RELEASED_VERSION（尚无任何已发布版本；当前开发主线=未来 1.0 本体；1.0 = Gate-L + 其余设计清单项（服务器线已删除 D108；其余无排除项；Xtensa Tier3 不入 must；D112 默认应用/白名单入 1.0；自研浏览器为后续新项、非既有清单排除）；1.0 是未来目标版本/内部验收名；Gate-L 未过；发布由用户决定）",
   "release_policy": {
@@ -132,7 +132,7 @@
     "verify_r20_r24": "task-78 completed 7190cbfe (R19-R23 evidence); R24-R28 -> task-83 P30",
     "docs_r21_r24": "R23 batch fa028816 (v42); task-84 a4a82100 (v43/P29 closure; HTML 345,325/0c945b02; archive 26); R24-R28 task-84 next",
     "repair_install_update": "task-62/task-81 completed; GAP-35 OPEN",
-    "mainline": "B8 R19 28127bb7 gate 886.0s/1850 + CI 51916045646 success + backfill (assignment RHS-before-write NLL FP fix; no new IR; borrow 118; nll x=*r aligned; A6 compound residual candidate R20); R20 next (compound assign + GAP-03 boundaries; R24-R28 batch ready for P30)",
+    "mainline": "B8 R20 self-test done (R19 residual A6 close compound assign RHS-first lowering FP fix; borrow 119; tests 1851; l-mir 53/0); gate/CI pending; R21 next (GAP-03 boundaries; R24-R28 batch ready for P30)",
     "verify_r24_r28": "task-83 pending (R24 WIP; P30)"
   },
   "b7": {
@@ -323,16 +323,16 @@
     "verify": "task-75 f9cf3a64: R18 FN3+YD2; R19 3/3+YD2 reject; YD R18/R19 allow vs Rust E0506; YB reject correction; B7 R1-R18 54/54 on R19; borrow 89/1821; gate/CI/backfill verified; IR-63 OPEN; no v40"
   },
   "r20": {
-    "commit": "e59bfca9",
-    "ir64": "OPEN P0 (D199; v40; true new FN F1/F3/F4/G4/G6/G7/G8; G5 regression)",
-    "yd": "fixed (3 forms)",
-    "test": "10 reject + 5 allow (incl G5+YDx3; G7 probe)",
-    "borrow": 90,
-    "tests": 1822,
-    "gate": "991.7s/1822/0/6/146+QEMU8/8",
-    "ci": "51723172241 success",
-    "backfill": "this commit",
-    "review": "not independently reviewed; P29 passed (G5 regression)"
+    "commit": "pending",
+    "kind": "R19 residual A6 close (compound assign RHS-first; lowering FP fix; no new P0/IR)",
+    "fix": "lower.rs AssignOp: materialize RHS projected place into temp before reading old value (RHS evaluated before old value per Rust); plain local/const RHS untouched",
+    "test": "4 allow + 4 reject",
+    "borrow": 119,
+    "tests": 1851,
+    "gate": "pending",
+    "ci": "pending",
+    "review": "not independently reviewed",
+    "notes": "G1-G6/G12 allow; G7/G9/G11/G14 reject; l-mir unit tests 53/0; check.rs unchanged; IR-68..77 candidates; R24-R28 wait P30"
   },
   "d199": {
     "r20": "e59bfca9; gate 991.7s/1822/0/6/146+QEMU8/8; CI/backfill pending; IR-64 OPEN; IR-63 OPEN (YD fix claimed); R19/R20 unreviewed; B7 20/40=50%",
@@ -509,12 +509,12 @@
     "notes": "P1/P3/P9/P13/P15 allow; P2/P4/P5/P11/P14 hold; P12 allow"
   },
   "b8": {
-    "rounds_done": 19,
-    "current_round": 19,
+    "rounds_done": 20,
+    "current_round": 20,
     "ledger": "docs/l9.5/mainline-40-rounds-2026-12-25-b8.md",
     "base_head": "2acacf4b",
     "r1_theme": "&mut ref param multi-arg alias FN (R1 two(a,a) / P16 f(a,a)); keep take(a,*a)/sh2(a,*a) allow; R30 candidate from R29",
-    "status": "B8 19/40=47.5%; R19 28127bb7 gate 886.0s/1850+CI 51916045646 success+backfill (assignment RHS-before-write NLL FP fix; borrow 118; tests 1850; nll x=*r aligned; A6 compound residual candidate R20; unreviewed); R1-R18 closed; B7 archived 29/40; R24-R28 wait P30; R20 next"
+    "status": "B8 20/40=50%; R20 self-test done: R19 residual A6 close compound assign RHS-first lowering FP fix (borrow 119; tests 1851; l-mir 53/0; gate/CI pending; unreviewed); R1-R19 closed; B7 archived 29/40; R24-R28 wait P30; R21 next"
   },
   "r1": {
     "commit": "d8227738",

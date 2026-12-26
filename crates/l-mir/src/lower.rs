@@ -5482,8 +5482,23 @@ impl<'a> FnBuilder<'a> {
                     let _ = self.uninit_read_ok(&target, place.span);
                     return;
                 }
-                let Some(rhs) = self.lower_operand(value) else {
+                let Some(rhs_raw) = self.lower_operand(value) else {
                     return;
+                };
+                // B8-R20：复合赋值按 Rust 语义**先求值 RHS、再读旧值**（`let q=&mut z1; z1 += *q`；
+                // rustc 允：RHS 读 *q 后 q 借用结束，随后读 z1 不再冲突）。若 RHS 是带投影的地点读
+                //（`*q`/`p.a`/`a[i]`），先物化成临时（读发生在旧值读之前）；简单局部/常量不物化。
+                let rhs = match rhs_raw {
+                    Operand::Copy(p) | Operand::Move(p) if !p.projections.is_empty() => {
+                        let ty2 = self.place_ty(&p).unwrap_or(ty);
+                        let tmp = self.new_live_temp(ty2);
+                        self.emit(Statement::Assign {
+                            place: Place::local(tmp),
+                            value: Rvalue::Use(p),
+                        });
+                        Operand::Copy(Place::local(tmp))
+                    }
+                    other => other,
                 };
                 let old = Operand::Copy(target.clone());
                 use l_frontend::ast::BinOp as B;

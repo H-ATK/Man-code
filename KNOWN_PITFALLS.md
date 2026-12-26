@@ -159,6 +159,15 @@
 - **回归**：`crates/lanc/tests/const_array_len.rs`（17 负例）、`crates/lanc/tests/const_len_expr.rs`（表达式正例 + 22 负例）、`l-types` 单测、`const_eval_ops.rs`/`const_eval_float_cast.rs`（共享语义）、`grammar_contract`（G-S-27..30）。
 - **证据**：`docs/l9.5/gl-11a-const-array-len-2026-12-19.md`、`docs/l9.5/gl-11a-const-len-expr-2026-12-19.md`、21 §253/§254。
 
+## P-243（B8-R20，R19 残留 A6 收口——复合赋值先求值 RHS；lowering 修复 FP；不新增 P0/IR）
+- **缺陷（FP；Rust 允）**：复合赋值 `L op= RHS` 按 Rust 语义**先求值 RHS、再读旧值**：`let q=&mut z1; z1 += *q` 中 RHS 读穿 `*q` 后 q 借用结束，随后读旧值 z1 不冲突 → rustc 允；R19 因 MIR 降为 `add(copy z1, copy q.*)`（lhs 先读）仍拒：G1 `z1 += *q`、G2 `-=`、G3 `*=`、G4 `/=`、G5 `%=`、G6 `p.a += *q`、G12 `a[0] += *q`。
+- **修（`crates/l-mir/src/lower.rs` `HirStmt::AssignOp`）**：RHS 先 `lower_operand(value)`；若 RHS 是带投影地点读（`*q`/`p.a`/`a[i]`；`Operand::Copy/Move(place)` 且 `!projections.is_empty()`）→ 先物化 `_r = <place>`（`Rvalue::Use(place)`；`new_live_temp(place_ty)`）再 `Operand::Copy(_r)`；简单局部/常量不物化（`z1 += 2` 不变）。之后 `old` 读旧值 + `lower_checked_arith`/Div/Rem；check.rs 逻辑未改。
+- **保持（Rust 拒）**：G7 `z1 += *q; *q=7`；G9 `z1 += z1 + *q`（RHS 内先读 z1 时 q 活）；G11 `*q += z1`；G14 `z1 += z1; *q=7`（读 z1 时 q 活）。
+- **确认允**：G8 `z1 += *q + 1`；G10 `*q += *q`；G13 `z1 += *q + z1`；R19 A5/B5/C1 等保持。
+- **坑**：① `Rvalue::Use` 接 `Place`（不是 Operand）；② 用 `place_ty(&p)` 推临时类型；③ 仅带投影地点读物化（简单局部 `z1 += z1` 不物化 → G14 仍拒）；④ 位/移位复合（`&=` 等）语言不支持（E-PARSE-EXPR）；⑤ 计数：borrow 118→119、tests 1851、snapshot 1855/6/1849/1851、B2 119、manifest 1851；⑥ `l-mir` 单测 53/0。
+- **测试**：`compound_assign_rhs_deref_before_old_read_allowed`（4 允+4 拒：G1/G2/G6/G12；G7/G9/G11/G14）；borrow 119/119；nll 2/2；l-mir 53/0；method_receiver 9/9；nll_driver 3/3；closure_owned_capture 7/7；checks 406/0/1；17 套件全绿；R-12 11/11（sha `0F9F8F29…`）；示例 19 正确；clippy 通过；evidence OK。
+- **位置**：`crates/l-mir/src/lower.rs`（AssignOp RHS 物化）；`crates/lanc/tests/borrow_soundness.rs`；证据 `docs/l9.5/b8-r20-compound-assign-rhs-first-2026-12-26.md`；21 §478；B8 台账 R20。**R20 为 R19 残留 A6 收口（复合赋值先 RHS；lowering 修复 FP；不新增 P0/IR）**；IR-68..77 候选；IR-63..67 CLOSED_BY_REVIEW（P29 `bfd6d234`；D214）；v43 67/OPEN 7（P0 3；P2 4）；closed 52；FIXED 4/PARTIAL 4；P0 29/26 闭；B8 20/40；R24–R28 批待 P30；不进 C+4。
+
 ## P-242（B8-R19，赋值求值序边界收口——FP 修复；不新增 P0/IR）：赋值先求值 RHS 再写目标——RHS 直读 `*q`
 - **缺陷（FP；Rust 允）**：赋值是**先求值 RHS、再写目标**（rustc）：`let q=&mut z1; z1 = *q`（A5）、`let q=&mut p.a; p.a = *q`（B5）、`let q=&mut a[0]; a[0] = *q`（C1）→ RHS 读穿 `*q` 后 q 借用结束，写目标不再被 q 借 → rustc 允；旧实现先查写目标（state 仍含 q 事实）→ FP（A5 旧 `无法写入 z1：它正被 &mut z1 借用`）。
 - **修**：`Statement::Assign` 且 RHS 为 `Rvalue::Use` 时，RHS 使用的持有者 h 若 ① 是引用局部（`TyData::Ref`）；② 不被再借（无 `root==h && holder!=Some(h)` 事实）；③ `h != place.local.0`（写目标不经过 h；`*q=..` 不剥离）；④ `!holder_used_after_call(h,(bi,si))`（语句后不活跃）→ 构造 `assign_state` 剥离 h 用于写检查与 RHS 读（R13 `read_state` 也基于它）。
@@ -168,6 +177,7 @@
 - **nll 测试对齐**：`nll_conflict_shared_read_in_write.man`（`let r=&x; x=*r`）经 rustc 验证允 → 移入正向 §14；负向保留持有者活跃用例。
 - **坑**：① 仅引用局部 + 不被再借 + 非写目标 + 语句后不活跃；② `*w.a` 的 w 是聚合局部 → 不剥离（否则 b6r3 FN）；③ `let r=&mut r0; *r0` 里 r0 被 r 借 → 不剥离（否则 r22 FN）；④ 写目标 `*q` 不剥离；⑤ 复合赋值残留；⑥ 计数：borrow 117→118、tests 1850、snapshot 1854/6/1848/1850、B2 118、manifest 1850。
 - **测试**：`assign_rhs_deref_before_write_allowed`（4 允+4 拒：A5/B5/C1/C5；A8/A1/B4/C6）；borrow 118/118；nll 2/2（正向 §14 + 负向调整）；method_receiver 9/9；nll_driver 3/3；closure_owned_capture 7/7；checks 406/0/1；17 套件全绿；R-12 11/11（sha `042BD4E4…`）；示例 19 正确；clippy 通过；evidence OK。
+- **B8-R20 已修（R19 残留 A6；lowering 修复；不新增 IR）**：复合赋值 `z1 += *q`/`-= *q`/`*= *q`/`/= *q`/`%= *q`、`p.a += *q`、`a[0] += *q` → 允（AssignOp RHS 带投影地点先物化）；G7/G9/G11/G14 仍拒；详见 P-243/`b8-r20-compound-assign-rhs-first-2026-12-26.md`。
 - **位置**：`crates/l-borrow/src/check.rs`（Assign `assign_state`：RHS 引用局部持有者剥离条件）；`crates/lanc/tests/borrow_soundness.rs`；`crates/lanc/tests/nll.rs`；证据 `docs/l9.5/b8-r19-assign-rhs-before-write-2026-12-26.md`；21 §477；B8 台账 R19。**R19 为赋值求值序边界收口（FP 修复；不新增 P0/IR；残留复合赋值候选 R20；`28127bb7` 门 886.0s/1850/CI `51916045646` success/回填）**；IR-68..77 候选；IR-63..67 CLOSED_BY_REVIEW（P29 `bfd6d234`；D214）；v43 67/OPEN 7（P0 3；P2 4）；closed 52；FIXED 4/PARTIAL 4；P0 29/26 闭；B8 19/40；R24–R28 批待 P30；不进 C+4。
 
 ## P-241（B8-R18，R16 边界收口——FP 修复；不新增 P0/IR）：接收者根上的共享重借用用于字段接收者实参
