@@ -5597,6 +5597,23 @@ fn ref_field_strip_prefix(
         return None;
     }
     let prefix: Vec<Segment> = p.projections[..d].iter().map(seg_of).collect();
+    // B8-R24：**Vec 元素里的 `&mut` 引用字段**（`v[0].r.b + p.b`；v: Vec<W>）——投影 `[Field ptr, Deref,
+    // Index, Field r, Deref, ...]`；R5 推入聚合的元素事实 `holder==v, holder_path==[]`（root p/q）。
+    // 首 Deref 前为 `[Field "ptr"]` 且 v 为 Vec → 与 `*h` 同视为剥离 holder 全部事实（v 的 r/s 两借用；
+    // rustc：`v[0].r.b + p.b`/`+ q.b` 允；`v[0].r.b + v[0].s.b` 自身读冲突豁免）。
+    let vec_elem = f
+        .locals
+        .get(h as usize)
+        .is_some_and(|x| matches!(types.data(x.ty), l_types::TyData::Vec(_)));
+    if vec_elem
+        && prefix.len() == 1
+        && matches!(&prefix[0], Segment::Field(n) if n == "ptr")
+        && state
+            .iter()
+            .any(|&aid| facts[aid].holder == Some(h) && facts[aid].holder_path.is_empty())
+    {
+        return Some(Vec::new());
+    }
     if state
         .iter()
         .any(|&aid| facts[aid].holder == Some(h) && facts[aid].holder_path == prefix)
@@ -6885,8 +6902,6 @@ fn check_reads_in_rvalue(
             };
             for (ai, op) in args.iter().enumerate() {
                 let mut st = state.clone();
-                // B8-R10：排除「更后实参」的临时借用事实（求值次序：当前实参早于更后实参的借用）；
-                // 方法接收者（arg0 两阶段）对后续非引用读实参不生效（`p.bump(p.b)` 保持允）。
                 for &(th, taj) in &arg_temp_holders {
                     let temp_is_shared = facts.iter().any(|fc| fc.holder == Some(th))
                         && facts
@@ -6972,39 +6987,11 @@ fn check_reads_in_rvalue(
             let mut rhs_state = state.clone();
             if let Some(p) = operand_place(lhs) {
                 let h = p.local.0;
-                let is_ref = f
-                    .locals
-                    .get(h as usize)
-                    .is_some_and(|x| matches!(types.data(x.ty), l_types::TyData::Ref { .. }));
-                // B8-R22：lhs 经**结构体里的 `&mut` 引用字段**读（`w.r.b + p.b`；w: W{r:&mut Pair}）——
-                // 取 `w.r` 的第一处 Deref 前的字段段 `[Field r]` 作 holder_path；`w` 的事实 holder==w 且
-                // holder_path==[Field r] 即该字段借用的根 p（同 w 的另一字段 `w.s` 是 root q，不剥离）。
-                // lhs 是该字段借用的最后使用（w 在 rhs/后续不再用）→ 求值 rhs 时只剥离该 holder_path 的事实
-                // （`w.r.b + p.b` 允；`w.r.b + q.b` 仍拒；w 后续仍用 → 保守不剥离）。
-                let strip_prefix: Option<Vec<Segment>> = if is_ref
-                    && matches!(p.projections.first(), Some(Projection::Deref { .. }))
-                {
-                    Some(Vec::new())
-                } else if let Some(d) = p
-                    .projections
-                    .iter()
-                    .position(|x| matches!(x, Projection::Deref { .. }))
-                {
-                    if d >= 1 {
-                        let prefix: Vec<Segment> = p.projections[..d].iter().map(seg_of).collect();
-                        if state.iter().any(|&aid| {
-                            facts[aid].holder == Some(h) && facts[aid].holder_path == prefix
-                        }) {
-                            Some(prefix)
-                        } else {
-                            None
-                        }
-                    } else {
-                        None
-                    }
-                } else {
-                    None
-                };
+                // B8-R22/R24：lhs 经**结构体字段 `&mut` 引用**（`w.r.b`）或 **Vec 元素字段 `&mut` 引用**
+                //（`v[0].r.b`）读——由 `ref_field_strip_prefix` 给出剥离前缀（引用局部/Vec 元素 = 空 = 剥
+                // holder 全部；结构体字段 = holder_path 前缀）；lhs 为该借用最后使用（w/v 在 rhs/后续不再用）
+                // → 求值 rhs 时剥离；rhs 不经 w/v 读写则其它字段借用一并剥离（`w.r.b + q.b`/`v[0].r.b + q.b`）。
+                let strip_prefix = ref_field_strip_prefix(f, types, facts, state, p);
                 if let Some(prefix) = strip_prefix {
                     let mut used_later = operand_place(rhs).is_some_and(|q| q.local.0 == h)
                         || l_mir::verify::used_locals_operand(rhs)

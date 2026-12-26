@@ -6135,3 +6135,96 @@ fn ref_field_read_in_call_and_aggregate_allowed() {
         &mk("    let z: i64 = w.r.bump(p.b)\n    return z\n"),
     );
 }
+
+// ---------------------------------------------------------------- B8-R24：Vec 元素里的 `&mut` 引用字段读后读根（R23 边界 FP；Vec 元素）
+/// B8-R24（B8 第二十四轮；B8-R23 `57fa1a0d` 代码；rustc 1.100.1 对照）：Vec 元素聚合含 `&mut` 引用字段
+///（`v: Vec<W>`；`W { r: &mut Pair, s: &mut Pair }`），经元素字段引用读（`v[0].r.b`）后读根（`p.b`/`q.b`）在
+/// 二元/调用实参/聚合字段中——Rust NLL：`v[0]` 访问是 v 的最后使用（v 之后不再用）→ 元素内 &mut 借用按 NLL
+/// 结束 → 后续读根允；旧 `ref_field_strip_prefix` 只认结构体字段前缀 `[Field r]`（W 直接持有）→ Vec 元素
+///（`[Field ptr, Deref, Index, Field r, Deref]`；R5 元素事实 `holder==v, holder_path==[]`）不命中 → 拒：
+/// - V1 `v[0].r.b + p.b`、V2 `v[0].r.b + q.b`、V6 `f(v[0].r.b, p.b)`、V7 `(v[0].r.b, p.b)`、
+///   V18 `v[0].s.b + q.b`、Y1 `v[0].k + p.b`（普通字段读同 v 最后使用；Rust 允）旧拒（FP；rustc 允）。
+///
+/// 修（`check.rs`）：`ref_field_strip_prefix` 增 Vec 元素情形——首 Deref 前 `[Field "ptr"]` 且 local 为 Vec、
+/// 存在事实 `holder==v && holder_path==[]` → 与 `*h` 同返回空前缀（剥 holder 全部事实）；R22 Binary 改调该 helper；
+/// R8 Call/R12 Aggregate 共用同一 helper（R23）。
+///
+/// 保持拒（rustc 拒）：V4 `v[0].r.b+p.b; let y=v[0].s.b`（v 后续仍用；E0503）；V8 `p.b + v[0].r.b`（根在前）；
+/// V10 `f(v[0].r.b,p.b); v[0].s.b`；V12 `f(p.b, v[0].r.b)`；Y6 `v[0].k+p.b; v[0].k`（v 后续仍用）；均保持拒。
+///
+/// **新 P0 候选（IR-78；R24 发现、未在本轮修复/未关闭）**：Vec 元素 `&mut` 引用字段**方法接收者**自动重借用
+///（R21 lowering）事实根记录为容器 `v` 路径 `[Field ptr, Deref, Index, Field r, Deref]` 而非元素引用根 `p`：
+/// `v[0].r.bump(p.b)`（X1）、`v[0].r.bump(q.b)`（X2）、`v[0].r.bump(p.a)`（X7）、`v[0].r.bump(v[0].r.b+1)`（X3）、
+/// `v[0].r.add_mut(&mut *v[0].s)`（X4）、`v[0].r.add_mut(&mut p)`（X5）、`v[0].r.add_mut(&mut q)`（X6）Man 允
+/// 而 rustc 拒（E0503/E0502/E0499）；X8（后续用 v）拒；根因 R21 lowering 只对结构体字段 W 解析到根 p，Vec 元素
+/// 未解析；R21 前 `copy v[0].r` 会拒（FP），R21 自动重借用引入该 FN；**R21 已随 P31 复核通过，需 Lead/P32 处理**；
+/// 候选 IR-78（P0）报 Lead 登记，不自行关闭、不在本轮测试中断言为允。
+///
+/// 边界：仅 Vec 元素字段引用读（含普通字段读）；w/v 后续仍用保守不剥离；根在前仍拒；**循环条件字段引用读后
+/// 循环体读根（W1/W2/B4/D5；rustc 允）仍拒，残留候选 R25**；R21 Vec 元素接收者 FN 候选 IR-78；跨分支保守。
+#[test]
+fn vec_elem_ref_field_read_allowed() {
+    let rej = |name: &str, src: &str| {
+        let s = format!("{HEADER}\n{src}");
+        let (ok, err) = check(name, &s);
+        assert!(!ok, "[{name}] 应被拒绝：\n{s}");
+        assert!(
+            err.contains("E-BORROW-CONFLICT"),
+            "[{name}] 应含 E-BORROW-CONFLICT：{err}"
+        );
+    };
+    let acc = |name: &str, src: &str| {
+        let s = format!("{HEADER}\n{src}");
+        let (ok, err) = check(name, &s);
+        assert!(ok, "[{name}] 不应被拒绝：{err}\n{s}");
+    };
+    let st = "struct P24 {\n    a: i64,\n    b: i64\n}\nstruct W24 {\n    r: &mut P24,\n    s: &mut P24,\n    k: i64\n}\nfn f24(x: i64, y: i64) i64 {\n    return x + y\n}\n";
+    let mk = |body: &str| {
+        format!("{st}fn main() i64 {{\n    let mut p: P24 = P24(1i64, 2i64)\n    let mut q: P24 = P24(3i64, 4i64)\n    let mut v: Vec<W24> = vec_new()\n    vec_push(v, W24(&mut p, &mut q, 7i64))\n{body}}}\n")
+    };
+    // 允：V1；V2；V6；V7；V18；Y1
+    acc(
+        "b8r24_vec_elem_ref_bin_root_allowed",
+        &mk("    let x: i64 = v[0].r.b + p.b\n    return x\n"),
+    );
+    acc(
+        "b8r24_vec_elem_ref_bin_other_root_allowed",
+        &mk("    let x: i64 = v[0].r.b + q.b\n    return x\n"),
+    );
+    acc(
+        "b8r24_vec_elem_ref_call_root_allowed",
+        &mk("    let x: i64 = f24(v[0].r.b, p.b)\n    return x\n"),
+    );
+    acc(
+        "b8r24_vec_elem_ref_tuple_root_allowed",
+        &mk("    let t: (i64, i64) = (v[0].r.b, p.b)\n    return t.0 + t.1\n"),
+    );
+    acc(
+        "b8r24_vec_elem_s_field_bin_root_allowed",
+        &mk("    let x: i64 = v[0].s.b + q.b\n    return x\n"),
+    );
+    acc(
+        "b8r24_vec_elem_plain_field_bin_root_allowed",
+        &mk("    let x: i64 = v[0].k + p.b\n    return x\n"),
+    );
+    rej(
+        "b8r24_vec_elem_ref_bin_then_v_used_rejected",
+        &mk("    let x: i64 = v[0].r.b + p.b\n    let y: i64 = v[0].s.b\n    return x + y\n"),
+    );
+    rej(
+        "b8r24_vec_elem_root_first_rejected",
+        &mk("    let x: i64 = p.b + v[0].r.b\n    return x\n"),
+    );
+    rej(
+        "b8r24_vec_elem_ref_call_then_v_used_rejected",
+        &mk("    let x: i64 = f24(v[0].r.b, p.b)\n    let y: i64 = v[0].s.b\n    return x + y\n"),
+    );
+    rej(
+        "b8r24_vec_elem_ref_call_root_first_rejected",
+        &mk("    let x: i64 = f24(p.b, v[0].r.b)\n    return x\n"),
+    );
+    rej(
+        "b8r24_vec_elem_plain_field_then_v_used_rejected",
+        &mk("    let x: i64 = v[0].k + p.b\n    let y: i64 = v[0].k\n    return x + y\n"),
+    );
+}
