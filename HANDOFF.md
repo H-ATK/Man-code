@@ -7,7 +7,9 @@
 
 ## P30 已收口（D220）
 - independent `1286739c`、verify `ed765d6a`；B7 **R24–R29** 复核通过；**IR-68..72 → CLOSED_BY_REVIEW（P0；fix R24–R28）**；R29 无新 IR（FP）；R1/P16 残余→B8-R1/IR-73 候选；**v44：72 findings / CLOSED_BY_REVIEW 56 / CWL 1 / FIXED 4 / PARTIAL 4 / OPEN 7（P0 3：IR-01/02/03；P2 4；P1 0）；closed 57；P0 34/31 闭**；B7 归档 **29/40**（R30–R40 未跑）；证据 `docs/l9.5/p30-closure-b7-r24-r29-v44-2026-12-26.md`。
-- **D231**：B8 R27 收口（`eae13d3c`/回填 `cccdeabd`；门 1110.5s/1859；CI `51944234368` success；borrow 127；27/40=67.5%；R28 WIP）；R27 无新 IR；P32e `b86b0f0f`/verify `ac7b6276`；**X3/X4 区分：Vec 非 FP；array FP；Z3/Z4 FP→R28+**；IR-79 不重开；v49 不变；不预判 v50。
+- **D232**：B8 R28 收口（`298aac98`/回填 `ba536795`；门 941.6s/1860；CI `51947287062` success；borrow 128；28/40=70%；R29 WIP）；R28 元素接收者+纯标量/字面量实参（Z3/Z4 FP 收口）；array X3/X4 FP→R29+；Vec X3/X4 非 FP；无新 IR；P32f `8a39e30a`；v49 不变；不预判 v50。
+
+## D231B8 R27 收口（`eae13d3c`/回填 `cccdeabd`；门 1110.5s/1859；CI `51944234368` success；borrow 127；27/40=67.5%；R28 WIP）；R27 无新 IR；P32e `b86b0f0f`/verify `ac7b6276`；**X3/X4 区分：Vec 非 FP；array FP；Z3/Z4 FP→R28+**；IR-79 不重开；v49 不变；不预判 v50。
 
 ## D230**IR-79 → CLOSED_BY_REVIEW [P0]**（R26 `31282152`；verify `28220d81`；independent P32d `4bafb40d`；X1/X2/X5/X6/X7 改拒；X3/X4/Z3/Z4 保守 FP→R27+）；**v49 79/CLOSED 63/OPEN 7（P0 3；P2 4；closed 64；P0 41/38）**；A10 更正（R25/R26 均允；实际变化 A1–A4/A10b）；B8 26/40；R27 WIP；P32 终稿待 R27–R31；不预判 v50。
 
