@@ -668,3 +668,6 @@
 ### P32a 更新（B8 R22 复核通过；残余 C1–C3→R23+；v45）
 - **R22 复核通过（P32a）**：S6/S6d FP 修；残余 C1–C3 候选 R23+；R-12 11/11；探针/回归 0 FN；CI `51927171521`；门尝试2 1086.1s/1853；B8 22/40；R23–R31 待；不预判 v46。
 - **v45 保持**：77/CLOSED_BY_REVIEW 61/CWL 1/FIXED 4/PARTIAL 4/OPEN 7（P0 3；P2 4；P1 0）；closed 62；P0 39/36 闭；B7 归档 29/40；C+4 冻结/D178；C+5=A；D193–D222；教程 v0.3.2；verify task-86 完成/task-89 不属 P32；docs WIP；R20 HOLD；无发布/P0/L2；task-90 待 R23–R31。
+### P32b 更新（B8 R23 复核通过；R24–R31 待；v45）
+- **R23 复核通过（P32b）**：4 FP 修复（C1/C2/C3/C6）；C10 报告行更正；C7 未覆盖记录；测试 5+5；borrow 122/1854；R-12 11/11；CI `51931952350`；门 884.0s/1854；B8 23/40；R24 WIP；R25–R31 待；不预判 v46。
+- **v45 保持**：77/CLOSED 61/CWL 1/FIXED 4/PARTIAL 4/OPEN 7（P0 3；P2 4）；closed 62；P0 39/36；B7 归档 29/40；C+4 冻结/D178；C+5=A；D193–D223；教程 v0.3.2；verify task-91/task-89 不代签；docs WIP；R20 HOLD；无发布/P0/L2；task-90 待 R24–R31。
