@@ -630,3 +630,6 @@
 ### P32g 更新（B8 R29 通过；v49；R30–R31 待；不预判 v50）
 - **R29 通过**：重借用局部祖先 FP；Q7 更正；无新 IR；array X3/X4 保守 FP→R30+；R-12/回归/CI/回填/范围；R30 WIP 未碰；R31 待；P32 批次未齐。
 - **v49 保持**：79/OPEN 7（P0 3；P2 4）；closed 64；P0 41/38；B8 29/40；B7 归档 29/40；不预判 v50；C+4 冻结/D178；C+5=A；D193–D232；教程 v0.3.2；verify task-91（R29 待补；R30–R31 待）/task-89（repair zip；不属 P32）；docs WIP；R20 HOLD；无发布/P0/L2；**待 R30–R31 到齐 → P32 终稿（新 IR 候选待 Lead 登记/收口）**。
+### P32 暂停注记（D233；R22–R29 已复核；R30–R31 待恢复；v49；不预判 v50）
+- **D233 暂停**：B8 在 R29 收口后暂停；R30–R40 未开始；P32 已复核 R22–R29（P32a–P32g）；P32 终稿待恢复后 R30–R31；task-90 in_progress；不预判 v50。
+- **状态**：v49 79/OPEN 7（P0 3；P2 4）；closed 64；P0 41/38；IR-78/IR-79 CLOSED；array X3/X4 保守 FP→R30+；B8 29/40；B7 归档 29/40；C+4 冻结/D178；C+5=A；D193–D233；教程 v0.3.2；verify task-91（R29 待补；R30–R31 待）/task-89（repair zip；不属 P32）；docs WIP；R20 HOLD；无发布/P0/L2；**恢复后待 R30–R31 到齐 → P32 终稿**。注记：`independent-review-p32-pause-2026-12-26.md`。

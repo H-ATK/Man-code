@@ -686,3 +686,6 @@
 ### P32g 更新（B8 R29 通过；v49；R30–R31 待）
 - **R29 复核通过**：重借用局部祖先 FP（R1/R5/R6）；Q7 更正；array X3/X4→R30+；无新 IR；测试 1861；borrow 129；CI `51950369896`；门 928.0s/1861；B7 0 diff；R-12 11/11。
 - **v49 保持**：79/CLOSED_BY_REVIEW 63/CWL 1/FIXED 4/PARTIAL 4/OPEN 7（P0 3；P2 4；P1 0）；closed 64；P0 41/38；B8 29/40；B7 归档 29/40；R30 WIP；R31 待；不预判 v50；C+4 冻结/D178；C+5=A；D193–D232；教程 v0.3.2；verify task-91/task-89；docs WIP；R20 HOLD；无发布/P0/L2；task-90 待 R30–R31。
+### P32 暂停注记（D233；v49；R30–R31 待恢复）
+- **D233 暂停**：B8 在 R29 收口后暂停；R30–R40 未开始；P32 已复核 R22–R29（P32a–P32g；`3fc06e4c`）；P32 终稿待恢复后 R30–R31；task-90 in_progress。
+- **v49 保持**：79/CLOSED_BY_REVIEW 63/CWL 1/FIXED 4/PARTIAL 4/OPEN 7（P0 3；P2 4；P1 0）；closed 64；P0 41/38；IR-78/IR-79 CLOSED；array X3/X4 保守 FP→R30+；B8 29/40；B7 归档 29/40；不预判 v50；C+4 冻结/D178；C+5=A；D193–D233；教程 v0.3.2；verify task-91/task-89；docs WIP；R20 HOLD；无发布/P0/L2。
