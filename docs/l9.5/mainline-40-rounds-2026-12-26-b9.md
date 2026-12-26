@@ -41,3 +41,4 @@
 - **状态**：**B9-R3 为循环回边字段引用读 FN 保守收口（新 P0 候选 IR-80；报 Lead；不自行关闭）**；**v49 79/OPEN 7（P0 3；P2 4）；CLOSED_BY_REVIEW 63；closed 64；P0 41/38 闭**；**IR-78/IR-79 CLOSED_BY_REVIEW（不重开）**；**array X3/X4 仍 FP→B9-R4+**；**B8/P32 归档（R22–R29；R30–R31 未跑；P32 终稿 R22–R29；task-90/91 completed）**；**P33 = B9 R1–R10（B9-R1 已复核/verify；R2 复核；R2 verify 待；R3–R10 待；P33 终稿待；不预判 v50）**；B8 归档 29/40；B7 归档 29/40；B9 3/40；D178 C+4 冻结；C+3/C+2 未动；D179/D180；R20 HOLD；GAP-03/GL-11c/GAP-07/25 仍 OPEN；无发布；P0 不 waiver；L2；B9-R3 未独立复核；**IR-80 未登记/未关闭**。
 - **文档/证据**：`b9-r3-loop-body-field-ref-fn-2026-12-26.md`、P-255、P-254 交叉、21 §490、B9 台账 R3、17/三环 B9-R3、HANDOFF、manifest、B2 同步。
 - **全量门/CI**：（回填）。
+> **2026-12-26 23:1x D238**：**IR-80 [P0] OPEN**（B9-R3 循环回边字段引用读+根 FN；M4/N4/N8/P1/P2/P3/P4 B9-R2 允→R3 拒；Rust E0503；loop_uses_any 保守收口；R4+）；v50 80/OPEN 8（P0 4；P2 4；closed 64；P0 42/38）；B9-R3 WIP `b127669d` 门运行中；B9 2/40；array X3/X4 FP→R4+；不预判 v51。
