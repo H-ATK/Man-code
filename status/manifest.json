@@ -1,6 +1,6 @@
 {
-  "stage": "**工作中（D243；goal active/armed 自动续跑 B9 R1–R40）**；**B9 5/40（B9-R5 收口 `8275f102`/回填 `33bed442`；门 791.0s/1866；CI `51969817624` success；borrow 134；P33e `a9aada7b`；verify `33b3cd11`；**B9-R6 WIP**）**；**v53：81/OPEN 7（P0 3：IR-01/02/03；P2 4；closed 66；P0 43/40）**；**IR-81 → CLOSED_BY_REVIEW（R5 保守收口；array X3/X4 FP→B9-R6+；Vec X3 非 FP）**；**B8 归档 29/40（P32 归档完成 R22–R29；R30–R31 未跑）**；**P33=B9 R1–R10**（R1–R5 复核/verify；R6–R10 待）；docs task-96；repair 待命；C+4 冻结/C+5=A；GAP-35 OPEN；无发布/P0 不 waiver/L2；Gate-L 未过；1.0 未完成",
-  "updated_at": "2026-12-27T00:15:00+08:00",
+  "stage": "**工作中（D243；goal active/armed 自动续跑 B9 R1–R40）**；**B9 5/40（B9-R5 收口 `8275f102`/回填 `33bed442`；门 791.0s/1866；CI `51969817624` success；borrow 134；P33e `a9aada7b`/verify `33b3cd11`（0 diff=verify；independent 全量重扫未完成，不作 0 diff 声明）；**B9-R6 WIP**）**；**v53：81/OPEN 7（P0 3：IR-01/02/03；P2 4；closed 66；P0 43/40）**；**IR-81 → CLOSED_BY_REVIEW（R5 保守收口；array X3/X4 FP→B9-R6+；Vec X3 非 FP）**；**B8 归档 29/40（P32 归档完成 R22–R29；R30–R31 未跑）**；**P33=B9 R1–R10**（R1–R5 复核/verify；R6–R10 待）；docs task-96；repair 待命；C+4 冻结/C+5=A；GAP-35 OPEN；无发布/P0 不 waiver/L2；Gate-L 未过；1.0 未完成",
+  "updated_at": "2026-12-27T00:20:00+08:00",
   "tests": 1866,
   "commit": "c5f02341",
   "release_status": "NO_RELEASED_VERSION（尚无任何已发布版本；当前开发主线=未来 1.0 本体；1.0 = Gate-L + 其余设计清单项（服务器线已删除 D108；其余无排除项；Xtensa Tier3 不入 must；D112 默认应用/白名单入 1.0；自研浏览器为后续新项、非既有清单排除）；1.0 是未来目标版本/内部验收名；Gate-L 未过；发布由用户决定）",
@@ -129,7 +129,7 @@
     "repair_portable": "task-88 completed (0a999265+58256df1); independent verify task-89 completed d89db2aa: 157/0, 25/0, 19/0, F2P 58/99, manual 5/5; GAP-35 OPEN (real zip/clean VM/editor/runtime edges unverified); docs next batch sync; no close",
     "mainline": "B9-R5 closed (8275f102 gate 791.0s/1866 + CI 51969817624 success + backfill): IR-81 [P0] OPEN (D242; shared-ref mutation via &mut field; conservative closure; R6+ root resolution); B9 5/40; IR-78/79/80 CLOSED_BY_REVIEW; array X3/X4 still FP; R6 next; goal active/armed",
     "docs_r21_r24": "task-87 1c62c5d4; PAUSED D233; next batch R29 closure/verify/P32 pause note after resume; tutorial unchanged",
-    "p33_independent": "task-92 in_progress; P33a R1..P33e R5 reviewed (a9aada7b); R6-R10 pending; no v54",
+    "p33_independent": "task-92 in_progress; P33a R1..P33e R5 reviewed; P33e full rescan boundary recorded; R6-R10 pending; no v54",
     "p33_verify": "task-93 in_progress; B9-R1/R2/R3/R4/R5 verified (R5 33b3cd11); R6-R10 pending; no v54",
     "docs_b9": "task-96 pending/claiming: B9-R5/P33e/IR-81-v53/R6 sync; wait window; no v54"
   },
@@ -980,6 +980,7 @@
   "d243": {
     "ir81": "CLOSED_BY_REVIEW; B9-R5 8275f102/33bed442; verify 33b3cd11; independent a9aada7b; D1/E1/E3b/F6/F1/E2/E3 fixed; array X3/X4 FP -> R6+; no new IR",
     "v53": "81/CLOSED_BY_REVIEW 65/CWL 1/FIXED 4/PARTIAL 4/OPEN 7; closed 66; P0 43/40; P2 4; P1 0; no v54",
-    "b9": "5/40; R6 WIP; R7-R40 pending; P33 R1-R10; docs task-96"
+    "b9": "5/40; R6 WIP; R7-R40 pending; P33 R1-R10; docs task-96",
+    "independent_boundary": "P33e a9aada7b passed R5; full B8/B9 probe rescan not completed (no 0-diff claim); verify 33b3cd11 covers 0-diff; do not attribute 0-diff to independent; IR-81 CLOSED; R6 WIP; v53; no v54"
   }
 }
