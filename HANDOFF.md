@@ -1,16 +1,16 @@
 # HANDOFF — 当前状态（2026-12-26 17:1x；D219 恢复中；D220 P30 收口）
 
-> **用户 2026-12-26 17:03**：「全部开始干活」→ **D219 恢复全部 AI**；**当前工作**：主线 B8 R22–R40；independent/verify **P31 = B8 R1–R21 复核/verify**；docs P30/v44/教程 v0.3.2 + P31；repair D180 残项/待命。历史在 19/台账/git；旧版归档 `Man大文件\token-slim-2026-12-25\`。
+> **用户 2026-12-26 17:03**：「全部开始干活」→ **D219 恢复全部 AI**；**当前工作**：主线 B8 R22–R40（R22 收口；P32 = R22–R31）；independent/verify **P31 已收口（v45）**；docs P30/v44、P31/v45、教程 v0.3.2；repair D180 残项/待命。历史在 19/台账/git；旧版归档 `Man大文件\token-slim-2026-12-25\`。
 
 ## P31 已收口（D221）
 - independent `39d51f37`、verify `8af31022`；B8 **R1–R21** 复核通过；**IR-73..77 → CLOSED_BY_REVIEW（P0；fix R1–R5）**；R6–R21 边界修复无新 IR；R21 S6 FP→R22 `0b2b508c`；**v45：77/CLOSED_BY_REVIEW 61/CWL 1/FIXED 4/PARTIAL 4/OPEN 7（P0 3；P2 4；P1 0）；closed 62；P0 39/36**；证据 `docs/l9.5/p31-closure-b8-r1-r21-v45-2026-12-26.md`；不预判 v46。
 
 ## P30 已收口（D220）
 - independent `1286739c`、verify `ed765d6a`；B7 **R24–R29** 复核通过；**IR-68..72 → CLOSED_BY_REVIEW（P0；fix R24–R28）**；R29 无新 IR（FP）；R1/P16 残余→B8-R1/IR-73 候选；**v44：72 findings / CLOSED_BY_REVIEW 56 / CWL 1 / FIXED 4 / PARTIAL 4 / OPEN 7（P0 3：IR-01/02/03；P2 4；P1 0）；closed 57；P0 34/31 闭**；B7 归档 **29/40**（R30–R40 未跑）；证据 `docs/l9.5/p30-closure-b7-r24-r29-v44-2026-12-26.md`。
-- **P31（进行中）**：B8 R1–R21（21 轮；IR-73..77 候选；R6–R21 边界修复；R21 S6 残余→R22 已修）；R22+ 不入 P31；不预判 v45；通过且 Lead 登记 IR-73..77 后按实际 v45。
+- **P31 已收口（D221）**：B8 R1–R21；IR-73..77 CLOSED_BY_REVIEW；v45 77/OPEN 7；independent `39d51f37`/verify `8af31022`；**P32 = B8 R22–R31**（R22 起；不预判 v46）。
 
 ## B8 主线
-- **R1–R22 已收口（22/40=55%）**；R22 `PENDING`/门 `PENDING`/CI `PENDING`/回填 `PENDING`；R21 残留 S6 收口 / R11 边界收口（`&mut` 引用字段读后读根；C1–C3 残留候选 R23+）；borrow 121；测试 1853；**R23–R40 恢复中**；命中门/CI/回填按轮。
+- **R1–R22 已收口（22/40=55%）**；R22 `0b2b508c`/门尝试1 并发 flake（`-p lanc --test cli` doctor D10 `lanc lsp` 5s 超时；单跑 cli 65/65 绿）→ **尝试2 通过 1086.1s/1853**/CI `51927171521` success/回填（R22 收口提交）；R21 残留 S6 收口 / R11 边界收口（`&mut` 引用字段读后读根；C1–C3 残留候选 R23+）；borrow 121；测试 1853；**P32 = B8 R22–R31**（R22 起）；**R23–R40 恢复中**；命中门/CI/回填按轮。
 - B7 归档 29/40；B7 轮次/B8 轮次≠GAP-03/Gate-L 完成。
 
 ## 教程（v0.3.2）
