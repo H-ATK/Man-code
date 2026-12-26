@@ -1,7 +1,7 @@
 # AGENTS.md — 开工须知（AI 规则唯一入口；2026-12-25 瘦身版）
 
 > 许可证：**MITNC-1.0（MIT + NO CLAUDE，SPDX `LicenseRef-MITNC-1.0`）**；source-available，非 OSI/FSF；排除 Anthropic。见 `LICENSE`。
-> **当前阶段（2026-12-27 02:5x）**：**工作中（D254；goal active/armed 自动续跑 B9 R1–R40）**；**B9 11/40（B9-R11 收口 `25d6e991`/回填 `59f09965`；门约 807s/1873；CI `51987157446` success；borrow 141；verify `930e2388`；B9-R12 WIP）**；**v55：82/OPEN 7（P0 3：IR-01/02/03；P2 4；closed 67；P0 44/41）**；**R11 死亡持有者借用 FP 收口；活跃共享借用 FP→B9-R12+；无新 IR/FN；R10 2 diff 预期；R1–R9/B8/B7 0 diff**；**P34=B9 R11–R20（R11 verify 完成；P34a 待 commit；R12–R20 待）**；**B8 归档 29/40（P32 归档 R22–R29；task-90/91 完成）**；docs task-101；repair 待命；C+4 冻结/C+5=A；GAP-35 OPEN；无发布/P0 不 waiver/L2；Gate-L NOT PASSED；1.0 未完成。**
+> **当前阶段（2026-12-27 02:5x）**：**工作中（D254；goal active/armed 自动续跑 B9 R1–R40）**；**B9 11/40（B9-R11 收口 `25d6e991`/回填 `59f09965`；门约 807s/1873；CI `51987157446` success；borrow 141；verify `930e2388`；B9-R12 WIP）**；**v55：82/OPEN 7（P0 3：IR-01/02/03；P2 4；closed 67；P0 44/41）**；**R11 死亡持有者借用 FP 收口；活跃共享借用 FP→B9-R12+；无新 IR/FN；R10 2 diff 预期；R1–R9/B8/B7 0 diff**；**P34=B9 R11–R20（R11 verify 完成；P34a `987e8848` 已入库；R12–R20 待）**；**B8 归档 29/40（P32 归档 R22–R29；task-90/91 完成）**；docs task-101；repair 待命；C+4 冻结/C+5=A；GAP-35 OPEN；无发布/P0 不 waiver/L2；Gate-L NOT PASSED；1.0 未完成。**
 > **决策全文在 `设计文档/19`；历史/长报告在 19/台账/`docs/l9.5`/git；旧版归档 `Man大文件\token-slim-2026-12-25\`。本文件只留规则/当前阶段。**
 
 
