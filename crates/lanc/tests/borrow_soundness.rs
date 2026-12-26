@@ -6054,3 +6054,84 @@ fn ref_field_binary_rhs_root_allowed() {
         &mk("    let x: i64 = w.r.b + q.b\n    let y: i64 = w.s.b\n    return x + y\n"),
     );
 }
+
+// ---------------------------------------------------------------- B8-R23：经 `&mut` 引用字段读在调用实参/聚合字段（R22 残留 C1–C3；R8/R12 边界 FP）
+/// B8-R23（B8 第二十三轮；B8-R22 `0b2b508c` 代码；rustc 1.100.1 对照）：经 `&mut` 引用字段读（`w.r.b`）后读根
+///（`p.b`）在**调用实参**/`Tuple`/`Array` 字段中——Rust NLL：该实参/字段是 `w.r` 借用最后使用（w 之后不再用）
+/// → 后续实参/字段读 p.b 允；旧 R8 实参 / R12 聚合只剥离 `*h` 引用局部形式 → 拒（R22 残留 C1–C3）：
+/// - C1 `f(w.r.b, p.b)`、C2 `(w.r.b, p.b)`、C3 `[w.r.b, p.b]`、C6 `f(w.r.b, q.b)`、C7 `f(w.r.b, w.s.b)`、
+///   C10 `(w.r.b, w.s.b)` 旧拒（FP；rustc 允）。
+///
+/// 修（`check.rs`）：新增 `ref_field_strip_prefix`（引用局部 `*h` → 空前缀；字段 `&mut` 引用读 → 第一处 Deref 前
+/// 字段段，holder_path 命中）；R8 实参逐参剥离、R12 聚合逐字段剥离扩展到字段引用读：该 arg/field 为 w.r 借用最后
+/// 使用（w 在后续实参/字段/后续 stmt 不再用）→ 剥离该 holder_path 事实；后续实参/字段不经 w 时 w 其它字段借用
+/// 一并剥离（C6/C7；w.s 未用已死）；后续经 w 保留（C10/C7）。
+///
+/// 保持拒（rustc 拒）：C8 `f(w.r.b,p.b); let y=w.s.b`（w 后续仍用；E0503）；C9 `f(p.b, w.r.b)`（根在前）；
+/// C11 `(p.b, w.r.b)`；C12 `[w.r.b,p.b]; let y=w.s.b`；M1 `w.r.bump(p.b)`（方法接收者两阶段 w.r + 原地点读；
+/// E0503）；M2 `w.r.bump(w.r.b+1)` 仍允（R21/R22 语义）。
+///
+/// 边界：仅 R8 实参/R12 聚合字段/R22 Binary；w 后续仍用保守不剥离；聚合 R12 重挂仅含引用聚合不变；跨分支保守。
+#[test]
+fn ref_field_read_in_call_and_aggregate_allowed() {
+    let rej = |name: &str, src: &str| {
+        let s = format!("{HEADER}\n{src}");
+        let (ok, err) = check(name, &s);
+        assert!(!ok, "[{name}] 应被拒绝：\n{s}");
+        assert!(
+            err.contains("E-BORROW-CONFLICT"),
+            "[{name}] 应含 E-BORROW-CONFLICT：{err}"
+        );
+    };
+    let acc = |name: &str, src: &str| {
+        let s = format!("{HEADER}\n{src}");
+        let (ok, err) = check(name, &s);
+        assert!(ok, "[{name}] 不应被拒绝：{err}\n{s}");
+    };
+    let st = "struct P23 {\n    a: i64,\n    b: i64\n}\nimpl P23 {\n    fn bump(&mut self, k: i64) i64 {\n        self.a += k\n        return self.a\n    }\n}\nstruct W23 {\n    r: &mut P23,\n    s: &mut P23\n}\nfn f23(x: i64, y: i64) i64 {\n    return x + y\n}\n";
+    let mk = |body: &str| {
+        format!("{st}fn main() i64 {{\n    let mut p: P23 = P23(1i64, 2i64)\n    let mut q: P23 = P23(3i64, 4i64)\n    let w: W23 = W23(&mut p, &mut q)\n{body}}}\n")
+    };
+    // 允：C1；C2；C3；C10；C6
+    acc(
+        "b8r23_call_args_ref_field_then_root_allowed",
+        &mk("    let z: i64 = f23(w.r.b, p.b)\n    return z\n"),
+    );
+    acc(
+        "b8r23_tuple_ref_field_then_root_allowed",
+        &mk("    let t: (i64, i64) = (w.r.b, p.b)\n    return t.0 + t.1\n"),
+    );
+    acc(
+        "b8r23_array_ref_field_then_root_allowed",
+        &mk("    let a: [i64; 2] = [w.r.b, p.b]\n    return a[0] + a[1]\n"),
+    );
+    acc(
+        "b8r23_tuple_ref_field_then_other_field_allowed",
+        &mk("    let t: (i64, i64) = (w.r.b, w.s.b)\n    return t.0 + t.1\n"),
+    );
+    acc(
+        "b8r23_call_args_ref_field_then_other_root_allowed",
+        &mk("    let z: i64 = f23(w.r.b, q.b)\n    return z\n"),
+    );
+    // 拒：C8；C9；C11；C12；M1
+    rej(
+        "b8r23_call_args_ref_field_then_other_field_rejected",
+        &mk("    let z: i64 = f23(w.r.b, p.b)\n    let y: i64 = w.s.b\n    return z + y\n"),
+    );
+    rej(
+        "b8r23_call_args_root_first_rejected",
+        &mk("    let z: i64 = f23(p.b, w.r.b)\n    return z\n"),
+    );
+    rej(
+        "b8r23_tuple_root_first_rejected",
+        &mk("    let t: (i64, i64) = (p.b, w.r.b)\n    return t.0 + t.1\n"),
+    );
+    rej(
+        "b8r23_array_ref_field_then_other_field_rejected",
+        &mk("    let a: [i64; 2] = [w.r.b, p.b]\n    let y: i64 = w.s.b\n    return a[0] + a[1] + y\n"),
+    );
+    rej(
+        "b8r23_method_arg_orig_read_rejected",
+        &mk("    let z: i64 = w.r.bump(p.b)\n    return z\n"),
+    );
+}

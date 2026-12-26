@@ -10,13 +10,13 @@
 - **P31 已收口（D221）**：B8 R1–R21；IR-73..77 CLOSED_BY_REVIEW；v45 77/OPEN 7；independent `39d51f37`/verify `8af31022`；**P32 = B8 R22–R31**（R22 起；不预判 v46）。
 
 ## B8 主线
-- **R1–R22 已收口（22/40=55%）**；R22 `0b2b508c`/门尝试1 并发 flake（`-p lanc --test cli` doctor D10 `lanc lsp` 5s 超时；单跑 cli 65/65 绿）→ **尝试2 通过 1086.1s/1853**/CI `51927171521` success/回填（R22 收口提交）；R21 残留 S6 收口 / R11 边界收口（`&mut` 引用字段读后读根；C1–C3 残留候选 R23+）；borrow 121；测试 1853；**P32 = B8 R22–R31**（R22 起）；**R23–R40 恢复中**；命中门/CI/回填按轮。
+- **R1–R23 已收口（23/40=57.5%）**；R23 `PENDING`/门 `PENDING`/CI `PENDING`/回填 `PENDING`；R22 残留 C1–C3 收口 / R8/R12 边界收口（`&mut` 引用字段读在调用实参/聚合字段）；borrow 122；测试 1854；**P32 = B8 R22–R31**（R23 起）；**R24–R40 恢复中**；命中门/CI/回填按轮。
 - B7 归档 29/40；B7 轮次/B8 轮次≠GAP-03/Gate-L 完成。
 
 ## 教程（v0.3.2）
 - `@` 只在 3.2–3.3/FAQ/附录；第 1–2 章与 4–9 章不散用；普通示例不再开头写 `#[panic_handler]`（当前 host 链接限制，集中附录 H；11.1 裸机保留；host 默认 handler 待办）。
 - 桌面 HTML **254,082 B / `6f814e0a…`**；`76e09be5`；校验 11/11 完整块、39 片段、28/28 模板、34/34 示例；旧 v0.3.0/v0.3.1 作废。docs 归档 v0.3.2 快照待补。
-- docs task-87/84 WIP：P30/v44、P31/v45、教程 v0.3.2、B8 R1–R21；等 B8 R22 门/锁窗口提交。
+- docs task-87/84 WIP：P30/v44、P31/v45、教程 v0.3.2、B8 R1–R23；等 B8 R23 门/锁窗口提交。
 
 ## 其他
 - repair：task-62/81 完成；**task-88 便携 zip D180 已实现**（`0a999265`+`58256df1`；本机 fixture 157/0、25/0、19/0；旧 F2P 58/99）；**GAP-35 仍 OPEN**（真实 zip/clean VM/编辑器未验）；独立 verify task-89 待；clean-env ENV_BLOCKED。

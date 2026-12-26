@@ -159,6 +159,14 @@
 - **回归**：`crates/lanc/tests/const_array_len.rs`（17 负例）、`crates/lanc/tests/const_len_expr.rs`（表达式正例 + 22 负例）、`l-types` 单测、`const_eval_ops.rs`/`const_eval_float_cast.rs`（共享语义）、`grammar_contract`（G-S-27..30）。
 - **证据**：`docs/l9.5/gl-11a-const-array-len-2026-12-19.md`、`docs/l9.5/gl-11a-const-len-expr-2026-12-19.md`、21 §253/§254。
 
+## P-246（B8-R23，R22 残留 C1–C3 收口 / R8/R12 边界收口——FP 修复；不新增 P0/IR）：经 `&mut` 引用字段读在调用实参/聚合字段
+- **缺陷（FP；Rust 允）**：经 `&mut` 引用字段读（`w.r.b`）后读根（`p.b`）在**调用实参**/Tuple/Array 字段中——Rust NLL：该实参/字段是 `w.r` 借用最后使用（w 之后不再用）→ 后续实参/字段读 p.b 允；旧 R8 实参/R12 聚合只剥离 `*h` 引用局部形式 → 拒：C1 `f(w.r.b, p.b)`、C2 `(w.r.b, p.b)`、C3 `[w.r.b, p.b]`、C6 `f(w.r.b, q.b)`、C7 `f(w.r.b, w.s.b)`、C10 `(w.r.b, w.s.b)`（旧 FP）。
+- **修**：新增 `ref_field_strip_prefix(f,types,facts,state,p)`（引用局部首 Deref→`Some(vec![])`；字段 `&mut` 引用读→第一处 Deref 前字段段 prefix，事实 `holder==p.local && holder_path==prefix` 命中→`Some(prefix)`）；R8 Call 逐实参/R12 Aggregate 逐字段：该 arg/field 为 w.r 借用最后使用（w 在后续实参/字段/后续 stmt 不用，跳过 overflow_flag 不适用）→ 剥离 holder_path 事实；后续不经 w 时 w 其它字段借用一并剥离（C6/C7）；后续经 w 保留（C10/C7）。
+- **保持拒（rustc 拒）**：C8 `f(w.r.b,p.b); let y=w.s.b`；C9 `f(p.b, w.r.b)`；C11 `(p.b, w.r.b)`；C12 `[w.r.b,p.b]; let y=w.s.b`；M1 `w.r.bump(p.b)`（E0503）；M2 `w.r.bump(w.r.b+1)` 仍允。
+- **坑**：① R8 `arg_places` 改存 `(h, Option<Vec<Segment>>)`（`&ap` 会 E0507；用 `let h=*h`）；② 闭包 retain 用 `.as_slice()==prefix.as_slice()`；③ helper 传 `p`（已是 &Place，勿再 `&p`，否则 clippy needless_borrow）；④ 仅剥离 holder_path 命中 + w 后续不用；根在前/后续用 w 保守拒；⑤ 计数：borrow 121→122、tests 1854、snapshot 1858/6/1852/1854、B2 122、manifest 1854。
+- **测试**：`ref_field_read_in_call_and_aggregate_allowed`（5 允+5 拒：C1/C2/C3/C10/C6；C8/C9/C11/C12/M1）；borrow 122/122；nll 2/2；l-mir 53/0；method_receiver 9/9；nll_driver 3/3；closure_owned_capture 7/7；checks 406/0/1；17 套件全绿；R-12 11/11（sha `E31A2B5A…`）；示例 19 正确；clippy 通过；evidence OK。
+- **位置**：`crates/l-borrow/src/check.rs`（`ref_field_strip_prefix` + R8/R12 扩展）；`crates/lanc/tests/borrow_soundness.rs`；证据 `docs/l9.5/b8-r23-ref-field-call-args-aggregate-2026-12-26.md`；21 §481；B8 台账 R23。**R23 为 R22 残留 C1–C3 收口 / R8/R12 边界收口（FP 修复；不新增 P0/IR）**；v45 77/OPEN 7（P0 3；P2 4）；CLOSED_BY_REVIEW 61；closed 62；P0 39/36 闭；IR-73..77 CLOSED_BY_REVIEW（P31）；P32 = B8 R22–R31；B8 23/40；B7 归档 29/40；不预判 v46；不进 C+4。
+
 ## P-245（B8-R22，R21 残留 S6 收口 / R11 边界收口——FP 修复；不新增 P0/IR）：经 `&mut` 引用字段读后读根
 - **缺陷（FP；Rust 允）**：二元 lhs 经结构体 `&mut` 引用字段读（`w.r.b`；`w: W{r:&mut Pair,s:&mut Pair}`），rhs 读该字段借用的根（`p.b`）——Rust NLL：lhs 是 `w.r` 借用最后使用（w 之后不再用）→ rhs 求值时 w.r 借 p 已结束 → 允；旧 R11 只剥离 `*h` 形式 → 拒：S6 `w.r.b + p.b`、S6d `w.r.b + q.b`（w.s 借 q 未用 → 已死；rustc 允）、S6e `w.r.b + w.r.b`、S6b `w.r.b + w.s.b`、S7 `w.r.a + w.r.b`、S8 `w.r.a + w.s.b`。
 - **修（`check.rs` R11 Binary）**：lhs 首投影 Deref+引用局部 → 旧行为；否则取第一处 Deref 前的字段段作 `prefix`（如 `[Field r]`），若存在事实 `holder==lhs.local && holder_path==prefix` → 经字段引用读；`w` 在 rhs/后续不再用（跳过 overflow_flag）→ 求值 rhs 前剥离：该 holder_path 事实 + 若 rhs 不经 w 则 w 其它字段事实（`w.s` 未用已死）；rhs 经 w 保留其它字段事实。
@@ -166,6 +174,7 @@
 - **已知残留（Rust 允、仍拒；候选 R23+）**：C1 `f(w.r.b, p.b)`、C2 `(w.r.b,p.b)`、C3 `[w.r.b,p.b]`（R8/R12 只处理 `*h`）；C4 `z=w.r.b+p.b`、C5 `vec_push(v,w.r.b);p.b` 已允。
 - **坑**：① 事实 `holder_path` 区分 w 的两条借用（r→p、s→q）；② 仅剥离 holder_path 命中前缀的事实；rhs 不经 w 时其它字段借用（未用）一并剥离（S6d）；③ w 后续仍用保守不剥离；④ 仅 Binary；调用/聚合残留；⑤ 计数：borrow 120→121、tests 1853、snapshot 1857/6/1851/1853、B2 121、manifest 1853。
 - **测试**：`ref_field_binary_rhs_root_allowed`（4 允+4 拒：S6/S6d/S6e/S6b；S6g/S6h/R1/R2）；borrow 121/121；nll 2/2；l-mir 53/0；method_receiver 9/9；nll_driver 3/3；closure_owned_capture 7/7；checks 406/0/1；17 套件全绿；R-12 11/11（sha `BC397F03…`）；示例 19 正确；clippy 通过；evidence OK。
+- **B8-R23 已修（R22 残留 C1–C3 / R8/R12 边界；FP 修复；不新增 IR）**：`f(w.r.b,p.b)`、`(w.r.b,p.b)`、`[w.r.b,p.b]`、`f(w.r.b,q.b)`、`(w.r.b,w.s.b)` → 允；C8/C9/C11/C12/M1 仍拒；详见 P-246/`b8-r23-ref-field-call-args-aggregate-2026-12-26.md`。
 - **位置**：`crates/l-borrow/src/check.rs`（R11 字段引用读剥离）；`crates/lanc/tests/borrow_soundness.rs`；证据 `docs/l9.5/b8-r22-ref-field-binary-rhs-root-2026-12-26.md`；21 §480；B8 台账 R22。**R22 为 R21 残留 S6 收口 / R11 边界收口（FP 修复；不新增 P0/IR；残留 C1–C3 候选 R23+；`0b2b508c` 门尝试1 并发 flake→尝试2 通过 1086.1s/1853/CI `51927171521` success/回填）**；v45 77/OPEN 7（P0 3；P2 4）；CLOSED_BY_REVIEW 61；closed 62；P0 39/36 闭；IR-73..77 CLOSED_BY_REVIEW（P31）；P32 = B8 R22–R31；B8 22/40；B7 归档 29/40；不预判 v46；不进 C+4。
 
 ## P-244（B8-R21，`&mut` 引用字段方法接收者边界收口——lowering 修复 FP；不新增 P0/IR）：`w.r.bump(..)` 自动重借用

@@ -5571,6 +5571,42 @@ fn seg_of(p: &Projection) -> Segment {
     }
 }
 
+/// B8-R23：实参/聚合字段读若为「读穿引用」（`*h`：引用局部首投影 Deref；或经结构体 `&mut` 引用字段
+/// `w.r.b`：第一处 Deref 前的字段段 = holder_path 命中事实）→ 返回应剥离的 holder_path 前缀
+///（空 Vec = 剥离 holder 的全部事实，旧 R8/R12 行为；非空 = 仅该字段借用，另按是否后续经 w 决定其它字段）。
+fn ref_field_strip_prefix(
+    f: &MirFn,
+    types: &TypeTable,
+    facts: &[Borrow],
+    state: &BTreeSet<usize>,
+    p: &Place,
+) -> Option<Vec<Segment>> {
+    let h = p.local.0;
+    let is_ref = f
+        .locals
+        .get(h as usize)
+        .is_some_and(|x| matches!(types.data(x.ty), l_types::TyData::Ref { .. }));
+    if is_ref && matches!(p.projections.first(), Some(Projection::Deref { .. })) {
+        return Some(Vec::new());
+    }
+    let d = p
+        .projections
+        .iter()
+        .position(|x| matches!(x, Projection::Deref { .. }))?;
+    if d == 0 {
+        return None;
+    }
+    let prefix: Vec<Segment> = p.projections[..d].iter().map(seg_of).collect();
+    if state
+        .iter()
+        .any(|&aid| facts[aid].holder == Some(h) && facts[aid].holder_path == prefix)
+    {
+        Some(prefix)
+    } else {
+        None
+    }
+}
+
 /// 把「经引用的读/写」映射到被借用根的路径（GAP-02 provenance-lite）。
 ///
 /// `m.x` 在 MIR 里可能是 `m.*.x`；它应相对 `m` 持有的借用事实（root/path）来判冲突，
@@ -6793,19 +6829,13 @@ fn check_reads_in_rvalue(
             // B8-R8：**实参从左到右的 NLL**——`add2(*q, z1)`（q=&mut z1）：arg0 `*q` 是 q 的最后使用（读穿引用），
             // 之后 arg1 读 z1 不再与 q 冲突（rustc 允；N1a 旧 FP）；若 q 在后续实参/后续语句仍用（N1l）或 arg0 是
             // 引用值传递（N1e `take2(q, z1)`，借用持续到调用返回）→ 不移除 q 事实，仍拒。
-            let arg_places: Vec<Option<(u32, bool)>> = args
+            let arg_places: Vec<Option<(u32, Option<Vec<Segment>>)>> = args
                 .iter()
                 .map(|op| {
                     operand_place(op).map(|p| {
                         let h = p.local.0;
-                        let is_ref = f.locals.get(h as usize).is_some_and(|x| {
-                            matches!(types.data(x.ty), l_types::TyData::Ref { .. })
-                        });
-                        (
-                            h,
-                            is_ref
-                                && matches!(p.projections.first(), Some(Projection::Deref { .. })),
-                        )
+                        let pref = ref_field_strip_prefix(f, types, facts, state, p);
+                        (h, pref)
                     })
                 })
                 .collect();
@@ -6872,15 +6902,21 @@ fn check_reads_in_rvalue(
                         st.retain(|id| facts[*id].holder != Some(th));
                     }
                 }
-                for &ap in arg_places.iter().take(ai) {
-                    if let Some((h, true)) = ap {
+                for ap in arg_places.iter().take(ai) {
+                    if let Some((h, Some(prefix))) = ap {
+                        let h = *h;
+                        // B8-R23：实参经 `&mut` 引用字段读（`f(w.r.b, p.b)`/`(w.r.b, p.b)`/`[w.r.b, p.b]`）：
+                        // 该实参是 w.r 借用的最后使用（w 在后续实参/后续 stmt 不再用）→ 剥离该 holder_path
+                        // 事实；后续实参不经 w 时，w 的其它字段借用一并剥离（`f(w.r.b, q.b)` 允；rustc 允）。
                         let mut used_later = false;
                         for op2 in args.iter().skip(ai) {
-                            if let Some(p2) = operand_place(op2) {
-                                if p2.local.0 == h {
-                                    used_later = true;
-                                    break;
-                                }
+                            if operand_place(op2).is_some_and(|p2| p2.local.0 == h)
+                                || l_mir::verify::used_locals_operand(op2)
+                                    .iter()
+                                    .any(|l| l.0 == h)
+                            {
+                                used_later = true;
+                                break;
                             }
                         }
                         if !used_later {
@@ -6898,7 +6934,25 @@ fn check_reads_in_rvalue(
                             }
                         }
                         if !used_later {
-                            st.retain(|id| facts[*id].holder != Some(h));
+                            let later_uses_h = args.iter().skip(ai).any(|op2| {
+                                operand_place(op2).is_some_and(|p2| p2.local.0 == h)
+                                    || l_mir::verify::used_locals_operand(op2)
+                                        .iter()
+                                        .any(|l| l.0 == h)
+                            });
+                            st.retain(|id| {
+                                let fd = &facts[*id];
+                                if fd.holder != Some(h) {
+                                    return true;
+                                }
+                                if prefix.is_empty() {
+                                    return false;
+                                }
+                                if fd.holder_path.as_slice() == prefix.as_slice() {
+                                    return false;
+                                }
+                                later_uses_h
+                            });
                         }
                     }
                 }
@@ -7019,11 +7073,10 @@ fn check_reads_in_rvalue(
                 }
                 if let Some(p) = operand_place(op) {
                     let h = p.local.0;
-                    let is_ref = f
-                        .locals
-                        .get(h as usize)
-                        .is_some_and(|x| matches!(types.data(x.ty), l_types::TyData::Ref { .. }));
-                    if is_ref && matches!(p.projections.first(), Some(Projection::Deref { .. })) {
+                    if let Some(prefix) = ref_field_strip_prefix(f, types, facts, &st, p) {
+                        // B8-R23：聚合字段经 `&mut` 引用字段读（`(w.r.b, p.b)`/`[w.r.b, p.b]`）：字段 i 是
+                        // w.r 借用最后使用（w 在后续字段/后续 stmt 不再用）→ 剥离该 holder_path 事实；
+                        // 后续字段不经 w 时 w 其它字段借用一并剥离（`(w.r.b, w.s.b)` 保留其它字段）。
                         let mut used_later = fields.iter().skip(fi + 1).any(|op2| {
                             operand_place(op2).is_some_and(|q| q.local.0 == h)
                                 || l_mir::verify::used_locals_operand(op2)
@@ -7045,7 +7098,25 @@ fn check_reads_in_rvalue(
                             }
                         }
                         if !used_later {
-                            st.retain(|id| facts[*id].holder != Some(h));
+                            let later_uses_h = fields.iter().skip(fi + 1).any(|op2| {
+                                operand_place(op2).is_some_and(|q| q.local.0 == h)
+                                    || l_mir::verify::used_locals_operand(op2)
+                                        .iter()
+                                        .any(|l| l.0 == h)
+                            });
+                            st.retain(|id| {
+                                let fd = &facts[*id];
+                                if fd.holder != Some(h) {
+                                    return true;
+                                }
+                                if prefix.is_empty() {
+                                    return false;
+                                }
+                                if fd.holder_path == prefix {
+                                    return false;
+                                }
+                                later_uses_h
+                            });
                         }
                     }
                 }
