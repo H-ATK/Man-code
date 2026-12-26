@@ -1,6 +1,6 @@
 {
   "stage": "**工作中（D238；goal active/armed 自动续跑 B9 R1–R40）**；**B9 2/40（B9-R2 收口；B9-R3 WIP `b127669d` 门运行中；B9-R3 发现 IR-80）**；**v50：80/OPEN 8（P0 4：IR-01/02/03/80；P2 4；closed 64；P0 42/38）**；**IR-78/IR-79 CLOSED；IR-80 [P0] OPEN（循环回边字段引用读+根 FN；M4/N4/N8/P1/P2/P3/P4 B9-R2 允→R3 拒；loop_uses_any 保守收口；R4+ 根解析；未关闭）**；**array X3/X4 FP→B9-R4+；Vec X3/X4 非 FP**；**B8 归档 29/40（P32 归档完成 R22–R29；R30–R31 未跑；task-90/91 completed）**；**P33=B9 R1–R10**（R1/R2 复核；R3 待；R4–R10 待）；docs task-94 `33e72048` 完成；task-95；repair 待命；C+4 冻结/C+5=A；GAP-35 OPEN；无发布/P0 不 waiver/L2；Gate-L 未过；1.0 未完成",
-  "updated_at": "2026-12-26T23:10:00+08:00",
+  "updated_at": "2026-12-26T23:09:49+08:00",
   "tests": 1864,
   "commit": "c5f02341",
   "release_status": "NO_RELEASED_VERSION（尚无任何已发布版本；当前开发主线=未来 1.0 本体；1.0 = Gate-L + 其余设计清单项（服务器线已删除 D108；其余无排除项；Xtensa Tier3 不入 must；D112 默认应用/白名单入 1.0；自研浏览器为后续新项、非既有清单排除）；1.0 是未来目标版本/内部验收名；Gate-L 未过；发布由用户决定）",
@@ -128,7 +128,7 @@
     "p32_verify": "task-91 completed (P32 B8 R22-R29 archive; verify f1df908c; R29 verify 36/36; R30-R31 not run)",
     "p31_docs": "P31/v45 + P30/v44 + tutorial v0.3.2; docs task-87/84 WIP; wait lock window",
     "repair_portable": "task-88 completed (0a999265+58256df1); independent verify task-89 completed d89db2aa: 157/0, 25/0, 19/0, F2P 58/99, manual 5/5; GAP-35 OPEN (real zip/clean VM/editor/runtime edges unverified); docs next batch sync; no close",
-    "mainline": "B9-R3 self-test done (NEW P0 candidate IR-80 loop back-edge FN; loop_uses_any conservative closure; borrow 132; tests 1864); gate/CI pending; B9 3/40; IR-80 report Lead; array X3/X4 still FP; R4 next; goal active/armed",
+    "mainline": "B9-R3 closed (b127669d gate 862.9s/1864 + CI 51964280244 success + backfill): IR-80 [P0] OPEN (D238; loop back-edge FN; conservative closure; R4+ root resolution); B9 3/40; array X3/X4 still FP; B8/P32 archived; P33=B9 R1-R10 (R1 reviewed/verified; R2 reviewed, verify pending; R3 pending); R4 next (IR-80 root resolution or array X3/X4 or GAP-03 boundary); goal active/armed",
     "docs_r21_r24": "task-87 1c62c5d4; PAUSED D233; next batch R29 closure/verify/P32 pause note after resume; tutorial unchanged",
     "p33_independent": "task-92 in_progress; P33a B9-R1, P33b B9-R2 reviewed; P33c B9-R3 pending (IR-80); R4-R10 pending; no v51",
     "p33_verify": "task-93 in_progress; B9-R1 verified; B9-R2/R3 verify pending; IR-80; R4-R10; no v51",
@@ -867,10 +867,10 @@
     "goal": "old goal edited to B9 objective/budget (roundsStarted 59->99) but phase paused; resume requires user"
   },
   "b9": {
-    "rounds_done": 2,
+    "rounds_done": 3,
     "rounds_total": 40,
-    "current_round": 3,
-    "state": "B9-R2 closed 2/40; B9-R3 WIP b127669d gate running 22:55- (not closed); IR-80 OPEN; R4-R40 pending; array X3/X4 FP -> B9-R4+; v50; no v51; auto-continue goal active",
+    "current_round": 4,
+    "state": "B9-R3 closed (gate 862.9s/1864; CI 51964280244 success 4/4; backfill b127669d): IR-80 [P0] OPEN (D238; B9-R3 discovery: loop back-edge field-ref read+root FN; loop_uses_any conservative closure; M4/N4/N8/P1/P2/P3/P4 old allow -> reject; N2/N7/M3/N9/P5/M1 remain allow; N3/N5/N6 reject; R4+ root resolution; not closed); borrow 132; tests 1864; unreviewed; array X3/X4 still FP -> B9-R4+; v50 80/OPEN 8 (P0 4: IR-01/02/03/80; P2 4; closed 64; P0 42/38); B9 3/40; B8/P32 archived R22-R29; P33=B9 R1-R10 (R1 reviewed/verified; R2 reviewed, verify pending; R3 pending; R4-R10 pending)",
     "started_at": "2026-12-26T21:1x+08:00",
     "r1": {
       "commit": "f2b1c0c0",
@@ -898,7 +898,11 @@
       "commit": "b127669d",
       "kind": "loop back-edge field ref read+root FN (IR-80); loop_uses_any conservative fix",
       "status": "WIP; gate running 22:55-; no backfill; not closed",
-      "ir80": "OPEN P0; M4/N4/N8/P1/P2/P3/P4 B9-R2 allow FN -> R3 reject; Rust E0503; tests 8+6; borrow 132/1864; R3 no other new P0"
+      "ir80": "OPEN P0; M4/N4/N8/P1/P2/P3/P4 B9-R2 allow FN -> R3 reject; Rust E0503; tests 8+6; borrow 132/1864; R3 no other new P0",
+      "gate": "862.9s/1864/0/6/146+QEMU 8/8; TOTAL 34/0; PASS; docs warn=1; open HEAD b127669d; D238 docs-only during/after gate",
+      "ci": "b127669d run 51964280244 success (4/4; ci only)",
+      "backfill": "same commit (gate+CI close) + later close commit",
+      "new_p0_candidate": "IR-80 [P0] OPEN (D238; loop back-edge field-ref read+root FN; B9-R3 conservative closure; R4+ root resolution; not closed)"
     }
   },
   "goal": {
