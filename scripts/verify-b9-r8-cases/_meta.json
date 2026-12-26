@@ -1,0 +1,116 @@
+[
+  {
+    "name": "B9R8_D1_dyn_arg_idx1_allow",
+    "round": "B9R8",
+    "kind": "allow_fix",
+    "role": "D1 allow: a[0].r.bump(a[i].r.b+1), i=1 R7 reject -> R8 allow"
+  },
+  {
+    "name": "B9R8_D2_dyn_arg_idx0_allow",
+    "round": "B9R8",
+    "kind": "allow_fix",
+    "role": "D2 allow: a[0].r.bump(a[i].r.b+1), i=0 R7 reject -> R8 allow"
+  },
+  {
+    "name": "B9R8_D3_dyn_arg_other_field_mut_allow",
+    "round": "B9R8",
+    "kind": "allow_fix",
+    "role": "D3 allow: a[0].r.add_mut(&mut *a[i].s), i=1 R7 reject -> R8 allow"
+  },
+  {
+    "name": "B9R8_D6_dyn_receiver_dyn_arg_allow",
+    "round": "B9R8",
+    "kind": "allow_fix",
+    "role": "D6 allow: a[i].r.bump(a[i].r.b+1) R7 reject -> R8 allow"
+  },
+  {
+    "name": "B9R8_D8_dyn_i_j_allow",
+    "round": "B9R8",
+    "kind": "allow_fix",
+    "role": "D8 allow: a[i].r.bump(a[j].r.b+1) R7 reject -> R8 allow"
+  },
+  {
+    "name": "B9R8_D12_dyn_i_plus1_allow",
+    "round": "B9R8",
+    "kind": "allow_fix",
+    "role": "D12 allow: a[i].r.add_mut(&mut *a[i+1].s) R7 reject -> R8 allow"
+  },
+  {
+    "name": "B9R8_D5_same_field_dyn_kept",
+    "round": "B9R8",
+    "kind": "reject_kept",
+    "role": "D5 kept: a[0].r.add_mut(&mut *a[i].r) reject (Rust E0499)"
+  },
+  {
+    "name": "B9R8_D10_same_field_dyn_ij_kept",
+    "round": "B9R8",
+    "kind": "reject_kept",
+    "role": "D10 kept: a[i].r.add_mut(&mut *a[j].r) reject (Rust E0499)"
+  },
+  {
+    "name": "B9R8_D11_root_p_kept",
+    "round": "B9R8",
+    "kind": "reject_kept",
+    "role": "D11 kept: a[i].r.bump(p.b) reject (Rust E0503)"
+  },
+  {
+    "name": "B9R8_D13_field_index_fp_kept",
+    "round": "B9R8",
+    "kind": "reject_kept",
+    "role": "D13 FP kept: a[p.a] field-read index reject (R8 conservative; Rust type mismatch; R9+)"
+  },
+  {
+    "name": "B9R8_R7_X3_allow",
+    "round": "B9R8",
+    "kind": "allow",
+    "role": "R7 X3 allow: a[0].r.bump(a[0].r.b+1)"
+  },
+  {
+    "name": "B9R8_R7_AR3_kept",
+    "round": "B9R8",
+    "kind": "reject_kept",
+    "role": "R7 AR3 kept: a[0].r.add_mut(&mut *a[0].r) reject (E0499)"
+  },
+  {
+    "name": "B9R8_R7_X1_kept",
+    "round": "B9R8",
+    "kind": "reject_kept",
+    "role": "R7 X1 kept: a[0].r.bump(p.b) reject (E0503)"
+  },
+  {
+    "name": "B9R8_Vec_X3_nonfp_kept",
+    "round": "B9R8",
+    "kind": "reject_kept",
+    "role": "Vec X3 kept (Rust E0502)"
+  },
+  {
+    "name": "B9R8_Vec_X4_nonfp_kept",
+    "round": "B9R8",
+    "kind": "reject_kept",
+    "role": "Vec X4 kept (Rust E0499)"
+  },
+  {
+    "name": "B9R8_H1_ir82_kept",
+    "round": "B9R8",
+    "kind": "reject_kept",
+    "role": "IR-82 H1 kept: s:&W; &mut *s.r reject"
+  },
+  {
+    "name": "B9R8_E2_ir81_kept",
+    "round": "B9R8",
+    "kind": "reject_kept",
+    "role": "IR-81 E2 kept: sr:&mut &W; sr.r.a=9 reject"
+  },
+  {
+    "name": "B9R8_M4_kept",
+    "round": "B9R8",
+    "kind": "reject_kept",
+    "role": "IR-80 M4 kept: loop read root reject"
+  },
+  {
+    "name": "B9R8_A1_allow",
+    "round": "B9R8",
+    "kind": "allow",
+    "role": "R4 A1 allow: immutable w; w.r.a=9"
+  }
+]

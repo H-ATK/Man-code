@@ -1,0 +1,26 @@
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+struct P21 { a: i64, b: i64 }
+impl P21 {
+    fn bump(&mut self, k: i64) i64 {
+        self.a += k
+        return self.a
+    }
+    fn add_mut(&mut self, o: &mut P21) i64 {
+        self.a += o.a
+        return self.a
+    }
+}
+struct W24 { r: &mut P21, s: &mut P21, k: i64 }
+fn main() i64 {
+    let mut p: P21 = P21(1i64, 2i64)
+    let mut q: P21 = P21(3i64, 4i64)
+    let mut p2: P21 = P21(5i64, 6i64)
+    let mut q2: P21 = P21(7i64, 8i64)
+    let mut a: [W24; 2] = [W24(&mut p, &mut q, 7i64), W24(&mut p2, &mut q2, 8i64)]
+    let i: i64 = 0i64
+    let x: i64 = a[i].r.add_mut(&mut *a[i + 1i64].s)
+    return x
+}

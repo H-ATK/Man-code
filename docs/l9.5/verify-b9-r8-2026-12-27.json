@@ -1,0 +1,102 @@
+{
+  "schema": "man-verify-b9-r8-p33h/v1",
+  "at": "2026-12-27T01:03:20+0800",
+  "task": "task-93 (verify-release; P33 B9 R1-R10; B9-R8 unit; align independent task-92 P33h; R9+ WIP)",
+  "status": "B9-R8 independently verified: array dynamic-index args (RB4/D1-D4/D6/D8/D9/D12) fixed; D1/D2/D3/D6/D8/D12 R7 reject -> R8 allow; D5/D10 same-field &mut, D11 root p kept reject; D13 field-read index kept reject FP -> R9+; R7 X3/AR3/X1, Vec X3/X4, H1/E2/M4 outputs unchanged; R1-R7/B8/B7 all 0 diff; gate 773.0s/1869/CI 51977521469 success/backfill e14aa219 verified; borrow 137/137; R-12 11/11; no new IR; P33h pending; R9-R10 pending; no v56; no signoff/close",
+  "baseline": {
+    "B9_R7": {
+      "commit": "91b62647",
+      "build": "C:/tmp/b9-R7-target/debug/lanc.exe",
+      "sha256": "c0b4e73c9ed48628c790a755cecb78b3c1791a70b7ee6a50b8ce38b5c9df3f6f"
+    },
+    "B9_R8": {
+      "commit": "7910c7d4",
+      "build": "C:/tmp/b9-R8-target/debug/lanc.exe",
+      "sha256": "c501ab99c9c0752f48332bdcc6be11add552a9f370bb8a935cd297b3f3fe1ed6"
+    }
+  },
+  "probes": {
+    "count": 19,
+    "checks": "38/38 (B9R7/B9R8)",
+    "RB4_fixed": "D1 a[0].r.bump(a[i].r.b+1) i=1; D2 i=0; D3 a[0].r.add_mut(&mut *a[i].s); D6 a[i].r.bump(a[i].r.b+1); D8 a[i].r.bump(a[j].r.b+1); D12 a[i].r.add_mut(&mut *a[i+1].s): R7 reject -> R8 allow (Rust allow; array dynamic-index args)",
+    "reject_kept": "D5 a[0].r.add_mut(&mut *a[i].r); D10 a[i].r.add_mut(&mut *a[j].r) (same field, Rust E0499); D11 a[i].r.bump(p.b) (E0503); D13 a[p.a].r.b field-read index reject (FP -> R9+; Rust needs usize); R7 AR3 (E0499); R7 X1 (E0503); Vec X3/X4 (non-FP); H1 (IR-82); E2 (IR-81); M4 (IR-80)",
+    "allow": "R7 X3/X4/AR4/AR5/AR9/AR10/AR16; A1 immutable w; w.r.a=9",
+    "regression": "R7 20 probes 0 diff; R6 24 0; R5 23 0; R4 19 0; R3 19 0; R2 16 0; R1 22 0; B8 171 0; B7 old55/54/66 0 diff; R-12 11/11; borrow 137/137 (28.28s)"
+  },
+  "rust": {
+    "total": 18,
+    "reject": 10,
+    "allow": 8,
+    "note": "D5/D10 E0499; D11 E0503; AR3 E0499; X1 E0503; Vec X3 E0502; Vec X4 E0499; H1 E0596; E2 E0594; M4 E0503; D1/D2/D3/D6/D8/D12 allow; X3 allow; A1 allow; D13 not compiled (Rust needs usize; Man conservative reject)"
+  },
+  "gate_ci_backfill_scope": {
+    "gate": "attempt1 PASS 00:45:58-00:58:54 (773.0s; 1869 passed/0 failed/6 ignored/146 lines; QEMU 8/8; PASSED; evidence OK; verify did not rerun)",
+    "ci": {
+      "run": 51977521469,
+      "head": "7910c7d4",
+      "status": "completed/success",
+      "only_ci": true,
+      "releases": 0
+    },
+    "backfill": {
+      "commit": "e14aa219",
+      "files": 9,
+      "crates": 0,
+      "docs_only": true
+    },
+    "crates": "crates/l-mir/src/lower.rs +37/-5; crates/lanc/tests/borrow_soundness.rs +73",
+    "fix_files": 12
+  },
+  "notes": [
+    "RB4 probe correction: R7 fn-slice-param probe (a: &[W24;2]) was invalid for Man (E-TYPE-MISMATCH 只有数组、切片和 Vec 能下标访问); R7 report RB4 note corrected; actual RB4 = D1 dynamic-index argument; R8 D1/D2/etc R7 reject -> R8 allow verified",
+    "D13 a[p.a] field-read index: Man conservative reject; Rust type-level needs usize (not directly comparable); FP -> R9+",
+    "No new IR; no new FN on probes; R7 X3/X4/AR* behaviors unchanged",
+    "R8 gates/crates/backfill/docs only; no other crates/CI changes"
+  ],
+  "v55": {
+    "findings": 82,
+    "open": 7,
+    "open_p0": [
+      "IR-01",
+      "IR-02",
+      "IR-03"
+    ],
+    "open_p2": [
+      "IR-28",
+      "IR-29",
+      "IR-35",
+      "IR-38"
+    ],
+    "closed": 67,
+    "p0_closed": "44/41",
+    "b9": "8/40",
+    "b8_archived": "29/40",
+    "v56": "not predicted"
+  },
+  "verdict": {
+    "b9_r8": "PASS (RB4 dynamic-index args FP closed; D5/D10/D11/D13 kept reject; D13 FP -> R9+; no new IR)",
+    "p33_batch": "B9-R1-R8 done; R9-R10 pending; no v56",
+    "signoff": false
+  },
+  "evidence": {
+    "docs": [
+      "docs/l9.5/verify-b9-r8-2026-12-27.{md,json}",
+      "docs/l9.5/verify-b9-r8-matrix-raw.json",
+      "docs/l9.5/verify-b9-r8-rust-results.json",
+      "docs/l9.5/verify-b9-r8-r12.json"
+    ],
+    "scripts": [
+      "scripts/verify-b9-r8-*",
+      "scripts/verify-b9-r8-cases/ (19)",
+      "scripts/verify-b9-r8-rust-cases/ (18)"
+    ],
+    "archive": "Man大文件/b9-r8-verify-2026-12-27/"
+  },
+  "limits": [
+    "B9-R8 only; R9-R10 pending; P33h pending; D13 field-read index FP -> R9+; RB4 slice-param probe invalid/corrected; no gate rerun; no signoff/close; no v56"
+  ],
+  "pending": [
+    "RB4/dynamic-index args closed in R8; D13 field-read index FP -> R9+; B9-R9 WIP; R9-R10 pending; P33h pending",
+    "v55 unchanged (82/OPEN 7; P0 44/41); B9 8/40; B8 archived 29/40; C+4 frozen/C+5=A; no release/P0 no waiver/L2"
+  ]
+}
