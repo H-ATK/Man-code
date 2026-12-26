@@ -3,7 +3,7 @@
 > **状态**：**便携 zip（Windows portable zip 内 `install.ps1`）D180 代码已改 + 本机 TEMP fixture 测试通过**；**GAP-35 保持 OPEN**（clean-env ENV_BLOCKED；真实 full portable zip/干净 Windows VM/编辑器 Gate-E 未验）；**不写“已支持/已验收/已实现（对外）/1.0 安装通过”**；不发布/P0 不 waiver/L2；不代签。
 > **范围**：仅 `dist/windows/install.ps1`（D180 改造）、`dist/windows/install-upgrade-smoke.ps1`（改写）、证据 `docs/l9.5/verify-install-update-d180-portable-2026-12-26*`。**不改** core/B8 R22+ WIP/候选/C+4/C+5/C+3/C+2/其他 docs/`install-smoke.ps1`/Inno/tar/deb/rpm/编辑器。
 > **依据**：D180（19 §5.3；用户“安装新版本时先卸载旧版，再安装新版；否则冲突”）、14 §3.9.10、22 GAP-35；Lead D219 窗口/任务 task-88（只做可修便携 zip）；task-62/81 已完成（语言 Inno/tar/deb-rpm 已改）。
-> **基线/测试环境**：parent `0b2b508c`（B8-R22 提交）；R22 门（`17:17:52–17:51:52`）期间只在 TEMP 设计/测试；`17:52:34` 取锁后才改仓库并跑仓库内测试/提交（本机 TEMP fixture；非 clean VM）。旧 `install.ps1` blob=`13cd563d…`（`b1d569b8` 内容）；新 `install.ps1` sha256=`62d2d3d1…`、新 smoke sha256=`8d470282…`（见 `evidence/summary.json` 与 git）。
+> **基线/测试环境**：提交 parent `0cc293a6`（B8-R22 收口回填；R22 提交 `0b2b508c`；两者旧 `install.ps1` blob 相同）；R22 门（`17:17:52–17:51:52`）期间只在 TEMP 设计/测试；`17:52:34` 取锁后才改仓库并跑仓库内测试/提交（本机 TEMP fixture；非 clean VM）。旧 `install.ps1` blob=`13cd563d…`（`b1d569b8` 内容）；新 `install.ps1` sha256=`62d2d3d1…`、新 smoke sha256=`8d470282…`（见 `evidence/summary.json` 与 git）。
 
 ## 1. 改动
 
@@ -35,7 +35,7 @@
 | 旧代码 F2P 对照 | `install-upgrade-smoke.ps1 -InstallSrc <old install.ps1>` | **58 PASS / 99 FAIL（预期 F2P；旧默认拒绝/`-Update` 未知/`-Force` 无 D180 标记；旧卸载失败不中止）** | `old-code-contrast.log.txt`、`old-code-contrast-summary.json` |
 | 真实 portable zip / clean VM / Inno/tar/deb-rpm/编辑器 | **未做**（本轮仅本机 TEMP fixtures；clean-env ENV_BLOCKED；真实 zip 未重打） | — | 见 §3 |
 
-- 旧代码来源：旧 `dist/windows/install.ps1` blob `13cd563da36e50905ddd714ff388c91e2b7b2a20058e167f06733ef64b2da3b5`（`b1d569b8` 内容；`0b2b508c` 中未改）；`F2P` 证明新 smoke 不是只回归旧行为。
+- 旧代码来源：旧 `dist/windows/install.ps1` blob `13cd563da36e50905ddd714ff388c91e2b7b2a20058e167f06733ef64b2da3b5`（`b1d569b8` 内容；`0b2b508c`/`0cc293a6`/task-88 提交前均未改）；`F2P` 证明新 smoke 不是只回归旧行为。
 - 证据文件：`docs/l9.5/verify-install-update-d180-portable-2026-12-26/`（`new-code.log.txt`、`install-smoke.log.txt`、`install-snapshot.log.txt`、`old-code-contrast.log.txt`、`old-code-contrast-summary.json` + `evidence/installer-invocations.log.txt`、`evidence/summary.json`）；`*.log` 以 `.log.txt` 入库（`.gitignore` 忽略 `*.log`）。
 - 仓库内运行（17:52:34 取锁后）：`new-code` 157/0；`install-smoke` 25/0；`install-snapshot` 19/0；旧代码 F2P 58/99；无 `man-upgrade-backup-*`/测试 prefix/HKCU 残留（smoke finally 清理；scratch 键 `HKCU:\Software\ManLangD180Portable` 删除）。
 - 复现：

@@ -5,7 +5,7 @@
   "date": "2026-12-26",
   "old_installer": {
     "blob": "13cd563da36e50905ddd714ff388c91e2b7b2a20058e167f06733ef64b2da3b5",
-    "source_commit": "0b2b508c (B8 R22; parent of task-88 commit; D180 unchanged)",
+    "source_commit": "0b2b508c (B8-R22); old blob unchanged at 0cc293a6 (B8-R22 backfill; parent of task-88 commit)",
     "last_change_commit": "b1d569b8 (2026-12-22, pre-D180)",
     "path": "dist/windows/install.ps1"
   },
