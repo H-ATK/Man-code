@@ -1,6 +1,6 @@
 {
-  "stage": "**工作中（D267；goal active/armed 自动续跑 B9 R1–R40）**；**B9 16/40（B9-R16 收口 `8abe93ea`/回填 `d7e364e7`；门 779.8s/1878；CI `52004571143` success 4/4；borrow 146；P34f `4e0f1542`；verify R16 待；**B9-R17 WIP** `l-borrow/src/check.rs`）**；**v55：82/OPEN 7（P0 3：IR-01/02/03；P2 4；closed 67；P0 44/41）**；**R16 Vec 死亡可变持有者放行（逃逸/被借/后续使用/容器别名仍拒）；w→arr `&mut` FP→B9-R17+；无新 IR/FN**；**P34=B9 R11–R20（R11–R16 收口；P34a–P34f 入库；R17–R20 待）**；**B8 归档 29/40（P32 归档 R22–R29；task-90/91 完成）**；docs task-102；repair 待命；C+4 冻结/C+5=A；GAP-35 OPEN；无发布/P0 不 waiver/L2；Gate-L NOT PASSED；1.0 未完成",
-  "updated_at": "2026-12-27T05:06:10+08:00",
+  "stage": "**工作中（D268；goal active/armed 自动续跑 B9 R1–R40）**；**B9 17/40（B9-R17 收口 `7b9c9458`/回填 `525485c7`；门 771.4s/1879；CI `52007057496` success 4/4；borrow 147；P34g `5a9f3712`；verify R16/R17 待；**B9-R18 WIP** deep sibling）**；**v55：82/OPEN 7（P0 3：IR-01/02/03；P2 4；closed 67；P0 44/41）**；**R17 字段引用链兄弟区 `&mut` 放行（同字段/同元素/跨索引/借根仍拒；B7-R3 容器整体借用保持）；本轮未发现新 FP；无新 IR/FN**；**P34=B9 R11–R20（R11–R17 收口；P34a–P34g 入库；R18–R20 待）**；**B8 归档 29/40（P32 归档 R22–R29；task-90/91 完成）**；docs task-103；repair 待命；C+4 冻结/C+5=A；GAP-35 OPEN；无发布/P0 不 waiver/L2；Gate-L NOT PASSED；1.0 未完成",
+  "updated_at": "2026-12-27T05:15:00+08:00",
   "tests": 1879,
   "commit": "c5f02341",
   "release_status": "NO_RELEASED_VERSION（尚无任何已发布版本；当前开发主线=未来 1.0 本体；1.0 = Gate-L + 其余设计清单项（服务器线已删除 D108；其余无排除项；Xtensa Tier3 不入 must；D112 默认应用/白名单入 1.0；自研浏览器为后续新项、非既有清单排除）；1.0 是未来目标版本/内部验收名；Gate-L 未过；发布由用户决定）",
@@ -132,8 +132,8 @@
     "p33_independent": "task-92 completed (P33 B9 R1-R10 reviewed; P33j+final 965e2fb8); P34 task-99 pending (B9 R11-R20)",
     "p33_verify": "task-93 completed (P33 B9 R1-R10 verify; final 6a0d9dcd 10/10 PASS); P34 task-100 pending (B9 R11-R20)",
     "docs_b9": "task-101 completed (47578efd); task-102 pending/claiming: B9-R13 CI rerun/P34c/R14 sync; wait window; no v56",
-    "p34_independent": "task-99 in_progress; P34a R11, P34b R12, P34c R13, P34d R14, P34e R15(+2A), P34f R16 (4e0f1542) in origin; R17-R20 pending; no v56",
-    "p34_verify": "task-100 in_progress; B9-R11-R15 verified; R16 verify pending; R17-R20 pending; no v56"
+    "p34_independent": "task-99 in_progress; P34a R11 ... P34f R16 (4e0f1542), P34g R17 (5a9f3712) in origin; R18-R20 pending; no v56",
+    "p34_verify": "task-100 in_progress; B9-R11-R15 verified; R16/R17 verify pending; R18-R20 pending; no v56"
   },
   "b7": {
     "status": "B7 archived 29/40 (R30-R40 not run); R1-R29 closed; P30 (R24-R29) closed; IR-68..72 CLOSED_BY_REVIEW; v44 72/OPEN 7 (P0 3; P2 4); B8 21/40 (R1-R21), R22 resumed; P31 B8 R1-R21; no v45; no release/P0 waiver/L2",
@@ -871,7 +871,7 @@
     "rounds_done": 17,
     "rounds_total": 40,
     "current_round": 18,
-    "state": "B9-R17 closed (gate 771.4s/1879; CI 52007057496 success 4/4 attempt1; backfill 7b9c9458; P34=B9 R11-R20 R11-R17 done; P33 archived 10/10 PASS): sibling field ref-chain &mut borrows (Borrow.origin = ancestor->root field origin path before Deref; B7-R3 origin_disjoint: new path first Field vs existing fact origin first Field, different -> disjoint) -> sa.w.r.add_mut(&mut *sa.arr[0].r)/reverse/w.s/arr[0].s fixed -> allow; same-field/same-element/cross-index/borrowed-root reject; B7-R3 container borrows stay reject; no new IR; borrow 147; tests 1879; unreviewed; IR-78/79/80/81/82 CLOSED_BY_REVIEW; v55 82/OPEN 7 (P0 3; P2 4; closed 67; P0 44/41); B9 17/40; B8/P32 archived R22-R29",
+    "state": "B9-R17 closed 17/40 (7b9c9458/backfill 525485c7; gate 771.4s/1879; CI 52007057496 success 4/4 attempt1; borrow 147; tests 1879; field reference chain sibling-region &mut allowed; no new FP; same-field/same-element/cross-index/borrow-root still reject; B7-R3 container whole borrow preserved; no new IR/FN); B9-R18 WIP (deep sibling); R19-R40 pending; P34 R11-R20 (P34g 5a9f3712 in; verify R16/R17 pending); v55; no v56; auto-continue active",
     "started_at": "2026-12-26T21:1x+08:00",
     "r1": {
       "commit": "f2b1c0c0",
@@ -1064,16 +1064,14 @@
     },
     "r17": {
       "commit": "7b9c9458",
-      "kind": "sibling field ref-chain &mut: sa.w.r.add_mut(&mut *sa.arr[0].r) and reverse / w.s / arr[0].s fixed -> allow; same-field/same-element/cross-index/borrowed-root reject; B7-R3 container borrows stay reject; no new IR",
-      "fix": "l-borrow lib.rs Borrow.origin (ancestor->root field origin path before Deref) + check.rs B7-R3 origin_disjoint (new path first Field vs existing origin first Field, different -> disjoint)",
-      "test": "sibling_field_mut_borrow_origin_disjoint (9 allow + 6 reject); R14/R15 FP reject lines removed",
+      "backfill": "525485c7",
+      "fix": "field reference chain sibling-region &mut allowed (sa.w.r.add_mut(&mut *sa.arr[0].r), &mut *sa.arr[0].s, reverse, w.s, arr[0].s); same-field/same-element/cross-index/borrow-root still reject; B7-R3 container whole borrow preserved; no new FP",
+      "gate": "771.4s/1879/0/6/146+QEMU 8/8",
+      "ci": "52007057496 success 4/4 attempt1",
       "borrow": 147,
       "tests": 1879,
-      "gate": "771.4s/1879/0/6/146+QEMU 8/8; TOTAL 34/0; PASS; contract-all warn=2 (0 fail; diagnostics 102/attrs/keywords/cli PASS; not R17 code); evidence OK; orphan 0; open HEAD 7b9c9458; no commits during gate",
-      "ci": "7b9c9458 run 52007057496 success (4/4; attempt1; ci only)",
-      "review": "not independently reviewed; P34 R11-R20 review pending",
-      "notes": "same-field/same-element/cross-index/borrowed-root reject; B7-R3 container borrows stay reject; no new FP found; no new P0",
-      "backfill": "same commit (gate+CI close) + later close commit"
+      "new_ir": "none",
+      "review": "P34g 5a9f3712 in (R17 passed; no new FN/IR; full rescan boundary); verify R16/R17 pending"
     }
   },
   "goal": {
@@ -1245,6 +1243,11 @@
   "d267": {
     "r16": "closed 8abe93ea/backfill d7e364e7; gate 779.8s/1878; CI 52004571143 success 4/4; borrow 146; tests 1878; Vec dead mutable holder allowed; w->arr &mut FP -> R17+; no new IR/FN; B9 16/40; R17 WIP",
     "p34f": "4e0f1542 in origin; R16 passed; no new IR/FN; full rescan boundary; verify R16 pending",
+    "v55": "unchanged; no v56"
+  },
+  "d268": {
+    "r17": "closed 7b9c9458/backfill 525485c7; gate 771.4s/1879; CI 52007057496 success 4/4; borrow 147; tests 1879; field reference chain sibling-region &mut allowed; no new FP/IR/FN; B9 17/40; R18 WIP",
+    "p34g": "5a9f3712 in origin; R17 passed; no new FN/IR; full rescan boundary; verify R16/R17 pending",
     "v55": "unchanged; no v56"
   }
 }
