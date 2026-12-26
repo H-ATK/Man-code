@@ -1,7 +1,7 @@
 # AGENTS.md — 开工须知（AI 规则唯一入口；2026-12-25 瘦身版）
 
 > 许可证：**MITNC-1.0（MIT + NO CLAUDE，SPDX `LicenseRef-MITNC-1.0`）**；source-available，非 OSI/FSF；排除 Anthropic。见 `LICENSE`。
-> **当前阶段（2026-12-27 00:3x）**：**工作中（D246；goal active/armed 自动续跑 B9 R1–R40）**；**B9 6/40（B9-R6 收口 `0ca19b69`/回填 `25e428a3`；门 810.9s/1867；CI `51972248274` success；borrow 135；P33f `9376e426`；verify `bdf438a5`；B9-R7 WIP）**；**v55：82/OPEN 7（P0 3：IR-01/02/03；P2 4；closed 67；P0 44/41）**；**IR-82 → CLOSED_BY_REVIEW（R6 保守收口；array X3/X4 FP→B9-R7+；B7 66 诊断变化分类不变）**；**B8 归档 29/40（P32 归档完成 R22–R29；R30–R31 未跑）**；**P33=B9 R1–R10**（R1–R6 复核/verify；R7–R10 待）；docs task-96；repair 待命；C+4 冻结/C+5=A；GAP-35 OPEN；无发布/P0 不 waiver/L2；Gate-L 未过；1.0 未完成。**
+> **当前阶段（2026-12-27 00:3x）**：**工作中（D246；goal active/armed 自动续跑 B9 R1–R40）**；**B9 6/40（B9-R6 收口 `0ca19b69`/回填 `25e428a3`；门 810.9s/1867；CI `51972248274` success；borrow 135；P33f `9376e426`；verify `bdf438a5`；B9-R7 WIP）**；**v55：82/OPEN 7（P0 3：IR-01/02/03；P2 4；closed 67；P0 44/41）**；**IR-82 → CLOSED_BY_REVIEW（R6 保守收口；array X3/X4 FP→B9-R7+；B7 66 诊断变化分类不变）**；**B8 归档 29/40（P32 归档完成 R22–R29；R30–R31 未跑）**；**P33=B9 R1–R10**（R1–R6 复核/verify；R7 待复核；R8–R10 待）；docs task-96；repair 待命；C+4 冻结/C+5=A；GAP-35 OPEN；无发布/P0 不 waiver/L2；Gate-L 未过；1.0 未完成。**
 > **决策全文在 `设计文档/19`；历史/长报告在 19/台账/`docs/l9.5`/git；旧版归档 `Man大文件\token-slim-2026-12-25\`。本文件只留规则/当前阶段。**
 
 

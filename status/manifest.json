@@ -1,6 +1,6 @@
 {
   "stage": "**工作中（D247；goal active/armed 自动续跑 B9 R1–R40）**；**B9 6/40（B9-R6 收口 `0ca19b69`/回填 `25e428a3`；门 810.9s/1867；CI `51972248274` success；borrow 135；verify `bdf438a5`；**B9-R7 WIP** array X3/X4 same-element args FP）**；**v55：82/OPEN 7（P0 3：IR-01/02/03；P2 4；closed 67；P0 44/41）**；**IR-78/79/80/81/82 CLOSED；array X3/X4 FP→B9-R7+（按实际）**；**B8 归档 29/40（P32 归档完成 R22–R29；R30–R31 未跑）**；**P33=B9 R1–R10**（R1–R6 复核/verify；R7–R10 待）；docs task-96 `19001931` 完成；task-97；repair 待命；C+4 冻结/C+5=A；GAP-35 OPEN；无发布/P0 不 waiver/L2；Gate-L 未过；1.0 未完成",
-  "updated_at": "2026-12-27T00:23:58+08:00",
+  "updated_at": "2026-12-27T00:39:56+08:00",
   "tests": 1868,
   "commit": "c5f02341",
   "release_status": "NO_RELEASED_VERSION（尚无任何已发布版本；当前开发主线=未来 1.0 本体；1.0 = Gate-L + 其余设计清单项（服务器线已删除 D108；其余无排除项；Xtensa Tier3 不入 must；D112 默认应用/白名单入 1.0；自研浏览器为后续新项、非既有清单排除）；1.0 是未来目标版本/内部验收名；Gate-L 未过；发布由用户决定）",
@@ -127,7 +127,7 @@
     "p32_verify": "task-91 completed (P32 B8 R22-R29 archive; verify f1df908c; R29 verify 36/36; R30-R31 not run)",
     "p31_docs": "P31/v45 + P30/v44 + tutorial v0.3.2; docs task-87/84 WIP; wait lock window",
     "repair_portable": "task-88 completed (0a999265+58256df1); independent verify task-89 completed d89db2aa: 157/0, 25/0, 19/0, F2P 58/99, manual 5/5; GAP-35 OPEN (real zip/clean VM/editor/runtime edges unverified); docs next batch sync; no close",
-    "mainline": "B9-R7 self-test done (array X3/X4 FP closed; same-element/same-field args allowed; Vec X3/X4 still reject; borrow 136; tests 1868); gate/CI pending; B9 7/40; no new IR; dynamic index RB4 still FP; R8 next; goal active/armed",
+    "mainline": "B9-R7 closed (91b62647 gate 786.4s/1868 + CI 51975097287 success + backfill): array X3/X4 FP closed; Vec X3/X4 still reject; dynamic index RB4 still FP; no new IR; B9 7/40; IR-78/79/80/81/82 CLOSED_BY_REVIEW; R8 next; goal active/armed",
     "docs_r21_r24": "task-87 1c62c5d4; PAUSED D233; next batch R29 closure/verify/P32 pause note after resume; tutorial unchanged",
     "p33_independent": "task-92 in_progress; P33a R1..P33f R6 reviewed (9376e426); R7-R10 pending; no v56",
     "p33_verify": "task-93 in_progress; B9-R1..R6 verified (R6 bdf438a5); R7-R10 pending; no v56",
@@ -869,7 +869,7 @@
     "rounds_done": 7,
     "rounds_total": 40,
     "current_round": 8,
-    "state": "B9-R7 done (gate pending): array X3/X4 FP closed (array element receiver same-element/same-field args allowed: X3/X4/AR4/AR5/AR9/AR10/AR16; same-field &mut AR3/AR15, X1/X2/X5/X6/X7, Vec X3/X4 still reject; dynamic index RB4 still FP -> R8+); l-mir lower.rs elem_args_same; borrow 136; tests 1868; unreviewed; no new IR; IR-78/79/80/81/82 CLOSED_BY_REVIEW; v55 82/OPEN 7 (P0 3; P2 4; closed 67; P0 44/41); B9 7/40; B8/P32 archived R22-R29; P33=B9 R1-R10 (R1-R6 reviewed/verified; R7-R10 pending)",
+    "state": "B9-R7 closed (gate 786.4s/1868; CI 51975097287 success 4/4; backfill 91b62647): array X3/X4 FP closed (array element receiver same-element/same-field args allowed: X3/X4/AR4/AR5/AR9/AR10/AR16; same-field &mut AR3/AR15, X1/X2/X5/X6/X7, Vec X3/X4 still reject; dynamic index RB4 still FP -> R8+); no new IR; borrow 136; tests 1868; unreviewed; IR-78/79/80/81/82 CLOSED_BY_REVIEW; v55 82/OPEN 7 (P0 3; P2 4; closed 67; P0 44/41); B9 7/40; B8/P32 archived R22-R29; P33=B9 R1-R10 (R1-R6 reviewed/verified; R7 pending; R8-R10 pending)",
     "started_at": "2026-12-26T21:1x+08:00",
     "r1": {
       "commit": "f2b1c0c0",
@@ -941,16 +941,17 @@
       "review": "P33f 9376e426 / verify bdf438a5; IR-82 CLOSED_BY_REVIEW (D246); B7 66 diagnostic change E-BORROW-CONFLICT->E-ASSIGN-IMMUTABLE classification unchanged"
     },
     "r7": {
-      "commit": "pending",
+      "commit": "91b62647",
       "kind": "array X3/X4 FP closed: array element receiver same-element/same-field args allowed (X3/X4/AR4/AR5/AR9/AR10/AR16); Vec X3/X4 still reject; no new IR",
       "fix": "l-mir lower.rs R21 elem_args_same (place_parts/post_index_fields/first_index_base_is_array/arg_same_element); arrays only; &mut target first field after index non-empty and != receiver first field",
       "test": "7 allow + 6 reject; 4 old FP rejects -> allow",
       "borrow": 136,
       "tests": 1868,
-      "gate": "pending",
-      "ci": "pending",
+      "gate": "786.4s/1868/0/6/146+QEMU 8/8; TOTAL 34/0; PASS; docs warn=2; open HEAD 91b62647; no commits during gate",
+      "ci": "91b62647 run 51975097287 success (4/4; ci only)",
       "review": "not independently reviewed",
-      "notes": "X1/X2/X5/X6/X7/AR3/AR15/RB1/RB2/AR17/Vec X3/X4 reject; dynamic index RB4 still FP -> R8+; no new P0 candidate"
+      "notes": "X1/X2/X5/X6/X7/AR3/AR15/RB1/RB2/AR17/Vec X3/X4 reject; dynamic index RB4 still FP -> R8+; no new P0 candidate",
+      "backfill": "same commit (gate+CI close) + later close commit"
     }
   },
   "goal": {

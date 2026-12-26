@@ -1,6 +1,6 @@
 # B9-R7（数组元素接收者「同元素/同字段」实参允许——**array X3/X4 FP 收口**；Vec X3/X4 仍拒；B9 第七轮）——2026-12-27
 
-> **状态**：实现/测试完成；门/CI 回填 §6；**D246：IR-82 → CLOSED_BY_REVIEW [P0]（B9-R6 `0ca19b69`/回填 `25e428a3` 保守收口；verify `bdf438a5`；independent P33f `9376e426`；H1/H2/H3/H5/H11/I6 改拒；I2 R5 已拒更正；array X3/X4 FP→B9-R7+；B7 66 诊断变化分类不变）；v55 82/CLOSED 66/OPEN 7（P0 3：IR-01/02/03；P2 4；closed 67；P0 44/41）；B9-R6 收口 6/40（门 810.9s/1867；CI `51972248274` success；borrow 135）；B9-R7 WIP；P33 R1–R6 复核/verify；R7–R10 待**；**IR-78/IR-79/IR-80/IR-81/IR-82 CLOSED_BY_REVIEW（D227/D230/D239/D243/D246）**；**B9-R7 未 clean/未独立复核（P33 R7–R10 待）**；D178 C+4 冻结/暂不做 C+5；C+3/C+2 未动；R20 HOLD；**D179/D180**；无发布；P0 不 waiver；L2；Gate-L 未过；1.0 未完成。**范围**：`crates/l-mir/src/lower.rs` + `crates/lanc/tests/borrow_soundness.rs`；测试 **1867→1868**；`borrow_soundness` 135→**136**；`checks` 406 不变；诊断码 102。
+> **状态**：实现/测试完成；门/CI 回填 §6；**D246：IR-82 → CLOSED_BY_REVIEW [P0]（B9-R6 `0ca19b69`/回填 `25e428a3` 保守收口；verify `bdf438a5`；independent P33f `9376e426`；H1/H2/H3/H5/H11/I6 改拒；I2 R5 已拒更正；array X3/X4 FP→B9-R7+；B7 66 诊断变化分类不变）；v55 82/CLOSED 66/OPEN 7（P0 3：IR-01/02/03；P2 4；closed 67；P0 44/41）；B9-R6 收口 6/40（门 810.9s/1867；CI `51972248274` success；borrow 135）；B9-R7 WIP；P33 R1–R6 复核/verify；R7–R10 待**；**IR-78/IR-79/IR-80/IR-81/IR-82 CLOSED_BY_REVIEW（D227/D230/D239/D243/D246）**；**B9-R7 未 clean/未独立复核**（P33 R7–R10 待；按批）；D178 C+4 冻结/暂不做 C+5；C+3/C+2 未动；R20 HOLD；**D179/D180**；无发布；P0 不 waiver；L2；Gate-L 未过；1.0 未完成。**范围**：`crates/l-mir/src/lower.rs` + `crates/lanc/tests/borrow_soundness.rs`；测试 **1867→1868**；`borrow_soundness` 135→**136**；`checks` 406 不变；诊断码 102。
 
 ## 1. 背景/缺陷（B9-R7；基线 B9-R6 `0ca19b69`；rustc 1.100.1 对照）
 **array X3/X4（R26–R28 保守 FP；D231 区分：Vec X3/X4 非 FP、array X3/X4 FP）**：`a: [W; 1]`（`W { r: &mut Pair, s: &mut Pair }`）元素字段 `&mut` 接收者 + 实参：
@@ -36,10 +36,11 @@
 - 探针：`%TEMP%\b9r7-probe`（AR1–AR17、RB1–RB5、X3/X4、K1–K7）；rustc 对照 `%TEMP%\b9r7-rust`。
 
 ## 5. 全量门/CI（回填）
-- 全量门（回填）：⏳；CI（回填）：B7 起仅 `ci`（`release.yml` 已停 `56b9f52b`；D121–D138 发布冻结）。
-- **v55 82/OPEN 7（P0 3：IR-01/02/03；P2 4：IR-28/29/35/38）；CLOSED_BY_REVIEW 66；CWL 1；FIXED 4；PARTIAL 4；closed 67；P0 44/41 闭**；**IR-78/IR-79/IR-80/IR-81/IR-82 CLOSED_BY_REVIEW（D227/D230/D239/D243/D246；不重开）**；**array X3/X4 已收口（R7；Vec X3/X4 仍拒；动态下标 RB4 仍 FP→R8+）**；**B8/P32 归档（R22–R29；R30–R31 未跑；P32 终稿 R22–R29；task-90/91 completed）**；**P33 = B9 R1–R10（R1–R6 已复核/verify；R7–R10 待；P33 终稿待；不预判 v56）**；B8 归档 29/40；B7 归档 29/40；**B9 7/40**；**D178** C+4 冻结/暂不做 C+5；C+3/C+2 未动；R20 HOLD；**D179/D180**；无发布；L2。
+- 全量门：**通过：尝试1 `00:25:49–00:38:59`（786.4s ≈13.1min；exit 0；1868 passed / 0 failed / 6 ignored / 146 行；QEMU 8/8 PASS；TOTAL 34 passed / 0 failed；`QUALITY GATE PASSED`；`EVIDENCE COUNTS OK`；docs Step PASS（warn=2）；孤儿 0）**；开跑 HEAD `91b62647`；门期间无新提交（HEAD 保持 `91b62647`）；B9-R7 只跑 CI。
+- CI：**`91b62647` CI run `51975097287` = completed/success（4/4：linux-full、windows-latest、ubuntu-24.04-arm、ubuntu-latest；仅 `ci`）**；release 未触发；**B9-R7 CI/回填完成**；B7 起仅 `ci`（`release.yml` 已停 `56b9f52b`）；无发布；P0 不 waiver；L2。
+- **v55 82/OPEN 7（P0 3：IR-01/02/03；P2 4：IR-28/29/35/38）；CLOSED_BY_REVIEW 66；CWL 1；FIXED 4；PARTIAL 4；closed 67；P0 44/41 闭**；**IR-78/IR-79/IR-80/IR-81/IR-82 CLOSED_BY_REVIEW（D227/D230/D239/D243/D246；不重开）**；**array X3/X4 已收口（R7；Vec X3/X4 仍拒；动态下标 RB4 仍 FP→R8+）**；**B8/P32 归档（R22–R29；R30–R31 未跑；P32 终稿 R22–R29；task-90/91 completed）**；**P33 = B9 R1–R10（R1–R6 已复核/verify；R7–R10 待；P33 终稿待；不预判 v56）**；B8 归档 29/40；B7 归档 29/40；**B9 7/40（`91b62647` 提交/门 786.4s/1868/CI `51975097287` success/回填）**；**D178** C+4 冻结/暂不做 C+5；C+3/C+2 未动；R20 HOLD；**D179/D180**；无发布；L2。
 
 ## 6. 边界（诚实）
 - **array X3/X4 收口（FP→允）**：X3/X4 及同类（AR4/AR5/AR9/AR10/AR16）允；X1/X2/X5/X6/X7、同字段 `&mut`（AR3/AR15，E0499）、RB1/RB2、AR17、**Vec X3/X4** 保持拒；**动态下标 RB4 `a[i].r.b` 仍保守拒（Rust 允；FP→R8+）**；调用实参/块/不同索引个数 → 保守拒（FP 边界）；`&mut` 仅按字段后缀判（rustc `a[_]` 模型）；无新 P0 候选（B9-R7 无新 FN；R7 未登记 IR）。
 - **B7 66 诊断变化（D245/D246 verify；分类不变）**：B9-R6 后 B7 #66 由 `E-BORROW-CONFLICT` 变 `E-ASSIGN-IMMUTABLE`（仍拒；非新 FN/FP）；记录。
-- IR-78/IR-79/IR-80/IR-81/IR-82 保持 CLOSED_BY_REVIEW（不重开）；S7 保持允；R25–R29 保持；B9-R1–R6 回归保持；GAP-03 余项仍 OPEN；**GAP-03/GL-11c/GAP-07/25 仍 OPEN**；**Gate-L NOT PASSED；1.0 未完成**；候选树不含 B9；无发布；P0 不 waiver；L2；**B9-R7 未 clean/未独立复核**。
+- IR-78/IR-79/IR-80/IR-81/IR-82 保持 CLOSED_BY_REVIEW（不重开）；S7 保持允；R25–R29 保持；B9-R1–R6 回归保持；GAP-03 余项仍 OPEN；**GAP-03/GL-11c/GAP-07/25 仍 OPEN**；**Gate-L NOT PASSED；1.0 未完成**；候选树不含 B9；无发布；P0 不 waiver；L2；**B9-R7 未 clean/未独立复核**（`91b62647` 门 786.4s/1868/CI `51975097287` success/回填）。
