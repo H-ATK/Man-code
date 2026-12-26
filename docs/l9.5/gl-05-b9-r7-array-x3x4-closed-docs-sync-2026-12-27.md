@@ -2,6 +2,8 @@
 
 > **D249 更新**：B9-R8 收口（B9 8/40；`e14aa219`；门 773.0s/1869；CI `51977521469` success；borrow 137；verify `1711b54c` 38/38；P33h `a3b1eb37`）；RB4 动态下标 FP 收口；D13 字段读下标→B9-R9+；R7 RB4 探针更正；B9-R9 WIP；见本文件 §3。
 >
+> **D251 更新**：B9-R9 收口（B9 9/40；`9c3a72df`；门 781.0s/1870；CI `51981052868` success；borrow 138；verify `85e8d379` 44/44；P33i `099a12b6`）；字段读下标无关根 G2/G3/G6；D13 更正非 FP；P-261 回退；B9-R10 WIP；见 `gl-05-b9-r9-field-index-d13-docs-sync-2026-12-27.md`；下文本节保留 D248–D249 时点。
+>
 > 角色：并行 AI-1 `docs-delivery`（task-97）｜范围：只 docs（manual/README/HTML 引用、`docs/l9.5/gl-05/06/07*`、`docs/l7/dogfood-*`）；**未改教程/桌面 HTML（Lead 定稿 v0.3.2）、B9-R8+ WIP、verify-b7、C+4/C+3/C+2**；未改设计规范正文/status/核心/CI/C+4 归档；未跑 cargo/check/QEMU/VM；不发布；P0 不 waiver；L2；不代签。触发：D248 `e72069c0`；B9-R7 `91b62647`/回填 `4f240ea0`；verify `44316d4b`；P33g `7b114354`；`b9-r7-array-elem-same-element-args-2026-12-27.md`；B9 台账 `mainline-40-rounds-2026-12-26-b9.md`；Lead task-97。**B9-R8 WIP（不写结果）；R9–R40 待；P33 未收口**：不写 B9 R8+ 结果/v56；提交前报窗口。
 
 ## 1. B9-R7 收口（B9 7/40）/ array X3/X4 FP 收口 / P33g / B9-R8 WIP
