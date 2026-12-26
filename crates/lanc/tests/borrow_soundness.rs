@@ -7382,8 +7382,102 @@ fn array_elem_dynamic_index_args_allowed() {
         "b9r8_dyn_recv_root_rejected",
         &mk("    let i: i64 = 0i64\n    let z: i64 = a[i].r.bump(p.b)\n    return z\n"),
     );
+    // B9-R9 更正：`a[p.a]` 字段读下标读的是被 a 借用的根 p → rustc 类比 E0503；Man 拒与 Rust
+    // 一致（非 FP；D13 分类更正）。原 R8 标签 "conservative" 更正为 borrowed-root reject。
     rej(
-        "b9r8_field_index_conservative_rejected",
+        "b9r9_field_index_borrowed_root_rejected",
         &mk("    let z: i64 = a[p.a].r.bump(a[0].r.b + 1i64)\n    return z\n"),
+    );
+}
+
+// ---------------------------------------------------------------- B9-R9：字段读下标（无关根放行 / 被借用根拒=E0503；D13 更正）；无关根实参仍 FP
+/// B9-R9（B9 第九轮；基线 B9-R8 `7910c7d4`；rustc 1.100.1 对照）：R8 的 `place_parts`/`idx_expr_ok` 只接受
+/// 常量/标量局部/标量运算下标；字段读下标 `a[o.i]`（o 无关）一律保守拒 → G2/G3/G6 为 FP：
+/// G2 `a[o.i].r.bump(a[0].r.b + 1)`、G3 `a[o.i].r.add_mut(&mut *a[0].s)`、G6
+/// `a[0].r.bump(a[o.i].r.b + 1)`、G7 `a[o.i].r.bump(1)`——Rust 均允（`o` 与 `a` 无关）。
+/// 修（`crates/l-mir/src/lower.rs` R21）：`idx_expr_ok` 允许**标量字段读**下标（`index_place_ok` 限
+/// 字段/下标/解引用链 + 安全索引）；字段读**被容器借用的根**（`a[p.a]`/`a[q.a]`）仍被借用检查拒绝
+/// （`无法读取 p.a：它正被 &mut p 借用`；rustc E0503；D13 **非 FP**，R8/D249 分类更正）；
+/// 实参规则保持 R8 保守（仅同容器根/纯标量；`p.b`/`q.b`/`&mut p`/`&mut q`/`p.a` → 拒）。
+/// 保持拒（rustc 拒）：D13 `a[p.a].r.bump(a[0].r.b+1)`、X1s `a[p.a].r.bump(1)`、X2i
+/// `a[q.a].r.bump(1)`、`a[p.a].r.add_mut(&mut *a[0].s)`（被借用根字段读 E0503）；X1/X2/X5/X6/X7；
+/// Vec X1–X7；AR3/AR15 同字段 `&mut`；D13 等。
+/// 剩余保守 FP（rustc 允、Man 仍拒→R10+）：无关根实参 G1 `a[0].r.bump(o.i)`、G4 `v[0].r.bump(o.i)`、
+/// G5 `a[0].r.bump(a[0].r.b + o.i)`、G8b `a[0].r.add_mut(&mut o2)`、G9b `v[0].r.add_mut(&mut o2)`
+/// （R9 曾尝试全部放行，但借用检查无法在数组自动重借用事实下拦住 `p.b`/`&mut p` → X1/X2/X5/X6/X7 变允，
+/// 已回退；无关根实参待真正根解析 R10+）。
+#[test]
+fn field_index_unrelated_root_allowed_borrowed_root_rejected() {
+    let rej = |name: &str, src: &str| {
+        let s = format!("{HEADER}\n{src}");
+        let (ok, err) = check(name, &s);
+        assert!(!ok, "[{name}] 应被拒绝：{err}\n{s}");
+    };
+    let acc = |name: &str, src: &str| {
+        let s = format!("{HEADER}\n{src}");
+        let (ok, err) = check(name, &s);
+        assert!(ok, "[{name}] 不应被拒绝：{err}\n{s}");
+    };
+    let st = "struct P99 {\n    a: i64,\n    b: i64\n}\nimpl P99 {\n    fn bump(&mut self, k: i64) i64 {\n        self.a += k\n        return self.a\n    }\n    fn add_mut(&mut self, o: &mut P99) i64 {\n        self.a += o.a\n        return self.a\n    }\n}\nstruct W99 {\n    r: &mut P99,\n    s: &mut P99\n}\nstruct O99 {\n    i: i64\n}\n";
+    let mk = |body: &str| {
+        format!("{st}fn main() i64 {{\n    let mut p: P99 = P99(1i64, 2i64)\n    let mut q: P99 = P99(3i64, 4i64)\n    let mut r: P99 = P99(5i64, 6i64)\n    let mut s: P99 = P99(7i64, 8i64)\n    let a: [W99; 2] = [W99(&mut p, &mut q), W99(&mut r, &mut s)]\n    let o: O99 = O99(1i64)\n    let mut o2: P99 = P99(9i64, 10i64)\n{body}}}\n")
+    };
+    let mkv = |body: &str| {
+        format!("{st}fn main() i64 {{\n    let mut p: P99 = P99(1i64, 2i64)\n    let mut q: P99 = P99(3i64, 4i64)\n    let mut v: Vec<W99> = vec_new()\n    vec_push(v, W99(&mut p, &mut q))\n    let o: O99 = O99(1i64)\n    let mut o2: P99 = P99(9i64, 10i64)\n{body}}}\n")
+    };
+    // 允：G2；G3；G6；G7
+    acc(
+        "b9r9_field_index_self_read_allowed",
+        &mk("    let z: i64 = a[o.i].r.bump(a[0].r.b + 1i64)\n    return z\n"),
+    );
+    acc(
+        "b9r9_field_index_mut_other_allowed",
+        &mk("    let z: i64 = a[o.i].r.add_mut(&mut *a[0].s)\n    return z\n"),
+    );
+    acc(
+        "b9r9_field_index_arg_allowed",
+        &mk("    let z: i64 = a[0].r.bump(a[o.i].r.b + 1i64)\n    return z\n"),
+    );
+    acc(
+        "b9r9_field_index_scalar_arg_allowed",
+        &mk("    let z: i64 = a[o.i].r.bump(1i64)\n    return z\n"),
+    );
+    // 拒：被借用根字段读（E0503）；X1s/X2i；同场景 &mut
+    rej(
+        "b9r9_d13_borrowed_root_field_index_rejected",
+        &mk("    let z: i64 = a[p.a].r.bump(a[0].r.b + 1i64)\n    return z\n"),
+    );
+    rej(
+        "b9r9_field_index_scalar_borrowed_root_rejected",
+        &mk("    let z: i64 = a[p.a].r.bump(1i64)\n    return z\n"),
+    );
+    rej(
+        "b9r9_field_index_q_borrowed_root_rejected",
+        &mk("    let z: i64 = a[q.a].r.bump(1i64)\n    return z\n"),
+    );
+    rej(
+        "b9r9_field_index_borrowed_mut_rejected",
+        &mk("    let z: i64 = a[p.a].r.add_mut(&mut *a[0].s)\n    return z\n"),
+    );
+    // 剩余保守 FP（rustc 允、Man 拒；R10+）：无关根实参 / 无关根 &mut 实参
+    rej(
+        "b9r9_fp_unrelated_scalar_arg_rejected",
+        &mk("    let z: i64 = a[0].r.bump(o.i)\n    return z\n"),
+    );
+    rej(
+        "b9r9_fp_unrelated_scalar_binary_rejected",
+        &mk("    let z: i64 = a[0].r.bump(a[0].r.b + o.i)\n    return z\n"),
+    );
+    rej(
+        "b9r9_fp_unrelated_mut_arg_rejected",
+        &mk("    let z: i64 = a[0].r.add_mut(&mut o2)\n    return z\n"),
+    );
+    rej(
+        "b9r9_fp_vec_unrelated_scalar_arg_rejected",
+        &mkv("    let z: i64 = v[0].r.bump(o.i)\n    return z\n"),
+    );
+    rej(
+        "b9r9_fp_vec_unrelated_mut_arg_rejected",
+        &mkv("    let z: i64 = v[0].r.add_mut(&mut o2)\n    return z\n"),
     );
 }

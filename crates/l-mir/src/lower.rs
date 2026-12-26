@@ -8832,23 +8832,44 @@ impl<'a> FnBuilder<'a> {
                             // != 接收者首字段；同字段 `&mut *a[0].r` → 拒，rustc E0499；整元素 → 拒）；其它根
                             //（`p.b`/`q.b`/`&mut p`/`&mut q`/`p.a`）→ 拒（X1/X2/X5/X6/X7 保持拒）；不同索引/动态
                             // 下标/调用/块 → 拒（保守 FP）。
-                            // B9-R8：下标表达式安全性——常量/标量局部/标量二元·一元·强转（`a[i]`、
-                            // `a[i+1]`、`a[0]`）；字段读/调用等（`a[p.a]`）保守拒（FP 边界）。
+                            // B9-R8/R9：下标安全——常量/标量局部/标量二元·一元·强转/标量字段读
+                            //（`a[i]`、`a[i+1]`、`a[o.i]`；字段读被容器借用的根（`a[p.a]`/`a[q.a]`）由
+                            // 借用检查拒绝，与 rustc E0503 对齐；调用/块/非标量 → 保守拒）。
+                            fn ty_is_scalar(
+                                ty: Option<l_types::TyId>,
+                                types: &l_types::TypeTable,
+                            ) -> bool {
+                                ty.is_some_and(|t| {
+                                    matches!(
+                                        types.data(t),
+                                        l_types::TyData::Int { .. }
+                                            | l_types::TyData::Float { .. }
+                                            | l_types::TyData::Bool
+                                            | l_types::TyData::Char
+                                    )
+                                })
+                            }
+                            fn index_place_ok(e: &HirExpr, types: &l_types::TypeTable) -> bool {
+                                match &e.kind {
+                                    HirExprKind::Local(_) => true,
+                                    HirExprKind::Field { base, .. } => index_place_ok(base, types),
+                                    HirExprKind::Index { base, index } => {
+                                        index_place_ok(base, types) && idx_expr_ok(index, types)
+                                    }
+                                    HirExprKind::Unary {
+                                        op: UnOp::Deref,
+                                        expr: inner,
+                                    } => index_place_ok(inner, types),
+                                    _ => false,
+                                }
+                            }
                             fn idx_expr_ok(e: &HirExpr, types: &l_types::TypeTable) -> bool {
-                                let scalar = |ty: Option<l_types::TyId>| -> bool {
-                                    ty.is_some_and(|t| {
-                                        matches!(
-                                            types.data(t),
-                                            l_types::TyData::Int { .. }
-                                                | l_types::TyData::Float { .. }
-                                                | l_types::TyData::Bool
-                                                | l_types::TyData::Char
-                                        )
-                                    })
-                                };
                                 match &e.kind {
                                     HirExprKind::Int { .. } | HirExprKind::Const(_) => true,
-                                    HirExprKind::Local(_) => scalar(e.ty),
+                                    HirExprKind::Local(_) => ty_is_scalar(e.ty, types),
+                                    HirExprKind::Field { base, .. } => {
+                                        ty_is_scalar(e.ty, types) && index_place_ok(base, types)
+                                    }
                                     HirExprKind::Binary { lhs, rhs, .. } => {
                                         idx_expr_ok(lhs, types) && idx_expr_ok(rhs, types)
                                     }
@@ -8925,6 +8946,10 @@ impl<'a> FnBuilder<'a> {
                                     _ => false,
                                 }
                             }
+                            // 数组接收者实参（R7–R9 保守）：只读/借用构造仅允许根==接收者根或纯标量；
+                            // `&mut` 同容器按 rustc `a[_]` 字段模型（同字段/整元素拒；不同字段允）；
+                            // 其它根（`p.b`/`q.b`/`&mut p`/`&mut q`/`p.a`/`o.i`）→ 拒（X1/X2/X5/X6/X7
+                            // 保持拒；无关根 `o.i`/`&mut o` 为剩余保守 FP→R10+）。
                             fn arg_same_element(
                                 e: &HirExpr,
                                 root: u32,
@@ -8932,23 +8957,10 @@ impl<'a> FnBuilder<'a> {
                                 rfield: Option<&str>,
                                 types: &l_types::TypeTable,
                             ) -> bool {
-                                let scalar = |ty: Option<l_types::TyId>| -> bool {
-                                    ty.is_some_and(|t| {
-                                        matches!(
-                                            types.data(t),
-                                            l_types::TyData::Int { .. }
-                                                | l_types::TyData::Float { .. }
-                                                | l_types::TyData::Bool
-                                                | l_types::TyData::Char
-                                        )
-                                    })
-                                };
                                 let same_place = |x: &HirExpr| -> Option<Vec<String>> {
                                     let mut i = Vec::new();
                                     let mut f = Vec::new();
                                     let r = place_parts(x, &mut i, &mut f, types)?;
-                                    // 同容器、同样长度的常量索引（同元素或不同元素）；不同元素/不同字段由
-                                    // `&mut` 首字段规则与 Rust 的 `a[_]` 模型对齐（见下）。
                                     if r == root && i.len() == ridx.len() {
                                         Some(f)
                                     } else {
@@ -8961,7 +8973,7 @@ impl<'a> FnBuilder<'a> {
                                     | HirExprKind::Char(_)
                                     | HirExprKind::Bool(_)
                                     | HirExprKind::Const(_) => true,
-                                    HirExprKind::Local(_) => scalar(e.ty),
+                                    HirExprKind::Local(_) => ty_is_scalar(e.ty, types),
                                     HirExprKind::Field { .. } | HirExprKind::Index { .. } => {
                                         same_place(e).is_some()
                                     }
@@ -8972,9 +8984,6 @@ impl<'a> FnBuilder<'a> {
                                         let Some(_) = same_place(target) else {
                                             return false;
                                         };
-                                        // rustc 对 `a[_].r`/`a[_].s` 按**字段后缀**区分：同字段（即使不同下标，
-                                        // `a[0].r` vs `&mut *a[1].r`）→ E0499 拒；不同字段（`&mut *a[0].s` /
-                                        // `&mut *a[1].s`）→ 允；整元素（无字段后缀）→ 保守拒。
                                         let post = post_index_fields(target);
                                         let first = post.first().map(|s| s.as_str());
                                         first.is_some() && first != rfield

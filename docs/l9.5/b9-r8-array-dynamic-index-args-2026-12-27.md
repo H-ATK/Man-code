@@ -5,7 +5,7 @@
 ## 1. 背景/缺陷（B9-R8；基线 B9-R7 `91b62647`；rustc 1.100.1 对照）
 R7 允许数组元素接收者「同元素/同字段」实参，但 `place_parts` 只接受**常量** Index → 动态下标仍保守拒（R7 边界 FP；D248 记 RB4）：
 - **RB4 / D1** `let i = 1; a[0].r.bump(a[i].r.b + 1)`；**D2** `i = 0`；**D3** `a[0].r.add_mut(&mut *a[i].s)`；**D4** `i = 1`；**D6** `a[i].r.bump(a[i].r.b + 1)`；**D8** `a[i].r.bump(a[j].r.b + 1)`；**D9** `a[i].r.add_mut(&mut *a[i].s)`；**D12** `a[i].r.add_mut(&mut *a[i + 1].s)`——Rust 均允（`a[_]` 模型）；旧 Man 拒（"不能把 `&mut` 引用（`a[…].r`）按值复制出来"）。
-- **保持拒（rustc 拒/保守）**：D5 `a[0].r.add_mut(&mut *a[i].r)`、D10 `a[i].r.add_mut(&mut *a[j].r)`（同字段 E0499）；D11 `a[i].r.bump(p.b)`（根 p，E0503）；D13 `a[p.a]` 字段读下标（Man 保守拒；Rust 需 usize 索引，类型层面本不支持；FP 边界）；Vec X3/X4 保持拒（D231）；X1/X2/X5/X6/X7 保持拒。
+- **保持拒（rustc 拒/保守）**：D5 `a[0].r.add_mut(&mut *a[i].r)`、D10 `a[i].r.add_mut(&mut *a[j].r)`（同字段 E0499）；D11 `a[i].r.bump(p.b)`（根 p，E0503）；D13 `a[p.a]` 字段读下标——**B9-R9 更正：非 FP**；Rust 类比 `a[p.a as usize].r.bump(...)` = E0503（读被 a 借用的 p.a）；Man 拒一致；Vec X3/X4 保持拒（D231）；X1/X2/X5/X6/X7 保持拒。
 
 ## 2. 修（`crates/l-mir/src/lower.rs` R21）
 - 新增 `idx_expr_ok`：下标表达式安全——常量/标量局部/标量二元·一元·强转（`a[i]`、`a[i+1]`、`a[0]`）；字段读/调用等保守拒。
