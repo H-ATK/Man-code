@@ -1,6 +1,6 @@
 {
   "stage": "**工作中（D253；goal active/armed 自动续跑 B9 R1–R40）**；**P33=B9 R1–R10 收口归档（10/10 PASS；verify `6a0d9dcd`；independent P33j/终稿 `965e2fb8`；IR-80/81/82 CLOSED；无 B9 遗留 OPEN P0；task-92/93 完成）**；**B9 10/40（R1–R10 收口）；B9-R11 WIP（NLL 死亡借用根 FP→R11+；门/CI/回填待）**；**v55：82/OPEN 7（P0 3：IR-01/02/03；P2 4；closed 67；P0 44/41）**；**P34=B9 R11–R20 启动（task-99/100/101）**；**B8 归档 29/40（P32 归档 R22–R29；task-90/91 完成）**；docs task-101；repair 待命；C+4 冻结/C+5=A；GAP-35 OPEN；无发布/P0 不 waiver/L2；Gate-L NOT PASSED；1.0 未完成",
-  "updated_at": "2026-12-27T02:04:03+08:00",
+  "updated_at": "2026-12-27T02:36:40+08:00",
   "tests": 1873,
   "commit": "c5f02341",
   "release_status": "NO_RELEASED_VERSION（尚无任何已发布版本；当前开发主线=未来 1.0 本体；1.0 = Gate-L + 其余设计清单项（服务器线已删除 D108；其余无排除项；Xtensa Tier3 不入 must；D112 默认应用/白名单入 1.0；自研浏览器为后续新项、非既有清单排除）；1.0 是未来目标版本/内部验收名；Gate-L 未过；发布由用户决定）",
@@ -127,7 +127,7 @@
     "p32_verify": "task-91 completed (P32 B8 R22-R29 archive; verify f1df908c; R29 verify 36/36; R30-R31 not run)",
     "p31_docs": "P31/v45 + P30/v44 + tutorial v0.3.2; docs task-87/84 WIP; wait lock window",
     "repair_portable": "task-88 completed (0a999265+58256df1); independent verify task-89 completed d89db2aa: 157/0, 25/0, 19/0, F2P 58/99, manual 5/5; GAP-35 OPEN (real zip/clean VM/editor/runtime edges unverified); docs next batch sync; no close",
-    "mainline": "B9-R11 self-test done (borrow-holder NLL liveness; F_FN2/F_FN3/dead shared/dead method fixed; live shared borrow/loop-held FP -> R12+; P34=B9 R11-R20 started; borrow 141; tests 1873); gate/CI pending; B9 11/40; no new IR; R12 next; goal active/armed",
+    "mainline": "B9-R11 closed (25d6e991 gate ~807s/1873 + CI 51987157446 success + backfill): dead-borrow holder liveness; F_FN2/F_FN3/dead shared/dead method fixed; live shared borrow/loop-held FP -> R12+; P34=B9 R11-R20 first round; P33 archived 10/10 PASS; B9 11/40; no new IR; R12 next; goal active/armed",
     "docs_r21_r24": "task-87 1c62c5d4; PAUSED D233; next batch R29 closure/verify/P32 pause note after resume; tutorial unchanged",
     "p33_independent": "task-92 completed (P33 B9 R1-R10 reviewed; P33j+final 965e2fb8); P34 task-99 pending (B9 R11-R20)",
     "p33_verify": "task-93 completed (P33 B9 R1-R10 verify; final 6a0d9dcd 10/10 PASS); P34 task-100 pending (B9 R11-R20)",
@@ -871,7 +871,7 @@
     "rounds_done": 11,
     "rounds_total": 40,
     "current_round": 12,
-    "state": "B9-R11 done (gate pending; P34=B9 R11-R20 started; P33 B9 R1-R10 archived 10/10 PASS): borrow-holder NLL approximate liveness (PersistScan; last_use/loop_used; arrays use holder liveness; Vec keeps R10 all-counts) -> F_FN2/F_FN3/dead shared/dead method FP fixed -> allow; live shared borrow FP (let x=&o; ...; x.i) and loop-held holders conservative reject -> R12+; X1/X2/X5/X6/X7/D13/Vec X1-X7/AR3/AR15/owner-alive/for-borrowed/mixed reject; l-mir lower.rs; borrow 141; tests 1873; unreviewed; no new IR; IR-78/79/80/81/82 CLOSED_BY_REVIEW; v55 82/OPEN 7 (P0 3; P2 4; closed 67; P0 44/41); B9 11/40; B8/P32 archived R22-R29",
+    "state": "B9-R11 closed (gate ~807s/1873; CI 51987157446 success 4/4; backfill 25d6e991; P34=B9 R11-R20 first round; P33 B9 R1-R10 archived 10/10 PASS): borrow-holder NLL approximate liveness (PersistScan; last_use/loop_used; arrays holder liveness; Vec keeps R10 all-counts) -> F_FN2/F_FN3/dead shared/dead method FP fixed -> allow; live shared borrow FP (let x=&o; ...; x.i) and loop-held holders conservative reject -> R12+; X1/X2/X5/X6/X7/D13/Vec X1-X7/AR3/AR15/owner-alive/for-borrowed/mixed reject; no new IR; borrow 141; tests 1873; unreviewed; IR-78/79/80/81/82 CLOSED_BY_REVIEW; v55 82/OPEN 7 (P0 3; P2 4; closed 67; P0 44/41); B9 11/40; B8/P32 archived R22-R29",
     "started_at": "2026-12-26T21:1x+08:00",
     "r1": {
       "commit": "f2b1c0c0",
@@ -987,16 +987,17 @@
       "review": "verify 6a0d9dcd R10 44/44; P33 final 10/10 PASS (P33j/965e2fb8); P33 archived; no B9 leftover OPEN P0; R10 no new IR/FN; dead-borrow roots -> R11+"
     },
     "r11": {
-      "commit": "pending",
+      "commit": "25d6e991",
       "kind": "dead-borrow holder liveness: F_FN2/F_FN3/dead shared/dead method FP fixed -> allow; live shared borrow + loop-held holders conservative FP -> R12+; P34 first round; no new IR",
       "fix": "l-mir lower.rs R21 PersistScan (persistent (root,holder) + last_use/loop_used; let/assign holder; method args -> recv root/bare local; free-call args -> current holder/first bare-local container; method recv/temporary ignored; match/closure/asm disabled) + plain_ok array liveness / Vec R10 borrow_all_counts",
       "test": "dead_borrow_holder_liveness_allowed_and_shared_live_fp_boundary (5 allow + 4 reject); R10 four old FP rejects -> allow",
       "borrow": 141,
       "tests": 1873,
-      "gate": "pending",
-      "ci": "pending",
+      "gate": "~807s/1873/0/6/146+QEMU 8/8; TOTAL 34/0; PASS; docs warn=2; evidence OK; open HEAD 25d6e991; no commits during gate; wrapper process lingered after log complete and was job_kill'd (no cargo/rustc/lanc/qemu left)",
+      "ci": "25d6e991 run 51987157446 success (4/4; ci only)",
       "review": "not independently reviewed; P34 R11-R20 review pending",
-      "notes": "X1/X2/X5/X6/X7/D13/Vec X1-X7/AR3/AR15/owner-alive/for-borrowed/mixed reject; R11 Vec regression fixed (mr[0].r.bump(p.b)/Z11); live shared borrow/loop-held FP -> R12+; no new P0"
+      "notes": "X1/X2/X5/X6/X7/D13/Vec X1-X7/AR3/AR15/owner-alive/for-borrowed/mixed reject; R11 Vec regression fixed (mr[0].r.bump(p.b)/Z11); live shared borrow/loop-held FP -> R12+; no new P0",
+      "backfill": "same commit (gate+CI close) + later close commit"
     }
   },
   "goal": {
