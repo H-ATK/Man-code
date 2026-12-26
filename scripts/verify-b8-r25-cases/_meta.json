@@ -1,0 +1,152 @@
+[
+  {
+    "name": "R25_X1_bump_p_b",
+    "round": "R25",
+    "kind": "reject_fix",
+    "role": "X1: v[0].r.bump(p.b) R24 allow -> R25 reject"
+  },
+  {
+    "name": "R25_X2_bump_q_b",
+    "round": "R25",
+    "kind": "reject_fix",
+    "role": "X2: v[0].r.bump(q.b) R24 allow -> R25 reject"
+  },
+  {
+    "name": "R25_X3_bump_self",
+    "round": "R25",
+    "kind": "reject_fix",
+    "role": "X3: v[0].r.bump(v[0].r.b+1) R24 allow -> R25 reject"
+  },
+  {
+    "name": "R25_X4_add_mut_s",
+    "round": "R25",
+    "kind": "reject_fix",
+    "role": "X4: v[0].r.add_mut(&mut *v[0].s) R24 allow -> R25 reject"
+  },
+  {
+    "name": "R25_X5_add_mut_p",
+    "round": "R25",
+    "kind": "reject_fix",
+    "role": "X5: v[0].r.add_mut(&mut p) R24 allow -> R25 reject"
+  },
+  {
+    "name": "R25_X6_add_mut_q",
+    "round": "R25",
+    "kind": "reject_fix",
+    "role": "X6: v[0].r.add_mut(&mut q) R24 allow -> R25 reject"
+  },
+  {
+    "name": "R25_X7_bump_p_a",
+    "round": "R25",
+    "kind": "reject_fix",
+    "role": "X7: v[0].r.bump(p.a) R24 allow -> R25 reject"
+  },
+  {
+    "name": "R25_X8_then_s_kept",
+    "round": "R25",
+    "kind": "reject_kept",
+    "role": "X8: v[0].r.bump(p.b); v[0].s.b reject (R24/R25)"
+  },
+  {
+    "name": "R25_Z1_bump0_allow",
+    "round": "R25",
+    "kind": "allow",
+    "role": "Z1: v[0].r.bump0() allow"
+  },
+  {
+    "name": "R25_Z2_bump0_then_p_b_allow",
+    "round": "R25",
+    "kind": "allow",
+    "role": "Z2: bump0(); let x=p.b allow"
+  },
+  {
+    "name": "R25_Z7_bump0_then_s_allow",
+    "round": "R25",
+    "kind": "allow",
+    "role": "Z7: bump0(); v[0].s.b allow"
+  },
+  {
+    "name": "R25_Z8_bump0_then_p_assign_allow",
+    "round": "R25",
+    "kind": "allow",
+    "role": "Z8: bump0(); p.b=5 allow"
+  },
+  {
+    "name": "R25_Z9_bump0_plus_p_b_allow",
+    "round": "R25",
+    "kind": "allow",
+    "role": "Z9: bump0()+p.b allow"
+  },
+  {
+    "name": "R25_Z10_bump0_plus_q_b_allow",
+    "round": "R25",
+    "kind": "allow",
+    "role": "Z10: bump0()+q.b allow"
+  },
+  {
+    "name": "R25_Z3_bump_const_conservative_fp",
+    "round": "R25",
+    "kind": "reject_fix",
+    "role": "Z3: v[0].r.bump(1) R24 allow -> R25 reject (conservative FP; Rust allow; known cost)"
+  },
+  {
+    "name": "R25_Z4_bump_local_conservative_fp",
+    "round": "R25",
+    "kind": "reject_fix",
+    "role": "Z4: v[0].r.bump(z1) R24 allow -> R25 reject (conservative FP; Rust allow)"
+  },
+  {
+    "name": "R25_Z5_struct_receiver_allow",
+    "round": "R25",
+    "kind": "allow",
+    "role": "Z5: struct w.r.bump(1) allow (R21/R25)"
+  },
+  {
+    "name": "R25_Z6_struct_receiver_orig_kept",
+    "round": "R25",
+    "kind": "reject_kept",
+    "role": "Z6: struct w.r.bump(p.b) reject (R21/R25)"
+  },
+  {
+    "name": "R25_Z11_nested_arg_reject",
+    "round": "R25",
+    "kind": "reject_fix",
+    "role": "Z11: nested vv[0][0].r.bump(p.b) R21-R24 allow (FN) -> R25 reject (Rust E0503)"
+  },
+  {
+    "name": "R25_Z12_nested_bump0_allow",
+    "round": "R25",
+    "kind": "allow",
+    "role": "Z12: nested vv[0][0].r.bump0() allow"
+  },
+  {
+    "name": "R25_W1_loop_read_root_kept",
+    "round": "R25",
+    "kind": "reject_kept",
+    "role": "W1 real read: while w.r.b>0 && i<1 { let x=p.b; i+=1 } reject (Rust E0503; D226)"
+  },
+  {
+    "name": "R25_W2_loop_read_then_s_kept",
+    "round": "R25",
+    "kind": "reject_kept",
+    "role": "W2 real read + after w.r.a: reject (Rust E0503; D226)"
+  },
+  {
+    "name": "R25_B4_loop_read_q_kept",
+    "round": "R25",
+    "kind": "reject_kept",
+    "role": "B4 real read: while w.r.b>0 { let x=q.b } reject (Rust E0503; D226)"
+  },
+  {
+    "name": "R25_D5_read_kept",
+    "round": "R25",
+    "kind": "reject_kept",
+    "role": "D5 real read form: while w.r.b>0 && i<1 { let x=q.b; i+=1 } reject (Rust E0503; D226)"
+  },
+  {
+    "name": "R25_D5_ignore_form",
+    "round": "R25",
+    "kind": "reject_kept",
+    "role": "D5 ignore form: while w.r.b>0 && i<1 { let _=p.b; i+=1 } (R24 report probe; Rust allow; Man reject is conservative FP; not FN)"
+  }
+]

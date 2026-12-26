@@ -1,0 +1,155 @@
+{
+  "R25_X1_bump_p_b": {
+    "rc": 1,
+    "codes": [
+      "E0503"
+    ],
+    "first_error": "error[E0503]: cannot use `p.b` because it was mutably borrowed"
+  },
+  "R25_X2_bump_q_b": {
+    "rc": 1,
+    "codes": [
+      "E0503"
+    ],
+    "first_error": "error[E0503]: cannot use `q.b` because it was mutably borrowed"
+  },
+  "R25_X3_bump_self": {
+    "rc": 1,
+    "codes": [
+      "E0502"
+    ],
+    "first_error": "error[E0502]: cannot borrow `v` as immutable because it is also borrowed as mutable"
+  },
+  "R25_X4_add_mut_s": {
+    "rc": 1,
+    "codes": [
+      "E0499"
+    ],
+    "first_error": "error[E0499]: cannot borrow `v` as mutable more than once at a time"
+  },
+  "R25_X5_add_mut_p": {
+    "rc": 1,
+    "codes": [
+      "E0499"
+    ],
+    "first_error": "error[E0499]: cannot borrow `p` as mutable more than once at a time"
+  },
+  "R25_X6_add_mut_q": {
+    "rc": 1,
+    "codes": [
+      "E0499"
+    ],
+    "first_error": "error[E0499]: cannot borrow `q` as mutable more than once at a time"
+  },
+  "R25_X7_bump_p_a": {
+    "rc": 1,
+    "codes": [
+      "E0503"
+    ],
+    "first_error": "error[E0503]: cannot use `p.a` because it was mutably borrowed"
+  },
+  "R25_X8_then_s": {
+    "rc": 1,
+    "codes": [
+      "E0503"
+    ],
+    "first_error": "error[E0503]: cannot use `p.b` because it was mutably borrowed"
+  },
+  "R25_Z1_bump0": {
+    "rc": 0,
+    "codes": [],
+    "first_error": ""
+  },
+  "R25_Z2_bump0_p_b": {
+    "rc": 0,
+    "codes": [],
+    "first_error": ""
+  },
+  "R25_Z7_bump0_s": {
+    "rc": 0,
+    "codes": [],
+    "first_error": ""
+  },
+  "R25_Z8_bump0_p_assign": {
+    "rc": 0,
+    "codes": [],
+    "first_error": ""
+  },
+  "R25_Z9_bump0_plus_p": {
+    "rc": 0,
+    "codes": [],
+    "first_error": ""
+  },
+  "R25_Z10_bump0_plus_q": {
+    "rc": 0,
+    "codes": [],
+    "first_error": ""
+  },
+  "R25_Z3_bump_const": {
+    "rc": 0,
+    "codes": [],
+    "first_error": ""
+  },
+  "R25_Z4_bump_local": {
+    "rc": 0,
+    "codes": [],
+    "first_error": ""
+  },
+  "R25_Z5_struct_receiver": {
+    "rc": 0,
+    "codes": [],
+    "first_error": ""
+  },
+  "R25_Z6_struct_receiver_orig": {
+    "rc": 1,
+    "codes": [
+      "E0503"
+    ],
+    "first_error": "error[E0503]: cannot use `p.b` because it was mutably borrowed"
+  },
+  "R25_Z11_nested_arg": {
+    "rc": 1,
+    "codes": [
+      "E0503"
+    ],
+    "first_error": "error[E0503]: cannot use `p.b` because it was mutably borrowed"
+  },
+  "R25_Z12_nested_bump0": {
+    "rc": 0,
+    "codes": [],
+    "first_error": ""
+  },
+  "R25_W1_loop_read": {
+    "rc": 1,
+    "codes": [
+      "E0503"
+    ],
+    "first_error": "error[E0503]: cannot use `p.b` because it was mutably borrowed"
+  },
+  "R25_W2_loop_read_then_s": {
+    "rc": 1,
+    "codes": [
+      "E0503"
+    ],
+    "first_error": "error[E0503]: cannot use `p.b` because it was mutably borrowed"
+  },
+  "R25_B4_loop_read_q": {
+    "rc": 1,
+    "codes": [
+      "E0503"
+    ],
+    "first_error": "error[E0503]: cannot use `q.b` because it was mutably borrowed"
+  },
+  "R25_D5_read": {
+    "rc": 1,
+    "codes": [
+      "E0503"
+    ],
+    "first_error": "error[E0503]: cannot use `q.b` because it was mutably borrowed"
+  },
+  "R25_D5_ignore": {
+    "rc": 0,
+    "codes": [],
+    "first_error": ""
+  }
+}
