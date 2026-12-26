@@ -8777,7 +8777,18 @@ impl<'a> FnBuilder<'a> {
                     );
                     if recv_is_mut_ref {
                         if let Some(mut place) = self.try_place(recv) {
-                            if !place.projections.is_empty() {
+                            // B8-R25/IR-78（P0 保守收口）：接收者经 **Vec 元素里的 `&mut` 引用字段**
+                            //（`v[0].r.bump(p.b)`；投影含 Vec 内部 `Field "ptr"`）且方法**有实参**时——R21
+                            // 自动重借用只把重借用事实挂在容器 v（root=v 路径 [ptr,Deref,Index,r,Deref]），
+                            // 未解析到元素引用根 p/q，实参读/借原根（X1–X7）会漏检（rustc E0503/E0502/E0499）；
+                            // 这里保守**不自动重借用** → 回落 `copy v[0].r` → check_mut_ref_copy_out 拒绝
+                            // （消 FN；代价：`v[0].r.bump(1)` 等有实参的合法调用暂 FP，记入报告/P-248；零实参
+                            // `v[0].r.bump0()` 仍自动重借用允许——无实参无根冲突）。结构体字段 `w.r.bump(..)`
+                            // 不受影响（R21 保持）；真正修复（自动重借用解析到根 p/q 并按 v 被借/根读判冲突）待后续。
+                            let crosses_vec = place.projections.iter().any(
+                                |p| matches!(p, Projection::Field { name, .. } if name == "ptr"),
+                            );
+                            if !place.projections.is_empty() && !(crosses_vec && !args.is_empty()) {
                                 place.projections.push(Projection::Deref { ty: self_ty });
                                 let tmp = self.new_live_temp(recv_ty);
                                 self.stmt_dead.push(tmp);

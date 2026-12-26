@@ -37,8 +37,8 @@ let x: i64 = v[0].r.b + p.b    // V1：旧拒（无法读取 p.b：它正被 &mu
 - 影响/处理：**R21 已随 P31 复核通过**（P31 未覆盖 Vec 元素接收者；P31 覆盖缺口记录）；**D224 已登记 IR-78 [P0] OPEN；R25 预期修**；**R24 不自行关闭、不改变 P31/v45/v46**；修复方向（供后续）：R21 自动重借用事实解析走 Vec 元素字段→根 p/q（并按 R5 元素事实映射 r→p、s→q），同时保留 v 被可变借/根读冲突（X2–X6）；或对未解析的 Vec 元素接收者保守拒绝（消 FN、留 FP）。
 - 复现：`%TEMP%\b8r24-probe\X1..X8`（rustc 对照 `%TEMP%\b8r24-rust\full_x*.rs`）；探针/截图不入库。
 
-## 4. 残留（R25 候选；未在本轮通过）
-**循环条件经字段 `&mut` 引用读后循环体读根**（W1 `while w.r.b>0 && i<1 { let x=p.b; i+=1 }`；W2 同 + 后 `w.r.a`；B4 `while w.r.b>0 { let x=q.b }`；D5；rustc 允、Man 仍拒；写体 B5/W1b 仍拒、根在前 W3 仍拒、循环后先读根再 `w.r.a` W9 仍拒、z2 仍拒）——循环 NLL 读语义复杂，本轮不改；候选 R25。
+## 4. 残留/更正（D226：W1/W2/B4/D5 **非 FP**；`let _ = p.b` 探针误差）
+**D226 更正（2026-12-26 18:5x；P32c + verify `06c64e2c`）**：W1 `while w.r.b>0 && i<1 { let x=p.b; i+=1 }`、W2 `...; let y=w.r.a`、B4 `while w.r.b>0 { let x=q.b }`、D5 的**真实读** rustc 报 **E0503 拒**（`cannot use p.b because it was mutably borrowed`）；R24 原探针 `let _ = p.b` 不构成读 → 误得“rustc 允”。Man 拒与 rustc 一致，**不是 FP**；**R25 不改允**（改允会引入新 FN）；写体 B5/W1b 仍拒、根在前 W3 仍拒、循环后先读根再 `w.r.a` W9 仍拒、z2 仍拒（一致）。残留 FP 候选：Vec 元素接收者带实参保守拒（Z3/Z4；R25 代价，见 R25 报告）。
 
 ## 5. 行为（FP 修复实测；rustc 1.100.1 对照）
 | 用例 | B8-R23 | B8-R24 | rustc |
@@ -47,12 +47,12 @@ let x: i64 = v[0].r.b + p.b    // V1：旧拒（无法读取 p.b：它正被 &mu
 | V4 `...; v[0].s.b`；V8 `p.b+v[0].r.b`；V10；V12；Y6 | 拒 | 拒（保持） | E0503 |
 | V3 `v[0].r.b+v[0].s.b`；V9 `v[0].r.b+v[0].r.a`；V17 `v[0].r.b+v[1].r.b` | 允 | 允（确认） | 允 |
 | X1–X7 Vec 接收者（见 §3） | 允（FN） | 允（**FN 候选 IR-78**） | 拒 |
-| W1/W2/B4/D5 循环体读根 | 拒 | 拒（**残留候选 R25**） | 允 |
+| W1/W2/B4/D5 循环体读根 | 拒 | 拒（**D226 更正：rustc E0503 拒；非 FP**） | E0503 拒 |
 | R-12 对照 11 用例 | 11/11 | **11/11**（`r12-b8r24.json`；sha `4483DFBD…`） | — |
 | 示例 19 | 正确 | 正确（`r16=6,5 r17=6,5,7 r18=7,5,1 r19=6,5,4 r19b=5,1`） | — |
 
 ## 6. 测试
-- 新增 `vec_elem_ref_field_read_allowed`（**6 允 + 5 拒**）：V1/V2/V6/V7/V18/Y1 允；V4/V8/V10/V12/Y6 拒；IR-78 候选与 R25 残留不在测试中断言为允（避免固化 FN/FP）。
+- 新增 `vec_elem_ref_field_read_allowed`（**6 允 + 5 拒**）：V1/V2/V6/V7/V18/Y1 允；V4/V8/V10/V12/Y6 拒；IR-78 候选不在测试中断言为允（避免固化 FN）；W1/W2/B4/D5 经 D226 更正为 Rust 拒（非 FP），R25 不改。
 - `borrow_soundness` 122→**123**；总测试 1854→**1855**（1859/6/1853/1855）；`checks` 406 不变；bins 129；诊断码 102。
 - 回归：`borrow_soundness` 123/123；`nll` 2/2；`l-mir` 53/0；`checks` 406/0/1；17 套件全绿；R-12 11/11；示例 19 正确；`clippy --all-targets -- -D warnings` 通过；`evidence -CheckOnly` OK（B2 123/checks 406）。
 - 探针：`%TEMP%\b8r24-probe`（V1–V18、Y1–Y6、X1–X8、K6*、W*、B*、D*、M1）；rustc 对照 `%TEMP%\b8r24-rust`。
@@ -63,4 +63,4 @@ let x: i64 = v[0].r.b + p.b    // V1：旧拒（无法读取 p.b：它正被 &mu
 - **D224：IR-78 [P0] OPEN（R24 发现；R21–R24 Vec 元素接收者 FN；R25 预期修；P31 覆盖缺口记录）；v46 78/OPEN 8（P0 4：IR-01/02/03/78；P2 4：IR-28/29/35/38）；CLOSED_BY_REVIEW 61；CWL 1；FIXED 4；PARTIAL 4；closed 62；P0 40/36 闭**；**IR-63..67 CLOSED_BY_REVIEW（P29 `bfd6d234`；D214）；IR-68..72 CLOSED_BY_REVIEW（P30 `1286739c`/verify `ed765d6a`；D220）；IR-73..77 CLOSED_BY_REVIEW（P31 `39d51f37`/verify `8af31022`；D221）**；**P31 已收口；P32 = B8 R22–R31（R22 起；P32a R22 verify 通过 `92ab3b70`；P32b R23 复核通过 `07effaad`；R24 待；不预判 v47）**；B7 归档 29/40；**D178** C+4 冻结/暂不做 C+5；B7-R1..R29/B8-R1..R24 不进 C+4；C+3/C+2 未动；R20 HOLD；**D179/D180**；无发布；L2。
 
 ## 8. 边界（诚实）
-- B8-R24 只把「Vec 元素字段引用读」纳入 `ref_field_strip_prefix`（二元/调用实参/聚合字段；含普通字段读 Y1）；w/v 后续仍用保守不剥离（V4/V10/Y6）；根在前仍拒（V8/V12）；跨分支保守；R21 Vec 接收者 FN 候选 **IR-78 未修**（§3，报 Lead/P32）；循环体读根残留 **候选 R25 未修**（§4）；R21 结构体字段接收者（M1 拒/M2 允）保持；R22/R23 结构体字段保持；R19/R20/R13–R18/R8–R12 保持；GAP-03 余项仍 OPEN；**GAP-03/GL-11c/GAP-07/25 仍 OPEN**；**Gate-L NOT PASSED；1.0 未完成**；候选树不含 B8；无发布；P0 不 waiver；L2；**B8-R24 未 clean/未独立复核**。
+- B8-R24 只把「Vec 元素字段引用读」纳入 `ref_field_strip_prefix`（二元/调用实参/聚合字段；含普通字段读 Y1）；w/v 后续仍用保守不剥离（V4/V10/Y6）；根在前仍拒（V8/V12）；跨分支保守；R21 Vec 接收者 FN 候选 **IR-78 未修**（§3，报 Lead/P32）；W1/W2/B4/D5 **D226 更正为 Rust E0503 拒、非 FP（不改允）**（§4）；R21 结构体字段接收者（M1 拒/M2 允）保持；R22/R23 结构体字段保持；R19/R20/R13–R18/R8–R12 保持；GAP-03 余项仍 OPEN；**GAP-03/GL-11c/GAP-07/25 仍 OPEN**；**Gate-L NOT PASSED；1.0 未完成**；候选树不含 B8；无发布；P0 不 waiver；L2；**B8-R24 未 clean/未独立复核**。
