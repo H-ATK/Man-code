@@ -1,0 +1,590 @@
+{
+  "schema": "man-verify-b7-r24-r29-ir68-72-repro-final/v1",
+  "at": "2026-12-26T16:24:41+0800",
+  "task": "task-83 (verify-release; P30 D215; scope per Lead = B7 R24-R29; D216 pause after unit)",
+  "status": "P30 independent review passed (IR-68..72 candidates valid; not closed; v43 unchanged 67/OPEN 7; no v44); verify independent reproduction: matrix 1116/1116; R-12 11/11; B7 54/54; old 55/55; Rust 31=20 reject+11 allow; borrow 94-99/total 1826-1831; gates/CI/backfill/scope verified; R30-R40 not run; B8 R21 WIP untouched (B8 20/40; R20 cb156138); paused after unit per D216",
+  "builds": {
+    "R23": {
+      "path": "C:\\tmp\\ir67-R23-target\\debug\\lanc.exe",
+      "sha256": "080cdfb81493d20ff021dbbab55ce810eb8e3780c28192c0f51273599fe28b08",
+      "bytes": 8148480
+    },
+    "R24": {
+      "path": "C:\\tmp\\ir68-R24-target\\debug\\lanc.exe",
+      "sha256": "d5a2094437264b0d9edf5d9a2f6cd95017997922e28ce766c7d7af8cb76c1320",
+      "bytes": 8148992
+    },
+    "R25": {
+      "path": "C:\\tmp\\ir68-R25-target\\debug\\lanc.exe",
+      "sha256": "e55e12e75e8781523d6c72d44dd2fa6a1793ff23ac5396b333602ed42f1b0c31",
+      "bytes": 8156160
+    },
+    "R26": {
+      "path": "C:\\tmp\\ir68-R26-target\\debug\\lanc.exe",
+      "sha256": "42e26633f13dbc3a410eb83d333bed21d42cfbdc0186dfe917b8d584b9e70a8d",
+      "bytes": 8159232
+    },
+    "R27": {
+      "path": "C:\\tmp\\ir68-R27-target\\debug\\lanc.exe",
+      "sha256": "65112499e7881814b225e09ef8f199cbd98b5f56773c12fb805a38e4e7bc8722",
+      "bytes": 8173568
+    },
+    "R28": {
+      "path": "C:\\tmp\\ir68-R28-target\\debug\\lanc.exe",
+      "sha256": "2a3b1cfb18e128aeae36d52fea14ca062a108ced203d28fa0c7b5a3abbe602df",
+      "bytes": 8196096
+    },
+    "R29": {
+      "path": "C:\\tmp\\ir68-R29-target\\debug\\lanc.exe",
+      "sha256": "aa9bfdc5a820e5aec158c38accd24644bb4f2d950348dd5243083a6f83f2d345",
+      "bytes": 8201728
+    }
+  },
+  "cases": {
+    "new": 66,
+    "sets": {
+      "IR68": 10,
+      "IR69": 7,
+      "IR70": 8,
+      "IR71": 11,
+      "IR72": 14,
+      "R29": 16
+    },
+    "dir": "scripts/verify-b7-r24-r29-cases",
+    "old55": "scripts/verify-b7-r19-ir63-cases + r20-ir64 + r21-ir65 + r22-ir66 + r23-ir67",
+    "b7_54": "scripts/verify-b7-ir48-62-cases",
+    "rust": "scripts/verify-b7-r24-r29-rust-cases (31)"
+  },
+  "matrix": {
+    "checks_passed": 1116,
+    "checks_total": 1116,
+    "summary": {
+      "new": "462/462",
+      "old55": "330/330",
+      "b7_54": "324/324"
+    },
+    "violations": [],
+    "note": "new 66 cases x R23-R29 = 462; old 55 probes (IR-63..67) x R24-R29 = 330 (R23 baseline from prior raw); B7 54 probes x R24-R29 = 324; total 1116/1116",
+    "raw": "docs/l9.5/verify-b7-r24-r29-matrix-raw.json"
+  },
+  "rounds": [
+    {
+      "round": "R24",
+      "commit": "b5a4e039",
+      "ir": "IR-68",
+      "kind": "new P0 candidate",
+      "fix": "S6/S6c/S6d/S3b R23 allow->R24 reject (4 new FN); S2b residual FN (R25)",
+      "test": "4+4",
+      "borrow": 94,
+      "total": 1826,
+      "gate_s": 982.7,
+      "gate_window": "18:37:52-18:54:20",
+      "gate_warn": 2,
+      "ci": 51773760666,
+      "backfill": "ecf36a01",
+      "crates": "check.rs+borrow_soundness 2 files +98/-3",
+      "crates_files": [
+        "crates/l-borrow/src/check.rs",
+        "crates/lanc/tests/borrow_soundness.rs"
+      ],
+      "backfill_files": 8,
+      "backfill_crates": 0
+    },
+    {
+      "round": "R25",
+      "commit": "d8245cf9",
+      "ir": "IR-69",
+      "kind": "new P0 candidate",
+      "fix": "Q1/Q2/Q7 R24 allow->R25 reject (3 new FN; R24 residual S2b fixed); Q11 kept reject",
+      "test": "4+4",
+      "borrow": 95,
+      "total": 1827,
+      "gate_s": 819.1,
+      "gate_window": "19:18:32-19:32:11",
+      "gate_warn": 1,
+      "ci": 51778422827,
+      "backfill": "599c05a4",
+      "crates": "check.rs+borrow_soundness 2 files +114/-1",
+      "crates_files": [
+        "crates/l-borrow/src/check.rs",
+        "crates/lanc/tests/borrow_soundness.rs"
+      ],
+      "backfill_files": 8,
+      "backfill_crates": 0
+    },
+    {
+      "round": "R26",
+      "commit": "f2c2bc48",
+      "ir": "IR-70",
+      "kind": "new P0 candidate",
+      "fix": "C1/C3 R25 allow->R26 reject (2 new FN); C4/B3 kept reject",
+      "test": "4+4",
+      "borrow": 96,
+      "total": 1828,
+      "gate_s": 865.8,
+      "gate_window": "19:54:01-20:08:32",
+      "gate_warn": 2,
+      "ci": 51782728167,
+      "backfill": "7a6c7436",
+      "crates": "check.rs+borrow_soundness 2 files +132/-0",
+      "crates_files": [
+        "crates/l-borrow/src/check.rs",
+        "crates/lanc/tests/borrow_soundness.rs"
+      ],
+      "backfill_files": 8,
+      "backfill_crates": 0
+    },
+    {
+      "round": "R27",
+      "commit": "3ac30fc1",
+      "ir": "IR-71",
+      "kind": "new P0 candidate",
+      "fix": "G1/G3/G5/G6/G7/G8 R26 allow->R27 reject (new FN 4 per P30; our 6 probes); G2 kept; H6 R27 conservative reject",
+      "test": "4+4",
+      "borrow": 97,
+      "total": 1829,
+      "gate_s": 974.5,
+      "gate_window": "20:40:11-20:56:30",
+      "gate_warn": 1,
+      "ci": 51788558705,
+      "backfill": "ca367533",
+      "crates": "check.rs+borrow_soundness 2 files +194/-3",
+      "crates_files": [
+        "crates/l-borrow/src/check.rs",
+        "crates/lanc/tests/borrow_soundness.rs"
+      ],
+      "backfill_files": 8,
+      "backfill_crates": 0
+    },
+    {
+      "round": "R28",
+      "commit": "16162997",
+      "ir": "IR-72",
+      "kind": "new P0 candidate",
+      "fix": "N1/N17/N18 R27 allow->R28 reject; N2/N14 R24-R27 allow->R28 reject (R23 reject->R24-R27 allow window); N6b/N7b kept; 4 allow",
+      "test": "4+4",
+      "borrow": 98,
+      "total": 1830,
+      "gate_s": 939.2,
+      "gate_window": "21:26:12-21:41:57",
+      "gate_warn": 2,
+      "ci": 51794124338,
+      "backfill": "5e81e9d2",
+      "crates": "check.rs+borrow_soundness 2 files +212/-4",
+      "crates_files": [
+        "crates/l-borrow/src/check.rs",
+        "crates/lanc/tests/borrow_soundness.rs"
+      ],
+      "backfill_files": 8,
+      "backfill_crates": 0
+    },
+    {
+      "round": "R29",
+      "commit": "8275d8d7",
+      "ir": "R27/IR-71 approximation FP fix (no new IR)",
+      "kind": "FP fix",
+      "fix": "P1/P3/P9/P13/P15 R27/R28 reject->R29 allow; P2/P4/P5/P11/P14 R27+ reject; P12 allow; R1/P16 residual FN (R23-R29 allow; B8-R1 fixed)",
+      "test": "4+4",
+      "borrow": 99,
+      "total": 1831,
+      "gate_s": 906.3,
+      "gate_window": "22:07:36-22:22:46",
+      "gate_warn": 2,
+      "ci": 51799130362,
+      "backfill": "2acacf4b",
+      "crates": "check.rs+borrow_soundness 2 files +139/-20",
+      "crates_files": [
+        "crates/l-borrow/src/check.rs",
+        "crates/lanc/tests/borrow_soundness.rs"
+      ],
+      "backfill_files": 8,
+      "backfill_crates": 0
+    }
+  ],
+  "findings_and_corrections": [
+    "R24-IR-68: S6/S6c/S6d/S3b R23 allow -> R24 reject; S2b residual FN R23/R24 allow -> R25 reject; S6f/S2c kept reject; S6b/S6g/S4 allow.",
+    "R25-IR-69: Q1/Q2/Q7 R24 allow -> R25 reject (S2b fixed); Q11 R23 allow -> R24+ reject (our form; R24 S3b fix); Q6/Q9/Q13 allow.",
+    "R26-IR-70: C1/C3 R25 allow -> R26 reject; C4/B3 kept reject; A2/C7/D1/D2 allow.",
+    "R27-IR-71: G1/G3/G5/G6/G7/G8 R26 allow -> R27 reject; G2 kept reject; G4/sh/read2/H9 allow; H6 array-elements: R23-R26 allow -> R27+ reject (R27 doc calls it existing conservative; actual first reject R27; Rust E0499 also rejects; doc \"rustc allow\" inaccurate).",
+    "R28-IR-72: N1/N17/N18 R27 allow -> R28 reject; N2/N14: R23 reject, R24-R27 allow (loosening window relative R23), R28+ reject; N13 reject all; N5/N8/N9/N12 allow; N6/N7 form-sensitive: N6b (shared read + write root) and N7b (write root while closure live) reject R23-R29; N6/N7 alternate forms (unused shared; direct capture write then call then write) allow R23-R29 = Rust-correct; P30 kept-reject forms align N6b/N7b; no FN claim.",
+    "R29 FP fix: P1/P3/P9/P13/P15 R27/R28 reject -> R29 allow; P2/P4/P5/P11/P14 R27+ reject; P12 allow; R23-R26 allow (indirect not checked).",
+    "R29 residual R1/P16 (&mut ref-param call alias): allow R23-R29 (not R29-introduced); Rust E0499; B8-R1 fixed (IR-73 candidate; B8 scope; non-P30).",
+    "R24 backfill: actual separate docs-only commit ecf36a01 (8 files; 0 crates); R25-R29 backfills 599c05a4/7a6c7436/ca367533/5e81e9d2/2acacf4b docs-only; P30 \"R24 backfill in fix\" should read separate ecf36a01.",
+    "Rust nuances: H6 E0499 (doc \"rustc allow\" inaccurate); H9 E0503 (Man allow); N5 allow; N6b E0502; N7b E0506; N13 E0524; R1/P16 E0499 (Man allows residual; B8-R1 fixes)."
+  ],
+  "rust": {
+    "total": 31,
+    "reject": 20,
+    "allow": 11,
+    "cases": {
+      "R24_S6_struct_move_root_write.rs": {
+        "rc": 1,
+        "codes": [
+          "E0506"
+        ],
+        "first": "error[E0506]: cannot assign to `z1` because it is borrowed"
+      },
+      "R24_S6d_tuple_root_write.rs": {
+        "rc": 1,
+        "codes": [
+          "E0506"
+        ],
+        "first": "error[E0506]: cannot assign to `z1` because it is borrowed"
+      },
+      "R24_S3b_nested_wrv_push_while_q.rs": {
+        "rc": 1,
+        "codes": [
+          "E0499"
+        ],
+        "first": "error[E0499]: cannot borrow `w.v` as mutable more than once at a time"
+      },
+      "R24_S6g_write_then_root_allow.rs": {
+        "rc": 0,
+        "codes": [],
+        "first": ""
+      },
+      "R25_Q1_vecget_sibling_root_write.rs": {
+        "rc": 1,
+        "codes": [
+          "E0506"
+        ],
+        "first": "error[E0506]: cannot assign to `z1` because it is borrowed"
+      },
+      "R25_Q6_q_then_root_allow.rs": {
+        "rc": 0,
+        "codes": [],
+        "first": ""
+      },
+      "R26_C1_vec_of_vec_push.rs": {
+        "rc": 1,
+        "codes": [
+          "E0506"
+        ],
+        "first": "error[E0506]: cannot assign to `z1` because it is borrowed"
+      },
+      "R26_C3_vec_of_wrv_push.rs": {
+        "rc": 1,
+        "codes": [
+          "E0506"
+        ],
+        "first": "error[E0506]: cannot assign to `z1` because it is borrowed"
+      },
+      "R26_A2_p_unused_allow.rs": {
+        "rc": 0,
+        "codes": [],
+        "first": ""
+      },
+      "R26_C4_vec_wr_push.rs": {
+        "rc": 1,
+        "codes": [
+          "E0506"
+        ],
+        "first": "error[E0506]: cannot assign to `z1` because it is borrowed"
+      },
+      "R27_G1_two_same_root.rs": {
+        "rc": 1,
+        "codes": [
+          "E0499"
+        ],
+        "first": "error[E0499]: cannot borrow `z1` as mutable more than once at a time"
+      },
+      "R27_G5_mut_and_read.rs": {
+        "rc": 1,
+        "codes": [
+          "E0503"
+        ],
+        "first": "error[E0503]: cannot use `z1` because it was mutably borrowed"
+      },
+      "R27_G4_two_distinct_allow.rs": {
+        "rc": 0,
+        "codes": [],
+        "first": ""
+      },
+      "R27_read2_shared_reborrow_allow.rs": {
+        "rc": 0,
+        "codes": [],
+        "first": ""
+      },
+      "R27_H6_array_elems_rust_allow.rs": {
+        "rc": 1,
+        "codes": [
+          "E0499"
+        ],
+        "first": "error[E0499]: cannot borrow `a[_]` as mutable more than once at a time"
+      },
+      "R27_H9_array_elem_read_rust_reject.rs": {
+        "rc": 1,
+        "codes": [
+          "E0503"
+        ],
+        "first": "error[E0503]: cannot use `a[_]` because it was mutably borrowed"
+      },
+      "R28_N1_closure_write_before_call.rs": {
+        "rc": 1,
+        "codes": [
+          "E0506"
+        ],
+        "first": "error[E0506]: cannot assign to `z1` because it is borrowed"
+      },
+      "R28_N2_env_two_mut_same_root.rs": {
+        "rc": 1,
+        "codes": [
+          "E0499"
+        ],
+        "first": "error[E0499]: cannot borrow `z1` as mutable more than once at a time"
+      },
+      "R28_N5_closure_unused_allow.rs": {
+        "rc": 0,
+        "codes": [],
+        "first": ""
+      },
+      "R28_N6b_shared_read_write_kept.rs": {
+        "rc": 1,
+        "codes": [
+          "E0502"
+        ],
+        "first": "error[E0502]: cannot borrow `z1` as mutable because it is also borrowed as immutable"
+      },
+      "R28_N7b_direct_capture_write_kept.rs": {
+        "rc": 1,
+        "codes": [
+          "E0506"
+        ],
+        "first": "error[E0506]: cannot assign to `z1` because it is borrowed"
+      },
+      "R28_N8_direct_capture_call_then_write_allow.rs": {
+        "rc": 0,
+        "codes": [],
+        "first": ""
+      },
+      "R28_N13_two_closures_same_mut.rs": {
+        "rc": 1,
+        "codes": [
+          "E0524"
+        ],
+        "first": "error[E0524]: two closures require unique access to `*r` at the same time"
+      },
+      "R29_P1_fnptr_shared_twice_allow.rs": {
+        "rc": 0,
+        "codes": [],
+        "first": ""
+      },
+      "R29_P3_closure_shared_twice_allow.rs": {
+        "rc": 0,
+        "codes": [],
+        "first": ""
+      },
+      "R29_P2_fnptr_mut_same_root.rs": {
+        "rc": 1,
+        "codes": [
+          "E0499"
+        ],
+        "first": "error[E0499]: cannot borrow `z1` as mutable more than once at a time"
+      },
+      "R29_P5_fnptr_mut_read.rs": {
+        "rc": 1,
+        "codes": [
+          "E0503"
+        ],
+        "first": "error[E0503]: cannot use `z1` because it was mutably borrowed"
+      },
+      "R29_P15_apply_sh_allow.rs": {
+        "rc": 0,
+        "codes": [],
+        "first": ""
+      },
+      "R29_P12_shared_closure_twice_allow.rs": {
+        "rc": 0,
+        "codes": [],
+        "first": ""
+      },
+      "R29_R1_ref_param_alias_rust_reject.rs": {
+        "rc": 1,
+        "codes": [
+          "E0499"
+        ],
+        "first": "error[E0499]: cannot borrow `*a` as mutable more than once at a time"
+      },
+      "R29_P16_apply_mut_rust_reject.rs": {
+        "rc": 1,
+        "codes": [
+          "E0499"
+        ],
+        "first": "error[E0499]: cannot borrow `*a` as mutable more than once at a time"
+      }
+    },
+    "note": "31 cases: 20 reject/11 allow; codes as listed; H6 Rust E0499; H9 E0503; R1/P16 E0499 (Man residual allow; B8-R1); N6b E0502; N7b E0506; N13 E0524; N5 allow."
+  },
+  "regressions": {
+    "r12": {
+      "R24": {
+        "fn_unsound_accept": 0,
+        "total": 11,
+        "all_correct": true,
+        "mismatch": 0,
+        "correct": 11,
+        "fp_false_reject": 0
+      },
+      "R25": {
+        "fn_unsound_accept": 0,
+        "total": 11,
+        "all_correct": true,
+        "mismatch": 0,
+        "correct": 11,
+        "fp_false_reject": 0
+      },
+      "R26": {
+        "fn_unsound_accept": 0,
+        "total": 11,
+        "all_correct": true,
+        "mismatch": 0,
+        "correct": 11,
+        "fp_false_reject": 0
+      },
+      "R27": {
+        "fn_unsound_accept": 0,
+        "total": 11,
+        "all_correct": true,
+        "mismatch": 0,
+        "correct": 11,
+        "fp_false_reject": 0
+      },
+      "R28": {
+        "fn_unsound_accept": 0,
+        "total": 11,
+        "all_correct": true,
+        "mismatch": 0,
+        "correct": 11,
+        "fp_false_reject": 0
+      },
+      "R29": {
+        "fn_unsound_accept": 0,
+        "total": 11,
+        "all_correct": true,
+        "mismatch": 0,
+        "correct": 11,
+        "fp_false_reject": 0
+      }
+    },
+    "r23_r28_on_r29": {
+      "r23_ir43": {
+        "keys": [
+          "schema",
+          "at",
+          "task",
+          "source",
+          "lanc_path",
+          "lanc_sha256"
+        ]
+      },
+      "r24_r26": {
+        "keys": [
+          "schema",
+          "at",
+          "task",
+          "ir_status",
+          "cases_dir",
+          "cases_sha256"
+        ]
+      },
+      "r27": {
+        "keys": [
+          "schema",
+          "at",
+          "task",
+          "ir_status",
+          "cases_dir",
+          "cases_sha256"
+        ]
+      },
+      "r28": {
+        "keys": [
+          "schema",
+          "at",
+          "task",
+          "ir_status",
+          "cases_dir",
+          "cases_sha256"
+        ]
+      }
+    },
+    "b7_54": "54/54 on R24-R29",
+    "old55": "55/55 on R24-R29",
+    "tests": {
+      "R24": "94/94 (20.49s)",
+      "R25": "95/95 (19.74s)",
+      "R26": "96/96 (20.33s)",
+      "R27": "97/97 (19.28s)",
+      "R28": "98/98 (20.07s)",
+      "R29": "99/99 (20.79s)"
+    },
+    "note": "R-12 11/11 all R24-R29; R23-R28 regression scripts on R29 pass; B7 54 and old 55 probes 0 diff R24-R29; borrow tests 94-99 rerun; total 1826-1831"
+  },
+  "gate_ci_backfill_scope": {
+    "gates": "R24 982.7s/1826, R25 819.1s/1827, R26 865.8s/1828, R27 974.5s/1829, R28 939.2s/1830, R29 906.3s/1831; all 0 failed/6 ignored/146 lines/QEMU 8/8/TOTAL 34/0/PASSED/evidence OK; docs Step warn 2/1/2/1/2/2; verify did not rerun gates",
+    "ci": "R24 51773760666, R25 51778422827, R26 51782728167, R27 51788558705, R28 51794124338, R29 51799130362 all completed/success (4 jobs; API verified; jobs R24/R29 4/4; only ci; release not triggered; releases=[])",
+    "backfills": "R24 ecf36a01, R25 599c05a4, R26 7a6c7436, R27 ca367533, R28 5e81e9d2, R29 2acacf4b; all docs-only 8 files/0 crates; CI run in msg",
+    "scope": "each fix only crates/l-borrow/src/check.rs + crates/lanc/tests/borrow_soundness.rs; stats R24 +98/-3, R25 +114/-1, R26 +132/-0, R27 +194/-3, R28 +212/-4, R29 +139/-20"
+  },
+  "p30_alignment": {
+    "p30": "independent P30 (task-82) review passed: R24-R29 + IR-68..72 candidates valid; R29 FP fix effective; R1/P16 residual -> B8-R1 (IR-73 candidate; B8 scope); v43 unchanged (67/CLOSED_BY_REVIEW 51/CWL 1/FIXED 4/PARTIAL 4/OPEN 7: P0 3 IR-01/02/03; P2 4); no v44; B7 29/40; B8 20/40 (R20 cb156138); B8 R21 WIP untouched; R30-R40 not run",
+    "verify": "aligned: matrix 1116/1116; R-12; B7 54; old 55; Rust 31; borrow 94-99; gates/CI/backfill/scope; P30 review passed; verify does not close/sign off IR-68..72 or sign v44"
+  },
+  "c4_d216": {
+    "c4": "frozen/D178; does not contain R23-R28/B7 R1-R29; C+5=A; C+3/C+2 untouched; R20 HOLD",
+    "d216": "user 16:16 pause; this unit (P30 R24-R29 verify) completed and committed; pause after; no new batch/task; B8 R21 WIP untouched; resume requires user instruction; no release/P0 no waiver/L2"
+  },
+  "verdict": {
+    "p30": true,
+    "ir_68_72": "candidates; P30 passed; OPEN pending Lead registration/closure; verify does not signoff/close",
+    "v43": "67/OPEN 7 (P0 3: IR-01/02/03; P2 4); unchanged; no v44",
+    "b7": "29/40; R30-R40 not run",
+    "matrix": "1116/1116",
+    "r12": "11/11 all R24-R29",
+    "b7_54": "54/54",
+    "old55": "55/55",
+    "rust": "31=20 reject+11 allow",
+    "borrow": "94-99",
+    "total": "1826-1831",
+    "gates": "6/6 pass (report; verify did not rerun)",
+    "ci": "6/6 success",
+    "backfills": "6/6 docs-only",
+    "scope": "2 files each",
+    "tests_rerun": "94/95/96/97/98/99",
+    "signoff": false
+  },
+  "evidence": {
+    "archive": "Man大文件/b7-r24-r29-verify-2026-12-26/ (R23-R29 builds, cases 66+old55+B7 54, rust-cases 31, JSONs, logs, SHA256SUMS)",
+    "docs": [
+      "docs/l9.5/verify-b7-r24-r29-ir68-72-repro-2026-12-26.{md,json}",
+      "docs/l9.5/verify-b7-r24-r29-matrix-raw.json",
+      "docs/l9.5/verify-b7-r24-r29-rust-results.json",
+      "docs/l9.5/verify-b7-r24-r12.json",
+      "docs/l9.5/verify-b7-r25-r12.json",
+      "docs/l9.5/verify-b7-r26-r12.json",
+      "docs/l9.5/verify-b7-r27-r12.json",
+      "docs/l9.5/verify-b7-r28-r12.json",
+      "docs/l9.5/verify-b7-r29-r12.json",
+      "docs/l9.5/verify-b7-r29-r23-ir43-regression.json",
+      "docs/l9.5/verify-b7-r29-r24-r26-regression.json",
+      "docs/l9.5/verify-b7-r29-r27-regression.json",
+      "docs/l9.5/verify-b7-r29-r28-regression.json"
+    ],
+    "scripts": [
+      "scripts/verify-b7-r24-r29-matrix.py",
+      "scripts/verify-b7-r24-r29-cases-gen.py",
+      "scripts/verify-b7-r24-r29-rust-cases-gen.py",
+      "scripts/verify-b7-r24-r29-cases/ (66)",
+      "scripts/verify-b7-r24-r29-rust-cases/ (31)"
+    ]
+  },
+  "limits": [
+    "R24-R29 temp debug rebuilds; R23 reused from prior build; gates not rerun by verify (no gate/lock; B8 R21 WIP); CI/backfill verified via API/git; reports/ledger for gate details; R24-R27 probe forms for N2/N14/H6/N6/N7 differ from doc/P30 forms — actuals recorded and reconciled; R29 residual R1/P16 (B8-R1 scope); R30-R40 not run; single run/non-fuzz/non-physical; R24-R29 not closed/signoff; paused per D216"
+  ],
+  "pending": [
+    "IR-68..72 candidate registration/closure by Lead/independent (P30 review passed; not closed; no v44)",
+    "R30-R40 not run; B8 R21 WIP/R22-R40 paused (not touched); resume requires user",
+    "C+4 frozen/C+5=A; D179/D180/GAP-35 OPEN; design 26/27 not in scope; tutorials v0.3.0 not audited",
+    "verify paused after this unit per D216; no release/P0 no waiver/L2"
+  ]
+}

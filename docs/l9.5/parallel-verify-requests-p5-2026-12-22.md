@@ -542,3 +542,12 @@
 - 证据：`verify-b7-r19-yd-r20-r24-ir63-64-repro-2026-12-25.{md,json}`、matrix-raw（55×R18–R23=330/330）、R23/R22 CI/回填记录；raw `Man大文件\b7-r19-yd-r20-r24-verify-2026-12-25\`。
 
 > **D212 收尾**：task-78 收尾 R19–R23 证据；**R24–R28 → P30 task-83**；IR-63/64/65/66/67 CLOSED_BY_REVIEW（v43 67/OPEN 7；P0 3；P2 4）；verify 不代签/不关闭；不预判 v44。
+
+### B7-R24-R29/IR-68..72（verify；2026-12-26 16:3x；task-83；P30/P30 对齐；D215/D216；暂停前收尾）
+
+- **P30 范围**：B7 R24–R29（R24 b5a4e039/IR-68、R25 d8245cf9/IR-69、R26 f2c2bc48/IR-70、R27 3ac30fc1/IR-71、R28 16162997/IR-72、R29 8275d8d7 无新 IR FP 修复）；R30–R40 未跑；B8 R21 WIP 未碰/未审。
+- **独立复核**：临时构建 R23 基线+R24–R29（未用 target/debug）；**66 新探针×R23–R29 = 462/462；old 55×R24–R29=330/330；B7 54×R24–R29=324/324；合计 1116/1116**；Rust 31=20 拒+11 允；R-12 11/11（R24–R29）；R23–R28 回归 on R29 通过；borrow 94/95/96/97/98/99（总 1826–1831）；Rust H6 E0499（R27“rustc 允”更正）、H9 E0503、N6b E0502、N7b E0506、R1/P16 E0499（Man R23–R29 残留允；B8-R1 修）。
+- **逐轮新 FN/FP**：R24 S6/S6c/S6d/S3b（4）；R25 Q1/Q2/Q7（3；S2b 修）；R26 C1/C3（2）；R27 G1/G3/G5/G6/G7/G8（新 FN；G2 保持）；R28 N1/N17/N18+N2/N14（N2/N14 R23 拒→R24–R27 允→R28 拒）；R29 P1/P3/P9/P13/P15 R27/R28 拒→R29 允（P2/P4/P5/P11/P14 保持拒；P12 允）；H6 R23–R26 允→R27+ 拒（R27 报告“既有”更正）；R1/P16 残留。
+- **门/CI/回填/范围**：门 982.7/819.1/865.8/974.5/939.2/906.3s（1826–1831；verify 未重跑）；CI 51773760666/51778422827/51782728167/51788558705/51794124338/51799130362 全 success（4 job；仅 ci；release 未触发；releases=[]）；回填 ecf36a01/599c05a4/7a6c7436/ca367533/5e81e9d2/2acacf4b 均 docs-only（8 文件/0 crates；R24 回填为独立 commit）；crates 仅 check.rs+borrow_soundness（+98/-3…+139/-20）。
+- **P30/状态**：P30 复核通过（IR-68..72 候选有效；R29 FP 有效；R1/P16→B8-R1/IR-73 候选）；**IR-68..72 待 Lead 登记/收口；v43 不变 67/OPEN 7（P0 3；P2 4）；不预判 v44**；B7 归档 29/40；B8 20/40；C+4 冻结/C+5=A；不代签/不关闭；不发布/P0 不 waiver/L2；**D216 暂停：本单元完成并提交后暂停**。
+- 证据：`verify-b7-r24-r29-ir68-72-repro-2026-12-26.{md,json}`、matrix-raw、rust-results、r12×6、r29 regressions×4；raw `Man大文件\b7-r24-r29-verify-2026-12-26\`（R23–R29 builds、66 新+old55+B7 54 cases、31 rust-cases、JSONs、logs、SHA）；`scripts/verify-b7-r24-r29-*`。

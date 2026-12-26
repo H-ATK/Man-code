@@ -1,0 +1,61 @@
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+struct WR { r: &mut i64 }
+struct WRV { v: Vec<&mut i64> }
+struct O { w: WR }
+struct O2 { w: WRV }
+enum EW { A(WR), B(WR) }
+enum EW3 { A(WRV), B(WRV) }
+enum EO { A(O2), B(O2) }
+fn two(a: &mut i64, b: &mut i64) i64 {
+    *a = 1i64
+    *b = 2i64
+    return 0
+}
+fn take(a: &mut i64, b: i64) i64 {
+    *a = 1i64
+    return b
+}
+fn field(a: &mut WR, b: &mut WR) i64 {
+    *a.r = 1i64
+    *b.r = 2i64
+    return 0
+}
+fn sh(a: &i64, b: &i64) i64 {
+    return *a + *b
+}
+fn read2(a: &i64, b: i64, c: &i64) i64 {
+    return *a + b + *c
+}
+fn fsh(a: &i64, b: i64) i64 {
+    return *a + b
+}
+fn tm(a: &mut i64, b: &mut i64) i64 {
+    *a = 1i64
+    *b = 2i64
+    return 0
+}
+fn fshm(a: &mut i64, b: i64) i64 {
+    *a = 1i64
+    return b
+}
+fn three(a: &mut i64, b: &mut i64, c: &mut i64) i64 {
+    *a = 1i64
+    *b = 2i64
+    *c = 3i64
+    return 0
+}
+fn main() i64 {
+    let mut z1: i64 = 3i64
+    let mut z2: i64 = 4i64
+    let mut v: Vec<&mut i64> = vec_new()
+    vec_push(v, &mut z1)
+    vec_push(v, &mut z2)
+    let e: EW3 = EW3::A(WRV(v))
+    let w = match e { EW3::A(w) => w, EW3::B(w) => w }
+    let q: &mut i64 = &mut *vec_get(w.v, 1usize)
+    *q = 7i64
+    return 0
+}

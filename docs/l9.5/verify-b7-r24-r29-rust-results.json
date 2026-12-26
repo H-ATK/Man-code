@@ -1,0 +1,197 @@
+{
+  "R24_S6_struct_move_root_write.rs": {
+    "rc": 1,
+    "codes": [
+      "E0506"
+    ],
+    "first_error": "error[E0506]: cannot assign to `z1` because it is borrowed"
+  },
+  "R24_S6d_tuple_root_write.rs": {
+    "rc": 1,
+    "codes": [
+      "E0506"
+    ],
+    "first_error": "error[E0506]: cannot assign to `z1` because it is borrowed"
+  },
+  "R24_S3b_nested_wrv_push_while_q.rs": {
+    "rc": 1,
+    "codes": [
+      "E0499"
+    ],
+    "first_error": "error[E0499]: cannot borrow `w.v` as mutable more than once at a time"
+  },
+  "R24_S6g_write_then_root_allow.rs": {
+    "rc": 0,
+    "codes": [],
+    "first_error": ""
+  },
+  "R25_Q1_vecget_sibling_root_write.rs": {
+    "rc": 1,
+    "codes": [
+      "E0506"
+    ],
+    "first_error": "error[E0506]: cannot assign to `z1` because it is borrowed"
+  },
+  "R25_Q6_q_then_root_allow.rs": {
+    "rc": 0,
+    "codes": [],
+    "first_error": ""
+  },
+  "R26_C1_vec_of_vec_push.rs": {
+    "rc": 1,
+    "codes": [
+      "E0506"
+    ],
+    "first_error": "error[E0506]: cannot assign to `z1` because it is borrowed"
+  },
+  "R26_C3_vec_of_wrv_push.rs": {
+    "rc": 1,
+    "codes": [
+      "E0506"
+    ],
+    "first_error": "error[E0506]: cannot assign to `z1` because it is borrowed"
+  },
+  "R26_A2_p_unused_allow.rs": {
+    "rc": 0,
+    "codes": [],
+    "first_error": ""
+  },
+  "R26_C4_vec_wr_push.rs": {
+    "rc": 1,
+    "codes": [
+      "E0506"
+    ],
+    "first_error": "error[E0506]: cannot assign to `z1` because it is borrowed"
+  },
+  "R27_G1_two_same_root.rs": {
+    "rc": 1,
+    "codes": [
+      "E0499"
+    ],
+    "first_error": "error[E0499]: cannot borrow `z1` as mutable more than once at a time"
+  },
+  "R27_G5_mut_and_read.rs": {
+    "rc": 1,
+    "codes": [
+      "E0503"
+    ],
+    "first_error": "error[E0503]: cannot use `z1` because it was mutably borrowed"
+  },
+  "R27_G4_two_distinct_allow.rs": {
+    "rc": 0,
+    "codes": [],
+    "first_error": ""
+  },
+  "R27_read2_shared_reborrow_allow.rs": {
+    "rc": 0,
+    "codes": [],
+    "first_error": ""
+  },
+  "R27_H6_array_elems_rust_allow.rs": {
+    "rc": 1,
+    "codes": [
+      "E0499"
+    ],
+    "first_error": "error[E0499]: cannot borrow `a[_]` as mutable more than once at a time"
+  },
+  "R27_H9_array_elem_read_rust_reject.rs": {
+    "rc": 1,
+    "codes": [
+      "E0503"
+    ],
+    "first_error": "error[E0503]: cannot use `a[_]` because it was mutably borrowed"
+  },
+  "R28_N1_closure_write_before_call.rs": {
+    "rc": 1,
+    "codes": [
+      "E0506"
+    ],
+    "first_error": "error[E0506]: cannot assign to `z1` because it is borrowed"
+  },
+  "R28_N2_env_two_mut_same_root.rs": {
+    "rc": 1,
+    "codes": [
+      "E0499"
+    ],
+    "first_error": "error[E0499]: cannot borrow `z1` as mutable more than once at a time"
+  },
+  "R28_N5_closure_unused_allow.rs": {
+    "rc": 0,
+    "codes": [],
+    "first_error": ""
+  },
+  "R28_N6b_shared_read_write_kept.rs": {
+    "rc": 1,
+    "codes": [
+      "E0502"
+    ],
+    "first_error": "error[E0502]: cannot borrow `z1` as mutable because it is also borrowed as immutable"
+  },
+  "R28_N7b_direct_capture_write_kept.rs": {
+    "rc": 1,
+    "codes": [
+      "E0506"
+    ],
+    "first_error": "error[E0506]: cannot assign to `z1` because it is borrowed"
+  },
+  "R28_N8_direct_capture_call_then_write_allow.rs": {
+    "rc": 0,
+    "codes": [],
+    "first_error": ""
+  },
+  "R28_N13_two_closures_same_mut.rs": {
+    "rc": 1,
+    "codes": [
+      "E0524"
+    ],
+    "first_error": "error[E0524]: two closures require unique access to `*r` at the same time"
+  },
+  "R29_P1_fnptr_shared_twice_allow.rs": {
+    "rc": 0,
+    "codes": [],
+    "first_error": ""
+  },
+  "R29_P3_closure_shared_twice_allow.rs": {
+    "rc": 0,
+    "codes": [],
+    "first_error": ""
+  },
+  "R29_P2_fnptr_mut_same_root.rs": {
+    "rc": 1,
+    "codes": [
+      "E0499"
+    ],
+    "first_error": "error[E0499]: cannot borrow `z1` as mutable more than once at a time"
+  },
+  "R29_P5_fnptr_mut_read.rs": {
+    "rc": 1,
+    "codes": [
+      "E0503"
+    ],
+    "first_error": "error[E0503]: cannot use `z1` because it was mutably borrowed"
+  },
+  "R29_P15_apply_sh_allow.rs": {
+    "rc": 0,
+    "codes": [],
+    "first_error": ""
+  },
+  "R29_P12_shared_closure_twice_allow.rs": {
+    "rc": 0,
+    "codes": [],
+    "first_error": ""
+  },
+  "R29_R1_ref_param_alias_rust_reject.rs": {
+    "rc": 1,
+    "codes": [
+      "E0499"
+    ],
+    "first_error": "error[E0499]: cannot borrow `*a` as mutable more than once at a time"
+  },
+  "R29_P16_apply_mut_rust_reject.rs": {
+    "rc": 1,
+    "codes": [
+      "E0499"
+    ],
+    "first_error": "error[E0499]: cannot borrow `*a` as mutable more than once at a time"
+  }
+}

@@ -1,0 +1,398 @@
+[
+  {
+    "name": "IR68_S6_O_w_write_z1",
+    "round": "R24",
+    "kind": "reject_fix",
+    "role": "S6: O(w) aggregate move; z1=5 while o live"
+  },
+  {
+    "name": "IR68_S6c_O_w_q_write_z1",
+    "round": "R24",
+    "kind": "reject_fix",
+    "role": "S6c: O(w); q=&mut *o.w.r; z1=5; *q=7"
+  },
+  {
+    "name": "IR68_S6d_tuple_write_z1",
+    "round": "R24",
+    "kind": "reject_fix",
+    "role": "S6d: let t=(w,1); z1=5; *t.0.r=7"
+  },
+  {
+    "name": "IR68_S3b_WRV_push_while_q",
+    "round": "R24",
+    "kind": "reject_fix",
+    "role": "S3b: EW3::A(WRV(v)) -> w; q=vec_get(w.v,0); vec_push(w.v,..) while q"
+  },
+  {
+    "name": "IR68_S2b_residual_vecget_write",
+    "round": "R24",
+    "kind": "residual_fix",
+    "role": "S2b: WRV w; q=vec_get(w.v,1); z1=5; *q=7 (R24 residual allow; R25 reject)"
+  },
+  {
+    "name": "IR68_S6f_direct_O_kept_reject",
+    "round": "R24",
+    "kind": "reject_kept",
+    "role": "S6f kept: direct O(WR(&mut z1)); z1=5; *o.w.r=7 reject"
+  },
+  {
+    "name": "IR68_S2c_direct_subscript_kept_reject",
+    "round": "R24",
+    "kind": "reject_kept",
+    "role": "S2c kept: WRV w; q=&mut *w.v[1]; z1=5; *q=7 reject"
+  },
+  {
+    "name": "IR68_S6b_O_unused_allow",
+    "round": "R24",
+    "kind": "allow",
+    "role": "S6b allow: O(w); z1=5 (o unused)"
+  },
+  {
+    "name": "IR68_S6g_write_then_root_allow",
+    "round": "R24",
+    "kind": "allow",
+    "role": "S6g allow: O(w); *o.w.r=7; z1=5"
+  },
+  {
+    "name": "IR68_S4_WRV_unused_allow",
+    "round": "R24",
+    "kind": "allow",
+    "role": "S4 allow: EW3::A(WRV(v)); w unused; z1=5"
+  },
+  {
+    "name": "IR69_Q1_vecget_write_z1",
+    "round": "R25",
+    "kind": "reject_fix",
+    "role": "Q1: q=vec_get(w.v,1); z1=5; *q=7"
+  },
+  {
+    "name": "IR69_Q2_vecget_same_write_z1",
+    "round": "R25",
+    "kind": "reject_fix",
+    "role": "Q2: q=vec_get(w.v,0); z1=5; *q=7"
+  },
+  {
+    "name": "IR69_Q7_vecget_write_z2",
+    "round": "R25",
+    "kind": "reject_fix",
+    "role": "Q7: q=vec_get(w.v,1); z2=5; *q=7"
+  },
+  {
+    "name": "IR69_Q11_push_while_q_kept",
+    "round": "R25",
+    "kind": "reject_kept",
+    "role": "Q11 kept: q=vec_get(w.v,0); vec_push(w.v,&mut y) reject"
+  },
+  {
+    "name": "IR69_Q6_q_then_z1_allow",
+    "round": "R25",
+    "kind": "allow",
+    "role": "Q6 allow: q=vec_get(w.v,1); *q=7; z1=5"
+  },
+  {
+    "name": "IR69_Q9_only_q_allow",
+    "round": "R25",
+    "kind": "allow",
+    "role": "Q9 allow: q=vec_get(w.v,1); *q=7"
+  },
+  {
+    "name": "IR69_Q13_q_then_z2_allow",
+    "round": "R25",
+    "kind": "allow",
+    "role": "Q13 allow: q=vec_get(w.v,0); *q=7; z2=5"
+  },
+  {
+    "name": "IR70_C1_vec_of_vec_push_write",
+    "round": "R26",
+    "kind": "reject_fix",
+    "role": "C1: Vec<Vec<&mut>> push; z1=5; p still used"
+  },
+  {
+    "name": "IR70_C3_vec_of_wrv_push_write",
+    "round": "R26",
+    "kind": "reject_fix",
+    "role": "C3: Vec<WRV> push WRV(v); z1=5; p still used"
+  },
+  {
+    "name": "IR70_C4_vec_wr_push_kept",
+    "round": "R26",
+    "kind": "reject_kept",
+    "role": "C4 kept: Vec<WR> push; z1=5 while p still used after"
+  },
+  {
+    "name": "IR70_B3_O2_WRV_vecget_kept",
+    "round": "R26",
+    "kind": "reject_kept",
+    "role": "B3 kept: O2(WRV(v)); q=vec_get(o.w.v,0); z1=5"
+  },
+  {
+    "name": "IR70_A2_vec_of_vec_unused_allow",
+    "round": "R26",
+    "kind": "allow",
+    "role": "A2 allow: Vec<Vec<&mut>> push; p unused; z1=5"
+  },
+  {
+    "name": "IR70_C7_vec_wr_unused_allow",
+    "round": "R26",
+    "kind": "allow",
+    "role": "C7 allow: Vec<WR> push; p unused; z1=5"
+  },
+  {
+    "name": "IR70_D1_p_dead_before_write_allow",
+    "round": "R26",
+    "kind": "allow",
+    "role": "D1 allow: p dead before z1=5"
+  },
+  {
+    "name": "IR70_D2_vec_wrv_unused_allow",
+    "round": "R26",
+    "kind": "allow",
+    "role": "D2 allow: Vec<WRV> push; p unused; z1=5"
+  },
+  {
+    "name": "IR71_G1_two_mut_same_root",
+    "round": "R27",
+    "kind": "reject_fix",
+    "role": "G1: two(&mut z1,&mut z1)"
+  },
+  {
+    "name": "IR71_G3_two_reborrow_same_root",
+    "round": "R27",
+    "kind": "reject_fix",
+    "role": "G3: two(&mut *r,&mut *r)"
+  },
+  {
+    "name": "IR71_G5_mut_and_read_same_root",
+    "round": "R27",
+    "kind": "reject_fix",
+    "role": "G5: take(&mut z1, z1)"
+  },
+  {
+    "name": "IR71_G7_field_mut_same_root",
+    "round": "R27",
+    "kind": "reject_fix",
+    "role": "G7: field(&mut w,&mut w)"
+  },
+  {
+    "name": "IR71_G8_reborrow_and_direct",
+    "round": "R27",
+    "kind": "reject_fix",
+    "role": "G8: two(&mut *r, &mut z1)"
+  },
+  {
+    "name": "IR71_G6_three_same_root",
+    "round": "R27",
+    "kind": "reject_fix",
+    "role": "G6: three(&mut z1,&mut z1,&mut z1)"
+  },
+  {
+    "name": "IR71_G2_mut_and_ref_kept",
+    "round": "R27",
+    "kind": "reject_kept",
+    "role": "G2 kept: two(&mut z1, r) with r:&mut z1"
+  },
+  {
+    "name": "IR71_G4_two_distinct_allow",
+    "round": "R27",
+    "kind": "allow",
+    "role": "G4 allow: two(&mut z1,&mut z2)"
+  },
+  {
+    "name": "IR71_shared_twice_allow",
+    "round": "R27",
+    "kind": "allow",
+    "role": "allow: sh(&z1,&z1)"
+  },
+  {
+    "name": "IR71_read2_mut_as_shared_allow",
+    "round": "R27",
+    "kind": "allow",
+    "role": "allow: read2(r,1,r) (&mut actual to & formal)"
+  },
+  {
+    "name": "IR71_H6_array_elems_kept",
+    "round": "R27",
+    "kind": "reject_kept",
+    "role": "H6 kept conservative: two(&mut a[0],&mut a[1]) reject"
+  },
+  {
+    "name": "IR71_H9_array_elem_read_allow",
+    "round": "R27",
+    "kind": "allow",
+    "role": "H9 allow precision boundary: take(&mut a[0], a[0])"
+  },
+  {
+    "name": "IR72_N1_closure_capture_write_before_call",
+    "round": "R28",
+    "kind": "reject_fix",
+    "role": "N1: r=&mut z1; c=||*r=7; z1=5; c(0)"
+  },
+  {
+    "name": "IR72_N2_env_two_mut_same_root",
+    "round": "R28",
+    "kind": "reject_fix",
+    "role": "N2: closure env captures z1 and r (same root)"
+  },
+  {
+    "name": "IR72_N14_write_after_def_before_capture",
+    "round": "R28",
+    "kind": "reject_fix",
+    "role": "N14: r=&mut z1; z1=5; c=||*r=7; c(0)"
+  },
+  {
+    "name": "IR72_N17_two_level_ref_capture",
+    "round": "R28",
+    "kind": "reject_fix",
+    "role": "N17: r2=&mut *r; closure captures r2; z1=5"
+  },
+  {
+    "name": "IR72_N18_loop_write_before_call",
+    "round": "R28",
+    "kind": "reject_fix",
+    "role": "N18: loop z1=5; c(0)"
+  },
+  {
+    "name": "IR72_N5_closure_unused_allow",
+    "round": "R28",
+    "kind": "allow",
+    "role": "N5 allow: closure unused; z1=5"
+  },
+  {
+    "name": "IR72_N9_call_then_write_allow",
+    "round": "R28",
+    "kind": "allow",
+    "role": "N9 allow: c(0) then z1=5"
+  },
+  {
+    "name": "IR72_N8_direct_capture_call_then_write_allow",
+    "round": "R28",
+    "kind": "allow",
+    "role": "N8 allow: closure directly captures z1; call then write root"
+  },
+  {
+    "name": "IR72_N12_shared_capture_call_then_write_allow",
+    "round": "R28",
+    "kind": "allow",
+    "role": "N12 allow: shared capture; call then write root"
+  },
+  {
+    "name": "IR72_N6_shared_capture_write_kept",
+    "round": "R28",
+    "kind": "allow",
+    "role": "N6 kept: shared r + closure writes z1"
+  },
+  {
+    "name": "IR72_N7_direct_capture_write_kept",
+    "round": "R28",
+    "kind": "allow",
+    "role": "N7 kept: closure directly captures z1 writes root"
+  },
+  {
+    "name": "IR72_N13_two_closures_same_mut_kept",
+    "round": "R28",
+    "kind": "reject_kept",
+    "role": "N13 kept: two closures capture same &mut"
+  },
+  {
+    "name": "R29_P1_fnptr_shared_reborrow_twice",
+    "round": "R29",
+    "kind": "allow_fix",
+    "role": "P1: f(r,r) fn(&i64,&i64); r:&mut; R28 FP reject -> R29 allow"
+  },
+  {
+    "name": "R29_P3_closure_shared_reborrow_twice",
+    "round": "R29",
+    "kind": "allow_fix",
+    "role": "P3: g(r,r) closure |&Pair,&Pair|; R28 FP reject -> R29 allow"
+  },
+  {
+    "name": "R29_P9_fnptr_mut_shared_plus_read",
+    "round": "R29",
+    "kind": "allow_fix",
+    "role": "P9: f(r,z1) fn(&i64,i64); R28 FP reject -> R29 allow"
+  },
+  {
+    "name": "R29_P13_closure_mut_shared_plus_read",
+    "round": "R29",
+    "kind": "allow_fix",
+    "role": "P13: g(r,z1) closure |&i64,i64|; R28 FP reject -> R29 allow"
+  },
+  {
+    "name": "R29_P15_apply_sh_fnptr_param",
+    "round": "R29",
+    "kind": "allow_fix",
+    "role": "P15: apply_sh(f,r) f(r,r) fn ptr; R28 FP reject -> R29 allow"
+  },
+  {
+    "name": "R29_P2_fnptr_mut_same_root_kept",
+    "round": "R29",
+    "kind": "reject_kept",
+    "role": "P2 kept: fn ptr &mut same root f(&mut z1,&mut z1)"
+  },
+  {
+    "name": "R29_P4_closure_mut_same_root_kept",
+    "round": "R29",
+    "kind": "reject_kept",
+    "role": "P4 kept: closure &mut same root"
+  },
+  {
+    "name": "R29_P5_fnptr_mut_and_read_kept",
+    "round": "R29",
+    "kind": "reject_kept",
+    "role": "P5 kept: fn ptr &mut + read same root f(&mut z1,z1)"
+  },
+  {
+    "name": "R29_P11_fnptr_mut_formal_r_r_kept",
+    "round": "R29",
+    "kind": "reject_kept",
+    "role": "P11 kept: f(r,r) fn(&mut,&mut); r:&mut"
+  },
+  {
+    "name": "R29_P14_closure_mut_and_read_kept",
+    "round": "R29",
+    "kind": "reject_kept",
+    "role": "P14 kept: closure &mut + read same root"
+  },
+  {
+    "name": "R29_P12_shared_closure_twice_allow",
+    "round": "R29",
+    "kind": "allow",
+    "role": "P12 allow: shared closure g(rs,rs) with rs:&i64"
+  },
+  {
+    "name": "R29_R1_residual_ref_param_alias",
+    "round": "R29",
+    "kind": "residual_known",
+    "role": "R1 residual FN at R29: two(a,a) with a:&mut param (R27/R28 reject; R29 allow; B8-R1 fixed)"
+  },
+  {
+    "name": "R29_P16_residual_apply_mut",
+    "round": "R29",
+    "kind": "residual_known",
+    "role": "P16 residual FN at R29: apply_mut(f,a) f(a,a) (R27/R28 reject; R29 allow; B8-R1 fixed)"
+  },
+  {
+    "name": "IR72_N6b_shared_capture_write_kept",
+    "round": "R28",
+    "kind": "reject_kept",
+    "role": "N6 kept form: shared rs read + closure writes z1 -> reject R23-R29 (R28 env dup diag)"
+  },
+  {
+    "name": "IR72_N7b_direct_capture_write_kept",
+    "round": "R28",
+    "kind": "reject_kept",
+    "role": "N7 kept form: closure directly captures z1 writes root; z1=7 before call -> reject R23-R29"
+  },
+  {
+    "name": "IR72_N6_shared_capture_write_kept",
+    "round": "R28",
+    "kind": "allow",
+    "role": "N6 alternate form: rs unused in closure -> allow all (probe form; not doc kept-reject form)"
+  },
+  {
+    "name": "IR72_N7_direct_capture_write_kept",
+    "round": "R28",
+    "kind": "allow",
+    "role": "N7 alternate form: direct capture write, no root write before call -> allow all (probe form; not doc kept-reject form)"
+  }
+]

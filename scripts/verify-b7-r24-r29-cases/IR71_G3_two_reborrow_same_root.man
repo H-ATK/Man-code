@@ -1,0 +1,55 @@
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+struct WR { r: &mut i64 }
+struct WRV { v: Vec<&mut i64> }
+struct O { w: WR }
+struct O2 { w: WRV }
+enum EW { A(WR), B(WR) }
+enum EW3 { A(WRV), B(WRV) }
+enum EO { A(O2), B(O2) }
+fn two(a: &mut i64, b: &mut i64) i64 {
+    *a = 1i64
+    *b = 2i64
+    return 0
+}
+fn take(a: &mut i64, b: i64) i64 {
+    *a = 1i64
+    return b
+}
+fn field(a: &mut WR, b: &mut WR) i64 {
+    *a.r = 1i64
+    *b.r = 2i64
+    return 0
+}
+fn sh(a: &i64, b: &i64) i64 {
+    return *a + *b
+}
+fn read2(a: &i64, b: i64, c: &i64) i64 {
+    return *a + b + *c
+}
+fn fsh(a: &i64, b: i64) i64 {
+    return *a + b
+}
+fn tm(a: &mut i64, b: &mut i64) i64 {
+    *a = 1i64
+    *b = 2i64
+    return 0
+}
+fn fshm(a: &mut i64, b: i64) i64 {
+    *a = 1i64
+    return b
+}
+fn three(a: &mut i64, b: &mut i64, c: &mut i64) i64 {
+    *a = 1i64
+    *b = 2i64
+    *c = 3i64
+    return 0
+}
+fn main() i64 {
+    let mut z1: i64 = 3i64
+    let r: &mut i64 = &mut z1
+    let v: i64 = two(&mut *r, &mut *r)
+    return v
+}
