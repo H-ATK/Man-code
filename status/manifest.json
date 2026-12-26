@@ -1,6 +1,6 @@
 {
-  "stage": "**暂停中（D216；用户 2026-12-26 16:16「让所有ai本轮结束后先暂停」）**；B8 21/40=52.5% 已收口（R1–R21；R21 收尾/回填后暂停，不启 R22–R40）；B7 归档 29/40；P30 R24–R29 复核进行中（收尾后暂停；IR-68..72 候选；v43 67/OPEN 7；P0 3；不预判 v44/不关闭）；教程 v0.3.0 `b9be414f`/桌面 HTML 286,081/`acd5a06f`；docs WIP 保留不提交；repair task-62/task-81 完成（GAP-35 OPEN）；设计 26/27 v0.1；C+4 冻结/C+5=A；D185/D186；无发布/P0 不 waiver/L2；Gate-L 未过；1.0 未完成",
-  "updated_at": "2026-12-26T16:21:43+08:00",
+  "stage": "**暂停中（D216；用户 16:16「让所有ai本轮结束后先暂停」；恢复需用户明确指令）**；**教程 v0.3.1 `f1236c71`/桌面 HTML 259,078/`bdb48928`**（@ 只在 3.2–3.3/FAQ/附录；第1–2章、4–9章不散用；校验 18/18、31 片段、30 模板、34/34 示例）；**B8 20/40（R1–R20；R21 WIP，收尾后停；不启 R22–R40）**；B7 归档 29/40；**P30 independent `1286739c` + verify `ed765d6a` 完成**（IR-68..72 候选待 Lead 登记/收口；v43 67/OPEN 7；不预判 v44/不关闭）；docs WIP 保留；D180/GAP-35；C+4 冻结/C+5=A；无发布/P0 不 waiver/L2；Gate-L 未过；1.0 未完成",
+  "updated_at": "2026-12-26T16:40:00+08:00",
   "tests": 1852,
   "commit": "c5f02341",
   "release_status": "NO_RELEASED_VERSION（尚无任何已发布版本；当前开发主线=未来 1.0 本体；1.0 = Gate-L + 其余设计清单项（服务器线已删除 D108；其余无排除项；Xtensa Tier3 不入 must；D112 默认应用/白名单入 1.0；自研浏览器为后续新项、非既有清单排除）；1.0 是未来目标版本/内部验收名；Gate-L 未过；发布由用户决定）",
@@ -118,17 +118,19 @@
     "effect": "no C+5; C+4 frozen/archived; not acceptable/rebuild/release; next internal candidate at B6 40/40 or Gate-L milestone; C+3/C+2 untouched"
   },
   "html": {
-    "current_size": 286081,
-    "current_sha256": "acd5a06fc1ce111e29c0d7fbaaaa17f856b4d2e74843196ca059059507eeb577",
+    "current_size": 259078,
+    "current_sha256": "bdb48928fbe032835840414e28e0102cb5b8fe5c8f185f8e0a79e794edc5ed10",
     "archive_dir": "C:\\Users\\20823\\Desktop\\Man大文件\\manual-html-archive-2026-12-24\\",
     "archive_count": 27,
-    "verified_by_lead": false,
-    "increment_pending": "tutorial v0.3.0 rebuilt Desktop HTML 286,081/acd5a06f; archive/docs task-84 to update after resume"
+    "tutorial_version": "v0.3.1",
+    "tutorial_commit": "f1236c71",
+    "superseded": "v0.3.0 286,081/acd5a06f; old 346,974/0f889b8b",
+    "archive_pending": "docs task-84 to add v0.3.1 snapshot; v0.3.0 snapshot superseded"
   },
   "tasks": {
-    "p30_r24_r28": "task-82/83 in progress (P30 B7 R24-R29); pause after current unit; no closure/v44 until Lead registration; docs WIP held",
-    "verify_r20_r24": "task-78 completed; task-83 P30 in progress; pause after current unit",
-    "docs_r21_r24": "task-81 R23 fa028816; task-84 a4a82100 v43/P29; tutorial v0.3.0 b9be414f; P30/R24-R29 + D215/D216 WIP held (exclude tutorial)",
+    "p30_r24_r28": "independent 1286739c + verify ed765d6a done; IR-68..72 candidates pending Lead registration/v44; task-82 in_progress; docs task-84 WIP held; pause D216",
+    "verify_r20_r24": "task-78 completed; task-83 completed ed765d6a (P30 R24-R29; 1116/1116); paused; no new batch",
+    "docs_r21_r24": "task-81 R23; task-84 v0.3.0 superseded by v0.3.1 f1236c71; WIP 21 files held; archive v0.3.1 snapshot pending; P30 closure pending",
     "repair_install_update": "task-62/task-81 completed; GAP-35 OPEN; standby",
     "mainline": "D216 PAUSED: B8 R21 收尾/回填后停（R22–R40 不启动）；R21 &mut ref-field method receiver auto-reborrow lowering FP fix (borrow 120; tests 1852; S6 residual candidate R22); R1-R20 closed; resume on explicit user instruction"
   },
@@ -730,6 +732,11 @@
   "d216": {
     "user": "pause all AIs after current round",
     "state": "B8 R20 closed; R21 WIP; B8 20/40; B7 archived 29/40; P30 R24-R29 in progress; tutorial v0.3.0; v43; IR-68..72 candidates; no v44; no release/P0 waiver/L2",
-    "tutorial": "v0.3.0 b9be414f; HTML 286,081/acd5a06f; 19/19 blocks, 33 fragments, 34/34 examples; desktop updated"
+    "tutorial": "v0.3.1 f1236c71; HTML 259,078/bdb48928; 18/18 blocks, 31 fragments, 30 templates, 34/34 examples; archive v0.3.0 snapshot superseded"
+  },
+  "d217": {
+    "tutorial": "v0.3.1 f1236c71; @ only in 3.2-3.3/FAQ/appendix; ch1-2 no print; ch4-9 no print/@; HTML 259,078/bdb48928; checks 18/18, 31 fragments, 30 templates, 34/34 examples",
+    "p30_verify": "task-83 completed ed765d6a; 1116/1116; independent 1286739c; IR-68..72 candidates pending Lead registration; v43; no v44/closure",
+    "pause": "D216 still active; B8 20/40 R21 WIP; R22-R40 paused"
   }
 }
