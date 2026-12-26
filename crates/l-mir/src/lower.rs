@@ -9419,7 +9419,7 @@ impl<'a> FnBuilder<'a> {
                                 root: u32,
                                 ridx: &[u64],
                                 rfield: Option<&str>,
-                                recv_first: Option<&str>,
+                                recv_segs: &[String],
                                 recv_prefix: &[String],
                                 types: &l_types::TypeTable,
                                 plain_ok: &dyn Fn(&HirExpr, bool) -> bool,
@@ -9447,15 +9447,27 @@ impl<'a> FnBuilder<'a> {
                                     }
                                     Some(f)
                                 };
-                                // B9-R14：结构字段兄弟区（同根、根后首段不同）→ 允许只读/`&mut`。
+                                // B9-R14/R18：同根兄弟字段（`sa.w.r` vs `sa.arr[0].r`；嵌套
+                                // `sa.inner.arr[0].r` vs `sa.inner.w.r`）→ 互斥借用不冲突：
+                                // 从根后第 1 段起找**首个不同段**；两侧均为字段且字段名不同 → 兄弟区；
+                                // 一方为另一方前缀或首异段非字段对 → 非兄弟（保守）。
                                 let sibling = |x: &HirExpr| -> bool {
                                     let mut segs = Vec::new();
                                     let Some(r) = place_segments(x, &mut segs) else {
                                         return false;
                                     };
-                                    r == root
-                                        && segs.len() >= 2
-                                        && recv_first.is_some_and(|rf| rf != segs[1])
+                                    if r != root || segs.len() < 2 || recv_segs.len() < 2 {
+                                        return false;
+                                    }
+                                    let mut i = 1;
+                                    while i < recv_segs.len() && i < segs.len() {
+                                        if recv_segs[i] != segs[i] {
+                                            return recv_segs[i].starts_with("f:")
+                                                && segs[i].starts_with("f:");
+                                        }
+                                        i += 1;
+                                    }
+                                    false
                                 };
                                 match &e.kind {
                                     HirExprKind::Int { .. }
@@ -9489,7 +9501,7 @@ impl<'a> FnBuilder<'a> {
                                         root,
                                         ridx,
                                         rfield,
-                                        recv_first,
+                                        recv_segs,
                                         recv_prefix,
                                         types,
                                         plain_ok,
@@ -9500,7 +9512,7 @@ impl<'a> FnBuilder<'a> {
                                             root,
                                             ridx,
                                             rfield,
-                                            recv_first,
+                                            recv_segs,
                                             recv_prefix,
                                             types,
                                             plain_ok,
@@ -9509,7 +9521,7 @@ impl<'a> FnBuilder<'a> {
                                             root,
                                             ridx,
                                             rfield,
-                                            recv_first,
+                                            recv_segs,
                                             recv_prefix,
                                             types,
                                             plain_ok,
@@ -9520,7 +9532,7 @@ impl<'a> FnBuilder<'a> {
                                         root,
                                         ridx,
                                         rfield,
-                                        recv_first,
+                                        recv_segs,
                                         recv_prefix,
                                         types,
                                         plain_ok,
@@ -9540,7 +9552,7 @@ impl<'a> FnBuilder<'a> {
                                 let _ = place_segments(recv, &mut segs);
                                 segs
                             };
-                            let recv_first = recv_segs_owned.get(1).map(|s| s.as_str());
+                            let recv_segs = recv_segs_owned.as_slice();
                             let recv_prefix: Vec<String> = recv_segs_owned
                                 .iter()
                                 .take_while(|s| !s.starts_with("i:"))
@@ -9621,7 +9633,7 @@ impl<'a> FnBuilder<'a> {
                                         recv_root.unwrap(),
                                         &recv_idx,
                                         rfield.first().map(|s| s.as_str()),
-                                        recv_first,
+                                        recv_segs,
                                         &recv_prefix,
                                         self.types,
                                         &plain_ok,

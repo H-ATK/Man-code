@@ -159,6 +159,15 @@
 - **回归**：`crates/lanc/tests/const_array_len.rs`（17 负例）、`crates/lanc/tests/const_len_expr.rs`（表达式正例 + 22 负例）、`l-types` 单测、`const_eval_ops.rs`/`const_eval_float_cast.rs`（共享语义）、`grammar_contract`（G-S-27..30）。
 - **证据**：`docs/l9.5/gl-11a-const-array-len-2026-12-19.md`、`docs/l9.5/gl-11a-const-len-expr-2026-12-19.md`、21 §253/§254。
 
+## P-270（B9-R18，嵌套结构兄弟字段——`sa.inner.arr[0].r` 与 `sa.inner.w.r` 读写/`&mut` 放行；同字段/同元素/跨索引/借根仍拒；B7-R3 容器整体借用保持；无新 IR）
+- **FP 收口（Rust 允、R17 拒）**：`sa.inner.arr[0].r.bump(sa.inner.w.r.b)` / `sa.inner.w.s.b`、`sa.inner.arr[0].r.add_mut(&mut *sa.inner.w.r)` 与反向、`sa.inner.arr[0].r.add_mut(&mut *sa.inner.arr2[0].r)`（嵌套 Inner { arr, arr2, w }；SA { inner, inner2 }）。
+- **修（R21）**：`crates/l-mir/src/lower.rs` `arg_same_element` 的 `recv_first` 参数改为 `recv_segs: &[String]`；`sibling` 改为逐段比较（从根后第 1 段起首个不同段；两侧均为 `f:` 字段段且不同 → 兄弟区；前缀/首异段非字段对 → 保守非兄弟）。`crates/l-borrow/src/check.rs` B7-R3 `origin_disjoint` 改为逐段比较 `new.path` 与 `fd.origin`（首个不同段两侧均为 Field 且不同 → 兄弟区；否则原 B7-R3）。
+- **保持拒（rustc 拒）**：`sa.inner.arr[0].r.bump(p.b)`（E0503）；`sa.inner.arr[0].r.add_mut(&mut *sa.inner.arr[0].r)` / `&mut *sa.inner.arr[1].r`（E0499）；`sa.inner.w.r.bump(p3.b)`（E0503）；`sa.inner.w.r.add_mut(&mut *sa.inner.w.r)`（E0499）；R14–R17 全部拒；B7-R3 容器整体借用/替换。
+- **保持允**：`sa.inner.arr[0].r.bump(sa.inner2.w.r.b)` / `add_mut(&mut *sa.inner2.w.r)`（R14 inner vs inner2）；R14–R17 全部允许。
+- **保守 FP（→R19+）**：本轮未发现新 FP；R7–R17 其余边界保留。
+- **测试**：新 `nested_sibling_field_deep_allowed`（7 允+5 拒）；borrow 147→148；总测试 1880；l-borrow 6/6；l-mir 53/0；l-hir 0/0；17 套件全绿；R-12 11/11（sha `0F4C9D5F…`）；示例 19 正确；clippy 通过；evidence OK（B2 148/checks 406）。
+- **位置**：`crates/l-mir/src/lower.rs`（`recv_segs`/`sibling` 逐段）、`crates/l-borrow/src/check.rs`（`origin_disjoint` 逐段）、`crates/lanc/tests/borrow_soundness.rs`；证据 `docs/l9.5/b9-r18-nested-sibling-field-2026-12-27.md`；21 §505；B9 台账 R18。**B9-R18 无新 IR；P34=B9 R11–R20（R11–R18 完成；R19–R20 待）**；IR-78/IR-79/IR-80/IR-81/IR-82 CLOSED_BY_REVIEW；P33=B9 R1–R10 收口归档 10/10 PASS；array X3/X4 已收口（R7）；动态下标 RB4 已收口（R8）；字段读下标无关根放行（R9）；无关根实参 R10 已修；死亡借用根 R11 已修；活跃共享借用 R12 已修；Vec 共享+读 R13 已修；结构兄弟字段 R14 已修；同字段名跨数组字段 R15 已修；Vec 死亡可变持有者 R16 已修；字段引用链兄弟区 &mut R17 已修；嵌套兄弟字段 R18 已修；v55 82/OPEN 7（P0 3：IR-01/02/03；P2 4）；CLOSED_BY_REVIEW 66；closed 67；P0 44/41 闭；B8/P32 归档（R22–R29）；B8 归档 29/40；B9 18/40；不预判 v56；不进 C+4。
+
 ## P-269（B9-R17，字段引用链兄弟区 `&mut`——`sa.w.r.add_mut(&mut *sa.arr[0].r)` 与反向放行；同字段/同元素/跨索引/借根仍拒；B7-R3 容器整体借用保持；无新 IR）
 - **FP 收口（Rust 允、R16 拒）**：`sa.w.r.add_mut(&mut *sa.arr[0].r)` / `&mut *sa.arr[0].s`、`sa.arr[0].r.add_mut(&mut *sa.w.r)` / `&mut *sa.w.s`、`sa.w.r.add_mut(&mut *sa.w.s)`、`sa.arr[0].r.add_mut(&mut *sa.arr[0].s)`。
 - **修（`crates/l-borrow/src/{lib.rs,check.rs}` R21）**：`Borrow` 增 `origin`（祖先→根字段来源路径，Deref 前；解析 hb 分支 `b.origin = b.path[..dpos].to_vec()`）；B7-R3 条件增 `origin_disjoint`：新借用 `path.first()` 与既有事实 `origin.first()` 均为 `Field` 且不同 → 不同字段兄弟区不冲突；否则按原规则。
@@ -166,6 +175,7 @@
 - **保持允**：`sa.arr[0].r.add_mut(&mut *sa.arr2[0].r)`（R15）；`sa.w.r.bump(sa.arr[0].r.b)` / 反向（R14/R15）。
 - **保守 FP（→R18+）**：本轮未发现新 FP（w→arr &mut 收口）；R7–R16 其余边界保留。
 - **测试**：新 `sibling_field_mut_borrow_origin_disjoint`（9 允+6 拒）；R14/R15 两处 `b9r14_fp_w_mut_arr_rejected`/`b9r15_fp_w_mut_arr_rejected` 移除（R17 允）；borrow 146→147；总测试 1879；l-borrow 6/6；l-mir 53/0；l-hir 0/0；17 套件全绿；R-12 11/11（sha `09EB78C3…`）；示例 19 正确；clippy 通过；evidence OK（B2 147/checks 406）。
+- **B9-R18：嵌套结构兄弟字段——`sa.inner.arr[0].r` 与 `sa.inner.w.r` 读写/`&mut` 放行；同字段/同元素/跨索引/借根仍拒；B7-R3 容器整体借用保持**；详见 P-270/`b9-r18-nested-sibling-field-2026-12-27.md`。
 - **位置**：`crates/l-borrow/src/lib.rs`（`Borrow.origin`）、`crates/l-borrow/src/check.rs`（B7-R3 `origin_disjoint`/`origin` 记录）、`crates/lanc/tests/borrow_soundness.rs`；证据 `docs/l9.5/b9-r17-borrow-origin-disjoint-mut-2026-12-27.md`；21 §504；B9 台账 R17。**B9-R17 无新 IR；P34=B9 R11–R20（R11–R17 完成；R18–R20 待）；`7b9c9458` 门 771.4s/1879/CI `52007057496` success/回填**；IR-78/IR-79/IR-80/IR-81/IR-82 CLOSED_BY_REVIEW；P33=B9 R1–R10 收口归档 10/10 PASS；array X3/X4 已收口（R7）；动态下标 RB4 已收口（R8）；字段读下标无关根放行（R9）；无关根实参 R10 已修；死亡借用根 R11 已修；活跃共享借用 R12 已修；Vec 共享+读 R13 已修；结构兄弟字段 R14 已修；同字段名跨数组字段 R15 已修；Vec 死亡可变持有者 R16 已修；字段引用链兄弟区 &mut R17 已修；v55 82/OPEN 7（P0 3：IR-01/02/03；P2 4）；CLOSED_BY_REVIEW 66；closed 67；P0 44/41 闭；B8/P32 归档（R22–R29）；B8 归档 29/40；B9 17/40；不预判 v56；不进 C+4。
 
 ## P-268（B9-R16，Vec 死亡可变持有者放行——`o=W(&mut p,…)` 未用后 `v[0].r.bump(p.b)` 允；逃逸/被借/后续使用/容器别名仍拒；`w→arr &mut` FP→R17+；无新 IR）

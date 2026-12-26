@@ -8302,3 +8302,85 @@ fn sibling_field_mut_borrow_origin_disjoint() {
         &mk("    let z: i64 = sa.w.r.add_mut(&mut p3)\n    return z\n"),
     );
 }
+
+// ---------------------------------------------------------------- B9-R18：嵌套结构兄弟字段（`sa.inner.arr[0].r` vs `sa.inner.w.r`）读写/`&mut` 放行；同字段/同元素/跨索引/借根仍拒
+/// B9-R18（B9 第十八轮；基线 B9-R17 `7b9c9458`；rustc 1.100.1 对照；**P34=B9 R11–R20**）：
+/// R14/R17 兄弟区只看「根后首段」；嵌套结构 `sa.inner.arr[0].r` 与 `sa.inner.w.r` 根后首段同为
+/// `inner`（或 `inner2` 场景下 R14 只比较首段）→ 兄弟判定失败：读被 R14 `elem_args_same` 拒、`&mut`
+/// 被 B7-R3 祖先冲突拒（Rust 允：`inner.arr` 与 `inner.w` 不同字段）。
+/// 修（R21）：`lower.rs` `sibling` 与 `check.rs` `origin_disjoint` 由「首段比较」改为**逐段比较、
+/// 首个不同段两侧均为字段且字段名不同 → 兄弟区**（一方为前缀/首异段非字段对 → 保守非兄弟）。
+/// 允（rustc 允）：`sa.inner.arr[0].r.bump(sa.inner.w.r.b)` / `sa.inner.w.s.b`、
+/// `sa.inner.arr[0].r.add_mut(&mut *sa.inner.w.r)` 与反向、`sa.inner.arr[0].r.add_mut(&mut *sa.inner.arr2[0].r)`、
+/// `sa.inner.arr[0].r.bump(sa.inner2.w.r.b)` / `add_mut(&mut *sa.inner2.w.r)`；R14–R17 全部允许保持。
+/// 拒（rustc 拒）：`sa.inner.arr[0].r.bump(p.b)`（E0503）、`sa.inner.arr[0].r.add_mut(&mut *sa.inner.arr[0].r)` /
+/// `&mut *sa.inner.arr[1].r`（E0499）、`sa.inner.w.r.bump(p3.b)`（E0503）、`sa.inner.w.r.add_mut(&mut *sa.inner.w.r)`
+/// （E0499）；R14–R17 全部拒保持；B7-R3 容器整体借用保持。
+/// 保守 FP（→R19+）：本轮未发现新 FP；R7–R17 其余边界保留。
+#[test]
+fn nested_sibling_field_deep_allowed() {
+    let rej = |name: &str, src: &str| {
+        let s = format!("{HEADER}\n{src}");
+        let (ok, err) = check(name, &s);
+        assert!(!ok, "[{name}] 应被拒绝：{err}\n{s}");
+    };
+    let acc = |name: &str, src: &str| {
+        let s = format!("{HEADER}\n{src}");
+        let (ok, err) = check(name, &s);
+        assert!(ok, "[{name}] 不应被拒绝：{err}\n{s}");
+    };
+    let st = "struct P109 {\n    a: i64,\n    b: i64\n}\nimpl P109 {\n    fn bump(&mut self, k: i64) i64 {\n        self.a += k\n        return self.a\n    }\n    fn add_mut(&mut self, o: &mut P109) i64 {\n        self.a += o.a\n        return self.a\n    }\n}\nstruct W109 {\n    r: &mut P109,\n    s: &mut P109\n}\nstruct Inner109 {\n    arr: [W109; 2],\n    arr2: [W109; 2],\n    w: W109\n}\nstruct SA109 {\n    inner: Inner109,\n    inner2: Inner109\n}\n";
+    let mk = |body: &str| {
+        format!("{st}fn main() i64 {{\n    let mut p: P109 = P109(1i64, 2i64)\n    let mut q: P109 = P109(3i64, 4i64)\n    let mut r: P109 = P109(5i64, 6i64)\n    let mut s: P109 = P109(7i64, 8i64)\n    let mut p3: P109 = P109(11i64, 12i64)\n    let mut q3: P109 = P109(13i64, 14i64)\n    let mut p4: P109 = P109(21i64, 22i64)\n    let mut q4: P109 = P109(23i64, 24i64)\n    let mut p5: P109 = P109(31i64, 32i64)\n    let mut q5: P109 = P109(33i64, 34i64)\n    let mut p6: P109 = P109(41i64, 42i64)\n    let mut q6: P109 = P109(43i64, 44i64)\n    let mut r6: P109 = P109(51i64, 52i64)\n    let mut s6: P109 = P109(53i64, 54i64)\n    let mut p7: P109 = P109(61i64, 62i64)\n    let mut q7: P109 = P109(63i64, 64i64)\n    let mut p8: P109 = P109(71i64, 72i64)\n    let mut q8: P109 = P109(73i64, 74i64)\n    let mut p9: P109 = P109(81i64, 82i64)\n    let mut q9: P109 = P109(83i64, 84i64)\n    let sa: SA109 = SA109(Inner109([W109(&mut p, &mut q), W109(&mut r, &mut s)], [W109(&mut p4, &mut q4), W109(&mut p5, &mut q5)], W109(&mut p3, &mut q3)), Inner109([W109(&mut p6, &mut q6), W109(&mut r6, &mut s6)], [W109(&mut p7, &mut q7), W109(&mut p8, &mut q8)], W109(&mut p9, &mut q9)))\n{body}}}\n")
+    };
+    // 允：嵌套兄弟 arr↔w（读/&mut/反向）、arr↔arr2、inner↔inner2（既有）
+    acc(
+        "b9r18_deep_read_allowed",
+        &mk("    let z: i64 = sa.inner.arr[0].r.bump(sa.inner.w.r.b)\n    return z\n"),
+    );
+    acc(
+        "b9r18_deep_read_s_allowed",
+        &mk("    let z: i64 = sa.inner.arr[0].r.bump(sa.inner.w.s.b)\n    return z\n"),
+    );
+    acc(
+        "b9r18_deep_mut_allowed",
+        &mk("    let z: i64 = sa.inner.arr[0].r.add_mut(&mut *sa.inner.w.r)\n    return z\n"),
+    );
+    acc(
+        "b9r18_deep_mut_rev_allowed",
+        &mk("    let z: i64 = sa.inner.w.r.add_mut(&mut *sa.inner.arr[0].r)\n    return z\n"),
+    );
+    acc(
+        "b9r18_deep_mut_arr2_allowed",
+        &mk("    let z: i64 = sa.inner.arr[0].r.add_mut(&mut *sa.inner.arr2[0].r)\n    return z\n"),
+    );
+    acc(
+        "b9r18_inner2_read_allowed",
+        &mk("    let z: i64 = sa.inner.arr[0].r.bump(sa.inner2.w.r.b)\n    return z\n"),
+    );
+    acc(
+        "b9r18_inner2_mut_allowed",
+        &mk("    let z: i64 = sa.inner.arr[0].r.add_mut(&mut *sa.inner2.w.r)\n    return z\n"),
+    );
+    // 拒：借根 p；同元素/跨索引 arr；w 根 p3；w 同字段自 &mut
+    rej(
+        "b9r18_deep_borrowed_rejected",
+        &mk("    let z: i64 = sa.inner.arr[0].r.bump(p.b)\n    return z\n"),
+    );
+    rej(
+        "b9r18_deep_self_mut_rejected",
+        &mk("    let z: i64 = sa.inner.arr[0].r.add_mut(&mut *sa.inner.arr[0].r)\n    return z\n"),
+    );
+    rej(
+        "b9r18_deep_other_mut_rejected",
+        &mk("    let z: i64 = sa.inner.arr[0].r.add_mut(&mut *sa.inner.arr[1].r)\n    return z\n"),
+    );
+    rej(
+        "b9r18_deep_w_root_rejected",
+        &mk("    let z: i64 = sa.inner.w.r.bump(p3.b)\n    return z\n"),
+    );
+    rej(
+        "b9r18_deep_w_self_mut_rejected",
+        &mk("    let z: i64 = sa.inner.w.r.add_mut(&mut *sa.inner.w.r)\n    return z\n"),
+    );
+}

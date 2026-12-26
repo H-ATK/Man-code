@@ -5028,13 +5028,25 @@ fn check_fn(f: &MirFn, fns: &[MirFn], types: &TypeTable, diags: &mut Vec<Diagnos
                                             (Segment::Field(a), Segment::Field(b)) if a == b
                                         )
                                 });
-                            // B9-R17：新借用首段字段与既有事实的「祖先→根字段来源」首段不同
-                            // （`sa.arr[0].r` vs `sa.w.r`；`sa.w.r` vs `sa.arr[0].r`）→ 不同字段
-                            // 兄弟区，不按 B7-R3「借容器整体」判冲突（Rust 字段模型允许）。
-                            let origin_disjoint = matches!(
-                                (new.path.first(), fd.origin.first()),
-                                (Some(Segment::Field(a)), Some(Segment::Field(b))) if a != b
-                            );
+                            // B9-R17/R18：新借用路径与既有事实的「祖先→根字段来源」路径逐段比较，
+                            // 首个不同段两侧均为字段且字段名不同 → 不同字段兄弟区（`sa.arr[0].r` vs
+                            // `sa.w.r`；嵌套 `sa.inner.arr[0].r` vs `sa.inner.w.r`），不按 B7-R3
+                            // 「借容器整体」判冲突（Rust 字段模型允许）。
+                            let origin_disjoint = {
+                                let mut i = 0;
+                                let mut dis = false;
+                                while i < new.path.len() && i < fd.origin.len() {
+                                    if new.path[i] != fd.origin[i] {
+                                        dis = matches!(
+                                            (&new.path[i], &fd.origin[i]),
+                                            (Segment::Field(a), Segment::Field(b)) if a != b
+                                        );
+                                        break;
+                                    }
+                                    i += 1;
+                                }
+                                dis
+                            };
                             new_root_is_container
                                 && h_is_ref
                                 && fd.root != new.root
