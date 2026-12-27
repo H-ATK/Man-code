@@ -342,3 +342,11 @@
 ## 67. D281 追加（task-105；2026-12-27 08:0x；WIP 等窗口）
 
 - P34 收口（B9 R11–R20 10/10；终稿 `c2c632e2`；verify R11–R20 10/10=354 checks）；R20 clean 由 Lead 记（P34j `04cba34e`；verify R20 `28b211a5` 38/38）；P33/P34 收口归档；B9 20/40；B9-R21 WIP；P35=B9 R21–R30；v55 保持；B8/P32 归档保持；task-89/GAP-35 OPEN；教程 v0.3.2/HTML 254,082/`6f814e0a…`@16:32:30 不变；归档 27/27 MATCH；不写 R21+ 结果/v56/B9 收口/已验收/已支持/已发布。
+
+## 69. B5：教程 v0.3.3 / HTML 重建 263,565/`ae773781…` / 归档 28/28 MATCH（D371；task-126；2026-12-27；GL-05 仍未关闭）
+
+- **教程**：`docs/manual/00-零基础教程.md` 升 **v0.3.3**（113,419 B；原 104,472）；只新增 **12A B9 借用/移动边界补充章（R21–R40）+ B10 非 B9 短注**；前 13 章/附录/示例不改；示例 34/34、完整块 11/11、片段 39（28/28）不变。
+- **HTML**：`python docs/manual/build_html.py`（2026-12-27 19:25:08；安静窗口/锁内）→ 桌面 HTML **263,565 B / SHA256 `ae773781b457a563361020ae3ce7025ad468ce303eb970c7439e3b58f15fe744`**（md 113,419 B）。
+- **归档**：`Man大文件\manual-html-archive-2026-12-24\` 新增 `Man语言-零基础教程-2026-12-27-v033-263565.html`；旧 v0.3.2 `...-v032-254082.html`（254,082/`6f814e0a…`）保留；**共 28 份 HTML；SHA256 复算 28/28 MATCH（旧 27/27 + 新 1/1）**；`SHA256SUMS.txt`/README 已更新；大文件不入库（D54）。
+- **校验（2026-12-27 19:25；`-v033` 证据）**：`manual-verify` 34/34；`manual-tutorial-check` PASS（11/11）；`manual-fragments-verify` 28/28（failed 0）；`manual-fragments-check` 0 failed invariants（fences 126；blocks 63；fragments 39）；证据 `docs/l9.5/gl-05-*-2026-12-27-v033.json`。
+- **不发布/不 tag**；GL-05 未关闭；Gate-L NOT_PASSED；1.0 未完成；P0 不 waiver；L2；不代签/不预判 v57。

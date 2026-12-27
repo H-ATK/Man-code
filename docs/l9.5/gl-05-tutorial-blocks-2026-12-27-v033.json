@@ -1,0 +1,136 @@
+{
+    "kind":  "man-manual-tutorial-check/1",
+    "generated_at":  "2026-12-27T19:25:11.6991516+08:00",
+    "git_head":  "eedf3010",
+    "root":  "C:\\Users\\20823\\Desktop\\Man语言开发",
+    "doc":  "docs/manual/00-零基础教程.md",
+    "lanc":  {
+                 "path":  "C:\\Users\\20823\\Desktop\\Man语言开发\\target\\debug\\lanc.exe",
+                 "mtime":  "2026-12-27T19:12:55.4757550+08:00"
+             },
+    "scope":  "fenced blocks containing fn main() i64, excluding blocks marked planned/negative (U+2B1C/U+274C); --check only (no run, no output compare)",
+    "totals":  {
+                   "blocks":  11,
+                   "passed":  11,
+                   "failed":  0
+               },
+    "results":  [
+                    {
+                        "block":  "L295-L300",
+                        "first_line":  "// 最小可运行程序",
+                        "exit":  0,
+                        "ok":  true,
+                        "codes":  [
+
+                                  ],
+                        "detail":  ""
+                    },
+                    {
+                        "block":  "L320-L324",
+                        "first_line":  "fn main() i64 {",
+                        "exit":  0,
+                        "ok":  true,
+                        "codes":  [
+
+                                  ],
+                        "detail":  ""
+                    },
+                    {
+                        "block":  "L449-L460",
+                        "first_line":  "fn main() i64 {",
+                        "exit":  0,
+                        "ok":  true,
+                        "codes":  [
+
+                                  ],
+                        "detail":  ""
+                    },
+                    {
+                        "block":  "L474-L479",
+                        "first_line":  "fn main() i64 {",
+                        "exit":  0,
+                        "ok":  true,
+                        "codes":  [
+                                      "W-UNUSE",
+                                      "W-UNUSED-VARIABLE"
+                                  ],
+                        "detail":  "lanc.exe : warning[W-UNUSED-VARIABLE]: 局部变量 `s` 声明了但没被读取 | At C:\\Users\\20823\\Desktop\\Man语言开发\\scripts\\manual-tutorial-check.ps1:74 char:17 | +         $out = (\u0026 $bin --check $file 2\u003e\u00261 | Out-String) | +                 ~~~~~~~~~~~~~~~~~~~~~~~~~ |     + CategoryInfo          : NotSpecified: (warning[W-UNUSE...变量 `s` 声明了但没被读取:String) [], RemoteException |     + FullyQualifiedErrorId : NativeCommandError |   |   = help: 删掉它，或改名成 `_` 或 `_` 开头（约定：故意不用，如 RAII 守卫）；只写不读也算未使用 |"
+                    },
+                    {
+                        "block":  "L875-L888",
+                        "first_line":  "struct Point {",
+                        "exit":  0,
+                        "ok":  true,
+                        "codes":  [
+                                      "W-UNUSE",
+                                      "W-UNUSED-VARIABLE"
+                                  ],
+                        "detail":  "lanc.exe : warning[W-UNUSED-VARIABLE]: 局部变量 `px` 声明了但没被读取 | At C:\\Users\\20823\\Desktop\\Man语言开发\\scripts\\manual-tutorial-check.ps1:74 char:17 | +         $out = (\u0026 $bin --check $file 2\u003e\u00261 | Out-String) | +                 ~~~~~~~~~~~~~~~~~~~~~~~~~ |     + CategoryInfo          : NotSpecified: (warning[W-UNUSE...量 `px` 声明了但没被读取:String) [], RemoteException |     + FullyQualifiedErrorId : NativeCommandError |   |   = help: 删掉它，或改名成 `_` 或 `_` 开头（约定：故意不用，如 RAII 守卫）；只写不读也算未使用 | warning[W-UNUSED-VARIABLE]: 局部变量 `py` 声明了但没被读取 |   = help: 删掉它，或改名成 `_` 或 `_` 开头（约定：故意不用，如 RAII 守卫）；只写不读也算未使用 |"
+                    },
+                    {
+                        "block":  "L982-L991",
+                        "first_line":  "fn main() i64 {",
+                        "exit":  0,
+                        "ok":  true,
+                        "codes":  [
+                                      "W-UNUSE",
+                                      "W-UNUSED-VARIABLE"
+                                  ],
+                        "detail":  "lanc.exe : warning[W-UNUSED-VARIABLE]: 局部变量 `n` 声明了但没被读取 | At C:\\Users\\20823\\Desktop\\Man语言开发\\scripts\\manual-tutorial-check.ps1:74 char:17 | +         $out = (\u0026 $bin --check $file 2\u003e\u00261 | Out-String) | +                 ~~~~~~~~~~~~~~~~~~~~~~~~~ |     + CategoryInfo          : NotSpecified: (warning[W-UNUSE...变量 `n` 声明了但没被读取:String) [], RemoteException |     + FullyQualifiedErrorId : NativeCommandError |   |   = help: 删掉它，或改名成 `_` 或 `_` 开头（约定：故意不用，如 RAII 守卫）；只写不读也算未使用 |"
+                    },
+                    {
+                        "block":  "L1021-L1035",
+                        "first_line":  "fn main() i64 {",
+                        "exit":  0,
+                        "ok":  true,
+                        "codes":  [
+                                      "W-UNUSE",
+                                      "W-UNUSED-VARIABLE"
+                                  ],
+                        "detail":  "lanc.exe : warning[W-UNUSED-VARIABLE]: 局部变量 `y` 声明了但没被读取 | At C:\\Users\\20823\\Desktop\\Man语言开发\\scripts\\manual-tutorial-check.ps1:74 char:17 | +         $out = (\u0026 $bin --check $file 2\u003e\u00261 | Out-String) | +                 ~~~~~~~~~~~~~~~~~~~~~~~~~ |     + CategoryInfo          : NotSpecified: (warning[W-UNUSE...变量 `y` 声明了但没被读取:String) [], RemoteException |     + FullyQualifiedErrorId : NativeCommandError |   |   = help: 删掉它，或改名成 `_` 或 `_` 开头（约定：故意不用，如 RAII 守卫）；只写不读也算未使用 |"
+                    },
+                    {
+                        "block":  "L1067-L1079",
+                        "first_line":  "fn make() String {",
+                        "exit":  0,
+                        "ok":  true,
+                        "codes":  [
+                                      "W-UNUSE",
+                                      "W-UNUSED-VARIABLE"
+                                  ],
+                        "detail":  "lanc.exe : warning[W-UNUSED-VARIABLE]: 局部变量 `n` 声明了但没被读取 | At C:\\Users\\20823\\Desktop\\Man语言开发\\scripts\\manual-tutorial-check.ps1:74 char:17 | +         $out = (\u0026 $bin --check $file 2\u003e\u00261 | Out-String) | +                 ~~~~~~~~~~~~~~~~~~~~~~~~~ |     + CategoryInfo          : NotSpecified: (warning[W-UNUSE...变量 `n` 声明了但没被读取:String) [], RemoteException |     + FullyQualifiedErrorId : NativeCommandError |   |   = help: 删掉它，或改名成 `_` 或 `_` 开头（约定：故意不用，如 RAII 守卫）；只写不读也算未使用 |"
+                    },
+                    {
+                        "block":  "L1261-L1276",
+                        "first_line":  "fn read_reg(c: \u0026Cap\u003cMmio\u003cu32\u003e\u003e) u32 {",
+                        "exit":  0,
+                        "ok":  true,
+                        "codes":  [
+                                      "W-UNUSE",
+                                      "W-UNUSED-VARIABLE"
+                                  ],
+                        "detail":  "lanc.exe : warning[W-UNUSED-VARIABLE]: 局部变量 `v` 声明了但没被读取 | At C:\\Users\\20823\\Desktop\\Man语言开发\\scripts\\manual-tutorial-check.ps1:74 char:17 | +         $out = (\u0026 $bin --check $file 2\u003e\u00261 | Out-String) | +                 ~~~~~~~~~~~~~~~~~~~~~~~~~ |     + CategoryInfo          : NotSpecified: (warning[W-UNUSE...变量 `v` 声明了但没被读取:String) [], RemoteException |     + FullyQualifiedErrorId : NativeCommandError |   |   = help: 删掉它，或改名成 `_` 或 `_` 开头（约定：故意不用，如 RAII 守卫）；只写不读也算未使用 |"
+                    },
+                    {
+                        "block":  "L1288-L1298",
+                        "first_line":  "fn main() i64 {",
+                        "exit":  0,
+                        "ok":  true,
+                        "codes":  [
+                                      "W-UNUSE",
+                                      "W-UNUSED-VARIABLE"
+                                  ],
+                        "detail":  "lanc.exe : warning[W-UNUSED-VARIABLE]: 局部变量 `v` 声明了但没被读取 | At C:\\Users\\20823\\Desktop\\Man语言开发\\scripts\\manual-tutorial-check.ps1:74 char:17 | +         $out = (\u0026 $bin --check $file 2\u003e\u00261 | Out-String) | +                 ~~~~~~~~~~~~~~~~~~~~~~~~~ |     + CategoryInfo          : NotSpecified: (warning[W-UNUSE...变量 `v` 声明了但没被读取:String) [], RemoteException |     + FullyQualifiedErrorId : NativeCommandError |   |   = help: 删掉它，或改名成 `_` 或 `_` 开头（约定：故意不用，如 RAII 守卫）；只写不读也算未使用 |"
+                    },
+                    {
+                        "block":  "L2003-L2014",
+                        "first_line":  "#[panic_handler]",
+                        "exit":  0,
+                        "ok":  true,
+                        "codes":  [
+
+                                  ],
+                        "detail":  ""
+                    }
+                ]
+}

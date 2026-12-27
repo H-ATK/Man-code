@@ -653,3 +653,12 @@
 - **证据归档**：`docs/l9.5/gl-07-contract-all-2026-12-27.{json,md}`、`gl-07-bi-contract-2026-12-27.{json,md}`、`gl-07-b4-r11-bi30-classification-2026-12-27.md`。
 - **B4 状态**：已交；**GL-07 未关闭**；B5 HTML 重建暂不授权；B6 关闭就绪矩阵待 B2/B3/B4 后；B3 task-119（GL-06 verify 空窗刷新）待领。
 - **不宣称**：GL-05/06/07 关闭；Gate-L 通过；1.0；clean 40/40；P36 clean；IR-83 关闭；R41+/B10 R2+ 结果；发布/P0 waiver；不代签/不预判 v57。
+
+## 79. D371 / task-126（B5）：教程 v0.3.3 + HTML 重建/归档 28/28 MATCH + B6 更新（2026-12-27；GL-05 未关闭；不发布/不 tag）
+
+- **授权**：D371 `ce404920` 用户授权 B5+教程解冻；本地构建/无付费；不发布/不 tag；不改语言/核心/CI/18 其他。
+- **教程 v0.3.3**：只新增 12A B9 R21–R40 补充章 + B10 非 B9 短注；B9 40/40 收口、clean 36/40（R1–R32、R37–R40）、R33–R36 不 clean；P36a clean/P36b 不 clean/P36c clean/P36 not clean；clean 40/40 不成立；FN-OPEN 0；A40/A47→B10-R1/R2（非 B9）；IR-83 OPEN；GAP/FP/FN-DIFF；不写 R41+/B10 R12+。
+- **HTML/归档**：263,565/`ae773781…`@19:25:08；旧 v0.3.2 254,082/`6f814e0a…` 保留；归档 28 份、28/28 MATCH；校验 34/34、11/11、39（28/28）。
+- **R-03 / contract**：**R-03 已由 B10-R13 修**（termcheck 进 `--help`；非 B9；B10-R13 记录 contract-all 0 warn）；**contract-bi 已进 CI**（task-124 `b8fed8d6`）；B5 19:25 复核 fail=0 warn=1（`binary_stale`：lanc 19:12:55 旧于源码 19:25:24；B10 WIP；最新构建复跑即消，非 R-03）；**BI 单一源（R-04）** 仍待 Lead/主线。
+- **B6 矩阵**：已更新（GL-05 B5 完成；GL-07 R-03 已修/contract-bi CI；仍 0/3 可签核、GL-05/06/07 未关闭）。
+- **仍未做**：B5 完成不解 GL-05 关闭（clean VM/真机/“只读能写代码”未证/P0 GAP-03/07/25/GL-04/08/11）；GL-06 D1–D4 等 GL-08；GL-07 单一源/生成化；教程 v0.3.3 不发布/不 tag；Gate-L NOT_PASSED；1.0 未完成；不代签/不预判 v57。
