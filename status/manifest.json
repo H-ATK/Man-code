@@ -1,7 +1,7 @@
 {
   "stage": "**工作中（D288；goal active/armed；B9 R1–R40）**；**B9 23/40（R1–R23 收口；R23 未 clean；verify R23 待；B9-R24 WIP）**；**IR-83 [P0] OPEN（v56 不变：83/OPEN 8；P0 4：IR-01/02/03/83；P2 4；closed 67；P0 45/41）——R23 收口①③+A+B；残余 C + 路径敏感/入口块重初始化/容器 API/FP→R24+；IR-83 保持 OPEN、不新开 IR**；**docs task-105 验收 `4338af84`（16 文件 docs-only；R20/P34 批次；D280–D281）；task-108 建（P35 docs）；R24 WIP 不写结果；P35=R21–R30（P35c 已核；verify R23/24 待）**；**P34 终稿 `c2c632e2`；verify R11–R20 10/10（354 checks）**；**B8 归档 29/40**；repair 待命；C+4 冻结/C+5=A；GAP-35 OPEN；无发布/P0 不 waiver/L2；Gate-L NOT PASSED；1.0 未完成",
-  "updated_at": "2026-12-27T09:50:00+08:00",
-  "tests": 1885,
+  "updated_at": "2026-12-27T09:42:55+08:00",
+  "tests": 1886,
   "commit": "c5f02341",
   "release_status": "NO_RELEASED_VERSION（尚无任何已发布版本；当前开发主线=未来 1.0 本体；1.0 = Gate-L + 其余设计清单项（服务器线已删除 D108；其余无排除项；Xtensa Tier3 不入 must；D112 默认应用/白名单入 1.0；自研浏览器为后续新项、非既有清单排除）；1.0 是未来目标版本/内部验收名；Gate-L 未过；发布由用户决定）",
   "release_policy": {
@@ -129,7 +129,7 @@
     "p32_verify": "task-91 completed (P32 B8 R22-R29 archive; verify f1df908c; R29 verify 36/36; R30-R31 not run)",
     "p31_docs": "P31/v45 + P30/v44 + tutorial v0.3.2; docs task-87/84 WIP; wait lock window",
     "repair_portable": "task-88 completed (0a999265+58256df1); independent verify task-89 completed d89db2aa: 157/0, 25/0, 19/0, F2P 58/99, manual 5/5; GAP-35 OPEN (real zip/clean VM/editor/runtime edges unverified); docs next batch sync; no close",
-    "mainline": "B9-R23 closed (650a1863 + 622dd121; gate attempt2 905.1s/1885 + CI 52037024022 success + backfill; attempt1 sort_heap FP fixed): IR-83 residual 5/5 + P35b A/B fixed conservatively; IR-83 OPEN not closed; branch/loop FP + container-API moves -> R24+; P35=R21-R30 R21/R22 clean + R23 done; P34 closed 10/10; B9 23/40; R24 next; goal active/armed",
+    "mainline": "B9-R24 self-test done (IR-83 residual C fixed: element target <- field source; CFG path-sensitive may-moved fixes branch/loop/join/loop-reinit FP; target/sibling fields allowed; R21 4 FP + return t.0/w + container APIs -> R25+; IR-83 OPEN not closed; borrow 154; tests 1886; P35=R21-R30 R21/R22 clean + R23/R24 done; R24 unreviewed); gate/CI pending; B9 24/40; R25 next; goal active/armed",
     "docs_r21_r24": "task-87 1c62c5d4; PAUSED D233; next batch R29 closure/verify/P32 pause note after resume; tutorial unchanged",
     "p33_independent": "task-92 completed (P33 B9 R1-R10 reviewed; P33j+final 965e2fb8); P34 task-99 pending (B9 R11-R20)",
     "p33_verify": "task-93 completed (P33 B9 R1-R10 verify; final 6a0d9dcd 10/10 PASS); P34 task-100 pending (B9 R11-R20)",
@@ -875,10 +875,10 @@
     "goal": "old goal edited to B9 objective/budget (roundsStarted 59->99) but phase paused; resume requires user"
   },
   "b9": {
-    "rounds_done": 23,
+    "rounds_done": 24,
     "rounds_total": 40,
-    "current_round": 24,
-    "state": "B9 23/40 (R23 closed: 650a1863 gate attempt1 fail sort_heap -> 622dd121 fix -> gate attempt2 905.1s/1885 PASS; CI attempt1 52035541707 fail -> attempt2 52037024022 success 4/4; backfill 6c0454e1; borrow 153; tests 1885; R23 not clean; P35c new residual C element target <- field source with source reuse E0382 -> R24+; residual 5/5 corrected to 6/6 incl C; FP entry-block reinit/path-sensitive/container APIs + R21 4 FP -> R24+; IR-83 stays OPEN; R24 WIP); v56 unchanged (83/OPEN 8; P0 4: IR-01/02/03/83; P2 4; closed 67; P0 45/41); no v57",
+    "current_round": 25,
+    "state": "B9-R24 done (gate pending; IR-83 [P0] OPEN D282/D287 v56 83/OPEN 8; P35=B9 R21-R30 R21/R22 clean + R23/R24 done; P34 closed 10/10; P33 archived 10/10): IR-83 residual C (element target <- field source, source reuse) rejected + CFG path-sensitive may-moved (branch/loop/join/loop-reinit FP fixed; branch-move join use rejected); field-path tracking with target/sibling not mis-rejected; R21 4 FP + return t.0/return w + container-API moves + field-tracking linear approximation -> R25+; IR-83 not closed; borrow 154; tests 1886; R24 unreviewed; B9 24/40; B8/P32 archived R22-R29",
     "started_at": "2026-12-26T21:1x+08:00",
     "r1": {
       "commit": "f2b1c0c0",
@@ -1155,6 +1155,19 @@
       "borrow": 153,
       "tests": 1885,
       "review": "R23 not clean; P35c report/verify R23 pending; IR-83 OPEN; residual C added; residual 5/5 corrected to 6/6; FP -> R24+"
+    },
+    "r24": {
+      "commit": "pending",
+      "kind": "IR-83 residual C (element target <- field source reuse) + CFG path-sensitive may-moved; IR-83 OPEN",
+      "fix": "l-borrow check.rs check_aggregate_move_uses rewritten as CFG may-moved dataflow (union joins, fixpoint, agg_block_succs) + field-path tracking (agg_place_key/agg_collect_place_paths; field-source Use to projected target; source field/root prefix rejected; target/sibling allowed)",
+      "test": "aggregate_move_path_sensitive_and_field_source_rejected_r24 (7 allow + 5 reject)",
+      "borrow": 154,
+      "tests": 1886,
+      "gate": "pending",
+      "ci": "pending",
+      "review": "not independently reviewed; P35 R21-R30 review pending",
+      "ir83": "OPEN (D282/D287); not closed; residual C fixed; path/reinit FP narrowed; R21 4 FP + return t.0/w + container APIs + linear field pass -> R25+",
+      "notes": "R21/R22/R23 kept; sort_heap/real_bench pass; R23 report C addendum (P35c)"
     }
   },
   "goal": {

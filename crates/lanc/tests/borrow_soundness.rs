@@ -8717,3 +8717,68 @@ fn aggregate_move_call_arg_and_reinit_rejected_r23() {
     rej("b9r23_elem_wn_elem_src_rejected", &mk("    let mut aw: [Wn115; 1] = [Wn115(&mut p1, &mut q1)]\n    aw[0] = sa.arr[0].inner\n    let z: i64 = aw[0].r.bump(1i64)\n    return z\n"));
     rej("b9r23_elem_w2_elem_src_rejected", &mk("    let mut a: [W2115; 1] = [W2115(Wn115(&mut p1, &mut q1), &mut p2, &mut q2)]\n    a[0] = sa.arr[0]\n    let z: i64 = a[0].inner.r.a\n    return z\n"));
 }
+
+// ---------------------------------------------------------------- B9-R24：CFG 路径敏感 may-moved（分支/循环/重初始化 FP 收窄）+ 字段来源→元素目标（P35c C）
+/// B9-R24（B9 第二十四轮；基线 B9-R23 `622dd121`；rustc 1.100.1 对照；**P35=B9 R21–R30**）：
+/// **IR-83 残留 C 收口 + 路径 FP 收窄（IR-83 保持 OPEN，不关闭）**：
+/// - **CFG 路径敏感 may-moved**（`check_aggregate_move_uses` 重写）：块内按语句转移；join 取前驱并集（任一
+///   路径已移动即 may-moved）；`if`/循环内重初始化只在对应路径清除。修：分支互斥移出/使用（`if c { let h=w2;
+///   … } else { w2… }`）、两分支都重初始化、join 后重初始化、`loop { w2=..; break }` 重初始化 → 旧 R23 保守拒
+///   （FP）现**允**（rustc 允）；`if c { let h=w2; … }` 后 join 使用 → 拒（rustc E0382）。
+/// - **P35c C：元素目标 ← 字段来源（同局部，源再用）**：`sa.arr[0] = sa.w; …; sa.w.inner.r.bump(1)` 旧 exit 0
+///   （FN；rustc E0382）；修：新 `agg_place_key`/`agg_collect_place_paths` 字段路径跟踪——`Use(字段链)→投影目标`
+///   记录 `(root, field_path)`；后续按路径前缀查使用（Ref/Use/Call/Aggregate/Binary/Unary/Cast/EnumPayload/
+///   EnumTag；解引用不改前缀、Index 跳过）→ 源字段/整根使用拒「不能使用已移动的字段/聚合（`sa.w`）」；
+///   目标字段/元素（如 `sa.arr[0]`）与兄弟字段（`sa.w2`）不误拒；`o.w = sa.w` 后使用 `o.w`/`sa.arr[0]` 允、
+///   使用 `sa.w` 拒；写入恰为已移动字段本身 = 重初始化允许，写其子字段 = 使用拒绝。
+///
+/// 允（rustc 允）：分支互斥移出/使用（两种方向）、两分支重初始化、join 后重初始化、`loop { w2=..; break }` 后使用、
+/// `sa.arr[0]=sa.w` 后使用目标 `sa.arr[0]`、`o.w=sa.w` 后使用 `o.w`/`sa.arr[0]`。
+/// 拒（rustc 拒）：分支移出后 join 使用；`sa.arr[0]=sa.w` 后使用 `sa.w`（读/写）；`o.w=sa.w` 后使用 `sa.w`。
+/// 边界（→R25+）：R21 4 保守 FP（`sa.w.inner`/`sa.w`/`w2.inner`/`let h=t.0`）；`return t.0`/`return w` 既存小 FP；
+/// 容器 API（`VecPush`/`VecSet`/`HashMapInsert` 等）移动未跟踪；字段跟踪为块序线性（循环回边/异常块序近似）；
+/// 路径收集未覆盖的 Rvalue 变体保守忽略。
+#[test]
+fn aggregate_move_path_sensitive_and_field_source_rejected_r24() {
+    let rej = |name: &str, src: &str| {
+        let s = format!("{HEADER}\n{src}");
+        let (ok, err) = check(name, &s);
+        assert!(!ok, "[{name}] 应被拒绝：{err}\n{s}");
+    };
+    let acc = |name: &str, src: &str| {
+        let s = format!("{HEADER}\n{src}");
+        let (ok, err) = check(name, &s);
+        assert!(ok, "[{name}] 不应被拒绝：{err}\n{s}");
+    };
+    let st = "struct P116 {\n    a: i64,\n    b: i64\n}\nimpl P116 {\n    fn bump(&mut self, k: i64) i64 {\n        self.a += k\n        return self.a\n    }\n}\nstruct Wn116 {\n    r: &mut P116,\n    s: &mut P116\n}\nstruct W2116 {\n    inner: Wn116,\n    r: &mut P116,\n    s: &mut P116\n}\nstruct O2116 {\n    w: W2116\n}\nstruct SA116 {\n    arr: [W2116; 2],\n    w: W2116\n}\n";
+    let mk = |body: &str| {
+        format!("{st}fn main() i64 {{\n    let mut p1: P116 = P116(1i64, 2i64)\n    let mut q1: P116 = P116(3i64, 4i64)\n    let mut p2: P116 = P116(5i64, 6i64)\n    let mut q2: P116 = P116(7i64, 8i64)\n    let mut p3: P116 = P116(11i64, 12i64)\n    let mut q3: P116 = P116(13i64, 14i64)\n    let mut p4: P116 = P116(15i64, 16i64)\n    let mut q4: P116 = P116(17i64, 18i64)\n    let mut p5: P116 = P116(21i64, 22i64)\n    let mut q5: P116 = P116(23i64, 24i64)\n    let mut p6: P116 = P116(25i64, 26i64)\n    let mut q6: P116 = P116(27i64, 28i64)\n    let mut p7: P116 = P116(31i64, 32i64)\n    let mut q7: P116 = P116(33i64, 34i64)\n    let mut p8: P116 = P116(35i64, 36i64)\n    let mut q8: P116 = P116(37i64, 38i64)\n    let mut p9: P116 = P116(41i64, 42i64)\n    let mut q9: P116 = P116(43i64, 44i64)\n    let mut p10: P116 = P116(45i64, 46i64)\n    let mut q10: P116 = P116(47i64, 48i64)\n    let mut c: i64 = 1i64\n    let mut zz: i64 = 0i64\n    let mut sa: SA116 = SA116([W2116(Wn116(&mut p5, &mut q5), &mut p6, &mut q6), W2116(Wn116(&mut p7, &mut q7), &mut p8, &mut q8)], W2116(Wn116(&mut p9, &mut q9), &mut p10, &mut q10))\n    let mut o: O2116 = O2116(W2116(Wn116(&mut p1, &mut q1), &mut p2, &mut q2))\n{body}}}\n")
+    };
+    // 允：CFG 路径敏感（互斥分支/两分支重初始化/join 重初始化/loop 重初始化）
+    acc("b9r24_branch_exclusive_then_move_allowed", &mk("    let w2: W2116 = W2116(Wn116(&mut p3, &mut q3), &mut p4, &mut q4)\n    if c == 1i64 {\n        let h: W2116 = w2\n        zz = h.inner.r.a\n    } else {\n        zz = w2.inner.r.bump(1i64)\n    }\n    return zz\n"));
+    acc("b9r24_branch_exclusive_else_move_allowed", &mk("    let w2: W2116 = W2116(Wn116(&mut p3, &mut q3), &mut p4, &mut q4)\n    if c == 1i64 {\n        zz = w2.inner.r.a\n    } else {\n        let h: W2116 = w2\n        zz = h.inner.r.a\n    }\n    return zz\n"));
+    acc("b9r24_both_branches_reinit_allowed", &mk("    let mut w2: W2116 = W2116(Wn116(&mut p3, &mut q3), &mut p4, &mut q4)\n    let h: W2116 = w2\n    if c == 1i64 {\n        w2 = W2116(Wn116(&mut p1, &mut q1), &mut p2, &mut q2)\n    } else {\n        w2 = W2116(Wn116(&mut p5, &mut q5), &mut p6, &mut q6)\n    }\n    return w2.inner.r.bump(1i64)\n"));
+    acc("b9r24_join_reinit_allowed", &mk("    let mut w2: W2116 = W2116(Wn116(&mut p3, &mut q3), &mut p4, &mut q4)\n    let h: W2116 = w2\n    if c == 1i64 {\n        zz = zz + 1i64\n    }\n    w2 = W2116(Wn116(&mut p1, &mut q1), &mut p2, &mut q2)\n    return w2.inner.r.bump(1i64)\n"));
+    acc("b9r24_loop_reinit_allowed", &mk("    let mut w2: W2116 = W2116(Wn116(&mut p3, &mut q3), &mut p4, &mut q4)\n    let h: W2116 = w2\n    loop {\n        w2 = W2116(Wn116(&mut p1, &mut q1), &mut p2, &mut q2)\n        break\n    }\n    return w2.inner.r.bump(1i64)\n"));
+    // 允：P35c C——目标字段/元素与兄弟字段不误拒
+    acc(
+        "b9r24_elem_from_field_target_use_allowed",
+        &mk("    sa.arr[0] = sa.w\n    let z: i64 = sa.arr[0].inner.r.bump(1i64)\n    return z\n"),
+    );
+    acc("b9r24_field_from_field_target_and_sibling_allowed", &mk("    o.w = sa.w\n    let z: i64 = o.w.inner.r.a\n    let y: i64 = sa.arr[0].inner.r.bump(1i64)\n    return z + y\n"));
+    // 拒：分支移出后 join 使用；P35c C 源字段再用（同局部/跨局部）
+    rej("b9r24_move_in_branch_use_after_join_rejected", &mk("    let w2: W2116 = W2116(Wn116(&mut p3, &mut q3), &mut p4, &mut q4)\n    if c == 1i64 {\n        let h: W2116 = w2\n        zz = h.inner.r.a\n    }\n    zz = zz + w2.inner.r.a\n    return zz\n"));
+    rej(
+        "b9r24_field_source_reuse_rejected",
+        &mk("    sa.arr[0] = sa.w\n    let z: i64 = sa.w.inner.r.bump(1i64)\n    return z\n"),
+    );
+    rej(
+        "b9r24_field_source_read_rejected",
+        &mk("    sa.arr[0] = sa.w\n    let z: i64 = sa.w.inner.r.a\n    return z\n"),
+    );
+    rej("b9r24_field_source_reuse_after_target_use_rejected", &mk("    sa.arr[0] = sa.w\n    let z: i64 = sa.arr[0].inner.r.a\n    let y: i64 = sa.w.inner.r.bump(1i64)\n    return z + y\n"));
+    rej(
+        "b9r24_cross_field_source_reuse_rejected",
+        &mk("    o.w = sa.w\n    let z: i64 = sa.w.inner.r.a\n    return z\n"),
+    );
+}
