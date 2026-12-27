@@ -1,6 +1,6 @@
 {
   "stage": "**B10 27/40（D380 恢复；R1–R4、R8、R11、R14、R15、R22、R25、R27 FIXED；R6 A53；R9 A15、R10 B7、R12 A18 CLOSED；R13 R-03 修复；R16–R21 GAP-25 批 3–7；R23 批 8；R24 批 9；R25 A59 never-call codegen 修复；R26 批 10；R27 A60 Never 强制转换修复；borrow 179；测试 1924；矩阵 121 行；GAP-03 2；FIXED 19；非 B9；无 B10 clean 声明）**；**B9 40/40 收口；clean 36/40（P36a/P36c clean、P36b/P36 不 clean；D355）**；**IR-83 [P0] OPEN**；**GL-07 已 CLOSED（F1 限定；D385/D386；Gate-L 仍 NOT_PASSED）**；**D363/D365：单次推送；docs-only [skip ci]；D367：可能计费先报用户**；**D366：net $0.00、不欠 $300、public 免费**；**D364/D380：R28+ GAP-03 → GAP-07/GL-04d → GL-04c → GL-11j**；**全量门待锁窗口**；**CI：R1–R19、R21 4/4；R20 skip；R22–R24 4/4；R25/R26 in_progress；R27 待**；**A57 verify PASS；待 verify：R-03/task-127、task-130**；**Gate-L NOT_PASSED；1.0 未完成**；不发布/P0 不 waiver/L2；不预判 v57。",
-  "updated_at": "2026-12-27T20:39:35+08:00",
+  "updated_at": "2026-12-28T02:20:00+08:00",
   "tests": 1924,
   "commit": "B10-R27（本轮单 commit；见 git log）",
   "release_status": "NO_RELEASED_VERSION；Gate-L NOT_PASSED；1.0 未完成；发布仅用户决定",
@@ -383,9 +383,12 @@
     "rounds_committed": 27,
     "rounds_total": 40,
     "current_round": 27,
-    "state": "B10 27/40（D380 恢复）；R27 收口（A60 Never 强制转换 FIXED；非 B9）",
+    "state": "B10 27/40; R25 A59 fix; R26 A60 finding; R27 A60 fix; borrow 179/test 1924/matrix 121 (CLOSED 91; FP 2; FN-DIFF 3; FIXED 19; GAP-03 2); R28+ GAP-03->GAP-07/GL-04d->GL-04c->GL-11j; non-B9; no B10 clean; R25-R27 CI/verify pending",
     "ci_backfill": "R1–R19、R21 4/4 success；R20 docs-only [skip ci]；R22–R24 4/4 success；R25 0813ca2e、R26 603cc8f8 in_progress；R27 待；241cd7dd（非主线）failure",
-    "a60": "R66 登记 → R67/B10-R27 修复（GAP-03；FP 收窄；非新 IR/P0 族）：Never 强制转换 → 允（match/return/let/实参/闭包 return）；verify 放行 Never→T + emit 不 store void + HIR match join；miscompile 20/20；矩阵 121 行 A60=FIXED；GAP-03 2；FIXED 19"
+    "a60": "R66 登记 → R67/B10-R27 修复（GAP-03；FP 收窄；非新 IR/P0 族）：Never 强制转换 → 允（match/return/let/实参/闭包 return）；verify 放行 Never→T + emit 不 store void + HIR match join；miscompile 20/20；矩阵 121 行 A60=FIXED；GAP-03 2；FIXED 19",
+    "r25": "R25 0813ca2e A59 fixed (never-call store void; emit Assign Unit|Never; --emit-ir 4 O no store void; miscompile 18/18; task-140)",
+    "r26": "R26 603cc8f8 Never boundaries; 19/19; new A60 Never coercion -> E-MIR-MISMATCH (Lead D387 GAP-03; non-P0/IR)",
+    "r27": "R27 50490f00 A60 fixed (verify/emit/HIR match join; Never coercion allowed; 20/20; borrow 179; tests 1924; matrix 121 rows; FIXED 19; GAP-03 2)"
   },
   "ci_status": "D321 账单阻塞（R32–R40 未 clean）→ D352 用户选 B 临时公开 → D353 保持 public；D354：R32/R36/R40 均 4/4 success；D355 clean 36/40（P36a/P36c clean、P36b/P36 不 clean）；B10-R1 run 52088269927 4/4 success；B10-R2 runs 52090083299/52090107261 排队/进行中",
   "p36": {
@@ -456,5 +459,8 @@
     "gl06": "not closed: D1-D4 wait GL-08; LSP/dual-end/perf not done",
     "gl07": "CLOSED F1-limited D385"
   },
-  "d386": "task-142 02e10a7c accepted; GL-07 formally CLOSED F1-limited (Lead D385; 1/3; GL-05/06 0/2); Gate-L NOT_PASSED; 1.0 incomplete; external audit pending; B10 24/40 R25 store void WIP; no paid; IR-83 OPEN; no release"
+  "d386": "task-142 02e10a7c accepted; GL-07 formally CLOSED F1-limited (Lead D385; 1/3; GL-05/06 0/2); Gate-L NOT_PASSED; 1.0 incomplete; external audit pending; B10 24/40 R25 store void WIP; no paid; IR-83 OPEN; no release",
+  "a59": "FIXED B10-R25 0813ca2e (never-call store void; GAP-25/GL-11j P1 codegen; Lead D382/task-140; --emit-ir 4 O no store void)",
+  "a60": "GAP-03 Never coercion gap (E-MIR-MISMATCH; valid program rejected; non-P0/IR/non-silent); Lead D387; FIXED B10-R27 50490f00; no safety claim; verify pending",
+  "d387": "B10 27/40: R25 A59 fix; R26 A60 finding; R27 A60 fix; A60 Lead GAP-03 non-P0/IR; borrow 179/test 1924/matrix 121; R28+ GAP-03; R25-R27 CI/verify pending; no B10 clean; GL-07 closed 1/3; Gate-L NOT_PASSED; no paid; IR-83 OPEN; no release"
 }
