@@ -159,6 +159,14 @@
 - **回归**：`crates/lanc/tests/const_array_len.rs`（17 负例）、`crates/lanc/tests/const_len_expr.rs`（表达式正例 + 22 负例）、`l-types` 单测、`const_eval_ops.rs`/`const_eval_float_cast.rs`（共享语义）、`grammar_contract`（G-S-27..30）。
 - **证据**：`docs/l9.5/gl-11a-const-array-len-2026-12-19.md`、`docs/l9.5/gl-11a-const-len-expr-2026-12-19.md`、21 §253/§254。
 
+## P-297（B10-R5，GAP-25/GL-11j 错编译检测体系化：B10 修复形状多 O 级运行探针；B10 5/40；D363 单次推送）
+- **内容**：`miscompile_probes::b10_closure_reborrow_probes_across_opt_levels`——把 B10-R1–R4 允许形状（A40 分支/提前返回、A47 只读内层两次、A16/D10 隐式重借、A13 共享读）在 `-O0/-O2/-O3/-Os` 四级断言运行值（5/5/10/7/10）；含 `#[panic_handler]`；防 B10 修复引入错编译（core-first，非 FP-only）。
+- **验证**：`miscompile_probes` 8→**9**（5 案例×4 O 级）；总测试 1904→**1905**；borrow 172 不变；clippy 0；R-12 11/11；示例 19 正确；evidence OK（129/1909/6/1903/1905）。
+- **B10 CI 回填**：R1 4/4；R2 代码 head 4/4、hash-fix head windows audit flake（已知偶发族；不写成 clean）；R3 4/4；R4 in_progress；R5 待。
+- **D364**：R1–R3 FP 系列；R4=A13 FP（如实）；R5 core-first；R6+ 按 GAP-03 → GAP-07/GL-04d → GL-04c → GL-11j。
+- **状态**：**B9 40/40 收口、clean 36/40（D355）**；**B10 5/40（非 B9）**；**IR-83 [P0] OPEN（v56 83/OPEN 8；P0 4：IR-01/02/03/83；P2 4；closed 67；P0 45/41）**；用户选 C → Gate-L 其他关键块；无发布；P0 不 waiver；L2；Gate-L 未过；1.0 未完成；不预判 v57。
+- **位置/证据**：`crates/lanc/tests/miscompile_probes.rs`；`docs/l9.5/b10-r5-miscompile-probes-b10-shapes-2026-12-27.md`、B10 台账、P-297、21 §532。
+
 ## P-296（B10-R4，R44+：A13 保守 FP 修复——捕获后共享读同被捕获路径；纯只读闭包 + 外部标量只读读；D363 每轮单次推送）
 - **旧**：`let f = || sa.w.inner.r.a; let t = sa.w.inner.r.a; let z = f();`（只读闭包捕获后共享读同路径；Rust 允）被 R32 捕获窗口规则拒（A13 保守 FP）。
 - **修（`crates/l-borrow/src/check.rs`）**：新增 `closure_body_is_pure_read`（无投影赋值/移出/调用/可变借用/聚合；仅 Use/Unary/Binary/BinaryUnchecked/OverflowFlag/Cast）与 `stmt_is_readonly_root_use`（目标简单局部、来源 `q.path`、场所类型标量 Int/Float/Bool/Char）；R32 捕获窗口规则放行“纯只读闭包 + 外部标量只读读”。

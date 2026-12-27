@@ -32,7 +32,7 @@
       "E5/E6 返回含引用聚合/引用（GAP-03；v1 无生命周期；非 FN）"
     ],
     "ir83": "OPEN（不关闭；不新开）",
-    "note": "v56（D346）；B10-R4（A13 FIXED；FP 6；FIXED 13）；IR-83 OPEN；B9 clean 36/40；D363 单次推送；不预判 v57",
+    "note": "v56（D346）；B10-R5 GAP-25 错编译探针（B10-R1–R4 形状多 O 级）；IR-83 OPEN；B9 clean 36/40；D363 单次推送；不预判 v57",
     "fn_diff": [
       "C23 循环内字段重借用（Man allow / rustc E0499；rustc-conservative；运行时安全；待 Lead 决定）"
     ],
@@ -110,6 +110,12 @@
       "允 K3/L3/L4/L5；拒 L1 写（E0506）/L2 FnMut 读（E0502）/L6 读根（E0506）；R32 捕获后移出聚合仍拒（标量守卫）",
       "回归 `shared_read_after_closure_capture_b10r4`（4 允+3 拒）；borrow 171→172；总测试 1904；R-12 11/11（7C3DBD39FD620647）",
       "矩阵 113 行：A13=FIXED B10-R4；A52=CLOSED B10-R4；FP 6；FIXED 13；**B10 4/40；非 B9；B9 clean 36/40；D363 每轮单次推送**"
+    ],
+    "r45": [
+      "**B10-R5（GAP-25/GL-11j 错编译检测体系化）**：把 B10-R1–R4 允许形状固化成 `miscompile_probes::b10_closure_reborrow_probes_across_opt_levels`（A40 分支/提前返回、A47 只读内层两次、A16/D10 隐式重借、A13 共享读；`-O0/-O2/-O3/-Os` 四级运行值断言：5→5/5/10/7/10）",
+      "测试仅新增 1（miscompile_probes 8→9）；总测试 1904→1905；borrow 172 不变；R-12 11/11（7C3DBD39FD620647）；示例 19 正确；clippy 0；evidence OK（129/1909/6/1903/1905）",
+      "B10 CI 回填：R1 4/4 success；R2 代码 head 4c3b5cb6 4/4 success、hash-fix head ca25ee99 windows audit flake 失败（已知族；linux/arm/linux-full success）；R3 e0932e40 4/4 success；R4 8b8e4d85 in_progress；R5 本轮单次 push 待",
+      "B10 5/40；非 B9；B9 clean 36/40（D355）；IR-83 OPEN；D363 单次推送"
     ]
   },
   "rows": [

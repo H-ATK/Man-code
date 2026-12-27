@@ -1,8 +1,8 @@
 {
-  "stage": "**B10 4/40（R1 A40 族、R2 A47、R3 A16/D10、R4 A13 FIXED；borrow 172；测试 1904；B10 非 B9）**；**B9 40/40 收口；clean 36/40；P36a/P36c clean、P36b/P36 不 clean（D355）**；**IR-83 [P0] OPEN（v56：83/OPEN 8；P0 4；P2 4；closed 67；P0 45/41；留 Gate-L/GAP-03 收口阶段）**；**用户选 C → Gate-L 其他关键块**；**D363：每轮单次推送（docs/state 不单独触发 CI）**；**Gate-L NOT_PASSED；1.0 未完成**；无发布/P0 不 waiver/L2；不预判 v57。",
-  "updated_at": "2026-12-27T18:06:56+08:00",
-  "tests": 1904,
-  "commit": "B10-R4（本轮单 commit；见 git log）",
+  "stage": "**B10 5/40（R1 A40 族、R2 A47、R3 A16/D10、R4 A13 FIXED；R5 GAP-25 错编译探针 core-first；borrow 172；测试 1905；B10 非 B9）**；**B9 40/40 收口；clean 36/40；P36a/P36c clean、P36b/P36 不 clean（D355）**；**IR-83 [P0] OPEN（v56：83/OPEN 8；P0 4；P2 4；closed 67；P0 45/41；留 Gate-L/GAP-03 收口阶段）**；**用户选 C → Gate-L 其他关键块**；**D363：每轮单次推送（docs/state 不单独触发 CI）**；**D364：R6+ GAP-03 → GAP-07/GL-04d → GL-04c → GL-11j**；**Gate-L NOT_PASSED；1.0 未完成**；无发布/P0 不 waiver/L2；不预判 v57。",
+  "updated_at": "2026-12-27T18:11:31+08:00",
+  "tests": 1905,
+  "commit": "B10-R5（本轮单 commit；见 git log）",
   "release_status": "NO_RELEASED_VERSION；Gate-L NOT_PASSED；1.0 未完成；发布仅用户决定",
   "release_policy": {
     "decision": "D121–D125",
@@ -50,7 +50,7 @@
       "open": 4
     },
     "ir83": "OPEN [P0]：&mut 聚合+闭包 env 别名族；R21–R39；A26/A29/A34/A35/A39/A43/A45/A46 修复；A40 族 FIXED B10-R1；A47 FIXED B10-R2；A16/D10 FIXED B10-R3；A13 FIXED B10-R4；A14/A15/A17/A18/B6/B7/B13/B14 FP→B10+；C23/C23b/A32 保守差异；不新开 IR、不关闭",
-    "note": "v56；IR-83 OPEN；B9 clean 36/40；B10 4/40；不预判 v57"
+    "note": "v56；IR-83 OPEN；B9 clean 36/40；B10 5/40；不预判 v57"
   },
   "c4": {
     "status": "frozen / DEFERRED / not acceptable / not rebuilt",
@@ -72,7 +72,7 @@
   },
   "tasks": {
     "mainline": "B9 40/40 收口；P36 终稿/verify 验收；用户选 A 修账单（保持私有）；待账单好后重跑 R32/R36/R40 CI；之后 P36 clean 复核/Gate-L 其他块",
-    "mainline_b10": "B10 R1–R40（R1 A40 族、R2 A47、R3 A16/D10、R4 A13 FIXED；非 B9）；R5+：A14/A15/A17/A18、B6/B7/B13/B14、调用实参/字段赋值隐式重借、GAP-03、GL-04c/04d/GL-11；D363 每轮单次推送",
+    "mainline_b10": "B10 R1–R40（R1–R4 FP 收窄 FIXED；R5 GAP-25 错编译探针 core-first；非 B9）；R6+：GAP-03 → GAP-07/GL-04d → GL-04c → GL-11j（D364）；D363 每轮单次推送",
     "gate_l": "task-114/115 已交（readiness 矩阵/36 项；B10-R1 复核）；B10-R2–R4 复核待；task-118/119 进行中/待",
     "docs": "task-113/116/117 已验收；B2 手册 14–17；B3/B4 批准；B5 HTML 未授权；external audit package 已交",
     "pending": "clean VM 需用户；UEFI 范围待用户；GAP-35 OPEN",
@@ -455,13 +455,18 @@
     "implication": "public standard runners free; code/CI logs visible; LICENSE MITNC-1.0/source-available; no release/tags"
   },
   "b10": {
-    "rounds_done": 4,
-    "rounds_committed": 4,
+    "rounds_done": 5,
+    "rounds_committed": 5,
     "rounds_total": 40,
-    "current_round": 4,
-    "state": "B10 4/40；R4 收口（A13 FIXED；borrow 172；非 B9）",
+    "current_round": 5,
+    "state": "B10 5/40；R5 收口（GAP-25 错编译探针；非 B9）",
     "r1_ci": "52088269927 4/4 success (backfill d42e1ad3)",
-    "next": "R4+ core-first: GAP-03 -> GAP-07/GL-04d -> GAP-25/GL-11j -> GL-04c (R1-R3 were FP series; flag if R4 remains FP-only)"
+    "next": "R4+ core-first: GAP-03 -> GAP-07/GL-04d -> GAP-25/GL-11j -> GL-04c (R1-R3 were FP series; flag if R4 remains FP-only)",
+    "r5": {
+      "commit": "见 git log（单 commit）",
+      "status": "GAP-25 B10-shape opt-level miscompile probes; core-first; B10 not B9"
+    },
+    "ci_backfill": "R1 4/4；R2 代码 head 4/4、hash-fix windows audit flake（如实）；R3 4/4；R4 in_progress；R5 待"
   },
   "ci_status": "D321 账单阻塞（R32–R40 未 clean）→ D352 用户选 B 临时公开 → D353 保持 public；D354：R32/R36/R40 均 4/4 success；D355 clean 36/40（P36a/P36c clean、P36b/P36 不 clean）；B10-R1 run 52088269927 4/4 success；B10-R2 runs 52090083299/52090107261 排队/进行中",
   "p36": {
@@ -507,6 +512,6 @@
   "d363": "GitHub Actions billing incident: user reports $300+; verified Man-code Dec total 2500 runs; sample 800: 678 success/108 failure/14 other; avg 13.6m; 4 jobs; other 10 private repos 0 runs; token lacks billing; likely Actions overage from frequent docs/state-triggered full CI; Lead responsibility; doc github-actions-usage-incident + Support draft; recommend spending limit $0/check invoices/support; pending user for cancel queued docs CI + paths-ignore; task-121 dac18edb accepted; B10 2/40; IR-83 OPEN; no release/P0 waiver/L2",
   "d355_summary": "D354 CI 全绿（R32/R36/R40 4/4）；D355 clean 复核：P36a/P36c clean、P36b/P36 不 clean（R36 树 FN-2；R37 不追溯）、B9 clean 36/40（R1–R32、R37–R40）、R33–R36 不 clean；IR-83 OPEN；用户选 C → Gate-L 其他关键块",
   "cost_governance": "D363: no separate state/docs pushes; batch; public repo standard runners free; paths-ignore/cancel queued still pending user; Lead D364 writes state locally without push, merges next batch",
-  "d364": "B3 task-119 delayed: lock held by verify task-120 clean-VM (17:57:37) + B10-R3 gate; docs correctly did not抢锁; wait empty window; B10 3/40 (R3 e0932e40 A16/D10 FIXED; gate running; non-B9; R1-R3 FP series; R4+ core-first); D363 cost redline: Lead stops separate state pushes, batches; billing invoice/Support/paths-ignore pending user; task-121 accepted; IR-83 OPEN; no release/P0 waiver/L2",
+  "d364": "R1–R3 FP；R4=A13 FP；R5 core-first GAP-25；R6+ GAP-03 → GAP-07/GL-04d → GL-04c → GL-11j",
   "d_hist": "D354 CI 全绿；D355 clean 36/40（P36a/P36c clean、P36b/P36 不 clean）；D357 B2 批准/B5 未授权；D362 task-118 验收"
 }

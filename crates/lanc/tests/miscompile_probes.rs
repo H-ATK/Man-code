@@ -377,3 +377,60 @@ fn minimized_regression_archive_stays_fixed() {
     }
     println!("CONFORMANCE_INVENTORY regression_cases={checked}");
 }
+
+// ---------------------------------------------------------------- B10-R5（GAP-25/GL-11j 错编译检测体系化）：B10 修复形状的多 O 级运行探针
+/// B10-R5（P45/B10 第五轮；**GAP-25/GL-11j 编译器正确性——错编译检测体系化**；非 FP-only）：
+/// 把 B10-R1–R4 的**允许形状**固化成运行探针，在 `-O0/-O2/-O3/-Os` 全部断言运行值一致：
+/// - A40 分支各一次（R41）与提前返回守卫：`if c { r = f() } else { r = f() }` → 5；`if c { return f() } return f()` → 5；
+/// - A47 只读内层闭包两次（R42）：`f=|| sa.w.inner.r.a; g=|| f()+f(); g()` → 10；
+/// - A16/D10 隐式重借用（R43）：`let g: &mut Pair = sa.w.r; g.a = 7; g.a` → 7；
+/// - A13 捕获后共享读（R44）：`f=|| sa.w.inner.r.a; t=sa.w.inner.r.a; f()+t` → 10。
+///
+/// 目的：B10 修复不仅“检查放行”，还须**不引入错编译**（各 O 级运行值一致；如某级错编译则 panic/exit 不符）。
+/// 不新开 IR/P0 族；IR-83 保持 OPEN；B10 非 B9；不预判 v57。
+#[test]
+fn b10_closure_reborrow_probes_across_opt_levels() {
+    let fixture = "struct P180 {\n    a: i64,\n    b: i64\n}\nstruct Wn180 {\n    r: &mut P180,\n    s: &mut P180\n}\nstruct W2180 {\n    inner: Wn180,\n    r: &mut P180,\n    s: &mut P180\n}\nstruct SA180 {\n    arr: [W2180; 2],\n    w: W2180\n}\nfn take_w2180(x: W2180) i64 {\n    return x.inner.r.a\n}\n";
+    let mk = |body: &str| {
+        format!("#[panic_handler]\nfn on_panic() ! {{\n    loop {{ }}\n}}\n{fixture}fn main() i64 {{\n    let mut p1: P180 = P180(1i64, 2i64)\n    let mut q1: P180 = P180(3i64, 4i64)\n    let mut p2: P180 = P180(5i64, 6i64)\n    let mut q2: P180 = P180(7i64, 8i64)\n    let mut p3: P180 = P180(11i64, 12i64)\n    let mut q3: P180 = P180(13i64, 14i64)\n    let mut p4: P180 = P180(15i64, 16i64)\n    let mut q4: P180 = P180(17i64, 18i64)\n    let mut p5: P180 = P180(5i64, 22i64)\n    let mut q5: P180 = P180(23i64, 24i64)\n    let mut p6: P180 = P180(6i64, 26i64)\n    let mut q6: P180 = P180(27i64, 28i64)\n    let mut sa: SA180 = SA180([W2180(Wn180(&mut p1, &mut q1), &mut p2, &mut q2), W2180(Wn180(&mut p3, &mut q3), &mut p4, &mut q4)], W2180(Wn180(&mut p5, &mut q5), &mut p6, &mut q6))\n{body}}}\n")
+    };
+    let cases = [
+        (
+            "b10_probe_a40_branch",
+            mk("    let c: bool = true\n    let f = || -> i64 { return take_w2180(sa.w) }\n    let mut r: i64 = 0\n    if c { r = f() } else { r = f() }\n    return r\n"),
+            5,
+        ),
+        (
+            "b10_probe_a40_early_return",
+            mk("    let c: bool = true\n    let f = || -> i64 { return take_w2180(sa.w) }\n    if c { return f() }\n    return f()\n"),
+            5,
+        ),
+        (
+            "b10_probe_a47_readonly_inner",
+            mk("    let f = || -> i64 { return sa.w.inner.r.a }\n    let g = || -> i64 { let a: i64 = f()\n        let b: i64 = f()\n        return a + b }\n    return g()\n"),
+            10,
+        ),
+        (
+            "b10_probe_a16_implicit_reborrow",
+            mk("    let g: &mut P180 = sa.w.r\n    g.a = 7i64\n    return g.a\n"),
+            7,
+        ),
+        (
+            "b10_probe_a13_shared_read",
+            mk("    let f = || -> i64 { return sa.w.inner.r.a }\n    let t: i64 = sa.w.inner.r.a\n    let z: i64 = f()\n    return z + t\n"),
+            10,
+        ),
+    ];
+    let n_cases = cases.len();
+    for (name, src, want) in cases {
+        let path = source(&format!("{name}.man"), &src);
+        for opt in ["-O0", "-O2", "-O3", "-Os"] {
+            assert_eq!(
+                run_exit(&path, opt),
+                Some(want),
+                "{name} {opt}：B10 允许形状的运行值应恒为 {want}（错编译检测）"
+            );
+        }
+    }
+    println!("B10_OPT_PROBES cases={n_cases} opt_levels=4");
+}
