@@ -1,6 +1,6 @@
 {
   "stage": "**B10 2/40（R1–R2 收口：A40 族 + A47 FP FIXED；borrow 170；测试 1902；B10 非 B9）**；**B9 40/40 收口；clean 36/40；P36a/P36c clean、P36b/P36 不 clean（D355）**；**IR-83 [P0] OPEN（v56：83/OPEN 8；P0 4；P2 4；closed 67；P0 45/41；留 Gate-L/GAP-03 收口阶段）**；**用户选 C → Gate-L 其他关键块**；**Gate-L NOT_PASSED；1.0 未完成**；无发布/P0 不 waiver/L2；不预判 v57。",
-  "updated_at": "2026-12-27T21:30:00+08:00",
+  "updated_at": "2026-12-27T21:40:00+08:00",
   "tests": 1902,
   "commit": "4c3b5cb6",
   "release_status": "NO_RELEASED_VERSION；Gate-L NOT_PASSED；1.0 未完成；发布仅用户决定",
@@ -80,7 +80,10 @@
     "done": "task-99/100/105–112/113/115/116/117 completed（P33–P36/docs/Gate-L 其他块）",
     "clean_vm_linux": "task-120 in_progress (verify-release): clean VM Linux first; quiet window/lock; VM assets; report if UAC/window needed; Windows later; no fake",
     "external_audit_package": "task-121 in_progress (independent-review): external human audit package/index; human auditor still user; no proxy sign",
-    "uefi_work_item": "task-122 pending/unowned: EFI stub + QEMU-OVMF work item (B10 R3+/GL-11d/GL-09); physical UEFI ENV_BLOCKED; no fake"
+    "uefi_work_item": "task-122 pending/unowned: EFI stub + QEMU-OVMF work item (B10 R3+/GL-11d/GL-09); physical UEFI ENV_BLOCKED; no fake",
+    "docs_b4": "task-118 COMPLETED/accepted: 40f16c61 (8 files: docs gl-07 6 + 03/18 minimal; crates/scripts/CI=0; R-11 hashmap_entries added 84->85; BI-30 status cell; contract-bi PASS 0 fail/0 warn/2 info; 9 source-missing planned/unimplemented, not supported; GL-07 not closed)",
+    "docs_b3": "task-119 in_progress (docs claimed): GL-06 verify.ps1 quiet window; waiting B10-R3 build/gate; lock; no implementation; GL-06 not complete",
+    "docs_b6": "B6 closure readiness after B3; B5 HTML not authorized"
   },
   "b7": {
     "rounds_done": 29,
@@ -516,5 +519,7 @@
   "pending_user": "human external auditor arrangement; clean-VM Windows UAC/window; physical UEFI hardware (optional); GL-10 release/rollback policy separate; COMMON-01 external users; clean VM Linux may need UAC/window",
   "d359": "docs task-117 ebd1f6fc accepted (5 docs-only manual 14/15/16/17+README; B9 R21-R40; no tutorial/HTML; no closure claims); task-118 in_progress; task-119 blocked (117 done); independent task-114 draft untracked (core-first; GAP-03/07/25+GL-04d+GL-11j+GL-04c; evidence parallel); B10 d3764e5a state sync 1/40 CI queued; user decisions pending UEFI/clean VM/external audit/B10 priority; no release/P0 waiver/L2",
   "d360": "independent task-114 b553ead0 accepted: Gate-L readiness NOT_PASSED/0 signable; B10-R1 review A40 FIXED/A47 FP/no new FN/B10-R1 not clean; next batch core-first GAP-03->GAP-07/GL-04d->GAP-25/GL-11j->GL-04c; GL-06 D0 scope docs task-119; tasks 118 in progress, 119 blocked; B10 1/40 non-B9 CI queued; IR-83 OPEN; no release/P0 waiver/L2",
-  "d361": "User confirmed core-first + defaults: UEFI=EFI stub+QEMU-OVMF work item (task-122; physical UEFI ENV); clean VM Linux first (task-120 verify; Windows later); external audit package (task-121 independent; auditor user); GL-10 no release policy unchanged; COMMON-01 external users open; B10 2/40 (A47 fixed; R1 CI 4/4; R2 CI in progress; non-B9); docs task-118 pending commit; IR-83 OPEN; no release/P0 waiver/L2"
+  "d361": "User confirmed core-first + defaults: UEFI=EFI stub+QEMU-OVMF work item (task-122; physical UEFI ENV); clean VM Linux first (task-120 verify; Windows later); external audit package (task-121 independent; auditor user); GL-10 no release policy unchanged; COMMON-01 external users open; B10 2/40 (A47 fixed; R1 CI 4/4; R2 CI in progress; non-B9); docs task-118 pending commit; IR-83 OPEN; no release/P0 waiver/L2",
+  "gl07": "R-11/BI-30 resolved; contract-bi 0 fail/0 warn/2 info; 9 source-missing planned/unimplemented not supported; GL-07 NOT closed; B5 not authorized",
+  "d362": "docs task-118 40f16c61 accepted (8 files: 6 docs + 03/18 minimal; R-11 hashmap_entries; BI-30 status; contract-bi 0 fail/0 warn/2 info; 9 source-missing planned/unimplemented; GL-07 not closed); B3 claimed waiting B10 R3 quiet window; B10 2/40 R2 A47 FIXED R2 CI in_progress; R1 CI 4/4; verify 120/independent 121 in progress; IR-83 OPEN; no release/P0 waiver/L2"
 }
