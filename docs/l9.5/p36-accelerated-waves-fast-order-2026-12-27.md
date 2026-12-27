@@ -98,3 +98,6 @@
 
 ## 15. D344 R38 残留 FN A43（FnA/FnB）——FN-OPEN 0 更正；R39/R40 必修
 - FnA 外层闭包内同一可消费内层闭包两次；FnB 别名链后嵌套；`--run` 真实别名 `a0=33 a1=33 b1=99`；Rust E0382；R37–R38 预存；非 R38 回归；IR-83 同族、不新开 IR/P0 族；IR-83 OPEN；P0 不 waiver；R39/R40 必修；修好+CI 前不 clean；R39 WIP；R40 final；P36b 不 clean；P36a 阻塞。
+
+## 16. D345 矩阵 2F / R38 复核（A43 嵌套修复确认；FnA/FnB 残留）
+- 矩阵 2F `814ea1de`：R38 A43 嵌套修复 K1/K2/K5/K8/K10 0→1、零回归；FnA/FnB 真实别名仍在；R38 未 clean；R39 WIP（check.rs）；R40 final；FN-OPEN≥2；IR-83 OPEN；P0 不 waiver；修好+CI 前不 clean；若 R40 未修好则 P36c/B9 40/40 不能 clean。
