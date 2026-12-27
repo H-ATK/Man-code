@@ -1,0 +1,169 @@
+{
+  "schema": "man-verify-b9-r23-p35/v1",
+  "at": "2026-12-27T09:44:08+0800",
+  "task": "task-107 (verify-release; P35 B9 R21-R30; R23 unit; P35c pending; R24 WIP)",
+  "status": "B9-R23 independently verified (final 622dd121; gate attempt1 650a1863 failed on real_bench sort_heap -> 622dd121 fix -> attempt2 905.1s/1885 PASS; CI attempt1 52035541707 failure -> 52037024022 success 4/4): IR-83 [P0] OPEN conservative closure of element-source->field/element targets, call-arg moves (A), if/while reinit (B); 13 fixes/FP probes R22 allow->R23 reject; 8 legal keeps + 3 residual allow; 4 aligned rejects; Rust 28=13 reject+15 allow; probes 56/56; real_bench independent 1 passed (15.07s); regressions R22 29: 9 diffs expected, R21 21: 2 diffs expected, R20 19..R1/B8/B7 0 diff; R-12 11/11; borrow 153/153 (32.93s); new residual C (same-local element target <- field source reuse E0382) + container-API move FN (vec_push(w2); w2) confirmed; FP: entry-block-external reinit (both-branch/join/loop) newly conservative, path-insensitive, return w/t.0 structural E-BORROW-ESCAPE, R21 4 FP kept; cross-local reuse & return element aligned rejects (E-BORROW-CONFLICT/E-BORROW-ESCAPE vs Rust E0382/E0508); IR-83 OPEN; R23 not clean; R24 WIP untouched; no v57; no signoff/close",
+  "baseline": {
+    "B9_R22": {
+      "commit": "57d4ac22",
+      "build": "C:/tmp/b9-R22-target/debug/lanc.exe",
+      "sha256": "9ca9ff69f916f6123297def72be242c3666caa5213ca9b9db125fca1977da35f"
+    },
+    "B9_R23": {
+      "commit": "622dd121",
+      "build": "C:/tmp/b9-R23-target/debug/lanc.exe",
+      "sha256": "239cb1365ca0d3b62c24a0ad04cda08aeb0a9546a0d38dbafd5acdfca6542c41"
+    }
+  },
+  "probes": {
+    "count": 28,
+    "checks": "56/56 (B9R22/B9R23)",
+    "reject_fix_13": "R22 allow -> R23 reject: 6 element-source targets (o.w=sa.arr[0], sa.w=sa.arr[0], sa.arr[0]=sa.arr[1], ow.w=sa.arr[0].inner, aw[0]=sa.arr[0].inner, a[0]=sa.arr[0]; Rust E0508); 2 call-arg moves (take_w2(w2) reuse / then move; E0382); 2 if/while reinit (E0382); 3 entry-block-external reinit FP (both-branch, join, loop; Rust allow)",
+    "allow_11": "8 legal keeps (call move legal, entry reinit, field->field, field target bare local, local Vec<i64> index, &mut Vec<i64> param index, aw[0]=sa.w.inner source unused, sa.arr[0]=sb.w source unused) + 3 residual: C same-local sa.arr[0]=sa.w + sa.w reuse (E0382), vec_push legal (Rust allow), vec_push(w2) then w2 reuse (E0382 container API)",
+    "reject_kept_4": "path-exclusive FP (Rust allow); cross-local reuse (E-BORROW-CONFLICT vs Rust E0382; aligned reject); R21 fp sa.w.inner (Rust allow); R21 fp t.0 (Rust allow)",
+    "regression": "R22 29: 9 diffs expected (4 elem-source + 3 A + 2 B); R21 21: 2 diffs expected (R21 elem->field/elem->elem residuals); R20 19 0; R19 12 0; R18 13 0; R17 13 0; R16 13 0; R15 22 0; R14 24 0; R13 22 0; R12 20 0; R11 19 0; R10 22 0; R9 22 0; R8 19 0; R7 20 0; R6 24 0; R5 23 0; R4 19 0; R3 19 0; R2 16 0; R1 22 0; B8 171 0; B7 old55/54/66 0; R-12 11/11; borrow 153/153 (32.93s)"
+  },
+  "rust": {
+    "total": 28,
+    "reject": 13,
+    "allow": 15,
+    "note": "reject: 6 elem-source E0508 + 4 fnA/B E0382 + C E0382 + vec_w2 reuse E0382 + cross_local reuse E0382; allow: 8 legal keeps + vec_w2 legal + 3 entry-external reinit FP + path FP + 2 R21 FP"
+  },
+  "ir83": {
+    "status": "OPEN [P0]",
+    "v56": {
+      "findings": 83,
+      "open": 8,
+      "open_p0": [
+        "IR-01",
+        "IR-02",
+        "IR-03",
+        "IR-83"
+      ],
+      "open_p2": [
+        "IR-28",
+        "IR-29",
+        "IR-35",
+        "IR-38"
+      ],
+      "closed": 67,
+      "p0_closed": "45/41"
+    },
+    "r23_closed": "element-source->field/element targets; P35b A call-arg move; B if/while reinit",
+    "residual_verified": [
+      "C same-local: sa.arr[0]=sa.w; ...; sa.w.inner.r.bump(1) (R23 allow; Rust E0382)",
+      "container API: vec_push(vv, w2); w2 reuse (R23 allow; Rust E0382; R23 report ack; P35c did not count as FN, our clean probes allow both legal and reuse)"
+    ],
+    "fp_verified": [
+      "both-branch reinit (R22 allow->R23 reject; Rust allow)",
+      "join-block reinit (R22 allow->R23 reject; Rust allow)",
+      "loop reinit (R22 allow->R23 reject; Rust allow)",
+      "path-exclusive if move/else use (R22/R23 reject; Rust allow)",
+      "return w / return t.0: E-BORROW-ESCAPE structural FP (no lifetime; Rust allow)",
+      "R21 4 FP kept"
+    ],
+    "aligned_rejects": [
+      "cross-local sa.arr[0]=sb.w + sb.w reuse: R22/R23 reject E-BORROW-CONFLICT vs Rust E0382 (not FN)",
+      "return sa.arr[0]: E-BORROW-ESCAPE (no lifetime) vs Rust E0508; R23 Return rule not isolatable"
+    ],
+    "p35c_clarifications": [
+      "P35c note sa.arr[0]=sa.w.inner already rejected: as written it is W2<-Wn type mismatch; clean aw[0]=sa.w.inner (Wn array element target <- field source, source unused) is ALLOWED in R23 and Rust allows",
+      "cross-local sa.arr[0]=sb.w source unused is ALLOWED; reject happens when sb.w is reused (E-BORROW-CONFLICT vs Rust E0382)",
+      "container API: legal vec_push(w2) allowed; reuse after vec_push allowed (FN, Rust E0382) -> confirmed residual FN (R23 report ack; R24+)"
+    ]
+  },
+  "gate_ci_backfill_scope": {
+    "gate_attempt1": {
+      "commit": "650a1863",
+      "result": "FAIL 679.5s; 1401 passed/1 failed/5 ignored; QUALITY GATE FAILED; real_bench real_workloads_match_expected_checksums_and_c_baseline: sort_heap --check E-BORROW-CONFLICT (v: &mut Vec<i64> root contains &mut; v[i] scalar read/write mis-rejected)"
+    },
+    "fix": {
+      "commit": "622dd121",
+      "change": "element-source rule judged by source place type (place_ty_of / is_agg_val); sort_heap v[i] scalar no longer mis-rejected; added allow case"
+    },
+    "gate_attempt2": {
+      "result": "PASS 09:18:09-09:33:18 (905.1s; 1885 passed/0 failed/6 ignored/146 lines; QEMU 8/8; TOTAL 34/0; QUALITY GATE PASSED; evidence OK)"
+    },
+    "ci_attempt1": {
+      "run": 52035541707,
+      "head": "650a1863",
+      "result": "completed/failure",
+      "failed_jobs": [
+        "linux-full",
+        "windows-latest"
+      ]
+    },
+    "ci_attempt2": {
+      "run": 52037024022,
+      "head": "622dd121",
+      "result": "completed/success",
+      "attempt": 1,
+      "jobs": "4/4",
+      "releases": 0
+    },
+    "backfill": {
+      "commit": "6c0454e1",
+      "files": 9,
+      "crates": 0,
+      "docs_only": true
+    },
+    "scope": {
+      "650a1863": "l-borrow/check.rs +79/-2; borrow_soundness.rs +50/-0; 12 files",
+      "622dd121": "l-borrow/check.rs +4/-2; borrow_soundness.rs +5/-3; 9 files"
+    },
+    "verify_independent": "real_bench test rerun on R23 src: 1 passed, 0 failed, 4 filtered out, 15.07s; vec i64 probes allow; matrix 0 violations"
+  },
+  "notes": [
+    "R23 extends check_aggregate_move_uses: element-source (Index projection, root aggregate with &mut) -> projected target/return rejected; call-arg aggregate value (not bare &mut ref) marks moved; only entry-block (bi==0) bare-local reinit clears moved",
+    "R23 sort_heap gate attempt1 failure was a real regression: element-source rule initially judged source root type (&mut Vec<i64> contains &mut) instead of source place type; fixed in 622dd121; verified by real_bench rerun and vec probes",
+    "Container API FN confirmed with clean probes: vec_push(vv, w2) legal allow, reuse after push allow vs Rust E0382; P35c reported their Vec<W2> probes all rejected incl legal, which we could not reproduce — ours shows legal allow + reuse FN; recorded honestly",
+    "R24 WIP observed (check.rs etc; lock 08:26:52) — not touched, no R24 result",
+    "no v57; IR-83 not closed; R23 not clean; P35c pending/Lead correction included; P35 final after R30"
+  ],
+  "v56": {
+    "findings": 83,
+    "open": 8,
+    "open_p0": [
+      "IR-01",
+      "IR-02",
+      "IR-03",
+      "IR-83"
+    ],
+    "open_p2": [
+      "IR-28",
+      "IR-29",
+      "IR-35",
+      "IR-38"
+    ],
+    "closed": 67,
+    "p0_closed": "45/41",
+    "b9": "23/40",
+    "b8_archived": "29/40",
+    "v57": "not predicted"
+  },
+  "verdict": {
+    "b9_r23": "PASS (conservative partial closure verified incl gate1 failure/fix/attempt2 and CI retry; 13 fixes/FP; C + container API FN confirmed; FP classes confirmed; regressions expected only; IR-83 OPEN)",
+    "p35": "R21-R23 verified (3/10); R24-R30 pending; P35c pending; R23 not clean; R24 WIP untouched; no v57; no signoff/close",
+    "signoff": false
+  },
+  "evidence": {
+    "docs": [
+      "docs/l9.5/verify-b9-r23-2026-12-27.{md,json}",
+      "verify-b9-r23-matrix-raw.json",
+      "verify-b9-r23-rust-results.json",
+      "verify-b9-r23-r12.json"
+    ],
+    "scripts": [
+      "scripts/verify-b9-r23-*",
+      "scripts/verify-b9-r23-cases/ (28)",
+      "scripts/verify-b9-r23-rust-cases/ (28)"
+    ],
+    "archive": "Man大文件/b9-r23-verify-2026-12-27/"
+  },
+  "limits": [
+    "B9-R23 only; IR-83 OPEN; C + container API + entry-external reinit/path FP + R21 FP -> R24+; R24 WIP untouched; R23 not clean; P35c/P35 final pending; no gate rerun (reused gate/CI records + independent real_bench test); no signoff/close; no v57"
+  ],
+  "pending": [
+    "P35c + verify R23 -> R23 clean; R24-R30; P35 final after R30; IR-83 OPEN (C, container API, path/reinit FP, R21 FP -> R24+); v56 unchanged; C+4 frozen/C+5=A; GAP-35 OPEN; no release/P0 no waiver/L2"
+  ]
+}

@@ -1,0 +1,629 @@
+{
+  "schema": "man-verify-verify-b9-r23/v1",
+  "at": "2026-12-27T09:43:03+0800",
+  "tagA": "B9R22",
+  "tagB": "B9R23",
+  "builds": {
+    "B9R22": {
+      "path": "C:\\tmp\\b9-R22-target\\debug\\lanc.exe",
+      "sha256": "9ca9ff69f916f6123297def72be242c3666caa5213ca9b9db125fca1977da35f",
+      "bytes": 8576000
+    },
+    "B9R23": {
+      "path": "C:\\tmp\\b9-R23-target\\debug\\lanc.exe",
+      "sha256": "239cb1365ca0d3b62c24a0ad04cda08aeb0a9546a0d38dbafd5acdfca6542c41",
+      "bytes": 8581632
+    }
+  },
+  "cases": [
+    {
+      "name": "B9R23_elem_to_field_w2",
+      "round": "B9R23",
+      "kind": "reject_fix",
+      "role": "① elem->field: o.w = sa.arr[0]; R22 allow -> R23 reject (Rust E0508)"
+    },
+    {
+      "name": "B9R23_elem_to_field_sa_w",
+      "round": "B9R23",
+      "kind": "reject_fix",
+      "role": "① elem->field: sa.w = sa.arr[0]; R22 allow -> R23 reject (Rust E0508)"
+    },
+    {
+      "name": "B9R23_elem_to_elem",
+      "round": "B9R23",
+      "kind": "reject_fix",
+      "role": "① elem->elem: sa.arr[0] = sa.arr[1]; R22 allow -> R23 reject (Rust E0508)"
+    },
+    {
+      "name": "B9R23_elem_to_field_wn",
+      "round": "B9R23",
+      "kind": "reject_fix",
+      "role": "① elem->field Wn: ow.w = sa.arr[0].inner; R22 allow -> R23 reject (Rust E0508)"
+    },
+    {
+      "name": "B9R23_elem_to_elem_wn",
+      "round": "B9R23",
+      "kind": "reject_fix",
+      "role": "① elem->elem Wn: aw[0] = sa.arr[0].inner; R22 allow -> R23 reject (Rust E0508)"
+    },
+    {
+      "name": "B9R23_elem_to_elem_w2",
+      "round": "B9R23",
+      "kind": "reject_fix",
+      "role": "① elem->elem W2: a[0] = sa.arr[0]; R22 allow -> R23 reject (Rust E0508)"
+    },
+    {
+      "name": "B9R23_fnA_callarg_reuse",
+      "round": "B9R23",
+      "kind": "reject_fix",
+      "role": "A call-arg move: take_w2(w2); w2 reused; R22 allow -> R23 reject (Rust E0382)"
+    },
+    {
+      "name": "B9R23_fnA_callarg_then_move",
+      "round": "B9R23",
+      "kind": "reject_fix",
+      "role": "A call-arg move: take_w2(w2); let h = w2; R22 allow -> R23 reject (Rust E0382)"
+    },
+    {
+      "name": "B9R23_fnB_if_reinit",
+      "round": "B9R23",
+      "kind": "reject_fix",
+      "role": "B if reinit after move: if c { w2=W2 } w2 used; R22 allow -> R23 reject (Rust E0382)"
+    },
+    {
+      "name": "B9R23_fnB_while_reinit",
+      "round": "B9R23",
+      "kind": "reject_fix",
+      "role": "B while reinit after move: while c { w2=W2; c=0 } w2 used; R22 allow -> R23 reject (Rust E0382)"
+    },
+    {
+      "name": "B9R23_fp_both_branch_reinit",
+      "round": "B9R23",
+      "kind": "reject_fix",
+      "role": "FP (R24+): both branches reinit; R22 allow -> R23 reject; Rust allow"
+    },
+    {
+      "name": "B9R23_fp_join_reinit",
+      "round": "B9R23",
+      "kind": "reject_fix",
+      "role": "FP (R24+): join-block reinit after if; R22 allow -> R23 reject; Rust allow"
+    },
+    {
+      "name": "B9R23_fp_loop_reinit",
+      "round": "B9R23",
+      "kind": "reject_fix",
+      "role": "FP (R24+): loop { reinit; break } then w2 use; R22 allow -> R23 reject; Rust allow"
+    },
+    {
+      "name": "B9R23_fp_path_exclusive",
+      "round": "B9R23",
+      "kind": "reject_kept",
+      "role": "FP path-insensitive (R24+): if move / else use exclusive; R22/R23 reject; Rust allow"
+    },
+    {
+      "name": "B9R23_cross_local_reuse",
+      "round": "B9R23",
+      "kind": "reject_kept",
+      "role": "cross-local sa.arr[0]=sb.w + sb.w reuse: R22/R23 reject (E-BORROW-CONFLICT); Rust E0382; aligned reject (not FN); C is same-local only"
+    },
+    {
+      "name": "B9R23_r21_fp_sa_w_inner",
+      "round": "B9R23",
+      "kind": "reject_kept",
+      "role": "R21 FP kept: let h = sa.w.inner; R21/R22/R23 reject; Rust allow"
+    },
+    {
+      "name": "B9R23_r21_fp_tuple_local",
+      "round": "B9R23",
+      "kind": "reject_kept",
+      "role": "R21 FP kept: let h = t.0; R21/R22/R23 reject; Rust allow"
+    },
+    {
+      "name": "B9R23_legal_call_move",
+      "round": "B9R23",
+      "kind": "allow",
+      "role": "keep allow: let z = take_w2(w2); return z (Rust allow)"
+    },
+    {
+      "name": "B9R23_entry_reinit_ok",
+      "round": "B9R23",
+      "kind": "allow",
+      "role": "keep allow: entry-block reinit w2=W2(..) after move; w2 used (Rust allow)"
+    },
+    {
+      "name": "B9R23_field_to_field_ok",
+      "round": "B9R23",
+      "kind": "allow",
+      "role": "keep allow: o.w = sa.w (field->field rehang) (Rust allow)"
+    },
+    {
+      "name": "B9R23_field_bare_move_ok",
+      "round": "B9R23",
+      "kind": "allow",
+      "role": "keep allow: o.w = w2 field target bare local, source unused (Rust allow)"
+    },
+    {
+      "name": "B9R23_vec_i64_local_index_ok",
+      "round": "B9R23",
+      "kind": "allow",
+      "role": "sort_heap fix proxy: local Vec<i64> index read/write (Rust allow)"
+    },
+    {
+      "name": "B9R23_vec_i64_param_index_ok",
+      "round": "B9R23",
+      "kind": "allow",
+      "role": "sort_heap fix proxy: &mut Vec<i64> param index read/write via helpers (Rust allow)"
+    },
+    {
+      "name": "B9R23_aw_elem_field_wn_ok",
+      "round": "B9R23",
+      "kind": "allow",
+      "role": "legal allow: aw[0] = sa.w.inner (Wn element target <- field source, source unused); Rust allow; P35c note clarified (sa.arr[0]=sa.w.inner is type mismatch)"
+    },
+    {
+      "name": "B9R23_cross_local_unused_ok",
+      "round": "B9R23",
+      "kind": "allow",
+      "role": "legal allow: sa.arr[0] = sb.w (cross-local field source, sb unused); Rust allow"
+    },
+    {
+      "name": "B9R23_residC_same_local_reuse",
+      "round": "B9R23",
+      "kind": "allow",
+      "role": "RESIDUAL FN C (IR-83 OPEN; R24+): sa.arr[0]=sa.w; ...; sa.w.inner.r.bump(1); R22/R23 allow; Rust E0382"
+    },
+    {
+      "name": "B9R23_vec_w2_legal_ok",
+      "round": "B9R23",
+      "kind": "allow",
+      "role": "container API legal: vec_push(vv, w2); vv[0] use; R23 allow; Rust allow"
+    },
+    {
+      "name": "B9R23_resid_vec_w2_reuse",
+      "round": "B9R23",
+      "kind": "allow",
+      "role": "RESIDUAL FN container API (IR-83/GAP-03; R24+): vec_push(vv, w2); w2 reused; R23 allow; Rust E0382"
+    }
+  ],
+  "matrix": {
+    "B9R22": {
+      "B9R23_elem_to_field_w2": {
+        "rc": 0,
+        "actual": "allow",
+        "eb": false,
+        "first": ""
+      },
+      "B9R23_elem_to_field_sa_w": {
+        "rc": 0,
+        "actual": "allow",
+        "eb": false,
+        "first": ""
+      },
+      "B9R23_elem_to_elem": {
+        "rc": 0,
+        "actual": "allow",
+        "eb": false,
+        "first": ""
+      },
+      "B9R23_elem_to_field_wn": {
+        "rc": 0,
+        "actual": "allow",
+        "eb": false,
+        "first": ""
+      },
+      "B9R23_elem_to_elem_wn": {
+        "rc": 0,
+        "actual": "allow",
+        "eb": false,
+        "first": ""
+      },
+      "B9R23_elem_to_elem_w2": {
+        "rc": 0,
+        "actual": "allow",
+        "eb": false,
+        "first": ""
+      },
+      "B9R23_fnA_callarg_reuse": {
+        "rc": 0,
+        "actual": "allow",
+        "eb": false,
+        "first": ""
+      },
+      "B9R23_fnA_callarg_then_move": {
+        "rc": 0,
+        "actual": "allow",
+        "eb": false,
+        "first": ""
+      },
+      "B9R23_fnB_if_reinit": {
+        "rc": 0,
+        "actual": "allow",
+        "eb": false,
+        "first": ""
+      },
+      "B9R23_fnB_while_reinit": {
+        "rc": 0,
+        "actual": "allow",
+        "eb": false,
+        "first": ""
+      },
+      "B9R23_fp_both_branch_reinit": {
+        "rc": 0,
+        "actual": "allow",
+        "eb": false,
+        "first": ""
+      },
+      "B9R23_fp_join_reinit": {
+        "rc": 0,
+        "actual": "allow",
+        "eb": false,
+        "first": ""
+      },
+      "B9R23_fp_loop_reinit": {
+        "rc": 0,
+        "actual": "allow",
+        "eb": false,
+        "first": ""
+      },
+      "B9R23_fp_path_exclusive": {
+        "rc": 1,
+        "actual": "reject",
+        "eb": true,
+        "first": "error[E-BORROW-CONFLICT]: 不能使用已移动的聚合（`w2`）：含 `&mut` 引用；移动/复制后源不可再用（否则与副本形成两个独占别名）"
+      },
+      "B9R23_cross_local_reuse": {
+        "rc": 1,
+        "actual": "reject",
+        "eb": true,
+        "first": "error[E-BORROW-CONFLICT]: `&mut r23` 与 `&mut r23` 冲突：同一处不能同时有两个可变借用"
+      },
+      "B9R23_r21_fp_sa_w_inner": {
+        "rc": 1,
+        "actual": "reject",
+        "eb": true,
+        "first": "error[E-BORROW-CONFLICT]: 不能按值复制含 `&mut` 的聚合（`sa.w.inner`）：会得到两个独占别名"
+      },
+      "B9R23_r21_fp_tuple_local": {
+        "rc": 1,
+        "actual": "reject",
+        "eb": true,
+        "first": "error[E-BORROW-CONFLICT]: 不能按值复制含 `&mut` 的聚合（`t.0`）：会得到两个独占别名"
+      },
+      "B9R23_legal_call_move": {
+        "rc": 0,
+        "actual": "allow",
+        "eb": false,
+        "first": ""
+      },
+      "B9R23_entry_reinit_ok": {
+        "rc": 0,
+        "actual": "allow",
+        "eb": false,
+        "first": ""
+      },
+      "B9R23_field_to_field_ok": {
+        "rc": 0,
+        "actual": "allow",
+        "eb": false,
+        "first": ""
+      },
+      "B9R23_field_bare_move_ok": {
+        "rc": 0,
+        "actual": "allow",
+        "eb": false,
+        "first": ""
+      },
+      "B9R23_vec_i64_local_index_ok": {
+        "rc": 0,
+        "actual": "allow",
+        "eb": false,
+        "first": ""
+      },
+      "B9R23_vec_i64_param_index_ok": {
+        "rc": 0,
+        "actual": "allow",
+        "eb": false,
+        "first": ""
+      },
+      "B9R23_aw_elem_field_wn_ok": {
+        "rc": 0,
+        "actual": "allow",
+        "eb": false,
+        "first": ""
+      },
+      "B9R23_cross_local_unused_ok": {
+        "rc": 0,
+        "actual": "allow",
+        "eb": false,
+        "first": ""
+      },
+      "B9R23_residC_same_local_reuse": {
+        "rc": 0,
+        "actual": "allow",
+        "eb": false,
+        "first": ""
+      },
+      "B9R23_vec_w2_legal_ok": {
+        "rc": 0,
+        "actual": "allow",
+        "eb": false,
+        "first": ""
+      },
+      "B9R23_resid_vec_w2_reuse": {
+        "rc": 0,
+        "actual": "allow",
+        "eb": false,
+        "first": ""
+      }
+    },
+    "B9R23": {
+      "B9R23_elem_to_field_w2": {
+        "rc": 1,
+        "actual": "reject",
+        "eb": true,
+        "first": "error[E-BORROW-CONFLICT]: 不能从元素按值移出含 `&mut` 的聚合（`sa.arr[…]`）到字段/元素目标：数组/容器元素不可移出（rustc E0508/E0507）"
+      },
+      "B9R23_elem_to_field_sa_w": {
+        "rc": 1,
+        "actual": "reject",
+        "eb": true,
+        "first": "error[E-BORROW-CONFLICT]: 不能从元素按值移出含 `&mut` 的聚合（`sa.arr[…]`）到字段/元素目标：数组/容器元素不可移出（rustc E0508/E0507）"
+      },
+      "B9R23_elem_to_elem": {
+        "rc": 1,
+        "actual": "reject",
+        "eb": true,
+        "first": "error[E-BORROW-CONFLICT]: 不能从元素按值移出含 `&mut` 的聚合（`sa.arr[…]`）到字段/元素目标：数组/容器元素不可移出（rustc E0508/E0507）"
+      },
+      "B9R23_elem_to_field_wn": {
+        "rc": 1,
+        "actual": "reject",
+        "eb": true,
+        "first": "error[E-BORROW-CONFLICT]: 不能从元素按值移出含 `&mut` 的聚合（`sa.arr[…].inner`）到字段/元素目标：数组/容器元素不可移出（rustc E0508/E0507）"
+      },
+      "B9R23_elem_to_elem_wn": {
+        "rc": 1,
+        "actual": "reject",
+        "eb": true,
+        "first": "error[E-BORROW-CONFLICT]: 不能从元素按值移出含 `&mut` 的聚合（`sa.arr[…].inner`）到字段/元素目标：数组/容器元素不可移出（rustc E0508/E0507）"
+      },
+      "B9R23_elem_to_elem_w2": {
+        "rc": 1,
+        "actual": "reject",
+        "eb": true,
+        "first": "error[E-BORROW-CONFLICT]: 不能从元素按值移出含 `&mut` 的聚合（`sa.arr[…]`）到字段/元素目标：数组/容器元素不可移出（rustc E0508/E0507）"
+      },
+      "B9R23_fnA_callarg_reuse": {
+        "rc": 1,
+        "actual": "reject",
+        "eb": true,
+        "first": "error[E-BORROW-CONFLICT]: 不能使用已移动的聚合（`w2`）：含 `&mut` 引用；移动/复制后源不可再用（否则与副本形成两个独占别名）"
+      },
+      "B9R23_fnA_callarg_then_move": {
+        "rc": 1,
+        "actual": "reject",
+        "eb": true,
+        "first": "error[E-BORROW-CONFLICT]: 不能再次移动已移动的聚合（`w2`）：含 `&mut` 引用；移动/复制后源不可再用（否则与副本形成两个独占别名）"
+      },
+      "B9R23_fnB_if_reinit": {
+        "rc": 1,
+        "actual": "reject",
+        "eb": true,
+        "first": "error[E-BORROW-CONFLICT]: 不能使用已移动的聚合（`w2`）：含 `&mut` 引用；移动/复制后源不可再用（否则与副本形成两个独占别名）"
+      },
+      "B9R23_fnB_while_reinit": {
+        "rc": 1,
+        "actual": "reject",
+        "eb": true,
+        "first": "error[E-BORROW-CONFLICT]: 不能使用已移动的聚合（`w2`）：含 `&mut` 引用；移动/复制后源不可再用（否则与副本形成两个独占别名）"
+      },
+      "B9R23_fp_both_branch_reinit": {
+        "rc": 1,
+        "actual": "reject",
+        "eb": true,
+        "first": "error[E-BORROW-CONFLICT]: 不能使用已移动的聚合（`w2`）：含 `&mut` 引用；移动/复制后源不可再用（否则与副本形成两个独占别名）"
+      },
+      "B9R23_fp_join_reinit": {
+        "rc": 1,
+        "actual": "reject",
+        "eb": true,
+        "first": "error[E-BORROW-CONFLICT]: 不能使用已移动的聚合（`w2`）：含 `&mut` 引用；移动/复制后源不可再用（否则与副本形成两个独占别名）"
+      },
+      "B9R23_fp_loop_reinit": {
+        "rc": 1,
+        "actual": "reject",
+        "eb": true,
+        "first": "error[E-BORROW-CONFLICT]: 不能使用已移动的聚合（`w2`）：含 `&mut` 引用；移动/复制后源不可再用（否则与副本形成两个独占别名）"
+      },
+      "B9R23_fp_path_exclusive": {
+        "rc": 1,
+        "actual": "reject",
+        "eb": true,
+        "first": "error[E-BORROW-CONFLICT]: 不能使用已移动的聚合（`w2`）：含 `&mut` 引用；移动/复制后源不可再用（否则与副本形成两个独占别名）"
+      },
+      "B9R23_cross_local_reuse": {
+        "rc": 1,
+        "actual": "reject",
+        "eb": true,
+        "first": "error[E-BORROW-CONFLICT]: `&mut r23` 与 `&mut r23` 冲突：同一处不能同时有两个可变借用"
+      },
+      "B9R23_r21_fp_sa_w_inner": {
+        "rc": 1,
+        "actual": "reject",
+        "eb": true,
+        "first": "error[E-BORROW-CONFLICT]: 不能按值复制含 `&mut` 的聚合（`sa.w.inner`）：会得到两个独占别名"
+      },
+      "B9R23_r21_fp_tuple_local": {
+        "rc": 1,
+        "actual": "reject",
+        "eb": true,
+        "first": "error[E-BORROW-CONFLICT]: 不能按值复制含 `&mut` 的聚合（`t.0`）：会得到两个独占别名"
+      },
+      "B9R23_legal_call_move": {
+        "rc": 0,
+        "actual": "allow",
+        "eb": false,
+        "first": ""
+      },
+      "B9R23_entry_reinit_ok": {
+        "rc": 0,
+        "actual": "allow",
+        "eb": false,
+        "first": ""
+      },
+      "B9R23_field_to_field_ok": {
+        "rc": 0,
+        "actual": "allow",
+        "eb": false,
+        "first": ""
+      },
+      "B9R23_field_bare_move_ok": {
+        "rc": 0,
+        "actual": "allow",
+        "eb": false,
+        "first": ""
+      },
+      "B9R23_vec_i64_local_index_ok": {
+        "rc": 0,
+        "actual": "allow",
+        "eb": false,
+        "first": ""
+      },
+      "B9R23_vec_i64_param_index_ok": {
+        "rc": 0,
+        "actual": "allow",
+        "eb": false,
+        "first": ""
+      },
+      "B9R23_aw_elem_field_wn_ok": {
+        "rc": 0,
+        "actual": "allow",
+        "eb": false,
+        "first": ""
+      },
+      "B9R23_cross_local_unused_ok": {
+        "rc": 0,
+        "actual": "allow",
+        "eb": false,
+        "first": ""
+      },
+      "B9R23_residC_same_local_reuse": {
+        "rc": 0,
+        "actual": "allow",
+        "eb": false,
+        "first": ""
+      },
+      "B9R23_vec_w2_legal_ok": {
+        "rc": 0,
+        "actual": "allow",
+        "eb": false,
+        "first": ""
+      },
+      "B9R23_resid_vec_w2_reuse": {
+        "rc": 0,
+        "actual": "allow",
+        "eb": false,
+        "first": ""
+      }
+    }
+  },
+  "diffs": {
+    "r22_29": [
+      {
+        "case": "B9R22_resid_elem_to_field_w2",
+        "from": "allow",
+        "to": "reject",
+        "first": "error[E-BORROW-CONFLICT]: 不能从元素按值移出含 `&mut` 的聚合（`sa.arr[…]`）到字段/元素目标：数组/容器元素不可移出（rustc E0508/E0507）"
+      },
+      {
+        "case": "B9R22_resid_elem_to_elem",
+        "from": "allow",
+        "to": "reject",
+        "first": "error[E-BORROW-CONFLICT]: 不能从元素按值移出含 `&mut` 的聚合（`sa.arr[…]`）到字段/元素目标：数组/容器元素不可移出（rustc E0508/E0507）"
+      },
+      {
+        "case": "B9R22_resid_elem_to_field_wn",
+        "from": "allow",
+        "to": "reject",
+        "first": "error[E-BORROW-CONFLICT]: 不能从元素按值移出含 `&mut` 的聚合（`sa.arr[…].inner`）到字段/元素目标：数组/容器元素不可移出（rustc E0508/E0507）"
+      },
+      {
+        "case": "B9R22_resid_local_arr_elem_to_elem",
+        "from": "allow",
+        "to": "reject",
+        "first": "error[E-BORROW-CONFLICT]: 不能从元素按值移出含 `&mut` 的聚合（`sa.arr[…].inner`）到字段/元素目标：数组/容器元素不可移出（rustc E0508/E0507）"
+      },
+      {
+        "case": "B9R22_fnA_callarg_then_use",
+        "from": "allow",
+        "to": "reject",
+        "first": "error[E-BORROW-CONFLICT]: 不能使用已移动的聚合（`w2`）：含 `&mut` 引用；移动/复制后源不可再用（否则与副本形成两个独占别名）"
+      },
+      {
+        "case": "B9R22_fnA_callarg_then_move",
+        "from": "allow",
+        "to": "reject",
+        "first": "error[E-BORROW-CONFLICT]: 不能再次移动已移动的聚合（`w2`）：含 `&mut` 引用；移动/复制后源不可再用（否则与副本形成两个独占别名）"
+      },
+      {
+        "case": "B9R22_fnA_callarg_then_read",
+        "from": "allow",
+        "to": "reject",
+        "first": "error[E-BORROW-CONFLICT]: 不能使用已移动的聚合（`w2`）：含 `&mut` 引用；移动/复制后源不可再用（否则与副本形成两个独占别名）"
+      },
+      {
+        "case": "B9R22_fnB_if_reinit_then_use",
+        "from": "allow",
+        "to": "reject",
+        "first": "error[E-BORROW-CONFLICT]: 不能使用已移动的聚合（`w2`）：含 `&mut` 引用；移动/复制后源不可再用（否则与副本形成两个独占别名）"
+      },
+      {
+        "case": "B9R22_fnB_while_reinit_then_use",
+        "from": "allow",
+        "to": "reject",
+        "first": "error[E-BORROW-CONFLICT]: 不能使用已移动的聚合（`w2`）：含 `&mut` 引用；移动/复制后源不可再用（否则与副本形成两个独占别名）"
+      }
+    ],
+    "r21_21": [
+      {
+        "case": "B9R21_residual_elem_to_field_allow",
+        "from": "allow",
+        "to": "reject",
+        "first": "error[E-BORROW-CONFLICT]: 不能从元素按值移出含 `&mut` 的聚合（`sa.arr[…].inner`）到字段/元素目标：数组/容器元素不可移出（rustc E0508/E0507）"
+      },
+      {
+        "case": "B9R21_residual_elem_to_elem_allow",
+        "from": "allow",
+        "to": "reject",
+        "first": "error[E-BORROW-CONFLICT]: 不能从元素按值移出含 `&mut` 的聚合（`sa.arr[…].inner`）到字段/元素目标：数组/容器元素不可移出（rustc E0508/E0507）"
+      }
+    ],
+    "r20_19": [],
+    "r19_12": [],
+    "r18_13": [],
+    "r17_13": [],
+    "r16_13": [],
+    "r15_22": [],
+    "r14_24": [],
+    "r13_22": [],
+    "r12_20": [],
+    "r11_19": [],
+    "r10_22": [],
+    "r9_22": [],
+    "r8_19": [],
+    "r7_20": [],
+    "r6_24": [],
+    "r5_23": [],
+    "r4_19": [],
+    "r3_19": [],
+    "r2_16": [],
+    "r1_22": [],
+    "b8_171": [],
+    "b7_old55": [],
+    "b7_54": [],
+    "b7_66": []
+  },
+  "checks_passed": 56,
+  "checks_total": 56,
+  "violations": []
+}

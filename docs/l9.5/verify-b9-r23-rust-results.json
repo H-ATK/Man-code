@@ -1,0 +1,168 @@
+{
+  "B9R23_elem_to_field_w2": {
+    "rc": 1,
+    "codes": [
+      "E0508"
+    ],
+    "first_error": "error[E0508]: cannot move out of type `[W2115<'_>; 2]`, a non-copy array"
+  },
+  "B9R23_elem_to_field_sa_w": {
+    "rc": 1,
+    "codes": [
+      "E0508"
+    ],
+    "first_error": "error[E0508]: cannot move out of type `[W2115<'_>; 2]`, a non-copy array"
+  },
+  "B9R23_elem_to_elem": {
+    "rc": 1,
+    "codes": [
+      "E0508"
+    ],
+    "first_error": "error[E0508]: cannot move out of type `[W2115<'_>; 2]`, a non-copy array"
+  },
+  "B9R23_elem_to_field_wn": {
+    "rc": 1,
+    "codes": [
+      "E0508"
+    ],
+    "first_error": "error[E0508]: cannot move out of type `[W2115<'_>; 2]`, a non-copy array"
+  },
+  "B9R23_elem_to_elem_wn": {
+    "rc": 1,
+    "codes": [
+      "E0508"
+    ],
+    "first_error": "error[E0508]: cannot move out of type `[W2115<'_>; 2]`, a non-copy array"
+  },
+  "B9R23_elem_to_elem_w2": {
+    "rc": 1,
+    "codes": [
+      "E0508"
+    ],
+    "first_error": "error[E0508]: cannot move out of type `[W2115<'_>; 2]`, a non-copy array"
+  },
+  "B9R23_fnA_callarg_reuse": {
+    "rc": 1,
+    "codes": [
+      "E0382"
+    ],
+    "first_error": "error[E0382]: borrow of moved value: `w2`"
+  },
+  "B9R23_fnA_callarg_then_move": {
+    "rc": 1,
+    "codes": [
+      "E0382"
+    ],
+    "first_error": "error[E0382]: use of moved value: `w2`"
+  },
+  "B9R23_fnB_if_reinit": {
+    "rc": 1,
+    "codes": [
+      "E0382"
+    ],
+    "first_error": "error[E0382]: borrow of moved value: `w2`"
+  },
+  "B9R23_fnB_while_reinit": {
+    "rc": 1,
+    "codes": [
+      "E0382"
+    ],
+    "first_error": "error[E0382]: borrow of moved value: `w2`"
+  },
+  "B9R23_fp_both_branch_reinit": {
+    "rc": 0,
+    "codes": [],
+    "first_error": ""
+  },
+  "B9R23_fp_join_reinit": {
+    "rc": 0,
+    "codes": [],
+    "first_error": ""
+  },
+  "B9R23_fp_loop_reinit": {
+    "rc": 0,
+    "codes": [],
+    "first_error": ""
+  },
+  "B9R23_fp_path_exclusive": {
+    "rc": 0,
+    "codes": [],
+    "first_error": ""
+  },
+  "B9R23_cross_local_reuse": {
+    "rc": 1,
+    "codes": [
+      "E0382"
+    ],
+    "first_error": "error[E0382]: borrow of moved value: `sb.w`"
+  },
+  "B9R23_r21_fp_sa_w_inner": {
+    "rc": 0,
+    "codes": [],
+    "first_error": ""
+  },
+  "B9R23_r21_fp_tuple_local": {
+    "rc": 0,
+    "codes": [],
+    "first_error": ""
+  },
+  "B9R23_legal_call_move": {
+    "rc": 0,
+    "codes": [],
+    "first_error": ""
+  },
+  "B9R23_entry_reinit_ok": {
+    "rc": 0,
+    "codes": [],
+    "first_error": ""
+  },
+  "B9R23_field_to_field_ok": {
+    "rc": 0,
+    "codes": [],
+    "first_error": ""
+  },
+  "B9R23_field_bare_move_ok": {
+    "rc": 0,
+    "codes": [],
+    "first_error": ""
+  },
+  "B9R23_vec_i64_local_index_ok": {
+    "rc": 0,
+    "codes": [],
+    "first_error": ""
+  },
+  "B9R23_vec_i64_param_index_ok": {
+    "rc": 0,
+    "codes": [],
+    "first_error": ""
+  },
+  "B9R23_aw_elem_field_wn_ok": {
+    "rc": 0,
+    "codes": [],
+    "first_error": ""
+  },
+  "B9R23_cross_local_unused_ok": {
+    "rc": 0,
+    "codes": [],
+    "first_error": ""
+  },
+  "B9R23_residC_same_local_reuse": {
+    "rc": 1,
+    "codes": [
+      "E0382"
+    ],
+    "first_error": "error[E0382]: borrow of moved value: `sa.w`"
+  },
+  "B9R23_vec_w2_legal_ok": {
+    "rc": 0,
+    "codes": [],
+    "first_error": ""
+  },
+  "B9R23_resid_vec_w2_reuse": {
+    "rc": 1,
+    "codes": [
+      "E0382"
+    ],
+    "first_error": "error[E0382]: use of moved value: `w2`"
+  }
+}
