@@ -1,0 +1,55 @@
+# B9-R23（IR-83 残留 5/5 收口——元素来源→字段/元素目标/return + 调用实参移动 + 条件/循环重初始化；P35b A/B；P35=B9 R21–R30）——2026-12-27
+
+> **状态**：实现/测试完成；门/CI 回填 §6；**D285：B9-R22 收口 22/40（`57d4ac22`/回填 `9bc74c9f`；门 850.7s/1884 PASS；CI `52032601148` success 4/4 attempt1；borrow 152；测试 1884；IR-83 残留 2/5 + `sa.w=w`/`sa.arr[0]=w`/`sa.w.inner=w` 已修；更正 R22 报告残留②；P35b 新 FN A/B→R23+；IR-83 保持 OPEN、不新开 IR；R22 未 clean）**；**IR-83 [P0] OPEN（v56：83/OPEN 8；P0 4：IR-01/02/03/83；P2 4；closed 67；P0 45/41）**；**B9 22/40；B9-R23 WIP→本报告收口**；**P35=B9 R21–R30（R21 完成/clean；R22 完成；R23 本轮；R24–R30 待）**；**B9-R23 未 clean/未独立复核**；**P35b 报告/verify R22 待**；**IR-78/IR-79/IR-80/IR-81/IR-82 CLOSED_BY_REVIEW（不重开）**；**P33=B9 R1–R10 收口归档 10/10 PASS**；**P34=B9 R11–R20 收口 10/10（终稿 `c2c632e2`；verify 354 checks）**；D178 C+4 冻结/暂不做 C+5；C+3/C+2 未动；R20 HOLD；D179/D180；无发布；P0 不 waiver；L2；Gate-L 未过；1.0 未完成。**范围**：`crates/l-borrow/src/check.rs`（`check_aggregate_move_uses` 扩展） + `crates/lanc/tests/borrow_soundness.rs`；测试 **1884→1885**；`borrow_soundness` 152→**153**；`checks` 406 不变；诊断码 102。
+
+## 1. 背景（B9-R23；基线 B9-R22 `57d4ac22`；P35b 复核）
+- **IR-83 残留（P35b 实测）**：① 元素来源 → 字段/元素目标（`sa.w = sa.arr[0]`、`sa.arr[0] = sa.arr[1]`、跨局部同族；rustc **E0508**；R20–R22 均允）；③ 同族元素→元素目标。
+- **P35b 新 FN（报告未列；IR-83 同族；R22 仍允；Rust 拒）**：
+  - **A. 调用实参移动未跟踪**：`take_w2(w2); w2.inner.r.bump(1)`、`let z=take_w2(w2); w2.inner.r.a`、（Rust E0382）→ R22 允；归因：`check_aggregate_move_uses` 仅从 `Rvalue::Use`/`Aggregate` 字段记 moved，`Rvalue::Call` 实参只在「使用」侧检查。
+  - **B. 条件/循环重初始化清 moved 过宽**：`let h: W2=w2; if c==1 { w2=W2(…) } w2.inner.r.bump(1)`、`while c==1 { w2=W2(…); c=0 } w2…` → R22 允（Rust E0382；if/while 可能不执行，w2 仍为已移动）；归因：线性扫描对任何 `tgt_bare` 重初始化 `moved.remove(&tgt)`，无路径敏感。
+- **R22 报告残留②更正**：P35b 实测 R22 已拒 `sa.w = w`（W2）/`sa.arr[0] = w`/`sa.w.inner = w`（Wn）源再用——R22 报告 §4「字段目标 ← 裸局部 `o.w = w` 残留」过保守；R23 报告与 P-275 更正（② 实为 R22 已收口）。
+- **R22 之后仍残留（→R23）**：仅 ①③ 元素来源 → 字段/元素目标/return + A/B。
+
+## 2. 修（`crates/l-borrow/src/check.rs` R23；`check_aggregate_move_uses` 内扩展）
+- **①③ 元素来源 → 字段/元素目标/return**：
+  - `Rvalue::Use(src)`：源含 `Index` 投影、源根为含 `&mut` 用户局部聚合、目标为**投影**（字段/元素）、非闭包 env → 拒「不能从元素按值移出含 `&mut` 的聚合（`…`）到字段/元素目标：数组/容器元素不可移出（rustc E0508/E0507）」；
+  - `Terminator::Return`：返回值地点含 `Index` 投影、根为含 `&mut` 用户局部聚合 → 拒同族消息（`return sa.arr[0]`）。
+  - 具名局部目标仍由 R21 拦、实参/聚合字段由 R21 ① 拦；字段到字段移动（`o.w = sa.w`、`sa.a = sb.a`）保持允（既有重挂）。
+- **P35b A（调用实参移动）**：`Rvalue::Call { args, .. }` 实参为裸局部**值聚合**（结构/元组/数组/枚举含 `&mut`，`is_agg_val`；**不含裸 `&mut` 引用**——调用实参的 `&mut` 引用是隐式重借用，既有 `g(q); g(q)` 保持）→ 记源 moved；随后使用/再移动源 → 拒（E0382）。
+- **P35b B（条件/循环重初始化）**：仅**入口块**（`bi == 0`，直线代码）的裸局部重初始化才 `moved.remove`；条件/循环块中的重初始化可能不执行 → 不清除（后续使用仍拒）。
+- 保持：R22 裸局部移动/字段/元素目标裸局部源；R21 投影复制拒与 4 保守 FP；闭包 env 捕获/闭包值；R7–R22 全部保持；IR-83 不关闭；不新开 IR；诊断码 102；`checks` 406。
+
+## 3. 行为（实测；rustc 1.100.1）
+| 用例 | R23 前 | R23 后 | rustc |
+|---|---|---|---|
+| `o.w = sa.arr[0]`；`ow.w = sa.arr[0].inner`；`aw[0] = sa.arr[0].inner`；`a[0] = sa.arr[0]`；`return sa.arr[0]` | 允（FN） | **拒**（元素不可移出） | E0508/E0507 |
+| `let z=take_w2(w2); w2.inner.r.a`；`take_w2(w2); … w2…`；`let z=take_w2(w2); let h: W2=w2` | 允（FN） | **拒**（使用/再次移动已移动源） | E0382 |
+| `let h=w2; if c==1 { w2=W2(..) } w2.inner.r.bump(1)`；`while c==1 { w2=W2(..); c=0 } w2…` | 允（FN） | **拒** | E0382 |
+| `let z=take_w2(w2); return z`（合法调用移动）；`let h=w2; w2=W2(..); w2.inner.r.bump(1)`（入口块重初始化）；`o.w=sa.w`；`o.w=w2; o.w.inner.r.bump(1)` | 允 | **保持允** | 允 |
+| `sa.w=w` / `sa.arr[0]=w` / `sa.w.inner=w` 源再用（R22）；`let h: W2=w2; …w2…`；`take_val(sa.arr[0].inner)`；`let h=sa.arr[0]`（R21） | 拒 | 保持拒 | E0382/E0508 |
+| 闭包 env 捕获/闭包值/字段到字段移动/`O12(w)`/`O94(w)`；R7–R22 全部 | — | 保持一致 | — |
+
+## 4. 边界（诚实）
+- **R23 收口（IR-83 残留 5/5 + P35b A/B；IR-83 仍 OPEN，不关闭）**：① 元素来源→字段/元素目标/return；② 调用实参移动；③ 条件/循环重初始化。
+- **仍为保守 FP（→R24+）**：
+  - **分支/循环路径不敏感**：`if c { let h=w2; z=h.inner.r.a } else { z=w2.inner.r.bump(1) }`（互斥路径）→ R23 仍拒（Rust 允）；`if c { let h=w2 }` 后 join 使用按保守拒；块序不同可能允/拒不一致；
+  - **入口块外重初始化**：`loop { w2=W2(..); break } w2…` 等确定执行但非入口块的重初始化 → 保守拒；
+  - **R21 4 FP 保持**：`sa.w.inner`/`sa.w`/`w2.inner`/`let h=t.0`（合法局部部分移动转拒）；`let h: Wn=w` 已允（R22）。
+- **其他未纳入**：经 `VecPush`/`VecSet`/`HashMapInsert` 等容器 API 的移动未跟踪（`v.push(w2)` 等；GAP-03 余项）；函数返回值 `return w2`（裸局部，已移动）由 R22 moved 守卫拒；`return sa.arr[0]` 已由 R23 拦；`o.w = w2`（裸局部→字段）已由 R22 收口。
+- 无其它新 FP/FN；R7–R22 全部保持；`borrow_soundness` 153/153；`checks` 406；17 套件全绿；R-12 11/11；示例 19 正确。
+
+## 5. 测试
+- 新增 `aggregate_move_call_arg_and_reinit_rejected_r23`（**4 允 + 8 拒**）：允合法调用实参移动、入口块重初始化、字段到字段移动、字段目标裸局部移动；拒调用实参移动后源再用/再移动、if/while 重初始化后源再用、元素来源→字段（W2/Wn）/元素（Wn/W2）目标。
+- R7–R22 测试保持；新增仅本测试。
+- `borrow_soundness` 152→**153**；总测试 1884→**1885**（1889/6/1883/1885）；`checks` 406 不变；bins 129；诊断码 102。
+- 回归：`borrow_soundness` 153/153；`l-borrow` 6/6；`nll` 2/2；`l-mir` 53/0；`checks` 406/0/1；`l-hir` 0/0；17 套件全绿；R-12 11/11；示例 19 正确；`clippy --all-targets -- -D warnings` 通过；`evidence -CheckOnly` OK（B2 153/checks 406）。
+- 探针：`%TEMP%\b9r23-probe`（R23/A23 系列：字段/元素目标、调用实参、if/while/入口重初始化、元素来源 W2/Wn）；rustc 对照（R22 探针：`copy_elem_unused`/`copy_local_array_elem` E0508；`copy_local_w2_alias` E0382；`copy_field_unused`/`copy_w2_field_unused`/`copy_tuple_move`/`aggregate_arg_bare` exit 0）。
+
+## 6. 全量门/CI（回填）
+- 全量门（回填）：⏳；CI（回填）：B7 起仅 `ci`（`release.yml` 已停 `56b9f52b`；D121–D138 发布冻结）。
+- **IR-83 [P0] OPEN（D282；v56 83/OPEN 8：P0 4 IR-01/02/03/83；P2 4；CLOSED_BY_REVIEW 66；CWL 1；FIXED 4；PARTIAL 4；closed 67；P0 45/41 闭；不变；不关闭、不新开 IR）**；**IR-78/IR-79/IR-80/IR-81/IR-82 CLOSED_BY_REVIEW（不重开）**；**P33=B9 R1–R10 收口归档 10/10 PASS**；**P34=B9 R11–R20 收口 10/10（终稿 `c2c632e2`；verify 354 checks；R20 clean）**；**P35=B9 R21–R30（R21 完成/clean；R22 完成；R23 本轮；R24–R30 待；P35b/verify R22 待）**；**array X3/X4 已收口（R7）；动态下标 RB4 已收口（R8）；字段读下标无关根放行（R9）；无关根实参 R10 已修；死亡借用根 R11 已修；活跃共享借用 R12 已修；Vec 共享+读 R13 已修；结构兄弟字段 R14 已修；同字段名跨数组字段 R15 已修；Vec 死亡可变持有者 R16 已修；字段引用链兄弟区 `&mut` R17 已修；嵌套兄弟字段 R18 已修；下标后嵌套兄弟字段 `&mut` R19 已修；深层兄弟/写兄弟矩阵锁定 R20；含 `&mut` 嵌套聚合复制出地点 R21 保守部分收口（IR-83 OPEN）；裸局部聚合移出后源再用 R22 收口；元素来源→字段/元素目标 + 调用实参移动 + 条件/循环重初始化 R23 收口（IR-83 残留 5/5；仍 OPEN）**；**B8/P32 归档（R22–R29；R30–R31 未跑）**；B8 归档 29/40；B7 归档 29/40；**B9 23/40**；D178 C+4 冻结/暂不做 C+5；C+3/C+2 未动；R20 HOLD；无发布；L2。
+
+## 7. 边界（诚实）
+- **R23 性质**：IR-83 残留 5/5 + P35b A/B 收口（保守方向）；**IR-83 保持 OPEN（未关闭；Lead/verify 决定关闭）**；分支/循环路径不敏感 FP 与 R21 4 FP 保持 → R24+；容器 API 移动未跟踪（R24+）；不自行关闭 IR、不新开 IR、不宣称 v57；不重开 verify/P34；不代签；**更正 R22 报告残留②**（P35b 实测 R22 已收口字段/元素目标裸局部源）。
+- R7–R22 全部保持；`borrow_soundness` 153/153；`checks` 406；R-12 11/11；示例 19 正确；clippy 通过；evidence OK（B2 153/checks 406）。
+- IR-78/IR-79/IR-80/IR-81/IR-82 保持 CLOSED_BY_REVIEW（不重开）；S7 保持允；R25–R29 保持；GAP-03 余项仍 OPEN；**GAP-03/GL-11c/GAP-07/25 仍 OPEN**；**Gate-L NOT PASSED；1.0 未完成**；候选树不含 B9；无发布；P0 不 waiver；L2；**B9-R23 未 clean/未独立复核**；**P35=B9 R21–R30（R21 完成/clean；R22 完成；R23 完成待核；R24–R30 待；P35 复核/终稿待）**；**B9-R24–R40 待**。

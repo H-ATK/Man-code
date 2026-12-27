@@ -6142,6 +6142,17 @@ fn is_vecget_temp(f: &MirFn, local: u32) -> bool {
 /// （env 复制是闭包唯一贷款，w 之后仍可用，既有闭包规则处理）；字段到字段移动 `sa.a = sb.a` 保持既有重挂。
 fn check_aggregate_move_uses(f: &MirFn, types: &TypeTable, diags: &mut Vec<Diagnostic>) {
     let is_agg_mut = |ty: l_types::TyId| ty_agg_contains_mut_ref(types, ty, 0);
+    // 值聚合（结构/元组/数组/枚举，不含裸 `&mut` 引用与闭包）：调用实参按值传递会移动源；
+    // 裸 `&mut` 引用实参在 Rust 中是隐式重借用（不移动），故不记 moved。
+    let is_agg_val = |ty: l_types::TyId| {
+        matches!(
+            types.data(ty),
+            l_types::TyData::Struct(_)
+                | l_types::TyData::Tuple(_)
+                | l_types::TyData::Array { .. }
+                | l_types::TyData::Enum(_)
+        ) && ty_agg_contains_mut_ref(types, ty, 0)
+    };
     let local_ty = |id: u32| f.locals.get(id as usize).map(|l| l.ty);
     let user_local = |id: u32| {
         f.locals.get(id as usize).is_some_and(|l| {
@@ -6163,7 +6174,7 @@ fn check_aggregate_move_uses(f: &MirFn, types: &TypeTable, diags: &mut Vec<Diagn
             .with_help("移走后只使用新持有者；若要继续用源，改为只借用字段（`&mut *…`）或重组聚合"),
         );
     };
-    for block in &f.blocks {
+    for (bi, block) in f.blocks.iter().enumerate() {
         for stmt in &block.stmts {
             match stmt {
                 Statement::Assign { place, value } => {
@@ -6176,6 +6187,30 @@ fn check_aggregate_move_uses(f: &MirFn, types: &TypeTable, diags: &mut Vec<Diagn
                     match value {
                         Rvalue::Use(src) => {
                             src_roots.push(src.local.0);
+                            // B9-R23：元素来源（含 Index 投影）按值移出含 `&mut` 聚合到**投影目标**（字段/元素）
+                            // → 拒（rustc E0508/E0507）；具名局部目标由 R21 拦、return 在终结符处拦。
+                            let elem_src = src
+                                .projections
+                                .iter()
+                                .any(|pr| matches!(pr, Projection::Index { .. }));
+                            if elem_src
+                                && !tgt_env
+                                && user_local(src.local.0)
+                                && local_ty(src.local.0).is_some_and(is_agg_mut)
+                                && !tgt_bare
+                            {
+                                let src_txt = render_place(src, f);
+                                diags.push(
+                                    Diagnostic::error(
+                                        codes::BORROW_CONFLICT,
+                                        f.span,
+                                        format!(
+                                            "不能从元素按值移出含 `&mut` 的聚合（`{src_txt}`）到字段/元素目标：数组/容器元素不可移出（rustc E0508/E0507）"
+                                        ),
+                                    )
+                                    .with_help("改为显式重借用（`&mut *…`）或整体移动容器；元素不可按值移出"),
+                                );
+                            }
                             if src.projections.is_empty()
                                 && !tgt_env
                                 && user_local(src.local.0)
@@ -6191,6 +6226,24 @@ fn check_aggregate_move_uses(f: &MirFn, types: &TypeTable, diags: &mut Vec<Diagn
                                         if p.projections.is_empty()
                                             && user_local(p.local.0)
                                             && local_ty(p.local.0).is_some_and(is_agg_mut)
+                                        {
+                                            moved_srcs.push(p.local.0);
+                                        }
+                                    }
+                                }
+                            }
+                            src_roots
+                                .extend(l_mir::rvalue_used_locals(value).into_iter().map(|l| l.0));
+                        }
+                        Rvalue::Call { args, .. } => {
+                            // B9-R23（P35b A）：调用实参按值传递值聚合（含 `&mut`）→ 移动源；裸 `&mut` 引用
+                            // 实参是隐式重借用，不移动（既有 `g(q); g(q)` 保持）。
+                            if !tgt_env {
+                                for op in args {
+                                    if let Operand::Copy(p) | Operand::Move(p) = op {
+                                        if p.projections.is_empty()
+                                            && user_local(p.local.0)
+                                            && local_ty(p.local.0).is_some_and(is_agg_val)
                                         {
                                             moved_srcs.push(p.local.0);
                                         }
@@ -6222,7 +6275,10 @@ fn check_aggregate_move_uses(f: &MirFn, types: &TypeTable, diags: &mut Vec<Diagn
                         }
                     }
                     // 目标裸局部聚合重初始化 → 重新存活
-                    if tgt_bare
+                    // B9-R23（P35b B）：仅在**入口块**（直线代码）的重初始化才清除 moved；条件/循环块里的
+                    // 重初始化可能不执行（Rust 仍视源为已移动）→ 不清除（后续使用仍拒）。
+                    if bi == 0
+                        && tgt_bare
                         && !tgt_env
                         && user_local(tgt)
                         && local_ty(tgt).is_some_and(is_agg_mut)
@@ -6268,6 +6324,27 @@ fn check_aggregate_move_uses(f: &MirFn, types: &TypeTable, diags: &mut Vec<Diagn
                 ..
             } if moved.contains(&p.local.0) => {
                 report(p.local.0, "使用", diags);
+            }
+            Terminator::Return {
+                value: Some(Operand::Copy(p) | Operand::Move(p)),
+            } if p
+                .projections
+                .iter()
+                .any(|pr| matches!(pr, Projection::Index { .. }))
+                && user_local(p.local.0)
+                && local_ty(p.local.0).is_some_and(is_agg_mut) =>
+            {
+                let src_txt = render_place(p, f);
+                diags.push(
+                    Diagnostic::error(
+                        codes::BORROW_CONFLICT,
+                        f.span,
+                        format!(
+                            "不能从元素按值移出含 `&mut` 的聚合（`{src_txt}`）：数组/容器元素不可移出（rustc E0508/E0507）"
+                        ),
+                    )
+                    .with_help("改为显式重借用（`&mut *…`）或整体移动容器；元素不可按值移出"),
+                );
             }
             Terminator::Return {
                 value: Some(Operand::Copy(p) | Operand::Move(p)),

@@ -8665,3 +8665,53 @@ fn aggregate_move_use_after_move_rejected_r22() {
     rej("b9r22_move_chain_use_source_rejected", &mk("    let mut a: SP113 = SP113(&mut za, &mut wb)\n    let mut b: SP113 = SP113(&mut xc, &mut yd)\n    a = b\n    *b.a = 9i64\n    return 0i64\n"));
     rej("b9r22_double_move_rejected", &mk("    let w2: W2113 = W2113(Wn113(&mut p4, &mut q4), &mut p5, &mut q5)\n    let h: W2113 = w2\n    let o: O113 = O113(w2)\n    let z: i64 = h.inner.r.a + o.w.inner.r.a\n    return z\n"));
 }
+
+// ---------------------------------------------------------------- B9-R23：IR-83 残留 ①③（元素来源→字段/元素目标/return）+ P35b A/B（调用实参移动、条件/循环重初始化）
+/// B9-R23（B9 第二十三轮；基线 B9-R22 `57d4ac22`；rustc 1.100.1 对照；**P35=B9 R21–R30**）：
+/// **IR-83 残留收口 5/5（IR-83 保持 OPEN，不关闭）**：
+/// - ①③（P35b 残留）：**元素来源 → 字段/元素目标/return**——`o.w = sa.arr[0]`、`ow.w = sa.arr[0].inner`、
+///   `aw[0] = sa.arr[0].inner`、`a[0] = sa.arr[0]`、`return sa.arr[0]` 旧 exit 0（FN；rustc E0508/E0507）；
+///   修：`check_aggregate_move_uses` 对 `Use` 源含 `Index` 投影且目标为投影（字段/元素）→ 拒「不能从元素按值移出
+///   含 `&mut` 的聚合…」；`Return` 终结符同样拒。
+/// - P35b A：**调用实参移动未跟踪**——`take_w2(w2); w2.inner.r.bump(1)`、`let z=take_w2(w2); w2.inner.r.a`
+///   旧 exit 0（rustc E0382）；修：`Rvalue::Call` 实参为裸局部值聚合（结构/元组/数组/枚举含 `&mut`）→ 记 moved；
+///   裸 `&mut` 引用实参是隐式重借用，不移动（既有 `g(q); g(q)` 保持）。
+/// - P35b B：**条件/循环重初始化清 moved 过宽**——`let h=w2; if c==1 { w2=W2(..) } w2.inner.r.bump(1)`、
+///   `while c==1 { w2=W2(..); c=0 } w2…` 旧 exit 0（rustc E0382）；修：仅**入口块**（直线代码）裸局部重初始化
+///   才清除 moved；条件/循环块中的重初始化可能不执行 → 不清除。
+///
+/// 允（rustc 允）：合法调用实参移动（`let z=take_w2(w2); return z`）、入口块直线重初始化
+/// （`let h=w2; w2=W2(..); w2.inner.r.bump(1)`）、字段到字段移动 `o.w=sa.w`、字段目标裸局部移动 `o.w=w2`。
+/// 边界（→R24+）：分支/循环路径不敏感 FP（互斥路径移出/使用；`if c { let h=w2 }` 中移出后 join 使用按保守拒）；
+/// R21 4 保守 FP 保持；字段来源 `sa.w=w2.inner`/`ow.w=w2.inner` 部分移动保持允；R22 报告残留②更正（已收口）。
+#[test]
+fn aggregate_move_call_arg_and_reinit_rejected_r23() {
+    let rej = |name: &str, src: &str| {
+        let s = format!("{HEADER}\n{src}");
+        let (ok, err) = check(name, &s);
+        assert!(!ok, "[{name}] 应被拒绝：{err}\n{s}");
+    };
+    let acc = |name: &str, src: &str| {
+        let s = format!("{HEADER}\n{src}");
+        let (ok, err) = check(name, &s);
+        assert!(ok, "[{name}] 不应被拒绝：{err}\n{s}");
+    };
+    let st = "struct P115 {\n    a: i64,\n    b: i64\n}\nimpl P115 {\n    fn bump(&mut self, k: i64) i64 {\n        self.a += k\n        return self.a\n    }\n}\nstruct Wn115 {\n    r: &mut P115,\n    s: &mut P115\n}\nstruct W2115 {\n    inner: Wn115,\n    r: &mut P115,\n    s: &mut P115\n}\nstruct OW115 {\n    w: Wn115\n}\nstruct O2115 {\n    w: W2115\n}\nstruct SA115 {\n    arr: [W2115; 2],\n    w: W2115\n}\nfn take_w2(x: W2115) i64 {\n    return x.inner.r.a\n}\n";
+    let mk = |body: &str| {
+        format!("{st}fn main() i64 {{\n    let mut p1: P115 = P115(1i64, 2i64)\n    let mut q1: P115 = P115(3i64, 4i64)\n    let mut p2: P115 = P115(5i64, 6i64)\n    let mut q2: P115 = P115(7i64, 8i64)\n    let mut p3: P115 = P115(11i64, 12i64)\n    let mut q3: P115 = P115(13i64, 14i64)\n    let mut p4: P115 = P115(15i64, 16i64)\n    let mut q4: P115 = P115(17i64, 18i64)\n    let mut p5: P115 = P115(21i64, 22i64)\n    let mut q5: P115 = P115(23i64, 24i64)\n    let mut p6: P115 = P115(25i64, 26i64)\n    let mut q6: P115 = P115(27i64, 28i64)\n    let mut p7: P115 = P115(31i64, 32i64)\n    let mut q7: P115 = P115(33i64, 34i64)\n    let mut p8: P115 = P115(35i64, 36i64)\n    let mut q8: P115 = P115(37i64, 38i64)\n    let mut p9: P115 = P115(41i64, 42i64)\n    let mut q9: P115 = P115(43i64, 44i64)\n    let mut p10: P115 = P115(45i64, 46i64)\n    let mut q10: P115 = P115(47i64, 48i64)\n    let mut c: i64 = 1i64\n    let mut sa: SA115 = SA115([W2115(Wn115(&mut p5, &mut q5), &mut p6, &mut q6), W2115(Wn115(&mut p7, &mut q7), &mut p8, &mut q8)], W2115(Wn115(&mut p9, &mut q9), &mut p10, &mut q10))\n{body}}}\n")
+    };
+    // 允：合法调用实参移动、入口块重初始化、字段到字段移动、字段目标裸局部移动
+    acc("b9r23_call_arg_move_legal", &mk("    let w2: W2115 = W2115(Wn115(&mut p3, &mut q3), &mut p4, &mut q4)\n    let z: i64 = take_w2(w2)\n    return z\n"));
+    acc("b9r23_entry_reinit_allowed", &mk("    let mut w2: W2115 = W2115(Wn115(&mut p3, &mut q3), &mut p4, &mut q4)\n    let h: W2115 = w2\n    w2 = W2115(Wn115(&mut p1, &mut q1), &mut p2, &mut q2)\n    let z: i64 = w2.inner.r.bump(1i64)\n    return z\n"));
+    acc("b9r23_field_to_field_allowed", &mk("    let mut o: O2115 = O2115(W2115(Wn115(&mut p1, &mut q1), &mut p2, &mut q2))\n    o.w = sa.w\n    let z: i64 = o.w.inner.r.bump(1i64)\n    return z\n"));
+    acc("b9r23_field_bare_move_allowed", &mk("    let mut o: O2115 = O2115(W2115(Wn115(&mut p1, &mut q1), &mut p2, &mut q2))\n    let w2: W2115 = W2115(Wn115(&mut p3, &mut q3), &mut p4, &mut q4)\n    o.w = w2\n    let z: i64 = o.w.inner.r.bump(1i64)\n    return z\n"));
+    // 拒：调用实参移动后源再用/再移动；条件/循环重初始化后源再用；元素来源→字段/元素目标
+    rej("b9r23_call_arg_move_reuse_rejected", &mk("    let w2: W2115 = W2115(Wn115(&mut p3, &mut q3), &mut p4, &mut q4)\n    let z: i64 = take_w2(w2)\n    let y: i64 = w2.inner.r.bump(1i64)\n    return z + y\n"));
+    rej("b9r23_call_arg_then_move_rejected", &mk("    let w2: W2115 = W2115(Wn115(&mut p3, &mut q3), &mut p4, &mut q4)\n    let z: i64 = take_w2(w2)\n    let h: W2115 = w2\n    return z + h.inner.r.a\n"));
+    rej("b9r23_if_reinit_not_revived_rejected", &mk("    let mut w2: W2115 = W2115(Wn115(&mut p3, &mut q3), &mut p4, &mut q4)\n    let h: W2115 = w2\n    if c == 1i64 {\n        w2 = W2115(Wn115(&mut p1, &mut q1), &mut p2, &mut q2)\n    }\n    return w2.inner.r.bump(1i64)\n"));
+    rej("b9r23_while_reinit_not_revived_rejected", &mk("    let mut w2: W2115 = W2115(Wn115(&mut p3, &mut q3), &mut p4, &mut q4)\n    let h: W2115 = w2\n    while c == 1i64 {\n        w2 = W2115(Wn115(&mut p1, &mut q1), &mut p2, &mut q2)\n        c = 0i64\n    }\n    return w2.inner.r.bump(1i64)\n"));
+    rej("b9r23_field_elem_src_rejected", &mk("    let mut o: O2115 = O2115(W2115(Wn115(&mut p1, &mut q1), &mut p2, &mut q2))\n    o.w = sa.arr[0]\n    let z: i64 = o.w.inner.r.a\n    return z\n"));
+    rej("b9r23_field_wn_elem_src_rejected", &mk("    let mut ow: OW115 = OW115(Wn115(&mut p1, &mut q1))\n    ow.w = sa.arr[0].inner\n    let z: i64 = ow.w.r.bump(1i64)\n    return z\n"));
+    rej("b9r23_elem_wn_elem_src_rejected", &mk("    let mut aw: [Wn115; 1] = [Wn115(&mut p1, &mut q1)]\n    aw[0] = sa.arr[0].inner\n    let z: i64 = aw[0].r.bump(1i64)\n    return z\n"));
+    rej("b9r23_elem_w2_elem_src_rejected", &mk("    let mut a: [W2115; 1] = [W2115(Wn115(&mut p1, &mut q1), &mut p2, &mut q2)]\n    a[0] = sa.arr[0]\n    let z: i64 = a[0].inner.r.a\n    return z\n"));
+}
