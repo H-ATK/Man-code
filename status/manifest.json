@@ -1,6 +1,6 @@
 {
   "stage": "**工作中（D319；goal active/armed；B9 R1–R40；P36=B9 R31–R40）**；**B9 32/40（R1–R32 收口；R21–R30 clean（D301/D307/D313/D316；P35 终稿 `e5dcab73` 验收 D317；verify 10/10）；R31 收口 `4bd0e45c`/回填 `5e65507f`；R32 收口 `TBD`/回填 `TBD`；门 `TBD`；borrow 162；P36=B9 R31–R40（R31/R32 完成；P36a 待 R31–R32；verify R31/R32 待；R33–R40 待；tasks 110–112））**；**IR-83 [P0] OPEN（v56：83/OPEN 8；P0 4：IR-01/02/03/83；P2 4；closed 67；P0 45/41）**；**Gate-L NOT_PASSED；Gate-E 被 L 阻塞；Gate-S 被 E 阻塞；1.0 未完成**；**GitHub H-ATK：11 非 fork 私有（含 Man-code；D302/D303）+ 2 公开（dsh-usage、fork awesome-dsh-plugin）；Gitee：`man-lang` 私有、`dsh-usage` 公开（6 releases/11 assets）；PAT 已撤销**；**状态文件已瘦身（D293）；新节奏见 process**；无发布/P0 不 waiver/L2。",
-  "updated_at": "2026-12-27T15:08:10+08:00",
+  "updated_at": "2026-12-27T15:25:00+08:00",
   "tests": 1894,
   "commit": "TBD",
   "release_status": "NO_RELEASED_VERSION；Gate-L NOT_PASSED；1.0 未完成；发布仅用户决定",
@@ -71,7 +71,7 @@
     "status": "frozen"
   },
   "tasks": {
-    "mainline": "B9 R1–R40；R21–R30 clean（D301/D307/D313/D316；P35 终稿 e5dcab73 验收 D317；verify 10/10）；R31 收口 4bd0e45c（回填 5e65507f；未 clean）；R32 收口（闭包捕获路径重叠判定；borrow 162；测试 1894；门/CI 回填待；未 clean）；P36=B9 R31–R40（tasks 110–112；P36a 待 R31–R32；verify R31/R32 待）；R33 WIP",
+    "mainline": "B9 P36a R31–R32（R31 收口；R32 e22917c6 门运行中）；P36b R33–R36 合批（先交 Rust 差分矩阵）；P36c R37–R40；每波门/CI/回填；不逐轮抢门",
     "p35_independent": "task-106 COMPLETE: P35 final e5dcab73 accepted; P36 task-110 active (R31–R40; R31 WIP)",
     "p35_verify": "task-107: verify R21–R30 10/10 complete; P36 task-111 active (R31–R40; R31 WIP)",
     "docs_task105": "completed（4338af84；R20/P34 批次；D288）",
@@ -83,9 +83,9 @@
       "task-105"
     ],
     "docs_task109": "completed/accepted (f17cad11; 3 files docs-only; R27–R30/P35 final/verify; no R31+; D319)",
-    "p36_independent": "task-110; R31 预报告；R31–R32 批次；R32 未起；同族 IR-83 直记；不自行关 IR",
-    "p36_verify": "task-111; R31 WIP；R31 回填后核；R31–R32 批次",
-    "p36_docs": "task-112; R31–R40/P36 终稿；等 verify/clean；减小批次；task-109 先收",
+    "p36_independent": "task-110; P36a R31–R32；P36b R33–R36；P36c R37–R40；Rust diff matrix；FN first；同族 IR-83 直记；不自行关 IR；P36 final",
+    "p36_verify": "task-111; P36a R31–R32；P36b R33–R36；P36c R37–R40；每波门/CI/verify；私仓凭据；不代签",
+    "p36_docs": "task-112; B9 40/40 + P36 终稿后一批（R31–R40/P36 终稿/verify R31–R40/IR-83 残留→R41+）；减小批次；不写 R41+",
     "docs_task112": "pending/in_progress: P36 R31–R40/P36 终稿; wait verify/clean; 减小批次; no R41+"
   },
   "b7": {
@@ -99,10 +99,10 @@
     "state": "ARCHIVED 29/40（R30–R40 未跑）；P32 R22–R29 归档；D234"
   },
   "b9": {
-    "rounds_done": 32,
+    "rounds_done": 31,
     "rounds_committed": 32,
     "rounds_total": 40,
-    "current_round": 33,
+    "current_round": 32,
     "state": "B9 32/40（R1–R32 收口；R21–R30 clean（D301/D307/D313/D316；P35 终稿 e5dcab73 验收 D317；verify 10/10）；R31 收口 4bd0e45c/回填 5e65507f；R32 收口 TBD（闭包捕获路径重叠判定；borrow 162；测试 1894；门/CI 回填待）；P36=B9 R31–R40（R31/R32 完成；P36a 待 R31–R32；verify R31/R32 待；R33 WIP；R33–R40 待）；IR-83 OPEN v56",
     "p33": "10/10 archived",
     "p34": "10/10 closed；终稿 c2c632e2；verify R11–R20 10/10（354 checks）",
@@ -210,7 +210,7 @@
     "r31_40": "pending (P36 next batch; not created); R31 not started",
     "r31": {
       "commit": "4bd0e45c",
-      "status": "closed (gate+CI attempt1+backfill); not clean; P36a R31-R32 batch/verify R31 pending",
+      "status": "closed 31/40; not clean (verify R31 pending; P36a)",
       "p36_pre": "closure env precise capture; P35h/P35j FP fixed; no new FN; new FP: captured-then-move disjoint fields/nested closures/FnMut -> R32+; b9r31-probe 11 (4 changes); old closure FP 5->0",
       "report": "docs/l9.5/b9-r31-closure-disjoint-capture-2026-12-27.md",
       "gate": "attempt1 14:35:27-14:51:24 954.0s/1893/0/6/146+QEMU 8/8; TOTAL 34/0; PASSED; evidence OK; contract-all warn=2 (0 fail); orphan 0; open HEAD 4bd0e45c; no commits during gate",
@@ -220,30 +220,13 @@
       "backfill": "5e65507f",
       "note": "P36/R31 pre-report D318: no new FN; new FPs captured-then-move disjoint/nested closure/FnMut -> R32+; P35 final e5dcab73 accepted D317; R30 clean D316"
     },
-    "p36": {
-      "range": "R31–R40",
-      "tasks": "110 independent / 111 verify / 112 docs",
-      "clean": [],
-      "pending": [
-        "R31 clean (P36a R31-R32 batch)",
-        "R32 clean (P36a batch; verify R32)"
-      ],
-      "reviews": "P36a pre-report D318 (R31); P36a batch R31-R32 pending; verify R31/R32 pending",
-      "verify": "R31/R32 pending",
-      "state": "R31/R32 收口；P36a 待 R31–R32；R33 WIP；R34–R40 pending"
-    },
+    "p36": "P36a R31–R32; P36b R33–R36 (wave; Rust diff matrix first); P36c R37–R40 (wave; final); tasks 110/111/112",
     "r32": {
-      "commit": "TBD",
-      "report": "docs/l9.5/b9-r32-closure-capture-path-precise-2026-12-27.md",
-      "status": "closed (self-test+gate+CI+backfill); not clean; P36a R31-R32 batch/verify R31-R32 pending",
-      "focus": "path-overlap closure capture-after-use (D318 FP: move disjoint field after capture allowed; write/move captured field still rejected)",
-      "test": "closure_capture_path_precise_after_capture_r32 (4 allow + 5 reject)",
-      "borrow": 162,
-      "tests": 1894,
-      "gate": "pending",
-      "ci": "pending",
-      "residual": "shared read of same captured field conservative FP; root &mut write; nested closure/FnMut; indirect env; return t.0/return w = v1-no-lifetime GAP; Vec-of-agg/HashMapGet; complex reinit; IR-83 OPEN"
-    }
+      "commit": "e22917c6",
+      "status": "fix committed; gate running; not clean; P36a R31–R32; verify R31/R32 pending",
+      "focus": "closure capture-path overlap after capture (D318 FP); shared read same captured field conservative FP; root &mut write; nested/FnMut; indirect env; return GAP; Vec-of-agg/HashMapGet"
+    },
+    "r33": "pending; P36b R33–R36 (wave); not started"
   },
   "goal": {
     "id": "goal-84f6ab9d-6827-4038-bbb1-7589d818721e",
@@ -453,5 +436,35 @@
   "d316": "verify R30 ba776101；R30 clean 由 Lead 记；B9 30/40 clean；P35=R21–R30 verify 10/10；P35 final pending；R31 WIP（P36; tasks 110–112）；IR-83 OPEN；v56",
   "d317": "P35 final e5dcab73 accepted: B9 R21–R30 10/10; IR-83 OPEN; B9 30/40; R31 WIP (P36 tasks 110–112); docs task-109 unlocked; v56; no v57",
   "d318": "P36/R31 pre-report: 4bd0e45c closure env precise capture; P35h/P35j FP fixed; no new FN; new FP captured-then-move disjoint/nested closure/FnMut -> R32+; gate done; CI/backfill pending; R31 not clean; R32 not started; v56",
-  "d319": "docs task-109 accepted f17cad11 (3 files docs-only; R27–R30/P35g–j/verify/P35 final; no R31+; residual 0); task-109 complete; P36 docs waits R31–R40; B9 30/40; R31 WIP; IR-83 OPEN; v56"
+  "d319": "docs task-109 accepted f17cad11 (3 files docs-only; R27–R30/P35g–j/verify/P35 final; no R31+; residual 0); task-109 complete; P36 docs waits R31–R40; B9 30/40; R31 WIP; IR-83 OPEN; v56",
+  "p36_plan": {
+    "decision": "D320",
+    "doc": "docs/l9.5/p36-accelerated-waves-fast-order-2026-12-27.md",
+    "waves": {
+      "P36a": "R31-R32; complete existing closures; verify R31/R32",
+      "P36b": "R33-R36 (4 rounds in 1 wave); Rust diff matrix first; fix must-fix + high-value FP; accepted FP frozen; one gate/CI/review/verify",
+      "P36c_final": "R37-R40 (4 rounds in 1 wave); diff resweep; final gate/CI/verify/independent; P36 final; B9 40/40; docs batch"
+    },
+    "gate_rule": "full gate + CI 4/4 + independent review + verify + backfill per wave; failures preserved; no waiver",
+    "must_fix": [
+      "FN/unsound/P0 candidates",
+      "HashMapInsert/HashMapGetOrInsert field sources (verify first)",
+      "Vec-of-agg/HashMapGet/vec_get mutable-write/vec_extend if FN",
+      "new differential FN"
+    ],
+    "accepted_fp": [
+      "nested closures/FnMut/indirect env",
+      "shared read same captured field/root &mut write/complex capture or reinit",
+      "vec_extend(v1,v2) value copy",
+      "Vec-of-agg/HashMapGet (if no FN)",
+      "complex/loop reinit",
+      "return t.0/return w = v1 no-lifetime GAP",
+      "E-NOT-A-PLACE structural rule separate"
+    ],
+    "residual_to": "R41+/post-Gate-L; IR-83 stays OPEN",
+    "fast_order": "B9 P36a→P36b→P36c → B9 40/40 + P36 final/docs → Gate-L other key blocks (GL-11 rest, GL-04, GL-08/09/10; parallel GL-01/CI, GL-05/06/07/COMMON-01) → Gate-L → Gate-E → Gate-S",
+    "no_rewrite": true,
+    "budget_note": "3 waves instead of per-round gates; stop polishing low-value FP; balance prioritized"
+  },
+  "d320": "User approved P36 accelerated waves (P36a R31–R32; P36b R33–R36; P36c R37–R40) + Rust diff matrix first + accepted low-value FP freeze + fastest whole-project order; no P0 waiver/L2/gate/CI/verify reduction; no rewrite; IR-83 OPEN; v56"
 }
