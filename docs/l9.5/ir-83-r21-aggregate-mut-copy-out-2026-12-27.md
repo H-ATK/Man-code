@@ -186,3 +186,5 @@
 - **D333 矩阵 2D / FN-2 处置**：`bcd84427` 独立确认 `rt_dc_push`/`rt_dc_copy` 运行时别名（`a0=33 a1=33 b1=99`；Rust E0382）；R35 A29 修复独立复核零回归；**R36 波末门在 R35 树运行（不含 FN-2 修）→ P36b 不 clean**；**FN-2 必修移至 P36c 首轮 R37**；修好+CI 4/4 前不 clean；IR-83 OPEN；FN=2 族；不新开 IR/P0 族；P0 不 waiver。
 
 - **D344 R38 残留 FN（A43 同族；IR-83 同族；真实运行时别名；R37–R38 预存；非 R38 回归）**：FnA 外层闭包内同一可消费内层闭包调用两次（`let f=...vec_push...; let g=||{let a=f(); let b=f(); a+b}; g()` → `--run a0=33 a1=33 b1=99`）；FnB 别名链后嵌套（`let f=...; let g=||f(); let x=g; let h=||x(); h(); h()` → `a0=33 a1=33 b1=99`）；Rust E0382；根因=闭包体内可消费 cap 使用未计数 + 别名/嵌套不动点未合并；**Lead：IR-83 同族、不新开 IR/P0 族；IR-83 OPEN；P0 不 waiver；R39/R40 必修；FN-OPEN 0 更正为 FN-OPEN≥2 族；修好+CI 前不 clean**；独立/verify 复现+核修。
+
+- **D372 B10-R12 A57（Lead 判 FN；IR-83 同族；非 B9；B10 14+ 必修）**：A18d/A18h FnMut 闭包 env 持 `&mut p5`，外部又写 `p5.a`；Man 允（run=9/18）、Rust E0506；**Lead 按 FN 处理（不是 FN-DIFF）**：运行时顺序写通过不证明双 `&mut` 别名安全；IR-83 同族、不新开 IR/P0 族；IR-83 OPEN；P0 不 waiver；B10 14+ 优先修复/收紧或给可验证安全模型+independent/verify 复核后再议；不写成安全；B10 非 B9；B9 clean 36/40 不变；FN-OPEN（B10）>0；不预判 v57。
