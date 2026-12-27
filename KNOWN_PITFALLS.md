@@ -159,6 +159,17 @@
 - **回归**：`crates/lanc/tests/const_array_len.rs`（17 负例）、`crates/lanc/tests/const_len_expr.rs`（表达式正例 + 22 负例）、`l-types` 单测、`const_eval_ops.rs`/`const_eval_float_cast.rs`（共享语义）、`grammar_contract`（G-S-27..30）。
 - **证据**：`docs/l9.5/gl-11a-const-array-len-2026-12-19.md`、`docs/l9.5/gl-11a-const-len-expr-2026-12-19.md`、21 §253/§254。
 
+## P-312（B10-R20，B10 半程审计：R1–R19 一致性/CI/证据/清理；全量门因锁 busy 未跑；B6/B13/B14 维持冻结；docs-only [skip ci]）
+- **一致性（全相符）**：矩阵 JSON=MD=**119 行**（`CLOSED 91 / FIXED 16 / FP 3 / FP-STRUCT 1 / N/A 2 / UNVERIFIED 1 / GAP-03 2 / FN-DIFF 3`）；borrow **178**；miscompile **14**；evidence 129/1921/6/1915/**1917**；台账 19 行/19 节；探针 16 目录；提交 R1–R19 全可查（R19 `00e51043`）。
+- **CI 回填（19:40–19:50 查询）**：R1–R14 **4/4 success**；R2 代码 head `4c3b5cb6` success + hash-fix `ca25ee99` windows audit flake（历史、单列）；**R15–R19 in_progress**（R15–R18 Ubuntu test success；windows/linux-full 进行中；R19 ubuntu-l 进行中）→ 不称 clean。
+- **全量门未跑（如实）**：`ai-write.lock` 被其他 agent 持有（主机无 cargo/rustc/lanc/qemu）；按 AGENTS 不抢锁/不跑 `check.cmd`；建议锁空闲窗口/波次补跑；**B10 半程 clean 结论待全量门+CI+verify**；不预判。
+- **半程状态（20/40）**：FP 3（B6/B13/A55）+FP-STRUCT 1（B14）→ **冻结**（B6/B13/B14 需 `Vec`/place 语义结构改造，非单轮）；GAP-03 2；FN-DIFF 3（C23/C23b/A32，rustc 保守差异）；待 verify：R-03/task-127、A57/R14/task-129、task-130。
+- **清理**：自有临时/探针/脚本 **256 项**（%TEMP%，路径核对后删除；未动他人 WIP/`ir-p34-*`）；无残留 cargo/rustc/lanc/qemu 进程。
+- **体量**：manifest 29,798B（≤30KB）；AGENTS 17,753B / HANDOFF 16,266B 超目标（Lead 文件，建议瘦身）。
+- **D363/D365/D366/D367**：本轮 docs-only → **`[skip ci]`**；无计费动作；单次推送。
+- **状态**：**B9 40/40 收口、clean 36/40（D355）**；**B10 20/40（非 B9）**；**IR-83 [P0] OPEN（v56 83/OPEN 8；P0 4：IR-01/02/03/83；P2 4；closed 67；P0 45/41）**；用户选 C → Gate-L 其他关键块；无发布；P0 不 waiver；L2；Gate-L 未过；1.0 未完成；不预判 v57。
+- **位置/证据**：`docs/l9.5/b10-r20-halfway-audit-2026-12-27.md`、B10 台账 R20、P-312、21 §547；矩阵 `summary.r60`。
+
 ## P-311（B10-R19，GAP-25/GL-11j 错编译检测体系化·批 6：B10-R6–R15 其余允许形状 8×4 O 级运行值探针；D363/D365 单次推送）
 - **新探针（`crates/lanc/tests/miscompile_probes.rs`）**：`b10_late_closure_probes_batch6_across_opt_levels`——r1_early_return=21、r1_both_return=21、r3_array_elem=7、r2_chain_arr=2、a15_fmut_env=18、a14_n1_move_w=23、a18j=16、a18f=42（**8 形状 × 4 O 级全部相符、stderr 空**）；`miscompile_probes` 13→**14/14**。
 - **覆盖**：B10-R1 C2/C7（提前返回/两分支 return）、B10-R3 A6（`sa.arr[0].r` 数组元素隐式重借）、B10-R2 A47 链+数组、B10-R9/A15、B10-R8/A14 N1、B10-R12/A18j/A18f。
