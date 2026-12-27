@@ -1,69 +1,27 @@
 {
-  "stage": "**工作中（D292；goal active/armed；B9 R1–R40；Gitee 私有镜像已建）**；**B9 24/40（R1–R24 收口；R24 clean：门 871.4s/1886；CI `52039860571` success 4/4；borrow 154；P35d `7e682e8f`；verify R24 `3135f624` 58/58；R25 WIP）**；**IR-83 [P0] OPEN（v56 不变：83/OPEN 8；P0 4：IR-01/02/03/83；P2 4；closed 67；P0 45/41）——R24 clean；容器 API FN（`vec_push(vv,w2); w2` 源再用 E0382）+ 字段路径线性/复杂路径 + R21 4 FP + `return t.0`/`return w`→R25+；IR-83 保持 OPEN、不新开 IR**；**R25 WIP（不写 R25 结果）；P35=R21–R30（R21/R22/R23/R24 clean；P35e/verify R25 待）；R26–R40 待**；**Gitee 私有镜像 `CopperCoin/man-lang`（显示名 `Man语言`；SHA-1 转换；HEAD `33ee2db7`；2765 commits；快照 `7e682e8f`；仅 main；无 tag/无 Release；origin GitHub 不变；PAT 请撤销；D291）**；**P34 终稿 `c2c632e2`；verify R11–R20 10/10；docs task-105 完成/task-108**；**B8 归档 29/40**；repair 待命；C+4 冻结/C+5=A；GAP-35 OPEN；无发布/P0 不 waiver/L2；Gate-L NOT PASSED；1.0 未完成",
-  "updated_at": "2026-12-27T10:15:00+08:00",
+  "stage": "**工作中（D293；goal active/armed；B9 R1–R40）**；**B9 24/40 clean（R1–R24；R25 已提交 `c91b5f27`、门运行中未收口；R26–R40 待）**；**IR-83 [P0] OPEN（v56：83/OPEN 8；P0 4：IR-01/02/03/83；P2 4；closed 67；P0 45/41）**；**Gate-L NOT_PASSED；Gate-E 被 L 阻塞；Gate-S 被 E 阻塞；1.0 未完成**；**Gitee 私有镜像 `CopperCoin/man-lang`（显示名 `Man语言`；SHA-1 转换；HEAD `33ee2db7`；2765 commits；快照 `7e682e8f`；仅 main；无 tag/Release；origin GitHub 不变；PAT 请撤销）**；**状态文件已瘦身（D293）；新节奏见 process**；无发布/P0 不 waiver/L2。",
+  "updated_at": "2026-12-27T10:35:00+08:00",
   "tests": 1887,
-  "commit": "c5f02341",
-  "release_status": "NO_RELEASED_VERSION（尚无任何已发布版本；当前开发主线=未来 1.0 本体；1.0 = Gate-L + 其余设计清单项（服务器线已删除 D108；其余无排除项；Xtensa Tier3 不入 must；D112 默认应用/白名单入 1.0；自研浏览器为后续新项、非既有清单排除）；1.0 是未来目标版本/内部验收名；Gate-L 未过；发布由用户决定）",
+  "commit": "c91b5f27",
+  "release_status": "NO_RELEASED_VERSION；Gate-L NOT_PASSED；1.0 未完成；发布仅用户决定",
   "release_policy": {
-    "decision": "D121–D126",
-    "user_decision": "可以用于内部测试。但是如果是正式发布就不发布。打出来的包只用于内部测试用。直到整个man语言设计清单全部完成并各种测试之后再正式发布。还有就是即便是内部测试也不要发布到GitHub。",
-    "status": "STOP_GITHUB_RELEASE_ONLY_OTHER_GITHUB_NORMAL",
-    "scope": "forbidden: GitHub Release publish/upload (create/update dev-latest, pre-release, formal Release, Release Assets); allowed: normal GitHub use/uploads (source, commits, branches, CI, Actions artifacts/logs, PRs); internal test packages local archive only (C+3); formal release after full design list + all tests + user approval; stop release.yml Release publish (mainline/CI; Lead no CI edit/token; before stopped, mainline code push may update Release); dev-latest R27 deleted by user (Release+tag); independent P19b API releases=[]/tags=[]; no Release; C+3 never uploaded; no new Release; release.yml stays disabled",
-    "formal_release_condition": "entire Man language design list fully complete + all tests passed + explicit user approval; then formal release process",
-    "not_stopping": "engineering closure continues (H3, F-02/F-03, IR-35/38, P0, 29FI, Windows FI, B5-R28+, etc.)",
-    "updated_at": "2026-12-24",
-    "latest_user_decision": "就是不要发布到GitHub Release",
-    "must_do": "mainline disable release.yml push auto-upload or disable workflow; else B5-R28+ push auto-publishes; Lead cannot edit CI",
-    "latest_clarification": "其他的GitHub正常上传",
-    "observed": "docs-only pushes triggered ci only; dev-latest remains R27 bba86dac 12:20:59Z; no new Release update from docs pushes",
-    "design_checklist_update": "D125: Man language fully complete (full design list + all gates + all tests/acceptance + explicit user approval) -> no Release package upload before; GitHub Release only stopped; other GitHub normal; internal packages local; release.yml Release upload to be stopped (mainline/CI; Lead no CI edit/token); existing dev-latest=R27 historical not updated",
-    "files_updated": [
-      "规划清单/Man三环Gate清单.md",
-      "规划清单/BOMB-01全栈首发清单.md",
-      "规划清单/Man计划总览-2026-12-23.md",
-      "设计文档/README.md",
-      "README.md",
-      "规划清单/Man交接清单.md",
-      "规划清单/Man语言-待修清单.md",
-      "AGENTS.md",
-      "设计文档/19-风险登记册与决策记录.md",
-      "HANDOFF.md"
-    ],
-    "workflow": "release.yml disabled by mainline 56b9f52b: push trigger removed; workflow_dispatch manual build/self-check only; 3 upload steps if false; contents read; CI normal; Lead verified 20:37; no further workflow edit needed",
-    "existing_releases": "dev-latest R27 deleted by user 2026-12-24; independent P19b API releases=[]/tags=[]; no Release; IR-39 CLOSED_BY_REVIEW (D148); C+3 never uploaded; release.yml stays disabled; other GitHub normal; formal release only after full design list + all gates + all tests/acceptance + explicit user approval",
-    "design_checklist": "D125 c11aa3a3 updated",
-    "wording": "user to delete / not yet deleted (P14 20:4x still exists); keep historical no new updates/no promotion until deleted; do not write deleted",
-    "dev_latest": {
-      "status": "deleted_by_user; independent P19b API releases=[]/tags=[]; no longer public; do not recreate",
-      "date": "2026-12-24",
-      "ir": "IR-39 CLOSED_BY_REVIEW (D148)"
-    }
+    "decision": "D121–D125",
+    "no_github_release": true,
+    "release_yml": "disabled",
+    "internal_test_packages": "local only",
+    "formal_release": "full design list + all gates/tests/acceptance + explicit user approval",
+    "other_github": "source/commits/CI normal",
+    "c4": "frozen/DEFERRED (7539ff37)",
+    "c5": "A (no C+5)",
+    "updated": "2026-12-27"
   },
   "gates": {
-    "gate_l": "NOT_PASSED：GL-11 系统级语言补齐未完成（D88：GL-11a 编译期/静态/位域/const、GL-11b NLL、GL-11c 系统服务 std/async、GL-11d 真机/性能/验证、GL-11e 调试/测试/工具链、GL-11f..k 收口）；GL-04a 部分（显式+隐式 Drop 主体；缺 Drop trait/pattern binding/泛型 move/panic=abort）；GL-04b..f 未做；GL-08 仅 G8-0 第一刀（OOM→panic，2026-12-14 第 130 轮）+ G8-3 启动契约已关闭（GAP-18），其余 ⬜；GL-04d 部分（第 157 轮：Cap 构造点进 BI-25 + `lanc audit unsafe` 审计 Cap 构造与 `unsafe fn` + 反伪造/反复制；撤销/派生/UserPtr/解映射/跨包域 ⬜）；GL-09 地基硬化门未过（GAP-01/02/18 已关闭；GAP-03 部分——第 142–158 轮 ISR-1/2/3/4/5/6/7/8/9 静态检查 `E-ISR-*` + `#[unsafe(reason)]` 豁免/理由强制 + 原子序/对齐证据 + QEMU ISR/主上下文共享（单核）+ 15 条并发负例 + asm 默认内存 clobber（BAR-3）+ DCE 不删原子/volatile 证据（A-04）+ `Send`/`Sync` 自动推导 + 不可变 static 必须 Sync（`E-STATIC-NOT-SYNC`）+ PIT 异步 IRQ/irqsave/嵌套 ISR QEMU（`isr_async.rs`）+ ISR 仅 x86 目标（`E-ISR-TARGET`）+ `CriticalSection` 令牌/RAII（`critical_section_enter()`，非 Copy/Send/Sync、析构恢复先前 IF、可嵌套）+ `#[blocking]` 阻塞调用图（`E-ISR-BLOCKING`，ISR-4）+ ISR 内禁止嵌套 CS（`E-ISR-CS`，ISR-8）+ `Shared<T>` 令牌门控（`shared_new`/`shared_read`/`shared_write` 第二参必须 `&CriticalSection`，无令牌 `E-TYPE-MISMATCH`；矩阵 26/26）+ `CriticalSection` 类型可命名/防伪造（未初始化 `let`/`const`/`static`/返回引用拒绝；helper 可持 `&CriticalSection`）+ 聚合/容器 move 补齐（`[s,s]`/`[cs,cs]`/`H(cs)`/`vec_push` 后源不可再用 → `E-USE-AFTER-MOVE`/`E-DOUBLE-DROP`）+ ISR 调用图内禁止间接调用（fn 指针/`dyn`/闭包 → 新码 `E-ISR-INDIRECT`，ISR-3/4/7/8/9 收口）+ `#[no_alloc]` 拒间接调用（`E-UNSUPPORTED`）+ ISR/`#[no_alloc]` 外部调用拒绝（新码 `E-ISR-EXTERN`，ISR-3/4/7/8/9 收口；库函数/无函数体 extern 声明；第 158 轮）+ `Shared<T>` 放宽到 Copy 纯数据 T（标量/裸指针/Copy 结构体/数组/元组；整值 volatile load/store；非 Copy/引用/令牌载荷 `E-UNSUPPORTED`；QEMU `Pair`）+ `CriticalSection` 临界区内效果检查（新码 `E-CS-EFFECT`：令牌持有期间禁止分配/释放、`print`/`kprint`、`#[blocking]`（含经调用链）、未知外部/间接调用；`drop(cs)` 后解除；owned 令牌参数入口即持有）；GAP-18 第 141 轮关闭；G9-a 剩余 GAP-04/08；GAP-25 部分（第 159–172 轮十三刀：`tests/conformance.rs` 常驻——正例 100 例 × `-O0..-O3/-Os` 五档（500 次运行）+ 负例 111 例预期诊断码（≥200 达标）+ Man↔C 差分 smoke 6 例退出码 + 2 例 stdout + IR/MIR 确定性 + 宿主 exe 可复现（`/Brepro`；`-g` 第 165 轮修复）+ freestanding ELF 可复现 + 7 target × 五档 IR smoke + 失败最小化归档（10 例，第 168 轮；探针 8 测试；regression_cases=10）+ 机器可读文法/判定规则（64 规则/12 决策/11 优先级；契约测试 2 个，第 169 轮） + QEMU 目标机运行（3 target × -O0/-O2，第 167 轮；target_runs=6） + 错编译探针 8 测试（含归档 10 例）（P0-20/21 已补；P0-24 由 l-mir 回归覆盖）+ 第 164 轮 2 个 P0 修复（f32↔f64 `as` 非法 bitcast、重复结构体字段未拒绝）；仍缺机器可读文法/判定规则/失败最小化归档/目标机运行/CI 实跑/Linux/ELF 宿主产物哈希/证据进 CI；第 166 轮：证据脚本/报告（12 tests / 100 正 + 111 负 / 探针 7）+ H2 stdout 差分 2 例 + 跨目标五档）；其余见 docs/l9.5/gl-09-floor-hardening-plan.md）；GL-10 稳定性门未过（新增 D81；edition/ABI/回归/回滚/损失 P0）；GL-05/06/07 未完成；GL-01 安装/CI/Linux 未绿（性能需 D70 后重测）；COMMON-01 未签核",
+    "gate_l": "NOT_PASSED：GL-11 未完成（a–k）；GL-04a 部分、GL-04b–f 未做；GL-08 仅 G8-0/G8-3；GL-09 未过；GL-10 未过；GL-05/06/07、GL-01、COMMON-01 未完成；spec_gaps 31/3；详见 Gate 清单/19",
     "gate_e": "BLOCKED_BY_GATE_L；GE-01 入口需 GL-08",
-    "gate_s": "BLOCKED_BY_GATE_E；GS-M1..M4 未开始",
-    "language_1_0": "1.0 = Gate-L + 其余设计清单项（服务器线已删除 D108；其余无排除项；Xtensa Tier3 不入 must；D112 默认应用/白名单入 1.0）；当前开发即 1.0；不另设冻结；Gate-L 未过；1.0 未完成；无发布",
-    "fuzz": "H0/H1/H2/H3 已落地；1.0 门复核待做；H4 coverage 1.x",
-    "install": "F-04 带限制关闭：clean Win11/clean Linux VM/Fedora/Rocky10 已做；RHEL/Rocky9 不支持；真机/物理/arm64/Inno 内部/硬断电 Windows 仍限；C+2 含 install.sh 缺陷不可 release-ready；C+3 已冻结候选（D119/D120；非 release-ready/未发布）",
-    "ci": "C+1/C+2 CI/release 已实跑；D121–D128 发布冻结；B6 仅 CI（R15 CI success；release 未触发）；C+3 内部冻结候选（D119/D120；非 release-ready/未发布）；无发布",
-    "p_gate": "NOT_STARTED（Gate-S 之后的 Pure 个人可用产品门 P1–P5；A 轨道本地 AI 小模型/事件代理可选、默认关、非底线；A1a 默认小任务 + A1b 4B/8B 可选 + A1c 模型槽；4B/8B 默认关/峰值不低；开源≠绝对安全；见 Pure 08；N 轨道原生应用 N0–N4：P4 后产品/1.x 生态，原生应用不依赖 VM，语言中立、Man 不强制应用，VM 可选旁路，不阻塞 P1–P5，见 Pure 09、D84/D86；MR 轨道多语言运行时区 RZ：MR0–MR4，P4 后/1.x 可选，Host API+Provider，hosted/embedded/WASM/VM-backed，Man 语言核心不内置其他语言，VM 提供者显式标注，不阻塞 P1–P5，见 Pure 10；CC 轨道第三方兼容：CC0–CC3，P4 后/1.x 可选，PCK，Pure VM/WASM/Runtime/Native 等级，不强制 Man，不复制注册表/COM/PATH，VM 不冒充原生，不阻塞 P1–P5，见 Pure 11、D86；UX 轨道用户/权限/桌面：完全本地无云，安装创建 Owner 最高权限，分级+可指定权限，UAC-like，UX0/UX1 纳入 P4 日常基线，UX2/UX3 P4 后/1.x 可选，不进 TCB，见 Pure 12、D87）",
-    "common": "COMMON-01 未签核（LICENSE/不圈钱/可复现/实际使用/诚实状态）",
-    "spec_gaps": {
-      "total": 31,
-      "closed": 3,
-      "highest": [
-        "GAP-03",
-        "GAP-07",
-        "GAP-25"
-      ]
-    },
-    "floor": "GL-09 NOT_PASSED：9 项地基未过（剩余 P0 GAP-03/07/25 不得 waiver；GAP-01/02/18 已关闭）；计划 docs/l9.5/gl-09-floor-hardening-plan.md；GAP-26 不进 Gate-L",
-    "stability": "GL-10 NOT_PASSED（D81）：语义/ABI/行为/发布五项均未过；P0 损失（数据损坏/静默错值/无法启动/无法回滚）不得 waiver；计划 docs/l7/stability-gate-plan.md"
+    "gate_s": "BLOCKED_BY_GATE_E；GS-M1..M4 未开始"
   },
   "open_ir": {
     "version": "v56",
-    "independent_commit": "9376e426 (P33f B9-R6/IR-82 closure); verify bdf438a5",
     "findings_total": 83,
     "counts": {
       "CLOSED_BY_REVIEW": 66,
@@ -91,1094 +49,78 @@
       "closed": 41,
       "open": 4
     },
-    "ir82": "CLOSED_BY_REVIEW (P0; B9-R6 0ca19b69 conservative fix; verify bdf438a5; independent 9376e426; shared-ref deref FN fixed; I2 R5 already reject corrected; array X3/X4 FP -> B9-R7+; B7 66 diagnostic change class unchanged; D246)",
-    "note": "v56 (D292; IR-83 stays OPEN; R24 clean; verify 3135f624): 83 findings; CLOSED_BY_REVIEW 66/CWL 1/FIXED 4/PARTIAL 4/OPEN 8 (P0 4: IR-01/02/03/83; P2 4); closed 67; P0 45/41; B9 24/40; R25 WIP; R26-R40 pending; no v57 pre-judge; no release/P0 waiver/L2",
-    "ir83": "OPEN (P0; v56; 83 findings/OPEN 8; P0 4: IR-01/02/03/83; P2 4; closed 67; P0 45/41); R24 clean (7948b14d/425bf856; verify 3135f624 58/58); C 5 fixed; CFG path-sensitive FP narrowed 6; container API FN vec_push(vv,w2); w2 reuse E0382 remains -> R25+; field-path linear/complex paths + R21 FP + return t.0/return w -> R25+; IR-83 stays OPEN; no new IR; no v57"
+    "ir83": "OPEN [P0]：含 &mut 嵌套聚合复制/移动别名族；R21–R24 保守收口；R25 修 R21 4 FP+容器 API+字段路径 a/b/c（门中）；容器 API FN/路径/重初始化 FP/return→R25+；不新开 IR、不关闭",
+    "note": "v56（D292/D293）：83 findings；CLOSED 66/CWL 1/FIXED 4/PARTIAL 4/OPEN 8；P0 4；closed 67；P0 45/41；B9 24/40 clean；R25 门中；不预判 v57"
   },
   "c4": {
-    "status": "INTERNAL CANDIDATE — **contains IR-43 P0 (R22 code) → NOT acceptable/release-ready/closed; no waiver; not rebuilt**; Windows P20b+icon PASS 4/4; audit 24/24; 29FI 28/1; readiness 4/24; Linux clean VM/final evidence still pending/continuing; final acceptance deferred until R23 fix / user decision on new candidate (C+5)",
-    "decision": "D167; docs/l9.5/candidate-c4-decision-2026-12-24.md",
+    "status": "frozen / DEFERRED / not acceptable / not rebuilt",
     "pinned_head": "7539ff37ec5d92394510af6412a2b72883ec8d0b038bd9e731165bb5af0e5866",
-    "archive": "Man大文件\\candidate-c4-7539ff37 (35 files / 724,215,396B; 10 items + provenance/audit/extras; R22-CI-BACKFILL-POSTPIN.md)",
-    "installer": "ManLang-Setup-0.1.0-x64.exe 91,416,132B sha 9fd247203044a2ec603cf3e19995d6095afed859a5fbfbce0289f7277d096ed5",
-    "assets": "full zip 9dda7c0b…; portable e1442f45…; tar 3482de67…; deb 230d823e…; rpm ca14c317…; install.sh 38645def…",
-    "audit": "artifacts/archive audit OK/findings=0; verify audit 24/24; independent P21c audit PASS",
-    "windows": "C+4 P20b+icon PASS 4/4 (Fresh/A/B/L; raw ManVM\\winfi-c4-p20b; raw archived b04-c4-p20b-results 27 files+SHA; verify b5adbbad; independent P21c); lanc.exe PE icon known limitation",
-    "linux": "Linux clean VM phase2 PENDING (phase1 staged; paused; not run); static audit PASS; rpm native NOTE/ENV",
-    "r22_ci": "success/backfill fee5bfc9 post-pin documented in archive; no rebuild",
-    "constraints": "C+3/C+2 untouched; C+3 frozen; no Release/dev-latest; no publish; P0 not waived; L2; C+4 non release-ready; docs C+4 sync pending",
-    "tasks": "task-47 completed; task-48 in_progress paused; task-44 completed"
+    "decision": "D167/D178",
+    "archive": "Man大文件\\candidate-c4-7539ff37"
   },
   "c5": {
-    "decision": "A (user 2026-12-24 \"a吧\"; D178 5f4b0ded)",
-    "effect": "no C+5; C+4 frozen/archived; not acceptable/rebuild/release; next internal candidate at B6 40/40 or Gate-L milestone; C+3/C+2 untouched"
+    "decision": "A（D178）",
+    "effect": "no C+5；C+4 frozen；C+3/C+2 untouched"
   },
   "html": {
-    "current_size": 254082,
-    "current_sha256": "6f814e0a79f6950d4202dc5ae67235a7a65494a32fbc63009d7d47262d43a4c5",
-    "archive_dir": "C:\\Users\\20823\\Desktop\\Man大文件\\manual-html-archive-2026-12-24\\",
-    "archive_count": 27,
     "tutorial_version": "v0.3.2",
     "tutorial_commit": "76e09be5",
-    "superseded": "v0.3.0 286,081/acd5a06f; v0.3.1 259,078/bdb48928; old 346,974/0f889b8b",
-    "archive_pending": "docs task-84 to add v0.3.2 snapshot; v0.3.0/v0.3.1 snapshots superseded"
+    "current_size": 254082,
+    "current_sha256": "6f814e0a79f6950d4202dc5ae67235a7a65494a32fbc63009d7d47262d43a4c5",
+    "archive_count": 27,
+    "status": "frozen"
   },
   "tasks": {
-    "p31": "CLOSED D221; IR-73..77 CLOSED_BY_REVIEW; v45 77/OPEN 7; independent 39d51f37; verify 8af31022; docs task-87/84 sync",
-    "p32_independent": "task-90 completed (P32 B8 R22-R29 archive; independent 91d2d834; R30-R31 not run)",
-    "p32_verify": "task-91 completed (P32 B8 R22-R29 archive; verify f1df908c; R29 verify 36/36; R30-R31 not run)",
-    "p31_docs": "P31/v45 + P30/v44 + tutorial v0.3.2; docs task-87/84 WIP; wait lock window",
-    "repair_portable": "task-88 completed (0a999265+58256df1); independent verify task-89 completed d89db2aa: 157/0, 25/0, 19/0, F2P 58/99, manual 5/5; GAP-35 OPEN (real zip/clean VM/editor/runtime edges unverified); docs next batch sync; no close",
-    "mainline": "B9-R25 self-test done (R21 4 FP fixed; container-API moves; P35d a/b/c field CFG; deref/element local reject; R21 arg-projection FP + return-ref lifetime GAP + uncovered variants -> R26+; IR-83 OPEN not closed; borrow 155; tests 1887; P35=R21-R30 R21-R24 clean + R25 done; R25 unreviewed); gate/CI pending; B9 25/40; R26 next; goal active/armed",
-    "docs_r21_r24": "task-87 1c62c5d4; PAUSED D233; next batch R29 closure/verify/P32 pause note after resume; tutorial unchanged",
-    "p33_independent": "task-92 completed (P33 B9 R1-R10 reviewed; P33j+final 965e2fb8); P34 task-99 pending (B9 R11-R20)",
-    "p33_verify": "task-93 completed (P33 B9 R1-R10 verify; final 6a0d9dcd 10/10 PASS); P34 task-100 pending (B9 R11-R20)",
-    "docs_b9": "task-101 completed (47578efd); task-102 pending/claiming: B9-R13 CI rerun/P34c/R14 sync; wait window; no v56",
-    "p34_independent": "task-99 completed; P34 closed 10/10; P34 final c2c632e2; no v56",
-    "p34_verify": "task-100 completed; verify R11-R20 10/10 (R16-R19 3bb9b12a; R20 28b211a5); no v56",
-    "docs": "task-105 in_progress/hold; interim batch 8240b81c in origin; wait R20 recovery/closure then supplement R20/P34j/verify R20/R21/P34k and complete; no task-106; no v56",
-    "p35_independent": "task-106 pending; P35=B9 R21-R30; R21 WIP; wait closure",
-    "p35_verify": "task-107 pending; P35=B9 R21-R30; R21 WIP; wait closure",
-    "docs_task105": "completed; commit 4338af84 (16 files docs-only; R20/P34 batch D280-D281; no R21+/IR-83/v56 results; no tutorial/HTML; residual 0)",
-    "docs_task108": "pending; P35 docs batch: R21/R22/R23 closures + P35a-P35c + verify R21-R23 + IR-83 residuals->R24+; wait verify R23/R24 closure; only own files"
+    "mainline": "B9 R1–R40；R25 c91b5f27 门中（未收口）；R26–R40 待；新加速规则见 D293",
+    "p35_independent": "task-106; P35=R21–R30；R21–R24 已核；R25–R26 批次；同族 IR-83 可直记；不自行关 IR",
+    "p35_verify": "task-107; R24 已核；R25 待；P35 批次每 2 轮",
+    "docs_task105": "completed（4338af84；R20/P34 批次；D288）",
+    "docs_task108": "pending；P35 docs：R21–R25/P35a–P35e/verify R21–R25/IR-83 残留；减小批次、只改必要文件；等 R25 clean/verify R25",
+    "repair": "standby；GAP-35 OPEN/task-62 待窗口",
+    "completed": [
+      "task-99",
+      "task-100",
+      "task-105"
+    ]
   },
   "b7": {
-    "status": "B7 archived 29/40 (R30-R40 not run); R1-R29 closed; P30 (R24-R29) closed; IR-68..72 CLOSED_BY_REVIEW; v44 72/OPEN 7 (P0 3; P2 4); B8 21/40 (R1-R21), R22 resumed; P31 B8 R1-R21; no v45; no release/P0 waiver/L2",
     "rounds_done": 29,
     "rounds_total": 40,
-    "state": "ARCHIVED at 29/40; P30 closed; R30-R40 not run; B8 R1-R21 closed; R22 resumed"
-  },
-  "brand_icon": {
-    "status": "D153 man-icon assets; not integrated C+4/C+3; see 19/archive"
-  },
-  "d179": {
-    "decision": "current active scope = language design list + editor development list; Pure system development deferred",
-    "user": "2026-12-24 \"暂时先不包含pure系统开发。只包含语言设计清单和编辑器开发清单。pure系统不着急。\"",
-    "effect": "language+editor active; Pure deferred (not deleted); other lines deferred; Gate-L->Gate-E unchanged; editor in scope (no code before Gate-L); BOMB/1.0 full list unchanged; no release; 1.0 incomplete"
-  },
-  "d180": {
-    "decision": "update install = uninstall old version first, then install new (language + editor)",
-    "user": "2026-12-24 editor/language updates: uninstall old first to avoid conflicts",
-    "effect": "no overwrite; preserve user projects/config; old uninstall failure aborts; Inno/tar/deb/rpm; GAP-35 OPEN (not implemented/accepted); editor 16/24 b4965c1; language 14/15/22/README 6a3ceaac; repair task-62 pending; no release"
-  },
-  "d181": {
-    "decision": "register R27 IR-46 [P0] OPEN; v33",
-    "r27": "a45b1880; IR-46 ref local reassignment FN; gate 905.9s/1801/0/6/146+QEMU 8/8; CI 51585696897 success; backfill 7b9f5275; R27 cleanup leftover Gate/17/21 WIP (mainline); P25/verify pending",
-    "counts": "v33 46/CLOSED 29/OPEN 8 (P0 4 incl IR-46; P2 4); P25 closure expected v34"
-  },
-  "d182": {
-    "decision": "IR-46 CLOSED_BY_REVIEW (P0); v34; R27 test/report correction",
-    "ir46": "closed P25 4147f146; R27 a45b1880; R27 test 6+5; M1c conservative FP; q-live conservative; v34 46/CLOSED 30/OPEN 7 (P0 3; P2 4); R28 WIP; C+4/C+5 unchanged",
-    "verify_final": "9c0c12e6+6f808132; R26 FN 5 -> R27 5/5 reject; M1c/q-live conservative; R-12 11/11; R23-R26 regressions; R27 borrow 69; gate/CI/backfill verified; C+4 not in; no signoff"
-  },
-  "d183": {
-    "decision": "Pure not permanently removed; retained in 1.0/BOMB full list; slow development; current main focus language+editor",
-    "scope": "language+editor primary; Pure slow-track (low priority, no resource grab); other lines deferred; Gate-L->Gate-E->Gate-S unchanged; no Pure implementation before Gate-S; BOMB/1.0 full list unchanged; D179 adjusted to retain/slow; no more permanent-removal question; no release; P0 not waived; L2"
-  },
-  "d184": {
-    "decision": "Conditional Pure pivot to white-hat/security-research target users if adoption is very low/none; not current, not implemented",
-    "user": "2026-12-24: if few/nobody willing to try Pure, pivot target users to a white-hat system; no DDoS/CC or direct attack tools",
-    "guardrails": "no DDoS/CC or direct/targeted attack tools; no attack services/malware/ransomware/credential theft/unauthorized intrusion/weaponized exploits; no hacker-attack-system branding; only defense/audit/traceability/forensics/isolated lab/authorized testing/security research; lawful authorization + legal/compliance/ethics review; tool list TBD by user; conservative default; requires explicit user approval; no new Gate; not in current 1.0; no auto-pivot; no current implementation; no release; P0 not waived; L2",
-    "docs": "19 5.7; Pure README/AGENTS 0804100; main state sync",
-    "amendment": "D184r (user 2026-12-24 21:2x): when pivoting to white-hat, scanning/pentest/CTF/RE/etc. should be built; only DDoS/CC (and DoS) direct denial-of-service attack tools/services are explicitly excluded (not in security testing scope); no unauthorized attacks/attack-type black-market/destructive deployment; lawful authorization, isolated lab/range, compliance/ethics; detailed white-hat tool list TBD at pivot; original broad exclusions narrowed; current not implemented; not current Pure/1.0/BOMB; no new Gate; no auto-pivot; user approval required; no release/P0 not waived/L2",
-    "pure_docs": "0804100 -> 1f2d162 (D184r)",
-    "merged_into": "D185 (unified Pure + optional white-hat toolkit; no separate white-hat OS)"
-  },
-  "d185": {
-    "decision": "merge white-hat/security toolkit into unified Pure system as optional install-time component (not default installed); no separate white-hat OS",
-    "user": "2026-12-24: merge white-hat with Pure; daily office + white-hat; white-hat tools not installed by default; optional at install",
-    "scope": "single Pure; default clean/office; white-hat tools optional component (default unchecked; add/remove later); tools: scanning/pentest/CTF/RE/audit/forensics/PoC/authorized credential testing/lab; excluded DDoS/CC/DoS direct attack tools/services and unauthorized/attack-services/destructive; lawful authorization/lab/compliance/ethics; component not in TCB/default-start/default-network; no separate white-hat OS; D184 low-adoption target focus remains via optional component; 1.0/BOMB inclusion TBD by user; Pure slow/Gate-S; not implemented; no release/P0 not waived/L2",
-    "1_0_bomb": "D186: A — not included, not a blocker; BOMB/1.0 unchanged; tools later during Pure system development"
-  },
-  "d186": {
-    "decision": "user chose A: optional white-hat/security toolkit NOT in 1.0/BOMB, not a blocker; tools to be written during Pure system development (Gate-S/system dev) later",
-    "scope": "BOMB/1.0 full list unchanged; D185 optional component mechanism only future; default not installed; install optional; no separate white-hat OS; scanning/pentest/CTF/RE etc. future; only DDoS/CC/DoS excluded; lawful/authorized/lab/compliance; current no design/implementation/schedule; Pure slow; current main focus language+editor; no new Gate; no release/P0 not waived/L2",
-    "motivation": "user previously used Kali: tools good but Linux not suitable for daily use; merging optional white-hat tools into Pure addresses Kali daily-driver weakness; not another Kali; daily usability first; hybrid tool sources (Man-native / isolated Linux VM/PCK / compat) to evaluate later; optional/default not installed/not TCB; no DDoS/CC; lawful; A: not in 1.0/BOMB; tools later during Pure system development; current not implemented"
-  },
-  "d188": {
-    "ir47": "CLOSED_BY_REVIEW P0; R28 110b9d2b; P26 80d14220; verify cbe92808; v36 47/CLOSED 31/OPEN 7; P0 3; R28 clean; B6 aborted R28/40; B7 R1-R40 active; B7 R1 WIP not reviewed; C+4 not in; C+5=A; D185/D186; no release/P0 not waived/L2",
-    "verify_final": "cbe92808; R28 rebuild ce4b03b8; R27 badbd8dd; R27 FN 10 -> R28 10/10 reject; R1b old z R27 reject/R28 allow/Rust q E0506; Q4b/Q5b old z all reject; Q4b else y 0->1; only *q/q dead 4/4 allow; Rust 17: 13 E0506 + 4 rc0; borrow 70 (7 reject+3 allow); R-12 11/11; R23-R27 regressions; gate/CI/backfill verified; R28 clean; not in C+4; no signoff",
-    "verify_wording": "bc8be7b6: only wording/field names; old_z_reject/BASELINE_OLD_Z_REJECT replace R1b old-z fp label; M1c conservative FP retained; data/conclusions unchanged; P26/v36/IR-47 unchanged"
-  },
-  "d190": {
-    "p27": "b4dd78e5; B7 R1-R18 reviewed; IR-48..62 CLOSED (P0; 15/15); v38 62/CLOSED 46/OPEN 7; P0 3; P2 4; P0 total 24 (21 closed); R1 old10/R8/R15 conservative; 18 gates/CI/backfill; B7 18/40=45%; R19 WIP; no release/P0 not waived/L2",
-    "archive": "old AGENTS/HANDOFF/manifest -> Man大文件\\token-slim-2026-12-25\\ and git"
-  },
-  "token_slim": {
-    "date": "2026-12-25",
-    "AGENTS": "54.6KB -> 13.2KB (decision table moved to 19)",
-    "HANDOFF": "124.5KB -> target <=8KB",
-    "manifest": "448.8KB -> target <=30KB",
-    "archive": "C:\\Users\\20823\\Desktop\\Man大文件\\token-slim-2026-12-25\\",
-    "rules": "batch reviews 5-10 rounds; docs 5-10 rounds/milestone; Lead state per batch/milestone; agent final <=12 lines; no fork long context; no evidence/quality loss"
-  },
-  "archive": {
-    "path": "C:\\Users\\20823\\Desktop\\Man大文件\\token-slim-2026-12-25\\",
-    "files": [
-      "AGENTS.pre-slim.md",
-      "HANDOFF.pre-slim.md",
-      "manifest.pre-slim.json"
-    ],
-    "git": "pre-slim versions in git history"
-  },
-  "r19": {
-    "commit": "28127bb7",
-    "kind": "assignment evaluation-order boundary close (FP fix; no new P0/IR; residual compound-assign FP candidate R20)",
-    "fix": "Assign RHS-before-write NLL: for Rvalue::Use direct RHS, strip facts of ref-local holders used in RHS (not borrowed, not write target, dead after stmt) for write/RHS checks",
-    "test": "4 allow + 4 reject; nll aligned (x=*r allow)",
-    "borrow": 118,
-    "tests": 1850,
-    "gate": "886.0s/1850/0/6/146+QEMU 8/8; TOTAL 34/0; PASS; docs warn=2",
-    "ci": "28127bb7 run 51916045646 success (4/4; ci only)",
-    "review": "unreviewed",
-    "notes": "A5/B5/C1 allow; A8/A1/B4/C6 reject; A6 z1+=*q residual FP candidate R20; nll_conflict_shared_read_in_write moved to positive; IR-68..77 candidates; R24-R28 wait P30",
-    "backfill": "same commit (gate+CI close)"
-  },
-  "pause": {
-    "status": "RESUMED by D219 (2026-12-26 17:03)",
-    "user": "全部开始干活",
-    "scope": "all AIs resumed; mainline B8 R22-R40; independent/verify P31 B8 R1-R21; docs P30/v44/tutorial v0.3.2 + P31; repair D180 residual/standby; no release/P0 waiver/L2"
-  },
-  "d191": {
-    "pause": "user 2026-12-25 09:10; other AIs pause after current round; resume user explicit",
-    "r19": "aa2cdc55 commit; gate 1144.4s/1821/0/6/146+QEMU8/8; CI run 51700005618 success; backfill done",
-    "ir63": "OPEN P0; v39 63/CLOSED46/OPEN8; P0 4; P0 total 25/21 closed",
-    "token_slim": "AGENTS 13.2KB; HANDOFF ~4.4KB; manifest ~27KB; archive Man大文件\\token-slim-2026-12-25\\"
-  },
-  "d192": {
-    "scope": "Pure memory access-control locking (design only; no implementation; no 1.0/BOMB change yet)",
-    "semantics": "own process RW own private memory; other processes/scripts denied raw access; scripts sandbox; explicit capability share; debug explicit user consent; no kernel anti-cheat/game hooks",
-    "not_covered": "in-process cheats/injection/aimbot/wallhack; kernel/driver/hypervisor/DMA/physical; user-authorized debug",
-    "status": "recorded; Pure slow/paused; no implementation; await user scope/resume",
-    "docs": "19 §5.15 D192; Pure 20 protected session/vendor anti-cheat (P3/W2; D103 1.0 deferred; not BOMB must; unimplemented); D192 is memory access-control baseline, not a replacement; open-source trust via official signed/measured/remote attestation (20 §4/5/7); general apps no anti-cheat/DRM promise retained"
-  },
-  "d193": {
-    "scope": "Pure + Windows dual-boot dual-mode; two kernels separated by reboot; default Pure; Windows mode = real Windows for Windows software/single-player games; Pure native first",
-    "online_games": "Pure native only vendor interface/protected session (20); vendor adapts or not supported. User 2026-12-25: no extra restriction on online games in Windows mode; Windows mode remains full Windows; user-installed online games governed by Windows/vendor; not a Pure compatibility promise; no additional policy.",
-    "disk": "separate system partitions required; target ESP(shared)+OS-A+OS-B+Recovery+Data+Windows(Pure no write/BitLocker untouched)+optional shared data; single disk 4-6 partitions/resize risk; second disk recommended; installer/P4 unimplemented",
-    "status": "design only; no implementation; no 1.0/BOMB change; Pure slow/paused",
-    "docs": "19 §5.16 D193; Pure 13 target layout; 03 installer P4; 04 Gate-S excludes FS/installer/partition; 20 protected session"
-  },
-  "d194": {
-    "requirement": "Pure daily-use drivers: network/Ethernet, WiFi, Bluetooth must be adapted (user 2026-12-25); hard requirement, not yet supported; no automatic 1.0/BOMB change",
-    "current_gaps": "P1 network includes wired NIC; WiFi P3/not promised; Bluetooth not in roadmap/design; B0 boot only early console/timer/APIC/IOAPIC; P4 network service; Gate-S excludes network/FS/UI",
-    "needed": "driver roadmap + chipset support list + firmware/license/regulatory + user-space network/WiFi/BT stacks + real-hardware/suspend/perf/security acceptance; support list/honest limits per 04 §210",
-    "status": "recorded requirement; scope/chipsets/1.0-BOMB pending user confirmation; no implementation; Pure slow/paused"
-  },
-  "d195": {
-    "user": "design first: freeze driver/connectivity and rendering/animation design before implementation",
-    "scope": "drivers/connectivity (Ethernet, WiFi, BT + stacks/firmware/support matrix/HCL/acceptance); render/animation/visuals (2D Canvas/DisplayList, compositor, timeline/keyframes/easing, Lottie boot, GPU U4 optional, protected display)",
-    "status": "design-first requirement recorded; checklist docs/l9.5/pure-design-freeze-drivers-render-2026-12-25.md; no implementation; no 1.0/BOMB change; open questions pending user",
-    "open": "1.0/BOMB Must for Ethernet/WiFi/BT? first chipset list; GPU minimum scope; design chapter/review; AIs still paused"
-  },
-  "d196": {
-    "user": "按推荐来 (2026-12-25)",
-    "decisions": "Ethernet/WiFi/BT in 1.0 Must finite HCL (Ethernet first, WiFi/BT later); chipset list Lead proposal pending user review; 2D Canvas/software baseline mandatory, GPU U4 optional, 60fps not all; Lead drafts design chapters; other AIs still paused",
-    "bomb": "added BOMB-DRV5 (Ethernet/WiFi/BT finite HCL) + BOMB-UI8 (2D/software baseline/compositor/timeline/Lottie/protected display; GPU optional); BOMB-SYS2 network; existing Must retained; no new Gate; D171 A unchanged",
-    "design_docs": "Pure 7ceef88: 26-网络与连接, 27-渲染/合成与动画 (v0.1 draft; not implemented/frozen); 02/04/07/25/README/AGENTS updated",
-    "chipsets": "Ethernet: Intel I219-LM/V, I225-V/I226-V; Realtek RTL8111/RTL8125; QEMU virtio-net baseline. WiFi: Intel AX200/AX201/AX210/AX211, MediaTek MT7921/MT7922; second wave RTL8852BE; no WiFi7 first. BT: Intel AX200/AX201/AX210/AX211 BT; generic USB HCI RTL8761B/CSR; HCI/pairing/HID first; audio later; pending user review",
-    "status": "design drafts; no implementation; no release/P0 waiver/L2; Pure slow/paused; other AIs paused"
-  },
-  "d197": {
-    "user": "先这样；整理清单；全部开始干活",
-    "design": "26/27 v0.1 + chipset proposal initial (先这样); review/freeze pending; no implementation",
-    "b7": "R19 closed; IR-63 OPEN/v39; R19 not independently reviewed; R20 WIP; R20-R40 resumed",
-    "resume": "all AIs; P28 R19/task-74; verify task-75; docs task-76; repair task-62; mainline R20-R40",
-    "checklist_audit": "docs/l9.5/checklist-audit-2026-12-25.md",
-    "status": "working; no release/P0 waiver/L2; Gate-L not passed; 1.0 incomplete"
-  },
-  "d198": {
-    "p28": "92502d10; R19 partial; IR-63 OPEN; YD residual FN; no v40; v39 unchanged",
-    "decision": "R20 must fix YD (constant/dynamic/non-linear block; align R1 K4/Rust/YC); no YD exception; R19 report/verify allow4 correction",
-    "r20": "e59bfca9 gate 991.7s/1822 + CI 51723172241 success + backfill; IR-64 OPEN/v40; YD fixed; 10R+5A; G5 regression; G7 probe; P29 passed; unreviewed; R21-R24 pending",
-    "verify_docs": "task-75/task-76 align P28; IR-63 not closed; no R20+ results",
-    "p29": "R20-R24 batch pending after R20+",
-    "verify": "task-75 f9cf3a64: R18 FN3+YD2; R19 3/3+YD2 reject; YD R18/R19 allow vs Rust E0506; YB reject correction; B7 R1-R18 54/54 on R19; borrow 89/1821; gate/CI/backfill verified; IR-63 OPEN; no v40"
-  },
-  "r20": {
-    "commit": "cb156138",
-    "kind": "R19 residual A6 close (compound assign RHS-first; lowering FP fix; no new P0/IR)",
-    "fix": "lower.rs AssignOp: materialize RHS projected place into temp before reading old value (RHS evaluated before old value per Rust); plain local/const RHS untouched",
-    "test": "4 allow + 4 reject",
-    "borrow": 119,
-    "tests": 1851,
-    "gate": "938.0s/1851/0/6/146+QEMU 8/8; TOTAL 34/0; PASS; docs warn=2",
-    "ci": "cb156138 run 51918663137 success (4/4; ci only)",
-    "review": "unreviewed",
-    "notes": "G1-G6/G12 allow; G7/G9/G11/G14 reject; l-mir unit tests 53/0; check.rs unchanged; IR-68..77 candidates; R24-R28 wait P30",
-    "backfill": "same commit (gate+CI close)"
-  },
-  "d199": {
-    "r20": "e59bfca9; gate 991.7s/1822/0/6/146+QEMU8/8; CI/backfill pending; IR-64 OPEN; IR-63 OPEN (YD fix claimed); R19/R20 unreviewed; B7 20/40=50%",
-    "v40": "64/CLOSED46/OPEN9 (P0 5: IR-01/02/03/63/64; P2 4); P0 26/21 closed",
-    "task62": "1f793719; 47 files; Inno 105P/0F; smoke 36/0; interrupt31/0; tar57/0/91/0; deb/rpm53/0; F2P; GAP-35 OPEN; clean VM not run; portable zip not changed; deb/rpm package transaction; B04 exception",
-    "p29": "R19 YD recheck + R20-R24; docs task-79; verify task-78; R20 CI/backfill pending"
-  },
-  "d200": {
-    "p29": "YD fixed; IR-64 reviewed; G5 regression; G7 supplementary; R20 tests actual 10+5; R20 CI 51723172241 success; backfill/R21-R24 pending",
-    "corrections": "R20 report 9+5 -> 10+5; G5 not old exit0/new FN; IR-64 true new FN F1/F3/F4/G4/G6/G7/G8; YD IR-63; report/verify/docs to correct",
-    "status": "IR-63/IR-64 OPEN; no v41; P29 batch pending; docs task-79 needs correction; verify task-78 align"
-  },
-  "r21": {
-    "commit": "0215873d",
-    "kind": "&mut ref-field method receiver auto-reborrow (lowering FP fix; no new P0/IR; S6 residual candidate R22; D216 pause after R21)",
-    "fix": "lower.rs MethodCall Static: already + &mut receiver + projected place -> reborrow &mut *place temp (place + Deref self_ty) as receiver arg",
-    "test": "4 allow + 4 reject",
-    "borrow": 120,
-    "tests": 1852,
-    "gate": "859.8s/1852/0/6/146+QEMU 8/8; TOTAL 34/0; PASS; docs warn=2",
-    "ci": "0215873d run 51921479878 success (4/4; ci only)",
-    "review": "unreviewed",
-    "notes": "S2/S5/R1/R3/R4 allow; R2/X1/X2/B2 reject; S6 residual FP candidate R22; R22-R40 paused by D216; IR-68..77 candidates; R24-R28 wait P30",
-    "backfill": "same commit (gate+CI close) + later close commit"
-  },
-  "r22": {
-    "commit": "0b2b508c",
-    "kind": "R21 residual S6 close / R11 boundary close (FP fix; no new P0/IR; C1-C3 residual candidate R23+)",
-    "fix": "check.rs R11 Binary: ref-field deref read (prefix before first Deref; holder_path match); strip that borrow + (if rhs not via w) other field borrows of w when w not used later; keep if rhs via w",
-    "test": "4 allow + 4 reject",
-    "borrow": 121,
-    "tests": 1853,
-    "gate": "attempt1 FAILED (cli doctor D10 lsp timeout under concurrent load; flake; cli alone 65/65 green); attempt2 PASS 1086.1s/1853/0/6/146+QEMU 8/8; TOTAL 34/0; docs warn=2; open HEAD 0b2b508c",
-    "ci": "0b2b508c run 51927171521 success (4/4; ci only)",
-    "review": "unreviewed (P32 = B8 R22-R31)",
-    "notes": "S6/S6d/S6e/S6b/S7/S8 allow; S6g/S6h/R1/R2 reject; C1-C3 residual candidate R23+; v44 72/OPEN 7; IR-73..77 candidates; P31 B8 R1-R21; R22+ not in P31",
-    "backfill": "same commit (gate+CI close) + later close commit"
-  },
-  "d201": {
-    "ir65": "R21 52274c2c; IR-65 OPEN (P0); gate 902.3s/1823; CI 51727863991 success; backfill merged R22",
-    "ir66": "R22 f5dea3b0; IR-66 OPEN (P0); gate 1088.0s/1824; CI 51735550568 in_progress; backfill pending",
-    "p29": "R21/R22 reviewed; uncommitted; awaiting R23-R24; no closures/v42",
-    "v41": "66/CLOSED46/OPEN11 (P0 7); P0 28/21 closed",
-    "corrections": "R22 report Q2g/Q2j/Q2k wording refine; no new IR"
-  },
-  "d202": {
-    "verify": "task-78 e7b5dd40; R19 YD + R20-R22 checked; matrix 225/225; R-12 11/11; B7 54/54",
-    "r21": "IR-65 true new FN 4; extra N6/N7 fixed; N5 R20/R21 reject; M5/M7/M10/M11 allow; Rust 9 reject+3 allow; M5 Rust E0502 vs report correction",
-    "r22": "IR-66 Q2g/Q2k new; Q2b/Q2o regression; Q2j or-pattern Man parse unsupported; Q2o Rust E0506 vs report E0502 correction; R22 CI in_progress/backfill pending",
-    "status": "IR-63/64/65/66 OPEN; v41; B7 22/40; R23-R24 pending; no closure/v42"
-  },
-  "d203": {
-    "r22_ci": "51735550568 flaky P-18 family; rerun pending/backfill pending; no in_progress wording",
-    "r21_backfill": "78ec2668; R21/R22 reports corrections synced",
-    "docs_task81": "WIP 23 files; HTML 341,700/83dbe034; archive 22; not committed; waiting R22 CI rerun/backfill + R23-R24",
-    "status": "IR-63/64/65/66 OPEN; v41; B7 22/40; no closure/v42; R23-R24 pending"
-  },
-  "d204": {
-    "r22_ci": "completed/failure attempt1; P-18 flake manc/tests/audit.rs:1103 u64_values_are_compared_as_unsigned; R20/R21 green; R22 only l-borrow+borrow_soundness; rerun/backfill pending",
-    "verify": "c3159d0f; R22 updated; R21 backfill 78ec2668; R19-R22 checked; matrix 225/225",
-    "status": "IR-63/64/65/66 OPEN/v41; B7 22/40; R23-R24 pending; docs task-81 WIP; no closure/v42"
-  },
-  "d205": {
-    "user": "pause all AIs after current round",
-    "state": "R22 CI flake rerun/backfill pending; R23-R40 paused; docs task-81 WIP held; P29/verify held; resume explicit",
-    "no": "release/P0 waiver/1.0/BOMB change/C+5/C+4 revalidation/new tasks/UAC"
-  },
-  "d206": {
-    "user": "全部开始干活 (17:40)",
-    "r22": "CI rerun 78ec2668/51736958315 success; backfill 97328c74; attempt1 P-18; R22 CI/backfill complete; R22 not clean/reviewed",
-    "resume": "mainline R23-R40; P29 R23-R24; verify task-78; docs task-81 commit R21-R22 first; repair task-63",
-    "ir": "IR-63/64/65/66 OPEN; v41; no closure/v42",
-    "docs": "task-81 WIP 23 files HTML 341,700/83dbe034/archive 22; authorize R21-R22 commit; R23-R24 later"
-  },
-  "d207": {
-    "verify": "2a6682b5; R22 CI final; R21 backfill 78ec2668; R19-R22 checked; matrix 225/225; R23-R24 pending",
-    "status": "IR-63/64/65/66 OPEN/v41; B7 22/40; R23 not committed/no report; P29/verify/docs waiting; no closure/v42"
-  },
-  "r23": {
-    "commit": "57fa1a0d",
-    "kind": "R22 residual C1-C3 close / R8/R12 boundary close (FP fix; no new P0/IR)",
-    "fix": "ref_field_strip_prefix helper; R8 call args + R12 aggregate fields: strip ref-field holder_path borrow (+ other field borrows if later args/fields not via w) when w not used later",
-    "test": "5 allow + 5 reject",
-    "borrow": 122,
-    "tests": 1854,
-    "gate": "884.0s/1854/0/6/146+QEMU 8/8; TOTAL 34/0; PASS; docs warn=2",
-    "ci": "57fa1a0d run 51931952350 success (4/4; ci only)",
-    "review": "unreviewed (P32a R22 verified 92ab3b70; R23 pending P32)",
-    "notes": "C1/C2/C3/C6/C7/C10 allow; C8/C9/C11/C12/M1 reject; M2 allow; v45 77/OPEN 7; P31 closed; P32=B8 R22-R31; IR-73..77 CLOSED_BY_REVIEW",
-    "backfill": "same commit (gate+CI close) + later close commit"
-  },
-  "d208": {
-    "ir67": "R23 2f5aae87/IR-67 OPEN (P0); gate 969.2s/1825; CI 51768314744 in_progress; backfill pending; P29 reviewed; R24 pending",
-    "v42": "67/CLOSED46/OPEN12 (P0 8; P2 4); P0 29/21 closed; B7 23/40=57.5%; no v43/closure",
-    "repair_task63": "202c1efe; 1f793719 intact; clean tree rerun six suites PASS; clean-env ENV_BLOCKED; GAP-35 matrix; no code; GAP-35 OPEN; self-recheck not independent",
-    "docs": "task-81 8b9cb851 R21-R22; HTML 342,740/ceda4dca; archive 23; R23-R24 next"
-  },
-  "d209": {
-    "d180": "language side 1f793719 implemented; task-63 clean-tree recheck 202c1efe/db5c04d3 six suites PASS; clean-env ENV_BLOCKED; portable zip/editor/GAP-35 OPEN; independent/verify/clean VM not accepted; 14/19 status synced; no 已支持/已验收",
-    "r23": "R23 2f5aae87/IR-67 OPEN/v42; CI 51768314744 in_progress; R24 pending; no closure/v43"
-  },
-  "d210": {
-    "verify": "ab50b797; R23/IR-67; true FN 3 R1f/R2c/R2d; R2b regression; R9/R10 conservative reject (R10 Rust rc0); Rust 5 reject+5 allow; matrix 330/330; R23 gate; CI in_progress/backfill pending; R24 pending",
-    "status": "IR-63/64/65/66/67 OPEN; v42; B7 23/40; R23 not clean/unreviewed; no closure/v43"
-  },
-  "d211": {
-    "r23_ci": "51768314744 success 4/4; backfill 1866879a; R23 CI/backfill complete; R23 not clean/unreviewed",
-    "decision": "authorize docs R23 batch now (24 files; R23 CI/backfill final; D208-D210; task-63; no R24+/closure/v43); R24 batch later",
-    "r24": "WIP check.rs only; no report/commit; not reviewed",
-    "docs": "WIP HTML 344,296/5556026d; archive 25; commit R23 batch now; R24 later"
-  },
-  "d212": {
-    "decision": "P29 closes R19-R23 now (5-round batch); IR-63/64/65/66/67 -> CLOSED_BY_REVIEW; v43 67/OPEN 7 (P0 3: IR-01/02/03; P2 4); closed 52 (51+CWL 1); P0 29/26; B7 23/40=57.5%; R24-R28 P30; no v44",
-    "docs": "R23 batch fa028816 (v42 snapshot; push); R24-R28 next includes v43/D212",
-    "r24": "check.rs WIP only; no report/commit; not reviewed"
-  },
-  "d213": {
-    "verify": "task-78 completed 7190cbfe; R19-R23 evidence; matrix 330/330; R24-R28 task-83 P30",
-    "p29": "IR-63/64/65/66/67 CLOSED/v43; independent P29 report 18:31; commit/push pending",
-    "r24": "check.rs WIP (cargo running); no report/commit; not reviewed",
-    "status": "v43; B7 23/40; no v44; no release/P0 waiver/L2"
-  },
-  "d214": {
-    "p29": "bfd6d234; IR-63..67 CLOSED; v43 67/OPEN 7 (P0 3; P2 4); closed 52; P0 29/26; B7 23/40; task-77 complete",
-    "r24": "check.rs+borrow_soundness WIP; no report/commit; P30",
-    "status": "v43; no v44; docs R24 batch next; no release/P0 waiver/L2"
-  },
-  "r24": {
-    "commit": "61d953a9",
-    "kind": "Vec element ref-field read FP fix + NEW P0 candidate IR-78 (R21 Vec-element receiver auto-reborrow FN; unfixed, reported to Lead) + R25 residual",
-    "fix": "ref_field_strip_prefix Vec element case ([Field ptr] + Vec local + fact holder==v/holder_path==[] -> empty prefix); R22 uses helper; R8/R12 shared",
-    "test": "6 allow + 5 reject",
-    "borrow": 123,
-    "tests": 1855,
-    "gate": "975.6s/1855/0/6/146+QEMU 8/8; TOTAL 34/0; PASS; docs warn=2; open HEAD 61d953a9",
-    "ci": "61d953a9 run 51935210961 success (4/4; ci only)",
-    "review": "unreviewed (P32a R22 verified 92ab3b70; P32b R23 reviewed 07effaad; R24 pending)",
-    "new_p0_candidate": "IR-78 [P0] OPEN (D224; R24 discovery; R21-R24 Vec-element receiver auto-reborrow FN; X1-X7 Man allow vs rustc reject; R25 expected fix; P31 coverage gap; not fixed/not closed)",
-    "residual": "D226 correction: W1/W2/B4/D5 are NOT FP (rustc E0503 reject with real read let x=p.b; let _=p.b probe was not a read); Man reject matches Rust; R25 does not allow them; R25 conservative FP: Vec elem receiver with args Z3/Z4",
-    "backfill": "same commit (gate+CI close) + later close commit"
-  },
-  "r25": {
-    "commit": "bfcb0c29",
-    "kind": "IR-78 [P0] conservative closure (Vec element &mut ref-field receiver + args) + D226 correction (W1/W2/B4/D5 not FP)",
-    "fix": "lower.rs R21 auto-reborrow condition: receiver projections contain Vec internal Field \"ptr\" and !args.is_empty() -> no auto-reborrow, fallback copy -> rejected; zero-arg still allowed; struct receivers unchanged",
-    "test": "7 allow + 12 reject",
-    "borrow": 124,
-    "tests": 1856,
-    "gate": "1059.0s/1856/0/6/146+QEMU 8/8; TOTAL 34/0; PASS; docs warn=2; open HEAD bfcb0c29",
-    "ci": "bfcb0c29 run 51937899340 success (4/4; ci only)",
-    "review": "unreviewed (P32c pending R25)",
-    "ir78": "still OPEN (D224); R25 conservative closure reported; Lead/P32 to review/close; not self-closed",
-    "conservative_fp": "Z3 v[0].r.bump(1), Z4 v[0].r.bump(z1) now rejected (rustc allows); real root resolution later",
-    "d226_correction": "W1/W2/B4/D5 real read rustc E0503 reject (let _=p.b probe not a read); NOT FP; R25 does not allow",
-    "notes": "X1-X7/Z11 now reject; X8 stays reject; zero-arg Z1/Z2/Z7/Z8/Z9/Z10/Z12 allow; struct Z5 allow/Z6 reject; v46 78/OPEN 8; P32=R22-R31 (R22/R23/R24 reviewed; R25 pending)",
-    "backfill": "same commit (gate+CI close) + later close commit"
-  },
-  "r26": {
-    "commit": "31282152",
-    "kind": "array element ref-field read FP fix + NEW P0 candidate IR-79 (array element receiver auto-reborrow FN; conservative closure; report Lead) + Z3/Z4 still conservative FP (R27)",
-    "fix": "check.rs ref_field_strip_prefix: constant Index normalized to Field(\"#i\"); exact holder_path; array plain-field fallback (element prefix) ; lower.rs R21 crosses_elem: any Index + args -> no auto-reborrow (reject)",
-    "test": "9 allow + 3 reject (array read) + 3 allow + 10 reject (IR-79)",
-    "borrow": 126,
-    "tests": 1858,
-    "gate": "1010.6s/1858/0/6/146+QEMU 8/8; TOTAL 34/0; PASS; docs warn=1; open HEAD 31282152",
-    "ci": "31282152 run 51941099709 success (4/4; ci only)",
-    "review": "unreviewed (P32c pending R26)",
-    "new_p0_candidate": "IR-79 [P0] OPEN (D228; R26 discovery; array element receiver FN; R26 conservative closure; X1/X2/X5/X6/X7 now reject; X3/X4/Z3/Z4 conservative FP -> R27+; P32c pending; not self-closed)",
-    "z3_z4": "Z3 v[0].r.bump(1), Z4 v[0].r.bump(z1) and array analogs still conservative FP (rustc allow); R27 candidate",
-    "ir78": "CLOSED_BY_REVIEW (D227; R25; not reopened)",
-    "backfill": "same commit (gate+CI close) + later close commit"
-  },
-  "r27": {
-    "commit": "eae13d3c",
-    "kind": "struct/tuple-field Vec element ref-field read FP fix + D230 A10 correction cross-reference (no new IR)",
-    "fix": "check.rs ref_field_strip_prefix Vec case generalized: prefix ends with Field \"ptr\" + fact holder==local/holder_path==[] -> empty prefix (covers bare Vec, struct field o.v, tuple t.0.v, nested o.inner.v)",
-    "test": "7 allow + 2 reject",
-    "borrow": 127,
-    "tests": 1859,
-    "gate": "1110.5s/1859/0/6/146+QEMU 8/8; TOTAL 34/0; PASS; docs warn=2; open HEAD eae13d3c",
-    "ci": "eae13d3c run 51944234368 success (4/4; ci only)",
-    "review": "unreviewed (P32c pending R27)",
-    "a10_correction": "D230: A10 if-cond branch allowed in both R25/R26 (0->0); actual R25 reject->R26 allow = A1-A4 + plain-field/A10b; R27 no A10 change",
-    "ir": "IR-78/IR-79 CLOSED_BY_REVIEW (D227/D230; not reopened); D231: Vec X3/X4 NOT FP (Rust E0502/E0499; Man reject matches); array X3/X4 FP; Z3/Z4 FP -> R28 (fixed in R28); array X3/X4 -> R29+",
-    "notes": "P1/P2/P3/P4/P6/P8/P9 allow; P5/P7 reject; O5-O9 reject; v49 79/OPEN 7; P32 R22-R26 reviewed/verified; R27-R31 pending",
-    "backfill": "same commit (gate+CI close) + later close commit"
-  },
-  "r28": {
-    "commit": "298aac98",
-    "kind": "element receiver + pure scalar/literal args FP closure (Z3/Z4) + D231 X3/X4 distinction (no new IR)",
-    "fix": "lower.rs R21: elem receiver (Index) + args: allow auto-reborrow iff all args are scalar literal/const/scalar local (Int/Float/Char/Bool/Local/Const + scalar type); else conservative reject",
-    "test": "10 allow + 11 reject",
-    "borrow": 128,
-    "tests": 1860,
-    "gate": "941.6s/1860/0/6/146+QEMU 8/8; TOTAL 34/0; PASS; docs warn=2; open HEAD 298aac98",
-    "ci": "298aac98 run 51947287062 success (4/4; ci only)",
-    "review": "unreviewed (P32c pending R28)",
-    "d231": "Vec X3/X4 NOT FP (Rust E0502/E0499); array X3/X4 FP -> R30+ (R29 did not fix); Z3/Z4 fixed (allow)",
-    "ir": "IR-78/IR-79 CLOSED_BY_REVIEW (not reopened)",
-    "notes": "VZ1-VZ7/AZ1-AZ3 allow; X1/X2/X5/X6/X7 reject; Vec X3/X4 reject non-FP; array X3/X4 reject FP -> R30+; v49 79/OPEN 7; P32 R22-R27 reviewed/verified; R28-R31 pending",
-    "backfill": "same commit (gate+CI close) + later close commit"
-  },
-  "r29": {
-    "commit": "78d71113",
-    "kind": "reborrow-local (r = &mut *w.r) ancestor fact strip for binary/call/aggregate root reads FP fix (no new IR)",
-    "fix": "check.rs holder_used_in_ops_or_later; R22/R8/R12 strip ancestor facts with same root when ancestor holder not used in remaining ops/later stmts",
-    "test": "4 allow + 4 reject",
-    "borrow": 129,
-    "tests": 1861,
-    "gate": "928.0s/1861/0/6/146+QEMU 8/8; TOTAL 34/0; PASS; docs warn=2; open HEAD 78d71113",
-    "ci": "78d71113 run 51950369896 success (4/4; ci only)",
-    "review": "unreviewed (P32c pending R29)",
-    "ir": "IR-78/IR-79 CLOSED_BY_REVIEW (not reopened); array X3/X4 FP -> R30+; Z3/Z4 allow (R28); Vec X3/X4 non-FP",
-    "notes": "R1/R5/R6/Q7 allow; R2/R3/R4/R7 reject; array X3/X4 still FP -> R30+; v49 79/OPEN 7; P32 R22-R28 reviewed/verified; R29-R31 pending",
-    "backfill": "same commit (gate+CI close) + later close commit"
+    "state": "ARCHIVED 29/40（R30–R40 未跑）；P30/R24–R29 收口"
   },
   "b8": {
     "rounds_done": 29,
     "rounds_total": 40,
-    "current_round": 30,
-    "state": "ARCHIVED at 29/40 (D234): R1-R29 closed; R30-R40 not run; R29 78d71113/00fd1cdf gate 928.0s/1861+CI 51950369896 success; IR-78/IR-79 CLOSED_BY_REVIEW; v49 79/OPEN 7; P32 R22-R29 reviewed (P32g 3fc06e4c), R29 verify pending, R30-R31 not run; replaced by B9 R1-R40",
-    "paused": true,
-    "paused_after": "R29",
-    "resume_requires": "explicit user instruction",
-    "archived": true,
-    "archived_at": "R29"
-  },
-  "r1": {
-    "commit": "d8227738",
-    "candidate": "IR-73 (P0 candidate; wait Lead registration/P30)",
-    "fix": "&mut ref param multi-arg alias: early-return relaxation (Ref/Fn/Closure locals) + Call direct-ref param entries + deref read + direct+read two-phase exemption",
-    "test": "4 reject + 4 allow",
-    "borrow": 100,
-    "tests": 1832,
-    "gate": "937.3s/1832/0/6/146+QEMU8/8",
-    "ci": "code d8227738 run 51802269662 success (4/4; ci only); backfill 99f4a573 run 51804273604 success (4/4)",
-    "review": "unreviewed",
-    "notes": "R1/P16 reject; T2/T3/T4 reject; R3/T1/R4/R10/P15 allow; R29 residual closed; T1 sh2(a,*a) FP fixed; B7 archived 29/40; IR-68..72 candidates; R24-R28 wait P30",
-    "backfill": "99f4a573"
-  },
-  "r2": {
-    "commit": "b190f221",
-    "candidate": "IR-74 (P0 candidate; wait Lead registration/P30)",
-    "fix": "closure captured aggregate with &mut: agg_roots (WR/O/WR2) + env duplicate roots incl aggregates + captured q def Ref|Aggregate window",
-    "test": "4 reject + 4 allow",
-    "borrow": 101,
-    "tests": 1833,
-    "gate": "802.1s/1833/0/6/146+QEMU 8/8; TOTAL 34/0; PASS; docs warn=2",
-    "ci": "b190f221 run 51867036438 success (4/4; ci only)",
-    "review": "unreviewed",
-    "notes": "C1/C2/C4/C7/C12 reject; WR2 any root reject; C8/C11 hold; C3/A4/A2/A3 allow; R28 boundary closed; Vec<&mut> aggregate & shared aggregate not tracked; IR-68..73 candidates; R24-R28 wait P30",
-    "backfill": "0b27470f (docs close commit; code CI 51867036438 success; docs-only close CI not waited)"
-  },
-  "r3": {
-    "commit": "ef06a329",
-    "candidate": "IR-75 (P0 candidate; wait Lead registration/P30)",
-    "fix": "reassigned &mut ref field: stale old root tied to aggregate last use (window pos..last); restrict to &mut ref fields",
-    "test": "4 reject + 4 allow",
-    "borrow": 102,
-    "tests": 1834,
-    "gate": "794.0s/1834/0/6/146+QEMU 8/8; TOTAL 34/0; PASS; docs warn=2",
-    "ci": "ef06a329 run 51869639375 success (4/4; ci only)",
-    "review": "unreviewed",
-    "notes": "F1/J1/J2/J4/J7/J8 reject; H1/H2/H3/H5 allow; J5/J3/J6 hold; G1/G2 old FP (local/whole-struct reassign while reborrow live) not fixed -> R4 candidate; IR-68..74 candidates; R24-R28 wait P30",
-    "backfill": "same commit (gate+CI close)"
-  },
-  "r4": {
-    "commit": "b46e6ca6",
-    "candidate": "IR-76 (P0 candidate; wait Lead registration/P30)",
-    "fix": "vec_pop/vec_remove/vec_swap_remove &mut element facts via container element stack + runtime release of popped element facts",
-    "test": "4 reject + 4 allow",
-    "borrow": 103,
-    "tests": 1835,
-    "gate": "893.7s/1835/0/6/146+QEMU 8/8; TOTAL 34/0; PASS; docs warn=1",
-    "ci": "b46e6ca6 run 51872227585 success (4/4; ci only)",
-    "review": "unreviewed",
-    "notes": "L1/L5/L7/L9/M1/M3/M5 reject; L2/L3/L4/M4 allow; L6/L8 hold; aggregate pop (Vec<WR>) not tracked -> R5 candidate; M2 existing boundary (Vec drop); IR-68..75 candidates; R24-R28 wait P30",
-    "backfill": "same commit (gate+CI close)"
-  },
-  "r5": {
-    "commit": "7688170a",
-    "candidate": "IR-77 (P0 candidate; wait Lead registration/P30)",
-    "fix": "Vec<WR>/Vec<WR2> aggregate elem pop/remove: agg_roots_scan + pop facts + holder_base + agg_pop_base for &mut *w.r",
-    "test": "4 reject + 4 allow",
-    "borrow": 104,
-    "tests": 1836,
-    "gate": "931.7s/1836/0/6/146+QEMU 8/8; TOTAL 34/0; PASS; docs warn=2",
-    "ci": "7688170a run 51874835028 success (4/4; ci only)",
-    "review": "unreviewed",
-    "notes": "P1/P4/P5/P6/P7 reject; P2/P3/A1/A2/A3 allow; Vec<Vec<&mut>> nested containers not tracked; IR-68..76 candidates; R24-R28 wait P30",
-    "backfill": "same commit (gate+CI close)"
-  },
-  "r6": {
-    "commit": "07cd5366",
-    "kind": "R3/R5 boundary close (FP fix; no new P0/IR)",
-    "fix": "scan_deref_base program-point ref base + ref-chain first-layer snapshot; container_write Vec-only (whole non-Vec aggregate reassign allowed)",
-    "test": "4 allow + 4 reject",
-    "borrow": 105,
-    "tests": 1837,
-    "gate": "855.9s/1837/0/6/146+QEMU 8/8; TOTAL 34/0; PASS; docs warn=1",
-    "ci": "07cd5366 run 51880049358 success (4/4; ci only)",
-    "review": "unreviewed",
-    "notes": "G1/G1d/G2/G2o/K8/T1 allow; G1b/G2z/V1/V2 reject; H4/H5/R20 hold; conditional/branch reassign FP kept; IR-68..77 candidates; R24-R28 wait P30",
-    "backfill": "same commit (gate+CI close)"
-  },
-  "r7": {
-    "commit": "de7b8ef9",
-    "kind": "R15/R16 boundary close (FP fix; no new P0/IR)",
-    "fix": "closure capture (3) window: closure aliases + last use; uses of captured q only rejected inside (capture, last]; after last use/unused closure allowed",
-    "test": "5 allow + 3 reject",
-    "borrow": 106,
-    "tests": 1838,
-    "gate": "908.0s/1838/0/6/146+QEMU 8/8; TOTAL 34/0; PASS; docs warn=2",
-    "ci": "de7b8ef9 run 51882849733 success (4/4; ci only)",
-    "review": "unreviewed",
-    "notes": "T1/T4/T9/TA/RA1 allow; T2/T3/T5 reject; CL3b/CL3c/UD hold; conservative CL3/CL3d/TA/TB/UB/UC updated to allow; IR-68..77 candidates; R24-R28 wait P30",
-    "backfill": "same commit (gate+CI close)"
-  },
-  "r8": {
-    "commit": "7ca47073",
-    "kind": "R27/R1 boundary close (FP fix; no new P0/IR)",
-    "fix": "call args left-to-right NLL: per-arg call_state strips facts of earlier deref-read ref local whose last use was in earlier arg",
-    "test": "4 allow + 4 reject",
-    "borrow": 107,
-    "tests": 1839,
-    "gate": "923.1s/1839/0/6/146+QEMU 8/8; TOTAL 34/0; PASS; docs warn=1",
-    "ci": "attempt1 7ca47073 run 51885420875 failure (linux-full+windows-latest; P-18-family flake); rerun e3850291 run 51887151721 = completed/success (4/4; ci only); backfilled",
-    "review": "unreviewed",
-    "notes": "N1a/N1c/N1j/M7 allow; N1h/N1e/N1f/N1l reject; M1 f2(*q,&mut z1) residual FP (R9 candidate); IR-68..77 candidates; R24-R28 wait P30",
-    "backfill": "gate PASS; CI attempt1 failure (P-18-family flake) -> rerun e3850291 run 51887151721 success 4/4; docs backfill commit"
-  },
-  "r9": {
-    "commit": "74af7799",
-    "kind": "R8/R27 boundary close (FP fix; no new P0/IR)",
-    "fix": "call arg temp &mut borrow order: defer tmp ref fact conflict to its call arg position; allow read arg before later temp &mut",
-    "test": "4 allow + 4 reject",
-    "borrow": 108,
-    "tests": 1840,
-    "gate": "916.2s/1840/0/6/146+QEMU 8/8; TOTAL 34/0; PASS; docs warn=2",
-    "ci": "74af7799 run 51889878851 success (4/4; ci only)",
-    "review": "unreviewed",
-    "notes": "M1/M1b/M1g/C3 allow; M1c/M1d/C1/C2/C4/C8 reject; IR-68..77 candidates; R24-R28 wait P30",
-    "backfill": "same commit (gate+CI close)"
-  },
-  "r10": {
-    "commit": "4e49337a",
-    "kind": "R27/R1 boundary close (FN fix; no new P0/IR)",
-    "fix": "arg tmp ref borrow lives until call: cross-block prescan + keep tmp facts to call stmt + per-arg exclusions + compatible shared intermediate exemption",
-    "test": "4 allow + 6 reject",
-    "borrow": 109,
-    "tests": 1841,
-    "gate": "943.8s/1841/0/6/146+QEMU 8/8; TOTAL 34/0; PASS; docs warn=2",
-    "ci": "4e49337a run 51893191027 success (4/4; ci only)",
-    "review": "unreviewed",
-    "notes": "N1/N2/N3/N5/N6/N7 now reject (H9 FN); N4/N8 hold; A1-A4 allow; p.bump(p.b)/take(a,*a)/f(r,r) hold; IR-68..77 candidates; R24-R28 wait P30",
-    "backfill": "same commit (gate+CI close)"
-  },
-  "r11": {
-    "commit": "fd7eb8a7",
-    "kind": "R8/R27 boundary close (FP fix; no new P0/IR)",
-    "fix": "binary operands left-to-right NLL: strip earlier deref-read ref local facts for rhs when last use is lhs; skip overflow_flag rereads",
-    "test": "4 allow + 4 reject",
-    "borrow": 110,
-    "tests": 1842,
-    "gate": "964.8s/1842/0/6/146+QEMU 8/8; TOTAL 34/0; PASS; docs warn=2",
-    "ci": "fd7eb8a7 run 51895670415 success (4/4; ci only)",
-    "review": "unreviewed",
-    "notes": "B1/B3/C1/C6 allow; B2/B5/C2/C7 reject; aggregate/tuple B6/B7/B8 hold; IR-68..77 candidates; R24-R28 wait P30",
-    "backfill": "same commit (gate+CI close)"
-  },
-  "r12": {
-    "commit": "4858e9d4",
-    "kind": "R8/R24 boundary close (FN+FP fix; no new P0/IR)",
-    "fix": "rehome only for ref-containing aggregates + aggregate fields left-to-right NLL (strip deref-read ref local facts for later fields)",
-    "test": "4 allow + 6 reject",
-    "borrow": 111,
-    "tests": 1843,
-    "gate": "907.5s/1843/0/6/146+QEMU 8/8; TOTAL 34/0; PASS; docs warn=2",
-    "ci": "4858e9d4 run 51898529134 success (4/4; ci only)",
-    "review": "unreviewed",
-    "notes": "D2/D6/G1/G3/G4/G5/F1 now reject; D1/D3/D4/D5/F3 allow; B6/B7/B8 hold; R1/R2/R3 rehome hold; IR-68..77 candidates; R24-R28 wait P30",
-    "backfill": "same commit (gate+CI close)"
-  },
-  "r13": {
-    "commit": "c7e66662",
-    "kind": "R27/R8 boundary close (FP fix; no new P0/IR)",
-    "fix": "method two-phase receiver reservation: read_state during [temp, call) window excludes direct-place receiver temp fact (ancestors empty); writes/new borrows keep full state",
-    "test": "4 allow + 4 reject",
-    "borrow": 112,
-    "tests": 1844,
-    "gate": "910.1s/1844/0/6/146+QEMU 8/8; TOTAL 34/0; PASS; docs warn=2",
-    "ci": "c7e66662 run 51901077315 success (4/4; ci only)",
-    "review": "unreviewed",
-    "notes": "T1/T2/T5/T7 allow; T8/M2/H1/H2 reject; receiver via ref local not exempt; IR-68..77 candidates; R24-R28 wait P30",
-    "backfill": "same commit (gate+CI close)"
-  },
-  "r14": {
-    "commit": "019e65a6",
-    "kind": "R13 boundary close (FP fix; no new P0/IR)",
-    "fix": "method receiver reservation creation allows shared/soft borrows whose holder is not live after call (linear scan + nll.live_after[call]); exclusive still conflicts",
-    "test": "4 allow + 4 reject",
-    "borrow": 113,
-    "tests": 1845,
-    "gate": "902.3s/1845/0/6/146+QEMU 8/8; TOTAL 34/0; PASS; docs warn=2",
-    "ci": "019e65a6 run 51903439549 success (4/4; ci only)",
-    "review": "unreviewed",
-    "notes": "X3/X6/X11/X21 allow; X4/X8/X15/X19 reject; X15 loop-carried now rejects (old FN); IR-68..77 candidates; R24-R28 wait P30",
-    "backfill": "same commit (gate+CI close)"
-  },
-  "r15": {
-    "commit": "46b7bf14",
-    "kind": "R27/R13 boundary close (FP fix; no new P0/IR)",
-    "fix": "trait impl methods (impl_*) count as methods for two-phase receiver (is_method_name = inherent_* || impl_*; three sites)",
-    "test": "4 allow + 4 reject",
-    "borrow": 114,
-    "tests": 1846,
-    "gate": "893.3s/1846/0/6/146+QEMU 8/8; TOTAL 34/0; PASS; docs warn=2",
-    "ci": "46b7bf14 run 51905779713 success (4/4; ci only)",
-    "review": "unreviewed",
-    "notes": "TR1/TR2/TR10/TR12 allow; TR3/TR4/TR14/ST1 reject; static assoc no two-phase; IR-68..77 candidates; R24-R28 wait P30",
-    "backfill": "same commit (gate+CI close)"
-  },
-  "r16": {
-    "commit": "9c7d8bcf",
-    "kind": "R13 boundary close (FP+FN fix; no new P0/IR)",
-    "fix": "field receiver through &mut param/ref two-phase: read_state ancestors subset exemption + reject reads of ancestor root via original place",
-    "test": "4 allow + 4 reject",
-    "borrow": 115,
-    "tests": 1847,
-    "gate": "917.3s/1847/0/6/146+QEMU 8/8; TOTAL 34/0; PASS; docs warn=2",
-    "ci": "9c7d8bcf run 51908376631 success (4/4; ci only)",
-    "review": "unreviewed",
-    "notes": "F_self_compound/F_ref_local_field_self allow; F_ref_local_field_orig/R_a_orig_direct reject (old FN); R_whole_orig_compound/r.bump(p.b)/N2 hold; IR-68..77 candidates; R24-R28 wait P30",
-    "backfill": "same commit (gate+CI close)"
-  },
-  "r17": {
-    "commit": "a2ac0398",
-    "kind": "R16 boundary close (FP fix; no new P0/IR)",
-    "fix": "param/ref field receiver + disjoint &mut arg: middle-ref exemption for reserved receiver temp with disjoint paths (paths_disjoint)",
-    "test": "4 allow + 4 reject",
-    "borrow": 116,
-    "tests": 1848,
-    "gate": "924.4s/1848/0/6/146+QEMU 8/8; TOTAL 34/0; PASS; docs warn=2",
-    "ci": "a2ac0398 run 51910827189 success (4/4; ci only)",
-    "review": "unreviewed",
-    "notes": "N1 s.a.add_mut(&mut s.b) allow; N2 same field/N3 whole receiver/N9 orig/N6 orig read reject; N8/N10/N4/N5/N7 allow; IR-68..77 candidates; R24-R28 wait P30",
-    "backfill": "same commit (gate+CI close)"
-  },
-  "r18": {
-    "commit": "69f65ac1",
-    "kind": "R16 boundary close (FP fix; no new P0/IR)",
-    "fix": "shared reborrow of receiver root (&*s) in field receiver args: middle-ref exemption for shared facts dead after call + read_state derived-ref via ancestor",
-    "test": "4 allow + 4 reject",
-    "borrow": 117,
-    "tests": 1849,
-    "gate": "894.9s/1849/0/6/146+QEMU 8/8; TOTAL 34/0; PASS; docs warn=2",
-    "ci": "69f65ac1 run 51913282460 success (4/4; ci only)",
-    "review": "unreviewed",
-    "notes": "H1/H2/H7/H3 allow; H5/H6/R16 orig reject; holder_used_after_call helper; IR-68..77 candidates; R24-R28 wait P30",
-    "backfill": "same commit (gate+CI close)"
-  },
-  "d215": {
-    "user": "有没有可以并行的线路",
-    "decision": "P30 (B7 R24-R29) started in parallel with B8; independent task-82, verify task-83; docs WIP task-84; B8 R20 WIP; no touching B8 hot zone",
-    "other": "Gate-L non-borrow tracks need separate writer; editor/Pure/driver implementation blocked by Gate-L/Gate-E; design/docs only; repair limited; one gate/lock",
-    "status": "B8 19/40 closed; R20 WIP; B7 archived 29/40; v43 67/OPEN 7; P30 R24-R29 review; no v44; no release/P0 waiver/L2"
-  },
-  "d216": {
-    "user": "pause all AIs after current round",
-    "state": "B8 R20 closed; R21 WIP; B8 20/40; B7 archived 29/40; P30 R24-R29 in progress; tutorial v0.3.0; v43; IR-68..72 candidates; no v44; no release/P0 waiver/L2",
-    "tutorial": "v0.3.1 f1236c71; HTML 259,078/bdb48928; 18/18 blocks, 31 fragments, 30 templates, 34/34 examples; archive v0.3.0 snapshot superseded"
-  },
-  "d217": {
-    "tutorial": "v0.3.1 f1236c71; @ only in 3.2-3.3/FAQ/appendix; ch1-2 no print; ch4-9 no print/@; HTML 259,078/bdb48928; checks 18/18, 31 fragments, 30 templates, 34/34 examples",
-    "p30_verify": "task-83 completed ed765d6a; 1116/1116; independent 1286739c; IR-68..72 candidates pending Lead registration; v43; no v44/closure",
-    "pause": "D216 still active; B8 20/40 R21 WIP; R22-R40 paused"
-  },
-  "d218": {
-    "user": "为什么开头加 #[panic_handler]；没说过开头加声明；要去掉 C 式头文件",
-    "clarify": "not header/import, not user/language requirement; current host linker has no default panic handler; reachable panic paths need it; bare-metal must provide by design; host std/runtime gap; tutorial presentation fixed; no compiler change",
-    "tutorial": "v0.3.2 76e09be5; remove handler boilerplate from ordinary examples (P.5,3.2.1,5.1,5.4,6.2,6.3,8.1-8.3); appendix H; UART keeps; HTML 254,082/6f814e0a; checks 11/11, 39 fragments, 28/28 templates, 34/34 examples",
-    "pause": "D216 active; B8 20/40 R21 WIP; P30 pending registration"
-  },
-  "d219": {
-    "user": "全部开始干活",
-    "state": "all AIs resumed; B8 R22-R40; P31 B8 R1-R21 independent/verify; docs P30/v44/v0.3.2; repair standby",
-    "p30": "closed D220; v44 72/OPEN 7; IR-68..72 CLOSED_BY_REVIEW"
-  },
-  "d220": {
-    "p30": "closed; IR-68..72 CLOSED_BY_REVIEW; v44 72/CLOSED_BY_REVIEW 56/CWL 1/FIXED 4/PARTIAL 4/OPEN 7; closed 57; P0 34/31; B7 29/40 archived; R1/P16->B8-R1/IR-73; no v45",
-    "evidence": "independent 1286739c; verify ed765d6a; docs/l9.5/p30-closure-b7-r24-r29-v44-2026-12-26.md"
-  },
-  "d221": {
-    "p31": "closed; IR-73..77 CLOSED_BY_REVIEW; v45 77/CLOSED_BY_REVIEW 61/CWL 1/FIXED 4/PARTIAL 4/OPEN 7; closed 62; P0 39/36; independent 39d51f37; verify 8af31022; R21 S6->R22",
-    "next": "P32 B8 R22-R31; docs P31/v45; repair task-88; no v46"
-  },
-  "d222": {
-    "r22": "closed 0b2b508c/backfill 0cc293a6; gate attempt1 flake->attempt2 1086.1s/1853; CI 51927171521 success; borrow 121; tests 1853; B8 22/40; R23 WIP",
-    "repair_task88": "0a999265+58256df1; portable zip D180 implemented; 157/0,25/0,19/0; old F2P 58/99; GAP-35 OPEN; verify task-89; real zip/clean VM/editor pending",
-    "p32": "R22-R31 (R22 closed; R23 WIP); no v46"
-  },
-  "d223": {
-    "task89": "completed d89db2aa; independent verify portable zip: 157/0, 25/0, 19/0, F2P 58/99, manual 5/5; blob correction; no dist changes; GAP-35 OPEN",
-    "task88": "0a999265+58256df1; 10 files; GAP-35 OPEN",
-    "docs": "task-87 cb7ee5da committed; next batch task-89/D180 matrix; tutorial v0.3.2 unchanged",
-    "b8": "R22 closed; R23 WIP 57fa1a0d; 22/40; P32 R22-R31; v45 unchanged"
-  },
-  "d224": {
-    "ir78": "registered OPEN P0; v46 78/OPEN 8; P0 40/36; closed 62; X1-X7 R21-R24 FN; Rust E0503/E0502/E0499; P31 coverage gap recorded; R25 expected fix; no close",
-    "r23": "closed 23/40; 57fa1a0d/backfill 14d14073; gate 884.0s/1854; CI 51931952350; no new IR",
-    "r24": "WIP 61d953a9 gate running; P32c pending; R25 WIP"
-  },
-  "d225": {
-    "r24": "closed 61d953a9/backfill d66a1d90; gate 975.6s/1855; CI 51935210961 success; borrow 123; tests 1855; B8 24/40=60%; R25 WIP",
-    "verify": "06c64e2c P32 R23/R24 + IR-78; R-12 11/11; W1/W2/B4 Rust E0503 correction; D5 pending R25; task-91 in_progress",
-    "docs": "327933c8 IR-78/v46 + R23 + R24 in-flight + task-89/GAP-35; next batch R24 closure/verify/IR-78/P32; tutorial unchanged"
-  },
-  "d226": {
-    "correction": "W1/W2/B4 Rust E0503 reject (independent P32c + verify 06c64e2c); R24 report §4 \"rustc allow\" wrong; R25 must NOT allow W1/W2/B4; D5 pending R25; R25 correct=fix IR-78 only (X1-X7 reject, X8 keep) + correct report; if R25 allows W1/W2/B4 -> new FN candidate/revert",
-    "p32c": "R24 review done; IR-78 confirmed; no new candidate beyond IR-78; R25 WIP; IR-78 OPEN; v46 unchanged; P32 final after R22-R31; no v47"
-  },
-  "d227": {
-    "ir78": "CLOSED_BY_REVIEW P0; R25 bfcb0c29/78a162c4; verify 55b2040d; independent 80b1e129; X1-X7 fixed; Z3/Z4 conservative FP -> R26+; P31 coverage gap; no new FN",
-    "v47": "78/CLOSED_BY_REVIEW 62/CWL 1/FIXED 4/PARTIAL 4/OPEN 7; closed 63; P0 40/37; P2 4; P1 0; no v48",
-    "b8": "25/40=62.5%; R26 WIP; R27-R31 pending; P32 final after R22-R31"
-  },
-  "d228": {
-    "ir79": "OPEN P0; R26 31282152 discovery; array element receiver FN; R25 allow->R26 reject X1/X2/X5/X6/X7; conservative fix; X3/X4/Z3/Z4 FP; R27+ root resolution; P32d pending; no v49",
-    "v48": "79/OPEN 8; P0 4 (IR-01/02/03/79); P2 4; closed 63; P0 41/37",
-    "r26": "WIP 31282152; gate running; no other new P0; borrow 126; tests 1858"
-  },
-  "d229": {
-    "r26": "closed 31282152/backfill 1976aece; gate 1010.6s/1858; CI 51941099709 success; borrow 126; tests 1858; B8 26/40=65%; R27 WIP",
-    "ir79": "OPEN (R26 conservative fix X1/X2/X5/X6/X7 reject; X3/X4/Z3/Z4 FP; R27+ root resolution; v48 unchanged; P32d/verify pending)",
-    "docs": "501eb257 (IR-79/v48, R26 WIP, R24/R25, IR-78/v47, task-89/GAP-35 OPEN); next batch R26 closure/IR-79/P32"
-  },
-  "d230": {
-    "ir79": "CLOSED_BY_REVIEW; R26 31282152; verify 28220d81; independent 4bafb40d; X1/X2/X5/X6/X7 fixed; X3/X4/Z3/Z4 conservative FP->R27+; A10 correction; D230",
-    "v49": "79/CLOSED_BY_REVIEW 63/CWL 1/FIXED 4/PARTIAL 4/OPEN 7; closed 64; P0 41/38; P2 4; P1 0; no v50",
-    "r26": "26/40=65%; R27 WIP; R28-R31 pending; P32 final after R22-R31"
-  },
-  "d231": {
-    "r27": "closed eae13d3c/backfill cccdeabd; gate 1110.5s/1859; CI 51944234368 success; borrow 127; tests 1859; B8 27/40=67.5%; R28 WIP; no new IR",
-    "p32e": "independent b86b0f0f R27 pass; verify ac7b6276; X3/X4 distinction: Vec X3/X4 non-FP (Rust E0502/E0499); array X3/X4 FP; Z3/Z4 FP -> R28+; IR-79 not reopened; v49",
-    "docs": "21e3bdf9 (R26/IR-79/A10/R27 WIP); next batch R27 closure/P32e/verify/X3/X4/R28"
-  },
-  "d232": {
-    "r28": "closed 298aac98/backfill ba536795; gate 941.6s/1860; CI 51947287062 success; borrow 128; tests 1860; B8 28/40=70%; Z3/Z4 FP closed; array X3/X4 FP->R29+; Vec X3/X4 non-FP; no new IR; R29 WIP",
-    "p32f": "independent 8a39e30a R28 pass; verify R28 pending; v49 unchanged; no v50",
-    "docs": "21e3bdf9; next batch R28 closure/verify/R29; no v50",
-    "verify": "R28 verify 32a30c62 done (27 probes x R27/R28=54/54; Rust 27=14 reject+13 allow; R-12 11/11; borrow 128/128; B8 171/B7 175 0 diff); P32f aligned; R29 WIP; v49; no v50"
-  },
-  "d233": {
-    "user": "2026-12-26 21:0x 本轮结束后先暂停 / 先暂停",
-    "state": "PAUSED after B8 R29 close; R30-R40 not started; resume requires explicit user instruction",
-    "b8": "R1-R29 closed (29/40=72.5%); R29 78d71113/00fd1cdf; gate 928.0s/1861; CI 51950369896 success; borrow 129; IR-78/IR-79 CLOSED_BY_REVIEW; array X3/X4 still FP -> R30+; Vec X3/X4 non-FP; Z3/Z4 allow; v49 79/OPEN 7 (P0 3; P2 4; closed 64; P0 41/38); P32 R22-R28 reviewed/verified; R29 pending P32c; R30-R31 pending; no v50; C+4 frozen/C+5=A; GAP-35 OPEN; no release/P0 no waiver/L2; Gate-L not passed; 1.0 incomplete",
-    "p32": "R22-R29 reviewed (P32a-P32g, P32g 3fc06e4c); R29 verify pending; R30-R31 not started; P32 final after resume; pause note 0b2e94d0; v49 unchanged; no v50",
-    "b9_observation": "TEMP b9r1-probe/b9r1-rust 21:10:05-14 + one lanc.exe --check 21:10:07; no git commit, no report, no process by 21:11; NOT treated as B9 R1/R30 start; no B9/R30 work accepted; all lines paused",
-    "docs": "1c62c5d4 (through R29 WIP); R29 closure/verify/P32 pause note next batch after resume"
-  },
-  "d234": {
-    "user": "2026-12-26 21:1x restart 40 rounds from round 1",
-    "b8_archived": "29/40 (R1-R29 closed; R30-R40 not run; R29 reviewed P32g 3fc06e4c; R29 verify pending; P32 final pending R29-R31)",
-    "b9": "R1-R40 from round 1; ledger docs/l9.5/mainline-40-rounds-2026-12-26-b9.md; B9-R1 WIP",
-    "pending_cleared": "scheduled tasks 0; no running jobs; old B8 goal paused (model cannot resume; auto-continue awaits user goal resume)",
-    "goal": "old goal edited to B9 objective/budget (roundsStarted 59->99) but phase paused; resume requires user"
+    "state": "ARCHIVED 29/40（R30–R40 未跑）；P32 R22–R29 归档；D234"
   },
   "b9": {
-    "rounds_done": 25,
+    "rounds_done": 24,
+    "rounds_committed": 25,
     "rounds_total": 40,
-    "current_round": 26,
-    "state": "B9-R25 done (gate pending; IR-83 [P0] OPEN D282/D287/D289/D292 v56 83/OPEN 8; P35=B9 R21-R30 R21-R24 clean + R25 done; P34 closed 10/10; P33 archived 10/10): R21 4 FP fixed (field/tuple partial moves allowed; source reuse rejected); P35d container-API moves (vec_push/vec_set/vec_insert/hashmap_insert/get_or_insert default) tracked; P35d a/b/c field-path CFG (branch-exclusive/two-branch/field-reinit fixed); deref move + element local move rejected; R21 arg-projection FP + return-ref lifetime GAP + uncovered Rvalue variants/vec_extend -> R26+; IR-83 not closed; borrow 155; tests 1887; R25 unreviewed; B9 25/40; B8/P32 archived R22-R29",
-    "started_at": "2026-12-26T21:1x+08:00",
-    "r1": {
-      "commit": "f2b1c0c0",
-      "backfill": "ed41b771",
-      "fix": "reborrow-local cross-root ancestor fact strip FP fix",
-      "gate": "943.3s/1862/0/6/146+QEMU 8/8",
-      "ci": "51953235872 success 4/4",
-      "borrow": 130,
-      "tests": 1862,
-      "new_ir": "none",
-      "review": "reviewed/verified: P33a b0933123 / verify 680605c7 (44/44; no new IR)"
-    },
-    "r2": {
-      "commit": "7fa90759",
-      "backfill": "e958ce17",
-      "fix": "nested reborrow r2=&mut *r B7-R3 field-reborrow exemption FP fix",
-      "gate": "827.5s/1863/0/6/146+QEMU 8/8",
-      "ci": "51961728155 success 4/4",
-      "borrow": 131,
-      "tests": 1863,
-      "new_ir": "none",
-      "review": "P33b 36116c04 (reviewed; R2 verify pending)"
-    },
-    "r3": {
-      "commit": "b127669d",
-      "backfill": "1c54e2e1",
-      "fix": "loop back-edge field ref read+root FN; loop_uses_any conservative closure",
-      "gate": "862.9s/1864/0/6/146+QEMU 8/8",
-      "ci": "51964280244 success 4/4",
-      "borrow": 132,
-      "tests": 1864,
-      "ir80": "CLOSED_BY_REVIEW (P33c b1ff8601; verify 6c31c0c9); array X3/X4 FP -> B9-R4+",
-      "review": "P33c b1ff8601 / verify 6c31c0c9; IR-80 CLOSED_BY_REVIEW (D239)"
-    },
-    "r4": {
-      "commit": "22bf0702",
-      "backfill": "14d14947",
-      "fix": "ref-field assign through &mut field no longer requires let mut w FP fix; R21 S4 report correction",
-      "gate": "825.4s/1865/0/6/146+QEMU 8/8",
-      "ci": "51967012510 success 4/4",
-      "borrow": 133,
-      "tests": 1865,
-      "new_ir": "none",
-      "review": "P33d 67f53b0e verify (38/38; Rust 19=6 reject+13 allow; 0 diff; no new IR); B3/B6 R3 already allowed (R4 report corrected; actual R4 changes A1-A6/B5/B8)",
-      "independent_boundary": "P33d passed; full gate probe rescan not completed; 0-diff from verify 67f53b0e only"
-    },
-    "r5": {
-      "commit": "8275f102",
-      "backfill": "33bed442",
-      "fix": "shared-ref &mut self/field write FN; behind_shared_ref/vec_index_immutable conservative closure",
-      "gate": "791.0s/1866/0/6/146+QEMU 8/8",
-      "ci": "51969817624 success 4/4",
-      "borrow": 134,
-      "tests": 1866,
-      "ir81": "CLOSED_BY_REVIEW (P33e a9aada7b; verify 33b3cd11); array X3/X4 FP -> B9-R6+",
-      "review": "P33e a9aada7b / verify 33b3cd11; IR-81 CLOSED_BY_REVIEW (D243)"
-    },
-    "r6": {
-      "commit": "0ca19b69",
-      "kind": "shared-ref field &mut *s.r/*s.r write FN (IR-82); deref_behind_shared conservative fix",
-      "status": "WIP; gate running; no backfill; not closed",
-      "ir82": "OPEN P0; H1/H2/H3/H5/H11/I6 B9-R5 allow FN -> R6 reject; Rust E0596/E0594; I2 R5 already reject correction; tests 8+7; borrow 135/1867; no other new P0",
-      "gate": "810.9s/1867/0/6/146+QEMU 8/8",
-      "ci": "51972248274 success 4/4",
-      "backfill": "25e428a3",
-      "new_p0_candidate": "IR-82 [P0] OPEN (D244; explicit &mut *s.r / *s.r=... shared-ref mutation; B9-R6 conservative closure; R7+ root resolution; not closed; I2 R5 already rejected corrected)",
-      "borrow": 135,
-      "tests": 1867,
-      "review": "P33f 9376e426 / verify bdf438a5; IR-82 CLOSED_BY_REVIEW (D246); B7 66 diagnostic change E-BORROW-CONFLICT->E-ASSIGN-IMMUTABLE classification unchanged"
-    },
-    "r7": {
-      "commit": "91b62647",
-      "backfill": "4f240ea0",
-      "fix": "array X3/X4 same-element/same-field args FP closure (elem_args_same; array receiver only)",
-      "gate": "786.4s/1868/0/6/146+QEMU 8/8",
-      "ci": "51975097287 success 4/4",
-      "borrow": 136,
-      "tests": 1868,
-      "new_ir": "none",
-      "review": "P33g 7b114354 / verify 44316d4b 40/40; array X3/X4 FP closed; RB4 dynamic index FP -> R8+; R1-R6 each 2 diff expected; B8/B7 0 diff; B7 66 R7 0 diff"
-    },
-    "r8": {
-      "commit": "7910c7d4",
-      "backfill": "e14aa219",
-      "fix": "array element dynamic-index args FP closure (RB4; idx_expr_ok safe scalar expressions)",
-      "gate": "773.0s/1869/0/6/146+QEMU 8/8",
-      "ci": "51977521469 success 4/4",
-      "borrow": 137,
-      "tests": 1869,
-      "new_ir": "none",
-      "review": "P33h a3b1eb37 / verify 1711b54c 38/38; RB4 dynamic index FP closed; D13 corrected NOT FP in R9 (borrowed-root field index = rust E0503); R7 RB4 probe correction; R1-R7/B8/B7 0 diff"
-    },
-    "r9": {
-      "commit": "034556fa",
-      "backfill": "9c3a72df",
-      "fix": "field-read index unrelated root allowed (G2/G3/G6); D13 non-FP E0503 correction; unrelated-root args still FP -> R10+; arg widening reverted (P-261)",
-      "gate": "781.0s/1870/0/6/146+QEMU 8/8",
-      "ci": "51981052868 success 4/4",
-      "borrow": 138,
-      "tests": 1870,
-      "new_ir": "none",
-      "review": "P33i 099a12b6 / verify 85e8d379 44/44; field-read index unrelated root G2/G3/G6; D13 corrected NOT FP (E0503); G1/G4/G5/G8b/G9b -> R10 fixed; R9 relax FN reverted P-261; 0 diff"
-    },
-    "r10": {
-      "commit": "9131995e",
-      "backfill": "50c6e1aa",
-      "fix": "unrelated-root args G1/G4/G5/G8b/G9b/G10/G11 allowed (function-level borrowed-root scan); NLL dead-borrow root still FP -> R11+",
-      "gate": "799.3s/1872/0/6/146+QEMU 8/8",
-      "ci": "51984219172 success 4/4",
-      "borrow": 140,
-      "tests": 1872,
-      "new_ir": "none",
-      "review": "verify 6a0d9dcd R10 44/44; P33 final 10/10 PASS (P33j/965e2fb8); P33 archived; no B9 leftover OPEN P0; R10 no new IR/FN; dead-borrow roots -> R11+"
-    },
-    "r11": {
-      "commit": "25d6e991",
-      "backfill": "59f09965",
-      "fix": "borrow holder NLL approximate liveness: dead-holder borrow F_FN2/F_FN3/dead shared/dead method FP closure; active shared borrow still FP -> R12+",
-      "gate": "~807s/1873/0/6/146+QEMU 8/8",
-      "ci": "51987157446 success 4/4",
-      "borrow": 141,
-      "tests": 1873,
-      "new_ir": "none",
-      "review": "verify 930e2388 38/38; R11 death-holder FP fixed; live shared borrow FP -> R12 fixed; no new IR/FN; R10 2 diff expected; R1-R9/B8/B7 0 diff; P34a 987e8848",
-      "p34a": "987e8848 (in origin via ed74315a); R11 passed; no new IR; active shared borrow -> R12+"
-    },
-    "r12": {
-      "commit": "f0b5d74c",
-      "backfill": "05202acf",
-      "fix": "borrow kind distinction: active shared borrow + read access FP closure; active mut borrow and shared+&mut still reject; Vec shared+read FP -> R13+; loop mutable holder conservative",
-      "gate": "825.2s/1874/0/6/146+QEMU 8/8",
-      "ci": "51991914221 success 4/4",
-      "borrow": 142,
-      "tests": 1874,
-      "new_ir": "none",
-      "review": "verify ded1f5f6 40/40; R12 live shared read fixed; Vec shared+read -> R13 fixed; Vec dead-mut/loop FP -> R14+; no new IR/FN; R11 1 diff expected; R10-R1/B8/B7 0 diff; P34b ff611084",
-      "p34b": "ff611084 (origin); R12 passed; no new IR/FN; Vec shared+read/loop mutable -> R13+; full rescan boundary recorded; 0 diff=verify ded1f5f6"
-    },
-    "r13": {
-      "commit": "af95bbff",
-      "backfill": "close 7e1d62b9 + CI backfill commit",
-      "fix": "Vec shared borrow + read-only access FP closure; mutable borrow still R10 upper bound; Vec dead-mut/loop-mut holder FP -> R14+",
-      "gate": "808.3s/1875/0/6/146+QEMU 8/8; TOTAL 34/0; PASS; docs warn=1; evidence OK; orphan 0; open HEAD af95bbff; no commits during gate",
-      "ci": "attempt1 51994532518 failure only windows-latest DAP flake; rerun 51996376635 success 4/4 (head 7e1d62b9; 11m22s); backfill e512e303/ledger b0ab2876",
-      "borrow": 143,
-      "tests": 1875,
-      "new_ir": "none",
-      "review": "P34c f15168af behavior pass; verify 9b46b21c 44/44; R13 not clean; no new IR/FN; Vec dead/loop mutable -> R14+; 0 diff=verify",
-      "verify": "9b46b21c behavior passed (44/44; Rust 22=9 reject+13 allow; Vec shared+read allowed; R12 1 diff expected; R11-R1/B8/B7 0 diff); CI attempt1 failure only windows-latest DAP flake (dap.rs:159); linux-full/ubuntu/arm success; rerun pending; R13 NOT clean",
-      "independent": "f15168af P34c passed behavior; no new IR/FN; Vec shared+read allowed; Vec dead-mut/loop-mut holder FP -> R14+; full rescan boundary; 0 diff=verify 9b46b21c",
-      "ci_rerun": "run 51996376635 in progress (03:26 ubuntu+arm success; windows/linux-full in progress); attempt1 51994532518 failure only windows-latest DAP flake; R13 NOT clean until rerun success",
-      "clean": "D261: clean; CI rerun 51996376635 success 4/4; backfill e512e303/ledger b0ab2876; verify 9b46b21c; P34c f15168af/1A 983b508e"
-    },
-    "r14": {
-      "commit": "6d6c3e4a",
-      "backfill": "e8efee58",
-      "fix": "struct sibling field mutual borrow allowed (sa.arr[0].r vs sa.w.r); same-element/cross-index &mut, borrow-root, arr2/ w->arr &mut, Vec dead/loop mutable holder FP -> R15+",
-      "gate": "828.0s/1876/0/6/146+QEMU 8/8",
-      "ci": "51999215688 success 4/4 attempt1",
-      "borrow": 144,
-      "tests": 1876,
-      "new_ir": "none",
-      "review": "verify 5aac0be2 48/48; R14 sibling-field fixed; arr->arr2 &mut -> R15 fixed; w->arr &mut, Vec dead/loop -> R16+; no new IR/FN; R13 22/R12..R1/B8/B7 0 diff; P34d 812c0ce1",
-      "p34d": "812c0ce1 (origin); R14 passed; no new IR/FN; w->arr/arr->arr2 &mut and Vec dead/loop holder -> R15+; full rescan boundary; 0 diff=verify 5aac0be2"
-    },
-    "r15": {
-      "commit": "f2757418",
-      "backfill": "fce62e43",
-      "fix": "same-field-name cross-array-field mutual borrow allowed (sa.arr[0].r vs sa.arr2[0].r); same-element/cross-index/arr2 cross-index &mut, borrow-root, w root read still reject; w->arr &mut, Vec dead/loop mutable holder FP -> R16+",
-      "gate": "809.0s/1877/0/6/146+QEMU 8/8",
-      "ci": "52001846488 success 4/4 attempt1",
-      "borrow": 145,
-      "tests": 1877,
-      "new_ir": "none",
-      "review": "verify 2f67a01a 44/44; R14 1 diff expected; R13..R1/B8/B7 0 diff; Rust 22=7 reject+15 allow; probe correction arr->arr2[0].s R14 allowed; R15 clean (D264); P34e 9ad29c0b + 2A 639981b8",
-      "p34e": "9ad29c0b (origin); R15 passed; no new IR/FN; w->arr &mut and Vec dead/loop holder -> R16+; full rescan boundary; 0 diff=verify 2f67a01a",
-      "p34e_2a": "639981b8 (origin); verify 2f67a01a 44/44; R14 1 diff expected; R13-R1/B8/B7 0 diff; full rescan boundary",
-      "clean": "R15 clean (D266 confirmed): gate 809.0s/1877 PASS; CI 52001846488 success 4/4 attempt1; backfill fce62e43; verify 2f67a01a; P34e 9ad29c0b + 2A 639981b8; no new IR/FN"
-    },
-    "r16": {
-      "commit": "8abe93ea",
-      "backfill": "d7e364e7",
-      "fix": "Vec dead mutable holder allowed (o=W(&mut p,&mut q) unused then v[0].r.bump(p.b)/p.b+q.b/add_mut(&mut p)); escape/borrowed/use-after/container alias still reject; w->arr &mut FP -> R17+",
-      "gate": "779.8s/1878/0/6/146+QEMU 8/8",
-      "ci": "52004571143 success 4/4 attempt1",
-      "borrow": 146,
-      "tests": 1878,
-      "new_ir": "none",
-      "review": "P34f 4e0f1542 in repo; verify R16 pending; w->arr &mut -> R17 fixed"
-    },
-    "r17": {
-      "commit": "7b9c9458",
-      "backfill": "525485c7",
-      "fix": "field reference chain sibling-region &mut allowed (sa.w.r.add_mut(&mut *sa.arr[0].r), &mut *sa.arr[0].s, reverse, w.s, arr[0].s); same-field/same-element/cross-index/borrow-root still reject; B7-R3 container whole borrow preserved; no new FP",
-      "gate": "771.4s/1879/0/6/146+QEMU 8/8",
-      "ci": "52007057496 success 4/4 attempt1",
-      "borrow": 147,
-      "tests": 1879,
-      "new_ir": "none",
-      "review": "P34g 5a9f3712 in repo; verify R16/R17 pending; R18 nested sibling -> fixed",
-      "correction": "D274: R17 report/D268 overbroad; arr->w, w->w.s, arr->arr.s already allowed in R16; R17 actual changes only w->arr, w->arr.s; verify R17 26/26"
-    },
-    "r18": {
-      "commit": "a4a37aea",
-      "backfill": "ae57ff22",
-      "fix": "nested struct sibling fields allowed (inner.arr vs inner.w read/&mut both directions; inner.arr vs inner.arr2); same-field/same-element/cross-index/borrow-root still reject; B7-R3 container preserved; no new FP; initial Rust probe reused p3 -> E0499, corrected to independent field refs (probe error not R18 evidence)",
-      "gate": "800.9s/1880/0/6/146+QEMU 8/8",
-      "ci": "52009625686 success 4/4 attempt1",
-      "borrow": 148,
-      "tests": 1880,
-      "new_ir": "none",
-      "review": "P34h a220f38e in repo; verify R16/R17/R18 pending; R19 post-index sibling -> fixed"
-    },
-    "r19": {
-      "commit": "3686ad55",
-      "backfill": "838578dc",
-      "fix": "post-index nested sibling field &mut allowed (arr[0].inner.r vs arr[0].inner.s; arr[0].inner.r vs arr[1].inner.s); same-leaf/cross-index same-leaf/borrow-root still reject; B7-R3 container preserved; no new FP",
-      "gate": "789.4s/1881/0/6/146+QEMU 8/8",
-      "ci": "52012068123 success 4/4 attempt1",
-      "borrow": 149,
-      "tests": 1881,
-      "new_ir": "none",
-      "review": "P34i ba16b2ed in (R19 passed; no new FN/IR; full rescan boundary); verify R16/R17/R18/R19 pending"
-    },
-    "r20": {
-      "commit": "76c4cb33",
-      "backfill": "ee41d1e5",
-      "agents_fix": "0d66d3e2",
-      "kind": "test-only probe bank: deep read/self/cross-elem/cross-array/w-arr + write siblings (17 allow + 2 reject); no code change; no new IR/FN/FP",
-      "test": "nested_sibling_probe_bank_r20 (17 allow + 2 reject)",
-      "borrow": 150,
-      "tests": 1882,
-      "gate": "814.9s/1882/0/6/146+QEMU 8/8 PASS; TOTAL 34/0; contract-all warn=2/0 fail; evidence OK; orphan 0",
-      "ci": "52026559901 success 4/4 attempt1 (ci only)",
-      "review": "P34j 04cba34e passed; verify R20 28b211a5 passed (38/38; 0 diff; borrow 150/150; Rust 17 allow+2 E0506); R20 clean recorded by Lead (D281); R20 not \"unclean\" now"
-    },
-    "p34": {
-      "status": "closed 10/10",
-      "final": "c2c632e2",
-      "verify": "R11-R20 10/10 (354 checks; R16-R19 3bb9b12a; R20 28b211a5)",
-      "review": "P34a-P34j in origin; P34 final c2c632e2",
-      "note": "R17 overbroad correction held; R20 clean; no new IR/FN"
-    },
-    "r21": {
-      "commit": "968b7b7c",
-      "backfill": "70a53ce5",
-      "agents_fix": "2c9c3317",
-      "kind": "IR-83 conservative partial fix: nested aggregate containing &mut copy-out; element/field/tuple/array/arg projection reject; bare-local whole-object residual FN; legal local partial move conservative FP -> R22+",
-      "gate": "905.3s/1883/0/6/146+QEMU 8/8 PASS",
-      "ci": "52029651798 success 4/4 attempt1",
-      "borrow": 151,
-      "tests": 1883,
-      "new_ir": "IR-83 OPEN (registered D282); R21 conservative partial fix does not close it; P35a additional residual FNs/FP same family -> R22+",
-      "review": "P35a 9e5fe4c9 passed; verify R21 8532d40b passed (42/42; Rust 21=11+10; borrow 151/151; regressions 0 diff; 6 true FN fixed; 4 FP; 5 residual); R21 clean recorded by Lead (D284); IR-83 OPEN; correction: sa.w=t.0 is non-FP (R21+Rust allow; FP is tuple->named local let h=t.0)"
-    },
-    "r22": {
-      "commit": "57d4ac22",
-      "backfill": "9bc74c9f",
-      "agents_fix": "f6ce4a83",
-      "kind": "IR-83 residual 2/5: bare-local W2/Wn move-out then source reuse reject; legal move/chain/closure keep; also sa.w=w/sa.arr[0]=w/sa.w.inner=w fixed (P35b); residual (1)(3) + P35b A/B -> R23+",
-      "gate": "850.7s/1884 PASS",
-      "ci": "52032601148 success 4/4 attempt1",
-      "borrow": 152,
-      "tests": 1884,
-      "review": "P35b ebe12520 passed; P35b 2A f771757f merged verify R22 9b5dc63a; R22 clean recorded by Lead (D286); 29 probes 58/58; Rust 29=20+9; 11 fixed/corrections; residual (1)(3) 4 cases + FN A 3 / B 2 -> R23+; path FP + R21 4 FP; IR-83 OPEN; R22 report residual (2) over-conservative corrected"
-    },
-    "r23": {
-      "commit": "650a1863",
-      "gate_fix": "622dd121",
-      "backfill": "6c0454e1",
-      "agents_fix": "7766f340",
-      "gate": "attempt1 fail (sort_heap) -> fix -> attempt2 905.1s/1885 PASS; QEMU 8/8",
-      "ci": "attempt1 52035541707 fail (sort_heap) -> attempt2 52037024022 success 4/4",
-      "borrow": 153,
-      "tests": 1885,
-      "review": "P35c 107cb6fc passed; verify R23 18a2c67c passed (56/56; Rust 28=13+15; real_bench pass; borrow 153; R-12 11/11); R23 clean recorded by Lead (D289); new container API FN -> R25+; IR-83 OPEN"
-    },
-    "r24": {
-      "commit": "7948b14d",
-      "report": "b9-r24-path-sensitive-field-move-2026-12-27.md",
-      "kind": "IR-83 residual C (element target <- field source, same/cross-local source reuse) + CFG path-sensitive may-moved (branch/loop/join/loop reinit FP narrowing)",
-      "tests": 1886,
-      "borrow": 154,
-      "review": "P35d 7e682e8f passed; verify R24 3135f624 passed (58/58; Rust 29=11+18; borrow 154; R-12 11/11; real_bench pass; R23 5/R22 1 diff expected; others 0 diff); R24 clean recorded by Lead (D292); container API FN + field-path linear/complex + R21 FP + return -> R25+; IR-83 OPEN",
-      "gate": "attempt1 09:44:54-09:59:29 871.4s/1886/0/6/146+QEMU 8/8; TOTAL 34/0; PASS; contract-all warn=2 (0 fail); evidence OK; orphan 0; open HEAD 7948b14d; Lead docs-only commits during gate (e09e62d7, aacb3a7c) did not touch code",
-      "ci": "7948b14d run 52039860571 success (4/4; attempt1; ci only); later aacb3a7c run 52039911692 success",
-      "backfill": "pending close commit"
-    },
+    "current_round": 25,
+    "state": "B9 24/40 clean；R25 已提交 c91b5f27（R21 4 FP+容器 API+字段路径 a/b/c），门运行中未收口；IR-83 OPEN v56；P35=R21–R30；R26–R40 待",
+    "p33": "10/10 archived",
+    "p34": "10/10 closed；终稿 c2c632e2；verify R11–R20 10/10（354 checks）",
+    "r24": "clean；7948b14d/回填 425bf856；门 871.4s/1886；CI 52039860571 4/4；borrow 154；P35d 7e682e8f；verify 3135f624 58/58；C+CFG 收口；verify 报告：容器 API FN/字段路径 FP/return→R25+",
     "r25": {
-      "commit": "pending",
-      "kind": "R21 4 FP (field/tuple partial moves) + P35d container-API moves + P35d a/b/c field-path CFG sensitivity; IR-83 OPEN",
-      "fix": "l-borrow check.rs: R21-2 block removed; check_aggregate_move_uses: container value moves (VecPush/VecSet/VecInsert/HashMapInsert/HashMapGetOrInsert default), Deref move reject, elem source to any target, field moves as CFG may-moved-fields (join union, field/ancestor reinit clears, fixpoint)",
-      "test": "aggregate_move_field_partial_and_container_api_r25 (10 allow + 10 reject); R21 test updated (8 allow + 5 reject)",
-      "borrow": 155,
-      "tests": 1887,
-      "gate": "pending",
-      "ci": "pending",
-      "review": "not independently reviewed; P35e/verify R25 pending",
-      "ir83": "OPEN (D282/D287/D289/D292); not closed; R21 4 FP + container API + P35d a/b/c fixed; R21 arg-projection FP + return-ref lifetime GAP + uncovered variants/vec_extend -> R26+",
-      "notes": "return t.0/return w FP = functions returning ref-containing aggregates rejected by existing lifetime rule (GAP-03 boundary, not this rule); R7-R24 kept; sort_heap/real_bench pass"
+      "commit": "c91b5f27",
+      "report": "docs/l9.5/b9-r25-field-partial-and-container-move-2026-12-27.md",
+      "status": "gate running / not closed",
+      "focus": "R21 4 FP + 容器 API 移动 + P35d a/b/c 字段路径 CFG 敏感"
+    },
+    "p35": {
+      "range": "R21–R30",
+      "clean": [
+        "R21",
+        "R22",
+        "R23",
+        "R24"
+      ],
+      "pending": [
+        "R25"
+      ],
+      "reviews": "P35a–P35d in origin",
+      "verify": "R21 8532d40b; R22 9b5dc63a; R23 18a2c67c; R24 3135f624; R25 pending"
     }
   },
   "goal": {
@@ -1190,272 +132,53 @@
     "objective": "B9 R1–R40 auto-continue; B9-R1 closed 1/40; B9-R2 WIP; B8 archived 29/40; stop at B9 40/40 or user decision/blocker/gate failure",
     "created_at": "2026-12-26T21:56+08:00"
   },
-  "d235": {
-    "user": "2026-12-26 21:55 恢复",
-    "goal": "new goal-84f6ab9d-6827-4038-bbb1-7589d818721e active/armed; maxGoalRounds 45; auto-continue B9 R1–R40",
-    "b9": "B9-R1 closed 1/40 (f2b1c0c0/backfill ed41b771; gate 943.3s/1862; CI 51953235872 success; borrow 130); B9-R2 WIP; array X3/X4 + S7 nested reborrow -> B9-R2+; no new IR",
-    "b8": "archived 29/40; R30-R40 not run; R29 00fd1cdf; P32 R22-R29 reviewed; R29 verify pending; P32 final archive range R22-R29",
-    "agents": "independent task-92 (P33 B9 R1-R10 + P32/task-90 closure); verify task-93 (B8 R29 verify/task-91 + P33 B9 R1-R10); docs task-94 (B9-R1/B8 archive/P32/R29 verify sync, wait window); repair standby; mainline B9-R2 WIP"
-  },
-  "d236": {
-    "b8_p32": "archived/closed R22-R29 (R30-R31 not run); task-90 independent 91d2d834; task-91 verify f1df908c; R29 verify 36/36; R29 78d71113/backfill 00fd1cdf; gate 928.0s/1861; CI 51950369896; borrow 129; array X3/X4 FP; Vec X3/X4 non-FP",
-    "b9_r1": "verified P33a b0933123 / verify 680605c7 (22 probes x R29/B9-R1=44/44; Rust 22=8 reject+14 allow; S4/S5/S6 fixed; S7 nested + array X3/X4 FP -> B9-R2+; no new IR; 0 diff; borrow 130)",
-    "b9": "1/40; B9-R2 WIP (nested reborrow; lock; uncommitted/untested); R3-R40 pending; P33 R1-R10; docs task-94",
-    "v49": "unchanged 79/OPEN 7; no v50"
-  },
-  "d237": {
-    "b9_r2": "closed 7fa90759/backfill e958ce17; gate 827.5s/1863; CI 51961728155 success; borrow 131; tests 1863; S7/S7b/S7c R1 reject->R2 allow; S7d/S7g reject; S7e/S7f R1 already allow (report correction); array X3/X4 FP -> B9-R3+; no new IR; P33b 36116c04; verify R2 pending",
-    "b9": "2/40; B9-R3 WIP; R4-R40 pending; P33 R1-R10; docs task-94 33e72048 completed; task-95 created; v49 unchanged; no v50"
-  },
-  "d238": {
-    "ir80": "registered OPEN P0; v50 80/OPEN 8; P0 4 (IR-01/02/03/80); P2 4; closed 64; P0 42/38; loop back-edge FN; loop_uses_any conservative; R4+; no v51",
-    "r3": "WIP b127669d; gate running; not closed; B9 2/40; array X3/X4 FP -> R4+",
-    "docs": "task-94 33e72048 complete; task-95 next batch; P33c/R3 verify pending"
-  },
-  "d239": {
-    "ir80": "CLOSED_BY_REVIEW; B9-R3 b127669d/1c54e2e1; verify 6c31c0c9; independent b1ff8601; M4/N4/N8/P1/P2/P3/P4 fixed; array X3/X4 FP -> R4+; no new IR",
-    "v51": "80/CLOSED_BY_REVIEW 64/CWL 1/FIXED 4/PARTIAL 4/OPEN 7; closed 65; P0 42/39; P2 4; P1 0; no v52",
-    "b9": "3/40; R4 WIP; R5-R40 pending; P33 R1-R10; docs task-95"
-  },
-  "d240": {
-    "r4": "closed 22bf0702/backfill 14d14947; gate 825.4s/1865; CI 51967012510 success; borrow 133; tests 1865; R21 S4 correction; no new IR; array X3/X4 FP -> R5+; B9 4/40; R5 WIP",
-    "docs": "task-95 f07acda7 completed; task-96 created (R4/P33d/R5)",
-    "v51": "unchanged 80/OPEN 7; no v52"
-  },
-  "d241": {
-    "r4_verify": "67f53b0e; 19 probes x R3/R4=38/38; Rust 19=6 reject+13 allow; R-12 11/11; borrow 133/133; 0 diff; P33d passed; no new IR; B3/B6 R3 already allow (report correction); array X3/X4 FP -> R5+",
-    "b9": "4/40; R5 WIP; R6-R40 pending; P33 R1-R4 reviewed/verified; v51 unchanged; no v52",
-    "independent_boundary": "P33d f2c34043 passed R4; full B8/B9 gate probe rescan not completed under load (aborted; no 0-diff claim); verify 67f53b0e covers 0-diff (R3 19/R2 16/R1 22 probes, B8 171, B7 175); do not attribute 0-diff to independent; v51; R5 WIP"
-  },
-  "d242": {
-    "ir81": "registered OPEN P0; v52 81/OPEN 8; P0 4 (IR-01/02/03/81); P2 4; closed 65; P0 43/39; shared-ref FN; behind_shared_ref conservative; R6+; no v53",
-    "r5": "WIP 8275f102; gate running; not closed; B9 4/40; array X3/X4 FP -> R6+"
-  },
-  "d243": {
-    "ir81": "CLOSED_BY_REVIEW; B9-R5 8275f102/33bed442; verify 33b3cd11; independent a9aada7b; D1/E1/E3b/F6/F1/E2/E3 fixed; array X3/X4 FP -> R6+; no new IR",
-    "v53": "81/CLOSED_BY_REVIEW 65/CWL 1/FIXED 4/PARTIAL 4/OPEN 7; closed 66; P0 43/40; P2 4; P1 0; no v54",
-    "b9": "5/40; R6 WIP; R7-R40 pending; P33 R1-R10; docs task-96",
-    "independent_boundary": "P33e a9aada7b passed R5; full B8/B9 probe rescan not completed (no 0-diff claim); verify 33b3cd11 covers 0-diff; do not attribute 0-diff to independent; IR-81 CLOSED; R6 WIP; v53; no v54"
-  },
-  "d244": {
-    "ir82": "registered OPEN P0; v54 82/OPEN 8; P0 4 (IR-01/02/03/82); P2 4; closed 66; P0 44/40; shared-ref deref write FN; deref_behind_shared conservative; R7+; I2 correction; no v55",
-    "r6": "WIP 0ca19b69; gate running; not closed; B9 5/40; array X3/X4 FP -> R7+"
-  },
-  "d245": {
-    "r6": "closed 0ca19b69/backfill 25e428a3; gate 810.9s/1867; CI 51972248274 success; borrow 135; tests 1867; B9 6/40; R7 WIP",
-    "verify": "bdf438a5; 48/48; Rust 24=12 reject+12 allow; I2 correction confirmed; B7 66 reject->reject diagnostic change (class unchanged); array X3/X4 FP -> R7+",
-    "ir82": "OPEN; P33f pending; R7+ root resolution; v54 unchanged; no v55"
-  },
-  "d246": {
-    "ir82": "CLOSED_BY_REVIEW; B9-R6 0ca19b69/25e428a3; verify bdf438a5; independent 9376e426; H1/H2/H3/H5/H11/I6 fixed; I2 R5 already reject corrected; array X3/X4 FP -> R7+; B7 66 diagnostic change class unchanged; no new IR",
-    "v55": "82/CLOSED_BY_REVIEW 66/CWL 1/FIXED 4/PARTIAL 4/OPEN 7; closed 67; P0 44/41; P2 4; P1 0; no v56",
-    "b9": "6/40; R7 WIP; R8-R40 pending; P33 R1-R10; docs task-96"
-  },
-  "d247": {
-    "docs": "task-96 19001931 completed (20 files docs-only); task-97 created; R7 WIP; B9 6/40; v55; no v56",
-    "manifest_correction": "b9.state corrected from lagging v54/IR-82 OPEN text to v55/IR-82 CLOSED/R7 WIP"
-  },
-  "d248": {
-    "r7": "closed 91b62647/backfill 4f240ea0; gate 786.4s/1868; CI 51975097287 success; borrow 136; tests 1868; array X3/X4 FP closed; no new IR; B9 7/40; R8 WIP",
-    "verify": "44316d4b; 40/40; Rust 20=9 reject+11 allow; RB4 dynamic index FP -> R8+; R1-R6 probes 2 diffs each expected; B8/B7 0 diff; B7 66 0 diff",
-    "p33g": "7b114354 passed; no new IR; array X3/X4 closed; RB4 -> R8+; full rescan boundary recorded; 0 diff=verify",
-    "v55": "unchanged; no v56"
-  },
-  "d249": {
-    "r8": "closed 7910c7d4/backfill e14aa219; gate 773.0s/1869; CI 51977521469 success; borrow 137; tests 1869; RB4 dynamic-index FP closed; no new IR; B9 8/40; R9 WIP",
-    "verify": "1711b54c; 38/38; Rust 18=10 reject+8 allow; D13 FP -> R9+; R7 RB4 probe note correction; 0 diff",
-    "p33h": "a3b1eb37 passed; no new IR; RB4 closed; D13 -> R9+; full rescan boundary recorded; 0 diff=verify",
-    "v55": "unchanged; no v56",
-    "correction": "D251: D13 not FP (E0503 aligned); G7 R8 already allow; R8/D249 annotation corrected"
-  },
-  "d250": {
-    "docs": "task-97 6951c7e6 completed (17 files docs-only); task-98 created; R9 WIP; B9 8/40; v55; no v56"
-  },
-  "d251": {
-    "r9": "closed 034556fa/backfill 9c3a72df; gate 781.0s/1870; CI 51981052868 success; borrow 138; tests 1870; G2/G3/G6 allowed; D13 non-FP corrected; G7 correction; P-261; no new IR; B9 9/40; R10 WIP",
-    "verify": "85e8d379; 44/44; Rust 22=10 reject+12 allow; D13/X1s/X2i=E0503; G1/G4/G5/G8b/G9b FP -> R10+; 0 diff",
-    "p33i": "099a12b6 passed; D13/G7 corrections; no new IR; G1/G4/G5/G8b/G9b -> R10+; full rescan boundary; 0 diff=verify",
-    "v55": "unchanged; no v56"
-  },
-  "d252": {
-    "r10": "closed 9131995e/backfill 50c6e1aa; gate 799.3s/1872; CI 51984219172 success; borrow 140; tests 1872; G1/G4/G5/G8b/G9b/G10/G11 allowed; NLL dead-borrow root FP -> R11+; no new IR; B9 10/40; R11 WIP",
-    "verify": "6a0d9dcd; R10 44/44; P33 final 10/10 PASS; IR-80/81/82 CLOSED; no new IR R1/R2/R4/R7-R10; P33j pending",
-    "p33": "verify final delivered; independent P33j pending; R11-R40 not in P33; v55 unchanged; no v56"
-  },
-  "p33": {
-    "status": "archived/closed 2026-12-27 (D253); B9 R1-R10 10/10 PASS",
-    "verify": "6a0d9dcd (R10 + P33 final)",
-    "independent": "965e2fb8 (P33j + final)",
-    "ir": "IR-80 D239; IR-81 D243; IR-82 D246 all CLOSED_BY_REVIEW [P0]; no B9-left OPEN P0; IR-01/02/03 remain OPEN (non-B9)",
-    "fp_closed": "S4-S6; S7/S7b/S7c; R4 field assign; array X3/X4 (R7); RB4 (R8); G2/G3/G6 (R9); G1/G4/G5/G8b/G9b/G10-G13/FN5/FN6 (R10)",
-    "residual": "NLL dead-borrow root FP -> R11+; X1/X2/X5/X6/X7, Vec X3/X4, AR3/AR15 non-FP",
-    "boundary": "P33j full B8/B9 rescan not completed (no 0-diff claim); 0 diff=verify 6a0d9dcd",
-    "tasks": "task-92/93 completed; P34 tasks 99/100/101 created"
-  },
-  "d253": {
-    "p33": "archived/closed 10/10; verify 6a0d9dcd; independent 965e2fb8; task-92/93 completed; P34 tasks 99/100/101; B9 10/40; R11 WIP; v55; no v56"
-  },
-  "d254": {
-    "r11": "closed 25d6e991/backfill 59f09965; gate ~807s/1873; CI 51987157446 success; borrow 141; tests 1873; dead-holder borrow FP closed; active shared borrow FP -> R12+; no new IR/FN; B9 11/40; R12 WIP",
-    "verify": "930e2388; 38/38; Rust 19=8 reject+11 allow; probe corrections; R10 2 diffs expected; R1-R9/B8/B7 0 diff",
-    "p34a": "report created; commit pending; R11 passed; active shared borrow -> R12+",
-    "v55": "unchanged; no v56"
-  },
-  "d255": {
-    "p34a": "987e8848 in origin; R11 passed; probe corrections; no new IR; active shared borrow -> R12+; B9 11/40; R12 WIP; v55; no v56"
-  },
-  "d256": {
-    "r12": "closed f0b5d74c/backfill 05202acf; gate 825.2s/1874; CI 51991914221 success; borrow 142; tests 1874; active shared borrow+read fixed; Vec shared+read FP -> R13+; no new IR/FN; B9 12/40; R13 WIP",
-    "verify": "ded1f5f6; 40/40; Rust 20=8 reject+12 allow; R11 1 diff expected; R10-R1/B8/B7 0 diff",
-    "p34b": "report created; commit pending; R12 passed; Vec shared+read -> R13+",
-    "v55": "unchanged; no v56"
-  },
-  "d257": {
-    "p34b": "ff611084 in origin; R12 passed; no new IR/FN; Vec shared+read/loop mutable -> R13+; boundary; B9 12/40; R13 WIP; v55; no v56"
-  },
-  "d258": {
-    "r13": "closed af95bbff/backfill 7e1d62b9; gate 808.3s/1875; CI attempt1 51994532518 failure Windows DAP flake; rerun pending; borrow 143; tests 1875; Vec shared+read FP closed; Vec dead-mut/loop-mut holder -> R14+; no new IR; B9 13/40; R14 WIP",
-    "p34c": "pending",
-    "docs": "task-101 47578efd completed; task-102 created; v55; no v56"
-  },
-  "d259": {
-    "verify_r13": "9b46b21c behavior passed; CI attempt1 failure only windows-latest DAP flake; linux success; rerun pending; R13 NOT clean; P34c pending; R14 WIP; v55; no v56"
-  },
-  "d260": {
-    "p34c": "f15168af in origin; R13 behavior passed; no new IR/FN; Vec dead-mut/loop-mut holder -> R14+; CI rerun 51996376635 in progress; R13 NOT clean; R14 WIP; v55; no v56"
-  },
-  "d261": {
-    "r13_ci": "rerun 51996376635 success 4/4 (head 7e1d62b9; 11m22s); backfill e512e303; ledger b0ab2876; P34c 1A 983b508e",
-    "r13_clean": "R13 clean (D261); B9 13/40; R14 WIP; v55; no v56"
-  },
-  "d262": {
-    "r14": "closed 6d6c3e4a/backfill e8efee58; gate 828.0s/1876; CI 51999215688 success 4/4; borrow 144; tests 1876; sibling field mutual borrow allowed; w->arr/arr->arr2 &mut, Vec dead/loop holder FP -> R15+; no new IR/FN; B9 14/40; R15 WIP",
-    "verify": "5aac0be2; 48/48; Rust 24=7 reject+17 allow; R13/R12..R1/B8/B7 0 diff; P34d report pending commit",
-    "v55": "unchanged; no v56"
-  },
-  "d263": {
-    "p34d": "812c0ce1 in origin; R14 passed; no new IR/FN; w->arr/arr->arr2 &mut, Vec dead/loop holder -> R15+; boundary; B9 14/40; R15 WIP; v55; no v56"
-  },
-  "d264": {
-    "r15": "closed f2757418/backfill fce62e43; gate 809.0s/1877; CI 52001846488 success 4/4; borrow 145; tests 1877; same-field-name cross-array-field mutual borrow allowed; w->arr &mut, Vec dead/loop mutable holder FP -> R16+; no new IR/FN; B9 15/40; R16 WIP",
-    "verify": "2f67a01a; 44/44; Rust 22=7 reject+15 allow; R14 1 diff expected; R13-R1/B8/B7 0 diff; probe correction; P34e pending",
-    "v55": "unchanged; no v56"
-  },
-  "d265": {
-    "p34e": "9ad29c0b in origin; R15 passed; no new IR/FN; w->arr &mut, Vec dead/loop holder -> R16+; boundary; B9 15/40; R16 WIP; v55; no v56"
-  },
-  "d266": {
-    "p34e_2a": "639981b8 in origin; verify 2f67a01a 44/44; R15 clean confirmed; R16 WIP; v55; no v56"
-  },
-  "d267": {
-    "r16": "closed 8abe93ea/backfill d7e364e7; gate 779.8s/1878; CI 52004571143 success 4/4; borrow 146; tests 1878; Vec dead mutable holder allowed; w->arr &mut FP -> R17+; no new IR/FN; B9 16/40; R17 WIP",
-    "p34f": "4e0f1542 in origin; R16 passed; no new IR/FN; full rescan boundary; verify R16 pending",
-    "v55": "unchanged; no v56"
-  },
-  "d268": {
-    "r17": "closed 7b9c9458/backfill 525485c7; gate 771.4s/1879; CI 52007057496 success 4/4; borrow 147; tests 1879; field reference chain sibling-region &mut allowed; no new FP/IR/FN; B9 17/40; R18 WIP",
-    "p34g": "5a9f3712 in origin; R17 passed; no new FN/IR; full rescan boundary; verify R16/R17 pending",
-    "v55": "unchanged; no v56"
-  },
-  "d269": {
-    "r18": "closed a4a37aea/backfill ae57ff22; gate 800.9s/1880; CI 52009625686 success 4/4; borrow 148; tests 1880; nested sibling fields allowed; no new FP/IR/FN; B9 18/40; R19 WIP",
-    "p34h": "a220f38e in origin; R18 passed; no new FN/IR; full rescan boundary; verify R16/R17/R18 pending",
-    "v55": "unchanged; no v56"
-  },
-  "d270": {
-    "r19": "closed 3686ad55/backfill 838578dc; gate 789.4s/1881; CI 52012068123 success 4/4; borrow 149; tests 1881; post-index nested sibling field &mut allowed; no new FP/IR/FN; B9 19/40; R20 WIP",
-    "p34i": "ba16b2ed in origin; R19 passed; no new FN/IR; full rescan boundary; verify R16-R19 pending",
-    "v55": "unchanged; no v56"
-  },
-  "d271": {
-    "r20_stall": "R20 not closed; last R20 artifact 05:53:43 b9r20-r12.json; lock 05:51:37 stale; no processes; no fix/report/backfill; B9 stays 19/40; verify R16-R19 requested; docs task-105 hold; no v56",
-    "p34_decision": "D272: P34 final waits R20+verify; interim R11-R19 allowed (non-final); verify R16-R19 requested; docs task-105 hold"
-  },
-  "d272": {
-    "p34_final": "waits R20 closure + verify (10/10); interim R11-R19 (9/10) allowed, must mark non-final; R20 unclosed; verify R16-R19 requested; docs hold; no v56"
-  },
-  "d273": {
-    "p34_interim": "b0f8b535 in origin; interim R11-R19 (9/10; non-final); verify R16-R19 in progress (rust results 06:26, no final report yet); R20 still unclosed; docs task-105 hold; no v56"
-  },
-  "d274": {
-    "verify_r16_r19": "3bb9b12a in origin; R16 26/26 Rust 6+7; R17 26/26 Rust 5+8; R18 26/26 Rust 5+8; R19 24/24 Rust 5+7; borrow 146-149; R-12 11/11; no new IR/FN; R17 correction (actual only w->arr/w->arr.s; arr->w/w->w.s/arr->arr.s already allowed R16); R20 unclosed; P34 final waits R20; no v56"
-  },
-  "d275": {
-    "p34_interim_2a": "10f41ab7 in origin (on D274 ef49b57a); interim includes verify R16-R19 3bb9b12a and R17 correction; still 9/10 non-final; R20 unclosed; P34 final waits R20; docs task-105; no v56"
-  },
-  "d276": {
-    "docs_task_105": "8240b81c in origin (16 docs-only; interim batch); task-105 kept in_progress/hold; no task-106; R20 still unclosed; P34g R17 correction pending; no v56"
-  },
-  "d277": {
-    "p34g_2a": "686afbcb in origin (R17 correction); docs 8240b81c; R20 unclosed; goal block attempted but rejected (requires human turn/goal round); goal remains active/armed; no v56"
-  },
-  "goals": "goal-84f6ab9d... active/armed; round 2/45; R20 stalled; block eligible after 3 consecutive goal rounds (round 3)",
-  "d278": {
-    "goal_round": "1/45; R20 still stalled (06:38:37; lock 05:51:37; no proc; no R20 artifacts); goal block rejected (needs 3 consecutive goal rounds); continuation plan created docs/l9.5/b9-r20-r40-continuation-plan-2026-12-27.md; B9 19/40; no v56"
-  },
-  "plan_docs": "docs/l9.5/b9-r20-r40-continuation-plan-2026-12-27.md (Lead plan; R20 recovery checklist + P34/P35/P36 batches)",
-  "d279": {
-    "goal_round": "2/45; R20 still stalled (06:39:12; lock 05:51:37 no proc); R20 WIP is test-only +85 lines nested_sibling_probe_bank_r20 (uncommitted; no code change per comment); R20 unclosed; block eligible round 3; B9 19/40; no v56"
-  },
-  "d280": {
-    "r20": "closed 76c4cb33/backfill ee41d1e5; AGENTS fix 0d66d3e2; gate 814.9s/1882 PASS; CI 52026559901 success 4/4; borrow 150; tests 1882; test-only; no new FP/FN/IR; B9 20/40; P34 R11-R20 all 20 rounds closed; R20 not clean; P34j+verify R20 pending; P34 final after verify R20; B9-R21 WIP; v55; no v56"
-  },
-  "d281": {
-    "p34": "closed 10/10; P34 final c2c632e2; verify R11-R20 10/10 (354 checks); R20 clean (gate 814.9s/1882; CI 52026559901 success 4/4; backfill ee41d1e5; P34j 04cba34e; verify R20 28b211a5); B9 20/40; R21 WIP (crates/l-borrow/src/check.rs; lock 07:57:25); P35 tasks 106/107 created; task-99/100 complete; docs task-105 in progress; v55; no v56"
-  },
-  "d282": {
-    "ir83": "OPEN P0; v56 83 findings/OPEN 8 (P0 4: IR-01/02/03/83; P2 4); closed 67; P0 45/41; R21 WIP conservative partial fix (check.rs); residual bare local FN + conservative FP -> R22+; R21 not committed/gated; IR-83 not closed; no v57"
-  },
-  "d283": {
-    "r21": "closed 968b7b7c/backfill 70a53ce5; gate 905.3s/1883 PASS; CI 52029651798 success 4/4; borrow 151; tests 1883; IR-83 conservative partial fix; R21 not clean; P35a additional residual FNs/FP -> IR-83 stays OPEN; no new IR; v56 unchanged; R22 WIP"
-  },
-  "d284": {
-    "r21_verify": "8532d40b; R21 clean; 6 FN fixed; 4 FP; 5 residual; correction sa.w=t.0 non-FP; IR-83 OPEN; v56 unchanged; R22 WIP"
-  },
-  "d285": {
-    "r22": "closed 57d4ac22/backfill 9bc74c9f; gate 850.7s/1884 PASS; CI 52032601148 success 4/4; borrow 152; tests 1884; R22 not clean; P35b: residual (2) corrected (sa.w=w etc fixed); residual (1)(3) + new FN A/B -> R23+; IR-83 stays OPEN; v56 unchanged; R23 WIP"
-  },
-  "d286": {
-    "r22_verify": "9b5dc63a; P35b 2A f771757f; R22 clean; 58/58 probes; Rust 29=20+9; 11 fixed/corrections; residual (1)(3) 4 + A 3 + B 2 -> R23+; IR-83 OPEN; v56 unchanged; R23 WIP"
-  },
-  "d287": {
-    "r23": "closed 23/40; gate attempt1 fail sort_heap -> fix -> attempt2 905.1s/1885 PASS; CI attempt1 fail -> attempt2 52037024022 success 4/4; borrow 153; tests 1885; R23 not clean; P35c residual C -> R24+; residual 5/5 -> 6/6; FP -> R24+; IR-83 stays OPEN; v56 unchanged; R24 WIP"
-  },
-  "d288": {
-    "docs_task105": "accepted 4338af84 (16 files docs-only; R20/P34 batch; D280-D281 only; no R21+/IR-83/v56 results; no tutorial/HTML; residual 0); task-105 complete; task-108 created (P35 docs); R23 not clean; R24 WIP; v56; no v57"
-  },
-  "d289": {
-    "r23_verify": "18a2c67c; R23 clean; 56/56; Rust 28=13+15; real_bench pass; container API FN -> R25+; P35c corrections verified; R24 fix 7948b14d WIP (C + CFG path-sensitive; tests 1886; borrow 154); IR-83 OPEN; v56 unchanged"
-  },
-  "d290": {
-    "r24": "closed 24/40; gate 871.4s/1886 PASS; CI 52039860571 4/4; borrow 154; R24 not clean; P35d new FP (a)(b)(c) -> R25+; IR-83 OPEN; v56 unchanged; R25 WIP"
-  },
   "repo_mirror": {
     "provider": "Gitee",
     "repo": "CopperCoin/man-lang",
     "display_name": "Man语言",
     "private": true,
     "url": "https://gitee.com/CopperCoin/man-lang",
-    "path_note": "Chinese path Man语言 rejected 422; path fallback man-lang; display name Man语言",
-    "sync_commit": "33ee2db7f15bf21e3f127bd6e3d8ff0423e62bc1 (snapshot 7e682e8f; later commits not yet mirrored)",
+    "path_note": "中文 path 被 Gitee 422 拒绝；path=man-lang；显示名 Man语言",
+    "sync_commit": "33ee2db7f15bf21e3f127bd6e3d8ff0423e62bc1",
     "local_snapshot": "7e682e8f8fc26164c171411f58efde7d824b0c5c81e7385ea08f1790b5041652",
     "commits": 2765,
     "branch": "main",
     "mirror_dir": "C:\\Users\\20823\\Desktop\\Man大文件\\gitee-sha1-mirror",
-    "hash_note": "local/GitHub SHA-256 -> Gitee SHA-1 converted via fast-export/fast-import; commit hashes differ; content preserved",
+    "hash_note": "SHA-256→SHA-1 转换；commit hash 变；内容保留",
     "tags_pushed": false,
-    "candidate_branches_pushed": false,
-    "uncommitted_pushed": false,
+    "candidates_pushed": false,
+    "wip_pushed": false,
     "origin_changed": false,
-    "gitee_remote_in_main_repo": false,
-    "ssh_key": "C:\\Users\\20823\\.ssh\\man_gitee_ed25519 (title dsh)",
-    "token": "used for create/default branch only; not stored; user must revoke",
-    "future_sync": "re-run SHA-256->SHA-1 conversion"
+    "ssh_key": "C:\\Users\\20823\\.ssh\\man_gitee_ed25519（标题 dsh）",
+    "pat": "used for create/default branch; not stored; revoke pending",
+    "future_sync": "re-run SHA-256→SHA-1 conversion"
   },
-  "d291": {
-    "gitee_mirror": "CopperCoin/man-lang (Man语言, private, main); 33ee2db7; 2765 commits; SHA-256->SHA-1 conversion; only main; no tags/candidates/WIP; origin GitHub unchanged; PAT revoke pending; D291"
+  "token_slim": {
+    "date": "2026-12-27",
+    "targets": {
+      "AGENTS": "≤14KB",
+      "HANDOFF": "≤8KB",
+      "manifest": "≤30KB"
+    },
+    "backup": "C:\\Users\\20823\\Desktop\\Man大文件\\token-slim-2026-12-27\\",
+    "note": "history preserved in 19/ledger/git; no evidence deleted"
   },
-  "d292": {
-    "r24_verify": "3135f624; R24 clean; 58/58; Rust 29=11+18; C 5 + CFG 6; container API FN remains -> R25+; IR-83 OPEN; v56 unchanged; R25 WIP"
-  }
+  "process": {
+    "decision": "D293",
+    "cadence": "D every 2–3 rounds/batch ≤10 lines; AGENTS/HANDOFF every 5 rounds/milestone; manifest current fields; Lead event-driven; agent ≤12 lines; docs every 5–10 rounds smaller batches",
+    "speed": "pre-gate targeted checks; push→CI parallel with full gate; both success required for clean; failure attempts recorded",
+    "review": "independent/verify batch every 2 rounds (P35: R21–R22, R23–R24, R25–R26); P0/new FP immediate",
+    "ir83": "same-family residuals/FP directly recorded into IR-83/ledger and next round; no per-item Lead wait; new P0 family/new IR still Lead; no self-close",
+    "invariants": "per-round full gate/CI/backfill/regression/R-12/borrow, independent review/verify, L2, P0 no waiver, no release"
+  },
+  "archive": {
+    "path": "C:\\Users\\20823\\Desktop\\Man大文件\\token-slim-2026-12-27\\",
+    "files": [
+      "AGENTS.pre-slim.md",
+      "HANDOFF.pre-slim.md",
+      "manifest.pre-slim.json"
+    ],
+    "git": "pre-slim versions in git history"
+  },
+  "d293": "状态文件瘦身（AGENTS/HANDOFF/manifest）+ 降频/事件驱动 + 门前预检/门CI并行 + 复核每2轮批次 + 同族IR-83授权；不降L2/P0/不得删证据；B9 24/40 clean；R25 c91b5f27 门中；IR-83 OPEN；Gitee PAT 待撤销；不预判 v57"
 }
