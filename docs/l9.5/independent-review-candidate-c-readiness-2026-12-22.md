@@ -792,3 +792,5 @@
 - B9-R24 复核：C 收口；CFG 路径敏感 FP 收窄（双分支/join/loop/分支互斥）；无新 FN；新 FP 字段路径块序线性（分支字段移出/使用、两分支同移、字段重初始化后使用）；R21 4 FP/`return t.0`/`return w`/容器 API→R25+；R24 未 clean/verify 待；IR-83 不关闭；R25 WIP 未碰；v56 83/OPEN 8；B9 24/40；不预判 v57；无发布/P0/L2。
 ### P35d 2A / verify R24：C 5/CFG FP 6 确认；容器 API FN；R24 未 clean；R25 WIP；v56
 - verify R24 3135f624：58/58；C 5；CFG FP 6；残 `vec_push` 容器 API；R21 FP；R24 未 clean；R25 WIP；v56 83/OPEN 8；B9 24/40；不预判 v57。
+### P35e 更新（R25 里程碑保守部分通过；IR-83 OPEN；R21 4 FP/P35d/容器裸局部收口；新残留 A–E 容器字段/元素来源；B9 25/40；R26 WIP；v56）
+- B9-R25 复核：R21 4 FP+P35d a/b/c+容器裸局部收口；新残留 A–E 容器字段/元素来源（Rust E0382/E0508）；FP R21 ①/返回引用 GAP；R25 未 clean/verify 待；IR-83 不关闭；R26 WIP 未碰；v56 83/OPEN 8；B9 25/40；不预判 v57；无发布/P0/L2。

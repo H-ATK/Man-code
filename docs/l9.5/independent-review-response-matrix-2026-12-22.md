@@ -1106,3 +1106,9 @@
 ### P35d 2A / verify R24（`3135f624`）：P35d 与 verify 一致；C 5 收口；CFG FP 6 收窄；容器 API FN 确认；R24 未 clean；R25 WIP；v56
 - **verify R24 `3135f624`**：29 探针 58/58；Rust 29=11 拒+18 允；C 5 例；CFG FP 收窄 6；保持拒 6；合法 9；**残留 FN `vec_push(vv,w2); w2` 再用**（容器 API→R25+）；R21 FP 抽检 2；回归 R23 5 diff、R22 1 diff 预期；R21..R1/B8/B7 0 diff；borrow 154；R-12 11/11；`real_bench` 通过；R24 未 clean；R25 WIP 未碰。
 - **状态**：v56 83/OPEN 8（P0 4；P2 4；closed 67；P0 45/41）；B9 24/40；R24 未 clean；R25 WIP 未碰；不预判 v57；无发布/P0/L2；task-106 in_progress。
+### P35e 更新（B9-R25 里程碑保守部分通过；IR-83 [P0] 仍 OPEN；R21 4 FP + P35d a/b/c + 容器裸局部收口；**新残留 FN A–E 容器字段/元素来源**；R25 未 clean/verify 待；B9 25/40；R26 WIP；v56）
+- **B9-R25 复核**：`c91b5f27`/回填 `5325e630`（AGENTS fix `2f3bc8f6`；`check.rs` +338/-145；`borrow_soundness.rs` +96；门 820.3s/1887 PASS；CI `52043234024` success 4/4；borrow 155；R-12 11/11；R24 12/R23 13/R22 10/R20 19/R19 12 0 diff；R21 13 仅 4 变化=4 FP；b9r25-probe 20:8 变化）。
+- **收口**：R21 4 保守 FP（`sa.w.inner`/`sa.w`/`w2.inner`/`t.0` 部分移动允；源再用/祖先/根/二次拒）；P35d a/b/c（分支互斥/两分支各移/字段重初始化后使用允；join/单分支重初始化拒）；容器裸局部 `vec_push`/`vec_set`/`vec_insert` 源再用拒；`*r`/元素来源局部目标拒；字段/元组部分移动与 Rust 一致；无新 FN。
+- **新残留 FN A–E（IR-83 同族；R25 报告未列；→R26+）**：容器 API 字段/元素来源实参：`vec_push(vv,sa.w)` 后源再用（E0382）；`vec_push(vv,sa.w.inner)` 后源再用（E0382）；`vec_push(vv,sa.arr[0])`（E0508；源不用也拒）；`vec_set(vv,0,sa.w)` 后源再用（E0382）；`vec_insert(vv,0,sa.w)` 后源再用（E0382）。
+- **FP**：R21 ① `take_wn(sa.w.inner)`/`(sa.w.inner,5)` 仍拒；`return t.0`/`return w`=返回引用 GAP；VecExtend/VecGet/复杂重初始化按报告 §4。
+- **状态**：v56 83/OPEN 8（P0 4：IR-01/02/03/83；P2 4；closed 67；P0 45/41）；B9 25/40；R25 未 clean/verify 待；R26 WIP 未碰；R27–R40 待；不预判 v57；C+4 冻结/D178；C+5=A；D193–D294；教程 v0.3.2；verify task-100/101（R25 待）；docs task-105 完成/task-108；R20 HOLD；无发布/P0/L2；task-106 in_progress。

@@ -737,3 +737,5 @@
 - R24 复核（P35d）：C+CFG 收口；无新 FN；字段路径块序线性 FP→R25+；IR-83 不关闭；R24 未 clean/verify 待；R25 WIP 未碰；v56 不变；不预判 v57；无发布/P0/L2；task-106 in_progress。
 ### P35d 2A / verify R24：P35d 一致；R24 未 clean；R25 WIP→P35e；v56
 - verify R24 已核（P35d 一致；C/CFG FP/容器 API）；R24 未 clean；R25 WIP 未碰；P35e 待 R25 收口；v56 不变；不预判 v57；无发布/P0/L2；task-106 in_progress。
+### P35e 更新（R25 里程碑保守部分通过；IR-83 OPEN；A–E 容器字段/元素来源→R26+；R25 未 clean；R26 WIP→P35f）
+- R25 复核（P35e）：R21 4 FP + P35d a/b/c + 容器裸局部收口；新残留 A–E + R21 ①/返回引用 GAP→R26+；IR-83 不关闭；R25 未 clean/verify 待；R26 WIP 未碰；v56 不变；不预判 v57；无发布/P0/L2；task-106 in_progress。
