@@ -30,3 +30,13 @@
 - **4 保守 FP（→R22+；Rust 允）**：`sa.w.inner`、`sa.w`、`w2.inner`、`let h=t.0`；R21 转拒。
 - **5 残留 FN 确认（IR-83 OPEN；→R22+）**：裸局部 W2/Wn 整对象复制（源再用；E0382）；`o.w=sa.arr[0].inner`（元素→字段；E0508）；`o.w=w`（裸局部→字段，源再用；E0382）；`a[0]=sa.arr[0].inner`（元素→元素；E0508）；另含独立根裸 Wn 复制（E0382）。
 - **R21 clean（Lead D284）**：门/CI/回填/P35a/verify R21 齐；6 真 FN 收口、4 FP、5 残留（IR-83 OPEN）；无新其他 FP/FN；**IR-83 保持 OPEN、不新开 IR**；R22+ 覆盖残留/move/FP；v56 不变；不预判 v57。
+
+## R22 收口（22/40）与 P35b 追加（D285）：残留 2/5 收口；更正残留②；新 FN A/B；IR-83 保持 OPEN
+
+- **R22 收口**：`57d4ac22`/回填 `9bc74c9f`；门 850.7s/1884 PASS；CI `52032601148` success 4/4 attempt1；borrow 152/152；R-12 11/11；R22 gate 10 探针（7 拒+3 允）；R21 13/R20 19/R19 12 0 diff；**R22 未 clean**（P35b 报告/verify R22 待）。
+- **已修**：裸局部 W2/Wn 移出后源再用（let/O2/tuple/读/写/return/链/二次移出；E0382）；合法移动/移动链/闭包 env 保持；**P35b 实测 R22 另已修 `sa.w=w`、`sa.arr[0]=w`、`sa.w.inner=w`（裸局部→字段/元素目标、源再用；R21 0→R22 1）**。
+- **更正（R22 报告 §4 过保守/不准确）**：`o.w=w` 列为残留②不成立（R22 已修）；残留应为 ① 元素来源→字段/元素目标（`sa.w=sa.arr[0]`、`sa.arr[0]=sa.arr[1]`、跨局部；Rust E0508）与 ③ 元素来源→元素目标（`a[0]=sa.arr[0].inner`；E0508）。
+- **P35b 新发现 FN（IR-83 同族；R22 仍允；Rust 拒；→R23+）**：
+  - **(A) 调用实参移动未跟踪**：`take_w2(w2); w2...`、`let z=take_w2(w2); w2...`、`take_w2(w2); let h:W2=w2`（Rust E0382）；R22 只记 Use/Aggregate 移动，未记 Call args。
+  - **(B) 条件/循环重初始化清 moved 过宽**：`let h=w2; if c { w2=W2(...) } w2...`、`while c { w2=W2(...); c=0 } w2...`（Rust E0382）；线性扫描无条件 `moved.remove`；`if c { let h=w2 } else { w2... }` 为 FP（Rust 允；路径不敏感，报告已列）。
+- **处置（D285）**：均为 IR-83 同族 → **IR-83 保持 OPEN [P0]；不新开 IR；不关闭**；**R23+ 覆盖 A/B + ①③ + move 路径敏感（或保守分支 join）；R21 4 FP 保持**；R22 报告加 Lead correction；v56 不变；不预判 v57。

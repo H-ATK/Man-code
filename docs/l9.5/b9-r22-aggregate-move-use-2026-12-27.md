@@ -49,3 +49,9 @@ R22 目标：实现**裸局部聚合移动-使用跟踪**——移出后源视�
 - **R22 性质**：IR-83 残留收口（裸局部 W2/Wn 移出后源再用；合法移动/移动链/闭包保持）；**IR-83 保持 OPEN**；字段/元素目标 3 项残留 → R23+；路径不敏感顺序扫描 → 分支互斥 FP 可能（R23+）；R21 4 FP 保持；不自行关闭 IR、不新开 IR、不宣称 v57；不重开 verify/P34；不代签。
 - R7–R21 全部保持；`borrow_soundness` 152/152；`checks` 406；R-12 11/11；示例 19 正确；clippy 通过；evidence OK（B2 152/checks 406）。
 - IR-78/IR-79/IR-80/IR-81/IR-82 保持 CLOSED_BY_REVIEW（不重开）；S7 保持允；R25–R29 保持；GAP-03 余项仍 OPEN；**GAP-03/GL-11c/GAP-07/25 仍 OPEN**；**Gate-L NOT PASSED；1.0 未完成**；候选树不含 B9；无发布；P0 不 waiver；L2；**B9-R22 未 clean/未独立复核**（`57d4ac22` 门 850.7s/1884/CI `52032601148` success/回填）；**IR-83 保持 OPEN（D282；未关闭）**；**P35=B9 R21–R30（R21 完成/clean；R22 完成；R23–R30 待；P35 复核/终稿待）**；**B9-R23–R40 待**。
+
+## Lead correction（D285；P35b/R22 复核）
+
+- **§4 残留②过保守/不准确**：`o.w=w`（及 `sa.arr[0]=w`、`sa.w.inner=w`）R22 **实际已修**（R21 0→R22 1；P35b 实测）；不应列为残留。**仍残留**：① 字段/元素目标 ← 数组元素来源（`sa.w=sa.arr[0]`、`sa.arr[0]=sa.arr[1]`、跨局部；Rust E0508）；③ 元素目标 ← 元素来源（`a[0]=sa.arr[0].inner`；E0508）→R23+。
+- **P35b 新 FN（同族；→R23+）**：(A) 调用实参移动未跟踪（`take_w2(w2); w2...`；E0382）；(B) 条件/循环重初始化清 moved 过宽（`if c { w2=W2(...) } w2...`/`while ...`；E0382）；`if c { let h=w2 } else { w2... }` 为路径不敏感保守 FP。
+- **IR-83 保持 OPEN、不新开 IR**；R22 未 clean（P35b 报告/verify R22 待）；R23+ 覆盖 A/B+①③+move 路径敏感；R21 4 FP 保持；v56 不变。
