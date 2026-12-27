@@ -23,6 +23,8 @@ type EnumBaseEntry = (Vec<Segment>, RefBase);
 type EnumBaseMap = HashMap<(u32, u32, u32), Vec<EnumBaseEntry>>;
 /// B8-R13：方法接收者两阶段保留期条目（接收者临时语句位置, 临时局部, 调用语句位置）。
 type ReservedReceiver = ((usize, usize), u32, (usize, usize));
+/// B9-R32：闭包聚合语句位置 → env 字段捕获路径 [(捕获源根, 字段前缀)]（D318 FP）。
+type ClosureCapturePaths = HashMap<(usize, usize), Vec<(u32, Vec<String>)>>;
 
 /// B8-R15：方法调用判定（两阶段 `&mut self` 接收者）——固有方法 `inherent_*` 与 trait impl 方法 `impl_*`
 ///（`impl Tr for Pair { fn bumpT(..) }` 名字形如 `impl_Tr_Pair_bumpT`）。
@@ -358,7 +360,12 @@ type VecCandSnapshot = Vec<VecCandEntry>;
 /// 捕获后原 `&mut` 局部仍可使用，且同一局部可被多个闭包捕获 → 与 env 中的 `&mut` 同时活（别名 FN；rustc 移动/
 /// 逐闭包借入后拒）。规则（保守）：① 同一具名 `&mut` 局部被第二个闭包捕获 → 拒；② 捕获后任何对该局部的使用
 /// （`*q` 写/读、`g(q)` 传参等；同块捕获前使用允许）→ 拒。字段/元素捕获（`w.r`/`sv.v[0]`）不在此规则。
-fn check_closure_mut_capture(f: &MirFn, types: &TypeTable, diags: &mut Vec<Diagnostic>) {
+fn check_closure_mut_capture(
+    f: &MirFn,
+    fns: &[MirFn],
+    types: &TypeTable,
+    diags: &mut Vec<Diagnostic>,
+) {
     let has_closure = f.blocks.iter().any(|b| {
         b.stmts.iter().any(|s| {
             matches!(
@@ -372,6 +379,72 @@ fn check_closure_mut_capture(f: &MirFn, types: &TypeTable, diags: &mut Vec<Diagn
     });
     if !has_closure {
         return;
+    }
+    // B9-R32（P36；D318 新 FP）：闭包 env 实际捕获是**按路径**的（Rust 2021 不相交捕获）。
+    // 这里为每个闭包聚合语句 `(bi,si)` 计算「env 字段 → (捕获源根, 闭包体字段前缀)」，
+    // 供捕获后使用检查按路径重叠判定（只拒与闭包实际读取字段重叠的使用；如闭包读 `sa.arr`，
+    // 之后移动不相交 `sa.w` → 允；写 `sa.arr` / 移动 `sa.w`（闭包读它）→ 仍拒）。
+    let mut closure_paths: ClosureCapturePaths = HashMap::new();
+    for (bi, block) in f.blocks.iter().enumerate() {
+        for (si, stmt) in block.stmts.iter().enumerate() {
+            let Statement::Assign {
+                value: Rvalue::Aggregate { ty, fields },
+                ..
+            } = stmt
+            else {
+                continue;
+            };
+            if !matches!(types.data(*ty), l_types::TyData::Closure { .. }) {
+                continue;
+            }
+            let Some(env_place) = fields.iter().rev().find_map(operand_place) else {
+                continue;
+            };
+            let Some(fid) = fields.iter().find_map(|op| match op {
+                Operand::Constant(l_mir::ConstValue::FnPtr(id)) => Some(*id),
+                _ => None,
+            }) else {
+                continue;
+            };
+            let Some(body) = fns.get(fid.0 as usize) else {
+                continue;
+            };
+            let mut env_fields: Option<&Vec<Operand>> = None;
+            for b2 in &f.blocks {
+                for s2 in &b2.stmts {
+                    if let Statement::Assign {
+                        place,
+                        value: Rvalue::Aggregate { fields: ef, .. },
+                    } = s2
+                    {
+                        if place.local.0 == env_place.local.0 && place.projections.is_empty() {
+                            env_fields = Some(ef);
+                        }
+                    }
+                }
+            }
+            let Some(ef) = env_fields else {
+                continue;
+            };
+            let body_paths = closure_capture_paths(body);
+            let mut out: Vec<(u32, Vec<String>)> = Vec::new();
+            for (i, op) in ef.iter().enumerate() {
+                let Some(src) = operand_place(op) else {
+                    continue;
+                };
+                let mut added = false;
+                for (ci, path) in &body_paths {
+                    if *ci == i {
+                        out.push((src.local.0, path.clone()));
+                        added = true;
+                    }
+                }
+                if !added {
+                    out.push((src.local.0, Vec::new()));
+                }
+            }
+            closure_paths.insert((bi, si), out);
+        }
     }
     // B7-R28：`&mut` 引用局部 → 根局部（`r = &mut z1`；传递 `r2 = &mut *r` → r → z1）
     let mut ref_root: HashMap<u32, u32> = HashMap::new();
@@ -607,6 +680,34 @@ fn check_closure_mut_capture(f: &MirFn, types: &TypeTable, diags: &mut Vec<Diagn
                 let (uses, _defs) = stmt_use_def(f, types, stmt);
                 if !uses.contains(q) {
                     continue;
+                }
+                // B9-R32：捕获源是含 `&mut` 的聚合（`sa`）时按闭包体实际捕获路径判定；
+                // 裸 `&mut` 引用局部（`r`）保持整根拒绝（env 复制 `&mut` 别名风险最高）。
+                if local_is_aggregate(f, types, *q) {
+                    let cap_paths: Vec<Vec<String>> = closure_paths
+                        .get(&(*cb, *cs))
+                        .map(|v| {
+                            v.iter()
+                                .filter(|(r, _)| r == q)
+                                .map(|(_, p)| p.clone())
+                                .collect()
+                        })
+                        .unwrap_or_default();
+                    let cap_paths = if cap_paths.is_empty() {
+                        vec![Vec::new()]
+                    } else {
+                        cap_paths
+                    };
+                    let mut use_paths = stmt_paths_for_root(f, stmt, *q);
+                    if use_paths.is_empty() {
+                        use_paths.push(Vec::new());
+                    }
+                    let conflict = use_paths
+                        .iter()
+                        .any(|p| cap_paths.iter().any(|c| paths_overlap(p, c)));
+                    if !conflict {
+                        continue;
+                    }
                 }
                 let txt = match stmt {
                     Statement::Assign { place, .. } => render_place(place, f),
@@ -4188,7 +4289,7 @@ fn check_fn(f: &MirFn, fns: &[MirFn], types: &TypeTable, diags: &mut Vec<Diagnos
         }
     }
     // B7-R15：闭包捕获具名 `&mut` 局部后原局部仍可用/可再次捕获 → 与 env 别名（独立于 facts，放在早退之前）。
-    check_closure_mut_capture(f, types, diags);
+    check_closure_mut_capture(f, fns, types, diags);
     // B9-R22（IR-83 残留）：含 `&mut` 聚合裸局部移出后源再用 → 拒（rustc E0382）。
     check_aggregate_move_uses(f, fns, types, diags);
     // B2-R7：**没有任何借用事实 → 借用检查不可能报任何诊断**（全部 BORROW-CONFLICT 都需 facts/state）。
@@ -6171,6 +6272,111 @@ fn agg_push_op(op: &Operand, out: &mut Vec<(u32, Vec<String>)>) {
 /// 返回 `(cap_idx, 字段前缀)` 列表；字段前缀 = 根后连续的 `Field` 名直到首个 Index/Deref；
 /// 整根使用（如 `return _1` / 传参）→ 空前缀（保守整根）。
 /// 闭包体未见某 cap 的读取 → 调用方按整根保守处理。
+/// B9-R32：place 的字段前缀（根后连续 Field，直到首个 Index/Deref；[] = 整根使用）。
+fn place_field_prefix(p: &Place) -> Vec<String> {
+    let mut path: Vec<String> = Vec::new();
+    for pr in &p.projections {
+        match pr {
+            Projection::Field { name, .. } => path.push(name.clone()),
+            _ => break,
+        }
+    }
+    path
+}
+
+/// B9-R32：两条字段路径是否重叠（空 = 整根；互为前缀）。
+fn paths_overlap(a: &[String], b: &[String]) -> bool {
+    a.is_empty() || b.is_empty() || a.starts_with(b) || b.starts_with(a)
+}
+
+/// B9-R32：语句中对 `root` 的所有使用路径（目标写 / 值读取 / 容器值 / 格式实参 / Drop / Asm）。
+/// 未覆盖的变体由调用方（`uses.contains(root)` 时）按整根保守处理。
+fn stmt_paths_for_root(f: &MirFn, stmt: &Statement, root: u32) -> Vec<Vec<String>> {
+    let mut out: Vec<Vec<String>> = Vec::new();
+    let add = |p: &Place, out: &mut Vec<Vec<String>>| {
+        if p.local.0 == root {
+            out.push(place_field_prefix(p));
+        }
+    };
+    let add_op = |op: &Operand, out: &mut Vec<Vec<String>>| {
+        if let Operand::Copy(p) | Operand::Move(p) = op {
+            add(p, out);
+        }
+    };
+    match stmt {
+        Statement::Assign { place, value } => {
+            add(place, &mut out);
+            match value {
+                Rvalue::Use(p) => add(p, &mut out),
+                Rvalue::Ref { place, .. }
+                | Rvalue::EnumPayload { place, .. }
+                | Rvalue::EnumTag { place, .. } => add(place, &mut out),
+                Rvalue::Aggregate { fields, .. } => {
+                    for op in fields {
+                        add_op(op, &mut out);
+                    }
+                }
+                Rvalue::Call { args, .. } => {
+                    for op in args {
+                        add_op(op, &mut out);
+                    }
+                }
+                Rvalue::Binary { lhs, rhs, .. } => {
+                    add_op(lhs, &mut out);
+                    add_op(rhs, &mut out);
+                }
+                Rvalue::Unary { operand, .. } | Rvalue::Cast { operand, .. } => {
+                    add_op(operand, &mut out);
+                }
+                Rvalue::Format { parts, .. }
+                | Rvalue::Print { parts, .. }
+                | Rvalue::Kprint { parts, .. } => {
+                    for part in parts {
+                        match part {
+                            FormatPart::Int { value, .. } | FormatPart::Float { value, .. } => {
+                                add_op(value, &mut out);
+                            }
+                            FormatPart::Bool(op) | FormatPart::Str(op) => add_op(op, &mut out),
+                            FormatPart::Lit { .. } => {}
+                        }
+                    }
+                }
+                Rvalue::FormatInto { buf, parts, .. } => {
+                    add_op(buf, &mut out);
+                    for part in parts {
+                        match part {
+                            FormatPart::Int { value, .. } | FormatPart::Float { value, .. } => {
+                                add_op(value, &mut out);
+                            }
+                            FormatPart::Bool(op) | FormatPart::Str(op) => add_op(op, &mut out),
+                            FormatPart::Lit { .. } => {}
+                        }
+                    }
+                }
+                Rvalue::VecPush { value: v, .. }
+                | Rvalue::VecSet { value: v, .. }
+                | Rvalue::VecInsert { value: v, .. }
+                | Rvalue::HashMapInsert { value: v, .. } => add_op(v, &mut out),
+                Rvalue::HashMapGetOrInsert { default, .. } => add_op(default, &mut out),
+                Rvalue::VecGet { vec, .. } => add(vec, &mut out),
+                _ => {}
+            }
+        }
+        Statement::Drop { place } => add(place, &mut out),
+        Statement::Asm { args, outputs, .. } => {
+            for (_, op) in args {
+                add_op(op, &mut out);
+            }
+            for (_, p) in outputs {
+                add(p, &mut out);
+            }
+        }
+        _ => {}
+    }
+    let _ = f;
+    out
+}
+
 fn closure_capture_paths(body: &MirFn) -> Vec<(usize, Vec<String>)> {
     let env_param = body.params.first().map(|l| l.0);
     let cap_field = |pr: &Projection| -> Option<usize> {

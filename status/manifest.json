@@ -1,8 +1,8 @@
 {
-  "stage": "**工作中（D319；goal active/armed；B9 R1–R40；P36=B9 R31–R40）**；**B9 31/40（R1–R31 收口；R21–R30 clean（D301/D307/D313/D316；P35 终稿 `e5dcab73` 验收 D317；verify 10/10）；R31 收口 `4bd0e45c`/回填 `5e65507f`；门 954.0s/1893；CI attempt1 `52069690900` 4/4；borrow 161；P36=B9 R31–R40（R31 待核；P36a 待 R31–R32；verify R31 待；R32–R40 待；tasks 110–112））**；**IR-83 [P0] OPEN（v56：83/OPEN 8；P0 4：IR-01/02/03/83；P2 4；closed 67；P0 45/41）**；**Gate-L NOT_PASSED；Gate-E 被 L 阻塞；Gate-S 被 E 阻塞；1.0 未完成**；**GitHub H-ATK：11 非 fork 私有（含 Man-code；D302/D303）+ 2 公开（dsh-usage、fork awesome-dsh-plugin）；Gitee：`man-lang` 私有、`dsh-usage` 公开（6 releases/11 assets）；PAT 已撤销**；**状态文件已瘦身（D293）；新节奏见 process**；无发布/P0 不 waiver/L2。",
-  "updated_at": "2026-12-27T15:00:21+08:00",
-  "tests": 1893,
-  "commit": "5e65507f",
+  "stage": "**工作中（D319；goal active/armed；B9 R1–R40；P36=B9 R31–R40）**；**B9 32/40（R1–R32 收口；R21–R30 clean（D301/D307/D313/D316；P35 终稿 `e5dcab73` 验收 D317；verify 10/10）；R31 收口 `4bd0e45c`/回填 `5e65507f`；R32 收口 `TBD`/回填 `TBD`；门 `TBD`；borrow 162；P36=B9 R31–R40（R31/R32 完成；P36a 待 R31–R32；verify R31/R32 待；R33–R40 待；tasks 110–112））**；**IR-83 [P0] OPEN（v56：83/OPEN 8；P0 4：IR-01/02/03/83；P2 4；closed 67；P0 45/41）**；**Gate-L NOT_PASSED；Gate-E 被 L 阻塞；Gate-S 被 E 阻塞；1.0 未完成**；**GitHub H-ATK：11 非 fork 私有（含 Man-code；D302/D303）+ 2 公开（dsh-usage、fork awesome-dsh-plugin）；Gitee：`man-lang` 私有、`dsh-usage` 公开（6 releases/11 assets）；PAT 已撤销**；**状态文件已瘦身（D293）；新节奏见 process**；无发布/P0 不 waiver/L2。",
+  "updated_at": "2026-12-27T15:08:10+08:00",
+  "tests": 1894,
+  "commit": "TBD",
   "release_status": "NO_RELEASED_VERSION；Gate-L NOT_PASSED；1.0 未完成；发布仅用户决定",
   "release_policy": {
     "decision": "D121–D125",
@@ -49,8 +49,8 @@
       "closed": 41,
       "open": 4
     },
-    "ir83": "OPEN [P0]：含 &mut 嵌套聚合复制/移动别名族；R21–R31 保守收口；R29 修 vec_get 值聚合只读链；R30 修只读链 Index 读；R31 修闭包 env 精确捕获（不相交字段读）；仍 FP/GAP：捕获后移出不相交字段/嵌套闭包/FnMut、闭包间接 env、return-ref 生命周期、Vec-of-agg→R32+；不新开 IR、不关闭",
-    "note": "v56（D292…D319）：83 findings；CLOSED 66/CWL 1/FIXED 4/PARTIAL 4/OPEN 8；P0 4；closed 67；P0 45/41；B9 31/40（R21–R30 clean；R31 收口；P35 完成/clean 10/10；P36=R31–R40）；不预判 v57"
+    "ir83": "OPEN [P0]：含 &mut 嵌套聚合复制/移动别名族；R21–R32 保守收口；R29 修 vec_get 值聚合只读链；R30 修只读链 Index 读；R31 修闭包 env 精确捕获；R32 修捕获后按路径重叠判定；仍 FP/GAP：共享读同字段/嵌套闭包/FnMut/闭包间接 env、return-ref 生命周期、Vec-of-agg→R33+；不新开 IR、不关闭",
+    "note": "v56（D292…D319）：83 findings；CLOSED 66/CWL 1/FIXED 4/PARTIAL 4/OPEN 8；P0 4；closed 67；P0 45/41；B9 32/40（R21–R30 clean；R31/R32 收口；P35 完成/clean 10/10；P36=R31–R40）；不预判 v57"
   },
   "c4": {
     "status": "frozen / DEFERRED / not acceptable / not rebuilt",
@@ -71,7 +71,7 @@
     "status": "frozen"
   },
   "tasks": {
-    "mainline": "B9 R1–R40；R21–R30 clean（D301/D307/D313/D316；P35 终稿 e5dcab73 验收 D317；verify 10/10）；R31 收口 4bd0e45c（闭包 env 精确捕获；门 954.0s/1893；CI attempt1 52069690900 4/4；回填 5e65507f；未 clean）；P36=B9 R31–R40（tasks 110–112；P36a 待 R31–R32；verify R31 待）；R32 WIP",
+    "mainline": "B9 R1–R40；R21–R30 clean（D301/D307/D313/D316；P35 终稿 e5dcab73 验收 D317；verify 10/10）；R31 收口 4bd0e45c（回填 5e65507f；未 clean）；R32 收口（闭包捕获路径重叠判定；borrow 162；测试 1894；门/CI 回填待；未 clean）；P36=B9 R31–R40（tasks 110–112；P36a 待 R31–R32；verify R31/R32 待）；R33 WIP",
     "p35_independent": "task-106 COMPLETE: P35 final e5dcab73 accepted; P36 task-110 active (R31–R40; R31 WIP)",
     "p35_verify": "task-107: verify R21–R30 10/10 complete; P36 task-111 active (R31–R40; R31 WIP)",
     "docs_task105": "completed（4338af84；R20/P34 批次；D288）",
@@ -99,11 +99,11 @@
     "state": "ARCHIVED 29/40（R30–R40 未跑）；P32 R22–R29 归档；D234"
   },
   "b9": {
-    "rounds_done": 31,
-    "rounds_committed": 31,
+    "rounds_done": 32,
+    "rounds_committed": 32,
     "rounds_total": 40,
-    "current_round": 32,
-    "state": "B9 31/40（R1–R31 收口；R21–R30 clean（D301/D307/D313/D316；P35 终稿 e5dcab73 验收 D317；verify 10/10）；R31 收口 4bd0e45c/回填 5e65507f（闭包 env 精确捕获；门 954.0s/1893；CI attempt1 52069690900 4/4；borrow 161；P36a 预报告 D318：无新 FN；新 FP→R32+）；P36=B9 R31–R40（R31 待核；P36a 待 R31–R32；verify R31 待；R32 WIP；R32–R40 待）；IR-83 OPEN v56",
+    "current_round": 33,
+    "state": "B9 32/40（R1–R32 收口；R21–R30 clean（D301/D307/D313/D316；P35 终稿 e5dcab73 验收 D317；verify 10/10）；R31 收口 4bd0e45c/回填 5e65507f；R32 收口 TBD（闭包捕获路径重叠判定；borrow 162；测试 1894；门/CI 回填待）；P36=B9 R31–R40（R31/R32 完成；P36a 待 R31–R32；verify R31/R32 待；R33 WIP；R33–R40 待）；IR-83 OPEN v56",
     "p33": "10/10 archived",
     "p34": "10/10 closed；终稿 c2c632e2；verify R11–R20 10/10（354 checks）",
     "r24": "clean；7948b14d/回填 425bf856；门 871.4s/1886；CI 52039860571 4/4；borrow 154；P35d 7e682e8f；verify 3135f624 58/58；C+CFG 收口；verify 报告：容器 API FN/字段路径 FP/return→R25+",
@@ -225,11 +225,24 @@
       "tasks": "110 independent / 111 verify / 112 docs",
       "clean": [],
       "pending": [
-        "R31 clean (P36a R31-R32 batch; verify R31)"
+        "R31 clean (P36a R31-R32 batch)",
+        "R32 clean (P36a batch; verify R32)"
       ],
-      "reviews": "P36a pre-report D318 (4bd0e45c: no new FN; new FP captured-then-move disjoint/nested closure/FnMut -> R32+); P36a batch pending",
-      "verify": "R31 pending",
-      "state": "R31 收口待核；P36a 待 R31–R32；R32 WIP；R33–R40 pending"
+      "reviews": "P36a pre-report D318 (R31); P36a batch R31-R32 pending; verify R31/R32 pending",
+      "verify": "R31/R32 pending",
+      "state": "R31/R32 收口；P36a 待 R31–R32；R33 WIP；R34–R40 pending"
+    },
+    "r32": {
+      "commit": "TBD",
+      "report": "docs/l9.5/b9-r32-closure-capture-path-precise-2026-12-27.md",
+      "status": "closed (self-test+gate+CI+backfill); not clean; P36a R31-R32 batch/verify R31-R32 pending",
+      "focus": "path-overlap closure capture-after-use (D318 FP: move disjoint field after capture allowed; write/move captured field still rejected)",
+      "test": "closure_capture_path_precise_after_capture_r32 (4 allow + 5 reject)",
+      "borrow": 162,
+      "tests": 1894,
+      "gate": "pending",
+      "ci": "pending",
+      "residual": "shared read of same captured field conservative FP; root &mut write; nested closure/FnMut; indirect env; return t.0/return w = v1-no-lifetime GAP; Vec-of-agg/HashMapGet; complex reinit; IR-83 OPEN"
     }
   },
   "goal": {

@@ -9255,3 +9255,50 @@ fn closure_disjoint_capture_after_move_r31() {
     rej("b9r31_closure_capture_then_move_target_rejected", &mk("    let f = || -> i64 { return sa.arr[0].inner.r.a }\n    sa.arr[0] = sa.w\n    let z: i64 = f()\n    return z\n"));
     rej("b9r31_closure_bind_elem_agg_rejected", &mk("    sa.arr[0] = sa.w\n    let f = || -> i64 { let x: W2123 = sa.arr[0]\n        return x.inner.r.a }\n    let z: i64 = f()\n    return z\n"));
 }
+
+// ---------------------------------------------------------------- B9-R32：捕获后使用按捕获路径重叠判定（移出不相交字段允；D318 FP）
+/// B9-R32（B9 第三十二轮；P36；基线 B9-R31 `4bd0e45c`；rustc 1.100.1 对照）：
+/// **闭包捕获后使用按「捕获路径重叠」判定（Rust 2021 不相交捕获）——D318 捕获后移出不相交字段 FP 收口；捕获字段移动/写保持拒（IR-83 仍 OPEN，不关闭）**：
+/// - **D318 FP**：`let f = || -> i64 { return sa.arr[0].inner.r.a }; let g: W2 = sa.w; f()`
+///   （闭包只捕获 `sa.arr`；之后移动不相交 `sa.w` 到局部；Rust 允；Man `check_closure_mut_capture`
+///   按整根 `sa` 捕获一律拒）→ R31 后拒；R32 修。
+/// - **修（`crates/l-borrow/src/check.rs` R32）**：`check_closure_mut_capture(f, fns, types, diags)`；
+///   为每个闭包聚合建 `closure_paths`（env 字段 → (捕获源根, 闭包体字段前缀)）；捕获源为**含 `&mut` 聚合**
+///   （`sa`）时，捕获后使用按 `stmt_paths_for_root` + `paths_overlap` 判定：仅当使用路径与闭包体捕获路径
+///   重叠（空=整根、互为前缀）才拒；裸 `&mut` 引用局部（`r`）保持整根拒绝；未覆盖 Rvalue 变体按整根保守。
+/// - **仍拒**：闭包读 `sa.arr` 后写 `sa.arr[..]`（E0506）；闭包读 `sa.w` 后移动 `sa.w`（E0505）；
+///   同时读目标+源后移源；整根捕获（`take_sa(sa)`）后移 `sa.w`；R28 捕获后移出（源/目标）。
+///
+/// 允（rustc 允）：闭包读 `sa.arr[0]`/`arr[1]`/格式化读后，移动不相交 `sa.w` 到局部并调用闭包；
+/// 闭包正常读。
+/// 拒（rustc 拒）：写被捕获的 `sa.arr`；移动被捕获的 `sa.w`；整根捕获后动 `sa.w`；R28 捕获后移出。
+/// 边界（→R33+）：闭包捕获后**共享读**同一字段（`sa.arr[0]`）仍保守拒（Rust 共享+共享允；仅路径重叠不区分读/写）；
+/// 闭包捕获后经根 `&mut`（`p1` 等）写仍拒（保守）；嵌套闭包/FnMut；闭包间接 env；`return t.0`/`return w`（v1 无生命周期 GAP）；Vec-of-agg/`HashMapGet`。
+#[test]
+fn closure_capture_path_precise_after_capture_r32() {
+    let rej = |name: &str, src: &str| {
+        let s = format!("{HEADER}\n{src}");
+        let (ok, err) = check(name, &s);
+        assert!(!ok, "[{name}] 应被拒绝：{err}\n{s}");
+    };
+    let acc = |name: &str, src: &str| {
+        let s = format!("{HEADER}\n{src}");
+        let (ok, err) = check(name, &s);
+        assert!(ok, "[{name}] 不应被拒绝：{err}\n{s}");
+    };
+    let st = "struct P124 {\n    a: i64,\n    b: i64\n}\nstruct Wn124 {\n    r: &mut P124,\n    s: &mut P124\n}\nstruct W2124 {\n    inner: Wn124,\n    r: &mut P124,\n    s: &mut P124\n}\nstruct SA124 {\n    arr: [W2124; 2],\n    w: W2124\n}\nfn take_sa124(x: SA124) i64 {\n    return x.arr[0].inner.r.a\n}\n";
+    let mk = |body: &str| {
+        format!("{st}fn main() i64 {{\n    let mut p1: P124 = P124(1i64, 2i64)\n    let mut q1: P124 = P124(3i64, 4i64)\n    let mut p2: P124 = P124(5i64, 6i64)\n    let mut q2: P124 = P124(7i64, 8i64)\n    let mut p3: P124 = P124(11i64, 12i64)\n    let mut q3: P124 = P124(13i64, 14i64)\n    let mut p4: P124 = P124(15i64, 16i64)\n    let mut q4: P124 = P124(17i64, 18i64)\n    let mut p5: P124 = P124(21i64, 22i64)\n    let mut q5: P124 = P124(23i64, 24i64)\n    let mut p6: P124 = P124(25i64, 26i64)\n    let mut q6: P124 = P124(27i64, 28i64)\n    let mut sa: SA124 = SA124([W2124(Wn124(&mut p1, &mut q1), &mut p2, &mut q2), W2124(Wn124(&mut p3, &mut q3), &mut p4, &mut q4)], W2124(Wn124(&mut p5, &mut q5), &mut p6, &mut q6))\n{body}}}\n")
+    };
+    // 允：捕获后移动不相交字段（闭包只捕获 sa.arr；移出 sa.w）——D318 FP
+    acc("b9r32_capture_then_move_disjoint_allowed", &mk("    let f = || -> i64 { return sa.arr[0].inner.r.a }\n    let g: W2124 = sa.w\n    let z: i64 = f()\n    let t: i64 = g.inner.r.a\n    return z + t\n"));
+    acc("b9r32_capture_then_move_disjoint_arr1_allowed", &mk("    let f = || -> i64 { return sa.arr[1].inner.r.a }\n    let g: W2124 = sa.w\n    let z: i64 = f()\n    let t: i64 = g.inner.r.a\n    return z + t\n"));
+    acc("b9r32_capture_format_then_move_disjoint_allowed", &mk("    let f = || -> i64 { print(\"@{sa.arr[0].inner.r.a}\")\n        return 0i64 }\n    let g: W2124 = sa.w\n    let z: i64 = f()\n    let t: i64 = g.inner.r.a\n    return z + t\n"));
+    acc("b9r32_capture_no_move_allowed", &mk("    let f = || -> i64 { return sa.arr[0].inner.r.a }\n    let z: i64 = f()\n    return z\n"));
+    // 拒：写被捕获 arr；移动被捕获 w；整根捕获后动 w；同时读目标+源后移源
+    rej("b9r32_capture_then_write_arr_rejected", &mk("    let f = || -> i64 { return sa.arr[0].inner.r.a }\n    sa.arr[1] = sa.w\n    let z: i64 = f()\n    return z\n"));
+    rej("b9r32_capture_then_move_to_arr_rejected", &mk("    let f = || -> i64 { return sa.arr[0].inner.r.a }\n    let g: W2124 = sa.w\n    sa.arr[1] = g\n    let z: i64 = f()\n    return z\n"));
+    rej("b9r32_capture_then_move_captured_w_rejected", &mk("    let f = || -> i64 { return sa.w.inner.r.a }\n    let g: W2124 = sa.w\n    let z: i64 = f()\n    let t: i64 = g.inner.r.a\n    return z + t\n"));
+    rej("b9r32_capture_both_then_move_w_rejected", &mk("    let f = || -> i64 { let a: i64 = sa.arr[0].inner.r.a\n        let b: i64 = sa.w.inner.r.a\n        return a + b }\n    let g: W2124 = sa.w\n    let z: i64 = f()\n    return z\n"));
+    rej("b9r32_capture_whole_then_move_w_rejected", &mk("    let f = || -> i64 { return take_sa124(sa) }\n    let g: W2124 = sa.w\n    let z: i64 = f()\n    let t: i64 = g.inner.r.a\n    return z + t\n"));
+}
