@@ -797,3 +797,5 @@
 - 0/3；GL-05/06/07 未关闭；Gate-L NOT_PASSED；1.0 未完成；不代签/不关 IR/不发布/P0 不 waiver/L2；不预判 v57。
 ### task-136 交付后暂停（用户 19:51）：GL-07 关闭就绪复审已交（可进入 Lead/verify 签核；有条件/范围限定；R-04 BI 闭环；生成化仅 BI）；待续：task-135 verify、task-134 矩阵 A57 行、post-R-04 CI、Lead 关闭口径/签核、外部审计、GL-05/06、B10 R22 跑完后停；恢复等用户/Lead
 - 0/3；GL-05/06/07 未关闭；Gate-L NOT_PASSED；1.0 未完成；IR-83 OPEN；无付费；不发布/P0 不 waiver/L2；不预判 v57。
+### task-139 交付：GL-07 可进入 Lead 关闭签核（F1 限定；前置均满足；无新增阻塞）；当前 0/3；待 Lead/verify 签核并更新 closure record（O-a B10 文字顺手修）；外部审计待（Gate-L）；GL-05/06 0/3；B10 24/40 R25 store void 非 B9；IR-83 OPEN；v56
+- 不代签/不关闭/不发布/P0 不 waiver/L2；不预判 v57；无付费。
