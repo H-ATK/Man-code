@@ -1125,3 +1125,8 @@
 - **收口**：`vec_get` 值聚合（W2/Wn/元组；使用/忽略/实参/格式化）拒（E0507）；Format 字段读（移出后）拒（E0382）；目标/兄弟/重初始化/分支互斥/纯调用移出允；`&mut *vec_get` 重借用允；29 例与 Rust 一致；无新 FN。
 - **保守 FP（→R28+）**：`vec_get(vv,0).inner.r.a` 读/格式化读拒（Rust 允；R26 已有，R27 有意保守）；`return t.0`/`return w` GAP；VecExtend/嵌套/`HashMapGet`/复杂重初始化/闭包 env ack。
 - **状态**：v56 83/OPEN 8（P0 4：IR-01/02/03/83；P2 4；closed 67；P0 45/41）；B9 27/40；R27 未 clean/verify 待；R28 WIP 未碰；R29–R40 待；不预判 v57；C+4 冻结/D178；C+5=A；D193–D303；教程 v0.3.2；verify task-100/101（R27 待）；docs task-105 完成/task-108；R20 HOLD；无发布/P0/L2；task-106 in_progress。
+### P35h 更新（B9-R28 WIP 保守部分收口通过；IR-83 [P0] 仍 OPEN；`vec_extend` 聚合切片收口；闭包整根 env FP（目标+兄弟+arg-move）；`vec_extend` 值传递保守拒；无新 FN；**R28 未 clean/CI/回填待**；B9 27/40；R29 未起；v56）
+- **B9-R28 复核（截至 12:13）**：`f0c8a803` WIP（`check.rs`：`VecExtend` 值聚合拒；测试 1890；borrow 158；门已完；报告 §6/CI/回填 ⏳）；R27 gate 11/R26 20/R25 20/R24 12/R23 13/R22 10/R21 13/R20 19/R19 12 0 diff；R28 gate 10=4+6；b9r28-probe 2 变化；27+ 例与 Rust 一致。
+- **收口**：`vec_extend` 聚合切片（字段/local/Vec 引用）拒；标量/临时标量允；`Vec<&mut i64>` 既有拒；闭包源/捕获/arg-move 后读拒；无新 FN。
+- **FP/边界（→R29+）**：闭包整根 env——目标+兄弟+arg-move 后读拒（Rust 2021 允）；`vec_extend(v1,v2)` 值传递保守拒；`return t.0`/`return w` GAP；Vec-of-agg/`HashMapGet`/复杂重初始化/闭包 env ack。
+- **状态**：v56 83/OPEN 8（P0 4：IR-01/02/03/83；P2 4；closed 67；P0 45/41）；B9 27/40；**R28 未 clean（CI/回填待）**；verify R27/R28 待；R29 未起；R30–R40 待；不预判 v57；C+4 冻结/D178；C+5=A；D193–D305；教程 v0.3.2；verify task-100/101（R27/R28 待）；docs task-105/108 完成/task-109；R20 HOLD；无发布/P0/L2；task-106 in_progress。

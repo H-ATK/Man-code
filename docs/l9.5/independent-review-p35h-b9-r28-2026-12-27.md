@@ -1,0 +1,38 @@
+# 独立评审 P35h：B9-R28 复核——**保守部分收口通过（IR-83 [P0] 仍 OPEN；不关闭）**；**`vec_extend` 聚合切片复制出（E0507/E0508）收口**；**闭包整根 env FP（目标+兄弟/arg-move 后读）**；**`vec_extend` 值传递（Vec）保守拒**；无新 FN；**R28 未 clean（门已完；CI/回填待，主线路 §6 ⏳ 至 12:13）**；verify R27/R28 待；B9 27/40；R29 未起；v56（不预判 v57）（2026-12-27 11:4x–12:1x；D293–D305）
+
+> 角色：独立评审 AI `independent-review`（task-106；P35 = B9 R21–R30；L2 只读；只写 `docs/l9.5/independent-review-*`）。触发：B9-R28 `f0c8a803` WIP 提交（11:31:48；`vec_extend` 聚合切片拒 + 闭包边界；门已跑完 [主线路报告 §6 仍 ⏳]；CI/回填待；R28 未 clean；P35h 预报告 `39c9800f`；R29 未起）；**IR-83 [P0] OPEN（v56：83/OPEN 8；P0 4：IR-01/02/03/83；P2 4；closed 67；P0 45/41）**；按 D293 同族残留/FP 直接写 IR-83/台账、不新开 IR、不关闭；不预判 v57；不碰 WIP/锁；不代签/不发布/P0 不 waiver/L2。
+> **结论（P35h；IR-83 保持 OPEN）**：
+> - **B9-R28 保守部分收口通过**：`f0c8a803`（`l-borrow/src/check.rs`：`VecExtend` 值聚合元素 `is_agg_val` 拒；`lanc/tests/borrow_soundness.rs`；测试 1890；borrow 158）：**`vec_extend` 聚合切片拒**（`vec_extend(v1, &sa.arr)`、`&sw.arr`、本地 `[Wn;2]`、`&v2`（Vec<W2>）R27 0→R28 1；`&sa.arr` 忽略亦拒；Rust 语义：非 Copy 切片不可 `extend_from_slice`/复制 `&mut` 会别名）；标量 `&si.a`/`&[i64;2]`/`&[1,2]` 保持允；`vec_extend(v1, v2)`（Vec 值）保持拒；`Vec<&mut i64>` 既有拒保持。**闭包边界与报告一致**：正常读/其他根允；移出后源读、先捕获后移出、arg-move 后源读拒（Rust E0382/E0505 一致）。R27 gate 11/R26 20/R25 20/R24 12/R23 13/R22 10/R21 13/R20 19/R19 12 探针 0 diff；R28 gate 10=4 允+6 拒（4 变化 0→1）；b9r28-probe 12（2 变化）；我的 27+ 例探针与 Rust 对照一致；borrow 158/158；R-12 11/11。
+> - **无新残留 FN（P35h 探测）**：`vec_extend` 字段/本地数组/Vec 引用拒、标量/临时标量允、闭包源/捕获拒均与 Rust/语义一致；未发现 R28 新 FN。
+> - **FP/保守边界（→R29+）**：
+>   - **闭包整根 env FP（报告列目标；本批扩展）**：`sa.arr[0]=sa.w` 后闭包读**目标** `sa.arr[0].inner.r.a` **及兄弟** `sa.arr[1].inner.r.a`、`arg-move` 后读 `sa.arr[1]` R28 均拒（Rust 2021 不相交捕获允）——Man env 复制整根聚合，同属保守 FP 类；`closure_other_root_ok` 允。
+>   - **`vec_extend(v1, v2)` 值传递保守拒**：Rust `v1.extend(v2)`（移动元素）允（无关闭问题），Man R27/R28 均拒（`vec_extend` 复制语义，避免别名）——保守边界，R27 已有。
+>   - `return t.0`/`return w` 返回引用 GAP；Vec-of-agg 嵌套/`HashMapGet`/复杂重初始化/闭包 env 其余按报告 §4 ack。
+> - **状态（诚实）**：**v56 保持**：83 发现；CLOSED_BY_REVIEW 66；CWL 1；FIXED 4；PARTIAL 4；**OPEN 8（P0 4：IR-01/02/03/83；P2 4：IR-28/29/35/38；P1 0）**；closed 67；P0 45/41 闭；**B9 27/40**（R28 WIP；未收口）；**R28 未 clean（门已完；CI/回填待；主线路 §6 ⏳ 至 12:13）**；verify R27/R28 待；R29 未起；B8 归档 29/40；B7 归档 29/40；不预判 v57；C+4 冻结/D178；C+5=A；D193–D305 仅记录；教程 v0.3.2；verify task-100/101（R27/R28 待）；docs task-105/108 完成/task-109；R20 HOLD；无发布/P0 不 waiver/L2；Gate-L NOT PASSED；1.0 未完成；task-106 in_progress。
+
+## 1. 复核证据（R28；截至 12:13）
+
+| 项 | 结果 |
+|---|---|
+| 范围 | `f0c8a803`：`check.rs`（`VecExtend` 聚合元素拒）+ `borrow_soundness.rs`（新 `aggregate_vec_extend_slice_and_closure_r28` 4 允+6 拒）；测试 1890；borrow 158；报告 §6 门/CI/回填 ⏳；P35h 预报告 `39c9800f` |
+| 门/CI/回填 | 门进程 11:31:50–11:46:00 已结束（主线路 §6 未回填；不写未证实数字）；**CI/回填待**；R28 未 clean |
+| 测试/borrow | 1890（报告 §5）；borrow 158/158（我复跑 41.00s）；`checks` 406；R-12 11/11（我复跑）；evidence 报告称 1894/6/1888/1890 |
+| 探针 | R27 gate 11/R26 20/R25 20/R24 12/R23 13/R22 10/R21 13/R20 19/R19 12 0 diff；R28 gate 10=4 允+6 拒；b9r28-probe 12（2 变化）；我的 vec_extend/闭包 27+ 例与 Rust 对照一致 |
+| Rust 对照 | `vec_extend` 聚合切片：`extend_from_slice` 对非 Copy 不适用（E0599）/复制 `&mut` 别名；标量 extend 允；`v1.extend(v2)` 允（移动）；闭包源后移 E0382、先捕获后移 E0505、目标/兄弟/其他根允（2021 不相交） |
+
+## 2. 行为明细（P35h）
+
+- **收口（R27→R28）**：`vec_extend` 字段数组（W2/Wn）/本地数组（Wn）/Vec 引用 → 拒；源不用亦拒；标量字段/本地/临时数组 → 允；`vec_extend(v1,v2)` 保持拒；闭包正常/其他根允；源/捕获/arg-move 后读拒。
+- **FP/边界**：闭包整根 env（目标+兄弟+arg-move 后读；Rust 2021 允）；`vec_extend` 值传递拒（Rust `extend` 允）；返回引用 GAP；报告 §4 ack。
+- **R28 未收口**：门已结束、CI/回填未回填（主线路 §6 ⏳）；R28 未 clean；verify R27/R28 未出；R29 未起；不代填/不猜数字。
+
+## 3. 判定 / 状态 / 待办
+
+- **B9-R28 保守部分收口通过（截至 12:13）**；**IR-83 保持 OPEN [P0]（不关闭；不新开 IR）**；`vec_extend` 聚合切片收口；闭包边界与报告一致；无新 FN；FP（闭包整根 env：目标+兄弟+arg-move；`vec_extend` 值传递保守拒）/GAP/ack → R29+；**R28 未 clean（CI/回填待）**；verify R27/R28 待；R29 未起。
+- v56：83 发现；OPEN 8（P0 4：IR-01/02/03/83；P2 4；P1 0）；closed 67；P0 45/41；B9 27/40；R28 未 clean；R29 未起；B8 归档 29/40；B7 归档 29/40；不预判 v57；C+4 冻结/D178；C+5=A；D193–D305 仅记录；教程 v0.3.2；verify task-100/101（R27/R28 待）；docs task-105/108 完成/task-109；R20 HOLD；无发布/P0 不 waiver/L2；Gate-L NOT PASSED；1.0 未完成；task-106 in_progress。
+- **待办**：R28 CI/回填到齐后补 2A（门/CI 精确数字、clean 与否）；verify R27/R28 到齐后交叉；R29 收口后 P35i（闭包整根 env FP、`vec_extend` 值传递、返回引用 GAP、HashMap 字段来源、Vec-of-agg、路径敏感、门/CI/回填、R-12/回归）；P35 终稿；不预判 v57；WIP/锁不碰。
+
+## 4. 签署与限制
+
+- 本意见为独立评审 L2 只读复核（P35h；task-106）：B9-R28 保守部分收口通过（截至 12:13）；**IR-83 保持 OPEN [P0]**；`vec_extend` 聚合切片收口；无新 FN；闭包整根 env FP（目标+兄弟+arg-move 后读）、`vec_extend` 值传递保守拒、返回引用 GAP、报告 §4 ack → R29+；**R28 未 clean（CI/回填待）**；verify R27/R28 待；v56 83/OPEN 8；B9 27/40；R29 未起；不预判 v57；C+4 冻结/D178；C+5=A；D193–D305 仅记录；设计 26/27 不在本任务；教程 v0.3.2；verify task-100/101/task-89 不代签；docs task-105/108/task-109；R20 HOLD；无发布/P0 不 waiver/L2；Gate-L NOT PASSED；1.0 未完成；不代签 C+4 验收/发布或关闭 IR-01/02/03/83/28/29/35/38。
+- 仅写 `docs/l9.5/independent-review-*`；未改被审/其他线/status/HANDOFF/19/AGENTS/F-04/C+3/C+2/C+4/B9 WIP/docs WIP；未抢锁；未跑全量门/QEMU/VM（临时构建按 task 授权；独立 worktree/`%TEMP%`；CI 因 D302 私仓匿名不可读，未查）；R29/WIP/锁未触碰；不代签/不发布/P0 不 waiver/L2。

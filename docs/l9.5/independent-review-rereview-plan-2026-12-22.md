@@ -745,3 +745,5 @@
 - verify R25–R26 批次已核（R25 60/60、R26 60/60；一致；HashMap 未验证）；R25/R26 未 clean；R27 WIP 未碰；P35g 待 R27 收口；v56 不变；不预判 v57；无发布/P0/L2；task-106 in_progress。
 ### P35g 更新（R27 保守部分通过；IR-83 OPEN；无新 FN；保守 FP/ack→R28+；R27 未 clean；R28 WIP→P35h）
 - R27 复核（P35g）：vec_get 值聚合+Format 字段读收口；无新 FN；保守 FP vec_get 字段读→R28+；IR-83 不关闭；R27 未 clean/verify 待；R28 WIP 未碰；v56 不变；不预判 v57；无发布/P0/L2；task-106 in_progress。
+### P35h 更新（R28 WIP；vec_extend 收口；闭包 FP/值传递保守；R28 未 clean；R29 未起→P35i；v56）
+- R28 复核（P35h，截至 12:13）：vec_extend 聚合切片收口；闭包整根 env FP 扩展（目标+兄弟+arg-move）；R28 未 clean（CI/回填待）；verify R27/R28 待；R29 未起；v56 不变；不预判 v57；无发布/P0/L2；task-106 in_progress。

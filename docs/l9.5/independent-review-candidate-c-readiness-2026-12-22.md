@@ -800,3 +800,5 @@
 - verify R25–R26 已核（R25 60/60、R26 60/60；R21 4 FP+a/b/c+裸局部+A–E+R21 ① 收口；无新 FN；HashMap 字段来源未验证）；R25/R26 未 clean；R27 WIP；v56 83/OPEN 8；B9 26/40；不预判 v57。
 ### P35g 更新（R27 保守部分通过；IR-83 OPEN；vec_get/Format 收口；无新 FN；保守 FP；B9 27/40；R28 WIP；v56）
 - B9-R27 复核：vec_get 值聚合 + Format 字段读收口；无新 FN；保守 FP vec_get(vv,0).inner.r.a 读；返回引用 GAP/VecExtend/嵌套/HashMapGet 等 ack；R27 未 clean/verify 待；IR-83 不关闭；R28 WIP 未碰；v56 83/OPEN 8；B9 27/40；不预判 v57；无发布/P0/L2。
+### P35h 更新（R28 WIP 保守部分通过；IR-83 OPEN；vec_extend 收口；闭包整根 env FP；R28 未 clean/CI/回填待；B9 27/40；R29 未起；v56）
+- B9-R28 WIP 复核：vec_extend 聚合切片收口；闭包目标+兄弟+arg-move 读 FP；vec_extend 值传递保守拒；无新 FN；R28 未 clean（门已完；CI/回填待）；verify R27/R28 待；IR-83 不关闭；R29 未起；v56 83/OPEN 8；B9 27/40；不预判 v57；无发布/P0/L2。
