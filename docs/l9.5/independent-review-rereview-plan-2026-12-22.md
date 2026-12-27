@@ -751,3 +751,5 @@
 - D306：R28 未 clean 根因=CI linux-full 磁盘满（非代码回归）；R27 verify 先做；R28 verify 待 CI 修复；R29 未起；v56 不变；不预判 v57；无发布/P0/L2；task-106 in_progress。
 ### P35g 2A / verify R27：R27 已验证；R28 待 CI；R29 未起→P35i；v56
 - verify R27 已核（56/56，与 P35g 一致）；R28 未 clean（CI 磁盘满；fix `2f97fb82`）；verify R28 待 CI；R29 未起；v56 不变；不预判 v57；无发布/P0/L2；task-106 in_progress。
+### P35h 2A / R28 §6+D308：门 929.2s/1890；CI 4/4（`41b8d0ff`）；R28 回填/verify 待；R29 未起→P35i；v56
+- R28 门/CI 齐（清盘修复）；R28 回填/verify 待；R29 未起；P35 终稿待 R29–R30；v56 不变；不预判 v57；无发布/P0/L2；task-106 in_progress。

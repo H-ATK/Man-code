@@ -39,6 +39,7 @@
 - **P35h 结论不变**：R28 代码层保守部分复核通过（`vec_extend` 聚合切片收口；闭包边界一致；无新 FN；FP/边界→R29+）；**R28 clean 待 CI 修复 + 回填**；verify **R27 可先做**（门 895.4s/1889、CI `52048421279`、回填 `e91b498e`、P35g `24efdd55` 齐）；**R28 verify 待 CI 修复**；私仓后 CI API 需认证（不得伪造/写通过）。
 - **v56 保持**；B9 27/40；R28 未 clean；R29 未起；不预判 v57；IR-83 OPEN；task-106 in_progress。
 - **后续（12:2x）**：mainline 已提交清盘修复 `2f97fb82`（`fix(ci)`：释放 .NET/Android/GHC/Boost/apt 缓存；LLVM 解压后删 2.0GB 归档；QEMU 后清 apt；`df -h`）；CI 重跑 12:20 仍 in_progress；**verify R27 已完成**（`da260a35`；28 探针 56/56；Rust 28=10+18；与 P35g 一致）；**R28 仍待 CI success+回填后 verify R28**；R29 未起；不伪造通过。
+- **门/CI 回填（12:3x；R28 §6；D308）**：**门尝试1 `11:31:44–11:47:17`（929.2s；1890 passed/0 failed/6 ignored/146 行；QEMU 8/8；contract-all warn=1；HEAD `f0c8a803`；门期间无新提交）PASS**；**CI 清盘修复后成功 head `41b8d0ff`（含 `f0c8a803` R28 代码 + `2f97fb82` ci.yml 清盘 + docs）run `52055687562` = success 4/4**（linux-full 绿、windows/ubuntu/arm 绿；D308）；`2f97fb82` 自身 run `52055653146` linux-full 绿；**失败记录保留**：`f0c8a803` run `52051057658` attempt1（windows DAP 偶发 + linux-full 磁盘满/LLVM 下载）、attempt2（linux-full 卡 LLVM）、attempt3（`No space left on device`；D306 根因=私有 runner 磁盘）；修复 `2f97fb82`（释放缓存/删 LLVM 归档/QEMU 后清 apt/`df -h`）→ 解除（保持私有）；**R28 收口/回填待（§6 回填 `TBD`；R29 12:35 未起；verify R28 待）**；不伪造通过。
 
 ## 4. 签署与限制
 

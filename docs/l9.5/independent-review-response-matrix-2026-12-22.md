@@ -1137,3 +1137,6 @@
 ### P35g 2A / verify R27：28 探针 56/56；Rust 10+18；vec_get+Format 收口；合法 8；FP vec_get 字段读；回归全 0 diff；R27 未 clean；R28 未 clean（CI 磁盘满；fix `2f97fb82`；重跑中）；R29 未起；v56
 - verify R27（`da260a35`）：与 P35g 一致；28 探针 56/56；vec_get 4+Format 2 收口；合法 8；FP vec_get(vv,0).inner.r.a；保持拒 4；R21–R26 9；回归全 0 diff；R-12 11/11；borrow 157；real_bench 通过。
 - R27 未 clean；R28 未 clean（D306 CI linux-full 磁盘满；清盘修复 `2f97fb82`；CI 重跑 in_progress）；verify R28 待 CI；R29 未起；不伪造通过；v56 83/OPEN 8；不预判 v57；无发布/P0/L2；task-106 in_progress。
+### P35h 2A / R28 §6+D308：门 929.2s/1890 PASS；CI 清盘修复 `41b8d0ff` run `52055687562` success 4/4；`f0c8a803` 失败记录保留；R28 回填/verify 待；R29 未起（12:35）；v56
+- **R28 §6**：门尝试1 929.2s/1890 PASS（11:31:44–11:47:17；QEMU 8/8；contract-all warn=1；HEAD `f0c8a803`）；CI 清盘修复后 head `41b8d0ff` run `52055687562` success 4/4；`f0c8a803` run `52051057658` attempt1/2/3 失败保留（windows DAP 偶发 + linux-full 磁盘满/LLVM；`No space left on device`；D306）；`2f97fb82` 清盘修复解除（D308；保持私有）。
+- **状态**：R28 回填/verify 待；R29 12:35 未起；B9 27/40（回填后 28/40）；verify R28 待；不伪造通过；v56 83/OPEN 8（P0 4；P2 4；closed 67；P0 45/41）；不预判 v57；无发布/P0/L2；task-106 in_progress。
