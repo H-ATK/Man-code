@@ -1,5 +1,5 @@
 {
-  "stage": "**B13 5/40（新批；B12 停 1/40、B11 停 6/40、B10 停 28/40 保留）**：R1 批15；R2 批16；R3 GL-04c 评估（docs-only）；R4 批17；**R5 GAP-03 A65 修复（if/while 条件 Never → Unreachable；A65=FIXED；矩阵 126 行/FIXED 24；miscompile 29/29）**；borrow 179；测试 1936；B9 40/40、clean 36/40（D355）；**IR-83 OPEN**；**GL-04c 🟡 未完成（task-146 M1 draft；task-147 待排期）**；**GL-07 CLOSED（F1；Gate-L NOT_PASSED）**；D363/D365/D366/D367：单次推送、docs-only skip、无付费；全量门待锁窗口；CI R28/B11-R1..R6/B12-R1/B13-R1/R2 4/4，B13-R4 in_progress，B13-R5 待；不发布/P0 不 waiver/L2；1.0 未完成；不预判 v57。",
+  "stage": "**B13 5/40（新批；B12 停 1/40、B11 停 6/40、B10 停 28/40 保留）**：R1 批15；R2 批16；R3 GL-04c 评估；R4 批17；**R5 GAP-03 A65 修复（if/while 条件 Never → Unreachable；A65=FIXED；矩阵 126 行/FIXED 24；miscompile 29/29）**；borrow 179；测试 1936；B9 40/40、clean 36/40（D355）；IR-83 OPEN；GL-04c 🟡（task-146 M1 draft；task-147 待排期）；GL-07 CLOSED（F1；Gate-L NOT_PASSED）；D363/D365/D366/D367 单次推送、docs-only skip、无付费；全量门待锁窗口；CI R28/B11-R1..R6/B12-R1/B13-R1/R2 4/4，B13-R4 in_progress，B13-R5 待；不发布/P0 不 waiver/L2；1.0 未完成；不预判 v57。",
   "updated_at": "2026-12-27T22:09:32+08:00",
   "tests": 1936,
   "commit": "B13-R5（本轮单 commit；见 git log）",
