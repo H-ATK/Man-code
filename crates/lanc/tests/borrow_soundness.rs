@@ -9783,3 +9783,73 @@ fn shared_read_after_closure_capture_b10r4() {
     rej("b10r4_fmut_read_outside_l2", &mk("    let mut f = || -> i64 { sa.w.inner.r.a = 9i64\n        return sa.w.inner.r.a }\n    let t: i64 = sa.w.inner.r.a\n    let z: i64 = f()\n    return z + t\n"));
     rej("b10r4_read_root_l6", &mk("    let f = || -> i64 { return sa.w.inner.r.a }\n    let t: i64 = p5.a\n    let z: i64 = f()\n    return z + t\n"));
 }
+
+// ---------------------------------------------------------------- B10-R8（GAP-03 FP 收窄）：嵌套只读闭包深捕获路径（A14 修复）
+/// B10-R8（P48/B10 第八轮；**IR-83 同族保守 FP 收窄；非 FN/P0 族修复**）：
+/// `let f = || { let g = || sa.arr[0]...; g() };`——嵌套闭包时外层 env 复制整根 `sa`（lowering 拷贝整聚合），
+/// 旧 `closure_capture_paths`/`closure_capture_moves` 只看到「把 cap 复制进 g 的 env」→ 捕获路径=[]、被记为移出整根
+/// → 捕获后移动不相交 `sa.w` / 读 `sa.w` 被误拒（A14 保守 FP；Rust 2021 不相交捕获允）。
+/// B10-R8：`closure_capture_paths_deep` 递归内层闭包捕获路径并经外层 cap 前缀拼接；`closure_capture_moves_deep`
+/// 把「喂内层 env 的复制」替换为内层真正移出（内层只读 → 不记 moved）；写入捕获路径也计入路径（FnMut 写 `sa.w...`
+/// → 外部移出/使用 `sa.w` 仍拒）。
+/// - **允（Rust 允）**：N1 嵌套只读闭包 + 移出不相交 `sa.w`；N2 调用后读 `sa.w`；N3 调用前读 `sa.w`；
+///   R2 嵌套 FnMut 写 `sa.arr[0]` + 移出 `sa.w`；R4 只读嵌套 + 移出 `sa.w`。
+/// - **拒（Rust 拒）**：Q1 嵌套闭包存活期写捕获路径 `sa.arr[0]`（E0503/E0506）；Q2 移出捕获 `sa.arr[1]`（E0505）；
+///   R1 嵌套 FnMut 写 `sa.w` + 外部移出 `sa.w`（E0505）；R3 FnMut 写 `sa.arr[0]` + 外部读 `sa.arr[1]`（E0503）；
+///   Q3 直接闭包捕获后移出被捕获 `sa.w`（R32 回归保持）。
+/// - 仍保守（→B10+）：嵌套闭包含调用/间接等非纯只读且路径不可见时整根保守；Index 处路径截断（前缀重叠）。
+/// - 不新开 IR/P0 族；IR-83 保持 OPEN；B10 非 B9；不预判 v57。
+#[test]
+fn nested_readonly_closure_capture_b10r8() {
+    let rej = |name: &str, src: &str| {
+        let s = format!("{HEADER}\n{src}");
+        let (ok, err) = check(name, &s);
+        assert!(!ok, "[{name}] 应被拒绝：{err}\n{s}");
+    };
+    let acc = |name: &str, src: &str| {
+        let s = format!("{HEADER}\n{src}");
+        let (ok, err) = check(name, &s);
+        assert!(ok, "[{name}] 不应被拒绝：{err}\n{s}");
+    };
+    let mk = |body: &str| {
+        format!("struct P190 {{\n    a: i64,\n    b: i64\n}}\nstruct Wn190 {{\n    r: &mut P190,\n    s: &mut P190\n}}\nstruct W2190 {{\n    inner: Wn190,\n    r: &mut P190,\n    s: &mut P190\n}}\nstruct SA190 {{\n    arr: [W2190; 2],\n    w: W2190\n}}\nfn main() i64 {{\n    let mut p1: P190 = P190(1i64, 2i64)\n    let mut q1: P190 = P190(3i64, 4i64)\n    let mut p2: P190 = P190(5i64, 6i64)\n    let mut q2: P190 = P190(7i64, 8i64)\n    let mut p3: P190 = P190(11i64, 12i64)\n    let mut q3: P190 = P190(13i64, 14i64)\n    let mut p4: P190 = P190(15i64, 16i64)\n    let mut q4: P190 = P190(17i64, 18i64)\n    let mut p5: P190 = P190(21i64, 22i64)\n    let mut q5: P190 = P190(23i64, 24i64)\n    let mut p6: P190 = P190(25i64, 26i64)\n    let mut q6: P190 = P190(27i64, 28i64)\n    let mut sa: SA190 = SA190([W2190(Wn190(&mut p1, &mut q1), &mut p2, &mut q2), W2190(Wn190(&mut p3, &mut q3), &mut p4, &mut q4)], W2190(Wn190(&mut p5, &mut q5), &mut p6, &mut q6))\n{body}}}\n")
+    };
+    let nested = "    let f = || -> i64 { let g = || -> i64 { return sa.arr[0].inner.r.a }\n        return g() + 1i64 }\n";
+    // 允（Rust 允）
+    acc(
+        "b10r8_nested_move_w_n1",
+        &mk(&format!(
+            "{nested}    let w: W2190 = sa.w\n    let z: i64 = f()\n    return z + w.inner.r.a\n"
+        )),
+    );
+    acc(
+        "b10r8_nested_read_after_n2",
+        &mk(&format!(
+            "{nested}    let z: i64 = f()\n    let t: i64 = sa.w.inner.r.a\n    return z + t\n"
+        )),
+    );
+    acc(
+        "b10r8_nested_read_while_n3",
+        &mk(&format!(
+            "{nested}    let t: i64 = sa.w.inner.r.a\n    let z: i64 = f()\n    return z + t\n"
+        )),
+    );
+    acc("b10r8_nested_fmut_arr_move_w_r2", &mk("    let mut f = || -> i64 { let mut g = || -> i64 { sa.arr[0].inner.r.a = 9i64\n            return sa.arr[0].inner.r.a }\n        return g() }\n    let w: W2190 = sa.w\n    let z: i64 = f()\n    return z + w.inner.r.a\n"));
+    acc(
+        "b10r8_nested_readonly_move_w_r4",
+        &mk(&format!(
+            "{nested}    let w: W2190 = sa.w\n    let z: i64 = f()\n    return z + w.inner.r.a\n"
+        )),
+    );
+    // 拒（Rust 拒）
+    rej(
+        "b10r8_nested_write_same_q1",
+        &mk(&format!(
+            "{nested}    sa.arr[0].inner.r.a = 9i64\n    let z: i64 = f()\n    return z\n"
+        )),
+    );
+    rej("b10r8_nested_move_captured_q2", &mk(&format!("{nested}    let w: W2190 = sa.arr[1]\n    let z: i64 = f()\n    return z + w.inner.r.a\n")));
+    rej("b10r8_nested_fmut_w_move_w_r1", &mk("    let mut f = || -> i64 { let mut g = || -> i64 { sa.w.inner.r.a = 9i64\n            return sa.w.inner.r.a }\n        return g() }\n    let w: W2190 = sa.w\n    let z: i64 = f()\n    return z + w.inner.r.a\n"));
+    rej("b10r8_nested_fmut_arr_read_r3", &mk("    let mut f = || -> i64 { let mut g = || -> i64 { sa.arr[0].inner.r.a = 9i64\n            return sa.arr[1].inner.r.a }\n        return g() }\n    let t: i64 = sa.arr[1].inner.r.a\n    let z: i64 = f()\n    return z + t\n"));
+    rej("b10r8_direct_capture_move_w_q3", &mk("    let f = || -> i64 { return sa.w.inner.r.a }\n    let w: W2190 = sa.w\n    let z: i64 = f()\n    return z\n"));
+}

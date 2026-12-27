@@ -32,7 +32,7 @@
       "E5/E6 返回含引用聚合/引用（GAP-03；v1 无生命周期；非 FN）"
     ],
     "ir83": "OPEN（不关闭；不新开）",
-    "note": "v56（D346）；B10-R7 GAP-25 错编译探针批 2（B9 闭包形状+B10-R6 drop(field)）；IR-83 OPEN；B9 clean 36/40；D363/D365 单次推送；不预判 v57",
+    "note": "v56（D346）；B10-R8 A14 FIXED（深捕获路径；FP 5；FIXED 14；矩阵 115 行）；IR-83 OPEN；B9 clean 36/40；D363/D365 单次推送；不预判 v57",
     "fn_diff": [
       "C23 循环内字段重借用（Man allow / rustc E0499；rustc-conservative；运行时安全；待 Lead 决定）"
     ],
@@ -128,6 +128,12 @@
       "miscompile_probes 9→10；总测试 1906→1907；borrow 172 不变；R-12 11/11（2C126DB76A6A847A）；示例 19 正确；clippy 0；evidence OK（129/1911/6/1905/1907）",
       "B10 CI 回填：R1 4/4；R2 代码 head 4/4、hash-fix windows audit flake；R3 4/4；R4 8b8e4d85 run 52092558692 4/4；R5 cdcebc93 run 52093080639 4/4；R6 633fb3c8 run 52094542777 in_progress；R7 待",
       "B10 7/40；非 B9；B9 clean 36/40（D355）；IR-83 OPEN；D363/D365 单次推送"
+    ],
+    "r48": [
+      "**B10-R8（R48+；GAP-03 FP 收窄）嵌套只读闭包深捕获路径（A14）**：`closure_capture_paths_deep` + `closure_capture_moves_deep`（递归内层闭包路径/移出；喂内层 env 复制不记 moved；写入捕获路径计入）",
+      "允 N1 移出 `sa.w`→23 / N2 调用后读→23 / N3 调用前读→23 / R2 FnMut arr+移 w→30 / R4→23 / Q4 NLL→11；拒 Q1 写捕获（E0503/E0506）/Q2 移捕获（E0505）/Q3 直接捕获后移（R32）/R1 FnMut 写 w+移 w（E0505）/R3 FnMut arr 写+读 arr[1]（E0503）",
+      "Rust 对照 R1 E0505 / R2 允 / R3 E0503 / R4 允 → 对齐；回归 `nested_readonly_closure_capture_b10r8`（5 允+5 拒）；borrow 172→173；总测试 1907→1908；R-12 11/11（F413AD210324015A）",
+      "矩阵 115 行：A14=FIXED B10-R8；A54=CLOSED B10-R8；FP 5；FIXED 14；CLOSED 86；**B10 8/40；非 B9；B9 clean 36/40；D363/D365 单次推送**"
     ]
   },
   "rows": [
@@ -265,11 +271,11 @@
       "id": "A14",
       "category": "闭包捕获/路径",
       "pattern": "嵌套闭包 f=|| { let g=|| sa.arr[0]...; g() }（移出 w 后）",
-      "man_r32": "拒",
+      "man_r32": "R31–R47 拒 → **R48/B10-R8 允**（嵌套只读闭包深捕获路径）",
       "rust": "允",
-      "status": "FP（保守；冻结候选→R41+）",
-      "evidence": "independent A14",
-      "note": ""
+      "status": "FIXED B10-R8（R48；嵌套闭包深捕获路径/深移出；FP 收窄）",
+      "evidence": "B10-R8 test `nested_readonly_closure_capture_b10r8`；probes b10r8 N1/N2/N3/R2/R4",
+      "note": "嵌套闭包 `f=|| { let g=|| sa.arr[0]...; g() }`：R31–R47 捕获路径=[]、被记移出整根 → 移出/读 `sa.w` 误拒；R48 深路径（[arr]）+ 深移出（内层只读不记 moved）→ 允；写捕获路径/FnMut 写 w 仍拒（Q1/R1/R3/Q2/Q3）"
     },
     {
       "id": "A15",
@@ -1264,6 +1270,15 @@
       "rust": "允（R1/R3/R4/R5/R6）；E0382（R2）；E0507/E0508",
       "status": "CLOSED B10-R6（R46；GL-04a 字段级显式析构）",
       "evidence": "B10-R6 test `drop_owned_field_moves_out_b10r6`（4 允+9 拒）；probes b10r6 D1–D4/E1–E9"
+    },
+    {
+      "id": "A54",
+      "category": "闭包捕获/嵌套",
+      "pattern": "**R48/B10-R8 嵌套闭包边界**：嵌套只读闭包存活期写捕获路径（E0503）/移出捕获路径（E0505）/FnMut 写 `sa.w`+移出 `sa.w`（E0505）/FnMut 写 arr[0]+读 arr[1]（E0503）/直接闭包捕获后移出被捕获字段（R32）→ 拒；闭包未用（NLL）+ 移不相交 + 读兄弟 → 允",
+      "man_r32": "R48 按 Rust 拒/允",
+      "rust": "E0503/E0505 或允",
+      "status": "CLOSED B10-R8（R48）",
+      "evidence": "B10-R8 test；probes b10r8 Q1/Q2/Q3/R1/R3/Q4"
     }
   ]
 }

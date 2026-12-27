@@ -159,6 +159,16 @@
 - **回归**：`crates/lanc/tests/const_array_len.rs`（17 负例）、`crates/lanc/tests/const_len_expr.rs`（表达式正例 + 22 负例）、`l-types` 单测、`const_eval_ops.rs`/`const_eval_float_cast.rs`（共享语义）、`grammar_contract`（G-S-27..30）。
 - **证据**：`docs/l9.5/gl-11a-const-array-len-2026-12-19.md`、`docs/l9.5/gl-11a-const-len-expr-2026-12-19.md`、21 §253/§254。
 
+## P-300（B10-R8，GAP-03 FP 收窄：A14 嵌套只读闭包深捕获路径/深移出；D363/D365 单次推送）
+- **旧**：嵌套闭包 f 的 env 由 lowering 复制整根 `sa`；`closure_capture_paths` 只看 f 体把 cap 复制进 g 的 env（路径=[]）→ 捕获路径整根；`closure_capture_moves` 该复制记为移出整根 → 捕获后移出/读不相交 `sa.w` 被拒（A14 保守 FP；Rust 2021 不相交捕获允）。
+- **修（`crates/l-borrow/src/check.rs`）**：`closure_capture_paths_deep`（递归内层闭包捕获路径经外层 cap 前缀拼接；喂内层 env 的复制不粗化；**写入捕获路径**也计入）；`closure_capture_moves_deep`（喂内层 env 的复制替换为内层真正移出；内层只读 → 不记 moved）；`closure_paths`/`env_cap_paths`/`env_cap_moves` 改用 deep。
+- **验证**：允 N1→23/N2→23/N3→23/R2→30/R4→23/Q4→11；拒 Q1 写捕获/Q2 移捕获/Q3 直接捕获后移/R1 FnMut 写 w+移 w/R3 FnMut arr 写+读 arr[1]；Rust 对照 R1 E0505/R2 允/R3 E0503/R4 允 → 对齐。
+- **测试/计数**：新 `nested_readonly_closure_capture_b10r8`（5 允+5 拒）；`borrow_soundness` 172→**173**；总测试 **1908**；R-12 11/11（sha `F413AD210324015A`）；示例 19 正确；closure/drop/field/init/real_bench/miscompile 10/10 无失败；clippy 0；evidence OK（129/1912/6/1906/1908；B2 173/checks 406）。
+- **CI 回填**：R6 4/4；R7 in_progress；R1/R3/R4/R5 4/4；R2 hash-fix windows audit flake（如实）；R8 待。
+- **矩阵**：115 行（`CLOSED 86 / FP 5 / FP+UNVERIFIED 1 / FP-STRUCT 1 / N/A 2 / UNVERIFIED 1 / GAP-03 2 / FN-DIFF 3 / FIXED 14`）；A14=FIXED B10-R8；A54=CLOSED B10-R8；探针 `b10r8/`。
+- **状态**：**B9 40/40 收口、clean 36/40（D355）**；**B10 8/40（非 B9）**；**IR-83 [P0] OPEN（v56 83/OPEN 8；P0 4：IR-01/02/03/83；P2 4；closed 67；P0 45/41）**；用户选 C → Gate-L 其他关键块；无发布；P0 不 waiver；L2；Gate-L 未过；1.0 未完成；不预判 v57。
+- **位置/证据**：`crates/l-borrow/src/check.rs`、`crates/lanc/tests/borrow_soundness.rs`；`docs/l9.5/b10-r8-nested-closure-deep-capture-2026-12-27.md`、矩阵、`p36-rust-diff-probes/b10r8/`、B10 台账、P-300；21 §535。
+
 ## P-299（B10-R7，core-first：GAP-25/GL-11j 错编译检测批 2——B9 闭包允许形状 + B10-R6 字段析构 多 O 级运行探针；D363/D365 单次推送）
 - **内容**：`miscompile_probes::b9_b10_closure_drop_probes_across_opt_levels`——P1 链别名一次→21；P2 分支别名各一次→21；P3 只读别名两次→42；P4 `drop(p.s)`→1；P5 嵌套→2；P6 条件→7；6 案例×`-O0/-O2/-O3/-Os` 运行值断言；drop 探针用独立最小 fixture（免 W-UNUSED-VARIABLE 污染 stderr）。
 - **验证**：`miscompile_probes` 9→**10/10**；总测试 1906→**1907**；borrow 172 不变；clippy 0；R-12 11/11（sha `2C126DB76A6A847A`）；示例 19 正确；evidence OK（129/1911/6/1905/1907）。
