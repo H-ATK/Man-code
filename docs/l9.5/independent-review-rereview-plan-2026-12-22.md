@@ -806,3 +806,5 @@
 - 不代签/不关闭/不发布/P0 不 waiver/L2；不预判 v57；R6+ 不写。
 ### task-155 交付：A59 专用 probe/verify 缺口（O1）；A67/R8 verify 待（O2）；DAP 根因未证（O3）；R7 records/task-151 待（O4）；v2 基线 R5 过时（O5）；task-147/spikes 未开始（O6）；task-143 缺口/EFI 仅可行性（O7）；B13 8/40 范围（R9 不写）；IR-83 OPEN；v56；无付费
 - 不代签/不关闭/不发布/P0 不 waiver/L2；不预判 v57。
+### task-160（D396–D399）：B13 R9–R20 + task-153/DAP + task-154/D398/task-158 + readelf/ELF——**R9–R20 一致、A68/C12/批18–24 独立复测吻合、0 过度声明；R20 自审非 verify、B13 0 clean；readelf：lanc static-pie 无 glibc；完整工具链最低 2.38（捆绑 libstdc++ 2.38/2.36、libgcc 2.35）；旧 lanc≥2.39 不成立；D398 仅完整工具链/待用户；Rocky10 当前未复测 vs 旧 F-04；task-158 两处措辞需修；R9 att1 P-18 fail→att2 success；R19 CI in_progress；A68/C12/R20/A67 verify 待；B13 20/40 范围（交付 22/40，R21+ 不写）；GL-07 1/3；GL-05/06 0/2；Gate-L NOT_PASSED；IR-83 OPEN；v56；无付费**
+- 报告：`independent-review-task-160-b13r9-r20-task154-glibc-elf-2026-12-27.md`；O1–O11；不代签/不关闭/不发布/P0 不 waiver/L2；不预判 v57。
