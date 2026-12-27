@@ -1,6 +1,6 @@
 {
   "stage": "**工作中（D304；goal active/armed；B9 R1–R40）**；**B9 28/40（R1–R28 收口；R21–R26 clean；R27 收口 `5037e4ca`/回填 `e91b498e`（P35g 无新残留 FN；verify R27 待）；R28 收口 `TBD`/回填 `TBD`；门 `TBD`；borrow 158；P35 复核 R28/verify R28 待；R29–R40 待）**；**IR-83 [P0] OPEN（v56：83/OPEN 8；P0 4：IR-01/02/03/83；P2 4；closed 67；P0 45/41）**；**Gate-L NOT_PASSED；Gate-E 被 L 阻塞；Gate-S 被 E 阻塞；1.0 未完成**；**GitHub H-ATK：11 非 fork 私有（含 Man-code；D302/D303）+ 2 公开（dsh-usage、fork awesome-dsh-plugin）；Gitee：`man-lang` 私有、`dsh-usage` 公开（6 releases/11 assets）；PAT 已撤销**；**状态文件已瘦身（D293）；新节奏见 process**；无发布/P0 不 waiver/L2。",
-  "updated_at": "2026-12-27T11:50:00+08:00",
+  "updated_at": "2026-12-27T12:00:00+08:00",
   "tests": 1890,
   "commit": "TBD",
   "release_status": "NO_RELEASED_VERSION；Gate-L NOT_PASSED；1.0 未完成；发布仅用户决定",
@@ -49,7 +49,7 @@
       "closed": 41,
       "open": 4
     },
-    "ir83": "OPEN [P0]：含 &mut 嵌套聚合复制/移动别名族；R21–R26 保守收口；R27 修 vec_get 值聚合元素 + 格式字段读取；R28 修 vec_extend 聚合切片；仍 FP/GAP：closure env 整根捕获/vec_get 字段读/return-ref 生命周期→R29+；不新开 IR、不关闭",
+    "ir83": "OPEN [P0]：含 &mut 嵌套聚合复制/移动别名族；R21–R26 保守收口；R27 修 vec_get 值聚合元素 + 格式字段读取；R28 修 vec_extend 聚合切片；仍 FP/GAP：closure env 整根捕获/vec_get 字段读/return-ref 生命周期→R29+；不新开 IR、不关闭; P35h 预报告：闭包整根 env FP（目标+兄弟/arg-move 后读，Rust 2021 允）→R29+；vec_extend 值传递保守；R28 未 clean（CI/回填待）",
     "note": "v56（D292/D293/D294/D296/D301/D304）：83 findings；CLOSED 66/CWL 1/FIXED 4/PARTIAL 4/OPEN 8；P0 4；closed 67；P0 45/41；B9 28/40（R21–R26 clean；R27/R28 收口；待 clean）；不预判 v57"
   },
   "c4": {
@@ -71,8 +71,8 @@
     "status": "frozen"
   },
   "tasks": {
-    "mainline": "B9 R1–R40；R25/R26 clean（D301）；R27 收口 5037e4ca（未 clean；P35g 无新残留 FN；verify R27 待）；R28 收口（vec_extend 聚合切片 + 闭包边界；borrow 158；测试 1890；门/CI 回填待）；R29 WIP；R30–R40 待；P35 复核 R28/verify R28 待；新加速规则见 D293；Man-code 私有（D302），CI 经已存凭据查询",
-    "p35_independent": "task-106; P35=R21–R30；R21–R26 clean；P35g 24efdd55；verify R27 待；R28 WIP；同族 IR-83 可直记；不自行关 IR",
+    "mainline": "B9 R1–R40；R28 修复 f0c8a803 已提交（门已完，CI/回填待；未 clean）；R29 未动；P35h 报告待",
+    "p35_independent": "task-106; P35=R21–R30；R21–R26 clean；P35g 24efdd55；P35h 预报告（待回填后写）；verify R27/R28 待",
     "p35_verify": "task-107; R21–R26 已核；R27 待；P35 批次",
     "docs_task105": "completed（4338af84；R20/P34 批次；D288）",
     "docs_task108": "completed/accepted（3c170f08；3 文件 docs-only；R21–R26/P35a–P35f/verify R21–R26；D305）",
@@ -127,11 +127,11 @@
         "R26"
       ],
       "pending": [
-        "R27 clean (verify R27/P35g)",
-        "R28 clean (P35 review/verify R28)"
+        "R27",
+        "R28"
       ],
-      "reviews": "P35a–P35g in origin; P35g 24efdd55 (R27 no new residual FN); verify R27 pending; R28 pending",
-      "verify": "R21 8532d40b; R22 9b5dc63a; R23 18a2c67c; R24 3135f624; R25/R26 7fecac60; R27 pending; R28 pending"
+      "reviews": "P35a–P35g in origin; P35h pre-report; report pending CI/backfill",
+      "verify": "R21 8532d40b; R22 9b5dc63a; R23 18a2c67c; R24 3135f624; R25/R26 7fecac60; R27/R28 pending"
     },
     "r26": {
       "commit": "58bb550b",
@@ -157,19 +157,13 @@
       "tests": 1889,
       "fixed": "vec_get value aggregate elements (E0507) + Format/Print field reads (E0382); no new residual FN",
       "p35g": "report 24efdd55; passed; no new residual FN; A27_vec_get_ref_ok invalid probe recorded (correct reborrow allowed); FP ack -> R28+",
-      "r28": "WIP (not closed; do not write R28 results)"
+      "r28": "fix committed f0c8a803; gate done; CI/backfill pending; not clean"
     },
     "r28": {
-      "commit": "TBD",
-      "report": "docs/l9.5/b9-r28-vec-extend-slice-and-closure-2026-12-27.md",
-      "status": "closed (self-test+gate+CI+backfill); not clean; P35 review R28/verify R28 pending",
-      "focus": "vec_extend agg slice copy-out (E0507/E0508) + closure env field-read boundary",
-      "test": "aggregate_vec_extend_slice_and_closure_r28 (4 allow + 6 reject)",
-      "borrow": 158,
-      "tests": 1890,
-      "gate": "pending",
-      "ci": "pending",
-      "residual": "closure whole-root env capture partial-move target read FP; vec_get(vv,0).inner field read FP; return t.0/return w = v1-no-lifetime GAP; Vec-of-agg/HashMapGet; complex reinit; IR-83 OPEN"
+      "commit": "f0c8a803",
+      "status": "fix committed; gate done; CI/backfill pending; not clean (P35h report/verify R27/R28 pending)",
+      "fixed": "vec_extend aggregate slices (E0507/E0508) + closure env field-read boundary; no new residual FN",
+      "p35h_pre": "closure whole-root env FP: target+sibling / arg-move-after read rejected (Rust 2021 disjoint capture allows) -> R29+; vec_extend(v1,v2) value copy conservative; return-ref GAP; R-12 11/11; borrow 158; 10=4+6; b9r28-probe 2"
     }
   },
   "goal": {

@@ -106,3 +106,9 @@
 - **处置**：**IR-83 保持 OPEN、不新开 IR、不关闭**；R28+ 覆盖上述 FP/GAP；R27 未 clean；verify R27/P35g 报告待；v56 不变；不预判 v57。
 
 - **P35g 报告入库（D304 补充）**：`24efdd55`（`docs/l9.5/independent-review-p35g-b9-r27-2026-12-27.md`）；R27 保守通过、无新残留 FN；`A27_vec_get_ref_ok` 探针无效已记录（正确重借用形式允）；R28 WIP；verify R27 待；IR-83 OPEN、不新开/不关闭；v56。
+
+## P35h/R28 预报告（门/CI/回填待；D306 待）：`vec_extend` 聚合切片收口；闭包整根 env FP 细化→R29+
+
+- **R28 修复**：`f0c8a803`（门已完；CI/回填待；**R28 未 clean**；R29 未动）；`vec_extend(v1,&sa.arr)`/`&sw.arr`（W2/Wn 字段切片）、本地 `[Wn;2]`、`&v2`（Vec<W2>）0→1 拒（E0507/E0508）；`&sa.arr` 忽略亦拒；`vec_extend(v1,v2)`（Vec 值）保守拒（复制语义；Rust extend 移动允）；标量 `&si.a`/`&local [i64;2]`/`&[1,2]` 允；闭包正常读/其他根允；移出后源读/先捕获后移出/arg-move 后源读拒；无新 FN；R-12 11/11；borrow 158/158；R27 gate 11/R26 20/R25 20/R24 12/R23 13/R22 10/R21 13/R20 19/R19 12 0 diff；R28 gate 10=4 允+6 拒（4 变化 0→1）；b9r28-probe 2 变化。
+- **新 FP/边界（→R29+）**：闭包整根 env——`sa.arr[0]=sa.w` 后闭包读**目标** `sa.arr[0]` **及兄弟** `sa.arr[1]` R28 均拒（Rust 2021 不相交捕获允）；报告仅列目标；**兄弟/arg-move 后读同属该 FP 类**；`vec_extend(v1,v2)` 值传递保守拒；`return t.0`/`return w` GAP；Vec-of-agg/复杂重初始化/闭包 env 其余→R29+。
+- **状态**：B9 27/40（R28 未 clean；门已完、CI/回填待；P35h 报告待回填后写）；verify R27/R28 待；R29 未动；IR-83 OPEN v56；不新开/不关闭；不预判 v57。
