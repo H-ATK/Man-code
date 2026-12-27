@@ -1,0 +1,51 @@
+{
+  "schema": "man-verify-b9-ci-restored-clean-review/v1",
+  "at": "2026-12-27T17:45:00+08:00",
+  "task": "task-111 (verify-release; D353/D354 CI-restored independent CI verification + clean review P36a/P36b/P36c/P36/B9 + P36b old review dd83f02f correction/maintain + IR-83 closure timing recommendation; no proxy sign/no fake/no release/P0 no waiver)",
+  "ci_independent": {
+    "method": "GitHub REST API via local git credential (token in-memory; never printed/persisted); events=push; branch main; releases=0",
+    "r32": {"head": "e22917c6", "run": 52073235904, "attempt": 3, "conclusion": "success 4/4", "jobs": {"test (windows-latest)": "success 09:12:19-09:24:30Z (12.2m)", "test (ubuntu-24.04-arm)": "success 09:12:22-09:13:11Z (0.8m)", "test (ubuntu-latest)": "success 09:12:24-09:12:59Z (0.6m)", "linux-full (ubuntu; full workspace v1)": "success 09:12:23-09:21:24Z (9m)"}, "note": "att1/att2 failures retained (billing block D321); att3 success after restore"},
+    "r36": {"head": "7c731280", "run": 52080147547, "attempt": 2, "conclusion": "success 4/4", "jobs": {"linux-full": "success 09:12:28-09:19:56Z", "test (windows-latest)": "success 09:12:25-09:26:17Z", "test (ubuntu-latest)": "success 09:12:27-09:12:58Z", "test (ubuntu-24.04-arm)": "success 09:12:25-09:13:08Z"}, "note": "att1 failure retained"},
+    "r40": {"head": "545d8bff", "run": 52083678580, "attempt": 2, "conclusion": "success 4/4", "jobs": {"linux-full": "success 09:12:31-09:20:42Z", "test (ubuntu-24.04-arm)": "success 09:12:28-09:13:17Z", "test (windows-latest)": "success 09:12:27-09:27:08Z", "test (ubuntu-latest)": "success 09:12:31-09:13:20Z"}, "note": "att1 failure retained; R40 final 51cf74d2/5ab25f26 are docs-only on R39 tree; crates diff da7e29f5..545d8bff empty"},
+    "r31": {"head": "4bd0e45c", "run": 52069690900, "attempt": 1, "conclusion": "success 4/4 (pre-block; re-queried) "},
+    "latest_runs_note": "newer runs on D352-D354/B10 commits: 60f46835 success; 9cef78fa/f6073d88/81576a4e/a7e08890/44659cc6 failure (billing); 4eafb027/76720913 in_progress; not B9 heads; B10-R1 d1ba3023 is R41+ (non-B9)"
+  },
+  "code_equivalence": {
+    "r35_to_r36_crates": "empty (R36 7c731280 docs-only; R36 CI covers R35 tree code)",
+    "r39_to_r40_545d8bff_crates": "empty",
+    "r39_to_r40_final_51cf74d2_crates": "empty",
+    "r32_to_r33_crates": "empty (R33 bf79a639 no code; same crates as R32)",
+    "r31_to_r32_crates": "check.rs +208/-2; borrow_soundness.rs +47/-0 (R32 fix)",
+    "r34_to_r35_crates": "check.rs +223/-2; borrow_soundness.rs +46/-0 (R35 fix)",
+    "note": "Gates: R32 853.4s/1894 PASS; R36 758s/1897 PASS (R35 tree); R40 765s/1904 PASS (R39 tree); R31 954.0s/1893 PASS (from docs/backfill; verify did not rerun; R-12/borrow/real_bench independently rerun for R31-R39 code rounds)"
+  },
+  "clean_review": {
+    "p36a": {"rounds": "R31-R32", "verdict": "CLEAN", "evidence": "R31 clean D322 (verify 50571964; CI 52069690900 4/4 pre-block; gate 954.0s/1893); R32: gate 853.4s/1894 PASS; backfill 16d47e11; CI 52073235904 att3 4/4 success; verify fcb84d8b (technical) -> CI blocker cleared; R32 clean", "caveat": "R32 tree contains pre-existing FN-2 (discovered R35/R36; fixed R37-R39; not known at R32 closure); consistent with point-in-time clean (R31 clean also had pre-existing FN-2)"},
+    "p36b": {"rounds": "R33-R36", "verdict": "NOT CLEAN (MAINTAINED)", "evidence": "R36: CI 52080147547 att2 4/4 success now green; gate 758s/1897 PASS (R35 tree); R35/R36 verify complete (498e5196; 27c82fc2); R34 FN-1 A26 verified; R35 FN-1 A29 verified; BUT R36 head code == R35 tree contains FN-2 OPEN (A34/A35 real runtime alias; A43/A45/A46 nested/alias families discovered later, fixed R37-R39); R36 closed with FN-2 registered (D332/D333); FIX is in R37-R39 (P36c), not in R36/P36b code", "correction_to_dd83f02f": "dd83f02f listed 3 blockers: CI billing + FN-2 OPEN + R35/R36 verify pending. UPDATE: CI blocker CLEARED (R36 run att2 4/4); verify blocker CLEARED (R35/R36 verified); SOLE remaining blocker = FN-2 OPEN at R36 head. Maintain P36b NOT clean; do NOT correct to clean (would retroactively ignore known open real runtime alias at R36 head)."},
+    "p36c": {"rounds": "R37-R40", "verdict": "CLEAN", "evidence": "R37 FN-2 direct fixed (verify 014574e8); R38 A43 nested fixed (27c82fc2); R39 FnA/FnB fixed (27c82fc2; FN-OPEN 0 at R39); R40 final 51cf74d2 / R40 CI head 545d8bff crates == R39 da7e29f5; R40 gate 765s/1904 PASS; R40 CI 52083678580 att2 4/4 success; verify R37-R40 complete", "caveat": "R37/R38 individual heads had open FN (A43; FnA/FnB) fixed later in R38/R39; P36c clean is at wave-end head R39/R40 (same code), not a claim that R37/R38 heads were sound"},
+    "p36_b9": {"verdict": "P36 NOT CLEAN; B9 NOT CLEAN 40/40 under maintained P36b", "clean_count_recommendation": "36/40 clean (R1-R32 [31 + R32] + R37-R40 [P36c]); not clean 4/40 (R33-R36, P36b). P36a clean; P36b not clean; P36c clean. R33 no code change (crates == R32, R32 CI green); if Lead prefers per-round code-based count, R33 could be clean -> 37/40; verify recommendation is wave-consistent 36/40.", "alternative_if_lead_grants_retroactive_p36b": "If Lead records P36b clean as a retroactive wave judgment (R36 CI/gate/verify green + FN-2 fixed in R37-R39 within P36), then P36/B9 clean 40/40 could be recorded ONLY with explicit footnote that R36 head contained FN-2 (fixed R37-R39) and that P36b clean is retroactive; verify-release does not recommend this and does not sign off such; it conflicts with D333/D332 'R36/P36b not clean' and clean-as-head semantics."},
+    "p36a_b_c_summary": "P36a clean (R31-R32); P36b NOT clean (R33-R36; FN-2 at R36); P36c clean (R37-R40); P36 not clean; B9 40/40 closed but clean not 40/40"
+  },
+  "ir83_closure_timing": {
+    "status_now": "OPEN [P0]; v56 83/OPEN 8 (P0 4: IR-01/02/03/83; P2 4; closed 67; P0 45/41); verify-release does not close/sign",
+    "technical_preconditions_met": ["FN-1 (A26 R34; A29 R35) and FN-2 (A34/A35/A39 R37; A43 R38; A45/A46 R39) fixed and independently verified; FN-OPEN 0 at R39/R40 (R37-R39 probes + --run reproduction; independent 2G)", "R39/R40 code CI green (R40 run 52083678580 att2 4/4 on 545d8bff, crates == R39/R40); R40 gate 765s/1904 PASS", "R31-R40 verify complete (R31 50571964; R32 fcb84d8b; R34 b365ac13/344e6b95; R35/R36 498e5196; R37 014574e8; R38/R39 27c82fc2; R40 d2f5814e)", "Residuals documented: A40 family (B9 conservative FP; fixed later in B10-R1 d1ba3023, outside B9), A47 conservative FP, C23/C23b/A32 rustc FN-DIFF accepted, C12/multi-cap aligned, HashMap N/A, GAP-03 return-ref boundary, remaining frozen FP/GAP (A16/D10 etc.)"],
+    "recommendation": "IR-83 is ELIGIBLE for Lead + independent-review closure decision after IR-83 report/台账/B9-closure section is updated; closure must be scoped to the B9 aggregate-mut-copy-out / closure-aliasing FN families (R24-R40, fixed R34-R39) and must NOT claim Rust equivalence, Gate-L/1.0 completion, or that frozen FP/FN-DIFF are verified; P0 no waiver; record that R36/P36b head had FN-2 (fixed R37-R39) and P36b remains not clean; B10-R1 (A40 FP fix, R41+) is outside B9/IR-83 closure evidence unless Lead extends scope; other P0 IRs IR-01/02/03 remain OPEN; Lead/independent decide timing; verify-release cannot close.",
+    "blocking_for_closure": ["independent-review (L2) recommendation on IR-83 closure", "IR-83 report/台账/B9 closure section updated with fixed families + residuals + R36/P36b caveat", "Lead decision (P0 closure is not a waiver but must be recorded explicitly)"]
+  },
+  "state": {
+    "b9": "40/40 closed; clean recommendation 36/40 under maintained P36b (or 40/40 only via explicit retroactive P36b judgment; not recommended); P36a clean; P36b not clean; P36c clean; P36 not clean",
+    "ci": "R32/R36/R40 CI 4/4 success (R32 att3, R36 att2, R40 att2); R31 success; D321 blocker resolved; Man-code stays public (D353)",
+    "gate": "R32 853.4s/1894; R36 758s/1897; R40 765s/1904 PASS; R31 954.0s/1893",
+    "ir83": "OPEN [P0]; eligible for closure decision (Lead+independent) with scope/caveats; verify does not close",
+    "project": "Gate-L NOT_PASSED; Gate-E/Gate-S blocked; 1.0 unfinished; no release; P0 no waiver; L2; C+4 frozen; C+5=A; GAP-35 OPEN; B8 archived 29/40; no v57; B10-R1 d1ba3023 (R41+) outside B9 clean"
+  },
+  "verdict": {
+    "ci_verified": "YES (3 runs x 4/4 jobs success; independent API query)",
+    "p36a": "CLEAN", "p36b": "NOT CLEAN (maintained; dd83f02f corrected: CI+verify cleared, FN-2 at R36 sole blocker)", "p36c": "CLEAN (wave-end R39/R40)", "p36_b9_40_40_clean": "NOT RECOMMENDED / NOT ACHIEVED under maintained P36b (36/40 recommended; 40/40 only with explicit retroactive judgment by Lead)", "ir83": "OPEN; eligible for closure decision with scope/caveats; not closed by verify", "signoff": false
+  },
+  "evidence": {
+    "docs": ["docs/l9.5/verify-b9-ci-restored-clean-review-2026-12-27.md", "docs/l9.5/verify-b9-ci-restored-clean-review-2026-12-27.json", "docs/l9.5/verify-b9-r31-2026-12-27.md", "docs/l9.5/verify-b9-r32-2026-12-27.md", "docs/l9.5/verify-b9-r37-2026-12-27.md", "docs/l9.5/verify-b9-r38-r39-2026-12-27.md", "docs/l9.5/verify-b9-r40-p36c-final-2026-12-27.md"],
+    "archive": "Man大文件/b9-ci-restored-clean-review-2026-12-27/"
+  },
+  "limits": ["verify does not close IR-83 or sign off clean; clean records are Lead's; CI verified via API (no token printed/persisted); no gate rerun by verify; R32/R36/R40 CI runs are at heads e22917c6/7c731280/545d8bff (R40 final 51cf74d2/5ab25f26 docs-only, crates identical to 545d8bff); B10-R1 d1ba3023 is outside B9; no v57; no release; P0 no waiver; L2"]
+}
