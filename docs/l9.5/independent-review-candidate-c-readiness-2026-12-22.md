@@ -810,3 +810,5 @@
 - R28 门 929.2s/1890 PASS；CI 清盘修复后 `41b8d0ff` 4/4；`f0c8a803` 失败保留（D306 磁盘满）；R28 回填/verify 待；R29 未起；v56 83/OPEN 8；不预判 v57。
 ### P35i 更新（R29 保守部分通过；IR-83 OPEN；vec_get 只读链收口；无新 FN；保守 FP 字段后 Index/可变·写/闭包整根 env；B9 29/40；R30 WIP；v56）
 - B9-R29 复核：P35g FP 修复（`vec_get` 标量读链）；绑定/传参/可变/写/无使用保持拒；无新 FN；保守 FP（字段后 Index、可变/写、闭包整根 env、返回引用 GAP、Vec-of-agg/HashMapGet 等）→R30+；R29 待 clean/verify 待；IR-83 不关闭；R30 WIP 未碰；v56 83/OPEN 8；B9 29/40；不预判 v57；无发布/P0/L2。
+### P35h/P35i 2A / verify R28–R29：50/50 + 48/48；无新 FN；R28/R29 clean（D313）；R30 WIP；v56
+- verify R28–R29 已核（50/50、48/48；一致；无新 FN）；R28/R29 clean D313；R30 WIP；B9 29/40；v56 83/OPEN 8；不预判 v57。

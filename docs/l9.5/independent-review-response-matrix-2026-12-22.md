@@ -1145,3 +1145,6 @@
 - **收口**：`vec_get(vv,0).inner.r.a` 读/格式化/`+1`/共享标量引用/实参/return/if/两次读/tuple/读后 remove·push/`Vec<Wn>` 读 R28 1→R29 0（Rust 允）；绑定整体/字段、`take_wn`/`take_w2`、`vec_get(...).inner.r.bump`、`&mut *vec_get`、写标量、无使用、复制 `&mut`、format 整体保持拒；37 例与 Rust 一致；无新 FN。
 - **保守 FP（→R30+）**：`vec_get(vs,0).arr[0].inner.r.a`（字段后 Index）拒（Rust 允）；`vec_get` 可变/写拒（Rust 允；复制 &mut 保守）；闭包整根 env；`return t.0`/`return w` GAP；Vec-of-agg/`HashMapGet`/`VecExtend`/复杂重初始化/闭包 env ack。
 - **状态**：v56 83/OPEN 8（P0 4：IR-01/02/03/83；P2 4；closed 67；P0 45/41）；B9 29/40；R29 待 clean 复核；verify R28/R29 待；R30 WIP 未碰；R31–R40 待；不预判 v57；C+4 冻结/D178；C+5=A；D193–D311；教程 v0.3.2；verify task-100/101（R28/R29 待）；docs task-105/108 完成/task-109；R20 HOLD；无发布/P0/L2；task-106 in_progress。
+### P35h/P35i 2A / verify R28–R29：R28 50/50、R29 48/48；无新 FN；R28/R29 clean（D313）；R30 WIP（P35 最后一轮）；B9 29/40；v56
+- verify R28–R29（`16839a90`）：R28 25 探针 50/50（vec_extend 聚合切片 4 例收口；合法 9；FP 闭包目标/兄弟；回归 0 diff）；R29 24 探针 48/48（vec_get 读链 5 例收口；保持拒 4；FP 可变 bump/字段后 Index/闭包目标+兄弟；合法 10；R28 1 diff/R27 1 diff 预期；其余 0 diff）；R-12 11/11；borrow 158/159；real_bench 通过；无新残留 FN。
+- **R28/R29 clean 由 Lead 记（D313）**；R30 WIP 未碰；B9 29/40；v56 83/OPEN 8（P0 4；P2 4；closed 67；P0 45/41）；不预判 v57；无发布/P0/L2；task-106 in_progress。

@@ -29,6 +29,11 @@
 - v56：83 发现；OPEN 8（P0 4：IR-01/02/03/83；P2 4；P1 0）；closed 67；P0 45/41；B9 29/40；R29 待 clean 复核；R30 WIP；B8 归档 29/40；B7 归档 29/40；不预判 v57；C+4 冻结/D178；C+5=A；D193–D311 仅记录；教程 v0.3.2；verify task-100/101（R28/R29 待）；docs task-105/108 完成/task-109；R20 HOLD；无发布/P0 不 waiver/L2；Gate-L NOT PASSED；1.0 未完成；task-106 in_progress。
 - **待办**：verify R28/R29 到齐后交叉；R30 收口后 P35j（最后轮：闭包整根 env、字段后 Index、`vec_get` 可变/写、返回引用 GAP、Vec-of-agg/HashMapGet、门/CI/回填、R-12/回归）；**P35 终稿（10/10）在 R30+verify R30 后**；不预判 v57；WIP/锁不碰。
 
+## 3A. 补记（2026-12-27 13:4x；verify R28–R29 批次；D313）
+
+- **verify R29（同批 `verify-b9-r28-r29-*`；`16839a90`）**：**24 探针 × R28/R29 = 48/48**；Rust 24=5 拒+19 允；**`vec_get` 共享标量读链收口 5 例**（字段读/格式读/`+1`/共享标量引用/`Vec<Wn>` 字段读；R28 拒→R29 允；Rust 允）；保持拒 4（绑定整体/绑定 Wn/传参/无使用；E0507；format 读已移出字段 E0382）；**保守 FP（→R30+）**：`vec_get` 可变 bump（Man 拒/Rust 允）、**字段后 Index 读 `vec_get(vw,0).arr[0].inner.r.a`（Man 拒/Rust 允）**、闭包目标/兄弟读（Man 拒/Rust 允）；合法保持 10；**回归 R28 25 探针 1 diff（vec_get 字段读 FP 修复）/R27 28 1 diff（同）/R26..R1+B8+B7 全 0 diff**；R-12 11/11；borrow 159/159；`real_bench` 33.85s；**无新残留 FN**（P35i 一致）；**R29 clean 由 Lead 记（D313）**；R30 WIP 未碰。
+- **一致**：verify R29 与 P35i 一致；字段后 Index FP 由 R30 收口（P35j）；闭包整根 env/可变/写/返回引用 GAP/Vec-of-agg 等 → R30+ / R31+。
+
 ## 4. 签署与限制
 
 - 本意见为独立评审 L2 只读复核（P35i；task-106）：B9-R29 保守部分收口通过；**IR-83 保持 OPEN [P0]**；`vec_get` 只读链收口；无新 FN；FP/ack→R30+；R29 待 clean 复核/verify R28–R29 待；v56 83/OPEN 8；B9 29/40；R30 WIP；不预判 v57；C+4 冻结/D178；C+5=A；D193–D311 仅记录；设计 26/27 不在本任务；教程 v0.3.2；verify task-100/101/task-89 不代签；docs task-105/108 完成/task-109；R20 HOLD；无发布/P0 不 waiver/L2；Gate-L NOT PASSED；1.0 未完成；不代签 C+4 验收/发布或关闭 IR-01/02/03/83/28/29/35/38。
