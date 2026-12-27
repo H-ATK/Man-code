@@ -1,0 +1,49 @@
+{
+  "schema": "man-verify-task-127-r03-fresh-contract-all/v1",
+  "at": "2026-12-27T19:45:00+08:00",
+  "task": "task-127 (verify-release): verify R-03 fix (B10-R13 d145d184 / task-125: termcheck in --help + termcheck --help + extra args exit 2) and produce/archive fresh contract-all 0 fail/0 warn/5 info (for O4); no payment (public/local); no GL-07 closure; no Gate-L/1.0; no signoff; no v57; B10 non-B9",
+  "r03_fix": {
+    "commit": "d145d184", "round": "B10-R13/40", "task": "task-125", "non_b9": true,
+    "change": "crates/lanc/src/cli.rs + main.rs: cli::subcommand_help('termcheck'); usage_text lists termcheck; termcheck extra args -> usage error exit 2; tests cli/checks updated",
+    "old": "termcheck dispatched in main.rs but absent from --help; contract-cli warn shipped_not_in_help_termcheck; termcheck --bogus silently ignored (per B10-R13 doc)"
+  },
+  "fresh_contract_all": {
+    "run": "2026-12-27 19:41:16-19:41:25 +08:00; working tree HEAD 34b7fc60 (B10 R21/R22 state; non-B9; B10 active); target/debug/lanc.exe mtime 2026-12-27 19:41:21 (rebuilt by B10 at 19:41:40 during/after run); clang on PATH; script scripts/contract-all.ps1 -CheckOnly -OutDir ... -Label fresh-contract-all-2026-12-27",
+    "exit": 0, "elapsed_s": 9,
+    "stdout": ["== contract-all (GL-07) ==", "diagnostics: PASS (102 codes, 28 extras, 0 missing)", "attrs: PASS", "keywords: PASS", "cli: PASS", "TOTAL: fail=0 warn=0 info=5  ->  PASS"],
+    "summary": {"fail": 0, "warn": 0, "info": 5, "ok": true, "git_head": "34b7fc60", "generated_at": "2026-12-27T19:41:25.8033765+08:00"},
+    "info_5": ["diagnostics/diag_extra_in_doc", "attrs/planned_attr_in_doc_only", "attrs/unsupported_dead_entries", "attrs/special_cased_attr_in_unsupported", "cli/subcommand_help_table_gaps (test only)"],
+    "archived": {
+      "dir": "Man大文件/task-127-r03-fresh-contract-all-2026-12-27/",
+      "json": "fresh-contract-all-2026-12-27.json (61,637 B; machine-readable; for O4)",
+      "md": "fresh-contract-all-2026-12-27.md (5,455 B)",
+      "console": ["contract-all-console.txt", "contract-cli-console.txt"]
+    }
+  },
+  "old_archive_pre_r03": {
+    "path": "docs/l9.5/gl-07-contract-all-2026-12-27.{md,json}",
+    "head": "b553ead0", "summary": {"fail": 0, "warn": 1, "info": 5, "ok": true},
+    "warn": "cli/shipped_not_in_help_termcheck: termcheck is shipped (main.rs) but absent from --help",
+    "note": "pre-R-03 archive retained unchanged (not rewritten); fresh run has 0 warn"
+  },
+  "termcheck_behavior": {
+    "lanc_help_lists_termcheck": "yes: 'lanc termcheck —— 终端能力探针（输出终端类型/尺寸/颜色/Unicode；只读；详见 `lanc termcheck --help`）'",
+    "termcheck_help": {"exit": 0, "lines": ["用法：lanc termcheck", "终端能力探针：打印终端类型/尺寸/颜色/Unicode 等能力（只读、无副作用；用于诊断/自动化）。", "`--help` 只打印用法，不执行探针。"]},
+    "termcheck_bogus": {"exit": 2, "error": "错误：`termcheck` 不接受参数 `--bogus`（只有 --help）"},
+    "contract_cli": {"exit": 0, "result": "0 fail, 0 warn, 1 info -> PASS", "dispatched": 15, "doc_8_1": 15, "help_long_flags": 34, "info": "subcommand_help_table_gaps: test"}
+  },
+  "residuals": [
+    "GL-07 NOT closed: R-04 BI single-source/generation, evidence re-run/audit, external/independent still pending; B6 matrix 0/3 can-sign unchanged",
+    "fresh run is on B10 R21/R22 working tree (HEAD 34b7fc60; B10 non-B9, not clean/gate evidence); B9 clean 36/40 unchanged",
+    "target/debug/lanc.exe was rebuilt by B10 concurrently (mtime 19:41:40 after run 19:41:21); fresh output consistently shows cli PASS/termcheck in help; contract-cli reconfirmed help flags 34",
+    "old pre-R-03 archive 0/1/5 kept; task-124 CI run 52097317089 (b8fed8d6, pre-R-03) had contract-all 0 fail/1 warn/4 info PASS; later CI runs post-R-03 should show 0 warn (not re-verified here)",
+    "5 INFO are non-blocking (fail-only gating); contract-all blocking only FAIL",
+    "no payment (public/local); no Gate-L/1.0/signoff/v57; A57/B10-R14 handled separately (task-133)"
+  ],
+  "verdict": {"task_127": "DONE — R-03 fix verified (termcheck help/extra args/contract-cli 0/0/1; fresh contract-all 0 fail/0 warn/5 info PASS; old 0/1/5 confirmed pre-R-03); fresh 0/0/5 archived for O4", "gl07": "NOT CLOSED", "signoff": false},
+  "evidence": {
+    "docs": ["docs/l9.5/verify-task-127-r03-fresh-contract-all-2026-12-27.md", "docs/l9.5/verify-task-127-r03-fresh-contract-all-2026-12-27.json"],
+    "archive": "Man大文件/task-127-r03-fresh-contract-all-2026-12-27/ (fresh-contract-all-2026-12-27.json/.md, contract-all-console.txt, contract-cli-console.txt, SHA256SUMS)",
+    "old": "docs/l9.5/gl-07-contract-all-2026-12-27.{md,json} (pre-R-03 0/1/5)"
+  }
+}
