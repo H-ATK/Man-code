@@ -1,17 +1,17 @@
 # GL-05/06/07 关闭就绪证据矩阵（task-123；B6；D357–D368；2026-12-27；只读汇总；不宣称关闭/Gate-L/1.0）
 
-> 角色：并行 AI-1 `docs-delivery`（task-123；B5 后更新 task-126；只写 docs 范围）。输入：B2 `ebd1f6fc`、B3 `e8d4dd6f`、B4 `40f16c61`（均已验收：D359/D362/D368）；**B5（D371 `ce404920`；task-126；2026-12-27）：教程 v0.3.3（12A B9 R21–R40 补充章+B10 短注）、HTML 重建 263,565/`ae773781…`、归档 28/28 MATCH、校验 34/34+11/11+39（28/28）**；B10 非 B9（R13 修 R-03 termcheck help；R14 A57 收紧＝Lead D372 判 FN、IR-83 同族、不写成安全；R16–R18 GAP-25 探针；不写 R19+ 结果）；D355 clean 复核（P36a/P36c clean、P36b/P36 不 clean；B9 40/40、clean 36/40）；D364（B10 R10+ 顺序：GAP-03→GAP-07/GL-04d→GL-04c→GL-11j）；D365/D367（docs/state-only 用 `[skip ci]`；任何可能计费动作先报批）。
-> **结论先行**：**GL-05/GL-06/GL-07 均未达关闭；0/3 可签核；Gate-L NOT_PASSED；1.0 未完成**。本文件只做“判据↔证据↔缺口↔阻塞↔顺序”对照；**不关闭/不代签/不重写教程/不改 HTML/不改语言/CI/18 其他**；**不预判 v57**；P0 不 waiver；L2；无发布；不写 B10 R10+ 结果。
+> 角色：并行 AI-1 `docs-delivery`（task-123；B5 后更新 task-126；只写 docs 范围）。输入：B2 `ebd1f6fc`、B3 `e8d4dd6f`、B4 `40f16c61`（均已验收：D359/D362/D368）；**B5（D371 `ce404920`；task-126；2026-12-27）：教程 v0.3.3（12A B9 R21–R40 补充章+B10 短注）、HTML 重建 263,565/`ae773781…`、归档 28/28 MATCH、校验 34/34+11/11+39（28/28）**；B10 非 B9（**21/40**；R13 修 R-03；R14 A57 收紧＝Lead D372 判 FN、IR-83 同族、**待 verify task-129/133、不写成安全**；R15 A17 嵌套；R16–R19 GAP-25 批 3–6；R20 半程审计 `1ab87a9b`；R21 批 7 `0b1b329e`；**R15–R19 CI 待回填**；**R20 全量门未跑（锁 busy）**；**R22+ GAP-03**；不写 R22+ 结果）；D355 clean 复核（P36a/P36c clean、P36b/P36 不 clean；B9 40/40、clean 36/40）；D364（B10 **R22+** 顺序：GAP-03→GAP-07/GL-04d→GL-04c→GL-11j）；D365/D367（docs/state-only 用 `[skip ci]`；任何可能计费动作先报批）。
+> **结论先行**：**GL-05/GL-06/GL-07 均未达关闭；0/3 可签核；Gate-L NOT_PASSED；1.0 未完成**。本文件只做“判据↔证据↔缺口↔阻塞↔顺序”对照；**不关闭/不代签/不重写教程/不改 HTML/不改语言/CI/18 其他**；**不预判 v57**；P0 不 waiver；L2；无发布；不写 B10 R22+ 结果。
 
 ## 0. 总览（关闭就绪度）
 
 | 项 | 结论 | 已有证据（最新） | 主要缺口/阻塞 | 关闭顺序 |
 |---|---|---|---|---|
 | **GL-05 手册+清单+教程** | **未达关闭**（B5 已完成：教程 v0.3.3 含 12A B9 章；HTML 重建/归档 28/28；但“只读能写代码”未证、clean VM/真机/跨端未做、P0 GAP 未闭） | 教程 **v0.3.3**（12A B9 R21–R40+B10 短注；113,419 B；B5）；HTML **263,565/`ae773781…`**@19:25:08；归档 **28/28 MATCH**（旧 v0.3.2 254,082/`6f814e0a…` 保留）；示例 **34/34**、完整块 **11/11**、片段 39（28/28）；14–17 手册 B9 同步（B2）；QEMU x86_64 TCG 8/8；不变量 15 章（15.6 B9） | B5 已解冻/重建；“只读文档能写代码”无独立验证；clean VM 教程实跑/arm64/真机 ENV_BLOCKED；GAP-03/07/25 P0 未闭；GL-08/GL-11 依赖 | 依赖 GL-04/08/11 + P0 GAP → clean VM/真机 → 独立复核/verify → Lead 签核（B5 已完成） |
-| **GL-06 Dogfood** | **未达关闭**（D0–D0.8 5,355 行/91 tests PASS；D1–D4 未做） | D0–D0.8：**18 模块/91 tests/5,355 行**（测试 2,667；代码+注释 ≈2,359；空行 329）；2026-12-27 18:42–18:43 刷新 PASS（`lanc test` 41.94s；`gl-06-dogfood-d0-2026-12-27.json`）；阶段报告 `docs/l7/dogfood-report.md` | **D1–D4 等 GL-08**（文件/进程/线程/时间）；文件 I/O、LSP stdio、Win/Linux 双端闭环、性能/内存未做；B9 借用规则未在 dogfood 系统覆盖；≥5k≠完成 | 需 GL-08（G8-0/G8-3 → D1–D4）+ GL-11 借用正确性（B9/B10）→ 补 D1–D4/双端/性能 → 报告 → 独立复核/verify → Lead 签核 |
-| **GL-07 契约生成化** | **部分就绪，未达关闭**（R-03 已修；contract-bi 已进 CI（run `52097317089` 4/4）；contract-all 0 warn 记录；生成化/单一源待） | `contract-all`：**B10-R13 记录 0 fail/0 warn/5 info PASS**（verify **task-127 待**；B5 19:25 复核旧 lanc 曾 `binary_stale`）；`contract-bi`：**0 fail/0 warn/2 info**（03 32 行/85 名；18 §7 85 名；覆盖 76/85；9 source-missing planned）；R-11/BI-30 已处理；归档 `gl-07-*-2026-12-27.*`；CI：contract-all/**contract-bi**/manual-* 已接 `check.ps1`+`ci.yml`（task-124 `b8fed8d6`；**CI run `52097317089` success 4/4**；BI 日志 0 fail/0 warn/2 info；$0） | **R-03 已由 B10-R13（`d145d184`；非 B9）修**：`termcheck` 进 `--help`/`termcheck --help`；contract-all 0 warn 为 B10-R13 记录（**verify task-127 待**；不得写成已验证）；**contract-bi 已进 CI（task-124；verify 证据 `verify-task-124-contract-bi-ci-2026-12-27.*`）**；BI 单一源仍人工（R-04）；生成式对照/`git diff --exit-code` 自动回写未做（18 Lead-owned）；9 names planned/未实现；**A57=B10 FN**（见下）；GL-07 未关闭 | verify task-127（contract-all 0 warn）+ 最新构建复跑 → R-04 BI 单一源/生成化（Lead/主线决定）→ 独立复核/verify → Lead 签核 |
+| **GL-06 Dogfood** | **未达关闭**（D0–D0.8 5,355 行含测试 2,667/91 tests PASS；D1–D4 未做） | D0–D0.8：**18 模块/91 tests/5,355 行**（**含测试 2,667 行**；代码+注释 ≈2,359；空行 329）；**D0 刷新时点 2026-12-27 18:42–18:43（B10-R9 树 `7d14524a`；lanc mtime 18:33:31；D0 仅纯内存、不覆盖 B9/B10 借用语义）**；`lanc test` 41.94s；`gl-06-dogfood-d0-2026-12-27.json`；阶段报告 `docs/l7/dogfood-report.md` | **D1–D4 等 GL-08**（文件/进程/线程/时间）；文件 I/O、LSP stdio、Win/Linux 双端闭环、性能/内存未做；B9/B10 借用规则未在 dogfood 覆盖；≥5k≠完成；**D0 时点非当前 B10 语义** | 需 GL-08（G8-0/G8-3 → D1–D4）+ GL-11 借用正确性（B9/B10）→ 补 D1–D4/双端/性能 → 报告 → 独立复核/verify → Lead 签核 |
+| **GL-07 契约生成化** | **部分就绪，未达关闭**（R-03 已修；contract-bi 已进 CI（run `52097317089` 4/4）；contract-all 0 warn 记录；生成化/单一源待） | `contract-all`：**B10-R13 记录 0 fail/0 warn/5 info PASS**（verify **task-127 待**；B5 19:25 复核旧 lanc 曾 `binary_stale`）；`contract-bi`：**0 fail/0 warn/2 info**（03 32 行/85 名；18 §7 85 名；覆盖 76/85；9 source-missing planned）；R-11/BI-30 已处理；归档 `gl-07-*-2026-12-27.*`；CI：contract-all/**contract-bi**/manual-* 已接 `check.ps1`+`ci.yml`（task-124 `b8fed8d6`；**CI run `52097317089` success 4/4**；BI 日志 0 fail/0 warn/2 info；$0） | **R-03 已由 B10-R13（`d145d184`；非 B9）修**：`termcheck` 进 `--help`/`termcheck --help`；contract-all 0 warn 为 B10-R13 记录（**verify task-127 待**；不得写成已验证）；**contract-bi 已进 CI（task-124；verify 证据 `verify-task-124-contract-bi-ci-2026-12-27.*`）**；BI 单一源仍人工（R-04）；生成式对照/`git diff --exit-code` 自动回写未做（18 Lead-owned）；9 names planned/未实现；**A57=B10 FN**（见下）；GL-07 未关闭 | verify task-127 已完成（R-03；fresh 0/0/5）→ R-04 BI 单一源/生成化（task-132）→ 独立复核/verify → Lead 签核 |
 
-**共同阻塞**：Gate-L **NOT_PASSED**（GL-11 a–k 未完成；GL-04a 部分/GL-04b–f 未做；GL-08 仅 G8-0/G8-3；GL-09 未过、GL-10 未过；GL-05/06/07、GL-01、COMMON-01 未完成；spec_gaps 31/3；P0 GAP-03/07/25 未关闭；GAP-28–31 待做）；IR-83 **[P0] OPEN**（Lead 决定暂不关，留到 Gate-L/GAP-03 收口阶段并须列明残留；**A57=B10 FN 属 IR-83 同族**）；GAP-35 OPEN；B10 主线进行中（非 B9；R13 修 R-03；R14 A57 收紧；R16–R18 GAP-25 探针；GAP-03/GL-11j 顺序）；CI 成本纪律（D365/D367）；**B5 已完成（教程 v0.3.3/HTML 重建/归档 28/28）；clean VM/真机/环境仍 ENV_BLOCKED**。
+**共同阻塞**：Gate-L **NOT_PASSED**（GL-11 a–k 未完成；GL-04a 部分/GL-04b–f 未做；GL-08 仅 G8-0/G8-3；GL-09 未过、GL-10 未过；GL-05/06/07、GL-01、COMMON-01 未完成；spec_gaps 31/3；P0 GAP-03/07/25 未关闭；GAP-28–31 待做）；IR-83 **[P0] OPEN**（Lead 决定暂不关，留到 Gate-L/GAP-03 收口阶段并须列明残留；**A57=B10 FN 属 IR-83 同族**）；GAP-35 OPEN；B10 主线进行中（非 B9；**21/40**；R13 修 R-03；R14 A57 收紧；R15–R19；R20 半程审计；R21 批 7；R15–R19 CI 待回填；R20 全量门未跑；**R22+ GAP-03**）；CI 成本纪律（D365/D367）；**B5 已完成（教程 v0.3.3/HTML 重建/归档 28/28）；clean VM/真机/环境仍 ENV_BLOCKED**。
 
 ## 1. GL-05 逐项（对照 Gate 清单判据；判据原文见 `规划清单/Man三环Gate清单.md`）
 
@@ -31,11 +31,13 @@
 
 | # | 判据 | 现状 | 证据位置 | 未完成/阻塞 | 顺序 |
 |---|---|---|---|---|---|
-| 1 | Man 写 ≥5k 行非平凡程序（编辑器核心：文本缓冲+高亮+文件树+LSP 客户端） | **行数达标但仅 D0–D0.8（纯内存）**：18 模块/91 tests/5,355 行 PASS（2026-12-27 刷新 41.94s）；LSP 仅消息模型（`lsp_msg`/`lsp_session`），无 stdio/闭环 | `dogfood/editor-core/`；`gl-06-dogfood-d0-2026-12-27.json`；`docs/l7/dogfood-report.md`；`docs/l9.5/gl-06-dogfood-d0-2026-12-22.md` | D1–D4 等 GL-08；文件 I/O/LSP stdio/双端/性能未做；**≥5k≠完成** | 高（D0 已完成；D1–D4 待 GL-08） |
+| 1 | Man 写 ≥5k 行非平凡程序（编辑器核心：文本缓冲+高亮+文件树+LSP 客户端） | **行数达标但仅 D0–D0.8（纯内存）**：18 模块/91 tests/**5,355 行（含测试 2,667）** PASS；**D0 刷新时点 2026-12-27 18:42–18:43（B10-R9 树 `7d14524a`）**；LSP 仅消息模型（`lsp_msg`/`lsp_session`），无 stdio/闭环 | `dogfood/editor-core/`；`gl-06-dogfood-d0-2026-12-27.{json,md}`；`docs/l7/dogfood-report.md` | D1–D4 等 GL-08；文件 I/O/LSP stdio/双端/性能未做；**≥5k≠完成**；**D0 非当前 B10 语义**（不覆盖 B9/B10 借用规则） | 高（D0 已完成；D1–D4 待 GL-08） |
 | 2 | Windows/Linux 上跑通 `lanc` + LSP/DAP + fmt + pkg | **未做**：仅 D0 纯内存 `lanc test`；无文件/进程/线程/时间（GL-08 范围） | `docs/l7/dogfood-plan.md`（D1–D4）；GL-08 现状（仅 G8-0/G8-3） | **GL-08 G8-0/G8-3 → D1–D4**；Windows/Linux 双端；LSP stdio/DAP/fmt/pkg 集成；性能/内存 | 高（依赖 GL-08；GL-08 落后） |
 | 3 | 记录借用误报/千行、缺库、工具链卡点、性能瓶颈 | **部分**：D0 F1–F10 路由/报告；D0 借用误报 0（纯内存切片）；工具链卡点已记录；**性能/千行指标/B9 借用规则未覆盖** | `docs/l9.5/gl-06-d0-findings-routing-2026-12-22.md`；`docs/l7/dogfood-report.md` | 性能/内存未测；B9 R21–R40 借用语义未在 dogfood 系统验证；D1–D4 后需重测 | 中（GL-08 后） |
 
 **GL-06 结论**：**D0 阶段收口，GL-06 未完成**；没有任何“GL-06 关闭/≥5k=完成”依据；关闭须 GL-08 落地 + D1–D4 + 双端/性能 + 独立复核；**当前不关闭**。
+
+> **D0 时点/行数口径（O7；task-131）**：2026-12-27 刷新于 **18:42–18:43**（B10-R9 树；`git_head` `7d14524a`；lanc mtime 18:33:31）；**5,355 行含测试行 2,667**（代码+注释≈2,359；空行 329）；D0 仅纯内存模块，**不反映/不覆盖 B9/B10 借用规则或当前 B10 语义**；D1–D4 仍等 GL-08；不写成 GL-06 完成。
 
 ## 3. GL-07 逐项
 
@@ -43,48 +45,50 @@
 |---|---|---|---|---|---|
 | 1 | `diag.rs::codes::ALL` → 18 章全量清单（脚本） | **PASS**：diagnostics 102 codes/28 extras/0 missing；只读对照 | `gl-07-contract-all-2026-12-27.*`；`scripts/contract-all.ps1` | 28 extras 已分诊（§4.5）；无自动回写（18 Lead-owned） | 低（已就绪） |
 | 2 | `KNOWN_ATTRS`/`UNSUPPORTED_ATTRS` → 属性表 | **PASS**（attrs） | 同上 | 无自动回写/生成化 | 低–中 |
-| 3 | `--help` → CLI 表 | **PASS（R-03 已修；B10-R13 `d145d184`；非 B9）**：`termcheck` 进 `--help`/`termcheck --help`；B10-R13 记录 contract-all **0 fail/0 warn**；verify task-127 待；B5 19:25 复核旧 lanc 曾 `binary_stale`（非 R-03） | 同上；`b10-r13-r03-termcheck-help-2026-12-27.md`；B10-R13 记录；18 §8.1/§8.2 历史注 | 最新构建 + verify task-127 复跑（contract-all 0 warn 尚未独立 verify）；18 §8.1 旧注已在 task-128 加历史注（本线不改 18 其他） | 低–中（复跑/verify 即可；非 R-03） |
-| 4 | CI `git diff --exit-code` | **部分（CI 已接，非生成→diff）**：`contract-all -CheckOnly`、**contract-bi -CheckOnly**（task-124 `b8fed8d6`；**run `52097317089` 4/4；BI 日志 0 fail/0 warn/2 info**）、manual-verify、manual-tutorial-check、QEMU 已接 `check.ps1`+`ci.yml`；**不是**“生成→git diff --exit-code”模式（18 Lead-owned；脚本只读） | `scripts/check.ps1`；`.github/workflows/ci.yml`；`verify-task-124-contract-bi-ci-2026-12-27.*`；`gl-07-*-2026-12-27.*` | 生成式对照/18 回写流程；BI 单一源（R-04）；最新构建 + verify task-127 | 中（Lead/主线决定） |
+| 3 | `--help` → CLI 表 | **PASS（R-03 已修；B10-R13 `d145d184`；非 B9）**：`termcheck` 进 `--help`/`termcheck --help`；B10-R13 记录 contract-all **0 fail/0 warn**；verify task-127 待；B5 19:25 复核旧 lanc 曾 `binary_stale`（非 R-03） | 同上；`b10-r13-r03-termcheck-help-2026-12-27.md`；B10-R13 记录；18 §8.1/§8.2 历史注 | verify task-127 已完成（fresh 0/0/5）；18 §8.1 旧注已在 task-128 加历史注（本线不改 18 其他） | 低–中（复跑/verify 即可；非 R-03） |
+| 4 | CI `git diff --exit-code` | **部分（CI 已接，非生成→diff）**：`contract-all -CheckOnly`、**contract-bi -CheckOnly**（task-124 `b8fed8d6`；**run `52097317089` 4/4；BI 日志 0 fail/0 warn/2 info**）、manual-verify、manual-tutorial-check、QEMU 已接 `check.ps1`+`ci.yml`；**不是**“生成→git diff --exit-code”模式（18 Lead-owned；脚本只读） | `scripts/check.ps1`；`.github/workflows/ci.yml`；`verify-task-124-contract-bi-ci-2026-12-27.*`；`gl-07-*-2026-12-27.*` | 生成式对照/18 回写流程；BI 单一源（R-04；task-132）；verify task-127 已完成 | 中（Lead/主线决定） |
 | 5 | 生成式对照/BI 对齐（B4-R3 补记） | **部分**：`contract-bi` **0 fail/0 warn/2 info**；R-11/BI-30 已处理；9 source-missing planned；BI 单一源人工；历史 `gl-07-*-c4/p21b` 证据保留 | `gl-07-bi-contract-2026-12-27.*`；`gl-07-b4-r11-bi30-classification-2026-12-27.md`；`parallel-docs-requests` §78 | 9 names planned/未实现（不写成已支持）；BI 单一源；生成式/CI artifact；GL-07 未关闭 | 中（随 P0/GL-11j） |
 
-**GL-07 结论**：**契约只读对照与 R-11/BI-30 对齐已达成（contract-all/-bi PASS）**；**R-03 已由 B10-R13 修（非 B9；termcheck help；contract-all 0 warn 为 B10-R13 记录、verify task-127 待）**；**contract-bi 已进 CI（task-124；run `52097317089` 4/4，0 fail/0 warn/2 info）**；**关闭需**：verify task-127 的 contract-all 0 warn 复核 + R-04 BI 单一源/生成化决定 + 独立复核/verify；**当前不关闭**。
+**GL-07 结论**：**契约只读对照与 R-11/BI-30 对齐已达成（contract-all/-bi PASS）**；**R-03 已由 B10-R13 修（非 B9；termcheck help）；fresh contract-all 0/0/5 已由 task-127 formal verify 归档（`83baca1a`）**；**contract-bi 已进 CI（task-124；run `52097317089` 4/4，0 fail/0 warn/2 info）**；**关闭需**：R-04 BI 单一源/生成化（task-132）+ 独立复核/verify；**当前不关闭**。
 
-**A57 / B10 注（task-128；非 B9；不写成安全）**：**A57 = Lead D372 判 FN**（FnMut 闭包存活期外部写根；Man 允 vs Rust E0506；真实运行时别名风险；**IR-83 同族**；非 FN-DIFF；不新开 IR/P0 族）；B10-R12 发现并报 Lead；**B10-R14 `38de4f6b` 已收紧为拒**（A18d/A18h 由允→拒；A18a/c/e/g/i 仍拒；A18b/A18j/A18f 仍允；`b10-r14-a57-tighten-fmut-root-write-2026-12-27.md`）；**不写成已验证安全**；IR-83 OPEN；**B10 17/40（非 B9；不写 R19+ 结果）**；B10 不混入 B9 clean。
+**A57 / B10 注（task-131 更新；非 B9；不写成安全）**：**A57 = Lead D372 判 FN**（FnMut 闭包存活期外部写根；Man 允 vs Rust E0506；真实运行时别名风险；**IR-83 同族**；非 FN-DIFF；不新开 IR/P0 族）；B10-R12 发现并报 Lead；**B10-R14 `38de4f6b` 已收紧为拒**（A18d/A18h 由允→拒；A18a/c/e/g/i 仍拒；A18b/A18j/A18f 仍允）；**状态词＝“B10-R14 已收紧；待 verify task-129/133；不写成安全/已验证”**（p36 矩阵 A57 行“FIXED B10-R14”仅指代码已收紧，不等于已验证安全；该文件为主线维护，本线未改，待主线/Lead 同步）；IR-83 OPEN；**B10 21/40（非 B9；不写 R22+ 结果；R15–R19 CI 待回填；R20 全量门未跑）**；B10 不混入 B9 clean。
 
 ## 4. 依赖与顺序（并入 D364/B10 顺序；不写 B10 结果）
 
-1. **P0 与语言核心（最高优先）**：GAP-03/07/25 收口 + GL-04c/04d + GL-11j；B10 主线按 D364（R10+：GAP-03 → GAP-07/GL-04d → GL-04c → GL-11j；B10 非 B9、不混入 B9 clean）。
+1. **P0 与语言核心（最高优先）**：GAP-03/07/25 收口 + GL-04c/04d + GL-11j；B10 主线按 D364（**R22+**：GAP-03 → GAP-07/GL-04d → GL-04c → GL-11j；B10 21/40、非 B9、不混入 B9 clean；R15–R19 CI 待回填、R20 全量门未跑）。
 2. **GL-08**：G8-0/G8-3 → G8-1/2/4/… → D1–D4（GL-06 前置）；GL-08 未完成是 GL-06 的硬阻塞。
 3. **GL-11**：a–k 未完成（GL-11j 由 B10 core-first 推进；GAP-25 探针已见 B10-R5/R7）；GL-11 未过 → Gate-L 未过。
 4. **GL-05**：B5 已完成（教程 v0.3.3/12A/HTML 重建/归档 28/28）→ clean VM/真机窗口 + “只读能写代码”独立验证 → 独立复核。
 5. **GL-06**：D0 已完成；D1–D4 待 GL-08；双端/性能/LSP stdio 待做。
-6. **GL-07**：R-03 已由 B10-R13 修（contract-all 0 warn 记录）；contract-bi 已进 CI（run `52097317089` 4/4）；剩余 verify task-127、R-04 BI 单一源/生成化由 Lead/主线决定；9 names planned 不阻塞但须如实；A57=B10 FN（IR-83 同族；R14 收紧；不写成安全）。
+6. **GL-07**：R-03 已由 B10-R13 修（contract-all 0 warn 记录）；contract-bi 已进 CI（run `52097317089` 4/4）；verify task-127 已完成；剩余 R-04 BI 单一源/生成化由 task-132/Lead 决定；9 names planned 不阻塞但须如实；A57=B10 FN（IR-83 同族；R14 收紧；待 verify task-129/133；不写成安全）。
 7. **GL-09/10、GL-01、COMMON-01**：并行证据线（verify-release/Lead）；Gate-L 总体收口后统一签核。
 8. **Gate-L/1.0**：以上全部 + GL-11/GL-04/GL-08/GL-09/GL-10/GL-01 等完成 + P0 GAP 关闭 + IR-83 关闭决策；**当前 NOT_PASSED；1.0 未完成；无发布**。
 
 ## 5. 请求/待 Lead 决策（B6 只列不代做）
 
-- **R-03**：**已由 B10-R13（非 B9）修**：`termcheck` 进 `--help`/`termcheck --help`；B10-R13 记录 contract-all 0 warn；**verify task-127 待**；18 §8.1/§8.2 已加历史注（task-128；本线不改 18 其他）。
+- **R-03**：**已由 B10-R13（非 B9）修**；**task-127 formal verify 通过（`83baca1a`）**：`lanc --help` 含 `termcheck`；`termcheck --help` exit 0；`termcheck --bogus` exit 2；`contract-cli` 0/0/1；**fresh contract-all 0 fail/0 warn/5 info**（19:41:16–25；`34b7fc60`）；证据 `verify-task-127-r03-fresh-contract-all-2026-12-27.{json,md}`；归档 `Man大文件\task-127-r03-fresh-contract-all-2026-12-27\`；**运行于 B10 R21/R22 工作树（非 B9、非门/clean 证据）**；旧 `gl-07-contract-all-2026-12-27.*`（0/1/5，`b553ead0`）保留为 R-03 前历史；docs 19:41:57 只读复核同为 0/0/5；18 §8.1/§8.2 已加历史注（task-128）。
+- **R-04（O5；Lead D375）**：**不 waiver**；由 task-132（docs）实现 **BI 单一源/生成化 + `git diff --exit-code` 校验**（权威源=03 §5 BI 表；保留 9 source-missing planned/未实现、不伪造；不改 03/核心/CI/教程/HTML/18 其他）；**未完成前 GL-07 不关闭**。
+- **task-127/129（O6）**：**task-127 完成**（`83baca1a`；R-03/contract-all 0/0/5、`contract-cli` 0/0/1）；**task-129/133（A57/R14 verify）待**；**R15–R19 CI 待回填**；**R20 全量门未跑（锁 busy）**；不写成已验证安全。
 - **contract-bi 进 CI**：**已由 task-124 完成并 verify**（`b8fed8d6`；`check.ps1`+`ci.yml`；run `52097317089` 4/4；BI 0 fail/0 warn/2 info；$0）；**BI 单一源（R-04）** 仍待 Lead/主线决定；9 source-missing planned/未实现。
-- **最新构建 + verify task-127**：contract-all 0 warn 目前为 B10-R13 记录（B5 19:25 旧 lanc 见 `binary_stale`）；待 verify task-127 复核归档。
-- **A57 / B10**：Lead D372 判 A57=FN（IR-83 同族；非 B9）；B10-R14 `38de4f6b` 已收紧；不写成安全；B10 17/40（不写 R19+）。
+- **task-127 已完成（`83baca1a`）**：R-03 验证通过（`--help` 含 termcheck；`termcheck --help` exit0；`--bogus` exit2；`contract-cli` 0/0/1）；fresh contract-all **0/0/5**（19:41:16–25；`34b7fc60`）；`verify-task-127-r03-fresh-contract-all-2026-12-27.{json,md}`；归档 `Man大文件\task-127-r03-fresh-contract-all-2026-12-27\`；旧档 0/1/5 保留为 R-03 前历史。
+- **A57 / B10**：Lead D372 判 A57=FN（IR-83 同族；非 B9）；B10-R14 `38de4f6b` 已收紧；**待 verify task-129/133；不写成安全/已验证**；**B10 21/40**（R20 `1ab87a9b`、R21 `0b1b329e`；R15–R19 CI 待回填；R20 全量门未跑；R22+ GAP-03；不写 R22+）。
 - **B5 HTML 重建/教程解冻**：**已完成**（D371；教程 v0.3.3/12A；HTML 263,565/`ae773781…`；归档 28/28 MATCH）；不再待批。
-- **最新构建复跑 contract-all**：B10 WIP 源码新于现有 lanc（`binary_stale`）；待最新构建后复跑归档（非 docs 缺陷）。
+- **fresh contract-all（O4）**：**task-127 formal verify**：**0 fail/0 warn/5 info PASS**（19:41:16–25；`git_head` `34b7fc60`；`verify-task-127-r03-fresh-contract-all-2026-12-27.{json,md}`；归档 `Man大文件\task-127-r03-fresh-contract-all-2026-12-27\`）；docs 19:41:57 只读复核同为 0/0/5；旧 `gl-07-contract-all-2026-12-27.*`（0/1/5，`b553ead0`）为 R-03 前历史保留。
 - **clean VM/真机/跨端**：GL-05 UART/教程实跑、GL-06 双端仍受环境/GL-08 限制（QEMU≠真机；ENV_BLOCKED 如实）。
 - **Gate 清单旧文**：GL-05 条“v0.2.1/BI-01..25/13 章骨架”为历史文本；本矩阵以当前实测为准；Gate 清单更新归 Lead（本线不改）。
 - **IR-83 关闭时机**：Lead 决定留到 Gate-L/GAP-03 收口阶段（须列明残留）；本矩阵不代关。
-- **B10 非 B9**：R13 修 R-03、R14 A57 收紧（Lead D372 判 FN；IR-83 同族）、R16–R18 GAP-25 探针；B10 17/40；不写 B10 R19+ 结果；不混入 B9 clean；A57 不写成安全。
+- **B10 非 B9**：**21/40**（R13 修 R-03；R14 A57 收紧；R15 A17 嵌套；R16–R19 GAP-25 批 3–6；R20 半程审计 `1ab87a9b`；R21 批 7 `0b1b329e`）；**R15–R19 CI 待回填；R20 全量门未跑（锁 busy）；R22+ GAP-03**；不写 B10 R22+ 结果；不混入 B9 clean；A57 不写成安全（待 verify task-129/133）。
 
 ## 6. 证据索引（只读；2026-12-27 快照）
 
-- GL-05：`docs/manual/README.md` §44/§44.9；`14 §14.9`/`15 §15.6`/`16 §16.6`/`17 §17.12`；教程 v0.3.2；HTML 254,082/`6f814e0a…`；归档 27/27；`gl-05-qemu-verify-2026-12-22.json`；`scripts/manual-verify.ps1`/`manual-tutorial-check.ps1`/`manual-qemu-verify.ps1`；`check.ps1`/`ci.yml`。
-- GL-06：`dogfood/editor-core/`；`gl-06-dogfood-d0-2026-12-27.json`；`gl-06-dogfood-d0-2026-12-22.md`（刷新注）；`docs/l7/dogfood-report.md`；`docs/l7/dogfood-plan.md`；`gl-06-d0-findings-routing-2026-12-22.md`。
-- GL-07：`gl-07-contract-all-2026-12-27.{json,md}`；`gl-07-bi-contract-2026-12-27.{json,md}`；`gl-07-b4-r11-bi30-classification-2026-12-27.md`；`gl-07-r03-bi-ci-a57-b10-status-2026-12-27.md`；`verify-task-124-contract-bi-ci-2026-12-27.{md,json}`；`b10-r13-r03-termcheck-help-2026-12-27.md`；`b10-r14-a57-tighten-fmut-root-write-2026-12-27.md`；`gl-07-contract-review-2026-12-22.md`；`gl-07-*-2026-12-24-c4/p21b.*`；`parallel-docs-requests` §78；03/18；`scripts/contract-*`。
+- GL-05：`docs/manual/README.md` §44/§44.10；`14 §14.10`/`15 §15.6`/`16 §16.6`/`17 §17.12`；教程 **v0.3.3**；HTML **263,565/`ae773781…`**@19:25:08；归档 **28/28 MATCH**（旧 v0.3.2 254,082/`6f814e0a…`、归档 27/27 为历史保留）；`gl-05-qemu-verify-2026-12-22.json`；`scripts/manual-verify.ps1`/`manual-tutorial-check.ps1`/`manual-qemu-verify.ps1`；`check.ps1`/`ci.yml`。
+- GL-06：`dogfood/editor-core/`；`gl-06-dogfood-d0-2026-12-27.json`（**D0 时点 18:42–18:43/B10-R9 树 `7d14524a`；5,355 行含测试 2,667；纯内存**）；`gl-06-dogfood-d0-2026-12-22.md`（刷新注）；`docs/l7/dogfood-report.md`；`docs/l7/dogfood-plan.md`；`gl-06-d0-findings-routing-2026-12-22.md`。
+- GL-07：**`verify-task-127-r03-fresh-contract-all-2026-12-27.{json,md}`（task-127 formal verify：R-03 通过；fresh 0/0/5；`34b7fc60`；归档 `Man大文件\task-127-r03-fresh-contract-all-2026-12-27\`）**；`gl-07-contract-all-2026-12-27.{json,md}`（0/1/5，R-03 前历史）；`gl-07-bi-contract-2026-12-27.{json,md}`；`gl-07-bi-contract-2026-12-27.{json,md}`；`gl-07-b4-r11-bi30-classification-2026-12-27.md`；`gl-07-r03-bi-ci-a57-b10-status-2026-12-27.md`；`verify-task-124-contract-bi-ci-2026-12-27.{md,json}`；`b10-r13-r03-termcheck-help-2026-12-27.md`；`b10-r14-a57-tighten-fmut-root-write-2026-12-27.md`；`gl-07-contract-review-2026-12-22.md`；`gl-07-*-2026-12-24-c4/p21b.*`；`parallel-docs-requests` §78；03/18；`scripts/contract-*`。
 - 通用：`规划清单/Man三环Gate清单.md`；`status/manifest.json`（当前值）；`docs/l9.5/gate-l-other-key-blocks-fast-order-2026-12-27.md`；`docs/l9.5/gl-05-06-07-evidence-gaps-next-batch-2026-12-27.md`；`docs/l9.5/gl-05-06-07-common-01-plan-2026-12-22.md` §78/§79。
 
 ## 7. 明确不宣称
 
-- **不宣称** GL-05/GL-06/GL-07 关闭；**不宣称** Gate-L 通过/1.0 完成/已发布；**不宣称** clean 40/40、P36 clean、IR-83 关闭；**不宣称** A57 已安全/已验证；**不宣称** B10 18+ 结果/混入 B9 clean；**不宣称** ≥5k=GL-06 完成；**不宣称** 9 source-missing 已支持；**不宣称** 教程 v0.3.3 已发布/已 tag（仅本地重建+归档，不发布/不 tag）；不代签/不预判 v57；P0 不 waiver；L2。
+- **不宣称** GL-05/GL-06/GL-07 关闭；**不宣称** Gate-L 通过/1.0 完成/已发布；**不宣称** clean 40/40、P36 clean、IR-83 关闭；**不宣称** A57 已安全/已验证；**不宣称** B10 22+ 结果/混入 B9 clean；**不宣称** ≥5k=GL-06 完成；**不宣称** 9 source-missing 已支持；**不宣称** R-04 已解决；**不宣称** 教程 v0.3.3 已发布/已 tag（仅本地重建+归档，不发布/不 tag）；不代签/不预判 v57；P0 不 waiver；L2。
 
 ## 8. B5 记录（D371 `ce404920`；task-126；2026-12-27；不关闭）
 
@@ -95,8 +99,19 @@
 
 ## 9. task-128 更新（R-03 / contract-bi CI / BI 9 planned / A57=B10 FN / B10 状态；2026-12-27；不关闭）
 
-- **R-03**：B10-R13 `d145d184` 修（`termcheck` 进 `--help`/`termcheck --help`；非 B9）；contract-all **0 fail/0 warn** 为 B10-R13 记录；**verify task-127 待**（B5 19:25 复核旧 lanc 曾 `binary_stale`；非 R-03 缺陷）。
+- **R-03**：B10-R13 `d145d184` 修（`termcheck` 进 `--help`/`termcheck --help`；非 B9）；**task-127 formal verify 已完成**（`83baca1a`；fresh 0/0/5；`verify-task-127-*`；task-128 时点“verify 待”，见 §10）。
 - **contract-bi**：task-124 `b8fed8d6` 进 `check.ps1`+`ci.yml`；verify 证据 `verify-task-124-contract-bi-ci-2026-12-27.*`：**CI run `52097317089` success 4/4**；BI 日志 **0 fail/0 warn/2 info PASS**；$0 无付费；9 source-missing planned/未实现；R-04 单一源仍缺口。
-- **A57 / B10**：B10-R12 发现；**Lead D372 判 FN**（FnMut 存活期外部写根；Man 允/Rust E0506；IR-83 同族；非 FN-DIFF；不写成安全）；**B10-R14 `38de4f6b` 已收紧为拒**；IR-83 OPEN；**B10 17/40（非 B9；不写 R19+ 结果）**；B10 不混入 B9 clean。
+- **A57 / B10**：B10-R12 发现；**Lead D372 判 FN**（FnMut 存活期外部写根；Man 允/Rust E0506；IR-83 同族；非 FN-DIFF；不写成安全）；**B10-R14 `38de4f6b` 已收紧为拒**（**待 verify task-129/133；不写成安全**）；IR-83 OPEN；**B10 21/40（非 B9；B5 时点 17/40；现见 §9/§10；不写 R22+ 结果）**；B10 不混入 B9 clean。
 - **18 历史注**：`设计文档/18` §8.1/§8.2/§10 已加 2026-12-27 历史注（R-03/BI/CI/A57/B10；旧“未写 usage/CI 未接”为当时记录）；本线不改 18 其他。
 - **GL-07/GL-05/GL-06 仍未关闭；0/3 可签核；Gate-L NOT_PASSED；1.0 未完成；不发布/不 tag；不代签/不预判 v57；P0 不 waiver；L2。**
+
+## 10. task-131：task-130 O1–O7 修订（2026-12-27；不关闭）
+
+- **O1**：A57 状态词统一为“**B10-R14 已收紧；待 verify task-129/133；不写成安全/已验证**”；`FIXED B10-R14` 仅指代码收紧；p36 矩阵 A57 行（主线维护）未改，待主线/Lead 同步。
+- **O2**：§6 证据索引 GL-05 → v0.3.3/263,565/`ae773781…`/28/28（旧 v0.3.2/254,082/`6f814e0a…`/27/27 标历史）；§0/§1/§8 已一致。
+- **O3**：B10 **21/40**（R20 `1ab87a9b` 半程审计；R21 `0b1b329e` 批 7；R15–R19 CI 待回填；R20 全量门未跑（锁 busy）；R22+ GAP-03；非 B9；不写 R22+ 结果；不混入 B9 clean）。
+- **O4**：fresh contract-all **0/0/5 PASS** 已由 **task-127 formal verify** 归档（`83baca1a`；`verify-task-127-r03-fresh-contract-all-2026-12-27.{json,md}`；`Man大文件\task-127-r03-fresh-contract-all-2026-12-27\`；19:41:16–25；`34b7fc60`；运行于 B10 R21/R22 工作树、非 B9/非门证据）；docs 19:41:57 只读复核同为 0/0/5；旧 `gl-07-contract-all-2026-12-27.*`（0/1/5，`b553ead0`）为 R-03 前历史保留。
+- **O5**：Lead D375：**R-04 不 waiver**；task-132 实现 BI 单一源/生成化 + `git diff --exit-code`；9 source-missing 保持 planned/未实现；未完成前 GL-07 不关闭。
+- **O6**：**task-127 完成**（`83baca1a`；R-03/contract-all 0/0/5）；**task-129/133 待**；R15–R19 CI 待回填；R20 全量门未跑；不写成已验证安全。
+- **O7**：GL-06 D0 时点=2026-12-27 18:42–18:43（B10-R9 树 `7d14524a`）；5,355 行含测试 2,667；D0 仅纯内存、不覆盖 B9/B10；D1–D4 等 GL-08；不写成 GL-06 完成。
+- **仍 0/3 可签核；GL-05/06/07 未关闭；Gate-L NOT_PASSED；1.0 未完成；不发布/不 tag；不代签/不预判 v57；P0 不 waiver；L2。**
