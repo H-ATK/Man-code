@@ -518,5 +518,45 @@
     "a40": "if/else branch calls, early-return guard, if return f, branch returns, branch once alias Man reject/Rust allow -> conservative FP; Lead D340 freeze/document; optional path-sensitive R38/R39 not required",
     "fn": "FN=2 fixed; no new P0/IR; FN-DIFF accepted; IR-83 OPEN"
   },
-  "d340": "Matrix 2E 907f0b9e: R37 FN-2 fix independently confirmed; FN=2 families fixed R34/R37; FN=0 from R37 pending verify; A40 family conservative FP frozen (optional path-sensitive R38/R39); R38 WIP; R37 not clean; P36b not clean; P36a blocked; CI billing; IR-83 OPEN; v56"
+  "d340": "Matrix 2E 907f0b9e: R37 FN-2 fix independently confirmed; FN=2 families fixed R34/R37; FN=0 from R37 pending verify; A40 family conservative FP frozen (optional path-sensitive R38/R39); R38 WIP; R37 not clean; P36b not clean; P36a blocked; CI billing; IR-83 OPEN; v56",
+  "editor_file_associations": {
+    "decision": "D341",
+    "requirement": "installer registers .man/.mas etc.; custom file icons; double-click opens file in editor",
+    "existing_design": "editor 16 §3.3.3 (.man ManIDE.Source/MIME; .mans ManIDE.Library/MIME; mans.toml optional no .toml hijack; per-user; uninstall restore; SHChangeNotify); 07 §3.8.3 icons; 02 installer registration; not implemented",
+    "mas": "NOT in design checklist; existing source formats .man/.mans; assembly output .s; pending user: typo for .mans or new Man assembly format",
+    "formats": {
+      "implemented": [
+        ".man",
+        ".mans",
+        "mans.toml",
+        "mans.lock"
+      ],
+      "planned": [
+        ".manpkg",
+        ".pck",
+        ".gm",
+        "ISO/images/firmware (extensions not frozen)",
+        "project.toml (editor mode lock)",
+        ".mantheme",
+        ".manide/run.json"
+      ],
+      "build_artifacts": [
+        ".s",
+        ".ll",
+        ".exe",
+        ".elf",
+        ".o"
+      ],
+      "not_language": [
+        ".md"
+      ]
+    },
+    "proposed_associations": "first .man+.mans (+.mas if confirmed); toml optional no steal; .manpkg package inspector after D98; .gm/.pck launch/inspect not text; .mantheme after U2",
+    "pending": [
+      ".mas clarification (typo .mans vs new assembly format)",
+      "association scope/icons/double-click defaults"
+    ],
+    "doc": "docs/l9.5/editor-file-associations-formats-2026-12-27.md"
+  },
+  "d341": "Editor file associations/icons/double-click requirement; design inventory: implemented .man/.mans/mans.toml/mans.lock; planned .manpkg/.pck/.gm/project.toml/.mantheme/.manide/run.json/ISO/firmware; .mas NOT in design; existing .man/.mans associations+icons+installer rules in editor 16/07; pending .mas typo/new format and scope; design only"
 }
