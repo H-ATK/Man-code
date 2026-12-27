@@ -1156,3 +1156,6 @@
 ### P35j 2A / R30 §6+D314：门 967.2s/1892 PASS；CI `2a3996de` attempt1 windows DAP 偶发→attempt2 `52064220697` 4/4；回填 `2b6f35ea`；B9 30/40；P35=B9 R21–R30 完成（终稿待）；R31–R40 属 P36；v56
 - **R30 §6**：门尝试1 967.2s/1892 PASS（13:41:51–13:58:02；QEMU 8/8；contract-all warn=2；HEAD `2a3996de`）；CI attempt1 windows DAP 偶发→attempt2 run `52064220697` 4/4；`0d5d9356`/`89376923` 4/4 含 R30 代码；回填 `2b6f35ea`（AGENTS fix `aca2be32`）；B9 30/40；P35=R21–R30 完成（终稿待）；R31–R40 属 P36（14:22 未起）；verify R30 待；R30 待 clean 复核；不伪造通过。
 - **状态**：v56 83/OPEN 8（P0 4；P2 4；closed 67；P0 45/41）；B9 30/40；P35 终稿待 verify R30+Lead 记 clean；不预判 v57；无发布/P0/L2；task-106 in_progress。
+### P35j 2A / verify R30：23 探针 46/46；P35i FP 3 例收口；无新 FN；写=E-NOT-A-PLACE 结构规则；verify 已覆盖 P35 10/10；R30 未 clean（待 Lead）；P35 终稿待 R30 clean；R31 WIP 属 P36；v56
+- verify R30（`ba776101`）：23 探针 × R29/R30=46/46（Rust 23=5 拒+18 允）；P35i FP 3 例收口；合法 11；保持拒 5；FP 可变 bump/闭包目标+兄弟；写 ad-hoc E-NOT-A-PLACE（非 FN/非普通 FP；→R31+ ack）；回归 R29 1 diff 预期、其余 0 diff；borrow 160；R-12 11/11；real_bench 20.22s；无新 FN；P35j 一致；verify 覆盖 P35 R21–R30 10/10；R30 未 clean（待 Lead）；R31–R40 属 P36（R31 WIP 未碰）。
+- **状态**：v56 83/OPEN 8（P0 4；P2 4；closed 67；P0 45/41）；B9 30/40；P35 终稿待 R30 clean；不预判 v57；无发布/P0/L2；task-106 in_progress。

@@ -37,6 +37,11 @@
 - **P35j 结论不变**：R30 代码层保守部分复核通过（`vec_get` 只读链 Index 读收口；绑定/传参/可变/写/整体保持拒；无新 FN；FP/ack→R31+/P36）；**P35j 为 R30 单轮复核；P35 终稿（10/10）待 verify R30 + Lead 记 clean 后出**。
 - **状态**：v56 保持 83/OPEN 8（P0 4：IR-01/02/03/83；P2 4；P1 0）；closed 67；P0 45/41；B9 30/40；R30 待 clean；verify R30 待；R31 未起；不预判 v57；C+4 冻结/D178；C+5=A；D193–D314；教程 v0.3.2；verify task-100/101（R30 待）；docs task-105/108 完成/task-109；R20 HOLD；无发布/P0 不 waiver/L2；task-106 in_progress。
 
+## 3B. 补记（2026-12-27 14:3x；verify R30；`ba776101`）
+
+- **verify R30（task-107；`verify-b9-r30-2026-12-27.*`；`ba776101`）**：**23 探针 × R29/R30 = 46/46**；Rust 23=5 拒+18 允；**P35i FP 修复 3 例**（`vec_get(vv,0).arr[0].inner.r.a` 字段读/格式读/`+1`；R29 拒→R30 允；Rust 允）；**合法保持 11**（`ix[1]`、`.w.inner.r.a`、共享标量引用、标量 `vec_get`、format 正常、标量 `vec_extend`、闭包正常读、`vec_remove` 聚合、`Vec<&mut i64>` 重借用、C 目标、`take_wn(sa.w.inner)`、sort_heap 代理）；**保持拒 5**（绑定元素聚合/整体/绑定 Wn/传参元素/传参 `w`；E0507）；**保守 FP（→R31+）**：`vec_get` 可变 bump（Man 拒/Rust 允）、闭包目标/兄弟读（Man 拒/Rust 允）；**写探针 ad-hoc**：`vec_get(vv,0).arr[0].inner.r.a = 9` Man **E-NOT-A-PLACE**（R29/R30 同）/Rust 允——结构性地点规则（非 FN/非普通 FP；已从矩阵剔除并记录；→R31+ ack）；回归 R29 24 探针 1 diff 预期（`B9R29_fp_vec_get_index_read` reject→allow）/R28 25/R27 28/R26 30/R25 30/R24 29/R23 28/R22 29/R21 21/R20 19..R1、B8 171、B7 55/54/66 **全 0 diff**；borrow 160/160；R-12 11/11；`real_bench` 20.22s；**verify 已逐轮覆盖 P35 R21–R30 全部 10/10 轮**；无新 P0 族/新 IR；**无新残留 FN**；**P35j 代码层通过**；**R30 未 clean（待 Lead 记）**；R31–R40 属 P36（R31 WIP 未碰）。
+- **一致**：verify R30 与 P35j 一致；**P35 终稿（10/10）待 R30 clean（Lead 记）+ verify R30 到齐**（verify 已到齐）；R31–R40 → P36。
+
 ## 4. 签署与限制
 
 - 本意见为独立评审 L2 只读复核（P35j；task-106）：B9-R30 保守部分收口通过（P35 第 10/10 轮代码层）；**IR-83 保持 OPEN [P0]**；`vec_get` 只读链 Index 读收口；无新 FN；FP/ack→R31+/P36；R30 未 clean/verify R30 待；v56 83/OPEN 8；B9 29/40；R31 未起；不预判 v57；C+4 冻结/D178；C+5=A；D193–D313 仅记录；设计 26/27 不在本任务；教程 v0.3.2；verify task-100/101/task-89 不代签；docs task-105/108 完成/task-109；R20 HOLD；无发布/P0 不 waiver/L2；Gate-L NOT PASSED；1.0 未完成；不代签 C+4 验收/发布或关闭 IR-01/02/03/83/28/29/35/38；**本 P35j 为 R30 单轮复核，非 P35 终稿**（终稿待 R30+verify R30）。
