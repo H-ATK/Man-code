@@ -104,3 +104,5 @@
 - **P35g（R27 复核）**：R27 保守部分收口通过；**vec_get 值聚合元素**（Vec<W2>/Vec<Wn>/Vec<(W2,i64)>；使用/忽略/实参/格式化）0→1 拒（Rust E0507）；`Vec<i64>` vec_get、`vec_remove`/`vec_pop` 聚合、`&mut *vec_get` 正确重借用保持允；**Format/Print 字段读取**：字段移出/实参移动/容器写入/整 w 移出后 print 0→1 拒；目标/兄弟/重初始化后/分支互斥/纯调用移出保持允；`take_wn(sa.w.inner)` 后再格式读、`take_w2(vec_get(vv,0))` 拒；29 例探针与 Rust 一致；**无新残留 FN**。
 - **FP ack→R28+**：`let z: i64 = vec_get(vv,0).inner.r.a` 读字段/格式化读仍拒（Rust 允；Man 按 VecGet 复制整聚合保守拒）；`return t.0`/`return w` 返回引用 GAP；`VecExtend`/`VecGet` 嵌套/`HashMapGet` 未跟踪；复杂重初始化；闭包 env 字段。
 - **处置**：**IR-83 保持 OPEN、不新开 IR、不关闭**；R28+ 覆盖上述 FP/GAP；R27 未 clean；verify R27/P35g 报告待；v56 不变；不预判 v57。
+
+- **P35g 报告入库（D304 补充）**：`24efdd55`（`docs/l9.5/independent-review-p35g-b9-r27-2026-12-27.md`）；R27 保守通过、无新残留 FN；`A27_vec_get_ref_ok` 探针无效已记录（正确重借用形式允）；R28 WIP；verify R27 待；IR-83 OPEN、不新开/不关闭；v56。
