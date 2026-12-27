@@ -159,6 +159,16 @@
 - **回归**：`crates/lanc/tests/const_array_len.rs`（17 负例）、`crates/lanc/tests/const_len_expr.rs`（表达式正例 + 22 负例）、`l-types` 单测、`const_eval_ops.rs`/`const_eval_float_cast.rs`（共享语义）、`grammar_contract`（G-S-27..30）。
 - **证据**：`docs/l9.5/gl-11a-const-array-len-2026-12-19.md`、`docs/l9.5/gl-11a-const-len-expr-2026-12-19.md`、21 §253/§254。
 
+## P-316（B10-R24，GAP-25/GL-11j 批 9：A17 &mut 调用允许形状 2×4 O 级 + D1–D5 拒绝侧；**新发现：闭包体 never 返回调用 → `store void`（clang 失败；报 Lead 判）**）
+- **允许形状（Rust 允；unit 返回）**：`fn wr_sa(x:&mut SA){x.w.inner.r.a=9}`；`let mut f=||{wr_sa(&mut sa);1}` → 调用后读源 **10**（1+9）、仅调用 **1**；4 O 级一致、stderr 空；新 `miscompile_probes::b10_a17mut_unit_probes_batch9_across_opt_levels`。
+- **拒绝侧**：D1–D5（b10r16：写 p5/借 &mut p5/写 sa.w/读 p5/移 sa.w）入 `b10_probe_archive_reject_side_batch7` → 拒绝侧 31→**36**、允许侧 15；`miscompile_probes` 16→**17/17**。
+- **⚠ 新发现（报 Lead 判；不新开 IR/P0 族；不写成安全）**：`b10r24/A17mut_div_store_void`——`fn wr_sa(..) ! {..; loop{}}` 的 never 返回调用在闭包体内 → `lanc --check` **允**，但 `lanc --run` **clang 失败**：`error: void type only allowed for function results` / `store void , ptr %a4, align 1`（lowering/codegen 对 never 调用结果做 store；编译失败；非静默错编译；Rust 允）；不入断言；探针 `b10r24/`（含 README）。
+- **测试/计数**：总测试 1920→**1921**；borrow 179 不变；R-12 11/11（sha `06FA7FE956B3A8E9`）；示例 19 正确；clippy 0；evidence OK（129/1925/6/1919/1921；B2 179/checks 406）。
+- **矩阵**：119 行不变（`CLOSED 91 / FIXED 17 / FP 2 / FP-STRUCT 1 / N/A 2 / UNVERIFIED 1 / GAP-03 2 / FN-DIFF 3`）；`summary.r64`；新发现暂不入行（报 Lead 判）。
+- **CI 回填**：R1–R19、R21 4/4；R20 docs-only [skip ci]；R22 `a011e36f`、R23 `55863092` in_progress；R24 待。全量门未跑（锁 busy）。
+- **状态**：**B9 40/40 收口、clean 36/40（D355）**；**B10 24/40（D380 恢复；非 B9）**；**IR-83 [P0] OPEN**；用户选 C → Gate-L 其他关键块；无发布；P0 不 waiver；L2；Gate-L 未过；1.0 未完成；不预判 v57。
+- **位置/证据**：`crates/lanc/tests/miscompile_probes.rs`；`docs/l9.5/b10-r24-gap25-batch9-a17mut-2026-12-27.md`、`p36-rust-diff-probes/b10r24/`、B10 台账、P-316、21 §551。
+
 ## P-315（B10-R23，GAP-25/GL-11j 错编译检测体系化·批 8：A55 允许形状 7×4 O 级运行值 + batch7 拒绝侧 31/允许侧 15；D380 恢复后首轮）
 - **新测试（`crates/lanc/tests/miscompile_probes.rs`）**：`b10_a55_disjoint_probes_batch8_across_opt_levels`——以归档（b10r22/b10r9/b10r15）为输入，`-O0/-O2/-O3/-Os`：A55a=30、A55b=30、A55c=**10**（9+1）、A15_6=30、A15_7=30、B2=16、B6=16（**7 形状 × 4 O 级全部相符、stderr 空**）；`miscompile_probes` 15→**16/16**。
 - **batch7 增补**：拒绝侧 +4（b10r22 A55d/A55e、b10r15 B3/B5 → exit 1 + `E-BORROW-CONFLICT`）；允许侧 +3（b10r22 A55a/b/c → `--check` exit 0）→ 拒绝侧 31、允许侧 15。

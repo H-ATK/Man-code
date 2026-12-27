@@ -852,6 +852,12 @@ fn b10_probe_archive_reject_side_batch7() {
         ("b10r22/A55e_fmut_w_write_w.man", "A55e"),
         ("b10r15/B3_fmut_w_borrow_mut_p5.man", "B3"),
         ("b10r15/B5_fmut_w_write_p5_while.man", "B5"),
+        // R64/B10-R24：A17 经 &mut 函数改捕获值边界（b10r16 归档 D1–D5）
+        ("b10r16/D1_mutcall_write_p5_while.man", "D1"),
+        ("b10r16/D2_mutcall_borrow_mut_p5.man", "D2"),
+        ("b10r16/D3_mutcall_write_sa_w.man", "D3"),
+        ("b10r16/D4_mutcall_read_p5_while.man", "D4"),
+        ("b10r16/D5_mutcall_move_w.man", "D5"),
     ];
     for (rel, tag) in rejects {
         let path = root.join(rel);
@@ -958,4 +964,60 @@ fn b10_a55_disjoint_probes_batch8_across_opt_levels() {
         "B10_BATCH8_A55_OPT_PROBES cases={} opt_levels=4",
         cases.len()
     );
+}
+
+// ---------------------------------------------------------------- B10-R24（GAP-25/GL-11j 错编译检测体系化·批 9）：A17 经 &mut 函数改捕获值——unit 返回允许形状 2×4 O 级运行值；D1–D5 拒绝侧
+/// B10-R24（P64/B10 第二十四轮；**GAP-25/GL-11j 编译器正确性——错编译检测体系化（批 9；A17 &mut 调用允许形状）**）：
+/// 以 b10r24 归档为输入：
+/// - **允（Rust 允；unit 返回函数）**：`fn wr_sa(x: &mut SA) { x.w.inner.r.a = 9 }`；
+///   `let mut f=||{wr_sa(&mut sa); 1}`；`f()` 后读 `sa.w.inner.r.a` → **10**；仅调用 → **1**（4 O 级、stderr 空）。
+/// - **拒（Rust 拒；D1–D5，b10r16 归档）**：闭包存活期外部写 `p5.a`/借 `&mut p5`/写 `sa.w`/读 `p5.a`/移 `sa.w`
+///   → `--check` exit 1 + `error[E-BORROW-CONFLICT]`（同时已加入 `b10_probe_archive_reject_side_batch7`）。
+/// - **⚠ 同轮新发现（b10r24/A17mut_div_store_void；报 Lead 判；不写成安全）**：`fn wr_sa(..) ! { .. loop{} }`
+///   的 never 返回调用出现在闭包体 → `--check` 允，但 `--run` clang 失败（`store void`；codegen bug；非静默错编译）。
+///   该样本不入断言（避免把 bug 锁成期望）；记录于报告/matrix summary/P-316，报 Lead。
+///
+/// 不新开 IR/P0 族；IR-83 保持 OPEN；B10 非 B9；不预判 v57。
+#[test]
+fn b10_a17mut_unit_probes_batch9_across_opt_levels() {
+    let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../../docs/l9.5/p36-rust-diff-probes");
+    let allows: &[(&str, i32)] = &[
+        ("b10r24/A17mut_unit_read_after_call.man", 10),
+        ("b10r24/A17mut_unit_call_only.man", 1),
+    ];
+    for (rel, want) in allows {
+        let path = root.join(rel);
+        assert!(path.is_file(), "归档探针缺失：{}", path.display());
+        for opt in ["-O0", "-O2", "-O3", "-Os"] {
+            assert_eq!(
+                run_exit(&path, opt),
+                Some(*want),
+                "{rel} {opt}：A17 &mut 调用允许形状运行值应恒为 {want}（错编译检测）"
+            );
+        }
+    }
+    for i in 1..=5 {
+        let rel = format!("D{i}_mutcall_");
+        let dir = root.join("b10r16");
+        let found = std::fs::read_dir(&dir)
+            .expect("读 b10r16")
+            .filter_map(|e| e.ok())
+            .map(|e| e.file_name().to_string_lossy().to_string())
+            .find(|n| n.starts_with(&rel));
+        let name = found.unwrap_or_else(|| panic!("缺少 D{i} 归档"));
+        let path = dir.join(&name);
+        let out = Command::new(lanc())
+            .arg("--check")
+            .arg(&path)
+            .output()
+            .expect("跑 lanc --check");
+        let err = String::from_utf8_lossy(&out.stderr);
+        assert_eq!(out.status.code(), Some(1), "D{i} 应 exit 1：{err}");
+        assert!(
+            err.contains("error[E-BORROW-CONFLICT]"),
+            "D{i} 应报 E-BORROW-CONFLICT：{err}"
+        );
+    }
+    println!("B10_BATCH9_A17MUT_OPT_PROBES allows=2 opt_levels=4 rejects=5");
 }
