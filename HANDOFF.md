@@ -3,6 +3,7 @@
 > 当前值只认 `status/manifest.json` + 本文件；历史在 19/台账/`docs/l9.5`/git。瘦身前副本：`C:\Users\20823\Desktop\Man大文件\token-slim-2026-12-27\`。
 
 ## 当前状态
+- **D342（verify R37 `014574e8`）**：**FN-2 修复独立核通过**（14×R35/R37=28/28；R35 允→R37 拒 6；旧别名关闭；合法 6/6；保持拒 2/2）；**FN 族 A26/A29/FN-2 均已修、FN-OPEN 0（待 R40/P36 终稿 verify）**；A40=保守 FP 冻结；零回归 2096 runs；R-12 11/11；borrow 166/166；R37 未 clean；R38 WIP；R39 矩阵/verify；R40 final；P36b 不 clean；P36a 阻塞；IR-83 OPEN。
 - **D341 编辑器文件关联/格式清点**：用户要求安装后识别 `.man`/`.mas` 等、改文件图标、双击打开；**设计清单现有语言源格式为 `.man`/`.mans`，没有 `.mas`**（当前汇编产物 `.s`）；`.man`/`.mans` 关联+图标+双击+安装器规则已在编辑器 16/07 章（未实现）；`.manpkg`/`.pck`/`.gm`/`project.toml`/`.mantheme` 等为规划；**待你确认 `.mas` 是 `.mans` 笔误还是新汇编格式**；详见 `docs/l9.5/editor-file-associations-formats-2026-12-27.md`。
 - **D340（矩阵 2E `907f0b9e`）**：**R37 FN-2 修复独立确认**（旧例 R35=0→R37=1；`rt_dc_*` check/run 拒）；零回归；**FN=2 族均已修（R34/R37）；R37 起 FN=0 待 verify**；**A40 族**（if/else 分支调用/提前返回守卫）Man 拒/Rust 允→保守 FP，Lead 冻结文档化不修（R38/R39 可选路径敏感，不阻塞）；**R38 WIP**；R38–R39 矩阵/verify；R40 final；R37 未 clean；P36b 不 clean；P36a 阻塞；CI 账单；IR-83 OPEN。
 - **D339（R37 收口 37/40）**：`1fa3347d` FN-2 修复（FnOnce 闭包消费/线性化；4 线性化缺口全拒；A40 保守 FP）；borrow 166/1898；**R37 未 clean**（CI 账单；波内；verify 待）；R38–R39 矩阵/verify；R40 final；P36b 不 clean；P36a 阻塞；IR-83 OPEN。
