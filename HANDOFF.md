@@ -3,15 +3,15 @@
 > 当前值只认 `status/manifest.json` + 本文件；历史在 19/台账/`docs/l9.5`/git。瘦身前副本：`C:\Users\20823\Desktop\Man大文件\token-slim-2026-12-27\`。
 
 ## 当前状态
-- **B9 25/40**：R1–R25 已收口（R21/R22/R23/R24 clean；**R25 已收口** `c91b5f27`/回填 `5325e630`；门 820.3s/1887；CI `52043234024` 4/4；borrow 155；P35e/verify R25 待）；R26–R40 待。
-- **P35=R21–R30**：R21–R24 clean；R25 已收口待复核；**P35e/verify R25 待**；R26–R30 待。
-- **IR-83 [P0] OPEN**（v56 不变：83/OPEN 8；P0 4：IR-01/02/03/83；P2 4；closed 67；P0 45/41）；R24 收口 C + CFG 路径敏感；**R25 已修 R21 4 FP + 容器 API 移动 + P35d a/b/c 字段路径 CFG 敏感**（门 820.3s/1887/CI success；待复核/verify）；残留→R26+ 观察：R21 ① 实参投影来源 FP、`return t.0`/`return w`（v1 无生命周期 GAP）、未覆盖 Rvalue/`VecExtend`、复杂重初始化；不新开 IR、不关闭。
+- **B9 26/40**：R1–R26 已收口（R21/R22/R23/R24 clean；R25 `c91b5f27`/回填 `5325e630`；**R26 已收口** `58bb550b`/回填 `TBD`；门 796.1s/1888；CI `52045956329` 4/4；borrow 156；P35e/P35f/verify R25–R26 待）；R27–R40 待。
+- **P35=R21–R30**：R21–R24 clean；R25/R26 已收口待复核；**P35e/verify R25、P35f/verify R26 待**；R27–R30 待。
+- **IR-83 [P0] OPEN**（v56 不变：83/OPEN 8；P0 4：IR-01/02/03/83；P2 4；closed 67；P0 45/41）；R24 收口 C + CFG 路径敏感；**R25 已修 R21 4 FP + 容器 API 裸局部移动 + P35d a/b/c 字段路径 CFG 敏感**；**R26 已修 P35e A–E 容器字段/元素来源 + R21 ① 实参/聚合字段部分移动**（门 796.1s/1888/CI success；待复核/verify）；残留→R27+ 观察：`return t.0`/`return w`（v1 无生命周期 GAP）、未覆盖 Rvalue/`VecExtend`/`VecGet`、复杂重初始化、闭包 env 字段捕获；不新开 IR、不关闭。
 - **Gate-L NOT_PASSED**（GL-11 未完成；GL-04a 部分/GL-04b–f 未做；GL-08 仅 G8-0/G8-3；GL-09/GL-10 未过；GL-05/06/07、GL-01、COMMON-01 未完成；spec_gaps 31/3）；Gate-E `BLOCKED_BY_GATE_L`；Gate-S `BLOCKED_BY_GATE_E`；**1.0 未完成**；无发布。
 - **P34** 终稿 `c2c632e2`；verify R11–R20 10/10（354 checks）；P33+P34 10/10 归档；verify R24 完成。
 - **Gitee 镜像**：`CopperCoin/man-lang`（显示名 `Man语言`；私有；默认 main；SHA-1 转换；HEAD `33ee2db7`；2765 commits；快照本地 `7e682e8f`；仅 main；无 tag/Release/candidate/WIP；origin GitHub 不变；镜像目录 `Man大文件\gitee-sha1-mirror`；后续同步需重跑转换）。**Gitee PAT 已撤销/删除**（仅建仓用；未落盘；后续仅 SSH）；**`dsh-usage` 公开镜像已完成**：`https://gitee.com/CopperCoin/dsh-usage`（公开；main `ebb28a0`+6 tags+**6 releases/11 assets**；HTTPS 200；11/11 附件校验匹配；**临时 PAT 已由用户撤销/删除**；origin GitHub 不变；D297/D298/D299）。
 
 ## 活跃线 / 任务
-- **mainline**：R25 已收口（`c91b5f27`/回填 `5325e630`）→ **R26 WIP**；新加速规则：门前定向预检（`real_bench`/`sort_heap`、`borrow_soundness`、l-borrow/l-mir/l-hir、clippy）+ 定向通过后先 push 使 CI 与全量门并行；两者都成功才算 clean；每轮全量门/CI/回填/L2 不变；同族 IR-83 残留/FP 直接入 IR-83/台账并带下一轮（不关 IR）；新 P0 族/新 IR 报 Lead。
+- **mainline**：R26 已收口（`58bb550b`/回填 `TBD`）→ **R27 WIP**；新加速规则：门前定向预检（`real_bench`/`sort_heap`、`borrow_soundness`、l-borrow/l-mir/l-hir、clippy）+ 定向通过后先 push 使 CI 与全量门并行；两者都成功才算 clean；每轮全量门/CI/回填/L2 不变；同族 IR-83 残留/FP 直接入 IR-83/台账并带下一轮（不关 IR）；新 P0 族/新 IR 报 Lead。
 - **independent task-106（P35）**：R21–R24 已核；**R25–R26 批次**；P0/新 FP 即时报；同族 IR-83 可直记；不碰 WIP/锁/门；不自行关 IR。
 - **verify task-107（P35）**：R24 已核；**R25 待**；批次每 2 轮；独立探针/Rust/回归/borrow/R-12；不代签。
 - **docs task-108（P35 docs）**：R21–R25 收口/P35a–P35e/verify R21–R25/IR-83 残留；**只改必要文件（减小批次）**；等 R25 收口/verify R25 后按实际；教程 v0.3.2/HTML 冻结；只 add 自己文件。
@@ -19,8 +19,8 @@
 - task-105 完成（`4338af84`）；task-99/100 完成；P35 task-106/107；docs task-108 pending。
 
 ## 下一步
-1. R25 收口完成 → verify R25 + P35e → Lead 记 R25 clean → R26 WIP。
-2. R26 观察重点：R21 ① 实参/聚合字段投影来源 FP（`take_val(sa.w.inner)`/`O(sa.w)`/`(t.0,..)`）、`return t.0`/`return w`（GAP 边界）、未覆盖 Rvalue 变体/`VecExtend`、复杂重初始化；新 P0 族才登记。
+1. R26 收口完成 → verify R25/R26 + P35e/P35f → Lead 记 R25/R26 clean → R27 WIP。
+2. R27 观察重点：`return t.0`/`return w`（v1 无生命周期 GAP）、未覆盖 Rvalue 变体（Format/VecGet/VecSet）、`VecExtend`/`VecGet`/`HashMapGet`、复杂重初始化、闭包 env 字段捕获；新 P0 族才登记。
 3. docs task-108 按 R21–R25 批次（等 R25 clean/verify R25；减少文件数）。
 4. Gitee 镜像更新：在下一批次后重跑 SHA-256→SHA-1 转换（含 D290–D293）；当前快照 `7e682e8f`。
 5. 新节奏（D293）：D 记录每 2–3 轮/批一条（≤10 行）；AGENTS/HANDOFF 每 5 轮/里程碑；manifest 仅当前字段；Lead 事件驱动（约 15 分钟/消息）；Agent 报告 ≤12 行；docs 每 5–10 轮、减小批次。
@@ -32,4 +32,4 @@
 
 ## 红线 / 口径
 - P0 不 waiver；L2；全量门/CI/独立复核/verify 不可省；不删证据；不宣称 Gate-L/1.0 完成；发布冻结 D121–D125；C+4 冻结/C+5=A；GAP-35 OPEN。
-- 当前 B9 clean 25/40（R25 自测+门/CI；待复核）；R25 提交门中；Goal active/armed；不阻塞。
+- 当前 B9 收口 26/40（R21–R24 clean；R25/R26 待复核）；R25 提交门中；Goal active/armed；不阻塞。
