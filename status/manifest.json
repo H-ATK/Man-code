@@ -1,6 +1,6 @@
 {
   "stage": "**工作中（D322；goal active/armed；B9 R1–R40；P36 三波：P36a=R31–R32；P36b=R33–R36；P36c=R37–R40）**；**B9 33/40（R1–R33 收口；R21–R30 clean；R31 clean（D322；verify `50571964`）；R32 收口 `e22917c6`/回填 `16d47e11`（**CI 账单阻塞 D321 未 clean**）；R33 收口 `bf79a639`（P36 差分矩阵+H33 HashMap N/A；无代码）；borrow 162；P36a 阻塞（R32 CI）；P36b=R33–R36（波次门/CI 待 R36）；R34 WIP）**；**IR-83 [P0] OPEN（v56：83/OPEN 8；P0 4：IR-01/02/03/83；P2 4；closed 67；P0 45/41）**；**Gate-L NOT_PASSED；Gate-E 被 L 阻塞；Gate-S 被 E 阻塞；1.0 未完成**；**GitHub H-ATK：11 非 fork 私有（含 Man-code；D302/D303）+ 2 公开；Gitee：`man-lang` 私有、`dsh-usage` 公开（6 releases/11 assets）；PAT 已撤销**；**状态文件已瘦身（D293）；新节奏见 process**；无发布/P0 不 waiver/L2。",
-  "updated_at": "2026-12-27T16:00:00+08:00",
+  "updated_at": "2026-12-27T15:50:00+08:00",
   "tests": 1894,
   "commit": "bf79a639",
   "release_status": "NO_RELEASED_VERSION；Gate-L NOT_PASSED；1.0 未完成；发布仅用户决定",
@@ -50,7 +50,7 @@
       "open": 4
     },
     "ir83": "OPEN [P0]：含 &mut 嵌套聚合复制/移动别名族；R21–R33 保守收口；R29 只读链；R30 Index 读；R31 闭包 env 精确捕获；R32 捕获路径重叠；R33 差分矩阵（FN 0；HashMap B18/B19 N/A）；仍 FP/GAP（接受并冻结→R41+）：共享读同字段/嵌套闭包/FnMut/间接 env、&mut 字段移出、vec_get 可变/写、vec_extend 残余、return-ref 生命周期；不新开 IR、不关闭",
-    "note": "v56（D323）：83 findings；CLOSED 66/CWL 1/FIXED 4/PARTIAL 4/OPEN 8；P0 4；closed 67；P0 45/41；B9 33/40 收口、31/40 clean；R32/R33 未 clean；P36a 阻塞；R34 WIP；不预判 v57"
+    "note": "v56（D325）：83 findings；CLOSED 66/CWL 1/FIXED 4/PARTIAL 4/OPEN 8；P0 4；closed 67；P0 45/41；IR-83 OPEN；D325 新确认 FN=1 族（闭包体元素来源；R24–R32 预存；同族；必修 R34–R36）；B9 33/40 收口、31/40 clean；R34 WIP；CI 账单阻塞；不预判 v57"
   },
   "c4": {
     "status": "frozen / DEFERRED / not acceptable / not rebuilt",
@@ -71,7 +71,7 @@
     "status": "frozen"
   },
   "tasks": {
-    "mainline": "B9 33/40 收口；R32 未 clean（CI 账单）；R33 无代码；R34 WIP；P36b R33–R36 离线推进；P36a 待 CI；不伪造 clean",
+    "mainline": "B9 33/40 收口；R32 未 clean（CI 账单）；R33 无代码；R34 WIP（当前仅 borrow_soundness 测试）；**D325 新确认 FN 必修（R34–R36；需 check.rs 修）**；P36a 阻塞；CI 账单；不伪造 clean",
     "p35_independent": "task-106 COMPLETE: P35 final e5dcab73 accepted; P36 task-110 active (R31–R40; R31 WIP)",
     "p35_verify": "task-107: verify R21–R30 10/10 complete; P36 task-111 active (R31–R40; R31 WIP)",
     "docs_task105": "completed（4338af84；R20/P34 批次；D288）",
@@ -83,8 +83,8 @@
       "task-105"
     ],
     "docs_task109": "completed/accepted (f17cad11; 3 files docs-only; R27–R30/P35 final/verify; no R31+; D319)",
-    "p36_independent": "task-110; 矩阵 2A 6f867300；B18/B19 N/A；R34 WIP；P36b 待 R36；R32 verify 技术核；CI 账单待用户；FN/P0 优先；不自行关 IR",
-    "p36_verify": "task-111; R31 clean；R32 技术核 fcb84d8b（非 clean，待 CI）；R33 无代码；R34 WIP；P36b 波次待 R36；不代签",
+    "p36_independent": "task-110; D325 新确认 FN（同族）=矩阵 FN=1 族；继续矩阵 2B/必须项；R34 是否覆盖；P36b 复核；R32 未 clean；CI 账单；不自行关 IR",
+    "p36_verify": "task-111; 独立复现 D325 FN 并核 R34–R36 修复；R32 技术核（非 clean）；P36b 波次；CI 账单；不代签",
     "p36_docs": "task-112; 等 B9 40/40+P36 终稿；当前 CI 账单阻塞；不写 R41+",
     "docs_task112": "pending/in_progress: P36 R31–R40/P36 终稿; wait verify/clean; 减小批次; no R41+"
   },
@@ -174,7 +174,22 @@
       "tests": 1894
     },
     "r24_r29": "R24–R29 已收口（详见 B9 台账/P-276–P281/R24–R29 报告）：R24 元素目标←字段来源+路径敏感；R25 字段/元组部分移动+容器 API 裸局部移动；R26 实参/聚合字段部分移动+容器字段/元素/解引用来源；R27 vec_get 聚合元素+格式字段读取；R28 vec_extend 聚合切片+闭包边界；R29 vec_get 值聚合只读链",
-    "r34": "WIP (not closed); P36b R33–R36 offline; CI billing-blocked; wave gate/CI at R36"
+    "r34": "WIP (not closed); P36b R33–R36 offline; CI billing-blocked; wave gate/CI at R36",
+    "fn_d325": {
+      "kind": "IR-83 same-family FN; no new P0 family/new IR",
+      "issue": "closure body element-source by-value copy/move not rejected (Man allow; Rust E0507/E0508)",
+      "examples": [
+        "|| take_w2(sa.arr[0])",
+        "|| take_wn(sa.arr[0].inner)",
+        "nested closure",
+        "tuple/arg/print"
+      ],
+      "pre_existing": "at least R24-R32; R32 build tested; not R31/R32 regression",
+      "outside_closure": "correctly rejected (R21 1/E-BORROW-CONFLICT)",
+      "matrix_correction": "FN none confirmed through R32 -> FN=1 family",
+      "fix_deadline": "R34-R36 (P36b); R34 currently borrow_soundness tests only, check.rs not changed",
+      "rules": "must fix; no clean before fix+CI; IR-83 OPEN; no new IR; P0 no waiver; accepted FP freeze excludes FN"
+    }
   },
   "goal": {
     "id": "goal-84f6ab9d-6827-4038-bbb1-7589d818721e",
@@ -413,8 +428,8 @@
     "fast_order": "B9 P36a→P36b→P36c → B9 40/40 + P36 final/docs → Gate-L other key blocks (GL-11 rest, GL-04, GL-08/09/10; parallel GL-01/CI, GL-05/06/07/COMMON-01) → Gate-L → Gate-E → Gate-S",
     "no_rewrite": true,
     "budget_note": "3 waves instead of per-round gates; stop polishing low-value FP; balance prioritized",
-    "status": "P36a blocked by R32 CI (billing D321); R31 clean D322; Rust diff matrix 8b4d800a accepted; accepted FP frozen (Lead D322); mandatory list frozen; R33 not started; P36b pending CI",
-    "matrix": "8b4d800a accepted D322; FN none confirmed through R32; mandatory: HashMapInsert/GetOrInsert field sources, HashMapGet, VecExtend/VecGet residual, some Rvalue, complex/loop reinit, closure indirect/multi-cap, &mut field move evaluation; accepted FP frozen; GAP return-ref",
+    "status": "P36a blocked by R32 CI; P36b R33-R36 offline; D325 new confirmed FN must fix in R34-R36; R34 WIP (tests only, check.rs pending); CI billing blocked; frozen FP excludes FN",
+    "matrix": "2A 6f867300 accepted; D325 correction: FN=1 family (closure body element-source copy/move; pre-existing R24-R32); remaining must-fix: same + HashMap field sources (N/A due i64,i64 only), VecExtend/VecGet residual, some Rvalue, complex/loop reinit, closure indirect/multi-cap, &mut field move evaluation",
     "accepted_fp_frozen": [
       "closure shared read captured path",
       "nested closures",
@@ -455,5 +470,6 @@
   "d321": "GitHub Actions billing/spending limit block since f17cad11; R32 CI jobs not started; R32 not clean; P36a blocked; R31 CI green pre-billing; independent Rust diff matrix; user decision: fix billing / temporarily public Man-code / alternative CI; no skip/waiver; IR-83 OPEN; v56",
   "d322": "Rust diff matrix 8b4d800a accepted; FP freeze list decided; must-fix/unverified list; R31 clean (verify 50571964; CI pre-billing); R32 not clean (CI billing blocked); P36a blocked; R33 not started; user CI decision pending; IR-83 OPEN; v56",
   "d323": "Matrix 2A 6f867300; H33 HashMap i64,i64 only; B18/B19 N/A; R33 closed 33/40 no code; not clean; R34 WIP; P36a blocked; R32 verify in progress; CI billing A/B/C pending user; IR-83 OPEN; v56",
-  "d324": "User said continue (15:3x) without choosing CI A/B/C; CI still billing-blocked (run 52075560023 failure; last success R31); proceed offline P36b R33–R36; R34 WIP; R32 not clean/P36a pending; R33 no code; no fake clean; IR-83 OPEN; v56"
+  "d324": "User said continue (15:3x) without choosing CI A/B/C; CI still billing-blocked (run 52075560023 failure; last success R31); proceed offline P36b R33–R36; R34 WIP; R32 not clean/P36a pending; R33 no code; no fake clean; IR-83 OPEN; v56",
+  "d325": "New confirmed FN (IR-83 same-family): closure body element-source copy/move not rejected; pre-existing R24-R32; matrix FN=1 family; must fix R34-R36; R34 currently tests only/check.rs pending; IR-83 OPEN; no new IR; P0 no waiver; P36a blocked; CI billing; v56"
 }

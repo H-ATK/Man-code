@@ -3,6 +3,7 @@
 > 当前值只认 `status/manifest.json` + 本文件；历史在 19/台账/`docs/l9.5`/git。瘦身前副本：`C:\Users\20823\Desktop\Man大文件\token-slim-2026-12-27\`。
 
 ## 当前状态
+- **⚠️ D325 新确认 FN（IR-83 同族；必修；非新 P0 族/新 IR）**：闭包体内“元素来源”按值复制/移出未被拒（Man 允/Rust E0507/E0508；`|| take_w2(sa.arr[0])`、`|| take_wn(sa.arr[0].inner)` 等）；至少 R24–R32 预存（R32 实测），**非 R31/R32 回归**；闭包外已正确拒；**矩阵 FN 更正为 1 族**；**必须 R34–R36 内修**（R34 当前仅 borrow_soundness 测试；需 check.rs）；修好+CI 前不 clean/P36b 不收口；IR-83 OPEN；不新开/不关闭；冻结 FP 不含 FN；P0 不 waiver。
 - **用户“继续”（D324）**：未选 CI A/B/C；CI 账单仍阻塞（`1f14a9ef` run `52075560023` 仍 failure；最后成功 R31）；按 **P36b R33–R36 离线推进**（R34 WIP；门/CI/verify 待 CI 恢复）；**R32 未 clean/P36a 待 CI**；R33 未 clean；不跳 CI/不 waiver/不伪造；CI 方案仍可随时选 A/B/C（B 需明确授权）。
 - **D323**：矩阵 2A `6f867300`（H33：HashMap 第一刀仅 `i64,i64`；聚合值 E-UNSUPPORTED→B18/B19 N/A，非 FN/非已验证）；**R33 收口 33/40（无代码；未 clean；P36b 波次门/CI 待 R36）**；**R34 WIP**；R32 未 clean（CI 账单）；P36a 阻塞；verify R32 报告已现待核；CI 方案 A/B/C 仍待用户决定。
 - **D322 进展**：Rust 差分矩阵 `8b4d800a` 已交并验收（FN 截至 R32 无已确认；必修/未验证清单 + 冻结 FP 清单已定）；**R31 clean**（D322；verify `50571964`）；**R32 未 clean（CI 账单）**；P36a 阻塞；**R33 已收口（P36 差分矩阵+H33 HashMap N/A；无代码）**；R34 WIP（P36b）；用户 CI 决定（A 修账单/B 临时公开/C 替代）待。
