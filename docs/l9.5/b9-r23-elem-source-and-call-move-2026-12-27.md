@@ -39,14 +39,16 @@
 - 无其它新 FP/FN；R7–R22 全部保持；`borrow_soundness` 153/153；`checks` 406；17 套件全绿；R-12 11/11；示例 19 正确。
 
 ## 5. 测试
-- 新增 `aggregate_move_call_arg_and_reinit_rejected_r23`（**4 允 + 8 拒**）：允合法调用实参移动、入口块重初始化、字段到字段移动、字段目标裸局部移动；拒调用实参移动后源再用/再移动、if/while 重初始化后源再用、元素来源→字段（W2/Wn）/元素（Wn/W2）目标。
+- 新增 `aggregate_move_call_arg_and_reinit_rejected_r23`（**5 允 + 8 拒**）：允合法调用实参移动、入口块重初始化、字段到字段移动、字段目标裸局部移动、经 `&mut Vec<i64>` 的下标读写（`sort_heap` 真实负载；门尝试1 暴露后补）；拒调用实参移动后源再用/再移动、if/while 重初始化后源再用、元素来源→字段（W2/Wn）/元素（Wn/W2）目标。
 - R7–R22 测试保持；新增仅本测试。
 - `borrow_soundness` 152→**153**；总测试 1884→**1885**（1889/6/1883/1885）；`checks` 406 不变；bins 129；诊断码 102。
 - 回归：`borrow_soundness` 153/153；`l-borrow` 6/6；`nll` 2/2；`l-mir` 53/0；`checks` 406/0/1；`l-hir` 0/0；17 套件全绿；R-12 11/11；示例 19 正确；`clippy --all-targets -- -D warnings` 通过；`evidence -CheckOnly` OK（B2 153/checks 406）。
+- 门尝试1 失败与修：见 §6（`sort_heap` 误伤；按来源地点类型判定；`sort_heap --check` 0、`real_bench` 通过）。
 - 探针：`%TEMP%\b9r23-probe`（R23/A23 系列：字段/元素目标、调用实参、if/while/入口重初始化、元素来源 W2/Wn）；rustc 对照（R22 探针：`copy_elem_unused`/`copy_local_array_elem` E0508；`copy_local_w2_alias` E0382；`copy_field_unused`/`copy_w2_field_unused`/`copy_tuple_move`/`aggregate_arg_bare` exit 0）。
 
 ## 6. 全量门/CI（回填）
-- 全量门（回填）：⏳；CI（回填）：B7 起仅 `ci`（`release.yml` 已停 `56b9f52b`；D121–D138 发布冻结）。
+- 全量门尝试1：**门尝试1 失败（`650a1863`；679.5s；exit 1；1401 通过/1 失败/5 ignored；`QUALITY GATE FAILED`）：`real_bench::real_workloads_match_expected_checksums_and_c_baseline`——`sort_heap` `--check` 新报 E-BORROW-CONFLICT「不能从元素按值移出含 `&mut` 的聚合（`v.*.ptr.*[…]`）到字段/元素目标」；根因：R23 元素来源规则用**根局部类型**判 `is_agg_mut`（`v: &mut Vec<i64>` 为真）误伤 `v[i]` 标量读写（真实负载 `sort_heap`/`v[i]`）；修：改按**来源地点类型** `place_ty_of(f, src)` 判 `is_agg_val`（`v[i]` 为 i64→不拒；`sa.arr[0]` 为 W2→仍拒）；`return` 同改；加 allow 用例 `b9r23_vec_i64_index_allowed`（`vec_push`/`v[0]` 读/`v[0]=v[1]`/`v[0]`）；`sort_heap --check` exit 0、`real_bench` 通过；borrow 153 保持；R23 测试 5 允+8 拒；**门尝试2 重跑**。**
+- 全量门尝试2（回填）：⏳；CI（回填）：B7 起仅 `ci`（`release.yml` 已停 `56b9f52b`；D121–D138 发布冻结）。
 - **IR-83 [P0] OPEN（D282；v56 83/OPEN 8：P0 4 IR-01/02/03/83；P2 4；CLOSED_BY_REVIEW 66；CWL 1；FIXED 4；PARTIAL 4；closed 67；P0 45/41 闭；不变；不关闭、不新开 IR）**；**IR-78/IR-79/IR-80/IR-81/IR-82 CLOSED_BY_REVIEW（不重开）**；**P33=B9 R1–R10 收口归档 10/10 PASS**；**P34=B9 R11–R20 收口 10/10（终稿 `c2c632e2`；verify 354 checks；R20 clean）**；**P35=B9 R21–R30（R21 完成/clean；R22 完成；R23 本轮；R24–R30 待；P35b/verify R22 待）**；**array X3/X4 已收口（R7）；动态下标 RB4 已收口（R8）；字段读下标无关根放行（R9）；无关根实参 R10 已修；死亡借用根 R11 已修；活跃共享借用 R12 已修；Vec 共享+读 R13 已修；结构兄弟字段 R14 已修；同字段名跨数组字段 R15 已修；Vec 死亡可变持有者 R16 已修；字段引用链兄弟区 `&mut` R17 已修；嵌套兄弟字段 R18 已修；下标后嵌套兄弟字段 `&mut` R19 已修；深层兄弟/写兄弟矩阵锁定 R20；含 `&mut` 嵌套聚合复制出地点 R21 保守部分收口（IR-83 OPEN）；裸局部聚合移出后源再用 R22 收口；元素来源→字段/元素目标 + 调用实参移动 + 条件/循环重初始化 R23 收口（IR-83 残留 5/5；仍 OPEN）**；**B8/P32 归档（R22–R29；R30–R31 未跑）**；B8 归档 29/40；B7 归档 29/40；**B9 23/40**；D178 C+4 冻结/暂不做 C+5；C+3/C+2 未动；R20 HOLD；无发布；L2。
 
 ## 7. 边界（诚实）

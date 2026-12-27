@@ -8668,7 +8668,7 @@ fn aggregate_move_use_after_move_rejected_r22() {
 
 // ---------------------------------------------------------------- B9-R23：IR-83 残留 ①③（元素来源→字段/元素目标/return）+ P35b A/B（调用实参移动、条件/循环重初始化）
 /// B9-R23（B9 第二十三轮；基线 B9-R22 `57d4ac22`；rustc 1.100.1 对照；**P35=B9 R21–R30**）：
-/// **IR-83 残留收口 5/5（IR-83 保持 OPEN，不关闭）**：
+/// **IR-83 残留收口 5/5（IR-83 保持 OPEN，不关闭）**（allow 5 + reject 8）：
 /// - ①③（P35b 残留）：**元素来源 → 字段/元素目标/return**——`o.w = sa.arr[0]`、`ow.w = sa.arr[0].inner`、
 ///   `aw[0] = sa.arr[0].inner`、`a[0] = sa.arr[0]`、`return sa.arr[0]` 旧 exit 0（FN；rustc E0508/E0507）；
 ///   修：`check_aggregate_move_uses` 对 `Use` 源含 `Index` 投影且目标为投影（字段/元素）→ 拒「不能从元素按值移出
@@ -8680,9 +8680,9 @@ fn aggregate_move_use_after_move_rejected_r22() {
 ///   `while c==1 { w2=W2(..); c=0 } w2…` 旧 exit 0（rustc E0382）；修：仅**入口块**（直线代码）裸局部重初始化
 ///   才清除 moved；条件/循环块中的重初始化可能不执行 → 不清除。
 ///
-/// 允（rustc 允）：合法调用实参移动（`let z=take_w2(w2); return z`）、入口块直线重初始化
+/// 允（rustc 允）：合法调用实参移动（`let z=take_w2(w2); return z`）、入口块直线重初始化、经 `&mut Vec<i64>` 的下标读写（`sort_heap` 真实负载；来源地点 i64 非聚合）
 /// （`let h=w2; w2=W2(..); w2.inner.r.bump(1)`）、字段到字段移动 `o.w=sa.w`、字段目标裸局部移动 `o.w=w2`。
-/// 边界（→R24+）：分支/循环路径不敏感 FP（互斥路径移出/使用；`if c { let h=w2 }` 中移出后 join 使用按保守拒）；
+/// 边界（→R24+）：分支/循环路径不敏感 FP（互斥路径移出/使用；`if c { let h=w2 }` 中移出后 join 使用按保守拒）；元素来源拒绝按**来源地点类型**判定（`v[i]` 读标量不误伤；真实负载 `sort_heap` 门首跑暴露后已修）；
 /// R21 4 保守 FP 保持；字段来源 `sa.w=w2.inner`/`ow.w=w2.inner` 部分移动保持允；R22 报告残留②更正（已收口）。
 #[test]
 fn aggregate_move_call_arg_and_reinit_rejected_r23() {
@@ -8705,6 +8705,8 @@ fn aggregate_move_call_arg_and_reinit_rejected_r23() {
     acc("b9r23_entry_reinit_allowed", &mk("    let mut w2: W2115 = W2115(Wn115(&mut p3, &mut q3), &mut p4, &mut q4)\n    let h: W2115 = w2\n    w2 = W2115(Wn115(&mut p1, &mut q1), &mut p2, &mut q2)\n    let z: i64 = w2.inner.r.bump(1i64)\n    return z\n"));
     acc("b9r23_field_to_field_allowed", &mk("    let mut o: O2115 = O2115(W2115(Wn115(&mut p1, &mut q1), &mut p2, &mut q2))\n    o.w = sa.w\n    let z: i64 = o.w.inner.r.bump(1i64)\n    return z\n"));
     acc("b9r23_field_bare_move_allowed", &mk("    let mut o: O2115 = O2115(W2115(Wn115(&mut p1, &mut q1), &mut p2, &mut q2))\n    let w2: W2115 = W2115(Wn115(&mut p3, &mut q3), &mut p4, &mut q4)\n    o.w = w2\n    let z: i64 = o.w.inner.r.bump(1i64)\n    return z\n"));
+    // 允：经 &mut Vec<i64> 的下标读/写（sort_heap 等真实负载；来源地点类型 i64 非聚合，不误伤）
+    acc("b9r23_vec_i64_index_allowed", &mk("    let mut v: Vec<i64> = vec_new()\n    vec_push(v, 1i64)\n    vec_push(v, 2i64)\n    let zz: i64 = v[0]\n    v[0] = v[1]\n    return zz + v[0]\n"));
     // 拒：调用实参移动后源再用/再移动；条件/循环重初始化后源再用；元素来源→字段/元素目标
     rej("b9r23_call_arg_move_reuse_rejected", &mk("    let w2: W2115 = W2115(Wn115(&mut p3, &mut q3), &mut p4, &mut q4)\n    let z: i64 = take_w2(w2)\n    let y: i64 = w2.inner.r.bump(1i64)\n    return z + y\n"));
     rej("b9r23_call_arg_then_move_rejected", &mk("    let w2: W2115 = W2115(Wn115(&mut p3, &mut q3), &mut p4, &mut q4)\n    let z: i64 = take_w2(w2)\n    let h: W2115 = w2\n    return z + h.inner.r.a\n"));

@@ -129,7 +129,7 @@
     "p32_verify": "task-91 completed (P32 B8 R22-R29 archive; verify f1df908c; R29 verify 36/36; R30-R31 not run)",
     "p31_docs": "P31/v45 + P30/v44 + tutorial v0.3.2; docs task-87/84 WIP; wait lock window",
     "repair_portable": "task-88 completed (0a999265+58256df1); independent verify task-89 completed d89db2aa: 157/0, 25/0, 19/0, F2P 58/99, manual 5/5; GAP-35 OPEN (real zip/clean VM/editor/runtime edges unverified); docs next batch sync; no close",
-    "mainline": "B9-R23 self-test done (IR-83 residual 5/5 + P35b A/B: element-source -> field/element target/return rejected; call-arg aggregate moves tracked; conditional/loop reinit no longer clears moved; legal moves kept; branch/loop FP + container-API moves -> R24+; IR-83 OPEN not closed; borrow 153; tests 1885; P35=R21-R30 R21/R22 clean + R23 done; R23 unreviewed); gate/CI pending; B9 23/40; R24 next; goal active/armed",
+    "mainline": "B9-R23 self-test + gate attempt1 fix done (real_bench sort_heap FP: element-source check now uses source place type; sort_heap --check ok + real_bench pass; borrow 153; tests 1885; IR-83 OPEN; P35=R21-R30 R21/R22 clean + R23 done); gate attempt2 pending; B9 23/40; R24 next; goal active/armed",
     "docs_r21_r24": "task-87 1c62c5d4; PAUSED D233; next batch R29 closure/verify/P32 pause note after resume; tutorial unchanged",
     "p33_independent": "task-92 completed (P33 B9 R1-R10 reviewed; P33j+final 965e2fb8); P34 task-99 pending (B9 R11-R20)",
     "p33_verify": "task-93 completed (P33 B9 R1-R10 verify; final 6a0d9dcd 10/10 PASS); P34 task-100 pending (B9 R11-R20)",
@@ -876,7 +876,7 @@
     "rounds_done": 23,
     "rounds_total": 40,
     "current_round": 24,
-    "state": "B9-R23 done (gate pending; IR-83 [P0] OPEN D282/D286 v56 83/OPEN 8; P35=B9 R21-R30 R21/R22 clean + R23 done; P34 closed 10/10; P33 archived 10/10): IR-83 residual 5/5 + P35b A/B: element-source aggregate moves to field/element targets/return rejected (E0508/E0507); call-arg value-aggregate moves tracked (E0382; bare &mut ref args implicit reborrow kept); only entry-block reinit clears moved (if/while reinit no longer revives); legal call move/entry reinit/field-to-field kept; branch/loop path-insensitive FP + container-API moves -> R24+; IR-83 not closed; borrow 153; tests 1885; R23 unreviewed; B9 23/40; B8/P32 archived R22-R29",
+    "state": "B9-R23 gate attempt1 FAILED (real_bench sort_heap: v[i] via &mut Vec<i64> mis-rejected; R23 element-source check fixed to use source place type place_ty_of/is_agg_val; sort_heap --check 0 + real_bench pass; borrow 153; tests 1885; attempt2 pending); IR-83 [P0] OPEN D282/D286 v56 83/OPEN 8; P35=B9 R21-R30 R21/R22 clean + R23 done; P34 closed 10/10; P33 archived 10/10; B9 23/40",
     "started_at": "2026-12-26T21:1x+08:00",
     "r1": {
       "commit": "f2b1c0c0",
@@ -1147,14 +1147,14 @@
       "commit": "pending",
       "kind": "IR-83 residual 5/5 + P35b A/B: element-source -> projected target/return; call-arg move tracking; entry-block-only reinit; IR-83 OPEN",
       "fix": "l-borrow check.rs check_aggregate_move_uses: Index-source Use to projected target / Return reject; Call bare local value-aggregate args mark moved (Ref args not moved); reinit clears moved only in entry block (bi==0)",
-      "test": "aggregate_move_call_arg_and_reinit_rejected_r23 (4 allow + 8 reject)",
+      "test": "aggregate_move_call_arg_and_reinit_rejected_r23 (5 allow + 8 reject; incl. &mut Vec<i64> index allow)",
       "borrow": 153,
       "tests": 1885,
-      "gate": "pending",
+      "gate": "attempt1 FAILED 679.5s (real_bench sort_heap: R23 over-broad element-source check on v[i] via &mut Vec<i64>); fixed by checking source place type (place_ty_of is_agg_val); sort_heap --check ok + real_bench pass; attempt2 pending",
       "ci": "pending",
       "review": "not independently reviewed; P35 R21-R30 review pending",
       "ir83": "OPEN (D282/D286); not closed; residual 5/5 + P35b A/B addressed conservatively; path-insensitive FP + container-API moves -> R24+",
-      "notes": "R22 report residual-2 correction (field/element target bare-local source already fixed in R22); legal call move/entry reinit/field-to-field kept; R21 4 FP remain"
+      "notes": "R22 report residual-2 correction (field/element target bare-local source already fixed in R22); legal call move/entry reinit/field-to-field kept; R21 4 FP remain; gate attempt1 exposed v[i] FP (root type vs place type) -> fixed; allow case added"
     }
   },
   "goal": {

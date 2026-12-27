@@ -6193,10 +6193,12 @@ fn check_aggregate_move_uses(f: &MirFn, types: &TypeTable, diags: &mut Vec<Diagn
                                 .projections
                                 .iter()
                                 .any(|pr| matches!(pr, Projection::Index { .. }));
+                            // 仅当**来源地点类型**是值聚合（含 `&mut`）才拒；`v[i]`（v: `&mut Vec<i64>`，
+                            // 元素 i64）等经解引用/下标读标量保持允（sort_heap 等真实负载）。
                             if elem_src
                                 && !tgt_env
                                 && user_local(src.local.0)
-                                && local_ty(src.local.0).is_some_and(is_agg_mut)
+                                && place_ty_of(f, src).is_some_and(is_agg_val)
                                 && !tgt_bare
                             {
                                 let src_txt = render_place(src, f);
@@ -6332,7 +6334,7 @@ fn check_aggregate_move_uses(f: &MirFn, types: &TypeTable, diags: &mut Vec<Diagn
                 .iter()
                 .any(|pr| matches!(pr, Projection::Index { .. }))
                 && user_local(p.local.0)
-                && local_ty(p.local.0).is_some_and(is_agg_mut) =>
+                && place_ty_of(f, p).is_some_and(is_agg_val) =>
             {
                 let src_txt = render_place(p, f);
                 diags.push(
