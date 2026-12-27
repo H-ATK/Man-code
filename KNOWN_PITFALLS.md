@@ -159,6 +159,16 @@
 - **回归**：`crates/lanc/tests/const_array_len.rs`（17 负例）、`crates/lanc/tests/const_len_expr.rs`（表达式正例 + 22 负例）、`l-types` 单测、`const_eval_ops.rs`/`const_eval_float_cast.rs`（共享语义）、`grammar_contract`（G-S-27..30）。
 - **证据**：`docs/l9.5/gl-11a-const-array-len-2026-12-19.md`、`docs/l9.5/gl-11a-const-len-expr-2026-12-19.md`、21 §253/§254。
 
+## P-326（B11-R6，GAP-25/GL-11j 批 13：嵌套 Box 解引用 drop 4 O 级 + MIR free 验证；⏸ 用户暂停令：R6 后暂停）
+- **新测试** `miscompile_probes::b11_r6_nested_box_drop`（归档 b11r6）：P1 `Box<Box<Q>>; drop(*b)`→**1**；P2 `drop(**b)`→**7**；P3 `drop(*p.b); p.k`→**2**；P4 `drop(**p.b); p.k+1`→**3**；P6 `Box<(String,i64)>; drop(b.0); b.1`→**5**；N1→7（6 形状×4 O 级）；P5 `drop(**b); b.n` → E-USE-AFTER-MOVE（E0382 同）。
+- **MIR 验证**：P2 `drop(_1.*)`（内层 Box glue：析构 Q+free 内层）+ `free(copy _1)`（外层）；P1 `drop(_1)`（外层 Box glue 递归）；P3 `drop(_1.b)`；P4 `drop(_1.b.*)`+`free(copy _1.b)`——无泄漏/无重复析构；词法边界 `p.b.*.s` E-PARSE-TOKEN（`*p.b`/`**p.b` 可）。
+- **计数**：`miscompile_probes` 23→**24/24**；总测试 1930→**1931**；borrow 179 不变；R-12 11/11（sha `F06F183293A64A27`）；示例 19 正确；clippy 0；evidence OK（129/1935/6/1929/1931）。
+- **矩阵**：125 行不变（CLOSED 91 / FIXED 23 / FP 2 / FP-STRUCT 1 / N/A 2 / UNVERIFIED 1 / GAP-03 2 / FN-DIFF 3）；`summary.r74`；探针 `b11r6/`。
+- **CI 回填**：R1–R19、R21 4/4；R20 docs-only [skip ci]；R22–R27 4/4 success；**R28 4/4；B11-R1 4/4；B11-R2 4/4；B11-R3 4/4**；B11-R4 `b580d0c9`、B11-R5 `7603e24f` in_progress；B11-R6 待（暂停不跟查）；`241cd7dd`（非主线）failure 如实；全量门未跑（锁 busy）。
+- **⏸ 暂停（用户 22:1x“本轮结束后先暂停”）**：R6 为最后一轮；不开始 R7+；不开新任务/新 CI/新 VM/新复审/新构建；恢复仅等用户指令。
+- **状态**：**B10 停在 28/40（保留、不混入）**；**B11 6/40（暂停）**；非 B9；B9 clean 36/40（D355）不变；IR-83 [P0] OPEN；GL-07 CLOSED（F1 限定；Gate-L 仍 NOT_PASSED）；无发布；P0 不 waiver；L2；1.0 未完成；不预判 v57。
+- **位置/证据**：`crates/lanc/tests/miscompile_probes.rs`；`docs/l9.5/b11-r6-nested-box-drop-2026-12-27.md`、`p36-rust-diff-probes/b11r6/`、B11 台账、P-326、21 §561。
+
 ## P-325（B11-R5，GAP-25/GL-11j 批 12：GL-04a drop 收窄 13 形状 × 4 O 级运行值；miscompile 23/23；矩阵 125 行不变）
 - **新测试** `miscompile_probes::b11_r5_gl04a_drop_opt_levels`：R70/R71/R72 的 13 个归档允许形状在 `-O0/-O2/-O3/-Os` 运行值（stderr 空）：b11r2 T1=1/T2=2/T3=3/T4=0；b11r3 Q5=2/S1=3/S2=4/S3=5/S6=5/Q1=1；b11r4 D1=1/D2=2/D3=4（防错值/漏析构/重复析构被优化级掩盖）。
 - **计数**：`miscompile_probes` 22→**23/23**；总测试 1929→**1930**；borrow 179 不变；R-12 11/11（sha `F06F183293A64A27`）；示例 19 正确；clippy 0；evidence OK（129/1934/6/1928/1930）。

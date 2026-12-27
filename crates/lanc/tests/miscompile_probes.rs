@@ -1382,3 +1382,56 @@ fn b11_r5_gl04a_drop_opt_levels() {
         cases.len()
     );
 }
+
+// ---------------------------------------------------------------- B11-R6（GAP-25/GL-11j 批 13）：嵌套 Box 解引用 drop（`drop(*b)`/`drop(**b)` on `Box<Box<Q>>`）与 Box 元组字段 drop；4 O 级
+/// B11-R6（P74/B11 第六轮；**GAP-25/GL-11j 编译器正确性——错编译检测体系化（批 13；嵌套 Box drop 4 O 级）**）：
+/// R72（A64）的 Box 解引用 drop 在**嵌套 Box** 与 **Box 元组字段**上泛化验证（归档 b11r6）：
+/// - **允（Rust 允；4 O 级运行值）**：P1 `b: Box<Box<Q>>; drop(*b)`→1；P2 `drop(**b)`→7；P3 `drop(*p.b); p.k`→2；
+///   P4 `drop(**p.b); p.k + 1`→3；P6 `b: Box<(String,i64)>; drop(b.0); b.1`→5；N1（同 P2）→7。
+/// - **拒（Rust E0382 同）**：P5 `drop(**b); b.n` → E-USE-AFTER-MOVE。
+/// - **MIR 无泄漏/无重复析构**：P2 `drop(_1.*)`（内层 Box glue：析构 Q+free 内层）+ `free(copy _1)`（外层）；
+///   P1 `drop(_1)`（外层 Box glue 递归 free/析构）；P3/P4 同构。
+///
+/// 词法边界：`p.b.*.s` 字段语法不合法（E-PARSE-TOKEN）；`*p.b`/`**p.b` 可。
+///
+/// 不写成已验证/通用安全；不新开 IR/P0 族；IR-83 保持 OPEN；B11 非 B10/B9；不预判 v57。
+#[test]
+fn b11_r6_nested_box_drop() {
+    let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../../docs/l9.5/p36-rust-diff-probes");
+    let cases: &[(&str, i32)] = &[
+        ("b11r6/N1_drop_double_deref_box.man", 7),
+        ("b11r6/P1_drop_inner_box_only.man", 1),
+        ("b11r6/P2_drop_double_deref.man", 7),
+        ("b11r6/P3_drop_field_inner_box.man", 2),
+        ("b11r6/P4_drop_field_double_deref.man", 3),
+        ("b11r6/P6_box_tuple_field_drop.man", 5),
+    ];
+    for (rel, want) in cases {
+        let path = root.join(rel);
+        assert!(path.is_file(), "归档探针缺失：{}", path.display());
+        for opt in ["-O0", "-O2", "-O3", "-Os"] {
+            assert_eq!(
+                run_exit(&path, opt),
+                Some(*want),
+                "{rel} {opt}：嵌套 Box drop 运行值应恒为 {want}"
+            );
+        }
+    }
+    let p5 = root.join("b11r6/P5_use_after_double_deref.man");
+    let out = Command::new(lanc())
+        .arg("--check")
+        .arg(&p5)
+        .output()
+        .expect("跑 lanc --check");
+    let err = String::from_utf8_lossy(&out.stderr);
+    assert_eq!(out.status.code(), Some(1), "P5 应 exit 1：{err}");
+    assert!(
+        err.contains("E-USE-AFTER-MOVE"),
+        "P5 应报 E-USE-AFTER-MOVE：{err}"
+    );
+    println!(
+        "B11_BATCH13_NESTED_BOX_DROP cases={} opt_levels=4",
+        cases.len()
+    );
+}

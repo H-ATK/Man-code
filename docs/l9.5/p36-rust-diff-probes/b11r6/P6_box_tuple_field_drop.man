@@ -1,0 +1,9 @@
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+fn main() i64 {
+    let b: Box<(String, i64)> = box_new((string_from("ab"), 5i64))
+    drop(b.0)
+    return b.1
+}
