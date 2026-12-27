@@ -8,7 +8,7 @@
 - **IR-83 [P0] OPEN**（v56 不变：83/OPEN 8；P0 4：IR-01/02/03/83；P2 4；closed 67；P0 45/41）；R24 收口 C + CFG 路径敏感；**R25 已修 R21 4 FP + 容器 API 移动 + P35d a/b/c 字段路径 CFG 敏感**（待门/复核/verify）；残留→R25+ 观察：容器 API FN、路径/重初始化 FP、`return t.0`/`return w`；不新开 IR、不关闭。
 - **Gate-L NOT_PASSED**（GL-11 未完成；GL-04a 部分/GL-04b–f 未做；GL-08 仅 G8-0/G8-3；GL-09/GL-10 未过；GL-05/06/07、GL-01、COMMON-01 未完成；spec_gaps 31/3）；Gate-E `BLOCKED_BY_GATE_L`；Gate-S `BLOCKED_BY_GATE_E`；**1.0 未完成**；无发布。
 - **P34** 终稿 `c2c632e2`；verify R11–R20 10/10（354 checks）；P33+P34 10/10 归档；verify R24 完成。
-- **Gitee 私有镜像**：`CopperCoin/man-lang`（显示名 `Man语言`；私有；默认 main；SHA-1 转换；HEAD `33ee2db7`；2765 commits；快照本地 `7e682e8f`；仅 main；无 tag/Release/candidate/WIP；origin GitHub 不变；镜像目录 `Man大文件\gitee-sha1-mirror`；后续同步需重跑转换）。**Gitee PAT 待用户撤销**（仅建仓用；未落盘）。
+- **Gitee 私有镜像**：`CopperCoin/man-lang`（显示名 `Man语言`；私有；默认 main；SHA-1 转换；HEAD `33ee2db7`；2765 commits；快照本地 `7e682e8f`；仅 main；无 tag/Release/candidate/WIP；origin GitHub 不变；镜像目录 `Man大文件\gitee-sha1-mirror`；后续同步需重跑转换）。**Gitee PAT 已由用户撤销/删除**（仅建仓用；未落盘；后续仅 SSH）。
 
 ## 活跃线 / 任务
 - **mainline**：R25 门/CI/回填 → 收口 → R26；新加速规则：门前定向预检（`real_bench`/`sort_heap`、`borrow_soundness`、l-borrow/l-mir/l-hir、clippy）+ 定向通过后先 push 使 CI 与全量门并行；两者都成功才算 clean；每轮全量门/CI/回填/L2 不变；同族 IR-83 残留/FP 直接入 IR-83/台账并带下一轮（不关 IR）；新 P0 族/新 IR 报 Lead。
@@ -26,7 +26,6 @@
 5. 新节奏（D293）：D 记录每 2–3 轮/批一条（≤10 行）；AGENTS/HANDOFF 每 5 轮/里程碑；manifest 仅当前字段；Lead 事件驱动（约 15 分钟/消息）；Agent 报告 ≤12 行；docs 每 5–10 轮、减小批次。
 
 ## 待用户决定（未明确同意前不做）
-- **撤销 Gitee PAT**（https://gitee.com/profile/personal_access_tokens）。
 - Gitee 后续同步节奏/是否公开。
 - C+4/C+5/下一候选、正式发布、编辑器提前、白帽启动、Pure 范围调整、任何 waiver/范围变更。
 - 无用户明确同意：不发布/不 waiver/不改 1.0/BOMB 全清单。

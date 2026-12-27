@@ -1,7 +1,7 @@
 # AGENTS.md — 开工须知（AI 规则唯一入口；2026-12-27 精简版）
 
 > 许可证：**MITNC-1.0（MIT + NO CLAUDE，SPDX `LicenseRef-MITNC-1.0`）**；source-available，非 OSI/FSF；排除 Anthropic。见 `LICENSE`。
-> **当前阶段（2026-12-27 10:2x；D293）**：**工作中；goal active/armed；B9 R1–R40**；**B9 24/40 clean（R1–R24；R25 已提交 `c91b5f27`、门运行中未收口；R26–R40 待）**；**IR-83 [P0] OPEN（v56：83/OPEN 8；P0 4：IR-01/02/03/83；P2 4；closed 67；P0 45/41）**；**Gate-L NOT_PASSED；Gate-E 被 L 阻塞；Gate-S 被 E 阻塞；1.0 未完成**；**Gitee 私有镜像 `CopperCoin/man-lang`（显示名 `Man语言`；SHA-1 转换；HEAD `33ee2db7`；2765 commits；仅 main；无 tag/无 Release；origin GitHub 不变；Gitee PAT 请撤销；D291）**；**状态文件已瘦身（D293）**。
+> **当前阶段（2026-12-27 10:2x；D293）**：**工作中；goal active/armed；B9 R1–R40**；**B9 24/40 clean（R1–R24；R25 已提交 `c91b5f27`、门运行中未收口；R26–R40 待）**；**IR-83 [P0] OPEN（v56：83/OPEN 8；P0 4：IR-01/02/03/83；P2 4；closed 67；P0 45/41）**；**Gate-L NOT_PASSED；Gate-E 被 L 阻塞；Gate-S 被 E 阻塞；1.0 未完成**；**Gitee 私有镜像 `CopperCoin/man-lang`（显示名 `Man语言`；SHA-1 转换；HEAD `33ee2db7`；2765 commits；仅 main；无 tag/无 Release；origin GitHub 不变；Gitee PAT 已撤销；D291）**；**状态文件已瘦身（D293）**。
 > 历史/决策全文：`设计文档/19`、B9 台账、`docs/l9.5`、git；瘦身前副本：`C:\Users\20823\Desktop\Man大文件\token-slim-2026-12-27\`。本文件只留规则/当前阶段。
 
 ## 0. 先读什么
@@ -53,7 +53,7 @@
 - 开发期：不 tag/不发 Release/不 bump；产物仅本地/内部；不提交 target/dist/out/日志/临时/密钥；CI/源码/提交正常。
 - 测试：`scripts\check.cmd` 绿；H0 smoke；QEMU/孤儿清理；证据计数 `evidence-counts` 与 manifest.tests 对齐；H0/H1/H2/H3 按门。
 - 发布红线 D121–D125；`release.yml` 停用；正式发布仅全清单+全门+全测试/验收+用户同意。
-- **Gitee 镜像**：`CopperCoin/man-lang`（显示名 `Man语言`；私有；仅 main；SHA-256→SHA-1 转换，commit hash 会变；未推 tags/candidate/WIP；origin GitHub 不变；后续同步需重跑转换；PAT 仅供建仓、请撤销）。
+- **Gitee 镜像**：`CopperCoin/man-lang`（显示名 `Man语言`；私有；仅 main；SHA-256→SHA-1 转换，commit hash 会变；未推 tags/candidate/WIP；origin GitHub 不变；后续同步需重跑转换；PAT 已撤销（仅建仓用；后续 SSH））。
 
 ## 6. 仓库/平台边界
 - UI 三仓：应用+编辑器 UI=`Man应用ui库`（Gate-E）；系统 UI=`pure系统ui库`（Gate-S 后）；嵌入式 UI=`embedded系统ui库`（post-Gate-E）；不混用/不复制。
