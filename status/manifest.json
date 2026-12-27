@@ -2,7 +2,7 @@
   "stage": "**B10 1/40（R1 收口：A40 族 FIXED（路径敏感闭包消费计数）；A47 仍 FP；borrow 169；测试 1901；B10 非 B9、不混入 B9 clean）**；**B9 40/40 收口；clean 31/40；R32/R36/R40 CI 重跑 4/4 绿（D354）；P36/B9 clean 待 independent/verify 复核（不预判 40/40 clean）**；**IR-83 [P0] OPEN（v56：83/OPEN 8；P0 4；P2 4；closed 67；P0 45/41）**；**Gate-L NOT_PASSED；1.0 未完成**；无发布/P0 不 waiver/L2；不预判 v57。",
   "updated_at": "2026-12-27T17:28:34+08:00",
   "tests": 1901,
-  "commit": "TBD",
+  "commit": "d1ba3023",
   "release_status": "NO_RELEASED_VERSION；Gate-L NOT_PASSED；1.0 未完成；发布仅用户决定",
   "release_policy": {
     "decision": "D121–D125",
@@ -462,11 +462,11 @@
     "current_round": 1,
     "state": "B10 1/40（R1 收口；A40 族 FIXED；A47 FP；borrow 169；测试 1901；非 B9）",
     "r1": {
-      "commit": "TBD",
+      "commit": "d1ba3023",
       "report": "b10-r1-path-sensitive-closure-consumption-2026-12-27.md",
       "ledger": "mainline-40-rounds-2026-12-27-b10.md",
       "status": "A40 family fixed; A47 FP; B10 not B9; not clean",
-      "backfill": "TBD"
+      "backfill": "d1ba3023"
     }
   },
   "ci_status": "D321 账单阻塞（R32–R40 未 clean）→ D352 用户选 B 临时公开 → D353 保持 public（不转私有）；**D354：R32 52073235904 att3、R36 52080147547 att2、R40 52083678580 att2 均 4/4 success**；**clean 31/40；P36/B9 clean 待 independent/verify 复核（P36b FN-2 时机）；不预判 40/40 clean**"

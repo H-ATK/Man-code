@@ -52,7 +52,7 @@
 - **Gitee 镜像**：`CopperCoin/man-lang`（显示名 `Man语言`；私有；默认 main；SHA-1 转换；HEAD `33ee2db7`；2765 commits；快照本地 `7e682e8f`；仅 main；无 tag/Release/candidate/WIP；origin GitHub 不变；镜像目录 `Man大文件\gitee-sha1-mirror`；后续同步需重跑转换）。**Gitee PAT 已撤销/删除**（仅建仓用；未落盘；后续仅 SSH）；**`dsh-usage` 公开镜像已完成**：`https://gitee.com/CopperCoin/dsh-usage`（公开；main `ebb28a0`+6 tags+**6 releases/11 assets**；HTTPS 200；11/11 附件校验匹配；**临时 PAT 已由用户撤销/删除**；origin GitHub 不变；D297/D298/D299）。
 
 ## 活跃线 / 任务
-- **mainline**：**B10 1/40（B10-R1 收口：A40 族 FIXED（路径敏感闭包消费计数）；A47 仍 FP；borrow 169/测试 1901；`TBD`；B10 非 B9）**；**CI R32/R36/R40 重跑 4/4 绿（D354）；clean 31/40 待 independent/verify 复核（不预判 40/40 clean）**；B10-R2+：A47/A16-D10/A13–A18/B6/B7/B13/B14/GAP-03/Gate-L 其他关键块；
+- **mainline**：**B10 1/40（B10-R1 收口：A40 族 FIXED（路径敏感闭包消费计数）；A47 仍 FP；borrow 169/测试 1901；`d1ba3023`；B10 非 B9）**；**CI R32/R36/R40 重跑 4/4 绿（D354）；clean 31/40 待 independent/verify 复核（不预判 40/40 clean）**；B10-R2+：A47/A16-D10/A13–A18/B6/B7/B13/B14/GAP-03/Gate-L 其他关键块；
 - **independent task-106（P35）**：R21–R24 已核；**R25–R26 批次**；P0/新 FP 即时报；同族 IR-83 可直记；不碰 WIP/锁/门；不自行关 IR。
 - **verify task-107（P35）**：R24 已核；**R25 待**；批次每 2 轮；独立探针/Rust/回归/borrow/R-12；不代签。
 - **docs task-108**：**完成/验收** `3c170f08`（3 文件 docs-only；R21–R26/P35a–P35f/verify R21–R26；残余 0；不含 R27+；教程/HTML/Gitee/GitHub 不在本批）；**task-109 建**（R27–R30 批次；等 verify/clean；减小批次）。
