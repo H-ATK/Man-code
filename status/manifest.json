@@ -1,6 +1,6 @@
 {
-  "stage": "**工作中（D287；goal active/armed；B9 R1–R40）**；**B9 23/40（R1–R23 收口；R23 `650a1863`→门尝试1 失败→`622dd121` 修→门尝试2 905.1s/1885 PASS；CI 尝试1 失败→`52037024022` success 4/4；borrow 153；R23 未 clean；B9-R24 WIP）**；**IR-83 [P0] OPEN（v56 不变：83/OPEN 8；P0 4：IR-01/02/03/83；P2 4；closed 67；P0 45/41）——R23 收口①③+A+B；P35c 新残留 C：元素目标←字段来源（同局部源再用）E0382→R24+；残留 5/5 更正为 6/6；FP：入口块重初始化/路径敏感/容器 API 移动 + R21 4 FP + `return t.0`/`return w`→R24+；IR-83 保持 OPEN、不新开 IR**；**R24 WIP（不写 R24 结果）；P35=R21–R30（P35c 报告/verify R23 待）；R25–R40 待**；**P34 终稿 `c2c632e2`；verify R11–R20 10/10（354 checks）；docs task-105 R20/P34 批次在途**；**B8 归档 29/40**；repair 待命；C+4 冻结/C+5=A；GAP-35 OPEN；无发布/P0 不 waiver/L2；Gate-L NOT PASSED；1.0 未完成",
-  "updated_at": "2026-12-27T09:45:00+08:00",
+  "stage": "**工作中（D288；goal active/armed；B9 R1–R40）**；**B9 23/40（R1–R23 收口；R23 未 clean；verify R23 待；B9-R24 WIP）**；**IR-83 [P0] OPEN（v56 不变：83/OPEN 8；P0 4：IR-01/02/03/83；P2 4；closed 67；P0 45/41）——R23 收口①③+A+B；残余 C + 路径敏感/入口块重初始化/容器 API/FP→R24+；IR-83 保持 OPEN、不新开 IR**；**docs task-105 验收 `4338af84`（16 文件 docs-only；R20/P34 批次；D280–D281）；task-108 建（P35 docs）；R24 WIP 不写结果；P35=R21–R30（P35c 已核；verify R23/24 待）**；**P34 终稿 `c2c632e2`；verify R11–R20 10/10（354 checks）**；**B8 归档 29/40**；repair 待命；C+4 冻结/C+5=A；GAP-35 OPEN；无发布/P0 不 waiver/L2；Gate-L NOT PASSED；1.0 未完成",
+  "updated_at": "2026-12-27T09:50:00+08:00",
   "tests": 1885,
   "commit": "c5f02341",
   "release_status": "NO_RELEASED_VERSION（尚无任何已发布版本；当前开发主线=未来 1.0 本体；1.0 = Gate-L + 其余设计清单项（服务器线已删除 D108；其余无排除项；Xtensa Tier3 不入 must；D112 默认应用/白名单入 1.0；自研浏览器为后续新项、非既有清单排除）；1.0 是未来目标版本/内部验收名；Gate-L 未过；发布由用户决定）",
@@ -138,7 +138,9 @@
     "p34_verify": "task-100 completed; verify R11-R20 10/10 (R16-R19 3bb9b12a; R20 28b211a5); no v56",
     "docs": "task-105 in_progress/hold; interim batch 8240b81c in origin; wait R20 recovery/closure then supplement R20/P34j/verify R20/R21/P34k and complete; no task-106; no v56",
     "p35_independent": "task-106 pending; P35=B9 R21-R30; R21 WIP; wait closure",
-    "p35_verify": "task-107 pending; P35=B9 R21-R30; R21 WIP; wait closure"
+    "p35_verify": "task-107 pending; P35=B9 R21-R30; R21 WIP; wait closure",
+    "docs_task105": "completed; commit 4338af84 (16 files docs-only; R20/P34 batch D280-D281; no R21+/IR-83/v56 results; no tutorial/HTML; residual 0)",
+    "docs_task108": "pending; P35 docs batch: R21/R22/R23 closures + P35a-P35c + verify R21-R23 + IR-83 residuals->R24+; wait verify R23/R24 closure; only own files"
   },
   "b7": {
     "status": "B7 archived 29/40 (R30-R40 not run); R1-R29 closed; P30 (R24-R29) closed; IR-68..72 CLOSED_BY_REVIEW; v44 72/OPEN 7 (P0 3; P2 4); B8 21/40 (R1-R21), R22 resumed; P31 B8 R1-R21; no v45; no release/P0 waiver/L2",
@@ -1394,5 +1396,8 @@
   },
   "d287": {
     "r23": "closed 23/40; gate attempt1 fail sort_heap -> fix -> attempt2 905.1s/1885 PASS; CI attempt1 fail -> attempt2 52037024022 success 4/4; borrow 153; tests 1885; R23 not clean; P35c residual C -> R24+; residual 5/5 -> 6/6; FP -> R24+; IR-83 stays OPEN; v56 unchanged; R24 WIP"
+  },
+  "d288": {
+    "docs_task105": "accepted 4338af84 (16 files docs-only; R20/P34 batch; D280-D281 only; no R21+/IR-83/v56 results; no tutorial/HTML; residual 0); task-105 complete; task-108 created (P35 docs); R23 not clean; R24 WIP; v56; no v57"
   }
 }
