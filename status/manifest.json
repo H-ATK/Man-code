@@ -1,8 +1,8 @@
 {
-  "stage": "**工作中（D343；goal active/armed；B9 R1–R40；P36c=R37–R40）**；**B9 38/40（R31 clean；R32–R38 未 clean；R37 FN-2（verify `014574e8`）；R38 FN-2 嵌套；borrow 167；P36b 不 clean；R39–R40 待）**；**IR-83 [P0] OPEN（v56：83/OPEN 8；P0 4；P2 4；closed 67；P0 45/41）**；**FN=2 族 R38 修复（待 verify；FN-OPEN 0）**；**A40 族 FP 冻结**；**Gate-L NOT_PASSED；1.0 未完成**；**CI 受 D321 阻塞**；无发布/P0 不 waiver/L2。",
+  "stage": "**工作中（D343；goal active/armed；B9 R1–R40；P36c=R37–R40）**；**B9 38/40（R31 clean；R32–R38 未 clean；R37 FN-2（verify `014574e8`）；R38 收口 `701adcfa`（FN-2 嵌套）；borrow 167；P36b 不 clean；R39–R40 待）**；**IR-83 [P0] OPEN（v56：83/OPEN 8；P0 4；P2 4；closed 67；P0 45/41）**；**FN=2 族 R38 修复（待 verify；FN-OPEN 0）**；**A40 族 FP 冻结**；**Gate-L NOT_PASSED；1.0 未完成**；**CI 受 D321 阻塞**；无发布/P0 不 waiver/L2。",
   "updated_at": "2026-12-27T17:30:00+08:00",
   "tests": 1899,
-  "commit": "TBD",
+  "commit": "701adcfa",
   "release_status": "NO_RELEASED_VERSION；Gate-L NOT_PASSED；1.0 未完成；发布仅用户决定",
   "release_policy": {
     "decision": "D121–D125",
@@ -106,13 +106,13 @@
     "state": "B9 38/40（R31 clean；R32–R38 未 clean；R37/R38 FN-2 修复；P36b 不 clean；borrow 167；测试 1899；IR-83 OPEN）",
     "fn2": "FN=2 族（含嵌套）R37/R38 修复（A26/A29/A34/A35/A39/A43）；FN-OPEN 0；A40 族 FP；C23/C23b/A32 保守差异",
     "r38": {
-      "commit": "TBD",
+      "commit": "701adcfa",
       "report": "b9-r38-nested-fn2-closure-2026-12-27.md",
       "fix": "closure_body_uses_caps+fixed point",
       "status": "FN-2 nested fixed R38; R38 not clean (CI)",
       "tests": 1899,
       "borrow": 167,
-      "backfill": "TBD"
+      "backfill": "701adcfa"
     }
   },
   "goal": {
