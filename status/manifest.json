@@ -1,8 +1,8 @@
 {
-  "stage": "**工作中（D293；goal active/armed；B9 R1–R40）**；**B9 24/40 clean（R1–R24；R25 已提交 `c91b5f27`、门运行中未收口；R26–R40 待）**；**IR-83 [P0] OPEN（v56：83/OPEN 8；P0 4：IR-01/02/03/83；P2 4；closed 67；P0 45/41）**；**Gate-L NOT_PASSED；Gate-E 被 L 阻塞；Gate-S 被 E 阻塞；1.0 未完成**；**Gitee 私有镜像 `CopperCoin/man-lang`（显示名 `Man语言`；SHA-1 转换；HEAD `33ee2db7`；2765 commits；快照 `7e682e8f`；仅 main；无 tag/Release；origin GitHub 不变；PAT 已撤销）**；**状态文件已瘦身（D293）；新节奏见 process**；无发布/P0 不 waiver/L2。",
-  "updated_at": "2026-12-27T10:40:00+08:00",
+  "stage": "**工作中（D294；goal active/armed；B9 R1–R40）**；**B9 25/40（R1–R25 收口；R21–R24 clean；R25 收口 `c91b5f27`/回填 `TBD`；门 820.3s/1887；CI `52043234024` 4/4；borrow 155；P35e/verify R25 待；R26–R40 待）**；**IR-83 [P0] OPEN（v56：83/OPEN 8；P0 4：IR-01/02/03/83；P2 4；closed 67；P0 45/41）**；**Gate-L NOT_PASSED；Gate-E 被 L 阻塞；Gate-S 被 E 阻塞；1.0 未完成**；**Gitee 私有镜像 `CopperCoin/man-lang`（HEAD `33ee2db7`；仅 main；无 tag/Release；origin GitHub 不变；PAT 已撤销）**；**状态文件已瘦身（D293）；新节奏见 process**；无发布/P0 不 waiver/L2。",
+  "updated_at": "2026-12-27T10:31:20+08:00",
   "tests": 1887,
-  "commit": "c91b5f27",
+  "commit": "TBD",
   "release_status": "NO_RELEASED_VERSION；Gate-L NOT_PASSED；1.0 未完成；发布仅用户决定",
   "release_policy": {
     "decision": "D121–D125",
@@ -49,8 +49,8 @@
       "closed": 41,
       "open": 4
     },
-    "ir83": "OPEN [P0]：含 &mut 嵌套聚合复制/移动别名族；R21–R24 保守收口；R25 修 R21 4 FP+容器 API+字段路径 a/b/c（门中）；容器 API FN/路径/重初始化 FP/return→R25+；不新开 IR、不关闭",
-    "note": "v56（D292/D293）：83 findings；CLOSED 66/CWL 1/FIXED 4/PARTIAL 4/OPEN 8；P0 4；closed 67；P0 45/41；B9 24/40 clean；R25 门中；不预判 v57"
+    "ir83": "OPEN [P0]：含 &mut 嵌套聚合复制/移动别名族；R21–R24 保守收口；R25 修 R21 4 FP+容器 API+字段路径 a/b/c（门 820.3s/1887/CI 52043234024 success）；R21 ① 实参投影 FP/return-ref 生命周期 GAP/复杂路径→R26+；不新开 IR、不关闭",
+    "note": "v56（D292/D293/D294）：83 findings；CLOSED 66/CWL 1/FIXED 4/PARTIAL 4/OPEN 8；P0 4；closed 67；P0 45/41；B9 25/40（R25 收口；待 clean）；不预判 v57"
   },
   "c4": {
     "status": "frozen / DEFERRED / not acceptable / not rebuilt",
@@ -71,7 +71,7 @@
     "status": "frozen"
   },
   "tasks": {
-    "mainline": "B9 R1–R40；R25 c91b5f27 门中（未收口）；R26–R40 待；新加速规则见 D293",
+    "mainline": "B9 R1–R40；R25 已收口 c91b5f27（门 820.3s/1887；CI 52043234024 success；回填 TBD）；R26 WIP；R27–R40 待；P35e/verify R25 待；新加速规则见 D293",
     "p35_independent": "task-106; P35=R21–R30；R21–R24 已核；R25–R26 批次；同族 IR-83 可直记；不自行关 IR",
     "p35_verify": "task-107; R24 已核；R25 待；P35 批次每 2 轮",
     "docs_task105": "completed（4338af84；R20/P34 批次；D288）",
@@ -94,19 +94,24 @@
     "state": "ARCHIVED 29/40（R30–R40 未跑）；P32 R22–R29 归档；D234"
   },
   "b9": {
-    "rounds_done": 24,
+    "rounds_done": 25,
     "rounds_committed": 25,
     "rounds_total": 40,
-    "current_round": 25,
-    "state": "B9 24/40 clean；R25 已提交 c91b5f27（R21 4 FP+容器 API+字段路径 a/b/c），门运行中未收口；IR-83 OPEN v56；P35=R21–R30；R26–R40 待",
+    "current_round": 26,
+    "state": "B9 25/40（R1–R25 收口；R21–R24 clean；R25 收口 c91b5f27/回填 TBD；门 820.3s/1887；CI 52043234024 4/4；borrow 155；P35e/verify R25 待；R26 WIP）；IR-83 OPEN v56；P35=R21–R30；R26–R40 待",
     "p33": "10/10 archived",
     "p34": "10/10 closed；终稿 c2c632e2；verify R11–R20 10/10（354 checks）",
     "r24": "clean；7948b14d/回填 425bf856；门 871.4s/1886；CI 52039860571 4/4；borrow 154；P35d 7e682e8f；verify 3135f624 58/58；C+CFG 收口；verify 报告：容器 API FN/字段路径 FP/return→R25+",
     "r25": {
       "commit": "c91b5f27",
       "report": "docs/l9.5/b9-r25-field-partial-and-container-move-2026-12-27.md",
-      "status": "gate running / not closed",
-      "focus": "R21 4 FP + 容器 API 移动 + P35d a/b/c 字段路径 CFG 敏感"
+      "status": "closed (self-test+gate+CI+backfill); not clean; P35e/verify R25 pending",
+      "focus": "R21 4 FP (field/tuple partial moves) + P35d container-API moves + P35d a/b/c field-path CFG sensitivity",
+      "gate": "attempt1 10:17:00-10:30:44 820.3s/1887/0/6/146+QEMU 8/8; TOTAL 34/0; PASSED; evidence OK; contract-all warn=2 (0 fail); orphan 0; open HEAD c91b5f27; Lead docs-only commits during gate (D293/D294: 5be0671d, 3de57985, 916f518c)",
+      "ci": "c91b5f27 run 52043234024 success (4/4; attempt1; ci only)",
+      "borrow": 155,
+      "tests": 1887,
+      "residual": "R21 arg-projection FP; return t.0/return w = v1-no-lifetime GAP; uncovered Rvalue variants/VecExtend; complex reinit; IR-83 OPEN"
     },
     "p35": {
       "range": "R21–R30",
@@ -119,7 +124,7 @@
       "pending": [
         "R25"
       ],
-      "reviews": "P35a–P35d in origin",
+      "reviews": "P35a–P35d in origin; P35e pending",
       "verify": "R21 8532d40b; R22 9b5dc63a; R23 18a2c67c; R24 3135f624; R25 pending"
     }
   },
@@ -182,5 +187,5 @@
     "git": "pre-slim versions in git history"
   },
   "d293": "状态文件瘦身（AGENTS/HANDOFF/manifest）+ 降频/事件驱动 + 门前预检/门CI并行 + 复核每2轮批次 + 同族IR-83授权；不降L2/P0/不得删证据；B9 24/40 clean；R25 c91b5f27 门中；IR-83 OPEN；Gitee PAT 待撤销；不预判 v57",
-  "d294": "Gitee PAT revoked/deleted by user 2026-12-27; Gitee mirror SSH-only; no token stored; B9 24/40 clean; R25 gate running"
+  "d294": "Gitee PAT revoked/deleted by user 2026-12-27; Gitee mirror SSH-only; no token stored; B9 24/40 clean; R25 gate running；R25 收口（门 820.3s/1887/CI 52043234024 success；borrow 155；R21 4 FP+容器 API+字段路径 a/b/c；IR-83 OPEN）；B9 25/40；R26 WIP"
 }
