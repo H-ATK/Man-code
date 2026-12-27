@@ -311,6 +311,19 @@ jobs:
           echo "$v"
           [[ "$v" == *1.100.1* ]] || { echo "Rust toolchain is not pinned 1.100.1: $v" >&2; exit 1; }
 
+      # D306/B9-R28：私有仓 runner 磁盘更紧；linux-full 需 2.0GB LLVM 归档 + 解压 + full workspace 目标 +
+      # QEMU/OVMF。先释放镜像自带的大件（.NET/Android/GHC/Boost/apt 缓存；不动 Node/hostedtoolcache，
+      # 后续 JS actions 仍需），并在 LLVM 解压后立即删除 2.0GB 归档；若仍不足则在日志 df -h 中可见。
+      - name: Free disk space (private runner; D306)
+        shell: bash
+        run: |
+          set -euo pipefail
+          df -h
+          sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /usr/local/share/boost \
+            /var/lib/apt/lists/* /var/cache/apt/archives/*.deb
+          sudo apt-get clean
+          df -h
+
       # LLVM 23.1.7（Linux x64 官方 tar.xz，与 release.yml / Windows 同版；约 2.0GB）。
       - name: LLVM 23.1.7 (host tools)
         shell: bash
@@ -326,6 +339,8 @@ jobs:
           [ "$len" = "$expect" ] || { echo "LLVM archive size mismatch: $len (expected $expect)" >&2; exit 1; }
           mkdir -p "$dest"
           tar -xf "$arc" -C "$dest"
+          rm -f "$arc"
+          df -h
           bin=$(find "$dest" -type f -path '*/bin/llvm-as' -printf '%h\n' | head -n1)
           [ -n "$bin" ] || { echo "llvm-as not found under $dest" >&2; exit 1; }
           echo "$bin" >> "$GITHUB_PATH"
@@ -348,6 +363,10 @@ jobs:
           fi
           echo "---- qemu-system binaries ----"
           ls /usr/bin/qemu-system-* 2>/dev/null || true
+          # D306：清 apt 缓存（QEMU/OVMF 安装后），给 full workspace 构建留空间。
+          sudo apt-get clean
+          sudo rm -rf /var/lib/apt/lists/*
+          df -h
 
       # fail-fast：缺关键工具即失败，不静默跳过（A-14）。lld-link 缺失只告警（UEFI PE 链接测试自会跳过）。
       - name: Preflight (fail-fast; missing tools never silently skip)
