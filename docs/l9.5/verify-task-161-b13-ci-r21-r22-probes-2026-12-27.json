@@ -1,0 +1,25 @@
+{
+  "schema": "man-verify-task-161-b13-ci-r21-r22-probes/v1",
+  "at": "2026-12-28T00:00:00+08:00",
+  "task": "task-161 (verify-release; night continuation): B13 CI backfill/recheck R18/R19/R21/R22/R23+; R21 (batch 25 numeric)/R22 (batch 26 &str compare/slice/format) representative probes; update verify batch record; no full gate -> no clean; B13 non-B9; not safety; no Gate close/signoff; no paid",
+  "snapshot": {"head": "cfd1cb62 (after R26; R27+ latest)", "b13": "27/40 per AGENTS at 23:33 (R27 landed; now 28/40 at HEAD cfd1cb62)", "b10": "28/40 paused", "b11": "6/40 paused", "b12": "1/40 paused", "b9": "clean 36/40 unchanged", "binary": "target/debug/lanc.exe sha aadcc60594f1b8fa (R9 build)", "source_diff_r9_to_head_excl_tests": "empty (tests-only changes) -> R9 binary valid for R10-R27+ code"},
+  "ci": [
+    {"round": "R18", "commit": "174e8985", "run": 52127478613, "attempt": 1, "status": "completed/success"},
+    {"round": "R19", "commit": "ad4cdc2f", "run": 52127895966, "attempt": 1, "status": "completed/success"},
+    {"round": "R21", "commit": "13248261", "run": 52128436639, "attempt": 1, "status": "completed/success"},
+    {"round": "R22", "commit": "0b259a27", "run": 52128850795, "attempt": 1, "status": "completed/success"},
+    {"round": "R23", "commit": "10251c33", "run": 52129239911, "attempt": 1, "status": "in_progress"},
+    {"round": "R24", "commit": "3eaf3014", "run": 52129661031, "attempt": 1, "status": "in_progress"},
+    {"round": "R25", "commit": "a5b76d5a", "run": 52130014430, "attempt": 1, "status": "in_progress"},
+    {"round": "R26", "commit": "611a4daf", "run": 52130358843, "attempt": 1, "status": "in_progress"},
+    {"round": "R20", "commit": "7213861a", "status": "docs-only half audit (no run)"},
+    {"round": "R11", "commit": "252540f8", "status": "docs-only"}
+  ],
+  "ci_summary": "R18, R19, R21, R22 all att1 success (new confirmations); R23-R26 att1 in_progress at snapshot (runs listed); R27+ CI pending/not queried at snapshot; R9 att2 success with att1 failure P-18 candidate preserved (not confirmed flaky); R11/R20 docs-only; no product-round failure among confirmed at this snapshot except R9 att1 candidate",
+  "probes_r21": {"dir": "b13r16", "binary": "aadcc60594f1b8fa", "results": {"N1_arith_precedence": 140, "N2_div_mod": 34, "N3_bit_ops": 29, "N4_casts": 70, "N5_f64_arith": 3, "N6_bool_logic": 1}, "match": "6/6"},
+  "probes_r22": {"dir": "b13r17", "binary": "aadcc60594f1b8fa", "results": {"P1_str_eq_literal": 5, "P2_str_slice_print": "exit 0; stdout ell", "P3_str_eq_eq": 1, "P4_str_slice_format": 4, "P5_str_slice_var_range": 2, "P6_str_slice_eq": 1}, "match": "6/6"},
+  "probes_total": "12/12 representative run probes match (R21 6/6 + R22 6/6)",
+  "verdict": {"task_161": "DONE: R18/R19/R21/R22 CI att1 success confirmed; R23-R26 in_progress snapshot; R21 6/6 + R22 6/6 probes match on R9 binary (code unchanged R9..HEAD excl tests); R9 att1 P-18 candidate preserved; no full gate -> no clean; B13 non-B9", "clean": false, "signoff": false},
+  "residuals": ["R23-R26 CI in_progress at snapshot; R27+ CI pending (not confirmed); R23+ probes not run (only CI tracking)", "R9 att1 failure = P-18 candidate (not confirmed flaky); att1 preserved; att2 success", "R21/R22 probes on R9 cumulative binary (source unchanged R9..HEAD excl tests); tests-only diff", "No full gate -> no clean; B13 non-B9; not safety; GL-04a/GL-04c not closed; IR-83 OPEN; GL-07 CLOSED F1; Gate-L NOT_PASSED; 1.0 unfinished; no paid"],
+  "evidence": {"docs": ["docs/l9.5/verify-task-161-b13-ci-r21-r22-probes-2026-12-27.md", "docs/l9.5/verify-task-161-b13-ci-r21-r22-probes-2026-12-27.json"], "archive": "Man大文件/task-161-b13-ci-r21-r22-probes-2026-12-27/"}
+}
