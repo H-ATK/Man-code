@@ -159,6 +159,14 @@
 - **回归**：`crates/lanc/tests/const_array_len.rs`（17 负例）、`crates/lanc/tests/const_len_expr.rs`（表达式正例 + 22 负例）、`l-types` 单测、`const_eval_ops.rs`/`const_eval_float_cast.rs`（共享语义）、`grammar_contract`（G-S-27..30）。
 - **证据**：`docs/l9.5/gl-11a-const-array-len-2026-12-19.md`、`docs/l9.5/gl-11a-const-len-expr-2026-12-19.md`、21 §253/§254。
 
+## P-288（B9-R36，P36b 波末：全量门 758s PASS；CI 账单阻塞；D332 FN-2 登记（FnOnce 闭包重复调用/复制）；P36b 不 clean；FN-2 必修 R37）
+- **R36 波末门**（`scripts\check.cmd`；R35 树 `d07cb22b`；16:01:20–16:13:58 = **758s**）：`TOTAL: fail=0 warn=1 info=5 -> PASS`；evidence counts OK（129/1901/6/1895/1897）；diagnostics PASS（102 codes）；17 套件 + l-borrow/l-mir/l-hir 全绿；borrow 165/165；R36 无代码改动。
+- **CI**：R36 push run `52078613675` failure（4 jobs 0 steps；账单 annotation）；R35 提交 runs `52078493887`/`52078518570` 同；最后成功仍 R31 `4bd0e45c` run `52069690900`；**D321 账单阻塞未解**；R32 未 clean；P36a 阻塞。
+- **D332/D333 FN-2（OPEN；必修 R37）**：FnOnce 闭包重复调用/可复制（`let f=|| take_w2(sa.w); f(); f()`、`let g=f; f(); g()`、`|| take_wn(sa.w.inner); f(); f()`）→ 同一 `&mut` 聚合重复移出 → 真实运行时别名；R35 `--run` 实测 `a0=33 a1=33 b1=99`；Rust E0382；预存 R24–R35；非 R35 回归；R36 探针 N1–N6（R35 构建 N1/N2/N6 允；N3/N4/N5 允且修后须保持）；**IR-83 同族、不新开 IR/P0 族；P0 不 waiver**。修法：调用后标记已消费；`let g=f` 移动并标记 f 已移；已消费/已移调用拒；只读闭包两次保持允。
+- **矩阵 R36 版**：99 行（`CLOSED 76 / FP 9 / FP+UNVERIFIED 1 / FP-STRUCT 1 / N/A 2 / UNVERIFIED 1 / GAP-03 2 / FN-DIFF 3 / FIXED 2 / FN-OPEN 2`）；A34/A35=FN-2 OPEN；A36/A37/A38=保持允；A29/A26=FIXED；C23/C23b/A32=FN-DIFF；C12 对齐；HashMap B18/B19=N/A；探针 `p36-rust-diff-probes/r36/`。
+- **P36b 不 clean**：① 门绿（758s PASS）；② CI 未绿（D321）；③ FN-2 OPEN + R35/R36 verify 待；④ 回填完成。R33–R36 均未 clean；R31 为唯一 clean；P36b 待 CI 恢复后重跑 R33–R36 head + verify 补全再判。
+- **位置/证据**：`docs/l9.5/b9-r36-p36b-wave-close-2026-12-27.md`、矩阵 R36 版（99 行）、`p36-rust-diff-probes/r36/`（N1–N6 + README）；P-288；21 §523；B9 台账 R36。**IR-83 保持 OPEN（D282/D287/D289/D292；v56 83/OPEN 8（P0 4：IR-01/02/03/83））**；**P35=B9 R21–R30 完成/clean 10/10（P35 终稿 `e5dcab73` 验收 D317）**；**P36=B9 R31–R40（D320 三波；R31 clean（D322；verify `50571964`）；R32 收口（CI 账单阻塞 D321 未 clean）；R33 矩阵/HashMap N/A；R34 A26 修复；R35 A29 修复；R36 波末门/Wave 报告（不 clean）；R37–R40 P36c 待（R37 FN-2 必修））**；P34=B9 R11–R20 收口 10/10（终稿 `c2c632e2`）；P33=B9 R1–R10 收口归档 10/10 PASS；B8/P32 归档（R22–R29）；B8 归档 29/40；B7 归档 29/40；B9 36/40；不预判 v57；不进 C+4。
+
 ## P-287（B9-R35，D325 同族 FN 修复：闭包体按值移出字段 → 外层源字段移出；H7/H8 重初始化 = Rust 保守 FN-DIFF；IR-83 仍 OPEN）
 - **FN（G1/G2；D325 同族；R29–R34 预存）**：闭包体按值移入 env 的捕获字段（`|| take_wn(sa.w.inner)`/`|| take_w2(sa.w)`）→ 闭包最后使用后外层再用 `sa.w.inner.r.a` 被允（Man 允/Rust E0382）；R34 前允；F12 仅测闭包单独使用。
 - **根因**：R31/R32 `env_cap_paths` 只把捕获字段当读取/捕获使用；闭包体对字段的**按值移动**未回写外层 moved 状态；闭包最后使用后（NLL 窗口外）不再被拦。

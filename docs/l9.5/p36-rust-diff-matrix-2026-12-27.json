@@ -5,7 +5,7 @@
   "authors": "mainline（与 independent `docs/l9.5/independent-review-p36-rust-differential-matrix-2026-12-27.md`、verify R31–R32 探针对齐）",
   "method": "对照 independent 矩阵 + P35 终稿/verify + 主线探针（P36a/R31/R32、R33 HashMap）；非形式化等价证明；未 fuzz",
   "summary": {
-    "fn_confirmed": "R32 基线 0；D325 确认 1 族（A26 闭包体元素来源）→ R34 修复；**R35 确认 D325 同族 1 族（A29 闭包体按值移出字段后外层再用；G1/G2；R29–R34 预存）→ R35 修复**；修复后 FN 0（待 verify 独立复核）；FN-DIFF：C23/C23b/C24（A32）= rustc 保守差异，非 Man FN/P0，接受文档化；C12 已更正对齐",
+    "fn_confirmed": "FN=2 族（D332/D333）：① D325 族（A26 元素来源 R34 FIXED；A29 闭包体按值移出字段 R35 FIXED）；② **FN-2 FnOnce 闭包重复调用/复制（A34/A35；真实运行时别名；R35 允/Rust E0382；预存 R24–R35；D332）→ OPEN，必修 R37（P36c 首轮）**；修好+CI 前 B9/P36b/P36c 不 clean；IR-83 同族不新开 IR；P0 不 waiver",
     "must_fix_resolved_r33": [
       "HashMapInsert/HashMapGetOrInsert 字段来源：N/A——HashMap 第一刀仅 i64/i64；值聚合在类型层 E-UNSUPPORTED（R33 H33 探针）；R26 代码为防御性，不可写成已验证",
       "HashMapGet 聚合路径：N/A（同上）"
@@ -41,7 +41,7 @@
       "循环/分支重初始化 C14–C22：14 例与 rustc 一致；C23=FN-DIFF（待 Lead）",
       "**D325 FN A26 修复（R34；闭包体元素来源）**；A27/A28 对齐"
     ],
-    "r34_note": "R35 tests +1（closure_field_move_then_use_r35：5 允+6 拒）；borrow 164→165；总测试 1897；矩阵 88→93 行",
+    "r34_note": "R36 tests 不变（1897；borrow 165）；矩阵 94→99 行（A34–A38 FN-2）；R36 probes N1–N6；P36b 波末门 758s PASS；CI 账单阻塞；P36b 不 clean；FN-2→R37",
     "d325": [
       "FN 1 族（A26）确认：闭包体元素来源按值复制/移出；R24–R32 预存",
       "R34 修复：`check.rs` `closure_body = f.name.starts_with(\"__closure\")`；`facts.is_empty()` 早退加 `&& !closure_body`；R21 ① 元素规则生效（`cap.arr[…]`）",
@@ -57,6 +57,18 @@
       "A26（元素来源按值复制/移出）FIXED R34",
       "A29（闭包体按值移出字段后外层再用）FIXED R35（`closure_capture_moves` + `env_cap_moves`）",
       "A27/A28/A30/A31/A33 对齐；A32/H7/H8 = FN-DIFF（rustc 保守）"
+    ],
+    "fn2": [
+      "D332：FnOnce 闭包重复调用/可复制（`let g=f`）→ 同一 `&mut` 聚合重复移出 → 两独占别名；R35 `--run` 实测 `a0=33 a1=33 b1=99`；Rust E0382",
+      "D333：R36 波末门在 R35 树（不含 FN-2 修）→ P36b 不 clean；FN-2 必修移至 P36c 首轮 R37",
+      "修法：调用后标记已消费；`let g=f` 移动并标记 f 已移；已消费/已移调用拒；只读闭包两次调用保持允；回归 N1–N6 + 同字段两闭包 + 单次 move",
+      "R36 probes `p36-rust-diff-probes/r36/`（N1–N6）"
+    ],
+    "r36": [
+      "P36b 波末（R33–R36）：全量门 `scripts\\check.cmd` 在 R35 树（d07cb22b）运行 758s（16:01:20–16:13:58）TOTAL fail=0 warn=1 info=5 PASS；evidence counts OK（129/1901/6/1895/1897）；diagnostics PASS（102 codes）",
+      "CI：R36 push run 52078613675 failure（4 jobs 0 steps，账单 annotation）；R35 提交 runs 52078493887/52078518570 同；仍 D321 账单阻塞；R32 未 clean；P36a 阻塞",
+      "**P36b 不 clean**：① CI 4/4 未绿（D321）；② FN-2 OPEN（D332/D333；必修 R37）；③ R35/R36 verify 待；④ R36 门结果本轮回填",
+      "P36c（R37–R40）：R37 FN-2 必修（首轮）+ verify；R38–R39 差分收尾/抽验；R40 最终门/CI/独立复核/verify/P36 终稿/B9 40/40 摘要"
     ]
   },
   "rows": [
@@ -999,6 +1011,56 @@
       "status": "FN-DIFF（接受文档化；不修）",
       "evidence": "D329/D330 矩阵 2C 32cf8fa2",
       "note": "C23b 同类"
+    },
+    {
+      "id": "A34",
+      "category": "闭包捕获/路径",
+      "pattern": "**FN-2**：FnOnce 闭包重复调用（`let f=|| take_w2(sa.w); f(); f()` / `|| take_wn(sa.w.inner); f(); f()`）",
+      "man_r32": "R35 允（FN-2；真实运行时别名）",
+      "rust": "E0382",
+      "status": "FN-OPEN（D332；P0 级；必修 R37/P36c）",
+      "evidence": "D332 --run `a0=33 a1=33 b1=99`；R36 probes N1/N6",
+      "note": "根因：调用不消费闭包；每次调用拷贝 closure/env（含 `&mut` 字段）→ 重复移出同一 `&mut` 聚合；修法：调用后标记已消费、已消费/已移调用拒"
+    },
+    {
+      "id": "A35",
+      "category": "闭包捕获/路径",
+      "pattern": "**FN-2**：FnOnce 闭包可复制（`let g=f; f(); g()`）",
+      "man_r32": "R35 允（FN-2）",
+      "rust": "E0382",
+      "status": "FN-OPEN（D332；P0 级；必修 R37/P36c）",
+      "evidence": "R36 probe N2；D332",
+      "note": "`let g=f` 应移动并标记 f 已移；f/g 各仅可调用一次（移动语义）"
+    },
+    {
+      "id": "A36",
+      "category": "闭包捕获/路径",
+      "pattern": "FnOnce 闭包移动后单次调用（`let g=f; g()`）",
+      "man_r32": "允",
+      "rust": "允",
+      "status": "CLOSED R36（修后须保持）",
+      "evidence": "R36 probe N3",
+      "note": ""
+    },
+    {
+      "id": "A37",
+      "category": "闭包捕获/路径",
+      "pattern": "只读闭包两次调用（`|| sa.w.inner.r.a`）",
+      "man_r32": "允",
+      "rust": "允",
+      "status": "CLOSED R36（修后须保持）",
+      "evidence": "R36 probe N4",
+      "note": ""
+    },
+    {
+      "id": "A38",
+      "category": "闭包捕获/路径",
+      "pattern": "FnOnce 闭包单次调用（`|| take_w2(sa.w); f()`）",
+      "man_r32": "允",
+      "rust": "允",
+      "status": "CLOSED R36（修后须保持）",
+      "evidence": "R36 probe N5",
+      "note": ""
     }
   ]
 }
