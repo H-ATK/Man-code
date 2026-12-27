@@ -88,3 +88,5 @@
 - **P35f（R26 复核）**：R26 保守部分收口通过；**P35e A–E 容器 API 字段/元素来源 + R21 ① 实参/聚合字段部分移动全部收口验证**（`vec_push/vec_set/vec_insert` 字段来源复用/元素/解引用来源入容器/`Vec<Wn>` 字段复用→拒；`take_wn(sa.w.inner)`/`(sa.w.inner,5)`/`O2(sa.w)`/`take_w2(t.0)` 允；源再用/祖先/根/同语句重复移出→拒；元素/解引用进实参/容器保持拒；字段/容器 CFG 重初始化与子字段重初始化对照）；33 例探针与 Rust 一致；**无新残留 FN**。
 - **残留 ack→R27+**：`return t.0`/`return w` 返回引用 GAP；`VecExtend`/`VecGet`/`HashMapGet` 等未跟踪；复杂/循环重初始化；闭包 env 字段；R21 ① 元素/解引用保持正确拒；R25/R26 未 clean；verify R25/R26 待；P35f 报告随后写。
 - **处置**：**IR-83 保持 OPEN、不新开 IR、不关闭**；R27+ 覆盖上述残留；v56 不变；不预判 v57。
+
+- **P35f 报告入库（D300 补充）**：`5c4ea5c7`（`docs/l9.5/independent-review-p35f-b9-r26-2026-12-27.md`）；R27 WIP；verify R25/R26 待；残留 ack 补充：**HashMap 字段来源未独立验证**；IR-83 OPEN、不新开/不关闭；v56。
