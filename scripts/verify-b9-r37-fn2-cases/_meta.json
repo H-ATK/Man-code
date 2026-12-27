@@ -1,0 +1,86 @@
+[
+  {
+    "name": "B9R37FN2_rt_dc_push",
+    "round": "B9R37FN2",
+    "kind": "runtime_fn",
+    "role": "FN-2 runtime alias: closure pushes sa.w; called twice; R35 --run a0=33 a1=33 b1=99; R37 expect reject; Rust E0382"
+  },
+  {
+    "name": "B9R37FN2_rt_dc_copy",
+    "round": "B9R37FN2",
+    "kind": "runtime_fn",
+    "role": "FN-2 runtime alias: let g=f; f(); g(); R35 --run a0=33 a1=33 b1=99; R37 expect reject; Rust E0382"
+  },
+  {
+    "name": "B9R37FN2_rt_single_push",
+    "round": "B9R37FN2",
+    "kind": "runtime_ok",
+    "role": "single call; safe; Rust allow; R37 allow; --run a0=33 b0=99"
+  },
+  {
+    "name": "B9R37FN2_rt_move_single",
+    "round": "B9R37FN2",
+    "kind": "runtime_ok",
+    "role": "let g=f; g() single call after move; safe; Rust allow; R37 allow; --run a0=33 b0=99"
+  },
+  {
+    "name": "B9R37FN2_rt_readonly_twice",
+    "round": "B9R37FN2",
+    "kind": "allow",
+    "role": "readonly closure called twice; Rust Fn allow; R37 allow"
+  },
+  {
+    "name": "B9R37FN2_rt_shared_arr_twice",
+    "round": "B9R37FN2",
+    "kind": "allow",
+    "role": "readonly closure reading arr called twice; Rust allow; R37 allow"
+  },
+  {
+    "name": "B9R37FN2_rt_move_then_g",
+    "round": "B9R37FN2",
+    "kind": "allow",
+    "role": "let g=f; single call g(); Rust allow; R37 allow"
+  },
+  {
+    "name": "B9R37FN2_rt_readonly_move",
+    "round": "B9R37FN2",
+    "kind": "allow",
+    "role": "readonly closure moved then called once; Rust allow; R37 allow"
+  },
+  {
+    "name": "B9R37FN2_rt_two_closures_same",
+    "round": "B9R37FN2",
+    "kind": "reject_kept",
+    "role": "two closures each move sa.w; R35/R37 reject; Rust E0382"
+  },
+  {
+    "name": "B9R37FN2_rt_body_double_move",
+    "round": "B9R37FN2",
+    "kind": "reject_kept",
+    "role": "closure body double-moves sa.w; R35/R37 reject; Rust E0382"
+  },
+  {
+    "name": "B9R37FN2_rt_call_then_move",
+    "round": "B9R37FN2",
+    "kind": "reject_kept",
+    "role": "call f then let g=f then g(); Rust E0382; R37 expect reject"
+  },
+  {
+    "name": "B9R37FN2_rt_move_then_call_old",
+    "round": "B9R37FN2",
+    "kind": "reject_kept",
+    "role": "let g=f then f(); Rust E0382; R37 expect reject"
+  },
+  {
+    "name": "B9R37FN2_rt_copy_then_call_both",
+    "round": "B9R37FN2",
+    "kind": "reject_kept",
+    "role": "let g=f; f(); g(); Rust E0382; R37 expect reject"
+  },
+  {
+    "name": "B9R37FN2_rt_call_then_move_g",
+    "round": "B9R37FN2",
+    "kind": "reject_kept",
+    "role": "call f; let g=f; g(); Rust E0382; R37 expect reject"
+  }
+]

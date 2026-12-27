@@ -1,0 +1,106 @@
+{
+  "schema": "man-verify-b9-r37-fn2-r35-baseline/v1",
+  "at": "2026-12-27T16:16:14+0800",
+  "build": {
+    "r35_commit": "d07cb22b",
+    "r35_sha256": "532500c7"
+  },
+  "results": {
+    "B9R37FN2_rt_body_double_move": {
+      "kind": "reject_kept",
+      "check": "reject",
+      "check_error": "error[E-BORROW-CONFLICT]: 不能再次移动已移动的字段/聚合（`sa.w`）：含 `&mut` 引用；移动后源不可再用",
+      "run": null
+    },
+    "B9R37FN2_rt_call_then_move": {
+      "kind": "reject_kept",
+      "check": "allow",
+      "check_error": "",
+      "run": null
+    },
+    "B9R37FN2_rt_call_then_move_g": {
+      "kind": "reject_kept",
+      "check": "allow",
+      "check_error": "",
+      "run": null
+    },
+    "B9R37FN2_rt_copy_then_call_both": {
+      "kind": "reject_kept",
+      "check": "allow",
+      "check_error": "",
+      "run": null
+    },
+    "B9R37FN2_rt_dc_copy": {
+      "kind": "runtime_fn",
+      "check": "allow",
+      "check_error": "",
+      "run": {
+        "rc": 0,
+        "out": "a0=33 a1=33b1=99warning[W-UNUSED-VARIABLE]: 局部变量 `r9` 声明了但没被读取 | = help: 删掉它，或改名成 `_` 或 `_` 开头（约定：故意不用，如 RAII 守卫）；只写不读也算未使用 | warning[W-UNUSED-VARIABLE]: 局部变量 `r10` 声明了但没被读取 | = help: 删掉它，或改名成 `_` 或 `"
+      }
+    },
+    "B9R37FN2_rt_dc_push": {
+      "kind": "runtime_fn",
+      "check": "allow",
+      "check_error": "",
+      "run": {
+        "rc": 0,
+        "out": "a0=33 a1=33b1=99warning[W-UNUSED-VARIABLE]: 局部变量 `r9` 声明了但没被读取 | = help: 删掉它，或改名成 `_` 或 `_` 开头（约定：故意不用，如 RAII 守卫）；只写不读也算未使用 | warning[W-UNUSED-VARIABLE]: 局部变量 `r10` 声明了但没被读取 | = help: 删掉它，或改名成 `_` 或 `"
+      }
+    },
+    "B9R37FN2_rt_move_single": {
+      "kind": "runtime_ok",
+      "check": "allow",
+      "check_error": "",
+      "run": {
+        "rc": 0,
+        "out": "a0=33b0=99warning[W-UNUSED-VARIABLE]: 局部变量 `r9` 声明了但没被读取 | = help: 删掉它，或改名成 `_` 或 `_` 开头（约定：故意不用，如 RAII 守卫）；只写不读也算未使用 | warning[W-UNUSED-VARIABLE]: 局部变量 `r10` 声明了但没被读取 | = help: 删掉它，或改名成 `_` 或 `_` 开头（"
+      }
+    },
+    "B9R37FN2_rt_move_then_call_old": {
+      "kind": "reject_kept",
+      "check": "allow",
+      "check_error": "",
+      "run": null
+    },
+    "B9R37FN2_rt_move_then_g": {
+      "kind": "allow",
+      "check": "allow",
+      "check_error": "",
+      "run": null
+    },
+    "B9R37FN2_rt_readonly_move": {
+      "kind": "allow",
+      "check": "allow",
+      "check_error": "",
+      "run": null
+    },
+    "B9R37FN2_rt_readonly_twice": {
+      "kind": "allow",
+      "check": "allow",
+      "check_error": "",
+      "run": null
+    },
+    "B9R37FN2_rt_shared_arr_twice": {
+      "kind": "allow",
+      "check": "allow",
+      "check_error": "",
+      "run": null
+    },
+    "B9R37FN2_rt_single_push": {
+      "kind": "runtime_ok",
+      "check": "allow",
+      "check_error": "",
+      "run": {
+        "rc": 0,
+        "out": "a0=33b0=99warning[W-UNUSED-VARIABLE]: 局部变量 `r9` 声明了但没被读取 | = help: 删掉它，或改名成 `_` 或 `_` 开头（约定：故意不用，如 RAII 守卫）；只写不读也算未使用 | warning[W-UNUSED-VARIABLE]: 局部变量 `r10` 声明了但没被读取 | = help: 删掉它，或改名成 `_` 或 `_` 开头（"
+      }
+    },
+    "B9R37FN2_rt_two_closures_same": {
+      "kind": "reject_kept",
+      "check": "reject",
+      "check_error": "error[E-BORROW-CONFLICT]: `sa`（`&mut` 局部或含 `&mut` 的值）已被闭包捕获；不能再次被另一个闭包捕获——两个 env 各持一份 `&mut`，会得到两个独占别名",
+      "run": null
+    }
+  }
+}

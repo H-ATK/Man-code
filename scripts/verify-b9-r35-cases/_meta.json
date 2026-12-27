@@ -1,0 +1,122 @@
+[
+  {
+    "name": "B9R35_G1_move_wn_then_use",
+    "round": "B9R35",
+    "kind": "reject_fix",
+    "role": "A29 FN: closure moves sa.w.inner; after call outer uses sa.w.inner; R34 allow -> R35 reject; Rust E0382"
+  },
+  {
+    "name": "B9R35_G2_move_w_then_use",
+    "round": "B9R35",
+    "kind": "reject_fix",
+    "role": "A29 FN: closure moves sa.w; after call outer uses sa.w.inner; R34 allow -> R35 reject; Rust E0382"
+  },
+  {
+    "name": "B9R35_A1_sibling_r_ok",
+    "round": "B9R35",
+    "kind": "allow",
+    "role": "after closure moves wn, use sibling sa.w.r; Rust allow"
+  },
+  {
+    "name": "B9R35_A2_arr_after_w_ok",
+    "round": "B9R35",
+    "kind": "allow",
+    "role": "after closure moves w, use disjoint sa.arr; Rust allow"
+  },
+  {
+    "name": "B9R35_A3_arr_after_wn_ok",
+    "round": "B9R35",
+    "kind": "allow",
+    "role": "after closure moves wn, use disjoint sa.arr; Rust allow"
+  },
+  {
+    "name": "B9R35_A4_sibling_before_call_ok",
+    "round": "B9R35",
+    "kind": "allow",
+    "role": "use sibling sa.w.r before closure call; Rust allow"
+  },
+  {
+    "name": "B9R35_A5_read_read_ok",
+    "round": "B9R35",
+    "kind": "allow",
+    "role": "closure reads wn then outer reads wn; Rust allow"
+  },
+  {
+    "name": "B9R35_A6_H7_reassign_w_after_call",
+    "round": "B9R35",
+    "kind": "allow",
+    "role": "FN-DIFF H7: after call reassign sa.w; Man allow; Rust E0499 conservative"
+  },
+  {
+    "name": "B9R35_A7_H8_reassign_inner_after_call",
+    "round": "B9R35",
+    "kind": "allow",
+    "role": "FN-DIFF H8: after call reassign sa.w.inner; Man allow; Rust E0499 conservative"
+  },
+  {
+    "name": "B9R35_A8_closure_normal_ok",
+    "round": "B9R35",
+    "kind": "allow",
+    "role": "closure normal read keep; Rust allow"
+  },
+  {
+    "name": "B9R35_A9_closure_target_ok",
+    "round": "B9R35",
+    "kind": "allow",
+    "role": "R31/R32 closure target after move keep; Rust allow"
+  },
+  {
+    "name": "B9R35_A10_vec_get_index_read_ok",
+    "round": "B9R35",
+    "kind": "allow",
+    "role": "R30 vec_get Index read keep; Rust allow"
+  },
+  {
+    "name": "B9R35_K1_move_w_then_move_w_rej",
+    "round": "B9R35",
+    "kind": "reject_kept",
+    "role": "closure moves sa.w then outer moves sa.w; R34/R35 reject; Rust E0382"
+  },
+  {
+    "name": "B9R35_K2_reassign_w_alive_rej",
+    "round": "B9R35",
+    "kind": "reject_kept",
+    "role": "closure alive: reassign sa.w before call; R34/R35 reject; Rust E0505"
+  },
+  {
+    "name": "B9R35_K3_move_wn_alive_rej",
+    "round": "B9R35",
+    "kind": "reject_kept",
+    "role": "closure alive: move sa.w.inner before call; R34/R35 reject; Rust E0505"
+  },
+  {
+    "name": "B9R35_K4_use_before_call_rej",
+    "round": "B9R35",
+    "kind": "reject_kept",
+    "role": "closure created then outer uses sa.w.inner before call; R34/R35 reject; Rust E0382"
+  },
+  {
+    "name": "B9R35_K5_A26_elem_ret_rej",
+    "round": "B9R35",
+    "kind": "reject_kept",
+    "role": "A26 regression: closure return take_wn(sa.arr[0].inner); R34/R35 reject; Rust E0507"
+  },
+  {
+    "name": "B9R35_K6_A26_take_w2_rej",
+    "round": "B9R35",
+    "kind": "reject_kept",
+    "role": "A26 regression: closure return take_w2(sa.arr[0]); R34/R35 reject; Rust E0507"
+  },
+  {
+    "name": "B9R35_K7_A26_nested_rej",
+    "round": "B9R35",
+    "kind": "reject_kept",
+    "role": "A26 regression: nested closure take_w2(sa.arr[0]); R34/R35 reject; Rust E0507"
+  },
+  {
+    "name": "B9R35_K8_A26_la_rej",
+    "round": "B9R35",
+    "kind": "reject_kept",
+    "role": "A26 regression: closure take_w2(la[0]); R34/R35 reject; Rust E0507"
+  }
+]

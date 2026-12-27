@@ -1,0 +1,88 @@
+{
+  "B9R37FN2_rt_dc_push": {
+    "rc": 1,
+    "codes": [
+      "E0382"
+    ],
+    "first_error": "error[E0382]: use of moved value: `f`"
+  },
+  "B9R37FN2_rt_dc_copy": {
+    "rc": 1,
+    "codes": [
+      "E0382"
+    ],
+    "first_error": "error[E0382]: use of moved value: `f`"
+  },
+  "B9R37FN2_rt_single_push": {
+    "rc": 0,
+    "codes": [],
+    "first_error": ""
+  },
+  "B9R37FN2_rt_move_single": {
+    "rc": 0,
+    "codes": [],
+    "first_error": ""
+  },
+  "B9R37FN2_rt_readonly_twice": {
+    "rc": 0,
+    "codes": [],
+    "first_error": ""
+  },
+  "B9R37FN2_rt_shared_arr_twice": {
+    "rc": 0,
+    "codes": [],
+    "first_error": ""
+  },
+  "B9R37FN2_rt_move_then_g": {
+    "rc": 0,
+    "codes": [],
+    "first_error": ""
+  },
+  "B9R37FN2_rt_readonly_move": {
+    "rc": 0,
+    "codes": [],
+    "first_error": ""
+  },
+  "B9R37FN2_rt_two_closures_same": {
+    "rc": 1,
+    "codes": [
+      "E0382"
+    ],
+    "first_error": "error[E0382]: use of moved value: `sa.w`"
+  },
+  "B9R37FN2_rt_body_double_move": {
+    "rc": 1,
+    "codes": [
+      "E0382"
+    ],
+    "first_error": "error[E0382]: use of moved value: `sa.w`"
+  },
+  "B9R37FN2_rt_call_then_move": {
+    "rc": 1,
+    "codes": [
+      "E0382"
+    ],
+    "first_error": "error[E0382]: use of moved value: `f`"
+  },
+  "B9R37FN2_rt_move_then_call_old": {
+    "rc": 1,
+    "codes": [
+      "E0382"
+    ],
+    "first_error": "error[E0382]: use of moved value: `f`"
+  },
+  "B9R37FN2_rt_copy_then_call_both": {
+    "rc": 1,
+    "codes": [
+      "E0382"
+    ],
+    "first_error": "error[E0382]: use of moved value: `f`"
+  },
+  "B9R37FN2_rt_call_then_move_g": {
+    "rc": 1,
+    "codes": [
+      "E0382"
+    ],
+    "first_error": "error[E0382]: use of moved value: `f`"
+  }
+}

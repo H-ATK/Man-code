@@ -1,0 +1,165 @@
+{
+  "schema": "man-verify-b9-r35-r36/v1",
+  "at": "2026-12-27T16:19:05+0800",
+  "task": "task-111 (verify-release; P36b R33-R36 wave verification R35/R36; technical only; P36b NOT clean: CI billing-blocked + FN-2 OPEN; R37 WIP FN-2 fix)",
+  "status": "B9-R35/R36 TECHNICAL verification (R35 d07cb22b/backfill 7e347e36; R36 7c731280/backfill 2cf26403; R36 no code, tree=R35; wave gate 758s/1897 PASS; CI run 52078613675 failure (billing block); matrix 99 rows; FN-2 A34/A35 OPEN) -> P36b NOT clean (CI + FN-2 + R35/R36 verify); R35 A29 fix independently confirmed (G1/G2; 20 probes 40/40; R34->R35 matrix 40/40, all regressions 0 diff; R-12 11/11; borrow 165/165 38.47s; real_bench 12.65s); FN-2 runtime alias independently reproduced on R35: rt_dc_push/rt_dc_copy --run a0=33 a1=33 b1=99 (Rust E0382); 4 linearity gaps allow vs Rust E0382; legal keeps preserved; R37 WIP FN-2 fix (not touched); R33 no-code; R34 FN-1; R35 FN-1 same family A29; IR-83 [P0] OPEN; no v57; no signoff/close",
+  "baseline": {
+    "B9_R34": {
+      "commit": "5319ccc9",
+      "build": "C:/tmp/b9-R34-target/debug/lanc.exe",
+      "sha256": "1ff6abd15511aec8aba0f87d518bae361ff7fd0e36015036dbe91022968b18f5"
+    },
+    "B9_R35": {
+      "commit": "d07cb22b",
+      "build": "C:/tmp/b9-R35-target/debug/lanc.exe",
+      "sha256": "532500c72fe400e19068ae7708804222795623e5dc1e3e37bf5a40656d4f7623"
+    }
+  },
+  "r35": {
+    "fix": "d07cb22b",
+    "backfill": "7e347e36",
+    "scope": "crates/l-borrow/src/check.rs +223/-2; borrow_soundness.rs +46/-0; fix closes A29 (closure body by-value field move -> outer source field reuse; G1/G2); tests 1897; borrow 165; H7/H8 (reassign after call) = Rust conservative FN-DIFF accepted per D329/D330",
+    "probes": {
+      "count": 20,
+      "checks": "40/40 (B9R34/B9R35)",
+      "reject_fix_2": "G1 closure moves sa.w.inner then outer uses sa.w.inner; G2 closure moves sa.w then outer uses sa.w.inner (R34 allow -> R35 reject E-BORROW-CONFLICT; Rust E0382)",
+      "allow_10": "sibling sa.w.r; disjoint sa.arr after w/wn; sibling before call; read-read; H7/H8 reassign after call (Man allow; Rust E0499); closure normal read; closure target after move; vec_get Index read",
+      "reject_kept_8": "two closures same field; body double-move; move w before call; reassign w alive; move wn alive; use before call; A26 FN regression 4 (take_wn/take_w2/nested/la)",
+      "regression": "R34FN 20: 0; R32 23: 0; R31 20: 0; R30 23: 0; R29 24: 0; R28 25: 0; R27 28: 0; R26 30: 0; R25 30: 0; R24 29: 0; R23 28: 0; R22 29: 0; R21 21: 0; R20 19..R1: 0; B8 171: 0; B7 55/54/66: 0"
+    },
+    "rust": {
+      "total": 20,
+      "reject": 9,
+      "allow": 11,
+      "note": "reject: G1/G2 E0382; K1/K3/K4 E0382; K5-K8 E0507; allow: A1-A10 + K2. K2 (reassign sa.w before call while closure alive) Man R35 rejects / Rust allows = conservative FP (safe; because closure captures sa.w.inner by value at creation); A6/A7 H7/H8 Man allows / Rust E0499 = conservative FN-DIFF accepted (D329/D330)"
+    },
+    "verification": {
+      "R-12": "11/11",
+      "borrow": "165/165 (38.47s)",
+      "real_bench": "1 passed (12.65s)",
+      "matrix": "40/40, 0 viol, all diffs 0",
+      "fn2_baseline": "independently reproduced on R35 (see fn2)"
+    },
+    "fn2_baseline": {
+      "build": "R35 d07cb22b",
+      "probes": "14 (scripts/verify-b9-r37-fn2-cases; Rust 14=8 reject+6 allow)",
+      "runtime_alias": {
+        "rt_dc_push": "check allow; --run a0=33 a1=33 b1=99 (vv[0]/vv[1] alias same &mut; write vv[0]=99 -> vv[1] reads 99)",
+        "rt_dc_copy": "let g=f; f(); g(); check allow; --run a0=33 a1=33 b1=99"
+      },
+      "linearity_gaps_vs_rust": {
+        "rt_call_then_move": "R35 allow / Rust E0382",
+        "rt_call_then_move_g": "R35 allow / Rust E0382",
+        "rt_copy_then_call_both": "R35 allow / Rust E0382",
+        "rt_move_then_call_old": "R35 allow / Rust E0382"
+      },
+      "legal_keeps": {
+        "rt_single_push": "a0=33 b0=99 safe",
+        "rt_move_single": "a0=33 b0=99 safe",
+        "rt_readonly_twice": "allow (Rust allow)",
+        "rt_shared_arr_twice": "allow (Rust allow)",
+        "rt_move_then_g": "allow (Rust allow)",
+        "rt_readonly_move": "allow (Rust allow)"
+      },
+      "rejects_kept": {
+        "rt_two_closures_same": "reject",
+        "rt_body_double_move": "reject"
+      },
+      "assessment": "FN-2 confirmed (real runtime alias, unsoundness; IR-83 family; pre-existing R24-R35; non-R35 regression); R37 WIP fix; R35/R36/P36b not clean"
+    }
+  },
+  "r36": {
+    "commit": "7c731280",
+    "backfill": "2cf26403",
+    "scope": "docs-only wave-end report; no code (tree = R35 d07cb22b)",
+    "gate": "attempt1 PASS 758s; 1897 passed/0 failed/6 ignored; QEMU 8/8 (per R36 doc; verify did not rerun)",
+    "ci": "run 52078613675 failure (billing/block; notes 4 jobs instant-fail; last success R31 52069690900)",
+    "wave": "P36b=R33-R36: R33 bf79a639/2750cf3c (no code; matrix+H33 HashMap N/A); R34 5319ccc9/9ef46b62 (A26 FN-1 fix; verified); R35 d07cb22b/7e347e36 (A29 FN-1 same family fix; verified); R36 7c731280/2cf26403 (wave-end; no code); matrix 99 rows; FN=2 family (FN-1 fixed; FN-2 OPEN A34/A35); P36b NOT clean (CI + FN-2 + verify)",
+    "r36_verify": "gate 758s PASS on R35 tree + no code + CI failure + FN-2 open; R35/R36 technical verified; clean requires CI rerun after fix"
+  },
+  "r33_r34_r37": {
+    "r33": "no code; matrix/HashMap N/A (verified no crates diff)",
+    "r34": "A26 FN fixed; verified independently (10/10 FN probes; matrix R32->R34 40/40; FN=1 fixed)",
+    "r37": "WIP FN-2 fix (check.rs); not touched; verify after close: rt_dc_push/copy reject; f();f()/let g=f;f() reject; readonly/shared twice, let g=f;g(), single move allow; two closures same field reject; zero regression"
+  },
+  "ir83": {
+    "status": "OPEN [P0]",
+    "v56": {
+      "findings": 83,
+      "open": 8,
+      "open_p0": [
+        "IR-01",
+        "IR-02",
+        "IR-03",
+        "IR-83"
+      ],
+      "open_p2": [
+        "IR-28",
+        "IR-29",
+        "IR-35",
+        "IR-38"
+      ],
+      "closed": 67,
+      "p0_closed": "45/41"
+    },
+    "fn_status": "FN-1 (A26/A29) fixed R34/R35; FN-2 (FnOnce closure repeat/copy runtime alias; A34/A35) OPEN -> R37; FN=2 family",
+    "fn_diff": "C23/C23b/A32 (H7/H8) Rust conservative, accepted per D329/D330; K2 conservative FP (Man reject/Rust allow) noted",
+    "fp_frozen": "A13/A14/A15/A16/D10/A17/A18/B6/B7/B13/B14 etc; not verified; C12/multi-cap corrected aligned (removed from freeze)"
+  },
+  "notes": [
+    "R35 A29 fix verified; G1/G2 R34 allow->R35 reject; H7/H8 remain allow (FN-DIFF); K2 conservative FP noted (Man reject/Rust allow)",
+    "FN-2 independently reproduced on R35 with --run; real alias a0=33 a1=33 b1=99; single push safe a0=33 b0=99",
+    "4 linearity gaps vs Rust E0382 confirmed on R35 (runtime-safe but should reject per R37 fix design); R37 expected to reject",
+    "R36 gate 758s PASS on R35 tree; CI 52078613675 failure (billing block); P36b not clean; no fake clean",
+    "R37 WIP untouched; R38-R39 matrix/verify; R40 final; R32/P36a still CI-blocked; IR-83 OPEN; no v57; no signoff"
+  ],
+  "v56": {
+    "findings": 83,
+    "open": 8,
+    "open_p0": [
+      "IR-01",
+      "IR-02",
+      "IR-03",
+      "IR-83"
+    ],
+    "open_p2": [
+      "IR-28",
+      "IR-29",
+      "IR-35",
+      "IR-38"
+    ],
+    "closed": 67,
+    "p0_closed": "45/41",
+    "b9": "36/40",
+    "clean": "31/40",
+    "b8_archived": "29/40",
+    "v57": "not predicted"
+  },
+  "verdict": {
+    "b9_r35": "TECHNICAL PASS (A29 FN-1 fixed; 40/40 probes; matrix 40/40 0 diff; R-12 11/11; borrow 165/165; real_bench 12.65s); NOT clean (CI + FN-2)",
+    "b9_r36": "TECHNICAL PASS only (wave gate 758s/1897 PASS on R35 tree; no code; CI 52078613675 failure; FN-2 OPEN) -> NOT clean; P36b NOT clean",
+    "p36b": "NOT clean (CI billing block + FN-2 OPEN + R35/R36 verify); R37 WIP FN-2 fix; R38-R39 matrix/verify; R40 final; no v57; no signoff/close",
+    "signoff": false
+  },
+  "evidence": {
+    "docs": [
+      "docs/l9.5/verify-b9-r35-r36-2026-12-27.{md,json}",
+      "verify-b9-r35-matrix-raw.json",
+      "verify-b9-r35-rust-results.json",
+      "verify-b9-r35-r12.json",
+      "verify-b9-r37-fn2-r35.json",
+      "verify-b9-r37-fn2-rust-results.json"
+    ],
+    "scripts": [
+      "scripts/verify-b9-r35-*",
+      "scripts/verify-b9-r37-fn2-*"
+    ],
+    "archive": "Man大文件/b9-r35-r36-verify-2026-12-27/"
+  },
+  "limits": [
+    "R35/R36 technical only; P36b NOT clean (CI + FN-2); R37 WIP untouched; FN-2 fix pending; no gate rerun (R36 gate 758s per mainline; R35 R-12/borrow/real_bench independent rerun); no fuzz; no clean VM; no signoff; no v57"
+  ],
+  "pending": [
+    "R37 FN-2 fix verification (runtime alien/linearity/keeps/zero regression); R38-R39 matrix/verify; R40 final; R35/R36 verify report; P36b clean needs CI rerun after R37 fix; R32/P36a CI; IR-83 OPEN; no v57"
+  ]
+}

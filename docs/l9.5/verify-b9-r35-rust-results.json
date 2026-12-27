@@ -1,0 +1,120 @@
+{
+  "B9R35_G1_move_wn_then_use": {
+    "rc": 1,
+    "codes": [
+      "E0382"
+    ],
+    "first_error": "error[E0382]: use of moved value: `sa.w.inner`"
+  },
+  "B9R35_G2_move_w_then_use": {
+    "rc": 1,
+    "codes": [
+      "E0382"
+    ],
+    "first_error": "error[E0382]: use of moved value: `sa.w`"
+  },
+  "B9R35_A1_sibling_r_ok": {
+    "rc": 0,
+    "codes": [],
+    "first_error": ""
+  },
+  "B9R35_A2_arr_after_w_ok": {
+    "rc": 0,
+    "codes": [],
+    "first_error": ""
+  },
+  "B9R35_A3_arr_after_wn_ok": {
+    "rc": 0,
+    "codes": [],
+    "first_error": ""
+  },
+  "B9R35_A4_sibling_before_call_ok": {
+    "rc": 0,
+    "codes": [],
+    "first_error": ""
+  },
+  "B9R35_A5_read_read_ok": {
+    "rc": 0,
+    "codes": [],
+    "first_error": ""
+  },
+  "B9R35_A6_H7_reassign_w_after_call": {
+    "rc": 0,
+    "codes": [],
+    "first_error": ""
+  },
+  "B9R35_A7_H8_reassign_inner_after_call": {
+    "rc": 0,
+    "codes": [],
+    "first_error": ""
+  },
+  "B9R35_A8_closure_normal_ok": {
+    "rc": 0,
+    "codes": [],
+    "first_error": ""
+  },
+  "B9R35_A9_closure_target_ok": {
+    "rc": 0,
+    "codes": [],
+    "first_error": ""
+  },
+  "B9R35_A10_vec_get_index_read_ok": {
+    "rc": 0,
+    "codes": [],
+    "first_error": ""
+  },
+  "B9R35_K1_move_w_then_move_w_rej": {
+    "rc": 1,
+    "codes": [
+      "E0382"
+    ],
+    "first_error": "error[E0382]: use of moved value: `sa.w`"
+  },
+  "B9R35_K2_reassign_w_alive_rej": {
+    "rc": 0,
+    "codes": [],
+    "first_error": ""
+  },
+  "B9R35_K3_move_wn_alive_rej": {
+    "rc": 1,
+    "codes": [
+      "E0382"
+    ],
+    "first_error": "error[E0382]: use of moved value: `sa.w.inner`"
+  },
+  "B9R35_K4_use_before_call_rej": {
+    "rc": 1,
+    "codes": [
+      "E0382"
+    ],
+    "first_error": "error[E0382]: use of moved value: `sa.w.inner`"
+  },
+  "B9R35_K5_A26_elem_ret_rej": {
+    "rc": 1,
+    "codes": [
+      "E0507"
+    ],
+    "first_error": "error[E0507]: cannot move out of `sa.arr[_].inner`, as `sa.arr` is a captured variable in an `Fn` closure"
+  },
+  "B9R35_K6_A26_take_w2_rej": {
+    "rc": 1,
+    "codes": [
+      "E0507"
+    ],
+    "first_error": "error[E0507]: cannot move out of `sa.arr[_]`, as `sa.arr` is a captured variable in an `Fn` closure"
+  },
+  "B9R35_K7_A26_nested_rej": {
+    "rc": 1,
+    "codes": [
+      "E0507"
+    ],
+    "first_error": "error[E0507]: cannot move out of `sa.arr[_]`, as `sa.arr` is a captured variable in an `Fn` closure"
+  },
+  "B9R35_K8_A26_la_rej": {
+    "rc": 1,
+    "codes": [
+      "E0507"
+    ],
+    "first_error": "error[E0507]: cannot move out of `la[_]`, as `la` is a captured variable in an `Fn` closure"
+  }
+}

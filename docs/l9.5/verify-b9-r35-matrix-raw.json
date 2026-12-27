@@ -1,0 +1,428 @@
+{
+  "schema": "man-verify-verify-b9-r35/v1",
+  "at": "2026-12-27T16:17:27+0800",
+  "tagA": "B9R34",
+  "tagB": "B9R35",
+  "builds": {
+    "B9R34": {
+      "path": "C:\\tmp\\b9-R34-target\\debug\\lanc.exe",
+      "sha256": "1ff6abd15511aec8aba0f87d518bae361ff7fd0e36015036dbe91022968b18f5",
+      "bytes": 8764416
+    },
+    "B9R35": {
+      "path": "C:\\tmp\\b9-R35-target\\debug\\lanc.exe",
+      "sha256": "532500c72fe400e19068ae7708804222795623e5dc1e3e37bf5a40656d4f7623",
+      "bytes": 8778752
+    }
+  },
+  "cases": [
+    {
+      "name": "B9R35_G1_move_wn_then_use",
+      "round": "B9R35",
+      "kind": "reject_fix",
+      "role": "A29 FN: closure moves sa.w.inner; after call outer uses sa.w.inner; R34 allow -> R35 reject; Rust E0382"
+    },
+    {
+      "name": "B9R35_G2_move_w_then_use",
+      "round": "B9R35",
+      "kind": "reject_fix",
+      "role": "A29 FN: closure moves sa.w; after call outer uses sa.w.inner; R34 allow -> R35 reject; Rust E0382"
+    },
+    {
+      "name": "B9R35_A1_sibling_r_ok",
+      "round": "B9R35",
+      "kind": "allow",
+      "role": "after closure moves wn, use sibling sa.w.r; Rust allow"
+    },
+    {
+      "name": "B9R35_A2_arr_after_w_ok",
+      "round": "B9R35",
+      "kind": "allow",
+      "role": "after closure moves w, use disjoint sa.arr; Rust allow"
+    },
+    {
+      "name": "B9R35_A3_arr_after_wn_ok",
+      "round": "B9R35",
+      "kind": "allow",
+      "role": "after closure moves wn, use disjoint sa.arr; Rust allow"
+    },
+    {
+      "name": "B9R35_A4_sibling_before_call_ok",
+      "round": "B9R35",
+      "kind": "allow",
+      "role": "use sibling sa.w.r before closure call; Rust allow"
+    },
+    {
+      "name": "B9R35_A5_read_read_ok",
+      "round": "B9R35",
+      "kind": "allow",
+      "role": "closure reads wn then outer reads wn; Rust allow"
+    },
+    {
+      "name": "B9R35_A6_H7_reassign_w_after_call",
+      "round": "B9R35",
+      "kind": "allow",
+      "role": "FN-DIFF H7: after call reassign sa.w; Man allow; Rust E0499 conservative"
+    },
+    {
+      "name": "B9R35_A7_H8_reassign_inner_after_call",
+      "round": "B9R35",
+      "kind": "allow",
+      "role": "FN-DIFF H8: after call reassign sa.w.inner; Man allow; Rust E0499 conservative"
+    },
+    {
+      "name": "B9R35_A8_closure_normal_ok",
+      "round": "B9R35",
+      "kind": "allow",
+      "role": "closure normal read keep; Rust allow"
+    },
+    {
+      "name": "B9R35_A9_closure_target_ok",
+      "round": "B9R35",
+      "kind": "allow",
+      "role": "R31/R32 closure target after move keep; Rust allow"
+    },
+    {
+      "name": "B9R35_A10_vec_get_index_read_ok",
+      "round": "B9R35",
+      "kind": "allow",
+      "role": "R30 vec_get Index read keep; Rust allow"
+    },
+    {
+      "name": "B9R35_K1_move_w_then_move_w_rej",
+      "round": "B9R35",
+      "kind": "reject_kept",
+      "role": "closure moves sa.w then outer moves sa.w; R34/R35 reject; Rust E0382"
+    },
+    {
+      "name": "B9R35_K2_reassign_w_alive_rej",
+      "round": "B9R35",
+      "kind": "reject_kept",
+      "role": "closure alive: reassign sa.w before call; R34/R35 reject; Rust E0505"
+    },
+    {
+      "name": "B9R35_K3_move_wn_alive_rej",
+      "round": "B9R35",
+      "kind": "reject_kept",
+      "role": "closure alive: move sa.w.inner before call; R34/R35 reject; Rust E0505"
+    },
+    {
+      "name": "B9R35_K4_use_before_call_rej",
+      "round": "B9R35",
+      "kind": "reject_kept",
+      "role": "closure created then outer uses sa.w.inner before call; R34/R35 reject; Rust E0382"
+    },
+    {
+      "name": "B9R35_K5_A26_elem_ret_rej",
+      "round": "B9R35",
+      "kind": "reject_kept",
+      "role": "A26 regression: closure return take_wn(sa.arr[0].inner); R34/R35 reject; Rust E0507"
+    },
+    {
+      "name": "B9R35_K6_A26_take_w2_rej",
+      "round": "B9R35",
+      "kind": "reject_kept",
+      "role": "A26 regression: closure return take_w2(sa.arr[0]); R34/R35 reject; Rust E0507"
+    },
+    {
+      "name": "B9R35_K7_A26_nested_rej",
+      "round": "B9R35",
+      "kind": "reject_kept",
+      "role": "A26 regression: nested closure take_w2(sa.arr[0]); R34/R35 reject; Rust E0507"
+    },
+    {
+      "name": "B9R35_K8_A26_la_rej",
+      "round": "B9R35",
+      "kind": "reject_kept",
+      "role": "A26 regression: closure take_w2(la[0]); R34/R35 reject; Rust E0507"
+    }
+  ],
+  "matrix": {
+    "B9R34": {
+      "B9R35_G1_move_wn_then_use": {
+        "rc": 0,
+        "actual": "allow",
+        "eb": false,
+        "first": ""
+      },
+      "B9R35_G2_move_w_then_use": {
+        "rc": 0,
+        "actual": "allow",
+        "eb": false,
+        "first": ""
+      },
+      "B9R35_A1_sibling_r_ok": {
+        "rc": 0,
+        "actual": "allow",
+        "eb": false,
+        "first": ""
+      },
+      "B9R35_A2_arr_after_w_ok": {
+        "rc": 0,
+        "actual": "allow",
+        "eb": false,
+        "first": ""
+      },
+      "B9R35_A3_arr_after_wn_ok": {
+        "rc": 0,
+        "actual": "allow",
+        "eb": false,
+        "first": ""
+      },
+      "B9R35_A4_sibling_before_call_ok": {
+        "rc": 0,
+        "actual": "allow",
+        "eb": false,
+        "first": ""
+      },
+      "B9R35_A5_read_read_ok": {
+        "rc": 0,
+        "actual": "allow",
+        "eb": false,
+        "first": ""
+      },
+      "B9R35_A6_H7_reassign_w_after_call": {
+        "rc": 0,
+        "actual": "allow",
+        "eb": false,
+        "first": ""
+      },
+      "B9R35_A7_H8_reassign_inner_after_call": {
+        "rc": 0,
+        "actual": "allow",
+        "eb": false,
+        "first": ""
+      },
+      "B9R35_A8_closure_normal_ok": {
+        "rc": 0,
+        "actual": "allow",
+        "eb": false,
+        "first": ""
+      },
+      "B9R35_A9_closure_target_ok": {
+        "rc": 0,
+        "actual": "allow",
+        "eb": false,
+        "first": ""
+      },
+      "B9R35_A10_vec_get_index_read_ok": {
+        "rc": 0,
+        "actual": "allow",
+        "eb": false,
+        "first": ""
+      },
+      "B9R35_K1_move_w_then_move_w_rej": {
+        "rc": 1,
+        "actual": "reject",
+        "eb": true,
+        "first": "error[E-BORROW-CONFLICT]: `sa`（`&mut` 局部或含 `&mut` 的值）已被闭包捕获（env 复制了一份含 `&mut` 的值）：闭包仍存活期间（捕获后、最后一次使用前）再使用它（如写 `g`）会与闭包 env 中的 `&mut` 别名冲突"
+      },
+      "B9R35_K2_reassign_w_alive_rej": {
+        "rc": 1,
+        "actual": "reject",
+        "eb": true,
+        "first": "error[E-BORROW-CONFLICT]: `sa`（`&mut` 局部或含 `&mut` 的值）已被闭包捕获（env 复制了一份含 `&mut` 的值）：闭包仍存活期间（捕获后、最后一次使用前）再使用它（如写 `sa.w`）会与闭包 env 中的 `&mut` 别名冲突"
+      },
+      "B9R35_K3_move_wn_alive_rej": {
+        "rc": 1,
+        "actual": "reject",
+        "eb": true,
+        "first": "error[E-BORROW-CONFLICT]: `sa`（`&mut` 局部或含 `&mut` 的值）已被闭包捕获（env 复制了一份含 `&mut` 的值）：闭包仍存活期间（捕获后、最后一次使用前）再使用它（如写 `h`）会与闭包 env 中的 `&mut` 别名冲突"
+      },
+      "B9R35_K4_use_before_call_rej": {
+        "rc": 1,
+        "actual": "reject",
+        "eb": true,
+        "first": "error[E-BORROW-CONFLICT]: `sa`（`&mut` 局部或含 `&mut` 的值）已被闭包捕获（env 复制了一份含 `&mut` 的值）：闭包仍存活期间（捕获后、最后一次使用前）再使用它（如写 `t`）会与闭包 env 中的 `&mut` 别名冲突"
+      },
+      "B9R35_K5_A26_elem_ret_rej": {
+        "rc": 1,
+        "actual": "reject",
+        "eb": true,
+        "first": "error[E-BORROW-CONFLICT]: 不能按值复制含 `&mut` 的聚合（`cap.arr[…].inner`）到实参/聚合字段：会得到两个独占别名"
+      },
+      "B9R35_K6_A26_take_w2_rej": {
+        "rc": 1,
+        "actual": "reject",
+        "eb": true,
+        "first": "error[E-BORROW-CONFLICT]: 不能按值复制含 `&mut` 的聚合（`cap.arr[…]`）到实参/聚合字段：会得到两个独占别名"
+      },
+      "B9R35_K7_A26_nested_rej": {
+        "rc": 1,
+        "actual": "reject",
+        "eb": true,
+        "first": "error[E-BORROW-CONFLICT]: 不能按值复制含 `&mut` 的聚合（`cap.arr[…]`）到实参/聚合字段：会得到两个独占别名"
+      },
+      "B9R35_K8_A26_la_rej": {
+        "rc": 1,
+        "actual": "reject",
+        "eb": true,
+        "first": "error[E-BORROW-CONFLICT]: 不能按值复制含 `&mut` 的聚合（`cap[…]`）到实参/聚合字段：会得到两个独占别名"
+      }
+    },
+    "B9R35": {
+      "B9R35_G1_move_wn_then_use": {
+        "rc": 1,
+        "actual": "reject",
+        "eb": true,
+        "first": "error[E-BORROW-CONFLICT]: 不能使用已移动的字段/聚合（`sa.w.inner`）：含 `&mut` 引用；字段移出后源字段不可再用（否则与副本形成两个独占别名）"
+      },
+      "B9R35_G2_move_w_then_use": {
+        "rc": 1,
+        "actual": "reject",
+        "eb": true,
+        "first": "error[E-BORROW-CONFLICT]: 不能使用已移动的字段/聚合（`sa.w`）：含 `&mut` 引用；字段移出后源字段不可再用（否则与副本形成两个独占别名）"
+      },
+      "B9R35_A1_sibling_r_ok": {
+        "rc": 0,
+        "actual": "allow",
+        "eb": false,
+        "first": ""
+      },
+      "B9R35_A2_arr_after_w_ok": {
+        "rc": 0,
+        "actual": "allow",
+        "eb": false,
+        "first": ""
+      },
+      "B9R35_A3_arr_after_wn_ok": {
+        "rc": 0,
+        "actual": "allow",
+        "eb": false,
+        "first": ""
+      },
+      "B9R35_A4_sibling_before_call_ok": {
+        "rc": 0,
+        "actual": "allow",
+        "eb": false,
+        "first": ""
+      },
+      "B9R35_A5_read_read_ok": {
+        "rc": 0,
+        "actual": "allow",
+        "eb": false,
+        "first": ""
+      },
+      "B9R35_A6_H7_reassign_w_after_call": {
+        "rc": 0,
+        "actual": "allow",
+        "eb": false,
+        "first": ""
+      },
+      "B9R35_A7_H8_reassign_inner_after_call": {
+        "rc": 0,
+        "actual": "allow",
+        "eb": false,
+        "first": ""
+      },
+      "B9R35_A8_closure_normal_ok": {
+        "rc": 0,
+        "actual": "allow",
+        "eb": false,
+        "first": ""
+      },
+      "B9R35_A9_closure_target_ok": {
+        "rc": 0,
+        "actual": "allow",
+        "eb": false,
+        "first": ""
+      },
+      "B9R35_A10_vec_get_index_read_ok": {
+        "rc": 0,
+        "actual": "allow",
+        "eb": false,
+        "first": ""
+      },
+      "B9R35_K1_move_w_then_move_w_rej": {
+        "rc": 1,
+        "actual": "reject",
+        "eb": true,
+        "first": "error[E-BORROW-CONFLICT]: `sa`（`&mut` 局部或含 `&mut` 的值）已被闭包捕获（env 复制了一份含 `&mut` 的值）：闭包仍存活期间（捕获后、最后一次使用前）再使用它（如写 `g`）会与闭包 env 中的 `&mut` 别名冲突"
+      },
+      "B9R35_K2_reassign_w_alive_rej": {
+        "rc": 1,
+        "actual": "reject",
+        "eb": true,
+        "first": "error[E-BORROW-CONFLICT]: `sa`（`&mut` 局部或含 `&mut` 的值）已被闭包捕获（env 复制了一份含 `&mut` 的值）：闭包仍存活期间（捕获后、最后一次使用前）再使用它（如写 `sa.w`）会与闭包 env 中的 `&mut` 别名冲突"
+      },
+      "B9R35_K3_move_wn_alive_rej": {
+        "rc": 1,
+        "actual": "reject",
+        "eb": true,
+        "first": "error[E-BORROW-CONFLICT]: `sa`（`&mut` 局部或含 `&mut` 的值）已被闭包捕获（env 复制了一份含 `&mut` 的值）：闭包仍存活期间（捕获后、最后一次使用前）再使用它（如写 `h`）会与闭包 env 中的 `&mut` 别名冲突"
+      },
+      "B9R35_K4_use_before_call_rej": {
+        "rc": 1,
+        "actual": "reject",
+        "eb": true,
+        "first": "error[E-BORROW-CONFLICT]: `sa`（`&mut` 局部或含 `&mut` 的值）已被闭包捕获（env 复制了一份含 `&mut` 的值）：闭包仍存活期间（捕获后、最后一次使用前）再使用它（如写 `t`）会与闭包 env 中的 `&mut` 别名冲突"
+      },
+      "B9R35_K5_A26_elem_ret_rej": {
+        "rc": 1,
+        "actual": "reject",
+        "eb": true,
+        "first": "error[E-BORROW-CONFLICT]: 不能按值复制含 `&mut` 的聚合（`cap.arr[…].inner`）到实参/聚合字段：会得到两个独占别名"
+      },
+      "B9R35_K6_A26_take_w2_rej": {
+        "rc": 1,
+        "actual": "reject",
+        "eb": true,
+        "first": "error[E-BORROW-CONFLICT]: 不能按值复制含 `&mut` 的聚合（`cap.arr[…]`）到实参/聚合字段：会得到两个独占别名"
+      },
+      "B9R35_K7_A26_nested_rej": {
+        "rc": 1,
+        "actual": "reject",
+        "eb": true,
+        "first": "error[E-BORROW-CONFLICT]: 不能按值复制含 `&mut` 的聚合（`cap.arr[…]`）到实参/聚合字段：会得到两个独占别名"
+      },
+      "B9R35_K8_A26_la_rej": {
+        "rc": 1,
+        "actual": "reject",
+        "eb": true,
+        "first": "error[E-BORROW-CONFLICT]: 不能按值复制含 `&mut` 的聚合（`cap[…]`）到实参/聚合字段：会得到两个独占别名"
+      }
+    }
+  },
+  "diffs": {
+    "r34fn_20": [],
+    "r32_23": [],
+    "r31_20": [],
+    "r30_23": [],
+    "r29_24": [],
+    "r28_25": [],
+    "r27_28": [],
+    "r26_30": [],
+    "r25_30": [],
+    "r24_29": [],
+    "r23_28": [],
+    "r22_29": [],
+    "r21_21": [],
+    "r20_19": [],
+    "r19_12": [],
+    "r18_13": [],
+    "r17_13": [],
+    "r16_13": [],
+    "r15_22": [],
+    "r14_24": [],
+    "r13_22": [],
+    "r12_20": [],
+    "r11_19": [],
+    "r10_22": [],
+    "r9_22": [],
+    "r8_19": [],
+    "r7_20": [],
+    "r6_24": [],
+    "r5_23": [],
+    "r4_19": [],
+    "r3_19": [],
+    "r2_16": [],
+    "r1_22": [],
+    "b8_171": [],
+    "b7_old55": [],
+    "b7_54": [],
+    "b7_66": []
+  },
+  "checks_passed": 40,
+  "checks_total": 40,
+  "violations": []
+}
