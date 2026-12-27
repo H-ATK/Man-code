@@ -21,3 +21,12 @@
   3. **裸局部 Wn 复制（独立根）**：`let w=Wn(&mut p,&mut q); let h:Wn=w; h.r.bump; w.r.bump` → Man 允；Rust E0382；报告称「`let h: Wn = w` 旧已拒」实为构造冲突（C1/C2 复用 p/q）；独立根下同属残留 FN；`let h: W2 = w2` 残留确认（0/0；E0382）。
 - **P35a 追加 FP**：`sa.w = t.0` R21 拒、Rust 允（源不用；保守 FP，报告未列）；既有 `sa.w.inner`/`sa.w`/`w2.inner`/`t.0`/`take_val(sa.w)`。
 - **处置（D283）**：均为 IR-83 同族（含 `&mut` 聚合按值复制/移动 → 别名/源再用），**不新开 IR**；**IR-83 保持 OPEN [P0]**；R22+ 一并覆盖「元素来源→字段/元素目标」「裸局部→字段/元素目标」「裸局部 move 跟踪」及 FP 收口；不预判 v57；P0 不 waiver；L2。
+
+## verify R21（`8532d40b`；D284）：R21 clean 由 Lead 记；更正 `sa.w=t.0` 非 FP；4 FP / 5 残留确认
+
+- **R21 verify**：`8532d40b`（task-107）——R21 `968b7b7c`/回填 `70a53ce5`；门 905.3s/1883 PASS；CI `52029651798` success 4/4 attempt1；borrow 151/151；R-12 11/11；21 探针×R20/R21=**42/42**；Rust **21=11 拒+10 允**；回归 R20..R1/B8 171/B7 55/54/66 全 0 diff；**R21 无新其他 FP/FN**。
+- **6 真 FN 收口**（R20 允→R21 拒；Rust E0508/E0507）：`let h: Wn112 = sa.arr[0].inner`（含源再用）、`let h: W2112 = sa.arr[0]`、本地数组 `a[0]`、实参 `take_val(sa.arr[0].inner)`、元组 `(sa.arr[0].inner,1i64)`（6 项含变体；R21 gate 13=9 拒+4 允）。
+- **更正（verify 实测；P35a/D283 曾误记）**：**`sa.w = t.0` R21 允 + Rust 允 = 非 FP**；真正保守 FP 为元组→具名局部 `let h = t.0`。
+- **4 保守 FP（→R22+；Rust 允）**：`sa.w.inner`、`sa.w`、`w2.inner`、`let h=t.0`；R21 转拒。
+- **5 残留 FN 确认（IR-83 OPEN；→R22+）**：裸局部 W2/Wn 整对象复制（源再用；E0382）；`o.w=sa.arr[0].inner`（元素→字段；E0508）；`o.w=w`（裸局部→字段，源再用；E0382）；`a[0]=sa.arr[0].inner`（元素→元素；E0508）；另含独立根裸 Wn 复制（E0382）。
+- **R21 clean（Lead D284）**：门/CI/回填/P35a/verify R21 齐；6 真 FN 收口、4 FP、5 残留（IR-83 OPEN）；无新其他 FP/FN；**IR-83 保持 OPEN、不新开 IR**；R22+ 覆盖残留/move/FP；v56 不变；不预判 v57。
