@@ -1,6 +1,6 @@
 {
   "stage": "**B10 21/40（R1–R4、R8、R11、R14、R15 FIXED；R6 A53；R9 A15、R10 B7、R12 A18 细化 CLOSED；R13 task-125/R-03 修复；R16–R19 GAP-25 批 3–6；R20 半程审计；R21 GAP-25 批 7 拒绝侧；borrow 178；测试 1918；非 B9；无 B10 clean 声明）**；**B9 40/40 收口；clean 36/40；P36a/P36c clean、P36b/P36 不 clean（D355）**；**IR-83 [P0] OPEN（v56：83/OPEN 8；P0 4；P2 4；closed 67；P0 45/41）**；**用户选 C → Gate-L 其他关键块**；**D363/D365：单次推送；docs-only [skip ci]；D367：可能计费先报用户**；**D366：net $0.00、不欠 $300、public 免费**；**D364：R22+ GAP-03 → GAP-07/GL-04d → GL-04c → GL-11j**；**全量门待锁窗口/波次补跑**；**待 verify：R-03/task-127、A57/task-129、task-130**；**Gate-L NOT_PASSED；1.0 未完成**；无发布/P0 不 waiver/L2；不预判 v57。",
-  "updated_at": "2026-12-27T19:38:02+08:00",
+  "updated_at": "2026-12-28T00:20:00+08:00",
   "tests": 1918,
   "commit": "B10-R21（本轮单 commit；见 git log）",
   "release_status": "NO_RELEASED_VERSION；Gate-L NOT_PASSED；1.0 未完成；发布仅用户决定",
@@ -77,7 +77,11 @@
     "docs": "task-113/116/117/126/128 已验收；B2 手册 14–17；B3/B4 批准；B5 教程 v0.3.3/HTML 263,565；R-03 修待 verify；GL-07 未关闭",
     "pending": "clean VM 需用户；UEFI 范围待用户；GAP-35 OPEN",
     "done": "task-99/100/105–113/115–117/126/128 completed；R-03/task-125 完成（B10-R13）",
-    "r03": "R-03 FIXED（B10-R13/task-125）：termcheck 进 --help；contract-all 0 fail/0 warn/5 info；18 文字待 task-128"
+    "r03": "R-03 FIXED（B10-R13/task-125）：termcheck 进 --help；contract-all 0 fail/0 warn/5 info；18 文字待 task-128",
+    "indep_gl050607": "task-130 COMPLETED/accepted: 98865fd0 (independent audit; 0/3; B5 verified; R-03 independent confirm 0/0/5; O1-O7; 0/3/not closed/Gate-L not passed; no paid)",
+    "docs_o1_o7": "task-131 pending (docs; blocked_by task-127): O1-O7 doc/evidence cleanup incl fresh contract-all 0/0/5; A57 wording; B6 v0.3.3; B10 21/40; R-04 decision; not closed",
+    "r04_bi_single_source": "task-132 in_progress (docs): R-04 no waiver; BI single-source/generation + git diff --exit-code check; 9 source-missing planned; no closure; no paid",
+    "a57_verify": "task-133 in_progress (verify): A57/B10-R14 38de4f6b + task-129; A18d/A18h rejected; A18b allowed; IR-83 same family; non-B9; no safe claim"
   },
   "b7": {
     "rounds_done": 29,
@@ -445,9 +449,11 @@
     "rounds_committed": 21,
     "rounds_total": 40,
     "current_round": 21,
-    "state": "B10 21/40；R21 收口（GAP-25 批 7 拒绝侧；非 B9）",
+    "state": "B10 21/40; R20 half audit; R21 GAP-25; R15-R19 CI pending; R22+ GAP-03->GAP-07/GL-04d->GL-04c->GL-11j; non-B9; no B10 clean",
     "ci_backfill": "R1–R15 4/4 success（R15 f6c58dfa 已 success；R2 hash-fix ca25ee99 windows audit flake 单列）；R16–R19 in_progress；R20 docs-only [skip ci]；R21 待",
-    "half_audit": "矩阵 119 行一致；borrow 178；miscompile 14；evidence 129/1921/6/1915/1917；全量门未跑（锁 busy）；FP 3+FP-STRUCT 1 冻结；清理自有临时 256 项；AGENTS/HANDOFF 超目标（Lead 建议瘦身）"
+    "half_audit": "矩阵 119 行一致；borrow 178；miscompile 14；evidence 129/1921/6/1915/1917；全量门未跑（锁 busy）；FP 3+FP-STRUCT 1 冻结；清理自有临时 256 项；AGENTS/HANDOFF 超目标（Lead 建议瘦身）",
+    "r20": "R20 1ab87a9b half-way audit (R1-R19 consistent; 119 rows; R1-R14 CI 4/4; R15-R19 in progress; full gate not run due lock busy)",
+    "r21": "R21 0b1b329e GAP-25 batch 7 (rejection 31 + allowed 8; C10 archive fix; miscompile 15/15; borrow 178/test 1918/matrix 119)"
   },
   "ci_status": "D321 账单阻塞（R32–R40 未 clean）→ D352 用户选 B 临时公开 → D353 保持 public；D354：R32/R36/R40 均 4/4 success；D355 clean 36/40（P36a/P36c clean、P36b/P36 不 clean）；B10-R1 run 52088269927 4/4 success；B10-R2 runs 52090083299/52090107261 排队/进行中",
   "p36": {
@@ -506,5 +512,6 @@
     "action": "B10-R14 priority fix/tighten or prove safe model + independent/verify reclassify; not written safe; FN-OPEN(B10)>0; B9 clean 36/40 unchanged; non-B9"
   },
   "d374": "task-128 7a03aedc accepted (GL-07 status/18/B6; R-03 fixed pending verify; contract-bi CI 4/4; A57 FN/R14; B10 18/40 non-B9; not closed); task-130 independent GL-05/06/07 audit; task-127 verify R-03 pending; no paid; [skip ci]; IR-83 OPEN; no release/P0 waiver",
-  "d368_373": "D368–D373：docs task-119/123 验收；R-03 fix task-125（B10-R13 完成）；contract-bi CI task-124；B5/教程 v0.3.3 验收（task-126/D371/D373）；A57 Lead 判 FN（D372）→ R14 修；B10 9–19/40；详见 19/git"
+  "d368_373": "D368–D373：docs task-119/123 验收；R-03 fix task-125（B10-R13 完成）；contract-bi CI task-124；B5/教程 v0.3.3 验收（task-126/D371/D373）；A57 Lead 判 FN（D372）→ R14 修；B10 9–19/40；详见 19/git",
+  "d375": "independent task-130 98865fd0 accepted (0/3; GL-05/06/07 not closed; O1-O7 non-security; B5 verified; R-03 independent 0/0/5; A57 R14 direction); Lead: R-04 no waiver task-132; O1-O7 task-131 after task-127; A57 verify task-133; B10 21/40; no paid; IR-83 OPEN; no release"
 }
