@@ -413,7 +413,7 @@
 | `lanc termcheck` | 终端能力探针（内部；**未写进 `--help`/usage**） | ✅（未写 usage） | ⚠️ 无测试 |
 
 > 子命令共 **15 个**：`test`、`lsp`、`termcheck`、`audit unsafe`、`edit`、`pkg`、`fmt`、`env`、`doctor`、`new`、`target`、`build`、`run`、`doc`、`dap`；表内其余行是全局命令/默认编译入口。
-> `termcheck` 出厂但不在 `--help`（`scripts/contract-cli.ps1` 记 warn；是否补 help 见 `docs/l9.5/parallel-docs-requests-2026-12-22.md` R-03）；`test` 的详细选项由 `lanc test --help` 打印（不在 `cli::subcommand_help` 表）。
+> `termcheck` 出厂但不在 `--help`（`scripts/contract-cli.ps1` 记 warn；是否补 help 见 `docs/l9.5/parallel-docs-requests-2026-12-22.md` R-03；**2026-12-27 更新：B10-R13 `d145d184` 已补 `--help`/`termcheck --help`，R-03 已修；上句及上表“未写 usage”为当时记录**）；`test` 的详细选项由 `lanc test --help` 打印（不在 `cli::subcommand_help` 表）。
 
 ### 8.2 已实现编译选项（从 `main.rs`/`--help` 抽取；2026-12-22 复核）
 
@@ -435,7 +435,7 @@
 > - `-g`/`--debug-info`：产 DWARF 行表；`--hover --at <字节偏移>`/`--hints`：LSP hover / inlay hint 后端。
 > - `--version`：三行（`lanc 0.1.0 (commit unknown)` / `LLVM 23.1.7` / `host x86_64-pc-windows-msvc`）；commit 来自构建期 `MAN_COMMIT`，本地构建为 `unknown`。
 > - `--target <triple>`：任意字符串原样接受，**无 Tier 表 / triple 白名单**；`DATALAYOUT` 硬编码 x86_64 —— 见 22 章 GAP-16。
-> - `lanc test` 选项见上/`lanc test --help`；`termcheck` 出厂但**未写进 `--help`**（内部探针；`contract-cli.ps1` 记 warn；R-03 待主线/Lead 决定是否补 help）。
+> - `lanc test` 选项见上/`lanc test --help`；`termcheck` 出厂但**未写进 `--help`**（内部探针；`contract-cli.ps1` 记 warn；R-03 待主线/Lead 决定是否补 help；**2026-12-27 更新：B10-R13 `d145d184` 已修 R-03，`termcheck` 已进 `--help`/`termcheck --help`；此句为当时记录**）。
 
 ### 8.3 计划命令（未实现，按 14/17 章）
 
@@ -479,6 +479,9 @@
 | 关键字/属性/CLI 生成化 | 🟡 | 属性/关键字/CLI 已有只读对照脚本（`scripts/contract-*.ps1`）+ 统一 `contract-all`；2026-12-22 将 §5/§8 与源码/`--help` 对齐（`-CheckOnly` 0 fail）；**CI 未接（R-06）**；BI 未契约化（R-04）；诊断码以 `codes::ALL` 为源生成 |
 | 手册示例实测 | 🟡 | `scripts/manual-verify.ps1` 26/26（本地；`docs/manual/examples/`）；QEMU/干净 VM/Linux/CI 未做（`docs/l9.5/gl-05-06-07-common-01-plan-2026-12-22.md`） |
 | 每码正/负例强制 | ⬜ | 原设计要求，现未逐码强制（22 章 GAP-08） |
+
+
+> **2026-12-27 §10 历史注（task-128；R-03/BI/A57/B10；不关闭）**：上表为当时快照，当前补充如下——① **R-03 已修**：B10-R13 `d145d184` 把 `termcheck` 加进 `--help`/`termcheck --help`（非 B9）；B10-R13 记录 `contract-all -CheckOnly` **0 fail/0 warn/5 info PASS**；**独立 verify task-127 待**（B5 19:25 复核曾见 `warn=binary_stale`：lanc 19:12:55 旧于源码 19:25:24；需最新构建复跑，非 R-03）。② **R-06/CI 已接**：`contract-all`/`manual-*`/QEMU 已进 `check.ps1`+`ci.yml`；**contract-bi** 由 task-124（`b8fed8d6`）进 `check.ps1`+`ci.yml`，**CI run `52097317089` success 4/4**，BI 日志 **0 fail/0 warn/2 info PASS**（`docs/l9.5/verify-task-124-contract-bi-ci-2026-12-27.*`；$0 无付费）。③ **BI 单一源（R-04）仍缺口**：BI 表/18 §7 仍人工维护；9 source-missing（Arc/Rc/RefCell/Cell/MaybeUninit/CStr/c-str/fmt::write/log）= **planned/未实现**（不写成已支持、不补 BI；见 `gl-07-b4-r11-bi30-classification-2026-12-27.md`）；生成式写入/`git diff --exit-code` 回写未做（18 Lead-owned）。④ **A57 = B10 FN**（IR-83 同族；非 B9）：B10-R12 发现 FnMut 闭包存活期外部写根（Man 允/Rust E0506）；Lead D372 判 FN（非 FN-DIFF）；**B10-R14 `38de4f6b` 已收紧为拒**；不写成安全；IR-83 OPEN；B10 17/40（非 B9；不写 R19+ 结果）。⑤ **GL-07 未关闭**（R-03 已修、contract-bi 进 CI；仍缺 verify task-127、R-04 单一源、生成化）；**GL-05/GL-06/GL-07 仍 0/3 可签核**；Gate-L NOT_PASSED；1.0 未完成；不发布/不 tag；不代签/不预判 v57；P0 不 waiver；L2。
 
 ## 11. 待办（历史：第 3 轮起；2026-12-14 核对）
 
