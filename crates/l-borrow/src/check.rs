@@ -34,10 +34,194 @@ fn is_method_name(name: &str) -> bool {
 
 pub fn check(mir: &Mir, types: &TypeTable) -> Vec<Diagnostic> {
     let mut diags = Vec::new();
-    for f in &mir.fns {
-        check_fn(f, &mir.fns, types, &mut diags);
+    // B10-R2：闭包体「捕获的闭包是否可消费」全局上下文（避免 R39 把只读捕获闭包一律当可消费 → A47 FP）。
+    let inherited_caps = closure_consumption_inherited(mir, types);
+    for (fi, f) in mir.fns.iter().enumerate() {
+        let caps = inherited_caps.get(fi).cloned().unwrap_or_default();
+        check_fn(f, &mir.fns, types, &mut diags, &caps);
     }
     diags
+}
+
+/// B10-R2（R41+ FP 收窄；A47）：**闭包体继承的可消费 cap 集合**（全局不动点）。
+///
+/// 对每个闭包聚合 g（fn F 中，body=fid）：若 g 体使用 cap k 且 env 字段 k 的源局部是 F 中的**可消费闭包**
+///（体按值移出捕获字段的闭包，或经别名/嵌套传递的可消费闭包），则 g 的 body 中 cap k 是“可消费内层闭包”
+/// → `inherited[fid]` 含 k。只读捕获闭包（如 `f=|| sa.w.inner.r.a`）不被传播 → 在 g 体内使用两次不再误报
+///（A47 修复）；可消费内层闭包在 g 体内使用 >1/循环仍由 `check_closure_consumption` 按路径计数拒。
+fn closure_consumption_inherited(mir: &Mir, types: &TypeTable) -> Vec<BTreeSet<usize>> {
+    struct CInfo {
+        target: u32,
+        fid: u32,
+        env_src: Vec<u32>,
+        caps: Vec<usize>,
+    }
+    let n = mir.fns.len();
+    let mut consuming: Vec<HashMap<u32, u32>> = vec![HashMap::new(); n];
+    let mut inherited: Vec<BTreeSet<usize>> = vec![BTreeSet::new(); n];
+    let mut infos: Vec<Vec<CInfo>> = (0..n).map(|_| Vec::new()).collect();
+    for (fi, f) in mir.fns.iter().enumerate() {
+        for block in &f.blocks {
+            for stmt in &block.stmts {
+                let Statement::Assign {
+                    place,
+                    value: Rvalue::Aggregate { ty, fields },
+                } = stmt
+                else {
+                    continue;
+                };
+                if !place.projections.is_empty()
+                    || !matches!(types.data(*ty), l_types::TyData::Closure { .. })
+                {
+                    continue;
+                }
+                let Some(fid) = fields.iter().find_map(|op| match op {
+                    Operand::Constant(l_mir::ConstValue::FnPtr(id)) => Some(*id),
+                    _ => None,
+                }) else {
+                    continue;
+                };
+                let Some(env_place) = fields.iter().rev().find_map(operand_place) else {
+                    continue;
+                };
+                let Some(body) = mir.fns.get(fid.0 as usize) else {
+                    continue;
+                };
+                let mut env_src: Vec<u32> = Vec::new();
+                for b2 in &f.blocks {
+                    for s2 in &b2.stmts {
+                        if let Statement::Assign {
+                            place: p2,
+                            value: Rvalue::Aggregate { fields: ef, .. },
+                        } = s2
+                        {
+                            if p2.local.0 == env_place.local.0 && p2.projections.is_empty() {
+                                for op in ef {
+                                    env_src.push(
+                                        operand_place(op).map(|p| p.local.0).unwrap_or(u32::MAX),
+                                    );
+                                }
+                            }
+                        }
+                    }
+                }
+                if !closure_capture_moves(body, types).is_empty() {
+                    consuming[fi].insert(place.local.0, fid.0);
+                }
+                let caps = closure_body_uses_caps(body);
+                infos[fi].push(CInfo {
+                    target: place.local.0,
+                    fid: fid.0,
+                    env_src,
+                    caps,
+                });
+            }
+        }
+    }
+    let mut changed = true;
+    let mut guard = 0usize;
+    while changed && guard < 64 {
+        changed = false;
+        guard += 1;
+        for fi in 0..n {
+            let f = &mir.fns[fi];
+            let env_param = f.params.first().map(|l| l.0);
+            // 1) 闭包体：cap 载入的 Closure 局部，仅当该 cap 在 inherited[fi] 中 → 可消费候选。
+            for block in &f.blocks {
+                for stmt in &block.stmts {
+                    let Statement::Assign {
+                        place,
+                        value: Rvalue::Use(src),
+                    } = stmt
+                    else {
+                        continue;
+                    };
+                    if !place.projections.is_empty() {
+                        continue;
+                    }
+                    let is_closure_local = f.locals.get(place.local.0 as usize).is_some_and(|l| {
+                        matches!(types.data(l.ty), l_types::TyData::Closure { .. })
+                    });
+                    if !is_closure_local {
+                        continue;
+                    }
+                    let is_cap = Some(src.local.0) == env_param
+                        && src.projections.len() >= 2
+                        && matches!(
+                            src.projections.last(),
+                            Some(Projection::Field { name, .. }) if name.starts_with("cap")
+                        )
+                        && src.projections[..src.projections.len() - 1]
+                            .iter()
+                            .all(|pr| matches!(pr, Projection::Deref { .. }));
+                    if !is_cap {
+                        continue;
+                    }
+                    let Some(k) = src.projections.last().and_then(|pr| match pr {
+                        Projection::Field { name, .. } => name
+                            .strip_prefix("cap")
+                            .and_then(|s| s.parse::<usize>().ok()),
+                        _ => None,
+                    }) else {
+                        continue;
+                    };
+                    if inherited[fi].contains(&k) && !consuming[fi].contains_key(&place.local.0) {
+                        consuming[fi].insert(place.local.0, 0);
+                        changed = true;
+                    }
+                }
+            }
+            // 2) 别名传播 `let x = f`。
+            for block in &f.blocks {
+                for stmt in &block.stmts {
+                    let Statement::Assign {
+                        place,
+                        value: Rvalue::Use(src),
+                    } = stmt
+                    else {
+                        continue;
+                    };
+                    if !place.projections.is_empty() || !src.projections.is_empty() {
+                        continue;
+                    }
+                    if consuming[fi].contains_key(&src.local.0)
+                        && !consuming[fi].contains_key(&place.local.0)
+                    {
+                        let fid = consuming[fi][&src.local.0];
+                        consuming[fi].insert(place.local.0, fid);
+                        changed = true;
+                    }
+                }
+            }
+            // 3) 嵌套：闭包 g 体使用 cap k 且 env 源为可消费闭包 ⇒ g 可消费。
+            for ci in &infos[fi] {
+                if consuming[fi].contains_key(&ci.target) {
+                    continue;
+                }
+                let hits = ci.caps.iter().any(|&k| {
+                    ci.env_src
+                        .get(k)
+                        .and_then(|src| consuming[fi].get(src))
+                        .is_some()
+                });
+                if hits {
+                    consuming[fi].insert(ci.target, ci.fid);
+                    changed = true;
+                }
+            }
+            // 4) 回写：g 体使用的 cap k 且 env 源可消费 ⇒ inherited[g_body] 含 k。
+            for ci in &infos[fi] {
+                for &k in &ci.caps {
+                    if let Some(src) = ci.env_src.get(k) {
+                        if consuming[fi].contains_key(src) && inherited[ci.fid as usize].insert(k) {
+                            changed = true;
+                        }
+                    }
+                }
+            }
+        }
+    }
+    inherited
 }
 
 /// GL-11b 主线 R23（2026-12-19）：**NLL（non-lexical lifetimes）活跃性结果**。
@@ -855,7 +1039,13 @@ fn holder_used_after_call(
         .is_some_and(|l| l.contains(&h))
 }
 
-fn check_fn(f: &MirFn, fns: &[MirFn], types: &TypeTable, diags: &mut Vec<Diagnostic>) {
+fn check_fn(
+    f: &MirFn,
+    fns: &[MirFn],
+    types: &TypeTable,
+    diags: &mut Vec<Diagnostic>,
+    inherited_caps: &BTreeSet<usize>,
+) {
     let n = f.blocks.len();
     if n == 0 {
         return;
@@ -4293,7 +4483,7 @@ fn check_fn(f: &MirFn, fns: &[MirFn], types: &TypeTable, diags: &mut Vec<Diagnos
     // B9-R22（IR-83 残留）：含 `&mut` 聚合裸局部移出后源再用 → 拒（rustc E0382）。
     check_aggregate_move_uses(f, fns, types, diags);
     // B9-R37（D332/D333 FN-2）：FnOnce 闭包只能消费一次（重复调用/复制/循环调用 → 拒）。
-    check_closure_consumption(f, fns, types, diags);
+    check_closure_consumption(f, fns, types, diags, inherited_caps);
     // B2-R7：**没有任何借用事实 → 借用检查不可能报任何诊断**（全部 BORROW-CONFLICT 都需 facts/state）。
     // 跳过 may-def / NLL / 数据流（对无借用的大函数（H3 100k 行、readall 等）是纯开销；旧实现 O(n²)）。
     // B8-R1：**无 Ref 事实但含引用/函数指针/闭包局部或参数**（`fn g(a:&mut i64){ two(a,a) }` / `apply_mut` 的 `f(a,a)`）
@@ -6360,6 +6550,7 @@ fn check_closure_consumption(
     fns: &[MirFn],
     types: &TypeTable,
     diags: &mut Vec<Diagnostic>,
+    inherited_caps: &BTreeSet<usize>,
 ) {
     // 收集“可消费闭包”局部：closure 聚合体按值移出捕获字段（含 &mut 聚合）。
     let mut consuming: HashMap<u32, u32> = HashMap::new(); // closure_local -> body fid
@@ -6395,6 +6586,9 @@ fn check_closure_consumption(
     // 重复调用/循环调用内层可消费闭包（`let g=|| { let a=f(); let b=f(); ... }; g()`、`while .. { f() }`）
     // 由本函数（闭包体 `__closure_*` 检查）按使用计数拒；只读外层闭包仅单次使用保持允。
     // 注：保守——外层闭包体内把**只读**捕获闭包用两次也会被拒（Rust 允；FP，记录于矩阵 A47）。
+    // B10-R2（A47 修复）：闭包体 cap 载入的 Closure 局部**仅在** `inherited_caps` 含该 cap（外层捕获的闭包是
+    // 可消费闭包）时才算可消费候选；只读捕获闭包不再被当可消费 → 体内两次调用不再误报（A47）。
+    // 可消费内层闭包在体内 >1/循环仍由下方路径计数拒（FnA/P1/P2/P5/P6 等回归保持）。
     if f.name.starts_with("__closure") {
         let env_param = f.params.first().map(|l| l.0);
         let mut seeds: Vec<u32> = Vec::new();
@@ -6420,7 +6614,14 @@ fn check_closure_consumption(
                     .locals
                     .get(place.local.0 as usize)
                     .is_some_and(|l| matches!(types.data(l.ty), l_types::TyData::Closure { .. }));
-                if is_cap && is_closure_local {
+                let cap_inherited = src.projections.last().is_some_and(|pr| match pr {
+                    Projection::Field { name, .. } => name
+                        .strip_prefix("cap")
+                        .and_then(|s| s.parse::<usize>().ok())
+                        .is_some_and(|k| inherited_caps.contains(&k)),
+                    _ => false,
+                });
+                if is_cap && is_closure_local && cap_inherited {
                     seeds.push(place.local.0);
                 }
             }

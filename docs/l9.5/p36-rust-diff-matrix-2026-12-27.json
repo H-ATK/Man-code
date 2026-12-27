@@ -32,7 +32,7 @@
       "E5/E6 返回含引用聚合/引用（GAP-03；v1 无生命周期；非 FN）"
     ],
     "ir83": "OPEN（不关闭；不新开）",
-    "note": "v56（D346）；B10-R1（R41+ FP 收窄）；IR-83 OPEN；B9 40/40 收口、clean 31/40（CI 重跑绿，clean 待复核）；不预判 v57",
+    "note": "v56（D346）；B10-R2（A47 FIXED；FP 9；FIXED 10）；IR-83 OPEN；B9 clean 36/40（R1–R32、R37–R40；P36a/P36c clean、P36b/P36 不 clean）；不预判 v57",
     "fn_diff": [
       "C23 循环内字段重借用（Man allow / rustc E0499；rustc-conservative；运行时安全；待 Lead 决定）"
     ],
@@ -92,6 +92,12 @@
       "修：`check_closure_consumption` 扁平计数 → CFG 前向 may-count（cap 2）+ 循环块；顺序/join/循环/同分支两次/alias 后复用仍拒（E0382）",
       "回归 `fn_once_path_sensitive_consumption_b10r1`（4 允+7 拒）；borrow 168→169；总测试 1901；R-12 11/11（FE522860B20647BC）；A47 只读内层两次仍 FP（→B10+）",
       "矩阵 110 行：A40=FIXED B10-R1；A49=CLOSED B10-R1；FP 10；FIXED 9；**B10 非 B9（B9 状态不变；CI 重跑 R32/R36/R40 4/4 绿；clean 待 independent/verify 复核）**"
+    ],
+    "r42": [
+      "**B10-R2（R42+）只读内层闭包两次（A47）修复**：`closure_consumption_inherited` 全局不动点（只读捕获闭包不传播；可消费捕获闭包→inherited cap）；`check_closure_consumption` 闭包体 seed 仅取 inherited",
+      "允：只读内层两次/外层两次/只读别名两次/只读嵌套链两次（Q1–Q4）；拒：可消费内层两次/循环/alias/嵌套/别名链（Q5–Q10 保持 E0382）",
+      "回归 `readonly_nested_closure_twice_b10r2`（4 允+6 拒）；borrow 169→170；总测试 1902；R-12 11/11（9C0F06712078DD95）；r37/r38/r39/b10r1 探针回归保持",
+      "矩阵 111 行：A47=FIXED B10-R2；A50=CLOSED B10-R2；FP 9；FIXED 10；**B10 2/40；非 B9；B9 clean 36/40（D355）**"
     ]
   },
   "rows": [
@@ -1168,11 +1174,11 @@
       "id": "A47",
       "category": "闭包捕获/路径",
       "pattern": "**只读内层闭包两次**（`let f=|| sa.w.inner.r.a; let g=|| { let a=f(); let b=f(); a+b }; g()`）",
-      "man_r32": "拒（保守）",
+      "man_r32": "R39–R41 拒（保守）→ **R42/B10-R2 允**",
       "rust": "允",
-      "status": "FP（R41 仍保守拒；只读内层两次；→B10+）",
-      "evidence": "R39/R41 probe P7",
-      "note": "Rust 只读 Fn/Copy 可重复调用；Man 把闭包体内捕获闭包作可消费候选 → 保守拒；冻结候选/记录"
+      "status": "FIXED B10-R2（R42；只读内层闭包；FP 收窄）",
+      "evidence": "B10-R2 test `readonly_nested_closure_twice_b10r2`；probes b10r2 Q1–Q4",
+      "note": "只读内层闭包两次：R39 起把全部捕获闭包当可消费（保守 FP）；R42 用继承上下文区分只读/可消费捕获 → 允；可消费内层仍拒（Q5–Q10）"
     },
     {
       "id": "A48",
@@ -1192,6 +1198,15 @@
       "rust": "允 / E0382",
       "status": "CLOSED B10-R1（R41）",
       "evidence": "R41 test；probes b10r1 C1–C12"
+    },
+    {
+      "id": "A50",
+      "category": "闭包捕获/路径",
+      "pattern": "**R42/B10-R2 可消费内层保持拒**：可消费 f 两次/循环/alias 两次/外层 h 内 g 两次/别名链重复/外层两次（Q5–Q10）",
+      "man_r32": "R39–R41 拒 → **R42 拒**",
+      "rust": "E0382",
+      "status": "CLOSED B10-R2（R42）",
+      "evidence": "B10-R2 test；probes b10r2 Q5–Q10"
     }
   ]
 }

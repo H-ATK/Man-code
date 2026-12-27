@@ -9645,3 +9645,44 @@ fn fn_once_path_sensitive_consumption_b10r1() {
     rej("b10r1_same_branch_twice_rejected", &mk("    let c: bool = true\n    let f = || -> i64 { return take_w2140(sa.w) }\n    if c { let a: i64 = f()\n        let b: i64 = f() }\n    return 0i64\n"));
     rej("b10r1_branch_alias_twice_rejected", &mk("    let c: bool = true\n    let f = || -> i64 { return take_w2140(sa.w) }\n    let mut r: i64 = 0\n    if c { let g = f\n        r = g() + g() } else { r = 1i64 }\n    return r\n"));
 }
+
+// ---------------------------------------------------------------- B10-R2（R41+ FP 收窄）：只读捕获闭包在内层闭包体中两次（A47 修复）
+/// B10-R2（P42/B10 第二轮；**IR-83 同族保守 FP 收窄；非 FN/P0 族修复**）：
+/// R39 起把闭包体 cap 载入的 Closure 局部一律当可消费候选 → `f=|| sa.w.inner.r.a; g=|| { f(); f() }; g()`
+/// （只读内层闭包两次；Rust 允）被保守拒（A47）。B10-R2 改为**全局继承上下文**：只有外层捕获的闭包本身
+/// 是可消费闭包时，其 cap 才在内层体里算可消费候选（`closure_consumption_inherited` 不动点）；只读捕获闭包
+/// 不再被当可消费 → 体内两次/多嵌套不再误报。
+/// - **允（Rust 允）**：A47 只读内层两次（P7）；只读内层两次 + 外层两次（P8 扩展）；只读别名后两次；只读嵌套链两次。
+/// - **拒（Rust E0382）保持**：可消费内层两次（FnA/P2）；内层循环（P1）；内层 alias 两次（P6）；外层 h 内 g 两次（P5）；
+///   FnB 别名链重复；可消费闭包一次（K3/P3/P4/P9/chain2/chain3）保持允。
+/// - 边界：只读/可消费判定按“体是否按值移出含 &mut 捕获字段”；经函数传参/返回/字段存闭包的间接消费仍保守/未覆盖；
+///   不新开 IR/P0 族；IR-83 保持 OPEN；B10 非 B9；不预判 v57。
+#[test]
+fn readonly_nested_closure_twice_b10r2() {
+    let rej = |name: &str, src: &str| {
+        let s = format!("{HEADER}\n{src}");
+        let (ok, err) = check(name, &s);
+        assert!(!ok, "[{name}] 应被拒绝：{err}\n{s}");
+    };
+    let acc = |name: &str, src: &str| {
+        let s = format!("{HEADER}\n{src}");
+        let (ok, err) = check(name, &s);
+        assert!(ok, "[{name}] 不应被拒绝：{err}\n{s}");
+    };
+    let st = "struct P150 {\n    a: i64,\n    b: i64\n}\nstruct Wn150 {\n    r: &mut P150,\n    s: &mut P150\n}\nstruct W2150 {\n    inner: Wn150,\n    r: &mut P150,\n    s: &mut P150\n}\nstruct SA150 {\n    arr: [W2150; 2],\n    w: W2150\n}\nfn take_w2150(x: W2150) i64 {\n    return x.inner.r.a\n}\n";
+    let mk = |body: &str| {
+        format!("{st}fn main() i64 {{\n    let mut p1: P150 = P150(1i64, 2i64)\n    let mut q1: P150 = P150(3i64, 4i64)\n    let mut p2: P150 = P150(5i64, 6i64)\n    let mut q2: P150 = P150(7i64, 8i64)\n    let mut p3: P150 = P150(11i64, 12i64)\n    let mut q3: P150 = P150(13i64, 14i64)\n    let mut p4: P150 = P150(15i64, 16i64)\n    let mut q4: P150 = P150(17i64, 18i64)\n    let mut p5: P150 = P150(21i64, 22i64)\n    let mut q5: P150 = P150(23i64, 24i64)\n    let mut p6: P150 = P150(25i64, 26i64)\n    let mut q6: P150 = P150(27i64, 28i64)\n    let mut sa: SA150 = SA150([W2150(Wn150(&mut p1, &mut q1), &mut p2, &mut q2), W2150(Wn150(&mut p3, &mut q3), &mut p4, &mut q4)], W2150(Wn150(&mut p5, &mut q5), &mut p6, &mut q6))\n{body}}}\n")
+    };
+    // 允：只读内层闭包在体内多次/嵌套多次（Rust 允）
+    acc("b10r2_readonly_inner_twice_allowed", &mk("    let f = || -> i64 { return sa.w.inner.r.a }\n    let g = || -> i64 { let a: i64 = f()\n        let b: i64 = f()\n        return a + b }\n    let z: i64 = g()\n    return z\n"));
+    acc("b10r2_readonly_inner_twice_outer_twice_allowed", &mk("    let f = || -> i64 { return sa.w.inner.r.a }\n    let g = || -> i64 { let a: i64 = f()\n        let b: i64 = f()\n        return a + b }\n    let z: i64 = g() + g()\n    return z\n"));
+    acc("b10r2_readonly_alias_twice_allowed", &mk("    let f = || -> i64 { return sa.w.inner.r.a }\n    let g = || -> i64 { let x = f\n        let a: i64 = x()\n        let b: i64 = x()\n        return a + b }\n    let z: i64 = g()\n    return z\n"));
+    acc("b10r2_readonly_nested_chain_twice_allowed", &mk("    let f = || -> i64 { return sa.w.inner.r.a }\n    let g = || -> i64 { return f() }\n    let h = || -> i64 { return g() + g() }\n    let z: i64 = h()\n    return z\n"));
+    // 拒：可消费内层仍不得多次/循环
+    rej("b10r2_consuming_inner_twice_rejected", &mk("    let f = || -> i64 { return take_w2150(sa.w) }\n    let g = || -> i64 { let a: i64 = f()\n        let b: i64 = f()\n        return a + b }\n    let z: i64 = g()\n    return z\n"));
+    rej("b10r2_consuming_inner_loop_rejected", &mk("    let f = || -> i64 { return take_w2150(sa.w) }\n    let g = || -> i64 { let mut i: i64 = 0\n        let mut s: i64 = 0\n        while i < 2 {\n            s = s + f()\n            i += 1\n        }\n        return s }\n    let z: i64 = g()\n    return z\n"));
+    rej("b10r2_consuming_alias_twice_rejected", &mk("    let f = || -> i64 { return take_w2150(sa.w) }\n    let g = || -> i64 { let x = f\n        let a: i64 = x()\n        let b: i64 = x()\n        return a + b }\n    let z: i64 = g()\n    return z\n"));
+    rej("b10r2_consuming_inner_via_h_rejected", &mk("    let f = || -> i64 { return take_w2150(sa.w) }\n    let g = || -> i64 { return f() }\n    let h = || -> i64 { let a: i64 = g()\n        let b: i64 = g()\n        return a + b }\n    let z: i64 = h()\n    return z\n"));
+    rej("b10r2_consuming_alias_chain_twice_rejected", &mk("    let f = || -> i64 { return take_w2150(sa.w) }\n    let g = || -> i64 { return f() }\n    let x = g\n    let h = || -> i64 { return x() }\n    let a: i64 = h()\n    let b: i64 = h()\n    return a + b\n"));
+    rej("b10r2_consuming_inner_once_outer_twice_rejected", &mk("    let f = || -> i64 { return take_w2150(sa.w) }\n    let g = || -> i64 { return f() }\n    let a: i64 = g()\n    let b: i64 = g()\n    return a + b\n"));
+}

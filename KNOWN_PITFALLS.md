@@ -159,6 +159,15 @@
 - **回归**：`crates/lanc/tests/const_array_len.rs`（17 负例）、`crates/lanc/tests/const_len_expr.rs`（表达式正例 + 22 负例）、`l-types` 单测、`const_eval_ops.rs`/`const_eval_float_cast.rs`（共享语义）、`grammar_contract`（G-S-27..30）。
 - **证据**：`docs/l9.5/gl-11a-const-array-len-2026-12-19.md`、`docs/l9.5/gl-11a-const-len-expr-2026-12-19.md`、21 §253/§254。
 
+## P-294（B10-R2，R42+：A47 保守 FP 修复——只读捕获闭包在内层闭包体中两次；`closure_consumption_inherited` 全局继承上下文；B10 2/40）
+- **旧（R39–R41）**：`check_closure_consumption` 把闭包体 cap 载入的 Closure 局部一律当可消费 → `f=|| sa.w.inner.r.a; g=|| { f(); f() }; g()`（只读内层闭包两次；Rust 允）被拒（A47 保守 FP；非 FN）。
+- **修（`crates/l-borrow/src/check.rs`）**：① 新增 `closure_consumption_inherited`（全局不动点：闭包体继承的可消费 cap 集合；只读捕获闭包不传播；可消费捕获闭包→inherited cap）；② `check_closure_consumption` 闭包体 seed 仅取 `inherited_caps`；`check` 计算 inherited 并传入 `check_fn`。
+- **验证**：允 Q1 只读内层两次/Q2 外层两次/Q3 只读 alias 两次/Q4 只读嵌套链两次；拒 Q5 可消费内层两次/Q6 循环/Q7 alias/Q8 嵌套/Q9 别名链/Q10 外层两次；Rust 允 Q1–Q4、拒 Q5–Q10（E0382）；r37/r38/r39/b10r1 探针回归保持（P7 现允=A47；FN-2 全拒；C 系 A40 保持）。
+- **测试/计数**：新 `readonly_nested_closure_twice_b10r2`（4 允+6 拒）；`borrow_soundness` 169→**170**；总测试 **1902**；R-12 11/11（sha `9C0F06712078DD95`）；evidence OK（129/1906/6/1900/1902；B2 170/checks 406）。
+- **矩阵**：111 行（`CLOSED 82 / FP 9 / FP+UNVERIFIED 1 / FP-STRUCT 1 / N/A 2 / UNVERIFIED 1 / GAP-03 2 / FN-DIFF 3 / FIXED 10`）；A47=FIXED B10-R2；A50=CLOSED B10-R2；探针 `b10r2/`。
+- **状态**：**B9 40/40 收口；clean 36/40（D355：P36a/P36c clean、P36b/P36 不 clean；R33–R36 不 clean）**；**B10 2/40（非 B9）**；**IR-83 [P0] OPEN（v56 83/OPEN 8；P0 4：IR-01/02/03/83；P2 4；closed 67；P0 45/41）**；用户选 C → Gate-L 其他关键块；无发布；P0 不 waiver；L2；Gate-L 未过；1.0 未完成；不预判 v57。
+- **位置/证据**：`crates/l-borrow/src/check.rs`、`crates/lanc/tests/borrow_soundness.rs`；`docs/l9.5/b10-r2-readonly-nested-closure-2026-12-27.md`、矩阵、`p36-rust-diff-probes/b10r2/`、B10 台账、P-294；21 §529。
+
 ## P-293（B10-R1，R41+：A40 族保守 FP 修复——FnOnce 闭包消费路径敏感计数；A47 仍 FP；B10 首轮；CI R32/R36/R40 重跑 4/4 绿，clean 待复核）
 - **旧（R37–R40）**：`check_closure_consumption` 扁平出现次数（`us.len()>1 || looped`）→ `if c { f() } else { f() }`（各分支一次）、`if c { return f() } f()`、`if c { return f() } else { return f() }`、分支 alias 各一次 → 计 2 次 → 拒（**A40 族保守 FP；D340 冻结；Rust 允**）。
 - **新（B10-R1；`crates/l-borrow/src/check.rs`）**：CFG 前向 **may-count**（`in_max[b][local]` 最大已用次数 cap 2；块内累加；循环块 use 标 `looped`）；仅路径总使用 ≥2 或循环块 use 拒。分支互斥各一次→join max=1→允；提前返回→允；顺序两次/先用后分支/join 后用/同分支两次→拒；循环→拒。

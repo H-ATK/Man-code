@@ -1,8 +1,8 @@
 {
-  "stage": "**B10 1/40（R1 收口：A40 族 FIXED（路径敏感闭包计数）；A47 FP；borrow 169；测试 1901；B10 非 B9）**；**B9 40/40 收口；clean 36/40（R1–R32、R37–R40）；P36a/P36c clean、P36b/P36 不 clean（D355）；R33–R36 不 clean**；**IR-83 [P0] OPEN（v56：83/OPEN 8；P0 4；P2 4；closed 67；P0 45/41；留 Gate-L/GAP-03 收口阶段）**；**用户选 C → Gate-L 其他关键块**；**Gate-L NOT_PASSED；1.0 未完成**；无发布/P0 不 waiver/L2；不预判 v57。",
-  "updated_at": "2026-12-27T21:15:00+08:00",
-  "tests": 1901,
-  "commit": "d1ba3023",
+  "stage": "**B10 2/40（R1–R2 收口：A40 族 + A47 FP FIXED；borrow 170；测试 1902；B10 非 B9）**；**B9 40/40 收口；clean 36/40；P36a/P36c clean、P36b/P36 不 clean（D355）**；**IR-83 [P0] OPEN（v56：83/OPEN 8；P0 4；P2 4；closed 67；P0 45/41；留 Gate-L/GAP-03 收口阶段）**；**用户选 C → Gate-L 其他关键块**；**Gate-L NOT_PASSED；1.0 未完成**；无发布/P0 不 waiver/L2；不预判 v57。",
+  "updated_at": "2026-12-27T17:44:23+08:00",
+  "tests": 1902,
+  "commit": "TBD",
   "release_status": "NO_RELEASED_VERSION；Gate-L NOT_PASSED；1.0 未完成；发布仅用户决定",
   "release_policy": {
     "decision": "D121–D125",
@@ -49,8 +49,8 @@
       "closed": 41,
       "open": 4
     },
-    "ir83": "OPEN [P0] D355: FN-OPEN 0; technical preconditions met per independent/verify; Lead holds closure until Gate-L/GAP-03 stage; must scope/caveats/P36b/B9 36/40; P0 no waiver; no v57; v56 unchanged",
-    "note": "v56（D355）：83 findings；P0 4；closed 67；P0 45/41；IR-83 OPEN；B9 clean 36/40；P36b/P36 not clean；B10 1/40；不预判 v57"
+    "ir83": "OPEN [P0]：&mut 聚合+闭包 env 别名族；R21–R39 收口；A40 族 FIXED B10-R1；A47 FIXED B10-R2；A13–A18/B6/B7/B13/B14/A16-D10 FP→B10+；C23/C23b/A32 保守差异；不新开 IR、不关闭；留 Gate-L/GAP-03 收口阶段",
+    "note": "v56（D346）；IR-83 OPEN；B9 clean 36/40；B10 2/40；不预判 v57"
   },
   "c4": {
     "status": "frozen / DEFERRED / not acceptable / not rebuilt",
@@ -72,23 +72,12 @@
   },
   "tasks": {
     "mainline": "B9 40/40 收口；P36 终稿/verify 验收；用户选 A 修账单（保持私有）；待账单好后重跑 R32/R36/R40 CI；之后 P36 clean 复核/Gate-L 其他块",
-    "p36_independent": "task-110 completed; post-CI clean re-review requested: P36a/b/c, P36/B9 clean, IR-83 closure timing; P36b FN-2 timing",
-    "p36_verify": "task-111 completed; post-CI clean re-review requested: CI 4/4 confirm, P36a/b/c, P36b FN-2 timing, P36/B9 clean, IR-83 closure",
-    "p36_docs": "completed/accepted: task-112 a7e08890 (3 files docs-only; R31–R40/P36 final/verify; clean 31/40/P36 not clean written; residual 0; D348)",
-    "mainline_b10": "B10 R1–R40（R1 收口：A40 族 FIXED；B10 非 B9）；R2+：A47/A16-D10/A13–A18/B6/B7/B13/B14/GAP-03/Gate-L 其他关键块；CI 绿后 B9 clean 复核由 Lead/independent/verify 主导",
-    "done": "task-99/100/105/106/107/108/109/110/111/112 completed（P33–P36/docs）；repair standby/GAP-35 OPEN",
-    "docs_clean": "task-113 COMPLETED/accepted: a2b601de (3 files docs-only; B9 clean 36/40; P36a clean/P36b not clean/P36c clean/P36 not clean; B10 1/40; IR-83 OPEN; residual 0)",
-    "gate_l_independent": "task-114 COMPLETED/accepted: b553ead0 (Gate-L readiness matrix: NOT_PASSED, 0 signable; B10-R1 review A40 FIXED/A47 FP/no new FN/B10-R1 not clean; core-first GAP-03->GAP-07/GL-04d->GAP-25/GL-11j->GL-04c)",
-    "gate_l_verify": "task-115 COMPLETED/accepted: 734bc9e1 (3 docs-only; 36-item Gate-L other blocks matrix; GL-09/10 partial; GL-11d env blocked; GL-01; clean VM/UEFI needs user; B10 CI queue; residual 0)",
-    "docs_gl050607": "task-116 COMPLETED/accepted: cc18b1be (2 files docs-only; GL-05/06/07 evidence/gaps; GL-05/06/07 not closed; residual 0)",
-    "docs_b2": "task-117 COMPLETED/accepted: ebd1f6fc (5 docs-only: manual 14/15/16/17+README; B9 R21-R40 semantics; no tutorial/HTML; no GL-05 closure claim)",
-    "docs_b4": "task-118 in_progress: R-11/BI-30/9 source-missing + contract JSON archive; docs only",
-    "docs_b3": "task-119 blocked_by 117/118 (117 now complete): GL-06 verify.ps1 quiet window; claim when ready",
-    "docs_b5": "B5 HTML rebuild NOT authorized now (tutorial/HTML frozen; only after B2 + explicit Lead/user approval)",
-    "docs_b6": "B6 closure readiness matrix after B2/B3/B4; no closure claim",
-    "clean_vm_window": "NEEDS_USER: VM assets ready; Linux clean VM first, Windows later; window/UAC/interaction",
-    "uefi_scope": "NEEDS_USER: no EFI stub/artifacts; choose EFI stub+QEMU-OVMF work item vs physical UEFI machine vs both",
-    "docs_gl06": "task-119 blocked_by 118: GL-06 D0-D0.8 quiet-window verify.ps1 refresh; owner docs; no implementation; not complete"
+    "mainline_b10": "B10 R1–R40（R1 A40 族、R2 A47 FIXED；非 B9）；R3+：A16/D10、A13–A18/B6/B7/B13/B14、GAP-03、GL-04c/04d/GL-11（按 task-114/Lead）；CI 每轮",
+    "gate_l_independent": "task-114 Gate-L 其他关键块 readiness/evidence matrix + B10-R1/R2 复核（进行中/待）",
+    "gate_l_verify": "task-115 Gate-L 其他块 36 项矩阵/GL-09/10 PARTIAL/GL-11d/GL-01（D358 验收 734bc9e1）；B10 CI 跟踪",
+    "docs": "task-113/116/117 已验收（B9 clean 36/40、GL-05/06/07）；B2/B3/B4 批准；B5 HTML 未授权；task-118/119 进行中/待",
+    "pending": "clean VM 需用户；UEFI 无 EFI stub 范围待用户；GAP-35 OPEN；R-11/BI-30/9 source-missing 已决策",
+    "done": "task-99/100/105–112/113/115/116/117 completed（P33–P36/docs/Gate-L 其他块）"
   },
   "b7": {
     "rounds_done": 29,
@@ -468,19 +457,23 @@
   },
   "d354": "CI 全绿（R32/R36/R40 4/4 success）；Man-code 公开（D353）；clean 31/40；P36/B9 clean 待 independent/verify 复核（P36b FN-2 时机）；不预判 40/40 clean；不跳 CI/不 waiver",
   "b10": {
-    "rounds_done": 1,
-    "rounds_committed": 1,
+    "rounds_done": 2,
+    "rounds_committed": 2,
     "rounds_total": 40,
-    "current_round": 1,
-    "state": "B10 1/40; d3764e5a state sync D355; A40 fixed; A47 FP; B10 non-B9; CI queue congested, B10-R1 CI not green/not clean; no R2 yet",
+    "current_round": 2,
+    "state": "B10 2/40；R2 收口（A47 FIXED；borrow 170；测试 1902；非 B9）",
     "r1": {
       "commit": "d1ba3023",
-      "report": "b10-r1-path-sensitive-closure-consumption-2026-12-27.md",
       "ledger": "mainline-40-rounds-2026-12-27-b10.md",
       "status": "A40 family fixed; A47 FP; B10 not B9; not clean",
       "backfill": "d1ba3023"
     },
-    "r1_review": "independent b553ead0: A40 FIXED confirmed; A47 FP; FN-2/nested/alias zero regression; no new FN; B10-R1 not clean (CI 52088269927 in_progress; verify pending); B10 1/40 non-B9"
+    "r1_review": "independent b553ead0: A40 FIXED confirmed; A47 FP; FN-2/nested/alias zero regression; no new FN; B10-R1 not clean (CI 52088269927 in_progress; verify pending); B10 1/40 non-B9",
+    "r2": {
+      "commit": "TBD",
+      "status": "A47 fixed; consuming inner rejected; B10 not B9; not clean",
+      "backfill": "TBD"
+    }
   },
   "ci_status": "D321 账单阻塞（R32–R40 未 clean）→ D352 用户选 B 临时公开 → D353 保持 public（不转私有）；**D354：R32 52073235904 att3、R36 52080147547 att2、R40 52083678580 att2 均 4/4 success**；**D355 clean 36/40（R1–R32、R37–R40）；P36a/P36c clean、P36b/P36 不 clean**；B10-R1 CI run 52088269927（ubuntu/arm success；linux-full/windows 运行中）",
   "p36": {

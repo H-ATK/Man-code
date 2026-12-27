@@ -9,6 +9,7 @@
 | 轮 | 日期 | 内容 | 门/CI | clean | 备注 |
 |---|---|---|---|---|---|
 | B10-R1 | 2026-12-27 | **R41+ FP 收窄：FnOnce 闭包消费路径敏感计数（A40 族 FP 修复；`check_closure_consumption`）**；A40 族（if/else 各一次、提前返回守卫、if/else 各 return、分支 alias 各一次）→ 允；顺序/join/循环/同分支两次/alias 后复用 → 拒；A47 仍 FP；回归 `fn_once_path_sensitive_consumption_b10r1`（4 允+7 拒）；borrow 168→**169**；测试 1901；矩阵 110 行；探针 `b10r1/` | 定向预检绿（R-12 11/11 sha `FE522860B20647BC`；real_bench；17 套件；clippy 0）；**B10-R1 head CI run 见回填**；**D354：R32/R36/R40 重跑 4/4 绿；D355 clean 复核：P36a/P36c clean、P36b/P36 不 clean、B9 clean 36/40；IR-83 OPEN；用户选 C → Gate-L 其他关键块** | 待回填（B10 首轮；非 B9） | 报告 `b10-r1-path-sensitive-closure-consumption-2026-12-27.md` |
+| B10-R2 | 2026-12-27 | **R42+ FP 收窄：只读内层闭包两次（A47）修复**——`closure_consumption_inherited` 全局继承上下文；`check_closure_consumption` 闭包体 seed 仅取 inherited；只读内层两次/外层两次/别名/嵌套链 → 允（Q1–Q4）；可消费内层两次/循环/alias/嵌套/别名链 → 仍拒（Q5–Q10）；回归 `readonly_nested_closure_twice_b10r2`（4 允+6 拒）；borrow 169→**170**；测试 1902；矩阵 111 行（FP 9；FIXED 10）；探针 `b10r2/`；B10 非 B9 | 定向预检绿（R-12 11/11 sha `9C0F06712078DD95`；real_bench；17 套件；clippy 0）；B10-R2 head CI 见回填；B9 clean 36/40（D355） | 待回填（B10 第二轮） | 报告 `b10-r2-readonly-nested-closure-2026-12-27.md` |
 
 ## B10-R1（2026-12-27，B10 第一轮；R41+）— A40 族保守 FP 修复（闭包消费路径敏感计数）；CI R32/R36/R40 重跑 4/4 绿（D354；clean 待复核）
 
@@ -22,3 +23,12 @@
 
 ## 待续（B10-R2+）
 - A47 只读内层两次（区分只读/可消费捕获闭包）；A16/D10 `&mut` 字段隐式重借用；A13/A14/A15/A17/A18；B6/B7/B13/B14；GAP-03 E5/E6；Gate-L 其他关键块（GL-11 其余、GL-04、GL-08/09/10）按 Lead/清单；CI 重跑/clean 复核由 Lead/independent/verify 主导；B10 40 轮跑完自停并写摘要。
+
+## B10-R2（2026-12-27，B10 第二轮；R42+）— 只读捕获闭包在内层闭包体中两次（A47 保守 FP 修复；`closure_consumption_inherited` 全局继承上下文）
+- **旧**：R39 起闭包体 cap 载入的 Closure 局部一律当可消费 → 只读内层两次（`f=|| sa.w.inner.r.a; g=|| { f(); f() }; g()`；Rust 允）被拒（A47 保守 FP；非 FN）。
+- **修（`crates/l-borrow/src/check.rs`）**：新增 `closure_consumption_inherited`（全局不动点：闭包体继承的可消费 cap 集合；只读捕获闭包不传播；可消费捕获闭包→inherited cap）；`check_closure_consumption` 闭包体 seed 仅取 `inherited_caps`。
+- **验证**：允 Q1 只读内层两次/Q2 外层两次/Q3 只读 alias 两次/Q4 只读嵌套链两次；拒 Q5 可消费内层两次/Q6 循环/Q7 alias/Q8 嵌套/Q9 别名链/Q10 外层两次；Rust 允 Q1–Q4、拒 Q5–Q10（E0382）；r37/r38/r39/b10r1 探针回归保持（P7 现允=A47；FN-2 全拒；C 系 A40 保持）。
+- **测试/计数**：新 `readonly_nested_closure_twice_b10r2`（4 允+6 拒）；`borrow_soundness` 169→**170**；总测试 **1902**；R-12 **11/11**（sha `9C0F06712078DD95`）；示例 19 正确；real_bench/17 套件/l-borrow/clippy 通过；evidence OK（129/1906/6/1900/1902；B2 170/checks 406）。
+- **矩阵**：111 行（`CLOSED 82 / FP 9 / FP+UNVERIFIED 1 / FP-STRUCT 1 / N/A 2 / UNVERIFIED 1 / GAP-03 2 / FN-DIFF 3 / FIXED 10`）；A47=FIXED B10-R2；A50=CLOSED B10-R2；探针 `b10r2/`。
+- **状态**：**B9 40/40 收口；clean 36/40（R1–R32、R37–R40）；P36a/P36c clean、P36b/P36 不 clean（D355）**；**B10 2/40（B10 非 B9、不混入 B9 clean）**；**IR-83 [P0] OPEN（v56 83/OPEN 8；P0 4；P2 4；closed 67；P0 45/41；留 Gate-L/GAP-03 收口阶段）**；用户选 C → Gate-L 其他关键块；无发布；P0 不 waiver；L2；Gate-L 未过；1.0 未完成；不预判 v57。
+- **文档/证据**：`b10-r2-readonly-nested-closure-2026-12-27.md`、矩阵 R42 版、`p36-rust-diff-probes/b10r2/`、P-294、21 §529、17/三环 B10-R2、HANDOFF、manifest。
