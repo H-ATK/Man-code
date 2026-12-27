@@ -1,0 +1,136 @@
+{
+  "schema": "man-verify-b9-r32-technical/v1",
+  "at": "2026-12-27T15:31:36+0800",
+  "task": "task-111 (verify-release; P36a R31-R32; R32 TECHNICAL verification only; CI billing-blocked D321 -> NOT clean; not a clean pass; P36a blocked; R33 closed, R34 WIP, P36b R33-R36)",
+  "status": "B9-R32 TECHNICAL verification (e22917c6/backfill 16d47e11; gate 853.4s/1894 PASS attempt1; CI BILLING-BLOCKED: run 52073235904 att1/att2 4 jobs instant-failed no runner/steps; 825d0aff run 52074150404 same; last success R31 52069690900; D321) -> R32 NOT clean, NOT verified as clean; independent technical checks: 23 probes x R31/R32 = 46/46; Rust 23=7 reject+16 allow; regressions all 0 diff; R-12 11/11; borrow 162/162 (37.37s); real_bench 1 passed (12.28s); D318 capture-then-move-disjoint FP closed 3 cases R31 reject->R32 allow (arr[0]/arr[1]/format + moved sa.w); source/overlap/capture-then-move/bind-elem kept reject; FP shared-read-same-field and vec_get mut bump kept reject; R32 stays NOT clean until CI success; no v57; no signoff/close",
+  "baseline": {
+    "B9_R31": {
+      "commit": "4bd0e45c",
+      "build": "C:/tmp/b9-R31-target/debug/lanc.exe",
+      "sha256": "d06a7cafd49da145c339a95743fe0407b7e44af8a5712743e66856ad4f3c6138"
+    },
+    "B9_R32": {
+      "commit": "e22917c6",
+      "build": "C:/tmp/b9-R32-target/debug/lanc.exe",
+      "sha256": "db44f9e14f99eb845ddb656d2f75ef25b759b01725c1dba1416907d3a85d4c98"
+    }
+  },
+  "probes": {
+    "count": 23,
+    "checks": "46/46 (B9R31/B9R32)",
+    "reject_fix_3": "D318 FP fixed (R31 reject -> R32 allow; Rust allow): closure captures arr[0]/arr[1], then move disjoint sa.w; format target + move disjoint sa.w; (no-call variant already allowed at R31 -> allow, not fix)",
+    "allow_11": "closure normal read; closure target after move; closure arr1 after move; vec_get Index read; format normal; C target; take_wn(sa.w.inner); scalar vec_extend; sort_heap; scalar vec_get; capture arr + move disjoint w no call (R31 already allow)",
+    "reject_kept_9": "read arr then write arr[1]=sa.w (Rust E0506); read w then move w (E0505); read arr+w then move w (E0505); take_sa then move w (E0382); capture source then move (E0505); capture target then move (E0505? actual E0506); FP: closure capture + shared read same field (Rust allow); FP: vec_get mut bump (Rust allow); closure bind elem (Rust E0507)",
+    "regression": "R31 20: 0; R30 23: 0; R29 24: 0; R28 25: 0; R27 28: 0; R26 30: 0; R25 30: 0; R24 29: 0; R23 28: 0; R22 29: 0; R21 21: 0; R20 19..R1: 0; B8 171: 0; B7 old55/54/66: 0; R-12 11/11; borrow 162/162 (37.37s)"
+  },
+  "rust": {
+    "total": 23,
+    "reject": 7,
+    "allow": 16,
+    "codes": "E0506 (capture arr write arr[1]; capture target then move), E0505 (capture w move w; capture arr+w move w; capture source then move), E0382 (take_sa then move w), E0507 (closure bind elem); allow: 3 fixes + 11 keeps + shared-read FP + mut-bump FP"
+  },
+  "gate_backfill_ci": {
+    "gate": "attempt1 PASS 15:10:01-15:24:18 (853.4s; 1894 passed/0 failed/6 ignored/146 lines; QEMU 8/8; TOTAL 34/0; QUALITY GATE PASSED; evidence OK; verify did not rerun)",
+    "backfill": {
+      "commit": "16d47e11",
+      "files": 9,
+      "crates": 0,
+      "docs_only": true
+    },
+    "scope": "crates/l-borrow/src/check.rs +208/-2; crates/lanc/tests/borrow_soundness.rs +47/-0; fix 12 files",
+    "ci_block": {
+      "state": "BILLING/QUOTA BLOCK (D321)",
+      "failed_runs": [
+        "e22917c6 run 52073235904 att1/att2: 4/4 jobs fail in 3-8s, no runner, no steps",
+        "825d0aff run 52074150404: same",
+        "5e65507f/df48c448 runs: same"
+      ],
+      "last_success": "R31 4bd0e45c run 52069690900 4/4",
+      "releases": 0
+    },
+    "verify_independent_technical": "borrow 162/162 (37.37s); R-12 11/11; real_bench 1 passed (12.28s); matrix 0 violations"
+  },
+  "r32_clean": "NO — CI blocked; cannot be clean; P36a blocked; do not write clean/passed; re-verify CI after fix",
+  "r33_r34": {
+    "r33": "bf79a639 closed (P36 Rust diff matrix mainline 69 rows + HashMap value-aggregate N/A; no runtime code change); part of P36b R33-R36 wave; verify at wave close",
+    "r34": "WIP (not touched)",
+    "p36b": "R33-R36 wave; gate/CI/verify/backfill at wave close; Rust diff matrix by independent (8b4d800a accepted D322)"
+  },
+  "ir83": {
+    "status": "OPEN [P0]",
+    "v56": {
+      "findings": 83,
+      "open": 8,
+      "open_p0": [
+        "IR-01",
+        "IR-02",
+        "IR-03",
+        "IR-83"
+      ],
+      "open_p2": [
+        "IR-28",
+        "IR-29",
+        "IR-35",
+        "IR-38"
+      ],
+      "closed": 67,
+      "p0_closed": "45/41"
+    },
+    "r32_closed": "closure capture overlap for post-capture use (D318 disjoint capture FP); write captured arr/move captured w/take_sa/bind elem kept reject",
+    "fp_frozen": "shared read same field (Rust allow); vec_get mut bump; nested closure/FnMut; return-ref GAP; nested Vec/HashMapGet -> R33+/P36 waves; accepted FP frozen per D320; not written as verified"
+  },
+  "notes": [
+    "R32 code-level (gate+Rust+probes) aligns with expected behavior; CI is the only blocker for clean",
+    "D318 FP fixed: closure captures arr[0]/arr[1] then move disjoint sa.w now allow (R31 reject); no-call variant already allowed at R31",
+    "Rust detail: capture target then move -> E0506; capture source then move -> E0505; both reject",
+    "R33 closed no-runtime (P36 diff matrix + HashMap N/A); R34 WIP; P36b R33-R36 wave; verify at wave close",
+    "CI billing block D321 pending user decision (A fix billing / B temporary public / C alternative CI); R32 remains not clean; no fake pass; no v57; IR-83 OPEN; no signoff/close"
+  ],
+  "v56": {
+    "findings": 83,
+    "open": 8,
+    "open_p0": [
+      "IR-01",
+      "IR-02",
+      "IR-03",
+      "IR-83"
+    ],
+    "open_p2": [
+      "IR-28",
+      "IR-29",
+      "IR-35",
+      "IR-38"
+    ],
+    "closed": 67,
+    "p0_closed": "45/41",
+    "b9": "33/40",
+    "clean": "31/40",
+    "b8_archived": "29/40",
+    "v57": "not predicted"
+  },
+  "verdict": {
+    "b9_r32": "TECHNICAL PASS ONLY (gate 853.4s/1894; probes 46/46; Rust 23=7+16; regressions 0 diff; R-12 11/11; borrow 162/162; real_bench 12.28s); NOT CLEAN — CI billing-blocked (D321); not verified as clean; P36a blocked",
+    "p36a": "R31 clean (D322); R32 NOT clean (CI); P36a blocked; R33 closed no-runtime; R34 WIP; P36b R33-R36; no v57; no signoff/close",
+    "signoff": false
+  },
+  "evidence": {
+    "docs": [
+      "docs/l9.5/verify-b9-r32-2026-12-27.{md,json}",
+      "verify-b9-r32-matrix-raw.json",
+      "verify-b9-r32-rust-results.json",
+      "verify-b9-r32-r12.json"
+    ],
+    "scripts": [
+      "scripts/verify-b9-r32-*",
+      "scripts/verify-b9-r32-cases/ (23)",
+      "scripts/verify-b9-r32-rust-cases/ (23)"
+    ],
+    "archive": "Man大文件/b9-r32-verify-2026-12-27/"
+  },
+  "limits": [
+    "B9-R32 technical only; NOT clean; CI billing block (D321) unresolved; P36a blocked; R33-R36 P36b wave pending; R34 WIP untouched; IR-83 OPEN; no gate rerun; no signoff/close; no v57"
+  ],
+  "pending": [
+    "CI fix (user decision A/B/C) -> re-run R32 CI -> verify R32 clean -> P36a; R33-R36 P36b wave verify; R37-R40 P36c/final; IR-83 OPEN; v56 unchanged; C+4 frozen/C+5=A; GAP-35 OPEN; no release/P0 no waiver/L2"
+  ]
+}

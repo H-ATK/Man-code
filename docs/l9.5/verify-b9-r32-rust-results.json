@@ -1,0 +1,131 @@
+{
+  "B9R32_capture_arr0_move_w_ok": {
+    "rc": 0,
+    "codes": [],
+    "first_error": ""
+  },
+  "B9R32_capture_arr1_move_w_ok": {
+    "rc": 0,
+    "codes": [],
+    "first_error": ""
+  },
+  "B9R32_capture_format_move_w_ok": {
+    "rc": 0,
+    "codes": [],
+    "first_error": ""
+  },
+  "B9R32_capture_move_w_nocall_ok": {
+    "rc": 0,
+    "codes": [],
+    "first_error": ""
+  },
+  "B9R32_closure_normal_ok": {
+    "rc": 0,
+    "codes": [],
+    "first_error": ""
+  },
+  "B9R32_closure_target_after_move_ok": {
+    "rc": 0,
+    "codes": [],
+    "first_error": ""
+  },
+  "B9R32_closure_arr1_after_move_ok": {
+    "rc": 0,
+    "codes": [],
+    "first_error": ""
+  },
+  "B9R32_vec_get_index_read_ok": {
+    "rc": 0,
+    "codes": [],
+    "first_error": ""
+  },
+  "B9R32_format_normal_ok": {
+    "rc": 0,
+    "codes": [],
+    "first_error": ""
+  },
+  "B9R32_C_target_use_ok": {
+    "rc": 0,
+    "codes": [],
+    "first_error": ""
+  },
+  "B9R32_arg_field_partial_ok": {
+    "rc": 0,
+    "codes": [],
+    "first_error": ""
+  },
+  "B9R32_vec_extend_scalar_ok": {
+    "rc": 0,
+    "codes": [],
+    "first_error": ""
+  },
+  "B9R32_sort_heap_proxy_ok": {
+    "rc": 0,
+    "codes": [],
+    "first_error": ""
+  },
+  "B9R32_scalar_vec_get_ok": {
+    "rc": 0,
+    "codes": [],
+    "first_error": ""
+  },
+  "B9R32_capture_arr_write_arr_rej": {
+    "rc": 1,
+    "codes": [
+      "E0506"
+    ],
+    "first_error": "error[E0506]: cannot assign to `sa.arr[_]` because it is borrowed"
+  },
+  "B9R32_capture_w_move_w_rej": {
+    "rc": 1,
+    "codes": [
+      "E0505"
+    ],
+    "first_error": "error[E0505]: cannot move out of `sa.w` because it is borrowed"
+  },
+  "B9R32_capture_arr_w_move_w_rej": {
+    "rc": 1,
+    "codes": [
+      "E0505"
+    ],
+    "first_error": "error[E0505]: cannot move out of `sa.w` because it is borrowed"
+  },
+  "B9R32_take_sa_then_move_w_rej": {
+    "rc": 1,
+    "codes": [
+      "E0382"
+    ],
+    "first_error": "error[E0382]: use of moved value: `sa.w`"
+  },
+  "B9R32_capture_source_then_move_rej": {
+    "rc": 1,
+    "codes": [
+      "E0505"
+    ],
+    "first_error": "error[E0505]: cannot move out of `sa.w` because it is borrowed"
+  },
+  "B9R32_capture_target_then_move_rej": {
+    "rc": 1,
+    "codes": [
+      "E0506"
+    ],
+    "first_error": "error[E0506]: cannot assign to `sa.arr[_]` because it is borrowed"
+  },
+  "B9R32_fp_shared_read_same_field": {
+    "rc": 0,
+    "codes": [],
+    "first_error": ""
+  },
+  "B9R32_fp_vec_get_mut_bump": {
+    "rc": 0,
+    "codes": [],
+    "first_error": ""
+  },
+  "B9R32_closure_bind_elem_rej": {
+    "rc": 1,
+    "codes": [
+      "E0507"
+    ],
+    "first_error": "error[E0507]: cannot move out of `sa.arr[_]`, as `sa.arr` is a captured variable in an `Fn` closure"
+  }
+}

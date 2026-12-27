@@ -1,0 +1,140 @@
+[
+  {
+    "name": "B9R32_capture_arr0_move_w_ok",
+    "round": "B9R32",
+    "kind": "allow_fix",
+    "role": "D318 FP fixed: closure captures sa.arr[0], then move disjoint sa.w; R31 reject -> R32 allow; Rust allow"
+  },
+  {
+    "name": "B9R32_capture_arr1_move_w_ok",
+    "round": "B9R32",
+    "kind": "allow_fix",
+    "role": "D318 FP fixed: closure captures sa.arr[1], then move disjoint sa.w; R31 reject -> R32 allow; Rust allow"
+  },
+  {
+    "name": "B9R32_capture_format_move_w_ok",
+    "round": "B9R32",
+    "kind": "allow_fix",
+    "role": "D318 FP fixed: closure format-captures sa.arr[0], then move disjoint sa.w; R31 reject -> R32 allow; Rust allow"
+  },
+  {
+    "name": "B9R32_capture_move_w_nocall_ok",
+    "round": "B9R32",
+    "kind": "allow",
+    "role": "closure capture arr, move disjoint w, no call: R31/R32 allow; Rust allow"
+  },
+  {
+    "name": "B9R32_closure_normal_ok",
+    "round": "B9R32",
+    "kind": "allow",
+    "role": "R31 closure normal read keep; Rust allow"
+  },
+  {
+    "name": "B9R32_closure_target_after_move_ok",
+    "round": "B9R32",
+    "kind": "allow",
+    "role": "R31 closure target after move keep; Rust allow"
+  },
+  {
+    "name": "B9R32_closure_arr1_after_move_ok",
+    "round": "B9R32",
+    "kind": "allow",
+    "role": "R31 closure arr1 after move keep; Rust allow"
+  },
+  {
+    "name": "B9R32_vec_get_index_read_ok",
+    "round": "B9R32",
+    "kind": "allow",
+    "role": "R30 vec_get Index read keep; Rust allow"
+  },
+  {
+    "name": "B9R32_format_normal_ok",
+    "round": "B9R32",
+    "kind": "allow",
+    "role": "format normal keep; Rust allow"
+  },
+  {
+    "name": "B9R32_C_target_use_ok",
+    "round": "B9R32",
+    "kind": "allow",
+    "role": "C target use keep; Rust allow"
+  },
+  {
+    "name": "B9R32_arg_field_partial_ok",
+    "round": "B9R32",
+    "kind": "allow",
+    "role": "R26 take_wn(sa.w.inner) keep; Rust allow"
+  },
+  {
+    "name": "B9R32_vec_extend_scalar_ok",
+    "round": "B9R32",
+    "kind": "allow",
+    "role": "R28 scalar vec_extend keep; Rust allow"
+  },
+  {
+    "name": "B9R32_sort_heap_proxy_ok",
+    "round": "B9R32",
+    "kind": "allow",
+    "role": "sort_heap proxy; Rust allow"
+  },
+  {
+    "name": "B9R32_scalar_vec_get_ok",
+    "round": "B9R32",
+    "kind": "allow",
+    "role": "R27 scalar vec_get keep; Rust allow"
+  },
+  {
+    "name": "B9R32_capture_arr_write_arr_rej",
+    "round": "B9R32",
+    "kind": "reject_kept",
+    "role": "closure reads arr then write arr[1]=sa.w; R31/R32 reject; Rust E0506"
+  },
+  {
+    "name": "B9R32_capture_w_move_w_rej",
+    "round": "B9R32",
+    "kind": "reject_kept",
+    "role": "closure reads w then move w; R31/R32 reject; Rust E0505"
+  },
+  {
+    "name": "B9R32_capture_arr_w_move_w_rej",
+    "round": "B9R32",
+    "kind": "reject_kept",
+    "role": "closure reads arr+w then move w; R31/R32 reject; Rust E0505"
+  },
+  {
+    "name": "B9R32_take_sa_then_move_w_rej",
+    "round": "B9R32",
+    "kind": "reject_kept",
+    "role": "whole-root take_sa(sa) then move sa.w; R31/R32 reject; Rust E0382"
+  },
+  {
+    "name": "B9R32_capture_source_then_move_rej",
+    "round": "B9R32",
+    "kind": "reject_kept",
+    "role": "capture source w then move sa.w (R31 keep reject); Rust E0505"
+  },
+  {
+    "name": "B9R32_capture_target_then_move_rej",
+    "round": "B9R32",
+    "kind": "reject_kept",
+    "role": "capture target arr[0] then move sa.arr[0] (R31 keep reject); Rust E0506"
+  },
+  {
+    "name": "B9R32_fp_shared_read_same_field",
+    "round": "B9R32",
+    "kind": "reject_kept",
+    "role": "FP (R33+): closure captures arr[0] and shared-read arr[0] after; R31/R32 reject; Rust allow (shared+shared)"
+  },
+  {
+    "name": "B9R32_fp_vec_get_mut_bump",
+    "round": "B9R32",
+    "kind": "reject_kept",
+    "role": "FP (R33+): vec_get(vv,0).arr[0].inner.r.bump(1); R30-R32 reject; Rust allow"
+  },
+  {
+    "name": "B9R32_closure_bind_elem_rej",
+    "round": "B9R32",
+    "kind": "reject_kept",
+    "role": "closure inner bind element agg; R31/R32 reject; Rust E0508"
+  }
+]
