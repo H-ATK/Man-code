@@ -2,7 +2,7 @@
   "stage": "**工作中（D331；goal active/armed；B9 R1–R40；P36 三波：P36a=R31–R32；P36b=R33–R36；P36c=R37–R40）**；**B9 35/40（R1–R35 收口；R21–R30 clean；R31 clean（D322；verify `50571964`）；R32 收口（**CI 账单阻塞 D321 未 clean**）；R33 矩阵/HashMap N/A；R34 A26 修复；R35 A29 修复（D325 同族）+H7/H8 保守差异；borrow 165；P36a 阻塞；P36b=R33–R36（R36 波末门/CI）；CI 仍受 D321 账单阻塞）**；**IR-83 [P0] OPEN（v56：83/OPEN 8；P0 4：IR-01/02/03/83；P2 4；closed 67；P0 45/41）**；**Gate-L NOT_PASSED；Gate-E 被 L 阻塞；Gate-S 被 E 阻塞；1.0 未完成**；**GitHub：11 私有（含 Man-code）+2 公开；Gitee：`man-lang` 私有、`dsh-usage` 公开；PAT 已撤销**；无发布/P0 不 waiver/L2。",
   "updated_at": "2026-12-27T15:59:26+08:00",
   "tests": 1897,
-  "commit": "TBD",
+  "commit": "d07cb22b",
   "release_status": "NO_RELEASED_VERSION；Gate-L NOT_PASSED；1.0 未完成；发布仅用户决定",
   "release_policy": {
     "decision": "D121–D125",
@@ -71,7 +71,7 @@
     "status": "frozen"
   },
   "tasks": {
-    "mainline": "B9 R1–R40（D320 三波：P36a=R31–R32；P36b=R33–R36 波末门/CI；P36c=R37–R40）；R21–R30 clean；R31 clean（D322；verify 50571964）；R32 收口（CI 阻塞 D321 未 clean）；R33 矩阵/HashMap N/A；R34 A26 修复；R35 A29 修复；P36a 阻塞；P36b=R33–R36；CI 决定待用户（D321）",
+    "mainline": "B9 R1–R40（D320 三波：P36a=R31–R32；P36b=R33–R36 波末门/CI；P36c=R37–R40）；R21–R30 clean；R31 clean（D322；verify 50571964）；R32 收口（CI 阻塞 D321 未 clean）；R33 矩阵/HashMap N/A；R34 A26 修复；R35 A29 修复 d07cb22b；P36a 阻塞；P36b=R33–R36；CI 决定待用户（D321）",
     "p35_independent": "task-106 COMPLETE: P35 final e5dcab73 accepted; P36 task-110 active (R31–R40; R31 WIP)",
     "p35_verify": "task-107: verify R21–R30 10/10 complete; P36 task-111 active (R31–R40; R31 WIP)",
     "docs_task105": "completed（4338af84；R20/P34 批次；D288）",
@@ -144,7 +144,7 @@
     "r24_r29": "R24–R29 已收口（详见 B9 台账/P-276–P281/R24–R29 报告）：R24 元素目标←字段来源+路径敏感；R25 字段/元组部分移动+容器 API 裸局部移动；R26 实参/聚合字段部分移动+容器字段/元素/解引用来源；R27 vec_get 聚合元素+格式字段读取；R28 vec_extend 聚合切片+闭包边界；R29 vec_get 值聚合只读链",
     "fn_d325": "D325 族：A26（闭包体元素来源）FIXED R34；A29（闭包体按值移出字段→外层再用）FIXED R35；A27/A28/A30/A31/A33 对齐；A32/H7/H8+C23/C23b = rustc 保守 FN-DIFF（非 Man FN/P0；D329/D330 接受文档化）；修复后 FN 0（verify pending）",
     "r35": {
-      "commit": "TBD",
+      "commit": "d07cb22b",
       "report": "docs/l9.5/b9-r35-closure-field-move-and-diff-2026-12-27.md",
       "matrix": "p36-rust-diff-matrix-2026-12-27.{md,json} (94 rows)",
       "probes": "p36-rust-diff-probes/r35/",
@@ -154,7 +154,7 @@
       "tests": 1897,
       "gate": "targeted prechecks green; full gate R36",
       "ci": "blocked D321",
-      "backfill": "TBD"
+      "backfill": "d07cb22b"
     },
     "c23": {
       "status": "accepted as Rust-conservative divergence; non-P0; runtime-safe; no fix",
