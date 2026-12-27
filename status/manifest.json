@@ -1,6 +1,6 @@
 {
   "stage": "**B10 5/40（R1 A40 族、R2 A47、R3 A16/D10、R4 A13 FIXED；R5 GAP-25 错编译探针 core-first；borrow 172；测试 1905；B10 非 B9）**；**B9 40/40 收口；clean 36/40；P36a/P36c clean、P36b/P36 不 clean（D355）**；**IR-83 [P0] OPEN（v56：83/OPEN 8；P0 4；P2 4；closed 67；P0 45/41；留 Gate-L/GAP-03 收口阶段）**；**用户选 C → Gate-L 其他关键块**；**D363：每轮单次推送（docs/state 不单独触发 CI）**；**D364：R6+ GAP-03 → GAP-07/GL-04d → GL-04c → GL-11j**；**Gate-L NOT_PASSED；1.0 未完成**；无发布/P0 不 waiver/L2；不预判 v57。",
-  "updated_at": "2026-12-27T18:11:31+08:00",
+  "updated_at": "2026-12-27T22:25:00+08:00",
   "tests": 1905,
   "commit": "B10-R5（本轮单 commit；见 git log）",
   "release_status": "NO_RELEASED_VERSION；Gate-L NOT_PASSED；1.0 未完成；发布仅用户决定",
@@ -76,7 +76,10 @@
     "gate_l": "task-114/115 已交（readiness 矩阵/36 项；B10-R1 复核）；B10-R2–R4 复核待；task-118/119 进行中/待",
     "docs": "task-113/116/117 已验收；B2 手册 14–17；B3/B4 批准；B5 HTML 未授权；external audit package 已交",
     "pending": "clean VM 需用户；UEFI 范围待用户；GAP-35 OPEN",
-    "done": "task-99/100/105–112/113/115/116/117 completed"
+    "done": "task-99/100/105–112/113/115/116/117 completed",
+    "clean_vm_linux": "task-120 COMPLETED/accepted: 582c44af (5 files docs/scripts; Linux clean VM 50 PASS/0 FAIL/1 ENV; build 1958cdb6; D180 upgrade/rollback/zero residue; Windows clean VM pending; GAP-35 open; Gate-L not passed)",
+    "docs_b3": "task-119 in_progress (docs): lock released after task-120, but B10-R6 gate running; wait empty window; GL-06 not complete",
+    "clean_vm_windows": "NEEDS_USER: Windows clean VM requires UAC/window; not started"
   },
   "b7": {
     "rounds_done": 29,
@@ -463,10 +466,15 @@
     "r1_ci": "52088269927 4/4 success (backfill d42e1ad3)",
     "next": "R4+ core-first: GAP-03 -> GAP-07/GL-04d -> GAP-25/GL-11j -> GL-04c (R1-R3 were FP series; flag if R4 remains FP-only)",
     "r5": {
-      "commit": "见 git log（单 commit）",
-      "status": "GAP-25 B10-shape opt-level miscompile probes; core-first; B10 not B9"
+      "commit": "cdcebc93",
+      "status": "core-first GAP-25/GL-11j error-compile probes; borrow 172/test 1905/matrix 113; non-B9; not clean"
     },
-    "ci_backfill": "R1 4/4；R2 代码 head 4/4、hash-fix windows audit flake（如实）；R3 4/4；R4 in_progress；R5 待"
+    "ci_backfill": "R1 4/4；R2 代码 head 4/4、hash-fix windows audit flake（如实）；R3 4/4；R4 in_progress；R5 待",
+    "r4": {
+      "commit": "8b8e4d85",
+      "status": "A13 FIXED; borrow 172/test 1905/matrix 113"
+    },
+    "r6": "gate/build running (cargo/qemu/lanc); no R6 result; R6+ GAP-03 -> GAP-07/GL-04d -> GL-04c -> GL-11j"
   },
   "ci_status": "D321 账单阻塞（R32–R40 未 clean）→ D352 用户选 B 临时公开 → D353 保持 public；D354：R32/R36/R40 均 4/4 success；D355 clean 36/40（P36a/P36c clean、P36b/P36 不 clean）；B10-R1 run 52088269927 4/4 success；B10-R2 runs 52090083299/52090107261 排队/进行中",
   "p36": {
@@ -511,7 +519,9 @@
   "ci_governance": "pending user: cancel queued docs/state-only CI; paths-ignore for status/AGENTS/HANDOFF/19/docs/l9.5; batch commits; monitor minutes/queue; no private CI without limit; public free",
   "d363": "GitHub Actions billing incident: user reports $300+; verified Man-code Dec total 2500 runs; sample 800: 678 success/108 failure/14 other; avg 13.6m; 4 jobs; other 10 private repos 0 runs; token lacks billing; likely Actions overage from frequent docs/state-triggered full CI; Lead responsibility; doc github-actions-usage-incident + Support draft; recommend spending limit $0/check invoices/support; pending user for cancel queued docs CI + paths-ignore; task-121 dac18edb accepted; B10 2/40; IR-83 OPEN; no release/P0 waiver/L2",
   "d355_summary": "D354 CI 全绿（R32/R36/R40 4/4）；D355 clean 复核：P36a/P36c clean、P36b/P36 不 clean（R36 树 FN-2；R37 不追溯）、B9 clean 36/40（R1–R32、R37–R40）、R33–R36 不 clean；IR-83 OPEN；用户选 C → Gate-L 其他关键块",
-  "cost_governance": "D363: no separate state/docs pushes; batch; public repo standard runners free; paths-ignore/cancel queued still pending user; Lead D364 writes state locally without push, merges next batch",
+  "cost_governance": "D365: docs/state-only commits use [skip ci] or batch; code/fix commits always full CI; B10 single push per round; public repo standard runners free; cancel queued docs CI/paths-ignore still pending user; historical billing user/Support",
   "d364": "R1–R3 FP；R4=A13 FP；R5 core-first GAP-25；R6+ GAP-03 → GAP-07/GL-04d → GL-04c → GL-11j",
-  "d_hist": "D354 CI 全绿；D355 clean 36/40（P36a/P36c clean、P36b/P36 不 clean）；D357 B2 批准/B5 未授权；D362 task-118 验收"
+  "d_hist": "D354 CI 全绿；D355 clean 36/40（P36a/P36c clean、P36b/P36 不 clean）；D357 B2 批准/B5 未授权；D362 task-118 验收",
+  "billing_screenshot": "Usage page: Dec total usage curve ~$330; rows 12/12-12/14 total $1.73/$1.27/$1.36 but billed amount $0.00; need user check 账单金额/invoices/payment history; if invoice $300+ -> Support adjustment; if billed low -> do not pay yet; no Lead billing access",
+  "d365": "task-120 582c44af accepted (Linux clean VM 50/0/1; build 1958cdb6; Windows clean VM/deb/rpm/etc pending; GAP-35 open; Gate-L not passed); B10 5/40 (R4 A13; R5 core-first GAP-25/GL-11j; R6 gate running); B3 waits B10 R6 empty window (lock released); cost redline docs/state use [skip ci], code never skip; billing screenshot total $330 vs billed $0.00 early -> user verify invoice/Support; public repo free; no release/P0 waiver/L2"
 }
