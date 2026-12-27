@@ -1,0 +1,170 @@
+[
+  {
+    "name": "B9R27_vec_get_agg_ignored",
+    "round": "B9R27",
+    "kind": "reject_fix",
+    "role": "vec_get aggregate ignored: let w=vec_get(vv,0)/(Vec<W2>); R26 allow -> R27 reject (Rust E0507)"
+  },
+  {
+    "name": "B9R27_vec_get_agg_used",
+    "round": "B9R27",
+    "kind": "reject_fix",
+    "role": "vec_get aggregate used: let w=vec_get(vv,0); w.inner.r.a; R26 allow -> R27 reject (Rust E0507)"
+  },
+  {
+    "name": "B9R27_vec_get_wn",
+    "round": "B9R27",
+    "kind": "reject_fix",
+    "role": "vec_get Wn element (Vec<Wn>); R26 allow -> R27 reject (Rust E0507)"
+  },
+  {
+    "name": "B9R27_take_vec_get",
+    "round": "B9R27",
+    "kind": "reject_fix",
+    "role": "take_w2(vec_get(vv,0)); R26 allow -> R27 reject (Rust E0507)"
+  },
+  {
+    "name": "B9R27_format_after_move",
+    "round": "B9R27",
+    "kind": "reject_fix",
+    "role": "print format reads moved field sa.w.inner.r.a after sa.arr[0]=sa.w; R26 allow -> R27 reject (Rust E0382)"
+  },
+  {
+    "name": "B9R27_format_after_arg",
+    "round": "B9R27",
+    "kind": "reject_fix",
+    "role": "print format reads sa.w.inner.r.a after take_wn(sa.w.inner); R26 allow -> R27 reject (Rust E0382)"
+  },
+  {
+    "name": "B9R27_format_normal_ok",
+    "round": "B9R27",
+    "kind": "allow",
+    "role": "format read unmoved field; Rust allow"
+  },
+  {
+    "name": "B9R27_format_target_ok",
+    "round": "B9R27",
+    "kind": "allow",
+    "role": "format read target field after move; Rust allow"
+  },
+  {
+    "name": "B9R27_format_sibling_ok",
+    "round": "B9R27",
+    "kind": "allow",
+    "role": "format read sibling field after move; Rust allow"
+  },
+  {
+    "name": "B9R27_vec_get_i64_ok",
+    "round": "B9R27",
+    "kind": "allow",
+    "role": "scalar vec_get on Vec<i64>; Rust allow"
+  },
+  {
+    "name": "B9R27_vec_remove_agg_ok",
+    "round": "B9R27",
+    "kind": "allow",
+    "role": "vec_remove aggregate element; Rust allow"
+  },
+  {
+    "name": "B9R27_vec_pop_agg_ok",
+    "round": "B9R27",
+    "kind": "allow",
+    "role": "vec_pop aggregate element; Rust allow"
+  },
+  {
+    "name": "B9R27_vec_mut_i64_reborrow_ok",
+    "round": "B9R27",
+    "kind": "allow",
+    "role": "Vec<&mut i64> reborrow: vec_push(vv,&mut *qr); &mut *vec_get(vv,0); Rust allow"
+  },
+  {
+    "name": "B9R27_vec_push_field_ok",
+    "round": "B9R27",
+    "kind": "allow",
+    "role": "legal vec_push(vv,sa.w), source unused; Rust allow"
+  },
+  {
+    "name": "B9R27_fp_vec_get_field_read",
+    "round": "B9R27",
+    "kind": "reject_kept",
+    "role": "conservative FP (R28+): vec_get(vv,0).inner.r.a field read; R26/R27 reject; Rust allow"
+  },
+  {
+    "name": "B9R27_arg_elem_rej",
+    "round": "B9R27",
+    "kind": "reject_kept",
+    "role": "element arg take_wn(sa.arr[0].inner); R26/R27 reject; Rust E0508"
+  },
+  {
+    "name": "B9R27_tuple_same_rej",
+    "round": "B9R27",
+    "kind": "reject_kept",
+    "role": "tuple double move (sa.w, sa.w); R26/R27 reject; Rust E0382"
+  },
+  {
+    "name": "B9R27_subfield_write_rej",
+    "round": "B9R27",
+    "kind": "reject_kept",
+    "role": "write subfield after field move; R26/R27 reject; Rust E0382"
+  },
+  {
+    "name": "B9R27_take_two_same_rej",
+    "round": "B9R27",
+    "kind": "reject_kept",
+    "role": "same-statement double move take_two(sa.w,sa.w); R26/R27 reject; Rust E0382"
+  },
+  {
+    "name": "B9R27_arg_field_partial_ok",
+    "round": "B9R27",
+    "kind": "allow",
+    "role": "R21 (1) fix: take_wn(sa.w.inner) source unused; Rust allow"
+  },
+  {
+    "name": "B9R27_field_partial_ok",
+    "round": "B9R27",
+    "kind": "allow",
+    "role": "R21 4 FP: let h=sa.w.inner; h used; Rust allow"
+  },
+  {
+    "name": "B9R27_agg_field_move_ok",
+    "round": "B9R27",
+    "kind": "allow",
+    "role": "R21 (1) fix: O(sa.w) aggregate field move; Rust allow"
+  },
+  {
+    "name": "B9R27_arg_tuple_partial_ok",
+    "round": "B9R27",
+    "kind": "allow",
+    "role": "R21 (1) fix: take_w2(t.0)+t.1; Rust allow"
+  },
+  {
+    "name": "B9R27_C_target_use_ok",
+    "round": "B9R27",
+    "kind": "allow",
+    "role": "C target use; Rust allow"
+  },
+  {
+    "name": "B9R27_branch_field_excl_ok",
+    "round": "B9R27",
+    "kind": "allow",
+    "role": "branch field move/else use; Rust allow"
+  },
+  {
+    "name": "B9R27_vec_push_bare_ok",
+    "round": "B9R27",
+    "kind": "allow",
+    "role": "legal vec_push(vv,w2); Rust allow"
+  },
+  {
+    "name": "B9R27_sort_heap_proxy_ok",
+    "round": "B9R27",
+    "kind": "allow",
+    "role": "sort_heap proxy: &mut Vec<i64> param index; Rust allow"
+  },
+  {
+    "name": "B9R27_tuple_sibling_ok",
+    "round": "B9R27",
+    "kind": "allow",
+    "role": "R21 4 FP: let h=t.0; sibling t.1; Rust allow"
+  }
+]
