@@ -3,6 +3,7 @@
 > 当前值只认 `status/manifest.json` + 本文件；历史/决策全文见 `设计文档/19`、B9/B10 台账、`docs/l9.5`、git。许可证 MITNC-1.0；Gate-L **NOT_PASSED**；1.0 未完成；无发布；P0 不 waiver；L2；C+4 冻结/C+5=A；GAP-35 OPEN。
 
 ## 当前状态
+- **D368 docs task-119 `e8d4dd6f` 验收（B3）**：GL-06 D0 空窗刷新 **PASS**（18 模块/91 tests/5,355 行；41.94s；`[skip ci]`；未改实现/未堆行；GL-06 仍未完成：D1–D4 等 GL-08）；B2/B3/B4 三批齐；**task-123 B6 就绪矩阵**交 docs；B5 HTML 不授权；**B10 9/40**（R9 A15 矩阵更正；R10 构建中；非 B9）；成本预审批/无付费动作；IR-83 OPEN；不发布/P0 不 waiver/L2。
 - **D367 成本预审批红线（用户 18:41）**：任何可能计费动作**先报用户并获明确同意**；报告免费额度/公开仓/预估费用/硬上限/免费替代；默认公开仓+本地+无支付+$0 预算；**私仓 Actions 收费须提前说明**；当前无欠款（included $319.75≥metered $319.63；Next payment due —；5 预算 $0；无支付方式）；不代付/不把估算当发票；详见 incident §8；对全 agent 生效。
 - **D366 账单核对结论（用户 mm.pdf）**：51 行 usage report：**gross $318.79 / discount $318.79 / net $0.00（51/51 行 net=0）**；付款历史空/无支付方式/无订阅 → **不欠 $300；不要付款/绑卡/加支付方式**；$300+ 是 gross 使用量不是债务；Actions 被停=无支付方式/spending limit；Man-code 公开→免费；无需 Support（除非概览显示 Overdue）；成本纪律不变（`[skip ci]`/单推/不私仓无限量）；**B10 7/40**（R6 GL-04a、R7 GAP-25；R8+ core-first）；B3 等空窗；IR-83 OPEN；不发布/P0 不 waiver/L2。
 - **D365 task-120 Linux clean-VM 验收**：`582c44af`（5 文件 docs/scripts；Ubuntu 24.04 QEMU TCG **50 PASS/0 FAIL/1 ENV**；构建 `1958cdb6`；D180 升级/回滚/零残留；Windows clean VM 需 UAC/窗口；deb/rpm/Fedora/Rocky/air-gap/物理机缺；GAP-35 OPEN；GL-01/10/Gate-L 未过）；**B10 5/40**（R4 A13 FIXED；**R5 core-first GAP-25/GL-11j**；R6 门运行中；非 B9）；**B3 等 B10 R6 空窗**（lock 已释放）；**成本红线：docs/state-only 提交用 `[skip ci]`/合并，代码绝不 skip**；**账单截图：总金额 ~$330 vs 账单金额 $0.00（12/12–14）→ 用户先看账单金额/Invoices；若 Invoice $300+ 走 Support 减免**；不代付/不保证；IR-83 OPEN；不发布/P0 不 waiver/L2。

@@ -1,6 +1,6 @@
 {
   "stage": "**B10 9/40（R1 A40 族、R2 A47、R3 A16/D10、R4 A13、R8 A14 FIXED；R6 A53；R9 A15 矩阵更正 CLOSED；R5/R7 GAP-25 探针；borrow 174；测试 1909；非 B9）**；**B9 40/40 收口；clean 36/40；P36a/P36c clean、P36b/P36 不 clean（D355）**；**IR-83 [P0] OPEN（v56：83/OPEN 8；P0 4；P2 4；closed 67；P0 45/41）**；**用户选 C → Gate-L 其他关键块**；**D363/D365：每轮单次推送；D367：可能计费动作先报用户**；**D366：net $0.00、不欠 $300、public 免费**；**D364：R10+ GAP-03 → GAP-07/GL-04d → GL-04c → GL-11j**；**Gate-L NOT_PASSED；1.0 未完成**；无发布/P0 不 waiver/L2；不预判 v57。",
-  "updated_at": "2026-12-27T18:42:09+08:00",
+  "updated_at": "2026-12-27T23:00:00+08:00",
   "tests": 1909,
   "commit": "B10-R9（本轮单 commit；见 git log）",
   "release_status": "NO_RELEASED_VERSION；Gate-L NOT_PASSED；1.0 未完成；发布仅用户决定",
@@ -76,7 +76,9 @@
     "gate_l": "task-114/115 已交；B10-R2–R9 复核待；task-118/119 进行中/待",
     "docs": "task-113/116/117 已验收；B2 手册 14–17；B3/B4 批准；B5 HTML 未授权",
     "pending": "clean VM 需用户；UEFI 范围待用户；GAP-35 OPEN",
-    "done": "task-99/100/105–113/115–117 completed"
+    "done": "task-99/100/105–113/115–117 completed",
+    "docs_b3": "task-119 COMPLETED/accepted: e8d4dd6f (3 docs-only; GL-06 D0 refresh: 18 modules/91 tests/5,355 lines; PASS; elapsed 41.94s; [skip ci]; GL-06 NOT complete; empty-window lock respected)",
+    "docs_b6": "task-123: GL-05/06/07 closure readiness matrix (docs; <=3 files; [skip ci]; no closure claim; B5 HTML not authorized)"
   },
   "b7": {
     "rounds_done": 29,
@@ -444,10 +446,12 @@
     "rounds_committed": 9,
     "rounds_total": 40,
     "current_round": 9,
-    "state": "B10 9/40；R9 收口（A15 矩阵更正；非 B9）",
+    "state": "B10 9/40; R1-R4 FP fixes; R5/R7 GAP-25; R6 GL-04a; R8 A14; R9 A15 correction; R10 build; R10+ GAP-03->GAP-07/GL-04d->GL-04c->GL-11j; non-B9; no B10 clean",
     "ci_backfill": "R1/R3–R6 4/4；R2 hash-fix windows audit flake；R7 in_progress；R8 queued；R9 待",
     "r6": "R6 GL-04a drop(p.s) A53 CLOSED (mainline)",
-    "r7": "R7 GAP-25 error-compile probes batch 2 (B9 closure shapes + B10-R6 drop(field); 10/10)"
+    "r7": "R7 GAP-25 error-compile probes batch 2 (B9 closure shapes + B10-R6 drop(field); 10/10)",
+    "r8": "R8 A14 nested read-only closure deep capture path fixed; borrow 173/test 1908/matrix 115",
+    "r9": "R9 A15 matrix correction (FnMut write env field currently allowed -> CLOSED; A55 residual conservative); borrow 174/test 1909/matrix 116; R10 build running"
   },
   "ci_status": "D321 账单阻塞（R32–R40 未 clean）→ D352 用户选 B 临时公开 → D353 保持 public；D354：R32/R36/R40 均 4/4 success；D355 clean 36/40（P36a/P36c clean、P36b/P36 不 clean）；B10-R1 run 52088269927 4/4 success；B10-R2 runs 52090083299/52090107261 排队/进行中",
   "p36": {
@@ -498,5 +502,6 @@
     "enforcement": "Lead/mainline/verify/independent/docs/repair; violation = process redline"
   },
   "d367": "User instruction: warn before any potentially billable action; GitHub private Actions billing was unknown to user; Lead responsibility; new cost pre-approval rule (advance notice+explicit approval; free quota/estimate/cap/alternatives; default public/local/no payment/$0 budgets; private Actions fee rule explained); current no debt/no payment/no binding; docs incident §8; AGENTS/HANDOFF/19",
-  "d296_310_summary": "D296–D310 历史：dsh-usage releases；H-ATK 仓库私有化；Gitee 镜像；命名 ManTerm/ManShell（CLI 仅通用术语）；文件关联；状态瘦身；详见 19/git"
+  "d296_310_summary": "D296–D310 历史：dsh-usage releases；H-ATK 仓库私有化；Gitee 镜像；命名 ManTerm/ManShell（CLI 仅通用术语）；文件关联；状态瘦身；详见 19/git",
+  "d368": "docs task-119 e8d4dd6f accepted (B3 GL-06 D0 refresh PASS: 18 modules/91 tests/5,355 lines; 41.94s; [skip ci]; GL-06 not complete); B2/B3/B4 all accepted; task-123 B6 readiness matrix assigned docs; B5 HTML not authorized; B10 9/40 (R9 A15 correction; R10 build; non-B9); cost preapproval rule; IR-83 OPEN; no release/P0 waiver/L2"
 }
