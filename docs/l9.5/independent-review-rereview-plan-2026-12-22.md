@@ -804,3 +804,5 @@
 ；交付时 B13 5/40（R4/R5 范围外）
 ### task-150 交付：B13 R3–R5（A65/R4）一致、R4 CI success/R5 in_progress；D391 补 A61–A65+R7；D390 Q1–Q9 自洽但需 v2 回写（O1–O4）+ spikes（O6）+ M1 验收/竞争范围（O5/O7）+ R7 文档（O8）；M1 有条件可进（task-147；不代签）；GL-04c 未关；B13 5/40；IR-83 OPEN；v56；无付费
 - 不代签/不关闭/不发布/P0 不 waiver/L2；不预判 v57；R6+ 不写。
+### task-155 交付：A59 专用 probe/verify 缺口（O1）；A67/R8 verify 待（O2）；DAP 根因未证（O3）；R7 records/task-151 待（O4）；v2 基线 R5 过时（O5）；task-147/spikes 未开始（O6）；task-143 缺口/EFI 仅可行性（O7）；B13 8/40 范围（R9 不写）；IR-83 OPEN；v56；无付费
+- 不代签/不关闭/不发布/P0 不 waiver/L2；不预判 v57。

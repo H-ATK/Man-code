@@ -860,3 +860,5 @@
 ；交付时 B13 5/40（R4/R5 范围外）
 ### task-150：B13 R3–R5 一致（A65 复测吻合；R4 CI success/R5 in_progress）；D391 A61–A65/R7 记录；M1 可有条件进入实现（O1–O4 回写 v2 + O5 无竞争 + O6 spikes + O7 验收）；GL-04c 未关闭；B13 5/40；GL-07 1/3；GL-05/06 0/2；Gate-L NOT_PASSED；IR-83 OPEN；v56；无付费
 - 报告已交；不代签；不预判 v57。
+### task-155：B13 R6–R8/A66/A67 复测吻合；A59 verify 缺口 O1；A67 verify 待；DAP flaky 候选/根因未证；v2 O1–O4/O7/O8/O10 闭环（O5/O6/O9 前置；基线 R5→R8 待更新）；task-143 Fedora 62/0/3 缺口/EFI 仅可行性；R5/R6 CI success、R8 in_progress；B13 8/40 范围（交付 9/40）；IR-83 OPEN；v56；无付费
+- 报告已交；不预判 v57。
