@@ -1,0 +1,427 @@
+{
+  "schema": "man-verify-verify-b9-r34-fn-matrix/v1",
+  "at": "2026-12-27T15:51:32+0800",
+  "tagA": "B9R32",
+  "tagB": "B9R34",
+  "builds": {
+    "B9R32": {
+      "path": "C:\\tmp\\b9-R32-target\\debug\\lanc.exe",
+      "sha256": "db44f9e14f99eb845ddb656d2f75ef25b759b01725c1dba1416907d3a85d4c98",
+      "bytes": 8763904
+    },
+    "B9R34": {
+      "path": "C:\\tmp\\b9-R34-target\\debug\\lanc.exe",
+      "sha256": "1ff6abd15511aec8aba0f87d518bae361ff7fd0e36015036dbe91022968b18f5",
+      "bytes": 8764416
+    }
+  },
+  "cases": [
+    {
+      "name": "B9R34FN_closure_ret_take_wn",
+      "round": "B9R34FN",
+      "kind": "reject_fix",
+      "role": "FN: closure body return take_wn(sa.arr[0].inner); R32 allow (FN) -> expect reject; Rust E0507"
+    },
+    {
+      "name": "B9R34FN_closure_ret_take_w2",
+      "round": "B9R34FN",
+      "kind": "reject_fix",
+      "role": "FN: closure body return take_w2(sa.arr[0]); Rust E0507"
+    },
+    {
+      "name": "B9R34FN_closure_local_take_wn",
+      "round": "B9R34FN",
+      "kind": "reject_fix",
+      "role": "FN: closure body let z = take_wn(sa.arr[0].inner); Rust E0507"
+    },
+    {
+      "name": "B9R34FN_closure_if",
+      "round": "B9R34FN",
+      "kind": "reject_fix",
+      "role": "FN: closure body if take_wn(sa.arr[0].inner) > 0; Rust E0507"
+    },
+    {
+      "name": "B9R34FN_closure_format",
+      "round": "B9R34FN",
+      "kind": "reject_fix",
+      "role": "FN: closure body print(\"@{take_wn(sa.arr[0].inner)}\"); Rust E0507"
+    },
+    {
+      "name": "B9R34FN_closure_o2",
+      "round": "B9R34FN",
+      "kind": "reject_fix",
+      "role": "FN: closure body take_o2(O2125(sa.arr[0])); Rust E0507"
+    },
+    {
+      "name": "B9R34FN_closure_tuple",
+      "round": "B9R34FN",
+      "kind": "reject_fix",
+      "role": "FN: closure body let t=(sa.arr[0].inner,1); Rust E0507"
+    },
+    {
+      "name": "B9R34FN_closure_la",
+      "round": "B9R34FN",
+      "kind": "reject_fix",
+      "role": "FN: closure body take_w2(la[0]) local array; Rust E0507"
+    },
+    {
+      "name": "B9R34FN_closure_after_move",
+      "round": "B9R34FN",
+      "kind": "reject_fix",
+      "role": "FN: sa.arr[0]=sa.w then closure take_w2(sa.arr[0]); Rust E0507"
+    },
+    {
+      "name": "B9R34FN_closure_bind_wn",
+      "round": "B9R34FN",
+      "kind": "reject_kept",
+      "role": "FN?: closure body let h: Wn = sa.arr[0].inner; Rust E0507"
+    },
+    {
+      "name": "B9R34FN_nested_closure",
+      "round": "B9R34FN",
+      "kind": "reject_fix",
+      "role": "FN: nested closure take_w2(sa.arr[0]); Rust E0507"
+    },
+    {
+      "name": "B9R34FN_closure_normal_read_ok",
+      "round": "B9R34FN",
+      "kind": "allow",
+      "role": "closure normal read sa.arr[0].inner.r.a; Rust allow"
+    },
+    {
+      "name": "B9R34FN_closure_target_after_move_ok",
+      "round": "B9R34FN",
+      "kind": "allow",
+      "role": "R31/R32: after move closure reads target; Rust allow"
+    },
+    {
+      "name": "B9R34FN_closure_format_after_move_ok",
+      "round": "B9R34FN",
+      "kind": "allow",
+      "role": "R31/R32: after move closure format target; Rust allow"
+    },
+    {
+      "name": "B9R34FN_outside_elem_arg_rej",
+      "round": "B9R34FN",
+      "kind": "reject_kept",
+      "role": "outside closure take_wn(sa.arr[0].inner) correctly rejected; Rust E0507"
+    },
+    {
+      "name": "B9R34FN_closure_source_after_move_rej",
+      "round": "B9R34FN",
+      "kind": "reject_kept",
+      "role": "after move closure reads source sa.w; R31/R32 reject; Rust E0382"
+    },
+    {
+      "name": "B9R34FN_closure_bind_w2_after_move_rej",
+      "round": "B9R34FN",
+      "kind": "reject_kept",
+      "role": "sa.arr[0]=sa.w then closure let x: W2=sa.arr[0]; R31/R32 reject; Rust E0507"
+    },
+    {
+      "name": "B9R34FN_closure_capture_then_move_rej",
+      "round": "B9R34FN",
+      "kind": "reject_kept",
+      "role": "closure capture target then move; R31/R32 reject; Rust E0506"
+    },
+    {
+      "name": "B9R34FN_vec_get_index_read_ok",
+      "round": "B9R34FN",
+      "kind": "allow",
+      "role": "R30/R31/R32 vec_get Index read keep; Rust allow"
+    },
+    {
+      "name": "B9R34FN_closure_target_and_source_rej",
+      "round": "B9R34FN",
+      "kind": "reject_kept",
+      "role": "after move closure reads target+source; R31/R32 reject; Rust E0382"
+    }
+  ],
+  "matrix": {
+    "B9R32": {
+      "B9R34FN_closure_ret_take_wn": {
+        "rc": 0,
+        "actual": "allow",
+        "eb": false,
+        "first": ""
+      },
+      "B9R34FN_closure_ret_take_w2": {
+        "rc": 0,
+        "actual": "allow",
+        "eb": false,
+        "first": ""
+      },
+      "B9R34FN_closure_local_take_wn": {
+        "rc": 0,
+        "actual": "allow",
+        "eb": false,
+        "first": ""
+      },
+      "B9R34FN_closure_if": {
+        "rc": 0,
+        "actual": "allow",
+        "eb": false,
+        "first": ""
+      },
+      "B9R34FN_closure_format": {
+        "rc": 0,
+        "actual": "allow",
+        "eb": false,
+        "first": ""
+      },
+      "B9R34FN_closure_o2": {
+        "rc": 0,
+        "actual": "allow",
+        "eb": false,
+        "first": ""
+      },
+      "B9R34FN_closure_tuple": {
+        "rc": 0,
+        "actual": "allow",
+        "eb": false,
+        "first": ""
+      },
+      "B9R34FN_closure_la": {
+        "rc": 0,
+        "actual": "allow",
+        "eb": false,
+        "first": ""
+      },
+      "B9R34FN_closure_after_move": {
+        "rc": 0,
+        "actual": "allow",
+        "eb": false,
+        "first": ""
+      },
+      "B9R34FN_closure_bind_wn": {
+        "rc": 1,
+        "actual": "reject",
+        "eb": true,
+        "first": "error[E-BORROW-CONFLICT]: 不能从元素按值移出含 `&mut` 的聚合（`cap.arr[…].inner`）到字段/元素目标：数组/容器元素不可移出（rustc E0508/E0507）"
+      },
+      "B9R34FN_nested_closure": {
+        "rc": 0,
+        "actual": "allow",
+        "eb": false,
+        "first": ""
+      },
+      "B9R34FN_closure_normal_read_ok": {
+        "rc": 0,
+        "actual": "allow",
+        "eb": false,
+        "first": ""
+      },
+      "B9R34FN_closure_target_after_move_ok": {
+        "rc": 0,
+        "actual": "allow",
+        "eb": false,
+        "first": ""
+      },
+      "B9R34FN_closure_format_after_move_ok": {
+        "rc": 0,
+        "actual": "allow",
+        "eb": false,
+        "first": ""
+      },
+      "B9R34FN_outside_elem_arg_rej": {
+        "rc": 1,
+        "actual": "reject",
+        "eb": true,
+        "first": "error[E-BORROW-CONFLICT]: 不能按值复制含 `&mut` 的聚合（`sa.arr[…].inner`）到实参/聚合字段：会得到两个独占别名"
+      },
+      "B9R34FN_closure_source_after_move_rej": {
+        "rc": 1,
+        "actual": "reject",
+        "eb": true,
+        "first": "error[E-BORROW-CONFLICT]: 不能使用已移动的字段/聚合（`sa.w`）：含 `&mut` 引用；字段移出后源字段不可再用（否则与副本形成两个独占别名）"
+      },
+      "B9R34FN_closure_bind_w2_after_move_rej": {
+        "rc": 1,
+        "actual": "reject",
+        "eb": true,
+        "first": "error[E-BORROW-CONFLICT]: 不能从元素按值移出含 `&mut` 的聚合（`cap.arr[…]`）到字段/元素目标：数组/容器元素不可移出（rustc E0508/E0507）"
+      },
+      "B9R34FN_closure_capture_then_move_rej": {
+        "rc": 1,
+        "actual": "reject",
+        "eb": true,
+        "first": "error[E-BORROW-CONFLICT]: `sa`（`&mut` 局部或含 `&mut` 的值）已被闭包捕获（env 复制了一份含 `&mut` 的值）：闭包仍存活期间（捕获后、最后一次使用前）再使用它（如写 `sa.arr[…]`）会与闭包 env 中的 `&mut` 别名冲突"
+      },
+      "B9R34FN_vec_get_index_read_ok": {
+        "rc": 0,
+        "actual": "allow",
+        "eb": false,
+        "first": ""
+      },
+      "B9R34FN_closure_target_and_source_rej": {
+        "rc": 1,
+        "actual": "reject",
+        "eb": true,
+        "first": "error[E-BORROW-CONFLICT]: 不能使用已移动的字段/聚合（`sa.w`）：含 `&mut` 引用；字段移出后源字段不可再用（否则与副本形成两个独占别名）"
+      }
+    },
+    "B9R34": {
+      "B9R34FN_closure_ret_take_wn": {
+        "rc": 1,
+        "actual": "reject",
+        "eb": true,
+        "first": "error[E-BORROW-CONFLICT]: 不能按值复制含 `&mut` 的聚合（`cap.arr[…].inner`）到实参/聚合字段：会得到两个独占别名"
+      },
+      "B9R34FN_closure_ret_take_w2": {
+        "rc": 1,
+        "actual": "reject",
+        "eb": true,
+        "first": "error[E-BORROW-CONFLICT]: 不能按值复制含 `&mut` 的聚合（`cap.arr[…]`）到实参/聚合字段：会得到两个独占别名"
+      },
+      "B9R34FN_closure_local_take_wn": {
+        "rc": 1,
+        "actual": "reject",
+        "eb": true,
+        "first": "error[E-BORROW-CONFLICT]: 不能按值复制含 `&mut` 的聚合（`cap.arr[…].inner`）到实参/聚合字段：会得到两个独占别名"
+      },
+      "B9R34FN_closure_if": {
+        "rc": 1,
+        "actual": "reject",
+        "eb": true,
+        "first": "error[E-BORROW-CONFLICT]: 不能按值复制含 `&mut` 的聚合（`cap.arr[…].inner`）到实参/聚合字段：会得到两个独占别名"
+      },
+      "B9R34FN_closure_format": {
+        "rc": 1,
+        "actual": "reject",
+        "eb": true,
+        "first": "error[E-BORROW-CONFLICT]: 不能按值复制含 `&mut` 的聚合（`cap.arr[…].inner`）到实参/聚合字段：会得到两个独占别名"
+      },
+      "B9R34FN_closure_o2": {
+        "rc": 1,
+        "actual": "reject",
+        "eb": true,
+        "first": "error[E-BORROW-CONFLICT]: 不能按值复制含 `&mut` 的聚合（`cap.arr[…]`）到实参/聚合字段：会得到两个独占别名"
+      },
+      "B9R34FN_closure_tuple": {
+        "rc": 1,
+        "actual": "reject",
+        "eb": true,
+        "first": "error[E-BORROW-CONFLICT]: 不能按值复制含 `&mut` 的聚合（`cap.arr[…].inner`）到实参/聚合字段：会得到两个独占别名"
+      },
+      "B9R34FN_closure_la": {
+        "rc": 1,
+        "actual": "reject",
+        "eb": true,
+        "first": "error[E-BORROW-CONFLICT]: 不能按值复制含 `&mut` 的聚合（`cap[…]`）到实参/聚合字段：会得到两个独占别名"
+      },
+      "B9R34FN_closure_after_move": {
+        "rc": 1,
+        "actual": "reject",
+        "eb": true,
+        "first": "error[E-BORROW-CONFLICT]: 不能按值复制含 `&mut` 的聚合（`cap.arr[…]`）到实参/聚合字段：会得到两个独占别名"
+      },
+      "B9R34FN_closure_bind_wn": {
+        "rc": 1,
+        "actual": "reject",
+        "eb": true,
+        "first": "error[E-BORROW-CONFLICT]: 不能从元素按值移出含 `&mut` 的聚合（`cap.arr[…].inner`）到字段/元素目标：数组/容器元素不可移出（rustc E0508/E0507）"
+      },
+      "B9R34FN_nested_closure": {
+        "rc": 1,
+        "actual": "reject",
+        "eb": true,
+        "first": "error[E-BORROW-CONFLICT]: 不能按值复制含 `&mut` 的聚合（`cap.arr[…]`）到实参/聚合字段：会得到两个独占别名"
+      },
+      "B9R34FN_closure_normal_read_ok": {
+        "rc": 0,
+        "actual": "allow",
+        "eb": false,
+        "first": ""
+      },
+      "B9R34FN_closure_target_after_move_ok": {
+        "rc": 0,
+        "actual": "allow",
+        "eb": false,
+        "first": ""
+      },
+      "B9R34FN_closure_format_after_move_ok": {
+        "rc": 0,
+        "actual": "allow",
+        "eb": false,
+        "first": ""
+      },
+      "B9R34FN_outside_elem_arg_rej": {
+        "rc": 1,
+        "actual": "reject",
+        "eb": true,
+        "first": "error[E-BORROW-CONFLICT]: 不能按值复制含 `&mut` 的聚合（`sa.arr[…].inner`）到实参/聚合字段：会得到两个独占别名"
+      },
+      "B9R34FN_closure_source_after_move_rej": {
+        "rc": 1,
+        "actual": "reject",
+        "eb": true,
+        "first": "error[E-BORROW-CONFLICT]: 不能使用已移动的字段/聚合（`sa.w`）：含 `&mut` 引用；字段移出后源字段不可再用（否则与副本形成两个独占别名）"
+      },
+      "B9R34FN_closure_bind_w2_after_move_rej": {
+        "rc": 1,
+        "actual": "reject",
+        "eb": true,
+        "first": "error[E-BORROW-CONFLICT]: 不能从元素按值移出含 `&mut` 的聚合（`cap.arr[…]`）到字段/元素目标：数组/容器元素不可移出（rustc E0508/E0507）"
+      },
+      "B9R34FN_closure_capture_then_move_rej": {
+        "rc": 1,
+        "actual": "reject",
+        "eb": true,
+        "first": "error[E-BORROW-CONFLICT]: `sa`（`&mut` 局部或含 `&mut` 的值）已被闭包捕获（env 复制了一份含 `&mut` 的值）：闭包仍存活期间（捕获后、最后一次使用前）再使用它（如写 `sa.arr[…]`）会与闭包 env 中的 `&mut` 别名冲突"
+      },
+      "B9R34FN_vec_get_index_read_ok": {
+        "rc": 0,
+        "actual": "allow",
+        "eb": false,
+        "first": ""
+      },
+      "B9R34FN_closure_target_and_source_rej": {
+        "rc": 1,
+        "actual": "reject",
+        "eb": true,
+        "first": "error[E-BORROW-CONFLICT]: 不能使用已移动的字段/聚合（`sa.w`）：含 `&mut` 引用；字段移出后源字段不可再用（否则与副本形成两个独占别名）"
+      }
+    }
+  },
+  "diffs": {
+    "r32_23": [],
+    "r31_20": [],
+    "r30_23": [],
+    "r29_24": [],
+    "r28_25": [],
+    "r27_28": [],
+    "r26_30": [],
+    "r25_30": [],
+    "r24_29": [],
+    "r23_28": [],
+    "r22_29": [],
+    "r21_21": [],
+    "r20_19": [],
+    "r19_12": [],
+    "r18_13": [],
+    "r17_13": [],
+    "r16_13": [],
+    "r15_22": [],
+    "r14_24": [],
+    "r13_22": [],
+    "r12_20": [],
+    "r11_19": [],
+    "r10_22": [],
+    "r9_22": [],
+    "r8_19": [],
+    "r7_20": [],
+    "r6_24": [],
+    "r5_23": [],
+    "r4_19": [],
+    "r3_19": [],
+    "r2_16": [],
+    "r1_22": [],
+    "b8_171": [],
+    "b7_old55": [],
+    "b7_54": [],
+    "b7_66": []
+  },
+  "checks_passed": 40,
+  "checks_total": 40,
+  "violations": []
+}
