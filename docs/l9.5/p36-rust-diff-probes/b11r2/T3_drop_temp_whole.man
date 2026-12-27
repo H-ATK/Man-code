@@ -1,0 +1,16 @@
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+struct P {
+    s: String,
+    k: i64
+}
+struct O {
+    p: P,
+    z: String
+}
+fn main() i64 {
+    drop(P(string_from("ab"), 1i64))
+    return 3i64
+}

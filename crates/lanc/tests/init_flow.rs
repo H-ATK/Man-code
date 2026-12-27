@@ -1457,12 +1457,12 @@ fn arm(t: i64) i64 {
         "E-USE-AFTER-MOVE",
         "已 move/drop",
     );
-    // 负例 4：**临时字段** `drop(P(..).s)`（非自有聚合字段）→ E-DROP-REF。
-    // （B10-R6/GL-04a 起 `drop(p.s)` 自有聚合字段允许；见 drop_frontend::drop_owned_field_moves_out_b10r6。）
+    // 负例 4（B11-R2 起）：下标字段 `drop(a[0].s)` → E-DROP-REF（Rust E0508；临时字段/整体已允许，
+    // 见 drop_frontend::drop_temporary_owned_values_b11r2）。
     check_err(
         &home,
         "field2",
-        "drop_temp_field.man",
+        "drop_index_field.man",
         &prog(
             &[r#"struct P {
     s: String,
@@ -1470,7 +1470,8 @@ fn arm(t: i64) i64 {
     n: i64
 }
 "#],
-            r#"    drop(P(string_from("aa"), string_from("bb"), 1i64).s)
+            r#"    let a: [P; 1] = [P(string_from("aa"), string_from("bb"), 1i64)]
+    drop(a[0].s)
     return 0i64"#,
         ),
         "E-DROP-REF",

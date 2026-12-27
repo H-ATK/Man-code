@@ -818,6 +818,18 @@ impl Checker<'_> {
     /// 降级阶段会直接失败（见测试 I-16）。包装层负责补齐这一写回。
     /// B10-R6（GL-04a）：drop 实参可为「直接局部」或「自有聚合（Struct/Tuple）的字段链」（非经引用/Box/下标/解引用/临时）。
     fn is_drop_place(&self, e: &HirExpr) -> bool {
+        // B11-R2（R70；GL-04a）：临时自有聚合值/其字段可 `drop`（Rust 允：`drop(P(..).s)`、`drop(P(..))`、
+        // `drop(string_from(..))`）；仍拒下标（`drop(a[0].s)`，Rust E0508）、解引用/经引用/经 Box 字段（E0507）。
+        if matches!(
+            e.kind,
+            HirExprKind::Call { .. }
+                | HirExprKind::Tuple { .. }
+                | HirExprKind::ArrayLit { .. }
+                | HirExprKind::Repeat { .. }
+                | HirExprKind::Variant { .. }
+        ) {
+            return true;
+        }
         match &e.kind {
             HirExprKind::Local(_) => true,
             HirExprKind::Field { base, .. } => {
@@ -827,7 +839,16 @@ impl Checker<'_> {
                         l_types::TyData::Struct(_) | l_types::TyData::Tuple(_)
                     )
                 });
-                base_owned_agg && self.is_drop_place(base)
+                base_owned_agg
+                    && (self.is_drop_place(base)
+                        || matches!(
+                            base.kind,
+                            HirExprKind::Call { .. }
+                                | HirExprKind::Tuple { .. }
+                                | HirExprKind::ArrayLit { .. }
+                                | HirExprKind::Repeat { .. }
+                                | HirExprKind::Variant { .. }
+                        ))
             }
             _ => false,
         }

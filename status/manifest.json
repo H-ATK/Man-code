@@ -1,8 +1,8 @@
 {
-  "stage": "**B11 1/40（新批；用户 21:1x“重开40轮”；B10 停在 28/40 保留、不续 R29+、不混入；非 B9）**：R1 GAP-25/GL-11j 批 11（Never 控制流与短路运行值 6 形状×4 O 级；miscompile 22/22；矩阵 122 行不变）；borrow 179；测试 1926；**B9 40/40 收口；clean 36/40（P36a/P36c clean、P36b/P36 不 clean；D355）**；**IR-83 [P0] OPEN**；**GL-07 已 CLOSED（F1 限定；Gate-L 仍 NOT_PASSED）**；**D363/D365：单次推送；docs-only [skip ci]；D367：可能计费先报用户**；**D366：net $0.00、不欠 $300、public 免费**；**全量门待锁窗口**；**CI：R1–R19、R21 4/4；R20 skip；R22–R27 4/4；R28 in_progress；B11-R1 待**；**A57 verify PASS；待 verify：R-03/task-127、task-130**；**Gate-L NOT_PASSED；1.0 未完成**；不发布/P0 不 waiver/L2；不预判 v57；后续：GAP-03 → GAP-07/GL-04d → GL-04c → GL-11j。",
-  "updated_at": "2026-12-27T21:08:53+08:00",
-  "tests": 1926,
-  "commit": "B11-R1（本轮单 commit；见 git log）",
+  "stage": "**B11 2/40（新批；B10 停在 28/40 保留、不混入；非 B9）**：R1 GAP-25 批 11（Never 控制流 6 形状×4 O 级）；**R2 GL-04a 收窄（R70；临时自有聚合值/字段可 drop；A62=FIXED；矩阵 123 行；FIXED 21）**；borrow 179；测试 1927；**B9 40/40 收口；clean 36/40（D355）**；**IR-83 [P0] OPEN**；**GL-07 已 CLOSED（F1 限定；Gate-L 仍 NOT_PASSED）**；**D363/D365：单次推送；docs-only [skip ci]；D367：可能计费先报用户**；**D366：net $0.00、不欠 $300、public 免费**；**全量门待锁窗口**；**CI：R1–R19、R21 4/4；R20 skip；R22–R27 4/4；R28/B11-R1 in_progress；B11-R2 待**；**A57 verify PASS；待 verify：R-03/task-127、task-130**；**Gate-L NOT_PASSED；1.0 未完成**；不发布/P0 不 waiver/L2；不预判 v57。",
+  "updated_at": "2026-12-27T21:20:18+08:00",
+  "tests": 1927,
+  "commit": "B11-R2（本轮单 commit；见 git log）",
   "release_status": "NO_RELEASED_VERSION；Gate-L NOT_PASSED；1.0 未完成；发布仅用户决定",
   "release_policy": {
     "decision": "D121–D125",
@@ -71,7 +71,7 @@
     "status": "frozen"
   },
   "tasks": {
-    "mainline": "B11 新批 R1–R40（1/40；B10 停在 28/40 保留）；B10 28/40（R1–R4、R8、R11、R14、R15、R22、R25、R27、R28 FIXED；非 B9）；B11-R1 GAP-25 批 11；后续 GAP-03 → GAP-07/GL-04d → GL-04c → GL-11j；全量门锁窗口",
+    "mainline": "B11 新批 R1–R40（2/40；B10 停在 28/40 保留）；R1 GAP-25 批 11；R2 GL-04a 临时 drop（A62=FIXED）；后续 GL-04a 续/GAP-03 → GAP-07/GL-04d → GL-04c → GL-11j；全量门锁窗口",
     "mainline_b10": "B10 R1–R40（28/40，⏸ 暂停：R28 后暂停；不开始 R29+；恢复等用户指令）：R1–R4、R8、R11、R14、R15、R22、R25、R27、R28 FIXED；R6 A53；R9/R10/R12 矩阵复核；R13 task-125/R-03；R16–R21 GAP-25 批 3–7 + 半程审计；R23 批 8；R24 批 9；R25 A59；R26 批 10；R27 A60；R28 A61；非 B9；恢复后 GAP-03 → GAP-07/GL-04d → GL-04c → GL-11j；全量门补跑",
     "gate_l": "task-114/115 已交；task-127/130 verify 待；task-133 A57 PASS；GL-07 CLOSED（F1 限定）；B10/B11 复核待",
     "docs": "task-113/116/117/126/128/135–139 已验收；B5 教程 v0.3.3；R-03 修待 verify",
@@ -428,11 +428,11 @@
   "a60": "GAP-03 Never coercion gap (E-MIR-MISMATCH; valid program rejected; non-P0/IR/non-silent); Lead D387; FIXED B10-R27 50490f00; no safety claim; verify pending",
   "d387": "B10 27/40: R25 A59 fix; R26 A60 finding; R27 A60 fix; A60 Lead GAP-03 non-P0/IR; borrow 179/test 1924/matrix 121; R28+ GAP-03; R25-R27 CI/verify pending; no B10 clean; GL-07 closed 1/3; Gate-L NOT_PASSED; no paid; IR-83 OPEN; no release",
   "b11": {
-    "rounds_done": 1,
-    "rounds_committed": 1,
+    "rounds_done": 2,
+    "rounds_committed": 2,
     "rounds_total": 40,
-    "current_round": 1,
-    "state": "B11 1/40（新批；B10 停在 28/40 保留）；R1 收口（GAP-25 批 11；非 B9）",
-    "ci_backfill": "R1–R19、R21 4/4；R20 docs-only [skip ci]；R22–R27 4/4 success；R28 f2d7ec00 in_progress；B11-R1 待；241cd7dd（非主线）failure"
+    "current_round": 2,
+    "state": "B11 2/40（新批；B10 停在 28/40 保留）；R2 收口（GL-04a 临时 drop；A62=FIXED；非 B9）",
+    "ci_backfill": "R1–R19、R21 4/4；R20 docs-only [skip ci]；R22–R27 4/4 success；R28 f2d7ec00、B11-R1 85f11386 in_progress；B11-R2 待；241cd7dd（非主线）failure"
   }
 }

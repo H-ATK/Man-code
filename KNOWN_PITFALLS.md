@@ -159,6 +159,16 @@
 - **回归**：`crates/lanc/tests/const_array_len.rs`（17 负例）、`crates/lanc/tests/const_len_expr.rs`（表达式正例 + 22 负例）、`l-types` 单测、`const_eval_ops.rs`/`const_eval_float_cast.rs`（共享语义）、`grammar_contract`（G-S-27..30）。
 - **证据**：`docs/l9.5/gl-11a-const-array-len-2026-12-19.md`、`docs/l9.5/gl-11a-const-len-expr-2026-12-19.md`、21 §253/§254。
 
+## P-322（B11-R2，GL-04a 收窄（R70；FP 收窄；非新 IR/P0 族）：临时自有聚合值/字段可 `drop`；A62=FIXED；矩阵 123 行）
+- **旧（R46/B10-R6）**：`drop(v)` 只允许直接局部/自有聚合字段；临时聚合值/字段（`drop(P(..).s)`、`drop(O(..).p.s)`、`drop(P(..))`、`drop(string_from(..))`）→ E-DROP-REF（Rust 允）。
+- **修（`crates/l-hir/src/check.rs::is_drop_place`）**：允许临时自有聚合（Call/Tuple/ArrayLit/Repeat/Variant）及其字段；lowering 复用 `lower_place`（物化临时）+ `Drop{temp}` + 作用域末只析构剩余字段；无 MIR/codegen 改动。
+- **验证**：T1 `drop(P(..).s)`→**1**；T2 `drop(O(..).p.s)`→**2**；T3 `drop(P(..))`→**3**；T4 `drop(string_from(..))`→**0**（4 O 级、stderr 空；MIR 单次 drop=1）；仍拒 R1 `drop(a[0].s)`（E0508）/R2 `drop(r.s)`（E0507）/R3 `drop(p.b.s)`（Rust 允；保守→后续）；`drop(p.s); drop(p)` E-USE-AFTER-MOVE。
+- **测试**：新 `drop_frontend::drop_temporary_owned_values_b11r2`（4 允+4 拒）；`drop_temporary_is_allowed_b11r2`；`drop_owned_field_moves_out_b10r6` E7 拒→允；`field_moves`/`init_flow` 负例改下标；drop_frontend 10→**11**；总测试 1926→**1927**；borrow **179/0**；real_bench 5/5；checks 406 passed/1 ignored；l-hir/l-mir/l-codegen-llvm 无失败；R-12 11/11（sha `90828DB892B9E539`）；示例 19 正确；clippy 0；evidence OK（129/1931/6/1925/1927）。
+- **矩阵**：**123 行**（`CLOSED 91 / FIXED 21 / FP 2 / FP-STRUCT 1 / N/A 2 / UNVERIFIED 1 / GAP-03 2 / FN-DIFF 3`）；**A62=FIXED B11-R2**；FIXED 20→21；`summary.r70`；探针 `b11r2/`。
+- **CI 回填**：R1–R19、R21 4/4；R20 docs-only [skip ci]；R22–R27 4/4 success；**R28 `f2d7ec00`、B11-R1 `85f11386` in_progress**；B11-R2 待；`241cd7dd`（非主线）failure 如实；全量门未跑（锁 busy）。
+- **状态**：**B10 停在 28/40（保留、不混入）**；**B11 2/40**；非 B9；B9 clean 36/40（D355）不变；IR-83 [P0] OPEN；GL-07 CLOSED（F1 限定；Gate-L 仍 NOT_PASSED）；无发布；P0 不 waiver；L2；1.0 未完成；不预判 v57。
+- **位置/证据**：`crates/l-hir/src/check.rs`、`crates/lanc/tests/drop_frontend.rs`（及 field_moves/init_flow 负例更新）；`docs/l9.5/b11-r2-gl04a-temp-drop-2026-12-27.md`、`p36-rust-diff-probes/b11r2/`、B11 台账、P-322、21 §557。
+
 ## P-321（B11-R1，B11 新批第一轮；GAP-25/GL-11j 批 11：Never 控制流与短路运行值（A61 修复泛化）；6 形状×4 O 级；miscompile 22/22；矩阵 122 行）
 - **B11 新批**：用户 2026-12-27 21:1x“继续。先清除后台待发送目标轮次。然后重开40轮。每轮结束后自动下一轮。”→ 旧 B10 goal paused/disarmed、旧待发送轮次已清（scheduled tasks 空；无运行中 job）；**B10 停在 28/40（保留、不续 R29+、不混入）**；**B11 R1–R40 新批**；B11 非 B10/B9；B9 40/40、clean 36/40（D355）不变。
 - **新测试** `miscompile_probes::b11_r1_never_control_flow_batch11`：6 形状 × 4 O 级运行值（stderr 空、emit-ir 无 `load void`/`store void`）：Z1 `a=false; a && (b || diverge())`→**2**；Z2 `a=true; a && (true || diverge())`→**1**；Z3 `if c || diverge() {1}`（c=true）→**1**；Z4 `while c { diverge() }`（c=false）→**3**；Z6 闭包体内 `c || diverge()`→**1**；Z7 `match n {1=>true, _=>diverge()}`（n=1）→**1**。

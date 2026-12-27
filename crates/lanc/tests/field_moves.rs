@@ -236,10 +236,10 @@ fn field_move_boundaries_are_diagnostics() {
             "已 move/drop",
         ),
         (
-            // B10-R6（GL-04a）：`drop(p.s)` 自有聚合字段已允许（见 drop_frontend::drop_owned_field_moves_out_b10r6）；
-            // 临时字段仍拒（Rust 允许移出临时字段；Man 保守 → 后续）。
-            "drop_temp_field_unsupported.man",
-            "struct Pair {\n    s: String,\n    x: String,\n}\nfn main() i64 {\n    drop(Pair(string_new(), string_new()).s)\n    return 0i64\n}\n",
+            // B10-R6（GL-04a）：`drop(p.s)` 自有聚合字段已允许；B11-R2（R70）起临时字段/整体也允许
+            // （见 drop_frontend::drop_temporary_owned_values_b11r2）。下标字段仍拒（Rust E0508）。
+            "drop_index_field_unsupported.man",
+            "struct Pair {\n    s: String,\n    x: String,\n}\nfn main() i64 {\n    let a: [Pair; 1] = [Pair(string_new(), string_new())]\n    drop(a[0].s)\n    return 0i64\n}\n",
             "E-DROP-REF",
             "直接局部变量",
         ),

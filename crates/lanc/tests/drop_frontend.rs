@@ -100,8 +100,9 @@ fn main() i64 {
     assert!(err.contains("E-DROP-COPY"), "{err}");
 }
 
+/// B11-R2（GL-04a）：临时自有值 `drop(string_from("hi"))` 允许（Rust 允；R46/B10-R6 前 E-DROP-REF 保守）。
 #[test]
-fn drop_temporary_is_rejected() {
+fn drop_temporary_is_allowed_b11r2() {
     let (ok, err) = check(
         r#"
 fn main() i64 {
@@ -110,8 +111,7 @@ fn main() i64 {
 }
 "#,
     );
-    assert!(!ok);
-    assert!(err.contains("E-DROP-REF"), "{err}");
+    assert!(ok, "临时 String 应可 drop：{err}");
 }
 
 #[test]
@@ -196,7 +196,7 @@ fn main() i64 {
 /// - **拒（Rust 拒/既有规则）**：D2 `drop(p.s); drop(p)`（Rust E0382 部分移出；Man E-USE-AFTER-MOVE）；
 ///   D3 `drop(p.s); string_len(p.s)`（E-USE-AFTER-MOVE）；E1 重复 drop 字段（E-DOUBLE-DROP）；
 ///   E2/E3 借字段/借整根后 drop 字段（E-BORROW-CONFLICT）；E4 Copy 字段（E-DROP-COPY）；
-///   E5 `drop(r.s)`（经 &mut；E-DROP-REF）；E6 `drop(a[0].s)`（E-DROP-REF）；E7 临时字段（E-DROP-REF，保守）。
+///   E5 `drop(r.s)`（经 &mut；E-DROP-REF）；E6 `drop(a[0].s)`（E-DROP-REF）；**E7 临时字段：B11-R2 起允许**（Rust 允）。
 /// - 不新开 IR/P0 族；IR-83 保持 OPEN；B10 非 B9；不预判 v57。
 #[test]
 fn drop_owned_field_moves_out_b10r6() {
@@ -294,11 +294,67 @@ fn drop_owned_field_moves_out_b10r6() {
         &format!("{st}fn main() i64 {{\n    let a: [P; 2] = [P(string_from(\"a\"), 1i64), P(string_from(\"b\"), 2i64)]\n    drop(a[0].s)\n    return 0i64\n}}\n"),
         "E-DROP-REF",
     );
-    rej(
-        "e7_temp_field",
-        &format!(
-            "{st}fn main() i64 {{\n    drop(P(string_from(\"a\"), 1i64).s)\n    return 0i64\n}}\n"
+    // B11-R2（GL-04a）：临时字段现允许（Rust 允；B10-R6 时保守拒）→ 运行值 0。
+    assert_eq!(
+        run_exit(
+            "e7_temp_field",
+            &format!(
+                "{st}fn main() i64 {{\n    drop(P(string_from(\"a\"), 1i64).s)\n    return 0i64\n}}\n"
+            )
         ),
-        "E-DROP-REF",
+        0,
+        "E7：drop(P(..).s) 临时字段应允并运行"
     );
+}
+
+// ---------------------------------------------------------------- B11-R2（GL-04a 收窄）：临时自有聚合值/字段可 drop（`drop(P(..).s)`、`drop(P(..))`、`drop(string_from(..))`）
+/// B11-R2（P70/B11 第二轮；**GL-04a Drop 全语义收窄（FP 收窄；非新 IR/P0 族）**）：
+/// B10-R6（R46）只允许直接局部/自有聚合字段；**临时聚合值/字段**（`drop(P(..).s)`、`drop(O(..).p.s)`、
+/// `drop(P(..))`、`drop(string_from(..))`）保守拒（E-DROP-REF；Rust 允）。R70：`l-hir/src/check.rs`
+/// `is_drop_place` 允许临时自有聚合（Call/Tuple/ArrayLit/Repeat/Variant）及其字段（lowering 已
+/// `lower_place` 物化临时 + `Drop{temp}`；作用域末只析构剩余字段）。
+/// - **允 + 运行值**：T1 `drop(P(..).s)`→1；T2 `drop(O(..).p.s)`→2；T3 `drop(P(..))`→3；`drop(string_from(..))`→0。
+/// - **仍拒（Rust E0508/E0507）**：`drop(a[0].s)`（下标；E-DROP-REF）；`drop(r.s)`（经 &mut；E-DROP-REF）；
+///   `drop(p.b.s)`（经 Box；E-DROP-REF；box_field_move 既有测试）；`drop(p.s); drop(p)`（E-USE-AFTER-MOVE）。
+///
+/// 不写成已验证/通用安全；不新开 IR/P0 族；IR-83 保持 OPEN；B11 非 B10/B9；不预判 v57。
+#[test]
+fn drop_temporary_owned_values_b11r2() {
+    let hdr = "#[panic_handler]\nfn on_panic() ! {\n    loop { }\n}\n";
+    let run_exit = |name: &str, src: &str| -> i32 {
+        let p = source(&format!("b11r2-{name}.man"), &format!("{hdr}{src}"));
+        let out = Command::new(lanc())
+            .args(["--run", p.to_str().expect("utf8")])
+            .output()
+            .expect("跑 lanc --run");
+        assert!(
+            out.stderr.is_empty(),
+            "[{name}] --run 有 stderr：{}",
+            String::from_utf8_lossy(&out.stderr)
+        );
+        out.status.code().unwrap_or(-1)
+    };
+    let rej = |name: &str, src: &str, needle: &str| {
+        let (ok, err) = check(&format!("{hdr}{src}"));
+        assert!(!ok, "[{name}] 应被拒绝：{err}");
+        assert!(err.contains(needle), "[{name}] 应含 {needle}：{err}");
+    };
+    let st = "struct P {\n    s: String,\n    k: i64\n}\nstruct O {\n    p: P,\n    z: String\n}\n";
+    assert_eq!(run_exit("t1", &format!("{st}fn main() i64 {{\n    drop(P(string_from(\"ab\"), 1i64).s)\n    return 1i64\n}}\n")), 1, "T1：drop(P(..).s) 临时字段");
+    assert_eq!(run_exit("t2", &format!("{st}fn main() i64 {{\n    drop(O(P(string_from(\"ab\"), 1i64), string_from(\"cd\")).p.s)\n    return 2i64\n}}\n")), 2, "T2：drop(O(..).p.s) 嵌套临时字段");
+    assert_eq!(run_exit("t3", &format!("{st}fn main() i64 {{\n    drop(P(string_from(\"ab\"), 1i64))\n    return 3i64\n}}\n")), 3, "T3：drop(P(..)) 临时整体");
+    assert_eq!(
+        run_exit(
+            "t4",
+            "fn main() i64 {\n    drop(string_from(\"hi\"))\n    return 0i64\n}\n"
+        ),
+        0,
+        "T4：drop(string_from(..)) 临时 String"
+    );
+    // 仍拒：下标字段、经 &mut 字段、Box 字段（Rust E0508/E0507）
+    rej("idx_field", &format!("{st}fn main() i64 {{\n    let a: [P; 1] = [P(string_from(\"a\"), 1i64)]\n    drop(a[0].s)\n    return 0i64\n}}\n"), "E-DROP-REF");
+    rej("ref_field", &format!("{st}fn main() i64 {{\n    let mut p: P = P(string_from(\"a\"), 1i64)\n    let r: &mut P = &mut p\n    drop(r.s)\n    return 0i64\n}}\n"), "E-DROP-REF");
+    rej("box_field", &format!("{st}struct B {{\n    b: Box<P>,\n    k: i64\n}}\nfn main() i64 {{\n    let p: B = B(box_new(P(string_from(\"a\"), 1i64)), 1i64)\n    drop(p.b.s)\n    return 0i64\n}}\n"), "E-DROP-REF");
+    // 部分移动后整根仍拒（E-USE-AFTER-MOVE）
+    rej("partial_then_whole", &format!("{st}fn main() i64 {{\n    let p: P = P(string_from(\"a\"), 1i64)\n    drop(p.s)\n    drop(p)\n    return 0i64\n}}\n"), "E-USE-AFTER-MOVE");
 }
