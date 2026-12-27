@@ -3,6 +3,7 @@
 > 当前值只认 `status/manifest.json` + 本文件；历史在 19/台账/`docs/l9.5`/git。瘦身前副本：`C:\Users\20823\Desktop\Man大文件\token-slim-2026-12-27\`。
 
 ## 当前状态
+- **D333（矩阵 2D `bcd84427`）**：R35 A29 修复独立复核零回归；**FN-2 运行时别名确认**；**R36 波末全量门在 R35 树运行（16:01:20 起，不含 FN-2 修）→ P36b 不 clean**；R36 未收口/未 clean；**FN-2 必修移至 P36c 首轮 R37**；修好+CI 4/4 前 B9/P36b/P36c 不 clean；R32/P36a 仍阻塞；CI 账单；IR-83 OPEN。
 - **🚨 D332 新确认 FN-2 + 真实运行时别名（IR-83 同族；P0 级；必修）**：FnOnce 闭包可重复调用/可复制（`let g=f`）→ 同一 `&mut` 聚合被重复移出→两独占别名；R35 构建 `--run` 实测 `a0=33 a1=33 b1=99`（vv[0]/vv[1] 同指一 `&mut Pair`）；Rust E0382；预存 R24–R35；非 R35 回归；**同族 IR-83，不新开 IR/P0 族；IR-83 OPEN；P0 不 waiver；必修（优先 R36，否则 P36c）**；修好+CI 前 R35/R36/P36b 不 clean；R34 起“FN=0”更正为 FN=2 族（D325 已修，FnOnce 未修）；R35 收口未 clean；R36 波末门运行中；CI 账单；R32/P36a 阻塞。
 - **✅ D325 同族 FN 修复（R35；IR-83 同族；必修；非新 P0/新 IR）**：闭包体按值移入 env 的字段（`|| take_wn(sa.w.inner)`/`|| take_w2(sa.w)`）→ 闭包最后使用后外层再用被允（G1/G2；R29–R34 预存；Rust E0382）；**R35 修**：`closure_capture_moves` + `env_cap_moves` 并入 state（diag + CFG `transfer_fields`）；G1/G2 拒「已移动字段」；G3/G5/G6/H9 拒（闭包捕获）；G4/H1/H2/H3/H5 允；回归 `closure_field_move_then_use_r35`（5 允+6 拒）；**H7/H8 重初始化 = FN-DIFF（rustc E0499 保守；运行时安全；非 P0；D329 先例接受文档化；矩阵 A32）**；borrow 165；测试 1897；**待 verify 独立复核**；R35 未 clean（P36b 波内）；IR-83 OPEN。
 - **D330（矩阵 2C `32cf8fa2`）**：R34 FN 修复独立复核 **16/16、零回归**，R34 起 FN=0（待 P36b verify）；**C12 循环/while 重初始化、多 cap 移出更正为“对齐、非 FP”并移出冻结清单**（2B 误列/探针基数错误）；冻结 FP 剩余 A13/A14/A15/A16/D10/A17/A18/B6/B7/B13/B14+剩余复杂重初始化；C23/C23b 为 Rust 保守差异（非 Man FN/P0，接受不修）；**R35 收口（D325 同族 A29 修复；H7/H8 保守差异；borrow 165/测试 1897）**；R35 未 clean；CI 账单；IR-83 OPEN。
