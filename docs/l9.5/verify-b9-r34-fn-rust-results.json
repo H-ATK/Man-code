@@ -1,0 +1,134 @@
+{
+  "B9R34FN_closure_ret_take_wn": {
+    "rc": 1,
+    "codes": [
+      "E0507"
+    ],
+    "first_error": "error[E0507]: cannot move out of `sa.arr[_].inner`, as `sa.arr` is a captured variable in an `Fn` closure"
+  },
+  "B9R34FN_closure_ret_take_w2": {
+    "rc": 1,
+    "codes": [
+      "E0507"
+    ],
+    "first_error": "error[E0507]: cannot move out of `sa.arr[_]`, as `sa.arr` is a captured variable in an `Fn` closure"
+  },
+  "B9R34FN_closure_local_take_wn": {
+    "rc": 1,
+    "codes": [
+      "E0507"
+    ],
+    "first_error": "error[E0507]: cannot move out of `sa.arr[_].inner`, as `sa.arr` is a captured variable in an `Fn` closure"
+  },
+  "B9R34FN_closure_if": {
+    "rc": 1,
+    "codes": [
+      "E0507"
+    ],
+    "first_error": "error[E0507]: cannot move out of `sa.arr[_].inner`, as `sa.arr` is a captured variable in an `Fn` closure"
+  },
+  "B9R34FN_closure_format": {
+    "rc": 1,
+    "codes": [
+      "E0507"
+    ],
+    "first_error": "error[E0507]: cannot move out of `sa.arr[_].inner`, as `sa.arr` is a captured variable in an `Fn` closure"
+  },
+  "B9R34FN_closure_o2": {
+    "rc": 1,
+    "codes": [
+      "E0507"
+    ],
+    "first_error": "error[E0507]: cannot move out of `sa.arr[_]`, as `sa.arr` is a captured variable in an `Fn` closure"
+  },
+  "B9R34FN_closure_tuple": {
+    "rc": 1,
+    "codes": [
+      "E0507"
+    ],
+    "first_error": "error[E0507]: cannot move out of `sa.arr[_].inner`, as `sa.arr` is a captured variable in an `Fn` closure"
+  },
+  "B9R34FN_closure_la": {
+    "rc": 1,
+    "codes": [
+      "E0507"
+    ],
+    "first_error": "error[E0507]: cannot move out of `la[_]`, as `la` is a captured variable in an `Fn` closure"
+  },
+  "B9R34FN_closure_after_move": {
+    "rc": 1,
+    "codes": [
+      "E0507"
+    ],
+    "first_error": "error[E0507]: cannot move out of `sa.arr[_]`, as `sa.arr` is a captured variable in an `Fn` closure"
+  },
+  "B9R34FN_closure_bind_wn": {
+    "rc": 1,
+    "codes": [
+      "E0507"
+    ],
+    "first_error": "error[E0507]: cannot move out of `sa.arr[_].inner`, as `sa.arr` is a captured variable in an `Fn` closure"
+  },
+  "B9R34FN_nested_closure": {
+    "rc": 1,
+    "codes": [
+      "E0507"
+    ],
+    "first_error": "error[E0507]: cannot move out of `sa.arr[_]`, as `sa.arr` is a captured variable in an `Fn` closure"
+  },
+  "B9R34FN_closure_normal_read_ok": {
+    "rc": 0,
+    "codes": [],
+    "first_error": ""
+  },
+  "B9R34FN_closure_target_after_move_ok": {
+    "rc": 0,
+    "codes": [],
+    "first_error": ""
+  },
+  "B9R34FN_closure_format_after_move_ok": {
+    "rc": 0,
+    "codes": [],
+    "first_error": ""
+  },
+  "B9R34FN_outside_elem_arg_rej": {
+    "rc": 1,
+    "codes": [
+      "E0508"
+    ],
+    "first_error": "error[E0508]: cannot move out of type `[W2125<'_>; 2]`, a non-copy array"
+  },
+  "B9R34FN_closure_source_after_move_rej": {
+    "rc": 1,
+    "codes": [
+      "E0382"
+    ],
+    "first_error": "error[E0382]: borrow of moved value: `sa.w`"
+  },
+  "B9R34FN_closure_bind_w2_after_move_rej": {
+    "rc": 1,
+    "codes": [
+      "E0507"
+    ],
+    "first_error": "error[E0507]: cannot move out of `sa.arr[_]`, as `sa.arr` is a captured variable in an `Fn` closure"
+  },
+  "B9R34FN_closure_capture_then_move_rej": {
+    "rc": 1,
+    "codes": [
+      "E0506"
+    ],
+    "first_error": "error[E0506]: cannot assign to `sa.arr[_]` because it is borrowed"
+  },
+  "B9R34FN_vec_get_index_read_ok": {
+    "rc": 0,
+    "codes": [],
+    "first_error": ""
+  },
+  "B9R34FN_closure_target_and_source_rej": {
+    "rc": 1,
+    "codes": [
+      "E0382"
+    ],
+    "first_error": "error[E0382]: borrow of moved value: `sa.w.inner.r`"
+  }
+}

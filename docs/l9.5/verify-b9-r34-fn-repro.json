@@ -1,0 +1,294 @@
+{
+  "schema": "man-verify-b9-r34-fn-repro/v1",
+  "at": "2026-12-27T15:44:45+0800",
+  "r32": {
+    "commit": "e22917c6",
+    "build": "db44f9e1"
+  },
+  "r34wip": {
+    "head": "c3ff7e0d",
+    "check_sha256_16": "e747186d",
+    "build": "679c456a"
+  },
+  "fn_cases": [
+    "B9R34FN_closure_ret_take_wn",
+    "B9R34FN_closure_ret_take_w2",
+    "B9R34FN_closure_local_take_wn",
+    "B9R34FN_closure_if",
+    "B9R34FN_closure_format",
+    "B9R34FN_closure_o2",
+    "B9R34FN_closure_tuple",
+    "B9R34FN_closure_la",
+    "B9R34FN_closure_after_move",
+    "B9R34FN_nested_closure"
+  ],
+  "keeps_allow": [
+    "B9R34FN_closure_normal_read_ok",
+    "B9R34FN_closure_target_after_move_ok",
+    "B9R34FN_closure_format_after_move_ok",
+    "B9R34FN_vec_get_index_read_ok"
+  ],
+  "keeps_reject": [
+    "B9R34FN_outside_elem_arg_rej",
+    "B9R34FN_closure_source_after_move_rej",
+    "B9R34FN_closure_bind_w2_after_move_rej",
+    "B9R34FN_closure_capture_then_move_rej",
+    "B9R34FN_closure_target_and_source_rej"
+  ],
+  "results": {
+    "B9R34FN_closure_after_move": {
+      "R32": {
+        "rc": 0,
+        "actual": "allow",
+        "first": "warning[W-UNUSED-VARIABLE]: 局部变量 `r13` 声明了但没被读取"
+      },
+      "R34wip": {
+        "rc": 1,
+        "actual": "reject",
+        "first": "error[E-BORROW-CONFLICT]: 不能按值复制含 `&mut` 的聚合（`cap.arr[…]`）到实参/聚合字段：会得到两个独占别名"
+      }
+    },
+    "B9R34FN_closure_bind_w2_after_move_rej": {
+      "R32": {
+        "rc": 1,
+        "actual": "reject",
+        "first": "error[E-BORROW-CONFLICT]: 不能从元素按值移出含 `&mut` 的聚合（`cap.arr[…]`）到字段/元素目标：数组/容器元素不可移出（rustc E0508/E0507）"
+      },
+      "R34wip": {
+        "rc": 1,
+        "actual": "reject",
+        "first": "error[E-BORROW-CONFLICT]: 不能从元素按值移出含 `&mut` 的聚合（`cap.arr[…]`）到字段/元素目标：数组/容器元素不可移出（rustc E0508/E0507）"
+      }
+    },
+    "B9R34FN_closure_bind_wn": {
+      "R32": {
+        "rc": 1,
+        "actual": "reject",
+        "first": "error[E-BORROW-CONFLICT]: 不能从元素按值移出含 `&mut` 的聚合（`cap.arr[…].inner`）到字段/元素目标：数组/容器元素不可移出（rustc E0508/E0507）"
+      },
+      "R34wip": {
+        "rc": 1,
+        "actual": "reject",
+        "first": "error[E-BORROW-CONFLICT]: 不能从元素按值移出含 `&mut` 的聚合（`cap.arr[…].inner`）到字段/元素目标：数组/容器元素不可移出（rustc E0508/E0507）"
+      }
+    },
+    "B9R34FN_closure_capture_then_move_rej": {
+      "R32": {
+        "rc": 1,
+        "actual": "reject",
+        "first": "error[E-BORROW-CONFLICT]: `sa`（`&mut` 局部或含 `&mut` 的值）已被闭包捕获（env 复制了一份含 `&mut` 的值）：闭包仍存活期间（捕获后、最后一次使用前）再使用它（如写 `sa.arr[…]`）会与闭包 env 中的 `&mut` 别名冲突"
+      },
+      "R34wip": {
+        "rc": 1,
+        "actual": "reject",
+        "first": "error[E-BORROW-CONFLICT]: `sa`（`&mut` 局部或含 `&mut` 的值）已被闭包捕获（env 复制了一份含 `&mut` 的值）：闭包仍存活期间（捕获后、最后一次使用前）再使用它（如写 `sa.arr[…]`）会与闭包 env 中的 `&mut` 别名冲突"
+      }
+    },
+    "B9R34FN_closure_format": {
+      "R32": {
+        "rc": 0,
+        "actual": "allow",
+        "first": "warning[W-UNUSED-VARIABLE]: 局部变量 `r13` 声明了但没被读取"
+      },
+      "R34wip": {
+        "rc": 1,
+        "actual": "reject",
+        "first": "error[E-BORROW-CONFLICT]: 不能按值复制含 `&mut` 的聚合（`cap.arr[…].inner`）到实参/聚合字段：会得到两个独占别名"
+      }
+    },
+    "B9R34FN_closure_format_after_move_ok": {
+      "R32": {
+        "rc": 0,
+        "actual": "allow",
+        "first": "warning[W-UNUSED-VARIABLE]: 局部变量 `r13` 声明了但没被读取"
+      },
+      "R34wip": {
+        "rc": 0,
+        "actual": "allow",
+        "first": "warning[W-UNUSED-VARIABLE]: 局部变量 `r13` 声明了但没被读取"
+      }
+    },
+    "B9R34FN_closure_if": {
+      "R32": {
+        "rc": 0,
+        "actual": "allow",
+        "first": "warning[W-UNUSED-VARIABLE]: 局部变量 `r13` 声明了但没被读取"
+      },
+      "R34wip": {
+        "rc": 1,
+        "actual": "reject",
+        "first": "error[E-BORROW-CONFLICT]: 不能按值复制含 `&mut` 的聚合（`cap.arr[…].inner`）到实参/聚合字段：会得到两个独占别名"
+      }
+    },
+    "B9R34FN_closure_la": {
+      "R32": {
+        "rc": 0,
+        "actual": "allow",
+        "first": "warning[W-UNUSED-VARIABLE]: 局部变量 `r13` 声明了但没被读取"
+      },
+      "R34wip": {
+        "rc": 1,
+        "actual": "reject",
+        "first": "error[E-BORROW-CONFLICT]: 不能按值复制含 `&mut` 的聚合（`cap[…]`）到实参/聚合字段：会得到两个独占别名"
+      }
+    },
+    "B9R34FN_closure_local_take_wn": {
+      "R32": {
+        "rc": 0,
+        "actual": "allow",
+        "first": "warning[W-UNUSED-VARIABLE]: 局部变量 `r13` 声明了但没被读取"
+      },
+      "R34wip": {
+        "rc": 1,
+        "actual": "reject",
+        "first": "error[E-BORROW-CONFLICT]: 不能按值复制含 `&mut` 的聚合（`cap.arr[…].inner`）到实参/聚合字段：会得到两个独占别名"
+      }
+    },
+    "B9R34FN_closure_normal_read_ok": {
+      "R32": {
+        "rc": 0,
+        "actual": "allow",
+        "first": "warning[W-UNUSED-VARIABLE]: 局部变量 `r13` 声明了但没被读取"
+      },
+      "R34wip": {
+        "rc": 0,
+        "actual": "allow",
+        "first": "warning[W-UNUSED-VARIABLE]: 局部变量 `r13` 声明了但没被读取"
+      }
+    },
+    "B9R34FN_closure_o2": {
+      "R32": {
+        "rc": 0,
+        "actual": "allow",
+        "first": "warning[W-UNUSED-VARIABLE]: 局部变量 `r13` 声明了但没被读取"
+      },
+      "R34wip": {
+        "rc": 1,
+        "actual": "reject",
+        "first": "error[E-BORROW-CONFLICT]: 不能按值复制含 `&mut` 的聚合（`cap.arr[…]`）到实参/聚合字段：会得到两个独占别名"
+      }
+    },
+    "B9R34FN_closure_ret_take_w2": {
+      "R32": {
+        "rc": 0,
+        "actual": "allow",
+        "first": "warning[W-UNUSED-VARIABLE]: 局部变量 `r13` 声明了但没被读取"
+      },
+      "R34wip": {
+        "rc": 1,
+        "actual": "reject",
+        "first": "error[E-BORROW-CONFLICT]: 不能按值复制含 `&mut` 的聚合（`cap.arr[…]`）到实参/聚合字段：会得到两个独占别名"
+      }
+    },
+    "B9R34FN_closure_ret_take_wn": {
+      "R32": {
+        "rc": 0,
+        "actual": "allow",
+        "first": "warning[W-UNUSED-VARIABLE]: 局部变量 `r13` 声明了但没被读取"
+      },
+      "R34wip": {
+        "rc": 1,
+        "actual": "reject",
+        "first": "error[E-BORROW-CONFLICT]: 不能按值复制含 `&mut` 的聚合（`cap.arr[…].inner`）到实参/聚合字段：会得到两个独占别名"
+      }
+    },
+    "B9R34FN_closure_source_after_move_rej": {
+      "R32": {
+        "rc": 1,
+        "actual": "reject",
+        "first": "error[E-BORROW-CONFLICT]: 不能使用已移动的字段/聚合（`sa.w`）：含 `&mut` 引用；字段移出后源字段不可再用（否则与副本形成两个独占别名）"
+      },
+      "R34wip": {
+        "rc": 1,
+        "actual": "reject",
+        "first": "error[E-BORROW-CONFLICT]: 不能使用已移动的字段/聚合（`sa.w`）：含 `&mut` 引用；字段移出后源字段不可再用（否则与副本形成两个独占别名）"
+      }
+    },
+    "B9R34FN_closure_target_after_move_ok": {
+      "R32": {
+        "rc": 0,
+        "actual": "allow",
+        "first": "warning[W-UNUSED-VARIABLE]: 局部变量 `r13` 声明了但没被读取"
+      },
+      "R34wip": {
+        "rc": 0,
+        "actual": "allow",
+        "first": "warning[W-UNUSED-VARIABLE]: 局部变量 `r13` 声明了但没被读取"
+      }
+    },
+    "B9R34FN_closure_target_and_source_rej": {
+      "R32": {
+        "rc": 1,
+        "actual": "reject",
+        "first": "error[E-BORROW-CONFLICT]: 不能使用已移动的字段/聚合（`sa.w`）：含 `&mut` 引用；字段移出后源字段不可再用（否则与副本形成两个独占别名）"
+      },
+      "R34wip": {
+        "rc": 1,
+        "actual": "reject",
+        "first": "error[E-BORROW-CONFLICT]: 不能使用已移动的字段/聚合（`sa.w`）：含 `&mut` 引用；字段移出后源字段不可再用（否则与副本形成两个独占别名）"
+      }
+    },
+    "B9R34FN_closure_tuple": {
+      "R32": {
+        "rc": 0,
+        "actual": "allow",
+        "first": "warning[W-UNUSED-VARIABLE]: 局部变量 `r13` 声明了但没被读取"
+      },
+      "R34wip": {
+        "rc": 1,
+        "actual": "reject",
+        "first": "error[E-BORROW-CONFLICT]: 不能按值复制含 `&mut` 的聚合（`cap.arr[…].inner`）到实参/聚合字段：会得到两个独占别名"
+      }
+    },
+    "B9R34FN_nested_closure": {
+      "R32": {
+        "rc": 0,
+        "actual": "allow",
+        "first": "warning[W-UNUSED-VARIABLE]: 局部变量 `r13` 声明了但没被读取"
+      },
+      "R34wip": {
+        "rc": 1,
+        "actual": "reject",
+        "first": "error[E-BORROW-CONFLICT]: 不能按值复制含 `&mut` 的聚合（`cap.arr[…]`）到实参/聚合字段：会得到两个独占别名"
+      }
+    },
+    "B9R34FN_outside_elem_arg_rej": {
+      "R32": {
+        "rc": 1,
+        "actual": "reject",
+        "first": "error[E-BORROW-CONFLICT]: 不能按值复制含 `&mut` 的聚合（`sa.arr[…].inner`）到实参/聚合字段：会得到两个独占别名"
+      },
+      "R34wip": {
+        "rc": 1,
+        "actual": "reject",
+        "first": "error[E-BORROW-CONFLICT]: 不能按值复制含 `&mut` 的聚合（`sa.arr[…].inner`）到实参/聚合字段：会得到两个独占别名"
+      }
+    },
+    "B9R34FN_vec_get_index_read_ok": {
+      "R32": {
+        "rc": 0,
+        "actual": "allow",
+        "first": "warning[W-UNUSED-VARIABLE]: 局部变量 `r13` 声明了但没被读取"
+      },
+      "R34wip": {
+        "rc": 0,
+        "actual": "allow",
+        "first": "warning[W-UNUSED-VARIABLE]: 局部变量 `r13` 声明了但没被读取"
+      }
+    }
+  },
+  "findings": {
+    "fn_on_r32": {
+      "total": 10,
+      "allow": 10,
+      "reject": 0,
+      "note": "10/10 FN cases allow on R32; bind_wn (not in FN list) already reject"
+    },
+    "fn_on_r34wip": {
+      "total": 10,
+      "allow": 0,
+      "reject": 10
+    },
+    "keeps_on_r34wip": "keeps_allow all allow; keeps_reject all reject; bind_wn reject both; Rust 20=16 reject+4 allow (10 FN E0507, outside E0508, source E0382, bind_w2 E0507, capture E0506, target+source E0382)"
+  }
+}

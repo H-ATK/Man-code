@@ -1,0 +1,122 @@
+[
+  {
+    "name": "B9R34FN_closure_ret_take_wn",
+    "round": "B9R34FN",
+    "kind": "fn_fix",
+    "role": "FN: closure body return take_wn(sa.arr[0].inner); R32 allow (FN) -> expect reject; Rust E0507"
+  },
+  {
+    "name": "B9R34FN_closure_ret_take_w2",
+    "round": "B9R34FN",
+    "kind": "fn_fix",
+    "role": "FN: closure body return take_w2(sa.arr[0]); Rust E0507"
+  },
+  {
+    "name": "B9R34FN_closure_local_take_wn",
+    "round": "B9R34FN",
+    "kind": "fn_fix",
+    "role": "FN: closure body let z = take_wn(sa.arr[0].inner); Rust E0507"
+  },
+  {
+    "name": "B9R34FN_closure_if",
+    "round": "B9R34FN",
+    "kind": "fn_fix",
+    "role": "FN: closure body if take_wn(sa.arr[0].inner) > 0; Rust E0507"
+  },
+  {
+    "name": "B9R34FN_closure_format",
+    "round": "B9R34FN",
+    "kind": "fn_fix",
+    "role": "FN: closure body print(\"@{take_wn(sa.arr[0].inner)}\"); Rust E0507"
+  },
+  {
+    "name": "B9R34FN_closure_o2",
+    "round": "B9R34FN",
+    "kind": "fn_fix",
+    "role": "FN: closure body take_o2(O2125(sa.arr[0])); Rust E0507"
+  },
+  {
+    "name": "B9R34FN_closure_tuple",
+    "round": "B9R34FN",
+    "kind": "fn_fix",
+    "role": "FN: closure body let t=(sa.arr[0].inner,1); Rust E0507"
+  },
+  {
+    "name": "B9R34FN_closure_la",
+    "round": "B9R34FN",
+    "kind": "fn_fix",
+    "role": "FN: closure body take_w2(la[0]) local array; Rust E0507"
+  },
+  {
+    "name": "B9R34FN_closure_after_move",
+    "round": "B9R34FN",
+    "kind": "fn_fix",
+    "role": "FN: sa.arr[0]=sa.w then closure take_w2(sa.arr[0]); Rust E0507"
+  },
+  {
+    "name": "B9R34FN_closure_bind_wn",
+    "round": "B9R34FN",
+    "kind": "fn_fix",
+    "role": "FN?: closure body let h: Wn = sa.arr[0].inner; Rust E0507"
+  },
+  {
+    "name": "B9R34FN_nested_closure",
+    "round": "B9R34FN",
+    "kind": "fn_fix",
+    "role": "FN: nested closure take_w2(sa.arr[0]); Rust E0507"
+  },
+  {
+    "name": "B9R34FN_closure_normal_read_ok",
+    "round": "B9R34FN",
+    "kind": "allow",
+    "role": "closure normal read sa.arr[0].inner.r.a; Rust allow"
+  },
+  {
+    "name": "B9R34FN_closure_target_after_move_ok",
+    "round": "B9R34FN",
+    "kind": "allow",
+    "role": "R31/R32: after move closure reads target; Rust allow"
+  },
+  {
+    "name": "B9R34FN_closure_format_after_move_ok",
+    "round": "B9R34FN",
+    "kind": "allow",
+    "role": "R31/R32: after move closure format target; Rust allow"
+  },
+  {
+    "name": "B9R34FN_outside_elem_arg_rej",
+    "round": "B9R34FN",
+    "kind": "reject_kept",
+    "role": "outside closure take_wn(sa.arr[0].inner) correctly rejected; Rust E0507"
+  },
+  {
+    "name": "B9R34FN_closure_source_after_move_rej",
+    "round": "B9R34FN",
+    "kind": "reject_kept",
+    "role": "after move closure reads source sa.w; R31/R32 reject; Rust E0382"
+  },
+  {
+    "name": "B9R34FN_closure_bind_w2_after_move_rej",
+    "round": "B9R34FN",
+    "kind": "reject_kept",
+    "role": "sa.arr[0]=sa.w then closure let x: W2=sa.arr[0]; R31/R32 reject; Rust E0507"
+  },
+  {
+    "name": "B9R34FN_closure_capture_then_move_rej",
+    "round": "B9R34FN",
+    "kind": "reject_kept",
+    "role": "closure capture target then move; R31/R32 reject; Rust E0506"
+  },
+  {
+    "name": "B9R34FN_vec_get_index_read_ok",
+    "round": "B9R34FN",
+    "kind": "allow",
+    "role": "R30/R31/R32 vec_get Index read keep; Rust allow"
+  },
+  {
+    "name": "B9R34FN_closure_target_and_source_rej",
+    "round": "B9R34FN",
+    "kind": "reject_kept",
+    "role": "after move closure reads target+source; R31/R32 reject; Rust E0382"
+  }
+]
