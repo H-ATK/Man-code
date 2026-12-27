@@ -1,6 +1,6 @@
 {
   "stage": "**工作中（D325；goal active/armed；B9 R1–R40；P36 三波：P36a=R31–R32；P36b=R33–R36；P36c=R37–R40）**；**B9 34/40（R1–R34 收口；R21–R30 clean；R31 clean（D322；verify `50571964`）；R32 收口（**CI 账单阻塞 D321 未 clean**）；R33 矩阵/HashMap N/A；R34 收口 `5319ccc9`（D325 FN 修复：闭包体元素来源；C23 FN-DIFF 待 Lead）；borrow 164；P36a 阻塞；P36b=R33–R36（R35 WIP；波次门/CI 待 R36）；CI 仍受 D321 账单阻塞）**；**IR-83 [P0] OPEN（v56：83/OPEN 8；P0 4：IR-01/02/03/83；P2 4；closed 67；P0 45/41）**；**Gate-L NOT_PASSED；Gate-E 被 L 阻塞；Gate-S 被 E 阻塞；1.0 未完成**；**GitHub H-ATK：11 非 fork 私有（含 Man-code；D302/D303）+ 2 公开；Gitee：`man-lang` 私有、`dsh-usage` 公开（6 releases/11 assets）；PAT 已撤销**；**状态文件已瘦身（D293）；新节奏见 process**；无发布/P0 不 waiver/L2。",
-  "updated_at": "2026-12-27T16:20:00+08:00",
+  "updated_at": "2026-12-27T16:35:00+08:00",
   "tests": 1896,
   "commit": "5319ccc9",
   "release_status": "NO_RELEASED_VERSION；Gate-L NOT_PASSED；1.0 未完成；发布仅用户决定",
@@ -50,7 +50,7 @@
       "open": 4
     },
     "ir83": "OPEN [P0]：含 &mut 嵌套聚合复制/移动别名族；R21–R34 保守收口；R29 只读链；R30 Index 读；R31 闭包 env 精确捕获；R32 捕获路径重叠；R33 矩阵/HashMap N/A；R34 D325 闭包体元素来源 FN 修复；仍 FP/GAP（接受并冻结→R41+）：共享读同字段/嵌套闭包/FnMut/间接 env、&mut 字段移出、vec_get 可变/写、vec_extend 残余、return-ref 生命周期；C23 FN-DIFF 待 Lead；不新开 IR、不关闭",
-    "note": "v56（D329）：83 findings；CLOSED 66/CWL 1/FIXED 4/PARTIAL 4/OPEN 8；P0 4；closed 67；P0 45/41；IR-83 OPEN；D325 FN 已修（R34，verify 确认）；C23=Rust 保守差异（非 FN/P0，接受）；B9 34/40 收口、31/40 clean；R35 WIP；CI 账单；不预判 v57"
+    "note": "v56（D330）：83 findings；CLOSED 66/CWL 1/FIXED 4/PARTIAL 4/OPEN 8；P0 4；closed 67；P0 45/41；IR-83 OPEN；D325 FN 已修（R34；verify+independent 16/16；R34 起 FN=0 待 P36b verify）；C12/多 cap 更正为对齐；C23 接受差异；B9 34/40 收口、31/40 clean；R35 WIP；CI 账单；不预判 v57"
   },
   "c4": {
     "status": "frozen / DEFERRED / not acceptable / not rebuilt",
@@ -71,7 +71,7 @@
     "status": "frozen"
   },
   "tasks": {
-    "mainline": "B9 34/40 收口；R34 D325 FN 修/verify 确认；C23 接受差异；R35 WIP；P36b R33–R36；P36a 待 CI；CI 账单；不伪造 clean",
+    "mainline": "B9 34/40 收口；R34 FN 已修；R35 WIP（check.rs）；P36b R33–R36；P36a 待 CI；CI 账单；不伪造 clean",
     "p35_independent": "task-106 COMPLETE: P35 final e5dcab73 accepted; P36 task-110 active (R31–R40; R31 WIP)",
     "p35_verify": "task-107: verify R21–R30 10/10 complete; P36 task-111 active (R31–R40; R31 WIP)",
     "docs_task105": "completed（4338af84；R20/P34 批次；D288）",
@@ -83,8 +83,8 @@
       "task-105"
     ],
     "docs_task109": "completed/accepted (f17cad11; 3 files docs-only; R27–R30/P35 final/verify; no R31+; D319)",
-    "p36_independent": "task-110; R34 FN 修 verify 确认；C23 独立复核；R35 WIP；P36b 波次待 R36；P36a 待 CI；不自行关 IR",
-    "p36_verify": "task-111; R34 FN verify b365ac13；C23 复核；P36b 波次待 R36；R32 未 clean/P36a 阻塞；CI 账单；不代签",
+    "p36_independent": "task-110; 2C 32cf8fa2；R34 FN 16/16 零回归；C23 确认；C12/多 cap 更正；P36b 波次待 R36；R35 WIP；不自行关 IR",
+    "p36_verify": "task-111; R34 FN 已核；C23/C12 更正；P36b 波次待 R36；R32 未 clean/P36a 阻塞；CI 账单；不代签",
     "p36_docs": "task-112; 等 B9 40/40+P36 终稿；当前 CI 账单阻塞；不写 R41+",
     "docs_task112": "pending/in_progress: P36 R31–R40/P36 终稿; wait verify/clean; 减小批次; no R41+"
   },
@@ -166,10 +166,11 @@
       "outside_closure": "correctly rejected (R21 1/E-BORROW-CONFLICT)",
       "matrix_correction": "FN none confirmed through R32 -> FN=1 family",
       "fix_deadline": "R34-R36 (P36b); R34 currently borrow_soundness tests only, check.rs not changed",
-      "rules": "must fix; no clean before fix+CI; IR-83 OPEN; no new IR; P0 no waiver; accepted FP freeze excludes FN"
+      "rules": "must fix; no clean before fix+CI; IR-83 OPEN; no new IR; P0 no waiver; accepted FP freeze excludes FN",
+      "status": "FIXED R34 5319ccc9; verify b365ac13 + independent 16/16; FN=0 from R34 (pending P36b verify); IR-83 OPEN"
     },
     "r30_r33": "R30–R33 收口：R30 2a3996de/回填 2b6f35ea（clean D316；verify ba776101）；R31 4bd0e45c/回填 5e65507f（clean D322；verify 50571964；CI 4/4）；R32 e22917c6/回填 16d47e11（门 853.4s/1894 PASS；CI 账单阻塞 D321 未 clean）；R33 bf79a639/回填 2750cf3c（P36 矩阵 69→88 行 + H33 HashMap N/A；无代码）",
-    "r35": "WIP (not closed); P36b R33–R36; R36 wave gate/CI pending",
+    "r35": "WIP (check.rs modified); not closed; R36 wave gate/CI pending; CI billing",
     "c23": {
       "status": "accepted as Rust-conservative divergence; non-P0; runtime-safe; no fix",
       "decision": "D329",
@@ -406,19 +407,17 @@
     "no_rewrite": true,
     "budget_note": "3 waves instead of per-round gates; stop polishing low-value FP; balance prioritized",
     "status": "P36a blocked by R32 CI; P36b R33–R36 offline (R33 no code; R34 D325 FN fixed+verified/C23 accepted; R35 WIP); P36c pending; CI billing; no clean before wave gate+CI",
-    "matrix": "2A 6f867300 accepted; D325 correction: FN=1 family (closure body element-source copy/move; pre-existing R24-R32); remaining must-fix: same + HashMap field sources (N/A due i64,i64 only), VecExtend/VecGet residual, some Rvalue, complex/loop reinit, closure indirect/multi-cap, &mut field move evaluation",
+    "matrix": "2A 6f867300; 2B 434974e9; 2C 32cf8fa2 accepted; D325 FN fixed R34 (verify+independent 16/16); FN=0 from R34 (pending P36b verify); C12/multi-cap corrected to aligned (not FP); C23/C23b Rust-conservative divergence accepted",
     "accepted_fp_frozen": [
-      "closure shared read captured path",
-      "nested closures",
-      "FnMut env write",
-      "move &mut field",
-      "indirect closure",
-      "root &mut write",
-      "vec_extend(v1,v2) value copy",
-      "vec_extend Vec<i64> elements",
-      "vec_get mutable bump/&mut *vec_get",
-      "vec_get write (E-NOT-A-PLACE FP-STRUCT)",
-      "complex/loop reinit"
+      "A13 shared read captured path",
+      "A14 nested closure",
+      "A15 FnMut",
+      "A16/D10 direct &mut field move",
+      "A17 indirect env (narrowed)",
+      "A18 root &mut write",
+      "B6/B7 vec_extend",
+      "B13/B14 vec_get mutable/write",
+      "remaining complex/loop reinit (not exhausted)"
     ],
     "matrix2a": "6f867300 accepted; H33 HashMap i64,i64 only; B18/B19 N/A (aggregate values E-UNSUPPORTED); FN 0; remaining must-fix: VecExtend/VecGet residual, some Rvalue, complex/loop reinit, closure indirect/multi-cap, &mut field move evaluation; GAP return-ref; frozen FP per D322"
   },
@@ -492,5 +491,27 @@
   "d326": "Editor initial scope: EMB/DRV/LIB only; ISO/APP deferred; language Gate-L all unchanged; function locator bar spec recorded (not implemented; 3 questions pending); no editor code now",
   "d327": "Matrix 2B 434974e9 accepted: FN §9.1 closure-body element source must fix R34-R36; C12 etc FP frozen; R34 WIP check.rs; R32/P36a blocked; CI billing; IR-83 OPEN; v56",
   "d328": "Function locator bar: left-click block -> code scrolls to fn name; navigation only; defaults top-align/no cursor/no edit; 3 questions pending (alignment, cursor/highlight, tooltip on click); design only, no editor code; D326 scope unchanged",
-  "d329": "D325 FN fix R34 5319ccc9/backfill 9ef46b62 verified b365ac13 (R32 10/10 allow; R34 10/10 reject; Rust 20=16+4); C23 Lead judgment: Rust-conservative divergence, non-P0, runtime-safe, accept/document (not Man FN); R34 34/40 closed not clean; R35 WIP; P36a blocked; CI billing; IR-83 OPEN; v56"
+  "d329": "D325 FN fix R34 5319ccc9/backfill 9ef46b62 verified b365ac13 (R32 10/10 allow; R34 10/10 reject; Rust 20=16+4); C23 Lead judgment: Rust-conservative divergence, non-P0, runtime-safe, accept/document (not Man FN); R34 34/40 closed not clean; R35 WIP; P36a blocked; CI billing; IR-83 OPEN; v56",
+  "matrix2c": {
+    "commit": "32cf8fa2",
+    "r34_fn": "independent 16/16 R32=0->R34=1; zero regression; R34 FN=0 pending P36b verify",
+    "corrections": [
+      "C12 loop/while reinit = aligned (Rust E0499/Man reject), not FP -> remove from frozen",
+      "multi-cap clean move = aligned (both allow), not FP -> remove from frozen (2B probe base w2 moved)"
+    ],
+    "frozen_fp_remaining": [
+      "A13 shared read captured path",
+      "A14 nested closure",
+      "A15 FnMut",
+      "A16/D10 direct &mut field move",
+      "A17 indirect env (narrowed)",
+      "A18 root &mut write",
+      "B6/B7",
+      "B13/B14",
+      "remaining complex/loop reinit (not exhausted)"
+    ],
+    "c23": "C23/C23b Rust-conservative divergence (E0499; Man allow; no real alias/runtime issue; non-Man-FN/P0; accept/document, no fix; independent confirmed)",
+    "r34": "34/40 closed; not clean (P36b wave gate/CI at R36); borrow 164/tests 1896"
+  },
+  "d330": "Matrix 2C 32cf8fa2 accepted: R34 FN independent 16/16 zero regression; FN=0 from R34 (pending P36b verify); C12 loop reinit and multi-cap move corrected to aligned (not FP); frozen FP list updated; C23/C23b Rust-conservative divergence accepted; R35 WIP; R34 not clean; CI billing; IR-83 OPEN; v56"
 }
