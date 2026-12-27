@@ -159,6 +159,14 @@
 - **回归**：`crates/lanc/tests/const_array_len.rs`（17 负例）、`crates/lanc/tests/const_len_expr.rs`（表达式正例 + 22 负例）、`l-types` 单测、`const_eval_ops.rs`/`const_eval_float_cast.rs`（共享语义）、`grammar_contract`（G-S-27..30）。
 - **证据**：`docs/l9.5/gl-11a-const-array-len-2026-12-19.md`、`docs/l9.5/gl-11a-const-len-expr-2026-12-19.md`、21 §253/§254。
 
+## P-325（B11-R5，GAP-25/GL-11j 批 12：GL-04a drop 收窄 13 形状 × 4 O 级运行值；miscompile 23/23；矩阵 125 行不变）
+- **新测试** `miscompile_probes::b11_r5_gl04a_drop_opt_levels`：R70/R71/R72 的 13 个归档允许形状在 `-O0/-O2/-O3/-Os` 运行值（stderr 空）：b11r2 T1=1/T2=2/T3=3/T4=0；b11r3 Q5=2/S1=3/S2=4/S3=5/S6=5/Q1=1；b11r4 D1=1/D2=2/D3=4（防错值/漏析构/重复析构被优化级掩盖）。
+- **计数**：`miscompile_probes` 22→**23/23**；总测试 1929→**1930**；borrow 179 不变；R-12 11/11（sha `F06F183293A64A27`）；示例 19 正确；clippy 0；evidence OK（129/1934/6/1928/1930）。
+- **矩阵**：125 行不变（CLOSED 91 / FIXED 23 / FP 2 / FP-STRUCT 1 / N/A 2 / UNVERIFIED 1 / GAP-03 2 / FN-DIFF 3）；`summary.r73`；探针复用 b11r2–b11r4。
+- **CI 回填**：R1–R19、R21 4/4；R20 docs-only [skip ci]；R22–R27 4/4 success；**R28 4/4；B11-R1 4/4；B11-R2 4/4**；B11-R3 `5b44e3d4`、B11-R4 `b580d0c9` in_progress；B11-R5 待；`241cd7dd`（非主线）failure 如实；全量门未跑（锁 busy）。
+- **状态**：**B10 停在 28/40（保留、不混入）**；**B11 5/40**；非 B9；B9 clean 36/40（D355）不变；IR-83 [P0] OPEN；GL-07 CLOSED（F1 限定；Gate-L 仍 NOT_PASSED）；无发布；P0 不 waiver；L2；1.0 未完成；不预判 v57。
+- **位置/证据**：`crates/lanc/tests/miscompile_probes.rs`；`docs/l9.5/b11-r5-gl04a-drop-opt-levels-2026-12-27.md`、`p36-rust-diff-probes/b11r2..b11r4/`、B11 台账、P-325、21 §560。
+
 ## P-324（B11-R4，GL-04a 收窄（R72；FP 收窄；非新 IR/P0 族）：Box 解引用移动 `drop(*b)` → 允（= drop(Box)）；A64=FIXED；矩阵 125 行）
 - **旧（R46–B11-R3）**：`drop(*b)`（`b: Box<T>`；Rust DerefMove 允）保守拒 E-DROP-REF（b11r3 Q2 记「保守→后续」）。
 - **修（2 处）**：① `crates/l-hir/src/check.rs::is_drop_place` 允许 `Unary Deref` 且被解引用表达式类型 `Box(_)` 且为合法 drop place（`&mut`/`&Box` 解引用仍拒，E0507）；② `crates/l-mir/src/lower.rs` Drop 降级把 `*Box` 归约到 Box 本身（`drop(*b)` ≡ `drop(b)`：释放 Box 分配 + 析构内部值 + 标记已移动；直接 `b.*` 只会析构内部→泄漏/重复析构）。

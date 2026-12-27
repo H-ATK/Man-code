@@ -1336,3 +1336,49 @@ fn b11_r1_never_control_flow_batch11() {
         cases.len()
     );
 }
+
+// ---------------------------------------------------------------- B11-R5（GAP-25/GL-11j 批 12）：GL-04a drop 收窄形状（R70/R71/R72）全 O 级运行值
+/// B11-R5（P73/B11 第五轮；**GAP-25/GL-11j 编译器正确性——错编译检测体系化（批 12；GL-04a drop 收窄 4 O 级）**）：
+/// R70（临时值/字段 drop）、R71（经 Box 字段 drop）、R72（`drop(*Box)`）的 13 个归档允许形状在
+/// `-O0/-O2/-O3/-Os` 的运行值（stderr 空）逐一锁定——防错值/漏析构/重复析构被优化级掩盖：
+/// - b11r2：T1 `drop(P(..).s)`→1；T2 `drop(O(..).p.s)`→2；T3 `drop(P(..))`→3；T4 `drop(string_from(..))`→0；
+/// - b11r3：Q5 `drop(p.b.s); p.k`→2；S1 `drop(b.s); b.k`→3；S2 `drop(box_new(P(..)).s)`→4；
+///   S3 `drop(p.b.s); p.b.k + p.k`→5；S6 `drop(o.p.b.s); o.p.k + o.p.b.k`→5；Q1 tuple field →1；
+/// - b11r4：D1 `drop(*b)`→1；D2 `drop(*p.b); p.k`→2；D3 `drop(*box_new(Q(..)))`→4。
+///
+/// 不写成已验证/通用安全；不新开 IR/P0 族；IR-83 保持 OPEN；B11 非 B10/B9；不预判 v57。
+#[test]
+fn b11_r5_gl04a_drop_opt_levels() {
+    let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../../docs/l9.5/p36-rust-diff-probes");
+    let cases: &[(&str, i32)] = &[
+        ("b11r2/T1_drop_temp_field.man", 1),
+        ("b11r2/T2_drop_temp_nested_field.man", 2),
+        ("b11r2/T3_drop_temp_whole.man", 3),
+        ("b11r2/T4_drop_temp_string.man", 0),
+        ("b11r3/Q5_box_field_drop.man", 2),
+        ("b11r3/S1_local_box_field_drop.man", 3),
+        ("b11r3/S2_temp_box_field_drop.man", 4),
+        ("b11r3/S3_box_field_sibling_read.man", 5),
+        ("b11r3/S6_nested_boxfield.man", 5),
+        ("b11r3/Q1_tuple_field_drop.man", 1),
+        ("b11r4/D1_drop_box_deref_local.man", 1),
+        ("b11r4/D2_drop_box_deref_field.man", 2),
+        ("b11r4/D3_drop_box_deref_temp.man", 4),
+    ];
+    for (rel, want) in cases {
+        let path = root.join(rel);
+        assert!(path.is_file(), "归档探针缺失：{}", path.display());
+        for opt in ["-O0", "-O2", "-O3", "-Os"] {
+            assert_eq!(
+                run_exit(&path, opt),
+                Some(*want),
+                "{rel} {opt}：GL-04a drop 收窄形状运行值应恒为 {want}（错编译检测）"
+            );
+        }
+    }
+    println!(
+        "B11_BATCH12_GL04A_DROP_OPT_PROBES cases={} opt_levels=4",
+        cases.len()
+    );
+}
