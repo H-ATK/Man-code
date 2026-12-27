@@ -45,3 +45,11 @@
 
 - **verify R22**：`9b5dc63a`——29 探针×R21/R22=**58/58**；Rust **29=20 拒+9 允**；11 收口/更正（裸局部 W2/Wn 移出后源再用、`O113(w2)`/元组、读写已移动字段、二次移出、`sa.w=w2`、`sa.arr[0]=w2`、`sa.w.inner=w`、`a=b` 后源再用；**P35b 更正核实：残留②实际已修**）；残留①③ 4 例（`sa.w=sa.arr[0]`、`sa.arr[0]=sa.arr[1]`、`o.w=sa.arr[0].inner`、`a[0]=sa.arr[0].inner`；Rust E0508）；P35b 新 FN A 3 例（调用实参移动未跟踪；E0382）、B 2 例（if/while 重初始化清 moved 过宽；E0382）；路径 FP + R21 4 FP；回归 R21 3 diff 预期、R20..R1/B8/B7 0 diff；R-12 11/11；borrow 152/152。
 - **R22 clean（Lead D286）**：门 850.7s/1884；CI `52032601148` success 4/4 attempt1；回填 `9bc74c9f`；P35b `ebe12520`/2A `f771757f`；verify R22 `9b5dc63a` 齐；**IR-83 保持 OPEN、不新开 IR**；R22+ 残留（①③ + A/B + 路径敏感/分支 join）→R23+；v56 不变；不预判 v57。
+
+## R23 收口（23/40）与 P35c 追加（D287）：残留 5/5 + A/B 收口；新残留 C；FP 具体化；IR-83 保持 OPEN
+
+- **R23 收口**：`650a1863`→门尝试1 失败（`sort_heap` 误伤）→`622dd121` 修→**门尝试2 通过（905.1s/1885/0/6/146；QEMU 8/8）**；CI 尝试1 `52035541707` 失败（linux-full+windows-latest `sort_heap`）→`52037024022` success 4/4；回填 `6c0454e1`；AGENTS fix `7766f340`；borrow **153**；测试 **1885**；R-12 11/11；R23 gate 13=5 允+8 拒；R22 10/R21 13/R20 19/R19 12 0 diff；**R23 未 clean**（P35c 报告/verify R23 待）。
+- **R23 已修**：①③ 元素来源→字段/元素目标（5 例） + P35b A 调用实参移动（3 例；E0382） + P35b B if/while 重初始化（3 例；E0382）；合法调用移动/入口重初始化/合法移动保持；`sort_heap --check` 0；`real_bench` 定向通过；`b9r23_vec_i64_index_allowed` 允许。
+- **新残留 C（P35c；IR-83 同族；→R24+）**：**元素目标 ← 字段来源（同局部源再用）**：`sa.arr[0] = sa.w; …; sa.w.inner.r.bump(1)` → R22/R23 仍允；Rust **E0382**（R23 ① 仅拒 Index 来源→投影目标；字段来源→元素目标未覆盖；源不用 `sa.arr[0]=sa.w` 允；`sa.arr[0]=sa.w.inner`、跨局部 `sa.arr[0]=sb.w` 已拒）；**“残留 5/5”更正为 6/6（含 C）**。
+- **FP（→R24+）**：入口块外重初始化 `if/else`、`if` 后、`loop {…break}`、`{…}` 后 `w2…` R23 拒/Rust 允；分支移出/else 用（含 call 移动）R23 拒/Rust 允；R21 4 FP 保持；既存小 FP `return t.0`、`fn f(w: W2) W2 { return w }` 被拒（Rust 允）。
+- **处置（D287）**：C 归 IR-83；**IR-83 保持 OPEN [P0]；不新开 IR；不关闭**；R24+ 覆盖 C + 入口块重初始化/路径敏感 + 容器 API 移动 + FP；v56 不变；不预判 v57。

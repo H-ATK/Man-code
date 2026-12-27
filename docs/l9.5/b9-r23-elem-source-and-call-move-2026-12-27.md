@@ -56,3 +56,10 @@
 - **R23 性质**：IR-83 残留 5/5 + P35b A/B 收口（保守方向）；**IR-83 保持 OPEN（未关闭；Lead/verify 决定关闭）**；分支/循环路径不敏感 FP 与 R21 4 FP 保持 → R24+；容器 API 移动未跟踪（R24+）；不自行关闭 IR、不新开 IR、不宣称 v57；不重开 verify/P34；不代签；**更正 R22 报告残留②**（P35b 实测 R22 已收口字段/元素目标裸局部源）。
 - R7–R22 全部保持；`borrow_soundness` 153/153；`checks` 406；R-12 11/11；示例 19 正确；clippy 通过；evidence OK（B2 153/checks 406）。
 - IR-78/IR-79/IR-80/IR-81/IR-82 保持 CLOSED_BY_REVIEW（不重开）；S7 保持允；R25–R29 保持；GAP-03 余项仍 OPEN；**GAP-03/GL-11c/GAP-07/25 仍 OPEN**；**Gate-L NOT PASSED；1.0 未完成**；候选树不含 B9；无发布；P0 不 waiver；L2；**B9-R23 未 clean/未独立复核**（尝试2 `622dd121` 门 905.1s/1885/CI `52037024022` success/回填）；**IR-83 保持 OPEN（D282/D286；未关闭）**；**P35=B9 R21–R30（R21/R22 完成/clean；R23 完成；R24–R30 待；P35 复核/终稿待）**；**B9-R24–R40 待**。
+
+## Lead correction（D287；P35c/R23 复核）
+
+- **残留“5/5”应补 C → 6/6**：P35c 发现新残留 **C. 元素目标 ← 字段来源（同局部源再用）**：`sa.arr[0] = sa.w; …; sa.w.inner.r.bump(1)` → R22/R23 仍允；Rust **E0382**；R23 ① 只拒 Index 来源→投影目标，字段来源→元素目标未覆盖。源不用 `sa.arr[0]=sa.w` R22/R23 允（Rust 允）；`sa.arr[0]=sa.w.inner`、跨局部 `sa.arr[0]=sb.w` 已拒（不对称）。**C→R24+；IR-83 保持 OPEN、不新开 IR**。
+- **R23 已修**：①③ 元素来源→字段/元素目标（5 例 R22 0→R23 1）；P35b A 调用实参移动（3 例 0→1；E0382）；P35b B if/while 重初始化（3 例 0→1；E0382）；`sort_heap --check` 0；`real_bench` 定向通过；`b9r23_vec_i64_index_allowed` 允许。
+- **FP（→R24+）**：入口块外重初始化 `if/else`、`if` 后、`loop {…break}`、`{…}` 后 `w2…` R23 拒/Rust 允；分支移出/else 用（含 call 移动）R23 拒/Rust 允；R21 4 FP 保持；既存小 FP `return t.0`、`fn f(w: W2) W2 { return w }` 被拒（Rust 允）。
+- **R23 未 clean**（P35c 报告/verify R23 待）；R24+ 覆盖 C + 入口块重初始化/路径敏感 + 容器 API 移动 + FP；v56 不变。
