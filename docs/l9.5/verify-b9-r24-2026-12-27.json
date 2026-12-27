@@ -1,0 +1,141 @@
+{
+  "schema": "man-verify-b9-r24-p35/v1",
+  "at": "2026-12-27T10:08:28+0800",
+  "task": "task-107 (verify-release; P35 B9 R21-R30; R24 unit; P35d pending; R25 WIP)",
+  "status": "B9-R24 independently verified (7948b14d/backfill 425bf856; gate 871.4s/1886 PASS attempt1; CI 52039860571 success 4/4 attempt1): IR-83 [P0] OPEN residual C closed (element target <- field source, source reuse; E0382) and CFG path-sensitive may-moved (FP narrowed); 5 C fixes R23 allow->R24 reject; 6 CFG FP narrowed R23 reject->R24 allow; 6 keeps reject; 9 keeps allow + 1 residual container-API FN; Rust 29=11 reject+18 allow; probes 58/58; regressions R23 28: 5 diffs expected, R22 29: 1 diff expected, R21..R1/B8/B7 0 diff; R-12 11/11; borrow 154/154 (64.29s); real_bench independent rerun 1 passed 16.33s; IR-83 OPEN; still FP/container API -> R25+; R24 not clean; R25 WIP untouched; no v57; no signoff/close",
+  "baseline": {
+    "B9_R23": {
+      "commit": "622dd121",
+      "build": "C:/tmp/b9-R23-target/debug/lanc.exe",
+      "sha256": "239cb1365ca0d3b62c24a0ad04cda08aeb0a9546a0d38dbafd5acdfca6542c41"
+    },
+    "B9_R24": {
+      "commit": "7948b14d",
+      "build": "C:/tmp/b9-R24-target/debug/lanc.exe",
+      "sha256": "2da5baa2d32337c266c28a415b01788cd0ed51bfcd38547bd076748e5169fe58"
+    }
+  },
+  "probes": {
+    "count": 29,
+    "checks": "58/58 (B9R23/B9R24)",
+    "reject_fix_5": "C fixed (R23 allow -> R24 reject; Rust E0382): sa.arr[0]=sa.w; sa.w bumped; target use then sa.w reuse; read sa.w; o.w=sa.w then sa.w reuse",
+    "allow_fix_6": "CFG FP narrowed (R23 reject -> R24 allow; Rust allow): branch exclusive then-move; both-branch reinit; join reinit; loop reinit; call-move exclusive; both-branch move",
+    "reject_kept_6": "still reject: single-branch reinit; while reinit; move in branch then join use; call move in branch then join use; else uses moved after then reinit; cross-local sa.arr[0]=sb.w + sb.w reuse (E-BORROW-CONFLICT vs Rust E0382)",
+    "allow_10": "C target use; C target+sibling; field target+sibling; legal call move; entry reinit; &mut Vec<i64> param index (sort_heap proxy); branch no move; branch move only; vec_push legal; residual: vec_push(vv,w2); w2 reuse (Rust E0382; R25+)",
+    "allow_fix_note": "branch_excl_else (if use / else move) is allow at both R23 and R24 (R23 linear scan allows; not counted as narrowed); dropped C_wn probe (ow.w=sa.w.inner) because R23 already rejects it via borrow conflict (not a clean C probe)",
+    "regression": "R23 28: 5 diffs expected (4 FP narrowed: path/both-branch/join/loop; + R23 residual C allow->reject); R22 29: 1 diff expected (path FP); R21 21 0; R20 19 0; R19 12 0; R18 13 0; R17 13 0; R16 13 0; R15 22 0; R14 24 0; R13 22 0; R12 20 0; R11 19 0; R10 22 0; R9 22 0; R8 19 0; R7 20 0; R6 24 0; R5 23 0; R4 19 0; R3 19 0; R2 16 0; R1 22 0; B8 171 0; B7 old55/54/66 0; R-12 11/11; borrow 154/154 (64.29s)"
+  },
+  "rust": {
+    "total": 29,
+    "reject": 11,
+    "allow": 18,
+    "note": "reject: 4 C E0382 + single-branch/while/join-use/call-join/else-use E0382 (5) + cross-local E0382 + vec push reuse E0382; allow: 6 CFG FP narrowed + 9 legal keeps + 2 R21 FP + branch_excl_else"
+  },
+  "ir83": {
+    "status": "OPEN [P0]",
+    "v56": {
+      "findings": 83,
+      "open": 8,
+      "open_p0": [
+        "IR-01",
+        "IR-02",
+        "IR-03",
+        "IR-83"
+      ],
+      "open_p2": [
+        "IR-28",
+        "IR-29",
+        "IR-35",
+        "IR-38"
+      ],
+      "closed": 67,
+      "p0_closed": "45/41"
+    },
+    "r24_closed": "C (element target <- field source, same/cross local, source reuse) + CFG path-sensitive may-moved (branch-exclusive, both-branch/join/loop reinit, call-move exclusive); FP narrowed",
+    "residual_verified": [
+      "container API: vec_push(vv,w2); w2 reuse (R24 allow; Rust E0382) -> R25+"
+    ],
+    "fp_verified": [
+      "R21 4 FP kept (sa.w.inner, t.0 tested)",
+      "return w / return t.0 structural E-BORROW-ESCAPE (not in matrix; R23 verified)",
+      "field path tracking linear/block-order approximation; complex paths -> R25+"
+    ],
+    "aligned_rejects": [
+      "cross-local sa.arr[0]=sb.w + sb.w reuse: R24 reject E-BORROW-CONFLICT vs Rust E0382 (not FN)",
+      "C Wn field-target variant (ow.w=sa.w.inner) already rejected at R23 via borrow conflict; not a clean C probe; dropped"
+    ]
+  },
+  "gate_ci_backfill_scope": {
+    "gate": "attempt1 PASS 09:44:54-09:59:29 (871.4s; 1886 passed/0 failed/6 ignored/146 lines; QEMU 8/8; TOTAL 34/0; QUALITY GATE PASSED; evidence OK; verify did not rerun)",
+    "ci": {
+      "run": 52039860571,
+      "head": "7948b14d",
+      "status": "completed/success",
+      "attempt": 1,
+      "only_ci": true,
+      "releases": 0
+    },
+    "backfill": {
+      "commit": "425bf856",
+      "files": 9,
+      "crates": 0,
+      "docs_only": true
+    },
+    "scope": "crates/l-borrow/src/check.rs +311/-18; crates/lanc/tests/borrow_soundness.rs +65/-0; fix 12 files",
+    "fix_other": "KNOWN_PITFALLS, b9-r23/b9-r24 docs, evidence-counts, b2/b9 ledgers, manifest, Gate清单, 设计17/21",
+    "verify_independent": "real_bench test rerun on R24 src: 1 passed, 0 failed, 4 filtered out, 16.33s; borrow 154/154 (64.29s); R-12 11/11; matrix 0 violations"
+  },
+  "notes": [
+    "R24 rewrites check_aggregate_move_uses with CFG path-sensitive may-moved dataflow (union at joins; reinit clears only on path; if/loop reinit; fixpoint) and adds field-path tracking (agg_place_key etc) for C (Use field chain -> projected target; later prefix use rejected)",
+    "CFG FP narrowed verified: branch-exclusive move/use, both-branch reinit, join reinit, loop reinit, call-move exclusive, both-branch move; single-branch/while/join use still reject; cross-local reuse aligned reject",
+    "R22/R23 probes: R23 5 diffs expected (4 FP narrowed + C), R22 1 diff (path FP); all older rounds/B8/B7 0 diff",
+    "R25 WIP observed (check.rs, borrow_soundness.rs; lock 08:26:52) — not touched, no R25 result",
+    "no v57; IR-83 not closed; R24 not clean; P35d pending; P35 final after R30"
+  ],
+  "v56": {
+    "findings": 83,
+    "open": 8,
+    "open_p0": [
+      "IR-01",
+      "IR-02",
+      "IR-03",
+      "IR-83"
+    ],
+    "open_p2": [
+      "IR-28",
+      "IR-29",
+      "IR-35",
+      "IR-38"
+    ],
+    "closed": 67,
+    "p0_closed": "45/41",
+    "b9": "24/40",
+    "b8_archived": "29/40",
+    "v57": "not predicted"
+  },
+  "verdict": {
+    "b9_r24": "PASS (C + CFG path sensitivity verified; FP narrowed; R21 FP/container API remain; regressions expected only; IR-83 OPEN)",
+    "p35": "R21-R24 verified (4/10); R25-R30 pending; P35d pending; R24 not clean; R25 WIP untouched; no v57; no signoff/close",
+    "signoff": false
+  },
+  "evidence": {
+    "docs": [
+      "docs/l9.5/verify-b9-r24-2026-12-27.{md,json}",
+      "verify-b9-r24-matrix-raw.json",
+      "verify-b9-r24-rust-results.json",
+      "verify-b9-r24-r12.json"
+    ],
+    "scripts": [
+      "scripts/verify-b9-r24-*",
+      "scripts/verify-b9-r24-cases/ (29)",
+      "scripts/verify-b9-r24-rust-cases/ (29)"
+    ],
+    "archive": "Man大文件/b9-r24-verify-2026-12-27/"
+  },
+  "limits": [
+    "B9-R24 only; IR-83 OPEN; container API + R21 FP + return FP + field-tracking approximation -> R25+; R25 WIP untouched; R24 not clean; P35d/P35 final pending; no gate rerun; no signoff/close; no v57"
+  ],
+  "pending": [
+    "P35d + verify R24 -> R24 clean; R25-R30; P35 final after R30; IR-83 OPEN (container API, R21 FP, return FP, complex paths -> R25+); v56 unchanged; C+4 frozen/C+5=A; GAP-35 OPEN; no release/P0 no waiver/L2"
+  ]
+}

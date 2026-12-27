@@ -1,0 +1,618 @@
+{
+  "schema": "man-verify-verify-b9-r24/v1",
+  "at": "2026-12-27T10:06:50+0800",
+  "tagA": "B9R23",
+  "tagB": "B9R24",
+  "builds": {
+    "B9R23": {
+      "path": "C:\\tmp\\b9-R23-target\\debug\\lanc.exe",
+      "sha256": "239cb1365ca0d3b62c24a0ad04cda08aeb0a9546a0d38dbafd5acdfca6542c41",
+      "bytes": 8581632
+    },
+    "B9R24": {
+      "path": "C:\\tmp\\b9-R24-target\\debug\\lanc.exe",
+      "sha256": "2da5baa2d32337c266c28a415b01788cd0ed51bfcd38547bd076748e5169fe58",
+      "bytes": 8613376
+    }
+  },
+  "cases": [
+    {
+      "name": "B9R24_C_same_local_reuse",
+      "round": "B9R24",
+      "kind": "reject_fix",
+      "role": "C fixed: sa.arr[0]=sa.w; sa.w reused; R23 allow -> R24 reject (Rust E0382)"
+    },
+    {
+      "name": "B9R24_C_target_then_reuse",
+      "round": "B9R24",
+      "kind": "reject_fix",
+      "role": "C fixed: sa.arr[0]=sa.w; target use then sa.w reuse; R23 allow -> R24 reject (Rust E0382)"
+    },
+    {
+      "name": "B9R24_C_read",
+      "round": "B9R24",
+      "kind": "reject_fix",
+      "role": "C fixed: sa.arr[0]=sa.w; read sa.w; R23 allow -> R24 reject (Rust E0382)"
+    },
+    {
+      "name": "B9R24_C_field_target_reuse",
+      "round": "B9R24",
+      "kind": "reject_fix",
+      "role": "C field target: o.w=sa.w; sa.w reused; R23 allow -> R24 reject (Rust E0382)"
+    },
+    {
+      "name": "B9R24_cfg_branch_excl_then",
+      "round": "B9R24",
+      "kind": "allow_fix",
+      "role": "CFG FP narrowed: if c { move w2 } else { use w2 }; R23 reject -> R24 allow; Rust allow"
+    },
+    {
+      "name": "B9R24_cfg_branch_excl_else",
+      "round": "B9R24",
+      "kind": "allow",
+      "role": "branch exclusive else-move: R23/R24 allow; Rust allow"
+    },
+    {
+      "name": "B9R24_cfg_both_reinit",
+      "round": "B9R24",
+      "kind": "allow_fix",
+      "role": "CFG FP narrowed: both branches reinit; R23 reject -> R24 allow; Rust allow"
+    },
+    {
+      "name": "B9R24_cfg_join_reinit",
+      "round": "B9R24",
+      "kind": "allow_fix",
+      "role": "CFG FP narrowed: join reinit; R23 reject -> R24 allow; Rust allow"
+    },
+    {
+      "name": "B9R24_cfg_loop_reinit",
+      "round": "B9R24",
+      "kind": "allow_fix",
+      "role": "CFG FP narrowed: loop { reinit; break } then use; R23 reject -> R24 allow; Rust allow"
+    },
+    {
+      "name": "B9R24_cfg_call_excl",
+      "round": "B9R24",
+      "kind": "allow_fix",
+      "role": "CFG FP narrowed: if c { take_w2(w2) } else { use w2 }; R23 reject -> R24 allow; Rust allow"
+    },
+    {
+      "name": "B9R24_cfg_both_move",
+      "round": "B9R24",
+      "kind": "allow_fix",
+      "role": "CFG FP narrowed: both exclusive branches move w2; R23 reject -> R24 allow; Rust allow"
+    },
+    {
+      "name": "B9R24_rej_single_branch_reinit",
+      "round": "B9R24",
+      "kind": "reject_kept",
+      "role": "still reject: only one branch reinit; R23/R24 reject; Rust E0382"
+    },
+    {
+      "name": "B9R24_rej_while_reinit",
+      "round": "B9R24",
+      "kind": "reject_kept",
+      "role": "still reject: while reinit; R23/R24 reject; Rust E0382"
+    },
+    {
+      "name": "B9R24_rej_move_branch_join",
+      "round": "B9R24",
+      "kind": "reject_kept",
+      "role": "still reject: move in branch then join use; R23/R24 reject; Rust E0382"
+    },
+    {
+      "name": "B9R24_rej_call_branch_join",
+      "round": "B9R24",
+      "kind": "reject_kept",
+      "role": "still reject: call move in branch then join use; R23/R24 reject; Rust E0382"
+    },
+    {
+      "name": "B9R24_rej_else_use_moved",
+      "round": "B9R24",
+      "kind": "reject_kept",
+      "role": "still reject: then reinit, else uses moved w2; R23/R24 reject; Rust E0382"
+    },
+    {
+      "name": "B9R24_rej_cross_local_reuse",
+      "round": "B9R24",
+      "kind": "reject_kept",
+      "role": "still reject: cross-local sa.arr[0]=sb.w; sb.w reuse; R23/R24 reject (E-BORROW-CONFLICT); Rust E0382"
+    },
+    {
+      "name": "B9R24_C_target_use",
+      "round": "B9R24",
+      "kind": "allow",
+      "role": "C target use allowed: sa.arr[0]=sa.w; sa.arr[0] used; Rust allow"
+    },
+    {
+      "name": "B9R24_C_target_sibling",
+      "round": "B9R24",
+      "kind": "allow",
+      "role": "C target+sibling allowed: sa.arr[0]=sa.w; arr[0] and arr[1] used; Rust allow"
+    },
+    {
+      "name": "B9R24_C_field_target_sibling",
+      "round": "B9R24",
+      "kind": "allow",
+      "role": "C field target+sibling allowed: o.w=sa.w; o.w and sa.arr[0] used; Rust allow"
+    },
+    {
+      "name": "B9R24_legal_call_move",
+      "round": "B9R24",
+      "kind": "allow",
+      "role": "keep allow: let z = take_w2(w2); return z (Rust allow)"
+    },
+    {
+      "name": "B9R24_entry_reinit_ok",
+      "round": "B9R24",
+      "kind": "allow",
+      "role": "keep allow: entry reinit w2=W2(..); w2 used (Rust allow)"
+    },
+    {
+      "name": "B9R24_vec_i64_param_index_ok",
+      "round": "B9R24",
+      "kind": "allow",
+      "role": "sort_heap fix proxy: &mut Vec<i64> param index read/write; Rust allow"
+    },
+    {
+      "name": "B9R24_branch_no_move_ok",
+      "round": "B9R24",
+      "kind": "allow",
+      "role": "branch without moves allowed; Rust allow"
+    },
+    {
+      "name": "B9R24_branch_move_only_ok",
+      "round": "B9R24",
+      "kind": "allow",
+      "role": "move in branch, no use after; Rust allow"
+    },
+    {
+      "name": "B9R24_vec_push_legal_ok",
+      "round": "B9R24",
+      "kind": "allow",
+      "role": "container API legal: vec_push(vv,w2); vv[0] used; R24 allow; Rust allow"
+    },
+    {
+      "name": "B9R24_resid_vec_push_reuse",
+      "round": "B9R24",
+      "kind": "allow",
+      "role": "RESIDUAL FN container API (R25+): vec_push(vv,w2); w2 reused; R23/R24 allow; Rust E0382"
+    },
+    {
+      "name": "B9R24_r21_fp_sa_w_inner",
+      "round": "B9R24",
+      "kind": "reject_kept",
+      "role": "R21 FP kept: let h = sa.w.inner; R21/R22/R23/R24 reject; Rust allow"
+    },
+    {
+      "name": "B9R24_r21_fp_tuple_local",
+      "round": "B9R24",
+      "kind": "reject_kept",
+      "role": "R21 FP kept: let h = t.0; R21..R24 reject; Rust allow"
+    }
+  ],
+  "matrix": {
+    "B9R23": {
+      "B9R24_C_same_local_reuse": {
+        "rc": 0,
+        "actual": "allow",
+        "eb": false,
+        "first": ""
+      },
+      "B9R24_C_target_then_reuse": {
+        "rc": 0,
+        "actual": "allow",
+        "eb": false,
+        "first": ""
+      },
+      "B9R24_C_read": {
+        "rc": 0,
+        "actual": "allow",
+        "eb": false,
+        "first": ""
+      },
+      "B9R24_C_field_target_reuse": {
+        "rc": 0,
+        "actual": "allow",
+        "eb": false,
+        "first": ""
+      },
+      "B9R24_cfg_branch_excl_then": {
+        "rc": 1,
+        "actual": "reject",
+        "eb": true,
+        "first": "error[E-BORROW-CONFLICT]: 不能使用已移动的聚合（`w2`）：含 `&mut` 引用；移动/复制后源不可再用（否则与副本形成两个独占别名）"
+      },
+      "B9R24_cfg_branch_excl_else": {
+        "rc": 0,
+        "actual": "allow",
+        "eb": false,
+        "first": ""
+      },
+      "B9R24_cfg_both_reinit": {
+        "rc": 1,
+        "actual": "reject",
+        "eb": true,
+        "first": "error[E-BORROW-CONFLICT]: 不能使用已移动的聚合（`w2`）：含 `&mut` 引用；移动/复制后源不可再用（否则与副本形成两个独占别名）"
+      },
+      "B9R24_cfg_join_reinit": {
+        "rc": 1,
+        "actual": "reject",
+        "eb": true,
+        "first": "error[E-BORROW-CONFLICT]: 不能使用已移动的聚合（`w2`）：含 `&mut` 引用；移动/复制后源不可再用（否则与副本形成两个独占别名）"
+      },
+      "B9R24_cfg_loop_reinit": {
+        "rc": 1,
+        "actual": "reject",
+        "eb": true,
+        "first": "error[E-BORROW-CONFLICT]: 不能使用已移动的聚合（`w2`）：含 `&mut` 引用；移动/复制后源不可再用（否则与副本形成两个独占别名）"
+      },
+      "B9R24_cfg_call_excl": {
+        "rc": 1,
+        "actual": "reject",
+        "eb": true,
+        "first": "error[E-BORROW-CONFLICT]: 不能使用已移动的聚合（`w2`）：含 `&mut` 引用；移动/复制后源不可再用（否则与副本形成两个独占别名）"
+      },
+      "B9R24_cfg_both_move": {
+        "rc": 1,
+        "actual": "reject",
+        "eb": true,
+        "first": "error[E-BORROW-CONFLICT]: 不能再次移动已移动的聚合（`w2`）：含 `&mut` 引用；移动/复制后源不可再用（否则与副本形成两个独占别名）"
+      },
+      "B9R24_rej_single_branch_reinit": {
+        "rc": 1,
+        "actual": "reject",
+        "eb": true,
+        "first": "error[E-BORROW-CONFLICT]: 不能使用已移动的聚合（`w2`）：含 `&mut` 引用；移动/复制后源不可再用（否则与副本形成两个独占别名）"
+      },
+      "B9R24_rej_while_reinit": {
+        "rc": 1,
+        "actual": "reject",
+        "eb": true,
+        "first": "error[E-BORROW-CONFLICT]: 不能使用已移动的聚合（`w2`）：含 `&mut` 引用；移动/复制后源不可再用（否则与副本形成两个独占别名）"
+      },
+      "B9R24_rej_move_branch_join": {
+        "rc": 1,
+        "actual": "reject",
+        "eb": true,
+        "first": "error[E-BORROW-CONFLICT]: 不能使用已移动的聚合（`w2`）：含 `&mut` 引用；移动/复制后源不可再用（否则与副本形成两个独占别名）"
+      },
+      "B9R24_rej_call_branch_join": {
+        "rc": 1,
+        "actual": "reject",
+        "eb": true,
+        "first": "error[E-BORROW-CONFLICT]: 不能使用已移动的聚合（`w2`）：含 `&mut` 引用；移动/复制后源不可再用（否则与副本形成两个独占别名）"
+      },
+      "B9R24_rej_else_use_moved": {
+        "rc": 1,
+        "actual": "reject",
+        "eb": true,
+        "first": "error[E-BORROW-CONFLICT]: 不能使用已移动的聚合（`w2`）：含 `&mut` 引用；移动/复制后源不可再用（否则与副本形成两个独占别名）"
+      },
+      "B9R24_rej_cross_local_reuse": {
+        "rc": 1,
+        "actual": "reject",
+        "eb": true,
+        "first": "error[E-BORROW-CONFLICT]: `&mut r29` 与 `&mut r29` 冲突：同一处不能同时有两个可变借用"
+      },
+      "B9R24_C_target_use": {
+        "rc": 0,
+        "actual": "allow",
+        "eb": false,
+        "first": ""
+      },
+      "B9R24_C_target_sibling": {
+        "rc": 0,
+        "actual": "allow",
+        "eb": false,
+        "first": ""
+      },
+      "B9R24_C_field_target_sibling": {
+        "rc": 0,
+        "actual": "allow",
+        "eb": false,
+        "first": ""
+      },
+      "B9R24_legal_call_move": {
+        "rc": 0,
+        "actual": "allow",
+        "eb": false,
+        "first": ""
+      },
+      "B9R24_entry_reinit_ok": {
+        "rc": 0,
+        "actual": "allow",
+        "eb": false,
+        "first": ""
+      },
+      "B9R24_vec_i64_param_index_ok": {
+        "rc": 0,
+        "actual": "allow",
+        "eb": false,
+        "first": ""
+      },
+      "B9R24_branch_no_move_ok": {
+        "rc": 0,
+        "actual": "allow",
+        "eb": false,
+        "first": ""
+      },
+      "B9R24_branch_move_only_ok": {
+        "rc": 0,
+        "actual": "allow",
+        "eb": false,
+        "first": ""
+      },
+      "B9R24_vec_push_legal_ok": {
+        "rc": 0,
+        "actual": "allow",
+        "eb": false,
+        "first": ""
+      },
+      "B9R24_resid_vec_push_reuse": {
+        "rc": 0,
+        "actual": "allow",
+        "eb": false,
+        "first": ""
+      },
+      "B9R24_r21_fp_sa_w_inner": {
+        "rc": 1,
+        "actual": "reject",
+        "eb": true,
+        "first": "error[E-BORROW-CONFLICT]: 不能按值复制含 `&mut` 的聚合（`sa.w.inner`）：会得到两个独占别名"
+      },
+      "B9R24_r21_fp_tuple_local": {
+        "rc": 1,
+        "actual": "reject",
+        "eb": true,
+        "first": "error[E-BORROW-CONFLICT]: 不能按值复制含 `&mut` 的聚合（`t.0`）：会得到两个独占别名"
+      }
+    },
+    "B9R24": {
+      "B9R24_C_same_local_reuse": {
+        "rc": 1,
+        "actual": "reject",
+        "eb": true,
+        "first": "error[E-BORROW-CONFLICT]: 不能使用已移动的字段/聚合（`sa.w`）：含 `&mut` 引用；字段移出后源字段不可再用（否则与副本形成两个独占别名）"
+      },
+      "B9R24_C_target_then_reuse": {
+        "rc": 1,
+        "actual": "reject",
+        "eb": true,
+        "first": "error[E-BORROW-CONFLICT]: 不能使用已移动的字段/聚合（`sa.w`）：含 `&mut` 引用；字段移出后源字段不可再用（否则与副本形成两个独占别名）"
+      },
+      "B9R24_C_read": {
+        "rc": 1,
+        "actual": "reject",
+        "eb": true,
+        "first": "error[E-BORROW-CONFLICT]: 不能使用已移动的字段/聚合（`sa.w`）：含 `&mut` 引用；字段移出后源字段不可再用（否则与副本形成两个独占别名）"
+      },
+      "B9R24_C_field_target_reuse": {
+        "rc": 1,
+        "actual": "reject",
+        "eb": true,
+        "first": "error[E-BORROW-CONFLICT]: 不能使用已移动的字段/聚合（`sa.w`）：含 `&mut` 引用；字段移出后源字段不可再用（否则与副本形成两个独占别名）"
+      },
+      "B9R24_cfg_branch_excl_then": {
+        "rc": 0,
+        "actual": "allow",
+        "eb": false,
+        "first": ""
+      },
+      "B9R24_cfg_branch_excl_else": {
+        "rc": 0,
+        "actual": "allow",
+        "eb": false,
+        "first": ""
+      },
+      "B9R24_cfg_both_reinit": {
+        "rc": 0,
+        "actual": "allow",
+        "eb": false,
+        "first": ""
+      },
+      "B9R24_cfg_join_reinit": {
+        "rc": 0,
+        "actual": "allow",
+        "eb": false,
+        "first": ""
+      },
+      "B9R24_cfg_loop_reinit": {
+        "rc": 0,
+        "actual": "allow",
+        "eb": false,
+        "first": ""
+      },
+      "B9R24_cfg_call_excl": {
+        "rc": 0,
+        "actual": "allow",
+        "eb": false,
+        "first": ""
+      },
+      "B9R24_cfg_both_move": {
+        "rc": 0,
+        "actual": "allow",
+        "eb": false,
+        "first": ""
+      },
+      "B9R24_rej_single_branch_reinit": {
+        "rc": 1,
+        "actual": "reject",
+        "eb": true,
+        "first": "error[E-BORROW-CONFLICT]: 不能使用已移动的聚合（`w2`）：含 `&mut` 引用；移动/复制后源不可再用（否则与副本形成两个独占别名）"
+      },
+      "B9R24_rej_while_reinit": {
+        "rc": 1,
+        "actual": "reject",
+        "eb": true,
+        "first": "error[E-BORROW-CONFLICT]: 不能使用已移动的聚合（`w2`）：含 `&mut` 引用；移动/复制后源不可再用（否则与副本形成两个独占别名）"
+      },
+      "B9R24_rej_move_branch_join": {
+        "rc": 1,
+        "actual": "reject",
+        "eb": true,
+        "first": "error[E-BORROW-CONFLICT]: 不能使用已移动的聚合（`w2`）：含 `&mut` 引用；移动/复制后源不可再用（否则与副本形成两个独占别名）"
+      },
+      "B9R24_rej_call_branch_join": {
+        "rc": 1,
+        "actual": "reject",
+        "eb": true,
+        "first": "error[E-BORROW-CONFLICT]: 不能使用已移动的聚合（`w2`）：含 `&mut` 引用；移动/复制后源不可再用（否则与副本形成两个独占别名）"
+      },
+      "B9R24_rej_else_use_moved": {
+        "rc": 1,
+        "actual": "reject",
+        "eb": true,
+        "first": "error[E-BORROW-CONFLICT]: 不能使用已移动的聚合（`w2`）：含 `&mut` 引用；移动/复制后源不可再用（否则与副本形成两个独占别名）"
+      },
+      "B9R24_rej_cross_local_reuse": {
+        "rc": 1,
+        "actual": "reject",
+        "eb": true,
+        "first": "error[E-BORROW-CONFLICT]: 不能使用已移动的字段/聚合（`sb.w`）：含 `&mut` 引用；字段移出后源字段不可再用（否则与副本形成两个独占别名）"
+      },
+      "B9R24_C_target_use": {
+        "rc": 0,
+        "actual": "allow",
+        "eb": false,
+        "first": ""
+      },
+      "B9R24_C_target_sibling": {
+        "rc": 0,
+        "actual": "allow",
+        "eb": false,
+        "first": ""
+      },
+      "B9R24_C_field_target_sibling": {
+        "rc": 0,
+        "actual": "allow",
+        "eb": false,
+        "first": ""
+      },
+      "B9R24_legal_call_move": {
+        "rc": 0,
+        "actual": "allow",
+        "eb": false,
+        "first": ""
+      },
+      "B9R24_entry_reinit_ok": {
+        "rc": 0,
+        "actual": "allow",
+        "eb": false,
+        "first": ""
+      },
+      "B9R24_vec_i64_param_index_ok": {
+        "rc": 0,
+        "actual": "allow",
+        "eb": false,
+        "first": ""
+      },
+      "B9R24_branch_no_move_ok": {
+        "rc": 0,
+        "actual": "allow",
+        "eb": false,
+        "first": ""
+      },
+      "B9R24_branch_move_only_ok": {
+        "rc": 0,
+        "actual": "allow",
+        "eb": false,
+        "first": ""
+      },
+      "B9R24_vec_push_legal_ok": {
+        "rc": 0,
+        "actual": "allow",
+        "eb": false,
+        "first": ""
+      },
+      "B9R24_resid_vec_push_reuse": {
+        "rc": 0,
+        "actual": "allow",
+        "eb": false,
+        "first": ""
+      },
+      "B9R24_r21_fp_sa_w_inner": {
+        "rc": 1,
+        "actual": "reject",
+        "eb": true,
+        "first": "error[E-BORROW-CONFLICT]: 不能按值复制含 `&mut` 的聚合（`sa.w.inner`）：会得到两个独占别名"
+      },
+      "B9R24_r21_fp_tuple_local": {
+        "rc": 1,
+        "actual": "reject",
+        "eb": true,
+        "first": "error[E-BORROW-CONFLICT]: 不能按值复制含 `&mut` 的聚合（`t.0`）：会得到两个独占别名"
+      }
+    }
+  },
+  "diffs": {
+    "r23_28": [
+      {
+        "case": "B9R23_fp_both_branch_reinit",
+        "from": "reject",
+        "to": "allow",
+        "first": ""
+      },
+      {
+        "case": "B9R23_fp_join_reinit",
+        "from": "reject",
+        "to": "allow",
+        "first": ""
+      },
+      {
+        "case": "B9R23_fp_loop_reinit",
+        "from": "reject",
+        "to": "allow",
+        "first": ""
+      },
+      {
+        "case": "B9R23_fp_path_exclusive",
+        "from": "reject",
+        "to": "allow",
+        "first": ""
+      },
+      {
+        "case": "B9R23_residC_same_local_reuse",
+        "from": "allow",
+        "to": "reject",
+        "first": "error[E-BORROW-CONFLICT]: 不能使用已移动的字段/聚合（`sa.w`）：含 `&mut` 引用；字段移出后源字段不可再用（否则与副本形成两个独占别名）"
+      }
+    ],
+    "r22_29": [
+      {
+        "case": "B9R22_path_branch_exclusive_fp",
+        "from": "reject",
+        "to": "allow",
+        "first": ""
+      }
+    ],
+    "r21_21": [],
+    "r20_19": [],
+    "r19_12": [],
+    "r18_13": [],
+    "r17_13": [],
+    "r16_13": [],
+    "r15_22": [],
+    "r14_24": [],
+    "r13_22": [],
+    "r12_20": [],
+    "r11_19": [],
+    "r10_22": [],
+    "r9_22": [],
+    "r8_19": [],
+    "r7_20": [],
+    "r6_24": [],
+    "r5_23": [],
+    "r4_19": [],
+    "r3_19": [],
+    "r2_16": [],
+    "r1_22": [],
+    "b8_171": [],
+    "b7_old55": [],
+    "b7_54": [],
+    "b7_66": []
+  },
+  "checks_passed": 58,
+  "checks_total": 58,
+  "violations": []
+}

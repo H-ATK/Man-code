@@ -1,0 +1,176 @@
+[
+  {
+    "name": "B9R24_C_same_local_reuse",
+    "round": "B9R24",
+    "kind": "reject_fix",
+    "role": "C fixed: sa.arr[0]=sa.w; sa.w reused; R23 allow -> R24 reject (Rust E0382)"
+  },
+  {
+    "name": "B9R24_C_target_then_reuse",
+    "round": "B9R24",
+    "kind": "reject_fix",
+    "role": "C fixed: sa.arr[0]=sa.w; target use then sa.w reuse; R23 allow -> R24 reject (Rust E0382)"
+  },
+  {
+    "name": "B9R24_C_read",
+    "round": "B9R24",
+    "kind": "reject_fix",
+    "role": "C fixed: sa.arr[0]=sa.w; read sa.w; R23 allow -> R24 reject (Rust E0382)"
+  },
+  {
+    "name": "B9R24_C_field_target_reuse",
+    "round": "B9R24",
+    "kind": "reject_fix",
+    "role": "C field target: o.w=sa.w; sa.w reused; R23 allow -> R24 reject (Rust E0382)"
+  },
+  {
+    "name": "B9R24_cfg_branch_excl_then",
+    "round": "B9R24",
+    "kind": "allow_fix",
+    "role": "CFG FP narrowed: if c { move w2 } else { use w2 }; R23 reject -> R24 allow; Rust allow"
+  },
+  {
+    "name": "B9R24_cfg_branch_excl_else",
+    "round": "B9R24",
+    "kind": "allow",
+    "role": "branch exclusive else-move: R23/R24 allow; Rust allow"
+  },
+  {
+    "name": "B9R24_cfg_both_reinit",
+    "round": "B9R24",
+    "kind": "allow_fix",
+    "role": "CFG FP narrowed: both branches reinit; R23 reject -> R24 allow; Rust allow"
+  },
+  {
+    "name": "B9R24_cfg_join_reinit",
+    "round": "B9R24",
+    "kind": "allow_fix",
+    "role": "CFG FP narrowed: join reinit; R23 reject -> R24 allow; Rust allow"
+  },
+  {
+    "name": "B9R24_cfg_loop_reinit",
+    "round": "B9R24",
+    "kind": "allow_fix",
+    "role": "CFG FP narrowed: loop { reinit; break } then use; R23 reject -> R24 allow; Rust allow"
+  },
+  {
+    "name": "B9R24_cfg_call_excl",
+    "round": "B9R24",
+    "kind": "allow_fix",
+    "role": "CFG FP narrowed: if c { take_w2(w2) } else { use w2 }; R23 reject -> R24 allow; Rust allow"
+  },
+  {
+    "name": "B9R24_cfg_both_move",
+    "round": "B9R24",
+    "kind": "allow_fix",
+    "role": "CFG FP narrowed: both exclusive branches move w2; R23 reject -> R24 allow; Rust allow"
+  },
+  {
+    "name": "B9R24_rej_single_branch_reinit",
+    "round": "B9R24",
+    "kind": "reject_kept",
+    "role": "still reject: only one branch reinit; R23/R24 reject; Rust E0382"
+  },
+  {
+    "name": "B9R24_rej_while_reinit",
+    "round": "B9R24",
+    "kind": "reject_kept",
+    "role": "still reject: while reinit; R23/R24 reject; Rust E0382"
+  },
+  {
+    "name": "B9R24_rej_move_branch_join",
+    "round": "B9R24",
+    "kind": "reject_kept",
+    "role": "still reject: move in branch then join use; R23/R24 reject; Rust E0382"
+  },
+  {
+    "name": "B9R24_rej_call_branch_join",
+    "round": "B9R24",
+    "kind": "reject_kept",
+    "role": "still reject: call move in branch then join use; R23/R24 reject; Rust E0382"
+  },
+  {
+    "name": "B9R24_rej_else_use_moved",
+    "round": "B9R24",
+    "kind": "reject_kept",
+    "role": "still reject: then reinit, else uses moved w2; R23/R24 reject; Rust E0382"
+  },
+  {
+    "name": "B9R24_rej_cross_local_reuse",
+    "round": "B9R24",
+    "kind": "reject_kept",
+    "role": "still reject: cross-local sa.arr[0]=sb.w; sb.w reuse; R23/R24 reject (E-BORROW-CONFLICT); Rust E0382"
+  },
+  {
+    "name": "B9R24_C_target_use",
+    "round": "B9R24",
+    "kind": "allow",
+    "role": "C target use allowed: sa.arr[0]=sa.w; sa.arr[0] used; Rust allow"
+  },
+  {
+    "name": "B9R24_C_target_sibling",
+    "round": "B9R24",
+    "kind": "allow",
+    "role": "C target+sibling allowed: sa.arr[0]=sa.w; arr[0] and arr[1] used; Rust allow"
+  },
+  {
+    "name": "B9R24_C_field_target_sibling",
+    "round": "B9R24",
+    "kind": "allow",
+    "role": "C field target+sibling allowed: o.w=sa.w; o.w and sa.arr[0] used; Rust allow"
+  },
+  {
+    "name": "B9R24_legal_call_move",
+    "round": "B9R24",
+    "kind": "allow",
+    "role": "keep allow: let z = take_w2(w2); return z (Rust allow)"
+  },
+  {
+    "name": "B9R24_entry_reinit_ok",
+    "round": "B9R24",
+    "kind": "allow",
+    "role": "keep allow: entry reinit w2=W2(..); w2 used (Rust allow)"
+  },
+  {
+    "name": "B9R24_vec_i64_param_index_ok",
+    "round": "B9R24",
+    "kind": "allow",
+    "role": "sort_heap fix proxy: &mut Vec<i64> param index read/write; Rust allow"
+  },
+  {
+    "name": "B9R24_branch_no_move_ok",
+    "round": "B9R24",
+    "kind": "allow",
+    "role": "branch without moves allowed; Rust allow"
+  },
+  {
+    "name": "B9R24_branch_move_only_ok",
+    "round": "B9R24",
+    "kind": "allow",
+    "role": "move in branch, no use after; Rust allow"
+  },
+  {
+    "name": "B9R24_vec_push_legal_ok",
+    "round": "B9R24",
+    "kind": "allow",
+    "role": "container API legal: vec_push(vv,w2); vv[0] used; R24 allow; Rust allow"
+  },
+  {
+    "name": "B9R24_resid_vec_push_reuse",
+    "round": "B9R24",
+    "kind": "allow",
+    "role": "RESIDUAL FN container API (R25+): vec_push(vv,w2); w2 reused; R23/R24 allow; Rust E0382"
+  },
+  {
+    "name": "B9R24_r21_fp_sa_w_inner",
+    "round": "B9R24",
+    "kind": "reject_kept",
+    "role": "R21 FP kept: let h = sa.w.inner; R21/R22/R23/R24 reject; Rust allow"
+  },
+  {
+    "name": "B9R24_r21_fp_tuple_local",
+    "round": "B9R24",
+    "kind": "reject_kept",
+    "role": "R21 FP kept: let h = t.0; R21..R24 reject; Rust allow"
+  }
+]

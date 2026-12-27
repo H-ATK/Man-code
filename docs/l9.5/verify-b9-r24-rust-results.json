@@ -1,0 +1,169 @@
+{
+  "B9R24_C_same_local_reuse": {
+    "rc": 1,
+    "codes": [
+      "E0382"
+    ],
+    "first_error": "error[E0382]: borrow of moved value: `sa.w`"
+  },
+  "B9R24_C_target_then_reuse": {
+    "rc": 1,
+    "codes": [
+      "E0382"
+    ],
+    "first_error": "error[E0382]: borrow of moved value: `sa.w`"
+  },
+  "B9R24_C_read": {
+    "rc": 1,
+    "codes": [
+      "E0382"
+    ],
+    "first_error": "error[E0382]: use of moved value: `sa.w`"
+  },
+  "B9R24_C_field_target_reuse": {
+    "rc": 1,
+    "codes": [
+      "E0382"
+    ],
+    "first_error": "error[E0382]: use of moved value: `sa.w`"
+  },
+  "B9R24_cfg_branch_excl_then": {
+    "rc": 0,
+    "codes": [],
+    "first_error": ""
+  },
+  "B9R24_cfg_branch_excl_else": {
+    "rc": 0,
+    "codes": [],
+    "first_error": ""
+  },
+  "B9R24_cfg_both_reinit": {
+    "rc": 0,
+    "codes": [],
+    "first_error": ""
+  },
+  "B9R24_cfg_join_reinit": {
+    "rc": 0,
+    "codes": [],
+    "first_error": ""
+  },
+  "B9R24_cfg_loop_reinit": {
+    "rc": 0,
+    "codes": [],
+    "first_error": ""
+  },
+  "B9R24_cfg_call_excl": {
+    "rc": 0,
+    "codes": [],
+    "first_error": ""
+  },
+  "B9R24_cfg_both_move": {
+    "rc": 0,
+    "codes": [],
+    "first_error": ""
+  },
+  "B9R24_rej_single_branch_reinit": {
+    "rc": 1,
+    "codes": [
+      "E0382"
+    ],
+    "first_error": "error[E0382]: borrow of moved value: `w2`"
+  },
+  "B9R24_rej_while_reinit": {
+    "rc": 1,
+    "codes": [
+      "E0382"
+    ],
+    "first_error": "error[E0382]: borrow of moved value: `w2`"
+  },
+  "B9R24_rej_move_branch_join": {
+    "rc": 1,
+    "codes": [
+      "E0382"
+    ],
+    "first_error": "error[E0382]: use of moved value: `w2`"
+  },
+  "B9R24_rej_call_branch_join": {
+    "rc": 1,
+    "codes": [
+      "E0382"
+    ],
+    "first_error": "error[E0382]: use of moved value: `w2`"
+  },
+  "B9R24_rej_else_use_moved": {
+    "rc": 1,
+    "codes": [
+      "E0382"
+    ],
+    "first_error": "error[E0382]: use of moved value: `w2`"
+  },
+  "B9R24_rej_cross_local_reuse": {
+    "rc": 1,
+    "codes": [
+      "E0382"
+    ],
+    "first_error": "error[E0382]: borrow of moved value: `sb.w`"
+  },
+  "B9R24_C_target_use": {
+    "rc": 0,
+    "codes": [],
+    "first_error": ""
+  },
+  "B9R24_C_target_sibling": {
+    "rc": 0,
+    "codes": [],
+    "first_error": ""
+  },
+  "B9R24_C_field_target_sibling": {
+    "rc": 0,
+    "codes": [],
+    "first_error": ""
+  },
+  "B9R24_legal_call_move": {
+    "rc": 0,
+    "codes": [],
+    "first_error": ""
+  },
+  "B9R24_entry_reinit_ok": {
+    "rc": 0,
+    "codes": [],
+    "first_error": ""
+  },
+  "B9R24_vec_i64_param_index_ok": {
+    "rc": 0,
+    "codes": [],
+    "first_error": ""
+  },
+  "B9R24_branch_no_move_ok": {
+    "rc": 0,
+    "codes": [],
+    "first_error": ""
+  },
+  "B9R24_branch_move_only_ok": {
+    "rc": 0,
+    "codes": [],
+    "first_error": ""
+  },
+  "B9R24_vec_push_legal_ok": {
+    "rc": 0,
+    "codes": [],
+    "first_error": ""
+  },
+  "B9R24_resid_vec_push_reuse": {
+    "rc": 1,
+    "codes": [
+      "E0382"
+    ],
+    "first_error": "error[E0382]: use of moved value: `w2`"
+  },
+  "B9R24_r21_fp_sa_w_inner": {
+    "rc": 0,
+    "codes": [],
+    "first_error": ""
+  },
+  "B9R24_r21_fp_tuple_local": {
+    "rc": 0,
+    "codes": [],
+    "first_error": ""
+  }
+}
