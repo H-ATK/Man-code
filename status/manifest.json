@@ -1,6 +1,6 @@
 {
   "stage": "**B13 5/40（新批；B12 停 1/40、B11 停 6/40、B10 停 28/40 保留）**：R1 批15；R2 批16；R3 GL-04c 评估；R4 批17；**R5 GAP-03 A65 修复（if/while 条件 Never → Unreachable；A65=FIXED；矩阵 126 行/FIXED 24；miscompile 29/29）**；borrow 179；测试 1936；B9 40/40、clean 36/40（D355）；IR-83 OPEN；GL-04c 🟡（task-146 draft；task-147 待排期）；GL-07 CLOSED；D363/D365/D366/D367 单次推送/doc-only skip/无付费；全量门待锁窗口；CI R28/B11-R1..R6/B12-R1/B13-R1/R2 4/4，B13-R4 in_progress；Gate-L NOT_PASSED；不发布/P0 不 waiver/L2；1.0 未完成；不预判 v57。",
-  "updated_at": "2026-12-28T03:10:00+08:00",
+  "updated_at": "2026-12-28T03:20:00+08:00",
   "tests": 1937,
   "commit": "B13-R5（本轮单 commit；见 git log）",
   "release_status": "NO_RELEASED_VERSION；Gate-L NOT_PASSED；1.0 未完成；发布仅用户决定",
@@ -77,13 +77,13 @@
     "done": "task-99/100/105–113/115–117/126/128/133/135–140 completed",
     "docs_night_prep": "task-144 COMPLETED/accepted: d18dabfc (4 docs-only; GL-05/06 closure readiness; GL-06 D1-D4 preconditions; B13 trajectory; COMMON-01 prep; GL-07 closed 1/3; [skip ci]; no paid)",
     "gl04c_design_draft": "task-146 COMPLETED/accepted: fad8b2ea (2 docs-only; GL-04c M1 SpinLock/Once design draft; Q1-Q9; no implementation; no closure; no new IR/P0)",
-    "gl04c_m1_impl": "task-147 pending; blocked_by task-152; after B13 current GL-04a/GL-11j/GAP-25 -> GAP-03 -> GAP-07/GL-04d; M1 Copy-only SpinLock/Once; spikes; 23/03/18 sync; tests/QEMU/verify; no auto closure",
+    "gl04c_m1_impl": "task-147 READY (blocked_by task-152 cleared) but sequenced after B13 current GL-04a/GL-11j/GAP-25 -> GAP-03 -> GAP-07/GL-04d; first 3 spikes; multi-crate; 23/03/18 + tests/QEMU/verify/independent; no auto closure; no new IR/P0/safety claim",
     "independent_night_audit": "task-145 COMPLETED/accepted: 6685159d (13 rounds B10 R25-R28/B11 R1-R6/B12 R1/B13 R1-R2; probes 0 mismatch; CI all 4/4; overclaim 0; R1-R7 findings; no clean claim)",
     "dap_triage": "task-148 in_progress (verify): 241cd7dd run 52107148295 Windows 3 DAP tests failed; triage + free public rerun once; keep failure; not clean",
     "batch_verify": "task-149 in_progress (verify): A59-A65/B10 R25-R28/B11 R1-R6/B12 R1/B13 R1-R5 verification; no full gate so no clean; non-B9",
     "independent_continue": "task-150 COMPLETED/accepted: c7bdeca7 (B13 R3-R5/task-146/D390/D391/R7 audit; R4 CI 4/4, R5 in_progress; O1-O10; M1 conditionally ready; no overclaim; no paid)",
     "records_align": "task-151 pending (mainline/Lead): evidence-counts commit/generated_at align + CI backfill + A61-A65/D391 + DAP note; no clean",
-    "gl04c_spec_v2": "task-152 in_progress (docs): GL-04c M1 implementation spec v2 per D390/D392 and O1-O10; 3 spikes prerequisite; acceptance API/RAII/effects/IR/non-contention only; R7 doc; no implementation; no closure; [skip ci]"
+    "gl04c_spec_v2": "task-152 COMPLETED/accepted: eefb0cbb (4 files=3 docs+probes README; GL-04c M1 spec v2; O1-O10; 3 spikes; M1 non-contention only; R7 docs; no implementation; [skip ci])"
   },
   "b7": {
     "rounds_done": 29,
@@ -465,5 +465,7 @@
   "a65": "GAP-03 if/while condition Never -> allow Unreachable (B13 R5); Lead D391; non-P0/IR; verify pending",
   "d391": "task-145 6685159d accepted; Lead D391: A61/A62-A64/A65 non-new IR/P0 FP narrowing; R7 conservative FP documented; DAP 241cd7dd run 52107148295 triage task-148 (free rerun once); verify task-149; independent task-150; records task-151; B13 5/40; no full gate/no clean; no paid; IR-83 OPEN; no release",
   "gl04c_design_review": "D392: M1 conditional; v2 task-152; spikes 3; non-contention only; Shared R16 whitelist; guard no calls/alloc/nesting; SL-6; once_is_done/spin_try_lock M2; R7 docs; no closure",
-  "d392": "task-150 c7bdeca7 accepted; B13 R3-R5 consistent + A65 verified; D391 chain complete; R7 conservative FP documented pending README; O1-O10; Lead: M1 conditional go; task-152 v2 spec; task-147 blocked_by 152; 3 spikes; M1 non-contention only; no preempt B13 current; B13 5/40 R6 gate running; no paid; no clean claim; no release"
+  "d392": "task-150 c7bdeca7 accepted; B13 R3-R5 consistent + A65 verified; D391 chain complete; R7 conservative FP documented pending README; O1-O10; Lead: M1 conditional go; task-152 v2 spec; task-147 blocked_by 152; 3 spikes; M1 non-contention only; no preempt B13 current; B13 5/40 R6 gate running; no paid; no clean claim; no release",
+  "gl04c_spec_v2": "D393 task-152 eefb0cbb accepted; M1 spec v2; 3 spikes prerequisite; non-contention only; Shared R16 whitelist; guard no calls/alloc/nesting; SL-6 mandatory; once_is_done/spin_try_lock M2; R7 docs complete; task-147 ready but after B13 current sequence; GL-04c not closed",
+  "d393": "task-152 eefb0cbb accepted (GL-04c M1 spec v2; O1-O10; 3 spikes; M1 non-contention; R7 docs); task-147 unblocked but sequenced after B13 current; GL-04c not closed; B13 5/40 R6 gate running; task-143/148/149 running; no paid; no clean; no release"
 }
