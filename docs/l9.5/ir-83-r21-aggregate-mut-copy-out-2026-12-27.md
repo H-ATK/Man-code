@@ -157,3 +157,5 @@
 - **门/CI**：门已完 **13:56:40**（回填 ⏳）；CI 绿已见 `0d5d9356` run `52065047575` **4/4**、`89376923` run `52065010855` **4/4**（均含 R30 代码）；`2a3996de` run `52064220697` attempt2 windows in_progress（linux/ubuntu/arm success）；`7e0dbbee` run `52064918161` failure（未查；非 R30 代码；可能 windows 偶发）；**R30 未 clean/回填待**；**R31–R40 待（P36）**。
 - **FP/边界→R31+（P36）**：`vec_get(...).arr[0].inner.r.bump`/`&mut *vec_get`/写 `vec_get(...).arr[0].inner.r.a = 9`（复制 &mut 保守）；闭包整根 env；`vec_extend(v1,v2)` 值传递保守；return-ref GAP；Vec-of-agg/HashMapGet/VecExtend/复杂重初始化/闭包 env 其余；`HashMapInsert`/`HashMapGetOrInsert` 字段来源仍未独立验证。
 - **状态**：B9 29/40 clean；R30 未 clean；R31–R40 待（P36）；P35j/P35 终稿待 R30+verify R30；IR-83 OPEN v56、不新开/不关闭；不预判 v57。
+
+- **P35j 报告入库（D314 补充）**：`d82aa4ba`（`docs/l9.5/independent-review-p35j-b9-r30-2026-12-27.md`）；R30 代码层通过、无新残留 FN；**非终稿**；P35 终稿待 R30 回填/verify R30/Lead clean；R30 §6 回填仍 ⏳；`2a3996de` run `52064220697` attempt2 windows 仍 in_progress（13:58→14:18；linux/ubuntu/arm success）；CI 绿已见 `0d5d9356`/`89376923` 4/4；R30 未 clean；R31 未起；IR-83 OPEN、不新开/不关闭；v56。

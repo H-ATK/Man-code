@@ -191,8 +191,9 @@
     },
     "r30": {
       "commit": "2a3996de",
-      "status": "fix committed; gate done 13:56:40; CI green on 0d5d9356 (52065047575 4/4) and 89376923 (52065010855 4/4); 2a3996de attempt2 windows in progress; backfill pending; not clean; P35j report pending",
-      "p35j_pre": "P35i FP fixed (vec_get(...).arr[0].inner.r.a read chain); no new residual FN; conservative FP -> R31+; b9r30-probe 2; 30 probes vs Rust consistent"
+      "status": "fix 2a3996de; gate done; CI green 0d5d9356/89376923 4/4; 2a3996de attempt2 windows in progress; R30 §6 backfill pending; not clean; verify R30 pending; R31 not started",
+      "p35j_pre": "P35i FP fixed (vec_get(...).arr[0].inner.r.a read chain); no new residual FN; conservative FP -> R31+; b9r30-probe 2; 30 probes vs Rust consistent",
+      "p35j": "report d82aa4ba; code-layer pass; no new residual FN; non-final; P35 final pending R30 backfill/verify/Lead clean"
     },
     "r31_40": "pending (P36 next batch; not created); R31 not started"
   },
