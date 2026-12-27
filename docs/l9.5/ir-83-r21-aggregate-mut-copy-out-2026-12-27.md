@@ -148,3 +148,5 @@
 - **verify**：`16839a90`（task-107；每 2 轮一批）——R28 `f0c8a803`/回填 `5ffd80d2`：门 929.2s/1890 PASS；CI `52055687562`（`41b8d0ff`）4/4；borrow 158/158；R-12 11/11；real_bench 通过；25 探针×R27/R28=50/50；Rust 25=7 拒+18 允；`vec_extend` 聚合切片 4 例收口；闭包边界一致；回归 R27 28..R1/B8/B7 0 diff。R29 `9f29ef6b`/回填 `7cad988a`：门 928.6s/1891 PASS；CI attempt2 `52059086531` 4/4 + `f1c06c70` `52060732333` 4/4；borrow 159/159；R-12 11/11；real_bench 通过；24 探针×R28/R29=48/48；Rust 24=5 拒+19 允；`vec_get` 共享标量读链 5 例收口；回归 R28 25 1 diff（FP 修复）/R27 28 1 diff、其余 0；无新残留 FN。
 - **R28/R29 clean（Lead D313）**：门/CI/回填/P35h `1a0c1830`/2A `c1318172`/P35i `9911e336`/verify `16839a90` 齐；**B9 29/40 clean**；R21–R29 clean；R30 WIP（`2a3996de`：`vec_get` 只读链 Index 读，P35 最后一轮；门/CI/回填/P35j 待）；R31–R40 待。
 - **残留 ack→R30+**：闭包整根 env FP；`vec_get` 字段后 Index/可变 bump；`vec_extend(v1,v2)` 保守；return-ref GAP；嵌套 `Vec<Vec<W2>>`/HashMapGet；复杂重初始化；未覆盖 Rvalue；**IR-83 保持 OPEN、不新开/不关闭**；v56 不变；不预判 v57。
+
+- **P35h/P35i 2A 入库（D313 补充）**：`89376923`——并入 verify R28–R29 `16839a90`；P35h/P35i 与 verify 一致；R28/R29 clean（D313）保持；**R30 门运行中**（`2a3996de`；`vec_get` 只读链 Index 读；P35 最后一轮）；R30 未 clean；P35j/P35 终稿待 R30；v56。
