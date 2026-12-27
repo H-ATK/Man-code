@@ -1209,3 +1209,6 @@
 - 报告：`independent-review-d353-clean-r32-r36-r40-2026-12-27.md`——GitHub API 实查：Man-code public；R32 `52073235904` att3 4/4、R36 `52080147547` att2 4/4、R40 `52083678580` att2 4/4；R40 回填 runs 账单 failure（docs-only 记录保留）；R37–R39 单轮 CI 账单失败（波次制）。
 - **P36b 不 clean 依据**：R36 树=R35，FN-2 在 R36 OPEN（`--run` a0=33 a1=33 b1=99；Rust E0382；D332/D333）；R37 才修（P36c）；CI 绿不消除 R36 树缺陷。
 - **B9**：40/40 收口；clean 36/40（R1–R32 + R37–R40）；R33–R36 不 clean；B8 归档 29/40；B7 归档 29/40；IR-83 OPEN（FN-OPEN 0；FN 证据支持关闭；Lead/verify 决定；不自行关）；v56 83/OPEN 8；B10 1/40（A40 FIXED；A47 FP；非 B9）；不预判 v57；无发布/P0/L2；task-110 accepted。
+### task-114（D355/D357）：Gate-L 其他关键块 readiness/evidence 矩阵 + B10-R1 复核 + 最优先下一批（**B10-R1 A40 族 FIXED 确认；A47 FP；零回归；未 clean 待 CI/verify；B10 1/40 非 B9**；**Gate-L NOT_PASSED；0 项可签核；P0 GAP-03/07/25 OPEN；GL-06 最长筹备项；GL-11d/11f ENV/用户；GL-10 发布/回滚需用户；COMMON-01 实际使用需外部用户**；**下一批：P0/GL-04/GL-11 核心优先 + GL-09/10 证据并行**；IR-83 OPEN；v56）
+- 报告：`independent-review-gate-l-other-key-blocks-readiness-2026-12-27.md`、`independent-review-b10-r1-2026-12-27.md`；与 verify task-115 一致（核心优先；GL-09/10 PARTIAL/GAP；真机/UEFI/干净 VM/性能/外部审计 ENV/NEEDS_USER；B10 CI in_progress）；与 docs task-116 一致（GL-05/06/07 未完成；B2/B3/B4 批、B5 未授权；D357）。
+- B9 40/40 收口、clean 36/40（P36a clean/P36b 不 clean/P36c clean/P36 不 clean）；B10 1/40 非 B9；IR-83 OPEN；不预判 v57；无发布/P0/L2；task-114 交付。

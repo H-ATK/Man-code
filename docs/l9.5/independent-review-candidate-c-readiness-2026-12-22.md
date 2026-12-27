@@ -845,3 +845,5 @@
 - P36 终稿/verify 验收；B9 结束；P36a 阻塞/P36b/P36c 不 clean；FN-OPEN 0；A40/A47 冻结；IR-83 OPEN；v56 83/OPEN 8；不预判 v57；无发布/P0/L2。
 ### D353/D354 clean 判定：P36a clean、P36b 不 clean、P36c clean、P36 不 clean；B9 40/40 收口、clean 36/40（非 40/40）；IR-83 OPEN（FN 证据支持关闭；Lead/verify 决定）；B10 1/40 非 B9；v56
 - CI R32/R36/R40 4/4；R36 树 FN-2 OPEN→P36b 不 clean；B9 clean 36/40；IR-83 OPEN；不预判 v57；无发布/P0/L2。
+### task-114：Gate-L readiness（NOT_PASSED；0 可签核；P0 GAP-03/07/25 OPEN；GL-06 最长筹备；GL-11d ENV；GL-10 用户发布；COMMON-01 需外部用户）；B10-R1 复核（A40 fixed 确认；A47 FP；零回归；未 clean）；下一批核心优先；v56
+- 报告已交；与 verify t115/docs task-116 一致；B9 clean 36/40 不变；B10 1/40 非 B9；IR-83 OPEN；不预判 v57；无发布/P0/L2。
