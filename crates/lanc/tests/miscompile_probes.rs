@@ -583,3 +583,72 @@ fn b10_closure_probes_batch3_across_opt_levels() {
     }
     println!("B10_BATCH3_OPT_PROBES cases={n_cases} opt_levels=4 (+b7)");
 }
+
+// ---------------------------------------------------------------- B10-R17（GAP-25/GL-11j 错编译检测体系化·批 4）：drop/字段/混合路径/enum 允许形状 多 O 级运行探针
+/// B10-R17（P57/B10 第十七轮；**GAP-25/GL-11j 编译器正确性——错编译检测体系化（批 4；所有权/析构侧）**）：
+/// 把 B10-R6（`drop` 自有字段）、B2-R4（混合路径 drop 标志）、R31（owned enum match 绑定）等**允许形状**固化运行探针，
+/// 在 `-O0/-O2/-O3/-Os` 断言运行值一致（防「编译放行但析构/值错」）：
+/// - drop_field：`P { s: String, a: i64 }; drop(p.s); return p.a` → 7（B10-R6）；
+/// - drop_tuple：`(String, i64)`；`drop(t.0); return t.1` → 9（B10-R6）；
+/// - drop_nested：`O { p: P, x: i64 }`；`drop(o.p.s); return o.x + o.p.a` → 12（B10-R6）；
+/// - mixed_path：`let mut s: String; if c { s=aa; drop(s) } else { s=bbb };` f(true)+f(false)+3 → 3（B2-R4 混合路径/标志）；
+/// - enum_match_move：`Msg::Text` match 绑定 move + `string_len` → 2（R31）；
+/// - enum_num：`Msg::Num(5)` match → 5（R31）；
+/// - string_len：`string_from("abcd")` → 4。
+///
+/// 目的：所有权/析构类**允许形状**在全部优化级不出现错值/错 drop（退出码归一）。
+/// 不新开 IR/P0 族；IR-83 保持 OPEN；B10 非 B9；不预判 v57。
+#[test]
+fn b10_ownership_probes_batch4_across_opt_levels() {
+    let head = "#[panic_handler]\nfn on_panic() ! {\n    loop { }\n}\n\nstruct P260 {\n    s: String,\n    a: i64\n}\nstruct O260 {\n    p: P260,\n    x: i64\n}\nenum Msg260 {\n    Text(String),\n    Num(i64)\n}\n\nfn f260(c: bool) i64 {\n    let mut s: String\n    if c {\n        s = string_from(\"aa\")\n        drop(s)\n    } else {\n        s = string_from(\"bbb\")\n    }\n    return 0i64\n}\n\n";
+    let mk = |body: &str| format!("{head}fn main() i64 {{\n{body}\n}}\n");
+    let cases = [
+        (
+            "b10r17_drop_field",
+            mk("    let p: P260 = P260(string_from(\"ab\"), 7i64)\n    drop(p.s)\n    return p.a"),
+            7,
+        ),
+        (
+            "b10r17_drop_tuple",
+            mk("    let t: (String, i64) = (string_from(\"ab\"), 9i64)\n    drop(t.0)\n    return t.1"),
+            9,
+        ),
+        (
+            "b10r17_drop_nested",
+            mk("    let o: O260 = O260(P260(string_from(\"ab\"), 7i64), 5i64)\n    drop(o.p.s)\n    return o.x + o.p.a"),
+            12,
+        ),
+        (
+            "b10r17_mixed_path",
+            mk("    return f260(true) + f260(false) + 3i64"),
+            3,
+        ),
+        (
+            "b10r17_enum_match_move",
+            mk("    let m: Msg260 = Msg260::Text(string_from(\"hi\"))\n    let r: String = match m {\n        Msg260::Text(x) => x,\n        Msg260::Num(_) => string_from(\"z\")\n    }\n    return string_len(r) as i64"),
+            2,
+        ),
+        (
+            "b10r17_enum_num",
+            mk("    let m: Msg260 = Msg260::Num(5i64)\n    let n: i64 = match m {\n        Msg260::Text(_) => 0i64,\n        Msg260::Num(k) => k\n    }\n    return n"),
+            5,
+        ),
+        (
+            "b10r17_string_len",
+            mk("    let s: String = string_from(\"abcd\")\n    return string_len(s) as i64"),
+            4,
+        ),
+    ];
+    let n_cases = cases.len();
+    for (name, src, want) in cases {
+        let path = source(&format!("{name}.man"), &src);
+        for opt in ["-O0", "-O2", "-O3", "-Os"] {
+            assert_eq!(
+                run_exit(&path, opt),
+                Some(want),
+                "{name} {opt}：所有权/析构允许形状的运行值应恒为 {want}（错编译检测）"
+            );
+        }
+    }
+    println!("B10_BATCH4_OPT_PROBES cases={n_cases} opt_levels=4");
+}

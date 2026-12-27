@@ -159,6 +159,15 @@
 - **回归**：`crates/lanc/tests/const_array_len.rs`（17 负例）、`crates/lanc/tests/const_len_expr.rs`（表达式正例 + 22 负例）、`l-types` 单测、`const_eval_ops.rs`/`const_eval_float_cast.rs`（共享语义）、`grammar_contract`（G-S-27..30）。
 - **证据**：`docs/l9.5/gl-11a-const-array-len-2026-12-19.md`、`docs/l9.5/gl-11a-const-len-expr-2026-12-19.md`、21 §253/§254。
 
+## P-309（B10-R17，GAP-25/GL-11j 错编译检测体系化·批 4：所有权/析构 7 形状 × 4 O 级运行值探针；边界 E-USE-AFTER-MOVE；D363/D365 单次推送）
+- **新探针（`crates/lanc/tests/miscompile_probes.rs`）**：`b10_ownership_probes_batch4_across_opt_levels`——drop_field=7、drop_tuple=9、drop_nested=12、mixed_path=3、enum_match_move=2、enum_num=5、string_len=4（**7 形状 × 4 O 级全部相符**）；`miscompile_probes` 11→**12/12**。
+- **边界**：`drop(p.s)` 后再 `drop(p)` → E-USE-AFTER-MOVE（部分移出后整根 drop 保守拒）；字面条件混合路径（`if 1i64==0i64 { drop(s) } else { s=... }`）+ 之后读 `s` → E-USE-AFTER-MOVE（混合路径须运行期条件/形参，同 B2-R4 测试形状；probes `b10r17/`）。
+- **测试/计数**：总测试 1914→**1915**；borrow 178 不变；R-12 11/11（sha `D7332DD52F5E0894`）；示例 19 正确；clippy 0；evidence OK（129/1919/6/1913/1915；B2 178/checks 406）。
+- **矩阵**：119 行不变（`CLOSED 91 / FP 3 / FP-STRUCT 1 / N/A 2 / UNVERIFIED 1 / GAP-03 2 / FN-DIFF 3 / FIXED 16`）；`summary.r57`；探针 `b10r17/`。
+- **CI 回填**：R1/R3–R13 4/4；R2 hash-fix windows audit flake（如实）；R14/R15 in_progress；R16 queued；R17 待。
+- **状态**：**B9 40/40 收口、clean 36/40（D355）**；**B10 17/40（非 B9）**；**IR-83 [P0] OPEN（v56 83/OPEN 8；P0 4：IR-01/02/03/83；P2 4；closed 67；P0 45/41）**；用户选 C → Gate-L 其他关键块；无发布；P0 不 waiver；L2；Gate-L 未过；1.0 未完成；不预判 v57。
+- **位置/证据**：`crates/lanc/tests/miscompile_probes.rs`；`docs/l9.5/b10-r17-gap25-batch4-ownership-probes-2026-12-27.md`、`p36-rust-diff-probes/b10r17/`、B10 台账、P-309、21 §544。
+
 ## P-308（B10-R16，GAP-25/GL-11j 错编译检测体系化·批 3：B10-R8–R15 允许形状 9×4 O 级运行值探针 + A17 经 &mut 函数调用边界 D1–D5；D363/D365 单次推送）
 - **新探针（`crates/lanc/tests/miscompile_probes.rs`）**：`b10_closure_probes_batch3_across_opt_levels`——a17_read=22、a17e_read_w=42、a14_nested_write=23、r2_nested_fmut=30、a15_twice=5、a18b_after=30、c1_nested_indirect=23、b7_vec_extend=2（独立最小 fixture）；**9 形状 × 4 O 级（-O0/-O2/-O3/-Os）全部相符**；`miscompile_probes` 10→**11/11**。
 - **A17 经 `&mut` 函数调用边界（probes `b10r16/`）**：`f=||{wr_sa(&mut sa); 1}` + 外部写 `p5.a`（D1）/`&mut p5`（D2）/写 `sa.w…`（D3）/读 `p5.a`（D4）/移 `sa.w`（D5）→ 均拒（Rust E0506/E0505 对齐）；闭包经 `&mut` 函数改捕获值不视为纯只读；无新增 Man-允/Rust-拒 缺口。

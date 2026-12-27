@@ -1,0 +1,14 @@
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+
+struct P { s: String, a: i64 }
+struct O { p: P, x: i64 }
+enum Msg { Text(String), Num(i64) }
+
+fn main() i64 {
+    let t: (String, i64) = (string_from("ab"), 9i64)
+    drop(t.0)
+    return t.1
+}

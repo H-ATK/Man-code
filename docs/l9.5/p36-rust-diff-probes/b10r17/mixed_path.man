@@ -1,0 +1,23 @@
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+
+struct P { s: String, a: i64 }
+struct O { p: P, x: i64 }
+enum Msg { Text(String), Num(i64) }
+
+fn f(c: bool) i64 {
+    let mut s: String
+    if c {
+        s = string_from("aa")
+        drop(s)
+    } else {
+        s = string_from("bbb")
+    }
+    return 0i64
+}
+
+fn main() i64 {
+    return f(true) + f(false) + 3i64
+}

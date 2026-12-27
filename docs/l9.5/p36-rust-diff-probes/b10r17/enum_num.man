@@ -1,0 +1,17 @@
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+
+struct P { s: String, a: i64 }
+struct O { p: P, x: i64 }
+enum Msg { Text(String), Num(i64) }
+
+fn main() i64 {
+    let m: Msg = Msg::Num(5i64)
+    let n: i64 = match m {
+        Msg::Text(_) => 0i64,
+        Msg::Num(k) => k
+    }
+    return n
+}
