@@ -1,6 +1,6 @@
 {
   "stage": "**B10 1/40（R1 收口：A40 族 FIXED（路径敏感闭包消费计数）；A47 仍 FP；borrow 169；测试 1901；B10 非 B9、不混入 B9 clean）**；**B9 40/40 收口；clean 31/40；R32/R36/R40 CI 重跑 4/4 绿（D354）；P36/B9 clean 待 independent/verify 复核（不预判 40/40 clean）**；**IR-83 [P0] OPEN（v56：83/OPEN 8；P0 4；P2 4；closed 67；P0 45/41）**；**Gate-L NOT_PASSED；1.0 未完成**；无发布/P0 不 waiver/L2；不预判 v57。",
-  "updated_at": "2026-12-27T20:15:00+08:00",
+  "updated_at": "2026-12-27T20:30:00+08:00",
   "tests": 1901,
   "commit": "d1ba3023",
   "release_status": "NO_RELEASED_VERSION；Gate-L NOT_PASSED；1.0 未完成；发布仅用户决定",
@@ -80,7 +80,12 @@
     "docs_clean": "task-113 COMPLETED/accepted: a2b601de (3 files docs-only; B9 clean 36/40; P36a clean/P36b not clean/P36c clean/P36 not clean; B10 1/40; IR-83 OPEN; residual 0)",
     "gate_l_independent": "task-114 in_progress (independent-review): Gate-L other blocks readiness/evidence matrix + B10-R1 review",
     "gate_l_verify": "task-115 in_progress (verify-release): GL-09/10/11d evidence + GL-01/CI/Linux + B10 CI tracking",
-    "docs_gl050607": "task-116 in_progress (docs-delivery): GL-05/06/07 evidence gaps/next batch; no tutorial rewrite; no R41+ results"
+    "docs_gl050607": "task-116 COMPLETED/accepted: cc18b1be (2 files docs-only; GL-05/06/07 evidence/gaps; GL-05/06/07 not closed; residual 0)",
+    "docs_b2": "task-117 in_progress (docs): GL-05 manual 14/15/16/17 sync + README/18 notes; no tutorial/HTML; <=5 files; D357 approved",
+    "docs_b4": "task-118 in_progress (docs): GL-07 R-11 hashmap_entries to 18 §7, BI-30 status cell, 9 source-missing classification, contract JSON archive; D357 approved",
+    "docs_b3": "task-119 blocked_by 117/118 (docs): GL-06 verify.ps1 quiet-window refresh; D357 approved",
+    "docs_b5": "B5 HTML rebuild NOT authorized now (tutorial/HTML frozen; only after B2 + explicit Lead/user approval)",
+    "docs_b6": "B6 closure readiness matrix after B2/B3/B4; no closure claim"
   },
   "b7": {
     "rounds_done": 29,
@@ -491,5 +496,6 @@
   "goal_b9": "completed rev6; B9 40/40 closed; clean 36/40; P36b/P36 not clean; evidence recorded",
   "goal_current": "goal-32b1ccc8-ee2d-45b7-8eb7-c447461ad924 active; Gate-L other key blocks -> Gate-L acceptance; max 45",
   "d355": "Clean ruling adopted: P36a clean, P36b not clean (R36 FN-2; R37 fix not retroactive), P36c clean, P36 not clean; B9 40/40 closed, clean 36/40; CI green; IR-83 OPEN (eligible, held to Gate-L/GAP stage); B10 1/40 non-B9; user C -> Gate-L other blocks plan + tasks 113-116; B9 goal completed, new Gate-L goal active; no release/P0 waiver/L2",
-  "d356": "docs task-113 a2b601de accepted (3 docs-only; clean 36/40 corrected; P36a clean/P36b not clean/P36c clean/P36 not clean; B10 1/40; IR-83 OPEN; residual 0); task-116 in_progress; task-114/115 in_progress; B10 CI in progress, no R2 yet; Gate-L other blocks active; no release/P0 waiver/L2"
+  "d356": "docs task-113 a2b601de accepted (3 docs-only; clean 36/40 corrected; P36a clean/P36b not clean/P36c clean/P36 not clean; B10 1/40; IR-83 OPEN; residual 0); task-116 in_progress; task-114/115 in_progress; B10 CI in progress, no R2 yet; Gate-L other blocks active; no release/P0 waiver/L2",
+  "d357": "docs task-116 cc18b1be accepted (2 docs-only; GL-05/06/07 evidence/gaps; not closed; residual 0); Lead D357: R-11 add hashmap_entries to 18 §7, BI-30 missing status cell, 9 source-missing classify planned/unimplemented/extraction (not supported); B2 approved (manual 14/15/16/17; no tutorial/HTML; <=5 files); B3 approved quiet window; B4 approved; B5 HTML not authorized; B6 later; tasks 117/118 in_progress, 119 blocked; B10 1/40 CI in progress; IR-83 OPEN; no release/P0 waiver/L2"
 }
