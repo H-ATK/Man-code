@@ -753,3 +753,5 @@
 - verify R27 已核（56/56，与 P35g 一致）；R28 未 clean（CI 磁盘满；fix `2f97fb82`）；verify R28 待 CI；R29 未起；v56 不变；不预判 v57；无发布/P0/L2；task-106 in_progress。
 ### P35h 2A / R28 §6+D308：门 929.2s/1890；CI 4/4（`41b8d0ff`）；R28 回填/verify 待；R29 未起→P35i；v56
 - R28 门/CI 齐（清盘修复）；R28 回填/verify 待；R29 未起；P35 终稿待 R29–R30；v56 不变；不预判 v57；无发布/P0/L2；task-106 in_progress。
+### P35i 更新（R29 保守部分通过；IR-83 OPEN；无新 FN；FP/ack→R30+；R29 待 clean；R30 WIP→P35j）
+- R29 复核（P35i）：vec_get 只读链收口；无新 FN；保守 FP 字段后 Index/可变·写/闭包整根 env/返回引用 GAP→R30+；IR-83 不关闭；R29 待 clean/verify 待；R30 WIP 未碰；P35 终稿待 R30+verify R30；v56 不变；不预判 v57；无发布/P0/L2；task-106 in_progress。
