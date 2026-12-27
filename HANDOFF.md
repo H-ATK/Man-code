@@ -3,6 +3,7 @@
 > 当前值只认 `status/manifest.json` + 本文件；历史/决策全文见 `设计文档/19`、B9/B10 台账、`docs/l9.5`、git。许可证 MITNC-1.0；Gate-L **NOT_PASSED**；1.0 未完成；无发布；P0 不 waiver；L2；C+4 冻结/C+5=A；GAP-35 OPEN。
 
 ## 当前状态
+- **D369 docs task-123 `de8c5a45` 验收（B6）**：GL-05/06/07 **0/3 可签核、均未关闭**（B6 证据矩阵；`[skip ci]`；残余 0）；Lead 决策：**R-03 修（task-125，不 waiver）**、**contract-bi 进 CI（task-124 verify；公开免费/$0）**、BI 单一源 R-04 留 GL-07 缺口/backlog、**B5 HTML/教程解冻待用户**、clean VM/UEFI 待用户、Gate 清单旧文不改、IR-83 OPEN；B10 9/40（R10 构建中；非 B9）；无付费动作/成本预审批；不发布/P0 不 waiver/L2。
 - **D368 docs task-119 `e8d4dd6f` 验收（B3）**：GL-06 D0 空窗刷新 **PASS**（18 模块/91 tests/5,355 行；41.94s；`[skip ci]`；未改实现/未堆行；GL-06 仍未完成：D1–D4 等 GL-08）；B2/B3/B4 三批齐；**task-123 B6 就绪矩阵**交 docs；B5 HTML 不授权；**B10 9/40**（R9 A15 矩阵更正；R10 构建中；非 B9）；成本预审批/无付费动作；IR-83 OPEN；不发布/P0 不 waiver/L2。
 - **D367 成本预审批红线（用户 18:41）**：任何可能计费动作**先报用户并获明确同意**；报告免费额度/公开仓/预估费用/硬上限/免费替代；默认公开仓+本地+无支付+$0 预算；**私仓 Actions 收费须提前说明**；当前无欠款（included $319.75≥metered $319.63；Next payment due —；5 预算 $0；无支付方式）；不代付/不把估算当发票；详见 incident §8；对全 agent 生效。
 - **D366 账单核对结论（用户 mm.pdf）**：51 行 usage report：**gross $318.79 / discount $318.79 / net $0.00（51/51 行 net=0）**；付款历史空/无支付方式/无订阅 → **不欠 $300；不要付款/绑卡/加支付方式**；$300+ 是 gross 使用量不是债务；Actions 被停=无支付方式/spending limit；Man-code 公开→免费；无需 Support（除非概览显示 Overdue）；成本纪律不变（`[skip ci]`/单推/不私仓无限量）；**B10 7/40**（R6 GL-04a、R7 GAP-25；R8+ core-first）；B3 等空窗；IR-83 OPEN；不发布/P0 不 waiver/L2。
