@@ -40,3 +40,8 @@
   - **(A) 调用实参移动未跟踪**：`take_w2(w2); w2...`、`let z=take_w2(w2); w2...`、`take_w2(w2); let h:W2=w2`（Rust E0382）；R22 只记 Use/Aggregate 移动，未记 Call args。
   - **(B) 条件/循环重初始化清 moved 过宽**：`let h=w2; if c { w2=W2(...) } w2...`、`while c { w2=W2(...); c=0 } w2...`（Rust E0382）；线性扫描无条件 `moved.remove`；`if c { let h=w2 } else { w2... }` 为 FP（Rust 允；路径不敏感，报告已列）。
 - **处置（D285）**：均为 IR-83 同族 → **IR-83 保持 OPEN [P0]；不新开 IR；不关闭**；**R23+ 覆盖 A/B + ①③ + move 路径敏感（或保守分支 join）；R21 4 FP 保持**；R22 报告加 Lead correction；v56 不变；不预判 v57。
+
+## verify R22（`9b5dc63a`）与 P35b 2A（`f771757f`；D286）：R22 clean 由 Lead 记
+
+- **verify R22**：`9b5dc63a`——29 探针×R21/R22=**58/58**；Rust **29=20 拒+9 允**；11 收口/更正（裸局部 W2/Wn 移出后源再用、`O113(w2)`/元组、读写已移动字段、二次移出、`sa.w=w2`、`sa.arr[0]=w2`、`sa.w.inner=w`、`a=b` 后源再用；**P35b 更正核实：残留②实际已修**）；残留①③ 4 例（`sa.w=sa.arr[0]`、`sa.arr[0]=sa.arr[1]`、`o.w=sa.arr[0].inner`、`a[0]=sa.arr[0].inner`；Rust E0508）；P35b 新 FN A 3 例（调用实参移动未跟踪；E0382）、B 2 例（if/while 重初始化清 moved 过宽；E0382）；路径 FP + R21 4 FP；回归 R21 3 diff 预期、R20..R1/B8/B7 0 diff；R-12 11/11；borrow 152/152。
+- **R22 clean（Lead D286）**：门 850.7s/1884；CI `52032601148` success 4/4 attempt1；回填 `9bc74c9f`；P35b `ebe12520`/2A `f771757f`；verify R22 `9b5dc63a` 齐；**IR-83 保持 OPEN、不新开 IR**；R22+ 残留（①③ + A/B + 路径敏感/分支 join）→R23+；v56 不变；不预判 v57。

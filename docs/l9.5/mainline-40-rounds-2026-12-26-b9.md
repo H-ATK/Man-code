@@ -326,3 +326,4 @@
 - **文档/证据**：`b9-r22-aggregate-move-use-2026-12-27.md`、P-274、P-273 交叉、21 §509、B9 台账 R22、17/三环 B9-R22、HANDOFF、manifest、B2 同步。
 - **全量门/CI**：（回填）。
 > **2026-12-27 09:0x D285**：B9-R22 收口 22/40（`57d4ac22`/回填 `9bc74c9f`；门 850.7s/1884 PASS；CI `52032601148` success 4/4；borrow 152；IR-83 残留 2/5 + `sa.w=w`/`sa.arr[0]=w`/`sa.w.inner=w` 已修；更正 R22 残留②；P35b 新 FN A/B→R23+）；IR-83 保持 OPEN、不新开 IR；R22 未 clean；v56 不变；R23 WIP；不预判 v57。
+> **2026-12-27 09:1x D286**：R22 verify `9b5dc63a` + P35b 2A `f771757f`；**R22 clean 由 Lead 记**（门 850.7s/1884；CI `52032601148` 4/4；P35b `ebe12520`；verify R22 58/58；Rust 29=20+9；11 收口/更正；残留①③ 4 + A 3 + B 2→R23+；路径 FP）；IR-83 保持 OPEN、不新开 IR；v56 不变；R23 WIP；不预判 v57。
