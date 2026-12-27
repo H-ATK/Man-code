@@ -1,7 +1,7 @@
 {
   "stage": "**工作中（D284；goal active/armed；B9 R1–R40）**；**B9 21/40（R1–R21 收口；R21 clean：门 905.3s/1883；CI `52029651798` success 4/4；borrow 151；P35a `9e5fe4c9`；verify R21 `8532d40b`；6 真 FN 收口；4 FP；5 残留；无新其他 FP/FN；B9-R22 WIP）**；**IR-83 [P0] OPEN（v56 不变：83/OPEN 8；P0 4：IR-01/02/03/83；P2 4；closed 67；P0 45/41）——R21 保守部分收口；4 FP：`sa.w.inner`/`sa.w`/`w2.inner`/`let h=t.0`→R22+；5 残留 FN（裸局部 W2/Wn 源再用 E0382；`o.w=sa.arr[0].inner` E0508；`o.w=w` E0382；`a[0]=sa.arr[0].inner` E0508；独立根裸 Wn E0382）→R22+；更正 `sa.w=t.0` 非 FP（R21/Rust 均允）；IR-83 保持 OPEN、不新开 IR**；**R22 WIP（check.rs/l-mir lib.rs/verify.rs/borrow_soundness.rs；lock 08:26:52；不写 R22 结果）；P35=R21–R30（P35b/verify R22 待）；R23–R40 待**；**P34 终稿 `c2c632e2`；verify R11–R20 10/10（354 checks）；docs task-105 R20/P34 批次在途**；**B8 归档 29/40**；repair 待命；C+4 冻结/C+5=A；GAP-35 OPEN；无发布/P0 不 waiver/L2；Gate-L NOT PASSED；1.0 未完成",
-  "updated_at": "2026-12-27T08:40:00+08:00",
-  "tests": 1883,
+  "updated_at": "2026-12-27T08:35:46+08:00",
+  "tests": 1884,
   "commit": "c5f02341",
   "release_status": "NO_RELEASED_VERSION（尚无任何已发布版本；当前开发主线=未来 1.0 本体；1.0 = Gate-L + 其余设计清单项（服务器线已删除 D108；其余无排除项；Xtensa Tier3 不入 must；D112 默认应用/白名单入 1.0；自研浏览器为后续新项、非既有清单排除）；1.0 是未来目标版本/内部验收名；Gate-L 未过；发布由用户决定）",
   "release_policy": {
@@ -129,7 +129,7 @@
     "p32_verify": "task-91 completed (P32 B8 R22-R29 archive; verify f1df908c; R29 verify 36/36; R30-R31 not run)",
     "p31_docs": "P31/v45 + P30/v44 + tutorial v0.3.2; docs task-87/84 WIP; wait lock window",
     "repair_portable": "task-88 completed (0a999265+58256df1); independent verify task-89 completed d89db2aa: 157/0, 25/0, 19/0, F2P 58/99, manual 5/5; GAP-35 OPEN (real zip/clean VM/editor/runtime edges unverified); docs next batch sync; no close",
-    "mainline": "B9-R21 closed (968b7b7c gate 905.3s/1883 + CI 52029651798 success + backfill): IR-83 [P0] OPEN conservative partial fix (aggregate-with-&mut copy-out; element/field/tuple copies fixed; residual bare-local copy + conservative FP -> R22+; IR-83 not closed); P35=B9 R21-R30 started; P34 closed 10/10; B9 21/40; R22 next; goal active/armed",
+    "mainline": "B9-R22 self-test done (IR-83 residual 2/5 fixed: bare-local aggregate move-use; W2/Wn moved-out source reuse rejected; legal moves/chains/closure kept; field/element-target residuals + branch-order FP -> R23+; IR-83 OPEN not closed; borrow 152; tests 1884; P35=R21-R30 R21 clean + R22 done; R22 unreviewed); gate/CI pending; B9 22/40; R23 next; goal active/armed",
     "docs_r21_r24": "task-87 1c62c5d4; PAUSED D233; next batch R29 closure/verify/P32 pause note after resume; tutorial unchanged",
     "p33_independent": "task-92 completed (P33 B9 R1-R10 reviewed; P33j+final 965e2fb8); P34 task-99 pending (B9 R11-R20)",
     "p33_verify": "task-93 completed (P33 B9 R1-R10 verify; final 6a0d9dcd 10/10 PASS); P34 task-100 pending (B9 R11-R20)",
@@ -873,10 +873,10 @@
     "goal": "old goal edited to B9 objective/budget (roundsStarted 59->99) but phase paused; resume requires user"
   },
   "b9": {
-    "rounds_done": 21,
+    "rounds_done": 22,
     "rounds_total": 40,
-    "current_round": 22,
-    "state": "B9 21/40 (P33 10/10 + P34 10/10; R21 clean recorded by Lead: 968b7b7c/backfill 70a53ce5; gate 905.3s/1883 PASS; CI 52029651798 success 4/4 attempt1; borrow 151; P35a 9e5fe4c9; verify R21 8532d40b; 42/42 probes; Rust 21=11+10; regressions 0 diff; 6 true FN fixed; 4 conservative FP; 5 residual FN; IR-83 OPEN; R22 WIP); v56 unchanged (83/OPEN 8; P0 4: IR-01/02/03/83; P2 4; closed 67; P0 45/41); no v57",
+    "current_round": 23,
+    "state": "B9-R22 done (gate pending; IR-83 [P0] OPEN D282 v56 83/OPEN 8; P35=B9 R21-R30 R21 clean + R22 done; P34 closed 10/10; P33 archived 10/10): IR-83 residual bare-local aggregate move-use: check_aggregate_move_uses + l-mir rvalue_used_locals; W2/Wn moved out then source reused rejected (rustc E0382); legal moves/move chains/closure env kept; residual field/element-target 3 items + path-insensitive FP -> R23+; IR-83 not closed; borrow 152; tests 1884; R22 unreviewed; B9 22/40; B8/P32 archived R22-R29",
     "started_at": "2026-12-26T21:1x+08:00",
     "r1": {
       "commit": "f2b1c0c0",
@@ -1131,6 +1131,19 @@
       "tests": 1883,
       "new_ir": "IR-83 OPEN (registered D282); R21 conservative partial fix does not close it; P35a additional residual FNs/FP same family -> R22+",
       "review": "P35a 9e5fe4c9 passed; verify R21 8532d40b passed (42/42; Rust 21=11+10; borrow 151/151; regressions 0 diff; 6 true FN fixed; 4 FP; 5 residual); R21 clean recorded by Lead (D284); IR-83 OPEN; correction: sa.w=t.0 is non-FP (R21+Rust allow; FP is tuple->named local let h=t.0)"
+    },
+    "r22": {
+      "commit": "pending",
+      "kind": "IR-83 residual (2/5): bare-local aggregate-with-&mut moved out then source reused rejected; legal moves/move chains/closure env kept; field/element-target residuals R23+; IR-83 OPEN",
+      "fix": "l-borrow check.rs check_aggregate_move_uses (scan: move-out => moved; later use/again-move reject; bare-local target reinit revived) + l-mir verify.rs used_locals/rvalue_used_locals pub + lib re-export",
+      "test": "aggregate_move_use_after_move_rejected_r22 (3 allow + 7 reject)",
+      "borrow": 152,
+      "tests": 1884,
+      "gate": "pending",
+      "ci": "pending",
+      "review": "not independently reviewed; P35 R21-R30 review pending",
+      "ir83": "OPEN (D282); not closed; residual 3 field/element-target items + branch-order FP -> R23+",
+      "notes": "legal move + move chain + closure env + O12(w) kept; R21 4 FP remain; R21/R7-R21 preserved"
     }
   },
   "goal": {

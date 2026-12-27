@@ -8622,3 +8622,46 @@ fn aggregate_mut_copy_out_of_place_rejected_r21() {
     acc("b9r21_reborrow_twice_allowed", &mk("    let z: i64 = take_wn(&mut sa.arr[0].inner)\n    let z2: i64 = take_wn(&mut sa.arr[0].inner)\n    return z + z2\n"));
     acc("b9r21_aggregate_move_bare_local_allowed", &mk("    let w: Wn112 = Wn112(&mut p, &mut q)\n    let o: O112 = O112(w)\n    let z: i64 = o.w.r.a\n    return z\n"));
 }
+
+// ---------------------------------------------------------------- B9-R22：IR-83 残留——裸局部含 `&mut` 聚合移出后源再用 → 拒；合法移动/移动链/闭包保持
+/// B9-R22（B9 第二十二轮；基线 B9-R21 `968b7b7c`；rustc 1.100.1 对照；**P35=B9 R21–R30**）：
+/// **IR-83 残留收口（IR-83 保持 OPEN，不关闭）**：`let h: W2 = w2`、`O2(w2)`、`(w2, 1)` 把具名局部含 `&mut`
+/// 的聚合按值移出后，源局部旧仍可再用 → 与副本形成两个独占别名（rustc E0382）。R21 只拦投影来源复制；
+/// 本轮（`crates/l-borrow/src/check.rs` + `l-mir verify::rvalue_used_locals`）：新增 `check_aggregate_move_uses`
+/// 顺序扫描——裸局部含 `&mut` 聚合被 `Use`/聚合字段移出时记「已移动」；其后使用源（字段读/写/借用/传参/return）
+/// → 拒「不能使用已移动的聚合」；再移出 → 拒「再次移动」；目标裸局部重初始化 → 重新存活。
+/// 拒（rustc E0382）：`let h: W2 = w2; h…; w2.inner.r.bump(1)`；`let o = O2(w2); …; w2…`；读/写已移动字段；
+/// `(w2,1)` 后复用 w2；移动链 `a=b` 后再用 b；`let h=w2; let o=O2(w2)`（再次移动）。
+/// 允（rustc 允）：合法移动后只用新持有者（`let h = w2; h…`、`let o = O2(w2); o.w…`）、移动链
+/// `a=b; c=a; *c.a=..`（目标重初始化→存活）；闭包 env 捕获保持（既有闭包规则；`borrow_soundness` 全绿）。
+/// 边界（→R23+）：数组/字段移动到字段目标（`sa.x = w2`）与经函数实参的裸局部移动未纳入本扫描；
+/// R21 的投影来源拒（元素/字段/元组复制）与保守 FP 保持；`let h: Wn = w` 旧已拒。
+#[test]
+fn aggregate_move_use_after_move_rejected_r22() {
+    let rej = |name: &str, src: &str| {
+        let s = format!("{HEADER}\n{src}");
+        let (ok, err) = check(name, &s);
+        assert!(!ok, "[{name}] 应被拒绝：{err}\n{s}");
+    };
+    let acc = |name: &str, src: &str| {
+        let s = format!("{HEADER}\n{src}");
+        let (ok, err) = check(name, &s);
+        assert!(ok, "[{name}] 不应被拒绝：{err}\n{s}");
+    };
+    let st = "struct P113 {\n    a: i64,\n    b: i64\n}\nimpl P113 {\n    fn bump(&mut self, k: i64) i64 {\n        self.a += k\n        return self.a\n    }\n}\nstruct Wn113 {\n    r: &mut P113,\n    s: &mut P113\n}\nstruct W2113 {\n    inner: Wn113,\n    r: &mut P113,\n    s: &mut P113\n}\nstruct O113 {\n    w: W2113\n}\nstruct SP113 {\n    a: &mut i64,\n    b: &mut i64\n}\n";
+    let mk = |body: &str| {
+        format!("{st}fn main() i64 {{\n    let mut p: P113 = P113(1i64, 2i64)\n    let mut q: P113 = P113(3i64, 4i64)\n    let mut p4: P113 = P113(21i64, 22i64)\n    let mut q4: P113 = P113(23i64, 24i64)\n    let mut p5: P113 = P113(31i64, 32i64)\n    let mut q5: P113 = P113(33i64, 34i64)\n    let mut p6: P113 = P113(41i64, 42i64)\n    let mut q6: P113 = P113(43i64, 44i64)\n    let mut za: i64 = 1i64\n    let mut wb: i64 = 2i64\n    let mut xc: i64 = 3i64\n    let mut yd: i64 = 4i64\n    let mut ze: i64 = 5i64\n    let mut wf: i64 = 6i64\n{body}}}\n")
+    };
+    // 允：合法移动（let / 聚合）、移动链
+    acc("b9r22_legal_let_move_allowed", &mk("    let w2: W2113 = W2113(Wn113(&mut p4, &mut q4), &mut p5, &mut q5)\n    let h: W2113 = w2\n    let z: i64 = h.inner.r.bump(1i64)\n    return z\n"));
+    acc("b9r22_legal_agg_move_allowed", &mk("    let w2: W2113 = W2113(Wn113(&mut p4, &mut q4), &mut p5, &mut q5)\n    let o: O113 = O113(w2)\n    let z: i64 = o.w.inner.r.bump(1i64)\n    return z\n"));
+    acc("b9r22_move_chain_allowed", &mk("    let mut a: SP113 = SP113(&mut za, &mut wb)\n    let mut b: SP113 = SP113(&mut xc, &mut yd)\n    a = b\n    let mut c: SP113 = SP113(&mut ze, &mut wf)\n    c = a\n    *c.a = 9i64\n    return *c.b\n"));
+    // 拒：移出后使用源 / 再次移动 / 移动链后用源
+    rej("b9r22_use_after_let_move_rejected", &mk("    let w2: W2113 = W2113(Wn113(&mut p4, &mut q4), &mut p5, &mut q5)\n    let h: W2113 = w2\n    let z: i64 = h.inner.r.bump(1i64)\n    let y: i64 = w2.inner.r.bump(1i64)\n    return z + y\n"));
+    rej("b9r22_use_after_agg_move_rejected", &mk("    let w2: W2113 = W2113(Wn113(&mut p4, &mut q4), &mut p5, &mut q5)\n    let o: O113 = O113(w2)\n    let z: i64 = o.w.inner.r.bump(1i64)\n    let y: i64 = w2.inner.r.bump(1i64)\n    return z + y\n"));
+    rej("b9r22_read_moved_field_rejected", &mk("    let w2: W2113 = W2113(Wn113(&mut p4, &mut q4), &mut p5, &mut q5)\n    let h: W2113 = w2\n    let y: i64 = w2.inner.r.a\n    return y\n"));
+    rej("b9r22_write_moved_field_rejected", &mk("    let w2: W2113 = W2113(Wn113(&mut p4, &mut q4), &mut p5, &mut q5)\n    let h: W2113 = w2\n    w2.inner.r.a = 9i64\n    return h.inner.r.a\n"));
+    rej("b9r22_tuple_move_reuse_rejected", &mk("    let w2: W2113 = W2113(Wn113(&mut p4, &mut q4), &mut p5, &mut q5)\n    let t: (W2113, i64) = (w2, 5i64)\n    let z: i64 = t.0.inner.r.a\n    let y: i64 = w2.inner.r.a\n    return z + y\n"));
+    rej("b9r22_move_chain_use_source_rejected", &mk("    let mut a: SP113 = SP113(&mut za, &mut wb)\n    let mut b: SP113 = SP113(&mut xc, &mut yd)\n    a = b\n    *b.a = 9i64\n    return 0i64\n"));
+    rej("b9r22_double_move_rejected", &mk("    let w2: W2113 = W2113(Wn113(&mut p4, &mut q4), &mut p5, &mut q5)\n    let h: W2113 = w2\n    let o: O113 = O113(w2)\n    let z: i64 = h.inner.r.a + o.w.inner.r.a\n    return z\n"));
+}

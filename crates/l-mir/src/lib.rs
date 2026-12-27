@@ -27,5 +27,5 @@ pub use mir::{GlobalInit, MirGlobal};
 pub use print::{print_fn, print_program, ty_name};
 pub use verify::{
     no_alloc_indirect_violations, no_alloc_unknown_external_violations, no_alloc_violations,
-    verify, verify_after_dce,
+    rvalue_used_locals, verify, verify_after_dce,
 };

@@ -4189,6 +4189,8 @@ fn check_fn(f: &MirFn, fns: &[MirFn], types: &TypeTable, diags: &mut Vec<Diagnos
     }
     // B7-R15：闭包捕获具名 `&mut` 局部后原局部仍可用/可再次捕获 → 与 env 别名（独立于 facts，放在早退之前）。
     check_closure_mut_capture(f, types, diags);
+    // B9-R22（IR-83 残留）：含 `&mut` 聚合裸局部移出后源再用 → 拒（rustc E0382）。
+    check_aggregate_move_uses(f, types, diags);
     // B2-R7：**没有任何借用事实 → 借用检查不可能报任何诊断**（全部 BORROW-CONFLICT 都需 facts/state）。
     // 跳过 may-def / NLL / 数据流（对无借用的大函数（H3 100k 行、readall 等）是纯开销；旧实现 O(n²)）。
     // B8-R1：**无 Ref 事实但含引用/函数指针/闭包局部或参数**（`fn g(a:&mut i64){ two(a,a) }` / `apply_mut` 的 `f(a,a)`）
@@ -6131,6 +6133,150 @@ fn is_vecget_temp(f: &MirFn, local: u32) -> bool {
         }
     }
     false
+}
+
+/// B9-R22（IR-83 残留）：**含 `&mut` 的聚合裸局部移动/复制语义**——`let h: W2 = w2`、`O(w2)`、`(w2,1)`
+/// 等把具名局部聚合按值移出后，源局部必须视为「已移动」；再使用源（字段读/写/借用/传参/return）→ 拒
+/// （rustc E0382；旧 Man 复制后源仍可用 → 与副本形成双独占别名，IR-83 残留 FN）。
+/// 允许合法移动：源此后不再用；移动链 `a = b; c = a`（目标重初始化 → 重新存活）；闭包 env 捕获保持
+/// （env 复制是闭包唯一贷款，w 之后仍可用，既有闭包规则处理）；字段到字段移动 `sa.a = sb.a` 保持既有重挂。
+fn check_aggregate_move_uses(f: &MirFn, types: &TypeTable, diags: &mut Vec<Diagnostic>) {
+    let is_agg_mut = |ty: l_types::TyId| ty_agg_contains_mut_ref(types, ty, 0);
+    let local_ty = |id: u32| f.locals.get(id as usize).map(|l| l.ty);
+    let user_local = |id: u32| {
+        f.locals.get(id as usize).is_some_and(|l| {
+            !l.name.starts_with("tmp") && !l.name.starts_with("__env") && !l.name.starts_with("_")
+        })
+    };
+    let env_target = |place: &Place| is_closure_env_temp(f, types, place.local.0);
+    let mut moved: BTreeSet<u32> = BTreeSet::new();
+    let report = |id: u32, verb: &str, diags: &mut Vec<Diagnostic>| {
+        let name = local_name(f, id);
+        diags.push(
+            Diagnostic::error(
+                codes::BORROW_CONFLICT,
+                f.span,
+                format!(
+                    "不能{verb}已移动的聚合（`{name}`）：含 `&mut` 引用；移动/复制后源不可再用（否则与副本形成两个独占别名）"
+                ),
+            )
+            .with_help("移走后只使用新持有者；若要继续用源，改为只借用字段（`&mut *…`）或重组聚合"),
+        );
+    };
+    for block in &f.blocks {
+        for stmt in &block.stmts {
+            match stmt {
+                Statement::Assign { place, value } => {
+                    let tgt = place.local.0;
+                    let tgt_bare = place.projections.is_empty();
+                    let tgt_env = env_target(place);
+                    // 本语句按值移出的具名局部（裸局部聚合、含 &mut；env 捕获/内部临时除外）
+                    let mut moved_srcs: Vec<u32> = Vec::new();
+                    let mut src_roots: Vec<u32> = Vec::new();
+                    match value {
+                        Rvalue::Use(src) => {
+                            src_roots.push(src.local.0);
+                            if src.projections.is_empty()
+                                && !tgt_env
+                                && user_local(src.local.0)
+                                && local_ty(src.local.0).is_some_and(is_agg_mut)
+                            {
+                                moved_srcs.push(src.local.0);
+                            }
+                        }
+                        Rvalue::Aggregate { fields, .. } => {
+                            if !tgt_env {
+                                for op in fields {
+                                    if let Operand::Copy(p) | Operand::Move(p) = op {
+                                        if p.projections.is_empty()
+                                            && user_local(p.local.0)
+                                            && local_ty(p.local.0).is_some_and(is_agg_mut)
+                                        {
+                                            moved_srcs.push(p.local.0);
+                                        }
+                                    }
+                                }
+                            }
+                            src_roots
+                                .extend(l_mir::rvalue_used_locals(value).into_iter().map(|l| l.0));
+                        }
+                        _ => {
+                            src_roots
+                                .extend(l_mir::rvalue_used_locals(value).into_iter().map(|l| l.0));
+                        }
+                    }
+                    // 目标为投影（`w2.field = ..`）时算作使用已移动源；裸局部目标是重初始化（先判后用）。
+                    let mut uses: Vec<u32> = src_roots
+                        .into_iter()
+                        .filter(|u| !moved_srcs.contains(u))
+                        .collect();
+                    if !tgt_bare {
+                        uses.push(tgt);
+                    }
+                    uses.sort_unstable();
+                    uses.dedup();
+                    for u in uses {
+                        if moved.contains(&u) {
+                            report(u, "使用", diags);
+                            break;
+                        }
+                    }
+                    // 目标裸局部聚合重初始化 → 重新存活
+                    if tgt_bare
+                        && !tgt_env
+                        && user_local(tgt)
+                        && local_ty(tgt).is_some_and(is_agg_mut)
+                    {
+                        moved.remove(&tgt);
+                    }
+                    for s in moved_srcs {
+                        if s == tgt {
+                            continue;
+                        }
+                        if moved.contains(&s) {
+                            report(s, "再次移动", diags);
+                        } else {
+                            moved.insert(s);
+                        }
+                    }
+                }
+                Statement::Drop { place } => {
+                    if moved.contains(&place.local.0) {
+                        report(place.local.0, "使用", diags);
+                    }
+                }
+                Statement::Asm { args, outputs, .. } => {
+                    for (_, op) in args {
+                        if let Operand::Copy(p) | Operand::Move(p) = op {
+                            if moved.contains(&p.local.0) {
+                                report(p.local.0, "使用", diags);
+                            }
+                        }
+                    }
+                    for (_, p) in outputs {
+                        if moved.contains(&p.local.0) {
+                            report(p.local.0, "使用", diags);
+                        }
+                    }
+                }
+                _ => {}
+            }
+        }
+        match &block.terminator {
+            Terminator::SwitchInt {
+                discriminant: Operand::Copy(p) | Operand::Move(p),
+                ..
+            } if moved.contains(&p.local.0) => {
+                report(p.local.0, "使用", diags);
+            }
+            Terminator::Return {
+                value: Some(Operand::Copy(p) | Operand::Move(p)),
+            } if moved.contains(&p.local.0) => {
+                report(p.local.0, "使用", diags);
+            }
+            _ => {}
+        }
+    }
 }
 
 /// B7-R7：**不能把 `&mut` 引用从容器元素/字段/下标复制出来**（`let r = sv.v[0]`、`let r = w.r`、

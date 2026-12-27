@@ -2081,6 +2081,10 @@ fn find_ty(types: &TypeTable, pred: impl Fn(&TyData) -> bool) -> Option<TyId> {
 /// 覆盖所有 Rvalue 变体（与 MIR 验证器同一份遍历，避免 NLL 与验证器漂移）；只收根局部
 /// （`place.local` / 操作数局部），不收 Projection::Index 的下标局部——NLL 只关心**引用持有者**
 /// 局部是否还活着，下标局部是整数、不会是引用持有者。保守方向：宁可多算 use，不误释放借用。
+pub fn rvalue_used_locals(rv: &Rvalue) -> Vec<l_hir::LocalId> {
+    used_locals(rv)
+}
+
 pub fn used_locals(rv: &Rvalue) -> Vec<l_hir::LocalId> {
     let mut out = Vec::new();
     collect_used_locals(rv, &mut out);
