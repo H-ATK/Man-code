@@ -129,9 +129,9 @@ crates/
 
 ## 平台支持边界（开发期/C+2 候选；未发布）
 
-> 2026-12-23 D109/IR-30；**当前无发布版本，C+2 冻结 E2 非 release-ready**；以下为当前候选/开发期支持边界，不是 1.0 发布支持声明。
+> 2026-12-23 D109/IR-30；**2026-12-27 D398 临时边界（待用户确认；task-158 记录，非最终支持声明）**；**当前无发布版本，C+2 冻结 E2 非 release-ready**；以下为当前候选/开发期支持边界，不是 1.0 发布支持声明。
 
-- **Linux**：构建于 Ubuntu 24.04（glibc 2.39）；`lanc` 需 **glibc ≥ 2.39**；bundled LLVM/libstdc++ 需 glibc ≥ 2.38/2.36。**RHEL/Rocky 10+（glibc 2.39+）支持**（Rocky 10.3 clean VM 33/0/1 PASS）；**RHEL/Rocky 9（glibc 2.34）不支持**（真实兼容性边界；不是安装问题）；Fedora 43/Ubuntu 24.04 clean VM 已验证。
+- **Linux**：**D398 临时边界（2026-12-27；待用户确认；task-158 记录）**：当前二进制最低 **glibc ≥2.38**（捆绑 LLVM 23.1.7 需 `GLIBC_2.38`/2.36）；**Rocky 9.9/RHEL 9（glibc 2.34）不支持当前 LLVM 捆绑**（安装/rpm/回滚通过；doctor/LLVM 因缺 `GLIBC_2.38` 失败 = **兼容缺口，非 lanc 代码缺陷**；**不给 Rocky 9 通过**）；**Ubuntu 24.04（glibc 2.39）通过**（clean VM deb 32/0/2）；**Fedora 43（glibc 2.42）通过**（strict air-gap 62/0/3）；**Rocky 10 未测（D398；旧 F-04 2026-12-23 曾记 Rocky 10.3 clean VM 33/0/1 PASS，时点/口径待 task-160/Lead 统一）**；Debian 12 镜像占位（ENV/USER）；旧 glibc LLVM 独立工具链=后续可选任务/不现在做；**仍不关闭 GL-01/GL-10/Gate-L；不发布**；详见 `docs/l9.5/gl-01-glibc-support-matrix-2026-12-27.md`。
 - **Windows**：Windows 11 Enterprise LTSC 2024 Evaluation build 26100（clean VM、离线）full/Inno/portable 已验证；Inno 内部未直接读、clean Win11 同一 VM/无 checkpoint 为限制；物理/真机、arm64 clean VM、物理 air-gap ENV_BLOCKED（未做，不宣称）。
 - **嵌入式**：仍不支持 8/16；32/64 为主；Xtensa 为 D109 Tier 3 规划（不入 Gate-L/1.0 must；先 spike；不承诺全部 ESP32）。
 - **服务器**：已删除（D108）；只保留 std/Pure 内部必需系统基础。
