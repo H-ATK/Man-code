@@ -8858,3 +8858,96 @@ fn aggregate_move_field_partial_and_container_api_r25() {
         &mk("    let h: Wn117 = sa.arr[0].inner\n    let z: i64 = h.r.a\n    return z\n"),
     );
 }
+
+// ---------------------------------------------------------------- B9-R26：R21 ① 实参/聚合字段部分移动 FP 修复（字段/元组来源进实参/聚合字段/容器值；源再用拒）
+/// B9-R26（B9 第二十六轮；基线 B9-R25 `c91b5f27`；rustc 1.100.1 对照；**P35=B9 R21–R30**）：
+/// **R21 ① 实参/聚合字段投影来源 FP 收口 + 容器字段来源移动（IR-83 仍 OPEN，不关闭）**：
+/// - **R21 ① 实参/聚合字段投影来源 FP**：`take_val(sa.w.inner)`、`O2(sa.w)`、`take_w2(t.0)` 等字段/元组
+///   部分移动（源此后不用）旧 R21 ① 一律拒（rustc 允：移动）；修：R21 ① 仅拒**元素/解引用**来源
+///   （`take_val(sa.arr[0].inner)`、`O2(sa.arr[0])`、`take_w2(*r)` → E0508/E0507）；字段/元组来源改由
+///   `check_aggregate_move_uses` 字段路径跟踪：`Use`/`Call` 实参/`Aggregate` 字段/容器 API value 的
+///   **字段链来源**记 moved（移出后源字段/整根再用拒；目标/兄弟字段允；同语句重复移动拒「再次移动」）。
+/// - **容器字段来源**：`vec_push(vv, sa.w)`、`vec_set(vv,0,sa.w)` 等把字段聚合移入容器后 `sa.w` 不可再用
+///   （旧允 FN；rustc E0382）。
+/// - **局部字段进实参**：`take_val(w2.inner)`（源不用）允；`w2.inner` 再用拒。
+///
+/// 允（rustc 允）：`take_val(sa.w.inner)`、`O2(sa.w)` 后只用 `o.w`、`take_w2(t.0)` 后 `t.1`、局部字段
+/// `take_val(w2.inner)`、`vec_push(vv, sa.w)`（源不再用）、`(sa.w, 5i64)` 聚合字段移动、移出后兄弟字段
+/// （`sa.arr[0]`）可用。
+/// 拒（rustc 拒）：实参/聚合字段移动后源字段再用（`sa.w.inner`/`sa.w`/`w2.inner`）；同语句重复移动
+/// （`take_two(sa.w, sa.w)`、`(sa.w, sa.w)`）；容器字段来源移动后源再用；元素/解引用来源进实参。
+/// 边界（→R27+）：R21 ① 元素/解引用来源仍保守拒（元素为 E0508/E0507 正确；闭包 env 构造保持）；字段跟踪
+/// 未覆盖的 Rvalue 变体（Format/VecGet 等）；`VecExtend` 等；`fn f(w: W2) W2 { return w }` 等返回含引用聚合
+/// 函数由「函数不能返回引用（v1 无生命周期）」拒（GAP-03 边界；非本族 FN）。
+#[test]
+fn aggregate_move_arg_and_aggregate_field_partial_r26() {
+    let rej = |name: &str, src: &str| {
+        let s = format!("{HEADER}\n{src}");
+        let (ok, err) = check(name, &s);
+        assert!(!ok, "[{name}] 应被拒绝：{err}\n{s}");
+    };
+    let acc = |name: &str, src: &str| {
+        let s = format!("{HEADER}\n{src}");
+        let (ok, err) = check(name, &s);
+        assert!(ok, "[{name}] 不应被拒绝：{err}\n{s}");
+    };
+    let st = "struct P118 {\n    a: i64,\n    b: i64\n}\nimpl P118 {\n    fn bump(&mut self, k: i64) i64 {\n        self.a += k\n        return self.a\n    }\n}\nstruct Wn118 {\n    r: &mut P118,\n    s: &mut P118\n}\nstruct W2118 {\n    inner: Wn118,\n    r: &mut P118,\n    s: &mut P118\n}\nstruct O2118 {\n    w: W2118\n}\nstruct SA118 {\n    arr: [W2118; 2],\n    w: W2118\n}\nfn take_wn118(x: Wn118) i64 {\n    return x.r.a\n}\nfn take_w2118(x: W2118) i64 {\n    return x.inner.r.a\n}\nfn take_two118(a: W2118, b: W2118) i64 {\n    return a.inner.r.a + b.inner.r.a\n}\n";
+    let mk = |body: &str| {
+        format!("{st}fn main() i64 {{\n    let mut p1: P118 = P118(1i64, 2i64)\n    let mut q1: P118 = P118(3i64, 4i64)\n    let mut p2: P118 = P118(5i64, 6i64)\n    let mut q2: P118 = P118(7i64, 8i64)\n    let mut p3: P118 = P118(11i64, 12i64)\n    let mut q3: P118 = P118(13i64, 14i64)\n    let mut p4: P118 = P118(15i64, 16i64)\n    let mut q4: P118 = P118(17i64, 18i64)\n    let mut p5: P118 = P118(21i64, 22i64)\n    let mut q5: P118 = P118(23i64, 24i64)\n    let mut p6: P118 = P118(25i64, 26i64)\n    let mut q6: P118 = P118(27i64, 28i64)\n    let mut p7: P118 = P118(31i64, 32i64)\n    let mut q7: P118 = P118(33i64, 34i64)\n    let mut p8: P118 = P118(35i64, 36i64)\n    let mut q8: P118 = P118(37i64, 38i64)\n    let mut p9: P118 = P118(41i64, 42i64)\n    let mut q9: P118 = P118(43i64, 44i64)\n    let mut p10: P118 = P118(45i64, 46i64)\n    let mut q10: P118 = P118(47i64, 48i64)\n    let mut sa: SA118 = SA118([W2118(Wn118(&mut p5, &mut q5), &mut p6, &mut q6), W2118(Wn118(&mut p7, &mut q7), &mut p8, &mut q8)], W2118(Wn118(&mut p9, &mut q9), &mut p10, &mut q10))\n{body}}}\n")
+    };
+    // 允：R21 ① 字段/元组部分移动进实参/聚合字段；合法容器字段来源；兄弟字段
+    acc(
+        "b9r26_arg_field_partial_allowed",
+        &mk("    let z: i64 = take_wn118(sa.w.inner)\n    return z\n"),
+    );
+    acc(
+        "b9r26_agg_field_move_allowed",
+        &mk("    let o: O2118 = O2118(sa.w)\n    let z: i64 = o.w.inner.r.a\n    return z\n"),
+    );
+    acc("b9r26_tuple_arg_partial_allowed", &mk("    let t: (W2118, i64) = (W2118(Wn118(&mut p1, &mut q1), &mut p2, &mut q2), 5i64)\n    let z: i64 = take_w2118(t.0)\n    return z + t.1\n"));
+    acc("b9r26_sibling_after_arg_allowed", &mk("    let z: i64 = take_wn118(sa.w.inner)\n    let y: i64 = sa.arr[0].inner.r.bump(1i64)\n    return z + y\n"));
+    acc("b9r26_local_field_arg_allowed", &mk("    let w2: W2118 = W2118(Wn118(&mut p1, &mut q1), &mut p2, &mut q2)\n    let z: i64 = take_wn118(w2.inner)\n    return z\n"));
+    acc(
+        "b9r26_container_field_move_allowed",
+        &mk("    let mut vv: Vec<W2118> = vec_new()\n    vec_push(vv, sa.w)\n    return 0i64\n"),
+    );
+    acc("b9r26_tuple_agg_field_move_allowed", &mk("    let tt: (W2118, i64) = (sa.w, 5i64)\n    let z: i64 = tt.0.inner.r.a\n    return z + tt.1\n"));
+    acc("b9r26_container_field_inner_allowed", &mk("    let mut vv: Vec<Wn118> = vec_new()\n    vec_push(vv, sa.w.inner)\n    return 0i64\n"));
+    // 拒：实参/聚合字段移动后源再用；同语句重复移动；容器字段源再用；元素/解引用来源进实参
+    rej("b9r26_arg_field_reuse_rejected", &mk("    let z: i64 = take_wn118(sa.w.inner)\n    let y: i64 = sa.w.inner.r.bump(1i64)\n    return z + y\n"));
+    rej(
+        "b9r26_agg_field_reuse_rejected",
+        &mk("    let o: O2118 = O2118(sa.w)\n    let z: i64 = sa.w.inner.r.a\n    return z\n"),
+    );
+    rej("b9r26_local_field_arg_reuse_rejected", &mk("    let w2: W2118 = W2118(Wn118(&mut p1, &mut q1), &mut p2, &mut q2)\n    let z: i64 = take_wn118(w2.inner)\n    let y: i64 = w2.inner.r.a\n    return z + y\n"));
+    rej(
+        "b9r26_dup_arg_rejected",
+        &mk("    let z: i64 = take_two118(sa.w, sa.w)\n    return z\n"),
+    );
+    rej("b9r26_dup_tuple_agg_rejected", &mk("    let tt: (W2118, W2118) = (sa.w, sa.w)\n    let z: i64 = tt.0.inner.r.a\n    return z\n"));
+    rej("b9r26_container_field_reuse_rejected", &mk("    let mut vv: Vec<W2118> = vec_new()\n    vec_push(vv, sa.w)\n    let z: i64 = sa.w.inner.r.a\n    return z\n"));
+    rej(
+        "b9r26_elem_arg_rejected",
+        &mk("    let z: i64 = take_wn118(sa.arr[0].inner)\n    return z\n"),
+    );
+    rej(
+        "b9r26_deref_arg_rejected",
+        &mk("    let r: &mut W2118 = &mut sa.w\n    let z: i64 = take_w2118(*r)\n    return z\n"),
+    );
+    rej(
+        "b9r26_container_field_inner_reuse_rejected",
+        &mk("    let mut vv: Vec<Wn118> = vec_new()\n    vec_push(vv, sa.w.inner)\n    let z: i64 = sa.w.inner.r.a\n    return z\n"),
+    );
+    rej(
+        "b9r26_container_elem_rejected",
+        &mk("    let mut vv: Vec<W2118> = vec_new()\n    vec_push(vv, sa.arr[0])\n    return 0i64\n"),
+    );
+    rej(
+        "b9r26_container_elem_inner_rejected",
+        &mk("    let mut vv: Vec<Wn118> = vec_new()\n    vec_push(vv, sa.arr[0].inner)\n    return 0i64\n"),
+    );
+    rej(
+        "b9r26_container_deref_rejected",
+        &mk("    let mut vv: Vec<W2118> = vec_new()\n    let r: &mut W2118 = &mut sa.w\n    vec_push(vv, *r)\n    return 0i64\n"),
+    );
+}
