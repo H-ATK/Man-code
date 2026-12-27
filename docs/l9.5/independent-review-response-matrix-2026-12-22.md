@@ -1218,3 +1218,6 @@
 - 报告：`independent-review-task-130-gl-05-06-07-closure-readiness-2026-12-27.md`；实测教程 113,419B/HTML 263,565/`ae773781`/归档 28/28 SHA MATCH/34·11·28；contract-all 0/0/5（R13 构建）；A57 R13 允→R14 拒、Rust E0506。
 - O1 矩阵 A57 "FIXED" 偏强；O2 矩阵 §6 旧 v0.3.2/27/27；O3 B10 计数；O4 0-warn 未归档；O5 R-04；O6 verify 待；O7 GL-06 D0 时点。
 - 0/3；GL-07 最早 → GL-05 → GL-06（GL-08 硬阻塞）；B10 R21+ GAP-03→GAP-07/GL-04d→GL-04c→GL-11j；无付费/$0；不代签/不关 IR/不发布/P0 不 waiver/L2；task-130 交付。
+### task-136（D378；暂停令下交付）：GL-07 关闭就绪复审（**可进入 Lead/verify 关闭签核（有条件/范围限定）；非自行关闭；当前仍 0/3、未关闭；Gate-L NOT_PASSED；1.0 未完成**；**R-04（BI）独立闭环**——03 §5→18 §7 生成块 SHA f79ac4e1…+JSON；CheckOnly 0/0/2、VerifyDrift 0、Sync 幂等、负向 block/JSON 漂移 fail；生成化仅 BI（attrs/CLI/diag/keywords 只读）=F1 待 Lead 口径；task-127 R-03 PASS/fresh 0/0/5；task-133 A57 PASS（行为 FIXED 限定、非通用安全）；O1-matrix 待 task-134；task-135/ post-R-04 CI 待；9 planned/source_only；外部审计待；GL-05/06 0/3；IR-83 OPEN；v56；无付费；**交付后暂停**）
+- 报告：`independent-review-task-136-gl-07-closure-readiness-2026-12-27.md`；F1–F8；待续：task-135、task-134、post-R-04 CI、Lead 关闭口径/签核、外部审计、GL-05/06、B10 R22+（暂停后恢复）。
+- 不代签/不关闭/不发布/P0 不 waiver/L2；不预判 v57；暂停等用户/Lead 恢复。

@@ -795,3 +795,5 @@
 - 材料包 md+json；B10 2/40 非 B9；R2 CI 进行中/verify 待；task-120/122；不代签/不关 IR/不发布/P0 不 waiver；不预判 v57；无发布/P0/L2。
 ### task-130：GL-05/06/07 审计交付；待 verify task-127（R-03/contract-all fresh 0/0/5 归档）与 task-129（A57/R14）；O1–O3 docs 小批；R-04/生成化 Lead 决策；GL-08/clean VM/真机/UEFI/外部审计阻塞；B10 20/40/R21 收口中非 B9；IR-83 OPEN；v56
 - 0/3；GL-05/06/07 未关闭；Gate-L NOT_PASSED；1.0 未完成；不代签/不关 IR/不发布/P0 不 waiver/L2；不预判 v57。
+### task-136 交付后暂停（用户 19:51）：GL-07 关闭就绪复审已交（可进入 Lead/verify 签核；有条件/范围限定；R-04 BI 闭环；生成化仅 BI）；待续：task-135 verify、task-134 矩阵 A57 行、post-R-04 CI、Lead 关闭口径/签核、外部审计、GL-05/06、B10 R22 跑完后停；恢复等用户/Lead
+- 0/3；GL-05/06/07 未关闭；Gate-L NOT_PASSED；1.0 未完成；IR-83 OPEN；无付费；不发布/P0 不 waiver/L2；不预判 v57。
