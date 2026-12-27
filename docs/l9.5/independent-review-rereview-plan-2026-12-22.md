@@ -759,3 +759,5 @@
 - verify R28–R29 已核；R28/R29 clean D313；R30 WIP 未碰；P35 终稿待 R30+verify R30；B9 29/40；v56 不变；不预判 v57；无发布/P0/L2；task-106 in_progress。
 ### P35j 更新（R30 = P35 最后一轮；保守部分通过；无新 FN；FP/ack→R31+/P36；R30 未 clean；P35 终稿待 R30+verify R30；v56）
 - R30 复核（P35j；非终稿）：vec_get Index 读收口；无新 FN；FP/ack→R31+/P36；R30 未 clean/verify R30 待；P35 终稿（10/10）待 R30+verify R30+Lead 记 clean；R31 未起；v56 不变；不预判 v57；无发布/P0/L2；task-106 in_progress。
+### P35j 2A / R30 §6+D314：B9 30/40；P35 终稿待 verify R30；R31–R40 属 P36；v56
+- R30 门/CI/回填完成；B9 30/40；P35 终稿待 verify R30+Lead 记 clean；R31–R40 属 P36；v56 不变；不预判 v57；无发布/P0/L2；task-106 in_progress。

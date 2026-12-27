@@ -31,6 +31,12 @@
 - v56：83 发现；OPEN 8（P0 4：IR-01/02/03/83；P2 4；P1 0）；closed 67；P0 45/41；B9 29/40；R30 未 clean；R31 未起；B8 归档 29/40；B7 归档 29/40；不预判 v57；C+4 冻结/D178；C+5=A；D193–D313 仅记录；教程 v0.3.2；verify task-100/101（R30 待）；docs task-105/108 完成/task-109；R20 HOLD；无发布/P0 不 waiver/L2；Gate-L NOT PASSED；1.0 未完成；task-106 in_progress。
 - **待办**：R30 回填/verify R30 到齐后 2A；**P35 终稿（10/10）**（R30+verify R30+Lead 记 clean 后；汇总 P35a–P35j + verify R21–R30 + IR-83 状态 + 残留清单）；R31–R40 → P36（按 D293 批次）；不预判 v57；WIP/锁不碰。
 
+## 3A. 补记（2026-12-27 14:2x；R30 §6 / 回填 / D314）
+
+- **R30 门/CI/回填（D314；R30 §6）**：**门尝试1 `13:41:51–13:58:02`（967.2s；1892 passed/0 failed/6 ignored/146 行；QEMU 8/8；contract-all warn=2；HEAD `2a3996de`）PASS**；**CI `2a3996de` run `52064220697` attempt1 failure（仅 windows-latest DAP 时序偶发；linux-full/ubuntu/arm 绿）→ attempt2 success 4/4**；后续 `0d5d9356` run `52065047575` 4/4、`89376923` run `52065010855` 4/4 亦含 R30 代码；回填 **`2b6f35ea`**；`2b6f35ea`→`aca2be32`（AGENTS/HANDOFF/manifest hash fix）；**B9 30/40**；**P35=B9 R21–R30 完成（终稿待）**；R31–R40 属 P36（14:22 未起）；verify R30 待；**R30 clean 待 Lead 复核/记**；不伪造通过。
+- **P35j 结论不变**：R30 代码层保守部分复核通过（`vec_get` 只读链 Index 读收口；绑定/传参/可变/写/整体保持拒；无新 FN；FP/ack→R31+/P36）；**P35j 为 R30 单轮复核；P35 终稿（10/10）待 verify R30 + Lead 记 clean 后出**。
+- **状态**：v56 保持 83/OPEN 8（P0 4：IR-01/02/03/83；P2 4；P1 0）；closed 67；P0 45/41；B9 30/40；R30 待 clean；verify R30 待；R31 未起；不预判 v57；C+4 冻结/D178；C+5=A；D193–D314；教程 v0.3.2；verify task-100/101（R30 待）；docs task-105/108 完成/task-109；R20 HOLD；无发布/P0 不 waiver/L2；task-106 in_progress。
+
 ## 4. 签署与限制
 
 - 本意见为独立评审 L2 只读复核（P35j；task-106）：B9-R30 保守部分收口通过（P35 第 10/10 轮代码层）；**IR-83 保持 OPEN [P0]**；`vec_get` 只读链 Index 读收口；无新 FN；FP/ack→R31+/P36；R30 未 clean/verify R30 待；v56 83/OPEN 8；B9 29/40；R31 未起；不预判 v57；C+4 冻结/D178；C+5=A；D193–D313 仅记录；设计 26/27 不在本任务；教程 v0.3.2；verify task-100/101/task-89 不代签；docs task-105/108 完成/task-109；R20 HOLD；无发布/P0 不 waiver/L2；Gate-L NOT PASSED；1.0 未完成；不代签 C+4 验收/发布或关闭 IR-01/02/03/83/28/29/35/38；**本 P35j 为 R30 单轮复核，非 P35 终稿**（终稿待 R30+verify R30）。

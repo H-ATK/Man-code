@@ -1153,3 +1153,6 @@
 - **收口**：`vec_get(vv,0).arr[0].inner.r.a` 读/格式化/`+1`/共享标量引用/实参/return/第二元素/直接 `.r.a`/动态下标/两次读/读后 remove R29 1→R30 0（Rust 允）；`ix[1]`/`w.inner.r.a` 保持允；绑定元素/整体/字段聚合、传参、bump、`&mut *vec_get`、写元素/标量数组、无使用、`arr`/`ix` 整体、format 整体、复制 `&mut`、读后整体绑定保持拒；无新 FN。
 - **FP/ack（→R31+/P36）**：`vec_get` 可变/写（Rust 允；复制 &mut 保守）；闭包整根 env；`vec_extend(v1,v2)` 值传递保守；`return t.0`/`return w` 返回引用 GAP；Vec-of-agg/`HashMapGet`/`VecExtend`/复杂重初始化/闭包 env 其余；HashMap 字段来源未验证。
 - **状态**：v56 83/OPEN 8（P0 4：IR-01/02/03/83；P2 4；closed 67；P0 45/41）；B9 29/40；R30 未 clean；verify R30 待；R31 未起；不预判 v57；C+4 冻结/D178；C+5=A；D193–D313；教程 v0.3.2；verify task-100/101（R30 待）；docs task-105/108 完成/task-109；R20 HOLD；无发布/P0/L2；task-106 in_progress；**P35 终稿待 R30+verify R30+Lead 记 clean**。
+### P35j 2A / R30 §6+D314：门 967.2s/1892 PASS；CI `2a3996de` attempt1 windows DAP 偶发→attempt2 `52064220697` 4/4；回填 `2b6f35ea`；B9 30/40；P35=B9 R21–R30 完成（终稿待）；R31–R40 属 P36；v56
+- **R30 §6**：门尝试1 967.2s/1892 PASS（13:41:51–13:58:02；QEMU 8/8；contract-all warn=2；HEAD `2a3996de`）；CI attempt1 windows DAP 偶发→attempt2 run `52064220697` 4/4；`0d5d9356`/`89376923` 4/4 含 R30 代码；回填 `2b6f35ea`（AGENTS fix `aca2be32`）；B9 30/40；P35=R21–R30 完成（终稿待）；R31–R40 属 P36（14:22 未起）；verify R30 待；R30 待 clean 复核；不伪造通过。
+- **状态**：v56 83/OPEN 8（P0 4；P2 4；closed 67；P0 45/41）；B9 30/40；P35 终稿待 verify R30+Lead 记 clean；不预判 v57；无发布/P0/L2；task-106 in_progress。
