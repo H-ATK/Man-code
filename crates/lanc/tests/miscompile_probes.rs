@@ -2658,3 +2658,40 @@ fn b13_r27_match_enum_format_opt_levels() {
         cases.len()
     );
 }
+
+// ---------------------------------------------------------------- B13-R32（GAP-25/GL-11j 批 36）：let 元组解构 4 O 级——直接解构、函数返回元组、嵌套解构、if 分支赋元组、通配解构、while 内解构
+/// B13-R32（P106/B13 第三十二轮；**GAP-25/GL-11j 编译器正确性——错编译检测体系化（批 36；`let` 元组解构 4 O 级）**）：
+/// 6 形状×4 O 级、stderr 空（归档 b13r27；exit code=返回值低 8 位）：D1 `let (x,y)=(5,6)`；x*10+y→**56**；D2 `fn pair()` 元组；`let (a,b)=pair()`→**34**；
+/// D3 嵌套 `let ((a,b),c)=((1,2),3)`；a*100+b*10+c→**123**；D4 `if c { t=(1,2) } else { t=(3,4) }`；解构 t→**12**；D5 `let (a,_)=(7,8)`→**7**；
+/// D6 `while i<2 { let (a,b)=(i,i+1); acc += a*10+b; i+=1 }`→**13**。
+/// 记录（v1 语法边界；E-PARSE-*；不写成已支持）：match 不支持元组/结构体模式；match 块 arm 语句位 E-PARSE-EXPR；结构体解构 let E-PARSE-EXPR；match 字符串字面量模式 E-PARSE-TOKEN。
+///
+/// 不写成已验证/通用安全；不新开 IR/P0 族；IR-83 保持 OPEN；B13 非 B12/B11/B10/B9；不预判 v57。
+#[test]
+fn b13_r28_tuple_destructure_opt_levels() {
+    let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../../docs/l9.5/p36-rust-diff-probes");
+    let cases: &[(&str, i32)] = &[
+        ("b13r27/D1_let_tuple_destructure.man", 56),
+        ("b13r27/D2_tuple_destructure_from_fn.man", 34),
+        ("b13r27/D3_nested_tuple_destructure.man", 123),
+        ("b13r27/D4_if_assign_tuple.man", 12),
+        ("b13r27/D5_tuple_destructure_wildcard.man", 7),
+        ("b13r27/D6_while_tuple_destructure.man", 13),
+    ];
+    for (rel, want) in cases {
+        let path = root.join(rel);
+        assert!(path.is_file(), "归档探针缺失：{}", path.display());
+        for opt in ["-O0", "-O2", "-O3", "-Os"] {
+            assert_eq!(
+                run_exit(&path, opt),
+                Some(*want),
+                "{rel} {opt}：let 元组解构运行值应恒为 {want}"
+            );
+        }
+    }
+    println!(
+        "B13_BATCH36_TUPLE_DESTRUCTURE cases={} opt_levels=4",
+        cases.len()
+    );
+}

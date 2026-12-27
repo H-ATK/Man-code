@@ -1,0 +1,15 @@
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+struct P {
+    a: i64,
+    b: i64
+}
+fn main() i64 {
+    let c: bool = true
+    let mut t: (i64, i64) = (0i64, 0i64)
+    if c { t = (1i64, 2i64) } else { t = (3i64, 4i64) }
+    let (x, y): (i64, i64) = t
+    return x * 10i64 + y
+}

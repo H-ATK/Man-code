@@ -1,0 +1,15 @@
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+struct P {
+    a: i64,
+    b: i64
+}
+fn pair() (i64, i64) {
+    return (3i64, 4i64)
+}
+fn main() i64 {
+    let (a, b): (i64, i64) = pair()
+    return a * 10i64 + b
+}

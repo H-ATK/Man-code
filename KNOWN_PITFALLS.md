@@ -159,6 +159,15 @@
 - **回归**：`crates/lanc/tests/const_array_len.rs`（17 负例）、`crates/lanc/tests/const_len_expr.rs`（表达式正例 + 22 负例）、`l-types` 单测、`const_eval_ops.rs`/`const_eval_float_cast.rs`（共享语义）、`grammar_contract`（G-S-27..30）。
 - **证据**：`docs/l9.5/gl-11a-const-array-len-2026-12-19.md`、`docs/l9.5/gl-11a-const-len-expr-2026-12-19.md`、21 §253/§254。
 
+## P-358（B13-R32，GAP-25/GL-11j 批 36：`let` 元组解构 6 形状×4 O 级；miscompile 52/52；**记录 v1 语法边界 E-PARSE-***）
+- **新测试** `miscompile_probes::b13_r28_tuple_destructure_opt_levels`（归档 b13r27）：D1 `let (x,y)=(5,6)`；x*10+y→**56**；D2 `fn pair()` 元组；`let (a,b)=pair()`→**34**；D3 嵌套 `let ((a,b),c)=((1,2),3)`→**123**；D4 `if c { t=(1,2) } else { t=(3,4) }`；解构 t→**12**；D5 `let (a,_)=(7,8)`→**7**；D6 `while i<2 { let (a,b)=(i,i+1); acc += a*10+b; i+=1 }`→**13**（6×4 O 级、stderr 空）。
+- **记录（v1 语法边界；E-PARSE-*；不写成已支持）**：match 不支持元组/结构体模式（`(a,b) =>` E-PARSE-TOKEN「需要模式，却看到 `(`」；`P { a, b } =>` E-PARSE-TOKEN）；match 块 arm 语句位 `1 => { acc = ... }` → E-PARSE-EXPR；结构体解构 let `let P { a, b } = p` → E-PARSE-EXPR；match 字符串字面量模式 → E-PARSE-TOKEN；`let (a,b)=vec_get(v,1)` 可（BB10 探针 34，未归档）。
+- **计数**：`miscompile_probes` 51→**52/52**；clippy 0；tests 1958→**1959**；evidence OK（129/1963/6/1957/1959）；R-12 11/11（sha `AADCC60594F1B8FA` 沿用）。
+- **矩阵**：129 行不变（`summary.r107`）；探针 `b13r27/`。
+- **CI 回填**：B13-R26 4/4（上轮）；B13-R27 `cfd1cb62` in_progress（Windows job 15:32Z 起跑；另 3 job success）、B13-R28 `8ccec292`、B13-R29 `90ec61fb`、B13-R30 `39e05846`、B13-R31 `de021a99` in_progress；B13-R25 a5b76d5a/R24 3eaf3014/R23 10251c33 4/4；B13-R22/R21/R19/R18/R16/R17/R14/R15 4/4；B13-R10/R12/R13 4/4；B13-R9 att2 success（att1=P-18 偶发；att1 保留）；B13-R8 4/4；B13-R6 4/4；c7bdeca7 4/4；R28/B11-R1..R6/B12-R1/B13-R1/R2/R4/R5 4/4；B13-R3/R7 docs skip；B13-R32 待；`241cd7dd` failure 如实；全量门未跑（锁 busy）。
+- **状态**：**B12 停 1/40、B11 停 6/40、B10 停 28/40（保留、不混入）**；**B13 32/40**；非 B9；B9 clean 36/40（D355）不变；IR-83 [P0] OPEN；GL-04a/GL-04c 🟡 未完成（不关闭）；GL-07 CLOSED（F1 限定；Gate-L 仍 NOT_PASSED）；无发布；P0 不 waiver；L2；1.0 未完成；不预判 v57。
+- **位置/证据**：`crates/lanc/tests/miscompile_probes.rs`、`docs/l9.5/p36-rust-diff-probes/b13r27/`、`docs/l9.5/b13-r32-tuple-destructure-opt-levels-2026-12-27.md`、B13 台账、P-358、21 §594。
+
 ## P-357（B13-R31，GAP-25/GL-11j 批 35：match/enum/format 6 形状×4 O 级；miscompile 51/51；**CI：B13-R26 4/4 success**）
 - **新测试** `miscompile_probes::b13_r27_match_enum_format_opt_levels`（归档 b13r26）：Z1 while+match enum→**28**；Z2 嵌套 match→**10**；Z3 字面量 match f(1)+f(2)+f(3)+f(7)→**165**；Z4 str 条件链→**1**；Z5 `format("@{x} @{b} @{n}")`（x=1.5,b=true,n=7）=="1.5 true 7" len→**10**；Z6 match on s=="yes"→**1**（6×4 O 级、stderr 空）。
 - **记录（v1 边界）**：`print` 参数必须是带 `@` 的格式字面量（`print("MISMATCH")` → E-FORMAT-MISUSE）；`@{String}` → E-FORMAT-TYPE（R18 已记）；`@{1.5}` 字面量浮点 → E-FORMAT-TYPE，**浮点/bool/int 变量**可。

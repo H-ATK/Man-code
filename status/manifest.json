@@ -1,8 +1,8 @@
 {
-  "stage": "**B13 31/40（新批；B12 停 1/40、B11 停 6/40、B10 停 28/40 保留）**：R1 批15；R2 批16；R3 GL-04c 评估；R4 批17；R5 A65；R6 A66；R7 记录对齐；R8 A67；R9 A68；R10 DAP 加固；R11 GL-04a/GL-11i 评估；R12 C12 更正+抽验；R13 批 18；R14 批 19；R15 批 20；R16 批 21；R17 批 22；R18 批 23；R19 批 24；R20 半程审计；R21 批 25；R22 批 26；R23 批 27；R24 批 28；R25 批 29；R26 批 30；R27 批 31；R28 批 32；R29 批 33；R30 批 34；**R31 批 35（match/enum/format 4 O 级；miscompile 51/51）**；borrow 179；测试 1958；B9 40/40、clean 36/40（D355）；IR-83 OPEN；GL-04a/GL-04c 🟡；GL-07 CLOSED；全量门待锁窗口；**CI：B13-R10/R12/R13/R14/R15/R16/R17/R18/R19/R21/R22/R23/R24/R25/R26 4/4；B13-R9 att2 success；R27–R30 in_progress**；Gate-L NOT_PASSED；不发布/P0 不 waiver/L2；1.0 未完成；不预判 v57。",
-  "updated_at": "2026-12-27T23:45:25+08:00",
-  "tests": 1958,
-  "commit": "B13-R31（本轮单 commit；见 git log）",
+  "stage": "**B13 32/40（新批；B12 停 1/40、B11 停 6/40、B10 停 28/40 保留）**：R1 批15；R2 批16；R3 GL-04c 评估；R4 批17；R5 A65；R6 A66；R7 记录对齐；R8 A67；R9 A68；R10 DAP 加固；R11 GL-04a/GL-11i 评估；R12 C12 更正+抽验；R13 批 18；R14 批 19；R15 批 20；R16 批 21；R17 批 22；R18 批 23；R19 批 24；R20 半程审计；R21 批 25；R22 批 26；R23 批 27；R24 批 28；R25 批 29；R26 批 30；R27 批 31；R28 批 32；R29 批 33；R30 批 34；R31 批 35；**R32 批 36（let 元组解构 4 O 级；miscompile 52/52）**；borrow 179；测试 1959；B9 40/40、clean 36/40（D355）；IR-83 OPEN；GL-04a/GL-04c 🟡；GL-07 CLOSED；全量门待锁窗口；**CI：B13-R10/R12/R13/R14/R15/R16/R17/R18/R19/R21/R22/R23/R24/R25/R26 4/4；B13-R9 att2 success；R27–R31 in_progress**；Gate-L NOT_PASSED；不发布/P0 不 waiver/L2；1.0 未完成；不预判 v57。",
+  "updated_at": "2026-12-27T23:48:55+08:00",
+  "tests": 1959,
+  "commit": "B13-R32（本轮单 commit；见 git log）",
   "release_status": "NO_RELEASED_VERSION；Gate-L NOT_PASSED；1.0 未完成；发布仅用户决定",
   "release_policy": {
     "decision": "D121–D125",
@@ -20,7 +20,7 @@
     "gate_e": "BLOCKED_BY_GATE_L；GE-01 入口需 GL-08",
     "gate_s": "BLOCKED_BY_GATE_E；GS-M1..M4 未开始"
   },
-  "open_ir": "IR-83 [P0] OPEN（v56；不关闭/不新开 IR/P0 族）；P0 4（IR-01/02/03/83）；详见 19/IR 报告",
+  "open_ir": "IR-83 [P0] OPEN（v56；不关闭/不新开 IR/P0 族；P0 4：IR-01/02/03/83）；详见 19/IR 报告",
   "c4": {
     "status": "frozen / DEFERRED / not acceptable / not rebuilt",
     "pinned_head": "7539ff37ec5d92394510af6412a2b72883ec8d0b038bd9e731165bb5af0e5866",
@@ -40,12 +40,12 @@
     "status": "frozen"
   },
   "tasks": {
-    "mainline": "B13 R1–R40（31/40；R20 半程审计；R21–R30 批 25–34；R31 批 35）；B12 停 1/40、B11 停 6/40、B10 停 28/40 保留；tests 1958；miscompile 51/51；矩阵 129 行（CLOSED 92/FIXED 27/UNVERIFIED 0）；CI 产品轮 21 轮 4/4；R27–R30 in_progress；Lead task-159 verify R9–R20（28/28）；后续 GL-11j 批 36 → GAP-07/GL-04d → GL-04c M1（task-147）；全量门锁窗口",
+    "mainline": "B13 R1–R40（32/40；R20 半程审计；R21–R31 批 25–35；R32 批 36）；B12 停 1/40、B11 停 6/40、B10 停 28/40 保留；tests 1959；miscompile 52/52；矩阵 129 行（CLOSED 92/FIXED 27/UNVERIFIED 0）；CI 产品轮 21 轮 4/4；R27–R31 in_progress；Lead task-159 verify R9–R20（28/28）；后续 GL-11j 批 37 → GAP-07/GL-04d → GL-04c M1（task-147）；全量门锁窗口",
     "gate_l": "task-114/115 已交；task-127/130 verify 待；task-133 A57 PASS；GL-07 CLOSED（F1 限定）；B10/B11 复核待",
     "docs": "task-113/116/117/126/128/135–139 已验收；B5 教程 v0.3.3；R-03 修待 verify",
     "done": "task-99/100/105–113/115–117/126/128/133/135–140 completed",
-    "docs_night_prep": "task-144 COMPLETED/accepted: d18dabfc",
-    "gl04c_design_draft": "task-146 COMPLETED/accepted: fad8b2ea",
+    "docs_night_prep": "COMPLETED/accepted（详见 B13 台账/19）",
+    "gl04c_design_draft": "COMPLETED/accepted（详见 B13 台账/19）",
     "gl04c_m1_impl": "task-147 READY (blocked_by task-152 cleared) but sequenced after B13 current GL-04a/GL-11j/GAP-25 -> GAP-03 -> GAP-07/GL-04d; first 3 spikes; multi-crate; 23/03/18 + tests/QEMU/verify/independent; no auto closure; no new IR/P0/safety claim",
     "independent_night_audit": "task-145 COMPLETED/accepted: 6685159d",
     "dap_triage": "task-148 COMPLETED/accepted: 537e62f0",
@@ -56,12 +56,12 @@
     "verify_night_gl0110": "task-154 COMPLETED/accepted: 93519bdf (Ubuntu deb 32/0/2; Fedora strict air-gap 62/0/3; Rocky 9.9 52/10/3 GLIBC_2.38 gap; matrix delta; no clean/Gate-L)",
     "dap_hardening": "task-153 DONE by B13-R10 (test-only; 3 local PASS)",
     "independent_continue2": "task-155 COMPLETED/accepted: 86c22712",
-    "a59_verify": "task-156 COMPLETED/accepted: 26b895d8/e89c100a (A59 R24→R25; A67 6/6; A68 7/7)",
-    "v2_baseline_update": "task-157 COMPLETED/accepted: b429be6c (GL-04c v2 baseline R9; O8 date)",
-    "task143_first_batch": "task-143 first batch COMPLETED/accepted: d5a515da (Fedora43)",
-    "b13_batch_verify_2": "task-159 COMPLETED/accepted: 26b895d8 (B13 R9–R20 verify 28/28; R9 binary aadcc605)",
-    "b13_independent_audit_2": "task-158 COMPLETED/accepted: b13 R6–R10 audit",
-    "glibc_boundary_docs": "task-160 COMPLETED/accepted: e89c100a (A59 probe R24→R25; A67 6/6; A68 7/7)",
+    "a59_verify": "COMPLETED/accepted（详见 B13 台账/19）",
+    "v2_baseline_update": "COMPLETED/accepted（详见 B13 台账/19）",
+    "task143_first_batch": "COMPLETED/accepted（详见 B13 台账/19）",
+    "b13_batch_verify_2": "COMPLETED/accepted（详见 B13 台账/19）",
+    "b13_independent_audit_2": "COMPLETED/accepted（详见 B13 台账/19）",
+    "glibc_boundary_docs": "COMPLETED/accepted（详见 B13 台账/19）",
     "b13_ci_followup": "task-161 COMPLETED/accepted: 2c10270f (R18/R19/R21/R22 CI att1 success; R23-R26 in_progress; R21 6/6 and R22 6/6 probes = 12/12; R9 att1 P-18 candidate retained; no full gate/no clean; non-B9)",
     "glibc_docs_correction": "task-162 COMPLETED/accepted: d7a7d1f1 (3 docs-only; GL-01 matrix/README/18 corrected per readelf D402: lanc musl static-pie no glibc; full toolchain >=2.38; Rocky9 lanc/install/rpm run but full toolchain unsupported/overall fail; Rocky10 current untested; old lanc>=2.39 historic; D398 pending user; contract-bi 0/0/2; [skip ci])",
     "b13_batch_verify_3": "task-163 in_progress (stage 1 accepted 3b779f1b: R23-R27 probes 30/30; CI R23-R25 att1 success; R26-R29 in_progress; R30 done; R28-R40 final batch after 40/40; no full gate/no clean)",
@@ -140,42 +140,7 @@
     ],
     "git": "pre-slim versions in git history"
   },
-  "github_visibility": {
-    "owner": "H-ATK",
-    "total": 13,
-    "private": 11,
-    "public": 2,
-    "private_repos": [
-      "dsh-memory-store",
-      "Man-code",
-      "Man-code-editor",
-      "Man-driver-common",
-      "Man-driver-core",
-      "Man-driver-embedded",
-      "Man-driver-iso",
-      "Man-pure-system",
-      "Man-ui-application",
-      "Man-ui-embedded",
-      "Man-ui-pure-system"
-    ],
-    "public_repos": [
-      "dsh-usage",
-      "awesome-dsh-plugin"
-    ],
-    "keep_public_by_user": [
-      "dsh-usage"
-    ],
-    "fork_exception": {
-      "repo": "awesome-dsh-plugin",
-      "reason": "GitHub API 422: Public forks cannot be made private",
-      "status": "public; user decided 2026-12-27 to keep public (D303); no delete/duplicate"
-    },
-    "pages": 0,
-    "auth": "stored GitHub credential (scopes gist/repo/workflow); not printed/stored by Lead",
-    "verified": "API private=11/public=2; anonymous Man-code & Man-driver-core 404; dsh-usage 200",
-    "decision": "D302",
-    "final": "11 private + 2 public (dsh-usage per user; awesome-dsh-plugin fork per user D303); no deletions; pages=0; orgs=0"
-  },
+  "github_visibility": "历史（D302/D303）：H-ATK 11 非 fork 仓私有；dsh-usage+awesome-dsh-plugin 公开；Man-code 长期公开（D353）；GitHub/Gitee 见 19",
   "naming": {
     "decision": "D310",
     "terminal": {
@@ -375,13 +340,13 @@
     "state": "B12 停 1/40（保留；非 B9）"
   },
   "b13": {
-    "rounds_done": 31,
-    "rounds_committed": 31,
+    "rounds_done": 32,
+    "rounds_committed": 32,
     "rounds_total": 40,
-    "current_round": 31,
-    "state": "B13 31/40（R31 GAP-25 批 35；B13-R26 4/4；R27–R30 in_progress；非 B9）",
+    "current_round": 32,
+    "state": "B13 32/40（R32 GAP-25 批 36；R27–R31 in_progress；非 B9）",
     "goal_id": "goal-822e53f0-6505-4d69-8b26-fbc6a62b790b",
-    "ci_backfill": "B13-R10/R12/R13/R14/R15/R16/R17/R18/R19/R21/R22/R23/R24/R25/R26 4/4 success；B13-R9 att2 success；B13-R27/R28/R29/R30 in_progress；详见台账"
+    "ci_backfill": "B13-R10/R12/R13/R14/R15/R16/R17/R18/R19/R21/R22/R23/R24/R25/R26 4/4 success；B13-R9 att2 success；B13-R27–R31 in_progress；详见台账"
   },
   "overnight": {
     "mode": "user sleep acceleration window (2026-12-27 21:53 → wake)",
