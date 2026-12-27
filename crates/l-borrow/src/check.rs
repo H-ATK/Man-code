@@ -772,6 +772,9 @@ fn check_closure_mut_capture(
     // ② 闭包聚合：字段 env temp → 捕获事件；重复捕获 → 拒
     type CapInfo = ((usize, usize), (usize, usize), String, u32);
     let mut captured: HashMap<u32, CapInfo> = HashMap::new();
+    // B10-R4（A13）：闭包局部 → body fid / 是否纯只读体；供“捕获后共享读同路径”放行判定。
+    let mut cl_body: HashMap<u32, u32> = HashMap::new();
+    let mut cl_readonly: HashMap<u32, bool> = HashMap::new();
     for (bi, block) in f.blocks.iter().enumerate() {
         for (si, stmt) in block.stmts.iter().enumerate() {
             let Statement::Assign { place, value } = stmt else {
@@ -783,6 +786,15 @@ fn check_closure_mut_capture(
             };
             if !matches!(types.data(*ty), l_types::TyData::Closure { .. }) {
                 continue;
+            }
+            if let Some(fid) = fields.iter().find_map(|op| match op {
+                Operand::Constant(l_mir::ConstValue::FnPtr(id)) => Some(*id),
+                _ => None,
+            }) {
+                if let Some(body) = fns.get(fid.0 as usize) {
+                    cl_body.insert(cl, fid.0);
+                    cl_readonly.insert(cl, closure_body_is_pure_read(body, types));
+                }
             }
             for fld in fields {
                 let Some(p) = operand_place(fld) else {
@@ -890,6 +902,13 @@ fn check_closure_mut_capture(
                         .iter()
                         .any(|p| cap_paths.iter().any(|c| paths_overlap(p, c)));
                     if !conflict {
+                        continue;
+                    }
+                    // B10-R4（A13）：闭包体**纯只读**（无写/移出/调用/可变借用）且闭包外该语句是
+                    // **只读场所读**（`let t = sa.w.inner.r.a`）→ 与只读闭包共享读兼容（Rust 允）→ 放行；
+                    // 闭包外写/移出/可变借用仍拒；闭包体有写（FnMut）时仍拒。
+                    let ro_cl = cl_readonly.get(cl).copied().unwrap_or(false);
+                    if ro_cl && stmt_is_readonly_root_use(f, types, stmt, *q) {
                         continue;
                     }
                 }
@@ -7204,6 +7223,63 @@ fn stmt_paths_for_root(f: &MirFn, stmt: &Statement, root: u32) -> Vec<Vec<String
     }
     let _ = f;
     out
+}
+
+/// B10-R4（A13）：闭包体是否**纯只读**（无投影赋值/无移出/无调用/无可变借用；仅 Use/算术/转换/比较读）。
+/// 只用于放行“捕获后共享读同被捕获路径”（A13 FP）；保守：含任何调用/聚合/可变 Ref/写路径 → false。
+fn closure_body_is_pure_read(body: &MirFn, types: &TypeTable) -> bool {
+    if !closure_capture_moves(body, types).is_empty() {
+        return false;
+    }
+    for block in &body.blocks {
+        for stmt in &block.stmts {
+            match stmt {
+                Statement::Assign { place, value } => {
+                    if !place.projections.is_empty() {
+                        return false;
+                    }
+                    match value {
+                        Rvalue::Use(_)
+                        | Rvalue::Unary { .. }
+                        | Rvalue::Binary { .. }
+                        | Rvalue::BinaryUnchecked { .. }
+                        | Rvalue::OverflowFlag { .. }
+                        | Rvalue::Cast { .. } => {}
+                        _ => return false,
+                    }
+                }
+                Statement::StorageLive(_) | Statement::StorageDead(_) => {}
+                _ => return false,
+            }
+        }
+    }
+    true
+}
+
+/// B10-R4（A13）：语句是否为对根 `q` 的**只读标量场所读**（`let t = q.field...`；目标为简单局部、值仅 Use 读且
+/// 场所类型是标量→不移动聚合/谓词；`let w = q.w` 移出聚合仍拒（R32 捕获后移出））。
+fn stmt_is_readonly_root_use(f: &MirFn, types: &TypeTable, stmt: &Statement, q: u32) -> bool {
+    let Statement::Assign { place, value } = stmt else {
+        return false;
+    };
+    if !place.projections.is_empty() || place.local.0 == q {
+        return false;
+    }
+    let Rvalue::Use(src) = value else {
+        return false;
+    };
+    if src.local.0 != q {
+        return false;
+    }
+    place_ty_of(f, src).is_some_and(|ty| {
+        matches!(
+            types.data(ty),
+            l_types::TyData::Int { .. }
+                | l_types::TyData::Float { .. }
+                | l_types::TyData::Bool
+                | l_types::TyData::Char
+        )
+    })
 }
 
 fn closure_capture_paths(body: &MirFn) -> Vec<(usize, Vec<String>)> {

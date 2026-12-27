@@ -32,7 +32,7 @@
       "E5/E6 返回含引用聚合/引用（GAP-03；v1 无生命周期；非 FN）"
     ],
     "ir83": "OPEN（不关闭；不新开）",
-    "note": "v56（D346）；B10-R3（A16/D10 FIXED；FP 7；FIXED 12）；IR-83 OPEN；B9 clean 36/40；D363 Actions 成本红线（每轮单次推送）；不预判 v57",
+    "note": "v56（D346）；B10-R4（A13 FIXED；FP 6；FIXED 13）；IR-83 OPEN；B9 clean 36/40；D363 单次推送；不预判 v57",
     "fn_diff": [
       "C23 循环内字段重借用（Man allow / rustc E0499；rustc-conservative；运行时安全；待 Lead 决定）"
     ],
@@ -104,6 +104,12 @@
       "允 A1/A2/A6/A7/A3/A4/G3/G5/G6/G7；拒 G1/G4/A10/A5/A9/G8/G9；Rust 对照一致（G1 E0505、G4 E0506、A10 拒）",
       "R7-R7 测试 3 处 needle 随语义更新（DB 仍拒=E0499；DC/EC 仍拒=无法写入 z1；BL 仍拒）；回归 `implicit_reborrow_and_mut_field_b10r3`（10 允+4 拒）；borrow 170→171；总测试 1903；R-12 11/11（D4BBFB8853B3C1FD）",
       "矩阵 112 行：A16/D10=FIXED B10-R3；A51=CLOSED B10-R3；FP 7；FIXED 12；**B10 3/40；非 B9；B9 clean 36/40（D355）；D363 成本红线：每轮单次推送、docs/state 不单独触发 CI**"
+    ],
+    "r44": [
+      "**B10-R4（R44+）捕获后共享读同被捕获路径（A13）修复**：`closure_body_is_pure_read` + `stmt_is_readonly_root_use`（标量 Int/Float/Bool/Char）；R32 捕获窗口规则放行纯只读闭包+外部标量只读读",
+      "允 K3/L3/L4/L5；拒 L1 写（E0506）/L2 FnMut 读（E0502）/L6 读根（E0506）；R32 捕获后移出聚合仍拒（标量守卫）",
+      "回归 `shared_read_after_closure_capture_b10r4`（4 允+3 拒）；borrow 171→172；总测试 1904；R-12 11/11（7C3DBD39FD620647）",
+      "矩阵 113 行：A13=FIXED B10-R4；A52=CLOSED B10-R4；FP 6；FIXED 13；**B10 4/40；非 B9；B9 clean 36/40；D363 每轮单次推送**"
     ]
   },
   "rows": [
@@ -231,11 +237,11 @@
       "id": "A13",
       "category": "闭包捕获/路径",
       "pattern": "捕获后共享读同被捕获路径（调用前）",
-      "man_r32": "拒",
+      "man_r32": "R32–R43 拒 → **R44/B10-R4 允**",
       "rust": "允",
-      "status": "FP（保守；建议冻结→R41+）",
-      "evidence": "R32 报告 §4; independent A13",
-      "note": ""
+      "status": "FIXED B10-R4（R44；纯只读闭包 + 外部标量只读读；FP 收窄）",
+      "evidence": "B10-R4 test `shared_read_after_closure_capture_b10r4`；probes b10r4 K3/L3/L4/L5",
+      "note": "捕获后共享读同被捕获路径：R32 捕获窗口规则一律拒；R44 纯只读闭包+外部标量只读读 → 允；写/移出/可变借用/FnMut 仍拒（L1/L2/L6/R32 移出回归）"
     },
     {
       "id": "A14",
@@ -1222,6 +1228,15 @@
       "rust": "E0505/E0506/E0499 或允",
       "status": "CLOSED B10-R3（R43）",
       "evidence": "B10-R3 test；probes b10r3 G1/G4/A10/G8/G9/H1/BL"
+    },
+    {
+      "id": "A52",
+      "category": "闭包捕获/路径",
+      "pattern": "**R44/B10-R4 捕获窗口边界**：只读闭包存活期外部写同路径（E0506）/FnMut 存活期外部读（E0502）/读根（E0506）/捕获后移出聚合（R32）→ 拒；闭包体含调用时外部共享读仍保守",
+      "man_r32": "R44 按 Rust 拒/保守",
+      "rust": "E0506/E0502/E0505 或允",
+      "status": "CLOSED B10-R4（R44）",
+      "evidence": "B10-R4 test；probes b10r4 L1/L2/L6；R32 test"
     }
   ]
 }

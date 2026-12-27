@@ -159,6 +159,16 @@
 - **回归**：`crates/lanc/tests/const_array_len.rs`（17 负例）、`crates/lanc/tests/const_len_expr.rs`（表达式正例 + 22 负例）、`l-types` 单测、`const_eval_ops.rs`/`const_eval_float_cast.rs`（共享语义）、`grammar_contract`（G-S-27..30）。
 - **证据**：`docs/l9.5/gl-11a-const-array-len-2026-12-19.md`、`docs/l9.5/gl-11a-const-len-expr-2026-12-19.md`、21 §253/§254。
 
+## P-296（B10-R4，R44+：A13 保守 FP 修复——捕获后共享读同被捕获路径；纯只读闭包 + 外部标量只读读；D363 每轮单次推送）
+- **旧**：`let f = || sa.w.inner.r.a; let t = sa.w.inner.r.a; let z = f();`（只读闭包捕获后共享读同路径；Rust 允）被 R32 捕获窗口规则拒（A13 保守 FP）。
+- **修（`crates/l-borrow/src/check.rs`）**：新增 `closure_body_is_pure_read`（无投影赋值/移出/调用/可变借用/聚合；仅 Use/Unary/Binary/BinaryUnchecked/OverflowFlag/Cast）与 `stmt_is_readonly_root_use`（目标简单局部、来源 `q.path`、场所类型标量 Int/Float/Bool/Char）；R32 捕获窗口规则放行“纯只读闭包 + 外部标量只读读”。
+- **验证**：允 K3/L3/L4/L5；拒 L1 写同路径（E0506）/L2 FnMut 外部读（E0502）/L6 读根（E0506）；R32 捕获后移出聚合（`let w = sa.w`）保持拒（标量守卫：聚合移出不算只读）；r37/r38/r39/b10r1–b10r3 探针回归保持。
+- **测试/计数**：新 `shared_read_after_closure_capture_b10r4`（4 允+3 拒）；`borrow_soundness` 171→**172**；总测试 **1904**；R-12 11/11（sha `7C3DBD39FD620647`）；evidence OK（129/1908/6/1902/1904；B2 172/checks 406）。
+- **矩阵**：113 行（`CLOSED 84 / FP 6 / FP+UNVERIFIED 1 / FP-STRUCT 1 / N/A 2 / UNVERIFIED 1 / GAP-03 2 / FN-DIFF 3 / FIXED 13`）；A13=FIXED B10-R4；A52=CLOSED B10-R4；探针 `b10r4/`。
+- **D363 成本红线**：每轮单次推送（code+docs+state 合 1 commit；不单独推 docs/state/hash-fix）；提交哈希见 git log（下轮回填）。
+- **状态**：**B9 40/40 收口、clean 36/40（D355）**；**B10 4/40（非 B9）**；**IR-83 [P0] OPEN（v56 83/OPEN 8；P0 4：IR-01/02/03/83；P2 4；closed 67；P0 45/41）**；用户选 C → Gate-L 其他关键块；无发布；P0 不 waiver；L2；Gate-L 未过；1.0 未完成；不预判 v57。
+- **位置/证据**：`crates/l-borrow/src/check.rs`、`crates/lanc/tests/borrow_soundness.rs`；`docs/l9.5/b10-r4-shared-read-after-capture-2026-12-27.md`、矩阵、`p36-rust-diff-probes/b10r4/`、B10 台账、P-296；21 §531。
+
 ## P-295（B10-R3，R43+：A16/D10 保守 FP 修复——`&mut` 字段/元素隐式重借用；事实层合成等价 `&mut *place`；D363 每轮单次推送）
 - **旧**：R7-R7 起 `let g: &mut Pair = sa.w.r`（字段/嵌套/数组元素/元组；捕获/非捕获）一律按“复制 &mut”拒（A16/D10 保守 FP）；Rust 语义为隐式重借用（`&mut *sa.w.r`）。
 - **修（`crates/l-borrow/src/check.rs`）**：① `check_mut_ref_copy_out` ② 具名 `&mut` 目标 ← 投影 `&mut` 来源（`!is_internal_name`）放行；② 主事实循环对 `Rvalue::Use(projected &mut)` → 具名 `&mut` 局部合成等价 Borrow（root=来源局部、path=投影+Deref、MUT）；内部名 `<for-*>` 等保持原拒绝（防 for-each 复制 FN）。

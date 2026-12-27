@@ -9744,3 +9744,42 @@ fn implicit_reborrow_and_mut_field_b10r3() {
         &mk("    let g: &mut P160 = sa.w.r\n    p5.a = 9i64\n    let z: i64 = g.a\n    return z\n"),
     );
 }
+
+// ---------------------------------------------------------------- B10-R4（R41+ FP 收窄）：捕获后共享读同被捕获路径（A13 修复）
+/// B10-R4（P44/B10 第四轮；**IR-83 同族保守 FP 收窄；非 FN/P0 族修复**）：
+/// `let f = || sa.w.inner.r.a; let t = sa.w.inner.r.a; f()`——只读闭包捕获后、闭包存活期间**共享读同被捕获路径**
+/// （Rust 允：共享借用兼容）旧被 R32 捕获窗口规则拒（A13 保守 FP）。
+/// B10-R4：闭包体**纯只读**（无投影赋值/移出/调用/可变借用；`closure_body_is_pure_read`）且闭包外语句是
+/// **只读场所读**（`stmt_is_readonly_root_use`：`let t = q.path...`）→ 放行；闭包外写/移出/可变借用仍拒；
+/// 闭包体有写（FnMut/方法调用）时仍拒。
+/// - **允（Rust 允）**：K3 共享读同路径；L3 调用后读；L4 兄弟路径读；L5 多次调用前读。
+/// - **拒（Rust 拒）**：L1 只读闭包存活期间写同路径（E0506）；L2 FnMut 闭包存活期间外部读（E0502）；
+///   L6 读根 p5（sa 已持 &mut p5；E0506）。
+/// - **仍保守（→B10+）**：闭包体含调用（如 `string_len(*s)`）时外部共享读仍拒（非纯只读体）；
+///   闭包外经调用传参读/可变借用仍拒。
+/// - 不新开 IR/P0 族；IR-83 保持 OPEN；B10 非 B9；不预判 v57。
+#[test]
+fn shared_read_after_closure_capture_b10r4() {
+    let rej = |name: &str, src: &str| {
+        let s = format!("{HEADER}\n{src}");
+        let (ok, err) = check(name, &s);
+        assert!(!ok, "[{name}] 应被拒绝：{err}\n{s}");
+    };
+    let acc = |name: &str, src: &str| {
+        let s = format!("{HEADER}\n{src}");
+        let (ok, err) = check(name, &s);
+        assert!(ok, "[{name}] 不应被拒绝：{err}\n{s}");
+    };
+    let mk = |body: &str| {
+        format!("struct P170 {{\n    a: i64,\n    b: i64\n}}\nstruct Wn170 {{\n    r: &mut P170,\n    s: &mut P170\n}}\nstruct W2170 {{\n    inner: Wn170,\n    r: &mut P170,\n    s: &mut P170\n}}\nstruct SA170 {{\n    arr: [W2170; 2],\n    w: W2170\n}}\nfn main() i64 {{\n    let mut p1: P170 = P170(1i64, 2i64)\n    let mut q1: P170 = P170(3i64, 4i64)\n    let mut p2: P170 = P170(5i64, 6i64)\n    let mut q2: P170 = P170(7i64, 8i64)\n    let mut p3: P170 = P170(11i64, 12i64)\n    let mut q3: P170 = P170(13i64, 14i64)\n    let mut p4: P170 = P170(15i64, 16i64)\n    let mut q4: P170 = P170(17i64, 18i64)\n    let mut p5: P170 = P170(21i64, 22i64)\n    let mut q5: P170 = P170(23i64, 24i64)\n    let mut p6: P170 = P170(25i64, 26i64)\n    let mut q6: P170 = P170(27i64, 28i64)\n    let mut sa: SA170 = SA170([W2170(Wn170(&mut p1, &mut q1), &mut p2, &mut q2), W2170(Wn170(&mut p3, &mut q3), &mut p4, &mut q4)], W2170(Wn170(&mut p5, &mut q5), &mut p6, &mut q6))\n{body}}}\n")
+    };
+    // 允（Rust 允）
+    acc("b10r4_shared_read_k3", &mk("    let f = || -> i64 { return sa.w.inner.r.a }\n    let t: i64 = sa.w.inner.r.a\n    let z: i64 = f()\n    return z + t\n"));
+    acc("b10r4_read_after_call_l3", &mk("    let f = || -> i64 { return sa.w.inner.r.a }\n    let z: i64 = f()\n    let t: i64 = sa.w.inner.r.a\n    return z + t\n"));
+    acc("b10r4_sibling_read_l4", &mk("    let f = || -> i64 { return sa.w.inner.r.a }\n    let t: i64 = sa.w.inner.s.a\n    let z: i64 = f()\n    return z + t\n"));
+    acc("b10r4_read_before_calls_l5", &mk("    let f = || -> i64 { return sa.w.inner.r.a }\n    let t: i64 = sa.w.inner.r.a\n    let z: i64 = f() + f()\n    return z + t\n"));
+    // 拒（Rust 拒）
+    rej("b10r4_write_outside_l1", &mk("    let f = || -> i64 { return sa.w.inner.r.a }\n    sa.w.inner.r.a = 9i64\n    let z: i64 = f()\n    return z\n"));
+    rej("b10r4_fmut_read_outside_l2", &mk("    let mut f = || -> i64 { sa.w.inner.r.a = 9i64\n        return sa.w.inner.r.a }\n    let t: i64 = sa.w.inner.r.a\n    let z: i64 = f()\n    return z + t\n"));
+    rej("b10r4_read_root_l6", &mk("    let f = || -> i64 { return sa.w.inner.r.a }\n    let t: i64 = p5.a\n    let z: i64 = f()\n    return z + t\n"));
+}
