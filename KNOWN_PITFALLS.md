@@ -159,6 +159,14 @@
 - **回归**：`crates/lanc/tests/const_array_len.rs`（17 负例）、`crates/lanc/tests/const_len_expr.rs`（表达式正例 + 22 负例）、`l-types` 单测、`const_eval_ops.rs`/`const_eval_float_cast.rs`（共享语义）、`grammar_contract`（G-S-27..30）。
 - **证据**：`docs/l9.5/gl-11a-const-array-len-2026-12-19.md`、`docs/l9.5/gl-11a-const-len-expr-2026-12-19.md`、21 §253/§254。
 
+## P-351（B13-R25，GAP-25/GL-11j 批 29：函数/递归 6 形状×4 O 级；miscompile 45/45；矩阵 129 行不变）
+- **新测试** `miscompile_probes::b13_r21_recursion_functions_opt_levels`（归档 b13r20）：S1 `fact(5)`→**120**；S2 `fib(10)`（双递归）→**55**；S3 `is_even`/`is_odd` 互递归→**1**；S4 `clamp(-3)+clamp(5)*2+clamp(20)`→**20**；S5 `divmod(23,5)` 返回 `(4,3)`；t.0+t.1*10→**34**；S6 `make(3)`→`S(3,6)`；s.a+s.b*10→**63**（6×4 O 级、stderr 空）。
+- **计数**：`miscompile_probes` 44→**45/45**；clippy 0；tests 1951→**1952**；evidence OK（129/1956/6/1950/1952）；R-12 11/11（sha `AADCC60594F1B8FA` 沿用）。
+- **矩阵**：129 行不变（`summary.r100`）；探针 `b13r20/`。
+- **CI 回填**：B13-R19 4/4（上轮）；B13-R21 `13248261`、B13-R22 `0b259a27`、B13-R23 `10251c33`、B13-R24 `3eaf3014` in_progress；B13-R18/R16/R17/R14/R15 4/4；B13-R10/R12/R13 4/4；B13-R9 att2 success（att1=P-18 偶发；att1 保留）；B13-R8 4/4；B13-R6 4/4；c7bdeca7 4/4；R28/B11-R1..R6/B12-R1/B13-R1/R2/R4/R5 4/4；B13-R3/R7 docs skip；B13-R25 待；`241cd7dd` failure 如实；全量门未跑（锁 busy）。
+- **状态**：**B12 停 1/40、B11 停 6/40、B10 停 28/40（保留、不混入）**；**B13 25/40**；非 B9；B9 clean 36/40（D355）不变；IR-83 [P0] OPEN；GL-04a/GL-04c 🟡 未完成（不关闭）；GL-07 CLOSED（F1 限定；Gate-L 仍 NOT_PASSED）；无发布；P0 不 waiver；L2；1.0 未完成；不预判 v57。
+- **位置/证据**：`crates/lanc/tests/miscompile_probes.rs`、`docs/l9.5/p36-rust-diff-probes/b13r20/`、`docs/l9.5/b13-r25-recursion-functions-opt-levels-2026-12-27.md`、B13 台账、P-351、21 §587。
+
 ## P-350（B13-R24，GAP-25/GL-11j 批 28：String 变换 6 形状×4 O 级；miscompile 44/44；矩阵 129 行不变；**CI：B13-R19 4/4 success**）
 - **新测试** `miscompile_probes::b13_r20_string_transform_opt_levels`（归档 b13r19）：R1 `string_replace(&s,"-","+")`（s="a-b-c"）==`"a+b+c"` len→**5**；R2 `string_replace("banana","na","NA")`==`"baNANA"` len→**6**；R3 `string_reverse("abcde")`==`"edcba"` len→**5**；R4 `string_replace("aaaa","aa","X")`==`"XX"` len→**2**；R5 `string_eq("xy","xy")` 真→**1**；R6 `string_replace(&s,"","Z")`==`"abc"` len→**3**（6×4 O 级、stderr 空）。
 - **记录**：`string_reverse` 参数需 `&str`（返回 String）；`string_replace` 接受 `&String` 或 `&str` 字面量；`str_eq(&String,"lit")` 可用。

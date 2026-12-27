@@ -2408,3 +2408,38 @@ fn b13_r20_string_transform_opt_levels() {
         cases.len()
     );
 }
+
+// ---------------------------------------------------------------- B13-R25（GAP-25/GL-11j 批 29）：函数/递归 4 O 级——递归 fact/fib、互递归、早返回 clamp、元组返回、结构体返回
+/// B13-R25（P99/B13 第二十五轮；**GAP-25/GL-11j 编译器正确性——错编译检测体系化（批 29；函数/递归 4 O 级）**）：
+/// 6 形状×4 O 级、stderr 空（归档 b13r20）：S1 `fact(5)`→**120**；S2 `fib(10)`（双递归）→**55**；S3 `is_even`/`is_odd` 互递归→**1**；
+/// S4 `clamp(-3)+clamp(5)*2+clamp(20)`→**20**；S5 `divmod(23,5)` 返回 `(4,3)`；t.0+t.1*10→**34**；S6 `make(3)`→`S(3,6)`；s.a+s.b*10→**63**。
+///
+/// 不写成已验证/通用安全；不新开 IR/P0 族；IR-83 保持 OPEN；B13 非 B12/B11/B10/B9；不预判 v57。
+#[test]
+fn b13_r21_recursion_functions_opt_levels() {
+    let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../../docs/l9.5/p36-rust-diff-probes");
+    let cases: &[(&str, i32)] = &[
+        ("b13r20/S1_recursion_fact.man", 120),
+        ("b13r20/S2_recursion_fib.man", 55),
+        ("b13r20/S3_mutual_recursion.man", 1),
+        ("b13r20/S4_early_return_clamp.man", 20),
+        ("b13r20/S5_tuple_return_divmod.man", 34),
+        ("b13r20/S6_struct_return_helper.man", 63),
+    ];
+    for (rel, want) in cases {
+        let path = root.join(rel);
+        assert!(path.is_file(), "归档探针缺失：{}", path.display());
+        for opt in ["-O0", "-O2", "-O3", "-Os"] {
+            assert_eq!(
+                run_exit(&path, opt),
+                Some(*want),
+                "{rel} {opt}：函数/递归运行值应恒为 {want}"
+            );
+        }
+    }
+    println!(
+        "B13_BATCH29_RECURSION_FUNCTIONS cases={} opt_levels=4",
+        cases.len()
+    );
+}

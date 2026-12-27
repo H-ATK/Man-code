@@ -1,0 +1,11 @@
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+fn divmod(a: i64, b: i64) (i64, i64) {
+    return (a / b, a % b)
+}
+fn main() i64 {
+    let t: (i64, i64) = divmod(23i64, 5i64)
+    return t.0 + t.1 * 10i64
+}
