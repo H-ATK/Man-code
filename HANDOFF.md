@@ -3,6 +3,7 @@
 > 当前值只认 `status/manifest.json` + 本文件；历史/决策全文见 `设计文档/19`、B9/B10 台账、`docs/l9.5`、git。许可证 MITNC-1.0；Gate-L **NOT_PASSED**；1.0 未完成；无发布；P0 不 waiver；L2；C+4 冻结/C+5=A；GAP-35 OPEN。
 
 ## 当前状态
+- **D370 B10 10/40**：R10 `dc23818a`（GAP-03 矩阵复核：B7 vec_extend(vv,&[i64]) 已允→CLOSED；borrow 175/测试 1910/矩阵 116）；R11+ GAP-03→GAP-07/GL-04d→GL-04c→GL-11j；B10 非 B9、无 B10 clean；**task-124 contract-bi 进 CI（verify；公开免费/$0）**、**task-125 R-03 修（core writer；不 waiver）**；B5/教程解冻待用户；IR-83 OPEN；不发布/P0 不 waiver/L2；无付费动作。
 - **D369 docs task-123 `de8c5a45` 验收（B6）**：GL-05/06/07 **0/3 可签核、均未关闭**（B6 证据矩阵；`[skip ci]`；残余 0）；Lead 决策：**R-03 修（task-125，不 waiver）**、**contract-bi 进 CI（task-124 verify；公开免费/$0）**、BI 单一源 R-04 留 GL-07 缺口/backlog、**B5 HTML/教程解冻待用户**、clean VM/UEFI 待用户、Gate 清单旧文不改、IR-83 OPEN；B10 9/40（R10 构建中；非 B9）；无付费动作/成本预审批；不发布/P0 不 waiver/L2。
 - **D368 docs task-119 `e8d4dd6f` 验收（B3）**：GL-06 D0 空窗刷新 **PASS**（18 模块/91 tests/5,355 行；41.94s；`[skip ci]`；未改实现/未堆行；GL-06 仍未完成：D1–D4 等 GL-08）；B2/B3/B4 三批齐；**task-123 B6 就绪矩阵**交 docs；B5 HTML 不授权；**B10 9/40**（R9 A15 矩阵更正；R10 构建中；非 B9）；成本预审批/无付费动作；IR-83 OPEN；不发布/P0 不 waiver/L2。
 - **D367 成本预审批红线（用户 18:41）**：任何可能计费动作**先报用户并获明确同意**；报告免费额度/公开仓/预估费用/硬上限/免费替代；默认公开仓+本地+无支付+$0 预算；**私仓 Actions 收费须提前说明**；当前无欠款（included $319.75≥metered $319.63；Next payment due —；5 预算 $0；无支付方式）；不代付/不把估算当发票；详见 incident §8；对全 agent 生效。
