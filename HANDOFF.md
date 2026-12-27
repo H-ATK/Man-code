@@ -3,21 +3,21 @@
 > 当前值只认 `status/manifest.json` + 本文件；历史在 19/台账/`docs/l9.5`/git。瘦身前副本：`C:\Users\20823\Desktop\Man大文件\token-slim-2026-12-27\`。
 
 ## 当前状态
-- **D322 进展**：Rust 差分矩阵 `8b4d800a` 已交并验收（FN 截至 R32 无已确认；必修/未验证清单 + 冻结 FP 清单已定）；**R31 clean**（verify `50571964`）；**R32 未 clean（CI 账单）**；P36a 仍阻塞；R33 未起；用户 CI 决定（A 修账单/B 临时公开/C 替代）待。
+- **D322 进展**：Rust 差分矩阵 `8b4d800a` 已交并验收（FN 截至 R32 无已确认；必修/未验证清单 + 冻结 FP 清单已定）；**R31 clean**（D322；verify `50571964`）；**R32 未 clean（CI 账单）**；P36a 阻塞；**R33 已收口（P36 差分矩阵+H33 HashMap N/A；无代码）**；R34 WIP（P36b）；用户 CI 决定（A 修账单/B 临时公开/C 替代）待。
 - **⚠️ CI 账单阻塞（D321）**：GitHub Actions 自 `f17cad11` 起全部 job 未启动——`recent account payments have failed or your spending limit needs to be increased`（`e22917c6` run `52073235904` 等）；**非 R32 代码/D306 磁盘**；R31 CI `52069690900` 之前已绿；**R32 未 clean；P36a 阻塞；R33 未起**；independent 继续 Rust 差分矩阵。**需用户决定**：① 修 GitHub 账单/提高 Actions spending limit（推荐，保持私有）；② 临时公开 `Man-code`（公开仓 Actions 免费；隐私权衡）；③ 替代 CI；不跳 CI/不 waiver。
 - **P36 加速波次（D320，用户批准）**：`docs/l9.5/p36-accelerated-waves-fast-order-2026-12-27.md`——**P36a=R31–R32**（完成既有收口）；**P36b=R33–R36**（4轮合1波；先交 Rust 差分矩阵；FN/P0/未验证必修+高价值 FP；接受 FP 冻结；一次门/CI/复核/verify）；**P36c/final=R37–R40**（最终门/CI/verify/P36 终稿/B9 40/40）；每波全量门/CI/verify 保留；接受 FP 文档化→R41+/post-Gate-L；IR-83 OPEN；不重写；**全项目顺序：B9 → Gate-L 其他关键块（GL-11 其余/GL-04/GL-08/09/10；并行 GL-01/05/06/07/COMMON-01）→ Gate-L → Gate-E → Gate-S**；下游不提前；P0 不 waiver/L2。
 - **命名决定（D310）**：终端应用 **`ManTerm`**（`manterm`；可选短别名 `mterm`；中文“Man 终端”）；Shell **`ManShell`**（`mansh`）；**`CLI` 仅通用术语**（Command-Line Interface），不作产品/可执行名；**未实现/未冻结**（Pure/Gate-S、编辑器 Gate-E 未过，不写实现）；不新增 Gate/不改 1.0/BOMB。
 - **CI 清盘修复已验证（D308）**：`2f97fb82` 清盘后 CI run `52055687562`（`41b8d0ff`）**success 4/4**（linux-full 绿；对照 `b8b8ea4f` 未清盘仍失败）；保持全部私有；**R30 clean（D316；P35 终稿 `e5dcab73` 验收 D317）；R31 已回填（CI 4/4；待 P36a/verify）；R32 已回填（门 PASS；CI 基础设施阻塞）；R33 WIP（P36b 先交矩阵）**；CI API 需认证。
 - **GitHub 可见性（D302）**：`H-ATK` 13 仓中 **11 个非 fork 已转私有**（Man-code/editor/Pure/驱动/UI/dsh-memory-store）；`dsh-usage` 按用户要求保持公开；**fork `awesome-dsh-plugin` 仍公开**（GitHub 422“Public forks can't be made private”）；fork `awesome-dsh-plugin` 按用户决定保留公开（D303）；无 Pages、无删除；Gitee 镜像不变。
-- **B9 32/40**：R1–R32 已收口（R21–R30 clean（D301/D307/D313/D316；P35 终稿 `e5dcab73` 验收 D317；verify 10/10）；R25–R30 见台账；R31 `4bd0e45c`/回填 `5e65507f`；**R32 已收口** `e22917c6`/回填 `16d47e11`；门 853.4s/1894 PASS；**CI 基础设施阻塞**：run `52073235904` attempt1/2 均 4 job 瞬失败无步骤（最后成功 R31）；borrow 162；P36a 待 CI+复核/verify+Rust 差分矩阵）；R33–R40 待（P36b=R33–R36 先交矩阵；P36c=R37–R40）。
-- **P35=B9 R21–R30 完成/clean 10/10**（D316/D317；verify 10/10；**P35 终稿 `e5dcab73` 验收**）；**P36=B9 R31–R40（D320 加速波次：P36a=R31–R32；P36b=R33–R36；P36c=R37–R40；tasks 110–112；P36a 待 CI+复核/verify+Rust 差分矩阵；R32 CI 阻塞 D321 待用户决定）**。
+- **B9 33/40**：R1–R33 已收口（R21–R30 clean（D301/D307/D313/D316；P35 终稿 `e5dcab73` 验收 D317；verify 10/10）；R25–R30 见台账；R31 `4bd0e45c`/回填 `5e65507f`（**clean D322；verify `50571964`**）；R32 `e22917c6`/回填 `16d47e11`（门 853.4s/1894 PASS；**CI 账单阻塞 D321 未 clean**）；**R33 已收口** `TBD`（P36 Rust 差分矩阵+H33 HashMap N/A；无代码；定向预检绿）；borrow 162；P36a 阻塞（R32 CI）；P36b=R33–R36（波次门/CI 待 R36）；R34 WIP；R35–R40 待）。
+- **P35=B9 R21–R30 完成/clean 10/10**（D316/D317；verify 10/10；**P35 终稿 `e5dcab73` 验收**）；**P36=B9 R31–R40（D320 三波；R31 clean D322（verify `50571964`）；R32 待 CI（D321）；R33 矩阵/HashMap N/A；P36b=R33–R36 进行中；P36c=R37–R40；tasks 110–112）**。
 - **IR-83 [P0] OPEN**（v56 不变：83/OPEN 8；P0 4：IR-01/02/03/83；P2 4；closed 67；P0 45/41）；R24 收口 C + CFG 路径敏感；**R25 已修 R21 4 FP + 容器 API 裸局部移动 + P35d a/b/c 字段路径 CFG 敏感**；**R26 已修 P35e A–E 容器字段/元素来源 + R21 ① 实参/聚合字段部分移动**（R26 clean D301）；**R27 已修 `vec_get` 值聚合元素复制出（E0507）+ Format/Print 字段读取（E0382）**（R27 clean D307；verify `da260a35`）；**R28 已修 `vec_extend` 聚合切片复制出（E0507/E0508）+ 闭包 env 字段读取边界**（门 929.2s/1890；CI 4/4；待复核/verify）；**R29 已修 `vec_get` 值聚合共享标量读链（P35g FP）**（clean D313；verify R28–R29 `16839a90`）；**R30 已修 `vec_get` 只读链 Index 读（R29 §4 FP）**（clean D316；verify R30 `ba776101`）；**R31 已修闭包 env 精确捕获（Rust 2021 不相交捕获）**（门 954.0s/1893；CI 4/4）；**R32 已修闭包捕获后使用按路径重叠判定（捕获后移出不相交字段允——D318 FP）**（门 853.4s/1894 PASS；**CI 基础设施阻塞** 4 job 瞬失败无步骤；待核）；残留→R33+（P36b 先交 Rust 差分矩阵）：共享读同字段/嵌套闭包/FnMut/间接 env（接受并冻结）、`return t.0`/`return w`（v1 无生命周期 GAP）、Vec-of-agg/`HashMapGet`、复杂重初始化；不新开 IR、不关闭。
 - **Gate-L NOT_PASSED**（GL-11 未完成；GL-04a 部分/GL-04b–f 未做；GL-08 仅 G8-0/G8-3；GL-09/GL-10 未过；GL-05/06/07、GL-01、COMMON-01 未完成；spec_gaps 31/3）；Gate-E `BLOCKED_BY_GATE_L`；Gate-S `BLOCKED_BY_GATE_E`；**1.0 未完成**；无发布。
 - **P34** 终稿 `c2c632e2`；verify R11–R20 10/10（354 checks）；P33+P34 10/10 归档；verify R24 完成。
 - **Gitee 镜像**：`CopperCoin/man-lang`（显示名 `Man语言`；私有；默认 main；SHA-1 转换；HEAD `33ee2db7`；2765 commits；快照本地 `7e682e8f`；仅 main；无 tag/Release/candidate/WIP；origin GitHub 不变；镜像目录 `Man大文件\gitee-sha1-mirror`；后续同步需重跑转换）。**Gitee PAT 已撤销/删除**（仅建仓用；未落盘；后续仅 SSH）；**`dsh-usage` 公开镜像已完成**：`https://gitee.com/CopperCoin/dsh-usage`（公开；main `ebb28a0`+6 tags+**6 releases/11 assets**；HTTPS 200；11/11 附件校验匹配；**临时 PAT 已由用户撤销/删除**；origin GitHub 不变；D297/D298/D299）。
 
 ## 活跃线 / 任务
-- **mainline**：R32 已收口（`e22917c6`/回填 `16d47e11`；门 853.4s/1894 PASS）→ **R33 WIP（P36b；先交 Rust 差分矩阵）**；新加速规则：门前定向预检（`real_bench`/`sort_heap`、`borrow_soundness`、l-borrow/l-mir/l-hir、clippy）+ 定向通过后先 push 使 CI 与全量门并行；两者都成功才算 clean；每轮全量门/CI/回填/L2 不变；同族 IR-83 残留/FP 直接入 IR-83/台账并带下一轮（不关 IR）；新 P0 族/新 IR 报 Lead。
+- **mainline**：R33 已收口（矩阵+H33 HashMap N/A；无代码；`TBD`）→ **R34 WIP（P36b）**；新加速规则：门前定向预检（`real_bench`/`sort_heap`、`borrow_soundness`、l-borrow/l-mir/l-hir、clippy）+ 定向通过后先 push 使 CI 与全量门并行；两者都成功才算 clean；每轮全量门/CI/回填/L2 不变；同族 IR-83 残留/FP 直接入 IR-83/台账并带下一轮（不关 IR）；新 P0 族/新 IR 报 Lead。
 - **independent task-106（P35）**：R21–R24 已核；**R25–R26 批次**；P0/新 FP 即时报；同族 IR-83 可直记；不碰 WIP/锁/门；不自行关 IR。
 - **verify task-107（P35）**：R24 已核；**R25 待**；批次每 2 轮；独立探针/Rust/回归/borrow/R-12；不代签。
 - **docs task-108**：**完成/验收** `3c170f08`（3 文件 docs-only；R21–R26/P35a–P35f/verify R21–R26；残余 0；不含 R27+；教程/HTML/Gitee/GitHub 不在本批）；**task-109 建**（R27–R30 批次；等 verify/clean；减小批次）。
@@ -25,7 +25,7 @@
 - task-105 完成（`4338af84`）；task-99/100 完成；P35 task-106/107；docs task-108 pending。
 
 ## 下一步
-1. R32 回填完成 → 待 CI 基础设施恢复（用户/Lead 决策：Actions 账单/额度或临时公开）→ P36a（R31–R32 批）复核/verify + Rust 差分矩阵 → Lead 记 R31/R32 clean → R33 WIP（P36b 先交矩阵）。
+1. 待 CI 账单恢复（用户/Lead 决策）→ 重跑 R32 CI → P36a（R31–R32）收口 → R33–R36（P36b）波次门/CI/复核/verify → R34 WIP（矩阵已交 R33；HashMap N/A）。
 2. R28 观察重点：`return t.0`/`return w`（v1 无生命周期 GAP）、未覆盖 Rvalue 变体、`VecExtend`/Vec-of-agg/`HashMapGet`、复杂重初始化、闭包 env 字段捕获；新 P0 族才登记。
 3. docs task-108 按 R21–R25 批次（等 R25 clean/verify R25；减少文件数）。
 4. Gitee 镜像更新：在下一批次后重跑 SHA-256→SHA-1 转换（含 D290–D293）；当前快照 `7e682e8f`。
@@ -38,4 +38,4 @@
 
 ## 红线 / 口径
 - P0 不 waiver；L2；全量门/CI/独立复核/verify 不可省；不删证据；不宣称 Gate-L/1.0 完成；发布冻结 D121–D125；C+4 冻结/C+5=A；GAP-35 OPEN。
-- 当前 B9 收口 32/40（R21–R30 clean；R31/R32 待核）；**CI 基础设施阻塞（4 job 瞬失败/无步骤；最后成功 R31）——待用户/Lead 决策**；R33 WIP（P36b 先交矩阵；最后 8 轮）；Goal active/armed。
+- 当前 B9 收口 33/40（R21–R30 clean；R31 clean；R32 待 CI；R33 矩阵/N/A）；**CI 账单阻塞（D321；最后成功 R31）——待用户/Lead 决策**；R34 WIP（P36b；最后 7 轮）；Goal active/armed。

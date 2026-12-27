@@ -1,0 +1,729 @@
+{
+  "title": "P36 Rust 差分矩阵（主线；D320 P36b 前置；R33 交付）",
+  "date": "2026-12-27",
+  "baseline": "Man R32 e22917c6 (B9 R1–R32); rustc 1.100.1 --edition=2021",
+  "authors": "mainline（与 independent `docs/l9.5/independent-review-p36-rust-differential-matrix-2026-12-27.md`、verify R31–R32 探针对齐）",
+  "method": "对照 independent 矩阵 + P35 终稿/verify + 主线探针（P36a/R31/R32、R33 HashMap）；非形式化等价证明；未 fuzz",
+  "summary": {
+    "fn_confirmed": 0,
+    "must_fix_resolved_r33": [
+      "HashMapInsert/HashMapGetOrInsert 字段来源：N/A——HashMap 第一刀仅 i64/i64；值聚合在类型层 E-UNSUPPORTED（R33 H33 探针）；R26 代码为防御性，不可写成已验证",
+      "HashMapGet 聚合路径：N/A（同上）"
+    ],
+    "must_fix_remaining": [
+      "部分 Rvalue 变体剩余（Format/VecGet/VecSet 等）→ 接受并冻结（D320）",
+      "复杂/循环重初始化组合 → 接受并冻结（D320）",
+      "闭包间接 env/多 cap 嵌套 → 接受并冻结（D320）"
+    ],
+    "fp_frozen_candidates": [
+      "A13 捕获后共享读同一字段",
+      "A14 嵌套闭包",
+      "A15 FnMut 写 env",
+      "A16/D10 移出 &mut 字段",
+      "A17 间接读 env",
+      "A18 根 &mut 写",
+      "B6 vec_extend(v1,v2) 值传递",
+      "B7 vec_extend Vec<i64> 元素",
+      "B13 vec_get 可变/&mut *vec_get",
+      "B14 vec_get 写（E-NOT-A-PLACE 结构规则）",
+      "C12 复杂/循环重初始化"
+    ],
+    "gap": [
+      "E5/E6 返回含引用聚合/引用（GAP-03；v1 无生命周期；非 FN）"
+    ],
+    "ir83": "OPEN（不关闭；不新开）",
+    "note": "接受并冻结的 FP 不写成已验证；残余 → R41+/post-Gate-L；P36b 必修以 FN/P0/未验证为主；R33 无代码改动（矩阵+HashMap N/A 探针）"
+  },
+  "rows": [
+    {
+      "id": "A1",
+      "category": "闭包捕获/路径",
+      "pattern": "sa.arr[0]=sa.w; f=|| sa.arr[0].inner.r.a; f()",
+      "man_r32": "允",
+      "rust": "允",
+      "status": "CLOSED",
+      "evidence": "R31/R32 tests; P36a probes",
+      "note": ""
+    },
+    {
+      "id": "A2",
+      "category": "闭包捕获/路径",
+      "pattern": "同上 arr[1]/format/+1/动态下标/共享标量引用/实参/return",
+      "man_r32": "允",
+      "rust": "允",
+      "status": "CLOSED",
+      "evidence": "R33 probe; P36a",
+      "note": ""
+    },
+    {
+      "id": "A3",
+      "category": "闭包捕获/路径",
+      "pattern": "sa.arr[0]=sa.w; f=|| sa.w.inner.r.a",
+      "man_r32": "拒",
+      "rust": "E0382",
+      "status": "CLOSED",
+      "evidence": "R28/R32 tests",
+      "note": ""
+    },
+    {
+      "id": "A4",
+      "category": "闭包捕获/路径",
+      "pattern": "目标+源同读; format 目标+源",
+      "man_r32": "拒",
+      "rust": "E0382",
+      "status": "CLOSED",
+      "evidence": "R32 test",
+      "note": ""
+    },
+    {
+      "id": "A5",
+      "category": "闭包捕获/路径",
+      "pattern": "捕获 sa.arr 后写 sa.arr[1]=w2 / 写 arr 元素标量",
+      "man_r32": "拒",
+      "rust": "E0506",
+      "status": "CLOSED",
+      "evidence": "R32 test",
+      "note": ""
+    },
+    {
+      "id": "A6",
+      "category": "闭包捕获/路径",
+      "pattern": "捕获 sa.w 后 let g: W2 = sa.w（移动被捕获字段）",
+      "man_r32": "拒",
+      "rust": "E0505",
+      "status": "CLOSED",
+      "evidence": "R32 test",
+      "note": ""
+    },
+    {
+      "id": "A7",
+      "category": "闭包捕获/路径",
+      "pattern": "捕获 sa.arr 后 let g: W2 = sa.w（不相交移出）",
+      "man_r32": "允",
+      "rust": "允",
+      "status": "CLOSED D318 FP 修复",
+      "evidence": "R32 test; P36a",
+      "note": ""
+    },
+    {
+      "id": "A8",
+      "category": "闭包捕获/路径",
+      "pattern": "捕获 sa.arr 后 sa.w=W2(..) 重赋 / 写 sa.w 字段（disjoint）",
+      "man_r32": "允",
+      "rust": "允",
+      "status": "CLOSED",
+      "evidence": "P36a probes",
+      "note": ""
+    },
+    {
+      "id": "A9",
+      "category": "闭包捕获/路径",
+      "pattern": "捕获 sa.arr 后 take_w2(sa.w) / 读其他根 / f 后再读 arr",
+      "man_r32": "允",
+      "rust": "允",
+      "status": "CLOSED",
+      "evidence": "P36a probes",
+      "note": ""
+    },
+    {
+      "id": "A10",
+      "category": "闭包捕获/路径",
+      "pattern": "捕获 sa.w.r 后写 sa.w.inner=.. 等 disjoint",
+      "man_r32": "允",
+      "rust": "允",
+      "status": "CLOSED",
+      "evidence": "P36a probes",
+      "note": ""
+    },
+    {
+      "id": "A11",
+      "category": "闭包捕获/路径",
+      "pattern": "整根捕获 take_sa(sa) 后移 sa.w / let s=sa after capture arr",
+      "man_r32": "拒",
+      "rust": "E0382/E0505",
+      "status": "CLOSED",
+      "evidence": "R32 test; P36a",
+      "note": ""
+    },
+    {
+      "id": "A12",
+      "category": "闭包捕获/路径",
+      "pattern": "闭包内元素聚合绑定 let x: W2 = sa.arr[0]",
+      "man_r32": "拒",
+      "rust": "E0507",
+      "status": "CLOSED",
+      "evidence": "R31/R32 tests",
+      "note": ""
+    },
+    {
+      "id": "A13",
+      "category": "闭包捕获/路径",
+      "pattern": "捕获后共享读同被捕获路径（调用前）",
+      "man_r32": "拒",
+      "rust": "允",
+      "status": "FP（保守；建议冻结→R41+）",
+      "evidence": "R32 报告 §4; independent A13",
+      "note": ""
+    },
+    {
+      "id": "A14",
+      "category": "闭包捕获/路径",
+      "pattern": "嵌套闭包 f=|| { let g=|| sa.arr[0]...; g() }（移出 w 后）",
+      "man_r32": "拒",
+      "rust": "允",
+      "status": "FP（保守；冻结候选→R41+）",
+      "evidence": "independent A14",
+      "note": ""
+    },
+    {
+      "id": "A15",
+      "category": "闭包捕获/路径",
+      "pattern": "闭包写 env 字段/FnMut（sa.arr[0].inner.r.a=9）",
+      "man_r32": "拒",
+      "rust": "允（FnMut）",
+      "status": "FP（既有；冻结候选）",
+      "evidence": "independent A15",
+      "note": ""
+    },
+    {
+      "id": "A16",
+      "category": "闭包捕获/路径",
+      "pattern": "捕获后/非捕获把 &mut 字段移出到局部 let g: &mut Pair = sa.w.r",
+      "man_r32": "拒",
+      "rust": "允",
+      "status": "FP（既有规则；冻结/待 Lead 决定）",
+      "evidence": "R33 probe; P36a",
+      "note": ""
+    },
+    {
+      "id": "A17",
+      "category": "闭包捕获/路径",
+      "pattern": "闭包体经函数/间接读 env（字段路径未见→整根保守）",
+      "man_r32": "保守拒",
+      "rust": "视函数",
+      "status": "FP/UNVERIFIED（冻结候选）",
+      "evidence": "R31 报告 §4",
+      "note": ""
+    },
+    {
+      "id": "A18",
+      "category": "闭包捕获/路径",
+      "pattern": "捕获后经根 &mut（p1 等）写",
+      "man_r32": "拒",
+      "rust": "视别名",
+      "status": "FP（保守；冻结候选）",
+      "evidence": "R32 报告 §4",
+      "note": ""
+    },
+    {
+      "id": "A19",
+      "category": "闭包捕获/路径",
+      "pattern": "捕获后移出被捕获字段（R28 源/目标）",
+      "man_r32": "拒",
+      "rust": "E0505/E0506",
+      "status": "CLOSED",
+      "evidence": "R28/R32 tests",
+      "note": ""
+    },
+    {
+      "id": "B1",
+      "category": "容器 API",
+      "pattern": "裸局部值聚合 vec_push/set/insert 后源再用",
+      "man_r32": "拒",
+      "rust": "E0382",
+      "status": "CLOSED R25",
+      "evidence": "verify R25–R26",
+      "note": ""
+    },
+    {
+      "id": "B2",
+      "category": "容器 API",
+      "pattern": "容器字段/元素/解引用来源（vec_push(vv,sa.w) 等）源再用",
+      "man_r32": "拒",
+      "rust": "E0382/E0508/E0507",
+      "status": "CLOSED R26/R28",
+      "evidence": "verify R26/R28",
+      "note": ""
+    },
+    {
+      "id": "B3",
+      "category": "容器 API",
+      "pattern": "合法字段/元组来源 push/set（源不用）",
+      "man_r32": "允",
+      "rust": "允",
+      "status": "CLOSED R26",
+      "evidence": "verify",
+      "note": ""
+    },
+    {
+      "id": "B4",
+      "category": "容器 API",
+      "pattern": "vec_extend 聚合切片（字段/本地数组/&v2）",
+      "man_r32": "拒",
+      "rust": "E0507/E0508（模拟）",
+      "status": "CLOSED R28",
+      "evidence": "verify R28–R29",
+      "note": ""
+    },
+    {
+      "id": "B5",
+      "category": "容器 API",
+      "pattern": "标量 vec_extend（本地/字段数组/临时）",
+      "man_r32": "允",
+      "rust": "允",
+      "status": "CLOSED R28",
+      "evidence": "verify",
+      "note": ""
+    },
+    {
+      "id": "B6",
+      "category": "容器 API",
+      "pattern": "vec_extend(v1, v2) 值传递（Vec<W2>；复制语义）",
+      "man_r32": "拒",
+      "rust": "extend 移动允",
+      "status": "FP（保守；冻结候选）",
+      "evidence": "independent B6",
+      "note": ""
+    },
+    {
+      "id": "B7",
+      "category": "容器 API",
+      "pattern": "vec_extend(vv, &[inner])（Vec<i64> 元素）",
+      "man_r32": "拒",
+      "rust": "extend_from_slice Clone 允",
+      "status": "FP（低价值；冻结候选）",
+      "evidence": "independent B7",
+      "note": ""
+    },
+    {
+      "id": "B8",
+      "category": "容器 API",
+      "pattern": "vec_extend(vw, &[iw])（Vec<W2> 元素）",
+      "man_r32": "拒",
+      "rust": "E0599（非 Clone）",
+      "status": "CLOSED（保守对齐）",
+      "evidence": "independent B8",
+      "note": ""
+    },
+    {
+      "id": "B9",
+      "category": "容器 API",
+      "pattern": "vec_get 值聚合元素（W2/Wn/元组；使用/忽略/实参/format）",
+      "man_r32": "拒",
+      "rust": "E0507",
+      "status": "CLOSED R27",
+      "evidence": "verify R27",
+      "note": ""
+    },
+    {
+      "id": "B10",
+      "category": "容器 API",
+      "pattern": "vec_get 共享标量读链（字段/format/+1/共享引用/return 等）",
+      "man_r32": "允",
+      "rust": "允",
+      "status": "CLOSED R29",
+      "evidence": "verify R29",
+      "note": ""
+    },
+    {
+      "id": "B11",
+      "category": "容器 API",
+      "pattern": "vec_get 绑定整体/字段/传参/无使用/复制 &mut/format 整体",
+      "man_r32": "拒",
+      "rust": "E0507/拒",
+      "status": "CLOSED",
+      "evidence": "R29/R30",
+      "note": ""
+    },
+    {
+      "id": "B12",
+      "category": "容器 API",
+      "pattern": "vec_get(vv,0).arr[0].inner.r.a（字段后 Index 只读）",
+      "man_r32": "允",
+      "rust": "允",
+      "status": "CLOSED R30",
+      "evidence": "verify R30",
+      "note": ""
+    },
+    {
+      "id": "B13",
+      "category": "容器 API",
+      "pattern": "vec_get(...).inner.r.bump(1)/&mut *vec_get(...)",
+      "man_r32": "拒",
+      "rust": "允",
+      "status": "FP（保守；冻结候选）",
+      "evidence": "R29/R30/verify",
+      "note": ""
+    },
+    {
+      "id": "B14",
+      "category": "容器 API",
+      "pattern": "写 vec_get(...).arr[0].inner.r.a = 9",
+      "man_r32": "拒（E-NOT-A-PLACE）",
+      "rust": "允",
+      "status": "FP-STRUCT（结构规则；冻结/ack）",
+      "evidence": "verify R30 ad-hoc",
+      "note": ""
+    },
+    {
+      "id": "B15",
+      "category": "容器 API",
+      "pattern": "Vec<&mut i64> 重借用；标量 vec_get；vec_remove/vec_pop 聚合",
+      "man_r32": "允",
+      "rust": "允",
+      "status": "CLOSED",
+      "evidence": "R27/R29/R30/verify",
+      "note": ""
+    },
+    {
+      "id": "B16",
+      "category": "容器 API",
+      "pattern": "嵌套 Vec<Vec<W2>>/Vec<Vec<i64>> 的 vec_get（绑定/忽略/使用）",
+      "man_r32": "拒",
+      "rust": "E0507",
+      "status": "CLOSED（R32 实测）",
+      "evidence": "P36a probes",
+      "note": ""
+    },
+    {
+      "id": "B17",
+      "category": "容器 API",
+      "pattern": "嵌套 Vec<Vec<..>> 的 vec_push/赋值/源再用跟踪",
+      "man_r32": "拒源再用/允合法",
+      "rust": "E0382/允",
+      "status": "CLOSED（R32 实测）",
+      "evidence": "P36a probes",
+      "note": ""
+    },
+    {
+      "id": "B18",
+      "category": "容器 API",
+      "pattern": "HashMapInsert/HashMapGetOrInsert 字段来源（值聚合）",
+      "man_r32": "N/A（类型检查拒 E-UNSUPPORTED）",
+      "rust": "Rust HashMap<K,W2> 允 insert（移动）",
+      "status": "N/A（HashMap 第一刀仅 i64/i64；非 FN；未来 HashMap agg 值 GAP）",
+      "evidence": "R33 H33 probes",
+      "note": "R26 代码对 HashMapInsert/GetOrInsert 的字段跟踪为防御性；当前类型层不可达，不能写成已验证"
+    },
+    {
+      "id": "B19",
+      "category": "容器 API",
+      "pattern": "HashMapGet 路径（返回聚合）",
+      "man_r32": "N/A（E-UNSUPPORTED）",
+      "rust": "Rust get 返回 Option<&V>",
+      "status": "N/A（同上）",
+      "evidence": "R33 H33 probes",
+      "note": "哈希值聚合待未来（非 IR-83）"
+    },
+    {
+      "id": "C1",
+      "category": "部分移动/字段跟踪",
+      "pattern": "裸局部聚合移动后源再用",
+      "man_r32": "拒",
+      "rust": "E0382",
+      "status": "CLOSED R22",
+      "evidence": "verify",
+      "note": ""
+    },
+    {
+      "id": "C2",
+      "category": "部分移动/字段跟踪",
+      "pattern": "字段/元组部分移动（let h: Wn=sa.w.inner / sa.w / w2.inner / t.0）",
+      "man_r32": "允",
+      "rust": "允",
+      "status": "CLOSED R25",
+      "evidence": "verify R25",
+      "note": ""
+    },
+    {
+      "id": "C3",
+      "category": "部分移动/字段跟踪",
+      "pattern": "源再用/祖先/根/二次移出/祖先 move",
+      "man_r32": "拒",
+      "rust": "E0382",
+      "status": "CLOSED R25",
+      "evidence": "verify",
+      "note": ""
+    },
+    {
+      "id": "C4",
+      "category": "部分移动/字段跟踪",
+      "pattern": "sa.w=W2(..) 重初始化祖先后使用；sa.w.inner=Wn(..) 重初始化自身",
+      "man_r32": "允",
+      "rust": "允",
+      "status": "CLOSED R25",
+      "evidence": "P36a probes",
+      "note": ""
+    },
+    {
+      "id": "C5",
+      "category": "部分移动/字段跟踪",
+      "pattern": "重初始化子字段（sa.w.inner=.. after sa.w moved）/移出后写子字段",
+      "man_r32": "拒",
+      "rust": "E0382",
+      "status": "CLOSED R25/R26",
+      "evidence": "verify",
+      "note": ""
+    },
+    {
+      "id": "C6",
+      "category": "部分移动/字段跟踪",
+      "pattern": "分支互斥移出/else 用/双分支移出/双分支重初始化/单分支重初始化后使用",
+      "man_r32": "允/允/允/拒",
+      "rust": "允/允/允/E0382",
+      "status": "CLOSED R25",
+      "evidence": "verify R25",
+      "note": ""
+    },
+    {
+      "id": "C7",
+      "category": "部分移动/字段跟踪",
+      "pattern": "分支移出后 join 使用/写子字段",
+      "man_r32": "拒",
+      "rust": "E0382",
+      "status": "CLOSED R25",
+      "evidence": "verify",
+      "note": ""
+    },
+    {
+      "id": "C8",
+      "category": "部分移动/字段跟踪",
+      "pattern": "同语句重复移动（take_two(sa.w,sa.w) 等）",
+      "man_r32": "拒",
+      "rust": "E0382",
+      "status": "CLOSED R26",
+      "evidence": "P35f",
+      "note": ""
+    },
+    {
+      "id": "C9",
+      "category": "部分移动/字段跟踪",
+      "pattern": "跨局部源再用（sa.arr[0]=sb.w 后 sb.w 用）",
+      "man_r32": "拒",
+      "rust": "E0382",
+      "status": "CLOSED（保守对齐）",
+      "evidence": "R23/R24",
+      "note": ""
+    },
+    {
+      "id": "C10",
+      "category": "部分移动/字段跟踪",
+      "pattern": "字段目标←字段来源/元素目标←字段来源/字段→元素目标 允/再用拒",
+      "man_r32": "允/拒",
+      "rust": "允/E0382",
+      "status": "CLOSED R24–R26",
+      "evidence": "P35e/f",
+      "note": ""
+    },
+    {
+      "id": "C11",
+      "category": "部分移动/字段跟踪",
+      "pattern": "vec_push(vv,sa.w) 后重赋/子字段重初始化",
+      "man_r32": "允/拒",
+      "rust": "允/E0382",
+      "status": "CLOSED R26",
+      "evidence": "P35f",
+      "note": ""
+    },
+    {
+      "id": "C12",
+      "category": "部分移动/字段跟踪",
+      "pattern": "复杂/循环内重初始化组合",
+      "man_r32": "保守",
+      "rust": "视",
+      "status": "UNVERIFIED/保守（冻结→R41+ 或 P36b 抽验）",
+      "evidence": "independent C12",
+      "note": ""
+    },
+    {
+      "id": "C13",
+      "category": "部分移动/字段跟踪",
+      "pattern": "闭包整根 env 字段部分移出（R28）",
+      "man_r32": "已修",
+      "rust": "允",
+      "status": "CLOSED R31/R32",
+      "evidence": "R28/R31",
+      "note": ""
+    },
+    {
+      "id": "D1",
+      "category": "索引/解引用",
+      "pattern": "元素来源→具名局部（let h: Wn=sa.arr[0].inner 等）",
+      "man_r32": "拒",
+      "rust": "E0508/E0507",
+      "status": "CLOSED R25",
+      "evidence": "verify R25",
+      "note": ""
+    },
+    {
+      "id": "D2",
+      "category": "索引/解引用",
+      "pattern": "*r 移出值聚合（let h: W2=*r）",
+      "man_r32": "拒",
+      "rust": "E0507",
+      "status": "CLOSED R25",
+      "evidence": "verify R25",
+      "note": ""
+    },
+    {
+      "id": "D3",
+      "category": "索引/解引用",
+      "pattern": "元素/解引用进实参/聚合（take_w2(sa.arr[0]) 等）",
+      "man_r32": "拒",
+      "rust": "E0508/E0507",
+      "status": "CLOSED R21/R26",
+      "evidence": "verify R26",
+      "note": ""
+    },
+    {
+      "id": "D4",
+      "category": "索引/解引用",
+      "pattern": "字段/元组部分移动进实参/聚合",
+      "man_r32": "允",
+      "rust": "允",
+      "status": "CLOSED R26",
+      "evidence": "P35f",
+      "note": ""
+    },
+    {
+      "id": "D5",
+      "category": "索引/解引用",
+      "pattern": "vec_get(...).arr[0].inner.r.a / ix[1] / w.inner.r.a 只读",
+      "man_r32": "允",
+      "rust": "允",
+      "status": "CLOSED R30",
+      "evidence": "verify R30",
+      "note": ""
+    },
+    {
+      "id": "D6",
+      "category": "索引/解引用",
+      "pattern": "直接索引读 vv[0].inner.r.a / vs[0].arr[0].inner.r.a",
+      "man_r32": "允",
+      "rust": "允",
+      "status": "CLOSED（R32 探针）",
+      "evidence": "P36a",
+      "note": ""
+    },
+    {
+      "id": "D7",
+      "category": "索引/解引用",
+      "pattern": "直接索引写 vv[0].arr[0].inner.r.a=9",
+      "man_r32": "允",
+      "rust": "允",
+      "status": "CLOSED（P35j 探针）",
+      "evidence": "P35j",
+      "note": ""
+    },
+    {
+      "id": "D8",
+      "category": "索引/解引用",
+      "pattern": "*r 共享/可变借用、字段链重借用（&mut *sa.w.inner.r 等）",
+      "man_r32": "允",
+      "rust": "允",
+      "status": "CLOSED（R25/R27/R29）",
+      "evidence": "verify",
+      "note": ""
+    },
+    {
+      "id": "D9",
+      "category": "索引/解引用",
+      "pattern": "元素目标←元素来源（sa.arr[0]=sa.arr[1]）",
+      "man_r32": "拒",
+      "rust": "E0508",
+      "status": "CLOSED R26",
+      "evidence": "verify",
+      "note": ""
+    },
+    {
+      "id": "D10",
+      "category": "索引/解引用",
+      "pattern": "把 &mut 字段移出到局部（let g: &mut Pair = sa.w.r）",
+      "man_r32": "拒",
+      "rust": "允",
+      "status": "FP（既有；冻结/待 Lead 决定）",
+      "evidence": "R33 probe; P36a",
+      "note": ""
+    },
+    {
+      "id": "D11",
+      "category": "索引/解引用",
+      "pattern": "let r: &mut Pair = sa.w.inner.r（复制 &mut 出 index/field）",
+      "man_r32": "拒",
+      "rust": "E0507（index）/部分允",
+      "status": "CLOSED（R29/R30 探针）",
+      "evidence": "R29/R30",
+      "note": ""
+    },
+    {
+      "id": "E1",
+      "category": "分支/循环/重初始化/返回",
+      "pattern": "CFG 路径敏感 may-moved（if/else 互斥、双分支、join、loop 重初始化）",
+      "man_r32": "对齐主要例；近似",
+      "rust": "视",
+      "status": "CLOSED R24/R25（主要例）；复杂/循环 UNVERIFIED",
+      "evidence": "verify R24/R25",
+      "note": ""
+    },
+    {
+      "id": "E2",
+      "category": "分支/循环/重初始化/返回",
+      "pattern": "loop move-once-break / reinit-then-cond-break / if-return-else-reinit",
+      "man_r32": "允",
+      "rust": "允",
+      "status": "CLOSED R24",
+      "evidence": "R24 probes",
+      "note": ""
+    },
+    {
+      "id": "E3",
+      "category": "分支/循环/重初始化/返回",
+      "pattern": "while/loop move then join use / single-branch reinit",
+      "man_r32": "拒",
+      "rust": "E0382",
+      "status": "CLOSED R24/R25",
+      "evidence": "verify",
+      "note": ""
+    },
+    {
+      "id": "E4",
+      "category": "分支/循环/重初始化/返回",
+      "pattern": "return 标量/局部",
+      "man_r32": "允",
+      "rust": "允",
+      "status": "CLOSED",
+      "evidence": "verify",
+      "note": ""
+    },
+    {
+      "id": "E5",
+      "category": "分支/循环/重初始化/返回",
+      "pattern": "return t.0 / return w（返回含 &mut 聚合）",
+      "man_r32": "拒",
+      "rust": "允",
+      "status": "GAP-03（v1 无生命周期；非 FN；不写成已实现）",
+      "evidence": "R21–R32 一致",
+      "note": ""
+    },
+    {
+      "id": "E6",
+      "category": "分支/循环/重初始化/返回",
+      "pattern": "返回 &mut/共享引用（v1 无生命周期）",
+      "man_r32": "拒",
+      "rust": "允（需生命周期）",
+      "status": "GAP-03 边界",
+      "evidence": "R21–R32",
+      "note": ""
+    },
+    {
+      "id": "E7",
+      "category": "分支/循环/重初始化/返回",
+      "pattern": "入口块重初始化/调用实参移动（R23）",
+      "man_r32": "对齐",
+      "rust": "视",
+      "status": "CLOSED R23",
+      "evidence": "verify",
+      "note": ""
+    }
+  ]
+}

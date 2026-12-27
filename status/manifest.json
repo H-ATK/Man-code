@@ -1,8 +1,8 @@
 {
-  "stage": "**工作中（D321；goal active/armed；B9 R1–R40；P36 三波：P36a=R31–R32；P36b=R33–R36；P36c=R37–R40）**；**B9 32/40（R1–R32 收口；R21–R30 clean；R31 `4bd0e45c`/回填 `5e65507f`；R32 `e22917c6`/回填 `16d47e11`；门 853.4s/1894 PASS；**CI 基础设施阻塞：run `52073235904` attempt1/2 4 job 瞬失败无步骤（最后成功 R31）——D321 待用户/Lead 决策**；borrow 162；P36a 待 CI+复核/verify+Rust 差分矩阵；R33 WIP（先交矩阵））**；**IR-83 [P0] OPEN（v56：83/OPEN 8；P0 4：IR-01/02/03/83；P2 4；closed 67；P0 45/41）**；**Gate-L NOT_PASSED；Gate-E 被 L 阻塞；Gate-S 被 E 阻塞；1.0 未完成**；**GitHub H-ATK：11 非 fork 私有（含 Man-code；D302/D303）+ 2 公开；Gitee：`man-lang` 私有、`dsh-usage` 公开（6 releases/11 assets）；PAT 已撤销**；**状态文件已瘦身（D293）；新节奏见 process**；无发布/P0 不 waiver/L2。",
-  "updated_at": "2026-12-27T15:40:00+08:00",
+  "stage": "**工作中（D322；goal active/armed；B9 R1–R40；P36 三波：P36a=R31–R32；P36b=R33–R36；P36c=R37–R40）**；**B9 33/40（R1–R33 收口；R21–R30 clean；R31 clean（D322；verify `50571964`）；R32 收口 `e22917c6`/回填 `16d47e11`（**CI 账单阻塞 D321 未 clean**）；R33 收口（P36 差分矩阵+H33 HashMap N/A；无代码；`TBD`）；borrow 162；P36a 阻塞（R32 CI）；P36b=R33–R36（波次门/CI 待 R36）；R34 WIP）**；**IR-83 [P0] OPEN（v56：83/OPEN 8；P0 4：IR-01/02/03/83；P2 4；closed 67；P0 45/41）**；**Gate-L NOT_PASSED；Gate-E 被 L 阻塞；Gate-S 被 E 阻塞；1.0 未完成**；**GitHub H-ATK：11 非 fork 私有（含 Man-code；D302/D303）+ 2 公开；Gitee：`man-lang` 私有、`dsh-usage` 公开（6 releases/11 assets）；PAT 已撤销**；**状态文件已瘦身（D293）；新节奏见 process**；无发布/P0 不 waiver/L2。",
+  "updated_at": "2026-12-27T15:30:40+08:00",
   "tests": 1894,
-  "commit": "16d47e11",
+  "commit": "TBD",
   "release_status": "NO_RELEASED_VERSION；Gate-L NOT_PASSED；1.0 未完成；发布仅用户决定",
   "release_policy": {
     "decision": "D121–D125",
@@ -49,8 +49,8 @@
       "closed": 41,
       "open": 4
     },
-    "ir83": "OPEN [P0]：含 &mut 嵌套聚合复制/移动别名族；R21–R32 保守收口；R29 只读链；R30 Index 读；R31 闭包 env 精确捕获；R32 捕获路径重叠；仍 FP/GAP（接受并冻结→R41+）：共享读同字段/嵌套闭包/FnMut/间接 env、return-ref 生命周期、Vec-of-agg；不新开 IR、不关闭",
-    "note": "v56（D322）：83 findings；CLOSED 66/CWL 1/FIXED 4/PARTIAL 4/OPEN 8；P0 4；closed 67；P0 45/41；B9 32/40 收口、31/40 clean；R32 未 clean（CI 账单）；矩阵已交；R33 未起；不预判 v57"
+    "ir83": "OPEN [P0]：含 &mut 嵌套聚合复制/移动别名族；R21–R33 保守收口；R29 只读链；R30 Index 读；R31 闭包 env 精确捕获；R32 捕获路径重叠；R33 差分矩阵（FN 0；HashMap B18/B19 N/A）；仍 FP/GAP（接受并冻结→R41+）：共享读同字段/嵌套闭包/FnMut/间接 env、&mut 字段移出、vec_get 可变/写、vec_extend 残余、return-ref 生命周期；不新开 IR、不关闭",
+    "note": "v56（D292…D322）：83 findings；CLOSED 66/CWL 1/FIXED 4/PARTIAL 4/OPEN 8；P0 4；closed 67；P0 45/41；B9 33/40（R21–R30 clean；R31 clean；R32/R33 收口；P35 完成/clean 10/10；P36 三波）；不预判 v57"
   },
   "c4": {
     "status": "frozen / DEFERRED / not acceptable / not rebuilt",
@@ -71,7 +71,7 @@
     "status": "frozen"
   },
   "tasks": {
-    "mainline": "B9 32/40 收口；R31 clean；R32 未 clean（CI 账单阻塞）；P36a 阻塞；R33 未起；矩阵 8b4d800a 已交；等用户 CI 决定",
+    "mainline": "B9 R1–R40（D320 P36 三波：P36a=R31–R32；P36b=R33–R36 波末门/CI；P36c=R37–R40）；R21–R30 clean；R31 clean（D322；verify 50571964）；R32 收口 e22917c6（门 853.4s/1894 PASS；CI 账单阻塞 D321 未 clean；回填 16d47e11）；R33 收口（P36 矩阵+H33 HashMap N/A；无代码；定向预检绿）；P36a 阻塞（R32 CI）；P36b=R33–R36（R34 WIP；波次门/CI 待 R36）；用户 CI 决定待（D321）",
     "p35_independent": "task-106 COMPLETE: P35 final e5dcab73 accepted; P36 task-110 active (R31–R40; R31 WIP)",
     "p35_verify": "task-107: verify R21–R30 10/10 complete; P36 task-111 active (R31–R40; R31 WIP)",
     "docs_task105": "completed（4338af84；R20/P34 批次；D288）",
@@ -99,11 +99,11 @@
     "state": "ARCHIVED 29/40（R30–R40 未跑）；P32 R22–R29 归档；D234"
   },
   "b9": {
-    "rounds_done": 32,
-    "rounds_committed": 32,
+    "rounds_done": 33,
+    "rounds_committed": 33,
     "rounds_total": 40,
-    "current_round": 33,
-    "state": "B9 32/40 收口，31/40 clean（R1–R31 clean；R32 未 clean/CI 账单阻塞）；P36a 阻塞；Rust 差分矩阵 8b4d800a 已交；R33 未起；P36b 待 CI；P36c 待；IR-83 OPEN v56；docs task-112 等；用户 CI 决定待",
+    "current_round": 34,
+    "state": "B9 33/40（R1–R33 收口；R21–R30 clean；R31 clean（D322；verify 50571964）；R32 e22917c6/回填 16d47e11（门 853.4s/1894 PASS；CI 账单阻塞 D321 未 clean）；R33 收口 TBD（P36 差分矩阵+H33 HashMap N/A；无代码；定向预检绿）；borrow 162；P36a 阻塞（R32 CI）；P36b=R33–R36（波次门/CI 待 R36）；R34 WIP）；IR-83 OPEN v56",
     "p33": "10/10 archived",
     "p34": "10/10 closed；终稿 c2c632e2；verify R11–R20 10/10（354 checks）",
     "p35": {
@@ -143,13 +143,16 @@
       "range": "R31–R40",
       "tasks": "110 independent / 111 verify / 112 docs",
       "waves": "D320: P36a=R31–R32; P36b=R33–R36; P36c=R37–R40",
-      "clean": [],
-      "pending": [
-        "R31/R32 clean (P36a: CI unblock + review/verify + Rust diff matrix)"
+      "clean": [
+        "R31"
       ],
-      "reviews": "P36a pre-report D318 (R31); batch pending; verify pending; matrix first",
-      "verify": "R31/R32 pending",
-      "state": "R31/R32 收口；CI 阻塞；P36a 待 CI+复核/verify+Rust 差分矩阵；R33 WIP（P36b 先交矩阵）"
+      "pending": [
+        "R32 clean (CI unblock; P36a)",
+        "P36b=R33–R36 (wave gate/CI at R36; matrix delivered R33; FN 0; HashMap N/A)"
+      ],
+      "reviews": "P36a pre-report D318; P36 Rust diff matrix 8b4d800a accepted D322; verify R31 50571964; verify R32 pending; P36b review pending",
+      "verify": "R31 50571964 (clean D322); R32 pending; R33–R36 P36b pending",
+      "state": "R31 clean；R32 待 CI；R33 矩阵/HashMap N/A；P36b=R33–R36 进行中（波次门/CI 待 R36）；R34 WIP；R35–R40 pending"
     },
     "r32": {
       "commit": "e22917c6",
@@ -163,7 +166,21 @@
       "backfill": "16d47e11",
       "note": "D320 waves: P36a=R31-R32; P36b=R33-R36 (matrix first); P36c=R37-R40; CI infra-blocked (D321)"
     },
-    "r33": "not started (no WIP observed 15:27); P36b after CI",
+    "r33": {
+      "commit": "TBD",
+      "report": "docs/l9.5/b9-r33-p36-rust-diff-matrix-hashmap-na-2026-12-27.md",
+      "matrix": "docs/l9.5/p36-rust-diff-matrix-2026-12-27.{md,json}",
+      "probes": "docs/l9.5/p36-rust-diff-probes/",
+      "status": "R33 documented (matrix+HashMap N/A; no runtime change); P36b wave (R33-R36) gate/CI at R36; CI billing-blocked D321",
+      "rows": 69,
+      "fn": 0,
+      "hashmap": "B18/B19 N/A: HashMap only i64/i64; agg values E-UNSUPPORTED (H33 probes)",
+      "borrow": 162,
+      "tests": 1894,
+      "gate": "targeted prechecks green (H33, checks ref 32, borrow 162, R-12 11/11, ex19); full gate deferred to P36b wave end R36 per D320",
+      "ci": "blocked D321 (billing); R31 last green; no code change in R33",
+      "backfill": "TBD"
+    },
     "r24_r29": "R24–R29 已收口（详见 B9 台账/P-276–P281/R24–R29 报告）：R24 元素目标←字段来源+路径敏感；R25 字段/元组部分移动+容器 API 裸局部移动；R26 实参/聚合字段部分移动+容器字段/元素/解引用来源；R27 vec_get 聚合元素+格式字段读取；R28 vec_extend 聚合切片+闭包边界；R29 vec_get 值聚合只读链"
   },
   "goal": {

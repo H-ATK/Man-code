@@ -1,0 +1,21 @@
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+struct Pair { a: i64, b: i64 }
+struct Wn { r: &mut Pair, s: &mut Pair }
+struct W2 { inner: Wn, r: &mut Pair, s: &mut Pair }
+fn main() i64 {
+    let mut p1: Pair = Pair(1i64, 2i64)
+    let mut q1: Pair = Pair(3i64, 4i64)
+    let mut p2: Pair = Pair(5i64, 6i64)
+    let mut q2: Pair = Pair(7i64, 8i64)
+    let mut p3: Pair = Pair(11i64, 12i64)
+    let mut q3: Pair = Pair(13i64, 14i64)
+    let mut p4: Pair = Pair(15i64, 16i64)
+    let mut q4: Pair = Pair(17i64, 18i64)
+    let mut hm: HashMap<i64, W2> = hashmap_new()
+    let w1: W2 = W2(Wn(&mut p1, &mut q1), &mut p2, &mut q2)
+    hashmap_insert(hm, 1i64, w1)
+    return 0i64
+}
