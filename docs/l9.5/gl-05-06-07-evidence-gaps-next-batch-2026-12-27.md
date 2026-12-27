@@ -87,3 +87,9 @@
 - `规划清单/Man三环Gate清单.md`（GL-05/06/07 未完成；GL-05 参考手册/GL-06 dogfood/GL-07 契约生成）、`status/manifest.json`（D355 当前值）。
 
 **不写/不宣称**：GL-05/06/07 关闭；Gate-L 通过；1.0 完成；≥5k=GL-06 完成；R41+/B10 R2+ 结果；B10 混入 B9 clean；IR-83 关闭；教程/HTML 改动；CI/核心改动；发布/P0 waiver。
+
+## 7. 后续（B6 已交；2026-12-27）
+
+- **B6 关闭就绪证据矩阵**：`docs/l9.5/gl-05-06-07-closure-readiness-matrix-2026-12-27.md`（task-123；逐项对照 Gate/GL-08/GL-11；GL-05/06/07 均未达关闭、0/3 可签核；不宣称关闭/Gate-L/1.0）。
+- **B2/B3/B4 已交**：手册 14–17 同步（`ebd1f6fc`）；GL-06 刷新（`e8d4dd6f`；18/91/5,355 PASS 41.94s）；R-11/BI-30/9 names/contract 归档（`40f16c61`；contract-bi 0 fail/0 warn/2 info）。
+- **仍未授权/未做**：B5 HTML 重建（暂不授权）；clean VM/真机/GL-08 D1–D4；R-03/contract-bi CI/BI 单一源待 Lead/主线；本报告不关闭 GL-05/06/07。
