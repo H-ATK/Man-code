@@ -25,3 +25,9 @@
 - **全量门**：`ai-write.lock` 仍被其他 agent 持有 → 仍未跑 `scripts\check.cmd`；B11 clean 待全量门+CI+verify（不预判）。
 - **D363/D365/D366/D367**：本轮 1 次推送（含代码/测试；public 免费；无计费动作）；下轮回填 B11-R4 哈希与 CI。
 - **后续（B11-R5+）**：GL-04a 剩余边界评估（如 `drop(*r)` 经 `&mut` 字段的 Box 内字段等；Rust 拒的保持拒）；GAP-03（A17 经函数改捕获值；B6/B13/B14 仅 Lead 授权）→ GAP-07/GL-04d → GL-04c → GL-11j；全量门锁窗口补跑；每轮单次推送+CI；不新开 IR、P0 不 waiver、不预判 v57。
+
+## 5. R7 文档补注（task-152 O8；D391/D392；不改原报告结论）
+
+- **R7（D391 裁定；D392 接受文档化）**：`Box<i64>`（**Copy 内型**）`drop(*b); *b` → Man **`E-DROP-COPY` 拒**、Rust **允**；**保守 FP（非不安全/非 P0）**；接受文档化；**不新开 IR/P0；不写成已验证/安全**；无代码/探针改动。
+- **与本报告边界**：本报告 B11-R4（R72）仅放开 `Box<Q>` **非 Copy 内型** `drop(*b)`（D1–D3 允）；**Copy 内型仍拒 `E-DROP-COPY`**；旧 `b11r2/R3` 按 A63 已允许（README 已注）。
+- **文档位置**：`docs/l9.5/p36-rust-diff-probes/b11r4/README.md` 同补；D391 `设计文档/19` 裁定为准；无独立新探针（verify 可另加 `Box<i64>` 用例）；**不改原报告 §1–§4 结论、不改代码/台账/矩阵**。

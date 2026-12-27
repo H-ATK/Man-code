@@ -22,3 +22,9 @@
 - `crates/l-mir/src/lower.rs` Drop 降级：`*Box` 归约到 Box 本身（`drop(*b)` ≡ `drop(b)`：释放 Box 分配 + 析构内部 + 标记 Box 已移动；直接 `b.*` 只会析构内部、不释放 Box → 泄漏/重复析构）。
 - 测试：`drop_frontend::drop_box_deref_b11r4`（3 允 + 3 拒）；`drop_temporary_owned_values_b11r2` box_deref 拒→允；`box_field_move` 负例改 `&Box` 解引用。
 - 回归：drop_frontend 13/13；box_field_move 6/6；field_moves 3/3；init_flow 11/11；borrow 179/0；real_bench 5/5；checks 406 passed/1 ignored；l-hir/l-mir/l-codegen-llvm；R-12 11/11；clippy 0；evidence 见报告。
+
+## R7 补注：Copy 内型 `Box<i64>` 的 `drop(*b); *b` → E-DROP-COPY（Rust 允；保守 FP；非不安全；task-152 O8；D391/D392）
+
+- **R7（D391 裁定；D392 接受文档化）**：`let b: Box<i64> = box_new(...); drop(*b); *b`（内型为 **Copy**）→ Man **`E-DROP-COPY` 拒**；Rust **允**（Rust 对 `*b` 的 Copy 值 drop 合法，之后 `*b` 仍可读）。**Man 保守拒 = FP（非不安全/非 P0）**；接受文档化，**不新开 IR/P0**；**不写成已验证/安全**；不改代码/探针（D391/D392 记录为准）。
+- **与 B11-R4（R72）边界**：B11-R4 仅放开 **`Box<Q>` 非 Copy 内型**的 `drop(*b)`（D1–D3 允；= drop(Box)）；**Copy 内型（如 `Box<i64>`）仍按 Copy 规则拒 `E-DROP-COPY`**（保守；Rust 允）；旧 `b11r2/R3` 按 A63 已允许（README 已注）。
+- **无独立新探针**（本补注仅文档；如 verify 需要可另加 `Box<i64>` 用例）；不重跑、不改结论/台账/矩阵；B11 非 B9/B10。
