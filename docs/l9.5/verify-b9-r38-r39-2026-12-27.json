@@ -24,14 +24,14 @@
     "probes": {"total": 8, "matrix": "R38->R39 16/16, 0 violations", "reject_fix_5": "FnA_push; FnA_take; FnB_push; FnB_three; FnB_h_then_x -> R38 allow -> R39 reject E-BORROW-CONFLICT (FnOnce closure can be consumed once only)", "allow_1": "FnB_single (chain2_once) allow (Rust allow)", "reject_kept_2": "FnB_h_then_g; FnB_alias_direct (R38/R39 reject)", "rust": "8=7 reject+1 allow; FnA/FnB E0382; chain2_once allow"},
     "a47_fp": "readonly inner closure called twice: let f=|| sa.w.inner.r.a; let g=|| { let a=f(); let b=f(); a+b }; g() -> R39 reject / Rust allow = conservative FP (frozen; non-FN; same family as A40)",
     "regression": "R38 11: 0; R37FN2 14: 0; R35 20: 0; R34FN 20: 0; R32 23: 0; R31 20: 0; R30 23: 0; R29 24: 0; R28 25: 0; R27 28: 0; R26 30: 0; R25 30: 0; R24 29: 0; R23 28: 0; R22 29: 0; R21 21: 0; R20 19..R1: 0; B8 171: 0; B7 55/54/66: 0; 2134 runs",
-    "reverify": {"r12": "11/11", "borrow": "168/168 (50.88s)", "real_bench": "pending/after R40 gate"},
-    "clean": "NO - R40 final wave gate/CI; CI billing block"
+    "reverify": {"r12": "11/11", "borrow": "168/168 (50.88s)", "real_bench": "1 passed (12.75s)"},
+    "clean": "NO - R40 final wave gate 765s PASS but CI run 52083678580 failure (billing block); R32-R40 not clean"
   },
   "state": {
     "r38_r39_clean": "NO - R40 final wave gate/CI; P36b not clean; CI billing block (last success R31)",
     "fn_status": "FN=2 family: A26 R34; A29 R35; A34/A35/A39 R37; A43 R38; A45/A46 (FnA/FnB) R39 -> FN-OPEN 0 pending R40 final verify/Lead",
     "a40_a47": "A40 family (if/else, early return) and A47 (readonly inner twice) = conservative FP, frozen (D340); not FN; not written as verified",
-    "r40": "R40 final wave gate running (R40 final; tree=R39 da7e29f5); CI billing-blocked; P36c final; B9 40/40 pending close",
+    "r40": "R40 final 51cf74d2 (backfill 5ab25f26; no code, tree=R39 da7e29f5; gate 765s PASS 16:47:44-17:00:29; CI run 52083678580 failure 4 jobs 0 steps billing; 51cf74d2/5ab25f26 runs 52085193216/52085217237 failure); B9 40/40 closed; clean 31/40 (R32-R40 not clean, CI billing); P36b/P36c not clean; P36a blocked",
     "r32_p36a": "R32 not clean/P36a blocked on CI billing",
     "ir83": "OPEN [P0]; v56 83/OPEN 8 (P0 4: IR-01/02/03/83; P2 4; closed 67; P0 45/41)",
     "b9": "39/40 closed; 31/40 clean; B8 archived 29/40"

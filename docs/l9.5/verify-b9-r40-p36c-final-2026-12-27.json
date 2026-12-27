@@ -1,0 +1,50 @@
+{
+  "schema": "man-verify-b9-r40-p36c-final/v1",
+  "at": "2026-12-27T17:10:00+08:00",
+  "task": "task-111 (verify-release; P36c final R37-R40; R40 final verification; P36c/B9 40/40 verify summary; final P36 verify)",
+  "status": "B9-R40 final 51cf74d2 (backfill/hash-fix 5ab25f26; no crates changes; tree=R39 da7e29f5; gate 765s PASS 16:47:44-17:00:29, TOTAL fail=0 warn=2 info=5 PASS, evidence OK 129/1904/6/1898/1900, diagnostics PASS 102, borrow 168/168 per R40 doc; verify did not rerun; CI run 52083678580 [545d8bff] failure 4 jobs 0 steps billing; 51cf74d2 run 52085193216 failure; 5ab25f26 run 52085217237 failure; D321) -> R40 NOT clean; P36c NOT clean; P36b NOT clean; P36a BLOCKED. R38/R39/R40 verify now complete: R38 A43 nested fix 5/5 + residual FnA/FnB reproduced; R39 FnA/FnB fix 5/5, matrix R38->R39 16/16 0 viol, all regressions 0 diff, R-12 11/11, borrow 168/168 (50.88s), real_bench 12.75s; FN=2 family (A26 R34, A29 R35, A34/A35/A39 R37, A43 R38, A45/A46 R39) all fixed; FN-OPEN 0 pending Lead/independent; A40/A47 conservative FP frozen; C23/C23b/A32 rustc FN-DIFF accepted; B9 40/40 closed; clean 31/40 (R1-R31; R31 clean D322 verify 50571964); R32-R40 not clean (all D321 CI billing; gates PASS: R32 853.4s/1894, R36 758s, R40 765s); IR-83 [P0] OPEN (v56 83/OPEN 8; P0 4: IR-01/02/03/83; P2 4; closed 67; P0 45/41); Gate-L NOT_PASSED; Gate-E/Gate-S blocked; 1.0 unfinished; no release; P0 no waiver; L2; no v57; no signoff/close",
+  "r40": {
+    "commit": "51cf74d2",
+    "backfill_hash_fix": "5ab25f26",
+    "scope": "docs-only final/P36 final/B9 40/40; no crates changes; code tree = R39 da7e29f5",
+    "gate": "765s PASS 16:47:44-17:00:29; TOTAL fail=0 warn=2 info=5 -> PASS; evidence OK (129/1904/6/1898/1900); diagnostics PASS (102 codes); borrow 168/168 (per R40 doc; verify did not rerun)",
+    "ci": "billing block D321: run 52083678580 (545d8bff) failure (4 jobs 0 steps); 51cf74d2 run 52085193216 failure; 5ab25f26 run 52085217237 failure; last success R31 52069690900",
+    "clean": "NO - CI billing block (D321); not waived; no fake clean",
+    "verify": "R40 no code -> code verification = R39 da7e29f5 (verified 27c82fc2); gate 765s PASS + CI blocked + backfill 5ab25f26; not clean"
+  },
+  "p36c_r37_r40": {
+    "r37": {"commit": "1fa3347d", "verify": "014574e8", "fn": "FN-2 direct (A34/A35/A39) + 4 linearization gaps; 14 probes 28/28; R-12 11/11; borrow 166/166; real_bench 16.19s", "clean": "NO (wave/CI)"},
+    "r38": {"commit": "701adcfa", "verify": "27c82fc2", "fn": "A43 nested 5/5; residual FnA/FnB reproduced on R38 (--run a0=33 a1=33 b1=99); R-12 11/11; borrow 167/167; real_bench 16.51s", "clean": "NO (wave/CI)"},
+    "r39": {"commit": "da7e29f5", "verify": "27c82fc2", "fn": "FnA/FnB 5/5; matrix R38->R39 16/16 0 viol; regressions all 0 diff; R-12 11/11; borrow 168/168 (50.88s); real_bench 12.75s", "clean": "NO (wave/CI)"},
+    "r40": {"commit": "51cf74d2", "verify": "this report", "fn": "no code; R40 final gate 765s PASS; CI blocked", "clean": "NO (CI)"},
+    "p36c": "R37-R40 verify complete; NOT clean (CI billing block D321); gates PASS; no fake clean",
+    "p36b": "NOT clean (CI billing block; FN-2 was fixed R37; R35/R36 verify complete; R36 gate 758s PASS)",
+    "p36a": "BLOCKED on R32 CI (R31 clean; R32 gate 853.4s/1894 PASS, technical verify fcb84d8b)"
+  },
+  "b9_40_40": {
+    "closed": "40/40 (R1-R40); B9 ends",
+    "clean": "31/40 (R1-R31); R31 clean D322 (verify 50571964)",
+    "not_clean": "9/40 (R32-R40; all due D321 CI billing block, not code/gate failures; gates PASS: R32 853.4s/1894, R36 758s, R40 765s; R34-R39 code fixes verified; R33 no code)",
+    "fn_status": "FN-1: A26 R34, A29 R35; FN-2: A34/A35/A39 R37, A43 R38, A45/A46 R39; FN-OPEN 0 (independently verified R37/R38/R39; R40 no code); A40/A47 conservative FP frozen (not FN; not verified); C23/C23b/A32 rustc FN-DIFF accepted; C12/multi-cap aligned; HashMap B18/B19 N/A; GAP-03 return-ref boundary",
+    "ir83": "OPEN [P0]; v56 83 findings / OPEN 8 (P0 4: IR-01/02/03/83; P2 4: IR-28/29/35/38); closed 67; P0 45/41; not closed; no new IR",
+    "project": "Gate-L NOT_PASSED; Gate-E BLOCKED_BY_GATE_L; Gate-S BLOCKED_BY_GATE_E; 1.0 unfinished; no release; P0 no waiver; L2; C+4 frozen; C+5=A; GAP-35 OPEN; B8 archived 29/40; no v57"
+  },
+  "verify_summary_p36": {
+    "scope": "R31-R40 (P36a R31-R32; P36b R33-R36; P36c R37-R40)",
+    "verified": "R31 (clean, D322); R32 (technical, not clean); R33 (no code; matrix/HashMap N/A); R34 (FN-1 A26; verified); R35 (A29; verified); R36 (wave-end; gate 758s; verified); R37 (FN-2; verified); R38 (A43 + residual FnA/FnB reproduced; verified); R39 (FnA/FnB fixed; verified); R40 (final; gate 765s; verified; no code)",
+    "p36_clean": "NOT claimed: P36a blocked (R32 CI); P36b not clean (CI; verify complete); P36c not clean (CI; verify complete); clean 31/40; CI billing D321 pending user decision (fix billing / temporary public / alternative CI)",
+    "pending_after_ci": "CI restore -> R32 CI -> P36a; R33-R36 head CI + verify -> P36b; R37-R40 head CI + R38/R39/R40 verify -> P36c/P36 final clean; IR-83 closure decision remains Lead/independent; no release"
+  },
+  "verdict": {
+    "r40": "NOT clean: gate 765s PASS; CI billing-blocked (D321); no code; verification complete",
+    "p36c": "NOT clean (CI); verify R37-R40 complete; FN-OPEN 0; no fake clean",
+    "p36": "verify complete for R31-R40; clean NOT achieved (31/40; R32-R40 CI-blocked); P36a blocked; P36b/P36c not clean; B9 40/40 closed",
+    "signoff": false
+  },
+  "evidence": {
+    "docs": ["docs/l9.5/verify-b9-r40-p36c-final-2026-12-27.md", "docs/l9.5/verify-b9-r40-p36c-final-2026-12-27.json", "docs/l9.5/verify-b9-r37-2026-12-27.md", "docs/l9.5/verify-b9-r38-r39-2026-12-27.md", "docs/l9.5/verify-b9-r35-r36-2026-12-27.md", "docs/l9.5/verify-b9-r31-2026-12-27.md", "docs/l9.5/verify-b9-r32-2026-12-27.md"],
+    "archive": "Man大文件/b9-r40-p36c-final-verify-2026-12-27/"
+  },
+  "limits": ["R40/R37-R40 technical verification only; clean NOT achieved (CI billing D321); P36a blocked; P36b/P36c not clean; IR-83 OPEN; Gate-L/1.0 unfinished; A40/A47 conservative FP not verified; C23/C23b/A32 FN-DIFF accepted; no gate rerun by verify (R40 765s per R40 doc; R-12/borrow/real_bench independently rerun for R34-R39 where code changed); no fuzz; no clean VM; no signoff; no v57"],
+  "pending": ["User CI decision (D321; A/B/C); CI restore -> R32/P36a; R33-R36/P36b; R37-R40/P36c/P36 final; IR-83 OPEN decision by Lead/independent; no release; P0 no waiver; L2; C+4 frozen/C+5=A; GAP-35 OPEN"]
+}
