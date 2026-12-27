@@ -1,8 +1,8 @@
 {
-  "stage": "**⏸ 暂停（用户 22:1x）：B11 6/40 后停，不开始 R7+；恢复等用户指令。B11 6/40（R1 GAP-25 批 11；R2–R4 GL-04a 收窄 A62/A63/A64 FIXED；R5 GAP-25 批 12；R6 GAP-25 批 13 嵌套 Box drop；miscompile 24/24；borrow 179；测试 1931；矩阵 125 行：CLOSED 91 / FIXED 23 / FP 2 / FP-STRUCT 1 / N/A 2 / UNVERIFIED 1 / GAP-03 2 / FN-DIFF 3；B10 停在 28/40 保留、不混入；非 B9；无 B11 clean 声明）**；**B9 40/40 收口；clean 36/40（P36a/P36c clean、P36b/P36 不 clean；D355）**；**IR-83 [P0] OPEN**；**GL-07 已 CLOSED（F1 限定；D385/D386；Gate-L 仍 NOT_PASSED）**；**D363/D365：单次推送；docs-only [skip ci]；D367：可能计费先报用户**；**D366：net $0.00、不欠 $300、public 免费**；**全量门待锁窗口/恢复后补跑**；**CI：R1–R19、R21 4/4；R20 skip；R22–R27 4/4；R28 4/4；B11-R1/R2/R3 4/4；B11-R4/R5 in_progress；B11-R6 待**；**A57 verify PASS；待 verify：R-03/task-127、task-130**；**Gate-L NOT_PASSED；1.0 未完成**；不发布/P0 不 waiver/L2；不预判 v57；恢复后：GL-04a 剩余边界 → GAP-03 → GAP-07/GL-04d → GL-04c → GL-11j。",
-  "updated_at": "2026-12-27T21:44:27+08:00",
-  "tests": 1931,
-  "commit": "B11-R6（本轮单 commit；见 git log）",
+  "stage": "**B12 1/40（新批；用户 22:4x“重开40轮”；B11 停 6/40、B10 停 28/40 保留、不混入；非 B9）**：R1 GAP-25/GL-11j 批 14（mem_replace/mem_swap 8 允许×4 O 级 + 自别名拒；miscompile 25/25；矩阵 125 行不变）；borrow 179；测试 1932；**B9 40/40 收口；clean 36/40（D355）**；**IR-83 [P0] OPEN**；**GL-07 已 CLOSED（F1 限定；Gate-L 仍 NOT_PASSED）**；**D363/D365：单次推送；docs-only [skip ci]；D367：可能计费先报用户**；**D366：net $0.00、不欠 $300、public 免费**；**全量门待锁窗口**；**CI：R1–R19、R21 4/4；R20 skip；R22–R27 4/4；R28 4/4；B11-R1/R2/R3 4/4；B11-R4/R5/R6 in_progress；B12-R1 待**；**A57 verify PASS；待 verify：R-03/task-127、task-130**；**Gate-L NOT_PASSED；1.0 未完成**；不发布/P0 不 waiver/L2；不预判 v57；后续：GAP-25 批 15 / GL-04a 剩余边界 → GAP-03 → GAP-07/GL-04d → GL-04c → GL-11j。",
+  "updated_at": "2026-12-27T21:47:29+08:00",
+  "tests": 1932,
+  "commit": "B12-R1（本轮单 commit；见 git log）",
   "release_status": "NO_RELEASED_VERSION；Gate-L NOT_PASSED；1.0 未完成；发布仅用户决定",
   "release_policy": {
     "decision": "D121–D125",
@@ -71,13 +71,13 @@
     "status": "frozen"
   },
   "tasks": {
-    "mainline": "B11 新批 R1–R40（6/40，⏸ 用户暂停令：R6 后暂停；不开始 R7+；恢复等用户指令）；R1 GAP-25 批 11；R2–R4 GL-04a 收窄（A62/A63/A64）；R5 GAP-25 批 12；R6 GAP-25 批 13；B10 停在 28/40 保留；恢复后 GL-04a 剩余边界 → GAP-03 → GAP-07/GL-04d → GL-04c → GL-11j；全量门锁窗口",
+    "mainline": "B12 新批 R1–R40（1/40；B11 停 6/40、B10 停 28/40 保留）；R1 GAP-25 批 14；后续 GAP-25 批 15 / GL-04a 剩余边界 → GAP-03 → GAP-07/GL-04d → GL-04c → GL-11j；全量门锁窗口",
     "mainline_b10": "B10 R1–R40（28/40，⏸ 暂停：R28 后暂停；不开始 R29+；恢复等用户指令）：R1–R4、R8、R11、R14、R15、R22、R25、R27、R28 FIXED；R6 A53；R9/R10/R12 矩阵复核；R13 task-125/R-03；R16–R21 GAP-25 批 3–7 + 半程审计；R23 批 8；R24 批 9；R25 A59；R26 批 10；R27 A60；R28 A61；非 B9；恢复后 GAP-03 → GAP-07/GL-04d → GL-04c → GL-11j；全量门补跑",
     "gate_l": "task-114/115 已交；task-127/130 verify 待；task-133 A57 PASS；GL-07 CLOSED（F1 限定）；B10/B11 复核待",
     "docs": "task-113/116/117/126/128/135–139 已验收；B5 教程 v0.3.3；R-03 修待 verify",
     "pending": "⏸ 暂停（用户 22:1x）：B11 R6 后停、不开始 R7+；恢复等用户指令；clean VM/UEFI 需用户；GAP-35 OPEN；B6/B13/B14 冻结",
     "done": "task-99/100/105–113/115–117/126/128/133/135–140 completed",
-    "pause": "⏸ 用户暂停令（22:1x）：B11 R6 后暂停；不开始 R7+；恢复等用户指令"
+    "pause": "旧暂停令已解除（用户 22:4x“继续…重开40轮”）；B12 R1–R40 进行中"
   },
   "b7": {
     "rounds_done": 29,
@@ -432,9 +432,16 @@
     "rounds_committed": 6,
     "rounds_total": 40,
     "current_round": 6,
-    "state": "B11 6/40（⏸ 用户暂停令：R6 后暂停；不开始 R7+）；R6 收口（GAP-25 批 13；非 B9）",
+    "state": "B11 停在 6/40（用户 22:4x 重开 B12；B11 保留、不续 R7+；非 B9）",
     "ci_backfill": "R1–R19、R21 4/4；R20 docs-only [skip ci]；R22–R27 4/4 success；R28 4/4；B11-R1 4/4；B11-R2 4/4；B11-R3 4/4；B11-R4 5b44... b580d0c9 in_progress；B11-R5 7603e24f in_progress；B11-R6 待（暂停不跟查）；241cd7dd（非主线）failure",
     "pause": "用户 22:1x“本轮结束后先暂停”：B11 R6 后暂停；不开始 R7+；不开新任务/新 CI/新 VM/新复审/新构建；恢复仅等用户指令"
   },
-  "pause": "⏸ 用户暂停令（2026-12-27 22:1x“本轮结束后先暂停”）：B11 R6 后暂停；不开始 R7+；不开新任务/新 CI/新 VM/新复审/新构建；恢复仅等用户指令"
+  "b12": {
+    "rounds_done": 1,
+    "rounds_committed": 1,
+    "rounds_total": 40,
+    "current_round": 1,
+    "state": "B12 1/40（新批；B11 停 6/40、B10 停 28/40 保留）；R1 收口（GAP-25 批 14；非 B9）",
+    "ci_backfill": "R1–R19、R21 4/4；R20 docs-only [skip ci]；R22–R27 4/4 success；R28 4/4；B11-R1 4/4；B11-R2 4/4；B11-R3 4/4；B11-R4 b580d0c9、B11-R5 7603e24f、B11-R6 24824720 in_progress；B12-R1 待；241cd7dd（非主线）failure"
+  }
 }

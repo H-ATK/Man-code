@@ -1,0 +1,26 @@
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+struct Q {
+    s: String,
+    t: String,
+    n: i64
+}
+struct P {
+    b: Box<Q>,
+    k: i64
+}
+struct H {
+    s: String,
+    x: String,
+    k: i64
+}
+fn main() i64 {
+    let mut s: String = string_from("aaaa")
+    let r: &mut String = &mut s
+    let old: String = mem_replace(&mut *r, string_from("bbb"))
+    let a: usize = string_len(old)
+    let b: usize = string_len(s)
+    return (a + b) as i64
+}

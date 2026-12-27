@@ -1435,3 +1435,54 @@ fn b11_r6_nested_box_drop() {
         cases.len()
     );
 }
+
+// ---------------------------------------------------------------- B12-R1（GAP-25/GL-11j 批 14）：`mem_replace`/`mem_swap` 目标形状 4 O 级运行值（局部/字段/*r/arr[i]/Box 字段/*b）
+/// B12-R1（P75/B12 第一轮；**GAP-25/GL-11j 编译器正确性——错编译检测体系化（批 14；mem_replace/mem_swap 4 O 级）**）：
+/// `mem_replace`/`mem_swap`（BI-31/BI-32；GL-04a/GL-11c）目标形状在 `-O0/-O2/-O3/-Os` 的运行值锁定（归档 b12r1）：
+/// - **允**：M1 局部→6；M2 字段→6；M3 `*r`→7；M4 `arr[i]`→6；M5 Box 字段→8；M6 `mem_swap` Box 两字段→8；
+///   M7 `mem_swap` 两字段→4；M8 `mem_replace(&mut *b, Q(..))`（Box 解引用）→8。
+/// - **拒**：M9 `mem_replace(&mut h.s, h.s)`（自别名；旧值与新值共享堆缓冲）→ `--check` exit 1 + `E-BORROW-CONFLICT`。
+///
+/// 不写成已验证/通用安全；不新开 IR/P0 族；IR-83 保持 OPEN；B12 非 B11/B10/B9；不预判 v57。
+#[test]
+fn b12_r1_mem_replace_swap_opt_levels() {
+    let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../../docs/l9.5/p36-rust-diff-probes");
+    let cases: &[(&str, i32)] = &[
+        ("b12r1/M1_replace_local.man", 6),
+        ("b12r1/M2_replace_field.man", 6),
+        ("b12r1/M3_replace_deref_ref.man", 7),
+        ("b12r1/M4_replace_array_index.man", 6),
+        ("b12r1/M5_replace_box_field.man", 8),
+        ("b12r1/M6_swap_box_fields.man", 8),
+        ("b12r1/M7_swap_fields.man", 4),
+        ("b12r1/M8_replace_deref_box.man", 8),
+    ];
+    for (rel, want) in cases {
+        let path = root.join(rel);
+        assert!(path.is_file(), "归档探针缺失：{}", path.display());
+        for opt in ["-O0", "-O2", "-O3", "-Os"] {
+            assert_eq!(
+                run_exit(&path, opt),
+                Some(*want),
+                "{rel} {opt}：mem_replace/mem_swap 运行值应恒为 {want}"
+            );
+        }
+    }
+    let m9 = root.join("b12r1/M9_self_alias_replace.man");
+    let out = Command::new(lanc())
+        .arg("--check")
+        .arg(&m9)
+        .output()
+        .expect("跑 lanc --check");
+    let err = String::from_utf8_lossy(&out.stderr);
+    assert_eq!(out.status.code(), Some(1), "M9 应 exit 1：{err}");
+    assert!(
+        err.contains("E-BORROW-CONFLICT"),
+        "M9 应报 E-BORROW-CONFLICT：{err}"
+    );
+    println!(
+        "B12_BATCH14_MEM_REPLACE_SWAP cases={} opt_levels=4",
+        cases.len()
+    );
+}

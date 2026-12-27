@@ -32,7 +32,7 @@
       "E5/E6 返回含引用聚合/引用（GAP-03；v1 无生命周期；非 FN）"
     ],
     "ir83": "OPEN（不关闭；不新开）",
-    "note": "v56（D346）；**B11 新批 R6**：GAP-25 批 13（嵌套 Box drop 6 形状×4 O 级 + MIR free；miscompile 24/24；总测试 1931；矩阵 125 行不变）；CI R28/B11-R1/R2/R3 4/4、B11-R4/R5 in_progress；IR-83 OPEN；B9 clean 36/40；用户暂停令：R6 后暂停；不预判 v57",
+    "note": "v56（D346）；**B12 新批 R1**（用户“重开40轮”；B11 停 6/40、B10 停 28/40 保留）；GAP-25 批 14（mem_replace/mem_swap 8 形状×4 O 级 + M9 自别名拒；miscompile 25/25；总测试 1932；矩阵 125 行不变）；CI B11-R4/R5/R6 in_progress；IR-83 OPEN；B9 clean 36/40；不预判 v57",
     "fn_diff": [
       "C23 循环内字段重借用（Man allow / rustc E0499；rustc-conservative；运行时安全；待 Lead 决定）"
     ],
@@ -293,6 +293,12 @@
       "新 `miscompile_probes::b11_r6_nested_box_drop`；`miscompile_probes` 23→**24/24**；borrow 179 不变；R-12 11/11（sha `F06F183293A64A27`）；示例 19 正确；clippy 0；总测试 1930→1931；evidence OK（129/1935/6/1929/1931）",
       "矩阵 125 行不变（CLOSED 91 / FIXED 23 / FP 2 / FP-STRUCT 1 / N/A 2 / UNVERIFIED 1 / GAP-03 2 / FN-DIFF 3）；探针 `b11r6/`（N1/P1–P6 + README）",
       "CI：R28/B11-R1/B11-R2/B11-R3 4/4 success；B11-R4 b580d0c9、B11-R5 7603e24f in_progress；B11-R6 待；**B11 6/40；非 B10/B9；B9 clean 36/40；IR-83 OPEN；D363/D365 单次推送；用户暂停令：R6 后暂停，不开始 R7+**"
+    ],
+    "r75": [
+      "**B12-R1（R75；B12 新批第一轮；GAP-25/GL-11j 批 14：mem_replace/mem_swap 目标形状 4 O 级运行值）**：8 允许形状 ×4 O 级（stderr 空）：M1 局部→**6**；M2 字段→**6**；M3 `*r`→**7**；M4 `arr[i]`→**6**；M5 Box 字段→**8**；M6 `mem_swap` Box 两字段→**8**；M7 `mem_swap` 两字段→**4**；M8 `mem_replace(&mut *b, Q(..))`（Box 解引用）→**8**；M9 `mem_replace(&mut h.s, h.s)` 自别名 → `--check` exit 1 + E-BORROW-CONFLICT",
+      "新 `miscompile_probes::b12_r1_mem_replace_swap_opt_levels`；`miscompile_probes` 24→**25/25**；borrow 179 不变；R-12 11/11（sha `F06F183293A64A27`）；示例 19 正确；clippy 0；总测试 1931→1932；evidence OK（129/1936/6/1930/1932）",
+      "矩阵 125 行不变（CLOSED 91 / FIXED 23 / FP 2 / FP-STRUCT 1 / N/A 2 / UNVERIFIED 1 / GAP-03 2 / FN-DIFF 3）；探针 `b12r1/`（M1–M9 + README）",
+      "CI：R28/B11-R1/R2/R3 4/4 success；B11-R4 b580d0c9、B11-R5 7603e24f、B11-R6 24824720 in_progress；B12-R1 待；**B12 1/40（新批）；B11 停 6/40、B10 停 28/40 保留；非 B9；B9 clean 36/40；IR-83 OPEN；D363/D365 单次推送**"
     ]
   },
   "rows": [

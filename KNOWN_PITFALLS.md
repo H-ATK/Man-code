@@ -159,6 +159,15 @@
 - **回归**：`crates/lanc/tests/const_array_len.rs`（17 负例）、`crates/lanc/tests/const_len_expr.rs`（表达式正例 + 22 负例）、`l-types` 单测、`const_eval_ops.rs`/`const_eval_float_cast.rs`（共享语义）、`grammar_contract`（G-S-27..30）。
 - **证据**：`docs/l9.5/gl-11a-const-array-len-2026-12-19.md`、`docs/l9.5/gl-11a-const-len-expr-2026-12-19.md`、21 §253/§254。
 
+## P-327（B12-R1，B12 新批第一轮；GAP-25/GL-11j 批 14：mem_replace/mem_swap 目标形状 4 O 级运行值；8 允许+1 自别名拒；miscompile 25/25；矩阵 125 行不变）
+- **B12 新批**：用户 2026-12-27 22:4x“继续。先清除后台待发送目标轮次。然后重开40轮。每轮结束后自动下一轮。”→ 旧 B11 goal paused/disarmed、旧待发送轮次已清（scheduled tasks 空；无运行中 job）；**B11 停 6/40、B10 停 28/40（保留、不续、不混入）**；**B12 R1–R40** 新批；B12 非 B11/B10/B9；B9 40/40、clean 36/40（D355）不变。
+- **新测试** `miscompile_probes::b12_r1_mem_replace_swap_opt_levels`：8 允许形状 ×4 O 级运行值（stderr 空）：M1 局部→**6**；M2 字段→**6**；M3 `*r`→**7**；M4 `arr[i]`→**6**；M5 Box 字段→**8**；M6 `mem_swap` Box 两字段→**8**；M7 `mem_swap` 两字段→**4**；M8 `mem_replace(&mut *b, Q(..))`（Box 解引用）→**8**；M9 `mem_replace(&mut h.s, h.s)` 自别名 → `--check` exit 1 + E-BORROW-CONFLICT。
+- **计数**：`miscompile_probes` 24→**25/25**；总测试 1931→**1932**；borrow 179 不变；R-12 11/11（sha `F06F183293A64A27`）；示例 19 正确；clippy 0；evidence OK（129/1936/6/1930/1932）。
+- **矩阵**：125 行不变（CLOSED 91 / FIXED 23 / FP 2 / FP-STRUCT 1 / N/A 2 / UNVERIFIED 1 / GAP-03 2 / FN-DIFF 3）；`summary.r75`；探针 `b12r1/`。
+- **CI 回填**：R1–R19、R21 4/4；R20 docs-only [skip ci]；R22–R27 4/4 success；**R28 4/4；B11-R1 4/4；B11-R2 4/4；B11-R3 4/4**；B11-R4 `b580d0c9`、B11-R5 `7603e24f`、B11-R6 `24824720` in_progress；B12-R1 待；`241cd7dd`（非主线）failure 如实；全量门未跑（锁 busy）。
+- **状态**：**B11 停 6/40、B10 停 28/40（保留、不混入）**；**B12 1/40**；非 B9；B9 clean 36/40（D355）不变；IR-83 [P0] OPEN；GL-07 CLOSED（F1 限定；Gate-L 仍 NOT_PASSED）；无发布；P0 不 waiver；L2；1.0 未完成；不预判 v57。
+- **位置/证据**：`crates/lanc/tests/miscompile_probes.rs`；`docs/l9.5/b12-r1-mem-replace-swap-opt-levels-2026-12-27.md`、`p36-rust-diff-probes/b12r1/`、`docs/l9.5/mainline-40-rounds-2026-12-27-b12.md`、P-327、21 §562。
+
 ## P-326（B11-R6，GAP-25/GL-11j 批 13：嵌套 Box 解引用 drop 4 O 级 + MIR free 验证；⏸ 用户暂停令：R6 后暂停）
 - **新测试** `miscompile_probes::b11_r6_nested_box_drop`（归档 b11r6）：P1 `Box<Box<Q>>; drop(*b)`→**1**；P2 `drop(**b)`→**7**；P3 `drop(*p.b); p.k`→**2**；P4 `drop(**p.b); p.k+1`→**3**；P6 `Box<(String,i64)>; drop(b.0); b.1`→**5**；N1→7（6 形状×4 O 级）；P5 `drop(**b); b.n` → E-USE-AFTER-MOVE（E0382 同）。
 - **MIR 验证**：P2 `drop(_1.*)`（内层 Box glue：析构 Q+free 内层）+ `free(copy _1)`（外层）；P1 `drop(_1)`（外层 Box glue 递归）；P3 `drop(_1.b)`；P4 `drop(_1.b.*)`+`free(copy _1.b)`——无泄漏/无重复析构；词法边界 `p.b.*.s` E-PARSE-TOKEN（`*p.b`/`**p.b` 可）。
