@@ -159,6 +159,15 @@
 - **回归**：`crates/lanc/tests/const_array_len.rs`（17 负例）、`crates/lanc/tests/const_len_expr.rs`（表达式正例 + 22 负例）、`l-types` 单测、`const_eval_ops.rs`/`const_eval_float_cast.rs`（共享语义）、`grammar_contract`（G-S-27..30）。
 - **证据**：`docs/l9.5/gl-11a-const-array-len-2026-12-19.md`、`docs/l9.5/gl-11a-const-len-expr-2026-12-19.md`、21 §253/§254。
 
+## P-366（B13-R40，B13 终稿/自停 40/40；docs-only；**自审汇总非 verify/全量门/clean；不宣称 clean；不预判 v57**）
+- **终稿** `docs/l9.5/b13-final-2026-12-27.md`：成果/计数/CI/门/clean/verify/残余/交接/自停声明。
+- **成果**：**A65–A68 FIXED**（R5/R6/R8/R9；矩阵 125→129；FIXED 23→27）；**C12 CLOSED**（R12；CLOSED 92/UNVERIFIED 0）；**GAP-25/GL-11j 批 15–40（26 批；4 O 级运行值）**；tests **1932→1963**；`miscompile_probes` **25→56**；探针 **31 目录**（b13r1–b13r31）；borrow 179；R-12 11/11（sha `AADCC60594F1B8FA` 自 R9）；evidence OK（129/1967/6/1961/1963）；矩阵 129 行（CLOSED 92/FIXED 27/FP 2/FP-STRUCT 1/N/A 2/GAP-03 2/FN-DIFF 3）。
+- **CI 终稿查询**：R32 `ddf89416`、R33 `0ecdd89d` **新确认 4/4 → 29 个 B13 轮 4/4（R1–R33；R9 att2=P-18 保留）**；**R34 `1ab156fb` in_progress（3/4；windows「Conformance report (GAP-25 evidence)」）**；**R35 `62b64c5a` att1 含 windows failure（step 6「LLVM 23.1.7 + QEMU」→ QEMU not found after choco install；tests/clippy/format/conformance skipped；非代码回归）+ linux-full in_progress（cargo test --workspace）；ubuntu/arm success；att1 保留；rerun 403 待 Lead**；**R36 `49d3c6a8` in_progress（2/4；windows「Tests」；linux-full「cargo test --workspace --no-run」）**；docs-only skip R3/R7/R11/R20/R37/R38/R39/R40；`241cd7dd` failure 如实；Lead `f4403e00`（D406）后无新提交；无计费/无孤儿/无 scheduled tasks 新增。
+- **B13 clean：0/40**（`ai-write.lock` 全期 busy；全量门未跑）；**不宣称 clean**；不替代 verify/independent/全量门；B9 clean 36/40（D355）不变；B10 28/40、B11 6/40、B12 1/40 保留不混。
+- **未完成/交接**：全量门/clean 待锁窗口；CI R34–R36 回填；R35 rerun（Lead）；R28–R40 final verify batch（task-163）；AGENTS 22,997B>14KB / HANDOFF 73,021B>8KB 待 Lead 裁剪；IR-83 OPEN；GL-04a/GL-04c 🟡；GAP-03 E5/E6；FP 2+FP-STRUCT 1；FN-DIFF 3；HashMap N/A 2；GL-07 F1；Gate-L NOT_PASSED；1.0 未完成；不发布/P0 不 waiver/L2；不预判 v57。
+- **自停**：B13 R1–R40 完成，自停；不再自动进入新轮；未达成项如实保留（不误报 complete/blocked）。
+- **位置/证据**：`docs/l9.5/b13-final-2026-12-27.md`、B13 台账 R40、P-366、21 §602。
+
 ## P-365（B13-R39，收尾审计（三）终稿清单/CI 再查询/状态卫生；docs-only；**B13 39/40；自审非 verify；不宣称 clean；不预判 v57**）
 - **CI 再查询**：**27 轮 4/4 不变**；**R32 `ddf89416`（windows step 17「Portable package (Windows)」）、R33 `0ecdd89d`、R34 `1ab156fb` in_progress（3/4；windows in_progress）**；**R35 `62b64c5a` att1：windows failure（step 6「LLVM 23.1.7 + QEMU (Windows test oracle)」→ QEMU not found after choco install；tests/clippy skipped；非代码回归）+ linux-full step 10「cargo test --workspace」in_progress；ubuntu/arm success；att1 保留；rerun 403 待 Lead**；**R36 `49d3c6a8` in_progress（windows step 7「Format」；linux-full step 6「LLVM」；ubuntu/arm success）**——均在推进（非卡死）；docs-only skip R3/R7/R11/R20/R37/R38/R39；`241cd7dd` failure 如实；Lead `f4403e00`（D406）后无新提交；team_task_list 空；无运行中 job。
 - **锁/busy；全量门未跑；B13 0 clean**；不宣称 clean；无计费动作；无孤儿；scheduled tasks 无新增。

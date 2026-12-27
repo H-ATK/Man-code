@@ -1,8 +1,8 @@
 {
-  "stage": "**B13 39/40（新批；B12 1/40、B11 6/40、B10 28/40 停；剩 R40 终稿/自停）**：R1–R36 产品/修复/测试（A65–A68 FIXED；C12 CLOSED；批 15–40；tests 1963；miscompile 56/56；矩阵 129 行）；R37–R38 收尾审计（documented）；**R39 收尾审计（三）（docs-only；27 轮 4/4 不变；R32–R34/R36 in_progress；⚠R35 att1 Windows infra failure；rerun 403 待 Lead；锁 busy；0 clean；⚠AGENTS 22,997B>14KB/HANDOFF 71,609B>8KB 待 Lead）**；borrow 179；探针 b13r1–b13r31；B9 40/40、clean 36/40（D355）；IR-83 OPEN；GL-04a/GL-04c 🟡；GL-07 CLOSED；全量门待锁窗口；**CI：27 轮 4/4；R32–R34/R36 in_progress；R35 att1 infra failure**；Gate-L NOT_PASSED；不发布/P0 不 waiver/L2；1.0 未完成；不预判 v57。",
-  "updated_at": "2026-12-28T00:05:43+08:00",
+  "stage": "**B13 40/40 完成/自停（2026-12-27；新批）**：R1–R36 产品/修复/测试（A65–A68 FIXED；C12 CLOSED；批 15–40；tests 1963；miscompile 56/56；矩阵 129 行）；R37–R39 收尾审计（docs-only）；**R40 终稿/自停（`b13-final-2026-12-27.md`）**；borrow 179；探针 b13r1–b13r31；**B9 40/40、clean 36/40（D355）**；B12 停 1/40、B11 停 6/40、B10 停 28/40 保留；**CI：29 轮 4/4（R1–R33；R9 att2=P-18）；R34/R36 in_progress；R35 att1 Windows infra failure（QEMU 未安装；tests skipped；rerun 403 待 Lead）**；**B13 0 clean（锁全期 busy；全量门未跑；不宣称 clean）**；IR-83 OPEN；GL-04a/GL-04c 🟡；GL-07 CLOSED（F1）；Gate-L NOT_PASSED；1.0 未完成；不发布/P0 不 waiver/L2；不预判 v57；**自停**；未完成/交接见终稿 §4/§6；⚠AGENTS 22,997B>14KB/HANDOFF 73KB>8KB 待 Lead。",
+  "updated_at": "2026-12-28T00:06:57+08:00",
   "tests": 1963,
-  "commit": "B13-R39（docs-only [skip ci]；见 git log）",
+  "commit": "B13-R40（终稿/自停 docs-only [skip ci]；见 git log）",
   "release_status": "NO_RELEASED_VERSION；Gate-L NOT_PASSED；1.0 未完成；发布仅用户决定",
   "release_policy": {
     "decision": "D121–D125",
@@ -40,7 +40,7 @@
     "status": "frozen"
   },
   "tasks": {
-    "mainline": "B13 R1–R40（39/40；剩 R40：终稿摘要/自停；R20 半程审计；R37–R39 收尾审计）；B12 停 1/40、B11 停 6/40、B10 停 28/40 保留；tests 1963；miscompile 56/56；矩阵 129 行（CLOSED 92/FIXED 27/UNVERIFIED 0）；CI 27 轮 4/4；R32–R34/R36 in_progress；R35 att1 Windows infra failure（QEMU 未安装；tests skipped；linux-full in_progress；rerun 403 待 Lead）；B13 0 clean（锁 busy）；Lead task-159 verify R9–R20（28/28）；D406/task-163 阶段1 验收 f4403e00；AGENTS 22,997B>14KB / HANDOFF 71,609B>8KB 待 Lead；后续 R40 终稿/自停",
+    "mainline": "B13 R1–R40 完成/自停（40/40；R40 终稿 `docs/l9.5/b13-final-2026-12-27.md`）；A65–A68 FIXED；C12 CLOSED；tests 1932→1963；miscompile 25→56；探针 31；矩阵 129；CI 29 轮 4/4；R34/R36 in_progress；R35 att1 Windows infra failure（QEMU 未安装；tests skipped；rerun 403 待 Lead）；B13 0 clean（锁 busy；全量门未跑）；Lead verify task-159 R9–R20（28/28）、task-163 阶段1 验收；task-164 4/4；**待办交接**：全量门/clean 锁窗口；CI R34–R36 回填；R35 rerun（Lead）；R28–R40 final verify batch；AGENTS/HANDOFF 裁剪（Lead）；GAP-03 E5/E6 → GAP-07/GL-04d → GL-04c M1（task-147）→ GL-11j；不发布/P0 不 waiver/L2",
     "gate_l": "task-114/115 已交；task-127/130 verify 待；task-133 A57 PASS；GL-07 CLOSED（F1 限定）；B10/B11 复核待",
     "docs": "task-113/116/117/126/128/135–139 已验收；B5 教程 v0.3.3；R-03 修待 verify",
     "done": "task-99/100/105–113/115–117/126/128/133/135–140 completed",
@@ -340,13 +340,15 @@
     "state": "B12 停 1/40（保留；非 B9）"
   },
   "b13": {
-    "rounds_done": 39,
-    "rounds_committed": 39,
+    "rounds_done": 40,
+    "rounds_committed": 40,
     "rounds_total": 40,
-    "current_round": 39,
-    "state": "B13 39/40（R39 收尾审计（三）终稿清单/CI 再查询；27 轮 4/4 不变；R32–R34/R36 in_progress；⚠R35 att1 Windows infra failure + linux-full in_progress；rerun 403 待 Lead；锁 busy；0 clean；剩 R40 终稿/自停）",
+    "current_round": 40,
+    "state": "B13 40/40 完成/自停（R40 终稿；29 轮 4/4；R34/R36 in_progress；R35 att1 Windows infra failure（QEMU 未安装；tests skipped；rerun 403 待 Lead）；B13 0 clean；全量门未跑）",
     "goal_id": "goal-822e53f0-6505-4d69-8b26-fbc6a62b790b",
-    "ci_backfill": "27 个 B13 轮 4/4（R1–R31；R9 att2）；R32–R34/R36 in_progress；R35 att1 failure（Windows QEMU 未安装；tests skipped；linux-full in_progress；rerun 403 待 Lead）；docs-only skip R3/R7/R11/R20/R37/R38/R39；详见台账"
+    "ci_backfill": "29 个 B13 轮 4/4（R1–R33；R9 att2）；R34/R36 in_progress；R35 att1 failure（Windows QEMU 未安装；tests skipped；linux-full in_progress；rerun 403 待 Lead）；docs-only skip R3/R7/R11/R20/R37/R38/R39/R40；详见台账",
+    "finished": true,
+    "final_report": "docs/l9.5/b13-final-2026-12-27.md"
   },
   "overnight": {
     "mode": "user sleep acceleration window (2026-12-27 21:53 → wake)",
