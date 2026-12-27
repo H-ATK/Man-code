@@ -1,6 +1,6 @@
 {
   "stage": "**工作中（D304；goal active/armed；B9 R1–R40）**；**B9 28/40（R1–R28 收口；R21–R26 clean；R27 收口 `5037e4ca`/回填 `e91b498e`（P35g 无新残留 FN；verify R27 待）；R28 收口 `TBD`/回填 `TBD`；门 `TBD`；borrow 158；P35 复核 R28/verify R28 待；R29–R40 待）**；**IR-83 [P0] OPEN（v56：83/OPEN 8；P0 4：IR-01/02/03/83；P2 4；closed 67；P0 45/41）**；**Gate-L NOT_PASSED；Gate-E 被 L 阻塞；Gate-S 被 E 阻塞；1.0 未完成**；**GitHub H-ATK：11 非 fork 私有（含 Man-code；D302/D303）+ 2 公开（dsh-usage、fork awesome-dsh-plugin）；Gitee：`man-lang` 私有、`dsh-usage` 公开（6 releases/11 assets）；PAT 已撤销**；**状态文件已瘦身（D293）；新节奏见 process**；无发布/P0 不 waiver/L2。",
-  "updated_at": "2026-12-27T12:00:00+08:00",
+  "updated_at": "2026-12-27T12:20:00+08:00",
   "tests": 1890,
   "commit": "TBD",
   "release_status": "NO_RELEASED_VERSION；Gate-L NOT_PASSED；1.0 未完成；发布仅用户决定",
@@ -71,9 +71,9 @@
     "status": "frozen"
   },
   "tasks": {
-    "mainline": "B9 R1–R40；R28 修复 f0c8a803 已提交（门已完，CI/回填待；未 clean）；R29 未动；P35h 报告待",
+    "mainline": "STALLED at R28: CI linux-full No space left on device; R28 not clean; R29 not started; needs CI free-disk fix/mainline action",
     "p35_independent": "task-106; P35=R21–R30；R21–R26 clean；P35g 24efdd55；P35h 预报告（待回填后写）；verify R27/R28 待",
-    "p35_verify": "task-107; R21–R26 已核；R27 待；P35 批次",
+    "p35_verify": "task-107; R21–R26 verified; R27 pending (CI 52048421279 success); R28 blocked by CI failure; use stored GitHub credential for private CI API",
     "docs_task105": "completed（4338af84；R20/P34 批次；D288）",
     "docs_task108": "completed/accepted（3c170f08；3 文件 docs-only；R21–R26/P35a–P35f/verify R21–R26；D305）",
     "repair": "standby；GAP-35 OPEN/task-62 待窗口",
@@ -161,10 +161,12 @@
     },
     "r28": {
       "commit": "f0c8a803",
-      "status": "fix committed; gate done; CI/backfill pending; not clean (P35h report/verify R27/R28 pending)",
+      "status": "fix f0c8a803; gate done; CI failing (linux-full No space left on device since 90c43bc0/D302); not clean; R29 not started",
       "fixed": "vec_extend aggregate slices (E0507/E0508) + closure env field-read boundary; no new residual FN",
-      "p35h_pre": "closure whole-root env FP: target+sibling / arg-move-after read rejected (Rust 2021 disjoint capture allows) -> R29+; vec_extend(v1,v2) value copy conservative; return-ref GAP; R-12 11/11; borrow 158; 10=4+6; b9r28-probe 2"
-    }
+      "p35h_pre": "closure whole-root env FP: target+sibling / arg-move-after read rejected (Rust 2021 disjoint capture allows) -> R29+; vec_extend(v1,v2) value copy conservative; return-ref GAP; R-12 11/11; borrow 158; 10=4+6; b9r28-probe 2",
+      "ci": "linux-full fails: No space left on device (runner); windows/ubuntu/arm pass; caches=0; first fail 90c43bc0 11:08; subsequent runs fail; current 52055348136 in_progress"
+    },
+    "r29": "not started (mainline stalled at R28 CI)"
   },
   "goal": {
     "id": "goal-84f6ab9d-6827-4038-bbb1-7589d818721e",
@@ -304,5 +306,32 @@
   "d302": "GitHub H-ATK: 11 non-fork repos -> private; dsh-usage stays public; awesome-dsh-plugin fork stays public (GitHub 422 Public forks can't be made private); user decision pending on fork; no deletions; pages=0",
   "d303": "User decided to keep fork awesome-dsh-plugin public; final GitHub visibility: 11 private + 2 public (dsh-usage + awesome-dsh-plugin fork); no deletion/duplication; Gitee unchanged",
   "d304": "B9-R27 收口 27/40（5037e4ca/e91b498e；门 895.4s/1889；CI 52048421279 4/4；borrow 157；vec_get 值聚合元素+Format/Print 字段读取；P35g 无新残留 FN）；R27 未 clean；verify R27 待；R28 待；IR-83 OPEN；v56；不预判 v57",
-  "d305": "docs task-108 accepted 3c170f08 (3 files docs-only; R21–R26/P35a–f/verify; residual 0; no R27+ results; tutorial/HTML/Gitee/GitHub untouched); task-108 complete; task-109 created (R27–R30)"
+  "d305": "docs task-108 accepted 3c170f08 (3 files docs-only; R21–R26/P35a–f/verify; residual 0; no R27+ results; tutorial/HTML/Gitee/GitHub untouched); task-108 complete; task-109 created (R27–R30)",
+  "ci_blocker": {
+    "issue": "linux-full CI fails No space left on device on runner",
+    "first_failing_commit": "90c43bc0 (D302; 11:08)",
+    "last_success": "5037e4ca CI 52048421279",
+    "failing_runs": [
+      "52048640505",
+      "52050247199",
+      "52050274229",
+      "52050306500",
+      "52050838902",
+      "52050925777",
+      "52051057658",
+      "52053463883"
+    ],
+    "current_run": "52055348136 (1a0c1830) in_progress",
+    "other_jobs": "windows/ubuntu-latest/arm success",
+    "caches": 0,
+    "root_cause_hypothesis": "private visibility change -> Actions cache absent (caches=0) -> full rebuild fills runner disk",
+    "fix_options": [
+      "keep private + mainline adds free-disk step in ci.yml linux-full (recommended)",
+      "make Man-code public (not recommended; violates user privacy)",
+      "skip CI (not allowed)"
+    ],
+    "decision": "pending user/mainline; R28 not clean; R29 not started",
+    "ci_private_note": "CI API requires auth after D302; use local stored GitHub credential or Lead facts"
+  },
+  "d306": "R28 stall: linux-full CI No space left on device since D302; R28 not clean; R29 not started; keep-private + CI free-disk step recommended; user/mainline decision pending; CI API now private (use stored credential)"
 }
