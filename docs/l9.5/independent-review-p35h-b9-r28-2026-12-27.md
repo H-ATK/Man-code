@@ -32,6 +32,13 @@
 - v56：83 发现；OPEN 8（P0 4：IR-01/02/03/83；P2 4；P1 0）；closed 67；P0 45/41；B9 27/40；R28 未 clean；R29 未起；B8 归档 29/40；B7 归档 29/40；不预判 v57；C+4 冻结/D178；C+5=A；D193–D305 仅记录；教程 v0.3.2；verify task-100/101（R27/R28 待）；docs task-105/108 完成/task-109；R20 HOLD；无发布/P0 不 waiver/L2；Gate-L NOT PASSED；1.0 未完成；task-106 in_progress。
 - **待办**：R28 CI/回填到齐后补 2A（门/CI 精确数字、clean 与否）；verify R27/R28 到齐后交叉；R29 收口后 P35i（闭包整根 env FP、`vec_extend` 值传递、返回引用 GAP、HashMap 字段来源、Vec-of-agg、路径敏感、门/CI/回填、R-12/回归）；P35 终稿；不预判 v57；WIP/锁不碰。
 
+## 3A. 补记（D306，2026-12-27 12:1x；R28 停滞根因核实）
+
+- **根因（D306，`b8b8ea4f`；Lead 核实）**：**不是 R28 代码回归**——CI `linux-full` 自 `90c43bc0`（D302 私仓后首次 CI，11:08）起连续失败：`System.IO.IOException: No space left on device`（runner 诊断日志写盘失败）；`actions/caches=0`；Windows/ubuntu-latest/arm job 均绿；R27 CI `52048421279`（`5037e4ca`）此前 success；当前 run `52055348136` 仍跑。
+- **影响**：**R28 未 clean；R29 未起；B9 27/40**；R28 门已完（主线路 §6 回填待）；CI 失败属 runner 基础设施（非 R28 回归证据）；**不跳过 CI、不伪造通过**；建议保持私有 + mainline 在 `ci.yml` linux-full 加清盘步骤后重跑；待用户决定。
+- **P35h 结论不变**：R28 代码层保守部分复核通过（`vec_extend` 聚合切片收口；闭包边界一致；无新 FN；FP/边界→R29+）；**R28 clean 待 CI 修复 + 回填**；verify **R27 可先做**（门 895.4s/1889、CI `52048421279`、回填 `e91b498e`、P35g `24efdd55` 齐）；**R28 verify 待 CI 修复**；私仓后 CI API 需认证（不得伪造/写通过）。
+- **v56 保持**；B9 27/40；R28 未 clean；R29 未起；不预判 v57；IR-83 OPEN；task-106 in_progress。
+
 ## 4. 签署与限制
 
 - 本意见为独立评审 L2 只读复核（P35h；task-106）：B9-R28 保守部分收口通过（截至 12:13）；**IR-83 保持 OPEN [P0]**；`vec_extend` 聚合切片收口；无新 FN；闭包整根 env FP（目标+兄弟+arg-move 后读）、`vec_extend` 值传递保守拒、返回引用 GAP、报告 §4 ack → R29+；**R28 未 clean（CI/回填待）**；verify R27/R28 待；v56 83/OPEN 8；B9 27/40；R29 未起；不预判 v57；C+4 冻结/D178；C+5=A；D193–D305 仅记录；设计 26/27 不在本任务；教程 v0.3.2；verify task-100/101/task-89 不代签；docs task-105/108/task-109；R20 HOLD；无发布/P0 不 waiver/L2；Gate-L NOT PASSED；1.0 未完成；不代签 C+4 验收/发布或关闭 IR-01/02/03/83/28/29/35/38。

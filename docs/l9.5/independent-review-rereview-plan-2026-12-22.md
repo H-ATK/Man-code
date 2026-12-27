@@ -747,3 +747,5 @@
 - R27 复核（P35g）：vec_get 值聚合+Format 字段读收口；无新 FN；保守 FP vec_get 字段读→R28+；IR-83 不关闭；R27 未 clean/verify 待；R28 WIP 未碰；v56 不变；不预判 v57；无发布/P0/L2；task-106 in_progress。
 ### P35h 更新（R28 WIP；vec_extend 收口；闭包 FP/值传递保守；R28 未 clean；R29 未起→P35i；v56）
 - R28 复核（P35h，截至 12:13）：vec_extend 聚合切片收口；闭包整根 env FP 扩展（目标+兄弟+arg-move）；R28 未 clean（CI/回填待）；verify R27/R28 待；R29 未起；v56 不变；不预判 v57；无发布/P0/L2；task-106 in_progress。
+### P35h 2A / D306：R27 verify 可先做；R28 未 clean（CI runner 磁盘满）；R29 未起→P35i；v56
+- D306：R28 未 clean 根因=CI linux-full 磁盘满（非代码回归）；R27 verify 先做；R28 verify 待 CI 修复；R29 未起；v56 不变；不预判 v57；无发布/P0/L2；task-106 in_progress。
