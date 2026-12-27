@@ -1,0 +1,76 @@
+{
+  "schema": "man-verify-b9-r39-fn-r38-baseline/v1",
+  "at": "2026-12-27T16:40:32+0800",
+  "build": {
+    "r38_commit": "701adcfa",
+    "r38_sha256": "377f9d06"
+  },
+  "results": {
+    "B9R39_FnA_push": {
+      "kind": "reject_fix",
+      "check": "allow",
+      "first": "",
+      "run": {
+        "rc": 2,
+        "out": "a0=33 a1=33b1=99warning[W-UNUSED-VARIABLE]: 局部变量 `r9` 声明了但没被读取 | = help: 删掉它，或改名成 `_` 或 `_` 开头（约定：故意不用，如 RAII 守卫）；只写不读也算未使用 | = help: 删掉它，或改名成 `_` 或 `_` 开头（约定：故"
+      }
+    },
+    "B9R39_FnA_take": {
+      "kind": "reject_fix",
+      "check": "allow",
+      "first": "",
+      "run": {
+        "rc": 66,
+        "out": "= help: 删掉它，或改名成 `_` 或 `_` 开头（约定：故意不用，如 RAII 守卫）；只写不读也算未使用 | = help: 删掉它，或改名成 `_` 或 `_` 开头（约定：故意不用，如 RAII 守卫）；只写不读也算未使用 | = help: 删掉它，或改名成 `_` 或 `_` 开头（约定：故意不用，"
+      }
+    },
+    "B9R39_FnB_alias_direct": {
+      "kind": "reject_kept",
+      "check": "reject",
+      "first": "error[E-BORROW-CONFLICT]: FnOnce 闭包 `g`（体按值移出捕获字段）只能消费一次：不能重复调用/复制，也不能在循环中调用（Rust E0382；否则 env 每次拷贝含 `&mut` 字段 → 重复独占别名）",
+      "run": null
+    },
+    "B9R39_FnB_h_then_g": {
+      "kind": "reject_kept",
+      "check": "reject",
+      "first": "error[E-BORROW-CONFLICT]: FnOnce 闭包 `g`（体按值移出捕获字段）只能消费一次：不能重复调用/复制，也不能在循环中调用（Rust E0382；否则 env 每次拷贝含 `&mut` 字段 → 重复独占别名）",
+      "run": null
+    },
+    "B9R39_FnB_h_then_x": {
+      "kind": "reject_fix",
+      "check": "allow",
+      "first": "",
+      "run": {
+        "rc": 66,
+        "out": "= help: 删掉它，或改名成 `_` 或 `_` 开头（约定：故意不用，如 RAII 守卫）；只写不读也算未使用 | = help: 删掉它，或改名成 `_` 或 `_` 开头（约定：故意不用，如 RAII 守卫）；只写不读也算未使用 | = help: 删掉它，或改名成 `_` 或 `_` 开头（约定：故意不用，"
+      }
+    },
+    "B9R39_FnB_push": {
+      "kind": "reject_fix",
+      "check": "allow",
+      "first": "",
+      "run": {
+        "rc": 2,
+        "out": "a0=33 a1=33b1=99warning[W-UNUSED-VARIABLE]: 局部变量 `r9` 声明了但没被读取 | = help: 删掉它，或改名成 `_` 或 `_` 开头（约定：故意不用，如 RAII 守卫）；只写不读也算未使用 | = help: 删掉它，或改名成 `_` 或 `_` 开头（约定：故"
+      }
+    },
+    "B9R39_FnB_single": {
+      "kind": "allow",
+      "check": "allow",
+      "first": "",
+      "run": {
+        "rc": 33,
+        "out": "= help: 删掉它，或改名成 `_` 或 `_` 开头（约定：故意不用，如 RAII 守卫）；只写不读也算未使用 | = help: 删掉它，或改名成 `_` 或 `_` 开头（约定：故意不用，如 RAII 守卫）；只写不读也算未使用 | = help: 删掉它，或改名成 `_` 或 `_` 开头（约定：故意不用，"
+      }
+    },
+    "B9R39_FnB_three": {
+      "kind": "reject_fix",
+      "check": "allow",
+      "first": "",
+      "run": {
+        "rc": 66,
+        "out": "= help: 删掉它，或改名成 `_` 或 `_` 开头（约定：故意不用，如 RAII 守卫）；只写不读也算未使用 | = help: 删掉它，或改名成 `_` 或 `_` 开头（约定：故意不用，如 RAII 守卫）；只写不读也算未使用 | = help: 删掉它，或改名成 `_` 或 `_` 开头（约定：故意不用，"
+      }
+    }
+  }
+}

@@ -1,0 +1,118 @@
+{
+  "schema": "man-verify-b9-r39-fn/v1",
+  "at": "2026-12-27T16:48:55+0800",
+  "r38": {
+    "commit": "701adcfa",
+    "build": "377f9d06"
+  },
+  "r39": {
+    "commit": "da7e29f5",
+    "build": "a15f4f3d"
+  },
+  "results": {
+    "B9R39_FnA_push": {
+      "kind": "reject_fix",
+      "R38": {
+        "rc": 0,
+        "actual": "allow",
+        "first": ""
+      },
+      "R39": {
+        "rc": 1,
+        "actual": "reject",
+        "first": "error[E-BORROW-CONFLICT]: FnOnce 闭包 `cap`（体按值移出捕获字段）只能消费一次：不能重复调用/复制，也不能在循环中调用（Rust E0382；否则 env 每次拷贝含 `&mut` 字段 → 重复独占别名）"
+      }
+    },
+    "B9R39_FnA_take": {
+      "kind": "reject_fix",
+      "R38": {
+        "rc": 0,
+        "actual": "allow",
+        "first": ""
+      },
+      "R39": {
+        "rc": 1,
+        "actual": "reject",
+        "first": "error[E-BORROW-CONFLICT]: FnOnce 闭包 `cap`（体按值移出捕获字段）只能消费一次：不能重复调用/复制，也不能在循环中调用（Rust E0382；否则 env 每次拷贝含 `&mut` 字段 → 重复独占别名）"
+      }
+    },
+    "B9R39_FnB_alias_direct": {
+      "kind": "reject_kept",
+      "R38": {
+        "rc": 1,
+        "actual": "reject",
+        "first": "error[E-BORROW-CONFLICT]: FnOnce 闭包 `g`（体按值移出捕获字段）只能消费一次：不能重复调用/复制，也不能在循环中调用（Rust E0382；否则 env 每次拷贝含 `&mut` 字段 → 重复独占别名）"
+      },
+      "R39": {
+        "rc": 1,
+        "actual": "reject",
+        "first": "error[E-BORROW-CONFLICT]: FnOnce 闭包 `g`（体按值移出捕获字段）只能消费一次：不能重复调用/复制，也不能在循环中调用（Rust E0382；否则 env 每次拷贝含 `&mut` 字段 → 重复独占别名）"
+      }
+    },
+    "B9R39_FnB_h_then_g": {
+      "kind": "reject_kept",
+      "R38": {
+        "rc": 1,
+        "actual": "reject",
+        "first": "error[E-BORROW-CONFLICT]: FnOnce 闭包 `g`（体按值移出捕获字段）只能消费一次：不能重复调用/复制，也不能在循环中调用（Rust E0382；否则 env 每次拷贝含 `&mut` 字段 → 重复独占别名）"
+      },
+      "R39": {
+        "rc": 1,
+        "actual": "reject",
+        "first": "error[E-BORROW-CONFLICT]: FnOnce 闭包 `g`（体按值移出捕获字段）只能消费一次：不能重复调用/复制，也不能在循环中调用（Rust E0382；否则 env 每次拷贝含 `&mut` 字段 → 重复独占别名）"
+      }
+    },
+    "B9R39_FnB_h_then_x": {
+      "kind": "reject_fix",
+      "R38": {
+        "rc": 0,
+        "actual": "allow",
+        "first": ""
+      },
+      "R39": {
+        "rc": 1,
+        "actual": "reject",
+        "first": "error[E-BORROW-CONFLICT]: FnOnce 闭包 `x`（体按值移出捕获字段）只能消费一次：不能重复调用/复制，也不能在循环中调用（Rust E0382；否则 env 每次拷贝含 `&mut` 字段 → 重复独占别名）"
+      }
+    },
+    "B9R39_FnB_push": {
+      "kind": "reject_fix",
+      "R38": {
+        "rc": 0,
+        "actual": "allow",
+        "first": ""
+      },
+      "R39": {
+        "rc": 1,
+        "actual": "reject",
+        "first": "error[E-BORROW-CONFLICT]: FnOnce 闭包 `h`（体按值移出捕获字段）只能消费一次：不能重复调用/复制，也不能在循环中调用（Rust E0382；否则 env 每次拷贝含 `&mut` 字段 → 重复独占别名）"
+      }
+    },
+    "B9R39_FnB_single": {
+      "kind": "allow",
+      "R38": {
+        "rc": 0,
+        "actual": "allow",
+        "first": ""
+      },
+      "R39": {
+        "rc": 0,
+        "actual": "allow",
+        "first": ""
+      }
+    },
+    "B9R39_FnB_three": {
+      "kind": "reject_fix",
+      "R38": {
+        "rc": 0,
+        "actual": "allow",
+        "first": ""
+      },
+      "R39": {
+        "rc": 1,
+        "actual": "reject",
+        "first": "error[E-BORROW-CONFLICT]: FnOnce 闭包 `h`（体按值移出捕获字段）只能消费一次：不能重复调用/复制，也不能在循环中调用（Rust E0382；否则 env 每次拷贝含 `&mut` 字段 → 重复独占别名）"
+      }
+    }
+  }
+}

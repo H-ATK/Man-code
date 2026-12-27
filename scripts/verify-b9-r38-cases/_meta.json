@@ -1,0 +1,68 @@
+[
+  {
+    "name": "B9R38_K1_g_twice",
+    "round": "B9R38",
+    "kind": "reject_fix",
+    "role": "A43: f consumable; g calls f; g() twice -> R38 reject (R37 allow); Rust E0382"
+  },
+  {
+    "name": "B9R38_K2_g_twice_b",
+    "round": "B9R38",
+    "kind": "reject_fix",
+    "role": "A43: g() twice variant; Rust E0382"
+  },
+  {
+    "name": "B9R38_K5_h_twice",
+    "round": "B9R38",
+    "kind": "reject_fix",
+    "role": "A43: let h=g; g(); h() -> R38 reject; Rust E0382"
+  },
+  {
+    "name": "B9R38_K8_three_levels",
+    "round": "B9R38",
+    "kind": "reject_fix",
+    "role": "A43: three levels h twice -> R38 reject; Rust E0382"
+  },
+  {
+    "name": "B9R38_K10_let_x_f",
+    "round": "B9R38",
+    "kind": "reject_fix",
+    "role": "A43: g=||{let x=f; x()}; g() twice -> R38 reject; Rust E0382"
+  },
+  {
+    "name": "B9R38_K6_f_then_g",
+    "round": "B9R38",
+    "kind": "reject_kept",
+    "role": "A43: f(); g() mix -> R38 reject; Rust E0382"
+  },
+  {
+    "name": "B9R38_K7_g_then_f",
+    "round": "B9R38",
+    "kind": "reject_kept",
+    "role": "A43: g(); f() mix -> R38 reject; Rust E0382"
+  },
+  {
+    "name": "B9R38_K12_mix",
+    "round": "B9R38",
+    "kind": "reject_kept",
+    "role": "A43: g() twice + f() mix -> R38 reject; Rust E0382"
+  },
+  {
+    "name": "B9R38_K3_g_once",
+    "round": "B9R38",
+    "kind": "allow",
+    "role": "A43 legal: g() once -> allow; Rust allow"
+  },
+  {
+    "name": "B9R38_K4_h_move",
+    "round": "B9R38",
+    "kind": "allow",
+    "role": "A43 legal: let h=g; h() once -> allow; Rust allow"
+  },
+  {
+    "name": "B9R38_K9_readonly_nested",
+    "round": "B9R38",
+    "kind": "allow",
+    "role": "A43 legal: readonly nested g twice -> allow; Rust Fn allow"
+  }
+]

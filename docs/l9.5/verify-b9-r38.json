@@ -1,0 +1,157 @@
+{
+  "schema": "man-verify-b9-r38/v1",
+  "at": "2026-12-27T16:38:47+0800",
+  "r37": {
+    "commit": "1fa3347d",
+    "build": "b8230052"
+  },
+  "r38": {
+    "commit": "701adcfa",
+    "build": "377f9d06"
+  },
+  "results": {
+    "B9R38_K10_let_x_f": {
+      "kind": "reject_fix",
+      "R37": {
+        "rc": 0,
+        "actual": "allow",
+        "first": ""
+      },
+      "R38": {
+        "rc": 1,
+        "actual": "reject",
+        "first": "error[E-BORROW-CONFLICT]: FnOnce 闭包 `g`（体按值移出捕获字段）只能消费一次：不能重复调用/复制，也不能在循环中调用（Rust E0382；否则 env 每次拷贝含 `&mut` 字段 → 重复独占别名）"
+      }
+    },
+    "B9R38_K12_mix": {
+      "kind": "reject_fix",
+      "R37": {
+        "rc": 1,
+        "actual": "reject",
+        "first": "error[E-BORROW-CONFLICT]: FnOnce 闭包 `f`（体按值移出捕获字段）只能消费一次：不能重复调用/复制，也不能在循环中调用（Rust E0382；否则 env 每次拷贝含 `&mut` 字段 → 重复独占别名）"
+      },
+      "R38": {
+        "rc": 1,
+        "actual": "reject",
+        "first": "error[E-BORROW-CONFLICT]: FnOnce 闭包 `f`（体按值移出捕获字段）只能消费一次：不能重复调用/复制，也不能在循环中调用（Rust E0382；否则 env 每次拷贝含 `&mut` 字段 → 重复独占别名）"
+      }
+    },
+    "B9R38_K1_g_twice": {
+      "kind": "reject_fix",
+      "R37": {
+        "rc": 0,
+        "actual": "allow",
+        "first": ""
+      },
+      "R38": {
+        "rc": 1,
+        "actual": "reject",
+        "first": "error[E-BORROW-CONFLICT]: FnOnce 闭包 `g`（体按值移出捕获字段）只能消费一次：不能重复调用/复制，也不能在循环中调用（Rust E0382；否则 env 每次拷贝含 `&mut` 字段 → 重复独占别名）"
+      }
+    },
+    "B9R38_K2_g_twice_b": {
+      "kind": "reject_fix",
+      "R37": {
+        "rc": 0,
+        "actual": "allow",
+        "first": ""
+      },
+      "R38": {
+        "rc": 1,
+        "actual": "reject",
+        "first": "error[E-BORROW-CONFLICT]: FnOnce 闭包 `g`（体按值移出捕获字段）只能消费一次：不能重复调用/复制，也不能在循环中调用（Rust E0382；否则 env 每次拷贝含 `&mut` 字段 → 重复独占别名）"
+      }
+    },
+    "B9R38_K3_g_once": {
+      "kind": "allow",
+      "R37": {
+        "rc": 0,
+        "actual": "allow",
+        "first": ""
+      },
+      "R38": {
+        "rc": 0,
+        "actual": "allow",
+        "first": ""
+      }
+    },
+    "B9R38_K4_h_move": {
+      "kind": "allow",
+      "R37": {
+        "rc": 0,
+        "actual": "allow",
+        "first": ""
+      },
+      "R38": {
+        "rc": 0,
+        "actual": "allow",
+        "first": ""
+      }
+    },
+    "B9R38_K5_h_twice": {
+      "kind": "reject_fix",
+      "R37": {
+        "rc": 0,
+        "actual": "allow",
+        "first": ""
+      },
+      "R38": {
+        "rc": 1,
+        "actual": "reject",
+        "first": "error[E-BORROW-CONFLICT]: FnOnce 闭包 `g`（体按值移出捕获字段）只能消费一次：不能重复调用/复制，也不能在循环中调用（Rust E0382；否则 env 每次拷贝含 `&mut` 字段 → 重复独占别名）"
+      }
+    },
+    "B9R38_K6_f_then_g": {
+      "kind": "reject_fix",
+      "R37": {
+        "rc": 1,
+        "actual": "reject",
+        "first": "error[E-BORROW-CONFLICT]: FnOnce 闭包 `f`（体按值移出捕获字段）只能消费一次：不能重复调用/复制，也不能在循环中调用（Rust E0382；否则 env 每次拷贝含 `&mut` 字段 → 重复独占别名）"
+      },
+      "R38": {
+        "rc": 1,
+        "actual": "reject",
+        "first": "error[E-BORROW-CONFLICT]: FnOnce 闭包 `f`（体按值移出捕获字段）只能消费一次：不能重复调用/复制，也不能在循环中调用（Rust E0382；否则 env 每次拷贝含 `&mut` 字段 → 重复独占别名）"
+      }
+    },
+    "B9R38_K7_g_then_f": {
+      "kind": "reject_fix",
+      "R37": {
+        "rc": 1,
+        "actual": "reject",
+        "first": "error[E-BORROW-CONFLICT]: FnOnce 闭包 `f`（体按值移出捕获字段）只能消费一次：不能重复调用/复制，也不能在循环中调用（Rust E0382；否则 env 每次拷贝含 `&mut` 字段 → 重复独占别名）"
+      },
+      "R38": {
+        "rc": 1,
+        "actual": "reject",
+        "first": "error[E-BORROW-CONFLICT]: FnOnce 闭包 `f`（体按值移出捕获字段）只能消费一次：不能重复调用/复制，也不能在循环中调用（Rust E0382；否则 env 每次拷贝含 `&mut` 字段 → 重复独占别名）"
+      }
+    },
+    "B9R38_K8_three_levels": {
+      "kind": "reject_fix",
+      "R37": {
+        "rc": 0,
+        "actual": "allow",
+        "first": ""
+      },
+      "R38": {
+        "rc": 1,
+        "actual": "reject",
+        "first": "error[E-BORROW-CONFLICT]: FnOnce 闭包 `h`（体按值移出捕获字段）只能消费一次：不能重复调用/复制，也不能在循环中调用（Rust E0382；否则 env 每次拷贝含 `&mut` 字段 → 重复独占别名）"
+      }
+    },
+    "B9R38_K9_readonly_nested": {
+      "kind": "allow",
+      "R37": {
+        "rc": 0,
+        "actual": "allow",
+        "first": ""
+      },
+      "R38": {
+        "rc": 0,
+        "actual": "allow",
+        "first": ""
+      }
+    }
+  }
+}

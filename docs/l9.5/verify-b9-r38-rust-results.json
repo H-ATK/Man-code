@@ -1,0 +1,73 @@
+{
+  "B9R38_K1_g_twice": {
+    "rc": 1,
+    "codes": [
+      "E0382"
+    ],
+    "first_error": "error[E0382]: use of moved value: `g`"
+  },
+  "B9R38_K2_g_twice_b": {
+    "rc": 1,
+    "codes": [
+      "E0382"
+    ],
+    "first_error": "error[E0382]: use of moved value: `g`"
+  },
+  "B9R38_K5_h_twice": {
+    "rc": 1,
+    "codes": [
+      "E0382"
+    ],
+    "first_error": "error[E0382]: use of moved value: `g`"
+  },
+  "B9R38_K8_three_levels": {
+    "rc": 1,
+    "codes": [
+      "E0382"
+    ],
+    "first_error": "error[E0382]: use of moved value: `h`"
+  },
+  "B9R38_K10_let_x_f": {
+    "rc": 1,
+    "codes": [
+      "E0382"
+    ],
+    "first_error": "error[E0382]: use of moved value: `g`"
+  },
+  "B9R38_K6_f_then_g": {
+    "rc": 1,
+    "codes": [
+      "E0382"
+    ],
+    "first_error": "error[E0382]: use of moved value: `f`"
+  },
+  "B9R38_K7_g_then_f": {
+    "rc": 1,
+    "codes": [
+      "E0382"
+    ],
+    "first_error": "error[E0382]: use of moved value: `f`"
+  },
+  "B9R38_K12_mix": {
+    "rc": 1,
+    "codes": [
+      "E0382"
+    ],
+    "first_error": "error[E0382]: use of moved value: `g`"
+  },
+  "B9R38_K3_g_once": {
+    "rc": 0,
+    "codes": [],
+    "first_error": ""
+  },
+  "B9R38_K4_h_move": {
+    "rc": 0,
+    "codes": [],
+    "first_error": ""
+  },
+  "B9R38_K9_readonly_nested": {
+    "rc": 0,
+    "codes": [],
+    "first_error": ""
+  }
+}

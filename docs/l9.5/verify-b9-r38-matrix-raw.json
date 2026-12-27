@@ -1,0 +1,268 @@
+{
+  "schema": "man-verify-verify-b9-r38/v1",
+  "at": "2026-12-27T16:39:56+0800",
+  "tagA": "B9R37",
+  "tagB": "B9R38",
+  "builds": {
+    "B9R37": {
+      "path": "C:\\tmp\\b9-R37-target\\debug\\lanc.exe",
+      "sha256": "b8230052852614a10ecb685251058886525c62474c77c88503e5b3aec07a7349",
+      "bytes": 8822784
+    },
+    "B9R38": {
+      "path": "C:\\tmp\\b9-R38-target\\debug\\lanc.exe",
+      "sha256": "377f9d06b71b08284566c1c258188954cd2873384798e1ae6e9e5908e6861619",
+      "bytes": 8844800
+    }
+  },
+  "cases": [
+    {
+      "name": "B9R38_K1_g_twice",
+      "round": "B9R38",
+      "kind": "reject_fix",
+      "role": "A43: f consumable; g calls f; g() twice -> R38 reject (R37 allow); Rust E0382"
+    },
+    {
+      "name": "B9R38_K2_g_twice_b",
+      "round": "B9R38",
+      "kind": "reject_fix",
+      "role": "A43: g() twice variant; Rust E0382"
+    },
+    {
+      "name": "B9R38_K5_h_twice",
+      "round": "B9R38",
+      "kind": "reject_fix",
+      "role": "A43: let h=g; g(); h() -> R38 reject; Rust E0382"
+    },
+    {
+      "name": "B9R38_K8_three_levels",
+      "round": "B9R38",
+      "kind": "reject_fix",
+      "role": "A43: three levels h twice -> R38 reject; Rust E0382"
+    },
+    {
+      "name": "B9R38_K10_let_x_f",
+      "round": "B9R38",
+      "kind": "reject_fix",
+      "role": "A43: g=||{let x=f; x()}; g() twice -> R38 reject; Rust E0382"
+    },
+    {
+      "name": "B9R38_K6_f_then_g",
+      "round": "B9R38",
+      "kind": "reject_kept",
+      "role": "A43: f(); g() mix -> R38 reject; Rust E0382"
+    },
+    {
+      "name": "B9R38_K7_g_then_f",
+      "round": "B9R38",
+      "kind": "reject_kept",
+      "role": "A43: g(); f() mix -> R38 reject; Rust E0382"
+    },
+    {
+      "name": "B9R38_K12_mix",
+      "round": "B9R38",
+      "kind": "reject_kept",
+      "role": "A43: g() twice + f() mix -> R38 reject; Rust E0382"
+    },
+    {
+      "name": "B9R38_K3_g_once",
+      "round": "B9R38",
+      "kind": "allow",
+      "role": "A43 legal: g() once -> allow; Rust allow"
+    },
+    {
+      "name": "B9R38_K4_h_move",
+      "round": "B9R38",
+      "kind": "allow",
+      "role": "A43 legal: let h=g; h() once -> allow; Rust allow"
+    },
+    {
+      "name": "B9R38_K9_readonly_nested",
+      "round": "B9R38",
+      "kind": "allow",
+      "role": "A43 legal: readonly nested g twice -> allow; Rust Fn allow"
+    }
+  ],
+  "matrix": {
+    "B9R37": {
+      "B9R38_K1_g_twice": {
+        "rc": 0,
+        "actual": "allow",
+        "eb": false,
+        "first": ""
+      },
+      "B9R38_K2_g_twice_b": {
+        "rc": 0,
+        "actual": "allow",
+        "eb": false,
+        "first": ""
+      },
+      "B9R38_K5_h_twice": {
+        "rc": 0,
+        "actual": "allow",
+        "eb": false,
+        "first": ""
+      },
+      "B9R38_K8_three_levels": {
+        "rc": 0,
+        "actual": "allow",
+        "eb": false,
+        "first": ""
+      },
+      "B9R38_K10_let_x_f": {
+        "rc": 0,
+        "actual": "allow",
+        "eb": false,
+        "first": ""
+      },
+      "B9R38_K6_f_then_g": {
+        "rc": 1,
+        "actual": "reject",
+        "eb": true,
+        "first": "error[E-BORROW-CONFLICT]: FnOnce 闭包 `f`（体按值移出捕获字段）只能消费一次：不能重复调用/复制，也不能在循环中调用（Rust E0382；否则 env 每次拷贝含 `&mut` 字段 → 重复独占别名）"
+      },
+      "B9R38_K7_g_then_f": {
+        "rc": 1,
+        "actual": "reject",
+        "eb": true,
+        "first": "error[E-BORROW-CONFLICT]: FnOnce 闭包 `f`（体按值移出捕获字段）只能消费一次：不能重复调用/复制，也不能在循环中调用（Rust E0382；否则 env 每次拷贝含 `&mut` 字段 → 重复独占别名）"
+      },
+      "B9R38_K12_mix": {
+        "rc": 1,
+        "actual": "reject",
+        "eb": true,
+        "first": "error[E-BORROW-CONFLICT]: FnOnce 闭包 `f`（体按值移出捕获字段）只能消费一次：不能重复调用/复制，也不能在循环中调用（Rust E0382；否则 env 每次拷贝含 `&mut` 字段 → 重复独占别名）"
+      },
+      "B9R38_K3_g_once": {
+        "rc": 0,
+        "actual": "allow",
+        "eb": false,
+        "first": ""
+      },
+      "B9R38_K4_h_move": {
+        "rc": 0,
+        "actual": "allow",
+        "eb": false,
+        "first": ""
+      },
+      "B9R38_K9_readonly_nested": {
+        "rc": 0,
+        "actual": "allow",
+        "eb": false,
+        "first": ""
+      }
+    },
+    "B9R38": {
+      "B9R38_K1_g_twice": {
+        "rc": 1,
+        "actual": "reject",
+        "eb": true,
+        "first": "error[E-BORROW-CONFLICT]: FnOnce 闭包 `g`（体按值移出捕获字段）只能消费一次：不能重复调用/复制，也不能在循环中调用（Rust E0382；否则 env 每次拷贝含 `&mut` 字段 → 重复独占别名）"
+      },
+      "B9R38_K2_g_twice_b": {
+        "rc": 1,
+        "actual": "reject",
+        "eb": true,
+        "first": "error[E-BORROW-CONFLICT]: FnOnce 闭包 `g`（体按值移出捕获字段）只能消费一次：不能重复调用/复制，也不能在循环中调用（Rust E0382；否则 env 每次拷贝含 `&mut` 字段 → 重复独占别名）"
+      },
+      "B9R38_K5_h_twice": {
+        "rc": 1,
+        "actual": "reject",
+        "eb": true,
+        "first": "error[E-BORROW-CONFLICT]: FnOnce 闭包 `g`（体按值移出捕获字段）只能消费一次：不能重复调用/复制，也不能在循环中调用（Rust E0382；否则 env 每次拷贝含 `&mut` 字段 → 重复独占别名）"
+      },
+      "B9R38_K8_three_levels": {
+        "rc": 1,
+        "actual": "reject",
+        "eb": true,
+        "first": "error[E-BORROW-CONFLICT]: FnOnce 闭包 `h`（体按值移出捕获字段）只能消费一次：不能重复调用/复制，也不能在循环中调用（Rust E0382；否则 env 每次拷贝含 `&mut` 字段 → 重复独占别名）"
+      },
+      "B9R38_K10_let_x_f": {
+        "rc": 1,
+        "actual": "reject",
+        "eb": true,
+        "first": "error[E-BORROW-CONFLICT]: FnOnce 闭包 `g`（体按值移出捕获字段）只能消费一次：不能重复调用/复制，也不能在循环中调用（Rust E0382；否则 env 每次拷贝含 `&mut` 字段 → 重复独占别名）"
+      },
+      "B9R38_K6_f_then_g": {
+        "rc": 1,
+        "actual": "reject",
+        "eb": true,
+        "first": "error[E-BORROW-CONFLICT]: FnOnce 闭包 `f`（体按值移出捕获字段）只能消费一次：不能重复调用/复制，也不能在循环中调用（Rust E0382；否则 env 每次拷贝含 `&mut` 字段 → 重复独占别名）"
+      },
+      "B9R38_K7_g_then_f": {
+        "rc": 1,
+        "actual": "reject",
+        "eb": true,
+        "first": "error[E-BORROW-CONFLICT]: FnOnce 闭包 `f`（体按值移出捕获字段）只能消费一次：不能重复调用/复制，也不能在循环中调用（Rust E0382；否则 env 每次拷贝含 `&mut` 字段 → 重复独占别名）"
+      },
+      "B9R38_K12_mix": {
+        "rc": 1,
+        "actual": "reject",
+        "eb": true,
+        "first": "error[E-BORROW-CONFLICT]: FnOnce 闭包 `f`（体按值移出捕获字段）只能消费一次：不能重复调用/复制，也不能在循环中调用（Rust E0382；否则 env 每次拷贝含 `&mut` 字段 → 重复独占别名）"
+      },
+      "B9R38_K3_g_once": {
+        "rc": 0,
+        "actual": "allow",
+        "eb": false,
+        "first": ""
+      },
+      "B9R38_K4_h_move": {
+        "rc": 0,
+        "actual": "allow",
+        "eb": false,
+        "first": ""
+      },
+      "B9R38_K9_readonly_nested": {
+        "rc": 0,
+        "actual": "allow",
+        "eb": false,
+        "first": ""
+      }
+    }
+  },
+  "diffs": {
+    "r37fn2_14": [],
+    "r35_20": [],
+    "r34fn_20": [],
+    "r32_23": [],
+    "r31_20": [],
+    "r30_23": [],
+    "r29_24": [],
+    "r28_25": [],
+    "r27_28": [],
+    "r26_30": [],
+    "r25_30": [],
+    "r24_29": [],
+    "r23_28": [],
+    "r22_29": [],
+    "r21_21": [],
+    "r20_19": [],
+    "r19_12": [],
+    "r18_13": [],
+    "r17_13": [],
+    "r16_13": [],
+    "r15_22": [],
+    "r14_24": [],
+    "r13_22": [],
+    "r12_20": [],
+    "r11_19": [],
+    "r10_22": [],
+    "r9_22": [],
+    "r8_19": [],
+    "r7_20": [],
+    "r6_24": [],
+    "r5_23": [],
+    "r4_19": [],
+    "r3_19": [],
+    "r2_16": [],
+    "r1_22": [],
+    "b8_171": [],
+    "b7_old55": [],
+    "b7_54": [],
+    "b7_66": []
+  },
+  "checks_passed": 22,
+  "checks_total": 22,
+  "violations": []
+}

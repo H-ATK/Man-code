@@ -1,0 +1,50 @@
+[
+  {
+    "name": "B9R39_FnA_push",
+    "round": "B9R39",
+    "kind": "reject_fix",
+    "role": "FN-A (D344): outer g calls consumable f twice in body; single g() -> R38 --run alias a0=33 a1=33 b1=99; R39 expect reject; Rust E0382"
+  },
+  {
+    "name": "B9R39_FnA_take",
+    "round": "B9R39",
+    "kind": "reject_fix",
+    "role": "FN-A take_w2 version: g calls f twice; R38 allow; R39 expect reject; Rust E0382"
+  },
+  {
+    "name": "B9R39_FnB_push",
+    "round": "B9R39",
+    "kind": "reject_fix",
+    "role": "FN-B (D344): alias x=g; h=|| x(); h(); h() -> R38 --run alias; R39 expect reject; Rust E0382"
+  },
+  {
+    "name": "B9R39_FnB_three",
+    "round": "B9R39",
+    "kind": "reject_fix",
+    "role": "FN-B three-level alias: x=g; y=x; h=|| y(); h(); h(); R38 allow; R39 reject; Rust E0382"
+  },
+  {
+    "name": "B9R39_FnB_h_then_x",
+    "round": "B9R39",
+    "kind": "reject_fix",
+    "role": "FN-B: x=g; h=|| x(); h(); x() -> R38 allow; R39 reject; Rust E0382"
+  },
+  {
+    "name": "B9R39_FnB_single",
+    "round": "B9R39",
+    "kind": "allow",
+    "role": "FN-B legal: x=g; h=|| x(); h() once -> allow; Rust allow"
+  },
+  {
+    "name": "B9R39_FnB_h_then_g",
+    "round": "B9R39",
+    "kind": "reject_kept",
+    "role": "FN-B: h=|| g(); h(); g() reject (R38 already); Rust E0382"
+  },
+  {
+    "name": "B9R39_FnB_alias_direct",
+    "round": "B9R39",
+    "kind": "reject_kept",
+    "role": "FN-B: x=f; g=|| x(); g(); g() reject (R38 already); Rust E0382"
+  }
+]

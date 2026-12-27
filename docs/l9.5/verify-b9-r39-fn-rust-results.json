@@ -1,0 +1,56 @@
+{
+  "B9R39_FnA_push": {
+    "rc": 1,
+    "codes": [
+      "E0382"
+    ],
+    "first_error": "error[E0382]: use of moved value: `f`"
+  },
+  "B9R39_FnA_take": {
+    "rc": 1,
+    "codes": [
+      "E0382"
+    ],
+    "first_error": "error[E0382]: use of moved value: `f`"
+  },
+  "B9R39_FnB_push": {
+    "rc": 1,
+    "codes": [
+      "E0382"
+    ],
+    "first_error": "error[E0382]: use of moved value: `h`"
+  },
+  "B9R39_FnB_three": {
+    "rc": 1,
+    "codes": [
+      "E0382"
+    ],
+    "first_error": "error[E0382]: use of moved value: `h`"
+  },
+  "B9R39_FnB_h_then_x": {
+    "rc": 1,
+    "codes": [
+      "E0382"
+    ],
+    "first_error": "error[E0382]: use of moved value: `x`"
+  },
+  "B9R39_FnB_single": {
+    "rc": 0,
+    "codes": [],
+    "first_error": ""
+  },
+  "B9R39_FnB_h_then_g": {
+    "rc": 1,
+    "codes": [
+      "E0382"
+    ],
+    "first_error": "error[E0382]: use of moved value: `g`"
+  },
+  "B9R39_FnB_alias_direct": {
+    "rc": 1,
+    "codes": [
+      "E0382"
+    ],
+    "first_error": "error[E0382]: use of moved value: `g`"
+  }
+}

@@ -1,0 +1,215 @@
+{
+  "schema": "man-verify-verify-b9-r39-fn/v1",
+  "at": "2026-12-27T16:50:35+0800",
+  "tagA": "B9R38",
+  "tagB": "B9R39",
+  "builds": {
+    "B9R38": {
+      "path": "C:\\tmp\\b9-R38-target\\debug\\lanc.exe",
+      "sha256": "377f9d06b71b08284566c1c258188954cd2873384798e1ae6e9e5908e6861619",
+      "bytes": 8844800
+    },
+    "B9R39": {
+      "path": "C:\\tmp\\b9-R39-target\\debug\\lanc.exe",
+      "sha256": "a15f4f3d6ce3df341986adaa602439da168b3eb2dc031ba55140800fa6061f26",
+      "bytes": 8851456
+    }
+  },
+  "cases": [
+    {
+      "name": "B9R39_FnA_push",
+      "round": "B9R39",
+      "kind": "reject_fix",
+      "role": "FN-A (D344): outer g calls consumable f twice in body; single g() -> R38 --run alias a0=33 a1=33 b1=99; R39 expect reject; Rust E0382"
+    },
+    {
+      "name": "B9R39_FnA_take",
+      "round": "B9R39",
+      "kind": "reject_fix",
+      "role": "FN-A take_w2 version: g calls f twice; R38 allow; R39 expect reject; Rust E0382"
+    },
+    {
+      "name": "B9R39_FnB_push",
+      "round": "B9R39",
+      "kind": "reject_fix",
+      "role": "FN-B (D344): alias x=g; h=|| x(); h(); h() -> R38 --run alias; R39 expect reject; Rust E0382"
+    },
+    {
+      "name": "B9R39_FnB_three",
+      "round": "B9R39",
+      "kind": "reject_fix",
+      "role": "FN-B three-level alias: x=g; y=x; h=|| y(); h(); h(); R38 allow; R39 reject; Rust E0382"
+    },
+    {
+      "name": "B9R39_FnB_h_then_x",
+      "round": "B9R39",
+      "kind": "reject_fix",
+      "role": "FN-B: x=g; h=|| x(); h(); x() -> R38 allow; R39 reject; Rust E0382"
+    },
+    {
+      "name": "B9R39_FnB_single",
+      "round": "B9R39",
+      "kind": "allow",
+      "role": "FN-B legal: x=g; h=|| x(); h() once -> allow; Rust allow"
+    },
+    {
+      "name": "B9R39_FnB_h_then_g",
+      "round": "B9R39",
+      "kind": "reject_kept",
+      "role": "FN-B: h=|| g(); h(); g() reject (R38 already); Rust E0382"
+    },
+    {
+      "name": "B9R39_FnB_alias_direct",
+      "round": "B9R39",
+      "kind": "reject_kept",
+      "role": "FN-B: x=f; g=|| x(); g(); g() reject (R38 already); Rust E0382"
+    }
+  ],
+  "matrix": {
+    "B9R38": {
+      "B9R39_FnA_push": {
+        "rc": 0,
+        "actual": "allow",
+        "eb": false,
+        "first": ""
+      },
+      "B9R39_FnA_take": {
+        "rc": 0,
+        "actual": "allow",
+        "eb": false,
+        "first": ""
+      },
+      "B9R39_FnB_push": {
+        "rc": 0,
+        "actual": "allow",
+        "eb": false,
+        "first": ""
+      },
+      "B9R39_FnB_three": {
+        "rc": 0,
+        "actual": "allow",
+        "eb": false,
+        "first": ""
+      },
+      "B9R39_FnB_h_then_x": {
+        "rc": 0,
+        "actual": "allow",
+        "eb": false,
+        "first": ""
+      },
+      "B9R39_FnB_single": {
+        "rc": 0,
+        "actual": "allow",
+        "eb": false,
+        "first": ""
+      },
+      "B9R39_FnB_h_then_g": {
+        "rc": 1,
+        "actual": "reject",
+        "eb": true,
+        "first": "error[E-BORROW-CONFLICT]: FnOnce 闭包 `g`（体按值移出捕获字段）只能消费一次：不能重复调用/复制，也不能在循环中调用（Rust E0382；否则 env 每次拷贝含 `&mut` 字段 → 重复独占别名）"
+      },
+      "B9R39_FnB_alias_direct": {
+        "rc": 1,
+        "actual": "reject",
+        "eb": true,
+        "first": "error[E-BORROW-CONFLICT]: FnOnce 闭包 `g`（体按值移出捕获字段）只能消费一次：不能重复调用/复制，也不能在循环中调用（Rust E0382；否则 env 每次拷贝含 `&mut` 字段 → 重复独占别名）"
+      }
+    },
+    "B9R39": {
+      "B9R39_FnA_push": {
+        "rc": 1,
+        "actual": "reject",
+        "eb": true,
+        "first": "error[E-BORROW-CONFLICT]: FnOnce 闭包 `cap`（体按值移出捕获字段）只能消费一次：不能重复调用/复制，也不能在循环中调用（Rust E0382；否则 env 每次拷贝含 `&mut` 字段 → 重复独占别名）"
+      },
+      "B9R39_FnA_take": {
+        "rc": 1,
+        "actual": "reject",
+        "eb": true,
+        "first": "error[E-BORROW-CONFLICT]: FnOnce 闭包 `cap`（体按值移出捕获字段）只能消费一次：不能重复调用/复制，也不能在循环中调用（Rust E0382；否则 env 每次拷贝含 `&mut` 字段 → 重复独占别名）"
+      },
+      "B9R39_FnB_push": {
+        "rc": 1,
+        "actual": "reject",
+        "eb": true,
+        "first": "error[E-BORROW-CONFLICT]: FnOnce 闭包 `h`（体按值移出捕获字段）只能消费一次：不能重复调用/复制，也不能在循环中调用（Rust E0382；否则 env 每次拷贝含 `&mut` 字段 → 重复独占别名）"
+      },
+      "B9R39_FnB_three": {
+        "rc": 1,
+        "actual": "reject",
+        "eb": true,
+        "first": "error[E-BORROW-CONFLICT]: FnOnce 闭包 `h`（体按值移出捕获字段）只能消费一次：不能重复调用/复制，也不能在循环中调用（Rust E0382；否则 env 每次拷贝含 `&mut` 字段 → 重复独占别名）"
+      },
+      "B9R39_FnB_h_then_x": {
+        "rc": 1,
+        "actual": "reject",
+        "eb": true,
+        "first": "error[E-BORROW-CONFLICT]: FnOnce 闭包 `x`（体按值移出捕获字段）只能消费一次：不能重复调用/复制，也不能在循环中调用（Rust E0382；否则 env 每次拷贝含 `&mut` 字段 → 重复独占别名）"
+      },
+      "B9R39_FnB_single": {
+        "rc": 0,
+        "actual": "allow",
+        "eb": false,
+        "first": ""
+      },
+      "B9R39_FnB_h_then_g": {
+        "rc": 1,
+        "actual": "reject",
+        "eb": true,
+        "first": "error[E-BORROW-CONFLICT]: FnOnce 闭包 `g`（体按值移出捕获字段）只能消费一次：不能重复调用/复制，也不能在循环中调用（Rust E0382；否则 env 每次拷贝含 `&mut` 字段 → 重复独占别名）"
+      },
+      "B9R39_FnB_alias_direct": {
+        "rc": 1,
+        "actual": "reject",
+        "eb": true,
+        "first": "error[E-BORROW-CONFLICT]: FnOnce 闭包 `g`（体按值移出捕获字段）只能消费一次：不能重复调用/复制，也不能在循环中调用（Rust E0382；否则 env 每次拷贝含 `&mut` 字段 → 重复独占别名）"
+      }
+    }
+  },
+  "diffs": {
+    "r38_11": [],
+    "r37fn2_14": [],
+    "r35_20": [],
+    "r34fn_20": [],
+    "r32_23": [],
+    "r31_20": [],
+    "r30_23": [],
+    "r29_24": [],
+    "r28_25": [],
+    "r27_28": [],
+    "r26_30": [],
+    "r25_30": [],
+    "r24_29": [],
+    "r23_28": [],
+    "r22_29": [],
+    "r21_21": [],
+    "r20_19": [],
+    "r19_12": [],
+    "r18_13": [],
+    "r17_13": [],
+    "r16_13": [],
+    "r15_22": [],
+    "r14_24": [],
+    "r13_22": [],
+    "r12_20": [],
+    "r11_19": [],
+    "r10_22": [],
+    "r9_22": [],
+    "r8_19": [],
+    "r7_20": [],
+    "r6_24": [],
+    "r5_23": [],
+    "r4_19": [],
+    "r3_19": [],
+    "r2_16": [],
+    "r1_22": [],
+    "b8_171": [],
+    "b7_old55": [],
+    "b7_54": [],
+    "b7_66": []
+  },
+  "checks_passed": 16,
+  "checks_total": 16,
+  "violations": []
+}
