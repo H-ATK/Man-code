@@ -2006,3 +2006,40 @@ fn b13_r11_drop_flags_mixed_path_opt_levels() {
     }
     println!("B13_BATCH19_DROP_FLAGS cases={} opt_levels=4", cases.len());
 }
+
+// ---------------------------------------------------------------- B13-R15（GAP-25/GL-11j 批 20）：owned enum 的 match 绑定/`_`/Num 变体/结构体字段/Vec/Box/显式 drop/嵌套 enum 4 O 级
+/// B13-R15（P90/B13 第十五轮；**GAP-25/GL-11j 编译器正确性——错编译检测体系化（批 20；owned enum 析构/match 绑定 4 O 级）**）：
+/// 对照 `enum_drop.rs::owned_enum_payloads_are_dropped_and_moved`（此前仅默认 `--run`）；本轮锁定 4 O 级（防 enum drop glue /
+/// match 绑定移出代码生成在优化级出错；归档 b13r11；4 O 级、stderr 空）：
+/// E1（精简 12 项正向）→ **0**：match 绑定移出 result / `_`（scrutinee 照常 drop）/ Num 变体 / 结构体字段 `h.m` / `Vec<Msg>` 逐元素析构 /
+/// `Box<Msg>` / 显式 `drop(m7)` / 嵌套 `Outer::Inner(Msg)` / 绑定后 `string_len` / `take(m10)` 移动 / 字段拆分+借用；
+/// E2 `match Msg::Text("xy") { Text(x)=>string_len(x), Num(_)=>0 }`→**2**；E3 `match Msg::Num(5) { Text(_)=>0, Num(k)=>k }`→**5**；
+/// E4 `match h.m { Text(x)=>x, .. }` → len + h.k − 7 → **1**。
+///
+/// 不写成已验证/通用安全（exit code 无法观察内存泄漏；仅覆盖不崩/值正确/无警告）；不新开 IR/P0 族；IR-83 保持 OPEN；B13 非 B12/B11/B10/B9；不预判 v57。
+#[test]
+fn b13_r12_owned_enum_match_opt_levels() {
+    let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../../docs/l9.5/p36-rust-diff-probes");
+    let cases: &[(&str, i32)] = &[
+        ("b13r11/E1_owned_enum_full_positive.man", 0),
+        ("b13r11/E2_owned_enum_match_len.man", 2),
+        ("b13r11/E3_owned_enum_num_variant.man", 5),
+        ("b13r11/E4_owned_enum_struct_field.man", 1),
+    ];
+    for (rel, want) in cases {
+        let path = root.join(rel);
+        assert!(path.is_file(), "归档探针缺失：{}", path.display());
+        for opt in ["-O0", "-O2", "-O3", "-Os"] {
+            assert_eq!(
+                run_exit(&path, opt),
+                Some(*want),
+                "{rel} {opt}：owned enum match/drop 运行值应恒为 {want}"
+            );
+        }
+    }
+    println!(
+        "B13_BATCH20_OWNED_ENUM_MATCH cases={} opt_levels=4",
+        cases.len()
+    );
+}

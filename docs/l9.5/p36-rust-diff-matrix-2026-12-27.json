@@ -32,7 +32,7 @@
       "E5/E6 返回含引用聚合/引用（GAP-03；v1 无生命周期；非 FN）"
     ],
     "ir83": "OPEN（不关闭；不新开）",
-    "note": "v56（D346）；**B13 新批 R14**：GAP-25 批 19（drop-flag 混合路径 7 形状×4 O 级运行值 0；miscompile 35/35；总测试 1942；矩阵 129 行不变）；CI B13-R8 4/4、R9/R10/R12/R13 in_progress；IR-83 OPEN；B9 clean 36/40；不预判 v57",
+    "note": "v56（D346）；**B13 新批 R15**：GAP-25 批 20（owned enum match/drop 4 形状×4 O 级→0/2/5/1；miscompile 36/36；总测试 1943；矩阵 129 行不变）；**B13-R9 CI att1 failure：linux-full manc audit u64 偶发（P-18 族，非 R9 改动面；免费 rerun 一次→att2 queued；att1 保留）**；CI B13-R8 4/4；IR-83 OPEN；B9 clean 36/40；不预判 v57",
     "fn_diff": [
       "C23 循环内字段重借用（Man allow / rustc E0499；rustc-conservative；运行时安全；待 Lead 决定）"
     ],
@@ -386,6 +386,12 @@
       "新 `miscompile_probes::b13_r11_drop_flags_mixed_path_opt_levels`；`miscompile_probes` 34→**35/35**；clippy 0；borrow 179 不变；R-12 11/11（sha `AADCC60594F1B8FA` 沿用，无编译器改动）；示例 19 正确；总测试 1941→1942；evidence OK（129/1946/6/1940/1942）",
       "矩阵 **129 行不变**（CLOSED 92 / FIXED 27 / FP 2 / FP-STRUCT 1 / N/A 2 / GAP-03 2 / FN-DIFF 3）；探针 `b13r10/`（F1–F7 + README）",
       "CI：B13-R8 ff669477 4/4 success；B13-R9 5cb876a2、B13-R10 a1219a36、B13-R12 f40470cb、B13-R13 7c38edae in_progress；B13-R6 4/4；c7bdeca7 4/4；R28/B11-R1..R6/B12-R1/B13-R1/R2/R4/R5 4/4；**B13 14/40；B12 停 1/40、B11 停 6/40、B10 停 28/40 保留；非 B9；B9 clean 36/40；IR-83 OPEN；D363/D365 单次推送**"
+    ],
+    "r90": [
+      "**B13-R15（R90；GAP-25/GL-11j 批 20：owned enum match/drop 4 O 级）**：E1（精简 12 项正向：match 绑定移出/`_`/Num 变体/结构体字段/Vec/Box/显式 drop/嵌套 enum/绑定后使用/take/字段拆分+借用）→**0**；E2 `match Msg::Text(\"xy\")` len→**2**；E3 `match Msg::Num(5)`→**5**；E4 `match h.m`→len+h.k−7→**1**（4 形状×4 O 级、stderr 空）",
+      "新 `miscompile_probes::b13_r12_owned_enum_match_opt_levels`；`miscompile_probes` 35→**36/36**；clippy 0；borrow 179 不变；R-12 11/11（sha `AADCC60594F1B8FA` 沿用，无编译器改动）；示例 19 正确；总测试 1942→1943；evidence OK（129/1947/6/1941/1943）",
+      "矩阵 **129 行不变**（CLOSED 92 / FIXED 27 / FP 2 / FP-STRUCT 1 / N/A 2 / GAP-03 2 / FN-DIFF 3）；探针 `b13r11/`（E1–E4 + README）",
+      "**CI 发现：B13-R9 5cb876a2 att1 failure（仅 linux-full；`crates/manc/tests/audit.rs:1103 u64_values_are_compared_as_unsigned`；已知 P-18 偶发族；非 R9 改动面；免费 rerun failed job 一次 → att2 queued；att1 保留；不称 clean）**；B13-R8 4/4；B13-R10 a1219a36、B13-R12 f40470cb、B13-R13 7c38edae、B13-R14 baaca54b in_progress；B13-R6 4/4；**B13 15/40；B12 停 1/40、B11 停 6/40、B10 停 28/40 保留；非 B9；B9 clean 36/40；IR-83 OPEN；D363/D365 单次推送**"
     ]
   },
   "rows": [

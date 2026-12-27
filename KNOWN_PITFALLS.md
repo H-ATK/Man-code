@@ -159,6 +159,15 @@
 - **回归**：`crates/lanc/tests/const_array_len.rs`（17 负例）、`crates/lanc/tests/const_len_expr.rs`（表达式正例 + 22 负例）、`l-types` 单测、`const_eval_ops.rs`/`const_eval_float_cast.rs`（共享语义）、`grammar_contract`（G-S-27..30）。
 - **证据**：`docs/l9.5/gl-11a-const-array-len-2026-12-19.md`、`docs/l9.5/gl-11a-const-len-expr-2026-12-19.md`、21 §253/§254。
 
+## P-341（B13-R15，GAP-25/GL-11j 批 20：owned enum match/drop 4 形状×4 O 级；miscompile 36/36；**B13-R9 CI att1 failure：linux-full manc audit u64 已知 P-18 偶发，非 R9 改动面；免费 rerun 一次→att2 queued**）
+- **新测试** `miscompile_probes::b13_r12_owned_enum_match_opt_levels`（归档 b13r11）：E1 精简 12 项正向（match 绑定移出/`_`/Num 变体/结构体字段/Vec/Box/显式 drop/嵌套 enum/绑定后 string_len/take/字段拆分+借用）→**0**；E2 `match Msg::Text("xy") { Text(x)=>string_len(x), Num(_)=>0 }`→**2**；E3 `match Msg::Num(5)`→**5**；E4 `match h.m`→len+h.k−7→**1**（4×4 O 级、stderr 空）。
+- **计数**：`miscompile_probes` 35→**36/36**；clippy 0；tests 1942→**1943**；evidence OK（129/1947/6/1941/1943）；R-12 11/11（sha `AADCC60594F1B8FA` 沿用）。
+- **CI 发现（B13-R9 `5cb876a2` run `52124207761` att1 failure）**：仅 **linux-full** job `161175855918`（`cargo test --workspace`）failure；失败测试 `crates/manc/tests/audit.rs:1103 u64_values_are_compared_as_unsigned`（35 passed/1 failed）；Windows/ubuntu/arm 3 job success。**判读：已知 P-18 偶发族**（D204；R22 同测试亦偶发→rerun 4/4 success）；**非 R9 改动面**（R9 仅 `l-hir/src/check.rs`、`l-mir/src/lower.rs`、`miscompile_probes.rs`+docs；`manc` 用独立 man-frontend/man-sema/man-codegen-llvm）；非产品回归证据。**处置**：public 免费，**仅重跑 failed job 一次** → **attempt=2（linux-full `161182173060` queued；started 14:55:56Z）**；att1 failure 保留；**不称 clean**；不改 manc/不掩失败。
+- **矩阵**：129 行不变（`summary.r90`）；探针 `b13r11/`。
+- **CI 回填**：B13-R8 `ff669477` 4/4 success；B13-R9 att1 failure→att2 queued；B13-R10 `a1219a36`、B13-R12 `f40470cb`、B13-R13 `7c38edae`、B13-R14 `baaca54b` in_progress；B13-R6 4/4；c7bdeca7 4/4；R28/B11-R1..R6/B12-R1/B13-R1/R2/R4/R5 4/4；B13-R3/R7 docs skip；B13-R15 待；`241cd7dd` failure 如实；全量门未跑（锁 busy）。
+- **状态**：**B12 停 1/40、B11 停 6/40、B10 停 28/40（保留、不混入）**；**B13 15/40**；非 B9；B9 clean 36/40（D355）不变；IR-83 [P0] OPEN；GL-04a/GL-04c 🟡 未完成（不关闭）；GL-07 CLOSED（F1 限定；Gate-L 仍 NOT_PASSED）；无发布；P0 不 waiver；L2；1.0 未完成；不预判 v57。
+- **位置/证据**：`crates/lanc/tests/miscompile_probes.rs`、`docs/l9.5/p36-rust-diff-probes/b13r11/`、`docs/l9.5/b13-r15-owned-enum-match-opt-levels-2026-12-27.md`、B13 台账、P-341、21 §577。
+
 ## P-340（B13-R14，GAP-25/GL-11j 批 19：drop-flag 混合路径 7 形状×4 O 级运行值 0；miscompile 35/35；矩阵 129 行不变）
 - **新测试** `miscompile_probes::b13_r11_drop_flags_mixed_path_opt_levels`（归档 b13r10）：F1 `if c { drop(s) } else { s="bb" }`；F2 未初始化声明 then 初始化+drop/else 初始化；F3 仅 `if c { drop(s) }`（false 路径作用域末 flag 守卫）；F4 条件整根 move；F5 `while i<3 { drop(s); s="bb"; i+=1 }` len==2；F6 `for i in 0..3 { if i==1 { s="aaa" } else { s="aa" } }`（覆盖旧值）；F7 `while i<4 { if i==2 { s="aaa" } else { s="bb" }; i+=1 }`（覆盖旧值）→ **7×4 O 级 exit 0、stderr 空**（防 drop-flag 代码生成在优化级出错 → 双 free/漏析构）。
 - **计数**：`miscompile_probes` 34→**35/35**；clippy 0；tests 1941→**1942**；evidence OK（129/1946/6/1940/1942）；R-12 11/11（sha `AADCC60594F1B8FA` 沿用）。

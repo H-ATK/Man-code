@@ -1,8 +1,8 @@
 {
-  "stage": "**B13 14/40（新批；B12 停 1/40、B11 停 6/40、B10 停 28/40 保留）**：R1 批15；R2 批16；R3 GL-04c 评估；R4 批17；R5 A65；R6 A66；R7 记录对齐；R8 A67；R9 A68；R10 task-153 DAP 加固；R11 GL-04a/GL-11i 评估；R12 C12 更正+抽验；R13 批 18；**R14 批 19（drop-flag 混合路径 7 形状×4 O 级；miscompile 35/35）**；borrow 179；测试 1942；B9 40/40、clean 36/40（D355）；IR-83 OPEN；GL-04a/GL-04c 🟡（M1 spec `eefb0cbb`；task-147 待排期）；GL-07 CLOSED；D363/D365/D366/D367 单次推送/doc-only skip/无付费；全量门待锁窗口；CI B13-R8 4/4，B13-R9/R10/R12/R13 in_progress；Gate-L NOT_PASSED；不发布/P0 不 waiver/L2；1.0 未完成；不预判 v57。",
-  "updated_at": "2026-12-27T22:52:31+08:00",
-  "tests": 1942,
-  "commit": "B13-R14（本轮单 commit；见 git log）",
+  "stage": "**B13 15/40（新批；B12 停 1/40、B11 停 6/40、B10 停 28/40 保留）**：R1 批15；R2 批16；R3 GL-04c 评估；R4 批17；R5 A65；R6 A66；R7 记录对齐；R8 A67；R9 A68；R10 task-153 DAP 加固；R11 GL-04a/GL-11i 评估；R12 C12 更正+抽验；R13 批 18；R14 批 19；**R15 批 20（owned enum match/drop 4 O 级；miscompile 36/36）**；borrow 179；测试 1943；B9 40/40、clean 36/40（D355）；IR-83 OPEN；GL-04a/GL-04c 🟡；GL-07 CLOSED；全量门待锁窗口；**CI：B13-R8 4/4；B13-R9 att1 failure（linux-full manc u64 偶发；rerun→att2 queued）；R10/R12/R13/R14 in_progress**；Gate-L NOT_PASSED；不发布/P0 不 waiver/L2；1.0 未完成；不预判 v57。",
+  "updated_at": "2026-12-27T22:56:18+08:00",
+  "tests": 1943,
+  "commit": "B13-R15（本轮单 commit；见 git log）",
   "release_status": "NO_RELEASED_VERSION；Gate-L NOT_PASSED；1.0 未完成；发布仅用户决定",
   "release_policy": {
     "decision": "D121–D125",
@@ -71,7 +71,7 @@
     "status": "frozen"
   },
   "tasks": {
-    "mainline": "B13 R1–R40（14/40；R1 批15；R2 批16；R3 GL-04c 评估；R4 批17；R5 A65；R6 A66；R7 记录对齐；R8 A67；R9 A68；R10 task-153 DAP 加固；R11 GL-04a/GL-11i 评估；R12 C12 更正+抽验；R13 批 18；R14 批 19）；B12 停 1/40、B11 停 6/40、B10 停 28/40 保留；矩阵 129 行（CLOSED 92/FIXED 27）；后续 GL-11j 批 20 → GAP-07/GL-04d → GL-04c M1（task-147）；全量门锁窗口",
+    "mainline": "B13 R1–R40（15/40；R1 批15；R2 批16；R3 GL-04c 评估；R4 批17；R5 A65；R6 A66；R7 记录对齐；R8 A67；R9 A68；R10 task-153 DAP 加固；R11 GL-04a/GL-11i 评估；R12 C12 更正+抽验；R13 批 18；R14 批 19；R15 批 20）；B12 停 1/40、B11 停 6/40、B10 停 28/40 保留；矩阵 129 行（CLOSED 92/FIXED 27）；**B13-R9 CI att1 failure（linux-full manc u64 已知 P-18 偶发；免费 rerun 一次→att2 queued；att1 保留）**；后续 GL-11j 批 21 → GAP-07/GL-04d → GL-04c M1（task-147）；全量门锁窗口",
     "gate_l": "task-114/115 已交；task-127/130 verify 待；task-133 A57 PASS；GL-07 CLOSED（F1 限定）；B10/B11 复核待",
     "docs": "task-113/116/117/126/128/135–139 已验收；B5 教程 v0.3.3；R-03 修待 verify",
     "done": "task-99/100/105–113/115–117/126/128/133/135–140 completed",
@@ -427,13 +427,13 @@
     "state": "B12 停 1/40（保留；非 B9）"
   },
   "b13": {
-    "rounds_done": 14,
-    "rounds_committed": 14,
+    "rounds_done": 15,
+    "rounds_committed": 15,
     "rounds_total": 40,
-    "current_round": 14,
-    "state": "B13 14/40（R14 GAP-25 批 19；非 B9）",
+    "current_round": 15,
+    "state": "B13 15/40（R15 GAP-25 批 20；B13-R9 CI att1 failure→att2 queued；非 B9）",
     "goal_id": "goal-822e53f0-6505-4d69-8b26-fbc6a62b790b",
-    "ci_backfill": "B13-R8 4/4；B13-R9/R10/R12/R13 in_progress；详见台账"
+    "ci_backfill": "B13-R8 4/4；B13-R9 att1 failure（linux-full manc u64 已知 P-18 偶发；rerun→att2 queued；att1 保留）；B13-R10/R12/R13/R14 in_progress；详见台账"
   },
   "overnight": {
     "mode": "user sleep acceleration window (2026-12-27 21:53 → wake)",
@@ -458,6 +458,5 @@
   "evidence_counts": "commit fa01b611…（B13-R7 重生成；generated_at 22:21:16；totals 1941/6/1935/1937；声明 31 处 OK）",
   "a67": "GAP-03 match object Never -> Unreachable (B13 R8 ff669477); Lead D395; non-new IR/P0; FIXED; verify pending; no safety claim",
   "a68": "GAP-03 drop(dive()) Never arg -> evaluate only, no Drop (B13 R9 5cb876a2); Lead D396; non-new IR/P0; FIXED; verify pending; no safety claim",
-  "d396": "task-155 86c22712 accepted (B13 R6-R8/A66/A67 independent; task-148/149; v2 spec; Fedora/EFI; O1-O8); A68 Lead D396 GAP-03 non-IR/P0; task-156 verify A59 dedicated/A67/A68; task-157 docs v2 baseline R9; task-154 verify; B13 9/40 R10 gate; no paid; no clean; no release",
-  "d397": "task-157 b429be6c accepted (v2 baseline R9; O8 date; spikes not executed/task-147 not started); B13 10/40 R10 a1219a36 task-153 DAP hardening test-only (3 PASS; no clean); task-153 complete; task-156/154 verify in progress; task-151 records pending; no paid; no clean; no release"
+  "d396": "task-155 86c22712 accepted (B13 R6-R8/A66/A67 independent; task-148/149; v2 spec; Fedora/EFI; O1-O8); A68 Lead D396 GAP-03 non-IR/P0; task-156 verify A59 dedicated/A67/A68; task-157 docs v2 baseline R9; task-154 verify; B13 9/40 R10 gate; no paid; no clean; no release"
 }

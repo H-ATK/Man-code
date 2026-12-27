@@ -1,0 +1,32 @@
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+
+enum Msg {
+    Text(String),
+    Num(i64)
+}
+
+enum Outer {
+    Inner(Msg),
+    Empty
+}
+
+struct Holder {
+    m: Msg,
+    k: i64
+}
+
+fn take(m: Msg) {
+    drop(m)
+}
+
+fn main() i64 {
+    let m = Msg::Text(string_from("xy"))
+    let n = match m {
+        Msg::Text(x) => string_len(x),
+        Msg::Num(_) => 0usize
+    }
+    return n as i64
+}

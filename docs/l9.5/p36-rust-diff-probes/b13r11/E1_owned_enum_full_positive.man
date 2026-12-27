@@ -1,0 +1,76 @@
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+
+enum Msg {
+    Text(String),
+    Num(i64)
+}
+
+enum Outer {
+    Inner(Msg),
+    Empty
+}
+
+struct Holder {
+    m: Msg,
+    k: i64
+}
+
+fn take(m: Msg) {
+    drop(m)
+}
+
+fn main() i64 {
+    let m1 = Msg::Text(string_from("hi"))
+    let r = match m1 {
+        Msg::Text(x) => x,
+        Msg::Num(_) => string_from("z")
+    }
+    if !string_eq_str(r, "hi") { return 1i64 }
+
+    let m2 = Msg::Text(string_from("bye"))
+    let n2 = match m2 {
+        Msg::Text(_) => 1i64,
+        Msg::Num(k) => k
+    }
+    if n2 != 1i64 { return 2i64 }
+
+    let m3 = Msg::Num(5i64)
+    let n3 = match m3 {
+        Msg::Text(_) => 0i64,
+        Msg::Num(k) => k
+    }
+    if n3 != 5i64 { return 3i64 }
+
+    let h = Holder(Msg::Text(string_from("q")), 7i64)
+    let r4 = match h.m {
+        Msg::Text(x) => x,
+        Msg::Num(_) => string_from("z")
+    }
+    if !string_eq_str(r4, "q") { return 4i64 }
+
+    let mut v: Vec<Msg> = vec_new()
+    vec_push(v, Msg::Text(string_from("a")))
+    vec_push(v, Msg::Num(2i64))
+
+    let _b: Box<Msg> = box_new(Msg::Text(string_from("b")))
+
+    let m7 = Msg::Text(string_from("c"))
+    drop(m7)
+
+    let _o = Outer::Inner(Msg::Text(string_from("d")))
+
+    let m9 = Msg::Text(string_from("xy"))
+    let n9 = match m9 {
+        Msg::Text(x) => string_len(x),
+        Msg::Num(_) => 0usize
+    }
+    if n9 != 2usize { return 9i64 }
+
+    let m10 = Msg::Text(string_from("e"))
+    take(m10)
+
+    return 0i64
+}
