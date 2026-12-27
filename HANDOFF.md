@@ -3,6 +3,7 @@
 > 当前值只认 `status/manifest.json` + 本文件；历史/决策全文见 `设计文档/19`、B9/B10 台账、`docs/l9.5`、git。许可证 MITNC-1.0；Gate-L **NOT_PASSED**；1.0 未完成；无发布；P0 不 waiver；L2；C+4 冻结/C+5=A；GAP-35 OPEN。
 
 ## 当前状态
+- **D363 GitHub Actions 账单事件**：用户报告欠 $300+；实查 Man-code 12 月 **2,500 runs**（抽样 800：678 success/108 failure/14 其他；均墙钟 13.6m；4 jobs 含 Windows 2×）；其他 10 私有仓 0 runs；**很可能是我们高频 docs/state 提交触发完整 CI 的超额**；Lead 流程责任；token 无 billing 权限；详见 `docs/l9.5/github-actions-usage-incident-2026-12-27.md`（事实/估算/Support 草稿）；**Man-code 已公开→后续标准 runner 免费；历史账单需用户核对/处理**；建议 spending limit $0、Support 申请一次性调整；**待用户确认**：取消排队 docs CI + paths-ignore + 合并提交；不把估计当发票；不代付。task-121 `dac18edb` 外部审计材料包已验收（审计员仍用户安排）；B10 2/40 非 B9；IR-83 OPEN；不发布/P0 不 waiver/L2。
 - **D362 docs task-118 `40f16c61` 验收**（B4：R-11 18 §7 补 hashmap_entries、BI-30 状态格、contract-bi 0 fail/0 warn/2 info、9 source-missing 归类 planned/未实现不补 BI、contract JSON 归档；8 文件；GL-07 未关闭；B5 不授权）；**B3 task-119 已 claim，等 B10-R3 构建空窗跑 GL-06 verify.ps1**；B10 2/40（R2 A47 FIXED；R2 CI 进行中；R1 CI 4/4）；task-120 clean VM/task-121 外部审计材料包进行中；task-122 EFI stub+QEMU-OVMF pending；IR-83 OPEN；不发布/P0 不 waiver/L2。
 - **D361 用户“确认”**：core-first 确认；**UEFI 默认 EFI stub+QEMU-OVMF（task-122；物理真机 ENV）**；**clean VM Linux 先（task-120 verify；Windows 后/UAC）**；**外部审计材料包（task-121 independent；人类审计员仍需用户）**；**GL-10 不发布/政策另定**；COMMON-01 外部使用仍开放；**B10 2/40**（R1 A40 FIXED；R2 A47 FIXED；R1 CI `52088269927` 4/4；R2 CI `52090083299`/`52090107261` 进行中；B10 非 B9、无 B10 clean）；docs task-118 报告已出现待验收；IR-83 OPEN；Gate-L NOT_PASSED；不发布/P0 不 waiver/L2。
 

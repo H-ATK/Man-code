@@ -1,6 +1,6 @@
 {
   "stage": "**B10 2/40（R1–R2 收口：A40 族 + A47 FP FIXED；borrow 170；测试 1902；B10 非 B9）**；**B9 40/40 收口；clean 36/40；P36a/P36c clean、P36b/P36 不 clean（D355）**；**IR-83 [P0] OPEN（v56：83/OPEN 8；P0 4；P2 4；closed 67；P0 45/41；留 Gate-L/GAP-03 收口阶段）**；**用户选 C → Gate-L 其他关键块**；**Gate-L NOT_PASSED；1.0 未完成**；无发布/P0 不 waiver/L2；不预判 v57。",
-  "updated_at": "2026-12-27T21:40:00+08:00",
+  "updated_at": "2026-12-27T21:55:00+08:00",
   "tests": 1902,
   "commit": "4c3b5cb6",
   "release_status": "NO_RELEASED_VERSION；Gate-L NOT_PASSED；1.0 未完成；发布仅用户决定",
@@ -79,7 +79,7 @@
     "pending": "clean VM 需用户；UEFI 无 EFI stub 范围待用户；GAP-35 OPEN；R-11/BI-30/9 source-missing 已决策",
     "done": "task-99/100/105–112/113/115/116/117 completed（P33–P36/docs/Gate-L 其他块）",
     "clean_vm_linux": "task-120 in_progress (verify-release): clean VM Linux first; quiet window/lock; VM assets; report if UAC/window needed; Windows later; no fake",
-    "external_audit_package": "task-121 in_progress (independent-review): external human audit package/index; human auditor still user; no proxy sign",
+    "external_audit_package": "task-121 COMPLETED/accepted: dac18edb (6 docs-only; external human audit package + 52-item JSON index/SHA; Gate-L NOT_PASSED/0 signable; P0 open; IR-83 OPEN; B9 36/40; B10 2/40 non-B9; auditor still user; AI != external audit; releases=0/remote tags=0)",
     "uefi_work_item": "task-122 pending/unowned: EFI stub + QEMU-OVMF work item (B10 R3+/GL-11d/GL-09); physical UEFI ENV_BLOCKED; no fake",
     "docs_b4": "task-118 COMPLETED/accepted: 40f16c61 (8 files: docs gl-07 6 + 03/18 minimal; crates/scripts/CI=0; R-11 hashmap_entries added 84->85; BI-30 status cell; contract-bi PASS 0 fail/0 warn/2 info; 9 source-missing planned/unimplemented, not supported; GL-07 not closed)",
     "docs_b3": "task-119 in_progress (docs claimed): GL-06 verify.ps1 quiet window; waiting B10-R3 build/gate; lock; no implementation; GL-06 not complete",
@@ -461,7 +461,6 @@
     "authorization": "user 2026-12-27 17:26: keep Man-code public; no revert",
     "implication": "public standard runners free; code/CI logs visible; LICENSE MITNC-1.0/source-available; no release/tags"
   },
-  "d354": "CI 全绿（R32/R36/R40 4/4 success）；Man-code 公开（D353）；clean 31/40；P36/B9 clean 待 independent/verify 复核（P36b FN-2 时机）；不预判 40/40 clean；不跳 CI/不 waiver",
   "b10": {
     "rounds_done": 2,
     "rounds_committed": 2,
@@ -501,8 +500,6 @@
   "goal_b9": "completed rev6; B9 40/40 closed; clean 36/40; P36b/P36 not clean; evidence recorded",
   "goal_current": "goal-32b1ccc8-ee2d-45b7-8eb7-c447461ad924 active; Gate-L other key blocks -> Gate-L acceptance; max 45",
   "d355": "Clean ruling adopted: P36a clean, P36b not clean (R36 FN-2; R37 fix not retroactive), P36c clean, P36 not clean; B9 40/40 closed, clean 36/40; CI green; IR-83 OPEN (eligible, held to Gate-L/GAP stage); B10 1/40 non-B9; user C -> Gate-L other blocks plan + tasks 113-116; B9 goal completed, new Gate-L goal active; no release/P0 waiver/L2",
-  "d356": "docs task-113 a2b601de accepted (3 docs-only; clean 36/40 corrected; P36a clean/P36b not clean/P36c clean/P36 not clean; B10 1/40; IR-83 OPEN; residual 0); task-116 in_progress; task-114/115 in_progress; B10 CI in progress, no R2 yet; Gate-L other blocks active; no release/P0 waiver/L2",
-  "d357": "docs task-116 cc18b1be accepted (2 docs-only; GL-05/06/07 evidence/gaps; not closed; residual 0); Lead D357: R-11 add hashmap_entries to 18 §7, BI-30 missing status cell, 9 source-missing classify planned/unimplemented/extraction (not supported); B2 approved (manual 14/15/16/17; no tutorial/HTML; <=5 files); B3 approved quiet window; B4 approved; B5 HTML not authorized; B6 later; tasks 117/118 in_progress, 119 blocked; B10 1/40 CI in progress; IR-83 OPEN; no release/P0 waiver/L2",
   "gate_l_other": {
     "plan": "docs/l9.5/gate-l-other-key-blocks-fast-order-2026-12-27.md",
     "verify_matrix": "734bc9e1 (36 items)",
@@ -515,11 +512,21 @@
     "next": "B10 R2+: GAP-03 -> GAP-07/GL-04d -> GAP-25/GL-11j -> GL-04c; then GL-04a/b/e/f -> GL-08 -> GL-11; evidence parallel; clean VM/UEFI/real hw/external audit pending user",
     "independent_matrix": "b553ead0; NOT_PASSED; 0 signable; core-first confirmed"
   },
-  "d358": "verify task-115 734bc9e1 accepted: 36-item matrix; GL-09/10 partial; GL-11d env blocked/partial; GL-01 CI/Linux evidence, clean VM needs user; UEFI no EFI stub needs scope; B10 CI queue; B10 1/40 not clean; docs 117/118; independent 114; IR-83 OPEN; no release/P0 waiver/L2",
   "pending_user": "human external auditor arrangement; clean-VM Windows UAC/window; physical UEFI hardware (optional); GL-10 release/rollback policy separate; COMMON-01 external users; clean VM Linux may need UAC/window",
   "d359": "docs task-117 ebd1f6fc accepted (5 docs-only manual 14/15/16/17+README; B9 R21-R40; no tutorial/HTML; no closure claims); task-118 in_progress; task-119 blocked (117 done); independent task-114 draft untracked (core-first; GAP-03/07/25+GL-04d+GL-11j+GL-04c; evidence parallel); B10 d3764e5a state sync 1/40 CI queued; user decisions pending UEFI/clean VM/external audit/B10 priority; no release/P0 waiver/L2",
   "d360": "independent task-114 b553ead0 accepted: Gate-L readiness NOT_PASSED/0 signable; B10-R1 review A40 FIXED/A47 FP/no new FN/B10-R1 not clean; next batch core-first GAP-03->GAP-07/GL-04d->GAP-25/GL-11j->GL-04c; GL-06 D0 scope docs task-119; tasks 118 in progress, 119 blocked; B10 1/40 non-B9 CI queued; IR-83 OPEN; no release/P0 waiver/L2",
   "d361": "User confirmed core-first + defaults: UEFI=EFI stub+QEMU-OVMF work item (task-122; physical UEFI ENV); clean VM Linux first (task-120 verify; Windows later); external audit package (task-121 independent; auditor user); GL-10 no release policy unchanged; COMMON-01 external users open; B10 2/40 (A47 fixed; R1 CI 4/4; R2 CI in progress; non-B9); docs task-118 pending commit; IR-83 OPEN; no release/P0 waiver/L2",
   "gl07": "R-11/BI-30 resolved; contract-bi 0 fail/0 warn/2 info; 9 source-missing planned/unimplemented not supported; GL-07 NOT closed; B5 not authorized",
-  "d362": "docs task-118 40f16c61 accepted (8 files: 6 docs + 03/18 minimal; R-11 hashmap_entries; BI-30 status; contract-bi 0 fail/0 warn/2 info; 9 source-missing planned/unimplemented; GL-07 not closed); B3 claimed waiting B10 R3 quiet window; B10 2/40 R2 A47 FIXED R2 CI in_progress; R1 CI 4/4; verify 120/independent 121 in progress; IR-83 OPEN; no release/P0 waiver/L2"
+  "d362": "docs task-118 40f16c61 accepted (8 files: 6 docs + 03/18 minimal; R-11 hashmap_entries; BI-30 status; contract-bi 0 fail/0 warn/2 info; 9 source-missing planned/unimplemented; GL-07 not closed); B3 claimed waiting B10 R3 quiet window; B10 2/40 R2 A47 FIXED R2 CI in_progress; R1 CI 4/4; verify 120/independent 121 in progress; IR-83 OPEN; no release/P0 waiver/L2",
+  "billing_incident": {
+    "date": "2026-12-27",
+    "user_report": "GitHub owes $300+",
+    "verified": "Man-code Dec 1-28 total_count=2500 runs; sampled newest 800: 678 success/108 failure/14 other; success avg wall 13.6m; 4 jobs (Windows ~12-15m 2x, linux-full 8-9m, ubuntu/arm ~1m); other 10 private repos Dec runs=0; public since ~17:10; token scopes gist/repo/workflow; billing API 404",
+    "cause": "Lead/CI process: every push including docs/state/backfill triggered full 4-job CI; no paths-ignore/batching/minute monitoring; Lead responsibility",
+    "estimate": "rough 2,000+ successful runs x 35-40 billable min ~70-80k min; hundreds USD range; exact invoice/included plan/other services unverified; not an invoice",
+    "actions": "public now free; recommend spending limit $0; check Usage/Invoices; Support draft; pending user approval: cancel queued docs CI + paths-ignore + batch; no card/token sharing; no guarantee",
+    "doc": "docs/l9.5/github-actions-usage-incident-2026-12-27.md"
+  },
+  "ci_governance": "pending user: cancel queued docs/state-only CI; paths-ignore for status/AGENTS/HANDOFF/19/docs/l9.5; batch commits; monitor minutes/queue; no private CI without limit; public free",
+  "d363": "GitHub Actions billing incident: user reports $300+; verified Man-code Dec total 2500 runs; sample 800: 678 success/108 failure/14 other; avg 13.6m; 4 jobs; other 10 private repos 0 runs; token lacks billing; likely Actions overage from frequent docs/state-triggered full CI; Lead responsibility; doc github-actions-usage-incident + Support draft; recommend spending limit $0/check invoices/support; pending user for cancel queued docs CI + paths-ignore; task-121 dac18edb accepted; B10 2/40; IR-83 OPEN; no release/P0 waiver/L2"
 }
