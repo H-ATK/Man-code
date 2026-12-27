@@ -793,3 +793,5 @@
 - Gate-L NOT_PASSED；0 可签核；GAP-03/07/25 OPEN；GL-06 范围待 Lead；GL-11d/11f ENV；GL-10 发布回滚待用户；COMMON-01 外部使用；B10-R1 未 clean（CI+verify 待）；B10 非 B9；B9 clean 36/40；不预判 v57；无发布/P0/L2。
 ### task-121：外部人类审计材料包/索引已交；外部审计员由用户安排（未开始）；Gate-L NOT_PASSED/0 可签核；待用户/Lead：审计员安排、clean VM 窗口、UEFI 工作项、GL-10 发布政策、COMMON-01 外部使用；IR-83 OPEN；v56
 - 材料包 md+json；B10 2/40 非 B9；R2 CI 进行中/verify 待；task-120/122；不代签/不关 IR/不发布/P0 不 waiver；不预判 v57；无发布/P0/L2。
+### task-130：GL-05/06/07 审计交付；待 verify task-127（R-03/contract-all fresh 0/0/5 归档）与 task-129（A57/R14）；O1–O3 docs 小批；R-04/生成化 Lead 决策；GL-08/clean VM/真机/UEFI/外部审计阻塞；B10 20/40/R21 收口中非 B9；IR-83 OPEN；v56
+- 0/3；GL-05/06/07 未关闭；Gate-L NOT_PASSED；1.0 未完成；不代签/不关 IR/不发布/P0 不 waiver/L2；不预判 v57。

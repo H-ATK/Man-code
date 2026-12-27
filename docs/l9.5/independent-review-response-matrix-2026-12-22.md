@@ -1214,3 +1214,7 @@
 - B9 40/40 收口、clean 36/40（P36a clean/P36b 不 clean/P36c clean/P36 不 clean）；B10 1/40 非 B9；IR-83 OPEN；不预判 v57；无发布/P0/L2；task-114 交付。
 ### task-121（D361/D362）：外部人类审计材料包/索引（**Gate-L 清单状态+证据位置+开放 P0 GAP-03/07/25+FP/FN-DIFF/GAP+IR-83 OPEN 与关闭前提+B9 clean 36/40/P36b 不 clean/B10 2/40 非 B9+ENV/NEEDS/BLOCKED；明确 AI L2/L3 ≠ 外部人类审计；审计员由用户安排、未开始**；发布事实：GitHub releases=0/远端 tags=0，本地旧 tag 未推；不代签/不关 IR/不发布/P0 不 waiver；v56）
 - 交付：`independent-review-external-human-audit-package-gate-l-2026-12-27.md` + `independent-review-external-human-audit-index-2026-12-27.json`（52 证据条目+SHA-256；0 缺失；基线 `0d59e191`）；D362 task-118 验收（R-11/BI-30、contract-bi 0 fail/0 warn/2 info、GL-07 未关闭、B5 未授权）；B10 2/40（R1 A40 FIXED；R2 A47 claimed FIXED、CI `52090083299`/`52090107261` 进行中、verify 待、未独立复核）；task-120 clean VM Linux 进行中；task-122 EFI stub 待；无外部审计通过声明；不预判 v57；无发布/P0/L2。
+### task-130（D374）：GL-05/06/07 关闭就绪与证据一致性审计（**0/3 可签核；未关闭；Gate-L NOT_PASSED；1.0 未完成**；B5 实查 v0.3.3/263,565/归档 28/28；R-03 独立确认 0/0/5、task-127 verify 待、归档旧 0/1/5；contract-bi CI 4/4；A57 R14 拒确认、task-129 待、不写成安全；R-04 缺口；**O1–O7 一致性缺口**；B10 20/40 已提交/R21 收口中非 B9；IR-83 OPEN；v56）
+- 报告：`independent-review-task-130-gl-05-06-07-closure-readiness-2026-12-27.md`；实测教程 113,419B/HTML 263,565/`ae773781`/归档 28/28 SHA MATCH/34·11·28；contract-all 0/0/5（R13 构建）；A57 R13 允→R14 拒、Rust E0506。
+- O1 矩阵 A57 "FIXED" 偏强；O2 矩阵 §6 旧 v0.3.2/27/27；O3 B10 计数；O4 0-warn 未归档；O5 R-04；O6 verify 待；O7 GL-06 D0 时点。
+- 0/3；GL-07 最早 → GL-05 → GL-06（GL-08 硬阻塞）；B10 R21+ GAP-03→GAP-07/GL-04d→GL-04c→GL-11j；无付费/$0；不代签/不关 IR/不发布/P0 不 waiver/L2；task-130 交付。

@@ -849,3 +849,5 @@
 - 报告已交；与 verify t115/docs task-116 一致；B9 clean 36/40 不变；B10 1/40 非 B9；IR-83 OPEN；不预判 v57；无发布/P0/L2。
 ### task-121：外部人类审计材料包/索引已交（NOT an audit；AI L2/L3 ≠ 外部审计；外部审计员用户安排）；Gate-L NOT_PASSED/0 可签核/P0 GAP-03/07/25 OPEN；IR-83 OPEN；B9 clean 36/40/P36b 不 clean；B10 2/40 非 B9；releases=0/remote tags=0；v56
 - 材料包 md+json 已交（52 证据哈希）；审计边界/问题/复跑/ENV/NEEDS 清单；不代签/不关 IR/不发布/P0 不 waiver；不预判 v57；无发布/P0/L2。
+### task-130：GL-05/06/07 关闭就绪审计（0/3；未关闭；B5 已验证；R-03 独立确认 0/0/5；A57 R14 确认但 verify 待/不写成安全；R-04 缺口；O1–O7；GL-06 阻塞 GL-08；B10 非 B9；IR-83 OPEN；v56）
+- 报告已交；0/3 可签核；Gate-L NOT_PASSED；1.0 未完成；无付费；不预判 v57；无发布/P0/L2。
