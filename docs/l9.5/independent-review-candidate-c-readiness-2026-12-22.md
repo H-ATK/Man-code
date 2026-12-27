@@ -824,3 +824,6 @@
 - Rust 差分矩阵已交（P36b 前置；FN 无已确认；必修/未验证/冻结候选/GAP 清单）；R31 4bd0e45c/回填 5e65507f（门 954.0s/1893；CI 4/4；borrow 161）；R32 e22917c6（门 853.4s/1894；borrow 162；无新 FN）；R32 CI 账单阻塞 D321（非代码；4 job 瞬失败）；R32 未 clean；P36a 阻塞；R33 未起；verify R31 先；v56 83/OPEN 8；不预判 v57；无发布/P0/L2。
 ### P36 矩阵 2A / R33：HashMap B18/B19=N/A（E-UNSUPPORTED）；R33 无运行时；R34 WIP；R32 未 clean/P36a 阻塞；v56
 - H33 复核：HashMap 仅 `i64,i64`；W2/Wn E-UNSUPPORTED → B18/B19 N/A（非 FN/非已验证）；R33 无运行时；R34 WIP；R32 未 clean；P36a 阻塞；verify R32 进行中；v56 83/OPEN 8；不预判 v57。
+### P36 矩阵 2B：**FN 确认（闭包体元素来源；IR-83 同族；预存 R24–R32；必修 R34–R36）**；FP-frozen 循环重初始化/多 cap/`&mut` 字段直移；R34 WIP；R32 未 clean；v56
+- 新确认 FN：闭包体 `take_wn(sa.arr[0].inner)`/`take_w2(sa.arr[0])`/`O2(sa.arr[0])`/tuple/format/条件/本地数组/嵌套闭包→Man 允/Rust E0507；闭包外正确拒；R24–R32 均 0；必修 R34–R36；IR-83 OPEN（同族）。
+- FP-frozen 新增：循环内重初始化、多 cap 移出、直接 `&mut` 字段移出（`&mut *`/方法可替代）；R34 WIP 仅 borrow_soundness.rs；R32 未 clean/P36a 阻塞；v56 83/OPEN 8；不预判 v57。

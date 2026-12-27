@@ -1,8 +1,8 @@
 # 独立评审 P36 Rust 差分矩阵（P36b 前提交；D320）——Man（B9 R1–R32/P36a）vs rustc 1.100.1（Rust 2021）借用/移动/别名规则差分：**FN/FP/GAP/未验证/冻结** 全清单（2026-12-27；D282–D320）
 
 > 角色：独立评审 AI `independent-review`（P36 task-110；L2 只读；只写 `docs/l9.5/independent-review-*`）。触发：**D320（`825d0aff`）**：P36 加速波次（P36a=R31–R32；P36b=R33–R36；P36c/final=R37–R40）；**P36b 前先交 Rust 差分矩阵**（闭包/容器/部分移动/索引/解引用/分支循环/return-ref；列全 FP/FN/必修/接受）；FN/P0/未验证必修；低价值保守 FP 冻结文档化（不写成已验证）；残 FP/GAP→R41+/post-Gate-L；IR-83 OPEN、不自行关；新 P0 族/新 IR 报 Lead；不预判 v57；不发布/P0 不 waiver/L2。
-> **结论摘要**：
-> - **FN**：**截至 R32 无已确认 FN**（P35e A–E 已于 R26 修；R22 A/B→R23；R23 C→R24；P36a R31/R32 未发现新 FN；我 R31/R32 探针与 Rust 对照一致）。
+> **结论摘要（含 2B 更正；2026-12-27 15:3x–16:0x 必须项探针）**：
+> - **FN（已确认 1 族；2B 更正；预存 ≥R24–R32；IR-83 同族；必修）**：**闭包体内元素来源按值复制/移出未被拒**——`let f=|| -> i64 { return take_wn(sa.arr[0].inner) }; f()` 等（调用实参/聚合 `O2(sa.arr[0])`/tuple/format/条件/本地数组 `la[0]`/嵌套闭包/`sa.arr[0]=sa.w` 后 `take_w2(sa.arr[0])`）：Man **允** / Rust **E0507/E0508**；**闭包外同一写法正确拒**（E-BORROW-CONFLICT）；绑定 `let h=sa.arr[0].inner`、`vec_push(vv,sa.arr[0])`、`take_w2(*r)`、`O2(*r)`、`o2.w=sa.arr[0]` 在闭包内仍正确拒；`return sa.arr[0]` 拒绝（E-BORROW-ESCAPE）；风险=复制含 `&mut` 聚合出数组元素且源仍可用→别名；**根因疑似闭包体 MIR 的 Index 拆 temp/字段、R21 ① 元素来源检查未覆盖闭包体**；**R24/R25/.../R32 构建均 0（预存；非 R31/R32 引入）**；D320“FN 必修”→ R34–R36 内修；IR-83 OPEN（同族）。**其余历史 FN 已修**（P35e A–E→R26；R22 A/B→R23；R23 C→R24）；P36a R31/R32 未引入新 FN。
 > - **必修/未验证（P36b/P36c 必做，不写成已验证）**：**HashMapInsert/HashMapGetOrInsert 字段来源**（R26 报告称跟踪；P35f/verify/本矩阵均未独立构造）；**HashMapGet** 路径；**VecExtend/VecGet 残余路径**（部分已核：嵌套 `Vec<Vec<W2>>`/`Vec<Vec<i64>>` vec_get 拒、push/move 跟踪、vec_extend Vec-of-agg 拒；`HashMapGet` 仍未构造）；**部分 Rvalue 变体**（Format/VecGet/VecSet 等剩余）；**复杂/循环内重初始化组合**；闭包 env 细分剩余（间接/函数调用读 env、多 cap 嵌套）；**&mut 引用字段移出到局部**（`let g: &mut Pair = sa.w.r`：Rust 允/Man 拒；既有规则；归 FP 但需评估是否冻结）。
 > - **低价值保守 FP（建议冻结文档化→R41+/post-Gate-L；待 Lead 决定）**：闭包捕获后**共享读**同被捕获路径（R32）；嵌套闭包/FnMut 写 env；`vec_extend(v1,v2)` 值传递；`vec_extend` Vec 元素（Vec<i64>）；`vec_get` 可变 bump/`&mut *vec_get`；`vec_get` 写=E-NOT-A-PLACE 结构规则；移出 `&mut` 引用字段；闭包经函数/间接读 env；根 `&mut` 写；复杂/循环重初始化保守组合。**不写成已验证**。
 > - **GAP（非 FN；GAP-03 边界）**：`return t.0`/`return w` 等返回含引用聚合（v1 无生命周期；Rust 允）。
@@ -116,7 +116,7 @@
 
 ## 7. 汇总：FN / 必修 / 未验证 / 冻结候选 / GAP
 
-- **FN（已确认）**：**无（R32 时点）**。历史已修：P35e A–E（R26）；R22 A/B（R23）；R23 C（R24）；R21 裸局部/元素（R22/R23）。P36a R31/R32 新 FP 修复未引入 FN（我 28+17 例探针 + Rust 对照）。
+- **FN（已确认；2B 更正）**：**1 族 = 闭包体内元素来源（预存 ≥R24–R32；IR-83 同族；必修）**：见 §9.1（`take_wn(sa.arr[0].inner)`/`take_w2(sa.arr[0])` 在闭包体调用实参/条件/format/聚合 `O2(sa.arr[0])`/tuple/本地数组 `la[0]`/嵌套闭包/`arr[0]` 覆写后；Man 允/Rust E0507/E0508；闭包外正确拒）。**其余 FN 已修**：P35e A–E（R26）；R22 A/B（R23）；R23 C（R24）；R21 裸局部/元素（R22/R23）。P36a R31/R32 新增 FP 修复未引入 FN（28+17 例 + Rust 对照）。
 - **必修（P36b/P36c；不写成已验证）**：
   1. ~~`HashMapInsert`/`HashMapGetOrInsert` 字段来源~~ → **N/A（R33 H33 独立复核：HashMap 第一刀仅 `HashMap<i64,i64>`；`HashMap<i64,W2>`/`<i64,Wn>` → E-UNSUPPORTED；非 FN、非已验证；未来 HashMap 聚合值支持另立 GAP；R26 防御性代码保留）**；
   2. ~~`HashMapGet` 路径~~ → **N/A（同上）**；
@@ -134,4 +134,70 @@
 ## 8. 证据与限制
 
 - 独立探针目录：`%TEMP%\ir-p36a-probe{,2,3,4}`（闭包 28+ 例）、`ir-p36a-nested{,2}`（嵌套容器）、`ir-p36a-rust{,2}`、`ir-p36a-nested-rust`、`ir-p36a-nested2-rust`；R31/R32 临时构建 `ir-p34-r31-target`/`ir-p34-r32-target`（非 `target/debug`）；R31/R32 门/CI/borrow 记录复用 verify/主线路；未重跑全量门/QEMU/VM。
-- **限制**：非形式化等价证明；未 fuzz；HashMap 相关未构造；部分探针曾因语法（闭包返回类型、`&[W2;2]` 索引）或构造冲突重写，均已以合法对照重测；R32 CI 受账单阻塞未绿，R32 代码层结论以本地门+探针+verify 待办为限；**不写成已验证/不关 IR/不预判 v57**。
+- **限制**：非形式化等价证明；未 fuzz；HashMap 相关已判 N/A（R33）；部分探针曾因语法（闭包返回类型、`&[W2;2]` 索引）或构造冲突重写，均已以合法对照重测；R32 CI 受账单阻塞未绿，R32 代码层结论以本地门+探针+verify 待办为限；**不写成已验证/不关 IR/不预判 v57**。
+
+## 9. 2B 必须项探针结果（2026-12-27 15:3x–16:0x；R32 构建 + Rust 1.100.1；D320 必修验证）
+
+> 探针目录：`%TEMP%\ir-p36b-mustverify`、`ir-p36b-closure-fn{,2,3,4}`（Man）、`ir-p36b-closure-fn-rust{,2,3,4}`、`ir-p36b-mustverify` Rust 对照；历史构建 `ir-p34-r24..r32-target`。**结论：确认 1 族 FN（§9.1）；其余为 FP/对齐；必修项清单更新如下。**
+
+### 9.1 【FN 确认】闭包体内元素来源按值复制/移出未拒（IR-83 同族；预存 ≥R24–R32；必修）
+
+| 例（Rust 2021） | Man R32 | Rust | 判定 |
+|---|---|---|---|
+| `let f=|| -> i64 { return take_wn(sa.arr[0].inner) }; f()` | 允 | E0507 | **FN**（R24–R32 均 0；预存） |
+| `|| take_w2(sa.arr[0])`；`let z = take_wn(sa.arr[0].inner); z` | 允 | E0507 | **FN** |
+| `if take_wn(sa.arr[0].inner) > 0i64 {…}`；`print("@{take_wn(sa.arr[0].inner)}")` | 允 | E0507 | **FN** |
+| `take_o2(O2(sa.arr[0]))`；`let t: (Wn,i64) = (sa.arr[0].inner,1i64)` | 允 | E0507 | **FN** |
+| 本地数组 `la[0]` 实参；嵌套闭包内 `take_w2(sa.arr[0])`；`sa.arr[0]=sa.w` 后 `take_w2(sa.arr[0])` | 允 | E0507 | **FN** |
+| **闭包外**同写法（`take_wn(sa.arr[0].inner)`/条件/format/tuple/`la[0]`/`O2(sa.arr[0])`/赋值） | **拒** | E0508/E0507 | ✅ 正确拒 |
+| 闭包内 `let h: Wn = sa.arr[0].inner`、`let x: W2 = sa.arr[0]`（绑定） | 拒 | E0507 | ✅ |
+| 闭包内 `vec_push(vv,sa.arr[0])`/`vec_push(vv,*r)` | 拒 | E0507 | ✅ |
+| 闭包内 `take_w2(*r)`/`O2(*r)`/`(*r,1i64)` | 拒 | E0507 | ✅ |
+| 闭包内 `o2.w = sa.arr[0]` | 拒 | E0507 | ✅ |
+| 闭包内 `take_wn(sa.w.inner)`（字段来源；未移出 w） | 允 | 允 | ✅ 正确允（partial move） |
+| 闭包内 `return sa.arr[0]` | 拒（E-BORROW-ESCAPE） | E0507 | ✅ 拒（诊断不同，方向正确） |
+
+- **风险**：`take_wn(sa.arr[0].inner)` 复制含 `&mut` 的 `Wn` 出数组元素、源仍可用→两个独占别名；`take_w2(sa.arr[0])` 复制 `W2` 同理；`O2`/tuple 同上。
+- **历史**：`cl_elem_arg_wn`/`cl_elem_arg_w2` 在 **R24、R25、R26、R27、R28、R29、R30、R31、R32 构建均为 0**（预存；非 R31/R32 引入；R21 ① 元素来源检查在闭包体未生效）。
+- **根因假设（供 R35/R36 修复参考）**：闭包体 env 经 `cap`/内部 temp 访问，`cap.arr[0]` 的 Index 被拆为 temp 复制（`_t = copy cap.arr`；`_u = copy _t[0]`），调用实参源变成字段链 `_u.inner`/聚合字面量，R21 ① 的 Index/Deref 来源判定未命中；`vec_push`/绑定/赋值另有规则覆盖故仍拒；`*r` 经 Deref 规则命中故拒。
+- **必修（D320）**：R34–R36 内修（建议在闭包体对元素来源/聚合字面量中的元素来源统一按 R21 ① 处理；回归 R31/R32 闭包 FP）；修复后我复测上述 10+ 例并补 Rust 对照；IR-83 保持 OPEN（同族；不新开 IR）。
+
+### 9.2 复杂/循环重初始化（C12；→FP 冻结候选/ R41+）
+
+- `loop { if c>0 { break } sa.arr[0]=sa.w; sa.w=W2(...); c=1 }` 后 `sa.w` 使用：Man **拒** / Rust 允 → **FP（保守）**；`while c==0 { sa.arr[0]=sa.w; sa.w=W2(...); c=1 }` 后使用同 → **FP**。
+- `loop { if c>0 break; sa.arr[0]=sa.w; c=1 }` 后使用：Man 拒 / Rust E0382 → ✅；`while c==0 { sa.arr[0]=sa.w; c=1 }` 后使用：拒/E0382 ✅；`if c==0 { reinit } else { move }` 后使用：拒/E0382 ✅。
+- → 归 C12 **FP-frozen（循环内重初始化不消除 moved）**；不写成已验证。
+
+### 9.3 多 cap 闭包 + 不相交移出（A13/A14 族；→FP）
+
+- `let f=|| -> i64 { return sa.arr[0].inner.r.a + w2.inner.r.a }; let g: W2 = sa.w; f()`：Man **拒** / Rust 允（闭包捕获 `sa.arr`、`w2.inner`；移 `sa.w` 不相交）→ **FP**（多 cap/多根时未按路径放行；单 cap 已放行 R32）。
+- `let g: W2 = w2; f()`（移被捕获根）：Man 拒 / Rust E0505 ✅。
+- `f=|| read_sa(sa)`（整根传入函数）：Man 拒 / Rust E0382 ✅；`f=|| take_i64(sa.arr[0].inner.r.a)` 允/Rust 允 ✅；嵌套闭包 `f=|| { let g=|| sa.arr[0]...; g() }`：Man 拒 / Rust 允 → FP（已知）。
+- → 归 A13/A14/A17 **FP-frozen**（多 cap/嵌套/间接；低价值）。
+
+### 9.4 `&mut` 字段移出评估（A16/D10；FP-frozen，有替代写法）
+
+- `let g: &mut Pair = sa.w.r`：Man 拒 / Rust 允 → FP；`let g: &mut Pair = sa.w.inner.r`：Man 拒 / Rust 允 → FP（既有规则）。
+- **替代写法（Rust/Man 均允）**：`let g: &mut Pair = &mut *sa.w.r`（Man 0/Rust 0）；`sa.w.r.bump(1i64)`（Man 0/Rust 0）；`let g: &mut Pair = &mut *sa.w.inner.r`（Man 0/Rust 0）。
+- → 建议 **冻结**（直接 `&mut` 字段移出到局部；用户可用 `&mut *` 显式重借或方法调用；低影响；不写成已验证）；若 Lead 认为高价值可列 R41+ 修复。
+- 注：`let g: &mut Pair = sa.w.inner.r`（复制 `&mut` 出嵌套字段）Man 拒/Rust 允；`copy_mutref_reject`（R29/R30）同类；归此 FP。
+
+### 9.5 VecExtend/VecGet 残余（B族）
+
+- `vec_get` on `Vec<[W2;2]>`（数组聚合元素）：Man **拒** / Rust E0507 → ✅（B16 扩展；R32 实测）；`Vec<Vec<..>>` 已核（B16/B17）；`Vec<i64>`/`Vec<&mut i64>`/`vec_remove`/`vec_pop` 已核。
+- `vec_extend(v1, v2)` 值传递、`vec_extend` Vec<i64> 元素：FP-frozen（B6/B7）；`vec_extend` Vec<W2> 元素：E0599 对齐（B8）；聚合切片/标量已核（B4/B5）。
+- `vec_prefix` 无新 FN；`HashMap` N/A（R33）。
+
+### 9.6 Rvalue 变体（条件/二元/一元/返回/格式/聚合/赋值）
+
+- 条件/二元/while 条件/一元中的字段移动后源再用：`if take_wn(sa.w.inner) > 0`、`take_wn(sa.w.inner)+1`、`while take_wn(sa.w.inner)>0`、`0-take_wn(sa.w.inner)` → Man **拒** / Rust E0382 ✅（R32 实测）。
+- `return take_wn(sa.w.inner)`（返回标量）：Man 允 / Rust 允 ✅；移动后兄弟字段读：Man 允 / Rust 允 ✅。
+- 闭包体内元素来源→**FN（§9.1）**；闭包外条件/format/tuple/赋值均拒 ✅。
+- 剩余未覆盖 Rvalue（Format/VecGet/VecSet 等残余）→ **冻结/未验证（不写成已验证）**；未发现新 FN（除 §9.1）。
+
+### 9.7 结论/下一步
+
+- **FN=1 族（§9.1 闭包体元素来源；IR-83 同族；预存 ≥R24–R32；必修）**；矩阵原“FN 无已确认”已更正；主线矩阵“FN 0”需同步更正（已报 Lead D324 后）。
+- **FP 新增/确认（冻结候选）**：多 cap 闭包移出不相交（§9.3）；循环内重初始化（§9.2）；直接移出 `&mut` 字段（§9.4，有 `&mut *`/方法替代）；既有 A13/A14/A15/A17/A18/B6/B7/B13/B14/C12。
+- **R34 现状**：R34 WIP 仅 `crates/lanc/tests/borrow_soundness.rs` 改动（15:35 观察；未见 `check.rs`）；R34 报告未出；**R34–R36 内修 §9.1 为 D320 FN 必修**；R35/R36 复核；P36b 波次复核待 R36 收口 + 门/CI（CI 仍账单阻塞 D321）；R32/P36a 仍待 CI；不伪造 clean/不自行关 IR。
+- **证据/复现**：`ir-p36b-closure-fn*`（Man）、`ir-p36b-closure-fn*-rust`（Rust）；`ir-p36b-mustverify`；R24–R32 构建对比；`cl_elem_arg_wn.man`/`cl_elem_arg_w2.man` 在 R24–R32 全 0。

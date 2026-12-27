@@ -1170,3 +1170,8 @@
 ### P36 矩阵 2A / R33（HashMap B18/B19=N/A；R33 无运行时；R34 WIP；R32 未 clean/P36a 阻塞；v56）
 - **R33 复核**：`b9-r33-p36-rust-diff-matrix-hashmap-na-2026-12-27.md`（无运行时改动；主线矩阵 69 行：CLOSED 53/FP 9/FP+UNVERIFIED 1/FP-STRUCT 1/N/A 2/UNVERIFIED 1/GAP-03 2）；我独立复跑 `H33_*`（R32 构建）：`HashMap<i64,i64>` 允；`HashMap<i64,W2>`/`<i64,Wn>` → **E-UNSUPPORTED**（HashMap 第一刀仅 `i64,i64`）→ **B18/B19=N/A（非 FN；非已验证；未来 HashMap 聚合值 GAP；R26 防御性）**；剩余必修：VecExtend/VecGet 残余、部分 Rvalue、复杂/循环重初始化、闭包 indirect/多 cap、`&mut` 字段移出评估；GAP return-ref；冻结 FP 按 D322。
 - **状态**：v56 83/OPEN 8（P0 4；P2 4；closed 67；P0 45/41）；B9 33/40；R31 clean（D322）；**R32 未 clean（CI 账单 D321）；P36a 阻塞；R33 未 clean（P36b 波次）；R34 WIP**；verify R32 进行中；不跳 CI/不伪造通过；不预判 v57；无发布/P0/L2；task-110 in_progress。
+### P36 矩阵 2B（**新确认 FN：闭包体元素来源**〔IR-83 同族；预存 ≥R24–R32；必修 R34–R36〕；FP-frozen 循环重初始化/多 cap/`&mut` 字段直移；R34 WIP；R32 未 clean；v56）
+- **FN（新确认；IR-83 同族；非新 P0 族/新 IR；必修）**：闭包体内元素来源按值复制/移出未拒——`take_wn(sa.arr[0].inner)`、`take_w2(sa.arr[0])`、`O2(sa.arr[0])`、`(sa.arr[0].inner,1)`、format/条件/本地数组 `la[0]`/嵌套闭包/`arr[0]` 覆写后：**Man 允 / Rust E0507/E0508**；闭包外同写法正确拒；闭包内绑定/vec_push/`*r`/赋值正确拒；R24–R32 构建均 0（预存）；根因疑似闭包体 Index 拆 temp + R21 ① 未覆盖；**D320 FN 必修→R34–R36**；矩阵“FN 无已确认”已更正；主线矩阵“FN 0”需同步更正。
+- **FP-frozen 新增**：循环内重初始化（loop/while reinit 后使用 Man 拒/Rust 允）；多 cap 闭包不相交移出（Man 拒/Rust 允）；直接移出 `&mut` 字段（替代 `&mut *`/方法允）；嵌套闭包。
+- **对齐**：`vec_get` on `Vec<[W2;2]>` 拒/E0507；条件/二元/while/一元字段移出后复用拒/E0382；`return take_wn(sa.w.inner)` 允。
+- **状态**：v56 83/OPEN 8（P0 4；P2 4；closed 67；P0 45/41）；B9 33/40；R31 clean；R32 未 clean/P36a 阻塞（CI 账单）；R33 收口；**R34 WIP（仅 borrow_soundness.rs；15:35）**；R34–R36 修 FN；P36b 复核待 R36；不预判 v57；无发布/P0/L2；task-110 in_progress。

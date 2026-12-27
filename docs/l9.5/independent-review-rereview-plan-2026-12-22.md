@@ -769,3 +769,5 @@
 - Rust 差分矩阵已交（P36b 前置）；P36a 待 R32 CI 恢复+verify R31/R32；R33 未起；P36b R33–R36、P36c R37–R40；IR-83 OPEN；v56 不变；不预判 v57；无发布/P0/L2；task-110 in_progress。
 ### P36 矩阵 2A / R33：B18/B19 N/A；P36b=R33–R36（R34 WIP）；P36a 待 R32 CI/verify；v56
 - 矩阵 2A 已交；R33 无运行时；R34 WIP；P36b 波次；P36a 待 R32 CI+verify；不跳 CI；v56 不变；不预判 v57；无发布/P0/L2；task-110 in_progress。
+### P36 矩阵 2B：FN 确认（闭包体元素来源；必修 R34–R36）；P36b=R33–R36（R34 WIP）；P36a 待 R32 CI；v56
+- 新确认 FN（IR-83 同族；预存 R24–R32；必修）→ R34–R36 修；R34 WIP 仅 borrow_soundness.rs；P36b 复核待 R36；P36a 待 R32 CI/verify；不伪造/不关 IR；v56 不变；不预判 v57；无发布/P0/L2；task-110 in_progress。
