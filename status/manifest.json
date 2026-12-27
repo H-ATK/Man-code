@@ -1,6 +1,6 @@
 {
   "stage": "**B13 40/40 完成/自停（2026-12-27；新批）**：R1–R36 产品/修复/测试（A65–A68 FIXED；C12 CLOSED；批 15–40；tests 1963；miscompile 56/56；矩阵 129 行）；R37–R39 收尾审计（docs-only）；**R40 终稿/自停（`b13-final-2026-12-27.md`）**；borrow 179；探针 b13r1–b13r31；**B9 40/40、clean 36/40（D355）**；B12 停 1/40、B11 停 6/40、B10 停 28/40 保留；**CI：29 轮 4/4（R1–R33；R9 att2=P-18）；R34/R36 in_progress；R35 att1 Windows infra failure（QEMU 未安装；tests skipped；rerun 403 待 Lead）**；**B13 0 clean（锁全期 busy；全量门未跑；不宣称 clean）**；IR-83 OPEN；GL-04a/GL-04c 🟡；GL-07 CLOSED（F1）；Gate-L NOT_PASSED；1.0 未完成；不发布/P0 不 waiver/L2；不预判 v57；**自停**；未完成/交接见终稿 §4/§6；⚠AGENTS 22,997B>14KB/HANDOFF 73KB>8KB 待 Lead。",
-  "updated_at": "2026-12-28T00:06:57+08:00",
+  "updated_at": "2026-12-28T06:10:00+08:00",
   "tests": 1963,
   "commit": "B13-R40（终稿/自停 docs-only [skip ci]；见 git log）",
   "release_status": "NO_RELEASED_VERSION；Gate-L NOT_PASSED；1.0 未完成；发布仅用户决定",
@@ -51,7 +51,7 @@
     "dap_triage": "task-148 COMPLETED/accepted: 537e62f0",
     "batch_verify": "task-149 COMPLETED/accepted: 91022da7",
     "independent_continue": "task-150 COMPLETED/accepted: c7bdeca7",
-    "records_align": "task-151 PARTIAL done by B13-R7; remaining final regen (Lead)",
+    "records_align": "task-151 COMPLETED (B13 final/evidence aligned per task-163 final: 129/1967/6/1961/1963)",
     "gl04c_spec_v2": "task-152 COMPLETED/accepted: eefb0cbb (spec v2)",
     "verify_night_gl0110": "task-154 COMPLETED/accepted: 93519bdf (Ubuntu deb 32/0/2; Fedora strict air-gap 62/0/3; Rocky 9.9 52/10/3 GLIBC_2.38 gap; matrix delta; no clean/Gate-L)",
     "dap_hardening": "task-153 DONE by B13-R10 (test-only; 3 local PASS)",
@@ -64,8 +64,10 @@
     "glibc_boundary_docs": "COMPLETED/accepted（详见 B13 台账/19）",
     "b13_ci_followup": "task-161 COMPLETED/accepted: 2c10270f (R18/R19/R21/R22 CI att1 success; R23-R26 in_progress; R21 6/6 and R22 6/6 probes = 12/12; R9 att1 P-18 candidate retained; no full gate/no clean; non-B9)",
     "glibc_docs_correction": "task-162 COMPLETED/accepted: d7a7d1f1 (3 docs-only; GL-01 matrix/README/18 corrected per readelf D402: lanc musl static-pie no glibc; full toolchain >=2.38; Rocky9 lanc/install/rpm run but full toolchain unsupported/overall fail; Rocky10 current untested; old lanc>=2.39 historic; D398 pending user; contract-bi 0/0/2; [skip ci])",
-    "b13_batch_verify_3": "task-163 in_progress (stage 1 accepted 3b779f1b: R23-R27 probes 30/30; CI R23-R25 att1 success; R26-R29 in_progress; R30 done; R28-R40 final batch after 40/40; no full gate/no clean)",
-    "b13_independent_audit_3": "task-164 COMPLETED/accepted: 1a2504f2 (B13 R21-R27 consistent; R27 rebuild 42/42; no new FN/P0/IR; 0 overclaim; R23-R27 CI in_progress; close-out risks O1-O8; no clean)"
+    "b13_batch_verify_3": "task-163 COMPLETED/accepted: a42244a1 (final batch: R28-R36 54/54 + prior 30/30 = 84/84; R37-R40 docs-only self-audit/final; CI R28-R33 success; R34/R36 in_progress; R35 att1 Windows infra failure retained; B13 clean 0/40; no clean claim)",
+    "b13_independent_audit_3": "task-164 COMPLETED/accepted: 1a2504f2 (B13 R21-R27 consistent; R27 rebuild 42/42; no new FN/P0/IR; 0 overclaim; R23-R27 CI in_progress; close-out risks O1-O8; no clean)",
+    "b13_final_independent": "task-165 in_progress (independent, read-only): final B13 40/40 audit (R28-R40/counts/CI/R35 infra/0 clean/self-audit boundary/overclaim)",
+    "b13_final_gate": "task-166 in_progress (verify): R35 public free failed-job rerun once; R34/R36 CI backfill; final-head 5697b1ba scripts/check.cmd once as final gate only (not retroactive clean; B13 clean 0/40); stale lock reclaimed by Lead"
   },
   "b7": {
     "rounds_done": 29,
@@ -302,11 +304,8 @@
   "gl07": "CLOSED (Lead D385; task-142 02e10a7c record landed) F1-limited: BI generation (03 §5->18 §7 BI-INDEX+JSON) + attrs/CLI/diagnostics/keywords read-only + CI; evidence R-03/R-04/A57 verified; fresh 0/0/5; BI 0/0/2; VerifyDrift 0; post-R-04 CI 52104731344 4/4; residual external audit pending/9 planned/83 source-only/BI only/VerifyDrift not CI/A57 bounded/IR-83 OPEN; GL-05/06 remain 0/2 (1/3); Gate-L NOT_PASSED; 1.0 not complete",
   "billing_incident": "2026-12-27 用户报 $300+；Man-code 12 月 2,500 runs（抽样 800：678 success/均 13.6m；4 jobs）；他仓 0；token 无 billing；疑私仓期高频 docs/state 触发全量 CI 超额；Lead 责任；详见 docs/l9.5/github-actions-usage-incident-2026-12-27.md；金额以用户 Billing 为准",
   "ci_governance": "pending user: cancel queued docs/state-only CI; paths-ignore for status/AGENTS/HANDOFF/19/docs/l9.5; batch commits; monitor minutes/queue; no private CI without limit; public free",
-  "d363": "GitHub Actions billing incident: user reports $300+; verified Man-code Dec total 2500 runs; sample 800: 678 success/108 failure/14 other; avg 13.6m; 4 jobs; other 10 private repos 0 runs; token lacks billing; likely Actions overage from frequent docs/state-triggered full CI; Lead responsibility; doc github-actions-usage-incident + Support draft; recommend spending limit $0/check invoices/support; pending user for cancel queued docs CI + paths-ignore; task-121 dac18edb accepted; B10 2/40; IR-83 OPEN; no release/P0 waiver/L2",
-  "d355_summary": "B9 40/40 收口；clean 36/40（D355）；P36a/P36c clean、P36b/P36 不 clean；清点见 B9 台账/19",
   "cost_governance": "D365: docs/state-only commits use [skip ci] or batch; code/fix commits always full CI; B10 single push per round; public repo standard runners free; cancel queued docs CI/paths-ignore still pending user; historical billing user/Support",
   "billing_screenshot": "Usage page: Dec total usage curve ~$330; rows 12/12-12/14 total $1.73/$1.27/$1.36 but billed amount $0.00; need user check 账单金额/invoices/payment history; if invoice $300+ -> Support adjustment; if billed low -> do not pay yet; no Lead billing access",
-  "d366": "mm.pdf usage report: 51 rows, gross $318.794618, discount $318.794618, net $0.00; payment history empty/no payment method/no subscription -> user does NOT owe $300; no payment/binding; gross is usage not debt; Actions blocked by no payment/spending limit; public repo free; cost discipline; B10 7/40; B3 wait; IR-83 OPEN; no release/P0 waiver",
   "cost_approval_rule": {
     "decision": "D367 (user 2026-12-27 18:41)",
     "rule": "Any potentially billable action requires advance notice to user + explicit approval: private repo Actions/paid runners/Windows 2x/larger runners, private storage/LFS/Packages, Codespaces, Copilot/AI credits, cloud VM/API, third-party paid services, purchases/subscriptions/upgrades, adding payment methods/cards/top-ups",
@@ -315,7 +314,6 @@
     "current": "no payment method; 5 budgets $0 and usage blocked; included usage $319.75 >= metered $319.63; Next payment due = -; no debt; no payment/binding; other private repos 0 runs",
     "enforcement": "Lead/mainline/verify/independent/docs/repair; violation = process redline"
   },
-  "d367": "User instruction: warn before any potentially billable action; GitHub private Actions billing was unknown to user; Lead responsibility; new cost pre-approval rule (advance notice+explicit approval; free quota/estimate/cap/alternatives; default public/local/no payment/$0 budgets; private Actions fee rule explained); current no debt/no payment/no binding; docs incident §8; AGENTS/HANDOFF/19",
   "d296_310_summary": "D296–D310 历史摘要见 19",
   "gl05_06_07": {
     "status": "1/3 CLOSED (GL-07 only); GL-05/06 open 0/2",
@@ -341,14 +339,19 @@
   },
   "b13": {
     "rounds_done": 40,
-    "rounds_committed": 40,
     "rounds_total": 40,
     "current_round": 40,
-    "state": "B13 40/40 完成/自停（R40 终稿；29 轮 4/4；R34/R36 in_progress；R35 att1 Windows infra failure（QEMU 未安装；tests skipped；rerun 403 待 Lead）；B13 0 clean；全量门未跑）",
-    "goal_id": "goal-822e53f0-6505-4d69-8b26-fbc6a62b790b",
-    "ci_backfill": "29 个 B13 轮 4/4（R1–R33；R9 att2）；R34/R36 in_progress；R35 att1 failure（Windows QEMU 未安装；tests skipped；linux-full in_progress；rerun 403 待 Lead）；docs-only skip R3/R7/R11/R20/R37/R38/R39/R40；详见台账",
-    "finished": true,
-    "final_report": "docs/l9.5/b13-final-2026-12-27.md"
+    "final_commit": "5697b1ba",
+    "state": "B13 40/40 COMPLETED/self-stopped; final report b13-final-2026-12-27.md; non-B9; B10 28/B11 6/B12 1 stopped; B9 clean 36/40 unchanged; tests 1932->1963; miscompile 25->56; 31 probe dirs; matrix 129; borrow 179; R-12 11/11; A65-A68 FIXED; C12 CLOSED/UNVERIFIED 0; B13 clean 0/40 (no full gate/lock busy); R34/R36 CI in_progress; R35 att1 Windows infra failure (QEMU choco 404; tests skipped; non-code) retained; R37-R40 docs-only self-audit/final not verify; B14 not started",
+    "clean": "0/40",
+    "ci": "R1-R33 success (R9 att2; att1 P-18 candidate retained); R34 52133601110/R36 52134385792 in_progress; R35 52133979373 att1 Windows infra failure retained; R37-R40 docs-only skip",
+    "counts": {
+      "tests": 1963,
+      "miscompile": 56,
+      "probes": 31,
+      "matrix": 129,
+      "borrow": 179
+    }
   },
   "overnight": {
     "mode": "user sleep acceleration window (2026-12-27 21:53 → wake)",
@@ -374,11 +377,5 @@
   "a67": "GAP-03 match object Never -> Unreachable (B13 R8 ff669477); Lead D395; non-new IR/P0; FIXED; verify pending; no safety claim",
   "a68": "GAP-03 drop(dive()) Never arg -> evaluate only, no Drop (B13 R9 5cb876a2); Lead D396; non-new IR/P0; FIXED; verify pending; no safety claim",
   "gl01_glibc": "D402 readelf: lanc = musl static-pie, no NEEDED/PT_INTERP/GLIBC -> no glibc dynamic dependency; do NOT claim lanc >=2.38/2.39. Full bundled toolchain minimum glibc >=2.38 (libstdc++.so.6 needs 2.38+2.36; libgcc_s.so.1 needs 2.35; clang/ld.lld/llvm-as directly <=2.34). Rocky 9.9: lanc/install/rpm run; full toolchain (doctor/--run) unsupported; overall fail. Rocky 10 current bundle untested (old F-04 Rocky10.3 33/0/1 old-time evidence kept). Old IR-30/README lanc>=2.39 historical/corrected. D398 interim pending user confirmation; not close GL-01/GL-10/Gate-L; no release",
-  "d400": "task-156 4a3288b0 accepted (A59 isolated R24 repro/R25 fixed; A67 6/6; A68 7/7; R-12 11/11; R8 CI success; R9 att2 success att1 P-18 retained; v2 baseline R9 verified); B13 22/40; task-159/160 in progress; no clean; no paid; no release",
-  "d401": "task-159 26b895d8 accepted (B13 R9-R20 source diff empty; 28/28 probes; R-12 11/11; C12 CLOSED/UNVERIFIED 0; matrix 129; CI 8 rounds success, R18/R19 in_progress; R9 att1 P-18 retained; no clean); task-161 verify CI follow-up; B13 22/40 R23 running; task-160 independent in_progress; no paid; no release",
-  "d402": "task-160 193cbc77 accepted; readelf: lanc musl static-pie no glibc; full toolchain >=2.38; Rocky9 lanc/install/rpm run but full toolchain unsupported/overall fail; old lanc>=2.39 historic; Rocky10 current untested vs old F-04; task-162 docs correction; R9 P-18 candidate only; B13 22/40 R23 running; R19 CI in_progress; task-161 verify in progress; no paid; no clean; no release",
-  "d403": "task-162 d7a7d1f1 accepted (GL-01 matrix/README/18 corrected per readelf: lanc musl static-pie no glibc; full toolchain >=2.38; Rocky9 lanc/install/rpm run but full toolchain unsupported/overall fail; Rocky10 current untested vs old F-04; old lanc>=2.39 historic; D398 pending user; contract-bi 0/0/2); B13 23/40 R24 running; task-161 verify in progress; no paid; no clean; no release",
-  "d404": "task-161 2c10270f accepted (R18/R19/R21/R22 CI att1 success; R23-R26 in_progress; R21/R22 12/12 probes; R9 P-18 candidate retained); B13 27/40 R27 batch31 (47/47; 1954; matrix 129); R28 running; task-163/164 new; no paid; no clean; no release",
-  "d405": "task-164 1a2504f2 accepted (B13 R21-R27 consistent; R27 rebuild 42/42; no new FN/P0/IR; 0 overclaim; R23-R27 CI in_progress; close-out risks O1-O8); B13 28/40 R28 batch 32 (48/48; 1955; matrix 129); R29 running; task-163 verify in progress; no paid; no clean; no release",
-  "d406": "task-163 stage 1 3b779f1b accepted (R23-R27 30/30 probes; CI R23-R25 att1 success; R26-R29 in_progress; R30 done; R28-R40 final batch after 40/40); B13 30/40 R30 batch 34 (50/50; 1957; matrix 129); R31 running; no paid; no clean; no release"
+  "d407": "B13 40/40 COMPLETED/self-stopped at 5697b1ba; task-163 final a42244a1 accepted (R28-R36 54/54 = 84/84; CI R28-R33 success; R34/R36 in_progress; R35 att1 infra failure; B13 clean 0/40); Lead: final-head gate task-166 only, R35 free rerun once, B14 not started; task-165 independent final audit; stale lock reclaimed; trim AGENTS/HANDOFF/manifest; no paid; no clean claim; no release"
 }
