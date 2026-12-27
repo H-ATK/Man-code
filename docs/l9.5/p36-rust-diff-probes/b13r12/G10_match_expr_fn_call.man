@@ -1,0 +1,20 @@
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+struct S {
+    a: i64,
+    b: i64
+}
+fn mk(n: i64) String {
+    if n == 0i64 { return string_from("aa") }
+    return string_from("bbbb")
+}
+fn main() i64 {
+    let n: i64 = 1i64
+    let s: String = match n {
+        0i64 => mk(0i64),
+        _ => mk(2i64)
+    }
+    return string_len(s) as i64
+}

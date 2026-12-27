@@ -2043,3 +2043,39 @@ fn b13_r12_owned_enum_match_opt_levels() {
         cases.len()
     );
 }
+
+// ---------------------------------------------------------------- B13-R16（GAP-25/GL-11j 批 21）：`match` 表达式（值位置）——String/调用实参/元组/结构体/fn 调用臂/嵌套 match 4 O 级
+/// B13-R16（P91/B13 第十六轮；**GAP-25/GL-11j 编译器正确性——错编译检测体系化（批 21；match 表达式值位置 4 O 级）**）：
+/// `if` 非表达式（E-PARSE-EXPR；记录）；`match` 臂为块 `{ … }` 亦不支持表达式位置（E-PARSE-EXPR；记录）；本轮覆盖值位置的
+/// match 表达式（4 O 级、stderr 空；归档 b13r12）：
+/// G3 `let s: String = match n { 0=>string_from("aa"), _=>string_from("bbbb") }`；f(0)*10+f(1)→**24**；
+/// G7 `string_len(match n { .. })`→**2**；G8 `let t: (i64,i64) = match n { 0=>(1,2), _=>(3,4) }`→t.0*10+t.1→**34**；
+/// G9 `let s: S = match n { 0=>S(5,6), _=>S(7,8) }`→s.a*10+s.b→**56**；G10 臂为 fn 调用 `mk(..)`（String）→**4**；
+/// G11 嵌套 `match a { 0 => match b { .. } }`→**2**。
+///
+/// 不写成已验证/通用安全；不新开 IR/P0 族；IR-83 保持 OPEN；B13 非 B12/B11/B10/B9；不预判 v57。
+#[test]
+fn b13_r13_match_expr_opt_levels() {
+    let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../../docs/l9.5/p36-rust-diff-probes");
+    let cases: &[(&str, i32)] = &[
+        ("b13r12/G3_match_expr_string.man", 24),
+        ("b13r12/G7_match_expr_in_call_arg.man", 2),
+        ("b13r12/G8_match_expr_tuple.man", 34),
+        ("b13r12/G9_match_expr_struct.man", 56),
+        ("b13r12/G10_match_expr_fn_call.man", 4),
+        ("b13r12/G11_match_expr_nested.man", 2),
+    ];
+    for (rel, want) in cases {
+        let path = root.join(rel);
+        assert!(path.is_file(), "归档探针缺失：{}", path.display());
+        for opt in ["-O0", "-O2", "-O3", "-Os"] {
+            assert_eq!(
+                run_exit(&path, opt),
+                Some(*want),
+                "{rel} {opt}：match 表达式运行值应恒为 {want}"
+            );
+        }
+    }
+    println!("B13_BATCH21_MATCH_EXPR cases={} opt_levels=4", cases.len());
+}
