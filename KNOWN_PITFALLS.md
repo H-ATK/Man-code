@@ -159,6 +159,14 @@
 - **回归**：`crates/lanc/tests/const_array_len.rs`（17 负例）、`crates/lanc/tests/const_len_expr.rs`（表达式正例 + 22 负例）、`l-types` 单测、`const_eval_ops.rs`/`const_eval_float_cast.rs`（共享语义）、`grammar_contract`（G-S-27..30）。
 - **证据**：`docs/l9.5/gl-11a-const-array-len-2026-12-19.md`、`docs/l9.5/gl-11a-const-len-expr-2026-12-19.md`、21 §253/§254。
 
+## P-331（B13-R4，GAP-25/GL-11j 批 17：Box 根上的字段链 drop 4 形状×4 O 级 + 1 拒；miscompile 28/28；矩阵 125 行不变）
+- **新测试** `miscompile_probes::b13_r3_boxroot_chain_drop_opt_levels`（归档 b13r3；`p: Box<P>`，P{b: Box<Q>, k}）：G1 `drop(p.b); p.k`→**2**；G2 `drop(p.b.s); p.k + 1`→**3**；G3 `drop(*p.b); p.k`→**2**；G4 `drop(p)`→**5**（4 允许×4 O 级、stderr 空）；**拒**：G5 `drop(p.b); p.b.n` → E-USE-AFTER-MOVE（E0382 同）。
+- **计数**：`miscompile_probes` 27→**28/28**；总测试 1934→**1935**；borrow 179 不变；R-12 11/11（sha `F06F183293A64A27`）；示例 19 正确；clippy 0；evidence OK（129/1939/6/1933/1935）。
+- **矩阵**：125 行不变（CLOSED 91 / FIXED 23 / FP 2 / FP-STRUCT 1 / N/A 2 / UNVERIFIED 1 / GAP-03 2 / FN-DIFF 3）；`summary.r79`；探针 `b13r3/`。
+- **CI 回填**：R1–R19、R21 4/4；R20 docs-only [skip ci]；R22–R27 4/4 success；**R28 4/4；B11-R1/R2/R3 4/4；B11-R4 `b580d0c9`、B11-R5 `7603e24f`、B11-R6 `24824720` 4/4 success**；B12-R1 `2e43089e`、B13-R1 `34efe10e`、B13-R2 `8653e167` in_progress；B13-R3 docs-only skip；B13-R4 待；`241cd7dd`（非主线）failure 如实；全量门未跑（锁 busy）。
+- **状态**：**B12 停 1/40、B11 停 6/40、B10 停 28/40（保留、不混入）**；**B13 4/40**；非 B9；B9 clean 36/40（D355）不变；IR-83 [P0] OPEN；GL-04c 🟡 未完成（不关闭）；GL-07 CLOSED（F1 限定；Gate-L 仍 NOT_PASSED）；无发布；P0 不 waiver；L2；1.0 未完成；不预判 v57。
+- **位置/证据**：`crates/lanc/tests/miscompile_probes.rs`；`docs/l9.5/b13-r4-boxroot-chain-drop-2026-12-27.md`、`p36-rust-diff-probes/b13r3/`、B13 台账、P-331、21 §566。
+
 ## P-330（B13-R3，GL-04c 语言层评估；docs/research only；不关闭 GL-04c；矩阵 125 行不变；tests 1934 不变）
 - **报告**：`docs/l9.5/gl-04c-language-layer-assessment-2026-12-27.md`（已落/未落/可行性分级/证据索引）。
 - **已落（证据）**：原子/内存序校验（`atomics.rs` 6 测试）；ISR-1..9 + `E-ISR-INDIRECT`/`E-ISR-EXTERN`（`checks.rs`、`isr_async.rs` 3、`isr_shared.rs` 1）；`CriticalSection` 令牌/RAII/`E-CS-EFFECT`（`checks.rs` 27 断言、`shared.rs` 1）；`Shared<T>` 令牌门控含纯数据枚举（`shared_enum.rs` 3）；`Send`/`Sync` 类型级推导（`l-types/tests/send_sync.rs` 10、`matrix.rs`）+ 不可变 static `E-STATIC-NOT-SYNC`（`l-hir/src/resolve.rs`）。

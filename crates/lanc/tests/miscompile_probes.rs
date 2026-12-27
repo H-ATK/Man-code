@@ -1574,3 +1574,49 @@ fn b13_r2_drop_field_opt_levels() {
     }
     println!("B13_BATCH16_DROP_FIELD cases={} opt_levels=4", cases.len());
 }
+
+// ---------------------------------------------------------------- B13-R4（GAP-25/GL-11j 批 17）：Box 根上的字段链 drop（drop(p.b) / drop(p.b.s) / drop(*p.b) / drop(p) on Box<P>）4 O 级
+/// B13-R4（P78/B13 第四轮；**GAP-25/GL-11j 编译器正确性——错编译检测体系化（批 17；Box 根字段链 drop 4 O 级）**）：
+/// `p: Box<P>`（P{b: Box<Q>, k}）上的字段链显式 drop 在 `-O0/-O2/-O3/-Os` 的运行值（归档 b13r3）：
+/// - **允**：G1 `drop(p.b); p.k`→**2**；G2 `drop(p.b.s); p.k + 1`→**3**；G3 `drop(*p.b); p.k`→**2**；G4 `drop(p)`→**5**。
+/// - **拒**：G5 `drop(p.b); p.b.n` → E-USE-AFTER-MOVE（Rust E0382 同）。
+///
+/// 不写成已验证/通用安全；不新开 IR/P0 族；IR-83 保持 OPEN；B13 非 B12/B11/B10/B9；不预判 v57。
+#[test]
+fn b13_r3_boxroot_chain_drop_opt_levels() {
+    let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../../docs/l9.5/p36-rust-diff-probes");
+    let cases: &[(&str, i32)] = &[
+        ("b13r3/G1_drop_boxroot_field.man", 2),
+        ("b13r3/G2_drop_boxroot_boxfield.man", 3),
+        ("b13r3/G3_drop_deref_boxroot_boxfield.man", 2),
+        ("b13r3/G4_drop_boxroot_whole.man", 5),
+    ];
+    for (rel, want) in cases {
+        let path = root.join(rel);
+        assert!(path.is_file(), "归档探针缺失：{}", path.display());
+        for opt in ["-O0", "-O2", "-O3", "-Os"] {
+            assert_eq!(
+                run_exit(&path, opt),
+                Some(*want),
+                "{rel} {opt}：Box 根字段链 drop 运行值应恒为 {want}"
+            );
+        }
+    }
+    let g5 = root.join("b13r3/G5_use_boxroot_after_field_drop.man");
+    let out = Command::new(lanc())
+        .arg("--check")
+        .arg(&g5)
+        .output()
+        .expect("跑 lanc --check");
+    let err = String::from_utf8_lossy(&out.stderr);
+    assert_eq!(out.status.code(), Some(1), "G5 应 exit 1：{err}");
+    assert!(
+        err.contains("E-USE-AFTER-MOVE"),
+        "G5 应报 E-USE-AFTER-MOVE：{err}"
+    );
+    println!(
+        "B13_BATCH17_BOXROOT_CHAIN cases={} opt_levels=4",
+        cases.len()
+    );
+}
