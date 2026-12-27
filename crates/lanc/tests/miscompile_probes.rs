@@ -2371,3 +2371,40 @@ fn b13_r19_vec_algorithms_opt_levels() {
     }
     println!("B13_BATCH27_VEC_ALGS cases=6 opt_levels=4");
 }
+
+// ---------------------------------------------------------------- B13-R24（GAP-25/GL-11j 批 28）：String 变换 4 O 级——string_replace（&String/字面量/重叠/空 from）、string_reverse、string_eq
+/// B13-R24（P98/B13 第二十四轮；**GAP-25/GL-11j 编译器正确性——错编译检测体系化（批 28；String 变换 4 O 级）**）：
+/// 6 形状×4 O 级、stderr 空（归档 b13r19；记录：`string_reverse` 参数需 `&str`（返回 String）；`string_replace` 接受 `&String` 或 `&str` 字面量；`str_eq(&String, "lit")` 可用）：
+/// R1 `string_replace(&s,"-","+")`（s="a-b-c"）==`"a+b+c"` len→**5**；R2 `string_replace("banana","na","NA")`==`"baNANA"` len→**6**；
+/// R3 `string_reverse("abcde")`==`"edcba"` len→**5**；R4 `string_replace("aaaa","aa","X")`==`"XX"` len→**2**；
+/// R5 `string_eq("xy","xy")` 真→**1**；R6 `string_replace(&s,"","Z")`==`"abc"` len→**3**。
+///
+/// 不写成已验证/通用安全；不新开 IR/P0 族；IR-83 保持 OPEN；B13 非 B12/B11/B10/B9；不预判 v57。
+#[test]
+fn b13_r20_string_transform_opt_levels() {
+    let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../../docs/l9.5/p36-rust-diff-probes");
+    let cases: &[(&str, i32)] = &[
+        ("b13r19/R1_string_replace_from.man", 5),
+        ("b13r19/R2_string_replace_literal.man", 6),
+        ("b13r19/R3_string_reverse.man", 5),
+        ("b13r19/R4_string_replace_overlap.man", 2),
+        ("b13r19/R5_string_eq_strings.man", 1),
+        ("b13r19/R6_string_replace_empty_from.man", 3),
+    ];
+    for (rel, want) in cases {
+        let path = root.join(rel);
+        assert!(path.is_file(), "归档探针缺失：{}", path.display());
+        for opt in ["-O0", "-O2", "-O3", "-Os"] {
+            assert_eq!(
+                run_exit(&path, opt),
+                Some(*want),
+                "{rel} {opt}：String 变换运行值应恒为 {want}"
+            );
+        }
+    }
+    println!(
+        "B13_BATCH28_STRING_TRANSFORM cases={} opt_levels=4",
+        cases.len()
+    );
+}
