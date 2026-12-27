@@ -1,0 +1,27 @@
+{
+  "schema": "man-verify-task-159-b13-r9-r20-batch/v1",
+  "at": "2026-12-27T23:45:00+08:00",
+  "task": "task-159 (verify-release): B13 R9-R20 batch verification (A68/C12/batches 18-24/R20 half audit); independent representative probes; CI status; no full gate -> no clean; B13 non-B9; not safety; no Gate close/signoff; no paid",
+  "snapshot": {"head": "4a3288b0 (verify task-156)", "b13": "22/40 at snapshot (R21/R22 after task-159 scope)", "b10": "28/40 paused", "b11": "6/40 paused", "b12": "1/40 paused", "b9": "clean 36/40 unchanged", "binary": "target/debug/lanc.exe sha aadcc60594f1b8fa (R9 build)", "code_unchanged_r9_to_r20": "git diff --name-only 5cb876a2 7213861a -- crates/ ':!crates/lanc/tests' = empty (tests-only diff 2 files +494/-80); R9 binary valid for R10-R20 code"},
+  "rounds_ci": [
+    {"round": "R9", "commit": "5cb876a2", "ci": "run 52124207761 att2 success; att1 failure P-18 flake preserved"},
+    {"round": "R10", "commit": "a1219a36", "ci": "run 52124543095 success"},
+    {"round": "R11", "commit": "252540f8", "ci": "docs-only"},
+    {"round": "R12", "commit": "f40470cb", "ci": "run 52125105664 success"},
+    {"round": "R13", "commit": "7c38edae", "ci": "run 52125425566 success"},
+    {"round": "R14", "commit": "baaca54b", "ci": "run 52125821254 success"},
+    {"round": "R15", "commit": "884cf2f1", "ci": "run 52126277048 success"},
+    {"round": "R16", "commit": "9eedeb26", "ci": "run 52126629849 success"},
+    {"round": "R17", "commit": "168f1dce", "ci": "run 52127033299 success"},
+    {"round": "R18", "commit": "174e8985", "ci": "run 52127478613 in_progress at snapshot"},
+    {"round": "R19", "commit": "ad4cdc2f", "ci": "run 52127895966 in_progress at snapshot"},
+    {"round": "R20", "commit": "7213861a", "ci": "docs-only half audit (no run)"}
+  ],
+  "ci_summary": "success: R9 att2, R10, R12, R13, R14, R15, R16, R17 (8 rounds); in_progress: R18, R19; docs-only: R11, R20; R9 att1 failure P-18 preserved (not clean); product rounds at task scope = R9,R10,R12-R19 (10); at snapshot 8 success + 2 in_progress; R20 half audit 10 product rounds 4/4 was at R20 time (R14-R19 in_progress then; now R14-R17 success)",
+  "probes": {"binary": "target/debug/lanc.exe sha aadcc60594f1b8fa", "rounds": {"b13r9 (R12? R10 batch18?)": "S1=9,S2=9,S3=6,S4=8", "b13r10": "F1-F7 all rc0", "b13r11": "E2=2,E3=5,E4=1", "b13r12": "G8=34,G9=56,G10=4,G11=2", "b13r13": "H1=50,H2=33,H3=12,H4=5,H5=3,H6=2", "b13r14": "I1=0 (print), I2=10, I3=0 (print), I4=8"}, "total": "28 representative run probes, all match expected (mismatch 0)"},
+  "r12": "11/11 on R9 binary (aadcc60594f1b8fa) — from task-156 rerun",
+  "c12_and_counts": {"c12": "CLOSED (D330 correction alignment; R34 test + B13-R12 sampling; not FP/FN)", "unverified_rows": 0, "matrix": "129 rows: CLOSED 92 / FIXED 27 / FP 3 (2 FP + 1 FP-STRUCT) / OTHER 4 (N/A 2 + GAP-03 2) / FN-DIFF 3", "r20_audit": "docs/l9.5/b13-midpoint-audit-r1-r19-2026-12-27.md — docs-only; self-audit NOT verify; not clean; counts at R20: tests 1947, miscompile 40/40, matrix 129", "current_counts": "manifest tests 1949; evidence-counts totals tests 1953 / cargo_passed 1947 (snapshot after R22; out of task-159 R20 scope)"},
+  "verdict": {"task_159": "PASS (verify, limited): B13 R9-R20 batch — 28/28 representative probes match on R9 binary (code unchanged R9..R20); R-12 11/11; C12 CLOSED/UNVERIFIED 0 consistent; matrix 129/FIXED 27; R20 half-audit is self-audit docs-only (not verify; not clean); CI: 8 success at snapshot + R18/R19 in_progress + R9 att1 P-18 failure preserved; no full gate -> no clean claim; B13 non-B9", "clean": false, "signoff": false},
+  "residuals": ["R18 (52127478613) and R19 (52127895966) CI in_progress at snapshot; not yet success; R20 half-audit docs-only", "R20 half audit is mainline self-audit (docs-only), NOT independent verify; task-159 verify is limited (probes/CI/counts) and no full gate", "Probes on R9 binary; code unchanged R9..R20 (src diff excl tests empty) so valid; not per-round binaries", "miscompile 40/40 and borrow 179 not locally rerun (R20 doc/CI); R-12 11/11; no full gate -> no clean", "Task scope R9-R20; R21/R22 landed after scope and not verified here (B13 22/40 at snapshot; non-B9); not safety; GL-04a/GL-04c incomplete; IR-83 OPEN; Gate-L NOT_PASSED; 1.0 unfinished; no paid"],
+  "evidence": {"docs": ["docs/l9.5/verify-task-159-b13-r9-r20-batch-2026-12-27.md", "docs/l9.5/verify-task-159-b13-r9-r20-batch-2026-12-27.json"], "archive": "Man大文件/task-159-b13-r9-r20-batch-2026-12-27/"}
+}
