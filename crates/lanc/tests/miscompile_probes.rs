@@ -652,3 +652,78 @@ fn b10_ownership_probes_batch4_across_opt_levels() {
     }
     println!("B10_BATCH4_OPT_PROBES cases={n_cases} opt_levels=4");
 }
+
+// ---------------------------------------------------------------- B10-R18（GAP-25/GL-11j 错编译检测体系化·批 5）：B10-R1–R4 早期 FP 修复允许形状 多 O 级运行探针
+/// B10-R18（P58/B10 第十八轮；**GAP-25/GL-11j 编译器正确性——错编译检测体系化（批 5）**）：
+/// 把 B10-R1–R4（FnOnce 路径敏感消费 A40 族 / 只读嵌套闭包两次 A47 / `&mut` 字段隐式重借用 A16-D10 /
+/// 捕获后共享读 A13）的**允许形状**固化运行探针，在 `-O0/-O2/-O3/-Os` 断言运行值一致：
+/// - r1_branch_once：`f=||{let w: W2 = sa.w; w.inner.r.a}`；`if c { r=f() } else { r=f() }` → 21（B10-R1）；
+/// - r2_inner_twice：`f=|| sa.w.inner.r.a; g=|| f()+f(); g()` → 42（B10-R2）；
+/// - r2_nested_chain：`g=|| f(); h=|| g()+g(); h()` → 42（B10-R2）；
+/// - r2_alias_twice：`let x=f; x()+x()` → 42（B10-R2）；
+/// - r3_reborrow_field：`let g: &mut Pair = sa.w.r; g.a=7; g.a` → 7（B10-R3）；
+/// - r3_reborrow_nested：`let g: &mut Pair = sa.w.inner.r; g.a=7; g.a + sa.w.inner.s.a` → 30（B10-R3）；
+/// - r4_shared_read：`f=|| sa.w.inner.r.a; t=sa.w.inner.r.a; f()+t` → 42（B10-R4）；
+/// - r4_sibling_read：`f=|| sa.w.inner.r.a; t=sa.w.inner.s.a; f()+t` → 44（B10-R4）。
+///
+/// 目的：早期 B10 FP 收窄（R1–R4）在全部优化级不引入错值/错移出（退出码归一）。
+/// 不新开 IR/P0 族；IR-83 保持 OPEN；B10 非 B9；不预判 v57。
+#[test]
+fn b10_early_closure_probes_batch5_across_opt_levels() {
+    let head = "#[panic_handler]\nfn on_panic() ! {\n    loop { }\n}\nstruct Pair280 {\n    a: i64,\n    b: i64\n}\nstruct Wn280 {\n    r: &mut Pair280,\n    s: &mut Pair280\n}\nstruct W2280 {\n    inner: Wn280,\n    r: &mut Pair280,\n    s: &mut Pair280\n}\nstruct SA280 {\n    arr: [W2280; 2],\n    w: W2280\n}\nfn main() i64 {\n    let mut p1: Pair280 = Pair280(1i64, 2i64)\n    let mut q1: Pair280 = Pair280(3i64, 4i64)\n    let mut p2: Pair280 = Pair280(5i64, 6i64)\n    let mut q2: Pair280 = Pair280(7i64, 8i64)\n    let mut p3: Pair280 = Pair280(11i64, 12i64)\n    let mut q3: Pair280 = Pair280(13i64, 14i64)\n    let mut p4: Pair280 = Pair280(15i64, 16i64)\n    let mut q4: Pair280 = Pair280(17i64, 18i64)\n    let mut p5: Pair280 = Pair280(21i64, 22i64)\n    let mut q5: Pair280 = Pair280(23i64, 24i64)\n    let mut p6: Pair280 = Pair280(25i64, 26i64)\n    let mut q6: Pair280 = Pair280(27i64, 28i64)\n    let mut sa: SA280 = SA280([W2280(Wn280(&mut p1, &mut q1), &mut p2, &mut q2), W2280(Wn280(&mut p3, &mut q3), &mut p4, &mut q4)], W2280(Wn280(&mut p5, &mut q5), &mut p6, &mut q6))\n";
+    let mk = |body: &str| format!("{head}{body}\n}}\n");
+    let cases = [
+        (
+            "b10r18_r1_branch_once",
+            mk("    let c: bool = true\n    let f = || -> i64 { let w: W2280 = sa.w\n        return w.inner.r.a }\n    let mut r: i64 = 0\n    if c { r = f() } else { r = f() }\n    return r"),
+            21,
+        ),
+        (
+            "b10r18_r2_inner_twice",
+            mk("    let f = || -> i64 { return sa.w.inner.r.a }\n    let g = || -> i64 { let a: i64 = f()\n        let b: i64 = f()\n        return a + b }\n    return g()"),
+            42,
+        ),
+        (
+            "b10r18_r2_nested_chain",
+            mk("    let f = || -> i64 { return sa.w.inner.r.a }\n    let g = || -> i64 { return f() }\n    let h = || -> i64 { return g() + g() }\n    return h()"),
+            42,
+        ),
+        (
+            "b10r18_r2_alias_twice",
+            mk("    let f = || -> i64 { return sa.w.inner.r.a }\n    let x = f\n    return x() + x()"),
+            42,
+        ),
+        (
+            "b10r18_r3_reborrow_field",
+            mk("    let g: &mut Pair280 = sa.w.r\n    g.a = 7i64\n    return g.a"),
+            7,
+        ),
+        (
+            "b10r18_r3_reborrow_nested",
+            mk("    let g: &mut Pair280 = sa.w.inner.r\n    g.a = 7i64\n    return g.a + sa.w.inner.s.a"),
+            30,
+        ),
+        (
+            "b10r18_r4_shared_read",
+            mk("    let f = || -> i64 { return sa.w.inner.r.a }\n    let t: i64 = sa.w.inner.r.a\n    let z: i64 = f()\n    return z + t"),
+            42,
+        ),
+        (
+            "b10r18_r4_sibling_read",
+            mk("    let f = || -> i64 { return sa.w.inner.r.a }\n    let t: i64 = sa.w.inner.s.a\n    let z: i64 = f()\n    return z + t"),
+            44,
+        ),
+    ];
+    let n_cases = cases.len();
+    for (name, src, want) in cases {
+        let path = source(&format!("{name}.man"), &src);
+        for opt in ["-O0", "-O2", "-O3", "-Os"] {
+            assert_eq!(
+                run_exit(&path, opt),
+                Some(want),
+                "{name} {opt}：B10-R1–R4 允许形状的运行值应恒为 {want}（错编译检测）"
+            );
+        }
+    }
+    println!("B10_BATCH5_OPT_PROBES cases={n_cases} opt_levels=4");
+}

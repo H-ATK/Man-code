@@ -159,6 +159,15 @@
 - **回归**：`crates/lanc/tests/const_array_len.rs`（17 负例）、`crates/lanc/tests/const_len_expr.rs`（表达式正例 + 22 负例）、`l-types` 单测、`const_eval_ops.rs`/`const_eval_float_cast.rs`（共享语义）、`grammar_contract`（G-S-27..30）。
 - **证据**：`docs/l9.5/gl-11a-const-array-len-2026-12-19.md`、`docs/l9.5/gl-11a-const-len-expr-2026-12-19.md`、21 §253/§254。
 
+## P-310（B10-R18，GAP-25/GL-11j 错编译检测体系化·批 5：B10-R1–R4 早期 FP 修复允许形状 8×4 O 级运行值探针；D363/D365 单次推送）
+- **新探针（`crates/lanc/tests/miscompile_probes.rs`）**：`b10_early_closure_probes_batch5_across_opt_levels`——r1_branch_once=21、r2_inner_twice=42、r2_nested_chain=42、r2_alias_twice=42、r3_reborrow_field=7、r3_reborrow_nested=30、r4_shared_read=42、r4_sibling_read=44（**8 形状 × 4 O 级全部相符、stderr 空**）；`miscompile_probes` 12→**13/13**。
+- **覆盖**：B10-R1 FnOnce 分支互斥各一次（A40 族）；B10-R2 只读嵌套两次/链/alias（A47）；B10-R3 `&mut` 字段/嵌套隐式重借用（A16/D10）；B10-R4 共享读同路径/兄弟（A13）。
+- **测试/计数**：总测试 1915→**1916**；borrow 178 不变；R-12 11/11（sha `D7332DD52F5E0894`）；示例 19 正确；clippy 0；evidence OK（129/1920/6/1914/1916；B2 178/checks 406）。
+- **矩阵**：119 行不变（`CLOSED 91 / FP 3 / FP-STRUCT 1 / N/A 2 / UNVERIFIED 1 / GAP-03 2 / FN-DIFF 3 / FIXED 16`）；`summary.r58`；探针 `b10r18/`。
+- **CI 回填**：R1/R3–R14 4/4；R2 hash-fix windows audit flake（如实）；R15/R16/R17 in_progress；R18 待。
+- **状态**：**B9 40/40 收口、clean 36/40（D355）**；**B10 18/40（非 B9）**；**IR-83 [P0] OPEN（v56 83/OPEN 8；P0 4：IR-01/02/03/83；P2 4；closed 67；P0 45/41）**；用户选 C → Gate-L 其他关键块；无发布；P0 不 waiver；L2；Gate-L 未过；1.0 未完成；不预判 v57。
+- **位置/证据**：`crates/lanc/tests/miscompile_probes.rs`；`docs/l9.5/b10-r18-gap25-batch5-early-closure-probes-2026-12-27.md`、`p36-rust-diff-probes/b10r18/`、B10 台账、P-310、21 §545。
+
 ## P-309（B10-R17，GAP-25/GL-11j 错编译检测体系化·批 4：所有权/析构 7 形状 × 4 O 级运行值探针；边界 E-USE-AFTER-MOVE；D363/D365 单次推送）
 - **新探针（`crates/lanc/tests/miscompile_probes.rs`）**：`b10_ownership_probes_batch4_across_opt_levels`——drop_field=7、drop_tuple=9、drop_nested=12、mixed_path=3、enum_match_move=2、enum_num=5、string_len=4（**7 形状 × 4 O 级全部相符**）；`miscompile_probes` 11→**12/12**。
 - **边界**：`drop(p.s)` 后再 `drop(p)` → E-USE-AFTER-MOVE（部分移出后整根 drop 保守拒）；字面条件混合路径（`if 1i64==0i64 { drop(s) } else { s=... }`）+ 之后读 `s` → E-USE-AFTER-MOVE（混合路径须运行期条件/形参，同 B2-R4 测试形状；probes `b10r17/`）。

@@ -32,7 +32,7 @@
       "E5/E6 返回含引用聚合/引用（GAP-03；v1 无生命周期；非 FN）"
     ],
     "ir83": "OPEN（不关闭；不新开）",
-    "note": "v56（D346）；B10-R17 GAP-25 批 4（所有权/析构 7 形状×4 O 级；miscompile 12/12；总测试 1915）；IR-83 OPEN；B9 clean 36/40；D363/D365 单次推送；不预判 v57",
+    "note": "v56（D346）；B10-R18 GAP-25 批 5（B10-R1–R4 允许形状 8×4 O 级；miscompile 13/13；总测试 1916）；IR-83 OPEN；B9 clean 36/40；D363/D365 单次推送；不预判 v57",
     "fn_diff": [
       "C23 循环内字段重借用（Man allow / rustc E0499；rustc-conservative；运行时安全；待 Lead 决定）"
     ],
@@ -188,6 +188,12 @@
       "边界：`drop(p.s)` 后再 `drop(p)` → E-USE-AFTER-MOVE（保守拒）；字面条件混合路径 + 之后读 → E-USE-AFTER-MOVE（须运行期条件/形参，同 B2-R4）",
       "测试：`miscompile_probes` 11→**12/12**；`b10_ownership_probes_batch4_across_opt_levels`；总测试 1914→1915；borrow 178 不变；R-12 11/11（D7332DD52F5E0894）；clippy 0；evidence OK（129/1919/6/1913/1915）",
       "**B10 17/40；非 B9；B9 clean 36/40；IR-83 OPEN；D363/D365 单次推送**"
+    ],
+    "r58": [
+      "**B10-R18（R58；GAP-25/GL-11j 错编译检测体系化·批 5；早期 B10 FP 修复侧）**：8 个允许形状 × 4 O 级运行值（r1_branch_once=21、r2_inner_twice=42、r2_nested_chain=42、r2_alias_twice=42、r3_reborrow_field=7、r3_reborrow_nested=30、r4_shared_read=42、r4_sibling_read=44）全部相符、stderr 空",
+      "覆盖 B10-R1（FnOnce 路径敏感消费）、B10-R2（A47 只读嵌套两次）、B10-R3（A16/D10 隐式重借用）、B10-R4（A13 共享读）",
+      "测试：`miscompile_probes` 12→**13/13**；`b10_early_closure_probes_batch5_across_opt_levels`；总测试 1915→1916；borrow 178 不变；R-12 11/11（D7332DD52F5E0894）；clippy 0；evidence OK（129/1920/6/1914/1916）",
+      "**B10 18/40；非 B9；B9 clean 36/40；IR-83 OPEN；D363/D365 单次推送**"
     ]
   },
   "rows": [
