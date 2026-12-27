@@ -1,0 +1,19 @@
+{
+  "schema": "man-verify-task-154-ubuntu-deb-clean-vm/v1",
+  "at": "2026-12-27T23:00:00+08:00",
+  "task": "task-154 (verify-release; night window): GL-01 deb gap — Ubuntu 24.04 clean VM deb install/use/remove/residual + tar quick check; no paid; VM/TCG; not physical; not Gate-L/clean/release; Debian-specific clean VM remains ENV/USER (image placeholder)",
+  "artifacts": {"build_commit": "a000dd5fc51a317e8eb0d73b440251efc82bde2a169650b65bf7267e8e1e0117 (crates B13-R2 8653e167; later B13 test/docs-only)", "deb_sha256": "ab9a7eb30ab520728f1eebc984cab840b38c65cefa2e57c24dd5be29c06f07bb", "tar_sha256": "f22a7617f75a10d2e0be1d4ced0235822f289eee63c73470be7ccb5e7d6bc988", "install_sh_sha256": "062cb85bd8f70cc19ad05d3b08f25dfedec01ae1785b55cb77de25271d328470"},
+  "vm": {"image": "noble-server-cloudimg-amd64.img (580MB; task-120 base)", "os": "Ubuntu 24.04.5 LTS kernel 6.8.0-155-generic", "accel": "tcg", "mem_mb": 4096, "smp": 2, "phase1": "host HTTP staging (ASSETS_SOURCE=http; SHA_CHECK_RC=0)", "phase2": "-nic none; offline", "vm_tcg": true, "not_physical": true},
+  "result": {"pass": 32, "fail": 0, "note": 2, "summary": "=== MAN T143UB UBUNTU DEB CLEAN VM SUMMARY: pass=32 fail=0 note=2 ==="},
+  "checks": {
+    "A_assets": "4/4 sha checks (deb/tar/install/expected)",
+    "B_deb": "17/17 PASS: dpkg -i current.deb exit0; /usr/bin/lanc version a000dd5f + LLVM 23.1.7; doctor 0/0; dpkg installed; sbom MITNC @ /usr/lib/man-lang; manifest commit current; --check smoke PASS; user file; dpkg -r exit0; /usr/bin/lanc absent; lib bin/lanc absent; user file kept; dpkg -s absent",
+    "C_tar_quick": "8/8 PASS: current tar install --prefix /opt/man-t143ub-tar; version a000dd5f; doctor 0/0; uninstall; bin/lanc & lib/man removed",
+    "D_residual": "3/3 PASS: no /usr/local/bin/lanc; no /usr/bin/lanc; no /etc/profile.d/man.sh; only user-keep files under /usr/lib/man-lang"
+  },
+  "notes": ["Debian 12 cloud image is 28KB placeholder -> Debian 12-specific clean VM remains ENV/USER gap; deb-on-Ubuntu (Debian family) now evidenced", "VM/TCG only; not physical; not Windows clean VM; not Gate-L/clean/release; GAP-35 OPEN"],
+  "attempts_note": "first harness run invalid (harness path mismatch /opt/t143ub vs /opt/t120 -> 9 pass/23 fail); fixed path consistency -> 32/0/2; only valid run counted",
+  "residuals": ["Debian 12 clean VM not done (placeholder image; needs user image)", "Ubuntu 24.04 only; no Debian/apt-get install test (dpkg -i used); no arm64", "VM/TCG single run; not physical; not Windows clean VM", "not Gate-L/clean/release; GAP-35 OPEN"],
+  "verdict": {"task_154_ubuntu_deb": "PASS 32/0/2: deb install/run/remove/residual on Ubuntu 24.04 clean VM; tar quick check PASS; deb-on-Debian gap remains ENV/USER; not clean", "signoff": false},
+  "evidence": {"docs": ["docs/l9.5/verify-task-154-ubuntu-deb-clean-vm-2026-12-27.md", "docs/l9.5/verify-task-154-ubuntu-deb-clean-vm-2026-12-27.json"], "archive": "Man大文件/task-154-ubuntu-deb-clean-vm-2026-12-27/ (phase1.log, phase2.log, run.log, scripts copies, SHA256SUMS)"}
+}

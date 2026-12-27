@@ -1,0 +1,18 @@
+{
+  "schema": "man-verify-task-154-strict-airgap-clean-vm/v1",
+  "at": "2026-12-27T23:05:00+08:00",
+  "task": "task-154 (verify-release; night window): STRICT air-gap clean VM — split vvfat local asset disks + cidata ISO cloud-init seed + NO NIC in phase1/phase2; Fedora 43; tar/rpm/D180 rollback/residual; not physical; not Gate-L/clean/release; no paid",
+  "airgap_design": {
+    "no_nic": "phase1 and phase2 both -nic none; NET ifaces: lo only; ADDR lo 127.0.0.1/8 ::1/128; no user-net, no host HTTP used for assets",
+    "assets": "split vvfat local disks: vv-a 456.2MB (current.tar.gz, current.rpm, old-c4.tar.gz, install.sh, expected, run-offline) -> /dev/vdb1; vv-b 165.2MB (current.deb) -> /dev/vdc1; mounted ro from guest; ASSET_DEV=/dev/vdb1, /dev/vdc1; ASSETS_SOURCE=local-disk",
+    "seed": "cloud-init NoCloud seed via cidata ISO (genisoimage -volid cidata; user-data/meta-data; 387372B) attached as cdrom; no network seed",
+    "fixes": ["vvfat ro + virtio rejected by QEMU ('Block node is read-only') -> used fat:rw (guest mounts ro, no writes)", "vvfat exposes partition table -> mount /dev/vdb1 + /dev/vdc1"]
+  },
+  "run": {"head_commit": "a000dd5fc51a317e8eb0d73b440251efc82bde2a169650b65bf7267e8e1e0117", "os": "Fedora Linux 43 (Cloud Edition) kernel 6.17.1-300.fc43.x86_64", "accel": "tcg", "mem_mb": 4096, "smp": 2, "phase1": "22:52:43-22:55:28 (no NIC; stage marker=True; SHA_CHECK_RC=0; EXTRACT_CURRENT_OK; EXTRACT_OLD_OK; ASSET_DEV=/dev/vdb1,/dev/vdc1; ASSETS_SOURCE=local-disk)", "phase2": "22:55:28-23:00:49 (no NIC; offline; NET ifaces: lo only)"},
+  "result": {"pass": 62, "fail": 0, "note": 3, "summary": "=== MAN T143 FEDORA CLEAN VM OFFLINE TEST SUMMARY: pass=62 fail=0 note=3 ==="},
+  "checks": "same 62 as task-143 Fedora clean VM (A assets 5; B tar 19; C native rpm 15; D D180 old C4->current->old rollback 19; E residual 5; 3 NOTE: --run ENV; deb not tested (no dpkg; Debian placeholder); air-gap note text (offline script reused from Fedora; actual isolation verified: NET ifaces=lo in both phases))",
+  "notes": ["offline script embedded in seed user-data was reused from Fedora harness (old NOTE wording says 'not strict'); actual isolation strict: no NIC in both phases, local vvfat split assets, cidata ISO seed; NOTE wording stale in log only", "deb not installed in Fedora VM (no dpkg) — deb-on-Ubuntu now verified in verify-task-154-ubuntu-deb-clean-vm", "VM/TCG only; not physical; not Windows clean VM; not Gate-L/clean/release; GAP-35 OPEN", "single run"],
+  "residuals": ["strict air-gap proven for Fedora 43 only; not for Ubuntu/Rocky", "vvfat FAT16 split limit (<516MB per dir) requires split; not general medium", "seed user-data note wording stale (Fedora offline script) — actual isolation verified by NIC/ifaces & local assets", "VM/TCG single run; not physical; not Gate-L/clean/release; GAP-35 OPEN; Debian 12 image placeholder"],
+  "verdict": {"task_154_airgap": "PASS 62/0/3: strict air-gap clean VM achieved (no NIC both phases; split vvfat local assets; cidata ISO seed; local-disk staging SHA rc0; rpm+tar+rollback+residual all pass); not clean/Gate-L", "signoff": false},
+  "evidence": {"docs": ["docs/l9.5/verify-task-154-airgap-clean-vm-2026-12-27.md", "docs/l9.5/verify-task-154-airgap-clean-vm-2026-12-27.json"], "archive": "Man大文件/task-154-airgap-clean-vm-2026-12-27/ (phase1.log, phase2.log, run.log, scripts, user-data/meta-data, seed.iso, SHA256SUMS)"}
+}
