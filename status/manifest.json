@@ -1,6 +1,6 @@
 {
   "stage": "**工作中（D331；goal active/armed；B9 R1–R40；P36 三波：P36a=R31–R32；P36b=R33–R36；P36c=R37–R40）**；**B9 35/40（R1–R35 收口；R21–R30 clean；R31 clean（D322；verify `50571964`）；R32 收口（**CI 账单阻塞 D321 未 clean**）；R33 矩阵/HashMap N/A；R34 A26 修复；R35 A29 修复（D325 同族）+H7/H8 保守差异；borrow 165；P36a 阻塞；P36b=R33–R36（R36 波末门/CI）；CI 仍受 D321 账单阻塞）**；**IR-83 [P0] OPEN（v56：83/OPEN 8；P0 4：IR-01/02/03/83；P2 4；closed 67；P0 45/41）**；**Gate-L NOT_PASSED；Gate-E 被 L 阻塞；Gate-S 被 E 阻塞；1.0 未完成**；**GitHub：11 私有（含 Man-code）+2 公开；Gitee：`man-lang` 私有、`dsh-usage` 公开；PAT 已撤销**；无发布/P0 不 waiver/L2。",
-  "updated_at": "2026-12-27T16:35:00+08:00",
+  "updated_at": "2026-12-27T16:50:00+08:00",
   "tests": 1897,
   "commit": "d07cb22b",
   "release_status": "NO_RELEASED_VERSION；Gate-L NOT_PASSED；1.0 未完成；发布仅用户决定",
@@ -449,13 +449,12 @@
     "open": "Gate-E/E0-E5 relation to three-mode initial scope to clarify before Gate-E; 1.0 not automatically reduced"
   },
   "function_locator_bar": {
-    "status": "spec finalized per D331 (6 answers); 4 small confirmations pending; not implemented/frozen",
-    "spec": "vertical bar; only orange blocks; gaps; one fn per block incl nested; source order; variable height min/max proportional to code length (short=min); bar scroll; multi-tab independent; scroll-auto-highlight current fn (bar + code lines only); 0.5s hover tooltip left of block; left-click closes tooltip + scrolls fn name to center + highlights code lines, no cursor/selection/edit; hover leaves/switches closes; right-click block pins scrollable tooltip (no auto-close); click outside tooltip/blur/tab-switch/left-click closes; normal tooltip not scrollable; tooltip left of block; read-only",
+    "status": "D331+D334 spec recorded; 3 small confirmations pending; not implemented/frozen",
+    "spec": "vertical bar; orange blocks only; gaps; one fn per block; order = scan code page top-to-bottom all fns (nested included; no indent; e.g. a,c,b); height by line count with min/max (short=min); bar scroll; multi-tab independent; scroll auto-highlight current fn (top visible line; innermost if nested; bar + line background only, no code text); 0.5s hover tooltip; left-click closes+scrolls fn name to center+line highlight, no cursor/selection/edit; right-click fixed/windowed: read-only, vertical scroll, blur does not close, always above editor, live content refresh, right-click another block closes old then opens new; normal hover closes on leave/switch/click",
     "questions": [
-      "height metric/min-max",
-      "line highlight scope confirm",
-      "right-click immediate pin/Esc",
-      "nested current fn definition"
+      "line-background scope",
+      "right-click anchored vs windowed",
+      "live refresh/close details"
     ],
     "doc": "docs/l9.5/editor-scope-and-function-locator-bar-2026-12-27.md",
     "click_nav": {
@@ -470,13 +469,16 @@
       ]
     },
     "resolved": [
-      "D331: variable height min/max; right-click pin for scrolling; nested/multi-tab/scroll highlight; center alignment; left-click only scroll+highlight; left-click/leave/outside closes; right-click pins; blur closes"
+      "height by line count (min/max; short=min)",
+      "order scans all fn top-to-bottom incl nested; a,c,b source-line order; no indent",
+      "highlight = line background only, no code text; scope pending (default fn declaration line)",
+      "right-click other block closes current then opens new; read-only; vertical scroll; blur no close; always above editor; live refresh",
+      "left-click center; only scroll+highlight; no cursor; left-click/leave/outside close; normal hover 0.5s"
     ],
     "pending": [
-      "height metric: source line count (default) vs chars; min/max px at Gate-E",
-      "line highlight = current fn full line-range background (not fn-decl line only; no text/selection/syntax change) confirm",
-      "right-click block opens/pins immediately without 0.5s; pinned hover/switch does not close; Esc closes (suggested) confirm",
-      "nested source order no indent; current fn = innermost containing top visible line confirm"
+      "line-background scope: fn declaration line (default) vs fn body vs top visible line",
+      "right-click form: anchored pinned tooltip vs in-app independent window (movable/resizable? close button; position)",
+      "live refresh details: scroll preserve, delete closes, rename updates; blur-no-close only for right-click window; Esc/close button"
     ]
   },
   "matrix2b": {
@@ -514,5 +516,6 @@
     "fn2": "rt_dc_push/rt_dc_copy runtime alias a0=33 a1=33 b1=99; Rust E0382; FN=2 families (FN-1 fixed R34; FN-2 open); fix = closure linearization; regression list",
     "r36": "R36 wave-end gate running on R35 tree (no FN-2 fix) -> P36b not clean"
   },
-  "d333": "Matrix 2D bcd84427 accepted: FN-2 runtime alias confirmed; R35 A29 zero regression; R36 gate on R35 tree (no FN-2) -> P36b not clean; FN-2 fix moved to R37/P36c; B9 35/40; R35/R36 not clean; P36a blocked; CI billing; IR-83 OPEN; P0 no waiver; v56"
+  "d333": "Matrix 2D bcd84427 accepted: FN-2 runtime alias confirmed; R35 A29 zero regression; R36 gate on R35 tree (no FN-2) -> P36b not clean; FN-2 fix moved to R37/P36c; B9 35/40; R35/R36 not clean; P36a blocked; CI billing; IR-83 OPEN; P0 no waiver; v56",
+  "d334": "D334 locator bar: height by line count; order scan top-to-bottom a,c,b; line background only (no code text); right-click other block closes current+opens new; read-only, vertical scroll, blur no close, always above editor, live refresh; windowed/anchored pending; 3 confirmations pending; design only; no editor code"
 }
