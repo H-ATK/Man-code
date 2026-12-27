@@ -3,6 +3,7 @@
 > 当前值只认 `status/manifest.json` + 本文件；历史/决策全文见 `设计文档/19`、B9/B10 台账、`docs/l9.5`、git。许可证 MITNC-1.0；Gate-L **NOT_PASSED**；1.0 未完成；无发布；P0 不 waiver；L2；C+4 冻结/C+5=A；GAP-35 OPEN。
 
 ## 当前状态
+- **⏸ D379 用户暂停令（19:51）**：所有 AI 本轮结束后暂停；goal paused；B10 R22 本轮收尾后停、不开始 R23+；verify task-135/independent task-136 当前轮收尾；docs/repair 不唤醒；task-134/24/62/73/115/122 暂停；不发布/不关 IR/P0 不 waiver/无付费；恢复仅等用户指令；见 `status/PAUSE.md`。
 - **D378 task-132 `fae1046c` 验收**：**R-04 BI 单一源/生成化实现**（03 §5→18 §7 BI-INDEX+JSON；`-Sync`/`-CheckOnly`/`-VerifyDrift`；0/0/2 PASS；漂移负向；9 source-missing planned；`[skip ci]`/无付费）；**待 verify task-135 + independent task-136**；**GL-07 未关闭**（生成化仅 BI；属性/CLI/诊断码只读；p36 矩阵 A57 行 task-134 待主线；external audit）；GL-05/06/07 仍 0/3；B10 21/40（R22 构建中）；无付费；不发布/P0 不 waiver/L2。
 - **D377 A57/B10-R14 verify PASS（task-133 `980ec4d0`）**：A18d/A18h 现拒；A18b/A18f/A18j/R2/R4/A15_1–4 允许不变；R-12 11/11；borrow 177/0；R14 CI `52099632481` 4/4；**行为 FIXED、限定形状、非通用安全证明；IR-83 OPEN；不写成安全**；task-129/133 complete；p36 矩阵 A57 行待 task-134；**GL-05/06/07 仍 0/3 未关闭**（GL-07 还差 R-04 task-132 + 终核）；B10 21/40 非 B9；无付费；不发布/P0 不 waiver/L2。
 - **D376 task-127 `83baca1a` + task-131 `df573923` 验收**：**R-03 verified**（termcheck help/extra exit2；contract-cli 0/0/1；**fresh contract-all 0/0/5 归档**；旧 0/1/5 历史；非 B9/非门）；**task-125/127 complete**；O1–O7 修订完成（A57 状态词待 verify task-129/133/不写成安全；B6 v0.3.3；B10 21/40；R-04 不 waiver→task-132；GL-06 D0 口径）；p36 矩阵 A57 行待主线同步 task-134；**GL-07 仍未关闭**（R-04/A57 verify/终核）；B10 21/40 非 B9；无付费；不发布/P0 不 waiver/L2。
