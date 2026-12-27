@@ -1,6 +1,6 @@
 {
   "stage": "**B9 40/40 收口（P36 终稿；P36a 阻塞；P36b/P36c 不 clean：CI D321 + verify；clean 31/40；R32–R40 未 clean 均因 CI；R40 门 765s PASS）**；**IR-83 [P0] OPEN（v56：83/OPEN 8；P0 4；P2 4；closed 67；P0 45/41）**；**FN=2 族 R34/R35/R37/R38/R39 修复（FN-OPEN 0 待 verify）**；**A40 族+A47 FP**；**Gate-L NOT_PASSED；1.0 未完成**；**B9 结束；CI 待用户；R41+ 待 Lead/用户**；无发布/P0 不 waiver/L2。",
-  "updated_at": "2026-12-27T18:15:00+08:00",
+  "updated_at": "2026-12-27T18:30:00+08:00",
   "tests": 1900,
   "commit": "51cf74d2",
   "release_status": "NO_RELEASED_VERSION；Gate-L NOT_PASSED；1.0 未完成；发布仅用户决定",
@@ -71,7 +71,7 @@
     "status": "frozen"
   },
   "tasks": {
-    "mainline": "B9 40/40 收口；P36 终稿/verify 验收；clean 31/40；R32–R40 未 clean 待 CI；CI 方案 A/B/C/D 待用户；之后 Gate-L 其他关键块",
+    "mainline": "B9 40/40 收口；P36 终稿/verify 验收；用户选 A 修账单（保持私有）；待账单好后重跑 R32/R36/R40 CI；之后 P36 clean 复核/Gate-L 其他块",
     "p35_independent": "task-106 COMPLETE: P35 final e5dcab73 accepted; P36 task-110 active (R31–R40; R31 WIP)",
     "p35_verify": "task-107: verify R21–R30 10/10 complete; P36 task-111 active (R31–R40; R31 WIP)",
     "docs_task105": "completed（4338af84；R20/P34 批次；D288）",
@@ -83,9 +83,9 @@
       "task-105"
     ],
     "docs_task109": "completed/accepted (f17cad11; 3 files docs-only; R27–R30/P35 final/verify; no R31+; D319)",
-    "p36_independent": "task-110 is final P36 终稿 9b03b5a3 accepted; B9 40/40; R32–R40 未 clean (CI); IR-83 OPEN; 待 CI/P36 clean 后复核关闭时机",
-    "p36_verify": "task-111 R40 终核 d2f5814e accepted; R37–R40 verify complete; P36 不 clean; B9 40/40; clean 31/40; CI 待用户",
-    "p36_docs": "task-112: P36 终稿+verify R31–R40 齐、B9 40/40；可写 R31–R40/P36 终稿/verify；必须写 clean 31/40、P36 不 clean（CI D321）；不写 R41+；减小批次",
+    "p36_independent": "task-110 终稿已验收；待 CI 恢复后复核 P36a/b/c clean 与 IR-83 关闭时机；不自行关 IR",
+    "p36_verify": "task-111 R40 终核已交；待 CI 恢复后核 P36a/b/c clean；不代签",
+    "p36_docs": "task-112: 写 R31–R40/P36 终稿/verify；如实写 B9 40/40、clean 31/40、P36 不 clean（CI D321）；不写 R41+；减小批次；≤3 文件",
     "docs_task112": "pending/in_progress: P36 R31–R40/P36 终稿; wait verify/clean; 减小批次; no R41+"
   },
   "b7": {
@@ -381,7 +381,13 @@
       "alternative CI/self-hosted runner (setup; not immediate)",
       "skip CI (not allowed)"
     ],
-    "decision": "user said 继续 (15:3x); no A/B/C chosen; proceed offline P36b; CI pending; no skip/waiver; B requires explicit authorization"
+    "decision": "A: user fixes GitHub billing/spending limit; keep Man-code private; no visibility change; await user confirmation then rerun 3 wave heads",
+    "rerun_plan": {
+      "P36a": "R32 e22917c6 run 52073235904",
+      "P36b": "R36 7c731280 run 52078613675",
+      "P36c": "R40 545d8bff run 52083678580",
+      "rule": "wave-head CI success + verify -> P36a/b/c clean; failures preserved; no fake clean"
+    }
   },
   "editor_scope": {
     "decision": "D326",
@@ -543,7 +549,9 @@
     "commit": "9b03b5a3",
     "verify": "d2f5814e",
     "status": "accepted (technical review); P36 NOT clean (CI billing; P36a blocked/P36b/P36c not clean); B9 40/40 closed; clean 31/40; FN-OPEN 0; IR-83 OPEN",
-    "matrix": "R40 version 109 rows"
+    "matrix": "R40 version 109 rows",
+    "next": "await user billing fix; rerun R32/R36/R40 heads; P36a/b/c clean review; P36 clean/B9 clean 40/40; IR-83 closure timing review; then Gate-L other blocks"
   },
-  "d346": "B9 40/40 closed; P36 final 9b03b5a3 accepted; verify R40 d2f5814e; clean 31/40; R32–R40 9 not clean all CI billing D321; P36 not clean; P36a blocked; P36b/P36c not clean; FN-OPEN 0; A40/A47 FP; IR-83 OPEN; P0 no waiver; v56; CI decision A/B/C/D pending"
+  "d346": "B9 40/40 closed; P36 final 9b03b5a3 accepted; verify R40 d2f5814e; clean 31/40; R32–R40 9 not clean all CI billing D321; P36 not clean; P36a blocked; P36b/P36c not clean; FN-OPEN 0; A40/A47 FP; IR-83 OPEN; P0 no waiver; v56; CI decision A/B/C/D pending",
+  "d347": "User chose CI option A: fixes GitHub billing/spending limit; keep private; await confirmation; then rerun 3 wave heads R32 e22917c6, R36 7c731280, R40 545d8bff; success + verify -> P36a/b/c clean; B9 clean 40/40/P36 clean; IR-83 closure review; then Gate-L other blocks; docs task-112; no release/P0 waiver/L2; v56"
 }

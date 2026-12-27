@@ -105,3 +105,6 @@
 ## 17. D346 B9 40/40 收口 / P36 终稿验收（clean 31/40；P36 不 clean；CI 唯一阻塞）
 - P36 终稿 `9b03b5a3` + verify `d2f5814e` 验收；R37–R40 verify 完成；R40 门 765s/1904 PASS；B9 40/40 收口；clean 31/40；R32–R40 9 轮未 clean 全因 CI 账单 D321；P36a 阻塞/P36b/P36c 不 clean；P36 不 clean；FN-OPEN 0；IR-83 OPEN；P0 不 waiver。
 - 唯一剩余阻塞=CI 方案 A/B/C/D 待用户；CI 恢复后重跑 R32–R40/P36a/b/c 再判 clean；之后 Gate-L 其他关键块→Gate-L→Gate-E→Gate-S；docs task-112 可写但须标注 clean 31/40、P36 不 clean（CI）。
+
+## 18. D347 用户选 CI 方案 A（保持私有）；待修复后重跑 P36a/b/c 3 个 head
+- 用户修 GitHub 账单/spending limit；不改可见性；待“账单好了”重跑：R32 `e22917c6`、R36 `7c731280`、R40 `545d8bff`（3 波次 head；失败/账单记录保留）；成功后 P36a/b/c clean 复核 → B9 clean 40/40/P36 clean → IR-83 关闭时机复核 → Gate-L 其他关键块；不跳 CI/不 waiver/不伪造；docs task-112 等。
