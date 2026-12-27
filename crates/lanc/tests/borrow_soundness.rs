@@ -9302,3 +9302,105 @@ fn closure_capture_path_precise_after_capture_r32() {
     rej("b9r32_capture_both_then_move_w_rejected", &mk("    let f = || -> i64 { let a: i64 = sa.arr[0].inner.r.a\n        let b: i64 = sa.w.inner.r.a\n        return a + b }\n    let g: W2124 = sa.w\n    let z: i64 = f()\n    return z\n"));
     rej("b9r32_capture_whole_then_move_w_rejected", &mk("    let f = || -> i64 { return take_sa124(sa) }\n    let g: W2124 = sa.w\n    let z: i64 = f()\n    let t: i64 = g.inner.r.a\n    return z + t\n"));
 }
+
+// ---------------------------------------------------------------- B9-R34：循环/分支重初始化 + 多 cap/间接闭包（P36b 差分验证）
+/// B9-R34（B9 第三十四轮；P36b；基线 B9-R33 `bf79a639`；rustc 1.100.1 对照）：
+/// **循环/分支重初始化组合（C12/E1 抽验）+ 多 cap/经函数间接读 env 闭包（A17 抽验）——对齐 14 例；新发现 1 例 FN-DIFF（循环字段重借用，Rust 保守拒绝；运行时安全；待 Lead 决定）**：
+/// - **对齐（14 例）**：`while` 重初始化（fresh 根）/循环内移出/移出+重初始化/`if` 移出+else 重初始化/双分支重初始化/`loop` 重初始化+break/`loop` 移出+break/`loop` 无条件 break 移出/双分支移出 → 与 rustc 一致（E0499/E0382/允）。
+/// - **多 cap/间接**：`sa.arr[0]=sa.w` 后闭包读 `sa.arr`+`sb.arr`（两 cap）允；闭包只读 `sb.w` 允；闭包经 `rd_sa(&sa)`/`rd_w(&sa.w)` 后移 `sa.w` 拒（Rust E0505）；闭包经 `rd_w(&sa.arr[0])` 后移 `sa.w` 允（不相交）；移出目标后闭包经 `rd_w(&sa.arr[0])` 读允。
+/// - **新发现 FN-DIFF（R34；非 P0；运行时安全；待 Lead 决定修/接受）**：`while i<2 { sa.w = W2(fresh13); let g: W2 = sa.w; sa.w = W2(fresh15); i+=1 }; sa.w.inner.r.a` —— Rust 报 E0499（循环内字段重借用的保守分析；旧值在循环出口可能仍持借），Man 允；逐次执行无别名（g 每轮末 drop，重赋前旧值已移出/覆盖）→ 非 unsoundness；矩阵新增 C23（FN-DIFF）并上报 Lead。
+///
+/// 允（rustc 允）：双分支重初始化；两分支各移出；`loop { let g=sa.w; break }`；多 cap/间接不相交读；移出目标后间接读。
+/// 拒（rustc 拒）：循环内重初始化同根（E0499）；循环内每轮移出（E0382）；`if` 移出+else 重初始化后使用（E0382）；`loop` 移出+条件 break（E0382）；闭包经函数借整 `sa`/`sa.w` 后移 `sa.w`（E0505）。
+/// 边界（→R35+）：C23 FN-DIFF 待 Lead；复杂/循环重初始化其余组合、fn 内间接 env 其他形态；`return t.0`/`return w`=GAP-03；IR-83 保持 OPEN。
+#[test]
+fn loop_reinit_and_multi_cap_closure_r34() {
+    let rej = |name: &str, src: &str| {
+        let s = format!("{HEADER}\n{src}");
+        let (ok, err) = check(name, &s);
+        assert!(!ok, "[{name}] 应被拒绝：{err}\n{s}");
+    };
+    let acc = |name: &str, src: &str| {
+        let s = format!("{HEADER}\n{src}");
+        let (ok, err) = check(name, &s);
+        assert!(ok, "[{name}] 不应被拒绝：{err}\n{s}");
+    };
+    let st = "struct P125 {\n    a: i64,\n    b: i64\n}\nstruct Wn125 {\n    r: &mut P125,\n    s: &mut P125\n}\nstruct W2125 {\n    inner: Wn125,\n    r: &mut P125,\n    s: &mut P125\n}\nstruct SA125 {\n    arr: [W2125; 2],\n    w: W2125\n}\nstruct SB125 {\n    arr: [W2125; 2],\n    w: W2125\n}\nfn rd_sa125(x: &SA125) i64 {\n    return x.arr[0].inner.r.a\n}\nfn rd_w125(x: &W2125) i64 {\n    return x.inner.r.a\n}\n";
+    let setp = |body: &str| {
+        format!("    let mut sa: SA125 = SA125([W2125(Wn125(&mut p1, &mut q1), &mut p2, &mut q2), W2125(Wn125(&mut p3, &mut q3), &mut p4, &mut q4)], W2125(Wn125(&mut p5, &mut q5), &mut p6, &mut q6))\n    let mut sb: SB125 = SB125([W2125(Wn125(&mut p7, &mut q7), &mut p8, &mut q8), W2125(Wn125(&mut p9, &mut q9), &mut p10, &mut q10)], W2125(Wn125(&mut p11, &mut q11), &mut p12, &mut q12))\n{body}")
+    };
+    let mk = |body: &str| {
+        format!(
+            "{st}fn main() i64 {{\n    let mut p1: P125 = P125(1i64, 2i64)\n    let mut q1: P125 = P125(3i64, 4i64)\n    let mut p2: P125 = P125(5i64, 6i64)\n    let mut q2: P125 = P125(7i64, 8i64)\n    let mut p3: P125 = P125(11i64, 12i64)\n    let mut q3: P125 = P125(13i64, 14i64)\n    let mut p4: P125 = P125(15i64, 16i64)\n    let mut q4: P125 = P125(17i64, 18i64)\n    let mut p5: P125 = P125(21i64, 22i64)\n    let mut q5: P125 = P125(23i64, 24i64)\n    let mut p6: P125 = P125(25i64, 26i64)\n    let mut q6: P125 = P125(27i64, 28i64)\n    let mut p7: P125 = P125(31i64, 32i64)\n    let mut q7: P125 = P125(33i64, 34i64)\n    let mut p8: P125 = P125(35i64, 36i64)\n    let mut q8: P125 = P125(37i64, 38i64)\n    let mut p9: P125 = P125(41i64, 42i64)\n    let mut q9: P125 = P125(43i64, 44i64)\n    let mut p10: P125 = P125(45i64, 46i64)\n    let mut q10: P125 = P125(47i64, 48i64)\n    let mut p11: P125 = P125(51i64, 52i64)\n    let mut q11: P125 = P125(53i64, 54i64)\n    let mut p12: P125 = P125(55i64, 56i64)\n    let mut q12: P125 = P125(57i64, 58i64)\n    let mut p13: P125 = P125(61i64, 62i64)\n    let mut q13: P125 = P125(63i64, 64i64)\n    let mut p14: P125 = P125(65i64, 66i64)\n    let mut q14: P125 = P125(67i64, 68i64)\n    let mut p15: P125 = P125(71i64, 72i64)\n    let mut q15: P125 = P125(73i64, 74i64)\n    let mut p16: P125 = P125(75i64, 76i64)\n    let mut q16: P125 = P125(77i64, 78i64)\n{}\n}}\n",
+            setp(body)
+        )
+    };
+    // 允（rustc 允）：双分支重初始化/双分支移出；loop 无条件 break 移出；多 cap/间接不相交读；移出目标后间接读
+    acc("b9r34_if_both_reinit_allowed", &mk("    let c: bool = true\n    if c {\n        sa.w = W2125(Wn125(&mut p13, &mut q13), &mut p14, &mut q14)\n    } else {\n        sa.w = W2125(Wn125(&mut p15, &mut q15), &mut p16, &mut q16)\n    }\n    let z: i64 = sa.w.inner.r.a\n    return z\n"));
+    acc("b9r34_if_move_both_allowed", &mk("    let c: bool = true\n    if c {\n        let g: W2125 = sa.w\n    } else {\n        let h: W2125 = sa.w\n    }\n    return 0i64\n"));
+    acc(
+        "b9r34_loop_move_once_break_allowed",
+        &mk("    loop {\n        let g: W2125 = sa.w\n        break\n    }\n    return 0i64\n"),
+    );
+    acc("b9r34_two_caps_move_disjoint_allowed", &mk("    sa.arr[0] = sa.w\n    let f = || -> i64 { return sa.arr[0].inner.r.a + sb.arr[0].inner.r.a }\n    let z: i64 = f()\n    return z\n"));
+    acc("b9r34_two_caps_sb_only_allowed", &mk("    sa.arr[0] = sa.w\n    let f = || -> i64 { return sb.w.inner.r.a }\n    let z: i64 = f()\n    return z\n"));
+    acc("b9r34_indirect_rd_arr_then_move_w_allowed", &mk("    let f = || -> i64 { return rd_w125(&sa.arr[0]) }\n    let g: W2125 = sa.w\n    let z: i64 = f()\n    let t: i64 = g.inner.r.a\n    return z + t\n"));
+    acc("b9r34_indirect_rd_target_after_move_allowed", &mk("    sa.arr[0] = sa.w\n    let f = || -> i64 { return rd_w125(&sa.arr[0]) }\n    let z: i64 = f()\n    return z\n"));
+    // 拒（rustc 拒）：循环/分支重初始化组合；闭包经函数借整 sa/sa.w 后移 sa.w
+    rej("b9r34_while_reinit_then_use_rejected", &mk("    let mut i: i64 = 0\n    while i < 2 {\n        sa.w = W2125(Wn125(&mut p13, &mut q13), &mut p14, &mut q14)\n        i += 1\n    }\n    let z: i64 = sa.w.inner.r.a\n    return z\n"));
+    rej("b9r34_while_move_each_iter_rejected", &mk("    let mut i: i64 = 0\n    while i < 2 {\n        let g: W2125 = sa.w\n        i += 1\n    }\n    return 0i64\n"));
+    rej("b9r34_while_move_reinit_rejected", &mk("    let mut i: i64 = 0\n    while i < 2 {\n        let g: W2125 = sa.w\n        sa.w = W2125(Wn125(&mut p13, &mut q13), &mut p14, &mut q14)\n        i += 1\n    }\n    let z: i64 = sa.w.inner.r.a\n    return z\n"));
+    rej("b9r34_if_move_else_reinit_rejected", &mk("    let c: bool = true\n    if c {\n        let g: W2125 = sa.w\n    } else {\n        sa.w = W2125(Wn125(&mut p13, &mut q13), &mut p14, &mut q14)\n    }\n    let z: i64 = sa.w.inner.r.a\n    return z\n"));
+    rej("b9r34_loop_reinit_break_rejected", &mk("    let c: bool = true\n    loop {\n        sa.w = W2125(Wn125(&mut p13, &mut q13), &mut p14, &mut q14)\n        if c { break }\n    }\n    let z: i64 = sa.w.inner.r.a\n    return z\n"));
+    rej("b9r34_loop_move_break_rejected", &mk("    let c: bool = true\n    loop {\n        let g: W2125 = sa.w\n        if c { break }\n    }\n    return 0i64\n"));
+    rej("b9r34_indirect_rd_sa_then_move_rejected", &mk("    let f = || -> i64 { return rd_sa125(&sa) }\n    let g: W2125 = sa.w\n    let z: i64 = f()\n    let t: i64 = g.inner.r.a\n    return z + t\n"));
+    rej("b9r34_indirect_rd_w_then_move_rejected", &mk("    let f = || -> i64 { return rd_w125(&sa.w) }\n    let g: W2125 = sa.w\n    let z: i64 = f()\n    let t: i64 = g.inner.r.a\n    return z + t\n"));
+}
+
+// ---------------------------------------------------------------- B9-R34：D325 FN 修复——闭包体元素来源按值复制/移出（E0507/E0508）
+/// B9-R34（P36b；D325 必修 FN；IR-83 同族；非新 P0/新 IR）：**闭包体元素来源按值复制/移出收口**：
+/// - **FN（R24–R32 预存；R32 实测；非 R31/R32 回归）**：闭包体内元素来源按值复制/移出未被拒（Man 允/Rust E0507/E0508）：
+///   `|| -> i64 { return take_wn(sa.arr[0].inner) }`、`|| take_w2(sa.arr[0])`、`if take_wn(sa.arr[0].inner)>0`、
+///   `print("@{take_wn(sa.arr[0].inner)}")`、`take_o2(O2(sa.arr[0]))`、`(sa.arr[0].inner,1i64)`、嵌套闭包、
+///   捕获后移出后 `take_w2(sa.arr[0])`；闭包外同一写法已正确拒（R21 ①）。
+/// - **根因**：闭包体 `__closure_N` 无 `Ref` 事实/无引用局部 → 命中 `facts.is_empty()` 早退（R4302），
+///   绕过主循环的 `check_mut_ref_copy_out`；闭包体 `_1 = _0.*.cap0` 后 `take_wn(_1.arr[idx].inner)` 未检。
+/// - **修（`crates/l-borrow/src/check.rs` R34）**：`closure_body = f.name.starts_with("__closure")`；
+///   `facts.is_empty()` 早退加 `&& !closure_body`（闭包体小，走完整语句循环）；元素来源由 R21 ① 拒绝
+///   （`cap.arr[…]`/`cap.arr[…].inner`）。
+/// - **仍拒**：闭包读已移出源（E0382）；捕获后移出（E0505）；闭包内绑定元素聚合（E0508；R31/R32）。
+/// - **保持允**：闭包标量读 `sa.arr[0].inner.r.a`；闭包移出字段来源 `take_wn(sa.w.inner)`（Rust 允：闭包按值捕获字段）。
+///
+/// 允（rustc 允）：闭包标量读；闭包按值取字段来源 `take_wn(sa.w.inner)`。
+/// 拒（rustc 拒）：闭包体元素来源按值复制/移出（调用实参/`if`/`print`/聚合/元组/嵌套闭包/捕获后移出）；闭包内绑定元素聚合。
+/// 边界（→R35+）：`return sa.arr[0]`/`return sa.arr[0].inner` 在闭包内先被 E-BORROW-ESCAPE（v1 无生命周期 GAP）拒；
+/// 与 Rust E0507/E0508 同为拒绝但诊断族不同（记录，不写成已验证）；IR-83 保持 OPEN；C23 待 Lead；其余见矩阵。
+#[test]
+fn closure_body_element_source_rejected_r34() {
+    let rej = |name: &str, src: &str| {
+        let s = format!("{HEADER}\n{src}");
+        let (ok, err) = check(name, &s);
+        assert!(!ok, "[{name}] 应被拒绝：{err}\n{s}");
+    };
+    let acc = |name: &str, src: &str| {
+        let s = format!("{HEADER}\n{src}");
+        let (ok, err) = check(name, &s);
+        assert!(ok, "[{name}] 不应被拒绝：{err}\n{s}");
+    };
+    let st = "struct P126 {\n    a: i64,\n    b: i64\n}\nstruct Wn126 {\n    r: &mut P126,\n    s: &mut P126\n}\nstruct W2126 {\n    inner: Wn126,\n    r: &mut P126,\n    s: &mut P126\n}\nstruct SA126 {\n    arr: [W2126; 2],\n    w: W2126\n}\nstruct O2126 {\n    w: W2126\n}\nfn take_wn126(x: Wn126) i64 {\n    return x.r.a\n}\nfn take_w2126(x: W2126) i64 {\n    return x.inner.r.a\n}\nfn take_o2126(x: O2126) i64 {\n    return x.w.inner.r.a\n}\n";
+    let mk = |body: &str| {
+        format!("{st}fn main() i64 {{\n    let mut p1: P126 = P126(1i64, 2i64)\n    let mut q1: P126 = P126(3i64, 4i64)\n    let mut p2: P126 = P126(5i64, 6i64)\n    let mut q2: P126 = P126(7i64, 8i64)\n    let mut p3: P126 = P126(11i64, 12i64)\n    let mut q3: P126 = P126(13i64, 14i64)\n    let mut p4: P126 = P126(15i64, 16i64)\n    let mut q4: P126 = P126(17i64, 18i64)\n    let mut p5: P126 = P126(21i64, 22i64)\n    let mut q5: P126 = P126(23i64, 24i64)\n    let mut p6: P126 = P126(25i64, 26i64)\n    let mut q6: P126 = P126(27i64, 28i64)\n    let mut sa: SA126 = SA126([W2126(Wn126(&mut p1, &mut q1), &mut p2, &mut q2), W2126(Wn126(&mut p3, &mut q3), &mut p4, &mut q4)], W2126(Wn126(&mut p5, &mut q5), &mut p6, &mut q6))\n{body}}}\n")
+    };
+    // 允：闭包标量读；闭包按值取字段来源（Rust 允）
+    acc("b9r34_closure_scalar_read_allowed", &mk("    let f = || -> i64 { return sa.arr[0].inner.r.a }\n    let z: i64 = f()\n    return z\n"));
+    acc("b9r34_closure_field_source_move_allowed", &mk("    let f = || -> i64 { return take_wn126(sa.w.inner) }\n    let z: i64 = f()\n    return z\n"));
+    // 拒：D325 全部形态（闭包体元素来源按值复制/移出）
+    rej("b9r34_closure_take_wn_inner_el_rejected", &mk("    let f = || -> i64 { return take_wn126(sa.arr[0].inner) }\n    let z: i64 = f()\n    return z\n"));
+    rej("b9r34_closure_take_w2_el_rejected", &mk("    let f = || -> i64 { return take_w2126(sa.arr[0]) }\n    let z: i64 = f()\n    return z\n"));
+    rej("b9r34_closure_if_take_el_rejected", &mk("    let f = || -> i64 { if take_wn126(sa.arr[0].inner) > 0 { return 1i64 }\n        return 0i64 }\n    let z: i64 = f()\n    return z\n"));
+    rej("b9r34_closure_print_take_el_rejected", &mk("    let f = || -> i64 { print(\"@{take_wn126(sa.arr[0].inner)}\")\n        return 0i64 }\n    let z: i64 = f()\n    return z\n"));
+    rej("b9r34_closure_take_o2_el_rejected", &mk("    let f = || -> i64 { return take_o2126(O2126(sa.arr[0])) }\n    let z: i64 = f()\n    return z\n"));
+    rej("b9r34_closure_tuple_el_rejected", &mk("    let f = || -> i64 { let t: (Wn126, i64) = (sa.arr[0].inner, 1i64)\n        return t.1 }\n    let z: i64 = f()\n    return z\n"));
+    rej("b9r34_closure_nested_take_el_rejected", &mk("    let f = || -> i64 { let g = || -> i64 { return take_w2126(sa.arr[0]) }\n        return g() }\n    let z: i64 = f()\n    return z\n"));
+    rej("b9r34_closure_capture_then_move_take_el_rejected", &mk("    let f = || -> i64 { return take_w2126(sa.arr[0]) }\n    sa.arr[0] = sa.w\n    let z: i64 = f()\n    return z\n"));
+}

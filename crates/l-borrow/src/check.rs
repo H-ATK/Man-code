@@ -4296,7 +4296,13 @@ fn check_fn(f: &MirFn, fns: &[MirFn], types: &TypeTable, diags: &mut Vec<Diagnos
     // 跳过 may-def / NLL / 数据流（对无借用的大函数（H3 100k 行、readall 等）是纯开销；旧实现 O(n²)）。
     // B8-R1：**无 Ref 事实但含引用/函数指针/闭包局部或参数**（`fn g(a:&mut i64){ two(a,a) }` / `apply_mut` 的 `f(a,a)`）
     // 也要跑运行期调用点检查——否则引用参数别名漏检（R1/P16 旧允 FN）。平凡无引用函数仍走快路径。
+    // B9-R34（D325 必修 FN）：**闭包体**即使无 `Ref` 事实/无引用局部也不能走事实空早退——
+    // 闭包体 `_1 = _0.*.cap0` 后 `take_wn(_1.arr[idx].inner)` 等“元素来源按值复制/移出”必须由
+    // 主循环的 `check_mut_ref_copy_out`（R21 ①）/元素规则拒绝（rustc E0507/E0508）。
+    // 闭包体小（少 locals/语句），走完整循环开销可忽略。
+    let closure_body = f.name.starts_with("__closure");
     if facts.is_empty()
+        && !closure_body
         && !f.locals.iter().any(|l| {
             matches!(
                 types.data(l.ty),

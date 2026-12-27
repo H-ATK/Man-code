@@ -5,7 +5,7 @@
   "authors": "mainline（与 independent `docs/l9.5/independent-review-p36-rust-differential-matrix-2026-12-27.md`、verify R31–R32 探针对齐）",
   "method": "对照 independent 矩阵 + P35 终稿/verify + 主线探针（P36a/R31/R32、R33 HashMap）；非形式化等价证明；未 fuzz",
   "summary": {
-    "fn_confirmed": 0,
+    "fn_confirmed": "R32 基线 0；**D325 确认 1 族 FN**（A26：闭包体元素来源按值复制/移出；Man 允/Rust E0507/E0508；R24–R32 预存；非 R31/R32 回归）；**R34 已修**（`closure_body` 早退绕过；`check_mut_ref_copy_out` R21 ① 拒绝；回归测试 8 拒）→ **修复后 FN 0（待 verify 复核）**；C23 = FN-DIFF（rustc-conservative；运行时安全；待 Lead 决定）",
     "must_fix_resolved_r33": [
       "HashMapInsert/HashMapGetOrInsert 字段来源：N/A——HashMap 第一刀仅 i64/i64；值聚合在类型层 E-UNSUPPORTED（R33 H33 探针）；R26 代码为防御性，不可写成已验证",
       "HashMapGet 聚合路径：N/A（同上）"
@@ -32,7 +32,22 @@
       "E5/E6 返回含引用聚合/引用（GAP-03；v1 无生命周期；非 FN）"
     ],
     "ir83": "OPEN（不关闭；不新开）",
-    "note": "接受并冻结的 FP 不写成已验证；残余 → R41+/post-Gate-L；P36b 必修以 FN/P0/未验证为主；R33 无代码改动（矩阵+HashMap N/A 探针）"
+    "note": "接受并冻结的 FP 不写成已验证；残余 → R41+/post-Gate-L；P36b 必修以 FN/P0/未验证为主；R33 无代码改动（矩阵+HashMap N/A 探针）",
+    "fn_diff": [
+      "C23 循环内字段重借用（Man allow / rustc E0499；rustc-conservative；运行时安全；待 Lead 决定）"
+    ],
+    "r34_verified": [
+      "多 cap/间接 env A20–A25：与 rustc 一致",
+      "循环/分支重初始化 C14–C22：14 例与 rustc 一致；C23=FN-DIFF（待 Lead）",
+      "**D325 FN A26 修复（R34；闭包体元素来源）**；A27/A28 对齐"
+    ],
+    "r34_note": "R34 tests +2（loop_reinit_and_multi_cap_closure_r34：7 允+8 拒；closure_body_element_source_rejected_r34：2 允+8 拒）；borrow 162→164；总测试 1896；矩阵 85→88 行",
+    "d325": [
+      "FN 1 族（A26）确认：闭包体元素来源按值复制/移出；R24–R32 预存",
+      "R34 修复：`check.rs` `closure_body = f.name.starts_with(\"__closure\")`；`facts.is_empty()` 早退加 `&& !closure_body`；R21 ① 元素规则生效（`cap.arr[…]`）",
+      "回归：`closure_body_element_source_rejected_r34`（2 允 + 8 拒）；F1–F12 probes 与 Rust 一致（A26 全拒；A27 拒；A28 允）",
+      "C23 仍待 Lead；A16/D10 待 Lead"
+    ]
   },
   "rows": [
     {
@@ -723,6 +738,196 @@
       "rust": "视",
       "status": "CLOSED R23",
       "evidence": "verify",
+      "note": ""
+    },
+    {
+      "id": "A20",
+      "category": "闭包捕获/路径",
+      "pattern": "多 cap：捕获 `sa.arr`+`sb.arr` 后移 `sa.w`（不相交）；读 `sb.arr`",
+      "man_r32": "允",
+      "rust": "允",
+      "status": "CLOSED R34",
+      "evidence": "R34 test; P36 R34 probes",
+      "note": ""
+    },
+    {
+      "id": "A21",
+      "category": "闭包捕获/路径",
+      "pattern": "多 cap：捕获 `sb`（只读 `sb.w`）后移 `sa.w`",
+      "man_r32": "允",
+      "rust": "允",
+      "status": "CLOSED R34",
+      "evidence": "R34 test",
+      "note": ""
+    },
+    {
+      "id": "A22",
+      "category": "闭包捕获/路径",
+      "pattern": "闭包经函数借整 `sa`（`rd_sa(&sa)`）后移 `sa.w`",
+      "man_r32": "拒",
+      "rust": "E0505",
+      "status": "CLOSED R34",
+      "evidence": "R34 test; rustc E0505",
+      "note": ""
+    },
+    {
+      "id": "A23",
+      "category": "闭包捕获/路径",
+      "pattern": "闭包经函数借 `sa.w`（`rd_w(&sa.w)`）后移 `sa.w`",
+      "man_r32": "拒",
+      "rust": "E0505",
+      "status": "CLOSED R34",
+      "evidence": "R34 test; rustc E0505",
+      "note": ""
+    },
+    {
+      "id": "A24",
+      "category": "闭包捕获/路径",
+      "pattern": "闭包经函数借 `sa.arr[0]`（`rd_w(&sa.arr[0])`）后移 `sa.w`",
+      "man_r32": "允",
+      "rust": "允",
+      "status": "CLOSED R34",
+      "evidence": "R34 test; rustc OK",
+      "note": ""
+    },
+    {
+      "id": "A25",
+      "category": "闭包捕获/路径",
+      "pattern": "移出目标 `sa.arr[0]=sa.w` 后闭包经 `rd_w(&sa.arr[0])` 读",
+      "man_r32": "允",
+      "rust": "允",
+      "status": "CLOSED R34",
+      "evidence": "R34 test; rustc OK",
+      "note": ""
+    },
+    {
+      "id": "C14",
+      "category": "部分移动/字段跟踪",
+      "pattern": "`while` 重初始化 fresh 根后使用",
+      "man_r32": "拒（&mut 根重借冲突）",
+      "rust": "E0499",
+      "status": "CLOSED R34",
+      "evidence": "R34 test; rustc E0499",
+      "note": ""
+    },
+    {
+      "id": "C15",
+      "category": "部分移动/字段跟踪",
+      "pattern": "`while` 每轮移出 `sa.w`",
+      "man_r32": "拒",
+      "rust": "E0382",
+      "status": "CLOSED R34",
+      "evidence": "R34 test; rustc E0382",
+      "note": ""
+    },
+    {
+      "id": "C16",
+      "category": "部分移动/字段跟踪",
+      "pattern": "`while` 移出+重初始化 fresh 根",
+      "man_r32": "拒（&mut 根重借冲突）",
+      "rust": "E0499",
+      "status": "CLOSED R34",
+      "evidence": "R34 test; rustc E0499",
+      "note": ""
+    },
+    {
+      "id": "C17",
+      "category": "部分移动/字段跟踪",
+      "pattern": "`if` 移出 / `else` 重初始化 后使用",
+      "man_r32": "拒",
+      "rust": "E0382",
+      "status": "CLOSED R34",
+      "evidence": "R34 test; rustc E0382",
+      "note": ""
+    },
+    {
+      "id": "C18",
+      "category": "部分移动/字段跟踪",
+      "pattern": "`if` 双分支重初始化（fresh 根）后使用",
+      "man_r32": "允",
+      "rust": "允",
+      "status": "CLOSED R34",
+      "evidence": "R34 test; rustc OK",
+      "note": ""
+    },
+    {
+      "id": "C19",
+      "category": "部分移动/字段跟踪",
+      "pattern": "`loop` 重初始化 fresh 根 + break 后使用",
+      "man_r32": "拒（&mut 根重借冲突）",
+      "rust": "E0499",
+      "status": "CLOSED R34",
+      "evidence": "R34 test; rustc E0499",
+      "note": ""
+    },
+    {
+      "id": "C20",
+      "category": "部分移动/字段跟踪",
+      "pattern": "`loop` 移出 + 条件 break",
+      "man_r32": "拒",
+      "rust": "E0382",
+      "status": "CLOSED R34",
+      "evidence": "R34 test; rustc E0382",
+      "note": ""
+    },
+    {
+      "id": "C21",
+      "category": "部分移动/字段跟踪",
+      "pattern": "`loop { let g=sa.w; break }`（无条件 break 移出一次）",
+      "man_r32": "允",
+      "rust": "允",
+      "status": "CLOSED R34",
+      "evidence": "R34 test; rustc OK",
+      "note": ""
+    },
+    {
+      "id": "C22",
+      "category": "部分移动/字段跟踪",
+      "pattern": "`if` 两分支各移出一次（无后续使用）",
+      "man_r32": "允",
+      "rust": "允",
+      "status": "CLOSED R34",
+      "evidence": "R34 test; rustc OK",
+      "note": ""
+    },
+    {
+      "id": "C23",
+      "category": "部分移动/字段跟踪",
+      "pattern": "`while i<2 { sa.w=W2(fresh13); let g=sa.w; sa.w=W2(fresh15); i+=1 }; sa.w.inner.r.a`（循环内字段重借用 + 移出/重赋）",
+      "man_r32": "允",
+      "rust": "E0499（rustc 保守：循环出口旧值可能仍持借）",
+      "status": "FN-DIFF（rustc-conservative；运行时安全；非 P0；待 Lead 决定修/接受）",
+      "evidence": "R34 probe M10 man+rs; X_b/Z3/Z4",
+      "note": "逐次执行无别名：g 每轮末 drop；重赋前旧值已移出/覆盖。若 Lead 决定对齐 rustc → 需循环内字段重借用保守规则（P36c/后续）；若接受 → 冻结文档化（不宣称 Rust 等价）"
+    },
+    {
+      "id": "A26",
+      "category": "闭包捕获/路径",
+      "pattern": "**闭包体内元素来源按值复制/移出**（`|| take_wn(sa.arr[0].inner)`/`|| take_w2(sa.arr[0])`/`if`/`print`/`O2(...)`/元组/嵌套闭包/捕获后移出）",
+      "man_r32": "R32 允（FN）→ **R34 拒**",
+      "rust": "E0507/E0508",
+      "status": "FIXED R34（D325 FN；修复后 FN 0 待 verify）",
+      "evidence": "R34 test `closure_body_element_source_rejected_r34`（8 拒）；F1–F8 probes",
+      "note": "根因：闭包体无 Ref 事实 → `facts.is_empty()` 早退绕过 `check_mut_ref_copy_out`；修：`closure_body` 不走早退；元素来源由 R21 ① 拒（`cap.arr[…]`）"
+    },
+    {
+      "id": "A27",
+      "category": "闭包捕获/路径",
+      "pattern": "闭包体内 `return sa.arr[0]`/`return sa.arr[0].inner`（元素来源返回）",
+      "man_r32": "拒（E-BORROW-ESCAPE）",
+      "rust": "E0507/E0508",
+      "status": "CLOSED（诊断族不同：E-BORROW-ESCAPE；同为拒）",
+      "evidence": "R34 F9/F10 probes",
+      "note": "Rust 亦拒；Man 以 v1 无生命周期 E-BORROW-ESCAPE 拒（记录，不写成已验证）"
+    },
+    {
+      "id": "A28",
+      "category": "闭包捕获/路径",
+      "pattern": "闭包标量读 `sa.arr[0].inner.r.a`；闭包按值取字段来源 `take_wn(sa.w.inner)`",
+      "man_r32": "允",
+      "rust": "允",
+      "status": "CLOSED R34",
+      "evidence": "R34 test; F11/F12 probes",
       "note": ""
     }
   ]

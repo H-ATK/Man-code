@@ -1,31 +1,33 @@
-# P36 Rust 差分矩阵（主线；D320 P36b 前置；B9 R1–R32 基线 + R33 HashMap 复核）——2026-12-27
+# P36 Rust 差分矩阵（主线；D320 P36b 前置；B9 R1–R34 基线 + R33/R34 差分验证与 D325 FN 修复）——2026-12-27
 
-> 角色：主线 AI（R33；P36b 第一轮）；与独立评审 `docs/l9.5/independent-review-p36-rust-differential-matrix-2026-12-27.md`（`8b4d800a`）及 verify R31–R32 探针对齐；L2；只写 `docs/l9.5`；不跳 CI/不 waiver/不预判 v57；IR-83 保持 OPEN。
+> 角色：主线 AI（R33 初版；R34 增补/D325 修复）；与独立评审 `docs/l9.5/independent-review-p36-rust-differential-matrix-2026-12-27.md`（`8b4d800a`；2A `6f867300`；D325）及 verify R31–R32 探针对齐；L2；只写 `docs/l9.5`；不跳 CI/不 waiver/不预判 v57；IR-83 保持 OPEN。
 
-> **结论**：**FN 截至 R32 无已确认**（R31/R32 新 FP 修复未引入 FN；R33 HashMap 复核未发现 FN）；**P36b 必修清单中 HashMapInsert/HashMapGetOrInsert/HashMapGet 字段来源判 N/A**——Man `HashMap` 第一刀仅 `i64/i64`，值聚合在类型层 `E-UNSUPPORTED`（R33 H33 探针；R26 的字段跟踪为防御性代码，不写成已验证）；其余「未验证/复杂」项按 D320 **接受并冻结→R41+**；低价值保守 FP 建议冻结（清单见 §7）；`return t.0`/`return w` = **GAP-03**（v1 无生命周期，非 FN）。
+> **结论（R34 更新）**：**D325 确认 1 族 FN（A26：闭包体元素来源按值复制/移出；Man 允/Rust E0507/E0508；R24–R32 预存）→ R34 已修（`closure_body` 早退绕过；R21 ① 生效；回归 8 拒）→ 修复后 FN 0（待 verify 复核）**；**新发现 FN-DIFF 1（C23：循环内字段重借用——Man 允/rustc E0499；rustc 保守分析；逐次执行无别名→运行时安全；非 P0；待 Lead 决定修或接受，不静默冻结）**；多 cap/间接 env A20–A25、循环/分支重初始化 C14–C22 与 rustc 一致；HashMap B18/B19 = N/A（仅 i64/i64；值聚合 `E-UNSUPPORTED`）；其余「未验证/复杂」按 D320 接受并冻结→R41+；低价值 FP 冻结清单见 §7；`return t.0`/`return w`=GAP-03。
 
 ## 0. 方法
 
-- Man 侧：B9 R1–R32 收口代码（R31 `4bd0e45c`；R32 `e22917c6`）+ 主线探针（`%TEMP%\b9r31-probe`、`b9r32-probe`、`b9r33-probe`；R33 H33 HashMap 探针已存档 `docs/l9.5/p36-rust-diff-probes/`）；Rust 侧：`rustc 1.100.1 --edition=2021` 最小对照（取自 independent 矩阵/verify 探针 + R33 对照）。
-- 分类：`CLOSED`=已收口且与 Rust 对齐（保守方向一致）；`FP`=保守拒绝（Rust 允/Man 拒；非 FN）；`FP-STRUCT`=结构性拒绝（E-NOT-A-PLACE 等）；`GAP`=语言 GAP；`N/A`=当前类型层不支持（非 FN）；`UNVERIFIED`=未独立覆盖（接受冻结或 P36c 抽验）；`FN`=Man 允/Rust 拒（**当前 0**）。
-- 非穷尽：本矩阵是 B9 已覆盖族 + 探针的差分汇总，不是完整 Rust 借用检查器等价性证明；不含 fuzz/形式化。
+- Man 侧：B9 R1–R34 工作树（R31 `4bd0e45c`；R32 `e22917c6`；R33 矩阵；R34 修复 `check.rs` closure_body + 测试）；Rust 侧：`rustc 1.100.1 --edition=2021` 最小对照（R33/R34 探针已存档 `docs/l9.5/p36-rust-diff-probes/`）；探针：`%TEMP%\b9r31-probe`、`b9r32-probe`、`b9r33-probe`、`b9r34-probe2`、`b9r34-rust`、`b9r34-fn`。
+- 分类：`CLOSED`=已收口且与 Rust 对齐；`FP`=保守拒绝（Rust 允/Man 拒；非 FN）；`FP-STRUCT`=结构规则；`GAP`=语言 GAP；`N/A`=类型层不支持（非 FN）；`FN-DIFF`=Man 允/Rust 拒的差异（需分类）；`UNVERIFIED`=未独立覆盖。
+- 非穷尽：本矩阵是 B9 已覆盖族 + 探针的差分汇总，不是完整等价性证明；不含 fuzz/形式化。
 
-## 1. 行计数（本矩阵）
+## 1. 行计数（R34）
 
 | 状态 | 行数 |
 |---|---|
-| CLOSED | 53 |
+| CLOSED | 70 |
+| FIXED | 1 |
+| FN-DIFF | 1 |
 | FP | 9 |
 | FP-STRUCT | 1 |
 | FP/UNVERIFIED | 1 |
 | GAP-03 | 2 |
 | N/A | 2 |
 | UNVERIFIED/保守 | 1 |
-| **合计** | **69** |
+| **合计** | **88** |
 
-## 2. 闭包捕获/路径（A）
+## 2. 闭包捕获/路径
 
-| # | 模式（Rust 2021 语义） | Man R32 | Rust | 状态/证据 |
+| # | 模式 | Man R34 | Rust | 状态/证据 |
 |---|---|---|---|---|
 | A1 | sa.arr[0]=sa.w; f=|| sa.arr[0].inner.r.a; f() | 允 | 允 | **CLOSED**；R31/R32 tests; P36a probes |
 | A2 | 同上 arr[1]/format/+1/动态下标/共享标量引用/实参/return | 允 | 允 | **CLOSED**；R33 probe; P36a |
@@ -46,10 +48,19 @@
 | A17 | 闭包体经函数/间接读 env（字段路径未见→整根保守） | 保守拒 | 视函数 | **FP/UNVERIFIED（冻结候选）**；R31 报告 §4 |
 | A18 | 捕获后经根 &mut（p1 等）写 | 拒 | 视别名 | **FP（保守；冻结候选）**；R32 报告 §4 |
 | A19 | 捕获后移出被捕获字段（R28 源/目标） | 拒 | E0505/E0506 | **CLOSED**；R28/R32 tests |
+| A20 | 多 cap：捕获 `sa.arr`+`sb.arr` 后移 `sa.w`（不相交）；读 `sb.arr` | 允 | 允 | **CLOSED R34**；R34 test; P36 R34 probes |
+| A21 | 多 cap：捕获 `sb`（只读 `sb.w`）后移 `sa.w` | 允 | 允 | **CLOSED R34**；R34 test |
+| A22 | 闭包经函数借整 `sa`（`rd_sa(&sa)`）后移 `sa.w` | 拒 | E0505 | **CLOSED R34**；R34 test; rustc E0505 |
+| A23 | 闭包经函数借 `sa.w`（`rd_w(&sa.w)`）后移 `sa.w` | 拒 | E0505 | **CLOSED R34**；R34 test; rustc E0505 |
+| A24 | 闭包经函数借 `sa.arr[0]`（`rd_w(&sa.arr[0])`）后移 `sa.w` | 允 | 允 | **CLOSED R34**；R34 test; rustc OK |
+| A25 | 移出目标 `sa.arr[0]=sa.w` 后闭包经 `rd_w(&sa.arr[0])` 读 | 允 | 允 | **CLOSED R34**；R34 test; rustc OK |
+| A26 | **闭包体内元素来源按值复制/移出**（`|| take_wn(sa.arr[0].inner)`/`|| take_w2(sa.arr[0])`/`if`/`print`/`O2(...)`/元组/嵌套闭包/捕获后移出） | R32 允（FN）→ **R34 拒** | E0507/E0508 | **FIXED R34（D325 FN；修复后 FN 0 待 verify）**；R34 test `closure_body_element_source_rejected_r34`（8 拒）；F1–F8 probes |
+| A27 | 闭包体内 `return sa.arr[0]`/`return sa.arr[0].inner`（元素来源返回） | 拒（E-BORROW-ESCAPE） | E0507/E0508 | **CLOSED（诊断族不同：E-BORROW-ESCAPE；同为拒）**；R34 F9/F10 probes |
+| A28 | 闭包标量读 `sa.arr[0].inner.r.a`；闭包按值取字段来源 `take_wn(sa.w.inner)` | 允 | 允 | **CLOSED R34**；R34 test; F11/F12 probes |
 
-## 3. 容器 API（B）
+## 3. 容器 API
 
-| # | 模式 | Man R32 | Rust | 状态/证据 |
+| # | 模式 | Man R34 | Rust | 状态/证据 |
 |---|---|---|---|---|
 | B1 | 裸局部值聚合 vec_push/set/insert 后源再用 | 拒 | E0382 | **CLOSED R25**；verify R25–R26 |
 | B2 | 容器字段/元素/解引用来源（vec_push(vv,sa.w) 等）源再用 | 拒 | E0382/E0508/E0507 | **CLOSED R26/R28**；verify R26/R28 |
@@ -71,9 +82,9 @@
 | B18 | HashMapInsert/HashMapGetOrInsert 字段来源（值聚合） | N/A（类型检查拒 E-UNSUPPORTED） | Rust HashMap<K,W2> 允 insert（移动） | **N/A（HashMap 第一刀仅 i64/i64；非 FN；未来 HashMap agg 值 GAP）**；R33 H33 probes |
 | B19 | HashMapGet 路径（返回聚合） | N/A（E-UNSUPPORTED） | Rust get 返回 Option<&V> | **N/A（同上）**；R33 H33 probes |
 
-## 4. 部分移动/字段跟踪（C）
+## 4. 部分移动/字段跟踪
 
-| # | 模式 | Man R32 | Rust | 状态/证据 |
+| # | 模式 | Man R34 | Rust | 状态/证据 |
 |---|---|---|---|---|
 | C1 | 裸局部聚合移动后源再用 | 拒 | E0382 | **CLOSED R22**；verify |
 | C2 | 字段/元组部分移动（let h: Wn=sa.w.inner / sa.w / w2.inner / t.0） | 允 | 允 | **CLOSED R25**；verify R25 |
@@ -88,10 +99,20 @@
 | C11 | vec_push(vv,sa.w) 后重赋/子字段重初始化 | 允/拒 | 允/E0382 | **CLOSED R26**；P35f |
 | C12 | 复杂/循环内重初始化组合 | 保守 | 视 | **UNVERIFIED/保守（冻结→R41+ 或 P36b 抽验）**；independent C12 |
 | C13 | 闭包整根 env 字段部分移出（R28） | 已修 | 允 | **CLOSED R31/R32**；R28/R31 |
+| C14 | `while` 重初始化 fresh 根后使用 | 拒（&mut 根重借冲突） | E0499 | **CLOSED R34**；R34 test; rustc E0499 |
+| C15 | `while` 每轮移出 `sa.w` | 拒 | E0382 | **CLOSED R34**；R34 test; rustc E0382 |
+| C16 | `while` 移出+重初始化 fresh 根 | 拒（&mut 根重借冲突） | E0499 | **CLOSED R34**；R34 test; rustc E0499 |
+| C17 | `if` 移出 / `else` 重初始化 后使用 | 拒 | E0382 | **CLOSED R34**；R34 test; rustc E0382 |
+| C18 | `if` 双分支重初始化（fresh 根）后使用 | 允 | 允 | **CLOSED R34**；R34 test; rustc OK |
+| C19 | `loop` 重初始化 fresh 根 + break 后使用 | 拒（&mut 根重借冲突） | E0499 | **CLOSED R34**；R34 test; rustc E0499 |
+| C20 | `loop` 移出 + 条件 break | 拒 | E0382 | **CLOSED R34**；R34 test; rustc E0382 |
+| C21 | `loop { let g=sa.w; break }`（无条件 break 移出一次） | 允 | 允 | **CLOSED R34**；R34 test; rustc OK |
+| C22 | `if` 两分支各移出一次（无后续使用） | 允 | 允 | **CLOSED R34**；R34 test; rustc OK |
+| C23 | `while i<2 { sa.w=W2(fresh13); let g=sa.w; sa.w=W2(fresh15); i+=1 }; sa.w.inner.r.a`（循环内字段重借用 + 移出/重赋） | 允 | E0499（rustc 保守：循环出口旧值可能仍持借） | **FN-DIFF（rustc-conservative；运行时安全；非 P0；待 Lead 决定修/接受）**；R34 probe M10 man+rs; X_b/Z3/Z4 |
 
-## 5. 索引/解引用（D）
+## 5. 索引/解引用
 
-| # | 模式 | Man R32 | Rust | 状态/证据 |
+| # | 模式 | Man R34 | Rust | 状态/证据 |
 |---|---|---|---|---|
 | D1 | 元素来源→具名局部（let h: Wn=sa.arr[0].inner 等） | 拒 | E0508/E0507 | **CLOSED R25**；verify R25 |
 | D2 | *r 移出值聚合（let h: W2=*r） | 拒 | E0507 | **CLOSED R25**；verify R25 |
@@ -105,9 +126,9 @@
 | D10 | 把 &mut 字段移出到局部（let g: &mut Pair = sa.w.r） | 拒 | 允 | **FP（既有；冻结/待 Lead 决定）**；R33 probe; P36a |
 | D11 | let r: &mut Pair = sa.w.inner.r（复制 &mut 出 index/field） | 拒 | E0507（index）/部分允 | **CLOSED（R29/R30 探针）**；R29/R30 |
 
-## 6. 分支/循环/重初始化/返回（E）
+## 6. 分支/循环/重初始化/返回
 
-| # | 模式 | Man R32 | Rust | 状态/证据 |
+| # | 模式 | Man R34 | Rust | 状态/证据 |
 |---|---|---|---|---|
 | E1 | CFG 路径敏感 may-moved（if/else 互斥、双分支、join、loop 重初始化） | 对齐主要例；近似 | 视 | **CLOSED R24/R25（主要例）；复杂/循环 UNVERIFIED**；verify R24/R25 |
 | E2 | loop move-once-break / reinit-then-cond-break / if-return-else-reinit | 允 | 允 | **CLOSED R24**；R24 probes |
@@ -119,20 +140,23 @@
 
 ## 7. 汇总（FN / 必修 / 未验证 / 冻结 / GAP）
 
-- **FN（已确认）**：**无（R32 基线；R33 HashMap 复核后仍无）**。
-- **P36b 必修（未验证/结构）**：
-  1. **HashMapInsert/HashMapGetOrInsert 字段来源 → N/A**：`HashMap<i64, W2>`/`HashMap<i64, Wn>`/`HashMap<i64, W2>` get_or_insert 均在类型层 `E-UNSUPPORTED`（仅 `HashMap<i64,i64>`）；`HashMap<i64,i64>` 无含 `&mut` 聚合 → 无移动/别名族问题；R26 字段跟踪为防御性代码，**不写成已验证**；未来 HashMap 聚合值支持另立 GAP（非 IR-83）。
+- **FN**：**D325 确认 1 族（A26：闭包体元素来源按值复制/移出；Man 允/Rust E0507/E0508；R24–R32 预存；非 R31/R32 回归）→ R34 已修**（`check.rs`：`closure_body = f.name.starts_with("__closure")`；`facts.is_empty()` 早退加 `&& !closure_body`；R21 ① 元素规则在闭包体生效；回归 `closure_body_element_source_rejected_r34` 2 允+8 拒；F1–F12 probes 与 Rust 一致）；**修复后 FN 0（待 verify 复核）**。**R34 新发现 FN-DIFF 1（C23）**：`while i<2 { sa.w=W2(fresh13); let g=sa.w; sa.w=W2(fresh15); i+=1 }; sa.w.inner.r.a` —— Rust E0499（循环内字段重借用保守分析），Man 允；逐次执行无别名→**运行时安全、非 unsoundness、非 P0**；**待 Lead 决定**（对齐 rustc 或接受冻结文档化；不静默冻结）。
+- **P36b 必修**：
+  1. **HashMapInsert/HashMapGetOrInsert 字段来源 → N/A**（仅 i64/i64；值聚合 `E-UNSUPPORTED`；R33 H33 探针；R26 防御性代码不写成已验证）。
   2. **HashMapGet 聚合路径 → N/A**（同上）。
-  3. 其余：部分 Rvalue 变体剩余、复杂/循环重初始化组合、闭包间接 env/多 cap 嵌套 → 按 D320 **接受并冻结→R41+**（不写成已验证；P36c 可抽验）。
-  4. **`&mut` 引用字段移出到局部（A16/D10）**：Rust 允/Man 拒（既有规则；保守 FP，非 FN）；建议冻结（Lead 决定）；若 Lead 定为必修则 P36c/后续单独评估（高风险：涉及 `&mut` 事实重挂与源复用追踪）。
-- **低价值保守 FP（建议冻结文档化；R41+/post-Gate-L；不写成已验证）**：A13 捕获后共享读同一字段；A14 嵌套闭包；A15 FnMut 写 env；A16/D10 移出 `&mut` 字段；A17 间接读 env；A18 根 `&mut` 写；B6 `vec_extend(v1,v2)`；B7 `vec_extend` Vec<i64> 元素；B13 `vec_get` 可变/`&mut *vec_get`；B14 `vec_get` 写（E-NOT-A-PLACE 结构规则）；C12 复杂/循环重初始化。
-- **GAP（非 FN）**：E5/E6（`return t.0`/`return w`/返回引用；v1 无生命周期）→ GAP-03 边界；1.0 前是否需生命周期设计由 Lead/用户决定；不宣称已支持。
-- **IR-83**：**OPEN（不关闭/不新开）**；本矩阵为 P36b 前置；FN/P0/未验证在 P36b/P36c 收敛后由 Lead/verify 决定关闭时机。
-- **R33 状态**：R33 无运行时改动（矩阵 + HashMap N/A 探针 + 探针存档）；R31/R32 收口；**R32 CI 仍受 D321 账单阻塞**；P36b 波次门/CI/复核/verify 待 R33–R36 末（D320）；不跳 CI/不 waiver。
+  3. **A26 闭包体元素来源 FN → FIXED R34**（D325；见上）；A27/A28 对齐。
+  4. **多 cap/间接 env A20–A25 → CLOSED R34**；**循环/分支重初始化 C14–C22 → CLOSED R34**；**C23 → FN-DIFF 待 Lead**。
+  5. 其余未验证/复杂项（部分 Rvalue 变体剩余、更复杂/循环重初始化组合、闭包间接 env 其他形态）→ 按 D320 接受并冻结→R41+（不写成已验证；P36c 可抽验）。
+  6. **`&mut` 引用字段移出到局部（A16/D10）**：Rust 允/Man 拒（保守 FP，非 FN）；建议冻结（Lead 决定）。
+- **低价值保守 FP（冻结文档化；R41+/post-Gate-L；不写成已验证）**：A13 捕获后共享读同一字段；A14 嵌套闭包；A15 FnMut 写 env；A16/D10 移出 `&mut` 字段；A17 间接读 env（A22–A25 已收窄）；A18 根 `&mut` 写；B6 `vec_extend(v1,v2)`；B7 `vec_extend` Vec<i64> 元素；B13 `vec_get` 可变/`&mut *vec_get`；B14 `vec_get` 写（E-NOT-A-PLACE 结构规则）；C12 复杂/循环重初始化（C14–C22 已收窄）。
+- **GAP（非 FN）**：E5/E6（`return t.0`/`return w`/返回引用；v1 无生命周期）→ GAP-03 边界；A27 闭包返回元素亦先触发 E-BORROW-ESCAPE（同拒，诊断族不同）；不宣称已支持。
+- **IR-83**：**OPEN（不关闭/不新开）**；D325 FN 已修（待 verify）；C23 待 Lead；FN/P0/未验证在 P36b/P36c 收敛后由 Lead/verify 决定关闭时机。
 
 ## 8. 证据与限制
 
-- 独立矩阵：`docs/l9.5/independent-review-p36-rust-differential-matrix-2026-12-27.md`（`8b4d800a`；FN 0；28+17 探针）；verify R31/R32 探针 50 文件（`50571964`）。
-- R33 探针存档：`docs/l9.5/p36-rust-diff-probes/`（H33_* 5 例 + README：Man 实测 + Rust 对照说明）。
-- 限制：非形式化等价证明；未 fuzz；HashMap 聚合值未支持（N/A 非已验证）；A16/D10 冻结待 Lead；R32 CI 受账单阻塞（D321）未绿；R31/R32 未 clean；不预判 v57。
+- 独立矩阵：`docs/l9.5/independent-review-p36-rust-differential-matrix-2026-12-27.md`（`8b4d800a`；2A `6f867300`；D325）；verify R31/R32 探针（`50571964`）。
+- R33 探针：`docs/l9.5/p36-rust-diff-probes/H33_*`（HashMap N/A）。
+- R34 探针：`docs/l9.5/p36-rust-diff-probes/r34/`（M1–M10 + M34/R_M 系列 Man/Rust 对照 + README；C23=M10）；D325 F1–F12（`%TEMP%\\b9r34-fn`；结果见 R34 报告）。
+- R34 回归测试：`loop_reinit_and_multi_cap_closure_r34`（7 允+8 拒）、`closure_body_element_source_rejected_r34`（2 允+8 拒）；borrow 162→164；总测试 1896；R-12 11/11（sha `AAD34F26…`）。
+- 限制：非形式化等价证明；未 fuzz；C23 分类待 Lead；A16/D10 冻结待 Lead；R32 CI 受账单阻塞 D321 未绿；R31 clean；R32 未 clean；R33/R34 波内；D325 FN 修复待 verify 独立核；不预判 v57。
 

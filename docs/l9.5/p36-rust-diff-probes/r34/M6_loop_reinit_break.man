@@ -1,0 +1,58 @@
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+struct Pair { a: i64, b: i64 }
+struct Wn { r: &mut Pair, s: &mut Pair }
+struct W2 { inner: Wn, r: &mut Pair, s: &mut Pair }
+struct SA { arr: [W2; 2], w: W2 }
+struct SB { arr: [W2; 2], w: W2 }
+fn rd_sa(x: &SA) i64 {
+    return x.arr[0].inner.r.a
+}
+fn rd_w(x: &W2) i64 {
+    return x.inner.r.a
+}
+fn main() i64 {
+    let mut p1: Pair = Pair(1i64, 2i64)
+    let mut q1: Pair = Pair(3i64, 4i64)
+    let mut p2: Pair = Pair(5i64, 6i64)
+    let mut q2: Pair = Pair(7i64, 8i64)
+    let mut p3: Pair = Pair(11i64, 12i64)
+    let mut q3: Pair = Pair(13i64, 14i64)
+    let mut p4: Pair = Pair(15i64, 16i64)
+    let mut q4: Pair = Pair(17i64, 18i64)
+    let mut p5: Pair = Pair(21i64, 22i64)
+    let mut q5: Pair = Pair(23i64, 24i64)
+    let mut p6: Pair = Pair(25i64, 26i64)
+    let mut q6: Pair = Pair(27i64, 28i64)
+    let mut p7: Pair = Pair(31i64, 32i64)
+    let mut q7: Pair = Pair(33i64, 34i64)
+    let mut p8: Pair = Pair(35i64, 36i64)
+    let mut q8: Pair = Pair(37i64, 38i64)
+    let mut p9: Pair = Pair(41i64, 42i64)
+    let mut q9: Pair = Pair(43i64, 44i64)
+    let mut p10: Pair = Pair(45i64, 46i64)
+    let mut q10: Pair = Pair(47i64, 48i64)
+    let mut p11: Pair = Pair(51i64, 52i64)
+    let mut q11: Pair = Pair(53i64, 54i64)
+    let mut p12: Pair = Pair(55i64, 56i64)
+    let mut q12: Pair = Pair(57i64, 58i64)
+    let mut p13: Pair = Pair(61i64, 62i64)
+    let mut q13: Pair = Pair(63i64, 64i64)
+    let mut p14: Pair = Pair(65i64, 66i64)
+    let mut q14: Pair = Pair(67i64, 68i64)
+    let mut p15: Pair = Pair(71i64, 72i64)
+    let mut q15: Pair = Pair(73i64, 74i64)
+    let mut p16: Pair = Pair(75i64, 76i64)
+    let mut q16: Pair = Pair(77i64, 78i64)
+    let mut sa: SA = SA([W2(Wn(&mut p1, &mut q1), &mut p2, &mut q2), W2(Wn(&mut p3, &mut q3), &mut p4, &mut q4)], W2(Wn(&mut p5, &mut q5), &mut p6, &mut q6))
+    let mut sb: SB = SB([W2(Wn(&mut p7, &mut q7), &mut p8, &mut q8), W2(Wn(&mut p9, &mut q9), &mut p10, &mut q10)], W2(Wn(&mut p11, &mut q11), &mut p12, &mut q12))
+    let c: bool = true
+    loop {
+        sa.w = W2(Wn(&mut p13, &mut q13), &mut p14, &mut q14)
+        if c { break }
+    }
+    let z: i64 = sa.w.inner.r.a
+    return z
+}
