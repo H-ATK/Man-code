@@ -101,3 +101,7 @@
 
 ## 16. D345 矩阵 2F / R38 复核（A43 嵌套修复确认；FnA/FnB 残留）
 - 矩阵 2F `814ea1de`：R38 A43 嵌套修复 K1/K2/K5/K8/K10 0→1、零回归；FnA/FnB 真实别名仍在；R38 未 clean；R39 WIP（check.rs）；R40 final；FN-OPEN≥2；IR-83 OPEN；P0 不 waiver；修好+CI 前不 clean；若 R40 未修好则 P36c/B9 40/40 不能 clean。
+
+## 17. D346 B9 40/40 收口 / P36 终稿验收（clean 31/40；P36 不 clean；CI 唯一阻塞）
+- P36 终稿 `9b03b5a3` + verify `d2f5814e` 验收；R37–R40 verify 完成；R40 门 765s/1904 PASS；B9 40/40 收口；clean 31/40；R32–R40 9 轮未 clean 全因 CI 账单 D321；P36a 阻塞/P36b/P36c 不 clean；P36 不 clean；FN-OPEN 0；IR-83 OPEN；P0 不 waiver。
+- 唯一剩余阻塞=CI 方案 A/B/C/D 待用户；CI 恢复后重跑 R32–R40/P36a/b/c 再判 clean；之后 Gate-L 其他关键块→Gate-L→Gate-E→Gate-S；docs task-112 可写但须标注 clean 31/40、P36 不 clean（CI）。
