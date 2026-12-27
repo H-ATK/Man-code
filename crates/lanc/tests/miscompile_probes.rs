@@ -1934,3 +1934,38 @@ fn b13_r9_c12_loop_reinit_aligned() {
     }
     println!("B13_R12_C12_ALIGNED reject=5 runnable=1 opt_levels=4");
 }
+
+// ---------------------------------------------------------------- B13-R13（GAP-25/GL-11j 批 18）：mem_replace/mem_swap 经 Box 解引用/Box 字段↔局部混合目标 4 O 级
+/// B13-R13（P88/B13 第十三轮；**GAP-25/GL-11j 编译器正确性——错编译检测体系化（批 18；mem_replace/mem_swap Box 解引用/混合目标 4 O 级）**）：
+/// 批 14（b12r1）覆盖 Box 字段 replace/swap 与 `mem_replace(&mut *b, Q)`；本轮扩到 `mem_swap` 两 Box 解引用、Box 解引用↔局部、
+/// Box 字段↔局部（Rust 允；归档 b13r9；4 O 级、stderr 空）：
+/// S1 `mem_swap(&mut *b, &mut *c)`→**9**（Q 值交换：len 4+2 + n 2+1）；S2 `mem_swap(&mut *b, &mut q)`→**9**；
+/// S3 `mem_replace(&mut p.b.s, "zz")`→**6**（old 4 + p.k 2）；S4 `mem_swap(&mut p.b.s, &mut s)`→**8**（4+2 + p.k 2）。
+///
+/// 不写成已验证/通用安全；不新开 IR/P0 族；IR-83 保持 OPEN；B13 非 B12/B11/B10/B9；不预判 v57。
+#[test]
+fn b13_r10_mem_swap_box_deref_opt_levels() {
+    let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../../docs/l9.5/p36-rust-diff-probes");
+    let cases: &[(&str, i32)] = &[
+        ("b13r9/S1_swap_deref_box_pair.man", 9),
+        ("b13r9/S2_swap_deref_box_and_local.man", 9),
+        ("b13r9/S3_replace_boxfield_from_local.man", 6),
+        ("b13r9/S4_swap_boxfield_and_local.man", 8),
+    ];
+    for (rel, want) in cases {
+        let path = root.join(rel);
+        assert!(path.is_file(), "归档探针缺失：{}", path.display());
+        for opt in ["-O0", "-O2", "-O3", "-Os"] {
+            assert_eq!(
+                run_exit(&path, opt),
+                Some(*want),
+                "{rel} {opt}：mem_replace/mem_swap Box 解引用/混合目标运行值应恒为 {want}"
+            );
+        }
+    }
+    println!(
+        "B13_BATCH18_MEM_SWAP_BOX_DEREF cases={} opt_levels=4",
+        cases.len()
+    );
+}
