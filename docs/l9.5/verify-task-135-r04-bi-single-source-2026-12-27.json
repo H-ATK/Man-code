@@ -1,0 +1,62 @@
+{
+  "schema": "man-verify-task-135-r04-bi-single-source/v1",
+  "at": "2026-12-27T20:05:00+08:00",
+  "task": "task-135 (verify-release): independent verify of task-132 fae1046c R-04 BI single-source/generation: authority 03 §5; -Sync idempotent; -CheckOnly 0/0/2 PASS (32 rows/85 names/9 planned); -VerifyDrift git diff --exit-code=0; negative drift (18 block / JSON -> fail exit1, restored); no changes to 03/core/CI/check.ps1/tutorial/HTML/18 other; GL-07 sufficiency assessment; no GL-07/Gate-L/1.0 closure; no signoff/v57; public/local no paid. Pause order D379: finish current task then pause; no new CI/VM/task; B10 R22 gate not killed.",
+  "target": {
+    "commit": "fae1046c", "task": "task-132 (docs-delivery)", "non_b9": true,
+    "files": ["scripts/contract-bi.ps1 (+223/-?)", "设计文档/18-附录：诊断码、属性、关键字、CLI总表.md (single hunk @@ -381,7 +381,43 @@; §7 only)", "docs/l9.5/gl-07-bi-index-2026-12-27.json (+579; 25,249 B)", "docs/l9.5/gl-07-r04-bi-single-source-2026-12-27.md (+43)"],
+    "diff_stat": "4 files changed, 877 insertions(+), 18 deletions(-)",
+    "protected_paths_unchanged": "git diff --name-only fae1046c^ fae1046c -- 03/crates/.github/scripts/check.ps1/docs/manual/dist = empty; 18 diff single hunk within §7 (current §7 L377-L424; §8 L425); 03 not modified; core/CI/check.ps1/tutorial/HTML untouched",
+    "file_hashes": {"18": "0e2d006afbc40e77e9600bbcf18a9ce8c770baa372f7d88860ad77434e1e0496", "json": "a797f3c2286f4bf533858a462dd699e4f7866262550e3cdf9573313bc1b25f40", "18_block_sha256": "f79ac4e1b23c680ab8901ba5d54c86c01395e10871b4d2876bf73bd9b8df3319"},
+    "target_files_unchanged_during_verify": "git diff bf0ea4f2..8114de25 (HEAD moved B10 R22) for 18/JSON/contract-bi.ps1 = empty"
+  },
+  "real_worktree": {
+    "head_at_verify": "bf0ea4f2 (then moved to 8114de25; target files unchanged)",
+    "checkonly": {"rc": 0, "result": "0 fail, 0 warn, 2 info -> PASS", "counts": "03 rows=32 ids=1..32 names=85 | 18 §7 ids=32 names=85 | source funcs=126 types=31 forms=3", "claims": "03=内建名 32 个 | 18 §7=32 条/BI-01..32 | 18 §1=内建名索引(32)", "source_missing": ["Arc","Cell","CStr","c-str","fmt::write","log","MaybeUninit","Rc","RefCell"], "single_source": "PASS (block_sha256=f79ac4e1b23c680ab8901ba5d54c86c01395e10871b4d2876bf73bd9b8df3319; planned=9)", "info_2": ["names_not_found_in_source", "source_only_functions"]},
+    "verifydrift": {"rc": 0, "output": "RESULT: 0 fail, 0 warn, 2 info -> PASS; DRIFT: git diff --exit-code -- 18 + index JSON -> exit=0"},
+    "target_files_clean": "git status --short -- 18/JSON/contract-bi.ps1 = empty at verify"
+  },
+  "temp_repo_tests": {
+    "setup": "git archive HEAD(bf0ea4f2) -> C:\\tmp\\t135-repo; git init + commit (base); target files identical to real worktree",
+    "base": {"checkonly": "rc0 0/0/2 PASS", "verifydrift": "rc0; git diff exit=0", "sha18": "0e2d006a...", "shaJson": "a797f3c2..."},
+    "sync_idempotent": {"sync1_rc": 0, "sync2_rc": 0, "18_hash_unchanged": true, "json_hash_unchanged": true, "git_status_after": "clean (empty)", "note": "Sync regenerated same block SHA f79ac4e1... and same JSON hash a797f3c2...; second Sync no diff; 18 BOM/EOL preserved (hash unchanged)"},
+    "negative_18_block": {"mutation": "inside BI-INDEX block: '> 生成索引（**单一源**' -> '> 生成索引X（**单一源**'", "checkonly_rc": 1, "finding": "1 fail bi_single_source_block_drift (current sha256=58c7528f...; expected=f79ac4e1...); RESULT: 1 fail, 0 warn, 2 info -> DRIFT", "restored": "git checkout; CheckOnly rc0 0/0/2 PASS"},
+    "negative_json": {"mutation": "'man-bi-index/1' -> 'man-bi-index/X'", "checkonly_rc": 1, "finding": "1 fail bi_single_source_json_drift; RESULT: 1 fail, 0 warn, 2 info -> DRIFT", "restored": "git checkout; CheckOnly rc0 0/0/2 PASS"},
+    "verifydrift_git_diff_isolation": {"mutation": "append trailing newline to JSON (TrimEnd makes checks still PASS)", "verifydrift_rc": 1, "output": "RESULT: 0 fail, 0 warn, 2 info -> PASS; DRIFT: git diff --exit-code -- 18 + index JSON -> exit=1", "restored": "git checkout; VerifyDrift rc0; git diff exit=0"},
+    "final": "git status clean; VerifyDrift rc0"
+  },
+  "single_source_facts": {
+    "authority": "设计文档/03-关键词、属性、内建名与语法总表.md §5 (BI-01..BI-32; unmodified by fae1046c)",
+    "generated": ["18 §7 BI-INDEX block between <!-- BI-INDEX:BEGIN ... --> / <!-- BI-INDEX:END --> (L383-L423)", "docs/l9.5/gl-07-bi-index-2026-12-27.json (deterministic; no timestamp/git_head; 25,249 B)"],
+    "json_counts": {"bi_ids": 32, "bi_names": 85, "source_covered": 76, "source_missing": 9, "planned_source_missing": 9, "source_only_functions": 83},
+    "planned_9": ["Arc","Cell","CStr","c-str","fmt::write","log","MaybeUninit","Rc","RefCell"],
+    "planned_wording": "18 block marks planned/未实现 (source-missing) and states 保持 9 名/不补 BI/不写成已支持; JSON classification='planned/not implemented (source-missing); not supported; not added to BI'",
+    "drift_guard": "-CheckOnly (read-only; task-124 CI step) fails on block/JSON drift/missing; -VerifyDrift adds git diff --exit-code on 18+JSON (exit1 on any worktree change); -Sync rewrites only 18 §7 block + JSON (never 03/source)"
+  },
+  "gl07_assessment": {
+    "r04_effect": "R-04 closes the BI single-source/generation sub-gap: 03 §5 is authoritative; 18 §7 block + index JSON are generated; drift is FAIL (block/JSON) in CheckOnly and git-diff-verified by VerifyDrift; 9 planned remain explicitly unsupported/planned; authority 03 untouched",
+    "remaining_gaps": ["attrs / CLI / diagnostics (codes) / keywords still read-only comparison via contract-all (no generation/auto-writeback; 18 Lead-owned)", "9 source-missing names remain planned/unsupported (documented, non-blocking per prior Lead stance; not implemented)", "BI is 32-item concept index; 83 source-only builtin function names not in BI (INFO, by design)", "drift guard in CI: task-124 contract-bi -CheckOnly will enforce block/JSON drift on next full CI run; R-04 commit is docs-only [skip ci] so not yet exercised in CI; -VerifyDrift is local/scheduled, not wired into CI/check.ps1", "stale status docs: task-131 matrix line still says 'BI 单一源人工' (pre-R-04) and closure matrix/GL-07 conclusion need update; 18 §10 history note may need R-04 note; p36 A57 row task-134 pending mainline", "independent review/Lead acceptance of R-04 and final GL-07 closure decision; evidence re-run/audit"],
+    "answer": "R-04 is sufficient for the BI single-source/generation sub-gap, but NOT sufficient by itself to close GL-07: attrs/CLI/diag/keywords remain read-only, 9 planned unsupported, docs/status + independent acceptance + final Lead/independent decision pending. Recommend: accept task-132/R-04 as verified (BI sub-gap), keep GL-07 OPEN, update matrix/GL-07 report, plan remaining contract areas, and let next full CI exercise single-source drift check.",
+    "context": "R-03 verified (task-127; fresh contract-all 0/0/5 archived); A57/B10-R14 verified (task-133; D377 accepted; not safety); fresh contract-all 0/0/5 remains latest formal (contract-all does not read §7; not rerun here during B10 gate/binary_stale); p36 matrix A57 row task-134 pending mainline (verify did not modify mainline files)"
+  },
+  "pause": "User/Lead pause order D379 (19:51): completed current task-135 only; no new task/round/CI/VM/build; did not kill B10 R22 gate (observed cargo/checks/qemu running; only light read-only/temp git/contract-bi checks); no paid; waiting for user/Lead resume.",
+  "residuals": [
+    "Not yet exercised in a full CI run after R-04 (commit fae1046c is docs-only [skip ci]); task-124 CI step will run -CheckOnly on next code push; local + temp repo verified",
+    "Single-source generation covers BI only (18 §7 block + JSON); attrs/CLI/diagnostics/keywords remain read-only contract-all areas",
+    "9 source-missing planned (Arc/Cell/CStr/c-str/fmt::write/log/MaybeUninit/Rc/RefCell) remain unsupported/planned (not added to BI, not claimed supported)",
+    "Temp tests ran in a fresh git-init copy of HEAD bf0ea4f2 (not a full clone); real worktree target files clean; target files unchanged through HEAD 8114de25",
+    "B10 R22 gate was running during verification (read-only/light checks only; no interference; gate not killed); B10 non-B9; HEAD moved during task",
+    "Status docs (task-131 matrix 'BI 单一源人工', GL-07 conclusion) need post-R-04 update by docs/Lead; p36 A57 row task-134 pending",
+    "GL-07 NOT closed; Gate-L NOT_PASSED; 1.0 unfinished; no release; no v57; no signoff; IR-83 OPEN"
+  ],
+  "verdict": {
+    "task_135": "PASS (verify) — R-04 single-source/generation & drift guard verified: authority 03 §5; -Sync idempotent; -CheckOnly 0/0/2 PASS (32/85/9); -VerifyDrift git diff=0; negative 18-block & JSON drift -> fail exit1; restored; protected paths untouched (4 files; 18 §7 only)",
+    "r04": "verified for BI single-source sub-gap; recommended for Lead/independent acceptance (task-132) with residuals",
+    "gl07": "NOT CLOSED; R-04 alone not sufficient (attrs/CLI/diag/keywords read-only, 9 planned, docs/CI/independent pending)",
+    "signoff": false
+  },
+  "evidence": {
+    "docs": ["docs/l9.5/verify-task-135-r04-bi-single-source-2026-12-27.md", "docs/l9.5/verify-task-135-r04-bi-single-source-2026-12-27.json"],
+    "archive": "Man大文件/task-135-r04-bi-single-source-2026-12-27/ (real-worktree-checkonly.txt, real-worktree-verifydrift.txt, temp-repo-tests-*.txt, commit-fae1046c.stat.txt, 18-diff-hunks.txt, json-summary.txt, SHA256SUMS)"
+  }
+}
