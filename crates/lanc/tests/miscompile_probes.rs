@@ -2079,3 +2079,40 @@ fn b13_r13_match_expr_opt_levels() {
     }
     println!("B13_BATCH21_MATCH_EXPR cases={} opt_levels=4", cases.len());
 }
+
+// ---------------------------------------------------------------- B13-R17（GAP-25/GL-11j 批 22）：Vec/String 变更操作 4 O 级——push/get/set/len、insert/remove、truncate/pop、string_push_str、string_insert/truncate、string_pop/remove
+/// B13-R17（P92/B13 第十七轮；**GAP-25/GL-11j 编译器正确性——错编译检测体系化（批 22；Vec/String 变更操作 4 O 级）**）：
+/// 6 形状×4 O 级、stderr 空（归档 b13r13；记录：`string_reverse` 参数需 `&str`（String 实参 E-TYPE-MISMATCH）；丢弃有返回值调用 E-UNUSED-RESULT）：
+/// H1 `vec_push`×3 + `vec_set(v,1,20)` + `vec_get(v,1)` + `vec_len`→**50**；H2 `vec_insert(v,1,2)`/`vec_remove(v,0)`→**33**；
+/// H3 `vec_truncate(v,2)`/`vec_pop(v)`→**12**；H4 `string_push_str`→len **5**；H5 `string_insert(s,1,'x')`/`string_truncate(s,3)`→**3**；
+/// H6 `string_pop`='d'/`string_remove(s,0)`='a' 后 len→**2**。
+///
+/// 不写成已验证/通用安全；不新开 IR/P0 族；IR-83 保持 OPEN；B13 非 B12/B11/B10/B9；不预判 v57。
+#[test]
+fn b13_r14_vec_string_ops_opt_levels() {
+    let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../../docs/l9.5/p36-rust-diff-probes");
+    let cases: &[(&str, i32)] = &[
+        ("b13r13/H1_vec_push_get_set_len.man", 50),
+        ("b13r13/H2_vec_insert_remove.man", 33),
+        ("b13r13/H3_vec_truncate_pop.man", 12),
+        ("b13r13/H4_string_push_str_len.man", 5),
+        ("b13r13/H5_string_insert_truncate.man", 3),
+        ("b13r13/H6_string_pop_remove_len.man", 2),
+    ];
+    for (rel, want) in cases {
+        let path = root.join(rel);
+        assert!(path.is_file(), "归档探针缺失：{}", path.display());
+        for opt in ["-O0", "-O2", "-O3", "-Os"] {
+            assert_eq!(
+                run_exit(&path, opt),
+                Some(*want),
+                "{rel} {opt}：Vec/String 变更操作运行值应恒为 {want}"
+            );
+        }
+    }
+    println!(
+        "B13_BATCH22_VEC_STRING_OPS cases={} opt_levels=4",
+        cases.len()
+    );
+}

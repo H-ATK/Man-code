@@ -1,0 +1,10 @@
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+fn main() i64 {
+    let mut s: String = string_from("ab")
+    string_push_str(s, "cde")
+    let n: usize = string_len(s)
+    return n as i64
+}

@@ -1,0 +1,12 @@
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+fn main() i64 {
+    let mut s: String = string_from("abc")
+    string_insert(s, 1usize, 'x')
+    if string_len(s) != 4usize { return 1i64 }
+    string_truncate(s, 3usize)
+    let n: usize = string_len(s)
+    return n as i64
+}
