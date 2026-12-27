@@ -159,3 +159,9 @@
 - **状态**：B9 29/40 clean；R30 未 clean；R31–R40 待（P36）；P35j/P35 终稿待 R30+verify R30；IR-83 OPEN v56、不新开/不关闭；不预判 v57。
 
 - **P35j 报告入库（D314 补充）**：`d82aa4ba`（`docs/l9.5/independent-review-p35j-b9-r30-2026-12-27.md`）；R30 代码层通过、无新残留 FN；**非终稿**；P35 终稿待 R30 回填/verify R30/Lead clean；R30 §6 回填仍 ⏳；`2a3996de` run `52064220697` attempt2 windows 仍 in_progress（13:58→14:18；linux/ubuntu/arm success）；CI 绿已见 `0d5d9356`/`89376923` 4/4；R30 未 clean；R31 未起；IR-83 OPEN、不新开/不关闭；v56。
+
+## R30 收口（30/40）与 P35j 2A（D315）：回填 `2b6f35ea`；门 967.2s/1892；CI attempt2 52064220697 4/4；P35 终稿待 verify R30；R31–R40 属 P36
+
+- **R30 收口**：`2a3996de`/回填 `2b6f35ea`/hash fix `aca2be32`/P35j 2A `f4b4f19a`；门 967.2s/1892 PASS（QEMU 8/8；contract-all warn=2）；CI attempt1 windows DAP 偶发→attempt2 `52064220697` 4/4；`0d5d9356`/`89376923` 4/4 含 R30 代码；borrow 160；**R30 未 clean**（verify R30 待）；**P35=B9 R21–R30 完成、终稿（10/10）待 verify R30/Lead clean**；**R31–R40 属 P36**（14:22 未起）；B9 30/40。
+- **P35j 2A**：R30 代码层结论不变——P35i FP 读链收口；无新残留 FN；FP/ack→R31+/P36（`vec_get` 可变/写、闭包整根 env、`vec_extend` 值传递、return-ref、Vec-of-agg/HashMapGet/复杂重初始化、HashMap 字段来源未验证）；IR-83 OPEN、不新开/不关闭。
+- **状态**：B9 30/40；R21–R29 clean；R30 待 verify clean；P35 终稿待；R31–R40 P36；v56 不变；不预判 v57。
