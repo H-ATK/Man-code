@@ -159,6 +159,16 @@
 - **回归**：`crates/lanc/tests/const_array_len.rs`（17 负例）、`crates/lanc/tests/const_len_expr.rs`（表达式正例 + 22 负例）、`l-types` 单测、`const_eval_ops.rs`/`const_eval_float_cast.rs`（共享语义）、`grammar_contract`（G-S-27..30）。
 - **证据**：`docs/l9.5/gl-11a-const-array-len-2026-12-19.md`、`docs/l9.5/gl-11a-const-len-expr-2026-12-19.md`、21 §253/§254。
 
+## P-337（B13-R11，GL-04a / GL-11i Drop・RAII 收尾评估（docs/research only；不改实现；不关闭 GL-04a）；矩阵 129 行不变；tests 1939 不变）
+- **报告**：`docs/l9.5/gl-04a-gl11i-drop-raii-assessment-2026-12-27.md`（已落/未落/分级/证据索引）。
+- **已落（证据索引）**：显式 drop（整根/字段/临时/Box 字段/Box 解引用/drop(Never)）、嵌套/Box 根字段链、mem_replace/swap 目标形状、赋值旧值析构、部分移动/重初始化/分支循环、drop 标志、owned enum match 绑定/drop（A53/A62/A63/A64/A68；C1–C22/E1–E4/E7；`b13_r1`–`b13_r8`）。
+- **未落**：**用户自定义 `Drop` trait（GL-11i；代码中无 Man 级 impl Drop，仅内建 needs_drop）**、泛型 move（GL-04b 用户泛型未做）、**panic=abort 清理规则（未实现/未验证）**、pattern binding 广义规则、C12 复杂循环重初始化（UNVERIFIED）、E5/E6 返回引用（GAP-03；v1 无生命周期）、B6/B13/B14 冻结 FP、C23/C23b/A32 rustc 保守 FN-DIFF、literal Never 保守拒。
+- **分级**：core 单轮可行（C12 抽验/GL-11j 批/增量边界）；需 Lead 设计（Drop trait、panic=abort、泛型 move、pattern binding）；需 GL-11b（E5/E6）。**GL-04a 未完成、不关闭。**
+- **计数**：无代码/测试改动：tests 1939 不变；矩阵 129 行不变（`summary.r86`）；docs/state-only → commit `[skip ci]`（D363）。
+- **CI 回填**：B13-R8 `ff669477`、B13-R9 `5cb876a2`、B13-R10 `a1219a36` in_progress；B13-R6 `aea72f2a` 4/4；c7bdeca7 4/4；R28/B11-R1..R6/B12-R1/B13-R1/R2/R4/R5 4/4；`241cd7dd`（非主线）failure 如实；Lead 并行 `86c22712` in_progress；全量门未跑（锁 busy）。
+- **状态**：**B12 停 1/40、B11 停 6/40、B10 停 28/40（保留、不混入）**；**B13 11/40**；非 B9；B9 clean 36/40（D355）不变；IR-83 [P0] OPEN；GL-04a 未完成（不关闭）；GL-04c 🟡 未完成；GL-07 CLOSED（F1 限定；Gate-L 仍 NOT_PASSED）；无发布；P0 不 waiver；L2；1.0 未完成；不预判 v57。
+- **位置/证据**：`docs/l9.5/gl-04a-gl11i-drop-raii-assessment-2026-12-27.md`、矩阵、B13 台账、P-337、21 §573。
+
 ## P-336（B13-R10，task-153 DAP 测试加固（非 P0；test-only；不称 clean）：固定 2.4s/1s sleep → 轮询/超时 + proc_cpu Err 细节；3 测试本机 PASS）
 - **背景**：task-148 triage——`241cd7dd` run 52107148295 att1 Windows 3 个 `dap_disconnect_keep_debuggee_*_runs_free`（318/319/320）失败在 `dap.rs:12237/12463/12659`（固定 2.4s sleep 后 `proc_cpu().expect` 无采样/进程）；att2 免费 rerun 一次 success → 历史 flaky 候选、根因未完全证实；att1 failure 保留；**不称 clean**。
 - **改（`crates/lanc/tests/dap.rs`；test-only）**：`proc_cpu_detail(name)->Result<f64,String>`（Err 分因：powershell 启动失败 / 非零退出+stderr / 进程不存在 stdout 空 / 解析失败）；`wait_proc_cpu_alive(name, 2400ms, 20s)` 轮询（≥min_wait 持续可采样即返回；替代固定 sleep 2400ms）；`wait_proc_cpu_growth(name, base, 0.2s, 10s)` 轮询 CPU 增长（替代固定 sleep 1000ms）；超时 Err 带名字/最后原因/采样历史。三个测试改用两者；**语义断言不变**（越过 slow 返回点后仍存活 + CPU 增量 >0.2s），保留 `assert!(cpu2 - cpu1 > 0.2)`。
