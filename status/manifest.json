@@ -1,8 +1,8 @@
 {
-  "stage": "**工作中（D314；goal active/armed；B9 R1–R40）**；**B9 30/40（R1–R30 收口；R21–R29 clean（D313；verify R28–R29 `16839a90`）；R30 收口 `2a3996de`/回填 `TBD`；门 967.2s/1892；CI attempt1 windows DAP 偶发→attempt2 `52064220697` 4/4；borrow 160；P35=B9 R21–R30 完成（P35j `d82aa4ba`；P35j/P35 终稿与 verify R30 待）；R31–R40 属 P36（最后 10 轮））**；**IR-83 [P0] OPEN（v56：83/OPEN 8；P0 4：IR-01/02/03/83；P2 4；closed 67；P0 45/41）**；**Gate-L NOT_PASSED；Gate-E 被 L 阻塞；Gate-S 被 E 阻塞；1.0 未完成**；**GitHub H-ATK：11 非 fork 私有（含 Man-code；D302/D303）+ 2 公开（dsh-usage、fork awesome-dsh-plugin）；Gitee：`man-lang` 私有、`dsh-usage` 公开（6 releases/11 assets）；PAT 已撤销**；**状态文件已瘦身（D293）；新节奏见 process**；无发布/P0 不 waiver/L2。",
+  "stage": "**工作中（D314；goal active/armed；B9 R1–R40）**；**B9 30/40（R1–R30 收口；R21–R29 clean（D313；verify R28–R29 `16839a90`）；R30 收口 `2a3996de`/回填 `2b6f35ea`；门 967.2s/1892；CI attempt1 windows DAP 偶发→attempt2 `52064220697` 4/4；borrow 160；P35=B9 R21–R30 完成（P35j `d82aa4ba`；P35j/P35 终稿与 verify R30 待）；R31–R40 属 P36（最后 10 轮））**；**IR-83 [P0] OPEN（v56：83/OPEN 8；P0 4：IR-01/02/03/83；P2 4；closed 67；P0 45/41）**；**Gate-L NOT_PASSED；Gate-E 被 L 阻塞；Gate-S 被 E 阻塞；1.0 未完成**；**GitHub H-ATK：11 非 fork 私有（含 Man-code；D302/D303）+ 2 公开（dsh-usage、fork awesome-dsh-plugin）；Gitee：`man-lang` 私有、`dsh-usage` 公开（6 releases/11 assets）；PAT 已撤销**；**状态文件已瘦身（D293）；新节奏见 process**；无发布/P0 不 waiver/L2。",
   "updated_at": "2026-12-27T14:21:35+08:00",
   "tests": 1892,
-  "commit": "TBD",
+  "commit": "2b6f35ea",
   "release_status": "NO_RELEASED_VERSION；Gate-L NOT_PASSED；1.0 未完成；发布仅用户决定",
   "release_policy": {
     "decision": "D121–D125",
@@ -71,7 +71,7 @@
     "status": "frozen"
   },
   "tasks": {
-    "mainline": "B9 R1–R40；R21–R29 clean（D301/D307/D313）；R30 收口 2a3996de（vec_get 只读链 Index 读；门 967.2s/1892；CI attempt2 52064220697 4/4；回填 TBD；未 clean）；P35=B9 R21–R30 完成（P35j d82aa4ba；P35j/P35 终稿与 verify R30 待）；R31 WIP（R31–R40 属 P36；最后 10 轮）",
+    "mainline": "B9 R1–R40；R21–R29 clean（D301/D307/D313）；R30 收口 2a3996de（vec_get 只读链 Index 读；门 967.2s/1892；CI attempt2 52064220697 4/4；回填 2b6f35ea；未 clean）；P35=B9 R21–R30 完成（P35j d82aa4ba；P35j/P35 终稿与 verify R30 待）；R31 WIP（R31–R40 属 P36；最后 10 轮）",
     "p35_independent": "task-106; P35=R21–R30；R21–R29 clean；P35j 预报告；P35j 报告/P35 终稿待 R30+verify R30",
     "p35_verify": "task-107; R21–R29 已核；R30 待（回填后核）；P35 终稿待",
     "docs_task105": "completed（4338af84；R20/P34 批次；D288）",
@@ -99,7 +99,7 @@
     "rounds_committed": 30,
     "rounds_total": 40,
     "current_round": 31,
-    "state": "B9 30/40（R1–R30 收口；R21–R29 clean（D301/D307/D313；verify R28–R29 16839a90）；R30 收口 2a3996de/回填 TBD（vec_get 只读链 Index 读；门 967.2s/1892；CI attempt2 52064220697 4/4；borrow 160）；P35=B9 R21–R30 完成（R30 待核；P35j d82aa4ba；P35j/P35 终稿与 verify R30 待）；R31 WIP（R31–R40 属 P36；最后 10 轮）；IR-83 OPEN v56",
+    "state": "B9 30/40（R1–R30 收口；R21–R29 clean（D301/D307/D313；verify R28–R29 16839a90）；R30 收口 2a3996de/回填 2b6f35ea（vec_get 只读链 Index 读；门 967.2s/1892；CI attempt2 52064220697 4/4；borrow 160）；P35=B9 R21–R30 完成（R30 待核；P35j d82aa4ba；P35j/P35 终稿与 verify R30 待）；R31 WIP（R31–R40 属 P36；最后 10 轮）；IR-83 OPEN v56",
     "p33": "10/10 archived",
     "p34": "10/10 closed；终稿 c2c632e2；verify R11–R20 10/10（354 checks）",
     "r24": "clean；7948b14d/回填 425bf856；门 871.4s/1886；CI 52039860571 4/4；borrow 154；P35d 7e682e8f；verify 3135f624 58/58；C+CFG 收口；verify 报告：容器 API FN/字段路径 FP/return→R25+",
@@ -200,7 +200,7 @@
       "ci": "2a3996de run 52064220697 attempt1 failure (only windows Tests DAP timing flake; linux-full/ubuntu/arm green) -> attempt2 rerun success 4/4",
       "borrow": 160,
       "tests": 1892,
-      "backfill": "TBD",
+      "backfill": "2b6f35ea",
       "note": "R28/R29 clean D313 (verify 16839a90, P35h/P35i 2A 89376923); R30 = P35 last round; P35j d82aa4ba; R31-R40 = P36"
     },
     "r31_40": "pending (P36 next batch; not created); R31 not started"
