@@ -2443,3 +2443,40 @@ fn b13_r21_recursion_functions_opt_levels() {
         cases.len()
     );
 }
+
+// ---------------------------------------------------------------- B13-R26（GAP-25/GL-11j 批 30）：结构体/字段变更 4 O 级——嵌套字段赋值、&mut 参数写、Vec<struct>、数组结构体字段、Box 字段写、三元组读取
+/// B13-R26（P100/B13 第二十六轮；**GAP-25/GL-11j 编译器正确性——错编译检测体系化（批 30；结构体/字段变更 4 O 级）**）：
+/// 6 形状×4 O 级、stderr 空（归档 b13r21；exit code=返回值低 8 位）：T1 `p.a=4; p.inner.x=5; p.inner.y=6`；`a+x*10+y`→**60**；
+/// T2 `setp(&mut p)` 内 `p.a=9`；`p.a+p.inner.x`→**11**；T3 `Vec<P>` `vec_get(v,1)` → `4+5*10+6`→**60**；
+/// T4 `[In;2]`；`a[1].x=9`；`a[0].x+a[1].x*10+a[1].y`→**95**；T5 `Box<In>`；`b.x=7`；`b.x+b.y*10`→**27**；
+/// T6 `(1,2,3)`；`t.0+t.1*10+t.2*100`=321→exit **65**（低 8 位）。
+///
+/// 不写成已验证/通用安全；不新开 IR/P0 族；IR-83 保持 OPEN；B13 非 B12/B11/B10/B9；不预判 v57。
+#[test]
+fn b13_r22_struct_field_mutation_opt_levels() {
+    let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../../docs/l9.5/p36-rust-diff-probes");
+    let cases: &[(&str, i32)] = &[
+        ("b13r21/T1_nested_struct_field_assign.man", 60),
+        ("b13r21/T2_mut_ref_param_write.man", 11),
+        ("b13r21/T3_vec_struct_field.man", 60),
+        ("b13r21/T4_array_struct_mut.man", 95),
+        ("b13r21/T5_box_struct_field_write.man", 27),
+        ("b13r21/T6_tuple_field_read.man", 65),
+    ];
+    for (rel, want) in cases {
+        let path = root.join(rel);
+        assert!(path.is_file(), "归档探针缺失：{}", path.display());
+        for opt in ["-O0", "-O2", "-O3", "-Os"] {
+            assert_eq!(
+                run_exit(&path, opt),
+                Some(*want),
+                "{rel} {opt}：结构体/字段变更运行值应恒为 {want}"
+            );
+        }
+    }
+    println!(
+        "B13_BATCH30_STRUCT_FIELD cases={} opt_levels=4",
+        cases.len()
+    );
+}

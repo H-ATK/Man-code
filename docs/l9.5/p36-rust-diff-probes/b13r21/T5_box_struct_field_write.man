@@ -1,0 +1,20 @@
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+struct In {
+    x: i64,
+    y: i64
+}
+struct P {
+    a: i64,
+    inner: In
+}
+fn setp(p: &mut P) {
+    p.a = 9i64
+}
+fn main() i64 {
+    let mut b: Box<In> = box_new(In(1i64, 2i64))
+    b.x = 7i64
+    return b.x + b.y * 10i64
+}

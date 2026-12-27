@@ -1,0 +1,22 @@
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+struct In {
+    x: i64,
+    y: i64
+}
+struct P {
+    a: i64,
+    inner: In
+}
+fn setp(p: &mut P) {
+    p.a = 9i64
+}
+fn main() i64 {
+    let mut p: P = P(1i64, In(2i64, 3i64))
+    p.a = 4i64
+    p.inner.x = 5i64
+    p.inner.y = 6i64
+    return p.a + p.inner.x * 10i64 + p.inner.y
+}
