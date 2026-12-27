@@ -1,7 +1,7 @@
 # AGENTS.md — 开工须知（AI 规则唯一入口；2026-12-27 精简版）
 
 > 许可证：**MITNC-1.0（MIT + NO CLAUDE，SPDX `LicenseRef-MITNC-1.0`）**；source-available，非 OSI/FSF；排除 Anthropic。见 `LICENSE`。
-> **当前阶段（2026-12-27 10:2x；D293）**：**工作中；goal active/armed；B9 R1–R40**；**B9 25/40（R1–R25 收口；R21–R24 clean；R25 收口 `c91b5f27`/回填 `TBD`；门 820.3s/1887；CI `52043234024` 4/4；borrow 155；P35e/verify R25 待；R26–R40 待）**；**IR-83 [P0] OPEN（v56：83/OPEN 8；P0 4：IR-01/02/03/83；P2 4；closed 67；P0 45/41）**；**Gate-L NOT_PASSED；Gate-E 被 L 阻塞；Gate-S 被 E 阻塞；1.0 未完成**；**Gitee 私有镜像 `CopperCoin/man-lang`（显示名 `Man语言`；SHA-1 转换；HEAD `33ee2db7`；2765 commits；仅 main；无 tag/无 Release；origin GitHub 不变；Gitee PAT 已撤销；D291）**；**状态文件已瘦身（D293）**。
+> **当前阶段（2026-12-27 10:2x；D293）**：**工作中；goal active/armed；B9 R1–R40**；**B9 25/40（R1–R25 收口；R21–R24 clean；R25 收口 `c91b5f27`/回填 `5325e630`；门 820.3s/1887；CI `52043234024` 4/4；borrow 155；P35e/verify R25 待；R26–R40 待）**；**IR-83 [P0] OPEN（v56：83/OPEN 8；P0 4：IR-01/02/03/83；P2 4；closed 67；P0 45/41）**；**Gate-L NOT_PASSED；Gate-E 被 L 阻塞；Gate-S 被 E 阻塞；1.0 未完成**；**Gitee 私有镜像 `CopperCoin/man-lang`（显示名 `Man语言`；SHA-1 转换；HEAD `33ee2db7`；2765 commits；仅 main；无 tag/无 Release；origin GitHub 不变；Gitee PAT 已撤销；D291）**；**状态文件已瘦身（D293）**。
 > 历史/决策全文：`设计文档/19`、B9 台账、`docs/l9.5`、git；瘦身前副本：`C:\Users\20823\Desktop\Man大文件\token-slim-2026-12-27\`。本文件只留规则/当前阶段。
 
 ## 0. 先读什么
