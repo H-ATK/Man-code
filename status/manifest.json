@@ -1,6 +1,6 @@
 {
   "stage": "**B13 10/40（新批；B12 停 1/40、B11 停 6/40、B10 停 28/40 保留）**：R1 批15；R2 批16；R3 GL-04c 评估；R4 批17；R5 A65；R6 A66；R7 记录对齐；R8 A67；R9 A68；**R10 task-153 DAP 加固（轮询+proc_cpu Err；3 测试本机 PASS；test-only；不称 clean）**；borrow 179；测试 1939；B9 40/40、clean 36/40（D355）；IR-83 OPEN；GL-04c 🟡（M1 spec `eefb0cbb`）；GL-07 CLOSED；D363/D365/D366/D367 单次推送/doc-only skip/无付费；全量门待锁窗口；CI R28/B11-R1..R6/B12-R1/B13-R1/R2/R4/R5/R6 4/4；Gate-L NOT_PASSED；不发布/P0 不 waiver/L2；1.0 未完成；不预判 v57。",
-  "updated_at": "2026-12-27T22:42:00+08:00",
+  "updated_at": "2026-12-28T04:10:00+08:00",
   "tests": 1939,
   "commit": "B13-R10（本轮单 commit；见 git log）",
   "release_status": "NO_RELEASED_VERSION；Gate-L NOT_PASSED；1.0 未完成；发布仅用户决定",
@@ -85,10 +85,10 @@
     "records_align": "task-151 PARTIAL done by B13-R7 (mainline): evidence-counts→HEAD fa01b611; CI backfill; A61–A65 D391 accept (JSON); DAP note; docs-only [skip ci]; remaining: MD per-row sync / final regen (Lead)",
     "gl04c_spec_v2": "task-152 COMPLETED/accepted: eefb0cbb (4 files=3 docs+probes README; GL-04c M1 spec v2; O1-O10; 3 spikes; M1 non-contention only; R7 docs; no implementation; [skip ci])",
     "verify_night_gl0110": "task-154 pending (verify): Rocky 9 clean VM, Ubuntu deb install, strict air-gap vvfat split; no user; no paid; no clean claim",
-    "dap_hardening": "task-153 DONE by B13-R10 (mainline): dap.rs 3 runs_free tests → proc_cpu_detail Err + polling (alive 2400ms/20s, growth 0.2s/10s); 3 local PASS (5.93/6.73/5.84s); test-only; no clean claim",
+    "dap_hardening": "task-153 COMPLETED (B13 R10 a1219a36: 3 DAP runs_free tests replace fixed sleep with proc_cpu Err detail + polling/timeout; 3 local PASS; test-only; tests 1939 unchanged; no clean claim)",
     "independent_continue2": "task-155 COMPLETED/accepted: 86c22712 (B13 R6-R8/A66/A67; task-148/149; task-152 v2; task-143 Fedora/EFI; O1-O8; no overclaim; no paid)",
     "a59_verify": "task-156 pending (verify): isolated A59 dedicated probe + A67/B13 R8 + A68/B13 R9 verify/CI; v2 baseline check; no full gate/no clean; non-B9",
-    "v2_baseline_update": "task-157 pending (docs): GL-04c M1 spec v2 baseline R5->R9; O8 date typo; spikes not executed/task-147 not started; no implementation/closure"
+    "v2_baseline_update": "task-157 COMPLETED/accepted: b429be6c (2 docs-only; GL-04c M1 v2 baseline R5->R9; O8 date typo; spikes not executed/task-147 not started; no implementation/closure; [skip ci])"
   },
   "b7": {
     "rounds_done": 29,
@@ -431,7 +431,7 @@
     "rounds_committed": 10,
     "rounds_total": 40,
     "current_round": 10,
-    "state": "B13 10/40（R10 task-153 DAP 测试加固；非 B9）",
+    "state": "B13 10/40; R10 a1219a36 task-153 DAP hardening (test-only; 3 local PASS; tests 1939 unchanged; no clean); R11+ GL-11j/GL-04a tail -> GAP-07/GL-04d -> GL-04c M1; non-B9; no clean",
     "goal_id": "goal-822e53f0-6505-4d69-8b26-fbc6a62b790b",
     "ci_backfill": "B13-R6 4/4；c7bdeca7 4/4；B13-R8 ff669477 in_progress；详见台账"
   },
@@ -458,5 +458,6 @@
   "evidence_counts": "commit fa01b611…（B13-R7 重生成；generated_at 22:21:16；totals 1941/6/1935/1937；声明 31 处 OK）",
   "a67": "GAP-03 match object Never -> Unreachable (B13 R8 ff669477); Lead D395; non-new IR/P0; FIXED; verify pending; no safety claim",
   "a68": "GAP-03 drop(dive()) Never arg -> evaluate only, no Drop (B13 R9 5cb876a2); Lead D396; non-new IR/P0; FIXED; verify pending; no safety claim",
-  "d396": "task-155 86c22712 accepted (B13 R6-R8/A66/A67 independent; task-148/149; v2 spec; Fedora/EFI; O1-O8); A68 Lead D396 GAP-03 non-IR/P0; task-156 verify A59 dedicated/A67/A68; task-157 docs v2 baseline R9; task-154 verify; B13 9/40 R10 gate; no paid; no clean; no release"
+  "d396": "task-155 86c22712 accepted (B13 R6-R8/A66/A67 independent; task-148/149; v2 spec; Fedora/EFI; O1-O8); A68 Lead D396 GAP-03 non-IR/P0; task-156 verify A59 dedicated/A67/A68; task-157 docs v2 baseline R9; task-154 verify; B13 9/40 R10 gate; no paid; no clean; no release",
+  "d397": "task-157 b429be6c accepted (v2 baseline R9; O8 date; spikes not executed/task-147 not started); B13 10/40 R10 a1219a36 task-153 DAP hardening test-only (3 PASS; no clean); task-153 complete; task-156/154 verify in progress; task-151 records pending; no paid; no clean; no release"
 }
