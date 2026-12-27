@@ -5,6 +5,7 @@
 | 轮 | 日期 | 内容 | 验证/计数 | 门/CI | 备注/路径 |
 |---|---|---|---|---|---|
 | B13-R1 | 2026-12-27 | **GAP-25/GL-11j 批 15（嵌套字段链 drop 4 O 级）**：新 `miscompile_probes::b13_r1_drop_nested_chain_opt_levels`——O1 `drop(o.p.b); o.k`→**3**；O2 `drop(o.p.b.s); o.p.k + o.k`→**5**；O3 `drop(*o.p.b); o.k`→**3**（3 允许×4 O 级、stderr 空）；拒：O5 `drop(o.p.b.s); drop(o.p.b)` / O6 `drop(o.p.b.s); drop(o)` → E-USE-AFTER-MOVE（Rust E0382 同）；O7 `drop(*r)`（r: &mut Box<Q>；E0507）→ E-DROP-REF；边界 O4 `**o.p.b` → E-TYPE-MISMATCH（写法错误：`o.p.b` 仅一层 Box）；`miscompile_probes` 25→**26/26**；总测试 1932→**1933**；R-12 11/11（sha `F06F183293A64A27`）；示例 19 正确；clippy 0；evidence OK（129/1937/6/1931/1933）；矩阵 125 行不变；探针 `b13r1/`；**CI：R28/B11-R1/R2/R3 4/4 success；B11-R4/R5/R6、B12-R1 in_progress**；**D363/D365 单次推送** | miscompile_probes 26/26；R-12 11/11；示例 19 正确；clippy 0；evidence OK（129/1937/6/1931/1933）；**CI：R28/B11-R1/R2/R3 4/4；B11-R4/R5/R6、B12-R1 in_progress；B13-R1 待** | 全量门待锁窗口 | 报告 `b13-r1-nested-chain-drop-2026-12-27.md`；探针 `b13r1/`；提交哈希见 git log |
+| B13-R2 | 2026-12-27 | **GAP-25/GL-11j 批 16（R46/B10-R6 `drop(p.s)` 字段析构 4 O 级运行值）**：新 `miscompile_probes::b13_r2_drop_field_opt_levels`——F1 `drop(p.s); p.k`→**1**；F2 `drop(o.p.s); len(o.z)`→**2**；F3 `if c { drop(p.s) }; p.k`（c=true）→**7**；F4 `vec_push(v.v, 1); drop(v.v); v.k`→**7**（4 形状×4 O 级、stderr 空）；`miscompile_probes` 26→**27/27**；总测试 1933→**1934**；R-12 11/11（sha `F06F183293A64A27`）；示例 19 正确；clippy 0；evidence OK（129/1938/6/1932/1934）；矩阵 125 行不变；探针 `b13r2/`；**CI：R28/B11-R1/R2/R3 4/4 success；B11-R4/R5/R6、B12-R1、B13-R1 in_progress**；**D363/D365 单次推送** | miscompile_probes 27/27；R-12 11/11；示例 19 正确；clippy 0；evidence OK（129/1938/6/1932/1934）；**CI：R28/B11-R1/R2/R3 4/4；B11-R4/R5/R6、B12-R1、B13-R1 in_progress；B13-R2 待** | 全量门待锁窗口 | 报告 `b13-r2-drop-field-opt-levels-2026-12-27.md`；探针 `b13r2/`；提交哈希见 git log |
 
 ## B13-R1（2026-12-27，B13 新批第一轮；GAP-25/GL-11j 批 15；嵌套字段链 drop 4 O 级）
 - 新 `b13_r1_drop_nested_chain_opt_levels`：O1=3/O2=5/O3=3（3 允许×4 O 级、stderr 空）；O5/O6→E-USE-AFTER-MOVE；O7→E-DROP-REF；O4 `**o.p.b` → E-TYPE-MISMATCH（写法错误，非缺陷）；`miscompile_probes` 25→**26/26**。
@@ -14,3 +15,11 @@
 - 状态：**B12 停 1/40、B11 停 6/40、B10 停 28/40（保留、不混入）**；**B13 1/40**；非 B9；B9 clean 36/40（D355）不变；IR-83 OPEN；GL-07 CLOSED（F1 限定；Gate-L 仍 NOT_PASSED）；无发布；P0 不 waiver；L2；1.0 未完成；不预判 v57。
 - 全量门：ai-write.lock 仍被其他 agent 持有 → 未跑 `scripts\check.cmd`；B13 clean 待全量门+CI+verify。
 - 后续（B13-R2+）：GAP-25 批 16 / GL-04a 收尾 → GAP-03 → GAP-07/GL-04d → GL-04c → GL-11j；全量门锁窗口；每轮单次推送+CI。
+
+## B13-R2（2026-12-27，B13 第二轮；GAP-25/GL-11j 批 16；R46 drop 字段 4 O 级运行值）
+- 新 `b13_r2_drop_field_opt_levels`：F1 `drop(p.s); p.k`→**1**；F2 `drop(o.p.s); len(o.z)`→**2**；F3 `if c { drop(p.s) }; p.k`（c=true）→**7**；F4 `vec_push(v.v, 1); drop(v.v); v.k`→**7**（4 形状×4 O 级、stderr 空）；`miscompile_probes` 26→**27/27**。
+- 测试/计数：总测试 1933→**1934**；borrow 179 不变；R-12 11/11（sha `F06F183293A64A27`）；示例 19 正确；clippy 0；evidence OK（129/1938/6/1932/1934）。
+- 矩阵：125 行不变（`CLOSED 91 / FIXED 23 / FP 2 / FP-STRUCT 1 / N/A 2 / UNVERIFIED 1 / GAP-03 2 / FN-DIFF 3`）；`summary.r77`；探针 `b13r2/`（F1–F4 + README）。
+- CI 回填：R1–R19、R21 4/4；R20 docs-only [skip ci]；R22–R27 4/4 success；**R28 4/4；B11-R1 4/4；B11-R2 4/4；B11-R3 4/4**；B11-R4 `b580d0c9`、B11-R5 `7603e24f`、B11-R6 `24824720`、B12-R1 `2e43089e`、B13-R1 `34efe10e` in_progress；B13-R2 待；`241cd7dd`（非主线）failure 如实。
+- 全量门：ai-write.lock 仍被其他 agent 持有 → 未跑 `scripts\check.cmd`；B13 clean 待全量门+CI+verify。
+- 状态：**B12 停 1/40、B11 停 6/40、B10 停 28/40（保留、不混入）**；**B13 2/40**；非 B9；B9 clean 36/40（D355）不变；IR-83 [P0] OPEN；GL-07 CLOSED（F1 限定；Gate-L 仍 NOT_PASSED）；无发布；P0 不 waiver；L2；1.0 未完成；不预判 v57。

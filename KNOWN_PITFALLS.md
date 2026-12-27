@@ -159,6 +159,14 @@
 - **回归**：`crates/lanc/tests/const_array_len.rs`（17 负例）、`crates/lanc/tests/const_len_expr.rs`（表达式正例 + 22 负例）、`l-types` 单测、`const_eval_ops.rs`/`const_eval_float_cast.rs`（共享语义）、`grammar_contract`（G-S-27..30）。
 - **证据**：`docs/l9.5/gl-11a-const-array-len-2026-12-19.md`、`docs/l9.5/gl-11a-const-len-expr-2026-12-19.md`、21 §253/§254。
 
+## P-329（B13-R2，GAP-25/GL-11j 批 16：R46/B10-R6 `drop(p.s)` 字段析构 4 形状×4 O 级运行值；miscompile 27/27；矩阵 125 行不变）
+- **新测试** `miscompile_probes::b13_r2_drop_field_opt_levels`（归档 b13r2）：F1 `drop(p.s); p.k`→**1**；F2 `drop(o.p.s); len(o.z)`→**2**；F3 `if c { drop(p.s) }; p.k`（c=true）→**7**；F4 `vec_push(v.v, 1); drop(v.v); v.k`→**7**（4 形状×4 O 级、stderr 空；防漏析构/重复析构/错值被优化级掩盖）。
+- **计数**：`miscompile_probes` 26→**27/27**；总测试 1933→**1934**；borrow 179 不变；R-12 11/11（sha `F06F183293A64A27`）；示例 19 正确；clippy 0；evidence OK（129/1938/6/1932/1934）。
+- **矩阵**：125 行不变（CLOSED 91 / FIXED 23 / FP 2 / FP-STRUCT 1 / N/A 2 / UNVERIFIED 1 / GAP-03 2 / FN-DIFF 3）；`summary.r77`；探针 `b13r2/`。
+- **CI 回填**：R1–R19、R21 4/4；R20 docs-only [skip ci]；R22–R27 4/4 success；**R28 4/4；B11-R1 4/4；B11-R2 4/4；B11-R3 4/4**；B11-R4 `b580d0c9`、B11-R5 `7603e24f`、B11-R6 `24824720`、B12-R1 `2e43089e`、B13-R1 `34efe10e` in_progress；B13-R2 待；`241cd7dd`（非主线）failure 如实；全量门未跑（锁 busy）。
+- **状态**：**B12 停 1/40、B11 停 6/40、B10 停 28/40（保留、不混入）**；**B13 2/40**；非 B9；B9 clean 36/40（D355）不变；IR-83 [P0] OPEN；GL-07 CLOSED（F1 限定；Gate-L 仍 NOT_PASSED）；无发布；P0 不 waiver；L2；1.0 未完成；不预判 v57。
+- **位置/证据**：`crates/lanc/tests/miscompile_probes.rs`；`docs/l9.5/b13-r2-drop-field-opt-levels-2026-12-27.md`、`p36-rust-diff-probes/b13r2/`、B13 台账、P-329、21 §564。
+
 ## P-328（B13-R1，B13 新批第一轮；GAP-25/GL-11j 批 15：嵌套字段链 drop 3 允许×4 O 级 + 3 拒；miscompile 26/26；矩阵 125 行不变；新 goal roundsStarted 0）
 - **B13 新批**：用户 2026-12-27 23:0x“继续。然后重开40轮。”→ 旧 B12 goal 已清除（无当前 goal）；新 goal `goal-822e53f0-6505-4d69-8b26-fbc6a62b790b` active/armed（roundsStarted 0）；**B12 停 1/40、B11 停 6/40、B10 停 28/40（保留、不混入）**；**B13 R1–R40** 新批；非 B9；B9 40/40、clean 36/40（D355）不变。
 - **新测试** `miscompile_probes::b13_r1_drop_nested_chain_opt_levels`：O1 `drop(o.p.b); o.k`→**3**；O2 `drop(o.p.b.s); o.p.k + o.k`→**5**；O3 `drop(*o.p.b); o.k`→**3**（3 允许×4 O 级、stderr 空）；拒：O5 `drop(o.p.b.s); drop(o.p.b)` / O6 `drop(o.p.b.s); drop(o)` → E-USE-AFTER-MOVE（E0382 同）；O7 `drop(*r)`（r: &mut Box<Q>；E0507）→ E-DROP-REF；边界 O4 `**o.p.b` → E-TYPE-MISMATCH（写法错误：`o.p.b` 仅一层 Box）。

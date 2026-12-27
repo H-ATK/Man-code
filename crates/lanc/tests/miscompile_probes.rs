@@ -1543,3 +1543,34 @@ fn b13_r1_drop_nested_chain_opt_levels() {
         cases.len()
     );
 }
+
+// ---------------------------------------------------------------- B13-R2（GAP-25/GL-11j 批 16）：R46/B10-R6 `drop(p.s)` 自有聚合字段析构形状 4 O 级运行值
+/// B13-R2（P77/B13 第二轮；**GAP-25/GL-11j 编译器正确性——错编译检测体系化（批 16；drop 字段基础形状 4 O 级）**）：
+/// R46/B10-R6 引入的 `drop(p.s)` 字段级显式析构（GL-04a）此前仅默认 `--run` 测试；本轮在 `-O0/-O2/-O3/-Os` 锁定运行值：
+/// F1 `drop(p.s); p.k`→**1**；F2 `drop(o.p.s); len(o.z)`→**2**；F3 `if c { drop(p.s) }; p.k`（c=true）→**7**；
+/// F4 `vec_push(v.v, 1); drop(v.v); v.k`→**7**（归档 b13r2；stderr 空）。
+///
+/// 不写成已验证/通用安全；不新开 IR/P0 族；IR-83 保持 OPEN；B13 非 B12/B11/B10/B9；不预判 v57。
+#[test]
+fn b13_r2_drop_field_opt_levels() {
+    let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../../docs/l9.5/p36-rust-diff-probes");
+    let cases: &[(&str, i32)] = &[
+        ("b13r2/F1_drop_field_run.man", 1),
+        ("b13r2/F2_drop_nested_field_run.man", 2),
+        ("b13r2/F3_cond_drop_field_run.man", 7),
+        ("b13r2/F4_drop_vec_field_run.man", 7),
+    ];
+    for (rel, want) in cases {
+        let path = root.join(rel);
+        assert!(path.is_file(), "归档探针缺失：{}", path.display());
+        for opt in ["-O0", "-O2", "-O3", "-Os"] {
+            assert_eq!(
+                run_exit(&path, opt),
+                Some(*want),
+                "{rel} {opt}：drop(p.s) 字段析构运行值应恒为 {want}"
+            );
+        }
+    }
+    println!("B13_BATCH16_DROP_FIELD cases={} opt_levels=4", cases.len());
+}
