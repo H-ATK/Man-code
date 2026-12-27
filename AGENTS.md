@@ -44,6 +44,7 @@
 - **🚨 D332 新确认 FN-2（IR-83 同族；P0 级；必修）**：FnOnce 闭包重复调用/可复制（`let g=f`）→ 同一 `&mut` 聚合重复移出→两独占别名；R35 构建 `--run` 实测；Rust E0382；预存 R24–R35；非 R35 回归；**IR-83 同族、不新开 IR/P0 族；IR-83 OPEN；P0 不 waiver；必修 R36（否则 P36c）；修好+CI 前不 clean**；R34 起 FN=0 更正为 FN=2 族。
 - **D337 verify R35/R36（`498e5196`）**：R35 40/40 零回归；R36 波末核；FN-2 独立复现+4 线性化缺口（**R37 已全拒**）；观察 FP 接受冻结；H7/H8 FN-DIFF 接受；P36b 不 clean；R35/R36 未 clean；**R37 收口（FN-2 修复；A40 FP；borrow 166/测试 1898；未 clean）**；R38–R39/R40；IR-83 OPEN。
 - **D340 矩阵 2E（`907f0b9e`）**：R37 FN-2 修复独立确认；FN=2 族均已修（R34/R37），R37 起 FN=0 待 verify；A40 族（if/else/提前返回）保守 FP 冻结；R38 WIP；R38–R39/R40；I-83 不，IR-83 OPEN。
+- **D348 docs task-112 验收 `a7e08890`**（3 文件 docs-only；B9 40/40/clean 31/40/P36 不 clean 如实；task-112 complete）；最新推送=docs 非新主线代码；R40 后无新代码/新轮次；CI 仍账单；待用户 A 修好后重跑 R32/R36/R40。
 - **D347 用户选 CI 方案 A**：修账单/提 spending limit、保持私有；待“账单好了”重跑 R32 `e22917c6`/R36 `7c731280`/R40 `545d8bff`；成功+verify→P36a/b/c clean→P36 clean/B9 clean 40/40→IR-83 关闭时机复核→Gate-L 其他关键块；不跳 CI/不 waiver/不伪造。
 - **D346 B9 40/40 收口/P36 终稿验收**：P36 终稿 `9b03b5a3` + verify `d2f5814e`；R40 门 765s/1904 PASS；**B9 40/40；clean 31/40；R32–R40 9 轮未 clean 全因 CI 账单 D321；P36 不 clean；P36a 阻塞；P36b/P36c 不 clean**；FN-OPEN 0；IR-83 OPEN；CI 方案 A/B/C/D 待用户；CI 恢复后重跑再判 clean；之后 Gate-L 其他关键块。
 - **D345 矩阵 2F（`814ea1de`）**：R38 A43 嵌套修复确认、零回归；FnA/FnB 残留真实别名；FN-OPEN 0→≥2；**R39 收口（FnA/FnB 修复；A47 FP；borrow 168/测试 1900；未 clean）**；**R40 收口（P36c/final；B9 40/40；门 765s PASS；CI 阻塞；P36 终稿；未 clean）**；P36b 不 clean；IR-83 OPEN。
