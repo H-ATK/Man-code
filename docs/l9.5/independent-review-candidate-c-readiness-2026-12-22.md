@@ -804,3 +804,5 @@
 - B9-R28 WIP 复核：vec_extend 聚合切片收口；闭包目标+兄弟+arg-move 读 FP；vec_extend 值传递保守拒；无新 FN；R28 未 clean（门已完；CI/回填待）；verify R27/R28 待；IR-83 不关闭；R29 未起；v56 83/OPEN 8；B9 27/40；不预判 v57；无发布/P0/L2。
 ### P35h 2A / D306：R28 未 clean 根因 CI linux-full 磁盘满（非代码回归）；R29 未起；R27 verify 可先做；v56
 - D306：R28 未 clean（CI runner 磁盘满；门已完；非代码回归）；R29 未起；B9 27/40；R27 verify 可先做；R28 verify 待 CI 修复；不伪造通过；v56 83/OPEN 8；不预判 v57。
+### P35g 2A / verify R27：56/56；R27 已验证；R28 未 clean（CI 磁盘满；fix `2f97fb82` 重跑中）；R29 未起；v56
+- verify R27 已核（28 探针 56/56；vec_get+Format 收口；回归 0 diff）；R27 未 clean；R28 未 clean 待 CI success+回填；verify R28 待；R29 未起；v56 83/OPEN 8；不预判 v57。

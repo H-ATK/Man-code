@@ -38,6 +38,7 @@
 - **影响**：**R28 未 clean；R29 未起；B9 27/40**；R28 门已完（主线路 §6 回填待）；CI 失败属 runner 基础设施（非 R28 回归证据）；**不跳过 CI、不伪造通过**；建议保持私有 + mainline 在 `ci.yml` linux-full 加清盘步骤后重跑；待用户决定。
 - **P35h 结论不变**：R28 代码层保守部分复核通过（`vec_extend` 聚合切片收口；闭包边界一致；无新 FN；FP/边界→R29+）；**R28 clean 待 CI 修复 + 回填**；verify **R27 可先做**（门 895.4s/1889、CI `52048421279`、回填 `e91b498e`、P35g `24efdd55` 齐）；**R28 verify 待 CI 修复**；私仓后 CI API 需认证（不得伪造/写通过）。
 - **v56 保持**；B9 27/40；R28 未 clean；R29 未起；不预判 v57；IR-83 OPEN；task-106 in_progress。
+- **后续（12:2x）**：mainline 已提交清盘修复 `2f97fb82`（`fix(ci)`：释放 .NET/Android/GHC/Boost/apt 缓存；LLVM 解压后删 2.0GB 归档；QEMU 后清 apt；`df -h`）；CI 重跑 12:20 仍 in_progress；**verify R27 已完成**（`da260a35`；28 探针 56/56；Rust 28=10+18；与 P35g 一致）；**R28 仍待 CI success+回填后 verify R28**；R29 未起；不伪造通过。
 
 ## 4. 签署与限制
 

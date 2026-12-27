@@ -30,6 +30,11 @@
 - v56：83 发现；OPEN 8（P0 4：IR-01/02/03/83；P2 4；P1 0）；closed 67；P0 45/41；B9 27/40；R27 未 clean；R28 WIP；R29–R40 待；B8 归档 29/40；B7 归档 29/40；不预判 v57；C+4 冻结/D178；C+5=A；D193–D303 仅记录；教程 v0.3.2；verify task-100/101（R27 待）；docs task-105 完成/task-108；R20 HOLD；无发布/P0 不 waiver/L2；Gate-L NOT PASSED；1.0 未完成；task-106 in_progress。
 - **待办**：verify R27 到齐后交叉；R28 收口后 P35h（按 D293 批次/里程碑：R27–R28 批次 verify、残留 ack、vec_get 字段读保守 FP、HashMap 字段来源、路径敏感 FN/FP、门/CI/回填、R-12/回归）；P35 终稿；不预判 v57；WIP/锁不碰。
 
+## 3A. 补记（2026-12-27 12:2x；verify R27 批次）
+
+- **verify R27（task-107；`verify-b9-r27-2026-12-27.*`；`da260a35`）**：**28 探针 × R26/R27 = 56/56**；Rust 28=10 拒+18 允；**`vec_get` 值聚合元素收口 4 例**（`Vec<W2>` 忽略/使用、`Vec<Wn>`、`take_w2(vec_get(vv,0))`；R26 允→R27 拒；E0507）；**Format/Print 字段读取收口 2 例**（`sa.arr[0]=sa.w` 后 `print("@{sa.w.inner.r.a}")`、`take_wn(sa.w.inner)` 后 print；R26 允→R27 拒；E0382）；**合法保持 8**（格式读未移动/目标/兄弟、标量 `Vec<i64>` vec_get、`vec_remove`/`vec_pop` 聚合、`Vec<&mut i64>` 重借用、`vec_push(vv,sa.w)` 源不用）；**保守 FP**：`vec_get(vv,0).inner.r.a` 字段读 R26/R27 均拒（Rust 允）→R28+（与 P35g 注一致）；保持拒 4（元素实参、双移、写子字段、`take_two`）；R21–R26 保持 9 例；回归 R26 30/R25 30/R24 29/R23 28/R22 29/R21 21/R20 19/R19 12/R18 13/R17 13/R16 13/R15 22/R14 24/R13 22/R12 20/R11 19/R10..R1、B8 171、B7 55/54/66 **全 0 diff**；R-12 11/11；borrow 157/157；`real_bench` 1 passed 17.99s；P35g A27 探针更正核实（`vec_push(vv,q)` 非有效；正确形式重借 Man/Rust 均允）。
+- **一致**：verify R27 与 P35g 一致；R27 未 clean（P35g/Lead）；R28 未 clean（CI linux-full 磁盘满 D306；清盘修复 `2f97fb82`；待 CI success+回填后 verify R28）；R29 未起；不伪造通过。
+
 ## 4. 签署与限制
 
 - 本意见为独立评审 L2 只读复核（P35g；task-106）：B9-R27 保守部分收口通过；**IR-83 保持 OPEN [P0]**；vec_get 值聚合 + Format 字段读取收口；无新 FN；保守 FP + ack → R28+；R27 未 clean/verify 待；v56 83/OPEN 8；B9 27/40；R28 WIP；不预判 v57；C+4 冻结/D178；C+5=A；D193–D303 仅记录；设计 26/27 不在本任务；教程 v0.3.2；verify task-100/101/task-89 不代签；docs task-105/task-108；R20 HOLD；无发布/P0 不 waiver/L2；Gate-L NOT PASSED；1.0 未完成；不代签 C+4 验收/发布或关闭 IR-01/02/03/83/28/29/35/38。

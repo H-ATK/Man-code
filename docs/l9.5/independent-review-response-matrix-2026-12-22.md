@@ -1134,3 +1134,6 @@
 - **D306（`b8b8ea4f`）**：CI `linux-full` 自 `90c43bc0`（D302 私仓后首次 CI，11:08）起 `No space left on device`（runner 写盘失败）；`caches=0`；Windows/ubuntu-latest/arm 绿；run `52055348136` 仍跑；**非 R28 代码回归**；R28 未 clean；R29 未起；B9 27/40。
 - **R27 verify 可先做**（门 895.4s/1889、CI `52048421279`、回填 `e91b498e`、P35g `24efdd55` 齐）；R28 verify 待 CI 修复；不跳过 CI/不伪造通过；建议保持私有+mainline 加清盘步骤重跑；待用户决定。
 - P35h 结论不变；v56 83/OPEN 8；IR-83 OPEN；不预判 v57；无发布/P0/L2；task-106 in_progress。
+### P35g 2A / verify R27：28 探针 56/56；Rust 10+18；vec_get+Format 收口；合法 8；FP vec_get 字段读；回归全 0 diff；R27 未 clean；R28 未 clean（CI 磁盘满；fix `2f97fb82`；重跑中）；R29 未起；v56
+- verify R27（`da260a35`）：与 P35g 一致；28 探针 56/56；vec_get 4+Format 2 收口；合法 8；FP vec_get(vv,0).inner.r.a；保持拒 4；R21–R26 9；回归全 0 diff；R-12 11/11；borrow 157；real_bench 通过。
+- R27 未 clean；R28 未 clean（D306 CI linux-full 磁盘满；清盘修复 `2f97fb82`；CI 重跑 in_progress）；verify R28 待 CI；R29 未起；不伪造通过；v56 83/OPEN 8；不预判 v57；无发布/P0/L2；task-106 in_progress。
