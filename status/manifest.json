@@ -1,6 +1,6 @@
 {
   "stage": "**工作中（D304；goal active/armed；B9 R1–R40）**；**B9 28/40（R1–R28 收口；R21–R26 clean；R27 收口 `5037e4ca`/回填 `e91b498e`（P35g 无新残留 FN；verify R27 待）；R28 收口 `TBD`/回填 `TBD`；门 `TBD`；borrow 158；P35 复核 R28/verify R28 待；R29–R40 待）**；**IR-83 [P0] OPEN（v56：83/OPEN 8；P0 4：IR-01/02/03/83；P2 4；closed 67；P0 45/41）**；**Gate-L NOT_PASSED；Gate-E 被 L 阻塞；Gate-S 被 E 阻塞；1.0 未完成**；**GitHub H-ATK：11 非 fork 私有（含 Man-code；D302/D303）+ 2 公开（dsh-usage、fork awesome-dsh-plugin）；Gitee：`man-lang` 私有、`dsh-usage` 公开（6 releases/11 assets）；PAT 已撤销**；**状态文件已瘦身（D293）；新节奏见 process**；无发布/P0 不 waiver/L2。",
-  "updated_at": "2026-12-27T12:30:00+08:00",
+  "updated_at": "2026-12-27T12:40:00+08:00",
   "tests": 1890,
   "commit": "TBD",
   "release_status": "NO_RELEASED_VERSION；Gate-L NOT_PASSED；1.0 未完成；发布仅用户决定",
@@ -71,9 +71,9 @@
     "status": "frozen"
   },
   "tasks": {
-    "mainline": "B9 R1–R40；R27 clean；R28 修复 f0c8a803（CI linux-full 磁盘满；清盘修复 2f97fb82 运行中；未 clean）；R29 未起",
+    "mainline": "R28 CI success (41b8d0ff run 52055687562 4/4); backfill R28 → P35h 2A/verify R28 → R28 clean → R29; B9 27/40 clean",
     "p35_independent": "task-106; P35=R21–R30；R21–R26 clean；P35g 24efdd55；P35h 预报告（待回填后写）；verify R27/R28 待",
-    "p35_verify": "task-107; R21–R27 已核（R27 da260a35）；R28 待 CI success+回填；用本机凭据查私仓 CI",
+    "p35_verify": "task-107; R21–R27 已核；R28 待 CI success+回填（CI 已成功 52055687562 4/4；待回填后核）",
     "docs_task105": "completed（4338af84；R20/P34 批次；D288）",
     "docs_task108": "completed/accepted（3c170f08；3 文件 docs-only；R21–R26/P35a–P35f/verify R21–R26；D305）",
     "repair": "standby；GAP-35 OPEN/task-62 待窗口",
@@ -161,10 +161,10 @@
     },
     "r28": {
       "commit": "f0c8a803",
-      "status": "fix f0c8a803; gate done; CI linux-full No space left on device; cleanup fix 2f97fb82 CI running; not clean; R29 not started",
+      "status": "fix f0c8a803; gate done; CI SUCCESS on 41b8d0ff (run 52055687562 4/4); R28 not clean yet (backfill/P35h report/verify R28 pending); R29 not started",
       "fixed": "vec_extend aggregate slices (E0507/E0508) + closure env field-read boundary; no new residual FN",
       "p35h_pre": "closure whole-root env FP: target+sibling / arg-move-after read rejected (Rust 2021 disjoint capture allows) -> R29+; vec_extend(v1,v2) value copy conservative; return-ref GAP; R-12 11/11; borrow 158; 10=4+6; b9r28-probe 2",
-      "ci": "linux-full fails: No space left on device (runner); windows/ubuntu/arm pass; caches=0; first fail 90c43bc0 11:08; subsequent runs fail; current 52055348136 in_progress"
+      "ci": "run 52055687562 (41b8d0ff) success 4/4; run 52055653146 linux-full success (windows running); cleanup 2f97fb82 validated"
     },
     "r29": "not started (mainline stalled at R28 CI)"
   },
@@ -332,8 +332,11 @@
     ],
     "decision": "pending user/mainline; R28 not clean; R29 not started",
     "ci_private_note": "CI API requires auth after D302; use local stored GitHub credential or Lead facts",
-    "mainline_fix": "2f97fb82 fix(ci) linux-full cleanup (free .NET/Android/GHC/Boost/apt; delete 2GB LLVM archive; QEMU apt clean; df -h); CI run 52055653146 in progress; other jobs pass"
+    "mainline_fix": "2f97fb82 fix(ci) linux-full cleanup (free .NET/Android/GHC/Boost/apt; delete 2GB LLVM archive; QEMU apt clean; df -h); CI run 52055653146 in progress; other jobs pass",
+    "status": "RESOLVED: cleanup fix 2f97fb82 effective; CI 52055687562 (41b8d0ff) success 4/4; linux-full green",
+    "validated_by": "run 52055687562 (41b8d0ff; includes f0c8a803+2f97fb82) success 4/4; 52055653146 linux-full success; 52055603597 (without cleanup) linux-full failure"
   },
   "d306": "R28 stall: linux-full CI No space left on device since D302; R28 not clean; R29 not started; keep-private + CI free-disk step recommended; user/mainline decision pending; CI API now private (use stored credential)",
-  "d307": "verify R27 da260a35；R27 clean 由 Lead 记；B9 27/40 clean；R28 未 clean（CI 清盘修复 2f97fb82 运行中）；R29 未起；IR-83 OPEN；v56；不预判 v57"
+  "d307": "verify R27 da260a35；R27 clean 由 Lead 记；B9 27/40 clean；R28 未 clean（CI 清盘修复 2f97fb82 运行中）；R29 未起；IR-83 OPEN；v56；不预判 v57",
+  "d308": "CI cleanup fix validated: run 52055687562 (41b8d0ff) success 4/4; R28 CI blocker resolved; R28 not clean (backfill/P35h/verify pending); R29 not started; B9 27/40 clean; IR-83 OPEN; v56"
 }

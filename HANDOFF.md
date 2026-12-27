@@ -3,7 +3,7 @@
 > 当前值只认 `status/manifest.json` + 本文件；历史在 19/台账/`docs/l9.5`/git。瘦身前副本：`C:\Users\20823\Desktop\Man大文件\token-slim-2026-12-27\`。
 
 ## 当前状态
-- **⚠️ B9 停滞（D306）**：R28 修复 `f0c8a803` 门已完，但 **CI `linux-full` 连续失败：runner `No space left on device`**（首次 `90c43bc0`/D302 11:08 起；`caches=0`；Windows/ubuntu/arm 绿）；R28 未 clean；R29 未起；mainline 停滞。**建议：保持私有 + mainline 在 linux-full 加清盘步骤后重跑 CI**；或用户决定临时公开 Man-code；不得跳过 CI。CI API 现需认证（用本机 GitHub 凭据或 Lead 事实）。
+- **CI 清盘修复已验证（D308）**：`2f97fb82` 清盘后 CI run `52055687562`（`41b8d0ff`）**success 4/4**（linux-full 绿；对照 `b8b8ea4f` 未清盘仍失败）；保持全部私有；R28 待回填/verify 未 clean；R29 未起；CI API 需认证。
 - **GitHub 可见性（D302）**：`H-ATK` 13 仓中 **11 个非 fork 已转私有**（Man-code/editor/Pure/驱动/UI/dsh-memory-store）；`dsh-usage` 按用户要求保持公开；**fork `awesome-dsh-plugin` 仍公开**（GitHub 422“Public forks can't be made private”）；fork `awesome-dsh-plugin` 按用户决定保留公开（D303）；无 Pages、无删除；Gitee 镜像不变。
 - **B9 27/40**：R1–R27 已收口（R21–R26 clean；R25 `c91b5f27`/回填 `5325e630`；R26 `58bb550b`/回填 `0dbc5d5b`；**R27 已收口** `5037e4ca`/回填 `e91b498e`；门 895.4s/1889；CI `52048421279` 4/4；borrow 157；P35 复核 R27/verify R27 待）；R28–R40 待。
 - **P35=R21–R30**：R21–R26 clean（D301；verify R25–R26 `7fecac60`）；R27 已收口待复核；**P35 复核 R27/verify R27 待**；R28–R30 待。
