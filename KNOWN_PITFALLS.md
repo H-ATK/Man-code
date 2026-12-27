@@ -159,6 +159,17 @@
 - **回归**：`crates/lanc/tests/const_array_len.rs`（17 负例）、`crates/lanc/tests/const_len_expr.rs`（表达式正例 + 22 负例）、`l-types` 单测、`const_eval_ops.rs`/`const_eval_float_cast.rs`（共享语义）、`grammar_contract`（G-S-27..30）。
 - **证据**：`docs/l9.5/gl-11a-const-array-len-2026-12-19.md`、`docs/l9.5/gl-11a-const-len-expr-2026-12-19.md`、21 §253/§254。
 
+## P-291（B9-R39，P36c：D344/D345 残留 FN 修复——FnA 内层闭包两次；FnB 别名链后嵌套；闭包体内可消费 cap 计数 + 别名/嵌套合并不动点；A47 保守 FP）
+- **FnA（D344；R38 允/Rust E0382；真实运行时别名）**：`let f=|| take_w2(sa.w); let g=|| { let a=f(); let b=f(); a+b }; g()`（`vec_push` 版同；`--run` `a0=33 a1=33 b1=99`）。
+- **FnB（D344）**：`let f=|| take_w2(sa.w); let g=|| f(); let x=g; let h=|| x(); h(); h()`；三层别名链同；`h(); x()`（Rust E0382）。
+- **根因**：R38 `closure_body_uses_caps` 只标记 cap 用到、未对闭包体内可消费 cap 使用计数；R38 别名传播在嵌套不动点之前：`let x=g` 时 g 尚未可消费 → x/h 未传播。
+- **修（`crates/l-borrow/src/check.rs` R39）**：① 闭包体 `__closure_*` 内 env cap 载入 Closure 局部（+`let x=f` 别名）→ 可消费候选，使用 >1/循环 → 拒（E-BORROW-CONFLICT）；循环块=可回到自身（`while i<1 { return f() }` 的 return 块无回边→非循环块）；② 别名传播与嵌套不动点**合并迭代**至不动点。
+- **验证**：FnA/FnB/三层/`h();x()`/P1 内层循环/P2 内层两次/P5 h 内 g 两次/P6 `let x=f;x();x()`/M8 拒；chain2_once/chain3_once/P3/P4/P8/P9 允；Rust 对照 FnA/FnB/`h();x()` E0382、chain once OK；**R38「FN-OPEN 0」更正为 R39 修复后 FN-OPEN 0（待 verify）**。
+- **保守 FP（A47；非 FN）**：只读内层闭包两次 `let f=|| sa.w.inner.r.a; let g=|| { let a=f(); let b=f(); a+b }; g()`（Rust 允）被拒；A40 族同类冻结候选。
+- **矩阵 R39 版**：109 行（`CLOSED 80 / FP 11 / FP+UNVERIFIED 1 / FP-STRUCT 1 / N/A 2 / UNVERIFIED 1 / GAP-03 2 / FN-DIFF 3 / FIXED 8`）；A45/A46=FIXED R39；A47=FP；A48=CLOSED R39；A43=FIXED R38；A34/A35/A39=FIXED R37；A29/A26=FIXED；A40 族 FP；C23/C23b/A32=FN-DIFF；C12 对齐；HashMap B18/B19=N/A；探针 `p36-rust-diff-probes/r39/`。
+- **测试/计数**：新 `fn_once_nested_inner_and_alias_chain_r39`（**6 允+8 拒**）；`borrow_soundness` 167→168；总测试 1899→1900；checks 406；bins 129；诊断码 102；R-12 11/11（sha `38F9CDF4…`）；示例 19 正确；`real_bench` 通过；17 套件无失败；l-borrow 6/6；closure_owned_capture 7/7；clippy 通过；evidence OK（B2 168/checks 406）。
+- **位置/证据**：`crates/l-borrow/src/check.rs`、`crates/lanc/tests/borrow_soundness.rs`；`docs/l9.5/b9-r39-fna-fnb-alias-chain-2026-12-27.md`、矩阵、`p36-rust-diff-probes/r39/`；P-291；21 §526；B9 台账 R39。**IR-83 保持 OPEN（v56 83/OPEN 8（P0 4：IR-01/02/03/83））**；**P35=B9 R21–R30 完成/clean 10/10（P35 终稿 `e5dcab73` 验收 D317）**；**P36=B9 R31–R40（D320 三波；R31 clean（D322；verify `50571964`）；R32 收口（CI 账单阻塞 D321 未 clean）；R33 矩阵/HashMap N/A；R34 A26；R35 A29；R36 波末门 758s PASS/CI 阻塞/FN-2 登记（不 clean）；R37 FN-2 修复（verify `014574e8` 28/28）；R38 FN-2 嵌套修复；R39 FnA/FnB 修复（本轮）；R40 final 待）**；P34=B9 R11–R20 收口 10/10（终稿 `c2c632e2`）；P33=B9 R1–R10 收口归档 10/10 PASS；B8/P32 归档（R22–R29）；B8 归档 29/40；B7 归档 29/40；B9 39/40；不预判 v57；不进 C+4。
+
 ## P-290（B9-R38，P36c：FN-2 嵌套传递修复——捕获并调用可消费闭包的闭包也可消费；R37「FN=0」更正为 R38 修复后 FN-OPEN 0；A40 族保守 FP 冻结）
 - **FN（A43；D332 同族；IR-83 同族；P0 级；非新 IR/P0 族；R37 允/Rust E0382；真实运行时别名）**：`let f=|| take_w2(sa.w); let g=|| f(); g(); g()`（K1/K2）；`let h=g; g(); h()`（K5）；三层 `h=|| g(); h(); h()`（K8）；`g=|| { let x=f; x() }; g(); g()`（K10）；`f(); g()`/`g(); f()`（K6/K7）；混用（K12/K13）。
 - **根因**：R37 只把“体按值移出含 `&mut` 聚合字段”的闭包标可消费；g 体调用/移出捕获的可消费闭包 f 未传递 → g 可重复调用；每次调用 g 拷贝 env → 内层 f 副本 → 重复移出同一 `&mut` 聚合。

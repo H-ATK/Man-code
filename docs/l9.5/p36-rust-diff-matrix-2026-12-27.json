@@ -5,7 +5,7 @@
   "authors": "mainline（与 independent `docs/l9.5/independent-review-p36-rust-differential-matrix-2026-12-27.md`、verify R31–R32 探针对齐）",
   "method": "对照 independent 矩阵 + P35 终稿/verify + 主线探针（P36a/R31/R32、R33 HashMap）；非形式化等价证明；未 fuzz",
   "summary": {
-    "fn_confirmed": "FN=2 族（含嵌套），**R38 全部修复（待 verify）**：① D325 族（A26 R34；A29 R35）；② FN-2 直接（A34/A35/A39 R37）；③ **FN-2 嵌套传递（A43；R37 允/Rust E0382；K1/K5/K8/K10）→ R38 FIXED**；**修复后 FN-OPEN 0（待 R39/R40 verify）**；FN-DIFF C23/C23b/A32 接受；A40 族保守 FP 冻结（D340）；IR-83 同族不新开 IR；P0 不 waiver",
+    "fn_confirmed": "FN=2 族（含嵌套/别名链）**R39 全部修复（待 verify）**：D325 族 A26 R34/A29 R35；FN-2 A34/A35/A39 R37；FN-2 嵌套 A43 R38；**FnA/FnB（D344）A45/A46 R39**；**修复后 FN-OPEN 0（待 R40/P36 终稿 verify）**；**更正：R38「FN-OPEN 0」不成立（FnA/FnB 残留）→ R39 修复**；FN-DIFF C23/C23b/A32 接受；A40 族 + A47 保守 FP；IR-83 同族不新开 IR；P0 不 waiver",
     "must_fix_resolved_r33": [
       "HashMapInsert/HashMapGetOrInsert 字段来源：N/A——HashMap 第一刀仅 i64/i64；值聚合在类型层 E-UNSUPPORTED（R33 H33 探针）；R26 代码为防御性，不可写成已验证",
       "HashMapGet 聚合路径：N/A（同上）"
@@ -41,7 +41,7 @@
       "循环/分支重初始化 C14–C22：14 例与 rustc 一致；C23=FN-DIFF（待 Lead）",
       "**D325 FN A26 修复（R34；闭包体元素来源）**；A27/A28 对齐"
     ],
-    "r34_note": "R38 tests +1（nested_fn_once_closure_consumed_r38：4 允+7 拒）；borrow 166→167；总测试 1899；矩阵 103→105 行",
+    "r34_note": "R39 tests +1（fn_once_nested_inner_and_alias_chain_r39：6 允+8 拒）；borrow 167→168；总测试 1900；矩阵 105→109 行",
     "d325": [
       "FN 1 族（A26）确认：闭包体元素来源按值复制/移出；R24–R32 预存",
       "R34 修复：`check.rs` `closure_body = f.name.starts_with(\"__closure\")`；`facts.is_empty()` 早退加 `&& !closure_body`；R21 ① 元素规则生效（`cap.arr[…]`）",
@@ -78,7 +78,14 @@
       "**R38 新发现同族残留 FN（A43 嵌套闭包消费）**：`let f=|| take_w2(sa.w); let g=|| f(); g(); g()` → R37 允（真实运行时别名；Rust E0382）；K1/K5/K8/K10/K6/K7/K12/K13 允→拒",
       "修：`closure_body_uses_caps(body)` + `check_closure_consumption` 不动点（体使用 cap i 且 env 字段 i 源为可消费闭包 ⇒ 外层可消费）；`f` 在 g 创建计一次使用",
       "回归 `nested_fn_once_closure_consumed_r38`（4 允+7 拒）；borrow 166→167；总测试 1899；R-12 11/11（4F64D6CC）",
-      "矩阵 105 行：A43=FIXED R38；A44=CLOSED R38；FN-OPEN 0；**更正：R37 起 FN=0 不完全（嵌套同族 A43 仍允）→ R38 修复**；R38 未 clean（CI 账单阻塞 D321）"
+      "矩阵 105 行：A43=FIXED R38；A44=CLOSED R38；FN-OPEN 0；**更正：R37 起 FN=0 不完全（嵌套同族 A43 仍允）→ R38 修复**；R38 未 clean（CI 账单阻塞 D321）",
+      "**R39 更正**：R38 起 FN-OPEN 0 不成立——D344 FnA/FnB 残留真实别名；R39 修复"
+    ],
+    "r39": [
+      "**R39 修复 D344/D345 残留 FN**：FnA（外层闭包内可消费内层闭包两次；R38 允/Rust E0382/运行时别名 `a0=33 a1=33 b1=99`）→ 拒；FnB（`let g=|| f(); let x=g; let h=|| x(); h(); h()` 别名链后嵌套）→ 拒；三层别名链同",
+      "修：① 闭包体 `__closure_*` 内 env cap 载入 Closure 局部（+别名）为可消费候选，使用 >1/循环 → 拒；② 别名传播与嵌套不动点合并迭代",
+      "回归 `fn_once_nested_inner_and_alias_chain_r39`（6 允+8 拒）；borrow 167→168；总测试 1900；R-12 11/11（38F9CDF4）；chain2_once/chain3_once/P3/P4/P8/P9 允；FnA/FnB/P1/P2/P5/P6/h();x() 拒",
+      "矩阵 109 行：A45/A46=FIXED R39；A47=FP（只读内层两次；A40 族）；A48=CLOSED R39；FN-OPEN 0；**更正：R38「FN-OPEN 0」不成立（FnA/FnB 残留）→ R39 修**；R39 未 clean（CI）"
     ]
   },
   "rows": [
@@ -1130,6 +1137,46 @@
       "rust": "允",
       "status": "CLOSED R38",
       "evidence": "R38 test；probes K3/K4/K9/K11"
+    },
+    {
+      "id": "A45",
+      "category": "闭包捕获/路径",
+      "pattern": "**FnA（D344）**：外层闭包内调用同一可消费内层闭包两次（`let g=|| { let a=f(); let b=f(); a+b }; g()`；`vec_push`/take_w2 版同）",
+      "man_r32": "R38 允（真实运行时别名）→ **R39 拒**",
+      "rust": "E0382",
+      "status": "FIXED R39（D344/D345；A43 同族）",
+      "evidence": "R39 test `fn_once_nested_inner_and_alias_chain_r39`；probes FnA/P2",
+      "note": "修：闭包体 `__closure_*` 内 env cap 载入 Closure 局部（+别名）→ 可消费候选；使用 >1/循环 → 拒"
+    },
+    {
+      "id": "A46",
+      "category": "闭包捕获/路径",
+      "pattern": "**FnB（D344）**：闭包别名链后嵌套（`let g=|| f(); let x=g; let h=|| x(); h(); h()`；三层别名链同；`h(); x()`）",
+      "man_r32": "R38 允（真实运行时别名）→ **R39 拒**",
+      "rust": "E0382",
+      "status": "FIXED R39（D344/D345；A43 同族）",
+      "evidence": "R39 test；probes FnB/chain3/FnB_h_then_x",
+      "note": "别名传播与嵌套不动点合并迭代（`let x=g` 的 g 本轮才可消费 → x → h 可消费）"
+    },
+    {
+      "id": "A47",
+      "category": "闭包捕获/路径",
+      "pattern": "**只读内层闭包两次**（`let f=|| sa.w.inner.r.a; let g=|| { let a=f(); let b=f(); a+b }; g()`）",
+      "man_r32": "拒（保守）",
+      "rust": "允",
+      "status": "FP R39（保守；非 FN；A40 族）",
+      "evidence": "R39 probe P7",
+      "note": "Rust 只读 Fn/Copy 可重复调用；Man 把闭包体内捕获闭包作可消费候选 → 保守拒；冻结候选/记录"
+    },
+    {
+      "id": "A48",
+      "category": "闭包捕获/路径",
+      "pattern": "**R39 合法保持**：chain2_once/chain3_once；内层单次（P3/P9）；`while i<1 { return f() }`（P4）；只读内层单次+外层两次（P8）",
+      "man_r32": "允",
+      "rust": "允",
+      "status": "CLOSED R39",
+      "evidence": "R39 test；probes chain2_once/chain3_once/P3/P4/P8/P9",
+      "note": ""
     }
   ]
 }

@@ -9550,3 +9550,54 @@ fn nested_fn_once_closure_consumed_r38() {
     rej("b9r38_nested_move_x_twice_rejected", &mk("    let f = || -> i64 { return take_w2129(sa.w) }\n    let g = || -> i64 { let x = f\n        return x() }\n    let a: i64 = g()\n    let b: i64 = g()\n    return a + b\n"));
     rej("b9r38_nested_g_then_f_after_rejected", &mk("    let f = || -> i64 { return take_w2129(sa.w) }\n    let g = || -> i64 { return f() }\n    let a: i64 = g()\n    let b: i64 = f()\n    return a + b\n"));
 }
+
+// ---------------------------------------------------------------- B9-R39：D344 残留 FN 修复——闭包体内可消费内层闭包使用计数 + 别名链/嵌套不动点合并
+/// B9-R39（P36c；**D344/D345 残留 FN（A43 同族；IR-83 同族；真实运行时别名）必修**）：
+/// - **FnA**：外层闭包内调用同一可消费内层闭包两次——`let f=|| take_w2(sa.w); let g=|| { let a=f(); let b=f(); a+b }; g()`
+///   （`vec_push` 版同）；R38 允/Rust E0382；`--run` 实测 `a0=33 a1=33 b1=99`。
+/// - **FnB**：闭包别名链后嵌套——`let f=|| take_w2(sa.w); let g=|| f(); let x=g; let h=|| x(); h(); h()`；
+///   三层别名链同；`h(); x()`（x 已移入 h 后调用）Rust E0382。
+/// - **根因**：R38 `closure_body_uses_caps` 只标记 cap 用到、未对**闭包体内**可消费 cap 使用计数；R38 不动点未把“别名 x + 后续嵌套 h”传播为可消费。
+/// - **修（`crates/l-borrow/src/check.rs` R39）**：① 闭包体 `__closure_*` 内 env cap 载入的 Closure 局部（及 `let x=f` 别名）→ 可消费候选，使用 >1/循环 → 拒；
+///   ② 别名传播与嵌套不动点**合并迭代**（`let x=g` 的 g 可能本轮才可消费）→ `x` 可消费 → `h=||x()` 可消费 → h 两次拒。
+/// - **允**：`chain2_once`（h 一次）；`chain3_once`；内层 f 单次（P3）；`while i<1 { return f() }`（P4；循环块含 return 不可回边→非循环块）；只读内层单次+外层两次（P8）；`let x=f; x()` 一次（P9）。
+/// - **拒**：FnA/FnB/三层别名链/h 两次/`h(); x()`；内层 f 循环（P1）；内层 f 两次（P2）；外层 h 内 g 两次（P5）；`let x=f; x(); x()`（P6）。
+/// - **保守 FP（A47；非 FN；记录）**：`let f=|| sa.w.inner.r.a; let g=|| { let a=f(); let b=f(); a+b }; g()` → 只读内层闭包两次（Rust 允）被拒；与 A40 族同类冻结候选。
+/// - **边界**：形参闭包/闭包作字段/跨函数未覆盖；IR-83 保持 OPEN；R39 未 clean（CI 账单阻塞 D321）。
+///
+/// 允（rustc 允）：chain2_once/chain3_once；内层单次（P3/P9）；循环内 return 单次（P4）；只读内层单次+外层两次（P8）。
+/// 拒（rustc 拒）：FnA/FnB/别名链重复（E0382）；内层循环/两次（P1/P2/P6）；外层 h 内 g 两次（P5）；h();x()。
+/// 边界（→R40+）：A47 只读内层两次 = 保守 FP；形参/跨函数；其他未覆盖 Rvalue；IR-83 OPEN。
+#[test]
+fn fn_once_nested_inner_and_alias_chain_r39() {
+    let rej = |name: &str, src: &str| {
+        let s = format!("{HEADER}\n{src}");
+        let (ok, err) = check(name, &s);
+        assert!(!ok, "[{name}] 应被拒绝：{err}\n{s}");
+    };
+    let acc = |name: &str, src: &str| {
+        let s = format!("{HEADER}\n{src}");
+        let (ok, err) = check(name, &s);
+        assert!(ok, "[{name}] 不应被拒绝：{err}\n{s}");
+    };
+    let st = "struct P130 {\n    a: i64,\n    b: i64\n}\nstruct Wn130 {\n    r: &mut P130,\n    s: &mut P130\n}\nstruct W2130 {\n    inner: Wn130,\n    r: &mut P130,\n    s: &mut P130\n}\nstruct SA130 {\n    arr: [W2130; 2],\n    w: W2130\n}\nfn take_w2130(x: W2130) i64 {\n    return x.inner.r.a\n}\n";
+    let mk = |body: &str| {
+        format!("{st}fn main() i64 {{\n    let mut p1: P130 = P130(1i64, 2i64)\n    let mut q1: P130 = P130(3i64, 4i64)\n    let mut p2: P130 = P130(5i64, 6i64)\n    let mut q2: P130 = P130(7i64, 8i64)\n    let mut p3: P130 = P130(11i64, 12i64)\n    let mut q3: P130 = P130(13i64, 14i64)\n    let mut p4: P130 = P130(15i64, 16i64)\n    let mut q4: P130 = P130(17i64, 18i64)\n    let mut p5: P130 = P130(21i64, 22i64)\n    let mut q5: P130 = P130(23i64, 24i64)\n    let mut p6: P130 = P130(25i64, 26i64)\n    let mut q6: P130 = P130(27i64, 28i64)\n    let mut sa: SA130 = SA130([W2130(Wn130(&mut p1, &mut q1), &mut p2, &mut q2), W2130(Wn130(&mut p3, &mut q3), &mut p4, &mut q4)], W2130(Wn130(&mut p5, &mut q5), &mut p6, &mut q6))\n{body}}}\n")
+    };
+    // 允
+    acc("b9r39_chain2_once_allowed", &mk("    let f = || -> i64 { return take_w2130(sa.w) }\n    let g = || -> i64 { return f() }\n    let x = g\n    let h = || -> i64 { return x() }\n    let a: i64 = h()\n    return a\n"));
+    acc("b9r39_chain3_once_allowed", &mk("    let f = || -> i64 { return take_w2130(sa.w) }\n    let g = || -> i64 { return f() }\n    let x = g\n    let y = x\n    let h = || -> i64 { return y() }\n    let a: i64 = h()\n    return a\n"));
+    acc("b9r39_inner_f_once_allowed", &mk("    let f = || -> i64 { return take_w2130(sa.w) }\n    let g = || -> i64 { let a: i64 = f()\n        return a }\n    let z: i64 = g()\n    return z\n"));
+    acc("b9r39_inner_f_loop_return_once_allowed", &mk("    let f = || -> i64 { return take_w2130(sa.w) }\n    let g = || -> i64 { let mut i: i64 = 0\n        while i < 1 {\n            return f()\n        }\n        return 0i64 }\n    let z: i64 = g()\n    return z\n"));
+    acc("b9r39_readonly_inner_once_outer_twice_allowed", &mk("    let f = || -> i64 { return sa.w.inner.r.a }\n    let g = || -> i64 { return f() }\n    let a: i64 = g()\n    let b: i64 = g()\n    return a + b\n"));
+    acc("b9r39_inner_x_once_allowed", &mk("    let f = || -> i64 { return take_w2130(sa.w) }\n    let g = || -> i64 { let x = f\n        let a: i64 = x()\n        return a }\n    let z: i64 = g()\n    return z\n"));
+    // 拒：FnA / FnB / 别名链 / 内层两次/循环 / h();x()
+    rej("b9r39_fna_inner_twice_rejected", &mk("    let f = || -> i64 { return take_w2130(sa.w) }\n    let g = || -> i64 { let a: i64 = f()\n        let b: i64 = f()\n        return a + b }\n    let z: i64 = g()\n    return z\n"));
+    rej("b9r39_fnb_alias_chain_twice_rejected", &mk("    let f = || -> i64 { return take_w2130(sa.w) }\n    let g = || -> i64 { return f() }\n    let x = g\n    let h = || -> i64 { return x() }\n    let a: i64 = h()\n    let b: i64 = h()\n    return a + b\n"));
+    rej("b9r39_fnb_three_alias_twice_rejected", &mk("    let f = || -> i64 { return take_w2130(sa.w) }\n    let g = || -> i64 { return f() }\n    let x = g\n    let y = x\n    let h = || -> i64 { return y() }\n    let a: i64 = h()\n    let b: i64 = h()\n    return a + b\n"));
+    rej("b9r39_fnb_h_then_x_rejected", &mk("    let f = || -> i64 { return take_w2130(sa.w) }\n    let g = || -> i64 { return f() }\n    let x = g\n    let h = || -> i64 { return x() }\n    let a: i64 = h()\n    let b: i64 = x()\n    return a + b\n"));
+    rej("b9r39_inner_f_loop_rejected", &mk("    let f = || -> i64 { return take_w2130(sa.w) }\n    let g = || -> i64 { let mut i: i64 = 0\n        let mut s: i64 = 0\n        while i < 2 {\n            s = s + f()\n            i += 1\n        }\n        return s }\n    let z: i64 = g()\n    return z\n"));
+    rej("b9r39_inner_x_twice_rejected", &mk("    let f = || -> i64 { return take_w2130(sa.w) }\n    let g = || -> i64 { let x = f\n        let a: i64 = x()\n        let b: i64 = x()\n        return a + b }\n    let z: i64 = g()\n    return z\n"));
+    rej("b9r39_inner_g_twice_in_h_rejected", &mk("    let f = || -> i64 { return take_w2130(sa.w) }\n    let g = || -> i64 { return f() }\n    let h = || -> i64 { let a: i64 = g()\n        let b: i64 = g()\n        return a + b }\n    let z: i64 = h()\n    return z\n"));
+    rej("b9r39_fna_vecpush_inner_twice_rejected", &mk("    let mut vv: Vec<W2130> = vec_new()\n    let f = || -> i64 { vec_push(vv, sa.w)\n        return 1i64 }\n    let g = || -> i64 { let a: i64 = f()\n        let b: i64 = f()\n        return a + b }\n    let z: i64 = g()\n    let n: u64 = vec_len(vv)\n    return z\n"));
+}

@@ -1,8 +1,8 @@
 {
-  "stage": "**工作中（D343；goal active/armed；B9 R1–R40；P36c=R37–R40）**；**B9 38/40（R31 clean；R32–R38 未 clean；R37 FN-2（verify `014574e8`）；R38 收口 `701adcfa`（FN-2 嵌套）；borrow 167；P36b 不 clean；R39–R40 待）**；**IR-83 [P0] OPEN（v56：83/OPEN 8；P0 4；P2 4；closed 67；P0 45/41）**；**FN=2 族 R38 修复（待 verify；FN-OPEN 0）**；**A40 族 FP 冻结**；**Gate-L NOT_PASSED；1.0 未完成**；**CI 受 D321 阻塞**；无发布/P0 不 waiver/L2。",
-  "updated_at": "2026-12-27T18:00:00+08:00",
-  "tests": 1899,
-  "commit": "701adcfa",
+  "stage": "**工作中（D345；goal active/armed；B9 R1–R40；P36c=R37–R40）**；**B9 39/40（R31 clean；R32–R39 未 clean；R37–R39 FN-2；borrow 168；P36b 不 clean；R40 final；最后 1 轮；CI 受 D321 阻塞）**；**IR-83 [P0] OPEN（v56：83/OPEN 8；P0 4；P2 4；closed 67；P0 45/41）**；**FN=2 族 R39 修复（待 verify；FN-OPEN 0）**；**A40 族+A47 FP**；**Gate-L NOT_PASSED；1.0 未完成**；无发布/P0 不 waiver/L2。",
+  "updated_at": "2026-12-27T16:46:13+08:00",
+  "tests": 1900,
+  "commit": "TBD",
   "release_status": "NO_RELEASED_VERSION；Gate-L NOT_PASSED；1.0 未完成；发布仅用户决定",
   "release_policy": {
     "decision": "D121–D125",
@@ -49,8 +49,8 @@
       "closed": 41,
       "open": 4
     },
-    "ir83": "OPEN [P0]：&mut 聚合+闭包 env 别名族；R21–R38；A26/A29/A34/A35/A39/A43 修复；FP 冻结→R41+；C23/C23b/A32 保守差异；A40 族 FP；不新开 IR、不关闭",
-    "note": "v56（D345）：83 findings；P0 4；closed 67；P0 45/41；IR-83 OPEN；FN 族：A26 R34/A29 R35/FN-2 直接 R37 已修；A43 残留 FnA/FnB OPEN；FN-OPEN≥2；R39 WIP 修；R40 final；R38 未 clean；P36b 不 clean；CI 账单；不预判 v57"
+    "ir83": "OPEN [P0]：&mut 聚合+闭包 env 别名族；R21–R39；A26/A29/A34/A35/A39/A43/A45/A46 修复；FP→R41+；C23/C23b/A32 保守差异；A40 族+A47 FP；不新开 IR、不关闭",
+    "note": "v56（D292…D345）；B9 39/40；不预判 v57"
   },
   "c4": {
     "status": "frozen / DEFERRED / not acceptable / not rebuilt",
@@ -71,7 +71,7 @@
     "status": "frozen"
   },
   "tasks": {
-    "mainline": "B9 38/40 收口；R39 WIP（A43 FnA/FnB 修复）；R40 final；FN-OPEN≥2 必修；修好+CI 前不 clean；P36b 不 clean；P36a 阻塞；CI 账单；不伪造",
+    "mainline": "B9 R1–R40（P36c=R37–R40）；R31 clean；R32–R39 未 clean；R37–R39 FN-2；P36b 不 clean；R40 final；CI 待用户（D321）",
     "p35_independent": "task-106 COMPLETE: P35 final e5dcab73 accepted; P36 task-110 active (R31–R40; R31 WIP)",
     "p35_verify": "task-107: verify R21–R30 10/10 complete; P36 task-111 active (R31–R40; R31 WIP)",
     "docs_task105": "completed（4338af84；R20/P34 批次；D288）",
@@ -99,25 +99,18 @@
     "state": "ARCHIVED 29/40（R30–R40 未跑）；P32 R22–R29 归档；D234"
   },
   "b9": {
-    "rounds_done": 38,
-    "rounds_committed": 38,
+    "rounds_done": 39,
+    "rounds_committed": 39,
     "rounds_total": 40,
-    "current_round": 39,
-    "state": "B9 38/40（R31 clean；R32–R38 未 clean；R37/R38 FN-2 修复；P36b 不 clean；borrow 167；测试 1899；IR-83 OPEN）",
-    "fn2": "FN=2 族（含嵌套）R37/R38 修复（A26/A29/A34/A35/A39/A43）；FN-OPEN 0；A40 族 FP；C23/C23b/A32 保守差异",
-    "r38": {
-      "commit": "701adcfa",
-      "backfill": "2446faea",
-      "status": "closed 38/40; not clean (CI billing; P36c wave; verify); residual A43 FN discovered",
-      "focus": "FN-2 nested propagation fix A43; A40 conservative FP; borrow 167/1899"
+    "current_round": 40,
+    "state": "B9 39/40（R31 clean；R32–R39 未 clean；R37–R39 FN-2 修复；R40 final；borrow 168；测试 1900；IR-83 OPEN）",
+    "r39": {
+      "commit": "TBD",
+      "report": "b9-r39-fna-fnb-alias-chain-2026-12-27.md",
+      "status": "FnA/FnB fixed R39; R39 not clean",
+      "backfill": "TBD"
     },
-    "fn_open_a43": {
-      "issue": "R38 residual FN A43: FnA outer closure calls inner consumable closure twice; FnB alias chain then nested; runtime alias a0=33 a1=33 b1=99; Rust E0382; pre-existing R37-R38; not R38 regression",
-      "decision": "IR-83 same family; no new IR/P0 family; IR-83 OPEN; P0 no waiver; MUST fix R39/R40; no clean before fix+CI",
-      "correction": "R38 FN-OPEN 0 -> FN-OPEN>=2 families (FN-2/A43 residual: FnA/FnB); FN=0 not valid",
-      "fix": "closure body consumable cap use count >1/loop; alias propagation + nested fixed point; regressions K1-K13/FnA/FnB reject/chain2_once/chain3_once allow"
-    },
-    "r39": "WIP (check.rs modified 16:38; A43 FnA/FnB fix); R39/R40 must-fix; no clean before fix+CI"
+    "fn_open_a43": "D344：R38 残留 FN（A43 同族；FnA 内层闭包两次/FnB 别名链后嵌套；真实运行时别名）；R39 修复；FN-OPEN 0（待 verify）"
   },
   "goal": {
     "id": "goal-84f6ab9d-6827-4038-bbb1-7589d818721e",

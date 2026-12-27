@@ -6391,6 +6391,66 @@ fn check_closure_consumption(
             }
         }
     }
+    // B9-R39：**闭包体内的捕获闭包**（env cap 载入、类型 Closure）视为“可消费候选”——外层闭包体里
+    // 重复调用/循环调用内层可消费闭包（`let g=|| { let a=f(); let b=f(); ... }; g()`、`while .. { f() }`）
+    // 由本函数（闭包体 `__closure_*` 检查）按使用计数拒；只读外层闭包仅单次使用保持允。
+    // 注：保守——外层闭包体内把**只读**捕获闭包用两次也会被拒（Rust 允；FP，记录于矩阵 A47）。
+    if f.name.starts_with("__closure") {
+        let env_param = f.params.first().map(|l| l.0);
+        let mut seeds: Vec<u32> = Vec::new();
+        for block in &f.blocks {
+            for stmt in &block.stmts {
+                let Statement::Assign {
+                    place,
+                    value: Rvalue::Use(src),
+                } = stmt
+                else {
+                    continue;
+                };
+                if !place.projections.is_empty() {
+                    continue;
+                }
+                let is_cap = Some(src.local.0) == env_param
+                    && src.projections.len() >= 2
+                    && matches!(src.projections.last(), Some(Projection::Field { name, .. }) if name.starts_with("cap"))
+                    && src.projections[..src.projections.len() - 1]
+                        .iter()
+                        .all(|pr| matches!(pr, Projection::Deref { .. }));
+                let is_closure_local = f
+                    .locals
+                    .get(place.local.0 as usize)
+                    .is_some_and(|l| matches!(types.data(l.ty), l_types::TyData::Closure { .. }));
+                if is_cap && is_closure_local {
+                    seeds.push(place.local.0);
+                }
+            }
+        }
+        let mut changed = true;
+        while changed {
+            changed = false;
+            for block in &f.blocks {
+                for stmt in &block.stmts {
+                    let Statement::Assign {
+                        place,
+                        value: Rvalue::Use(src),
+                    } = stmt
+                    else {
+                        continue;
+                    };
+                    if !place.projections.is_empty() || !src.projections.is_empty() {
+                        continue;
+                    }
+                    if seeds.contains(&src.local.0) && !seeds.contains(&place.local.0) {
+                        seeds.push(place.local.0);
+                        changed = true;
+                    }
+                }
+            }
+        }
+        for l in seeds {
+            consuming.entry(l).or_insert(0);
+        }
+    }
     // 闭包别名传递：`let g = f`（`_g = copy _f`）使 g 也是同一 FnOnce 闭包；其使用次数同样计入。
     let mut changed = true;
     while changed {
@@ -6468,6 +6528,26 @@ fn check_closure_consumption(
     let mut changed = true;
     while changed {
         changed = false;
+        // 别名链（`let x=g` 等）与外层嵌套传递一起迭代到不动点：x 的源闭包可能在本轮才变为可消费。
+        for block in &f.blocks {
+            for stmt in &block.stmts {
+                let Statement::Assign {
+                    place,
+                    value: Rvalue::Use(src),
+                } = stmt
+                else {
+                    continue;
+                };
+                if !place.projections.is_empty() || !src.projections.is_empty() {
+                    continue;
+                }
+                if consuming.contains_key(&src.local.0) && !consuming.contains_key(&place.local.0) {
+                    let fid = consuming[&src.local.0];
+                    consuming.insert(place.local.0, fid);
+                    changed = true;
+                }
+            }
+        }
         for (target, _fid, env_src, caps) in &cinfo {
             if consuming.contains_key(target) {
                 continue;
