@@ -159,6 +159,15 @@
 - **回归**：`crates/lanc/tests/const_array_len.rs`（17 负例）、`crates/lanc/tests/const_len_expr.rs`（表达式正例 + 22 负例）、`l-types` 单测、`const_eval_ops.rs`/`const_eval_float_cast.rs`（共享语义）、`grammar_contract`（G-S-27..30）。
 - **证据**：`docs/l9.5/gl-11a-const-array-len-2026-12-19.md`、`docs/l9.5/gl-11a-const-len-expr-2026-12-19.md`、21 §253/§254。
 
+## P-363（B13-R37，收尾审计（一）R1–R36；docs-only；**自审非 verify；不宣称 clean；不预判 v57**）
+- **报告** `docs/l9.5/b13-closing-audit-r1-r36-2026-12-27.md`：R1–R36（36 轮 = 30 产品/修复/测试 + 4 docs-only（R3/R7/R11/R20）+ 1 test-only（R10））审计；方法=读台账/manifest/evidence/矩阵/测试清单/探针目录/git log/GitHub API/锁探查；**未跑** check.cmd、未改代码。
+- **计数轨迹**：tests **1932→1963（+31）**；`miscompile_probes` **25→56（+31）**；探针 **31 目录**（`b13r1`–`b13r31`；映射 R1→b13r1…R36→b13r31）；矩阵 **129 行**（A65/A66/A67/A68 FIXED：FIXED 23→27、行数 125→129；C12 R12：UNVERIFIED→CLOSED、CLOSED 92/UNVERIFIED 0）；borrow 179；R-12 11/11（sha `AADCC60594F1B8FA` 自 R9 沿用）；evidence OK（129/1967/6/1961/1963）。
+- **CI**：26 个 B13 轮 4/4（R1–R30；R9 att2=P-18 保留；R1/R2/R4 等）；**R31 `de021a99`、R32 `ddf89416`、R33 `0ecdd89d`、R34 `1ab156fb`、R35 `62b64c5a`、R36 `49d3c6a8` in_progress**（公开仓队列延迟；不预判）；docs-only skip：R3/R7/R11/R20/R37；`241cd7dd` failure 如实。**Lead 并行**：`193cbc77` 4/4、`1a2504f2` 4/4（D405/task-164）、task-159 `26b895d8`、D400 `e89c100a`、task-161 `2c10270f`、task-162 `d7a7d1f1`、task-163 stage1 `3b779f1b` in_progress、D406。
+- **B13 clean：0**（`ai-write.lock` 全期 busy；全量门未跑）；**不宣称 clean**；不替代 Lead verify/independent/全量门；B9 clean 36/40（D355）不变。
+- **自审发现**：计数一致；R36–R40 未完成（不得提前宣称 B13 收口）；CI 回填 R31–R36 缺口；HANDOFF 69,200B（>8KB 并行累积）；manifest 28,984B（≤30KB）；v1 边界记录（`Vec<String>` vec_get/for E-UNSUPPORTED、match 元组/结构体模式 E-PARSE-*、if/else-if 全 return E-MISSING-RETURN、`string_len` 需 String、`print` 须 `@` 字面量、`@{String}`/`@{1.5}` E-FORMAT-TYPE、`vec_extend` 源需 `&[i64]`、for range i32）；残余 IR-83 OPEN、GL-04a/GL-04c 🟡、GAP-03 E5/E6、FP 2+FP-STRUCT 1、FN-DIFF 3、HashMap N/A 2、GL-07 F1、Gate-L NOT_PASSED、1.0 未完成；更正留痕（R29 报告 1a2504f2 → R30 更正 → R33 确认）。
+- **下一步**：R38–R39 收尾审计（二）（三）+ CI 回填/锁窗口；R40 B13 终稿/自停（不预设 clean/v57）。
+- **位置/证据**：`docs/l9.5/b13-closing-audit-r1-r36-2026-12-27.md`、B13 台账 R37、P-363、21 §599。
+
 ## P-362（B13-R36，GAP-25/GL-11j 批 40：综合程序 6 形状×4 O 级；miscompile 56/56；矩阵 129 行不变）
 - **新测试** `miscompile_probes::b13_r32_integrated_programs_opt_levels`（归档 b13r31）：Z1 [5,3,1,4,2] sort；bs(4)=3；索引和 15；3*10+15→**45**；Z2 `Vec<P>` (1,2),(3,4),(5,6)；for p in v；∑p.a*p.b→**44**；Z3 replace("-","+")→"a+b+c"；reverse→"c+b+a"；len→**5**；Z4 while i<4：match i%2 造 E；match E 累加→**28**；Z5 闭包 f(x)=x*x；for i in 0..4；0+1+4+9→**14**；Z6 `Box<P>` 循环改 a+=1,b+=2；累加 24+36+48→**108**（6×4 O 级、stderr 空）。
 - **计数**：`miscompile_probes` 55→**56/56**；clippy 0；tests 1962→**1963**；evidence OK（129/1967/6/1961/1963）；R-12 11/11（sha `AADCC60594F1B8FA` 沿用）。
