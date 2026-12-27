@@ -32,7 +32,7 @@
       "E5/E6 返回含引用聚合/引用（GAP-03；v1 无生命周期；非 FN）"
     ],
     "ir83": "OPEN（不关闭；不新开）",
-    "note": "v56（D346）；**B13 新批 R11**：GL-04a/GL-11i Drop・RAII 收尾评估（docs-only；已落 vs 未落：Drop trait/panic=abort/泛型 move/C12/E5-E6；不关闭；矩阵 129 行不变；tests 1939 不变）；CI B13-R8/R9/R10 in_progress；IR-83 OPEN；GL-04c 🟡；B9 clean 36/40；不预判 v57",
+    "note": "v56（D346）；**B13 新批 R12**：C12 记录更正（UNVERIFIED→CLOSED 对齐；D330 2C）+ 抽验 K1–K6（Rust E0499/E0382 对照；K5 允→1）；miscompile 33/33；总测试 1940；矩阵 129 行（CLOSED 92 / UNVERIFIED 0）；CI B13-R8/R9/R10 in_progress；IR-83 OPEN；B9 clean 36/40；不预判 v57",
     "fn_diff": [
       "C23 循环内字段重借用（Man allow / rustc E0499；rustc-conservative；运行时安全；待 Lead 决定）"
     ],
@@ -368,6 +368,12 @@
       "分级：core 单轮可行（C12 抽验/GL-11j 批/增量边界）；需 Lead 设计（Drop trait、panic=abort、泛型 move/GL-04b、pattern binding）；需 GL-11b（E5/E6）",
       "无代码/测试改动：tests 1939 不变；矩阵 129 行不变；docs/state-only → commit `[skip ci]`（D363）；CI 回填：B13-R8/R9/R10 in_progress；B13-R6 4/4；`241cd7dd` failure 如实",
       "**B13 11/40；B12 停 1/40、B11 停 6/40、B10 停 28/40 保留；非 B9；B9 clean 36/40；IR-83 OPEN；GL-04a 未完成；D363/D365 单次推送**"
+    ],
+    "r87": [
+      "**B13-R12（R87；C12 记录更正 + 抽验；非新 IR/P0 族；无产品代码改动）**：C12「复杂/循环内重初始化组合」原 UNVERIFIED/冻结 → **D330/independent 2C 更正：循环/while 重初始化 = Rust E0499 → Man 拒（E-BORROW-CONFLICT）对齐（非 FP、非 FN）**；本轮紧凑抽验（不同 p1/p3 引用）K1–K4/K6 拒（Rust E0499/E0382 对照）、K5 `loop { let g=sa.w; z=g.r.a; break }; return z`→**1**（4 O 级、stderr 空；Rust 允）；R34 既有 test `loop_reinit_and_multi_cap_closure_r34`（7 允+8 拒）证据；**矩阵 C12 → CLOSED（对齐）**",
+      "验证：新 `miscompile_probes::b13_r9_c12_loop_reinit_aligned`（5 拒 + 1 允×4 O 级）；`miscompile_probes` 32→**33/33**；clippy 0；tests 1939→**1940**；R-12 11/11（sha `AADCC60594F1B8FA` 沿用，无编译器改动）；evidence OK（1943→1944/6/1937/1940）",
+      "矩阵 **129 行**：C12=CLOSED（对齐）；**CLOSED 91→92；UNVERIFIED 1→0**；FIXED 27；FP 2；FP-STRUCT 1；N/A 2；GAP-03 2；FN-DIFF 3；探针 `b13r8/`（K1–K6 + README）",
+      "CI：B13-R8 `ff669477`、B13-R9 `5cb876a2`、B13-R10 `a1219a36` in_progress（如上轮）；B13-R6 4/4；本轮 push 含新测试 → 触发 CI；**B13 12/40；B12 停 1/40、B11 停 6/40、B10 停 28/40 保留；非 B9；B9 clean 36/40；IR-83 OPEN；D363/D365 单次推送**"
     ]
   },
   "rows": [
@@ -867,9 +873,9 @@
       "pattern": "复杂/循环内重初始化组合",
       "man_r32": "保守",
       "rust": "视",
-      "status": "UNVERIFIED/保守（冻结→R41+ 或 P36b 抽验）",
-      "evidence": "independent C12",
-      "note": ""
+      "status": "CLOSED（D330 更正对齐；R34 test + B13-R12 抽验；非 FP/非 FN）",
+      "evidence": "D330/independent 2C 更正（循环/while 重初始化=Man 拒与 Rust E0499 对齐）；B9-R34 `loop_reinit_and_multi_cap_closure_r34`（7 允+8 拒）；**B13-R12 抽验** `b13_r9_c12_loop_reinit_aligned`（K1–K4/K6 拒 E-BORROW-CONFLICT vs Rust E0499/E0382；K5 允 →1；probes b13r8）+ README",
+      "note": "原 UNVERIFIED/冻结 → D330 2C 更正为对齐（非 FP）；B13-R12 记录更正 + 紧凑抽验；诊断族名不同（记录）"
     },
     {
       "id": "C13",

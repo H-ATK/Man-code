@@ -159,6 +159,16 @@
 - **回归**：`crates/lanc/tests/const_array_len.rs`（17 负例）、`crates/lanc/tests/const_len_expr.rs`（表达式正例 + 22 负例）、`l-types` 单测、`const_eval_ops.rs`/`const_eval_float_cast.rs`（共享语义）、`grammar_contract`（G-S-27..30）。
 - **证据**：`docs/l9.5/gl-11a-const-array-len-2026-12-19.md`、`docs/l9.5/gl-11a-const-len-expr-2026-12-19.md`、21 §253/§254。
 
+## P-338（B13-R12，C12 记录更正 + 抽验（无产品代码改动；非新 IR/P0 族）：循环/分支重初始化组合 UNVERIFIED→CLOSED（D330 2C 更正对齐）；CLOSED 92 / UNVERIFIED 0）
+- **背景**：矩阵 C12「复杂/循环内重初始化组合」原 `UNVERIFIED/保守（冻结→R41+ 或 P36b 抽验）`；**D330 / independent 2C 已更正**：「循环/while 重初始化」= Rust **E0499**（非允）→ Man 拒**对齐（非 FP）**；B9-R34 test `loop_reinit_and_multi_cap_closure_r34`（7 允+8 拒）已覆盖。本轮记录更正 + 紧凑抽验。
+- **抽验探针 `b13r8/`（K1–K6 + README）**：拒 K1 `while { sa.w = W(&mut p3,&mut q3); i+=1 }; sa.w.r.a`（Rust E0499）、K2 `while { let g=sa.w; i+=1 }`（E0382）、K3 `while { let g=sa.w; sa.w=W(&mut p3,&mut q3); i+=1 }`（E0499）、K4 `loop { sa.w=W(..); if c { break } }`（E0499）、K6 `if c { let g=sa.w } else { sa.w=W(..) }; sa.w.r.a`（E0382）→ Man E-BORROW-CONFLICT（`--check` rc1）；允 K5 `loop { let g=sa.w; z=g.r.a; break }; return z`→**1**（4 O 级、stderr 空；Rust rc0）；rustc 1.100.1 `--emit=metadata` 对照。
+- **测试**：新 `miscompile_probes::b13_r9_c12_loop_reinit_aligned`（5 拒+1 允×4 O 级）；`miscompile_probes` 32→**33/33**；clippy 0；tests 1939→**1940**；evidence OK（1944/6/1938/1940）；R-12 11/11（sha `AADCC60594F1B8FA` 沿用，无编译器改动）。
+- **矩阵**：**129 行**（**CLOSED 91→92；UNVERIFIED 1→0**；FIXED 27 / FP 2 / FP-STRUCT 1 / N/A 2 / GAP-03 2 / FN-DIFF 3）；**C12=CLOSED（对齐）**；`summary.r87`；探针 `b13r8/`。
+- **边界**：诊断族名不同（Rust E0499/E0382 vs Man E-BORROW-CONFLICT）为记录，不写成“已验证/等价证明”；不新开 IR/P0 族。
+- **CI 回填**：B13-R8 `ff669477` 4/4 success；B13-R9 `5cb876a2`、B13-R10 `a1219a36` in_progress；B13-R6 4/4；c7bdeca7 4/4；R28/B11-R1..R6/B12-R1/B13-R1/R2/R4/R5 4/4；B13-R3/R7 docs skip；B13-R12 待；`241cd7dd` failure 如实；全量门未跑（锁 busy）。
+- **状态**：**B12 停 1/40、B11 停 6/40、B10 停 28/40（保留、不混入）**；**B13 12/40**；非 B9；B9 clean 36/40（D355）不变；IR-83 [P0] OPEN；GL-04a/GL-04c 🟡 未完成（不关闭）；GL-07 CLOSED（F1 限定；Gate-L 仍 NOT_PASSED）；无发布；P0 不 waiver；L2；1.0 未完成；不预判 v57。
+- **位置/证据**：`crates/lanc/tests/miscompile_probes.rs`、`docs/l9.5/p36-rust-diff-probes/b13r8/`、`docs/l9.5/b13-r12-c12-alignment-2026-12-27.md`、B13 台账、P-338、21 §574。
+
 ## P-337（B13-R11，GL-04a / GL-11i Drop・RAII 收尾评估（docs/research only；不改实现；不关闭 GL-04a）；矩阵 129 行不变；tests 1939 不变）
 - **报告**：`docs/l9.5/gl-04a-gl11i-drop-raii-assessment-2026-12-27.md`（已落/未落/分级/证据索引）。
 - **已落（证据索引）**：显式 drop（整根/字段/临时/Box 字段/Box 解引用/drop(Never)）、嵌套/Box 根字段链、mem_replace/swap 目标形状、赋值旧值析构、部分移动/重初始化/分支循环、drop 标志、owned enum match 绑定/drop（A53/A62/A63/A64/A68；C1–C22/E1–E4/E7；`b13_r1`–`b13_r8`）。

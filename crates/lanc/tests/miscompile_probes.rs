@@ -1882,3 +1882,55 @@ fn b13_r8_drop_never() {
     }
     println!("B13_R9_DROP_NEVER compile=4 reject=3 opt_levels=4");
 }
+
+// ---------------------------------------------------------------- B13-R12（C12 记录更正 + 抽验）：循环/分支重初始化组合 → Man E-BORROW-CONFLICT 与 Rust E0499/E0382 对齐；loop 无条件 break 移出一次允
+/// B13-R12（P87/B13 第十二轮；**C12 记录更正（UNVERIFIED→CLOSED 对齐；D330 2C 更正）+ 抽验探针**）：
+/// D330/independent 2C 已更正「循环/while 重初始化」为 Rust E0499 → Man 拒与 Rust 对齐（非 FP）；R34 test
+/// `loop_reinit_and_multi_cap_closure_r34`（7 允+8 拒）已覆盖；本轮紧凑抽验（不同 p1/p3 引用、避免探针基数冲突）：
+/// - 拒（Rust 拒；Man `--check` rc 1 + E-BORROW-CONFLICT）：K1 `while { sa.w = W(&mut p3,&mut q3); i+=1 }; sa.w.r.a`（Rust E0499）；
+///   K2 `while { let g: W = sa.w; i+=1 }`（E0382）；K3 `while { let g = sa.w; sa.w = W(&mut p3,&mut q3); i+=1 }`（E0499）；
+///   K4 `loop { sa.w = W(&mut p3,&mut q3); if c { break } }`（E0499）；K6 `if c { let g = sa.w } else { sa.w = W(..) }; sa.w.r.a`（E0382）。
+/// - 允（Rust 允）：K5 `loop { let g: W = sa.w; z = g.r.a; break }; return z` → **1**（4 O 级、stderr 空）。
+///
+/// 诊断族名不同（Rust E0499/E0382 vs Man E-BORROW-CONFLICT）为记录，不写成“已验证/等价证明”；不新开 IR/P0 族；IR-83 保持 OPEN；
+/// B13 非 B12/B11/B10/B9；不预判 v57。
+#[test]
+fn b13_r9_c12_loop_reinit_aligned() {
+    let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../../docs/l9.5/p36-rust-diff-probes");
+    for rel in [
+        "b13r8/K1_while_reinit_then_use.man",
+        "b13r8/K2_while_move_each_iter.man",
+        "b13r8/K3_while_move_reinit.man",
+        "b13r8/K4_loop_reinit_break.man",
+        "b13r8/K6_if_move_else_reinit.man",
+    ] {
+        let path = root.join(rel);
+        assert!(path.is_file(), "归档探针缺失：{}", path.display());
+        let out = Command::new(lanc())
+            .arg("--check")
+            .arg(&path)
+            .output()
+            .expect("跑 lanc --check");
+        let err = String::from_utf8_lossy(&out.stderr);
+        assert_eq!(
+            out.status.code(),
+            Some(1),
+            "{rel} 应拒（Rust E0499/E0382 对齐）：{err}"
+        );
+        assert!(
+            err.contains("E-BORROW-CONFLICT"),
+            "{rel} 应报 E-BORROW-CONFLICT：{err}"
+        );
+    }
+    let k5 = root.join("b13r8/K5_loop_move_once_break_allowed.man");
+    assert!(k5.is_file(), "归档探针缺失：{}", k5.display());
+    for opt in ["-O0", "-O2", "-O3", "-Os"] {
+        assert_eq!(
+            run_exit(&k5, opt),
+            Some(1),
+            "K5 {opt}：loop 无条件 break 移出一次并使用 g → 1（Rust 允）"
+        );
+    }
+    println!("B13_R12_C12_ALIGNED reject=5 runnable=1 opt_levels=4");
+}

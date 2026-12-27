@@ -1,0 +1,30 @@
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+struct P {
+    a: i64,
+    b: i64
+}
+struct W {
+    r: &mut P,
+    s: &mut P
+}
+struct SA {
+    w: W,
+    k: i64
+}
+fn main() i64 {
+    let mut p1: P = P(1i64, 2i64)
+    let mut q1: P = P(3i64, 4i64)
+    let mut p3: P = P(5i64, 6i64)
+    let mut q3: P = P(7i64, 8i64)
+    let mut sa: SA = SA(W(&mut p1, &mut q1), 0i64)
+    let mut i: i64 = 0
+    while i < 2 {
+        let g: W = sa.w
+        sa.w = W(&mut p3, &mut q3)
+        i = i + 1i64
+    }
+    return sa.w.r.a
+}
