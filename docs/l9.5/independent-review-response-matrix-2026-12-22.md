@@ -1112,3 +1112,8 @@
 - **新残留 FN A–E（IR-83 同族；R25 报告未列；→R26+）**：容器 API 字段/元素来源实参：`vec_push(vv,sa.w)` 后源再用（E0382）；`vec_push(vv,sa.w.inner)` 后源再用（E0382）；`vec_push(vv,sa.arr[0])`（E0508；源不用也拒）；`vec_set(vv,0,sa.w)` 后源再用（E0382）；`vec_insert(vv,0,sa.w)` 后源再用（E0382）。
 - **FP**：R21 ① `take_wn(sa.w.inner)`/`(sa.w.inner,5)` 仍拒；`return t.0`/`return w`=返回引用 GAP；VecExtend/VecGet/复杂重初始化按报告 §4。
 - **状态**：v56 83/OPEN 8（P0 4：IR-01/02/03/83；P2 4；closed 67；P0 45/41）；B9 25/40；R25 未 clean/verify 待；R26 WIP 未碰；R27–R40 待；不预判 v57；C+4 冻结/D178；C+5=A；D193–D294；教程 v0.3.2；verify task-100/101（R25 待）；docs task-105 完成/task-108；R20 HOLD；无发布/P0/L2；task-106 in_progress。
+### P35f 更新（B9-R26 保守部分收口通过；IR-83 [P0] 仍 OPEN；P35e A–E + R21 ① 收口；无新残留 FN；R26 未 clean/verify 待；B9 26/40；R27 WIP；v56）
+- **B9-R26 复核**：`58bb550b`/回填 `0dbc5d5b`（AGENTS fix `33d57227`；`check.rs` +119/-36；`borrow_soundness.rs` +93；门 796.1s/1888 PASS；CI `52045956329` success 4/4；borrow 156；R-12 11/11；R25 20/R24 12/R23 13/R22 10/R21 13/R20 19/R19 12 0 diff；b9r26-probe 5 变化）。
+- **收口**：P35e A–E（容器字段/元素/解引用来源；`vec_push/vec_set/vec_insert` 字段源复用；`Vec<Wn>` 字段复用）；R21 ① 实参/聚合字段部分移动（`take_wn(sa.w.inner)`、`(sa.w.inner,5)`、`O2(sa.w)`、`take_w2(t.0)` 允；源再用/祖先/根/同语句重复拒）；元素/解引用进实参/容器保持拒；字段/容器 CFG 重初始化与 Rust 一致；33 例探针无新 FN。
+- **残留 ack（→R27+）**：`return t.0`/`return w` 返回引用 GAP；`VecExtend`/`VecGet`/`HashMapGet`；复杂/循环重初始化；闭包 env 字段；`HashMapInsert`/`HashMapGetOrInsert` 字段来源未独立验证。
+- **状态**：v56 83/OPEN 8（P0 4：IR-01/02/03/83；P2 4；closed 67；P0 45/41）；B9 26/40；R26 未 clean/verify R25–R26 待；R27 WIP 未碰；R28–R40 待；不预判 v57；C+4 冻结/D178；C+5=A；D193–D299；教程 v0.3.2；verify task-100/101（R25/R26 待）；docs task-105 完成/task-108；R20 HOLD；无发布/P0/L2；task-106 in_progress。
