@@ -1130,3 +1130,77 @@ fn b10_r26_never_codegen_boundaries() {
     }
     println!("B10_BATCH10_NEVER_BOUNDARIES cases={} opt_levels=4", 4);
 }
+
+// ---------------------------------------------------------------- B10-R27（GAP-03 A60 修复；R67）：Never（`!`）强制转换 → 允（match 分支 / return / let / 实参 / 闭包 return）
+/// B10-R27（P67/B10 第二十七轮；**GAP-03 A60 修复（R67；FP 收窄；非新 IR/P0 族）**）：
+/// R66 发现：Never 强制转换未实现——`match` never 分支/`return diverge()`/`let x:i64 = diverge()` 报内部
+/// `E-MIR-MISMATCH`；无标注 `let x = match n {0=>diverge(), _=>5}` 报 `E-TYPE-MISMATCH`（Rust 均允）。
+/// R67 修：① `l-mir/src/verify.rs` Assign 放行 Never→T；② `l-codegen-llvm/src/emit.rs` `llty=="void"` 不 store；
+/// ③ `l-hir/src/check.rs` match 分支合并：Never arm 强转到其他 arm 类型（首/后续 arm 均支持）。
+/// - **运行值（4 O 级）**：T1 match never arm → 5；T2 match never else → 7；T3 无标注 match → 5。
+/// - **只编译（不运行；含 diverge）**：b10r26/N3/N4/N7、b10r27/U1（闭包 return diverge）、U2（let 推断后 return）、
+///   U3（实参）→ `--check` 允、4 O 级 `--emit-ir` 成功、IR 无 `store void`。
+///
+/// 不写成“已验证/通用安全”；不新开 IR/P0 族；IR-83 保持 OPEN；B10 非 B9；不预判 v57。
+#[test]
+fn b10_r27_never_coercion_a60() {
+    let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../../docs/l9.5/p36-rust-diff-probes");
+    let runnable: &[(&str, i32)] = &[
+        ("b10r27/T1_match_never_arm_run.man", 5),
+        ("b10r27/T2_match_never_else_run.man", 7),
+        ("b10r27/T3_match_no_ann_run.man", 5),
+    ];
+    for (rel, want) in runnable {
+        let path = root.join(rel);
+        assert!(path.is_file(), "归档探针缺失：{}", path.display());
+        for opt in ["-O0", "-O2", "-O3", "-Os"] {
+            assert_eq!(
+                run_exit(&path, opt),
+                Some(*want),
+                "{rel} {opt}：Never 强制转换运行值应恒为 {want}"
+            );
+        }
+    }
+    let compile_only = [
+        "b10r26/N3_match_expr.man",
+        "b10r26/N4_return_call.man",
+        "b10r26/N7_let_never.man",
+        "b10r27/U1_closure_return_never.man",
+        "b10r27/U2_let_infer_then_return.man",
+        "b10r27/U3_arg_coerce_never.man",
+    ];
+    for rel in compile_only {
+        let path = root.join(rel);
+        assert!(path.is_file(), "归档探针缺失：{}", path.display());
+        let out = Command::new(lanc())
+            .arg("--check")
+            .arg(&path)
+            .output()
+            .expect("跑 lanc --check");
+        assert_eq!(
+            out.status.code(),
+            Some(0),
+            "{rel} --check 应允：{}",
+            String::from_utf8_lossy(&out.stderr)
+        );
+        for opt in ["-O0", "-O2", "-O3", "-Os"] {
+            let out = Command::new(lanc())
+                .args([opt, "--emit-ir"])
+                .arg(&path)
+                .output()
+                .expect("跑 lanc --emit-ir");
+            assert!(
+                out.status.success(),
+                "{rel} {opt} --emit-ir 应成功：{}",
+                String::from_utf8_lossy(&out.stderr)
+            );
+            let ir = String::from_utf8_lossy(&out.stdout);
+            assert!(
+                !ir.contains("store void"),
+                "{rel} {opt}：IR 不应出现 `store void`"
+            );
+        }
+    }
+    println!("B10_R27_NEVER_COERCION run=3x4 compile_only=6x4");
+}

@@ -1,0 +1,11 @@
+fn diverge() ! {
+    loop { }
+}
+fn main() i64 {
+    let n: i64 = 1i64
+    let x: i64 = match n {
+        0i64 => diverge(),
+        _ => 5i64
+    }
+    return x
+}

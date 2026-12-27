@@ -6767,7 +6767,17 @@ impl Checker<'_> {
                     match (result_ty, body_ty) {
                         (None, Some(t)) => result_ty = Some(t),
                         (Some(want), Some(got)) => {
-                            self.expect(got, want, arm.body.span, "match 分支的返回值");
+                            // B10-R27（R67；GAP-03 A60）：Never（`!`）→ 任意分支结果类型（Rust 同）。
+                            // 首个分支为 `diverge()`（`!`）时，后续 arm 的类型即整个 match 的类型；
+                            // 后续 arm 为 `!` 时强转到已有结果类型。此前首个 `!` arm 会把 result_ty 固定为 `!`
+                            // 并报 "match 分支的返回值需要 `!`，却得到 i64"。
+                            if matches!(self.types.data(got), TyData::Never) {
+                                // got 是 `!`：强转到 want，result_ty 不变
+                            } else if matches!(self.types.data(want), TyData::Never) {
+                                result_ty = Some(got);
+                            } else {
+                                self.expect(got, want, arm.body.span, "match 分支的返回值");
+                            }
                         }
                         _ => {}
                     }

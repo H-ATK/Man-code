@@ -1222,8 +1222,12 @@ fn verify_fn(f: &MirFn, types: &TypeTable, diags: &mut Vec<Diagnostic>) {
                     };
 
                     // 4. 类型一致
+                    // B10-R27（R67；GAP-03 A60）：Never（`!`）→ 任意期望类型是合法强制转换（Rust 同：
+                    // `let x: i64 = diverge()` / `return diverge()` / `match` 的 never 分支）。此前
+                    // lowering 已按期望类型建局部、但 RHS 仍为 Never → 严格相等检查报内部 E-MIR-MISMATCH；
+                    // 这里放行 Never（codegen 对 llty="void" 的赋值不 store，见 l-codegen-llvm emit.rs R25/R27）。
                     if let Some(value_ty) = rvalue_ty(f, value, types) {
-                        if value_ty != place_ty {
+                        if value_ty != place_ty && !matches!(types.data(value_ty), TyData::Never) {
                             diags.push(Diagnostic::error(
                                 codes::MIR_TYPE_MISMATCH,
                                 f.span,

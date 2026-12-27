@@ -7311,6 +7311,12 @@ fn emit_stmt(ctx: &mut FnCtx, stmt: &Statement) {
             }
 
             let (val, llty) = emit_rvalue(ctx, value);
+            // B10-R27（R67；GAP-03 A60）：Never 强制转换（`let x: i64 = diverge()` / `return diverge()` /
+            // `match` never 分支）经 verifier 放行后，RHS 的 llty 为 `void`（emit_rvalue 只发调用）；
+            // 与 Unit 同理不能再 `store void`：跳过 store，返回路径不可达（调用 noreturn）。
+            if llty == "void" {
+                return;
+            }
             let a = ctx.place_align(place);
             ctx.out
                 .push_str(&format!("  store {llty} {val}, ptr {addr}, align {a}\n"));

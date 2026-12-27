@@ -32,7 +32,7 @@
       "E5/E6 返回含引用聚合/引用（GAP-03；v1 无生命周期；非 FN）"
     ],
     "ir83": "OPEN（不关闭；不新开）",
-    "note": "v56（D346）；B10-R26 GAP-25 批 10（Never 边界 4 形状×4 O 级；新 GAP-03 残余 A60 报 Lead；miscompile 19/19；总测试 1923；矩阵 121 行）；IR-83 OPEN；B9 clean 36/40；不预判 v57",
+    "note": "v56（D346）；B10-R27 A60 Never 强制转换 FIXED（R67；GAP-03 3→2；FIXED 19；矩阵 121 行；miscompile 20/20；总测试 1924）；CI R25/R26 in_progress；IR-83 OPEN；B9 clean 36/40；不预判 v57",
     "fn_diff": [
       "C23 循环内字段重借用（Man allow / rustc E0499；rustc-conservative；运行时安全；待 Lead 决定）"
     ],
@@ -244,6 +244,12 @@
       "设计边界（非 bug）：`let x = if ...` 解析拒（if 非表达式）；闭包须显式 `-> T`（`|| -> !` 可）；实测记录",
       "测试：`miscompile_probes` 18→**19/19**；`b10_r26_never_codegen_boundaries`；总测试 1922→1923；borrow 179 不变；R-12 11/11（sha `01996AC0CE60B0B2`）；clippy 0；evidence OK（129/1927/6/1921/1923）",
       "矩阵 **121 行**：A60=GAP-03 新残余；GAP-03 3；**B10 26/40；非 B9；B9 clean 36/40；IR-83 OPEN；D363/D365 单次推送**"
+    ],
+    "r67": [
+      "**B10-R27（R67；GAP-03 A60 修复；FP 收窄；非新 IR/P0 族）**：Never（`!`）强制转换 → 允（对齐 Rust）——① `l-mir/src/verify.rs` Assign 放行 Never→T；② `l-codegen-llvm/src/emit.rs` `llty==\"void\"` 不 store（同 R25）；③ `l-hir/src/check.rs` match 分支合并：Never arm 强转到其他 arm 类型（首/后续 arm 均支持）",
+      "运行值（4 O 级；T 可终止形状）：T1 match never arm→5；T2 match never else→7；T3 无标注 match→5；只编译（4 O 级 emit-ir 无 store void）：b10r26 N3/N4/N7 + b10r27 U1 闭包 return diverge / U2 let 推断后 return / U3 实参",
+      "测试：`miscompile_probes` 19→**20/20**；borrow 179；l-mir/l-hir/l-codegen-llvm 测试、closure/drop/field/init/real_bench/enum_drop/checks 无失败；R-12 11/11（sha `61F76BD21DA1D45A`）；示例 19 正确；clippy 0；总测试 1923→1924；evidence OK（129/1928/6/1922/1924）",
+      "矩阵 **121 行**：A60=FIXED B10-R27；GAP-03 3→2；FIXED 18→19；CI：R22–R24 4/4；R25/R26 in_progress；**B10 27/40；非 B9；B9 clean 36/40；IR-83 OPEN；D363/D365 单次推送**"
     ]
   },
   "rows": [
@@ -1441,10 +1447,10 @@
       "id": "A60",
       "category": "Never/`!` 强制转换",
       "pattern": "**R66/B10-R26 新残余（GAP-03；报 Lead 判；非新 IR/P0 族）**：Never 向期望类型强制转换未实现——`match` 的 never 分支（`let x:i64 = match n {0=>diverge(), _=>5}`）、`return diverge()`、`let x: i64 = diverge()` → `--check` 报内部 `E-MIR-MISMATCH`（赋值两边类型不一致）；Rust 允（`!` 强制转换）；Man 拒（编译拒绝非静默；非 FN）",
-      "man_r32": "R66 Man 拒（E-MIR-MISMATCH 内部诊断）",
+      "man_r32": "R66 拒（E-MIR-MISMATCH / E-TYPE-MISMATCH）→ **R67/B10-R27 修：Never 强制转换允**（match never 分支 / return diverge() / let x:i64=diverge() / 无标注 match / 闭包 return / 实参）",
       "rust": "Rust 允（`!` coerce）",
-      "status": "GAP-03（R66 新残余；报 Lead 判；不写成已实现/不写成安全）",
-      "evidence": "probes b10r26 N3_match_expr/N4_return_call/N7_let_never"
+      "status": "FIXED B10-R27（R67；GAP-03 A60 修复；FP 收窄；非新 IR/P0 族）",
+      "evidence": "B10-R27 test `b10_r27_never_coercion_a60`（T1=5/T2=7/T3=5 ×4 O 级；6 emit-ir 形状×4 O 级）；probes b10r27 T1–T3/U1–U3 + b10r26 N3/N4/N7"
     }
   ]
 }

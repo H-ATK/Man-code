@@ -159,6 +159,15 @@
 - **回归**：`crates/lanc/tests/const_array_len.rs`（17 负例）、`crates/lanc/tests/const_len_expr.rs`（表达式正例 + 22 负例）、`l-types` 单测、`const_eval_ops.rs`/`const_eval_float_cast.rs`（共享语义）、`grammar_contract`（G-S-27..30）。
 - **证据**：`docs/l9.5/gl-11a-const-array-len-2026-12-19.md`、`docs/l9.5/gl-11a-const-len-expr-2026-12-19.md`、21 §253/§254。
 
+## P-319（B10-R27，GAP-03 A60 修复（R67；FP 收窄；非新 IR/P0 族）：Never（`!`）强制转换 → 允（match 分支 / return / let / 实参 / 闭包 return）；A60=FIXED）
+- **R66 残余 → R67 修复**：Never 强制转换未实现——`let x:i64 = match n {0=>diverge(), _=>5}`、`return diverge()`、`let x:i64 = diverge()` → `--check` 报内部 `E-MIR-MISMATCH`；无标注 `let x = match n {0=>diverge(), _=>5}` → `E-TYPE-MISMATCH`；Rust 均允。
+- **修（3 处）**：① `crates/l-mir/src/verify.rs` Assign 类型一致检查放行 `value_ty == Never`；② `crates/l-codegen-llvm/src/emit.rs` Assign RHS `llty=="void"`（Never）不 store（同 R25 Unit；noreturn 后不可达）；③ `crates/l-hir/src/check.rs` match 分支合并——arm 为 Never 时强转到其他 arm 类型；首 arm 为 Never 时采用后续 arm 类型。
+- **验证**：T1 match never arm→**5**；T2 match never else→**7**；T3 无标注 match→**5**（4 O 级）；b10r26 N3/N4/N7 + b10r27 U1（闭包 `return diverge()`）/U2（let 推断后 return）/U3（实参）→ `--check` 允、4 O 级 emit-ir 成功、无 `store void`（不运行）；新 `miscompile_probes::b10_r27_never_coercion_a60`；`miscompile_probes` 19→**20/20**；borrow **179/0**；l-mir/l-hir/l-codegen-llvm、closure/drop/field/init/real_bench/enum_drop/checks 无失败；R-12 11/11（sha `61F76BD21DA1D45A`）；示例 19 正确；clippy 0；总测试 1923→**1924**；evidence OK（129/1928/6/1922/1924）。
+- **矩阵**：**121 行**（`CLOSED 91 / FIXED 19 / FP 2 / FP-STRUCT 1 / N/A 2 / UNVERIFIED 1 / GAP-03 2 / FN-DIFF 3`）；**A60=FIXED B10-R27**；GAP-03 3→2；FIXED 18→19；`summary.r67`；探针 `b10r27/`。
+- **CI 回填**：R1–R19、R21 4/4；R20 docs-only [skip ci]；R22–R24 4/4 success；**R25 `0813ca2e`、R26 `603cc8f8` in_progress**；R27 待；`241cd7dd`（非主线）failure 如实；全量门未跑（锁 busy）。
+- **状态**：**B9 40/40 收口、clean 36/40（D355）**；**B10 27/40（D380 恢复；非 B9）**；**IR-83 [P0] OPEN**；用户选 C → Gate-L 其他关键块；无发布；P0 不 waiver；L2；Gate-L 未过；1.0 未完成；不预判 v57。
+- **位置/证据**：`crates/l-mir/src/verify.rs`、`crates/l-codegen-llvm/src/emit.rs`、`crates/l-hir/src/check.rs`、`crates/lanc/tests/miscompile_probes.rs`；`docs/l9.5/b10-r27-never-coercion-a60-fix-2026-12-27.md`、`p36-rust-diff-probes/b10r27/`、B10 台账、P-319、21 §554。
+
 ## P-318（B10-R26，GAP-25/GL-11j 批 10：Never/`!` 边界（R25 修复泛化）+ **GAP-03 新残余 A60：Never 强制转换未实现（E-MIR-MISMATCH；报 Lead 判）**）
 - **R25 泛化验证（`miscompile_probes::b10_r26_never_codegen_boundaries`）**：`diverge()` 在 main 语句（N1）/tuple 前置（N6）/`if c { diverge() }`（N8）/`|| -> ! { diverge() }`（N5b）→ 4 形状 × 4 O 级 `--emit-ir` 成功、无 `store void`、含 `unreachable`（**不运行**：不返回→hang）；`miscompile_probes` 18→**19/19**。
 - **⚠ A60（GAP-03 新残余；报 Lead 判；非新 IR/P0 族；不写成安全/已实现）**：Never（`!`）向期望类型强制转换未实现——`let x:i64 = match n {0=>diverge(), _=>5}`（N3）、`return diverge()`（N4）、`let x:i64 = diverge()`（N7）→ `--check` 报内部 **`E-MIR-MISMATCH`**（赋值两边类型不一致；Man 拒 / Rust 允；编译拒绝非静默；非 FN）；探针 `b10r26/`；不入断言；矩阵 A60=GAP-03。
