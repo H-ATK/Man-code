@@ -779,3 +779,5 @@
 - P36b 复核已交；P36b 不 clean（CI/FN-2/verify）；P36c R37–R40；R37 FN-2 修复核待；R32/P36a 待 CI；IR-83 OPEN；v56 不变；不预判 v57；无发布/P0/L2；task-110 in_progress。
 ### P36 矩阵 2E/R37：FN-2 修复独立确认；A40 族 FP 扩展；R38 WIP；R38–R39 矩阵/verify；R40 final；v56
 - R37 FN-2 已修并独立确认；A40 族 FP（early-return 等）冻结候选/R38 可选；R38 WIP；R39；R40 final（P36 终稿+B9 40/40）；P36b/P36a 待；IR-83 OPEN；v56 不变；不预判 v57；无发布/P0/L2；task-110 in_progress。
+### P36 矩阵 2F/R38：A43 嵌套修复确认；残留 FN FnA/FnB（R39/R40 必修）；R39 WIP；R40 final；v56
+- FnA/FnB 真实运行时别名（a0=33 a1=33 b1=99；Rust E0382；预存 R37–R38）；R39 WIP 修；R40 final（门/CI/P36 终稿+B9 40/40）；R38 未 clean；P36b/P36a 待；IR-83 OPEN；v56 不变；不预判 v57；无发布/P0/L2；task-110 in_progress。

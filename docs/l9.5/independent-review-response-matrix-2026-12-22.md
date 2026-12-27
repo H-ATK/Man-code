@@ -1191,3 +1191,8 @@
 - **R37 `1fa3347d`**：`check_closure_consumption`（FnOnce 消费/线性化）；我独立复测旧 FN-2 全拒（`rt_dc_push`/`rt_dc_copy`、`dc_*_twice`、copy/alias 变体、D337 L1–L4、N1/N2/N6/N8/N12/N14/N9）；`rt_dc_*` `--check`/`--run` 拒；单次 push/只读循环 `--run` 正常；闭包体 Let 绑定移动覆盖；零回归；允许例对齐（single/read-only/loop-break/while-cond/if-cond/short-circuit/alias chain/format·tuple once）。
 - **A40 族 FP 扩展**：`if c { f() } else { f() }`、提前返回守卫 `if c { let q=f(); return q } let y=f(); return y`、`if c { return f() } return f()`、`if/else` 各 return、分支 alias 各一次 → Man 拒/Rust 允（静态计数未路径敏感；安全；非 FN）；冻结候选→R41+ 或 R38/R39 收；不写成已验证。
 - **状态**：v56 83/OPEN 8（P0 4；P2 4；closed 67；P0 45/41）；B9 37/40 收口、31/40 clean；R37 未 clean；**R38 WIP**；R38–R39 矩阵/verify；R40 final；P36b 不 clean；P36a 阻塞；不预判 v57；无发布/P0/L2；task-110 in_progress。
+### P36 矩阵 2F / R38 复核（**A43 嵌套修复确认；仍残留 FN FnA/FnB：真实运行时别名 `a0=33 a1=33 b1=99`；IR-83 同族；预存 R37–R38；R39/R40 必修；R38“FN-OPEN 0”更正**；R39 WIP；R38 未 clean；v56）
+- **FnA**：`f=||{vec_push(vv,sa.w);1}; g=||{let a=f(); let b=f(); a+b}; g()` → Man 允、`--run` **a0=33 a1=33 b1=99**；Rust E0382；根因=闭包体内 cap 使用未计数。
+- **FnB**：`f=...; g=||f(); x=g; h=||x(); h(); h()` → Man 允、`--run` **a0=33 a1=33 b1=99**；Rust E0382；根因=可消费别名+嵌套不动点缺口；`h(); x()` 亦允/Rust E0382。
+- **对齐**：K1/K2/K5/K8/K10 已拒；K3/K4/K9/K11 允；chain2_once/chain3_once/alias_then_nest 允；h();g() 拒；R37/R38 预存（非 R38 回归）。
+- **状态**：v56 83/OPEN 8（P0 4；P2 4；closed 67；P0 45/41）；B9 38/40、31/40 clean；R38 未 clean；**R39 WIP**；R40 final；P36b 不 clean；P36a 阻塞；不预判 v57；无发布/P0/L2；task-110 in_progress。
