@@ -1,6 +1,6 @@
 {
   "stage": "**B10 24/40（D380 恢复；R1–R4、R8、R11、R14、R15、R22 FIXED；R6 A53；R9 A15、R10 B7、R12 A18 CLOSED；R13 R-03；R16–R21 GAP-25 批 3–7；R23 批 8；R24 批 9（A17 &mut 允许 2×4 O 级 + D1–D5；miscompile 17/17；⚠ 新发现 never-call store void → 报 Lead 判）；borrow 179；测试 1921；非 B9；无 B10 clean 声明）**；**B9 40/40 收口；clean 36/40（P36a/P36c clean、P36b/P36 不 clean；D355）**；**IR-83 [P0] OPEN**；**用户选 C → Gate-L 其他关键块**；**D363/D365：单次推送；docs-only [skip ci]；D367：可能计费先报用户**；**D366：net $0.00、不欠 $300、public 免费**；**D364/D380：R25+ GAP-03 → GAP-07/GL-04d → GL-04c → GL-11j；新发现报 Lead**；**全量门待锁窗口**；**CI：R1–R19、R21 4/4；R22/R23 in_progress；R24 待**；**A57 verify PASS；待 verify：R-03/task-127、task-130**；**Gate-L NOT_PASSED；1.0 未完成**；不发布/P0 不 waiver/L2；不预判 v57。",
-  "updated_at": "2026-12-28T01:35:00+08:00",
+  "updated_at": "2026-12-28T01:45:00+08:00",
   "tests": 1921,
   "commit": "B10-R24（本轮单 commit；见 git log）",
   "release_status": "NO_RELEASED_VERSION；Gate-L NOT_PASSED；1.0 未完成；发布仅用户决定",
@@ -81,9 +81,9 @@
     "gl07_closure_record": "task-137 COMPLETED/accepted: 5adf1eda (4 docs-only; closure record prep; F1 scope; R-04/R-03/fresh/A57; B10 23/40; GL-07 conditional signoff ready but NOT closed; [skip ci]; no paid)",
     "gl07_final_verify": "task-138 COMPLETED/accepted: 4f9ba596 (fresh contract-all 0/0/5; BI 0/0/2; VerifyDrift 0; post-R-04 CI 52104731344 4/4; GL-07 conditions met for Lead/verify signoff; NOT closed)",
     "p36_matrix_sync": "task-134 COMPLETED (Lead sync A57 row wording in p36 matrix md/json: FIXED B10-R14; verify task-133 PASS; bounded; not general safety; IR-83 OPEN; B10 totals remain mainline reports)",
-    "indep_gl07_final": "task-139 pending (independent; blocked_by 137/138/141): final GL-07 pre-closure audit; becomes ready after task-141",
+    "indep_gl07_final": "task-139 in_progress (independent-review): GL-07 pre-closure final audit; task-137/138/141 complete; output GL-07 ready for Lead signoff or gaps; no signoff; no closure",
     "b10_r24_store_void": "task-140 pending (B10/Gate-L; Lead D382): never-call returning call in closure -> store void clang failure; GAP-25/GL-11j codegen bug P1/blocker, not new P0/IR; must fix B10-R25; no waiver; no safe claim; IR-83 OPEN",
-    "gl07_record_update": "task-141 in_progress (docs): closure record §4 + matrix GL-07 row update for task-138/run 52104731344/task-134; [skip ci]; no closure"
+    "gl07_record_update": "task-141 COMPLETED/accepted: 8c95198e (3 docs-only; closure record §4 + matrix GL-07 row + 18 notes; post-R-04 CI run 52104731344; task-134 done; fresh 0/0/5; BI 0/0/2; VerifyDrift 0; GL-07 not closed)"
   },
   "b7": {
     "rounds_done": 29,
@@ -469,5 +469,6 @@
   "d380": "User 20:01 继续; pause lifted; goal tool paused rev4 (model cannot resume; user UI needed for auto); F1 decision: GL-07 scope BI generation + rest read-only + CI; GL-07 still not closed (task-134/post-R-04 CI/task-137/138/independent); task-137 docs, task-138 verify; B10 22/40 R22 A55; mainline R23+ GAP-03; no paid; IR-83 OPEN; no release",
   "d381": "task-137 5adf1eda accepted (GL-07 closure record prep; F1; R-04/R-03/A57/fresh; B10 23/40); task-136 complete; task-134 A57 row synced by Lead (md/json); task-138 verify in progress; task-139 independent blocked; GL-07 still not closed; GL-05/06 0/3; no paid; IR-83 OPEN; no release",
   "d382": "B10-R24 02610896 accepted (24/40; GAP-25 batch 9; 17/17); Lead D382: never-call store void = GAP-25/GL-11j P1 codegen bug, not new P0/IR; task-140; must fix B10-R25; no waiver; IR-83 OPEN; task-138 verify in progress; task-139 independent pending; GL-07 not closed; no paid; no release",
-  "d383": "goal edited rev18 active/armed (create duplicate rejected); task-138 4f9ba596 accepted (fresh 0/0/5; BI 0/0/2; VerifyDrift 0; post-R-04 CI 52104731344 4/4); GL-07 conditions met for Lead/verify signoff, still not closed; task-141 docs updates; task-139 independent blocked on 141; B10 24/40; no paid; IR-83 OPEN; no release"
+  "d383": "goal edited rev18 active/armed (create duplicate rejected); task-138 4f9ba596 accepted (fresh 0/0/5; BI 0/0/2; VerifyDrift 0; post-R-04 CI 52104731344 4/4); GL-07 conditions met for Lead/verify signoff, still not closed; task-141 docs updates; task-139 independent blocked on 141; B10 24/40; no paid; IR-83 OPEN; no release",
+  "d384": "task-141 8c95198e accepted (GL-07 closure record updated; run 52104731344; fresh 0/0/5; BI 0/0/2; VerifyDrift 0; task-134 done); task-139 independent final audit started; GL-07 still not closed; Lead signoff pending; B10 24/40 (R25 store void fix WIP); no paid; IR-83 OPEN; no release"
 }
