@@ -9404,3 +9404,49 @@ fn closure_body_element_source_rejected_r34() {
     rej("b9r34_closure_nested_take_el_rejected", &mk("    let f = || -> i64 { let g = || -> i64 { return take_w2126(sa.arr[0]) }\n        return g() }\n    let z: i64 = f()\n    return z\n"));
     rej("b9r34_closure_capture_then_move_take_el_rejected", &mk("    let f = || -> i64 { return take_w2126(sa.arr[0]) }\n    sa.arr[0] = sa.w\n    let z: i64 = f()\n    return z\n"));
 }
+
+// ---------------------------------------------------------------- B9-R35：闭包体按值移出字段 → 外层源字段移出（D325 同族 FN）
+/// B9-R35（P36b；D325 同族 FN；IR-83 同族；非新 P0/新 IR）：**闭包体按值移入 env 的捕获字段 → 外层源字段视为已移出**
+/// - **FN（G1/G2；R34 后仍允）**：闭包体 `|| take_wn(sa.w.inner)` / `|| take_w2(sa.w)` 把字段按值移进闭包 env；
+///   闭包最后使用后外层再用 `sa.w.inner.r.a` → Man 允/Rust **E0382**（闭包 env 与源字段两份 `&mut` 副本 → 别名风险）；R29–R34 预存（F12 只测了闭包单独使用，未测外层再用）。
+/// - **修（`crates/l-borrow/src/check.rs` R35）**：`closure_capture_moves(body, types)` 收集闭包体按值移入 env 的字段路径
+///   （Call 实参/Aggregate 字段/Use 聚合/容器值/Return；仅叶为含 `&mut` 聚合；标量读/借用/可变写不算移动）；
+///   `env_cap_moves` 在 env 聚合语句处并入 `state`（`check_aggregate_move_uses` 与 CFG `transfer_fields` 均如此）→ 外层再用命中「已移动字段」。
+/// - **仍拒**：闭包读源字段（标量）后再读 → 允；闭包移出字段后闭包仍存活期间外层再用 → 拒（闭包捕获规则）；同时移出/重赋值 → 拒。
+/// - **RN-DIFF（rustc 保守；非 P0；接受文档化，D329 先例）**：闭包移出字段并调用后，外层**重初始化** `sa.w = W2(..)` / `sa.w.inner = Wn(..)`
+///   → Rust E0499（闭包 env 类型仍含 `&mut` 旧根；NLL 保守），Man 允；逐次执行无别名（FnOnce env 已移出；旧 `&mut` 已 drop）→ 运行时安全；
+///   H7/H8 记矩阵 C24/C25。
+///
+/// 允（rustc 允）：闭包读源字段后外层再读；闭包移出字段后外层用兄弟字段（`sa.w.r`）/不相交 `sa.arr`；闭包字段来源单独使用（F12）。
+/// 拒（rustc 拒）：闭包移出字段后外层再用被移出字段（E0382）；闭包移出后捕获/再移出（E0505）；闭包移出后重赋值（E0382/E0505）。
+/// 边界（→R36+）：H7/H8 重初始化 FN-DIFF（rustc 保守）；`return t.0`/`return w`=GAP-03；其他未覆盖 Rvalue 变体；IR-83 保持 OPEN。
+#[test]
+fn closure_field_move_then_use_r35() {
+    let rej = |name: &str, src: &str| {
+        let s = format!("{HEADER}\n{src}");
+        let (ok, err) = check(name, &s);
+        assert!(!ok, "[{name}] 应被拒绝：{err}\n{s}");
+    };
+    let acc = |name: &str, src: &str| {
+        let s = format!("{HEADER}\n{src}");
+        let (ok, err) = check(name, &s);
+        assert!(ok, "[{name}] 不应被拒绝：{err}\n{s}");
+    };
+    let st = "struct P127 {\n    a: i64,\n    b: i64\n}\nstruct Wn127 {\n    r: &mut P127,\n    s: &mut P127\n}\nstruct W2127 {\n    inner: Wn127,\n    r: &mut P127,\n    s: &mut P127\n}\nstruct SA127 {\n    arr: [W2127; 2],\n    w: W2127\n}\nfn take_wn127(x: Wn127) i64 {\n    return x.r.a\n}\nfn take_w2127(x: W2127) i64 {\n    return x.inner.r.a\n}\n";
+    let mk = |body: &str| {
+        format!("{st}fn main() i64 {{\n    let mut p1: P127 = P127(1i64, 2i64)\n    let mut q1: P127 = P127(3i64, 4i64)\n    let mut p2: P127 = P127(5i64, 6i64)\n    let mut q2: P127 = P127(7i64, 8i64)\n    let mut p3: P127 = P127(11i64, 12i64)\n    let mut q3: P127 = P127(13i64, 14i64)\n    let mut p4: P127 = P127(15i64, 16i64)\n    let mut q4: P127 = P127(17i64, 18i64)\n    let mut p5: P127 = P127(21i64, 22i64)\n    let mut q5: P127 = P127(23i64, 24i64)\n    let mut p6: P127 = P127(25i64, 26i64)\n    let mut q6: P127 = P127(27i64, 28i64)\n    let mut sa: SA127 = SA127([W2127(Wn127(&mut p1, &mut q1), &mut p2, &mut q2), W2127(Wn127(&mut p3, &mut q3), &mut p4, &mut q4)], W2127(Wn127(&mut p5, &mut q5), &mut p6, &mut q6))\n{body}}}\n")
+    };
+    // 允：兄弟字段/不相交 arr/读后读（rustc 允）
+    acc("b9r35_move_wn_then_use_sibling_r_allowed", &mk("    let f = || -> i64 { return take_wn127(sa.w.inner) }\n    let z: i64 = f()\n    let t: i64 = sa.w.r.a\n    return z + t\n"));
+    acc("b9r35_move_w_then_use_arr_allowed", &mk("    let f = || -> i64 { return take_w2127(sa.w) }\n    let z: i64 = f()\n    let t: i64 = sa.arr[0].inner.r.a\n    return z + t\n"));
+    acc("b9r35_move_wn_then_use_arr_allowed", &mk("    let f = || -> i64 { return take_wn127(sa.w.inner) }\n    let z: i64 = f()\n    let t: i64 = sa.arr[0].inner.r.a\n    return z + t\n"));
+    acc("b9r35_move_wn_then_use_sibling_before_call_allowed", &mk("    let f = || -> i64 { return take_wn127(sa.w.inner) }\n    let t: i64 = sa.w.r.a\n    let z: i64 = f()\n    return z + t\n"));
+    acc("b9r35_read_wn_then_read_allowed", &mk("    let f = || -> i64 { let a: i64 = sa.w.inner.r.a\n        return a }\n    let z: i64 = f()\n    let t: i64 = sa.w.inner.r.a\n    return z + t\n"));
+    // 拒：闭包移出字段后外层再用被移出字段（E0382）；闭包存活期间再用/再移出（E0505）
+    rej("b9r35_move_wn_then_use_rejected", &mk("    let f = || -> i64 { return take_wn127(sa.w.inner) }\n    let z: i64 = f()\n    let t: i64 = sa.w.inner.r.a\n    return z + t\n"));
+    rej("b9r35_move_w_then_use_rejected", &mk("    let f = || -> i64 { return take_w2127(sa.w) }\n    let z: i64 = f()\n    let t: i64 = sa.w.inner.r.a\n    return z + t\n"));
+    rej("b9r35_move_w_then_move_w_rejected", &mk("    let f = || -> i64 { return take_w2127(sa.w) }\n    let g: W2127 = sa.w\n    let z: i64 = f()\n    let t: i64 = g.inner.r.a\n    return z + t\n"));
+    rej("b9r35_move_wn_then_reassign_w_alive_rejected", &mk("    let f = || -> i64 { return take_wn127(sa.w.inner) }\n    sa.w = W2127(Wn127(&mut p1, &mut q1), &mut p2, &mut q2)\n    let z: i64 = f()\n    return z\n"));
+    rej("b9r35_move_wn_then_move_wn_alive_rejected", &mk("    let f = || -> i64 { return take_wn127(sa.w.inner) }\n    let h: Wn127 = sa.w.inner\n    let z: i64 = f()\n    let t: i64 = h.r.a\n    return z + t\n"));
+    rej("b9r35_move_wn_then_use_before_call_rejected", &mk("    let f = || -> i64 { return take_wn127(sa.w.inner) }\n    let t: i64 = sa.w.inner.r.a\n    let z: i64 = f()\n    return z + t\n"));
+}

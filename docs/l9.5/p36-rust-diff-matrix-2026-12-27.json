@@ -5,7 +5,7 @@
   "authors": "mainline（与 independent `docs/l9.5/independent-review-p36-rust-differential-matrix-2026-12-27.md`、verify R31–R32 探针对齐）",
   "method": "对照 independent 矩阵 + P35 终稿/verify + 主线探针（P36a/R31/R32、R33 HashMap）；非形式化等价证明；未 fuzz",
   "summary": {
-    "fn_confirmed": "R32 基线 0；**D325 确认 1 族 FN**（A26：闭包体元素来源按值复制/移出；Man 允/Rust E0507/E0508；R24–R32 预存；非 R31/R32 回归）；**R34 已修**（`closure_body` 早退绕过；`check_mut_ref_copy_out` R21 ① 拒绝；回归测试 8 拒）→ **修复后 FN 0（待 verify 复核）**；C23 = FN-DIFF（rustc-conservative；运行时安全；待 Lead 决定）",
+    "fn_confirmed": "R32 基线 0；D325 确认 1 族（A26 闭包体元素来源）→ R34 修复；**R35 确认 D325 同族 1 族（A29 闭包体按值移出字段后外层再用；G1/G2；R29–R34 预存）→ R35 修复**；修复后 FN 0（待 verify 独立复核）；FN-DIFF：C23/C23b/C24（A32）= rustc 保守差异，非 Man FN/P0，接受文档化；C12 已更正对齐",
     "must_fix_resolved_r33": [
       "HashMapInsert/HashMapGetOrInsert 字段来源：N/A——HashMap 第一刀仅 i64/i64；值聚合在类型层 E-UNSUPPORTED（R33 H33 探针）；R26 代码为防御性，不可写成已验证",
       "HashMapGet 聚合路径：N/A（同上）"
@@ -41,12 +41,22 @@
       "循环/分支重初始化 C14–C22：14 例与 rustc 一致；C23=FN-DIFF（待 Lead）",
       "**D325 FN A26 修复（R34；闭包体元素来源）**；A27/A28 对齐"
     ],
-    "r34_note": "R34 tests +2（loop_reinit_and_multi_cap_closure_r34：7 允+8 拒；closure_body_element_source_rejected_r34：2 允+8 拒）；borrow 162→164；总测试 1896；矩阵 85→88 行",
+    "r34_note": "R35 tests +1（closure_field_move_then_use_r35：5 允+6 拒）；borrow 164→165；总测试 1897；矩阵 88→93 行",
     "d325": [
       "FN 1 族（A26）确认：闭包体元素来源按值复制/移出；R24–R32 预存",
       "R34 修复：`check.rs` `closure_body = f.name.starts_with(\"__closure\")`；`facts.is_empty()` 早退加 `&& !closure_body`；R21 ① 元素规则生效（`cap.arr[…]`）",
       "回归：`closure_body_element_source_rejected_r34`（2 允 + 8 拒）；F1–F12 probes 与 Rust 一致（A26 全拒；A27 拒；A28 允）",
       "C23 仍待 Lead；A16/D10 待 Lead"
+    ],
+    "r35": [
+      "D325 同族 FN（A29）：闭包体按值移出字段入 env 后外层再用（G1/G2）→ R35 修复（`closure_capture_moves` + `env_cap_moves` 并入 state）；回归 6 拒",
+      "对齐 A30/A31/A33；H7/H8 重初始化 = FN-DIFF（rustc E0499 保守；运行时安全；D329 先例接受文档化；A32）",
+      "borrow 164→165；总测试 1897；R-12 11/11（D50A239C）；FN（已修）= D325 A26 + R35 A29；修复后 FN 0（待 verify）"
+    ],
+    "d325_family": [
+      "A26（元素来源按值复制/移出）FIXED R34",
+      "A29（闭包体按值移出字段后外层再用）FIXED R35（`closure_capture_moves` + `env_cap_moves`）",
+      "A27/A28/A30/A31/A33 对齐；A32/H7/H8 = FN-DIFF（rustc 保守）"
     ]
   },
   "rows": [
@@ -929,6 +939,66 @@
       "status": "CLOSED R34",
       "evidence": "R34 test; F11/F12 probes",
       "note": ""
+    },
+    {
+      "id": "A29",
+      "category": "闭包捕获/路径",
+      "pattern": "闭包体**按值移出字段**入 env（`|| take_wn(sa.w.inner)`/`|| take_w2(sa.w)`）后外层再用该字段",
+      "man_r32": "R34 允（FN）→ **R35 拒**",
+      "rust": "E0382",
+      "status": "FIXED R35（D325 同族 FN）",
+      "evidence": "R35 test `closure_field_move_then_use_r35`（6 拒）；G1/G2 probes",
+      "note": "修：`closure_capture_moves` + `env_cap_moves` 并入 state（diag + CFG transfer_fields）；外层再用命中已移动字段"
+    },
+    {
+      "id": "A30",
+      "category": "闭包捕获/路径",
+      "pattern": "闭包移出字段后外层用**兄弟字段**/不相交 `sa.arr`（调用前/后）",
+      "man_r32": "允",
+      "rust": "允",
+      "status": "CLOSED R35",
+      "evidence": "R35 test; H1/H2/H3/H5 probes",
+      "note": ""
+    },
+    {
+      "id": "A31",
+      "category": "闭包捕获/路径",
+      "pattern": "闭包读字段（标量）后外层再读",
+      "man_r32": "允",
+      "rust": "允",
+      "status": "CLOSED R35",
+      "evidence": "R35 test; G4 probe",
+      "note": ""
+    },
+    {
+      "id": "A32",
+      "category": "闭包捕获/路径",
+      "pattern": "闭包移出字段并调用后外层**重初始化** `sa.w = W2(..)` / `sa.w.inner = Wn(..)`",
+      "man_r32": "允",
+      "rust": "E0499（rustc 保守：env 类型仍含旧 `&mut` 根）",
+      "status": "FN-DIFF（rustc-conservative；运行时安全；非 P0；D329 先例接受文档化）",
+      "evidence": "R35 H7/H8 probes",
+      "note": "闭包 FnOnce 调用后 env 已移出、旧 `&mut` 已 drop；重初始化无同时别名；与 C23/C23b 同类"
+    },
+    {
+      "id": "A33",
+      "category": "闭包捕获/路径",
+      "pattern": "闭包移出字段后**闭包存活期间**外层再用/再移出/重赋值（调用前/后）",
+      "man_r32": "拒",
+      "rust": "E0382/E0505",
+      "status": "CLOSED R35",
+      "evidence": "R35 test; G3/G5/G6/H9 probes",
+      "note": ""
+    },
+    {
+      "id": "C23b",
+      "category": "部分移动/字段跟踪",
+      "pattern": "循环内字段重借用（C23 同族；Lead D329/D330：Rust 保守差异、非 Man FN/P0、接受文档化不修）",
+      "man_r32": "允",
+      "rust": "E0499（rustc 保守）",
+      "status": "FN-DIFF（接受文档化；不修）",
+      "evidence": "D329/D330 矩阵 2C 32cf8fa2",
+      "note": "C23b 同类"
     }
   ]
 }

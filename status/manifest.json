@@ -1,8 +1,8 @@
 {
-  "stage": "**工作中（D325；goal active/armed；B9 R1–R40；P36 三波：P36a=R31–R32；P36b=R33–R36；P36c=R37–R40）**；**B9 34/40（R1–R34 收口；R21–R30 clean；R31 clean（D322；verify `50571964`）；R32 收口（**CI 账单阻塞 D321 未 clean**）；R33 矩阵/HashMap N/A；R34 收口 `5319ccc9`（D325 FN 修复：闭包体元素来源；C23 FN-DIFF 待 Lead）；borrow 164；P36a 阻塞；P36b=R33–R36（R35 WIP；波次门/CI 待 R36）；CI 仍受 D321 账单阻塞）**；**IR-83 [P0] OPEN（v56：83/OPEN 8；P0 4：IR-01/02/03/83；P2 4；closed 67；P0 45/41）**；**Gate-L NOT_PASSED；Gate-E 被 L 阻塞；Gate-S 被 E 阻塞；1.0 未完成**；**GitHub H-ATK：11 非 fork 私有（含 Man-code；D302/D303）+ 2 公开；Gitee：`man-lang` 私有、`dsh-usage` 公开（6 releases/11 assets）；PAT 已撤销**；**状态文件已瘦身（D293）；新节奏见 process**；无发布/P0 不 waiver/L2。",
-  "updated_at": "2026-12-27T16:50:00+08:00",
-  "tests": 1896,
-  "commit": "5319ccc9",
+  "stage": "**工作中（D331；goal active/armed；B9 R1–R40；P36 三波：P36a=R31–R32；P36b=R33–R36；P36c=R37–R40）**；**B9 35/40（R1–R35 收口；R21–R30 clean；R31 clean（D322；verify `50571964`）；R32 收口（**CI 账单阻塞 D321 未 clean**）；R33 矩阵/HashMap N/A；R34 A26 修复；R35 A29 修复（D325 同族）+H7/H8 保守差异；borrow 165；P36a 阻塞；P36b=R33–R36（R36 波末门/CI）；CI 仍受 D321 账单阻塞）**；**IR-83 [P0] OPEN（v56：83/OPEN 8；P0 4：IR-01/02/03/83；P2 4；closed 67；P0 45/41）**；**Gate-L NOT_PASSED；Gate-E 被 L 阻塞；Gate-S 被 E 阻塞；1.0 未完成**；**GitHub：11 私有（含 Man-code）+2 公开；Gitee：`man-lang` 私有、`dsh-usage` 公开；PAT 已撤销**；无发布/P0 不 waiver/L2。",
+  "updated_at": "2026-12-27T15:59:26+08:00",
+  "tests": 1897,
+  "commit": "TBD",
   "release_status": "NO_RELEASED_VERSION；Gate-L NOT_PASSED；1.0 未完成；发布仅用户决定",
   "release_policy": {
     "decision": "D121–D125",
@@ -49,8 +49,8 @@
       "closed": 41,
       "open": 4
     },
-    "ir83": "OPEN [P0]：含 &mut 嵌套聚合复制/移动别名族；R21–R34 保守收口；R29 只读链；R30 Index 读；R31 闭包 env 精确捕获；R32 捕获路径重叠；R33 矩阵/HashMap N/A；R34 D325 闭包体元素来源 FN 修复；仍 FP/GAP（接受并冻结→R41+）：共享读同字段/嵌套闭包/FnMut/间接 env、&mut 字段移出、vec_get 可变/写、vec_extend 残余、return-ref 生命周期；C23 FN-DIFF 待 Lead；不新开 IR、不关闭",
-    "note": "v56（D330）：83 findings；CLOSED 66/CWL 1/FIXED 4/PARTIAL 4/OPEN 8；P0 4；closed 67；P0 45/41；IR-83 OPEN；D325 FN 已修（R34；verify+independent 16/16；R34 起 FN=0 待 P36b verify）；C12/多 cap 更正为对齐；C23 接受差异；B9 34/40 收口、31/40 clean；R35 WIP；CI 账单；不预判 v57"
+    "ir83": "OPEN [P0]：含 &mut 嵌套聚合复制/移动别名族；R21–R35 保守收口；R34 修闭包体元素来源；R35 修闭包体按值移出字段后外层再用（D325 同族）；仍 FP/GAP（接受并冻结→R41+）：共享读同字段/嵌套闭包/FnMut/间接 env、&mut 字段移出、vec_get 可变/写、vec_extend 残余、return-ref 生命周期；C23/C23b/A32 = rustc 保守差异（非 Man FN/P0；接受文档化）；不新开 IR、不关闭",
+    "note": "v56（D292…D331）：83 findings；CLOSED 66/CWL 1/FIXED 4/PARTIAL 4/OPEN 8；P0 4；closed 67；P0 45/41；B9 35/40（R21–R30 clean；R31 clean；R32/R33 收口；R34/R35 D325 族修复；P35 完成/clean 10/10；P36 三波）；不预判 v57"
   },
   "c4": {
     "status": "frozen / DEFERRED / not acceptable / not rebuilt",
@@ -71,7 +71,7 @@
     "status": "frozen"
   },
   "tasks": {
-    "mainline": "B9 34/40 收口；R34 FN 已修；R35 WIP（check.rs）；P36b R33–R36；P36a 待 CI；CI 账单；不伪造 clean",
+    "mainline": "B9 R1–R40（D320 三波：P36a=R31–R32；P36b=R33–R36 波末门/CI；P36c=R37–R40）；R21–R30 clean；R31 clean（D322；verify 50571964）；R32 收口（CI 阻塞 D321 未 clean）；R33 矩阵/HashMap N/A；R34 A26 修复；R35 A29 修复；P36a 阻塞；P36b=R33–R36；CI 决定待用户（D321）",
     "p35_independent": "task-106 COMPLETE: P35 final e5dcab73 accepted; P36 task-110 active (R31–R40; R31 WIP)",
     "p35_verify": "task-107: verify R21–R30 10/10 complete; P36 task-111 active (R31–R40; R31 WIP)",
     "docs_task105": "completed（4338af84；R20/P34 批次；D288）",
@@ -99,11 +99,11 @@
     "state": "ARCHIVED 29/40（R30–R40 未跑）；P32 R22–R29 归档；D234"
   },
   "b9": {
-    "rounds_done": 34,
-    "rounds_committed": 34,
+    "rounds_done": 35,
+    "rounds_committed": 35,
     "rounds_total": 40,
-    "current_round": 35,
-    "state": "B9 34/40 收口、31/40 clean（R1–R31 clean；R32/R33/R34 未 clean；R35 WIP）；D325 FN 已修并经 verify 确认（R34）；C23 判定 Rust 保守差异（非 FN/P0，接受文档化）；P36a 待 CI；P36b R33–R36；CI 账单阻塞；IR-83 OPEN v56",
+    "current_round": 36,
+    "state": "B9 35/40（R1–R35 收口；R21–R30 clean；R31 clean D322；R32 收口（CI 阻塞 D321 未 clean）；R33 矩阵/HashMap N/A；R34 A26 修复；R35 A29 修复；borrow 165；测试 1897；P36a 阻塞；P36b=R33–R36（R36 波末门/CI）；IR-83 OPEN v56",
     "p33": "10/10 archived",
     "p34": "10/10 closed；终稿 c2c632e2；verify R11–R20 10/10（354 checks）",
     "p35": {
@@ -129,54 +129,40 @@
     "r31_40": "pending (P36 next batch; not created); R31 not started",
     "p36": {
       "range": "R31–R40",
-      "tasks": "110 independent / 111 verify / 112 docs",
       "waves": "D320: P36a=R31–R32; P36b=R33–R36; P36c=R37–R40",
       "clean": [
         "R31"
       ],
       "pending": [
-        "R32 clean (CI unblock; P36a)",
-        "D325 FN verify",
-        "C23 FN-DIFF Lead decision",
-        "P36b=R33–R36 (wave gate/CI at R36)"
+        "R32 clean/P36a (CI)",
+        "D325 family FN verify (A26 R34, A29 R35)",
+        "P36b wave gate/CI at R36"
       ],
-      "reviews": "P36 matrix 8b4d800a/2A 6f867300; D325 FN; R31 verify 50571964; R32 pending; P36b pending",
-      "verify": "R31 50571964; R32 pending; D325 FN pending; R33–R36 pending",
-      "state": "R31 clean；R32 待 CI；R33 矩阵/HashMap N/A；R34 D325 FN 修复/C23 FN-DIFF；P36b=R33–R36 进行中（R35 WIP；波次门/CI 待 R36）"
+      "reviews": "matrix 8b4d800a/2A/2B/2C 32cf8fa2; D325/D329/D330; R31 verify 50571964",
+      "verify": "R31 50571964; R32 pending; D325 A26/A29 pending; R33–R36 pending"
     },
     "r24_r29": "R24–R29 已收口（详见 B9 台账/P-276–P281/R24–R29 报告）：R24 元素目标←字段来源+路径敏感；R25 字段/元组部分移动+容器 API 裸局部移动；R26 实参/聚合字段部分移动+容器字段/元素/解引用来源；R27 vec_get 聚合元素+格式字段读取；R28 vec_extend 聚合切片+闭包边界；R29 vec_get 值聚合只读链",
-    "r34": {
-      "commit": "5319ccc9",
-      "backfill": "9ef46b62",
-      "status": "closed 34/40; not clean (P36b wave gate/CI at R36; CI billing-blocked); D325 FN fixed+verified; C23 decision: Rust-conservative divergence, non-P0, documented",
-      "verify": "b365ac13; R32 10/10 FN reproduced; R34 10/10 rejected; 4 allow/5 reject; Rust 20=16+4",
-      "borrow": 164,
-      "tests": 1896
+    "fn_d325": "D325 族：A26（闭包体元素来源）FIXED R34；A29（闭包体按值移出字段→外层再用）FIXED R35；A27/A28/A30/A31/A33 对齐；A32/H7/H8+C23/C23b = rustc 保守 FN-DIFF（非 Man FN/P0；D329/D330 接受文档化）；修复后 FN 0（verify pending）",
+    "r35": {
+      "commit": "TBD",
+      "report": "docs/l9.5/b9-r35-closure-field-move-and-diff-2026-12-27.md",
+      "matrix": "p36-rust-diff-matrix-2026-12-27.{md,json} (94 rows)",
+      "probes": "p36-rust-diff-probes/r35/",
+      "status": "A29 fixed; H7/H8 FN-DIFF accepted; R36 wave gate; CI blocked",
+      "fix": "closure_capture_moves + env_cap_moves (diag + CFG transfer_fields)",
+      "borrow": 165,
+      "tests": 1897,
+      "gate": "targeted prechecks green; full gate R36",
+      "ci": "blocked D321",
+      "backfill": "TBD"
     },
-    "fn_d325": {
-      "kind": "IR-83 same-family FN; no new P0 family/new IR",
-      "issue": "closure body element-source by-value copy/move not rejected (Man allow; Rust E0507/E0508)",
-      "examples": [
-        "|| take_w2(sa.arr[0])",
-        "|| take_wn(sa.arr[0].inner)",
-        "nested closure",
-        "tuple/arg/print"
-      ],
-      "pre_existing": "at least R24-R32; R32 build tested; not R31/R32 regression",
-      "outside_closure": "correctly rejected (R21 1/E-BORROW-CONFLICT)",
-      "matrix_correction": "FN none confirmed through R32 -> FN=1 family",
-      "fix_deadline": "R34-R36 (P36b); R34 currently borrow_soundness tests only, check.rs not changed",
-      "rules": "must fix; no clean before fix+CI; IR-83 OPEN; no new IR; P0 no waiver; accepted FP freeze excludes FN",
-      "status": "FIXED R34 5319ccc9; verify b365ac13 + independent 16/16; FN=0 from R34 (pending P36b verify); IR-83 OPEN"
-    },
-    "r30_r33": "R30–R33 收口：R30 2a3996de/回填 2b6f35ea（clean D316；verify ba776101）；R31 4bd0e45c/回填 5e65507f（clean D322；verify 50571964；CI 4/4）；R32 e22917c6/回填 16d47e11（门 853.4s/1894 PASS；CI 账单阻塞 D321 未 clean）；R33 bf79a639/回填 2750cf3c（P36 矩阵 69→88 行 + H33 HashMap N/A；无代码）",
-    "r35": "WIP (check.rs modified); not closed; R36 wave gate/CI pending; CI billing",
     "c23": {
       "status": "accepted as Rust-conservative divergence; non-P0; runtime-safe; no fix",
       "decision": "D329",
       "record": "matrix/P36 final/IR-83 residual; independent confirm; reopen only if real alias/runtime issue",
       "not_fn": true
-    }
+    },
+    "r30_r34": "R30–R34：R30 clean D316；R31 clean D322（verify 50571964）；R32 e22917c6（门 853.4s/1894 PASS；CI 阻塞 D321 未 clean）；R33 bf79a639（矩阵+H33 N/A）；R34 5319ccc9（A26 修复；borrow 164/测试 1896）"
   },
   "goal": {
     "id": "goal-84f6ab9d-6827-4038-bbb1-7589d818721e",

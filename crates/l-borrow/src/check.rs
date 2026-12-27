@@ -6271,6 +6271,157 @@ fn agg_push_op(op: &Operand, out: &mut Vec<(u32, Vec<String>)>) {
 
 /// B9-R24：收集 Rvalue 中出现的字段路径（Ref/Use/Aggregate/Call/Binary/Unary/Cast/EnumPayload/EnumTag；
 /// 其他变体保守忽略→残余 FN 记 R25+）。
+/// B9-R35：闭包体中**被移入闭包（按值）**的捕获字段路径（D325 同族 FN：闭包体内 `take_wn(sa.w.inner)`/
+/// `take_w2(sa.w)` 等把字段移进闭包 env，外部源字段应视为已移出，闭包最后使用后也不可再用）。
+/// 返回 `(cap_idx, 字段前缀)`；仅当按值使用处叶类型为含 `&mut` 的聚合（Wn/W2/元组等）时记移动；
+/// 标量读/共享借用/可变写 env 字段不算移动（对应 Rust 读/借用捕获）。
+fn closure_capture_moves(body: &MirFn, types: &TypeTable) -> Vec<(usize, Vec<String>)> {
+    let env_param = body.params.first().map(|l| l.0);
+    let cap_field = |pr: &Projection| -> Option<usize> {
+        if let Projection::Field { name, .. } = pr {
+            name.strip_prefix("cap")
+                .and_then(|s| s.parse::<usize>().ok())
+        } else {
+            None
+        }
+    };
+    let is_agg_mut = |ty: l_types::TyId| {
+        matches!(
+            types.data(ty),
+            l_types::TyData::Struct(_)
+                | l_types::TyData::Tuple(_)
+                | l_types::TyData::Array { .. }
+                | l_types::TyData::Enum(_)
+        ) && ty_agg_contains_mut_ref(types, ty, 0)
+    };
+    let mut cap_local: HashMap<u32, usize> = HashMap::new();
+    for block in &body.blocks {
+        for stmt in &block.stmts {
+            let Statement::Assign {
+                place,
+                value: Rvalue::Use(src),
+            } = stmt
+            else {
+                continue;
+            };
+            if !place.projections.is_empty() {
+                continue;
+            }
+            let ti = place.local.0;
+            if Some(src.local.0) == env_param {
+                if let Some(k) = src.projections.last().and_then(cap_field) {
+                    if src.projections[..src.projections.len() - 1]
+                        .iter()
+                        .all(|pr| matches!(pr, Projection::Deref { .. }))
+                    {
+                        cap_local.insert(ti, k);
+                    }
+                }
+            } else if let Some(&k) = cap_local.get(&src.local.0) {
+                if src.projections.is_empty() {
+                    cap_local.insert(ti, k);
+                }
+            }
+        }
+    }
+    let mut out: Vec<(usize, Vec<String>)> = Vec::new();
+    let add_place = |p: &Place, out: &mut Vec<(usize, Vec<String>)>| {
+        let cap = if let Some(&k) = cap_local.get(&p.local.0) {
+            Some((k, p.projections.clone()))
+        } else if Some(p.local.0) == env_param {
+            let mut it = p.projections.iter();
+            if matches!(it.next(), Some(Projection::Deref { .. })) {
+                it.next()
+                    .and_then(cap_field)
+                    .map(|k| (k, it.cloned().collect::<Vec<_>>()))
+            } else {
+                None
+            }
+        } else {
+            None
+        };
+        let Some((k, projs)) = cap else {
+            return;
+        };
+        let mut path: Vec<String> = Vec::new();
+        for pr in &projs {
+            match pr {
+                Projection::Field { name, .. } => path.push(name.clone()),
+                _ => break,
+            }
+        }
+        // 叶类型：从根局部类型沿投影求；按值移动只在叶为含 &mut 聚合时记。
+        let mut ty = body.locals.get(p.local.0 as usize).map(|l| l.ty);
+        if Some(p.local.0) == env_param {
+            ty = None;
+        }
+        for pr in &projs {
+            let Some(cur) = ty else { break };
+            ty = match pr {
+                Projection::Field { name, .. } => match types.data(cur) {
+                    l_types::TyData::Struct(sid) => types
+                        .struct_def(*sid)
+                        .and_then(|sd| sd.fields.iter().find(|f| &f.name == name).map(|f| f.ty)),
+                    l_types::TyData::Tuple(ts) => {
+                        name.parse::<usize>().ok().and_then(|i| ts.get(i).copied())
+                    }
+                    _ => None,
+                },
+                Projection::Deref { .. } => match types.data(cur) {
+                    l_types::TyData::Ref { inner, .. } => Some(*inner),
+                    l_types::TyData::Ptr { inner, .. } => Some(*inner),
+                    _ => None,
+                },
+                _ => None,
+            };
+        }
+        if ty.is_some_and(is_agg_mut) {
+            out.push((k, path));
+        }
+    };
+    let add_op = |op: &Operand, out: &mut Vec<(usize, Vec<String>)>| {
+        if let Operand::Copy(p) | Operand::Move(p) = op {
+            add_place(p, out);
+        }
+    };
+    for block in &body.blocks {
+        for stmt in &block.stmts {
+            if let Statement::Assign { place, value } = stmt {
+                // cap 载入/传递不是移动；对 cap 子字段的写不是按值移出。
+                if cap_local.contains_key(&place.local.0) {
+                    continue;
+                }
+                match value {
+                    Rvalue::Use(p) => add_place(p, &mut out),
+                    Rvalue::Aggregate { fields, .. } => {
+                        for op in fields {
+                            add_op(op, &mut out);
+                        }
+                    }
+                    Rvalue::Call { args, .. } => {
+                        for op in args {
+                            add_op(op, &mut out);
+                        }
+                    }
+                    Rvalue::VecPush { value: v, .. }
+                    | Rvalue::VecSet { value: v, .. }
+                    | Rvalue::VecInsert { value: v, .. }
+                    | Rvalue::HashMapInsert { value: v, .. } => add_op(v, &mut out),
+                    Rvalue::HashMapGetOrInsert { default, .. } => add_op(default, &mut out),
+                    _ => {}
+                }
+            }
+        }
+        if let Terminator::Return {
+            value: Some(op @ (Operand::Copy(_) | Operand::Move(_))),
+        } = &block.terminator
+        {
+            add_op(op, &mut out);
+        }
+    }
+    out
+}
+
 /// B9-R31：闭包体实际使用的捕获字段路径。
 ///
 /// 闭包 env 是 `aggregate (T0, T1, ...) { copy cap_src... }`；闭包体入口把 env 的各 `capK`
@@ -7084,6 +7235,66 @@ fn check_aggregate_move_uses(
         }
         state.retain(|(mr, mp)| !(mr == tr && (tp == mp || mp.starts_with(tp.as_slice()))));
     };
+    // B9-R35（D325 同族 FN）：闭包体把捕获字段**按值移入** env（`take_wn(sa.w.inner)`/`take_w2(sa.w)` 等）→
+    // 外层源字段视为已移出（Rust E0382：闭包最后使用后也不可再用；否则 env 与源字段两份 `&mut` 副本）。
+    let mut env_cap_moves: HashMap<u32, Vec<(u32, Vec<String>)>> = HashMap::new();
+    for block in &f.blocks {
+        for stmt in &block.stmts {
+            let Statement::Assign {
+                value: Rvalue::Aggregate { ty, fields },
+                ..
+            } = stmt
+            else {
+                continue;
+            };
+            if !matches!(types.data(*ty), l_types::TyData::Closure { .. }) {
+                continue;
+            }
+            let Some(env_place) = fields.iter().rev().find_map(operand_place) else {
+                continue;
+            };
+            let Some(fid) = fields.iter().find_map(|op| match op {
+                Operand::Constant(l_mir::ConstValue::FnPtr(id)) => Some(*id),
+                _ => None,
+            }) else {
+                continue;
+            };
+            let Some(body) = fns.get(fid.0 as usize) else {
+                continue;
+            };
+            let mut env_fields: Option<&Vec<Operand>> = None;
+            for b2 in &f.blocks {
+                for s2 in &b2.stmts {
+                    if let Statement::Assign {
+                        place,
+                        value: Rvalue::Aggregate { fields: ef, .. },
+                    } = s2
+                    {
+                        if place.local.0 == env_place.local.0 && place.projections.is_empty() {
+                            env_fields = Some(ef);
+                        }
+                    }
+                }
+            }
+            let Some(ef) = env_fields else {
+                continue;
+            };
+            let body_moves = closure_capture_moves(body, types);
+            let mut out: Vec<(u32, Vec<String>)> = Vec::new();
+            for (i, op) in ef.iter().enumerate() {
+                let Some(src) = operand_place(op) else {
+                    continue;
+                };
+                for (ci, path) in &body_moves {
+                    if *ci == i {
+                        out.push((src.local.0, path.clone()));
+                    }
+                }
+            }
+            env_cap_moves.insert(env_place.local.0, out);
+        }
+    }
+
     let transfer_fields = |mut state: BTreeSet<(u32, Vec<String>)>,
                            block: &l_mir::BasicBlock|
      -> BTreeSet<(u32, Vec<String>)> {
@@ -7096,7 +7307,12 @@ fn check_aggregate_move_uses(
                 };
                 let env_agg = matches!(value, Rvalue::Aggregate { .. })
                     && is_closure_env_temp(f, types, place.local.0);
-                let moves = if env_target(place) || env_agg {
+                let moves = if env_agg {
+                    env_cap_moves
+                        .get(&place.local.0)
+                        .cloned()
+                        .unwrap_or_default()
+                } else if env_target(place) {
                     Vec::new()
                 } else {
                     field_moves_of_value(value)
@@ -7578,7 +7794,12 @@ fn check_aggregate_move_uses(
                 };
                 let env_agg = matches!(value, Rvalue::Aggregate { .. })
                     && is_closure_env_temp(f, types, place.local.0);
-                let moves = if env_target(place) || env_agg {
+                let moves = if env_agg {
+                    env_cap_moves
+                        .get(&place.local.0)
+                        .cloned()
+                        .unwrap_or_default()
+                } else if env_target(place) {
                     Vec::new()
                 } else {
                     field_moves_of_value(value)
