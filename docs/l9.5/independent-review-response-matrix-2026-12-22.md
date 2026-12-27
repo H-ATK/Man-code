@@ -1103,3 +1103,6 @@
 - **收口**：C `sa.arr[0]=sa.w; …; sa.w…` R23 0→R24 1（Rust E0382）；目标/兄弟允；CFG 路径敏感 FP：双分支/join/loop 重初始化、分支互斥移出/使用（含 call）、`if c { return 1 } else { reinit } w2…` R23 拒→R24 允；无新 FN（while/loop/join/单分支重初始化等拒=Rust E0382；loop_move_once_break 等允）。
 - **P35d 新 FP（字段路径块序线性；→R25+）**：(a) `if c { sa.arr[0]=sa.w } else { sa.w… }`；(b) `if c { sa.arr[0]=sa.w } else { sa.arr[0]=sa.w }`；(c) `sa.arr[0]=sa.w; sa.w=W2(…); sa.w…`（重写字段本身允许但后续使用仍拒）；R21 4 FP、`return t.0`/`return w`、容器 API FN→R25+。
 - **状态**：v56 83/OPEN 8（P0 4：IR-01/02/03/83；P2 4；closed 67；P0 45/41）；B9 24/40；R24 未 clean/verify 待；R25 WIP 未碰；R26–R40 待；不预判 v57；C+4 冻结/D178；C+5=A；D193–D290；教程 v0.3.2；verify task-100/101（R24 待）；docs task-105 完成/task-108；R20 HOLD；无发布/P0/L2；task-106 in_progress。
+### P35d 2A / verify R24（`3135f624`）：P35d 与 verify 一致；C 5 收口；CFG FP 6 收窄；容器 API FN 确认；R24 未 clean；R25 WIP；v56
+- **verify R24 `3135f624`**：29 探针 58/58；Rust 29=11 拒+18 允；C 5 例；CFG FP 收窄 6；保持拒 6；合法 9；**残留 FN `vec_push(vv,w2); w2` 再用**（容器 API→R25+）；R21 FP 抽检 2；回归 R23 5 diff、R22 1 diff 预期；R21..R1/B8/B7 0 diff；borrow 154；R-12 11/11；`real_bench` 通过；R24 未 clean；R25 WIP 未碰。
+- **状态**：v56 83/OPEN 8（P0 4；P2 4；closed 67；P0 45/41）；B9 24/40；R24 未 clean；R25 WIP 未碰；不预判 v57；无发布/P0/L2；task-106 in_progress。

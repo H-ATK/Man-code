@@ -35,6 +35,11 @@
 - v56：83 发现；OPEN 8（P0 4：IR-01/02/03/83；P2 4；P1 0）；closed 67；P0 45/41；B9 24/40；R24 未 clean；R25 WIP；R26–R40 待；B8 归档 29/40；B7 归档 29/40；不预判 v57；C+4 冻结/D178；C+5=A；D193–D290 仅记录；教程 v0.3.2；verify task-100/101（R24 待）；docs task-105 完成/task-108；R20 HOLD；无发布/P0 不 waiver/L2；Gate-L NOT PASSED；1.0 未完成；task-106 in_progress。
 - **待办**：verify R24 到齐后交叉；R25 收口后 P35e 复核（字段路径线性 FP、容器 API 移动、R21 FP、`return`、路径敏感 FN、R-12/回归/门/CI/回填）；P35 终稿；不预判 v57；WIP/锁不碰。
 
+## 3A. 补记（2026-12-27 10:0x；verify R24 `3135f624`）
+
+- **verify R24（`3135f624`；task-107；`verify-b9-r24-2026-12-27.*`）**：29 探针 × R23/R24 = **58/58**；Rust 29=11 拒+18 允；**C 收口 5 例**（`sa.arr[0]=sa.w` 后 `sa.w` 再用〔bump/读/目标使用后再用〕、`o.w=sa.w` 后 `sa.w` 再用；R23 允→R24 拒；Rust E0382）；**CFG FP 收窄 6 例**（分支互斥、双分支重初始化、join 重初始化、loop 重初始化、if 分支调用移动/else 用、双分支各自移出；R23 拒→R24 允；Rust 允）；**保持拒 6 例**（单分支重初始化、while 重初始化、分支移出后 join 用、分支调用移出后 join 用、then 重初始化/else 用已移出、跨局部 `sa.arr[0]=sb.w`+源再用〔E-BORROW-CONFLICT 对齐 E0382〕）；**合法保持 9 例**（C 目标使用、C 目标+兄弟、字段目标+兄弟、合法调用移动、入口重初始化、`&mut Vec<i64>` 形参下标〔sort_heap 代理〕、分支无移动、分支移出后不用、`vec_push` 合法+读 `vv[0]`）；**残留 FN：`vec_push(vv,w2); w2` 再用**（R24 仍允；Rust E0382；容器 API→R25+）；R21 FP 抽检 2 保持；回归 R23 5 diff 预期（4 FP 收窄 + C）、R22 1 diff 预期（路径 FP）；R21 21/R20 19/R19 12/R18 13/R17 13/R16 13/R15 22/R14 24/R13 22/R12 20/R11 19/R10..R1+B8 171+B7 55/54/66 全 0 diff；borrow 154/154；R-12 11/11；`real_bench` 定向通过；R24 未 clean；R25 WIP 未碰。
+- **P35d 与 verify 一致**：C 收口、CFG FP 收窄、保持拒、合法保持、容器 API FN、R21 FP 保持均一致；P35d 的 3 个字段路径块序线性 FP 未在 verify 摘要中列出（verify 未测/未列），保留为 P35d 独立发现（R24 拒/Rust 允）；verify 的 C 5 例与 R24 报 5 例一致。**R24 未 clean（verify 已到；R25 后 Lead 记）**；R25 WIP 未碰。
+
 ## 4. 签署与限制
 
 - 本意见为独立评审 L2 只读复核（P35d；task-106）：B9-R24 保守部分收口通过；**IR-83 保持 OPEN [P0]**；C + CFG FP 收窄；字段路径块序线性 3 FP + 容器 API FN + R21/return FP → R25+；无新 FN；R24 未 clean/verify 待；v56 83/OPEN 8；B9 24/40；R25 WIP；不预判 v57；C+4 冻结/D178；C+5=A；D193–D290 仅记录；设计 26/27 不在本任务；教程 v0.3.2；verify task-100/101/task-89 不代签；docs task-105/task-108；R20 HOLD；无发布/P0 不 waiver/L2；Gate-L NOT PASSED；1.0 未完成；不代签 C+4 验收/发布或关闭 IR-01/02/03/83/28/29/35/38。
