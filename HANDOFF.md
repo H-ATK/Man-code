@@ -1,3 +1,4 @@
+- **D292**：R24 verify `3135f624` + **R24 clean 由 Lead 记**（门 871.4s/1886；CI `52039860571` 4/4；borrow 154；P35d `7e682e8f`；58/58；Rust 29=11+18；C 5 + CFG 6）；容器 API FN→R25+；IR-83 OPEN；v56 不变；R25 WIP；不预判 v57。
 - **D291**：Gitee 私有镜像 `CopperCoin/man-lang`（显示名 `Man语言`；私有；SHA-1 转换；HEAD `33ee2db7`；2765 commits；仅 main；无 tag/无 Release；origin GitHub 不变；PAT 请撤销；后续同步需重跑转换；D291）。
 - **D290**：B9-R24 收口 24/40（`7948b14d`/回填 `425bf856`；门 871.4s/1886 PASS；CI `52039860571` 4/4；borrow 154；R24 未 clean）；P35d 新 FP (a)(b)(c)→R25+；IR-83 保持 OPEN；v56 不变；R25 WIP；不预判 v57。
 - **D289**：R23 verify `18a2c67c` + **R23 clean 由 Lead 记**（门 905.1s/1885；CI `52037024022` 4/4；borrow 153；P35c `107cb6fc`；56/56；Rust 28=13+15）；容器 API FN→R25+；R24 修 `7948b14d`（C+CFG 路径敏感；测试 1886/borrow 154；R24 未 clean）；IR-83 OPEN；v56 不变；R24 门/CI 待；不预判 v57。

@@ -1,7 +1,7 @@
 # AGENTS.md — 开工须知（AI 规则唯一入口；2026-12-25 瘦身版）
 
 > 许可证：**MITNC-1.0（MIT + NO CLAUDE，SPDX `LicenseRef-MITNC-1.0`）**；source-available，非 OSI/FSF；排除 Anthropic。见 `LICENSE`。
-> **当前阶段（2026-12-27 10:1x）**：**工作中（D291；goal active/armed；B9 R1–R40；Gitee 私有镜像已建）**；**B9 24/40（R1–R24 收口；R24 `7948b14d`/回填 `425bf856`；门 871.4s/1886；CI `52039860571` success 4/4；borrow 154；R24 未 clean；B9-R25 WIP）**；**IR-83 [P0] OPEN（v56 不变：83/OPEN 8；P0 4：IR-01/02/03/83；P2 4；closed 67；P0 45/41）——R24 收口 C+CFG 路径敏感；P35d 新 FP (a)(b)(c) 字段路径线性/重初始化→R25+；容器 API FN/R21 4 FP/`return t.0`/`return w`→R25+；IR-83 保持 OPEN、不新开 IR**；**R25 WIP（不写 R25 结果）；P35=R21–R30（R21/R22/R23 clean；R24 完成；P35e/verify R24 待）；R26–R40 待**；**Gitee 私有镜像 `CopperCoin/man-lang`（显示名 `Man语言`；SHA-1 转换；`33ee2db7`；2765 commits；仅 main；无 tag/无 Release；origin GitHub 不变；PAT 请撤销；D291）**；**docs task-105 完成/task-108**；**B8 归档 29/40**；repair 待命；C+4 冻结/C+5=A；GAP-35 OPEN；无发布/P0 不 waiver/L2；Gate-L NOT PASSED；1.0 未完成。**
+> **当前阶段（2026-12-27 10:2x）**：**工作中（D292；goal active/armed；B9 R1–R40；Gitee 私有镜像已建）**；**B9 24/40（R1–R24 收口；R24 clean：门 871.4s/1886；CI `52039860571` success 4/4；borrow 154；P35d `7e682e8f`；verify R24 `3135f624` 58/58；R25 WIP）**；**IR-83 [P0] OPEN（v56 不变：83/OPEN 8；P0 4：IR-01/02/03/83；P2 4；closed 67；P0 45/41）——R24 clean；容器 API FN（`vec_push(vv,w2); w2` 源再用 E0382）+ 字段路径线性/复杂路径 + R21 4 FP + `return t.0`/`return w`→R25+；IR-83 保持 OPEN、不新开 IR**；**R25 WIP（不写 R25 结果）；P35=R21–R30（R21/R22/R23/R24 clean；P35e/verify R25 待）；R26–R40 待**；**Gitee 私有镜像 `CopperCoin/man-lang`（显示名 `Man语言`；SHA-1 转换；HEAD `33ee2db7`；2765 commits；快照 `7e682e8f`；仅 main；无 tag/无 Release；origin GitHub 不变；PAT 请撤销；D291）**；**docs task-105 完成/task-108**；**B8 归档 29/40**；repair 待命；C+4 冻结/C+5=A；GAP-35 OPEN；无发布/P0 不 waiver/L2；Gate-L NOT PASSED；1.0 未完成。**
 > **决策全文在 `设计文档/19`；历史/长报告在 19/台账/`docs/l9.5`/git；旧版归档 `Man大文件\token-slim-2026-12-25\`。本文件只留规则/当前阶段。**
 
 
@@ -27,6 +27,7 @@
 - **D196**：按用户「按你推荐来」：**Ethernet/WiFi/蓝牙列入 1.0 Must（有限 HCL；Ethernet 先、WiFi/蓝牙后；芯片清单 Lead 提案，用户 2026-12-25「先这样」按提案先行）**；**2D Canvas/软件基线必做、GPU U4 可选、60fps 不承诺所有硬件**；BOMB 新增 BOMB-DRV5/BOMB-UI8、SYS2 网络；设计章 Pure 26/27 v0.1（`7ceef88`/`576576b`；未实现/未冻结；评审/冻结待安排）；其他 AI 已由 D197 恢复；不新增 Gate；不宣称已实现。
 - **D195**：设计先行——驱动/连接与渲染/动画/视效**先设计冻结契约/接口/验收，再实现**；清单 `docs/l9.5/pure-design-freeze-drivers-render-2026-12-25.md`；不实现/不宣称已支持；**1.0/BOMB 范围已由 D196 确认**；其他 AI 已由 D197 恢复；设计 26/27 评审/冻结待安排。
 - **D194**：Pure 日常可用驱动要求——网络/以太网、WiFi、蓝牙必须适配；**D196 已按用户批准纳入 1.0/BOMB（BOMB-DRV5；有限 HCL；Ethernet 先）**；需补驱动路线/芯片支持列表/固件/栈/真机验收；不宣称已支持；驱动库 post-Gate-E；Pure 慢速。
+- **D292**：R24 verify `3135f624` + **R24 clean 由 Lead 记**（门 871.4s/1886；CI `52039860571` 4/4；borrow 154；P35d `7e682e8f`；58/58；Rust 29=11+18；C 5 + CFG 6）；容器 API FN→R25+；IR-83 保持 OPEN；v56 不变；R25 WIP；不预判 v57。
 - **D291**：Gitee 私有镜像 `CopperCoin/man-lang`（显示名 `Man语言`；SHA-1 转换；`33ee2db7`；2765 commits；仅 main；无 tag/无 Release；origin GitHub 不变；PAT 已用于建仓、请撤销；后续需重跑转换；D291）。
 - **D290**：B9-R24 收口 24/40（`7948b14d`/回填 `425bf856`；门 871.4s/1886 PASS；CI `52039860571` success 4/4；borrow 154；测试 1886；R24 未 clean）；P35d 新 FP (a)(b)(c)→R25+；IR-83 保持 OPEN、不新开 IR；v56 不变；R25 WIP；不预判 v57。
 - **D289**：R23 verify `18a2c67c` + **R23 clean 由 Lead 记**；容器 API FN（`vec_push(vv,w2); w2` 源再用 E0382）→R25+；P35c 更正核实；R24 修 `7948b14d`（C + CFG 路径敏感；测试 1886/borrow 154；R24 未 clean）；IR-83 保持 OPEN、不新开 IR；v56 不变；不预判 v57。

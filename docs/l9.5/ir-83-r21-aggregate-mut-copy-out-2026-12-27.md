@@ -67,3 +67,9 @@
 - **R24 已修**：C 元素目标←字段来源（同局部源再用）0→1（`sa.arr[0]=sa.w; …; sa.w…`；E0382）；目标/兄弟字段使用保持允；CFG 路径敏感收窄：双分支/join/`loop`/分支互斥（含 call）/`if c { return 1 } else { w2=… } w2…` 等 R23 拒→R24 允；`while`/`loop`/分支移出后 join 使用等仍拒（Rust E0382 一致）；无新 FN。
 - **P35d 新 FP（同族；R24 拒/Rust 允；→R25+）**：字段路径按块序线性/重初始化未清字段——(a) `if c { sa.arr[0]=sa.w } else { sa.w.inner.r.bump(1) }`；(b) `if c { sa.arr[0]=sa.w } else { sa.arr[0]=sa.w }`（两分支各移一次、无再用）；(c) `sa.arr[0]=sa.w; sa.w=W2(…); sa.w.inner.r.bump(1)`（重写已移动字段本身后使用；写入允许但后续使用仍拒）。
 - **处置（D290）**：均为 IR-83 同族 → **IR-83 保持 OPEN [P0]；不新开 IR；不关闭**；R25+ 覆盖字段路径线性/重初始化 FP (a)(b)(c) + 容器 API FN + R21 4 FP + `return t.0`/`return w`；v56 不变；不预判 v57。
+
+## verify R24（`3135f624`；D292）：R24 clean 由 Lead 记；C 收口 5 + CFG 6 确认；容器 API FN 仍残留
+
+- **verify R24**：`3135f624`——R24 `7948b14d`/回填 `425bf856`；门 871.4s/1886 PASS；CI `52039860571` success 4/4；borrow 154/154；R-12 11/11；`real_bench` 定向复跑 1 passed；29 探针×R23/R24=**58/58**；Rust **29=11 拒+18 允**；C 收口 5（`sa.arr[0]=sa.w` 后源再用、`o.w=sa.w` 后源再用；跨局部源再用对齐拒）；CFG FP 收窄 6（分支互斥/双分支重初始化/join/`loop`/call 分支/双分支移出）；保持拒 6、合法保持 9；R23 28 探针 5 diff 预期、R22 29 探针 1 diff 预期；R21 21/R20 19/R19 12/R18 13/R17 13/R16 13/R15 22/R14 24/R13 22/R12 20/R11 19/R10..R1、B8 171、B7 55/54/66 全 0 diff。
+- **残留/FP→R25+**：**容器 API FN** `vec_push(vv,w2); w2` 再用（R24 仍允；Rust E0382；合法 `vec_push`+读 `vv[0]` 允）；字段路径线性/复杂路径；R21 FP 保持；`return t.0`/`return w` 结构性 FP；**IR-83 不关闭、不新开 IR**。
+- **R24 clean（Lead D292）**：门/CI/回填/P35d `7e682e8f`/verify R24 `3135f624` 齐；**B9 24/40**；R25 WIP；v56 不变；不预判 v57。
