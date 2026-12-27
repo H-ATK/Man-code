@@ -1234,3 +1234,5 @@
 - 报告：`independent-review-task-160-b13r9-r20-task154-glibc-elf-2026-12-27.md`；O1–O11；不代签/不关闭/不发布/P0 不 waiver/L2；不预判 v57。
 ### task-164（D400–D404）：B13 R21–R27 收尾审计——**R21–R27 一致、独立 R27 42 探针复测吻合、0 过度声明；无新 FN/P0；新矩阵无行（129）；R23–R27 CI in_progress、verify 待 task-163；R20 自审非 verify；B13 0 clean；收尾风险 O1–O8（verify/clean 缺口、13 轮+GL-11j/GAP-07/GL-04c M1 task-147 排期、残余 GAP/FP/FN-DIFF 未关、evidence 滞后、D398 待用户）；R9 att1 P-18 候选/att2 success；B13 27/40 范围（交付 28/40，R28 不写）；GL-07 1/3；GL-05/06 0/2；Gate-L NOT_PASSED；IR-83 OPEN；v56；无付费**
 - 报告：`independent-review-task-164-b13r21-r27-tail-risk-2026-12-27.md`；不代签/不关闭/不发布/P0 不 waiver/L2；不预判 v57。
+### task-165（D407）：B13 40/40 终稿最终只读审计——**终稿/计数/矩阵/探针一致、独立 R28–R36 54/54（+R21–R27 42/42=84/84）吻合、0 过度声明；无新 FN/P0；B13 clean 0/40 保留；R37–R40 自审非 verify；R28–R33 success、R34/R36 in_progress、R35 att1 QEMU404 infra 保留/att2 in_progress（task-166）、R9 att1 P-18 候选；task-163 final `a42244a1` verify 54/54（84/84）；D407 终稿门一次不追溯 clean；AGENTS/HANDOFF/manifest 已裁；B14 不自动；R41+ 不写；GL-07 1/3；GL-05/06 0/2；Gate-L NOT_PASSED；IR-83 OPEN；v56；无付费**
+- 报告：`independent-review-task-165-b13-final-audit-2026-12-28.md`；O1–O8；不代签/不关闭/不发布/P0 不 waiver/L2；不预判 v57。
