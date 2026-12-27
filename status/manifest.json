@@ -1,8 +1,8 @@
 {
-  "stage": "**B13 6/40（新批；B12 停 1/40、B11 停 6/40、B10 停 28/40 保留）**：R1 批15；R2 批16；R3 GL-04c 评估；R4 批17；**R5 GAP-03 A65（if/while 条件 Never）；R6 GAP-03 A66（元组元素 Never；A66=FIXED；矩阵 127 行/FIXED 25；miscompile 30/30）**；borrow 179；测试 1937；B9 40/40、clean 36/40（D355）；IR-83 OPEN；GL-04c 🟡（task-146 draft；task-147 待排期）；GL-07 CLOSED；D363/D365/D366/D367 单次推送/doc-only skip/无付费；全量门待锁窗口；CI R28/B11-R1..R6/B12-R1/B13-R1/R2/R4 4/4，B13-R5 in_progress；Gate-L NOT_PASSED；不发布/P0 不 waiver/L2；1.0 未完成；不预判 v57。",
-  "updated_at": "2026-12-28T03:30:00+08:00",
+  "stage": "**B13 7/40（新批；B12 停 1/40、B11 停 6/40、B10 停 28/40 保留）**：R1 批15；R2 批16；R3 GL-04c 评估；R4 批17；R5 A65；R6 A66（A66=FIXED；矩阵 127 行/FIXED 25；miscompile 30/30）；**R7 记录对齐（evidence-counts→fa01b611；CI 回填；D391/task-149；DAP；docs-only [skip ci]）**；borrow 179；测试 1937；B9 40/40、clean 36/40（D355）；IR-83 OPEN；GL-04c 🟡（M1 spec v2 `eefb0cbb`；task-147 待排期）；GL-07 CLOSED；D363/D365/D366/D367 单次推送/doc-only skip/无付费；全量门待锁窗口；CI R28/B11-R1..R6/B12-R1/B13-R1/R2/R4 4/4，B13-R5/R6 in_progress；Gate-L NOT_PASSED；不发布/P0 不 waiver/L2；1.0 未完成；不预判 v57。",
+  "updated_at": "2026-12-27T22:21:45+08:00",
   "tests": 1937,
-  "commit": "B13-R6（本轮单 commit；见 git log）",
+  "commit": "B13-R7（本轮 docs-only [skip ci]；见 git log）",
   "release_status": "NO_RELEASED_VERSION；Gate-L NOT_PASSED；1.0 未完成；发布仅用户决定",
   "release_policy": {
     "decision": "D121–D125",
@@ -71,7 +71,7 @@
     "status": "frozen"
   },
   "tasks": {
-    "mainline": "B13 R1–R40（6/40；R1 批15；R2 批16；R3 GL-04c 评估；R4 批17；R5 A65；R6 A66）；B12 停 1/40、B11 停 6/40、B10 停 28/40 保留；矩阵 127 行/FIXED 25；后续 GAP-03 Never 边界余项/GL-11j/GL-04a 收尾 → GAP-07/GL-04d → GL-04c M1（task-147 待排期）；全量门锁窗口",
+    "mainline": "B13 R1–R40（7/40；R1 批15；R2 批16；R3 GL-04c 评估；R4 批17；R5 A65；R6 A66；R7 记录对齐）；B12 停 1/40、B11 停 6/40、B10 停 28/40 保留；矩阵 127 行/FIXED 25；后续 GAP-03 Never 边界/GL-11j/GL-04a 收尾 → GAP-07/GL-04d → GL-04c M1；全量门锁窗口",
     "gate_l": "task-114/115 已交；task-127/130 verify 待；task-133 A57 PASS；GL-07 CLOSED（F1 限定）；B10/B11 复核待",
     "docs": "task-113/116/117/126/128/135–139 已验收；B5 教程 v0.3.3；R-03 修待 verify",
     "done": "task-99/100/105–113/115–117/126/128/133/135–140 completed",
@@ -82,7 +82,7 @@
     "dap_triage": "task-148 in_progress (verify): 241cd7dd run 52107148295 Windows 3 DAP tests failed; triage + free public rerun once; keep failure; not clean",
     "batch_verify": "task-149 in_progress (verify): A59-A66/B10 R25-R28/B11 R1-R6/B12 R1/B13 R1-R6; includes A66/B13 R6; no full gate -> no clean; non-B9",
     "independent_continue": "task-150 COMPLETED/accepted: c7bdeca7 (B13 R3-R5/task-146/D390/D391/R7 audit; R4 CI 4/4, R5 in_progress; O1-O10; M1 conditionally ready; no overclaim; no paid)",
-    "records_align": "task-151 pending (mainline/Lead): evidence-counts commit/generated_at align + CI backfill + A61-A65/D391 + DAP note; no clean",
+    "records_align": "task-151 PARTIAL done by B13-R7 (mainline): evidence-counts→HEAD fa01b611; CI backfill; A61–A65 D391 accept (JSON); DAP note; docs-only [skip ci]; remaining: MD per-row sync / final regen (Lead)",
     "gl04c_spec_v2": "task-152 COMPLETED/accepted: eefb0cbb (4 files=3 docs+probes README; GL-04c M1 spec v2; O1-O10; 3 spikes; M1 non-contention only; R7 docs; no implementation; [skip ci])",
     "verify_night_gl0110": "task-143 in_progress (first batch d5a515da accepted: Fedora43 62 PASS/0 FAIL/3 NOTE; rpm native 15/15; D180 19/19; residuals deb/air-gap/Fedora-only; EFI feasibility; GL-09/10/11d matrix); continues task-148/149"
   },
@@ -408,7 +408,6 @@
   },
   "a59": "FIXED B10-R25 0813ca2e (never-call store void; GAP-25/GL-11j P1 codegen; Lead D382/task-140; --emit-ir 4 O no store void)",
   "a60": "GAP-03 Never coercion gap (E-MIR-MISMATCH; valid program rejected; non-P0/IR/non-silent); Lead D387; FIXED B10-R27 50490f00; no safety claim; verify pending",
-  "d387": "B10 27/40: R25 A59 fix; R26 A60 finding; R27 A60 fix; A60 Lead GAP-03 non-P0/IR; borrow 179/test 1924/matrix 121; R28+ GAP-03; R25-R27 CI/verify pending; no B10 clean; GL-07 closed 1/3; Gate-L NOT_PASSED; no paid; IR-83 OPEN; no release",
   "b11": {
     "rounds_done": 6,
     "rounds_committed": 6,
@@ -424,13 +423,13 @@
     "state": "B12 停 1/40（保留；非 B9）"
   },
   "b13": {
-    "rounds_done": 6,
-    "rounds_committed": 6,
+    "rounds_done": 7,
+    "rounds_committed": 7,
     "rounds_total": 40,
-    "current_round": 6,
-    "state": "B13 6/40; R6 A66 tuple element Never -> expected type (FIXED; matrix 127/FIXED 25; miscompile 30/30; tests 1937; R-12 D3A04DE817B44695); R7+ GAP-03 Never boundaries/GL-11j/GL-04a tail -> GAP-07/GL-04d -> GL-04c M1; non-B9; no clean",
+    "current_round": 7,
+    "state": "B13 7/40（R7 记录对齐 docs-only；非 B9）",
     "goal_id": "goal-822e53f0-6505-4d69-8b26-fbc6a62b790b",
-    "ci_backfill": "B13-R4 4/4；B13-R5 009ee1ce in_progress；详见台账"
+    "ci_backfill": "B13-R4 11062e0f 4/4；B13-R5 009ee1ce、B13-R6 aea72f2a in_progress；详见台账"
   },
   "overnight": {
     "mode": "user sleep acceleration window (2026-12-27 21:53 → wake)",
@@ -444,7 +443,6 @@
     "rules": "no pause; no waiting user; no paid (D367); no release; P0 no waiver; user-only items parked (Windows clean VM/UAC, physical UEFI/hardware, external audit, release, Gitee paid); wake-up summary prepared",
     "no_paid": true
   },
-  "d388": "User sleeping; overnight acceleration; Lead new goal 0871ea8f active/armed; B13 2/40 continues; tasks 143 verify, 144 docs, 145 independent running in parallel; no pause/no waiting; no paid; GL-07 closed 1/3; GL-05/06 0/2; Gate-L NOT_PASSED; wake summary",
   "gl04c": "NOT closed; Lead D390 approved M1 design Q1-Q9; D392: M1 conditionally approved; v2 spec task-152 required; 3 spikes; M1 non-contention scope only (cannot verify mutual exclusion/HB); T must Shared R16 whitelist; guard no calls/alloc/nesting; SL-6 static mandatory; once_is_done/spin_try_lock -> M2; R7 docs; no closure/new IR/P0/safety claim; implementation task-147 blocked_by task-152; after B13 current sequence",
   "d389": "task-144 d18dabfc accepted (GL-05/06 prep; GL-06 D1-D4 preconditions; B13 trajectory; COMMON-01 prep); B13 3/40 R3 GL-04c assessment; Lead D389: GL-04c not closed, no direct core implementation; task-146 docs minimal SpinLock/Once design; tasks 143/145 running; no paid; GL-07 closed 1/3; Gate-L NOT_PASSED; no release",
   "d390": "task-146 fad8b2ea accepted (GL-04c M1 design draft); Lead Q1-Q9: approve Copy-only SpinLock<T>/Once<T>, SL-6 static reentrancy prohibition, no guard refs, ISR forbids spin_lock/call_once only once_get, blocking-effect, static const init, no preempt B13 current plan, M1 task-147 after GAP-07/GL-04d; no closure/new IR/P0/safety claim; B13 4/40; no paid; tasks 143/145 running",
@@ -458,5 +456,6 @@
   "d393": "task-152 eefb0cbb accepted (GL-04c M1 spec v2; O1-O10; 3 spikes; M1 non-contention; R7 docs); task-147 unblocked but sequenced after B13 current; GL-04c not closed; B13 5/40 R6 gate running; task-143/148/149 running; no paid; no clean; no release",
   "a66": "GAP-03 tuple element Never -> expected type (B13 R6); Lead D394; non-new IR/P0; FIXED; verify pending; no safety claim",
   "efi_feasibility": "app-level UEFI boot already exists (tier2_uefi_boots_in_ovmf/tier2_uefi_pe_link); missing kernel loader stub; thin EFI loader S0-S3 candidate; risks 0x200000/identity map/ExitBootServices; not implemented; task-122 pending; physical UEFI ENV/user; no Gate/UEFI completion claim",
-  "d394": "task-143 first batch d5a515da accepted (Fedora43 62/0/3; rpm native; D180; deb/air-gap gaps; EFI feasibility; GL-09/10/11d matrix); A66 Lead D394 GAP-03 tuple Never non-IR/P0; B13 6/40; tasks 148/149/151; no clean; no paid; no release"
+  "d394": "task-143 first batch d5a515da accepted (Fedora43 62/0/3; rpm native; D180; deb/air-gap gaps; EFI feasibility; GL-09/10/11d matrix); A66 Lead D394 GAP-03 tuple Never non-IR/P0; B13 6/40; tasks 148/149/151; no clean; no paid; no release",
+  "evidence_counts": "commit fa01b611…（B13-R7 重生成；generated_at 22:21:16；totals 1941/6/1935/1937；声明 31 处 OK）"
 }
