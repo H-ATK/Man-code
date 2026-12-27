@@ -1,6 +1,6 @@
 {
   "stage": "**B10 11/40（R1–R4、R8、R11 FIXED；R6 A53；R9 A15、R10 B7 矩阵更正 CLOSED；R5/R7 GAP-25 探针；borrow 176；测试 1911；非 B9）**；**B9 40/40 收口；clean 36/40；P36a/P36c clean、P36b/P36 不 clean（D355）**；**IR-83 [P0] OPEN（v56：83/OPEN 8；P0 4；P2 4；closed 67；P0 45/41）**；**用户选 C → Gate-L 其他关键块**；**D363/D365：单次推送；D367：可能计费先报用户**；**D366：net $0.00、不欠 $300、public 免费**；**D364：R12+ GAP-03 → GAP-07/GL-04d → GL-04c → GL-11j**；**Gate-L NOT_PASSED；1.0 未完成**；无发布/P0 不 waiver/L2；不预判 v57。",
-  "updated_at": "2026-12-27T18:51:49+08:00",
+  "updated_at": "2026-12-27T23:30:00+08:00",
   "tests": 1911,
   "commit": "B10-R11（本轮单 commit；见 git log）",
   "release_status": "NO_RELEASED_VERSION；Gate-L NOT_PASSED；1.0 未完成；发布仅用户决定",
@@ -76,7 +76,10 @@
     "gate_l": "task-114/115 已交；B10-R2–R11 复核待；task-118/119 进行中/待",
     "docs": "task-113/116/117 已验收；B2 手册 14–17；B3/B4 批准；B5 HTML 未授权",
     "pending": "clean VM 需用户；UEFI 范围待用户；GAP-35 OPEN",
-    "done": "task-99/100/105–113/115–117 completed"
+    "done": "task-99/100/105–113/115–117 completed",
+    "docs_b5": "task-126 in_progress (docs): B5 HTML rebuild + tutorial v0.3.3 B9 R21-R40 chapter; archive old v0.3.2; size/SHA/27 MATCH; no release; no paid; [skip ci]; GL-05 not closed",
+    "contract_bi_ci": "task-124: commit b8fed8d6 (contract-bi -CheckOnly into check.ps1/ci.yml); verify report pending; public free/$0",
+    "r03_help": "task-125 pending (B10/Gate-L GL-07 core): termcheck --help usage; no waiver"
   },
   "b7": {
     "rounds_done": 29,
@@ -447,7 +450,8 @@
     "state": "B10 11/40；R11 收口（A17 修复；非 B9）",
     "ci_backfill": "R1/R3–R7 4/4；R2 hash-fix flake；R8/R9 in_progress；R10/R11 待",
     "r9": "R9 A15 matrix correction (FnMut write env field currently allowed -> CLOSED; A55 residual conservative); borrow 174/test 1909/matrix 116; R10 build running",
-    "r10": "R10 dc23818a GAP-03 matrix correction: B7 vec_extend(vv,&[i64]) allowed -> CLOSED; borrow 175/test 1910/matrix 116; non-B9; no R11+ result"
+    "r10": "R10 dc23818a GAP-03 matrix correction: B7 vec_extend(vv,&[i64]) allowed -> CLOSED; borrow 175/test 1910/matrix 116; non-B9; no R11+ result",
+    "r11": "R11 86e9e314 A17 FIXED (closure via shared ref; borrow 176/test 1911/matrix 117); R12+ GAP-03 etc; non-B9"
   },
   "ci_status": "D321 账单阻塞（R32–R40 未 clean）→ D352 用户选 B 临时公开 → D353 保持 public；D354：R32/R36/R40 均 4/4 success；D355 clean 36/40（P36a/P36c clean、P36b/P36 不 clean）；B10-R1 run 52088269927 4/4 success；B10-R2 runs 52090083299/52090107261 排队/进行中",
   "p36": {
@@ -501,5 +505,6 @@
   "d296_310_summary": "D296–D310 历史：dsh-usage releases；H-ATK 仓库私有化；Gitee 镜像；命名 ManTerm/ManShell；文件关联；状态瘦身；详见 19/git",
   "d368": "docs task-119 e8d4dd6f accepted (B3 GL-06 D0 refresh PASS: 18 modules/91 tests/5,355 lines; 41.94s; [skip ci]; GL-06 not complete); B2/B3/B4 all accepted; task-123 B6 readiness matrix assigned docs; B5 HTML not authorized; B10 9/40 (R9 A15 correction; R10 build; non-B9); cost preapproval rule; IR-83 OPEN; no release/P0 waiver/L2",
   "d369": "docs task-123 de8c5a45 accepted (B6 matrix; GL-05/06/07 0/3 signable; not closed); Lead decisions: R-03 fix task-125 (core writer; no waiver); contract-bi CI task-124 verify (public free/$0); BI single-source R-04 documented gap; B5/tutorial unfreeze user; clean VM/UEFI user; Gate list old text historical; IR-83 OPEN; B10 9/40 non-B9; no release/P0 waiver/L2",
-  "d370": "B6 de8c5a45 accepted (D369); B10 10/40 (R10 dc23818a B7 matrix correction; non-B9); task-124 contract-bi CI verify; task-125 R-03 fix pending core; B5/tutorial user; no paid actions; cost preapproval; IR-83 OPEN; no release/P0 waiver/L2"
+  "d370": "B6 de8c5a45 accepted (D369); B10 10/40 (R10 dc23818a B7 matrix correction; non-B9); task-124 contract-bi CI verify; task-125 R-03 fix pending core; B5/tutorial user; no paid actions; cost preapproval; IR-83 OPEN; no release/P0 waiver/L2",
+  "d371": "User authorized B5 + tutorial unfreeze (you decide, start if no conflict); Lead: tutorial v0.3.3 + B9 R21-R40 chapter + B10 non-B9 note; HTML rebuild/archive/27 MATCH; task-126 docs; no release/GL-05 closure; B10 11/40 (R11 A17 FIXED; non-B9); task-124 b8fed8d6 contract-bi CI pending; task-125 R-03 pending; no paid/local; [skip ci]; IR-83 OPEN"
 }
