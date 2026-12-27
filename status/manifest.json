@@ -1,8 +1,8 @@
 {
-  "stage": "**工作中（D337；goal active/armed；B9 R1–R40；P36a=R31–R32；P36b=R33–R36；P36c=R37–R40）**；**B9 37/40（R21–R30 clean；R31 clean（D322；verify `50571964`）；R32 收口（CI 阻塞未 clean）；R33 矩阵；R34 A26；R35 A29；R36 波末门 758s PASS/CI 阻塞/FN-2 登记（不 clean）；R37 收口 `1fa3347d`（FN-2 修复；`check_closure_consumption`）；borrow 166；P36b 不 clean（CI+verify 补全）；P36c=R37–R40（R38–R39 矩阵/verify；R40 final）；最后 3 轮；CI 仍受 D321 账单阻塞）**；**IR-83 [P0] OPEN（v56：83/OPEN 8；P0 4：IR-01/02/03/83；P2 4；closed 67；P0 45/41）**；**FN=2 族 R37 全部修复（待 verify；FN-OPEN 0）**；**Gate-L NOT_PASSED；Gate-E 被 L 阻塞；Gate-S 被 E 阻塞；1.0 未完成**；**CI 仍受 D321 账单阻塞**；无发布/P0 不 waiver/L2。",
-  "updated_at": "2026-12-27T17:15:00+08:00",
-  "tests": 1898,
-  "commit": "1fa3347d",
+  "stage": "**工作中（D342；goal active/armed；B9 R1–R40；P36a=R31–R32；P36b=R33–R36；P36c=R37–R40）**；**B9 38/40（R21–R30 clean；R31 clean（D322；verify `50571964`）；R32 收口（CI 阻塞未 clean）；R33 矩阵；R34 A26；R35 A29；R36 波末门 758s PASS/CI 阻塞/FN-2 登记（不 clean）；R37 FN-2 修复（verify `014574e8` 28/28）；R38 FN-2 嵌套修复（`closure_body_uses_caps`+不动点）；borrow 167；P36b 不 clean（CI+verify 补全）；P36c=R37–R40（R39 收尾；R40 final）；最后 2 轮；CI 仍受 D321 账单阻塞）**；**IR-83 [P0] OPEN（v56：83/OPEN 8；P0 4：IR-01/02/03/83；P2 4；closed 67；P0 45/41）**；**FN=2 族（含嵌套）R38 全部修复（待 verify；FN-OPEN 0）**；**A40 族保守 FP 冻结（D340）**；**Gate-L NOT_PASSED；Gate-E 被 L 阻塞；Gate-S 被 E 阻塞；1.0 未完成**；无发布/P0 不 waiver/L2。",
+  "updated_at": "2026-12-27T17:30:00+08:00",
+  "tests": 1899,
+  "commit": "TBD",
   "release_status": "NO_RELEASED_VERSION；Gate-L NOT_PASSED；1.0 未完成；发布仅用户决定",
   "release_policy": {
     "decision": "D121–D125",
@@ -49,7 +49,7 @@
       "closed": 41,
       "open": 4
     },
-    "ir83": "OPEN [P0]：&mut 聚合+闭包 env 别名族；R21–R37 收口；D325 族 A26/A29；FN-2 R37 修复（A34/A35/A39）；FP 冻结→R41+；C23/C23b/A32 保守差异接受；A40 if/else FP；不新开 IR、不关闭",
+    "ir83": "OPEN [P0]：&mut 聚合+闭包 env 别名族；R21–R38 收口；D325 族 A26/A29；FN-2 A34/A35/A39 R37；FN-2 嵌套 A43 R38；FP 冻结→R41+；C23/C23b/A32 保守差异接受；A40 族 FP；不新开 IR、不关闭",
     "note": "v56（D342）：83 findings；P0 4；closed 67；P0 45/41；IR-83 OPEN；FN 族 A26 R34/A29 R35/FN-2 R37 均已修；FN-OPEN 0（待 R40/P36 终稿 verify）；A40 保守 FP 冻结；R37 未 clean；R38 WIP；P36b 不 clean；CI 账单；不预判 v57"
   },
   "c4": {
@@ -99,11 +99,11 @@
     "state": "ARCHIVED 29/40（R30–R40 未跑）；P32 R22–R29 归档；D234"
   },
   "b9": {
-    "rounds_done": 37,
-    "rounds_committed": 37,
+    "rounds_done": 38,
+    "rounds_committed": 38,
     "rounds_total": 40,
-    "current_round": 38,
-    "state": "B9 37/40 收口、31/40 clean（R1–R31 clean；R32–R37 未 clean）；R37 FN-2 修复（待 verify）；R38–R39 矩阵/verify；R40 final；P36b 不 clean；P36a 阻塞；CI 账单；IR-83 OPEN v56",
+    "current_round": 39,
+    "state": "B9 38/40（R31 clean；R32–R38 收口未 clean；R37 FN-2 修复（verify 014574e8）；R38 FN-2 嵌套修复；P36b 不 clean；P36c=R37–R40；borrow 167；测试 1899；IR-83 OPEN）",
     "p33": "10/10 archived",
     "p34": "10/10 closed；终稿 c2c632e2；verify R11–R20 10/10（354 checks）",
     "p35": "P35=B9 R21–R30 完成/clean 10/10（终稿 e5dcab73 验收 D317；verify 10/10）",
@@ -117,11 +117,11 @@
       "pending": [
         "R32/P36a (CI)",
         "P36b clean (CI+verify)",
-        "R37 FN-2 verify",
-        "R38–R39",
+        "R38 FN-2 nested verify",
+        "R39",
         "R40 final"
       ],
-      "verify": "R31 50571964; R34 done; R35/R36 40/40 (D337); R37 pending"
+      "verify": "R31 50571964; R34 done; R35/R36 40/40; R37 014574e8 (28/28); R38 pending"
     },
     "fn_d325": "D325 族：A26 R34；A29 R35；FN-2 R37（A34/A35/A39）；A40 if/else FP；C23/C23b/A32 FN-DIFF",
     "c23": "C23/C23b：循环内字段重借用；Rust E0499 保守/Man 允/运行时安全/非 P0；D329/D330 接受文档化不修",
@@ -148,8 +148,18 @@
       "tests": 1898,
       "matrix": "R37 103 rows; FN=2 families fixed R34/R37 pending verify"
     },
-    "fn2": "D332/D333 FN-2 → R37 修；N1/N2/N6/N8/N9/N12/N14/L1–L4 拒；只读/共享/单次 move 允；A40 if/else FP；FN=2 族 R37 全部修复；FN-OPEN 0",
-    "r38": "WIP (check.rs + borrow_soundness); R38–R39 matrix/verify; R40 final"
+    "fn2": "FN=2 族（含嵌套）R37/R38 全部修复：A26 R34；A29 R35；A34/A35/A39 R37；A43 R38（嵌套）；FN-OPEN 0（待 verify）；A40 族保守 FP 冻结（D340）；R37 FN=0 更正为 R38 修复后 FN=0",
+    "r38": {
+      "commit": "TBD",
+      "report": "b9-r38-nested-fn2-closure-2026-12-27.md",
+      "matrix": "p36-rust-diff-matrix (105 rows)",
+      "probes": "r38/ (K1-K13)",
+      "fix": "closure_body_uses_caps + fixed point consuming propagation",
+      "status": "FN-2 nested fixed R38 (A43); FN-OPEN 0 (verify pending); R37 FN=0 corrected; R38 not clean (CI)",
+      "tests": 1899,
+      "borrow": 167,
+      "backfill": "TBD"
+    }
   },
   "goal": {
     "id": "goal-84f6ab9d-6827-4038-bbb1-7589d818721e",
@@ -518,10 +528,10 @@
     "fn": "FN=2 fixed; no new P0/IR; FN-DIFF accepted; IR-83 OPEN"
   },
   "editor_file_associations": {
-    "decision": "D341",
+    "decision": "D341+D343",
     "requirement": "installer registers .man/.mas etc.; custom file icons; double-click opens file in editor",
     "existing_design": "editor 16 §3.3.3 (.man ManIDE.Source/MIME; .mans ManIDE.Library/MIME; mans.toml optional no .toml hijack; per-user; uninstall restore; SHChangeNotify); 07 §3.8.3 icons; 02 installer registration; not implemented",
-    "mas": "NOT in design checklist; existing source formats .man/.mans; assembly output .s; pending user: typo for .mans or new Man assembly format",
+    "mas": "D343: .mas is typo for .mans; no .mas format/association; first associations .man + .mans",
     "formats": {
       "implemented": [
         ".man",
@@ -554,7 +564,9 @@
       ".mas clarification (typo .mans vs new assembly format)",
       "association scope/icons/double-click defaults"
     ],
-    "doc": "docs/l9.5/editor-file-associations-formats-2026-12-27.md"
+    "doc": "docs/l9.5/editor-file-associations-formats-2026-12-27.md",
+    "icons": "D343: ALL associated file types use ONE unified editor icon (provisional/placeholder; final icon pending user); installer DefaultIcon/Linux Icon=; old per-type icons not used for file icons; project tree default unified",
+    "first_scope": ".man + .mans; toml optional no steal; .manpkg/.gm/.pck/.mantheme after implemented; ISO/firmware/executables not editor text associations"
   },
   "d341": "Editor file associations/icons/double-click requirement; design inventory: implemented .man/.mans/mans.toml/mans.lock; planned .manpkg/.pck/.gm/project.toml/.mantheme/.manide/run.json/ISO/firmware; .mas NOT in design; existing .man/.mans associations+icons+installer rules in editor 16/07; pending .mas typo/new format and scope; design only",
   "verify_r37": {
@@ -564,5 +576,6 @@
     "r37": "not clean (P36c wave/CI; R40)",
     "r38": "WIP (check.rs + borrow_soundness)"
   },
-  "d342": "Verify R37 014574e8: FN-2 closed (28/28; 6 R35 allow->R37 reject; alias closed; legal 6/6; reject 2/2); A40 confirmed FP; zero regression 2096; borrow 166; FN-OPEN 0 pending R40/P36 final verify; R37 not clean; R38 WIP; R39; R40 final; P36b not clean; CI billing; IR-83 OPEN; v56"
+  "d342": "Verify R37 014574e8: FN-2 closed (28/28; 6 R35 allow->R37 reject; alias closed; legal 6/6; reject 2/2); A40 confirmed FP; zero regression 2096; borrow 166; FN-OPEN 0 pending R40/P36 final verify; R37 not clean; R38 WIP; R39; R40 final; P36b not clean; CI billing; IR-83 OPEN; v56",
+  "d343": "D343: .mas is typo for .mans (no .mas); first associations .man + .mans; scope agreed; ALL associated file icons unified to editor icon (provisional; final icon pending user); old per-type icons not for file icons; double-click open editor; design only"
 }
