@@ -1,0 +1,44 @@
+{
+  "schema": "man-verify-task-143-fedora-clean-vm/v1",
+  "at": "2026-12-27T22:20:00+08:00",
+  "task": "task-143 (night window; verify-release; D388/D390): GL-01/GL-10 Linux second-distro clean VM (Fedora 43; Ubuntu task-120 was first) + native rpm install/remove + D180 tar upgrade/rollback + residual; deb built; deb-on-Debian clean VM ENV/USER gap; air-gap attempt/limits; no paid; no Gate/L1.0 claim; no clean claim",
+  "artifacts": {
+    "build_commit": "a000dd5fc51a317e8eb0d73b440251efc82bde2a169650b65bf7267e8e1e0117",
+    "build_tree_note": "extracted at a000dd5f (D388; crates = B13-R2 8653e167); git diff a000dd5f..HEAD -- crates/ ':!crates/lanc/tests' = empty at verify (later B13 commits test/docs-only) -> code equal current tree; B13 non-B9",
+    "musl_lanc_sha256": "635beb7c2184a5a44a2f87826da23a8f9bb050db6fd5446b3caacf1897d6f29d",
+    "tar": {"name": "man-lang-0.1.0-linux-x86_64-full.tar.gz", "sha256": "f22a7617f75a10d2e0be1d4ced0235822f289eee63c73470be7ccb5e7d6bc988", "bytes": 174441514},
+    "deb": {"name": "man-lang_0.1.0_amd64.deb", "sha256": "ab9a7eb30ab520728f1eebc984cab840b38c65cefa2e57c24dd5be29c06f07bb", "bytes": 165225000, "note": "built via make-deb.py --full-tree <extracted tar>; structurally audited (ar members; sbom+LICENSE /usr/lib/man-lang); NOT installed in clean VM (no Debian image; Fedora no dpkg) -> deb-on-Debian gap"},
+    "rpm": {"name": "man-lang-0.1.0-1.x86_64.rpm", "sha256": "d4ade356955624784a95c66ed3e77a2fff91b0f5f62aa2b322aef71ad9071356", "bytes": 129652176, "note": "built via make-rpm.py --full-tree <extracted tar>; installed/removed natively on Fedora 43 clean VM (C1-C15 PASS)"},
+    "install_sh": {"sha256": "062cb85bd8f70cc19ad05d3b08f25dfedec01ae1785b55cb77de25271d328470"},
+    "old_c4_tar": {"sha256": "3482de6732c91f0a775ccf3ea3f80730b848088fc5fa9b8425435dade8936393", "role": "rollback baseline old version (C4 historical candidate; not release-ready; old install.sh unused; current installer D180 flow)"}
+  },
+  "vm": {
+    "image": "C:\\Users\\20823\\Desktop\\Man大文件\\f04-cloud\\fedora\\Fedora-Cloud-Base-Generic-43-1.6.x86_64.qcow2 (556MB; virtual 5GiB)",
+    "os": "Fedora Linux 43 (Cloud Edition) kernel 6.17.1-300.fc43.x86_64",
+    "accel": "tcg", "mem_mb": 4096, "smp": 2, "overlay": "fresh 12G",
+    "phase1": "cloud-init NoCloud user-net; assets via host HTTP 10.0.2.2:8035 (ASSETS_SOURCE=http); SHA_CHECK_RC=0; EXTRACT_CURRENT_OK; EXTRACT_OLD_OK; 22:10:09-22:13:19",
+    "phase2": "22:13:19-22:18:55; -nic none; NET ifaces: lo only; ADDR lo 127.0.0.1/8",
+    "result": "pass=62 fail=0 note=3",
+    "single_run": true, "vm_tcg": true, "not_physical": true, "not_windows_clean_vm": true
+  },
+  "results": {
+    "A_assets": "5/5 PASS (tar/deb/rpm/old-c4/install shas; expected.sha256 OK)",
+    "B_tar_fresh": "19 PASS + 1 NOTE: install --prefix /opt/man-t143; version a000dd5f + LLVM 23.1.7; doctor 0 errors 0 warnings; manifest commit current; sbom MITNC; LICENSE; --check smoke PASS; --run ENV note (Fedora cloud lacks host crt/gcc link prerequisites; not product); lanc new hello; uninstall; user file kept; second uninstall idempotent",
+    "C_rpm_native": "15/15 PASS: rpm -ivh success (no --nodeps); /usr/bin/lanc version a000dd5f + LLVM; doctor 0/0; rpm -q present; sbom @ /usr/lib/man-lang MITNC; manifest commit current; rpm -e success; /usr/bin/lanc absent; /usr/lib/man-lang/bin/lanc absent; user-keep file kept; rpm db absent",
+    "D_rollback_D180": "19/19 PASS: old C4 tar install (7539ff37) -> current install (a000dd5f, D180 update) -> rollback old payload -> uninstall; doctor 0/0 at each; residual clean",
+    "E_residual": "5/5 PASS: no /opt/man-t143/bin/lanc; no lib/man; no /usr/local/bin/lanc; no /usr/bin/lanc; no /etc/profile.d/man.sh; only user-keep files remain (/opt/man-t143/user-keep.txt, /usr/lib/man-lang/user-keep.txt); /opt/man-t143-roll empty",
+    "notes": ["B12 lanc --run ENV (Fedora cloud lacks host crt/gcc link prereq; --check PASS)", "DEB not tested in Fedora VM (no dpkg); Debian 12 cloud image asset is 28KB placeholder -> deb-on-Debian clean VM ENV/USER gap; deb built + structural audit only", "air-gap: local-disk vvfat attempt failed (FAT16 516MB capacity; assets 621MB); used host HTTP staging (host-only, no internet exercised) + phase2 -nic none -> not strict air-gap; no external network traffic in phase2"]
+  },
+  "distro_assets": {"ubuntu_noble": "580MB real (task-120 clean VM 50/0/1 at 1958cdb6)", "fedora43": "556MB real (this run)", "rocky9": "619MB real (not run)", "rocky10": "542MB real (not run)", "debian12": "28,672B placeholder -> ENV/USER gap (not usable)"},
+  "air_gap_attempt": "vvfat FAT16 capacity 516.06MB; vvfat dir 621MB (tar 166 + deb 165 + rpm 124 + old tar 166) -> QEMU error '-drive file=fat:ro:...: Directory does not fit in FAT16'; fallback host HTTP staging; strict local-media/air-gap NOT achieved. Options: split vvfat dirs (<516MB each, multiple drives) / FAT32 image / ISO9660; or tar-only vvfat (166MB) for a tar air-gap install",
+  "residuals": [
+    "deb install NOT run in clean VM (Debian 12 image placeholder 28KB; Fedora has no dpkg); deb built + structural audit only -> deb-on-Debian ENV/USER gap (Ubuntu VM could test deb later)",
+    "strict air-gap/local-media install NOT run (vvfat FAT16 limit; HTTP host staging used; phase2 offline); verify vvfat failed attempt retained in notes/phase log",
+    "Fedora 43 only second distro; Rocky 9/10 assets real but not run; arm64/Fedora/Rocky remain gaps",
+    "VM/TCG single run; not physical; not clean Windows VM; version built from B13-R2 code (a000dd5f/8653e167; later B13 test/docs-only); B13 non-B9",
+    "D180 rollback baseline is old C4 tar (historical candidate; not release); GAP-35 OPEN",
+    "no Gate-L/1.0/clean claim; no signoff; no paid"
+  ],
+  "verdict": {"task_143_linux_fedora": "PASS (62/0/3): second distro clean VM Fedora 43; tar install/uninstall/residual; native rpm install/remove; D180 old->current->old rollback; deb built; deb-on-Debian & strict air-gap gaps documented; not Gate-L/clean", "clean": false, "signoff": false},
+  "evidence": {"docs": ["docs/l9.5/verify-task-143-fedora-clean-vm-2026-12-27.md", "docs/l9.5/verify-task-143-fedora-clean-vm-2026-12-27.json"], "archive": "Man大文件/task-143-fedora-clean-vm-2026-12-27/ (phase1.log, phase2.log, run.log, scripts copies, SHA256SUMS)"}
+}

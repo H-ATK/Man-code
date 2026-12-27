@@ -1,0 +1,17 @@
+{
+  "schema": "man-verify-task-143-gl-09-10-11d-gap-matrix/v1",
+  "at": "2026-12-27T22:20:00+08:00",
+  "task": "task-143 night-window refresh of GL-09/GL-10/GL-11d gap matrix (baseline task-115 36 items); not a gate pass/signoff; Gate-L NOT_PASSED; 1.0 unfinished; no release; P0 no waiver; IR-83 OPEN; GAP-35 OPEN; GL-07 CLOSED (F1 limited; overall 1/3; GL-05/06 0/2); B13 non-B9; no paid",
+  "snapshot": {"b13": "5/40 active; R1-R5; non-B9", "b10": "28/40 paused", "b11": "6/40 paused", "b12": "1/40 paused", "b9": "clean 36/40; B9 closed 40/40", "ci": {"success": ["B10 R25 0813ca2e", "B10 R26 603cc8f8", "B10 R27 50490f00", "B10 R28 f2d7ec00", "B11 R1-R6", "B12 R1 2e43089e", "B13 R1 34efe10e"], "in_progress": ["B13 R2 8653e167 (run 52118586908)", "B13 R4 11062e0f (run 52119189474)"], "failure": ["241cd7dd run 52107148295: 3 DAP tests; task-148 triage pending; preserve failure"]}},
+  "changes_vs_task115": [
+    "GL-07 CLOSED (F1 limited; D385/D386); GL-05/06 remain 0/2 (overall 1/3); Gate-L still NOT_PASSED",
+    "GL-04c: language-level design draft only (task-146; Lead approved M1 Q1-Q9; B13 R3 docs-only); not implemented/not closed",
+    "GAP-03/07/25 remain OPEN; B10 R25-R28/B11 R1-R6/B12 R1/B13 R1-R5 fixes/narrowing (A59-A65); Lead D391: A61=GAP-03, A62-A64=GL-04a FP narrowing, A65=GAP-03; non-new IR/P0; verify pending task-149; not safe",
+    "IR-83 OPEN; A57 behavior FIXED limited only (not general safety)",
+    "GL-10 clean VM/rollback: Ubuntu (task-120 50/0/1; tar/rollback) + Fedora 43 (task-143 62/0/3; tar+rpm+rollback); deb built not installed in clean VM; strict air-gap not achieved (vvfat FAT16 limit; HTTP host staging + phase2 -nic none); Windows clean VM ENV/USER; Debian 12 image 28KB placeholder; Rocky 9/10 real images not run",
+    "GL-11d: UEFI app-level OVMF boot already exists (tier2_uefi_boots_in_ovmf: Man .efi writes 0x55 to 0xE9 in OVMF q35/pflash/vvfat); kernel EFI stub NOT implemented (task-122); feasibility doc written (thin EFI loader stub recommended; S0-S4); physical UEFI ENV/USER; Cortex-M/SBC ENV/USER; SMP/DMA/IOMMU ENV; real drivers/Pure BLOCKED",
+    "GL-09/GL-10/GL-11d still PARTIAL/GAP; external human audit pending (Gate-L level); DAP failure pending triage"
+  ],
+  "status_summary": {"gl09": "PARTIAL/GAP", "gl10": "PARTIAL (clean VM/rollback improved; air-gap/deb/Windows/arm64 gaps)", "gl11d": "PARTIAL/ENV_BLOCKED/BLOCKED", "gl01_ci": "EVIDENCED (multi-run CI success; some pending; one failure 241cd7dd DAP)", "install": "PARTIAL (Ubuntu tar+rollback; Fedora tar+rpm+rollback; deb built not clean-VM; air-gap gap; Windows ENV/USER; GAP-35 OPEN)", "gl07": "CLOSED F1 limited", "gl05_06": "0/2 not closed", "gate_l": "NOT_PASSED", "signoff": false},
+  "evidence": {"docs": ["docs/l9.5/verify-task-143-gl-09-10-11d-gap-matrix-2026-12-27.md", "docs/l9.5/verify-task-143-fedora-clean-vm-2026-12-27.md", "docs/l9.5/verify-efi-stub-qemu-ovmf-feasibility-2026-12-27.md", "docs/l9.5/verify-gate-l-other-key-blocks-t115-2026-12-27.md (baseline)"]}
+}
