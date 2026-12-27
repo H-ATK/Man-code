@@ -8,7 +8,7 @@
 - **B13 终稿计数**：tests **1932→1963**；miscompile **25→56**；探针 **31 目录**；矩阵 **129**；borrow 179；R-12 11/11；**A65–A68 FIXED**；**C12 CLOSED/UNVERIFIED 0**；evidence 129/1967/6/1961/1963。
 - **CI**：**R1–R33 success**（R9 att2 success；att1 P-18 仅“偶发候选”、att1 保留，不写已确认 flaky）；**R34 `1ab156fb` `52133601110`、R36 `49d3c6a8` `52134385792` in_progress**；**R35 `62b64c5a` `52133979373` att1 Windows infra failure 保留**（choco QEMU 下载 404→QEMU not found；tests skipped；非代码回归；另 3 job success）；**Lead 决定：公开仓免费 rerun failed job 一次**；若仍 403 → 记 infra/ENV 保留，不改代码、不称 clean。
 - **B13 clean 0/40 保留**（`ai-write.lock` 全期 busy；全量门未跑；不追溯、不预判）。**task-166 verify**：终稿 head `5697b1ba` 跑 `scripts\check.cmd` **一次**，**只作终稿最终门证据**（失败保留）；不称 B13 40/40 clean。Lead 已核过期锁（mtime 23:11、1B、无 cargo/qemu/lanc/check）并回收供终稿门。
-- **task-165 `8c4633a6` 已验收（D408）**：终稿独立审计确认计数/84/84 独立复跑/0 过度声明/无新 FN·P0·IR；R34/R36 in_progress、R35 att1 infra 保留/att2 in_progress；B13 clean 0/40 保留。**O5 evidence 时点→task-151 docs 对齐**（进行中）。
+- **task-165 `8c4633a6` 已验收（D408）**：终稿独立审计确认计数/84/84 独立复跑/0 过度声明/无新 FN·P0·IR；R34/R36 in_progress、R35 att1 infra 保留/att2 in_progress；B13 clean 0/40 保留。**O5 evidence 时点→task-151 `0d2a5420` 已验收**（commit→5697b1ba；totals 1967/6/1961/1963；records doc；CI 快照据 D408）。
 - 体量：本轮已裁 AGENTS≤14KB、HANDOFF≤8KB、manifest≤30KB；历史留 19/台账。
 
 ## 门况（不变）

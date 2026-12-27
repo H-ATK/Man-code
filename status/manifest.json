@@ -1,6 +1,6 @@
 {
   "stage": "**B13 40/40 完成/自停（2026-12-27；新批）**：R1–R36 产品/修复/测试（A65–A68 FIXED；C12 CLOSED；批 15–40；tests 1963；miscompile 56/56；矩阵 129 行）；R37–R39 收尾审计（docs-only）；**R40 终稿/自停（`b13-final-2026-12-27.md`）**；borrow 179；探针 b13r1–b13r31；**B9 40/40、clean 36/40（D355）**；B12 停 1/40、B11 停 6/40、B10 停 28/40 保留；**CI：29 轮 4/4（R1–R33；R9 att2=P-18）；R34/R36 in_progress；R35 att1 Windows infra failure（QEMU 未安装；tests skipped；rerun 403 待 Lead）**；**B13 0 clean（锁全期 busy；全量门未跑；不宣称 clean）**；IR-83 OPEN；GL-04a/GL-04c 🟡；GL-07 CLOSED（F1）；Gate-L NOT_PASSED；1.0 未完成；不发布/P0 不 waiver/L2；不预判 v57；**自停**；未完成/交接见终稿 §4/§6；⚠AGENTS 22,997B>14KB/HANDOFF 73KB>8KB 待 Lead。",
-  "updated_at": "2026-12-28T06:20:00+08:00",
+  "updated_at": "2026-12-28T06:30:00+08:00",
   "tests": 1963,
   "commit": "B13-R40（终稿/自停 docs-only [skip ci]；见 git log）",
   "release_status": "NO_RELEASED_VERSION；Gate-L NOT_PASSED；1.0 未完成；发布仅用户决定",
@@ -51,7 +51,7 @@
     "dap_triage": "task-148 COMPLETED/accepted: 537e62f0",
     "batch_verify": "task-149 COMPLETED/accepted: 91022da7",
     "independent_continue": "task-150 COMPLETED/accepted: c7bdeca7",
-    "records_align": "task-151 in_progress (docs): final records alignment evidence-counts commit/generated_at to 5697b1ba/totals 1963; CI R34/R36 in_progress, R35 att1 retained/att2 in_progress; A61-A68/D391-D407; no fabrication; [skip ci]",
+    "records_align": "task-151 COMPLETED/accepted: 0d2a5420 (evidence-counts commit 5697b1ba/generated_at aligned; totals 1967/6/1961/1963; manifest evidence_counts synced; records alignment doc; CI snapshot per D408 not re-queried; no clean; [skip ci])",
     "gl04c_spec_v2": "task-152 COMPLETED/accepted: eefb0cbb (spec v2)",
     "verify_night_gl0110": "task-154 COMPLETED/accepted: 93519bdf (Ubuntu deb 32/0/2; Fedora strict air-gap 62/0/3; Rocky 9.9 52/10/3 GLIBC_2.38 gap; matrix delta; no clean/Gate-L)",
     "dap_hardening": "task-153 DONE by B13-R10 (test-only; 3 local PASS)",
@@ -378,5 +378,6 @@
   "a68": "GAP-03 drop(dive()) Never arg -> evaluate only, no Drop (B13 R9 5cb876a2); Lead D396; non-new IR/P0; FIXED; verify pending; no safety claim",
   "gl01_glibc": "D402 readelf: lanc = musl static-pie, no NEEDED/PT_INTERP/GLIBC -> no glibc dynamic dependency; do NOT claim lanc >=2.38/2.39. Full bundled toolchain minimum glibc >=2.38 (libstdc++.so.6 needs 2.38+2.36; libgcc_s.so.1 needs 2.35; clang/ld.lld/llvm-as directly <=2.34). Rocky 9.9: lanc/install/rpm run; full toolchain (doctor/--run) unsupported; overall fail. Rocky 10 current bundle untested (old F-04 Rocky10.3 33/0/1 old-time evidence kept). Old IR-30/README lanc>=2.39 historical/corrected. D398 interim pending user confirmation; not close GL-01/GL-10/Gate-L; no release",
   "d407": "B13 40/40 COMPLETED/self-stopped at 5697b1ba; task-163 final a42244a1 accepted (R28-R36 54/54 = 84/84; CI R28-R33 success; R34/R36 in_progress; R35 att1 infra failure; B13 clean 0/40); Lead: final-head gate task-166 only, R35 free rerun once, B14 not started; task-165 independent final audit; stale lock reclaimed; trim AGENTS/HANDOFF/manifest; no paid; no clean claim; no release",
-  "d408": "task-165 8c4633a6 accepted (final audit confirms counts; R28-R36 rerun 54/54/84 total; 0 overclaim; no new FN/P0/IR; R34/R36 in_progress; R35 att1 infra retained att2 in_progress; B13 clean 0/40); O5 evidence commit lag -> task-151 docs; task-166 final gate/R35 in progress; D398 pending user; B14 not auto; no paid; no clean; no release"
+  "d408": "task-165 8c4633a6 accepted (final audit confirms counts; R28-R36 rerun 54/54/84 total; 0 overclaim; no new FN/P0/IR; R34/R36 in_progress; R35 att1 infra retained att2 in_progress; B13 clean 0/40); O5 evidence commit lag -> task-151 docs; task-166 final gate/R35 in progress; D398 pending user; B14 not auto; no paid; no clean; no release",
+  "d409": "task-151 0d2a5420 accepted (evidence-counts aligned to final 5697b1ba; totals 1967/6/1961/1963; manifest evidence_counts synced; records doc; CI snapshot per D408; no clean); task-166 final gate/R35 rerun in progress; D398 pending user; B14 not auto; no paid; no release"
 }
