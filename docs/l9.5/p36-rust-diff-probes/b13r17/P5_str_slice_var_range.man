@@ -1,0 +1,12 @@
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+fn main() i64 {
+    let s = "abcd"
+    let i: usize = 1usize
+    let j: usize = 3usize
+    let t = s[i..j]
+    if t == "bc" { return 2i64 }
+    return 0i64
+}

@@ -1,0 +1,10 @@
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+fn main() i64 {
+    let s = "hello"
+    let t = s[1..4]
+    print("@{t}")
+    return 0i64
+}

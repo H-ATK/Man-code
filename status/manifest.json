@@ -1,8 +1,8 @@
 {
-  "stage": "**B13 21/40（新批；B12 停 1/40、B11 停 6/40、B10 停 28/40 保留）**：R1 批15；R2 批16；R3 GL-04c 评估；R4 批17；R5 A65；R6 A66；R7 记录对齐；R8 A67；R9 A68；R10 task-153 DAP 加固；R11 GL-04a/GL-11i 评估；R12 C12 更正+抽验；R13 批 18；R14 批 19；R15 批 20；R16 批 21；R17 批 22；R18 批 23；R19 批 24；R20 半程审计；**R21 批 25（数值运算 4 O 级；miscompile 41/41）**；borrow 179；测试 1948；B9 40/40、clean 36/40（D355）；IR-83 OPEN；GL-04a/GL-04c 🟡；GL-07 CLOSED；全量门待锁窗口；**CI：B13-R10/R12/R13/R14/R15 4/4；B13-R9 att2 success；R16–R19 in_progress**；Gate-L NOT_PASSED；不发布/P0 不 waiver/L2；1.0 未完成；不预判 v57。",
-  "updated_at": "2026-12-28T04:40:00+08:00",
-  "tests": 1948,
-  "commit": "B13-R21（本轮单 commit；见 git log）",
+  "stage": "**B13 22/40（新批；B12 停 1/40、B11 停 6/40、B10 停 28/40 保留）**：R1 批15；R2 批16；R3 GL-04c 评估；R4 批17；R5 A65；R6 A66；R7 记录对齐；R8 A67；R9 A68；R10 task-153 DAP 加固；R11 GL-04a/GL-11i 评估；R12 C12 更正+抽验；R13 批 18；R14 批 19；R15 批 20；R16 批 21；R17 批 22；R18 批 23；R19 批 24；R20 半程审计；R21 批 25；**R22 批 26（&str 比较/切片/format 4 O 级；miscompile 42/42）**；borrow 179；测试 1949；B9 40/40、clean 36/40（D355）；IR-83 OPEN；GL-04a/GL-04c 🟡；GL-07 CLOSED；全量门待锁窗口；**CI：B13-R10/R12/R13/R14/R15/R16/R17 4/4；B13-R9 att2 success；R18/R19/R21 in_progress**；Gate-L NOT_PASSED；不发布/P0 不 waiver/L2；1.0 未完成；不预判 v57。",
+  "updated_at": "2026-12-27T23:16:51+08:00",
+  "tests": 1949,
+  "commit": "B13-R22（本轮单 commit；见 git log）",
   "release_status": "NO_RELEASED_VERSION；Gate-L NOT_PASSED；1.0 未完成；发布仅用户决定",
   "release_policy": {
     "decision": "D121–D125",
@@ -71,22 +71,22 @@
     "status": "frozen"
   },
   "tasks": {
-    "mainline": "B13 R1–R40（21/40；R20 半程审计；R21 批 25）；B12 停 1/40、B11 停 6/40、B10 停 28/40 保留；tests 1948；miscompile 41/41；矩阵 129 行（CLOSED 92/FIXED 27/UNVERIFIED 0）；CI 产品轮 12 轮 4/4（R14/R15 新增）；R16–R19 in_progress；后续 GL-11j 批 26 → GAP-07/GL-04d → GL-04c M1（task-147）；全量门锁窗口",
+    "mainline": "B13 R1–R40（22/40；R20 半程审计；R21 批 25；R22 批 26）；B12 停 1/40、B11 停 6/40、B10 停 28/40 保留；tests 1949；miscompile 42/42；矩阵 129 行（CLOSED 92/FIXED 27/UNVERIFIED 0）；CI 产品轮 14 轮 4/4（R16/R17 新增）；R18/R19/R21 in_progress；后续 GL-11j 批 27 → GAP-07/GL-04d → GL-04c M1（task-147）；全量门锁窗口",
     "gate_l": "task-114/115 已交；task-127/130 verify 待；task-133 A57 PASS；GL-07 CLOSED（F1 限定）；B10/B11 复核待",
     "docs": "task-113/116/117/126/128/135–139 已验收；B5 教程 v0.3.3；R-03 修待 verify",
     "done": "task-99/100/105–113/115–117/126/128/133/135–140 completed",
     "docs_night_prep": "task-144 COMPLETED/accepted: d18dabfc (4 docs-only; GL-05/06 closure readiness; GL-06 D1-D4 preconditions; B13 trajectory; COMMON-01 prep; GL-07 closed 1/3; [skip ci]; no paid)",
     "gl04c_design_draft": "task-146 COMPLETED/accepted: fad8b2ea (2 docs-only; GL-04c M1 SpinLock/Once design draft; Q1-Q9; no implementation; no closure; no new IR/P0)",
     "gl04c_m1_impl": "task-147 READY (blocked_by task-152 cleared) but sequenced after B13 current GL-04a/GL-11j/GAP-25 -> GAP-03 -> GAP-07/GL-04d; first 3 spikes; multi-crate; 23/03/18 + tests/QEMU/verify/independent; no auto closure; no new IR/P0/safety claim",
-    "independent_night_audit": "task-145 COMPLETED/accepted: 6685159d (13 rounds B10 R25-R28/B11 R1-R6/B12 R1/B13 R1-R2; probes 0 mismatch; CI all 4/4; overclaim 0; R1-R7 findings; no clean claim)",
-    "dap_triage": "task-148 COMPLETED/accepted: 537e62f0 (241cd7dd run 52107148295 att1 Windows 3 DAP tests failed; free rerun att2 success; historical flaky candidate; root cause unproven; att1 failure retained; no clean change)",
-    "batch_verify": "task-149 COMPLETED/accepted: 91022da7 (A59-A66/B10 R25-R28/B11 R1-R6/B12 R1/B13 R1-R7; 42/42 probes; 14 product rounds CI success; A59 no dedicated probe; R5/R6 CI in_progress; no full gate/no clean; non-B9)",
-    "independent_continue": "task-150 COMPLETED/accepted: c7bdeca7 (B13 R3-R5/task-146/D390/D391/R7 audit; R4 CI 4/4, R5 in_progress; O1-O10; M1 conditionally ready; no overclaim; no paid)",
-    "records_align": "task-151 PARTIAL done by B13-R7 (mainline): evidence-counts→HEAD fa01b611; CI backfill; A61–A65 D391 accept (JSON); DAP note; docs-only [skip ci]; remaining: MD per-row sync / final regen (Lead)",
-    "gl04c_spec_v2": "task-152 COMPLETED/accepted: eefb0cbb (4 files=3 docs+probes README; GL-04c M1 spec v2; O1-O10; 3 spikes; M1 non-contention only; R7 docs; no implementation; [skip ci])",
+    "independent_night_audit": "task-145 COMPLETED/accepted: 6685159d",
+    "dap_triage": "task-148 COMPLETED/accepted: 537e62f0",
+    "batch_verify": "task-149 COMPLETED/accepted: 91022da7",
+    "independent_continue": "task-150 COMPLETED/accepted: c7bdeca7",
+    "records_align": "task-151 PARTIAL done by B13-R7; remaining final regen (Lead)",
+    "gl04c_spec_v2": "task-152 COMPLETED/accepted: eefb0cbb (spec v2)",
     "verify_night_gl0110": "task-154 COMPLETED/accepted: 93519bdf (Ubuntu deb 32/0/2; Fedora strict air-gap 62/0/3; Rocky 9.9 52/10/3 GLIBC_2.38 gap; matrix delta; no clean/Gate-L)",
-    "dap_hardening": "task-153 COMPLETED (B13 R10 a1219a36: 3 DAP runs_free tests replace fixed sleep with proc_cpu Err detail + polling/timeout; 3 local PASS; test-only; tests 1939 unchanged; no clean claim)",
-    "independent_continue2": "task-155 COMPLETED/accepted: 86c22712 (B13 R6-R8/A66/A67; task-148/149; task-152 v2; task-143 Fedora/EFI; O1-O8; no overclaim; no paid)",
+    "dap_hardening": "task-153 DONE by B13-R10 (test-only; 3 local PASS)",
+    "independent_continue2": "task-155 COMPLETED/accepted: 86c22712",
     "a59_verify": "task-156 in_progress (verify): isolated A59 probe + A67/B13 R8 + A68/B13 R9 verify/CI; v2 baseline check; no full gate/no clean; non-B9",
     "v2_baseline_update": "task-157 COMPLETED/accepted: b429be6c (2 docs-only; GL-04c M1 v2 baseline R5->R9; O8 date typo; spikes not executed/task-147 not started; no implementation/closure; [skip ci])",
     "task143_first_batch": "task-143 COMPLETED/accepted: d5a515da (Fedora43 clean VM 62/0/3; rpm native 15/15; D180 19/19; EFI feasibility; GL-09/10/11d matrix; gaps deb/air-gap/Fedora-only)",
@@ -431,13 +431,13 @@
     "state": "B12 停 1/40（保留；非 B9）"
   },
   "b13": {
-    "rounds_done": 21,
-    "rounds_committed": 21,
+    "rounds_done": 22,
+    "rounds_committed": 22,
     "rounds_total": 40,
-    "current_round": 21,
-    "state": "B13 21/40; R21 batch 25 numeric ops (miscompile 41/41; tests 1948; matrix 129); R22 gate running; CI R10/R12-R15 4/4, R16-R19 in_progress; 0 clean; non-B9; R21+ GL-11j batch 26 -> GAP-07/GL-04d -> GL-04c M1 -> GL-11j",
+    "current_round": 22,
+    "state": "B13 22/40（R22 GAP-25 批 26；B13-R16/R17 4/4；非 B9）",
     "goal_id": "goal-822e53f0-6505-4d69-8b26-fbc6a62b790b",
-    "ci_backfill": "B13-R10/R12/R13/R14/R15 4/4 success；B13-R9 att2 success（P-18 偶发；att1 保留）；B13-R16/R17/R18/R19 in_progress；详见台账"
+    "ci_backfill": "B13-R10/R12/R13/R14/R15/R16/R17 4/4；B13-R9 att2 success（att1=P-18 偶发）；B13-R18/R19/R21 in_progress；详见台账"
   },
   "overnight": {
     "mode": "user sleep acceleration window (2026-12-27 21:53 → wake)",
@@ -463,7 +463,5 @@
   "a67": "GAP-03 match object Never -> Unreachable (B13 R8 ff669477); Lead D395; non-new IR/P0; FIXED; verify pending; no safety claim",
   "a68": "GAP-03 drop(dive()) Never arg -> evaluate only, no Drop (B13 R9 5cb876a2); Lead D396; non-new IR/P0; FIXED; verify pending; no safety claim",
   "d396": "task-155 86c22712 accepted (B13 R6-R8/A66/A67 independent; task-148/149; v2 spec; Fedora/EFI; O1-O8); A68 Lead D396 GAP-03 non-IR/P0; task-156 verify A59 dedicated/A67/A68; task-157 docs v2 baseline R9; task-154 verify; B13 9/40 R10 gate; no paid; no clean; no release",
-  "gl01_glibc": "Lead D398 interim pending user confirmation; D399 refinement: full bundled toolchain (LLVM 23.1.7) needs glibc >=2.38 on clean VM; lanc binary own minimum glibc not ELF-verified (task-160 readelf); Rocky 9.9/RHEL 9 unsupported current bundle; Ubuntu 24.04/Fedora 43 pass; Rocky 10 current bundle untested (old F-04 Rocky 10.3 33/0/1 old-time evidence kept, not current); Debian 12 placeholder; old-glibc LLVM optional later; not close GL-01/GL-10/Gate-L; no release",
-  "d398": "task-154 93519bdf accepted: Ubuntu deb 32/0/2 PASS; Fedora strict air-gap 62/0/3 PASS; Rocky 9.9 52/10/3 = LLVM needs GLIBC_2.38 vs glibc 2.34 = GL-01 compatibility gap, not lanc defect; Lead interim min glibc >=2.38, Rocky9/RHEL9 unsupported, Ubuntu/Fedora pass, Rocky10 untested (pending user); task-158 docs; task-159 verify B13 R9-R20; task-160 independent; B13 20/40 half audit; 0 clean; no paid; no release",
-  "d399": "task-158 bc2b3414 accepted (GL-01 glibc support matrix; README; 18 note); D399 refinement: >=2.38 evidenced for full toolchain (LLVM); lanc own glibc not ELF-verified -> task-160 readelf; Rocky10 current-bundle untested vs old F-04 Rocky10.3 33/0/1 old-time evidence; IR-30 wording; D398 pending user; B13 21/40 R22 running; task-156/159/160 in progress; no paid; no clean; no release"
+  "gl01_glibc": "Lead D398 interim pending user confirmation; D399 refinement: full bundled toolchain (LLVM 23.1.7) needs glibc >=2.38 on clean VM; lanc binary own minimum glibc not ELF-verified (task-160 readelf); Rocky 9.9/RHEL 9 unsupported current bundle; Ubuntu 24.04/Fedora 43 pass; Rocky 10 current bundle untested (old F-04 Rocky 10.3 33/0/1 old-time evidence kept, not current); Debian 12 placeholder; old-glibc LLVM optional later; not close GL-01/GL-10/Gate-L; no release"
 }

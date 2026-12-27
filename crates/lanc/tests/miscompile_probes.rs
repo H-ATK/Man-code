@@ -2260,3 +2260,57 @@ fn b13_r17_numeric_ops_opt_levels() {
     }
     println!("B13_BATCH25_NUMERIC_OPS cases={} opt_levels=4", cases.len());
 }
+
+// ---------------------------------------------------------------- B13-R22（GAP-25/GL-11j 批 26）：&str 比较/切片/format 4 O 级——字面量比较、s[1..4] 打印、==、切片 format、变量范围切片、切片比较
+/// B13-R22（P96/B13 第二十二轮；**GAP-25/GL-11j 编译器正确性——错编译检测体系化（批 26；&str 比较/切片/format 4 O 级）**）：
+/// 6 形状×4 O 级、stderr 空（归档 b13r17；记录：`string_len` 参数需要 `String`——`&str` 实参 E-TYPE-MISMATCH；`&str` 用 `==`/`s[..]`/`@{t}`/`format` 均可用）：
+/// P1 `let s="hello"; if s == "hello" { return 5 }`→**5**；P2 `let t="hello"[1..4]; print("@{t}")`→stdout `ell`、exit **0**；
+/// P3 `"abc" == "abc"`→**1**；P4 `let t=s[1..4]; format("@{t}!") == "ell!"`；len→**4**；
+/// P5 `i=1usize; j=3usize; let t=s[i..j]; t == "bc"`→**2**；P6 `s[1..4] == "ell"`→**1**。
+///
+/// 不写成已验证/通用安全；不新开 IR/P0 族；IR-83 保持 OPEN；B13 非 B12/B11/B10/B9；不预判 v57。
+#[test]
+fn b13_r18_str_slice_opt_levels() {
+    let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../../docs/l9.5/p36-rust-diff-probes");
+    // P2：stdout 断言（"ell"）；exit 0
+    let p2 = root.join("b13r17/P2_str_slice_print.man");
+    assert!(p2.is_file(), "归档探针缺失：{}", p2.display());
+    for opt in ["-O0", "-O2", "-O3", "-Os"] {
+        let out = Command::new(lanc())
+            .args([opt, "--run"])
+            .arg(&p2)
+            .output()
+            .expect("跑 lanc --run");
+        assert!(
+            out.stderr.is_empty(),
+            "P2 {opt}：stderr 应空：{}",
+            String::from_utf8_lossy(&out.stderr)
+        );
+        assert_eq!(out.status.code(), Some(0), "P2 {opt}：exit 应为 0");
+        assert_eq!(
+            String::from_utf8_lossy(&out.stdout).trim_end(),
+            "ell",
+            "P2 {opt}：str 切片打印应为 ell"
+        );
+    }
+    let cases: &[(&str, i32)] = &[
+        ("b13r17/P1_str_eq_literal.man", 5),
+        ("b13r17/P3_str_eq_eq.man", 1),
+        ("b13r17/P4_str_slice_format.man", 4),
+        ("b13r17/P5_str_slice_var_range.man", 2),
+        ("b13r17/P6_str_slice_eq.man", 1),
+    ];
+    for (rel, want) in cases {
+        let path = root.join(rel);
+        assert!(path.is_file(), "归档探针缺失：{}", path.display());
+        for opt in ["-O0", "-O2", "-O3", "-Os"] {
+            assert_eq!(
+                run_exit(&path, opt),
+                Some(*want),
+                "{rel} {opt}：str 比较/切片运行值应恒为 {want}"
+            );
+        }
+    }
+    println!("B13_BATCH26_STR_SLICE cases=6 opt_levels=4");
+}

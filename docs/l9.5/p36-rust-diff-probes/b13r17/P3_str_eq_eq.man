@@ -1,0 +1,10 @@
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+fn main() i64 {
+    let a = "abc"
+    let b = "abc"
+    if a == b { return 1i64 }
+    return 0i64
+}
