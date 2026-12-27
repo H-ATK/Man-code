@@ -159,6 +159,15 @@
 - **回归**：`crates/lanc/tests/const_array_len.rs`（17 负例）、`crates/lanc/tests/const_len_expr.rs`（表达式正例 + 22 负例）、`l-types` 单测、`const_eval_ops.rs`/`const_eval_float_cast.rs`（共享语义）、`grammar_contract`（G-S-27..30）。
 - **证据**：`docs/l9.5/gl-11a-const-array-len-2026-12-19.md`、`docs/l9.5/gl-11a-const-len-expr-2026-12-19.md`、21 §253/§254。
 
+## P-293（B10-R1，R41+：A40 族保守 FP 修复——FnOnce 闭包消费路径敏感计数；A47 仍 FP；B10 首轮；CI R32/R36/R40 重跑 4/4 绿，clean 待复核）
+- **旧（R37–R40）**：`check_closure_consumption` 扁平出现次数（`us.len()>1 || looped`）→ `if c { f() } else { f() }`（各分支一次）、`if c { return f() } f()`、`if c { return f() } else { return f() }`、分支 alias 各一次 → 计 2 次 → 拒（**A40 族保守 FP；D340 冻结；Rust 允**）。
+- **新（B10-R1；`crates/l-borrow/src/check.rs`）**：CFG 前向 **may-count**（`in_max[b][local]` 最大已用次数 cap 2；块内累加；循环块 use 标 `looped`）；仅路径总使用 ≥2 或循环块 use 拒。分支互斥各一次→join max=1→允；提前返回→允；顺序两次/先用后分支/join 后用/同分支两次→拒；循环→拒。
+- **验证**：允 C1/C2/C7/C3；拒 C4/C5/C6/C8/C9/C10/C11/C12；Rust 对照允 C1/C2、拒 C4/C5/C6/C8/C9/C11/C12（E0382）；r37/r38/r39 探针回归保持（仅 L7/M7 由拒→允 = A40 修复；P7 仍拒 = A47）；`borrow_soundness` 168→**169**；新 `fn_once_path_sensitive_consumption_b10r1`（4 允+7 拒）；总测试 1901；R-12 11/11（sha `FE522860B20647BC`）；evidence OK（129/1905/6/1899/1901；B2 169/checks 406）。
+- **矩阵**：110 行（`CLOSED 81 / FP 10 / FP+UNVERIFIED 1 / FP-STRUCT 1 / N/A 2 / UNVERIFIED 1 / GAP-03 2 / FN-DIFF 3 / FIXED 9`）；A40 族=FIXED B10-R1；A49=CLOSED B10-R1；A47=FP（B10+）；探针 `p36-rust-diff-probes/b10r1/`。
+- **CI 恢复**：D352 用户选 B 临时公开→D353 保持 public；**D354：R32 `52073235904` att3、R36 `52080147547` att2、R40 `52083678580` att2 均 success 4/4；clean 31/40；P36/B9 clean 待 independent/verify 复核（P36b FN-2 时机）；不预判 40/40 clean**。
+- **状态**：**IR-83 [P0] OPEN（v56 83/OPEN 8；P0 4：IR-01/02/03/83；P2 4；closed 67；P0 45/41）**；**B9 40/40 收口（clean 31/40；CI 重跑绿，clean 待复核；P36 终稿 `9b03b5a3`/verify `d2f5814e` 验收）**；**B10 1/40（R1 收口；非 B9）**；**A40 族 FIXED；A47 仍 FP；FN=2 族 R34/R35/R37/R38/R39 修复；FN-OPEN 0**；无发布；P0 不 waiver；L2；Gate-L 未过；1.0 未完成；不预判 v57。
+- **位置/证据**：`crates/l-borrow/src/check.rs`、`crates/lanc/tests/borrow_soundness.rs`；`docs/l9.5/b10-r1-path-sensitive-closure-consumption-2026-12-27.md`、矩阵、`p36-rust-diff-probes/b10r1/`、B10 台账 `mainline-40-rounds-2026-12-27-b10.md`；P-293；21 §528。
+
 ## P-292（B9-R40，P36c/final：B9 40/40 收口；P36 终稿；全量门 765s PASS；CI 账单阻塞；clean 31/40；P36b/P36c 不 clean；FN-OPEN 0 待 verify）
 - **R40 final 全量门**（`scripts\check.cmd`；R39 树 `da7e29f5`/`1b09172b`；16:47:44–17:00:29 = **765s**）：`TOTAL: fail=0 warn=2 info=5 -> PASS`（warn=2，较 R36 多 1，非 fail）；evidence OK（129/1904/6/1898/1900；已核对 31 处）；diagnostics PASS（102 codes）；17 套件 + l-borrow/l-mir/l-hir 全绿；borrow 168/168；R40 无代码改动。
 - **R40 CI**：run `52083678580`（`545d8bff`）failure（4 jobs 0 steps；billing annotation）；R39 runs `52083548864`/`52083570285` failure；**最后成功 R31 `4bd0e45c` run `52069690900`**；**D321 账单阻塞贯穿 R32–R40**；R32 未 clean；P36a 阻塞。

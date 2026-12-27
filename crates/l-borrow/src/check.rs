@@ -6602,12 +6602,25 @@ fn check_closure_consumption(
         }
         *slot = cyclic;
     }
-    // 使用计数：语句 RHS/终结符操作数（赋值目标不算使用）。
-    let mut uses: HashMap<u32, Vec<bool>> = HashMap::new();
-    let note = |locals: &[l_hir::LocalId], in_loop: bool, uses: &mut HashMap<u32, Vec<bool>>| {
+    // B10-R1（R41+ FP 收窄）：**路径敏感**消费计数（替代扁平“出现次数 >1 即拒”）。
+    // 旧：`if c { f() } else { f() }`（各分支一次）、`if c { return f() } f()`、分支 alias 各一次 → 计 2 → FP
+    //（Rust 允）。新：按 CFG 传播「到达各块时的最大已用次数」（cap 2）；仅当某条路径上**总使用 ≥2**、
+    // 或使用位于可回边的循环块（可能重复执行）才拒。分支互斥各一次 → join=max(1,1)=1 → 允；
+    // 顺序两次 / 分支后 join 再用 / 同分支两次 / 循环使用 → 仍拒（Rust E0382）。
+    // 注：这是 may-count（不跟踪“该路径是否已移动”的精确状态），保守方向保持：只放开**各分支互斥**、
+    // **提前返回**等确定安全形状；`f(); if c { f() }` 等仍拒。
+    let mut block_use: Vec<HashMap<u32, usize>> = vec![HashMap::new(); n];
+    let mut looped_locals: Vec<u32> = Vec::new();
+    let note = |locals: &[l_hir::LocalId],
+                bi: usize,
+                block_use: &mut Vec<HashMap<u32, usize>>,
+                looped: &mut Vec<u32>| {
         for l in locals {
             if consuming.contains_key(&l.0) {
-                uses.entry(l.0).or_default().push(in_loop);
+                if loop_block[bi] && !looped.contains(&l.0) {
+                    looped.push(l.0);
+                }
+                *block_use[bi].entry(l.0).or_insert(0) += 1;
             }
         }
     };
@@ -6615,7 +6628,7 @@ fn check_closure_consumption(
         for stmt in &block.stmts {
             if let Statement::Assign { value, .. } = stmt {
                 let ls = l_mir::verify::used_locals(value);
-                note(&ls, loop_block[bi], &mut uses);
+                note(&ls, bi, &mut block_use, &mut looped_locals);
             }
         }
         let mut ls: Vec<l_hir::LocalId> = Vec::new();
@@ -6629,13 +6642,62 @@ fn check_closure_consumption(
             } => ls.push(p.local),
             _ => {}
         }
-        note(&ls, loop_block[bi], &mut uses);
+        note(&ls, bi, &mut block_use, &mut looped_locals);
     }
-    let mut sorted: Vec<(u32, &Vec<bool>)> = uses.iter().map(|(k, v)| (*k, v)).collect();
+    // 前向数据流：in_max[b][local] = 任一到达 b 的路径上已用次数的最大值（截到 2）。
+    let succs_of = |b: usize| -> Vec<usize> {
+        let mut succ: Vec<usize> = Vec::new();
+        match &f.blocks[b].terminator {
+            Terminator::Goto { target } => succ.push(target.0 as usize),
+            Terminator::SwitchInt {
+                targets, otherwise, ..
+            } => {
+                for (_, t) in targets {
+                    succ.push(t.0 as usize);
+                }
+                succ.push(otherwise.0 as usize);
+            }
+            _ => {}
+        }
+        succ.retain(|s| *s < n);
+        succ
+    };
+    let mut in_max: Vec<HashMap<u32, usize>> = vec![HashMap::new(); n];
+    let mut changed = true;
+    let mut guard = 0usize;
+    while changed && guard < 64 {
+        changed = false;
+        guard += 1;
+        for b in 0..n {
+            let mut out: HashMap<u32, usize> = in_max[b].clone();
+            for (l, c) in &block_use[b] {
+                let e = out.entry(*l).or_insert(0);
+                *e = (*e + *c).min(2);
+            }
+            for s in succs_of(b) {
+                for (l, c) in &out {
+                    let e = in_max[s].entry(*l).or_insert(0);
+                    if *c > *e {
+                        *e = *c;
+                        changed = true;
+                    }
+                }
+            }
+        }
+    }
+    let mut max_use: HashMap<u32, usize> = HashMap::new();
+    for (b, cu) in block_use.iter().enumerate() {
+        for (l, c) in cu {
+            let base = in_max[b].get(l).copied().unwrap_or(0);
+            let e = max_use.entry(*l).or_insert(0);
+            *e = (*e).max((base + *c).min(2));
+        }
+    }
+    let mut sorted: Vec<(u32, usize)> = max_use.into_iter().collect();
     sorted.sort_by_key(|(k, _)| *k);
-    for (local, us) in sorted {
-        let looped = us.iter().any(|x| *x);
-        if us.len() > 1 || looped {
+    for (local, cnt) in sorted {
+        let looped = looped_locals.contains(&local);
+        if cnt > 1 || looped {
             let name = local_name(f, local);
             let _ = local;
             diags.push(

@@ -1,8 +1,8 @@
-# P36 Rust 差分矩阵（主线；D320 P36c；B9 R1–R39 基线；FN-2 族（含嵌套/别名链）R37–R39 修复；待 verify）——2026-12-27
+# P36 Rust 差分矩阵（主线；D320 P36c；B9 R1–R40 基线；B10-R1/R41+ FP 收窄；FN-2 族（含嵌套/别名链）R37–R39 修复；A40 族 FP R41 修复；待 verify）——2026-12-27
 
-> 角色：主线 AI（R33 初版；R34–R39 增补/D325 族与 FN-2 族修复）；与独立评审（`8b4d800a`；2A `6f867300`；2B `434974e9`；2C `32cf8fa2`；2D/D332/D333；2E `907f0b9e`；2F `814ea1de`；D335/D337/D340/D342/D344/D345）及 verify R31–R38 探针对齐；L2；只写 `docs/l9.5`；不跳 CI/不 waiver/不预判 v57；IR-83 保持 OPEN。
+> 角色：主线 AI（R33 初版；R34–R39 增补/D325 族与 FN-2 族修复；**R41/B10-R1 A40 族路径敏感修复**）；与独立评审（`8b4d800a`；2A `6f867300`；2B `434974e9`；2C `32cf8fa2`；2D/D332/D333；2E `907f0b9e`；2F `814ea1de`；D335/D337/D340/D342/D344/D345）及 verify R31–R38 探针对齐；L2；只写 `docs/l9.5`；不跳 CI/不 waiver/不预判 v57；IR-83 保持 OPEN。
 
-> **结论（R39 更新）**：**FN=2 族（含嵌套/别名链）R37–R39 全部修复（待 verify 复核）**：① D325 族（A26 R34；A29 R35）；② FN-2 直接（A34/A35/A39 R37）；③ FN-2 嵌套（A43 R38）；④ **FnA/FnB（D344；A45/A46）R39**；**修复后 FN-OPEN 0（待 R40/P36 终稿 verify）**；**更正：R38「FN-OPEN 0」不成立（FnA/FnB 残留真实别名，D344）→ R39 修复**；A40 族 + A47 保守 FP（D340；冻结候选）；FN-DIFF C23/C23b/A32 接受（rustc 保守；运行时安全）；C12 对齐；HashMap B18/B19=N/A；冻结 FP→R41+；`return t.0`/`return w`=GAP-03。
+> **结论（R41/B10-R1 更新）**：**B10-R1（R41+ FP 收窄）**：A40 族（if/else 各一次、提前返回守卫、if/else 各 return、分支 alias 各一次）→ **FIXED B10-R1（Rust 允；R37–R40 拒）**；**A47** 只读内层两次仍保守 FP（→B10+）；**R32/R36/R40 CI 重跑 4/4 绿（D354；Man-code 公开 D353）；D354：clean 31/40，P36/B9 clean 待 independent/verify 复核（不预判 40/40 clean）**；**B10 非 B9**。**FN=2 族（含嵌套/别名链）R37–R39 全部修复（待 verify 复核）**：① D325 族（A26 R34；A29 R35）；② FN-2 直接（A34/A35/A39 R37）；③ FN-2 嵌套（A43 R38）；④ **FnA/FnB（D344；A45/A46）R39**；**FN=2 族（含嵌套/别名链）R37–R39 全部修复（待 verify 复核）**：① D325 族（A26 R34；A29 R35）；② FN-2 直接（A34/A35/A39 R37）；③ FN-2 嵌套（A43 R38）；④ **FnA/FnB（D344；A45/A46）R39**；**修复后 FN-OPEN 0（待 R40/P36 终稿 verify）**；**更正：R38「FN-OPEN 0」不成立（FnA/FnB 残留真实别名，D344）→ R39 修复**；A40 族 + A47 保守 FP（D340；冻结候选）；FN-DIFF C23/C23b/A32 接受（rustc 保守；运行时安全）；C12 对齐；HashMap B18/B19=N/A；冻结 FP→R41+；`return t.0`/`return w`=GAP-03。
 
 ## 0. 方法
 
@@ -10,24 +10,24 @@
 - 分类：`CLOSED`=对齐；`FP`=保守拒绝（Rust 允/Man 拒；非 FN）；`FP-STRUCT`=结构规则；`GAP`=语言 GAP；`N/A`=类型层不支持；`FN-DIFF`=Man 允/Rust 拒的 rustc 保守差异（运行时安全；接受文档化）；`FIXED`=已修 FN 族；`FN-OPEN`=已确认未修 FN（必修）；`UNVERIFIED`=未独立覆盖。
 - 非穷尽：不是完整等价性证明；不含 fuzz/形式化。
 
-## 1. 行计数（R39）
+## 1. 行计数（R41/B10-R1）
 
 | 状态 | 行数 |
 |---|---|
-| CLOSED | 80 |
-| FIXED | 8 |
+| CLOSED | 81 |
+| FIXED | 9 |
 | FN-DIFF | 3 |
-| FP | 11 |
+| FP | 10 |
 | FP-STRUCT | 1 |
 | FP/UNVERIFIED | 1 |
 | GAP-03 | 2 |
 | N/A | 2 |
 | UNVERIFIED/保守 | 1 |
-| **合计** | **109** |
+| **合计** | **110** |
 
 ## 2. 闭包捕获/路径
 
-| # | 模式 | Man R39 | Rust | 状态/证据 |
+| # | 模式 | Man R41 | Rust | 状态/证据 |
 |---|---|---|---|---|
 | A1 | sa.arr[0]=sa.w; f=|| sa.arr[0].inner.r.a; f() | 允 | 允 | **CLOSED**；R31/R32 tests; P36a probes |
 | A2 | 同上 arr[1]/format/+1/动态下标/共享标量引用/实参/return | 允 | 允 | **CLOSED**；R33 probe; P36a |
@@ -68,15 +68,16 @@
 | A37 | 只读闭包两次调用（`|| sa.w.inner.r.a`） | 允 | 允 | **CLOSED R36（修后须保持）**；R36 probe N4 |
 | A38 | FnOnce 闭包单次调用（`|| take_w2(sa.w); f()`） | 允 | 允 | **CLOSED R36（修后须保持）**；R36 probe N5 |
 | A39 | **FN-2 线性化缺口 4 例**（`f(); let g=f; g()`、`let g=f; f()`、`let g=f; f(); g()`、`let g=f; g(); let z=f()`） | R35 允 → **R37 拒** | E0382 | **FIXED R37（D337 verify 缺口）**；R37 probes L1–L4；R37 test |
-| A40 | `if c { f() } else { f() }`（FnOnce 闭包两分支各调用一次；无后续使用） | 拒（按 2 次使用） | 允 | **FP R37（保守；非 FN；记录）**；R37 probe L7 |
+| A40 | **A40 族（D340）**：`if c { f() } else { f() }`（两分支各一次）；`if c { return f() } return f()`；`if c { return f() } else { return f() }`；分支 alias 各一次 | R37–R40 拒（扁平计数）→ **R41/B10-R1 允** | 允 | **FIXED B10-R1（R41；D340 冻结 FP 收窄）**；R41 test `fn_once_path_sensitive_consumption_b10r1`；probes b10r1 C1/C2/C3/C7 |
 | A41 | FnOnce 闭包在循环内调用（`while … { f() }`；静态 1 次） | 拒（循环块） | E0382 | **CLOSED R37**；R37 test N9 |
 | A42 | 共享捕获闭包两次调用（`let r=&sa.w.inner.r.a; let f=|| *r; f(); f()`） | 允 | 允 | **CLOSED R37**；R37 probe L5 |
 | A43 | **FN-2 嵌套传递**：捕获并调用/移出可消费闭包的闭包也可消费（`let g=|| f(); g(); g()`、`let h=g; g(); h()`、三层 `h(); h()`、`g=|| { let x=f; x() }; g(); g()`） | R37 允（FN-2 嵌套同族）→ **R38 拒** | E0382 | **FIXED R38（D332 同族；嵌套）**；R38 test `nested_fn_once_closure_consumed_r38`（4 允+7 拒）；probes K1/K2/K5/K8/K10 |
 | A44 | 嵌套闭包合法：`g()` 一次、`let h=g; h()`、只读嵌套两次（`f=|| sa.w.inner.r.a; g=|| f(); g(); g()`）、`g()` 后不再用 f | 允 | 允 | **CLOSED R38**；R38 test；probes K3/K4/K9/K11 |
 | A45 | **FnA（D344）**：外层闭包内调用同一可消费内层闭包两次（`let g=|| { let a=f(); let b=f(); a+b }; g()`；`vec_push`/take_w2 版同） | R38 允（真实运行时别名）→ **R39 拒** | E0382 | **FIXED R39（D344/D345；A43 同族）**；R39 test `fn_once_nested_inner_and_alias_chain_r39`；probes FnA/P2 |
 | A46 | **FnB（D344）**：闭包别名链后嵌套（`let g=|| f(); let x=g; let h=|| x(); h(); h()`；三层别名链同；`h(); x()`） | R38 允（真实运行时别名）→ **R39 拒** | E0382 | **FIXED R39（D344/D345；A43 同族）**；R39 test；probes FnB/chain3/FnB_h_then_x |
-| A47 | **只读内层闭包两次**（`let f=|| sa.w.inner.r.a; let g=|| { let a=f(); let b=f(); a+b }; g()`） | 拒（保守） | 允 | **FP R39（保守；非 FN；A40 族）**；R39 probe P7 |
+| A47 | **只读内层闭包两次**（`let f=|| sa.w.inner.r.a; let g=|| { let a=f(); let b=f(); a+b }; g()`） | 拒（保守） | 允 | **FP（R39 起；R41 仍保守拒；非 FN；→B10+）**；R39/R41 probe P7 |
 | A48 | **R39 合法保持**：chain2_once/chain3_once；内层单次（P3/P9）；`while i<1 { return f() }`（P4）；只读内层单次+外层两次（P8） | 允 | 允 | **CLOSED R39**；R39 test；probes chain2_once/chain3_once/P3/P4/P8/P9 |
+| A49 | **R41/B10-R1 合法/非法形状**：`f(); f()`、分支后 join 再用、先用后分支再用、循环内调用、同分支两次、alias 分支各一次后再用、分支内 alias 两次 | 拒 | E0382 | **CLOSED B10-R1（R41）**；R41 test；probes b10r1 C4/C5/C6/C8/C9/C11/C12 |
 
 ## 3. 容器 API
 
@@ -163,8 +164,8 @@
 
 - **FN**：**FN=2 族（含嵌套/别名链）R37–R39 全部修复（待 verify 复核）**：D325 族 A26 R34/A29 R35；FN-2 直接 A34/A35/A39 R37；嵌套 A43 R38；**FnA/FnB（D344）A45/A46 R39**；**修复后 FN-OPEN 0（待 R40/P36 终稿 verify）**；**更正：R38「FN-OPEN 0」不成立（FnA/FnB 残留真实别名，D344）→ R39 修复**；两闭包同字段仍拒。
 - **FN-DIFF（rustc 保守；运行时安全；非 P0；D329/D330 接受文档化）**：C23/C23b（循环内字段重借用）、A32（H7/H8 闭包移出字段后重初始化）。
-- **FP 保守（D340 冻结 A40 族；非 FN）**：A40 `if c { f() } else { f() }`（及提前返回等变体）；**A47** 只读内层闭包两次（R39 新；Rust 允；保守拒；A40 族）；冻结候选/记录。
-- **P36c/R39 必修**：FnA/FnB → FIXED R39（待 verify）；HashMapInsert/HashMapGetOrInsert 字段来源 → N/A；HashMapGet 聚合路径 → N/A；A16/D10 冻结（待 Lead 确认）；其余未验证/复杂项 → 冻结→R41+。
+- **FP 保守（非 FN）**：**A47** 只读内层闭包两次（R39 起；R41 仍保守拒；→B10+）；A13/A14/A15/A16-D10/A17/A18/B6/B7/B13/B14；**A40 族已 FIXED B10-R1（R41）**；冻结候选/记录。
+- **P36c/R39 必修**：FnA/FnB → FIXED R39（待 verify）；HashMapInsert/HashMapGetOrInsert 字段来源 → N/A；HashMapGet 聚合路径 → N/A；A16/D10 冻结（待 Lead 确认）；其余未验证/复杂项 → 冻结→R41+。**B10-R1（R41+）**：A40 族 → FIXED；A47 → 仍 FP（→B10+）；A16/D10 → B10+；FN-2 回归保持。
 - **低价值保守 FP（冻结文档化；R41+/post-Gate-L；不写成已验证）**：A13 捕获后共享读同一字段；A14 嵌套闭包；A15 FnMut 写 env；A16/D10 移出 `&mut` 字段；A17 间接读 env（A22–A25 已收窄）；A18 根 `&mut` 写；B6 `vec_extend(v1,v2)`；B7 `vec_extend` Vec<i64> 元素；B13 `vec_get` 可变/`&mut *vec_get`；B14 `vec_get` 写；C12 已更正对齐；A40 族；A47。
 - **GAP（非 FN）**：E5/E6（`return t.0`/`return w`/返回引用；v1 无生命周期）→ GAP-03；A27 闭包返回元素亦先触发 E-BORROW-ESCAPE；不宣称已支持。
 - **IR-83**：**OPEN（不关闭/不新开）**；D325 族 + FN-2（含嵌套/别名链）已修（R34/R35/R37/R38/R39；待 verify）；FN/P0/未验证在 P36c 收敛后由 Lead/verify 决定关闭时机。
@@ -172,7 +173,7 @@
 ## 8. 证据与限制
 
 - 独立矩阵：`8b4d800a`；2A `6f867300`；2B `434974e9`；2C `32cf8fa2`；2D/D332/D333；2E `907f0b9e`；2F `814ea1de`；D335/D337/D340/D342/D344/D345。
-- 探针：`r36/`（N1–N6）；`r37/`（N1–N16、L1–L8）；`r38/`（K1–K13）；`r39/`（FnA/FnB、P1–P9、M1–M8 + README）。
-- R39 回归测试：`fn_once_nested_inner_and_alias_chain_r39`（6 允+8 拒）；`borrow_soundness` 167→168；总测试 1900；R-12 11/11（sha `38F9CDF4…`）；evidence OK（129/1904/6/1898/1900）。
-- 限制：非形式化等价证明；未 fuzz；R39 修复待 verify 独立复核；A40 族/A47 为保守 FP（冻结，不写成已验证）；A32/H7/H8 与 C23/C23b 为 rustc 保守差异；A16/D10 冻结；CI 受 D321 账单阻塞；P36b 不 clean；R37–R39 未 clean；不预判 v57。
+- 探针：`r36/`（N1–N6）；`r37/`（N1–N16、L1–L8）；`r38/`（K1–K13）；`r39/`（FnA/FnB、P1–P9、M1–M8 + README）；**`b10r1/`（C1–C12 + README）**。
+- R39 回归测试：`fn_once_nested_inner_and_alias_chain_r39`（6 允+8 拒）；`borrow_soundness` 167→168；总测试 1900；R-12 11/11（sha `38F9CDF4…`）；evidence OK（129/1904/6/1898/1900）。**R41/B10-R1**：`fn_once_path_sensitive_consumption_b10r1`（4 允+7 拒）；borrow **169**；总测试 **1901**；R-12 11/11（sha `FE522860B20647BC`）；evidence OK（129/1905/6/1899/1901）。
+- 限制：非形式化等价证明；未 fuzz；R39/R41 修复待 verify 独立复核；A47 等为保守 FP（冻结，不写成已验证）；A32/H7/H8 与 C23/C23b 为 rustc 保守差异；A16/D10 冻结→B10+；**CI：R32/R36/R40 重跑 4/4 绿（D354）；D354 clean 31/40、P36/B9 clean 待 independent/verify 复核（不预判 40/40 clean）；B10 非 B9**；不预判 v57。
 

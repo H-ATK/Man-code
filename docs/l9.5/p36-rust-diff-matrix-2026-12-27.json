@@ -32,7 +32,7 @@
       "E5/E6 返回含引用聚合/引用（GAP-03；v1 无生命周期；非 FN）"
     ],
     "ir83": "OPEN（不关闭；不新开）",
-    "note": "接受并冻结的 FP 不写成已验证；残余 → R41+/post-Gate-L；P36b 必修以 FN/P0/未验证为主；R33 无代码改动（矩阵+HashMap N/A 探针）",
+    "note": "v56（D346）；B10-R1（R41+ FP 收窄）；IR-83 OPEN；B9 40/40 收口、clean 31/40（CI 重跑绿，clean 待复核）；不预判 v57",
     "fn_diff": [
       "C23 循环内字段重借用（Man allow / rustc E0499；rustc-conservative；运行时安全；待 Lead 决定）"
     ],
@@ -86,6 +86,12 @@
       "修：① 闭包体 `__closure_*` 内 env cap 载入 Closure 局部（+别名）为可消费候选，使用 >1/循环 → 拒；② 别名传播与嵌套不动点合并迭代",
       "回归 `fn_once_nested_inner_and_alias_chain_r39`（6 允+8 拒）；borrow 167→168；总测试 1900；R-12 11/11（38F9CDF4）；chain2_once/chain3_once/P3/P4/P8/P9 允；FnA/FnB/P1/P2/P5/P6/h();x() 拒",
       "矩阵 109 行：A45/A46=FIXED R39；A47=FP（只读内层两次；A40 族）；A48=CLOSED R39；FN-OPEN 0；**更正：R38「FN-OPEN 0」不成立（FnA/FnB 残留）→ R39 修**；R39 未 clean（CI）"
+    ],
+    "r41": [
+      "**B10-R1（R41+）路径敏感闭包消费计数**：A40 族 FP（if/else 各一次、提前返回守卫、if/else 各 return、分支 alias 各一次）→ **FIXED R41**（Rust 允；R37–R40 拒）",
+      "修：`check_closure_consumption` 扁平计数 → CFG 前向 may-count（cap 2）+ 循环块；顺序/join/循环/同分支两次/alias 后复用仍拒（E0382）",
+      "回归 `fn_once_path_sensitive_consumption_b10r1`（4 允+7 拒）；borrow 168→169；总测试 1901；R-12 11/11（FE522860B20647BC）；A47 只读内层两次仍 FP（→B10+）",
+      "矩阵 110 行：A40=FIXED B10-R1；A49=CLOSED B10-R1；FP 10；FIXED 9；**B10 非 B9（B9 状态不变；CI 重跑 R32/R36/R40 4/4 绿；clean 待 independent/verify 复核）**"
     ]
   },
   "rows": [
@@ -1093,11 +1099,11 @@
       "id": "A40",
       "category": "闭包捕获/路径",
       "pattern": "`if c { f() } else { f() }`（FnOnce 闭包两分支各调用一次；无后续使用）",
-      "man_r32": "拒（按 2 次使用）",
+      "man_r32": "R37–R40 拒（按 2 次使用）→ **R41/B10-R1 允**",
       "rust": "允",
-      "status": "FP R37（保守；非 FN；记录）",
-      "evidence": "R37 probe L7",
-      "note": "Rust 路径敏感允许；Man 静态计数保守拒；与 A13–A18 同类冻结候选；不写成已验证"
+      "status": "FIXED B10-R1（R41；D340 冻结 FP 收窄）",
+      "evidence": "R41 test `fn_once_path_sensitive_consumption_b10r1`；probes b10r1/C1",
+      "note": "if/else 两分支各调用一次（无后续使用）；Rust 允；R37–R40 保守 FP（D340 冻结）→ R41 路径敏感修复"
     },
     {
       "id": "A41",
@@ -1164,8 +1170,8 @@
       "pattern": "**只读内层闭包两次**（`let f=|| sa.w.inner.r.a; let g=|| { let a=f(); let b=f(); a+b }; g()`）",
       "man_r32": "拒（保守）",
       "rust": "允",
-      "status": "FP R39（保守；非 FN；A40 族）",
-      "evidence": "R39 probe P7",
+      "status": "FP（R41 仍保守拒；只读内层两次；→B10+）",
+      "evidence": "R39/R41 probe P7",
       "note": "Rust 只读 Fn/Copy 可重复调用；Man 把闭包体内捕获闭包作可消费候选 → 保守拒；冻结候选/记录"
     },
     {
@@ -1177,6 +1183,15 @@
       "status": "CLOSED R39",
       "evidence": "R39 test；probes chain2_once/chain3_once/P3/P4/P8/P9",
       "note": ""
+    },
+    {
+      "id": "A49",
+      "category": "闭包捕获/路径",
+      "pattern": "**R41/B10-R1 路径敏感合法形状**：`if c { return f() } return f()`；`if c { return f() } else { return f() }`；分支内 `let g=f; g()` 各一次；`f()` 顺序/join/循环/同分支两次/alias 后复用仍拒",
+      "man_r32": "R37–R40 拒（扁平计数）→ **R41 允（合法）/拒（非法）**",
+      "rust": "允 / E0382",
+      "status": "CLOSED B10-R1（R41）",
+      "evidence": "R41 test；probes b10r1 C1–C12"
     }
   ]
 }

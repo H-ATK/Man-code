@@ -1,8 +1,8 @@
 {
-  "stage": "**B9 40/40 收口（P36 终稿；P36a 阻塞；P36b/P36c 不 clean：CI D321 + verify；clean 31/40；R32–R40 未 clean 均因 CI；R40 门 765s PASS）**；**IR-83 [P0] OPEN（v56：83/OPEN 8；P0 4；P2 4；closed 67；P0 45/41）**；**FN=2 族 R34/R35/R37/R38/R39 修复（FN-OPEN 0 待 verify）**；**A40 族+A47 FP**；**Gate-L NOT_PASSED；1.0 未完成**；**B9 结束；CI 待用户；R41+ 待 Lead/用户**；无发布/P0 不 waiver/L2。",
-  "updated_at": "2026-12-27T19:35:00+08:00",
+  "stage": "**B10 1/40（R1 收口：A40 族 FIXED（路径敏感闭包消费计数）；A47 仍 FP；borrow 169；测试 1901；B10 非 B9、不混入 B9 clean）**；**B9 40/40 收口；clean 31/40；R32/R36/R40 CI 重跑 4/4 绿（D354）；P36/B9 clean 待 independent/verify 复核（不预判 40/40 clean）**；**IR-83 [P0] OPEN（v56：83/OPEN 8；P0 4；P2 4；closed 67；P0 45/41）**；**Gate-L NOT_PASSED；1.0 未完成**；无发布/P0 不 waiver/L2；不预判 v57。",
+  "updated_at": "2026-12-27T17:28:34+08:00",
   "tests": 1901,
-  "commit": "51cf74d2",
+  "commit": "TBD",
   "release_status": "NO_RELEASED_VERSION；Gate-L NOT_PASSED；1.0 未完成；发布仅用户决定",
   "release_policy": {
     "decision": "D121–D125",
@@ -49,8 +49,8 @@
       "closed": 41,
       "open": 4
     },
-    "ir83": "OPEN [P0]：&mut 聚合+闭包 env 别名族；R21–R39；A26/A29/A34/A35/A39/A43/A45/A46 修复；FP→R41+；C23/C23b/A32 保守差异；A40 族+A47 FP；不新开 IR、不关闭",
-    "note": "v56（D346）：83 findings；P0 4；closed 67；P0 45/41；IR-83 OPEN（暂不关闭；待 CI/P36 clean 后 independent/verify 复核）；FN-OPEN 0；A40/A47 FP 冻结；B9 40/40 收口；clean 31/40；R32–R40 未 clean 全因 CI 账单 D321；P36 不 clean；不预判 v57"
+    "ir83": "OPEN [P0]：&mut 聚合+闭包 env 别名族；R21–R39 收口；A26/A29/A34/A35/A39/A43/A45/A46 修复；A40 族 FIXED B10-R1；FP→B10+；C23/C23b/A32 保守差异；A47 FP；不新开 IR、不关闭",
+    "note": "v56（D346）；IR-83 OPEN；B9 40/40；B10 1/40；不预判 v57"
   },
   "c4": {
     "status": "frozen / DEFERRED / not acceptable / not rebuilt",
@@ -72,21 +72,11 @@
   },
   "tasks": {
     "mainline": "B9 40/40 收口；P36 终稿/verify 验收；用户选 A 修账单（保持私有）；待账单好后重跑 R32/R36/R40 CI；之后 P36 clean 复核/Gate-L 其他块",
-    "p35_independent": "task-106 COMPLETED: P35 final e5dcab73 accepted",
-    "p35_verify": "task-107 COMPLETED: R21–R30 verify 10/10; P35 final accepted",
-    "docs_task105": "completed（4338af84；R20/P34 批次；D288）",
-    "docs_task108": "completed/accepted（3c170f08；3 文件 docs-only；R21–R26/P35a–P35f/verify R21–R26；D305）",
-    "repair": "standby；GAP-35 OPEN/task-62 待窗口",
-    "completed": [
-      "task-99",
-      "task-100",
-      "task-105"
-    ],
-    "docs_task109": "completed/accepted (f17cad11; 3 files docs-only; R27–R30/P35 final/verify; no R31+; D319)",
     "p36_independent": "task-110 completed; post-CI clean re-review requested: P36a/b/c, P36/B9 clean, IR-83 closure timing; P36b FN-2 timing",
     "p36_verify": "task-111 completed; post-CI clean re-review requested: CI 4/4 confirm, P36a/b/c, P36b FN-2 timing, P36/B9 clean, IR-83 closure",
     "p36_docs": "completed/accepted: task-112 a7e08890 (3 files docs-only; R31–R40/P36 final/verify; clean 31/40/P36 not clean written; residual 0; D348)",
-    "docs_task112": "pending/in_progress: P36 R31–R40/P36 终稿; wait verify/clean; 减小批次; no R41+"
+    "mainline_b10": "B10 R1–R40（R1 收口：A40 族 FIXED；B10 非 B9）；R2+：A47/A16-D10/A13–A18/B6/B7/B13/B14/GAP-03/Gate-L 其他关键块；CI 绿后 B9 clean 复核由 Lead/independent/verify 主导",
+    "done": "task-99/100/105/106/107/108/109/110/111/112 completed（P33–P36/docs）；repair standby/GAP-35 OPEN"
   },
   "b7": {
     "rounds_done": 29,
@@ -103,7 +93,7 @@
     "rounds_committed": 40,
     "rounds_total": 40,
     "current_round": 40,
-    "state": "B9 40/40 closed; clean 31/40; R32/R36/R40 CI 4/4 green; P36/B9 clean review in progress; P36 not clean yet; Man-code public permanently; FN-OPEN 0; IR-83 OPEN",
+    "state": "B9 40/40 收口；clean 31/40；R32–R40 CI 重跑 4/4 绿（D354）；clean 待 independent/verify 复核；P36 终稿 9b03b5a3/verify d2f5814e 验收；FN-OPEN 0；IR-83 OPEN v56",
     "r39": {
       "commit": "da7e29f5",
       "report": "b9-r39-fna-fnb-alias-chain-2026-12-27.md",
@@ -178,9 +168,6 @@
     ],
     "git": "pre-slim versions in git history"
   },
-  "d293": "状态文件瘦身（AGENTS/HANDOFF/manifest）+ 降频/事件驱动 + 门前预检/门CI并行 + 复核每2轮批次 + 同族IR-83授权；不降L2/P0/不得删证据；B9 24/40 clean；R25 c91b5f27 门中；IR-83 OPEN；Gitee PAT 待撤销；不预判 v57",
-  "d294": "Gitee PAT revoked/deleted by user 2026-12-27; Gitee mirror SSH-only; no token stored; B9 24/40 clean; R25 gate running；R25 收口（门 820.3s/1887/CI 52043234024 success；borrow 155；R21 4 FP+容器 API+字段路径 a/b/c；IR-83 OPEN）；B9 25/40；R26 WIP",
-  "d295": "R25 收口 25/40（c91b5f27/5325e630；门 820.3s/1887；CI 52043234024 4/4；borrow 155；R21 4 FP+a/b/c+裸局部容器 API；R25 未 clean）；P35e 新残留 FN A–E（容器 API 字段/元素来源实参）→R26+；IR-83 OPEN；R26 WIP；v56 不变；不预判 v57",
   "d296": "dsh-usage Gitee 公开镜像准备：本地 SHA-1/clean/secret scan clean；remote gitee 已加；Gitee 仓待用户建空公开仓；建后推 main+6 tags；PAT 已撤销/SSH",
   "repo_mirror_extra": {
     "repo": "dsh-usage",
@@ -259,35 +246,6 @@
   "d303": "User decided to keep fork awesome-dsh-plugin public; final GitHub visibility: 11 private + 2 public (dsh-usage + awesome-dsh-plugin fork); no deletion/duplication; Gitee unchanged",
   "d304": "B9-R27 收口 27/40（5037e4ca/e91b498e；门 895.4s/1889；CI 52048421279 4/4；borrow 157；vec_get 值聚合元素+Format/Print 字段读取；P35g 无新残留 FN）；R27 未 clean；verify R27 待；R28 待；IR-83 OPEN；v56；不预判 v57",
   "d305": "docs task-108 accepted 3c170f08 (3 files docs-only; R21–R26/P35a–f/verify; residual 0; no R27+ results; tutorial/HTML/Gitee/GitHub untouched); task-108 complete; task-109 created (R27–R30)",
-  "ci_blocker": {
-    "issue": "linux-full CI fails No space left on device on runner",
-    "first_failing_commit": "90c43bc0 (D302; 11:08)",
-    "last_success": "5037e4ca CI 52048421279",
-    "failing_runs": [
-      "52048640505",
-      "52050247199",
-      "52050274229",
-      "52050306500",
-      "52050838902",
-      "52050925777",
-      "52051057658",
-      "52053463883"
-    ],
-    "current_run": "52055348136 (1a0c1830) in_progress",
-    "other_jobs": "windows/ubuntu-latest/arm success",
-    "caches": 0,
-    "root_cause_hypothesis": "private visibility change -> Actions cache absent (caches=0) -> full rebuild fills runner disk",
-    "fix_options": [
-      "keep private + mainline adds free-disk step in ci.yml linux-full (recommended)",
-      "make Man-code public (not recommended; violates user privacy)",
-      "skip CI (not allowed)"
-    ],
-    "decision": "pending user/mainline; R28 not clean; R29 not started",
-    "ci_private_note": "CI API requires auth after D302; use local stored GitHub credential or Lead facts",
-    "mainline_fix": "2f97fb82 fix(ci) linux-full cleanup (free .NET/Android/GHC/Boost/apt; delete 2GB LLVM archive; QEMU apt clean; df -h); CI run 52055653146 in progress; other jobs pass",
-    "status": "RESOLVED: cleanup fix 2f97fb82 effective; CI 52055687562 (41b8d0ff) success 4/4; linux-full green",
-    "validated_by": "run 52055687562 (41b8d0ff; includes f0c8a803+2f97fb82) success 4/4; 52055653146 linux-full success; 52055603597 (without cleanup) linux-full failure"
-  },
   "d306": "R28 stall: linux-full CI No space left on device since D302; R28 not clean; R29 not started; keep-private + CI free-disk step recommended; user/mainline decision pending; CI API now private (use stored credential)",
   "d307": "verify R27 da260a35；R27 clean 由 Lead 记；B9 27/40 clean；R28 未 clean（CI 清盘修复 2f97fb82 运行中）；R29 未起；IR-83 OPEN；v56；不预判 v57",
   "d308": "CI cleanup fix validated: run 52055687562 (41b8d0ff) success 4/4; R28 CI blocker resolved; R28 not clean (backfill/P35h/verify pending); R29 not started; B9 27/40 clean; IR-83 OPEN; v56",
@@ -323,71 +281,9 @@
   "p36_plan": {
     "decision": "D320",
     "doc": "docs/l9.5/p36-accelerated-waves-fast-order-2026-12-27.md",
-    "waves": {
-      "P36a": "R31-R32; complete existing closures; verify R31/R32",
-      "P36b": "R33-R36 (4 rounds in 1 wave); Rust diff matrix first; fix must-fix + high-value FP; accepted FP frozen; one gate/CI/review/verify",
-      "P36c_final": "R37-R40 (4 rounds in 1 wave); diff resweep; final gate/CI/verify/independent; P36 final; B9 40/40; docs batch"
-    },
-    "gate_rule": "full gate + CI 4/4 + independent review + verify + backfill per wave; failures preserved; no waiver",
-    "must_fix": [
-      "FN/unsound/P0 candidates",
-      "HashMapInsert/HashMapGetOrInsert field sources (verify first)",
-      "Vec-of-agg/HashMapGet/vec_get mutable-write/vec_extend if FN",
-      "new differential FN"
-    ],
-    "accepted_fp": [
-      "nested closures/FnMut/indirect env",
-      "shared read same captured field/root &mut write/complex capture or reinit",
-      "vec_extend(v1,v2) value copy",
-      "Vec-of-agg/HashMapGet (if no FN)",
-      "complex/loop reinit",
-      "return t.0/return w = v1 no-lifetime GAP",
-      "E-NOT-A-PLACE structural rule separate"
-    ],
-    "residual_to": "R41+/post-Gate-L; IR-83 stays OPEN",
-    "fast_order": "B9 P36a→P36b→P36c → B9 40/40 + P36 final/docs → Gate-L other key blocks (GL-11 rest, GL-04, GL-08/09/10; parallel GL-01/CI, GL-05/06/07/COMMON-01) → Gate-L → Gate-E → Gate-S",
-    "no_rewrite": true,
-    "budget_note": "3 waves instead of per-round gates; stop polishing low-value FP; balance prioritized",
-    "status": "P36a blocked (R32 CI); P36b not clean; P36c R37-R40; R38 closed but residual A43 FN; R39 WIP fix; R40 final; CI billing",
-    "matrix": "2A 6f867300; 2B 434974e9; 2C 32cf8fa2 accepted; D325 FN fixed R34 (verify+independent 16/16); FN=0 from R34 (pending P36b verify); C12/multi-cap corrected to aligned (not FP); C23/C23b Rust-conservative divergence accepted",
-    "accepted_fp_frozen": [
-      "A13 shared read captured path",
-      "A14 nested closure",
-      "A15 FnMut",
-      "A16/D10 direct &mut field move",
-      "A17 indirect env (narrowed)",
-      "A18 root &mut write",
-      "B6/B7 vec_extend",
-      "B13/B14 vec_get mutable/write",
-      "remaining complex/loop reinit (not exhausted)"
-    ],
-    "matrix2a": "6f867300 accepted; H33 HashMap i64,i64 only; B18/B19 N/A (aggregate values E-UNSUPPORTED); FN 0; remaining must-fix: VecExtend/VecGet residual, some Rvalue, complex/loop reinit, closure indirect/multi-cap, &mut field move evaluation; GAP return-ref; frozen FP per D322"
-  },
-  "ci_blocker_billing": {
-    "issue": "GitHub Actions jobs not started: recent account payments failed or spending limit needs increase",
-    "evidence_runs": [
-      "52072095968",
-      "52072133193",
-      "52072234735",
-      "52072262252",
-      "52073235904",
-      "52074150404"
-    ],
-    "annotation": "The job was not started because recent account payments have failed or your spending limit needs to be increased. Please check Billing & plans",
-    "r31_last_green": "run 52069690900 (4bd0e45c) success 4/4 before billing block",
-    "not_cause": "R32 code or D306 runner disk",
-    "options": [
-      "fix GitHub billing/spending limit (recommended; keep private)",
-      "temporarily make Man-code public (free public Actions; privacy tradeoff)",
-      "alternative CI/self-hosted runner (setup; not immediate)",
-      "skip CI (not allowed)"
-    ],
-    "decision": "B permanent public (D353): Man-code stays public; no revert to private; public standard runners free; billing issue no longer blocks Man-code CI",
-    "rerun_plan": {
-      "P36a": "R32 e22917c6 run 52073235904 att3 SUCCESS 17:24",
-      "P36b": "R36 7c731280 run 52080147547 att2 in_progress",
-      "P36c": "R40 545d8bff run 52083678580 att2 in_progress"
-    }
+    "waves": "P36a=R31–R32; P36b=R33–R36; P36c/final=R37–R40",
+    "gate_rule": "每波全量门+CI 4/4+独立复核+verify+回填；失败保留；不 waiver",
+    "status": "B9 40/40 收口；clean 31/40；R32/R36/R40 CI 重跑 4/4 绿；clean 待 independent/verify 复核；P36 终稿 9b03b5a3/verify d2f5814e 验收"
   },
   "editor_scope": {
     "decision": "D326",
@@ -464,7 +360,6 @@
     "c23": "C23/C23b Rust-conservative divergence (E0499; Man allow; no real alias/runtime issue; non-Man-FN/P0; accept/document, no fix; independent confirmed)",
     "r34": "34/40 closed; not clean (P36b wave gate/CI at R36); borrow 164/tests 1896"
   },
-  "d332": "New FN-2 real runtime alias: FnOnce closure repeat call/copy -> duplicate &mut alias; pre-existing R24-R35; IR-83 same family (no new IR); must fix R36 or P36c; FN=2 families (D325 fixed, FnOnce open); IR-83 OPEN; P0 no waiver; R35 not clean; R36 gate running; CI billing; v56",
   "matrix2d": {
     "commit": "bcd84427",
     "r35": "R35 A29 fix independent G1/G2+8 variants; zero regression; H7/H8 Rust-conservative accepted",
@@ -546,53 +441,33 @@
     "r39": "WIP check.rs (A43 fix); R40 final"
   },
   "p36_final": {
-    "commit": "9b03b5a3",
-    "verify": "d2f5814e",
-    "status": "accepted (technical review); P36 NOT clean (CI billing; P36a blocked/P36b/P36c not clean); B9 40/40 closed; clean 31/40; FN-OPEN 0; IR-83 OPEN",
-    "matrix": "R40 version 109 rows",
-    "next": "await user billing fix; rerun R32/R36/R40 heads; P36a/b/c clean review; P36 clean/B9 clean 40/40; IR-83 closure timing review; then Gate-L other blocks"
+    "report": "docs/l9.5/b9-r40-p36-final-2026-12-27.md",
+    "matrix": "110 rows (R41)",
+    "fn": "FN=2 族 R34/R35/R37/R38/R39 修复；FN-OPEN 0；A40 族 FIXED B10-R1；A47 FP",
+    "tests": "borrow 169; total 1901; checks 406",
+    "gate": "R40 765s PASS (R39 tree)",
+    "clean": "B9 clean 31/40；P36/R32–R40 clean 待 independent/verify 复核"
   },
-  "d346": "B9 40/40 closed; P36 final 9b03b5a3 accepted; verify R40 d2f5814e; clean 31/40; R32–R40 9 not clean all CI billing D321; P36 not clean; P36a blocked; P36b/P36c not clean; FN-OPEN 0; A40/A47 FP; IR-83 OPEN; P0 no waiver; v56; CI decision A/B/C/D pending",
-  "d347": "User chose CI option A: fixes GitHub billing/spending limit; keep private; await confirmation; then rerun 3 wave heads R32 e22917c6, R36 7c731280, R40 545d8bff; success + verify -> P36a/b/c clean; B9 clean 40/40/P36 clean; IR-83 closure review; then Gate-L other blocks; docs task-112; no release/P0 waiver/L2; v56",
-  "d348": "docs task-112 accepted a7e08890 (3 files docs-only; B9 40/40, clean 31/40, P36 not clean, D347 A, IR-83 OPEN, no R41+); latest push is docs not new mainline code; no new commits after R40; CI still billing (a7e08890 run 52085677599 failure); await user billing fix to rerun R32/R36/R40",
   "goal_state": "active; round 11; CI restored (public); P36/B9 clean review by independent/verify; B10 WIP separate; no release/P0 waiver/L2",
-  "d349": "Goal round 8: no new mainline code; latest push docs a7e08890 accepted; B9 40/40 closed, clean 31/40, P36 not clean (CI billing); user option A pending; tasks 106/107/110/111 completed; task-112 complete; goal active; await user billing fix; rerun R32/R36/R40 -> P36 clean/B9 clean 40/40; IR-83 OPEN; no release/P0 waiver/L2",
-  "b10_wip": {
-    "status": "WIP uncommitted check.rs (17:08); B10-R1 path-sensitive consumption count for A40/A47 FP narrowing; no tests/report/tasks/plan; not pushed; not B9; not counted",
-    "decision": "pending user: pause B10 and fix CI/Gate-L order vs start B10 formal batch",
-    "lead_recommendation": "pause/stash B10; CI fix -> R32/R36/R40 -> P36 clean/B9 clean 40/40 -> Gate-L other blocks; B10 post-B9 optional"
-  },
-  "d350": "Mainline resumed with uncommitted B10-R1 WIP (check.rs path-sensitive consumption; A40/A47 FP narrowing; no tests/report/push); B9 unchanged (40/40 closed, clean 31/40, P36 not clean, CI billing); B10 not in B9/fast order; Lead recommends pause B10 and prioritize CI/P36 clean then Gate-L other; user decision pending; goal active; no release/P0 waiver/L2",
   "repo_visibility": {
     "Man-code": "PUBLIC (permanent, D353; user decided not to revert to private); other repos unchanged (only dsh-usage + fork awesome-dsh-plugin public); Gitee unchanged",
     "authorization": "user 2026-12-27 17:26: keep Man-code public; no revert",
     "implication": "public standard runners free; code/CI logs visible; LICENSE MITNC-1.0/source-available; no release/tags"
   },
-  "d352": "User selected B temporary public; Man-code changed to public 17:10; reruns queued R32 52073235904 att3, R36 52080147547 att2, R40 52083678580 att2; poll job; success + verify -> P36a/b/c clean/P36 clean/B9 clean 40/40; then revert private; B10 WIP separate; goal resumed; no release",
-  "d353": "User: keep Man-code public permanently, no revert; verified public; CI R32 att3 success; R36/R40 in progress; clean still 31/40 pending; B10 WIP separate; no release/P0 waiver/L2",
-  "ci_reruns": {
-    "R32": {
-      "head": "e22917c6",
-      "run": 52073235904,
-      "attempt": 3,
-      "result": "success 4/4",
-      "url": "https://github.com/H-ATK/Man-code/actions/runs/52073235904"
-    },
-    "R36": {
-      "head": "7c731280",
-      "run": 52080147547,
-      "attempt": 2,
-      "result": "success 4/4",
-      "url": "https://github.com/H-ATK/Man-code/actions/runs/52080147547"
-    },
-    "R40": {
-      "head": "545d8bff",
-      "run": 52083678580,
-      "attempt": 2,
-      "result": "success 4/4",
-      "url": "https://github.com/H-ATK/Man-code/actions/runs/52083678580"
-    },
-    "billing_block": "resolved by public repo (D353); no longer blocking"
+  "d354": "CI 全绿（R32/R36/R40 4/4 success）；Man-code 公开（D353）；clean 31/40；P36/B9 clean 待 independent/verify 复核（P36b FN-2 时机）；不预判 40/40 clean；不跳 CI/不 waiver",
+  "b10": {
+    "rounds_done": 1,
+    "rounds_committed": 1,
+    "rounds_total": 40,
+    "current_round": 1,
+    "state": "B10 1/40（R1 收口；A40 族 FIXED；A47 FP；borrow 169；测试 1901；非 B9）",
+    "r1": {
+      "commit": "TBD",
+      "report": "b10-r1-path-sensitive-closure-consumption-2026-12-27.md",
+      "ledger": "mainline-40-rounds-2026-12-27-b10.md",
+      "status": "A40 family fixed; A47 FP; B10 not B9; not clean",
+      "backfill": "TBD"
+    }
   },
-  "d354": "CI green: R32 run 52073235904 att3 success 4/4; R36 52080147547 att2 success 4/4; R40 52083678580 att2 success 4/4; Man-code public permanently (D353); clean 31/40 pending independent/verify clean ruling (P36a/b/c, P36b FN-2 timing, P36/B9, IR-83); no clean preclaim; no release/P0 waiver/L2"
+  "ci_status": "D321 账单阻塞（R32–R40 未 clean）→ D352 用户选 B 临时公开 → D353 保持 public（不转私有）；**D354：R32 52073235904 att3、R36 52080147547 att2、R40 52083678580 att2 均 4/4 success**；**clean 31/40；P36/B9 clean 待 independent/verify 复核（P36b FN-2 时机）；不预判 40/40 clean**"
 }

@@ -9601,3 +9601,47 @@ fn fn_once_nested_inner_and_alias_chain_r39() {
     rej("b9r39_inner_g_twice_in_h_rejected", &mk("    let f = || -> i64 { return take_w2130(sa.w) }\n    let g = || -> i64 { return f() }\n    let h = || -> i64 { let a: i64 = g()\n        let b: i64 = g()\n        return a + b }\n    let z: i64 = h()\n    return z\n"));
     rej("b9r39_fna_vecpush_inner_twice_rejected", &mk("    let mut vv: Vec<W2130> = vec_new()\n    let f = || -> i64 { vec_push(vv, sa.w)\n        return 1i64 }\n    let g = || -> i64 { let a: i64 = f()\n        let b: i64 = f()\n        return a + b }\n    let z: i64 = g()\n    let n: u64 = vec_len(vv)\n    return z\n"));
 }
+
+// ---------------------------------------------------------------- B10-R1（R41+ FP 收窄）：FnOnce 闭包消费的路径敏感计数（A40 族 FP 修复）
+/// B10-R1（P41/B10 首轮；**IR-83 同族保守 FP 收窄；非 FN/P0 族修复**）：
+/// 旧 R37–R39：`check_closure_consumption` 按“出现次数”扁平计数 → `if c { f() } else { f() }`（各分支一次）、
+/// `if c { return f() } f()`、分支 alias 各一次 → 计 2 次 → 拒（**A40 族保守 FP；D340 冻结；Rust 允**）。
+/// 新（B10-R1）：按 CFG 前向传播「到达各块时最大已用次数」（cap 2）；仅当某路径总使用 ≥2 或使用位于
+/// 可回边循环块才拒。分支互斥各一次 → join=max(1,1)=1 → 允；顺序/join 后用/同分支两次/循环 → 仍拒。
+/// - **允（Rust 允）**：if/else 各一次（C1）；提前返回守卫（C2）；if/else 各 return（C7）；分支 alias 各一次（C3）。
+/// - **拒（Rust E0382）**：顺序两次（C4）；分支后 join 再用（C5）；先用后分支再用（C6）；循环内调用（C8）；
+///   alias 分支各一次后再用（C9）；同分支两次（C11）；分支内 alias 两次（C12）。
+/// - **不变**：R37/R38/R39 全部 FN-2 例（FnA/FnB/嵌套/别名链/内层两次/循环）保持拒（见 r37/r38/r39 探针回归）；
+///   只读闭包多次（N4/N7/L5/K9/P8）保持允；P7 只读内层两次（A47）仍保守拒（→B10+）。
+/// - 边界：may-count 不做“路径是否已移动”的精确状态；`f(); if c { f() }`、`if c { f() } f()` 仍拒（保守）。
+///   不新开 IR/P0 族；IR-83 保持 OPEN；B10 非 B9（B9 40/40/P36 状态不变）；不预判 v57。
+#[test]
+fn fn_once_path_sensitive_consumption_b10r1() {
+    let rej = |name: &str, src: &str| {
+        let s = format!("{HEADER}\n{src}");
+        let (ok, err) = check(name, &s);
+        assert!(!ok, "[{name}] 应被拒绝：{err}\n{s}");
+    };
+    let acc = |name: &str, src: &str| {
+        let s = format!("{HEADER}\n{src}");
+        let (ok, err) = check(name, &s);
+        assert!(ok, "[{name}] 不应被拒绝：{err}\n{s}");
+    };
+    let st = "struct P140 {\n    a: i64,\n    b: i64\n}\nstruct Wn140 {\n    r: &mut P140,\n    s: &mut P140\n}\nstruct W2140 {\n    inner: Wn140,\n    r: &mut P140,\n    s: &mut P140\n}\nstruct SA140 {\n    arr: [W2140; 2],\n    w: W2140\n}\nfn take_w2140(x: W2140) i64 {\n    return x.inner.r.a\n}\n";
+    let mk = |body: &str| {
+        format!("{st}fn main() i64 {{\n    let mut p1: P140 = P140(1i64, 2i64)\n    let mut q1: P140 = P140(3i64, 4i64)\n    let mut p2: P140 = P140(5i64, 6i64)\n    let mut q2: P140 = P140(7i64, 8i64)\n    let mut p3: P140 = P140(11i64, 12i64)\n    let mut q3: P140 = P140(13i64, 14i64)\n    let mut p4: P140 = P140(15i64, 16i64)\n    let mut q4: P140 = P140(17i64, 18i64)\n    let mut p5: P140 = P140(21i64, 22i64)\n    let mut q5: P140 = P140(23i64, 24i64)\n    let mut p6: P140 = P140(25i64, 26i64)\n    let mut q6: P140 = P140(27i64, 28i64)\n    let mut sa: SA140 = SA140([W2140(Wn140(&mut p1, &mut q1), &mut p2, &mut q2), W2140(Wn140(&mut p3, &mut q3), &mut p4, &mut q4)], W2140(Wn140(&mut p5, &mut q5), &mut p6, &mut q6))\n{body}}}\n")
+    };
+    // 允（Rust 允；A40 族 4 形状）
+    acc("b10r1_if_else_each_once_allowed", &mk("    let c: bool = true\n    let f = || -> i64 { return take_w2140(sa.w) }\n    let mut r: i64 = 0\n    if c { r = f() } else { r = f() }\n    return r\n"));
+    acc("b10r1_early_return_guard_allowed", &mk("    let c: bool = true\n    let f = || -> i64 { return take_w2140(sa.w) }\n    if c { return f() }\n    return f()\n"));
+    acc("b10r1_if_else_both_return_allowed", &mk("    let c: bool = true\n    let f = || -> i64 { return take_w2140(sa.w) }\n    if c { return f() } else { return f() }\n    return 0i64\n"));
+    acc("b10r1_alias_each_branch_allowed", &mk("    let c: bool = true\n    let f = || -> i64 { return take_w2140(sa.w) }\n    let mut r: i64 = 0\n    if c { let g = f\n        r = g() } else { let g = f\n        r = g() }\n    return r\n"));
+    // 拒（Rust E0382）
+    rej("b10r1_sequential_twice_rejected", &mk("    let f = || -> i64 { return take_w2140(sa.w) }\n    let a: i64 = f()\n    let b: i64 = f()\n    return a + b\n"));
+    rej("b10r1_join_use_rejected", &mk("    let c: bool = true\n    let f = || -> i64 { return take_w2140(sa.w) }\n    if c { let a: i64 = f() }\n    return f()\n"));
+    rej("b10r1_branch_then_use_rejected", &mk("    let c: bool = true\n    let f = || -> i64 { return take_w2140(sa.w) }\n    let a: i64 = f()\n    if c { let b: i64 = f() }\n    return a\n"));
+    rej("b10r1_loop_call_rejected", &mk("    let mut i: i64 = 0\n    let f = || -> i64 { return take_w2140(sa.w) }\n    while i < 2 { let a: i64 = f()\n        i += 1 }\n    return i\n"));
+    rej("b10r1_alias_each_then_reuse_rejected", &mk("    let c: bool = true\n    let f = || -> i64 { return take_w2140(sa.w) }\n    let g = f\n    let mut r: i64 = 0\n    if c { r = g() } else { r = g() }\n    return g()\n"));
+    rej("b10r1_same_branch_twice_rejected", &mk("    let c: bool = true\n    let f = || -> i64 { return take_w2140(sa.w) }\n    if c { let a: i64 = f()\n        let b: i64 = f() }\n    return 0i64\n"));
+    rej("b10r1_branch_alias_twice_rejected", &mk("    let c: bool = true\n    let f = || -> i64 { return take_w2140(sa.w) }\n    let mut r: i64 = 0\n    if c { let g = f\n        r = g() + g() } else { r = 1i64 }\n    return r\n"));
+}

@@ -3,6 +3,7 @@
 > 当前值只认 `status/manifest.json` + 本文件；历史在 19/台账/`docs/l9.5`/git。瘦身前副本：`C:\Users\20823\Desktop\Man大文件\token-slim-2026-12-27\`。
 
 ## 当前状态
+- **B10-R1 收口（R41+；B10 首轮；非 B9）**：**A40 族保守 FP 修复**——`crates/l-borrow/src/check.rs` `check_closure_consumption` 扁平计数 → **CFG 前向 may-count**（cap 2；循环块 use 标 looped）；`if c { f() } else { f() }`、`if c { return f() } f()`、`if c { return f() } else { return f() }`、分支 alias 各一次 → **允**（Rust 允；R37–R40 拒；D340 冻结 FP）；顺序/join/循环/同分支两次/alias 后复用 → **仍拒**（E0382）；**A47 只读内层两次仍 FP（→B10+）**；R37/R38/R39 探针回归保持（仅 L7/M7 拒→允=A40；P7 仍拒=A47）；新 `fn_once_path_sensitive_consumption_b10r1`（4 允+7 拒）；borrow 168→**169**；总测试 **1901**；R-12 11/11（sha `FE522860B20647BC`）；矩阵 110 行（A40=FIXED B10-R1；A49=CLOSED；A47=FP；`CLOSED 81 / FP 10 / FIXED 9`）；探针 `p36-rust-diff-probes/b10r1/`；**B10 1/40；非 B9；不混入 B9 clean**；**CI 重跑（D354）：R32 `52073235904` att3、R36 `52080147547` att2、R40 `52083678580` att2 均 4/4 success；clean 仍 31/40；P36/B9 clean 待 independent/verify 复核（P36b FN-2 时机）；不预判 40/40 clean**；IR-83 OPEN。
 - **D354 CI 全绿（R32/R36/R40 4/4）**：R32 `52073235904` att3、R36 `52080147547` att2、R40 `52083678580` att2 全 success；**Man-code 保持公开（D353，不转私有）**；clean 31/40；**已请 independent/verify 复核 P36a/b/c、P36b（FN-2 在 R36 OPEN/R37 修）是否仍不 clean、P36/B9 clean 40/40、IR-83 关闭时机**；Lead 暂不预判 40/40 clean；P0 不 waiver；无发布；goal active。
 - **D353 Man-code 保持公开（不转私有）**：用户 17:26 决定“直接公开 man语言仓库，不转私有了”；已核实 public；其他仓库/Gitee 不变；公开标准 runner 免费；**R32 run `52073235904` att3 success（17:24）**；R36/R40 进行中；clean 31/40 待更新；B10 WIP 不混入；不发布/P0 不 waiver/L2。
 - **D352 用户选 B：临时公开 Man-code**：已 `PATCH` 为 **public（临时）**（17:10 核实；其他仓库未改）；重跑 **R32 run 52073235904（e22917c6，att3）、R36 run 52080147547（7c731280，att2）、R40 run 52083678580（545d8bff，att2）**；轮询中；CI 成功+verify → P36a/b/c clean→P36 clean/B9 clean 40/40→independent/verify 复核→docs/IR-83 时机→**改回私有**；失败保留；不跳 CI/不 waiver；B10 WIP 不混入；goal resumed active。
@@ -51,7 +52,7 @@
 - **Gitee 镜像**：`CopperCoin/man-lang`（显示名 `Man语言`；私有；默认 main；SHA-1 转换；HEAD `33ee2db7`；2765 commits；快照本地 `7e682e8f`；仅 main；无 tag/Release/candidate/WIP；origin GitHub 不变；镜像目录 `Man大文件\gitee-sha1-mirror`；后续同步需重跑转换）。**Gitee PAT 已撤销/删除**（仅建仓用；未落盘；后续仅 SSH）；**`dsh-usage` 公开镜像已完成**：`https://gitee.com/CopperCoin/dsh-usage`（公开；main `ebb28a0`+6 tags+**6 releases/11 assets**；HTTPS 200；11/11 附件校验匹配；**临时 PAT 已由用户撤销/删除**；origin GitHub 不变；D297/D298/D299）。
 
 ## 活跃线 / 任务
-- **mainline**：**R40 已收口（P36c/final；B9 40/40；P36 终稿；`51cf74d2`；未 clean）→ B9 结束（自停）**；后续：CI 恢复 → R32/P36a、R33–R36/P36b、R37–R40/P36c verify 补全与 clean 再判；R41+ 冻结 FP/GAP-03 待 Lead/用户；；新加速规则：门前定向预检（`real_bench`/`sort_heap`、`borrow_soundness`、l-borrow/l-mir/l-hir、clippy）+ 定向通过后先 push 使 CI 与全量门并行；两者都成功才算 clean；每轮全量门/CI/回填/L2 不变；同族 IR-83 残留/FP 直接入 IR-83/台账并带下一轮（不关 IR）；新 P0 族/新 IR 报 Lead。
+- **mainline**：**B10 1/40（B10-R1 收口：A40 族 FIXED（路径敏感闭包消费计数）；A47 仍 FP；borrow 169/测试 1901；`TBD`；B10 非 B9）**；**CI R32/R36/R40 重跑 4/4 绿（D354）；clean 31/40 待 independent/verify 复核（不预判 40/40 clean）**；B10-R2+：A47/A16-D10/A13–A18/B6/B7/B13/B14/GAP-03/Gate-L 其他关键块；
 - **independent task-106（P35）**：R21–R24 已核；**R25–R26 批次**；P0/新 FP 即时报；同族 IR-83 可直记；不碰 WIP/锁/门；不自行关 IR。
 - **verify task-107（P35）**：R24 已核；**R25 待**；批次每 2 轮；独立探针/Rust/回归/borrow/R-12；不代签。
 - **docs task-108**：**完成/验收** `3c170f08`（3 文件 docs-only；R21–R26/P35a–P35f/verify R21–R26；残余 0；不含 R27+；教程/HTML/Gitee/GitHub 不在本批）；**task-109 建**（R27–R30 批次；等 verify/clean；减小批次）。
