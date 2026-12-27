@@ -1,0 +1,15 @@
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+fn main() i64 {
+    let mut v: Vec<&str> = vec_new()
+    vec_push(v, "aa")
+    vec_push(v, "bb")
+    vec_push(v, "cc")
+    vec_truncate(v, 2usize)
+    vec_reverse(v)
+    let a = vec_get(v, 0usize)
+    if a == "bb" { return 2i64 }
+    return 0i64
+}

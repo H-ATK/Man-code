@@ -1,0 +1,12 @@
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+fn main() i64 {
+    let mut v: Vec<&str> = vec_new()
+    vec_push(v, "bb")
+    vec_push(v, "aa")
+    if vec_contains(v, "aa") { return 1i64 }
+    if vec_contains(v, "zz") { return 2i64 }
+    return 0i64
+}

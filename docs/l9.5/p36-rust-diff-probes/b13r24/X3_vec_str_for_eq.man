@@ -1,0 +1,17 @@
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+fn main() i64 {
+    let mut v: Vec<&str> = vec_new()
+    vec_push(v, "aa")
+    vec_push(v, "bbb")
+    vec_push(v, "c")
+    let mut acc: i64 = 0i64
+    for s in v {
+        if s == "aa" { acc = acc + 1i64 }
+        if s == "bbb" { acc = acc + 10i64 }
+        if s == "c" { acc = acc + 100i64 }
+    }
+    return acc
+}

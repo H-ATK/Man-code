@@ -159,6 +159,15 @@
 - **回归**：`crates/lanc/tests/const_array_len.rs`（17 负例）、`crates/lanc/tests/const_len_expr.rs`（表达式正例 + 22 负例）、`l-types` 单测、`const_eval_ops.rs`/`const_eval_float_cast.rs`（共享语义）、`grammar_contract`（G-S-27..30）。
 - **证据**：`docs/l9.5/gl-11a-const-array-len-2026-12-19.md`、`docs/l9.5/gl-11a-const-len-expr-2026-12-19.md`、21 §253/§254。
 
+## P-355（B13-R29，GAP-25/GL-11j 批 33：Vec<&str>/tuple/extend 6 形状×4 O 级；miscompile 49/49；**CI：B13-R23 4/4 success**）
+- **新测试** `miscompile_probes::b13_r25_vec_str_tuple_extend_opt_levels`（归档 b13r24）：X1 `Vec<&str>` ["bb","aa","cc"] `vec_sort`→a=="aa"、b=="bb"→**1**；X2 `vec_contains("aa")`→**1**；X3 `for s in v` 等值计数（aa/bbb/c→1/10/100）→**111**；X4 `Vec<(i64,i64)>`；`vec_get(v,1)`=(3,4)；t.0*10+t.1→**34**；X5 `vec_extend(a,&b)`（b:[i64;2]）→len3；a[1]+a[2]→**5**；X6 `Vec<&str>` truncate(2)+reverse；v[0]=="bb"→**2**（6×4 O 级、stderr 空）。
+- **记录**：`string_len` 需 String（`&str` E-TYPE-MISMATCH）；`&str` 等值用 `==`；`Vec<&str>` 的 vec_get/for 可（Copy 元素），对照 B13-R28 `Vec<String>` → E-UNSUPPORTED。
+- **计数**：`miscompile_probes` 48→**49/49**；clippy 0；tests 1955→**1956**；evidence OK（129/1960/6/1954/1956）；R-12 11/11（sha `AADCC60594F1B8FA` 沿用）。
+- **矩阵**：129 行不变（`summary.r104`）；探针 `b13r24/`。
+- **CI 回填**：**B13-R23 `10251c33` 4/4 success**；B13-R24 `3eaf3014`、B13-R25 `a5b76d5a`、B13-R26 `611a4daf`、B13-R27 `cfd1cb62`、B13-R28 `8ccec292` in_progress；B13-R22/R21/R19/R18/R16/R17/R14/R15 4/4；B13-R10/R12/R13 4/4；B13-R9 att2 success（att1=P-18 偶发；att1 保留）；B13-R8 4/4；B13-R6 4/4；c7bdeca7 4/4；R28/B11-R1..R6/B12-R1/B13-R1/R2/R4/R5 4/4；B13-R3/R7 docs skip；B13-R29 待；`241cd7dd` failure 如实；全量门未跑（锁 busy）。
+- **状态**：**B12 停 1/40、B11 停 6/40、B10 停 28/40（保留、不混入）**；**B13 29/40**；非 B9；B9 clean 36/40（D355）不变；IR-83 [P0] OPEN；GL-04a/GL-04c 🟡 未完成（不关闭）；GL-07 CLOSED（F1 限定；Gate-L 仍 NOT_PASSED）；无发布；P0 不 waiver；L2；1.0 未完成；不预判 v57。
+- **位置/证据**：`crates/lanc/tests/miscompile_probes.rs`、`docs/l9.5/p36-rust-diff-probes/b13r24/`、`docs/l9.5/b13-r29-vec-str-tuple-extend-opt-levels-2026-12-27.md`、B13 台账、P-355、21 §591。
+
 ## P-354（B13-R28，GAP-25/GL-11j 批 32：循环/数组 6 形状×4 O 级；miscompile 48/48；记录 `Vec<String>` vec_get/for → E-UNSUPPORTED（v1 边界））
 - **新测试** `miscompile_probes::b13_r24_loops_arrays_opt_levels`（归档 b13r23）：W1 `for i in 0..6 { if i==4 { break }; if i==2 { continue }; acc += i as i64 }`→**4**；W2 `for x in a`（[i64;4]）→**10**；W3 `[[i64;2];2]`；a[0][0]+a[1][0]*10+a[1][1]→**35**；W4 `while i<5` 求和→**10**；W5 逆序拼数 a[3-i]=4321→exit **225**；W6 `loop { i+=1; if i>3 { break }; acc += i }`→**6**（6×4 O 级、stderr 空）。
 - **记录（v1 边界；不写成已支持）**：`Vec<String>` 的 `vec_get` / `for x in v` → **E-UNSUPPORTED**（「元素不是 Copy…`vec_get` 会复制 owned 元素（双 free）」）；`vec_truncate(v,2)` 可。属既有 `Vec<own>` 保守边界（另记；不新开 IR/P0 族）。

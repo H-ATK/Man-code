@@ -2549,3 +2549,39 @@ fn b13_r24_loops_arrays_opt_levels() {
         cases.len()
     );
 }
+
+// ---------------------------------------------------------------- B13-R29（GAP-25/GL-11j 批 33）：Vec<&str> 排序/contains/for 等值、Vec<(i64,i64)>、vec_extend 切片源、Vec<&str> truncate+reverse 4 O 级
+/// B13-R29（P103/B13 第二十九轮；**GAP-25/GL-11j 编译器正确性——错编译检测体系化（批 33；Vec<&str>/tuple/extend 4 O 级）**）：
+/// 6 形状×4 O 级、stderr 空（归档 b13r24；记录：`string_len` 需 String——`&str` E-TYPE-MISMATCH；`&str` 等值用 `==`；`Vec<&str>` 的 vec_get/for 可（Copy 元素），对照 B13-R28 记录 `Vec<String>` → E-UNSUPPORTED）：
+/// X1 `Vec<&str>` ["bb","aa","cc"] `vec_sort`→a=="aa"、b=="bb"→**1**；X2 `vec_contains`→**1**；X3 `for s in v` 等值计数（aa/bbb/c→1/10/100）→**111**；
+/// X4 `Vec<(i64,i64)>`；`vec_get(v,1)`=(3,4)；t.0*10+t.1→**34**；X5 `vec_extend(a,&b)`（b:[i64;2]）→len 3；a[1]+a[2]→**5**；X6 `Vec<&str>` truncate(2)+reverse；v[0]=="bb"→**2**。
+///
+/// 不写成已验证/通用安全；不新开 IR/P0 族；IR-83 保持 OPEN；B13 非 B12/B11/B10/B9；不预判 v57。
+#[test]
+fn b13_r25_vec_str_tuple_extend_opt_levels() {
+    let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../../docs/l9.5/p36-rust-diff-probes");
+    let cases: &[(&str, i32)] = &[
+        ("b13r24/X1_vec_str_sort.man", 1),
+        ("b13r24/X2_vec_str_contains.man", 1),
+        ("b13r24/X3_vec_str_for_eq.man", 111),
+        ("b13r24/X4_vec_tuple_copy.man", 34),
+        ("b13r24/X5_vec_extend_slice.man", 5),
+        ("b13r24/X6_vec_str_truncate_reverse.man", 2),
+    ];
+    for (rel, want) in cases {
+        let path = root.join(rel);
+        assert!(path.is_file(), "归档探针缺失：{}", path.display());
+        for opt in ["-O0", "-O2", "-O3", "-Os"] {
+            assert_eq!(
+                run_exit(&path, opt),
+                Some(*want),
+                "{rel} {opt}：Vec<&str>/tuple/extend 运行值应恒为 {want}"
+            );
+        }
+    }
+    println!(
+        "B13_BATCH33_VEC_STR_TUPLE cases={} opt_levels=4",
+        cases.len()
+    );
+}
