@@ -188,8 +188,11 @@ jobs:
           if-no-files-found: error
 
       # R-06（2026-12-22 用户批准 CI 增项；第一批最小接入）：GL-05/GL-07 只读契约 + 手册示例/教程完整块。
-      # 与本地 scripts/check.ps1 同三步（contract-all -CheckOnly / manual-verify / manual-tutorial-check）；
-      # blocking；需已构建 lanc + clang（上方 LLVM 23.1.7 已装）；不跑 cargo/QEMU/网络。
+      # R-04/task-124（D369）新增 contract-bi -CheckOnly（BI 内建名 03<->18<->源码；只读、无需 lanc）。
+      # 与本地 scripts/check.ps1 同四步（contract-all -CheckOnly / contract-bi -CheckOnly / manual-verify /
+      # manual-tutorial-check）；blocking；需已构建 lanc + clang（上方 LLVM 23.1.7 已装）；不跑 cargo/QEMU/网络。
+      # 成本（D367）：Man-code 公开仓标准 runner 免费、预算 $0、无支付方式；仅 Windows test job 增加约 2s
+      # step，无新 job/无付费 runner；若出现任何付费需求立即停并报 Lead/用户。
       - name: Docs contracts + manual examples (GL-05/07)
         if: runner.os == 'Windows'
         shell: pwsh
@@ -198,6 +201,8 @@ jobs:
           $code = 0
           powershell -NoProfile -ExecutionPolicy Bypass -File scripts\contract-all.ps1 -CheckOnly
           if ($LASTEXITCODE -ne 0) { $code = $LASTEXITCODE }
+          powershell -NoProfile -ExecutionPolicy Bypass -File scripts\contract-bi.ps1 -CheckOnly
+          if ($LASTEXITCODE -ne 0 -and $code -eq 0) { $code = $LASTEXITCODE }
           powershell -NoProfile -ExecutionPolicy Bypass -File scripts\manual-verify.ps1
           if ($LASTEXITCODE -ne 0 -and $code -eq 0) { $code = $LASTEXITCODE }
           powershell -NoProfile -ExecutionPolicy Bypass -File scripts\manual-tutorial-check.ps1
