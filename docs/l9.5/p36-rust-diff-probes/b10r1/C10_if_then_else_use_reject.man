@@ -6,6 +6,9 @@ struct Pair { a: i64, b: i64 }
 struct Wn { r: &mut Pair, s: &mut Pair }
 struct W2 { inner: Wn, r: &mut Pair, s: &mut Pair }
 struct SA { arr: [W2; 2], w: W2 }
+fn take_w2(x: W2) i64 {
+    return x.inner.r.a
+}
 fn main() i64 {
     let mut p1: Pair = Pair(1i64, 2i64)
     let mut q1: Pair = Pair(3i64, 4i64)

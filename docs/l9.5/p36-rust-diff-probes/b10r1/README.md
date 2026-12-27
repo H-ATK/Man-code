@@ -26,3 +26,5 @@
 - 回归：`fn_once_path_sensitive_consumption_b10r1`（4 允+7 拒）；`borrow_soundness` 168→169；总测试 1901；r37/r38/r39 探针回归保持（FN-2 全拒；只读允；A47 P7 仍保守拒）。
 - 边界：may-count 不做路径“已移动”精确状态；`f(); if c { f() }` 等仍拒（保守）；A47 只读内层两次仍 FP（→B10+）；不新开 IR/P0 族。
 - 复跑：`Get-ChildItem docs\l9.5\p36-rust-diff-probes\b10r1\*.man | % { & target\debug\lanc.exe --check $_.FullName }`
+
+> **B10-R21 归档修复**：`C10_if_then_else_use_reject.man` 原缺 `take_w2` 辅助函数（`--check` 报 `E-RESOLVE-UNDEFINED` 而非本意的 borrow 拒绝）→ 已补 `fn take_w2(x: W2) i64`；现 `--check/--run` 均 exit 1 + `error[E-BORROW-CONFLICT]`（FnOnce 闭包重复消费）。

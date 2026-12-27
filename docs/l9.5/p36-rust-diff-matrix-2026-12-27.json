@@ -32,7 +32,7 @@
       "E5/E6 返回含引用聚合/引用（GAP-03；v1 无生命周期；非 FN）"
     ],
     "ir83": "OPEN（不关闭；不新开）",
-    "note": "v56（D346）；B10-R20 半程审计（119 行一致；CI R1–R14 4/4、R15–R19 in_progress；全量门待锁窗口；FP 3+FP-STRUCT 1；B6/B13/B14 冻结）；IR-83 OPEN；B9 clean 36/40；D363/D365 单次推送；不预判 v57",
+    "note": "v56（D346）；B10-R21 GAP-25 批 7（归档拒绝侧 31 例 + 允许侧 8 例；修 C10 归档缺陷；miscompile 15/15；总测试 1918）；IR-83 OPEN；B9 clean 36/40；D363/D365 单次推送；不预判 v57",
     "fn_diff": [
       "C23 循环内字段重借用（Man allow / rustc E0499；rustc-conservative；运行时安全；待 Lead 决定）"
     ],
@@ -206,6 +206,12 @@
       "CI 回填（19:40–19:50 查询）：R1–R14 4/4 success（R2 hash-fix ca25ee99 windows audit flake 单列）；R15–R19 in_progress（R15–R18 Ubuntu test 已 success，windows/linux-full 进行中）→ 未完成不称 clean",
       "全量门未跑：ai-write.lock 被其他 agent 持有且无 cargo/qemu 进程 → 不抢锁/不跑 check.cmd；建议锁空闲窗口/波次补跑；B10 半程 clean 结论待全量门+CI+verify",
       "半程 20/40：FP 3（B6/B13/A55）+FP-STRUCT 1（B14）；GAP-03 2；FN-DIFF 3；B6/B13/B14 维持冻结（需 Vec/place 结构改造）；清理自有临时 256 项；**B10 非 B9；IR-83 OPEN；D363/D365 单次推送**"
+    ],
+    "r61": [
+      "**B10-R21（R61；GAP-25/GL-11j 错编译检测体系化·批 7；拒绝侧/错误路径）**：以 B10 探针归档为输入，CLI 层验证拒绝侧契约——31 例 `--check`/`--run` 均 exit 1 + `error[E-BORROW-CONFLICT]`；8 例允许侧归档 `--check` exit 0（归档与当前实现一致）",
+      "发现并修复归档缺陷：`b10r1/C10_if_then_else_use_reject.man` 缺 `take_w2` 辅助函数（原 `--check` 报 E-RESOLVE-UNDEFINED 而非本意 borrow 拒绝）→ 补 helper 后现 exit 1 + E-BORROW-CONFLICT（FnOnce 重复消费）；README 注记",
+      "测试：`miscompile_probes` 14→**15/15**；`b10_probe_archive_reject_side_batch7`；总测试 1917→1918；borrow 178 不变；R-12 11/11（D7332DD52F5E0894）；clippy 0；evidence OK（129/1922/6/1916/1918）",
+      "**B10 21/40；非 B9；B9 clean 36/40；IR-83 OPEN；D363/D365 单次推送**"
     ]
   },
   "rows": [

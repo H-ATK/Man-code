@@ -159,6 +159,15 @@
 - **回归**：`crates/lanc/tests/const_array_len.rs`（17 负例）、`crates/lanc/tests/const_len_expr.rs`（表达式正例 + 22 负例）、`l-types` 单测、`const_eval_ops.rs`/`const_eval_float_cast.rs`（共享语义）、`grammar_contract`（G-S-27..30）。
 - **证据**：`docs/l9.5/gl-11a-const-array-len-2026-12-19.md`、`docs/l9.5/gl-11a-const-len-expr-2026-12-19.md`、21 §253/§254。
 
+## P-313（B10-R21，GAP-25/GL-11j 错编译检测体系化·批 7：B10 探针归档拒绝侧 31 例 CLI 回归 + 允许侧 8 例；修 C10 归档缺 helper；D363/D365 单次推送）
+- **新测试（`crates/lanc/tests/miscompile_probes.rs`）**：`b10_probe_archive_reject_side_batch7`——以 `docs/l9.5/p36-rust-diff-probes/b10r*/` 归档为输入：拒绝侧 31 例（b10r14 A18d/A18h/A18g/A18i；b10r15 C2/C3/B1/B2/B4/B6；b10r12 A18a/c/e；b10r11 A17b/c；b10r8 R1/Q1/Q2/Q3/R3；b10r9 A15_5/6/7；b10r1 C4/C5/C6/C8/C9/C10/C11/C12）`--check`/`--run` 均 exit 1 + `error[E-BORROW-CONFLICT]`；允许侧 8 例（b10r11 A17a、b10r15 C1、b10r8 R2、b10r9 A15_1、b10r12 A18b、b10r3 A1、b10r4 K3、b10r1 C1）`--check` exit 0；`miscompile_probes` 14→**15/15**。
+- **归档缺陷修复**：`b10r1/C10_if_then_else_use_reject.man` 原缺 `take_w2` 辅助函数（`--check` 报 `E-RESOLVE-UNDEFINED` 而非本意 borrow 拒绝；R1 时未独立 `--check` 验证）→ 补 `fn take_w2(x: W2) i64 { return x.inner.r.a }`；现 exit 1 + `E-BORROW-CONFLICT`（FnOnce 闭包重复消费）；`b10r1/README.md` 注记。
+- **测试/计数**：总测试 1917→**1918**；borrow 178 不变；R-12 11/11（sha `D7332DD52F5E0894`）；示例 19 正确；clippy 0；evidence OK（129/1922/6/1916/1918；B2 178/checks 406）。
+- **CI 回填**：R1–R15 4/4（R15 `f6c58dfa` 本轮前已 success；R2 hash-fix ca25ee99 windows audit flake 单列）；R16–R19 in_progress；R20 docs-only [skip ci]；R21 待。
+- **全量门**：ai-write.lock 仍被其他 agent 持有（主机无 cargo/rustc/lanc/qemu）→ 本轮仍**未跑 `scripts\check.cmd`**；B10 clean 待全量门+CI+verify。
+- **状态**：**B9 40/40 收口、clean 36/40（D355）**；**B10 21/40（非 B9）**；**IR-83 [P0] OPEN（v56 83/OPEN 8；P0 4：IR-01/02/03/83；P2 4；closed 67；P0 45/41）**；用户选 C → Gate-L 其他关键块；无发布；P0 不 waiver；L2；Gate-L 未过；1.0 未完成；不预判 v57。
+- **位置/证据**：`crates/lanc/tests/miscompile_probes.rs`；`docs/l9.5/b10-r21-gap25-batch7-reject-side-2026-12-27.md`、`p36-rust-diff-probes/b10r1/{C10*.man,README.md}`、B10 台账、P-313、21 §548。
+
 ## P-312（B10-R20，B10 半程审计：R1–R19 一致性/CI/证据/清理；全量门因锁 busy 未跑；B6/B13/B14 维持冻结；docs-only [skip ci]）
 - **一致性（全相符）**：矩阵 JSON=MD=**119 行**（`CLOSED 91 / FIXED 16 / FP 3 / FP-STRUCT 1 / N/A 2 / UNVERIFIED 1 / GAP-03 2 / FN-DIFF 3`）；borrow **178**；miscompile **14**；evidence 129/1921/6/1915/**1917**；台账 19 行/19 节；探针 16 目录；提交 R1–R19 全可查（R19 `00e51043`）。
 - **CI 回填（19:40–19:50 查询）**：R1–R14 **4/4 success**；R2 代码 head `4c3b5cb6` success + hash-fix `ca25ee99` windows audit flake（历史、单列）；**R15–R19 in_progress**（R15–R18 Ubuntu test success；windows/linux-full 进行中；R19 ubuntu-l 进行中）→ 不称 clean。
