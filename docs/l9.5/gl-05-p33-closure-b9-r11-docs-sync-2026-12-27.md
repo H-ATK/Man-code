@@ -96,3 +96,17 @@
 - **P34 interim `b0f8b535` / 2A `10f41ab7`（D273/D275 `43ce5bec`，非终稿）**：B9 R11–R19（9/10）逐轮复核通过；**R20 未收口/未复核**；verify R16–R19 已核（`3bb9b12a`）；R17 过宽更正已纳入；**非 P34 收口/非终稿**；P34 终稿口径（D272）：等 R20+verify（10/10）；**P34 终稿未出**。
 - **R20 停顿（D271/D273；不写结果）**：R20 自 `05:53:43` 后无 fix/报告/回填/门产物；lock `05:51:37` 无进程；**R20 未收口；B9 保持 19/40**；`crates/lanc/tests/borrow_soundness.rs` 仍 WIP（未提交）；**不写 R20 门/CI/回填/borrow/测试/结论**；R21–R40 待。
 - **v55 保持**：82/OPEN 7（P0 3：IR-01/02/03；P2 4；CLOSED_BY_REVIEW 66；CWL 1；closed 67；P0 44/41）；**不预判 v56**。
+
+## 14. B9-R20 收口（D280）：`76c4cb33`/回填 `ee41d1e5`；AGENTS fix `0d66d3e2`；门 814.9s/1882/0/6/146+QEMU 8/8 PASS；CI `52026559901` success 4/4 attempt1；borrow 150；仅测试/无代码改动（17 允+2 拒）；无新 FP/FN/IR；R20 未 clean；P34 R11–R20 全 20 轮收口；P34j/verify R20 待；B9 20/40；B9-R21 WIP；v55 保持（task-105；不预判 v56）
+
+- **B9-R20 收口（B9 20/40=50%；D280 `3d4b2699`）**：`76c4cb33`/回填 `ee41d1e5`（AGENTS fix `0d66d3e2`）；门尝试1 通过 **814.9s/1882/0/6/146+QEMU 8/8 PASS**；CI **`52026559901` success 4/4（attempt1）**；borrow 150；测试 1882；**仅测试/无代码改动**：`nested_sibling_probe_bank_r20`（+85 行）17 允+2 拒；深层兄弟/写兄弟矩阵锁定；同叶/跨元素同叶写仍拒；**无新 FP/FN/IR**；R20 曾停顿后恢复；**R20 未 clean/未独立复核**；**P34j/verify R20 待**；B9-R21 WIP；R22–R40 待。
+- **P34 进度**：**P34 R11–R20 全 20 轮收口**；P34a–P34i 入库；P34 interim `b0f8b535`/2A `10f41ab7`（R11–R19 9/10；非终稿）；verify R16–R19 已核（`3bb9b12a`）；**P34 终稿（10/10）待 verify R20 后再写**；**P34 终稿未出**。
+- **B9-R21 WIP（不写结果）**：未收口/未复核；**不写 R21 结果/门/CI/回填/borrow/测试**；B9 20/40；R22–R40 待。
+- **v55 保持**：82/OPEN 7（P0 3：IR-01/02/03；P2 4；CLOSED_BY_REVIEW 66；CWL 1；closed 67；P0 44/41）；**不预判 v56**。
+
+## 15. P34 收口（D281 `8e0b9fb1`）：B9 R11–R20 10/10；终稿 `c2c632e2`；verify R11–R20 10/10（354 checks）；R20 clean 由 Lead 记；P35=B9 R21–R30；B9 20/40；B9-R21 WIP；v55 保持（task-105；不预判 v56）
+
+- **P34 收口（B9 R11–R20 10/10；D281 `8e0b9fb1`）**：**P34 终稿 `c2c632e2`**：R11–R20 全 20 轮复核通过 + verify R11–R20 **10/10**；**354 checks**；R16–R19 `3bb9b12a`、R20 `28b211a5`；P34a–P34j 入库；R17 过宽更正保持；**无新 IR/FN**；**P34 已收口归档（P33 10/10 + P34 10/10）**；task-99/100 完成。
+- **R20 clean 由 Lead 记（D281）**：门 814.9s/1882 PASS；CI `52026559901` success 4/4 attempt1；回填 `ee41d1e5`；P34j `04cba34e`；verify R20 `28b211a5`（borrow 150/150；19 探针 38/38；Rust 17 允+2 E0506；回归 0 diff）；**R20 clean（Lead 记录）**。
+- **B9 20/40=50%**；**B9-R21 WIP（不写结果；R21 及之后不属本批）**；R22–R40 待；**P35=B9 R21–R30（task-106/107）**；本批只到 D281（P34 收口/verify 10/10/R20 clean）；D282+ 见下一批；不预判 v57。
+- **v55 保持**：82/OPEN 7（P0 3：IR-01/02/03；P2 4；CLOSED_BY_REVIEW 66；CWL 1；closed 67；P0 44/41）；**不预判 v56**。
