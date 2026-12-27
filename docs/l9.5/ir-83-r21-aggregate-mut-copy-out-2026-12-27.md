@@ -165,3 +165,9 @@
 - **R30 收口**：`2a3996de`/回填 `2b6f35ea`/hash fix `aca2be32`/P35j 2A `f4b4f19a`；门 967.2s/1892 PASS（QEMU 8/8；contract-all warn=2）；CI attempt1 windows DAP 偶发→attempt2 `52064220697` 4/4；`0d5d9356`/`89376923` 4/4 含 R30 代码；borrow 160；**R30 未 clean**（verify R30 待）；**P35=B9 R21–R30 完成、终稿（10/10）待 verify R30/Lead clean**；**R31–R40 属 P36**（14:22 未起）；B9 30/40。
 - **P35j 2A**：R30 代码层结论不变——P35i FP 读链收口；无新残留 FN；FP/ack→R31+/P36（`vec_get` 可变/写、闭包整根 env、`vec_extend` 值传递、return-ref、Vec-of-agg/HashMapGet/复杂重初始化、HashMap 字段来源未验证）；IR-83 OPEN、不新开/不关闭。
 - **状态**：B9 30/40；R21–R29 clean；R30 待 verify clean；P35 终稿待；R31–R40 P36；v56 不变；不预判 v57。
+
+## verify R30（`ba776101`；D316）：R30 clean 由 Lead 记；P35 R21–R30 verify 10/10；P35 终稿待；R31–R40 属 P36
+
+- **verify R30**：`ba776101`——R30 `2a3996de`/回填 `2b6f35ea`/hash fix `aca2be32`；门 967.2s/1892 PASS；CI attempt2 `52064220697` 4/4；23 探针×R29/R30=46/46；Rust 23=5 拒+18 允；P35i FP 收口（Index 读/格式化/+1）；合法 11；保持拒 5（E0507）；回归 R29 1 diff 预期（FP 修复）/其余 0 diff；borrow 160/160；R-12 11/11；real_bench 20.22s；**无新 P0/新 IR/新残留 FN**；写探针 `E-NOT-A-PLACE` 结构规则（非 FN/普通 FP；→R31+ ack）。
+- **R30 clean（Lead D316）**：门/CI/回填/P35j `d82aa4ba`/2A `f4b4f19a`/P35j 2A `1c013655`/verify `ba776101` 齐；**B9 30/40 clean（R21–R30 clean）**；**P35=R21–R30 verify 10/10**；**P35 终稿（10/10）待 independent 出**；**R31–R40 属 P36（R31 WIP；P36 tasks 110–112 建）**。
+- **残 FP/ack→R31+/P36**：`vec_get` 可变 bump/写、闭包整根 env、`vec_extend(v1,v2)` 值传递、return-ref GAP、Vec-of-agg/HashMapGet/复杂重初始化、HashMap 字段来源未独立验证；IR-83 保持 OPEN、不新开/不关闭；v56 不变；不预判 v57。

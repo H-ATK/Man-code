@@ -1,6 +1,6 @@
 {
   "stage": "**工作中（D314；goal active/armed；B9 R1–R40）**；**B9 30/40（R1–R30 收口；R21–R29 clean（D313；verify R28–R29 `16839a90`）；R30 收口 `2a3996de`/回填 `2b6f35ea`；门 967.2s/1892；CI attempt1 windows DAP 偶发→attempt2 `52064220697` 4/4；borrow 160；P35=B9 R21–R30 完成（P35j `d82aa4ba`；P35j/P35 终稿与 verify R30 待）；R31–R40 属 P36（最后 10 轮））**；**IR-83 [P0] OPEN（v56：83/OPEN 8；P0 4：IR-01/02/03/83；P2 4；closed 67；P0 45/41）**；**Gate-L NOT_PASSED；Gate-E 被 L 阻塞；Gate-S 被 E 阻塞；1.0 未完成**；**GitHub H-ATK：11 非 fork 私有（含 Man-code；D302/D303）+ 2 公开（dsh-usage、fork awesome-dsh-plugin）；Gitee：`man-lang` 私有、`dsh-usage` 公开（6 releases/11 assets）；PAT 已撤销**；**状态文件已瘦身（D293）；新节奏见 process**；无发布/P0 不 waiver/L2。",
-  "updated_at": "2026-12-27T14:35:00+08:00",
+  "updated_at": "2026-12-27T14:45:00+08:00",
   "tests": 1892,
   "commit": "2b6f35ea",
   "release_status": "NO_RELEASED_VERSION；Gate-L NOT_PASSED；1.0 未完成；发布仅用户决定",
@@ -50,7 +50,7 @@
       "open": 4
     },
     "ir83": "OPEN [P0]：含 &mut 嵌套聚合复制/移动别名族；R21–R30 保守收口；R29 修 vec_get 值聚合只读链；R30 修只读链 Index 读；仍 FP/GAP：闭包整根 env/return-ref 生命周期/Vec-of-agg→R31+（P36）；不新开 IR、不关闭",
-    "note": "v56（D315）：83 findings；CLOSED 66/CWL 1/FIXED 4/PARTIAL 4/OPEN 8；P0 4；closed 67；P0 45/41；B9 30/40；R30 未 clean；P35 终稿待；R31–R40 属 P36；不预判 v57"
+    "note": "v56（D316）：83 findings；CLOSED 66/CWL 1/FIXED 4/PARTIAL 4/OPEN 8；P0 4；closed 67；P0 45/41；B9 30/40 clean；P35 终稿待；R31 WIP（P36）；不预判 v57"
   },
   "c4": {
     "status": "frozen / DEFERRED / not acceptable / not rebuilt",
@@ -71,9 +71,9 @@
     "status": "frozen"
   },
   "tasks": {
-    "mainline": "B9 R1–R40；R30 收口 30/40（回填 2b6f35ea；未 clean）；verify R30 待；P35 终稿待；R31–R40 属 P36",
-    "p35_independent": "task-106; P35=R21–R30 完成；P35j 2A f4b4f19a；P35 终稿（10/10）待 verify R30/Lead clean；之后 P36",
-    "p35_verify": "task-107; R21–R29 已核；R30 待（门 967.2s/1892、回填 2b6f35ea、CI 52064220697 4/4）；P35 终稿待",
+    "mainline": "B9 R1–R40；R30 clean（D316）；R31 WIP（P36）；P36 R31–R40；R32–R40 待",
+    "p35_independent": "task-106; P35=R21–R30 完成；verify 10/10；P35 终稿待出；P36 task-110（R31–R40）已分配",
+    "p35_verify": "task-107; R21–R30 已核（R30 ba776101）；P36 task-111（R31–R40）已分配；R31 WIP",
     "docs_task105": "completed（4338af84；R20/P34 批次；D288）",
     "docs_task108": "completed/accepted（3c170f08；3 文件 docs-only；R21–R26/P35a–P35f/verify R21–R26；D305）",
     "repair": "standby；GAP-35 OPEN/task-62 待窗口",
@@ -82,7 +82,10 @@
       "task-100",
       "task-105"
     ],
-    "docs_task109": "pending：R27–R30 收口齐；等 R30 clean/verify R30/P35 终稿后按实际写；减小批次"
+    "docs_task109": "pending：R27–R30 clean 已齐（R30 clean D316）；等 P35 终稿后按实际写；P36 task-112（R31–R40）已分配（等 clean）",
+    "p36_independent": "task-110; R31–R40 每 2 轮批次；R31 WIP；R40 P36 终稿",
+    "p36_verify": "task-111; R31–R40；私仓 CI 凭据；R31 WIP",
+    "p36_docs": "task-112; R31–R40/P36 终稿；等 verify/clean；减小批次"
   },
   "b7": {
     "rounds_done": 29,
@@ -99,7 +102,7 @@
     "rounds_committed": 30,
     "rounds_total": 40,
     "current_round": 31,
-    "state": "B9 30/40（R1–R30 收口；R21–R29 clean；R30 2a3996de/回填 2b6f35ea；门 967.2s/1892；CI 52064220697 4/4；borrow 160；R30 未 clean verify R30 待；P35=R21–R30 完成、终稿待；R31–R40 属 P36 未起）",
+    "state": "B9 30/40 clean（R1–R30 clean；R30 clean D316；verify R30 ba776101）；P35=R21–R30 完成、verify 10/10、终稿待；R31 WIP（P36 已起；tasks 110–112）；R32–R40 待",
     "p33": "10/10 archived",
     "p34": "10/10 closed；终稿 c2c632e2；verify R11–R20 10/10（354 checks）",
     "r24": "clean；7948b14d/回填 425bf856；门 871.4s/1886；CI 52039860571 4/4；borrow 154；P35d 7e682e8f；verify 3135f624 58/58；C+CFG 收口；verify 报告：容器 API FN/字段路径 FP/return→R25+",
@@ -127,14 +130,13 @@
         "R26",
         "R27",
         "R28",
-        "R29"
-      ],
-      "pending": [
+        "R29",
         "R30"
       ],
-      "reviews": "P35a–P35j in origin; P35 final pending; verify R30 pending",
-      "verify": "R21–R29 verified; R30 pending",
-      "status": "R21–R30 complete; final pending verify R30/Lead clean"
+      "pending": [],
+      "reviews": "P35a–P35j in origin; P35 final pending",
+      "verify": "R21–R29 verified; R30 ba776101; P35 verify 10/10",
+      "status": "COMPLETE (R21–R30 clean; verify 10/10); P35 final 10/10 pending independent"
     },
     "r26": {
       "commit": "58bb550b",
@@ -195,13 +197,15 @@
       "backfill": "2b6f35ea",
       "hash_fix": "aca2be32",
       "p35j_2a": "f4b4f19a",
-      "status": "closed 30/40; not clean (verify R30 pending); P35 final pending",
+      "status": "clean (D316; verify R30 ba776101; P35j d82aa4ba/2A f4b4f19a/P35j 2A 1c013655; gate 967.2s/1892; CI 52064220697 4/4; backfill 2b6f35ea)",
       "gate": "967.2s/1892 PASS (QEMU 8/8; contract-all warn=2)",
       "ci": "attempt1 windows DAP flake -> attempt2 52064220697 4/4; 0d5d9356/89376923 4/4; borrow 160",
       "r31": "not started (P36)",
-      "p35": "B9 R21–R30 complete; final 10/10 pending verify R30/Lead clean"
+      "p35": "B9 R21–R30 complete; verify 10/10; P35 final 10/10 pending independent"
     },
-    "r31_40": "pending (P36 next batch; not created); R31 not started"
+    "r31_40": "pending (P36 next batch; not created); R31 not started",
+    "r31": "WIP (P36 started; not closed; do not write R31 results)",
+    "p36": "R31–R40; tasks 110 independent/111 verify/112 docs; R31 WIP; R32–R40 pending"
   },
   "goal": {
     "id": "goal-84f6ab9d-6827-4038-bbb1-7589d818721e",
@@ -407,5 +411,6 @@
   "d312": "B9-R29 收口 29/40（9f29ef6b/回填 7cad988a；门 928.6s/1891；CI 52059086531 4/4 + f1c06c70 52060732333 4/4；P35i 代码层通过、无新 FN）；R29/R28 未 clean（verify 待）；R30 待；IR-83 OPEN；v56",
   "d313": "verify R28–R29 16839a90；R28/R29 clean 由 Lead 记；B9 29/40 clean；R30 WIP 2a3996de（P35 最后一轮）；IR-83 OPEN；v56；不预判 v57",
   "d314": "P35j/R30 pre-report: 2a3996de P35i FP fixed, no new FN; gate done; CI green 0d5d9356/89376923 4/4; 2a3996de attempt2 windows in progress; R30 backfill pending/not clean; R31–R40 P36 pending; IR-83 OPEN; v56",
-  "d315": "B9-R30 收口 30/40（2a3996de/回填 2b6f35ea；门 967.2s/1892；CI 52064220697 4/4；borrow 160；P35j 2A f4b4f19a）；R30 未 clean（verify R30 待）；P35 完成、终稿待；R31–R40 属 P36 未起；IR-83 OPEN；v56"
+  "d315": "B9-R30 收口 30/40（2a3996de/回填 2b6f35ea；门 967.2s/1892；CI 52064220697 4/4；borrow 160；P35j 2A f4b4f19a）；R30 未 clean（verify R30 待）；P35 完成、终稿待；R31–R40 属 P36 未起；IR-83 OPEN；v56",
+  "d316": "verify R30 ba776101；R30 clean 由 Lead 记；B9 30/40 clean；P35=R21–R30 verify 10/10；P35 final pending；R31 WIP（P36; tasks 110–112）；IR-83 OPEN；v56"
 }
