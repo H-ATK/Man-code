@@ -8671,7 +8671,7 @@ fn main() i64 {
 /// **不伪造 `<moved>`**）；`Pair { x, y: String }` 的 Copy 字段 `p.x` 与移走 `p.y`；嵌套 `Outer { inner: Holder, z }`
 /// 部分 move（`o.inner.s`/`o.inner.n`/`o.z`）；运行期 `2+7+3+2+2+5+9=30`。
 /// 编译器侧边界（本轮实测，R14 覆盖）：`let t = h.s` 二次用 → `E-USE-AFTER-MOVE`；部分后整体 `let h2 = h` →
-/// `E-USE-AFTER-MOVE`；`drop(h.s)` → `E-DROP-REF`；重初始化 `h.s = string_from("ok")` 与 `h.n` 仍可用 → 通过。
+/// `E-USE-AFTER-MOVE`；B10-R6（GL-04a）起 `drop(h.s)` 允许（自有聚合字段析构；见 drop_frontend）；重初始化 `h.s = string_from("ok")` 与 `h.n` 仍可用 → 通过。
 #[test]
 fn dap_field_partial_move_display() {
     let src_text = "\

@@ -159,6 +159,16 @@
 - **回归**：`crates/lanc/tests/const_array_len.rs`（17 负例）、`crates/lanc/tests/const_len_expr.rs`（表达式正例 + 22 负例）、`l-types` 单测、`const_eval_ops.rs`/`const_eval_float_cast.rs`（共享语义）、`grammar_contract`（G-S-27..30）。
 - **证据**：`docs/l9.5/gl-11a-const-array-len-2026-12-19.md`、`docs/l9.5/gl-11a-const-len-expr-2026-12-19.md`、21 §253/§254。
 
+## P-298（B10-R6，core-first：GL-04a `drop(p.s)` 自有聚合字段显式析构；旧限制测试按新语义更新；D363/D365 单次推送）
+- **旧**：`drop(v)` 只允许直接局部；`drop(p.s)` → E-DROP-REF「必须是直接局部变量（v1 不支持临时/字段）」（GL-04a 剩余边界；Rust 允）。
+- **修（`crates/l-hir/src/check.rs`）**：`is_drop_place`——直接局部或自有 Struct/Tuple 字段链（`p.s`/`o.p.s`/`v.v`）；拒临时字段、下标、解引用、经引用/Box 字段；lowering 复用既有字段 place（`mark_place_moved` + `Drop{place}` + 作用域末仅析构剩余字段）；borrow `check_drop`/move_check/verify/codegen 均按 place 工作。
+- **验证**：允 D1→1 / E8 嵌套→2 / E9 条件→7 / Vec 字段→7；拒 D2/D3 E-USE-AFTER-MOVE、E1 E-DOUBLE-DROP、E2/E3 E-BORROW-CONFLICT、E4 E-DROP-COPY、E5/E6/E7 E-DROP-REF；Rust 对照 R1/R4/R6 允、R2 E0382；R3 临时/R5 经 Box 保守（Rust 允；→后续）；`emit-mir` D1 `drop(_1.s)`。
+- **测试/计数**：新 `drop_owned_field_moves_out_b10r6`（4 允+9 拒）；旧限制测试更新（field_moves/init_flow/box_field_move 负例改临时/Box 字段；dap 注释）；`drop_frontend` 9→10；总测试 **1906**；borrow 172；R-12 11/11（sha `2C126DB76A6A847A`）；miscompile_probes 9/9；clippy 0；evidence OK（129/1910/6/1904/1906）。
+- **矩阵**：114 行（`CLOSED 85 / FP 6 / FP+UNVERIFIED 1 / FP-STRUCT 1 / N/A 2 / UNVERIFIED 1 / GAP-03 2 / FN-DIFF 3 / FIXED 13`）；A53=CLOSED B10-R6；探针 `b10r6/`。
+- **D363/D365**：每轮单次推送；提交哈希见 git log（下轮回填）。
+- **状态**：**B9 40/40 收口、clean 36/40（D355）**；**B10 6/40（非 B9）**；**IR-83 [P0] OPEN（v56 83/OPEN 8；P0 4：IR-01/02/03/83；P2 4；closed 67；P0 45/41）**；用户选 C → Gate-L 其他关键块；无发布；P0 不 waiver；L2；Gate-L 未过；1.0 未完成；不预判 v57。
+- **位置/证据**：`crates/l-hir/src/check.rs`、`crates/lanc/tests/drop_frontend.rs`；`docs/l9.5/b10-r6-drop-field-gap-04a-2026-12-27.md`、矩阵、`p36-rust-diff-probes/b10r6/`、B10 台账、P-298；21 §533。
+
 ## P-297（B10-R5，GAP-25/GL-11j 错编译检测体系化：B10 修复形状多 O 级运行探针；B10 5/40；D363 单次推送）
 - **内容**：`miscompile_probes::b10_closure_reborrow_probes_across_opt_levels`——把 B10-R1–R4 允许形状（A40 分支/提前返回、A47 只读内层两次、A16/D10 隐式重借、A13 共享读）在 `-O0/-O2/-O3/-Os` 四级断言运行值（5/5/10/7/10）；含 `#[panic_handler]`；防 B10 修复引入错编译（core-first，非 FP-only）。
 - **验证**：`miscompile_probes` 8→**9**（5 案例×4 O 级）；总测试 1904→**1905**；borrow 172 不变；clippy 0；R-12 11/11；示例 19 正确；evidence OK（129/1909/6/1903/1905）。

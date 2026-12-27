@@ -394,7 +394,7 @@ fn main() i64 {
 
 /// B2-R10 续：Box 路径条件 move 后的**覆盖**（内层 `p.b.s = new`、整 Box `p.b = box_new(..)`、Box 根 `b = box_new(..)`）
 /// 旧值按 flag 守卫（不双 free；随后置 true）+ 边界负例：条件 move 后读/整 Box 移出后读/`drop` → E-USE-AFTER-MOVE；
-/// `drop(p.b)` 仍 E-DROP-REF。
+/// B10-R6（GL-04a）起 `drop(p.b)`（P 的自有字段）允许；**经 Box 的字段** `drop(p.b.s)` 仍保守拒 E-DROP-REF（Rust 允，后续）。
 #[test]
 fn box_path_conditional_move_overwrite_and_boundaries() {
     prepare("flags2");
@@ -509,12 +509,12 @@ fn main() i64 {
             "E-USE-AFTER-MOVE",
         ),
         (
-            "drop_field.man",
+            "drop_box_field.man",
             r#"struct Q { s: String, t: String, n: i64 }
 struct P { b: Box<Q>, k: String }
 fn main() i64 {
     let p: P = P(box_new(Q(string_from("aa"), string_from("bb"), 1i64)), string_from("cc"))
-    drop(p.b)
+    drop(p.b.s)
     return 0i64
 }
 "#,

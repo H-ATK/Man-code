@@ -1,0 +1,13 @@
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+struct P {
+    s: String,
+    k: i64
+}
+fn main() i64 {
+    let a: [P; 2] = [P(string_from("a"), 1i64), P(string_from("b"), 2i64)]
+    drop(a[0].s)
+    return 0i64
+}

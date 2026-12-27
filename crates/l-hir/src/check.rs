@@ -816,6 +816,23 @@ impl Checker<'_> {
     /// `infer_inner` 里有若干 `return`（例如指针算术分支），它们会跳过函数末尾的
     /// `expr.ty = ty`。嵌套表达式（`(p + i) + j`）的内层因此拿不到注解，
     /// 降级阶段会直接失败（见测试 I-16）。包装层负责补齐这一写回。
+    /// B10-R6（GL-04a）：drop 实参可为「直接局部」或「自有聚合（Struct/Tuple）的字段链」（非经引用/Box/下标/解引用/临时）。
+    fn is_drop_place(&self, e: &HirExpr) -> bool {
+        match &e.kind {
+            HirExprKind::Local(_) => true,
+            HirExprKind::Field { base, .. } => {
+                let base_owned_agg = base.ty.is_some_and(|t| {
+                    matches!(
+                        self.types.data(t),
+                        l_types::TyData::Struct(_) | l_types::TyData::Tuple(_)
+                    )
+                });
+                base_owned_agg && self.is_drop_place(base)
+            }
+            _ => false,
+        }
+    }
+
     fn infer(&mut self, expr: &mut HirExpr, expected: Option<TyId>) -> Option<TyId> {
         let t = self.infer_inner(expr, expected);
         if expr.ty.is_none() {
@@ -3967,11 +3984,15 @@ impl Checker<'_> {
                             ));
                             return Some(unit);
                         }
-                        if !matches!(args[0].kind, HirExprKind::Local(_)) {
+                        // B10-R6（GL-04a Drop 全语义）：`drop(p.s)` / `drop(p.inner.s)`——**自有聚合的字段**可按值
+                        // 移出并析构（Rust 允；lowering 已支持字段 place：标记 moved + Drop{place} + 作用域末仅析构
+                        // 剩余字段）；仍拒临时（`drop(f().s)`）、下标（`drop(a[0])`；Rust E0508）、解引用（`drop(*r)`；
+                        // Rust E0507）与经引用/Box 字段（`drop(r.s)`/`drop(b.s)`；Rust E0507）。
+                        if !self.is_drop_place(&args[0]) {
                             self.diags.push(Diagnostic::error(
                                 codes::DROP_REF,
                                 args[0].span,
-                                "`drop(v)` 的实参必须是直接局部变量（v1 不支持临时/字段）",
+                                "`drop(v)` 的实参必须是直接局部变量或自有聚合的字段（不支持临时/下标/解引用/经引用或 Box 的字段）",
                             ));
                         }
                         Some(unit)

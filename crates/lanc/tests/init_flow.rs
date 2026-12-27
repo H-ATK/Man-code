@@ -1457,11 +1457,12 @@ fn arm(t: i64) i64 {
         "E-USE-AFTER-MOVE",
         "已 move/drop",
     );
-    // 负例 4：`drop(p.s)`（字段显式 drop）仍不支持 → E-DROP-REF。
+    // 负例 4：**临时字段** `drop(P(..).s)`（非自有聚合字段）→ E-DROP-REF。
+    // （B10-R6/GL-04a 起 `drop(p.s)` 自有聚合字段允许；见 drop_frontend::drop_owned_field_moves_out_b10r6。）
     check_err(
         &home,
         "field2",
-        "drop_field.man",
+        "drop_temp_field.man",
         &prog(
             &[r#"struct P {
     s: String,
@@ -1469,8 +1470,7 @@ fn arm(t: i64) i64 {
     n: i64
 }
 "#],
-            r#"    let p: P = P(string_from("aa"), string_from("bb"), 1i64)
-    drop(p.s)
+            r#"    drop(P(string_from("aa"), string_from("bb"), 1i64).s)
     return 0i64"#,
         ),
         "E-DROP-REF",

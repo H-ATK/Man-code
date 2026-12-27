@@ -1,0 +1,15 @@
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+struct P {
+    s: String,
+    k: i64
+}
+fn main() i64 {
+    let p: P = P(string_from("ab"), 1i64)
+    let g: &String = &p.s
+    drop(p.s)
+    let n: usize = string_len(*g)
+    return n as i64
+}
