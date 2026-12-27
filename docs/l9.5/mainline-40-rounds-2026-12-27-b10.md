@@ -19,6 +19,7 @@
 | B10-R9 | 2026-12-27 | **GAP-03 矩阵复核/回归锁（非新修复）：A15 FnMut 写 env 字段当前实测已允**——矩阵 A15 由 FP 更正为 CLOSED（R31 时点滞后；R7 探针首见；非 R49 新修）；新增 **A55**（FnMut 存活期访问不相交 `sa.w` 仍保守拒；Rust 允）；新 `fmut_env_write_b10r9`（4 允+1 拒）；允 A15_1→9/A15_2→9/A15_3→5/A15_4→18；拒 A15_5 闭包存活期外部读同路径；A15_6/A15_7 保守；borrow 173→**174**；总测试 **1909**；矩阵 116 行（CLOSED 87；FP 5）；探针 `b10r9/`；**D363/D365 单次推送** | borrow 174/0；R-12 11/11（sha `F413AD210324015A`）；示例 19 正确；clippy 0；evidence OK（129/1913/6/1907/1909）；**CI 回填：R7 in_progress；R8 queued；R9 待** | 待回填（B10 第九轮） | 报告 `b10-r9-a15-fmut-matrix-recheck-2026-12-27.md`；D366 账单核对（net $0；不欠 $300）；提交哈希见 git log |
 | B10-R10 | 2026-12-27 | **GAP-03 矩阵复核/回归锁（非新修复）：B7 `vec_extend(vv, &[i64])` 当前实测已允**——矩阵 B7 由 FP 更正为 CLOSED（R27/R32 时点滞后）；允 B7a→2/B7b→3/B7c→1/B7d→1（Rust extend_from_slice 允）；B6 值传递 Vec 仍 FP（E-TYPE-MISMATCH）；B8 W2 切片保守拒（E-BORROW-CONFLICT）；B13/B14/A17/A18 保持；新 `vec_extend_i64_slice_b10r10`（4 允+2 拒）；borrow 174→**175**；总测试 **1910**；矩阵 116 行（CLOSED 88；FP 4）；探针 `b10r10/`；**D363/D365 单次推送** | borrow 175/0；R-12 11/11（sha `F413AD210324015A`）；示例 19 正确；clippy 0；evidence OK（129/1914/6/1908/1910）；**CI 回填：R7 4/4；R8 in_progress；R9 in_progress；R10 待** | 待回填（B10 第十轮） | 报告 `b10-r10-b7-vec-extend-matrix-recheck-2026-12-27.md`；提交哈希见 git log |
 | B10-R11 | 2026-12-27 | **GAP-03 FP 收窄：A17 闭包经共享引用调用（间接读 env）修复**——`closure_body_is_pure_read` 扩展（共享引用 + 只读派生值调用参数；`ro` 集；仍拒可变引用/聚合/投影写/移出）；允 A17a→22/A17d→22/A17e→42；拒 A17b 写（E0506）/A17c 移 w（E0505）；Rust 对照对齐；新 `indirect_env_shared_ref_b10r11`（3 允+2 拒）；borrow 175→**176**；总测试 **1911**；矩阵 117 行（FP 4；FIXED 15；CLOSED 89）；探针 `b10r11/`；**D363/D365 单次推送** | borrow 176/0；R-12 11/11（sha `3B1B8AAED74B439F`）；示例 19 正确；clippy 0；evidence OK（129/1915/6/1909/1911）；**CI 回填：R8/R9 in_progress；R10 待；R11 待** | 待回填（B10 第十一轮） | 报告 `b10-r11-indirect-env-shared-ref-2026-12-27.md`；提交哈希见 git log |
+| B10-R12 | 2026-12-27 | **GAP-03 矩阵复核 + 边界发现：A18 细化**——只读闭包存活期写根/写捕获路径/捕获前写根 → 拒（Rust E0506 对齐）；死亡后写/读根 → 允（Rust OK）；**⚠ 新发现 A57（FN-DIFF 候选；IR-83 同族；报 Lead 判；不写成安全）**：FnMut 闭包（`||{sa.arr[0]...=9}` / `||{sa.w...=9}`）存活期外部写根 `p5.a` → **Man 允（run=9/18）/ Rust E0506**（env 持 `&mut p5` 副本 + 外部写根；运行时同一位置顺序写；无双重释放）；含后续 `sa.w` 读/移 → 拒；新 `root_write_after_capture_b10r12`（3 拒+3 允；仅对齐项）；borrow 176→**177**；总测试 **1912**；矩阵 118 行（CLOSED 90；FP 3；FN-DIFF 4）；探针 `b10r12/`；**D363/D365 单次推送** | borrow 177/0；R-12 11/11（sha `0F8CDC9F39FFADBA`）；示例 19 正确；clippy 0；evidence OK（129/1916/6/1910/1912）；**CI 回填：R8/R9/R10/R11 待；R12 待** | 待回填 + **A57 报 Lead 判** | 报告 `b10-r12-a18-root-write-reclass-2026-12-27.md`；提交哈希见 git log |
 
 ## B10-R1（2026-12-27，B10 第一轮；R41+）— A40 族保守 FP 修复（闭包消费路径敏感计数）；CI R32/R36/R40 重跑 4/4 绿（D354；clean 待复核）
 
@@ -122,3 +123,12 @@
 - **CI 回填**：R1/R3–R7 4/4；R2 hash-fix windows audit flake 如实；R8/R9 in_progress；R10 待；R11 待。
 - **D363/D365/D366/D367**：本轮 1 次推送（public 免费；无计费动作）；提交哈希见 git log（下轮回填）。
 - **状态**：**B9 40/40 收口、clean 36/40（D355）**；**B10 11/40（非 B9）**；**IR-83 [P0] OPEN**；用户选 C → Gate-L 其他关键块；无发布；P0 不 waiver；L2；Gate-L 未过；1.0 未完成；不预判 v57。
+
+## B10-R12（2026-12-27，B10 第十二轮；GAP-03 矩阵复核 + 边界发现）— A18 细化；**A57 新发现（FN-DIFF 候选；IR-83 同族；报 Lead 判）**
+- **A18 细化**：只读闭包存活期写根/写捕获路径/捕获前写根 → 拒（Rust E0506 对齐）；死亡后写/读根 → 允（Rust OK）→ A18=CLOSED B10-R12（对齐项）。
+- **⚠ A57 新发现**：FnMut 闭包（`||{sa.arr[0]...=9}` / `||{sa.w...=9}`）存活期外部写根 `p5.a` → **Man 允（run=9/18）/ Rust E0506**；env 持 `&mut p5` 副本 + 外部写根；运行时同一位置顺序写（无双重释放/错值）；含后续 `sa.w` 读/移（A18g/A18i）→ 拒；**IR-83 同族；是否 P0/FN-DIFF 由 Lead 判；不新开 IR/P0 族；不写成安全**。
+- **测试/计数**：新 `root_write_after_capture_b10r12`（3 拒+3 允；仅对齐项）；`borrow_soundness` 176→**177**；总测试 **1912**；R-12 11/11（sha `0F8CDC9F39FFADBA`）；示例 19 正确；clippy 0；evidence OK（129/1916/6/1910/1912；B2 177/checks 406）。
+- **矩阵**：118 行（`CLOSED 90 / FP 3 / FP-STRUCT 1 / N/A 2 / UNVERIFIED 1 / GAP-03 2 / FN-DIFF 4 / FIXED 15`）；A18=CLOSED B10-R12；A57=FN-DIFF 候选；探针 `b10r12/`。
+- **CI 回填**：R1/R3–R7 4/4；R2 hash-fix windows audit flake 如实；R8/R9/R10/R11 待回填；R12 待。
+- **D363/D365/D366/D367**：本轮 1 次推送（public 免费；无计费动作）；提交哈希见 git log（下轮回填）。
+- **状态**：**B9 40/40 收口、clean 36/40（D355）**；**B10 12/40（非 B9）**；**IR-83 [P0] OPEN**；用户选 C → Gate-L 其他关键块；无发布；P0 不 waiver；L2；Gate-L 未过；1.0 未完成；不预判 v57。

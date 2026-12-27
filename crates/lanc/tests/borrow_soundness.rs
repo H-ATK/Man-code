@@ -9968,3 +9968,41 @@ fn indirect_env_shared_ref_b10r11() {
     rej("b10r11_a17b_write_outside", &mk("    let f = || -> i64 { return rd_sa(&sa) }\n    sa.arr[0].inner.r.a = 9i64\n    let z: i64 = f()\n    return z\n"));
     rej("b10r11_a17c_move_w_outside", &mk("    let f = || -> i64 { return rd_sa(&sa) }\n    let w: W2220 = sa.w\n    let z: i64 = f()\n    return z + w.inner.r.a\n"));
 }
+
+// ---------------------------------------------------------------- B10-R12（GAP-03 矩阵复核）：A18 捕获后经根 `&mut` 写——只读闭包/死亡后对齐；FnMut 存活期写根为 FN-DIFF 候选（报 Lead）
+/// B10-R12（P52/B10 第十二轮；**GAP-03 矩阵状态复核/边界发现；非新修复**）：
+/// 矩阵 A18「捕获后经根 `&mut`（p1 等）写 → 拒 / FP（保守；冻结候选）；Rust 视别名」经本轮实测细化：
+/// - **对齐（Rust 拒；Man 拒）**：A18a 只读闭包存活期写根 `p5.a`（Rust E0506）；A18c 写被捕获路径 `sa.w.inner.r.a`
+///   （E0506）；A18e 捕获前已持有 `sa.w.inner.r` 的根 `p5` 写（E0506）。
+/// - **对齐（Rust 允；Man 允）**：A18b 闭包最后使用后写 `p5.a`（Rust OK）；A18j 调用后写 `p5.a`（Rust OK）；
+///   A18f 调用后读 `p5.a`（Rust OK）。
+/// - **⚠ 新发现（A57；FN-DIFF 候选；IR-83 同族；**报 Lead 判**；不写成安全）**：A18d `let mut f = || { sa.arr[0]...
+///   = 9 }; p5.a = 7; f()` 与 A18h `let mut f = || { sa.w...= 9 }; p5.a = 7; f()` → **Man 允 / Rust E0506**
+///   （闭包 env 持有 `&mut p5` 副本，外部又写根 `p5`）；运行时为同一位置顺序写（探针 run=9/18，未见双重释放/错值）；
+///   是否 P0/FN-DIFF 由 Lead 判（不新开 IR/P0 族；IR-83 保持 OPEN）。
+///
+/// 不新开 IR/P0 族；IR-83 保持 OPEN；B10 非 B9；不预判 v57。
+#[test]
+fn root_write_after_capture_b10r12() {
+    let rej = |name: &str, src: &str| {
+        let s = format!("{HEADER}\n{src}");
+        let (ok, err) = check(name, &s);
+        assert!(!ok, "[{name}] 应被拒绝：{err}\n{s}");
+    };
+    let acc = |name: &str, src: &str| {
+        let s = format!("{HEADER}\n{src}");
+        let (ok, err) = check(name, &s);
+        assert!(ok, "[{name}] 不应被拒绝：{err}\n{s}");
+    };
+    let mk = |body: &str| {
+        format!("struct P230 {{\n    a: i64,\n    b: i64\n}}\nstruct Wn230 {{\n    r: &mut P230,\n    s: &mut P230\n}}\nstruct W2230 {{\n    inner: Wn230,\n    r: &mut P230,\n    s: &mut P230\n}}\nstruct SA230 {{\n    arr: [W2230; 2],\n    w: W2230\n}}\nfn main() i64 {{\n    let mut p1: P230 = P230(1i64, 2i64)\n    let mut q1: P230 = P230(3i64, 4i64)\n    let mut p2: P230 = P230(5i64, 6i64)\n    let mut q2: P230 = P230(7i64, 8i64)\n    let mut p3: P230 = P230(11i64, 12i64)\n    let mut q3: P230 = P230(13i64, 14i64)\n    let mut p4: P230 = P230(15i64, 16i64)\n    let mut q4: P230 = P230(17i64, 18i64)\n    let mut p5: P230 = P230(21i64, 22i64)\n    let mut q5: P230 = P230(23i64, 24i64)\n    let mut p6: P230 = P230(25i64, 26i64)\n    let mut q6: P230 = P230(27i64, 28i64)\n    let mut sa: SA230 = SA230([W2230(Wn230(&mut p1, &mut q1), &mut p2, &mut q2), W2230(Wn230(&mut p3, &mut q3), &mut p4, &mut q4)], W2230(Wn230(&mut p5, &mut q5), &mut p6, &mut q6))\n{body}}}\n")
+    };
+    // 对齐：拒（Rust E0506）
+    rej("b10r12_a18a_readonly_write_p5_while", &mk("    let f = || -> i64 { return sa.w.inner.r.a }\n    p5.a = 9i64\n    let z: i64 = f()\n    return z\n"));
+    rej("b10r12_a18c_readonly_write_captured_same", &mk("    let f = || -> i64 { return sa.w.inner.r.a }\n    sa.w.inner.r.a = 9i64\n    let z: i64 = f()\n    return z\n"));
+    rej("b10r12_a18e_write_p5_before_capture", &mk("    p5.a = 9i64\n    let f = || -> i64 { return sa.w.inner.r.a }\n    let z: i64 = f()\n    return z\n"));
+    // 对齐：允（Rust OK）
+    acc("b10r12_a18b_write_after_dead", &mk("    let f = || -> i64 { return sa.w.inner.r.a }\n    let z: i64 = f()\n    p5.a = 9i64\n    return z\n"));
+    acc("b10r12_a18j_write_after_call", &mk("    let mut f = || -> i64 { sa.w.inner.r.a = 9i64\n        return sa.w.inner.r.a }\n    let z: i64 = f()\n    p5.a = 7i64\n    return z + p5.a\n"));
+    acc("b10r12_a18f_read_p5_after_dead", &mk("    let f = || -> i64 { return sa.w.inner.r.a }\n    let z: i64 = f()\n    let t: i64 = p5.a\n    return z + t\n"));
+}

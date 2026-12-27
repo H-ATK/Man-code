@@ -32,7 +32,7 @@
       "E5/E6 返回含引用聚合/引用（GAP-03；v1 无生命周期；非 FN）"
     ],
     "ir83": "OPEN（不关闭；不新开）",
-    "note": "v56（D346）；B10-R11 A17 FIXED（纯只读体共享引用调用；FP 3；FIXED 15；矩阵 117 行）；IR-83 OPEN；B9 clean 36/40；D363/D365 单次推送；不预判 v57",
+    "note": "v56（D346）；B10-R12 A18 细化 + A57 FN-DIFF 候选（报 Lead 判；矩阵 118 行）；IR-83 OPEN；B9 clean 36/40；D363/D365 单次推送；不预判 v57",
     "fn_diff": [
       "C23 循环内字段重借用（Man allow / rustc E0499；rustc-conservative；运行时安全；待 Lead 决定）"
     ],
@@ -152,6 +152,12 @@
       "允 A17a→22 / A17d→22 / A17e→42；拒 A17b 写（E0506）/A17c 移 w（E0505）；Rust 对照对齐",
       "回归 `indirect_env_shared_ref_b10r11`（3 允+2 拒）；borrow 175→176；总测试 1910→1911；R-12 11/11（3B1B8AAED74B439F）",
       "矩阵 117 行：A17=FIXED B10-R11；A56=CLOSED B10-R11；FP 3；FIXED 15；CLOSED 89；**B10 11/40；非 B9；B9 clean 36/40；D363/D365 单次推送**"
+    ],
+    "r52": [
+      "**B10-R12（R52；GAP-03 矩阵复核 + 边界发现；非新修复）A18 细化**：只读闭包/死亡后写根 → 对齐（Rust E0506/OK）；**新发现 A57（FN-DIFF 候选；IR-83 同族；报 Lead 判；不写成安全）**：FnMut 存活期外部写根 `p5.a` → Man 允/Rust E0506（运行时同一位置顺序写；run=9/18；无双重释放）",
+      "对齐：拒 A18a/A18c/A18e（Rust E0506）；允 A18b→21 / A18j→16 / A18f→42（Rust OK）；A57：A18d/A18h 允（Rust E0506）；A18g/A18i 拒",
+      "回归 `root_write_after_capture_b10r12`（3 拒+3 允；仅对齐项）；borrow 176→177；总测试 1911→1912；R-12 11/11（0F8CDC9F39FFADBA）",
+      "矩阵 118 行：A18=CLOSED B10-R12；A57=FN-DIFF 候选；CLOSED 90；FP 3；FN-DIFF 4；FIXED 15；**B10 12/40；非 B9；B9 clean 36/40；D363/D365 单次推送；A57 报 Lead 判**"
     ]
   },
   "rows": [
@@ -329,11 +335,11 @@
       "id": "A18",
       "category": "闭包捕获/路径",
       "pattern": "捕获后经根 &mut（p1 等）写",
-      "man_r32": "拒",
-      "rust": "视别名",
-      "status": "FP（保守；冻结候选）",
-      "evidence": "R32 报告 §4",
-      "note": ""
+      "man_r32": "R32–R51 标 FP 拒/冻结 → **R52/B10-R12 细化：只读闭包/死亡后写根 = 对齐（Rust E0506/OK）；FnMut 存活期写根 = A57（Man 允/Rust 拒）**",
+      "rust": "只读闭包存活期写根 E0506；死亡后写根 OK；FnMut 存活期写根 E0506",
+      "status": "CLOSED B10-R12（R52；对齐项；FnMut 根写见 A57）",
+      "evidence": "B10-R12 test `root_write_after_capture_b10r12`（3 拒+3 允）；probes b10r12 A18a/A18b/A18c/A18e/A18f/A18j",
+      "note": "A18 细化：只读闭包存活期写根/写被捕获路径/捕获前写根 → 拒（Rust E0506 对齐）；闭包死后写/读根 → 允（Rust OK）；FnMut 存活期写根 → Man 允/Rust E0506 → A57（FN-DIFF 候选；报 Lead 判）"
     },
     {
       "id": "A19",
@@ -1315,6 +1321,15 @@
       "rust": "写 E0506/移 E0505；读允",
       "status": "CLOSED B10-R11（R51）",
       "evidence": "B10-R11 test；probes b10r11 A17b/A17c"
+    },
+    {
+      "id": "A57",
+      "category": "闭包捕获/根写",
+      "pattern": "**R52/B10-R12 A18 边界新发现（IR-83 同族；报 Lead 判；不写成安全）**：FnMut 闭包（`|| { sa.arr[0]...=9 }` / `|| { sa.w...=9 }`）存活期外部写根 `p5.a` → **Man 允 / Rust E0506**（env 持 `&mut p5` 副本 + 外部写根）；运行时同一位置顺序写（run=9/18；无双重释放/错值）；A18g/A18i（含后续 `sa.w` 读/移）→ 拒",
+      "man_r32": "R52 Man 允（A18d/A18h）；含后续 sa.w 读写 → 拒",
+      "rust": "E0506（拒）",
+      "status": "FN-DIFF 候选（IR-83 同族；Man 允/Rust 拒；运行时顺序写；报 Lead 判）",
+      "evidence": "probes b10r12 A18d/A18h（run=9/18）；A18g/A18i 拒"
     }
   ]
 }

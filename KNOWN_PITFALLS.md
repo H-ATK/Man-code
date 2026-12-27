@@ -159,6 +159,15 @@
 - **回归**：`crates/lanc/tests/const_array_len.rs`（17 负例）、`crates/lanc/tests/const_len_expr.rs`（表达式正例 + 22 负例）、`l-types` 单测、`const_eval_ops.rs`/`const_eval_float_cast.rs`（共享语义）、`grammar_contract`（G-S-27..30）。
 - **证据**：`docs/l9.5/gl-11a-const-array-len-2026-12-19.md`、`docs/l9.5/gl-11a-const-len-expr-2026-12-19.md`、21 §253/§254。
 
+## P-304（B10-R12，GAP-03 矩阵复核 + 边界发现：A18 细化；**A57 新发现（FN-DIFF 候选；IR-83 同族；报 Lead 判）**；D363/D365 单次推送）
+- **A18 细化（对齐项）**：只读闭包存活期写根/写捕获路径/捕获前写根 → 拒（Rust E0506 对齐）；死亡后写/读根 → 允（Rust OK）→ A18=CLOSED B10-R12。
+- **⚠ A57 新发现（报 Lead 判；不写成安全）**：A18d `let mut f=||{sa.arr[0].inner.r.a=9;...}; p5.a=7; f()` 与 A18h `let mut f=||{sa.w.inner.r.a=9;...}; p5.a=7; f()` → **Man 允（run=9/18）/ Rust E0506**；根因：FnMut 闭包 env 持 `&mut p5` 副本 + 外部写根；闭包捕获后 sa 不再使用 → 根 `&mut p5` 事实不阻挡根写；运行时同一位置顺序写（无双重释放/错值/悬挂）；含后续 `sa.w` 读/移（A18g/A18i）→ 拒；**IR-83 同族；是否 P0/FN-DIFF 由 Lead 判；不新开 IR/P0 族**。
+- **测试/计数**：新 `root_write_after_capture_b10r12`（3 拒+3 允；仅对齐项）；`borrow_soundness` 176→**177**；总测试 **1912**；R-12 11/11（sha `0F8CDC9F39FFADBA`）；示例 19 正确；clippy 0；evidence OK（129/1916/6/1910/1912；B2 177/checks 406）。
+- **矩阵**：118 行（`CLOSED 90 / FP 3 / FP-STRUCT 1 / N/A 2 / UNVERIFIED 1 / GAP-03 2 / FN-DIFF 4 / FIXED 15`）；A18=CLOSED B10-R12；A57=FN-DIFF 候选；探针 `b10r12/`。
+- **CI 回填**：R1/R3–R7 4/4；R2 hash-fix windows audit flake（如实）；R8/R9/R10/R11 待回填；R12 待。
+- **状态**：**B9 40/40 收口、clean 36/40（D355）**；**B10 12/40（非 B9）**；**IR-83 [P0] OPEN（v56 83/OPEN 8；P0 4：IR-01/02/03/83；P2 4；closed 67；P0 45/41）**；用户选 C → Gate-L 其他关键块；无发布；P0 不 waiver；L2；Gate-L 未过；1.0 未完成；不预判 v57。
+- **位置/证据**：`crates/lanc/tests/borrow_soundness.rs`；`docs/l9.5/b10-r12-a18-root-write-reclass-2026-12-27.md`、矩阵、`p36-rust-diff-probes/b10r12/`、B10 台账、P-304；21 §539。
+
 ## P-303（B10-R11，GAP-03 FP 收窄：A17 闭包经共享引用调用——纯只读体扩展；D363/D365 单次推送）
 - **旧**：`let f = || rd_sa(&sa)`（闭包体只把捕获聚合取共享引用传给函数）→ 捕获路径整根 → 闭包存活期外部读 `sa.arr[0].inner.r.a`/`sa.w.inner.r.a` 误拒（A17 FP；Rust 允）。
 - **修（`crates/l-borrow/src/check.rs`）**：`closure_body_is_pure_read` 扩展——允许共享引用（`Ref mutable:false`）与只读派生值调用参数（`ro` 集：env cap 载入/只读派生/共享引用/调用结果；仍拒可变引用、聚合构造、投影赋值、移出）；纯只读闭包+外部标量只读读放行（A13 守卫复用）；外部写/移出仍拒。
