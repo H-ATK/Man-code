@@ -1,17 +1,17 @@
 # GL-05/06/07 关闭状态/就绪证据矩阵（task-123→142；B6；D357–D385；2026-12-27；**GL-07 CLOSED（D385；F1 限定）；GL-05/06 仍 0/2；整体 1/3**；不宣称 Gate-L/1.0）
 
-> 角色：并行 AI-1 `docs-delivery`（task-123；B5/task-126、O1–O7/task-131、关闭记录/task-137/141、签核落库/task-142；只写 docs 范围）。输入：B2 `ebd1f6fc`、B3 `e8d4dd6f`、B4 `40f16c61`、B5 `35a24e0c`（均已验收）；B6/8；task-135 `95606387`/task-136 `8114de25`（R-04 verified）；task-127 `83baca1a`（R-03 verified）；task-133 `980ec4d0`（A57 verified 限定）；task-134（p36 A57 行，D381 `6e3bb493`）；task-138 `4f9ba596`（post-R-04 CI）；task-139 `241cd7dd`（independent 最终复核 PASS）；**Lead D385 正式签核 GL-07 CLOSED（F1 限定；2026-12-27）**；task-142 落库。B10 24/40（R24 `02610896`；R25 优先修 never-call `store void`（GAP-25/GL-11j P1；task-140）→ 之后 GAP-03→GAP-07/GL-04d→GL-04c→GL-11j；非 B9、独立；不写 R25+ 结果）。
+> 角色：并行 AI-1 `docs-delivery`（task-123；B5/task-126、O1–O7/task-131、关闭记录/task-137/141、签核落库/task-142；只写 docs 范围）。输入：B2 `ebd1f6fc`、B3 `e8d4dd6f`、B4 `40f16c61`、B5 `35a24e0c`（均已验收）；B6/8；task-135 `95606387`/task-136 `8114de25`（R-04 verified）；task-127 `83baca1a`（R-03 verified）；task-133 `980ec4d0`（A57 verified 限定）；task-134（p36 A57 行，D381 `6e3bb493`）；task-138 `4f9ba596`（post-R-04 CI）；task-139 `241cd7dd`（independent 最终复核 PASS）；**Lead D385 正式签核 GL-07 CLOSED（F1 限定；2026-12-27）**；task-142 落库。**当前批次（task-144 快照）**：**B13 2/40 已提交**（R1 `34efe10e` 批 15；R2 `8653e167` 批 16；R3 GL-04c 语言层评估 docs/research only 台账已记、截至快照未提交/未收口；非 B9；不写 R4+）；**B10 28/40 停、B11 6/40 停、B12 1/40 停**（保留、不混入）；B13 后续：GL-04a 收尾/GL-11j/GAP-25 → GAP-03 → GAP-07/GL-04d → GL-04c（待 Lead 设计）→ GL-11j；D385 关闭记录中 B10 24/40 为当时时点。
 > **结论先行（D385）**：**GL-07 CLOSED（D385；F1 限定）；GL-05/06 仍 0/2、未关闭；整体 1/3**；**Gate-L NOT_PASSED；1.0 未完成**；外部人工审计仍待（Gate-L 级）；IR-83 OPEN；P0 不 waiver；L2；无发布。本文件做“判据↔证据↔缺口↔状态”对照；不代签/不重写教程/不改 HTML/不改语言/CI/18 其他；不预判 v57。§8–§12 为历史过程记录（当时状态）；当前以 §13/D385 为准。
 
 ## 0. 总览（关闭状态；D385）
 
 | 项 | 结论 | 已有证据（最新） | 主要缺口/阻塞 | 关闭顺序 |
 |---|---|---|---|---|
-| **GL-05 手册+清单+教程** | **未达关闭**（B5 已完成：教程 v0.3.3 含 12A B9 章；HTML 重建/归档 28/28；但“只读能写代码”未证、clean VM/真机/跨端未做、P0 GAP 未闭） | 教程 **v0.3.3**（12A B9 R21–R40+B10 短注；113,419 B；B5）；HTML **263,565/`ae773781…`**@19:25:08；归档 **28/28 MATCH**（旧 v0.3.2 254,082/`6f814e0a…` 保留）；示例 **34/34**、完整块 **11/11**、片段 39（28/28）；14–17 手册 B9 同步（B2）；QEMU x86_64 TCG 8/8；不变量 15 章（15.6 B9） | B5 已解冻/重建；“只读文档能写代码”无独立验证；clean VM 教程实跑/arm64/真机 ENV_BLOCKED；GAP-03/07/25 P0 未闭；GL-08/GL-11 依赖 | 依赖 GL-04/08/11 + P0 GAP → clean VM/真机 → 独立复核/verify → Lead 签核（B5 已完成） |
-| **GL-06 Dogfood** | **未达关闭**（D0–D0.8 5,355 行含测试 2,667/91 tests PASS；D1–D4 未做） | D0–D0.8：**18 模块/91 tests/5,355 行**（**含测试 2,667 行**；代码+注释 ≈2,359；空行 329）；**D0 刷新时点 2026-12-27 18:42–18:43（B10-R9 树 `7d14524a`；lanc mtime 18:33:31；D0 仅纯内存、不覆盖 B9/B10 借用语义）**；`lanc test` 41.94s；`gl-06-dogfood-d0-2026-12-27.json`；阶段报告 `docs/l7/dogfood-report.md` | **D1–D4 等 GL-08**（文件/进程/线程/时间）；文件 I/O、LSP stdio、Win/Linux 双端闭环、性能/内存未做；B9/B10 借用规则未在 dogfood 覆盖；≥5k≠完成；**D0 时点非当前 B10 语义** | 需 GL-08（G8-0/G8-3 → D1–D4）+ GL-11 借用正确性（B9/B10）→ 补 D1–D4/双端/性能 → 报告 → 独立复核/verify → Lead 签核 |
+| **GL-05 手册+清单+教程** | **未达关闭**（B5 已完成：教程 v0.3.3 含 12A B9 章；HTML 重建/归档 28/28；但“只读能写代码”未证、clean VM/真机/跨端未做、P0 GAP 未闭） | 教程 **v0.3.3**（12A B9 R21–R40+B10 短注；113,419 B；B5）；HTML **263,565/`ae773781…`**@19:25:08；归档 **28/28 MATCH**（旧 v0.3.2 254,082/`6f814e0a…` 保留）；示例 **34/34**、完整块 **11/11**、片段 39（28/28）；14–17 手册 B9 同步（B2）；QEMU x86_64 TCG 8/8；不变量 15 章（15.6 B9） | B5 已解冻/重建；“只读文档能写代码”无独立验证；clean VM 教程实跑/arm64/真机 ENV_BLOCKED；GAP-03/07/25 P0 未闭；GL-08/GL-11 依赖 | P0/GL-04/08/11 → clean VM/真机 + 只读能写代码独立验证 → 独立/verify → Lead 签核（B5 已完成）；docs-only 可做见 `gl-05-06-common-01-night-prep-2026-12-27.md` |
+| **GL-06 Dogfood** | **未达关闭**（D0–D0.8 5,355 行含测试 2,667/91 tests PASS；D1–D4 未做） | D0–D0.8：**18 模块/91 tests/5,355 行**（**含测试 2,667 行**；代码+注释 ≈2,359；空行 329）；**D0 刷新时点 2026-12-27 18:42–18:43（B10-R9 树 `7d14524a`；lanc mtime 18:33:31；D0 仅纯内存、不覆盖 B9/B10 借用语义）**；`lanc test` 41.94s；`gl-06-dogfood-d0-2026-12-27.json`；阶段报告 `docs/l7/dogfood-report.md` | **D1–D4 等 GL-08**（文件/进程/线程/时间）；文件 I/O、LSP stdio、Win/Linux 双端闭环、性能/内存未做；B9/B10 借用规则未在 dogfood 覆盖；≥5k≠完成；**D0 时点非当前 B10 语义** | GL-08（G8-0/G8-3 → G8-1/2/4…）→ D1–D4 → 双端/性能/LSP stdio → 报告 → 独立/verify → Lead；docs-only 可做：D1–D4 验收表/协议见 `gl-05-06-common-01-night-prep-2026-12-27.md` |
 | **GL-07 契约生成化** | **CLOSED（D385；F1 限定）；已签核**（F1：BI 生成化 + attrs/CLI/诊断码/关键字只读对照 + CI；不要求全生成化/回写） | R-04 verified（task-135/136）；R-03 verified（task-127）；fresh 本地 **contract-all 0/0/5、BI 0/0/2、VerifyDrift 0**；**post-R-04 CI run `52104731344`（4/4；step 13 contract-bi single-source PASS 0/0/2；contract-all 0/0/4）**；A57 verified（task-133；行为 FIXED/限定/非通用安全）；BI 32/85；9 planned；83 source-only；task-134 完成；task-139 PASS；**task-142 正式关闭记录** | **已关闭（D385）**；残余（列明、不阻塞）：外部人工审计待（Gate-L 级）；9 planned/83 source-only；生成化仅 BI；`-VerifyDrift` 非 CI（CI=`-CheckOnly`）；A57 限定/IR-83 OPEN；**GL-05/06 仍 0/2**；**Gate-L NOT_PASSED；1.0 未完成** | 已关闭（Lead D385；F1 限定）；后续：GL-05/06 关闭路径、Gate-L 其余项 |
 
-**共同阻塞**：Gate-L **NOT_PASSED**（GL-11 a–k 未完成；GL-04a 部分/GL-04b–f 未做；GL-08 仅 G8-0/G8-3；GL-09 未过、GL-10 未过；GL-05/06/07、GL-01、COMMON-01 未完成；spec_gaps 31/3；P0 GAP-03/07/25 未关闭；GAP-28–31 待做）；IR-83 **[P0] OPEN**（Lead 决定暂不关，留到 Gate-L/GAP-03 收口阶段并须列明残留；**A57=B10 FN 属 IR-83 同族**）；GAP-35 OPEN；B10 主线进行中（非 B9；**24/40**（R24 `02610896` 已收口；R25+ GAP-03）；R13 修 R-03；R14 A57 收紧；R15–R19；R20 半程审计；R21 批 7；R15–R19 CI 待回填；R20 全量门未跑；不写 R24+ 结果）；CI 成本纪律（D365/D367）；**B5 已完成（教程 v0.3.3/HTML 重建/归档 28/28）；clean VM/真机/环境仍 ENV_BLOCKED**。
+**共同阻塞**：Gate-L **NOT_PASSED**（GL-11 a–k 未完成；GL-04a 部分/GL-04b–f 未做；GL-08 仅 G8-0/G8-3；GL-09 未过、GL-10 未过；GL-05/06/07、GL-01、COMMON-01 未完成；spec_gaps 31/3；P0 GAP-03/07/25 未关闭；GAP-28–31 待做）；IR-83 **[P0] OPEN**（Lead 决定暂不关，留到 Gate-L/GAP-03 收口阶段并须列明残留；**A57=B10 FN 属 IR-83 同族**）；GAP-35 OPEN；B10 28/40 停、B11 6/40 停、B12 1/40 停（保留、不混入）；**B13 2/40 已提交**（R1 `34efe10e` 批 15、R2 `8653e167` 批 16；R3 GL-04c 评估 docs-only WIP，不计；非 B9；不写 R4+；全量门锁窗口待；GL-04c 未关闭）；CI 成本纪律（D365/D367）；**B5 已完成（教程 v0.3.3/HTML 重建/归档 28/28）；clean VM/真机/环境仍 ENV_BLOCKED**。
 
 ## 1. GL-05 逐项（对照 Gate 清单判据；判据原文见 `规划清单/Man三环Gate清单.md`）
 
@@ -55,11 +55,11 @@
 
 ## 4. 依赖与顺序（并入 D364/B10 顺序；不写 B10 结果）
 
-1. **P0 与语言核心（最高优先）**：B10 24/40（非 B9）；**R25 优先修 never-call `store void`（GAP-25/GL-11j P1；task-140；D382）→ 之后 GAP-03→GAP-07/GL-04d→GL-04c→GL-11j**；不写 R25+ 结果；不混入 B9 clean。
+1. **P0 与语言核心（最高优先）**：**B13 2/40 已提交**（R1 批 15；R2 批 16；非 B9；不写 R3/R4+ 结果）；B10 28/40、B11 6/40、B12 1/40 停（保留、不混入）；B13 后续：GL-04a 收尾/GL-11j/GAP-25 → GAP-03 → GAP-07/GL-04d → GL-04c（待 Lead 设计）→ GL-11j；不抢 B13 门。
 2. **GL-08**：G8-0/G8-3 → G8-1/2/4/… → D1–D4（GL-06 前置）；GL-08 未完成是 GL-06 的硬阻塞。
 3. **GL-11**：a–k 未完成（GL-11j 由 B10 core-first 推进；GAP-25 探针已见 B10-R5/R7）；GL-11 未过 → Gate-L 未过。
-4. **GL-05**：B5 已完成（教程 v0.3.3/12A/HTML 重建/归档 28/28）→ clean VM/真机窗口 + “只读能写代码”独立验证 → 独立复核。
-5. **GL-06**：D0 已完成；D1–D4 待 GL-08；双端/性能/LSP stdio 待做。
+4. **GL-05**：B5 已完成（v0.3.3/12A/HTML 263,565/归档 28/28）→ clean VM/真机 + “只读能写代码”独立验证 → 独立/verify；可做 docs-only 见 `gl-05-06-common-01-night-prep-2026-12-27.md`；P0/GL-04/08/11 未清。
+5. **GL-06**：D0 已完成（18/91/5,355 行含测试 2,667；B10-R9 时点）；D1–D4 待 GL-08（硬阻塞）；双端/性能/LSP stdio 待做；可做 docs-only：D1–D4 验收表/协议（不改 code）。
 6. **GL-07**：R-03 已由 B10-R13 修（contract-all 0 warn 记录）；contract-bi 已进 CI（run `52097317089` 4/4）；verify task-127 已完成；剩余 R-04 BI 单一源/生成化由 task-132/Lead 决定；9 names planned 不阻塞但须如实；A57=B10 FN（IR-83 同族；R14 收紧；待 verify task-129/133；不写成安全）。
 7. **GL-09/10、GL-01、COMMON-01**：并行证据线（verify-release/Lead）；Gate-L 总体收口后统一签核。
 8. **Gate-L/1.0**：以上全部 + GL-11/GL-04/GL-08/GL-09/GL-10/GL-01 等完成 + P0 GAP 关闭 + IR-83 关闭决策；**当前 NOT_PASSED；1.0 未完成；无发布**。
@@ -93,7 +93,7 @@
 ## 7. 明确不宣称（D385 后）
 
 - **GL-07 CLOSED（D385；F1 限定）为 Lead 签核事实**；**不宣称** Gate-L 通过、1.0 完成、GL-05/06 关闭、已发布/已 tag、外部人工审计完成。
-- **不宣称** clean 40/40、P36 clean、IR-83 关闭；**不宣称** A57 安全/通用内存安全（仅行为 verified/限定）；**不宣称** R-04 全量生成化、`-VerifyDrift` 已进 CI、9 source-missing 已支持、83 source-only 已入 BI；**不宣称** B10 R25+ 结果/混入 B9 clean；**不宣称** ≥5k=GL-06 完成；**不宣称** 教程 v0.3.3 已发布/已 tag（仅本地重建+归档，不发布/不 tag）；不代签/不预判 v57；P0 不 waiver；L2；不发布。
+- **不宣称** clean 40/40、P36 clean、IR-83 关闭；**不宣称** A57 安全/通用内存安全（仅行为 verified/限定）；**不宣称** R-04 全量生成化、`-VerifyDrift` 已进 CI、9 source-missing 已支持、83 source-only 已入 BI；**不宣称** B10/B11/B12 续跑结果、B13 R3/R4+ 结果、混入 B9 clean；**不宣称** COMMON-01 已达/有外部用户/已外部审计；**不宣称** ≥5k=GL-06 完成；**不宣称** 教程 v0.3.3 已发布/已 tag（仅本地重建+归档，不发布/不 tag）；不代签/不预判 v57；P0 不 waiver；L2；不发布。
 
 
 ## 8. B5 记录（D371 `ce404920`；task-126；2026-12-27；不关闭）
@@ -138,7 +138,7 @@
 - **待**：**task-139 independent 终核 → Lead 签核**（不代签）；外部人工审计待（Gate-L 级）；F1 边界/9 planned/83 source-only/仅 BI 生成化/`-VerifyDrift` 非 CI 不变；**GL-07 仍未关闭**；GL-05/06/07 仍 0/3 可签核；Gate-L NOT_PASSED；1.0 未完成。
 - **B10**：**24/40**（R24 `02610896` 已收口；R25+ GAP-03；非 B9；不写 R25+ 结果；不混入 B9 clean）。
 
-## 13. task-142：GL-07 CLOSED 落库（D385；F1 限定；整体 1/3；2026-12-27）
+## 13. task-142：GL-07 CLOSED 落库（D385；F1 限定；整体 1/3；2026-12-27；D385 时点 B10 24/40，现见 §14）
 
 - **Lead D385 签核（2026-12-27）**：**GL-07 CLOSED（F1 限定）**；依据 task-138 verify `4f9ba596`（D383）+ task-139 independent `241cd7dd` PASS（F1 限定；无新增阻塞）；task-142 落库；**正式关闭记录** `docs/l9.5/gl-07-closure-record-2026-12-27.md`（Lead 签署/日期/范围/证据/残余；docs-delivery 非签署方）。
 - **关闭范围（F1）**：BI 生成化（03 §5→18 §7 BI-INDEX+JSON；R-04）+ attrs/CLI/诊断码/关键字只读对照 + CI；不要求全生成化/回写。
@@ -146,3 +146,13 @@
 - **残余（不阻塞；列明）**：外部人工审计待（Gate-L 级）；9 source-missing=planned/未实现；83 source-only（BI=32 项概念索引）；生成化仅 BI；`-VerifyDrift` 非 CI（CI=`-CheckOnly`）；A57 仅行为 FIXED/限定/非通用安全/IR-83 OPEN；B10 24/40 非 B9、独立。
 - **O-a/O-b**：O-a 已修正为“**B10 24/40；R25 优先修 never-call `store void`（GAP-25/GL-11j P1；task-140）→ 之后 GAP-03→GAP-07/GL-04d→GL-04c→GL-11j；不写 R25+ 结果**”；O-b：CI contract-all info 4 vs 本地 5（均 0 fail/0 warn；info-only 环境差异；非矛盾；已记录）。
 - **状态**：**GL-07 CLOSED（D385；F1 限定）；整体 1/3（GL-05/06 仍 0/2、未关闭）；Gate-L NOT_PASSED；1.0 未完成；外部审计待（Gate-L 级）；IR-83 OPEN；不发布/P0 不 waiver/L2；GL-07 关闭 ≠ Gate-L 通过**。
+
+## 14. task-144：GL-05/06 关闭就绪补强 + B13 轨迹 + COMMON-01 可准备（夜间窗口；2026-12-27；GL-07 已关不重开）
+
+- **快照**：**GL-07 CLOSED（D385；F1 限定）不变、不重开；整体 1/3；GL-05/06 仍 0/2、未关闭**；Gate-L NOT_PASSED；1.0 未完成；IR-83 OPEN；B9 clean 36/40 不变。
+- **B13 轨迹（非 B9；截至快照；不写未发生轮次）**：**B13 2/40 已提交**——R1 `34efe10e` 批 15（嵌套字段链 drop 3 允许×4 O 级 + 3 拒；miscompile 26/26；test 1933）；R2 `8653e167` 批 16（R46 drop 字段 4 形状×4 O 级；miscompile 27/27；test 1934）；borrow 179；矩阵 125 行；**R3（GL-04c 语言层评估，docs/research only；不改实现；不关 GL-04c）**台账已记、`gl-04c-language-layer-assessment-2026-12-27.md` 已写，截至本报告快照**未提交/未收口**（不计 3/40；不写 R4+）。**B10 28/40 停、B11 6/40 停、B12 1/40 停**（保留、不混入）；B13 后续：GL-04a 收尾/GL-11j/GAP-25 → GAP-03 → GAP-07/GL-04d → GL-04c（待 Lead 设计）→ GL-11j；全量门锁窗口待；不写成 verify/clean；不抢 B13 门。
+- **GL-05 就绪**：教程/HTML/示例/归档 frozen（v0.3.3/263,565/`ae773781…`/28/28；34/34、11/11、39（28/28））；contract-all 0/0/5、BI 0/0/2；QEMU 8/8 + CI；**缺口/阻塞**：只读能写代码未证、clean VM 教程实跑/真机/arm64 ENV_BLOCKED、P0 GAP-03/07/25、GL-04/08/11；**可做 docs-only**：只读证据/哈希核对、空窗受控只读复跑（不抢门/不重建）、clean VM/真机/arm64 runbook、只读试用协议、v0.3.4 候选清单（不改教程/HTML）；顺序：P0/GL-04/08/11 → clean VM/真机 + 独立验证 → 独立/verify → Lead。
+- **GL-06 就绪**：D0（18/91/5,355 行含测试 2,667；B10-R9 时点）；**D1–D4 等 GL-08（硬阻塞；仅 G8-0/G8-3）**；文件 I/O、LSP stdio、Win/Linux 双端、性能/内存未做；≥5k≠完成；**可做 docs-only**：D1–D4 验收表/前置条件/双端/性能协议（不写 code/dogfood、不堆行）；顺序 GL-08 → D1–D4 → 双端/性能 → 报告 → 独立/verify → Lead。
+- **COMMON-01 可准备（外部用户仍需用户；不伪造）**：5 项均未签核（1🟡/2🟡/3🟡/4⬜/5🟡）；可准备：CONTRIBUTING/SECURITY/Issue·PR 模板（当前 `.github/` 仅 workflows）、构建/离线 quickstart、已知限制/状态页、依赖/SBOM/复现复核清单、外部用户试用包与反馈模板、COMMON-01 证据索引；**需用户/外部**：COMMON-01-4 实际使用（外部用户/市场证据）、发布/推广/tag、外部审计、clean VM/真机/arm64 环境、新根文件/CoC 取舍（Lead/用户）；本轮只列清单，不越权新建根文件、不写外部用户已用。
+- **详细**：`docs/l9.5/gl-05-06-common-01-night-prep-2026-12-27.md`；请求见 `parallel-docs-requests` §81。
+- **不宣称**：GL-05/06 关闭、Gate-L 通过、1.0 完成、已发布；GL-07 重开（已 CLOSED；不重开）；B13 R3/R4+ 结果；COMMON-01 已达/外部用户/外部审计；不代签/不预判 v57；P0 不 waiver；L2。

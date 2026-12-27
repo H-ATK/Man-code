@@ -662,3 +662,13 @@
 - **R-03 / contract**：**R-03 已由 B10-R13 修**（termcheck 进 `--help`；非 B9；B10-R13 记录 contract-all 0 warn）；**contract-bi 已进 CI**（task-124 `b8fed8d6`）；B5 19:25 复核 fail=0 warn=1（`binary_stale`：lanc 19:12:55 旧于源码 19:25:24；B10 WIP；最新构建复跑即消，非 R-03）；**BI 单一源（R-04）** 仍待 Lead/主线。
 - **B6 矩阵**：已更新（GL-05 B5 完成；GL-07 R-03 已修/contract-bi CI；仍 0/3 可签核、GL-05/06/07 未关闭）。
 - **仍未做**：B5 完成不解 GL-05 关闭（clean VM/真机/“只读能写代码”未证/P0 GAP-03/07/25/GL-04/08/11）；GL-06 D1–D4 等 GL-08；GL-07 单一源/生成化；教程 v0.3.3 不发布/不 tag；Gate-L NOT_PASSED；1.0 未完成；不代签/不预判 v57。
+
+## 80. task-144（夜间窗口）：GL-05/06 关闭就绪补强 + B13 轨迹 + COMMON-01 可准备清单（2026-12-27；GL-07 CLOSED；整体 1/3；GL-05/06 0/2）
+
+- **快照/口径**：**GL-07 CLOSED（D385；F1 限定）不重开；整体 1/3；GL-05/06 仍 0/2、未关闭**；Gate-L NOT_PASSED；1.0 未完成；IR-83 OPEN；B9 clean 36/40 不变；只 docs、不抢 B13 门、无付费、`[skip ci]`；未改教程/HTML/语言/CI/18 其他。
+- **B13 轨迹（非 B9；不写未发生轮次）**：**B13 2/40 已提交**——R1 `34efe10e` 批 15（嵌套字段链 drop 4 O 级；miscompile 26/26；test 1933）；R2 `8653e167` 批 16（R46 drop 字段 4 形状×4 O 级；miscompile 27/27；test 1934）；borrow 179；矩阵 125 行；**R3（GL-04c 语言层评估，docs/research only；不改实现；不关 GL-04c）台账已记、截至快照未提交/未收口（不计 3/40；不写 R4+）**；**B10 28/40 停、B11 6/40 停、B12 1/40 停**（保留、不混入）；后续：GL-04a 收尾/GL-11j/GAP-25 → GAP-03 → GAP-07/GL-04d → GL-04c（待 Lead 设计）→ GL-11j；全量门锁窗口待；不写成 verify/clean。
+- **GL-05 就绪**：v0.3.3/HTML 263,565/归档 28/28/示例 34/34·11/11·39（28/28）frozen；contract-all 0/0/5、BI 0/0/2；QEMU 8/8+CI；缺口：只读能写代码未证、clean VM 教程实跑/真机/arm64 ENV_BLOCKED、P0 GAP-03/07/25、GL-04/08/11；可做 docs-only：证据/哈希核对、空窗受控只读复跑、runbook/协议/v0.3.4 候选清单（不改教程/HTML）；顺序：P0/GL-04/08/11 → clean VM/真机 + 独立验证 → 独立/verify → Lead。
+- **GL-06 就绪**：D0（18/91/5,355 行含测试 2,667；B10-R9 时点）；D1–D4 等 GL-08（硬阻塞；仅 G8-0/G8-3）；LSP stdio/双端/性能未做；可做 docs-only：D1–D4 验收表/协议；顺序 GL-08 → D1–D4 → 双端/性能 → 报告 → 独立/verify → Lead。
+- **COMMON-01 可准备（外部用户仍需用户；不伪造）**：5 项均未签核（1🟡/2🟡/3🟡/4⬜/5🟡）；可准备：CONTRIBUTING/SECURITY/Issue·PR 模板（当前 `.github/` 仅 workflows）、构建/离线 quickstart、已知限制/状态页、依赖/SBOM/复现复核清单、外部用户试用包与反馈模板、证据索引；**需 Lead/用户决定**：新根文件/社区文档是否入仓、CoC/许可证口径；**需用户/外部**：COMMON-01-4 实际使用（外部用户/市场证据）、发布/推广/tag、外部审计、clean VM/真机/arm64 环境；**本轮只列清单，不越权新建根文件、不写外部用户已用**。
+- **交付**：`docs/l9.5/gl-05-06-common-01-night-prep-2026-12-27.md`；B6 矩阵 §14（同步 GL-07 CLOSED/1/3、B13 2/40+R3 WIP、GL-05/06 0/2 可做/阻塞/顺序）；本请求 §80。
+- **不宣称**：GL-05/06 关闭、Gate-L 通过、1.0 完成、已发布；GL-07 重开；B13 R3/R4+ 结果；COMMON-01 已达/外部用户/外部审计；不代签/不预判 v57；P0 不 waiver；L2。
