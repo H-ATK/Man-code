@@ -1205,3 +1205,7 @@
 - 状态：v56 83/OPEN 8（P0 4；P2 4；closed 67；P0 45/41）；B9 40/40 收口、31/40 clean；R40 未 clean；P36a 阻塞；P36b/P36c 不 clean；CI 方案待用户；R41+/post-B9 待 Lead/用户；IR-83 OPEN；不预判 v57；无发布/P0/L2；task-110 终稿待 Lead 验收。
 ### D346 验收（`83b7cfe3`）：P36 终稿 `9b03b5a3` + verify R40 `d2f5814e` 验收；**B9 40/40 收口、clean 31/40**；**P36 不 clean**（P36a 阻塞；P36b/P36c 不 clean；R32–R40 未 clean 全因 CI 账单 D321）；**task-110 终稿已验收**；FN-OPEN 0；A40/A47 FP 冻结；**IR-83 保持 OPEN、暂不关闭**；待用户 CI 方案 A/B/C/D；之后 Gate-L 其他关键块；v56
 - B9 结束；CI 恢复后 R32/P36a、R33–R36/P36b、R37–R40/P36c 重跑再判 clean；IR-83 关闭时机待 CI/P36 clean 后独立/verify 复核；R41+/post-B9 冻结 FP/GAP/未验证；不预判 v57；无发布/P0/L2。
+### D353/D354 clean 判定复核（**P36a CLEAN；P36b 不 CLEAN；P36c CLEAN；P36 不 clean；B9 clean 36/40（非 40/40）；IR-83 OPEN、关闭时机 Lead/verify 定；R32/R36/R40 CI 4/4；B10 1/40 非 B9**）
+- 报告：`independent-review-d353-clean-r32-r36-r40-2026-12-27.md`——GitHub API 实查：Man-code public；R32 `52073235904` att3 4/4、R36 `52080147547` att2 4/4、R40 `52083678580` att2 4/4；R40 回填 runs 账单 failure（docs-only 记录保留）；R37–R39 单轮 CI 账单失败（波次制）。
+- **P36b 不 clean 依据**：R36 树=R35，FN-2 在 R36 OPEN（`--run` a0=33 a1=33 b1=99；Rust E0382；D332/D333）；R37 才修（P36c）；CI 绿不消除 R36 树缺陷。
+- **B9**：40/40 收口；clean 36/40（R1–R32 + R37–R40）；R33–R36 不 clean；B8 归档 29/40；B7 归档 29/40；IR-83 OPEN（FN-OPEN 0；FN 证据支持关闭；Lead/verify 决定；不自行关）；v56 83/OPEN 8；B10 1/40（A40 FIXED；A47 FP；非 B9）；不预判 v57；无发布/P0/L2；task-110 accepted。
