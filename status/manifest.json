@@ -1,6 +1,6 @@
 {
   "stage": "**B10 21/40（R1–R4、R8、R11、R14、R15 FIXED；R6 A53；R9 A15、R10 B7、R12 A18 细化 CLOSED；R13 task-125/R-03 修复；R16–R19 GAP-25 批 3–6；R20 半程审计；R21 GAP-25 批 7 拒绝侧；borrow 178；测试 1918；非 B9；无 B10 clean 声明）**；**B9 40/40 收口；clean 36/40；P36a/P36c clean、P36b/P36 不 clean（D355）**；**IR-83 [P0] OPEN（v56：83/OPEN 8；P0 4；P2 4；closed 67；P0 45/41）**；**用户选 C → Gate-L 其他关键块**；**D363/D365：单次推送；docs-only [skip ci]；D367：可能计费先报用户**；**D366：net $0.00、不欠 $300、public 免费**；**D364：R22+ GAP-03 → GAP-07/GL-04d → GL-04c → GL-11j**；**全量门待锁窗口/波次补跑**；**待 verify：R-03/task-127、A57/task-129、task-130**；**Gate-L NOT_PASSED；1.0 未完成**；无发布/P0 不 waiver/L2；不预判 v57。",
-  "updated_at": "2026-12-28T00:45:00+08:00",
+  "updated_at": "2026-12-28T00:55:00+08:00",
   "tests": 1918,
   "commit": "B10-R21（本轮单 commit；见 git log）",
   "release_status": "NO_RELEASED_VERSION；Gate-L NOT_PASSED；1.0 未完成；发布仅用户决定",
@@ -80,12 +80,14 @@
     "r03": "R-03 FIXED（B10-R13/task-125）：termcheck 进 --help；contract-all 0 fail/0 warn/5 info；18 文字待 task-128",
     "indep_gl050607": "task-130 COMPLETED/accepted: 98865fd0 (independent audit; 0/3; B5 verified; R-03 independent confirm 0/0/5; O1-O7; 0/3/not closed/Gate-L not passed; no paid)",
     "docs_o1_o7": "task-131 COMPLETED/accepted: df573923 (3 docs-only; O1-O7; A57 wording; B6 v0.3.3; B10 21/40; fresh archive; R-04 decision; GL-06 D0; not closed; [skip ci])",
-    "r04_bi_single_source": "task-132 in_progress (docs): R-04 no waiver; BI single-source/generation + git diff --exit-code check; 9 source-missing planned; no closure; no paid",
+    "r04_bi_single_source": "task-132 COMPLETED/accepted: fae1046c (R-04 implementation: 03 §5 -> 18 §7 BI-INDEX block + JSON; -Sync/-CheckOnly/-VerifyDrift; 0/0/2; drift negatives; 9 planned; [skip ci]; no paid; pending verify task-135/independent task-136; GL-07 not closed)",
     "a57_verify": "task-133 COMPLETED/accepted: 980ec4d0 (A57/B10-R14 verified: 20/20 probes; A18d/A18h reject; A18b/f/j allowed; R-12 11/11; borrow 177; CI 52099632481 4/4; bounded behavior FIXED; not general safety; IR-83 OPEN; non-B9)",
     "r03_verify": "task-127 COMPLETED/accepted: 83baca1a (R-03 verified; termcheck help/extra args; contract-cli 0/0/1; fresh contract-all 0/0/5 archived; old 0/1/5 historical; non-B9/non-gate; not closure)",
     "r03_help": "task-125 COMPLETED (B10-R13 d145d184 fixed termcheck --help/extra args; verified by task-127; R-03 resolved for GL-07; GL-07 not closed due R-04/A57/independent)",
     "p36_matrix_sync": "task-134 pending (mainline/Lead): sync p36 matrix A57 row wording (R14 tightened, verify pending, not safe) + B10 21/40/R20/R21/R15-R19 CI; non-B9",
-    "a57_fix": "task-129 COMPLETED/accepted: A57 FN fixed in B10-R14 38de4f6b; verified task-133; bounded shapes only; IR-83 OPEN; no general safety claim; non-B9"
+    "a57_fix": "task-129 COMPLETED/accepted: A57 FN fixed in B10-R14 38de4f6b; verified task-133; bounded shapes only; IR-83 OPEN; no general safety claim; non-B9",
+    "r04_verify": "task-135 in_progress (verify): R-04 fae1046c independent review; 03->18 §7; -Sync/-CheckOnly/-VerifyDrift; drift negatives; 0/0/2; no closure claim",
+    "gl07_readiness_audit": "task-136 in_progress (independent-review): GL-07 closure readiness re-audit after R-04 fae1046c/R-03/A57 verified/fresh 0/0/5/BI CI; p36 matrix A57 row task-134 pending; no sign-off; GL-05/06 0/3"
   },
   "b7": {
     "rounds_done": 29,
@@ -489,7 +491,7 @@
     "independent_matrix": "b553ead0; NOT_PASSED; 0 signable; core-first confirmed"
   },
   "pending_user": "human external auditor arrangement; clean-VM Windows UAC/window; physical UEFI hardware (optional); GL-10 release/rollback policy separate; COMMON-01 external users; clean VM Linux may need UAC/window",
-  "gl07": "R-03 verified (task-127; fresh contract-all 0/0/5 archived); contract-bi CI 4/4 (0/0/2); R-04 no waiver, task-132 BI single-source/generation in progress; A57 FN R14 tightened, verify task-133 pending; p36 matrix A57 row sync task-134; GL-07 NOT closed",
+  "gl07": "R-03 verified (fresh 0/0/5 archived); contract-bi CI 4/4 (0/0/2); R-04 implemented fae1046c (03 §5 authority -> 18 §7 gen+JSON; -CheckOnly/-VerifyDrift; 0/0/2; drift negatives); pending verify task-135 + independent task-136; p36 matrix A57 row task-134; GL-07 NOT closed; GL-05/06/07 0/3",
   "billing_incident": "2026-12-27 用户报 $300+；Man-code 12 月 2,500 runs（抽样 800：678 success/均 13.6m；4 jobs）；他仓 0；token 无 billing；疑私仓期高频 docs/state 触发全量 CI 超额；Lead 责任；详见 docs/l9.5/github-actions-usage-incident-2026-12-27.md；金额以用户 Billing 为准",
   "ci_governance": "pending user: cancel queued docs/state-only CI; paths-ignore for status/AGENTS/HANDOFF/19/docs/l9.5; batch commits; monitor minutes/queue; no private CI without limit; public free",
   "d363": "GitHub Actions billing incident: user reports $300+; verified Man-code Dec total 2500 runs; sample 800: 678 success/108 failure/14 other; avg 13.6m; 4 jobs; other 10 private repos 0 runs; token lacks billing; likely Actions overage from frequent docs/state-triggered full CI; Lead responsibility; doc github-actions-usage-incident + Support draft; recommend spending limit $0/check invoices/support; pending user for cancel queued docs CI + paths-ignore; task-121 dac18edb accepted; B10 2/40; IR-83 OPEN; no release/P0 waiver/L2",
@@ -520,5 +522,6 @@
   "d368_373": "D368–D373：docs task-119/123 验收；R-03 fix task-125（B10-R13 完成）；contract-bi CI task-124；B5/教程 v0.3.3 验收（task-126/D371/D373）；A57 Lead 判 FN（D372）→ R14 修；B10 9–19/40；详见 19/git",
   "d375": "independent task-130 98865fd0 accepted (0/3; GL-05/06/07 not closed; O1-O7 non-security; B5 verified; R-03 independent 0/0/5; A57 R14 direction); Lead: R-04 no waiver task-132; O1-O7 task-131 after task-127; A57 verify task-133; B10 21/40; no paid; IR-83 OPEN; no release",
   "d376": "task-127 83baca1a accepted (R-03 verified; contract-all 0/0/5 fresh archived; task-125 complete); task-131 df573923 accepted (O1-O7; p36 matrix A57 row mainline task-134; R-04 task-132; B10 21/40 non-B9); GL-05/06/07 0/3 not closed; IR-83 OPEN; no paid; no release",
-  "d377": "task-133 980ec4d0 accepted (A57/B10-R14 verified PASS; 20/20 probes; R-12 11/11; borrow 177; CI 4/4; bounded behavior FIXED; not general safety; IR-83 OPEN; non-B9); task-129 complete; p36 matrix A57 wording task-134; GL-05/06/07 0/3 not closed; R-04 task-132; B10 21/40; no paid; no release"
+  "d377": "task-133 980ec4d0 accepted (A57/B10-R14 verified PASS; 20/20 probes; R-12 11/11; borrow 177; CI 4/4; bounded behavior FIXED; not general safety; IR-83 OPEN; non-B9); task-129 complete; p36 matrix A57 wording task-134; GL-05/06/07 0/3 not closed; R-04 task-132; B10 21/40; no paid; no release",
+  "d378": "task-132 fae1046c accepted (R-04 BI single-source/generation implementation; 0/0/2; drift negatives; 9 planned; pending verify task-135/independent task-136; GL-07 not closed); fresh 0/0/5/R-03/A57 verified; B10 21/40 (R22 build); p36 A57 row task-134; no paid; IR-83 OPEN; no release"
 }
