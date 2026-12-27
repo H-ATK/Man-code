@@ -858,3 +858,5 @@
 ### task-145：B10 R25–R28/B11 R1–R6/B12 R1/B13 R1–R2 只读审计通过（13 轮一致、探针吻合、0 过度声明、CI 4/4）；残余 R1–R7；可进入 verify 13 轮；B13-R3 docs/GL-04c 未关；B13-R4 范围外；GL-07 CLOSED 1/3；GL-05/06 0/2；Gate-L NOT_PASSED；IR-83 OPEN；v56；无付费
 - 报告已交；待 verify/Lead 裁定；不预判 v57。
 ；交付时 B13 5/40（R4/R5 范围外）
+### task-150：B13 R3–R5 一致（A65 复测吻合；R4 CI success/R5 in_progress）；D391 A61–A65/R7 记录；M1 可有条件进入实现（O1–O4 回写 v2 + O5 无竞争 + O6 spikes + O7 验收）；GL-04c 未关闭；B13 5/40；GL-07 1/3；GL-05/06 0/2；Gate-L NOT_PASSED；IR-83 OPEN；v56；无付费
+- 报告已交；不代签；不预判 v57。

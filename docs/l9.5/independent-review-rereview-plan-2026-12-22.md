@@ -802,3 +802,5 @@
 ### task-145 交付：13 轮 B10 R25–R28/B11 R1–R6/B12 R1/B13 R1–R2 一致/CI 4/4/探针吻合/0 过度声明；待 verify（清单）；Lead 补 A61/A62–A64 裁定记录、修 evidence 元数据、回填 CI、triage DAP 241cd7dd、全量门窗口；B13-R3 docs（GL-04c 未关）、R4 范围外；B10 28/B11 6/B12 1 停；IR-83 OPEN；v56；无付费
 - 不代签/不关 IR/不发布/P0 不 waiver/L2；不预判 v57。
 ；交付时 B13 5/40（R4/R5 范围外）
+### task-150 交付：B13 R3–R5（A65/R4）一致、R4 CI success/R5 in_progress；D391 补 A61–A65+R7；D390 Q1–Q9 自洽但需 v2 回写（O1–O4）+ spikes（O6）+ M1 验收/竞争范围（O5/O7）+ R7 文档（O8）；M1 有条件可进（task-147；不代签）；GL-04c 未关；B13 5/40；IR-83 OPEN；v56；无付费
+- 不代签/不关闭/不发布/P0 不 waiver/L2；不预判 v57；R6+ 不写。
