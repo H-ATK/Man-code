@@ -1,6 +1,6 @@
 {
   "stage": "**B9 40/40 收口（P36 终稿；P36a 阻塞；P36b/P36c 不 clean：CI D321 + verify；clean 31/40；R32–R40 未 clean 均因 CI；R40 门 765s PASS）**；**IR-83 [P0] OPEN（v56：83/OPEN 8；P0 4；P2 4；closed 67；P0 45/41）**；**FN=2 族 R34/R35/R37/R38/R39 修复（FN-OPEN 0 待 verify）**；**A40 族+A47 FP**；**Gate-L NOT_PASSED；1.0 未完成**；**B9 结束；CI 待用户；R41+ 待 Lead/用户**；无发布/P0 不 waiver/L2。",
-  "updated_at": "2026-12-27T19:00:00+08:00",
+  "updated_at": "2026-12-27T19:15:00+08:00",
   "tests": 1900,
   "commit": "51cf74d2",
   "release_status": "NO_RELEASED_VERSION；Gate-L NOT_PASSED；1.0 未完成；发布仅用户决定",
@@ -381,12 +381,12 @@
       "alternative CI/self-hosted runner (setup; not immediate)",
       "skip CI (not allowed)"
     ],
-    "decision": "A: user fixes GitHub billing/spending limit; keep Man-code private; no visibility change; await user confirmation then rerun 3 wave heads",
+    "decision": "B (temporary public) authorized by user 2026-12-27 17:1x; Man-code public temporarily; free Actions; revert private after CI clean evidence",
     "rerun_plan": {
-      "P36a": "R32 e22917c6 run 52073235904",
-      "P36b": "R36 7c731280 run 52078613675",
-      "P36c": "R40 545d8bff run 52083678580",
-      "rule": "wave-head CI success + verify -> P36a/b/c clean; failures preserved; no fake clean"
+      "P36a": "R32 e22917c6 run 52073235904 att3 queued",
+      "P36b": "R36 7c731280 run 52080147547 att2 queued",
+      "P36c": "R40 545d8bff run 52083678580 att2 queued",
+      "rule": "CI success + verify -> P36a/b/c clean; failures preserved; no fake clean"
     }
   },
   "editor_scope": {
@@ -555,12 +555,18 @@
   "d346": "B9 40/40 closed; P36 final 9b03b5a3 accepted; verify R40 d2f5814e; clean 31/40; R32–R40 9 not clean all CI billing D321; P36 not clean; P36a blocked; P36b/P36c not clean; FN-OPEN 0; A40/A47 FP; IR-83 OPEN; P0 no waiver; v56; CI decision A/B/C/D pending",
   "d347": "User chose CI option A: fixes GitHub billing/spending limit; keep private; await confirmation; then rerun 3 wave heads R32 e22917c6, R36 7c731280, R40 545d8bff; success + verify -> P36a/b/c clean; B9 clean 40/40/P36 clean; IR-83 closure review; then Gate-L other blocks; docs task-112; no release/P0 waiver/L2; v56",
   "d348": "docs task-112 accepted a7e08890 (3 files docs-only; B9 40/40, clean 31/40, P36 not clean, D347 A, IR-83 OPEN, no R41+); latest push is docs not new mainline code; no new commits after R40; CI still billing (a7e08890 run 52085677599 failure); await user billing fix to rerun R32/R36/R40",
-  "goal_state": "active; round 8/45; B9 40/40 closed; clean 31/40; P36 not clean (CI D321); user option A pending billing fix; await user; no R41+; not complete; not yet blocked (3 goal rounds not met)",
+  "goal_state": "active (resumed rev5 after user temporary-public request); B9 40/40 closed; clean 31/40; P36 not clean; CI reruns in progress; B10 WIP separate/uncommitted; no release/P0 waiver/L2",
   "d349": "Goal round 8: no new mainline code; latest push docs a7e08890 accepted; B9 40/40 closed, clean 31/40, P36 not clean (CI billing); user option A pending; tasks 106/107/110/111 completed; task-112 complete; goal active; await user billing fix; rerun R32/R36/R40 -> P36 clean/B9 clean 40/40; IR-83 OPEN; no release/P0 waiver/L2",
   "b10_wip": {
     "status": "WIP uncommitted check.rs (17:08); B10-R1 path-sensitive consumption count for A40/A47 FP narrowing; no tests/report/tasks/plan; not pushed; not B9; not counted",
     "decision": "pending user: pause B10 and fix CI/Gate-L order vs start B10 formal batch",
     "lead_recommendation": "pause/stash B10; CI fix -> R32/R36/R40 -> P36 clean/B9 clean 40/40 -> Gate-L other blocks; B10 post-B9 optional"
   },
-  "d350": "Mainline resumed with uncommitted B10-R1 WIP (check.rs path-sensitive consumption; A40/A47 FP narrowing; no tests/report/push); B9 unchanged (40/40 closed, clean 31/40, P36 not clean, CI billing); B10 not in B9/fast order; Lead recommends pause B10 and prioritize CI/P36 clean then Gate-L other; user decision pending; goal active; no release/P0 waiver/L2"
+  "d350": "Mainline resumed with uncommitted B10-R1 WIP (check.rs path-sensitive consumption; A40/A47 FP narrowing; no tests/report/push); B9 unchanged (40/40 closed, clean 31/40, P36 not clean, CI billing); B10 not in B9/fast order; Lead recommends pause B10 and prioritize CI/P36 clean then Gate-L other; user decision pending; goal active; no release/P0 waiver/L2",
+  "repo_visibility": {
+    "Man-code": "PUBLIC (temporary, D352; revert to private after P36/B9 clean evidence)",
+    "other_repos": "unchanged; only dsh-usage + fork awesome-dsh-plugin public; Gitee unchanged",
+    "authorization": "user 2026-12-27 17:1x temporary public"
+  },
+  "d352": "User selected B temporary public; Man-code changed to public 17:10; reruns queued R32 52073235904 att3, R36 52080147547 att2, R40 52083678580 att2; poll job; success + verify -> P36a/b/c clean/P36 clean/B9 clean 40/40; then revert private; B10 WIP separate; goal resumed; no release"
 }

@@ -3,6 +3,7 @@
 > 当前值只认 `status/manifest.json` + 本文件；历史在 19/台账/`docs/l9.5`/git。瘦身前副本：`C:\Users\20823\Desktop\Man大文件\token-slim-2026-12-27\`。
 
 ## 当前状态
+- **D352 用户选 B：临时公开 Man-code**：已 `PATCH` 为 **public（临时）**（17:10 核实；其他仓库未改）；重跑 **R32 run 52073235904（e22917c6，att3）、R36 run 52080147547（7c731280，att2）、R40 run 52083678580（545d8bff，att2）**；轮询中；CI 成功+verify → P36a/b/c clean→P36 clean/B9 clean 40/40→independent/verify 复核→docs/IR-83 时机→**改回私有**；失败保留；不跳 CI/不 waiver；B10 WIP 不混入；goal resumed active。
 - **D350 主线恢复推送核实**：实为 **B10-R1（R41+ FP 收窄）WIP**——`crates/l-borrow/src/check.rs` 未提交（路径敏感消费计数，A40/A47 if/else/提前返回 FP；无测试/报告/任务/推送）；**B9 状态不变**（40/40 收口、clean 31/40、P36 不 clean、CI 账单）；**B10 不是 B9、未入 clean 统计**；Lead 建议暂停 B10，先 CI 恢复→P36 clean/B9 clean→Gate-L 其他关键块；若继续 B10 需新计划/任务/门/CI/verify；**待用户决定**；goal 保持 active；不发布/P0 不 waiver/L2。
 - **D349 Goal round 8**：B9 40/40 收口/clean 31/40/P36 不 clean；CI 账单仍阻塞（`81576a4e` run `52085763525` failure）；用户 A 待修复；task-106/107/110/111 已 completed；docs task-112 completed；**goal 保持 active、未 complete（不把 closed 当 clean）**；待“账单好了”重跑 R32/R36/R40→P36 clean/B9 clean 40/40→IR-83 关闭时机复核→Gate-L 其他关键块；不发布/P0 不 waiver/L2。
 - **D348 docs task-112 验收 `a7e08890`**（3 文件 docs-only；B9 40/40、clean 31/40、P36 不 clean、D347 A、IR-83 OPEN、无 R41+；task-112 complete）。**“主线又开始推了”核实**：最新推送即 docs task-112；R40 后无新主线代码/新轮次/新分支；CI 仍账单（a7e08890 run `52085677599` failure）；D347 方案 A 待用户修账单后重跑 R32/R36/R40；若指别的推送请给 SHA/分支。
