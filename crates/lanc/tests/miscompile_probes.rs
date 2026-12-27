@@ -2116,3 +2116,76 @@ fn b13_r14_vec_string_ops_opt_levels() {
         cases.len()
     );
 }
+
+// ---------------------------------------------------------------- B13-R18（GAP-25/GL-11j 批 23）：print / format 插值 4 O 级——int/bool/&str 插值输出、format 结果 string_eq+len、负数/表达式、format len
+/// B13-R18（P93/B13 第十八轮；**GAP-25/GL-11j 编译器正确性——错编译检测体系化（批 23；print/format 插值 4 O 级）**）：
+/// 4 形状×4 O 级、stderr 空（归档 b13r14；记录：`@{...}` 仅 整数/浮点/`str`/`&str`/`bool`——`@{String}` E-FORMAT-TYPE；
+/// 字符串字面量类型 `&str`——`let s: str = "hi"` E-TYPE-MISMATCH）：
+/// I1 `print("@{n} @{t} @{s}")`（42/true/"hi"）→ stdout `42 true hi`、exit 0；
+/// I2 `format("@{n}/@{t}/@{s}")` == `"7/false/xy"`、string_len→exit **10**；
+/// I3 `a=0-5; b=2+3; print("@{a} @{b}")` → stdout `-5 5`、exit 0；
+/// I4 `format("v=@{n}!")` == `"v=12345!"`、string_len→exit **8**。
+///
+/// 不写成已验证/通用安全；不新开 IR/P0 族；IR-83 保持 OPEN；B13 非 B12/B11/B10/B9；不预判 v57。
+#[test]
+fn b13_r15_print_format_interp_opt_levels() {
+    let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../../docs/l9.5/p36-rust-diff-probes");
+    let run_capture = |path: &std::path::Path, opt: &str| -> (Option<i32>, String) {
+        let out = Command::new(lanc())
+            .args([opt, "--run"])
+            .arg(path)
+            .output()
+            .expect("跑 lanc --run");
+        assert!(
+            out.stderr.is_empty(),
+            "{} {opt}：stderr 应空：{}",
+            path.display(),
+            String::from_utf8_lossy(&out.stderr)
+        );
+        (
+            out.status.code(),
+            String::from_utf8_lossy(&out.stdout).replace("\r\n", "\n"),
+        )
+    };
+    // I1：stdout 断言；exit 0
+    let i1 = root.join("b13r14/I1_print_int_bool_str.man");
+    assert!(i1.is_file(), "归档探针缺失：{}", i1.display());
+    for opt in ["-O0", "-O2", "-O3", "-Os"] {
+        let (code, stdout) = run_capture(&i1, opt);
+        assert_eq!(code, Some(0), "I1 {opt}：exit 应为 0");
+        assert_eq!(
+            stdout.trim_end(),
+            "42 true hi",
+            "I1 {opt}：int/bool/&str 插值输出不对"
+        );
+    }
+    // I3：stdout 断言；exit 0
+    let i3 = root.join("b13r14/I3_print_neg_and_expr.man");
+    assert!(i3.is_file(), "归档探针缺失：{}", i3.display());
+    for opt in ["-O0", "-O2", "-O3", "-Os"] {
+        let (code, stdout) = run_capture(&i3, opt);
+        assert_eq!(code, Some(0), "I3 {opt}：exit 应为 0");
+        assert_eq!(
+            stdout.trim_end(),
+            "-5 5",
+            "I3 {opt}：负数/表达式插值输出不对"
+        );
+    }
+    // I2/I4：format 结果经 string_eq_str 断言 + string_len 作为 exit 值
+    for (rel, want) in [
+        ("b13r14/I2_format_then_check.man", 10),
+        ("b13r14/I4_format_len.man", 8),
+    ] {
+        let path = root.join(rel);
+        assert!(path.is_file(), "归档探针缺失：{}", path.display());
+        for opt in ["-O0", "-O2", "-O3", "-Os"] {
+            assert_eq!(
+                run_exit(&path, opt),
+                Some(want),
+                "{rel} {opt}：format 校验后 len 应为 {want}"
+            );
+        }
+    }
+    println!("B13_BATCH23_PRINT_FORMAT cases=4 opt_levels=4");
+}

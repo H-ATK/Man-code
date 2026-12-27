@@ -159,6 +159,15 @@
 - **回归**：`crates/lanc/tests/const_array_len.rs`（17 负例）、`crates/lanc/tests/const_len_expr.rs`（表达式正例 + 22 负例）、`l-types` 单测、`const_eval_ops.rs`/`const_eval_float_cast.rs`（共享语义）、`grammar_contract`（G-S-27..30）。
 - **证据**：`docs/l9.5/gl-11a-const-array-len-2026-12-19.md`、`docs/l9.5/gl-11a-const-len-expr-2026-12-19.md`、21 §253/§254。
 
+## P-344（B13-R18，GAP-25/GL-11j 批 23：print/format 插值 4 形状×4 O 级；miscompile 39/39；**B13-R9 att2 success=P-18 偶发确认；B13-R13 4/4 success**）
+- **新测试** `miscompile_probes::b13_r15_print_format_interp_opt_levels`（归档 b13r14；I1/I3 直接捕获 stdout，I2/I4 以 format 校验 + string_len 作 exit 值）：I1 `print("@{n} @{t} @{s}")`→stdout `42 true hi`；I2 `format("@{n}/@{t}/@{s}")`==`"7/false/xy"` len→**10**；I3 负数/表达式→stdout `-5 5`；I4 `format("v=@{n}!")`==`"v=12345!"` len→**8**（4×4 O 级、stderr 空）。
+- **记录（非缺口）**：`@{...}` 仅 整数/浮点/`str`/`&str`/`bool`——`@{String}` E-FORMAT-TYPE；字符串字面量类型为 `&str`——`let s: str = "hi"` E-TYPE-MISMATCH（用 `let s = "hi"`）。
+- **计数**：`miscompile_probes` 38→**39/39**；clippy 0；tests 1945→**1946**；evidence OK（129/1950/6/1944/1946）；R-12 11/11（sha `AADCC60594F1B8FA` 沿用）。
+- **矩阵**：129 行不变（`summary.r93`）；探针 `b13r14/`。
+- **CI 回填**：**B13-R9 `5cb876a2` att2 success**（att1 failure=linux-full manc audit u64 已知 P-18 偶发；att1 保留；免费 rerun 一次→att2 4/4 → P-18 偶发确认；不改 manc）；**B13-R13 `7c38edae` 4/4 success**；B13-R12 4/4；B13-R10 4/4；B13-R14 `baaca54b`、B13-R15 `884cf2f1`、B13-R16 `9eedeb26`、B13-R17 `168f1dce` in_progress；B13-R8 4/4；B13-R6 4/4；c7bdeca7 4/4；R28/B11-R1..R6/B12-R1/B13-R1/R2/R4/R5 4/4；B13-R3/R7 docs skip；B13-R18 待；`241cd7dd` failure 如实；全量门未跑（锁 busy）。
+- **状态**：**B12 停 1/40、B11 停 6/40、B10 停 28/40（保留、不混入）**；**B13 18/40**；非 B9；B9 clean 36/40（D355）不变；IR-83 [P0] OPEN；GL-04a/GL-04c 🟡 未完成（不关闭）；GL-07 CLOSED（F1 限定；Gate-L 仍 NOT_PASSED）；无发布；P0 不 waiver；L2；1.0 未完成；不预判 v57。
+- **位置/证据**：`crates/lanc/tests/miscompile_probes.rs`、`docs/l9.5/p36-rust-diff-probes/b13r14/`、`docs/l9.5/b13-r18-print-format-interp-opt-levels-2026-12-27.md`、B13 台账、P-344、21 §580。
+
 ## P-343（B13-R17，GAP-25/GL-11j 批 22：Vec/String 变更操作 6 形状×4 O 级；miscompile 38/38；矩阵 129 行不变）
 - **新测试** `miscompile_probes::b13_r14_vec_string_ops_opt_levels`（归档 b13r13）：H1 `vec_push`×3+`vec_set(v,1,20)`+`vec_get(v,1)`+`vec_len`→**50**；H2 `vec_insert(v,1,2)`/`vec_remove(v,0)`→**33**；H3 `vec_truncate(v,2)`/`vec_pop(v)`→**12**；H4 `string_push_str`→len **5**；H5 `string_insert(s,1,'x')`/`string_truncate(s,3)`→**3**；H6 `string_pop`='d'/`string_remove(s,0)`='a' 后 len→**2**（6×4 O 级、stderr 空）。
 - **记录（非缺口）**：`string_reverse` 参数需 `&str`（String 实参 E-TYPE-MISMATCH）；丢弃有返回值调用 E-UNUSED-RESULT（H6 绑定并使用 char）。
