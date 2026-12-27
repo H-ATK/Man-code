@@ -8,7 +8,7 @@
 - **IR-83 [P0] OPEN**（v56 不变：83/OPEN 8；P0 4：IR-01/02/03/83；P2 4；closed 67；P0 45/41）；R24 收口 C + CFG 路径敏感；**R25 已修 R21 4 FP + 容器 API 移动 + P35d a/b/c 字段路径 CFG 敏感**（门 820.3s/1887/CI success；待复核/verify）；残留→R26+ 观察：R21 ① 实参投影来源 FP、`return t.0`/`return w`（v1 无生命周期 GAP）、未覆盖 Rvalue/`VecExtend`、复杂重初始化；不新开 IR、不关闭。
 - **Gate-L NOT_PASSED**（GL-11 未完成；GL-04a 部分/GL-04b–f 未做；GL-08 仅 G8-0/G8-3；GL-09/GL-10 未过；GL-05/06/07、GL-01、COMMON-01 未完成；spec_gaps 31/3）；Gate-E `BLOCKED_BY_GATE_L`；Gate-S `BLOCKED_BY_GATE_E`；**1.0 未完成**；无发布。
 - **P34** 终稿 `c2c632e2`；verify R11–R20 10/10（354 checks）；P33+P34 10/10 归档；verify R24 完成。
-- **Gitee 镜像**：`CopperCoin/man-lang`（显示名 `Man语言`；私有；默认 main；SHA-1 转换；HEAD `33ee2db7`；2765 commits；快照本地 `7e682e8f`；仅 main；无 tag/Release/candidate/WIP；origin GitHub 不变；镜像目录 `Man大文件\gitee-sha1-mirror`；后续同步需重跑转换）。**Gitee PAT 已撤销/删除**（仅建仓用；未落盘；后续仅 SSH）；**`dsh-usage` 公开镜像已完成**：`https://gitee.com/CopperCoin/dsh-usage`（公开；main `ebb28a0`+6 tags；HTTPS 200；origin GitHub 不变；D297）。
+- **Gitee 镜像**：`CopperCoin/man-lang`（显示名 `Man语言`；私有；默认 main；SHA-1 转换；HEAD `33ee2db7`；2765 commits；快照本地 `7e682e8f`；仅 main；无 tag/Release/candidate/WIP；origin GitHub 不变；镜像目录 `Man大文件\gitee-sha1-mirror`；后续同步需重跑转换）。**Gitee PAT 已撤销/删除**（仅建仓用；未落盘；后续仅 SSH）；**`dsh-usage` 公开镜像已完成**：`https://gitee.com/CopperCoin/dsh-usage`（公开；main `ebb28a0`+6 tags+**6 releases/11 assets**；HTTPS 200；11/11 附件校验匹配；origin GitHub 不变；D297/D298）。
 
 ## 活跃线 / 任务
 - **mainline**：R25 已收口（`c91b5f27`/回填 `5325e630`）→ **R26 WIP**；新加速规则：门前定向预检（`real_bench`/`sort_heap`、`borrow_soundness`、l-borrow/l-mir/l-hir、clippy）+ 定向通过后先 push 使 CI 与全量门并行；两者都成功才算 clean；每轮全量门/CI/回填/L2 不变；同族 IR-83 残留/FP 直接入 IR-83/台账并带下一轮（不关 IR）；新 P0 族/新 IR 报 Lead。
