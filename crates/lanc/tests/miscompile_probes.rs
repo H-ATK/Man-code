@@ -1685,3 +1685,64 @@ fn b13_r5_never_if_while_condition() {
     }
     println!("B13_R5_NEVER_COND compile=2 runnable=3 opt_levels=4");
 }
+
+// ---------------------------------------------------------------- B13-R6（GAP-03 A66）：元组元素 Never 强转 → 允（let/return/实参/双 Never）；4 O 级 emit-ir + 回归
+/// B13-R6（P81/B13 第六轮；**GAP-03 A66：元组元素 Never（`!`）→ 期望元素类型；FP 收窄；非新 IR/P0 族**）：
+/// Rust 允 `let x: (i64, bool) = (1i64, dive())`（`!` 强制为 bool）；R67 前 Man 把该表达式类型记为 `(i64, !)`，
+/// 外层 `expect(tup, exp)` 报「元组需要 (i64, bool)，却得到 (i64, !)」。R81：Tuple 推断中 `want_i` 为 Some 且
+/// 元素 `actual == Never` → `e.ty = Some(want)`、元素类型记 `want`（MIR 的 Never→T 赋值由 A60 放行、emit 跳过 store）。
+/// - 编译（4 O 级 `--emit-ir` rc 0；无 `load void`/`store void`/`insertvalue void`）：N7 `let x: (i64, bool) = (1i64, dive())`；
+///   N11 `let x: (bool, i64) = (true, dive())`；T1 `return (1i64, dive())`；T2 `g((1i64, dive()))`；T3 `(dive(), dive())`；
+/// - 运行（回归，4 O 级）：R4 `let x: (i64, bool) = (1i64, true); ...`→**2**。
+///
+/// 边界另记：`drop(dive())`（Rust 允；Man E-DROP-COPY 按 needs_drop 策略保守）、`match dive()`（match 对象类型限制）。
+/// 不写成已验证/通用安全；不新开 IR/P0 族；IR-83 保持 OPEN；B13 非 B12/B11/B10/B9；不预判 v57。
+#[test]
+fn b13_r6_tuple_never_coercion() {
+    let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../../docs/l9.5/p36-rust-diff-probes");
+    for rel in [
+        "b13r5/N7_tuple_elem_never.man",
+        "b13r5/N11_tuple_let_second_never.man",
+        "b13r5/T1_tuple_return_never.man",
+        "b13r5/T2_tuple_arg_never.man",
+        "b13r5/T3_tuple_two_never.man",
+    ] {
+        let path = root.join(rel);
+        assert!(path.is_file(), "归档探针缺失：{}", path.display());
+        let out = Command::new(lanc())
+            .arg("--check")
+            .arg(&path)
+            .output()
+            .expect("跑 lanc --check");
+        assert_eq!(
+            out.status.code(),
+            Some(0),
+            "{rel} --check 应允：{}",
+            String::from_utf8_lossy(&out.stderr)
+        );
+        for opt in ["-O0", "-O2", "-O3", "-Os"] {
+            let ir = emit_ir(&path, opt);
+            assert!(
+                ir.contains("unreachable"),
+                "{rel} {opt}：IR 应含 unreachable"
+            );
+            assert!(
+                !ir.contains("load void")
+                    && !ir.contains("store void")
+                    && !ir.contains("insertvalue void"),
+                "{rel} {opt}：不得出现 void 的 load/store/insertvalue"
+            );
+        }
+    }
+    let r4 = root.join("b13r5/R4_tuple_never_regression.man");
+    assert!(r4.is_file(), "归档探针缺失：{}", r4.display());
+    for opt in ["-O0", "-O2", "-O3", "-Os"] {
+        assert_eq!(
+            run_exit(&r4, opt),
+            Some(2),
+            "R4 {opt}：普通元组回归运行值应为 2"
+        );
+    }
+    println!("B13_R6_TUPLE_NEVER compile=5 runnable=1 opt_levels=4");
+}

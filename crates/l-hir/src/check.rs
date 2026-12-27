@@ -6490,6 +6490,19 @@ impl Checker<'_> {
                     if let (Some(actual), Some(want)) = (t, want_i) {
                         self.expect(actual, want, e.span, "元组元素");
                     }
+                    // B13-R6（R81；GAP-03 A66；FP 收窄；非新 IR/P0 族）：元组元素 Never（`!`，如 `(1i64, dive())`）
+                    // → 期望元素类型（Rust 同：`let x: (i64, bool) = (1i64, dive())` 允）。R67 前该表达式类型被记为
+                    // `(i64, !)`，外层 `expect(tup, exp)` 报「元组需要 (i64, bool)，却得到 (i64, !)」。
+                    // 此处把元素类型/类型记为期望类型（`dive()` 不返回；MIR 的 Never→T 赋值由 A60 放行、emit 跳过 store）。
+                    let t = match (t, want_i) {
+                        (Some(actual), Some(want))
+                            if matches!(self.types.data(actual), TyData::Never) =>
+                        {
+                            e.ty = Some(want);
+                            Some(want)
+                        }
+                        (x, _) => x,
+                    };
                     match t {
                         Some(t) => tys.push(t),
                         None => all_ok = false,

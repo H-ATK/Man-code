@@ -1,0 +1,13 @@
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+fn dive() ! {
+    loop { }
+}
+fn main() i64 {
+    let x: (i64, bool) = (1i64, true)
+    let (a, b) = x
+    if b { return a + 1i64 }
+    return a
+}

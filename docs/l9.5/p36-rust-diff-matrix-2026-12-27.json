@@ -32,7 +32,7 @@
       "E5/E6 返回含引用聚合/引用（GAP-03；v1 无生命周期；非 FN）"
     ],
     "ir83": "OPEN（不关闭；不新开）",
-    "note": "v56（D346）；**B13 新批 R5**：GAP-03 A65 修复（if/while 条件 Never → Unreachable；A65=FIXED；矩阵 126 行；FIXED 24；R-12 sha 14819B56153EBBD6；miscompile 29/29；总测试 1936）；CI B12-R1/B13-R1/R2 4/4、B13-R4 in_progress；IR-83 OPEN；B9 clean 36/40；不预判 v57",
+    "note": "v56（D346）；**B13 新批 R6**：GAP-03 A66 修复（元组元素 Never → 期望类型；A66=FIXED；矩阵 127 行；FIXED 25；R-12 sha D3A04DE817B44695；miscompile 30/30；总测试 1937）；CI B13-R4 4/4、B13-R5 in_progress；IR-83 OPEN；B9 clean 36/40；不预判 v57",
     "fn_diff": [
       "C23 循环内字段重借用（Man allow / rustc E0499；rustc-conservative；运行时安全；待 Lead 决定）"
     ],
@@ -330,6 +330,13 @@
       "测试：新 `miscompile_probes::b13_r5_never_if_while_condition`（2 编译×4 O 级 + 3 运行×4 O 级）；`miscompile_probes` 28→**29/29**；init_flow 11/11；field_moves 3/3；drop_frontend 13/13；borrow **179/0**；real_bench 5/5；checks **406 passed/1 ignored**；l-hir/l-mir/l-codegen-llvm 无失败；clippy 0；R-12 11/11（sha `14819B56153EBBD6`）；示例 19 正确；总测试 1935→1936；evidence OK（129/1940/6/1934/1936）",
       "矩阵 **126 行**：A65=FIXED B13-R5；FIXED 23→24；CLOSED 91；FP 2；FP-STRUCT 1；GAP-03 2（E5/E6）；FN-DIFF 3；CI：B12-R1/B13-R1/B13-R2 4/4 success、B13-R4 11062e0f in_progress；**B13 5/40；非 B12/B11/B10/B9；B9 clean 36/40；IR-83 OPEN；D363/D365 单次推送**",
       "边界（另记、不在本轮）：`drop(dive())` → E-DROP-COPY；`match dive()` → match 对象类型限制；`(i64, dive())` 元组元素 Never 强转 → E-TYPE-MISMATCH；`loop {}`/`if` 作为表达式 → parse"
+    ],
+    "r81": [
+      "**B13-R6（R81；GAP-03 A66 修复；FP 收窄；非新 IR/P0 族）**：元组元素 Never（`!`）→ 期望元素类型 → 允（Rust 同）——R67 前 `let x: (i64, bool) = (1i64, dive())` 类型记为 `(i64, !)` → E-TYPE-MISMATCH「元组需要 (i64, bool)，却得到 (i64, !)」；R81 `crates/l-hir/src/check.rs` Tuple 推断：`want_i` 为 Some 且元素 `actual == Never` → `e.ty = Some(want)`、元素类型记 `want`（MIR Never→T 赋值由 A60 放行、emit 跳过 store；无新 IR）",
+      "验证：N7 `let x: (i64, bool) = (1i64, dive())`；N11 `(bool, i64) = (true, dive())`；T1 `return (1i64, dive())`；T2 `g((1i64, dive()))`；T3 `(dive(), dive())` → `--check` rc0、4 O 级 `--emit-ir` rc0、无 `load void`/`store void`/`insertvalue void`；R4 普通元组回归 `(1i64,true)`→**2**（4 O 级）",
+      "测试：新 `miscompile_probes::b13_r6_tuple_never_coercion`（5 编译×4 O 级 + 1 运行×4 O 级）；`miscompile_probes` 29→**30/30**；init_flow 11/11；field_moves 3/3；drop_frontend 13/13；borrow **179/0**；real_bench 5/5；checks **406 passed/1 ignored**；l-hir/l-mir/l-codegen-llvm 无失败；clippy 0；R-12 11/11（sha `D3A04DE817B44695`）；示例 19 正确；总测试 1936→1937；evidence OK（129/1941/6/1935/1937）",
+      "矩阵 **127 行**：A66=FIXED B13-R6；FIXED 24→25；CLOSED 91；FP 2；FP-STRUCT 1；GAP-03 2（E5/E6）；FN-DIFF 3；CI：B13-R4 11062e0f 4/4 success；B13-R5 009ee1ce in_progress；**B13 6/40；非 B12/B11/B10/B9；B9 clean 36/40；IR-83 OPEN；D363/D365 单次推送**",
+      "边界另记：`drop(dive())`（Rust 允；Man E-DROP-COPY 按 needs_drop 策略保守）、`match dive()`（match 对象类型限制）不在本轮"
     ]
   },
   "rows": [
@@ -1576,6 +1583,15 @@
       "rust": "Rust 允（`!` 强制为 bool；if/while 条件可 Never）",
       "status": "FIXED B13-R5（R80；GAP-03 A65 修复；FP 收窄；非新 IR/P0 族）",
       "evidence": "B13-R5 test `b13_r5_never_if_while_condition`（2 编译×4 O 级 emit-ir + 3 运行×4 O 级；`lower_if`/`lower_while` cond Never → Unreachable）；probes b13r4 N1/N2/R1/R2/R3"
+    },
+    {
+      "id": "A66",
+      "category": "GAP-03 元组元素 Never",
+      "pattern": "**R81/B13-R6（GAP-03 A66 修复；FP 收窄；非新 IR/P0 族）**：元组元素 Never（`!`）→ 期望元素类型 → 允（Rust 同）——`let x: (i64, bool) = (1i64, dive())`、`let x: (bool, i64) = (true, dive())`、`return (1i64, dive())`、`g((1i64, dive()))`、`(dive(), dive())` 编译（4 O 级 emit-ir rc0、无 `load void`/`store void`/`insertvalue void`）；R67 前 E-TYPE-MISMATCH「元组需要 (i64, bool)，却得到 (i64, !)」",
+      "man_r32": "R67 前 E-TYPE-MISMATCH → **R81 允（元组元素 Never→want）**",
+      "rust": "Rust 允（`!` 强制为 bool；tuple_never rc0）",
+      "status": "FIXED B13-R6（R81；GAP-03 A66 修复；FP 收窄；非新 IR/P0 族）",
+      "evidence": "B13-R6 test `b13_r6_tuple_never_coercion`（5 编译×4 O 级 emit-ir + 1 运行×4 O 级；`check.rs` Tuple `e.ty=Some(want)`）；probes b13r5 N7/N11/T1/T2/T3 + R4"
     }
   ]
 }
