@@ -118,3 +118,9 @@
 - **verify R27**：`da260a35`（task-107）——R27 `5037e4ca`/回填 `e91b498e`；门 895.4s/1889 PASS；CI `52048421279` success 4/4 attempt1（私仓后经本机已存 git 凭据查询；令牌未打印/未落盘）；borrow 157/157；R-12 11/11；`real_bench` 1 passed；28 探针×R26/R27=56/56；Rust 28=10 拒+18 允；回归 R26 30/R25 30/R24 29/R23 28/R22 29/R21 21/R20 19/R19 12/R18 13/R17 13/R16 13/R15 22/R14 24/R13 22/R12 20/R11 19/R10..R1、B8 171、B7 55/54/66 全 0 diff。
 - **R27 收口核**：`vec_get` 值聚合元素 4 例（Vec<W2> 忽略/使用、Vec<Wn>、`take_w2(vec_get(vv,0))`；E0507）；Format/Print 字段读取 2 例；合法保持：未移动/目标/兄弟格式读、标量 vec_get、vec_remove/pop、`Vec<&mut i64>` 重借用、`vec_push(vv,sa.w)` 源不用；保守 FP `vec_get(vv,0).inner.r.a` 读→R28+；A27 无效探针已核实。
 - **R27 clean（Lead D307）**：门/CI/回填/P35g `24efdd55`/verify `da260a35` 齐；**B9 27/40 clean**；R28 未 clean（CI linux-full 磁盘满；清盘修复 `2f97fb82` 运行中）；R29 未起；IR-83 OPEN v56；不新开/不关闭；不预判 v57。
+
+## R28 收口（28/40）与 P35h 2A（D309）：R28 回填 `5ffd80d2`；门 929.2s/1890；CI 清盘后 52055687562 4/4；待 verify R28 clean；R29 未起
+
+- **R28 收口**：`f0c8a803`/回填 `5ffd80d2`/AGENTS fix `5a5e08cf`；门 929.2s/1890 PASS（QEMU 8/8；contract-all warn=1）；CI 清盘修复 `2f97fb82` → run `52055687562`（`41b8d0ff`）success 4/4；`f0c8a803` run `52051057658` 失败保留（Windows DAP 偶发 + linux-full 磁盘满/LLVM；attempt3 `No space left on device`；D306）；**R28 未 clean**（verify R28 待；P35h 2A c1318172 已入库）；**R29 未起**（12:35 观察无 WIP）；B9 28/40。
+- **P35h 2A**：`c1318172`——并入 R28 §6/D308；R28 保守部分通过；`vec_extend` 聚合切片收口；闭包边界一致；无新 FN；FP：闭包整根 env 目标+兄弟+arg-move 后读（Rust 2021 允）→R29+；`vec_extend(v1,v2)` 值传递保守；return-ref GAP；Vec-of-agg/复杂重初始化/闭包 env 其余。
+- **处置**：IR-83 OPEN v56、不新开/不关闭；R28 待 verify R28 后 clean；R29+ 覆盖 FP/GAP；v56 不变；不预判 v57。

@@ -1,6 +1,6 @@
 {
   "stage": "**工作中（D308；goal active/armed；B9 R1–R40）**；**B9 28/40（R1–R28 收口；R21–R27 clean（R27 clean D307；verify R27 `da260a35`）；R28 收口 `f0c8a803`/回填 `5ffd80d2`；门 929.2s/1890；CI 清盘 `2f97fb82`→`41b8d0ff` run `52055687562` 4/4；borrow 158；P35h 2A/verify R28 待；R29–R40 待）**；**IR-83 [P0] OPEN（v56：83/OPEN 8；P0 4：IR-01/02/03/83；P2 4；closed 67；P0 45/41）**；**Gate-L NOT_PASSED；Gate-E 被 L 阻塞；Gate-S 被 E 阻塞；1.0 未完成**；**GitHub H-ATK：11 非 fork 私有（含 Man-code；D302/D303）+ 2 公开（dsh-usage、fork awesome-dsh-plugin）；Gitee：`man-lang` 私有、`dsh-usage` 公开（6 releases/11 assets）；PAT 已撤销**；**状态文件已瘦身（D293）；新节奏见 process**；无发布/P0 不 waiver/L2。",
-  "updated_at": "2026-12-27T12:34:46+08:00",
+  "updated_at": "2026-12-27T12:45:00+08:00",
   "tests": 1890,
   "commit": "5ffd80d2",
   "release_status": "NO_RELEASED_VERSION；Gate-L NOT_PASSED；1.0 未完成；发布仅用户决定",
@@ -50,7 +50,7 @@
       "open": 4
     },
     "ir83": "OPEN [P0]：含 &mut 嵌套聚合复制/移动别名族；R21–R27 保守收口；R28 修 vec_extend 聚合切片（E0507/E0508）+ 闭包 env 字段读取边界；仍 FP/GAP：闭包整根 env/vec_get 字段读/return-ref 生命周期→R29+；不新开 IR、不关闭",
-    "note": "v56（D292/D293/D294/D296/D301/D304/D307/D308）：83 findings；CLOSED 66/CWL 1/FIXED 4/PARTIAL 4/OPEN 8；P0 4；closed 67；P0 45/41；B9 28/40（R21–R27 clean；R28 收口；待 clean）；不预判 v57"
+    "note": "v56（D309）：83 findings；CLOSED 66/CWL 1/FIXED 4/PARTIAL 4/OPEN 8；P0 4；closed 67；P0 45/41；B9 28/40；R28 待 verify clean；R29 未起；不预判 v57"
   },
   "c4": {
     "status": "frozen / DEFERRED / not acceptable / not rebuilt",
@@ -71,9 +71,9 @@
     "status": "frozen"
   },
   "tasks": {
-    "mainline": "B9 R1–R40；R25–R27 clean（D301/D307）；R28 收口 f0c8a803（vec_extend + 闭包边界；门 929.2s/1890；CI 清盘 2f97fb82→41b8d0ff run 52055687562 4/4；回填 5ffd80d2；未 clean）；R29 WIP；R30–R40 待；P35h 2A/verify R28 待；CI 清盘修复已验证（D308），保持私有",
+    "mainline": "B9 R1–R40；R28 收口 28/40（回填 5ffd80d2；未 clean）；verify R28 待；R29 未起",
     "p35_independent": "task-106; P35=R21–R30；R21–R26 clean；P35g 24efdd55；P35h 预报告（待回填后写）；verify R27/R28 待",
-    "p35_verify": "task-107; R21–R27 已核；R28 待 CI success+回填（CI 已成功 52055687562 4/4；待回填后核）",
+    "p35_verify": "task-107; R21–R27 已核（R27 da260a35）；verify R28 待（R28 门 929.2s/1890、回填 5ffd80d2、CI 52055687562 4/4）",
     "docs_task105": "completed（4338af84；R20/P34 批次；D288）",
     "docs_task108": "completed/accepted（3c170f08；3 文件 docs-only；R21–R26/P35a–P35f/verify R21–R26；D305）",
     "repair": "standby；GAP-35 OPEN/task-62 待窗口",
@@ -99,7 +99,7 @@
     "rounds_committed": 28,
     "rounds_total": 40,
     "current_round": 29,
-    "state": "B9 28/40（R1–R28 收口；R21–R27 clean（D301/D307；verify R27 da260a35）；R28 收口 f0c8a803/回填 5ffd80d2（vec_extend 聚合切片 + 闭包边界；门 929.2s/1890；CI 清盘 2f97fb82→41b8d0ff run 52055687562 4/4；borrow 158）；R28 未 clean（P35h 2A/verify R28 待）；R29 WIP；IR-83 OPEN v56；P35=R21–R30；R29–R40 待",
+    "state": "B9 28/40（R1–R28 收口；R21–R27 clean；R28 f0c8a803/回填 5ffd80d2 未 clean；门 929.2s/1890；CI 清盘后 52055687562 4/4；P35h 2A c1318172；verify R28 待；R29 未起）；IR-83 OPEN v56；P35=R21–R30；R29–R40 待",
     "p33": "10/10 archived",
     "p34": "10/10 closed；终稿 c2c632e2；verify R11–R20 10/10（354 checks）",
     "r24": "clean；7948b14d/回填 425bf856；门 871.4s/1886；CI 52039860571 4/4；borrow 154；P35d 7e682e8f；verify 3135f624 58/58；C+CFG 收口；verify 报告：容器 API FN/字段路径 FP/return→R25+",
@@ -128,9 +128,9 @@
         "R27"
       ],
       "pending": [
-        "R28 clean (P35h 2A/verify R28)"
+        "R28"
       ],
-      "reviews": "P35a–P35h in origin (P35h report 1a0c1830/2A 41b8d0ff); verify R27 da260a35; verify R28 pending",
+      "reviews": "P35a–P35g in origin; P35h 1a0c1830/2A c1318172; verify R28 pending",
       "verify": "R21 8532d40b; R22 9b5dc63a; R23 18a2c67c; R24 3135f624; R25/R26 7fecac60; R27 da260a35; R28 pending"
     },
     "r26": {
@@ -161,18 +161,19 @@
     },
     "r28": {
       "commit": "f0c8a803",
-      "status": "closed (gate+CI-fixed+backfill); not clean; P35h 2A/verify R28 pending",
+      "status": "closed 28/40; not clean (verify R28 pending; P35h 2A c1318172)",
       "fixed": "vec_extend aggregate slices (E0507/E0508) + closure env field-read boundary; no new residual FN",
       "p35h_pre": "closure whole-root env FP: target+sibling / arg-move-after read rejected (Rust 2021 disjoint capture allows) -> R29+; vec_extend(v1,v2) value copy conservative; return-ref GAP; R-12 11/11; borrow 158; 10=4+6; b9r28-probe 2",
-      "ci": "f0c8a803 attempt1 run 52051057658 failure (windows DAP flake dap_pause_during_step_in_into_long_call_then_continue; linux-full runner disk/LLVM); attempt2 rerun: windows/ubuntu/arm success, linux-full LLVM step fail; attempt3: linux-full No space left on device (D306); fix 2f97fb82 ci.yml disk cleanup; success head 41b8d0ff run 52055687562 4/4 (D308); 2f97fb82 own run 52055653146 linux-full success, windows finishing",
+      "ci": "cleanup 2f97fb82 -> run 52055687562 (41b8d0ff) success 4/4; f0c8a803 run 52051057658 failure preserved (windows DAP flake + linux-full disk full)",
       "ci_fix": "2f97fb82 (ci.yml linux-full disk cleanup; D306/D308)",
       "ci_success_head": "41b8d0ff (run 52055687562 success 4/4; includes f0c8a803 + 2f97fb82)",
       "report": "docs/l9.5/b9-r28-vec-extend-slice-and-closure-2026-12-27.md",
-      "gate": "attempt1 11:31:44-11:47:17 929.2s/1890/0/6/146+QEMU 8/8; TOTAL 34/0; PASSED; evidence OK; contract-all warn=1 (0 fail); orphan 0; open HEAD f0c8a803; no commits during gate",
+      "gate": "929.2s/1890 PASS (QEMU 8/8; contract-all warn=1)",
       "borrow": 158,
       "tests": 1890,
       "backfill": "5ffd80d2",
-      "note": "CI linux-full disk-full root cause fixed by disk-free step + deleting 2.0GB LLVM archive after extract + apt cleanup; repo kept private"
+      "note": "CI linux-full disk-full root cause fixed by disk-free step + deleting 2.0GB LLVM archive after extract + apt cleanup; repo kept private",
+      "r29": "not started (no WIP observed at 12:35)"
     },
     "r29": "not started (mainline stalled at R28 CI)"
   },
@@ -346,5 +347,6 @@
   },
   "d306": "R28 stall: linux-full CI No space left on device since D302; R28 not clean; R29 not started; keep-private + CI free-disk step recommended; user/mainline decision pending; CI API now private (use stored credential)",
   "d307": "verify R27 da260a35；R27 clean 由 Lead 记；B9 27/40 clean；R28 未 clean（CI 清盘修复 2f97fb82 运行中）；R29 未起；IR-83 OPEN；v56；不预判 v57",
-  "d308": "CI cleanup fix validated: run 52055687562 (41b8d0ff) success 4/4; R28 CI blocker resolved; R28 not clean (backfill/P35h/verify pending); R29 not started; B9 27/40 clean; IR-83 OPEN; v56"
+  "d308": "CI cleanup fix validated: run 52055687562 (41b8d0ff) success 4/4; R28 CI blocker resolved; R28 not clean (backfill/P35h/verify pending); R29 not started; B9 27/40 clean; IR-83 OPEN; v56",
+  "d309": "B9-R28 收口 28/40（f0c8a803/5ffd80d2；门 929.2s/1890；CI 52055687562 4/4；P35h 2A c1318172；未 clean）；verify R28 待；R29 未起；IR-83 OPEN；v56；不预判 v57"
 }
