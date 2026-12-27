@@ -9861,8 +9861,9 @@ fn nested_readonly_closure_capture_b10r8() {
 /// - **允（Rust 允）**：A15_1 写 `sa.arr[0].inner.r.a` 并读（→9）；A15_2 写 `sa.w...`（→9）；A15_3 两次调用递增
 ///   （→5）；A15_4 闭包最后使用后外部读同路径（→18）。
 /// - **拒（Rust 拒）**：A15_5 闭包存活期间外部读同路径（E0502/E0503；`无法读取 … 正被 &mut sa 借用`）。
-/// - **仍保守（A55；→B10+；Rust 允）**：闭包存活期间访问**不相交**字段 `sa.w`（移出/读）→ 仍拒（env 复制整根
-///   `sa` 的根借用）；A15_6/A15_7 探针记录在 `p36-rust-diff-probes/b10r9/`。
+/// - **A55（R49 保守 → R62/B10-R22 收窄；Rust 2021 不相交捕获允）**：闭包存活期间访问**不相交**字段 `sa.w`
+///   （移出/读/写）→ 现 **允**（写 `sa.arr…` 时移出/读/写 `sa.w`；写 `sa.w` 时读 `sa.arr…`；Rust 实测允）；
+///   同路径访问仍拒（A15_5；rustc E0503/E0506）；`&mut` 根访问（`&mut p5`/`p5.a` 写）仍拒（根规则）。
 ///
 /// 不新开 IR/P0 族；IR-83 保持 OPEN；B10 非 B9；不预判 v57。
 #[test]
@@ -9885,6 +9886,11 @@ fn fmut_env_write_b10r9() {
     acc("b10r9_fmut_w_write", &mk("    let mut f = || -> i64 { sa.w.inner.r.a = 9i64\n        return sa.w.inner.r.a }\n    let z: i64 = f()\n    return z\n"));
     acc("b10r9_fmut_twice", &mk("    let mut f = || -> i64 { sa.arr[0].inner.r.a = sa.arr[0].inner.r.a + 1i64\n        return sa.arr[0].inner.r.a }\n    let a: i64 = f()\n    let b: i64 = f()\n    return a + b\n"));
     acc("b10r9_fmut_then_read_after", &mk("    let mut f = || -> i64 { sa.arr[0].inner.r.a = 9i64\n        return sa.arr[0].inner.r.a }\n    let z: i64 = f()\n    let t: i64 = sa.arr[0].inner.r.a\n    return z + t\n"));
+    // 允（Rust 2021 不相交捕获允；A55 → B10-R22 收窄）：闭包写 arr，外部移出/读/写不相交 `sa.w`
+    acc("b10r22_a55_move_w", &mk("    let mut f = || -> i64 { sa.arr[0].inner.r.a = 9i64\n        return sa.arr[0].inner.r.a }\n    let w: W2210 = sa.w\n    let z: i64 = f()\n    return z + w.inner.r.a\n"));
+    acc("b10r22_a55_read_w", &mk("    let mut f = || -> i64 { sa.arr[0].inner.r.a = 9i64\n        return sa.arr[0].inner.r.a }\n    let t: i64 = sa.w.inner.r.a\n    let z: i64 = f()\n    return z + t\n"));
+    acc("b10r22_a55_write_w", &mk("    let mut f = || -> i64 { sa.arr[0].inner.r.a = 9i64\n        return sa.arr[0].inner.r.a }\n    sa.w.inner.r.a = 7i64\n    let z: i64 = f()\n    return z + p5.a\n"));
+    acc("b10r22_a55_fmut_w_read_arr", &mk("    let mut f = || -> i64 { sa.w.inner.r.a = 9i64\n        return sa.w.inner.r.a }\n    let t: i64 = sa.arr[0].inner.r.a\n    let z: i64 = f()\n    return z + t\n"));
     // 拒（Rust 拒；闭包存活期间读同路径）
     rej("b10r9_fmut_read_while", &mk("    let mut f = || -> i64 { sa.arr[0].inner.r.a = 9i64\n        return sa.arr[0].inner.r.a }\n    let t: i64 = sa.arr[0].inner.r.a\n    let z: i64 = f()\n    return z + t\n"));
 }
@@ -10054,4 +10060,40 @@ fn nested_indirect_env_b10r15() {
             "{nested}    let w: W2240 = sa.w\n    let z: i64 = f()\n    return z + w.inner.r.a\n"
         )),
     );
+}
+
+// ---------------------------------------------------------------- B10-R22（A55 收窄）：FnMut 闭包存活期外部访问不相交 `sa.w` / `sa.arr` → 允（对齐 Rust 2021 不相交捕获）；同路径与根访问仍拒
+/// B10-R22（P62/B10 第二十二轮；**IR-83 同族保守 FP 收窄：A55；非 FN/P0 族修复**）：
+/// R49 起 FnMut 闭包存活期间访问不相交字段（移出/读/写 `sa.w` 当闭包只写 `sa.arr…`）被保守拒（A55；Rust 2021
+/// 不相交捕获允）。B10-R22：① `closure_capture_paths`/`_deep` 记录 FnMut 对 cap 子字段的**写路径**（`_1.*.arr…`
+/// 跳过 Deref 取字段前缀；Index 处截断）；② 捕获窗口按 `closure_paths` 中「映射到具名聚合 q 的临时 `&mut` 条目」判定；
+/// ③ 跳过「闭包 env 捕获的 `&mut` 聚合临时引用」的整根 `&mut sa` 事实（由路径窗口 + 根规则 p1..p6 覆盖）。
+/// - **允（Rust 允）**：A55a 移出 `sa.w`（→30）；A55b 读 `sa.w`（→30）；A55c 写 `sa.w` 时读 `sa.arr`（→30）；
+///   A15_6/A15_7/B2/B6 同族（→30/30/16/16）。
+/// - **拒（Rust 拒）**：A55d 闭包写 `sa.arr` + 外部读 `sa.arr`（E0503）；A55e 闭包写 `sa.w` + 外部写 `sa.w`
+///   （E0506）；A18d/A18h 外部写根 `p5.a`；B1/B3/B4/B5 根借用/读/写根（根规则）。
+///
+/// 不新开 IR/P0 族；IR-83 保持 OPEN；B10 非 B9；不预判 v57。
+#[test]
+fn fmut_disjoint_capture_a55_b10r22() {
+    let rej = |name: &str, src: &str| {
+        let s = format!("{HEADER}\n{src}");
+        let (ok, err) = check(name, &s);
+        assert!(!ok, "[{name}] 应被拒绝：{err}\n{s}");
+    };
+    let acc = |name: &str, src: &str| {
+        let s = format!("{HEADER}\n{src}");
+        let (ok, err) = check(name, &s);
+        assert!(ok, "[{name}] 不应被拒绝：{err}\n{s}");
+    };
+    let mk = |body: &str| {
+        format!("struct P220 {{\n    a: i64,\n    b: i64\n}}\nstruct Wn220 {{\n    r: &mut P220,\n    s: &mut P220\n}}\nstruct W2220 {{\n    inner: Wn220,\n    r: &mut P220,\n    s: &mut P220\n}}\nstruct SA220 {{\n    arr: [W2220; 2],\n    w: W2220\n}}\nfn main() i64 {{\n    let mut p1: P220 = P220(1i64, 2i64)\n    let mut q1: P220 = P220(3i64, 4i64)\n    let mut p2: P220 = P220(5i64, 6i64)\n    let mut q2: P220 = P220(7i64, 8i64)\n    let mut p3: P220 = P220(11i64, 12i64)\n    let mut q3: P220 = P220(13i64, 14i64)\n    let mut p4: P220 = P220(15i64, 16i64)\n    let mut q4: P220 = P220(17i64, 18i64)\n    let mut p5: P220 = P220(21i64, 22i64)\n    let mut q5: P220 = P220(23i64, 24i64)\n    let mut p6: P220 = P220(25i64, 26i64)\n    let mut q6: P220 = P220(27i64, 28i64)\n    let mut sa: SA220 = SA220([W2220(Wn220(&mut p1, &mut q1), &mut p2, &mut q2), W2220(Wn220(&mut p3, &mut q3), &mut p4, &mut q4)], W2220(Wn220(&mut p5, &mut q5), &mut p6, &mut q6))\n{body}}}\n")
+    };
+    // 允（Rust 2021 不相交捕获允）
+    acc("b10r22_a55a_move_w", &mk("    let mut f = || -> i64 { sa.arr[0].inner.r.a = 9i64\n        return sa.arr[0].inner.r.a }\n    let w: W2220 = sa.w\n    let z: i64 = f()\n    return z + w.inner.r.a\n"));
+    acc("b10r22_a55b_read_w", &mk("    let mut f = || -> i64 { sa.arr[0].inner.r.a = 9i64\n        return sa.arr[0].inner.r.a }\n    let t: i64 = sa.w.inner.r.a\n    let z: i64 = f()\n    return z + t\n"));
+    acc("b10r22_a55c_fmut_w_read_arr", &mk("    let mut f = || -> i64 { sa.w.inner.r.a = 9i64\n        return sa.w.inner.r.a }\n    let t: i64 = sa.arr[0].inner.r.a\n    let z: i64 = f()\n    return z + t\n"));
+    // 拒（Rust 拒；同路径）
+    rej("b10r22_a55d_same_path_read", &mk("    let mut f = || -> i64 { sa.arr[0].inner.r.a = 9i64\n        return sa.arr[0].inner.r.a }\n    let t: i64 = sa.arr[0].inner.r.a\n    let z: i64 = f()\n    return z + t\n"));
+    rej("b10r22_a55e_same_path_write", &mk("    let mut f = || -> i64 { sa.w.inner.r.a = 9i64\n        return sa.w.inner.r.a }\n    sa.w.inner.r.a = 7i64\n    let z: i64 = f()\n    return z + sa.w.inner.r.a\n"));
 }

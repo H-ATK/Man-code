@@ -29,3 +29,5 @@
 - Rust 对照：C1 允；C2 E0506；C3 E0505 → Man 对齐。
 - 回归：`nested_indirect_env_b10r15`（2 允+2 拒）；`borrow_soundness` 177→**178**；总测试 1912→**1913**；R-12 11/11（sha `D7332DD52F5E0894`）；示例 19 正确；closure/drop/field/init/real_bench/miscompile(10/10)/checks/cli 无失败；clippy 0；evidence OK（129/1917/6/1911/1913）。
 - 复跑：`Get-ChildItem docs\l9.5\p36-rust-diff-probes\b10r15\*.man | % { & target\debug\lanc.exe --check $_.FullName }`
+
+> **B10-R22 更新（A55 收窄；R62）**：`B2_fmut_arr_write_sa_w_field`（写不相交 `sa.w`）、`B6_fmut_arr_move_sa_w_then_use`（移 `sa.w` 后写 w）现 **ALLOW**（Rust 允；run=16）；`B1/B3/B4/B5`（根借用/读根/写根）仍拒。

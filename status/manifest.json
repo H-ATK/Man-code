@@ -1,8 +1,8 @@
 {
-  "stage": "**B10 21/40（R1–R4、R8、R11、R14、R15 FIXED；R6 A53；R9 A15、R10 B7、R12 A18 细化 CLOSED；R13 task-125/R-03 修复；R16–R19 GAP-25 批 3–6；R20 半程审计；R21 GAP-25 批 7 拒绝侧；borrow 178；测试 1918；非 B9；无 B10 clean 声明）**；**B9 40/40 收口；clean 36/40；P36a/P36c clean、P36b/P36 不 clean（D355）**；**IR-83 [P0] OPEN（v56：83/OPEN 8；P0 4；P2 4；closed 67；P0 45/41）**；**用户选 C → Gate-L 其他关键块**；**D363/D365：单次推送；docs-only [skip ci]；D367：可能计费先报用户**；**D366：net $0.00、不欠 $300、public 免费**；**D364：R22+ GAP-03 → GAP-07/GL-04d → GL-04c → GL-11j**；**全量门待锁窗口/波次补跑**；**待 verify：R-03/task-127、A57/task-129、task-130**；**Gate-L NOT_PASSED；1.0 未完成**；无发布/P0 不 waiver/L2；不预判 v57。",
-  "updated_at": "2026-12-28T01:00:00+08:00",
-  "tests": 1918,
-  "commit": "B10-R21（本轮单 commit；见 git log）",
+  "stage": "**⏸ 暂停（D379，用户 19:51）：B10 22/40 后停，不开始 R23+；恢复等用户指令。B10 22/40（R1–R4、R8、R11、R14、R15、R22 FIXED；R6 A53；R9 A15、R10 B7、R12 A18 CLOSED；R13 R-03 修复；R16–R21 GAP-25 批 3–7；borrow 179；测试 1919；非 B9；无 B10 clean 声明）**；**B9 40/40 收口；clean 36/40；P36a/P36c clean、P36b/P36 不 clean（D355）**；**IR-83 [P0] OPEN**；**用户选 C → Gate-L 其他关键块**；**D363/D365：单次推送；docs-only [skip ci]；D367：可能计费先报用户**；**D366：net $0.00、不欠 $300、public 免费**；**D364：恢复后 GAP-03 → GAP-07/GL-04d → GL-04c → GL-11j**；**全量门待恢复/锁窗口**；**A57 verify PASS（task-133）；待 verify：R-03/task-127、task-130**；**Gate-L NOT_PASSED；1.0 未完成**；无发布/P0 不 waiver/L2；不预判 v57。",
+  "updated_at": "2026-12-27T19:54:57+08:00",
+  "tests": 1919,
+  "commit": "B10-R22（本轮单 commit；见 git log）",
   "release_status": "NO_RELEASED_VERSION；Gate-L NOT_PASSED；1.0 未完成；发布仅用户决定",
   "release_policy": {
     "decision": "D121–D125",
@@ -71,23 +71,13 @@
     "status": "frozen"
   },
   "tasks": {
-    "mainline": "B9 40/40 收口；P36 终稿/verify 验收；用户选 A 修账单（保持私有）；待账单好后重跑 R32/R36/R40 CI；之后 P36 clean 复核/Gate-L 其他块",
-    "mainline_b10": "B10 R1–R40（21/40：R1–R4、R8、R11、R14、R15 FIXED；R6 A53；R9/R10/R12 矩阵复核；R13 task-125/R-03；R16–R19 GAP-25 批 3–6；R20 半程审计；R21 批 7 拒绝侧；非 B9）；R22+：GAP-03 → GAP-07/GL-04d → GL-04c → GL-11j；全量门补跑；D363/D365/D367 成本纪律",
-    "gate_l": "task-114/115 已交；B10-R2–R20 复核待；task-118/119 进行中/待；task-127/129/130 verify 待",
+    "mainline": "主线 B10 R1–R22 收口（⏸ 暂停 D379）；恢复等用户指令",
+    "mainline_b10": "B10 22/40（暂停 D379）：R1–R4、R8、R11、R14、R15、R22 FIXED；R6 A53；R9/R10/R12 矩阵复核；R13 task-125/R-03；R16–R21 GAP-25 批 3–7 + 半程审计；非 B9；恢复后 GAP-03 → GAP-07/GL-04d → GL-04c → GL-11j；全量门补跑",
+    "gate_l": "task-114/115 已交；B10-R2–R22 复核待；task-118/119 进行中/待；task-127/130 verify 待；task-133 A57 verify PASS",
     "docs": "task-113/116/117/126/128 已验收；B2 手册 14–17；B3/B4 批准；B5 教程 v0.3.3/HTML 263,565；R-03 修待 verify；GL-07 未关闭",
-    "pending": "clean VM 需用户；UEFI 范围待用户；GAP-35 OPEN",
-    "done": "task-99/100/105–113/115–117/126/128 completed；R-03/task-125 完成（B10-R13）",
-    "r03": "R-03 FIXED（B10-R13/task-125）：termcheck 进 --help；contract-all 0 fail/0 warn/5 info；18 文字待 task-128",
-    "indep_gl050607": "task-130 COMPLETED/accepted: 98865fd0 (independent audit; 0/3; B5 verified; R-03 independent confirm 0/0/5; O1-O7; 0/3/not closed/Gate-L not passed; no paid)",
-    "docs_o1_o7": "task-131 COMPLETED/accepted: df573923 (3 docs-only; O1-O7; A57 wording; B6 v0.3.3; B10 21/40; fresh archive; R-04 decision; GL-06 D0; not closed; [skip ci])",
-    "r04_bi_single_source": "task-132 COMPLETED/accepted: fae1046c (R-04 implementation: 03 §5 -> 18 §7 BI-INDEX block + JSON; -Sync/-CheckOnly/-VerifyDrift; 0/0/2; drift negatives; 9 planned; [skip ci]; no paid; pending verify task-135/independent task-136; GL-07 not closed)",
-    "a57_verify": "task-133 COMPLETED/accepted: 980ec4d0 (A57/B10-R14 verified: 20/20 probes; A18d/A18h reject; A18b/f/j allowed; R-12 11/11; borrow 177; CI 52099632481 4/4; bounded behavior FIXED; not general safety; IR-83 OPEN; non-B9)",
-    "r03_verify": "task-127 COMPLETED/accepted: 83baca1a (R-03 verified; termcheck help/extra args; contract-cli 0/0/1; fresh contract-all 0/0/5 archived; old 0/1/5 historical; non-B9/non-gate; not closure)",
-    "r03_help": "task-125 COMPLETED (B10-R13 d145d184 fixed termcheck --help/extra args; verified by task-127; R-03 resolved for GL-07; GL-07 not closed due R-04/A57/independent)",
-    "p36_matrix_sync": "task-134 pending (mainline/Lead): sync p36 matrix A57 row wording (R14 tightened, verify pending, not safe) + B10 21/40/R20/R21/R15-R19 CI; non-B9",
-    "a57_fix": "task-129 COMPLETED/accepted: A57 FN fixed in B10-R14 38de4f6b; verified task-133; bounded shapes only; IR-83 OPEN; no general safety claim; non-B9",
-    "r04_verify": "task-135 in_progress (verify): R-04 fae1046c independent review; 03->18 §7; -Sync/-CheckOnly/-VerifyDrift; drift negatives; 0/0/2; no closure claim",
-    "gl07_readiness_audit": "task-136 in_progress (independent-review): GL-07 closure readiness re-audit after R-04 fae1046c/R-03/A57 verified/fresh 0/0/5/BI CI; p36 matrix A57 row task-134 pending; no sign-off; GL-05/06 0/3"
+    "pending": "clean VM 需用户；UEFI 范围待用户；GAP-35 OPEN；B6/B13/B14 冻结（需 Lead 授权）",
+    "done": "task-99/100/105–113/115–117/126/128/133 completed；R-03/task-125 完成（B10-R13）",
+    "pause": "用户暂停令（D379；2026-12-27 19:51）：R22 后暂停；不开新轮/任务/CI/VM/复审/构建；恢复等用户指令"
   },
   "b7": {
     "rounds_done": 29,
@@ -329,58 +319,11 @@
     ],
     "demo": "docs/demo/function-locator-demo-2026-12-27.html (design prototype, not editor implementation)"
   },
-  "matrix2b": {
-    "commit": "434974e9",
-    "fn": "§9.1 closure-body element source FN must fix R34-R36",
-    "other": "C12 loop/while reinit FP frozen; multi-cap/nested/&mut field direct move FP; vec_get Vec<[W2;2]> reject aligned; conditional/binary/while/unary reject; return take_wn allow; vec_extend residual FP; HashMap N/A",
-    "r34": "WIP check.rs+borrow_soundness; coverage pending"
-  },
-  "matrix2c": {
-    "commit": "32cf8fa2",
-    "r34_fn": "independent 16/16 R32=0->R34=1; zero regression; R34 FN=0 pending P36b verify",
-    "corrections": [
-      "C12 loop/while reinit = aligned (Rust E0499/Man reject), not FP -> remove from frozen",
-      "multi-cap clean move = aligned (both allow), not FP -> remove from frozen (2B probe base w2 moved)"
-    ],
-    "frozen_fp_remaining": [
-      "A13 shared read captured path",
-      "A14 nested closure",
-      "A15 FnMut",
-      "A16/D10 direct &mut field move",
-      "A17 indirect env (narrowed)",
-      "A18 root &mut write",
-      "B6/B7",
-      "B13/B14",
-      "remaining complex/loop reinit (not exhausted)"
-    ],
-    "c23": "C23/C23b Rust-conservative divergence (E0499; Man allow; no real alias/runtime issue; non-Man-FN/P0; accept/document, no fix; independent confirmed)",
-    "r34": "34/40 closed; not clean (P36b wave gate/CI at R36); borrow 164/tests 1896"
-  },
-  "matrix2d": {
-    "commit": "bcd84427",
-    "r35": "R35 A29 fix independent G1/G2+8 variants; zero regression; H7/H8 Rust-conservative accepted",
-    "fn2": "rt_dc_push/rt_dc_copy runtime alias a0=33 a1=33 b1=99; Rust E0382; FN=2 families (FN-1 fixed R34; FN-2 open); fix = closure linearization; regression list",
-    "r36": "R36 wave-end gate running on R35 tree (no FN-2 fix) -> P36b not clean"
-  },
   "p36b_review": {
     "commit": "dd83f02f",
     "result": "technical pass; P36b NOT clean (CI billing + FN-2 OPEN R37 + R35/R36 verify pending)",
     "r36": "gate 758s PASS on R35 tree; closure 7c731280/backfill 2cf26403; matrix 99 rows",
     "fn": "FN=2 families (FN-1 fixed R34; FN-2 OPEN; A29 fixed R35); FN-DIFF C23/C23b/A32 accepted; no new P0/IR; IR-83 OPEN"
-  },
-  "verify_r35_r36": {
-    "commit": "498e5196",
-    "r35": "20 probes x R34/R35=40/40; G1/G2 R34 allow->R35 reject; Rust 20=9+11; borrow 165; zero regression",
-    "r36": "gate 758s/1897 PASS (R35 tree); CI 52078613675 failure; matrix 99; A34/A35 FN-2 OPEN; P36b not clean; R35/R36 not clean",
-    "fn2": "rt_dc_push/rt_dc_copy runtime alias a0=33 a1=33 b1=99; 4 linearization gaps R35 allow/Rust E0382 (R37 reject): f();let g=f;g(); let g=f;f(); let g=f;f();g(); let g=f;g();let z=f();",
-    "observation_fp": "let f=|| take_wn(sa.w.inner); sa.w=W2(...); f() Man reject/Rust allow -> conservative FP; accepted/frozen; H7/H8 FN-DIFF accepted",
-    "r37": "WIP check.rs; verify R37 probes started"
-  },
-  "matrix2e": {
-    "commit": "907f0b9e",
-    "r37": "FN-2 fix independently confirmed: R35=0->R37=1; rt_dc_* check/run reject; single/readonly normal; zero regression; FN=2 families fixed R34/R37; FN=0 from R37 pending verify",
-    "a40": "if/else branch calls, early-return guard, if return f, branch returns, branch once alias Man reject/Rust allow -> conservative FP; Lead D340 freeze/document; optional path-sensitive R38/R39 not required",
-    "fn": "FN=2 fixed; no new P0/IR; FN-DIFF accepted; IR-83 OPEN"
   },
   "editor_file_associations": {
     "decision": "D341+D343",
@@ -430,12 +373,6 @@
     "r37": "not clean (P36c wave/CI; R40)",
     "r38": "WIP (check.rs + borrow_soundness)"
   },
-  "matrix2f": {
-    "commit": "814ea1de",
-    "r38": "A43 nested fix K1/K2/K5/K8/K10 0->1; zero regression; borrow 167/1899; R38 not clean",
-    "fn": "FnA/FnB residual real alias; FN-OPEN>=2; R38 FN-OPEN 0 corrected; IR-83 same family; no new IR/P0; R39/R40 must fix",
-    "r39": "WIP check.rs (A43 fix); R40 final"
-  },
   "p36_final": {
     "report": "docs/l9.5/b9-r40-p36-final-2026-12-27.md",
     "matrix": "110 rows (R41)",
@@ -451,15 +388,15 @@
     "implication": "public standard runners free; code/CI logs visible; LICENSE MITNC-1.0/source-available; no release/tags"
   },
   "b10": {
-    "rounds_done": 21,
-    "rounds_committed": 21,
+    "rounds_done": 22,
+    "rounds_committed": 22,
     "rounds_total": 40,
-    "current_round": 21,
-    "state": "B10 21/40; R20 half audit; R21 GAP-25; R15-R19 CI pending; R22+ GAP-03->GAP-07/GL-04d->GL-04c->GL-11j; non-B9; no B10 clean",
-    "ci_backfill": "R1–R15 4/4 success（R15 f6c58dfa 已 success；R2 hash-fix ca25ee99 windows audit flake 单列）；R16–R19 in_progress；R20 docs-only [skip ci]；R21 待",
-    "half_audit": "矩阵 119 行一致；borrow 178；miscompile 14；evidence 129/1921/6/1915/1917；全量门未跑（锁 busy）；FP 3+FP-STRUCT 1 冻结；清理自有临时 256 项；AGENTS/HANDOFF 超目标（Lead 建议瘦身）",
+    "current_round": 22,
+    "state": "B10 22/40；R22 收口（A55 收窄；⏸ 暂停 D379：不开始 R23+；非 B9）",
+    "ci_backfill": "R1–R13 4/4；R15/R16 4/4 success；R17–R19/R21 in_progress；R20 docs-only [skip ci]；R22 待（暂停不跟查）",
     "r20": "R20 1ab87a9b half-way audit (R1-R19 consistent; 119 rows; R1-R14 CI 4/4; R15-R19 in progress; full gate not run due lock busy)",
-    "r21": "R21 0b1b329e GAP-25 batch 7 (rejection 31 + allowed 8; C10 archive fix; miscompile 15/15; borrow 178/test 1918/matrix 119)"
+    "r21": "R21 0b1b329e GAP-25 batch 7 (rejection 31 + allowed 8; C10 archive fix; miscompile 15/15; borrow 178/test 1918/matrix 119)",
+    "pause": "用户 19:51 暂停令（D379）：R22 后暂停；恢复等用户指令"
   },
   "ci_status": "D321 账单阻塞（R32–R40 未 clean）→ D352 用户选 B 临时公开 → D353 保持 public；D354：R32/R36/R40 均 4/4 success；D355 clean 36/40（P36a/P36c clean、P36b/P36 不 clean）；B10-R1 run 52088269927 4/4 success；B10-R2 runs 52090083299/52090107261 排队/进行中",
   "p36": {
@@ -511,27 +448,12 @@
   },
   "d367": "User instruction: warn before any potentially billable action; GitHub private Actions billing was unknown to user; Lead responsibility; new cost pre-approval rule (advance notice+explicit approval; free quota/estimate/cap/alternatives; default public/local/no payment/$0 budgets; private Actions fee rule explained); current no debt/no payment/no binding; docs incident §8; AGENTS/HANDOFF/19",
   "d296_310_summary": "D296–D310 历史：dsh-usage releases；H-ATK 仓库私有化；Gitee 镜像；命名 ManTerm/ManShell；文件关联；状态瘦身；详见 19/git",
-  "a57": {
-    "decision": "Lead D372: FN (not FN-DIFF)",
-    "shape": "A18d/A18h FnMut env holds &mut p5; external write p5.a; Man allows run=9/18; Rust E0506",
-    "ir83": "same family; no new IR/P0 family; IR-83 OPEN; P0 no waiver",
-    "action": "B10-R14 priority fix/tighten or prove safe model + independent/verify reclassify; not written safe; FN-OPEN(B10)>0; B9 clean 36/40 unchanged; non-B9",
-    "verification": "task-133 980ec4d0: 20/20 probes; A18d/A18h reject; A18b 21/A18f 42/A18j 16/R2 30/R4 23/A15_1-4 9/9/5/18 allowed; Rust E0506; R-12 11/11; borrow 177/0; R14 CI 52099632481 4/4; bounded behavior FIXED; not general safety proof; IR-83 OPEN; p36 matrix A57 row wording task-134"
-  },
   "d374": "task-128 7a03aedc accepted (GL-07 status/18/B6; R-03 fixed pending verify; contract-bi CI 4/4; A57 FN/R14; B10 18/40 non-B9; not closed); task-130 independent GL-05/06/07 audit; task-127 verify R-03 pending; no paid; [skip ci]; IR-83 OPEN; no release/P0 waiver",
-  "d368_373": "D368–D373：docs task-119/123 验收；R-03 fix task-125（B10-R13 完成）；contract-bi CI task-124；B5/教程 v0.3.3 验收（task-126/D371/D373）；A57 Lead 判 FN（D372）→ R14 修；B10 9–19/40；详见 19/git",
   "d375": "independent task-130 98865fd0 accepted (0/3; GL-05/06/07 not closed; O1-O7 non-security; B5 verified; R-03 independent 0/0/5; A57 R14 direction); Lead: R-04 no waiver task-132; O1-O7 task-131 after task-127; A57 verify task-133; B10 21/40; no paid; IR-83 OPEN; no release",
   "d376": "task-127 83baca1a accepted (R-03 verified; contract-all 0/0/5 fresh archived; task-125 complete); task-131 df573923 accepted (O1-O7; p36 matrix A57 row mainline task-134; R-04 task-132; B10 21/40 non-B9); GL-05/06/07 0/3 not closed; IR-83 OPEN; no paid; no release",
   "d377": "task-133 980ec4d0 accepted (A57/B10-R14 verified PASS; 20/20 probes; R-12 11/11; borrow 177; CI 4/4; bounded behavior FIXED; not general safety; IR-83 OPEN; non-B9); task-129 complete; p36 matrix A57 wording task-134; GL-05/06/07 0/3 not closed; R-04 task-132; B10 21/40; no paid; no release",
   "d378": "task-132 fae1046c accepted (R-04 BI single-source/generation implementation; 0/0/2; drift negatives; 9 planned; pending verify task-135/independent task-136; GL-07 not closed); fresh 0/0/5/R-03/A57 verified; B10 21/40 (R22 build); p36 A57 row task-134; no paid; IR-83 OPEN; no release",
-  "pause": {
-    "order": "USER 2026-12-27 19:51: all AI pause after current round",
-    "scope": "Lead, mainline B10 (after current R22), verify-release (current task-135), independent-review (current task-136), docs/repair (inactive); no new rounds/tasks/CI/VM/reviews/builds",
-    "goal": "paused (goal-32b1ccc8 revision 2; disarmed)",
-    "scheduled_tasks": 0,
-    "in_flight": "B10 R22 gate/build running (do not kill); verify task-135 & independent task-136 finish current round then stop",
-    "resume": "only on explicit user instruction; re-check mainline R22/lock/tasks before resuming",
-    "state": "B10 21/40; GL-05/06/07 0/3 not closed; R-03 verified; R-04 implemented pending verify/independent; A57 verified bounded; IR-83 OPEN; no release/P0 waiver; no debt"
-  },
-  "d379": "USER PAUSE after current round (2026-12-27 19:51); goal paused; PAUSE.md; messages verify/independent; mainline B10 finish R22 then no R23+; docs/repair inactive; no new tasks/CI/VM/paid; B10 21/40; GL-05/06/07 0/3; R-03 verified; R-04 pending; A57 verified bounded; IR-83 OPEN; no release/P0 waiver; resume only on user"
+  "pause": "用户暂停令（D379；2026-12-27 19:51）：所有 AI 本轮结束后暂停；B10 R22 后停、不开始 R23+；不开新轮/新任务/新 CI/新 VM/新复审/新构建；恢复仅等用户指令；见 status/PAUSE.md/19 D379",
+  "d379": "USER PAUSE after current round (2026-12-27 19:51); goal paused; PAUSE.md; messages verify/independent; mainline B10 finish R22 then no R23+; docs/repair inactive; no new tasks/CI/VM/paid; B10 21/40; GL-05/06/07 0/3; R-03 verified; R-04 pending; A57 verified bounded; IR-83 OPEN; no release/P0 waiver; resume only on user",
+  "b10_history": "D368–D379：docs task-119/123/126/128 验收；R-03 fix task-125（B10-R13）；contract-bi CI task-124；教程 v0.3.3（D371/D373）；A57 Lead 判 FN（D372）→ R14 修 → task-133 verify PASS；B10 9–22/40；暂停令 D379（用户 19:51）；详见 19/git"
 }

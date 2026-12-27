@@ -915,7 +915,14 @@ fn check_closure_mut_capture(
                         .get(&(*cb, *cs))
                         .map(|v| {
                             v.iter()
-                                .filter(|(r, _)| r == q)
+                                // B10-R22（A55 收紧）：FnMut 写 env 字段时 env 捕获源是临时 `&mut` 引用（`_t = ref mut sa`），
+                                // closure_paths 以 `_t` 为键；R14 已把捕获源映射回具名聚合 `sa`（q=sa）。这里同样接受
+                                // 「`_t` 经 ref_root 指向 q」的条目，使捕获窗口按**闭包实际写的路径**判定（A55：
+                                // 闭包写 `sa.arr…` 时移出/读/写不相交 `sa.w` → 允，与 Rust 2021 不相交捕获一致）；
+                                // 同路径访问仍冲突（A15_5/A15_7 等保持拒）。
+                                .filter(|(r, _)| {
+                                    r == q || (ref_root.contains_key(r) && resolve_root(*r) == *q)
+                                })
                                 .map(|(_, p)| p.clone())
                                 .collect()
                         })
@@ -3411,11 +3418,75 @@ fn check_fn(
     // B8-R3：**重赋值 `&mut` 字段后旧根仍被借用**（F1 `w.r=&mut z2; z1=5; *w.r=7` → rustc E0506）：记录被覆盖的旧根，
     // 窗口（重赋值后、聚合最后一次使用前）内写/读旧根 → 拒（放在写根检查之前；旧事实仍按原逻辑杀，避免干扰 `*w.r` 解析）。
     let mut stale_field_roots: Vec<(u32, u32, (usize, usize))> = Vec::new();
+    // B10-R22（A55）：**闭包 env 捕获的 `&mut` 聚合临时引用**（FnMut 写 env 字段时 lowering 发 `_t = ref mut sa`；
+    // env 聚合 `_env = (&mut SA,){copy _t}`；closure 聚合引用 `_env`）——这些 `_t` 的整根 `&mut sa` 事实会
+    // 把「闭包只写 `sa.arr…` 时外部移动/读/写不相交 `sa.w`」也拒（A55 保守 FP；Rust 2021 不相交捕获允）。
+    // 捕获窗口已由「路径精确捕获窗口 + 根规则（p1..p6）」覆盖，故此事实跳过，由路径规则判定。
+    let mut env_capture_temps: std::collections::HashSet<u32> = std::collections::HashSet::new();
+    {
+        let mut env_of: std::collections::HashMap<u32, Vec<u32>> = std::collections::HashMap::new();
+        for block in &f.blocks {
+            for stmt in &block.stmts {
+                if let Statement::Assign {
+                    place,
+                    value: Rvalue::Aggregate { fields: ef, .. },
+                } = stmt
+                {
+                    if !place.projections.is_empty() {
+                        continue;
+                    }
+                    let mut temps = Vec::new();
+                    for fld in ef {
+                        if let Some(src) = operand_place(fld) {
+                            if src.projections.is_empty()
+                                && is_internal_name(f, src)
+                                && f.locals.get(src.local.0 as usize).is_some_and(|l| {
+                                    matches!(
+                                        types.data(l.ty),
+                                        l_types::TyData::Ref { mutable: true, .. }
+                                    )
+                                })
+                            {
+                                temps.push(src.local.0);
+                            }
+                        }
+                    }
+                    if !temps.is_empty() {
+                        env_of.insert(place.local.0, temps);
+                    }
+                }
+            }
+        }
+        for block in &f.blocks {
+            for stmt in &block.stmts {
+                if let Statement::Assign {
+                    value: Rvalue::Aggregate { ty, fields },
+                    ..
+                } = stmt
+                {
+                    if !matches!(types.data(*ty), l_types::TyData::Closure { .. }) {
+                        continue;
+                    }
+                    if let Some(ev) = fields.iter().find_map(operand_place) {
+                        if let Some(ts) = env_of.get(&ev.local.0) {
+                            for t in ts {
+                                env_capture_temps.insert(*t);
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
     for (bi, block) in f.blocks.iter().enumerate() {
         for (si, stmt) in block.stmts.iter().enumerate() {
             if let Statement::Assign { place, value } = stmt {
                 let mut bs = Vec::new();
                 collect_refs(value, &mut bs, f);
+                if matches!(value, Rvalue::Ref { .. }) && env_capture_temps.contains(&place.local.0)
+                {
+                    bs.clear();
+                }
                 // B10-R3（A16/D10）：**隐式重借用**——`let g: &mut T = place`（目标具名 &mut 局部、来源是投影
                 // `&mut` 场所）等价于 `let g: &mut T = &mut *place`；合成同形 Borrow（root=来源局部、path=投影+Deref），
                 // 后续事实映射/持有者/NLL 与显式 `&mut *place` 完全一致（A16/D10 FP 修复）。
@@ -7069,6 +7140,8 @@ fn closure_capture_moves_deep(
             for pr in &p.projections {
                 match pr {
                     Projection::Field { name, .. } => path.push(name.clone()),
+                    // B10-R22（A55）：FnMut env 捕获 `&mut SA`，体内经 `_1.*` 解引用写/读 → 跳过 Deref 取字段前缀
+                    Projection::Deref { .. } => {}
                     _ => break,
                 }
             }
@@ -7081,6 +7154,7 @@ fn closure_capture_moves_deep(
                     for pr in it {
                         match pr {
                             Projection::Field { name, .. } => path.push(name.clone()),
+                            Projection::Deref { .. } => {}
                             _ => break,
                         }
                     }
@@ -7585,6 +7659,8 @@ fn closure_capture_paths(body: &MirFn) -> Vec<(usize, Vec<String>)> {
             for pr in &p.projections {
                 match pr {
                     Projection::Field { name, .. } => path.push(name.clone()),
+                    // B10-R22（A55）：FnMut env 捕获 `&mut SA`，体内经 `_1.*` 解引用访问 → 跳过 Deref 继续取字段前缀
+                    Projection::Deref { .. } => {}
                     _ => break,
                 }
             }
@@ -7598,6 +7674,7 @@ fn closure_capture_paths(body: &MirFn) -> Vec<(usize, Vec<String>)> {
                     for pr in it {
                         match pr {
                             Projection::Field { name, .. } => path.push(name.clone()),
+                            Projection::Deref { .. } => {}
                             _ => break,
                         }
                     }
@@ -7615,8 +7692,22 @@ fn closure_capture_paths(body: &MirFn) -> Vec<(usize, Vec<String>)> {
         for stmt in &block.stmts {
             match stmt {
                 Statement::Assign { place, value } => {
-                    // cap 载入/传递/对 cap 子字段的写不是「读取捕获路径」
+                    // cap 载入/传递（place 无投影）不是「读取/写路径」；B10-R22（A55）：FnMut 对 cap 子字段的**写**
+                    // （`_1.arr[0]... = 9`）记入写路径（字段前缀、Index/Deref 处截断）→ 捕获窗口可按闭包实际写路径
+                    // 判定（写 `sa.arr…` 时不相交 `sa.w` 的移出/读/写允，对齐 Rust 2021 不相交捕获；同路径/根仍拒）。
                     if cap_local.contains_key(&place.local.0) {
+                        if !place.projections.is_empty() {
+                            let k = cap_local[&place.local.0];
+                            let mut path: Vec<String> = Vec::new();
+                            for pr in &place.projections {
+                                match pr {
+                                    Projection::Field { name, .. } => path.push(name.clone()),
+                                    Projection::Deref { .. } => {}
+                                    _ => break,
+                                }
+                            }
+                            out.push((k, path));
+                        }
                         continue;
                     }
                     match value {
@@ -7757,6 +7848,8 @@ fn closure_capture_paths_deep(
             for pr in &p.projections {
                 match pr {
                     Projection::Field { name, .. } => path.push(name.clone()),
+                    // B10-R22（A55）：FnMut env 捕获 `&mut SA`，体内经 `_1.*` 解引用写/读 → 跳过 Deref 取字段前缀
+                    Projection::Deref { .. } => {}
                     _ => break,
                 }
             }
@@ -7769,6 +7862,7 @@ fn closure_capture_paths_deep(
                     for pr in it {
                         match pr {
                             Projection::Field { name, .. } => path.push(name.clone()),
+                            Projection::Deref { .. } => {}
                             _ => break,
                         }
                     }
@@ -7865,8 +7959,14 @@ fn closure_capture_paths_deep(
         for stmt in &block.stmts {
             match stmt {
                 Statement::Assign { place, value } => {
-                    // cap 载入/传递/对 cap 子字段的写不是「读取捕获路径」；喂内层 env 的复制由 extra 精确记账。
+                    // cap 载入/传递（无投影）由 extra 精确记账；B10-R22（A55）：FnMut 对 cap 子字段的**写**
+                    // （`_1.*.arr[...]... = 9`）记入写路径（字段前缀、Index 处截断）→ 捕获窗口按实际写路径判定。
                     if cap_local.contains_key(&place.local.0) {
+                        if !place.projections.is_empty() {
+                            if let Some((k, path)) = resolve(place) {
+                                out.push((k, path));
+                            }
+                        }
                         continue;
                     }
                     if place.projections.is_empty() && skip_env.contains(&place.local.0) {

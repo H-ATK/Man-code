@@ -159,6 +159,17 @@
 - **回归**：`crates/lanc/tests/const_array_len.rs`（17 负例）、`crates/lanc/tests/const_len_expr.rs`（表达式正例 + 22 负例）、`l-types` 单测、`const_eval_ops.rs`/`const_eval_float_cast.rs`（共享语义）、`grammar_contract`（G-S-27..30）。
 - **证据**：`docs/l9.5/gl-11a-const-array-len-2026-12-19.md`、`docs/l9.5/gl-11a-const-len-expr-2026-12-19.md`、21 §253/§254。
 
+## P-314（B10-R22，A55 收窄：FnMut 闭包存活期外部访问不相交字段 → 允（对齐 Rust 2021 不相交捕获）；R22 后暂停（D379））
+- **旧（R49–R61）**：`let mut f = || { sa.arr[0]...=9; ... }; let w = sa.w; f()` 等「闭包只写 `sa.arr…`、外部移出/读/写不相交 `sa.w`」被拒（A55 保守；Rust 2021 不相交捕获允）。
+- **根因**：FnMut 写 env 时 env 捕获源为临时 `&mut sa`；① closure_capture_paths 未记录 cap 子字段写路径；② 捕获窗口 cap_paths 以 temp 为键、映射后 q=sa 取不到 → 退化整根；③ env 捕获 `&mut sa` 临时引用经传递得整根 `&mut sa` 事实阻断 `sa.w` 移出/读/写。
+- **修（`crates/l-borrow/src/check.rs`）**：① `closure_capture_paths`/`_deep` 记录 FnMut 写路径（`_1.*.arr…` 跳过 Deref、Index 截断）；② 捕获窗口 cap_paths 接受 `ref_root` 指向 q 的临时 `&mut` 条目；③ 跳过 `env_capture_temps` 的整根 `&mut sa` 事实（捕获窗口由路径规则、根访问由根规则 p1..p6 覆盖）。
+- **验证**：A55a→30/A55b→30/A55c→30；A15_6/A15_7/B2/B6 归档由拒→允（30/30/16/16）；同路径仍拒（A55d E0503/A55e E0506）；A18d/A18h/B1/B3/B4/B5 仍拒；Rust 对照对齐。
+- **测试/计数**：新 `fmut_disjoint_capture_a55_b10r22`（3 允+2 拒）；`fmut_env_write_b10r9` +4 允；`b10_probe_archive_reject_side_batch7` 拒绝侧 27+允许侧 12；`borrow_soundness` 178→**179**；总测试 **1919**；R-12 11/11（sha `06FA7FE956B3A8E9`）；miscompile 15/15；closure/drop/field/init/real_bench/enum_drop/checks 无失败；clippy 0；evidence OK（129/1923/6/1917/1919）。
+- **矩阵**：119 行（`CLOSED 91 / FIXED 17 / FP 2 / FP-STRUCT 1 / N/A 2 / UNVERIFIED 1 / GAP-03 2 / FN-DIFF 3`）；A55=FIXED B10-R22；A58 更新（B2/B6 允；B1/B3/B4/B5 拒）；探针 `b10r22/`。
+- **暂停令（D379 / `status/PAUSE.md`，用户 19:51）**：R22 后暂停；不开始 R23+、不开新任务/新 CI/新 VM/新复审/新构建；恢复仅等用户指令；全量门待恢复/锁窗口（本轮未跑，锁 busy）。
+- **状态**：**B9 40/40 收口、clean 36/40（D355）**；**B10 22/40（暂停；非 B9）**；**IR-83 [P0] OPEN**；用户选 C → Gate-L 其他关键块；无发布；P0 不 waiver；L2；Gate-L 未过；1.0 未完成；不预判 v57。
+- **位置/证据**：`crates/l-borrow/src/check.rs`、`crates/lanc/tests/{borrow_soundness.rs,miscompile_probes.rs}`；`docs/l9.5/b10-r22-a55-disjoint-fnmut-2026-12-27.md`、`p36-rust-diff-probes/b10r22/`、B10 台账、P-314、21 §549。
+
 ## P-313（B10-R21，GAP-25/GL-11j 错编译检测体系化·批 7：B10 探针归档拒绝侧 31 例 CLI 回归 + 允许侧 8 例；修 C10 归档缺 helper；D363/D365 单次推送）
 - **新测试（`crates/lanc/tests/miscompile_probes.rs`）**：`b10_probe_archive_reject_side_batch7`——以 `docs/l9.5/p36-rust-diff-probes/b10r*/` 归档为输入：拒绝侧 31 例（b10r14 A18d/A18h/A18g/A18i；b10r15 C2/C3/B1/B2/B4/B6；b10r12 A18a/c/e；b10r11 A17b/c；b10r8 R1/Q1/Q2/Q3/R3；b10r9 A15_5/6/7；b10r1 C4/C5/C6/C8/C9/C10/C11/C12）`--check`/`--run` 均 exit 1 + `error[E-BORROW-CONFLICT]`；允许侧 8 例（b10r11 A17a、b10r15 C1、b10r8 R2、b10r9 A15_1、b10r12 A18b、b10r3 A1、b10r4 K3、b10r1 C1）`--check` exit 0；`miscompile_probes` 14→**15/15**。
 - **归档缺陷修复**：`b10r1/C10_if_then_else_use_reject.man` 原缺 `take_w2` 辅助函数（`--check` 报 `E-RESOLVE-UNDEFINED` 而非本意 borrow 拒绝；R1 时未独立 `--check` 验证）→ 补 `fn take_w2(x: W2) i64 { return x.inner.r.a }`；现 exit 1 + `E-BORROW-CONFLICT`（FnOnce 闭包重复消费）；`b10r1/README.md` 注记。

@@ -32,7 +32,7 @@
       "E5/E6 返回含引用聚合/引用（GAP-03；v1 无生命周期；非 FN）"
     ],
     "ir83": "OPEN（不关闭；不新开）",
-    "note": "v56（D346）；B10-R21 GAP-25 批 7（归档拒绝侧 31 例 + 允许侧 8 例；修 C10 归档缺陷；miscompile 15/15；总测试 1918）；IR-83 OPEN；B9 clean 36/40；D363/D365 单次推送；不预判 v57",
+    "note": "v56（D346）；B10-R22 A55 FIXED（R62；FP 2；FIXED 17；矩阵 119 行）；R22 后暂停（D379）；IR-83 OPEN；B9 clean 36/40；不预判 v57",
     "fn_diff": [
       "C23 循环内字段重借用（Man allow / rustc E0499；rustc-conservative；运行时安全；待 Lead 决定）"
     ],
@@ -212,6 +212,13 @@
       "发现并修复归档缺陷：`b10r1/C10_if_then_else_use_reject.man` 缺 `take_w2` 辅助函数（原 `--check` 报 E-RESOLVE-UNDEFINED 而非本意 borrow 拒绝）→ 补 helper 后现 exit 1 + E-BORROW-CONFLICT（FnOnce 重复消费）；README 注记",
       "测试：`miscompile_probes` 14→**15/15**；`b10_probe_archive_reject_side_batch7`；总测试 1917→1918；borrow 178 不变；R-12 11/11（D7332DD52F5E0894）；clippy 0；evidence OK（129/1922/6/1916/1918）",
       "**B10 21/40；非 B9；B9 clean 36/40；IR-83 OPEN；D363/D365 单次推送**"
+    ],
+    "r62": [
+      "**B10-R22（R62；A55 收窄；IR-83 同族；非新 IR/P0 族）**：FnMut 闭包存活期外部访问**不相交**字段 → **允**（对齐 Rust 2021 不相交捕获）：A55a 移出 `sa.w`→30、A55b 读 `sa.w`→30、A55c 写 `sa.w` 时读 `sa.arr`→30；A15_6/A15_7/B2/B6 归档由拒→允（30/30/16/16）",
+      "拒保持（Rust 拒）：A55d 同路径读（E0503）、A55e 同路径写（E0506）、A18d/A18h 写根/借 &mut p5（E0506）、B1/B3/B4/B5 根访问",
+      "修：closure_capture_paths/_deep 记录 FnMut 写路径（跳过 Deref、Index 截断）；捕获窗口 cap_paths 接受映射到具名聚合的临时 &mut 条目；跳过 env 捕获 &mut 聚合临时引用的整根 &mut sa 事实（路径窗口 + 根规则 p1..p6 覆盖）",
+      "测试：borrow 178→**179**；`fmut_disjoint_capture_a55_b10r22`（3 允+2 拒）；`fmut_env_write_b10r9` +4 允；`b10_probe_archive_reject_side_batch7` 拒绝侧 27 + 允许侧 12；总测试 1918→1919；R-12 11/11（06FA7FE956B3A8E9）；clippy 0；evidence OK（129/1923/6/1917/1919）",
+      "矩阵 119 行：A55=FIXED B10-R22；FP 3→2（B6/B13）；FIXED 16→17；A58 更新（B2/B6 允）；**B10 22/40；非 B9；B9 clean 36/40；**用户暂停令（D379）：R22 后暂停，不开始 R23+**"
     ]
   },
   "rows": [
@@ -1362,10 +1369,11 @@
       "id": "A55",
       "category": "闭包捕获/路径",
       "pattern": "**R49/B10-R9 A15 残留保守**：FnMut 闭包存活期间移出/读**不相交** `sa.w` → 拒（env 复制整根 `sa` 的根借用；Rust 2021 不相交捕获允）；同路径外部读亦拒（Rust 拒，正确）",
-      "man_r32": "R49 保守拒（A55）；同路径读拒（正确）",
-      "rust": "不相交访问允；同路径读 E0502/E0503",
-      "status": "FP（A15 残留；保守；→B10+）",
-      "evidence": "probes b10r9 A15_6/A15_7"
+      "man_r32": "R49–R61 保守拒（A15_6/A15_7/B2/B6 等）→ **R62/B10-R22 收窄：不相交访问允**（闭包写 `sa.arr…` 时移出/读/写 `sa.w`；写 `sa.w` 时读 `sa.arr`）",
+      "rust": "Rust 2021 不相交捕获允；同路径拒（E0502/E0503/E0506）",
+      "status": "FIXED B10-R22（R62；A55 收窄；对齐 Rust 2021 不相交捕获；IR-83 同族）",
+      "evidence": "B10-R22 test `fmut_disjoint_capture_a55_b10r22`（3 允+2 拒）；`fmut_env_write_b10r9` +4 允；probes b10r22 A55a–e",
+      "note": "A55 修复：closure_capture_paths/_deep 记录 FnMut 写路径（跳过 Deref、Index 截断）；捕获窗口 cap_paths 接受映射到具名聚合的临时 &mut 条目；跳过 env 捕获 &mut 聚合临时引用的整根 &mut sa 事实（由路径窗口 + 根规则 p1..p6 覆盖）→ 不相交访问允；同路径/根访问仍拒"
     },
     {
       "id": "A56",
@@ -1390,10 +1398,10 @@
       "id": "A58",
       "category": "闭包捕获/间接嵌套",
       "pattern": "**R55/B10-R15 A17 嵌套边界 + A57 兄弟**：嵌套只读闭包存活期外部写捕获路径（E0506）/移出 `sa.w`（E0505）→ 拒；FnMut 捕获后外部 `&mut p5`/写 `sa.w`/读/写 `p5.a`/移 `sa.w`（B1–B6）→ 拒（保守/对齐）",
-      "man_r32": "R55 按 Rust 拒/保守",
+      "man_r32": "R55 按 Rust 拒/保守；**R62 更新：B2/B6 现允（不相交；Rust 允）；B1/B3/B4/B5 仍拒（根借用/读/写根，Rust E0506）**",
       "rust": "E0506/E0505 或允",
       "status": "CLOSED B10-R15（R55）",
-      "evidence": "B10-R15 test；probes b10r15 C2/C3/B1–B6"
+      "evidence": "B10-R15 test；probes b10r15 C2/C3/B1–B6；B10-R22 更新 B2/B6→允"
     }
   ]
 }

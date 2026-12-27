@@ -25,3 +25,5 @@
 - **A15 主形状（FnMut 写 env 字段）当前已允**（R7 探针 K1/K2/N4 首次观测；B9 后期/B10 轮次引入；**非 B10-R9 新修**）；矩阵 `A15` 由 FP 更正为 **CLOSED B10-R9**；新增 `A55` 记录残留保守 FP（FnMut 存活期访问不相交字段）。
 - 回归：`fmut_env_write_b10r9`（4 允+1 拒）；`borrow_soundness` 173→**174**；总测试 1908→**1909**；R-12 11/11（sha `F413AD210324015A`）；示例 19 正确；clippy 0；evidence OK（129/1913/6/1907/1909）。
 - 复跑：`Get-ChildItem docs\l9.5\p36-rust-diff-probes\b10r9\*.man | % { & target\debug\lanc.exe --check $_.FullName }`
+
+> **B10-R22 更新（A55 收窄；R62）**：`A15_6`（移出不相交 `sa.w`）、`A15_7`（读不相交 `sa.w`）现 **ALLOW**（Rust 2021 不相交捕获允；run=30）；`A15_5`（同路径读）仍拒（Rust E0503）。

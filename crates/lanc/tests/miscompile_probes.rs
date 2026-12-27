@@ -808,9 +808,10 @@ fn b10_late_closure_probes_batch6_across_opt_levels() {
 /// 批 3–6 只覆盖「允许形状的运行值」；本轮直接以 **B10 探针归档**（`docs/l9.5/p36-rust-diff-probes/b10r*/`）为输入，
 /// 验证**拒绝侧**在 CLI 层的诊断契约：`--check` 与 `--run` 均 exit 1、stderr 含 `error[E-BORROW-CONFLICT]`；
 /// 同时抽查**允许侧**归档回归（`--check` exit 0），确保归档与当前编译器一致（防止探针/实现漂移）。
-/// - 拒绝侧（30 例）：b10r14 A18d/A18h/A18g/A18i；b10r15 C2/C3/B1/B2/B4/B6；b10r12 A18a/A18c/A18e；
-///   b10r11 A17b/A17c；b10r8 R1/Q1/Q2/Q3/R3；b10r9 A15_5/A15_6/A15_7；b10r1 C4/C5/C6/C8/C9/C10/C11/C12。
-/// - 允许侧（8 例）：b10r11 A17a；b10r15 C1；b10r8 R2；b10r9 A15_1；b10r12 A18b；b10r3 A1；b10r4 K3；b10r1 C1。
+/// - 拒绝侧（27 例）：b10r14 A18d/A18h/A18g/A18i；b10r15 C2/C3/B1/B4；b10r12 A18a/A18c/A18e；
+///   b10r11 A17b/A17c；b10r8 R1/Q1/Q2/Q3/R3；b10r9 A15_5；b10r1 C4/C5/C6/C8/C9/C10/C11/C12。
+/// - 允许侧（12 例）：b10r11 A17a；b10r15 C1；b10r8 R2；b10r9 A15_1；b10r12 A18b；b10r3 A1；b10r4 K3；b10r1 C1；
+///   **R62/B10-R22（A55 收窄）新增**：b10r9 A15_6/A15_7、b10r15 B2/B6（不相交访问 → 允；Rust 2021 不相交捕获）。
 ///
 /// 目的：B10 修复的「拒」不仅库级 `check()` 断言，CLI 也给出稳定错误码/退出码；归档探针可复跑回归。
 /// 不新开 IR/P0 族；IR-83 保持 OPEN；B10 非 B9；不预判 v57。
@@ -826,9 +827,7 @@ fn b10_probe_archive_reject_side_batch7() {
         ("b10r15/C2_nested_indirect_write_outside.man", "C2"),
         ("b10r15/C3_nested_indirect_move_w.man", "C3"),
         ("b10r15/B1_fmut_arr_borrow_mut_p5.man", "B1"),
-        ("b10r15/B2_fmut_arr_write_sa_w_field.man", "B2"),
         ("b10r15/B4_fmut_arr_read_p5_while.man", "B4"),
-        ("b10r15/B6_fmut_arr_move_sa_w_then_use.man", "B6"),
         ("b10r12/A18a_readonly_write_p5_while.man", "A18a"),
         ("b10r12/A18c_readonly_write_captured_same.man", "A18c"),
         ("b10r12/A18e_write_p5_before_capture.man", "A18e"),
@@ -840,8 +839,6 @@ fn b10_probe_archive_reject_side_batch7() {
         ("b10r8/Q3_direct_capture_then_move_w.man", "Q3"),
         ("b10r8/R3_nested_fmut_write_arr_read_arr.man", "R3"),
         ("b10r9/A15_5_fmut_read_outside_while.man", "A15_5"),
-        ("b10r9/A15_6_fmut_arr_write_move_w.man", "A15_6"),
-        ("b10r9/A15_7_fmut_write_then_read_w.man", "A15_7"),
         ("b10r1/C4_seq_reject.man", "C4"),
         ("b10r1/C5_join_use_reject.man", "C5"),
         ("b10r1/C6_branch_then_use_reject.man", "C6"),
@@ -883,6 +880,11 @@ fn b10_probe_archive_reject_side_batch7() {
         ("b10r3/A1_move_field_w_r.man", "A1"),
         ("b10r4/K3_shared_read_captured.man", "K3"),
         ("b10r1/C1_if_else_each_once.man", "C1"),
+        // R62/B10-R22（A55 收窄）：不相交访问由拒→允（Rust 2021 不相交捕获允）
+        ("b10r9/A15_6_fmut_arr_write_move_w.man", "A15_6"),
+        ("b10r9/A15_7_fmut_write_then_read_w.man", "A15_7"),
+        ("b10r15/B2_fmut_arr_write_sa_w_field.man", "B2"),
+        ("b10r15/B6_fmut_arr_move_sa_w_then_use.man", "B6"),
     ];
     for (rel, tag) in allows {
         let path = root.join(rel);
