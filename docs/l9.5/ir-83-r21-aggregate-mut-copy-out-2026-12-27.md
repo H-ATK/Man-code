@@ -124,3 +124,10 @@
 - **R28 收口**：`f0c8a803`/回填 `5ffd80d2`/AGENTS fix `5a5e08cf`；门 929.2s/1890 PASS（QEMU 8/8；contract-all warn=1）；CI 清盘修复 `2f97fb82` → run `52055687562`（`41b8d0ff`）success 4/4；`f0c8a803` run `52051057658` 失败保留（Windows DAP 偶发 + linux-full 磁盘满/LLVM；attempt3 `No space left on device`；D306）；**R28 未 clean**（verify R28 待；P35h 2A c1318172 已入库）；**R29 未起**（12:35 观察无 WIP）；B9 28/40。
 - **P35h 2A**：`c1318172`——并入 R28 §6/D308；R28 保守部分通过；`vec_extend` 聚合切片收口；闭包边界一致；无新 FN；FP：闭包整根 env 目标+兄弟+arg-move 后读（Rust 2021 允）→R29+；`vec_extend(v1,v2)` 值传递保守；return-ref GAP；Vec-of-agg/复杂重初始化/闭包 env 其余。
 - **处置**：IR-83 OPEN v56、不新开/不关闭；R28 待 verify R28 后 clean；R29+ 覆盖 FP/GAP；v56 不变；不预判 v57。
+
+## P35i/R29 预报告（D311）：P35g FP `vec_get(vv,0).inner.r.a` 收口；无新 FN；R29 CI windows DAP 偶发未 clean；R30 未起
+
+- **R29 修复**：`9f29ef6b`（门 10=5 允+5 拒；b9r29-probe 16（6 变化）；R-12 11/11；borrow 159；R28 gate 10/R27 11/R26 20/R25 20/R24 12/R23 13/R22 10/R21 13/R20 19/R19 12 0 diff）；**P35g FP 修复验证**：`vec_get(vv,0).inner.r.a` 读/格式化/`+1`/共享标量引用/实参/return/if/两次读/tuple/`Vec<Wn>` 读 R28 1→R29 0（Rust 允）；绑定整体/字段、`take_wn(vec_get(...))`、`vec_get(...).inner.r.bump`、`&mut *vec_get(...)`、写标量、无使用、复制 `&mut`、format 整体保持拒；**无新残留 FN**。
+- **保守 FP→R30+**：`vec_get(vs,0).arr[0].inner.r.a`（字段后 Index）拒（Rust 允）；`vec_get(...).inner.r.bump`/`&mut *vec_get`/写标量拒（Rust 允；复制 &mut 保守）；闭包整根 env；`return t.0`/`return w` GAP；Vec-of-agg/HashMapGet/复杂重初始化。
+- **R29 CI**：run `52059086531`（`9f29ef6b`）failure，但**仅 windows-latest DAP 偶发**：`dap_pause_during_step_in_into_long_call_then_continue`（`dap.rs:15998`；106 passed; 1 failed）；linux-full **success**、ubuntu/arm success；同族偶发（R28 attempt1/R22 P-18/R13 attempt1）；**R29 未 clean**，需重跑 windows/新 run；新 run `52060732333`（`f1c06c70`）in progress。
+- **状态**：B9 28/40；R28 未 clean（verify R28 待）；R29 未 clean（CI 重跑/回填待；P35i 报告待）；R30 未起；IR-83 OPEN v56、不新开/不关闭；D310 命名无异议；不预判 v57。

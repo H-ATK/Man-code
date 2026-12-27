@@ -1,7 +1,7 @@
 # AGENTS.md — 开工须知（AI 规则唯一入口；2026-12-27 精简版）
 
 > 许可证：**MITNC-1.0（MIT + NO CLAUDE，SPDX `LicenseRef-MITNC-1.0`）**；source-available，非 OSI/FSF；排除 Anthropic。见 `LICENSE`。
-> **当前阶段（2026-12-27 10:2x；D293）**：**工作中；goal active/armed；B9 R1–R40**；**B9 28/40（R1–R28 收口；R21–R27 clean（R27 clean D307；verify R27 `da260a35`）；R28 收口 `f0c8a803`/回填 `5ffd80d2`；门 929.2s/1890；CI 清盘 `2f97fb82`→`41b8d0ff` run `52055687562` 4/4；borrow 158；P35h 2A `c1318172`；verify R28 待；R29 未起）**；**IR-83 [P0] OPEN（v56：83/OPEN 8；P0 4：IR-01/02/03/83；P2 4；closed 67；P0 45/41）——R25 收口 R21 4 FP+a/b/c+裸局部容器 API；R26 收口 P35e A–E 容器 API 字段/元素来源 + R21 ① 实参/聚合字段部分移动；R27 收口 `vec_get` 值聚合元素（E0507）+ Format/Print 字段读取（E0382）；仍 FP/GAP：return-ref 生命周期、未覆盖 Rvalue/VecExtend→R28+；不新开 IR、不关闭**；**Gate-L NOT_PASSED；Gate-E 被 L 阻塞；Gate-S 被 E 阻塞；1.0 未完成**；**GitHub H-ATK：11 非 fork 仓已转私有（仅 `dsh-usage`+fork `awesome-dsh-plugin` 公开；fork 用户决定保留公开 D303；D302）；Gitee 镜像：`CopperCoin/man-lang`（`Man语言`；私有；SHA-1；HEAD `33ee2db7`；仅 main）已建；`CopperCoin/dsh-usage`（**公开**；main `ebb28a0`+6 tags+**6 releases/11 assets**；HTTPS 200；临时 PAT 已撤销；D291/D296–D299）**；**状态文件已瘦身（D293）**。
+> **当前阶段（2026-12-27 10:2x；D293）**：**工作中；goal active/armed；B9 R1–R40**；**B9 28/40（R1–R28 收口；R21–R27 clean（R27 clean D307；verify R27 `da260a35`）；R28 收口 `f0c8a803`/回填 `5ffd80d2`（未 clean）；R29 修复 `9f29ef6b`（P35g FP 收口；CI 仅 windows DAP 偶发，未 clean）；borrow 159；P35i 预报告；R28/R29 verify 待；R30 未起）**；**IR-83 [P0] OPEN（v56：83/OPEN 8；P0 4：IR-01/02/03/83；P2 4；closed 67；P0 45/41）——R25 收口 R21 4 FP+a/b/c+裸局部容器 API；R26 收口 P35e A–E 容器 API 字段/元素来源 + R21 ① 实参/聚合字段部分移动；R27 收口 `vec_get` 值聚合元素（E0507）+ Format/Print 字段读取（E0382）；仍 FP/GAP：return-ref 生命周期、未覆盖 Rvalue/VecExtend→R28+；不新开 IR、不关闭**；**Gate-L NOT_PASSED；Gate-E 被 L 阻塞；Gate-S 被 E 阻塞；1.0 未完成**；**GitHub H-ATK：11 非 fork 仓已转私有（仅 `dsh-usage`+fork `awesome-dsh-plugin` 公开；fork 用户决定保留公开 D303；D302）；Gitee 镜像：`CopperCoin/man-lang`（`Man语言`；私有；SHA-1；HEAD `33ee2db7`；仅 main）已建；`CopperCoin/dsh-usage`（**公开**；main `ebb28a0`+6 tags+**6 releases/11 assets**；HTTPS 200；临时 PAT 已撤销；D291/D296–D299）**；**状态文件已瘦身（D293）**。
 > 历史/决策全文：`设计文档/19`、B9 台账、`docs/l9.5`、git；瘦身前副本：`C:\Users\20823\Desktop\Man大文件\token-slim-2026-12-27\`。本文件只留规则/当前阶段。
 
 ## 0. 先读什么
@@ -39,7 +39,7 @@
   4. **同族授权**：IR-83 同族残留/FP 直接登记进 IR-83/台账并带下一轮，不等 Lead 逐条决策；新 P0 族/新 IR 仍报 Lead。
   5. **并行**：门/CI 期间 docs/verify/independent 做只读/探针/文档；test-only/docs-only 复用已有构建；不重复重建。
 - **节奏**：D 记录每 2–3 轮或批次一条（≤10 行）；AGENTS/HANDOFF 每 5 轮/里程碑更新；manifest 仅当前字段（≤30KB）；Lead 事件驱动、约 15 分钟/消息看一次；Agent ≤12 行；docs 每 5–10 轮、减小批次。
-- **当前门况**：Gate-L **NOT_PASSED**（GL-11 未完成；GL-04a 部分/GL-04b–f 未做；GL-08 仅 G8-0/G8-3；GL-09/GL-10 未过；GL-05/06/07、GL-01、COMMON-01 未完成；spec_gaps 31/3）；Gate-E `BLOCKED_BY_GATE_L`；Gate-S `BLOCKED_BY_GATE_E`（GS-M1..M4 未开始）。B9 R1–R28 收口（R21–R27 clean；R28 待 verify/clean）；R29 未起；IR-83 OPEN；P35=R21–R30。
+- **当前门况**：Gate-L **NOT_PASSED**（GL-11 未完成；GL-04a 部分/GL-04b–f 未做；GL-08 仅 G8-0/G8-3；GL-09/GL-10 未过；GL-05/06/07、GL-01、COMMON-01 未完成；spec_gaps 31/3）；Gate-E `BLOCKED_BY_GATE_L`；Gate-S `BLOCKED_BY_GATE_E`（GS-M1..M4 未开始）。B9 R1–R28 收口（R21–R27 clean；R28 待 verify/clean）；R29 修复 9f29ef6b（CI windows DAP 偶发；未 clean）；R30 未起；IR-83 OPEN；P35=R21–R30。
 
 ## 4. 四条要求与红线（D73–D75/D90）
 1. **性能=可预测**：无 GC/异常/RTTI/隐藏分配；与 C/Rust 同量级；真实负载证据。
