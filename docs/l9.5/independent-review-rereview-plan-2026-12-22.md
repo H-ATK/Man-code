@@ -717,3 +717,5 @@
 - **状态**：v55 82/OPEN 7（P0 3；P2 4）；closed 67；P0 44/41；B9 20/40；B8 归档 29/40；B7 归档 29/40；不预判 v56；C+4 冻结/D178；C+5=A；D193–D280；教程 v0.3.2；verify task-100/101（R16–R19 已核；R20 待）；docs task-105；R20 HOLD；无发布/P0/L2；task-99 in_progress；**待 verify R20 → P34 终稿（10/10）**；R21–R40 待。
 ### P34 终稿（10/10）交付：B9 R11–R20 复核+verify 全 10/10；R20 未 clean；P34 收口由 Lead；R21–R40 待
 - `independent-review-p34-final-b9-r11-r20-2026-12-27.md` 交付；B9 20/40；v55 82/OPEN 7；closed 67；P0 44/41；R21 WIP 未碰；R21–R40 待；不预判 v56；C+4 冻结/D178；C+5=A；无发布/P0/L2；**P34 收口由 Lead；task-99**。
+### P35 启动（D281）：P34 已收口；P35=B9 R21–R30（task-106 已 claim）；R21 WIP 待收口后复核
+- P34 收口（B9 20/40）；P35=R21–R30；R21 WIP（`l-borrow/src/check.rs`；lock 07:57:25；未提交；不写结果）；R22–R40 待；v55 不变；不预判 v56；无发布/P0/L2；task-106 in_progress。

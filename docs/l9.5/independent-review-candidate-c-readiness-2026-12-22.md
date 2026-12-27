@@ -771,3 +771,5 @@
 ### P34 终稿（10/10）：B9 R11–R20 复核+verify 10/10；R20 未 clean；B9 20/40；R21 WIP；P34 收口由 Lead；v55
 - `independent-review-p34-final-b9-r11-r20-2026-12-27.md`：R11–R20 逐轮通过 + verify 10/10（354 checks）；无新 IR/FN；R17 过宽更正保持；R20 未 clean（Lead 记录；不代签）；R21 WIP 未碰。
 - v55 保持；B9 20/40；B8 归档 29/40；B7 29/40；不预判 v56；C+4 冻结/D178；C+5=A；D193–D280；教程 v0.3.2；verify task-100/101；docs task-105；R20 HOLD；无发布/P0/L2；task-99 待 Lead 收口 P34。
+### P35 启动（D281）：P34 收口；P35=B9 R21–R30（task-106）；R21 WIP 未碰；B9 20/40；v55
+- P34 收口（R11–R20 10/10；R20 clean 由 Lead 记；终稿 `c2c632e2`）；P35 claim；R21 WIP（check.rs；lock 07:57:25）；R22–R40 待；v55 保持；不预判 v56；无发布/P0/L2。
