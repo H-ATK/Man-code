@@ -133,3 +133,10 @@
 - **状态**：B9 28/40；R28 未 clean（verify R28 待）；R29 未 clean（CI 重跑/回填待；P35i 报告待）；R30 未起；IR-83 OPEN v56、不新开/不关闭；D310 命名无异议；不预判 v57。
 
 - **R29 CI 补充（D311）**：R29 代码已有绿 CI——`f1c06c70`（含 `9f29ef6b` R29 修复 + D310）run `52060732333` **success 4/4**；`1a26b2d8` run `52060903034` 仅 windows-latest 失败，为 **`boot_image_runs_the_man_kernel_in_long_mode`（`crates/lanc/tests/boot.rs:272`；9 passed/1 failed）QEMU 启动偶发**（非 DAP、非 R29 代码）；`9f29ef6b` run `52059086531` attempt2 windows in_progress；**R29 回填仍 ⏳、未 clean**；R30 未起；R28/R29 verify 待。
+
+## R29 收口（29/40）与 P35i 复核（D312）：回填 `7cad988a`；门 928.6s/1891；CI attempt2 52059086531 4/4；R29 未 clean；R30 待
+
+- **R29 收口**：`9f29ef6b`/回填 `7cad988a`/AGENTS fix `77754499`；门 928.6s/1891 PASS（QEMU 8/8）；CI attempt2 `52059086531` 4/4 + `f1c06c70` run `52060732333` 4/4；attempt1 windows DAP 偶发保留；borrow 159/159；R-12 11/11；R28 gate 10/R27 11/R26 20/R25 20/R24 12/R23 13/R22 10/R21 13/R20 19/R19 12 0 diff；R29 gate 10=5 允+5 拒；b9r29-probe 16（6 变化）；**R29 未 clean**（verify R29 待；P35i 报告待）；**R30 待**；B9 29/40。
+- **P35i 复核（代码层）**：P35g FP `vec_get(vv,0).inner.r.a` 读/格式化/+1/共享标量引用/实参/return/if/两次读/tuple/`Vec<Wn>` 读 R28 1→R29 0；绑定整体/字段、`take_wn(vec_get(...).inner)`、`take_w2(vec_get(...))`、`vec_get(...).inner.r.bump`、`&mut *vec_get`、写标量等保持拒；索引读保持允；无新残留 FN。
+- **保守 FP→R30+**：`vec_get(vs,0).arr[0].inner.r.a`（字段后 Index）；`vec_get(...).inner.r.bump`/`&mut *vec_get`/写标量（复制 &mut 保守）；闭包整根 env；return-ref GAP；Vec-of-agg/HashMapGet/复杂重初始化/闭包 env 其余。
+- **处置**：IR-83 保持 OPEN v56、不新开/不关闭；R29 待 verify clean；R28 待 verify clean；R30 待；不预判 v57。

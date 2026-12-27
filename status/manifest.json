@@ -1,6 +1,6 @@
 {
   "stage": "**工作中（D311；goal active/armed；B9 R1–R40）**；**B9 29/40（R1–R29 收口；R21–R27 clean；R28 收口 `f0c8a803`/回填 `5ffd80d2`；R29 收口 `9f29ef6b`/回填 `7cad988a`；门 928.6s/1891；CI attempt1 windows DAP 偶发→attempt2 `52059086531` 4/4；后续 `f1c06c70` run `52060732333` 4/4；borrow 159；P35h 2A/verify R28、P35i/verify R29 待；R30–R40 待）**；**IR-83 [P0] OPEN（v56：83/OPEN 8；P0 4：IR-01/02/03/83；P2 4；closed 67；P0 45/41）**；**Gate-L NOT_PASSED；Gate-E 被 L 阻塞；Gate-S 被 E 阻塞；1.0 未完成**；**GitHub H-ATK：11 非 fork 私有（含 Man-code；D302/D303）+ 2 公开（dsh-usage、fork awesome-dsh-plugin）；Gitee：`man-lang` 私有、`dsh-usage` 公开（6 releases/11 assets）；PAT 已撤销**；**状态文件已瘦身（D293）；新节奏见 process**；无发布/P0 不 waiver/L2。",
-  "updated_at": "2026-12-27T13:33:33+08:00",
+  "updated_at": "2026-12-27T13:45:00+08:00",
   "tests": 1891,
   "commit": "7cad988a",
   "release_status": "NO_RELEASED_VERSION；Gate-L NOT_PASSED；1.0 未完成；发布仅用户决定",
@@ -50,7 +50,7 @@
       "open": 4
     },
     "ir83": "OPEN [P0]：含 &mut 嵌套聚合复制/移动别名族；R21–R28 保守收口；R29 修 vec_get 值聚合只读链（P35g FP）；仍 FP/GAP：闭包整根 env/vec_get Index 读/return-ref 生命周期→R30+；不新开 IR、不关闭",
-    "note": "v56（D292/D293/D294/D296/D301/D304/D307/D308/D309/D311）：83 findings；CLOSED 66/CWL 1/FIXED 4/PARTIAL 4/OPEN 8；P0 4；closed 67；P0 45/41；B9 29/40（R21–R27 clean；R28/R29 收口；待 clean）；不预判 v57"
+    "note": "v56（D312）：83 findings；CLOSED 66/CWL 1/FIXED 4/PARTIAL 4/OPEN 8；P0 4；closed 67；P0 45/41；B9 29/40；R28/R29 未 clean；R30 待；不预判 v57"
   },
   "c4": {
     "status": "frozen / DEFERRED / not acceptable / not rebuilt",
@@ -71,9 +71,9 @@
     "status": "frozen"
   },
   "tasks": {
-    "mainline": "B9 R1–R40；R25–R27 clean（D301/D307）；R28 收口 f0c8a803（未 clean；P35h 2A c1318172；verify R28 待）；R29 收口 9f29ef6b（vec_get 只读链；门 928.6s/1891；CI attempt2 52059086531 4/4；回填 7cad988a；未 clean）；R30 WIP；R31–R40 待；P35i 预报告 1a26b2d8/verify R29 待",
-    "p35_independent": "task-106; P35=R21–R30；R21–R27 clean；P35i 预报告；P35i 报告待 R29 CI/回填；R28/R29 verify 待",
-    "p35_verify": "task-107; R21–R27 已核；R28/R29 待（R28 门/回填/CI 齐；R29 CI windows DAP 偶发待重跑）",
+    "mainline": "B9 R1–R40；R29 收口 29/40（回填 7cad988a；未 clean）；R30 待；verify R28/R29 待",
+    "p35_independent": "task-106; P35=R21–R30；R21–R27 clean；P35i 代码层通过；P35i 报告待；verify R28/R29 待；R30 待",
+    "p35_verify": "task-107; R21–R27 已核；R28/R29 待（R28 门 929.2s/1890/回填 5ffd80d2；R29 门 928.6s/1891/回填 7cad988a；CI 均绿）",
     "docs_task105": "completed（4338af84；R20/P34 批次；D288）",
     "docs_task108": "completed/accepted（3c170f08；3 文件 docs-only；R21–R26/P35a–P35f/verify R21–R26；D305）",
     "repair": "standby；GAP-35 OPEN/task-62 待窗口",
@@ -99,7 +99,7 @@
     "rounds_committed": 29,
     "rounds_total": 40,
     "current_round": 30,
-    "state": "B9 29/40（R1–R29 收口；R21–R27 clean（D301/D307）；R28 收口 f0c8a803/回填 5ffd80d2（P35h 2A c1318172；verify R28 待）；R29 收口 9f29ef6b/回填 7cad988a（vec_get 只读链 P35g FP 修复；门 928.6s/1891；CI attempt2 52059086531 4/4；后续 f1c06c70 run 52060732333 4/4；borrow 159）；R29 未 clean（P35i 预报告 1a26b2d8/verify R29 待）；R30 WIP；IR-83 OPEN v56；P35=R21–R30；R30–R40 待",
+    "state": "B9 29/40（R1–R29 收口；R21–R27 clean；R28/R29 未 clean；R29 9f29ef6b/回填 7cad988a；门 928.6s/1891；CI 52059086531 4/4；borrow 159；P35i 代码层通过；verify R28/R29 待；P35i 报告待；R30 待）",
     "p33": "10/10 archived",
     "p34": "10/10 closed；终稿 c2c632e2；verify R11–R20 10/10（354 checks）",
     "r24": "clean；7948b14d/回填 425bf856；门 871.4s/1886；CI 52039860571 4/4；borrow 154；P35d 7e682e8f；verify 3135f624 58/58；C+CFG 收口；verify 报告：容器 API FN/字段路径 FP/return→R25+",
@@ -128,10 +128,10 @@
         "R27"
       ],
       "pending": [
-        "R28 clean (P35h 2A c1318172/verify R28)",
-        "R29 clean (P35i 1a26b2d8/verify R29)"
+        "R28",
+        "R29"
       ],
-      "reviews": "P35a–P35h in origin (P35h 2A c1318172); P35i pre-report 1a26b2d8; verify R28/R29 pending",
+      "reviews": "P35a–P35h in origin; P35i report pending; verify R28/R29 pending",
       "verify": "R21–R27 verified; R28/R29 pending"
     },
     "r26": {
@@ -178,16 +178,15 @@
     },
     "r29": {
       "commit": "9f29ef6b",
-      "status": "closed (gate+CI attempt2+backfill); not clean; P35i pref-report 1a26b2d8/verify R29 pending",
-      "p35i_pre": "P35g FP vec_get(vv,0).inner.r.a fixed; no new FN; conservative FP -> R30+; b9r29-probe 16 (6 changes); borrow 159",
-      "r30": "not started",
-      "ci": "9f29ef6b run 52059086531 attempt1 failure (only windows Tests DAP timing flake; linux-full green after D308 disk fix; ubuntu/arm green) -> attempt2 rerun success 4/4; later f1c06c70 run 52060732333 success 4/4 (D311)",
-      "report": "docs/l9.5/b9-r29-vec-get-read-through-2026-12-27.md",
-      "gate": "attempt1 12:50:53-13:06:25 928.6s/1891/0/6/146+QEMU 8/8; TOTAL 34/0; PASSED; evidence OK; contract-all warn=2 (0 fail); orphan 0; open HEAD 9f29ef6b; no commits during gate",
+      "backfill": "7cad988a",
+      "agents_fix": "77754499",
+      "status": "closed 29/40; not clean (verify R29/P35i report pending)",
+      "gate": "928.6s/1891 PASS (QEMU 8/8)",
+      "ci": "attempt2 52059086531 4/4 + f1c06c70 run 52060732333 4/4; attempt1 windows DAP flake preserved",
       "borrow": 159,
       "tests": 1891,
-      "backfill": "7cad988a",
-      "note": "P35g FP vec_get(...).inner scalar read-through fixed; binding/whole/pass/mut-borrow still rejected; B7-R17 internal-temp source exemption"
+      "p35i": "code-layer pass; no new FN; conservative FP -> R30+",
+      "r30": "pending (no WIP observed at 13:34)"
     }
   },
   "goal": {
@@ -390,5 +389,6 @@
     "verification": "ManTerm/manterm/ManShell/mansh/mterm had 0 prior hits at D310"
   },
   "d310": "Naming (user approved): terminal=ManTerm (manterm; optional mterm; display Man 终端); shell=ManShell (mansh); CLI=generic term only, not product/executable; not implemented/gates blocked; no 1.0/BOMB change",
-  "d311": "P35i/R29 pre-report: 9f29ef6b P35g FP fixed, no new FN; CI 52059086531 only windows DAP flake (106 passed/1 failed), linux/ubuntu/arm success; R29 not clean; R28 not clean; R30 not started; IR-83 OPEN; v56"
+  "d311": "P35i/R29 pre-report: 9f29ef6b P35g FP fixed, no new FN; CI 52059086531 only windows DAP flake (106 passed/1 failed), linux/ubuntu/arm success; R29 not clean; R28 not clean; R30 not started; IR-83 OPEN; v56",
+  "d312": "B9-R29 收口 29/40（9f29ef6b/回填 7cad988a；门 928.6s/1891；CI 52059086531 4/4 + f1c06c70 52060732333 4/4；P35i 代码层通过、无新 FN）；R29/R28 未 clean（verify 待）；R30 待；IR-83 OPEN；v56"
 }
