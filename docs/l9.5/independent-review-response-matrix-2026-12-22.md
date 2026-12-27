@@ -1180,3 +1180,7 @@
 - **2C 更正**：循环/while 重初始化后使用：Rust E0499→Man 拒**对齐（非 FP；C12 原冻结更正）**；多 cap 闭包移出不相交：clean 探针 Man 允/Rust 允**对齐**（原 FP 系 `w2` 先移入 vv 的探针基数错误）；A16/D10 直接移出 `&mut` 字段=FP（`&mut *`/方法替代允）；A13/A14/A15/A17/A18/B6/B7/B13/B14 冻结不变。
 - **C23 独立复核**：distinct-pair loop Man 允/Rust E0499；same-pair+使用/循环 Man 拒/Rust E0499 对齐；nonloop same-pair g 未用 Man 允/Rust E0499（C23b）；g 使用后 Man 拒；逐次无重叠/g 每轮 drop→**无真实别名/运行时问题**；Lead D329 接受文档化不修；非 FN/P0。
 - **状态**：v56 83/OPEN 8（P0 4；P2 4；closed 67；P0 45/41）；B9 34/40；R34 未 clean（波次）；R35 WIP；R32 未 clean/P36a 阻塞（CI 账单）；R33 收口；R31 clean；不预判 v57；无发布/P0/L2；task-110 in_progress。
+### P36 矩阵 2D / R35 复核 / **FN-2 真实运行时别名（FnOnce 闭包重复调用/复制；IR-83 同族；D332；必修 R36/P36c；预存 R24–R35）**；R34 起 FN=0 更正为 FN=2 族；R36 波末门运行中；v56
+- **FN-2（新确认；真实运行时别名；IR-83 同族；不新开 IR/P0 族；必修）**：`let f=|| { vec_push(vv,sa.w); 0i64 }; f(); f()` 与 `let g=f; f(); g()`：Man `--check` 0、`--run` **`a0=33 a1=33 b1=99`**（vv[0]/vv[1] 共享同一 `&mut Pair`）；Rust E0382；单次调用正常；R24–R35 预存；根因=调用不消费闭包+`let g=f` 复制闭包/env+env 字段重复移出；修建议=闭包线性化（调用消费/赋值移动/已移或已消费拒）；FN=2 族（FN-1 已修 R34）；IR-83 OPEN；不写成已验证。
+- **R35 复核**：A29 修复独立确认（G1/G2 + 8 变体 R34=0→R35=1）；零回归；对齐/保守差异如 2D。
+- **状态**：v56 83/OPEN 8（P0 4；P2 4；closed 67；P0 45/41）；B9 35/40；R35 未 clean；**R36 波末初稿 `92fdbcb6`；门 16:01:20 在 R35 树运行**；FN-2 不在 R36 代码内→P36b 不 clean；CI 账单阻塞；R32 未 clean/P36a 阻塞；R33/R34/R35 收口；R31 clean；不预判 v57；无发布/P0/L2；task-110 in_progress。

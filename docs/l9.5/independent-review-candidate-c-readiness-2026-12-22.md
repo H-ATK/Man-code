@@ -829,3 +829,5 @@
 - FP-frozen 新增：循环内重初始化、多 cap 移出、直接 `&mut` 字段移出（`&mut *`/方法可替代）；R34 WIP 仅 borrow_soundness.rs；R32 未 clean/P36a 阻塞；v56 83/OPEN 8；不预判 v57。
 ### P36 矩阵 2C/R34：D325 FN 已修（16/16 独立复测；零回归；R34 起 FN=0 待 verify）；2C 更正（循环重初始化/多 cap=对齐非 FP）；C23/C23b Rust 保守差异接受；R34 未 clean；R35 WIP；v56
 - FN 修复独立确认 16/16；零回归；IR-83 OPEN；C23 无真实别名；R34 borrow 164/1896；R34 未 clean；R35 WIP；R32/P36a 阻塞；v56 83/OPEN 8；不预判 v57。
+### P36 矩阵 2D/R35/FN-2：**FN-2 真实运行时别名（FnOnce 重复调用/复制；IR-83 同族；必修 R36/P36c；预存 R24–R35）**；FN=2 族更正；R35 A29 修复独立确认；R36 波末门运行中；P36b 不 clean；v56
+- FN-2：`--run` 实测 a0=33 a1=33 b1=99（两 W2 共享 &mut Pair）；Rust E0382；R24–R35 预存；根因/修建议；IR-83 OPEN；必修；R36 波末门在 R35 树（未含修）→P36b 不 clean；R35 修复零回归；R32/P36a 阻塞；v56 83/OPEN 8；不预判 v57。

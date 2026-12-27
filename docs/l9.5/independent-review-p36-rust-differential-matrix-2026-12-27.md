@@ -2,7 +2,7 @@
 
 > 角色：独立评审 AI `independent-review`（P36 task-110；L2 只读；只写 `docs/l9.5/independent-review-*`）。触发：**D320（`825d0aff`）**：P36 加速波次（P36a=R31–R32；P36b=R33–R36；P36c/final=R37–R40）；**P36b 前先交 Rust 差分矩阵**（闭包/容器/部分移动/索引/解引用/分支循环/return-ref；列全 FP/FN/必修/接受）；FN/P0/未验证必修；低价值保守 FP 冻结文档化（不写成已验证）；残 FP/GAP→R41+/post-Gate-L；IR-83 OPEN、不自行关；新 P0 族/新 IR 报 Lead；不预判 v57；不发布/P0 不 waiver/L2。
 > **结论摘要（含 2C 更正与 R34 复核；2026-12-27 15:3x–16:2x）**：
-> - **FN（D325 1 族；已由 R34 修复；2C 复核确认）**：**闭包体内元素来源按值复制/移出未被拒**——`take_wn(sa.arr[0].inner)`/`take_w2(sa.arr[0])`/`O2(sa.arr[0])`/tuple/format/条件/本地数组/嵌套闭包/覆写后：**R24–R32 均允（预存；非 R31/R32 回归）→ R34 修（`closure_body` 不复用 `facts.is_empty()` 早退→R21 ① 生效）→ 我独立复测 16/16 例 R32=0→R34=1；闭包外/绑定/vec_push/`*r`/赋值保持拒；无回归**；IR-83 保持 OPEN（同族；不新开 IR）。**R34 起已确认 FN=0（待 P36b 波次 verify）**；**C23 FN-DIFF**（循环内字段重借用；Rust E0499 保守/Man 允/运行时安全/非 P0）经 **Lead D329 判定接受并文档化、不修**；我独立复核未发现真实别名/运行时问题（见 §9.2/§9.8）。
+> - **FN（D325 1 族；已由 R34 修复；2C 复核确认）**：**闭包体内元素来源按值复制/移出未被拒**——`take_wn(sa.arr[0].inner)`/`take_w2(sa.arr[0])`/`O2(sa.arr[0])`/tuple/format/条件/本地数组/嵌套闭包/覆写后：**R24–R32 均允（预存；非 R31/R32 回归）→ R34 修（`closure_body` 不复用 `facts.is_empty()` 早退→R21 ① 生效）→ 我独立复测 16/16 例 R32=0→R34=1；闭包外/绑定/vec_push/`*r`/赋值保持拒；无回归**；IR-83 保持 OPEN（同族；不新开 IR）。**R34 起已确认 FN=0（待 P36b 波次 verify）**；**FN-2（16:03 新确认；D332；IR-83 同族；真实运行时别名；R35–；预存 R24–R35；必修 R36/P36c；见 §10）**；**C23 FN-DIFF**（循环内字段重借用；Rust E0499 保守/Man 允/运行时安全/非 P0）经 **Lead D329 判定接受并文档化、不修**；我独立复核未发现真实别名/运行时问题（见 §9.2/§9.8）。
 > - **2C 更正（对我 2B 两处 FP 判断的纠正）**：**(a) 循环/while 重初始化**：Rust 实测 **E0499**（非“允”）→ Man 拒**与 Rust 对齐**，**不是 FP**；原 2B §9.2 “FP”与 D327 的 C12 冻结应更正（见 §9.8）。**(b) 多 cap 闭包移出不相交字段**：clean 探针下 Man 允/Rust 允（**对齐**）；原 2B §9.3 的“FP”系探针基数中 `w2` 已先被 `vec_push(vv,w2)` 移走（误拒非 FP）；同根两 cap/移被捕获/移数组元素均 Man 拒/Rust E0505-E0508 对齐（见 §9.8）。
 > - **必修/未验证（P36b/P36c 必做，不写成已验证）**：**HashMapInsert/HashMapGetOrInsert 字段来源**（R26 报告称跟踪；P35f/verify/本矩阵均未独立构造）；**HashMapGet** 路径；**VecExtend/VecGet 残余路径**（部分已核：嵌套 `Vec<Vec<W2>>`/`Vec<Vec<i64>>` vec_get 拒、push/move 跟踪、vec_extend Vec-of-agg 拒；`HashMapGet` 仍未构造）；**部分 Rvalue 变体**（Format/VecGet/VecSet 等剩余）；**复杂/循环内重初始化组合**；闭包 env 细分剩余（间接/函数调用读 env、多 cap 嵌套）；**&mut 引用字段移出到局部**（`let g: &mut Pair = sa.w.r`：Rust 允/Man 拒；既有规则；归 FP 但需评估是否冻结）。
 > - **低价值保守 FP（建议冻结文档化→R41+/post-Gate-L；待 Lead 决定）**：闭包捕获后**共享读**同被捕获路径（R32）；嵌套闭包/FnMut 写 env；`vec_extend(v1,v2)` 值传递；`vec_extend` Vec 元素（Vec<i64>）；`vec_get` 可变 bump/`&mut *vec_get`；`vec_get` 写=E-NOT-A-PLACE 结构规则；移出 `&mut` 引用字段；闭包经函数/间接读 env；根 `&mut` 写；复杂/循环重初始化保守组合。**不写成已验证**。
@@ -117,7 +117,7 @@
 
 ## 7. 汇总：FN / 必修 / 未验证 / 冻结候选 / GAP
 
-- **FN（已确认→已修；2C 复核）**：**1 族 = 闭包体内元素来源（预存 ≥R24–R32；IR-83 同族；D325 确认；R34 修复）**：见 §9.1/§9.8（R34 后 16/16 例拒；无回归；**R34 起已确认 FN=0**，待 P36b verify）。**C23 FN-DIFF**（Man 允/Rust E0499；运行时安全；非 P0）**Lead D329 接受文档化、不修**；C23b（非循环同对 g 未使用）同类；**未发现真实别名/运行时问题**（§9.8）。**其余 FN 已修**：P35e A–E（R26）；R22 A/B（R23）；R23 C（R24）；R21 裸局部/元素（R22/R23）。P36a R31/R32 新增 FP 修复未引入 FN（28+17 例 + Rust 对照）。
+- **FN（已确认→已修；2C 复核）**：**1 族 = 闭包体内元素来源（预存 ≥R24–R32；IR-83 同族；D325 确认；R34 修复）**：见 §9.1/§9.8（R34 后 16/16 例拒；无回归；**R34 起已确认 FN=0**；**R35 后新确认 FN-2（真实运行时别名；IR-83 同族；必修；见 §10）**→ 现 FN=2 族（FN-1 已修 R34；FN-2 open））。**C23 FN-DIFF**（Man 允/Rust E0499；运行时安全；非 P0）**Lead D329 接受文档化、不修**；C23b（非循环同对 g 未使用）同类；**未发现真实别名/运行时问题**（§9.8）。**其余 FN 已修**：P35e A–E（R26）；R22 A/B（R23）；R23 C（R24）；R21 裸局部/元素（R22/R23）。P36a R31/R32 新增 FP 修复未引入 FN（28+17 例 + Rust 对照）。
 - **必修（P36b/P36c；不写成已验证）**：
   1. ~~`HashMapInsert`/`HashMapGetOrInsert` 字段来源~~ → **N/A（R33 H33 独立复核：HashMap 第一刀仅 `HashMap<i64,i64>`；`HashMap<i64,W2>`/`<i64,Wn>` → E-UNSUPPORTED；非 FN、非已验证；未来 HashMap 聚合值支持另立 GAP；R26 防御性代码保留）**；
   2. ~~`HashMapGet` 路径~~ → **N/A（同上）**；
@@ -200,7 +200,7 @@
 
 ### 9.7 结论/下一步（2C 更新）
 
-- **FN**：D325 FN 1 族已由 **R34 `5319ccc9` 修复**；我独立复测 **16/16 例 R32=0→R34=1**；R21–R32 gate/旧探针/闭包 FP 允许例 **0 diff**；**R34 起已确认 FN=0**（待 P36b 波次 verify）；IR-83 保持 OPEN（同族；不新关/不新开）。
+- **FN**：D325 FN 1 族已由 **R34 `5319ccc9` 修复**；我独立复测 **16/16 例 R32=0→R34=1**；R21–R32 gate/旧探针/闭包 FP 允许例 **0 diff**；**R34 起已确认 FN=0**（待 P36b 波次 verify）；**FN-2（R35–；D332；必修；见 §10）**；IR-83 保持 OPEN（同族；不新关/不新开）。
 - **FN-DIFF（非 FN/P0）**：**C23/C23b**（Rust E0499 保守/Man 允/运行时安全）→ **Lead D329 接受并文档化、不修**；我独立复核未发现真实别名（§9.8）。
 - **FP-frozen（2C 更正后）**：A13 捕获后共享读被捕获路径；A14 嵌套闭包；A15 FnMut 写 env；A16/D10 直接移出 `&mut` 字段（有 `&mut *`/方法替代）；A17 间接读 env（窄化）；A18 根 `&mut` 写；B6 `vec_extend(v1,v2)`；B7 `vec_extend` Vec<i64> 元素；B13 `vec_get` 可变/`&mut *vec_get`；B14 `vec_get` 写（E-NOT-A-PLACE 结构规则）；C12 **更正：循环/while 重初始化=对齐（非 FP）**；多 cap 移出 **更正：对齐（非 FP）**；剩余复杂重初始化未穷尽（不写成已验证）。
 - **R34/R35 状态**：R34 `5319ccc9` 收口 34/40（门/CI 波次 R36）；R35 WIP（`check.rs` 已改，15:48 观察）；R34 未 clean；R35 未 clean；P36b 波次复核待 R36 收口 + 门/CI（CI 仍账单阻塞 D321）；R32/P36a 仍待 CI；不伪造 clean/不自行关 IR。
@@ -214,3 +214,27 @@
 - **C23 独立复核（§9.2）**：`ir-p36b-c23d/e`：Man R34：`c23_distinct_loop` **允**（=M10/C23）；`c23_same_loop` 拒（同对+循环）；`c23_distinct_nonloop` 允；`c23_same_nonloop`（g 未使用）允；`c23_distinct_loop_g_used` 允（不同对+g 用，无别名）；`c23_same_loop_g_used`/`same_nonloop_used` 拒。Rust：`distinct_loop` **E0499**；`same_loop` E0499；`distinct_nonloop` **允**；`same_nonloop_unused` E0499；`same_nonloop_used` E0499；`distinct_loop_g_used` E0499；`same_loop_g_used` E0499。**结论**：Man 仅放行无重叠实际使用的 C23C23b（fresh 不同对；g 每轮 drop；或 g 不再使用）；同对且 g 后续使用被 Man 拒（与 Rust 一致）；**未发现真实别名/运行时问题**；C23/C23b 为 Rust 保守差异；**Lead D329 接受并文档化、不修**；不写成已验证（不宣称 Rust 等价）。
 - **另**：`E_mutref_field_direct`（Man 拒/Rust 允）为 A16/D10 既定 FP（`&mut *`/方法替代允）；`mc_w2_inner_move_saw`/`mc_sb_move_saw`（clean 多 cap）Man 允/Rust 允；`mc_sa_two_caps_move_w`/`mc_w2_move_saw_arr1`/`mc_w2_move_w2` Man 拒/Rust E0505 对齐。
 - **状态**：R34 未 clean（波次）；R35 WIP；R32 未 clean/P36a 阻塞；R33 收口；R31 clean；CI 仍账单阻塞；IR-83 OPEN；v56 不变；不预判 v57。
+
+## 10. 2D：R35 修复复核 + **FN-2（FnOnce 闭包重复调用/复制；真实运行时别名；D332；必修）**
+
+### 10.1 R35 修复独立复核（`d07cb22b`；D325 同族 A29；G1/G2）
+
+- **构建**：`ir-p34-r35-target`（worktree `d07cb22b`；exit 0）；R34 构建对照；Rust 1.100.1。
+- **G1/G2 修复确认**：R34→R35 仅 `G1_closure_move_wn_then_use` 与 `G2_closure_move_w_then_use` 0→1（R35 探针 13；其余 11 不变）；我自建 8 个变体 **R34=0→R35=1**：`let h: Wn = sa.w.inner`（bind）、`(sa.w.inner,1i64)`（tuple）、`take_o2(O2(sa.w))`、闭包未调用但外层再用、`sa.arr[1]=sa.w`（祖先）、`let g: Wn = sa.w.inner`、`take_w2(w2)`（他根）、分支内调用后外层用。
+- **零回归**：R34→R35：R32/R31 gate、R24–R33 gate 集合、P35a–P35j 全部探针、`ir-p36a-*`、`ir-p36b-*`（mustverify/closure-fn*/c23*/mc*）**全 0 diff**；闭包允例保持允（只读/共享借用后外层用、`sa.w` 兄弟/`arr` 不相交）。
+- **对齐**：闭包内同体重复移动（`vec_push(vv,sa.w); o2.w=sa.w`；`let a=sa.w.inner; let b=sa.w.inner`；`take_wn(...)+take_wn(...)`；`take_w2(sa.w)+take_w2(sa.w)`）→ Man 拒/Rust E0382；只读闭包两次调用、共享借用闭包两次调用、单次 move 调用、`let g=f; g()`（仅调 g）→ Man 允/Rust 允（对齐）；`let g=f; f()` → Man 允/Rust E0382（FN-2 族；运行时安全）。
+- **H7/H8 复核（FN-DIFF；同 C23 类）**：`let f=|| take_wn(sa.w.inner); f(); sa.w=W2(fresh)`（H7）/`sa.w.inner=Wn(fresh)`（H8）→ Man 允/Rust E0499；闭包 FnOnce 调用后 env 已消耗、重初始化 fresh 对无重叠→**未见真实别名**；归 A32 FN-DIFF（D329/D330 先例接受文档化、不修；不写成已验证）。
+- **结论**：A29 修复独立确认；无回归；verify R35 报告已现（待核）；R35 未 clean（P36b 波次）。
+
+### 10.2 【FN-2 新确认】FnOnce 闭包重复调用/闭包复制 → 真实运行时别名（IR-83 同族；预存 R24–R35；D332；必修 R36/P36c）
+
+- **Man 侧（R35 构建 `d07cb22b`；`%TEMP%\ir-p36b-r35rt`；`lanc --run`）**：
+  - `rt_dc_push`：`let f = || -> i64 { vec_push(vv, sa.w); return 0i64 }; f(); f();` → **`--check` 0、`--run` exit 0**；输出 **`a0=33 a1=33 b1=99`**：`vv[0]`、`vv[1]` 是两份 `W2`（同一 `&mut Pair p16`）；`vv[0].inner.r.a=99` 后 `vv[1].inner.r.a` 变 99 → **两个独占别名同时可达**；Rust 等价 **E0382**（`use of moved value: f`）。
+  - `rt_dc_copy`：`let g=f; f(); g();` → 同样 `a0=33 a1=33 b1=99`；Rust **E0382**。
+  - 单次调用 `rt_single_push`：`a0=33 b0=99`（正常；Rust 允）；`f=|| take_w2(sa.w); f(); f()` 允（Rust E0382；无持久别名）；`let g=f; f()`/`f(); let g=f; g()` 允（Rust E0382；运行时安全）；`let g=f; g()` 允/Rust 允（对齐）；只读/共享借用闭包两次调用允/Rust Fn 允（对齐）；两个闭包移同字段拒/Rust E0382（对齐）；闭包内同体重复移动拒/Rust E0382（对齐）。
+  - **历史**：`rt_dc_push`/`dc_push_runtime` 在 **R24/R25/R26/R27/R28/R29/R30/R31/R32/R34/R35 构建均 0（预存；非 R35 回归）**。
+- **根因**：闭包调用不消费闭包、闭包变量可复制（`let g=f` 复制闭包/env）；闭包体按值移动 env 字段（R35 只把该移动回写外层 moved 状态），重复调用/复制→同一含 `&mut` 字段被重复移出→两份 `&mut` 别名（可同时放入容器/字段并分别访问/写）。R35 报告称“闭包为 FnOnce、调用后 env 已移出”，但检查器未强制 FnOnce 线性。
+- **性质/定级**：**真实运行时别名/unsoundness**（非 Rust 保守差异、非 FP）；属 **IR-83** 同族 aliasing（Lead D332：不新开 IR/P0 族；IR-83 OPEN；P0 不 waiver）；**必修 R36 或 P36c**；修好+CI 前不 clean。
+- **修复建议（供 R36/P36c）**：闭包值线性化——①调用闭包后标记该闭包已消费，再调用拒；②`let g=f` 等闭包赋值按移动处理并标记 f 已移（闭包不可 Copy），再使用 f/调 f 拒；③`f()` 后再 `let g=f`/`g()` 拒；④回归：单次 move 闭包允、只读/共享闭包多次调用允、`let g=f; g()` 允（Rust move 允）、两闭包移同字段拒、闭包内同体重复移动拒；复测 `rt_dc_push`/`rt_dc_copy` 应拒（不再输出 a1=33/b1=99）。
+- **矩阵计数更新**：FN-1（A26）FIXED R34；**FN-2 新增（open；R35–；IR-83 同族；必修）**；D325 族 A29 FIXED R35；FN-DIFF C23/C23b/A32（H7/H8）接受；FP 冻结不变；**D332：R34 起 FN=0 更正为 FN=2 族（R34 后新确认 FN-2）**；不写成已验证；IR-83 OPEN。
+- **R36 状态**：R36 报告（`92fdbcb6`）波末初稿；全量门 16:01:20 启动（R35 树 `d07cb22b`；本 FN-2 不在 R36 代码内，16:03 发现）；CI 仍 D321 账单阻塞；P36b 不 clean（门/CI/verify/FN-2 必修未清）；P36a 待 R32 CI；verify R35/R36 待；R37–R40 待。

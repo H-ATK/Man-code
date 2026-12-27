@@ -773,3 +773,5 @@
 - 新确认 FN（IR-83 同族；预存 R24–R32；必修）→ R34–R36 修；R34 WIP 仅 borrow_soundness.rs；P36b 复核待 R36；P36a 待 R32 CI/verify；不伪造/不关 IR；v56 不变；不预判 v57；无发布/P0/L2；task-110 in_progress。
 ### P36 矩阵 2C/R34：FN 已修（16/16）；P36b=R33–R36（R34 收口、R35 WIP、R36 波次门/CI）；P36a 待 R32 CI；v56
 - D325 FN R34 修（独立 16/16）；2C 更正；C23/C23b 接受；R34 未 clean；R35 WIP；P36b 复核待 R36+门/CI；P36a 待 R32 CI；v56 不变；不预判 v57；无发布/P0/L2；task-110 in_progress。
+### P36 矩阵 2D/R35/FN-2：FN-2 真实运行时别名（IR-83 同族；必修 R36/P36c）；R36 波末门运行中；P36b/P36a 待；v56
+- FN-2 必修（FnOnce 重复调用/复制；IR-83 同族；不新开 IR/P0 族）；R35 A29 修复独立确认；R36 波末门在 R35 树（未含修）；P36b 不 clean；P36a 待 R32 CI；v56 不变；不预判 v57；无发布/P0/L2；task-110 in_progress。
