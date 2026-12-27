@@ -1,8 +1,8 @@
 {
-  "stage": "**工作中（D334；goal active/armed；B9 R1–R40；P36a=R31–R32；P36b=R33–R36；P36c=R37–R40）**；**B9 36/40（R21–R30 clean；R31 clean（D322；verify `50571964`）；R32 收口（CI 阻塞未 clean）；R33 矩阵；R34 A26；R35 A29；R36 波末门 758s PASS/CI 阻塞/FN-2 登记（不 clean）；borrow 165；P36b 不 clean；R37 FN-2 必修；最后 4 轮）**；**IR-83 [P0] OPEN（v56：83/OPEN 8；P0 4：IR-01/02/03/83；P2 4；closed 67；P0 45/41）**；**D332 FN-2（OPEN；必修 R37）**；**Gate-L NOT_PASSED；Gate-E 被 L 阻塞；Gate-S 被 E 阻塞；1.0 未完成**；**CI 仍受 D321 账单阻塞**；无发布/P0 不 waiver/L2。",
+  "stage": "**工作中（D334；goal active/armed；B9 R1–R40；P36a=R31–R32；P36b=R33–R36；P36c=R37–R40）**；**B9 36/40（R21–R30 clean；R31 clean（D322；verify `50571964`）；R32 收口（CI 阻塞未 clean）；R33 矩阵；R34 A26；R35 A29；R36 收口 `7c731280`（波末门 758s PASS/CI 阻塞/FN-2 登记；不 clean）；borrow 165；P36b 不 clean；R37 FN-2 必修；最后 4 轮）**；**IR-83 [P0] OPEN（v56：83/OPEN 8；P0 4：IR-01/02/03/83；P2 4；closed 67；P0 45/41）**；**D332 FN-2（OPEN；必修 R37）**；**Gate-L NOT_PASSED；Gate-E 被 L 阻塞；Gate-S 被 E 阻塞；1.0 未完成**；**CI 仍受 D321 账单阻塞**；无发布/P0 不 waiver/L2。",
   "updated_at": "2026-12-27T16:15:02+08:00",
   "tests": 1897,
-  "commit": "TBD",
+  "commit": "7c731280",
   "release_status": "NO_RELEASED_VERSION；Gate-L NOT_PASSED；1.0 未完成；发布仅用户决定",
   "release_policy": {
     "decision": "D121–D125",
@@ -71,7 +71,7 @@
     "status": "frozen"
   },
   "tasks": {
-    "mainline": "B9 R1–R40（P36a R31–R32；P36b R33–R36；P36c R37–R40）；R31 clean；R32–R36 收口未 clean；R36 波末门 758s PASS/CI 阻塞/FN-2；R37 FN-2 必修；CI 待用户（D321）",
+    "mainline": "B9 R1–R40（P36a R31–R32；P36b R33–R36；P36c R37–R40）；R31 clean；R32–R36 收口未 clean；R36 收口 7c731280（波末门 758s PASS/CI 阻塞/FN-2）；R37 FN-2 必修；CI 待用户（D321）",
     "p35_independent": "task-106 COMPLETE: P35 final e5dcab73 accepted; P36 task-110 active (R31–R40; R31 WIP)",
     "p35_verify": "task-107: verify R21–R30 10/10 complete; P36 task-111 active (R31–R40; R31 WIP)",
     "docs_task105": "completed（4338af84；R20/P34 批次；D288）",
@@ -103,7 +103,7 @@
     "rounds_committed": 36,
     "rounds_total": 40,
     "current_round": 37,
-    "state": "B9 36/40（R31 clean；R32–R36 收口未 clean；R36 波末门 758s PASS/CI 阻塞/FN-2；P36b 不 clean；R37 FN-2 必修；borrow 165；测试 1897；IR-83 OPEN）",
+    "state": "B9 36/40（R31 clean；R32–R36 收口未 clean；R36 收口 7c731280（波末门 758s PASS/CI 阻塞/FN-2）；P36b 不 clean；R37 FN-2 必修；borrow 165；测试 1897；IR-83 OPEN）",
     "p33": "10/10 archived",
     "p34": "10/10 closed；终稿 c2c632e2；verify R11–R20 10/10（354 checks）",
     "p35": "P35=B9 R21–R30 完成/clean 10/10（终稿 e5dcab73 验收 D317；verify 10/10）",
@@ -142,13 +142,13 @@
       "matrix": "FN=2 families: D325 closure-body element source (fixed R34), FnOnce closure (open)"
     },
     "r36": {
-      "commit": "TBD",
+      "commit": "7c731280",
       "report": "b9-r36-p36b-wave-close-2026-12-27.md",
       "matrix": "p36-rust-diff-matrix (99 rows)",
       "gate": "758s PASS (16:01:20-16:13:58); evidence OK 129/1901/6/1895; R35 tree",
       "ci": "run 52078613675 failure (0 steps; billing); D321",
       "status": "P36b wave-end; NOT clean; FN-2 must-fix R37",
-      "backfill": "TBD"
+      "backfill": "7c731280"
     },
     "r37": "pending; P36c first round; FN-2 must-fix; P36c=R37-R40"
   },
