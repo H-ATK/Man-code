@@ -3,6 +3,7 @@
 > 当前值只认 `status/manifest.json` + 本文件；历史在 19/台账/`docs/l9.5`/git。瘦身前副本：`C:\Users\20823\Desktop\Man大文件\token-slim-2026-12-27\`。
 
 ## 当前状态
+- **D326/D327（用户编辑器决定 + 矩阵 2B）**：编辑器首期只做**嵌入式/驱动/库**（+项目中心），**ISO/应用暂缓**（设计保留、不删除、不标可选）；**语言 Gate-L 全量不变；现在不写编辑器**；函数定位条草案 `docs/l9.5/editor-scope-and-function-locator-bar-2026-12-27.md`（未实现/未冻结；3 点待确认）。矩阵 2B `434974e9`：FN §9.1（闭包体元素来源）必修 R34–R36；C12 等 FP 冻结；R34 WIP 已改 check.rs；修好+CI 前不 clean；IR-83 OPEN。
 - **⚠️ D325 新确认 FN（IR-83 同族；必修；非新 P0 族/新 IR）**：闭包体内“元素来源”按值复制/移出未被拒（Man 允/Rust E0507/E0508；`|| take_w2(sa.arr[0])`、`|| take_wn(sa.arr[0].inner)` 等）；至少 R24–R32 预存（R32 实测），**非 R31/R32 回归**；闭包外已正确拒；**矩阵 FN 更正为 1 族**；**必须 R34–R36 内修**（R34 当前仅 borrow_soundness 测试；需 check.rs）；修好+CI 前不 clean/P36b 不收口；IR-83 OPEN；不新开/不关闭；冻结 FP 不含 FN；P0 不 waiver。
 - **用户“继续”（D324）**：未选 CI A/B/C；CI 账单仍阻塞（`1f14a9ef` run `52075560023` 仍 failure；最后成功 R31）；按 **P36b R33–R36 离线推进**（R34 WIP；门/CI/verify 待 CI 恢复）；**R32 未 clean/P36a 待 CI**；R33 未 clean；不跳 CI/不 waiver/不伪造；CI 方案仍可随时选 A/B/C（B 需明确授权）。
 - **D323**：矩阵 2A `6f867300`（H33：HashMap 第一刀仅 `i64,i64`；聚合值 E-UNSUPPORTED→B18/B19 N/A，非 FN/非已验证）；**R33 收口 33/40（无代码；未 clean；P36b 波次门/CI 待 R36）**；**R34 WIP**；R32 未 clean（CI 账单）；P36a 阻塞；verify R32 报告已现待核；CI 方案 A/B/C 仍待用户决定。

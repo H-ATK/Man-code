@@ -61,7 +61,7 @@
 ## 6. 仓库/平台边界
 - UI 三仓：应用+编辑器 UI=`Man应用ui库`（Gate-E）；系统 UI=`pure系统ui库`（Gate-S 后）；嵌入式 UI=`embedded系统ui库`（post-Gate-E）；不混用/不复制。
 - 四驱动库：core/common/iso/embedded（post-Gate-E；BSP 不进库；不按驱动改语言）。
-- 编辑器：Gate-E；五模式；E0 起全 Man；无 Android/JNI/NDK/`.so`/`cdylib`。
+- 编辑器：Gate-E；**首期只做嵌入式/驱动/库三界面 + 项目中心（D326）；ISO/应用暂缓（设计保留、不删除、不标可选）；语言 Gate-L 全量不变；现在不写编辑器**；E0 起全 Man；无 Android/JNI/NDK/`.so`/`cdylib`。
 - Pure：Gate-S；PC/桌面；`.pck`/`.gm` 非库；安全/可追踪硬 NFR，不夸大绝对安全；白帽可选组件。
 - 库/驱动/UI 发布：D98 `.manpkg`/D99 整包验证；当前无 `.manpkg`/验证器/registry。
 - 兼容：D93 隔离/可选/非 TCB/可卸载；D94 AOT/胖包；不新增语法/设备特判。

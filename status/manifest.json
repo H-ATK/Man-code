@@ -1,6 +1,6 @@
 {
   "stage": "**工作中（D322；goal active/armed；B9 R1–R40；P36 三波：P36a=R31–R32；P36b=R33–R36；P36c=R37–R40）**；**B9 33/40（R1–R33 收口；R21–R30 clean；R31 clean（D322；verify `50571964`）；R32 收口 `e22917c6`/回填 `16d47e11`（**CI 账单阻塞 D321 未 clean**）；R33 收口 `bf79a639`（P36 差分矩阵+H33 HashMap N/A；无代码）；borrow 162；P36a 阻塞（R32 CI）；P36b=R33–R36（波次门/CI 待 R36）；R34 WIP）**；**IR-83 [P0] OPEN（v56：83/OPEN 8；P0 4：IR-01/02/03/83；P2 4；closed 67；P0 45/41）**；**Gate-L NOT_PASSED；Gate-E 被 L 阻塞；Gate-S 被 E 阻塞；1.0 未完成**；**GitHub H-ATK：11 非 fork 私有（含 Man-code；D302/D303）+ 2 公开；Gitee：`man-lang` 私有、`dsh-usage` 公开（6 releases/11 assets）；PAT 已撤销**；**状态文件已瘦身（D293）；新节奏见 process**；无发布/P0 不 waiver/L2。",
-  "updated_at": "2026-12-27T15:50:00+08:00",
+  "updated_at": "2026-12-27T16:00:00+08:00",
   "tests": 1894,
   "commit": "bf79a639",
   "release_status": "NO_RELEASED_VERSION；Gate-L NOT_PASSED；1.0 未完成；发布仅用户决定",
@@ -174,7 +174,7 @@
       "tests": 1894
     },
     "r24_r29": "R24–R29 已收口（详见 B9 台账/P-276–P281/R24–R29 报告）：R24 元素目标←字段来源+路径敏感；R25 字段/元组部分移动+容器 API 裸局部移动；R26 实参/聚合字段部分移动+容器字段/元素/解引用来源；R27 vec_get 聚合元素+格式字段读取；R28 vec_extend 聚合切片+闭包边界；R29 vec_get 值聚合只读链",
-    "r34": "WIP (not closed); P36b R33–R36 offline; CI billing-blocked; wave gate/CI at R36",
+    "r34": "WIP: check.rs + borrow_soundness modified (D325 FN fix in progress); not closed; independent retest pending; CI billing; P36b",
     "fn_d325": {
       "kind": "IR-83 same-family FN; no new P0 family/new IR",
       "issue": "closure body element-source by-value copy/move not rejected (Man allow; Rust E0507/E0508)",
@@ -391,15 +391,6 @@
     "verification": "ManTerm/manterm/ManShell/mansh/mterm had 0 prior hits at D310"
   },
   "d310": "Naming (user approved): terminal=ManTerm (manterm; optional mterm; display Man 终端); shell=ManShell (mansh); CLI=generic term only, not product/executable; not implemented/gates blocked; no 1.0/BOMB change",
-  "d311": "P35i/R29 pre-report: 9f29ef6b P35g FP fixed, no new FN; CI 52059086531 only windows DAP flake (106 passed/1 failed), linux/ubuntu/arm success; R29 not clean; R28 not clean; R30 not started; IR-83 OPEN; v56",
-  "d312": "B9-R29 收口 29/40（9f29ef6b/回填 7cad988a；门 928.6s/1891；CI 52059086531 4/4 + f1c06c70 52060732333 4/4；P35i 代码层通过、无新 FN）；R29/R28 未 clean（verify 待）；R30 待；IR-83 OPEN；v56",
-  "d313": "verify R28–R29 16839a90；R28/R29 clean 由 Lead 记；B9 29/40 clean；R30 WIP 2a3996de（P35 最后一轮）；IR-83 OPEN；v56；不预判 v57",
-  "d314": "P35j/R30 pre-report: 2a3996de P35i FP fixed, no new FN; gate done; CI green 0d5d9356/89376923 4/4; 2a3996de attempt2 windows in progress; R30 backfill pending/not clean; R31–R40 P36 pending; IR-83 OPEN; v56",
-  "d315": "B9-R30 收口 30/40（2a3996de/回填 2b6f35ea；门 967.2s/1892；CI 52064220697 4/4；borrow 160；P35j 2A f4b4f19a）；R30 未 clean（verify R30 待）；P35 完成、终稿待；R31–R40 属 P36 未起；IR-83 OPEN；v56",
-  "d316": "verify R30 ba776101；R30 clean 由 Lead 记；B9 30/40 clean；P35=R21–R30 verify 10/10；P35 final pending；R31 WIP（P36; tasks 110–112）；IR-83 OPEN；v56",
-  "d317": "P35 final e5dcab73 accepted: B9 R21–R30 10/10; IR-83 OPEN; B9 30/40; R31 WIP (P36 tasks 110–112); docs task-109 unlocked; v56; no v57",
-  "d318": "P36/R31 pre-report: 4bd0e45c closure env precise capture; P35h/P35j FP fixed; no new FN; new FP captured-then-move disjoint/nested closure/FnMut -> R32+; gate done; CI/backfill pending; R31 not clean; R32 not started; v56",
-  "d319": "docs task-109 accepted f17cad11 (3 files docs-only; R27–R30/P35g–j/verify/P35 final; no R31+; residual 0); task-109 complete; P36 docs waits R31–R40; B9 30/40; R31 WIP; IR-83 OPEN; v56",
   "p36_plan": {
     "decision": "D320",
     "doc": "docs/l9.5/p36-accelerated-waves-fast-order-2026-12-27.md",
@@ -471,5 +462,41 @@
   "d322": "Rust diff matrix 8b4d800a accepted; FP freeze list decided; must-fix/unverified list; R31 clean (verify 50571964; CI pre-billing); R32 not clean (CI billing blocked); P36a blocked; R33 not started; user CI decision pending; IR-83 OPEN; v56",
   "d323": "Matrix 2A 6f867300; H33 HashMap i64,i64 only; B18/B19 N/A; R33 closed 33/40 no code; not clean; R34 WIP; P36a blocked; R32 verify in progress; CI billing A/B/C pending user; IR-83 OPEN; v56",
   "d324": "User said continue (15:3x) without choosing CI A/B/C; CI still billing-blocked (run 52075560023 failure; last success R31); proceed offline P36b R33–R36; R34 WIP; R32 not clean/P36a pending; R33 no code; no fake clean; IR-83 OPEN; v56",
-  "d325": "New confirmed FN (IR-83 same-family): closure body element-source copy/move not rejected; pre-existing R24-R32; matrix FN=1 family; must fix R34-R36; R34 currently tests only/check.rs pending; IR-83 OPEN; no new IR; P0 no waiver; P36a blocked; CI billing; v56"
+  "d325": "New confirmed FN (IR-83 same-family): closure body element-source copy/move not rejected; pre-existing R24-R32; matrix FN=1 family; must fix R34-R36; R34 currently tests only/check.rs pending; IR-83 OPEN; no new IR; P0 no waiver; P36a blocked; CI billing; v56",
+  "editor_scope": {
+    "decision": "D326",
+    "initial_modes": [
+      "embedded",
+      "driver",
+      "library"
+    ],
+    "deferred_modes": [
+      "ISO",
+      "application"
+    ],
+    "project_center": true,
+    "five_mode_design": "retained; deferred not deleted/optional",
+    "language": "Gate-L unchanged; complete all current design",
+    "editor_start": "after Gate-L; no editor/UI code now",
+    "doc": "docs/l9.5/editor-scope-and-function-locator-bar-2026-12-27.md",
+    "open": "Gate-E/E0-E5 relation to three-mode initial scope to clarify before Gate-E; 1.0 not automatically reduced"
+  },
+  "function_locator_bar": {
+    "status": "spec recorded; not implemented/frozen; 3 questions pending user",
+    "spec": "vertical bar; only orange blocks; small gaps; one fn per block; top-to-bottom source order; dynamic add/remove; bar scroll on overflow; 0.5s hover -> floating readonly fn code block to the immediate left; leave/switch closes",
+    "questions": [
+      "uniform block height vs proportional to fn length",
+      "long fn: full preview vs internal scroll (and hover-into-tooltip exception)",
+      "bar on right side; current code page only; top-level fn/source order; nested/multi-tab/scroll-sync?"
+    ],
+    "doc": "docs/l9.5/editor-scope-and-function-locator-bar-2026-12-27.md"
+  },
+  "matrix2b": {
+    "commit": "434974e9",
+    "fn": "§9.1 closure-body element source FN must fix R34-R36",
+    "other": "C12 loop/while reinit FP frozen; multi-cap/nested/&mut field direct move FP; vec_get Vec<[W2;2]> reject aligned; conditional/binary/while/unary reject; return take_wn allow; vec_extend residual FP; HashMap N/A",
+    "r34": "WIP check.rs+borrow_soundness; coverage pending"
+  },
+  "d326": "Editor initial scope: EMB/DRV/LIB only; ISO/APP deferred; language Gate-L all unchanged; function locator bar spec recorded (not implemented; 3 questions pending); no editor code now",
+  "d327": "Matrix 2B 434974e9 accepted: FN §9.1 closure-body element source must fix R34-R36; C12 etc FP frozen; R34 WIP check.rs; R32/P36a blocked; CI billing; IR-83 OPEN; v56"
 }
