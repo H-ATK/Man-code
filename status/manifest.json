@@ -1,6 +1,6 @@
 {
-  "stage": "**工作中（D312；goal active/armed；B9 R1–R40）**；**B9 30/40（R1–R30 收口；R21–R27 clean；R28 收口 `f0c8a803`/回填 `5ffd80d2`；R29 收口 `9f29ef6b`/回填 `7cad988a`；R30 收口 `TBD`/回填 `TBD`；门 `TBD`；borrow 160；P35=B9 R21–R30 完成（R28–R30 待核；P35j/P35 终稿待；verify R28–R30 待）；R31–R40 待（最后 10 轮））**；**IR-83 [P0] OPEN（v56：83/OPEN 8；P0 4：IR-01/02/03/83；P2 4；closed 67；P0 45/41）**；**Gate-L NOT_PASSED；Gate-E 被 L 阻塞；Gate-S 被 E 阻塞；1.0 未完成**；**GitHub H-ATK：11 非 fork 私有（含 Man-code；D302/D303）+ 2 公开（dsh-usage、fork awesome-dsh-plugin）；Gitee：`man-lang` 私有、`dsh-usage` 公开（6 releases/11 assets）；PAT 已撤销**；**状态文件已瘦身（D293）；新节奏见 process**；无发布/P0 不 waiver/L2。",
-  "updated_at": "2026-12-27T14:25:00+08:00",
+  "stage": "**工作中（D314；goal active/armed；B9 R1–R40）**；**B9 30/40（R1–R30 收口；R21–R29 clean（D313；verify R28–R29 `16839a90`）；R30 收口 `2a3996de`/回填 `TBD`；门 967.2s/1892；CI attempt1 windows DAP 偶发→attempt2 `52064220697` 4/4；borrow 160；P35=B9 R21–R30 完成（P35j `d82aa4ba`；P35j/P35 终稿与 verify R30 待）；R31–R40 属 P36（最后 10 轮））**；**IR-83 [P0] OPEN（v56：83/OPEN 8；P0 4：IR-01/02/03/83；P2 4；closed 67；P0 45/41）**；**Gate-L NOT_PASSED；Gate-E 被 L 阻塞；Gate-S 被 E 阻塞；1.0 未完成**；**GitHub H-ATK：11 非 fork 私有（含 Man-code；D302/D303）+ 2 公开（dsh-usage、fork awesome-dsh-plugin）；Gitee：`man-lang` 私有、`dsh-usage` 公开（6 releases/11 assets）；PAT 已撤销**；**状态文件已瘦身（D293）；新节奏见 process**；无发布/P0 不 waiver/L2。",
+  "updated_at": "2026-12-27T14:21:35+08:00",
   "tests": 1892,
   "commit": "TBD",
   "release_status": "NO_RELEASED_VERSION；Gate-L NOT_PASSED；1.0 未完成；发布仅用户决定",
@@ -49,8 +49,8 @@
       "closed": 41,
       "open": 4
     },
-    "ir83": "OPEN [P0]：R28/R29 clean（D313；verify 16839a90）；B9 29/40 clean；R30 WIP（2a3996de；P35 最后一轮）；残留 ack→R30+：闭包整根 env、vec_get 字段后 Index/可变 bump、vec_extend(v1,v2) 保守、return-ref GAP、嵌套 Vec<Vec<W2>>/HashMapGet、复杂重初始化、未覆盖 Rvalue；不新开/不关闭",
-    "note": "v56（D314）：83 findings；CLOSED 66/CWL 1/FIXED 4/PARTIAL 4/OPEN 8；P0 4；closed 67；P0 45/41；B9 29/40 clean；R30 未 clean；R31–R40 待（P36）；不预判 v57"
+    "ir83": "OPEN [P0]：含 &mut 嵌套聚合复制/移动别名族；R21–R30 保守收口；R29 修 vec_get 值聚合只读链；R30 修只读链 Index 读；仍 FP/GAP：闭包整根 env/return-ref 生命周期/Vec-of-agg→R31+（P36）；不新开 IR、不关闭",
+    "note": "v56（D292/D293/D294/D296/D301/D304/D307/D308/D309/D311/D313/D314）：83 findings；CLOSED 66/CWL 1/FIXED 4/PARTIAL 4/OPEN 8；P0 4；closed 67；P0 45/41；B9 30/40（R21–R29 clean；R30 收口；P35 完成/终稿待；R31–R40 属 P36）；不预判 v57"
   },
   "c4": {
     "status": "frozen / DEFERRED / not acceptable / not rebuilt",
@@ -71,7 +71,7 @@
     "status": "frozen"
   },
   "tasks": {
-    "mainline": "B9 R1–R40；R30 修复 2a3996de（门已完；CI 绿已见 0d5d9356/89376923；回填待；未 clean）；R31–R40 属 P36",
+    "mainline": "B9 R1–R40；R21–R29 clean（D301/D307/D313）；R30 收口 2a3996de（vec_get 只读链 Index 读；门 967.2s/1892；CI attempt2 52064220697 4/4；回填 TBD；未 clean）；P35=B9 R21–R30 完成（P35j d82aa4ba；P35j/P35 终稿与 verify R30 待）；R31 WIP（R31–R40 属 P36；最后 10 轮）",
     "p35_independent": "task-106; P35=R21–R30；R21–R29 clean；P35j 预报告；P35j 报告/P35 终稿待 R30+verify R30",
     "p35_verify": "task-107; R21–R29 已核；R30 待（回填后核）；P35 终稿待",
     "docs_task105": "completed（4338af84；R20/P34 批次；D288）",
@@ -95,11 +95,11 @@
     "state": "ARCHIVED 29/40（R30–R40 未跑）；P32 R22–R29 归档；D234"
   },
   "b9": {
-    "rounds_done": 29,
+    "rounds_done": 30,
     "rounds_committed": 30,
     "rounds_total": 40,
-    "current_round": 30,
-    "state": "B9 29/40 clean（R1–R29 clean；R28/R29 clean D313；verify R28–R29 16839a90）；R30 WIP（修复 2a3996de：vec_get 只读链 Index 读；P35 最后一轮；门/CI/回填/P35j 待）；R31–R40 待",
+    "current_round": 31,
+    "state": "B9 30/40（R1–R30 收口；R21–R29 clean（D301/D307/D313；verify R28–R29 16839a90）；R30 收口 2a3996de/回填 TBD（vec_get 只读链 Index 读；门 967.2s/1892；CI attempt2 52064220697 4/4；borrow 160）；P35=B9 R21–R30 完成（R30 待核；P35j d82aa4ba；P35j/P35 终稿与 verify R30 待）；R31 WIP（R31–R40 属 P36；最后 10 轮）；IR-83 OPEN v56",
     "p33": "10/10 archived",
     "p34": "10/10 closed；终稿 c2c632e2；verify R11–R20 10/10（354 checks）",
     "r24": "clean；7948b14d/回填 425bf856；门 871.4s/1886；CI 52039860571 4/4；borrow 154；P35d 7e682e8f；verify 3135f624 58/58；C+CFG 收口；verify 报告：容器 API FN/字段路径 FP/return→R25+",
@@ -130,10 +130,11 @@
         "R29"
       ],
       "pending": [
-        "R30"
+        "R30 clean (P35j 1a26b2d8/d82aa4ba; verify R30)",
+        "P35j/P35 final"
       ],
-      "reviews": "P35a–P35i in origin; P35j pre-report; P35j/P35 final after R30+verify R30",
-      "verify": "R21–R29 verified; R30 pending"
+      "reviews": "P35a–P35j in origin (P35j d82aa4ba; R30 code-layer pass, non-final); P35j/P35 final pending; verify R30 pending",
+      "verify": "R21–R29 verified (R28–R29 batch 16839a90); R30 pending"
     },
     "r26": {
       "commit": "58bb550b",
@@ -191,9 +192,16 @@
     },
     "r30": {
       "commit": "2a3996de",
-      "status": "fix 2a3996de; gate done; CI green 0d5d9356/89376923 4/4; 2a3996de attempt2 windows in progress; R30 §6 backfill pending; not clean; verify R30 pending; R31 not started",
+      "status": "closed (gate+CI attempt2+backfill); not clean; P35j d82aa4ba; P35 final/verify R30 pending",
       "p35j_pre": "P35i FP fixed (vec_get(...).arr[0].inner.r.a read chain); no new residual FN; conservative FP -> R31+; b9r30-probe 2; 30 probes vs Rust consistent",
-      "p35j": "report d82aa4ba; code-layer pass; no new residual FN; non-final; P35 final pending R30 backfill/verify/Lead clean"
+      "p35j": "report d82aa4ba; code-layer pass; no new residual FN; non-final; P35 final pending R30 backfill/verify/Lead clean",
+      "report": "docs/l9.5/b9-r30-vec-get-index-read-2026-12-27.md",
+      "gate": "attempt1 13:41:51-13:58:02 967.2s/1892/0/6/146+QEMU 8/8; TOTAL 34/0; PASSED; evidence OK; contract-all warn=2 (0 fail); orphan 0; open HEAD 2a3996de; no commits during gate",
+      "ci": "2a3996de run 52064220697 attempt1 failure (only windows Tests DAP timing flake; linux-full/ubuntu/arm green) -> attempt2 rerun success 4/4",
+      "borrow": 160,
+      "tests": 1892,
+      "backfill": "TBD",
+      "note": "R28/R29 clean D313 (verify 16839a90, P35h/P35i 2A 89376923); R30 = P35 last round; P35j d82aa4ba; R31-R40 = P36"
     },
     "r31_40": "pending (P36 next batch; not created); R31 not started"
   },
