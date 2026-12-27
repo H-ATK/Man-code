@@ -159,6 +159,15 @@
 - **回归**：`crates/lanc/tests/const_array_len.rs`（17 负例）、`crates/lanc/tests/const_len_expr.rs`（表达式正例 + 22 负例）、`l-types` 单测、`const_eval_ops.rs`/`const_eval_float_cast.rs`（共享语义）、`grammar_contract`（G-S-27..30）。
 - **证据**：`docs/l9.5/gl-11a-const-array-len-2026-12-19.md`、`docs/l9.5/gl-11a-const-len-expr-2026-12-19.md`、21 §253/§254。
 
+## P-273（B9-R21，含 `&mut` 嵌套聚合按值复制出地点——IR-83 [P0] OPEN（D282）；保守部分收口；元素/字段/元组复制拒；合法局部移动转保守 FP；残留裸局部复制→R22+）
+- **IR-83 [P0] OPEN（D282；Lead 登记；未关闭）**：含 `&mut` 的**嵌套聚合**（`Wn`/`W2`）从地点按值复制：`let h: Wn = sa.arr[0].inner`、`let h: W2 = sa.arr[0]`、`a[0]`、`take_val(sa.arr[0].inner)`（rustc E0508/E0507）；`let h: Wn = sa.w.inner`、`let h: W2 = sa.w`、`let h = w2.inner`、`let h = t.0`（rustc 局部部分移动允；源再用则 E0382）；`let h: W2 = w2`（裸局部整对象，rustc E0382；**残留**）。旧 `check_mut_ref_copy_out` 只查裸 `&mut`/直接字段。
+- **修（`crates/l-borrow/src/check.rs` R21）**：新 `ty_agg_contains_mut_ref`（只沿结构/元组/数组/枚举递归，跳过 Vec/Box/HashMap/闭包）；① 实参/聚合字段：投影来源且含 `&mut` 嵌套聚合 → 拒；② 具名局部目标 ← 投影来源含 `&mut` 聚合 → 拒；裸局部移动链/字段到字段移动/闭包值复制保持。
+- **残留 FN（→R22+，新 P0 候选边界）**：裸局部同型聚合整体复制 `let h: W2 = w2`（源再用即别名；rustc E0382）；`O(w2)` 移入聚合同理；本轮未改（避免破坏既有移动链/重挂测试）。
+- **保守 FP（→R22+）**：合法局部部分移动（源不再用）`let h = sa.w.inner`、`let h = sa.w`、`let h = w2.inner`、`let h = t.0`、`take_val(sa.w)` 转拒（rustc 允）；`let h: Wn = w` 旧已拒。
+- **保持允**：`&sa.arr[0].inner`、`&mut sa.arr[0].inner`、`take_wn(&mut sa.arr[0].inner)` 连续两次、`O(w)` 裸局部移入、闭包捕获/值复制、字段到字段移动 `sa.a = sb.a`、移动链、`O12(w)`/`O94(w)`；R7–R20 全部保持。
+- **测试**：新 `aggregate_mut_copy_out_of_place_rejected_r21`（4 允+9 拒）；borrow 150→151；总测试 1883；l-borrow 6/6；l-mir 53/0；l-hir 0/0；17 套件全绿；R-12 11/11（sha `BC04950A…`）；示例 19 正确；clippy 通过；evidence OK（B2 151/checks 406）。
+- **位置**：`crates/l-borrow/src/check.rs`（`ty_agg_contains_mut_ref`/`check_mut_ref_copy_out`）；`crates/lanc/tests/borrow_soundness.rs`；证据 `docs/l9.5/b9-r21-aggregate-mut-copy-out-2026-12-27.md`；21 §508；B9 台账 R21。**IR-83 [P0] OPEN（D282；未关闭）；v56 83/OPEN 8（P0 4：IR-01/02/03/83）**；**P34=B9 R11–R20 收口 10/10（P34 终稿 `c2c632e2`；verify 354 checks；R20 clean）；P35=B9 R21–R30（task-106/107；R21 完成；R22–R30 待）**；IR-78/IR-79/IR-80/IR-81/IR-82 CLOSED_BY_REVIEW；P33=B9 R1–R10 收口归档 10/10 PASS；array X3/X4 已收口（R7）；动态下标已收口（R8）；字段读下标无关根放行（R9）；无关根实参 R10 已修；死亡借用根 R11 已修；活跃共享借用 R12 已修；Vec 共享+读 R13 已修；结构兄弟字段 R14 已修；同字段名跨数组字段 R15 已修；Vec 死亡可变持有者 R16 已修；字段引用链兄弟区 &mut R17 已修；嵌套兄弟字段 R18 已修；下标后嵌套兄弟字段 &mut R19 已修；深层兄弟/写兄弟矩阵锁定 R20；含 &mut 嵌套聚合复制出地点 R21 收口（新 P0 候选）；v55 82/OPEN 7（P0 3：IR-01/02/03；P2 4）；B8/P32 归档（R22–R29）；B8 归档 29/40；B9 21/40；不预判 v57；不进 C+4。
+
 ## P-272（B9-R20，深层兄弟字段探针库——读/自读/跨元素/跨数组/w×arr 与写兄弟区矩阵锁定；写同叶/跨元素同叶仍拒；无代码改动；无新 IR）
 - **性质**：P34 末轮边界矩阵锁定（**仅测试、无代码改动**）；`crates/lanc/tests/borrow_soundness.rs` 新增 `nested_sibling_probe_bank_r20`（17 允+2 拒）。
 - **深层读/自读/跨元素/跨数组/w×arr（Rust 允、Man 允）**：`sa.arr[0].inner.r.bump(sa.arr[0].inner.r.b)`；`sa.arr[0].inner.r.bump(sa.arr[1].inner.r.b)`；`sa.w.inner.r.bump(sa.arr[0].inner.s.b)`；`sa.w.inner.r.add_mut(&mut *sa.arr[0].inner.s)`；`sa.arr[0].inner.r.bump(sa.arr2[1].inner.s.b)` / `add_mut(&mut *sa.arr2[1].inner.s)`；`sa.arr[0].r.add_mut(&mut *sa.arr[1].inner.r)` / `sa.arr[0].inner.r.add_mut(&mut *sa.arr[1].r)`；`sa.w.r.add_mut(&mut *sa.w.inner.r)` / `sa.w.inner.r.add_mut(&mut *sa.w.r)`。
@@ -796,6 +805,7 @@ P-248- **位置**：`crates/l-mir/src/lower.rs`（R21 条件）；`crates/lanc/t
 - **修**：`check_mut_ref_copy_out`（运行期 Assign 开头）：① Call 实参/Aggregate 字段为投影 `&mut` 场所 → 拒「按值复制出来」；② 具名 `&mut` 局部（name != "tmp"）← Use(投影 &mut) 或 VecGet → 拒；③ 闭包 env 排除（源根 `Ptr`/名 `__env*`）。
 - **坑**：① **必须排除闭包 env**（`__env.*.capN` 的 `&mut` 捕获字段是 FnMut 唯一贷款；否则 closure_owned_capture 3 测试误报）；② 不能对临时复制一刀切（`*sv.v[1]` 兄弟读、`*vec_get` 读经编译期临时复制后解引用，R1 语义允许；仅拒具名目标/实参/聚合）；③ 保守：按值 for-each over Vec<&mut>/[&mut] 一律拒（含 CE/DD；rustc 消费式 for 允）；④ 共享 `&` 复制 GE 旧 FP 已由 **B7-R9** 修复（见 P-202）；⑤ 计数：borrow 76→77、tests 1809、snapshot 1813/6/1807/1809、B2 77、manifest 1809；⑥ 新 P0 待 Lead/independent 登记（暂记 IR-52 候选）；IR-48..51 候选待登记；IR-47 已 CLOSED（P26 80d14220/v36）；R23–R28/B7-R1..R7 不进 C+4。
 - **测试**：`mut_ref_copy_out_of_container_rejected`（9 拒+5 允）；borrow 77/77；closure 7/7；dyn_storage 3/3；R-12 11/11（binary sha `6DD69567…`）；示例 19 正确；全部回归 + checks vec_ 38 过；clippy 通过。
+- **B9-R21 补充（新 P0 候选）**：P-200 只覆盖裸 `&mut`/直接字段；**含 `&mut` 的嵌套聚合**（`Wn`/`W2`）从元素/字段/元组按值复制旧漏检 → 别名；R21 保守收口（元素/字段/元组复制拒；合法局部移动转 FP；裸局部整对象复制残留）详见 P-273/`b9-r21-aggregate-mut-copy-out-2026-12-27.md`。
 - **位置**：`crates/l-borrow/src/check.rs`、`crates/lanc/tests/borrow_soundness.rs`；证据 `docs/l9.5/ir-52-r7-mut-ref-copy-out-2026-12-25.md`；21 §436；B7 台账 R7。
 
 ## P-199（B7-R6，精度轮；无新 IR）：数组字段替换 × 元素借用——扫描期程序点映射（修 R5 S4 保守 FP）

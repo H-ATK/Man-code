@@ -6258,11 +6258,74 @@ fn check_mut_ref_copy_out(
                 ),
             );
         }
+        // B9-R21：**含 `&mut` 的嵌套聚合**从投影场所按值复制进实参/聚合字段（`g(a[0])`、
+        // `(a[0],..)`、`let o = O2(sa.w)`）——旧只查直接 `&mut`/直接字段，嵌套聚合漏检；
+        // 复制后源与副本都可用 → 两个独占别名（rustc E0507/移动后不可再用）。闭包 env 构造保持豁免。
+        // 仅**投影来源**（字段/下标/元素；`g(a[0])`、`(t.0,..)`、`let o=O2(sa.w)`）；
+        // 裸局部移动（`g(w)`、`(w,..)`、`O(w)`）保持既有移动/重挂语义。
+        if !p.projections.is_empty()
+            && ty_agg_contains_mut_ref(types, ty, 0)
+            && !is_closure_env_temp(f, types, place.local.0)
+        {
+            let src = render_place(p, f);
+            return Some(
+                Diagnostic::error(
+                    codes::BORROW_CONFLICT,
+                    f.span,
+                    format!(
+                        "不能按值复制含 `&mut` 的聚合（`{src}`）到实参/聚合字段：会得到两个独占别名"
+                    ),
+                )
+                .with_help(
+                    "改用显式重借用 `&mut *place`（受借用检查），或把聚合整体移动/只借用字段；闭包捕获与聚合字面量构造保持",
+                ),
+            );
+        }
     }
     // ② 目标为 `&mut` 场所：局部或字段/元素（`let r = sv.v[0]`、`let r = w.r`、`w.r = q`、`w.r = sv.v[0]`、
     //    `sv.v[0] = q`、`w.r = vec_get(..)`、数组 for-each 循环变量）。
     let target_ty = place_ty_of(f, place)?;
     if !is_mut_ref(target_ty) {
+        // B9-R21：目标是**含 `&mut` 的嵌套聚合**（`let h: Wn = sa.arr[0].inner`、`let h: W2 = w2`、
+        // `let h = t.0`、`let h = a[0]`）——旧只处理裸 `&mut` 目标；嵌套聚合复制后源与副本都可用
+        // → 两个独占别名（rustc E0507/E0382）。闭包 env 目标/来源保持豁免；聚合字面量构造
+        //（`Wn(&mut p,&mut q)`、`O12(w)`）是 Aggregate 值、不在此分支（保持允许）。
+        // 仅拦「**具名局部目标 ← 投影来源**」（`let h: Wn = sa.arr[0].inner`、`let h = w2.inner`、
+        // `let h = t.0`、`let h = a[0]`、`let h: W2 = sa.w`）；裸局部移动链（`let b = a; c = b`）、
+        // 字段到字段移动（`sa.a = sb.a`，既有重挂）与闭包值复制保持既有语义。
+        if place.projections.is_empty()
+            && f.locals
+                .get(place.local.0 as usize)
+                .map(|l| l.name.as_str())
+                .unwrap_or("")
+                != "tmp"
+            && ty_agg_contains_mut_ref(types, target_ty, 0)
+        {
+            if let Rvalue::Use(src) = value {
+                if src.projections.is_empty()
+                    || env_root(src.local.0)
+                    || is_closure_env_temp(f, types, place.local.0)
+                {
+                    return None;
+                }
+                let sty = place_ty_of(f, src)?;
+                if ty_agg_contains_mut_ref(types, sty, 0) && !is_mut_ref(sty) {
+                    let src_txt = render_place(src, f);
+                    return Some(
+                        Diagnostic::error(
+                            codes::BORROW_CONFLICT,
+                            f.span,
+                            format!(
+                                "不能按值复制含 `&mut` 的聚合（`{src_txt}`）：会得到两个独占别名"
+                            ),
+                        )
+                        .with_help(
+                            "改为只借用字段（`&mut *…`/读字段）或重组聚合（`Wn(&mut *…)`）；聚合字面量与闭包捕获保持",
+                        ),
+                    );
+                }
+            }
+        }
         return None;
     }
     let tl = place.local.0;
@@ -8240,6 +8303,42 @@ fn ty_contains_mut_ref(types: &TypeTable, ty: l_types::TyId, depth: u32) -> bool
                 })
             })
             .unwrap_or(false),
+        _ => false,
+    }
+}
+
+/// B9-R21：**非堆聚合**（结构/元组/数组/枚举/闭包 env）是否含 `&mut` 引用——只沿值聚合递归，
+/// 跳过 `Vec`/`Box`/`HashMap`/`String` 等拥有堆/移动语义的容器（`let v2 = v1` 是移动，不属本规则）。
+fn ty_agg_contains_mut_ref(types: &TypeTable, ty: l_types::TyId, depth: u32) -> bool {
+    if depth > 32 {
+        return false;
+    }
+    match types.data(ty) {
+        l_types::TyData::Ref { mutable: true, .. } => true,
+        l_types::TyData::Ref { .. } => false,
+        l_types::TyData::Array { elem, .. } => ty_agg_contains_mut_ref(types, *elem, depth + 1),
+        l_types::TyData::Tuple(items) => items
+            .iter()
+            .any(|t| ty_agg_contains_mut_ref(types, *t, depth + 1)),
+        l_types::TyData::Struct(id) => types
+            .struct_def(*id)
+            .map(|d| {
+                d.fields
+                    .iter()
+                    .any(|f| ty_agg_contains_mut_ref(types, f.ty, depth + 1))
+            })
+            .unwrap_or(false),
+        l_types::TyData::Enum(id) => types
+            .enum_def(*id)
+            .map(|d| {
+                d.variants.iter().any(|v| {
+                    v.fields
+                        .iter()
+                        .any(|t| ty_agg_contains_mut_ref(types, *t, depth + 1))
+                })
+            })
+            .unwrap_or(false),
+        // 闭包值复制/传递是既有语义（env 复制由闭包捕获规则专门处理）；不在此规则内。
         _ => false,
     }
 }

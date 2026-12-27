@@ -8553,3 +8553,72 @@ fn nested_sibling_probe_bank_r20() {
     rej("b9r20_write_same_leaf_rejected", &mk("    let x: &mut P111 = &mut *sa.arr[0].inner.r\n    sa.arr[0].inner.r.a = 5i64\n    let y: i64 = x.a\n    return y\n"));
     rej("b9r20_write_other_elem_same_leaf_rejected", &mk("    let x: &mut P111 = &mut *sa.arr[0].inner.r\n    sa.arr[1].inner.r.a = 5i64\n    let y: i64 = x.a\n    return y\n"));
 }
+
+// ---------------------------------------------------------------- B9-R21：含 `&mut` 的嵌套聚合按值复制出地点（元素/字段/元组）→ 拒（新 FN 收口；残留裸局部复制为候选）
+/// B9-R21（B9 第二十一轮；基线 B9-R20 `76c4cb33`；rustc 1.100.1 对照；**P35=B9 R21–R30 首轮**）：
+/// **新 FN 收口（P0 候选；待 Lead 登记/评审；本报告不自行关闭）**：含 `&mut` 的**嵌套聚合**（`Wn`/`W2`）
+/// 从地点按值复制（`let h: Wn = sa.arr[0].inner`、`let h: W2 = sa.w`、`let h = w2.inner`、`let h = t.0`、
+/// `let h = a[0]`、`g(a[0])`）旧 exit 0：复制后源与副本都可用 → 两个独占别名（rustc E0507/E0382）。
+/// 旧 `check_mut_ref_copy_out` 只查裸 `&mut` / 直接字段，未递归含 `&mut` 的嵌套聚合。
+/// 修（`crates/l-borrow/src/check.rs`）：新 `ty_agg_contains_mut_ref`（只沿结构/元组/数组/枚举递归，跳过
+/// Vec/Box/HashMap/闭包）；① 实参/聚合字段：投影来源且类型含 `&mut` → 拒；② 目标为具名局部的含 `&mut` 聚合
+/// ← 投影来源（字段/下标/元组）→ 拒。闭包 env/闭包值、裸局部移动链、字段到字段移动保持既有语义。
+/// 拒（rustc 拒）：`let h: Wn = sa.arr[0].inner`；`let h: W2 = sa.arr[0]`；`let h: Wn = sa.w.inner`；
+/// `let h: W2 = sa.w`；`let h = w2.inner`；`let h = a[0]`；`let h = t.0`（本地元组字段移动 Rust 允，Man 保守拒）；
+/// `take_val(sa.arr[0].inner)`（实参投影来源）。
+/// 允（保持）：`&sa.arr[0].inner`（共享）、`&mut sa.arr[0].inner`（重借用）、`take_wn(&mut sa.arr[0].inner)`
+/// 连续两次（显式重借用）、`O(w)` 裸局部聚合移入（既有重挂）；闭包捕获/值复制保持（既有测试）。
+/// **残留 FN（→R22+，新 P0 候选边界）**：裸局部同型聚合整体复制 `let h: W2 = w2` / `O(w2)` 移动语义仍是
+/// 「复制且源可用」（rustc move 后源不可用）；本轮未改（避免破坏既有移动链/重挂测试），记候选待 Lead 评审。
+/// **保守 FP（→R22+）**：合法局部字段/元组/数组移动（源此后不用）如 `let h = sa.w.inner`、`let h = t.0`、
+/// `take_val(sa.w)` 转拒（rustc 允：move）；裸局部 `let h: Wn = w` 旧已拒。
+#[test]
+fn aggregate_mut_copy_out_of_place_rejected_r21() {
+    let rej = |name: &str, src: &str| {
+        let s = format!("{HEADER}\n{src}");
+        let (ok, err) = check(name, &s);
+        assert!(!ok, "[{name}] 应被拒绝：{err}\n{s}");
+    };
+    let acc = |name: &str, src: &str| {
+        let s = format!("{HEADER}\n{src}");
+        let (ok, err) = check(name, &s);
+        assert!(ok, "[{name}] 不应被拒绝：{err}\n{s}");
+    };
+    let st = "struct P112 {\n    a: i64,\n    b: i64\n}\nimpl P112 {\n    fn bump(&mut self, k: i64) i64 {\n        self.a += k\n        return self.a\n    }\n}\nstruct Wn112 {\n    r: &mut P112,\n    s: &mut P112\n}\nstruct W2112 {\n    inner: Wn112,\n    r: &mut P112,\n    s: &mut P112\n}\nstruct SA112 {\n    arr: [W2112; 2],\n    w: W2112\n}\nstruct O112 {\n    w: Wn112\n}\nfn take_wn(x: &mut Wn112) i64 {\n    return x.r.bump(1i64)\n}\nfn take_val(x: Wn112) i64 {\n    return x.r.a\n}\n";
+    let mk = |body: &str| {
+        format!("{st}fn main() i64 {{\n    let mut p: P112 = P112(1i64, 2i64)\n    let mut q: P112 = P112(3i64, 4i64)\n    let mut p4: P112 = P112(21i64, 22i64)\n    let mut q4: P112 = P112(23i64, 24i64)\n    let mut p5: P112 = P112(31i64, 32i64)\n    let mut q5: P112 = P112(33i64, 34i64)\n    let mut p6: P112 = P112(41i64, 42i64)\n    let mut q6: P112 = P112(43i64, 44i64)\n    let mut r7: P112 = P112(51i64, 52i64)\n    let mut s7: P112 = P112(53i64, 54i64)\n    let mut p3: P112 = P112(11i64, 12i64)\n    let mut q3: P112 = P112(13i64, 14i64)\n    let mut p8: P112 = P112(61i64, 62i64)\n    let mut q8: P112 = P112(63i64, 64i64)\n    let mut p9: P112 = P112(71i64, 72i64)\n    let mut q9: P112 = P112(73i64, 74i64)\n    let mut p10: P112 = P112(81i64, 82i64)\n    let mut q10: P112 = P112(83i64, 84i64)\n    let mut p11: P112 = P112(91i64, 92i64)\n    let mut q11: P112 = P112(93i64, 94i64)\n    let mut sa: SA112 = SA112([W2112(Wn112(&mut p, &mut q), &mut r7, &mut s7), W2112(Wn112(&mut p4, &mut q4), &mut p5, &mut q5)], W2112(Wn112(&mut p6, &mut q6), &mut p3, &mut q3))\n{body}}}\n")
+    };
+    // 拒：元素/字段/元组/本地数组/实参 复制含 &mut 的嵌套聚合
+    rej(
+        "b9r21_copy_wn_from_elem_rejected",
+        &mk("    let h: Wn112 = sa.arr[0].inner\n    let z: i64 = h.r.bump(1i64)\n    return z\n"),
+    );
+    rej("b9r21_copy_wn_elem_alias_rejected", &mk("    let h: Wn112 = sa.arr[0].inner\n    let z: i64 = h.r.bump(1i64)\n    let w: i64 = sa.arr[0].inner.r.bump(1i64)\n    return z + w\n"));
+    rej(
+        "b9r21_copy_w2_from_elem_rejected",
+        &mk("    let h: W2112 = sa.arr[0]\n    let z: i64 = h.inner.r.bump(1i64)\n    return z\n"),
+    );
+    rej(
+        "b9r21_copy_wn_from_field_rejected",
+        &mk("    let h: Wn112 = sa.w.inner\n    let z: i64 = h.r.bump(1i64)\n    return z\n"),
+    );
+    rej(
+        "b9r21_copy_w2_from_field_rejected",
+        &mk("    let h: W2112 = sa.w\n    let z: i64 = h.inner.r.bump(1i64)\n    return z\n"),
+    );
+    rej("b9r21_copy_wn_tuple_field_rejected", &mk("    let t: (Wn112, i64) = (Wn112(&mut p, &mut q), 5i64)\n    let h: Wn112 = t.0\n    let z: i64 = h.r.bump(1i64)\n    return z\n"));
+    rej("b9r21_copy_wn_local_field_rejected", &mk("    let w2: W2112 = W2112(Wn112(&mut p4, &mut q4), &mut p5, &mut q5)\n    let h: Wn112 = w2.inner\n    let z: i64 = h.r.bump(1i64)\n    return z\n"));
+    rej("b9r21_copy_wn_local_array_elem_rejected", &mk("    let a: [Wn112; 1] = [Wn112(&mut p, &mut q)]\n    let h: Wn112 = a[0]\n    let z: i64 = h.r.bump(1i64)\n    return z\n"));
+    rej(
+        "b9r21_call_arg_aggregate_copy_rejected",
+        &mk("    let z: i64 = take_val(sa.arr[0].inner)\n    return z\n"),
+    );
+    // 允（保持）：共享/&mut 重借用/显式重借用多次/O(w) 裸局部移入
+    acc(
+        "b9r21_shr_whole_elem_allowed",
+        &mk("    let x: &Wn112 = &sa.arr[0].inner\n    let z: i64 = x.r.a\n    return z\n"),
+    );
+    acc("b9r21_mut_whole_elem_allowed", &mk("    let x: &mut Wn112 = &mut sa.arr[0].inner\n    let z: i64 = x.r.bump(1i64)\n    return z\n"));
+    acc("b9r21_reborrow_twice_allowed", &mk("    let z: i64 = take_wn(&mut sa.arr[0].inner)\n    let z2: i64 = take_wn(&mut sa.arr[0].inner)\n    return z + z2\n"));
+    acc("b9r21_aggregate_move_bare_local_allowed", &mk("    let w: Wn112 = Wn112(&mut p, &mut q)\n    let o: O112 = O112(w)\n    let z: i64 = o.w.r.a\n    return z\n"));
+}

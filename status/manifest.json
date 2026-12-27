@@ -129,7 +129,7 @@
     "p32_verify": "task-91 completed (P32 B8 R22-R29 archive; verify f1df908c; R29 verify 36/36; R30-R31 not run)",
     "p31_docs": "P31/v45 + P30/v44 + tutorial v0.3.2; docs task-87/84 WIP; wait lock window",
     "repair_portable": "task-88 completed (0a999265+58256df1); independent verify task-89 completed d89db2aa: 157/0, 25/0, 19/0, F2P 58/99, manual 5/5; GAP-35 OPEN (real zip/clean VM/editor/runtime edges unverified); docs next batch sync; no close",
-    "mainline": "B9-R21 self-test done (new P0 candidate: aggregate-with-&mut copy-out FN; element/field/tuple copies fixed conservatively; residual bare-local copy R22+; legal local moves -> conservative FP; borrow 151; tests 1883; P35=B9 R21-R30 started; P34 closed 10/10; R21 unreviewed; v55 unchanged); gate/CI pending; B9 21/40; R22 next; goal active/armed",
+    "mainline": "B9-R21 self-test done (IR-83 [P0] OPEN D282; conservative partial fix: aggregate-with-&mut copy-out; element/field/tuple copies fixed; residual bare-local copy + conservative FP -> R22+; IR-83 not closed; borrow 151; tests 1883; P35=B9 R21-R30 started; P34 closed 10/10; R21 unreviewed); gate/CI pending; B9 21/40; R22 next; goal active/armed",
     "docs_r21_r24": "task-87 1c62c5d4; PAUSED D233; next batch R29 closure/verify/P32 pause note after resume; tutorial unchanged",
     "p33_independent": "task-92 completed (P33 B9 R1-R10 reviewed; P33j+final 965e2fb8); P34 task-99 pending (B9 R11-R20)",
     "p33_verify": "task-93 completed (P33 B9 R1-R10 verify; final 6a0d9dcd 10/10 PASS); P34 task-100 pending (B9 R11-R20)",
@@ -876,7 +876,7 @@
     "rounds_done": 21,
     "rounds_total": 40,
     "current_round": 22,
-    "state": "B9 20/40; P34 closed 10/10; R20 clean; B9-R21 WIP (crates/l-borrow/src/check.rs + borrow tests; lock 07:57:25; not committed); IR-83 OPEN [P0] (nested aggregate &mut copy-out; R21 WIP conservative partial fix; residual bare local + FP -> R22+); v56 83/OPEN 8 (P0 4); no v57; P35 tasks 106/107; R22-R40 pending",
+    "state": "B9-R21 done (gate pending; IR-83 [P0] OPEN D282 v56 83/OPEN 8 (P0 4: IR-01/02/03/83); P35=B9 R21-R30 started; P34 closed 10/10 c2c632e2 + verify 354 checks + R20 clean): aggregate-with-&mut copy-out (IR-83) conservative partial fix: ty_agg_contains_mut_ref + check_mut_ref_copy_out rejects projected-source aggregate copies into named local/args/aggregate fields; element/field/tuple copies now reject (rustc E0508/E0507); legal local partial moves now conservative FP; residual bare-local whole-object copy (let h = w2) R22+; IR-83 not closed; borrow 151; tests 1883; R21 unreviewed; B9 21/40; B8/P32 archived R22-R29",
     "started_at": "2026-12-26T21:1x+08:00",
     "r1": {
       "commit": "f2b1c0c0",
@@ -1122,16 +1122,17 @@
     },
     "r21": {
       "commit": "pending",
-      "kind": "aggregate-with-&mut copy-out FN: nested Wn/W2 copied from element/field/tuple to named local/arg rejected; new P0 candidate pending Lead; residual bare-local copy R22+; legal local partial moves -> conservative FP",
+      "kind": "IR-83 [P0] OPEN (D282): aggregate-with-&mut copy-out; conservative partial fix in R21: nested Wn/W2 copied from element/field/tuple to named local/arg rejected; residual bare-local copy R22+; legal local partial moves -> conservative FP",
       "fix": "l-borrow check.rs: ty_agg_contains_mut_ref + check_mut_ref_copy_out (projected source -> named local/args/aggregate fields reject; closure/bare-local moves kept)",
       "test": "aggregate_mut_copy_out_of_place_rejected_r21 (4 allow + 9 reject)",
       "borrow": 151,
       "tests": 1883,
       "gate": "pending",
       "ci": "pending",
-      "review": "not independently reviewed; P35 R21-R30 review pending",
+      "review": "not independently reviewed; IR-83 OPEN; P35 R21-R30 review pending",
       "p0_candidate": "nested aggregate-with-&mut copy-out aliases (element/field/tuple copies fixed conservatively; residual bare-local whole-object copy let h = w2 / O(w2)); pending Lead registration/review; not self-closed; v55 unchanged",
-      "notes": "new P0 candidate pending Lead; legal local partial moves now conservative FP; no change to IR-78..82; R7-R20 preserved"
+      "notes": "IR-83 OPEN; element/field/tuple copies fixed conservatively; legal local partial moves now conservative FP; residual bare-local copy R22+; no change to IR-78..82; R7-R20 preserved",
+      "p0_ir": "IR-83 OPEN (Lead D282; v56 83/OPEN 8; P0 4); not closed by R21; residual + conservative FP -> R22+"
     }
   },
   "goal": {
