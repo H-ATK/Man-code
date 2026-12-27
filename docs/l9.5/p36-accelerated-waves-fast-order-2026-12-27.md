@@ -82,3 +82,9 @@
 ## 11. D335 P36b 复核 / R36 收口 / R37 FN-2 WIP
 - P36b 复核 `dd83f02f`：技术核通过；**P36b 不 clean**（CI 账单 + FN-2 OPEN 必修 R37 + R35/R36 verify 待）；R36 收口 `7c731280`/回填 `2cf26403`；门 758s PASS（R35 树）；B9 36/40、31/40 clean；矩阵 99 行；FN=2 族（FN-1 修 R34；FN-2 OPEN）；FN-DIFF C23/C23b/A32 接受。
 - R37 WIP（check.rs；verify FN-2 探针已开始）；R38–R39 矩阵收尾/verify；R40 final（门/CI/P36 终稿+B9 40/40）；P36a 仍阻塞；CI 账单；不 clean 直到 FN-2 修好+CI。
+
+## 12. D337 verify R35/R36 + FN-2 线性化缺口（2026-12-27）
+- R35/R36 verify `498e5196`：R35 40/40、零回归；R36 波末核；P36b 不 clean（CI+FN-2）；R35/R36 未 clean；R37 WIP。
+- FN-2 真实别名独立复现；**4 线性化缺口**（`f(); let g=f; g()`、`let g=f; f()`、`let g=f; f(); g()`、`let g=f; g(); let z=f()`）R37 应拒；只读/共享两次、`let g=f;g()`、只读 move 允；两闭包同字段/闭包内重复移动拒；Rust 14=8+6。
+- 观察保守 FP `let f=|| take_wn(sa.w.inner); sa.w=W2(...); f()`（调用前重赋值）Man 拒/Rust 允→接受冻结不修；H7/H8 为 FN-DIFF 接受差异。
+- R37→R38–R39→R40；IR-83 OPEN。

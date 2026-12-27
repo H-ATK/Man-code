@@ -1,0 +1,219 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>函数定位条 · 当前 fn 判定演示（设计验证）</title>
+<style>
+  :root { --bg:#14161a; --panel:#1b1f26; --line:#2b313b; --fg:#e6e8ec; --muted:#9aa4b2; --orange:#ff8a1f; --orange-soft:rgba(255,138,31,.28); }
+  * { box-sizing: border-box; }
+  body { margin:0; background:var(--bg); color:var(--fg); font:14px/1.5 "Segoe UI","Microsoft YaHei",sans-serif; }
+  header { padding:14px 18px; border-bottom:1px solid var(--line); background:var(--panel); }
+  header h1 { font-size:16px; margin:0 0 4px; }
+  header p { margin:0; color:var(--muted); font-size:12.5px; }
+  .wrap { display:flex; gap:14px; padding:14px; align-items:flex-start; flex-wrap:wrap; }
+  .editor-shell { position:relative; flex:1 1 520px; min-width:360px; border:1px solid var(--line); border-radius:8px; background:var(--panel); overflow:hidden; }
+  .editor-head { padding:8px 12px; border-bottom:1px solid var(--line); color:var(--muted); font-size:12px; display:flex; justify-content:space-between; }
+  .code { font:13px/22px Consolas,"Cascadia Mono",monospace; padding:6px 0; min-height:352px; }
+  .line { display:flex; padding:0 12px; white-space:pre; }
+  .line .no { width:34px; flex:none; color:#66707d; text-align:right; margin-right:12px; user-select:none; }
+  .line.decl-hl { background:var(--orange-soft); }
+  .line.decl-hl .no { color:#ffd7ad; }
+  .locator-wrap { position:relative; flex:none; width:58px; align-self:stretch; }
+  .locator-label { color:var(--muted); font-size:11px; text-align:center; margin-bottom:6px; }
+  .locator { height:92px; overflow-y:auto; border:1px solid var(--line); border-radius:8px; background:#111419; padding:5px 0; display:flex; flex-direction:column; align-items:center; gap:4px; }
+  .locator::-webkit-scrollbar { width:4px; } .locator::-webkit-scrollbar-thumb { background:#3a4350; border-radius:2px; }
+  .block { width:20px; background:var(--orange); border-radius:3px; cursor:pointer; flex:none; }
+  .block.active { outline:2px solid #fff; outline-offset:1px; }
+  .side { flex:1 1 320px; min-width:280px; border:1px solid var(--line); border-radius:8px; background:var(--panel); padding:12px; }
+  .side h2 { margin:0 0 8px; font-size:13.5px; }
+  .side .row { display:flex; gap:8px; align-items:center; flex-wrap:wrap; margin-bottom:8px; }
+  input[type=range] { flex:1; accent-color:var(--orange); }
+  button { background:#2a3038; color:var(--fg); border:1px solid #3a4350; border-radius:6px; padding:4px 9px; cursor:pointer; }
+  button:hover { border-color:var(--orange); }
+  .status { background:#111419; border:1px solid var(--line); border-radius:6px; padding:8px 10px; margin:8px 0; font-size:13px; }
+  .status b { color:#ffcf9e; }
+  .note { color:var(--muted); font-size:12px; margin-top:8px; }
+  table { width:100%; border-collapse:collapse; font-size:12px; margin-top:8px; }
+  th,td { border-bottom:1px solid var(--line); padding:3px 5px; text-align:left; }
+  th { color:var(--muted); font-weight:600; }
+  tr.cur { background:rgba(255,138,31,.12); }
+  .tooltip { position:fixed; z-index:50; max-width:460px; max-height:260px; overflow:hidden; background:#0e1116; color:#e6e8ec; border:1px solid #46505e; border-radius:8px; box-shadow:0 8px 28px rgba(0,0,0,.55); padding:8px 10px; font:12px/18px Consolas,"Cascadia Mono",monospace; display:none; white-space:pre; }
+  .tooltip .tt-title { color:#ffb066; font-weight:700; margin-bottom:4px; }
+  .badge { display:inline-block; padding:1px 6px; border:1px solid #3a4350; border-radius:999px; color:var(--muted); font-size:11px; }
+  .legend { display:flex; gap:10px; flex-wrap:wrap; color:var(--muted); font-size:12px; margin-top:6px; }
+  .sw { display:inline-block; width:11px; height:11px; border-radius:2px; vertical-align:-1px; margin-right:4px; }
+</style>
+</head>
+<body>
+<header>
+  <h1>函数定位条 · “当前 fn” 判定演示 <span class="badge">设计验证原型，不是编辑器实现</span></h1>
+  <p>规则：看编辑器可视区<b>最上面那条代码行</b>属于哪个 fn；若同时在嵌套函数里，取<b>最内层</b>；只高亮该 fn 的<b>声明行整行背景</b>（不高亮代码文字/不选中/不移动光标）；定位条对应橙色块同步高亮。</p>
+</header>
+<div class="wrap">
+  <div class="editor-shell">
+    <div class="editor-head"><span>代码页（上方是可视区顶部）</span><span id="rangeLabel"></span></div>
+    <div class="code" id="code"></div>
+  </div>
+  <div class="locator-wrap">
+    <div class="locator-label">函数<br>定位条</div>
+    <div class="locator" id="locator" title="橙色块：一个 fn 一块；高度按行数；可滚动"></div>
+    <div class="legend"><span><span class="sw" style="background:var(--orange)"></span>fn 块</span></div>
+  </div>
+  <div class="side">
+    <h2>滚动 / 点击控制</h2>
+    <div class="row">
+      <button id="prev">↑ 上滚一行</button>
+      <button id="next">↓ 下滚一行</button>
+      <button id="reset">回到顶部</button>
+    </div>
+    <div class="row">
+      <label for="topLine">可视区顶部行</label>
+      <input id="topLine" type="range" min="1" max="13" value="1">
+      <span id="topVal">1</span>
+    </div>
+    <div class="status" id="status"></div>
+    <div class="note">
+      示例代码：<code>fn a</code> 在第一行，内部嵌套 <code>fn c</code>（上）和 <code>fn b</code>（下）→ 定位条顺序 <b>a、c、b、d</b>；块高按行数（a 9 行、c/b/d 3 行）映射并夹在 min/max。
+    </div>
+    <h2 style="margin-top:12px">所有顶部行 → 当前 fn</h2>
+    <table id="tbl"><thead><tr><th>顶部行</th><th>当前 fn</th><th>声明行</th><th>声明行在可视区?</th><th>行背景高亮</th></tr></thead><tbody></tbody></table>
+    <div class="note">
+      说明：正常 Man 语法/嵌套函数支持以 Gate-L/Gate-E 设计为准；本演示用固定行范围模拟“当前 fn”规则。右键独立系统窗口、实时刷新等不在本原型内（已记设计）。
+    </div>
+  </div>
+</div>
+<div class="tooltip" id="tooltip"></div>
+<script>
+const CODE = [
+  "fn a() {",
+  "    let x = 1i64;",
+  "    fn c() {",
+  "        let y = 2i64;",
+  "    }",
+  "    fn b() {",
+  "        let z = 3i64;",
+  "    }",
+  "}",
+  "fn d() {",
+  "    let t = 9i64;",
+  "}",
+  "// end"
+];
+// 演示用显式范围：声明行 decl、范围 [start,end]；顺序按源码出现（start 升序）。
+const FNS = [
+  { name: "a", decl: 1, start: 1, end: 9 },
+  { name: "c", decl: 3, start: 3, end: 5 },
+  { name: "b", decl: 6, start: 6, end: 8 },
+  { name: "d", decl: 10, start: 10, end: 12 }
+];
+const VIEW = 8;
+const MIN_H = 10, MAX_H = 40;
+const state = { top: 1 };
+let hoverTimer = null;
+
+const $ = (id) => document.getElementById(id);
+
+// “当前 fn”：包含可视区顶部行的 fn 中，范围最小的（最内层）；无则 null。
+function currentFnFor(top) {
+  const cands = FNS.filter(f => f.start <= top && top <= f.end);
+  if (!cands.length) return null;
+  return cands.sort((a, b) => (a.end - a.start) - (b.end - b.start))[0];
+}
+function heightFor(fn) {
+  const lines = fn.end - fn.start + 1;
+  return Math.max(MIN_H, Math.min(MAX_H, MIN_H + (lines - 1) * 4));
+}
+function visibleEnd() { return Math.min(CODE.length, state.top + VIEW - 1); }
+
+function render() {
+  const top = state.top, end = visibleEnd();
+  const cur = currentFnFor(top);
+  $("topVal").textContent = top;
+  $("topLine").value = top;
+  $("rangeLabel").textContent = `可视区：${top}–${end}`;
+
+  // 代码区：只渲染可视区；仅当前 fn 的声明行加整行背景；不改代码文字。
+  const codeEl = $("code");
+  codeEl.innerHTML = "";
+  for (let n = top; n <= end; n++) {
+    const line = document.createElement("div");
+    line.className = "line" + (cur && cur.decl === n ? " decl-hl" : "");
+    const no = document.createElement("span"); no.className = "no"; no.textContent = n;
+    const tx = document.createElement("span"); tx.textContent = CODE[n - 1];
+    line.appendChild(no); line.appendChild(tx); codeEl.appendChild(line);
+  }
+
+  // 定位条：按源码顺序；仅橙色块；当前块 outline 高亮；可滚动。
+  const loc = $("locator"); loc.innerHTML = "";
+  FNS.forEach((fn, i) => {
+    const b = document.createElement("div");
+    b.className = "block" + (cur === fn ? " active" : "");
+    b.style.height = heightFor(fn) + "px";
+    b.dataset.i = i;
+    b.addEventListener("mouseenter", () => scheduleTooltip(b, fn));
+    b.addEventListener("mouseleave", () => hideTooltip());
+    b.addEventListener("click", (ev) => {
+      if (ev.button !== 0) return;
+      hideTooltip();
+      state.top = Math.max(1, Math.min(CODE.length, fn.decl - Math.floor((VIEW - 1) / 2)));
+      render();
+    });
+    loc.appendChild(b);
+  });
+
+  // 状态
+  const declVisible = cur && cur.decl >= top && cur.decl <= end;
+  $("status").innerHTML = cur
+    ? `当前 fn：<b>${cur.name}</b>（声明行 ${cur.decl}）；定位条对应块高亮；` +
+      (declVisible ? `声明行在可视区 → 行背景高亮第 ${cur.decl} 行。` : `声明行不在可视区 → 色块高亮但当前可视区没有行背景（因为只高亮声明行）。`)
+    : "当前 fn：<b>无</b>（可视区顶部行不在任何 fn 内）→ 定位条无高亮块，代码无行背景。";
+
+  // 表格
+  const tb = $("tbl").querySelector("tbody"); tb.innerHTML = "";
+  for (let t = 1; t <= CODE.length; t++) {
+    const f = currentFnFor(t);
+    const vis = f ? (f.decl >= t && f.decl <= Math.min(CODE.length, t + VIEW - 1)) : false;
+    const tr = document.createElement("tr");
+    if (t === top) tr.className = "cur";
+    tr.innerHTML = `<td>${t}</td><td>${f ? f.name : "—"}</td><td>${f ? f.decl : "—"}</td><td>${f ? (vis ? "是" : "否") : "—"}</td><td>${f ? (vis ? "第 " + f.decl + " 行" : "无（不在可视区）") : "无"}</td>`;
+    tb.appendChild(tr);
+  }
+}
+
+function positionTooltip(tip, block) {
+  const r = block.getBoundingClientRect();
+  const w = Math.min(460, window.innerWidth - 24);
+  tip.style.maxWidth = w + "px";
+  tip.style.display = "block";
+  const tw = tip.offsetWidth, th = tip.offsetHeight;
+  let left = r.left - tw - 8;                // 正左边
+  if (left < 8) left = r.right + 8;          // 太靠左时保底到右边（演示边界）
+  let top = r.top;
+  if (top + th > window.innerHeight - 8) top = window.innerHeight - th - 8;
+  if (top < 8) top = 8;
+  tip.style.left = left + "px";
+  tip.style.top = top + "px";
+}
+function scheduleTooltip(block, fn) {
+  clearTimeout(hoverTimer);
+  hoverTimer = setTimeout(() => {
+    if (!block.matches(":hover")) return;
+    const tip = $("tooltip");
+    const code = CODE.slice(fn.start - 1, fn.end).map((l, i) => String(fn.start + i).padStart(2, " ") + "  " + l).join("\n");
+    tip.innerHTML = `<div class="tt-title">fn ${fn.name}（只读；悬停 0.5s）</div>` + escapeHtml(code);
+    positionTooltip(tip, block);
+  }, 500);
+}
+function hideTooltip() { clearTimeout(hoverTimer); $("tooltip").style.display = "none"; }
+function escapeHtml(s) { return s.replace(/[&<>]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;" }[c])); }
+
+$("topLine").addEventListener("input", (e) => { state.top = parseInt(e.target.value, 10); hideTooltip(); render(); });
+$("prev").addEventListener("click", () => { state.top = Math.max(1, state.top - 1); hideTooltip(); render(); });
+$("next").addEventListener("click", () => { state.top = Math.min(CODE.length, state.top + 1); hideTooltip(); render(); });
+$("reset").addEventListener("click", () => { state.top = 1; hideTooltip(); render(); });
+window.addEventListener("scroll", hideTooltip, true);
+render();
+</script>
+</body>
+</html>

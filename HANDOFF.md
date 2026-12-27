@@ -3,6 +3,8 @@
 > 当前值只认 `status/manifest.json` + 本文件；历史在 19/台账/`docs/l9.5`/git。瘦身前副本：`C:\Users\20823\Desktop\Man大文件\token-slim-2026-12-27\`。
 
 ## 当前状态
+- **D337（verify R35/R36 `498e5196`）**：R35 探针 40/40、零回归；R36 波末核；FN-2 独立复现 + **4 线性化缺口**（`f(); let g=f; g()`、`let g=f; f()`、`let g=f; f(); g()`、`let g=f; g(); let z=f()`）R37 应拒；观察 FP（调用前重赋值）接受冻结；H7/H8 FN-DIFF 接受；**P36b 不 clean**；R35/R36 未 clean；R37 WIP；R38–R39 矩阵/verify；R40 final；CI 账单；IR-83 OPEN。
+- **D336 函数定位条**：**只高亮 fn 声明行整行背景**；右键=**独立系统窗口**（只读/上下滚/可移动/缩放/关闭/置顶编辑器/失焦不关闭/实时刷新/右键他块先关旧再开新）；节流=限刷新频率（默认轻节流~100ms/帧，仍实时）；当前 fn 演示 `docs/demo/function-locator-demo-2026-12-27.html`。
 - **D335（P36b 复核 `dd83f02f`）**：技术核通过；**P36b 不 clean**（CI 账单 + FN-2 OPEN 必修 R37 + R35/R36 verify 待）；R36 收口 `7c731280`/回填 `2cf26403`；门 758s PASS（R35 树）；B9 36/40、31/40 clean；矩阵 99 行；FN=2 族（FN-1 修 R34；FN-2 OPEN）；**R37 WIP（FN-2 修复 check.rs；verify 探针已开始）**；R38–R39 矩阵/verify；R40 final；P36a 仍阻塞；CI 账单；IR-83 OPEN。
 - **✅ R36 收口（P36b 波末；未 clean）**：全量门 `scripts\check.cmd`（R35 树 `d07cb22b`；16:01:20–16:13:58 = **758s**）`TOTAL: fail=0 warn=1 info=5 -> PASS`；evidence OK（129/1901/6/1895/1897）；diagnostics PASS（102 codes）；R36 push CI run `52078613675` failure（4 jobs 0 steps；账单 annotation）；**P36b 不 clean（CI D321 + FN-2 OPEN + R35/R36 verify 待）**；矩阵 R36 版 99 行（`CLOSED 76 / FN-DIFF 3 / FIXED 2 / FN-OPEN 2 / ...`；A34/A35=FN-2 OPEN；A36–A38=保持允）；探针 N1–N6；**FN-2 必修 R37（P36c 首轮；D332/D333）**；R36 无代码改动；IR-83 OPEN。
 - **D333（矩阵 2D `bcd84427`）**：R35 A29 修复独立复核零回归；**FN-2 运行时别名确认**；**R36 波末全量门在 R35 树运行（16:01:20 起，不含 FN-2 修）→ P36b 不 clean**；**R36 收口（波末；未 clean；门 758s PASS/CI run 52078613675 failure/FN-2 OPEN；矩阵 99 行）**；**FN-2 必修移至 P36c 首轮 R37**；修好+CI 4/4 前 B9/P36b/P36c 不 clean；R32/P36a 仍阻塞；CI 账单；IR-83 OPEN。
