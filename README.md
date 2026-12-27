@@ -129,9 +129,9 @@ crates/
 
 ## 平台支持边界（开发期/C+2 候选；未发布）
 
-> 2026-12-23 D109/IR-30；**2026-12-27 D398 临时边界（待用户确认；task-158 记录，非最终支持声明）**；**当前无发布版本，C+2 冻结 E2 非 release-ready**；以下为当前候选/开发期支持边界，不是 1.0 发布支持声明。
+> 2026-12-23 D109/IR-30；**2026-12-27 D398 临时边界（待用户确认；task-158 记录）+ D402 readelf 定论（task-160/task-162 更正，非最终支持声明）**；**当前无发布版本，C+2 冻结 E2 非 release-ready**；以下为当前候选/开发期支持边界，不是 1.0 发布支持声明。
 
-- **Linux**：**D398 临时边界（2026-12-27；待用户确认；task-158 记录）**：当前二进制最低 **glibc ≥2.38**（捆绑 LLVM 23.1.7 需 `GLIBC_2.38`/2.36）；**Rocky 9.9/RHEL 9（glibc 2.34）不支持当前 LLVM 捆绑**（安装/rpm/回滚通过；doctor/LLVM 因缺 `GLIBC_2.38` 失败 = **兼容缺口，非 lanc 代码缺陷**；**不给 Rocky 9 通过**）；**Ubuntu 24.04（glibc 2.39）通过**（clean VM deb 32/0/2）；**Fedora 43（glibc 2.42）通过**（strict air-gap 62/0/3）；**Rocky 10 未测（D398；旧 F-04 2026-12-23 曾记 Rocky 10.3 clean VM 33/0/1 PASS，时点/口径待 task-160/Lead 统一）**；Debian 12 镜像占位（ENV/USER）；旧 glibc LLVM 独立工具链=后续可选任务/不现在做；**仍不关闭 GL-01/GL-10/Gate-L；不发布**；详见 `docs/l9.5/gl-01-glibc-support-matrix-2026-12-27.md`。
+- **Linux**（**D402 readelf 定论 + D398 临时边界，待用户确认；task-162 更正**）：**`lanc` 本体 = musl static-pie —— readelf 无 NEEDED / 无 PT_INTERP / 无 GLIBC 版本需求 → 无 glibc 动态依赖；不得写“lanc 本体最低 glibc ≥2.38/≥2.39”**。**完整工具链最低 glibc ≥2.38**（clang/ld.lld/llvm-as 直接 GLIBC ≤2.34；但捆绑 `libstdc++.so.6` 需 `GLIBC_2.38`+2.36、`libgcc_s.so.1` 需 2.35；Rocky 9.9 日志 `GLIBC_2.38 not found` 由 `libstdc++.so.6` 要求）；**Rocky 9.9/RHEL 9（glibc 2.34）：lanc/安装/rpm/回滚可运行；完整工具链（doctor/`--run`）不支持；整体不通过（52/10/3）**；**Ubuntu 24.04（2.39）通过**（clean VM deb 32/0/2）；**Fedora 43（2.42）通过**（strict air-gap 62/0/3）；**Rocky 10 当前 bundle 未复测**（旧 F-04 2026-12-23 Rocky 10.3 33/0/1 为旧资产/旧时点证据，保留不删、不当当前已验）；Debian 12 镜像占位（ENV/USER）；**旧 IR-30/README “lanc≥2.39” 对当前产物不成立→历史化/更正**；**不给 Rocky 9 通过**；旧 glibc LLVM 独立工具链=后续可选任务/不现在做；**D398 临时边界待用户确认（非 waiver）；仍不关闭 GL-01/GL-10/Gate-L；不发布**；详见 `docs/l9.5/gl-01-glibc-support-matrix-2026-12-27.md`。
 - **Windows**：Windows 11 Enterprise LTSC 2024 Evaluation build 26100（clean VM、离线）full/Inno/portable 已验证；Inno 内部未直接读、clean Win11 同一 VM/无 checkpoint 为限制；物理/真机、arm64 clean VM、物理 air-gap ENV_BLOCKED（未做，不宣称）。
 - **嵌入式**：仍不支持 8/16；32/64 为主；Xtensa 为 D109 Tier 3 规划（不入 Gate-L/1.0 must；先 spike；不承诺全部 ESP32）。
 - **服务器**：已删除（D108）；只保留 std/Pure 内部必需系统基础。
