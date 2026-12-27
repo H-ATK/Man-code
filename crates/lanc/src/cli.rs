@@ -848,6 +848,7 @@ pub(crate) fn usage_text() -> String {
     out.push_str("      lanc --version                      —— 版本 / LLVM / host\n");
     out.push_str("      lanc env --json                     —— 给编辑器/IDE 读的环境（--json 可省，始终输出 JSON）\n");
     out.push_str("      lanc doctor [--json] [--target T]   —— 自检（D1–D16）\n");
+    out.push_str("      lanc termcheck                      —— 终端能力探针（输出终端类型/尺寸/颜色/Unicode；只读；详见 `lanc termcheck --help`）\n");
     out.push('\n');
     out.push_str("帮助：\n");
     out.push_str(
@@ -874,6 +875,7 @@ pub(crate) fn subcommand_help(cmd: &str) -> Option<&'static str> {
         "lsp" => "用法：lanc lsp\n      LSP 服务端（stdio JSON-RPC）。`--help` 只打印用法，不启动服务。\n      已实现：initialize / initialized / shutdown / exit；textDocument/didOpen、textDocument/didChange、textDocument/didClose（清该文件诊断）、textDocument/hover、textDocument/inlayHint（按请求 range 过滤）；服务端推送 textDocument/publishDiagnostics。\n",
         "dap" => "用法：lanc dap\n      DAP 服务端（stdio JSON-RPC；Windows x64）。`--help` 只打印用法，不启动服务；其它参数报错（exit 2）。\n      请求：initialize / launch / configurationDone / setBreakpoints / threads / stackTrace / scopes / variables / evaluate / next / stepIn / stepOut / continue / pause / terminate / disconnect / exceptionInfo。\n      运行中请求：pause / terminate / disconnect / setBreakpoints / threads 即时应答；stackTrace / scopes / variables / evaluate 返回「目标正在运行」；异常停住（reason=exception，含第二次机会）可用 exceptionInfo。\n      调试目标 stdout/stderr：在停点/退出时以 `output` 事件转发（category=stdout/stderr；不实时流式；不继承 DAP 协议管道）。\n      语义：断点（setBreakpoints 仅普通行断点、只支持本次调试的主源文件——其它文件 verified=false + 说明；带 condition/hitCondition/logMessage 的项**不支持**，返回 verified=false + 说明，不静默当普通断点）；stackTrace（startFrame/levels 分页；totalFrames=完整帧数；帧 id 仍为完整栈序号）；单步（stepIn 进调用；next/stepOut 越过调用，返回地址临时断点）；运行中 pause（reason=pause；暂停时清理未决步进）；scopes/variables/evaluate（`-g`）；terminate 结束目标；disconnect(terminateDebuggee=false) 保活脱离（含 pause/断点/单步停住时解冻放行）。\n",
         "edit" => "用法：lanc edit <文件.man> [--script <命令文件> | --keys <按键文件>]\n      编辑器核心（脚本驱动/按键记录；全屏前端未接入）\n",
+        "termcheck" => "用法：lanc termcheck\n      终端能力探针：打印终端类型/尺寸/颜色/Unicode 等能力（只读、无副作用；用于诊断/自动化）。\n      `--help` 只打印用法，不执行探针。\n",
         "audit" => "用法：lanc audit unsafe <文件.man>\n      unsafe 账本：列每个函数的 unsafe 块 / Cap 构造 / 用户地址 / 用户拷贝边界；\n      缺 #[unsafe(reason = \"...\")] 即失败（E-UNSAFE-REASON）。\n",
         "doctor" => "用法：lanc doctor [--json] [--target T]\n      自检（D1–D16）；--json 机器读；默认不联网\n",
         "env" => "用法：lanc env --json\n      给编辑器/IDE 读的环境（JSON；`--json` 可省，始终输出 JSON）\n",

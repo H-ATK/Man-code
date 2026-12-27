@@ -159,6 +159,14 @@
 - **回归**：`crates/lanc/tests/const_array_len.rs`（17 负例）、`crates/lanc/tests/const_len_expr.rs`（表达式正例 + 22 负例）、`l-types` 单测、`const_eval_ops.rs`/`const_eval_float_cast.rs`（共享语义）、`grammar_contract`（G-S-27..30）。
 - **证据**：`docs/l9.5/gl-11a-const-array-len-2026-12-19.md`、`docs/l9.5/gl-11a-const-len-expr-2026-12-19.md`、21 §253/§254。
 
+## P-305（B10-R13，task-125 / R-03 修复：`termcheck` 进 `--help`/`termcheck --help` + 多余参数 exit 2；contract-all 0 warn；D363/D365 单次推送）
+- **旧**：`termcheck` 在 `main.rs` 分发，但 `cli::subcommand_help` 无条目、主 `--help` 无该行 → `contract-cli` 记 `shipped_not_in_help_termcheck` **warn**；18 §8.1 标「未写 usage」；`termcheck --bogus` 静默忽略。
+- **修（`crates/lanc/src/{cli.rs,main.rs}`）**：① `subcommand_help("termcheck")`（用法 + 说明；`--help` 只打印用法不执行探针）；② `usage_text()` 主帮助加 termcheck 行；③ `main.rs` 多余参数报用法错误 exit 2（同 `lsp`）；④ `tests/cli.rs` 帮助表 + `tests/checks.rs::help_lists_every_shipped_command` 加 termcheck。
+- **验证**：`contract-cli -CheckOnly` **0 fail/0 warn/1 info PASS**（dispatched=15；doc 8.1=15；help flags=34）；`contract-all -CheckOnly` **0 fail/0 warn/5 info PASS**（R-03 warn 清零）；`termcheck --help` exit 0（不执行探针）；`termcheck --bogus` exit 2；主帮助含 termcheck；cli 65/65；help_lists 1/1；R-12 11/11（sha `04520CD34D33E5CB`）；示例 19 正确；clippy 0；evidence OK（129/1916/6/1910/1912）；测试总数 1912 不变（borrow 177）。
+- **边界/同步**：GL-07 未关闭（生成化/BI 单一源/`git diff` 自动回写/9 names planned/外部审计等余项）；18 §8.1/§8.2/§10 仍写「termcheck 未写进 --help/R-03 待决定」（历史注；**需 docs-delivery/Lead 同步**为已进 help、contract-all 0 warn、R-03 resolved）；B10 非 B9；IR-83 OPEN；A57（B10-R12 新发现；FN-DIFF 候选）待 Lead 判。
+- **状态**：**B9 40/40 收口、clean 36/40（D355）**；**B10 13/40（非 B9）**；**IR-83 [P0] OPEN（v56 83/OPEN 8；P0 4：IR-01/02/03/83；P2 4；closed 67；P0 45/41）**；用户选 C → Gate-L 其他关键块；无发布；P0 不 waiver；L2；Gate-L 未过；1.0 未完成；不预判 v57。
+- **位置/证据**：`crates/lanc/src/cli.rs`、`crates/lanc/src/main.rs`、`crates/lanc/tests/{cli.rs,checks.rs}`；`docs/l9.5/b10-r13-r03-termcheck-help-2026-12-27.md`、B10 台账、P-305、21 §540。
+
 ## P-304（B10-R12，GAP-03 矩阵复核 + 边界发现：A18 细化；**A57 新发现（FN-DIFF 候选；IR-83 同族；报 Lead 判）**；D363/D365 单次推送）
 - **A18 细化（对齐项）**：只读闭包存活期写根/写捕获路径/捕获前写根 → 拒（Rust E0506 对齐）；死亡后写/读根 → 允（Rust OK）→ A18=CLOSED B10-R12。
 - **⚠ A57 新发现（报 Lead 判；不写成安全）**：A18d `let mut f=||{sa.arr[0].inner.r.a=9;...}; p5.a=7; f()` 与 A18h `let mut f=||{sa.w.inner.r.a=9;...}; p5.a=7; f()` → **Man 允（run=9/18）/ Rust E0506**；根因：FnMut 闭包 env 持 `&mut p5` 副本 + 外部写根；闭包捕获后 sa 不再使用 → 根 `&mut p5` 事实不阻挡根写；运行时同一位置顺序写（无双重释放/错值/悬挂）；含后续 `sa.w` 读/移（A18g/A18i）→ 拒；**IR-83 同族；是否 P0/FN-DIFF 由 Lead 判；不新开 IR/P0 族**。

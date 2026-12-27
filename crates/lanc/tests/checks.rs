@@ -1267,6 +1267,7 @@ fn help_lists_every_shipped_command() {
         "audit",
         "doctor",
         "env",
+        "termcheck",
         "--version",
     ] {
         assert!(text.contains(cmd), "用法里缺 `{cmd}`：\n{text}");

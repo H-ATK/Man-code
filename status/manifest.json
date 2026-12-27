@@ -1,8 +1,8 @@
 {
-  "stage": "**B10 12/40（R1–R4、R8、R11 FIXED；R6 A53；R9 A15、R10 B7、R12 A18 细化 CLOSED；R12 A57 FN-DIFF 候选报 Lead 判；R5/R7 GAP-25 探针；borrow 177；测试 1912；非 B9）**；**B9 40/40 收口；clean 36/40；P36a/P36c clean、P36b/P36 不 clean（D355）**；**IR-83 [P0] OPEN（v56：83/OPEN 8；P0 4；P2 4；closed 67；P0 45/41）**；**用户选 C → Gate-L 其他关键块**；**D363/D365：单次推送；D367：可能计费先报用户**；**D366：net $0.00、不欠 $300、public 免费**；**D364：R13+ GAP-03 → GAP-07/GL-04d → GL-04c → GL-11j**；**Gate-L NOT_PASSED；1.0 未完成**；无发布/P0 不 waiver/L2；不预判 v57。",
-  "updated_at": "2026-12-27T18:55:22+08:00",
+  "stage": "**B10 13/40（R1–R4、R8、R11 FIXED；R6 A53；R9 A15、R10 B7、R12 A18 细化 CLOSED；R12 A57 FN-DIFF 候选报 Lead 判；R13 task-125/R-03 修复（termcheck help；contract-all 0 warn）；borrow 177；测试 1912；非 B9）**；**B9 40/40 收口；clean 36/40；P36a/P36c clean、P36b/P36 不 clean（D355）**；**IR-83 [P0] OPEN（v56：83/OPEN 8；P0 4；P2 4；closed 67；P0 45/41）**；**用户选 C → Gate-L 其他关键块**；**D363/D365：单次推送；D367：可能计费先报用户**；**D366：net $0.00、不欠 $300、public 免费**；**D364：R14+ A57 复核 → GAP-03 → GAP-07/GL-04d → GL-04c → GL-11j**；**Gate-L NOT_PASSED；1.0 未完成**；无发布/P0 不 waiver/L2；不预判 v57。",
+  "updated_at": "2026-12-27T18:58:19+08:00",
   "tests": 1912,
-  "commit": "B10-R12（本轮单 commit；见 git log）",
+  "commit": "B10-R13（本轮单 commit；见 git log）",
   "release_status": "NO_RELEASED_VERSION；Gate-L NOT_PASSED；1.0 未完成；发布仅用户决定",
   "release_policy": {
     "decision": "D121–D125",
@@ -72,11 +72,12 @@
   },
   "tasks": {
     "mainline": "B9 40/40 收口；P36 终稿/verify 验收；用户选 A 修账单（保持私有）；待账单好后重跑 R32/R36/R40 CI；之后 P36 clean 复核/Gate-L 其他块",
-    "mainline_b10": "B10 R1–R40（R1–R4、R8、R11 FP FIXED；R6 A53；R9/R10/R12 矩阵复核；R12 A57 FN-DIFF 候选报 Lead；R5/R7 GAP-25 探针；非 B9）；R13+：A57 复核 → GAP-03 → GAP-07/GL-04d → GL-04c → GL-11j；D363/D365/D367 成本纪律",
+    "mainline_b10": "B10 R1–R40（R1–R4、R8、R11 FP FIXED；R6 A53；R9/R10/R12 矩阵复核；R12 A57 FN-DIFF 候选报 Lead；R13 task-125/R-03 修复；R5/R7 GAP-25 探针；非 B9）；R14+：A57 复核 → GAP-03 → GAP-07/GL-04d → GL-04c → GL-11j；D363/D365/D367 成本纪律",
     "gate_l": "task-114/115 已交；B10-R2–R12 复核待；task-118/119 进行中/待",
     "docs": "task-113/116/117 已验收；B2 手册 14–17；B3/B4 批准；B5 HTML 未授权",
     "pending": "clean VM 需用户；UEFI 范围待用户；GAP-35 OPEN；A57 待 Lead 判",
-    "done": "task-99/100/105–113/115–117 completed"
+    "done": "task-99/100/105–113/115–117 completed",
+    "r03": "R-03 FIXED（task-125）：termcheck 进 --help；contract-cli 0 fail/0 warn/1 info；contract-all 0 fail/0 warn/5 info；18 §8.1/§8.2/§10 文字待 docs/Lead 同步"
   },
   "b7": {
     "rounds_done": 29,
@@ -440,12 +441,12 @@
     "implication": "public standard runners free; code/CI logs visible; LICENSE MITNC-1.0/source-available; no release/tags"
   },
   "b10": {
-    "rounds_done": 12,
-    "rounds_committed": 12,
+    "rounds_done": 13,
+    "rounds_committed": 13,
     "rounds_total": 40,
-    "current_round": 12,
-    "state": "B10 12/40；R12 收口（A18 细化；A57 报 Lead 判；非 B9）",
-    "ci_backfill": "R1/R3–R7 4/4；R2 hash-fix flake；R8–R11 待回填；R12 待"
+    "current_round": 13,
+    "state": "B10 13/40；R13 收口（task-125/R-03 修复；contract-all 0 warn；非 B9）",
+    "ci_backfill": "R1/R3–R7 4/4；R2 hash-fix flake；R8–R12 待回填；R13 待"
   },
   "ci_status": "D321 账单阻塞（R32–R40 未 clean）→ D352 用户选 B 临时公开 → D353 保持 public；D354：R32/R36/R40 均 4/4 success；D355 clean 36/40（P36a/P36c clean、P36b/P36 不 clean）；B10-R1 run 52088269927 4/4 success；B10-R2 runs 52090083299/52090107261 排队/进行中",
   "p36": {
@@ -477,7 +478,7 @@
     "independent_matrix": "b553ead0; NOT_PASSED; 0 signable; core-first confirmed"
   },
   "pending_user": "human external auditor arrangement; clean-VM Windows UAC/window; physical UEFI hardware (optional); GL-10 release/rollback policy separate; COMMON-01 external users; clean VM Linux may need UAC/window",
-  "gl07": "contract-all 0 fail/1 warn/5 info (WARN R-03 termcheck --help); contract-bi 0 fail/0 warn/2 info; R-11/BI-30 handled; 9 source-missing planned/unimplemented; R-03 fix assigned task-125; contract-bi CI task-124; BI single-source manual/generation R-04 documented gap; GL-07 NOT closed",
+  "gl07": "contract-all 0 fail/0 warn/5 info；contract-bi 0/0/2；R-03 resolved（termcheck help，B10-R13）；GL-07 未关闭（生成化/BI 单一源/CI 等余项）",
   "billing_incident": "2026-12-27 用户报 $300+；Man-code 12 月 2,500 runs（抽样 800：678 success/均 13.6m；4 jobs）；他仓 0；token 无 billing；疑私仓期高频 docs/state 触发全量 CI 超额；Lead 责任；详见 docs/l9.5/github-actions-usage-incident-2026-12-27.md；金额以用户 Billing 为准",
   "ci_governance": "pending user: cancel queued docs/state-only CI; paths-ignore for status/AGENTS/HANDOFF/19/docs/l9.5; batch commits; monitor minutes/queue; no private CI without limit; public free",
   "d363": "GitHub Actions billing incident: user reports $300+; verified Man-code Dec total 2500 runs; sample 800: 678 success/108 failure/14 other; avg 13.6m; 4 jobs; other 10 private repos 0 runs; token lacks billing; likely Actions overage from frequent docs/state-triggered full CI; Lead responsibility; doc github-actions-usage-incident + Support draft; recommend spending limit $0/check invoices/support; pending user for cancel queued docs CI + paths-ignore; task-121 dac18edb accepted; B10 2/40; IR-83 OPEN; no release/P0 waiver/L2",

@@ -787,6 +787,11 @@ fn run_main() -> ExitCode {
         return ExitCode::from(lsp::serve() as u8);
     }
     if args[0] == "termcheck" {
+        // R-03（task-125）：`termcheck` 已进 `--help`/`termcheck --help`；与 `lsp` 一致，多余参数报用法错误（exit 2）。
+        if let Some(extra) = args.get(1) {
+            eprintln!("错误：`termcheck` 不接受参数 `{extra}`（只有 --help）");
+            return ExitCode::from(2);
+        }
         print!("{}", term::probe());
         return ExitCode::SUCCESS;
     }

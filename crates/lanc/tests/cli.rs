@@ -468,8 +468,20 @@ fn subcommand_help_flags_print_usage_without_side_effects() {
     let _ = std::fs::remove_dir_all(&cwd);
     std::fs::create_dir_all(&cwd).expect("建临时 cwd");
     let cmds = [
-        "new", "build", "run", "pkg", "target", "fmt", "doc", "edit", "audit", "doctor", "env",
-        "lsp", "dap",
+        "new",
+        "build",
+        "run",
+        "pkg",
+        "target",
+        "fmt",
+        "doc",
+        "edit",
+        "audit",
+        "doctor",
+        "env",
+        "lsp",
+        "dap",
+        "termcheck",
     ];
     for cmd in cmds {
         for flag in ["--help", "-h"] {

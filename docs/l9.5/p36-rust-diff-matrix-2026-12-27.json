@@ -32,7 +32,7 @@
       "E5/E6 返回含引用聚合/引用（GAP-03；v1 无生命周期；非 FN）"
     ],
     "ir83": "OPEN（不关闭；不新开）",
-    "note": "v56（D346）；B10-R12 A18 细化 + A57 FN-DIFF 候选（报 Lead 判；矩阵 118 行）；IR-83 OPEN；B9 clean 36/40；D363/D365 单次推送；不预判 v57",
+    "note": "v56（D346）；B10-R13 R-03 termcheck help 修复（contract-all 0 warn；GL-07 CLI 契约 PASS）；IR-83 OPEN；B9 clean 36/40；D363/D365 单次推送；不预判 v57",
     "fn_diff": [
       "C23 循环内字段重借用（Man allow / rustc E0499；rustc-conservative；运行时安全；待 Lead 决定）"
     ],
@@ -158,6 +158,12 @@
       "对齐：拒 A18a/A18c/A18e（Rust E0506）；允 A18b→21 / A18j→16 / A18f→42（Rust OK）；A57：A18d/A18h 允（Rust E0506）；A18g/A18i 拒",
       "回归 `root_write_after_capture_b10r12`（3 拒+3 允；仅对齐项）；borrow 176→177；总测试 1911→1912；R-12 11/11（0F8CDC9F39FFADBA）",
       "矩阵 118 行：A18=CLOSED B10-R12；A57=FN-DIFF 候选；CLOSED 90；FP 3；FN-DIFF 4；FIXED 15；**B10 12/40；非 B9；B9 clean 36/40；D363/D365 单次推送；A57 报 Lead 判**"
+    ],
+    "r53": [
+      "**B10-R13（R53；task-125 R-03 修复；GL-07 CLI 契约）**：`lanc termcheck` 进 `--help`/`termcheck --help`（+ 多余参数 exit 2）；`contract-cli -CheckOnly` **0 fail/0 warn/1 info PASS**；`contract-all -CheckOnly` **0 fail/0 warn/5 info PASS**（R-03 warn 清零）；18 §8.1/§8.2/§10「未写 usage」文字待 docs/Lead 同步（历史注）",
+      "测试：tests/cli.rs 子命令帮助表加 termcheck；tests/checks.rs help_lists 加 termcheck；cli 65/65；help_lists 1/1；R-12 11/11（sha 04520CD34D33E5CB）；示例 19 正确；clippy 0；测试总数 1912 不变（borrow 177）",
+      "CLI：termcheck --help exit 0（不执行探针）；termcheck --bogus exit 2；主帮助含 termcheck 行；GL-07 不关闭（生成化/BI 单一源等余项）",
+      "B10 13/40；非 B9；B9 clean 36/40（D355）；IR-83 OPEN；D363/D365 单次推送"
     ]
   },
   "rows": [
