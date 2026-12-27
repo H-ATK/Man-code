@@ -9066,3 +9066,79 @@ fn aggregate_vec_extend_slice_and_closure_r28() {
     rej("b9r28_closure_after_field_move_rejected", &mk("    sa.arr[0] = sa.w\n    let f = || -> i64 { return sa.w.inner.r.a }\n    let z: i64 = f()\n    return z\n"));
     rej("b9r28_closure_capture_then_move_rejected", &mk("    let f = || -> i64 { return sa.w.inner.r.a }\n    sa.arr[0] = sa.w\n    let z: i64 = f()\n    return z\n"));
 }
+
+// ---------------------------------------------------------------- B9-R29：`vec_get` 值聚合的只读链（`vec_get(vv,0).inner.r.a` 读；P35g FP）
+/// B9-R29（B9 第二十九轮；基线 B9-R28 `f0c8a803`；rustc 1.100.1 对照；**P35=B9 R21–R30**）：
+/// **`vec_get` 值聚合的共享标量读链收口（P35g FP）+ 可变/整体使用保持拒（IR-83 仍 OPEN，不关闭）**：
+/// - **P35g FP**：`vec_get(vv, 0usize).inner.r.a`（字段读）、`print("@{vec_get(vv,0).inner.r.a}")` 旧拒
+///   （R27 对值聚合 `VecGet` 一律拒；rustc 允：`vv[0].inner.r.a` 只读）；修：`vec_get_reads_only`——
+///   MIR 读嵌套字段会先把中间值聚合/`&mut` 字段复制进内部临时（`_u = copy _t.inner`、`_v = copy _u.r`），
+///   以 `safe` 追踪只读链（内部临时 ← safe 字段链）；仅当 safe 根上全部使用为**标量读/共享标量借用**
+///   且至少一次读时允许；B7-R17「内部临时 ← 投影 `&mut`」对**内部临时源**放行（用户可见复制仍拒）。
+/// - **仍拒**：绑定/整体移动（`let w: W2 = vec_get(..)`、`let h: Wn = vec_get(..).inner`）、按值传参
+///   （`take_wn(vec_get(..).inner)`）、可变借用/方法（`vec_get(..).inner.r.bump(1)`）、无使用（`let w = vec_get..`）、
+///   索引读等（E0507 族；复制 `&mut` 走可变借用会别名）。
+///
+/// 允（rustc 允）：`vec_get(vv,0).inner.r.a` 读、格式化读、`+ 1`、`&vec_get(..).inner.r.a` 共享标量引用、标量 `vec_get`。
+/// 拒（rustc 拒）：绑定/传参整体或值聚合字段、可变借用/方法、无使用（E0507 族）。
+/// 边界（→R30+）：闭包整根 env 捕获部分移动后目标/兄弟读 FP；`return t.0`/`return w`（v1 无生命周期 GAP，
+/// 非本族 FN）；`vec_get(vv,0).arr[0]`（含 Index）保守拒；Vec-of-agg/`HashMapGet`、复杂重初始化；
+/// `VecGet` 读链含 `&mut` 字段时可变借用仍拒（正确；只读链放行）。
+#[test]
+fn aggregate_vec_get_read_through_r29() {
+    let rej = |name: &str, src: &str| {
+        let s = format!("{HEADER}\n{src}");
+        let (ok, err) = check(name, &s);
+        assert!(!ok, "[{name}] 应被拒绝：{err}\n{s}");
+    };
+    let acc = |name: &str, src: &str| {
+        let s = format!("{HEADER}\n{src}");
+        let (ok, err) = check(name, &s);
+        assert!(ok, "[{name}] 不应被拒绝：{err}\n{s}");
+    };
+    let st = "struct P121 {\n    a: i64,\n    b: i64\n}\nimpl P121 {\n    fn bump(&mut self, k: i64) i64 {\n        self.a += k\n        return self.a\n    }\n}\nstruct Wn121 {\n    r: &mut P121,\n    s: &mut P121\n}\nstruct W2121 {\n    inner: Wn121,\n    r: &mut P121,\n    s: &mut P121\n}\nfn take_wn121(x: Wn121) i64 {\n    return x.r.a\n}\n";
+    let mk = |body: &str| {
+        format!("{st}fn main() i64 {{\n    let mut p1: P121 = P121(1i64, 2i64)\n    let mut q1: P121 = P121(3i64, 4i64)\n    let mut p2: P121 = P121(5i64, 6i64)\n    let mut q2: P121 = P121(7i64, 8i64)\n    let mut vv: Vec<W2121> = vec_new()\n    let w1: W2121 = W2121(Wn121(&mut p1, &mut q1), &mut p2, &mut q2)\n    vec_push(vv, w1)\n{body}}}\n")
+    };
+    // 允：P35g FP 修复——vec_get 值聚合的标量字段读/格式化读/共享标量引用
+    acc(
+        "b9r29_vec_get_field_read_allowed",
+        &mk("    let z: i64 = vec_get(vv, 0usize).inner.r.a\n    return z\n"),
+    );
+    acc(
+        "b9r29_vec_get_format_read_allowed",
+        &mk("    print(\"@{vec_get(vv, 0usize).inner.r.a}\")\n    return 0i64\n"),
+    );
+    acc(
+        "b9r29_vec_get_field_add_allowed",
+        &mk("    let z: i64 = vec_get(vv, 0usize).inner.r.a + 1i64\n    return z\n"),
+    );
+    acc(
+        "b9r29_vec_get_shared_ref_scalar_allowed",
+        &mk(
+            "    let q: &i64 = &vec_get(vv, 0usize).inner.r.a\n    let z: i64 = *q\n    return z\n",
+        ),
+    );
+    acc("b9r29_vec_get_i64_allowed", &mk("    let mut vs: Vec<i64> = vec_new()\n    vec_push(vs, 5i64)\n    let z: i64 = vec_get(vs, 0usize)\n    return z\n"));
+    // 拒：绑定/整体/值聚合字段/传参/可变借用/无使用（E0507 族）
+    rej(
+        "b9r29_vec_get_bind_whole_rejected",
+        &mk("    let w: W2121 = vec_get(vv, 0usize)\n    let z: i64 = w.inner.r.a\n    return z\n"),
+    );
+    rej(
+        "b9r29_vec_get_bind_wn_rejected",
+        &mk("    let h: Wn121 = vec_get(vv, 0usize).inner\n    let z: i64 = h.r.a\n    return z\n"),
+    );
+    rej(
+        "b9r29_vec_get_pass_wn_rejected",
+        &mk("    let z: i64 = take_wn121(vec_get(vv, 0usize).inner)\n    return z\n"),
+    );
+    rej(
+        "b9r29_vec_get_mut_bump_rejected",
+        &mk("    let z: i64 = vec_get(vv, 0usize).inner.r.bump(1i64)\n    return z\n"),
+    );
+    rej(
+        "b9r29_vec_get_unused_bind_rejected",
+        &mk("    let w: W2121 = vec_get(vv, 0usize)\n    return 0i64\n"),
+    );
+}

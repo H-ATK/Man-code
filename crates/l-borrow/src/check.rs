@@ -6778,6 +6778,267 @@ fn check_aggregate_move_uses(f: &MirFn, types: &TypeTable, diags: &mut Vec<Diagn
         a.0 == b.0
             && (a.1 == b.1 || a.1.starts_with(b.1.as_slice()) || b.1.starts_with(a.1.as_slice()))
     };
+    // B9-R29（P35g FP）：`vec_get(vv, i)` 的**值聚合结果**只被**共享读取标量字段**时允许
+    // （`vec_get(vv,0).inner.r.a`、`print("@{vec_get(vv,0).inner.r.a}")`；rustc 允：`vv[0].inner.r.a` 读）；
+    // 绑定/整体移动/按值传参/可变借用（`&mut vec_get(..).inner.r`）/索引读/无使用仍拒（E0507 族）。
+    // MIR 读嵌套字段会先把中间值聚合字段复制进内部临时（`_u = copy _t.inner`）；`safe` 追踪这些只读链
+    //（内部临时 ← safe 字段链且叶为值聚合），只有 safe 根上的**标量读/共享标量借用**算读。
+    let vec_get_reads_only = |root: u32| -> bool {
+        let scalar_read = |p: &Place| -> bool {
+            !p.projections.is_empty()
+                && !p
+                    .projections
+                    .iter()
+                    .any(|pr| matches!(pr, Projection::Index { .. }))
+                && place_ty_of(f, p).is_some_and(|ty| {
+                    !is_agg_val(ty)
+                        && !matches!(types.data(ty), l_types::TyData::Ref { mutable: true, .. })
+                })
+        };
+        // 只读链叶：值聚合（Wn/W2）或 `&mut` 引用字段（`_u.r`）可复制进内部临时继续只读；
+        // 之后对 safe 根的可变借用/写/传参/整体移动一律判坏（见下）。
+        let chain_leaf = |p: &Place| -> bool {
+            place_ty_of(f, p).is_some_and(|ty| {
+                is_agg_val(ty)
+                    || matches!(types.data(ty), l_types::TyData::Ref { mutable: true, .. })
+            })
+        };
+        // 只读链：safe 根字段（值聚合/`&mut` 字段）复制进内部临时 → 该临时也 safe。
+        let mut safe: BTreeSet<u32> = BTreeSet::new();
+        safe.insert(root);
+        let mut changed = true;
+        let mut guard = 0usize;
+        while changed {
+            changed = false;
+            guard += 1;
+            if guard > 64 {
+                break;
+            }
+            for block in &f.blocks {
+                for stmt in &block.stmts {
+                    if let Statement::Assign { place, value } = stmt {
+                        if user_local(place.local.0) || safe.contains(&place.local.0) {
+                            continue;
+                        }
+                        if let Rvalue::Use(p) = value {
+                            if safe.contains(&p.local.0)
+                                && !p.projections.is_empty()
+                                && p.projections
+                                    .iter()
+                                    .all(|pr| matches!(pr, Projection::Field { .. }))
+                                && chain_leaf(p)
+                            {
+                                safe.insert(place.local.0);
+                                changed = true;
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        let in_safe = |p: &Place| safe.contains(&p.local.0);
+        let field_copy_def = |tgt: &Place, value: &Rvalue| -> bool {
+            if user_local(tgt.local.0) || !safe.contains(&tgt.local.0) {
+                return false;
+            }
+            if let Rvalue::Use(p) = value {
+                safe.contains(&p.local.0)
+                    && !p.projections.is_empty()
+                    && p.projections
+                        .iter()
+                        .all(|pr| matches!(pr, Projection::Field { .. }))
+                    && chain_leaf(p)
+            } else {
+                false
+            }
+        };
+        let mut reads = 0usize;
+        let mut bad = false;
+        let mut _why = String::new();
+        let op_hits = |op: &Operand| -> bool {
+            if let Operand::Copy(p) | Operand::Move(p) = op {
+                in_safe(p)
+            } else {
+                false
+            }
+        };
+        for block in &f.blocks {
+            for stmt in &block.stmts {
+                match stmt {
+                    Statement::Assign { place, value } => {
+                        if in_safe(place) {
+                            // 定义语句：`_t = vec_get(...)`（根）或 `_u = copy _t.field`（安全只读链）→ 跳过。
+                            if matches!(value, Rvalue::VecGet { .. })
+                                || field_copy_def(place, value)
+                            {
+                                continue;
+                            }
+                            bad = true;
+                            _why.push_str(&format!("T[{}];", render_place(place, f)));
+                            continue;
+                        }
+                        match value {
+                            Rvalue::Use(p) => {
+                                if in_safe(p) {
+                                    if scalar_read(p) {
+                                        reads += 1;
+                                    } else {
+                                        bad = true;
+                                        _why.push_str(&format!("U[{}];", render_place(p, f)));
+                                    }
+                                }
+                            }
+                            Rvalue::Ref {
+                                place: rp, mutable, ..
+                            } => {
+                                if in_safe(rp) {
+                                    if *mutable || !scalar_read(rp) {
+                                        bad = true;
+                                        _why.push_str(&format!(
+                                            "R{}({})[{}];",
+                                            mutable,
+                                            "*",
+                                            render_place(rp, f)
+                                        ));
+                                    } else {
+                                        reads += 1;
+                                    }
+                                }
+                            }
+                            Rvalue::Binary { lhs, rhs, .. } => {
+                                if op_hits(lhs) || op_hits(rhs) {
+                                    bad = true;
+                                }
+                            }
+                            Rvalue::Unary { operand, .. } | Rvalue::Cast { operand, .. } => {
+                                if op_hits(operand) {
+                                    bad = true;
+                                }
+                            }
+                            Rvalue::Call { args, .. } => {
+                                if args.iter().any(op_hits) {
+                                    bad = true;
+                                }
+                            }
+                            Rvalue::Aggregate { fields, .. } => {
+                                if fields.iter().any(op_hits) {
+                                    bad = true;
+                                }
+                            }
+                            Rvalue::VecPush { value: v, .. }
+                            | Rvalue::VecSet { value: v, .. }
+                            | Rvalue::VecInsert { value: v, .. }
+                            | Rvalue::HashMapInsert { value: v, .. } => {
+                                if op_hits(v) {
+                                    bad = true;
+                                }
+                            }
+                            Rvalue::HashMapGetOrInsert { default, .. } => {
+                                if op_hits(default) {
+                                    bad = true;
+                                }
+                            }
+                            Rvalue::Format { parts, .. }
+                            | Rvalue::Print { parts, .. }
+                            | Rvalue::Kprint { parts, .. } => {
+                                for part in parts {
+                                    let hit = match part {
+                                        FormatPart::Int { value, .. }
+                                        | FormatPart::Float { value, .. } => {
+                                            if op_hits(value) {
+                                                Some(true)
+                                            } else {
+                                                None
+                                            }
+                                        }
+                                        FormatPart::Bool(op) | FormatPart::Str(op) => {
+                                            if op_hits(op) {
+                                                Some(true)
+                                            } else {
+                                                None
+                                            }
+                                        }
+                                        FormatPart::Lit { .. } => None,
+                                    };
+                                    if hit == Some(true) {
+                                        bad = true;
+                                    }
+                                }
+                            }
+                            Rvalue::FormatInto { buf, parts, .. } => {
+                                if op_hits(buf) {
+                                    bad = true;
+                                }
+                                for part in parts {
+                                    let hit = match part {
+                                        FormatPart::Int { value, .. }
+                                        | FormatPart::Float { value, .. } => {
+                                            if op_hits(value) {
+                                                Some(true)
+                                            } else {
+                                                None
+                                            }
+                                        }
+                                        FormatPart::Bool(op) | FormatPart::Str(op) => {
+                                            if op_hits(op) {
+                                                Some(true)
+                                            } else {
+                                                None
+                                            }
+                                        }
+                                        FormatPart::Lit { .. } => None,
+                                    };
+                                    if hit == Some(true) {
+                                        bad = true;
+                                    }
+                                }
+                            }
+                            _ => {
+                                let mut paths: Vec<(u32, Vec<String>)> = Vec::new();
+                                agg_collect_place_paths(value, &mut paths);
+                                if paths.iter().any(|(r, _)| safe.contains(r)) {
+                                    bad = true;
+                                }
+                            }
+                        }
+                    }
+                    Statement::Drop { place } => {
+                        if in_safe(place) {
+                            bad = true;
+                        }
+                    }
+                    Statement::Asm { args, outputs, .. } => {
+                        for (_, op) in args {
+                            if op_hits(op) {
+                                bad = true;
+                            }
+                        }
+                        for (_, p) in outputs {
+                            if in_safe(p) {
+                                bad = true;
+                            }
+                        }
+                    }
+                    _ => {}
+                }
+            }
+            match &block.terminator {
+                Terminator::SwitchInt {
+                    discriminant: Operand::Copy(p) | Operand::Move(p),
+                    ..
+                } if in_safe(p) => {
+                    bad = true;
+                }
+                Terminator::Return {
+                    value: Some(Operand::Copy(p) | Operand::Move(p)),
+                } if in_safe(p) => {
+                    bad = true;
+                }
+                _ => {}
+            }
+        }
+        !bad && reads > 0
+    };
     for (bi, block) in f.blocks.iter().enumerate() {
         let mut state: BTreeSet<(u32, Vec<String>)> = fin[bi].clone();
         for stmt in &block.stmts {
@@ -6807,7 +7068,11 @@ fn check_aggregate_move_uses(f: &MirFn, types: &TypeTable, diags: &mut Vec<Diagn
                 if let Rvalue::VecGet { elem, .. } = value {
                     // 仅**值聚合**元素（结构/元组/数组/枚举含 `&mut`）；`Vec<&mut i64>` 的
                     // `&mut *vec_get(v,i)` 重借用语义由 B7-R19/R25 既有规则管（保持允）。
-                    if is_agg_val(*elem) {
+                    // B9-R29：内部临时 `tmp` 且仅共享读取标量字段（`vec_get(vv,0).inner.r.a`）→ 允；
+                    // 其余（绑定到用户局部/整体移动/传参/可变借用/索引/无使用）仍拒。
+                    let root = place.local.0;
+                    let internal = !user_local(root);
+                    if is_agg_val(*elem) && !(internal && vec_get_reads_only(root)) {
                         let src_txt = render_place(place, f);
                         diags.push(
                             Diagnostic::error(
@@ -7138,8 +7403,10 @@ fn check_mut_ref_copy_out(
                         .with_help("改用 `&mut *q` 显式重借用（受借用检查）；或让分支直接 `&mut *q`"),
                     );
                 }
-                // B7-R17：内部临时 ← 投影 `&mut`（`match { 0 => w.r, .. }`；RB）→ 拒
-                if !src.projections.is_empty() {
+                // B7-R17：内部临时 ← 投影 `&mut`（`match { 0 => w.r, .. }`；RB）→ 拒。
+                // B9-R29：源本身是**内部临时**（`_v = copy _u.r`，VecGet 只读链的中间传播；非用户可见）
+                // → 允许；带 `&mut` 的用户可见复制仍由具名源/其它规则拦（可变借用/传参/写另判）。
+                if !src.projections.is_empty() && !is_internal_name(f, src) {
                     let src_txt = render_place(src, f);
                     return Some(
                         Diagnostic::error(

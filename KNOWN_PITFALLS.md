@@ -159,6 +159,17 @@
 - **回归**：`crates/lanc/tests/const_array_len.rs`（17 负例）、`crates/lanc/tests/const_len_expr.rs`（表达式正例 + 22 负例）、`l-types` 单测、`const_eval_ops.rs`/`const_eval_float_cast.rs`（共享语义）、`grammar_contract`（G-S-27..30）。
 - **证据**：`docs/l9.5/gl-11a-const-array-len-2026-12-19.md`、`docs/l9.5/gl-11a-const-len-expr-2026-12-19.md`、21 §253/§254。
 
+## P-281（B9-R29，`vec_get` 值聚合的共享标量读链——P35g FP 修复；可变/整体使用保持拒；IR-83 仍 OPEN）
+- **P35g 保守 FP → 允**：`let z: i64 = vec_get(vv,0usize).inner.r.a`、`print("@{vec_get(vv,0usize).inner.r.a}")`、`+ 1`、`&vec_get(vv,0usize).inner.r.a`（共享标量引用）——R26/R27 拒（rustc 允：`vv[0].inner.r.a` 只读）；R29 修。
+- **MIR 只读链**：读嵌套字段 lowering 先把中间值聚合/`&mut` 字段复制进内部临时（`_t = vec_get`；`_u = copy _t.inner`；`_v = copy _u.r`；再标量读）；R29 `vec_get_reads_only`：`safe` 集（内部临时 ← safe 字段链，叶为值聚合/`&mut` 引用）不动点；safe 根上仅标量读/共享标量借用/格式标量操作数算读；绑定/整体/传参/可变借用/写/Drop/return/switch/索引 → 判坏；至少一次读。
+- **B7-R17 内部临时源放行**：`check_mut_ref_copy_out`「内部临时 ← 投影 `&mut`」仅对**用户可见源**拒；内部临时源（`_v = copy _u.r`）放行（与 B7-R14 对称）；用户可见复制仍拒。
+- **仍拒（E0507 族）**：`let w: W2 = vec_get(vv,0)`、`let h: Wn = vec_get(vv,0).inner`、`take_wn(vec_get(vv,0).inner)`、`vec_get(vv,0).inner.r.bump(1)`（可变借用/复制 `&mut` 后别名）、无使用绑定、索引读等。
+- **修（`crates/l-borrow/src/check.rs` R29）**：`vec_get_reads_only` 只读链 + `chain_leaf`；`VecGet` 拒条件 `is_agg_val && !(internal && vec_get_reads_only(root))`；B7-R17 `&& !is_internal_name(f, src)`；clippy 折叠 match 守卫、去调试。
+- **保持允（rustc 允）**：标量 `Vec<i64>` `vec_get`；`Vec<&mut i64>` 重借用；`vec_remove`/`vec_pop` 聚合移出；`vec_extend` 标量；R7–R28 全部（含 `sort_heap`/`real_bench`）。
+- **仍为保守 FP/边界（→R30+）**：闭包整根 env 捕获部分移动后目标/兄弟读 FP；`vec_get(vv,0).arr[0]`（Index）保守拒；`return t.0`/`return w`（v1 无生命周期 GAP，非本族 FN）；Vec-of-agg 嵌套/`HashMapGet`；复杂重初始化；其余未覆盖 Rvalue 变体。
+- **测试**：新 `aggregate_vec_get_read_through_r29`（**5 允+5 拒**）；borrow 158→159；总测试 1891；l-borrow 6/6；l-mir 53/0；l-hir 0/0；17 套件全绿；`real_bench` 通过；R-12 11/11（sha `8969FF19…`）；示例 19 正确；clippy 通过；evidence OK（B2 159/checks 406）。
+- **位置**：`crates/l-borrow/src/check.rs`、`crates/lanc/tests/borrow_soundness.rs`；证据 `docs/l9.5/b9-r29-vec-get-read-through-2026-12-27.md`；21 §516；B9 台账 R29。**IR-83 保持 OPEN（D282/D287/D289/D292；v56 83/OPEN 8（P0 4：IR-01/02/03/83））**；**P35=B9 R21–R30（R21–R27 clean；R28 完成；R29 完成待核；R30 待）**；P34=B9 R11–R20 收口 10/10（终稿 `c2c632e2`）；P33=B9 R1–R10 收口归档 10/10 PASS；array X3/X4 已收口（R7）；动态下标已收口（R8）；字段读下标无关根放行（R9）；无关根实参 R10 已修；死亡借用根 R11 已修；活跃共享借用 R12 已修；Vec 共享+读 R13 已修；结构兄弟字段 R14 已修；同字段名跨数组字段 R15 已修；Vec 死亡可变持有者 R16 已修；字段引用链兄弟区 &mut R17 已修；嵌套兄弟字段 R18 已修；下标后嵌套兄弟字段 &mut R19 已修；深层兄弟/写兄弟矩阵锁定 R20；含 &mut 嵌套聚合复制出地点 R21 保守部分收口；裸局部聚合移出后源再用 R22 收口；元素来源→字段/元素目标 + 调用实参移动 + 条件/循环重初始化 R23 收口；元素目标←字段来源 + 路径敏感 may-moved R24 收口；字段/元组部分移动 + 容器 API 裸局部移动 + 字段路径 CFG 敏感 R25 收口；实参/聚合字段部分移动 + 容器字段/元素/解引用来源移动 R26 收口；`vec_get` 聚合元素 + 格式字段读取 R27 收口；`vec_extend` 聚合切片 + 闭包边界 R28 收口；`vec_get` 值聚合只读链 R29 收口；B8/P32 归档（R22–R29）；B8 归档 29/40；B9 29/40；不预判 v57；不进 C+4。
+
 ## P-280（B9-R28，`vec_extend` 值聚合切片复制出 E0507/E0508 + 闭包 env 字段读取边界；IR-83 仍 OPEN）
 - **`vec_extend` 聚合切片 FN（E0507/E0508）**：`let mut v1: Vec<W2> = vec_new(); vec_extend(v1, &sa.arr)` 旧允→R28 拒「不能按值把含 `&mut` 的聚合从切片复制进容器（`vec_extend`）…（rustc E0507/E0508）」；本地 `[W2;2]`/`[Wn;2]` 切片亦拒；源不用亦拒（切片元素不可移出）；标量 `Vec<i64>` `vec_extend`（`&a`/`&si.a`）保持允；`Vec<&mut i64>` 的 `vec_extend` 保持既有拒（`不能用 vec_extend 复制 &mut 引用元素`）。
 - **闭包字段读取边界（既有规则；探针确认）**：闭包正常读字段（`|| -> i64 { return sa.w.inner.r.a }`）允；字段移出后闭包读源字段 → 拒（字段路径）；闭包先捕获后移出 → 拒（既有 env 规则）。**FP 边界**：Man 闭包 env 复制**整根**聚合；`sa.arr[0]=sa.w` 后闭包读目标 `sa.arr[0].inner.r.a`（Rust 2021 不相交捕获允）→ Man 因整根拷贝判「已移动字段」拒（保守 FP→R29+）。
