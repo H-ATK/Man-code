@@ -159,6 +159,14 @@
 - **回归**：`crates/lanc/tests/const_array_len.rs`（17 负例）、`crates/lanc/tests/const_len_expr.rs`（表达式正例 + 22 负例）、`l-types` 单测、`const_eval_ops.rs`/`const_eval_float_cast.rs`（共享语义）、`grammar_contract`（G-S-27..30）。
 - **证据**：`docs/l9.5/gl-11a-const-array-len-2026-12-19.md`、`docs/l9.5/gl-11a-const-len-expr-2026-12-19.md`、21 §253/§254。
 
+## P-347（B13-R21，GAP-25/GL-11j 批 25：数值运算 6 形状×4 O 级；miscompile 41/41；矩阵 129 行不变；**CI：B13-R14/R15 4/4 success**）
+- **新测试** `miscompile_probes::b13_r17_numeric_ops_opt_levels`（归档 b13r16）：N1 算术优先级 `7*6+100-2`→**140**；N2 `100/7`=14、`100%7`=2→**34**；N3 `(1<<4)|3`=19、`(x&15)^2`=1→**29**；N4 `30i32 as i64`+`40u32 as i64`→**70**；N5 `1.5*2.0+0.25`=3.25→`as i64`→**3**；N6 bool 逻辑→**1**（6×4 O 级、stderr 空；exit code=返回值低 8 位）。
+- **计数**：`miscompile_probes` 40→**41/41**；clippy 0；tests 1947→**1948**；evidence OK（129/1952/6/1946/1948）；R-12 11/11（sha `AADCC60594F1B8FA` 沿用）。
+- **矩阵**：129 行不变（`summary.r96`）；探针 `b13r16/`。
+- **CI 回填**：**B13-R14 `baaca54b` 4/4 success；B13-R15 `884cf2f1` 4/4 success**；B13-R16 `9eedeb26`、B13-R17 `168f1dce`、B13-R18 `174e8985`、B13-R19 `ad4cdc2f` in_progress；B13-R10/R12/R13 4/4；B13-R9 att2 success（att1=P-18 偶发；att1 保留）；B13-R8 4/4；B13-R6 4/4；c7bdeca7 4/4；R28/B11-R1..R6/B12-R1/B13-R1/R2/R4/R5 4/4；B13-R3/R7 docs skip；B13-R21 待；`241cd7dd` failure 如实；全量门未跑（锁 busy）。
+- **状态**：**B12 停 1/40、B11 停 6/40、B10 停 28/40（保留、不混入）**；**B13 21/40**；非 B9；B9 clean 36/40（D355）不变；IR-83 [P0] OPEN；GL-04a/GL-04c 🟡 未完成（不关闭）；GL-07 CLOSED（F1 限定；Gate-L 仍 NOT_PASSED）；无发布；P0 不 waiver；L2；1.0 未完成；不预判 v57。
+- **位置/证据**：`crates/lanc/tests/miscompile_probes.rs`、`docs/l9.5/p36-rust-diff-probes/b13r16/`、`docs/l9.5/b13-r21-numeric-ops-opt-levels-2026-12-27.md`、B13 台账、P-347、21 §583。
+
 ## P-346（B13-R20，B13 半程审计 R1–R19（docs-only；自审非 verify；不称 clean；无代码改动）：tests 1947、miscompile 40/40、矩阵 129 行；CI 10 产品轮 4/4、R14–R19 in_progress；B13 0 clean）
 - **报告**：`docs/l9.5/b13-midpoint-audit-r1-r19-2026-12-27.md`（轮次清单/计数/矩阵/CI/声明一致性/残余风险/后半程建议）。
 - **计数核对**：tests 1932→**1947**（+15）；miscompile 25→**40/40**；矩阵 125→**129 行**（CLOSED 92/FIXED 27/FP 2/FP-STRUCT 1/N/A 2/GAP-03 2/FN-DIFF 3）；A65–A68 FIXED；C12 CLOSED（对齐）；探针 `b13r1/`–`b13r15/`；borrow 179；R-12 11/11（sha `AADCC60594F1B8FA`）；evidence OK（1951/6/1945/1947）；matrix JSON/MD 计数一致。

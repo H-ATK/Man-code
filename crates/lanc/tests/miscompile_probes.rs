@@ -2227,3 +2227,36 @@ fn b13_r16_for_array_closure_opt_levels() {
         cases.len()
     );
 }
+
+// ---------------------------------------------------------------- B13-R21（GAP-25/GL-11j 批 25）：数值运算 4 O 级——算术优先级、div/mod、位运算/移位、casts、f64 算术、bool 逻辑
+/// B13-R21（P95/B13 第二十一轮；**GAP-25/GL-11j 编译器正确性——错编译检测体系化（批 25；数值运算 4 O 级）**）：
+/// 6 形状×4 O 级、stderr 空（归档 b13r16；exit code=返回值低 8 位；值 <256）：
+/// N1 `7*6+100-2`→**140**；N2 `100/7`=14、`100%7`=2 → q+r*10→**34**；N3 `(1<<4)|3`=19、`(x&15)^2`=1 → x+y*10→**29**；
+/// N4 `30i32 as i64` + `40u32 as i64`→**70**；N5 `1.5*2.0+0.25`=3.25 → `as i64`→**3**；N6 `(5<7)&&(7!=0)` 真、`(5>7)||(5==0)` 假→**1**。
+///
+/// 不写成已验证/通用安全；不新开 IR/P0 族；IR-83 保持 OPEN；B13 非 B12/B11/B10/B9；不预判 v57。
+#[test]
+fn b13_r17_numeric_ops_opt_levels() {
+    let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../../docs/l9.5/p36-rust-diff-probes");
+    let cases: &[(&str, i32)] = &[
+        ("b13r16/N1_arith_precedence.man", 140),
+        ("b13r16/N2_div_mod.man", 34),
+        ("b13r16/N3_bit_ops.man", 29),
+        ("b13r16/N4_casts.man", 70),
+        ("b13r16/N5_f64_arith.man", 3),
+        ("b13r16/N6_bool_logic.man", 1),
+    ];
+    for (rel, want) in cases {
+        let path = root.join(rel);
+        assert!(path.is_file(), "归档探针缺失：{}", path.display());
+        for opt in ["-O0", "-O2", "-O3", "-Os"] {
+            assert_eq!(
+                run_exit(&path, opt),
+                Some(*want),
+                "{rel} {opt}：数值运算运行值应恒为 {want}"
+            );
+        }
+    }
+    println!("B13_BATCH25_NUMERIC_OPS cases={} opt_levels=4", cases.len());
+}
