@@ -273,3 +273,4 @@
 - **文档/证据**：`b9-r20-deep-sibling-probe-bank-2026-12-27.md`、P-272、P-271 交叉、21 §507、B9 台账 R20、17/三环 B9-R20、HANDOFF、manifest、B2 同步。
 - **全量门/CI**：（回填）。
 > **2026-12-27 08:0x D280**：B9-R20 收口 20/40（`76c4cb33`/回填 `ee41d1e5`；门 814.9s/1882/0/6/146+QEMU 8/8 PASS；CI `52026559901` success 4/4 attempt1；borrow 150；测试 1882；仅测试/无代码改动；17 允+2 拒；无新 FP/FN/IR；R20 未 clean）；P34 R11–R20 全 20 轮收口；P34j/verify R20 待 → P34 终稿（10/10）；B9-R21 WIP；v55 不变；不预判 v56。
+> **2026-12-27 08:1x D281**：**P34 收口（B9 R11–R20 10/10）**——P34 终稿 `c2c632e2`；verify R11–R20 10/10（354 checks）；P34a–P34j；R17 更正保持；无新 IR/FN；**R20 clean 由 Lead 记**（门 814.9s/1882；CI `52026559901` success 4/4；回填 `ee41d1e5`；P34j `04cba34e`；verify R20 `28b211a5`）；B9 20/40；B9-R21 WIP（check.rs；lock 07:57:25）；P35=R21–R30（task-106/107）；task-99/100 完成；docs task-105 在途；v55 不变；不预判 v56。
