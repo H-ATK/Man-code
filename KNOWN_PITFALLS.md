@@ -159,6 +159,16 @@
 - **回归**：`crates/lanc/tests/const_array_len.rs`（17 负例）、`crates/lanc/tests/const_len_expr.rs`（表达式正例 + 22 负例）、`l-types` 单测、`const_eval_ops.rs`/`const_eval_float_cast.rs`（共享语义）、`grammar_contract`（G-S-27..30）。
 - **证据**：`docs/l9.5/gl-11a-const-array-len-2026-12-19.md`、`docs/l9.5/gl-11a-const-len-expr-2026-12-19.md`、21 §253/§254。
 
+## P-349（B13-R23，GAP-25/GL-11j 批 27：Vec 算法 6 形状×4 O 级；miscompile 43/43；**Lead task-159 verify B13 R9–R20（28/28）26b895d8、D400/task-156 验收 e89c100a**）
+- **新测试** `miscompile_probes::b13_r19_vec_algorithms_opt_levels`（归档 b13r18；Q4/Q5 stdout 断言；其余 exit 值）：Q1 `vec_sort([3,1,2])`→[1,2,3]→**14**；Q2 `vec_contains(3)` 真→**1**；Q3 `vec_reverse`→[3,2,1]→**123**；Q4 `vec_position(v,1)`→stdout `1`、exit 0；Q5 升序 [1,3,5] `vec_binary_search(v,5)`→stdout `2`、exit 0；Q6 contains(9) 假/contains(7) 真→**5**（6×4 O 级、stderr 空）。
+- **记录**：`vec_extend` 源需 `&[i64]` 切片（`Vec<i64>` 实参 E-TYPE-MISMATCH）；`vec_position`/`vec_binary_search` 返回可 `@{i}` 打印（索引值）。
+- **计数**：`miscompile_probes` 42→**43/43**；clippy 0；tests 1949→**1950**；evidence OK（129/1954/6/1948/1950）；R-12 11/11（sha `AADCC60594F1B8FA` 沿用）。
+- **矩阵**：129 行不变（`summary.r98`）；探针 `b13r18/`。
+- **CI 回填**：**B13-R18 `174e8985` 4/4 success**；B13-R19 `ad4cdc2f`、B13-R21 `13248261`、B13-R22 `0b259a27` in_progress；B13-R16/R17 4/4；B13-R14/R15 4/4；B13-R10/R12/R13 4/4；B13-R9 att2 success（att1=P-18 偶发；att1 保留）；B13-R8 4/4；B13-R6 4/4；c7bdeca7 4/4；R28/B11-R1..R6/B12-R1/B13-R1/R2/R4/R5 4/4；B13-R3/R7 docs skip；B13-R23 待；`241cd7dd` failure 如实；全量门未跑（锁 busy）。
+- **Lead 并行进展**：task-159 verify B13 R9–R20 已收（`26b895d8`；28/28 代表探针；R9 二进制 aadcc605）；D400/task-156 验收（`e89c100a`；A59 probe R24→R25 确认；A67 6/6；A68 7/7）；不替代全量门/clean。
+- **状态**：**B12 停 1/40、B11 停 6/40、B10 停 28/40（保留、不混入）**；**B13 23/40**；非 B9；B9 clean 36/40（D355）不变；IR-83 [P0] OPEN；GL-04a/GL-04c 🟡 未完成（不关闭）；GL-07 CLOSED（F1 限定；Gate-L 仍 NOT_PASSED）；无发布；P0 不 waiver；L2；1.0 未完成；不预判 v57。
+- **位置/证据**：`crates/lanc/tests/miscompile_probes.rs`、`docs/l9.5/p36-rust-diff-probes/b13r18/`、`docs/l9.5/b13-r23-vec-algorithms-opt-levels-2026-12-27.md`、B13 台账、P-349、21 §585。
+
 ## P-348（B13-R22，GAP-25/GL-11j 批 26：&str 比较/切片/format 6 形状×4 O 级；miscompile 42/42；矩阵 129 行不变；**CI：B13-R16/R17 4/4 success**）
 - **新测试** `miscompile_probes::b13_r18_str_slice_opt_levels`（归档 b13r17；P2 stdout 断言；其余 exit 值）：P1 `let s="hello"; if s == "hello" { return 5 }`→**5**；P2 `let t="hello"[1..4]; print("@{t}")`→stdout `ell`、exit **0**；P3 `"abc"=="abc"`→**1**；P4 `let t=s[1..4]; format("@{t}!")=="ell!"` len→**4**；P5 `i=1usize; j=3usize; let t=s[i..j]; t=="bc"`→**2**；P6 `s[1..4]=="ell"`→**1**（6×4 O 级、stderr 空）。
 - **记录**：`string_len` 参数需要 `String`（`&str` → E-TYPE-MISMATCH）；`&str` 用 `==`/`s[..]`/`@{t}`/`format` 均可用。

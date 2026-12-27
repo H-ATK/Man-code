@@ -2314,3 +2314,60 @@ fn b13_r18_str_slice_opt_levels() {
     }
     println!("B13_BATCH26_STR_SLICE cases=6 opt_levels=4");
 }
+
+// ---------------------------------------------------------------- B13-R23（GAP-25/GL-11j 批 27）：Vec 算法 4 O 级——vec_sort、vec_contains、vec_reverse、vec_position、vec_binary_search
+/// B13-R23（P97/B13 第二十三轮；**GAP-25/GL-11j 编译器正确性——错编译检测体系化（批 27；Vec 算法 4 O 级）**）：
+/// 6 形状×4 O 级、stderr 空（归档 b13r18；记录：`vec_extend` 源需 `&[i64]` 切片——`Vec<i64>` 实参 E-TYPE-MISMATCH）：
+/// Q1 [3,1,2] `vec_sort`→[1,2,3]；v0+v1*2+v2*3→**14**；Q2 contains(3) 真→**1**；Q3 `vec_reverse`→[3,2,1]；v0+v1*10+v2*100→**123**；
+/// Q4 `vec_position(v,1)`→stdout `1`、exit 0；Q5 升序 [1,3,5] `vec_binary_search(v,5)`→stdout `2`、exit 0；Q6 contains(9) 假/contains(7) 真→**5**。
+///
+/// 不写成已验证/通用安全；不新开 IR/P0 族；IR-83 保持 OPEN；B13 非 B12/B11/B10/B9；不预判 v57。
+#[test]
+fn b13_r19_vec_algorithms_opt_levels() {
+    let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../../docs/l9.5/p36-rust-diff-probes");
+    // Q4/Q5：stdout 断言（索引值）
+    for (rel, want) in [
+        ("b13r18/Q4_vec_position.man", "1"),
+        ("b13r18/Q5_vec_binary_search.man", "2"),
+    ] {
+        let path = root.join(rel);
+        assert!(path.is_file(), "归档探针缺失：{}", path.display());
+        for opt in ["-O0", "-O2", "-O3", "-Os"] {
+            let out = Command::new(lanc())
+                .args([opt, "--run"])
+                .arg(&path)
+                .output()
+                .expect("跑 lanc --run");
+            assert!(
+                out.stderr.is_empty(),
+                "{rel} {opt}：stderr 应空：{}",
+                String::from_utf8_lossy(&out.stderr)
+            );
+            assert_eq!(out.status.code(), Some(0), "{rel} {opt}：exit 应为 0");
+            assert_eq!(
+                String::from_utf8_lossy(&out.stdout).trim_end(),
+                want,
+                "{rel} {opt}：索引输出应为 {want}"
+            );
+        }
+    }
+    let cases: &[(&str, i32)] = &[
+        ("b13r18/Q1_vec_sort.man", 14),
+        ("b13r18/Q2_vec_contains.man", 1),
+        ("b13r18/Q3_vec_reverse.man", 123),
+        ("b13r18/Q6_vec_contains_branches.man", 5),
+    ];
+    for (rel, want) in cases {
+        let path = root.join(rel);
+        assert!(path.is_file(), "归档探针缺失：{}", path.display());
+        for opt in ["-O0", "-O2", "-O3", "-Os"] {
+            assert_eq!(
+                run_exit(&path, opt),
+                Some(*want),
+                "{rel} {opt}：Vec 算法运行值应恒为 {want}"
+            );
+        }
+    }
+    println!("B13_BATCH27_VEC_ALGS cases=6 opt_levels=4");
+}
