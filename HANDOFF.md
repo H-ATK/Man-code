@@ -3,7 +3,7 @@
 > 当前值只认 `status/manifest.json` + 本文件；历史在 19/台账/`docs/l9.5`/git。瘦身前副本：`C:\Users\20823\Desktop\Man大文件\token-slim-2026-12-27\`。
 
 ## 当前状态
-- **GitHub 可见性（D302）**：`H-ATK` 13 仓中 **11 个非 fork 已转私有**（Man-code/editor/Pure/驱动/UI/dsh-memory-store）；`dsh-usage` 按用户要求保持公开；**fork `awesome-dsh-plugin` 仍公开**（GitHub 422“Public forks can't be made private”）；待用户决定 fork：保留/删除/复制私有后删除；无 Pages、无删除；Gitee 镜像不变。
+- **GitHub 可见性（D302）**：`H-ATK` 13 仓中 **11 个非 fork 已转私有**（Man-code/editor/Pure/驱动/UI/dsh-memory-store）；`dsh-usage` 按用户要求保持公开；**fork `awesome-dsh-plugin` 仍公开**（GitHub 422“Public forks can't be made private”）；fork `awesome-dsh-plugin` 按用户决定保留公开（D303）；无 Pages、无删除；Gitee 镜像不变。
 - **B9 26/40**：R1–R26 已收口（R21/R22/R23/R24 clean；R25 `c91b5f27`/回填 `5325e630`；**R26 已收口** `58bb550b`/回填 `0dbc5d5b`；门 796.1s/1888；CI `52045956329` 4/4；borrow 156；P35e/P35f/verify R25–R26 待）；R27–R40 待。
 - **P35=R21–R30**：R21–R24 clean；R25/R26 已收口待复核；**P35e/verify R25、P35f/verify R26 待**；R27–R30 待。
 - **IR-83 [P0] OPEN**（v56 不变：83/OPEN 8；P0 4：IR-01/02/03/83；P2 4；closed 67；P0 45/41）；R24 收口 C + CFG 路径敏感；**R25 已修 R21 4 FP + 容器 API 裸局部移动 + P35d a/b/c 字段路径 CFG 敏感**；**R26 已修 P35e A–E 容器字段/元素来源 + R21 ① 实参/聚合字段部分移动**（门 796.1s/1888/CI success；待复核/verify）；残留→R27+ 观察：`return t.0`/`return w`（v1 无生命周期 GAP）、未覆盖 Rvalue/`VecExtend`/`VecGet`、复杂重初始化、闭包 env 字段捕获；不新开 IR、不关闭。
@@ -27,7 +27,6 @@
 5. 新节奏（D293）：D 记录每 2–3 轮/批一条（≤10 行）；AGENTS/HANDOFF 每 5 轮/里程碑；manifest 仅当前字段；Lead 事件驱动（约 15 分钟/消息）；Agent 报告 ≤12 行；docs 每 5–10 轮、减小批次。
 
 ## 待用户决定（未明确同意前不做）
-- GitHub fork `awesome-dsh-plugin`：保留公开 / 删除 fork / 复制为私有仓后删除 fork（删除不可逆，需明确确认）。
 - Gitee 后续同步节奏/是否公开。
 - C+4/C+5/下一候选、正式发布、编辑器提前、白帽启动、Pure 范围调整、任何 waiver/范围变更。
 - 无用户明确同意：不发布/不 waiver/不改 1.0/BOMB 全清单。

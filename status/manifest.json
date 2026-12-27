@@ -1,6 +1,6 @@
 {
   "stage": "**工作中（D301；goal active/armed；B9 R1–R40）**；**B9 27/40（R1–R27 收口；R21–R26 clean；R27 收口 `TBD`/回填 `TBD`；门 `TBD`；borrow 157；P35 复核 R27/verify R27 待；R28–R40 待）**；**IR-83 [P0] OPEN（v56：83/OPEN 8；P0 4：IR-01/02/03/83；P2 4；closed 67；P0 45/41）**；**Gate-L NOT_PASSED；Gate-E 被 L 阻塞；Gate-S 被 E 阻塞；1.0 未完成**；**Gitee 私有镜像 `CopperCoin/man-lang`（HEAD `33ee2db7`；仅 main；无 tag/Release；origin GitHub 不变；PAT 已撤销）；`dsh-usage` 公开镜像（main `ebb28a0`+6 tags+6 releases/11 assets；HTTPS 200）**；**状态文件已瘦身（D293）；新节奏见 process**；无发布/P0 不 waiver/L2。",
-  "updated_at": "2026-12-27T11:25:00+08:00",
+  "updated_at": "2026-12-27T11:35:00+08:00",
   "tests": 1889,
   "commit": "TBD",
   "release_status": "NO_RELEASED_VERSION；Gate-L NOT_PASSED；1.0 未完成；发布仅用户决定",
@@ -283,13 +283,15 @@
     ],
     "fork_exception": {
       "repo": "awesome-dsh-plugin",
-      "reason": "GitHub API 422: Public forks can't be made private",
-      "status": "public; user decision pending: keep / delete / duplicate-private+delete"
+      "reason": "GitHub API 422: Public forks cannot be made private",
+      "status": "public; user decided 2026-12-27 to keep public (D303); no delete/duplicate"
     },
     "pages": 0,
     "auth": "stored GitHub credential (scopes gist/repo/workflow); not printed/stored by Lead",
     "verified": "API private=11/public=2; anonymous Man-code & Man-driver-core 404; dsh-usage 200",
-    "decision": "D302"
+    "decision": "D302",
+    "final": "11 private + 2 public (dsh-usage per user; awesome-dsh-plugin fork per user D303); no deletions; pages=0; orgs=0"
   },
-  "d302": "GitHub H-ATK: 11 non-fork repos -> private; dsh-usage stays public; awesome-dsh-plugin fork stays public (GitHub 422 Public forks can't be made private); user decision pending on fork; no deletions; pages=0"
+  "d302": "GitHub H-ATK: 11 non-fork repos -> private; dsh-usage stays public; awesome-dsh-plugin fork stays public (GitHub 422 Public forks can't be made private); user decision pending on fork; no deletions; pages=0",
+  "d303": "User decided to keep fork awesome-dsh-plugin public; final GitHub visibility: 11 private + 2 public (dsh-usage + awesome-dsh-plugin fork); no deletion/duplication; Gitee unchanged"
 }
