@@ -833,13 +833,22 @@ impl Checker<'_> {
         match &e.kind {
             HirExprKind::Local(_) => true,
             HirExprKind::Field { base, .. } => {
-                let base_owned_agg = base.ty.is_some_and(|t| {
-                    matches!(
-                        self.types.data(t),
-                        l_types::TyData::Struct(_) | l_types::TyData::Tuple(_)
-                    )
+                // B11-R3（R71；GL-04a）：**经 Box 字段**的 drop（`drop(p.b.s)` / `drop(b.s)`；Rust 允——
+                // Box 解引用可移出字段；R6 起保守拒 E-DROP-REF）。Box(inner) 的 inner 为 Struct/Tuple
+                // 且 base 本身是合法 drop place（直接/自有字段/临时 Box）→ 允许（lowering 的 Box 字段
+                // 移出/部分移动已支持：R6 后 `let s: String = p.b.s` 可运行）。
+                let base_ty = base.ty.map(|t| self.types.data(t));
+                let base_owned_agg = base_ty.is_some_and(|d| {
+                    matches!(d, l_types::TyData::Struct(_) | l_types::TyData::Tuple(_))
                 });
-                base_owned_agg
+                let base_box_agg = base_ty.is_some_and(|d| match d {
+                    l_types::TyData::Box(inner) => matches!(
+                        self.types.data(*inner),
+                        l_types::TyData::Struct(_) | l_types::TyData::Tuple(_)
+                    ),
+                    _ => false,
+                });
+                (base_owned_agg || base_box_agg)
                     && (self.is_drop_place(base)
                         || matches!(
                             base.kind,

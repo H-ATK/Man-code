@@ -32,7 +32,7 @@
       "E5/E6 返回含引用聚合/引用（GAP-03；v1 无生命周期；非 FN）"
     ],
     "ir83": "OPEN（不关闭；不新开）",
-    "note": "v56（D346）；**B11 新批 R2**：A62 临时 drop FIXED（R70；GL-04a 收窄；FP 收窄；矩阵 123 行；FIXED 21；miscompile 22/22；borrow 179；总测试 1927）；CI R28/B11-R1 in_progress；IR-83 OPEN；B9 clean 36/40；不预判 v57",
+    "note": "v56（D346）；**B11 新批 R3**：A63 经 Box 字段 drop FIXED（R71；GL-04a 收窄；FP 收窄；矩阵 124 行；FIXED 22；borrow 179；总测试 1928）；CI R28/B11-R1 4/4、B11-R2 in_progress；IR-83 OPEN；B9 clean 36/40；不预判 v57",
     "fn_diff": [
       "C23 循环内字段重借用（Man allow / rustc E0499；rustc-conservative；运行时安全；待 Lead 决定）"
     ],
@@ -268,6 +268,12 @@
       "验证：T1 `drop(P(..).s)`→1；T2 `drop(O(..).p.s)`→2；T3 `drop(P(..))`→3；T4 `drop(string_from(..))`→0（4 O 级、stderr 空；MIR 单次 drop 无重复析构）；仍拒 R1 下标字段（E0508）/R2 经 &mut（E0507）/R3 经 Box（Rust 允；保守→后续）；`drop(p.s); drop(p)` E-USE-AFTER-MOVE",
       "测试：新 `drop_temporary_owned_values_b11r2`（4 允+4 拒）；`drop_temporary_is_allowed_b11r2`；`drop_owned_field_moves_out_b10r6` E7 由拒→允；`field_moves`/`init_flow` 负例改下标字段；drop_frontend 11/11、field_moves 3/3、init_flow 11/11、box_field_move 6/6、borrow 179/0、real_bench 5/5、checks 406 passed/1 ignored；l-hir/l-mir/l-codegen-llvm 无失败；R-12 11/11（sha `90828DB892B9E539`）；cliipy 0；总测试 1926→1927；evidence OK（129/1931/6/1925/1927）",
       "矩阵 **123 行**：A62=FIXED B11-R2；FIXED 20→21；CLOSED 91；FP 2；GAP-03 2；FN-DIFF 3；CI：R28 in_progress、B11-R1 in_progress；**B11 2/40；非 B10/B9；B9 clean 36/40；IR-83 OPEN；D363/D365 单次推送**"
+    ],
+    "r71": [
+      "**B11-R3（R71；GL-04a 收窄；FP 收窄；非新 IR/P0 族）**：经 Box 字段可 `drop`（`drop(p.b.s)`、`drop(b.s)`、`drop(box_new(..).s)`、`drop(o.p.b.s)`；Rust 允；R46/B11-R2 时 E-DROP-REF 保守拒）——`l-hir/src/check.rs::is_drop_place` Field 基允许 `Box(inner)`（inner Struct/Tuple）且 base 为合法 drop place；lowering 的 Box 字段移出/部分移动已支持（R6 后 `let s: String = p.b.s` 可运行）",
+      "验证：Q5 `drop(p.b.s); p.k`→**2**；S1 `drop(b.s); b.k`→**3**；S2 `drop(box_new(P(..)).s)`→**4**；S3 `drop(p.b.s); p.b.k + p.k`→**5**；S6 `drop(o.p.b.s); o.p.k + o.p.b.k`→**5**（4 O 级）；仍拒 S4/S5（E-USE-AFTER-MOVE；Rust E0382 同）；`drop(*b)`（Box 解引用；Rust 允）→ E-DROP-REF（保守→后续）",
+      "测试：新 `drop_frontend::drop_box_field_b11r3`（6 允+3 拒）；`drop_temporary_owned_values_b11r2` box_field 拒→允；`box_field_move` 负例改 `drop(*b)`；drop_frontend 12/12；box_field_move 6/6；field_moves 3/3；init_flow 11/11；borrow 179/0；real_bench 5/5；checks 406 passed/1 ignored；l-hir/l-mir/l-codegen-llvm 无失败；R-12 11/11（sha `F45560919FBBB60F`）；clippy 0；总测试 1927→1928；evidence OK（129/1932/6/1926/1928）",
+      "矩阵 **124 行**：A63=FIXED B11-R3；FIXED 21→22；CLOSED 91；FP 2；GAP-03 2；FN-DIFF 3；CI：R28 4/4 success、B11-R1 4/4 success、B11-R2 in_progress；**B11 3/40；非 B10/B9；B9 clean 36/40；IR-83 OPEN；D363/D365 单次推送**"
     ]
   },
   "rows": [
@@ -1487,6 +1493,15 @@
       "rust": "Rust 允；下标 E0508、经 &mut E0507；Box 字段允",
       "status": "FIXED B11-R2（R70；GL-04a 收窄；FP 收窄；非新 IR/P0 族）",
       "evidence": "B11-R2 test `drop_temporary_owned_values_b11r2`（4 允+4 拒）；`drop_temporary_is_allowed_b11r2`；probes b11r2 T1–T4/R1–R3"
+    },
+    {
+      "id": "A63",
+      "category": "GL-04a 经 Box 字段 drop",
+      "pattern": "**R71/B11-R3（GL-04a 收窄；FP 收窄；非新 IR/P0 族）**：经 Box 字段可 `drop`——`drop(p.b.s); p.k`→2、`drop(b.s); b.k`→3、`drop(box_new(P(..)).s)`→4、`drop(p.b.s); p.b.k + p.k`→5、`drop(o.p.b.s)`→5（Rust 允；R46/B11-R2 时 E-DROP-REF 保守拒）；仍拒：`drop(p.b.s); drop(p.b)`/`drop(p)`（E-USE-AFTER-MOVE；Rust E0382 同）；`drop(*b)`（Box 解引用；Rust 允）保守 E-DROP-REF→后续",
+      "man_r32": "R46–R70 拒（E-DROP-REF）→ **R71 允（经 Box 字段）**",
+      "rust": "Rust 允（Box 解引用移出字段）；部分移出后整根/整 Box 用 E0382",
+      "status": "FIXED B11-R3（R71；GL-04a 收窄；FP 收窄；非新 IR/P0 族）",
+      "evidence": "B11-R3 test `drop_box_field_b11r3`（6 允+3 拒）；`drop_temporary_owned_values_b11r2` box_field 拒→允；probes b11r3 Q5/S1/S2/S3/S6 + S4/S5/Q2"
     }
   ]
 }

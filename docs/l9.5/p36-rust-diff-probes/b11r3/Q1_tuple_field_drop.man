@@ -1,0 +1,9 @@
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+fn main() i64 {
+    let t: (String, i64) = (string_from("ab"), 1i64)
+    drop(t.0)
+    return t.1
+}

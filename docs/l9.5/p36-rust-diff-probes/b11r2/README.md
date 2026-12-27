@@ -22,3 +22,5 @@
 - `crates/l-hir/src/check.rs` `is_drop_place`：临时自有聚合（Call/Tuple/ArrayLit/Repeat/Variant）及其字段允许；lowering 复用 `lower_place`（物化临时）+ `Drop{temp}` + 作用域末只析构剩余字段。
 - 测试：`drop_frontend::drop_temporary_owned_values_b11r2`（4 允 + 4 拒）；`drop_temporary_is_allowed_b11r2`；`drop_owned_field_moves_out_b10r6` E7 由拒→允；`field_moves`/`init_flow` 负例改为下标字段。
 - 回归：drop_frontend 11/11；field_moves 3/3；init_flow 11/11；box_field_move 6/6；borrow 179/0；real_bench 5/5；checks 406 passed/1 ignored；l-hir/l-mir/l-codegen-llvm；R-12 11/11；clippy 0；evidence 见报告。
+
+> **B11-R3 更新（R71；GL-04a 收窄）**：`R3_drop_box_field_reject`（`drop(p.b.s)` 经 Box 字段）现 **允许**（Rust 允；见 `b11r3/` 与 `drop_frontend::drop_box_field_b11r3`）；`R1/R2`（下标/经 &mut）仍拒；`drop(*b)`（Box 解引用移动）仍保守拒。

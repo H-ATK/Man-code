@@ -159,6 +159,16 @@
 - **回归**：`crates/lanc/tests/const_array_len.rs`（17 负例）、`crates/lanc/tests/const_len_expr.rs`（表达式正例 + 22 负例）、`l-types` 单测、`const_eval_ops.rs`/`const_eval_float_cast.rs`（共享语义）、`grammar_contract`（G-S-27..30）。
 - **证据**：`docs/l9.5/gl-11a-const-array-len-2026-12-19.md`、`docs/l9.5/gl-11a-const-len-expr-2026-12-19.md`、21 §253/§254。
 
+## P-323（B11-R3，GL-04a 收窄（R71；FP 收窄；非新 IR/P0 族）：经 Box 字段可 `drop`；A63=FIXED；矩阵 124 行）
+- **旧（R46/B10-R6 起）**：经 Box 字段 `drop(p.b.s)`/`drop(b.s)`/`drop(box_new(..).s)`/`drop(o.p.b.s)` → E-DROP-REF（Rust 允——Box 解引用可移出字段）。
+- **修（`crates/l-hir/src/check.rs::is_drop_place`）**：Field 基允许 `Box(inner)`（inner Struct/Tuple）且 base 为合法 drop place（直接/自有字段/临时 Box）；lowering 的 Box 字段移出/部分移动已支持（R6 后 `let s: String = p.b.s` 可运行）；无 MIR/codegen 改动。
+- **验证**：Q5 `drop(p.b.s); p.k`→**2**；S1 `drop(b.s); b.k`→**3**；S2 `drop(box_new(P(..)).s)`→**4**；S3 `drop(p.b.s); p.b.k + p.k`→**5**；S6 `drop(o.p.b.s); o.p.k + o.p.b.k`→**5**（4 O 级、stderr 空）；仍拒 S4/S5（E-USE-AFTER-MOVE；Rust E0382 同）；`drop(*b)`（Rust 允；保守 E-DROP-REF→后续）；下标/经 `&mut` 仍拒。
+- **测试**：新 `drop_frontend::drop_box_field_b11r3`（6 允+3 拒）；`drop_temporary_owned_values_b11r2` box_field 拒→允；`box_field_move` 负例改 `drop(*b)`；drop_frontend 11→**12**；总测试 1927→**1928**；borrow **179/0**；real_bench 5/5；checks 406 passed/1 ignored；l-hir/l-mir/l-codegen-llvm 无失败；R-12 11/11（sha `F45560919FBBB60F`）；示例 19 正确；clippy 0；evidence OK（129/1932/6/1926/1928）。
+- **矩阵**：**124 行**（`CLOSED 91 / FIXED 22 / FP 2 / FP-STRUCT 1 / N/A 2 / UNVERIFIED 1 / GAP-03 2 / FN-DIFF 3`）；**A63=FIXED B11-R3**；FIXED 21→22；`summary.r71`；探针 `b11r3/`。
+- **CI 回填**：R1–R19、R21 4/4；R20 docs-only [skip ci]；R22–R27 4/4 success；**R28 `f2d7ec00` 4/4；B11-R1 `85f11386` 4/4；B11-R2 `be17b7d6` in_progress**；B11-R3 待；`241cd7dd`（非主线）failure 如实；全量门未跑（锁 busy）。
+- **状态**：**B10 停在 28/40（保留、不混入）**；**B11 3/40**；非 B9；B9 clean 36/40（D355）不变；IR-83 [P0] OPEN；GL-07 CLOSED（F1 限定；Gate-L 仍 NOT_PASSED）；无发布；P0 不 waiver；L2；1.0 未完成；不预判 v57。
+- **位置/证据**：`crates/l-hir/src/check.rs`、`crates/lanc/tests/drop_frontend.rs`、`box_field_move.rs`；`docs/l9.5/b11-r3-gl04a-box-field-drop-2026-12-27.md`、`p36-rust-diff-probes/b11r3/`、B11 台账、P-323、21 §558。
+
 ## P-322（B11-R2，GL-04a 收窄（R70；FP 收窄；非新 IR/P0 族）：临时自有聚合值/字段可 `drop`；A62=FIXED；矩阵 123 行）
 - **旧（R46/B10-R6）**：`drop(v)` 只允许直接局部/自有聚合字段；临时聚合值/字段（`drop(P(..).s)`、`drop(O(..).p.s)`、`drop(P(..))`、`drop(string_from(..))`）→ E-DROP-REF（Rust 允）。
 - **修（`crates/l-hir/src/check.rs::is_drop_place`）**：允许临时自有聚合（Call/Tuple/ArrayLit/Repeat/Variant）及其字段；lowering 复用 `lower_place`（物化临时）+ `Drop{temp}` + 作用域末只析构剩余字段；无 MIR/codegen 改动。
