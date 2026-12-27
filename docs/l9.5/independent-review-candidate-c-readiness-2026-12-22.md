@@ -820,3 +820,5 @@
 - verify R30 已核（46/46；P35i FP 3 收口；写 E-NOT-A-PLACE 结构规则；无新 FN）；verify 覆盖 P35 10/10；R30 未 clean（待 Lead）；P35 终稿待 R30 clean；R31–R40 属 P36；v56 83/OPEN 8；不预判 v57。
 ### P35 终稿（R21–R30 10/10 复核通过；IR-83 OPEN；B9 30/40；FP/GAP→P36；v56）
 - P35 终稿：`independent-review-p35-final-2026-12-27.md`——R21–R30 clean；verify 10/10；门 10/10（失败记录保留）；borrow 151→160；测试 1883→1892；无已确认残留 FN；未验证项不写成已验证；FP/GAP 清单→R31+/P36（闭包整根 env、`vec_get` 可变/写、`vec_extend` 值传递、返回引用 GAP、Vec-of-agg/HashMapGet、复杂重初始化）；B9 30/40；P36 task-110（R31 WIP 未碰）；v56 83/OPEN 8；不预判 v57；无发布/P0/L2。
+### P36 更新（Rust 差分矩阵已交；R31/R32 代码层通过、无新 FN；R32 CI 账单阻塞→未 clean；P36a 阻塞；v56）
+- Rust 差分矩阵已交（P36b 前置；FN 无已确认；必修/未验证/冻结候选/GAP 清单）；R31 4bd0e45c/回填 5e65507f（门 954.0s/1893；CI 4/4；borrow 161）；R32 e22917c6（门 853.4s/1894；borrow 162；无新 FN）；R32 CI 账单阻塞 D321（非代码；4 job 瞬失败）；R32 未 clean；P36a 阻塞；R33 未起；verify R31 先；v56 83/OPEN 8；不预判 v57；无发布/P0/L2。

@@ -765,3 +765,5 @@
 - verify R30 已核（46/46；与 P35j 一致）；R30 未 clean（待 Lead）；P35 终稿待 R30 clean；R31–R40 属 P36；v56 不变；不预判 v57；无发布/P0/L2；task-106 in_progress。
 ### P35 终稿（R21–R30 10/10；IR-83 OPEN；P36 task-110 R31–R40 每 2 轮批次；v56）
 - P35 终稿已出：`independent-review-p35-final-2026-12-27.md`；R21–R30 clean；verify 10/10；P35 遗留 FP/GAP→R31+/P36；未验证项不写成已验证；B9 30/40；**P36 task-110（R31–R40；R31 WIP 未碰）**；R40 后 P36 终稿 + B9 40/40 复核汇总；不预判 v57；无发布/P0/L2。
+### P36 更新（Rust 差分矩阵已交；P36a=R31–R32 待 R32 CI+verify；P36b=R33–R36；P36c=R37–R40；v56）
+- Rust 差分矩阵已交（P36b 前置）；P36a 待 R32 CI 恢复+verify R31/R32；R33 未起；P36b R33–R36、P36c R37–R40；IR-83 OPEN；v56 不变；不预判 v57；无发布/P0/L2；task-110 in_progress。
