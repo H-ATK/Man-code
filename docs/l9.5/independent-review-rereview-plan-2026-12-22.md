@@ -729,3 +729,5 @@
 - R22 复核（P35b）：移出后源再用收口；②实际已修；残留①③ + 新 FN A 调用实参/B 条件循环重初始化 + 分支 FP→R23+；IR-83 不关闭；R22 未 clean/verify 待；R23 WIP 未碰；v56 不变；不预判 v57；无发布/P0/L2；task-106 in_progress。
 ### P35b 2A / verify R22：P35b 一致；R23 WIP→P35c；R22 未 clean；v56
 - verify R22 已核（P35b 一致；残 ①③+A/B+路径 FP→R23+）；R22 未 clean；R23 WIP 未碰；P35c 待 R23 收口；v56 不变；不预判 v57；无发布/P0/L2；task-106 in_progress。
+### P35c 更新（R23 保守部分通过；IR-83 OPEN；新残留 C→R24+；R23 未 clean；R24 WIP→P35d）
+- R23 复核（P35c）：①③+A/B 收口；门尝试1 `sort_heap` 误伤→修→尝试2 PASS；CI 尝试1 失败→success；新残留 C（元素←字段源再用）+入口块外重初始化/路径 FP→R24+；IR-83 不关闭；R23 未 clean/verify 待；R24 WIP 未碰；v56 不变；不预判 v57；无发布/P0/L2；task-106 in_progress。

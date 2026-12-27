@@ -1088,3 +1088,9 @@
 ### P35b 2A / verify R22（`9b5dc63a`）：P35b 与 verify 一致；②实际已修确认；残留 ①③、A/B、路径 FP→R23+；R22 未 clean；v56
 - **verify R22 `9b5dc63a`**：29 探针 58/58；11 收口/更正（含 `sa.w=w`/`sa.arr[0]=w`/`sa.w.inner=w`）；6 合法移动；残留 ①③ 4 例（`sa.w=sa.arr[0]`、`sa.arr[0]=sa.arr[1]`、`o.w=sa.arr[0].inner`、`a[0]=sa.arr[0].inner`）；P35b 新 FN A 3 例、B 2 例；路径 FP+R21 4 FP；回归 R21 3 diff 预期；R20..R1/B8/B7 0 diff；borrow 152；R-12 11/11；IR-83 OPEN；R23 WIP。
 - **状态**：v56 83/OPEN 8（P0 4；P2 4；closed 67；P0 45/41）；B9 22/40；R22 未 clean；R23 WIP 未碰；不预判 v57；无发布/P0/L2；task-106 in_progress。
+### P35c 更新（B9-R23 保守部分收口通过；IR-83 [P0] 仍 OPEN；①③+A/B 收口；门尝试1 `sort_heap` 误伤→来源地点类型修；**新残留 FN C 元素目标←字段来源**；入口块外重初始化/路径 FP；R23 未 clean/verify 待；B9 23/40；R24 WIP；v56）
+- **B9-R23 复核**：`650a1863`→门尝试1 失败（`real_bench` `sort_heap` `v[i]` 误伤）→`622dd121` 修（来源地点类型 `place_ty_of`/`is_agg_val`；allow `b9r23_vec_i64_index_allowed`）→门尝试2 905.1s/1885 PASS；CI 尝试1 `52035541707` failure→`52037024022` success 4/4；回填 `6c0454e1`；AGENTS fix `7766f340`；borrow 153；测试 1885；R-12 11/11；R23 gate 13=5 允+8 拒；b9r23-probe 6 变化；R22 10/R21 13/R20 19/R19 12 0 diff。
+- **收口**：①③ 元素来源→字段/元素目标（5 例 0→1；Rust E0508）；P35b A 调用实参移动（3 例 0→1；E0382）；P35b B if/while 重初始化（3 例 0→1；E0382）；`sort_heap --check` 0、`real_bench` 定向通过；合法移动/入口重初始化保持。
+- **新残留 FN C（IR-83 同族；R23 未列）**：`sa.arr[0]=sa.w; …; sa.w.inner.r.bump(1)` R22/R23 0 vs Rust E0382（元素目标←字段来源同局部源再用）；源不用 OK；`.inner`/跨局部已拒。
+- **FP**：入口块外重初始化（双分支/join/loop-break/block）R23 拒/Rust 允；分支/路径（含 call 移动）R23 拒/Rust 允；R21 4 FP；`return t.0`、`return w`（参数 W2）既存小 FP；容器 API ack→R24+。
+- **状态**：**IR-83 保持 OPEN；不新开 IR；C→R24+**；v56 83/OPEN 8（P0 4：IR-01/02/03/83；P2 4；closed 67；P0 45/41）；B9 23/40；R23 未 clean/verify 待；R24 WIP 未碰；R25–R40 待；不预判 v57；C+4 冻结/D178；C+5=A；D193–D287；教程 v0.3.2；verify task-100/101（R23 待）；docs task-105；R20 HOLD；无发布/P0/L2；task-106 in_progress。
