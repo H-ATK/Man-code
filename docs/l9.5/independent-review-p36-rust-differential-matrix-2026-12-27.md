@@ -290,3 +290,20 @@
 - **历史**：FnA/FnB 在 **R37/R38 构建均 0（R37 已存在；R38 未覆盖）**；非 R38 回归；预存 R37–R38（更早 R24–R36 无消费检查亦允）。
 - **定级**：**FN（IR-83 同族 aliasing；真实运行时别名；非新 IR/P0 族）**；R38 报告“FN-OPEN 0”需更正（R37「FN=0」→ R38 后又发现 FnA/FnB；R39 修后复测）；**必修 R39/R40**；修建议：①闭包体内对可消费 cap 使用计数 >1/循环→拒；②可消费别名传播与嵌套不动点合并迭代至不动点（覆盖 x=g; h=||x()）；③回归 K1–K13、FnA/FnB 拒、chain2_once/chain3_once 允、R37 直接 FN-2 保持拒；复测 `fn2_*_runtime` 应拒（不再 a1=33/b1=99）。
 - **R39 观察**：R39 WIP 已改 check.rs（16:38）；待落地复测 FnA/FnB + K1–K13 + R37/R38 全探针 + Rust 对照；R38 未 clean；P36c/R40 final 待。
+
+## 13. 2G：R39 FnA/FnB 修复独立复核 + A47/A40 族 FP（2026-12-27 16:47–17:0x；R40 final 门运行中）
+
+### 13.1 R39 修复复核（`da7e29f5`；D344/D345 FnA/FnB；闭包体内可消费 cap 计数 + 别名/嵌套合并不动点）
+
+- **构建**：`ir-p34-r39b-target`（worktree `da7e29f5`；exit 0）；R38 对照；Rust 1.100.1。
+- **FnA/FnB 修复确认（R38→R39 0→1）**：FnA 内层两次单外调用（`n_inner_twice_one_call`、`fn_inner_twice_simple`、`fn2_inner_twice_runtime/simple`、`probes/r39 FnA_vecpush_inner_twice`）；FnB 别名链后嵌套（`n_alias_chain_twice`、`fn_alias_chain_simple/runtime`、`fn2_chain2_runtime`、`fn2_chain3_twice`、`probes/r39 FnB_alias_chain_take/vecpush/three_alias/h_then_x_ok`）；`fn2_chain2_hx`（`h(); x()`）0→1；R39 探针 P1/P2/P5/P6/P7 0→1；**`--run` 复测 FnA/FnB 均 `--check`=1（不再运行、不再输出 `a0=33 a1=33 b1=99`）**。
+- **自建边界**：拒——`chain4_twice`、`alias_then_inner_twice`、`readonly_inner_twice_outer_once`（A47 FP）、`inner_if_else_in_outer`（A40 FP）、`nested_break_loop_inner` 允、`nested_loop_break_inner` 允、`alias_outside_twice`、`h_uses_inner_twice`、`outer_alias_twice`、`inner_x_twice_outer_once`、`two_roots_outer_twice`；允——`chain2_once`、`chain3_once`、`chain4_once`、`alias_then_nest`、`readonly_inner_one_outer_twice`、`nested_break_loop_inner`、`nested_loop_break_inner`、`two_roots_once`、`loop_inner_break_outer`、`K3/K4/K9/K11`；Rust 对照全部一致（除 A47/A40 FP）。
+- **零回归**：R38→R39：`ir-p36b-r35rt`/`ir-p36c-r37/r37b`/`probes/r37`/`probes/r38` 全 0 diff；仅 FnA/FnB/别名链/P1/P2/P5/P6/P7 等预期 0→1；R24–R38 gate/旧探针保持（与 R38 一致）。R39 borrow 168/测试 1900。
+- **R39 未 clean**（CI 账单；P36c 波次门/CI 于 R40）；R40 final 门 16:47:44 启动（R39 树）；`b9-r40-p36-final` 初稿 `545d8bff`；回填/CI/verify 待。
+
+### 13.2 【A47 新 FP；非 FN】只读内层闭包在单次外调用中用两次（Rust 允；Man 拒；安全）
+
+- `let f=|| -> i64 { return sa.w.inner.r.a }; let g=|| -> i64 { let a=f(); let b=f(); a+b }; g()` → Man R39 **拒** / Rust **允**（只读闭包 Fn 可多次调用）；R39 报告 A47；**非 FN（安全；保守）**；归 A40 族 FP 冻结候选（只读内层两次；→R41+）；不写成已验证。
+- **A40 族（已冻结）**：`inner_if_else_in_outer`（`if c { return f() } let b=f(); b`）→ Man 拒 / Rust 允；`if/else` 各一次、提前返回守卫等（§11.2）同；安全；冻结。
+- **对齐**：`nested_loop_break_inner`（while/return 无回边）Man 允/Rust 允；`nested_loop_break_inner`（loop{call;break}）Man 允/Rust 允；`two_roots_once` Man 允/Rust 允；`readonly_inner_one_outer_twice` Man 允/Rust 允；`chain2_once`/`chain3_once`/`chain4_once` Man 允/Rust 允；`alias_outside_twice`/`h_uses_inner_twice`/`outer_alias_twice`/`inner_x_twice_outer_once`/`two_roots_outer_twice` Man 拒/Rust E0382。
+- **R39 起 FN=0（按我探针；+ A40/A47 FP；FN-DIFF C23/C23b/H7/H8 接受）**；R40 final 门/CI/verify 待；IR-83 OPEN；不写成已验证。

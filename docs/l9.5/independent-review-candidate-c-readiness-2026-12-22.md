@@ -837,3 +837,5 @@
 - R37 FN-2 修复独立确认；A40 族 FP（if/else、early-return）；无新 FN；R38 WIP；R37 未 clean；B9 37/40（31/40 clean）；IR-83 OPEN；v56 83/OPEN 8；不预判 v57。
 ### P36 矩阵 2F/R38：A43 嵌套修复确认；**残留 FN FnA/FnB（真实运行时别名；IR-83 同族；预存 R37–R38；R39/R40 必修）**；R39 WIP；R38 未 clean；v56
 - FnA 内层两次（`--run` a0=33 a1=33 b1=99）；FnB 别名链后嵌套（同）；Rust E0382；K1/K2/K5/K8/K10 已修；R38 FN-OPEN 0 更正；R39 WIP；R38 未 clean；B9 38/40；IR-83 OPEN；v56 83/OPEN 8；不预判 v57。
+### P36 矩阵 2G/R39：FnA/FnB 修复独立确认（无别名、零回归）；A47 FP；R40 final 初稿 B9 40/40、clean 31/40；R40 门运行中；v56
+- FnA/FnB 修复独立确认；A47（只读内层两次）FP；R39 起 FN=0 待 R40 verify；B9 40/40 收口（clean 31/40；R32–R40 未 clean 因 CI 账单）；P36a/b/c 不 clean；R40 门/CI/verify 收尾；IR-83 OPEN；v56 83/OPEN 8；不预判 v57。

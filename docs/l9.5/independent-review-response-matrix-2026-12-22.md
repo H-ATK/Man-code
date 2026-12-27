@@ -1196,3 +1196,7 @@
 - **FnB**：`f=...; g=||f(); x=g; h=||x(); h(); h()` → Man 允、`--run` **a0=33 a1=33 b1=99**；Rust E0382；根因=可消费别名+嵌套不动点缺口；`h(); x()` 亦允/Rust E0382。
 - **对齐**：K1/K2/K5/K8/K10 已拒；K3/K4/K9/K11 允；chain2_once/chain3_once/alias_then_nest 允；h();g() 拒；R37/R38 预存（非 R38 回归）。
 - **状态**：v56 83/OPEN 8（P0 4；P2 4；closed 67；P0 45/41）；B9 38/40、31/40 clean；R38 未 clean；**R39 WIP**；R40 final；P36b 不 clean；P36a 阻塞；不预判 v57；无发布/P0/L2；task-110 in_progress。
+### P36 矩阵 2G / R39 复核（**FnA/FnB 修复独立确认：R38→R39 0→1、不再输出别名；零回归；R39 起 FN=0 待 R40 verify**；**A47 FP（只读内层两次；Rust 允/Man 拒；安全；A40 族冻结候选）**；**R40 final 初稿：B9 40/40 收口、clean 31/40（R1–R31）、R32–R40 未 clean 全因 CI 账单；P36 终稿初稿；R40 门 16:47:44 运行中**；v56）
+- **R39 `da7e29f5`**：FnA（内层两次/单外调用）、FnB（别名链后嵌套）、`h();x()`、P1/P2/P5/P6/P7 R38→R39 0→1；`--check` 拒；自建边界 aligned（chain4/alias/h_uses_inner/outer_alias 拒；chain2/3/4_once、alias_then_nest、readonly inner once、loop-break、two_roots_once 允）；**A47** FP（readonly_inner_twice_outer_once；Rust 允）；A40 族；零回归；R39 borrow 168/测试 1900。
+- **R40 final 初稿**：B9 40/40 收口；clean 31/40（R1–R31）；R32–R40 未 clean（D321 CI 账单）；P36a/b/c 不 clean；R40 全量门 16:47:44 启动（R39 树）；CI 账单；回填 TBD；FN=2 族均已修；FN-OPEN 0 待 R38/R39/R40 verify；矩阵 109 行；IR-83 OPEN。
+- **状态**：v56 83/OPEN 8（P0 4；P2 4；closed 67；P0 45/41）；B9 40/40 收口、31/40 clean；R40 门/CI/verify 收尾；P36 终稿独立汇总待；不预判 v57；无发布/P0/L2；task-110 in_progress。
