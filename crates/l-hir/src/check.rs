@@ -6553,7 +6553,11 @@ impl Checker<'_> {
                 let scalar_match = enum_eid.is_none()
                     && (self.types.is_integer(scrutinee_ty)
                         || matches!(self.types.data(scrutinee_ty), TyData::Bool | TyData::Char));
-                if enum_eid.is_none() && !scalar_match {
+                // B13-R8（R83；GAP-03 A67；FP 收窄；非新 IR/P0 族）：`match` 对象为 Never（`!`，如
+                // `match dive() { _ => 1i64 }`）→ 允（Rust 同：`!` 可匹配任意模式；Man 保守只允 `_` 通配臂）。
+                // 语义：被匹配值求值即发散（call 后永不返回）→ MIR 发 `Unreachable`、不降级臂。
+                let never_match = matches!(self.types.data(scrutinee_ty), TyData::Never);
+                if enum_eid.is_none() && !scalar_match && !never_match {
                     self.diags.push(
                         Diagnostic::error(
                             codes::TYPE_MISMATCH,

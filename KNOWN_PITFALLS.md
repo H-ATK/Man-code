@@ -159,6 +159,17 @@
 - **回归**：`crates/lanc/tests/const_array_len.rs`（17 负例）、`crates/lanc/tests/const_len_expr.rs`（表达式正例 + 22 负例）、`l-types` 单测、`const_eval_ops.rs`/`const_eval_float_cast.rs`（共享语义）、`grammar_contract`（G-S-27..30）。
 - **证据**：`docs/l9.5/gl-11a-const-array-len-2026-12-19.md`、`docs/l9.5/gl-11a-const-len-expr-2026-12-19.md`、21 §253/§254。
 
+## P-334（B13-R8，GAP-03 A67 修复（R83；FP 收窄；非新 IR/P0 族）：match 对象 Never（`!`）→ 允（`_` 臂；Unreachable）；A67=FIXED；矩阵 128 行/FIXED 26）
+- **旧（R67 前）**：`match dive() { _ => 1i64 }` / `let x: i64 = match dive() { _ => 1i64 }` / `return match dive() { _ => 7i64 }` → E-TYPE-MISMATCH「`match` 的对象必须是枚举，或整数/`bool`/`char`」（Rust 允：`!` 可匹配任意模式）。
+- **修（2 文件）**：① `crates/l-hir/src/check.rs`：`never_match` 允许 Never 作 match 对象（字面量模式对 `!` 仍 mismatch；无 `_` 不穷尽 → 拒；保守只允 `_` 通配臂）；② `crates/l-mir/src/lower.rs` `lower_match`：`raw_ty == Never` → `lower_operand(scrutinee)` 后 `Terminator::Unreachable`，不降级臂（返回死临时；无新 MIR 变体/无新 IR）。
+- **验证**：N5/K1/K2/K3 → `--check` rc0、4 O 级 `--emit-ir` rc0、含 `unreachable`、无 `load void`/`store void`；拒：K4 `match dive() { 0i64 => 1i64, _ => 2i64 }`、K5 `match dive() { 0i64 => 1i64 }` → E-TYPE-MISMATCH（保守边界；Rust 允但 unreachable 警告）。
+- **测试**：新 `miscompile_probes::b13_r7_match_never`（4 编译×4 O 级 + 2 拒）；`miscompile_probes` 30→**31/31**；init_flow 11/11；field_moves 3/3；drop_frontend 13/13；borrow **179/0**；real_bench 5/5；checks 406 passed/1 ignored；l-hir/l-mir/l-codegen-llvm 无失败；clippy 0；R-12 11/11（sha `BF288E0FCC3D5108`）；示例 19 正确；总测试 1937→**1938**；evidence OK（129/1942/6/1936/1938）。
+- **矩阵**：**128 行**（`CLOSED 91 / FIXED 26 / FP 2 / FP-STRUCT 1 / N/A 2 / UNVERIFIED 1 / GAP-03 2 / FN-DIFF 3`）；**A67=FIXED B13-R8**；FIXED 25→26；`summary.r83`；探针 `b13r6/`。
+- **边界另记**：literal 模式对 Never 仍 E-TYPE-MISMATCH（Rust 允，保守）；`drop(dive())` E-DROP-COPY 仍另记。
+- **CI 回填**：R1–R19、R21 4/4；R20 docs-only [skip ci]；R22–R27 4/4 success；**R28 4/4；B11-R1..R6 4/4；B12-R1 2e43089e、B13-R1 34efe10e、B13-R2 8653e167、B13-R4 11062e0f、B13-R5 009ee1ce 4/4 success**；B13-R6 `aea72f2a` in_progress；B13-R3/R7 docs-only skip；B13-R8 待；`6685159d` 4/4 success、`c7bdeca7` in_progress；`241cd7dd`（非主线）failure 如实；全量门未跑（锁 busy）。
+- **状态**：**B12 停 1/40、B11 停 6/40、B10 停 28/40（保留、不混入）**；**B13 8/40**；非 B9；B9 clean 36/40（D355）不变；IR-83 [P0] OPEN；GL-04c 🟡 未完成（不关闭）；GL-07 CLOSED（F1 限定；Gate-L 仍 NOT_PASSED）；无发布；P0 不 waiver；L2；1.0 未完成；不预判 v57。
+- **位置/证据**：`crates/l-hir/src/check.rs`、`crates/l-mir/src/lower.rs`、`crates/lanc/tests/miscompile_probes.rs`；`docs/l9.5/b13-r8-match-never-2026-12-27.md`、`p36-rust-diff-probes/b13r6/`、B13 台账、P-334、21 §570。
+
 ## P-333（B13-R6，GAP-03 A66 修复（R81；FP 收窄；非新 IR/P0 族）：元组元素 Never → 期望元素类型 → 允；A66=FIXED；矩阵 127 行/FIXED 25）
 - **旧（R67 前）**：`let x: (i64, bool) = (1i64, dive())` / `(bool, i64) = (true, dive())` / `return (1i64, dive())` / `g((1i64, dive()))` / `(dive(), dive())` → HIR 元组类型记 `(i64, !)` → **E-TYPE-MISMATCH「元组需要 (i64, bool)，却得到 (i64, !)」**（Rust 允：`!` 强制为 bool）。
 - **修（`crates/l-hir/src/check.rs` Tuple 推断）**：`want_i` 为 Some 且元素 `actual == Never` → `e.ty = Some(want)`、元素类型记 `want`；MIR 的 Never→T 赋值由 A60 放行、emit 跳过 store；无新 MIR 变体/无新 IR。

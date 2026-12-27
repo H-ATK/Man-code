@@ -32,7 +32,7 @@
       "E5/E6 返回含引用聚合/引用（GAP-03；v1 无生命周期；非 FN）"
     ],
     "ir83": "OPEN（不关闭；不新开）",
-    "note": "v56（D346）；**B13 新批 R7**：记录对齐（evidence-counts commit/generated_at → HEAD fa01b611；CI 回填 B13-R4 4/4、R5/R6 in_progress；A61–A65 D391 接受标注 + task-149 verify 待；DAP 241cd7dd note；矩阵 127 行不变；tests 1937 不变；docs-only [skip ci]）；IR-83 OPEN；B9 clean 36/40；不预判 v57",
+    "note": "v56（D346）；**B13 新批 R8**：GAP-03 A67 修复（match 对象 Never → Unreachable；A67=FIXED；矩阵 128 行；FIXED 26；R-12 sha BF288E0FCC3D5108；miscompile 31/31；总测试 1938）；CI B13-R5 4/4、B13-R6 in_progress；IR-83 OPEN；B9 clean 36/40；不预判 v57",
     "fn_diff": [
       "C23 循环内字段重借用（Man allow / rustc E0499；rustc-conservative；运行时安全；待 Lead 决定）"
     ],
@@ -342,6 +342,13 @@
       "**B13-R7（R82；记录对齐；docs/state-only；task-151 部分：evidence-counts/CI/D391/DAP）**：`evidence-counts.json` 重生成并与当前 HEAD 对齐（`commit`=`fa01b611…`；`generated_at` 22:21:16；totals 1941/6/1935/1937；已核对声明 31 处）；矩阵 A61–A65 evidence 补「D391 接受（非新 IR/P0 FP 收窄）；verify 待 task-149（in_progress）」；A66 补「verify 待 task-149（in_progress）」",
       "CI 回填：B13-R4 11062e0f 4/4 success；B13-R5 009ee1ce in_progress；B13-R6 aea72f2a in_progress；Lead 并行 c7bdeca7/6685159d in_progress 如实；DAP：241cd7dd run 52107148295 Windows 3 DAP tests failed（task-148 triage；免费 public rerun once；保留失败；非 B13；不 clean）",
       "无代码/测试改动：tests 1937 不变；矩阵 127 行不变；docs/state-only → commit `[skip ci]`（D363）；**B13 7/40；B12 停 1/40、B11 停 6/40、B10 停 28/40 保留；非 B9；B9 clean 36/40；IR-83 OPEN**"
+    ],
+    "r83": [
+      "**B13-R8（R83；GAP-03 A67 修复；FP 收窄；非新 IR/P0 族）**：`match` 对象为 Never（`!`）→ 允（Rust 同；Man 保守只允 `_` 通配臂）——R67 前 `match dive() { _ => 1i64 }` 报 E-TYPE-MISMATCH「match 的对象必须是枚举，或整数/bool/char」；R83：`check.rs` `never_match` 允许 Never 作 match 对象（字面量模式对 `!` 仍 mismatch；无 `_` 不穷尽 → 拒）；`lower.rs` `lower_match`：`raw_ty == Never` → `lower_operand(scrutinee)` 后 `Terminator::Unreachable`，不降级臂（返回死临时；无新 IR）",
+      "验证：N5 `match dive() { _ => 1i64 }; return 2i64`；K1 `let x: i64 = match dive() { _ => 1i64 }`；K2 `return match dive() { _ => 7i64 }`；K3 `match dive() { _ => dive2() }` → `--check` rc0、4 O 级 `--emit-ir` rc0、含 `unreachable`、无 `load void`/`store void`；拒：K4 `match dive() { 0i64 => 1i64, _ => 2i64 }`、K5 `match dive() { 0i64 => 1i64 }` → E-TYPE-MISMATCH（保守边界）",
+      "测试：新 `miscompile_probes::b13_r7_match_never`（4 编译×4 O 级 + 2 拒）；`miscompile_probes` 30→**31/31**；init_flow 11/11；field_moves 3/3；drop_frontend 13/13；borrow **179/0**；real_bench 5/5；checks **406 passed/1 ignored**；l-hir/l-mir/l-codegen-llvm 无失败；clippy 0；R-12 11/11（sha `BF288E0FCC3D5108`）；示例 19 正确；总测试 1937→1938；evidence OK（129/1942/6/1936/1938）",
+      "矩阵 **128 行**：A67=FIXED B13-R8；FIXED 25→26；CLOSED 91；FP 2；FP-STRUCT 1；GAP-03 2（E5/E6）；FN-DIFF 3；CI：B13-R5 009ee1ce 4/4 success；B13-R6 aea72f2a in_progress；**B13 8/40；非 B12/B11/B10/B9；B9 clean 36/40；IR-83 OPEN；D363/D365 单次推送**",
+      "边界另记：literal 模式对 Never 仍 E-TYPE-MISMATCH（Rust 允，保守）；`drop(dive())` E-DROP-COPY 仍另记"
     ]
   },
   "rows": [
@@ -1597,6 +1604,15 @@
       "rust": "Rust 允（`!` 强制为 bool；tuple_never rc0）",
       "status": "FIXED B13-R6（R81；GAP-03 A66 修复；FP 收窄；非新 IR/P0 族）",
       "evidence": "B13-R6 test `b13_r6_tuple_never_coercion`（5 编译×4 O 级 emit-ir + 1 运行×4 O 级；`check.rs` Tuple `e.ty=Some(want)`）；probes b13r5 N7/N11/T1/T2/T3 + R4；verify 待 task-149（in_progress）"
+    },
+    {
+      "id": "A67",
+      "category": "GAP-03 match 对象 Never",
+      "pattern": "**R83/B13-R8（GAP-03 A67 修复；FP 收窄；非新 IR/P0 族）**：`match` 对象为 Never（`!`）→ 允（Rust 同；Man 保守只允 `_` 通配臂）——`match dive() { _ => 1i64 }; return 2i64`、`let x: i64 = match dive() { _ => 1i64 }`、`return match dive() { _ => 7i64 }`、`match dive() { _ => dive2() }` 编译（4 O 级 emit-ir rc0、含 `unreachable`、无 `load void`/`store void`）；R67 前 E-TYPE-MISMATCH「match 的对象必须是枚举，或整数/bool/char」；literal 模式（`0i64 => ..`）仍拒（保守边界）",
+      "man_r32": "R67 前 E-TYPE-MISMATCH → **R83 允（`_` 臂；Unreachable）**",
+      "rust": "Rust 允（`!` 可匹配任意模式；literal 模式仅 unreachable warning）",
+      "status": "FIXED B13-R8（R83；GAP-03 A67 修复；FP 收窄；非新 IR/P0 族）",
+      "evidence": "B13-R8 test `b13_r7_match_never`（4 编译×4 O 级 emit-ir + 2 拒；`check.rs` never_match + `lower.rs` lower_match Never→Unreachable）；probes b13r6 N5/K1–K3 + K4/K5"
     }
   ]
 }

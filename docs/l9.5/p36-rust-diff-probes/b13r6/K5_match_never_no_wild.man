@@ -1,0 +1,14 @@
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+fn dive() ! {
+    loop { }
+}
+fn dive2() ! {
+    loop { }
+}
+fn main() i64 {
+    let x: i64 = match dive() { 0i64 => 1i64 }
+    return x
+}

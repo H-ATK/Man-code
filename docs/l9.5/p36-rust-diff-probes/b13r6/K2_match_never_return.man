@@ -1,0 +1,16 @@
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+fn dive() ! {
+    loop { }
+}
+fn dive2() ! {
+    loop { }
+}
+fn f() i64 {
+    return match dive() { _ => 7i64 }
+}
+fn main() i64 {
+    return f()
+}

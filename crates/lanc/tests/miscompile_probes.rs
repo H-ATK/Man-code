@@ -1746,3 +1746,70 @@ fn b13_r6_tuple_never_coercion() {
     }
     println!("B13_R6_TUPLE_NEVER compile=5 runnable=1 opt_levels=4");
 }
+
+// ---------------------------------------------------------------- B13-R8（GAP-03 A67）：match 对象为 Never（`match dive() { _ => 1i64 }`）→ 允（Unreachable）；literal 模式仍拒
+/// B13-R8（P83/B13 第八轮；**GAP-03 A67：match 对象 Never（`!`）→ 允（保守：只允 `_` 通配臂）；FP 收窄；非新 IR/P0 族**）：
+/// Rust 允 `match dive() { _ => 1i64 }`；R67 前 Man 报 E-TYPE-MISMATCH「`match` 的对象必须是枚举，或整数/`bool`/`char`」。
+/// R83：`check.rs` `never_match` 允许 Never 作 match 对象（字面量模式对 `!` 仍 mismatch；无 `_` 不穷尽 → 拒）；
+/// `lower.rs` `lower_match`：`raw_ty == Never` → `lower_operand(scrutinee)` 后 `Terminator::Unreachable`，不降级臂。
+/// - 编译（4 O 级 `--emit-ir` rc 0、含 `unreachable`、无 `load void`/`store void`）：
+///   N5 `match dive() { _ => 1i64 }; return 2i64`；K1 `let x: i64 = match dive() { _ => 1i64 }`；
+///   K2 `return match dive() { _ => 7i64 }`；K3 `match dive() { _ => dive2() }`（臂也发散）。
+/// - 拒（保持；保守边界）：K4 `match dive() { 0i64 => 1i64, _ => 2i64 }`、K5 `match dive() { 0i64 => 1i64 }` → E-TYPE-MISMATCH。
+///
+/// 边界另记：`drop(dive())`（Rust 允；Man E-DROP-COPY 按 needs_drop 策略保守）仍另记。
+/// 不写成已验证/通用安全；不新开 IR/P0 族；IR-83 保持 OPEN；B13 非 B12/B11/B10/B9；不预判 v57。
+#[test]
+fn b13_r7_match_never() {
+    let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../../docs/l9.5/p36-rust-diff-probes");
+    for rel in [
+        "b13r6/N5_match_scrut_never.man",
+        "b13r6/K1_match_never_let.man",
+        "b13r6/K2_match_never_return.man",
+        "b13r6/K3_match_never_dive_arm.man",
+    ] {
+        let path = root.join(rel);
+        assert!(path.is_file(), "归档探针缺失：{}", path.display());
+        let out = Command::new(lanc())
+            .arg("--check")
+            .arg(&path)
+            .output()
+            .expect("跑 lanc --check");
+        assert_eq!(
+            out.status.code(),
+            Some(0),
+            "{rel} --check 应允：{}",
+            String::from_utf8_lossy(&out.stderr)
+        );
+        for opt in ["-O0", "-O2", "-O3", "-Os"] {
+            let ir = emit_ir(&path, opt);
+            assert!(
+                ir.contains("unreachable"),
+                "{rel} {opt}：IR 应含 unreachable"
+            );
+            assert!(
+                !ir.contains("load void") && !ir.contains("store void"),
+                "{rel} {opt}：不得 load/store void"
+            );
+        }
+    }
+    for rel in [
+        "b13r6/K4_match_never_lit_and_wild.man",
+        "b13r6/K5_match_never_no_wild.man",
+    ] {
+        let path = root.join(rel);
+        let out = Command::new(lanc())
+            .arg("--check")
+            .arg(&path)
+            .output()
+            .expect("跑 lanc --check");
+        let err = String::from_utf8_lossy(&out.stderr);
+        assert_eq!(out.status.code(), Some(1), "{rel} 应拒（保守边界）：{err}");
+        assert!(
+            err.contains("E-TYPE-MISMATCH"),
+            "{rel} 应报 E-TYPE-MISMATCH：{err}"
+        );
+    }
+    println!("B13_R8_MATCH_NEVER compile=4 reject=2 opt_levels=4");
+}

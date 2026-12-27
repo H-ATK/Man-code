@@ -1,8 +1,8 @@
 {
-  "stage": "**B13 7/40（新批；B12 停 1/40、B11 停 6/40、B10 停 28/40 保留）**：R1 批15；R2 批16；R3 GL-04c 评估；R4 批17；R5 A65；R6 A66（A66=FIXED；矩阵 127 行/FIXED 25；miscompile 30/30）；**R7 记录对齐（evidence-counts→fa01b611；CI 回填；D391/task-149；DAP；docs-only [skip ci]）**；borrow 179；测试 1937；B9 40/40、clean 36/40（D355）；IR-83 OPEN；GL-04c 🟡（M1 spec v2 `eefb0cbb`；task-147 待排期）；GL-07 CLOSED；D363/D365/D366/D367 单次推送/doc-only skip/无付费；全量门待锁窗口；CI R28/B11-R1..R6/B12-R1/B13-R1/R2/R4 4/4，B13-R5/R6 in_progress；Gate-L NOT_PASSED；不发布/P0 不 waiver/L2；1.0 未完成；不预判 v57。",
-  "updated_at": "2026-12-27T22:21:45+08:00",
-  "tests": 1937,
-  "commit": "B13-R7（本轮 docs-only [skip ci]；见 git log）",
+  "stage": "**B13 8/40（新批；B12 停 1/40、B11 停 6/40、B10 停 28/40 保留）**：R1 批15；R2 批16；R3 GL-04c 评估；R4 批17；R5 A65；R6 A66；R7 记录对齐；**R8 GAP-03 A67（match 对象 Never → Unreachable；A67=FIXED；矩阵 128 行/FIXED 26；miscompile 31/31）**；borrow 179；测试 1938；B9 40/40、clean 36/40（D355）；IR-83 OPEN；GL-04c 🟡（M1 spec v2 `eefb0cbb`；task-147 待排期）；GL-07 CLOSED；D363/D365/D366/D367 单次推送/doc-only skip/无付费；全量门待锁窗口；CI R28/B11-R1..R6/B12-R1/B13-R1/R2/R4/R5 4/4，B13-R6 in_progress；Gate-L NOT_PASSED；不发布/P0 不 waiver/L2；1.0 未完成；不预判 v57。",
+  "updated_at": "2026-12-27T22:30:57+08:00",
+  "tests": 1938,
+  "commit": "B13-R8（本轮单 commit；见 git log）",
   "release_status": "NO_RELEASED_VERSION；Gate-L NOT_PASSED；1.0 未完成；发布仅用户决定",
   "release_policy": {
     "decision": "D121–D125",
@@ -71,7 +71,7 @@
     "status": "frozen"
   },
   "tasks": {
-    "mainline": "B13 R1–R40（7/40；R1 批15；R2 批16；R3 GL-04c 评估；R4 批17；R5 A65；R6 A66；R7 记录对齐）；B12 停 1/40、B11 停 6/40、B10 停 28/40 保留；矩阵 127 行/FIXED 25；后续 GAP-03 Never 边界/GL-11j/GL-04a 收尾 → GAP-07/GL-04d → GL-04c M1；全量门锁窗口",
+    "mainline": "B13 R1–R40（8/40；R1 批15；R2 批16；R3 GL-04c 评估；R4 批17；R5 A65；R6 A66；R7 记录对齐；R8 A67）；B12 停 1/40、B11 停 6/40、B10 停 28/40 保留；矩阵 128 行/FIXED 26；后续 GAP-03 Never 边界余项（`drop(dive())`）/GL-11j/GL-04a 收尾 → GAP-07/GL-04d → GL-04c M1；全量门锁窗口",
     "gate_l": "task-114/115 已交；task-127/130 verify 待；task-133 A57 PASS；GL-07 CLOSED（F1 限定）；B10/B11 复核待",
     "docs": "task-113/116/117/126/128/135–139 已验收；B5 教程 v0.3.3；R-03 修待 verify",
     "done": "task-99/100/105–113/115–117/126/128/133/135–140 completed",
@@ -423,13 +423,13 @@
     "state": "B12 停 1/40（保留；非 B9）"
   },
   "b13": {
-    "rounds_done": 7,
-    "rounds_committed": 7,
+    "rounds_done": 8,
+    "rounds_committed": 8,
     "rounds_total": 40,
-    "current_round": 7,
-    "state": "B13 7/40（R7 记录对齐 docs-only；非 B9）",
+    "current_round": 8,
+    "state": "B13 8/40（R8 GAP-03 A67 修复；非 B9）",
     "goal_id": "goal-822e53f0-6505-4d69-8b26-fbc6a62b790b",
-    "ci_backfill": "B13-R4 11062e0f 4/4；B13-R5 009ee1ce、B13-R6 aea72f2a in_progress；详见台账"
+    "ci_backfill": "B13-R5 009ee1ce 4/4；B13-R6 aea72f2a in_progress；详见台账"
   },
   "overnight": {
     "mode": "user sleep acceleration window (2026-12-27 21:53 → wake)",

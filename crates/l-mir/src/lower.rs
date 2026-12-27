@@ -10408,6 +10408,15 @@ impl<'a> FnBuilder<'a> {
         span: l_frontend::Span,
     ) -> Option<Rvalue> {
         let raw_ty = scrutinee.ty?;
+        // B13-R8（R83；GAP-03 A67；FP 收窄；非新 IR/P0 族）：`match` 对象为 Never（`!`，如 `match dive() { _ => 1i64 }`）——
+        // Rust 同；此前 HIR 拒 E-TYPE-MISMATCH。语义：被匹配值求值即发散 → `lower_operand` 发 call 后 `Unreachable`，
+        // 不降级臂（臂不可达；返回死临时以满足表达式调用方，后续 emit 因 current=None 忽略）。
+        if matches!(self.types.data(raw_ty), TyData::Never) {
+            let _ = self.lower_operand(scrutinee);
+            let tmp = self.new_live_temp(result_ty);
+            self.terminate(Terminator::Unreachable);
+            return Some(Rvalue::Use(Place::local(tmp)));
+        }
         // B5-R10/R11（GAP-03）：引用 scrutinee（`match &e`/`&mut e`/`&&e`…任意层，≤8）→ 逐层 `Deref` 读 tag；
         // 不消费原 enum（`consuming=false`）；Copy 载荷绑定走既有 `EnumPayload` 拷贝（`scrutinee_place.*`）。
         let (enum_ty, ref_scrutinee, ref_layers) = {
