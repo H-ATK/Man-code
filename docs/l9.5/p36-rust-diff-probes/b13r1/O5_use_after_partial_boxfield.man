@@ -1,0 +1,22 @@
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+struct Q {
+    s: String,
+    n: i64
+}
+struct P {
+    b: Box<Q>,
+    k: i64
+}
+struct O {
+    p: P,
+    k: i64
+}
+fn main() i64 {
+    let o: O = O(P(box_new(Q(string_from("aa"), 1i64)), 2i64), 3i64)
+    drop(o.p.b.s)
+    drop(o.p.b)
+    return 0i64
+}

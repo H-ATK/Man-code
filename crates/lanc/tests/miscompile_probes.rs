@@ -1486,3 +1486,60 @@ fn b12_r1_mem_replace_swap_opt_levels() {
         cases.len()
     );
 }
+
+// ---------------------------------------------------------------- B13-R1（GAP-25/GL-11j 批 15）：嵌套字段链 drop（o.p.b / o.p.b.s / *o.p.b）4 O 级 + 部分移出后拒 + &mut Box 解引用拒
+/// B13-R1（P76/B13 第一轮；**GAP-25/GL-11j 编译器正确性——错编译检测体系化（批 15；嵌套字段链 drop 4 O 级）**）：
+/// R70–R72 的 drop 收窄在**嵌套字段链**上的 4 O 级运行值（归档 b13r1）：
+/// - **允**：O1 `drop(o.p.b); o.k`→3（`o: O{p: P{b: Box<Q>,k}, k}`）；O2 `drop(o.p.b.s); o.p.k + o.k`→5；
+///   O3 `drop(*o.p.b); o.k`→3。
+/// - **拒**：O5 `drop(o.p.b.s); drop(o.p.b)` / O6 `drop(o.p.b.s); drop(o)` → E-USE-AFTER-MOVE（Rust E0382 同）；
+///   O7 `drop(*r)`（r: &mut Box<Q>；Rust E0507）→ E-DROP-REF。
+/// - 边界：O4 `**o.p.b` → E-TYPE-MISMATCH（`o.p.b` 仅一层 Box；写法错误，非缺陷）。
+///
+/// 不写成已验证/通用安全；不新开 IR/P0 族；IR-83 保持 OPEN；B13 非 B12/B11/B10/B9；不预判 v57。
+#[test]
+fn b13_r1_drop_nested_chain_opt_levels() {
+    let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../../docs/l9.5/p36-rust-diff-probes");
+    let cases: &[(&str, i32)] = &[
+        ("b13r1/O1_drop_nested_boxfield.man", 3),
+        ("b13r1/O2_drop_nested_boxfield_field.man", 5),
+        ("b13r1/O3_drop_nested_boxfield_deref.man", 3),
+    ];
+    for (rel, want) in cases {
+        let path = root.join(rel);
+        assert!(path.is_file(), "归档探针缺失：{}", path.display());
+        for opt in ["-O0", "-O2", "-O3", "-Os"] {
+            assert_eq!(
+                run_exit(&path, opt),
+                Some(*want),
+                "{rel} {opt}：嵌套字段链 drop 运行值应恒为 {want}"
+            );
+        }
+    }
+    for (rel, needle) in [
+        (
+            "b13r1/O5_use_after_partial_boxfield.man",
+            "E-USE-AFTER-MOVE",
+        ),
+        (
+            "b13r1/O6_use_whole_after_partial_boxfield.man",
+            "E-USE-AFTER-MOVE",
+        ),
+        ("b13r1/O7_drop_deref_mut_box_ref.man", "E-DROP-REF"),
+    ] {
+        let path = root.join(rel);
+        let out = Command::new(lanc())
+            .arg("--check")
+            .arg(&path)
+            .output()
+            .expect("跑 lanc --check");
+        let err = String::from_utf8_lossy(&out.stderr);
+        assert_eq!(out.status.code(), Some(1), "{rel} 应 exit 1：{err}");
+        assert!(err.contains(needle), "{rel} 应报 {needle}：{err}");
+    }
+    println!(
+        "B13_BATCH15_NESTED_CHAIN_DROP cases={} opt_levels=4",
+        cases.len()
+    );
+}
