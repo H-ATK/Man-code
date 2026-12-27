@@ -68,4 +68,4 @@
 - 历史：19/台账/`docs/l9.5`/git；瘦身副本 `Man大文件\token-slim-2026-12-27\`；**不得为省 token 删证据/降质量/P0 waiver**。
 - 体量：AGENTS ≤14KB、HANDOFF ≤8KB、manifest ≤30KB（D293 已瘦身）；新长内容只写报告/19，不塞状态文件。
 - 当前归档：P33/P34 10/10（P34 终稿 `c2c632e2`；verify R11–R20 10/10、354 checks）；B8/P32 归档 29/40；B7 29/40；任务 99/100 完成；docs task-105 完成/task-108；P35 task-106/107。
-- 待用户决定：Gitee PAT 撤销；C+4/C+5/下一候选、发布、编辑器提前、白帽启动、Pure 范围、任何 waiver/范围变更；无明确同意不发布/不 waiver/不改 1.0/BOMB。
+- 待用户决定：C+4/C+5/下一候选、发布、编辑器提前、白帽启动、Pure 范围、任何 waiver/范围变更；无明确同意不发布/不 waiver/不改 1.0/BOMB。
