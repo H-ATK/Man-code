@@ -73,3 +73,14 @@
 - **结论（以用户提供的报告为准）：$300+ 是 gross 使用量价值，不是欠款；实际 net/账单 = $0；没有发票/付款记录/支付方式，GitHub 无法扣款；用户不需要支付这 $300，也不需要为它绑定银行卡。** Actions 被停是“无支付方式/spending limit”导致私有仓不可用，不是债务；Man-code 已公开→标准 runner 免费；后续不会再产生。
 - **仍未解释**：report 未给 discount 原因（可能免费/优惠/无支付方式等）；以 net=0、付款历史空、无发票为准；若 Billing→概览 显示“应付/Overdue”再联系 Support；否则无需 Support/付款。
 - **教训/成本纪律不变**：即使 gross 由 discount 抵消，gross 仍达 $318.79（≈37,497 分钟），说明我们的 CI 流程极度浪费免费额度/资源；**Man-code 长期公开；docs/state-only 用 `[skip ci]`；代码/fix 才全量 CI；每轮单次推送；不再单独状态推送；不做私仓无限量 CI**；取消排队 docs CI/paths-ignore 待用户确认；B10 非 B9；不发布/P0 不 waiver/L2。
+
+## 8. 成本预审批规则（用户 2026-12-27 18:41 指令；D367）
+
+> 用户：“下次有可能收费的提前和我说一下。GitHub私人收费我自己都不知道”。**Lead 与所有 agent 必须遵守：**
+1. **任何可能产生费用的动作，执行前必须先报用户并获明确同意**：GitHub 私有仓 Actions/付费 runner/Windows·macOS 2×/更大 runner、私有仓存储/LFS/Packages、Codespaces、Copilot/AI credits、云 VM/API、第三方付费服务、购买/订阅/升级、任何绑定支付方式/银行卡/充值。
+2. 报告必须包含（至少）：**做什么、平台/产品、当前免费额度/是否公开仓、预计用量与费用、硬上限（spending limit/预算）、替代免费方案、不做的后果**；**无明确同意不做**。
+3. **默认免费路径**：Man-code 长期公开（标准 runner 免费）；本地门/本地 VM 免费；不绑定支付方式；不调高 $0 预算；不启用付费功能；不新增云/付费 API。
+4. **GitHub 私人仓 Actions 收费规则必须提前说明**：私有仓免费额度（Free 约 2,000 分钟/月，Windows 2×；以账号 Billing 为准），超出按分钟计费；公开仓标准 runner 免费。**用户之前不知情，是 Lead 未提前说明，责任在 Lead。**
+5. 用户当前保护状态（2026-12-27）：无支付方式；5 项预算均 $0 且“使用被阻止”；included usage $319.75 ≥ metered $319.63；Next payment due = —；不欠款、不付款、不绑卡；Man-code 公开；其他私有仓 0 runs。
+6. **执行前检查**：如发现任何可能计费（含私仓 CI、付费设备/云、超出免费额度、第三方收费），立即停止并报用户；不能以“可能免费/应该不贵”为由先跑；不能把估算当发票；不能代付。
+7. 该规则写入 `AGENTS.md` / `HANDOFF.md` / `manifest` / `19`，对 Lead、mainline、verify、independent、docs、repair 全部生效；违反视为流程红线。
