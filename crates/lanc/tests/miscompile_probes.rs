@@ -2805,3 +2805,40 @@ fn b13_r31_vec_str_search_string_chains_opt_levels() {
         cases.len()
     );
 }
+
+// ---------------------------------------------------------------- B13-R36（GAP-25/GL-11j 批 40）：综合程序 4 O 级——排序+二分+求和、Vec<struct> 乘积和、String replace+reverse、enum+match 循环、闭包平方 for、Box 结构体循环
+/// B13-R36（P110/B13 第三十六轮；**GAP-25/GL-11j 编译器正确性——错编译检测体系化（批 40；综合程序 4 O 级）**）：
+/// 6 形状×4 O 级、stderr 空（归档 b13r31；exit code=返回值低 8 位）：Z1 [5,3,1,4,2] sort；bs(4)=3；索引和 15；3*10+15→**45**；
+/// Z2 `Vec<P>` (1,2),(3,4),(5,6)；for p in v；∑p.a*p.b→**44**；Z3 replace("-","+")→"a+b+c"；reverse→"c+b+a"；len→**5**；
+/// Z4 while i<4：match i%2 造 E；match E 累加 0+11+4+13→**28**；Z5 闭包 f(x)=x*x；for i in 0..4；0+1+4+9→**14**；
+/// Z6 `Box<P>` 循环改 a+=1,b+=2；累加 a*10+b：24+36+48→**108**。
+///
+/// 不写成已验证/通用安全；不新开 IR/P0 族；IR-83 保持 OPEN；B13 非 B12/B11/B10/B9；不预判 v57。
+#[test]
+fn b13_r32_integrated_programs_opt_levels() {
+    let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../../docs/l9.5/p36-rust-diff-probes");
+    let cases: &[(&str, i32)] = &[
+        ("b13r31/Z1_sort_search_sum.man", 45),
+        ("b13r31/Z2_vec_struct_product_sum.man", 44),
+        ("b13r31/Z3_string_pipeline.man", 5),
+        ("b13r31/Z4_enum_loop_pipeline.man", 28),
+        ("b13r31/Z5_closure_squares_for.man", 14),
+        ("b13r31/Z6_box_struct_loop.man", 108),
+    ];
+    for (rel, want) in cases {
+        let path = root.join(rel);
+        assert!(path.is_file(), "归档探针缺失：{}", path.display());
+        for opt in ["-O0", "-O2", "-O3", "-Os"] {
+            assert_eq!(
+                run_exit(&path, opt),
+                Some(*want),
+                "{rel} {opt}：综合程序运行值应恒为 {want}"
+            );
+        }
+    }
+    println!(
+        "B13_BATCH40_INTEGRATED_PROGRAMS cases={} opt_levels=4",
+        cases.len()
+    );
+}

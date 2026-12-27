@@ -1,0 +1,20 @@
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+struct P {
+    a: i64,
+    b: i64
+}
+enum E {
+    A(i64),
+    B(i64)
+}
+fn main() i64 {
+    let f = |x: i64| -> i64 { return x * x }
+    let mut acc: i64 = 0i64
+    for i in 0..4 {
+        acc = acc + f(i as i64)
+    }
+    return acc
+}

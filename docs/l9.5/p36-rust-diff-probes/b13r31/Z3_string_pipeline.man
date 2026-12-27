@@ -1,0 +1,19 @@
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+struct P {
+    a: i64,
+    b: i64
+}
+enum E {
+    A(i64),
+    B(i64)
+}
+fn main() i64 {
+    let s: String = string_from("a-b-c")
+    let r: String = string_replace(&s, "-", "+")
+    let t: String = string_reverse(&r)
+    if !str_eq(&t, "c+b+a") { return 1i64 }
+    return string_len(t) as i64
+}
