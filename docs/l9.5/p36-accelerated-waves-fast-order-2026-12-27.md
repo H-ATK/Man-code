@@ -95,3 +95,6 @@
 
 ## 14. D340 矩阵 2E（R37 FN-2 修复独立确认；A40 族 FP 冻结；R38 WIP）
 - 矩阵 2E `907f0b9e`：R37 FN-2 修复独立确认（旧例 R35=0→R37=1；rt_dc_* check/run 拒）；FN=2 族均已修（R34/R37）；R37 起 FN=0 待 verify；A40 族（if/else 分支调用/提前返回守卫）Man 拒/Rust 允→保守 FP，Lead 冻结文档化不修（R38/R39 可选路径敏感，不阻塞）；R38 WIP；R38–R39 矩阵/verify；R40 final；P36b 不 clean；P36a 阻塞；CI 账单。
+
+## 15. D344 R38 残留 FN A43（FnA/FnB）——FN-OPEN 0 更正；R39/R40 必修
+- FnA 外层闭包内同一可消费内层闭包两次；FnB 别名链后嵌套；`--run` 真实别名 `a0=33 a1=33 b1=99`；Rust E0382；R37–R38 预存；非 R38 回归；IR-83 同族、不新开 IR/P0 族；IR-83 OPEN；P0 不 waiver；R39/R40 必修；修好+CI 前不 clean；R39 WIP；R40 final；P36b 不 clean；P36a 阻塞。

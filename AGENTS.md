@@ -44,6 +44,7 @@
 - **🚨 D332 新确认 FN-2（IR-83 同族；P0 级；必修）**：FnOnce 闭包重复调用/可复制（`let g=f`）→ 同一 `&mut` 聚合重复移出→两独占别名；R35 构建 `--run` 实测；Rust E0382；预存 R24–R35；非 R35 回归；**IR-83 同族、不新开 IR/P0 族；IR-83 OPEN；P0 不 waiver；必修 R36（否则 P36c）；修好+CI 前不 clean**；R34 起 FN=0 更正为 FN=2 族。
 - **D337 verify R35/R36（`498e5196`）**：R35 40/40 零回归；R36 波末核；FN-2 独立复现+4 线性化缺口（**R37 已全拒**）；观察 FP 接受冻结；H7/H8 FN-DIFF 接受；P36b 不 clean；R35/R36 未 clean；**R37 收口（FN-2 修复；A40 FP；borrow 166/测试 1898；未 clean）**；R38–R39/R40；IR-83 OPEN。
 - **D340 矩阵 2E（`907f0b9e`）**：R37 FN-2 修复独立确认；FN=2 族均已修（R34/R37），R37 起 FN=0 待 verify；A40 族（if/else/提前返回）保守 FP 冻结；R38 WIP；R38–R39/R40；I-83 不，IR-83 OPEN。
+- **🚨 D344 R38 残留 FN（A43；IR-83 同族；真实运行时别名）**：FnA 内层闭包两次/FnB 别名链后嵌套；Rust E0382；R37–R38 预存；**不新开 IR/P0 族；IR-83 OPEN；P0 不 waiver；R39/R40 必修；FN-OPEN 0 更正为 FN-OPEN≥2**；修好+CI 前不 clean；R38 未 clean；R39 WIP；R40 final；P36b 不 clean；CI 账单。
 - **D343 文件关联定稿**：`.mas`=`mans` 笔误（不新增）；首期 `.man`+`.mans`；所有关联文件图标统一用**编辑器图标**（暂定/占位，最终待用户提供）；双击打开/复用实例/多标签；`.toml` 可选不抢；`.manpkg`/`.gm`/`.pck` 等实现后再注册；仅设计记录、未实现。
 - **D342 verify R37（`014574e8`）**：FN-2 修复独立核通过（28/28；旧别名关闭；合法 6/6；保持拒 2/2）；FN 族 A26/A29/FN-2 均已修、FN-OPEN 0（待 R40/P36 终稿 verify）；A40 保守 FP 冻结；R37 未 clean；**R38 收口（FN-2 嵌套修复 A43；borrow 167/测试 1899；未 clean）**；R39/R40；P36b 不 clean；IR-83 OPEN。
 - **D341 文件关联/格式**：编辑器安装后识别 `.man`/`.mans`（现有设计）；`.mas` 不在设计清单（当前汇编 `.s`），待确认是笔误还是新格式；改图标、双击打开、per-user、卸载恢复、不抢 `.toml`；格式清点 `docs/l9.5/editor-file-associations-formats-2026-12-27.md`；仅设计记录、未实现。
