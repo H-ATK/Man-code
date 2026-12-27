@@ -1,8 +1,8 @@
 {
-  "stage": "**工作中（D345；goal active/armed；B9 R1–R40；P36c=R37–R40）**；**B9 39/40（R31 clean；R32–R39 未 clean；R37–R39 FN-2；borrow 168；P36b 不 clean；R40 final；最后 1 轮；CI 受 D321 阻塞）**；**IR-83 [P0] OPEN（v56：83/OPEN 8；P0 4；P2 4；closed 67；P0 45/41）**；**FN=2 族 R39 修复（待 verify；FN-OPEN 0）**；**A40 族+A47 FP**；**Gate-L NOT_PASSED；1.0 未完成**；无发布/P0 不 waiver/L2。",
-  "updated_at": "2026-12-27T16:46:13+08:00",
+  "stage": "**B9 40/40 收口（P36 终稿；P36a 阻塞；P36b/P36c 不 clean：CI D321 + verify；clean 31/40；R32–R40 未 clean 均因 CI；R40 门 765s PASS）**；**IR-83 [P0] OPEN（v56：83/OPEN 8；P0 4；P2 4；closed 67；P0 45/41）**；**FN=2 族 R34/R35/R37/R38/R39 修复（FN-OPEN 0 待 verify）**；**A40 族+A47 FP**；**Gate-L NOT_PASSED；1.0 未完成**；**B9 结束；CI 待用户；R41+ 待 Lead/用户**；无发布/P0 不 waiver/L2。",
+  "updated_at": "2026-12-27T17:00:59+08:00",
   "tests": 1900,
-  "commit": "da7e29f5",
+  "commit": "TBD",
   "release_status": "NO_RELEASED_VERSION；Gate-L NOT_PASSED；1.0 未完成；发布仅用户决定",
   "release_policy": {
     "decision": "D121–D125",
@@ -50,7 +50,7 @@
       "open": 4
     },
     "ir83": "OPEN [P0]：&mut 聚合+闭包 env 别名族；R21–R39；A26/A29/A34/A35/A39/A43/A45/A46 修复；FP→R41+；C23/C23b/A32 保守差异；A40 族+A47 FP；不新开 IR、不关闭",
-    "note": "v56（D292…D345）；B9 39/40；不预判 v57"
+    "note": "v56；B9 40/40；不预判 v57"
   },
   "c4": {
     "status": "frozen / DEFERRED / not acceptable / not rebuilt",
@@ -71,7 +71,7 @@
     "status": "frozen"
   },
   "tasks": {
-    "mainline": "B9 R1–R40（P36c=R37–R40）；R31 clean；R32–R39 未 clean；R37–R39 FN-2；P36b 不 clean；R40 final；CI 待用户（D321）",
+    "mainline": "B9 40/40 收口（clean 31/40；R32–R40 未 clean=CI；P36 终稿；FN-OPEN 0 待 verify）；CI 待用户；R41+ 待 Lead/用户",
     "p35_independent": "task-106 COMPLETE: P35 final e5dcab73 accepted; P36 task-110 active (R31–R40; R31 WIP)",
     "p35_verify": "task-107: verify R21–R30 10/10 complete; P36 task-111 active (R31–R40; R31 WIP)",
     "docs_task105": "completed（4338af84；R20/P34 批次；D288）",
@@ -99,18 +99,24 @@
     "state": "ARCHIVED 29/40（R30–R40 未跑）；P32 R22–R29 归档；D234"
   },
   "b9": {
-    "rounds_done": 39,
-    "rounds_committed": 39,
+    "rounds_done": 40,
+    "rounds_committed": 40,
     "rounds_total": 40,
     "current_round": 40,
-    "state": "B9 39/40（R31 clean；R32–R39 未 clean；R37–R39 FN-2 修复；R40 final；borrow 168；测试 1900；IR-83 OPEN）",
+    "state": "B9 40/40 收口；clean 31/40；R32–R40 未 clean（CI）；P36 终稿；FN-OPEN 0",
     "r39": {
       "commit": "da7e29f5",
       "report": "b9-r39-fna-fnb-alias-chain-2026-12-27.md",
       "status": "FnA/FnB fixed R39; R39 not clean",
       "backfill": "da7e29f5"
     },
-    "fn_open_a43": "D344：R38 残留 FN（A43 同族；FnA 内层闭包两次/FnB 别名链后嵌套；真实运行时别名）；R39 修复；FN-OPEN 0（待 verify）"
+    "fn_open_a43": "D344：R38 残留 FN（FnA/FnB；真实运行时别名）；R39 修复；FN-OPEN 0（待 verify）",
+    "r40": {
+      "commit": "TBD",
+      "report": "b9-r40-p36-final-2026-12-27.md",
+      "status": "B9 40/40; P36 final; clean 31/40",
+      "backfill": "TBD"
+    }
   },
   "goal": {
     "id": "goal-84f6ab9d-6827-4038-bbb1-7589d818721e",

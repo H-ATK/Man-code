@@ -159,6 +159,14 @@
 - **回归**：`crates/lanc/tests/const_array_len.rs`（17 负例）、`crates/lanc/tests/const_len_expr.rs`（表达式正例 + 22 负例）、`l-types` 单测、`const_eval_ops.rs`/`const_eval_float_cast.rs`（共享语义）、`grammar_contract`（G-S-27..30）。
 - **证据**：`docs/l9.5/gl-11a-const-array-len-2026-12-19.md`、`docs/l9.5/gl-11a-const-len-expr-2026-12-19.md`、21 §253/§254。
 
+## P-292（B9-R40，P36c/final：B9 40/40 收口；P36 终稿；全量门 765s PASS；CI 账单阻塞；clean 31/40；P36b/P36c 不 clean；FN-OPEN 0 待 verify）
+- **R40 final 全量门**（`scripts\check.cmd`；R39 树 `da7e29f5`/`1b09172b`；16:47:44–17:00:29 = **765s**）：`TOTAL: fail=0 warn=2 info=5 -> PASS`（warn=2，较 R36 多 1，非 fail）；evidence OK（129/1904/6/1898/1900；已核对 31 处）；diagnostics PASS（102 codes）；17 套件 + l-borrow/l-mir/l-hir 全绿；borrow 168/168；R40 无代码改动。
+- **R40 CI**：run `52083678580`（`545d8bff`）failure（4 jobs 0 steps；billing annotation）；R39 runs `52083548864`/`52083570285` failure；**最后成功 R31 `4bd0e45c` run `52069690900`**；**D321 账单阻塞贯穿 R32–R40**；R32 未 clean；P36a 阻塞。
+- **B9 40/40**：R1–R40 收口；**clean 31/40（R1–R31）**；**未 clean 9/40（R32–R40；全部因 CI 账单阻塞，非代码/门失败；R32 门 853.4s/1894、R36 门 758s、R40 门 765s 均 PASS）**；P36a 阻塞；P36b 不 clean（CI + R35/R36 verify 补全待）；P36c 不 clean（CI + R38/R39/R40 verify 待）；P36 终稿。
+- **P36 终稿**：矩阵 109 行（`CLOSED 80 / FP 11 / FP+UNVERIFIED 1 / FP-STRUCT 1 / N/A 2 / UNVERIFIED 1 / GAP-03 2 / FN-DIFF 3 / FIXED 8`）；FN=2 族（含嵌套/别名链）全部修复（A26 R34；A29 R35；A34/A35/A39 R37；A43 R38；A45/A46 R39）；FN-OPEN 0（待 R38/R39/R40 verify）；A40 族+A47 保守 FP 冻结候选；C23/C23b/A32 FN-DIFF 接受；C12 对齐；HashMap B18/B19=N/A；GAP-03 E5/E6；IR-83 OPEN（不关闭/不新开）。
+- **验证/计数**：`borrow_soundness` **168/168**；总测试 **1900**；checks 406；bins 129；诊断码 102；R-12 11/11（sha `38F9CDF4…`）；示例 19 正确；`real_bench` 通过；17 套件无失败；l-borrow 6/6；closure_owned_capture 7/7；clippy 通过；evidence OK（B2 168/checks 406）。
+- **位置/证据**：`docs/l9.5/b9-r40-p36-final-2026-12-27.md`、矩阵 R40 版（109 行）、`p36-rust-diff-probes/`（H33/r34/d325/r35/r36/r37/r38/r39）、`p36-accelerated-waves-fast-order-2026-12-27.md`；P-292；21 §527；B9 台账 R40。**IR-83 保持 OPEN（v56 83/OPEN 8（P0 4：IR-01/02/03/83））**；**P35=B9 R21–R30 完成/clean 10/10（P35 终稿 `e5dcab73` 验收 D317）**；**P36=B9 R31–R40（R31 clean；R32 收口未 clean；R33 矩阵/HashMap N/A；R34 A26；R35 A29；R36 波末门 758s PASS/CI 阻塞/FN-2 登记（不 clean）；R37 FN-2（verify `014574e8` 28/28）；R38 FN-2 嵌套；R39 FnA/FnB；R40 final 765s PASS/CI 阻塞（不 clean））**；P34=B9 R11–R20 收口 10/10（终稿 `c2c632e2`）；P33=B9 R1–R10 收口归档 10/10 PASS；B8/P32 归档（R22–R29）；B8 归档 29/40；B7 归档 29/40；**B9 40/40 收口（clean 31/40）**；不预判 v57；不进 C+4；无发布/P0 不 waiver/L2；Gate-L NOT PASSED；1.0 未完成。
+
 ## P-291（B9-R39，P36c：D344/D345 残留 FN 修复——FnA 内层闭包两次；FnB 别名链后嵌套；闭包体内可消费 cap 计数 + 别名/嵌套合并不动点；A47 保守 FP）
 - **FnA（D344；R38 允/Rust E0382；真实运行时别名）**：`let f=|| take_w2(sa.w); let g=|| { let a=f(); let b=f(); a+b }; g()`（`vec_push` 版同；`--run` `a0=33 a1=33 b1=99`）。
 - **FnB（D344）**：`let f=|| take_w2(sa.w); let g=|| f(); let x=g; let h=|| x(); h(); h()`；三层别名链同；`h(); x()`（Rust E0382）。
