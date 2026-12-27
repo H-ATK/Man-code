@@ -36,6 +36,11 @@
 - v56：83 发现；OPEN 8（P0 4：IR-01/02/03/83；P2 4；P1 0）；closed 67；P0 45/41；B9 22/40；R22 未 clean；R23 WIP；R24–R40 待；B8 归档 29/40；B7 归档 29/40；不预判 v57；C+4 冻结/D178；C+5=A；D193–D285 仅记录；教程 v0.3.2；verify task-100/101（R22 待）；docs task-105；R20 HOLD；无发布/P0 不 waiver/L2；Gate-L NOT PASSED；1.0 未完成；task-106 in_progress。
 - **待办**：verify R22 到齐后交叉；R23 收口后 P35c 复核（含 IR-83 残留 A/B/①③、move/路径、FP、R-12/回归/范围/门/CI/回填）；P35 终稿（R21–R30 到齐）；不预判 v57；WIP/锁不碰。
 
+## 3A. 补记（2026-12-27 09:0x；verify R22 `9b5dc63a`）
+
+- **verify R22（`9b5dc63a`；task-107；`verify-b9-r22-2026-12-27.*`）**：29 探针 × R21/R22 = **58/58**；Rust 29=20 拒+9 允；**11 收口/更正**（R21 允→R22 拒；Rust E0382）：裸局部 W2/Wn 移出后源再用、`O113`/元组移出后源再用、读写已移动字段、二次移出、**`sa.w=w`/`sa.arr[0]=w`/`sa.w.inner=w`（P35b 更正：R22 报告残留②过保守，实已修）**、`a=b` 后源再用；6 合法移动保持允（含源不用 `sa.w=w`/`sa.w.inner=w`）；**残留 ①③ 4 例确认**（R21/R22 仍允；Rust E0508）：`sa.w=sa.arr[0]`、`sa.arr[0]=sa.arr[1]`、`o.w=sa.arr[0].inner`、`a[0]=sa.arr[0].inner`；**P35b 新 FN A 3 例**（`take_w2(w2)` 后源再用/移出/读；R22 允；Rust E0382）；**P35b 新 FN B 2 例**（if/while 重初始化后 `w2` 用；R22 允；Rust E0382）；路径不敏感 FP（if 移出/else 用；R22 拒/Rust 允）+ R21 4 FP 保持；**回归 R21 3 diff 预期**（R21 残留 W2/Wn/bare→field 已修）；R20 19/R19 12/…/R1+B8 171+B7 55/54/66 全 0 diff；borrow 152/152；R-12 11/11；**IR-83 保持 OPEN；A/B+①③+路径敏感→R23+**；R22 未 clean（P35b/Lead）；R23 WIP 未碰。
+- **P35b 与 verify 一致**：P35b 的 ②实际已修、①③残留、A/B 新 FN、分支 FP、R21 4 FP 全部经 verify 独立确认；P35b 无需更正。R23 WIP（`check.rs`+`borrow_soundness.rs`；lock 08:26:52）未碰；R23 收口后按 P35c 复核。
+
 ## 4. 签署与限制
 
 - 本意见为独立评审 L2 只读复核（P35b；task-106）：B9-R22 保守部分收口通过；**IR-83 保持 OPEN [P0]**；裸局部移出后源再用收口；②实际已修（报告过保守）；①③元素来源残留；P35b 新 FN A/B；分支 FP；R22 未 clean/verify 待；v56 83/OPEN 8；B9 22/40；R23 WIP；不预判 v57；C+4 冻结/D178；C+5=A；D193–D285 仅记录；设计 26/27 不在本任务；教程 v0.3.2；verify task-100/101/task-89 不代签；docs task-105；R20 HOLD；无发布/P0 不 waiver/L2；Gate-L NOT PASSED；1.0 未完成；不代签 C+4 验收/发布或关闭 IR-01/02/03/83/28/29/35/38。

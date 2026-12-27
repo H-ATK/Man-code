@@ -727,3 +727,5 @@
 - verify R21 已核；P35a 更正 `sa.w=t.0` 非 FP；残留并集→IR-83 OPEN；R21 未 clean；R22 WIP→P35b；v56 不变；不预判 v57；无发布/P0/L2；task-106 in_progress。
 ### P35b 更新（R22 保守部分通过；IR-83 OPEN；新 FN A/B→R23+；R22 未 clean；R23 WIP→P35c）
 - R22 复核（P35b）：移出后源再用收口；②实际已修；残留①③ + 新 FN A 调用实参/B 条件循环重初始化 + 分支 FP→R23+；IR-83 不关闭；R22 未 clean/verify 待；R23 WIP 未碰；v56 不变；不预判 v57；无发布/P0/L2；task-106 in_progress。
+### P35b 2A / verify R22：P35b 一致；R23 WIP→P35c；R22 未 clean；v56
+- verify R22 已核（P35b 一致；残 ①③+A/B+路径 FP→R23+）；R22 未 clean；R23 WIP 未碰；P35c 待 R23 收口；v56 不变；不预判 v57；无发布/P0/L2；task-106 in_progress。

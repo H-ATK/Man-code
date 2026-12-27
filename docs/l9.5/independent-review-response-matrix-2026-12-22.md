@@ -1085,3 +1085,6 @@
 - **仍残留**：元素来源→字段/元素目标（`sa.w=sa.arr[0]`、`sa.arr[0]=sa.arr[1]`、跨局部；Rust E0508）R20/R21/R22 0；R21 4 FP。
 - **P35b 新 FN（IR-83 同族；R22 允；Rust 拒）**：A 调用实参移动未跟踪（`take_w2(w2); w2…`；E0382）；B 条件/循环重初始化清 moved 过宽（`if c { w2=… } w2…`、`while c { w2=… } w2…`；E0382）；FP：分支移出/else 使用（R22 1 vs Rust 0；报告已列）；→R23+；不新开 IR。
 - **状态**：v56 保持 83/OPEN 8（P0 4：IR-01/02/03/83；P2 4；closed 67；P0 45/41）；B9 22/40；R22 未 clean/verify 待；R23 WIP 未碰；R24–R40 待；不预判 v57；C+4 冻结/D178；C+5=A；D193–D285；教程 v0.3.2；verify task-100/101（R22 待）；docs task-105；R20 HOLD；无发布/P0/L2；task-106 in_progress。
+### P35b 2A / verify R22（`9b5dc63a`）：P35b 与 verify 一致；②实际已修确认；残留 ①③、A/B、路径 FP→R23+；R22 未 clean；v56
+- **verify R22 `9b5dc63a`**：29 探针 58/58；11 收口/更正（含 `sa.w=w`/`sa.arr[0]=w`/`sa.w.inner=w`）；6 合法移动；残留 ①③ 4 例（`sa.w=sa.arr[0]`、`sa.arr[0]=sa.arr[1]`、`o.w=sa.arr[0].inner`、`a[0]=sa.arr[0].inner`）；P35b 新 FN A 3 例、B 2 例；路径 FP+R21 4 FP；回归 R21 3 diff 预期；R20..R1/B8/B7 0 diff；borrow 152；R-12 11/11；IR-83 OPEN；R23 WIP。
+- **状态**：v56 83/OPEN 8（P0 4；P2 4；closed 67；P0 45/41）；B9 22/40；R22 未 clean；R23 WIP 未碰；不预判 v57；无发布/P0/L2；task-106 in_progress。
