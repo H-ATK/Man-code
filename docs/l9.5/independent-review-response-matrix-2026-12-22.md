@@ -1080,3 +1080,8 @@
 - **verify R21 `8532d40b`**：21 探针×R20/R21=42/42；Rust 21=11 拒+10 允；6 真 FN 收口；4 保守 FP（`let h=sa.w.inner`/`let h: W2=sa.w`/`let h=w2.inner`/`let h=t.0`）；5 残留 FN（裸局部 W2/Wn 源再用；`o.w=sa.arr[0].inner`；`o.w=w`；`a[0]=sa.arr[0].inner`）；回归 0 diff；R-12 11/11；borrow 151/151；R21 未 clean；R22 WIP。
 - **P35a 更正**：`sa.w = t.0`（源不用）R21 允+Rust 允=**非 FP**（P35a 初稿误记；实际 FP 为 4 例局部部分移动）；Lead D283 写入 IR-83/19/Gate 的「FP `sa.w=t.0`」需更正。
 - **残留并集**：裸局部 W2/Wn（源再用）+ 元素来源→字段/元素目标（整对象/`.inner`；E0508/E0507）+ 裸局部→字段/元素目标（E0382）+ `O(w2)`/`let h: W2=w2`；**IR-83 OPEN；不新开 IR；R22+**；v56 83/OPEN 8（P0 4；P2 4；closed 67；P0 45/41）；B9 21/40；不预判 v57；无发布/P0/L2；task-106 in_progress。
+### P35b 更新（B9-R22 保守部分收口通过；IR-83 [P0] 仍 OPEN；②实际已修；P35b 新 FN A/B；R22 未 clean/verify 待；B9 22/40；R23 WIP；v56）
+- **B9-R22 复核**：`57d4ac22`/回填 `9bc74c9f`（AGENTS fix `f6ce4a83`；`check.rs`+146 + `l-mir/verify.rs`/`lib.rs` + `borrow_soundness.rs`+43；门 850.7s/1884；CI `52032601148` success 4/4 attempt1；borrow 152；测试 1884；R-12 11/11；R22 gate 10=7 拒+3 允；b9r22-probe 12:9 变化；R21 13/R20 19/R19 12 0 diff）：裸局部 W2/Wn 移出后源再用收口（Rust E0382）；合法移动/链/闭包保持；**R22 实际亦修裸局部→字段/元素目标（`sa.w=w`/`sa.arr[0]=w`/`sa.w.inner=w` 源再用）R21 0→R22 1——报告残留②过保守/需更正**；**IR-83 不关闭**。
+- **仍残留**：元素来源→字段/元素目标（`sa.w=sa.arr[0]`、`sa.arr[0]=sa.arr[1]`、跨局部；Rust E0508）R20/R21/R22 0；R21 4 FP。
+- **P35b 新 FN（IR-83 同族；R22 允；Rust 拒）**：A 调用实参移动未跟踪（`take_w2(w2); w2…`；E0382）；B 条件/循环重初始化清 moved 过宽（`if c { w2=… } w2…`、`while c { w2=… } w2…`；E0382）；FP：分支移出/else 使用（R22 1 vs Rust 0；报告已列）；→R23+；不新开 IR。
+- **状态**：v56 保持 83/OPEN 8（P0 4：IR-01/02/03/83；P2 4；closed 67；P0 45/41）；B9 22/40；R22 未 clean/verify 待；R23 WIP 未碰；R24–R40 待；不预判 v57；C+4 冻结/D178；C+5=A；D193–D285；教程 v0.3.2；verify task-100/101（R22 待）；docs task-105；R20 HOLD；无发布/P0/L2；task-106 in_progress。
