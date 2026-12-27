@@ -757,6 +757,37 @@ fn check_closure_mut_capture(
                         })
                     {
                         caps.push((p.local.0, render_place(p, f)));
+                    } else if p.projections.is_empty() && is_internal_name(f, p) {
+                        // B10-R14（A57 收紧）：FnMut 闭包写 env 字段时 lowering 把捕获源降低为临时 `&mut` 引用
+                        // （`_t = ref mut sa`；env 字段是 `_t`）→ 旧 caps 检测因“内部名”跳过 → 捕获窗口/根规则
+                        // 不登记该聚合 → 外部写根 `p5.a` 漏检（A57：Man 允/Rust E0506）。这里把临时 `&mut` 引用
+                        // 解析回其**具名聚合目标**（`sa`），使根规则覆盖聚合内 `&mut` 字段根（p1..p6）。
+                        let mut target: Option<u32> = None;
+                        for b3 in &f.blocks {
+                            for s3 in &b3.stmts {
+                                if let Statement::Assign {
+                                    place: tp,
+                                    value:
+                                        Rvalue::Ref {
+                                            place: rp,
+                                            mutable: true,
+                                            ..
+                                        },
+                                } = s3
+                                {
+                                    if tp.local.0 == p.local.0
+                                        && tp.projections.is_empty()
+                                        && rp.projections.is_empty()
+                                        && !is_internal_name(f, rp)
+                                    {
+                                        target = Some(rp.local.0);
+                                    }
+                                }
+                            }
+                        }
+                        if let Some(tgt) = target {
+                            caps.push((tgt, local_name(f, tgt)));
+                        }
                     }
                 }
             }
@@ -942,7 +973,20 @@ fn check_closure_mut_capture(
     // N1 `r=&mut z1; c=||*r=7; z1=5; c(0)`、N2、N14 `r=&mut z1; z1=5; c=...`、N17 `r2=&mut *r` 两级、N18 循环内；
     // 允许：N5 闭包未使用后写根、N9/N9b 调用后写根（NLL，Rust 允）；N6/N7/N10/N13 既有拒保持；root 在 q 定义前写允。
     for (q, ((_cb, _cs), (eb, es), name, cl)) in &captured {
-        let roots = roots_of(*q);
+        // B10-R14（A57 收紧）：捕获源可能是「指向含 `&mut` 聚合的临时 `&mut` 引用」（FnMut 写 env 字段时 lowering 发
+        // `_t = ref mut sa`；old：roots_of(_t)=[sa] → 外部写根 `p5.a` 不冲突 → Man 允/Rust E0506 的 A57 漏检）。
+        // 收紧：若 q 是 ref→聚合，根集合取该聚合的 `&mut` 字段根（p1..p6），使闭包存活期外部写根被拒；
+        // 只读闭包（捕获整根 sa）仍走 roots_of(sa)=p1..p6，行为不变。
+        let roots = if let Some(v) = ref_root
+            .get(q)
+            .and_then(|_m| agg_roots.get(&resolve_root(*q)))
+            .cloned()
+        {
+            v
+        } else {
+            roots_of(*q)
+        };
+        let _ = &roots;
         if roots.is_empty() {
             continue;
         }

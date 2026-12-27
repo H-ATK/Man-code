@@ -9976,10 +9976,10 @@ fn indirect_env_shared_ref_b10r11() {
 ///   （E0506）；A18e 捕获前已持有 `sa.w.inner.r` 的根 `p5` 写（E0506）。
 /// - **对齐（Rust 允；Man 允）**：A18b 闭包最后使用后写 `p5.a`（Rust OK）；A18j 调用后写 `p5.a`（Rust OK）；
 ///   A18f 调用后读 `p5.a`（Rust OK）。
-/// - **⚠ 新发现（A57；FN-DIFF 候选；IR-83 同族；**报 Lead 判**；不写成安全）**：A18d `let mut f = || { sa.arr[0]...
-///   = 9 }; p5.a = 7; f()` 与 A18h `let mut f = || { sa.w...= 9 }; p5.a = 7; f()` → **Man 允 / Rust E0506**
-///   （闭包 env 持有 `&mut p5` 副本，外部又写根 `p5`）；运行时为同一位置顺序写（探针 run=9/18，未见双重释放/错值）；
-///   是否 P0/FN-DIFF 由 Lead 判（不新开 IR/P0 族；IR-83 保持 OPEN）。
+/// - **A57（R52 发现；R54/B10-R14 修复；IR-83 同族）**：A18d `let mut f = || { sa.arr[0]... = 9 }; p5.a = 7; f()`
+///   与 A18h `let mut f = || { sa.w... = 9 }; p5.a = 7; f()` → R52 时 **Man 允 / Rust E0506**（闭包 env 持
+///   `&mut p5` 副本 + 外部写根）；B10-R14 收紧（env 捕获的临时 `&mut` 引用解析回具名聚合；根规则覆盖聚合内
+///   `&mut` 字段根 p1..p6）→ 现 **拒**（Rust E0506 对齐）；A18b/A18j/A18f（死后写/读）仍允；R2/A15/A13/A14 不回归。
 ///
 /// 不新开 IR/P0 族；IR-83 保持 OPEN；B10 非 B9；不预判 v57。
 #[test]
@@ -10001,6 +10001,9 @@ fn root_write_after_capture_b10r12() {
     rej("b10r12_a18a_readonly_write_p5_while", &mk("    let f = || -> i64 { return sa.w.inner.r.a }\n    p5.a = 9i64\n    let z: i64 = f()\n    return z\n"));
     rej("b10r12_a18c_readonly_write_captured_same", &mk("    let f = || -> i64 { return sa.w.inner.r.a }\n    sa.w.inner.r.a = 9i64\n    let z: i64 = f()\n    return z\n"));
     rej("b10r12_a18e_write_p5_before_capture", &mk("    p5.a = 9i64\n    let f = || -> i64 { return sa.w.inner.r.a }\n    let z: i64 = f()\n    return z\n"));
+    // A57（B10-R14 修复）：FnMut 闭包存活期外部写根 → 拒（Rust E0506 对齐）
+    rej("b10r12_a18d_fmut_root_write", &mk("    let mut f = || -> i64 { sa.arr[0].inner.r.a = 9i64\n        return sa.arr[0].inner.r.a }\n    p5.a = 7i64\n    let z: i64 = f()\n    return z\n"));
+    rej("b10r12_a18h_fmut_w_root_write", &mk("    let mut f = || -> i64 { sa.w.inner.r.a = 9i64\n        return sa.w.inner.r.a }\n    p5.a = 7i64\n    let z: i64 = f()\n    return z + p5.a\n"));
     // 对齐：允（Rust OK）
     acc("b10r12_a18b_write_after_dead", &mk("    let f = || -> i64 { return sa.w.inner.r.a }\n    let z: i64 = f()\n    p5.a = 9i64\n    return z\n"));
     acc("b10r12_a18j_write_after_call", &mk("    let mut f = || -> i64 { sa.w.inner.r.a = 9i64\n        return sa.w.inner.r.a }\n    let z: i64 = f()\n    p5.a = 7i64\n    return z + p5.a\n"));

@@ -21,6 +21,7 @@
 | B10-R11 | 2026-12-27 | **GAP-03 FP 收窄：A17 闭包经共享引用调用（间接读 env）修复**——`closure_body_is_pure_read` 扩展（共享引用 + 只读派生值调用参数；`ro` 集；仍拒可变引用/聚合/投影写/移出）；允 A17a→22/A17d→22/A17e→42；拒 A17b 写（E0506）/A17c 移 w（E0505）；Rust 对照对齐；新 `indirect_env_shared_ref_b10r11`（3 允+2 拒）；borrow 175→**176**；总测试 **1911**；矩阵 117 行（FP 4；FIXED 15；CLOSED 89）；探针 `b10r11/`；**D363/D365 单次推送** | borrow 176/0；R-12 11/11（sha `3B1B8AAED74B439F`）；示例 19 正确；clippy 0；evidence OK（129/1915/6/1909/1911）；**CI 回填：R8/R9 in_progress；R10 待；R11 待** | 待回填（B10 第十一轮） | 报告 `b10-r11-indirect-env-shared-ref-2026-12-27.md`；提交哈希见 git log |
 | B10-R12 | 2026-12-27 | **GAP-03 矩阵复核 + 边界发现：A18 细化**——只读闭包存活期写根/写捕获路径/捕获前写根 → 拒（Rust E0506 对齐）；死亡后写/读根 → 允（Rust OK）；**⚠ 新发现 A57（FN-DIFF 候选；IR-83 同族；报 Lead 判；不写成安全）**：FnMut 闭包（`||{sa.arr[0]...=9}` / `||{sa.w...=9}`）存活期外部写根 `p5.a` → **Man 允（run=9/18）/ Rust E0506**（env 持 `&mut p5` 副本 + 外部写根；运行时同一位置顺序写；无双重释放）；含后续 `sa.w` 读/移 → 拒；新 `root_write_after_capture_b10r12`（3 拒+3 允；仅对齐项）；borrow 176→**177**；总测试 **1912**；矩阵 118 行（CLOSED 90；FP 3；FN-DIFF 4）；探针 `b10r12/`；**D363/D365 单次推送** | borrow 177/0；R-12 11/11（sha `0F8CDC9F39FFADBA`）；示例 19 正确；clippy 0；evidence OK（129/1916/6/1910/1912）；**CI 回填：R8/R9/R10/R11 待；R12 待** | 待回填 + **A57 报 Lead 判** | 报告 `b10-r12-a18-root-write-reclass-2026-12-27.md`；提交哈希见 git log |
 | B10-R13 | 2026-12-27 | **task-125 / R-03 修复（GL-07 CLI 契约）**：`lanc termcheck` 进 `--help` 与 `termcheck --help`（`cli::subcommand_help` + `usage_text`）；`termcheck` 多余参数 exit 2（同 `lsp`）；tests/cli 帮助表 + tests/checks help_lists 加 termcheck；**`contract-cli -CheckOnly` 0 fail/0 warn/1 info PASS；`contract-all -CheckOnly` 0 fail/0 warn/5 info PASS（R-03 warn 清零）**；cli 65/65；help_lists 1/1；R-12 11/11（sha `04520CD34D33E5CB`）；示例 19 正确；clippy 0；测试 1912 不变；**18 §8.1/§8.2/§10「未写 usage」待 docs/Lead 同步**；**D363/D365 单次推送** | contract-cli 0 fail/0 warn PASS；contract-all 0 fail/0 warn PASS；cli 65/65；help_lists 1/1；R-12 11/11；示例 19 正确；clippy 0；evidence OK（129/1916/6/1910/1912） | 待回填（B10 第十三轮） | 报告 `b10-r13-r03-termcheck-help-2026-12-27.md`；task-125 完成；提交哈希见 git log |
+| B10-R14 | 2026-12-27 | **A57 收紧（IR-83 同族；非新 IR/P0 族）**：FnMut 闭包存活期外部写根 → **拒**（对齐 Rust E0506）——`env_of` caps 把内部名临时 `&mut` 引用解析回具名聚合 `sa`；根规则对 ref→聚合取聚合内 `&mut` 字段根（p1..p6）；A18d/A18h 由 R52 Man 允（run=9/18）→ **现拒**；A18a/c/e/g/i 仍拒；A18b→21/A18j→16/A18f→42 仍允；R1 拒；R2→30/R4→23/N1–N3→23/Q1–Q3 拒/A15_1–4 允/A15_5–7 拒 全部保持；`root_write_after_capture_b10r12` +A18d/A18h 拒（3+2 拒、3 允）；borrow **177/0**；总测试 **1912** 不变；R-12 11/11（sha `981F691B917D620D`）；矩阵 118 行（FP 3；FN-DIFF 3；FIXED 16）；探针 `b10r14/`；**D363/D365 单次推送** | borrow 177/0；closure/drop/field/init/real_bench/miscompile(10/10)/checks 无失败；R-12 11/11；示例 19 正确；clippy 0；evidence OK（129/1916/6/1910/1912）；**CI 回填：R10–R12 in_progress；R13 待；R14 待** | 待回填（B10 第十四轮） | 报告 `b10-r14-a57-tighten-fmut-root-write-2026-12-27.md`；提交哈希见 git log |
 
 ## B10-R1（2026-12-27，B10 第一轮；R41+）— A40 族保守 FP 修复（闭包消费路径敏感计数）；CI R32/R36/R40 重跑 4/4 绿（D354；clean 待复核）
 
@@ -141,3 +142,14 @@
 - **边界**：GL-07 未关闭（生成化/BI 单一源等余项）；18 §8.1/§8.2/§10 文字待 docs/Lead 同步；B10 非 B9；IR-83 OPEN；A57 待 Lead 判。
 - **D363/D365/D366/D367**：本轮 1 次推送（public 免费；无计费动作）；提交哈希见 git log（下轮回填）。
 - **状态**：**B9 40/40 收口、clean 36/40（D355）**；**B10 13/40（非 B9）**；**IR-83 [P0] OPEN**；用户选 C → Gate-L 其他关键块；无发布；P0 不 waiver；L2；Gate-L 未过；1.0 未完成；不预判 v57。
+
+## B10-R14（2026-12-27，B10 第十四轮；A57 收紧；IR-83 同族）— FnMut 闭包存活期外部写根 → 拒（对齐 Rust E0506）
+- **A57（R52 发现）**：A18d/A18h FnMut 写 env 字段 + 外部写根 `p5.a` → R52 Man 允（run=9/18）/Rust E0506；本轮主动收紧 → **拒**。
+- **根因**：FnMut 写 env 时 lowering 捕获源为临时 `&mut` 引用（`_t = ref mut sa`）；`env_of` caps 因内部名跳过 → 聚合未登记 → 根规则漏检。
+- **修（`crates/l-borrow/src/check.rs`）**：① `env_of` caps 把内部名临时 `&mut` 引用解析回具名聚合；② 根规则对 ref→聚合取聚合内 `&mut` 字段根（p1..p6）。
+- **验证**：A18d/A18h → REJ（E-BORROW-CONFLICT）；A18b→21/A18j→16/A18f→42 允；A18a/c/e/g/i 拒；R1 拒；R2→30/R4→23/N1–N3→23/Q1–Q3 拒/A15_1–4 允/A15_5–7 拒 保持。
+- **测试/计数**：`root_write_after_capture_b10r12` +A18d/A18h 拒（3+2 拒、3 允）；borrow **177/0**；总测试 **1912** 不变；R-12 11/11（sha `981F691B917D620D`）；示例 19 正确；closure/drop/field/init/real_bench/miscompile(10/10)/checks 无失败；clippy 0；evidence OK（129/1916/6/1910/1912）。
+- **矩阵**：118 行（`CLOSED 90 / FP 3 / FP-STRUCT 1 / N/A 2 / UNVERIFIED 1 / GAP-03 2 / FN-DIFF 3 / FIXED 16`）；A57=FIXED B10-R14；探针 `b10r14/`。
+- **CI 回填**：R1/R3–R9 4/4；R2 hash-fix windows audit flake 如实；R10/R11/R12 in_progress；R13 待；R14 待。
+- **D363/D365/D366/D367**：本轮 1 次推送（public 免费；无计费动作）；提交哈希见 git log（下轮回填）。
+- **状态**：**B9 40/40 收口、clean 36/40（D355）**；**B10 14/40（非 B9）**；**IR-83 [P0] OPEN**；用户选 C → Gate-L 其他关键块；无发布；P0 不 waiver；L2；Gate-L 未过；1.0 未完成；不预判 v57。

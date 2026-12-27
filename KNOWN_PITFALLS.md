@@ -159,6 +159,17 @@
 - **回归**：`crates/lanc/tests/const_array_len.rs`（17 负例）、`crates/lanc/tests/const_len_expr.rs`（表达式正例 + 22 负例）、`l-types` 单测、`const_eval_ops.rs`/`const_eval_float_cast.rs`（共享语义）、`grammar_contract`（G-S-27..30）。
 - **证据**：`docs/l9.5/gl-11a-const-array-len-2026-12-19.md`、`docs/l9.5/gl-11a-const-len-expr-2026-12-19.md`、21 §253/§254。
 
+## P-306（B10-R14，A57 收紧：FnMut 闭包存活期外部写根 → 拒（对齐 Rust E0506）；env 捕获临时 `&mut` 引用解析回具名聚合 + 根规则取聚合内 `&mut` 字段根；IR-83 同族；D363/D365 单次推送）
+- **A57（R52 发现）**：A18d `let mut f = || { sa.arr[0]...=9 }; p5.a = 7; f()` 与 A18h `let mut f = || { sa.w...=9 }; p5.a = 7; f()` → R52 时 Man 允（run=9/18）/Rust E0506；本轮主动收紧 → **拒**（E-BORROW-CONFLICT）。
+- **根因**：FnMut 写 env 字段时 lowering 把捕获源降低为临时 `&mut` 引用（`_t = ref mut sa`；env 字段 `_t`）；旧 `env_of` caps 因“内部名”跳过 → `captured` 不登记聚合 → 根规则不覆盖 sa 的 `&mut` 字段根（p1..p6）→ 外部写根漏检；只读闭包直接捕获整根 sa（A18a 已拒）。
+- **修（`crates/l-borrow/src/check.rs`）**：① `env_of` caps：内部名临时 `&mut` 引用解析回其命名聚合目标（`sa`）；② 根规则：若捕获 q 是 ref→聚合（`ref_root`+`agg_roots`），根集合取该聚合的 `&mut` 字段根（p1..p6）。
+- **验证**：A18d/A18h 拒；A18a/c/e/g/i 仍拒；A18b→21/A18j→16/A18f→42 允；R1 拒；R2→30/R4→23/N1–N3→23/Q1–Q3 拒/A15_1→9/A15_2→9/A15_3→5/A15_4→18 允/A15_5–7 拒；Rust 对照 E0506/E0505/OK 对齐。
+- **测试/计数**：`root_write_after_capture_b10r12` +A18d/A18h 拒（3+2 拒、3 允）；`borrow_soundness` **177/0**；总测试 **1912** 不变；R-12 11/11（sha `981F691B917D620D`）；示例 19 正确；closure/drop/field/init/real_bench/miscompile(10/10)/checks 无失败；clippy 0；evidence OK（129/1916/6/1910/1912）。
+- **矩阵**：118 行（`CLOSED 90 / FP 3 / FP-STRUCT 1 / N/A 2 / UNVERIFIED 1 / GAP-03 2 / FN-DIFF 3 / FIXED 16`）；A57=FIXED B10-R14；探针 `b10r14/`。
+- **CI 回填**：R1/R3–R9 4/4；R2 hash-fix windows audit flake（如实）；R10/R11/R12 in_progress；R13 待；R14 待。
+- **状态**：**B9 40/40 收口、clean 36/40（D355）**；**B10 14/40（非 B9）**；**IR-83 [P0] OPEN（v56 83/OPEN 8；P0 4：IR-01/02/03/83；P2 4；closed 67；P0 45/41）**；用户选 C → Gate-L 其他关键块；无发布；P0 不 waiver；L2；Gate-L 未过；1.0 未完成；不预判 v57。
+- **位置/证据**：`crates/l-borrow/src/check.rs`、`crates/lanc/tests/borrow_soundness.rs`；`docs/l9.5/b10-r14-a57-tighten-fmut-root-write-2026-12-27.md`、矩阵、`p36-rust-diff-probes/b10r14/`、B10 台账、P-306；21 §541。
+
 ## P-305（B10-R13，task-125 / R-03 修复：`termcheck` 进 `--help`/`termcheck --help` + 多余参数 exit 2；contract-all 0 warn；D363/D365 单次推送）
 - **旧**：`termcheck` 在 `main.rs` 分发，但 `cli::subcommand_help` 无条目、主 `--help` 无该行 → `contract-cli` 记 `shipped_not_in_help_termcheck` **warn**；18 §8.1 标「未写 usage」；`termcheck --bogus` 静默忽略。
 - **修（`crates/lanc/src/{cli.rs,main.rs}`）**：① `subcommand_help("termcheck")`（用法 + 说明；`--help` 只打印用法不执行探针）；② `usage_text()` 主帮助加 termcheck 行；③ `main.rs` 多余参数报用法错误 exit 2（同 `lsp`）；④ `tests/cli.rs` 帮助表 + `tests/checks.rs::help_lists_every_shipped_command` 加 termcheck。

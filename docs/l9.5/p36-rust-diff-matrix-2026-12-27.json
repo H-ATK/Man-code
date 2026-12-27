@@ -32,7 +32,7 @@
       "E5/E6 返回含引用聚合/引用（GAP-03；v1 无生命周期；非 FN）"
     ],
     "ir83": "OPEN（不关闭；不新开）",
-    "note": "v56（D346）；B10-R13 R-03 termcheck help 修复（contract-all 0 warn；GL-07 CLI 契约 PASS）；IR-83 OPEN；B9 clean 36/40；D363/D365 单次推送；不预判 v57",
+    "note": "v56（D346）；B10-R14 A57 FIXED（R54；对齐 Rust E0506；FP 3；FN-DIFF 3；FIXED 16；矩阵 118 行）；IR-83 OPEN；B9 clean 36/40；D363/D365 单次推送；不预判 v57",
     "fn_diff": [
       "C23 循环内字段重借用（Man allow / rustc E0499；rustc-conservative；运行时安全；待 Lead 决定）"
     ],
@@ -164,6 +164,12 @@
       "测试：tests/cli.rs 子命令帮助表加 termcheck；tests/checks.rs help_lists 加 termcheck；cli 65/65；help_lists 1/1；R-12 11/11（sha 04520CD34D33E5CB）；示例 19 正确；clippy 0；测试总数 1912 不变（borrow 177）",
       "CLI：termcheck --help exit 0（不执行探针）；termcheck --bogus exit 2；主帮助含 termcheck 行；GL-07 不关闭（生成化/BI 单一源等余项）",
       "B10 13/40；非 B9；B9 clean 36/40（D355）；IR-83 OPEN；D363/D365 单次推送"
+    ],
+    "r54": [
+      "**B10-R14（R54；A57 收紧；IR-83 同族；非新 IR/P0 族）**：FnMut 闭包存活期外部写根 → **拒**（对齐 Rust E0506）；env 捕获的临时 `&mut` 引用解析回具名聚合 + 根规则覆盖聚合内 `&mut` 字段根（p1..p6）",
+      "A18d/A18h 现拒（此前 R52 Man 允/Rust E0506）；A18a/c/e/g/i 仍拒；A18b→21/A18j→16/A18f→42 仍允；R1 拒；R2→30/R4→23/N1–N3→23/Q1–Q3 拒/A15_1–4 允/A15_5–7 拒 全部保持",
+      "回归 `root_write_after_capture_b10r12`（+A18d/A18h 拒）；borrow 177/0；总测试 1912 不变；R-12 11/11（981F691B917D620D）；closure/drop/field/init/real_bench/miscompile(10/10)/checks 无失败；clippy 0",
+      "矩阵 118 行：A57=FIXED B10-R14；FN-DIFF 3；FIXED 16；CLOSED 90；**B10 14/40；非 B9；B9 clean 36/40；D363/D365 单次推送**"
     ]
   },
   "rows": [
@@ -1332,10 +1338,11 @@
       "id": "A57",
       "category": "闭包捕获/根写",
       "pattern": "**R52/B10-R12 A18 边界新发现（IR-83 同族；报 Lead 判；不写成安全）**：FnMut 闭包（`|| { sa.arr[0]...=9 }` / `|| { sa.w...=9 }`）存活期外部写根 `p5.a` → **Man 允 / Rust E0506**（env 持 `&mut p5` 副本 + 外部写根）；运行时同一位置顺序写（run=9/18；无双重释放/错值）；A18g/A18i（含后续 `sa.w` 读/移）→ 拒",
-      "man_r32": "R52 Man 允（A18d/A18h）；含后续 sa.w 读写 → 拒",
+      "man_r32": "R52 时 Man 允（A18d/A18h）；**R54/B10-R14 收紧 → 拒（E-BORROW-CONFLICT）**",
       "rust": "E0506（拒）",
-      "status": "FN-DIFF 候选（IR-83 同族；Man 允/Rust 拒；运行时顺序写；报 Lead 判）",
-      "evidence": "probes b10r12 A18d/A18h（run=9/18）；A18g/A18i 拒"
+      "status": "FIXED B10-R14（R54；A57 收紧；Man 允→拒，对齐 Rust E0506；IR-83 同族）",
+      "evidence": "B10-R14 test `root_write_after_capture_b10r12`（A18d/A18h 拒；3+2 拒、3 允）；probes b10r14 A18d/A18h",
+      "note": "A57 修复：FnMut 写 env 字段时 env 捕获临时 `&mut sa` → 解析回具名聚合 `sa`，根规则覆盖 p1..p6 → 闭包存活期外部写根 `p5.a` 拒（Rust E0506 对齐）；A18b/A18j/A18f 死后写/读仍允；R2/A15_1–4/A13/A14 不回归"
     }
   ]
 }
