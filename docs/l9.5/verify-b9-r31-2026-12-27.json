@@ -1,0 +1,135 @@
+{
+  "schema": "man-verify-b9-r31/v1",
+  "at": "2026-12-27T15:27:10+0800",
+  "task": "task-111 (verify-release; P36a R31-R32; R31 standalone verified; R32 gate PASS but CI billing-blocked -> NOT clean, not verified as clean; R33 not started; Rust differential matrix by independent)",
+  "status": "B9-R31 independently verified standalone (4bd0e45c/backfill 5e65507f; gate 954.0s/1893 PASS attempt1; CI 52069690900 head 4bd0e45c success 4/4 pre-billing-block; borrow 161/161; R-12 11/11; real_bench 1 passed 16.36s): closure env precise capture / disjoint capture FP (P35h/P35j) closed; 4 fixes/FP R30 reject->R31 allow (closure target arr[0]/arr[1]/format/add after move); 10 keeps allow; 6 keeps reject (source after move E0382, target+source E0382, capture-then-move source E0505, capture-then-move target E0506 [R31 doc said E0505; actual rustc E0506], closure bind elem E0507, vec_get mut bump FP); probes 40/40; Rust 20=5 reject+15 allow; regressions R30 2/R29 2/R28 2 expected (closure target/sibling FP fixed), R27..R1/B8/B7 0 diff; R31 not clean pending P36a/Lead; R32 gate 853.4s/1894 PASS but CI billing-blocked (D321) -> R32 not clean; P36a blocked on CI; R33 not started; IR-83 [P0] OPEN; no v57; no signoff/close",
+  "baseline": {
+    "B9_R30": {
+      "commit": "2a3996de",
+      "build": "C:/tmp/b9-R30-target/debug/lanc.exe",
+      "sha256": "5f3448e51e79fa3f8329e8c64bdae2dac6deb3ba80bfd7c1d5bfb46b2fb9b629"
+    },
+    "B9_R31": {
+      "commit": "4bd0e45c",
+      "build": "C:/tmp/b9-R31-target/debug/lanc.exe",
+      "sha256": "d06a7cafd49da145c339a95743fe0407b7e44af8a5712743e66856ad4f3c6138"
+    }
+  },
+  "probes": {
+    "count": 20,
+    "checks": "40/40 (B9R30/B9R31)",
+    "reject_fix_4": "P35h/P35j closure FP fixed (R30 reject -> R31 allow; Rust allow): sa.arr[0]=sa.w then closure reads target sa.arr[0]; arr[1]; format target; target+1",
+    "allow_10": "closure normal read; closure normal format; vec_get(vv,0).arr[0].inner.r.a; format normal; C target; take_wn(sa.w.inner); scalar vec_extend; sort_heap; scalar vec_get; vec_remove agg",
+    "reject_kept_6": "closure source read after move (Rust E0382); target+source read (Rust E0382); capture-then-move source (Rust E0505); capture-then-move target (Rust E0506); closure bind elem agg (Rust E0507); FP vec_get mut bump (Rust allow)",
+    "regression": "R30 23: 2 (closure target/sibling FP fixed); R29 24: 2 (same); R28 25: 2 (same); R27 28: 0; R26 30: 0; R25 30: 0; R24 29: 0; R23 28: 0; R22 29: 0; R21 21: 0; R20 19..R1: 0; B8 171: 0; B7 old55/54/66: 0; R-12 11/11; borrow 161/161 (64.89s)"
+  },
+  "rust": {
+    "total": 20,
+    "reject": 5,
+    "allow": 15,
+    "note": "reject: closure source after move E0382; target+source E0382; capture-then-move source E0505; capture-then-move target E0506 (doc says E0505; actual rustc E0506); closure bind elem E0507 (doc says E0508/E0507); allow: 4 FP fixes + 10 keeps + vec_get mut bump FP"
+  },
+  "ir83": {
+    "status": "OPEN [P0]",
+    "v56": {
+      "findings": 83,
+      "open": 8,
+      "open_p0": [
+        "IR-01",
+        "IR-02",
+        "IR-03",
+        "IR-83"
+      ],
+      "open_p2": [
+        "IR-28",
+        "IR-29",
+        "IR-35",
+        "IR-38"
+      ],
+      "closed": 67,
+      "p0_closed": "45/41"
+    },
+    "r31_closed": "closure env precise capture (Rust 2021 disjoint capture): after moving sa.w, closure reading target arr[0]/arr[1]/format allowed; source read/capture-then-move/bind elem kept reject",
+    "fp_new_to_r32": "D318: capture then move disjoint field (capture arr, move w); nested closure/multi-cap; FnMut/write env; indirect closure read -> R32+/R33+",
+    "residual_ack": "vec_get mut bump (FP); return-ref GAP; nested Vec<Vec<W2>>/HashMapGet; complex reinit; uncovered Rvalue -> R32+/P36"
+  },
+  "gate_ci_backfill_scope": {
+    "gate": "attempt1 PASS 14:35:27-14:51:24 (954.0s; 1893 passed/0 failed/6 ignored/146 lines; QEMU 8/8; TOTAL 34/0; QUALITY GATE PASSED; evidence OK; verify did not rerun)",
+    "ci": {
+      "run": 52069690900,
+      "head": "4bd0e45c",
+      "status": "completed/success",
+      "attempt": 1,
+      "jobs": "4/4",
+      "releases": 0,
+      "note": "pre-billing-block; later runs 742e3f64 (52071536750), backfill 5e65507f (52072234735) failed with all jobs instant-failing/no runner (CI billing block D321)"
+    },
+    "backfill": {
+      "commit": "5e65507f",
+      "files": 9,
+      "crates": 0,
+      "docs_only": true
+    },
+    "scope": "crates/l-borrow/src/check.rs +252/-3; crates/lanc/tests/borrow_soundness.rs +46/-0; fix 10 files",
+    "verify_independent": "borrow 161/161 (64.89s); R-12 11/11; real_bench 1 passed (16.36s); matrix 0 violations"
+  },
+  "r32_status": {
+    "state": "R32 e22917c6 gate 853.4s/1894 PASS (15:10:01-15:24:18); backfill 16d47e11; CI blocked by billing/quota (run 52073235904 att1/att2: 4 jobs instant-failed no steps; 825d0aff/df48c448/5e65507f runs also failed; last success R31 52069690900); R32 NOT clean; not verified as clean; verify R32 after CI fixed; P36a blocked",
+    "d321": "Lead verified CI billing block; options pending user: fix billing (recommended, keep private) / temporarily public / alternative CI; no skip/waiver"
+  },
+  "notes": [
+    "R31 fix: check_aggregate_move_uses gets fns; closure_capture_paths collects (cap_idx, Field-prefix) from closure body; env precise paths used instead of whole-root",
+    "R31 verified: target/arr1/format/add closure read after moving sa.w now allow; source read/target+source/capture-then-move kept reject; bind elem kept reject; normal closure/read-chain keeps",
+    "Rust detail: capture-then-move target is E0506 (assign to borrowed array), not E0505; R31 doc lists E0505 for both; record actual code",
+    "CI: R31 green pre-billing-block; later docs/backfill runs fail with jobs never assigned; R32 CI blocked (D321); no unverified pass written",
+    "R32 gate PASS + probes/matrix/R-12/borrow/real_bench: see separate R32 technical verification (not clean; pending CI); P36 rust differential matrix by independent (independent-review-p36-rust-differential-matrix-2026-12-27.md)",
+    "R33 not started; P36a blocked on R32 CI; no v57; IR-83 OPEN; no signoff/close"
+  ],
+  "v56": {
+    "findings": 83,
+    "open": 8,
+    "open_p0": [
+      "IR-01",
+      "IR-02",
+      "IR-03",
+      "IR-83"
+    ],
+    "open_p2": [
+      "IR-28",
+      "IR-29",
+      "IR-35",
+      "IR-38"
+    ],
+    "closed": 67,
+    "p0_closed": "45/41",
+    "b9": "32/40",
+    "b8_archived": "29/40",
+    "v57": "not predicted"
+  },
+  "verdict": {
+    "b9_r31": "PASS (closure env precise capture verified; disjoint-capture FP closed; source/capture-then-move/bind-elem kept reject; regressions expected only; Rust E0506 detail; R31 clean pending P36a/Lead; CI pre-block green)",
+    "r32": "NOT VERIFIED AS CLEAN: gate PASS 853.4s/1894, but CI billing-blocked (4 jobs instant-fail, D321); backfill 16d47e11; no clean claim; technical probes/matrix pending in separate note",
+    "p36a": "P36a blocked pending R32 CI fix + P36 review/verify; R33 not started; R31/R32 not clean; no v57; no signoff/close",
+    "signoff": false
+  },
+  "evidence": {
+    "docs": [
+      "docs/l9.5/verify-b9-r31-2026-12-27.{md,json}",
+      "verify-b9-r31-matrix-raw.json",
+      "verify-b9-r31-rust-results.json",
+      "verify-b9-r31-r12.json"
+    ],
+    "scripts": [
+      "scripts/verify-b9-r31-*",
+      "scripts/verify-b9-r31-cases/ (20)",
+      "scripts/verify-b9-r31-rust-cases/ (20)"
+    ],
+    "archive": "Man大文件/b9-r31-verify-2026-12-27/"
+  },
+  "limits": [
+    "B9-R31 standalone only; R32 not verified as clean (CI billing block); P36a blocked; IR-83 OPEN; D318 capture-then-move-disjoint FP/nested closure/FnMut -> R32+/R33+; no gate rerun; no signoff/close; no v57"
+  ],
+  "pending": [
+    "R31 clean by Lead/P36a; R32 CI fix -> verify R32; P36a R31-R32; P36b R33-R36; P36c R37-R40; verify P36 rust differential matrix (independent-led); IR-83 OPEN; v56 unchanged; C+4 frozen/C+5=A; GAP-35 OPEN; no release/P0 no waiver/L2"
+  ]
+}

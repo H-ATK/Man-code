@@ -1,0 +1,464 @@
+{
+  "schema": "man-verify-verify-b9-r31/v1",
+  "at": "2026-12-27T15:03:15+0800",
+  "tagA": "B9R30",
+  "tagB": "B9R31",
+  "builds": {
+    "B9R30": {
+      "path": "C:\\tmp\\b9-R30-target\\debug\\lanc.exe",
+      "sha256": "5f3448e51e79fa3f8329e8c64bdae2dac6deb3ba80bfd7c1d5bfb46b2fb9b629",
+      "bytes": 8716800
+    },
+    "B9R31": {
+      "path": "C:\\tmp\\b9-R31-target\\debug\\lanc.exe",
+      "sha256": "d06a7cafd49da145c339a95743fe0407b7e44af8a5712743e66856ad4f3c6138",
+      "bytes": 8742400
+    }
+  },
+  "cases": [
+    {
+      "name": "B9R31_closure_target_arr0_ok",
+      "round": "B9R31",
+      "kind": "allow_fix",
+      "role": "FP fixed: after sa.arr[0]=sa.w closure reads sa.arr[0]; R30 reject -> R31 allow; Rust allow"
+    },
+    {
+      "name": "B9R31_closure_target_arr1_ok",
+      "round": "B9R31",
+      "kind": "allow_fix",
+      "role": "FP fixed: after move closure reads sa.arr[1]; R30 reject -> R31 allow; Rust allow"
+    },
+    {
+      "name": "B9R31_closure_target_format_ok",
+      "round": "B9R31",
+      "kind": "allow_fix",
+      "role": "FP fixed: after move closure format-reads sa.arr[0]; R30 reject -> R31 allow; Rust allow"
+    },
+    {
+      "name": "B9R31_closure_target_add_ok",
+      "round": "B9R31",
+      "kind": "allow_fix",
+      "role": "FP fixed: after move closure reads sa.arr[0]+1; R30 reject -> R31 allow; Rust allow"
+    },
+    {
+      "name": "B9R31_closure_normal_ok",
+      "round": "B9R31",
+      "kind": "allow",
+      "role": "closure normal read arr[0] (R30 allow keep); Rust allow"
+    },
+    {
+      "name": "B9R31_closure_normal_format_ok",
+      "round": "B9R31",
+      "kind": "allow",
+      "role": "closure normal format read; Rust allow"
+    },
+    {
+      "name": "B9R31_vec_get_index_read_ok",
+      "round": "B9R31",
+      "kind": "allow",
+      "role": "R30 vec_get Index read keep; Rust allow"
+    },
+    {
+      "name": "B9R31_format_normal_ok",
+      "round": "B9R31",
+      "kind": "allow",
+      "role": "format normal keep; Rust allow"
+    },
+    {
+      "name": "B9R31_C_target_use_ok",
+      "round": "B9R31",
+      "kind": "allow",
+      "role": "C target use keep; Rust allow"
+    },
+    {
+      "name": "B9R31_arg_field_partial_ok",
+      "round": "B9R31",
+      "kind": "allow",
+      "role": "R26 take_wn(sa.w.inner) keep; Rust allow"
+    },
+    {
+      "name": "B9R31_vec_extend_scalar_ok",
+      "round": "B9R31",
+      "kind": "allow",
+      "role": "R28 scalar vec_extend keep; Rust allow"
+    },
+    {
+      "name": "B9R31_sort_heap_proxy_ok",
+      "round": "B9R31",
+      "kind": "allow",
+      "role": "sort_heap proxy; Rust allow"
+    },
+    {
+      "name": "B9R31_scalar_vec_get_ok",
+      "round": "B9R31",
+      "kind": "allow",
+      "role": "R27 scalar vec_get keep; Rust allow"
+    },
+    {
+      "name": "B9R31_vec_remove_agg_ok",
+      "round": "B9R31",
+      "kind": "allow",
+      "role": "vec_remove agg keep; Rust allow"
+    },
+    {
+      "name": "B9R31_closure_source_after_move_rej",
+      "round": "B9R31",
+      "kind": "reject_kept",
+      "role": "after move closure reads source sa.w; R30/R31 reject; Rust E0382"
+    },
+    {
+      "name": "B9R31_closure_target_and_source_rej",
+      "round": "B9R31",
+      "kind": "reject_kept",
+      "role": "after move closure reads target+source; R30/R31 reject; Rust E0382"
+    },
+    {
+      "name": "B9R31_capture_then_move_source_rej",
+      "round": "B9R31",
+      "kind": "reject_kept",
+      "role": "closure capture source then move; R30/R31 reject; Rust E0505"
+    },
+    {
+      "name": "B9R31_capture_then_move_target_rej",
+      "round": "B9R31",
+      "kind": "reject_kept",
+      "role": "closure capture target then move; R30/R31 reject; Rust E0505"
+    },
+    {
+      "name": "B9R31_closure_bind_elem_rej",
+      "round": "B9R31",
+      "kind": "reject_kept",
+      "role": "closure inner bind element agg let x=sa.arr[0]; R30/R31 reject; Rust E0508"
+    },
+    {
+      "name": "B9R31_fp_vec_get_mut_bump",
+      "round": "B9R31",
+      "kind": "reject_kept",
+      "role": "FP (R32+): vec_get(vv,0).arr[0].inner.r.bump(1); R30/R31 reject; Rust allow"
+    }
+  ],
+  "matrix": {
+    "B9R30": {
+      "B9R31_closure_target_arr0_ok": {
+        "rc": 1,
+        "actual": "reject",
+        "eb": true,
+        "first": "error[E-BORROW-CONFLICT]: 不能使用已移动的字段/聚合（`sa.w`）：含 `&mut` 引用；字段移出后源字段不可再用（否则与副本形成两个独占别名）"
+      },
+      "B9R31_closure_target_arr1_ok": {
+        "rc": 1,
+        "actual": "reject",
+        "eb": true,
+        "first": "error[E-BORROW-CONFLICT]: 不能使用已移动的字段/聚合（`sa.w`）：含 `&mut` 引用；字段移出后源字段不可再用（否则与副本形成两个独占别名）"
+      },
+      "B9R31_closure_target_format_ok": {
+        "rc": 1,
+        "actual": "reject",
+        "eb": true,
+        "first": "error[E-BORROW-CONFLICT]: 不能使用已移动的字段/聚合（`sa.w`）：含 `&mut` 引用；字段移出后源字段不可再用（否则与副本形成两个独占别名）"
+      },
+      "B9R31_closure_target_add_ok": {
+        "rc": 1,
+        "actual": "reject",
+        "eb": true,
+        "first": "error[E-BORROW-CONFLICT]: 不能使用已移动的字段/聚合（`sa.w`）：含 `&mut` 引用；字段移出后源字段不可再用（否则与副本形成两个独占别名）"
+      },
+      "B9R31_closure_normal_ok": {
+        "rc": 0,
+        "actual": "allow",
+        "eb": false,
+        "first": ""
+      },
+      "B9R31_closure_normal_format_ok": {
+        "rc": 0,
+        "actual": "allow",
+        "eb": false,
+        "first": ""
+      },
+      "B9R31_vec_get_index_read_ok": {
+        "rc": 0,
+        "actual": "allow",
+        "eb": false,
+        "first": ""
+      },
+      "B9R31_format_normal_ok": {
+        "rc": 0,
+        "actual": "allow",
+        "eb": false,
+        "first": ""
+      },
+      "B9R31_C_target_use_ok": {
+        "rc": 0,
+        "actual": "allow",
+        "eb": false,
+        "first": ""
+      },
+      "B9R31_arg_field_partial_ok": {
+        "rc": 0,
+        "actual": "allow",
+        "eb": false,
+        "first": ""
+      },
+      "B9R31_vec_extend_scalar_ok": {
+        "rc": 0,
+        "actual": "allow",
+        "eb": false,
+        "first": ""
+      },
+      "B9R31_sort_heap_proxy_ok": {
+        "rc": 0,
+        "actual": "allow",
+        "eb": false,
+        "first": ""
+      },
+      "B9R31_scalar_vec_get_ok": {
+        "rc": 0,
+        "actual": "allow",
+        "eb": false,
+        "first": ""
+      },
+      "B9R31_vec_remove_agg_ok": {
+        "rc": 0,
+        "actual": "allow",
+        "eb": false,
+        "first": ""
+      },
+      "B9R31_closure_source_after_move_rej": {
+        "rc": 1,
+        "actual": "reject",
+        "eb": true,
+        "first": "error[E-BORROW-CONFLICT]: 不能使用已移动的字段/聚合（`sa.w`）：含 `&mut` 引用；字段移出后源字段不可再用（否则与副本形成两个独占别名）"
+      },
+      "B9R31_closure_target_and_source_rej": {
+        "rc": 1,
+        "actual": "reject",
+        "eb": true,
+        "first": "error[E-BORROW-CONFLICT]: 不能使用已移动的字段/聚合（`sa.w`）：含 `&mut` 引用；字段移出后源字段不可再用（否则与副本形成两个独占别名）"
+      },
+      "B9R31_capture_then_move_source_rej": {
+        "rc": 1,
+        "actual": "reject",
+        "eb": true,
+        "first": "error[E-BORROW-CONFLICT]: `sa`（`&mut` 局部或含 `&mut` 的值）已被闭包捕获（env 复制了一份含 `&mut` 的值）：闭包仍存活期间（捕获后、最后一次使用前）再使用它（如写 `sa.arr[…]`）会与闭包 env 中的 `&mut` 别名冲突"
+      },
+      "B9R31_capture_then_move_target_rej": {
+        "rc": 1,
+        "actual": "reject",
+        "eb": true,
+        "first": "error[E-BORROW-CONFLICT]: `sa`（`&mut` 局部或含 `&mut` 的值）已被闭包捕获（env 复制了一份含 `&mut` 的值）：闭包仍存活期间（捕获后、最后一次使用前）再使用它（如写 `sa.arr[…]`）会与闭包 env 中的 `&mut` 别名冲突"
+      },
+      "B9R31_closure_bind_elem_rej": {
+        "rc": 1,
+        "actual": "reject",
+        "eb": true,
+        "first": "error[E-BORROW-CONFLICT]: 不能使用已移动的字段/聚合（`sa.w`）：含 `&mut` 引用；字段移出后源字段不可再用（否则与副本形成两个独占别名）"
+      },
+      "B9R31_fp_vec_get_mut_bump": {
+        "rc": 1,
+        "actual": "reject",
+        "eb": true,
+        "first": "error[E-BORROW-CONFLICT]: 不能按值从容器元素取出含 `&mut` 的聚合（`tmp` = `vec_get`）：会得到两个独占别名（rustc E0507）"
+      }
+    },
+    "B9R31": {
+      "B9R31_closure_target_arr0_ok": {
+        "rc": 0,
+        "actual": "allow",
+        "eb": false,
+        "first": ""
+      },
+      "B9R31_closure_target_arr1_ok": {
+        "rc": 0,
+        "actual": "allow",
+        "eb": false,
+        "first": ""
+      },
+      "B9R31_closure_target_format_ok": {
+        "rc": 0,
+        "actual": "allow",
+        "eb": false,
+        "first": ""
+      },
+      "B9R31_closure_target_add_ok": {
+        "rc": 0,
+        "actual": "allow",
+        "eb": false,
+        "first": ""
+      },
+      "B9R31_closure_normal_ok": {
+        "rc": 0,
+        "actual": "allow",
+        "eb": false,
+        "first": ""
+      },
+      "B9R31_closure_normal_format_ok": {
+        "rc": 0,
+        "actual": "allow",
+        "eb": false,
+        "first": ""
+      },
+      "B9R31_vec_get_index_read_ok": {
+        "rc": 0,
+        "actual": "allow",
+        "eb": false,
+        "first": ""
+      },
+      "B9R31_format_normal_ok": {
+        "rc": 0,
+        "actual": "allow",
+        "eb": false,
+        "first": ""
+      },
+      "B9R31_C_target_use_ok": {
+        "rc": 0,
+        "actual": "allow",
+        "eb": false,
+        "first": ""
+      },
+      "B9R31_arg_field_partial_ok": {
+        "rc": 0,
+        "actual": "allow",
+        "eb": false,
+        "first": ""
+      },
+      "B9R31_vec_extend_scalar_ok": {
+        "rc": 0,
+        "actual": "allow",
+        "eb": false,
+        "first": ""
+      },
+      "B9R31_sort_heap_proxy_ok": {
+        "rc": 0,
+        "actual": "allow",
+        "eb": false,
+        "first": ""
+      },
+      "B9R31_scalar_vec_get_ok": {
+        "rc": 0,
+        "actual": "allow",
+        "eb": false,
+        "first": ""
+      },
+      "B9R31_vec_remove_agg_ok": {
+        "rc": 0,
+        "actual": "allow",
+        "eb": false,
+        "first": ""
+      },
+      "B9R31_closure_source_after_move_rej": {
+        "rc": 1,
+        "actual": "reject",
+        "eb": true,
+        "first": "error[E-BORROW-CONFLICT]: 不能使用已移动的字段/聚合（`sa.w`）：含 `&mut` 引用；字段移出后源字段不可再用（否则与副本形成两个独占别名）"
+      },
+      "B9R31_closure_target_and_source_rej": {
+        "rc": 1,
+        "actual": "reject",
+        "eb": true,
+        "first": "error[E-BORROW-CONFLICT]: 不能使用已移动的字段/聚合（`sa.w`）：含 `&mut` 引用；字段移出后源字段不可再用（否则与副本形成两个独占别名）"
+      },
+      "B9R31_capture_then_move_source_rej": {
+        "rc": 1,
+        "actual": "reject",
+        "eb": true,
+        "first": "error[E-BORROW-CONFLICT]: `sa`（`&mut` 局部或含 `&mut` 的值）已被闭包捕获（env 复制了一份含 `&mut` 的值）：闭包仍存活期间（捕获后、最后一次使用前）再使用它（如写 `sa.arr[…]`）会与闭包 env 中的 `&mut` 别名冲突"
+      },
+      "B9R31_capture_then_move_target_rej": {
+        "rc": 1,
+        "actual": "reject",
+        "eb": true,
+        "first": "error[E-BORROW-CONFLICT]: `sa`（`&mut` 局部或含 `&mut` 的值）已被闭包捕获（env 复制了一份含 `&mut` 的值）：闭包仍存活期间（捕获后、最后一次使用前）再使用它（如写 `sa.arr[…]`）会与闭包 env 中的 `&mut` 别名冲突"
+      },
+      "B9R31_closure_bind_elem_rej": {
+        "rc": 1,
+        "actual": "reject",
+        "eb": true,
+        "first": "error[E-BORROW-CONFLICT]: 不能从元素按值移出含 `&mut` 的聚合（`cap.arr[…]`）到字段/元素目标：数组/容器元素不可移出（rustc E0508/E0507）"
+      },
+      "B9R31_fp_vec_get_mut_bump": {
+        "rc": 1,
+        "actual": "reject",
+        "eb": true,
+        "first": "error[E-BORROW-CONFLICT]: 不能按值从容器元素取出含 `&mut` 的聚合（`tmp` = `vec_get`）：会得到两个独占别名（rustc E0507）"
+      }
+    }
+  },
+  "diffs": {
+    "r30_23": [
+      {
+        "case": "B9R30_fp_closure_target",
+        "from": "reject",
+        "to": "allow",
+        "first": ""
+      },
+      {
+        "case": "B9R30_fp_closure_sibling",
+        "from": "reject",
+        "to": "allow",
+        "first": ""
+      }
+    ],
+    "r29_24": [
+      {
+        "case": "B9R29_fp_closure_target_read",
+        "from": "reject",
+        "to": "allow",
+        "first": ""
+      },
+      {
+        "case": "B9R29_fp_closure_sibling_read",
+        "from": "reject",
+        "to": "allow",
+        "first": ""
+      }
+    ],
+    "r28_25": [
+      {
+        "case": "B9R28_fp_closure_target_read",
+        "from": "reject",
+        "to": "allow",
+        "first": ""
+      },
+      {
+        "case": "B9R28_fp_closure_sibling_read",
+        "from": "reject",
+        "to": "allow",
+        "first": ""
+      }
+    ],
+    "r27_28": [],
+    "r26_30": [],
+    "r25_30": [],
+    "r24_29": [],
+    "r23_28": [],
+    "r22_29": [],
+    "r21_21": [],
+    "r20_19": [],
+    "r19_12": [],
+    "r18_13": [],
+    "r17_13": [],
+    "r16_13": [],
+    "r15_22": [],
+    "r14_24": [],
+    "r13_22": [],
+    "r12_20": [],
+    "r11_19": [],
+    "r10_22": [],
+    "r9_22": [],
+    "r8_19": [],
+    "r7_20": [],
+    "r6_24": [],
+    "r5_23": [],
+    "r4_19": [],
+    "r3_19": [],
+    "r2_16": [],
+    "r1_22": [],
+    "b8_171": [],
+    "b7_old55": [],
+    "b7_54": [],
+    "b7_66": []
+  },
+  "checks_passed": 40,
+  "checks_total": 40,
+  "violations": []
+}
