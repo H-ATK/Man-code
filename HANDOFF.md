@@ -4,7 +4,7 @@
 
 ## 当前状态
 - **GitHub 可见性（D302）**：`H-ATK` 13 仓中 **11 个非 fork 已转私有**（Man-code/editor/Pure/驱动/UI/dsh-memory-store）；`dsh-usage` 按用户要求保持公开；**fork `awesome-dsh-plugin` 仍公开**（GitHub 422“Public forks can't be made private”）；fork `awesome-dsh-plugin` 按用户决定保留公开（D303）；无 Pages、无删除；Gitee 镜像不变。
-- **B9 27/40**：R1–R27 已收口（R21–R26 clean；R25 `c91b5f27`/回填 `5325e630`；R26 `58bb550b`/回填 `0dbc5d5b`；**R27 已收口** `5037e4ca`/回填 `TBD`；门 895.4s/1889；CI `52048421279` 4/4；borrow 157；P35 复核 R27/verify R27 待）；R28–R40 待。
+- **B9 27/40**：R1–R27 已收口（R21–R26 clean；R25 `c91b5f27`/回填 `5325e630`；R26 `58bb550b`/回填 `0dbc5d5b`；**R27 已收口** `5037e4ca`/回填 `e91b498e`；门 895.4s/1889；CI `52048421279` 4/4；borrow 157；P35 复核 R27/verify R27 待）；R28–R40 待。
 - **P35=R21–R30**：R21–R26 clean（D301；verify R25–R26 `7fecac60`）；R27 已收口待复核；**P35 复核 R27/verify R27 待**；R28–R30 待。
 - **IR-83 [P0] OPEN**（v56 不变：83/OPEN 8；P0 4：IR-01/02/03/83；P2 4；closed 67；P0 45/41）；R24 收口 C + CFG 路径敏感；**R25 已修 R21 4 FP + 容器 API 裸局部移动 + P35d a/b/c 字段路径 CFG 敏感**；**R26 已修 P35e A–E 容器字段/元素来源 + R21 ① 实参/聚合字段部分移动**（R26 clean D301）；**R27 已修 `vec_get` 值聚合元素复制出（E0507）+ Format/Print 字段读取（E0382）**（门 895.4s/1889/CI success；待复核/verify）；残留→R28+ 观察：`return t.0`/`return w`（v1 无生命周期 GAP）、未覆盖 Rvalue/`VecExtend`/Vec-of-agg、复杂重初始化、闭包 env 字段捕获；不新开 IR、不关闭。
 - **Gate-L NOT_PASSED**（GL-11 未完成；GL-04a 部分/GL-04b–f 未做；GL-08 仅 G8-0/G8-3；GL-09/GL-10 未过；GL-05/06/07、GL-01、COMMON-01 未完成；spec_gaps 31/3）；Gate-E `BLOCKED_BY_GATE_L`；Gate-S `BLOCKED_BY_GATE_E`；**1.0 未完成**；无发布。
@@ -12,7 +12,7 @@
 - **Gitee 镜像**：`CopperCoin/man-lang`（显示名 `Man语言`；私有；默认 main；SHA-1 转换；HEAD `33ee2db7`；2765 commits；快照本地 `7e682e8f`；仅 main；无 tag/Release/candidate/WIP；origin GitHub 不变；镜像目录 `Man大文件\gitee-sha1-mirror`；后续同步需重跑转换）。**Gitee PAT 已撤销/删除**（仅建仓用；未落盘；后续仅 SSH）；**`dsh-usage` 公开镜像已完成**：`https://gitee.com/CopperCoin/dsh-usage`（公开；main `ebb28a0`+6 tags+**6 releases/11 assets**；HTTPS 200；11/11 附件校验匹配；**临时 PAT 已由用户撤销/删除**；origin GitHub 不变；D297/D298/D299）。
 
 ## 活跃线 / 任务
-- **mainline**：R27 已收口（`5037e4ca`/回填 `TBD`）→ **R28 WIP**；新加速规则：门前定向预检（`real_bench`/`sort_heap`、`borrow_soundness`、l-borrow/l-mir/l-hir、clippy）+ 定向通过后先 push 使 CI 与全量门并行；两者都成功才算 clean；每轮全量门/CI/回填/L2 不变；同族 IR-83 残留/FP 直接入 IR-83/台账并带下一轮（不关 IR）；新 P0 族/新 IR 报 Lead。
+- **mainline**：R27 已收口（`5037e4ca`/回填 `e91b498e`）→ **R28 WIP**；新加速规则：门前定向预检（`real_bench`/`sort_heap`、`borrow_soundness`、l-borrow/l-mir/l-hir、clippy）+ 定向通过后先 push 使 CI 与全量门并行；两者都成功才算 clean；每轮全量门/CI/回填/L2 不变；同族 IR-83 残留/FP 直接入 IR-83/台账并带下一轮（不关 IR）；新 P0 族/新 IR 报 Lead。
 - **independent task-106（P35）**：R21–R24 已核；**R25–R26 批次**；P0/新 FP 即时报；同族 IR-83 可直记；不碰 WIP/锁/门；不自行关 IR。
 - **verify task-107（P35）**：R24 已核；**R25 待**；批次每 2 轮；独立探针/Rust/回归/borrow/R-12；不代签。
 - **docs task-108（P35 docs）**：R21–R26 clean + verify `7fecac60` 已齐，可补 clean/verify 两行后提交（3 文件；不含 R27；不代签）；教程 v0.3.2/HTML 冻结；只 add 自己文件。
