@@ -786,3 +786,5 @@
 - verify R22 9b5dc63a：58/58；11 收口；残 ①③ 4；A 3；B 2；FP；回归 0 diff（R21 3 预期）；IR-83 OPEN；R22 未 clean；R23 WIP；v56 83/OPEN 8；B9 22/40；不预判 v57。
 ### P35c 更新（R23 保守部分通过；IR-83 OPEN；新残留 C；入口块外重初始化/路径 FP；B9 23/40；R24 WIP；v56）
 - B9-R23 复核：①③+A/B 收口；门尝试1 `sort_heap` 误伤→来源地点类型修→尝试2 905.1s/1885 PASS；CI 尝试1 失败→`52037024022` success；新残留 FN C 元素目标←字段来源（`sa.arr[0]=sa.w` 源再用；Rust E0382）；FP 入口块外重初始化/路径；R23 未 clean/verify 待；IR-83 不关闭；R24 WIP 未碰；v56 83/OPEN 8；B9 23/40；不预判 v57；无发布/P0/L2。
+### P35c 2A / verify R23：C 确认；容器 API FN 确认；FP；R23 未 clean；R24 WIP；v56
+- verify R23 18a2c67c：56/56；①③+A+B 收口；C 确认；容器 API FN 确认；FP；R22 9/R21 2 diff 预期；R20..R1/B8/B7 0 diff；R23 未 clean；R24 WIP；v56 83/OPEN 8；B9 23/40；不预判 v57。

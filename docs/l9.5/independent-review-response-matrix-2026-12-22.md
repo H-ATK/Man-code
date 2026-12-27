@@ -1094,3 +1094,7 @@
 - **新残留 FN C（IR-83 同族；R23 未列）**：`sa.arr[0]=sa.w; …; sa.w.inner.r.bump(1)` R22/R23 0 vs Rust E0382（元素目标←字段来源同局部源再用）；源不用 OK；`.inner`/跨局部已拒。
 - **FP**：入口块外重初始化（双分支/join/loop-break/block）R23 拒/Rust 允；分支/路径（含 call 移动）R23 拒/Rust 允；R21 4 FP；`return t.0`、`return w`（参数 W2）既存小 FP；容器 API ack→R24+。
 - **状态**：**IR-83 保持 OPEN；不新开 IR；C→R24+**；v56 83/OPEN 8（P0 4：IR-01/02/03/83；P2 4；closed 67；P0 45/41）；B9 23/40；R23 未 clean/verify 待；R24 WIP 未碰；R25–R40 待；不预判 v57；C+4 冻结/D178；C+5=A；D193–D287；教程 v0.3.2；verify task-100/101（R23 待）；docs task-105；R20 HOLD；无发布/P0/L2；task-106 in_progress。
+### P35c 2A / verify R23（`18a2c67c`）：P35c 与 verify 一致；C 确认；容器 API FN 确认；FP 类确认；残留 6/6；R23 未 clean；R24 WIP；v56
+- **verify R23 `18a2c67c`**：28 探针 56/56；Rust 28=13 拒+15 允；①③ 6 例+A+B 收口；8 合法保持；残留 C 确认；容器 API FN 确认（`vec_push(vv,w2); w2…`；合法 `vec_push` 允）；FP 入口块外重初始化 3 例/路径/`return w`/`t.0`/R21 4 FP；对齐拒（跨局部源再用、`return sa.arr[0]`）；回归 R22 9 diff、R21 2 diff 预期；R20..R1/B8/B7 0 diff；borrow 153；R-12 11/11；`real_bench` 通过；R23 未 clean。
+- **P35c 更正**：`sa.arr[0]=sa.w.inner` 类型错配（干净 `aw[0]=sa.w.inner` 允=非 FP）；跨局部源不用允/源再用拒；C 仅同局部；容器 API 残留确认（P35c `Vec<W2>` 探针问题已更正）。
+- **状态**：v56 83/OPEN 8（P0 4；P2 4；closed 67；P0 45/41）；B9 23/40；R23 未 clean；R24 WIP 未碰；不预判 v57；无发布/P0/L2；task-106 in_progress。

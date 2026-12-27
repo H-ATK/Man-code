@@ -32,6 +32,12 @@
 - v56：83 发现；OPEN 8（P0 4：IR-01/02/03/83；P2 4；P1 0）；closed 67；P0 45/41；B9 23/40；R23 未 clean；R24 WIP；R25–R40 待；B8 归档 29/40；B7 归档 29/40；不预判 v57；C+4 冻结/D178；C+5=A；D193–D287 仅记录；教程 v0.3.2；verify task-100/101（R23 待）；docs task-105；R20 HOLD；无发布/P0 不 waiver/L2；Gate-L NOT PASSED；1.0 未完成；task-106 in_progress。
 - **待办**：verify R23 到齐后交叉；R24 收口后 P35d 复核（含 C 元素←字段、入口块外重初始化、路径敏感、FP、R-12/回归/范围/门/CI/回填、CI 尝试1/门尝试2 记录）；P35 终稿；不预判 v57；WIP/锁不碰。
 
+## 3A. 补记 / 更正（2026-12-27 09:4x；verify R23 `18a2c67c`）
+
+- **verify R23（`18a2c67c`；task-107；`verify-b9-r23-2026-12-27.*`）**：28 探针 × R22/R23 = **56/56**；Rust 28=13 拒+15 允；**①③ 元素来源→字段/元素 6 例收口**；**A 调用实参移动收口**；**B if/while 重初始化收口**；**合法保持 8 例**（合法调用移动、入口重初始化、字段→字段、字段目标裸局部、本地 `Vec<i64>` 下标、`&mut Vec<i64>` 形参下标〔sort_heap 修复〕、`aw[0]=sa.w.inner` 源不用、`sa.arr[0]=sb.w` 源不用）；**新残留 C 确认**（同局部 `sa.arr[0]=sa.w; …; sa.w…` 仍允；Rust E0382）；**容器 API FN 确认**（`vec_push(vv, w2); w2…` 仍允；合法 `vec_push`+读 `vv[0]` 允；Rust E0382）；**FP**：入口块外重初始化 3 例（双分支/join/loop）、路径互斥、`return w`/`return t.0`（E-BORROW-ESCAPE 结构性）、R21 4 FP；对齐拒：跨局部源再用（E-BORROW-CONFLICT vs E0382）、`return sa.arr[0]`（E-BORROW-ESCAPE vs E0508）；回归 R22 9 diff 预期、R21 2 diff 预期，R20 19/R19 12/…/R1+B8 171+B7 55/54/66 全 0 diff；borrow 153/153；R-12 11/11；`real_bench` 定向复跑通过；R23 未 clean；R24 WIP 未碰。
+- **P35c 说明/更正（以 verify 为准）**：① `sa.arr[0] = sa.w.inner` 按字面是 W2←Wn **类型不匹配**（我的探针写作类型错配；干净形态 `aw[0]=sa.w.inner`（Wn 元素目标←字段来源、源不用）R23 **允许**且 Rust 允=非 FP）；② 跨局部 `sa.arr[0]=sb.w` **源不用时允许**（我记录的「已拒」来自源再用探针）；源再用时 R22/R23 拒（E-BORROW-CONFLICT，对齐 Rust E0382）→ **C 仅同局部**；③ 容器 API：合法 `vec_push(vv, w2)`+读 `vv[0]` 允许；`vec_push` 后源再用仍允=Rust E0382 → **确认残留 FN**（R23 报告 §4 已 ack）；我 P35c 的 `Vec<W2>` 探针**合法也拒**系探针/构造问题（未能复现合法允），已按 verify 更正；④ 残留计数按 D287：5/5→**6/6**（C 追加）；IR-83 不关闭、不新开 IR。
+- **P35c 与 verify 一致**：①③+A+B 收口、C 残留、入口块外重初始化/路径 FP、R21 4 FP、`return` 类 FP、容器 API 残留（确认）；差异仅上述探针表述已更正。R23 未 clean（verify R23 已到；R24 后 Lead 记）；R24 WIP 未碰。
+
 ## 4. 签署与限制
 
 - 本意见为独立评审 L2 只读复核（P35c；task-106）：B9-R23 保守部分收口通过（`622dd121`）；**IR-83 保持 OPEN [P0]**；①③+A/B 收口；门尝试1 `sort_heap` 误伤→来源地点类型修复；新残留 FN C（元素←字段）；入口块外重初始化/路径 FP；R23 未 clean/verify 待；v56 83/OPEN 8；B9 23/40；R24 WIP；不预判 v57；C+4 冻结/D178；C+5=A；D193–D287 仅记录；设计 26/27 不在本任务；教程 v0.3.2；verify task-100/101/task-89 不代签；docs task-105；R20 HOLD；无发布/P0 不 waiver/L2；Gate-L NOT PASSED；1.0 未完成；不代签 C+4 验收/发布或关闭 IR-01/02/03/83/28/29/35/38。
