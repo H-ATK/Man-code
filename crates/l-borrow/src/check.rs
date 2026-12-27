@@ -4292,6 +4292,8 @@ fn check_fn(f: &MirFn, fns: &[MirFn], types: &TypeTable, diags: &mut Vec<Diagnos
     check_closure_mut_capture(f, fns, types, diags);
     // B9-R22（IR-83 残留）：含 `&mut` 聚合裸局部移出后源再用 → 拒（rustc E0382）。
     check_aggregate_move_uses(f, fns, types, diags);
+    // B9-R37（D332/D333 FN-2）：FnOnce 闭包只能消费一次（重复调用/复制/循环调用 → 拒）。
+    check_closure_consumption(f, fns, types, diags);
     // B2-R7：**没有任何借用事实 → 借用检查不可能报任何诊断**（全部 BORROW-CONFLICT 都需 facts/state）。
     // 跳过 may-def / NLL / 数据流（对无借用的大函数（H3 100k 行、readall 等）是纯开销；旧实现 O(n²)）。
     // B8-R1：**无 Ref 事实但含引用/函数指针/闭包局部或参数**（`fn g(a:&mut i64){ two(a,a) }` / `apply_mut` 的 `f(a,a)`）
@@ -6271,6 +6273,166 @@ fn agg_push_op(op: &Operand, out: &mut Vec<(u32, Vec<String>)>) {
 
 /// B9-R24：收集 Rvalue 中出现的字段路径（Ref/Use/Aggregate/Call/Binary/Unary/Cast/EnumPayload/EnumTag；
 /// 其他变体保守忽略→残余 FN 记 R25+）。
+/// B9-R37（D332/D333 FN-2）：**FnOnce 闭包只能消费一次**——闭包体按值移出捕获的含 `&mut` 聚合字段
+/// （`closure_capture_moves` 非空）时，该闭包在 Rust 是 FnOnce：调用会消费闭包、`let g=f` 是移动；
+/// 重复调用/复制后调用 → 同一 `&mut` 聚合被重复移出（env 每次调用拷贝 `&mut` 字段）→ 两份独占别名。
+/// 规则（静态使用计数；保守）：
+/// - 可消费闭包（consuming）：其局部在函数内被使用（RHS/终结符）**>1 次**或**出现在循环块**→ 拒；
+///   `let g=f; g()`（f 用 1 次、g 用 1 次）允；只读闭包（`closure_capture_moves` 为空）不受限（可多次调用）。
+/// - 不追踪路径敏感分支（`if c { f() } else { f() }` 也按 2 次拒：保守 FP，非 FN）；不进入 return 闭包之后。
+fn check_closure_consumption(
+    f: &MirFn,
+    fns: &[MirFn],
+    types: &TypeTable,
+    diags: &mut Vec<Diagnostic>,
+) {
+    // 收集“可消费闭包”局部：closure 聚合体按值移出捕获字段（含 &mut 聚合）。
+    let mut consuming: HashMap<u32, u32> = HashMap::new(); // closure_local -> body fid
+    for block in &f.blocks {
+        for stmt in &block.stmts {
+            let Statement::Assign {
+                place,
+                value: Rvalue::Aggregate { ty, fields },
+            } = stmt
+            else {
+                continue;
+            };
+            if !place.projections.is_empty()
+                || !matches!(types.data(*ty), l_types::TyData::Closure { .. })
+            {
+                continue;
+            }
+            let Some(fid) = fields.iter().find_map(|op| match op {
+                Operand::Constant(l_mir::ConstValue::FnPtr(id)) => Some(*id),
+                _ => None,
+            }) else {
+                continue;
+            };
+            let Some(body) = fns.get(fid.0 as usize) else {
+                continue;
+            };
+            if !closure_capture_moves(body, types).is_empty() {
+                consuming.insert(place.local.0, fid.0);
+            }
+        }
+    }
+    // 闭包别名传递：`let g = f`（`_g = copy _f`）使 g 也是同一 FnOnce 闭包；其使用次数同样计入。
+    let mut changed = true;
+    while changed {
+        changed = false;
+        for block in &f.blocks {
+            for stmt in &block.stmts {
+                let Statement::Assign {
+                    place,
+                    value: Rvalue::Use(src),
+                } = stmt
+                else {
+                    continue;
+                };
+                if !place.projections.is_empty() || !src.projections.is_empty() {
+                    continue;
+                }
+                if consuming.contains_key(&src.local.0) && !consuming.contains_key(&place.local.0) {
+                    let fid = consuming[&src.local.0];
+                    consuming.insert(place.local.0, fid);
+                    changed = true;
+                }
+            }
+        }
+    }
+    if consuming.is_empty() {
+        return;
+    }
+    // 循环块：可从自身到达自身的块（CFG 有环）。
+    let n = f.blocks.len();
+    let mut loop_block = vec![false; n];
+    for (start, slot) in loop_block.iter_mut().enumerate() {
+        let mut stack: Vec<usize> = Vec::new();
+        let mut seen = vec![false; n];
+        let push_succ = |b: usize, stack: &mut Vec<usize>, seen: &mut Vec<bool>| {
+            let mut succ: Vec<usize> = Vec::new();
+            match &f.blocks[b].terminator {
+                Terminator::Goto { target } => succ.push(target.0 as usize),
+                Terminator::SwitchInt {
+                    targets, otherwise, ..
+                } => {
+                    for (_, t) in targets {
+                        succ.push(t.0 as usize);
+                    }
+                    succ.push(otherwise.0 as usize);
+                }
+                _ => {}
+            }
+            for s in succ {
+                if s < n && !seen[s] {
+                    seen[s] = true;
+                    stack.push(s);
+                }
+            }
+        };
+        push_succ(start, &mut stack, &mut seen);
+        let mut cyclic = false;
+        while let Some(b) = stack.pop() {
+            if b == start {
+                cyclic = true;
+                break;
+            }
+            push_succ(b, &mut stack, &mut seen);
+        }
+        *slot = cyclic;
+    }
+    // 使用计数：语句 RHS/终结符操作数（赋值目标不算使用）。
+    let mut uses: HashMap<u32, Vec<bool>> = HashMap::new();
+    let note = |locals: &[l_hir::LocalId], in_loop: bool, uses: &mut HashMap<u32, Vec<bool>>| {
+        for l in locals {
+            if consuming.contains_key(&l.0) {
+                uses.entry(l.0).or_default().push(in_loop);
+            }
+        }
+    };
+    for (bi, block) in f.blocks.iter().enumerate() {
+        for stmt in &block.stmts {
+            if let Statement::Assign { value, .. } = stmt {
+                let ls = l_mir::verify::used_locals(value);
+                note(&ls, loop_block[bi], &mut uses);
+            }
+        }
+        let mut ls: Vec<l_hir::LocalId> = Vec::new();
+        match &block.terminator {
+            Terminator::SwitchInt {
+                discriminant: Operand::Copy(p) | Operand::Move(p),
+                ..
+            } => ls.push(p.local),
+            Terminator::Return {
+                value: Some(Operand::Copy(p) | Operand::Move(p)),
+            } => ls.push(p.local),
+            _ => {}
+        }
+        note(&ls, loop_block[bi], &mut uses);
+    }
+    let mut sorted: Vec<(u32, &Vec<bool>)> = uses.iter().map(|(k, v)| (*k, v)).collect();
+    sorted.sort_by_key(|(k, _)| *k);
+    for (local, us) in sorted {
+        let looped = us.iter().any(|x| *x);
+        if us.len() > 1 || looped {
+            let name = local_name(f, local);
+            let _ = local;
+            diags.push(
+                Diagnostic::error(
+                    codes::BORROW_CONFLICT,
+                    f.span,
+                    format!(
+                        "FnOnce 闭包 `{name}`（体按值移出捕获字段）只能消费一次：不能重复调用/复制，也不能在循环中调用（Rust E0382；否则 env 每次拷贝含 `&mut` 字段 → 重复独占别名）"
+                    ),
+                )
+                .with_help(
+                    "只调用一次；`let g=f` 后 f 不再使用（用 g 调用一次）；只读闭包可多次调用；不要把含 `&mut` 字段的闭包放进循环",
+                ),
+            );
+        }
+    }
+}
+
 /// B9-R35：闭包体中**被移入闭包（按值）**的捕获字段路径（D325 同族 FN：闭包体内 `take_wn(sa.w.inner)`/
 /// `take_w2(sa.w)` 等把字段移进闭包 env，外部源字段应视为已移出，闭包最后使用后也不可再用）。
 /// 返回 `(cap_idx, 字段前缀)`；仅当按值使用处叶类型为含 `&mut` 的聚合（Wn/W2/元组等）时记移动；

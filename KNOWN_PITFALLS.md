@@ -159,6 +159,15 @@
 - **回归**：`crates/lanc/tests/const_array_len.rs`（17 负例）、`crates/lanc/tests/const_len_expr.rs`（表达式正例 + 22 负例）、`l-types` 单测、`const_eval_ops.rs`/`const_eval_float_cast.rs`（共享语义）、`grammar_contract`（G-S-27..30）。
 - **证据**：`docs/l9.5/gl-11a-const-array-len-2026-12-19.md`、`docs/l9.5/gl-11a-const-len-expr-2026-12-19.md`、21 §253/§254。
 
+## P-289（B9-R37，P36c 首轮：D332/D333 FN-2 修复——FnOnce 闭包消费/线性化；D337 4 线性化缺口全拒；A40 保守 FP）
+- **FN-2（D332；真实运行时别名；R35 允/Rust E0382）**：FnOnce 闭包重复调用/可复制（`let f=|| take_w2(sa.w); f(); f()`、`let g=f; f(); g()`、`|| take_wn(sa.w.inner); f(); f()`、`vec_push(vv, sa.w)` 闭包两次）→ 同一 `&mut` 聚合重复移出 → 两个独占别名；R35 `--run` 实测 `a0=33 a1=33 b1=99`；D337 4 线性化缺口（`f(); let g=f; g()`、`let g=f; f()`、`let g=f; f(); g()`、`let g=f; g(); let z=f()`）。
+- **根因**：FnOnce 闭包调用不消费闭包；每次调用 `_36=f` 拷贝 closure → env 拷贝含 `&mut` 字段 → 闭包体从副本移出同一 `&mut` 聚合；`let g=f` 当复制。
+- **修（`crates/l-borrow/src/check.rs` R37）**：`check_closure_consumption(f, fns, types, diags)`（`check_aggregate_move_uses` 后调用）：① 可消费闭包 = closure 聚合体 `closure_capture_moves` 非空；② `_g=copy _f` 别名传递（不动点）；③ 统计闭包局部 RHS/终结符使用（赋值目标不算）；**>1 次或循环块（CFG 环）→ 拒**（E-BORROW-CONFLICT `FnOnce 闭包只能消费一次…`）。只读/共享闭包不受限。
+- **验证**：N1/N2/N6/N8/N9/N12/N14/L1–L4 拒；N3/N4/N5/N7/N10/N13/N15/N16/L5/L6/L8 允；N11 两闭包同字段拒（闭包捕获规则）；**L7 `if c { f() } else { f() }` 亦拒 = 保守 FP（Rust 允；非 FN；A40）**；D337 4 线性化缺口全拒；修复后 FN-OPEN 0（待 verify）。
+- **矩阵 R37 版**：103 行（`CLOSED 78 / FP 10 / FP+UNVERIFIED 1 / FP-STRUCT 1 / N/A 2 / UNVERIFIED 1 / GAP-03 2 / FN-DIFF 3 / FIXED 5`）；A34/A35/A39=FIXED R37；A40=保守 FP（新）；A41/A42=CLOSED；A29/A26=FIXED；C23/C23b/A32=FN-DIFF；C12 对齐；HashMap B18/B19=N/A；探针 `p36-rust-diff-probes/r37/`。
+- **测试/计数**：新 `fn_once_closure_consumed_r37`（**7 允+8 拒**）；`borrow_soundness` 165→166；总测试 1897→1898；checks 406；bins 129；诊断码 102；R-12 11/11（sha `299261EB…`）；示例 19 正确；`real_bench` 通过；17 套件无失败；l-borrow 6/6；`closure_owned_capture` 7/7；clippy 通过；evidence OK（B2 166/checks 406）。
+- **位置/证据**：`crates/l-borrow/src/check.rs`、`crates/lanc/tests/borrow_soundness.rs`；`docs/l9.5/b9-r37-fn2-closure-consumption-2026-12-27.md`、矩阵、`p36-rust-diff-probes/r37/`；P-289；21 §524；B9 台账 R37。**IR-83 保持 OPEN（v56 83/OPEN 8（P0 4：IR-01/02/03/83））**；**P35=B9 R21–R30 完成/clean 10/10（P35 终稿 `e5dcab73` 验收 D317）**；**P36=B9 R31–R40（D320 三波；R31 clean（D322；verify `50571964`）；R32 收口（CI 账单阻塞 D321 未 clean）；R33 矩阵/HashMap N/A；R34 A26；R35 A29；R36 波末门 758s PASS/CI 阻塞/FN-2 登记（不 clean）；R37 FN-2 修复（本轮）；R38–R40 P36c 待）**；P34=B9 R11–R20 收口 10/10（终稿 `c2c632e2`）；P33=B9 R1–R10 收口归档 10/10 PASS；B8/P32 归档（R22–R29）；B8 归档 29/40；B7 归档 29/40；B9 37/40；不预判 v57；不进 C+4。
+
 ## P-288（B9-R36，P36b 波末：全量门 758s PASS；CI 账单阻塞；D332 FN-2 登记（FnOnce 闭包重复调用/复制）；P36b 不 clean；FN-2 必修 R37）
 - **R36 波末门**（`scripts\check.cmd`；R35 树 `d07cb22b`；16:01:20–16:13:58 = **758s**）：`TOTAL: fail=0 warn=1 info=5 -> PASS`；evidence counts OK（129/1901/6/1895/1897）；diagnostics PASS（102 codes）；17 套件 + l-borrow/l-mir/l-hir 全绿；borrow 165/165；R36 无代码改动。
 - **CI**：R36 push run `52078613675` failure（4 jobs 0 steps；账单 annotation）；R35 提交 runs `52078493887`/`52078518570` 同；最后成功仍 R31 `4bd0e45c` run `52069690900`；**D321 账单阻塞未解**；R32 未 clean；P36a 阻塞。

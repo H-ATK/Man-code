@@ -9450,3 +9450,58 @@ fn closure_field_move_then_use_r35() {
     rej("b9r35_move_wn_then_move_wn_alive_rejected", &mk("    let f = || -> i64 { return take_wn127(sa.w.inner) }\n    let h: Wn127 = sa.w.inner\n    let z: i64 = f()\n    let t: i64 = h.r.a\n    return z + t\n"));
     rej("b9r35_move_wn_then_use_before_call_rejected", &mk("    let f = || -> i64 { return take_wn127(sa.w.inner) }\n    let t: i64 = sa.w.inner.r.a\n    let z: i64 = f()\n    return z + t\n"));
 }
+
+// ---------------------------------------------------------------- B9-R37：D332/D333 FN-2 修复——FnOnce 闭包重复调用/复制（真实运行时别名）
+/// B9-R37（P36c 首轮；**D332/D333 FN-2 必修**；IR-83 同族；P0 级；非新 IR/P0 族）：
+/// **FnOnce 闭包只能消费一次**——闭包体按值移出捕获的含 `&mut` 聚合字段（`closure_capture_moves` 非空）时，
+/// 调用消费闭包、`let g=f` 是移动；重复调用/复制后调用/循环调用 → env 每次拷贝含 `&mut` 字段 → 重复移出同一 `&mut` 聚合
+/// → 两个独占别名（R35 `--run` 实测 `a0=33 a1=33 b1=99`；Rust E0382）。
+/// - **修（`crates/l-borrow/src/check.rs` R37）**：`check_closure_consumption(f, fns, types, diags)`：
+///   收集可消费闭包（closure 聚合体按值移出捕获字段）；`let g=f`（`_g = copy _f`）别名传递；统计闭包局部在
+///   函数内的使用（RHS/终结符；赋值目标不算）；**使用 >1 次或出现在循环块 → 拒**（E-BORROW-CONFLICT）。
+/// - **允**：只读闭包两次/复制后两次（`|| sa.w.inner.r.a`）；单次调用；`let g=f; g()`；`if c { f() }` 单分支一次；未使用闭包。
+/// - **拒**：`f(); f()`；`|| take_wn(sa.w.inner); f(); f()`；`let g=f; f()`；`let g=f; f(); g()`；`let g=f; g(); g()`；
+///   循环内调用；`vec_push(vv, sa.w)` 闭包两次；两闭包移同字段（闭包捕获规则）。
+/// - **保守 FP（非 FN；记录）**：`if c { f() } else { f() }`（各分支一次，Rust 允）也按 2 次拒；`if c { f() }` 后不再用闭包允；形参闭包/嵌套未覆盖（→R38+）。
+/// - **边界**：只读闭包（体无按值移出）不受限；IR-83 保持 OPEN；R37 未 clean（CI 账单阻塞 D321）。
+///
+/// 允（rustc 允）：只读闭包两次/复制两次；单次调用；`let g=f; g()`；`if` 单分支一次；未使用闭包；单次 vec_push 闭包。
+/// 拒（rustc 拒）：FnOnce 闭包重复调用/复制后调用/循环调用（E0382）；两闭包移同字段（E0382/闭包捕获）。
+/// 边界（→R38+）：`if/else` 各一次（保守 FP）；形参闭包/嵌套闭包/跨函数；其他未覆盖 Rvalue；IR-83 OPEN。
+#[test]
+fn fn_once_closure_consumed_r37() {
+    let rej = |name: &str, src: &str| {
+        let s = format!("{HEADER}\n{src}");
+        let (ok, err) = check(name, &s);
+        assert!(!ok, "[{name}] 应被拒绝：{err}\n{s}");
+    };
+    let acc = |name: &str, src: &str| {
+        let s = format!("{HEADER}\n{src}");
+        let (ok, err) = check(name, &s);
+        assert!(ok, "[{name}] 不应被拒绝：{err}\n{s}");
+    };
+    let st = "struct P128 {\n    a: i64,\n    b: i64\n}\nstruct Wn128 {\n    r: &mut P128,\n    s: &mut P128\n}\nstruct W2128 {\n    inner: Wn128,\n    r: &mut P128,\n    s: &mut P128\n}\nstruct SA128 {\n    arr: [W2128; 2],\n    w: W2128\n}\nfn take_w2128(x: W2128) i64 {\n    return x.inner.r.a\n}\nfn take_wn128(x: Wn128) i64 {\n    return x.r.a\n}\n";
+    let mk = |body: &str| {
+        format!("{st}fn main() i64 {{\n    let mut p1: P128 = P128(1i64, 2i64)\n    let mut q1: P128 = P128(3i64, 4i64)\n    let mut p2: P128 = P128(5i64, 6i64)\n    let mut q2: P128 = P128(7i64, 8i64)\n    let mut p3: P128 = P128(11i64, 12i64)\n    let mut q3: P128 = P128(13i64, 14i64)\n    let mut p4: P128 = P128(15i64, 16i64)\n    let mut q4: P128 = P128(17i64, 18i64)\n    let mut p5: P128 = P128(21i64, 22i64)\n    let mut q5: P128 = P128(23i64, 24i64)\n    let mut p6: P128 = P128(25i64, 26i64)\n    let mut q6: P128 = P128(27i64, 28i64)\n    let mut sa: SA128 = SA128([W2128(Wn128(&mut p1, &mut q1), &mut p2, &mut q2), W2128(Wn128(&mut p3, &mut q3), &mut p4, &mut q4)], W2128(Wn128(&mut p5, &mut q5), &mut p6, &mut q6))\n{body}}}\n")
+    };
+    // 允：只读两次/复制两次；单次调用；let g=f; g()；if 单分支一次；未使用闭包；单次 vec_push
+    acc("b9r37_readonly_twice_allowed", &mk("    let f = || -> i64 { return sa.w.inner.r.a }\n    let a: i64 = f()\n    let b: i64 = f()\n    return a + b\n"));
+    acc("b9r37_readonly_copy_twice_allowed", &mk("    let f = || -> i64 { return sa.w.inner.r.a }\n    let g = f\n    let a: i64 = f()\n    let b: i64 = g()\n    return a + b\n"));
+    acc("b9r37_take_once_allowed", &mk("    let f = || -> i64 { return take_w2128(sa.w) }\n    let a: i64 = f()\n    return a\n"));
+    acc("b9r37_let_g_call_g_allowed", &mk("    let f = || -> i64 { return take_w2128(sa.w) }\n    let g = f\n    let a: i64 = g()\n    return a\n"));
+    acc("b9r37_if_single_call_allowed", &mk("    let c: bool = true\n    let f = || -> i64 { return take_w2128(sa.w) }\n    let mut a: i64 = 0\n    if c { a = f() }\n    return a\n"));
+    acc(
+        "b9r37_unused_closure_allowed",
+        &mk("    let f = || -> i64 { return take_w2128(sa.w) }\n    return 0i64\n"),
+    );
+    acc("b9r37_vecpush_once_allowed", &mk("    let mut vv: Vec<W2128> = vec_new()\n    let f = || -> i64 { vec_push(vv, sa.w)\n        return 0i64 }\n    let a: i64 = f()\n    let n: u64 = vec_len(vv)\n    return a\n"));
+    // 拒：重复调用/复制后调用/循环/vec_push 两次/两闭包同字段
+    rej("b9r37_take_twice_rejected", &mk("    let f = || -> i64 { return take_w2128(sa.w) }\n    let a: i64 = f()\n    let b: i64 = f()\n    return a + b\n"));
+    rej("b9r37_take_wn_twice_rejected", &mk("    let f = || -> i64 { return take_wn128(sa.w.inner) }\n    let a: i64 = f()\n    let b: i64 = f()\n    return a + b\n"));
+    rej("b9r37_let_g_then_f_rejected", &mk("    let f = || -> i64 { return take_w2128(sa.w) }\n    let g = f\n    let a: i64 = f()\n    return a\n"));
+    rej("b9r37_let_g_f_then_g_rejected", &mk("    let f = || -> i64 { return take_w2128(sa.w) }\n    let g = f\n    let a: i64 = f()\n    let b: i64 = g()\n    return a + b\n"));
+    rej("b9r37_g_twice_rejected", &mk("    let f = || -> i64 { return take_w2128(sa.w) }\n    let g = f\n    let a: i64 = g()\n    let b: i64 = g()\n    return a + b\n"));
+    rej("b9r37_loop_call_rejected", &mk("    let f = || -> i64 { return take_w2128(sa.w) }\n    let mut i: i64 = 0\n    let mut s: i64 = 0\n    while i < 2 {\n        s = s + f()\n        i += 1\n    }\n    return s\n"));
+    rej("b9r37_vecpush_twice_rejected", &mk("    let mut vv: Vec<W2128> = vec_new()\n    let f = || -> i64 { vec_push(vv, sa.w)\n        return 0i64 }\n    let a: i64 = f()\n    let b: i64 = f()\n    let n: u64 = vec_len(vv)\n    return a + b\n"));
+    rej("b9r37_two_closures_same_field_rejected", &mk("    let f = || -> i64 { return take_w2128(sa.w) }\n    let g = || -> i64 { return take_w2128(sa.w) }\n    let a: i64 = f()\n    let b: i64 = g()\n    return a + b\n"));
+}
