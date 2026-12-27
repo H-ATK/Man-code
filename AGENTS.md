@@ -56,7 +56,7 @@
 - 测试：`scripts\check.cmd` 绿；H0 smoke；QEMU/孤儿清理；证据计数与 manifest.tests 对齐；H0–H3 按门。
 - 发布红线 D121–D125；`release.yml` 停用；正式发布仅全清单+全门+全测试/验收+用户同意。
 - **Gitee**：`CopperCoin/man-lang`（私有；仅 main；SHA-1；HEAD 33ee2db7 历史）；origin GitHub 不变；后续同步需转换；PAT 已撤销；用户授权例外（D291）。
-- **GL-01 glibc 边界（D398/D402/D403，待用户）**：**lanc 本体=musl static-pie，无 glibc 动态依赖**；**完整工具链最低 glibc ≥2.38**（libstdc++.so.6 2.38/2.36、libgcc_s 2.35）；**Rocky 9.9：lanc/安装/rpm/回滚可运行；完整工具链（doctor/--run）不支持；整体不通过**；Ubuntu 24.04/Fedora 43 通过；Rocky 10 当前 bundle 未复测（旧 F-04 33/0/1 旧证据保留不当当前已验）；Debian 12 镜像占位；旧 lanc≥2.39 历史化；**GL-01 未关；GL-10 未过**。
+- **GL-01 glibc 边界（D398/D402/D403，待用户）**：**lanc 本体=musl static-pie，无 glibc 动态依赖**；**完整工具链最低 glibc ≥2.38**（libstdc++.so.6 2.38/2.36、libgcc_s 2.35）；**Rocky 9.9：lanc/安装/rpm/回滚可运行；完整工具链不支持；整体不通过**；**Rocky 10.3 当前 bundle 复测 PASS（task-168；strict air-gap 62/0/3；doctor 0/0；tar/rpm/D180 通过；--run ENV；deb 未测）**；Ubuntu 24.04/Fedora 43 通过；旧 F-04 33/0/1 保留；Debian 12 镜像占位；Ubuntu strict air-gap 未做；旧 lanc≥2.39 历史化；**D398 仍待用户；GL-01 未关；GL-10 未过**。
 
 ## 6. 仓库/平台边界（摘要）
 - UI 三仓：应用+编辑器=`Man应用ui库`（Gate-E）；系统=`pure系统ui库`（Gate-S 后）；嵌入式=`embedded系统ui库`（post-Gate-E）；不混用/不复制。

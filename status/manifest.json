@@ -1,6 +1,6 @@
 {
   "stage": "**B13 40/40 完成/自停（2026-12-27；新批）**：R1–R36 产品/修复/测试（A65–A68 FIXED；C12 CLOSED；批 15–40；tests 1963；miscompile 56/56；矩阵 129 行）；R37–R39 收尾审计（docs-only）；**R40 终稿/自停（`b13-final-2026-12-27.md`）**；borrow 179；探针 b13r1–b13r31；**B9 40/40、clean 36/40（D355）**；B12 停 1/40、B11 停 6/40、B10 停 28/40 保留；**CI：29 轮 4/4（R1–R33；R9 att2=P-18）；R34/R36 in_progress；R35 att1 Windows infra failure（QEMU 未安装；tests skipped；rerun 403 待 Lead）**；**B13 0 clean（锁全期 busy；全量门未跑；不宣称 clean）**；IR-83 OPEN；GL-04a/GL-04c 🟡；GL-07 CLOSED（F1）；Gate-L NOT_PASSED；1.0 未完成；不发布/P0 不 waiver/L2；不预判 v57；**自停**；未完成/交接见终稿 §4/§6；⚠AGENTS 22,997B>14KB/HANDOFF 73KB>8KB 待 Lead。",
-  "updated_at": "2026-12-28T06:50:00+08:00",
+  "updated_at": "2026-12-28T07:00:00+08:00",
   "tests": 1963,
   "commit": "B13-R40（终稿/自停 docs-only [skip ci]；见 git log）",
   "release_status": "NO_RELEASED_VERSION；Gate-L NOT_PASSED；1.0 未完成；发布仅用户决定",
@@ -70,7 +70,7 @@
     "b13_final_gate": "task-166 COMPLETED/accepted: 770cf09d (final gate PASS: GATE_EXIT=0 901s QUALITY GATE PASSED on 265f0e83 = 5697b1ba + docs/state only; crates/tests diff empty; contract-all 0 fail/1 warn binary_stale/5 info; contract-bi 0/0/2; manual-qemu 8/8; H1 fuzz 1/1; R35 att1 infra failure retained + free rerun HTTP 201 att2 success; R34/R36 att1 success; B13 clean remains 0/40; final gate evidence only; lock released)",
     "b13_final_audit_2": "task-167 COMPLETED/accepted: 65bce345 (final gate verified: GATE_EXIT=0/901s; crates/tests diff empty; SHA256SUMS 8/8; contract-all 0/1warn binary_stale/5; contract-bi 0/0/2; manual-qemu 8/8; H1 1/1; CI R34/R36 att1 success; R35 att2 success/att1 infra retained; R9 att1 P-18 retained; R1-R36 product rounds 32/32 success; B13 clean remains 0/40; 0 overclaim; task-151 aligned)",
     "overnight_summary": "task-169 COMPLETED/accepted: d50b702f (docs/l9.5/overnight-2026-12-28.md durable overnight summary; D388-D410; B13 final; no paid; [skip ci])",
-    "rocky10_retest": "task-168 in_progress (verify): Rocky 10 current bundle clean VM retest for D398 evidence; if asset unavailable report ENV; no closure/no clean claim"
+    "rocky10_retest": "task-168 COMPLETED/accepted: 092760f3 (Rocky 10.3 current bundle clean VM strict air-gap 62 PASS/0 FAIL/3 NOTE; full toolchain pass; doctor 0/0; LLVM 23.1.7; tar/rpm/D180/rollback pass; --run ENV crt/gcc; deb untested; D398 evidence updated; GL-01 not closed; no clean)"
   },
   "b7": {
     "rounds_done": 29,
@@ -317,15 +317,12 @@
     "current": "no payment method; 5 budgets $0 and usage blocked; included usage $319.75 >= metered $319.63; Next payment due = -; no debt; no payment/binding; other private repos 0 runs",
     "enforcement": "Lead/mainline/verify/independent/docs/repair; violation = process redline"
   },
-  "d296_310_summary": "D296–D310 历史摘要见 19",
   "gl05_06_07": {
     "status": "1/3 CLOSED (GL-07 only); GL-05/06 open 0/2",
     "gl05": "not closed: clean VM/real hardware/P0 GAP-03/07/25/GL-04/08/11",
     "gl06": "not closed: D1-D4 wait GL-08; LSP/dual-end/perf not done",
     "gl07": "CLOSED F1-limited D385"
   },
-  "a59": "FIXED B10-R25 0813ca2e; independently confirmed D400 task-156 4a3288b0 (isolated R24 repro store void; R25 4 O emit-ir no store void, unreachable; not run; GAP-25/GL-11j P1 codegen; non-new IR/P0)",
-  "a60": "GAP-03 Never coercion gap (E-MIR-MISMATCH; valid program rejected; non-P0/IR/non-silent); Lead D387; FIXED B10-R27 50490f00; no safety claim; verify pending",
   "b11": {
     "rounds_done": 6,
     "rounds_committed": 6,
@@ -368,7 +365,8 @@
       "h1_fuzz": "1/1",
       "warn": "binary_stale: lanc 22:31:40 older than tests source 23:59:32; tests-only not rebuilt; not contract drift"
     },
-    "final_audit": "task-167 65bce345: final gate PASS verified; crates/tests diff empty; SHA256SUMS 8/8; contract-all 0/1warn binary_stale/5; CI R34/R36 att1 success; R35 att2 success/att1 infra retained; R9 att1 P-18 retained; R1-R36 product rounds 32/32 success; B13 clean 0/40; 0 overclaim"
+    "final_audit": "task-167 65bce345: final gate PASS verified; crates/tests diff empty; SHA256SUMS 8/8; contract-all 0/1warn binary_stale/5; CI R34/R36 att1 success; R35 att2 success/att1 infra retained; R9 att1 P-18 retained; R1-R36 product rounds 32/32 success; B13 clean 0/40; 0 overclaim",
+    "final_summary": "40/40 self-stop 5697b1ba; non-B9; clean 0/40; final gate PASS 901s (final-gate evidence only); product CI 32/32 success (R9/R35 att2; R35 att1 infra retained; R9 att1 P-18 retained); tests 1963; miscompile 56; probes 31; matrix 129; borrow 179; A65-A68 FIXED; C12 CLOSED; task-164/165/167 audit chain; task-169 overnight summary; B14 not auto"
   },
   "overnight": {
     "mode": "user sleep acceleration window (2026-12-27 21:53 → wake)",
@@ -383,20 +381,10 @@
     "no_paid": true
   },
   "gl04c": "NOT closed; Lead D390 approved M1 design Q1-Q9; D392: M1 conditionally approved; v2 spec task-152 required; 3 spikes; M1 non-contention scope only (cannot verify mutual exclusion/HB); T must Shared R16 whitelist; guard no calls/alloc/nesting; SL-6 static mandatory; once_is_done/spin_try_lock -> M2; R7 docs; no closure/new IR/P0/safety claim; implementation task-147 blocked_by task-152; after B13 current sequence",
-  "a61": "GAP-03 Never &&/|| bool fix (B10 R28); Lead D391; non-P0/IR; verify pending",
-  "a62_a64": "GL-04a drop FP narrowing (B11 R2-R4; A62 temp owned/field; A63 Box field; A64 Box deref); Lead D391; non-IR/P0; R7 Box<i64> E-DROP-COPY conservative FP accepted documented; verify pending",
-  "a65": "GAP-03 if/while condition Never -> allow Unreachable (B13 R5); Lead D391; non-P0/IR; verify pending",
   "gl04c_design_review": "D392: M1 conditional; v2 task-152; spikes 3; non-contention only; Shared R16 whitelist; guard no calls/alloc/nesting; SL-6; once_is_done/spin_try_lock M2; R7 docs; no closure",
   "gl04c_spec_v2": "D393 task-152 eefb0cbb accepted; M1 spec v2; 3 spikes prerequisite; non-contention only; Shared R16 whitelist; guard no calls/alloc/nesting; SL-6 mandatory; once_is_done/spin_try_lock M2; R7 docs complete; task-147 ready but after B13 current sequence; GL-04c not closed",
-  "a66": "GAP-03 tuple element Never -> expected type (B13 R6); Lead D394; non-new IR/P0; FIXED; verify pending; no safety claim",
   "efi_feasibility": "app-level UEFI boot already exists (tier2_uefi_boots_in_ovmf/tier2_uefi_pe_link); missing kernel loader stub; thin EFI loader S0-S3 candidate; risks 0x200000/identity map/ExitBootServices; not implemented; task-122 pending; physical UEFI ENV/user; no Gate/UEFI completion claim",
   "evidence_counts": "commit 5697b1ba…（B13-R40 终稿对齐；generated_at 00:12:40+08:00；totals 1967/6/1961/1963（129 bins）；声明 31 处 OK）",
-  "a67": "GAP-03 match object Never -> Unreachable (B13 R8 ff669477); Lead D395; non-new IR/P0; FIXED; verify pending; no safety claim",
-  "a68": "GAP-03 drop(dive()) Never arg -> evaluate only, no Drop (B13 R9 5cb876a2); Lead D396; non-new IR/P0; FIXED; verify pending; no safety claim",
-  "gl01_glibc": "D402 readelf: lanc = musl static-pie, no NEEDED/PT_INTERP/GLIBC -> no glibc dynamic dependency; do NOT claim lanc >=2.38/2.39. Full bundled toolchain minimum glibc >=2.38 (libstdc++.so.6 needs 2.38+2.36; libgcc_s.so.1 needs 2.35; clang/ld.lld/llvm-as directly <=2.34). Rocky 9.9: lanc/install/rpm run; full toolchain (doctor/--run) unsupported; overall fail. Rocky 10 current bundle untested (old F-04 Rocky10.3 33/0/1 old-time evidence kept). Old IR-30/README lanc>=2.39 historical/corrected. D398 interim pending user confirmation; not close GL-01/GL-10/Gate-L; no release",
-  "d407": "B13 40/40 COMPLETED/self-stopped at 5697b1ba; task-163 final a42244a1 accepted (R28-R36 54/54 = 84/84; CI R28-R33 success; R34/R36 in_progress; R35 att1 infra failure; B13 clean 0/40); Lead: final-head gate task-166 only, R35 free rerun once, B14 not started; task-165 independent final audit; stale lock reclaimed; trim AGENTS/HANDOFF/manifest; no paid; no clean claim; no release",
-  "d408": "task-165 8c4633a6 accepted (final audit confirms counts; R28-R36 rerun 54/54/84 total; 0 overclaim; no new FN/P0/IR; R34/R36 in_progress; R35 att1 infra retained att2 in_progress; B13 clean 0/40); O5 evidence commit lag -> task-151 docs; task-166 final gate/R35 in progress; D398 pending user; B14 not auto; no paid; no clean; no release",
-  "d409": "task-151 0d2a5420 accepted (evidence-counts aligned to final 5697b1ba; totals 1967/6/1961/1963; manifest evidence_counts synced; records doc; CI snapshot per D408; no clean); task-166 final gate/R35 rerun in progress; D398 pending user; B14 not auto; no paid; no release",
-  "d410": "task-166 770cf09d accepted: B13 final gate PASS (901s; GATE_EXIT=0; on 265f0e83 = 5697b1ba + docs/state; crates/tests diff empty; contract-all 0/1warn binary_stale/5; contract-bi 0/0/2; manual-qemu 8/8; H1 fuzz 1/1); R35 att1 infra retained + free rerun att2 success; R34/R36 success; B13 clean remains 0/40 (final gate evidence only); lock released; no paid; no release; D398 pending user; B14 not auto",
-  "d411": "task-167 65bce345 accepted (final gate PASS verified; product CI 32/32 success; R35 att1 infra retained/att2 success; R9 att1 P-18 retained; B13 clean 0/40; 0 overclaim; task-151 aligned); task-169 d50b702f accepted (durable overnight summary); task-168 Rocky10 retest in progress; D398 pending user; B14 not auto; no paid; no release"
+  "gl01_glibc": "D412: Rocky 10.3 current bundle clean VM strict air-gap 62/0/3 PASS (task-168 092760f3; full toolchain pass; doctor 0/0; LLVM found; tar/rpm/D180/rollback; --run ENV crt/gcc; deb untested). Ubuntu 24.04 pass, Fedora 43 pass, Rocky 10.3 pass; Rocky 9.9 overall fail 52/10/3 (glibc 2.34 lacks GLIBC_2.38; lanc/install/rpm/rollback run). lanc=musl static-pie no glibc; full toolchain min glibc >=2.38. Old F-04 33/0/1 kept; current Rocky10 evidence=task-168. D398 minimum-glibc boundary still pending user; not close GL-01/GL-10/Gate-L; no clean; no release",
+  "d412": "task-168 092760f3 accepted: Rocky 10.3 current bundle clean VM strict air-gap 62 PASS/0 FAIL/3 NOTE; full toolchain pass; doctor 0/0; LLVM 23.1.7 found; tar/rpm/D180/rollback pass; --run ENV crt/gcc; deb untested; D398 evidence updated (Rocky10 pass vs Rocky9.9 overall fail); D398 pending user; B13 clean 0/40; B14 not auto; no paid; no release"
 }
