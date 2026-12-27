@@ -1,0 +1,70 @@
+{
+  "schema": "man-verify-task-124-contract-bi-ci/v1",
+  "at": "2026-12-27T19:10:00+08:00",
+  "task": "task-124 (verify-release; D369 Lead approved): add contract-bi -CheckOnly to scripts/check.ps1 and .github/workflows/ci.yml; cost precheck D367 (public repo standard runners free; $0 budget; no payment; expected $0); scope CI/scripts/evidence only; no language/core/tutorial/HTML/18 changes; no GL-07 closure; no Gate-L/1.0 claim; no signoff; no v57; no paid action",
+  "code_commit": {
+    "sha": "b8fed8d6", "parent": "c4c2f4ad", "pushed": true,
+    "message": "ci(gl-07): task-124 将 contract-bi -CheckOnly 加入 scripts/check.ps1 与 .github/workflows/ci.yml（D369；R-04 BI 进 CI；公开仓标准 runner 免费/$0；代码/CI 改动走全量 CI，不 skip）",
+    "files": [
+      {"path": "scripts/check.ps1", "sha256": "de925b1d4ebf7e34ca3384949cbe83d7e8dd5f1fdde13978f6699afec69e353b", "bytes": 5449, "numstat": "+8/-3", "change": "inside Step 'docs contracts + manual examples (GL-05/07)': after contract-all -CheckOnly add `powershell -NoProfile -ExecutionPolicy Bypass -File (Join-Path $PSScriptRoot 'contract-bi.ps1') -CheckOnly` and fold failure into `$code` (`if ($LASTEXITCODE -ne 0 -and $code -eq 0) { $code = $LASTEXITCODE }`); comment updated to four steps + BI blocking rationale (R-11/BI-30 resolved; B4/task-118; B6 de8c5a45; baseline 0/0/2). Step name and existing three checks unchanged; BOM preserved (PS5.1 parse OK)."},
+      {"path": ".github/workflows/ci.yml", "sha256": "72d7335e2fc9778fcefa0ed24b0b50c3ae586716b5c0acbdbf22b5a6cc4db47f", "bytes": 27542, "numstat": "+7/-2", "change": "Windows test job step 'Docs contracts + manual examples (GL-05/07)': add `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\\contract-bi.ps1 -CheckOnly` after contract-all, fold failure into `$code`; comment updated to four steps + cost note (D367: public standard runner free, $0, no payment; ~2s extra step in Windows test job only; no new job / no paid runner). No new job; other jobs unchanged (linux-full unchanged: contract steps remain Windows-only as before)."}
+    ],
+    "not_changed": ["contract-bi.ps1", "contract-ci.ps1", "contract-all.ps1", "manual-verify.ps1", "manual-tutorial-check.ps1", "scripts/check.cmd", "crates/**", "design docs 18/03", "tutorial/HTML", "release.yml", "other CI jobs"]
+  },
+  "cost": {
+    "policy": "D367 (2026-12-27 18:41): any potentially billable action needs prior user approval; public repo + standard runners + no payment method + $0 budget; report free quota/expected cost/hard cap/alternatives/consequences.",
+    "assessment": "Man-code is public (D353); GitHub-hosted standard runners are free for public repositories; existing 4-job CI already runs on standard runners; this change adds ~2s inside existing Windows test job step and no new job/runner/payment. Expected cost $0; no paid action executed.",
+    "ci_minutes_observed": {"windows-latest": "14m05s", "linux-full": "8m19s", "ubuntu-latest": "0m44s", "ubuntu-24.04-arm": "0m43s", "note": "standard public-repo runners; no paid minutes/runner used"},
+    "paid_action_taken": false,
+    "stop_condition": "if any payment/paid runner/private-repo billing requirement appears -> stop and report Lead/user (not triggered)"
+  },
+  "ci_verification": {
+    "method": "GitHub REST API via local git credential (token in-memory; never printed/persisted); logs fetched and grepped",
+    "run": 52097317089,
+    "head": "b8fed8d6", "attempt": 1, "conclusion": "success 4/4",
+    "created": "2026-12-27T10:49:26Z", "completed": "2026-12-27T11:03:35Z",
+    "jobs": [
+      {"id": 161089891153, "name": "test (windows-latest)", "conclusion": "success", "started": "10:49:30Z", "completed": "11:03:35Z", "step_13": "Docs contracts + manual examples (GL-05/07) [success]"},
+      {"id": 161089890839, "name": "linux-full (ubuntu; full workspace v1)", "conclusion": "success", "started": "10:49:33Z", "completed": "10:57:52Z"},
+      {"id": 161089891117, "name": "test (ubuntu-latest)", "conclusion": "success", "started": "10:49:34Z", "completed": "10:50:18Z"},
+      {"id": 161089891119, "name": "test (ubuntu-24.04-arm)", "conclusion": "success", "started": "10:49:32Z", "completed": "10:50:15Z"}
+    ],
+    "windows_log_evidence": [
+      "command list includes: powershell -NoProfile -ExecutionPolicy Bypass -File scripts\\contract-bi.ps1 -CheckOnly",
+      "== contract-all (GL-07) == ... TOTAL: fail=0 warn=1 info=4 -> PASS",
+      "== contract-bi (R-04 / GL-07) == 03 rows=32 ids=1..32 names=85 | 18 §7 ids=32 names=85 | source funcs=126 types=31 forms=3",
+      "claims: 03=内建名 32 个 | 18 §7=32 条/BI-01..32 | 18 §1=内建名索引(32)",
+      "03 names covered by source: 76/85; source-missing: [Arc, Cell, CStr, c-str, fmt::write, log, MaybeUninit, Rc, RefCell]",
+      "RESULT: 0 fail, 0 warn, 2 info -> PASS",
+      "manual-verify (GL-05) ran (lanc=D:\\a\\Man-code\\Man-code\\target\\debug\\lanc.exe; examples PASS); manual-tutorial-check ran; step success; job success"
+    ],
+    "note": "contract-all 1 warn in this run = R-03 termcheck (pre-B10-R13); R-03 fixed separately in B10-R13 d145d184 (task-125); warn did not fail. BI result 0 fail/0 warn/2 info PASS; no paid runner used."
+  },
+  "local_validation": {
+    "baseline_contract_bi_checkonly": "rc=0; RESULT: 0 fail, 0 warn, 2 info -> PASS; 1.6s",
+    "yaml_parse": "PyYAML 6.0.4 OK; jobs: test, linux-full",
+    "ps_parse": "scripts/check.ps1 PS5.1 parser OK; UTF-8 BOM preserved (bytes EF BB BF); ci.yml unchanged encoding",
+    "step_simulation": "contract-all -CheckOnly rc0 (0 fail / 1 warn / 5 info; 9.7s; warn=R-03 termcheck pre-R13 build); contract-bi -CheckOnly rc0 (0/0/2; 1.6s); manual-verify rc0 (34 pass; 31.6s); manual-tutorial-check rc0 (7.9s) — all four steps pass locally on B10 build; note initial manual-verify/tutorial attempt saw transient missing target/debug/lanc during concurrent B10 rebuild (retried after lanc present -> pass; not a code defect)",
+    "worktree_equivalence": "git diff b8fed8d6 -- scripts/check.ps1 .github/workflows/ci.yml empty at report time"
+  },
+  "residuals": [
+    "GL-07 NOT closed (task-124 only wires BI into CI): R-03 fixed in B10-R13 d145d184/task-125 (Lead acceptance pending); R-04 BI single-source/generation remains; evidence re-run + independent/verify remain; B6 matrix 0/3 can-sign unchanged",
+    "9 BI source-missing names are INFO (planned/not implemented/extraction gap): Arc, Cell, CStr, c-str, fmt::write, log, MaybeUninit, Rc, RefCell — documented, non-blocking",
+    "BI remains fail-only (warn/info do not fail); blocking on FAIL only; this is intended (0/0/2 currently)",
+    "linux-full job does not run contract steps (pre-existing design; contract steps only in Windows test job); adding BI there would need pwsh on Linux + more runner time — not in scope",
+    "contract-ci.ps1 proposal artifact still describes BI as non-blocking by default (-StrictBi); check.ps1/CI now blocking on FAIL; optional alignment/cleanup by Lead/docs (not changed here to keep scope minimal)",
+    "docs/l9.5/gl-05-06-07-closure-readiness-matrix-2026-12-27.md line 'CI 已接 contract-all' may be updated by docs/Lead to note BI now wired; not our file",
+    "CI run b8fed8d6 predates B10-R11..R13; B10 non-B9; not mixed into B9 clean",
+    "No release/publish/tag; no Gate-L/1.0 claim; no signoff; no v57; P0 no waiver; IR-83 OPEN"
+  ],
+  "verdict": {
+    "task_124": "DONE — contract-bi -CheckOnly added to scripts/check.ps1 and .github/workflows/ci.yml (Windows test job); local + CI verified; code commit b8fed8d6; CI run 52097317089 success 4/4; BI log 0 fail/0 warn/2 info PASS; cost $0; no paid action",
+    "gl07": "NOT CLOSED (unchanged); R-03 task-125 separate; not signoff",
+    "signoff": false
+  },
+  "evidence": {
+    "docs": ["docs/l9.5/verify-task-124-contract-bi-ci-2026-12-27.md", "docs/l9.5/verify-task-124-contract-bi-ci-2026-12-27.json"],
+    "archive": "Man大文件/task-124-contract-bi-ci-2026-12-27/ (commit-b8fed8d6.diff; win-job-161089891153.log; win-log-bi-excerpt.txt; run/jobs json snapshots; baseline; local-validation.log; SHA256SUMS)",
+    "commit": "b8fed8d6 (code/CI; pushed); evidence docs commit separate docs-only [skip ci]"
+  }
+}
