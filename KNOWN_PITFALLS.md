@@ -159,6 +159,14 @@
 - **回归**：`crates/lanc/tests/const_array_len.rs`（17 负例）、`crates/lanc/tests/const_len_expr.rs`（表达式正例 + 22 负例）、`l-types` 单测、`const_eval_ops.rs`/`const_eval_float_cast.rs`（共享语义）、`grammar_contract`（G-S-27..30）。
 - **证据**：`docs/l9.5/gl-11a-const-array-len-2026-12-19.md`、`docs/l9.5/gl-11a-const-len-expr-2026-12-19.md`、21 §253/§254。
 
+## P-340（B13-R14，GAP-25/GL-11j 批 19：drop-flag 混合路径 7 形状×4 O 级运行值 0；miscompile 35/35；矩阵 129 行不变）
+- **新测试** `miscompile_probes::b13_r11_drop_flags_mixed_path_opt_levels`（归档 b13r10）：F1 `if c { drop(s) } else { s="bb" }`；F2 未初始化声明 then 初始化+drop/else 初始化；F3 仅 `if c { drop(s) }`（false 路径作用域末 flag 守卫）；F4 条件整根 move；F5 `while i<3 { drop(s); s="bb"; i+=1 }` len==2；F6 `for i in 0..3 { if i==1 { s="aaa" } else { s="aa" } }`（覆盖旧值）；F7 `while i<4 { if i==2 { s="aaa" } else { s="bb" }; i+=1 }`（覆盖旧值）→ **7×4 O 级 exit 0、stderr 空**（防 drop-flag 代码生成在优化级出错 → 双 free/漏析构）。
+- **计数**：`miscompile_probes` 34→**35/35**；clippy 0；tests 1941→**1942**；evidence OK（129/1946/6/1940/1942）；R-12 11/11（sha `AADCC60594F1B8FA` 沿用）。
+- **矩阵**：129 行不变（`summary.r89`）；探针 `b13r10/`。
+- **CI 回填**：B13-R8 `ff669477` 4/4 success；B13-R9 `5cb876a2`、B13-R10 `a1219a36`、B13-R12 `f40470cb`、B13-R13 `7c38edae` in_progress；B13-R6 4/4；c7bdeca7 4/4；R28/B11-R1..R6/B12-R1/B13-R1/R2/R4/R5 4/4；B13-R3/R7 docs skip；B13-R14 待；`241cd7dd` failure 如实；全量门未跑（锁 busy）。
+- **状态**：**B12 停 1/40、B11 停 6/40、B10 停 28/40（保留、不混入）**；**B13 14/40**；非 B9；B9 clean 36/40（D355）不变；IR-83 [P0] OPEN；GL-04a/GL-04c 🟡 未完成（不关闭）；GL-07 CLOSED（F1 限定；Gate-L 仍 NOT_PASSED）；无发布；P0 不 waiver；L2；1.0 未完成；不预判 v57。
+- **位置/证据**：`crates/lanc/tests/miscompile_probes.rs`、`docs/l9.5/p36-rust-diff-probes/b13r10/`、`docs/l9.5/b13-r14-drop-flags-mixed-path-opt-levels-2026-12-27.md`、B13 台账、P-340、21 §576。
+
 ## P-339（B13-R13，GAP-25/GL-11j 批 18：mem_replace/mem_swap 经 Box 解引用/Box 字段↔局部 4 形状×4 O 级运行值；miscompile 34/34；矩阵 129 行不变）
 - **新测试** `miscompile_probes::b13_r10_mem_swap_box_deref_opt_levels`（归档 b13r9）：S1 `mem_swap(&mut *b, &mut *c)`（b,c: Box<Q>）→**9**；S2 `mem_swap(&mut *b, &mut q)`→**9**；S3 `mem_replace(&mut p.b.s, "zz")`→**6**；S4 `mem_swap(&mut p.b.s, &mut s)`→**8**（4 形状×4 O 级、stderr 空；Rust 允）；与批 14（b12r1 M5/M6/M8）互补。
 - **计数**：`miscompile_probes` 33→**34/34**；clippy 0；tests 1940→**1941**；evidence OK（129/1945/6/1939/1941）；R-12 11/11（sha `AADCC60594F1B8FA` 沿用）。

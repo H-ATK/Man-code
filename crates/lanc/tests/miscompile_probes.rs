@@ -1969,3 +1969,40 @@ fn b13_r10_mem_swap_box_deref_opt_levels() {
         cases.len()
     );
 }
+
+// ---------------------------------------------------------------- B13-R14（GAP-25/GL-11j 批 19）：drop-flag 混合路径（条件 drop+else 重赋值/未初始化声明/仅条件 drop/条件 move/循环 drop+重赋值/for·while 覆盖旧值）4 O 级
+/// B13-R14（P89/B13 第十四轮；**GAP-25/GL-11j 编译器正确性——错编译检测体系化（批 19；drop-flag 混合路径 4 O 级）**）：
+/// 对应 init_flow.rs B2-R4/R19 混合路径测试的**运行级**形状（此前仅默认 `--run`）；本轮锁定 4 O 级（防 drop-flag 代码生成
+/// 在优化级出错 → 双 free/漏析构；均 exit 0、stderr 空；归档 b13r10；Rust 对照语义：不双 drop/不漏 drop）：
+/// F1 `if c { drop(s) } else { s="bb" }`（f(true)+f(false)）0；F2 `let mut s: String` 未初始化 + then 初始化+drop / else 初始化 0；
+/// F3 仅 `if c { drop(s) }`（false 路径作用域末 flag 守卫补析构）0；F4 `if c { let t: String = s; ... }`（条件整根 move）0；
+/// F5 `while i<3 { drop(s); s="bb"; i+=1 }` 后 len(s)==2 0；F6 `for i in 0..3 { if i==1 { s="aaa" } else { s="aa" } }`（覆盖旧值）len==2 0；
+/// F7 `while i<4 { if i==2 { s="aaa" } else { s="bb" }; i+=1 }`（覆盖旧值）len==2 0。
+///
+/// 不写成已验证/通用安全；不新开 IR/P0 族；IR-83 保持 OPEN；B13 非 B12/B11/B10/B9；不预判 v57。
+#[test]
+fn b13_r11_drop_flags_mixed_path_opt_levels() {
+    let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../../docs/l9.5/p36-rust-diff-probes");
+    let cases = [
+        "b13r10/F1_drop_else_reinit.man",
+        "b13r10/F2_flagged_drop_else_init.man",
+        "b13r10/F3_drop_only_branch.man",
+        "b13r10/F4_cond_move.man",
+        "b13r10/F5_loop_drop_reinit.man",
+        "b13r10/F6_for_overwrite.man",
+        "b13r10/F7_while_overwrite.man",
+    ];
+    for rel in cases {
+        let path = root.join(rel);
+        assert!(path.is_file(), "归档探针缺失：{}", path.display());
+        for opt in ["-O0", "-O2", "-O3", "-Os"] {
+            assert_eq!(
+                run_exit(&path, opt),
+                Some(0),
+                "{rel} {opt}：drop-flag 混合路径运行值应恒为 0（不双 free/不漏析构/不崩）"
+            );
+        }
+    }
+    println!("B13_BATCH19_DROP_FLAGS cases={} opt_levels=4", cases.len());
+}

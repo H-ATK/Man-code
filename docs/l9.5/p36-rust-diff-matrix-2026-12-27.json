@@ -32,7 +32,7 @@
       "E5/E6 返回含引用聚合/引用（GAP-03；v1 无生命周期；非 FN）"
     ],
     "ir83": "OPEN（不关闭；不新开）",
-    "note": "v56（D346）；**B13 新批 R13**：GAP-25 批 18（mem_replace/mem_swap Box 解引用/混合目标 4 形状×4 O 级；miscompile 34/34；总测试 1941；矩阵 129 行不变）；CI B13-R8 4/4、R9/R10/R12 in_progress；IR-83 OPEN；B9 clean 36/40；不预判 v57",
+    "note": "v56（D346）；**B13 新批 R14**：GAP-25 批 19（drop-flag 混合路径 7 形状×4 O 级运行值 0；miscompile 35/35；总测试 1942；矩阵 129 行不变）；CI B13-R8 4/4、R9/R10/R12/R13 in_progress；IR-83 OPEN；B9 clean 36/40；不预判 v57",
     "fn_diff": [
       "C23 循环内字段重借用（Man allow / rustc E0499；rustc-conservative；运行时安全；待 Lead 决定）"
     ],
@@ -380,6 +380,12 @@
       "新 `miscompile_probes::b13_r10_mem_swap_box_deref_opt_levels`；`miscompile_probes` 33→**34/34**；borrow 179 不变；R-12 11/11（sha `AADCC60594F1B8FA` 沿用，无编译器改动）；示例 19 正确；clippy 0；总测试 1940→1941；evidence OK（129/1945/6/1939/1941）",
       "矩阵 **129 行不变**（CLOSED 92 / FIXED 27 / FP 2 / FP-STRUCT 1 / N/A 2 / GAP-03 2 / FN-DIFF 3；UNVERIFIED 0）；探针 `b13r9/`（S1–S4 + README）",
       "CI：B13-R8 ff669477 4/4 success；B13-R9 5cb876a2、B13-R10 a1219a36、B13-R12 f40470cb in_progress；B13-R6 4/4；c7bdeca7 4/4；R28/B11-R1..R6/B12-R1/B13-R1/R2/R4/R5 4/4；**B13 13/40；B12 停 1/40、B11 停 6/40、B10 停 28/40 保留；非 B9；B9 clean 36/40；IR-83 OPEN；D363/D365 单次推送**"
+    ],
+    "r89": [
+      "**B13-R14（R89；GAP-25/GL-11j 批 19：drop-flag 混合路径 4 O 级）**：F1 `if c { drop(s) } else { s=\"bb\" }`；F2 `let mut s: String` 未初始化 + then 初始化+drop/else 初始化；F3 仅 `if c { drop(s) }`（flag 守卫）；F4 `if c { let t: String = s; ... }`（条件整根 move）；F5 `while i<3 { drop(s); s=\"bb\"; i+=1 }` len==2；F6 `for i in 0..3 { if i==1 { s=\"aaa\" } else { s=\"aa\" } }`（覆盖旧值）；F7 `while i<4 { if i==2 { s=\"aaa\" } else { s=\"bb\" }; i+=1 }`（覆盖旧值）→ **7 形状×4 O 级运行值 0、stderr 空**",
+      "新 `miscompile_probes::b13_r11_drop_flags_mixed_path_opt_levels`；`miscompile_probes` 34→**35/35**；clippy 0；borrow 179 不变；R-12 11/11（sha `AADCC60594F1B8FA` 沿用，无编译器改动）；示例 19 正确；总测试 1941→1942；evidence OK（129/1946/6/1940/1942）",
+      "矩阵 **129 行不变**（CLOSED 92 / FIXED 27 / FP 2 / FP-STRUCT 1 / N/A 2 / GAP-03 2 / FN-DIFF 3）；探针 `b13r10/`（F1–F7 + README）",
+      "CI：B13-R8 ff669477 4/4 success；B13-R9 5cb876a2、B13-R10 a1219a36、B13-R12 f40470cb、B13-R13 7c38edae in_progress；B13-R6 4/4；c7bdeca7 4/4；R28/B11-R1..R6/B12-R1/B13-R1/R2/R4/R5 4/4；**B13 14/40；B12 停 1/40、B11 停 6/40、B10 停 28/40 保留；非 B9；B9 clean 36/40；IR-83 OPEN；D363/D365 单次推送**"
     ]
   },
   "rows": [

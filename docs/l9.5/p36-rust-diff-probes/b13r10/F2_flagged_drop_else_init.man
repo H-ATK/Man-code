@@ -1,0 +1,17 @@
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+fn f(c: bool) i64 {
+    let mut s: String
+    if c {
+        s = string_from("aa")
+        drop(s)
+    } else {
+        s = string_from("bb")
+    }
+    return 0i64
+}
+fn main() i64 {
+    return f(true) + f(false)
+}

@@ -1,0 +1,15 @@
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+fn main() i64 {
+    let mut s: String = string_from("aa")
+    let mut i: i64 = 0i64
+    while i < 3i64 {
+        drop(s)
+        s = string_from("bb")
+        i = i + 1i64
+    }
+    if string_len(s) != 2usize { return 1i64 }
+    return 0i64
+}
