@@ -13,7 +13,7 @@
 use std::collections::{BTreeMap, BTreeSet, HashMap, VecDeque};
 
 use l_frontend::{codes, Diagnostic};
-use l_mir::{Mir, MirFn, Operand, Place, Projection, Rvalue, Statement, Terminator};
+use l_mir::{FormatPart, Mir, MirFn, Operand, Place, Projection, Rvalue, Statement, Terminator};
 use l_types::TypeTable;
 
 use crate::{conflicts, Borrow, BorrowKind, Segment};
@@ -6195,6 +6195,33 @@ fn agg_collect_place_paths(rv: &Rvalue, out: &mut Vec<(u32, Vec<String>)>) {
         Rvalue::Unary { operand, .. } | Rvalue::Cast { operand, .. } => {
             agg_push_op(operand, out);
         }
+        // B9-R27：`@` 插值/print/format 的格式实参也是字段读取（`print("@{sa.w.inner.r.a}")`）；
+        // 字段移出后经格式读取同样拒（rustc E0382）。
+        Rvalue::Format { parts, .. }
+        | Rvalue::Print { parts, .. }
+        | Rvalue::Kprint { parts, .. } => {
+            for part in parts {
+                match part {
+                    FormatPart::Int { value, .. } | FormatPart::Float { value, .. } => {
+                        agg_push_op(value, out);
+                    }
+                    FormatPart::Bool(op) | FormatPart::Str(op) => agg_push_op(op, out),
+                    FormatPart::Lit { .. } => {}
+                }
+            }
+        }
+        Rvalue::FormatInto { buf, parts, .. } => {
+            agg_push_op(buf, out);
+            for part in parts {
+                match part {
+                    FormatPart::Int { value, .. } | FormatPart::Float { value, .. } => {
+                        agg_push_op(value, out);
+                    }
+                    FormatPart::Bool(op) | FormatPart::Str(op) => agg_push_op(op, out),
+                    FormatPart::Lit { .. } => {}
+                }
+            }
+        }
         _ => {}
     }
 }
@@ -6758,6 +6785,26 @@ fn check_aggregate_move_uses(f: &MirFn, types: &TypeTable, diags: &mut Vec<Diagn
                 // B9-R26（P35e C）：容器 API 值**元素/解引用来源**（`vec_push(vv, sa.arr[0])`、
                 // `vec_push(vv, sa.arr[0].inner)`、`vec_push(vv, *r)`）→ 拒（rustc E0508/E0507；复制 `&mut`
                 // 进容器→别名）；字段/元组来源由字段路径跟踪（移出后源再用拒；源不用允）。
+                // B9-R27：`vec_get(vv, i)` 对**含 `&mut` 的聚合**元素按值取出 → 拒（rustc E0507：
+                // 不能从容器下标移出非 Copy 值；复制 `&mut` 出容器→别名）。`vec_remove`/`vec_pop`
+                // 移出元素（所有权转出）保持允许；标量 `Vec<i64>` 的 `vec_get` 保持允许。
+                if let Rvalue::VecGet { elem, .. } = value {
+                    // 仅**值聚合**元素（结构/元组/数组/枚举含 `&mut`）；`Vec<&mut i64>` 的
+                    // `&mut *vec_get(v,i)` 重借用语义由 B7-R19/R25 既有规则管（保持允）。
+                    if is_agg_val(*elem) {
+                        let src_txt = render_place(place, f);
+                        diags.push(
+                            Diagnostic::error(
+                                codes::BORROW_CONFLICT,
+                                f.span,
+                                format!(
+                                    "不能按值从容器元素取出含 `&mut` 的聚合（`{src_txt}` = `vec_get`）：会得到两个独占别名（rustc E0507）"
+                                ),
+                            )
+                            .with_help("改用 `vec_pop`/`vec_remove` 移出元素（所有权转出），或只借用元素（`&mut *…`）；元素不可按值复制出来"),
+                        );
+                    }
+                }
                 let mut c_ops: Vec<&Operand> = Vec::new();
                 match value {
                     Rvalue::VecPush { value: v, .. }

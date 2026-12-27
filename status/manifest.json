@@ -1,8 +1,8 @@
 {
-  "stage": "**工作中（D299；goal active/armed；B9 R1–R40）**；**B9 26/40（R1–R26 收口；R21–R24 clean；R25 `c91b5f27`/回填 `5325e630`；R26 收口 `58bb550b`/回填 `0dbc5d5b`；门 796.1s/1888；CI `52045956329` 4/4；borrow 156；P35e/verify R25、P35f/verify R26 待；R27–R40 待）**；**IR-83 [P0] OPEN（v56：83/OPEN 8；P0 4：IR-01/02/03/83；P2 4；closed 67；P0 45/41）**；**Gate-L NOT_PASSED；Gate-E 被 L 阻塞；Gate-S 被 E 阻塞；1.0 未完成**；**Gitee 私有镜像 `CopperCoin/man-lang`（HEAD `33ee2db7`；仅 main；无 tag/Release；origin GitHub 不变；PAT 已撤销）；`dsh-usage` 公开镜像（main `ebb28a0`+6 tags+6 releases/11 assets；HTTPS 200）**；**状态文件已瘦身（D293）；新节奏见 process**；无发布/P0 不 waiver/L2。",
-  "updated_at": "2026-12-27T11:10:00+08:00",
-  "tests": 1888,
-  "commit": "0dbc5d5b",
+  "stage": "**工作中（D301；goal active/armed；B9 R1–R40）**；**B9 27/40（R1–R27 收口；R21–R26 clean；R27 收口 `TBD`/回填 `TBD`；门 `TBD`；borrow 157；P35 复核 R27/verify R27 待；R28–R40 待）**；**IR-83 [P0] OPEN（v56：83/OPEN 8；P0 4：IR-01/02/03/83；P2 4；closed 67；P0 45/41）**；**Gate-L NOT_PASSED；Gate-E 被 L 阻塞；Gate-S 被 E 阻塞；1.0 未完成**；**Gitee 私有镜像 `CopperCoin/man-lang`（HEAD `33ee2db7`；仅 main；无 tag/Release；origin GitHub 不变；PAT 已撤销）；`dsh-usage` 公开镜像（main `ebb28a0`+6 tags+6 releases/11 assets；HTTPS 200）**；**状态文件已瘦身（D293）；新节奏见 process**；无发布/P0 不 waiver/L2。",
+  "updated_at": "2026-12-27T11:04:46+08:00",
+  "tests": 1889,
+  "commit": "TBD",
   "release_status": "NO_RELEASED_VERSION；Gate-L NOT_PASSED；1.0 未完成；发布仅用户决定",
   "release_policy": {
     "decision": "D121–D125",
@@ -49,8 +49,8 @@
       "closed": 41,
       "open": 4
     },
-    "ir83": "OPEN [P0]：R25/R26 clean（D301；verify 7fecac60）；R21–R26 clean；残留 ack→R27+：return-ref GAP、VecExtend/VecGet/HashMapGet 未跟踪、复杂/循环重初始化、闭包 env、HashMap 字段来源未独立验证；R27 WIP；不新开 IR、不关闭",
-    "note": "v56（D301）：83 findings；CLOSED 66/CWL 1/FIXED 4/PARTIAL 4/OPEN 8；P0 4；closed 67；P0 45/41；B9 26/40；R21–R26 clean；R27 WIP；不预判 v57"
+    "ir83": "OPEN [P0]：含 &mut 嵌套聚合复制/移动别名族；R21–R26 保守收口；R27 修 vec_get 聚合元素（E0507）+ 格式字段读取（E0382）；仍 FP/GAP：return-ref 生命周期、未覆盖 Rvalue/VecExtend→R28+；不新开 IR、不关闭",
+    "note": "v56（D292/D293/D294/D296/D301）：83 findings；CLOSED 66/CWL 1/FIXED 4/PARTIAL 4/OPEN 8；P0 4；closed 67；P0 45/41；B9 27/40（R21–R26 clean；R27 收口待 clean）；不预判 v57"
   },
   "c4": {
     "status": "frozen / DEFERRED / not acceptable / not rebuilt",
@@ -71,7 +71,7 @@
     "status": "frozen"
   },
   "tasks": {
-    "mainline": "B9 R1–R40；R25/R26 clean（D301）；R27 WIP；R28–R40 待；P35e/P35f/verify 已出",
+    "mainline": "B9 R1–R40；R25/R26 clean（D301）；R27 收口（vec_get 聚合元素 + 格式字段读取；borrow 157；测试 1889；门/CI 回填待）；R28 WIP；R29–R40 待；P35 复核 R27/verify R27 待；新加速规则见 D293",
     "p35_independent": "task-106; P35=R21–R30；R21–R26 clean；P35e 91a797bd、P35f 5c4ea5c7；verify R25/R26 7fecac60；R27–R28 批次待；同族 IR-83 可直记；不自行关 IR",
     "p35_verify": "task-107; R21–R26 已核；verify R25/R26 7fecac60；R27 待；P35 批次",
     "docs_task105": "completed（4338af84；R20/P34 批次；D288）",
@@ -94,11 +94,11 @@
     "state": "ARCHIVED 29/40（R30–R40 未跑）；P32 R22–R29 归档；D234"
   },
   "b9": {
-    "rounds_done": 26,
-    "rounds_committed": 26,
+    "rounds_done": 27,
+    "rounds_committed": 27,
     "rounds_total": 40,
-    "current_round": 27,
-    "state": "B9 26/40（R1–R26 收口；R21–R26 clean；R25 c91b5f27/5325e630；R26 58bb550b/0dbc5d5b；R25/R26 clean D301；verify R25–R26 7fecac60；borrow 156；P35=R21–R30；P35e/P35f/verify 已出；R27 WIP；R28–R40 待）；IR-83 OPEN v56",
+    "current_round": 28,
+    "state": "B9 27/40（R1–R27 收口；R21–R26 clean（D301；verify R25–R26 7fecac60）；R25 c91b5f27/5325e630；R26 58bb550b/0dbc5d5b；R27 收口 TBD（vec_get 聚合元素 + 格式字段读取；borrow 157；测试 1889；门/CI 回填待）；R28 WIP；IR-83 OPEN v56；P35=R21–R30；R28–R40 待",
     "p33": "10/10 archived",
     "p34": "10/10 closed；终稿 c2c632e2；verify R11–R20 10/10（354 checks）",
     "r24": "clean；7948b14d/回填 425bf856；门 871.4s/1886；CI 52039860571 4/4；borrow 154；P35d 7e682e8f；verify 3135f624 58/58；C+CFG 收口；verify 报告：容器 API FN/字段路径 FP/return→R25+",
@@ -125,9 +125,11 @@
         "R25",
         "R26"
       ],
-      "pending": [],
-      "reviews": "P35a–P35f in origin; verify R25/R26 7fecac60",
-      "verify": "R21 8532d40b; R22 9b5dc63a; R23 18a2c67c; R24 3135f624; R25/R26 7fecac60"
+      "pending": [
+        "R27 clean (P35 review/verify R27)"
+      ],
+      "reviews": "P35a–P35f in origin; verify R25/R26 7fecac60; R27 pending",
+      "verify": "R21 8532d40b; R22 9b5dc63a; R23 18a2c67c; R24 3135f624; R25/R26 7fecac60; R27 pending"
     },
     "r26": {
       "commit": "58bb550b",
@@ -142,7 +144,18 @@
       "p35f": "report 5c4ea5c7; passed; no new residual FN; residual ack -> R27+ (HashMap field sources not independently verified)",
       "r27": "pending"
     },
-    "r27": "WIP (not closed; do not write R27 results)"
+    "r27": {
+      "commit": "TBD",
+      "report": "docs/l9.5/b9-r27-vecget-and-format-field-use-2026-12-27.md",
+      "status": "closed (self-test+gate+CI+backfill); not clean; P35 review R27/verify R27 pending",
+      "focus": "vec_get agg element copy-out (E0507) + Format/Print/Kprint/FormatInto field reads (E0382)",
+      "test": "aggregate_vec_get_and_format_field_use_r27 (6 allow + 5 reject)",
+      "borrow": 157,
+      "tests": 1889,
+      "gate": "pending",
+      "ci": "pending",
+      "residual": "return t.0/return w = v1-no-lifetime GAP; VecExtend/Vec-of-agg/HashMapGet; complex reinit; closure env; IR-83 OPEN"
+    }
   },
   "goal": {
     "id": "goal-84f6ab9d-6827-4038-bbb1-7589d818721e",

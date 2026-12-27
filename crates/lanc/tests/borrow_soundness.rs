@@ -8951,3 +8951,65 @@ fn aggregate_move_arg_and_aggregate_field_partial_r26() {
         &mk("    let mut vv: Vec<W2118> = vec_new()\n    let r: &mut W2118 = &mut sa.w\n    vec_push(vv, *r)\n    return 0i64\n"),
     );
 }
+
+// ---------------------------------------------------------------- B9-R27：容器 `vec_get` 聚合元素复制出（E0507）+ `@` 格式读取已移动字段（E0382）
+/// B9-R27（B9 第二十七轮；基线 B9-R26 `58bb550b`；rustc 1.100.1 对照；**P35=B9 R21–R30**）：
+/// **VecGet 聚合元素复制出（E0507）+ Format/Print 字段读取跟踪（E0382）（IR-83 仍 OPEN，不关闭）**：
+/// - **`vec_get` 聚合元素**：`let w: W2 = vec_get(vv, 0usize)`（`vv: Vec<W2>`）旧允（FN；rustc E0507：
+///   不能从容器下标移出非 Copy 值；复制 `&mut` 出容器→别名）；R27 拒「不能按值从容器元素取出含 `&mut`
+///   的聚合（`vec_get`）…（rustc E0507）」；`vec_remove`/`vec_pop` 移出元素（所有权转出）保持允；
+///   标量 `Vec<i64>` 的 `vec_get` 保持允。
+/// - **Format/Print/Kprint/FormatInto 字段读取**：`print("@{sa.w.inner.r.a}")` 旧未纳入字段使用；
+///   `sa.arr[0] = sa.w; print("@{sa.w.inner.r.a}")` 旧允（FN；rustc E0382）；R27 将格式实参纳入
+///   `agg_collect_place_paths` → 源字段再用拒；目标字段读取（`print("@{sa.arr[0].inner.r.a}")`）与
+///   移出后兄弟字段读取保持允。
+///
+/// 边界（→R28+）：`return t.0`/`return w` 等返回含引用聚合函数由「函数不能返回引用（v1 无生命周期）」拒
+/// （GAP-03 边界，非本族 FN）；`VecExtend`/`VecGet` 之外的容器路径/复杂重初始化/闭包 env 字段捕获保持既有；
+/// 格式实参仅 `Int`/`Float`/`Bool`/`Str` 操作数纳入（`Lit` 无操作数）；`Vec<&mut i64>` 的
+/// `&mut *vec_get(v,i)` 重借用语义保持允（B7-R19/R25 既有规则）。
+///
+/// 允（rustc 允）：格式读取未移动/目标/兄弟字段；标量 `vec_get`；`vec_remove`/`vec_pop` 聚合移出。
+/// 拒（rustc 拒）：`vec_get` 取含 `&mut` 聚合元素（使用/忽略均拒；E0507）；字段移出后经格式读取源字段（E0382）。
+#[test]
+fn aggregate_vec_get_and_format_field_use_r27() {
+    let rej = |name: &str, src: &str| {
+        let s = format!("{HEADER}\n{src}");
+        let (ok, err) = check(name, &s);
+        assert!(!ok, "[{name}] 应被拒绝：{err}\n{s}");
+    };
+    let acc = |name: &str, src: &str| {
+        let s = format!("{HEADER}\n{src}");
+        let (ok, err) = check(name, &s);
+        assert!(ok, "[{name}] 不应被拒绝：{err}\n{s}");
+    };
+    let st = "struct P119 {\n    a: i64,\n    b: i64\n}\nimpl P119 {\n    fn bump(&mut self, k: i64) i64 {\n        self.a += k\n        return self.a\n    }\n}\nstruct Wn119 {\n    r: &mut P119,\n    s: &mut P119\n}\nstruct W2119 {\n    inner: Wn119,\n    r: &mut P119,\n    s: &mut P119\n}\nstruct SA119 {\n    arr: [W2119; 2],\n    w: W2119\n}\nfn take_wn119(x: Wn119) i64 {\n    return x.r.a\n}\n";
+    let mk = |body: &str| {
+        format!("{st}fn main() i64 {{\n    let mut p1: P119 = P119(1i64, 2i64)\n    let mut q1: P119 = P119(3i64, 4i64)\n    let mut p2: P119 = P119(5i64, 6i64)\n    let mut q2: P119 = P119(7i64, 8i64)\n    let mut p3: P119 = P119(11i64, 12i64)\n    let mut q3: P119 = P119(13i64, 14i64)\n    let mut p4: P119 = P119(15i64, 16i64)\n    let mut q4: P119 = P119(17i64, 18i64)\n    let mut p5: P119 = P119(21i64, 22i64)\n    let mut q5: P119 = P119(23i64, 24i64)\n    let mut p6: P119 = P119(25i64, 26i64)\n    let mut q6: P119 = P119(27i64, 28i64)\n    let mut p7: P119 = P119(31i64, 32i64)\n    let mut q7: P119 = P119(33i64, 34i64)\n    let mut p8: P119 = P119(35i64, 36i64)\n    let mut q8: P119 = P119(37i64, 38i64)\n    let mut p9: P119 = P119(41i64, 42i64)\n    let mut q9: P119 = P119(43i64, 44i64)\n    let mut p10: P119 = P119(45i64, 46i64)\n    let mut q10: P119 = P119(47i64, 48i64)\n    let mut sa: SA119 = SA119([W2119(Wn119(&mut p5, &mut q5), &mut p6, &mut q6), W2119(Wn119(&mut p7, &mut q7), &mut p8, &mut q8)], W2119(Wn119(&mut p9, &mut q9), &mut p10, &mut q10))\n{body}}}\n")
+    };
+    // 允：格式读取未移动/目标/兄弟字段；标量 vec_get；vec_remove/vec_pop 聚合移出
+    acc(
+        "b9r27_format_normal_allowed",
+        &mk("    print(\"@{sa.w.inner.r.a}\")\n    return 0i64\n"),
+    );
+    acc(
+        "b9r27_format_target_after_move_allowed",
+        &mk("    sa.arr[0] = sa.w\n    print(\"@{sa.arr[0].inner.r.a}\")\n    return 0i64\n"),
+    );
+    acc(
+        "b9r27_format_sibling_after_move_allowed",
+        &mk("    sa.arr[0] = sa.w\n    print(\"@{sa.arr[1].inner.r.a}\")\n    return 0i64\n"),
+    );
+    acc("b9r27_vec_get_i64_allowed", &mk("    let mut vv: Vec<i64> = vec_new()\n    vec_push(vv, 1i64)\n    let x: i64 = vec_get(vv, 0usize)\n    return x\n"));
+    acc("b9r27_vec_remove_agg_allowed", &mk("    let mut vv: Vec<W2119> = vec_new()\n    let w1: W2119 = W2119(Wn119(&mut p1, &mut q1), &mut p2, &mut q2)\n    vec_push(vv, w1)\n    let w: W2119 = vec_remove(vv, 0usize)\n    let z: i64 = w.inner.r.a\n    return z\n"));
+    acc("b9r27_vec_pop_agg_allowed", &mk("    let mut vv: Vec<W2119> = vec_new()\n    let w1: W2119 = W2119(Wn119(&mut p1, &mut q1), &mut p2, &mut q2)\n    vec_push(vv, w1)\n    let w: W2119 = vec_pop(vv)\n    let z: i64 = w.inner.r.a\n    return z\n"));
+    // 拒：vec_get 聚合元素（使用/忽略；Vec<W2>/Vec<Wn>）；格式读取已移动字段
+    rej("b9r27_vec_get_agg_used_rejected", &mk("    let mut vv: Vec<W2119> = vec_new()\n    let w1: W2119 = W2119(Wn119(&mut p1, &mut q1), &mut p2, &mut q2)\n    vec_push(vv, w1)\n    let w: W2119 = vec_get(vv, 0usize)\n    let z: i64 = w.inner.r.a\n    return z\n"));
+    rej("b9r27_vec_get_agg_ignored_rejected", &mk("    let mut vv: Vec<W2119> = vec_new()\n    let w1: W2119 = W2119(Wn119(&mut p1, &mut q1), &mut p2, &mut q2)\n    vec_push(vv, w1)\n    let w: W2119 = vec_get(vv, 0usize)\n    return 0i64\n"));
+    rej("b9r27_vec_get_wn_rejected", &mk("    let mut vv: Vec<Wn119> = vec_new()\n    let h1: Wn119 = Wn119(&mut p1, &mut q1)\n    vec_push(vv, h1)\n    let h: Wn119 = vec_get(vv, 0usize)\n    let z: i64 = h.r.a\n    return z\n"));
+    rej(
+        "b9r27_format_after_move_rejected",
+        &mk("    sa.arr[0] = sa.w\n    print(\"@{sa.w.inner.r.a}\")\n    return 0i64\n"),
+    );
+    rej("b9r27_format_after_arg_move_rejected", &mk("    let z: i64 = take_wn119(sa.w.inner)\n    print(\"@{sa.w.inner.r.a}\")\n    return z\n"));
+}
