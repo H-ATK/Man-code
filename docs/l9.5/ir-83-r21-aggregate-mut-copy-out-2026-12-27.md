@@ -140,3 +140,5 @@
 - **P35i 复核（代码层）**：P35g FP `vec_get(vv,0).inner.r.a` 读/格式化/+1/共享标量引用/实参/return/if/两次读/tuple/`Vec<Wn>` 读 R28 1→R29 0；绑定整体/字段、`take_wn(vec_get(...).inner)`、`take_w2(vec_get(...))`、`vec_get(...).inner.r.bump`、`&mut *vec_get`、写标量等保持拒；索引读保持允；无新残留 FN。
 - **保守 FP→R30+**：`vec_get(vs,0).arr[0].inner.r.a`（字段后 Index）；`vec_get(...).inner.r.bump`/`&mut *vec_get`/写标量（复制 &mut 保守）；闭包整根 env；return-ref GAP；Vec-of-agg/HashMapGet/复杂重初始化/闭包 env 其余。
 - **处置**：IR-83 保持 OPEN v56、不新开/不关闭；R29 待 verify clean；R28 待 verify clean；R30 待；不预判 v57。
+
+- **P35i 报告入库（D312 补充）**：`9911e336`（`docs/l9.5/independent-review-p35i-b9-r29-2026-12-27.md`）；R29 保守通过、无新 FN；37 例探针与 Rust 一致；R28/R29 未 clean（verify 待）；R30 WIP（`l-borrow/check.rs` 修改中，未收口）；IR-83 OPEN、不新开/不关闭；v56。
