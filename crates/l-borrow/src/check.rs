@@ -824,7 +824,7 @@ fn check_closure_mut_capture(
             }) {
                 if let Some(body) = fns.get(fid.0 as usize) {
                     cl_body.insert(cl, fid.0);
-                    cl_readonly.insert(cl, closure_body_is_pure_read(body, types));
+                    cl_readonly.insert(cl, closure_body_is_pure_read(body, fns, types, 0));
                 }
             }
             for fld in fields {
@@ -7431,21 +7431,26 @@ fn stmt_paths_for_root(f: &MirFn, stmt: &Statement, root: u32) -> Vec<Vec<String
 
 /// B10-R4（A13）：闭包体是否**纯只读**（无投影赋值/无移出/无调用/无可变借用；仅 Use/算术/转换/比较读）。
 /// 只用于放行“捕获后共享读同被捕获路径”（A13 FP）；保守：含任何调用/聚合/可变 Ref/写路径 → false。
-fn closure_body_is_pure_read(body: &MirFn, types: &TypeTable) -> bool {
-    if !closure_capture_moves(body, types).is_empty() {
+fn closure_body_is_pure_read(body: &MirFn, fns: &[MirFn], types: &TypeTable, depth: usize) -> bool {
+    // B10-R15：嵌套只读闭包时，f 体把 cap 复制进内层 g 的 env 会被浅 moves 误记为“移出整根”；用 deep moves
+    //（喂内层 env 的复制不计，内层真正移出才计）判定。
+    // B10-R15：嵌套只读闭包时，f 体把 cap 复制进内层 g 的 env 会被浅 moves 误记为“移出整根”；用 deep moves
+    //（喂内层 env 的复制不计，内层真正移出才计）判定。
+    if !closure_capture_moves_deep(body, fns, types, 0).is_empty() {
         return false;
     }
     // B10-R11（A17）：纯只读体扩展——允许对捕获值取**共享引用**并把它/只读派生值传给函数
     // （`let f=|| rd_sa(&sa); ...`：被调函数只拿 `&SA`，不能改捕获值）；`ro` 记录只读派生的局部：
     // 由 env cap 载入/只读局部派生/共享引用/调用结果得到。仍拒：可变引用、聚合构造、投影赋值、移出。
+    if depth > 6 {
+        return false;
+    }
     let env_param = body.params.first().map(|l| l.0);
     let mut ro: std::collections::HashSet<u32> = std::collections::HashSet::new();
     let allow_call_arg = |op: &Operand, ro: &std::collections::HashSet<u32>| -> bool {
         match op {
             Operand::Constant(_) => true,
-            Operand::Copy(p) | Operand::Move(p) => {
-                p.projections.is_empty() && ro.contains(&p.local.0)
-            }
+            Operand::Copy(p) | Operand::Move(p) => ro.contains(&p.local.0),
         }
     };
     for block in &body.blocks {
@@ -7472,6 +7477,23 @@ fn closure_body_is_pure_read(body: &MirFn, types: &TypeTable) -> bool {
                             ..
                         } => Some(rp.local.0) == env_param || ro.contains(&rp.local.0),
                         Rvalue::Call { args, .. } => args.iter().all(|op| allow_call_arg(op, &ro)),
+                        // B10-R15（A17 嵌套）：允许内层闭包构造/只读 env 复制——内层体纯只读（递归）且字段为常量/只读派生；
+                        // `f=|| { let g=|| rd_sa(&sa); g() }` 归类纯只读 → 外部标量读放行（A17 嵌套）；写/移出仍拒。
+                        Rvalue::Aggregate { ty, fields } => {
+                            if matches!(types.data(*ty), l_types::TyData::Closure { .. }) {
+                                let fid = fields.iter().find_map(|op| match op {
+                                    Operand::Constant(l_mir::ConstValue::FnPtr(id)) => Some(*id),
+                                    _ => None,
+                                });
+                                let inner_ok =
+                                    fid.and_then(|f| fns.get(f.0 as usize)).is_some_and(|ib| {
+                                        closure_body_is_pure_read(ib, fns, types, depth + 1)
+                                    });
+                                inner_ok && fields.iter().all(|op| allow_call_arg(op, &ro))
+                            } else {
+                                fields.iter().all(|op| allow_call_arg(op, &ro))
+                            }
+                        }
                         _ => false,
                     };
                     if !ok {
@@ -7480,6 +7502,8 @@ fn closure_body_is_pure_read(body: &MirFn, types: &TypeTable) -> bool {
                     ro.insert(ti);
                 }
                 Statement::StorageLive(_) | Statement::StorageDead(_) => {}
+                // B10-R15：`Statement::Panic`（检查/断言失败中止）不读写捕获值 → 视为纯只读体的一部分。
+                Statement::Panic => {}
                 _ => return false,
             }
         }

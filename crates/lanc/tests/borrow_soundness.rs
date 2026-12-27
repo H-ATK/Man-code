@@ -10009,3 +10009,49 @@ fn root_write_after_capture_b10r12() {
     acc("b10r12_a18j_write_after_call", &mk("    let mut f = || -> i64 { sa.w.inner.r.a = 9i64\n        return sa.w.inner.r.a }\n    let z: i64 = f()\n    p5.a = 7i64\n    return z + p5.a\n"));
     acc("b10r12_a18f_read_p5_after_dead", &mk("    let f = || -> i64 { return sa.w.inner.r.a }\n    let z: i64 = f()\n    let t: i64 = p5.a\n    return z + t\n"));
 }
+
+// ---------------------------------------------------------------- B10-R15（GAP-03 FP 收窄）：A17 嵌套间接闭包（`f=|| { let g=|| rd_sa(&sa); g() }`）——纯只读体递归
+/// B10-R15（P55/B10 第十五轮；**IR-83 同族保守 FP 收窄；非 FN/P0 族修复**）：
+/// 嵌套 + 间接：`let f = || { let g = || rd_sa(&sa); g() + 1 };`——R52–R54 时 f 体内层闭包构造/调用不被视为纯只读
+/// → 捕获路径整根 → 闭包存活期外部读 `sa.arr[0].inner.r.a` 被拒（A17 嵌套 FP；Rust 允）。
+/// B10-R15：`closure_body_is_pure_read` 递归扩展——允许内层闭包构造/只读 env 复制（内层体纯只读且字段为
+/// 常量/只读派生）；`Statement::Panic`（检查失败中止）视为纯只读；用 `closure_capture_moves_deep` 判移出
+/// （喂内层 env 的复制不计）→ 嵌套只读闭包归类纯只读 → 外部标量读放行（A13 守卫复用）；外部写/移出仍拒。
+/// - **允（Rust 允）**：C1 嵌套间接 + 外部读 `sa.arr[0].inner.r.a`（→23）；C4 直接 `rd_sa(&sa)` + 外部读 `sa.w.inner.r.a`（→42）。
+/// - **拒（Rust 拒）**：C2 闭包存活期外部写 `sa.arr[0].inner.r.a`（Rust E0506）；C3 闭包存活期移出 `sa.w`（E0505）。
+/// - **仍保守（→B10+）**：闭包体经函数**改**捕获值（&mut 参数/可变方法）不视为纯只读；A18d/A18h 等已由 B10-R14 拒（对齐 Rust）。
+///
+/// 不新开 IR/P0 族；IR-83 保持 OPEN；B10 非 B9；不预判 v57。
+#[test]
+fn nested_indirect_env_b10r15() {
+    let rej = |name: &str, src: &str| {
+        let s = format!("{HEADER}\n{src}");
+        let (ok, err) = check(name, &s);
+        assert!(!ok, "[{name}] 应被拒绝：{err}\n{s}");
+    };
+    let acc = |name: &str, src: &str| {
+        let s = format!("{HEADER}\n{src}");
+        let (ok, err) = check(name, &s);
+        assert!(ok, "[{name}] 不应被拒绝：{err}\n{s}");
+    };
+    let mk = |body: &str| {
+        format!("fn rd_sa(x: &SA240) i64 {{\n    return x.w.inner.r.a\n}}\nstruct P240 {{\n    a: i64,\n    b: i64\n}}\nstruct Wn240 {{\n    r: &mut P240,\n    s: &mut P240\n}}\nstruct W2240 {{\n    inner: Wn240,\n    r: &mut P240,\n    s: &mut P240\n}}\nstruct SA240 {{\n    arr: [W2240; 2],\n    w: W2240\n}}\nfn main() i64 {{\n    let mut p1: P240 = P240(1i64, 2i64)\n    let mut q1: P240 = P240(3i64, 4i64)\n    let mut p2: P240 = P240(5i64, 6i64)\n    let mut q2: P240 = P240(7i64, 8i64)\n    let mut p3: P240 = P240(11i64, 12i64)\n    let mut q3: P240 = P240(13i64, 14i64)\n    let mut p4: P240 = P240(15i64, 16i64)\n    let mut q4: P240 = P240(17i64, 18i64)\n    let mut p5: P240 = P240(21i64, 22i64)\n    let mut q5: P240 = P240(23i64, 24i64)\n    let mut p6: P240 = P240(25i64, 26i64)\n    let mut q6: P240 = P240(27i64, 28i64)\n    let mut sa: SA240 = SA240([W2240(Wn240(&mut p1, &mut q1), &mut p2, &mut q2), W2240(Wn240(&mut p3, &mut q3), &mut p4, &mut q4)], W2240(Wn240(&mut p5, &mut q5), &mut p6, &mut q6))\n{body}}}\n")
+    };
+    let nested = "    let f = || -> i64 { let g = || -> i64 { return rd_sa(&sa) }\n        return g() + 1i64 }\n";
+    // 允（Rust 允）
+    acc("b10r15_c1_nested_indirect_read", &mk(&format!("{nested}    let t: i64 = sa.arr[0].inner.r.a\n    let z: i64 = f()\n    return z + t\n")));
+    acc("b10r15_c4_direct_read", &mk("    let f = || -> i64 { return rd_sa(&sa) }\n    let t: i64 = sa.w.inner.r.a\n    let z: i64 = f()\n    return z + t\n"));
+    // 拒（Rust 拒）
+    rej(
+        "b10r15_c2_nested_indirect_write",
+        &mk(&format!(
+            "{nested}    sa.arr[0].inner.r.a = 9i64\n    let z: i64 = f()\n    return z\n"
+        )),
+    );
+    rej(
+        "b10r15_c3_nested_indirect_move_w",
+        &mk(&format!(
+            "{nested}    let w: W2240 = sa.w\n    let z: i64 = f()\n    return z + w.inner.r.a\n"
+        )),
+    );
+}

@@ -32,7 +32,7 @@
       "E5/E6 返回含引用聚合/引用（GAP-03；v1 无生命周期；非 FN）"
     ],
     "ir83": "OPEN（不关闭；不新开）",
-    "note": "v56（D346）；B10-R14 A57 FIXED（R54；对齐 Rust E0506；FP 3；FN-DIFF 3；FIXED 16；矩阵 118 行）；IR-83 OPEN；B9 clean 36/40；D363/D365 单次推送；不预判 v57",
+    "note": "v56（D346）；B10-R15 A17 嵌套（纯只读递归；矩阵 119 行）；IR-83 OPEN；B9 clean 36/40；D363/D365 单次推送；不预判 v57",
     "fn_diff": [
       "C23 循环内字段重借用（Man allow / rustc E0499；rustc-conservative；运行时安全；待 Lead 决定）"
     ],
@@ -170,6 +170,12 @@
       "A18d/A18h 现拒（此前 R52 Man 允/Rust E0506）；A18a/c/e/g/i 仍拒；A18b→21/A18j→16/A18f→42 仍允；R1 拒；R2→30/R4→23/N1–N3→23/Q1–Q3 拒/A15_1–4 允/A15_5–7 拒 全部保持",
       "回归 `root_write_after_capture_b10r12`（+A18d/A18h 拒）；borrow 177/0；总测试 1912 不变；R-12 11/11（981F691B917D620D）；closure/drop/field/init/real_bench/miscompile(10/10)/checks 无失败；clippy 0",
       "矩阵 118 行：A57=FIXED B10-R14；FN-DIFF 3；FIXED 16；CLOSED 90；**B10 14/40；非 B9；B9 clean 36/40；D363/D365 单次推送**"
+    ],
+    "r55": [
+      "**B10-R15（R55+；GAP-03 FP 收窄）A17 嵌套间接闭包纯只读递归**：`closure_body_is_pure_read(body, fns, types, depth)` 允许内层闭包构造/只读 env 复制 + `Statement::Panic`；移出判定用 deep moves；C1 外部标量读允",
+      "允 C1→23 / C4→42；拒 C2 写（E0506）/C3 移 w（E0505）；A57 兄弟 B1–B6 均拒（保守/对齐）；A17a–e、A18、R1/R2/R4、N1–N3、Q1–Q3、A15_1–7 不回归",
+      "回归 `nested_indirect_env_b10r15`（2 允+2 拒）；borrow 177→178；总测试 1912→1913；R-12 11/11（D7332DD52F5E0894）",
+      "矩阵 119 行：A17=FIXED B10-R11/R15；A58=CLOSED B10-R15；CLOSED 91；FP 3；FN-DIFF 3；FIXED 16；**B10 15/40；非 B9；B9 clean 36/40；D363/D365 单次推送**"
     ]
   },
   "rows": [
@@ -337,11 +343,11 @@
       "id": "A17",
       "category": "闭包捕获/路径",
       "pattern": "闭包体经函数/间接读 env（字段路径未见→整根保守）",
-      "man_r32": "R31–R50 拒 → **R51/B10-R11 允**（纯只读+共享引用调用；外部标量读）",
+      "man_r32": "R31–R50 拒 → **R51/B10-R11 允**（直接 `rd_sa(&sa)`）；**R55/B10-R15 递归纯只读 → 嵌套 `f=||{let g=|| rd_sa(&sa); g()}` 外部标量读允**",
       "rust": "允（共享借用下读；写/移出仍拒）",
-      "status": "FIXED B10-R11（R51；纯只读体扩展：共享引用调用；FP 收窄）",
-      "evidence": "B10-R11 test `indirect_env_shared_ref_b10r11`；probes b10r11 A17a/A17d/A17e",
-      "note": "闭包 `let f=|| rd_sa(&sa)`：R31–R50 捕获路径=[] 整根 → 外部读误拒；R51 纯只读体扩展（共享引用+只读调用参数）→ 外部标量读允；写/移出仍拒（A17b/A17c）；经函数改捕获值不视为纯只读"
+      "status": "FIXED B10-R11 + B10-R15（R51/R55；纯只读体：共享引用调用 + 嵌套递归）",
+      "evidence": "B10-R11 test `indirect_env_shared_ref_b10r11`；B10-R15 test `nested_indirect_env_b10r15`；probes b10r11 A17a–e、b10r15 C1/C4",
+      "note": "A17 直接（R51）与嵌套间接（R55）外部标量读允；写/移出仍拒（A17b/A17c；C2/C3）；经函数改捕获值不视为纯只读"
     },
     {
       "id": "A18",
@@ -1343,6 +1349,15 @@
       "status": "FIXED B10-R14（R54；A57 收紧；Man 允→拒，对齐 Rust E0506；IR-83 同族）",
       "evidence": "B10-R14 test `root_write_after_capture_b10r12`（A18d/A18h 拒；3+2 拒、3 允）；probes b10r14 A18d/A18h",
       "note": "A57 修复：FnMut 写 env 字段时 env 捕获临时 `&mut sa` → 解析回具名聚合 `sa`，根规则覆盖 p1..p6 → 闭包存活期外部写根 `p5.a` 拒（Rust E0506 对齐）；A18b/A18j/A18f 死后写/读仍允；R2/A15_1–4/A13/A14 不回归"
+    },
+    {
+      "id": "A58",
+      "category": "闭包捕获/间接嵌套",
+      "pattern": "**R55/B10-R15 A17 嵌套边界 + A57 兄弟**：嵌套只读闭包存活期外部写捕获路径（E0506）/移出 `sa.w`（E0505）→ 拒；FnMut 捕获后外部 `&mut p5`/写 `sa.w`/读/写 `p5.a`/移 `sa.w`（B1–B6）→ 拒（保守/对齐）",
+      "man_r32": "R55 按 Rust 拒/保守",
+      "rust": "E0506/E0505 或允",
+      "status": "CLOSED B10-R15（R55）",
+      "evidence": "B10-R15 test；probes b10r15 C2/C3/B1–B6"
     }
   ]
 }

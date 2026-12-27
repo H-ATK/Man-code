@@ -159,6 +159,16 @@
 - **回归**：`crates/lanc/tests/const_array_len.rs`（17 负例）、`crates/lanc/tests/const_len_expr.rs`（表达式正例 + 22 负例）、`l-types` 单测、`const_eval_ops.rs`/`const_eval_float_cast.rs`（共享语义）、`grammar_contract`（G-S-27..30）。
 - **证据**：`docs/l9.5/gl-11a-const-array-len-2026-12-19.md`、`docs/l9.5/gl-11a-const-len-expr-2026-12-19.md`、21 §253/§254。
 
+## P-307（B10-R15，GAP-03 FP 收窄：A17 嵌套间接闭包纯只读体递归；deep moves 判移出；D363/D365 单次推送）
+- **旧**：`let f=||{let g=|| rd_sa(&sa); g()+1};`（嵌套+间接）→ `closure_body_is_pure_read` 遇内层闭包构造/调用/`Statement::Panic` 即 false → 捕获路径整根 → 外部读 `sa.arr[0].inner.r.a` 被拒（A17 嵌套 FP；Rust 允）。
+- **修（`crates/l-borrow/src/check.rs`）**：`closure_body_is_pure_read(body, fns, types, depth)` 递归：允许内层闭包构造（`Aggregate` closure；内层体纯只读递归）与只读 env 复制（字段常量/只读派生）；`Statement::Panic` 视为纯只读；`allow_call_arg` 允许 `ro` 局部（含投影如 `_5.code`/`_5.env`）；移出判定用 `closure_capture_moves_deep`（喂内层 env 复制不计）；嵌套只读闭包 → 外部标量读放行（A13 守卫复用）；写/移出仍拒。
+- **验证**：允 C1→23/C4→42；拒 C2 写（Rust E0506）/C3 移 w（E0505）；Rust 对照对齐；A57 兄弟 B1–B6 均拒（保守/对齐）；A17a–e、A18、R1/R2/R4、N1–N3、Q1–Q3、A15_1–7 不回归。
+- **测试/计数**：新 `nested_indirect_env_b10r15`（2 允+2 拒）；`borrow_soundness` 177→**178**；总测试 **1913**；R-12 11/11（sha `D7332DD52F5E0894`）；示例 19 正确；closure/drop/field/init/real_bench/miscompile(10/10)/checks/cli 无失败；clippy 0；evidence OK（129/1917/6/1911/1913；B2 178/checks 406）。
+- **矩阵**：119 行（`CLOSED 91 / FP 3 / FP-STRUCT 1 / N/A 2 / UNVERIFIED 1 / GAP-03 2 / FN-DIFF 3 / FIXED 16`）；A17=FIXED B10-R11+R15；A58=CLOSED B10-R15；探针 `b10r15/`。
+- **CI 回填**：R1/R3–R12 4/4；R2 hash-fix windows audit flake（如实）；R13 in_progress；R14 待；R15 待。
+- **状态**：**B9 40/40 收口、clean 36/40（D355）**；**B10 15/40（非 B9）**；**IR-83 [P0] OPEN（v56 83/OPEN 8；P0 4：IR-01/02/03/83；P2 4；closed 67；P0 45/41）**；用户选 C → Gate-L 其他关键块；无发布；P0 不 waiver；L2；Gate-L 未过；1.0 未完成；不预判 v57。
+- **位置/证据**：`crates/l-borrow/src/check.rs`、`crates/lanc/tests/borrow_soundness.rs`；`docs/l9.5/b10-r15-a17-nested-pure-read-2026-12-27.md`、矩阵、`p36-rust-diff-probes/b10r15/`、B10 台账、P-307；21 §542。
+
 ## P-306（B10-R14，A57 收紧：FnMut 闭包存活期外部写根 → 拒（对齐 Rust E0506）；env 捕获临时 `&mut` 引用解析回具名聚合 + 根规则取聚合内 `&mut` 字段根；IR-83 同族；D363/D365 单次推送）
 - **A57（R52 发现）**：A18d `let mut f = || { sa.arr[0]...=9 }; p5.a = 7; f()` 与 A18h `let mut f = || { sa.w...=9 }; p5.a = 7; f()` → R52 时 Man 允（run=9/18）/Rust E0506；本轮主动收紧 → **拒**（E-BORROW-CONFLICT）。
 - **根因**：FnMut 写 env 字段时 lowering 把捕获源降低为临时 `&mut` 引用（`_t = ref mut sa`；env 字段 `_t`）；旧 `env_of` caps 因“内部名”跳过 → `captured` 不登记聚合 → 根规则不覆盖 sa 的 `&mut` 字段根（p1..p6）→ 外部写根漏检；只读闭包直接捕获整根 sa（A18a 已拒）。
