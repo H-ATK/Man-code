@@ -159,6 +159,15 @@
 - **回归**：`crates/lanc/tests/const_array_len.rs`（17 负例）、`crates/lanc/tests/const_len_expr.rs`（表达式正例 + 22 负例）、`l-types` 单测、`const_eval_ops.rs`/`const_eval_float_cast.rs`（共享语义）、`grammar_contract`（G-S-27..30）。
 - **证据**：`docs/l9.5/gl-11a-const-array-len-2026-12-19.md`、`docs/l9.5/gl-11a-const-len-expr-2026-12-19.md`、21 §253/§254。
 
+## P-302（B10-R10，GAP-03 矩阵复核：B7 `vec_extend(vv, &[i64])` 当前已允——矩阵更正 + 回归锁；B6 值传递仍 FP；D363/D365 单次推送）
+- **复核（非新修复）**：矩阵 B7「`vec_extend(vv, &[inner])`（Vec<i64>）拒/FP」为 R27/R32 时点；当前实测已允（`&[i64;N]` 变量/字面量/`&Vec<i64>`/单元素；Rust extend_from_slice 允；Rust 编译 OK）→ B7=CLOSED B10-R10（归因未逐轮溯源）。
+- **保持**：B6 值传递 `Vec<P>` → E-TYPE-MISMATCH（Rust extend(v2) 移动允 → 仍 FP）；B8 `W2` 切片 → E-BORROW-CONFLICT（保守对齐）；B13 `&mut *vec_get` → E-TYPE-MISMATCH；B14 写 → E-NOT-A-PLACE；A17 间接 env → 拒（FP）；A18 根写 → 拒（Rust 亦 E0506）。
+- **测试/计数**：新 `vec_extend_i64_slice_b10r10`（4 允+2 拒）；`borrow_soundness` 174→**175**；总测试 **1910**；R-12 11/11（sha `F413AD210324015A`）；示例 19 正确；clippy 0；evidence OK（129/1914/6/1908/1910；B2 175/checks 406）。
+- **CI 回填**：R7 4/4；R8 in_progress；R9 in_progress；R1/R3–R6 4/4；R2 hash-fix windows audit flake（如实）；R10 待。
+- **矩阵**：116 行（`CLOSED 88 / FP 4 / FP+UNVERIFIED 1 / FP-STRUCT 1 / N/A 2 / UNVERIFIED 1 / GAP-03 2 / FN-DIFF 3 / FIXED 14`）；B7=CLOSED B10-R10；探针 `b10r10/`。
+- **状态**：**B9 40/40 收口、clean 36/40（D355）**；**B10 10/40（非 B9）**；**IR-83 [P0] OPEN（v56 83/OPEN 8；P0 4：IR-01/02/03/83；P2 4；closed 67；P0 45/41）**；用户选 C → Gate-L 其他关键块；无发布；P0 不 waiver；L2；Gate-L 未过；1.0 未完成；不预判 v57。
+- **位置/证据**：`crates/lanc/tests/borrow_soundness.rs`；`docs/l9.5/b10-r10-b7-vec-extend-matrix-recheck-2026-12-27.md`、矩阵、`p36-rust-diff-probes/b10r10/`、B10 台账、P-302；21 §537。
+
 ## P-301（B10-R9，GAP-03 矩阵复核：A15 FnMut 写 env 字段当前已允——矩阵更正 + 回归锁；A55 残留保守；D366 账单核对；D363/D365 单次推送）
 - **复核（非新修复）**：矩阵 A15「闭包写 env 字段/FnMut 拒/FP」为 R31 时点；当前实测**已允**（R7 探针 K1/K2/N4 首见；B9 后期/B10 轮次引入；未逐轮溯源）；A15 → CLOSED B10-R9；新增 A55（FnMut 存活期访问不相交 `sa.w` 仍保守拒；Rust 2021 不相交捕获允）→ FP→B10+。
 - **验证**：允 A15_1→9/A15_2→9/A15_3→5/A15_4→18；拒 A15_5 闭包存活期外部读同路径（Rust 拒；正确）；A15_6/A15_7 保守拒（A55）。

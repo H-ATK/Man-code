@@ -1,0 +1,31 @@
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+struct P {
+    a: i64,
+    b: i64
+}
+struct Wn {
+    r: &mut P,
+    s: &mut P
+}
+struct W2 {
+    inner: Wn,
+    r: &mut P,
+    s: &mut P
+}
+fn main() i64 {
+    let mut p1: P = P(1i64, 2i64)
+    let mut q1: P = P(3i64, 4i64)
+    let mut p2: P = P(5i64, 6i64)
+    let mut q2: P = P(7i64, 8i64)
+    let mut p3: P = P(11i64, 12i64)
+    let mut q3: P = P(13i64, 14i64)
+    let mut p4: P = P(15i64, 16i64)
+    let mut q4: P = P(17i64, 18i64)
+    let mut vw: Vec<W2> = vec_new()
+    let iw: W2 = W2(Wn(&mut p1, &mut q1), &mut p2, &mut q2)
+    vec_extend(vw, &[iw])
+    return vec_len(vw) as i64
+}

@@ -1,0 +1,11 @@
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+fn main() i64 {
+    let mut vv: Vec<i64> = vec_new()
+    let mut src: Vec<i64> = vec_new()
+    vec_push(src, 5i64)
+    vec_extend(vv, &src)
+    return vec_len(vv) as i64
+}

@@ -32,7 +32,7 @@
       "E5/E6 返回含引用聚合/引用（GAP-03；v1 无生命周期；非 FN）"
     ],
     "ir83": "OPEN（不关闭；不新开）",
-    "note": "v56（D346）；B10-R9 A15 矩阵更正（CLOSED；A55 残留 FP；矩阵 116 行）；IR-83 OPEN；B9 clean 36/40；D363/D365 单次推送；不预判 v57",
+    "note": "v56（D346）；B10-R10 B7 矩阵更正（CLOSED；矩阵 116 行）；IR-83 OPEN；B9 clean 36/40；D363/D365 单次推送；不预判 v57",
     "fn_diff": [
       "C23 循环内字段重借用（Man allow / rustc E0499；rustc-conservative；运行时安全；待 Lead 决定）"
     ],
@@ -140,6 +140,12 @@
       "允 A15_1→9/A15_2→9/A15_3→5/A15_4→18；拒 A15_5 闭包存活期外部读同路径（Rust 拒，正确）；A55：A15_6/A15_7 保守拒（Rust 允）",
       "回归 `fmut_env_write_b10r9`（4 允+1 拒）；borrow 173→174；总测试 1908→1909；R-12 11/11（F413AD210324015A）",
       "矩阵 116 行：A15=CLOSED B10-R9；A55=FP（A15 残留）；CLOSED 87；FP 5；FIXED 14；**B10 9/40；非 B9；B9 clean 36/40；D363/D365 单次推送**"
+    ],
+    "r50": [
+      "**B10-R10（R50；GAP-03 矩阵复核/回归锁；非新修复）B7 `vec_extend(vv, &[i64])` 当前已允**：矩阵 B7 由 FP 更正为 CLOSED（R27/R32 时点滞后）；B6 值传递 Vec 仍 FP；B8 W2 切片保守拒；A17/A18/B13/B14 保持",
+      "允 B7a→2/B7b→3/B7c→1/B7d→1（Rust extend_from_slice 允）；拒 B6（E-TYPE-MISMATCH）/B8（E-BORROW-CONFLICT）；B13/B14/A17/A18 保持",
+      "回归 `vec_extend_i64_slice_b10r10`（4 允+2 拒）；borrow 174→175；总测试 1909→1910；R-12 11/11（F413AD210324015A）",
+      "矩阵 116 行：B7=CLOSED B10-R10；CLOSED 88；FP 4；FIXED 14；**B10 10/40；非 B9；B9 clean 36/40；D363/D365 单次推送**"
     ]
   },
   "rows": [
@@ -397,11 +403,11 @@
       "id": "B7",
       "category": "容器 API",
       "pattern": "vec_extend(vv, &[inner])（Vec<i64> 元素）",
-      "man_r32": "拒",
-      "rust": "extend_from_slice Clone 允",
-      "status": "FP（低价值；冻结候选）",
-      "evidence": "independent B7",
-      "note": ""
+      "man_r32": "R27/R32 时点标拒（矩阵滞后）→ **R50/B10-R10 实测已允**（非新修）",
+      "rust": "允（extend_from_slice Clone）",
+      "status": "CLOSED B10-R10（R50；矩阵更正：当前已允；非新修）",
+      "evidence": "B10-R10 test `vec_extend_i64_slice_b10r10`（4 允+2 拒）；probes b10r10 B7a–d",
+      "note": "`vec_extend(vv, &s)`/`&[lit]`/`&Vec`/`&[x]` 当前均允（Rust extend_from_slice 允）；B6 值传递 Vec 仍 FP（E-TYPE-MISMATCH）；B8 W2 切片保持保守拒"
     },
     {
       "id": "B8",

@@ -9888,3 +9888,46 @@ fn fmut_env_write_b10r9() {
     // 拒（Rust 拒；闭包存活期间读同路径）
     rej("b10r9_fmut_read_while", &mk("    let mut f = || -> i64 { sa.arr[0].inner.r.a = 9i64\n        return sa.arr[0].inner.r.a }\n    let t: i64 = sa.arr[0].inner.r.a\n    let z: i64 = f()\n    return z + t\n"));
 }
+
+// ---------------------------------------------------------------- B10-R10（GAP-03 矩阵复核）：B7 `vec_extend(vv, &[i64])` 当前实测已允（矩阵状态更正 + 回归锁）
+/// B10-R10（P50/B10 第十轮；**GAP-03 矩阵状态复核/回归锁；非新修复**）：
+/// 矩阵 B7「`vec_extend(vv, &[inner])`（Vec<i64> 元素）拒/FP」为 **R27/R32 时点**状态；当前实测**已允**
+/// （`&[i64; N]` 变量/字面量/`&Vec<i64>`/单元素 → 均允；Rust `extend_from_slice` Clone 允）→ 更正矩阵为
+/// **CLOSED B10-R10**（非 B10-R10 新修；归因未逐轮溯源）。
+/// - **允（Rust 允）**：B7a `&s`（`[i64;2]` 变量）；B7b `&[1i64,2i64,3i64]` 字面量；B7c `&src`（`&Vec<i64>`）；
+///   B7d `&[x]` 单元素。
+/// - **拒（保持；Rust 拒/保守）**：B6 `vec_extend(v1, v2)` 值传递 `Vec<P>` → `E-TYPE-MISMATCH`
+///   （Rust `extend(v2)` 移动允 → **仍 FP**，→B10+）；B8 `vec_extend(vw, &[iw])`（`W2` 含 `&mut` 非 Clone；
+///   Rust E0599）→ `E-BORROW-CONFLICT`（保守对齐，保持）。
+///
+/// 不新开 IR/P0 族；IR-83 保持 OPEN；B10 非 B9；不预判 v57。
+#[test]
+fn vec_extend_i64_slice_b10r10() {
+    let rej = |name: &str, src: &str, needle: &str| {
+        let s = format!("{HEADER}\n{src}");
+        let (ok, err) = check(name, &s);
+        assert!(!ok, "[{name}] 应被拒绝：{err}\n{s}");
+        assert!(err.contains(needle), "[{name}] 应含 {needle}：{err}");
+    };
+    let acc = |name: &str, src: &str| {
+        let s = format!("{HEADER}\n{src}");
+        let (ok, err) = check(name, &s);
+        assert!(ok, "[{name}] 不应被拒绝：{err}\n{s}");
+    };
+    // 允（Rust extend_from_slice 允）
+    acc("b10r10_b7a_array_var", "fn main() i64 {\n    let mut vv: Vec<i64> = vec_new()\n    let s: [i64; 2] = [1i64, 2i64]\n    vec_extend(vv, &s)\n    return vec_len(vv) as i64\n}\n");
+    acc("b10r10_b7b_lit_array", "fn main() i64 {\n    let mut vv: Vec<i64> = vec_new()\n    vec_extend(vv, &[1i64, 2i64, 3i64])\n    return vec_len(vv) as i64\n}\n");
+    acc("b10r10_b7c_slice_of_vec", "fn main() i64 {\n    let mut vv: Vec<i64> = vec_new()\n    let mut src: Vec<i64> = vec_new()\n    vec_push(src, 5i64)\n    vec_extend(vv, &src)\n    return vec_len(vv) as i64\n}\n");
+    acc("b10r10_b7d_single", "fn main() i64 {\n    let mut vv: Vec<i64> = vec_new()\n    let x: i64 = 7i64\n    vec_extend(vv, &[x])\n    return vec_len(vv) as i64\n}\n");
+    // 拒（保持）
+    rej(
+        "b10r10_b6_value_vec_still_fp",
+        "struct Pz1 {\n    a: i64,\n    b: i64\n}\nfn main() i64 {\n    let mut v1: Vec<Pz1> = vec_new()\n    let mut v2: Vec<Pz1> = vec_new()\n    vec_push(v1, Pz1(1i64, 2i64))\n    vec_push(v2, Pz1(3i64, 4i64))\n    vec_extend(v1, v2)\n    return vec_len(v1) as i64\n}\n",
+        "E-TYPE-MISMATCH",
+    );
+    rej(
+        "b10r10_b8_w2_slice_rejected",
+        "struct Pz1 {\n    a: i64,\n    b: i64\n}\nstruct Wnz1 {\n    r: &mut Pz1,\n    s: &mut Pz1\n}\nstruct W2z1 {\n    inner: Wnz1,\n    r: &mut Pz1,\n    s: &mut Pz1\n}\nfn main() i64 {\n    let mut p1: Pz1 = Pz1(1i64, 2i64)\n    let mut q1: Pz1 = Pz1(3i64, 4i64)\n    let mut p2: Pz1 = Pz1(5i64, 6i64)\n    let mut q2: Pz1 = Pz1(7i64, 8i64)\n    let mut vw: Vec<W2z1> = vec_new()\n    let iw: W2z1 = W2z1(Wnz1(&mut p1, &mut q1), &mut p2, &mut q2)\n    vec_extend(vw, &[iw])\n    return vec_len(vw) as i64\n}\n",
+        "E-BORROW-CONFLICT",
+    );
+}
