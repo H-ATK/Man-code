@@ -855,3 +855,6 @@
 - 报告已交；当前 0/3；Gate-L NOT_PASSED；1.0 未完成；无付费；暂停等用户/Lead 恢复；不预判 v57。
 ### task-139：GL-07 关闭前最终独立复核通过（F1 限定）→ 可进入 Lead 关闭签核；当前 0/3；CI 52104731344 4/4；fresh 0/0/5/BI 0/0/2/VerifyDrift 0；task-134/135/138/141 完成；过度声明 0；残余外部审计/仅 BI/9 planned/83 source-only/A57 限定/IR-83 OPEN/GL-05/06 0/3/B10 24/40 非 B9；O-a/O-b；v56；无付费
 - 报告已交；不代签/不关闭；待 Lead 签核；不预判 v57。
+### task-145：B10 R25–R28/B11 R1–R6/B12 R1/B13 R1–R2 只读审计通过（13 轮一致、探针吻合、0 过度声明、CI 4/4）；残余 R1–R7；可进入 verify 13 轮；B13-R3 docs/GL-04c 未关；B13-R4 范围外；GL-07 CLOSED 1/3；GL-05/06 0/2；Gate-L NOT_PASSED；IR-83 OPEN；v56；无付费
+- 报告已交；待 verify/Lead 裁定；不预判 v57。
+；交付时 B13 5/40（R4/R5 范围外）

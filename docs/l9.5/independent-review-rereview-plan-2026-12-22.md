@@ -799,3 +799,6 @@
 - 0/3；GL-05/06/07 未关闭；Gate-L NOT_PASSED；1.0 未完成；IR-83 OPEN；无付费；不发布/P0 不 waiver/L2；不预判 v57。
 ### task-139 交付：GL-07 可进入 Lead 关闭签核（F1 限定；前置均满足；无新增阻塞）；当前 0/3；待 Lead/verify 签核并更新 closure record（O-a B10 文字顺手修）；外部审计待（Gate-L）；GL-05/06 0/3；B10 24/40 R25 store void 非 B9；IR-83 OPEN；v56
 - 不代签/不关闭/不发布/P0 不 waiver/L2；不预判 v57；无付费。
+### task-145 交付：13 轮 B10 R25–R28/B11 R1–R6/B12 R1/B13 R1–R2 一致/CI 4/4/探针吻合/0 过度声明；待 verify（清单）；Lead 补 A61/A62–A64 裁定记录、修 evidence 元数据、回填 CI、triage DAP 241cd7dd、全量门窗口；B13-R3 docs（GL-04c 未关）、R4 范围外；B10 28/B11 6/B12 1 停；IR-83 OPEN；v56；无付费
+- 不代签/不关 IR/不发布/P0 不 waiver/L2；不预判 v57。
+；交付时 B13 5/40（R4/R5 范围外）

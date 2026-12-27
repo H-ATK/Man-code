@@ -1223,3 +1223,6 @@
 - 不代签/不关闭/不发布/P0 不 waiver/L2；不预判 v57；暂停等用户/Lead 恢复。
 ### task-139（D384）：GL-07 关闭前最终独立复核——**GL-07 可进入 Lead 关闭签核（F1 限定口径；前置均满足；无新增阻塞；非自行关闭）**；当前仍 0/3、未关闭；Gate-L NOT_PASSED；1.0 未完成；task-137 closure+task-141 §4；task-134 A57 行同步；post-R-04 CI `52104731344` 4/4；fresh 0/0/5、BI 0/0/2、VerifyDrift 0、contract-cli 0/0/1；过度声明 0 正向；残余：外部审计待（Gate-L）、仅 BI 生成化、9 planned/83 source-only、VerifyDrift 非 CI、A57 限定/IR-83 OPEN、GL-05/06 0/3、B10 24/40 R25 store void 非 B9；O-a/O-b；IR-83 OPEN；v56；无付费
 - 报告：`independent-review-task-139-gl-07-preclosure-final-2026-12-27.md`；Lead/verify 签核待（若签：GL-07→1/3；GL-05/06 0/2；Gate-L 仍 NOT_PASSED）；不代签/不关闭/不发布/P0 不 waiver/L2；不预判 v57。
+### task-145（D388/D390；夜间）：B10 R25–R28 / B11 R1–R6 / B12 R1 / B13 R1–R2 一致性 + A59–A64 审计——**13 轮一致、独立探针 0 mismatch、A59–A64 0 正向过度声明（FIXED 待 verify；不写成安全/通用安全；IR-83 OPEN；非 B9）；13 轮 CI 全 4/4 success；`241cd7dd` Windows DAP failure 保留；R1 A61/A62–A64 裁定记录缺；R2 evidence 元数据陈旧；R3 CI 回填滞后；R5 无全量门/无 clean；R6 无 verify；R7 A64 Copy 保守 + 旧 R3 漂移；B13 4/40（R3 docs；R4 范围外）；B10 28/B11 6/B12 1 停；GL-07 CLOSED 1/3；GL-05/06 0/2；Gate-L NOT_PASSED；1.0 未完成；v56；无付费**
+- 报告：`independent-review-task-145-b10r25-b13r2-evidence-2026-12-27.md`；可 verify 清单 13 轮（P1 A59/A60/A61；P2 A62–A64+R5/R6；P3 B11-R1/B12-R1/B13-R1/R2）；不代签/不关 IR/不发布/P0 不 waiver/L2；不预判 v57。
+；**交付时 B13 5/40（R4/R5 范围外未审计；R4 CI in_progress；矩阵 126/FIXED 24/miscompile 29/tests 1936）**
