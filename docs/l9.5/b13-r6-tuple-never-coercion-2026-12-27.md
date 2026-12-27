@@ -1,6 +1,6 @@
 # B13-R6（B13 第六轮；GAP-03 A66 修复；R81；FP 收窄；非新 IR/P0 族）——元组元素 Never（`!`）→ 期望元素类型：`let x: (i64, bool) = (1i64, dive())` / return / 实参 / 双 Never → 允（Rust 同）；**A66=FIXED**；矩阵 127 行（FIXED 25）；B13 6/40——2026-12-27
 
-> **状态（B13-R6，2026-12-27 24:3x）**：B13 第六轮（新批 40 轮；新 goal `goal-822e53f0…`）；**B13 非 B12/B11/B10/B9**；**B12 停 1/40、B11 停 6/40、B10 停 28/40（保留、不续、不混入）**；基线：**B9 40/40 收口、clean 36/40（D355）**；**IR-83 [P0] OPEN**；**GL-07 已 CLOSED（F1 限定；D385/D386；Gate-L 仍 NOT_PASSED）**；**GL-04c 🟡 未完成（B13-R3 评估；不关闭）**；**A57/R14 verify PASS（task-133）**；**D363/D365**：每轮**单次推送**；**D366/D367**：不欠 $300（net $0）；public 免费；**可能计费动作先报用户**（本轮无计费动作）；无发布；P0 不 waiver；L2；Gate-L 未过；1.0 未完成。
+> **状态（B13-R6，2026-12-27 22:2x）**：B13 第六轮（新批 40 轮；新 goal `goal-822e53f0…`）；**B13 非 B12/B11/B10/B9**；**B12 停 1/40、B11 停 6/40、B10 停 28/40（保留、不续、不混入）**；基线：**B9 40/40 收口、clean 36/40（D355）**；**IR-83 [P0] OPEN**；**GL-07 已 CLOSED（F1 限定；D385/D386；Gate-L 仍 NOT_PASSED）**；**GL-04c 🟡 未完成（B13-R3 评估；不关闭）**；**A57/R14 verify PASS（task-133）**；**D363/D365**：每轮**单次推送**；**D366/D367**：不欠 $300（net $0）；public 免费；**可能计费动作先报用户**（本轮无计费动作）；无发布；P0 不 waiver；L2；Gate-L 未过；1.0 未完成。
 
 ## 1. 修复：A66（GAP-03；元组元素 Never 强转；R81；FP 收窄；非新 IR/P0 族）
 - **旧（R67 前）**：`let x: (i64, bool) = (1i64, dive())` / `(bool, i64) = (true, dive())` / `return (1i64, dive())` / `g((1i64, dive()))` / `(dive(), dive())` → HIR 把元组类型记为 `(i64, !)`，外层 `expect(tup, exp)` → **E-TYPE-MISMATCH「元组需要 (i64, bool)，却得到 (i64, !)」**（Rust 允：`!` 强制为 bool；rustc `tuple_never` rc 0）。

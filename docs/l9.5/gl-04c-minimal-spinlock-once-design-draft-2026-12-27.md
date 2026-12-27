@@ -1,8 +1,8 @@
 # GL-04c M1 实施规格 v2（D390/D392 回写；原 task-146 设计草案升版）——最小 `SpinLock<T>` / `Once<T>` + 静态借用契约（**不实现；不关闭 GL-04c；不宣称安全**）
 
-> 角色/任务：并行 AI-1 `docs-delivery`（**task-152**；夜间 docs；Lead D390/D392）。**本文件为 v2 实施规格**（由 task-146 `fad8b2ea` 草案按 independent task-150 `c7bdeca7` **O1–O10** 与 **D390 Q1–Q9 / D392** 回写；旧版见 git；自本版起以本文件为准）。**只 docs**：不实现/不改语言/核心/23 章/03/18/CI/门；**不新开 IR/P0**；**不关闭 GL-04c**；**不宣称安全/多核可用**；无付费；`[skip ci]`；不抢 B13 门；不预判 v57。
-> **状态快照（2026-12-27 22:1x）**：**GL-04c 🟡 未完成（不关闭）**；**GL-07 CLOSED（D385；F1；整体 1/3）**；**GL-05/06 0/2**；**Gate-L NOT_PASSED；1.0 未完成**；**B13 5/40（非 B9；R5 `009ee1ce` 已收口；R6+ 不写；R5 CI `52120626222` in_progress、R4 CI `52119189474` success；无 B13 clean）**；B10 28/40 停、B11 6/40 停、B12 1/40 停（保留、不混入）；**B13 基线：tests 1936 / borrow 179 / 矩阵 126（FIXED 24）/ miscompile 29/29 / R-12 sha `14819B56153EBBD6`**；IR-83 [P0] OPEN；P0 不 waiver；L2；不发布。
-> **本稿性质**：**实施规格/待 task-147 执行（实现前置条件见 §6 spikes；task-147 blocked_by task-152）**；不是实现、不是签核、不是安全证明；未注册诊断码/未改 23/03/18；**D390 Q8：不抢 B13 当前序列（GL-04a 收尾/GL-11j/GAP-25 → GAP-03 → GAP-07/GL-04d → GL-04c M1；M1 独立工作项 task-147，可在之后排 B13 余轮或 B14）**。
+> 角色/任务：并行 AI-1 `docs-delivery`（**task-152**；**task-157** 更新基线 R5→R9 + O8 日期笔误；夜间 docs；Lead D390/D392）。**本文件为 v2 实施规格**（由 task-146 `fad8b2ea` 草案按 independent task-150 `c7bdeca7` **O1–O10** 与 **D390 Q1–Q9 / D392** 回写；旧版见 git；自本版起以本文件为准）。**只 docs**：不实现/不改语言/核心/23 章/03/18/CI/门；**不新开 IR/P0**；**不关闭 GL-04c**；**不宣称安全/多核可用**；无付费；`[skip ci]`；不抢 B13 门；不预判 v57。
+> **状态快照（2026-12-27 22:4x；task-157 更新）**：**GL-04c 🟡 未完成（不关闭）**；**GL-07 CLOSED（D385；F1；整体 1/3）**；**GL-05/06 0/2**；**Gate-L NOT_PASSED；1.0 未完成**；**B13 9/40（非 B9；R9 `5cb876a2` 已收口；R10 门运行中、不写 R10+ 结果；R5 `52120626222`、R6 `52121875270` CI success；R8 `52123196081` in_progress（D396 快照）；R9 CI 待回填；无 B13 clean）**；B10 28/40 停、B11 6/40 停、B12 1/40 停（保留、不混入）；**B13 R9 基线：tests 1939 / borrow 179 / 矩阵 129（FIXED 27）/ miscompile 32/32 / R-12 sha `AADCC60594F1B8FA`**；IR-83 [P0] OPEN；P0 不 waiver；L2；不发布。
+> **本稿性质**：**实施规格/待 task-147 执行（task-147 blocked_by task-152 已解阻；D396：ready 但排 B13 当前序列；实现前置见 §6 spikes）**；不是实现、不是签核、不是安全证明；未注册诊断码/未改 23/03/18；**D390 Q8：不抢 B13 当前序列（D396：R10+ GL-11j/GL-04a 收尾 → GAP-07/GL-04d → GL-04c M1；M1 独立工作项 task-147，可在之后排 B13 余轮或 B14）**；**3 spikes S1–S3 未执行、task-147 未开始（截至 task-157）**。
 
 ## 1. D390/D392 决议与 O1–O10 回写对照（本 v2 已全部落实）
 
@@ -15,12 +15,14 @@
 | **Q5** | ISR 调用图**禁 `spin_lock` 与 `call_once`**；**仅 `once_get` 可在 ISR**（acquire load+Copy）；ISR 共享继续 CS+`Shared`/原子；`lock_irqsave`/ISR 共享→M2。 |
 | **Q6 / O3** | `spin_lock`/`call_once` 按 **blocking-effect（可能自旋）** 复用 ISR/CS 效果检查；guard 内禁调用/分配/嵌套；CS 与 SpinLock **不嵌套**；**新诊断名留实现阶段由 Lead/主线定、不注册、不新开 IR/P0**。 |
 | **Q7** | `static LOCK: SpinLock<Copy白名单> = spin_new(const)`、`static ONCE: Once<T> = once_new()`；无需 `static mut`/`unsafe`；非 Copy 静态→M2。 |
-| **Q8 / D392** | **不抢 B13 当前序列**；M1 独立工作项 **task-147**（blocked_by task-152；本 v2 完成后才可开始）；可排 B13 余轮或 B14；多 crate；实现需 23/03/18 同步（经 Lead 批准范围）+ O0/O2/O3/Os + x86_64 单核 QEMU + IR/负例 + verify/independent/门/CI；**不自动关闭 GL-04c**。 |
+| **Q8 / D392** | **不抢 B13 当前序列**；M1 独立工作项 **task-147**（blocked_by task-152 已解阻；**截至 task-157 未开始**；D396：ready 但排 B13 当前序列）；可排 B13 余轮或 B14；多 crate；实现需 23/03/18 同步（经 Lead 批准范围）+ O0/O2/O3/Os + x86_64 单核 QEMU + IR/负例 + verify/independent/门/CI；**不自动关闭 GL-04c**。 |
 | **Q9 / O5 / O7** | 不新开 IR/P0、不宣称安全/多核；**M1 验收仅 API/RAII/效果/IR/非竞争**（**无竞争路径**；互斥/HB/多核/弱序→M2；contention harness→M2）；M1 exit criteria 与基线见 §9；GL-04c 关闭仍按 23 §8.5 + 外部审计/verify/Lead 签核，**当前未关闭**。 |
 | **O6** | **3 项 spike 为 M1 实现（task-147）先决步骤**（§6）；任一失败→停报 Lead，不静默降级/不绕过。 |
-| **O8** | R7（`Box<i64>` `drop(*b); *b` → **E-DROP-COPY**；Rust 允；保守 FP；非不安全/非 P0；D391 接受文档化）已补入 **b11r4 README + b11-r4 report**（task-152 同批；见 §11）。 |
-| **O10** | 全文口径一致：无旧“Q2/Q4/Q6 开放问”；无 `once_is_done`/`spin_try_lock` 的 M1 提及；无“纯直接 helper”例外；基线更新 1936/126；SL-6 强制；D390 决议取代原“请 Lead 决策”。 |
-| **O9** | 仅记录：R4 CI success、R5 CI in_progress（D392 快照）、R3 skip、task-149 verify 待、无 B13 clean；**不写成 verified/clean**；本 v2 不重跑/不查新 CI。 |
+| **O8** | R7（`Box<i64>` `drop(*b); *b` → **E-DROP-COPY**；Rust 允；保守 FP；非不安全/非 P0；D391 接受文档化）已补入 **b11r4 README + b11-r4 report**（task-152 同批；见 §11）；**O8 日期笔误（task-157）**：R6 报告状态行 `24:3x`→`22:2x`（`aea72f2a` 22:20:14 提交；仅日期文本，不涉结论，见 §11）。 |
+| **O10** | 全文口径一致：无旧“Q2/Q4/Q6 开放问”；无 `once_is_done`/`spin_try_lock` 的 M1 提及；无“纯直接 helper”例外；基线更新 B13 R9（1939/129）；SL-6 强制；D390 决议取代原“请 Lead 决策”。 |
+| **O9** | 仅记录（D396 快照）：R5 `52120626222`、R6 `52121875270` CI success；R7 skip；R8 `52123196081` in_progress；R9 CI 待回填；**R10 门运行中（不写 R10+ 结果）**；task-149 42/42（A60–A66；A59 无专用 probe→verify 覆盖缺口）；task-156 verify 待；无 B13 clean；**不写成 verified/clean**；本 v2 不重跑/不查新 CI。 |
+
+> **task-157 更新（2026-12-27 22:4x）**：基线 **R5→B13 R9**（§9 已改；O5）；**O8 日期笔误已修**（R6 报告 `24:3x`→`22:2x`）；**O1–O4/O7/O8/O10 仍闭环**（口径未变）；**3 spikes S1–S3 仍未执行；task-147 未开始**；不实现/不关闭 GL-04c/不宣称安全/不新开 IR/P0。
 
 ## 2. 范围（M1 做什么 / 不做什么）
 
@@ -153,16 +155,16 @@ once_get(&ONCE) -> Option<T>         // 非阻塞：Done→Some(拷贝)；Uninit
 | IR/指令（O6 S3） | CAS success/failure 序（Acquire/AcqRel）、acquire load/release store、Once release/acquire；payload 非投机读；不优化掉原子；`-O0/-O2/-O3/-Os` | IR/asm 证据 | M1 |
 | **后置（M2）** | **contention harness**（x86_64 `-smp 2`、host 并发或专用测试——需 Lead 定；**M1 不含**）；互斥/HB/自旋路径验证；litmus；ARM QEMU；线程 spawn/join+`Send` 强制；`Mutex` 阻塞；`Cell`/`RefCell`；HB 接入借用；非 Copy/`MaybeUninit`/生命周期；`lock_irqsave`/ISR 共享；`once_is_done`/`spin_try_lock`；锁序/优先级/公平；性能（GAP-13） | 未做 | M2+ |
 
-## 9. O7：M1 退出标准（exit criteria）与基线（**B13 R5：1936 / 126**）
+## 9. O7：M1 退出标准（exit criteria）与基线（**B13 R9：1939 / 129**）
 
-**基线（task-152 快照；不改写）**：**B13 5/40**（R1–R5；R5 `009ee1ce`；**R6+ 不写**；R5 CI `52120626222` in_progress、R4 CI `52119189474` success、R3 skip；**无 B13 clean**）；**tests 1936**；**borrow 179**；**矩阵 126 行**（CLOSED 91 / FIXED 24 / FP 2 / FP-STRUCT 1 / N/A 2 / UNVERIFIED 1 / GAP-03 2 / FN-DIFF 3）；**miscompile 29/29**；**R-12 11/11**（sha `14819B56153EBBD6`）；B10 28/40 停、B11 6/40 停、B12 1/40 停（保留、不混入）；**B9 40/40 收口、clean 36/40（D355）不变**；非 B9；IR-83 OPEN。
+**基线（task-157 更新；B13 R9 快照；R10 门运行中、不写 R10+ 结果）**：**B13 9/40**（R1–R9；R9 `5cb876a2`；R10 门运行中、**不写 R10+ 结果**；R5 `52120626222` success、R6 `52121875270` success、R8 `52123196081` in_progress（D396 快照）、R9 CI 待回填、R7 skip；**无 B13 clean**）；**tests 1939**；**borrow 179**；**矩阵 129 行**（CLOSED 91 / FIXED 27 / FP 2 / FP-STRUCT 1 / N/A 2 / UNVERIFIED 1 / GAP-03 2 / FN-DIFF 3）；**miscompile 32/32**；**R-12 11/11**（sha `AADCC60594F1B8FA`）；B10 28/40 停、B11 6/40 停、B12 1/40 停（保留、不混入）；**B9 40/40 收口、clean 36/40（D355）不变**；非 B9；IR-83 OPEN。
 
 **M1（task-147）完成/退出必须全部满足**（缺一不算；**不自动关闭 GL-04c**）：
 1. **O6 spikes S1/S2/S3 通过**（证据入 task-147 报告；任一失败→停报 Lead，未通过不得展开实现）。
 2. **API/RAII/非竞争行为**：`SpinLock<T>`（`spin_new`/`spin_lock`/`*g` copy 读写/drop/早返回/static）与 `Once<T>`（`once_new`/`call_once`/`once_get`）按 §3 工作；**无 `spin_try_lock`/`once_is_done`**；**白名单内 T**（§4.1）；4 O 级（O0/O2/O3/Os）x86_64 QEMU 单核非竞争运行值一致；**不宣称互斥/HB/多核**。
 3. **静态契约全部有测试**：SL-1..9 / OC-1..7（§4.2）：白名单正负例（含 `&i64`/`&'static`/`fn()`/带引用元组等）；guard !Copy/!Send/!Sync；static Sync；借用/移动/RAII/早返回；**SL-6 强制静态重入/嵌套（无运行时放行）**；**guard 内禁任何调用/分配/嵌套/CS（O3，无纯 helper 例外）**；ISR 禁 `spin_lock`/`call_once`、仅 `once_get`；init 直接函数项/效果/不可重入；CS 不嵌套；**负例必须证明“拒绝”而不是运行挂起**。
 4. **IR/代码生成**：S3 的 CAS 序/payload 非投机读/不优化原子证据；`--emit-ir`/asm 断言（x86_64）；不引入 malloc/隐藏锁/隐藏分配。
-5. **回归**：既有 **1936 tests / borrow 179 / 矩阵 126 / miscompile 29/29 / R-12** 不回归（以实际基线为准；如有新基线按当时 manifest/证据）；无新 IR/P0；IR-83 OPEN 不变。
+5. **回归**：既有 **1939 tests / borrow 179 / 矩阵 129 / miscompile 32/32 / R-12** 不回归（以实际基线为准；如有新基线按当时 manifest/证据）；无新 IR/P0；IR-83 OPEN 不变。
 6. **文档/BI**：23 章（SYN-4/SYN-6/§9 等）与 03/18/教程/手册按 **Lead 批准范围**同步（本线不擅改）；本 v2 与实现一致；**R7/O8 已补**（§11）；诊断/BI 名称经 Lead/主线确认（本稿不注册）。
 7. **验收链**：`verify` + `independent` + 全量门 + CI（4/4 success；代码/fix 绝不 `[skip ci]`）按 B13 口径；clean 以成功 attempt/head 为准（不预判）；**M1 不自动关闭 GL-04c**（GL-04c 关闭仍按 23 §8.5 + 外部审计/verify/Lead 签核）。
 8. **明确不能验证/不宣称（O5）**：**M1 无竞争路径**（单核 + 无线程 + ISR 禁 spin_lock/call_once + SL-6 禁同上下文重入）→ **不能验证互斥、HB、自旋竞争、多核/弱序**；“锁可用/正确性”证据需 **contention harness（M2；`-smp 2`/host 并发/专用测试，需 Lead 定）**；**M1 完成≠锁正确性/安全/GL-04c 关闭**。
@@ -183,17 +185,18 @@ once_get(&ONCE) -> Option<T>         // 非阻塞：Done→Some(拷贝)；Uninit
 | 新诊断/名称/BI 扩散 | 仅草案；不注册；复用现有 effects；Lead/主线确认 | 实现时 |
 | 误读“M1=安全/关闭” | 本 v2/报告/测试边界明示；verify/independent；不自动关闭 GL-04c | Gate-L 全量 |
 
-**分期/排期（D390 Q8；不改）**：**Phase 0（现在）**：task-152 本 v2 → Lead 验收；**task-147 blocked_by task-152**（本 v2 完成前不实现）。**Phase 1 / M1**：task-147 按 §6 spikes→§3/§4 实现→§8 测试→§9 exit；**不抢 B13 当前序列**（GL-04a 收尾/GL-11j/GAP-25 → GAP-03 → GAP-07/GL-04d → GL-04c M1；可排 B13 余轮或 B14）；多 crate；实现同步 23/03/18（经 Lead 批准范围）；verify/independent/门/CI；**不自动关闭 GL-04c**。**Phase 2 / M2**：非 Copy/生命周期/MaybeUninit；`lock_irqsave`/ISR 共享；`Mutex` 阻塞（线程/宿主）；线程 API+`Send` 强制；`Cell`/`RefCell`；HB 接入借用；SMP `-smp 2`/litmus/ARM QEMU；`once_is_done`/`spin_try_lock`；锁序/公平/优先级；contention harness；性能/审计。**GL-04c 关闭**：23 §8.5 全项+外部/独立/verify+Lead 签核；**当前未关闭**。
+**分期/排期（D390 Q8；不改）**：**Phase 0（现在）**：task-152 v2 已交 → task-157 基线更新（R9）→ Lead 验收；**task-147 blocked_by task-152 已解阻，但截至 task-157 未开始**；**3 spikes S1–S3 未执行**。**Phase 1 / M1**：task-147 按 §6 spikes→§3/§4 实现→§8 测试→§9 exit；**不抢 B13 当前序列**（D396：R10+ GL-11j/GL-04a 收尾 → GAP-07/GL-04d → GL-04c M1；可排 B13 余轮或 B14）；多 crate；实现同步 23/03/18（经 Lead 批准范围）；verify/independent/门/CI；**不自动关闭 GL-04c**。**Phase 2 / M2**：非 Copy/生命周期/MaybeUninit；`lock_irqsave`/ISR 共享；`Mutex` 阻塞（线程/宿主）；线程 API+`Send` 强制；`Cell`/`RefCell`；HB 接入借用；SMP `-smp 2`/litmus/ARM QEMU；`once_is_done`/`spin_try_lock`；锁序/公平/优先级；contention harness；性能/审计。**GL-04c 关闭**：23 §8.5 全项+外部/独立/verify+Lead 签核；**当前未关闭**。
 
 ## 11. O8：R7 文档补（b11r4 README + b11-r4 report；本批同改）
 
 - **R7（D391 裁定；D392 接受）**：`Box<i64>` 内型为 **Copy** 时 `drop(*b); *b` → Man **`E-DROP-COPY` 拒**、Rust **允**；**保守 FP（非不安全/非 P0），接受文档化；不新开 IR/P0；不写成已验证/安全**。
 - 与 B11-R4（R72）边界：B11-R4 仅放开 **`Box<Q>` 非 Copy 内型**的 `drop(*b)`（D1–D3 允）；**`Box<i64>` 等 Copy 内型仍按 Copy 规则拒 E-DROP-COPY**（保守；Rust 允）；旧 `b11r2/R3` 按 A63 已允许（README 已注）。
 - 已补入 `docs/l9.5/p36-rust-diff-probes/b11r4/README.md` 与 `docs/l9.5/b11-r4-gl04a-box-deref-drop-2026-12-27.md`（补注；不改原代码/探针/结论；不写成安全/已验证）；D391/D392 记录为准；无独立新探针（如 verify 需可另加 `Box<i64>` 用例）。
+- **O8 日期笔误（task-157）**：`docs/l9.5/b13-r6-tuple-never-coercion-2026-12-27.md` 状态行 `2026-12-27 24:3x` → `2026-12-27 22:2x`（依据 commit `aea72f2a` 22:20:14；R7/R8 日期为 `22:2x`/`22:3x` 无需改；仅日期文本，不改结论/代码/探针）。
 - 未做：不改 B11 台账/矩阵/代码；不重跑；不写“已验证”。
 
 ## 12. 不宣称 / 证据索引
 
-- **不宣称**：安全/并发安全/多核可用/无数据竞争/互斥或 HB 证明；GL-04c 关闭；Gate-L 通过；1.0 完成；已发布；v57 预测；**不新开 IR/P0**；GL-07 重开（已 CLOSED）；GL-05/06 关闭；B13 R6+ 结果/clean；`once_is_done`/`spin_try_lock` 已存在（已删→M2）。
+- **不宣称**：安全/并发安全/多核可用/无数据竞争/互斥或 HB 证明；GL-04c 关闭；Gate-L 通过；1.0 完成；已发布；v57 预测；**不新开 IR/P0**；GL-07 重开（已 CLOSED）；GL-05/06 关闭；B13 R10+ 结果/clean（R9 为最新已写；R10 门运行中）；`once_is_done`/`spin_try_lock` 已存在（已删→M2）。
 - **未做**：实现/代码/测试/QEMU/IR spike/诊断注册/BI/23/03/18/教程/HTML/CI/门；未跑构建；未改 B13 当前序列。
-- **证据索引**：本文件（v2）；task-146 草案（`fad8b2ea`；git 历史）；`independent-review-task-150-b13r3-r5-gl04c-design-2026-12-27.md`（O1–O10）；`设计文档/19` D390/D392；`docs/l9.5/gl-04c-language-layer-assessment-2026-12-27.md`；`设计文档/23-并发、内存模型与ISR契约.md` §4.2/4.4/4.5/4.6/5.1/5.2/6.2/6.3/8.2/8.3/8.4/8.5/9/10；`crates/lanc/tests/atomics.rs`、`crates/l-types/tests/send_sync.rs`、`crates/lanc/tests/isr_async.rs`/`isr_shared.rs`/`shared.rs`、`crates/lanc/tests/drop_frontend.rs`（只读）；`docs/l9.5/parallel-docs-requests-2026-12-22.md` §82；`docs/l9.5/p36-rust-diff-probes/b11r4/README.md`；`docs/l9.5/b11-r4-gl04a-box-deref-drop-2026-12-27.md`。
+- **证据索引**：本文件（v2）；task-146 草案（`fad8b2ea`；git 历史）；`independent-review-task-150-b13r3-r5-gl04c-design-2026-12-27.md`（O1–O10）；`independent-review-task-155-b13r6-r8-task148-149-152-143-2026-12-27.md`（O5/O8）；`设计文档/19` D390/D392/D396；`docs/l9.5/mainline-40-rounds-2026-12-27-b13.md`（R9）；`docs/l9.5/gl-04c-language-layer-assessment-2026-12-27.md`；`设计文档/23-并发、内存模型与ISR契约.md` §4.2/4.4/4.5/4.6/5.1/5.2/6.2/6.3/8.2/8.3/8.4/8.5/9/10；`crates/lanc/tests/atomics.rs`、`crates/l-types/tests/send_sync.rs`、`crates/lanc/tests/isr_async.rs`/`isr_shared.rs`/`shared.rs`、`crates/lanc/tests/drop_frontend.rs`（只读）；`docs/l9.5/parallel-docs-requests-2026-12-22.md` §82；`docs/l9.5/p36-rust-diff-probes/b11r4/README.md`；`docs/l9.5/b11-r4-gl04a-box-deref-drop-2026-12-27.md`。
