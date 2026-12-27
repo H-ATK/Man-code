@@ -32,7 +32,7 @@
       "E5/E6 返回含引用聚合/引用（GAP-03；v1 无生命周期；非 FN）"
     ],
     "ir83": "OPEN（不关闭；不新开）",
-    "note": "v56（D346）；**B13 新批 R30**：GAP-25 批 34（切片/Vec<struct>/enum 载荷 6 形状×4 O 级→4/56/34/10/3/91；miscompile 50/50；总测试 1957；矩阵 129 行不变）；CI B13-R25 4/4 success；R26–R29 in_progress；更正：R29 报告误写 Lead 1a2504f2 4/4——实为 in_progress；IR-83 OPEN；B9 clean 36/40；不预判 v57",
+    "note": "v56（D346）；**B13 新批 R31**：GAP-25 批 35（match/enum/format 6 形状×4 O 级→28/10/165/1/10/1；miscompile 51/51；总测试 1958；矩阵 129 行不变）；CI B13-R26 4/4 success；R27–R30 in_progress；IR-83 OPEN；B9 clean 36/40；不预判 v57",
     "fn_diff": [
       "C23 循环内字段重借用（Man allow / rustc E0499；rustc-conservative；运行时安全；待 Lead 决定）"
     ],
@@ -482,6 +482,12 @@
       "新 `miscompile_probes::b13_r26_slices_vec_struct_enum_payload_opt_levels`；`miscompile_probes` 49→**50/50**；clippy 0；borrow 179 不变；R-12 11/11（sha `AADCC60594F1B8FA` 沿用，无编译器改动）；示例 19 正确；总测试 1956→1957；evidence OK（129/1961/6/1955/1957）",
       "矩阵 **129 行不变**（CLOSED 92 / FIXED 27 / FP 2 / FP-STRUCT 1 / N/A 2 / GAP-03 2 / FN-DIFF 3）；探针 `b13r25/`（Y1–Y6 + README）",
       "**CI：B13-R25 a5b76d5a 4/4 success；B13-R26 611a4daf、B13-R27 cfd1cb62、B13-R28 8ccec292、B13-R29 90ec61fb in_progress**；B13-R24 3eaf3014 4/4；B13-R23 10251c33 4/4；B13-R22/R21/R19/R18/R16/R17/R14/R15 4/4；B13-R10/R12/R13 4/4；B13-R9 att2 success；B13-R8 4/4；B13-R6 4/4；c7bdeca7 4/4；R28/B11-R1..R6/B12-R1/B13-R1/R2/R4/R5 4/4；**更正确认：Lead `1a2504f2` 仍 in_progress（R29 报告误写 4/4 success——更正）；`193cbc77` 4/4 success；`a6bc38b7` 本地 HEAD（D405）**；**B13 30/40；B12 停 1/40、B11 停 6/40、B10 停 28/40 保留；非 B9；B9 clean 36/40；IR-83 OPEN；D363/D365 单次推送**"
+    ],
+    "r106": [
+      "**B13-R31（R106；GAP-25/GL-11j 批 35：match/enum/format 4 O 级）**：Z1 while+match enum→**28**；Z2 嵌套 match→**10**；Z3 字面量 match f(1)+f(2)+f(3)+f(7)→**165**；Z4 str 条件链→**1**；Z5 `format(\"@{x} @{b} @{n}\")`==\"1.5 true 7\" len→**10**；Z6 match on s==\"yes\"→**1**（6 形状×4 O 级、stderr 空）；记录：`print` 参数须带 `@` 格式字面量（`print(\"x\")` E-FORMAT-MISUSE）；`@{String}` E-FORMAT-TYPE；`@{1.5}` 字面量浮点 E-FORMAT-TYPE、浮点/bool/int 变量可",
+      "新 `miscompile_probes::b13_r27_match_enum_format_opt_levels`；`miscompile_probes` 50→**51/51**；clippy 0；borrow 179 不变；R-12 11/11（sha `AADCC60594F1B8FA` 沿用，无编译器改动）；示例 19 正确；总测试 1957→1958；evidence OK（129/1962/6/1956/1958）",
+      "矩阵 **129 行不变**（CLOSED 92 / FIXED 27 / FP 2 / FP-STRUCT 1 / N/A 2 / GAP-03 2 / FN-DIFF 3）；探针 `b13r26/`（Z1–Z6 + README）",
+      "**CI：B13-R26 611a4daf 4/4 success；B13-R27 cfd1cb62、B13-R28 8ccec292、B13-R29 90ec61fb、B13-R30 39e05846 in_progress**；B13-R25 a5b76d5a 4/4；B13-R24 3eaf3014 4/4；B13-R23 10251c33 4/4；B13-R22/R21/R19/R18/R16/R17/R14/R15 4/4；B13-R10/R12/R13 4/4；B13-R9 att2 success；B13-R8 4/4；B13-R6 4/4；c7bdeca7 4/4；R28/B11-R1..R6/B12-R1/B13-R1/R2/R4/R5 4/4；Lead `1a2504f2` still in_progress；`193cbc77` 4/4；**B13 31/40；B12 停 1/40、B11 停 6/40、B10 停 28/40 保留；非 B9；B9 clean 36/40；IR-83 OPEN；D363/D365 单次推送**"
     ]
   },
   "rows": [

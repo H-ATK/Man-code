@@ -1,0 +1,19 @@
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+enum E {
+    A(i64),
+    B(i64)
+}
+fn f(n: i64) i64 {
+    return match n {
+        1i64 => 11i64,
+        2i64 => 22i64,
+        3i64 => 33i64,
+        _ => 99i64
+    }
+}
+fn main() i64 {
+    return f(1i64) + f(2i64) + f(3i64) + f(7i64)
+}

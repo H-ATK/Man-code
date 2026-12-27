@@ -1,0 +1,18 @@
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+enum E {
+    A(i64),
+    B(i64)
+}
+fn main() i64 {
+    let mut acc: i64 = 0i64
+    let mut i: i64 = 0i64
+    while i < 4i64 {
+        let e: E = match i % 2i64 { 0i64 => E::A(i), _ => E::B(i) }
+        acc = acc + match e { E::A(x) => x * 2i64, E::B(x) => x + 10i64 }
+        i = i + 1i64
+    }
+    return acc
+}

@@ -2622,3 +2622,39 @@ fn b13_r26_slices_vec_struct_enum_payload_opt_levels() {
         cases.len()
     );
 }
+
+// ---------------------------------------------------------------- B13-R31（GAP-25/GL-11j 批 35）：while+match enum、嵌套 match、字面量 match、str 条件链、format 浮点/bool/int、match on str== 4 O 级
+/// B13-R31（P105/B13 第三十一轮；**GAP-25/GL-11j 编译器正确性——错编译检测体系化（批 35；match/enum/format 4 O 级）**）：
+/// 6 形状×4 O 级、stderr 空（归档 b13r26；记录：`print` 参数须带 `@` 的格式字面量——`print("x")` E-FORMAT-MISUSE；`@{String}` E-FORMAT-TYPE；`@{1.5}` 字面量浮点 E-FORMAT-TYPE、浮点/bool/int 变量可）：
+/// Z1 `while i<4 { let e:E = match i%2 { 0=>E::A(i), _=>E::B(i) }; acc += match e {...}; i+=1 }`→**28**；Z2 嵌套 match→**10**；
+/// Z3 字面量 match f(1)+f(2)+f(3)+f(7)→**165**；Z4 str 条件链→**1**；Z5 `format("@{x} @{b} @{n}")`=="1.5 true 7" len→**10**；Z6 match on s=="yes"→**1**。
+///
+/// 不写成已验证/通用安全；不新开 IR/P0 族；IR-83 保持 OPEN；B13 非 B12/B11/B10/B9；不预判 v57。
+#[test]
+fn b13_r27_match_enum_format_opt_levels() {
+    let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../../docs/l9.5/p36-rust-diff-probes");
+    let cases: &[(&str, i32)] = &[
+        ("b13r26/Z1_while_match_enum.man", 28),
+        ("b13r26/Z2_nested_match.man", 10),
+        ("b13r26/Z3_literal_match.man", 165),
+        ("b13r26/Z4_str_cond_chain.man", 1),
+        ("b13r26/Z5_format_float_bool.man", 10),
+        ("b13r26/Z6_match_on_string_eq.man", 1),
+    ];
+    for (rel, want) in cases {
+        let path = root.join(rel);
+        assert!(path.is_file(), "归档探针缺失：{}", path.display());
+        for opt in ["-O0", "-O2", "-O3", "-Os"] {
+            assert_eq!(
+                run_exit(&path, opt),
+                Some(*want),
+                "{rel} {opt}：match/enum/format 运行值应恒为 {want}"
+            );
+        }
+    }
+    println!(
+        "B13_BATCH35_MATCH_ENUM_FORMAT cases={} opt_levels=4",
+        cases.len()
+    );
+}

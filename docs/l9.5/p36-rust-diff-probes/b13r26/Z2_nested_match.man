@@ -1,0 +1,16 @@
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+enum E {
+    A(i64),
+    B(i64)
+}
+fn main() i64 {
+    let e: E = E::A(1i64)
+    let y: i64 = match e {
+        E::A(x) => match x == 1i64 { true => 10i64, _ => 20i64 },
+        E::B(x) => x
+    }
+    return y
+}
