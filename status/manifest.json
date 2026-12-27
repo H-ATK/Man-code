@@ -1,8 +1,8 @@
 {
-  "stage": "**B13 37/40（新批；B12 停 1/40、B11 停 6/40、B10 停 28/40 保留；剩 R38–R40 收尾）**：R1 批15；R2 批16；R3 GL-04c 评估；R4 批17；R5 A65；R6 A66；R7 记录对齐；R8 A67；R9 A68；R10 DAP 加固；R11 GL-04a/GL-11i 评估；R12 C12 更正+抽验；R13 批 18；R14 批 19；R15 批 20；R16 批 21；R17 批 22；R18 批 23；R19 批 24；R20 半程审计；R21 批 25；R22 批 26；R23 批 27；R24 批 28；R25 批 29；R26 批 30；R27 批 31；R28 批 32；R29 批 33；R30 批 34；R31 批 35；R32 批 36；R33 批 37；R34 批 38；R35 批 39；R36 批 40；**R37 收尾审计（一）R1–R36（docs-only）**；borrow 179；测试 1963；B9 40/40、clean 36/40（D355）；IR-83 OPEN；GL-04a/GL-04c 🟡；GL-07 CLOSED；全量门待锁窗口；**CI：26 轮 4/4；R31–R36 in_progress；R37 docs skip**；Gate-L NOT_PASSED；不发布/P0 不 waiver/L2；1.0 未完成；不预判 v57。",
-  "updated_at": "2026-12-28T00:02:56+08:00",
+  "stage": "**B13 38/40（新批；B12 停 1/40、B11 停 6/40、B10 停 28/40 保留；剩 R39–R40 终稿）**：R1 批15；R2 批16；R3 GL-04c 评估；R4 批17；R5 A65；R6 A66；R7 记录对齐；R8 A67；R9 A68；R10 DAP 加固；R11 GL-04a/GL-11i 评估；R12 C12 更正+抽验；R13 批 18；R14 批 19；R15 批 20；R16 批 21；R17 批 22；R18 批 23；R19 批 24；R20 半程审计；R21 批 25；R22 批 26；R23 批 27；R24 批 28；R25 批 29；R26 批 30；R27 批 31；R28 批 32；R29 批 33；R30 批 34；R31 批 35；R32 批 36；R33 批 37；R34 批 38；R35 批 39；R36 批 40；**R37 收尾审计（一）R1–R36（docs-only）**；**R38 收尾审计（二）CI 跟踪（docs-only）**；borrow 179；测试 1963；B9 40/40、clean 36/40（D355）；IR-83 OPEN；GL-04a/GL-04c 🟡；GL-07 CLOSED；全量门待锁窗口；**CI：27 轮 4/4；R32–R34/R36 in_progress；⚠R35 att1 infra failure（Windows QEMU；tests skipped；rerun 403 待 Lead）**；Gate-L NOT_PASSED；不发布/P0 不 waiver/L2；1.0 未完成；不预判 v57。",
+  "updated_at": "2026-12-28T00:04:24+08:00",
   "tests": 1963,
-  "commit": "B13-R37（docs-only [skip ci]；见 git log）",
+  "commit": "B13-R38（docs-only [skip ci]；见 git log）",
   "release_status": "NO_RELEASED_VERSION；Gate-L NOT_PASSED；1.0 未完成；发布仅用户决定",
   "release_policy": {
     "decision": "D121–D125",
@@ -40,7 +40,7 @@
     "status": "frozen"
   },
   "tasks": {
-    "mainline": "B13 R1–R40（37/40；剩 R38–R40：收尾审计（二）（三）+ B13 终稿/自停；R20 半程审计；R21–R35 批 25–39；R36 批 40）；B12 停 1/40、B11 停 6/40、B10 停 28/40 保留；tests 1963；miscompile 56/56；矩阵 129 行（CLOSED 92/FIXED 27/UNVERIFIED 0）；CI 产品轮 26 轮 4/4；R31–R36 in_progress；B13 0 clean（锁 busy）；Lead task-159 verify R9–R20（28/28）；task-163 stage1 3b779f1b in_progress；task-164 1a2504f2 4/4；后续 R38–R39 审计/CI 回填/锁窗口 → R40 终稿",
+    "mainline": "B13 R1–R40（38/40；剩 R39–R40：收尾审计（三）+ B13 终稿/自停；R20 半程审计；R21–R35 批 25–39；R36 批 40）；B12 停 1/40、B11 停 6/40、B10 停 28/40 保留；tests 1963；miscompile 56/56；矩阵 129 行（CLOSED 92/FIXED 27/UNVERIFIED 0）；CI 27 轮 4/4；R32–R34/R36 in_progress；R35 att1 Windows infra failure（QEMU 未安装；tests skipped；rerun 403 待 Lead）；B13 0 clean（锁 busy）；Lead task-159 verify R9–R20（28/28）；D406/task-163 阶段1 验收 f4403e00；后续 R39 审计（三）→ R40 终稿",
     "gate_l": "task-114/115 已交；task-127/130 verify 待；task-133 A57 PASS；GL-07 CLOSED（F1 限定）；B10/B11 复核待",
     "docs": "task-113/116/117/126/128/135–139 已验收；B5 教程 v0.3.3；R-03 修待 verify",
     "done": "task-99/100/105–113/115–117/126/128/133/135–140 completed",
@@ -340,13 +340,13 @@
     "state": "B12 停 1/40（保留；非 B9）"
   },
   "b13": {
-    "rounds_done": 37,
-    "rounds_committed": 37,
+    "rounds_done": 38,
+    "rounds_committed": 38,
     "rounds_total": 40,
-    "current_round": 37,
-    "state": "B13 37/40（R37 收尾审计（一）R1–R36；R31–R36 in_progress；B13 0 clean；剩 R38–R40 收尾）",
+    "current_round": 38,
+    "state": "B13 38/40（R38 收尾审计（二）CI 跟踪；27 轮 4/4；R32–R34/R36 in_progress；⚠R35 att1 Windows infra failure（QEMU 未安装；tests skipped；rerun 403 待 Lead）；锁 busy；B13 0 clean；剩 R39–R40）",
     "goal_id": "goal-822e53f0-6505-4d69-8b26-fbc6a62b790b",
-    "ci_backfill": "26 个 B13 轮 4/4（R1–R30；R9 att2=P-18）；B13-R31–R36 in_progress；docs-only skip R3/R7/R11/R20/R37；详见台账"
+    "ci_backfill": "27 个 B13 轮 4/4（R1–R31；R9 att2）；R32–R34/R36 in_progress；R35 att1 failure（Windows step 6 QEMU not found；tests skipped；非代码回归；rerun 403 待 Lead）；docs-only skip R3/R7/R11/R20/R37/R38；详见台账"
   },
   "overnight": {
     "mode": "user sleep acceleration window (2026-12-27 21:53 → wake)",

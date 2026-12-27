@@ -159,6 +159,13 @@
 - **回归**：`crates/lanc/tests/const_array_len.rs`（17 负例）、`crates/lanc/tests/const_len_expr.rs`（表达式正例 + 22 负例）、`l-types` 单测、`const_eval_ops.rs`/`const_eval_float_cast.rs`（共享语义）、`grammar_contract`（G-S-27..30）。
 - **证据**：`docs/l9.5/gl-11a-const-array-len-2026-12-19.md`、`docs/l9.5/gl-11a-const-len-expr-2026-12-19.md`、21 §253/§254。
 
+## P-364（B13-R38，收尾审计（二）CI 跟踪；**R31 4/4→27 轮 4/4；R35 att1 Windows 基础设施失败（QEMU 未安装）；rerun 403 待 Lead**；锁 busy；B13 0 clean）
+- **CI 回填**：**R31 `de021a99` 新确认 4/4 success → 27 个 B13 轮 4/4（R1–R31；R9 att2，att1 P-18 保留）**；**R32 `ddf89416`、R33 `0ecdd89d`、R34 `1ab156fb` in_progress（3/4 success：ubuntu/arm/linux-full；windows in_progress）**；**R35 `62b64c5a` att1 FAILURE**：`test (windows-latest)` step 6「LLVM 23.1.7 + QEMU (Windows test oracle)」→ `.github:72 QEMU not found at C:\Program Files\qemu after choco install`；**tests/clippy/format/conformance 均 skipped（未跑测试；非代码回归；不得据此判 clean/回归）**；ubuntu/arm success、linux-full in_progress；**att1 保留**；`POST /runs/52133979373/rerun-failed-jobs` → **HTTP 403（token 无 actions:write；空 body；无 gh）** → 本线无法 rerun；**已上报 Lead 待 rerun/重推**（R9 先例 att2；不预判）；**R36 `49d3c6a8` in_progress（windows+linux-full pending）**；docs-only skip R3/R7/R11/R20/R37/R38；`241cd7dd` failure 如实。
+- **锁/门**：`ai-write.lock` 本轮探查 busy → 全量门未跑；**B13 0 clean**（全期）；不宣称 clean；B9 clean 36/40（D355）不变。无计费动作（API 只读 + rerun 403）；无孤儿 job（job_list 仅历史 killed）；无 scheduled tasks 新增。
+- **收口清单**：探针 31 目录；miscompile 56/56；矩阵 129 行；台账/报告/evidence/AGENTS/HANDOFF/manifest 更新至 R38；CI 回填 🟡（27 轮 4/4；pending 见上）；全量门/clean/verify/independent ❌（锁 busy；0 clean）；终稿 ⏳ R39–R40。
+- **残余**：IR-83 OPEN、GL-04a/GL-04c 🟡、GAP-03 E5/E6、FP 2+FP-STRUCT 1、FN-DIFF 3、HashMap N/A 2、GL-07 F1、Gate-L NOT_PASSED、1.0 未完成；HANDOFF >8KB；manifest ≈29KB。
+- **位置/证据**：`docs/l9.5/b13-closing-audit-2-ci-followup-2026-12-27.md`、B13 台账 R38、P-364、21 §600。
+
 ## P-363（B13-R37，收尾审计（一）R1–R36；docs-only；**自审非 verify；不宣称 clean；不预判 v57**）
 - **报告** `docs/l9.5/b13-closing-audit-r1-r36-2026-12-27.md`：R1–R36（36 轮 = 30 产品/修复/测试 + 4 docs-only（R3/R7/R11/R20）+ 1 test-only（R10））审计；方法=读台账/manifest/evidence/矩阵/测试清单/探针目录/git log/GitHub API/锁探查；**未跑** check.cmd、未改代码。
 - **计数轨迹**：tests **1932→1963（+31）**；`miscompile_probes` **25→56（+31）**；探针 **31 目录**（`b13r1`–`b13r31`；映射 R1→b13r1…R36→b13r31）；矩阵 **129 行**（A65/A66/A67/A68 FIXED：FIXED 23→27、行数 125→129；C12 R12：UNVERIFIED→CLOSED、CLOSED 92/UNVERIFIED 0）；borrow 179；R-12 11/11（sha `AADCC60594F1B8FA` 自 R9 沿用）；evidence OK（129/1967/6/1961/1963）。
