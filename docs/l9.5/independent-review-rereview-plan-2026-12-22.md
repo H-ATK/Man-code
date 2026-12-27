@@ -743,3 +743,5 @@
 - R26 复核（P35f）：A–E+R21 ① 收口；无新 FN；残留 ack→R27+；IR-83 不关闭；R26 未 clean/verify R25–R26 待；R27 WIP 未碰；v56 不变；不预判 v57；无发布/P0/L2；task-106 in_progress。
 ### P35e/P35f 2A / verify R25–R26：批次已核；R25/R26 未 clean；R27 WIP→P35g；v56
 - verify R25–R26 批次已核（R25 60/60、R26 60/60；一致；HashMap 未验证）；R25/R26 未 clean；R27 WIP 未碰；P35g 待 R27 收口；v56 不变；不预判 v57；无发布/P0/L2；task-106 in_progress。
+### P35g 更新（R27 保守部分通过；IR-83 OPEN；无新 FN；保守 FP/ack→R28+；R27 未 clean；R28 WIP→P35h）
+- R27 复核（P35g）：vec_get 值聚合+Format 字段读收口；无新 FN；保守 FP vec_get 字段读→R28+；IR-83 不关闭；R27 未 clean/verify 待；R28 WIP 未碰；v56 不变；不预判 v57；无发布/P0/L2；task-106 in_progress。

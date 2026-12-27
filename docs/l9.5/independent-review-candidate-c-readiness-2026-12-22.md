@@ -798,3 +798,5 @@
 - B9-R26 复核：A–E 容器字段/元素来源 + R21 ① 收口；同语句重复/重初始化/容器 CFG 与 Rust 一致；无新 FN；残留 ack（返回引用 GAP/VecExtend/VecGet/HashMapGet/复杂重初始化/闭包 env）；R26 未 clean/verify 待；IR-83 不关闭；R27 WIP 未碰；v56 83/OPEN 8；B9 26/40；不预判 v57；无发布/P0/L2。
 ### P35e/P35f 2A / verify R25–R26：60/60+60/60；无新残留 FN；HashMap 未验证；R25/R26 未 clean；R27 WIP；v56
 - verify R25–R26 已核（R25 60/60、R26 60/60；R21 4 FP+a/b/c+裸局部+A–E+R21 ① 收口；无新 FN；HashMap 字段来源未验证）；R25/R26 未 clean；R27 WIP；v56 83/OPEN 8；B9 26/40；不预判 v57。
+### P35g 更新（R27 保守部分通过；IR-83 OPEN；vec_get/Format 收口；无新 FN；保守 FP；B9 27/40；R28 WIP；v56）
+- B9-R27 复核：vec_get 值聚合 + Format 字段读收口；无新 FN；保守 FP vec_get(vv,0).inner.r.a 读；返回引用 GAP/VecExtend/嵌套/HashMapGet 等 ack；R27 未 clean/verify 待；IR-83 不关闭；R28 WIP 未碰；v56 83/OPEN 8；B9 27/40；不预判 v57；无发布/P0/L2。

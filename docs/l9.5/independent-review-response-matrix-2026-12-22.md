@@ -1120,3 +1120,8 @@
 ### P35e/P35f 2A / verify R25–R26 批次：R25 60/60、R26 60/60；无新残留 FN；HashMap 字段来源未验证；P35e/P35f 一致；R25/R26 未 clean；R27 WIP；v56
 - **verify R25–R26**：R25 30 探针 60/60（Rust 30=12+18）；R26 30 探针 60/60（Rust 30=13+17）；R21 4 FP+容器裸局部+P35d a/b/c 收口；A–E+R21 ① 收口；保持拒/合法一致；回归 R24 3/R23 3/R22 2/R21 4 diff、R25 1 diff 预期；R20..R1/B8/B7 0 diff；R-12 11/11；`real_bench` 通过；无新残留 FN；`HashMapInsert`/`HashMapGetOrInsert` 字段来源 verify 亦未独立验证；残留 ack→R27+；R25/R26 未 clean。
 - **状态**：v56 83/OPEN 8（P0 4；P2 4；closed 67；P0 45/41）；B9 26/40；R25/R26 未 clean；R27 WIP 未碰；不预判 v57；无发布/P0/L2；task-106 in_progress。
+### P35g 更新（B9-R27 保守部分收口通过；IR-83 [P0] 仍 OPEN；`vec_get` 值聚合 + Format 字段读收口；无新 FN；保守 FP `vec_get` 字段读；R27 未 clean/verify 待；B9 27/40；R28 WIP；v56）
+- **B9-R27 复核**：`5037e4ca`/回填 `e91b498e`（`check.rs`：`VecGet` 值聚合 `is_agg_val` 拒 + `Format`/`Print`/`Kprint`/`FormatInto` 路径；门 895.4s/1889 PASS；CI `52048421279` success 4/4；borrow 157；R-12 11/11；R26 gate 20/R25 20/R24 12/R23 13/R22 10/R21 13/R20 19/R19 12 0 diff；R27 gate 11=6+5；b9r27-probe 3 变化）。
+- **收口**：`vec_get` 值聚合（W2/Wn/元组；使用/忽略/实参/格式化）拒（E0507）；Format 字段读（移出后）拒（E0382）；目标/兄弟/重初始化/分支互斥/纯调用移出允；`&mut *vec_get` 重借用允；29 例与 Rust 一致；无新 FN。
+- **保守 FP（→R28+）**：`vec_get(vv,0).inner.r.a` 读/格式化读拒（Rust 允；R26 已有，R27 有意保守）；`return t.0`/`return w` GAP；VecExtend/嵌套/`HashMapGet`/复杂重初始化/闭包 env ack。
+- **状态**：v56 83/OPEN 8（P0 4：IR-01/02/03/83；P2 4；closed 67；P0 45/41）；B9 27/40；R27 未 clean/verify 待；R28 WIP 未碰；R29–R40 待；不预判 v57；C+4 冻结/D178；C+5=A；D193–D303；教程 v0.3.2；verify task-100/101（R27 待）；docs task-105 完成/task-108；R20 HOLD；无发布/P0/L2；task-106 in_progress。
