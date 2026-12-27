@@ -733,3 +733,5 @@
 - R23 复核（P35c）：①③+A/B 收口；门尝试1 `sort_heap` 误伤→修→尝试2 PASS；CI 尝试1 失败→success；新残留 C（元素←字段源再用）+入口块外重初始化/路径 FP→R24+；IR-83 不关闭；R23 未 clean/verify 待；R24 WIP 未碰；v56 不变；不预判 v57；无发布/P0/L2；task-106 in_progress。
 ### P35c 2A / verify R23：P35c 一致；C/容器 API 确认；R24 WIP→P35d；R23 未 clean；v56
 - verify R23 已核（P35c 一致；C+容器 API+FP→R24+）；R23 未 clean；R24 WIP 未碰；P35d 待 R24 收口；v56 不变；不预判 v57；无发布/P0/L2；task-106 in_progress。
+### P35d 更新（R24 保守部分通过；IR-83 OPEN；字段路径线性 FP/容器 API/R21 FP→R25+；R24 未 clean；R25 WIP→P35e）
+- R24 复核（P35d）：C+CFG 收口；无新 FN；字段路径块序线性 FP→R25+；IR-83 不关闭；R24 未 clean/verify 待；R25 WIP 未碰；v56 不变；不预判 v57；无发布/P0/L2；task-106 in_progress。

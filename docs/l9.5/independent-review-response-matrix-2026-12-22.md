@@ -1098,3 +1098,8 @@
 - **verify R23 `18a2c67c`**：28 探针 56/56；Rust 28=13 拒+15 允；①③ 6 例+A+B 收口；8 合法保持；残留 C 确认；容器 API FN 确认（`vec_push(vv,w2); w2…`；合法 `vec_push` 允）；FP 入口块外重初始化 3 例/路径/`return w`/`t.0`/R21 4 FP；对齐拒（跨局部源再用、`return sa.arr[0]`）；回归 R22 9 diff、R21 2 diff 预期；R20..R1/B8/B7 0 diff；borrow 153；R-12 11/11；`real_bench` 通过；R23 未 clean。
 - **P35c 更正**：`sa.arr[0]=sa.w.inner` 类型错配（干净 `aw[0]=sa.w.inner` 允=非 FP）；跨局部源不用允/源再用拒；C 仅同局部；容器 API 残留确认（P35c `Vec<W2>` 探针问题已更正）。
 - **状态**：v56 83/OPEN 8（P0 4；P2 4；closed 67；P0 45/41）；B9 23/40；R23 未 clean；R24 WIP 未碰；不预判 v57；无发布/P0/L2；task-106 in_progress。
+### P35d 更新（B9-R24 保守部分收口通过；IR-83 [P0] 仍 OPEN；C 收口；CFG 路径敏感 FP 收窄；**新 FP 字段路径块序线性**；无新 FN；R24 未 clean/verify 待；B9 24/40；R25 WIP；v56）
+- **B9-R24 复核**：`7948b14d`/回填 `425bf856`（AGENTS fix `3521584d`；`check_aggregate_move_uses` 重写 CFG 路径敏感 may-moved + 字段路径跟踪；门 871.4s/1886 PASS；CI `52039860571` success 4/4；borrow 154；R-12 11/11；`real_bench` 定向通过；R24 gate 12=7+5；b9r24-probe 5 变化；R23 13/R22 10/R21 13/R20 19/R19 12 0 diff）。
+- **收口**：C `sa.arr[0]=sa.w; …; sa.w…` R23 0→R24 1（Rust E0382）；目标/兄弟允；CFG 路径敏感 FP：双分支/join/loop 重初始化、分支互斥移出/使用（含 call）、`if c { return 1 } else { reinit } w2…` R23 拒→R24 允；无新 FN（while/loop/join/单分支重初始化等拒=Rust E0382；loop_move_once_break 等允）。
+- **P35d 新 FP（字段路径块序线性；→R25+）**：(a) `if c { sa.arr[0]=sa.w } else { sa.w… }`；(b) `if c { sa.arr[0]=sa.w } else { sa.arr[0]=sa.w }`；(c) `sa.arr[0]=sa.w; sa.w=W2(…); sa.w…`（重写字段本身允许但后续使用仍拒）；R21 4 FP、`return t.0`/`return w`、容器 API FN→R25+。
+- **状态**：v56 83/OPEN 8（P0 4：IR-01/02/03/83；P2 4；closed 67；P0 45/41）；B9 24/40；R24 未 clean/verify 待；R25 WIP 未碰；R26–R40 待；不预判 v57；C+4 冻结/D178；C+5=A；D193–D290；教程 v0.3.2；verify task-100/101（R24 待）；docs task-105 完成/task-108；R20 HOLD；无发布/P0/L2；task-106 in_progress。

@@ -788,3 +788,5 @@
 - B9-R23 复核：①③+A/B 收口；门尝试1 `sort_heap` 误伤→来源地点类型修→尝试2 905.1s/1885 PASS；CI 尝试1 失败→`52037024022` success；新残留 FN C 元素目标←字段来源（`sa.arr[0]=sa.w` 源再用；Rust E0382）；FP 入口块外重初始化/路径；R23 未 clean/verify 待；IR-83 不关闭；R24 WIP 未碰；v56 83/OPEN 8；B9 23/40；不预判 v57；无发布/P0/L2。
 ### P35c 2A / verify R23：C 确认；容器 API FN 确认；FP；R23 未 clean；R24 WIP；v56
 - verify R23 18a2c67c：56/56；①③+A+B 收口；C 确认；容器 API FN 确认；FP；R22 9/R21 2 diff 预期；R20..R1/B8/B7 0 diff；R23 未 clean；R24 WIP；v56 83/OPEN 8；B9 23/40；不预判 v57。
+### P35d 更新（R24 保守部分通过；IR-83 OPEN；C+CFG 收口；字段路径线性 FP；B9 24/40；R25 WIP；v56）
+- B9-R24 复核：C 收口；CFG 路径敏感 FP 收窄（双分支/join/loop/分支互斥）；无新 FN；新 FP 字段路径块序线性（分支字段移出/使用、两分支同移、字段重初始化后使用）；R21 4 FP/`return t.0`/`return w`/容器 API→R25+；R24 未 clean/verify 待；IR-83 不关闭；R25 WIP 未碰；v56 83/OPEN 8；B9 24/40；不预判 v57；无发布/P0/L2。
