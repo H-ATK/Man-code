@@ -81,3 +81,10 @@
 - **P35e 新残留 FN（IR-83 同族；R25 仍允；Rust 拒；→R26+；按 D293 直接写）**：**容器 API 字段/元素来源实参未跟踪**：(A) `vec_push(vv, sa.w); …; sa.w…`（E0382）；(B) `vec_push(vv, sa.w.inner)`（`Vec<Wn>`）后源再用（E0382）；(C) `vec_push(vv, sa.arr[0])`（元素来源入容器；Rust E0508，源不用也拒=FN/别名）；(D) `vec_set(vv,0,sa.w)` 后源再用（E0382）；(E) `vec_insert(vv,0,sa.w)` 后源再用（E0382）。根因：容器 API 仅跟踪裸局部值聚合；字段/元素来源实参未跟踪；R21 ① 不覆盖容器内建调用。源不用时合法 push/set（字段/裸局部）允。
 - **FP（ack）**：R21 ① 实参/聚合字段投影来源 `take_wn(sa.w.inner)`、`(sa.w.inner,5)` 仍拒（Rust 允）；`return t.0`/`return w` 返回引用 GAP。
 - **处置**：A–E 归 IR-83；**IR-83 保持 OPEN、不新开 IR、不关闭**；R26+ 覆盖容器 API 字段/元素来源实参跟踪；R25 未 clean；verify R25/P35e 报告待；v56 不变；不预判 v57。
+
+## R26 收口（26/40）与 P35f 追加（D300）：A–E + R21 ① 全部收口验证；无新残留 FN；R25/R26 待 clean；R27 待
+
+- **R26 收口**：`58bb550b`/回填 `0dbc5d5b`/AGENTS `33d57227`；门 796.1s/1888 PASS；CI `52045956329` success 4/4；borrow 156/156；R-12 11/11；R25 gate 20/R24 12/R23 13/R22 10/R21 13/R20 19/R19 12 0 diff；b9r26-probe 5 变化；R25→R26 探针：A–E 6 变化、R21 ① 2 变化；**R26 未 clean**（P35f 报告/verify R25/R26 待）；**R27 待**；B9 26/40。
+- **P35f（R26 复核）**：R26 保守部分收口通过；**P35e A–E 容器 API 字段/元素来源 + R21 ① 实参/聚合字段部分移动全部收口验证**（`vec_push/vec_set/vec_insert` 字段来源复用/元素/解引用来源入容器/`Vec<Wn>` 字段复用→拒；`take_wn(sa.w.inner)`/`(sa.w.inner,5)`/`O2(sa.w)`/`take_w2(t.0)` 允；源再用/祖先/根/同语句重复移出→拒；元素/解引用进实参/容器保持拒；字段/容器 CFG 重初始化与子字段重初始化对照）；33 例探针与 Rust 一致；**无新残留 FN**。
+- **残留 ack→R27+**：`return t.0`/`return w` 返回引用 GAP；`VecExtend`/`VecGet`/`HashMapGet` 等未跟踪；复杂/循环重初始化；闭包 env 字段；R21 ① 元素/解引用保持正确拒；R25/R26 未 clean；verify R25/R26 待；P35f 报告随后写。
+- **处置**：**IR-83 保持 OPEN、不新开 IR、不关闭**；R27+ 覆盖上述残留；v56 不变；不预判 v57。

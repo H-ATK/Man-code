@@ -1,6 +1,6 @@
 {
   "stage": "**工作中（D299；goal active/armed；B9 R1–R40）**；**B9 26/40（R1–R26 收口；R21–R24 clean；R25 `c91b5f27`/回填 `5325e630`；R26 收口 `58bb550b`/回填 `0dbc5d5b`；门 796.1s/1888；CI `52045956329` 4/4；borrow 156；P35e/verify R25、P35f/verify R26 待；R27–R40 待）**；**IR-83 [P0] OPEN（v56：83/OPEN 8；P0 4：IR-01/02/03/83；P2 4；closed 67；P0 45/41）**；**Gate-L NOT_PASSED；Gate-E 被 L 阻塞；Gate-S 被 E 阻塞；1.0 未完成**；**Gitee 私有镜像 `CopperCoin/man-lang`（HEAD `33ee2db7`；仅 main；无 tag/Release；origin GitHub 不变；PAT 已撤销）；`dsh-usage` 公开镜像（main `ebb28a0`+6 tags+6 releases/11 assets；HTTPS 200）**；**状态文件已瘦身（D293）；新节奏见 process**；无发布/P0 不 waiver/L2。",
-  "updated_at": "2026-12-27T10:56:17+08:00",
+  "updated_at": "2026-12-27T11:05:00+08:00",
   "tests": 1888,
   "commit": "0dbc5d5b",
   "release_status": "NO_RELEASED_VERSION；Gate-L NOT_PASSED；1.0 未完成；发布仅用户决定",
@@ -49,8 +49,8 @@
       "closed": 41,
       "open": 4
     },
-    "ir83": "OPEN [P0]：含 &mut 嵌套聚合复制/移动别名族；R21–R24 保守收口；R25 修 R21 4 FP+a/b/c+裸局部容器 API；R26 修 P35e A–E 容器字段/元素来源 + R21 ① 实参/聚合字段部分移动；仍 FP/GAP：return-ref 生命周期、未覆盖 Rvalue/VecExtend→R27+；不新开 IR、不关闭",
-    "note": "v56（D292/D293/D294/D296/D299）：83 findings；CLOSED 66/CWL 1/FIXED 4/PARTIAL 4/OPEN 8；P0 4；closed 67；P0 45/41；B9 26/40（R26 收口；待 clean）；不预判 v57"
+    "ir83": "OPEN [P0]：R26 收口 P35e A–E 容器 API 字段/元素来源 + R21 ① 实参/聚合字段部分移动；P35f 通过、无新残留 FN；残留 ack→R27+：return-ref GAP、VecExtend/VecGet/HashMapGet 未跟踪、复杂/循环重初始化、闭包 env 字段；R25/R26 未 clean；verify R25/R26 待；不新开 IR、不关闭",
+    "note": "v56（D300）：83 findings；CLOSED 66/CWL 1/FIXED 4/PARTIAL 4/OPEN 8；P0 4；closed 67；P0 45/41；B9 26/40；R25/R26 未 clean；R27 待；不预判 v57"
   },
   "c4": {
     "status": "frozen / DEFERRED / not acceptable / not rebuilt",
@@ -71,11 +71,11 @@
     "status": "frozen"
   },
   "tasks": {
-    "mainline": "B9 R1–R40；R25 已收口 c91b5f27（门 820.3s/1887；CI 52043234024 success；回填 5325e630）；R26 收口 58bb550b（P35e A–E + R21 ①；门 796.1s/1888；CI 52045956329 success；回填 0dbc5d5b）；R27 WIP；R28–R40 待；P35e/verify R25、P35f/verify R26 待；新加速规则见 D293",
-    "p35_independent": "task-106; P35=R21–R30；R21–R24 已核；R25–R26 批次；同族 IR-83 可直记；不自行关 IR",
-    "p35_verify": "task-107; R24 已核；R25 待；P35 批次每 2 轮",
+    "mainline": "B9 R1–R40；R26 收口 26/40（未 clean）；R27 待；P35e A–E+R21 ① 收口；verify R25/R26 待；新加速规则见 D293",
+    "p35_independent": "task-106; P35=R21–R30；R21–R24 clean；R25/R26 复核（P35e 91a797bd；P35f 报告待）；R27–R28 批次；同族 IR-83 可直记；不自行关 IR",
+    "p35_verify": "task-107; R21–R24 已核；R25/R26 待；P35 批次",
     "docs_task105": "completed（4338af84；R20/P34 批次；D288）",
-    "docs_task108": "pending；P35 docs：R21–R25/P35a–P35e/verify R21–R25/IR-83 残留；减小批次、只改必要文件；等 R25 clean/verify R25",
+    "docs_task108": "pending；范围更新：R21–R26/P35a–P35f/verify R21–R26/IR-83 残留→R27+；减小批次、只改必要文件；等 verify R25/R26/R25/R26 clean 后按实际",
     "repair": "standby；GAP-35 OPEN/task-62 待窗口",
     "completed": [
       "task-99",
@@ -98,7 +98,7 @@
     "rounds_committed": 26,
     "rounds_total": 40,
     "current_round": 27,
-    "state": "B9 26/40（R1–R26 收口；R21–R24 clean；R25 c91b5f27/回填 5325e630；R26 收口 58bb550b/回填 0dbc5d5b；门 796.1s/1888；CI 52045956329 4/4；borrow 156；P35e/verify R25、P35f/verify R26 待；R27 WIP）；IR-83 OPEN v56；P35=R21–R30；R27–R40 待",
+    "state": "B9 26/40（R1–R26 收口；R21–R24 clean；R25 c91b5f27/5325e630、R26 58bb550b/0dbc5d5b 未 clean；门 796.1s/1888；CI 52045956329 4/4；borrow 156；P35e A–E + R21 ① 收口；P35f 无新残留 FN；verify R25/R26 待；P35f 报告待；R27 待）；IR-83 OPEN v56；P35=R21–R30；R27–R40 待",
     "p33": "10/10 archived",
     "p34": "10/10 closed；终稿 c2c632e2；verify R11–R20 10/10（354 checks）",
     "r24": "clean；7948b14d/回填 425bf856；门 871.4s/1886；CI 52039860571 4/4；borrow 154；P35d 7e682e8f；verify 3135f624 58/58；C+CFG 收口；verify 报告：容器 API FN/字段路径 FP/return→R25+",
@@ -106,7 +106,7 @@
       "commit": "c91b5f27",
       "backfill": "5325e630",
       "agents_fix": "2f3bc8f6",
-      "status": "closed 25/40; not clean (P35e report/verify R25 pending)",
+      "status": "closed 25/40; not clean (verify R25 pending; P35e report 91a797bd)",
       "gate": "820.3s/1887 PASS",
       "ci": "52043234024 success 4/4",
       "borrow": 155,
@@ -124,24 +124,24 @@
         "R24"
       ],
       "pending": [
-        "R25 clean (verify R25/P35e)",
-        "R26 clean (P35f/verify R26)"
+        "R25",
+        "R26"
       ],
-      "reviews": "P35a–P35d in origin; P35e pending; P35f pending",
-      "verify": "R21 8532d40b; R22 9b5dc63a; R23 18a2c67c; R24 3135f624; R25 pending; R26 pending"
+      "reviews": "P35a–P35e in origin; P35f report pending",
+      "verify": "R21 8532d40b; R22 9b5dc63a; R23 18a2c67c; R24 3135f624; R25/R26 pending"
     },
     "r26": {
       "commit": "58bb550b",
-      "report": "docs/l9.5/b9-r26-arg-aggregate-field-partial-2026-12-27.md",
-      "status": "closed (self-test+gate+CI+backfill); not clean; P35f/verify R26 pending",
-      "focus": "P35e A–E container field/element/deref sources + R21-1 arg/aggregate field partial moves",
-      "test": "aggregate_move_arg_and_aggregate_field_partial_r26 (9 allow + 12 reject)",
+      "backfill": "0dbc5d5b",
+      "agents_fix": "33d57227",
+      "status": "closed 26/40; not clean (P35f report/verify R26 pending)",
+      "gate": "796.1s/1888 PASS",
+      "ci": "52045956329 success 4/4",
       "borrow": 156,
       "tests": 1888,
-      "gate": "attempt1 10:42:34-10:55:54 796.1s/1888/0/6/146+QEMU 8/8; TOTAL 34/0; PASSED; evidence OK; contract-all warn=2 (0 fail); orphan 0; open HEAD 58bb550b; no commits during gate",
-      "ci": "58bb550b run 52045956329 success (4/4; attempt1; ci only)",
-      "residual": "return t.0/return w = v1-no-lifetime GAP; uncovered Rvalue variants/VecExtend/VecGet; complex reinit; closure env; IR-83 OPEN",
-      "backfill": "0dbc5d5b"
+      "fixed": "P35e A-E container API field/element sources + R21-1 arg/aggregate field partial moves; no new residual FN",
+      "p35f": "passed; 33 probes vs Rust consistent; no new FN; residual ack -> R27+",
+      "r27": "pending"
     }
   },
   "goal": {
@@ -240,5 +240,6 @@
   },
   "d297": "dsh-usage Gitee public mirror DONE: https://gitee.com/CopperCoin/dsh-usage; public; main ebb28a0 + 6 tags; verified 200/private=false; origin GitHub unchanged; SHA-1 direct; no force; PAT revoked",
   "d298": "dsh-usage Gitee Releases mirrored: 6 releases/11 assets (+12 auto source archives); all 11 assets verified SHA-256+size; releases page 200; temp PAT used only for API, revoke pending; origin/README unchanged",
-  "d299": "dsh-usage temp PAT revoked/deleted by user; Gitee releases remain public (6 releases/11 assets; page 200); SSH main ebb28a0; no token stored"
+  "d299": "dsh-usage temp PAT revoked/deleted by user; Gitee releases remain public (6 releases/11 assets; page 200); SSH main ebb28a0; no token stored",
+  "d300": "B9-R26 收口 26/40（58bb550b/0dbc5d5b；门 796.1s/1888；CI 52045956329 4/4；borrow 156；P35e A–E+R21 ① 收口；P35f 无新残留 FN）；R25/R26 未 clean；verify R25/R26 待；R27 待；IR-83 OPEN；v56；不预判 v57"
 }

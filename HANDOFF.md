@@ -14,7 +14,7 @@
 - **mainline**：R26 已收口（`58bb550b`/回填 `0dbc5d5b`）→ **R27 WIP**；新加速规则：门前定向预检（`real_bench`/`sort_heap`、`borrow_soundness`、l-borrow/l-mir/l-hir、clippy）+ 定向通过后先 push 使 CI 与全量门并行；两者都成功才算 clean；每轮全量门/CI/回填/L2 不变；同族 IR-83 残留/FP 直接入 IR-83/台账并带下一轮（不关 IR）；新 P0 族/新 IR 报 Lead。
 - **independent task-106（P35）**：R21–R24 已核；**R25–R26 批次**；P0/新 FP 即时报；同族 IR-83 可直记；不碰 WIP/锁/门；不自行关 IR。
 - **verify task-107（P35）**：R24 已核；**R25 待**；批次每 2 轮；独立探针/Rust/回归/borrow/R-12；不代签。
-- **docs task-108（P35 docs）**：R21–R25 收口/P35a–P35e/verify R21–R25/IR-83 残留；**只改必要文件（减小批次）**；等 R25 收口/verify R25 后按实际；教程 v0.3.2/HTML 冻结；只 add 自己文件。
+- **docs task-108（P35 docs）**：范围更新 R21–R26/P35a–P35f/verify R21–R26/IR-83 残留→R27+；**只改必要文件（减小批次）**；等 verify R25/R26 与 clean 后按实际；教程 v0.3.2/HTML 冻结；只 add 自己文件。
 - **repair**：待命；GAP-35 OPEN；task-62 待窗口。
 - task-105 完成（`4338af84`）；task-99/100 完成；P35 task-106/107；docs task-108 pending。
 
