@@ -2480,3 +2480,35 @@ fn b13_r22_struct_field_mutation_opt_levels() {
         cases.len()
     );
 }
+
+// ---------------------------------------------------------------- B13-R27（GAP-25/GL-11j 批 31）：闭包捕获/参数/循环调用 + for 遍历 Vec<struct> 4 O 级
+/// B13-R27（P101/B13 第二十七轮；**GAP-25/GL-11j 编译器正确性——错编译检测体系化（批 31；闭包/for-struct 4 O 级）**）：
+/// 6 形状×4 O 级、stderr 空（归档 b13r22）：U1 闭包捕获 String→**5**；U2 闭包 String 参数→**4**；U3 `while i<3 { acc += f(i) }`（f=x*2）→**6**；
+/// U4 闭包捕获 `P(3,4)`；`p.a+p.b*10`→**43**；U5 `for p in v`（`Vec<P>` 两元素）；`acc += p.a+p.b`→**10**；U6 闭包两参数 `a*10+b`→**25**。
+///
+/// 不写成已验证/通用安全；不新开 IR/P0 族；IR-83 保持 OPEN；B13 非 B12/B11/B10/B9；不预判 v57。
+#[test]
+fn b13_r23_closures_for_struct_opt_levels() {
+    let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../../docs/l9.5/p36-rust-diff-probes");
+    let cases: &[(&str, i32)] = &[
+        ("b13r22/U1_closure_capture_string.man", 5),
+        ("b13r22/U2_closure_string_param.man", 4),
+        ("b13r22/U3_closure_called_in_loop.man", 6),
+        ("b13r22/U4_closure_capture_struct_field.man", 43),
+        ("b13r22/U5_for_vec_struct_fields.man", 10),
+        ("b13r22/U6_closure_two_args.man", 25),
+    ];
+    for (rel, want) in cases {
+        let path = root.join(rel);
+        assert!(path.is_file(), "归档探针缺失：{}", path.display());
+        for opt in ["-O0", "-O2", "-O3", "-Os"] {
+            assert_eq!(
+                run_exit(&path, opt),
+                Some(*want),
+                "{rel} {opt}：闭包/for-struct 运行值应恒为 {want}"
+            );
+        }
+    }
+    println!("B13_BATCH31_CLOSURES cases={} opt_levels=4", cases.len());
+}
