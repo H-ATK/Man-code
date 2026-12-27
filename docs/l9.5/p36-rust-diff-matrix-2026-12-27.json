@@ -32,7 +32,7 @@
       "E5/E6 返回含引用聚合/引用（GAP-03；v1 无生命周期；非 FN）"
     ],
     "ir83": "OPEN（不关闭；不新开）",
-    "note": "v56（D346）；B10-R24 GAP-25 批 9（A17 mut-call 允许 2×4 O 级 + D1–D5 拒绝侧；新发现 never-call store void 报 Lead；miscompile 17/17；总测试 1921）；CI R22/R23 in_progress；IR-83 OPEN；B9 clean 36/40；不预判 v57",
+    "note": "v56（D346）；B10-R25 never-call store void FIXED（R65；Lead D382 P1 codegen；矩阵 120 行；FIXED 18）；CI R22–R24 4/4；IR-83 OPEN；B9 clean 36/40；不预判 v57",
     "fn_diff": [
       "C23 循环内字段重借用（Man allow / rustc E0499；rustc-conservative；运行时安全；待 Lead 决定）"
     ],
@@ -231,6 +231,12 @@
       "**⚠ 新发现（报 Lead 判；不新开 IR/P0 族；不写成安全）**：`b10r24/A17mut_div_store_void`——闭包体调用 `!` 返回函数（`fn wr_sa(..) ! { ..; loop{} }`）→ `--check` 允，但 `--run` clang 失败 `store void`（codegen bug；编译失败；非静默错编译；Rust 允）；记录报告/P-316/summary，**待 Lead 判是否 P0/排修**",
       "测试：`miscompile_probes` 16→**17/17**；`b10_a17mut_unit_probes_batch9_across_opt_levels`；batch7 拒绝侧 36（+D1–D5）+ 允许侧 15；总测试 1920→1921；borrow 179 不变；R-12 11/11（06FA7FE956B3A8E9）；clippy 0；evidence OK（129/1925/6/1919/1921）",
       "CI：R22 a011e36f in_progress；R23 55863092 in_progress；R1–R19/R21 4/4；**B10 24/40；非 B9；B9 clean 36/40；IR-83 OPEN；D363/D365 单次推送**"
+    ],
+    "r65": [
+      "**B10-R25（R65；GAP-25/GL-11j P1 codegen 修复；Lead D382；task-140）**：闭包体 never 返回调用 → `store void`（R24 新发现）**修复**：`l-codegen-llvm/src/emit.rs` Assign 无值跳过 `Unit` → `Unit | Never`（Never 与 Unit 同处理：只发 rvalue、不 store）",
+      "验证：`b10r24/A17mut_div_store_void.man` `--check` 允；`--emit-ir` -O0/-O2/-O3/-Os 全部成功、IR 无 `store void`、含 `unreachable`（**不运行**：`wr_sa` 不返回会 hang）；新 `b10_r25_never_call_in_closure_compiles`",
+      "回归：`miscompile_probes` 17→**18/18**；`l-codegen-llvm` 16/16；closure/drop/field/init/real_bench/enum_drop/checks 无失败；borrow 179 不变；R-12 11/11（sha `01996AC0CE60B0B2`）；示例 19 正确；clippy 0；总测试 1921→1922；evidence OK（129/1926/6/1920/1922）",
+      "矩阵 **120 行**：A59=FIXED B10-R25；FIXED 18；CLOSED 91；FP 2；CI：R22/R23/R24 全部 4/4 success；**B10 25/40；非 B9；B9 clean 36/40；IR-83 OPEN；D363/D365 单次推送**"
     ]
   },
   "rows": [
@@ -1414,6 +1420,15 @@
       "rust": "E0506/E0505 或允",
       "status": "CLOSED B10-R15（R55）",
       "evidence": "B10-R15 test；probes b10r15 C2/C3/B1–B6；B10-R22 更新 B2/B6→允"
+    },
+    {
+      "id": "A59",
+      "category": "闭包体/never 返回 codegen",
+      "pattern": "**R65/B10-R25（GAP-25/GL-11j P1 codegen；Lead D382；非新 P0/IR）**：闭包体内调用 `!` 返回函数（`fn wr_sa(x:&mut SA) ! { x.w.inner.r.a=9; loop{} }`；`let mut f=||{wr_sa(&mut sa); 1}`）→ R24：`--check` 允但 `--run`/codegen clang 失败 `store void`；R25 修后 `--emit-ir` 成功（无 `store void`、含 `unreachable`）",
+      "man_r32": "R24 前：--check 允 / --run clang 失败（store void）；**R65/B10-R25 修复：emit-ir 成功、无 store void**（4 O 级）",
+      "rust": "Rust 允（`!` 调用作语句）",
+      "status": "FIXED B10-R25（R65；GAP-25/GL-11j P1 codegen；Lead D382；非 P0/IR）",
+      "evidence": "B10-R25 test `b10_r25_never_call_in_closure_compiles`（--emit-ir 4 O 级：成功/无 store void/含 unreachable）；probes b10r24/A17mut_div_store_void.man"
     }
   ]
 }

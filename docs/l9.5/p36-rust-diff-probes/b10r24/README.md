@@ -22,3 +22,7 @@
 - `b10_probe_archive_reject_side_batch7` 增补 D1–D5（b10r16：A17 经 `&mut` 函数改捕获值 + 写 p5/借 &mut p5/写 sa.w/读 p5/移 sa.w → 拒绝）。
 - `b10_a17mut_unit_probes_batch9_across_opt_levels`：上表 2 例 × 4 O 级运行值 + D1–D5 拒绝侧（exit 1 + E-BORROW-CONFLICT）。
 - 复跑：`Get-ChildItem docs\l9.5\p36-rust-diff-probes\b10r24\*.man | % { & target\debug\lanc.exe --check $_.FullName }`
+
+## 4. B10-R25 修复更新（Lead D382：GAP-25/GL-11j P1 codegen；task-140）
+- 修：`l-codegen-llvm/src/emit.rs` Assign 无值跳过条件 `Unit` → `Unit | Never`（Never 与 Unit 同样只发 rvalue、不 store）。
+- 验证：`A17mut_div_store_void.man` 在 -O0/-O2/-O3/-Os 下 `--emit-ir` 成功、IR 无 `store void`、含 `unreachable`；**不运行**（`wr_sa` 不返回，运行会 hang）。回归：`miscompile_probes::b10_r25_never_call_in_closure_compiles`。

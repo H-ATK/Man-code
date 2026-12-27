@@ -159,6 +159,15 @@
 - **回归**：`crates/lanc/tests/const_array_len.rs`（17 负例）、`crates/lanc/tests/const_len_expr.rs`（表达式正例 + 22 负例）、`l-types` 单测、`const_eval_ops.rs`/`const_eval_float_cast.rs`（共享语义）、`grammar_contract`（G-S-27..30）。
 - **证据**：`docs/l9.5/gl-11a-const-array-len-2026-12-19.md`、`docs/l9.5/gl-11a-const-len-expr-2026-12-19.md`、21 §253/§254。
 
+## P-317（B10-R25，GAP-25/GL-11j P1 codegen 修复（Lead D382；task-140；非 P0/IR）：闭包体 never 返回调用不再 `store void`；A59=FIXED；D363/D365 单次推送）
+- **R24 新发现 → R25 修复**：`fn wr_sa(x:&mut SA) ! { x.w.inner.r.a=9; loop{} }`；`let mut f=||{wr_sa(&mut sa); 1}` → `--check` 允，但 codegen 对 never 调用结果生成 `store void` → clang 报 `void type only allowed for function results`（编译失败；非静默错编译；Rust 允）。
+- **修（`crates/l-codegen-llvm/src/emit.rs`）**：Assign 无值跳过条件 `TyData::Unit` → **`TyData::Unit | TyData::Never`**（`llvm_ty(Never)="void"`；Never 与 Unit 同样只发 rvalue，不 store）。
+- **验证**：归档 `b10r24/A17mut_div_store_void.man`：`--check` exit 0；`--emit-ir` -O0/-O2/-O3/-Os 全部成功、IR 无 `store void`、含 `unreachable`；**不运行**（`wr_sa` 不返回→hang）；新 `miscompile_probes::b10_r25_never_call_in_closure_compiles`；`miscompile_probes` 17→**18/18**；`l-codegen-llvm` 16/16；closure_owned_capture/drop_frontend/field_moves/init_flow/real_bench/enum_drop/checks 无失败；borrow 179 不变；R-12 11/11（sha `01996AC0CE60B0B2`）；示例 19 正确；clippy 0；总测试 1921→**1922**；evidence OK（129/1926/6/1920/1922）。
+- **矩阵**：**120 行**（`CLOSED 91 / FIXED 18 / FP 2 / FP-STRUCT 1 / N/A 2 / UNVERIFIED 1 / GAP-03 2 / FN-DIFF 3`）；**A59=FIXED B10-R25（R65；GAP-25/GL-11j P1 codegen；Lead D382；非 P0/IR）**；探针 `b10r24/`。
+- **CI 回填**：R1–R19、R21 4/4；R20 docs-only [skip ci]；**R22 a011e36f、R23 55863092、R24 02610896 全部 4/4 success**；R25 待；全量门未跑（锁 busy）。
+- **状态**：**B9 40/40 收口、clean 36/40（D355）**；**B10 25/40（D380 恢复；非 B9）**；**IR-83 [P0] OPEN**；用户选 C → Gate-L 其他关键块；无发布；P0 不 waiver；L2；Gate-L 未过；1.0 未完成；不预判 v57。
+- **位置/证据**：`crates/l-codegen-llvm/src/emit.rs`、`crates/lanc/tests/miscompile_probes.rs`；`docs/l9.5/b10-r25-never-call-codegen-fix-2026-12-27.md`、`p36-rust-diff-probes/b10r24/`、B10 台账、P-317、21 §552。
+
 ## P-316（B10-R24，GAP-25/GL-11j 批 9：A17 &mut 调用允许形状 2×4 O 级 + D1–D5 拒绝侧；**新发现：闭包体 never 返回调用 → `store void`（clang 失败；报 Lead 判）**）
 - **允许形状（Rust 允；unit 返回）**：`fn wr_sa(x:&mut SA){x.w.inner.r.a=9}`；`let mut f=||{wr_sa(&mut sa);1}` → 调用后读源 **10**（1+9）、仅调用 **1**；4 O 级一致、stderr 空；新 `miscompile_probes::b10_a17mut_unit_probes_batch9_across_opt_levels`。
 - **拒绝侧**：D1–D5（b10r16：写 p5/借 &mut p5/写 sa.w/读 p5/移 sa.w）入 `b10_probe_archive_reject_side_batch7` → 拒绝侧 31→**36**、允许侧 15；`miscompile_probes` 16→**17/17**。

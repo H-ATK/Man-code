@@ -7220,7 +7220,14 @@ fn emit_stmt(ctx: &mut FnCtx, stmt: &Statement) {
         Statement::Assign { place, value } => {
             // 无返回值（Unit）的赋值：不能再 store。
             // 其中 asm 要按**语句**形式发（带操作数），不能走 rvalue 路径。
-            if matches!(ctx.types.data(ctx.place_ty(place)), TyData::Unit) {
+            // B10-R25（R65；GAP-25/GL-11j 新发现修复）：Never（`!`）同样是无值类型（llvm_ty → "void"）——
+            // 闭包体内调用 `!` 返回函数（`wr_sa(&mut sa); ...`）的临时赋值此前按普通值 emit `store void`，
+            // 导致 clang 报 `void type only allowed for function results`、产物构建失败。Never 与 Unit 同处理：
+            // 只发 rvalue（调用/副作用），不 store。
+            if matches!(
+                ctx.types.data(ctx.place_ty(place)),
+                TyData::Unit | TyData::Never
+            ) {
                 if let Rvalue::Asm {
                     template,
                     args,

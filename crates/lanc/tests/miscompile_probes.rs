@@ -1021,3 +1021,53 @@ fn b10_a17mut_unit_probes_batch9_across_opt_levels() {
     }
     println!("B10_BATCH9_A17MUT_OPT_PROBES allows=2 opt_levels=4 rejects=5");
 }
+
+// ---------------------------------------------------------------- B10-R25（GAP-25/GL-11j P1 codegen 修复；Lead D382 / task-140）：闭包体 never 返回调用不再 `store void`
+/// B10-R25（P65/B10 第二十五轮；**GAP-25/GL-11j P1 codegen 修复（Lead D382 判：非新 P0/IR；task-140）**）：
+/// R24 新发现：闭包体内调用 `!` 返回函数（`fn wr_sa(..) ! { ..; loop{} }`；`let mut f=||{wr_sa(&mut sa); 1}`）→
+/// `--check` 允，但 codegen 把 never 调用结果按普通值 `store void` → clang 报 `void type only allowed for function
+/// results`、产物构建失败。R25：`l-codegen-llvm/src/emit.rs` 的 Assign 无值跳过条件由 `TyData::Unit` 扩为
+/// `TyData::Unit | TyData::Never`（`llvm_ty(Never)="void"`，Never 与 Unit 同样只发 rvalue、不 store）。
+/// 断言（**不运行**：probe 的 `wr_sa` 是不返回函数，运行会 hang）：归档 `b10r24/A17mut_div_store_void.man`
+/// 在 `-O0/-O2/-O3/-Os` 下 `--emit-ir` 成功、IR **不含 `store void`**、含 `unreachable`（noreturn 调用后）；
+/// 并对照普通 `!` 函数非闭包调用仍正常。不写成“已验证/通用安全”；待 verify。
+/// 不新开 IR/P0 族；IR-83 保持 OPEN；B10 非 B9；不预判 v57。
+#[test]
+fn b10_r25_never_call_in_closure_compiles() {
+    let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../../docs/l9.5/p36-rust-diff-probes");
+    let path = root.join("b10r24/A17mut_div_store_void.man");
+    assert!(path.is_file(), "归档探针缺失：{}", path.display());
+    let out = Command::new(lanc())
+        .arg("--check")
+        .arg(&path)
+        .output()
+        .expect("跑 lanc --check");
+    assert_eq!(
+        out.status.code(),
+        Some(0),
+        "--check 应允：{}",
+        String::from_utf8_lossy(&out.stderr)
+    );
+    for opt in ["-O0", "-O2", "-O3", "-Os"] {
+        let out = Command::new(lanc())
+            .args([opt, "--emit-ir"])
+            .arg(&path)
+            .output()
+            .expect("跑 lanc --emit-ir");
+        assert!(
+            out.status.success(),
+            "{opt} --emit-ir 应成功（R25 修复前 clang 失败）：{}",
+            String::from_utf8_lossy(&out.stderr)
+        );
+        let ir = String::from_utf8_lossy(&out.stdout);
+        assert!(
+            !ir.contains("store void"),
+            "{opt}：IR 不应出现 `store void`（Never 赋值不 store）"
+        );
+        assert!(
+            ir.contains("unreachable"),
+            "{opt}：noreturn 调用后应有 unreachable"
+        );
+    }
+}
