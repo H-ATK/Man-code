@@ -1,0 +1,13 @@
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+struct T {
+    a: i64,
+    b: (i64, i64)
+}
+fn main() i64 {
+    let t: (i64, i64) = (4i64, 5i64)
+    let s: T = T(2i64, t)
+    return s.b.0 + s.b.1 * 10i64 + s.a * 100i64
+}

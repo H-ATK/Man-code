@@ -159,6 +159,15 @@
 - **回归**：`crates/lanc/tests/const_array_len.rs`（17 负例）、`crates/lanc/tests/const_len_expr.rs`（表达式正例 + 22 负例）、`l-types` 单测、`const_eval_ops.rs`/`const_eval_float_cast.rs`（共享语义）、`grammar_contract`（G-S-27..30）。
 - **证据**：`docs/l9.5/gl-11a-const-array-len-2026-12-19.md`、`docs/l9.5/gl-11a-const-len-expr-2026-12-19.md`、21 §253/§254。
 
+## P-345（B13-R19，GAP-25/GL-11j 批 24：for/数组/闭包/嵌套循环 6 形状×4 O 级；miscompile 40/40；矩阵 129 行不变；记录：for-range 变量 i32、exit code 低 8 位）
+- **新测试** `miscompile_probes::b13_r16_for_array_closure_opt_levels`（归档 b13r15）：J1 `for i in 0..5 { acc = acc + i as i64 }`→**10**；J2 `for x in v`（Vec<i64>）→**12**；J3 `let mut a:[i64;3]=[1,2,3]; a[1]=20`；`a[0]+a[1]*10+a[2]`→**204**；J4 闭包捕获 i64（k=10）`f(3)+f(7)`→**30**；J5 嵌套 while continue/break 计数→**3**；J6 `struct T { a: i64, b: (i64,i64) }`→**254**（6×4 O 级、stderr 空）。
+- **记录（探针观察）**：`for i in 0..5` 的循环变量为 **i32**（`acc + i` → E-TYPE-MISMATCH「算术运算两侧需要 i32，却得到 i64」；需 `i as i64`）；`--run` exit code = 返回值低 8 位（501→245；探针值保持 <256）。
+- **计数**：`miscompile_probes` 39→**40/40**；clippy 0；tests 1946→**1947**；evidence OK（129/1951/6/1945/1947）；R-12 11/11（sha `AADCC60594F1B8FA` 沿用）。
+- **矩阵**：129 行不变（`summary.r94`）；探针 `b13r15/`。
+- **CI 回填**：B13-R10 `a1219a36` 4/4；B13-R12 `f40470cb` 4/4；B13-R13 `7c38edae` 4/4；B13-R9 att2 success（att1 failure=P-18 偶发；att1 保留）；B13-R14 `baaca54b`、B13-R15 `884cf2f1`、B13-R16 `9eedeb26`、B13-R17 `168f1dce`、B13-R18 `174e8985` in_progress；B13-R8 4/4；B13-R6 4/4；c7bdeca7 4/4；R28/B11-R1..R6/B12-R1/B13-R1/R2/R4/R5 4/4；B13-R3/R7 docs skip；B13-R19 待；`241cd7dd` failure 如实；全量门未跑（锁 busy）。
+- **状态**：**B12 停 1/40、B11 停 6/40、B10 停 28/40（保留、不混入）**；**B13 19/40**；非 B9；B9 clean 36/40（D355）不变；IR-83 [P0] OPEN；GL-04a/GL-04c 🟡 未完成（不关闭）；GL-07 CLOSED（F1 限定；Gate-L 仍 NOT_PASSED）；无发布；P0 不 waiver；L2；1.0 未完成；不预判 v57。
+- **位置/证据**：`crates/lanc/tests/miscompile_probes.rs`、`docs/l9.5/p36-rust-diff-probes/b13r15/`、`docs/l9.5/b13-r19-for-array-closure-opt-levels-2026-12-27.md`、B13 台账、P-345、21 §581。
+
 ## P-344（B13-R18，GAP-25/GL-11j 批 23：print/format 插值 4 形状×4 O 级；miscompile 39/39；**B13-R9 att2 success=P-18 偶发确认；B13-R13 4/4 success**）
 - **新测试** `miscompile_probes::b13_r15_print_format_interp_opt_levels`（归档 b13r14；I1/I3 直接捕获 stdout，I2/I4 以 format 校验 + string_len 作 exit 值）：I1 `print("@{n} @{t} @{s}")`→stdout `42 true hi`；I2 `format("@{n}/@{t}/@{s}")`==`"7/false/xy"` len→**10**；I3 负数/表达式→stdout `-5 5`；I4 `format("v=@{n}!")`==`"v=12345!"` len→**8**（4×4 O 级、stderr 空）。
 - **记录（非缺口）**：`@{...}` 仅 整数/浮点/`str`/`&str`/`bool`——`@{String}` E-FORMAT-TYPE；字符串字面量类型为 `&str`——`let s: str = "hi"` E-TYPE-MISMATCH（用 `let s = "hi"`）。

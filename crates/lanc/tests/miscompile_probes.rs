@@ -2189,3 +2189,41 @@ fn b13_r15_print_format_interp_opt_levels() {
     }
     println!("B13_BATCH23_PRINT_FORMAT cases=4 opt_levels=4");
 }
+
+// ---------------------------------------------------------------- B13-R19（GAP-25/GL-11j 批 24）：for 迭代 / 数组 / 闭包捕获 / 嵌套循环 break-continue / 元组-结构体下标 4 O 级
+/// B13-R19（P94/B13 第十九轮；**GAP-25/GL-11j 编译器正确性——错编译检测体系化（批 24；for/数组/闭包/嵌套循环 4 O 级）**）：
+/// 6 形状×4 O 级、stderr 空（归档 b13r15；记录：`for i in 0..5` 循环变量为 **i32**——`acc + i` E-TYPE-MISMATCH，需 `i as i64`；
+/// `--run` exit code = 返回值低 8 位——探针值 <256）：
+/// J1 `for i in 0..5 { acc = acc + i as i64 }`→**10**；J2 `for x in v { acc = acc + x }`（Vec<i64>）→**12**；
+/// J3 `let mut a: [i64;3] = [1,2,3]; a[1]=20`；`a[0]+a[1]*10+a[2]`→**204**；J4 闭包捕获 i64（k=10）`f(3)+f(7)`→**30**；
+/// J5 嵌套循环 continue/break 计数→**3**；J6 `struct T { a: i64, b: (i64,i64) }` s.b.0+s.b.1*10+s.a*100→**254**。
+///
+/// 不写成已验证/通用安全；不新开 IR/P0 族；IR-83 保持 OPEN；B13 非 B12/B11/B10/B9；不预判 v57。
+#[test]
+fn b13_r16_for_array_closure_opt_levels() {
+    let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../../docs/l9.5/p36-rust-diff-probes");
+    let cases: &[(&str, i32)] = &[
+        ("b13r15/J1_for_range_sum.man", 10),
+        ("b13r15/J2_for_vec_sum.man", 12),
+        ("b13r15/J3_array_ops.man", 204),
+        ("b13r15/J4_closure_capture_i64.man", 30),
+        ("b13r15/J5_nested_loop_break_continue.man", 3),
+        ("b13r15/J6_tuple_struct_index.man", 254),
+    ];
+    for (rel, want) in cases {
+        let path = root.join(rel);
+        assert!(path.is_file(), "归档探针缺失：{}", path.display());
+        for opt in ["-O0", "-O2", "-O3", "-Os"] {
+            assert_eq!(
+                run_exit(&path, opt),
+                Some(*want),
+                "{rel} {opt}：for/数组/闭包/嵌套循环运行值应恒为 {want}"
+            );
+        }
+    }
+    println!(
+        "B13_BATCH24_FOR_ARRAY_CLOSURE cases={} opt_levels=4",
+        cases.len()
+    );
+}

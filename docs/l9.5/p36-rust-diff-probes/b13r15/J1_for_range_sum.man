@@ -1,0 +1,11 @@
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+fn main() i64 {
+    let mut acc: i64 = 0i64
+    for i in 0..5 {
+        acc = acc + i as i64
+    }
+    return acc
+}

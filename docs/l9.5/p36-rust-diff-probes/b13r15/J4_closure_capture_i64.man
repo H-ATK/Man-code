@@ -1,0 +1,11 @@
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+fn main() i64 {
+    let k: i64 = 10i64
+    let f = |x: i64| -> i64 { return x + k }
+    let a: i64 = f(3i64)
+    let b: i64 = f(7i64)
+    return a + b
+}
