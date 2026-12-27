@@ -78,3 +78,7 @@
 - 矩阵 2D `bcd84427`：R35 A29 修复零回归；**FN-2（FnOnce 闭包真实运行时别名）确认；IR-83 同族；FN=2 族（FN-1 已修 R34；FN-2 open）**；C23/C23b/H7/H8 Rust 保守差异接受。
 - **R36 波末全量门在 R35 树运行（不含 FN-2 修）→ P36b 不 clean**；R36 未收口/未 clean；R35 未 clean。
 - **FN-2 必修移至 P36c 首轮 R37**；修好+CI 4/4 前 B9/P36b/P36c 不 clean；P36c=R37–R40；P36a 仍阻塞于 R32 CI 账单；不跳 CI/不 waiver/不伪造。
+
+## 11. D335 P36b 复核 / R36 收口 / R37 FN-2 WIP
+- P36b 复核 `dd83f02f`：技术核通过；**P36b 不 clean**（CI 账单 + FN-2 OPEN 必修 R37 + R35/R36 verify 待）；R36 收口 `7c731280`/回填 `2cf26403`；门 758s PASS（R35 树）；B9 36/40、31/40 clean；矩阵 99 行；FN=2 族（FN-1 修 R34；FN-2 OPEN）；FN-DIFF C23/C23b/A32 接受。
+- R37 WIP（check.rs；verify FN-2 探针已开始）；R38–R39 矩阵收尾/verify；R40 final（门/CI/P36 终稿+B9 40/40）；P36a 仍阻塞；CI 账单；不 clean 直到 FN-2 修好+CI。
