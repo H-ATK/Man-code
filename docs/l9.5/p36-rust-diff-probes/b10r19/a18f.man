@@ -1,0 +1,27 @@
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+struct Pair { a: i64, b: i64 }
+struct Wn { r: &mut Pair, s: &mut Pair }
+struct W2 { inner: Wn, r: &mut Pair, s: &mut Pair }
+struct SA { arr: [W2; 2], w: W2 }
+fn main() i64 {
+    let mut p1: Pair = Pair(1i64, 2i64)
+    let mut q1: Pair = Pair(3i64, 4i64)
+    let mut p2: Pair = Pair(5i64, 6i64)
+    let mut q2: Pair = Pair(7i64, 8i64)
+    let mut p3: Pair = Pair(11i64, 12i64)
+    let mut q3: Pair = Pair(13i64, 14i64)
+    let mut p4: Pair = Pair(15i64, 16i64)
+    let mut q4: Pair = Pair(17i64, 18i64)
+    let mut p5: Pair = Pair(21i64, 22i64)
+    let mut q5: Pair = Pair(23i64, 24i64)
+    let mut p6: Pair = Pair(25i64, 26i64)
+    let mut q6: Pair = Pair(27i64, 28i64)
+    let mut sa: SA = SA([W2(Wn(&mut p1, &mut q1), &mut p2, &mut q2), W2(Wn(&mut p3, &mut q3), &mut p4, &mut q4)], W2(Wn(&mut p5, &mut q5), &mut p6, &mut q6))
+    let f = || -> i64 { return sa.w.inner.r.a }
+    let z: i64 = f()
+    let t: i64 = p5.a
+    return z + t
+}

@@ -727,3 +727,78 @@ fn b10_early_closure_probes_batch5_across_opt_levels() {
     }
     println!("B10_BATCH5_OPT_PROBES cases={n_cases} opt_levels=4");
 }
+
+// ---------------------------------------------------------------- B10-R19（GAP-25/GL-11j 错编译检测体系化·批 6）：B10-R6–R15 其余允许形状 多 O 级运行探针
+/// B10-R19（P59/B10 第十九轮；**GAP-25/GL-11j 编译器正确性——错编译检测体系化（批 6；补充覆盖）**）：
+/// 把批 3–5 未覆盖的 B10 允许形状固化运行探针，在 `-O0/-O2/-O3/-Os` 断言运行值一致：
+/// - r1_early_return：`f=||{let w: W2 = sa.w; w.inner.r.a}`；`if c { return f() } return f()` → 21（B10-R1 C2）；
+/// - r1_both_return：helper `g7` 内 `if c { return f() } else { return f() }` → 21（B10-R1 C7）；
+/// - r3_array_elem：`let g: &mut Pair = sa.arr[0].r; g.a=7; g.a` → 7（B10-R3 A6 数组元素隐式重借）；
+/// - r2_chain_arr：`f=|| sa.arr[0].inner.r.a; g=|| f(); h=|| g()+g(); h()` → 2（B10-R2 A47 链 + 数组元素）；
+/// - a15_fmut_env：`let mut f=||{sa.arr[0].inner.r.a=9; return sa.arr[0].inner.r.a}; f() + sa.arr[0].inner.r.a` → 18（B10-R9/A15）；
+/// - a14_n1_move_w：只读嵌套 `g` + 移 `sa.w` + 读 `w.inner.r.a` → 2+21=23（B10-R8/A14 N1）；
+/// - a18j：FnMut 写 `sa.w` 后调用后写根 `p5.a` → 9+7=16（B10-R12/A18j）；
+/// - a18f：只读闭包调用后读根 `p5.a` → 21+21=42（B10-R12/A18f）。
+///
+/// 目的：B10 各轮 FP/FN-DIFF 收窄的允许形状在全部优化级不引入错值（退出码归一）。
+/// 不新开 IR/P0 族；IR-83 保持 OPEN；B10 非 B9；不预判 v57。
+#[test]
+fn b10_late_closure_probes_batch6_across_opt_levels() {
+    let head = "#[panic_handler]\nfn on_panic() ! {\n    loop { }\n}\nstruct Pair290 {\n    a: i64,\n    b: i64\n}\nstruct Wn290 {\n    r: &mut Pair290,\n    s: &mut Pair290\n}\nstruct W2290 {\n    inner: Wn290,\n    r: &mut Pair290,\n    s: &mut Pair290\n}\nstruct SA290 {\n    arr: [W2290; 2],\n    w: W2290\n}\n";
+    let pre = "    let mut p1: Pair290 = Pair290(1i64, 2i64)\n    let mut q1: Pair290 = Pair290(3i64, 4i64)\n    let mut p2: Pair290 = Pair290(5i64, 6i64)\n    let mut q2: Pair290 = Pair290(7i64, 8i64)\n    let mut p3: Pair290 = Pair290(11i64, 12i64)\n    let mut q3: Pair290 = Pair290(13i64, 14i64)\n    let mut p4: Pair290 = Pair290(15i64, 16i64)\n    let mut q4: Pair290 = Pair290(17i64, 18i64)\n    let mut p5: Pair290 = Pair290(21i64, 22i64)\n    let mut q5: Pair290 = Pair290(23i64, 24i64)\n    let mut p6: Pair290 = Pair290(25i64, 26i64)\n    let mut q6: Pair290 = Pair290(27i64, 28i64)\n    let mut sa: SA290 = SA290([W2290(Wn290(&mut p1, &mut q1), &mut p2, &mut q2), W2290(Wn290(&mut p3, &mut q3), &mut p4, &mut q4)], W2290(Wn290(&mut p5, &mut q5), &mut p6, &mut q6))\n";
+    let mk = |body: &str| format!("{head}fn main() i64 {{\n{pre}{body}\n}}\n");
+    let cases = [
+        (
+            "b10r19_r1_early_return",
+            mk("    let c: bool = true\n    let f = || -> i64 { let w: W2290 = sa.w\n        return w.inner.r.a }\n    if c { return f() }\n    return f()"),
+            21,
+        ),
+        (
+            "b10r19_r1_both_return",
+            format!("{head}fn g7(c: bool) i64 {{\n    let f = || -> i64 {{ return 21i64 }}\n    if c {{ return f() }} else {{ return f() }}\n    return 0i64\n}}\nfn main() i64 {{\n    return g7(true)\n}}\n"),
+            21,
+        ),
+        (
+            "b10r19_r3_array_elem",
+            mk("    let g: &mut Pair290 = sa.arr[0].r\n    g.a = 7i64\n    return g.a"),
+            7,
+        ),
+        (
+            "b10r19_r2_chain_arr",
+            mk("    let f = || -> i64 { return sa.arr[0].inner.r.a }\n    let g = || -> i64 { return f() }\n    let h = || -> i64 { return g() + g() }\n    return h()"),
+            2,
+        ),
+        (
+            "b10r19_a15_fmut_env",
+            mk("    let mut f = || -> i64 { sa.arr[0].inner.r.a = 9i64\n        return sa.arr[0].inner.r.a }\n    let z: i64 = f()\n    return z + sa.arr[0].inner.r.a"),
+            18,
+        ),
+        (
+            "b10r19_a14_n1_move_w",
+            mk("    let f = || -> i64 { let g = || -> i64 { return sa.arr[0].inner.r.a }\n        return g() + 1i64 }\n    let w: W2290 = sa.w\n    let z: i64 = f()\n    return z + w.inner.r.a"),
+            23,
+        ),
+        (
+            "b10r19_a18j",
+            mk("    let mut f = || -> i64 { sa.w.inner.r.a = 9i64\n        return sa.w.inner.r.a }\n    let z: i64 = f()\n    p5.a = 7i64\n    return z + p5.a"),
+            16,
+        ),
+        (
+            "b10r19_a18f",
+            mk("    let f = || -> i64 { return sa.w.inner.r.a }\n    let z: i64 = f()\n    let t: i64 = p5.a\n    return z + t"),
+            42,
+        ),
+    ];
+    let n_cases = cases.len();
+    for (name, src, want) in cases {
+        let path = source(&format!("{name}.man"), &src);
+        for opt in ["-O0", "-O2", "-O3", "-Os"] {
+            assert_eq!(
+                run_exit(&path, opt),
+                Some(want),
+                "{name} {opt}：B10 允许形状的运行值应恒为 {want}（错编译检测）"
+            );
+        }
+    }
+    println!("B10_BATCH6_OPT_PROBES cases={n_cases} opt_levels=4");
+}

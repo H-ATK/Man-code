@@ -32,7 +32,7 @@
       "E5/E6 返回含引用聚合/引用（GAP-03；v1 无生命周期；非 FN）"
     ],
     "ir83": "OPEN（不关闭；不新开）",
-    "note": "v56（D346）；B10-R18 GAP-25 批 5（B10-R1–R4 允许形状 8×4 O 级；miscompile 13/13；总测试 1916）；IR-83 OPEN；B9 clean 36/40；D363/D365 单次推送；不预判 v57",
+    "note": "v56（D346）；B10-R19 GAP-25 批 6（B10-R6–R15 补充 8×4 O 级；miscompile 14/14；总测试 1917）；IR-83 OPEN；B9 clean 36/40；D363/D365 单次推送；不预判 v57",
     "fn_diff": [
       "C23 循环内字段重借用（Man allow / rustc E0499；rustc-conservative；运行时安全；待 Lead 决定）"
     ],
@@ -194,6 +194,12 @@
       "覆盖 B10-R1（FnOnce 路径敏感消费）、B10-R2（A47 只读嵌套两次）、B10-R3（A16/D10 隐式重借用）、B10-R4（A13 共享读）",
       "测试：`miscompile_probes` 12→**13/13**；`b10_early_closure_probes_batch5_across_opt_levels`；总测试 1915→1916；borrow 178 不变；R-12 11/11（D7332DD52F5E0894）；clippy 0；evidence OK（129/1920/6/1914/1916）",
       "**B10 18/40；非 B9；B9 clean 36/40；IR-83 OPEN；D363/D365 单次推送**"
+    ],
+    "r59": [
+      "**B10-R19（R59；GAP-25/GL-11j 错编译检测体系化·批 6；补充覆盖）**：8 个允许形状 × 4 O 级运行值（r1_early_return=21、r1_both_return=21、r3_array_elem=7、r2_chain_arr=2、a15_fmut_env=18、a14_n1_move_w=23、a18j=16、a18f=42）全部相符、stderr 空",
+      "覆盖 B10-R1 C2/C7（提前返回/两分支 return）、B10-R3 A6（数组元素隐式重借）、B10-R2 A47 链+数组、B10-R9/A15、B10-R8/A14 N1、B10-R12/A18j/A18f",
+      "测试：`miscompile_probes` 13→**14/14**；`b10_late_closure_probes_batch6_across_opt_levels`；总测试 1916→1917；borrow 178 不变；R-12 11/11（D7332DD52F5E0894）；clippy 0；evidence OK（129/1921/6/1915/1917）",
+      "边界：helper 两分支都 return 仍需尾随 return（E-MISSING-RETURN 语法；g7 加尾随 return 0）；**B10 19/40；非 B9；B9 clean 36/40；IR-83 OPEN；D363/D365 单次推送**"
     ]
   },
   "rows": [

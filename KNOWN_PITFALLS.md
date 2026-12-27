@@ -159,6 +159,16 @@
 - **回归**：`crates/lanc/tests/const_array_len.rs`（17 负例）、`crates/lanc/tests/const_len_expr.rs`（表达式正例 + 22 负例）、`l-types` 单测、`const_eval_ops.rs`/`const_eval_float_cast.rs`（共享语义）、`grammar_contract`（G-S-27..30）。
 - **证据**：`docs/l9.5/gl-11a-const-array-len-2026-12-19.md`、`docs/l9.5/gl-11a-const-len-expr-2026-12-19.md`、21 §253/§254。
 
+## P-311（B10-R19，GAP-25/GL-11j 错编译检测体系化·批 6：B10-R6–R15 其余允许形状 8×4 O 级运行值探针；D363/D365 单次推送）
+- **新探针（`crates/lanc/tests/miscompile_probes.rs`）**：`b10_late_closure_probes_batch6_across_opt_levels`——r1_early_return=21、r1_both_return=21、r3_array_elem=7、r2_chain_arr=2、a15_fmut_env=18、a14_n1_move_w=23、a18j=16、a18f=42（**8 形状 × 4 O 级全部相符、stderr 空**）；`miscompile_probes` 13→**14/14**。
+- **覆盖**：B10-R1 C2/C7（提前返回/两分支 return）、B10-R3 A6（`sa.arr[0].r` 数组元素隐式重借）、B10-R2 A47 链+数组、B10-R9/A15、B10-R8/A14 N1、B10-R12/A18j/A18f。
+- **边界**：helper 两分支都 `return` 时 Man 语法仍要求尾随 `return`（E-MISSING-RETURN；`g7` 加尾随 `return 0i64`）——语法规则、非错编译。
+- **测试/计数**：总测试 1916→**1917**；borrow 178 不变；R-12 11/11（sha `D7332DD52F5E0894`）；示例 19 正确；clippy 0；evidence OK（129/1921/6/1915/1917；B2 178/checks 406）。
+- **矩阵**：119 行不变（`CLOSED 91 / FP 3 / FP-STRUCT 1 / N/A 2 / UNVERIFIED 1 / GAP-03 2 / FN-DIFF 3 / FIXED 16`）；`summary.r59`；探针 `b10r19/`。
+- **CI 回填**：R1/R3–R14 4/4；R2 hash-fix windows audit flake（如实）；R15–R18 in_progress；R19 待。
+- **状态**：**B9 40/40 收口、clean 36/40（D355）**；**B10 19/40（非 B9）**；**IR-83 [P0] OPEN（v56 83/OPEN 8；P0 4：IR-01/02/03/83；P2 4；closed 67；P0 45/41）**；用户选 C → Gate-L 其他关键块；无发布；P0 不 waiver；L2；Gate-L 未过；1.0 未完成；不预判 v57。
+- **位置/证据**：`crates/lanc/tests/miscompile_probes.rs`；`docs/l9.5/b10-r19-gap25-batch6-late-closure-probes-2026-12-27.md`、`p36-rust-diff-probes/b10r19/`、B10 台账、P-311、21 §546。
+
 ## P-310（B10-R18，GAP-25/GL-11j 错编译检测体系化·批 5：B10-R1–R4 早期 FP 修复允许形状 8×4 O 级运行值探针；D363/D365 单次推送）
 - **新探针（`crates/lanc/tests/miscompile_probes.rs`）**：`b10_early_closure_probes_batch5_across_opt_levels`——r1_branch_once=21、r2_inner_twice=42、r2_nested_chain=42、r2_alias_twice=42、r3_reborrow_field=7、r3_reborrow_nested=30、r4_shared_read=42、r4_sibling_read=44（**8 形状 × 4 O 级全部相符、stderr 空**）；`miscompile_probes` 12→**13/13**。
 - **覆盖**：B10-R1 FnOnce 分支互斥各一次（A40 族）；B10-R2 只读嵌套两次/链/alias（A47）；B10-R3 `&mut` 字段/嵌套隐式重借用（A16/D10）；B10-R4 共享读同路径/兄弟（A13）。
