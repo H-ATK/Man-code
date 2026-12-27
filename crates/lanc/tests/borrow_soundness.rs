@@ -9142,3 +9142,70 @@ fn aggregate_vec_get_read_through_r29() {
         &mk("    let w: W2121 = vec_get(vv, 0usize)\n    return 0i64\n"),
     );
 }
+
+// ---------------------------------------------------------------- B9-R30：`vec_get` 只读链的 Index 读（`vec_get(vv,0).arr[0].inner.r.a`；R29 §4 FP）
+/// B9-R30（B9 第三十轮；基线 B9-R29 `9f29ef6b`；rustc 1.100.1 对照；**P35=B9 R21–R30**）：
+/// **`vec_get` 只读链支持 Index 字段元素读（R29 残留 FP）+ 写/绑定/传参/可变借用保持拒（IR-83 仍 OPEN，不关闭）**：
+/// - **R29 §4 FP**：`vec_get(vv, 0usize).arr[0].inner.r.a`、`print("@{vec_get(vv,0).arr[0].inner.r.a}")`
+///   （`SA2 { arr: [W2;2], w: W2, ix: [i64;2] }`）R29 拒（`vec_get_reads_only` 的 `scalar_read` 与只读链
+///   拒绝 Index 投影）；rustc 允：`vv[0].arr[0].inner.r.a` 只读；修：`scalar_read` 允许 Index；
+///   只读链 `safe` 边允许 Field|Index（`_u = copy _t.arr`、`_v = copy _u[0]` 等中间复制仍只读追踪）。
+/// - **仍拒**：绑定元素聚合/整体（`let w: W2 = vec_get(..).arr[0]`、`let w: W2 = vec_get(..)`、
+///   `let h: Wn = vec_get(..).w.inner`）、按值传参（`take_w2(vec_get(..).arr[0])`）、可变借用/方法
+///   （`vec_get(..).arr[0].inner.r.bump(1)`）、写（`vec_get(..).arr[0].. = ..` 非地点/拒）等（E0507 族）。
+///
+/// 允（rustc 允）：`vec_get(vv,0).arr[0].inner.r.a` 读/格式化读/`+1`；`vec_get(vv,0).ix[1]` 标量数组读；
+/// `vec_get(vv,0).w.inner.r.a` 字段读；R7–R29 全部。
+/// 拒（rustc 拒）：绑定元素聚合/整体/值聚合字段；按值传参；可变借用/方法；无使用绑定等（E0507 族）。
+/// 边界（→R31+）：闭包整根 env 捕获部分移动后目标/兄弟读 FP；`return t.0`/`return w`（v1 无生命周期 GAP，
+/// 非本族 FN）；Vec-of-agg 嵌套/`HashMapGet`；复杂重初始化；其余未覆盖 Rvalue 变体。
+#[test]
+fn aggregate_vec_get_index_read_through_r30() {
+    let rej = |name: &str, src: &str| {
+        let s = format!("{HEADER}\n{src}");
+        let (ok, err) = check(name, &s);
+        assert!(!ok, "[{name}] 应被拒绝：{err}\n{s}");
+    };
+    let acc = |name: &str, src: &str| {
+        let s = format!("{HEADER}\n{src}");
+        let (ok, err) = check(name, &s);
+        assert!(ok, "[{name}] 不应被拒绝：{err}\n{s}");
+    };
+    let st = "struct P122 {\n    a: i64,\n    b: i64\n}\nimpl P122 {\n    fn bump(&mut self, k: i64) i64 {\n        self.a += k\n        return self.a\n    }\n}\nstruct Wn122 {\n    r: &mut P122,\n    s: &mut P122\n}\nstruct W2122 {\n    inner: Wn122,\n    r: &mut P122,\n    s: &mut P122\n}\nstruct SA122 {\n    arr: [W2122; 2],\n    w: W2122,\n    ix: [i64; 2]\n}\nfn take_w2122(x: W2122) i64 {\n    return x.inner.r.a\n}\n";
+    let mk = |body: &str| {
+        format!("{st}fn main() i64 {{\n    let mut p1: P122 = P122(1i64, 2i64)\n    let mut q1: P122 = P122(3i64, 4i64)\n    let mut p2: P122 = P122(5i64, 6i64)\n    let mut q2: P122 = P122(7i64, 8i64)\n    let mut p3: P122 = P122(11i64, 12i64)\n    let mut q3: P122 = P122(13i64, 14i64)\n    let mut p4: P122 = P122(15i64, 16i64)\n    let mut q4: P122 = P122(17i64, 18i64)\n    let mut p5: P122 = P122(21i64, 22i64)\n    let mut q5: P122 = P122(23i64, 24i64)\n    let mut p6: P122 = P122(25i64, 26i64)\n    let mut q6: P122 = P122(27i64, 28i64)\n    let mut vv: Vec<SA122> = vec_new()\n    let s1: SA122 = SA122([W2122(Wn122(&mut p1, &mut q1), &mut p2, &mut q2), W2122(Wn122(&mut p3, &mut q3), &mut p4, &mut q4)], W2122(Wn122(&mut p5, &mut q5), &mut p6, &mut q6), [7i64, 8i64])\n    vec_push(vv, s1)\n{body}}}\n")
+    };
+    // 允：R29 §4 FP 修复——Index 只读链（数组元素聚合字段读/格式化读/标量数组读/字段读/算术）
+    acc(
+        "b9r30_arr_elem_field_read_allowed",
+        &mk("    let z: i64 = vec_get(vv, 0usize).arr[0].inner.r.a\n    return z\n"),
+    );
+    acc(
+        "b9r30_arr_elem_format_allowed",
+        &mk("    print(\"@{vec_get(vv, 0usize).arr[0].inner.r.a}\")\n    return 0i64\n"),
+    );
+    acc(
+        "b9r30_scalar_array_read_allowed",
+        &mk("    let z: i64 = vec_get(vv, 0usize).ix[1]\n    return z\n"),
+    );
+    acc(
+        "b9r30_w_field_read_allowed",
+        &mk("    let z: i64 = vec_get(vv, 0usize).w.inner.r.a\n    return z\n"),
+    );
+    acc(
+        "b9r30_arr_elem_add_allowed",
+        &mk("    let z: i64 = vec_get(vv, 0usize).arr[0].inner.r.a + 1i64\n    return z\n"),
+    );
+    // 拒：绑定元素聚合/整体/值聚合字段；按值传参；可变借用/方法
+    rej("b9r30_bind_elem_agg_rejected", &mk("    let w: W2122 = vec_get(vv, 0usize).arr[0]\n    let z: i64 = w.inner.r.a\n    return z\n"));
+    rej("b9r30_bind_whole_rejected", &mk("    let w: SA122 = vec_get(vv, 0usize)\n    let z: i64 = w.w.inner.r.a\n    return z\n"));
+    rej("b9r30_bind_field_agg_rejected", &mk("    let h: Wn122 = vec_get(vv, 0usize).w.inner\n    let z: i64 = h.r.a\n    return z\n"));
+    rej(
+        "b9r30_pass_elem_agg_rejected",
+        &mk("    let z: i64 = take_w2122(vec_get(vv, 0usize).arr[0])\n    return z\n"),
+    );
+    rej(
+        "b9r30_elem_mut_bump_rejected",
+        &mk("    let z: i64 = vec_get(vv, 0usize).arr[0].inner.r.bump(1i64)\n    return z\n"),
+    );
+}

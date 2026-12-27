@@ -6784,12 +6784,9 @@ fn check_aggregate_move_uses(f: &MirFn, types: &TypeTable, diags: &mut Vec<Diagn
     // MIR 读嵌套字段会先把中间值聚合字段复制进内部临时（`_u = copy _t.inner`）；`safe` 追踪这些只读链
     //（内部临时 ← safe 字段链且叶为值聚合），只有 safe 根上的**标量读/共享标量借用**算读。
     let vec_get_reads_only = |root: u32| -> bool {
+        // B9-R30：标量读允许 Index（`vec_get(vv,0).arr[0].inner.r.a`、`ix[1]`）；只读链仍禁止写/可变借用。
         let scalar_read = |p: &Place| -> bool {
             !p.projections.is_empty()
-                && !p
-                    .projections
-                    .iter()
-                    .any(|pr| matches!(pr, Projection::Index { .. }))
                 && place_ty_of(f, p).is_some_and(|ty| {
                     !is_agg_val(ty)
                         && !matches!(types.data(ty), l_types::TyData::Ref { mutable: true, .. })
@@ -6823,9 +6820,12 @@ fn check_aggregate_move_uses(f: &MirFn, types: &TypeTable, diags: &mut Vec<Diagn
                         if let Rvalue::Use(p) = value {
                             if safe.contains(&p.local.0)
                                 && !p.projections.is_empty()
-                                && p.projections
-                                    .iter()
-                                    .all(|pr| matches!(pr, Projection::Field { .. }))
+                                && p.projections.iter().all(|pr| {
+                                    matches!(
+                                        pr,
+                                        Projection::Field { .. } | Projection::Index { .. }
+                                    )
+                                })
                                 && chain_leaf(p)
                             {
                                 safe.insert(place.local.0);
@@ -6846,7 +6846,7 @@ fn check_aggregate_move_uses(f: &MirFn, types: &TypeTable, diags: &mut Vec<Diagn
                     && !p.projections.is_empty()
                     && p.projections
                         .iter()
-                        .all(|pr| matches!(pr, Projection::Field { .. }))
+                        .all(|pr| matches!(pr, Projection::Field { .. } | Projection::Index { .. }))
                     && chain_leaf(p)
             } else {
                 false

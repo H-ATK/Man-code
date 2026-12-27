@@ -1,8 +1,8 @@
 {
-  "stage": "**工作中（D311；goal active/armed；B9 R1–R40）**；**B9 29/40（R1–R29 收口；R21–R27 clean；R28 收口 `f0c8a803`/回填 `5ffd80d2`；R29 收口 `9f29ef6b`/回填 `7cad988a`；门 928.6s/1891；CI attempt1 windows DAP 偶发→attempt2 `52059086531` 4/4；后续 `f1c06c70` run `52060732333` 4/4；borrow 159；P35h 2A/verify R28、P35i/verify R29 待；R30–R40 待）**；**IR-83 [P0] OPEN（v56：83/OPEN 8；P0 4：IR-01/02/03/83；P2 4；closed 67；P0 45/41）**；**Gate-L NOT_PASSED；Gate-E 被 L 阻塞；Gate-S 被 E 阻塞；1.0 未完成**；**GitHub H-ATK：11 非 fork 私有（含 Man-code；D302/D303）+ 2 公开（dsh-usage、fork awesome-dsh-plugin）；Gitee：`man-lang` 私有、`dsh-usage` 公开（6 releases/11 assets）；PAT 已撤销**；**状态文件已瘦身（D293）；新节奏见 process**；无发布/P0 不 waiver/L2。",
-  "updated_at": "2026-12-27T13:45:00+08:00",
-  "tests": 1891,
-  "commit": "7cad988a",
+  "stage": "**工作中（D312；goal active/armed；B9 R1–R40）**；**B9 30/40（R1–R30 收口；R21–R27 clean；R28 收口 `f0c8a803`/回填 `5ffd80d2`；R29 收口 `9f29ef6b`/回填 `7cad988a`；R30 收口 `TBD`/回填 `TBD`；门 `TBD`；borrow 160；P35=B9 R21–R30 完成（R28–R30 待核；P35j/P35 终稿待；verify R28–R30 待）；R31–R40 待（最后 10 轮））**；**IR-83 [P0] OPEN（v56：83/OPEN 8；P0 4：IR-01/02/03/83；P2 4；closed 67；P0 45/41）**；**Gate-L NOT_PASSED；Gate-E 被 L 阻塞；Gate-S 被 E 阻塞；1.0 未完成**；**GitHub H-ATK：11 非 fork 私有（含 Man-code；D302/D303）+ 2 公开（dsh-usage、fork awesome-dsh-plugin）；Gitee：`man-lang` 私有、`dsh-usage` 公开（6 releases/11 assets）；PAT 已撤销**；**状态文件已瘦身（D293）；新节奏见 process**；无发布/P0 不 waiver/L2。",
+  "updated_at": "2026-12-27T13:39:20+08:00",
+  "tests": 1892,
+  "commit": "TBD",
   "release_status": "NO_RELEASED_VERSION；Gate-L NOT_PASSED；1.0 未完成；发布仅用户决定",
   "release_policy": {
     "decision": "D121–D125",
@@ -49,8 +49,8 @@
       "closed": 41,
       "open": 4
     },
-    "ir83": "OPEN [P0]：含 &mut 嵌套聚合复制/移动别名族；R21–R28 保守收口；R29 修 vec_get 值聚合只读链（P35g FP）；仍 FP/GAP：闭包整根 env/vec_get Index 读/return-ref 生命周期→R30+；不新开 IR、不关闭",
-    "note": "v56（D312）：83 findings；CLOSED 66/CWL 1/FIXED 4/PARTIAL 4/OPEN 8；P0 4；closed 67；P0 45/41；B9 29/40；R28/R29 未 clean；R30 WIP；不预判 v57"
+    "ir83": "OPEN [P0]：含 &mut 嵌套聚合复制/移动别名族；R21–R30 保守收口；R29 修 vec_get 值聚合只读链；R30 修只读链 Index 读；仍 FP/GAP：闭包整根 env/return-ref 生命周期/Vec-of-agg→R31+；不新开 IR、不关闭",
+    "note": "v56（D292/D293/D294/D296/D301/D304/D307/D308/D309/D311/D312）：83 findings；CLOSED 66/CWL 1/FIXED 4/PARTIAL 4/OPEN 8；P0 4；closed 67；P0 45/41；B9 30/40（R21–R27 clean；R28–R30 收口；待 clean）；不预判 v57"
   },
   "c4": {
     "status": "frozen / DEFERRED / not acceptable / not rebuilt",
@@ -71,7 +71,7 @@
     "status": "frozen"
   },
   "tasks": {
-    "mainline": "B9 R1–R40；R29 收口 29/40（未 clean，verify R29 待）；R30 WIP（未收口）；verify R28 待",
+    "mainline": "B9 R1–R40；R25–R27 clean（D301/D307）；R28 收口 f0c8a803（未 clean；P35h 2A c1318172；verify R28 待）；R29 收口 9f29ef6b（未 clean；P35i 预报告 1a26b2d8；verify R29 待）；R30 收口（vec_get 只读链 Index 读；borrow 160；测试 1892；门/CI 回填待；未 clean）；P35=B9 R21–R30 完成（P35 复核 R30/verify R30、P35j/P35 终稿待）；R31 WIP（最后 10 轮）",
     "p35_independent": "task-106; P35=R21–R30；R21–R27 clean；P35i 代码层通过；P35i 报告待；verify R28/R29 待；R30 待",
     "p35_verify": "task-107; R21–R27 已核；R28/R29 待（门/CI/回填/P35h/i 齐）；R30 P35j 待",
     "docs_task105": "completed（4338af84；R20/P34 批次；D288）",
@@ -95,11 +95,11 @@
     "state": "ARCHIVED 29/40（R30–R40 未跑）；P32 R22–R29 归档；D234"
   },
   "b9": {
-    "rounds_done": 29,
-    "rounds_committed": 29,
+    "rounds_done": 30,
+    "rounds_committed": 30,
     "rounds_total": 40,
-    "current_round": 30,
-    "state": "B9 29/40（R1–R29 收口；R21–R27 clean；R28/R29 未 clean；R29 9f29ef6b/回填 7cad988a；门 928.6s/1891；CI 52059086531 4/4；borrow 159；P35i 代码层通过；verify R28/R29 待；P35i 报告待；R30 待）",
+    "current_round": 31,
+    "state": "B9 30/40（R1–R30 收口；R21–R27 clean（D301/D307）；R28 收口 f0c8a803/回填 5ffd80d2（P35h 2A c1318172；verify R28 待）；R29 收口 9f29ef6b/回填 7cad988a（P35i 预报告 1a26b2d8；verify R29 待）；R30 收口 TBD（vec_get 只读链 Index 读；borrow 160；测试 1892；门/CI 回填待）；P35=B9 R21–R30 完成（R28–R30 待核；P35j/P35 终稿待）；R31 WIP；IR-83 OPEN v56；R31–R40 最后 10 轮",
     "p33": "10/10 archived",
     "p34": "10/10 closed；终稿 c2c632e2；verify R11–R20 10/10（354 checks）",
     "r24": "clean；7948b14d/回填 425bf856；门 871.4s/1886；CI 52039860571 4/4；borrow 154；P35d 7e682e8f；verify 3135f624 58/58；C+CFG 收口；verify 报告：容器 API FN/字段路径 FP/return→R25+",
@@ -128,11 +128,13 @@
         "R27"
       ],
       "pending": [
-        "R28",
-        "R29"
+        "R28 clean (P35h 2A c1318172/verify R28)",
+        "R29 clean (P35i 1a26b2d8/verify R29)",
+        "R30 clean (P35 复核 R30/verify R30)",
+        "P35j/P35 final"
       ],
-      "reviews": "P35a–P35i in origin; verify R28/R29 pending; P35j/P35 final after R30+verify R30",
-      "verify": "R21–R27 verified; R28/R29 pending"
+      "reviews": "P35a–P35i in origin (P35i pre-report 1a26b2d8); R30 review pending; verify R28–R30 pending; P35j/P35 final pending",
+      "verify": "R21–R27 verified; R28/R29/R30 pending"
     },
     "r26": {
       "commit": "58bb550b",
@@ -188,7 +190,18 @@
       "p35i": "report 9911e336; code-layer pass; no new FN; 37 probes vs Rust consistent; conservative FP -> R30+",
       "r30": "pending (no WIP observed at 13:34)"
     },
-    "r30": "WIP (l-borrow/check.rs modified; not closed; do not write R30 results)"
+    "r30": {
+      "commit": "TBD",
+      "report": "docs/l9.5/b9-r30-vec-get-index-read-2026-12-27.md",
+      "status": "closed (self-test+gate+CI+backfill); not clean; P35 review R30/verify R30 pending; P35j/P35 final pending",
+      "focus": "vec_get read-through Index reads (R29 §4 FP fixed); bind/pass/mut still rejected",
+      "test": "aggregate_vec_get_index_read_through_r30 (5 allow + 5 reject)",
+      "borrow": 160,
+      "tests": 1892,
+      "gate": "pending",
+      "ci": "pending",
+      "residual": "closure whole-root env capture FP; return t.0/return w = v1-no-lifetime GAP; Vec-of-agg/HashMapGet; complex reinit; IR-83 OPEN"
+    }
   },
   "goal": {
     "id": "goal-84f6ab9d-6827-4038-bbb1-7589d818721e",
