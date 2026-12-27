@@ -10,6 +10,7 @@
 |---|---|---|---|---|---|
 | B10-R1 | 2026-12-27 | **R41+ FP 收窄：FnOnce 闭包消费路径敏感计数（A40 族 FP 修复；`check_closure_consumption`）**；A40 族（if/else 各一次、提前返回守卫、if/else 各 return、分支 alias 各一次）→ 允；顺序/join/循环/同分支两次/alias 后复用 → 拒；A47 仍 FP；回归 `fn_once_path_sensitive_consumption_b10r1`（4 允+7 拒）；borrow 168→**169**；测试 1901；矩阵 110 行；探针 `b10r1/` | 定向预检绿（R-12 11/11 sha `FE522860B20647BC`；real_bench；17 套件；clippy 0）；**B10-R1 head CI run `52088269927` = **success 4/4****；**D354：R32/R36/R40 重跑 4/4 绿；D355 clean 复核：P36a/P36c clean、P36b/P36 不 clean、B9 clean 36/40；IR-83 OPEN；用户选 C → Gate-L 其他关键块** | 待回填（B10 首轮；非 B9） | 报告 `b10-r1-path-sensitive-closure-consumption-2026-12-27.md` |
 | B10-R2 | 2026-12-27 | **R42+ FP 收窄：只读内层闭包两次（A47）修复**——`closure_consumption_inherited` 全局继承上下文；`check_closure_consumption` 闭包体 seed 仅取 inherited；只读内层两次/外层两次/别名/嵌套链 → 允（Q1–Q4）；可消费内层两次/循环/alias/嵌套/别名链 → 仍拒（Q5–Q10）；回归 `readonly_nested_closure_twice_b10r2`（4 允+6 拒）；borrow 169→**170**；测试 1902；矩阵 111 行（FP 9；FIXED 10）；探针 `b10r2/`；B10 非 B9 | 定向预检绿（R-12 11/11 sha `9C0F06712078DD95`；real_bench；17 套件；clippy 0）；B10-R2 head CI runs `52090083299`/`52090107261`（排队/进行中；待回填）；B9 clean 36/40（D355） | 待回填（B10 第二轮） | 报告 `b10-r2-readonly-nested-closure-2026-12-27.md` |
+| B10-R3 | 2026-12-27 | **R43+ FP 收窄：`&mut` 字段隐式重借用（A16/D10）修复**——`check_mut_ref_copy_out` 放行具名 `&mut` ← 投影 `&mut` 来源（非内部名）；事实层合成等价 `&mut *place` Borrow；允 A1/A2/A6/A7/A3/A4/G3/G5/G6/G7/B1/B2；拒 G1/G4/A10/A5/A9/G8/G9；R7-R7 3 处 needle 更新（DB/DC/EC 仍拒；BL for-each 内部名保持拒）；新 `implicit_reborrow_and_mut_field_b10r3`（10 允+4 拒）；borrow 170→**171**；测试 1903；矩阵 112 行（FP 7；FIXED 12）；探针 `b10r3/`；**D363：本轮单次推送（code+docs+state 合 1 commit；不单独 hash-fix）** | 定向预检绿（R-12 11/11 sha `D4BBFB8853B3C1FD`；17 套件+real_bench；clippy 0）；B10-R3 head CI 见回填（单次 push） | 待回填（B10 第三轮） | 报告 `b10-r3-implicit-reborrow-2026-12-27.md`；提交哈希见 git log（本轮单 commit） |
 
 ## B10-R1（2026-12-27，B10 第一轮；R41+）— A40 族保守 FP 修复（闭包消费路径敏感计数）；CI R32/R36/R40 重跑 4/4 绿（D354；clean 待复核）
 
@@ -32,3 +33,12 @@
 - **矩阵**：111 行（`CLOSED 82 / FP 9 / FP+UNVERIFIED 1 / FP-STRUCT 1 / N/A 2 / UNVERIFIED 1 / GAP-03 2 / FN-DIFF 3 / FIXED 10`）；A47=FIXED B10-R2；A50=CLOSED B10-R2；探针 `b10r2/`。
 - **状态**：**B9 40/40 收口；clean 36/40（R1–R32、R37–R40）；P36a/P36c clean、P36b/P36 不 clean（D355）**；**B10 2/40（B10 非 B9、不混入 B9 clean）**；**IR-83 [P0] OPEN（v56 83/OPEN 8；P0 4；P2 4；closed 67；P0 45/41；留 Gate-L/GAP-03 收口阶段）**；用户选 C → Gate-L 其他关键块；无发布；P0 不 waiver；L2；Gate-L 未过；1.0 未完成；不预判 v57。
 - **文档/证据**：`b10-r2-readonly-nested-closure-2026-12-27.md`、矩阵 R42 版、`p36-rust-diff-probes/b10r2/`、P-294、21 §529、17/三环 B10-R2、HANDOFF、manifest。
+
+## B10-R3（2026-12-27，B10 第三轮；R43+）— `&mut` 字段/元素隐式重借用（A16/D10 保守 FP 修复；事实层合成等价 `&mut *place`）
+- **旧**：R7-R7 起 `let g: &mut Pair = sa.w.r`（字段/嵌套/数组元素/元组；捕获/非捕获）一律按“复制 &mut”拒（A16/D10 保守 FP）；Rust 语义为隐式重借用。
+- **修（`crates/l-borrow/src/check.rs`）**：① `check_mut_ref_copy_out` ② 具名 `&mut` 目标 ← 投影 `&mut` 来源（`!is_internal_name`）放行；② 事实层合成等价 Borrow（root=来源局部、path=投影+Deref、MUT；持有者/NLL 同显式 `&mut *place`）；内部名（`<for-*>` 等）保持原拒绝。
+- **验证**：允 A1/A2/A6/A7/A3/A4/G3/G5/G6/G7/B1/B2（Rust 允）；拒 G1（E0505）/G4（E0506）/A10（重初始化）/A5/A9（E0499 探针基数）/G8（调用实参仍保守）/G9（字段赋值）；H1/H2 显式链既有保守；R7-R7 测试 3 处 needle 随语义更新（DB 两副本仍拒=E0499 冲突；DC/EC 复制后写根仍拒=无法写入 z1；BL for-each 仍拒=内部名守卫）；r37/r38/r39/b10r1/b10r2 探针回归保持。
+- **测试/计数**：新 `implicit_reborrow_and_mut_field_b10r3`（10 允+4 拒）；`borrow_soundness` 170→**171**；总测试 **1903**；R-12 **11/11**（sha `D4BBFB8853B3C1FD`）；示例 19 正确；17 套件+real_bench；l-borrow 6/6；clippy 0；evidence OK（129/1907/6/1901/1903；B2 171/checks 406）。
+- **矩阵**：112 行（`CLOSED 83 / FP 7 / FP+UNVERIFIED 1 / FP-STRUCT 1 / N/A 2 / UNVERIFIED 1 / GAP-03 2 / FN-DIFF 3 / FIXED 12`）；A16/D10=FIXED B10-R3；A51=CLOSED B10-R3；探针 `b10r3/`。
+- **D363 成本红线**：本轮起每轮 **1 次推送**（code+docs+state 合 1 commit；不再单独 hash-fix/docs push）；提交哈希见 git log（下轮回填）。
+- **状态**：**B9 40/40 收口、clean 36/40（D355）**；**B10 3/40（非 B9）**；**IR-83 [P0] OPEN**；用户选 C → Gate-L 其他关键块；无发布；P0 不 waiver；L2；Gate-L 未过；1.0 未完成；不预判 v57。

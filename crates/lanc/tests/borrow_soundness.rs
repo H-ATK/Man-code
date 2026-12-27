@@ -2728,19 +2728,19 @@ fn mut_ref_copy_out_of_container_rejected() {
     rej(
         "b7r7_two_copies_mut_elem",
         &format!("{st}fn main() i64 {{\n    let mut z1: i64 = 3i64\n    let mut sv = SV(vec_new())\n    vec_push(sv.v, &mut z1)\n    let r: &mut i64 = sv.v[0]\n    let s: &mut i64 = sv.v[0]\n    *r = 6i64\n    *s = 7i64\n    return 0\n}}\n"),
-        "不能复制",
+        "冲突",
     );
     // DC：复制后写根 z1（r 仍活）→ 拒
     rej(
         "b7r7_copy_then_write_root",
         &format!("{st}fn main() i64 {{\n    let mut z1: i64 = 3i64\n    let mut sv = SV(vec_new())\n    vec_push(sv.v, &mut z1)\n    let r: &mut i64 = sv.v[0]\n    z1 = 5i64\n    *r = 7i64\n    return 0\n}}\n"),
-        "不能复制",
+        "z1",
     );
     // EC：复制字段 `w.r`
     rej(
         "b7r7_copy_mut_field",
         &format!("{st}fn main() i64 {{\n    let mut z1: i64 = 3i64\n    let mut w = WR(&mut z1)\n    let r: &mut i64 = w.r\n    z1 = 5i64\n    *r = 7i64\n    return 0\n}}\n"),
-        "不能复制",
+        "z1",
     );
     // EB：`g(sv.v[0])` 把元素 &mut 按值传给函数（q 仍活）
     rej(
@@ -9685,4 +9685,62 @@ fn readonly_nested_closure_twice_b10r2() {
     rej("b10r2_consuming_inner_via_h_rejected", &mk("    let f = || -> i64 { return take_w2150(sa.w) }\n    let g = || -> i64 { return f() }\n    let h = || -> i64 { let a: i64 = g()\n        let b: i64 = g()\n        return a + b }\n    let z: i64 = h()\n    return z\n"));
     rej("b10r2_consuming_alias_chain_twice_rejected", &mk("    let f = || -> i64 { return take_w2150(sa.w) }\n    let g = || -> i64 { return f() }\n    let x = g\n    let h = || -> i64 { return x() }\n    let a: i64 = h()\n    let b: i64 = h()\n    return a + b\n"));
     rej("b10r2_consuming_inner_once_outer_twice_rejected", &mk("    let f = || -> i64 { return take_w2150(sa.w) }\n    let g = || -> i64 { return f() }\n    let a: i64 = g()\n    let b: i64 = g()\n    return a + b\n"));
+}
+
+// ---------------------------------------------------------------- B10-R3（R41+ FP 收窄）：`&mut` 字段隐式重借用（A16/D10 修复）
+/// B10-R3（P43/B10 第三轮；**IR-83 同族保守 FP 收窄；非 FN/P0 族修复**）：
+/// `let g: &mut Pair = sa.w.r`（目标具名 `&mut` 局部 ← 字段/元组/下标投影 `&mut` 场所）在 Rust 中是
+/// **隐式重借用**（`&mut *sa.w.r`），不是复制；旧 R7-R7 一律按“复制 &mut”拒（A16/D10 保守 FP）。
+/// B10-R3：`check_mut_ref_copy_out` 放行具名 `&mut` 目标 ← 投影 `&mut` 来源；事实层为它合成等价重借事实
+/// （root=来源局部、path=投影+Deref、持有者=目标），别名/NLL 与显式 `&mut *place` 一致。
+/// - **允（Rust 允）**：`let g: &mut Pair = sa.w.r`（A1）；嵌套 `sa.w.inner.r`（A2）；`sa.arr[0].r`（A6，重借用）；
+///   元组字段 `t.0`（A7）；先读源/兄弟后再用 g（A3/A4）；写 g/兄弟（G3/G5）；闭包内隐式重借（G6/G7）。
+/// - **拒（Rust 拒）**：源读取在 g 存活期间（G1：E0505）；写 p6 在 g 存活期间（G4：E0506）；重初始化 sa.w（A10）；
+///   同一处两次可变借用（A5/A9 探针基数：sa 已持 &mut p1/p5）；
+/// - **仍保守（既有/→B10+；非本轮回归）**：隐式重借后再 `&mut *g` 链（G2；显式 H1 同样保守拒，既有 FP）；
+///   调用实参/字段赋值隐式重借（G8 `take(sa.w.r)` 仍按“复制 &mut”拒；未合成调用期事实）。
+/// - 不新开 IR/P0 族；IR-83 保持 OPEN；B10 非 B9；不预判 v57。
+#[test]
+fn implicit_reborrow_and_mut_field_b10r3() {
+    let rej = |name: &str, src: &str| {
+        let s = format!("{HEADER}\n{src}");
+        let (ok, err) = check(name, &s);
+        assert!(!ok, "[{name}] 应被拒绝：{err}\n{s}");
+    };
+    let acc = |name: &str, src: &str| {
+        let s = format!("{HEADER}\n{src}");
+        let (ok, err) = check(name, &s);
+        assert!(ok, "[{name}] 不应被拒绝：{err}\n{s}");
+    };
+    let mk = |body: &str| {
+        format!("struct P160 {{\n    a: i64,\n    b: i64\n}}\nstruct Wn160 {{\n    r: &mut P160,\n    s: &mut P160\n}}\nstruct W2160 {{\n    inner: Wn160,\n    r: &mut P160,\n    s: &mut P160\n}}\nstruct SA160 {{\n    arr: [W2160; 2],\n    w: W2160\n}}\nfn main() i64 {{\n    let mut p1: P160 = P160(1i64, 2i64)\n    let mut q1: P160 = P160(3i64, 4i64)\n    let mut p2: P160 = P160(5i64, 6i64)\n    let mut q2: P160 = P160(7i64, 8i64)\n    let mut p3: P160 = P160(11i64, 12i64)\n    let mut q3: P160 = P160(13i64, 14i64)\n    let mut p4: P160 = P160(15i64, 16i64)\n    let mut q4: P160 = P160(17i64, 18i64)\n    let mut p5: P160 = P160(21i64, 22i64)\n    let mut q5: P160 = P160(23i64, 24i64)\n    let mut p6: P160 = P160(25i64, 26i64)\n    let mut q6: P160 = P160(27i64, 28i64)\n    let mut sa: SA160 = SA160([W2160(Wn160(&mut p1, &mut q1), &mut p2, &mut q2), W2160(Wn160(&mut p3, &mut q3), &mut p4, &mut q4)], W2160(Wn160(&mut p5, &mut q5), &mut p6, &mut q6))\n{body}}}\n")
+    };
+    // 允（Rust 允）
+    acc(
+        "b10r3_field_move_a1",
+        &mk("    let g: &mut P160 = sa.w.r\n    g.a = 7i64\n    let z: i64 = g.a\n    return z\n"),
+    );
+    acc("b10r3_nested_field_a2", &mk("    let g: &mut P160 = sa.w.inner.r\n    g.a = 7i64\n    let z: i64 = g.a\n    return z\n"));
+    acc(
+        "b10r3_arr_elem_a6",
+        &mk("    let g: &mut P160 = sa.arr[0].r\n    let z: i64 = g.a\n    return z\n"),
+    );
+    acc("b10r3_tuple_field_a7", &mk("    let mut t: (&mut P160, i64) = (&mut p1, 1i64)\n    let g: &mut P160 = t.0\n    g.a = 7i64\n    let z: i64 = g.a\n    return z\n"));
+    acc("b10r3_source_then_use_a3", &mk("    let g: &mut P160 = sa.w.r\n    let z: i64 = g.a\n    let t: i64 = sa.w.r.a\n    return z + t\n"));
+    acc("b10r3_sibling_use_a4", &mk("    let g: &mut P160 = sa.w.r\n    let t: i64 = sa.w.inner.r.a\n    let z: i64 = g.a\n    return z + t\n"));
+    acc("b10r3_chain_then_source_g3", &mk("    let g: &mut P160 = sa.w.r\n    let q = &mut *g\n    q.a = 7i64\n    let t: i64 = sa.w.r.a\n    return t\n"));
+    acc("b10r3_sibling_use_g5", &mk("    let g: &mut P160 = sa.w.r\n    g.a = 7i64\n    let t: i64 = sa.w.inner.r.a\n    let z: i64 = g.a\n    return z + t\n"));
+    acc("b10r3_closure_implicit_g6", &mk("    let f = || -> i64 { let g: &mut P160 = sa.w.r\n        g.a = 7i64\n        return g.a }\n    let z: i64 = f()\n    return z\n"));
+    acc("b10r3_closure_then_source_g7", &mk("    let f = || -> i64 { let g: &mut P160 = sa.w.r\n        g.a = 7i64\n        return g.a }\n    let z: i64 = f()\n    let t: i64 = sa.w.inner.r.a\n    return z + t\n"));
+    // 拒（Rust 拒 / 同一处多借）
+    rej("b10r3_source_read_while_live_g1", &mk("    let g: &mut P160 = sa.w.r\n    let t: i64 = sa.w.r.a\n    let z: i64 = g.a\n    return z + t\n"));
+    rej(
+        "b10r3_write_root_while_live_g4",
+        &mk("    let g: &mut P160 = sa.w.r\n    p6.a = 9i64\n    let z: i64 = g.a\n    return z\n"),
+    );
+    rej("b10r3_reinit_source_a10", &mk("    let g: &mut P160 = sa.w.r\n    sa.w = W2160(Wn160(&mut p5, &mut q5), &mut p6, &mut q6)\n    let z: i64 = g.a\n    return z\n"));
+    rej(
+        "b10r3_two_mut_borrows_a5",
+        &mk("    let g: &mut P160 = sa.w.r\n    p5.a = 9i64\n    let z: i64 = g.a\n    return z\n"),
+    );
 }

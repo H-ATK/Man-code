@@ -32,7 +32,7 @@
       "E5/E6 返回含引用聚合/引用（GAP-03；v1 无生命周期；非 FN）"
     ],
     "ir83": "OPEN（不关闭；不新开）",
-    "note": "v56（D346）；B10-R2（A47 FIXED；FP 9；FIXED 10）；IR-83 OPEN；B9 clean 36/40（R1–R32、R37–R40；P36a/P36c clean、P36b/P36 不 clean）；不预判 v57",
+    "note": "v56（D346）；B10-R3（A16/D10 FIXED；FP 7；FIXED 12）；IR-83 OPEN；B9 clean 36/40；D363 Actions 成本红线（每轮单次推送）；不预判 v57",
     "fn_diff": [
       "C23 循环内字段重借用（Man allow / rustc E0499；rustc-conservative；运行时安全；待 Lead 决定）"
     ],
@@ -98,6 +98,12 @@
       "允：只读内层两次/外层两次/只读别名两次/只读嵌套链两次（Q1–Q4）；拒：可消费内层两次/循环/alias/嵌套/别名链（Q5–Q10 保持 E0382）",
       "回归 `readonly_nested_closure_twice_b10r2`（4 允+6 拒）；borrow 169→170；总测试 1902；R-12 11/11（9C0F06712078DD95）；r37/r38/r39/b10r1 探针回归保持",
       "矩阵 111 行：A47=FIXED B10-R2；A50=CLOSED B10-R2；FP 9；FIXED 10；**B10 2/40；非 B9；B9 clean 36/40（D355）**"
+    ],
+    "r43": [
+      "**B10-R3（R43+）`&mut` 字段隐式重借用（A16/D10）修复**：`let g: &mut Pair = sa.w.r`（字段/嵌套/数组元素/元组，含闭包内）→ 允；事实层合成等价 `&mut *place` Borrow；源/根存活期访问仍拒；for-each 内部名保持拒",
+      "允 A1/A2/A6/A7/A3/A4/G3/G5/G6/G7；拒 G1/G4/A10/A5/A9/G8/G9；Rust 对照一致（G1 E0505、G4 E0506、A10 拒）",
+      "R7-R7 测试 3 处 needle 随语义更新（DB 仍拒=E0499；DC/EC 仍拒=无法写入 z1；BL 仍拒）；回归 `implicit_reborrow_and_mut_field_b10r3`（10 允+4 拒）；borrow 170→171；总测试 1903；R-12 11/11（D4BBFB8853B3C1FD）",
+      "矩阵 112 行：A16/D10=FIXED B10-R3；A51=CLOSED B10-R3；FP 7；FIXED 12；**B10 3/40；非 B9；B9 clean 36/40（D355）；D363 成本红线：每轮单次推送、docs/state 不单独触发 CI**"
     ]
   },
   "rows": [
@@ -255,11 +261,11 @@
       "id": "A16",
       "category": "闭包捕获/路径",
       "pattern": "捕获后/非捕获把 &mut 字段移出到局部 let g: &mut Pair = sa.w.r",
-      "man_r32": "拒",
+      "man_r32": "R7–R42 拒 → **R43/B10-R3 允**（隐式重借）",
       "rust": "允",
-      "status": "FP（既有规则；冻结/待 Lead 决定）",
-      "evidence": "R33 probe; P36a",
-      "note": ""
+      "status": "FIXED B10-R3（R43；隐式重借用；FP 收窄）",
+      "evidence": "B10-R3 test `implicit_reborrow_and_mut_field_b10r3`；probes b10r3 A1/A2/A6/A7/G3/G5/G6",
+      "note": "Rust 语义为隐式重借用（&mut *place）：B10-R3 放行并合成重借事实；源/根存活期间访问仍拒（G1/G4/A10）；调用实参/字段赋值隐式重借仍保守（G8）"
     },
     {
       "id": "A17",
@@ -705,11 +711,11 @@
       "id": "D10",
       "category": "索引/解引用",
       "pattern": "把 &mut 字段移出到局部（let g: &mut Pair = sa.w.r）",
-      "man_r32": "拒",
+      "man_r32": "R7–R42 拒 → **R43/B10-R3 允**（隐式重借）",
       "rust": "允",
-      "status": "FP（既有；冻结/待 Lead 决定）",
-      "evidence": "R33 probe; P36a",
-      "note": ""
+      "status": "FIXED B10-R3（R43；隐式重借用；FP 收窄）",
+      "evidence": "B10-R3 test `implicit_reborrow_and_mut_field_b10r3`；probes b10r3 A1/A2/A6/A7/G3/G5/G6",
+      "note": "Rust 语义为隐式重借用（&mut *place）：B10-R3 放行并合成重借事实；源/根存活期间访问仍拒（G1/G4/A10）；调用实参/字段赋值隐式重借仍保守（G8）"
     },
     {
       "id": "D11",
@@ -1207,6 +1213,15 @@
       "rust": "E0382",
       "status": "CLOSED B10-R2（R42）",
       "evidence": "B10-R2 test；probes b10r2 Q5–Q10"
+    },
+    {
+      "id": "A51",
+      "category": "部分移动/字段跟踪",
+      "pattern": "**R43/B10-R3 隐式重借边界**：g 存活期间读源（E0505）/写根（E0506）/重初始化源（A10）→ 拒；显式 `&mut *sa.w.r` 后 `&mut *g` 链（既有保守）；调用实参 `take(sa.w.r)` 与字段赋值 `sa.w.s = &mut p6` 仍保守；for-each 内部名保持拒（防复制 FN）",
+      "man_r32": "R43 按 Rust 拒/保守；允许形状见 A16/D10",
+      "rust": "E0505/E0506/E0499 或允",
+      "status": "CLOSED B10-R3（R43）",
+      "evidence": "B10-R3 test；probes b10r3 G1/G4/A10/G8/G9/H1/BL"
     }
   ]
 }

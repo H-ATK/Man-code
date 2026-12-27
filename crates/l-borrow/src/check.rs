@@ -3353,6 +3353,32 @@ fn check_fn(
             if let Statement::Assign { place, value } = stmt {
                 let mut bs = Vec::new();
                 collect_refs(value, &mut bs, f);
+                // B10-R3（A16/D10）：**隐式重借用**——`let g: &mut T = place`（目标具名 &mut 局部、来源是投影
+                // `&mut` 场所）等价于 `let g: &mut T = &mut *place`；合成同形 Borrow（root=来源局部、path=投影+Deref），
+                // 后续事实映射/持有者/NLL 与显式 `&mut *place` 完全一致（A16/D10 FP 修复）。
+                if let Rvalue::Use(src) = value {
+                    let target_mut_named = place.projections.is_empty()
+                        && !is_internal_name(f, place)
+                        && f.locals.get(place.local.0 as usize).is_some_and(|l| {
+                            matches!(types.data(l.ty), l_types::TyData::Ref { mutable: true, .. })
+                        });
+                    if target_mut_named
+                        && !src.projections.is_empty()
+                        && place_ty_of(f, src).is_some_and(|ty| {
+                            matches!(types.data(ty), l_types::TyData::Ref { mutable: true, .. })
+                        })
+                    {
+                        let mut path = path_of(src);
+                        path.push(Segment::Deref);
+                        bs.push(Borrow::new(
+                            src.local.0,
+                            path,
+                            BorrowKind::Mut,
+                            0,
+                            local_name(f, src.local.0),
+                        ));
+                    }
+                }
                 for b in bs {
                     // B5-R26：经 ref 局部重借用（`&*a`/`&mut *a`，事实路径以 Deref 开头且 root 是 ref 局部）
                     // → 改挂到最终被借用根，并记祖先 ref 链（创建/访问时排除它们的事实）。
@@ -8764,6 +8790,12 @@ fn check_mut_ref_copy_out(
             }
             let src_txt = render_place(src, f);
             if target_named {
+                if !src.projections.is_empty() && !is_internal_name(f, place) {
+                    // B10-R3（A16/D10）：`let g: &mut Pair = sa.w.r`（字段/元组/下标/经解引用投影）在 Rust 中是
+                    // **隐式重借用**（`&mut *sa.w.r`），不是复制；函数体事实层会为它合成等价重借事实
+                    //（见隐式重借扫描），此处放行；后续别名由借用事实约束（写源/根仍冲突）。
+                    return None;
+                }
                 if src.projections.is_empty() {
                     // B7-R17：`match` 分支把 `vec_get` 临时 &mut 复制给具名局部（RC：`r = _7`，`_7 = vec_get(...)`）→ 拒；
                     // 读取/写元素值（`_7.*`）目标类型非 &mut，不在此路径；显式重借用 `&mut *v[i]` 落 Ref 临时，不受影响。

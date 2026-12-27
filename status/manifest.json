@@ -1,8 +1,8 @@
 {
-  "stage": "**B10 2/40（R1–R2 收口：A40 族 + A47 FP FIXED；borrow 170；测试 1902；B10 非 B9）**；**B9 40/40 收口；clean 36/40；P36a/P36c clean、P36b/P36 不 clean（D355）**；**IR-83 [P0] OPEN（v56：83/OPEN 8；P0 4；P2 4；closed 67；P0 45/41；留 Gate-L/GAP-03 收口阶段）**；**用户选 C → Gate-L 其他关键块**；**Gate-L NOT_PASSED；1.0 未完成**；无发布/P0 不 waiver/L2；不预判 v57。",
-  "updated_at": "2026-12-27T21:55:00+08:00",
-  "tests": 1902,
-  "commit": "4c3b5cb6",
+  "stage": "**B10 3/40（R1 A40 族、R2 A47、R3 A16/D10 FIXED；borrow 171；测试 1903；非 B9）**；**B9 40/40 收口；clean 36/40；P36a/P36c clean、P36b/P36 不 clean（D355）**；**IR-83 [P0] OPEN（v56：83/OPEN 8；P0 4；P2 4；closed 67；P0 45/41；留 Gate-L/GAP-03 收口阶段）**；**用户选 C → Gate-L 其他关键块**；**D363：每轮单次推送（docs/state 不单独触发 CI）**；**Gate-L NOT_PASSED；1.0 未完成**；无发布/P0 不 waiver/L2；不预判 v57。",
+  "updated_at": "2026-12-27T17:57:32+08:00",
+  "tests": 1903,
+  "commit": "B10-R3（本轮单 commit；见 git log）",
   "release_status": "NO_RELEASED_VERSION；Gate-L NOT_PASSED；1.0 未完成；发布仅用户决定",
   "release_policy": {
     "decision": "D121–D125",
@@ -49,8 +49,8 @@
       "closed": 41,
       "open": 4
     },
-    "ir83": "OPEN [P0]：&mut 聚合+闭包 env 别名族；R21–R39 收口；A40 族 FIXED B10-R1；A47 FIXED B10-R2；A13–A18/B6/B7/B13/B14/A16-D10 FP→B10+；C23/C23b/A32 保守差异；不新开 IR、不关闭；留 Gate-L/GAP-03 收口阶段",
-    "note": "v56（D346）；IR-83 OPEN；B9 clean 36/40；B10 2/40；不预判 v57"
+    "ir83": "OPEN [P0]：&mut 聚合+闭包 env 别名族；R21–R39 收口；A26/A29/A34/A35/A39/A43/A45/A46 修复；A40 族 FIXED B10-R1；A47 FIXED B10-R2；A16/D10 FIXED B10-R3；A13–A18/B6/B7/B13/B14 FP→B10+；C23/C23b/A32 保守差异；不新开 IR、不关闭",
+    "note": "v56（D346）；IR-83 OPEN；B9 clean 36/40；B10 3/40；不预判 v57"
   },
   "c4": {
     "status": "frozen / DEFERRED / not acceptable / not rebuilt",
@@ -72,18 +72,12 @@
   },
   "tasks": {
     "mainline": "B9 40/40 收口；P36 终稿/verify 验收；用户选 A 修账单（保持私有）；待账单好后重跑 R32/R36/R40 CI；之后 P36 clean 复核/Gate-L 其他块",
-    "mainline_b10": "B10 R1–R40（R1 A40 族、R2 A47 FIXED；非 B9）；R3+：A16/D10、A13–A18/B6/B7/B13/B14、GAP-03、GL-04c/04d/GL-11（按 task-114/Lead）；CI 每轮",
-    "gate_l_independent": "task-114 Gate-L 其他关键块 readiness/evidence matrix + B10-R1/R2 复核（进行中/待）",
-    "gate_l_verify": "task-115 Gate-L 其他块 36 项矩阵/GL-09/10 PARTIAL/GL-11d/GL-01（D358 验收 734bc9e1）；B10 CI 跟踪",
-    "docs": "task-113/116/117 已验收（B9 clean 36/40、GL-05/06/07）；B2/B3/B4 批准；B5 HTML 未授权；task-118/119 进行中/待",
-    "pending": "clean VM 需用户；UEFI 无 EFI stub 范围待用户；GAP-35 OPEN；R-11/BI-30/9 source-missing 已决策",
-    "done": "task-99/100/105–112/113/115/116/117 completed（P33–P36/docs/Gate-L 其他块）",
-    "clean_vm_linux": "task-120 in_progress (verify-release): clean VM Linux first; quiet window/lock; VM assets; report if UAC/window needed; Windows later; no fake",
-    "external_audit_package": "task-121 COMPLETED/accepted: dac18edb (6 docs-only; external human audit package + 52-item JSON index/SHA; Gate-L NOT_PASSED/0 signable; P0 open; IR-83 OPEN; B9 36/40; B10 2/40 non-B9; auditor still user; AI != external audit; releases=0/remote tags=0)",
-    "uefi_work_item": "task-122 pending/unowned: EFI stub + QEMU-OVMF work item (B10 R3+/GL-11d/GL-09); physical UEFI ENV_BLOCKED; no fake",
-    "docs_b4": "task-118 COMPLETED/accepted: 40f16c61 (8 files: docs gl-07 6 + 03/18 minimal; crates/scripts/CI=0; R-11 hashmap_entries added 84->85; BI-30 status cell; contract-bi PASS 0 fail/0 warn/2 info; 9 source-missing planned/unimplemented, not supported; GL-07 not closed)",
-    "docs_b3": "task-119 in_progress (docs claimed): GL-06 verify.ps1 quiet window; waiting B10-R3 build/gate; lock; no implementation; GL-06 not complete",
-    "docs_b6": "B6 closure readiness after B3; B5 HTML not authorized"
+    "mainline_b10": "B10 R1–R40（R1 A40 族、R2 A47、R3 A16/D10 FIXED；非 B9）；R4+：A13–A18/B6/B7/B13/B14、调用实参/字段赋值隐式重借、GAP-03、GL-04c/04d/GL-11（按 task-114/Lead）；D363 每轮单次推送",
+    "gate_l_independent": "task-114 已交 b553ead0（Gate-L 其他块 readiness；B10-R1 复核）；B10-R2/R3 复核待",
+    "gate_l_verify": "task-115 已交 734bc9e1（36 项矩阵；GL-09/10 PARTIAL；GL-11d/GL-01 缺口）；B10 CI 跟踪",
+    "docs": "task-113/116/117 已验收；B2 手册 14–17 已同步；B3/B4 批准；B5 HTML 未授权；task-118/119 进行中/待",
+    "pending": "clean VM 需用户；UEFI 范围待用户；external audit package 待；GAP-35 OPEN",
+    "done": "task-99/100/105–112/113/115/116/117 completed"
   },
   "b7": {
     "rounds_done": 29,
@@ -462,23 +456,16 @@
     "implication": "public standard runners free; code/CI logs visible; LICENSE MITNC-1.0/source-available; no release/tags"
   },
   "b10": {
-    "rounds_done": 2,
-    "rounds_committed": 2,
+    "rounds_done": 3,
+    "rounds_committed": 3,
     "rounds_total": 40,
-    "current_round": 2,
-    "state": "B10 2/40；R2 收口（A47 FIXED；borrow 170；非 B9）；R1 CI 4/4 success；R2 CI 排队/进行中",
-    "r1": {
-      "commit": "d1ba3023",
-      "ledger": "mainline-40-rounds-2026-12-27-b10.md",
-      "status": "A40 family fixed; A47 FP; B10 not B9; not clean",
-      "backfill": "d1ba3023"
-    },
+    "current_round": 3,
+    "state": "B10 3/40；R3 收口（A16/D10 FIXED；borrow 171；非 B9）",
     "r1_review": "independent b553ead0: A40 FIXED confirmed; A47 FP; FN-2/nested/alias zero regression; no new FN; B10-R1 not clean (CI 52088269927 in_progress; verify pending); B10 1/40 non-B9",
     "r2": {
       "commit": "4c3b5cb6",
       "backfill": "ca25ee99",
-      "report": "b10-r2-readonly-nested-closure-2026-12-27.md",
-      "status": "A47 FIXED; borrow 170/test 1902/matrix 111; CI 52090083299/52090107261 in progress/queued; verify pending; not clean"
+      "status": "A47 fixed"
     },
     "r1_ci": "52088269927 4/4 success (backfill d42e1ad3)"
   },
@@ -499,7 +486,6 @@
   },
   "goal_b9": "completed rev6; B9 40/40 closed; clean 36/40; P36b/P36 not clean; evidence recorded",
   "goal_current": "goal-32b1ccc8-ee2d-45b7-8eb7-c447461ad924 active; Gate-L other key blocks -> Gate-L acceptance; max 45",
-  "d355": "Clean ruling adopted: P36a clean, P36b not clean (R36 FN-2; R37 fix not retroactive), P36c clean, P36 not clean; B9 40/40 closed, clean 36/40; CI green; IR-83 OPEN (eligible, held to Gate-L/GAP stage); B10 1/40 non-B9; user C -> Gate-L other blocks plan + tasks 113-116; B9 goal completed, new Gate-L goal active; no release/P0 waiver/L2",
   "gate_l_other": {
     "plan": "docs/l9.5/gate-l-other-key-blocks-fast-order-2026-12-27.md",
     "verify_matrix": "734bc9e1 (36 items)",
@@ -513,9 +499,6 @@
     "independent_matrix": "b553ead0; NOT_PASSED; 0 signable; core-first confirmed"
   },
   "pending_user": "human external auditor arrangement; clean-VM Windows UAC/window; physical UEFI hardware (optional); GL-10 release/rollback policy separate; COMMON-01 external users; clean VM Linux may need UAC/window",
-  "d359": "docs task-117 ebd1f6fc accepted (5 docs-only manual 14/15/16/17+README; B9 R21-R40; no tutorial/HTML; no closure claims); task-118 in_progress; task-119 blocked (117 done); independent task-114 draft untracked (core-first; GAP-03/07/25+GL-04d+GL-11j+GL-04c; evidence parallel); B10 d3764e5a state sync 1/40 CI queued; user decisions pending UEFI/clean VM/external audit/B10 priority; no release/P0 waiver/L2",
-  "d360": "independent task-114 b553ead0 accepted: Gate-L readiness NOT_PASSED/0 signable; B10-R1 review A40 FIXED/A47 FP/no new FN/B10-R1 not clean; next batch core-first GAP-03->GAP-07/GL-04d->GAP-25/GL-11j->GL-04c; GL-06 D0 scope docs task-119; tasks 118 in progress, 119 blocked; B10 1/40 non-B9 CI queued; IR-83 OPEN; no release/P0 waiver/L2",
-  "d361": "User confirmed core-first + defaults: UEFI=EFI stub+QEMU-OVMF work item (task-122; physical UEFI ENV); clean VM Linux first (task-120 verify; Windows later); external audit package (task-121 independent; auditor user); GL-10 no release policy unchanged; COMMON-01 external users open; B10 2/40 (A47 fixed; R1 CI 4/4; R2 CI in progress; non-B9); docs task-118 pending commit; IR-83 OPEN; no release/P0 waiver/L2",
   "gl07": "R-11/BI-30 resolved; contract-bi 0 fail/0 warn/2 info; 9 source-missing planned/unimplemented not supported; GL-07 NOT closed; B5 not authorized",
   "d362": "docs task-118 40f16c61 accepted (8 files: 6 docs + 03/18 minimal; R-11 hashmap_entries; BI-30 status; contract-bi 0 fail/0 warn/2 info; 9 source-missing planned/unimplemented; GL-07 not closed); B3 claimed waiting B10 R3 quiet window; B10 2/40 R2 A47 FIXED R2 CI in_progress; R1 CI 4/4; verify 120/independent 121 in progress; IR-83 OPEN; no release/P0 waiver/L2",
   "billing_incident": {
@@ -528,5 +511,6 @@
     "doc": "docs/l9.5/github-actions-usage-incident-2026-12-27.md"
   },
   "ci_governance": "pending user: cancel queued docs/state-only CI; paths-ignore for status/AGENTS/HANDOFF/19/docs/l9.5; batch commits; monitor minutes/queue; no private CI without limit; public free",
-  "d363": "GitHub Actions billing incident: user reports $300+; verified Man-code Dec total 2500 runs; sample 800: 678 success/108 failure/14 other; avg 13.6m; 4 jobs; other 10 private repos 0 runs; token lacks billing; likely Actions overage from frequent docs/state-triggered full CI; Lead responsibility; doc github-actions-usage-incident + Support draft; recommend spending limit $0/check invoices/support; pending user for cancel queued docs CI + paths-ignore; task-121 dac18edb accepted; B10 2/40; IR-83 OPEN; no release/P0 waiver/L2"
+  "d363": "GitHub Actions billing incident: user reports $300+; verified Man-code Dec total 2500 runs; sample 800: 678 success/108 failure/14 other; avg 13.6m; 4 jobs; other 10 private repos 0 runs; token lacks billing; likely Actions overage from frequent docs/state-triggered full CI; Lead responsibility; doc github-actions-usage-incident + Support draft; recommend spending limit $0/check invoices/support; pending user for cancel queued docs CI + paths-ignore; task-121 dac18edb accepted; B10 2/40; IR-83 OPEN; no release/P0 waiver/L2",
+  "d355_summary": "D354 CI 全绿（R32/R36/R40 4/4）；D355 clean 复核：P36a/P36c clean、P36b/P36 不 clean（R36 树 FN-2；R37 不追溯）、B9 clean 36/40（R1–R32、R37–R40）、R33–R36 不 clean；IR-83 OPEN；用户选 C → Gate-L 其他关键块"
 }

@@ -159,6 +159,16 @@
 - **回归**：`crates/lanc/tests/const_array_len.rs`（17 负例）、`crates/lanc/tests/const_len_expr.rs`（表达式正例 + 22 负例）、`l-types` 单测、`const_eval_ops.rs`/`const_eval_float_cast.rs`（共享语义）、`grammar_contract`（G-S-27..30）。
 - **证据**：`docs/l9.5/gl-11a-const-array-len-2026-12-19.md`、`docs/l9.5/gl-11a-const-len-expr-2026-12-19.md`、21 §253/§254。
 
+## P-295（B10-R3，R43+：A16/D10 保守 FP 修复——`&mut` 字段/元素隐式重借用；事实层合成等价 `&mut *place`；D363 每轮单次推送）
+- **旧**：R7-R7 起 `let g: &mut Pair = sa.w.r`（字段/嵌套/数组元素/元组；捕获/非捕获）一律按“复制 &mut”拒（A16/D10 保守 FP）；Rust 语义为隐式重借用（`&mut *sa.w.r`）。
+- **修（`crates/l-borrow/src/check.rs`）**：① `check_mut_ref_copy_out` ② 具名 `&mut` 目标 ← 投影 `&mut` 来源（`!is_internal_name`）放行；② 主事实循环对 `Rvalue::Use(projected &mut)` → 具名 `&mut` 局部合成等价 Borrow（root=来源局部、path=投影+Deref、MUT）；内部名 `<for-*>` 等保持原拒绝（防 for-each 复制 FN）。
+- **验证**：允 A1/A2/A6/A7/A3/A4/G3/G5/G6/G7/B1/B2；拒 G1（E0505）/G4（E0506）/A10/A5/A9/G8（调用实参仍保守）/G9；H1/H2 显式链既有保守；R7-R7 测试 3 处 needle 更新（DB 仍拒=E0499；DC/EC 仍拒=无法写入 z1；BL for-each 仍拒）；r37/r38/r39/b10r1/b10r2 探针回归保持。
+- **测试/计数**：新 `implicit_reborrow_and_mut_field_b10r3`（10 允+4 拒）；`borrow_soundness` 170→**171**；总测试 **1903**；R-12 11/11（sha `D4BBFB8853B3C1FD`）；evidence OK（129/1907/6/1901/1903；B2 171/checks 406）。
+- **矩阵**：112 行（`CLOSED 83 / FP 7 / FP+UNVERIFIED 1 / FP-STRUCT 1 / N/A 2 / UNVERIFIED 1 / GAP-03 2 / FN-DIFF 3 / FIXED 12`）；A16/D10=FIXED B10-R3；A51=CLOSED B10-R3；探针 `b10r3/`。
+- **D363 成本红线**：每轮单次推送（code+docs+state 合 1 commit；不单独推 docs/state/hash-fix）；提交哈希见 git log（下轮回填）。
+- **状态**：**B9 40/40 收口、clean 36/40（D355）**；**B10 3/40（非 B9）**；**IR-83 [P0] OPEN（v56 83/OPEN 8；P0 4：IR-01/02/03/83；P2 4；closed 67；P0 45/41）**；用户选 C → Gate-L 其他关键块；无发布；P0 不 waiver；L2；Gate-L 未过；1.0 未完成；不预判 v57。
+- **位置/证据**：`crates/l-borrow/src/check.rs`、`crates/lanc/tests/borrow_soundness.rs`；`docs/l9.5/b10-r3-implicit-reborrow-2026-12-27.md`、矩阵、`p36-rust-diff-probes/b10r3/`、B10 台账、P-295；21 §530。
+
 ## P-294（B10-R2，R42+：A47 保守 FP 修复——只读捕获闭包在内层闭包体中两次；`closure_consumption_inherited` 全局继承上下文；B10 2/40）
 - **旧（R39–R41）**：`check_closure_consumption` 把闭包体 cap 载入的 Closure 局部一律当可消费 → `f=|| sa.w.inner.r.a; g=|| { f(); f() }; g()`（只读内层闭包两次；Rust 允）被拒（A47 保守 FP；非 FN）。
 - **修（`crates/l-borrow/src/check.rs`）**：① 新增 `closure_consumption_inherited`（全局不动点：闭包体继承的可消费 cap 集合；只读捕获闭包不传播；可消费捕获闭包→inherited cap）；② `check_closure_consumption` 闭包体 seed 仅取 `inherited_caps`；`check` 计算 inherited 并传入 `check_fn`。
