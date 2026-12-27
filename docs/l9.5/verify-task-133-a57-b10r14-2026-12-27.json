@@ -1,0 +1,56 @@
+{
+  "schema": "man-verify-task-133-a57-b10r14/v1",
+  "at": "2026-12-27T19:55:00+08:00",
+  "task": "task-133 (verify-release): A57/B10-R14 38de4f6b + task-129 acceptance; A18d/A18h now reject; A18b/A18f/A18j etc. allow unchanged; R-12/borrow; IR-83 same family; non-B9; not written as safe; no paid; no GL-07/Gate-L/1.0 closure; no signoff; no v57",
+  "target": {
+    "commit": "38de4f6b15a77c6ef510b02e2eccd69ea82376be0df92f2f44b7be034ecc0bae", "round": "B10-R14/40", "task": "task-129", "non_b9": true,
+    "title": "A57 tighten: FnMut closure lifetime external root write -> reject (align Rust E0506); IR-83 same family",
+    "commit_changes": {"crates/l-borrow/src/check.rs": "+45/-1", "crates/lanc/tests/borrow_soundness.rs": "+7/-4", "probes": "docs/l9.5/p36-rust-diff-probes/b10r14/ (20 .man + README)", "matrix": "p36-rust-diff-matrix +11/-4 json, +12/-12 md", "docs": "b10-r14-...md +27"},
+    "build": "extracted R14 tree C:\\tmp\\t133-r14-src; cargo build --offline -p lanc --target-dir C:\\tmp\\t133-r14-target; local debug binary sha256 6cf99db8fc364a3651b8eacaa94105c9cd6be1591d19c406457c10ff94a74ba8 (mtime 19:43:17); mainline doc reports build sha 981F691B917D620D — independent rebuild differs in binary hash; behavior verified on our rebuild",
+    "pre_fix_behavior": "B10-R12 (628da363) doc records A18d/A18h ALLOW (run=9/18) -> A57 FN; Lead D372 judged A57=FN (not FN-DIFF), IR-83 same family; not re-run here (no pre-R14 binary rebuilt); post-fix verified below"
+  },
+  "probes": {
+    "dir": "docs/l9.5/p36-rust-diff-probes/b10r14", "count": 20, "mismatch": 0,
+    "reject_expected_and_actual": {"A18d_fmut_arr_write_p5": "REJ E-BORROW-CONFLICT", "A18h_fmut_w_then_write_p5": "REJ E-BORROW-CONFLICT", "A18a_readonly_write_p5_while": "REJ", "A18c_readonly_write_captured_same": "REJ", "A18e_write_p5_before_capture": "REJ", "A18g_fmut_arr_then_read_p5": "REJ", "A18i_fmut_arr_write_p5_move_w": "REJ", "R1_nested_fmut_write_w_move_w": "REJ", "A15_5_fmut_read_outside_while": "REJ", "A15_6_fmut_arr_write_move_w": "REJ", "A15_7_fmut_write_then_read_w": "REJ"},
+    "allow_expected_and_actual": {"A18b_readonly_write_p5_after": "ALLOW run=21", "A18f_write_p5_after_closure_dead": "ALLOW run=42", "A18j_fmut_w_write_p5_after_call": "ALLOW run=16", "R2_nested_fmut_write_arr_move_w": "ALLOW run=30", "R4_nested_readonly_move_w": "ALLOW run=23", "A15_1_fmut_arr_write": "ALLOW run=9", "A15_2_fmut_w_write": "ALLOW run=9", "A15_3_fmut_twice": "ALLOW run=5", "A15_4_fmut_then_read_after": "ALLOW run=18"},
+    "note": "run_rc = program return value (expected values from b10r14/README); all 20 match; A18d/A18h now reject where R12 recorded allow"
+  },
+  "rust_analog": {
+    "simplified": true,
+    "a18d_analog": "FnMut closure writes through &mut field of aggregate; outer root write while closure alive -> rustc 1.100.1: error[E0506]: cannot assign to `p5.a` because it is borrowed (matches R14 doc)",
+    "a18b_analog": "closure used (dead) before outer write -> compiles OK (rc0); matches allow-after-death"
+  },
+  "r12": {"script": "scripts/verify-r12-ir42-repro.ps1 -Lanc <R14 binary> -Label b10r14", "result": "correct=11/11; mismatch=0; fp=0; fn=0; binary sha 6cf99db8fc364a36"},
+  "borrow": {"cmd": "cargo test --offline -p lanc --test borrow_soundness --target-dir C:\\tmp\\t133-r14-target (in R14 tree)", "result": "177 passed; 0 failed; 0 ignored; 0 measured; 46.48s", "note": "matches R14 doc borrow 177/0; includes root_write_after_capture_b10r12 with A18d/A18h reject"},
+  "ci": {
+    "run": 52099632481, "head": "38de4f6b", "attempt": 1, "conclusion": "success 4/4",
+    "jobs": [
+      {"name": "test (windows-latest)", "conclusion": "success", "time": "11:10:30Z-11:24:46Z (14m16s)"},
+      {"name": "test (ubuntu-latest)", "conclusion": "success", "time": "11:10:34Z-11:11:27Z (53s)"},
+      {"name": "linux-full (ubuntu; full workspace v1)", "conclusion": "success", "time": "11:10:45Z-11:18:58Z (8m13s)"},
+      {"name": "test (ubuntu-24.04-arm)", "conclusion": "success", "time": "11:10:32Z-11:11:19Z (47s)"}
+    ],
+    "note": "independent API query; no failure attempts for this head"
+  },
+  "matrix_and_language": {
+    "r14_matrix": "118 rows: CLOSED 90 / FP 3 / FP-STRUCT 1 / N/A 2 / UNVERIFIED 1 / GAP-03 2 / FN-DIFF 3 / FIXED 16; A57=FIXED B10-R14 (R54; IR-83 same family)",
+    "current_matrix_r21": "119 rows; A57 row=FIXED B10-R14; A18 row=CLOSED B10-R12; FN-DIFF 3; B10 moved past R14 (non-B9)",
+    "safety_wording": "R12/R14 docs and task-131 matrix state A57=FN (Lead D372; not FN-DIFF), IR-83 same family, '不写成安全'; no 'safe/verified-security' claim found; fix is behavior alignment on A18d/A18h forms, not a general memory-safety proof"
+  },
+  "task_129_acceptance_recommendation": "verify PASS for A57 FN remediation (B10-R14 38de4f6b): A18d/A18h now reject (E-BORROW-CONFLICT; Rust E0506); A18b/A18f/A18j, R2/R4, A15_1-4 remain allow with expected run values; R-12 11/11; borrow 177/0; CI 4/4. Recommend Lead accept task-129 (A57 fixed; IR-83 same family remains OPEN; not new IR/P0; B10 non-B9; B9 clean 36/40 unchanged; NOT recorded as 'verified safe' or general safety; no Gate-L/1.0; no v57; no paid). Residual: pre-R14 allow not re-run (R12 doc), N1-N3 probes not re-run, full 1912 tests not locally re-run (CI covers), examples 19 not re-run.",
+  "residuals": [
+    "Pre-R14 differential not rebuilt/re-run by verify: R12 doc (628da363) records A18d/A18h allow run=9/18; independent/Lead D372 judged FN; we verified post-fix behavior only",
+    "R14 doc cites N1/N2/N3 allow->23; those probe files are not present in b10r14/ and were not re-run; R2/R4/A15_1-4/A18b/A18f/A18j covered",
+    "Full local suite (total 1912) not re-run; ran borrow_soundness 177/0 + R-12 11/11 + 20 probes; R14 CI 4/4 covers full suite",
+    "Examples 19 / closure_owned_capture not rerun by verify; cited from R14 doc/CI",
+    "Local rebuild binary sha differs from mainline-reported 981F691B917D620D (expected for independent build); behavior verified on our binary",
+    "A57 fix scope = listed FnMut/root forms; not general aliasing/memory-safety proof; other GAP-03/IR-83 families remain (IR-83 OPEN; A17 etc. in B10); no safety claim",
+    "B10 has moved to R21+ (matrix 119 rows; R15-R21 in progress); task-133 targets R14 38de4f6b snapshot; B10 non-B9; B9 clean 36/40 (D355) unchanged",
+    "No GL-07/Gate-L/1.0 closure; no signoff; no v57; no paid action"
+  ],
+  "verdict": {"task_133": "DONE — A57/B10-R14 verified (20/20 probes; A18d/A18h REJ under A57 fix match R14 expectations; Rust E0506 analog; R-12 11/11; borrow 177/0; CI 4/4); recommend accept task-129 with caveats (not safety claim; IR-83 OPEN; non-B9)", "task_129": "verify PASS; Lead acceptance recommended (not a signoff by verify; not 'safe' declaration)", "ir83": "OPEN", "signoff": false},
+  "evidence": {
+    "docs": ["docs/l9.5/verify-task-133-a57-b10r14-2026-12-27.md", "docs/l9.5/verify-task-133-a57-b10r14-2026-12-27.json"],
+    "archive": "Man大文件/task-133-a57-b10r14-2026-12-27/ (probes-run.txt, r12-b10r14.json, borrow-soundness-test.log, a18d/a18b rust analogs + results, commit-38de4f6b.stat.txt, r14-ci-jobs-52099632481.json, SHA256SUMS)"
+  }
+}
