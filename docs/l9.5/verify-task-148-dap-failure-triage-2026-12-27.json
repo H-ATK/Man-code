@@ -1,0 +1,25 @@
+{
+  "schema": "man-verify-task-148-dap-failure-triage/v1",
+  "at": "2026-12-27T22:45:00+08:00",
+  "task": "task-148 (verify-release; Lead): DAP failure triage for 241cd7dd run 52107148295 (Windows Tests 3 DAP tests failed); public/free rerun failed job once; preserve original failure; don't call clean; no paid; task-143 done; task-149 done",
+  "run": {
+    "id": 52107148295, "head": "241cd7ddd376eff858304c8846e9472b526d53e8a3d98623fe76cda165bf8d5e", "head_short": "241cd7dd",
+    "nature": "non-mainline docs commit (not product code; B13/B9 clean unaffected)",
+    "event": "push", "created": "2026-12-27T12:16:27Z",
+    "attempt1": {"conclusion": "failure", "jobs": [{"id": 161121450950, "name": "test (windows-latest)", "conclusion": "failure", "time": "12:16:30Z->12:27:54Z", "step": "10 Tests failure"}, {"name": "test (ubuntu-latest)", "conclusion": "success"}, {"name": "linux-full", "conclusion": "success"}, {"name": "test (ubuntu-24.04-arm)", "conclusion": "success"}]},
+    "attempt2_rerun": {"trigger": "POST /repos/H-ATK/Man-code/actions/runs/52107148295/rerun-failed-jobs -> HTTP 201; att2", "conclusion": "success", "jobs": [{"id": 161168591337, "name": "test (windows-latest)", "conclusion": "success", "time": "2026-12-27T14:21:04Z->14:34:50Z (13m46s)"}, {"id": 161168593090, "name": "linux-full", "conclusion": "success"}, {"id": 161168629697, "name": "test (ubuntu-latest)", "conclusion": "success"}, {"id": 161168631158, "name": "test (ubuntu-24.04-arm)", "conclusion": "success"}], "updated": "2026-12-27T14:34:50Z"},
+    "cost": "public repo standard runner; $0; no paid action",
+    "original_failure_preserved": true
+  },
+  "failure_analysis": {
+    "failed_tests": ["dap_disconnect_keep_debuggee_from_breakpoint_in_callee_runs_free (dap.rs:12659:38)", "dap_disconnect_keep_debuggee_after_pause_during_step_out_runs_free (dap.rs:12463:38)", "dap_disconnect_keep_debuggee_after_pause_during_next_runs_free (dap.rs:12237:38)"],
+    "dap_summary": "test result: FAILED. 104 passed; 3 failed; 0 ignored; 0 measured; 0 filtered out; finished in 62.55s",
+    "panic_context": "all at `let cpu1 = proc_cpu(\"dkNNN.exe\").expect(\"目标应…2.4s 后仍存活…\")` after fixed std::thread::sleep(2400ms); `proc_cpu` returned None (debuggee process not alive / sample unavailable) -> expect panic",
+    "likely_cause": "timing/CPU-sampling/process-lifetime-sensitive DAP test (fixed 2.4s sleep then proc_cpu expect; under loaded/slow Windows CI runner the debuggee dkNNN.exe may have exited or sample not yet available) — same family dap_disconnect_keep_debuggee_*_runs_free; rerun same head/job passes; independent task-145 also flagged DAP family timing-flaky candidate",
+    "confidence": "flaky candidate supported (same commit+job pass on single rerun; failures are CPU-sample expect assertions, not semantic/compile asserts); root cause not definitively proven (no inner proc_cpu detail in log); no product bug evidence; not clean",
+    "suggested_followup": "test hardening (poll/wait with deadline instead of fixed sleep+expect; report proc_cpu Err reason); monitor recurrence; Lead/mainline decision; no code change made by verify"
+  },
+  "verdict": {"task_148": "DONE: att1 failure preserved (3 DAP tests, dap.rs:12237/12463/12659 CPU-sample expect after fixed sleep); rerun failed job once (public free, $0) -> att2 success (windows job 161168591337 success; run success); classified historical flaky candidate (timing/CPU sampling), NOT clean; unaffected B13/B9 clean; no paid", "clean": false, "signoff": false},
+  "residuals": ["only one rerun (no multi-repeat stability run)", "root cause not definitively proven (likely fixed-sleep + proc_cpu timing); att2 API log did not show per-test lines (run/job success authoritative)", "test hardening not implemented (Lead/core decision)", "not clean; failure retained; no code/CI changes; non-mainline docs commit unaffected B13/B9", "no paid"],
+  "evidence": {"docs": ["docs/l9.5/verify-task-148-dap-failure-triage-2026-12-27.md", "docs/l9.5/verify-task-148-dap-failure-triage-2026-12-27.json"], "archive": "Man大文件/task-148-dap-failure-triage-2026-12-27/ (att1 log, att2 log, dap.rs excerpt, run/jobs JSON snapshots, SHA256SUMS)"}
+}
