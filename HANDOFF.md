@@ -3,6 +3,8 @@
 > 当前值只认 `status/manifest.json` + 本文件；历史在 19/台账/`docs/l9.5`/git。瘦身前副本：`C:\Users\20823\Desktop\Man大文件\token-slim-2026-12-27\`。
 
 ## 当前状态
+- **D339（R37 收口 37/40）**：`1fa3347d` FN-2 修复（FnOnce 闭包消费/线性化；4 线性化缺口全拒；A40 保守 FP）；borrow 166/1898；**R37 未 clean**（CI 账单；波内；verify 待）；R38–R39 矩阵/verify；R40 final；P36b 不 clean；P36a 阻塞；IR-83 OPEN。
+- **D338 函数定位条定稿**：当前 fn 演示确认；只高亮 fn 声明行；**独立窗口左键色块不关闭**（仍滚动+高亮）；**Esc 关闭**；**记住位置/大小**；点击编辑器/别处不关；失焦不关；默认轻节流/删除关闭/改名更新/滚动保持可行；未实现。
 - **✅ R37 收口（P36c 首轮；未 clean）**：**D332/D333 FN-2 修复**——`crates/l-borrow/src/check.rs` `check_closure_consumption`（可消费闭包=closure 聚合体 `closure_capture_moves` 非空；`_g=copy _f` 别名传递；使用 >1 次或循环块 → 拒 E-BORROW-CONFLICT；只读/共享闭包不受限）；N1/N2/N6/N8/N9/N12/N14/`L1–L4`（D337 4 线性化缺口）拒；N3/N4/N5/N7/N10/N13/N15/N16/L5/L6/L8 允；N11 两闭包同字段拒；**L7 `if c { f() } else { f() }` 拒 = 保守 FP（Rust 允；非 FN；A40）**；回归 `fn_once_closure_consumed_r37`（7 允+8 拒）；borrow 165→**166**；总测试 **1898**；R-12 11/11（sha `299261EB…`）；矩阵 103 行（FN-OPEN 0；FIXED 5）；探针 `p36-rust-diff-probes/r37/`；**R37 未 clean（CI 账单阻塞 D321；波内）**；**P36b 不 clean**；IR-83 OPEN。
 - **D337（verify R35/R36 `498e5196`）**：R35 探针 40/40、零回归；R36 波末核；FN-2 独立复现 + **4 线性化缺口**（`f(); let g=f; g()`、`let g=f; f()`、`let g=f; f(); g()`、`let g=f; g(); let z=f()`）R37 应拒；观察 FP（调用前重赋值）接受冻结；H7/H8 FN-DIFF 接受；**P36b 不 clean**；R35/R36 未 clean；**R37 收口（FN-2 修复；D337 4 线性化缺口全拒；A40 FP；borrow 166/测试 1898；未 clean）**；R38–R39 矩阵/verify；R40 final；CI 账单；IR-83 OPEN。
 - **D336 函数定位条**：**只高亮 fn 声明行整行背景**；右键=**独立系统窗口**（只读/上下滚/可移动/缩放/关闭/置顶编辑器/失焦不关闭/实时刷新/右键他块先关旧再开新）；节流=限刷新频率（默认轻节流~100ms/帧，仍实时）；当前 fn 演示 `docs/demo/function-locator-demo-2026-12-27.html`。
