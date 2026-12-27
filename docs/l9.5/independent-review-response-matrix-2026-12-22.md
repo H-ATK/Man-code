@@ -1175,3 +1175,8 @@
 - **FP-frozen 新增**：循环内重初始化（loop/while reinit 后使用 Man 拒/Rust 允）；多 cap 闭包不相交移出（Man 拒/Rust 允）；直接移出 `&mut` 字段（替代 `&mut *`/方法允）；嵌套闭包。
 - **对齐**：`vec_get` on `Vec<[W2;2]>` 拒/E0507；条件/二元/while/一元字段移出后复用拒/E0382；`return take_wn(sa.w.inner)` 允。
 - **状态**：v56 83/OPEN 8（P0 4；P2 4；closed 67；P0 45/41）；B9 33/40；R31 clean；R32 未 clean/P36a 阻塞（CI 账单）；R33 收口；**R34 WIP（仅 borrow_soundness.rs；15:35）**；R34–R36 修 FN；P36b 复核待 R36；不预判 v57；无发布/P0/L2；task-110 in_progress。
+### P36 矩阵 2C / R34 修复复核（**D325 FN 已修：16/16 独立复测；零回归；R34 起 FN=0 待 P36b verify**；**2C 更正：循环/while 重初始化=对齐〔非 FP〕、clean 多 cap=对齐〔非 FP〕**；**C23/C23b Rust 保守差异→Lead D329 接受文档化不修；无真实别名**；R34 未 clean；R35 WIP；v56）
+- **FN/R34**：D325 FN（闭包体元素来源）R34 `5319ccc9` 修（`closure_body` 不复用 `facts.is_empty()` 早退→R21 ①）；我独立复测 **16/16 例 R32=0→R34=1**；闭包外/绑定/vec_push/`*r`/赋值保持拒；**零回归**（R21–R32 gate、旧探针、闭包 FP 允许例全 0 diff）；R34 borrow 164/测试 1896；verify R34 FN 报告已现；R34 起已确认 FN=0（待 P36b verify）；IR-83 OPEN。
+- **2C 更正**：循环/while 重初始化后使用：Rust E0499→Man 拒**对齐（非 FP；C12 原冻结更正）**；多 cap 闭包移出不相交：clean 探针 Man 允/Rust 允**对齐**（原 FP 系 `w2` 先移入 vv 的探针基数错误）；A16/D10 直接移出 `&mut` 字段=FP（`&mut *`/方法替代允）；A13/A14/A15/A17/A18/B6/B7/B13/B14 冻结不变。
+- **C23 独立复核**：distinct-pair loop Man 允/Rust E0499；same-pair+使用/循环 Man 拒/Rust E0499 对齐；nonloop same-pair g 未用 Man 允/Rust E0499（C23b）；g 使用后 Man 拒；逐次无重叠/g 每轮 drop→**无真实别名/运行时问题**；Lead D329 接受文档化不修；非 FN/P0。
+- **状态**：v56 83/OPEN 8（P0 4；P2 4；closed 67；P0 45/41）；B9 34/40；R34 未 clean（波次）；R35 WIP；R32 未 clean/P36a 阻塞（CI 账单）；R33 收口；R31 clean；不预判 v57；无发布/P0/L2；task-110 in_progress。

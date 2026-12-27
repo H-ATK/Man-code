@@ -827,3 +827,5 @@
 ### P36 矩阵 2B：**FN 确认（闭包体元素来源；IR-83 同族；预存 R24–R32；必修 R34–R36）**；FP-frozen 循环重初始化/多 cap/`&mut` 字段直移；R34 WIP；R32 未 clean；v56
 - 新确认 FN：闭包体 `take_wn(sa.arr[0].inner)`/`take_w2(sa.arr[0])`/`O2(sa.arr[0])`/tuple/format/条件/本地数组/嵌套闭包→Man 允/Rust E0507；闭包外正确拒；R24–R32 均 0；必修 R34–R36；IR-83 OPEN（同族）。
 - FP-frozen 新增：循环内重初始化、多 cap 移出、直接 `&mut` 字段移出（`&mut *`/方法可替代）；R34 WIP 仅 borrow_soundness.rs；R32 未 clean/P36a 阻塞；v56 83/OPEN 8；不预判 v57。
+### P36 矩阵 2C/R34：D325 FN 已修（16/16 独立复测；零回归；R34 起 FN=0 待 verify）；2C 更正（循环重初始化/多 cap=对齐非 FP）；C23/C23b Rust 保守差异接受；R34 未 clean；R35 WIP；v56
+- FN 修复独立确认 16/16；零回归；IR-83 OPEN；C23 无真实别名；R34 borrow 164/1896；R34 未 clean；R35 WIP；R32/P36a 阻塞；v56 83/OPEN 8；不预判 v57。
