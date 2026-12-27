@@ -1,0 +1,830 @@
+{
+  "schema": "independent-review-external-human-audit-index/1",
+  "task": "task-121 (D361)",
+  "generated_at": "2026-12-27T17:51:02+08:00",
+  "generated_by": "independent-review (L2 read-only AI agent)",
+  "purpose": "Material package/index for an external human auditor arranged by the user; NOT an audit/sign-off/gate pass/clean claim/IR close/release.",
+  "baseline": {
+    "repo": "H-ATK/Man-code",
+    "visibility": "public (D353)",
+    "branch": "main",
+    "head_commit": "0d59e191d7c07fe68465817f919e6de8d11eb810df305420f0ca2e2fbf8e6035",
+    "snapshot_as_of": "2026-12-27 18:0x (+08:00)",
+    "b9": {
+      "rounds": "40/40 closed",
+      "clean": "36/40 (R1-R32, R37-R40)",
+      "not_clean": "R33-R36",
+      "p36a": "clean",
+      "p36b": "NOT clean (R36 tree=FN-2 OPEN; fixed R37; not retroactive)",
+      "p36c": "clean",
+      "p36": "NOT clean (6/10 clean)",
+      "clean_40_40": "NOT established",
+      "b8_archive": "29/40",
+      "b7_archive": "29/40"
+    },
+    "b10": {
+      "rounds": "2/40",
+      "non_b9": true,
+      "r1": "d1ba3023/72248415 A40 family FIXED; CI 52088269927 4/4 success; independent review b553ead0; no B10 clean",
+      "r2": "4c3b5cb6/ca25ee99 A47 claimed FIXED; CI 52090083299/52090107261 in_progress; verify pending; not independently reviewed by this package; no B10 clean",
+      "b10_r3_wip": "uncommitted working-tree WIP; NOT evidence"
+    },
+    "gate_l": "NOT_PASSED; 0 items signable; P0 GAP-03/07/25 OPEN (no waiver)",
+    "ir83": "OPEN [P0]; closure deferred to Gate-L/GAP-03 stage by Lead; AI does not self-close",
+    "v56": {
+      "findings_total": 83,
+      "closed_by_review": 66,
+      "cwl": 1,
+      "fixed": 4,
+      "partial": 4,
+      "open": 8,
+      "open_p0": [
+        "IR-01",
+        "IR-02",
+        "IR-03",
+        "IR-83"
+      ],
+      "open_p2": [
+        "IR-28",
+        "IR-29",
+        "IR-35",
+        "IR-38"
+      ],
+      "open_p1": [],
+      "closed_total": 67,
+      "p0_total": 45,
+      "p0_closed": 41,
+      "p0_open": 4
+    },
+    "release": "GitHub releases=0; remote tags=0 (git ls-remote --tags origin empty; API releases=0/tags=0); local clone has 6 stale tags (dev-latest, v0.1.0-v0.5.0; 2026-12-08..12) NOT pushed to origin; not a release; release.yml disabled (D121-D125); GL-10 no-release policy per D361",
+    "license": "MITNC-1.0 (source-available; non-OSI); 10-repo consistency claim (D92)",
+    "c4_c5": "C+4 frozen/DEFERRED (D178); C+5=A; GAP-35 OPEN",
+    "man_code_public": "D353; other repos/Gitee unchanged (Gitee private mirror, not audit target)"
+  },
+  "audit_boundary": {
+    "external_auditor": "arranged by user; not yet arranged/started as of snapshot",
+    "ai_l2_l3": "project-internal AI review/verify levels; NOT external human audit; not a substitute for it; not a Gate-L sign-off",
+    "not_audit": "this package, AI reports, CI green, gate PASS, matrices, internal dogfood, demo/benchmarks, user confirmation are not external audit",
+    "scope": "Gate-L (language ring) + H-ATK/Man-code; Gate-E/Gate-S/other private repos out of scope unless user authorizes otherwise",
+    "no_signoff": "AI does not sign, close IRs, pass gates, waive P0, or release on behalf of the auditor/user",
+    "p0_no_waiver": true,
+    "no_v57_prediction": true,
+    "no_release": true
+  },
+  "gate_items": [
+    {
+      "id": "GL-01",
+      "status": "partial/not passed",
+      "summary": "CI 4/4; Linux full; QEMU; install fixtures; missing clean current-tree VM, real-load perf gate (D73/GAP-13), no-P0 (GAP-03/07/25 open), Tier 1, external audit"
+    },
+    {
+      "id": "GL-04a",
+      "status": "partial",
+      "summary": "drop/use-after/double-drop; field/Box drop flags; missing Drop trait/pattern binding/generic move/panic=abort"
+    },
+    {
+      "id": "GL-04b",
+      "status": "not started",
+      "summary": "user generics (monomorphization/mangling/budget/dedup) not done"
+    },
+    {
+      "id": "GL-04c",
+      "status": "partial",
+      "summary": "ISR/atomics/Send-Sync/CriticalSection/Shared parts; missing thread model/data races/SMP/23 chapter completeness; real SMP ENV"
+    },
+    {
+      "id": "GL-04d",
+      "status": "partial",
+      "summary": "Cap audit; UserPtr/UserSlice/copy/range; missing Cap revoke/epoch, page tables/CR3, syscall copy/validate, ABI version; GAP-07"
+    },
+    {
+      "id": "GL-04e",
+      "status": "not started",
+      "summary": "cross-package #[internal] missing"
+    },
+    {
+      "id": "GL-04f",
+      "status": "partial",
+      "summary": "tuples/for destructuring/@ basics; missing full @/pattern sugar/fmt wrap; GAP-19"
+    },
+    {
+      "id": "GL-05",
+      "status": "partial",
+      "summary": "tutorial v0.3.2/HTML frozen; manual examples/QEMU; manual 14/15/16/17 synced by task-117 (B2); missing full list single-source, tutorial coverage, read-only-can-write; not closed"
+    },
+    {
+      "id": "GL-06",
+      "status": "not done",
+      "summary": "D0-D0.8 18 modules/91 tests/5,355 lines (incl tests/comments); D1-D4 depend on GL-08; >=5k non-trivial program on Windows/Linux with LSP/DAP/fmt/pkg not done; B3 task-119 waits B10 R3 quiet window"
+    },
+    {
+      "id": "GL-07",
+      "status": "partial",
+      "summary": "diag/keyword/attrs/CLI contract-all PASS; task-118 B4: R-11/BI-30 addressed, contract-bi 0 fail/0 warn/2 info, 9 source-missing classified planned/unimplemented, evidence archived; GL-07 not closed; B5 HTML not authorized"
+    },
+    {
+      "id": "GL-08",
+      "status": "not done",
+      "summary": "only G8-0 OOM->panic and G8-3 startup contract; host std/allocator/Region/PlatformSpec/FFI not done"
+    },
+    {
+      "id": "GL-09",
+      "status": "not passed",
+      "summary": "borrow 170; B9 FN fixed; ISR/atomics parts; conformance/diff/QEMU/real_bench/H3; Linux full; AI independent review; missing GAP-03/07/25, GL-04c/d, GL-04a+GL-08, ABI/FFI, engineering/debug, GL-05/06/07, external audit"
+    },
+    {
+      "id": "GL-10",
+      "status": "not passed",
+      "summary": "O-levels/diffs/QEMU/H3; missing edition/ABI stability, GAP-25 closure, release/update/rollback (GAP-12), data-loss P0 drill, upgrade/downgrade/rollback evidence+sign-off; release disabled; policy needs user"
+    },
+    {
+      "id": "GL-11a",
+      "status": "partial",
+      "summary": "const eval/const fn/static/assert/layout builtins; missing const generics, bitfields (OQ-U-05/06), full const eval, budgets; GAP-28"
+    },
+    {
+      "id": "GL-11b",
+      "status": "partial",
+      "summary": "NLL/may-liveness/driver regression partial; GAP-29 open; real driver evidence deferred"
+    },
+    {
+      "id": "GL-11c",
+      "status": "partial",
+      "summary": "Box/HashMap/Vec/String parts; missing host std/allocator/TLS/threads/async; GAP-30; depends GL-08"
+    },
+    {
+      "id": "GL-11d",
+      "status": "not done/ENV",
+      "summary": "QEMU/real_bench/AI review only; real x86_64+UEFI, Cortex-M/SBC, SMP/DMA/IOMMU, real drivers/kernel/Pure dogfood, real-load perf, external audit missing; EFI stub+QEMU-OVMF work item task-122 pending; physical UEFI ENV_BLOCKED; GAP-31"
+    },
+    {
+      "id": "GL-11e",
+      "status": "partial",
+      "summary": "DAP/CI/conformance/evidence scripts; missing multi-frame/CFI/full vars/panic frames, current clean Windows/Linux VM; GAP-24/GL-01/GL-10"
+    },
+    {
+      "id": "GL-11f",
+      "status": "not done/ENV",
+      "summary": "SMP memory model/ISR/DMA/IOMMU/litmus; language ISR/atomics parts only; hardware ENV"
+    },
+    {
+      "id": "GL-11g",
+      "status": "partial",
+      "summary": "Cap/UserPtr first cuts; missing revoke/epoch/page tables/syscall/shared/device caps/ABI; GAP-07"
+    },
+    {
+      "id": "GL-11h",
+      "status": "not done",
+      "summary": "FFI/ABI/host std/PlatformSpec/allocator; TLS/threads/varargs/unwind/C linking missing; depends GL-08/GAP-10/20"
+    },
+    {
+      "id": "GL-11i",
+      "status": "partial",
+      "summary": "mixed-path drop flags; missing Drop trait/generic move/pattern binding/panic=abort; GL-04a"
+    },
+    {
+      "id": "GL-11j",
+      "status": "partial",
+      "summary": "conformance/diff/O-levels/QEMU/H2/miscompile probes/H3/repro partial; GAP-25 still OPEN; multi-target/multi-O/repro/independent/external audit missing"
+    },
+    {
+      "id": "GL-11k",
+      "status": "not done/partial",
+      "summary": "stability/ABI/edition; C+4 frozen; release/rollback/edition/deprecation missing; GL-10; user release decision"
+    },
+    {
+      "id": "COMMON-01",
+      "status": "not signed off",
+      "summary": "MITNC license/10 repos claim; no walls/telemetry; reproducible/SBOM partial; actual external-user use evidence OPEN/needs user (internal dogfood not enough); honest status sign-off missing"
+    }
+  ],
+  "open_p0": [
+    "GAP-03",
+    "GAP-07",
+    "GAP-25",
+    "IR-83",
+    "IR-01",
+    "IR-02",
+    "IR-03"
+  ],
+  "open_p1_gaps": [
+    "GAP-28",
+    "GAP-29",
+    "GAP-30",
+    "GAP-31"
+  ],
+  "open_other_gaps": [
+    "GAP-35",
+    "GAP-09",
+    "GAP-10",
+    "GAP-12",
+    "GAP-13",
+    "GAP-17",
+    "GAP-19",
+    "GAP-20",
+    "GAP-22",
+    "GAP-11",
+    "GAP-24"
+  ],
+  "fp": {
+    "b9_p36_frozen": [
+      "A13",
+      "A14",
+      "A15",
+      "A16/D10",
+      "A17",
+      "A18",
+      "B6",
+      "B7",
+      "B13",
+      "B14",
+      "A40 family (B9/P36; FIXED in B10-R1)",
+      "A47 (B9/P36; FIXED in B10-R2)",
+      "complex reinit remaining",
+      "formal closures/cross-function",
+      "Vec-of-agg/Rvalue residual"
+    ],
+    "b10_fixed": {
+      "A40 family": "B10-R1 d1ba3023; independent review b553ead0; R1 CI 4/4",
+      "A47": "B10-R2 4c3b5cb6; claimed FIXED; R2 CI in_progress; verify pending; not independently reviewed in this package"
+    },
+    "fn_diff_accepted": [
+      "C23",
+      "C23b",
+      "A32/H7/H8"
+    ],
+    "gaps": [
+      "GAP-03 E5/E6 (return t.0/return w/return refs; v1 no lifetimes)",
+      "GAP-03 HashMap aggregate values (B18/B19=N/A; HashMap<i64,i64> only; E-UNSUPPORTED)",
+      "GAP-03 Vec-of-agg/VecExtend/VecGet residual",
+      "GAP-03 complex/loop reinit",
+      "GAP-03 formal closure params/cross-function",
+      "GAP-19/GL-04f",
+      "GAP-17/GL-08",
+      "GAP-10 ABI/FFI",
+      "GAP-24 debug"
+    ],
+    "unverified_not_claimed": [
+      "Rust full equivalence",
+      "Gate-L/1.0 completion",
+      "P36/B9 clean 40/40",
+      "P36b clean",
+      "IR-83 closed",
+      "release",
+      "real hardware/UEFI clean VM/SMP/external human audit/COMMON-01 actual use"
+    ]
+  },
+  "clean_status": {
+    "b9_rounds": "40/40 closed",
+    "b9_clean": "36/40 (R1-R32, R37-R40)",
+    "b9_not_clean": "R33-R36",
+    "p36a": "clean 2/2 (R31-R32)",
+    "p36b": "NOT clean (R33-R36; R36 tree=R35 with FN-2 OPEN; R37 fix not retroactive)",
+    "p36c": "clean 4/4 (R37-R40)",
+    "p36": "NOT clean (6/10 clean)",
+    "clean_40_40": "NOT established; 40/40 clean only if Lead explicitly retroactively reclassifies P36b with caveats (verify/independent do not recommend)",
+    "b10_2_40_non_b9": "B10 R1/R2 not part of B9 clean; no B10 clean claim yet",
+    "ci_b9": {
+      "R31": "52069690900 success 4/4",
+      "R32": "52073235904 attempt3 success 4/4",
+      "R36": "52080147547 attempt2 success 4/4",
+      "R40": "52083678580 attempt2 success 4/4"
+    },
+    "gates": {
+      "R32": "853.4s/1894 PASS",
+      "R36": "758s PASS (R35 tree)",
+      "R40": "765s PASS (R39 tree; 16:47:44-17:00:29)"
+    }
+  },
+  "ci_runs": [
+    {
+      "round": "B9-R31",
+      "run": 52069690900,
+      "head": "4bd0e45c",
+      "attempt": 1,
+      "status": "success 4/4"
+    },
+    {
+      "round": "B9-R32",
+      "run": 52073235904,
+      "head": "e22917c6",
+      "attempt": 3,
+      "status": "success 4/4"
+    },
+    {
+      "round": "B9-R36",
+      "run": 52080147547,
+      "head": "7c731280",
+      "attempt": 2,
+      "status": "success 4/4"
+    },
+    {
+      "round": "B9-R40",
+      "run": 52083678580,
+      "head": "545d8bff",
+      "attempt": 2,
+      "status": "success 4/4"
+    },
+    {
+      "round": "B10-R1",
+      "run": 52088269927,
+      "head": "d1ba3023",
+      "attempt": 1,
+      "status": "success 4/4"
+    },
+    {
+      "round": "B10-R2",
+      "run": 52090083299,
+      "head": "4c3b5cb6",
+      "attempt": 1,
+      "status": "in_progress (snapshot)"
+    },
+    {
+      "round": "B10-R2",
+      "run": 52090107261,
+      "head": "ca25ee99",
+      "attempt": 1,
+      "status": "in_progress (snapshot)"
+    }
+  ],
+  "evidence_files": [
+    {
+      "path": "docs/l9.5/independent-review-external-human-audit-package-gate-l-2026-12-27.md",
+      "kind": "external-audit-package",
+      "type": "file",
+      "sha256": "e4907ebf5708a4956f7cf358a5b494e2cc4ac78b932365dbb1edce33d729f576",
+      "bytes": 36340
+    },
+    {
+      "path": "docs/l9.5/independent-review-gate-l-other-key-blocks-readiness-2026-12-27.md",
+      "kind": "independent-gate-l-readiness-matrix",
+      "type": "file",
+      "sha256": "3b13a8afe4241a141f4c322d89afa308183094279cb7209475e8a50b710bab7c",
+      "bytes": 31364
+    },
+    {
+      "path": "docs/l9.5/independent-review-b10-r1-2026-12-27.md",
+      "kind": "independent-b10-r1-review",
+      "type": "file",
+      "sha256": "d3c40ac4bf4439f0fce31b16a4a5ccd0ff63713ace7a66b38b0bf12234ca0419",
+      "bytes": 10150
+    },
+    {
+      "path": "docs/l9.5/independent-review-p36-final-2026-12-27.md",
+      "kind": "independent-p36-final",
+      "type": "file",
+      "sha256": "254a028e520fc594398571fd687076a9bedc7e895a15d3ad49dddea977fa038b",
+      "bytes": 11815
+    },
+    {
+      "path": "docs/l9.5/independent-review-d353-clean-r32-r36-r40-2026-12-27.md",
+      "kind": "independent-b9-clean-determination",
+      "type": "file",
+      "sha256": "ef606e39d4062e5113a83e1f7e1eaeb847fd2e4bcb7238a1ebed5e32a8188b20",
+      "bytes": 13959
+    },
+    {
+      "path": "docs/l9.5/independent-review-response-status-2026-12-22.json",
+      "kind": "independent-status-v56",
+      "type": "file",
+      "sha256": "ee390674917de842b5750c0d71dfc0c983b6a4a0c6339808444d92201f2adc9b",
+      "bytes": 748393
+    },
+    {
+      "path": "docs/l9.5/p36-rust-diff-matrix-2026-12-27.json",
+      "kind": "b9-b10-rust-diff-matrix-json",
+      "type": "file",
+      "sha256": "3b65dde8ea07bb134271c83b52897afc8634fb212527c94606097cb456c48d1c",
+      "bytes": 46206
+    },
+    {
+      "path": "docs/l9.5/p36-rust-diff-matrix-2026-12-27.md",
+      "kind": "b9-b10-rust-diff-matrix-md",
+      "type": "file",
+      "sha256": "e606bd059eb99dab453bbe3293bab42e6691f6f146a2f6e89309faf781a2a994",
+      "bytes": 23780
+    },
+    {
+      "path": "docs/l9.5/evidence-counts.json",
+      "kind": "evidence-counts",
+      "type": "file",
+      "sha256": "399443b1a2329eb98a2d2d6ca5d6f8482345507affe5684b34a1f7f5eceba1e3",
+      "bytes": 42037
+    },
+    {
+      "path": "docs/l9.5/b9-r40-p36-final-2026-12-27.md",
+      "kind": "b9-r40-final-report",
+      "type": "file",
+      "sha256": "aa575bc1c611f6b21715ed6331fd1ca3a6816002ae468e41ac76f3de75082d0d",
+      "bytes": 9845
+    },
+    {
+      "path": "docs/l9.5/b9-r39-fna-fnb-alias-chain-2026-12-27.md",
+      "kind": "b9-r39-report",
+      "type": "file",
+      "sha256": "bc22358af63ef3b0cea5b22b993c9edc3881a816c792ff2405faadfd4c02ec46",
+      "bytes": 6501
+    },
+    {
+      "path": "docs/l9.5/b9-r38-nested-fn2-closure-2026-12-27.md",
+      "kind": "b9-r38-report",
+      "type": "file",
+      "sha256": "e9079c159b8dca25510a536c666c45a7c72e87a064d3ae63d8ef04b39c90fd3d",
+      "bytes": 6073
+    },
+    {
+      "path": "docs/l9.5/b9-r37-fn2-closure-consumption-2026-12-27.md",
+      "kind": "b9-r37-report",
+      "type": "file",
+      "sha256": "36a16e47534306897ab59c47af8e5c0a347b2ea2a9210410520f0ddfc0af153a",
+      "bytes": 6217
+    },
+    {
+      "path": "docs/l9.5/b9-r36-p36b-wave-close-2026-12-27.md",
+      "kind": "b9-r36-report",
+      "type": "file",
+      "sha256": "ef048c86bbaabbff9fca1e1b96871807ce0cf0fd8c98f44dc5f9db37b3441769",
+      "bytes": 7424
+    },
+    {
+      "path": "docs/l9.5/b9-r32-closure-capture-path-precise-2026-12-27.md",
+      "kind": "b9-r32-report",
+      "type": "file",
+      "sha256": "a8ed9f29ba55fa95f21934eb8a901378e6d0249a111edd305ccfadaf0deb839b",
+      "bytes": 12324
+    },
+    {
+      "path": "docs/l9.5/b10-r1-path-sensitive-closure-consumption-2026-12-27.md",
+      "kind": "b10-r1-report",
+      "type": "file",
+      "sha256": "15c46d1caedb1942f4f53961ffeade8832d28d355298d63e4932d028ac239d9d",
+      "bytes": 6115
+    },
+    {
+      "path": "docs/l9.5/b10-r2-readonly-nested-closure-2026-12-27.md",
+      "kind": "b10-r2-report",
+      "type": "file",
+      "sha256": "3727670abdb90611dcfa3f0adfb6ff27eb12fd3d6790398ecae0d882ae28b423",
+      "bytes": 4749
+    },
+    {
+      "path": "docs/l9.5/mainline-40-rounds-2026-12-26-b9.md",
+      "kind": "b9-ledger",
+      "type": "file",
+      "sha256": "3bf35cc18ecfea9f908f343a409dfa989db1af3bb99ddd8b130d7c88f3bd6337",
+      "bytes": 208528
+    },
+    {
+      "path": "docs/l9.5/mainline-40-rounds-2026-12-27-b10.md",
+      "kind": "b10-ledger",
+      "type": "file",
+      "sha256": "2d6a20b6042d1d74263b43444d748e7f84ce6d2a3188de5ce7ff347cb209a65c",
+      "bytes": 8241
+    },
+    {
+      "path": "docs/l9.5/verify-b9-r40-p36c-final-2026-12-27.md",
+      "kind": "verify-r40-final",
+      "type": "file",
+      "sha256": "e3a414abb2f256316446762f4aa62fa59ecebe171ca4ffa4127086217c19d104",
+      "bytes": 7051
+    },
+    {
+      "path": "docs/l9.5/verify-b9-r38-r39-2026-12-27.md",
+      "kind": "verify-r38-r39",
+      "type": "file",
+      "sha256": "595ceae96a4fd8445b0435be551d81910c4d4d5c1dd75951dfb14d197b9cce98",
+      "bytes": 5897
+    },
+    {
+      "path": "docs/l9.5/verify-b9-r37-2026-12-27.md",
+      "kind": "verify-r37",
+      "type": "file",
+      "sha256": "77c473fac64f7e89003b720d256c36633c12c1c881446d1086d5543482799a95",
+      "bytes": 4545
+    },
+    {
+      "path": "docs/l9.5/verify-b9-r32-2026-12-27.md",
+      "kind": "verify-r32",
+      "type": "file",
+      "sha256": "f7f90a349e8ca03e273c8648aa284e709be6bffeaaeedcf23abd3dc76f1f63c9",
+      "bytes": 5440
+    },
+    {
+      "path": "docs/l9.5/verify-b9-r35-r36-2026-12-27.md",
+      "kind": "verify-r35-r36",
+      "type": "file",
+      "sha256": "da8f2b943688201f89626c3a96a635e0b441368d634ee4a2c7123c305bf92f76",
+      "bytes": 5713
+    },
+    {
+      "path": "docs/l9.5/verify-gate-l-other-key-blocks-t115-2026-12-27.md",
+      "kind": "verify-gate-l-other-blocks",
+      "type": "file",
+      "sha256": "4a415d27130a9cef225c962174ae50c28ec803c9b8c482a1c6ca264b5858f589",
+      "bytes": 10656
+    },
+    {
+      "path": "docs/l9.5/verify-gate-l-other-key-blocks-t115-2026-12-27.json",
+      "kind": "verify-gate-l-other-blocks-json",
+      "type": "file",
+      "sha256": "efeb5c27811f6a2064594cae294062c5d071f0f16d083ec6d620257550a4fc18",
+      "bytes": 20855
+    },
+    {
+      "path": "docs/l9.5/verify-vm-env-audit-2026-12-27.json",
+      "kind": "env-audit",
+      "type": "file",
+      "sha256": "223b859c511942ad40bff8f87b3e7b2ca8d0912175a260837cb7e21b4b4e0e5e",
+      "bytes": 15230
+    },
+    {
+      "path": "docs/l9.5/gl-05-06-07-evidence-gaps-next-batch-2026-12-27.md",
+      "kind": "docs-gl-05-06-07-gaps",
+      "type": "file",
+      "sha256": "d232205374a7bf6b4111a10e8fc4aee386e6e31af76bc8446f76806d6e40f064",
+      "bytes": 10680
+    },
+    {
+      "path": "docs/l9.5/gl-07-b4-r11-bi30-classification-2026-12-27.md",
+      "kind": "docs-gl-07-b4-classification",
+      "type": "file",
+      "sha256": "a6adbcc73dd3ef9f761b99661b83c7cda227dbaa2dda731ce109fb74ae75a72f",
+      "bytes": 6111
+    },
+    {
+      "path": "docs/l9.5/gl-07-contract-all-2026-12-27.json",
+      "kind": "docs-gl-07-contract-all",
+      "type": "file",
+      "sha256": "4a09eea01b24cdb8b73e1bf7ee9c2cda82262662699c2ad2520a5e12948956c6",
+      "bytes": 62493
+    },
+    {
+      "path": "docs/l9.5/gl-07-bi-contract-2026-12-27.json",
+      "kind": "docs-gl-07-bi-contract",
+      "type": "file",
+      "sha256": "cde6a61d681f76e53bb788245410a6d28c0911156e1f8715f1c346dad6f62487",
+      "bytes": 54469
+    },
+    {
+      "path": "docs/l9.5/gate-l-other-key-blocks-fast-order-2026-12-27.md",
+      "kind": "plan-gate-l-other-blocks",
+      "type": "file",
+      "sha256": "ea301cf0a57ab83948685d28191690407369d99953b9f67008beb9239cd419fb",
+      "bytes": 5837
+    },
+    {
+      "path": "docs/l9.5/p36-rust-diff-probes",
+      "kind": "probes-root",
+      "type": "dir",
+      "files": 15
+    },
+    {
+      "path": "docs/l9.5/p36-rust-diff-probes/b10r1",
+      "kind": "probes-b10r1",
+      "type": "dir",
+      "files": 27
+    },
+    {
+      "path": "docs/l9.5/p36-rust-diff-probes/b10r2",
+      "kind": "probes-b10r2",
+      "type": "dir",
+      "files": 11
+    },
+    {
+      "path": "docs/l9.5/p36-rust-diff-probes/r39",
+      "kind": "probes-r39",
+      "type": "dir",
+      "files": 25
+    },
+    {
+      "path": "docs/l9.5/p36-rust-diff-probes/r38",
+      "kind": "probes-r38",
+      "type": "dir",
+      "files": 20
+    },
+    {
+      "path": "docs/l9.5/p36-rust-diff-probes/r37",
+      "kind": "probes-r37",
+      "type": "dir",
+      "files": 25
+    },
+    {
+      "path": "docs/l9.5/p36-rust-diff-probes/r34",
+      "kind": "probes-r34",
+      "type": "dir",
+      "files": 33
+    },
+    {
+      "path": "docs/l9.5/p36-rust-diff-probes/r35",
+      "kind": "probes-r35",
+      "type": "dir",
+      "files": 24
+    },
+    {
+      "path": "docs/l9.5/p36-rust-diff-probes/d325",
+      "kind": "probes-d325",
+      "type": "dir",
+      "files": 15
+    },
+    {
+      "path": "scripts/check.cmd",
+      "kind": "gate-entry",
+      "type": "file",
+      "sha256": "aaee6b3cfea3693c301f0299c7f4f00929773250869d4d7a4edccd567fcdb045",
+      "bytes": 352
+    },
+    {
+      "path": "scripts/check.ps1",
+      "kind": "gate-script",
+      "type": "file",
+      "sha256": "cedd94e647776b265c9a8b913a99e30a85cfb3a014bbe36e511576e0befbfdac",
+      "bytes": 5025
+    },
+    {
+      "path": "scripts/contract-all.ps1",
+      "kind": "contract-script",
+      "type": "file",
+      "sha256": "5d41976d41178e1d76ec95aa99999dfe1ef7f2eb8c5ca52189ca1956ee829f2f",
+      "bytes": 14428
+    },
+    {
+      "path": "scripts/evidence-counts.ps1",
+      "kind": "evidence-script",
+      "type": "file",
+      "sha256": "33d4124c60063ab208459205c77068d288ffa183b7132d2d68fc656ad98aecb7",
+      "bytes": 12581
+    },
+    {
+      "path": "scripts/verify-vm-env-audit.ps1",
+      "kind": "env-audit-script",
+      "type": "file",
+      "sha256": "ef81dc960e3f16774f9ba28eeb97a7e69d1a033890ea45462c701c1876e5cec4",
+      "bytes": 12799
+    },
+    {
+      "path": "规划清单/Man三环Gate清单.md",
+      "kind": "gate-checklist",
+      "type": "file",
+      "sha256": "eae34e08b2380147478ff9e38d6589ff5b7b4089da8fe508bf37ed557a303f82",
+      "bytes": 335670
+    },
+    {
+      "path": "规划清单/Man语言-待修清单.md",
+      "kind": "fix-list",
+      "type": "file",
+      "sha256": "b07b0ca4427f3c33403a04c4e3011d280910f42999116144ba733cd0c5130845",
+      "bytes": 15012
+    },
+    {
+      "path": "设计文档/19-风险登记册与决策记录.md",
+      "kind": "decision-record",
+      "type": "file",
+      "sha256": "b2f6aab7b6ba9bc69eb673ea7f3a71e5018e710612602784d464ba98ba403a8c",
+      "bytes": 628933
+    },
+    {
+      "path": "status/manifest.json",
+      "kind": "status-manifest",
+      "type": "file",
+      "sha256": "d68759731e8fb4dfe0ec58daf5065e76069f7437978a94bd3032a6990aaca25a",
+      "bytes": 32490
+    },
+    {
+      "path": "HANDOFF.md",
+      "kind": "handoff",
+      "type": "file",
+      "sha256": "737bff8baeef0e2d025222883f062de359977cd8e180f1a662f5aabbebd15dae",
+      "bytes": 9585
+    },
+    {
+      "path": "AGENTS.md",
+      "kind": "agents",
+      "type": "file",
+      "sha256": "70ee4e621c42d036842596cd3eff12bad45718c63576aea0edc59844ada0d5ff",
+      "bytes": 15847
+    }
+  ],
+  "missing_paths": [],
+  "evidence_inventory": {
+    "docs_l9_5_md": 630,
+    "docs_l9_5_json": 609,
+    "probe_dirs": 15,
+    "scripts_ps1": 59
+  },
+  "raw_local_access": [
+    "Man大文件/b9-ci-restored-clean-review-2026-12-27/ raw B9 clean",
+    "Man大文件/b9-r*-verify-*/ raw verify",
+    "Man大文件 VM images (Ubuntu/Debian/Fedora/Rocky/win11)",
+    "gate logs e.g. %TEMP%/b9r40-gate.log - not committed, may be cleaned",
+    "temp builds/probes in %TEMP% - not committed",
+    "physical boards/UEFI machines/real hardware - not present",
+    "external users - not available"
+  ],
+  "env_needs_user_blocked": [
+    {
+      "item": "GL-11d/GL-11f/GAP-31 real hardware x86_64+UEFI, Cortex-M/SBC, SMP/DMA/IOMMU",
+      "status": "ENV_BLOCKED/NEEDS_USER (no boards/serial/arm-none-eabi/physical UEFI; EFI stub+QEMU-OVMF is task-122 pending; physical UEFI ENV)"
+    },
+    {
+      "item": "GL-01/GL-10/GL-11e clean VM",
+      "status": "NEEDS_USER/IN_PROGRESS: Linux first task-120 in_progress (QEMU qcow2, quiet window); Windows later needs user UAC/window; current-tree clean VM, offline/rollback, Fedora/RHEL/arm64 open"
+    },
+    {
+      "item": "GL-10 release/update/rollback policy",
+      "status": "NEEDS_USER; releases=0/remote tags=0 (local stale dev-latest/v0.1.0-v0.5.0 unpushed); release.yml disabled D121-D125; no release/tag; D361 confirmation is NOT release authorization"
+    },
+    {
+      "item": "COMMON-01 actual external use",
+      "status": "NEEDS_USER/open; internal dogfood not sufficient; cannot fabricate"
+    },
+    {
+      "item": "external human audit",
+      "status": "NEEDS_USER: auditor arranged by user; not started; AI L2/L3 not external audit"
+    },
+    {
+      "item": "GL-06 dogfood scope/window",
+      "status": "Lead/D360: D0-D0.8 refresh by docs task-119 (waits B10 R3 quiet window); D1-D4 need GL-08; >=5k non-trivial + Windows/Linux toolchain not met"
+    },
+    {
+      "item": "GL-11d UEFI/EFI stub work item",
+      "status": "task-122 pending; physical UEFI ENV_BLOCKED"
+    },
+    {
+      "item": "GL-01 performance gate (D73/GAP-13)",
+      "status": "NEEDS_USER/ENV: multi-machine/RSS/real-load protocol; single real_bench only"
+    },
+    {
+      "item": "GAP-35 install/update clean-env",
+      "status": "OPEN; clean-env needs user window/UAC"
+    }
+  ],
+  "audit_questions": {
+    "baseline_evidence": [
+      "Does HEAD/commits/hashes match reports and CI head SHAs?",
+      "Are CI runs/attempts/jobs consistent with heads (R31/R32/R36/R40/B10-R1/R2)?",
+      "Are reports/JSONs committed with matching content (no post-hoc edits)?",
+      "Is the evidence chain input->run->output->counts->commit reproducible?",
+      "Any secrets/tokens leaked? Any fabricated/overstated evidence?"
+    ],
+    "gate_l": [
+      "Are GL-01/04a-f/05/06/07/08/09/10/11a-k/COMMON-01 statuses honest (0 signable)?",
+      "Are P0 GAP-03/07/25 truly OPEN and not overstated?",
+      "Are GAP-28-31/GAP-35 statuses honest?",
+      "Is GL-06 dogfood >=5k non-trivial + Windows/Linux toolchain truly not met?",
+      "Is GL-07 generation/CI really partial?",
+      "Are ENV/NEEDS_USER/BLOCKED items correctly classified?",
+      "Any demo/benchmark/single-machine evidence used as gate evidence?"
+    ],
+    "clean": [
+      "Does evidence support B9 40/40 closed, clean 36/40, P36a clean, P36b NOT clean (R36 FN-2), P36c clean, P36 not clean?",
+      "Would you accept any other clean 40/40 reading?",
+      "Is B10 2/40 correctly kept outside B9 clean?",
+      "Are B10-R1 A40 and B10-R2 A47 fixes as claimed (R2 CI in progress, verify pending)?"
+    ],
+    "p0_ir_fp": [
+      "Is IR-83 scope/caveats/closure preconditions clear and OPEN?",
+      "Is P0 no-waiver respected (IR-01/02/03/83, GAP-03/07/25)?",
+      "Are FN=2 family fixes (A26/A29/A34/A35/A39/A43/A45/A46) genuine and independently verified?",
+      "Are A40/A47 fixed only in B10 (not B9), A13-A18/B6/B7/B13/B14/A16-D10 frozen FP, C23/C23b/A32 FN-DIFF, GAP-03 E5/E6, HashMap N/A, formal closures/cross-function/complex reinit honestly not claimed verified?",
+      "Any new FN/P0 family missed?"
+    ],
+    "source_technical": [
+      "Review crates/l-borrow/src/check.rs check_closure_consumption (CFG may-count; B10-R1), closure_consumption_inherited (B10-R2), closure_capture_moves, closure_body_uses_caps, check_aggregate_move_uses, move/drop checks.",
+      "Sample Rust differential probes; test FP/FN-DIFF/FN claims independently; watch for test blind spots/overfitting.",
+      "Any alias/dangling/drop/reinit/OOM counterexamples? Is B10-R3 uncommitted WIP excluded from evidence?"
+    ],
+    "environment_governance": [
+      "Are real hardware/UEFI/EFI stub/SMP/clean VM/release/rollback/external users/external audit honestly ENV/NEEDS/BLOCKED?",
+      "Is UEFI default work item (task-122) not claimed complete?",
+      "Is no-release policy respected (no Release/tag; release.yml disabled)?",
+      "Were C+4 frozen/C+5=A/GAP-35/D353/D361 respected?",
+      "Any AI overreach/self-signing/claiming Gate-L/1.0/clean 40/40/IR closure/external audit passed?",
+      "Are failed attempts and corrections preserved?"
+    ],
+    "overall": [
+      "If you had to judge, would Gate-L pass? What are the shortest real path and hard blockers?",
+      "Are B9/B10 clean claims credible?",
+      "Which \"done/verified\" claims do you reject?",
+      "What is unreachable/needs rerun or user/Lead provisioning?"
+    ]
+  },
+  "repro_commands": [
+    "git clone https://github.com/H-ATK/Man-code",
+    "git checkout <commit>; git rev-parse HEAD",
+    "powershell scripts/check.cmd  (Windows full gate; ~13-15 min; Rust 1.100.1/LLVM 23.1.7/QEMU/OVMF)",
+    "cargo test -p lanc --test borrow_soundness  (170 expected)",
+    "cargo test --workspace --no-fail-fast  (see evidence-counts.json; gate expected 1902)",
+    "scripts/contract-all.ps1 -CheckOnly; scripts/evidence-counts.ps1 -CheckOnly",
+    "lanc --check/--run <probe.man>; Rust rustc --edition=2021 controls",
+    "GitHub Actions: https://github.com/H-ATK/Man-code/actions/runs/<run-id>"
+  ],
+  "limitations": [
+    "Read-only material package; NOT an audit; no gate/CI/VM/real-hardware/dogfood/HTML rerun by this package.",
+    "B10-R2 not independently reviewed here (claims from report; R2 CI in progress; verify pending); B10-R3 WIP uncommitted not evidence.",
+    "B10 dynamic; snapshot 2026-12-27 18:0x; pin a commit.",
+    "Local raw evidence/VM/hardware/actual users not in public repo; auditor access depends on user/Lead; unreachable=unverified.",
+    "External auditor not yet arranged/started; AI L2/L3 is not external human audit.",
+    "No sign-off, no IR close, no P0 waiver, no release, no v57 prediction.",
+    "Release/tag note: GitHub releases=0 and remote tags=0; local clone contains older unpushed tags (dev-latest, v0.1.0-v0.5.0); not a release."
+  ]
+}

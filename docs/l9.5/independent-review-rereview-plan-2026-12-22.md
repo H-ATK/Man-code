@@ -791,3 +791,5 @@
 - clean 复核报告已交；R32/R36/R40 CI 4/4；R36 树 FN-2 OPEN；IR-83 OPEN（不自行关）；B9 结束；下一阶段 Gate-L 其他关键块；B10（A40 fixed/A47 FP）非 B9；不预判 v57；无发布/P0/L2。
 ### task-114：Gate-L readiness 矩阵 + B10-R1 复核 + 下一批（P0/GL-04/GL-11 核心优先；证据并行；真机/干净 VM/发布/外部用户待用户）；IR-83 OPEN；v56
 - Gate-L NOT_PASSED；0 可签核；GAP-03/07/25 OPEN；GL-06 范围待 Lead；GL-11d/11f ENV；GL-10 发布回滚待用户；COMMON-01 外部使用；B10-R1 未 clean（CI+verify 待）；B10 非 B9；B9 clean 36/40；不预判 v57；无发布/P0/L2。
+### task-121：外部人类审计材料包/索引已交；外部审计员由用户安排（未开始）；Gate-L NOT_PASSED/0 可签核；待用户/Lead：审计员安排、clean VM 窗口、UEFI 工作项、GL-10 发布政策、COMMON-01 外部使用；IR-83 OPEN；v56
+- 材料包 md+json；B10 2/40 非 B9；R2 CI 进行中/verify 待；task-120/122；不代签/不关 IR/不发布/P0 不 waiver；不预判 v57；无发布/P0/L2。

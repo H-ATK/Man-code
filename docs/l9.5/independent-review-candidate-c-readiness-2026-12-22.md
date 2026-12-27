@@ -847,3 +847,5 @@
 - CI R32/R36/R40 4/4；R36 树 FN-2 OPEN→P36b 不 clean；B9 clean 36/40；IR-83 OPEN；不预判 v57；无发布/P0/L2。
 ### task-114：Gate-L readiness（NOT_PASSED；0 可签核；P0 GAP-03/07/25 OPEN；GL-06 最长筹备；GL-11d ENV；GL-10 用户发布；COMMON-01 需外部用户）；B10-R1 复核（A40 fixed 确认；A47 FP；零回归；未 clean）；下一批核心优先；v56
 - 报告已交；与 verify t115/docs task-116 一致；B9 clean 36/40 不变；B10 1/40 非 B9；IR-83 OPEN；不预判 v57；无发布/P0/L2。
+### task-121：外部人类审计材料包/索引已交（NOT an audit；AI L2/L3 ≠ 外部审计；外部审计员用户安排）；Gate-L NOT_PASSED/0 可签核/P0 GAP-03/07/25 OPEN；IR-83 OPEN；B9 clean 36/40/P36b 不 clean；B10 2/40 非 B9；releases=0/remote tags=0；v56
+- 材料包 md+json 已交（52 证据哈希）；审计边界/问题/复跑/ENV/NEEDS 清单；不代签/不关 IR/不发布/P0 不 waiver；不预判 v57；无发布/P0/L2。
