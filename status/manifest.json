@@ -1,6 +1,6 @@
 {
   "stage": "**B10 2/40（R1–R2 收口：A40 族 + A47 FP FIXED；borrow 170；测试 1902；B10 非 B9）**；**B9 40/40 收口；clean 36/40；P36a/P36c clean、P36b/P36 不 clean（D355）**；**IR-83 [P0] OPEN（v56：83/OPEN 8；P0 4；P2 4；closed 67；P0 45/41；留 Gate-L/GAP-03 收口阶段）**；**用户选 C → Gate-L 其他关键块**；**Gate-L NOT_PASSED；1.0 未完成**；无发布/P0 不 waiver/L2；不预判 v57。",
-  "updated_at": "2026-12-27T17:44:23+08:00",
+  "updated_at": "2026-12-27T21:30:00+08:00",
   "tests": 1902,
   "commit": "4c3b5cb6",
   "release_status": "NO_RELEASED_VERSION；Gate-L NOT_PASSED；1.0 未完成；发布仅用户决定",
@@ -77,7 +77,10 @@
     "gate_l_verify": "task-115 Gate-L 其他块 36 项矩阵/GL-09/10 PARTIAL/GL-11d/GL-01（D358 验收 734bc9e1）；B10 CI 跟踪",
     "docs": "task-113/116/117 已验收（B9 clean 36/40、GL-05/06/07）；B2/B3/B4 批准；B5 HTML 未授权；task-118/119 进行中/待",
     "pending": "clean VM 需用户；UEFI 无 EFI stub 范围待用户；GAP-35 OPEN；R-11/BI-30/9 source-missing 已决策",
-    "done": "task-99/100/105–112/113/115/116/117 completed（P33–P36/docs/Gate-L 其他块）"
+    "done": "task-99/100/105–112/113/115/116/117 completed（P33–P36/docs/Gate-L 其他块）",
+    "clean_vm_linux": "task-120 in_progress (verify-release): clean VM Linux first; quiet window/lock; VM assets; report if UAC/window needed; Windows later; no fake",
+    "external_audit_package": "task-121 in_progress (independent-review): external human audit package/index; human auditor still user; no proxy sign",
+    "uefi_work_item": "task-122 pending/unowned: EFI stub + QEMU-OVMF work item (B10 R3+/GL-11d/GL-09); physical UEFI ENV_BLOCKED; no fake"
   },
   "b7": {
     "rounds_done": 29,
@@ -471,9 +474,11 @@
     "r1_review": "independent b553ead0: A40 FIXED confirmed; A47 FP; FN-2/nested/alias zero regression; no new FN; B10-R1 not clean (CI 52088269927 in_progress; verify pending); B10 1/40 non-B9",
     "r2": {
       "commit": "4c3b5cb6",
-      "status": "A47 fixed; consuming inner rejected; B10 not B9; not clean",
-      "backfill": "4c3b5cb6"
-    }
+      "backfill": "ca25ee99",
+      "report": "b10-r2-readonly-nested-closure-2026-12-27.md",
+      "status": "A47 FIXED; borrow 170/test 1902/matrix 111; CI 52090083299/52090107261 in progress/queued; verify pending; not clean"
+    },
+    "r1_ci": "52088269927 4/4 success (backfill d42e1ad3)"
   },
   "ci_status": "D321 账单阻塞（R32–R40 未 clean）→ D352 用户选 B 临时公开 → D353 保持 public；D354：R32/R36/R40 均 4/4 success；D355 clean 36/40（P36a/P36c clean、P36b/P36 不 clean）；B10-R1 run 52088269927 4/4 success；B10-R2 runs 52090083299/52090107261 排队/进行中",
   "p36": {
@@ -508,7 +513,8 @@
     "independent_matrix": "b553ead0; NOT_PASSED; 0 signable; core-first confirmed"
   },
   "d358": "verify task-115 734bc9e1 accepted: 36-item matrix; GL-09/10 partial; GL-11d env blocked/partial; GL-01 CI/Linux evidence, clean VM needs user; UEFI no EFI stub needs scope; B10 CI queue; B10 1/40 not clean; docs 117/118; independent 114; IR-83 OPEN; no release/P0 waiver/L2",
-  "pending_user": "UEFI/real-hw scope; clean-VM window (Linux first/Windows later); external human audit; B10 R2+ core-first priority confirm; GL-10 release/rollback policy; COMMON-01 external use",
+  "pending_user": "human external auditor arrangement; clean-VM Windows UAC/window; physical UEFI hardware (optional); GL-10 release/rollback policy separate; COMMON-01 external users; clean VM Linux may need UAC/window",
   "d359": "docs task-117 ebd1f6fc accepted (5 docs-only manual 14/15/16/17+README; B9 R21-R40; no tutorial/HTML; no closure claims); task-118 in_progress; task-119 blocked (117 done); independent task-114 draft untracked (core-first; GAP-03/07/25+GL-04d+GL-11j+GL-04c; evidence parallel); B10 d3764e5a state sync 1/40 CI queued; user decisions pending UEFI/clean VM/external audit/B10 priority; no release/P0 waiver/L2",
-  "d360": "independent task-114 b553ead0 accepted: Gate-L readiness NOT_PASSED/0 signable; B10-R1 review A40 FIXED/A47 FP/no new FN/B10-R1 not clean; next batch core-first GAP-03->GAP-07/GL-04d->GAP-25/GL-11j->GL-04c; GL-06 D0 scope docs task-119; tasks 118 in progress, 119 blocked; B10 1/40 non-B9 CI queued; IR-83 OPEN; no release/P0 waiver/L2"
+  "d360": "independent task-114 b553ead0 accepted: Gate-L readiness NOT_PASSED/0 signable; B10-R1 review A40 FIXED/A47 FP/no new FN/B10-R1 not clean; next batch core-first GAP-03->GAP-07/GL-04d->GAP-25/GL-11j->GL-04c; GL-06 D0 scope docs task-119; tasks 118 in progress, 119 blocked; B10 1/40 non-B9 CI queued; IR-83 OPEN; no release/P0 waiver/L2",
+  "d361": "User confirmed core-first + defaults: UEFI=EFI stub+QEMU-OVMF work item (task-122; physical UEFI ENV); clean VM Linux first (task-120 verify; Windows later); external audit package (task-121 independent; auditor user); GL-10 no release policy unchanged; COMMON-01 external users open; B10 2/40 (A47 fixed; R1 CI 4/4; R2 CI in progress; non-B9); docs task-118 pending commit; IR-83 OPEN; no release/P0 waiver/L2"
 }

@@ -3,6 +3,7 @@
 > 当前值只认 `status/manifest.json` + 本文件；历史/决策全文见 `设计文档/19`、B9/B10 台账、`docs/l9.5`、git。许可证 MITNC-1.0；Gate-L **NOT_PASSED**；1.0 未完成；无发布；P0 不 waiver；L2；C+4 冻结/C+5=A；GAP-35 OPEN。
 
 ## 当前状态
+- **D361 用户“确认”**：core-first 确认；**UEFI 默认 EFI stub+QEMU-OVMF（task-122；物理真机 ENV）**；**clean VM Linux 先（task-120 verify；Windows 后/UAC）**；**外部审计材料包（task-121 independent；人类审计员仍需用户）**；**GL-10 不发布/政策另定**；COMMON-01 外部使用仍开放；**B10 2/40**（R1 A40 FIXED；R2 A47 FIXED；R1 CI `52088269927` 4/4；R2 CI `52090083299`/`52090107261` 进行中；B10 非 B9、无 B10 clean）；docs task-118 报告已出现待验收；IR-83 OPEN；Gate-L NOT_PASSED；不发布/P0 不 waiver/L2。
 
 - **B10-R2 收口（R42+；B10 第二轮；非 B9）**：**A47 只读内层闭包两次 FP 修复**——`crates/l-borrow/src/check.rs` 新增 `closure_consumption_inherited`（全局不动点：闭包体继承的可消费 cap 集合；只读捕获闭包不传播）+ `check_closure_consumption` 闭包体 seed 仅取 `inherited_caps`；`f=|| sa.w.inner.r.a; g=|| { f(); f() }; g()` → **允**（Rust 允；R39–R41 拒）；Q1–Q4 允；Q5–Q10 可消费内层两次/循环/alias/嵌套/别名链/外层两次 → **仍拒**（E0382）；r37/r38/r39/b10r1 探针回归保持；新 `readonly_nested_closure_twice_b10r2`（4 允+6 拒）；borrow 169→**170**；总测试 **1902**；R-12 11/11（sha `9C0F06712078DD95`）；矩阵 111 行（A47=FIXED B10-R2；A50=CLOSED；`CLOSED 82 / FP 9 / FIXED 10`）；探针 `p36-rust-diff-probes/b10r2/`；**B10 2/40；非 B9；不混入 B9 clean**；`4c3b5cb6`。
 - **B10-R1 收口（R41+；B10 首轮；非 B9）**：**A40 族保守 FP 修复**（`check_closure_consumption` 扁平计数→CFG 前向 may-count；`if/else 各一次`、提前返回守卫、`if/else 各 return`、分支 alias 各一次 → 允；顺序/join/循环/同分支两次/alias 后复用 → 拒）；A47 原仍 FP（R2 已修）；borrow 169；测试 1901；矩阵 110→111 行；探针 `b10r1/`；`d1ba3023`/回填 `72248415`。
