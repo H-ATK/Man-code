@@ -1,6 +1,6 @@
 {
   "stage": "**B13 27/40（新批；B12 停 1/40、B11 停 6/40、B10 停 28/40 保留）**：R1 批15；R2 批16；R3 GL-04c 评估；R4 批17；R5 A65；R6 A66；R7 记录对齐；R8 A67；R9 A68；R10 DAP 加固；R11 GL-04a/GL-11i 评估；R12 C12 更正+抽验；R13 批 18；R14 批 19；R15 批 20；R16 批 21；R17 批 22；R18 批 23；R19 批 24；R20 半程审计；R21 批 25；R22 批 26；R23 批 27；R24 批 28；R25 批 29；R26 批 30；**R27 批 31（闭包/for-struct 4 O 级；miscompile 47/47）**；borrow 179；测试 1954；B9 40/40、clean 36/40（D355）；IR-83 OPEN；GL-04a/GL-04c 🟡；GL-07 CLOSED；全量门待锁窗口；**CI：B13-R10/R12/R13/R14/R15/R16/R17/R18/R19/R21/R22 4/4；B13-R9 att2 success；R23–R26 in_progress**；Gate-L NOT_PASSED；不发布/P0 不 waiver/L2；1.0 未完成；不预判 v57。",
-  "updated_at": "2026-12-27T23:31:55+08:00",
+  "updated_at": "2026-12-28T05:30:00+08:00",
   "tests": 1954,
   "commit": "B13-R27（本轮单 commit；见 git log）",
   "release_status": "NO_RELEASED_VERSION；Gate-L NOT_PASSED；1.0 未完成；发布仅用户决定",
@@ -62,8 +62,10 @@
     "b13_batch_verify_2": "task-159 COMPLETED/accepted: 26b895d8 (B13 R9–R20 verify 28/28; R9 binary aadcc605)",
     "b13_independent_audit_2": "task-158 COMPLETED/accepted: b13 R6–R10 audit",
     "glibc_boundary_docs": "task-160 COMPLETED/accepted: e89c100a (A59 probe R24→R25; A67 6/6; A68 7/7)",
-    "b13_ci_followup": "task-161 pending (verify): CI backfill R18/R19/R21/R22/R23+; R21/R22 representative probes; keep failures/att distinctions; no full gate/no clean; non-B9",
-    "glibc_docs_correction": "task-162 COMPLETED/accepted: d7a7d1f1 (3 docs-only; GL-01 matrix/README/18 corrected per readelf D402: lanc musl static-pie no glibc; full toolchain >=2.38; Rocky9 lanc/install/rpm run but full toolchain unsupported/overall fail; Rocky10 current untested; old lanc>=2.39 historic; D398 pending user; contract-bi 0/0/2; [skip ci])"
+    "b13_ci_followup": "task-161 COMPLETED/accepted: 2c10270f (R18/R19/R21/R22 CI att1 success; R23-R26 in_progress; R21 6/6 and R22 6/6 probes = 12/12; R9 att1 P-18 candidate retained; no full gate/no clean; non-B9)",
+    "glibc_docs_correction": "task-162 COMPLETED/accepted: d7a7d1f1 (3 docs-only; GL-01 matrix/README/18 corrected per readelf D402: lanc musl static-pie no glibc; full toolchain >=2.38; Rocky9 lanc/install/rpm run but full toolchain unsupported/overall fail; Rocky10 current untested; old lanc>=2.39 historic; D398 pending user; contract-bi 0/0/2; [skip ci])",
+    "b13_batch_verify_3": "task-163 pending (verify): R23-R27 and R28-R40 final batch verify + CI backfill; R23-R26 in_progress; R27+; no full gate/no clean; non-B9",
+    "b13_independent_audit_3": "task-164 pending (independent): audit B13 R21-R27/CI/计数/R20 half-audit boundary/close-out risks; read-only"
   },
   "b7": {
     "rounds_done": 29,
@@ -377,7 +379,7 @@
     "rounds_committed": 27,
     "rounds_total": 40,
     "current_round": 27,
-    "state": "B13 27/40（R27 GAP-25 批 31；B13-R22 4/4；R23–R26 in_progress；非 B9）",
+    "state": "B13 27/40; R27 cfd1cb62 batch 31 closures/for-struct 4 O (miscompile 47/47; tests 1954; matrix 129); R28 running; CI R10/R12-R19/R21/R22 4/4; R23-R26 in_progress; R9 att1 P-18 candidate; 0 clean; non-B9; R28+ GL-11j batch 32 -> GAP-07/GL-04d -> GL-04c M1",
     "goal_id": "goal-822e53f0-6505-4d69-8b26-fbc6a62b790b",
     "ci_backfill": "B13-R10/R12/R13/R14/R15/R16/R17/R18/R19/R21/R22 4/4 success；B13-R9 att2 success；B13-R23/R24/R25/R26 in_progress；详见台账"
   },
@@ -408,5 +410,6 @@
   "d400": "task-156 4a3288b0 accepted (A59 isolated R24 repro/R25 fixed; A67 6/6; A68 7/7; R-12 11/11; R8 CI success; R9 att2 success att1 P-18 retained; v2 baseline R9 verified); B13 22/40; task-159/160 in progress; no clean; no paid; no release",
   "d401": "task-159 26b895d8 accepted (B13 R9-R20 source diff empty; 28/28 probes; R-12 11/11; C12 CLOSED/UNVERIFIED 0; matrix 129; CI 8 rounds success, R18/R19 in_progress; R9 att1 P-18 retained; no clean); task-161 verify CI follow-up; B13 22/40 R23 running; task-160 independent in_progress; no paid; no release",
   "d402": "task-160 193cbc77 accepted; readelf: lanc musl static-pie no glibc; full toolchain >=2.38; Rocky9 lanc/install/rpm run but full toolchain unsupported/overall fail; old lanc>=2.39 historic; Rocky10 current untested vs old F-04; task-162 docs correction; R9 P-18 candidate only; B13 22/40 R23 running; R19 CI in_progress; task-161 verify in progress; no paid; no clean; no release",
-  "d403": "task-162 d7a7d1f1 accepted (GL-01 matrix/README/18 corrected per readelf: lanc musl static-pie no glibc; full toolchain >=2.38; Rocky9 lanc/install/rpm run but full toolchain unsupported/overall fail; Rocky10 current untested vs old F-04; old lanc>=2.39 historic; D398 pending user; contract-bi 0/0/2); B13 23/40 R24 running; task-161 verify in progress; no paid; no clean; no release"
+  "d403": "task-162 d7a7d1f1 accepted (GL-01 matrix/README/18 corrected per readelf: lanc musl static-pie no glibc; full toolchain >=2.38; Rocky9 lanc/install/rpm run but full toolchain unsupported/overall fail; Rocky10 current untested vs old F-04; old lanc>=2.39 historic; D398 pending user; contract-bi 0/0/2); B13 23/40 R24 running; task-161 verify in progress; no paid; no clean; no release",
+  "d404": "task-161 2c10270f accepted (R18/R19/R21/R22 CI att1 success; R23-R26 in_progress; R21/R22 12/12 probes; R9 P-18 candidate retained); B13 27/40 R27 batch31 (47/47; 1954; matrix 129); R28 running; task-163/164 new; no paid; no clean; no release"
 }
