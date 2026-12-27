@@ -90,3 +90,10 @@
 - **处置**：**IR-83 保持 OPEN、不新开 IR、不关闭**；R27+ 覆盖上述残留；v56 不变；不预判 v57。
 
 - **P35f 报告入库（D300 补充）**：`5c4ea5c7`（`docs/l9.5/independent-review-p35f-b9-r26-2026-12-27.md`）；R27 WIP；verify R25/R26 待；残留 ack 补充：**HashMap 字段来源未独立验证**；IR-83 OPEN、不新开/不关闭；v56。
+
+## verify R25–R26 批次（`7fecac60`；D301）：R25/R26 clean 由 Lead 记；IR-83 仍 OPEN；残留→R27+
+
+- **verify**：`7fecac60`（task-107；D293 每 2 轮一批）——R25 `c91b5f27`/回填 `5325e630`：门 820.3s/1887 PASS；CI `52043234024` success 4/4；borrow 155/155；R-12 11/11；`real_bench` 1 passed；30 探针×R24/R25=60/60；Rust 30=12 拒+18 允；R21 4 FP + P35d a/b/c + 容器裸局部 FN 修复；保持拒 11/合法 10；回归 R24 3/R23 3/R22 2/R21 4 diff、其余 0。
+- **R26**：`58bb550b`/回填 `0dbc5d5b`；门 796.1s/1888 PASS；CI `52045956329` success 4/4；borrow 156/156；R-12 11/11；`real_bench` 1 passed；30 探针×R25/R26=60/60；Rust 30=13 拒+17 允；P35e A–E + R21 ① 修复；保持拒 6/合法 11；回归 R25 1 diff（R21 ① FP 修复）、其余 0；无新残留 FN。
+- **IR-83 保持 OPEN [P0]、不新开 IR、不关闭**；残留 ack→R27+：return-ref GAP（`return t.0`/`return w`）、`VecExtend`/`VecGet`/`HashMapGet` 未跟踪、复杂/循环重初始化、闭包 env、**HashMap 字段来源未独立构造验证**；v56 不变；不预判 v57。
+- **R25/R26 clean（Lead D301）**：门/CI/回填/P35e `91a797bd`/P35f `5c4ea5c7`/verify `7fecac60` 齐；**B9 26/40**；R27 WIP；R28–R40 待。
