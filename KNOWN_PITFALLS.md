@@ -159,6 +159,15 @@
 - **回归**：`crates/lanc/tests/const_array_len.rs`（17 负例）、`crates/lanc/tests/const_len_expr.rs`（表达式正例 + 22 负例）、`l-types` 单测、`const_eval_ops.rs`/`const_eval_float_cast.rs`（共享语义）、`grammar_contract`（G-S-27..30）。
 - **证据**：`docs/l9.5/gl-11a-const-array-len-2026-12-19.md`、`docs/l9.5/gl-11a-const-len-expr-2026-12-19.md`、21 §253/§254。
 
+## P-290（B9-R38，P36c：FN-2 嵌套传递修复——捕获并调用可消费闭包的闭包也可消费；R37「FN=0」更正为 R38 修复后 FN-OPEN 0；A40 族保守 FP 冻结）
+- **FN（A43；D332 同族；IR-83 同族；P0 级；非新 IR/P0 族；R37 允/Rust E0382；真实运行时别名）**：`let f=|| take_w2(sa.w); let g=|| f(); g(); g()`（K1/K2）；`let h=g; g(); h()`（K5）；三层 `h=|| g(); h(); h()`（K8）；`g=|| { let x=f; x() }; g(); g()`（K10）；`f(); g()`/`g(); f()`（K6/K7）；混用（K12/K13）。
+- **根因**：R37 只把“体按值移出含 `&mut` 聚合字段”的闭包标可消费；g 体调用/移出捕获的可消费闭包 f 未传递 → g 可重复调用；每次调用 g 拷贝 env → 内层 f 副本 → 重复移出同一 `&mut` 聚合。
+- **修（`crates/l-borrow/src/check.rs` R38）**：`closure_body_uses_caps(body)`（闭包体使用的 cap 索引）+ `check_closure_consumption` 不动点：体使用 cap i 且 env 字段 i 源为已可消费闭包 ⇒ 外层闭包也可消费；外层使用 >1 次/循环 → 拒；f 在 g 创建（closure 聚合操作数）计一次使用。
+- **验证**：K1/K2/K5/K6/K7/K8/K10/K12/K13 拒；K3/K4/K9/K11 允；Rust 对照 K1/K5/K6/K10 E0382、K3/K9 OK；**更正：R37 起“FN=0”不完全（嵌套同族 A43 仍允）→ R38 修复；修复后 FN-OPEN 0（待 verify）**。
+- **矩阵 R38 版**：105 行（`CLOSED 79 / FP 10 / FP+UNVERIFIED 1 / FP-STRUCT 1 / N/A 2 / UNVERIFIED 1 / GAP-03 2 / FN-DIFF 3 / FIXED 6`）；A43=FIXED R38；A44=CLOSED R38；A34/A35/A39=FIXED R37；A29/A26=FIXED；A40 族=保守 FP 冻结（D340）；C23/C23b/A32=FN-DIFF；C12 对齐；HashMap B18/B19=N/A；探针 `p36-rust-diff-probes/r38/`。
+- **测试/计数**：新 `nested_fn_once_closure_consumed_r38`（**4 允+7 拒**）；`borrow_soundness` 166→167；总测试 1898→1899；checks 406；bins 129；诊断码 102；R-12 11/11（sha `4F64D6CC…`）；示例 19 正确；`real_bench` 通过；17 套件无失败；l-borrow 6/6；`closure_owned_capture` 7/7；clippy 通过；evidence OK（B2 167/checks 406）。
+- **位置/证据**：`crates/l-borrow/src/check.rs`、`crates/lanc/tests/borrow_soundness.rs`；`docs/l9.5/b9-r38-nested-fn2-closure-2026-12-27.md`、矩阵、`p36-rust-diff-probes/r38/`；P-290；21 §525；B9 台账 R38。**IR-83 保持 OPEN（v56 83/OPEN 8（P0 4：IR-01/02/03/83））**；**P35=B9 R21–R30 完成/clean 10/10（P35 终稿 `e5dcab73` 验收 D317）**；**P36=B9 R31–R40（D320 三波；R31 clean（D322；verify `50571964`）；R32 收口（CI 账单阻塞 D321 未 clean）；R33 矩阵/HashMap N/A；R34 A26；R35 A29；R36 波末门 758s PASS/CI 阻塞/FN-2 登记（不 clean）；R37 FN-2 修复（verify `014574e8` 28/28）；R38 FN-2 嵌套修复（本轮）；R39–R40 P36c 待）**；P34=B9 R11–R20 收口 10/10（终稿 `c2c632e2`）；P33=B9 R1–R10 收口归档 10/10 PASS；B8/P32 归档（R22–R29）；B8 归档 29/40；B7 归档 29/40；B9 38/40；不预判 v57；不进 C+4。
+
 ## P-289（B9-R37，P36c 首轮：D332/D333 FN-2 修复——FnOnce 闭包消费/线性化；D337 4 线性化缺口全拒；A40 保守 FP）
 - **FN-2（D332；真实运行时别名；R35 允/Rust E0382）**：FnOnce 闭包重复调用/可复制（`let f=|| take_w2(sa.w); f(); f()`、`let g=f; f(); g()`、`|| take_wn(sa.w.inner); f(); f()`、`vec_push(vv, sa.w)` 闭包两次）→ 同一 `&mut` 聚合重复移出 → 两个独占别名；R35 `--run` 实测 `a0=33 a1=33 b1=99`；D337 4 线性化缺口（`f(); let g=f; g()`、`let g=f; f()`、`let g=f; f(); g()`、`let g=f; g(); let z=f()`）。
 - **根因**：FnOnce 闭包调用不消费闭包；每次调用 `_36=f` 拷贝 closure → env 拷贝含 `&mut` 字段 → 闭包体从副本移出同一 `&mut` 聚合；`let g=f` 当复制。

@@ -6273,6 +6273,81 @@ fn agg_push_op(op: &Operand, out: &mut Vec<(u32, Vec<String>)>) {
 
 /// B9-R24：收集 Rvalue 中出现的字段路径（Ref/Use/Aggregate/Call/Binary/Unary/Cast/EnumPayload/EnumTag；
 /// 其他变体保守忽略→残余 FN 记 R25+）。
+/// B9-R38（FN-2 嵌套传递；D332 同族）：闭包体**使用了哪些捕获字段（cap 索引）**——用于把“捕获并调用/移出
+/// 可消费闭包”的外层闭包也标记为可消费（`let f=|| take_w2(sa.w); let g=|| f(); g(); g()`）。
+fn closure_body_uses_caps(body: &MirFn) -> Vec<usize> {
+    let env_param = body.params.first().map(|l| l.0);
+    let cap_field = |pr: &Projection| -> Option<usize> {
+        if let Projection::Field { name, .. } = pr {
+            name.strip_prefix("cap")
+                .and_then(|s| s.parse::<usize>().ok())
+        } else {
+            None
+        }
+    };
+    let mut cap_local: HashMap<u32, usize> = HashMap::new();
+    for block in &body.blocks {
+        for stmt in &block.stmts {
+            let Statement::Assign {
+                place,
+                value: Rvalue::Use(src),
+            } = stmt
+            else {
+                continue;
+            };
+            if !place.projections.is_empty() {
+                continue;
+            }
+            let ti = place.local.0;
+            if Some(src.local.0) == env_param {
+                if let Some(k) = src.projections.last().and_then(cap_field) {
+                    if src.projections[..src.projections.len() - 1]
+                        .iter()
+                        .all(|pr| matches!(pr, Projection::Deref { .. }))
+                    {
+                        cap_local.insert(ti, k);
+                    }
+                }
+            } else if let Some(&k) = cap_local.get(&src.local.0) {
+                if src.projections.is_empty() {
+                    cap_local.insert(ti, k);
+                }
+            }
+        }
+    }
+    let mut caps: Vec<usize> = Vec::new();
+    let note = |locals: &[l_hir::LocalId], caps: &mut Vec<usize>| {
+        for l in locals {
+            if let Some(&k) = cap_local.get(&l.0) {
+                caps.push(k);
+            }
+        }
+    };
+    for block in &body.blocks {
+        for stmt in &block.stmts {
+            if let Statement::Assign { value, .. } = stmt {
+                let ls = l_mir::verify::used_locals(value);
+                note(&ls, &mut caps);
+            }
+        }
+        let mut ls: Vec<l_hir::LocalId> = Vec::new();
+        match &block.terminator {
+            Terminator::SwitchInt {
+                discriminant: Operand::Copy(p) | Operand::Move(p),
+                ..
+            } => ls.push(p.local),
+            Terminator::Return {
+                value: Some(Operand::Copy(p) | Operand::Move(p)),
+            } => ls.push(p.local),
+            _ => {}
+        }
+        note(&ls, &mut caps);
+    }
+    caps.sort_unstable();
+    caps.dedup();
+    caps
+}
+
 /// B9-R37（D332/D333 FN-2）：**FnOnce 闭包只能消费一次**——闭包体按值移出捕获的含 `&mut` 聚合字段
 /// （`closure_capture_moves` 非空）时，该闭包在 Rust 是 FnOnce：调用会消费闭包、`let g=f` 是移动；
 /// 重复调用/复制后调用 → 同一 `&mut` 聚合被重复移出（env 每次调用拷贝 `&mut` 字段）→ 两份独占别名。
@@ -6337,6 +6412,72 @@ fn check_closure_consumption(
                     consuming.insert(place.local.0, fid);
                     changed = true;
                 }
+            }
+        }
+    }
+    // B9-R38：嵌套传递——捕获并调用/移出“可消费闭包”的闭包本身也可消费（否则 `g(); g()` 会重复消费内层 f）。
+    // 收集 closure 聚合（目标局部、体、env 字段源局部）→ 不动点：体使用 cap i 且 env 字段 i 源为已可消费闭包 ⇒ 可消费。
+    let mut cinfo: Vec<(u32, u32, Vec<u32>, Vec<usize>)> = Vec::new(); // (target, fid, env_src_locals, caps_used)
+    for block in &f.blocks {
+        for stmt in &block.stmts {
+            let Statement::Assign {
+                place,
+                value: Rvalue::Aggregate { ty, fields },
+            } = stmt
+            else {
+                continue;
+            };
+            if !place.projections.is_empty()
+                || !matches!(types.data(*ty), l_types::TyData::Closure { .. })
+            {
+                continue;
+            }
+            let Some(fid) = fields.iter().find_map(|op| match op {
+                Operand::Constant(l_mir::ConstValue::FnPtr(id)) => Some(*id),
+                _ => None,
+            }) else {
+                continue;
+            };
+            let Some(env_place) = fields.iter().rev().find_map(operand_place) else {
+                continue;
+            };
+            let mut env_src: Vec<u32> = Vec::new();
+            for b2 in &f.blocks {
+                for s2 in &b2.stmts {
+                    if let Statement::Assign {
+                        place: p2,
+                        value: Rvalue::Aggregate { fields: ef, .. },
+                    } = s2
+                    {
+                        if p2.local.0 == env_place.local.0 && p2.projections.is_empty() {
+                            for op in ef {
+                                env_src
+                                    .push(operand_place(op).map(|p| p.local.0).unwrap_or(u32::MAX));
+                            }
+                        }
+                    }
+                }
+            }
+            let Some(body) = fns.get(fid.0 as usize) else {
+                continue;
+            };
+            let caps = closure_body_uses_caps(body);
+            cinfo.push((place.local.0, fid.0, env_src, caps));
+        }
+    }
+    let mut changed = true;
+    while changed {
+        changed = false;
+        for (target, _fid, env_src, caps) in &cinfo {
+            if consuming.contains_key(target) {
+                continue;
+            }
+            let hits = caps
+                .iter()
+                .any(|&k| env_src.get(k).and_then(|src| consuming.get(src)).is_some());
+            if hits {
+                consuming.insert(*target, 0);
+                changed = true;
             }
         }
     }

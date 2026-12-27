@@ -9505,3 +9505,48 @@ fn fn_once_closure_consumed_r37() {
     rej("b9r37_vecpush_twice_rejected", &mk("    let mut vv: Vec<W2128> = vec_new()\n    let f = || -> i64 { vec_push(vv, sa.w)\n        return 0i64 }\n    let a: i64 = f()\n    let b: i64 = f()\n    let n: u64 = vec_len(vv)\n    return a + b\n"));
     rej("b9r37_two_closures_same_field_rejected", &mk("    let f = || -> i64 { return take_w2128(sa.w) }\n    let g = || -> i64 { return take_w2128(sa.w) }\n    let a: i64 = f()\n    let b: i64 = g()\n    return a + b\n"));
 }
+
+// ---------------------------------------------------------------- B9-R38：FN-2 嵌套传递——捕获并调用/移出可消费闭包的闭包也可消费
+/// B9-R38（P36c；D332/D333 FN-2 同族；IR-83 同族；P0 级；非新 IR/P0 族）：**嵌套闭包消费传递**——
+/// `let f=|| take_w2(sa.w); let g=|| f();`：g 捕获并调用可消费闭包 f → g 本身也是 FnOnce；
+/// `g(); g()` / `let h=g; g(); h()` → 重复消费 → 同一 `&mut` 聚合重复移出（Man R37 允/Rust E0382；真实运行时别名）。
+/// - **修（`crates/l-borrow/src/check.rs` R38）**：`closure_body_uses_caps(body)` 收集闭包体使用的 cap 索引；
+///   `check_closure_consumption` 不动点：体使用 cap i 且 env 字段 i 源为已可消费闭包 ⇒ 外层闭包也可消费；
+///   外层闭包使用计数 >1/循环 → 拒；`let g=|| f(); f()` 由外层 f 使用计数拒（f 在 g 创建时已移入）。
+/// - **允**：`g()` 一次；`let h=g; h()`；只读闭包嵌套两次（`f=|| sa.w.inner.r.a; g=|| f(); g(); g()`）；`g()` 后不再用 f。
+/// - **拒**：`g(); g()`；`let h=g; g(); h()`；`f(); g()`；`g(); f()`；三层嵌套 h 两次；`let x=f; x()` 包裹版本；`g()` 后 f。
+/// - **边界**：`if/else` 各一次仍按 2 次拒（A40 保守 FP）；形参闭包/跨函数未覆盖；IR-83 OPEN；R38 未 clean（CI 账单阻塞 D321）。
+///
+/// 允（rustc 允）：嵌套可消费闭包单次调用/移动后单次调用；只读闭包嵌套两次；`g()` 后不再用 f。
+/// 拒（rustc 拒）：嵌套可消费闭包重复调用/复制后调用/与外层 f 混用（E0382）。
+/// 边界（→R39+）：`if/else` 各一次（A40 保守 FP）；形参闭包/跨函数；其他未覆盖 Rvalue；IR-83 OPEN。
+#[test]
+fn nested_fn_once_closure_consumed_r38() {
+    let rej = |name: &str, src: &str| {
+        let s = format!("{HEADER}\n{src}");
+        let (ok, err) = check(name, &s);
+        assert!(!ok, "[{name}] 应被拒绝：{err}\n{s}");
+    };
+    let acc = |name: &str, src: &str| {
+        let s = format!("{HEADER}\n{src}");
+        let (ok, err) = check(name, &s);
+        assert!(ok, "[{name}] 不应被拒绝：{err}\n{s}");
+    };
+    let st = "struct P129 {\n    a: i64,\n    b: i64\n}\nstruct Wn129 {\n    r: &mut P129,\n    s: &mut P129\n}\nstruct W2129 {\n    inner: Wn129,\n    r: &mut P129,\n    s: &mut P129\n}\nstruct SA129 {\n    arr: [W2129; 2],\n    w: W2129\n}\nfn take_w2129(x: W2129) i64 {\n    return x.inner.r.a\n}\n";
+    let mk = |body: &str| {
+        format!("{st}fn main() i64 {{\n    let mut p1: P129 = P129(1i64, 2i64)\n    let mut q1: P129 = P129(3i64, 4i64)\n    let mut p2: P129 = P129(5i64, 6i64)\n    let mut q2: P129 = P129(7i64, 8i64)\n    let mut p3: P129 = P129(11i64, 12i64)\n    let mut q3: P129 = P129(13i64, 14i64)\n    let mut p4: P129 = P129(15i64, 16i64)\n    let mut q4: P129 = P129(17i64, 18i64)\n    let mut p5: P129 = P129(21i64, 22i64)\n    let mut q5: P129 = P129(23i64, 24i64)\n    let mut p6: P129 = P129(25i64, 26i64)\n    let mut q6: P129 = P129(27i64, 28i64)\n    let mut sa: SA129 = SA129([W2129(Wn129(&mut p1, &mut q1), &mut p2, &mut q2), W2129(Wn129(&mut p3, &mut q3), &mut p4, &mut q4)], W2129(Wn129(&mut p5, &mut q5), &mut p6, &mut q6))\n{body}}}\n")
+    };
+    // 允
+    acc("b9r38_nested_g_once_allowed", &mk("    let f = || -> i64 { return take_w2129(sa.w) }\n    let g = || -> i64 { return f() }\n    let a: i64 = g()\n    return a\n"));
+    acc("b9r38_nested_h_once_allowed", &mk("    let f = || -> i64 { return take_w2129(sa.w) }\n    let g = || -> i64 { return f() }\n    let h = g\n    let a: i64 = h()\n    return a\n"));
+    acc("b9r38_nested_readonly_twice_allowed", &mk("    let f = || -> i64 { return sa.w.inner.r.a }\n    let g = || -> i64 { return f() }\n    let a: i64 = g()\n    let b: i64 = g()\n    return a + b\n"));
+    acc("b9r38_nested_f_then_g_allowed_one_move", &mk("    let f = || -> i64 { return sa.w.inner.r.a }\n    let g = || -> i64 { return f() }\n    let a: i64 = g()\n    let b: i64 = f()\n    return a + b\n"));
+    // 拒
+    rej("b9r38_nested_g_twice_rejected", &mk("    let f = || -> i64 { return take_w2129(sa.w) }\n    let g = || -> i64 { return f() }\n    let a: i64 = g()\n    let b: i64 = g()\n    return a + b\n"));
+    rej("b9r38_nested_h_and_g_rejected", &mk("    let f = || -> i64 { return take_w2129(sa.w) }\n    let g = || -> i64 { return f() }\n    let h = g\n    let a: i64 = g()\n    let b: i64 = h()\n    return a + b\n"));
+    rej("b9r38_nested_f_then_g_rejected", &mk("    let f = || -> i64 { return take_w2129(sa.w) }\n    let g = || -> i64 { return f() }\n    let a: i64 = f()\n    let b: i64 = g()\n    return a + b\n"));
+    rej("b9r38_nested_g_then_f_rejected", &mk("    let f = || -> i64 { return take_w2129(sa.w) }\n    let g = || -> i64 { return f() }\n    let a: i64 = g()\n    let b: i64 = f()\n    return a + b\n"));
+    rej("b9r38_deep_nested_h_twice_rejected", &mk("    let f = || -> i64 { return take_w2129(sa.w) }\n    let g = || -> i64 { return f() }\n    let h = || -> i64 { return g() }\n    let a: i64 = h()\n    let b: i64 = h()\n    return a + b\n"));
+    rej("b9r38_nested_move_x_twice_rejected", &mk("    let f = || -> i64 { return take_w2129(sa.w) }\n    let g = || -> i64 { let x = f\n        return x() }\n    let a: i64 = g()\n    let b: i64 = g()\n    return a + b\n"));
+    rej("b9r38_nested_g_then_f_after_rejected", &mk("    let f = || -> i64 { return take_w2129(sa.w) }\n    let g = || -> i64 { return f() }\n    let a: i64 = g()\n    let b: i64 = f()\n    return a + b\n"));
+}
