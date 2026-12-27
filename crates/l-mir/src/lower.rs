@@ -6078,6 +6078,17 @@ impl<'a> FnBuilder<'a> {
 
     /// `if c { } else { }` → 条件跳转 + 三个块。
     fn lower_if(&mut self, cond: &HirExpr, then: &l_hir::HirBlock, otherwise: Option<&HirStmt>) {
+        // B13-R5（R80；GAP-03 A65；FP 收窄；非新 IR/P0 族）：`if` 条件为 Never（`!`，如 `if dive() { ... }`）——
+        // Rust 同（`!` 强制为 bool）；此前 HIR 放过、MIR `SwitchInt` 判别式为 `!` → E-MIR-SWITCH-NOT-INT。
+        // 语义：条件求值即发散（call 后永不返回），分支不可达 → 发 `Unreachable` 终结符，不降级分支。
+        if cond
+            .ty
+            .is_some_and(|t| matches!(self.types.data(t), TyData::Never))
+        {
+            let _ = self.lower_operand(cond);
+            self.terminate(Terminator::Unreachable);
+            return;
+        }
         let then_block = self.new_block();
         let else_block = self.new_block();
         let join = self.new_block();
@@ -6311,6 +6322,16 @@ impl<'a> FnBuilder<'a> {
     }
 
     fn lower_while(&mut self, cond: &HirExpr, body: &l_hir::HirBlock) {
+        // B13-R5（R80；GAP-03 A65）：`while` 条件为 Never（`!`，如 `while dive() { ... }`）→ Rust 同；
+        // 条件求值即发散 → 发 `Unreachable`（此前 E-MIR-SWITCH-NOT-INT）。
+        if cond
+            .ty
+            .is_some_and(|t| matches!(self.types.data(t), TyData::Never))
+        {
+            let _ = self.lower_operand(cond);
+            self.terminate(Terminator::Unreachable);
+            return;
+        }
         // R8：循环体可能 0 次执行 → 循环后初始化状态 = 进入前（保守 may-init）。
         self.branch_bases.push(self.locals.len());
         let init_before = self.initialized.clone();

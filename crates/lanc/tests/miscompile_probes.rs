@@ -1620,3 +1620,68 @@ fn b13_r3_boxroot_chain_drop_opt_levels() {
         cases.len()
     );
 }
+
+// ---------------------------------------------------------------- B13-R5（GAP-03 A65）：if/while 条件为 Never（`if dive() {}` / `while dive() {}`）→ 允（Unreachable）；短路 4 O 级
+/// B13-R5（P80/B13 第五轮；**GAP-03 A65：if/while 条件 Never（`!`）→ bool 强制转换；FP 收窄；非新 IR/P0 族**）：
+/// R67–R68（A60/A61）后 `if dive() {}` / `while dive() {}` HIR 放过、MIR `SwitchInt` 判别式为 `!` →
+/// **E-MIR-SWITCH-NOT-INT**（Rust 允：`!` 强制为 bool）。R80：`lower_if`/`lower_while` 遇 `cond.ty == Never` →
+/// `lower_operand(cond)`（发 call/副作用，条件求值即发散）后发 `Terminator::Unreachable`（分支不可达，不降级）。
+/// - 编译（4 O 级 `--emit-ir`）：N1 `if dive() { return 1i64 } return 2i64`、N2 `while dive() { } return 2i64` →
+///   rc 0、IR 含 `unreachable`、无 `load void` / `store void`；
+/// - 运行（4 O 级、stderr 空）：R1 `c=true; if c || dive() { return 5 }`→5；R2 `c=false; if c && dive() { return 5 } return 6`→6；
+///   R3 `c=true; while c || dive() { return 7 } return 0`→7（A61 短路保留）。
+///
+/// 边界（另记、不在本轮）：`drop(dive())` → E-DROP-COPY；`match dive()` → match 对象类型限制；
+/// `(i64, dive())` 元组元素 Never 强转 → E-TYPE-MISMATCH；`loop {}`/`if` 作为表达式 → parse。
+/// 不写成已验证/通用安全；不新开 IR/P0 族；IR-83 保持 OPEN；B13 非 B12/B11/B10/B9；不预判 v57。
+#[test]
+fn b13_r5_never_if_while_condition() {
+    let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../../docs/l9.5/p36-rust-diff-probes");
+    for rel in [
+        "b13r4/N1_if_cond_never.man",
+        "b13r4/N2_while_cond_never.man",
+    ] {
+        let path = root.join(rel);
+        assert!(path.is_file(), "归档探针缺失：{}", path.display());
+        let out = Command::new(lanc())
+            .arg("--check")
+            .arg(&path)
+            .output()
+            .expect("跑 lanc --check");
+        assert_eq!(
+            out.status.code(),
+            Some(0),
+            "{rel} --check 应允：{}",
+            String::from_utf8_lossy(&out.stderr)
+        );
+        for opt in ["-O0", "-O2", "-O3", "-Os"] {
+            let ir = emit_ir(&path, opt);
+            assert!(
+                ir.contains("unreachable"),
+                "{rel} {opt}：IR 应含 unreachable"
+            );
+            assert!(
+                !ir.contains("load void") && !ir.contains("store void"),
+                "{rel} {opt}：不得 load/store void"
+            );
+        }
+    }
+    let runnable: &[(&str, i32)] = &[
+        ("b13r4/R1_if_or_never_short_circuit.man", 5),
+        ("b13r4/R2_if_and_never_short_circuit.man", 6),
+        ("b13r4/R3_while_or_never_returns.man", 7),
+    ];
+    for (rel, want) in runnable {
+        let path = root.join(rel);
+        assert!(path.is_file(), "归档探针缺失：{}", path.display());
+        for opt in ["-O0", "-O2", "-O3", "-Os"] {
+            assert_eq!(
+                run_exit(&path, opt),
+                Some(*want),
+                "{rel} {opt}：Never 条件短路运行值应恒为 {want}"
+            );
+        }
+    }
+    println!("B13_R5_NEVER_COND compile=2 runnable=3 opt_levels=4");
+}

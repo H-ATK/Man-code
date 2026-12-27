@@ -1,0 +1,11 @@
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+fn dive() ! {
+    loop { }
+}
+fn main() i64 {
+    while dive() { }
+    return 2i64
+}

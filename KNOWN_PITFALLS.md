@@ -159,6 +159,17 @@
 - **回归**：`crates/lanc/tests/const_array_len.rs`（17 负例）、`crates/lanc/tests/const_len_expr.rs`（表达式正例 + 22 负例）、`l-types` 单测、`const_eval_ops.rs`/`const_eval_float_cast.rs`（共享语义）、`grammar_contract`（G-S-27..30）。
 - **证据**：`docs/l9.5/gl-11a-const-array-len-2026-12-19.md`、`docs/l9.5/gl-11a-const-len-expr-2026-12-19.md`、21 §253/§254。
 
+## P-332（B13-R5，GAP-03 A65 修复（R80；FP 收窄；非新 IR/P0 族）：if/while 条件为 Never → 允（Unreachable）；A65=FIXED；矩阵 126 行/FIXED 24）
+- **旧（R67 前）**：`if dive() { return 1i64 } return 2i64` / `while dive() { } return 2i64` —— HIR 放过、MIR `SwitchInt` 判别式类型 `!` → **E-MIR-SWITCH-NOT-INT**（Rust 允：`!` 强制为 bool）。
+- **修（`crates/l-mir/src/lower.rs`）**：`lower_if`/`lower_while`：`cond.ty == Never` → `lower_operand(cond)`（发 call/副作用；条件求值即发散）→ `Terminator::Unreachable`，不降级分支（分支不可达；无新 MIR 变体/无新 IR）。
+- **验证**：N1/N2 `--check` rc 0、4 O 级 `--emit-ir` rc 0 含 `unreachable`、无 `load void`/`store void`；R1 `c=true; if c || dive() { return 5 }`→**5**；R2 `c=false; if c && dive() { return 5 } return 6`→**6**；R3 `c=true; while c || dive() { return 7 }`→**7**（4 O 级、stderr 空）。
+- **测试**：新 `miscompile_probes::b13_r5_never_if_while_condition`（2 编译×4 O 级 + 3 运行×4 O 级）；`miscompile_probes` 28→**29/29**；init_flow 11/11；field_moves 3/3；drop_frontend 13/13；borrow **179/0**；real_bench 5/5；checks 406 passed/1 ignored；l-hir/l-mir/l-codegen-llvm 无失败；clippy 0；R-12 11/11（sha `14819B56153EBBD6`）；示例 19 正确；总测试 1935→**1936**；evidence OK（129/1940/6/1934/1936）。
+- **矩阵**：**126 行**（`CLOSED 91 / FIXED 24 / FP 2 / FP-STRUCT 1 / N/A 2 / UNVERIFIED 1 / GAP-03 2 / FN-DIFF 3`）；**A65=FIXED B13-R5**；FIXED 23→24；`summary.r80`；探针 `b13r4/`。
+- **边界另记**：`drop(dive())` → E-DROP-COPY（Rust 允，保守）；`match dive()` → E-TYPE-MISMATCH（match 对象类型限制）；`(i64, dive())` 元组元素 Never 强转 → E-TYPE-MISMATCH；`loop {}`/`if` 作为表达式 → parse。
+- **CI 回填**：R1–R19、R21 4/4；R20 docs-only [skip ci]；R22–R27 4/4 success；**R28 4/4；B11-R1/R2/R3/R4/R5/R6 4/4；B12-R1 2e43089e、B13-R1 34efe10e、B13-R2 8653e167 4/4 success**；B13-R4 `11062e0f` in_progress；B13-R3 docs-only skip；B13-R5 待；`241cd7dd`（非主线）failure 如实；全量门未跑（锁 busy）。
+- **状态**：**B12 停 1/40、B11 停 6/40、B10 停 28/40（保留、不混入）**；**B13 5/40**；非 B9；B9 clean 36/40（D355）不变；IR-83 [P0] OPEN；GL-04c 🟡 未完成（不关闭）；GL-07 CLOSED（F1 限定；Gate-L 仍 NOT_PASSED）；无发布；P0 不 waiver；L2；1.0 未完成；不预判 v57。
+- **位置/证据**：`crates/l-mir/src/lower.rs`、`crates/lanc/tests/miscompile_probes.rs`；`docs/l9.5/b13-r5-never-if-while-cond-2026-12-27.md`、`p36-rust-diff-probes/b13r4/`、B13 台账、P-332、21 §567。
+
 ## P-331（B13-R4，GAP-25/GL-11j 批 17：Box 根上的字段链 drop 4 形状×4 O 级 + 1 拒；miscompile 28/28；矩阵 125 行不变）
 - **新测试** `miscompile_probes::b13_r3_boxroot_chain_drop_opt_levels`（归档 b13r3；`p: Box<P>`，P{b: Box<Q>, k}）：G1 `drop(p.b); p.k`→**2**；G2 `drop(p.b.s); p.k + 1`→**3**；G3 `drop(*p.b); p.k`→**2**；G4 `drop(p)`→**5**（4 允许×4 O 级、stderr 空）；**拒**：G5 `drop(p.b); p.b.n` → E-USE-AFTER-MOVE（E0382 同）。
 - **计数**：`miscompile_probes` 27→**28/28**；总测试 1934→**1935**；borrow 179 不变；R-12 11/11（sha `F06F183293A64A27`）；示例 19 正确；clippy 0；evidence OK（129/1939/6/1933/1935）。

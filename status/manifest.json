@@ -1,8 +1,8 @@
 {
-  "stage": "**B13 4/40（新批；B12 停 1/40、B11 停 6/40、B10 停 28/40 保留；非 B9）**：R1 批15；R2 批16；R3 GL-04c 评估（docs-only）；R4 批17（Box 根字段链 4 O 级；miscompile 28/28；矩阵 125 行）；borrow 179；测试 1935；**B9 40/40；clean 36/40（D355）**；**IR-83 OPEN**；**GL-04c 🟡 未完成**；**GL-07 CLOSED（F1 限定；Gate-L NOT_PASSED）**；**D363/D365 单次推送；docs-only [skip ci]；D366/D367 成本纪律**；**全量门待锁窗口**；**CI：R28/B11-R1..R3/B11-R4..R6 4/4；B12-R1、B13-R1/R2 in_progress；B13-R3 skip；B13-R4 待**；**Gate-L NOT_PASSED；1.0 未完成**；不发布/P0 不 waiver/L2；不预判 v57；后续 GL-04a 收尾/GL-11j/GAP-25 → GAP-03 → GAP-07/GL-04d → GL-04c（待 Lead 设计）。",
-  "updated_at": "2026-12-28T02:50:00+08:00",
-  "tests": 1935,
-  "commit": "B13-R4（本轮单 commit；见 git log）",
+  "stage": "**B13 5/40（新批；B12 停 1/40、B11 停 6/40、B10 停 28/40 保留）**：R1 批15；R2 批16；R3 GL-04c 评估（docs-only）；R4 批17；**R5 GAP-03 A65 修复（if/while 条件 Never → Unreachable；A65=FIXED；矩阵 126 行/FIXED 24；miscompile 29/29）**；borrow 179；测试 1936；B9 40/40、clean 36/40（D355）；**IR-83 OPEN**；**GL-04c 🟡 未完成（task-146 M1 draft；task-147 待排期）**；**GL-07 CLOSED（F1；Gate-L NOT_PASSED）**；D363/D365/D366/D367：单次推送、docs-only skip、无付费；全量门待锁窗口；CI R28/B11-R1..R6/B12-R1/B13-R1/R2 4/4，B13-R4 in_progress，B13-R5 待；不发布/P0 不 waiver/L2；1.0 未完成；不预判 v57。",
+  "updated_at": "2026-12-27T22:09:32+08:00",
+  "tests": 1936,
+  "commit": "B13-R5（本轮单 commit；见 git log）",
   "release_status": "NO_RELEASED_VERSION；Gate-L NOT_PASSED；1.0 未完成；发布仅用户决定",
   "release_policy": {
     "decision": "D121–D125",
@@ -71,13 +71,12 @@
     "status": "frozen"
   },
   "tasks": {
-    "mainline": "B13 R1–R40（4/40；R1 批15；R2 批16；R3 GL-04c 评估；R4 批17）；B12 停 1/40、B11 停 6/40、B10 停 28/40 保留；后续 GL-04a 收尾/GL-11j/GAP-25 → GAP-03 → GAP-07/GL-04d → GL-04c（待 Lead 设计）；全量门锁窗口",
+    "mainline": "B13 R1–R40（5/40；R1 批15；R2 批16；R3 GL-04c 评估；R4 批17；R5 GAP-03 A65 修复）；B12 停 1/40、B11 停 6/40、B10 停 28/40 保留；后续 GAP-03 Never 边界/GL-11j/GL-04a 收尾 → GAP-07/GL-04d → GL-04c M1（task-147 待排期）；全量门锁窗口",
     "gate_l": "task-114/115 已交；task-127/130 verify 待；task-133 A57 PASS；GL-07 CLOSED（F1 限定）；B10/B11 复核待",
     "docs": "task-113/116/117/126/128/135–139 已验收；B5 教程 v0.3.3；R-03 修待 verify",
     "done": "task-99/100/105–113/115–117/126/128/133/135–140 completed",
     "docs_night_prep": "task-144 COMPLETED/accepted: d18dabfc (4 docs-only; GL-05/06 closure readiness; GL-06 D1-D4 preconditions; B13 trajectory; COMMON-01 prep; GL-07 closed 1/3; [skip ci]; no paid)",
     "gl04c_design_draft": "task-146 COMPLETED/accepted: fad8b2ea (2 docs-only; GL-04c M1 SpinLock/Once design draft; Q1-Q9; no implementation; no closure; no new IR/P0)",
-    "retained": "B10 28/40、B11 6/40、B12 1/40 保留（不续、不混入）",
     "gl04c_m1_impl": "task-147 pending (mainline; after GL-04a/GL-11j/GAP-25 -> GAP-03 -> GAP-07/GL-04d): GL-04c M1 SpinLock<T>/Once<T> Copy-only, ISR conservative, SL-6 static reentrancy prohibition, static const init; multi-crate; 23/03/18 sync + tests/QEMU + verify/independent; no auto closure"
   },
   "b7": {
@@ -431,15 +430,13 @@
     "state": "B12 停 1/40（保留；非 B9）"
   },
   "b13": {
-    "rounds_done": 4,
-    "current_round": 4,
-    "state": "B13 4/40; R4 GAP-25 batch 17 (Box root field chain drop 4 shapes x4 O + 1 reject; miscompile 28/28; tests 1935; matrix 125); R5+ GL-04a tail/GL-11j/GAP-25 -> GAP-03 -> GAP-07/GL-04d -> GL-04c M1 (task-147); non-B9",
-    "borrow": 179,
-    "tests": 1934,
-    "matrix_rows": 125,
-    "rounds_committed": 4,
+    "rounds_done": 5,
+    "rounds_committed": 5,
     "rounds_total": 40,
-    "ci_backfill": "B11-R4/R5/R6 4/4；B12-R1、B13-R1/R2 in_progress；详见台账"
+    "current_round": 5,
+    "state": "B13 5/40（R5 GAP-03 A65 修复；非 B9）",
+    "goal_id": "goal-822e53f0-6505-4d69-8b26-fbc6a62b790b",
+    "ci_backfill": "B12-R1/B13-R1/R2 4/4；B13-R4 in_progress"
   },
   "overnight": {
     "mode": "user sleep acceleration window (2026-12-27 21:53 → wake)",
