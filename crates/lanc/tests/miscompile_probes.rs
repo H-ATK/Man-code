@@ -2731,3 +2731,40 @@ fn b13_r29_control_flow_opt_levels() {
         cases.len()
     );
 }
+
+// ---------------------------------------------------------------- B13-R34（GAP-25/GL-11j 批 38）：Vec 变更循环 4 O 级——push 循环+求和、pop 循环、vec_set、循环 insert(0)、remove 循环、for &str 分发
+/// B13-R34（P108/B13 第三十四轮；**GAP-25/GL-11j 编译器正确性——错编译检测体系化（批 38；Vec 变更循环 4 O 级）**）：
+/// 6 形状×4 O 级、stderr 空（归档 b13r29；exit code=返回值低 8 位）：P1 `while i<5 { vec_push(v, i*i) }` + 索引求和→**30**；
+/// P2 push 1,2,3；`while vec_len(v)>0 { x=vec_pop(v); acc=acc*10+x }`=321→exit **65**；P3 `vec_set(v,1,9)`；1+9→**10**；
+/// P4 `while i<3 { vec_insert(v,0,i as i64) }`→[2,1,0]→**210**；P5 `while vec_len(v)>0 { x=vec_remove(v,0); acc+=x }`（4+5+6）→**15**；
+/// P6 `for s in v`（Vec<&str>）；add→+10、sub→+1；add,sub,add→**21**。
+///
+/// 不写成已验证/通用安全；不新开 IR/P0 族；IR-83 保持 OPEN；B13 非 B12/B11/B10/B9；不预判 v57。
+#[test]
+fn b13_r30_vec_mutation_loops_opt_levels() {
+    let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../../docs/l9.5/p36-rust-diff-probes");
+    let cases: &[(&str, i32)] = &[
+        ("b13r29/P1_push_loop_sum.man", 30),
+        ("b13r29/P2_pop_loop.man", 65),
+        ("b13r29/P3_vec_set.man", 10),
+        ("b13r29/P4_insert_loop.man", 210),
+        ("b13r29/P5_remove_loop_sum.man", 15),
+        ("b13r29/P6_for_str_switch.man", 21),
+    ];
+    for (rel, want) in cases {
+        let path = root.join(rel);
+        assert!(path.is_file(), "归档探针缺失：{}", path.display());
+        for opt in ["-O0", "-O2", "-O3", "-Os"] {
+            assert_eq!(
+                run_exit(&path, opt),
+                Some(*want),
+                "{rel} {opt}：Vec 变更循环运行值应恒为 {want}"
+            );
+        }
+    }
+    println!(
+        "B13_BATCH38_VEC_MUTATION_LOOPS cases={} opt_levels=4",
+        cases.len()
+    );
+}
