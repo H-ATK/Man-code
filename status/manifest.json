@@ -1,8 +1,8 @@
 {
-  "stage": "**B13 19/40（新批；B12 停 1/40、B11 停 6/40、B10 停 28/40 保留）**：R1 批15；R2 批16；R3 GL-04c 评估；R4 批17；R5 A65；R6 A66；R7 记录对齐；R8 A67；R9 A68；R10 task-153 DAP 加固；R11 GL-04a/GL-11i 评估；R12 C12 更正+抽验；R13 批 18；R14 批 19；R15 批 20；R16 批 21；R17 批 22；R18 批 23；**R19 批 24（for/数组/闭包/嵌套循环 4 O 级；miscompile 40/40）**；borrow 179；测试 1947；B9 40/40、clean 36/40（D355）；IR-83 OPEN；GL-04a/GL-04c 🟡；GL-07 CLOSED；全量门待锁窗口；**CI：B13-R10/R12/R13 4/4；B13-R9 att2 success；R14–R18 in_progress**；Gate-L NOT_PASSED；不发布/P0 不 waiver/L2；1.0 未完成；不预判 v57。",
-  "updated_at": "2026-12-27T23:09:23+08:00",
+  "stage": "**B13 20/40 半程（新批；B12 停 1/40、B11 停 6/40、B10 停 28/40 保留）**：R1 批15；R2 批16；R3 GL-04c 评估；R4 批17；R5 A65；R6 A66；R7 记录对齐；R8 A67；R9 A68；R10 task-153 DAP 加固；R11 GL-04a/GL-11i 评估；R12 C12 更正+抽验；R13 批 18；R14 批 19；R15 批 20；R16 批 21；R17 批 22；R18 批 23；R19 批 24；**R20 半程审计（R1–R19；docs-only；自审非 verify；不称 clean）**；borrow 179；测试 1947；miscompile 40/40；矩阵 129 行；B9 40/40、clean 36/40（D355）；IR-83 OPEN；GL-04a/GL-04c 🟡；GL-07 CLOSED；全量门待锁窗口；**CI：10 产品轮 4/4；R14–R19 in_progress**；Gate-L NOT_PASSED；不发布/P0 不 waiver/L2；1.0 未完成；不预判 v57。",
+  "updated_at": "2026-12-27T23:10:42+08:00",
   "tests": 1947,
-  "commit": "B13-R19（本轮单 commit；见 git log）",
+  "commit": "B13-R20（本轮 docs-only [skip ci]；见 git log）",
   "release_status": "NO_RELEASED_VERSION；Gate-L NOT_PASSED；1.0 未完成；发布仅用户决定",
   "release_policy": {
     "decision": "D121–D125",
@@ -71,7 +71,7 @@
     "status": "frozen"
   },
   "tasks": {
-    "mainline": "B13 R1–R40（19/40；R1 批15；R2 批16；R3 GL-04c 评估；R4 批17；R5 A65；R6 A66；R7 记录对齐；R8 A67；R9 A68；R10 task-153 DAP 加固；R11 GL-04a/GL-11i 评估；R12 C12 更正+抽验；R13 批 18；R14 批 19；R15 批 20；R16 批 21；R17 批 22；R18 批 23；R19 批 24）；B12 停 1/40、B11 停 6/40、B10 停 28/40 保留；矩阵 129 行（CLOSED 92/FIXED 27）；后续 GL-11j 批 25 → GAP-07/GL-04d → GL-04c M1（task-147）；全量门锁窗口",
+    "mainline": "B13 R1–R40（20/40 半程；R20 半程审计 R1–R19 docs-only）；B12 停 1/40、B11 停 6/40、B10 停 28/40 保留；tests 1947；miscompile 40/40；矩阵 129 行（CLOSED 92/FIXED 27/UNVERIFIED 0）；CI 10 产品轮 4/4，R14–R19 in_progress；后续 GL-11j 批 25 → GAP-07/GL-04d → GL-04c M1（task-147）；全量门锁窗口",
     "gate_l": "task-114/115 已交；task-127/130 verify 待；task-133 A57 PASS；GL-07 CLOSED（F1 限定）；B10/B11 复核待",
     "docs": "task-113/116/117/126/128/135–139 已验收；B5 教程 v0.3.3；R-03 修待 verify",
     "done": "task-99/100/105–113/115–117/126/128/133/135–140 completed",
@@ -427,13 +427,13 @@
     "state": "B12 停 1/40（保留；非 B9）"
   },
   "b13": {
-    "rounds_done": 19,
-    "rounds_committed": 19,
+    "rounds_done": 20,
+    "rounds_committed": 20,
     "rounds_total": 40,
-    "current_round": 19,
-    "state": "B13 19/40（R19 GAP-25 批 24；B13-R10/R12/R13 4/4；R14–R18 in_progress；非 B9）",
+    "current_round": 20,
+    "state": "B13 20/40 半程（R20 半程审计 R1–R19；tests 1947；miscompile 40/40；矩阵 129；CI 10 产品轮 4/4；R14–R19 in_progress；B13 0 clean）",
     "goal_id": "goal-822e53f0-6505-4d69-8b26-fbc6a62b790b",
-    "ci_backfill": "B13-R10/R12/R13 4/4；B13-R9 att2 success（P-18 偶发；att1 保留）；B13-R14/R15/R16/R17/R18 in_progress；详见台账"
+    "ci_backfill": "产品轮 10 轮 4/4；R14–R19 in_progress；R9 att2 success（att1=P-18 偶发）；docs-only 3 轮 skip；详见台账"
   },
   "overnight": {
     "mode": "user sleep acceleration window (2026-12-27 21:53 → wake)",

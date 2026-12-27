@@ -159,6 +159,15 @@
 - **回归**：`crates/lanc/tests/const_array_len.rs`（17 负例）、`crates/lanc/tests/const_len_expr.rs`（表达式正例 + 22 负例）、`l-types` 单测、`const_eval_ops.rs`/`const_eval_float_cast.rs`（共享语义）、`grammar_contract`（G-S-27..30）。
 - **证据**：`docs/l9.5/gl-11a-const-array-len-2026-12-19.md`、`docs/l9.5/gl-11a-const-len-expr-2026-12-19.md`、21 §253/§254。
 
+## P-346（B13-R20，B13 半程审计 R1–R19（docs-only；自审非 verify；不称 clean；无代码改动）：tests 1947、miscompile 40/40、矩阵 129 行；CI 10 产品轮 4/4、R14–R19 in_progress；B13 0 clean）
+- **报告**：`docs/l9.5/b13-midpoint-audit-r1-r19-2026-12-27.md`（轮次清单/计数/矩阵/CI/声明一致性/残余风险/后半程建议）。
+- **计数核对**：tests 1932→**1947**（+15）；miscompile 25→**40/40**；矩阵 125→**129 行**（CLOSED 92/FIXED 27/FP 2/FP-STRUCT 1/N/A 2/GAP-03 2/FN-DIFF 3）；A65–A68 FIXED；C12 CLOSED（对齐）；探针 `b13r1/`–`b13r15/`；borrow 179；R-12 11/11（sha `AADCC60594F1B8FA`）；evidence OK（1951/6/1945/1947）；matrix JSON/MD 计数一致。
+- **CI 核对**：产品轮 **10 轮 4/4 success**（R1 `34efe10e`、R2 `8653e167`、R4 `11062e0f`、R5 `009ee1ce`、R6 `aea72f2a`、R8 `ff669477`、R9 `5cb876a2` att2、R10 `a1219a36`、R12 `f40470cb`、R13 `7c38edae`）；**R14 `baaca54b`、R15 `884cf2f1`、R16 `9eedeb26`、R17 `168f1dce`、R18 `174e8985`、R19 `ad4cdc2f` in_progress**；docs-only 3 轮（R3/R7/R11）[skip ci]；R9 att1 failure=P-18 偶发（att2 4/4；att1 保留）；**B13 0 clean**（全量门未跑：ai-write.lock busy；CI 未回填）。
+- **声明一致性抽查**：未见 overclaim；边界表述齐全。残余风险：CI 回填缺口、全量门锁窗口、HANDOFF 43,459B >8KB、GL-04a Drop trait/panic=abort/泛型 move 未落、GL-04c M1 task-147 待排期、GL-04d 硬件项、E5/E6、冻结 FP/FN-DIFF。
+- **记录观察（非缺口）**：for-range 变量 **i32**；`--run` exit code=返回值低 8 位；`@{String}` E-FORMAT-TYPE；`string_reverse` 需 `&str`；`let s: str = "hi"` E-TYPE-MISMATCH；`if` 非表达式、match 臂块 `{…}` 非值位置（E-PARSE-EXPR）。
+- **状态**：**B12 停 1/40、B11 停 6/40、B10 停 28/40（保留、不混入）**；**B13 20/40**；非 B9；B9 clean 36/40（D355）不变；IR-83 [P0] OPEN；GL-04a/GL-04c 🟡 未完成（不关闭）；GL-07 CLOSED（F1 限定；Gate-L 仍 NOT_PASSED）；无发布；P0 不 waiver；L2；1.0 未完成；不预判 v57。
+- **位置/证据**：`docs/l9.5/b13-midpoint-audit-r1-r19-2026-12-27.md`、B13 台账、P-346、21 §582、matrix `summary.r95`。
+
 ## P-345（B13-R19，GAP-25/GL-11j 批 24：for/数组/闭包/嵌套循环 6 形状×4 O 级；miscompile 40/40；矩阵 129 行不变；记录：for-range 变量 i32、exit code 低 8 位）
 - **新测试** `miscompile_probes::b13_r16_for_array_closure_opt_levels`（归档 b13r15）：J1 `for i in 0..5 { acc = acc + i as i64 }`→**10**；J2 `for x in v`（Vec<i64>）→**12**；J3 `let mut a:[i64;3]=[1,2,3]; a[1]=20`；`a[0]+a[1]*10+a[2]`→**204**；J4 闭包捕获 i64（k=10）`f(3)+f(7)`→**30**；J5 嵌套 while continue/break 计数→**3**；J6 `struct T { a: i64, b: (i64,i64) }`→**254**（6×4 O 级、stderr 空）。
 - **记录（探针观察）**：`for i in 0..5` 的循环变量为 **i32**（`acc + i` → E-TYPE-MISMATCH「算术运算两侧需要 i32，却得到 i64」；需 `i as i64`）；`--run` exit code = 返回值低 8 位（501→245；探针值保持 <256）。
