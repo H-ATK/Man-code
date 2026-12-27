@@ -812,3 +812,5 @@
 - B9-R29 复核：P35g FP 修复（`vec_get` 标量读链）；绑定/传参/可变/写/无使用保持拒；无新 FN；保守 FP（字段后 Index、可变/写、闭包整根 env、返回引用 GAP、Vec-of-agg/HashMapGet 等）→R30+；R29 待 clean/verify 待；IR-83 不关闭；R30 WIP 未碰；v56 83/OPEN 8；B9 29/40；不预判 v57；无发布/P0/L2。
 ### P35h/P35i 2A / verify R28–R29：50/50 + 48/48；无新 FN；R28/R29 clean（D313）；R30 WIP；v56
 - verify R28–R29 已核（50/50、48/48；一致；无新 FN）；R28/R29 clean D313；R30 WIP；B9 29/40；v56 83/OPEN 8；不预判 v57。
+### P35j 更新（R30 = P35 最后一轮代码层；保守部分通过；IR-83 OPEN；`vec_get` Index 读收口；无新 FN；保守 FP；R30 未 clean；B9 29/40；R31 未起；v56）
+- B9-R30 复核（P35j；非终稿）：P35i FP 修复（`vec_get(vv,0).arr[0].inner.r.a` 读/格式化/`+1` 等）；绑定/传参/可变/写/整体保持拒；无新 FN；保守 FP（`vec_get` 可变/写、闭包整根 env、`vec_extend` 值传递、返回引用 GAP、Vec-of-agg/HashMapGet 等）→R31+/P36；R30 未 clean；verify R30 待；IR-83 不关闭；R31 未起；v56 83/OPEN 8；B9 29/40；不预判 v57；无发布/P0/L2；P35 终稿待 R30+verify R30。

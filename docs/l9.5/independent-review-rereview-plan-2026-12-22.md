@@ -757,3 +757,5 @@
 - R29 复核（P35i）：vec_get 只读链收口；无新 FN；保守 FP 字段后 Index/可变·写/闭包整根 env/返回引用 GAP→R30+；IR-83 不关闭；R29 待 clean/verify 待；R30 WIP 未碰；P35 终稿待 R30+verify R30；v56 不变；不预判 v57；无发布/P0/L2；task-106 in_progress。
 ### P35h/P35i 2A / verify R28–R29：R28/R29 clean（D313）；R30 WIP→P35j/P35 终稿；v56
 - verify R28–R29 已核；R28/R29 clean D313；R30 WIP 未碰；P35 终稿待 R30+verify R30；B9 29/40；v56 不变；不预判 v57；无发布/P0/L2；task-106 in_progress。
+### P35j 更新（R30 = P35 最后一轮；保守部分通过；无新 FN；FP/ack→R31+/P36；R30 未 clean；P35 终稿待 R30+verify R30；v56）
+- R30 复核（P35j；非终稿）：vec_get Index 读收口；无新 FN；FP/ack→R31+/P36；R30 未 clean/verify R30 待；P35 终稿（10/10）待 R30+verify R30+Lead 记 clean；R31 未起；v56 不变；不预判 v57；无发布/P0/L2；task-106 in_progress。
