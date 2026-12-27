@@ -1,0 +1,196 @@
+{
+  "schema": "man-verify-b9-r37-fn2/v1",
+  "at": "2026-12-27T16:29:23+0800",
+  "r35": {
+    "commit": "d07cb22b",
+    "build": "532500c7"
+  },
+  "r37": {
+    "commit": "1fa3347d",
+    "build": "b8230052"
+  },
+  "results": {
+    "B9R37FN2_rt_body_double_move": {
+      "kind": "reject_kept",
+      "R35": {
+        "rc": 1,
+        "actual": "reject",
+        "first": "error[E-BORROW-CONFLICT]: 不能再次移动已移动的字段/聚合（`sa.w`）：含 `&mut` 引用；移动后源不可再用"
+      },
+      "R37": {
+        "rc": 1,
+        "actual": "reject",
+        "first": "error[E-BORROW-CONFLICT]: 不能再次移动已移动的字段/聚合（`sa.w`）：含 `&mut` 引用；移动后源不可再用"
+      }
+    },
+    "B9R37FN2_rt_call_then_move": {
+      "kind": "reject_kept",
+      "R35": {
+        "rc": 0,
+        "actual": "allow",
+        "first": ""
+      },
+      "R37": {
+        "rc": 1,
+        "actual": "reject",
+        "first": "error[E-BORROW-CONFLICT]: FnOnce 闭包 `f`（体按值移出捕获字段）只能消费一次：不能重复调用/复制，也不能在循环中调用（Rust E0382；否则 env 每次拷贝含 `&mut` 字段 → 重复独占别名）"
+      }
+    },
+    "B9R37FN2_rt_call_then_move_g": {
+      "kind": "reject_kept",
+      "R35": {
+        "rc": 0,
+        "actual": "allow",
+        "first": ""
+      },
+      "R37": {
+        "rc": 1,
+        "actual": "reject",
+        "first": "error[E-BORROW-CONFLICT]: FnOnce 闭包 `f`（体按值移出捕获字段）只能消费一次：不能重复调用/复制，也不能在循环中调用（Rust E0382；否则 env 每次拷贝含 `&mut` 字段 → 重复独占别名）"
+      }
+    },
+    "B9R37FN2_rt_copy_then_call_both": {
+      "kind": "reject_kept",
+      "R35": {
+        "rc": 0,
+        "actual": "allow",
+        "first": ""
+      },
+      "R37": {
+        "rc": 1,
+        "actual": "reject",
+        "first": "error[E-BORROW-CONFLICT]: FnOnce 闭包 `f`（体按值移出捕获字段）只能消费一次：不能重复调用/复制，也不能在循环中调用（Rust E0382；否则 env 每次拷贝含 `&mut` 字段 → 重复独占别名）"
+      }
+    },
+    "B9R37FN2_rt_dc_copy": {
+      "kind": "runtime_fn",
+      "R35": {
+        "rc": 0,
+        "actual": "allow",
+        "first": ""
+      },
+      "R37": {
+        "rc": 1,
+        "actual": "reject",
+        "first": "error[E-BORROW-CONFLICT]: FnOnce 闭包 `f`（体按值移出捕获字段）只能消费一次：不能重复调用/复制，也不能在循环中调用（Rust E0382；否则 env 每次拷贝含 `&mut` 字段 → 重复独占别名）"
+      }
+    },
+    "B9R37FN2_rt_dc_push": {
+      "kind": "runtime_fn",
+      "R35": {
+        "rc": 0,
+        "actual": "allow",
+        "first": ""
+      },
+      "R37": {
+        "rc": 1,
+        "actual": "reject",
+        "first": "error[E-BORROW-CONFLICT]: FnOnce 闭包 `f`（体按值移出捕获字段）只能消费一次：不能重复调用/复制，也不能在循环中调用（Rust E0382；否则 env 每次拷贝含 `&mut` 字段 → 重复独占别名）"
+      }
+    },
+    "B9R37FN2_rt_move_single": {
+      "kind": "runtime_ok",
+      "R35": {
+        "rc": 0,
+        "actual": "allow",
+        "first": ""
+      },
+      "R37": {
+        "rc": 0,
+        "actual": "allow",
+        "first": ""
+      }
+    },
+    "B9R37FN2_rt_move_then_call_old": {
+      "kind": "reject_kept",
+      "R35": {
+        "rc": 0,
+        "actual": "allow",
+        "first": ""
+      },
+      "R37": {
+        "rc": 1,
+        "actual": "reject",
+        "first": "error[E-BORROW-CONFLICT]: FnOnce 闭包 `f`（体按值移出捕获字段）只能消费一次：不能重复调用/复制，也不能在循环中调用（Rust E0382；否则 env 每次拷贝含 `&mut` 字段 → 重复独占别名）"
+      }
+    },
+    "B9R37FN2_rt_move_then_g": {
+      "kind": "allow",
+      "R35": {
+        "rc": 0,
+        "actual": "allow",
+        "first": ""
+      },
+      "R37": {
+        "rc": 0,
+        "actual": "allow",
+        "first": ""
+      }
+    },
+    "B9R37FN2_rt_readonly_move": {
+      "kind": "allow",
+      "R35": {
+        "rc": 0,
+        "actual": "allow",
+        "first": ""
+      },
+      "R37": {
+        "rc": 0,
+        "actual": "allow",
+        "first": ""
+      }
+    },
+    "B9R37FN2_rt_readonly_twice": {
+      "kind": "allow",
+      "R35": {
+        "rc": 0,
+        "actual": "allow",
+        "first": ""
+      },
+      "R37": {
+        "rc": 0,
+        "actual": "allow",
+        "first": ""
+      }
+    },
+    "B9R37FN2_rt_shared_arr_twice": {
+      "kind": "allow",
+      "R35": {
+        "rc": 0,
+        "actual": "allow",
+        "first": ""
+      },
+      "R37": {
+        "rc": 0,
+        "actual": "allow",
+        "first": ""
+      }
+    },
+    "B9R37FN2_rt_single_push": {
+      "kind": "runtime_ok",
+      "R35": {
+        "rc": 0,
+        "actual": "allow",
+        "first": ""
+      },
+      "R37": {
+        "rc": 0,
+        "actual": "allow",
+        "first": ""
+      }
+    },
+    "B9R37FN2_rt_two_closures_same": {
+      "kind": "reject_kept",
+      "R35": {
+        "rc": 1,
+        "actual": "reject",
+        "first": "error[E-BORROW-CONFLICT]: `sa`（`&mut` 局部或含 `&mut` 的值）已被闭包捕获；不能再次被另一个闭包捕获——两个 env 各持一份 `&mut`，会得到两个独占别名"
+      },
+      "R37": {
+        "rc": 1,
+        "actual": "reject",
+        "first": "error[E-BORROW-CONFLICT]: `sa`（`&mut` 局部或含 `&mut` 的值）已被闭包捕获；不能再次被另一个闭包捕获——两个 env 各持一份 `&mut`，会得到两个独占别名"
+      }
+    }
+  }
+}

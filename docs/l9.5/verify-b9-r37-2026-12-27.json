@@ -1,0 +1,61 @@
+{
+  "schema": "man-verify-b9-r37/v1",
+  "at": "2026-12-27T16:35:00+08:00",
+  "task": "task-111 (verify-release; P36c R37-R40 first round; FN-2 fix verification; R37 NOT clean: P36c wave gate at R40, CI billing-blocked; P36b NOT clean; R38 WIP)",
+  "status": "B9-R37 (1fa3347d; fix+backfill 40 files; check.rs +162/-0; borrow_soundness.rs +55/-0; tests 1898; borrow 166) FN-2 fix independently verified: 14 probes R35->R37 matrix 28/28, 0 violations, regressions all 0 diff; RT alias closed: rt_dc_push/rt_dc_copy R35 allow (--run a0=33 a1=33 b1=99) -> R37 reject E-BORROW-CONFLICT; 4 linearization gaps R35 allow -> R37 reject (call_then_move, call_then_move_g, copy_then_call_both, move_then_call_old); legal keeps 6 allow (single push, single move, readonly twice, shared arr twice, let g=f;g(), readonly move); rejects kept 2 (two closures same field, body double move); extra: loop call reject, g();g() reject, if-single allow, shared capture twice allow; A40 if/else each once Man reject / Rust allow = conservative FP (frozen; not FN); R-12 11/11; borrow 166/166 (59.17s); real_bench 1 passed (16.19s); R37 not clean; FN-2 fixed; FN=2 family all fixed (A26 R34, A29 R35, FN-2 R37) pending Lead/verify; IR-83 [P0] OPEN; no v57; no signoff/close",
+  "baseline": {
+    "B9_R35": {"commit": "d07cb22b", "build": "C:/tmp/b9-R35-target/debug/lanc.exe", "sha256": "532500c72fe400e19068ae7708804222795623e5dc1e3e37bf5a40656d4f7623"},
+    "B9_R37": {"commit": "1fa3347d", "build": "C:/tmp/b9-R37-target/debug/lanc.exe", "sha256": "b8230052852614a10ecb685251058886525c62474c77c88503e5b3aec07a7349"}
+  },
+  "r37": {
+    "commit": "1fa3347d",
+    "backfill": "1fa3347d (fix+backfill 40 files; R37 收口)",
+    "scope": "crates/l-borrow/src/check.rs +162/-0; crates/lanc/tests/borrow_soundness.rs +55/-0",
+    "mechanism": "check_closure_consumption: consume-once FnOnce closures (body moves captured &mut agg field); alias propagation let g=f; use count >1 or loop-block use -> reject; readonly/shared closure unrestricted",
+    "tests": "1898 total; borrow 166; new fn_once_closure_consumed_r37 (7 allow + 8 reject); doc: A40 if/else conservative FP; matrix 103 rows; FN-OPEN 0"
+  },
+  "probes": {
+    "fn2_count": 14,
+    "checks": "28/28 (B9R35/B9R37), matrix R35->R37; 0 violations",
+    "reject_fix_6": "R35 allow -> R37 reject (E-BORROW-CONFLICT: FnOnce closure can be consumed once only): rt_dc_push (f();f()), rt_dc_copy (let g=f;f();g()), rt_call_then_move (f(); let g=f; g()), rt_call_then_move_g (f(); let g=f; g()), rt_copy_then_call_both (let g=f; f(); g()), rt_move_then_call_old (let g=f; f())",
+    "allow_6": "rt_single_push; rt_move_single; rt_readonly_twice; rt_shared_arr_twice; rt_move_then_g; rt_readonly_move",
+    "reject_kept_2": "rt_two_closures_same; rt_body_double_move",
+    "runtime_alias_baseline": "R35 --run: rt_dc_push/rt_dc_copy a0=33 a1=33 b1=99 (alias); R37 check rejects -> no --run alias; single push/move R35 a0=33 b0=99; R37 allow",
+    "extra_probes": {
+      "loop_call": "R37 reject (FnOnce consumed in loop); Rust E0382 family",
+      "g_twice": "let g=f; g(); g() R37 reject",
+      "if_single_once": "R37 allow",
+      "shared_capture_twice": "R37 allow",
+      "A40_if_else_each_once": "R37 reject (use count 2) / Rust allow (verified with fixed analog: sa disjoint roots) = conservative FP (frozen; not FN)"
+    },
+    "rust": {"total": 14, "reject": 8, "allow": 6, "note": "FN-2 probe set Rust 8 reject (E0382) + 6 allow; A40 Rust allow; A40 Man reject = conservative FP"}
+  },
+  "regression": {
+    "matrix": "R35 20: 0; R34FN 20: 0; R32 23: 0; R31 20: 0; R30 23: 0; R29 24: 0; R28 25: 0; R27 28: 0; R26 30: 0; R25 30: 0; R24 29: 0; R23 28: 0; R22 29: 0; R21 21: 0; R20 19..R1: 0; B8 171: 0; B7 55/54/66: 0; 2096 runs",
+    "r12": "11/11",
+    "borrow": "166/166 (59.17s)",
+    "real_bench": "1 passed (16.19s)"
+  },
+  "state": {
+    "r37_clean": "NO - P36c wave (R37-R40) gate at R40; CI billing-block (D321); P36b not clean",
+    "fn_status": "FN=2 family: FN-1 (A26 R34; A29 R35) fixed; FN-2 (A34/A35) fixed R37; A39 linearization fixed R37; FN-OPEN 0 pending Lead/verify",
+    "a40": "if/else each branch once: Man R37 reject / Rust allow -> conservative FP (frozen; non-FN)",
+    "r38": "WIP (check.rs + borrow_soundness.rs); not touched",
+    "r39_r40": "R39 verify/matrix; R40 final gate/CI; pending",
+    "r32_p36a": "R32 not clean/P36a blocked on CI billing",
+    "ir83": "OPEN [P0]; v56 83/OPEN 8 (P0 4: IR-01/02/03/83; P2 4; closed 67; P0 45/41)",
+    "b9": "37/40 closed; 31/40 clean; B8 archived 29/40"
+  },
+  "verdict": {
+    "b9_r37": "FN-2 fix PASS (technical): alias closed; 4 linearization gaps reject; legal keeps preserved; zero regression; R-12/borrow/real_bench pass; NOT clean (wave/CI)",
+    "p36c": "R37 done; R38 WIP; R39 matrix/verify; R40 final; R37 not clean; P36b not clean; R32/P36a blocked; no v57; no signoff/close",
+    "signoff": false
+  },
+  "evidence": {
+    "docs": ["docs/l9.5/verify-b9-r37-2026-12-27.md", "docs/l9.5/verify-b9-r37-2026-12-27.json", "docs/l9.5/verify-b9-r37-fn2.json", "docs/l9.5/verify-b9-r37-fn2-matrix-raw.json", "docs/l9.5/verify-b9-r37-fn2-r35.json", "docs/l9.5/verify-b9-r37-fn2-rust-results.json", "docs/l9.5/verify-b9-r37-r12.json"],
+    "scripts": ["scripts/verify-b9-r37-fn2-cases/ (14)", "scripts/verify-b9-r37-fn2-matrix-cases/ (14)", "scripts/verify-b9-r37-fn2-rust-cases/ (14)", "scripts/verify-b9-r37-fn2-extra/ (5)"],
+    "archive": "Man大文件/b9-r37-verify-2026-12-27/"
+  },
+  "limits": ["R37 technical only; R37 NOT clean (P36c wave gate at R40 + CI billing block); P36b not clean; R38 WIP untouched; A40 conservative FP not verified/not FN; C23/C23b/A32 FN-DIFF accepted; no gate rerun; no fuzz; no clean VM; no signoff; no v57"],
+  "pending": ["R38-R39 matrix/verify; R40 final gate/CI/verify; P36c clean needs CI; P36b clean needs CI rerun; P36a R32 CI; IR-83 OPEN; no v57; no signoff/close"]
+}
