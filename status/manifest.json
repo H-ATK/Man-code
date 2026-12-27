@@ -1,6 +1,6 @@
 {
   "stage": "**工作中（D325；goal active/armed；B9 R1–R40；P36 三波：P36a=R31–R32；P36b=R33–R36；P36c=R37–R40）**；**B9 34/40（R1–R34 收口；R21–R30 clean；R31 clean（D322；verify `50571964`）；R32 收口（**CI 账单阻塞 D321 未 clean**）；R33 矩阵/HashMap N/A；R34 收口 `5319ccc9`（D325 FN 修复：闭包体元素来源；C23 FN-DIFF 待 Lead）；borrow 164；P36a 阻塞；P36b=R33–R36（R35 WIP；波次门/CI 待 R36）；CI 仍受 D321 账单阻塞）**；**IR-83 [P0] OPEN（v56：83/OPEN 8；P0 4：IR-01/02/03/83；P2 4；closed 67；P0 45/41）**；**Gate-L NOT_PASSED；Gate-E 被 L 阻塞；Gate-S 被 E 阻塞；1.0 未完成**；**GitHub H-ATK：11 非 fork 私有（含 Man-code；D302/D303）+ 2 公开；Gitee：`man-lang` 私有、`dsh-usage` 公开（6 releases/11 assets）；PAT 已撤销**；**状态文件已瘦身（D293）；新节奏见 process**；无发布/P0 不 waiver/L2。",
-  "updated_at": "2026-12-27T16:35:00+08:00",
+  "updated_at": "2026-12-27T16:50:00+08:00",
   "tests": 1896,
   "commit": "5319ccc9",
   "release_status": "NO_RELEASED_VERSION；Gate-L NOT_PASSED；1.0 未完成；发布仅用户决定",
@@ -462,12 +462,13 @@
     "open": "Gate-E/E0-E5 relation to three-mode initial scope to clarify before Gate-E; 1.0 not automatically reduced"
   },
   "function_locator_bar": {
-    "status": "spec recorded; not implemented/frozen; 3 questions pending user",
-    "spec": "vertical bar; only orange blocks; small gaps; one fn per block; top-to-bottom source order; dynamic add/remove; bar scroll on overflow; 0.5s hover -> floating readonly fn code block to immediate left; leave/switch closes; left-click block -> code editor scrolls to fn name line; navigation only, no code edit",
+    "status": "spec finalized per D331 (6 answers); 4 small confirmations pending; not implemented/frozen",
+    "spec": "vertical bar; only orange blocks; gaps; one fn per block incl nested; source order; variable height min/max proportional to code length (short=min); bar scroll; multi-tab independent; scroll-auto-highlight current fn (bar + code lines only); 0.5s hover tooltip left of block; left-click closes tooltip + scrolls fn name to center + highlights code lines, no cursor/selection/edit; hover leaves/switches closes; right-click block pins scrollable tooltip (no auto-close); click outside tooltip/blur/tab-switch/left-click closes; normal tooltip not scrollable; tooltip left of block; read-only",
     "questions": [
-      "uniform block height vs proportional to fn length",
-      "long fn: full preview vs internal scroll (and hover-into-tooltip exception)",
-      "bar on right side; current code page only; top-level fn/source order; nested/multi-tab/scroll-sync?"
+      "height metric/min-max",
+      "line highlight scope confirm",
+      "right-click immediate pin/Esc",
+      "nested current fn definition"
     ],
     "doc": "docs/l9.5/editor-scope-and-function-locator-bar-2026-12-27.md",
     "click_nav": {
@@ -480,7 +481,16 @@
         "cursor/highlight?",
         "close tooltip on click?"
       ]
-    }
+    },
+    "resolved": [
+      "D331: variable height min/max; right-click pin for scrolling; nested/multi-tab/scroll highlight; center alignment; left-click only scroll+highlight; left-click/leave/outside closes; right-click pins; blur closes"
+    ],
+    "pending": [
+      "height metric: source line count (default) vs chars; min/max px at Gate-E",
+      "line highlight = current fn full line-range background (not fn-decl line only; no text/selection/syntax change) confirm",
+      "right-click block opens/pins immediately without 0.5s; pinned hover/switch does not close; Esc closes (suggested) confirm",
+      "nested source order no indent; current fn = innermost containing top visible line confirm"
+    ]
   },
   "matrix2b": {
     "commit": "434974e9",
@@ -513,5 +523,6 @@
     "c23": "C23/C23b Rust-conservative divergence (E0499; Man allow; no real alias/runtime issue; non-Man-FN/P0; accept/document, no fix; independent confirmed)",
     "r34": "34/40 closed; not clean (P36b wave gate/CI at R36); borrow 164/tests 1896"
   },
-  "d330": "Matrix 2C 32cf8fa2 accepted: R34 FN independent 16/16 zero regression; FN=0 from R34 (pending P36b verify); C12 loop reinit and multi-cap move corrected to aligned (not FP); frozen FP list updated; C23/C23b Rust-conservative divergence accepted; R35 WIP; R34 not clean; CI billing; IR-83 OPEN; v56"
+  "d330": "Matrix 2C 32cf8fa2 accepted: R34 FN independent 16/16 zero regression; FN=0 from R34 (pending P36b verify); C12 loop reinit and multi-cap move corrected to aligned (not FP); frozen FP list updated; C23/C23b Rust-conservative divergence accepted; R35 WIP; R34 not clean; CI billing; IR-83 OPEN; v56",
+  "d331": "Function locator bar D331 6 answers: variable height min/max; right-click pin scrollable tooltip; nested/multi-tab/scroll auto-highlight current fn (lines only); click scroll centered; left-click only scroll+highlight no cursor; left-click/leave/outside closes; right-click pin; blur closes; 4 small confirmations pending; design only; no editor code"
 }
