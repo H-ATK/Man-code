@@ -64,3 +64,10 @@
 - **R23 已修**：①③ 元素来源→字段/元素目标（5 例 R22 0→R23 1）；P35b A 调用实参移动（3 例 0→1；E0382）；P35b B if/while 重初始化（3 例 0→1；E0382）；`sort_heap --check` 0；`real_bench` 定向通过；`b9r23_vec_i64_index_allowed` 允许。
 - **FP（→R24+）**：入口块外重初始化 `if/else`、`if` 后、`loop {…break}`、`{…}` 后 `w2…` R23 拒/Rust 允；分支移出/else 用（含 call 移动）R23 拒/Rust 允；R21 4 FP 保持；既存小 FP `return t.0`、`fn f(w: W2) W2 { return w }` 被拒（Rust 允）。
 - **R23 未 clean**（P35c 报告/verify R23 待）；R24+ 覆盖 C + 入口块重初始化/路径敏感 + 容器 API 移动 + FP；v56 不变。
+
+## Lead correction 2（D289；verify R23 `18a2c67c`）
+
+- **R23 clean 由 Lead 记**：verify R23 18a2c67c 通过（28 探针×R22/R23=56/56；Rust 28=13+15）；门/CI 尝试1失败→修复→尝试2 通过；borrow 153；R-12 11/11；`real_bench` 定向复跑通过。
+- **新确认 FN（→R25+）**：**容器 API 移动未跟踪**——`vec_push(vv,w2); w2` 源再用 R23 仍允（Rust E0382；合法 `vec_push`+读 `vv[0]` 允）；R24 报告 ack；容器 API（VecPush/VecSet/HashMapInsert 等）→R25+。
+- **P35c 更正核实**：`sa.arr[0]=sa.w.inner` 系类型不匹配；干净 `aw[0]=sa.w.inner` 允；跨局部 `sa.arr[0]=sb.w` 源不用允、源再用拒；**C 仅同局部**；残留 5/5→6/6。
+- **R24 进展**：`7948b14d` 覆盖 C + CFG 路径敏感；R24 未 clean/门/CI 待；ir-83 保持 OPEN；v56 不变。

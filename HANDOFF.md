@@ -1,3 +1,4 @@
+- **D289**：R23 verify `18a2c67c` + **R23 clean 由 Lead 记**（门 905.1s/1885；CI `52037024022` 4/4；borrow 153；P35c `107cb6fc`；56/56；Rust 28=13+15）；容器 API FN→R25+；R24 修 `7948b14d`（C+CFG 路径敏感；测试 1886/borrow 154；R24 未 clean）；IR-83 OPEN；v56 不变；R24 门/CI 待；不预判 v57。
 - **D288**：docs task-105 验收 `4338af84`（16 文件 docs-only；R20/P34 批次；D280–D281）；task-105 complete；task-108 建（P35 docs）；R23 未 clean；R24 WIP；v56 不变；不预判 v57。
 - **D287**：B9-R23 收口 23/40（`650a1863`→门尝试1 失败 `sort_heap`→`622dd121` 修→门尝试2 905.1s/1885 PASS；CI 尝试1 `52035541707` 失败→`52037024022` success 4/4；回填 `6c0454e1`；borrow 153；测试 1885；R23 未 clean）；P35c 新残留 C（元素目标←字段来源源再用 E0382）→R24+；残留 5/5→6/6；FP→R24+；IR-83 保持 OPEN；v56 不变；R24 WIP；P35c 报告/verify R23 待；不预判 v57。
 - **D286**：R22 verify `9b5dc63a` + P35b 2A `f771757f`；**R22 clean 由 Lead 记**（门 850.7s/1884；CI `52032601148` 4/4；P35b `ebe12520`；verify R22 58/58；Rust 29=20+9；11 收口/更正；残留①③ 4 + A 3 + B 2→R23+；路径 FP）；IR-83 保持 OPEN；v56 不变；R23 WIP；P35c/verify R23 待；不预判 v57。

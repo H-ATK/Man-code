@@ -53,3 +53,10 @@
 - **新残留 C（P35c；IR-83 同族；→R24+）**：**元素目标 ← 字段来源（同局部源再用）**：`sa.arr[0] = sa.w; …; sa.w.inner.r.bump(1)` → R22/R23 仍允；Rust **E0382**（R23 ① 仅拒 Index 来源→投影目标；字段来源→元素目标未覆盖；源不用 `sa.arr[0]=sa.w` 允；`sa.arr[0]=sa.w.inner`、跨局部 `sa.arr[0]=sb.w` 已拒）；**“残留 5/5”更正为 6/6（含 C）**。
 - **FP（→R24+）**：入口块外重初始化 `if/else`、`if` 后、`loop {…break}`、`{…}` 后 `w2…` R23 拒/Rust 允；分支移出/else 用（含 call 移动）R23 拒/Rust 允；R21 4 FP 保持；既存小 FP `return t.0`、`fn f(w: W2) W2 { return w }` 被拒（Rust 允）。
 - **处置（D287）**：C 归 IR-83；**IR-83 保持 OPEN [P0]；不新开 IR；不关闭**；R24+ 覆盖 C + 入口块重初始化/路径敏感 + 容器 API 移动 + FP；v56 不变；不预判 v57。
+
+## verify R23（`18a2c67c`）+ R24 进展（`7948b14d`；D289）：R23 clean 由 Lead 记；容器 API FN 确认；C→R24 修复；R24 WIP
+
+- **verify R23**：`18a2c67c`——R23 最终 `622dd121`/回填 `6c0454e1`；门尝试1 `650a1863` 679.5s FAIL（1401/1/5；`real_bench` `sort_heap --check` E-BORROW-CONFLICT：`v:&mut Vec<i64>` 根含 `&mut`→`v[i]` 误伤）→`622dd121` 修→**门尝试2 905.1s/1885 PASS**；CI 尝试1 `52035541707` 失败→**尝试2 `52037024022` success 4/4**；borrow 153/153；R-12 11/11；`real_bench` 定向复跑 1 passed；28 探针×R22/R23=**56/56**；Rust **28=13 拒+15 允**；①③ 元素来源→字段/元素 6 例（E0508）+ A 调用实参移动（E0382）+ B if/while 重初始化（E0382）；R22 探针 9 diff 预期；R21 2 diff 预期；R20..R1/B8/B7 0 diff。
+- **P35c 更正核实**：`sa.arr[0]=sa.w.inner` 系类型不匹配；干净 `aw[0]=sa.w.inner` 允；跨局部 `sa.arr[0]=sb.w` 源不用允、源再用拒；**C 仅同局部**；残留计数 5/5→6/6。
+- **新确认 FN（→R25+）**：**容器 API 移动未跟踪**——`vec_push(vv,w2); w2` 源再用 R23 仍允（Rust E0382；合法 `vec_push`+读 `vv[0]` 允；R24 报告 ack 为 FP→R25+）；R24 仅覆盖 C（元素目标←字段来源，同/跨局部源再用）+ CFG 路径敏感 may-moved；容器 API（VecPush/VecSet/HashMapInsert 等）仍 FP→R25+。
+- **R24 进展**：fix `7948b14d`；报告 `b9-r24-path-sensitive-field-move-2026-12-27.md`；C 收口 + CFG 路径敏感（分支/循环/join/`loop` 重初始化 FP 收窄）；测试 1886；borrow 154；**R24 未 clean/门/CI 待**；仍 FP：R21 4、`return t.0`/`return w`、容器 API、块序线性/复杂路径、部分 Rvalue 变体保守忽略；IR-83 保持 OPEN、不新开 IR；v56 不变。
