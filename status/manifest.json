@@ -1,8 +1,8 @@
 {
-  "stage": "**B13 2/40（新批；新 goal `goal-822e53f0…` active/armed；用户 23:0x“重开40轮”；B12 停 1/40、B11 停 6/40、B10 停 28/40 保留、不混入；非 B9）**：R1 GAP-25 批 15；R2 GAP-25 批 16（R46 drop 字段 4 形状×4 O 级；miscompile 27/27；矩阵 125 行不变）；borrow 179；测试 1934；**B9 40/40 收口；clean 36/40（D355）**；**IR-83 [P0] OPEN**；**GL-07 已 CLOSED（F1 限定；Gate-L 仍 NOT_PASSED）**；**D363/D365：单次推送；docs-only [skip ci]；D367：可能计费先报用户**；**D366：net $0.00、不欠 $300、public 免费**；**全量门待锁窗口**；**CI：R1–R19、R21 4/4；R20 skip；R22–R27 4/4；R28 4/4；B11-R1/R2/R3 4/4；B11-R4/R5/R6、B12-R1、B13-R1 in_progress；B13-R2 待**；**A57 verify PASS；待 verify：R-03/task-127、task-130**；**Gate-L NOT_PASSED；1.0 未完成**；不发布/P0 不 waiver/L2；不预判 v57；后续：GAP-25 批 17 / GL-04a 收尾 → GAP-03 → GAP-07/GL-04d → GL-04c → GL-11j。",
-  "updated_at": "2026-12-28T02:30:00+08:00",
+  "stage": "**B13 3/40（新批；新 goal `goal-822e53f0…` active/armed；用户 23:0x“重开40轮”；B12 停 1/40、B11 停 6/40、B10 停 28/40 保留、不混入；非 B9）**：R1 GAP-25 批 15；R2 GAP-25 批 16；**R3 GL-04c 语言层评估（docs/research only；不改实现；不关闭 GL-04c；GL-04c 🟡 未完成：SpinLock/Mutex/Once、线程/Send 强制、SMP/litmus、HB 借用、ARM QEMU 未落；`docs/l9.5/gl-04c-language-layer-assessment-2026-12-27.md`）**；borrow 179；测试 1934；**B9 40/40 收口；clean 36/40（D355）**；**IR-83 [P0] OPEN**；**GL-07 已 CLOSED（F1 限定；Gate-L 仍 NOT_PASSED）**；**D363/D365：单次推送；docs-only [skip ci]；D367：可能计费先报用户**；**D366：net $0.00、不欠 $300、public 免费**；**全量门待锁窗口**；**CI：R1–R19、R21 4/4；R20 skip；R22–R27 4/4；R28 4/4；B11-R1/R2/R3 4/4；B11-R4/R5/R6、B12-R1、B13-R1/R2 in_progress；B13-R3 docs-only skip**；**A57 verify PASS；待 verify：R-03/task-127、task-130**；**Gate-L NOT_PASSED；1.0 未完成**；不发布/P0 不 waiver/L2；不预判 v57；后续：GL-04a 收尾 / GL-11j/GAP-25 → GAP-03 → GAP-07/GL-04d → GL-04c（待 Lead 设计）。",
+  "updated_at": "2026-12-27T21:55:03+08:00",
   "tests": 1934,
-  "commit": "B13-R2（本轮单 commit；见 git log）",
+  "commit": "B13-R3（本轮 docs-only [skip ci]；见 git log）",
   "release_status": "NO_RELEASED_VERSION；Gate-L NOT_PASSED；1.0 未完成；发布仅用户决定",
   "release_policy": {
     "decision": "D121–D125",
@@ -71,13 +71,13 @@
     "status": "frozen"
   },
   "tasks": {
-    "mainline": "B13 新批 R1–R40（2/40；新 goal goal-822e53f0… roundsStarted 1；B12 停 1/40、B11 停 6/40、B10 停 28/40 保留）；R1 GAP-25 批 15；R2 GAP-25 批 16；后续 GAP-25 批 17 / GL-04a 收尾 → GAP-03 → GAP-07/GL-04d → GL-04c → GL-11j；全量门锁窗口",
-    "mainline_b10": "B10 R1–R40（28/40，⏸ 暂停：R28 后暂停；不开始 R29+；恢复等用户指令）：R1–R4、R8、R11、R14、R15、R22、R25、R27、R28 FIXED；R6 A53；R9/R10/R12 矩阵复核；R13 task-125/R-03；R16–R21 GAP-25 批 3–7 + 半程审计；R23 批 8；R24 批 9；R25 A59；R26 批 10；R27 A60；R28 A61；非 B9；恢复后 GAP-03 → GAP-07/GL-04d → GL-04c → GL-11j；全量门补跑",
+    "mainline": "B13 新批 R1–R40（3/40；R1 批15；R2 批16；R3 GL-04c 评估 docs-only）；B12 停 1/40、B11 停 6/40、B10 停 28/40 保留；后续 GL-04a 收尾 / GL-11j/GAP-25 → GAP-03 → GAP-07/GL-04d → GL-04c（待 Lead 设计）；全量门锁窗口",
     "gate_l": "task-114/115 已交；task-127/130 verify 待；task-133 A57 PASS；GL-07 CLOSED（F1 限定）；B10/B11 复核待",
     "docs": "task-113/116/117/126/128/135–139 已验收；B5 教程 v0.3.3；R-03 修待 verify",
-    "pending": "⏸ 暂停（用户 22:1x）：B11 R6 后停、不开始 R7+；恢复等用户指令；clean VM/UEFI 需用户；GAP-35 OPEN；B6/B13/B14 冻结",
     "done": "task-99/100/105–113/115–117/126/128/133/135–140 completed",
-    "pause": "旧 goal 已清除并重开 B13（新 goal active/armed，roundsStarted 0）；B13 R1–R40 进行中"
+    "mainline_b10": "B10 28/40 暂停保留（不续；非 B9）",
+    "mainline_b11": "B11 6/40 停（保留）",
+    "mainline_b12": "B12 1/40 停（保留）"
   },
   "b7": {
     "rounds_done": 29,
@@ -370,7 +370,6 @@
     "status": "NOT_PASSED",
     "next": "D355 plan docs/l9.5/gate-l-other-key-blocks-fast-order-2026-12-27.md; user C; B10 R2+ priority P0 GAP-03/07/25 + GL-04c/04d + GL-11; parallel GL-09/10/11d evidence, GL-05/06/07, GL-01/CI/Linux, COMMON-01; tasks 113-116"
   },
-  "goal_b9": "completed rev6; B9 40/40 closed; clean 36/40; P36b/P36 not clean; evidence recorded",
   "goal_current": "goal-32b1ccc8-ee2d-45b7-8eb7-c447461ad924 active; Gate-L other key blocks -> Gate-L acceptance; max 45",
   "gate_l_other": {
     "plan": "docs/l9.5/gate-l-other-key-blocks-fast-order-2026-12-27.md",
@@ -432,25 +431,23 @@
     "rounds_committed": 6,
     "rounds_total": 40,
     "current_round": 6,
-    "state": "B11 停在 6/40（用户 22:4x 重开 B12；B11 保留、不续 R7+；非 B9）",
-    "ci_backfill": "R1–R19、R21 4/4；R20 docs-only [skip ci]；R22–R27 4/4 success；R28 4/4；B11-R1 4/4；B11-R2 4/4；B11-R3 4/4；B11-R4 5b44... b580d0c9 in_progress；B11-R5 7603e24f in_progress；B11-R6 待（暂停不跟查）；241cd7dd（非主线）failure"
+    "state": "B11 停在 6/40（保留；不续 R7+；非 B9）"
   },
   "b12": {
     "rounds_done": 1,
     "rounds_committed": 1,
     "rounds_total": 40,
     "current_round": 1,
-    "state": "B12 停在 1/40（用户 23:0x 重开 B13；B12 保留、不续 R2+；非 B9）",
-    "ci_backfill": "B11-R4..R6、B12-R1 in_progress（详见 B13）"
+    "state": "B12 停在 1/40（保留；不续 R2+；非 B9）"
   },
   "b13": {
-    "rounds_done": 2,
-    "rounds_committed": 2,
+    "rounds_done": 3,
+    "rounds_committed": 3,
     "rounds_total": 40,
-    "current_round": 2,
-    "state": "B13 2/40（新批；新 goal roundsStarted 1；B12 停 1/40、B11 停 6/40、B10 停 28/40 保留）；R2 收口（GAP-25 批 16；非 B9）",
+    "current_round": 3,
+    "state": "B13 3/40（新批；R3 GL-04c 评估 docs-only；B12 停 1/40、B11 停 6/40、B10 停 28/40 保留；非 B9）",
     "goal_id": "goal-822e53f0-6505-4d69-8b26-fbc6a62b790b",
-    "ci_backfill": "R1–R19、R21 4/4；R20 docs-only [skip ci]；R22–R27 4/4 success；R28 4/4；B11-R1/R2/R3 4/4；B11-R4 b580d0c9、B11-R5 7603e24f、B11-R6 24824720、B12-R1 2e43089e、B13-R1 34efe10e in_progress；B13-R2 待；241cd7dd（非主线）failure"
+    "ci_backfill": "R28/B11-R1/R2/R3 4/4；B11-R4..R6、B12-R1、B13-R1/R2 in_progress；详见台账"
   },
   "overnight": {
     "mode": "user sleep acceleration window (2026-12-27 21:53 → wake)",

@@ -159,6 +159,16 @@
 - **回归**：`crates/lanc/tests/const_array_len.rs`（17 负例）、`crates/lanc/tests/const_len_expr.rs`（表达式正例 + 22 负例）、`l-types` 单测、`const_eval_ops.rs`/`const_eval_float_cast.rs`（共享语义）、`grammar_contract`（G-S-27..30）。
 - **证据**：`docs/l9.5/gl-11a-const-array-len-2026-12-19.md`、`docs/l9.5/gl-11a-const-len-expr-2026-12-19.md`、21 §253/§254。
 
+## P-330（B13-R3，GL-04c 语言层评估；docs/research only；不关闭 GL-04c；矩阵 125 行不变；tests 1934 不变）
+- **报告**：`docs/l9.5/gl-04c-language-layer-assessment-2026-12-27.md`（已落/未落/可行性分级/证据索引）。
+- **已落（证据）**：原子/内存序校验（`atomics.rs` 6 测试）；ISR-1..9 + `E-ISR-INDIRECT`/`E-ISR-EXTERN`（`checks.rs`、`isr_async.rs` 3、`isr_shared.rs` 1）；`CriticalSection` 令牌/RAII/`E-CS-EFFECT`（`checks.rs` 27 断言、`shared.rs` 1）；`Shared<T>` 令牌门控含纯数据枚举（`shared_enum.rs` 3）；`Send`/`Sync` 类型级推导（`l-types/tests/send_sync.rs` 10、`matrix.rs`）+ 不可变 static `E-STATIC-NOT-SYNC`（`l-hir/src/resolve.rs`）。
+- **未落（23 章 §4.4/§4.6/§8.5/§9）**：`SpinLock`/`Mutex`/`Once`（代码中无相关类型；SYN 表 ⬜）、线程 API/跨上下文 `Send` 强制、`Cell`/`RefCell`、SMP（`-smp 2` 仍 0）、litmus（x86 TSO 双 vCPU / aarch64）、happens-before 接入借用检查、ARM QEMU 内存序验证。
+- **可行性分级**：core 单轮可行（GL-04a 边界/GL-11j/GAP-25/GAP-03）；需 Lead 设计（SpinLock/Mutex/Once、线程 API、HB 借用、Cell/RefCell）；需硬件/QEMU 波次（SMP/litmus/ARM）。**GL-04c 未完成、不关闭。**
+- **计数**：无代码/测试改动：tests 1934 不变；miscompile 27/27、borrow 179 不变；矩阵 125 行不变（`summary.r78`）；docs/state-only → commit `[skip ci]`（D363）。
+- **CI 回填**：R1–R19、R21 4/4；R20 docs-only [skip ci]；R22–R27 4/4 success；**R28 4/4；B11-R1/R2/R3 4/4**；B11-R4 `b580d0c9`、B11-R5 `7603e24f`、B11-R6 `24824720`、B12-R1 `2e43089e`、B13-R1 `34efe10e`、B13-R2 `8653e167` in_progress；B13-R3 docs-only skip；`241cd7dd`（非主线）failure 如实；全量门未跑（锁 busy）。
+- **状态**：**B12 停 1/40、B11 停 6/40、B10 停 28/40（保留、不混入）**；**B13 3/40**；非 B9；B9 clean 36/40（D355）不变；IR-83 [P0] OPEN；**GL-04c 🟡 未完成（不关闭）**；GL-07 CLOSED（F1 限定；Gate-L 仍 NOT_PASSED）；无发布；P0 不 waiver；L2；1.0 未完成；不预判 v57。
+- **位置/证据**：`docs/l9.5/gl-04c-language-layer-assessment-2026-12-27.md`、23 章、`crates/l-types/tests/send_sync.rs`、`crates/lanc/tests/{atomics,isr_async,isr_shared,shared,shared_enum}.rs`、B13 台账、P-330、21 §565。
+
 ## P-329（B13-R2，GAP-25/GL-11j 批 16：R46/B10-R6 `drop(p.s)` 字段析构 4 形状×4 O 级运行值；miscompile 27/27；矩阵 125 行不变）
 - **新测试** `miscompile_probes::b13_r2_drop_field_opt_levels`（归档 b13r2）：F1 `drop(p.s); p.k`→**1**；F2 `drop(o.p.s); len(o.z)`→**2**；F3 `if c { drop(p.s) }; p.k`（c=true）→**7**；F4 `vec_push(v.v, 1); drop(v.v); v.k`→**7**（4 形状×4 O 级、stderr 空；防漏析构/重复析构/错值被优化级掩盖）。
 - **计数**：`miscompile_probes` 26→**27/27**；总测试 1933→**1934**；borrow 179 不变；R-12 11/11（sha `F06F183293A64A27`）；示例 19 正确；clippy 0；evidence OK（129/1938/6/1932/1934）。
