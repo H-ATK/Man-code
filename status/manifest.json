@@ -1,6 +1,6 @@
 {
   "stage": "**B13 5/40（新批；B12 停 1/40、B11 停 6/40、B10 停 28/40 保留）**：R1 批15；R2 批16；R3 GL-04c 评估；R4 批17；**R5 GAP-03 A65 修复（if/while 条件 Never → Unreachable；A65=FIXED；矩阵 126 行/FIXED 24；miscompile 29/29）**；borrow 179；测试 1936；B9 40/40、clean 36/40（D355）；IR-83 OPEN；GL-04c 🟡（task-146 draft；task-147 待排期）；GL-07 CLOSED；D363/D365/D366/D367 单次推送/doc-only skip/无付费；全量门待锁窗口；CI R28/B11-R1..R6/B12-R1/B13-R1/R2 4/4，B13-R4 in_progress；Gate-L NOT_PASSED；不发布/P0 不 waiver/L2；1.0 未完成；不预判 v57。",
-  "updated_at": "2026-12-28T03:00:00+08:00",
+  "updated_at": "2026-12-28T03:10:00+08:00",
   "tests": 1936,
   "commit": "B13-R5（本轮单 commit；见 git log）",
   "release_status": "NO_RELEASED_VERSION；Gate-L NOT_PASSED；1.0 未完成；发布仅用户决定",
@@ -77,12 +77,13 @@
     "done": "task-99/100/105–113/115–117/126/128/133/135–140 completed",
     "docs_night_prep": "task-144 COMPLETED/accepted: d18dabfc (4 docs-only; GL-05/06 closure readiness; GL-06 D1-D4 preconditions; B13 trajectory; COMMON-01 prep; GL-07 closed 1/3; [skip ci]; no paid)",
     "gl04c_design_draft": "task-146 COMPLETED/accepted: fad8b2ea (2 docs-only; GL-04c M1 SpinLock/Once design draft; Q1-Q9; no implementation; no closure; no new IR/P0)",
-    "gl04c_m1_impl": "task-147 pending (mainline; after GL-04a/GL-11j/GAP-25 -> GAP-03 -> GAP-07/GL-04d): GL-04c M1 SpinLock<T>/Once<T> Copy-only, ISR conservative, SL-6 static reentrancy prohibition, static const init; multi-crate; 23/03/18 sync + tests/QEMU + verify/independent; no auto closure",
+    "gl04c_m1_impl": "task-147 pending; blocked_by task-152; after B13 current GL-04a/GL-11j/GAP-25 -> GAP-03 -> GAP-07/GL-04d; M1 Copy-only SpinLock/Once; spikes; 23/03/18 sync; tests/QEMU/verify; no auto closure",
     "independent_night_audit": "task-145 COMPLETED/accepted: 6685159d (13 rounds B10 R25-R28/B11 R1-R6/B12 R1/B13 R1-R2; probes 0 mismatch; CI all 4/4; overclaim 0; R1-R7 findings; no clean claim)",
     "dap_triage": "task-148 in_progress (verify): 241cd7dd run 52107148295 Windows 3 DAP tests failed; triage + free public rerun once; keep failure; not clean",
     "batch_verify": "task-149 in_progress (verify): A59-A65/B10 R25-R28/B11 R1-R6/B12 R1/B13 R1-R5 verification; no full gate so no clean; non-B9",
-    "independent_continue": "task-150 in_progress (independent): audit B13 R3-R5/A65 + task-146 design/Lead D390 + D391 + R7; read-only",
-    "records_align": "task-151 pending (mainline/Lead): evidence-counts commit/generated_at align + CI backfill + A61-A65/D391 + DAP note; no clean"
+    "independent_continue": "task-150 COMPLETED/accepted: c7bdeca7 (B13 R3-R5/task-146/D390/D391/R7 audit; R4 CI 4/4, R5 in_progress; O1-O10; M1 conditionally ready; no overclaim; no paid)",
+    "records_align": "task-151 pending (mainline/Lead): evidence-counts commit/generated_at align + CI backfill + A61-A65/D391 + DAP note; no clean",
+    "gl04c_spec_v2": "task-152 in_progress (docs): GL-04c M1 implementation spec v2 per D390/D392 and O1-O10; 3 spikes prerequisite; acceptance API/RAII/effects/IR/non-contention only; R7 doc; no implementation; no closure; [skip ci]"
   },
   "b7": {
     "rounds_done": 29,
@@ -456,11 +457,13 @@
     "no_paid": true
   },
   "d388": "User sleeping; overnight acceleration; Lead new goal 0871ea8f active/armed; B13 2/40 continues; tasks 143 verify, 144 docs, 145 independent running in parallel; no pause/no waiting; no paid; GL-07 closed 1/3; GL-05/06 0/2; Gate-L NOT_PASSED; wake summary",
-  "gl04c": "NOT closed; Lead D390 approved M1 design Q1-Q9 (Copy-only SpinLock<T>/Once<T>; SL-6 static reentrancy; ISR forbids spin_lock/call_once only once_get; blocking-effect; static const init; no new IR/P0/safety claim); implementation task-147 after GL-04a/GL-11j/GAP-25->GAP-03->GAP-07/GL-04d; closure per 23 §8.5 + external/verify/Lead",
+  "gl04c": "NOT closed; Lead D390 approved M1 design Q1-Q9; D392: M1 conditionally approved; v2 spec task-152 required; 3 spikes; M1 non-contention scope only (cannot verify mutual exclusion/HB); T must Shared R16 whitelist; guard no calls/alloc/nesting; SL-6 static mandatory; once_is_done/spin_try_lock -> M2; R7 docs; no closure/new IR/P0/safety claim; implementation task-147 blocked_by task-152; after B13 current sequence",
   "d389": "task-144 d18dabfc accepted (GL-05/06 prep; GL-06 D1-D4 preconditions; B13 trajectory; COMMON-01 prep); B13 3/40 R3 GL-04c assessment; Lead D389: GL-04c not closed, no direct core implementation; task-146 docs minimal SpinLock/Once design; tasks 143/145 running; no paid; GL-07 closed 1/3; Gate-L NOT_PASSED; no release",
   "d390": "task-146 fad8b2ea accepted (GL-04c M1 design draft); Lead Q1-Q9: approve Copy-only SpinLock<T>/Once<T>, SL-6 static reentrancy prohibition, no guard refs, ISR forbids spin_lock/call_once only once_get, blocking-effect, static const init, no preempt B13 current plan, M1 task-147 after GAP-07/GL-04d; no closure/new IR/P0/safety claim; B13 4/40; no paid; tasks 143/145 running",
   "a61": "GAP-03 Never &&/|| bool fix (B10 R28); Lead D391; non-P0/IR; verify pending",
   "a62_a64": "GL-04a drop FP narrowing (B11 R2-R4; A62 temp owned/field; A63 Box field; A64 Box deref); Lead D391; non-IR/P0; R7 Box<i64> E-DROP-COPY conservative FP accepted documented; verify pending",
   "a65": "GAP-03 if/while condition Never -> allow Unreachable (B13 R5); Lead D391; non-P0/IR; verify pending",
-  "d391": "task-145 6685159d accepted; Lead D391: A61/A62-A64/A65 non-new IR/P0 FP narrowing; R7 conservative FP documented; DAP 241cd7dd run 52107148295 triage task-148 (free rerun once); verify task-149; independent task-150; records task-151; B13 5/40; no full gate/no clean; no paid; IR-83 OPEN; no release"
+  "d391": "task-145 6685159d accepted; Lead D391: A61/A62-A64/A65 non-new IR/P0 FP narrowing; R7 conservative FP documented; DAP 241cd7dd run 52107148295 triage task-148 (free rerun once); verify task-149; independent task-150; records task-151; B13 5/40; no full gate/no clean; no paid; IR-83 OPEN; no release",
+  "gl04c_design_review": "D392: M1 conditional; v2 task-152; spikes 3; non-contention only; Shared R16 whitelist; guard no calls/alloc/nesting; SL-6; once_is_done/spin_try_lock M2; R7 docs; no closure",
+  "d392": "task-150 c7bdeca7 accepted; B13 R3-R5 consistent + A65 verified; D391 chain complete; R7 conservative FP documented pending README; O1-O10; Lead: M1 conditional go; task-152 v2 spec; task-147 blocked_by 152; 3 spikes; M1 non-contention only; no preempt B13 current; B13 5/40 R6 gate running; no paid; no clean claim; no release"
 }
