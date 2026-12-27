@@ -2,7 +2,7 @@
   "stage": "**B10 2/40（R1–R2 收口：A40 族 + A47 FP FIXED；borrow 170；测试 1902；B10 非 B9）**；**B9 40/40 收口；clean 36/40；P36a/P36c clean、P36b/P36 不 clean（D355）**；**IR-83 [P0] OPEN（v56：83/OPEN 8；P0 4；P2 4；closed 67；P0 45/41；留 Gate-L/GAP-03 收口阶段）**；**用户选 C → Gate-L 其他关键块**；**Gate-L NOT_PASSED；1.0 未完成**；无发布/P0 不 waiver/L2；不预判 v57。",
   "updated_at": "2026-12-27T17:44:23+08:00",
   "tests": 1902,
-  "commit": "TBD",
+  "commit": "4c3b5cb6",
   "release_status": "NO_RELEASED_VERSION；Gate-L NOT_PASSED；1.0 未完成；发布仅用户决定",
   "release_policy": {
     "decision": "D121–D125",
@@ -470,9 +470,9 @@
     },
     "r1_review": "independent b553ead0: A40 FIXED confirmed; A47 FP; FN-2/nested/alias zero regression; no new FN; B10-R1 not clean (CI 52088269927 in_progress; verify pending); B10 1/40 non-B9",
     "r2": {
-      "commit": "TBD",
+      "commit": "4c3b5cb6",
       "status": "A47 fixed; consuming inner rejected; B10 not B9; not clean",
-      "backfill": "TBD"
+      "backfill": "4c3b5cb6"
     }
   },
   "ci_status": "D321 账单阻塞（R32–R40 未 clean）→ D352 用户选 B 临时公开 → D353 保持 public（不转私有）；**D354：R32 52073235904 att3、R36 52080147547 att2、R40 52083678580 att2 均 4/4 success**；**D355 clean 36/40（R1–R32、R37–R40）；P36a/P36c clean、P36b/P36 不 clean**；B10-R1 CI run 52088269927（ubuntu/arm success；linux-full/windows 运行中）",
