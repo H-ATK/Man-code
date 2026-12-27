@@ -1,0 +1,23 @@
+{
+  "schema": "man-verify-task-168-rocky10-clean-vm/v1",
+  "at": "2026-12-28T00:50:00+08:00",
+  "task": "task-168 (verify-release; D398 evidence supplement): Rocky 10.3 clean VM retest with current final bundle (build a000dd5f; code = 5697b1ba) — strict air-gap; minimal matrix tar/rpm/doctor/--check/--run/sbom/uninstall/residual; glibc/full-toolchain check; update GL-01/GL-10 matrix; don't close GL-01/GL-10/Gate-L; not clean; D398 pending user; no paid",
+  "vm": {"image": "Rocky-10-GenericCloud-Base-10.3-20261112.0.x86_64.qcow2 (542MB)", "os": "Rocky Linux 10.3 (Red Quartz) kernel 6.12.0-264.16.1.el10_3.x86_64", "accel": "tcg", "mem_mb": 4096, "smp": 2, "phase1": "strict air-gap: -nic none; vvfat split /dev/vdb1+/dev/vdc1; cidata ISO seed; ASSETS_SOURCE=local-disk; SHA_CHECK_RC=0; 00:32:43-00:35:18", "phase2": "strict air-gap: -nic none; NET ifaces: lo only; 00:35:18-00:39:18"},
+  "bundle": {"build_commit": "a000dd5fc51a317e8eb0d73b440251efc82bde2a169650b65bf7267e8e1e0117", "note": "current final bundle per Lead; build a000dd5f; code identical to 5697b1ba (crates/tests diff empty)", "tar_sha256": "f22a7617f75a10d2e0be1d4ced0235822f289eee63c73470be7ccb5e7d6bc988", "rpm_sha256": "d4ade356955624784a95c66ed3e77a2fff91b0f5f62aa2b322aef71ad9071356", "deb_sha256": "ab9a7eb30ab520728f1eebc984cab840b38c65cefa2e57c24dd5be29c06f07bb", "install_sh_sha256": "062cb85bd8f70cc19ad05d3b08f25dfedec01ae1785b55cb77de25271d328470", "old_c4_tar_sha256": "3482de6732c91f0a775ccf3ea3f80730b848088fc5fa9b8425435dade8936393"},
+  "result": {"pass": 62, "fail": 0, "note": 3, "summary": "=== MAN T143 FEDORA CLEAN VM OFFLINE TEST SUMMARY: pass=62 fail=0 note=3 ==="},
+  "checks": {
+    "tar": "B: install.sh ok; version a000dd5f + LLVM 23.1.7; doctor 0 errors 0 warnings; --check PASS; new; uninstall; user file kept; idempotent (B1-B11,B13-B19; B12 --run ENV note)",
+    "rpm": "C1-C15 PASS: rpm -ivh ok; version a000dd5f+LLVM 23.1.7; doctor 0/0; sbom MITNC; manifest; rpm -e; residual; user file kept",
+    "rollback": "D1-D19 PASS: old C4 tar -> current -> old -> uninstall; doctor 0/0 at each; residual clean",
+    "sbom": "MITNC @ /usr/lib/man-lang; manifest commit current; LICENSE",
+    "residual": "E1-E5 PASS: no bin/lanc, lib/man, /usr/local/bin/lanc, /usr/bin/lanc, /etc/profile.d/man.sh; only user-keep files",
+    "full_toolchain": "PASS: LLVM 23.1.7 found; doctor 0/0 (D4 llvm-as / D5 ld.lld / D6 clang all ok); no GLIBC_2.38 missing (contrast Rocky 9.9 failure)",
+    "check": "--check smoke PASS",
+    "run": "ENV NOTE: host crt/gcc link prerequisites absent in cloud image (rc=1; not product failure; --check PASS independently)"
+  },
+  "notes": ["B12 --run ENV: Rocky 10.3 cloud image lacks host crt/gcc link prerequisites (same as Fedora 43/Rocky 9.9 ENV; not product failure; --check PASS)", "DEB not tested (no dpkg; Debian 12 image placeholder)", "NOTE wording from Fedora offline script (says Fedora/air-gap not strict) — actual run was strict air-gap: -nic none both phases, NET ifaces lo only, local-disk vvfat assets, cidata ISO seed", "no glibc version printed by script; Rocky 10.3 is expected glibc >=2.39 and bundled LLVM/doctor/--version all work (no GLIBC_2.38 missing)"],
+  "d398_evidence_update": "Rocky 10.3 current bundle: full toolchain PASS (LLVM 23.1.7, doctor 0/0, --check; --run ENV due host crt/gcc). Contrast: Rocky 9.9 52/10/3 (GLIBC_2.38 required vs glibc 2.34); Ubuntu 24.04 deb 32/0/2; Fedora 43 strict air-gap 62/0/3. D398 min-glibc decision remains pending USER; not closing GL-01/GL-10/Gate-L; not clean.",
+  "verdict": {"task_168": "PASS (verify, limited): Rocky 10.3 clean VM current-bundle retest 62/0/3 (strict air-gap) — full toolchain works (LLVM/doctor 0/0); tar/rpm/rollback/sbom/uninstall/residual pass; --run ENV (crt/gcc); D398 evidence updated; GL-01/GL-10 not closed; not clean; D398 pending user", "clean": false, "signoff": false},
+  "residuals": ["--run ENV (host crt/gcc); --check PASS separately", "deb not tested on Rocky 10 (no dpkg)", "single VM/TCG run; non-physical; strict air-gap Rocky 10 covered; Ubuntu strict air-gap still not done", "glibc version not printed (expected >=2.39); D398 min-glibc decision pending user", "old F-04 Rocky 10.3 33/0/1 evidence superseded for current bundle by this run only; not used as current-pass", "GL-01/GL-10 not closed; Gate-L NOT_PASSED; not clean; B13 non-B9; no paid"],
+  "evidence": {"docs": ["docs/l9.5/verify-task-168-rocky10-clean-vm-2026-12-28.md", "docs/l9.5/verify-task-168-rocky10-clean-vm-2026-12-28.json", "docs/l9.5/verify-task-168-gl-01-gl-10-matrix-delta-2026-12-28.md"], "archive": "Man大文件/task-168-rocky10-clean-vm-2026-12-28/"}
+}
