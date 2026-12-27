@@ -822,3 +822,5 @@
 - P35 终稿：`independent-review-p35-final-2026-12-27.md`——R21–R30 clean；verify 10/10；门 10/10（失败记录保留）；borrow 151→160；测试 1883→1892；无已确认残留 FN；未验证项不写成已验证；FP/GAP 清单→R31+/P36（闭包整根 env、`vec_get` 可变/写、`vec_extend` 值传递、返回引用 GAP、Vec-of-agg/HashMapGet、复杂重初始化）；B9 30/40；P36 task-110（R31 WIP 未碰）；v56 83/OPEN 8；不预判 v57；无发布/P0/L2。
 ### P36 更新（Rust 差分矩阵已交；R31/R32 代码层通过、无新 FN；R32 CI 账单阻塞→未 clean；P36a 阻塞；v56）
 - Rust 差分矩阵已交（P36b 前置；FN 无已确认；必修/未验证/冻结候选/GAP 清单）；R31 4bd0e45c/回填 5e65507f（门 954.0s/1893；CI 4/4；borrow 161）；R32 e22917c6（门 853.4s/1894；borrow 162；无新 FN）；R32 CI 账单阻塞 D321（非代码；4 job 瞬失败）；R32 未 clean；P36a 阻塞；R33 未起；verify R31 先；v56 83/OPEN 8；不预判 v57；无发布/P0/L2。
+### P36 矩阵 2A / R33：HashMap B18/B19=N/A（E-UNSUPPORTED）；R33 无运行时；R34 WIP；R32 未 clean/P36a 阻塞；v56
+- H33 复核：HashMap 仅 `i64,i64`；W2/Wn E-UNSUPPORTED → B18/B19 N/A（非 FN/非已验证）；R33 无运行时；R34 WIP；R32 未 clean；P36a 阻塞；verify R32 进行中；v56 83/OPEN 8；不预判 v57。

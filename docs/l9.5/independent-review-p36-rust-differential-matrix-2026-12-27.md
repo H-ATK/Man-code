@@ -60,8 +60,8 @@
 | B15 | `Vec<&mut i64>` 重借用（`&mut *q`+`&mut *vec_get`）、标量 `vec_get`、`vec_remove`/`vec_pop` 聚合 | 允 | 允 | **CLOSED**；R27/R29/R30/verify |
 | B16 | 嵌套 `Vec<Vec<W2>>`/`Vec<Vec<i64>>` 的 `vec_get`（绑定/忽略/使用） | 拒 | E0507 | **CLOSED（R32 实测；报告原标未跟踪）**；P36a 探针 |
 | B17 | 嵌套 `Vec<Vec<..>>` 的 `vec_push`/赋值/源再用跟踪 | 拒源再用/允合法 | E0382/允 | **CLOSED（R32 实测）**；P36a 探针 |
-| B18 | `HashMapInsert`/`HashMapGetOrInsert` 字段来源 | ? | E0382/E0508 | **UNVERIFIED（必修/不写成已验证）**；R26 报告称已跟踪 |
-| B19 | `HashMapGet` 路径 | ? | E0507（若返回聚合） | **UNVERIFIED（必修）** |
+| B18 | `HashMapInsert`/`HashMapGetOrInsert` 字段来源 | **N/A（类型层 E-UNSUPPORTED）** | 不可构造（仅 `HashMap<i64,i64>`） | **N/A（R33 H33 实测；非 FN；非已验证：HashMap 聚合值当前类型层不支持→未来 GAP）**；R26 代码为防御性 |
+| B19 | `HashMapGet` 路径 | **N/A（同上）** | 不可构造 | **N/A（R33 H33 实测；同上）** |
 
 ## 3. 部分移动 / 字段与元组跟踪（R22–R26）
 
@@ -118,13 +118,14 @@
 
 - **FN（已确认）**：**无（R32 时点）**。历史已修：P35e A–E（R26）；R22 A/B（R23）；R23 C（R24）；R21 裸局部/元素（R22/R23）。P36a R31/R32 新 FP 修复未引入 FN（我 28+17 例探针 + Rust 对照）。
 - **必修（P36b/P36c；不写成已验证）**：
-  1. `HashMapInsert`/`HashMapGetOrInsert` 字段来源（R26 报告称已跟踪；未独立构造）；
-  2. `HashMapGet` 路径；
+  1. ~~`HashMapInsert`/`HashMapGetOrInsert` 字段来源~~ → **N/A（R33 H33 独立复核：HashMap 第一刀仅 `HashMap<i64,i64>`；`HashMap<i64,W2>`/`<i64,Wn>` → E-UNSUPPORTED；非 FN、非已验证；未来 HashMap 聚合值支持另立 GAP；R26 防御性代码保留）**；
+  2. ~~`HashMapGet` 路径~~ → **N/A（同上）**；
   3. `VecExtend`/`VecGet` 残余路径（部分已核：B16/B17/B7/B8）；
   4. 部分 Rvalue 变体（Format/VecGet/VecSet 等剩余）；
   5. 复杂/循环重初始化组合；
   6. 闭包经函数/间接读 env、多 cap 嵌套剩余；
   7. `&mut` 引用字段移出到局部（A16/D10）——已确认 Rust 允/Man 拒；**评估冻结 vs 必修**（保守拒绝，非 FN）。
+- **R33 复核（2026-12-27 15:3x；`b9-r33-p36-rust-diff-matrix-hashmap-na-2026-12-27.md`；主线矩阵 `docs/l9.5/p36-rust-diff-matrix-2026-12-27.{md,json}` 69 行）**：我独立复跑 `docs/l9.5/p36-rust-diff-probes/H33_*`（R32 构建）：`H33_hashmap_i64`/`H33_hashmap_i64_get_or_insert` exit 0；`H33_hashmap_w2_insert`/`H33_hashmap_wn_insert`/`H33_hashmap_agg_get_or_insert` exit 1 且 `E-UNSUPPORTED: HashMap 第一刀只支持 HashMap<i64,i64>`；**B18/B19=N/A**；主线矩阵分类（CLOSED 53/FP 9/FP+UNVERIFIED 1/FP-STRUCT 1/N/A 2/UNVERIFIED 1/GAP-03 2）与本矩阵一致；R33 无运行时改动（仅矩阵/探针/分类）；R33 未 clean（P36b 波次未结束；门/CI 于 R36）；R34 WIP；**CI 仍账单阻塞（D321）；R32 未 clean；P36a 阻塞**。
 - **低价值保守 FP（建议冻结文档化；R41+/post-Gate-L；待 Lead 决定）**：A13 捕获后共享读；A14 嵌套闭包；A15 FnMut 写 env；A16/D10 移出 `&mut` 字段；A17 间接读 env；A18 根 `&mut` 写；B6 `vec_extend(v1,v2)`；B7 `vec_extend` Vec<i64> 元素；B13 `vec_get` 可变/`&mut *vec_get`；B14 `vec_get` 写（E-NOT-A-PLACE 结构规则）；C12 复杂/循环重初始化；E5/E6 返回引用 GAP（GAP-03，单独登记；非冻结 FP）。
 - **GAP**：E5/E6（返回含引用聚合/引用；v1 无生命周期）→ GAP-03 边界；**非 FN**；1.0 前是否需生命周期设计由 Lead/用户决定；本矩阵不宣称已支持。
 - **IR-83**：**保持 OPEN（不关闭；不新开 IR）**；本矩阵为 P36b 前差分清单；FN/P0/未验证必修项在 P36b/P36c 收敛后由 Lead/verify 决定 IR-83 关闭时机。

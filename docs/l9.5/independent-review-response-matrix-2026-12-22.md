@@ -1167,3 +1167,6 @@
 - **R31**：`4bd0e45c`/回填 `5e65507f`（门 954.0s/1893；CI `52069690900` 4/4；borrow 161；闭包 env 精确捕获；无新 FN）；R31 待 verify/clean。
 - **R32**：`e22917c6`（门 853.4s/1894 PASS；borrow 162；捕获后按路径重叠判定；D318 FP 修复；无新 FN）；**CI 账单阻塞 D321**（run `52073235904` attempt1/2 4 job 瞬失败无步骤；最后成功=R31）；**R32 未 clean；P36a 阻塞；verify R31 先、R32 待 CI；R33 未起**；不跳 CI/不伪造通过。
 - **状态**：v56 83/OPEN 8（P0 4：IR-01/02/03/83；P2 4；closed 67；P0 45/41）；B9 32/40；P36a 待 R32 CI+verify；R33–R40 待；不预判 v57；无发布/P0/L2；task-110 in_progress。
+### P36 矩阵 2A / R33（HashMap B18/B19=N/A；R33 无运行时；R34 WIP；R32 未 clean/P36a 阻塞；v56）
+- **R33 复核**：`b9-r33-p36-rust-diff-matrix-hashmap-na-2026-12-27.md`（无运行时改动；主线矩阵 69 行：CLOSED 53/FP 9/FP+UNVERIFIED 1/FP-STRUCT 1/N/A 2/UNVERIFIED 1/GAP-03 2）；我独立复跑 `H33_*`（R32 构建）：`HashMap<i64,i64>` 允；`HashMap<i64,W2>`/`<i64,Wn>` → **E-UNSUPPORTED**（HashMap 第一刀仅 `i64,i64`）→ **B18/B19=N/A（非 FN；非已验证；未来 HashMap 聚合值 GAP；R26 防御性）**；剩余必修：VecExtend/VecGet 残余、部分 Rvalue、复杂/循环重初始化、闭包 indirect/多 cap、`&mut` 字段移出评估；GAP return-ref；冻结 FP 按 D322。
+- **状态**：v56 83/OPEN 8（P0 4；P2 4；closed 67；P0 45/41）；B9 33/40；R31 clean（D322）；**R32 未 clean（CI 账单 D321）；P36a 阻塞；R33 未 clean（P36b 波次）；R34 WIP**；verify R32 进行中；不跳 CI/不伪造通过；不预判 v57；无发布/P0/L2；task-110 in_progress。
