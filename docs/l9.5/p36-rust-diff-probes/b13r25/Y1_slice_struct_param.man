@@ -1,0 +1,25 @@
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+struct In {
+    x: i64,
+    y: i64
+}
+enum E {
+    N(i64),
+    S(i64, i64),
+    Z
+}
+fn sump(ps: &[In]) i64 {
+    let mut acc: i64 = 0i64
+    for p in ps {
+        acc = acc + p.x
+    }
+    return acc
+}
+fn main() i64 {
+    let a: [In; 2] = [In(1i64, 2i64), In(3i64, 4i64)]
+    let s: &[In] = &a[0..2]
+    return sump(s)
+}

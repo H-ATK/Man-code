@@ -1,0 +1,23 @@
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+struct In {
+    x: i64,
+    y: i64
+}
+enum E {
+    N(i64),
+    S(i64, i64),
+    Z
+}
+fn score(e: E) i64 {
+    return match e {
+        E::N(x) => x * 10i64,
+        E::S(x, y) => x + y,
+        E::Z => 7i64
+    }
+}
+fn main() i64 {
+    return score(E::N(4i64)) + score(E::S(1i64, 2i64)) * 100i64 + score(E::Z)
+}

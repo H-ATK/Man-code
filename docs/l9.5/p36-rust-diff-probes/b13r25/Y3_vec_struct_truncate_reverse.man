@@ -1,0 +1,23 @@
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+struct In {
+    x: i64,
+    y: i64
+}
+enum E {
+    N(i64),
+    S(i64, i64),
+    Z
+}
+fn main() i64 {
+    let mut v: Vec<In> = vec_new()
+    vec_push(v, In(1i64, 2i64))
+    vec_push(v, In(3i64, 4i64))
+    vec_push(v, In(5i64, 6i64))
+    vec_truncate(v, 2usize)
+    vec_reverse(v)
+    let p: In = vec_get(v, 0usize)
+    return p.x * 10i64 + p.y
+}

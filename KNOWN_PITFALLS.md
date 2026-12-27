@@ -159,6 +159,15 @@
 - **回归**：`crates/lanc/tests/const_array_len.rs`（17 负例）、`crates/lanc/tests/const_len_expr.rs`（表达式正例 + 22 负例）、`l-types` 单测、`const_eval_ops.rs`/`const_eval_float_cast.rs`（共享语义）、`grammar_contract`（G-S-27..30）。
 - **证据**：`docs/l9.5/gl-11a-const-array-len-2026-12-19.md`、`docs/l9.5/gl-11a-const-len-expr-2026-12-19.md`、21 §253/§254。
 
+## P-356（B13-R30，GAP-25/GL-11j 批 34：切片/Vec<struct>/enum 载荷 6 形状×4 O 级；miscompile 50/50；**更正：R29 报告 Lead 1a2504f2 误写 4/4——实为 in_progress**）
+- **新测试** `miscompile_probes::b13_r26_slices_vec_struct_enum_payload_opt_levels`（归档 b13r25）：Y1 `&[In]` 切片 `for p in ps { acc += p.x }`→**4**；Y2 `vec_extend(a,&b)`（b:[In;2]）→len3；a[2].x*10+a[2].y→**56**；Y3 `Vec<In>` truncate(2)+reverse；v[0]=(3,4)→**34**；Y4 `while i<vec_len(v) { let p:In=vec_get(v,i); acc+=p.x+p.y; i+=1 }`→**10**；Y5 `fn push2(v:&mut Vec<i64>)`→1+2→**3**；Y6 `enum E { N(i64), S(i64,i64), Z }` match→40+300+7=347→exit **91**（6×4 O 级、stderr 空）。
+- **更正（L2 诚实）**：B13-R29 报告误把 Lead `1a2504f2`（task-164 B13 R21–R27 续审）写成「4/4 success」——本轮查询实为 **in_progress**；`193cbc77` 4/4 success 无误；`a6bc38b7` 为本地 HEAD（D405/task-164 验收）。不预判 `1a2504f2` 结论，以 D405/Lead 文档为准。
+- **计数**：`miscompile_probes` 49→**50/50**；clippy 0；tests 1956→**1957**；evidence OK（129/1961/6/1955/1957）；R-12 11/11（sha `AADCC60594F1B8FA` 沿用）。
+- **矩阵**：129 行不变（`summary.r105`）；探针 `b13r25/`。
+- **CI 回填**：**B13-R25 `a5b76d5a` 4/4 success**；B13-R26 `611a4daf`、B13-R27 `cfd1cb62`、B13-R28 `8ccec292`、B13-R29 `90ec61fb` in_progress；B13-R24 `3eaf3014` 4/4；B13-R23 `10251c33` 4/4；B13-R22/R21/R19/R18/R16/R17/R14/R15 4/4；B13-R10/R12/R13 4/4；B13-R9 att2 success（att1=P-18 偶发；att1 保留）；B13-R8 4/4；B13-R6 4/4；c7bdeca7 4/4；R28/B11-R1..R6/B12-R1/B13-R1/R2/R4/R5 4/4；B13-R3/R7 docs skip；B13-R30 待；`241cd7dd` failure 如实；全量门未跑（锁 busy）。
+- **状态**：**B12 停 1/40、B11 停 6/40、B10 停 28/40（保留、不混入）**；**B13 30/40**；非 B9；B9 clean 36/40（D355）不变；IR-83 [P0] OPEN；GL-04a/GL-04c 🟡 未完成（不关闭）；GL-07 CLOSED（F1 限定；Gate-L 仍 NOT_PASSED）；无发布；P0 不 waiver；L2；1.0 未完成；不预判 v57。
+- **位置/证据**：`crates/lanc/tests/miscompile_probes.rs`、`docs/l9.5/p36-rust-diff-probes/b13r25/`、`docs/l9.5/b13-r30-slices-vec-struct-enum-payload-opt-levels-2026-12-27.md`、B13 台账、P-356、21 §592。
+
 ## P-355（B13-R29，GAP-25/GL-11j 批 33：Vec<&str>/tuple/extend 6 形状×4 O 级；miscompile 49/49；**CI：B13-R23 4/4 success**）
 - **新测试** `miscompile_probes::b13_r25_vec_str_tuple_extend_opt_levels`（归档 b13r24）：X1 `Vec<&str>` ["bb","aa","cc"] `vec_sort`→a=="aa"、b=="bb"→**1**；X2 `vec_contains("aa")`→**1**；X3 `for s in v` 等值计数（aa/bbb/c→1/10/100）→**111**；X4 `Vec<(i64,i64)>`；`vec_get(v,1)`=(3,4)；t.0*10+t.1→**34**；X5 `vec_extend(a,&b)`（b:[i64;2]）→len3；a[1]+a[2]→**5**；X6 `Vec<&str>` truncate(2)+reverse；v[0]=="bb"→**2**（6×4 O 级、stderr 空）。
 - **记录**：`string_len` 需 String（`&str` E-TYPE-MISMATCH）；`&str` 等值用 `==`；`Vec<&str>` 的 vec_get/for 可（Copy 元素），对照 B13-R28 `Vec<String>` → E-UNSUPPORTED。

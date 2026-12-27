@@ -2585,3 +2585,40 @@ fn b13_r25_vec_str_tuple_extend_opt_levels() {
         cases.len()
     );
 }
+
+// ---------------------------------------------------------------- B13-R30（GAP-25/GL-11j 批 34）：&[struct] 切片、vec_extend struct、Vec<struct> truncate+reverse、while+vec_get、&mut Vec 参数、enum 元组载荷 match 4 O 级
+/// B13-R30（P104/B13 第三十轮；**GAP-25/GL-11j 编译器正确性——错编译检测体系化（批 34；切片/Vec<struct>/enum 载荷 4 O 级）**）：
+/// 6 形状×4 O 级、stderr 空（归档 b13r25；exit code=返回值低 8 位）：Y1 `&[In]` 切片 `for p in ps { acc += p.x }`→**4**；
+/// Y2 `vec_extend(a,&b)`（b:[In;2]）→len3；a[2].x*10+a[2].y→**56**；Y3 `Vec<In>` truncate(2)+reverse；v[0]=(3,4)→**34**；
+/// Y4 `while i<vec_len(v) { let p:In=vec_get(v,i); acc+=p.x+p.y; i+=1 }`→**10**；Y5 `fn push2(v:&mut Vec<i64>)`→1+2→**3**；
+/// Y6 `enum E { N(i64), S(i64,i64), Z }` match→40+300+7=347→exit **91**。
+///
+/// 不写成已验证/通用安全；不新开 IR/P0 族；IR-83 保持 OPEN；B13 非 B12/B11/B10/B9；不预判 v57。
+#[test]
+fn b13_r26_slices_vec_struct_enum_payload_opt_levels() {
+    let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../../docs/l9.5/p36-rust-diff-probes");
+    let cases: &[(&str, i32)] = &[
+        ("b13r25/Y1_slice_struct_param.man", 4),
+        ("b13r25/Y2_vec_extend_structs.man", 56),
+        ("b13r25/Y3_vec_struct_truncate_reverse.man", 34),
+        ("b13r25/Y4_while_vec_get.man", 10),
+        ("b13r25/Y5_fn_mut_vec_param.man", 3),
+        ("b13r25/Y6_enum_tuple_payload_match.man", 91),
+    ];
+    for (rel, want) in cases {
+        let path = root.join(rel);
+        assert!(path.is_file(), "归档探针缺失：{}", path.display());
+        for opt in ["-O0", "-O2", "-O3", "-Os"] {
+            assert_eq!(
+                run_exit(&path, opt),
+                Some(*want),
+                "{rel} {opt}：切片/Vec<struct>/enum 载荷运行值应恒为 {want}"
+            );
+        }
+    }
+    println!(
+        "B13_BATCH34_SLICES_VEC_STRUCT cases={} opt_levels=4",
+        cases.len()
+    );
+}
