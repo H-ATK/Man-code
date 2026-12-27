@@ -8,7 +8,7 @@
 
 | 轮 | 日期 | 内容 | 门/CI | clean | 备注 |
 |---|---|---|---|---|---|
-| B10-R1 | 2026-12-27 | **R41+ FP 收窄：FnOnce 闭包消费路径敏感计数（A40 族 FP 修复；`check_closure_consumption`）**；A40 族（if/else 各一次、提前返回守卫、if/else 各 return、分支 alias 各一次）→ 允；顺序/join/循环/同分支两次/alias 后复用 → 拒；A47 仍 FP；回归 `fn_once_path_sensitive_consumption_b10r1`（4 允+7 拒）；borrow 168→**169**；测试 1901；矩阵 110 行；探针 `b10r1/` | 定向预检绿（R-12 11/11 sha `FE522860B20647BC`；real_bench；17 套件；clippy 0）；**B10-R1 head CI run 见回填**；**D354：R32/R36/R40 重跑 4/4 绿（clean 31/40 待复核）** | 待回填（B10 首轮；非 B9） | 报告 `b10-r1-path-sensitive-closure-consumption-2026-12-27.md` |
+| B10-R1 | 2026-12-27 | **R41+ FP 收窄：FnOnce 闭包消费路径敏感计数（A40 族 FP 修复；`check_closure_consumption`）**；A40 族（if/else 各一次、提前返回守卫、if/else 各 return、分支 alias 各一次）→ 允；顺序/join/循环/同分支两次/alias 后复用 → 拒；A47 仍 FP；回归 `fn_once_path_sensitive_consumption_b10r1`（4 允+7 拒）；borrow 168→**169**；测试 1901；矩阵 110 行；探针 `b10r1/` | 定向预检绿（R-12 11/11 sha `FE522860B20647BC`；real_bench；17 套件；clippy 0）；**B10-R1 head CI run 见回填**；**D354：R32/R36/R40 重跑 4/4 绿；D355 clean 复核：P36a/P36c clean、P36b/P36 不 clean、B9 clean 36/40；IR-83 OPEN；用户选 C → Gate-L 其他关键块** | 待回填（B10 首轮；非 B9） | 报告 `b10-r1-path-sensitive-closure-consumption-2026-12-27.md` |
 
 ## B10-R1（2026-12-27，B10 第一轮；R41+）— A40 族保守 FP 修复（闭包消费路径敏感计数）；CI R32/R36/R40 重跑 4/4 绿（D354；clean 待复核）
 
@@ -17,7 +17,7 @@
 - **验证**：允 C1（if/else 各一次）/C2（提前返回）/C7（if/else 各 return）/C3（分支 alias 各一次）；拒 C4（顺序）/C5/C10（join 后用）/C6（先用后分支）/C8（循环）/C9（alias 后复用）/C11（同分支两次）/C12（分支内 alias 两次）；Rust 对照允 C1/C2；拒 C4/C5/C6/C8/C9/C11/C12（E0382）；r37 25 例、r38 13 例、r39 25 例回归保持（L7/M7 由拒→允 = 本轮修复；P7 仍拒 = A47）。
 - **测试/计数**：新 `fn_once_path_sensitive_consumption_b10r1`（4 允+7 拒）；`borrow_soundness` **169/169**（168→169）；总测试 **1901**；`closure_owned_capture` 7/7；`checks` 406；`l-borrow` 6/6；`real_bench` 通过；17 套件无失败；R-12 **11/11**（sha `FE522860B20647BC`）；示例 19 正确；clippy 0；evidence OK（129/1905/6/1899/1901；B2 169/checks 406）。
 - **矩阵**：110 行（`CLOSED 81 / FP 10 / FP+UNVERIFIED 1 / FP-STRUCT 1 / N/A 2 / UNVERIFIED 1 / GAP-03 2 / FN-DIFF 3 / FIXED 9`）；A40 族=FIXED B10-R1；A49=CLOSED B10-R1；A47=FP（B10+）；探针 `p36-rust-diff-probes/b10r1/`。
-- **状态**：**IR-83 [P0] OPEN（v56 83/OPEN 8；P0 4：IR-01/02/03/83；P2 4；closed 67；P0 45/41；不关闭、不新开 IR）**；**B9 40/40 收口（clean 31/40；R32/R36/R40 CI 重跑 4/4 绿；clean 待 independent/verify 复核；P36 终稿 `9b03b5a3`/verify `d2f5814e` 验收；P36 不 clean 待复核）**；**B10 1/40（R1 收口；非 B9；不混入 B9 clean）**；**A40 族 FIXED B10-R1；A47 仍 FP**；**FN=2 族 R34/R35/R37/R38/R39 修复；FN-OPEN 0**；无发布；P0 不 waiver；L2；Gate-L 未过；1.0 未完成；不预判 v57。
+- **状态**：**IR-83 [P0] OPEN（v56 83/OPEN 8；P0 4：IR-01/02/03/83；P2 4；closed 67；P0 45/41；不关闭、不新开 IR）**；**B9 40/40 收口（clean 36/40（R1–R32、R37–R40）；R33–R36 不 clean；P36a clean/P36b 不 clean/P36c clean/P36 不 clean（D355）；P36 终稿 `9b03b5a3`/verify `d2f5814e` 验收）**；**B10 1/40（R1 收口；非 B9；不混入 B9 clean）**；**A40 族 FIXED B10-R1；A47 仍 FP**；**FN=2 族 R34/R35/R37/R38/R39 修复；FN-OPEN 0**；无发布；P0 不 waiver；L2；Gate-L 未过；1.0 未完成；不预判 v57。
 - **文档/证据**：`b10-r1-path-sensitive-closure-consumption-2026-12-27.md`、矩阵 R41 版（110 行）、`p36-rust-diff-probes/b10r1/`、P-293、21 §528、B10 台账本文件、17/三环 B10-R1、HANDOFF、manifest。
 
 ## 待续（B10-R2+）
