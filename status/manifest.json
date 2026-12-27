@@ -1,7 +1,7 @@
 {
   "stage": "**B9 40/40 收口（P36 终稿；P36a 阻塞；P36b/P36c 不 clean：CI D321 + verify；clean 31/40；R32–R40 未 clean 均因 CI；R40 门 765s PASS）**；**IR-83 [P0] OPEN（v56：83/OPEN 8；P0 4；P2 4；closed 67；P0 45/41）**；**FN=2 族 R34/R35/R37/R38/R39 修复（FN-OPEN 0 待 verify）**；**A40 族+A47 FP**；**Gate-L NOT_PASSED；1.0 未完成**；**B9 结束；CI 待用户；R41+ 待 Lead/用户**；无发布/P0 不 waiver/L2。",
-  "updated_at": "2026-12-27T19:15:00+08:00",
-  "tests": 1900,
+  "updated_at": "2026-12-27T19:30:00+08:00",
+  "tests": 1901,
   "commit": "51cf74d2",
   "release_status": "NO_RELEASED_VERSION；Gate-L NOT_PASSED；1.0 未完成；发布仅用户决定",
   "release_policy": {
@@ -381,12 +381,11 @@
       "alternative CI/self-hosted runner (setup; not immediate)",
       "skip CI (not allowed)"
     ],
-    "decision": "B (temporary public) authorized by user 2026-12-27 17:1x; Man-code public temporarily; free Actions; revert private after CI clean evidence",
+    "decision": "B permanent public (D353): Man-code stays public; no revert to private; public standard runners free; billing issue no longer blocks Man-code CI",
     "rerun_plan": {
-      "P36a": "R32 e22917c6 run 52073235904 att3 queued",
-      "P36b": "R36 7c731280 run 52080147547 att2 queued",
-      "P36c": "R40 545d8bff run 52083678580 att2 queued",
-      "rule": "CI success + verify -> P36a/b/c clean; failures preserved; no fake clean"
+      "P36a": "R32 e22917c6 run 52073235904 att3 SUCCESS 17:24",
+      "P36b": "R36 7c731280 run 52080147547 att2 in_progress",
+      "P36c": "R40 545d8bff run 52083678580 att2 in_progress"
     }
   },
   "editor_scope": {
@@ -564,9 +563,10 @@
   },
   "d350": "Mainline resumed with uncommitted B10-R1 WIP (check.rs path-sensitive consumption; A40/A47 FP narrowing; no tests/report/push); B9 unchanged (40/40 closed, clean 31/40, P36 not clean, CI billing); B10 not in B9/fast order; Lead recommends pause B10 and prioritize CI/P36 clean then Gate-L other; user decision pending; goal active; no release/P0 waiver/L2",
   "repo_visibility": {
-    "Man-code": "PUBLIC (temporary, D352; revert to private after P36/B9 clean evidence)",
-    "other_repos": "unchanged; only dsh-usage + fork awesome-dsh-plugin public; Gitee unchanged",
-    "authorization": "user 2026-12-27 17:1x temporary public"
+    "Man-code": "PUBLIC (permanent, D353; user decided not to revert to private); other repos unchanged (only dsh-usage + fork awesome-dsh-plugin public); Gitee unchanged",
+    "authorization": "user 2026-12-27 17:26: keep Man-code public; no revert",
+    "implication": "public standard runners free; code/CI logs visible; LICENSE MITNC-1.0/source-available; no release/tags"
   },
-  "d352": "User selected B temporary public; Man-code changed to public 17:10; reruns queued R32 52073235904 att3, R36 52080147547 att2, R40 52083678580 att2; poll job; success + verify -> P36a/b/c clean/P36 clean/B9 clean 40/40; then revert private; B10 WIP separate; goal resumed; no release"
+  "d352": "User selected B temporary public; Man-code changed to public 17:10; reruns queued R32 52073235904 att3, R36 52080147547 att2, R40 52083678580 att2; poll job; success + verify -> P36a/b/c clean/P36 clean/B9 clean 40/40; then revert private; B10 WIP separate; goal resumed; no release",
+  "d353": "User: keep Man-code public permanently, no revert; verified public; CI R32 att3 success; R36/R40 in progress; clean still 31/40 pending; B10 WIP separate; no release/P0 waiver/L2"
 }
