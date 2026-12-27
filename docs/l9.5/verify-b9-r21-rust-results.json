@@ -1,0 +1,129 @@
+{
+  "B9R21_wn_from_elem_keep": {
+    "rc": 1,
+    "codes": [
+      "E0508"
+    ],
+    "first_error": "error[E0508]: cannot move out of type `[W2112<'_>; 2]`, a non-copy array"
+  },
+  "B9R21_wn_elem_alias_keep": {
+    "rc": 1,
+    "codes": [
+      "E0508"
+    ],
+    "first_error": "error[E0508]: cannot move out of type `[W2112<'_>; 2]`, a non-copy array"
+  },
+  "B9R21_w2_from_elem_keep": {
+    "rc": 1,
+    "codes": [
+      "E0508"
+    ],
+    "first_error": "error[E0508]: cannot move out of type `[W2112<'_>; 2]`, a non-copy array"
+  },
+  "B9R21_wn_from_field_fp": {
+    "rc": 0,
+    "codes": [],
+    "first_error": ""
+  },
+  "B9R21_w2_from_field_fp": {
+    "rc": 0,
+    "codes": [],
+    "first_error": ""
+  },
+  "B9R21_wn_local_field_fp": {
+    "rc": 0,
+    "codes": [],
+    "first_error": ""
+  },
+  "B9R21_wn_tuple_fp": {
+    "rc": 0,
+    "codes": [],
+    "first_error": ""
+  },
+  "B9R21_wn_local_array_keep": {
+    "rc": 1,
+    "codes": [
+      "E0508"
+    ],
+    "first_error": "error[E0508]: cannot move out of type `[Wn112<'_>; 1]`, a non-copy array"
+  },
+  "B9R21_call_arg_keep": {
+    "rc": 1,
+    "codes": [
+      "E0508"
+    ],
+    "first_error": "error[E0508]: cannot move out of type `[W2112<'_>; 2]`, a non-copy array"
+  },
+  "B9R21_tuple_arg_keep": {
+    "rc": 1,
+    "codes": [
+      "E0508"
+    ],
+    "first_error": "error[E0508]: cannot move out of type `[W2112<'_>; 2]`, a non-copy array"
+  },
+  "B9R21_shr_whole_elem_allow": {
+    "rc": 0,
+    "codes": [],
+    "first_error": ""
+  },
+  "B9R21_mut_whole_elem_allow": {
+    "rc": 0,
+    "codes": [],
+    "first_error": ""
+  },
+  "B9R21_reborrow_twice_allow": {
+    "rc": 0,
+    "codes": [],
+    "first_error": ""
+  },
+  "B9R21_agg_move_bare_local_allow": {
+    "rc": 0,
+    "codes": [],
+    "first_error": ""
+  },
+  "B9R21_take_wn_allow": {
+    "rc": 0,
+    "codes": [],
+    "first_error": ""
+  },
+  "B9R21_residual_bare_local_wn_allow": {
+    "rc": 1,
+    "codes": [
+      "E0382"
+    ],
+    "first_error": "error[E0382]: borrow of moved value: `w`"
+  },
+  "B9R21_residual_elem_to_field_allow": {
+    "rc": 1,
+    "codes": [
+      "E0508"
+    ],
+    "first_error": "error[E0508]: cannot move out of type `[W2112<'_>; 2]`, a non-copy array"
+  },
+  "B9R21_residual_bare_to_field_allow": {
+    "rc": 1,
+    "codes": [
+      "E0382"
+    ],
+    "first_error": "error[E0382]: borrow of moved value: `w`"
+  },
+  "B9R21_residual_elem_to_elem_allow": {
+    "rc": 1,
+    "codes": [
+      "E0508"
+    ],
+    "first_error": "error[E0508]: cannot move out of type `[W2112<'_>; 2]`, a non-copy array"
+  },
+  "B9R21_sa_w_tuple_allow": {
+    "rc": 0,
+    "codes": [],
+    "first_error": ""
+  },
+  "B9R21_residual_bare_local_w2_allow": {
+    "rc": 1,
+    "codes": [
+      "E0382"
+    ],
+    "first_error": "error[E0382]: borrow of moved value: `w2`"
+  }
+}

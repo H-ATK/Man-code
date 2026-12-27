@@ -1,0 +1,140 @@
+{
+  "schema": "man-verify-b9-r21-p35/v1",
+  "at": "2026-12-27T08:32:48+0800",
+  "task": "task-107 (verify-release; P35 B9 R21-R30; R21 unit; P35a pending independent; R22 WIP)",
+  "status": "B9-R21 independently verified: IR-83 [P0] OPEN conservative partial closure; new FN closed for element/array/tuple/arg projection copies of aggregates containing &mut (6 true closes; Rust E0508/E0507); conservative FP for legal local partial moves (sa.w.inner, sa.w, w2.inner, t.0; 4 cases; Rust allow); residual FN confirmed for bare-local Wn/W2 whole-object copy, element->field, bare->field (source reused), element->element (5 cases; Rust E0382/E0508; IR-83 OPEN; R22+); Rust 21=11 reject+10 allow; Man probes 42/42 (10 reject_fix + 5 keep allow + 6 residual/FP checks); regressions R20 19/R19 12/R18 13/R17 13/R16 13/R15 22/R14 24/R13 22/R12 20/R11 19/R10 22/R9 22/R8 19/R7 20/R6 24/R5 23/R4 19/R3 19/R2 16/R1 22, B8 171, B7 55/54/66 all 0 diff; R-12 11/11; borrow 151/151 (62.89s); gate 905.3s/1883/CI 52029651798 success 4/4 attempt1/backfill 70a53ce5 verified; scope l-borrow/check.rs +99/-0 + borrow_soundness.rs +69/-0; IR-83 OPEN (not closed); R21 not clean; R22 WIP untouched; no v57; no signoff/close",
+  "baseline": {
+    "B9_R20": {
+      "commit": "76c4cb33",
+      "build": "C:/tmp/b9-R19-target/debug/lanc.exe (R20 no code change; sha 2e8af53a...)",
+      "sha256": "2e8af53a223b406b042c73584c1b3861d90fa9a3c5360ffb562f30f82f6e6245"
+    },
+    "B9_R21": {
+      "commit": "968b7b7c",
+      "build": "C:/tmp/b9-R21-target/debug/lanc.exe",
+      "sha256": "82d652c61365eb4e023bc525f74748b624fa536990e50519895279725816422d"
+    }
+  },
+  "probes": {
+    "count": 21,
+    "checks": "42/42 (B9R20/B9R21)",
+    "reject_fix_10": "6 true FN closes (R20 allow -> R21 reject; Rust E0508/E0507): let h: Wn112 = sa.arr[0].inner; + source reuse; let h: W2112 = sa.arr[0]; let h: Wn112 = a[0] local array; take_val(sa.arr[0].inner); (sa.arr[0].inner, 1i64) | 4 conservative FP (R20 allow -> R21 reject; Rust allow): let h = sa.w.inner; let h: W2112 = sa.w; let h = w2.inner; let h = t.0",
+    "keep_allow_5": "&sa.arr[0].inner; &mut sa.arr[0].inner; take_wn(&mut sa.arr[0].inner) twice; O112(w) bare local aggregate move; take_wn(&mut sa.arr[0].inner)",
+    "residual_6": "R21 still allow vs Rust reject: let h: W2112 = w2 (bare local W2 copy; w2 reused; Rust E0382); bare local Wn copy independent roots (E0382); o.w = sa.arr[0].inner (element->field; E0508); o.w = w (bare->field; source reused; E0382); a[0] = sa.arr[0].inner (element->element; E0508); P35a note sa.w = t.0 checked: R21 allow AND Rust allow = NOT FP (actual FP is tuple->named local let h = t.0)",
+    "regression": "R20 19 0; R19 12 0; R18 13 0; R17 13 0; R16 13 0; R15 22 0; R14 24 0; R13 22 0; R12 20 0; R11 19 0; R10 22 0; R9 22 0; R8 19 0; R7 20 0; R6 24 0; R5 23 0; R4 19 0; R3 19 0; R2 16 0; R1 22 0; B8 171 0; B7 55/54/66 0; R-12 11/11; borrow 151/151 (62.89s)"
+  },
+  "rust": {
+    "total": 21,
+    "reject": 11,
+    "allow": 10,
+    "note": "true closes E0508/E0507 x6; residual E0382 x3 (bare W2/Wn, bare->field) + E0508 x2 (elem->field, elem->elem); FP Rust allow x4; keep allow x5; sa.w=t.0 Rust allow"
+  },
+  "ir83": {
+    "status": "OPEN [P0]",
+    "v56": {
+      "findings": 83,
+      "open": 8,
+      "open_p0": [
+        "IR-01",
+        "IR-02",
+        "IR-03",
+        "IR-83"
+      ],
+      "open_p2": [
+        "IR-28",
+        "IR-29",
+        "IR-35",
+        "IR-38"
+      ],
+      "closed": 67,
+      "p0_closed": "45/41"
+    },
+    "r21_partial": "element/array/tuple/arg projection copies closed; bare-local whole-object copy + element->field/element + bare->field/element remain FN; local partial moves conservative FP",
+    "residual_verified": [
+      "let h: W2112 = w2 (E0382)",
+      "let h: Wn112 = w (E0382)",
+      "o.w = sa.arr[0].inner (E0508)",
+      "o.w = w + w reused (E0382)",
+      "a[0] = sa.arr[0].inner (E0508)"
+    ],
+    "fp_verified": [
+      "let h: Wn112 = sa.w.inner",
+      "let h: W2112 = sa.w",
+      "let h: Wn112 = w2.inner",
+      "let h: Wn112 = t.0"
+    ],
+    "p35a_note": "P35a FP note sa.w=t.0: R21 allows and Rust allows -> not FP; FP confirmed for tuple->named local let h = t.0 (not sa.w=t.0)"
+  },
+  "gate_ci_backfill_scope": {
+    "gate": "attempt1 PASS 08:10:39-08:25:48 (905.3s; 1883 passed/0 failed/6 ignored/146 lines; QEMU 8/8; TOTAL 34/0; QUALITY GATE PASSED; evidence OK; verify did not rerun)",
+    "ci": {
+      "run": 52029651798,
+      "head": "968b7b7c",
+      "status": "completed/success",
+      "attempt": 1,
+      "only_ci": true,
+      "releases": 0
+    },
+    "backfill": {
+      "commit": "70a53ce5",
+      "files": 9,
+      "crates": 0,
+      "docs_only": true
+    },
+    "crates": "crates/l-borrow/src/check.rs +99/-0; crates/lanc/tests/borrow_soundness.rs +69/-0",
+    "fix_files": 11,
+    "fix_other": "KNOWN_PITFALLS, b9-r21 doc, evidence-counts, b2/b9 ledgers, manifest, Gate清单, 设计17/21"
+  },
+  "notes": [
+    "R21 adds ty_agg_contains_mut_ref (structs/tuples/arrays/enums; skips Vec/Box/HashMap/String/closure) + two checks in check_mut_ref_copy_out: (1) projection source aggregate with &mut -> reject in args/aggregate fields; (2) named-local target <- projection source aggregate with &mut -> reject",
+    "R21 doc claim element/array/tuple/arg rejects and local-partial-move FP verified; residual bare-local copy & P35a element->field/bare->field/element->element residuals confirmed as FN; IR-83 stays OPEN",
+    "R22 WIP observed (check.rs, l-mir/lib.rs, l-mir/verify.rs, borrow_soundness.rs; lock 08:26:52) — not touched, no R22 result",
+    "no v57; IR-83 not closed; R21 not clean; P35a independent pending; P35 final after R30"
+  ],
+  "v56": {
+    "findings": 83,
+    "open": 8,
+    "open_p0": [
+      "IR-01",
+      "IR-02",
+      "IR-03",
+      "IR-83"
+    ],
+    "open_p2": [
+      "IR-28",
+      "IR-29",
+      "IR-35",
+      "IR-38"
+    ],
+    "closed": 67,
+    "p0_closed": "45/41",
+    "b9": "21/40",
+    "b8_archived": "29/40",
+    "v57": "not predicted"
+  },
+  "verdict": {
+    "b9_r21": "PASS (conservative partial closure verified; 6 true FN closes; 4 conservative FP; 5 residual FN confirmed; regressions 0 diff; no new other FP/FN; IR-83 OPEN)",
+    "p35": "R21 verified (1/10); R22-R30 pending; P35a pending; R21 not clean; R22 WIP untouched; no v57; no signoff/close",
+    "signoff": false
+  },
+  "evidence": {
+    "docs": [
+      "docs/l9.5/verify-b9-r21-2026-12-27.{md,json}",
+      "verify-b9-r21-matrix-raw.json",
+      "verify-b9-r21-rust-results.json",
+      "verify-b9-r21-r12.json"
+    ],
+    "scripts": [
+      "scripts/verify-b9-r21-*",
+      "scripts/verify-b9-r21-cases/ (21)",
+      "scripts/verify-b9-r21-rust-cases/ (21)"
+    ],
+    "archive": "Man大文件/b9-r21-verify-2026-12-27/"
+  },
+  "limits": [
+    "B9-R21 only; IR-83 OPEN; residual FN + conservative FP -> R22+; R22 WIP untouched; R21 not clean; P35a/P35 final pending; no gate rerun; no signoff/close; no v57"
+  ],
+  "pending": [
+    "P35a + verify R21 -> R21 clean; R22-R30; P35 final after R30; IR-83 OPEN (residual/move tracking/FP -> R22+); v56 unchanged; C+4 frozen/C+5=A; GAP-35 OPEN; no release/P0 no waiver/L2"
+  ]
+}

@@ -1,0 +1,128 @@
+[
+  {
+    "name": "B9R21_wn_from_elem_keep",
+    "round": "B9R21",
+    "kind": "reject_fix",
+    "role": "new FN closed: let h: Wn112 = sa.arr[0].inner; R20 allow -> R21 reject (Rust E0508)"
+  },
+  {
+    "name": "B9R21_wn_elem_alias_keep",
+    "round": "B9R21",
+    "kind": "reject_fix",
+    "role": "new FN closed: copy element inner + source reuse R20 allow -> R21 reject (Rust E0508)"
+  },
+  {
+    "name": "B9R21_w2_from_elem_keep",
+    "round": "B9R21",
+    "kind": "reject_fix",
+    "role": "new FN closed: let h: W2112 = sa.arr[0] R20 allow -> R21 reject (Rust E0508)"
+  },
+  {
+    "name": "B9R21_wn_from_field_fp",
+    "round": "B9R21",
+    "kind": "reject_fix",
+    "role": "FP->R22+: let h = sa.w.inner (Rust allow partial move; R20 allow -> R21 conservative reject)"
+  },
+  {
+    "name": "B9R21_w2_from_field_fp",
+    "round": "B9R21",
+    "kind": "reject_fix",
+    "role": "FP->R22+: let h: W2112 = sa.w (Rust allow partial move; R20 allow -> R21 conservative reject)"
+  },
+  {
+    "name": "B9R21_wn_local_field_fp",
+    "round": "B9R21",
+    "kind": "reject_fix",
+    "role": "FP->R22+: let w2 = W2112(...); let h = w2.inner (Rust allow partial move; R20 allow -> R21 reject)"
+  },
+  {
+    "name": "B9R21_wn_tuple_fp",
+    "round": "B9R21",
+    "kind": "reject_fix",
+    "role": "FP->R22+: let t: (Wn112, i64) = (...); let h = t.0 (Rust allow partial move; R20 allow -> R21 reject)"
+  },
+  {
+    "name": "B9R21_wn_local_array_keep",
+    "round": "B9R21",
+    "kind": "reject_fix",
+    "role": "new FN closed: let a: [Wn112;1] = [...]; let h = a[0] R20 allow -> R21 reject (Rust E0508)"
+  },
+  {
+    "name": "B9R21_call_arg_keep",
+    "round": "B9R21",
+    "kind": "reject_fix",
+    "role": "new FN closed: take_val(sa.arr[0].inner) R20 allow -> R21 reject (Rust E0508)"
+  },
+  {
+    "name": "B9R21_tuple_arg_keep",
+    "round": "B9R21",
+    "kind": "reject_fix",
+    "role": "new FN closed: (sa.arr[0].inner, 1i64) R20 allow -> R21 reject (Rust E0508)"
+  },
+  {
+    "name": "B9R21_shr_whole_elem_allow",
+    "round": "B9R21",
+    "kind": "allow",
+    "role": "keep allow: let x: &Wn112 = &sa.arr[0].inner"
+  },
+  {
+    "name": "B9R21_mut_whole_elem_allow",
+    "round": "B9R21",
+    "kind": "allow",
+    "role": "keep allow: let x: &mut Wn112 = &mut sa.arr[0].inner"
+  },
+  {
+    "name": "B9R21_reborrow_twice_allow",
+    "round": "B9R21",
+    "kind": "allow",
+    "role": "keep allow: take_wn(&mut sa.arr[0].inner) twice"
+  },
+  {
+    "name": "B9R21_agg_move_bare_local_allow",
+    "round": "B9R21",
+    "kind": "allow",
+    "role": "keep allow: let w = Wn112(...); let o = O112(w); o.w.r.a (bare local move)"
+  },
+  {
+    "name": "B9R21_take_wn_allow",
+    "round": "B9R21",
+    "kind": "allow",
+    "role": "keep allow: take_wn(&mut sa.arr[0].inner)"
+  },
+  {
+    "name": "B9R21_residual_bare_local_w2_allow",
+    "round": "B9R21",
+    "kind": "allow",
+    "role": "RESIDUAL FN (IR-83 OPEN; R22+): let h: W2112 = w2; h/w2 both used R20 allow -> R21 still allow (Rust E0382)"
+  },
+  {
+    "name": "B9R21_residual_bare_local_wn_allow",
+    "round": "B9R21",
+    "kind": "allow",
+    "role": "RESIDUAL FN (IR-83 OPEN; P35a; R22+): let h: Wn112 = w (bare local Wn independent roots, both used) R21 allow (Rust E0382)"
+  },
+  {
+    "name": "B9R21_residual_elem_to_field_allow",
+    "round": "B9R21",
+    "kind": "allow",
+    "role": "RESIDUAL FN (IR-83 OPEN; P35a; R22+): o.w = sa.arr[0].inner (element source -> field target) R21 allow (Rust E0508)"
+  },
+  {
+    "name": "B9R21_residual_bare_to_field_allow",
+    "round": "B9R21",
+    "kind": "allow",
+    "role": "RESIDUAL FN (IR-83 OPEN; P35a; R22+): o.w = w (bare local -> field target; source reused) R21 allow (Rust E0382)"
+  },
+  {
+    "name": "B9R21_residual_elem_to_elem_allow",
+    "round": "B9R21",
+    "kind": "allow",
+    "role": "RESIDUAL FN (IR-83 OPEN; P35a; R22+): a[0] = sa.arr[0].inner (element source -> element target) R21 allow (Rust E0508)"
+  },
+  {
+    "name": "B9R21_sa_w_tuple_allow",
+    "round": "B9R21",
+    "kind": "allow",
+    "role": "P35a FP note checked: sa.w = t.0 (tuple source -> field target) R21 allow; Rust allow -> NOT FP (FP is tuple -> named local let h: Wn112 = t.0)"
+  }
+]
