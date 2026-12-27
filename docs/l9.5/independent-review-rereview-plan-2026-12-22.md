@@ -719,3 +719,5 @@
 - `independent-review-p34-final-b9-r11-r20-2026-12-27.md` 交付；B9 20/40；v55 82/OPEN 7；closed 67；P0 44/41；R21 WIP 未碰；R21–R40 待；不预判 v56；C+4 冻结/D178；C+5=A；无发布/P0/L2；**P34 收口由 Lead；task-99**。
 ### P35 启动（D281）：P34 已收口；P35=B9 R21–R30（task-106 已 claim）；R21 WIP 待收口后复核
 - P34 收口（B9 20/40）；P35=R21–R30；R21 WIP（`l-borrow/src/check.rs`；lock 07:57:25；未提交；不写结果）；R22–R40 待；v55 不变；不预判 v56；无发布/P0/L2；task-106 in_progress。
+### v56 / IR-83（D282）：IR-83 [P0] OPEN；P35a 待 R21 收口复核；B9 20/40；P35 task-106
+- IR-83 [P0] OPEN（D282）；R21 WIP 未提交；P35a 复核（旧/R21/Rust、残留、FP、回归/R-12/范围）；v56 83/OPEN 8（P0 4；P2 4）；closed 67；P0 45/41；不预判 v57；无发布/P0/L2；task-106 in_progress。

@@ -1069,3 +1069,6 @@
 ### P35 启动（D281）：P34 收口（B9 R11–R20 10/10；R20 clean 由 Lead 记）；P35=B9 R21–R30（task-106 已 claim）；R21 WIP 未碰；B9 20/40；v55
 - **P34 收口**：Lead D281；P34 终稿 `c2c632e2`；verify R11–R20 10/10（354 checks）；R20 clean 由 Lead 记（门 814.9s/1882；CI `52026559901` success 4/4；回填 `ee41d1e5`；P34j `04cba34e`；verify R20 `28b211a5`）；B9 20/40（P33 10/10 + P34 10/10）。
 - **P35**：B9 R21–R30 独立复核（task-106 已 claim）；R21 WIP（`l-borrow/src/check.rs`；lock 07:57:25；未提交；不写 R21 结果）；R22–R40 待；v55 保持 82/OPEN 7（P0 3；P2 4；closed 67；P0 44/41）；不预判 v56；C+4 冻结/D178；C+5=A；无发布/P0/L2；task-99/100 完成；task-106 in_progress。
+### v56 / IR-83（D282）：新 P0 登记（含 `&mut` 嵌套聚合按值复制出地点→双独占别名）；R21 WIP 保守部分收口；IR-83 不关闭；B9 20/40（R21 WIP）；P35
+- **IR-83 [P0] OPEN（D282；Lead 登记）**：B9-R21 候选——含 `&mut` 嵌套聚合按值复制/移动出地点→两个独占别名（Rust E0508/E0507/E0382）；元素/字段/元组/本地数组/实参投影旧 Man exit0；**残留**裸局部整对象 `let h: W2 = w2; ...` 仍允（FN→R22+）；**保守 FP**（合法本地部分移动源不再用转拒→R22+）；R21 WIP（`l-borrow/src/check.rs`+`borrow_soundness.rs`；未提交/未 clean/未复核）；**IR-83 不关闭**；P35a 待 R21 收口后独立复核。
+- **v56**：83 发现；OPEN 8（P0 4：IR-01/02/03/83；P2 4：IR-28/29/35/38；P1 0）；CLOSED_BY_REVIEW 66；CWL 1；FIXED 4；PARTIAL 4；closed 67；P0 45/41 闭；B9 20/40（R21 WIP）；P35=R21–R30（task-106 已 claim）；R22–R40 待；不预判 v57；C+4 冻结/D178；C+5=A；D193–D282；教程 v0.3.2；verify task-100/101（R11–R20 已核；P35 待）；docs task-105；R20 HOLD；无发布/P0/L2；task-106 in_progress。

@@ -773,3 +773,5 @@
 - v55 保持；B9 20/40；B8 归档 29/40；B7 29/40；不预判 v56；C+4 冻结/D178；C+5=A；D193–D280；教程 v0.3.2；verify task-100/101；docs task-105；R20 HOLD；无发布/P0/L2；task-99 待 Lead 收口 P34。
 ### P35 启动（D281）：P34 收口；P35=B9 R21–R30（task-106）；R21 WIP 未碰；B9 20/40；v55
 - P34 收口（R11–R20 10/10；R20 clean 由 Lead 记；终稿 `c2c632e2`）；P35 claim；R21 WIP（check.rs；lock 07:57:25）；R22–R40 待；v55 保持；不预判 v56；无发布/P0/L2。
+### v56 / IR-83（D282）：IR-83 [P0] OPEN；v56 83/OPEN 8（P0 4）；R21 WIP 保守部分；IR-83 不关闭；B9 20/40；P35
+- IR-83 [P0] OPEN（含 `&mut` 嵌套聚合复制出地点→双独占别名）；R21 WIP 未提交/未 clean；残留裸局部 FN + 保守 FP→R22+；v56 83/OPEN 8（P0 4：IR-01/02/03/83；P2 4；closed 67；P0 45/41）；P35a 待 R21 收口；不预判 v57；无发布/P0/L2。
