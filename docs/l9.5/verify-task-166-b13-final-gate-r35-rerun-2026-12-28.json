@@ -1,0 +1,25 @@
+{
+  "schema": "man-verify-task-166-b13-final-gate-r35-rerun/v1",
+  "at": "2026-12-28T00:35:00+08:00",
+  "task": "task-166 (verify-release; final): R35 att1 Windows infra failure -> public free rerun failed job once; R34/R36 CI backfill; B13 final head 5697b1ba full gate scripts/check.cmd once (final-gate evidence only; NOT retroactive B13 40/40 clean); no clean/Gate/signoff/safety; B13 non-B9; no paid",
+  "gate": {
+    "head_run": "265f0e83 (D407; = 5697b1ba + task-163 verify docs a42244a1 + D407 docs/state)",
+    "diff_vs_5697b1ba": "only docs/state: no crates/ or tests/ diff (git diff --name-only 5697b1ba HEAD -- crates/ tests/ = empty); current HEAD 58d1fc4b also no crates/tests diff vs 5697b1ba",
+    "command": "scripts\\check.cmd (locked via ai-write.lock owner.txt; stale lock per Lead D407 was absent/recycled)",
+    "start": "2026-12-28 00:09:46 +08", "end": "2026-12-28 00:24:47 +08", "elapsed_s": 901, "elapsed": "15m01s",
+    "exit": 0, "result": "QUALITY GATE PASSED", "log": "C:\\tmp\\t166-gate.log (27,984 bytes; archived)",
+    "steps": ["cargo fmt --check PASS", "cargo clippy PASS", "cargo check (linux musl target) PASS", "evidence counts (claims vs snapshot) PASS", "cargo test PASS (407 checks tests etc.; multiple test binaries ok)", "docs contracts + manual examples (GL-05/07) PASS", "contract-all (GL-07): TOTAL fail=0 warn=1 info=5 -> PASS (warn=binary_stale: lanc binary mtime 22:31:40 older than newest crate source 23:59:32 — tests-only changes since R9; not contract drift; diagnostics/attrs/keywords/cli PASS)", "contract-bi (R-04/GL-07): 0 fail/0 warn/2 info -> PASS (single-source PASS block f79ac4e1...; planned=9; 32 rows/85 names)", "manual-verify (GL-05) PASS", "manual-tutorial-check (GL-05) PASS", "manual QEMU examples + lanc new flow (GL-05): manual-qemu-verify total=8 passed=8 failed=0 blocked=0 new_flow=PASS", "QEMU boot smoke: 1 passed", "D66 H1 structural fuzz (120 cases): 1 passed", "tools PASS"],
+    "no_failed_steps": true,
+    "lock": "acquired own owner.txt before gate; removed after gate (00:24:53); lock dir remains empty (owner absent); no cargo/qemu procs after gate",
+    "scope_note": "only final-gate evidence; NOT retroactive B13 40/40 clean; B13 clean remains 0/40; no clean claim"
+  },
+  "ci": {
+    "R34": "run 52133601110 att1 completed/success (head 1ab156fb)",
+    "R36": "run 52134385792 att1 completed/success (head 49d3c6a8)",
+    "R35": {"run": 52133979373, "head": "62b64c5a", "att1": "completed/failure — Windows job 161207173264 step 6 LLVM 23.1.7 + QEMU: choco QEMU download 404 -> QEMU not found after choco install; tests skipped; non-code infra failure; other 3 jobs success; preserved", "rerun": "POST /repos/H-ATK/Man-code/actions/runs/52133979373/rerun-failed-jobs -> HTTP 201 (not 403); att2 started 16:09:41Z", "att2": "completed/success; windows job 161211535604 success 16:09:41Z->16:30:21Z (20m40s); other 3 jobs success (arm/linux-full/ubuntu from att2)", "cost": "public repo free runner; $0; no paid"},
+    "note": "B13 clean remains 0/40 (gate only final evidence); not retroactive; R9 att1 P-18 candidate preserved; R37-R40 docs-only"
+  },
+  "verdict": {"task_166": "DONE: R35 att1 infra failure preserved; rerun failed job once (HTTP 201, not 403) -> att2 success (windows job 20m40s); R34/R36 CI success; B13 final gate scripts/check.cmd at 265f0e83 (code/tests == 5697b1ba) PASSED: GATE_EXIT=0, 901s (15m01s), QUALITY GATE PASSED; contract-all 0/1 warn(binary_stale)/5 PASS; contract-bi 0/0/2 PASS; manual-qemu 8/8; QEMU smoke 1/1; H1 fuzz 1/1; lock released; B13 clean 0/40 NOT claimed", "clean": false, "signoff": false},
+  "residuals": ["gate contract-all had warn=1 binary_stale (lanc mtime 22:31:40 vs newest test source 23:59:32; tests-only since R9; not contract drift; PASS) — no rebuild/retry performed; gate is one-shot final evidence", "gate run at HEAD 265f0e83 (D407) = 5697b1ba + docs/state only (crates/tests diff empty); current HEAD 58d1fc4b also docs-only diff vs 5697b1ba; not a different code tree", "R35 att1 infra failure preserved; att2 success; rerun 201 (not 403); non-code; no full-gate retroactive clean", "B13 clean 0/40 unchanged; gate only final evidence; clean judgment Lead; R37-R40 docs-only self-audit; R9 att1 P-18 candidate preserved", "B13 non-B9; not safety; GL-04a/GL-04c incomplete; IR-83 OPEN; GL-07 CLOSED F1 (GL-05/06 0/2); Gate-L NOT_PASSED; 1.0 unfinished; no paid", "gate wrote docs/l9.5/gl-05-qemu-verify-2026-12-22.json (pre-existing dirty file; not committed by verify); own lock released"],
+  "evidence": {"docs": ["docs/l9.5/verify-task-166-b13-final-gate-r35-rerun-2026-12-28.md", "docs/l9.5/verify-task-166-b13-final-gate-r35-rerun-2026-12-28.json"], "archive": "Man大文件/task-166-b13-final-gate-r35-rerun-2026-12-28/ (t166-gate.log, t166-gate-result.txt, t166-diag.json/md, r35-run-att2.json, r35-jobs-att2.json, SHA256SUMS)"}
+}
