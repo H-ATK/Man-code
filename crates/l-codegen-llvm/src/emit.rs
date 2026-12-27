@@ -7530,6 +7530,12 @@ fn emit_rvalue(ctx: &mut FnCtx, rv: &Rvalue) -> (String, String) {
             let addr = ctx.place_addr(p);
             let t = ctx.tmp();
             let llty = llvm_ty(types, ty);
+            // B10-R28（R68；GAP-03 A61）：Never 局部（`!`）无值可 load——`load void` 是非法 LLVM IR
+            // （`c && diverge()` 的短路 RHS 赋值曾发 `load void` → clang 失败）。Never 与 Unit 同理：
+            // 不发 load，返回占位值 + llty="void"；后续 Assign 的 `llty=="void"` 跳过 store（R25/R27）。
+            if llty == "void" {
+                return ("0".to_string(), "void".to_string());
+            }
             ctx.out
                 .push_str(&format!("  {t} = load {llty}, ptr {addr}\n"));
             (t, llty)

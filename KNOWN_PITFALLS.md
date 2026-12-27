@@ -159,6 +159,18 @@
 - **回归**：`crates/lanc/tests/const_array_len.rs`（17 负例）、`crates/lanc/tests/const_len_expr.rs`（表达式正例 + 22 负例）、`l-types` 单测、`const_eval_ops.rs`/`const_eval_float_cast.rs`（共享语义）、`grammar_contract`（G-S-27..30）。
 - **证据**：`docs/l9.5/gl-11a-const-array-len-2026-12-19.md`、`docs/l9.5/gl-11a-const-len-expr-2026-12-19.md`、21 §253/§254。
 
+## P-320（B10-R28，GAP-03 A61 修复（R68；FP 收窄；非新 IR/P0 族）：`&&`/`||` 操作数 Never → bool 强制转换（短路保留）；A61=FIXED；⏸ R28 后暂停）
+- **R67 前现象**：`c || diverge()` / `c && diverge()` → `E-TYPE-MISMATCH`「逻辑运算两侧需要 `!`，却得到 `bool`」；Rust 允（`!` coerce；短路）。
+- **修（2 处）**：① `crates/l-hir/src/check.rs` `And`/`Or` 允许 Never 操作数（仍走 `lower_short_circuit`）；② `crates/l-codegen-llvm/src/emit.rs` `Rvalue::Use(p)` 当 `llvm_ty=="void"`（Never 局部）不发 `load void`（非法 IR），返回占位值+void；Assign void 跳过 store（R25/R27）。
+- **中间修正**：初版只改 HIR → `%t = load void` → clang 失败（X2 `--run` 返回 1 实为 clang 失败，非值 1）；Use-Never 修复后 4 O 级运行值复查通过。
+- **验证**：X1 `c=true; c||diverge()`→**1**；X2 `c=false; c&&diverge()`→**2**（4 O 级；短路保留）；X3/X4（会发散）4 O 级 emit-ir 成功、无 `load void`/`store void`、含 `unreachable`；新 `miscompile_probes::b10_r28_never_logical_a61`；`miscompile_probes` 20→**21/21**；borrow **179/0**；l-mir/l-hir/l-codegen-llvm、closure/drop/field/init/real_bench/enum_drop/checks 无失败；R-12 11/11（sha `88C170AAB2199DFB`）；示例 19 正确；clippy 0；总测试 1924→**1925**；evidence OK（129/1929/6/1923/1925）。
+- **设计/解析边界（记录）**：`match n { 0 => { diverge() }, _ => 5 }` → E-PARSE-EXPR（match 分支须为表达式，不接受块）；`if` 非表达式；闭包须显式 `-> T`。
+- **矩阵**：**122 行**（`CLOSED 91 / FIXED 20 / FP 2 / FP-STRUCT 1 / N/A 2 / UNVERIFIED 1 / GAP-03 2 / FN-DIFF 3`）；**A61=FIXED B10-R28**；FIXED 19→20；`summary.r68`；探针 `b10r28/`。
+- **CI 回填**：**R1–R19、R21 4/4；R22–R27 全部 4/4 success**；R20 docs-only [skip ci]；**R28 待**（暂停不跟查）；`241cd7dd`（非主线）failure 如实；全量门未跑（锁 busy）。
+- **⏸ 暂停（用户 21:0x“本轮结束后先暂停”）**：R28 为最后一轮；不开始 R29+；不开新任务/新 CI/新 VM/新复审/新构建；恢复仅等用户指令。
+- **状态**：**B9 40/40 收口、clean 36/40（D355）**；**B10 28/40（暂停；非 B9）**；**IR-83 [P0] OPEN**；用户选 C → Gate-L 其他关键块；无发布；P0 不 waiver；L2；Gate-L 未过；1.0 未完成；不预判 v57。
+- **位置/证据**：`crates/l-hir/src/check.rs`、`crates/l-codegen-llvm/src/emit.rs`、`crates/lanc/tests/miscompile_probes.rs`；`docs/l9.5/b10-r28-never-logical-a61-fix-2026-12-27.md`、`p36-rust-diff-probes/b10r28/`、B10 台账、P-320、21 §555。
+
 ## P-319（B10-R27，GAP-03 A60 修复（R67；FP 收窄；非新 IR/P0 族）：Never（`!`）强制转换 → 允（match 分支 / return / let / 实参 / 闭包 return）；A60=FIXED）
 - **R66 残余 → R67 修复**：Never 强制转换未实现——`let x:i64 = match n {0=>diverge(), _=>5}`、`return diverge()`、`let x:i64 = diverge()` → `--check` 报内部 `E-MIR-MISMATCH`；无标注 `let x = match n {0=>diverge(), _=>5}` → `E-TYPE-MISMATCH`；Rust 均允。
 - **修（3 处）**：① `crates/l-mir/src/verify.rs` Assign 类型一致检查放行 `value_ty == Never`；② `crates/l-codegen-llvm/src/emit.rs` Assign RHS `llty=="void"`（Never）不 store（同 R25 Unit；noreturn 后不可达）；③ `crates/l-hir/src/check.rs` match 分支合并——arm 为 Never 时强转到其他 arm 类型；首 arm 为 Never 时采用后续 arm 类型。

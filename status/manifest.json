@@ -1,8 +1,8 @@
 {
-  "stage": "**B10 27/40（D380 恢复；R1–R4、R8、R11、R14、R15、R22、R25、R27 FIXED；R6 A53；R9 A15、R10 B7、R12 A18 CLOSED；R13 R-03 修复；R16–R21 GAP-25 批 3–7；R23 批 8；R24 批 9；R25 A59 never-call codegen 修复；R26 批 10；R27 A60 Never 强制转换修复；borrow 179；测试 1924；矩阵 121 行；GAP-03 2；FIXED 19；非 B9；无 B10 clean 声明）**；**B9 40/40 收口；clean 36/40（P36a/P36c clean、P36b/P36 不 clean；D355）**；**IR-83 [P0] OPEN**；**GL-07 已 CLOSED（F1 限定；D385/D386；Gate-L 仍 NOT_PASSED）**；**D363/D365：单次推送；docs-only [skip ci]；D367：可能计费先报用户**；**D366：net $0.00、不欠 $300、public 免费**；**D364/D380：R28+ GAP-03 → GAP-07/GL-04d → GL-04c → GL-11j**；**全量门待锁窗口**；**CI：R1–R19、R21 4/4；R20 skip；R22–R24 4/4；R25/R26 in_progress；R27 待**；**A57 verify PASS；待 verify：R-03/task-127、task-130**；**Gate-L NOT_PASSED；1.0 未完成**；不发布/P0 不 waiver/L2；不预判 v57。",
-  "updated_at": "2026-12-28T02:20:00+08:00",
-  "tests": 1924,
-  "commit": "B10-R27（本轮单 commit；见 git log）",
+  "stage": "**⏸ 暂停（用户 21:0x）：B10 28/40 后停，不开始 R29+；恢复等用户指令。B10 28/40（R1–R4、R8、R11、R14、R15、R22、R25、R27、R28 FIXED；R6 A53；R9 A15、R10 B7、R12 A18 CLOSED；R13 R-03；R16–R21 GAP-25 批 3–7；R23 批 8；R24 批 9；R25 A59 never-call codegen；R26 批 10；R27 A60 Never 强制转换；R28 A61 Never 逻辑运算；borrow 179；测试 1925；矩阵 122 行；FIXED 20；GAP-03 2；非 B9；无 B10 clean 声明）**；**B9 40/40 收口；clean 36/40（P36a/P36c clean、P36b/P36 不 clean；D355）**；**IR-83 [P0] OPEN**；**GL-07 已 CLOSED（F1 限定；D385/D386；Gate-L 仍 NOT_PASSED）**；**D363/D365：单次推送；docs-only [skip ci]；D367：可能计费先报用户**；**D366：net $0.00、不欠 $300、public 免费**；**全量门待锁窗口/恢复后补跑**；**CI：R1–R19、R21 4/4；R20 skip；R22–R27 4/4；R28 待**；**A57 verify PASS；待 verify：R-03/task-127、task-130**；**Gate-L NOT_PASSED；1.0 未完成**；不发布/P0 不 waiver/L2；不预判 v57；恢复后：GAP-03 → GAP-07/GL-04d → GL-04c → GL-11j。",
+  "updated_at": "2026-12-27T21:05:19+08:00",
+  "tests": 1925,
+  "commit": "B10-R28（本轮单 commit；见 git log）",
   "release_status": "NO_RELEASED_VERSION；Gate-L NOT_PASSED；1.0 未完成；发布仅用户决定",
   "release_policy": {
     "decision": "D121–D125",
@@ -72,10 +72,10 @@
   },
   "tasks": {
     "mainline": "B10 R1–R25 收口（D380 恢复；R26+ 继续）；GL-07 已 CLOSED（F1 限定；D385/D386；Gate-L 仍 NOT_PASSED）",
-    "mainline_b10": "B10 R1–R40（27/40，D380 恢复：R1–R4、R8、R11、R14、R15、R22、R25、R27 FIXED；R6 A53；R9/R10/R12 矩阵复核；R13 task-125/R-03；R16–R21 GAP-25 批 3–7 + 半程审计；R23 批 8；R24 批 9；R25 A59 never-call codegen 修；R26 批 10；R27 A60 Never 强制转换修；非 B9）；R28+：GAP-03 → GAP-07/GL-04d → GL-04c → GL-11j；全量门补跑；D363/D365/D367 成本纪律",
+    "mainline_b10": "B10 R1–R40（28/40，⏸ 暂停：R28 后暂停；不开始 R29+；恢复等用户指令）：R1–R4、R8、R11、R14、R15、R22、R25、R27、R28 FIXED；R6 A53；R9/R10/R12 矩阵复核；R13 task-125/R-03；R16–R21 GAP-25 批 3–7 + 半程审计；R23 批 8；R24 批 9；R25 A59；R26 批 10；R27 A60；R28 A61；非 B9；恢复后 GAP-03 → GAP-07/GL-04d → GL-04c → GL-11j；全量门补跑",
     "gate_l": "task-114/115 已交；B10 复核待；task-118/119 进行中/待；task-127/130 verify 待；task-133 A57 PASS；GL-07 CLOSED（F1）",
     "docs": "task-113/116/117/126/128/135/136/137/138/139 已验收；B5 教程 v0.3.3/HTML 263,565；R-03 修待 verify",
-    "pending": "clean VM/UEFI 需用户；GAP-35 OPEN；B6/B13/B14 冻结（需 Lead 授权）",
+    "pending": "⏸ 暂停（用户 21:0x）：R28 后停、不开始 R29+；恢复等用户指令；clean VM/UEFI 需用户；GAP-35 OPEN；B6/B13/B14 冻结（需 Lead 授权）",
     "done": "task-99/100/105–113/115–117/126/128/133/135–140 completed；R-03/task-125 完成（B10-R13）"
   },
   "b7": {
@@ -379,16 +379,12 @@
     "implication": "public standard runners free; code/CI logs visible; LICENSE MITNC-1.0/source-available; no release/tags"
   },
   "b10": {
-    "rounds_done": 27,
-    "rounds_committed": 27,
+    "rounds_done": 28,
+    "rounds_committed": 28,
     "rounds_total": 40,
-    "current_round": 27,
-    "state": "B10 27/40; R25 A59 fix; R26 A60 finding; R27 A60 fix; borrow 179/test 1924/matrix 121 (CLOSED 91; FP 2; FN-DIFF 3; FIXED 19; GAP-03 2); R28+ GAP-03->GAP-07/GL-04d->GL-04c->GL-11j; non-B9; no B10 clean; R25-R27 CI/verify pending",
-    "ci_backfill": "R1–R19、R21 4/4 success；R20 docs-only [skip ci]；R22–R24 4/4 success；R25 0813ca2e、R26 603cc8f8 in_progress；R27 待；241cd7dd（非主线）failure",
-    "a60": "R66 登记 → R67/B10-R27 修复（GAP-03；FP 收窄；非新 IR/P0 族）：Never 强制转换 → 允（match/return/let/实参/闭包 return）；verify 放行 Never→T + emit 不 store void + HIR match join；miscompile 20/20；矩阵 121 行 A60=FIXED；GAP-03 2；FIXED 19",
-    "r25": "R25 0813ca2e A59 fixed (never-call store void; emit Assign Unit|Never; --emit-ir 4 O no store void; miscompile 18/18; task-140)",
-    "r26": "R26 603cc8f8 Never boundaries; 19/19; new A60 Never coercion -> E-MIR-MISMATCH (Lead D387 GAP-03; non-P0/IR)",
-    "r27": "R27 50490f00 A60 fixed (verify/emit/HIR match join; Never coercion allowed; 20/20; borrow 179; tests 1924; matrix 121 rows; FIXED 19; GAP-03 2)"
+    "current_round": 28,
+    "state": "B10 28/40（⏸ 用户暂停令：R28 后暂停；不开始 R29+）；R28 收口（A61 Never 逻辑运算 FIXED）；非 B9",
+    "ci_backfill": "R1–R19、R21 4/4 success；R20 docs-only [skip ci]；R22–R27 全部 4/4 success；R28 待（暂停不跟查）；241cd7dd（非主线）failure"
   },
   "ci_status": "D321 账单阻塞（R32–R40 未 clean）→ D352 用户选 B 临时公开 → D353 保持 public；D354：R32/R36/R40 均 4/4 success；D355 clean 36/40（P36a/P36c clean、P36b/P36 不 clean）；B10-R1 run 52088269927 4/4 success；B10-R2 runs 52090083299/52090107261 排队/进行中",
   "p36": {
@@ -445,7 +441,6 @@
   "d376": "task-127 83baca1a accepted (R-03 verified; contract-all 0/0/5 fresh archived; task-125 complete); task-131 df573923 accepted (O1-O7; p36 matrix A57 row mainline task-134; R-04 task-132; B10 21/40 non-B9); GL-05/06/07 0/3 not closed; IR-83 OPEN; no paid; no release",
   "d377": "task-133 980ec4d0 accepted (A57/B10-R14 verified PASS; 20/20 probes; R-12 11/11; borrow 177; CI 4/4; bounded behavior FIXED; not general safety; IR-83 OPEN; non-B9); task-129 complete; p36 matrix A57 wording task-134; GL-05/06/07 0/3 not closed; R-04 task-132; B10 21/40; no paid; no release",
   "d378": "task-132 fae1046c accepted (R-04 BI single-source/generation implementation; 0/0/2; drift negatives; 9 planned; pending verify task-135/independent task-136; GL-07 not closed); fresh 0/0/5/R-03/A57 verified; B10 21/40 (R22 build); p36 A57 row task-134; no paid; IR-83 OPEN; no release",
-  "pause": "已解除（D380，用户 2026-12-27 20:01“继续”）；暂停令（D379 19:51）历史已保留；B10 R23+ 继续",
   "d379": "USER PAUSE after current round (2026-12-27 19:51); goal paused; PAUSE.md; messages verify/independent; mainline B10 finish R22 then no R23+; docs/repair inactive; no new tasks/CI/VM/paid; B10 21/40; GL-05/06/07 0/3; R-03 verified; R-04 pending; A57 verified bounded; IR-83 OPEN; no release/P0 waiver; resume only on user",
   "d380": "User 20:01 继续; pause lifted; goal tool paused rev4 (model cannot resume; user UI needed for auto); F1 decision: GL-07 scope BI generation + rest read-only + CI; GL-07 still not closed (task-134/post-R-04 CI/task-137/138/independent); task-137 docs, task-138 verify; B10 22/40 R22 A55; mainline R23+ GAP-03; no paid; IR-83 OPEN; no release",
   "d381": "task-137 5adf1eda accepted (GL-07 closure record prep; F1; R-04/R-03/A57/fresh; B10 23/40); task-136 complete; task-134 A57 row synced by Lead (md/json); task-138 verify in progress; task-139 independent blocked; GL-07 still not closed; GL-05/06 0/3; no paid; IR-83 OPEN; no release",

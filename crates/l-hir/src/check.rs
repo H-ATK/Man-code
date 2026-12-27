@@ -6959,7 +6959,12 @@ impl Checker<'_> {
             And | Or => {
                 let b = self.types.bool();
                 let _ = &b;
-                if l == b && r == b {
+                // B10-R28（R68；GAP-03 A61）：`&&`/`||` 操作数中的 Never（`!`）→ bool 强制转换（Rust 同：
+                // `c || diverge()` / `c && diverge()`）。lower_short_circuit 仍短路；Never 侧赋值经 R27
+                // 的 verify/emit 放行（RHS llty=void 不 store），该路径不可达。
+                let l_ok = l == b || matches!(self.types.data(l), TyData::Never);
+                let r_ok = r == b || matches!(self.types.data(r), TyData::Never);
+                if l_ok && r_ok {
                     Some(b)
                 } else {
                     self.mismatch(l, r, span, "逻辑运算两侧");

@@ -1204,3 +1204,79 @@ fn b10_r27_never_coercion_a60() {
     }
     println!("B10_R27_NEVER_COERCION run=3x4 compile_only=6x4");
 }
+
+// ---------------------------------------------------------------- B10-R28（GAP-03 A61 修复；R68）：`&&`/`||` 操作数 Never（`!`）→ bool 强制转换（短路保留）
+/// B10-R28（P68/B10 第二十八轮；**GAP-03 A61 修复（R68；FP 收窄；非新 IR/P0 族）**）：
+/// R67 前 `c || diverge()` / `c && diverge()` → `E-TYPE-MISMATCH`（逻辑运算两侧需要 `!`，却得到 `bool`；Rust 允）。
+/// R68 修：① `l-hir/src/check.rs` `And`/`Or` 允许 Never 操作数（仍走 `lower_short_circuit` 短路）；
+/// ② `l-codegen-llvm/src/emit.rs` `Rvalue::Use(p)` 对 `llvm_ty=="void"`（Never 局部）不发 `load void`
+/// （初版只改 HIR 曾发 `load void` → clang 失败），返回占位值+void；Assign 的 void 跳过 store（R25/R27）。
+/// - **运行值（4 O 级；短路保留）**：X1 `c=true; c || diverge()` → 1（RHS 不求值）；X2 `c=false; c && diverge()` → 2。
+/// - **只编译（会发散；4 O 级 `--emit-ir`）**：X3 `c || diverge()`（c=false）、X4 `c && diverge()`（c=true）
+///   → 成功、无 `load void`、无 `store void`、含 `unreachable`。
+///
+/// 不写成“已验证/通用安全”；不新开 IR/P0 族；IR-83 保持 OPEN；B10 非 B9；不预判 v57。
+#[test]
+fn b10_r28_never_logical_a61() {
+    let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../../docs/l9.5/p36-rust-diff-probes");
+    let runnable: &[(&str, i32)] = &[
+        ("b10r28/X1_or_short_true_run.man", 1),
+        ("b10r28/X2_and_short_false_run.man", 2),
+    ];
+    for (rel, want) in runnable {
+        let path = root.join(rel);
+        assert!(path.is_file(), "归档探针缺失：{}", path.display());
+        for opt in ["-O0", "-O2", "-O3", "-Os"] {
+            assert_eq!(
+                run_exit(&path, opt),
+                Some(*want),
+                "{rel} {opt}：逻辑运算 Never 强制转换运行值应恒为 {want}"
+            );
+        }
+    }
+    for rel in [
+        "b10r28/X3_or_coerce_emit.man",
+        "b10r28/X4_and_coerce_emit.man",
+    ] {
+        let path = root.join(rel);
+        assert!(path.is_file(), "归档探针缺失：{}", path.display());
+        let out = Command::new(lanc())
+            .arg("--check")
+            .arg(&path)
+            .output()
+            .expect("跑 lanc --check");
+        assert_eq!(
+            out.status.code(),
+            Some(0),
+            "{rel} --check 应允：{}",
+            String::from_utf8_lossy(&out.stderr)
+        );
+        for opt in ["-O0", "-O2", "-O3", "-Os"] {
+            let out = Command::new(lanc())
+                .args([opt, "--emit-ir"])
+                .arg(&path)
+                .output()
+                .expect("跑 lanc --emit-ir");
+            assert!(
+                out.status.success(),
+                "{rel} {opt} --emit-ir 应成功：{}",
+                String::from_utf8_lossy(&out.stderr)
+            );
+            let ir = String::from_utf8_lossy(&out.stdout);
+            assert!(
+                !ir.contains("load void"),
+                "{rel} {opt}：IR 不应出现 `load void`"
+            );
+            assert!(
+                !ir.contains("store void"),
+                "{rel} {opt}：IR 不应出现 `store void`"
+            );
+            assert!(
+                ir.contains("unreachable"),
+                "{rel} {opt}：noreturn 调用后应有 unreachable"
+            );
+        }
+    }
+    println!("B10_R28_NEVER_LOGICAL run=2x4 compile_only=2x4");
+}

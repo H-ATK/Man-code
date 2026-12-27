@@ -32,7 +32,7 @@
       "E5/E6 返回含引用聚合/引用（GAP-03；v1 无生命周期；非 FN）"
     ],
     "ir83": "OPEN（不关闭；不新开）",
-    "note": "v56（D346）；B10-R27 A60 Never 强制转换 FIXED（R67；GAP-03 3→2；FIXED 19；矩阵 121 行；miscompile 20/20；总测试 1924）；CI R25/R26 in_progress；IR-83 OPEN；B9 clean 36/40；不预判 v57",
+    "note": "v56（D346）；B10-R28 A61 Never 逻辑运算 FIXED（R68；FP 收窄；矩阵 122 行；FIXED 20；miscompile 21/21；总测试 1925）；CI R22–R27 4/4；IR-83 OPEN；B9 clean 36/40；用户 21:0x 暂停令：R28 后暂停；不预判 v57",
     "fn_diff": [
       "C23 循环内字段重借用（Man allow / rustc E0499；rustc-conservative；运行时安全；待 Lead 决定）"
     ],
@@ -250,6 +250,12 @@
       "运行值（4 O 级；T 可终止形状）：T1 match never arm→5；T2 match never else→7；T3 无标注 match→5；只编译（4 O 级 emit-ir 无 store void）：b10r26 N3/N4/N7 + b10r27 U1 闭包 return diverge / U2 let 推断后 return / U3 实参",
       "测试：`miscompile_probes` 19→**20/20**；borrow 179；l-mir/l-hir/l-codegen-llvm 测试、closure/drop/field/init/real_bench/enum_drop/checks 无失败；R-12 11/11（sha `61F76BD21DA1D45A`）；示例 19 正确；clippy 0；总测试 1923→1924；evidence OK（129/1928/6/1922/1924）",
       "矩阵 **121 行**：A60=FIXED B10-R27；GAP-03 3→2；FIXED 18→19；CI：R22–R24 4/4；R25/R26 in_progress；**B10 27/40；非 B9；B9 clean 36/40；IR-83 OPEN；D363/D365 单次推送**"
+    ],
+    "r68": [
+      "**B10-R28（R68；GAP-03 A61 修复；FP 收窄；非新 IR/P0 族）**：`&&`/`||` 操作数 Never（`!`）→ bool 强制转换（Rust 允；R67 前 E-TYPE-MISMATCH）——① `l-hir/src/check.rs` And/Or 允许 Never 操作数（仍走 lower_short_circuit 短路）；② `l-codegen-llvm/src/emit.rs` `Rvalue::Use(p)` 对 `llvm_ty==\"void\"`（Never 局部）不发 `load void`（初版只改 HIR 曾发 `load void` → clang 失败），返回占位值+void；Assign void 跳过 store（R25/R27）",
+      "验证：X1 `c=true; c||diverge()`→**1**；X2 `c=false; c&&diverge()`→**2**（4 O 级；短路保留）；X3/X4（会发散）4 O 级 emit-ir 成功、无 `load void`/`store void`、含 `unreachable`；`miscompile_probes` 20→**21/21**；borrow 179/0；l-mir/l-hir/l-codegen-llvm、closure/drop/field/init/real_bench/enum_drop/checks 无失败；R-12 11/11（sha `88C170AAB2199DFB`）；示例 19 正确；clippy 0；总测试 1924→1925；evidence OK（129/1929/6/1923/1925）",
+      "矩阵 **122 行**：A61=FIXED B10-R28；FIXED 19→20；CLOSED 91；FP 2；GAP-03 2；FN-DIFF 3",
+      "CI：R1–R19、R21 4/4；R22–R27 全部 4/4 success；R28 待；**B10 28/40；非 B9；B9 clean 36/40；IR-83 OPEN；用户暂停令：R28 后暂停，不开始 R29+**"
     ]
   },
   "rows": [
@@ -1451,6 +1457,15 @@
       "rust": "Rust 允（`!` coerce）",
       "status": "FIXED B10-R27（R67；GAP-03 A60 修复；FP 收窄；非新 IR/P0 族）",
       "evidence": "B10-R27 test `b10_r27_never_coercion_a60`（T1=5/T2=7/T3=5 ×4 O 级；6 emit-ir 形状×4 O 级）；probes b10r27 T1–T3/U1–U3 + b10r26 N3/N4/N7"
+    },
+    {
+      "id": "A61",
+      "category": "Never/`!` 逻辑运算强制转换",
+      "pattern": "**R68/B10-R28（GAP-03 A61 修复；FP 收窄；非新 IR/P0 族）**：`&&`/`||` 操作数 Never（`!`）→ bool——`c || diverge()`、`c && diverge()`；R67 前 `E-TYPE-MISMATCH`（逻辑运算两侧需要 `!`，却得到 `bool`）；R68 允且**短路保留**（`c=true; c || diverge()`→1 不求值 RHS；`c=false; c && diverge()`→2）",
+      "man_r32": "R67 前拒（E-TYPE-MISMATCH）→ **R68 允（短路保留）**",
+      "rust": "Rust 允（`!` coerce；`||`/`&&` 短路）",
+      "status": "FIXED B10-R28（R68；GAP-03 A61 修复；FP 收窄；非新 IR/P0 族）",
+      "evidence": "B10-R28 test `b10_r28_never_logical_a61`（X1→1/X2→2 ×4 O 级；X3/X4 emit-ir ×4 O 级无 load/store void）；probes b10r28 X1–X4"
     }
   ]
 }
