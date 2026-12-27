@@ -1,6 +1,6 @@
 {
   "stage": "**工作中（D337；goal active/armed；B9 R1–R40；P36a=R31–R32；P36b=R33–R36；P36c=R37–R40）**；**B9 37/40（R21–R30 clean；R31 clean（D322；verify `50571964`）；R32 收口（CI 阻塞未 clean）；R33 矩阵；R34 A26；R35 A29；R36 波末门 758s PASS/CI 阻塞/FN-2 登记（不 clean）；R37 收口 `1fa3347d`（FN-2 修复；`check_closure_consumption`）；borrow 166；P36b 不 clean（CI+verify 补全）；P36c=R37–R40（R38–R39 矩阵/verify；R40 final）；最后 3 轮；CI 仍受 D321 账单阻塞）**；**IR-83 [P0] OPEN（v56：83/OPEN 8；P0 4：IR-01/02/03/83；P2 4；closed 67；P0 45/41）**；**FN=2 族 R37 全部修复（待 verify；FN-OPEN 0）**；**Gate-L NOT_PASSED；Gate-E 被 L 阻塞；Gate-S 被 E 阻塞；1.0 未完成**；**CI 仍受 D321 账单阻塞**；无发布/P0 不 waiver/L2。",
-  "updated_at": "2026-12-27T16:45:00+08:00",
+  "updated_at": "2026-12-27T17:00:00+08:00",
   "tests": 1898,
   "commit": "1fa3347d",
   "release_status": "NO_RELEASED_VERSION；Gate-L NOT_PASSED；1.0 未完成；发布仅用户决定",
@@ -50,7 +50,7 @@
       "open": 4
     },
     "ir83": "OPEN [P0]：&mut 聚合+闭包 env 别名族；R21–R37 收口；D325 族 A26/A29；FN-2 R37 修复（A34/A35/A39）；FP 冻结→R41+；C23/C23b/A32 保守差异接受；A40 if/else FP；不新开 IR、不关闭",
-    "note": "v56（D339）：83 findings；P0 4；closed 67；P0 45/41；IR-83 OPEN；FN=2 族（FN-1 修 R34；FN-2 修 R37，待 verify）；A40 保守 FP；R35/R36 verify 完成；P36b 不 clean；B9 37/40 收口、31/40 clean；R38–R39/R40；CI 账单；不预判 v57"
+    "note": "v56（D340）：83 findings；P0 4；closed 67；P0 45/41；IR-83 OPEN；FN=2 族均已修（FN-1 R34；FN-2 R37；R37 起 FN=0 待 verify）；A40 族保守 FP 冻结；R38 WIP；R37 未 clean；P36b 不 clean；CI 账单；不预判 v57"
   },
   "c4": {
     "status": "frozen / DEFERRED / not acceptable / not rebuilt",
@@ -71,7 +71,7 @@
     "status": "frozen"
   },
   "tasks": {
-    "mainline": "B9 37/40 收口；R37 FN-2 已修（待 verify）；R38–R39 矩阵/verify；R40 final；P36b 不 clean；P36a 阻塞；CI 账单；不伪造",
+    "mainline": "B9 37/40 收口；R37 FN-2 已修；R38 WIP；R38–R39 矩阵/verify；R40 final；P36b 不 clean；P36a 阻塞；CI 账单；不伪造",
     "p35_independent": "task-106 COMPLETE: P35 final e5dcab73 accepted; P36 task-110 active (R31–R40; R31 WIP)",
     "p35_verify": "task-107: verify R21–R30 10/10 complete; P36 task-111 active (R31–R40; R31 WIP)",
     "docs_task105": "completed（4338af84；R20/P34 批次；D288）",
@@ -83,8 +83,8 @@
       "task-105"
     ],
     "docs_task109": "completed/accepted (f17cad11; 3 files docs-only; R27–R30/P35 final/verify; no R31+; D319)",
-    "p36_independent": "task-110; R37 FN-2 修复独立复核；R38–R39 矩阵；R40 final；P36b 不 clean；不自行关 IR",
-    "p36_verify": "task-111; R37 FN-2 修复核（4 线性化缺口+rt_dc_*）；R38–R39；R40 final；R35/R36 verify 已完成；CI 账单；不代签",
+    "p36_independent": "task-110; 矩阵 2E 907f0b9e；R37 FN-2 修复独立确认；A40 族 FP 冻结；R38 WIP；R38–R39 矩阵；R40 final；不自行关 IR",
+    "p36_verify": "task-111; R37 FN-2 修复核（verify-b9-r37-fn2 进行中）；R38–R39；R40 final；CI 账单；不代签",
     "p36_docs": "task-112; 等 B9 40/40+P36 终稿；当前 CI 账单阻塞；不写 R41+",
     "docs_task112": "pending/in_progress: P36 R31–R40/P36 终稿; wait verify/clean; 减小批次; no R41+"
   },
@@ -149,7 +149,7 @@
       "matrix": "R37 103 rows; FN=2 families fixed R34/R37 pending verify"
     },
     "fn2": "D332/D333 FN-2 → R37 修；N1/N2/N6/N8/N9/N12/N14/L1–L4 拒；只读/共享/单次 move 允；A40 if/else FP；FN=2 族 R37 全部修复；FN-OPEN 0",
-    "r38": "pending; R38–R39 matrix/verify; R40 final"
+    "r38": "WIP (check.rs + borrow_soundness modified 16:29); R38–R39 matrix/verify; R40 final"
   },
   "goal": {
     "id": "goal-84f6ab9d-6827-4038-bbb1-7589d818721e",
@@ -511,6 +511,12 @@
     "observation_fp": "let f=|| take_wn(sa.w.inner); sa.w=W2(...); f() Man reject/Rust allow -> conservative FP; accepted/frozen; H7/H8 FN-DIFF accepted",
     "r37": "WIP check.rs; verify R37 probes started"
   },
-  "d338": "Locator bar final: current-fn demo confirmed; only fn declaration line background; independent window: left-click block does not close (still scroll+highlight); Esc closes; remember last position/size; click editor/elsewhere no; blur no; defaults (light throttle, delete closes, rename updates, scroll preserve) accepted; design only",
-  "d339": "R37 closed 37/40 (1fa3347d): FN-2 closure consumption/linearization fixed; 4 linearization gaps rejected; A40 conservative FP; borrow 166/tests 1898; R37 not clean; R38–R39 matrix/verify; R40 final; P36b not clean; P36a blocked; CI billing; IR-83 OPEN; v56"
+  "d339": "R37 closed 37/40 (1fa3347d): FN-2 closure consumption/linearization fixed; 4 linearization gaps rejected; A40 conservative FP; borrow 166/tests 1898; R37 not clean; R38–R39 matrix/verify; R40 final; P36b not clean; P36a blocked; CI billing; IR-83 OPEN; v56",
+  "matrix2e": {
+    "commit": "907f0b9e",
+    "r37": "FN-2 fix independently confirmed: R35=0->R37=1; rt_dc_* check/run reject; single/readonly normal; zero regression; FN=2 families fixed R34/R37; FN=0 from R37 pending verify",
+    "a40": "if/else branch calls, early-return guard, if return f, branch returns, branch once alias Man reject/Rust allow -> conservative FP; Lead D340 freeze/document; optional path-sensitive R38/R39 not required",
+    "fn": "FN=2 fixed; no new P0/IR; FN-DIFF accepted; IR-83 OPEN"
+  },
+  "d340": "Matrix 2E 907f0b9e: R37 FN-2 fix independently confirmed; FN=2 families fixed R34/R37; FN=0 from R37 pending verify; A40 family conservative FP frozen (optional path-sensitive R38/R39); R38 WIP; R37 not clean; P36b not clean; P36a blocked; CI billing; IR-83 OPEN; v56"
 }

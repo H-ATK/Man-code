@@ -3,6 +3,7 @@
 > 当前值只认 `status/manifest.json` + 本文件；历史在 19/台账/`docs/l9.5`/git。瘦身前副本：`C:\Users\20823\Desktop\Man大文件\token-slim-2026-12-27\`。
 
 ## 当前状态
+- **D340（矩阵 2E `907f0b9e`）**：**R37 FN-2 修复独立确认**（旧例 R35=0→R37=1；`rt_dc_*` check/run 拒）；零回归；**FN=2 族均已修（R34/R37）；R37 起 FN=0 待 verify**；**A40 族**（if/else 分支调用/提前返回守卫）Man 拒/Rust 允→保守 FP，Lead 冻结文档化不修（R38/R39 可选路径敏感，不阻塞）；**R38 WIP**；R38–R39 矩阵/verify；R40 final；R37 未 clean；P36b 不 clean；P36a 阻塞；CI 账单；IR-83 OPEN。
 - **D339（R37 收口 37/40）**：`1fa3347d` FN-2 修复（FnOnce 闭包消费/线性化；4 线性化缺口全拒；A40 保守 FP）；borrow 166/1898；**R37 未 clean**（CI 账单；波内；verify 待）；R38–R39 矩阵/verify；R40 final；P36b 不 clean；P36a 阻塞；IR-83 OPEN。
 - **D338 函数定位条定稿**：当前 fn 演示确认；只高亮 fn 声明行；**独立窗口左键色块不关闭**（仍滚动+高亮）；**Esc 关闭**；**记住位置/大小**；点击编辑器/别处不关；失焦不关；默认轻节流/删除关闭/改名更新/滚动保持可行；未实现。
 - **✅ R37 收口（P36c 首轮；未 clean）**：**D332/D333 FN-2 修复**——`crates/l-borrow/src/check.rs` `check_closure_consumption`（可消费闭包=closure 聚合体 `closure_capture_moves` 非空；`_g=copy _f` 别名传递；使用 >1 次或循环块 → 拒 E-BORROW-CONFLICT；只读/共享闭包不受限）；N1/N2/N6/N8/N9/N12/N14/`L1–L4`（D337 4 线性化缺口）拒；N3/N4/N5/N7/N10/N13/N15/N16/L5/L6/L8 允；N11 两闭包同字段拒；**L7 `if c { f() } else { f() }` 拒 = 保守 FP（Rust 允；非 FN；A40）**；回归 `fn_once_closure_consumed_r37`（7 允+8 拒）；borrow 165→**166**；总测试 **1898**；R-12 11/11（sha `299261EB…`）；矩阵 103 行（FN-OPEN 0；FIXED 5）；探针 `p36-rust-diff-probes/r37/`；**R37 未 clean（CI 账单阻塞 D321；波内）**；**P36b 不 clean**；IR-83 OPEN。

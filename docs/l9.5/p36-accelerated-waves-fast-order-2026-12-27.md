@@ -92,3 +92,6 @@
 ## 13. D339 R37 收口（FN-2 修复）/ D338 函数定位条定稿
 - R37 `1fa3347d`：FN-2 闭包消费/线性化；4 线性化缺口全拒；A40 保守 FP；borrow 166/1898；R37 未 clean（CI 账单；波内；verify 待）；B9 37/40；R38–R39 矩阵/verify；R40 final；P36b 不 clean；P36a 阻塞。
 - D338：当前 fn 演示确认；只高亮 fn 声明行；独立系统窗口左键不关闭、Esc 可关、记住位置/大小；失焦不关；默认轻节流/删除关闭/改名更新/滚动保持可行。
+
+## 14. D340 矩阵 2E（R37 FN-2 修复独立确认；A40 族 FP 冻结；R38 WIP）
+- 矩阵 2E `907f0b9e`：R37 FN-2 修复独立确认（旧例 R35=0→R37=1；rt_dc_* check/run 拒）；FN=2 族均已修（R34/R37）；R37 起 FN=0 待 verify；A40 族（if/else 分支调用/提前返回守卫）Man 拒/Rust 允→保守 FP，Lead 冻结文档化不修（R38/R39 可选路径敏感，不阻塞）；R38 WIP；R38–R39 矩阵/verify；R40 final；P36b 不 clean；P36a 阻塞；CI 账单。
