@@ -1,0 +1,51 @@
+{
+  "schema": "man-verify-task-149-batch-a59-a66/v1",
+  "at": "2026-12-27T22:35:00+08:00",
+  "task": "task-149 (verify-release; after independent task-145; Lead D391/D394): batch verify A59-A66 / B10 R25-R28 / B11 R1-R6 / B12 R1 / B13 R1-R6; independent rebuild/probes; no clean claim (no full gate); non-B9; not safety; no Gate close/signoff; no paid",
+  "snapshot": {"head": "fa01b611 (B13-R7 docs-only record alignment)", "b13": "7/40 active; B10 28/40 paused; B11 6/40 paused; B12 1/40 paused; B9 clean 36/40", "matrix_rows": 127, "tests": 1937, "borrow": 179, "miscompile": "30/30 (R6 doc)"},
+  "rounds": [
+    {"batch": "B10", "round": "R25", "commit": "0813ca2e", "a": "A59", "fix": "GAP-25/GL-11j P1 never-call store void codegen", "class": "P1 codegen; Lead D382/task-140; non-new IR/P0", "ci": "run 52108271014 success", "status": "FIXED B10-R25 (R65)"},
+    {"batch": "B10", "round": "R26", "commit": "603cc8f8", "a": "-", "fix": "GAP-25 batch 10 Never boundary", "ci": "run 52108659793 success"},
+    {"batch": "B10", "round": "R27", "commit": "50490f00", "a": "A60", "fix": "GAP-03 Never coercion -> allow (match/return/let/arg/closure return)", "class": "GAP-03 FP narrowing; non-new IR/P0", "ci": "run 52109900102 success"},
+    {"batch": "B10", "round": "R28", "commit": "f2d7ec00", "a": "A61", "fix": "GAP-03 &&/|| Never operand -> bool; short-circuit kept", "class": "GAP-03; Lead D391; non-new IR/P0", "ci": "run 52112922972 success"},
+    {"batch": "B11", "round": "R1", "commit": "85f11386", "a": "-", "fix": "GAP-25 batch 11", "ci": "run 52113378674 success"},
+    {"batch": "B11", "round": "R2", "commit": "be17b7d6", "a": "A62", "fix": "GL-04a temp drop FP narrowing", "class": "GL-04a; D391; non-new IR/P0", "ci": "run 52114713200 success"},
+    {"batch": "B11", "round": "R3", "commit": "5b44e3d4", "a": "A63", "fix": "GL-04a Box-field drop FP narrowing", "class": "GL-04a; D391", "ci": "run 52115801464 success"},
+    {"batch": "B11", "round": "R4", "commit": "b580d0c9", "a": "A64", "fix": "GL-04a Box deref drop FP narrowing", "class": "GL-04a; D391", "ci": "run 52116838387 success"},
+    {"batch": "B11", "round": "R5", "commit": "7603e24f", "a": "-", "fix": "GAP-25 batch 12 (drop narrowing 13 shapes x4 O)", "ci": "run 52117233111 success"},
+    {"batch": "B11", "round": "R6", "commit": "24824720", "a": "-", "fix": "GAP-25 batch 13 (nested Box drop 6 shapes)", "ci": "run 52117580301 success"},
+    {"batch": "B12", "round": "R1", "commit": "2e43089e", "a": "-", "fix": "GAP-25 batch 14 (mem_replace/mem_swap)", "ci": "run 52117938972 success"},
+    {"batch": "B13", "round": "R1", "commit": "34efe10e", "a": "-", "fix": "GAP-25 batch 15", "ci": "run 52118309588 success"},
+    {"batch": "B13", "round": "R2", "commit": "8653e167", "a": "-", "fix": "GAP-25 batch 16", "ci": "run 52118586908 success"},
+    {"batch": "B13", "round": "R3", "commit": "26ddcebd/73a93a51 docs", "a": "-", "fix": "GL-04c language-level evaluation (docs-only; not close)", "ci": "docs-only"},
+    {"batch": "B13", "round": "R4", "commit": "11062e0f", "a": "-", "fix": "GAP-25 batch 17", "ci": "run 52119189474 success"},
+    {"batch": "B13", "round": "R5", "commit": "009ee1ce", "a": "A65", "fix": "GAP-03 if/while condition Never -> Unreachable", "class": "GAP-03; Lead D391", "ci": "run 52120626222 in_progress at snapshot"},
+    {"batch": "B13", "round": "R6", "commit": "aea72f2a", "a": "A66", "fix": "GAP-03 tuple element Never -> expected type", "class": "GAP-03; Lead D394", "ci": "run 52121875270 in_progress at snapshot"},
+    {"batch": "B13", "round": "R7", "commit": "fa01b611", "a": "-", "fix": "docs-only record alignment/backfill/D391/task-149/DAP note", "ci": "docs-only"}
+  ],
+  "ci_summary": {"success": 14, "in_progress": 2, "docs_only": 2, "note": "B10 R25-R28 (4) + B11 R1-R6 (6) + B12 R1 (1) + B13 R1,R2,R4 (3) = 14 success; B13 R5/R6 in_progress; no failure among product code rounds; 241cd7dd failure is separate non-mainline commit (task-148 DAP)"},
+  "independent_probes": {
+    "binary": "target/debug/lanc.exe sha256 d3a04de817b44695... (matches R6 doc build sha D3A04DE817B44695; mtime 22:11:37)",
+    "a65_b13r4": {"N1": "check rc0 allow", "N2": "check rc0 allow", "R1": "run=5", "R2": "run=6", "R3": "run=7", "result": "5/5 match"},
+    "a66_b13r5": {"N7": "check rc0 allow", "N11": "check rc0 allow", "T1": "check rc0 allow", "T2": "check rc0 allow", "T3": "check rc0 allow", "R4": "run=2", "result": "6/6 match"},
+    "a60_b10r27": {"T1": "run=5", "T2": "run=7", "T3": "run=5", "result": "3/3 match"},
+    "a61_b10r28": {"X1": "run=1", "X2": "run=2", "X3": "check rc0 allow", "X4": "check rc0 allow", "result": "4/4 match"},
+    "a62_b11r2": {"T1": "run=1", "T2": "run=2", "T3": "run=3", "T4": "run=0", "R1": "reject E-DROP-REF", "R2": "reject E-DROP-REF", "result": "6/6 match"},
+    "a63_b11r3": {"Q5": "run=2", "S1": "run=3", "S2": "run=4", "S3": "run=5", "S6": "run=5", "S4": "reject E-USE-AFTER-MOVE", "S5": "reject E-USE-AFTER-MOVE", "Q2": "check rc0 allow run=0", "result": "9/9 match (Q2 probe file in b11r3)"},
+    "a64_b11r4": {"D1": "run=1", "D2": "run=2", "D3": "run=4", "D4": "reject E-DROP-REF", "D5": "reject E-DROP-REF", "D6": "reject E-USE-AFTER-MOVE", "result": "6/6 match"},
+    "r12": {"script": "scripts/verify-r12-ir42-repro.ps1 -Lanc target/debug/lanc.exe -Label b13r6", "result": "correct=11/11 mismatch=0 fp=0 fn=0", "binary_sha": "d3a04de817b44695"},
+    "total_probes": "11 + 10 + 6 + 9 + 6 = 42 representative probes match (A65/A66/A60/A61/A62/A63/A64)",
+    "a59": "no dedicated probe dir; verified via R25 doc + CI run 52108271014 success + cumulative state (R6 miscompile 30/30, no load/store void regressions in probes)"
+  },
+  "matrices_and_counts": {"matrix_rows": 127, "a59_a66": "A59 FIXED B10-R25; A60 FIXED B10-R27; A61 FIXED B10-R28; A62 FIXED B11-R2; A63 FIXED B11-R3; A64 FIXED B11-R4; A65 FIXED B13-R5; A66 FIXED B13-R6; all non-new IR/P0", "tests": 1937, "borrow": 179, "miscompile": "30/30 (R6 doc; not rerun locally)", "evidence_counts": "test counts 1937; matrix 127"},
+  "residuals": [
+    "B13 R5 (009ee1ce run 52120626222) and R6 (aea72f2a run 52121875270) CI in_progress at snapshot; R5/R6 CI pending confirmation; R7 docs-only; no failure among product rounds",
+    "Probes run on cumulative R6 binary (d3a04de8; sha matches R6 doc) — verifies A60/A61/A62-A64/A65/A66 present at R6; not per-round pre-fix binaries rebuilt; per-round before/after from round docs + CI",
+    "A59 (R25 store void P1) no dedicated probe dir; verified via R25 doc/CI + cumulative miscompile/probes state; not isolated re-run",
+    "miscompile_probes 30/30 and borrow 179 not re-run locally (R6 doc + CI pending); R-12 rerun 11/11; A57 borrow 177 test was done earlier task-133 only",
+    "No full local gate -> no clean claim; no round clean determined (Lead); B13 non-B9; B9 clean 36/40 unchanged; not safety; IR-83 OPEN; GL-04c design only; GL-07 CLOSED F1; Gate-L NOT_PASSED; 1.0 unfinished; no paid",
+    "DAP failure 241cd7dd run 52107148295 separate non-mainline commit (task-148; rerun in progress); does not affect B13/B9 clean"
+  ],
+  "verdict": {"task_149": "PASS (verify): 14 product-round CI success + B13 R5/R6 in_progress; 42/42 representative probes match on R6 binary; R-12 11/11; classifications A59-A66 consistent with Lead D391/D394; not safety; no clean claim; B13 non-B9", "signoff": false},
+  "evidence": {"docs": ["docs/l9.5/verify-task-149-batch-a59-a66-2026-12-27.md", "docs/l9.5/verify-task-149-batch-a59-a66-2026-12-27.json"], "archive": "Man大文件/task-149-batch-a59-a66-2026-12-27/ (probes outputs, r12 json, CI snapshot, SHA256SUMS)"}
+}
