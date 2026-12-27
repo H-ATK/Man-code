@@ -40,7 +40,7 @@
   5. **并行**：门/CI 期间 docs/verify/independent 做只读/探针/文档；test-only/docs-only 复用已有构建；不重复重建。
 - **节奏**：D 记录每 2–3 轮或批次一条（≤10 行）；AGENTS/HANDOFF 每 5 轮/里程碑更新；manifest 仅当前字段（≤30KB）；Lead 事件驱动、约 15 分钟/消息看一次；Agent ≤12 行；docs 每 5–10 轮、减小批次。
 - **P36 加速波次（D320，用户批准）**：**P36a=R31–R32；P36b=R33–R36；P36c/final=R37–R40**；每波一次全量门+CI+独立复核/verify+回填；**先交 Rust 差分矩阵**；FN/P0/未验证必修；低价值保守 FP 冻结文档化（不写成已验证）→R41+；IR-83 OPEN；不重写；**全项目顺序：B9→Gate-L 其他关键块→Gate-L→Gate-E→Gate-S**；下游不提前；详见 `docs/l9.5/p36-accelerated-waves-fast-order-2026-12-27.md`。
-- **CI 账单阻塞（D321，待用户决定）**：GitHub Actions 自 `f17cad11` 起 job 未启动（账单/额度）；R31 CI 已绿（pre-billing）；R32 未 clean；P36a 阻塞；R33 未起；independent 出 Rust 差分矩阵。选项：修账单（推荐，保持私有）/临时公开 Man-code/替代 CI；不跳 CI/不 waiver。
+- **CI 账单阻塞（D321；D324 用户“继续”）**：GitHub Actions 自 `f17cad11` 起 job 未启动（账单/额度）；最后成功 R31；R32 未 clean；P36a 阻塞；**按 P36b R33–R36 离线推进**（R34 WIP；门/CI/verify 待 CI 恢复）；选项（待用户）：修账单（推荐保持私有）/临时公开 Man-code（需明确授权）/替代 CI；不跳 CI/不 waiver/不伪造。
 - **当前门况**：Gate-L **NOT_PASSED**（GL-11 未完成；GL-04a 部分/GL-04b–f 未做；GL-08 仅 G8-0/G8-3；GL-09/GL-10 未过；GL-05/06/07、GL-01、COMMON-01 未完成；spec_gaps 31/3）；Gate-E `BLOCKED_BY_GATE_L`；Gate-S `BLOCKED_BY_GATE_E`（GS-M1..M4 未开始）。B9 33/40 收口、31/40 clean（R31 clean D322；**R32 未 clean：CI 账单阻塞 D321；P36a 待用户决策**；R33 无代码/未 clean；P36b=R33–R36 进行中；R34 WIP；矩阵 2A `6f867300`）；P36 加速波次（D320：P36a R31–R32；P36b R33–R36；P36c R37–R40）；IR-83 OPEN；P35 终稿 e5dcab73 验收；全项目顺序 B9→Gate-L 其他→Gate-E→Gate-S。
 
 ## 4. 四条要求与红线（D73–D75/D90）
