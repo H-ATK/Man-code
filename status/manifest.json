@@ -1,6 +1,6 @@
 {
   "stage": "**工作中（D316；goal active/armed；B9 R1–R40；P36=B9 R31–R40）**；**B9 31/40（R1–R31 收口；R21–R30 clean（D301/D307/D313/D316；P35 verify 10/10；verify R30 `ba776101`；P35 终稿待/独立 `e5dcab73`）；R31 收口 `TBD`/回填 `TBD`；门 `TBD`；borrow 161；P36=B9 R31–R40（R31 本轮；R32–R40 待；tasks 110–112）；R31 未 clean（P36 复核 R31/verify R31 待））**；**IR-83 [P0] OPEN（v56：83/OPEN 8；P0 4：IR-01/02/03/83；P2 4；closed 67；P0 45/41）**；**Gate-L NOT_PASSED；Gate-E 被 L 阻塞；Gate-S 被 E 阻塞；1.0 未完成**；**GitHub H-ATK：11 非 fork 私有（含 Man-code；D302/D303）+ 2 公开（dsh-usage、fork awesome-dsh-plugin）；Gitee：`man-lang` 私有、`dsh-usage` 公开（6 releases/11 assets）；PAT 已撤销**；**状态文件已瘦身（D293）；新节奏见 process**；无发布/P0 不 waiver/L2。",
-  "updated_at": "2026-12-27T14:50:00+08:00",
+  "updated_at": "2026-12-27T15:00:00+08:00",
   "tests": 1893,
   "commit": "TBD",
   "release_status": "NO_RELEASED_VERSION；Gate-L NOT_PASSED；1.0 未完成；发布仅用户决定",
@@ -50,7 +50,7 @@
       "open": 4
     },
     "ir83": "OPEN [P0]：含 &mut 嵌套聚合复制/移动别名族；R21–R31 保守收口；R29 修 vec_get 值聚合只读链；R30 修只读链 Index 读；R31 修闭包 env 精确捕获（不相交字段读）；仍 FP/GAP：闭包间接 env/return-ref 生命周期/Vec-of-agg→R32+；不新开 IR、不关闭",
-    "note": "v56（D292…D316）：83 findings；CLOSED 66/CWL 1/FIXED 4/PARTIAL 4/OPEN 8；P0 4；closed 67；P0 45/41；B9 31/40（R21–R30 clean；R31 收口；P35 完成/clean 10/10；P36=R31–R40）；不预判 v57"
+    "note": "v56（D318）：83 findings；CLOSED 66/CWL 1/FIXED 4/PARTIAL 4/OPEN 8；P0 4；closed 67；P0 45/41；B9 30/40 clean + R31 未 clean；P35 终稿 e5dcab73；不预判 v57"
   },
   "c4": {
     "status": "frozen / DEFERRED / not acceptable / not rebuilt",
@@ -71,7 +71,7 @@
     "status": "frozen"
   },
   "tasks": {
-    "mainline": "B9 R1–R40；R21–R30 clean（D301/D307/D313/D316；P35 verify 10/10；P35 终稿待/独立 e5dcab73）；R31 收口（闭包 env 精确捕获；borrow 161；测试 1893；门/CI 回填待；未 clean）；P36=B9 R31–R40（tasks 110–112）；R32 WIP",
+    "mainline": "B9 R1–R40；R31 修复 4bd0e45c（闭包 env 精确捕获；门已完；CI/回填待；未 clean）；R32 未起；P36a 待 R31–R32",
     "p35_independent": "task-106 COMPLETE: P35 final e5dcab73 accepted; P36 task-110 active (R31–R40; R31 WIP)",
     "p35_verify": "task-107: verify R21–R30 10/10 complete; P36 task-111 active (R31–R40; R31 WIP)",
     "docs_task105": "completed（4338af84；R20/P34 批次；D288）",
@@ -83,9 +83,9 @@
       "task-105"
     ],
     "docs_task109": "READY: R27–R30 clean + P35 final e5dcab73 + verify R27–R30 + P35 verify 10/10; docs to write R27–R30/P35 final; 3 files/smaller; no R31+",
-    "p36_independent": "task-110; R31–R40 每 2 轮批次；R31 WIP；R40 P36 终稿",
-    "p36_verify": "task-111; R31–R40；私仓 CI 凭据；R31 WIP",
-    "p36_docs": "task-112; R31–R40/P36 终稿；等 verify/clean；减小批次"
+    "p36_independent": "task-110; R31 预报告；R31–R32 批次；R32 未起；同族 IR-83 直记；不自行关 IR",
+    "p36_verify": "task-111; R31 WIP；R31 回填后核；R31–R32 批次",
+    "p36_docs": "task-112; R31–R40/P36 终稿；等 verify/clean；减小批次；task-109 先收"
   },
   "b7": {
     "rounds_done": 29,
@@ -101,8 +101,8 @@
     "rounds_done": 31,
     "rounds_committed": 31,
     "rounds_total": 40,
-    "current_round": 32,
-    "state": "B9 31/40（R1–R31 收口；R21–R30 clean（D301/D307/D313/D316；P35 verify 10/10；verify R30 ba776101；P35 终稿待/独立 e5dcab73）；R31 收口 TBD（闭包 env 精确捕获；borrow 161；测试 1893；门/CI 回填待）；P36=B9 R31–R40（R31 本轮；R32–R40 待；tasks 110–112）；R32 WIP；IR-83 OPEN v56；R31 未 clean",
+    "current_round": 31,
+    "state": "B9 30/40（R1–R30 clean；P35 终稿 e5dcab73）；R31 修复 4bd0e45c（闭包 env 精确捕获；门已完；CI/回填待；未 clean）；R32 未起；P36a 待 R31–R32；verify R31 待；IR-83 OPEN v56；docs task-109 WIP",
     "p33": "10/10 archived",
     "p34": "10/10 closed；终稿 c2c632e2；verify R11–R20 10/10（354 checks）",
     "r24": "clean；7948b14d/回填 425bf856；门 871.4s/1886；CI 52039860571 4/4；borrow 154；P35d 7e682e8f；verify 3135f624 58/58；C+CFG 收口；verify 报告：容器 API FN/字段路径 FP/return→R25+",
@@ -207,18 +207,12 @@
       "p35": "B9 R21–R30 complete; verify 10/10; P35 final 10/10 pending independent"
     },
     "r31_40": "pending (P36 next batch; not created); R31 not started",
-    "r31": "WIP: b9-r31-closure-disjoint-capture report; check.rs/borrow_soundness modified; P36; not closed",
-    "p36": {
-      "range": "R31–R40",
-      "tasks": "110 independent / 111 verify / 112 docs",
-      "state": "R31 WIP→收口; R32–R40 pending",
-      "clean": [],
-      "pending": [
-        "R31 clean (P36 复核 R31/verify R31)"
-      ],
-      "reviews": "P36 reviews pending",
-      "verify": "R31 pending"
-    }
+    "r31": {
+      "commit": "4bd0e45c",
+      "status": "fix committed; gate done (9=4+5); CI/backfill pending; not clean; R32 not started; P36a at R31-R32",
+      "p36_pre": "closure env precise capture; P35h/P35j FP fixed; no new FN; new FP: captured-then-move disjoint fields/nested closures/FnMut -> R32+; b9r31-probe 11 (4 changes); old closure FP 5->0"
+    },
+    "p36": "R31–R40; tasks 110/111/112; R31 fix 4bd0e45c; R31 gate done/CI/backfill pending; R32 not started"
   },
   "goal": {
     "id": "goal-84f6ab9d-6827-4038-bbb1-7589d818721e",
@@ -426,5 +420,6 @@
   "d314": "P35j/R30 pre-report: 2a3996de P35i FP fixed, no new FN; gate done; CI green 0d5d9356/89376923 4/4; 2a3996de attempt2 windows in progress; R30 backfill pending/not clean; R31–R40 P36 pending; IR-83 OPEN; v56",
   "d315": "B9-R30 收口 30/40（2a3996de/回填 2b6f35ea；门 967.2s/1892；CI 52064220697 4/4；borrow 160；P35j 2A f4b4f19a）；R30 未 clean（verify R30 待）；P35 完成、终稿待；R31–R40 属 P36 未起；IR-83 OPEN；v56",
   "d316": "verify R30 ba776101；R30 clean 由 Lead 记；B9 30/40 clean；P35=R21–R30 verify 10/10；P35 final pending；R31 WIP（P36; tasks 110–112）；IR-83 OPEN；v56",
-  "d317": "P35 final e5dcab73 accepted: B9 R21–R30 10/10; IR-83 OPEN; B9 30/40; R31 WIP (P36 tasks 110–112); docs task-109 unlocked; v56; no v57"
+  "d317": "P35 final e5dcab73 accepted: B9 R21–R30 10/10; IR-83 OPEN; B9 30/40; R31 WIP (P36 tasks 110–112); docs task-109 unlocked; v56; no v57",
+  "d318": "P36/R31 pre-report: 4bd0e45c closure env precise capture; P35h/P35j FP fixed; no new FN; new FP captured-then-move disjoint/nested closure/FnMut -> R32+; gate done; CI/backfill pending; R31 not clean; R32 not started; v56"
 }

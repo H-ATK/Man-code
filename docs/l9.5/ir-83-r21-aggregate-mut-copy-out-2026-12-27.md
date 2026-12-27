@@ -171,3 +171,10 @@
 - **verify R30**：`ba776101`——R30 `2a3996de`/回填 `2b6f35ea`/hash fix `aca2be32`；门 967.2s/1892 PASS；CI attempt2 `52064220697` 4/4；23 探针×R29/R30=46/46；Rust 23=5 拒+18 允；P35i FP 收口（Index 读/格式化/+1）；合法 11；保持拒 5（E0507）；回归 R29 1 diff 预期（FP 修复）/其余 0 diff；borrow 160/160；R-12 11/11；real_bench 20.22s；**无新 P0/新 IR/新残留 FN**；写探针 `E-NOT-A-PLACE` 结构规则（非 FN/普通 FP；→R31+ ack）。
 - **R30 clean（Lead D316）**：门/CI/回填/P35j `d82aa4ba`/2A `f4b4f19a`/P35j 2A `1c013655`/verify `ba776101` 齐；**B9 30/40 clean（R21–R30 clean）**；**P35=R21–R30 verify 10/10**；**P35 终稿（10/10）待 independent 出**；**R31–R40 属 P36（R31 WIP；P36 tasks 110–112 建）**。
 - **残 FP/ack→R31+/P36**：`vec_get` 可变 bump/写、闭包整根 env、`vec_extend(v1,v2)` 值传递、return-ref GAP、Vec-of-agg/HashMapGet/复杂重初始化、HashMap 字段来源未独立验证；IR-83 保持 OPEN、不新开/不关闭；v56 不变；不预判 v57。
+
+## P36/R31 预报告（D318）：闭包 env 精确捕获（P35h/P35j FP 收口）；无新 FN；新 FP 捕获后移出不相交字段/嵌套闭包/FnMut→R32+；R31 未 clean
+
+- **R31 修复** `4bd0e45c`（P36 首轮）：闭包 env 精确捕获（按闭包体字段路径；Rust 2021 不相交捕获）——`sa.arr[0]=sa.w` 后闭包读目标 `sa.arr[0]`/`sa.arr[1]`/format→允（R30 拒→R31 允）；`let h=sa.w.inner` 后闭包读 `sa.arr[0]`/`sa.w.r.a`→允；target+其他根、共享标量引用、目标作实参→允；源读/源+目标/捕获后移出被捕获 arr/`take_sa(sa)` 整根/`take_wn(sa.w.inner)`/elem 绑定/源写→保持拒（Rust E0382/E0505/E0506/E0507 一致）。
+- **回归/证据**：R30 gate 10/R29 10/R28 10/R27 11/R26 20/R25 20/R24 12/R23 13/R22 10/R21 13/R20 19/R19 12 0 diff；R31 gate 9=4 允+5 拒；b9r31-probe 11（4 变化）；旧探针仅闭包 FP 5 例 1→0；28 例与 Rust 一致；**无新残留 FN**。
+- **新保守 FP→R32+**：**捕获后移出不相交字段**——`let f=|| sa.arr[0].inner.r.a; let h=sa.w.inner; f()` R31 拒（Rust 允；报告「捕获后移出」过宽，仅被捕获字段移出才 E0505/E0506）；**嵌套闭包** `|| { let g=|| sa.arr[0]...; g() }` 拒（Rust 允）；**闭包内写目标/FnMut** 拒（Rust 允；既有 check_closure_mut_capture）；`&[W2;2]` 索引/闭包无返回类型为探针构造/现有语法限制（非 R31 回归）。
+- **状态**：R31 门已完（§6 回填/CI 待）；**R31 未 clean**；**R32 未起**；P36a 待 R31–R32 批次；verify R31 待；B9 30/40；docs task-109 WIP（未提交）；IR-83 OPEN v56、不新开/不关闭；不预判 v57。
