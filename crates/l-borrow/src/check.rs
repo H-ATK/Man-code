@@ -4190,7 +4190,7 @@ fn check_fn(f: &MirFn, fns: &[MirFn], types: &TypeTable, diags: &mut Vec<Diagnos
     // B7-R15：闭包捕获具名 `&mut` 局部后原局部仍可用/可再次捕获 → 与 env 别名（独立于 facts，放在早退之前）。
     check_closure_mut_capture(f, types, diags);
     // B9-R22（IR-83 残留）：含 `&mut` 聚合裸局部移出后源再用 → 拒（rustc E0382）。
-    check_aggregate_move_uses(f, types, diags);
+    check_aggregate_move_uses(f, fns, types, diags);
     // B2-R7：**没有任何借用事实 → 借用检查不可能报任何诊断**（全部 BORROW-CONFLICT 都需 facts/state）。
     // 跳过 may-def / NLL / 数据流（对无借用的大函数（H3 100k 行、readall 等）是纯开销；旧实现 O(n²)）。
     // B8-R1：**无 Ref 事实但含引用/函数指针/闭包局部或参数**（`fn g(a:&mut i64){ two(a,a) }` / `apply_mut` 的 `f(a,a)`）
@@ -6164,6 +6164,174 @@ fn agg_push_op(op: &Operand, out: &mut Vec<(u32, Vec<String>)>) {
 
 /// B9-R24：收集 Rvalue 中出现的字段路径（Ref/Use/Aggregate/Call/Binary/Unary/Cast/EnumPayload/EnumTag；
 /// 其他变体保守忽略→残余 FN 记 R25+）。
+/// B9-R31：闭包体实际使用的捕获字段路径。
+///
+/// 闭包 env 是 `aggregate (T0, T1, ...) { copy cap_src... }`；闭包体入口把 env 的各 `capK`
+/// 载入临时（`_1 = _0.*.capK`，可能再复制传递），随后按字段访问（`_1.arr[0]...`）。
+/// 返回 `(cap_idx, 字段前缀)` 列表；字段前缀 = 根后连续的 `Field` 名直到首个 Index/Deref；
+/// 整根使用（如 `return _1` / 传参）→ 空前缀（保守整根）。
+/// 闭包体未见某 cap 的读取 → 调用方按整根保守处理。
+fn closure_capture_paths(body: &MirFn) -> Vec<(usize, Vec<String>)> {
+    let env_param = body.params.first().map(|l| l.0);
+    let cap_field = |pr: &Projection| -> Option<usize> {
+        if let Projection::Field { name, .. } = pr {
+            name.strip_prefix("cap")
+                .and_then(|s| s.parse::<usize>().ok())
+        } else {
+            None
+        }
+    };
+    // cap 临时 → cap 下标（载入与复制传递）
+    let mut cap_local: HashMap<u32, usize> = HashMap::new();
+    for block in &body.blocks {
+        for stmt in &block.stmts {
+            let Statement::Assign {
+                place,
+                value: Rvalue::Use(src),
+            } = stmt
+            else {
+                continue;
+            };
+            if !place.projections.is_empty() {
+                continue;
+            }
+            let ti = place.local.0;
+            if Some(src.local.0) == env_param {
+                if let Some(k) = src.projections.last().and_then(cap_field) {
+                    if src.projections[..src.projections.len() - 1]
+                        .iter()
+                        .all(|pr| matches!(pr, Projection::Deref { .. }))
+                    {
+                        cap_local.insert(ti, k);
+                    }
+                }
+            } else if let Some(&k) = cap_local.get(&src.local.0) {
+                if src.projections.is_empty() {
+                    cap_local.insert(ti, k);
+                }
+            }
+        }
+    }
+    let mut out: Vec<(usize, Vec<String>)> = Vec::new();
+    let add_place = |p: &Place, out: &mut Vec<(usize, Vec<String>)>| {
+        if let Some(&k) = cap_local.get(&p.local.0) {
+            let mut path: Vec<String> = Vec::new();
+            for pr in &p.projections {
+                match pr {
+                    Projection::Field { name, .. } => path.push(name.clone()),
+                    _ => break,
+                }
+            }
+            out.push((k, path));
+        } else if Some(p.local.0) == env_param {
+            // 直接 `_0.*.capK.field...`
+            let mut it = p.projections.iter();
+            if matches!(it.next(), Some(Projection::Deref { .. })) {
+                if let Some(k) = it.next().and_then(cap_field) {
+                    let mut path: Vec<String> = Vec::new();
+                    for pr in it {
+                        match pr {
+                            Projection::Field { name, .. } => path.push(name.clone()),
+                            _ => break,
+                        }
+                    }
+                    out.push((k, path));
+                }
+            }
+        }
+    };
+    let add_op = |op: &Operand, out: &mut Vec<(usize, Vec<String>)>| {
+        if let Operand::Copy(p) | Operand::Move(p) = op {
+            add_place(p, out);
+        }
+    };
+    for block in &body.blocks {
+        for stmt in &block.stmts {
+            match stmt {
+                Statement::Assign { place, value } => {
+                    // cap 载入/传递/对 cap 子字段的写不是「读取捕获路径」
+                    if cap_local.contains_key(&place.local.0) {
+                        continue;
+                    }
+                    match value {
+                        Rvalue::Use(p) => add_place(p, &mut out),
+                        Rvalue::Ref { place, .. }
+                        | Rvalue::EnumPayload { place, .. }
+                        | Rvalue::EnumTag { place, .. } => add_place(place, &mut out),
+                        Rvalue::Aggregate { fields, .. } => {
+                            for op in fields {
+                                add_op(op, &mut out);
+                            }
+                        }
+                        Rvalue::Call { args, .. } => {
+                            for op in args {
+                                add_op(op, &mut out);
+                            }
+                        }
+                        Rvalue::Binary { lhs, rhs, .. } => {
+                            add_op(lhs, &mut out);
+                            add_op(rhs, &mut out);
+                        }
+                        Rvalue::Unary { operand, .. } | Rvalue::Cast { operand, .. } => {
+                            add_op(operand, &mut out);
+                        }
+                        Rvalue::Format { parts, .. }
+                        | Rvalue::Print { parts, .. }
+                        | Rvalue::Kprint { parts, .. } => {
+                            for part in parts {
+                                match part {
+                                    FormatPart::Int { value, .. }
+                                    | FormatPart::Float { value, .. } => {
+                                        add_op(value, &mut out);
+                                    }
+                                    FormatPart::Bool(op) | FormatPart::Str(op) => {
+                                        add_op(op, &mut out);
+                                    }
+                                    FormatPart::Lit { .. } => {}
+                                }
+                            }
+                        }
+                        Rvalue::FormatInto { buf, parts, .. } => {
+                            add_op(buf, &mut out);
+                            for part in parts {
+                                match part {
+                                    FormatPart::Int { value, .. }
+                                    | FormatPart::Float { value, .. } => {
+                                        add_op(value, &mut out);
+                                    }
+                                    FormatPart::Bool(op) | FormatPart::Str(op) => {
+                                        add_op(op, &mut out);
+                                    }
+                                    FormatPart::Lit { .. } => {}
+                                }
+                            }
+                        }
+                        Rvalue::VecPush { value: v, .. }
+                        | Rvalue::VecSet { value: v, .. }
+                        | Rvalue::VecInsert { value: v, .. }
+                        | Rvalue::HashMapInsert { value: v, .. } => add_op(v, &mut out),
+                        Rvalue::HashMapGetOrInsert { default, .. } => add_op(default, &mut out),
+                        _ => {}
+                    }
+                }
+                Statement::Drop { place } => add_place(place, &mut out),
+                _ => {}
+            }
+        }
+        match &block.terminator {
+            Terminator::SwitchInt {
+                discriminant: Operand::Copy(p) | Operand::Move(p),
+                ..
+            } => add_place(p, &mut out),
+            Terminator::Return {
+                value: Some(Operand::Copy(p) | Operand::Move(p)),
+            } => add_place(p, &mut out),
+            _ => {}
+        }
+    }
+    out
+}
+
 fn agg_collect_place_paths(rv: &Rvalue, out: &mut Vec<(u32, Vec<String>)>) {
     match rv {
         Rvalue::Ref { place, .. }
@@ -6240,7 +6408,12 @@ fn agg_block_succs(t: &Terminator) -> Vec<usize> {
     }
 }
 
-fn check_aggregate_move_uses(f: &MirFn, types: &TypeTable, diags: &mut Vec<Diagnostic>) {
+fn check_aggregate_move_uses(
+    f: &MirFn,
+    fns: &[MirFn],
+    types: &TypeTable,
+    diags: &mut Vec<Diagnostic>,
+) {
     let is_agg_mut = |ty: l_types::TyId| ty_agg_contains_mut_ref(types, ty, 0);
     // 值聚合（结构/元组/数组/枚举，不含裸 `&mut` 引用与闭包）：调用实参按值传递会移动源；
     // 裸 `&mut` 引用实参在 Rust 中是隐式重借用（不移动），故不记 moved。
@@ -7039,6 +7212,74 @@ fn check_aggregate_move_uses(f: &MirFn, types: &TypeTable, diags: &mut Vec<Diagn
         }
         !bad && reads > 0
     };
+    // B9-R31（P35h/P35j 闭包整根 env 捕获 FP）：闭包 env 实际捕获的是整根 `sa`；
+    // 按闭包体实际访问的字段路径精确检查：只把「被闭包体用到的字段路径」计入捕获使用，
+    // 从而 `sa.arr[0]=sa.w; || { sa.arr[0].inner.r.a }`（Rust 2021 不相交捕获）允许；
+    // 闭包体读已移出源字段（`sa.w`）仍拒；闭包捕获后移出仍由 `check_closure_mut_capture` 拒。
+    let mut env_cap_paths: HashMap<u32, Vec<(u32, Vec<String>)>> = HashMap::new();
+    for block in &f.blocks {
+        for stmt in &block.stmts {
+            let Statement::Assign {
+                value: Rvalue::Aggregate { ty, fields },
+                ..
+            } = stmt
+            else {
+                continue;
+            };
+            if !matches!(types.data(*ty), l_types::TyData::Closure { .. }) {
+                continue;
+            }
+            let Some(env_place) = fields.iter().rev().find_map(operand_place) else {
+                continue;
+            };
+            let Some(fid) = fields.iter().find_map(|op| match op {
+                Operand::Constant(l_mir::ConstValue::FnPtr(id)) => Some(*id),
+                _ => None,
+            }) else {
+                continue;
+            };
+            let Some(body) = fns.get(fid.0 as usize) else {
+                continue;
+            };
+            // 找 env 定义：`_env = aggregate (SA, ...) { copy sa, ... }`
+            let mut env_fields: Option<&Vec<Operand>> = None;
+            for b2 in &f.blocks {
+                for s2 in &b2.stmts {
+                    if let Statement::Assign {
+                        place,
+                        value: Rvalue::Aggregate { fields: ef, .. },
+                    } = s2
+                    {
+                        if place.local.0 == env_place.local.0 && place.projections.is_empty() {
+                            env_fields = Some(ef);
+                        }
+                    }
+                }
+            }
+            let Some(ef) = env_fields else {
+                continue;
+            };
+            let body_paths = closure_capture_paths(body);
+            let mut out: Vec<(u32, Vec<String>)> = Vec::new();
+            for (i, op) in ef.iter().enumerate() {
+                let Some(src) = operand_place(op) else {
+                    continue;
+                };
+                let mut added = false;
+                for (ci, path) in &body_paths {
+                    if *ci == i {
+                        out.push((src.local.0, path.clone()));
+                        added = true;
+                    }
+                }
+                if !added {
+                    // 闭包体未见对该 cap 的读取（如仅取地址/未用）→ 保守整根。
+                    out.push((src.local.0, Vec::new()));
+                }
+            }
+            env_cap_paths.insert(env_place.local.0, out);
+        }
+    }
     for (bi, block) in f.blocks.iter().enumerate() {
         let mut state: BTreeSet<(u32, Vec<String>)> = fin[bi].clone();
         for stmt in &block.stmts {
@@ -7131,7 +7372,15 @@ fn check_aggregate_move_uses(f: &MirFn, types: &TypeTable, diags: &mut Vec<Diagn
                     field_moves_of_value(value)
                 };
                 let mut paths: Vec<(u32, Vec<String>)> = Vec::new();
-                agg_collect_place_paths(value, &mut paths);
+                if env_agg {
+                    if let Some(ep) = env_cap_paths.get(&place.local.0) {
+                        paths = ep.clone();
+                    } else {
+                        agg_collect_place_paths(value, &mut paths);
+                    }
+                } else {
+                    agg_collect_place_paths(value, &mut paths);
+                }
                 let mut reported = false;
                 if let Some((mr, mp)) = field_hit(&state, &paths, target.as_ref()) {
                     let mname = fname(mr, &mp);

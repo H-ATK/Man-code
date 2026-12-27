@@ -9209,3 +9209,49 @@ fn aggregate_vec_get_index_read_through_r30() {
         &mk("    let z: i64 = vec_get(vv, 0usize).arr[0].inner.r.bump(1i64)\n    return z\n"),
     );
 }
+
+// ---------------------------------------------------------------- B9-R31：闭包 env 精确捕获（不相交字段读；P35h/P35j FP）
+/// B9-R31（B9 第三十一轮；P36 首轮；基线 B9-R30 `2a3996de`；rustc 1.100.1 对照）：
+/// **闭包 env 整根捕获改为按闭包体实际访问字段路径检查（Rust 2021 不相交捕获）——P35h/P35j FP 收口；源字段读/捕获后移出保持拒（IR-83 仍 OPEN，不关闭）**：
+/// - **FP（R28–R30 观察）**：`sa.arr[0] = sa.w; let f = || -> i64 { return sa.arr[0].inner.r.a }; f()`
+///   （Man 闭包 env 复制整根 `sa`；`sa.arr[0]=sa.w` 后 env 整根捕获被「已移动字段 sa.w」命中 → 拒；
+///   rustc 2021 不相交捕获只捕获 `sa.arr` → 允）。
+/// - **修（`crates/l-borrow/src/check.rs` R31）**：`check_aggregate_move_uses` 接收 `fns`；
+///   `closure_capture_paths` 扫描闭包体（`_0.*.capK` 载入 → 临时 → 字段前缀，直到首个 Index/Deref；
+///   整根使用→空前缀；未见读取→整根保守）；env 定义语句用「被闭包体用到的字段路径」替代整根
+///   `(root, [])` 参与 `field_hit`：`(sa,["arr"])` 不被 `(sa,["w"])` 命中→允；`(sa,["w"])` 命中→拒。
+/// - **仍拒**：闭包读已移出源字段（`sa.w`）；闭包同时读目标与已移出源字段；闭包捕获后移出
+///   （`check_closure_mut_capture`）；闭包内绑定元素聚合（`let x: W2 = sa.arr[0]`；E0508）。
+///
+/// 允（rustc 允）：移出 `sa.w` 后闭包只读目标 `sa.arr[0]`/`sa.arr[1]`（含格式化读）；闭包正常读字段。
+/// 拒（rustc 拒）：移出后闭包读源 `sa.w`；同时读目标+源；捕获后移出（源/目标）；闭包内绑定元素聚合。
+/// 边界（→R32+）：`return t.0`/`return w`（v1 无生命周期 GAP，非本族 FN）；Vec-of-agg 嵌套/`HashMapGet`；
+/// 复杂重初始化；其余未覆盖 Rvalue 变体；闭包体经函数调用间接读 env 字段（未见字段→整根保守）。
+#[test]
+fn closure_disjoint_capture_after_move_r31() {
+    let rej = |name: &str, src: &str| {
+        let s = format!("{HEADER}\n{src}");
+        let (ok, err) = check(name, &s);
+        assert!(!ok, "[{name}] 应被拒绝：{err}\n{s}");
+    };
+    let acc = |name: &str, src: &str| {
+        let s = format!("{HEADER}\n{src}");
+        let (ok, err) = check(name, &s);
+        assert!(ok, "[{name}] 不应被拒绝：{err}\n{s}");
+    };
+    let st = "struct P123 {\n    a: i64,\n    b: i64\n}\nstruct Wn123 {\n    r: &mut P123,\n    s: &mut P123\n}\nstruct W2123 {\n    inner: Wn123,\n    r: &mut P123,\n    s: &mut P123\n}\nstruct SA123 {\n    arr: [W2123; 2],\n    w: W2123\n}\n";
+    let mk = |body: &str| {
+        format!("{st}fn main() i64 {{\n    let mut p1: P123 = P123(1i64, 2i64)\n    let mut q1: P123 = P123(3i64, 4i64)\n    let mut p2: P123 = P123(5i64, 6i64)\n    let mut q2: P123 = P123(7i64, 8i64)\n    let mut p3: P123 = P123(11i64, 12i64)\n    let mut q3: P123 = P123(13i64, 14i64)\n    let mut p4: P123 = P123(15i64, 16i64)\n    let mut q4: P123 = P123(17i64, 18i64)\n    let mut p5: P123 = P123(21i64, 22i64)\n    let mut q5: P123 = P123(23i64, 24i64)\n    let mut p6: P123 = P123(25i64, 26i64)\n    let mut q6: P123 = P123(27i64, 28i64)\n    let mut sa: SA123 = SA123([W2123(Wn123(&mut p1, &mut q1), &mut p2, &mut q2), W2123(Wn123(&mut p3, &mut q3), &mut p4, &mut q4)], W2123(Wn123(&mut p5, &mut q5), &mut p6, &mut q6))\n{body}}}\n")
+    };
+    // 允：P35h/P35j FP——移出 `sa.w` 后闭包只读不相交目标字段（arr[0]/arr[1]/格式化读）
+    acc("b9r31_closure_after_move_target_allowed", &mk("    sa.arr[0] = sa.w\n    let f = || -> i64 { return sa.arr[0].inner.r.a }\n    let z: i64 = f()\n    return z\n"));
+    acc("b9r31_closure_after_move_target_arr1_allowed", &mk("    sa.arr[0] = sa.w\n    let f = || -> i64 { return sa.arr[1].inner.r.a }\n    let z: i64 = f()\n    return z\n"));
+    acc("b9r31_closure_after_move_target_format_allowed", &mk("    sa.arr[0] = sa.w\n    let f = || -> i64 { print(\"@{sa.arr[0].inner.r.a}\")\n        return 0i64 }\n    let z: i64 = f()\n    return z\n"));
+    acc("b9r31_closure_read_normal_allowed", &mk("    let f = || -> i64 { return sa.arr[0].inner.r.a }\n    let z: i64 = f()\n    return z\n"));
+    // 拒：移出后闭包读源字段；同时读目标+源；捕获后移出；闭包内绑定元素聚合
+    rej("b9r31_closure_after_move_source_rejected", &mk("    sa.arr[0] = sa.w\n    let f = || -> i64 { return sa.w.inner.r.a }\n    let z: i64 = f()\n    return z\n"));
+    rej("b9r31_closure_after_move_target_and_source_rejected", &mk("    sa.arr[0] = sa.w\n    let f = || -> i64 { let a: i64 = sa.arr[0].inner.r.a\n        let b: i64 = sa.w.inner.r.a\n        return a + b }\n    let z: i64 = f()\n    return z\n"));
+    rej("b9r31_closure_capture_then_move_source_rejected", &mk("    let f = || -> i64 { return sa.w.inner.r.a }\n    sa.arr[0] = sa.w\n    let z: i64 = f()\n    return z\n"));
+    rej("b9r31_closure_capture_then_move_target_rejected", &mk("    let f = || -> i64 { return sa.arr[0].inner.r.a }\n    sa.arr[0] = sa.w\n    let z: i64 = f()\n    return z\n"));
+    rej("b9r31_closure_bind_elem_agg_rejected", &mk("    sa.arr[0] = sa.w\n    let f = || -> i64 { let x: W2123 = sa.arr[0]\n        return x.inner.r.a }\n    let z: i64 = f()\n    return z\n"));
+}
