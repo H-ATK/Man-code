@@ -1,0 +1,485 @@
+{
+  "schema": "man-verify-verify-b9-r30/v1",
+  "at": "2026-12-27T14:28:06+0800",
+  "tagA": "B9R29",
+  "tagB": "B9R30",
+  "builds": {
+    "B9R29": {
+      "path": "C:\\tmp\\b9-R29-target\\debug\\lanc.exe",
+      "sha256": "623697b2e3a40a28c03a87d768607478d2a083edef2cb9b231a0ac8140edf557",
+      "bytes": 8716800
+    },
+    "B9R30": {
+      "path": "C:\\tmp\\b9-R30-target\\debug\\lanc.exe",
+      "sha256": "5f3448e51e79fa3f8329e8c64bdae2dac6deb3ba80bfd7c1d5bfb46b2fb9b629",
+      "bytes": 8716800
+    }
+  },
+  "cases": [
+    {
+      "name": "B9R30_arr_elem_read_ok",
+      "round": "B9R30",
+      "kind": "allow_fix",
+      "role": "R29 FP fixed: let z=vec_get(vv,0).arr[0].inner.r.a; R29 reject -> R30 allow; Rust allow"
+    },
+    {
+      "name": "B9R30_arr_elem_format_ok",
+      "round": "B9R30",
+      "kind": "allow_fix",
+      "role": "R29 FP fixed: print(\"@{vec_get(vv,0).arr[0].inner.r.a}\"); R29 reject -> R30 allow; Rust allow"
+    },
+    {
+      "name": "B9R30_arr_elem_add_ok",
+      "round": "B9R30",
+      "kind": "allow_fix",
+      "role": "R29 FP fixed: vec_get(vv,0).arr[0].inner.r.a + 1; R29 reject -> R30 allow; Rust allow"
+    },
+    {
+      "name": "B9R30_ix_read_ok",
+      "round": "B9R30",
+      "kind": "allow",
+      "role": "scalar array read vec_get(vv,0).ix[1] (R29 allow keep); Rust allow"
+    },
+    {
+      "name": "B9R30_w_field_read_ok",
+      "round": "B9R30",
+      "kind": "allow",
+      "role": "field read vec_get(vv,0).w.inner.r.a (R29 allow keep); Rust allow"
+    },
+    {
+      "name": "B9R30_shared_ref_w_ok",
+      "round": "B9R30",
+      "kind": "allow",
+      "role": "R29 shared scalar ref keep via .w.inner.r.a; Rust allow"
+    },
+    {
+      "name": "B9R30_scalar_vec_get_ok",
+      "round": "B9R30",
+      "kind": "allow",
+      "role": "R27 scalar vec_get keep; Rust allow"
+    },
+    {
+      "name": "B9R30_format_normal_ok",
+      "round": "B9R30",
+      "kind": "allow",
+      "role": "R27 format normal keep; Rust allow"
+    },
+    {
+      "name": "B9R30_vec_extend_scalar_ok",
+      "round": "B9R30",
+      "kind": "allow",
+      "role": "R28 scalar vec_extend keep; Rust allow"
+    },
+    {
+      "name": "B9R30_closure_normal_read_ok",
+      "round": "B9R30",
+      "kind": "allow",
+      "role": "R28 closure normal read keep; Rust allow"
+    },
+    {
+      "name": "B9R30_vec_remove_agg_ok",
+      "round": "B9R30",
+      "kind": "allow",
+      "role": "vec_remove aggregate keep (Vec<SA> remove); Rust allow"
+    },
+    {
+      "name": "B9R30_vec_mut_i64_reborrow_ok",
+      "round": "B9R30",
+      "kind": "allow",
+      "role": "Vec<&mut i64> reborrow keep; Rust allow"
+    },
+    {
+      "name": "B9R30_C_target_use_ok",
+      "round": "B9R30",
+      "kind": "allow",
+      "role": "C target use keep; Rust allow"
+    },
+    {
+      "name": "B9R30_arg_field_partial_ok",
+      "round": "B9R30",
+      "kind": "allow",
+      "role": "R26 take_wn(sa.w.inner) keep; Rust allow"
+    },
+    {
+      "name": "B9R30_sort_heap_proxy_ok",
+      "round": "B9R30",
+      "kind": "allow",
+      "role": "sort_heap proxy; Rust allow"
+    },
+    {
+      "name": "B9R30_bind_elem_rej",
+      "round": "B9R30",
+      "kind": "reject_kept",
+      "role": "bind element aggregate let w=vec_get(vv,0).arr[0]; R29/R30 reject; Rust E0507"
+    },
+    {
+      "name": "B9R30_bind_whole_rej",
+      "round": "B9R30",
+      "kind": "reject_kept",
+      "role": "bind whole let w=vec_get(vv,0); R29/R30 reject; Rust E0507"
+    },
+    {
+      "name": "B9R30_bind_field_agg_rej",
+      "round": "B9R30",
+      "kind": "reject_kept",
+      "role": "bind Wn let h=vec_get(vv,0).w.inner; R29/R30 reject; Rust E0507"
+    },
+    {
+      "name": "B9R30_pass_elem_rej",
+      "round": "B9R30",
+      "kind": "reject_kept",
+      "role": "pass element take_w2(vec_get(vv,0).arr[0]); R29/R30 reject; Rust E0507"
+    },
+    {
+      "name": "B9R30_pass_w_rej",
+      "round": "B9R30",
+      "kind": "reject_kept",
+      "role": "pass field w take_w2(vec_get(vv,0).w); R29/R30 reject; Rust E0507"
+    },
+    {
+      "name": "B9R30_mut_bump_rej",
+      "round": "B9R30",
+      "kind": "reject_kept",
+      "role": "mutable method vec_get(vv,0).arr[0].inner.r.bump(1); R29/R30 reject; Rust allow (conservative FP -> R31+)"
+    },
+    {
+      "name": "B9R30_fp_closure_target",
+      "round": "B9R30",
+      "kind": "reject_kept",
+      "role": "FP (R31+): closure target read after move; R29/R30 reject; Rust allow"
+    },
+    {
+      "name": "B9R30_fp_closure_sibling",
+      "round": "B9R30",
+      "kind": "reject_kept",
+      "role": "FP (R31+): closure sibling read after move; R29/R30 reject; Rust allow"
+    }
+  ],
+  "matrix": {
+    "B9R29": {
+      "B9R30_arr_elem_read_ok": {
+        "rc": 1,
+        "actual": "reject",
+        "eb": true,
+        "first": "error[E-BORROW-CONFLICT]: 不能按值从容器元素取出含 `&mut` 的聚合（`tmp` = `vec_get`）：会得到两个独占别名（rustc E0507）"
+      },
+      "B9R30_arr_elem_format_ok": {
+        "rc": 1,
+        "actual": "reject",
+        "eb": true,
+        "first": "error[E-BORROW-CONFLICT]: 不能按值从容器元素取出含 `&mut` 的聚合（`tmp` = `vec_get`）：会得到两个独占别名（rustc E0507）"
+      },
+      "B9R30_arr_elem_add_ok": {
+        "rc": 1,
+        "actual": "reject",
+        "eb": true,
+        "first": "error[E-BORROW-CONFLICT]: 不能按值从容器元素取出含 `&mut` 的聚合（`tmp` = `vec_get`）：会得到两个独占别名（rustc E0507）"
+      },
+      "B9R30_ix_read_ok": {
+        "rc": 0,
+        "actual": "allow",
+        "eb": false,
+        "first": ""
+      },
+      "B9R30_w_field_read_ok": {
+        "rc": 0,
+        "actual": "allow",
+        "eb": false,
+        "first": ""
+      },
+      "B9R30_shared_ref_w_ok": {
+        "rc": 0,
+        "actual": "allow",
+        "eb": false,
+        "first": ""
+      },
+      "B9R30_scalar_vec_get_ok": {
+        "rc": 0,
+        "actual": "allow",
+        "eb": false,
+        "first": ""
+      },
+      "B9R30_format_normal_ok": {
+        "rc": 0,
+        "actual": "allow",
+        "eb": false,
+        "first": ""
+      },
+      "B9R30_vec_extend_scalar_ok": {
+        "rc": 0,
+        "actual": "allow",
+        "eb": false,
+        "first": ""
+      },
+      "B9R30_closure_normal_read_ok": {
+        "rc": 0,
+        "actual": "allow",
+        "eb": false,
+        "first": ""
+      },
+      "B9R30_vec_remove_agg_ok": {
+        "rc": 0,
+        "actual": "allow",
+        "eb": false,
+        "first": ""
+      },
+      "B9R30_vec_mut_i64_reborrow_ok": {
+        "rc": 0,
+        "actual": "allow",
+        "eb": false,
+        "first": ""
+      },
+      "B9R30_C_target_use_ok": {
+        "rc": 0,
+        "actual": "allow",
+        "eb": false,
+        "first": ""
+      },
+      "B9R30_arg_field_partial_ok": {
+        "rc": 0,
+        "actual": "allow",
+        "eb": false,
+        "first": ""
+      },
+      "B9R30_sort_heap_proxy_ok": {
+        "rc": 0,
+        "actual": "allow",
+        "eb": false,
+        "first": ""
+      },
+      "B9R30_bind_elem_rej": {
+        "rc": 1,
+        "actual": "reject",
+        "eb": true,
+        "first": "error[E-BORROW-CONFLICT]: 不能按值从容器元素取出含 `&mut` 的聚合（`tmp` = `vec_get`）：会得到两个独占别名（rustc E0507）"
+      },
+      "B9R30_bind_whole_rej": {
+        "rc": 1,
+        "actual": "reject",
+        "eb": true,
+        "first": "error[E-BORROW-CONFLICT]: 不能按值从容器元素取出含 `&mut` 的聚合（`w` = `vec_get`）：会得到两个独占别名（rustc E0507）"
+      },
+      "B9R30_bind_field_agg_rej": {
+        "rc": 1,
+        "actual": "reject",
+        "eb": true,
+        "first": "error[E-BORROW-CONFLICT]: 不能按值从容器元素取出含 `&mut` 的聚合（`tmp` = `vec_get`）：会得到两个独占别名（rustc E0507）"
+      },
+      "B9R30_pass_elem_rej": {
+        "rc": 1,
+        "actual": "reject",
+        "eb": true,
+        "first": "error[E-BORROW-CONFLICT]: 不能按值从容器元素取出含 `&mut` 的聚合（`tmp` = `vec_get`）：会得到两个独占别名（rustc E0507）"
+      },
+      "B9R30_pass_w_rej": {
+        "rc": 1,
+        "actual": "reject",
+        "eb": true,
+        "first": "error[E-BORROW-CONFLICT]: 不能按值从容器元素取出含 `&mut` 的聚合（`tmp` = `vec_get`）：会得到两个独占别名（rustc E0507）"
+      },
+      "B9R30_mut_bump_rej": {
+        "rc": 1,
+        "actual": "reject",
+        "eb": true,
+        "first": "error[E-BORROW-CONFLICT]: 不能按值从容器元素取出含 `&mut` 的聚合（`tmp` = `vec_get`）：会得到两个独占别名（rustc E0507）"
+      },
+      "B9R30_fp_closure_target": {
+        "rc": 1,
+        "actual": "reject",
+        "eb": true,
+        "first": "error[E-BORROW-CONFLICT]: 不能使用已移动的字段/聚合（`sa.w`）：含 `&mut` 引用；字段移出后源字段不可再用（否则与副本形成两个独占别名）"
+      },
+      "B9R30_fp_closure_sibling": {
+        "rc": 1,
+        "actual": "reject",
+        "eb": true,
+        "first": "error[E-BORROW-CONFLICT]: 不能使用已移动的字段/聚合（`sa.w`）：含 `&mut` 引用；字段移出后源字段不可再用（否则与副本形成两个独占别名）"
+      }
+    },
+    "B9R30": {
+      "B9R30_arr_elem_read_ok": {
+        "rc": 0,
+        "actual": "allow",
+        "eb": false,
+        "first": ""
+      },
+      "B9R30_arr_elem_format_ok": {
+        "rc": 0,
+        "actual": "allow",
+        "eb": false,
+        "first": ""
+      },
+      "B9R30_arr_elem_add_ok": {
+        "rc": 0,
+        "actual": "allow",
+        "eb": false,
+        "first": ""
+      },
+      "B9R30_ix_read_ok": {
+        "rc": 0,
+        "actual": "allow",
+        "eb": false,
+        "first": ""
+      },
+      "B9R30_w_field_read_ok": {
+        "rc": 0,
+        "actual": "allow",
+        "eb": false,
+        "first": ""
+      },
+      "B9R30_shared_ref_w_ok": {
+        "rc": 0,
+        "actual": "allow",
+        "eb": false,
+        "first": ""
+      },
+      "B9R30_scalar_vec_get_ok": {
+        "rc": 0,
+        "actual": "allow",
+        "eb": false,
+        "first": ""
+      },
+      "B9R30_format_normal_ok": {
+        "rc": 0,
+        "actual": "allow",
+        "eb": false,
+        "first": ""
+      },
+      "B9R30_vec_extend_scalar_ok": {
+        "rc": 0,
+        "actual": "allow",
+        "eb": false,
+        "first": ""
+      },
+      "B9R30_closure_normal_read_ok": {
+        "rc": 0,
+        "actual": "allow",
+        "eb": false,
+        "first": ""
+      },
+      "B9R30_vec_remove_agg_ok": {
+        "rc": 0,
+        "actual": "allow",
+        "eb": false,
+        "first": ""
+      },
+      "B9R30_vec_mut_i64_reborrow_ok": {
+        "rc": 0,
+        "actual": "allow",
+        "eb": false,
+        "first": ""
+      },
+      "B9R30_C_target_use_ok": {
+        "rc": 0,
+        "actual": "allow",
+        "eb": false,
+        "first": ""
+      },
+      "B9R30_arg_field_partial_ok": {
+        "rc": 0,
+        "actual": "allow",
+        "eb": false,
+        "first": ""
+      },
+      "B9R30_sort_heap_proxy_ok": {
+        "rc": 0,
+        "actual": "allow",
+        "eb": false,
+        "first": ""
+      },
+      "B9R30_bind_elem_rej": {
+        "rc": 1,
+        "actual": "reject",
+        "eb": true,
+        "first": "error[E-BORROW-CONFLICT]: 不能按值从容器元素取出含 `&mut` 的聚合（`tmp` = `vec_get`）：会得到两个独占别名（rustc E0507）"
+      },
+      "B9R30_bind_whole_rej": {
+        "rc": 1,
+        "actual": "reject",
+        "eb": true,
+        "first": "error[E-BORROW-CONFLICT]: 不能按值从容器元素取出含 `&mut` 的聚合（`w` = `vec_get`）：会得到两个独占别名（rustc E0507）"
+      },
+      "B9R30_bind_field_agg_rej": {
+        "rc": 1,
+        "actual": "reject",
+        "eb": true,
+        "first": "error[E-BORROW-CONFLICT]: 不能按值从容器元素取出含 `&mut` 的聚合（`tmp` = `vec_get`）：会得到两个独占别名（rustc E0507）"
+      },
+      "B9R30_pass_elem_rej": {
+        "rc": 1,
+        "actual": "reject",
+        "eb": true,
+        "first": "error[E-BORROW-CONFLICT]: 不能按值从容器元素取出含 `&mut` 的聚合（`tmp` = `vec_get`）：会得到两个独占别名（rustc E0507）"
+      },
+      "B9R30_pass_w_rej": {
+        "rc": 1,
+        "actual": "reject",
+        "eb": true,
+        "first": "error[E-BORROW-CONFLICT]: 不能按值从容器元素取出含 `&mut` 的聚合（`tmp` = `vec_get`）：会得到两个独占别名（rustc E0507）"
+      },
+      "B9R30_mut_bump_rej": {
+        "rc": 1,
+        "actual": "reject",
+        "eb": true,
+        "first": "error[E-BORROW-CONFLICT]: 不能按值从容器元素取出含 `&mut` 的聚合（`tmp` = `vec_get`）：会得到两个独占别名（rustc E0507）"
+      },
+      "B9R30_fp_closure_target": {
+        "rc": 1,
+        "actual": "reject",
+        "eb": true,
+        "first": "error[E-BORROW-CONFLICT]: 不能使用已移动的字段/聚合（`sa.w`）：含 `&mut` 引用；字段移出后源字段不可再用（否则与副本形成两个独占别名）"
+      },
+      "B9R30_fp_closure_sibling": {
+        "rc": 1,
+        "actual": "reject",
+        "eb": true,
+        "first": "error[E-BORROW-CONFLICT]: 不能使用已移动的字段/聚合（`sa.w`）：含 `&mut` 引用；字段移出后源字段不可再用（否则与副本形成两个独占别名）"
+      }
+    }
+  },
+  "diffs": {
+    "r29_24": [
+      {
+        "case": "B9R29_fp_vec_get_index_read",
+        "from": "reject",
+        "to": "allow",
+        "first": ""
+      }
+    ],
+    "r28_25": [],
+    "r27_28": [],
+    "r26_30": [],
+    "r25_30": [],
+    "r24_29": [],
+    "r23_28": [],
+    "r22_29": [],
+    "r21_21": [],
+    "r20_19": [],
+    "r19_12": [],
+    "r18_13": [],
+    "r17_13": [],
+    "r16_13": [],
+    "r15_22": [],
+    "r14_24": [],
+    "r13_22": [],
+    "r12_20": [],
+    "r11_19": [],
+    "r10_22": [],
+    "r9_22": [],
+    "r8_19": [],
+    "r7_20": [],
+    "r6_24": [],
+    "r5_23": [],
+    "r4_19": [],
+    "r3_19": [],
+    "r2_16": [],
+    "r1_22": [],
+    "b8_171": [],
+    "b7_old55": [],
+    "b7_54": [],
+    "b7_66": []
+  },
+  "checks_passed": 46,
+  "checks_total": 46,
+  "violations": []
+}

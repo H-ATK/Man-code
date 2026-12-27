@@ -1,0 +1,140 @@
+[
+  {
+    "name": "B9R30_arr_elem_read_ok",
+    "round": "B9R30",
+    "kind": "allow_fix",
+    "role": "R29 FP fixed: let z=vec_get(vv,0).arr[0].inner.r.a; R29 reject -> R30 allow; Rust allow"
+  },
+  {
+    "name": "B9R30_arr_elem_format_ok",
+    "round": "B9R30",
+    "kind": "allow_fix",
+    "role": "R29 FP fixed: print(\"@{vec_get(vv,0).arr[0].inner.r.a}\"); R29 reject -> R30 allow; Rust allow"
+  },
+  {
+    "name": "B9R30_arr_elem_add_ok",
+    "round": "B9R30",
+    "kind": "allow_fix",
+    "role": "R29 FP fixed: vec_get(vv,0).arr[0].inner.r.a + 1; R29 reject -> R30 allow; Rust allow"
+  },
+  {
+    "name": "B9R30_ix_read_ok",
+    "round": "B9R30",
+    "kind": "allow",
+    "role": "scalar array read vec_get(vv,0).ix[1] (R29 allow keep); Rust allow"
+  },
+  {
+    "name": "B9R30_w_field_read_ok",
+    "round": "B9R30",
+    "kind": "allow",
+    "role": "field read vec_get(vv,0).w.inner.r.a (R29 allow keep); Rust allow"
+  },
+  {
+    "name": "B9R30_shared_ref_w_ok",
+    "round": "B9R30",
+    "kind": "allow",
+    "role": "R29 shared scalar ref keep via .w.inner.r.a; Rust allow"
+  },
+  {
+    "name": "B9R30_scalar_vec_get_ok",
+    "round": "B9R30",
+    "kind": "allow",
+    "role": "R27 scalar vec_get keep; Rust allow"
+  },
+  {
+    "name": "B9R30_format_normal_ok",
+    "round": "B9R30",
+    "kind": "allow",
+    "role": "R27 format normal keep; Rust allow"
+  },
+  {
+    "name": "B9R30_vec_extend_scalar_ok",
+    "round": "B9R30",
+    "kind": "allow",
+    "role": "R28 scalar vec_extend keep; Rust allow"
+  },
+  {
+    "name": "B9R30_closure_normal_read_ok",
+    "round": "B9R30",
+    "kind": "allow",
+    "role": "R28 closure normal read keep; Rust allow"
+  },
+  {
+    "name": "B9R30_vec_remove_agg_ok",
+    "round": "B9R30",
+    "kind": "allow",
+    "role": "vec_remove aggregate keep (Vec<SA> remove); Rust allow"
+  },
+  {
+    "name": "B9R30_vec_mut_i64_reborrow_ok",
+    "round": "B9R30",
+    "kind": "allow",
+    "role": "Vec<&mut i64> reborrow keep; Rust allow"
+  },
+  {
+    "name": "B9R30_C_target_use_ok",
+    "round": "B9R30",
+    "kind": "allow",
+    "role": "C target use keep; Rust allow"
+  },
+  {
+    "name": "B9R30_arg_field_partial_ok",
+    "round": "B9R30",
+    "kind": "allow",
+    "role": "R26 take_wn(sa.w.inner) keep; Rust allow"
+  },
+  {
+    "name": "B9R30_sort_heap_proxy_ok",
+    "round": "B9R30",
+    "kind": "allow",
+    "role": "sort_heap proxy; Rust allow"
+  },
+  {
+    "name": "B9R30_bind_elem_rej",
+    "round": "B9R30",
+    "kind": "reject_kept",
+    "role": "bind element aggregate let w=vec_get(vv,0).arr[0]; R29/R30 reject; Rust E0507"
+  },
+  {
+    "name": "B9R30_bind_whole_rej",
+    "round": "B9R30",
+    "kind": "reject_kept",
+    "role": "bind whole let w=vec_get(vv,0); R29/R30 reject; Rust E0507"
+  },
+  {
+    "name": "B9R30_bind_field_agg_rej",
+    "round": "B9R30",
+    "kind": "reject_kept",
+    "role": "bind Wn let h=vec_get(vv,0).w.inner; R29/R30 reject; Rust E0507"
+  },
+  {
+    "name": "B9R30_pass_elem_rej",
+    "round": "B9R30",
+    "kind": "reject_kept",
+    "role": "pass element take_w2(vec_get(vv,0).arr[0]); R29/R30 reject; Rust E0507"
+  },
+  {
+    "name": "B9R30_pass_w_rej",
+    "round": "B9R30",
+    "kind": "reject_kept",
+    "role": "pass field w take_w2(vec_get(vv,0).w); R29/R30 reject; Rust E0507"
+  },
+  {
+    "name": "B9R30_mut_bump_rej",
+    "round": "B9R30",
+    "kind": "reject_kept",
+    "role": "mutable method vec_get(vv,0).arr[0].inner.r.bump(1); R29/R30 reject; Rust allow (conservative FP -> R31+)"
+  },
+  {
+    "name": "B9R30_fp_closure_target",
+    "round": "B9R30",
+    "kind": "reject_kept",
+    "role": "FP (R31+): closure target read after move; R29/R30 reject; Rust allow"
+  },
+  {
+    "name": "B9R30_fp_closure_sibling",
+    "round": "B9R30",
+    "kind": "reject_kept",
+    "role": "FP (R31+): closure sibling read after move; R29/R30 reject; Rust allow"
+  }
+]

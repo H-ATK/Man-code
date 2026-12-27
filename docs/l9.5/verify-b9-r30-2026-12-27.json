@@ -1,0 +1,139 @@
+{
+  "schema": "man-verify-b9-r30/v1",
+  "at": "2026-12-27T14:30:24+0800",
+  "task": "task-107 (verify-release; P35 B9 R21-R30; R30 final round; P35 final 10/10 pending R30 clean/Lead; R31-R40 = P36 not started)",
+  "status": "B9-R30 independently verified (2a3996de/backfill 2b6f35ea/hash fix aca2be32; gate 967.2s/1892 PASS attempt1; CI attempt2 52064220697 4/4 (attempt1 windows DAP flake); 0d5d9356 run 52065047575 4/4; 89376923 run 52065010855 4/4; 16839a90 run 52064862945 4/4; borrow 160/160; R-12 11/11; real_bench 1 passed 20.22s): vec_get read-chain Index read closed (R29 FP) 3 fixes/FP R29 reject->R30 allow; 2 R29-allowed index/field reads kept; 5 bind/pass E0507 and mut bump/closure FP keeps reject; write probe ad-hoc E-NOT-A-PLACE (Rust allow; excluded from matrix); probes 46/46; Rust 23=5 reject+18 allow; regressions R29 24: 1 diff expected (vec_get index read FP fixed); R28..R1/B8/B7 all 0 diff; IR-83 [P0] OPEN; P35 all 10 rounds verified (R21-R30); P35j code-level pass; R30 not clean; R31-R40 P36 not started; no v57; no signoff/close",
+  "baseline": {
+    "B9_R29": {
+      "commit": "9f29ef6b",
+      "build": "C:/tmp/b9-R29-target/debug/lanc.exe",
+      "sha256": "623697b2e3a40a28c03a87d768607478d2a083edef2cb9b231a0ac8140edf557"
+    },
+    "B9_R30": {
+      "commit": "2a3996de",
+      "build": "C:/tmp/b9-R30-target/debug/lanc.exe",
+      "sha256": "5f3448e51e79fa3f8329e8c64bdae2dac6deb3ba80bfd7c1d5bfb46b2fb9b629"
+    }
+  },
+  "probes": {
+    "count": 23,
+    "checks": "46/46 (B9R29/B9R30)",
+    "reject_fix_3": "P35i/R29 FP fixed (R29 reject -> R30 allow; Rust allow): vec_get(vv,0).arr[0].inner.r.a; format read; +1",
+    "allow_11": "ix[1] scalar array read; .w.inner.r.a field read; shared scalar ref .w.inner.r.a; scalar vec_get; format normal; scalar vec_extend; closure normal read; vec_remove agg; Vec<&mut i64> reborrow; C target; take_wn(sa.w.inner); sort_heap proxy",
+    "reject_kept_9": "bind elem agg / whole SA122 / Wn field (E0507); pass elem / pass w (E0507); mut bump vec_get(vv,0).arr[0].inner.r.bump(1) (Man reject; Rust allow; conservative FP); closure target/sibling read after move (Man reject; Rust allow; FP -> R31+); [write probe ad-hoc: Man E-NOT-A-PLACE; Rust allow; place rule; excluded from matrix]",
+    "regression": "R29 24: 1 diff expected (B9R29_fp_vec_get_index_read reject->allow); R28 25: 0; R27 28: 0; R26 30: 0; R25 30: 0; R24 29: 0; R23 28: 0; R22 29: 0; R21 21: 0; R20 19..R1: 0; B8 171: 0; B7 old55/54/66: 0; R-12 11/11; borrow 160/160 (79.79s)"
+  },
+  "rust": {
+    "total": 23,
+    "reject": 5,
+    "allow": 18,
+    "note": "reject: bind elem/whole/Wn (E0507), pass elem/w (E0507); allow: 11 keeps + mut bump + closure target/sibling + (write allow ad-hoc)"
+  },
+  "ir83": {
+    "status": "OPEN [P0]",
+    "v56": {
+      "findings": 83,
+      "open": 8,
+      "open_p0": [
+        "IR-01",
+        "IR-02",
+        "IR-03",
+        "IR-83"
+      ],
+      "open_p2": [
+        "IR-28",
+        "IR-29",
+        "IR-35",
+        "IR-38"
+      ],
+      "closed": 67,
+      "p0_closed": "45/41"
+    },
+    "r30_closed": "vec_get read-chain Index read (P35i/R29 FP): arr elem field read/format/+1; scalar_read allows Index; safe edges Field|Index",
+    "conservative_fp": "vec_get mut bump (Man reject/Rust allow); vec_get write (Man E-NOT-A-PLACE/Rust allow; place rule); closure whole-root env target/sibling (Man reject/Rust allow) -> R31+/P36",
+    "residual_ack": "closure whole-root env FP; vec_get mut/write; vec_extend(v1,v2) conservative; return-ref GAP (return t.0/return w); nested Vec<Vec<W2>>/HashMapGet; complex reinit; uncovered Rvalue -> R31+/P36"
+  },
+  "gate_ci_backfill_scope": {
+    "gate": "attempt1 PASS 13:41:51-13:58:02 (967.2s; 1892 passed/0 failed/6 ignored/146 lines; QEMU 8/8; TOTAL 34/0; QUALITY GATE PASSED; evidence OK; contract-all warn=2; verify did not rerun)",
+    "ci": {
+      "attempt2_run": 52064220697,
+      "attempt2_head": "2a3996de",
+      "attempt2_status": "completed/success att=2; 4/4 (linux-full/windows/arm/ubuntu)",
+      "attempt1": "windows DAP flake (D314/D315)",
+      "other_green": [
+        "0d5d9356 run 52065047575 success 4/4",
+        "89376923 run 52065010855 success 4/4",
+        "16839a90 run 52064862945 success 4/4"
+      ],
+      "releases": 0,
+      "access": "private repo; queried via local stored git credential; token not printed/persisted"
+    },
+    "backfill": {
+      "commit": "2b6f35ea",
+      "files": 9,
+      "crates": 0,
+      "docs_only": true
+    },
+    "hash_fix": "aca2be32 (3 files)",
+    "scope": "crates/l-borrow/src/check.rs +8/-8; crates/lanc/tests/borrow_soundness.rs +67/-0; fix 12 files",
+    "verify_independent": "borrow 160/160 (79.79s); R-12 11/11; real_bench 1 passed (20.22s); matrix 0 violations"
+  },
+  "p35": {
+    "rounds": "R21-R30 all verified by verify (R21,R22,R23,R24,R25-R26,R27,R28-R29,R30 = 10/10 rounds; R21-R29 clean by Lead per D301/D307/D313; R30 clean pending); P35j d82aa4ba code-level pass + P35j 2A f4b4f19a; P35 final 10/10 pending verify R30/Lead clean",
+    "ir83": "OPEN v56",
+    "r31": "\"R31-R40 = P36; not started (WIP untouched)\""
+  },
+  "notes": [
+    "R30 fix: scalar_read allows Index; safe edges and field_copy_def allow Field|Index; read-only chain arr[0] field reads/format/+1 now allow; R29 w-field/ix reads keep allow",
+    "R30 keeps: bind element/whole/Wn and pass elem/w reject E0507; mut bump and closure target/sibling remain Man reject vs Rust allow (conservative FP -> R31+); write probe Man E-NOT-A-PLACE vs Rust allow (structural place rule; excluded from matrix; ack -> R31+)",
+    "Regression diff: only B9R29_fp_vec_get_index_read reject->allow (expected); all older sets 0 diff; R-12 11/11; borrow 160/160",
+    "CI: attempt1 windows DAP flake -> attempt2 52064220697 4/4; 0d5d9356/89376923/16839a90 runs 4/4; releases=0",
+    "R30 not clean; P35j/P35 final pending; R31-R40 P36 not started; IR-83 OPEN; no v57; no signoff/close"
+  ],
+  "v56": {
+    "findings": 83,
+    "open": 8,
+    "open_p0": [
+      "IR-01",
+      "IR-02",
+      "IR-03",
+      "IR-83"
+    ],
+    "open_p2": [
+      "IR-28",
+      "IR-29",
+      "IR-35",
+      "IR-38"
+    ],
+    "closed": 67,
+    "p0_closed": "45/41",
+    "b9": "30/40",
+    "b8_archived": "29/40",
+    "v57": "not predicted"
+  },
+  "verdict": {
+    "b9_r30": "PASS (vec_get Index read chain verified; bind/pass rejects kept; mut bump/write/closure FP noted -> R31+; regressions expected only; all older rounds 0 diff; IR-83 OPEN)",
+    "p35": "R21-R30 verified 10/10 rounds by verify (R25-R26, R28-R29 batches; R27/R30 standalone); R21-R29 clean by Lead; R30 clean pending P35j/P35 final; P35 final not yet issued by Lead; R31-R40 P36 not started; no v57; no signoff/close",
+    "signoff": false
+  },
+  "evidence": {
+    "docs": [
+      "docs/l9.5/verify-b9-r30-2026-12-27.{md,json}",
+      "verify-b9-r30-matrix-raw.json",
+      "verify-b9-r30-rust-results.json",
+      "verify-b9-r30-r12.json"
+    ],
+    "scripts": [
+      "scripts/verify-b9-r30-*",
+      "scripts/verify-b9-r30-cases/ (23)",
+      "scripts/verify-b9-r30-rust-cases/ (23)"
+    ],
+    "archive": "Man大文件/b9-r30-verify-2026-12-27/"
+  },
+  "limits": [
+    "B9-R30 only; IR-83 OPEN; closure whole-root env FP/vec_get mut/write/vec_extend(v1,v2)/return-ref GAP/nested Vec/HashMapGet -> R31+/P36; R30 not clean; P35j/P35 final pending; R31-R40 P36 not started; no gate rerun (reused gate/CI records + independent real_bench/R-12/borrow); no signoff/close; no v57"
+  ],
+  "pending": [
+    "P35j + verify R30 -> R30 clean; P35 final (10/10) by Lead; R31-R40 = P36 (not started); IR-83 OPEN; v56 unchanged; C+4 frozen/C+5=A; GAP-35 OPEN; no release/P0 no waiver/L2"
+  ]
+}

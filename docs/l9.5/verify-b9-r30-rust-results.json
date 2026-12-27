@@ -1,0 +1,127 @@
+{
+  "B9R30_arr_elem_read_ok": {
+    "rc": 0,
+    "codes": [],
+    "first_error": ""
+  },
+  "B9R30_arr_elem_format_ok": {
+    "rc": 0,
+    "codes": [],
+    "first_error": ""
+  },
+  "B9R30_arr_elem_add_ok": {
+    "rc": 0,
+    "codes": [],
+    "first_error": ""
+  },
+  "B9R30_ix_read_ok": {
+    "rc": 0,
+    "codes": [],
+    "first_error": ""
+  },
+  "B9R30_w_field_read_ok": {
+    "rc": 0,
+    "codes": [],
+    "first_error": ""
+  },
+  "B9R30_shared_ref_w_ok": {
+    "rc": 0,
+    "codes": [],
+    "first_error": ""
+  },
+  "B9R30_scalar_vec_get_ok": {
+    "rc": 0,
+    "codes": [],
+    "first_error": ""
+  },
+  "B9R30_format_normal_ok": {
+    "rc": 0,
+    "codes": [],
+    "first_error": ""
+  },
+  "B9R30_vec_extend_scalar_ok": {
+    "rc": 0,
+    "codes": [],
+    "first_error": ""
+  },
+  "B9R30_closure_normal_read_ok": {
+    "rc": 0,
+    "codes": [],
+    "first_error": ""
+  },
+  "B9R30_vec_remove_agg_ok": {
+    "rc": 0,
+    "codes": [],
+    "first_error": ""
+  },
+  "B9R30_vec_mut_i64_reborrow_ok": {
+    "rc": 0,
+    "codes": [],
+    "first_error": ""
+  },
+  "B9R30_C_target_use_ok": {
+    "rc": 0,
+    "codes": [],
+    "first_error": ""
+  },
+  "B9R30_arg_field_partial_ok": {
+    "rc": 0,
+    "codes": [],
+    "first_error": ""
+  },
+  "B9R30_sort_heap_proxy_ok": {
+    "rc": 0,
+    "codes": [],
+    "first_error": ""
+  },
+  "B9R30_bind_elem_rej": {
+    "rc": 1,
+    "codes": [
+      "E0507"
+    ],
+    "first_error": "error[E0507]: cannot move out of index of `Vec<SA122<'_>>`"
+  },
+  "B9R30_bind_whole_rej": {
+    "rc": 1,
+    "codes": [
+      "E0507"
+    ],
+    "first_error": "error[E0507]: cannot move out of index of `Vec<SA122<'_>>`"
+  },
+  "B9R30_bind_field_agg_rej": {
+    "rc": 1,
+    "codes": [
+      "E0507"
+    ],
+    "first_error": "error[E0507]: cannot move out of index of `Vec<SA122<'_>>`"
+  },
+  "B9R30_pass_elem_rej": {
+    "rc": 1,
+    "codes": [
+      "E0507"
+    ],
+    "first_error": "error[E0507]: cannot move out of index of `Vec<SA122<'_>>`"
+  },
+  "B9R30_pass_w_rej": {
+    "rc": 1,
+    "codes": [
+      "E0507"
+    ],
+    "first_error": "error[E0507]: cannot move out of index of `Vec<SA122<'_>>`"
+  },
+  "B9R30_mut_bump_rej": {
+    "rc": 0,
+    "codes": [],
+    "first_error": ""
+  },
+  "B9R30_fp_closure_target": {
+    "rc": 0,
+    "codes": [],
+    "first_error": ""
+  },
+  "B9R30_fp_closure_sibling": {
+    "rc": 0,
+    "codes": [],
+    "first_error": ""
+  }
+}
