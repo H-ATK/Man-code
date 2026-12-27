@@ -2512,3 +2512,40 @@ fn b13_r23_closures_for_struct_opt_levels() {
     }
     println!("B13_BATCH31_CLOSURES cases={} opt_levels=4", cases.len());
 }
+
+// ---------------------------------------------------------------- B13-R28（GAP-25/GL-11j 批 32）：循环/数组 4 O 级——for break/continue、for 遍历数组、嵌套数组索引、while 求和、数组逆序循环、loop break
+/// B13-R28（P102/B13 第二十八轮；**GAP-25/GL-11j 编译器正确性——错编译检测体系化（批 32；循环/数组 4 O 级）**）：
+/// 6 形状×4 O 级、stderr 空（归档 b13r23；exit code=返回值低 8 位）：W1 `for i in 0..6 { if i==4 { break }; if i==2 { continue }; acc += i as i64 }`→**4**；
+/// W2 `for x in a`（`[i64;4]` [1,2,3,4]）→**10**；W3 `[[i64;2];2]`；a[0][0]+a[1][0]*10+a[1][1]→**35**；W4 `while i<5` 求和→**10**；
+/// W5 逆序拼数 `a[3-i]`=4321→exit **225**；W6 `loop { i+=1; if i>3 { break }; acc += i }`→**6**。
+/// 记录（非本轮 batch）：`Vec<String>` 的 `vec_get`/`for x in v` → E-UNSUPPORTED（非 Copy 元素双 free 风险；已知 v1 边界；`vec_truncate` 可）。
+///
+/// 不写成已验证/通用安全；不新开 IR/P0 族；IR-83 保持 OPEN；B13 非 B12/B11/B10/B9；不预判 v57。
+#[test]
+fn b13_r24_loops_arrays_opt_levels() {
+    let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../../docs/l9.5/p36-rust-diff-probes");
+    let cases: &[(&str, i32)] = &[
+        ("b13r23/W1_for_break_continue.man", 4),
+        ("b13r23/W2_for_array_sum.man", 10),
+        ("b13r23/W3_nested_array_index.man", 35),
+        ("b13r23/W4_while_sum.man", 10),
+        ("b13r23/W5_array_reverse_loop.man", 225),
+        ("b13r23/W6_loop_break.man", 6),
+    ];
+    for (rel, want) in cases {
+        let path = root.join(rel);
+        assert!(path.is_file(), "归档探针缺失：{}", path.display());
+        for opt in ["-O0", "-O2", "-O3", "-Os"] {
+            assert_eq!(
+                run_exit(&path, opt),
+                Some(*want),
+                "{rel} {opt}：循环/数组运行值应恒为 {want}"
+            );
+        }
+    }
+    println!(
+        "B13_BATCH32_LOOPS_ARRAYS cases={} opt_levels=4",
+        cases.len()
+    );
+}

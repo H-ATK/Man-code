@@ -1,0 +1,8 @@
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+fn main() i64 {
+    let a: [[i64; 2]; 2] = [[1i64, 2i64], [3i64, 4i64]]
+    return a[0][0] + a[1][0] * 10i64 + a[1][1]
+}
