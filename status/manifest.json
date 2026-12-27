@@ -20,38 +20,7 @@
     "gate_e": "BLOCKED_BY_GATE_L；GE-01 入口需 GL-08",
     "gate_s": "BLOCKED_BY_GATE_E；GS-M1..M4 未开始"
   },
-  "open_ir": {
-    "version": "v56",
-    "findings_total": 83,
-    "counts": {
-      "CLOSED_BY_REVIEW": 66,
-      "CLOSED_WITH_LIMITATIONS": 1,
-      "FIXED": 4,
-      "PARTIAL": 4,
-      "OPEN": 8
-    },
-    "open_p0": [
-      "IR-01",
-      "IR-02",
-      "IR-03",
-      "IR-83"
-    ],
-    "open_p1": [],
-    "open_p2": [
-      "IR-28",
-      "IR-29",
-      "IR-35",
-      "IR-38"
-    ],
-    "closed_total": 67,
-    "p0": {
-      "total": 45,
-      "closed": 41,
-      "open": 4
-    },
-    "ir83": "OPEN [P0]：&mut 聚合+闭包 env 别名族；R21–R39；A26/A29/A34/A35/A39/A43/A45/A46 修复；A40 族 FIXED B10-R1；A47 FIXED B10-R2；A16/D10 FIXED B10-R3；A13 FIXED B10-R4；A14/A15/A17/A18/B6/B7/B13/B14 FP→B10+；C23/C23b/A32 保守差异；不新开 IR、不关闭",
-    "note": "v56；IR-83 OPEN；B9 clean 36/40；B10 14/40"
-  },
+  "open_ir": "IR-83 [P0] OPEN（v56；不关闭/不新开 IR/P0 族）；P0 4（IR-01/02/03/83）；详见 19/IR 报告",
   "c4": {
     "status": "frozen / DEFERRED / not acceptable / not rebuilt",
     "pinned_head": "7539ff37ec5d92394510af6412a2b72883ec8d0b038bd9e731165bb5af0e5866",
@@ -232,13 +201,7 @@
     "status": "decided; NOT implemented/frozen/accepted; gates blocked (Gate-L/Gate-E/Gate-S); no new implementation line; no 1.0/BOMB change",
     "verification": "ManTerm/manterm/ManShell/mansh/mterm had 0 prior hits at D310"
   },
-  "p36_plan": {
-    "decision": "D320",
-    "doc": "docs/l9.5/p36-accelerated-waves-fast-order-2026-12-27.md",
-    "waves": "P36a=R31–R32; P36b=R33–R36; P36c/final=R37–R40",
-    "gate_rule": "每波全量门+CI 4/4+独立复核+verify+回填；失败保留；不 waiver",
-    "status": "B9 40/40 收口；clean 31/40；R32/R36/R40 CI 重跑 4/4 绿；clean 待 independent/verify 复核；P36 终稿 9b03b5a3/verify d2f5814e 验收"
-  },
+  "p36_plan": "P36 波次（D320）：P36a=R31–R32；P36b=R33–R36；P36c=R37–R40（历史）",
   "editor_scope": {
     "decision": "D326",
     "initial_modes": [
@@ -287,12 +250,7 @@
     ],
     "demo": "docs/demo/function-locator-demo-2026-12-27.html (design prototype, not editor implementation)"
   },
-  "p36b_review": {
-    "commit": "dd83f02f",
-    "result": "technical pass; P36b NOT clean (CI billing + FN-2 OPEN R37 + R35/R36 verify pending)",
-    "r36": "gate 758s PASS on R35 tree; closure 7c731280/backfill 2cf26403; matrix 99 rows",
-    "fn": "FN=2 families (FN-1 fixed R34; FN-2 OPEN; A29 fixed R35); FN-DIFF C23/C23b/A32 accepted; no new P0/IR; IR-83 OPEN"
-  },
+  "p36b_review": "历史：P36b 复核记录见 docs/l9.5/independent-review-p36b-*",
   "editor_file_associations": {
     "decision": "D341+D343",
     "requirement": "installer registers .man/.mas etc.; custom file icons; double-click opens file in editor",
@@ -341,14 +299,7 @@
     "r37": "not clean (P36c wave/CI; R40)",
     "r38": "WIP (check.rs + borrow_soundness)"
   },
-  "p36_final": {
-    "report": "docs/l9.5/b9-r40-p36-final-2026-12-27.md",
-    "matrix": "110 rows (R41)",
-    "fn": "FN=2 族 R34/R35/R37/R38/R39 修复；FN-OPEN 0；A40 族 FIXED B10-R1；A47 FP",
-    "tests": "borrow 169; total 1901; checks 406",
-    "gate": "R40 765s PASS (R39 tree)",
-    "clean": "B9 clean 31/40；P36/R32–R40 clean 待 independent/verify 复核"
-  },
+  "p36_final": "历史：P36 终稿 9b03b5a3 + verify d2f5814e（见 19/台账）",
   "repo_visibility": {
     "Man-code": "PUBLIC (permanent, D353; user decided not to revert to private); other repos unchanged (only dsh-usage + fork awesome-dsh-plugin public); Gitee unchanged",
     "authorization": "user 2026-12-27 17:26: keep Man-code public; no revert",
@@ -363,16 +314,7 @@
     "ci_backfill": "R1–R19、R21 4/4 success；R20 docs-only [skip ci]；R22–R27 全部 4/4 success；R28 待（暂停不跟查）；241cd7dd（非主线）failure"
   },
   "ci_status": "D321 账单阻塞（R32–R40 未 clean）→ D352 用户选 B 临时公开 → D353 保持 public；D354：R32/R36/R40 均 4/4 success；D355 clean 36/40（P36a/P36c clean、P36b/P36 不 clean）；B10-R1 run 52088269927 4/4 success；B10-R2 runs 52090083299/52090107261 排队/进行中",
-  "p36": {
-    "a": "CLEAN 2/2 (R31-R32)",
-    "b": "NOT CLEAN (R33-R36; R36 tree FN-2 OPEN; R37 fix not retroactive)",
-    "c": "CLEAN 4/4 (R37-R40)",
-    "overall": "NOT CLEAN 6/10; clean 40/40 not established",
-    "evidence": [
-      "fded4637",
-      "cfebe195"
-    ]
-  },
+  "p36": "P36 已收口（见 B9 台账/19）",
   "gate_l": {
     "status": "NOT_PASSED",
     "next": "D355 plan docs/l9.5/gate-l-other-key-blocks-fast-order-2026-12-27.md; user C; B10 R2+ priority P0 GAP-03/07/25 + GL-04c/04d + GL-11; parallel GL-09/10/11d evidence, GL-05/06/07, GL-01/CI/Linux, COMMON-01; tasks 113-116"
@@ -394,11 +336,9 @@
   "billing_incident": "2026-12-27 用户报 $300+；Man-code 12 月 2,500 runs（抽样 800：678 success/均 13.6m；4 jobs）；他仓 0；token 无 billing；疑私仓期高频 docs/state 触发全量 CI 超额；Lead 责任；详见 docs/l9.5/github-actions-usage-incident-2026-12-27.md；金额以用户 Billing 为准",
   "ci_governance": "pending user: cancel queued docs/state-only CI; paths-ignore for status/AGENTS/HANDOFF/19/docs/l9.5; batch commits; monitor minutes/queue; no private CI without limit; public free",
   "d363": "GitHub Actions billing incident: user reports $300+; verified Man-code Dec total 2500 runs; sample 800: 678 success/108 failure/14 other; avg 13.6m; 4 jobs; other 10 private repos 0 runs; token lacks billing; likely Actions overage from frequent docs/state-triggered full CI; Lead responsibility; doc github-actions-usage-incident + Support draft; recommend spending limit $0/check invoices/support; pending user for cancel queued docs CI + paths-ignore; task-121 dac18edb accepted; B10 2/40; IR-83 OPEN; no release/P0 waiver/L2",
-  "d355_summary": "D354 CI 全绿（R32/R36/R40 4/4）；D355 clean 复核：P36a/P36c clean、P36b/P36 不 clean（R36 树 FN-2；R37 不追溯）、B9 clean 36/40（R1–R32、R37–R40）、R33–R36 不 clean；IR-83 OPEN；用户选 C → Gate-L 其他关键块",
+  "d355_summary": "B9 40/40 收口；clean 36/40（D355）；P36a/P36c clean、P36b/P36 不 clean；清点见 B9 台账/19",
   "cost_governance": "D365: docs/state-only commits use [skip ci] or batch; code/fix commits always full CI; B10 single push per round; public repo standard runners free; cancel queued docs CI/paths-ignore still pending user; historical billing user/Support",
-  "d364": "R1–R3 FP；R4=A13 FP；R5 core-first GAP-25；R6 core-first GL-04a；R7+ GAP-03 → GAP-07/GL-04d → GL-04c → GL-11j",
   "billing_screenshot": "Usage page: Dec total usage curve ~$330; rows 12/12-12/14 total $1.73/$1.27/$1.36 but billed amount $0.00; need user check 账单金额/invoices/payment history; if invoice $300+ -> Support adjustment; if billed low -> do not pay yet; no Lead billing access",
-  "d365": "docs/state-only 用 [skip ci]；代码/fix 绝不 skip；B10 每轮单次推送",
   "d366": "mm.pdf usage report: 51 rows, gross $318.794618, discount $318.794618, net $0.00; payment history empty/no payment method/no subscription -> user does NOT owe $300; no payment/binding; gross is usage not debt; Actions blocked by no payment/spending limit; public repo free; cost discipline; B10 7/40; B3 wait; IR-83 OPEN; no release/P0 waiver",
   "cost_approval_rule": {
     "decision": "D367 (user 2026-12-27 18:41)",
@@ -409,7 +349,7 @@
     "enforcement": "Lead/mainline/verify/independent/docs/repair; violation = process redline"
   },
   "d367": "User instruction: warn before any potentially billable action; GitHub private Actions billing was unknown to user; Lead responsibility; new cost pre-approval rule (advance notice+explicit approval; free quota/estimate/cap/alternatives; default public/local/no payment/$0 budgets; private Actions fee rule explained); current no debt/no payment/no binding; docs incident §8; AGENTS/HANDOFF/19",
-  "d296_310_summary": "D296–D310 历史：dsh-usage releases；H-ATK 仓库私有化；Gitee 镜像；命名 ManTerm/ManShell；文件关联；状态瘦身；详见 19/git",
+  "d296_310_summary": "D296–D310 历史摘要见 19",
   "gl05_06_07": {
     "status": "1/3 CLOSED (GL-07 only); GL-05/06 open 0/2",
     "gl05": "not closed: clean VM/real hardware/P0 GAP-03/07/25/GL-04/08/11",
@@ -464,7 +404,6 @@
   "evidence_counts": "commit fa01b611…（B13-R7 重生成；generated_at 22:21:16；totals 1941/6/1935/1937；声明 31 处 OK）",
   "a67": "GAP-03 match object Never -> Unreachable (B13 R8 ff669477); Lead D395; non-new IR/P0; FIXED; verify pending; no safety claim",
   "a68": "GAP-03 drop(dive()) Never arg -> evaluate only, no Drop (B13 R9 5cb876a2); Lead D396; non-new IR/P0; FIXED; verify pending; no safety claim",
-  "d396": "task-155 86c22712 accepted (B13 R6-R8/A66/A67 independent; task-148/149; v2 spec; Fedora/EFI; O1-O8); A68 Lead D396 GAP-03 non-IR/P0; task-156 verify A59 dedicated/A67/A68; task-157 docs v2 baseline R9; task-154 verify; B13 9/40 R10 gate; no paid; no clean; no release",
   "gl01_glibc": "D402 readelf: lanc = musl static-pie, no NEEDED/PT_INTERP/GLIBC -> no glibc dynamic dependency; do NOT claim lanc >=2.38/2.39. Full bundled toolchain minimum glibc >=2.38 (libstdc++.so.6 needs 2.38+2.36; libgcc_s.so.1 needs 2.35; clang/ld.lld/llvm-as directly <=2.34). Rocky 9.9: lanc/install/rpm run; full toolchain (doctor/--run) unsupported; overall fail. Rocky 10 current bundle untested (old F-04 Rocky10.3 33/0/1 old-time evidence kept). Old IR-30/README lanc>=2.39 historical/corrected. D398 interim pending user confirmation; not close GL-01/GL-10/Gate-L; no release",
   "d400": "task-156 4a3288b0 accepted (A59 isolated R24 repro/R25 fixed; A67 6/6; A68 7/7; R-12 11/11; R8 CI success; R9 att2 success att1 P-18 retained; v2 baseline R9 verified); B13 22/40; task-159/160 in progress; no clean; no paid; no release",
   "d401": "task-159 26b895d8 accepted (B13 R9-R20 source diff empty; 28/28 probes; R-12 11/11; C12 CLOSED/UNVERIFIED 0; matrix 129; CI 8 rounds success, R18/R19 in_progress; R9 att1 P-18 retained; no clean); task-161 verify CI follow-up; B13 22/40 R23 running; task-160 independent in_progress; no paid; no release",
