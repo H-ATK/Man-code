@@ -63,3 +63,13 @@
 ## 6. 边界
 - 不发布/无 Release/remote tags=0；P0 不 waiver；L2；B10 非 B9；IR-83 OPEN；Gate-L NOT_PASSED；1.0 未完成。
 - 本文不改变代码/CI/发布；§3.4 待用户点头后再改；**不把估计当发票**。
+
+## 7. 用户提供 usage report（mm.pdf）核对结果（2026-12-27 18:3x；D366）
+
+> 用户通过 `mm.pdf`（GitHub Billing → Usage → 获取使用报告，6 页）提供明细。Lead 解析全部 51 行（2026-12-12..2026-12-27；product=actions；repository：Man-code 50 行、dsh-usage 1 行）：
+- **gross_amount 合计 $318.794618；discount_amount 合计 $318.794618；net_amount 合计 $0.00；51 行全部 net=0**。
+- 分 SKU：Windows 23,853.1 分钟 gross $238.531；Linux 12,043 分钟 gross $72.258；Linux ARM 1,601 分钟 gross $8.005；storage 1.840362 GB-h gross $0.000618；全部 discount=gross、net=0。
+- 配套证据：付款历史“您尚未支付任何款项”；无付款方式/无订阅；截图 12/12–12/14 “总金额” $1.73/$1.27/$1.36、“账单金额” $0.00。
+- **结论（以用户提供的报告为准）：$300+ 是 gross 使用量价值，不是欠款；实际 net/账单 = $0；没有发票/付款记录/支付方式，GitHub 无法扣款；用户不需要支付这 $300，也不需要为它绑定银行卡。** Actions 被停是“无支付方式/spending limit”导致私有仓不可用，不是债务；Man-code 已公开→标准 runner 免费；后续不会再产生。
+- **仍未解释**：report 未给 discount 原因（可能免费/优惠/无支付方式等）；以 net=0、付款历史空、无发票为准；若 Billing→概览 显示“应付/Overdue”再联系 Support；否则无需 Support/付款。
+- **教训/成本纪律不变**：即使 gross 由 discount 抵消，gross 仍达 $318.79（≈37,497 分钟），说明我们的 CI 流程极度浪费免费额度/资源；**Man-code 长期公开；docs/state-only 用 `[skip ci]`；代码/fix 才全量 CI；每轮单次推送；不再单独状态推送；不做私仓无限量 CI**；取消排队 docs CI/paths-ignore 待用户确认；B10 非 B9；不发布/P0 不 waiver/L2。

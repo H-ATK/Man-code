@@ -1,6 +1,6 @@
 {
   "stage": "**B10 7/40（R1–R4 FP FIXED；R5 GAP-25 探针；R6 GL-04a drop(p.s) A53；R7 GAP-25 探针批 2；borrow 172；测试 1907；非 B9）**；**B9 40/40 收口；clean 36/40；P36a/P36c clean、P36b/P36 不 clean（D355）**；**IR-83 [P0] OPEN（v56：83/OPEN 8；P0 4；P2 4；closed 67；P0 45/41）**；**用户选 C → Gate-L 其他关键块**；**D363/D365：每轮单次推送**；**D364：R8+ GAP-03 → GAP-07/GL-04d → GL-04c → GL-11j**；**Gate-L NOT_PASSED；1.0 未完成**；无发布/P0 不 waiver/L2；不预判 v57。",
-  "updated_at": "2026-12-27T18:28:32+08:00",
+  "updated_at": "2026-12-27T22:35:00+08:00",
   "tests": 1907,
   "commit": "B10-R7（本轮单 commit；见 git log）",
   "release_status": "NO_RELEASED_VERSION；Gate-L NOT_PASSED；1.0 未完成；发布仅用户决定",
@@ -459,8 +459,10 @@
     "rounds_committed": 7,
     "rounds_total": 40,
     "current_round": 7,
-    "state": "B10 7/40；R7 收口（GAP-25 探针批 2；非 B9）",
-    "ci_backfill": "R1–R5 4/4（R2 hash-fix windows audit flake 如实）；R6 in_progress；R7 待"
+    "state": "B10 7/40; R1-R4 FP fixes; R5-R7 GAP-25/GL-04a core; borrow 172/test 1907/matrix 114; R8+ GAP-03 -> GAP-07/GL-04d -> GL-04c -> GL-11j; non-B9; no B10 clean",
+    "ci_backfill": "R1–R5 4/4（R2 hash-fix windows audit flake 如实）；R6 in_progress；R7 待",
+    "r6": "R6 GL-04a drop(p.s) A53 CLOSED (mainline)",
+    "r7": "R7 GAP-25 error-compile probes batch 2 (B9 closure shapes + B10-R6 drop(field); 10/10)"
   },
   "ci_status": "D321 账单阻塞（R32–R40 未 clean）→ D352 用户选 B 临时公开 → D353 保持 public；D354：R32/R36/R40 均 4/4 success；D355 clean 36/40（P36a/P36c clean、P36b/P36 不 clean）；B10-R1 run 52088269927 4/4 success；B10-R2 runs 52090083299/52090107261 排队/进行中",
   "p36": {
@@ -496,11 +498,13 @@
   "billing_incident": {
     "date": "2026-12-27",
     "user_report": "GitHub owes $300+",
-    "verified": "Man-code Dec 1-28 total_count=2500 runs; sampled newest 800: 678 success/108 failure/14 other; success avg wall 13.6m; 4 jobs (Windows ~12-15m 2x, linux-full 8-9m, ubuntu/arm ~1m); other 10 private repos Dec runs=0; public since ~17:10; token scopes gist/repo/workflow; billing API 404",
+    "verified": "Man-code Dec total_count=2500 runs; sample 800: 678 success/108 failure/14 other; success avg 13.6m; 4 jobs; other 10 private repos 0 runs",
     "cause": "Lead/CI process: every push including docs/state/backfill triggered full 4-job CI; no paths-ignore/batching/minute monitoring; Lead responsibility",
     "estimate": "rough 2,000+ successful runs x 35-40 billable min ~70-80k min; hundreds USD range; exact invoice/included plan/other services unverified; not an invoice",
     "actions": "public now free; recommend spending limit $0; check Usage/Invoices; Support draft; pending user approval: cancel queued docs CI + paths-ignore + batch; no card/token sharing; no guarantee",
-    "doc": "docs/l9.5/github-actions-usage-incident-2026-12-27.md"
+    "doc": "docs/l9.5/github-actions-usage-incident-2026-12-27.md",
+    "user_report_net": "mm.pdf 51 rows (12/12-12/27; Man-code 50, dsh-usage 1): gross $318.794618; discount $318.794618; net $0.00 all rows; Windows 23853.1m gross $238.531; Linux 12043m $72.258; ARM 1601m $8.005; storage $0.000618; payment history empty; no payment method/subscription; ACTUAL OWED $0; gross usage is not debt",
+    "conclusion": "User does NOT owe $300; net=$0; do not pay/bind card/add payment; Actions block = no payment/spending limit; Man-code public free; no support needed unless overview shows due; gross usage waste remains; cost discipline [skip ci]/single push/public"
   },
   "ci_governance": "pending user: cancel queued docs/state-only CI; paths-ignore for status/AGENTS/HANDOFF/19/docs/l9.5; batch commits; monitor minutes/queue; no private CI without limit; public free",
   "d363": "GitHub Actions billing incident: user reports $300+; verified Man-code Dec total 2500 runs; sample 800: 678 success/108 failure/14 other; avg 13.6m; 4 jobs; other 10 private repos 0 runs; token lacks billing; likely Actions overage from frequent docs/state-triggered full CI; Lead responsibility; doc github-actions-usage-incident + Support draft; recommend spending limit $0/check invoices/support; pending user for cancel queued docs CI + paths-ignore; task-121 dac18edb accepted; B10 2/40; IR-83 OPEN; no release/P0 waiver/L2",
@@ -509,5 +513,6 @@
   "d364": "R1–R3 FP；R4=A13 FP；R5 core-first GAP-25；R6 core-first GL-04a；R7+ GAP-03 → GAP-07/GL-04d → GL-04c → GL-11j",
   "d_hist": "D354 CI 全绿；D355 clean 36/40（P36a/P36c clean、P36b/P36 不 clean）；D357 B2 批准/B5 未授权；D362 task-118 验收",
   "billing_screenshot": "Usage page: Dec total usage curve ~$330; rows 12/12-12/14 total $1.73/$1.27/$1.36 but billed amount $0.00; need user check 账单金额/invoices/payment history; if invoice $300+ -> Support adjustment; if billed low -> do not pay yet; no Lead billing access",
-  "d365": "docs/state-only 用 [skip ci]；代码/fix 绝不 skip；B10 每轮单次推送"
+  "d365": "docs/state-only 用 [skip ci]；代码/fix 绝不 skip；B10 每轮单次推送",
+  "d366": "mm.pdf usage report: 51 rows, gross $318.794618, discount $318.794618, net $0.00; payment history empty/no payment method/no subscription -> user does NOT owe $300; no payment/binding; gross is usage not debt; Actions blocked by no payment/spending limit; public repo free; cost discipline; B10 7/40; B3 wait; IR-83 OPEN; no release/P0 waiver"
 }
