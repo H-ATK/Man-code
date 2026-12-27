@@ -62,6 +62,7 @@
 - Pure：Gate-S；PC/桌面；`.pck`/`.gm` 非库；安全/可追踪硬 NFR，不夸大绝对安全；白帽可选组件。
 - 库/驱动/UI 发布：D98 `.manpkg`/D99 整包验证；当前无 `.manpkg`/验证器/registry。
 - 兼容：D93 隔离/可选/非 TCB/可卸载；D94 AOT/胖包；不新增语法/设备特判。
+- **命名（D310）**：终端应用 **`ManTerm`**（`manterm`；可选短别名 `mterm`；中文“Man 终端”）；Shell **`ManShell`**（`mansh`）；**`CLI` 仅通用术语**（Command-Line Interface），不作产品/可执行名；**未实现/未冻结**（Pure/Gate-S 后；Gate-L/Gate-E 未过，不写实现）；不新增 Gate/不改 1.0/BOMB。
 
 ## 7. 文档/状态维护
 - 状态：`HANDOFF.md`、`status/manifest.json`、`19`、`规划清单/Man三环Gate清单.md`、B9 台账 `docs/l9.5/mainline-40-rounds-2026-12-26-b9.md`。

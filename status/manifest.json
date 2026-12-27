@@ -1,6 +1,6 @@
 {
   "stage": "**工作中（D309；goal active/armed；B9 R1–R40）**；**B9 29/40（R1–R29 收口；R21–R27 clean；R28 收口 `f0c8a803`/回填 `5ffd80d2`（P35h 2A `c1318172`；verify R28 待）；R29 收口 `TBD`/回填 `TBD`；门 `TBD`；borrow 159；P35 复核 R29/verify R29 待；R30–R40 待）**；**IR-83 [P0] OPEN（v56：83/OPEN 8；P0 4：IR-01/02/03/83；P2 4；closed 67；P0 45/41）**；**Gate-L NOT_PASSED；Gate-E 被 L 阻塞；Gate-S 被 E 阻塞；1.0 未完成**；**GitHub H-ATK：11 非 fork 私有（含 Man-code；D302/D303）+ 2 公开（dsh-usage、fork awesome-dsh-plugin）；Gitee：`man-lang` 私有、`dsh-usage` 公开（6 releases/11 assets）；PAT 已撤销**；**状态文件已瘦身（D293）；新节奏见 process**；无发布/P0 不 waiver/L2。",
-  "updated_at": "2026-12-27T12:48:44+08:00",
+  "updated_at": "2026-12-27T13:15:00+08:00",
   "tests": 1891,
   "commit": "TBD",
   "release_status": "NO_RELEASED_VERSION；Gate-L NOT_PASSED；1.0 未完成；发布仅用户决定",
@@ -360,5 +360,33 @@
   "d306": "R28 stall: linux-full CI No space left on device since D302; R28 not clean; R29 not started; keep-private + CI free-disk step recommended; user/mainline decision pending; CI API now private (use stored credential)",
   "d307": "verify R27 da260a35；R27 clean 由 Lead 记；B9 27/40 clean；R28 未 clean（CI 清盘修复 2f97fb82 运行中）；R29 未起；IR-83 OPEN；v56；不预判 v57",
   "d308": "CI cleanup fix validated: run 52055687562 (41b8d0ff) success 4/4; R28 CI blocker resolved; R28 not clean (backfill/P35h/verify pending); R29 not started; B9 27/40 clean; IR-83 OPEN; v56",
-  "d309": "B9-R28 收口 28/40（f0c8a803/5ffd80d2；门 929.2s/1890；CI 52055687562 4/4；P35h 2A c1318172；未 clean）；verify R28 待；R29 未起；IR-83 OPEN；v56；不预判 v57"
+  "d309": "B9-R28 收口 28/40（f0c8a803/5ffd80d2；门 929.2s/1890；CI 52055687562 4/4；P35h 2A c1318172；未 clean）；verify R28 待；R29 未起；IR-83 OPEN；v56；不预判 v57",
+  "naming": {
+    "decision": "D310",
+    "terminal": {
+      "product": "ManTerm",
+      "display": "Man 终端",
+      "command": "manterm",
+      "short_alias": "mterm",
+      "avoid": "cli"
+    },
+    "shell": {
+      "product": "ManShell",
+      "command": "mansh",
+      "avoid": [
+        "msh"
+      ]
+    },
+    "cli": "generic term Command-Line Interface / 命令行界面 only; not product/executable by default; user alias optional",
+    "consistent_with": {
+      "language": "Man",
+      "compiler": "lanc (old manc)",
+      "editor": "ManStudio",
+      "lsp": "man-lsp",
+      "pkg": "man-pm"
+    },
+    "status": "decided; NOT implemented/frozen/accepted; gates blocked (Gate-L/Gate-E/Gate-S); no new implementation line; no 1.0/BOMB change",
+    "verification": "ManTerm/manterm/ManShell/mansh/mterm had 0 prior hits at D310"
+  },
+  "d310": "Naming (user approved): terminal=ManTerm (manterm; optional mterm; display Man 终端); shell=ManShell (mansh); CLI=generic term only, not product/executable; not implemented/gates blocked; no 1.0/BOMB change"
 }

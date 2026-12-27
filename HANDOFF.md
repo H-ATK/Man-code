@@ -3,6 +3,7 @@
 > 当前值只认 `status/manifest.json` + 本文件；历史在 19/台账/`docs/l9.5`/git。瘦身前副本：`C:\Users\20823\Desktop\Man大文件\token-slim-2026-12-27\`。
 
 ## 当前状态
+- **命名决定（D310）**：终端应用 **`ManTerm`**（`manterm`；可选短别名 `mterm`；中文“Man 终端”）；Shell **`ManShell`**（`mansh`）；**`CLI` 仅通用术语**（Command-Line Interface），不作产品/可执行名；**未实现/未冻结**（Pure/Gate-S、编辑器 Gate-E 未过，不写实现）；不新增 Gate/不改 1.0/BOMB。
 - **CI 清盘修复已验证（D308）**：`2f97fb82` 清盘后 CI run `52055687562`（`41b8d0ff`）**success 4/4**（linux-full 绿；对照 `b8b8ea4f` 未清盘仍失败）；保持全部私有；**R28 已回填（未 clean 待 P35h 2A/verify R28）；R29 WIP**；CI API 需认证。
 - **GitHub 可见性（D302）**：`H-ATK` 13 仓中 **11 个非 fork 已转私有**（Man-code/editor/Pure/驱动/UI/dsh-memory-store）；`dsh-usage` 按用户要求保持公开；**fork `awesome-dsh-plugin` 仍公开**（GitHub 422“Public forks can't be made private”）；fork `awesome-dsh-plugin` 按用户决定保留公开（D303）；无 Pages、无删除；Gitee 镜像不变。
 - **B9 28/40**：R1–R28 已收口（R21–R27 clean；R25 `c91b5f27`/回填 `5325e630`；R26 `58bb550b`/回填 `0dbc5d5b`；R27 `5037e4ca`/回填 `e91b498e`；**R28 已收口** `f0c8a803`/回填 `5ffd80d2`；门 929.2s/1890；CI 清盘 `2f97fb82`→`41b8d0ff` run `52055687562` 4/4；borrow 158；P35h 2A/verify R28 待）；R29–R40 待。
