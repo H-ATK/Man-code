@@ -1,8 +1,8 @@
 {
-  "stage": "**B10 6/40（R1–R4 FP FIXED；R5 GAP-25 探针；R6 GL-04a drop(p.s) A53；borrow 172；测试 1906；非 B9）**；**B9 40/40 收口；clean 36/40；P36a/P36c clean、P36b/P36 不 clean（D355）**；**IR-83 [P0] OPEN（v56：83/OPEN 8；P0 4；P2 4；closed 67；P0 45/41）**；**用户选 C → Gate-L 其他关键块**；**D363/D365：每轮单次推送**；**D364：R7+ GAP-03 → GAP-07/GL-04d → GL-04c → GL-11j**；**Gate-L NOT_PASSED；1.0 未完成**；无发布/P0 不 waiver/L2；不预判 v57。",
-  "updated_at": "2026-12-27T18:24:06+08:00",
-  "tests": 1906,
-  "commit": "B10-R6（本轮单 commit；见 git log）",
+  "stage": "**B10 7/40（R1–R4 FP FIXED；R5 GAP-25 探针；R6 GL-04a drop(p.s) A53；R7 GAP-25 探针批 2；borrow 172；测试 1907；非 B9）**；**B9 40/40 收口；clean 36/40；P36a/P36c clean、P36b/P36 不 clean（D355）**；**IR-83 [P0] OPEN（v56：83/OPEN 8；P0 4；P2 4；closed 67；P0 45/41）**；**用户选 C → Gate-L 其他关键块**；**D363/D365：每轮单次推送**；**D364：R8+ GAP-03 → GAP-07/GL-04d → GL-04c → GL-11j**；**Gate-L NOT_PASSED；1.0 未完成**；无发布/P0 不 waiver/L2；不预判 v57。",
+  "updated_at": "2026-12-27T18:28:32+08:00",
+  "tests": 1907,
+  "commit": "B10-R7（本轮单 commit；见 git log）",
   "release_status": "NO_RELEASED_VERSION；Gate-L NOT_PASSED；1.0 未完成；发布仅用户决定",
   "release_policy": {
     "decision": "D121–D125",
@@ -72,7 +72,7 @@
   },
   "tasks": {
     "mainline": "B9 40/40 收口；P36 终稿/verify 验收；用户选 A 修账单（保持私有）；待账单好后重跑 R32/R36/R40 CI；之后 P36 clean 复核/Gate-L 其他块",
-    "mainline_b10": "B10 R1–R40（R1–R4 FP FIXED；R5 GAP-25 探针；R6 GL-04a drop(field) A53；非 B9）；R7+：GAP-03 → GAP-07/GL-04d → GL-04c → GL-11j（D364）；D363/D365 每轮单次推送",
+    "mainline_b10": "B10 R1–R40（R1–R4 FP FIXED；R5/R7 GAP-25 探针；R6 GL-04a drop(field) A53；非 B9）；R8+：GAP-03 → GAP-07/GL-04d → GL-04c → GL-11j（D364）；D363/D365 每轮单次推送",
     "gate_l": "task-114/115 已交；B10-R2–R6 复核待；task-118/119 进行中/待",
     "docs": "task-113/116/117 已验收；B2 手册 14–17；B3/B4 批准；B5 HTML 未授权；external audit package 已交",
     "pending": "clean VM 需用户；UEFI 范围待用户；GAP-35 OPEN",
@@ -455,12 +455,12 @@
     "implication": "public standard runners free; code/CI logs visible; LICENSE MITNC-1.0/source-available; no release/tags"
   },
   "b10": {
-    "rounds_done": 6,
-    "rounds_committed": 6,
+    "rounds_done": 7,
+    "rounds_committed": 7,
     "rounds_total": 40,
-    "current_round": 6,
-    "state": "B10 6/40；R6 收口（GL-04a drop(field)；A53；非 B9）；D363/D365 单次推送",
-    "ci_backfill": "R1 4/4；R2 代码 head 4/4、hash-fix windows audit flake；R3 4/4；R4–R6 待回填"
+    "current_round": 7,
+    "state": "B10 7/40；R7 收口（GAP-25 探针批 2；非 B9）",
+    "ci_backfill": "R1–R5 4/4（R2 hash-fix windows audit flake 如实）；R6 in_progress；R7 待"
   },
   "ci_status": "D321 账单阻塞（R32–R40 未 clean）→ D352 用户选 B 临时公开 → D353 保持 public；D354：R32/R36/R40 均 4/4 success；D355 clean 36/40（P36a/P36c clean、P36b/P36 不 clean）；B10-R1 run 52088269927 4/4 success；B10-R2 runs 52090083299/52090107261 排队/进行中",
   "p36": {

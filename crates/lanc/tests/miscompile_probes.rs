@@ -434,3 +434,71 @@ fn b10_closure_reborrow_probes_across_opt_levels() {
     }
     println!("B10_OPT_PROBES cases={n_cases} opt_levels=4");
 }
+
+// ---------------------------------------------------------------- B10-R7（GAP-25/GL-11j 错编译检测体系化·批 2）：B9 闭包允许形状 + B10-R6 字段析构 多 O 级运行探针
+/// B10-R7（P47/B10 第七轮；**GAP-25/GL-11j 编译器正确性——错编译检测体系化（批 2）**；core-first）：
+/// 把 B9 FN-2 修复后的**允许形状**与 B10-R6 字段析构固化成运行探针，在 `-O0/-O2/-O3/-Os` 断言运行值一致：
+/// - P1 闭包别名链一次（R37/R39）：`f=|| take_w2(sa.w); g=f; g()` → 5；
+/// - P2 分支别名各一次（R41）：`if c { let g=f; r=g() } else { r=f() }` → 5；
+/// - P3 只读闭包别名两次（R39/R42）：`f=|| sa.w.inner.r.a; g=f; g()+g()` → 42；
+/// - P4 `drop(p.s)` 字段析构（B10-R6）：`drop(p.s); p.k` → 1；
+/// - P5 嵌套字段析构：`drop(o.p.s); string_len(o.z)` → 2；
+/// - P6 条件字段析构：`if c { drop(p.s) }; p.k` → 7。
+///
+/// 目的：B9 闭包消费/别名修复与 B10-R6 字段析构不仅“编译放行”，还须**不引入错编译/重复析构/错值**（各 O 级一致）。
+/// 不新开 IR/P0 族；IR-83 保持 OPEN；B10 非 B9；不预判 v57。
+#[test]
+fn b9_b10_closure_drop_probes_across_opt_levels() {
+    let fixture = "struct P181 {\n    a: i64,\n    b: i64,\n    s: String,\n    k: i64\n}\nstruct O181 {\n    p: P181,\n    z: String\n}\nstruct Wn181 {\n    r: &mut P181,\n    s: &mut P181\n}\nstruct W2181 {\n    inner: Wn181,\n    r: &mut P181,\n    s: &mut P181\n}\nstruct SA181 {\n    arr: [W2181; 2],\n    w: W2181\n}\nfn take_w2181(x: W2181) i64 {\n    return x.inner.r.a\n}\n";
+    let mk = |body: &str| {
+        format!("#[panic_handler]\nfn on_panic() ! {{\n    loop {{ }}\n}}\n{fixture}fn main() i64 {{\n    let mut p1: P181 = P181(1i64, 2i64, string_from(\"ab\"), 0i64)\n    let mut q1: P181 = P181(3i64, 4i64, string_from(\"ab\"), 0i64)\n    let mut p2: P181 = P181(5i64, 6i64, string_from(\"ab\"), 0i64)\n    let mut q2: P181 = P181(7i64, 8i64, string_from(\"ab\"), 0i64)\n    let mut p3: P181 = P181(11i64, 12i64, string_from(\"ab\"), 0i64)\n    let mut q3: P181 = P181(13i64, 14i64, string_from(\"ab\"), 0i64)\n    let mut p4: P181 = P181(15i64, 16i64, string_from(\"ab\"), 0i64)\n    let mut q4: P181 = P181(17i64, 18i64, string_from(\"ab\"), 0i64)\n    let mut p5: P181 = P181(21i64, 22i64, string_from(\"ab\"), 0i64)\n    let mut q5: P181 = P181(23i64, 24i64, string_from(\"ab\"), 0i64)\n    let mut p6: P181 = P181(25i64, 26i64, string_from(\"ab\"), 0i64)\n    let mut q6: P181 = P181(27i64, 28i64, string_from(\"ab\"), 0i64)\n    let mut sa: SA181 = SA181([W2181(Wn181(&mut p1, &mut q1), &mut p2, &mut q2), W2181(Wn181(&mut p3, &mut q3), &mut p4, &mut q4)], W2181(Wn181(&mut p5, &mut q5), &mut p6, &mut q6))\n{body}}}\n")
+    };
+    let fixture_min = "struct P181 {\n    a: i64,\n    b: i64,\n    s: String,\n    k: i64\n}\nstruct O181 {\n    p: P181,\n    z: String\n}\n";
+    let mk_min = |body: &str| {
+        format!("#[panic_handler]\nfn on_panic() ! {{\n    loop {{ }}\n}}\n{fixture_min}fn main() i64 {{\n{body}}}\n")
+    };
+    let cases = [
+        (
+            "b10r7_chain2_once",
+            mk("    let f = || -> i64 { return take_w2181(sa.w) }\n    let g = f\n    let z: i64 = g()\n    return z\n"),
+            21,
+        ),
+        (
+            "b10r7_branch_alias",
+            mk("    let c: bool = true\n    let f = || -> i64 { return take_w2181(sa.w) }\n    let mut r: i64 = 0\n    if c { let g = f\n        r = g() } else { r = f() }\n    return r\n"),
+            21,
+        ),
+        (
+            "b10r7_readonly_alias",
+            mk("    let f = || -> i64 { return sa.w.inner.r.a }\n    let g = f\n    let z: i64 = g() + g()\n    return z\n"),
+            42,
+        ),
+        (
+            "b10r7_drop_field",
+            mk_min("    let p: P181 = P181(1i64, 2i64, string_from(\"ab\"), 1i64)\n    drop(p.s)\n    return p.k\n"),
+            1,
+        ),
+        (
+            "b10r7_drop_field_nested",
+            mk_min("    let o: O181 = O181(P181(1i64, 2i64, string_from(\"ab\"), 1i64), string_from(\"cd\"))\n    drop(o.p.s)\n    let n: usize = string_len(o.z)\n    return n as i64\n"),
+            2,
+        ),
+        (
+            "b10r7_drop_field_cond",
+            mk_min("    let c: bool = true\n    let p: P181 = P181(1i64, 2i64, string_from(\"ab\"), 7i64)\n    if c { drop(p.s) }\n    return p.k\n"),
+            7,
+        ),
+    ];
+    let n_cases = cases.len();
+    for (name, src, want) in cases {
+        let path = source(&format!("{name}.man"), &src);
+        for opt in ["-O0", "-O2", "-O3", "-Os"] {
+            assert_eq!(
+                run_exit(&path, opt),
+                Some(want),
+                "{name} {opt}：B9/B10 允许形状的运行值应恒为 {want}（错编译检测）"
+            );
+        }
+    }
+    println!("B9_B10_OPT_PROBES cases={n_cases} opt_levels=4");
+}

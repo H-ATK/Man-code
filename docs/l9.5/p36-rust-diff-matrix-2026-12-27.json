@@ -32,7 +32,7 @@
       "E5/E6 返回含引用聚合/引用（GAP-03；v1 无生命周期；非 FN）"
     ],
     "ir83": "OPEN（不关闭；不新开）",
-    "note": "v56（D346）；B10-R6 GL-04a drop(field)（A53；矩阵 114 行）；IR-83 OPEN；B9 clean 36/40；D363/D365 单次推送；不预判 v57",
+    "note": "v56（D346）；B10-R7 GAP-25 错编译探针批 2（B9 闭包形状+B10-R6 drop(field)）；IR-83 OPEN；B9 clean 36/40；D363/D365 单次推送；不预判 v57",
     "fn_diff": [
       "C23 循环内字段重借用（Man allow / rustc E0499；rustc-conservative；运行时安全；待 Lead 决定）"
     ],
@@ -122,6 +122,12 @@
       "允 D1（→1）/E8 嵌套（→2）/E9 条件（→7）/Vec 字段（→7）；拒 D2/D3（E-USE-AFTER-MOVE）、E1（E-DOUBLE-DROP）、E2/E3（E-BORROW-CONFLICT）、E4（E-DROP-COPY）、E5/E6/E7（E-DROP-REF）；Rust 对照 R1/R6/R4 允、R2 E0382；R3 临时字段 Rust 允/Man 保守、R5 经 Box Rust 允/Man 保守",
       "旧限制测试更新（field_moves/init_flow/box_field_move 改临时/Box 字段负例；dap 注释）；新 `drop_owned_field_moves_out_b10r6`（4 允+9 拒）；borrow 172 不变；总测试 1905→1906；R-12 11/11（2C126DB76A6A847A）；miscompile_probes 9/9",
       "矩阵 114 行：A53=CLOSED B10-R6；**B10 6/40；非 B9；B9 clean 36/40；D363/D365 单次推送**"
+    ],
+    "r47": [
+      "**B10-R7（GAP-25/GL-11j 错编译检测体系化·批 2；core-first）**：`miscompile_probes::b9_b10_closure_drop_probes_across_opt_levels`——B9 闭包允许形状（链别名一次、分支别名各一次、只读别名两次）+ B10-R6 字段析构（`drop(p.s)`/嵌套/条件）→ `-O0/-O2/-O3/-Os` 运行值断言（21/21/42/1/2/7）",
+      "miscompile_probes 9→10；总测试 1906→1907；borrow 172 不变；R-12 11/11（2C126DB76A6A847A）；示例 19 正确；clippy 0；evidence OK（129/1911/6/1905/1907）",
+      "B10 CI 回填：R1 4/4；R2 代码 head 4/4、hash-fix windows audit flake；R3 4/4；R4 8b8e4d85 run 52092558692 4/4；R5 cdcebc93 run 52093080639 4/4；R6 633fb3c8 run 52094542777 in_progress；R7 待",
+      "B10 7/40；非 B9；B9 clean 36/40（D355）；IR-83 OPEN；D363/D365 单次推送"
     ]
   },
   "rows": [

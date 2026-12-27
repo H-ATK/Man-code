@@ -159,6 +159,14 @@
 - **回归**：`crates/lanc/tests/const_array_len.rs`（17 负例）、`crates/lanc/tests/const_len_expr.rs`（表达式正例 + 22 负例）、`l-types` 单测、`const_eval_ops.rs`/`const_eval_float_cast.rs`（共享语义）、`grammar_contract`（G-S-27..30）。
 - **证据**：`docs/l9.5/gl-11a-const-array-len-2026-12-19.md`、`docs/l9.5/gl-11a-const-len-expr-2026-12-19.md`、21 §253/§254。
 
+## P-299（B10-R7，core-first：GAP-25/GL-11j 错编译检测批 2——B9 闭包允许形状 + B10-R6 字段析构 多 O 级运行探针；D363/D365 单次推送）
+- **内容**：`miscompile_probes::b9_b10_closure_drop_probes_across_opt_levels`——P1 链别名一次→21；P2 分支别名各一次→21；P3 只读别名两次→42；P4 `drop(p.s)`→1；P5 嵌套→2；P6 条件→7；6 案例×`-O0/-O2/-O3/-Os` 运行值断言；drop 探针用独立最小 fixture（免 W-UNUSED-VARIABLE 污染 stderr）。
+- **验证**：`miscompile_probes` 9→**10/10**；总测试 1906→**1907**；borrow 172 不变；clippy 0；R-12 11/11（sha `2C126DB76A6A847A`）；示例 19 正确；evidence OK（129/1911/6/1905/1907）。
+- **CI 回填**：R4 4/4；R5 4/4；R6 in_progress；R2 hash-fix windows audit flake（已知偶发族；如实）；R1/R3 4/4；R7 待。
+- **R7 调研（未改代码）**：A14 复现（嵌套闭包根捕获粗化，→R8+ 评估）；A15 当前已允（矩阵待复核）；move-out-of-ref M1–M6 全拒（无 FN）；GAP-07 剩余 ENV/GL-08；GL-04c 需多 crate 设计。
+- **状态**：**B9 40/40 收口、clean 36/40（D355）**；**B10 7/40（非 B9）**；**IR-83 [P0] OPEN（v56 83/OPEN 8；P0 4：IR-01/02/03/83；P2 4；closed 67；P0 45/41）**；用户选 C → Gate-L 其他关键块；无发布；P0 不 waiver；L2；Gate-L 未过；1.0 未完成；不预判 v57。
+- **位置/证据**：`crates/lanc/tests/miscompile_probes.rs`；`docs/l9.5/b10-r7-miscompile-probes-batch2-2026-12-27.md`、B10 台账、P-299、21 §534。
+
 ## P-298（B10-R6，core-first：GL-04a `drop(p.s)` 自有聚合字段显式析构；旧限制测试按新语义更新；D363/D365 单次推送）
 - **旧**：`drop(v)` 只允许直接局部；`drop(p.s)` → E-DROP-REF「必须是直接局部变量（v1 不支持临时/字段）」（GL-04a 剩余边界；Rust 允）。
 - **修（`crates/l-hir/src/check.rs`）**：`is_drop_place`——直接局部或自有 Struct/Tuple 字段链（`p.s`/`o.p.s`/`v.v`）；拒临时字段、下标、解引用、经引用/Box 字段；lowering 复用既有字段 place（`mark_place_moved` + `Drop{place}` + 作用域末仅析构剩余字段）；borrow `check_drop`/move_check/verify/codegen 均按 place 工作。
