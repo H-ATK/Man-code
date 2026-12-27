@@ -11,3 +11,13 @@
 - **状态**：**OPEN [P0]**；R21 WIP 未提交/未收口/未 clean/未独立复核；verify R21 待；**残留裸局部 + 保守 FP→R22+**；IR-83 **不因 R21 部分收口而关闭**；不预判 v57；P0 不 waiver；L2。
 - **v56**：83 findings；CLOSED_BY_REVIEW 66；CWL 1；FIXED 4；PARTIAL 4；OPEN 8（P0 4：IR-01/02/03/83；P2 4：IR-28/29/35/38；P1 0）；closed 67；P0 45/41；IR-78/79/80/81/82 保持 CLOSED_BY_REVIEW；B9 20/40（R21 WIP）；B8 归档 29/40；B7 29/40；GAP-35 OPEN；不预判 v57；不发布；C+4 冻结/C+5=A；Gate-L NOT PASSED；1.0 未完成。
 - **证据**：`docs/l9.5/b9-r21-aggregate-mut-copy-out-2026-12-27.md`；independent P35 候选；R21 WIP（`check.rs`/`borrow_soundness.rs`）；Rust 对照 E0508/E0507/E0382；R21 门/CI/回填/verify 待。
+
+## P35a/R21 追加残留（D283；2026-12-27 08:2x；IR-83 保持 OPEN；不新开 IR）
+
+- **R21 已收口**：`968b7b7c`/回填 `70a53ce5`；门 905.3s/1883 PASS；CI `52029651798` success 4/4 attempt1；borrow 151；B9 21/40；**R21 未 clean/未独立复核**（P35a 报告/verify R21 待）；**R21 为 IR-83 保守部分收口，不关闭 IR-83**。
+- **P35a 发现的同族残留 FN（R20/R21 同行为；报告未列）**：
+  1. **字段/元素目标 ← 数组元素来源**：`sa.w = sa.arr[0]`、`sa.arr[0] = sa.arr[1]`、跨局部 `sa.w = sb.arr[0]`/`sa.arr[0] = sb.arr[1]` → Man 允；Rust **E0508**（源不用也拒）→ 复制出元素互斥别名。
+  2. **字段/元素目标 ← 裸局部聚合**：`sa.w = w`、`sa.arr[0] = w`（W2 源再用）、`sa.w.inner = w`（Wn 源再用）→ Man 允；Rust E0382（源不用时 Rust 允，Man 亦允=OK）。
+  3. **裸局部 Wn 复制（独立根）**：`let w=Wn(&mut p,&mut q); let h:Wn=w; h.r.bump; w.r.bump` → Man 允；Rust E0382；报告称「`let h: Wn = w` 旧已拒」实为构造冲突（C1/C2 复用 p/q）；独立根下同属残留 FN；`let h: W2 = w2` 残留确认（0/0；E0382）。
+- **P35a 追加 FP**：`sa.w = t.0` R21 拒、Rust 允（源不用；保守 FP，报告未列）；既有 `sa.w.inner`/`sa.w`/`w2.inner`/`t.0`/`take_val(sa.w)`。
+- **处置（D283）**：均为 IR-83 同族（含 `&mut` 聚合按值复制/移动 → 别名/源再用），**不新开 IR**；**IR-83 保持 OPEN [P0]**；R22+ 一并覆盖「元素来源→字段/元素目标」「裸局部→字段/元素目标」「裸局部 move 跟踪」及 FP 收口；不预判 v57；P0 不 waiver；L2。
