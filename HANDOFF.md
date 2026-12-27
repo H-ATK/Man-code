@@ -3,6 +3,7 @@
 > 当前值只认 `status/manifest.json` + 本文件；历史在 19/台账/`docs/l9.5`/git。瘦身前副本：`C:\Users\20823\Desktop\Man大文件\token-slim-2026-12-27\`。
 
 ## 当前状态
+- **D354 CI 全绿（R32/R36/R40 4/4）**：R32 `52073235904` att3、R36 `52080147547` att2、R40 `52083678580` att2 全 success；**Man-code 保持公开（D353，不转私有）**；clean 31/40；**已请 independent/verify 复核 P36a/b/c、P36b（FN-2 在 R36 OPEN/R37 修）是否仍不 clean、P36/B9 clean 40/40、IR-83 关闭时机**；Lead 暂不预判 40/40 clean；P0 不 waiver；无发布；goal active。
 - **D353 Man-code 保持公开（不转私有）**：用户 17:26 决定“直接公开 man语言仓库，不转私有了”；已核实 public；其他仓库/Gitee 不变；公开标准 runner 免费；**R32 run `52073235904` att3 success（17:24）**；R36/R40 进行中；clean 31/40 待更新；B10 WIP 不混入；不发布/P0 不 waiver/L2。
 - **D352 用户选 B：临时公开 Man-code**：已 `PATCH` 为 **public（临时）**（17:10 核实；其他仓库未改）；重跑 **R32 run 52073235904（e22917c6，att3）、R36 run 52080147547（7c731280，att2）、R40 run 52083678580（545d8bff，att2）**；轮询中；CI 成功+verify → P36a/b/c clean→P36 clean/B9 clean 40/40→independent/verify 复核→docs/IR-83 时机→**改回私有**；失败保留；不跳 CI/不 waiver；B10 WIP 不混入；goal resumed active。
 - **D350 主线恢复推送核实**：实为 **B10-R1（R41+ FP 收窄）WIP**——`crates/l-borrow/src/check.rs` 未提交（路径敏感消费计数，A40/A47 if/else/提前返回 FP；无测试/报告/任务/推送）；**B9 状态不变**（40/40 收口、clean 31/40、P36 不 clean、CI 账单）；**B10 不是 B9、未入 clean 统计**；Lead 建议暂停 B10，先 CI 恢复→P36 clean/B9 clean→Gate-L 其他关键块；若继续 B10 需新计划/任务/门/CI/verify；**待用户决定**；goal 保持 active；不发布/P0 不 waiver/L2。

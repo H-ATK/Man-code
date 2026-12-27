@@ -44,6 +44,7 @@
 - **🚨 D332 新确认 FN-2（IR-83 同族；P0 级；必修）**：FnOnce 闭包重复调用/可复制（`let g=f`）→ 同一 `&mut` 聚合重复移出→两独占别名；R35 构建 `--run` 实测；Rust E0382；预存 R24–R35；非 R35 回归；**IR-83 同族、不新开 IR/P0 族；IR-83 OPEN；P0 不 waiver；必修 R36（否则 P36c）；修好+CI 前不 clean**；R34 起 FN=0 更正为 FN=2 族。
 - **D337 verify R35/R36（`498e5196`）**：R35 40/40 零回归；R36 波末核；FN-2 独立复现+4 线性化缺口（**R37 已全拒**）；观察 FP 接受冻结；H7/H8 FN-DIFF 接受；P36b 不 clean；R35/R36 未 clean；**R37 收口（FN-2 修复；A40 FP；borrow 166/测试 1898；未 clean）**；R38–R39/R40；IR-83 OPEN。
 - **D340 矩阵 2E（`907f0b9e`）**：R37 FN-2 修复独立确认；FN=2 族均已修（R34/R37），R37 起 FN=0 待 verify；A40 族（if/else/提前返回）保守 FP 冻结；R38 WIP；R38–R39/R40；I-83 不，IR-83 OPEN。
+- **D354 CI 全绿**：R32 52073235904 att3、R36 52080147547 att2、R40 52083678580 att2 均 **success 4/4**；Man-code 公开（D353）；clean 31/40；**P36/B9 clean 待 independent/verify 复核（P36b FN-2 时机）**；不预判 40/40 clean；P0 不 waiver；goal active。
 - **D353 Man-code 长期公开**：用户决定保持 public、不转私有（其他仓库/Gitee 不变）；R32 CI att3 success；R36/R40 待；clean 待更新；不发布/P0 不 waiver/L2。
 - **D352 用户选 B 临时公开**：Man-code 已临时 public；重跑 R32 52073235904（att3）/R36 52080147547（att2）/R40 52083678580（att2）；成功+verify→P36a/b/c clean→P36 clean/B9 clean 40/40→复核→改回私有；B10 WIP 不混入；goal resumed active；不跳 CI/不 waiver。
 - **D350 主线 B10-R1 WIP**：未提交 `check.rs` 路径敏感消费计数（A40/A47 FP 收窄）；无测试/报告/推送；B9 不变（40/40 收口、clean 31/40、P36 不 clean、CI 账单）；B10 非 B9、不入 clean；建议暂停 B10 先 CI/P36 clean→Gate-L 其他；待用户决定；goal active。
