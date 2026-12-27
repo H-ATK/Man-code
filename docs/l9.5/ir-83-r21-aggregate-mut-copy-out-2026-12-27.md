@@ -97,3 +97,10 @@
 - **R26**：`58bb550b`/回填 `0dbc5d5b`；门 796.1s/1888 PASS；CI `52045956329` success 4/4；borrow 156/156；R-12 11/11；`real_bench` 1 passed；30 探针×R25/R26=60/60；Rust 30=13 拒+17 允；P35e A–E + R21 ① 修复；保持拒 6/合法 11；回归 R25 1 diff（R21 ① FP 修复）、其余 0；无新残留 FN。
 - **IR-83 保持 OPEN [P0]、不新开 IR、不关闭**；残留 ack→R27+：return-ref GAP（`return t.0`/`return w`）、`VecExtend`/`VecGet`/`HashMapGet` 未跟踪、复杂/循环重初始化、闭包 env、**HashMap 字段来源未独立构造验证**；v56 不变；不预判 v57。
 - **R25/R26 clean（Lead D301）**：门/CI/回填/P35e `91a797bd`/P35f `5c4ea5c7`/verify `7fecac60` 齐；**B9 26/40**；R27 WIP；R28–R40 待。
+
+## R27 收口（27/40）与 P35g 追加（D304）：vec_get 值聚合元素 + Format/Print 字段读取收口；无新残留 FN；R27 未 clean；R28 待
+
+- **R27 收口**：`5037e4ca`/回填 `e91b498e`/AGENTS fix `5d5b83d3`；门 895.4s/1889 PASS；CI `52048421279` success 4/4；borrow 157/157；R-12 11/11；R26 gate 20/R25 20/R24 12/R23 13/R22 10/R21 13/R20 19/R19 12 0 diff；R27 gate 11=6 允+5 拒；b9r27-probe 3 变化；**R27 未 clean**（P35g 报告/verify R27 待）；**R28 待**；B9 27/40。
+- **P35g（R27 复核）**：R27 保守部分收口通过；**vec_get 值聚合元素**（Vec<W2>/Vec<Wn>/Vec<(W2,i64)>；使用/忽略/实参/格式化）0→1 拒（Rust E0507）；`Vec<i64>` vec_get、`vec_remove`/`vec_pop` 聚合、`&mut *vec_get` 正确重借用保持允；**Format/Print 字段读取**：字段移出/实参移动/容器写入/整 w 移出后 print 0→1 拒；目标/兄弟/重初始化后/分支互斥/纯调用移出保持允；`take_wn(sa.w.inner)` 后再格式读、`take_w2(vec_get(vv,0))` 拒；29 例探针与 Rust 一致；**无新残留 FN**。
+- **FP ack→R28+**：`let z: i64 = vec_get(vv,0).inner.r.a` 读字段/格式化读仍拒（Rust 允；Man 按 VecGet 复制整聚合保守拒）；`return t.0`/`return w` 返回引用 GAP；`VecExtend`/`VecGet` 嵌套/`HashMapGet` 未跟踪；复杂重初始化；闭包 env 字段。
+- **处置**：**IR-83 保持 OPEN、不新开 IR、不关闭**；R28+ 覆盖上述 FP/GAP；R27 未 clean；verify R27/P35g 报告待；v56 不变；不预判 v57。
