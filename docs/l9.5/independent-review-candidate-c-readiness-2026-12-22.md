@@ -833,3 +833,5 @@
 - FN-2：`--run` 实测 a0=33 a1=33 b1=99（两 W2 共享 &mut Pair）；Rust E0382；R24–R35 预存；根因/修建议；IR-83 OPEN；必修；R36 波末门在 R35 树（未含修）→P36b 不 clean；R35 修复零回归；R32/P36a 阻塞；v56 83/OPEN 8；不预判 v57。
 ### P36b 复核：技术核通过；**P36b 不 clean**（CI 账单 + FN-2 OPEN 必修 R37 + R35/R36 verify 待）；B9 36/40；R37–R40=P36c；v56
 - R33–R36 技术核（矩阵/HashMap N/A；A26 16/16；A29 零回归；R36 门 758s PASS）；P36b 不 clean；FN-2 OPEN/R37 必修；R31 clean；R32/P36a 阻塞；B9 36/40、31/40 clean；v56 83/OPEN 8；不预判 v57；无发布/P0/L2。
+### P36 矩阵 2E/R37：FN-2 修复独立确认（旧例全拒、零回归、单次/只读运行正常）；A40 族 FP 扩展（提前返回守卫等；Rust 允/Man 拒；安全）；R38 WIP；v56
+- R37 FN-2 修复独立确认；A40 族 FP（if/else、early-return）；无新 FN；R38 WIP；R37 未 clean；B9 37/40（31/40 clean）；IR-83 OPEN；v56 83/OPEN 8；不预判 v57。

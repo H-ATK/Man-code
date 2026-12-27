@@ -2,7 +2,7 @@
 
 > 角色：独立评审 AI `independent-review`（P36 task-110；L2 只读；只写 `docs/l9.5/independent-review-*`）。触发：**D320（`825d0aff`）**：P36 加速波次（P36a=R31–R32；P36b=R33–R36；P36c/final=R37–R40）；**P36b 前先交 Rust 差分矩阵**（闭包/容器/部分移动/索引/解引用/分支循环/return-ref；列全 FP/FN/必修/接受）；FN/P0/未验证必修；低价值保守 FP 冻结文档化（不写成已验证）；残 FP/GAP→R41+/post-Gate-L；IR-83 OPEN、不自行关；新 P0 族/新 IR 报 Lead；不预判 v57；不发布/P0 不 waiver/L2。
 > **结论摘要（含 2C 更正与 R34 复核；2026-12-27 15:3x–16:2x）**：
-> - **FN（D325 1 族；已由 R34 修复；2C 复核确认）**：**闭包体内元素来源按值复制/移出未被拒**——`take_wn(sa.arr[0].inner)`/`take_w2(sa.arr[0])`/`O2(sa.arr[0])`/tuple/format/条件/本地数组/嵌套闭包/覆写后：**R24–R32 均允（预存；非 R31/R32 回归）→ R34 修（`closure_body` 不复用 `facts.is_empty()` 早退→R21 ① 生效）→ 我独立复测 16/16 例 R32=0→R34=1；闭包外/绑定/vec_push/`*r`/赋值保持拒；无回归**；IR-83 保持 OPEN（同族；不新开 IR）。**R34 起已确认 FN=0（待 P36b 波次 verify）**；**FN-2（16:03 新确认；D332；IR-83 同族；真实运行时别名；R35–；预存 R24–R35；必修 R36/P36c；见 §10）**；**C23 FN-DIFF**（循环内字段重借用；Rust E0499 保守/Man 允/运行时安全/非 P0）经 **Lead D329 判定接受并文档化、不修**；我独立复核未发现真实别名/运行时问题（见 §9.2/§9.8）。
+> - **FN（D325 1 族；已由 R34 修复；2C 复核确认）**：**闭包体内元素来源按值复制/移出未被拒**——`take_wn(sa.arr[0].inner)`/`take_w2(sa.arr[0])`/`O2(sa.arr[0])`/tuple/format/条件/本地数组/嵌套闭包/覆写后：**R24–R32 均允（预存；非 R31/R32 回归）→ R34 修（`closure_body` 不复用 `facts.is_empty()` 早退→R21 ① 生效）→ 我独立复测 16/16 例 R32=0→R34=1；闭包外/绑定/vec_push/`*r`/赋值保持拒；无回归**；IR-83 保持 OPEN（同族；不新开 IR）。**R34 起已确认 FN=0（待 P36b 波次 verify）**；**FN-2（16:03 新确认；D332；IR-83 同族；真实运行时别名；R35–；预存 R24–R35；必修 R36/P36c；见 §10）→ R37 修复（`1fa3347d`；我独立复测旧 FN-2 例 R35→R37 全 0→1、零回归；R37 起已确认 FN=0 待 verify；见 §11）**；**A40 族 FP 扩展（if/else 各一次、提前返回守卫等；Rust 允/Man 拒；安全；冻结候选/R38 可选；见 §11.2）**；**C23 FN-DIFF**（循环内字段重借用；Rust E0499 保守/Man 允/运行时安全/非 P0）经 **Lead D329 判定接受并文档化、不修**；我独立复核未发现真实别名/运行时问题（见 §9.2/§9.8）。
 > - **2C 更正（对我 2B 两处 FP 判断的纠正）**：**(a) 循环/while 重初始化**：Rust 实测 **E0499**（非“允”）→ Man 拒**与 Rust 对齐**，**不是 FP**；原 2B §9.2 “FP”与 D327 的 C12 冻结应更正（见 §9.8）。**(b) 多 cap 闭包移出不相交字段**：clean 探针下 Man 允/Rust 允（**对齐**）；原 2B §9.3 的“FP”系探针基数中 `w2` 已先被 `vec_push(vv,w2)` 移走（误拒非 FP）；同根两 cap/移被捕获/移数组元素均 Man 拒/Rust E0505-E0508 对齐（见 §9.8）。
 > - **必修/未验证（P36b/P36c 必做，不写成已验证）**：**HashMapInsert/HashMapGetOrInsert 字段来源**（R26 报告称跟踪；P35f/verify/本矩阵均未独立构造）；**HashMapGet** 路径；**VecExtend/VecGet 残余路径**（部分已核：嵌套 `Vec<Vec<W2>>`/`Vec<Vec<i64>>` vec_get 拒、push/move 跟踪、vec_extend Vec-of-agg 拒；`HashMapGet` 仍未构造）；**部分 Rvalue 变体**（Format/VecGet/VecSet 等剩余）；**复杂/循环内重初始化组合**；闭包 env 细分剩余（间接/函数调用读 env、多 cap 嵌套）；**&mut 引用字段移出到局部**（`let g: &mut Pair = sa.w.r`：Rust 允/Man 拒；既有规则；归 FP 但需评估是否冻结）。
 > - **低价值保守 FP（建议冻结文档化→R41+/post-Gate-L；待 Lead 决定）**：闭包捕获后**共享读**同被捕获路径（R32）；嵌套闭包/FnMut 写 env；`vec_extend(v1,v2)` 值传递；`vec_extend` Vec 元素（Vec<i64>）；`vec_get` 可变 bump/`&mut *vec_get`；`vec_get` 写=E-NOT-A-PLACE 结构规则；移出 `&mut` 引用字段；闭包经函数/间接读 env；根 `&mut` 写；复杂/循环重初始化保守组合。**不写成已验证**。
@@ -238,3 +238,32 @@
 - **修复建议（供 R36/P36c）**：闭包值线性化——①调用闭包后标记该闭包已消费，再调用拒；②`let g=f` 等闭包赋值按移动处理并标记 f 已移（闭包不可 Copy），再使用 f/调 f 拒；③`f()` 后再 `let g=f`/`g()` 拒；④回归：单次 move 闭包允、只读/共享闭包多次调用允、`let g=f; g()` 允（Rust move 允）、两闭包移同字段拒、闭包内同体重复移动拒；复测 `rt_dc_push`/`rt_dc_copy` 应拒（不再输出 a1=33/b1=99）。
 - **矩阵计数更新**：FN-1（A26）FIXED R34；**FN-2 新增（open；R35–；IR-83 同族；必修）**；D325 族 A29 FIXED R35；FN-DIFF C23/C23b/A32（H7/H8）接受；FP 冻结不变；**D332：R34 起 FN=0 更正为 FN=2 族（R34 后新确认 FN-2）**；不写成已验证；IR-83 OPEN。
 - **R36 状态**：R36 报告（`92fdbcb6`）波末初稿；全量门 16:01:20 启动（R35 树 `d07cb22b`；本 FN-2 不在 R36 代码内，16:03 发现）；CI 仍 D321 账单阻塞；P36b 不 clean（门/CI/verify/FN-2 必修未清）；P36a 待 R32 CI；verify R35/R36 待；R37–R40 待。
+
+## 11. 2E：R37 FN-2 修复独立复核 + **A40 族（if/else、提前返回）保守 FP 扩展**（2026-12-27 16:2x–16:4x；D339）
+
+### 11.1 R37 修复复核（`1fa3347d`；D332/D333 FN-2；closure consumption/linearization）
+
+- **构建**：`ir-p34-r37-target`（worktree `1fa3347d`；exit 0）；R35 构建对照；Rust 1.100.1。
+- **FN-2 修复确认（全部旧 FN 例 R35→R37 0→1）**：`ir-p36b-r35rt`：`rt_dc_push`、`rt_dc_copy` 0→1（R37 `--check`=1、`--run`=1 拒；不再输出 `a1=33/b1=99`）；`ir-p36b-r35dc`：`dc_wn_twice`/`dc_w_twice`/`dc_bump_twice`/`dc_push_twice` 0→1；`ir-p36b-r35dc2`：`dc_copy_closure`/`dc_push_runtime` 0→1；`ir-p36b-r36fn`：`dc_g_then_f`/`dc_f_then_g_call` 0→1；`ir-p36b-r35`：`r35_call_twice` 0→1；R37 探针 N1/N2/N6/N8/N12/N14/N9/L1–L4/L7 0→1；**`let g=f; let h=g; h()`、`let g=f; g()`、单次 move、只读/共享两次、`if` 单分支一次、`loop { f(); break }`、`while { f(); break }`、`while f()>0 { break }`、`if f()>0`、短路、format/tuple 单次调用均保持允（Rust 允，对齐）**；`if c { f() }` + 早返回等 2 次静态使用见 §11.2（FP）。
+- **闭包体 Let 绑定移动已覆盖**：`let h: Wn = sa.w.inner` / `let x: W2 = sa.w` / tuple / O2 / format / if 条件 / 一元 的两次调用全部 0→1 拒（`closure_capture_moves` 覆盖 Let）；**未发现 R37 新 FN**。
+- **零回归**：R35→R37：R24–R36 gate/旧探针、P35a–j、ir-p36a/b 全部 0 diff（除上述 FN-2 例 0→1 与 r37 例）；R35/R34/d325 探针 0 diff；闭包 FP 允许例（R31/R32 不相交捕获/移出等）保持允。
+- **运行时复核**：`rt_single_push` R37 允并 `--run` 正常（a0=33 b0=99；单次消费安全）；`read_only_loop`（只读闭包循环调用）`--run` 正常；`rt_dc_push`/`rt_dc_copy` 编译期拒（不再产生别名）。
+- **计数**：R37 borrow 166/测试 1898；R37 未 clean（CI 账单；P36c 波次门/CI 在 R40）；verify R37 待补；R38 WIP（16:29 观察 check.rs+borrow_soundness.rs 已改）。
+
+### 11.2 【A40 族；FP 扩展；非 FN】闭包“静态使用次数 >1”但路径互斥（Rust 允；Man 拒；安全）
+
+| 模式（Rust 2021） | Man R37 | Rust | 判定 |
+|---|---|---|---|
+| `if c { f() } else { f() }`（每分支各一次） | 拒 | 允 | **FP（A40 已记；保守）** |
+| **`if c { let q=f(); return q } let y=f(); return y`（提前返回守卫）** | 拒 | **允** | **FP（A40 族；新扩展；Rust 路径敏感；常见守卫写法）** |
+| `if c { return f() } return f()` | 拒 | 允 | **FP（A40 族）** |
+| `if c { return f() } else { return f() }` | 拒 | 允 | **FP（A40 族）** |
+| `if c { let g=f; g() } else { f() }`；`if c { z=f() } else { z=f() }` | 拒 | 允 | **FP（A40 族）** |
+| `if c { let g=f; return g() } return f()` | 拒 | 允 | **FP（A40 族）** |
+| `if c { break; f() }`（不可达调用）、`loop { break; f() }` | 拒（若在循环） | 允 | FP（死代码/低价值；未单列） |
+| `if c { f() } else { z=1 }`；`if c { f() }`；`if f()>0`；`if c>0 || f()>0`；`f()` 单次；`format`/tuple 单次调用；`if c { z=f(); return z } return 0` | 允 | 允 | 对齐 |
+| `f()+f()`；同分支两次调用；`let g=f; let h=g; g()`；`let g=f; g(); f()`；`if c { f() }` 后无其它使用 | 拒 | E0382 | 对齐 |
+
+- **性质**：安全（不会产生别名）；仅静态使用计数（>1）未做路径敏感；Rust 按 CFG 判定互斥分支允许；Man 保守拒。**非 FN/P0**；归 **A40 族 FP（冻结候选→R41+，或 R38–R39 若做路径敏感可收）**；**不写成已验证**。
+- **R38 观察**：R38 WIP 已改 `check.rs`+`borrow_soundness.rs`（16:29）；若 R38 收 A40/提前返回 FP，我按 R38 构建复测上述 6 例；若冻结则记录。
+- **证据**：`%TEMP%\ir-p36c-r37*`（Man/Rust 对照）；Rust：if/else both、early-return guard/both、if/else ret、branch alias 均 rc=0；loop_break/while_break/while_cond/if_cond/short-circuit/alias_chain/read_only 均 rc=0；loop_cond_break/two_uses/alias_g 为 E0382。
