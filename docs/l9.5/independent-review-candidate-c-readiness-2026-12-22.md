@@ -818,3 +818,5 @@
 - R30 门/CI/回填完成（967.2s/1892；attempt2 4/4；回填 `2b6f35ea`）；B9 30/40；P35=R21–R30 完成；verify R30 待；R31–R40 属 P36；v56 83/OPEN 8；不预判 v57。
 ### P35j 2A / verify R30：46/46；无新 FN；verify 覆盖 P35 10/10；R30 未 clean；P35 终稿待 R30 clean；v56
 - verify R30 已核（46/46；P35i FP 3 收口；写 E-NOT-A-PLACE 结构规则；无新 FN）；verify 覆盖 P35 10/10；R30 未 clean（待 Lead）；P35 终稿待 R30 clean；R31–R40 属 P36；v56 83/OPEN 8；不预判 v57。
+### P35 终稿（R21–R30 10/10 复核通过；IR-83 OPEN；B9 30/40；FP/GAP→P36；v56）
+- P35 终稿：`independent-review-p35-final-2026-12-27.md`——R21–R30 clean；verify 10/10；门 10/10（失败记录保留）；borrow 151→160；测试 1883→1892；无已确认残留 FN；未验证项不写成已验证；FP/GAP 清单→R31+/P36（闭包整根 env、`vec_get` 可变/写、`vec_extend` 值传递、返回引用 GAP、Vec-of-agg/HashMapGet、复杂重初始化）；B9 30/40；P36 task-110（R31 WIP 未碰）；v56 83/OPEN 8；不预判 v57；无发布/P0/L2。

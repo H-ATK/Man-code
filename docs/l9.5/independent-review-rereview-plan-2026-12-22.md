@@ -763,3 +763,5 @@
 - R30 门/CI/回填完成；B9 30/40；P35 终稿待 verify R30+Lead 记 clean；R31–R40 属 P36；v56 不变；不预判 v57；无发布/P0/L2；task-106 in_progress。
 ### P35j 2A / verify R30：R30 verify 已核；P35 终稿待 R30 clean；R31–R40 属 P36；v56
 - verify R30 已核（46/46；与 P35j 一致）；R30 未 clean（待 Lead）；P35 终稿待 R30 clean；R31–R40 属 P36；v56 不变；不预判 v57；无发布/P0/L2；task-106 in_progress。
+### P35 终稿（R21–R30 10/10；IR-83 OPEN；P36 task-110 R31–R40 每 2 轮批次；v56）
+- P35 终稿已出：`independent-review-p35-final-2026-12-27.md`；R21–R30 clean；verify 10/10；P35 遗留 FP/GAP→R31+/P36；未验证项不写成已验证；B9 30/40；**P36 task-110（R31–R40；R31 WIP 未碰）**；R40 后 P36 终稿 + B9 40/40 复核汇总；不预判 v57；无发布/P0/L2。
