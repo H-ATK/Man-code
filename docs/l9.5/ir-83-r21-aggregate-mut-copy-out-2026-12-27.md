@@ -131,3 +131,5 @@
 - **保守 FP→R30+**：`vec_get(vs,0).arr[0].inner.r.a`（字段后 Index）拒（Rust 允）；`vec_get(...).inner.r.bump`/`&mut *vec_get`/写标量拒（Rust 允；复制 &mut 保守）；闭包整根 env；`return t.0`/`return w` GAP；Vec-of-agg/HashMapGet/复杂重初始化。
 - **R29 CI**：run `52059086531`（`9f29ef6b`）failure，但**仅 windows-latest DAP 偶发**：`dap_pause_during_step_in_into_long_call_then_continue`（`dap.rs:15998`；106 passed; 1 failed）；linux-full **success**、ubuntu/arm success；同族偶发（R28 attempt1/R22 P-18/R13 attempt1）；**R29 未 clean**，需重跑 windows/新 run；新 run `52060732333`（`f1c06c70`）in progress。
 - **状态**：B9 28/40；R28 未 clean（verify R28 待）；R29 未 clean（CI 重跑/回填待；P35i 报告待）；R30 未起；IR-83 OPEN v56、不新开/不关闭；D310 命名无异议；不预判 v57。
+
+- **R29 CI 补充（D311）**：R29 代码已有绿 CI——`f1c06c70`（含 `9f29ef6b` R29 修复 + D310）run `52060732333` **success 4/4**；`1a26b2d8` run `52060903034` 仅 windows-latest 失败，为 **`boot_image_runs_the_man_kernel_in_long_mode`（`crates/lanc/tests/boot.rs:272`；9 passed/1 failed）QEMU 启动偶发**（非 DAP、非 R29 代码）；`9f29ef6b` run `52059086531` attempt2 windows in_progress；**R29 回填仍 ⏳、未 clean**；R30 未起；R28/R29 verify 待。

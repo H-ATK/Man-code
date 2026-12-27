@@ -1,6 +1,6 @@
 {
   "stage": "**工作中（D309；goal active/armed；B9 R1–R40）**；**B9 29/40（R1–R29 收口；R21–R27 clean；R28 收口 `f0c8a803`/回填 `5ffd80d2`（P35h 2A `c1318172`；verify R28 待）；R29 收口 `TBD`/回填 `TBD`；门 `TBD`；borrow 159；P35 复核 R29/verify R29 待；R30–R40 待）**；**IR-83 [P0] OPEN（v56：83/OPEN 8；P0 4：IR-01/02/03/83；P2 4；closed 67；P0 45/41）**；**Gate-L NOT_PASSED；Gate-E 被 L 阻塞；Gate-S 被 E 阻塞；1.0 未完成**；**GitHub H-ATK：11 非 fork 私有（含 Man-code；D302/D303）+ 2 公开（dsh-usage、fork awesome-dsh-plugin）；Gitee：`man-lang` 私有、`dsh-usage` 公开（6 releases/11 assets）；PAT 已撤销**；**状态文件已瘦身（D293）；新节奏见 process**；无发布/P0 不 waiver/L2。",
-  "updated_at": "2026-12-27T13:15:00+08:00",
+  "updated_at": "2026-12-27T13:35:00+08:00",
   "tests": 1891,
   "commit": "TBD",
   "release_status": "NO_RELEASED_VERSION；Gate-L NOT_PASSED；1.0 未完成；发布仅用户决定",
@@ -71,7 +71,7 @@
     "status": "frozen"
   },
   "tasks": {
-    "mainline": "B9 R1–R40；R29 修复 9f29ef6b（P35g FP 收口；CI 仅 windows DAP 偶发；未 clean）；需重跑 windows/新 run；R30 未起；R28 verify 待",
+    "mainline": "B9 R1–R40；R29 修复 9f29ef6b；CI 绿已见 f1c06c70 run 52060732333 4/4；需回填 R29；R30 未起；R28/R29 verify 待",
     "p35_independent": "task-106; P35=R21–R30；R21–R27 clean；P35i 预报告；P35i 报告待 R29 CI/回填；R28/R29 verify 待",
     "p35_verify": "task-107; R21–R27 已核；R28/R29 待（R28 门/回填/CI 齐；R29 CI windows DAP 偶发待重跑）",
     "docs_task105": "completed（4338af84；R20/P34 批次；D288）",
@@ -178,9 +178,10 @@
     },
     "r29": {
       "commit": "9f29ef6b",
-      "status": "fix committed; gate 10=5+5; CI run 52059086531 failure only windows DAP flake; not clean (CI rerun/backfill + verify R29 pending); R30 not started",
+      "status": "fix committed; gate 10=5+5; CI green on f1c06c70 (52060732333 4/4); R29 backfill pending; not clean; verify R28/R29 pending; R30 not started",
       "p35i_pre": "P35g FP vec_get(vv,0).inner.r.a fixed; no new FN; conservative FP -> R30+; b9r29-probe 16 (6 changes); borrow 159",
-      "r30": "not started"
+      "r30": "not started",
+      "ci": "R29 code green on f1c06c70 (includes 9f29ef6b) run 52060732333 success 4/4; 1a26b2d8 run 52060903034 fails only windows boot_image_runs_the_man_kernel_in_long_mode (boot.rs:272; 9 passed/1 failed; QEMU boot flake, not DAP); 9f29ef6b run 52059086531 attempt2 windows in progress; R29 backfill pending"
     }
   },
   "goal": {
