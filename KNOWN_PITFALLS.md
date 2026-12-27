@@ -159,6 +159,15 @@
 - **回归**：`crates/lanc/tests/const_array_len.rs`（17 负例）、`crates/lanc/tests/const_len_expr.rs`（表达式正例 + 22 负例）、`l-types` 单测、`const_eval_ops.rs`/`const_eval_float_cast.rs`（共享语义）、`grammar_contract`（G-S-27..30）。
 - **证据**：`docs/l9.5/gl-11a-const-array-len-2026-12-19.md`、`docs/l9.5/gl-11a-const-len-expr-2026-12-19.md`、21 §253/§254。
 
+## P-336（B13-R10，task-153 DAP 测试加固（非 P0；test-only；不称 clean）：固定 2.4s/1s sleep → 轮询/超时 + proc_cpu Err 细节；3 测试本机 PASS）
+- **背景**：task-148 triage——`241cd7dd` run 52107148295 att1 Windows 3 个 `dap_disconnect_keep_debuggee_*_runs_free`（318/319/320）失败在 `dap.rs:12237/12463/12659`（固定 2.4s sleep 后 `proc_cpu().expect` 无采样/进程）；att2 免费 rerun 一次 success → 历史 flaky 候选、根因未完全证实；att1 failure 保留；**不称 clean**。
+- **改（`crates/lanc/tests/dap.rs`；test-only）**：`proc_cpu_detail(name)->Result<f64,String>`（Err 分因：powershell 启动失败 / 非零退出+stderr / 进程不存在 stdout 空 / 解析失败）；`wait_proc_cpu_alive(name, 2400ms, 20s)` 轮询（≥min_wait 持续可采样即返回；替代固定 sleep 2400ms）；`wait_proc_cpu_growth(name, base, 0.2s, 10s)` 轮询 CPU 增长（替代固定 sleep 1000ms）；超时 Err 带名字/最后原因/采样历史。三个测试改用两者；**语义断言不变**（越过 slow 返回点后仍存活 + CPU 增量 >0.2s），保留 `assert!(cpu2 - cpu1 > 0.2)`。
+- **验证**：3 测试**本机实跑 PASS**（5.93s / 6.73s / 5.84s）；`cargo test -p lanc --test dap --no-run` 通过（107 tests）；clippy --all-targets 0；tests 1943/6/1937/1939 不变；evidence 重生成 `commit=92cc604b…`、`generated_at=22:41:30`、声明 31 处 OK。
+- **矩阵**：129 行不变；`summary.r85`；**B13 10/40**；task-153 完成（mainline）；**不称 clean**。
+- **CI**：本轮 push 含 `crates/lanc/tests/dap.rs` 测试改动 → 触发 CI（下轮回填）；B13-R8 `ff669477` 上轮 in_progress；不预判。
+- **状态**：**B12 停 1/40、B11 停 6/40、B10 停 28/40（保留、不混入）**；**B13 10/40**；非 B9；B9 clean 36/40（D355）不变；IR-83 [P0] OPEN；GL-04c 🟡 未完成（不关闭）；GL-07 CLOSED（F1 限定；Gate-L 仍 NOT_PASSED）；无发布；P0 不 waiver；L2；1.0 未完成；不预判 v57。
+- **位置/证据**：`crates/lanc/tests/dap.rs`；`docs/l9.5/b13-r10-dap-polling-hardening-2026-12-27.md`、B13 台账、P-336、21 §572。
+
 ## P-335（B13-R9，GAP-03 A68 修复（R84；FP 收窄；非新 IR/P0 族）：`drop(dive())` 实参 Never → 允（只求值；不产生 Drop）；A68=FIXED；矩阵 129 行/FIXED 27）
 - **旧（R67 前）**：`drop(dive())`（`dive() -> !`）→ E-DROP-COPY「这个类型不需要析构（Copy/无堆资源），不能 drop」（Rust 允：`drop` 接受 `!`；rustc `drop_never` rc 0）。
 - **修（2 文件）**：① `crates/l-hir/src/check.rs`：`drop` 的 needs_drop 门对 `TyData::Never` 放行（其余 Copy/unit 仍 E-DROP-COPY）；② `crates/l-mir/src/lower.rs` `HirCallee::Drop`：实参类型 Never → `lower_operand(&args[0])`（发 call/副作用）后直接返回 unit，**不产生 `Statement::Drop`**（Never 无值；verify 的 Drop 目标必须 needs_drop 规则不适用；无新 IR）。

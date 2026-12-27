@@ -12065,6 +12065,104 @@ fn main() i64 {
     let _ = std::fs::remove_dir_all(&dir_path);
 }
 
+/// task-153（DAP 加固；非 P0；不改变语义断言）：`proc_cpu` 的带细节版本。
+/// 返回 Err 时说明是「powershell 启动失败 / 非零退出+stderr / 进程不存在(stdout 空) / 输出无法解析(stdout)」，
+/// 供 `wait_proc_cpu_*` 在超时消息里携带（原实现 `Option<f64>` 丢弃全部原因，241cd7dd att1 DAP 失败无法判读）。
+fn proc_cpu_detail(name: &str) -> Result<f64, String> {
+    let pname = name.trim_end_matches(".exe");
+    let out = Command::new("powershell")
+        .args([
+            "-NoProfile",
+            "-Command",
+            &format!(
+                "$p = Get-Process -Name '{pname}' -ErrorAction SilentlyContinue | Select-Object -First 1; if ($p) {{ [Console]::Write($p.CPU) }}"
+            ),
+        ])
+        .output()
+        .map_err(|e| format!("powershell 启动失败（{name}）：{e}"))?;
+    let stdout = String::from_utf8_lossy(&out.stdout).trim().to_string();
+    let stderr = String::from_utf8_lossy(&out.stderr).trim().to_string();
+    if !out.status.success() {
+        return Err(format!(
+            "powershell 退出 {:?}（{name}）；stdout={stdout:?} stderr={stderr:?}",
+            out.status.code()
+        ));
+    }
+    if stdout.is_empty() {
+        return Err(format!(
+            "进程 `{name}` 不存在或 Get-Process 无 CPU 值（stdout 空；stderr={stderr:?}）"
+        ));
+    }
+    stdout
+        .parse::<f64>()
+        .map_err(|e| format!("无法解析 CPU 采样 {stdout:?}（{name}）：{e}"))
+}
+
+/// task-153：轮询等待「目标在 `min_wait` 内持续存活且 CPU 可采样」（替代固定 `sleep(2400ms)`）。
+/// 每 100ms 采样；一旦已等满 `min_wait` 且最后一次采样成功 → 返回该 CPU（秒）。`timeout` 内若进程消失/采样失败
+/// 持续到超时 → Err 带名字/最后原因/采样历史；进程中途短暂消失但随后恢复可采样不影响（轮询容忍时序抖动）。
+fn wait_proc_cpu_alive(name: &str, min_wait: Duration, timeout: Duration) -> Result<f64, String> {
+    let start = std::time::Instant::now();
+    let mut last_err = String::new();
+    let mut samples: Vec<String> = Vec::new();
+    while start.elapsed() < timeout {
+        match proc_cpu_detail(name) {
+            Ok(cpu) => {
+                if samples.len() < 12 {
+                    samples.push(format!("{cpu:.2}s"));
+                }
+                if start.elapsed() >= min_wait {
+                    return Ok(cpu);
+                }
+            }
+            Err(e) => last_err = e,
+        }
+        std::thread::sleep(Duration::from_millis(100));
+    }
+    Err(format!(
+        "在 {:?} 内目标 `{name}` 持续可采样（min_wait={:?}）未满足（超时）；最后原因：{last_err}；采样历史：[{}]",
+        timeout,
+        min_wait,
+        samples.join(", ")
+    ))
+}
+
+/// task-153：轮询等待「CPU 相对 `base` 增长 > `min_delta`」（替代固定 `sleep(1000ms)`）。
+/// 每 100ms 采样；增长达标即返回新 CPU（秒）；超时（仍无增长/进程消失/采样失败）→ Err 带 base/最后原因/采样历史。
+fn wait_proc_cpu_growth(
+    name: &str,
+    base: f64,
+    min_delta: f64,
+    timeout: Duration,
+) -> Result<f64, String> {
+    let start = std::time::Instant::now();
+    let mut last_err = String::new();
+    let mut samples: Vec<String> = Vec::new();
+    while start.elapsed() < timeout {
+        match proc_cpu_detail(name) {
+            Ok(cpu) => {
+                if samples.len() < 18 {
+                    samples.push(format!("{cpu:.2}s"));
+                }
+                if cpu - base > min_delta {
+                    return Ok(cpu);
+                }
+                last_err = format!(
+                    "CPU {cpu:.2}s 相对 base {base:.2}s 增量 {:.2}s ≤ {min_delta:.2}s",
+                    cpu - base
+                );
+            }
+            Err(e) => last_err = e,
+        }
+        std::thread::sleep(Duration::from_millis(100));
+    }
+    Err(format!(
+        "在 {:?} 内目标 `{name}` 的 CPU 相对 base {base:.2}s 未增长 >{min_delta:.2}s（超时）；最后原因：{last_err}；采样历史：[{}]",
+        timeout,
+        samples.join(", ")
+    ))
+}
+
 /// 第 318 轮：**`next` 越过长调用期间 `pause` 停住**（298 清理路径：恢复 temp_break 原字节、清 StepState/TF）
 /// 后再 `disconnect {"terminateDebuggee":false}`——覆盖「暂停清理 + 保活 detach」组合：目标须被保活、解冻并继续运行；
 /// 若 298 的 temp_break 未恢复（返回地址残 0xCC）或 detach 未放行，目标返回 main 时会崩/不跑。
@@ -12214,36 +12312,25 @@ fn main() i64 {
     );
     // 取目标进程 CPU 时间（秒；Busy 循环每 1s 约 +1s）。用于区分「真在跑 k 循环」vs「暂停/已崩（WER 残留）」
     // ——单纯 tasklist 存活判定分不出崩溃后还在 WER 里的进程（318 实验：残 0xCC 崩溃后进程仍可存活 >2s）。
-    let proc_cpu = |name: &str| -> Option<f64> {
-        let pname = name.trim_end_matches(".exe");
-        let out = Command::new("powershell")
-            .args([
-                "-NoProfile",
-                "-Command",
-                &format!(
-                    "$p = Get-Process -Name '{pname}' -ErrorAction SilentlyContinue | Select-Object -First 1; if ($p) {{ [Console]::Write($p.CPU) }}"
-                ),
-            ])
-            .output()
-            .ok()?;
-        String::from_utf8_lossy(&out.stdout)
-            .trim()
-            .parse::<f64>()
-            .ok()
-    };
-    // 等 2.4s：足够 slow(800M) 跑完并返回 main——若返回地址残 0xCC（298 清理缺失）→ 此刻已崩（CPU 冻结/进程消失）；
-    // 若仍被 pause 冻结 → CPU 冻结；正常 → 已进入 k(8e9) 第二长循环、持续吃 CPU。
-    std::thread::sleep(std::time::Duration::from_millis(2400));
-    let cpu1 = proc_cpu("dk318.exe").expect(
-        "目标应在解冻后越过 slow 返回点继续运行（2.4s 后仍存活；若已消失说明返回地址残 0xCC 崩溃/未解冻）",
-    );
-    std::thread::sleep(std::time::Duration::from_millis(1000));
-    let cpu2 = proc_cpu("dk318.exe")
-        .expect("目标应仍在 k 循环内存活（若刚消失说明返回地址残 0xCC 崩溃/被终止）");
+    // task-153（DAP 加固；非 P0）：原「固定 sleep(2400ms) + 固定 sleep(1000ms) + proc_cpu().expect」在 Windows 高负载下
+    // 会因采样/进程时机误报 flaky（241cd7dd att1 3 个 runs_free 测试失败的失败点）。改为轮询：等待目标在 min_wait 内持续
+    // 可采样（替代 2.4s 固定 sleep），再等待 CPU 相对 base 增长 >0.2s（替代 1s 固定 sleep）；超时/进程消失时 Err 带
+    // 「名字/最后原因/采样历史」。语义断言不变：仍要求越过 slow 返回点后仍存活、且真正在 k 循环里吃 CPU。
+    let cpu1 = wait_proc_cpu_alive(
+        "dk318.exe",
+        Duration::from_millis(2400),
+        Duration::from_secs(20),
+    )
+    .unwrap_or_else(|e| {
+        panic!("解冻后目标应越过 slow 返回点继续运行（轮询加固；原 2.4s 固定 sleep）：{e}")
+    });
+    let cpu2 = wait_proc_cpu_growth("dk318.exe", cpu1, 0.2, Duration::from_secs(10))
+        .unwrap_or_else(|e| {
+            panic!("保活目标应真正恢复运行（CPU 增量 >0.2s；轮询加固；原 1s 固定 sleep）：{e}")
+        });
     assert!(
         cpu2 - cpu1 > 0.2,
-        "暂停后保活的目标应真正恢复运行（CPU 时间 1s 内应增长；cpu1={cpu1:.2}s cpu2={cpu2:.2}s → 差 {:.2}s；差≈0 说明仍被挂起/已崩在 WER）",
-        cpu2 - cpu1
+        "暂停后保活的目标应真正恢复运行（CPU 增量应 >0.2s；cpu1={cpu1:.2}s cpu2={cpu2:.2}s）"
     );
     let pid = proc_pid("dk318.exe").expect("CPU 采样时目标应仍存活");
     let killed = Command::new("taskkill")
@@ -12442,34 +12529,25 @@ fn main() i64 {
         proc_pid("dk319.exe").is_some(),
         "pause(stepOut 期间) 后 disconnect(terminateDebuggee=false) 目标应仍存活（若立即消失说明 Drop 仍 kill）"
     );
-    let proc_cpu = |name: &str| -> Option<f64> {
-        let pname = name.trim_end_matches(".exe");
-        let out = Command::new("powershell")
-            .args([
-                "-NoProfile",
-                "-Command",
-                &format!(
-                    "$p = Get-Process -Name '{pname}' -ErrorAction SilentlyContinue | Select-Object -First 1; if ($p) {{ [Console]::Write($p.CPU) }}"
-                ),
-            ])
-            .output()
-            .ok()?;
-        String::from_utf8_lossy(&out.stdout)
-            .trim()
-            .parse::<f64>()
-            .ok()
-    };
-    std::thread::sleep(std::time::Duration::from_millis(2400));
-    let cpu1 = proc_cpu("dk319.exe").expect(
-        "目标应在解冻后越过 slow 返回点继续运行（2.4s 后仍存活；若已消失说明返回地址残 0xCC 崩溃/未解冻）",
-    );
-    std::thread::sleep(std::time::Duration::from_millis(1000));
-    let cpu2 = proc_cpu("dk319.exe")
-        .expect("目标应仍在 k 循环内存活（若刚消失说明返回地址残 0xCC 崩溃/被终止）");
+    // task-153（DAP 加固；非 P0）：原「固定 sleep(2400ms) + 固定 sleep(1000ms) + proc_cpu().expect」在 Windows 高负载下
+    // 会因采样/进程时机误报 flaky（241cd7dd att1 3 个 runs_free 测试失败的失败点）。改为轮询：等待目标在 min_wait 内持续
+    // 可采样（替代 2.4s 固定 sleep），再等待 CPU 相对 base 增长 >0.2s（替代 1s 固定 sleep）；超时/进程消失时 Err 带
+    // 「名字/最后原因/采样历史」。语义断言不变：仍要求越过 slow 返回点后仍存活、且真正在 k 循环里吃 CPU。
+    let cpu1 = wait_proc_cpu_alive(
+        "dk319.exe",
+        Duration::from_millis(2400),
+        Duration::from_secs(20),
+    )
+    .unwrap_or_else(|e| {
+        panic!("解冻后目标应越过 slow 返回点继续运行（轮询加固；原 2.4s 固定 sleep）：{e}")
+    });
+    let cpu2 = wait_proc_cpu_growth("dk319.exe", cpu1, 0.2, Duration::from_secs(10))
+        .unwrap_or_else(|e| {
+            panic!("保活目标应真正恢复运行（CPU 增量 >0.2s；轮询加固；原 1s 固定 sleep）：{e}")
+        });
     assert!(
         cpu2 - cpu1 > 0.2,
-        "暂停后保活的目标应真正恢复运行（CPU 时间 1s 内应增长；cpu1={cpu1:.2}s cpu2={cpu2:.2}s → 差 {:.2}s；差≈0 说明仍被挂起/已崩在 WER）",
-        cpu2 - cpu1
+        "暂停后保活的目标应真正恢复运行（CPU 增量应 >0.2s；cpu1={cpu1:.2}s cpu2={cpu2:.2}s）"
     );
     let pid = proc_pid("dk319.exe").expect("CPU 采样时目标应仍存活");
     let killed = Command::new("taskkill")
@@ -12638,34 +12716,25 @@ fn main() i64 {
         proc_pid("dk320.exe").is_some(),
         "callee 断点后 disconnect(terminateDebuggee=false) 目标应仍存活（若立即消失说明 Drop 仍 kill）"
     );
-    let proc_cpu = |name: &str| -> Option<f64> {
-        let pname = name.trim_end_matches(".exe");
-        let out = Command::new("powershell")
-            .args([
-                "-NoProfile",
-                "-Command",
-                &format!(
-                    "$p = Get-Process -Name '{pname}' -ErrorAction SilentlyContinue | Select-Object -First 1; if ($p) {{ [Console]::Write($p.CPU) }}"
-                ),
-            ])
-            .output()
-            .ok()?;
-        String::from_utf8_lossy(&out.stdout)
-            .trim()
-            .parse::<f64>()
-            .ok()
-    };
-    std::thread::sleep(std::time::Duration::from_millis(2400));
-    let cpu1 = proc_cpu("dk320.exe").expect(
-        "目标应从断点恢复并越过 slow 返回点继续运行（2.4s 后仍存活；若已消失说明断点处 0xCC 未恢复/未放行）",
-    );
-    std::thread::sleep(std::time::Duration::from_millis(1000));
-    let cpu2 = proc_cpu("dk320.exe")
-        .expect("目标应仍在 k 循环内存活（若刚消失说明断点处 0xCC 未恢复崩溃/被终止）");
+    // task-153（DAP 加固；非 P0）：原「固定 sleep(2400ms) + 固定 sleep(1000ms) + proc_cpu().expect」在 Windows 高负载下
+    // 会因采样/进程时机误报 flaky（241cd7dd att1 3 个 runs_free 测试失败的失败点）。改为轮询：等待目标在 min_wait 内持续
+    // 可采样（替代 2.4s 固定 sleep），再等待 CPU 相对 base 增长 >0.2s（替代 1s 固定 sleep）；超时/进程消失时 Err 带
+    // 「名字/最后原因/采样历史」。语义断言不变：仍要求越过 slow 返回点后仍存活、且真正在 k 循环里吃 CPU。
+    let cpu1 = wait_proc_cpu_alive(
+        "dk320.exe",
+        Duration::from_millis(2400),
+        Duration::from_secs(20),
+    )
+    .unwrap_or_else(|e| {
+        panic!("解冻后目标应越过 slow 返回点继续运行（轮询加固；原 2.4s 固定 sleep）：{e}")
+    });
+    let cpu2 = wait_proc_cpu_growth("dk320.exe", cpu1, 0.2, Duration::from_secs(10))
+        .unwrap_or_else(|e| {
+            panic!("保活目标应真正恢复运行（CPU 增量 >0.2s；轮询加固；原 1s 固定 sleep）：{e}")
+        });
     assert!(
         cpu2 - cpu1 > 0.2,
-        "callee 断点后保活的目标应真正恢复运行（CPU 1s 增量应 >0.2s；cpu1={cpu1:.2}s cpu2={cpu2:.2}s → 差 {:.2}s；差≈0 说明仍停在断点/已崩在 WER）",
-        cpu2 - cpu1
+        "暂停后保活的目标应真正恢复运行（CPU 增量应 >0.2s；cpu1={cpu1:.2}s cpu2={cpu2:.2}s）"
     );
     let pid = proc_pid("dk320.exe").expect("CPU 采样时目标应仍存活");
     let killed = Command::new("taskkill")

@@ -1,8 +1,8 @@
 {
-  "stage": "**B13 9/40（新批；B12 停 1/40、B11 停 6/40、B10 停 28/40 保留）**：R1 批15；R2 批16；R3 GL-04c 评估；R4 批17；R5 A65；R6 A66；R7 记录对齐；R8 A67；**R9 GAP-03 A68（drop(dive()) 实参 Never → 只求值；A68=FIXED；矩阵 129 行/FIXED 27；miscompile 32/32）**；borrow 179；测试 1939；B9 40/40、clean 36/40（D355）；IR-83 OPEN；GL-04c 🟡（M1 spec v2 `eefb0cbb`；task-147 待排期）；GL-07 CLOSED；D363/D365/D366/D367 单次推送/doc-only skip/无付费；全量门待锁窗口；CI R28/B11-R1..R6/B12-R1/B13-R1/R2/R4/R5/R6 4/4，B13-R8 in_progress；Gate-L NOT_PASSED；不发布/P0 不 waiver/L2；1.0 未完成；不预判 v57。",
-  "updated_at": "2026-12-28T04:00:00+08:00",
+  "stage": "**B13 10/40（新批；B12 停 1/40、B11 停 6/40、B10 停 28/40 保留）**：R1 批15；R2 批16；R3 GL-04c 评估；R4 批17；R5 A65；R6 A66；R7 记录对齐；R8 A67；R9 A68；**R10 task-153 DAP 加固（轮询+proc_cpu Err；3 测试本机 PASS；test-only；不称 clean）**；borrow 179；测试 1939；B9 40/40、clean 36/40（D355）；IR-83 OPEN；GL-04c 🟡（M1 spec `eefb0cbb`）；GL-07 CLOSED；D363/D365/D366/D367 单次推送/doc-only skip/无付费；全量门待锁窗口；CI R28/B11-R1..R6/B12-R1/B13-R1/R2/R4/R5/R6 4/4；Gate-L NOT_PASSED；不发布/P0 不 waiver/L2；1.0 未完成；不预判 v57。",
+  "updated_at": "2026-12-27T22:42:00+08:00",
   "tests": 1939,
-  "commit": "B13-R9（本轮单 commit；见 git log）",
+  "commit": "B13-R10（本轮单 commit；见 git log）",
   "release_status": "NO_RELEASED_VERSION；Gate-L NOT_PASSED；1.0 未完成；发布仅用户决定",
   "release_policy": {
     "decision": "D121–D125",
@@ -71,7 +71,7 @@
     "status": "frozen"
   },
   "tasks": {
-    "mainline": "B13 R1–R40（9/40；R1 批15；R2 批16；R3 GL-04c 评估；R4 批17；R5 A65；R6 A66；R7 记录对齐；R8 A67；R9 A68）；B12 停 1/40、B11 停 6/40、B10 停 28/40 保留；矩阵 129 行/FIXED 27；后续 GL-11j/GL-04a 收尾 → GAP-07/GL-04d → GL-04c M1（task-147 待排期）；全量门锁窗口",
+    "mainline": "B13 R1–R40（10/40；R1 批15；R2 批16；R3 GL-04c 评估；R4 批17；R5 A65；R6 A66；R7 记录对齐；R8 A67；R9 A68；R10 task-153 DAP 加固）；B12 停 1/40、B11 停 6/40、B10 停 28/40 保留；矩阵 129 行/FIXED 27；后续 GL-11j/GL-04a 收尾 → GAP-07/GL-04d → GL-04c M1；全量门锁窗口",
     "gate_l": "task-114/115 已交；task-127/130 verify 待；task-133 A57 PASS；GL-07 CLOSED（F1 限定）；B10/B11 复核待",
     "docs": "task-113/116/117/126/128/135–139 已验收；B5 教程 v0.3.3；R-03 修待 verify",
     "done": "task-99/100/105–113/115–117/126/128/133/135–140 completed",
@@ -85,7 +85,7 @@
     "records_align": "task-151 PARTIAL done by B13-R7 (mainline): evidence-counts→HEAD fa01b611; CI backfill; A61–A65 D391 accept (JSON); DAP note; docs-only [skip ci]; remaining: MD per-row sync / final regen (Lead)",
     "gl04c_spec_v2": "task-152 COMPLETED/accepted: eefb0cbb (4 files=3 docs+probes README; GL-04c M1 spec v2; O1-O10; 3 spikes; M1 non-contention only; R7 docs; no implementation; [skip ci])",
     "verify_night_gl0110": "task-154 pending (verify): Rocky 9 clean VM, Ubuntu deb install, strict air-gap vvfat split; no user; no paid; no clean claim",
-    "dap_hardening": "task-153 pending (mainline; non-P0; not blocking B13): replace 2.4s fixed sleep with polling/timeout+proc_cpu Err detail in dap.rs tests",
+    "dap_hardening": "task-153 DONE by B13-R10 (mainline): dap.rs 3 runs_free tests → proc_cpu_detail Err + polling (alive 2400ms/20s, growth 0.2s/10s); 3 local PASS (5.93/6.73/5.84s); test-only; no clean claim",
     "independent_continue2": "task-155 COMPLETED/accepted: 86c22712 (B13 R6-R8/A66/A67; task-148/149; task-152 v2; task-143 Fedora/EFI; O1-O8; no overclaim; no paid)",
     "a59_verify": "task-156 pending (verify): isolated A59 dedicated probe + A67/B13 R8 + A68/B13 R9 verify/CI; v2 baseline check; no full gate/no clean; non-B9",
     "v2_baseline_update": "task-157 pending (docs): GL-04c M1 spec v2 baseline R5->R9; O8 date typo; spikes not executed/task-147 not started; no implementation/closure"
@@ -427,11 +427,11 @@
     "state": "B12 停 1/40（保留；非 B9）"
   },
   "b13": {
-    "rounds_done": 9,
-    "rounds_committed": 9,
+    "rounds_done": 10,
+    "rounds_committed": 10,
     "rounds_total": 40,
-    "current_round": 9,
-    "state": "B13 9/40; R9 A68 drop(dive()) Never arg -> eval only no Drop (fixed; matrix 129/FIXED 27; miscompile 32/32; tests 1939; R-12 AADCC60594F1B8FA); R10 gate running; R10+ GL-11j/GL-04a tail -> GAP-07/GL-04d -> GL-04c M1; non-B9; no clean",
+    "current_round": 10,
+    "state": "B13 10/40（R10 task-153 DAP 测试加固；非 B9）",
     "goal_id": "goal-822e53f0-6505-4d69-8b26-fbc6a62b790b",
     "ci_backfill": "B13-R6 4/4；c7bdeca7 4/4；B13-R8 ff669477 in_progress；详见台账"
   },
@@ -453,13 +453,10 @@
   "a65": "GAP-03 if/while condition Never -> allow Unreachable (B13 R5); Lead D391; non-P0/IR; verify pending",
   "gl04c_design_review": "D392: M1 conditional; v2 task-152; spikes 3; non-contention only; Shared R16 whitelist; guard no calls/alloc/nesting; SL-6; once_is_done/spin_try_lock M2; R7 docs; no closure",
   "gl04c_spec_v2": "D393 task-152 eefb0cbb accepted; M1 spec v2; 3 spikes prerequisite; non-contention only; Shared R16 whitelist; guard no calls/alloc/nesting; SL-6 mandatory; once_is_done/spin_try_lock M2; R7 docs complete; task-147 ready but after B13 current sequence; GL-04c not closed",
-  "d393": "task-152 eefb0cbb accepted (GL-04c M1 spec v2; O1-O10; 3 spikes; M1 non-contention; R7 docs); task-147 unblocked but sequenced after B13 current; GL-04c not closed; B13 5/40 R6 gate running; task-143/148/149 running; no paid; no clean; no release",
   "a66": "GAP-03 tuple element Never -> expected type (B13 R6); Lead D394; non-new IR/P0; FIXED; verify pending; no safety claim",
   "efi_feasibility": "app-level UEFI boot already exists (tier2_uefi_boots_in_ovmf/tier2_uefi_pe_link); missing kernel loader stub; thin EFI loader S0-S3 candidate; risks 0x200000/identity map/ExitBootServices; not implemented; task-122 pending; physical UEFI ENV/user; no Gate/UEFI completion claim",
-  "d394": "task-143 first batch d5a515da accepted (Fedora43 62/0/3; rpm native; D180; deb/air-gap gaps; EFI feasibility; GL-09/10/11d matrix); A66 Lead D394 GAP-03 tuple Never non-IR/P0; B13 6/40; tasks 148/149/151; no clean; no paid; no release",
   "evidence_counts": "commit fa01b611…（B13-R7 重生成；generated_at 22:21:16；totals 1941/6/1935/1937；声明 31 处 OK）",
   "a67": "GAP-03 match object Never -> Unreachable (B13 R8 ff669477); Lead D395; non-new IR/P0; FIXED; verify pending; no safety claim",
-  "d395": "task-149 91022da7 accepted (42/42 probes; 14 product rounds CI success; A59 no dedicated probe; R5/R6 CI in_progress); task-148 537e62f0 accepted (DAP att1 fail, free rerun att2 success; historical flaky; root cause unproven; att1 retained; no clean change); A67 Lead D395 GAP-03 non-IR/P0; task-153 DAP hardening; task-154 verify; task-155 independent; B13 8/40 R9 running; no paid; no clean; no release",
   "a68": "GAP-03 drop(dive()) Never arg -> evaluate only, no Drop (B13 R9 5cb876a2); Lead D396; non-new IR/P0; FIXED; verify pending; no safety claim",
   "d396": "task-155 86c22712 accepted (B13 R6-R8/A66/A67 independent; task-148/149; v2 spec; Fedora/EFI; O1-O8); A68 Lead D396 GAP-03 non-IR/P0; task-156 verify A59 dedicated/A67/A68; task-157 docs v2 baseline R9; task-154 verify; B13 9/40 R10 gate; no paid; no clean; no release"
 }

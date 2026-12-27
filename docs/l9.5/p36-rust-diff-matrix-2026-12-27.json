@@ -32,7 +32,7 @@
       "E5/E6 返回含引用聚合/引用（GAP-03；v1 无生命周期；非 FN）"
     ],
     "ir83": "OPEN（不关闭；不新开）",
-    "note": "v56（D346）；**B13 新批 R9**：GAP-03 A68 修复（drop(dive()) 实参 Never → 只求值不产生 Drop；A68=FIXED；矩阵 129 行；FIXED 27；R-12 sha AADCC60594F1B8FA；miscompile 32/32；总测试 1939）；CI B13-R6/c7bdeca7 4/4、B13-R8 in_progress；IR-83 OPEN；B9 clean 36/40；不预判 v57",
+    "note": "v56（D346）；**B13 新批 R10**：task-153 DAP 测试加固（proc_cpu Err 细节 + 轮询替代 2.4s/1s 固定 sleep；3 测试本机 PASS；无产品语义改动；矩阵 129 行不变；tests 1939 不变；evidence commit 92cc604b）；IR-83 OPEN；GL-04c 🟡；B9 clean 36/40；不预判 v57；不称 clean",
     "fn_diff": [
       "C23 循环内字段重借用（Man allow / rustc E0499；rustc-conservative；运行时安全；待 Lead 决定）"
     ],
@@ -356,6 +356,12 @@
       "测试：新 `miscompile_probes::b13_r8_drop_never`（4 编译×4 O 级 + 3 拒）；`miscompile_probes` 31→**32/32**；init_flow 11/11；field_moves 3/3；drop_frontend 13/13；borrow **179/0**；real_bench 5/5；checks **406 passed/1 ignored**；l-hir/l-mir/l-codegen-llvm 无失败；clippy 0；R-12 11/11（sha `AADCC60594F1B8FA`）；示例 19 正确；总测试 1938→1939；evidence OK（129/1943/6/1937/1939）",
       "矩阵 **129 行**：A68=FIXED B13-R9；FIXED 26→27；CLOSED 91；FP 2；FP-STRUCT 1；GAP-03 2（E5/E6）；FN-DIFF 3；CI：B13-R6 aea72f2a、c7bdeca7 4/4 success；B13-R8 ff669477 in_progress；**B13 9/40；非 B12/B11/B10/B9；B9 clean 36/40；IR-83 OPEN；D363/D365 单次推送**",
       "边界另记：literal 模式对 Never 仍 E-TYPE-MISMATCH（R83 保守）；`drop(dive())` 运行不可测（发散）→ 编译/emit-ir 证据"
+    ],
+    "r85": [
+      "**B13-R10（R85；task-153 DAP 测试加固；非 P0；非主线 clean；无产品语义改动）**：`crates/lanc/tests/dap.rs` 三个 `dap_disconnect_keep_debuggee_*_runs_free`（318/319/320）——去掉 `sleep(2400ms)` + `sleep(1000ms)` 固定等待与 `proc_cpu().expect`（Option 丢原因），改为：`proc_cpu_detail(name)->Result<f64,String>`（powershell 启动失败/非零退出+stderr/进程不存在 stdout 空/解析失败 分因）；`wait_proc_cpu_alive(name, min_wait=2400ms, timeout=20s)` 轮询（≥min_wait 且持续可采样）；`wait_proc_cpu_growth(name, base, 0.2s, timeout=10s)` 轮询 CPU 增长；超时/进程消失 Err 带名字/最后原因/采样历史。语义断言不变（越过 slow 返回点后仍存活 + CPU 增量 >0.2s）；循环体保留 assert",
+      "验证：3 个加固测试本机实跑全 PASS（5.93s / 6.73s / 5.84s；原固定 sleep 总计 ≥3.4s/测试）；`cargo test -p lanc --test dap --no-run` 编译通过（107 tests）；clippy --all-targets 0；tests 1943/gate 1939 不变（无新测试）；evidence 重生成 `commit=92cc604b…`、generated_at 22:41:30、声明 31 处 OK",
+      "矩阵 **129 行不变**（A68=FIXED 等不变；DAP 加固非差分矩阵行）；`summary.r85`；无探针",
+      "**B13 10/40；B12 停 1/40、B11 停 6/40、B10 停 28/40 保留；非 B9；B9 clean 36/40；IR-83 OPEN；D363/D365 单次推送；task-153 完成（mainline）；不称 clean**"
     ]
   },
   "rows": [
