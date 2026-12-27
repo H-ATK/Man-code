@@ -1,0 +1,597 @@
+{
+  "schema": "man-verify-verify-b9-r22/v1",
+  "at": "2026-12-27T08:59:19+0800",
+  "tagA": "B9R21",
+  "tagB": "B9R22",
+  "builds": {
+    "B9R21": {
+      "path": "C:\\tmp\\b9-R21-target\\debug\\lanc.exe",
+      "sha256": "82d652c61365eb4e023bc525f74748b624fa536990e50519895279725816422d",
+      "bytes": 8560640
+    },
+    "B9R22": {
+      "path": "C:\\tmp\\b9-R22-target\\debug\\lanc.exe",
+      "sha256": "9ca9ff69f916f6123297def72be242c3666caa5213ca9b9db125fca1977da35f",
+      "bytes": 8576000
+    }
+  },
+  "cases": [
+    {
+      "name": "B9R22_use_after_let_move",
+      "round": "B9R22",
+      "kind": "reject_fix",
+      "role": "R22 fix: bare local W2 move then source reuse; R21 allow -> R22 reject (Rust E0382)"
+    },
+    {
+      "name": "B9R22_use_after_wn_move",
+      "round": "B9R22",
+      "kind": "reject_fix",
+      "role": "R22 fix: bare local Wn move then source reuse; R21 allow -> R22 reject (Rust E0382)"
+    },
+    {
+      "name": "B9R22_use_after_agg_move",
+      "round": "B9R22",
+      "kind": "reject_fix",
+      "role": "R22 fix: O113(w2) aggregate move then source reuse; R21 allow -> R22 reject (Rust E0382)"
+    },
+    {
+      "name": "B9R22_use_after_tuple_move",
+      "round": "B9R22",
+      "kind": "reject_fix",
+      "role": "R22 fix: tuple move then source reuse; R21 allow -> R22 reject (Rust E0382)"
+    },
+    {
+      "name": "B9R22_read_moved_field",
+      "round": "B9R22",
+      "kind": "reject_fix",
+      "role": "R22 fix: read moved field; R21 allow -> R22 reject (Rust E0382)"
+    },
+    {
+      "name": "B9R22_write_moved_field",
+      "round": "B9R22",
+      "kind": "reject_fix",
+      "role": "R22 fix: write moved field; R21 allow -> R22 reject (Rust E0382)"
+    },
+    {
+      "name": "B9R22_double_move",
+      "round": "B9R22",
+      "kind": "reject_fix",
+      "role": "R22 fix: second move of same source; R21 allow -> R22 reject (Rust E0382)"
+    },
+    {
+      "name": "B9R22_sa_w_eq_w",
+      "round": "B9R22",
+      "kind": "reject_fix",
+      "role": "P35b correction: sa.w = w2 (bare local -> field) source reused; R21 allow -> R22 reject (Rust E0382)"
+    },
+    {
+      "name": "B9R22_sa_arr0_eq_w",
+      "round": "B9R22",
+      "kind": "reject_fix",
+      "role": "P35b correction: sa.arr[0] = w2 (bare local -> element) source reused; R21 allow -> R22 reject (Rust E0382)"
+    },
+    {
+      "name": "B9R22_sa_winner_eq_w",
+      "round": "B9R22",
+      "kind": "reject_fix",
+      "role": "P35b correction: sa.w.inner = w (bare Wn -> field) source reused; R21 allow -> R22 reject (Rust E0382)"
+    },
+    {
+      "name": "B9R22_move_chain_source_use",
+      "round": "B9R22",
+      "kind": "reject_fix",
+      "role": "R22 fix: a=b then b reused; R21 allow -> R22 reject (Rust E0382)"
+    },
+    {
+      "name": "B9R22_legal_let_move",
+      "round": "B9R22",
+      "kind": "allow",
+      "role": "keep allow: let h = w2; source unused (Rust allow)"
+    },
+    {
+      "name": "B9R22_legal_wn_move",
+      "round": "B9R22",
+      "kind": "allow",
+      "role": "keep allow: let h = w; source unused (Rust allow)"
+    },
+    {
+      "name": "B9R22_move_chain_ok",
+      "round": "B9R22",
+      "kind": "allow",
+      "role": "keep allow: a=b; c=a; *c.a=9 (Rust allow)"
+    },
+    {
+      "name": "B9R22_legal_agg_move",
+      "round": "B9R22",
+      "kind": "allow",
+      "role": "keep allow: O113(w2); source unused (Rust allow)"
+    },
+    {
+      "name": "B9R22_sa_w_eq_w_unused",
+      "round": "B9R22",
+      "kind": "allow",
+      "role": "P35b correction: sa.w = w2 with source unused -> allow (Rust allow)"
+    },
+    {
+      "name": "B9R22_sa_winner_eq_w_unused",
+      "round": "B9R22",
+      "kind": "allow",
+      "role": "P35b correction: sa.w.inner = w with source unused -> allow (Rust allow)"
+    },
+    {
+      "name": "B9R22_resid_elem_to_field_w2",
+      "round": "B9R22",
+      "kind": "allow",
+      "role": "RESIDUAL FN (IR-83 OPEN; R23+): sa.w = sa.arr[0]; R21/R22 allow; Rust E0508"
+    },
+    {
+      "name": "B9R22_resid_elem_to_elem",
+      "round": "B9R22",
+      "kind": "allow",
+      "role": "RESIDUAL FN (IR-83 OPEN; R23+): sa.arr[0] = sa.arr[1]; R21/R22 allow; Rust E0508"
+    },
+    {
+      "name": "B9R22_resid_elem_to_field_wn",
+      "round": "B9R22",
+      "kind": "allow",
+      "role": "RESIDUAL FN (IR-83 OPEN; R23+): o.w = sa.arr[0].inner; R21/R22 allow; Rust E0508"
+    },
+    {
+      "name": "B9R22_resid_local_arr_elem_to_elem",
+      "round": "B9R22",
+      "kind": "allow",
+      "role": "RESIDUAL FN (IR-83 OPEN; R23+): a[0] = sa.arr[0].inner; R21/R22 allow; Rust E0508"
+    },
+    {
+      "name": "B9R22_fnA_callarg_then_use",
+      "round": "B9R22",
+      "kind": "allow",
+      "role": "P35b NEW FN A (IR-83; R23+): take_w2(w2); w2 reused; R22 allow; Rust E0382"
+    },
+    {
+      "name": "B9R22_fnA_callarg_then_move",
+      "round": "B9R22",
+      "kind": "allow",
+      "role": "P35b NEW FN A (IR-83; R23+): take_w2(w2); let h = w2; R22 allow; Rust E0382"
+    },
+    {
+      "name": "B9R22_fnA_callarg_then_read",
+      "round": "B9R22",
+      "kind": "allow",
+      "role": "P35b NEW FN A (IR-83; R23+): take_w2(w2); read w2; R22 allow; Rust E0382"
+    },
+    {
+      "name": "B9R22_fnB_if_reinit_then_use",
+      "round": "B9R22",
+      "kind": "allow",
+      "role": "P35b NEW FN B (IR-83; R23+): if c { w2=... } may not run; w2 used after; R22 allow; Rust E0382"
+    },
+    {
+      "name": "B9R22_fnB_while_reinit_then_use",
+      "round": "B9R22",
+      "kind": "allow",
+      "role": "P35b NEW FN B (IR-83; R23+): while c { w2=... } may not run; w2 used after; R22 allow; Rust E0382"
+    },
+    {
+      "name": "B9R22_path_branch_exclusive_fp",
+      "round": "B9R22",
+      "kind": "reject_fix",
+      "role": "FP path-insensitive (R23+): if c { move w2 } else { use w2 } exclusive; R21 allow -> R22 reject; Rust allow"
+    },
+    {
+      "name": "B9R22_r21_fp_local_partial",
+      "round": "B9R22",
+      "kind": "reject_kept",
+      "role": "R21 FP kept (R23+): let h: Wn113 = sa.w.inner; R21/R22 reject; Rust allow"
+    },
+    {
+      "name": "B9R22_r21_fp_tuple_local",
+      "round": "B9R22",
+      "kind": "reject_kept",
+      "role": "R21 FP kept (R23+): let h = t.0; R21/R22 reject; Rust allow"
+    }
+  ],
+  "matrix": {
+    "B9R21": {
+      "B9R22_use_after_let_move": {
+        "rc": 0,
+        "actual": "allow",
+        "eb": false,
+        "first": ""
+      },
+      "B9R22_use_after_wn_move": {
+        "rc": 0,
+        "actual": "allow",
+        "eb": false,
+        "first": ""
+      },
+      "B9R22_use_after_agg_move": {
+        "rc": 0,
+        "actual": "allow",
+        "eb": false,
+        "first": ""
+      },
+      "B9R22_use_after_tuple_move": {
+        "rc": 0,
+        "actual": "allow",
+        "eb": false,
+        "first": ""
+      },
+      "B9R22_read_moved_field": {
+        "rc": 0,
+        "actual": "allow",
+        "eb": false,
+        "first": ""
+      },
+      "B9R22_write_moved_field": {
+        "rc": 0,
+        "actual": "allow",
+        "eb": false,
+        "first": ""
+      },
+      "B9R22_double_move": {
+        "rc": 0,
+        "actual": "allow",
+        "eb": false,
+        "first": ""
+      },
+      "B9R22_sa_w_eq_w": {
+        "rc": 0,
+        "actual": "allow",
+        "eb": false,
+        "first": ""
+      },
+      "B9R22_sa_arr0_eq_w": {
+        "rc": 0,
+        "actual": "allow",
+        "eb": false,
+        "first": ""
+      },
+      "B9R22_sa_winner_eq_w": {
+        "rc": 0,
+        "actual": "allow",
+        "eb": false,
+        "first": ""
+      },
+      "B9R22_move_chain_source_use": {
+        "rc": 0,
+        "actual": "allow",
+        "eb": false,
+        "first": ""
+      },
+      "B9R22_legal_let_move": {
+        "rc": 0,
+        "actual": "allow",
+        "eb": false,
+        "first": ""
+      },
+      "B9R22_legal_wn_move": {
+        "rc": 0,
+        "actual": "allow",
+        "eb": false,
+        "first": ""
+      },
+      "B9R22_move_chain_ok": {
+        "rc": 0,
+        "actual": "allow",
+        "eb": false,
+        "first": ""
+      },
+      "B9R22_legal_agg_move": {
+        "rc": 0,
+        "actual": "allow",
+        "eb": false,
+        "first": ""
+      },
+      "B9R22_sa_w_eq_w_unused": {
+        "rc": 0,
+        "actual": "allow",
+        "eb": false,
+        "first": ""
+      },
+      "B9R22_sa_winner_eq_w_unused": {
+        "rc": 0,
+        "actual": "allow",
+        "eb": false,
+        "first": ""
+      },
+      "B9R22_resid_elem_to_field_w2": {
+        "rc": 0,
+        "actual": "allow",
+        "eb": false,
+        "first": ""
+      },
+      "B9R22_resid_elem_to_elem": {
+        "rc": 0,
+        "actual": "allow",
+        "eb": false,
+        "first": ""
+      },
+      "B9R22_resid_elem_to_field_wn": {
+        "rc": 0,
+        "actual": "allow",
+        "eb": false,
+        "first": ""
+      },
+      "B9R22_resid_local_arr_elem_to_elem": {
+        "rc": 0,
+        "actual": "allow",
+        "eb": false,
+        "first": ""
+      },
+      "B9R22_fnA_callarg_then_use": {
+        "rc": 0,
+        "actual": "allow",
+        "eb": false,
+        "first": ""
+      },
+      "B9R22_fnA_callarg_then_move": {
+        "rc": 0,
+        "actual": "allow",
+        "eb": false,
+        "first": ""
+      },
+      "B9R22_fnA_callarg_then_read": {
+        "rc": 0,
+        "actual": "allow",
+        "eb": false,
+        "first": ""
+      },
+      "B9R22_fnB_if_reinit_then_use": {
+        "rc": 0,
+        "actual": "allow",
+        "eb": false,
+        "first": ""
+      },
+      "B9R22_fnB_while_reinit_then_use": {
+        "rc": 0,
+        "actual": "allow",
+        "eb": false,
+        "first": ""
+      },
+      "B9R22_path_branch_exclusive_fp": {
+        "rc": 0,
+        "actual": "allow",
+        "eb": false,
+        "first": ""
+      },
+      "B9R22_r21_fp_local_partial": {
+        "rc": 1,
+        "actual": "reject",
+        "eb": true,
+        "first": "error[E-BORROW-CONFLICT]: 不能按值复制含 `&mut` 的聚合（`sa.w.inner`）：会得到两个独占别名"
+      },
+      "B9R22_r21_fp_tuple_local": {
+        "rc": 1,
+        "actual": "reject",
+        "eb": true,
+        "first": "error[E-BORROW-CONFLICT]: 不能按值复制含 `&mut` 的聚合（`t.0`）：会得到两个独占别名"
+      }
+    },
+    "B9R22": {
+      "B9R22_use_after_let_move": {
+        "rc": 1,
+        "actual": "reject",
+        "eb": true,
+        "first": "error[E-BORROW-CONFLICT]: 不能使用已移动的聚合（`w2`）：含 `&mut` 引用；移动/复制后源不可再用（否则与副本形成两个独占别名）"
+      },
+      "B9R22_use_after_wn_move": {
+        "rc": 1,
+        "actual": "reject",
+        "eb": true,
+        "first": "error[E-BORROW-CONFLICT]: 不能使用已移动的聚合（`w`）：含 `&mut` 引用；移动/复制后源不可再用（否则与副本形成两个独占别名）"
+      },
+      "B9R22_use_after_agg_move": {
+        "rc": 1,
+        "actual": "reject",
+        "eb": true,
+        "first": "error[E-BORROW-CONFLICT]: 不能使用已移动的聚合（`w2`）：含 `&mut` 引用；移动/复制后源不可再用（否则与副本形成两个独占别名）"
+      },
+      "B9R22_use_after_tuple_move": {
+        "rc": 1,
+        "actual": "reject",
+        "eb": true,
+        "first": "error[E-BORROW-CONFLICT]: 不能使用已移动的聚合（`w2`）：含 `&mut` 引用；移动/复制后源不可再用（否则与副本形成两个独占别名）"
+      },
+      "B9R22_read_moved_field": {
+        "rc": 1,
+        "actual": "reject",
+        "eb": true,
+        "first": "error[E-BORROW-CONFLICT]: 不能使用已移动的聚合（`w2`）：含 `&mut` 引用；移动/复制后源不可再用（否则与副本形成两个独占别名）"
+      },
+      "B9R22_write_moved_field": {
+        "rc": 1,
+        "actual": "reject",
+        "eb": true,
+        "first": "error[E-BORROW-CONFLICT]: 不能使用已移动的聚合（`w2`）：含 `&mut` 引用；移动/复制后源不可再用（否则与副本形成两个独占别名）"
+      },
+      "B9R22_double_move": {
+        "rc": 1,
+        "actual": "reject",
+        "eb": true,
+        "first": "error[E-BORROW-CONFLICT]: 不能再次移动已移动的聚合（`w2`）：含 `&mut` 引用；移动/复制后源不可再用（否则与副本形成两个独占别名）"
+      },
+      "B9R22_sa_w_eq_w": {
+        "rc": 1,
+        "actual": "reject",
+        "eb": true,
+        "first": "error[E-BORROW-CONFLICT]: 不能使用已移动的聚合（`w2`）：含 `&mut` 引用；移动/复制后源不可再用（否则与副本形成两个独占别名）"
+      },
+      "B9R22_sa_arr0_eq_w": {
+        "rc": 1,
+        "actual": "reject",
+        "eb": true,
+        "first": "error[E-BORROW-CONFLICT]: 不能使用已移动的聚合（`w2`）：含 `&mut` 引用；移动/复制后源不可再用（否则与副本形成两个独占别名）"
+      },
+      "B9R22_sa_winner_eq_w": {
+        "rc": 1,
+        "actual": "reject",
+        "eb": true,
+        "first": "error[E-BORROW-CONFLICT]: 不能使用已移动的聚合（`w`）：含 `&mut` 引用；移动/复制后源不可再用（否则与副本形成两个独占别名）"
+      },
+      "B9R22_move_chain_source_use": {
+        "rc": 1,
+        "actual": "reject",
+        "eb": true,
+        "first": "error[E-BORROW-CONFLICT]: 不能使用已移动的聚合（`b`）：含 `&mut` 引用；移动/复制后源不可再用（否则与副本形成两个独占别名）"
+      },
+      "B9R22_legal_let_move": {
+        "rc": 0,
+        "actual": "allow",
+        "eb": false,
+        "first": ""
+      },
+      "B9R22_legal_wn_move": {
+        "rc": 0,
+        "actual": "allow",
+        "eb": false,
+        "first": ""
+      },
+      "B9R22_move_chain_ok": {
+        "rc": 0,
+        "actual": "allow",
+        "eb": false,
+        "first": ""
+      },
+      "B9R22_legal_agg_move": {
+        "rc": 0,
+        "actual": "allow",
+        "eb": false,
+        "first": ""
+      },
+      "B9R22_sa_w_eq_w_unused": {
+        "rc": 0,
+        "actual": "allow",
+        "eb": false,
+        "first": ""
+      },
+      "B9R22_sa_winner_eq_w_unused": {
+        "rc": 0,
+        "actual": "allow",
+        "eb": false,
+        "first": ""
+      },
+      "B9R22_resid_elem_to_field_w2": {
+        "rc": 0,
+        "actual": "allow",
+        "eb": false,
+        "first": ""
+      },
+      "B9R22_resid_elem_to_elem": {
+        "rc": 0,
+        "actual": "allow",
+        "eb": false,
+        "first": ""
+      },
+      "B9R22_resid_elem_to_field_wn": {
+        "rc": 0,
+        "actual": "allow",
+        "eb": false,
+        "first": ""
+      },
+      "B9R22_resid_local_arr_elem_to_elem": {
+        "rc": 0,
+        "actual": "allow",
+        "eb": false,
+        "first": ""
+      },
+      "B9R22_fnA_callarg_then_use": {
+        "rc": 0,
+        "actual": "allow",
+        "eb": false,
+        "first": ""
+      },
+      "B9R22_fnA_callarg_then_move": {
+        "rc": 0,
+        "actual": "allow",
+        "eb": false,
+        "first": ""
+      },
+      "B9R22_fnA_callarg_then_read": {
+        "rc": 0,
+        "actual": "allow",
+        "eb": false,
+        "first": ""
+      },
+      "B9R22_fnB_if_reinit_then_use": {
+        "rc": 0,
+        "actual": "allow",
+        "eb": false,
+        "first": ""
+      },
+      "B9R22_fnB_while_reinit_then_use": {
+        "rc": 0,
+        "actual": "allow",
+        "eb": false,
+        "first": ""
+      },
+      "B9R22_path_branch_exclusive_fp": {
+        "rc": 1,
+        "actual": "reject",
+        "eb": true,
+        "first": "error[E-BORROW-CONFLICT]: 不能使用已移动的聚合（`w2`）：含 `&mut` 引用；移动/复制后源不可再用（否则与副本形成两个独占别名）"
+      },
+      "B9R22_r21_fp_local_partial": {
+        "rc": 1,
+        "actual": "reject",
+        "eb": true,
+        "first": "error[E-BORROW-CONFLICT]: 不能按值复制含 `&mut` 的聚合（`sa.w.inner`）：会得到两个独占别名"
+      },
+      "B9R22_r21_fp_tuple_local": {
+        "rc": 1,
+        "actual": "reject",
+        "eb": true,
+        "first": "error[E-BORROW-CONFLICT]: 不能按值复制含 `&mut` 的聚合（`t.0`）：会得到两个独占别名"
+      }
+    }
+  },
+  "diffs": {
+    "r21_21": [
+      {
+        "case": "B9R21_residual_bare_local_w2_allow",
+        "from": "allow",
+        "to": "reject",
+        "first": "error[E-BORROW-CONFLICT]: 不能使用已移动的聚合（`w2`）：含 `&mut` 引用；移动/复制后源不可再用（否则与副本形成两个独占别名）"
+      },
+      {
+        "case": "B9R21_residual_bare_local_wn_allow",
+        "from": "allow",
+        "to": "reject",
+        "first": "error[E-BORROW-CONFLICT]: 不能使用已移动的聚合（`w`）：含 `&mut` 引用；移动/复制后源不可再用（否则与副本形成两个独占别名）"
+      },
+      {
+        "case": "B9R21_residual_bare_to_field_allow",
+        "from": "allow",
+        "to": "reject",
+        "first": "error[E-BORROW-CONFLICT]: 不能使用已移动的聚合（`w`）：含 `&mut` 引用；移动/复制后源不可再用（否则与副本形成两个独占别名）"
+      }
+    ],
+    "r20_19": [],
+    "r19_12": [],
+    "r18_13": [],
+    "r17_13": [],
+    "r16_13": [],
+    "r15_22": [],
+    "r14_24": [],
+    "r13_22": [],
+    "r12_20": [],
+    "r11_19": [],
+    "r10_22": [],
+    "r9_22": [],
+    "r8_19": [],
+    "r7_20": [],
+    "r6_24": [],
+    "r5_23": [],
+    "r4_19": [],
+    "r3_19": [],
+    "r2_16": [],
+    "r1_22": [],
+    "b8_171": [],
+    "b7_old55": [],
+    "b7_54": [],
+    "b7_66": []
+  },
+  "checks_passed": 58,
+  "checks_total": 58,
+  "violations": []
+}

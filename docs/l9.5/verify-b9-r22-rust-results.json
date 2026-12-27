@@ -1,0 +1,187 @@
+{
+  "B9R22_use_after_let_move": {
+    "rc": 1,
+    "codes": [
+      "E0382"
+    ],
+    "first_error": "error[E0382]: borrow of moved value: `w2`"
+  },
+  "B9R22_use_after_wn_move": {
+    "rc": 1,
+    "codes": [
+      "E0382"
+    ],
+    "first_error": "error[E0382]: borrow of moved value: `w`"
+  },
+  "B9R22_use_after_agg_move": {
+    "rc": 1,
+    "codes": [
+      "E0382"
+    ],
+    "first_error": "error[E0382]: borrow of moved value: `w2`"
+  },
+  "B9R22_use_after_tuple_move": {
+    "rc": 1,
+    "codes": [
+      "E0382"
+    ],
+    "first_error": "error[E0382]: use of moved value: `w2`"
+  },
+  "B9R22_read_moved_field": {
+    "rc": 1,
+    "codes": [
+      "E0382"
+    ],
+    "first_error": "error[E0382]: use of moved value: `w2`"
+  },
+  "B9R22_write_moved_field": {
+    "rc": 1,
+    "codes": [
+      "E0382"
+    ],
+    "first_error": "error[E0382]: use of moved value: `w2.inner.r`"
+  },
+  "B9R22_double_move": {
+    "rc": 1,
+    "codes": [
+      "E0382"
+    ],
+    "first_error": "error[E0382]: use of moved value: `w2`"
+  },
+  "B9R22_sa_w_eq_w": {
+    "rc": 1,
+    "codes": [
+      "E0382"
+    ],
+    "first_error": "error[E0382]: borrow of moved value: `w2`"
+  },
+  "B9R22_sa_arr0_eq_w": {
+    "rc": 1,
+    "codes": [
+      "E0382"
+    ],
+    "first_error": "error[E0382]: borrow of moved value: `w2`"
+  },
+  "B9R22_sa_winner_eq_w": {
+    "rc": 1,
+    "codes": [
+      "E0382"
+    ],
+    "first_error": "error[E0382]: borrow of moved value: `w`"
+  },
+  "B9R22_move_chain_source_use": {
+    "rc": 1,
+    "codes": [
+      "E0382"
+    ],
+    "first_error": "error[E0382]: use of moved value: `b.a`"
+  },
+  "B9R22_legal_let_move": {
+    "rc": 0,
+    "codes": [],
+    "first_error": ""
+  },
+  "B9R22_legal_wn_move": {
+    "rc": 0,
+    "codes": [],
+    "first_error": ""
+  },
+  "B9R22_move_chain_ok": {
+    "rc": 0,
+    "codes": [],
+    "first_error": ""
+  },
+  "B9R22_legal_agg_move": {
+    "rc": 0,
+    "codes": [],
+    "first_error": ""
+  },
+  "B9R22_sa_w_eq_w_unused": {
+    "rc": 0,
+    "codes": [],
+    "first_error": ""
+  },
+  "B9R22_sa_winner_eq_w_unused": {
+    "rc": 0,
+    "codes": [],
+    "first_error": ""
+  },
+  "B9R22_resid_elem_to_field_w2": {
+    "rc": 1,
+    "codes": [
+      "E0508"
+    ],
+    "first_error": "error[E0508]: cannot move out of type `[W2113<'_>; 2]`, a non-copy array"
+  },
+  "B9R22_resid_elem_to_elem": {
+    "rc": 1,
+    "codes": [
+      "E0508"
+    ],
+    "first_error": "error[E0508]: cannot move out of type `[W2113<'_>; 2]`, a non-copy array"
+  },
+  "B9R22_resid_elem_to_field_wn": {
+    "rc": 1,
+    "codes": [
+      "E0508"
+    ],
+    "first_error": "error[E0508]: cannot move out of type `[W2113<'_>; 2]`, a non-copy array"
+  },
+  "B9R22_resid_local_arr_elem_to_elem": {
+    "rc": 1,
+    "codes": [
+      "E0508"
+    ],
+    "first_error": "error[E0508]: cannot move out of type `[W2113<'_>; 2]`, a non-copy array"
+  },
+  "B9R22_fnA_callarg_then_use": {
+    "rc": 1,
+    "codes": [
+      "E0382"
+    ],
+    "first_error": "error[E0382]: borrow of moved value: `w2`"
+  },
+  "B9R22_fnA_callarg_then_move": {
+    "rc": 1,
+    "codes": [
+      "E0382"
+    ],
+    "first_error": "error[E0382]: use of moved value: `w2`"
+  },
+  "B9R22_fnA_callarg_then_read": {
+    "rc": 1,
+    "codes": [
+      "E0382"
+    ],
+    "first_error": "error[E0382]: use of moved value: `w2`"
+  },
+  "B9R22_fnB_if_reinit_then_use": {
+    "rc": 1,
+    "codes": [
+      "E0382"
+    ],
+    "first_error": "error[E0382]: borrow of moved value: `w2`"
+  },
+  "B9R22_fnB_while_reinit_then_use": {
+    "rc": 1,
+    "codes": [
+      "E0382"
+    ],
+    "first_error": "error[E0382]: borrow of moved value: `w2`"
+  },
+  "B9R22_path_branch_exclusive_fp": {
+    "rc": 0,
+    "codes": [],
+    "first_error": ""
+  },
+  "B9R22_r21_fp_local_partial": {
+    "rc": 0,
+    "codes": [],
+    "first_error": ""
+  },
+  "B9R22_r21_fp_tuple_local": {
+    "rc": 0,
+    "codes": [],
+    "first_error": ""
+  }
+}

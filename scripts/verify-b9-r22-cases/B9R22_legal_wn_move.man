@@ -1,0 +1,66 @@
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+struct P113 { a: i64, b: i64 }
+impl P113 {
+    fn bump(&mut self, k: i64) i64 {
+        self.a += k
+        return self.a
+    }
+}
+struct Wn113 { r: &mut P113, s: &mut P113 }
+struct W2113 { inner: Wn113, r: &mut P113, s: &mut P113 }
+struct O113 { w: W2113 }
+struct OW113 { w: Wn113 }
+struct SA113 { arr: [W2113; 2], w: W2113 }
+struct SP113 { a: &mut i64, b: &mut i64 }
+fn take_w2(x: W2113) i64 {
+    return x.inner.r.a
+}
+fn take_wn(x: Wn113) i64 {
+    return x.r.a
+}
+fn main() i64 {
+    let mut r1: P113 = P113(10i64, 11i64)
+    let mut r2: P113 = P113(20i64, 21i64)
+    let mut r3: P113 = P113(30i64, 31i64)
+    let mut r4: P113 = P113(40i64, 41i64)
+    let mut r5: P113 = P113(50i64, 51i64)
+    let mut r6: P113 = P113(60i64, 61i64)
+    let mut r7: P113 = P113(70i64, 71i64)
+    let mut r8: P113 = P113(80i64, 81i64)
+    let mut r9: P113 = P113(90i64, 91i64)
+    let mut r10: P113 = P113(100i64, 101i64)
+    let mut r11: P113 = P113(110i64, 111i64)
+    let mut r12: P113 = P113(120i64, 121i64)
+    let mut r13: P113 = P113(130i64, 131i64)
+    let mut r14: P113 = P113(140i64, 141i64)
+    let mut r15: P113 = P113(150i64, 151i64)
+    let mut r16: P113 = P113(160i64, 161i64)
+    let mut r17: P113 = P113(170i64, 171i64)
+    let mut r18: P113 = P113(180i64, 181i64)
+    let mut r19: P113 = P113(190i64, 191i64)
+    let mut r20: P113 = P113(200i64, 201i64)
+    let mut r21: P113 = P113(210i64, 211i64)
+    let mut r22: P113 = P113(220i64, 221i64)
+    let mut r23: P113 = P113(230i64, 231i64)
+    let mut r24: P113 = P113(240i64, 241i64)
+    let mut r25: P113 = P113(250i64, 251i64)
+    let mut r26: P113 = P113(260i64, 261i64)
+    let mut r27: P113 = P113(270i64, 271i64)
+    let mut r28: P113 = P113(280i64, 281i64)
+    let mut r29: P113 = P113(290i64, 291i64)
+    let mut r30: P113 = P113(300i64, 301i64)
+    let mut za: i64 = 1i64
+    let mut wb: i64 = 2i64
+    let mut xc: i64 = 3i64
+    let mut yd: i64 = 4i64
+    let mut ze: i64 = 5i64
+    let mut wf: i64 = 6i64
+    let mut sa: SA113 = SA113([W2113(Wn113(&mut r1, &mut r2), &mut r3, &mut r4), W2113(Wn113(&mut r5, &mut r6), &mut r7, &mut r8)], W2113(Wn113(&mut r9, &mut r10), &mut r11, &mut r12))
+    let w: Wn113 = Wn113(&mut r13, &mut r14)
+    let h: Wn113 = w
+    let z: i64 = h.r.bump(1i64)
+    return z
+}
