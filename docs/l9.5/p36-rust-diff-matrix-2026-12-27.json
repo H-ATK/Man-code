@@ -32,7 +32,7 @@
       "E5/E6 返回含引用聚合/引用（GAP-03；v1 无生命周期；非 FN）"
     ],
     "ir83": "OPEN（不关闭；不新开）",
-    "note": "v56（D346）；B10-R8 A14 FIXED（深捕获路径；FP 5；FIXED 14；矩阵 115 行）；IR-83 OPEN；B9 clean 36/40；D363/D365 单次推送；不预判 v57",
+    "note": "v56（D346）；B10-R9 A15 矩阵更正（CLOSED；A55 残留 FP；矩阵 116 行）；IR-83 OPEN；B9 clean 36/40；D363/D365 单次推送；不预判 v57",
     "fn_diff": [
       "C23 循环内字段重借用（Man allow / rustc E0499；rustc-conservative；运行时安全；待 Lead 决定）"
     ],
@@ -134,6 +134,12 @@
       "允 N1 移出 `sa.w`→23 / N2 调用后读→23 / N3 调用前读→23 / R2 FnMut arr+移 w→30 / R4→23 / Q4 NLL→11；拒 Q1 写捕获（E0503/E0506）/Q2 移捕获（E0505）/Q3 直接捕获后移（R32）/R1 FnMut 写 w+移 w（E0505）/R3 FnMut arr 写+读 arr[1]（E0503）",
       "Rust 对照 R1 E0505 / R2 允 / R3 E0503 / R4 允 → 对齐；回归 `nested_readonly_closure_capture_b10r8`（5 允+5 拒）；borrow 172→173；总测试 1907→1908；R-12 11/11（F413AD210324015A）",
       "矩阵 115 行：A14=FIXED B10-R8；A54=CLOSED B10-R8；FP 5；FIXED 14；CLOSED 86；**B10 8/40；非 B9；B9 clean 36/40；D363/D365 单次推送**"
+    ],
+    "r49": [
+      "**B10-R9（R49；GAP-03 矩阵复核/回归锁；非新修复）A15 FnMut 写 env 字段当前已允**：矩阵 A15 由 FP 更正为 CLOSED（R31 时点滞后；R7 探针首见）；新增 A55 记录残留保守 FP（FnMut 存活期访问不相交 `sa.w` 仍拒；Rust 允）",
+      "允 A15_1→9/A15_2→9/A15_3→5/A15_4→18；拒 A15_5 闭包存活期外部读同路径（Rust 拒，正确）；A55：A15_6/A15_7 保守拒（Rust 允）",
+      "回归 `fmut_env_write_b10r9`（4 允+1 拒）；borrow 173→174；总测试 1908→1909；R-12 11/11（F413AD210324015A）",
+      "矩阵 116 行：A15=CLOSED B10-R9；A55=FP（A15 残留）；CLOSED 87；FP 5；FIXED 14；**B10 9/40；非 B9；B9 clean 36/40；D363/D365 单次推送**"
     ]
   },
   "rows": [
@@ -281,11 +287,11 @@
       "id": "A15",
       "category": "闭包捕获/路径",
       "pattern": "闭包写 env 字段/FnMut（sa.arr[0].inner.r.a=9）",
-      "man_r32": "拒",
-      "rust": "允（FnMut）",
-      "status": "FP（既有；冻结候选）",
-      "evidence": "independent A15",
-      "note": ""
+      "man_r32": "R31 时点标拒（矩阵滞后）→ **R49/B10-R9 实测已允**（非 R49 新修；R7 探针首见）",
+      "rust": "允（mut 闭包）",
+      "status": "CLOSED B10-R9（R49；矩阵状态更正：当前已允；非新修）",
+      "evidence": "B10-R9 test `fmut_env_write_b10r9`（4 允+1 拒）；probes b10r9 A15_1–A15_4",
+      "note": "FnMut 写 env 字段当前已允（A15_1/2/3/4）；闭包存活期外部读同路径仍拒（A15_5）；残留保守见 A55（FnMut 存活期访问不相交字段→拒，Rust 允）"
     },
     {
       "id": "A16",
@@ -1279,6 +1285,15 @@
       "rust": "E0503/E0505 或允",
       "status": "CLOSED B10-R8（R48）",
       "evidence": "B10-R8 test；probes b10r8 Q1/Q2/Q3/R1/R3/Q4"
+    },
+    {
+      "id": "A55",
+      "category": "闭包捕获/路径",
+      "pattern": "**R49/B10-R9 A15 残留保守**：FnMut 闭包存活期间移出/读**不相交** `sa.w` → 拒（env 复制整根 `sa` 的根借用；Rust 2021 不相交捕获允）；同路径外部读亦拒（Rust 拒，正确）",
+      "man_r32": "R49 保守拒（A55）；同路径读拒（正确）",
+      "rust": "不相交访问允；同路径读 E0502/E0503",
+      "status": "FP（A15 残留；保守；→B10+）",
+      "evidence": "probes b10r9 A15_6/A15_7"
     }
   ]
 }

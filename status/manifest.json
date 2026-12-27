@@ -1,8 +1,8 @@
 {
-  "stage": "**B10 8/40（R1 A40 族、R2 A47、R3 A16/D10、R4 A13、R8 A14 FIXED；R6 A53；R5/R7 GAP-25 探针；borrow 173；测试 1908；非 B9）**；**B9 40/40 收口；clean 36/40；P36a/P36c clean、P36b/P36 不 clean（D355）**；**IR-83 [P0] OPEN（v56：83/OPEN 8；P0 4；P2 4；closed 67；P0 45/41）**；**用户选 C → Gate-L 其他关键块**；**D363/D365：每轮单次推送**；**D364：R9+ GAP-03 → GAP-07/GL-04d → GL-04c → GL-11j**；**Gate-L NOT_PASSED；1.0 未完成**；无发布/P0 不 waiver/L2；不预判 v57。",
-  "updated_at": "2026-12-27T22:50:00+08:00",
+  "stage": "**B10 9/40（R1 A40 族、R2 A47、R3 A16/D10、R4 A13、R8 A14 FIXED；R6 A53；R9 A15 矩阵更正 CLOSED；R5/R7 GAP-25 探针；borrow 174；测试 1909；非 B9）**；**B9 40/40 收口；clean 36/40；P36a/P36c clean、P36b/P36 不 clean（D355）**；**IR-83 [P0] OPEN（v56：83/OPEN 8；P0 4；P2 4；closed 67；P0 45/41）**；**用户选 C → Gate-L 其他关键块**；**D363/D365：每轮单次推送；D367：可能计费动作先报用户**；**D366：net $0.00、不欠 $300、public 免费**；**D364：R10+ GAP-03 → GAP-07/GL-04d → GL-04c → GL-11j**；**Gate-L NOT_PASSED；1.0 未完成**；无发布/P0 不 waiver/L2；不预判 v57。",
+  "updated_at": "2026-12-27T18:42:09+08:00",
   "tests": 1909,
-  "commit": "B10-R8（本轮单 commit；见 git log）",
+  "commit": "B10-R9（本轮单 commit；见 git log）",
   "release_status": "NO_RELEASED_VERSION；Gate-L NOT_PASSED；1.0 未完成；发布仅用户决定",
   "release_policy": {
     "decision": "D121–D125",
@@ -72,8 +72,8 @@
   },
   "tasks": {
     "mainline": "B9 40/40 收口；P36 终稿/verify 验收；用户选 A 修账单（保持私有）；待账单好后重跑 R32/R36/R40 CI；之后 P36 clean 复核/Gate-L 其他块",
-    "mainline_b10": "B10 R1–R40（R1–R4、R8 FP FIXED；R6 GL-04a A53；R5/R7 GAP-25 探针；非 B9）；R9+：GAP-03 → GAP-07/GL-04d → GL-04c → GL-11j；D363/D365 每轮单次推送",
-    "gate_l": "task-114/115 已交；B10-R2–R8 复核待；task-118/119 进行中/待",
+    "mainline_b10": "B10 R1–R40（R1–R4、R8 FP FIXED；R6 A53；R9 A15 矩阵更正；R5/R7 GAP-25 探针；非 B9）；R10+：GAP-03 → GAP-07/GL-04d → GL-04c → GL-11j；D363/D365/D367 成本纪律",
+    "gate_l": "task-114/115 已交；B10-R2–R9 复核待；task-118/119 进行中/待",
     "docs": "task-113/116/117 已验收；B2 手册 14–17；B3/B4 批准；B5 HTML 未授权",
     "pending": "clean VM 需用户；UEFI 范围待用户；GAP-35 OPEN",
     "done": "task-99/100/105–113/115–117 completed"
@@ -168,7 +168,6 @@
     ],
     "git": "pre-slim versions in git history"
   },
-  "d296": "dsh-usage Gitee 公开镜像准备：本地 SHA-1/clean/secret scan clean；remote gitee 已加；Gitee 仓待用户建空公开仓；建后推 main+6 tags；PAT 已撤销/SSH",
   "repo_mirror_extra": {
     "repo": "dsh-usage",
     "local": "C:\\Users\\20823\\Desktop\\dsh-usage",
@@ -201,11 +200,6 @@
     "token_note": "temporary PAT used only for Gitee release API; revoked/deleted by user 2026-12-27; no token stored; releases remain public",
     "auth_after": "public API/HTTPS without token; SSH only for writes"
   },
-  "d297": "dsh-usage Gitee public mirror DONE: https://gitee.com/CopperCoin/dsh-usage; public; main ebb28a0 + 6 tags; verified 200/private=false; origin GitHub unchanged; SHA-1 direct; no force; PAT revoked",
-  "d298": "dsh-usage Gitee Releases mirrored: 6 releases/11 assets (+12 auto source archives); all 11 assets verified SHA-256+size; releases page 200; temp PAT used only for API, revoke pending; origin/README unchanged",
-  "d299": "dsh-usage temp PAT revoked/deleted by user; Gitee releases remain public (6 releases/11 assets; page 200); SSH main ebb28a0; no token stored",
-  "d300": "B9-R26 收口 26/40（58bb550b/0dbc5d5b；门 796.1s/1888；CI 52045956329 4/4；borrow 156；P35e A–E+R21 ① 收口；P35f 无新残留 FN）；R25/R26 未 clean；verify R25/R26 待；R27 待；IR-83 OPEN；v56；不预判 v57",
-  "d301": "verify R25–R26 7fecac60；R25/R26 clean 由 Lead 记（D301）；R21–R26 clean；B9 26/40；IR-83 OPEN；残留 ack→R27+；R27 WIP；v56；不预判 v57",
   "github_visibility": {
     "owner": "H-ATK",
     "total": 13,
@@ -242,14 +236,6 @@
     "decision": "D302",
     "final": "11 private + 2 public (dsh-usage per user; awesome-dsh-plugin fork per user D303); no deletions; pages=0; orgs=0"
   },
-  "d302": "GitHub H-ATK: 11 non-fork repos -> private; dsh-usage stays public; awesome-dsh-plugin fork stays public (GitHub 422 Public forks can't be made private); user decision pending on fork; no deletions; pages=0",
-  "d303": "User decided to keep fork awesome-dsh-plugin public; final GitHub visibility: 11 private + 2 public (dsh-usage + awesome-dsh-plugin fork); no deletion/duplication; Gitee unchanged",
-  "d304": "B9-R27 收口 27/40（5037e4ca/e91b498e；门 895.4s/1889；CI 52048421279 4/4；borrow 157；vec_get 值聚合元素+Format/Print 字段读取；P35g 无新残留 FN）；R27 未 clean；verify R27 待；R28 待；IR-83 OPEN；v56；不预判 v57",
-  "d305": "docs task-108 accepted 3c170f08 (3 files docs-only; R21–R26/P35a–f/verify; residual 0; no R27+ results; tutorial/HTML/Gitee/GitHub untouched); task-108 complete; task-109 created (R27–R30)",
-  "d306": "R28 stall: linux-full CI No space left on device since D302; R28 not clean; R29 not started; keep-private + CI free-disk step recommended; user/mainline decision pending; CI API now private (use stored credential)",
-  "d307": "verify R27 da260a35；R27 clean 由 Lead 记；B9 27/40 clean；R28 未 clean（CI 清盘修复 2f97fb82 运行中）；R29 未起；IR-83 OPEN；v56；不预判 v57",
-  "d308": "CI cleanup fix validated: run 52055687562 (41b8d0ff) success 4/4; R28 CI blocker resolved; R28 not clean (backfill/P35h/verify pending); R29 not started; B9 27/40 clean; IR-83 OPEN; v56",
-  "d309": "B9-R28 收口 28/40（f0c8a803/5ffd80d2；门 929.2s/1890；CI 52055687562 4/4；P35h 2A c1318172；未 clean）；verify R28 待；R29 未起；IR-83 OPEN；v56；不预判 v57",
   "naming": {
     "decision": "D310",
     "terminal": {
@@ -277,7 +263,6 @@
     "status": "decided; NOT implemented/frozen/accepted; gates blocked (Gate-L/Gate-E/Gate-S); no new implementation line; no 1.0/BOMB change",
     "verification": "ManTerm/manterm/ManShell/mansh/mterm had 0 prior hits at D310"
   },
-  "d310": "Naming (user approved): terminal=ManTerm (manterm; optional mterm; display Man 终端); shell=ManShell (mansh); CLI=generic term only, not product/executable; not implemented/gates blocked; no 1.0/BOMB change",
   "p36_plan": {
     "decision": "D320",
     "doc": "docs/l9.5/p36-accelerated-waves-fast-order-2026-12-27.md",
@@ -455,12 +440,12 @@
     "implication": "public standard runners free; code/CI logs visible; LICENSE MITNC-1.0/source-available; no release/tags"
   },
   "b10": {
-    "rounds_done": 8,
-    "rounds_committed": 8,
+    "rounds_done": 9,
+    "rounds_committed": 9,
     "rounds_total": 40,
-    "current_round": 8,
-    "state": "B10 8/40；R8 收口（A14 深捕获路径；非 B9）",
-    "ci_backfill": "R1/R3–R6 4/4（R2 hash-fix windows audit flake 如实）；R7 in_progress；R8 待",
+    "current_round": 9,
+    "state": "B10 9/40；R9 收口（A15 矩阵更正；非 B9）",
+    "ci_backfill": "R1/R3–R6 4/4；R2 hash-fix windows audit flake；R7 in_progress；R8 queued；R9 待",
     "r6": "R6 GL-04a drop(p.s) A53 CLOSED (mainline)",
     "r7": "R7 GAP-25 error-compile probes batch 2 (B9 closure shapes + B10-R6 drop(field); 10/10)"
   },
@@ -512,5 +497,6 @@
     "current": "no payment method; 5 budgets $0 and usage blocked; included usage $319.75 >= metered $319.63; Next payment due = -; no debt; no payment/binding; other private repos 0 runs",
     "enforcement": "Lead/mainline/verify/independent/docs/repair; violation = process redline"
   },
-  "d367": "User instruction: warn before any potentially billable action; GitHub private Actions billing was unknown to user; Lead responsibility; new cost pre-approval rule (advance notice+explicit approval; free quota/estimate/cap/alternatives; default public/local/no payment/$0 budgets; private Actions fee rule explained); current no debt/no payment/no binding; docs incident §8; AGENTS/HANDOFF/19"
+  "d367": "User instruction: warn before any potentially billable action; GitHub private Actions billing was unknown to user; Lead responsibility; new cost pre-approval rule (advance notice+explicit approval; free quota/estimate/cap/alternatives; default public/local/no payment/$0 budgets; private Actions fee rule explained); current no debt/no payment/no binding; docs incident §8; AGENTS/HANDOFF/19",
+  "d296_310_summary": "D296–D310 历史：dsh-usage releases；H-ATK 仓库私有化；Gitee 镜像；命名 ManTerm/ManShell（CLI 仅通用术语）；文件关联；状态瘦身；详见 19/git"
 }

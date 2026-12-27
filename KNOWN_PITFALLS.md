@@ -159,6 +159,16 @@
 - **回归**：`crates/lanc/tests/const_array_len.rs`（17 负例）、`crates/lanc/tests/const_len_expr.rs`（表达式正例 + 22 负例）、`l-types` 单测、`const_eval_ops.rs`/`const_eval_float_cast.rs`（共享语义）、`grammar_contract`（G-S-27..30）。
 - **证据**：`docs/l9.5/gl-11a-const-array-len-2026-12-19.md`、`docs/l9.5/gl-11a-const-len-expr-2026-12-19.md`、21 §253/§254。
 
+## P-301（B10-R9，GAP-03 矩阵复核：A15 FnMut 写 env 字段当前已允——矩阵更正 + 回归锁；A55 残留保守；D366 账单核对；D363/D365 单次推送）
+- **复核（非新修复）**：矩阵 A15「闭包写 env 字段/FnMut 拒/FP」为 R31 时点；当前实测**已允**（R7 探针 K1/K2/N4 首见；B9 后期/B10 轮次引入；未逐轮溯源）；A15 → CLOSED B10-R9；新增 A55（FnMut 存活期访问不相交 `sa.w` 仍保守拒；Rust 2021 不相交捕获允）→ FP→B10+。
+- **验证**：允 A15_1→9/A15_2→9/A15_3→5/A15_4→18；拒 A15_5 闭包存活期外部读同路径（Rust 拒；正确）；A15_6/A15_7 保守拒（A55）。
+- **测试/计数**：新 `fmut_env_write_b10r9`（4 允+1 拒）；`borrow_soundness` 173→**174**；总测试 **1909**；R-12 11/11（sha `F413AD210324015A`）；示例 19 正确；clippy 0；evidence OK（129/1913/6/1907/1909；B2 174/checks 406）。
+- **CI 回填**：R7 in_progress；R8 queued；R1/R3–R6 4/4；R2 hash-fix windows audit flake（如实）；R9 待。
+- **矩阵**：116 行（`CLOSED 87 / FP 5 / FP+UNVERIFIED 1 / FP-STRUCT 1 / N/A 2 / UNVERIFIED 1 / GAP-03 2 / FN-DIFF 3 / FIXED 14`）；A15=CLOSED B10-R9；A55=FP；探针 `b10r9/`。
+- **D366**：用户 mm.pdf：gross $318.79 = discount $318.79，net $0.00；无支付/订阅 → 不欠 $300；public 免费；成本纪律继续。
+- **状态**：**B9 40/40 收口、clean 36/40（D355）**；**B10 9/40（非 B9）**；**IR-83 [P0] OPEN（v56 83/OPEN 8；P0 4：IR-01/02/03/83；P2 4；closed 67；P0 45/41）**；用户选 C → Gate-L 其他关键块；无发布；P0 不 waiver；L2；Gate-L 未过；1.0 未完成；不预判 v57。
+- **位置/证据**：`crates/lanc/tests/borrow_soundness.rs`；`docs/l9.5/b10-r9-a15-fmut-matrix-recheck-2026-12-27.md`、矩阵、`p36-rust-diff-probes/b10r9/`、B10 台账、P-301；21 §536。
+
 ## P-300（B10-R8，GAP-03 FP 收窄：A14 嵌套只读闭包深捕获路径/深移出；D363/D365 单次推送）
 - **旧**：嵌套闭包 f 的 env 由 lowering 复制整根 `sa`；`closure_capture_paths` 只看 f 体把 cap 复制进 g 的 env（路径=[]）→ 捕获路径整根；`closure_capture_moves` 该复制记为移出整根 → 捕获后移出/读不相交 `sa.w` 被拒（A14 保守 FP；Rust 2021 不相交捕获允）。
 - **修（`crates/l-borrow/src/check.rs`）**：`closure_capture_paths_deep`（递归内层闭包捕获路径经外层 cap 前缀拼接；喂内层 env 的复制不粗化；**写入捕获路径**也计入）；`closure_capture_moves_deep`（喂内层 env 的复制替换为内层真正移出；内层只读 → 不记 moved）；`closure_paths`/`env_cap_paths`/`env_cap_moves` 改用 deep。

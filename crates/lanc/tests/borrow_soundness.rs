@@ -9853,3 +9853,38 @@ fn nested_readonly_closure_capture_b10r8() {
     rej("b10r8_nested_fmut_arr_read_r3", &mk("    let mut f = || -> i64 { let mut g = || -> i64 { sa.arr[0].inner.r.a = 9i64\n            return sa.arr[1].inner.r.a }\n        return g() }\n    let t: i64 = sa.arr[1].inner.r.a\n    let z: i64 = f()\n    return z + t\n"));
     rej("b10r8_direct_capture_move_w_q3", &mk("    let f = || -> i64 { return sa.w.inner.r.a }\n    let w: W2190 = sa.w\n    let z: i64 = f()\n    return z\n"));
 }
+
+// ---------------------------------------------------------------- B10-R9（GAP-03 矩阵复核）：A15 FnMut 闭包写 env 字段——当前实测已允（矩阵状态更正 + 回归锁）
+/// B10-R9（P49/B10 第九轮；**GAP-03 矩阵状态复核/回归锁；非新修复**）：
+/// 独立矩阵 A15「闭包写 env 字段/FnMut（`sa.arr[0].inner.r.a=9`）拒/FP」为 **R31 时点状态**；B9 后期/B10 轮次后
+/// 当前实测**已允**（A15_1/2/3/4；R7 探针 K1/K2/N4 首次观测；本测试锁定并更正矩阵为 CLOSED；非 B10-R9 新修）。
+/// - **允（Rust 允）**：A15_1 写 `sa.arr[0].inner.r.a` 并读（→9）；A15_2 写 `sa.w...`（→9）；A15_3 两次调用递增
+///   （→5）；A15_4 闭包最后使用后外部读同路径（→18）。
+/// - **拒（Rust 拒）**：A15_5 闭包存活期间外部读同路径（E0502/E0503；`无法读取 … 正被 &mut sa 借用`）。
+/// - **仍保守（A55；→B10+；Rust 允）**：闭包存活期间访问**不相交**字段 `sa.w`（移出/读）→ 仍拒（env 复制整根
+///   `sa` 的根借用）；A15_6/A15_7 探针记录在 `p36-rust-diff-probes/b10r9/`。
+///
+/// 不新开 IR/P0 族；IR-83 保持 OPEN；B10 非 B9；不预判 v57。
+#[test]
+fn fmut_env_write_b10r9() {
+    let rej = |name: &str, src: &str| {
+        let s = format!("{HEADER}\n{src}");
+        let (ok, err) = check(name, &s);
+        assert!(!ok, "[{name}] 应被拒绝：{err}\n{s}");
+    };
+    let acc = |name: &str, src: &str| {
+        let s = format!("{HEADER}\n{src}");
+        let (ok, err) = check(name, &s);
+        assert!(ok, "[{name}] 不应被拒绝：{err}\n{s}");
+    };
+    let mk = |body: &str| {
+        format!("struct P210 {{\n    a: i64,\n    b: i64\n}}\nstruct Wn210 {{\n    r: &mut P210,\n    s: &mut P210\n}}\nstruct W2210 {{\n    inner: Wn210,\n    r: &mut P210,\n    s: &mut P210\n}}\nstruct SA210 {{\n    arr: [W2210; 2],\n    w: W2210\n}}\nfn main() i64 {{\n    let mut p1: P210 = P210(1i64, 2i64)\n    let mut q1: P210 = P210(3i64, 4i64)\n    let mut p2: P210 = P210(5i64, 6i64)\n    let mut q2: P210 = P210(7i64, 8i64)\n    let mut p3: P210 = P210(11i64, 12i64)\n    let mut q3: P210 = P210(13i64, 14i64)\n    let mut p4: P210 = P210(15i64, 16i64)\n    let mut q4: P210 = P210(17i64, 18i64)\n    let mut p5: P210 = P210(21i64, 22i64)\n    let mut q5: P210 = P210(23i64, 24i64)\n    let mut p6: P210 = P210(25i64, 26i64)\n    let mut q6: P210 = P210(27i64, 28i64)\n    let mut sa: SA210 = SA210([W2210(Wn210(&mut p1, &mut q1), &mut p2, &mut q2), W2210(Wn210(&mut p3, &mut q3), &mut p4, &mut q4)], W2210(Wn210(&mut p5, &mut q5), &mut p6, &mut q6))\n{body}}}\n")
+    };
+    // 允（Rust 允；A15 主形状）
+    acc("b10r9_fmut_arr_write", &mk("    let mut f = || -> i64 { sa.arr[0].inner.r.a = 9i64\n        return sa.arr[0].inner.r.a }\n    let z: i64 = f()\n    return z\n"));
+    acc("b10r9_fmut_w_write", &mk("    let mut f = || -> i64 { sa.w.inner.r.a = 9i64\n        return sa.w.inner.r.a }\n    let z: i64 = f()\n    return z\n"));
+    acc("b10r9_fmut_twice", &mk("    let mut f = || -> i64 { sa.arr[0].inner.r.a = sa.arr[0].inner.r.a + 1i64\n        return sa.arr[0].inner.r.a }\n    let a: i64 = f()\n    let b: i64 = f()\n    return a + b\n"));
+    acc("b10r9_fmut_then_read_after", &mk("    let mut f = || -> i64 { sa.arr[0].inner.r.a = 9i64\n        return sa.arr[0].inner.r.a }\n    let z: i64 = f()\n    let t: i64 = sa.arr[0].inner.r.a\n    return z + t\n"));
+    // 拒（Rust 拒；闭包存活期间读同路径）
+    rej("b10r9_fmut_read_while", &mk("    let mut f = || -> i64 { sa.arr[0].inner.r.a = 9i64\n        return sa.arr[0].inner.r.a }\n    let t: i64 = sa.arr[0].inner.r.a\n    let z: i64 = f()\n    return z + t\n"));
+}
