@@ -1,8 +1,8 @@
 {
-  "stage": "**工作中（D303；goal active/armed；B9 R1–R40）**；**B9 27/40（R1–R27 收口；R21–R26 clean（D301）；R27 收口 `5037e4ca`/回填 `e91b498e`；门 895.4s/1889；CI `52048421279` 4/4；borrow 157；P35 复核 R27/verify R27 待；R28–R40 待）**；**IR-83 [P0] OPEN（v56：83/OPEN 8；P0 4：IR-01/02/03/83；P2 4；closed 67；P0 45/41）**；**Gate-L NOT_PASSED；Gate-E 被 L 阻塞；Gate-S 被 E 阻塞；1.0 未完成**；**GitHub H-ATK：11 非 fork 私有（含 Man-code；D302/D303）+ 2 公开（dsh-usage、fork awesome-dsh-plugin）；Gitee：`CopperCoin/man-lang` 私有、`CopperCoin/dsh-usage` 公开（6 releases/11 assets）；PAT 已撤销**；**状态文件已瘦身（D293）；新节奏见 process**；无发布/P0 不 waiver/L2。",
-  "updated_at": "2026-12-27T11:40:00+08:00",
-  "tests": 1889,
-  "commit": "e91b498e",
+  "stage": "**工作中（D304；goal active/armed；B9 R1–R40）**；**B9 28/40（R1–R28 收口；R21–R26 clean；R27 收口 `5037e4ca`/回填 `e91b498e`（P35g 无新残留 FN；verify R27 待）；R28 收口 `TBD`/回填 `TBD`；门 `TBD`；borrow 158；P35 复核 R28/verify R28 待；R29–R40 待）**；**IR-83 [P0] OPEN（v56：83/OPEN 8；P0 4：IR-01/02/03/83；P2 4；closed 67；P0 45/41）**；**Gate-L NOT_PASSED；Gate-E 被 L 阻塞；Gate-S 被 E 阻塞；1.0 未完成**；**GitHub H-ATK：11 非 fork 私有（含 Man-code；D302/D303）+ 2 公开（dsh-usage、fork awesome-dsh-plugin）；Gitee：`man-lang` 私有、`dsh-usage` 公开（6 releases/11 assets）；PAT 已撤销**；**状态文件已瘦身（D293）；新节奏见 process**；无发布/P0 不 waiver/L2。",
+  "updated_at": "2026-12-27T11:50:00+08:00",
+  "tests": 1890,
+  "commit": "TBD",
   "release_status": "NO_RELEASED_VERSION；Gate-L NOT_PASSED；1.0 未完成；发布仅用户决定",
   "release_policy": {
     "decision": "D121–D125",
@@ -49,8 +49,8 @@
       "closed": 41,
       "open": 4
     },
-    "ir83": "OPEN [P0]：R27 收口（vec_get 值聚合元素 E0507 + Format/Print 字段读取 E0382；P35g 无新残留 FN）；FP ack→R28+：vec_get(vv,0).inner.r.a 读字段保守拒、return-ref GAP、VecExtend/VecGet 嵌套/HashMapGet、复杂重初始化、闭包 env；R27 未 clean；verify R27/P35g 待；不新开 IR、不关闭",
-    "note": "v56（D304）：83 findings；CLOSED 66/CWL 1/FIXED 4/PARTIAL 4/OPEN 8；P0 4；closed 67；P0 45/41；B9 27/40；R27 未 clean；R28 WIP；不预判 v57"
+    "ir83": "OPEN [P0]：含 &mut 嵌套聚合复制/移动别名族；R21–R26 保守收口；R27 修 vec_get 值聚合元素 + 格式字段读取；R28 修 vec_extend 聚合切片；仍 FP/GAP：closure env 整根捕获/vec_get 字段读/return-ref 生命周期→R29+；不新开 IR、不关闭",
+    "note": "v56（D292/D293/D294/D296/D301/D304）：83 findings；CLOSED 66/CWL 1/FIXED 4/PARTIAL 4/OPEN 8；P0 4；closed 67；P0 45/41；B9 28/40（R21–R26 clean；R27/R28 收口；待 clean）；不预判 v57"
   },
   "c4": {
     "status": "frozen / DEFERRED / not acceptable / not rebuilt",
@@ -71,17 +71,18 @@
     "status": "frozen"
   },
   "tasks": {
-    "mainline": "B9 R1–R40；R27 收口 27/40（未 clean）；R28 WIP；P35g 报告 24efdd55；verify R27 待",
+    "mainline": "B9 R1–R40；R25/R26 clean（D301）；R27 收口 5037e4ca（未 clean；P35g 无新残留 FN；verify R27 待）；R28 收口（vec_extend 聚合切片 + 闭包边界；borrow 158；测试 1890；门/CI 回填待）；R29 WIP；R30–R40 待；P35 复核 R28/verify R28 待；新加速规则见 D293；Man-code 私有（D302），CI 经已存凭据查询",
     "p35_independent": "task-106; P35=R21–R30；R21–R26 clean；P35g 24efdd55；verify R27 待；R28 WIP；同族 IR-83 可直记；不自行关 IR",
     "p35_verify": "task-107; R21–R26 已核；R27 待；P35 批次",
     "docs_task105": "completed（4338af84；R20/P34 批次；D288）",
-    "docs_task108": "pending/ready：R21–R26 clean + verify 7fecac60 已齐；docs 补 clean/verify 两行后提交（3 文件；不含 R27；不代签）；R27 结果不写",
+    "docs_task108": "completed/accepted（3c170f08；3 文件 docs-only；R21–R26/P35a–P35f/verify R21–R26；D305）",
     "repair": "standby；GAP-35 OPEN/task-62 待窗口",
     "completed": [
       "task-99",
       "task-100",
       "task-105"
-    ]
+    ],
+    "docs_task109": "pending（R27–R30/P35g–P35j/verify R27–R30/P35 终稿/IR-83 残留→R31+；等 verify/clean；减小批次；待 docs 领取）"
   },
   "b7": {
     "rounds_done": 29,
@@ -94,11 +95,11 @@
     "state": "ARCHIVED 29/40（R30–R40 未跑）；P32 R22–R29 归档；D234"
   },
   "b9": {
-    "rounds_done": 27,
-    "rounds_committed": 27,
+    "rounds_done": 28,
+    "rounds_committed": 28,
     "rounds_total": 40,
-    "current_round": 28,
-    "state": "B9 27/40（R1–R27 收口；R21–R26 clean；R27 5037e4ca/回填 e91b498e 未 clean；门 895.4s/1889；CI 52048421279 4/4；borrow 157；P35g 通过无新残留 FN；verify R27/P35g 报告待；R28 待）；IR-83 OPEN v56；P35=R21–R30；R28–R40 待",
+    "current_round": 29,
+    "state": "B9 28/40（R1–R28 收口；R21–R26 clean（D301；verify R25–R26 7fecac60）；R27 5037e4ca/e91b498e 未 clean（P35g 24efdd55 无新残留 FN；verify R27 待）；R28 收口 TBD（vec_extend 聚合切片 + 闭包边界；borrow 158；测试 1890；门/CI 回填待）；R29 WIP；IR-83 OPEN v56；P35=R21–R30；R29–R40 待",
     "p33": "10/10 archived",
     "p34": "10/10 closed；终稿 c2c632e2；verify R11–R20 10/10（354 checks）",
     "r24": "clean；7948b14d/回填 425bf856；门 871.4s/1886；CI 52039860571 4/4；borrow 154；P35d 7e682e8f；verify 3135f624 58/58；C+CFG 收口；verify 报告：容器 API FN/字段路径 FP/return→R25+",
@@ -126,10 +127,11 @@
         "R26"
       ],
       "pending": [
-        "R27"
+        "R27 clean (verify R27/P35g)",
+        "R28 clean (P35 review/verify R28)"
       ],
-      "reviews": "P35a–P35f in origin; P35g report 24efdd55; verify R27 pending",
-      "verify": "R21 8532d40b; R22 9b5dc63a; R23 18a2c67c; R24 3135f624; R25/R26 7fecac60; R27 pending"
+      "reviews": "P35a–P35g in origin; P35g 24efdd55 (R27 no new residual FN); verify R27 pending; R28 pending",
+      "verify": "R21 8532d40b; R22 9b5dc63a; R23 18a2c67c; R24 3135f624; R25/R26 7fecac60; R27 pending; R28 pending"
     },
     "r26": {
       "commit": "58bb550b",
@@ -156,6 +158,18 @@
       "fixed": "vec_get value aggregate elements (E0507) + Format/Print field reads (E0382); no new residual FN",
       "p35g": "report 24efdd55; passed; no new residual FN; A27_vec_get_ref_ok invalid probe recorded (correct reborrow allowed); FP ack -> R28+",
       "r28": "WIP (not closed; do not write R28 results)"
+    },
+    "r28": {
+      "commit": "TBD",
+      "report": "docs/l9.5/b9-r28-vec-extend-slice-and-closure-2026-12-27.md",
+      "status": "closed (self-test+gate+CI+backfill); not clean; P35 review R28/verify R28 pending",
+      "focus": "vec_extend agg slice copy-out (E0507/E0508) + closure env field-read boundary",
+      "test": "aggregate_vec_extend_slice_and_closure_r28 (4 allow + 6 reject)",
+      "borrow": 158,
+      "tests": 1890,
+      "gate": "pending",
+      "ci": "pending",
+      "residual": "closure whole-root env capture partial-move target read FP; vec_get(vv,0).inner field read FP; return t.0/return w = v1-no-lifetime GAP; Vec-of-agg/HashMapGet; complex reinit; IR-83 OPEN"
     }
   },
   "goal": {
@@ -295,5 +309,6 @@
   },
   "d302": "GitHub H-ATK: 11 non-fork repos -> private; dsh-usage stays public; awesome-dsh-plugin fork stays public (GitHub 422 Public forks can't be made private); user decision pending on fork; no deletions; pages=0",
   "d303": "User decided to keep fork awesome-dsh-plugin public; final GitHub visibility: 11 private + 2 public (dsh-usage + awesome-dsh-plugin fork); no deletion/duplication; Gitee unchanged",
-  "d304": "B9-R27 收口 27/40（5037e4ca/e91b498e；门 895.4s/1889；CI 52048421279 4/4；borrow 157；vec_get 值聚合元素+Format/Print 字段读取；P35g 无新残留 FN）；R27 未 clean；verify R27 待；R28 待；IR-83 OPEN；v56；不预判 v57"
+  "d304": "B9-R27 收口 27/40（5037e4ca/e91b498e；门 895.4s/1889；CI 52048421279 4/4；borrow 157；vec_get 值聚合元素+Format/Print 字段读取；P35g 无新残留 FN）；R27 未 clean；verify R27 待；R28 待；IR-83 OPEN；v56；不预判 v57",
+  "d305": "docs task-108 accepted 3c170f08 (3 files docs-only; R21–R26/P35a–f/verify; residual 0; no R27+ results; tutorial/HTML/Gitee/GitHub untouched); task-108 complete; task-109 created (R27–R30)"
 }
