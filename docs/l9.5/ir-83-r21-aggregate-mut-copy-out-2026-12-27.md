@@ -150,3 +150,10 @@
 - **残留 ack→R30+**：闭包整根 env FP；`vec_get` 字段后 Index/可变 bump；`vec_extend(v1,v2)` 保守；return-ref GAP；嵌套 `Vec<Vec<W2>>`/HashMapGet；复杂重初始化；未覆盖 Rvalue；**IR-83 保持 OPEN、不新开/不关闭**；v56 不变；不预判 v57。
 
 - **P35h/P35i 2A 入库（D313 补充）**：`89376923`——并入 verify R28–R29 `16839a90`；P35h/P35i 与 verify 一致；R28/R29 clean（D313）保持；**R30 门运行中**（`2a3996de`；`vec_get` 只读链 Index 读；P35 最后一轮）；R30 未 clean；P35j/P35 终稿待 R30；v56。
+
+## P35j/R30 预报告（D314）：P35i FP 收口、无新 FN；R30 门已完；CI 绿已见 0d5d9356/89376923；回填待；P35 终稿待 R30 clean/verify
+
+- **R30 修复** `2a3996de`（P35 最后一轮）：`vec_get(vv,0).arr[0].inner.r.a` 读/格式化/`+1`/共享标量引用/实参/return/第二元素/直接字段/动态下标/两次读/读后 remove/写后读 R29 1→R30 0（Rust 允）；`ix[1]`/`w.inner.r.a` 保持允；绑定元素聚合/整体/字段聚合、传参、`bump`、`&mut *vec_get`、写元素/标量数组、无使用、`arr` 整体、format 整体、复制 `&mut`、读后再整体绑定保持拒；R29 gate 10/R28 10/R27 11/R26 20/R25 20/R24 12/R23 13/R22 10/R21 13/R20 19/R19 12 0 diff；R30 gate 10=5+5；b9r30-probe 2 变化；30 例与 Rust 一致；**无新残留 FN**。
+- **门/CI**：门已完 **13:56:40**（回填 ⏳）；CI 绿已见 `0d5d9356` run `52065047575` **4/4**、`89376923` run `52065010855` **4/4**（均含 R30 代码）；`2a3996de` run `52064220697` attempt2 windows in_progress（linux/ubuntu/arm success）；`7e0dbbee` run `52064918161` failure（未查；非 R30 代码；可能 windows 偶发）；**R30 未 clean/回填待**；**R31–R40 待（P36）**。
+- **FP/边界→R31+（P36）**：`vec_get(...).arr[0].inner.r.bump`/`&mut *vec_get`/写 `vec_get(...).arr[0].inner.r.a = 9`（复制 &mut 保守）；闭包整根 env；`vec_extend(v1,v2)` 值传递保守；return-ref GAP；Vec-of-agg/HashMapGet/VecExtend/复杂重初始化/闭包 env 其余；`HashMapInsert`/`HashMapGetOrInsert` 字段来源仍未独立验证。
+- **状态**：B9 29/40 clean；R30 未 clean；R31–R40 待（P36）；P35j/P35 终稿待 R30+verify R30；IR-83 OPEN v56、不新开/不关闭；不预判 v57。
