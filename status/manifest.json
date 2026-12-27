@@ -1,5 +1,5 @@
 {
-  "stage": "**工作中（D320；goal active/armed；B9 R1–R40；P36 加速波次：P36a=R31–R32；P36b=R33–R36；P36c=R37–R40）**；**B9 32/40（R1–R32 收口；R21–R30 clean（D301/D307/D313/D316；P35 终稿 `e5dcab73` 验收 D317；verify 10/10）；R31 收口 `4bd0e45c`/回填 `5e65507f`；R32 收口 `e22917c6`/回填 `TBD`；门 853.4s/1894 PASS；**CI 基础设施阻塞：run `52073235904` attempt1/2 均 4 job 瞬失败无步骤（最后成功 R31 `4bd0e45c`）——待用户/Lead 决策**；borrow 162；P36a 待 CI+复核/verify+Rust 差分矩阵；R33 WIP（P36b 先交矩阵））**；**IR-83 [P0] OPEN（v56：83/OPEN 8；P0 4：IR-01/02/03/83；P2 4；closed 67；P0 45/41）**；**Gate-L NOT_PASSED；Gate-E 被 L 阻塞；Gate-S 被 E 阻塞；1.0 未完成**；**GitHub H-ATK：11 非 fork 私有（含 Man-code；D302/D303）+ 2 公开（dsh-usage、fork awesome-dsh-plugin）；Gitee：`man-lang` 私有、`dsh-usage` 公开（6 releases/11 assets）；PAT 已撤销**；**状态文件已瘦身（D293）；新节奏见 process**；无发布/P0 不 waiver/L2。",
+  "stage": "**工作中（D321；goal active/armed；B9 R1–R40；P36 三波：P36a=R31–R32；P36b=R33–R36；P36c=R37–R40）**；**B9 32/40（R1–R32 收口；R21–R30 clean；R31 `4bd0e45c`/回填 `5e65507f`；R32 `e22917c6`/回填 `TBD`；门 853.4s/1894 PASS；**CI 基础设施阻塞：run `52073235904` attempt1/2 4 job 瞬失败无步骤（最后成功 R31）——D321 待用户/Lead 决策**；borrow 162；P36a 待 CI+复核/verify+Rust 差分矩阵；R33 WIP（先交矩阵））**；**IR-83 [P0] OPEN（v56：83/OPEN 8；P0 4：IR-01/02/03/83；P2 4；closed 67；P0 45/41）**；**Gate-L NOT_PASSED；Gate-E 被 L 阻塞；Gate-S 被 E 阻塞；1.0 未完成**；**GitHub H-ATK：11 非 fork 私有（含 Man-code；D302/D303）+ 2 公开；Gitee：`man-lang` 私有、`dsh-usage` 公开（6 releases/11 assets）；PAT 已撤销**；**状态文件已瘦身（D293）；新节奏见 process**；无发布/P0 不 waiver/L2。",
   "updated_at": "2026-12-27T15:35:00+08:00",
   "tests": 1894,
   "commit": "TBD",
@@ -49,8 +49,8 @@
       "closed": 41,
       "open": 4
     },
-    "ir83": "OPEN [P0]：含 &mut 嵌套聚合复制/移动别名族；R21–R32 保守收口；R29 修 vec_get 值聚合只读链；R30 修只读链 Index 读；R31 修闭包 env 精确捕获；R32 修捕获后按路径重叠判定；仍 FP/GAP（接受并冻结→R41+）：共享读同字段/嵌套闭包/FnMut/闭包间接 env、return-ref 生命周期、Vec-of-agg；不新开 IR、不关闭",
-    "note": "v56（D292…D320）：83 findings；CLOSED 66/CWL 1/FIXED 4/PARTIAL 4/OPEN 8；P0 4；closed 67；P0 45/41；B9 32/40（R21–R30 clean；R31/R32 收口；P35 完成/clean 10/10；P36 三波）；不预判 v57"
+    "ir83": "OPEN [P0]：含 &mut 嵌套聚合复制/移动别名族；R21–R32 保守收口；R29 只读链；R30 Index 读；R31 闭包 env 精确捕获；R32 捕获路径重叠；仍 FP/GAP（接受并冻结→R41+）：共享读同字段/嵌套闭包/FnMut/间接 env、return-ref 生命周期、Vec-of-agg；不新开 IR、不关闭",
+    "note": "v56（D292…D321）：83 findings；CLOSED 66/CWL 1/FIXED 4/PARTIAL 4/OPEN 8；P0 4；closed 67；P0 45/41；B9 32/40（R21–R30 clean；R31/R32 收口；P35 完成/clean 10/10；P36 三波）；不预判 v57"
   },
   "c4": {
     "status": "frozen / DEFERRED / not acceptable / not rebuilt",
@@ -71,7 +71,7 @@
     "status": "frozen"
   },
   "tasks": {
-    "mainline": "R31/R32 收口（R31 未 clean；R32 CI 账单阻塞）；P36a 阻塞；暂不起 R33；等用户 CI 决定；Rust diff matrix 可先准备",
+    "mainline": "B9 R1–R40（D320 P36 三波：P36a=R31–R32；P36b=R33–R36 先交矩阵；P36c=R37–R40）；R21–R30 clean（D301/D307/D313/D316；P35 终稿 e5dcab73 验收 D317）；R31 收口 4bd0e45c（回填 5e65507f；CI 4/4）；R32 收口 e22917c6（门 853.4s/1894 PASS；CI 基础设施阻塞：4 job 瞬失败/无步骤；回填 TBD；未 clean）；P36a 待 CI 恢复+复核/verify+Rust 差分矩阵；R33 WIP（先交矩阵）",
     "p35_independent": "task-106 COMPLETE: P35 final e5dcab73 accepted; P36 task-110 active (R31–R40; R31 WIP)",
     "p35_verify": "task-107: verify R21–R30 10/10 complete; P36 task-111 active (R31–R40; R31 WIP)",
     "docs_task105": "completed（4338af84；R20/P34 批次；D288）",
@@ -103,23 +103,9 @@
     "rounds_committed": 32,
     "rounds_total": 40,
     "current_round": 33,
-    "state": "B9 32/40（R1–R32 收口；R21–R30 clean（D301/D307/D313/D316；P35 终稿 e5dcab73 验收 D317；verify 10/10）；R31 收口 4bd0e45c/回填 5e65507f；R32 收口 e22917c6/回填 TBD（闭包捕获路径重叠判定；门 853.4s/1894 PASS；CI 基础设施阻塞：run 52073235904 attempt1/2 4 job 瞬失败无步骤；最后成功 R31 4bd0e45c；borrow 162）；P36 加速波次（D320：P36a=R31–R32；P36b=R33–R36；P36c=R37–R40；P36a 待 CI+复核/verify+Rust 差分矩阵；R33 WIP；最后 8 轮）；IR-83 OPEN v56",
+    "state": "B9 32/40（R1–R32 收口；R21–R30 clean（D301/D307/D313/D316；P35 终稿 e5dcab73 验收 D317；verify 10/10）；R31 4bd0e45c/回填 5e65507f；R32 e22917c6/回填 TBD（门 853.4s/1894 PASS；CI 基础设施阻塞：run 52073235904 attempt1/2 4 job 瞬失败无步骤；最后成功 R31）；borrow 162；P36 三波（D320：P36a=R31–R32；P36b=R33–R36；P36c=R37–R40）；P36a 待 CI+复核/verify+Rust 差分矩阵；R33 WIP；最后 8 轮）；IR-83 OPEN v56",
     "p33": "10/10 archived",
     "p34": "10/10 closed；终稿 c2c632e2；verify R11–R20 10/10（354 checks）",
-    "r24": "clean；7948b14d/回填 425bf856；门 871.4s/1886；CI 52039860571 4/4；borrow 154；P35d 7e682e8f；verify 3135f624 58/58；C+CFG 收口；verify 报告：容器 API FN/字段路径 FP/return→R25+",
-    "r25": {
-      "commit": "c91b5f27",
-      "backfill": "5325e630",
-      "agents_fix": "2f3bc8f6",
-      "status": "clean (D301; verify R25 7fecac60; P35e 91a797bd; gate 820.3s/1887; CI 52043234024 4/4; backfill 5325e630)",
-      "gate": "820.3s/1887 PASS",
-      "ci": "52043234024 success 4/4",
-      "borrow": 155,
-      "tests": 1887,
-      "fixed": "R21 4 FP + P35d a/b/c + container API bare-local; no new FN",
-      "p35e_residual": "container API field/element-source args (A-E) -> R26+",
-      "r26": "WIP (l-borrow/check.rs; not closed)"
-    },
     "p35": {
       "range": "R21–R30",
       "clean": [
@@ -134,91 +120,24 @@
         "R29",
         "R30"
       ],
-      "pending": [
-        "P35 终稿（独立 P35 终稿 e5dcab73 已出；Lead 验收待）"
-      ],
-      "reviews": "P35a–P35j+2A + P35 final e5dcab73",
-      "verify": "R21–R30 verified (R30 ba776101; P35 verify 10/10)",
-      "status": "COMPLETE; final e5dcab73 accepted (10/10; verify R21–R30 10/10; IR-83 OPEN)",
-      "final": "e5dcab73 (independent-review-p35-final-2026-12-27.md); accepted D317"
-    },
-    "r26": {
-      "commit": "58bb550b",
-      "backfill": "0dbc5d5b",
-      "agents_fix": "33d57227",
-      "status": "clean (D301; verify R26 7fecac60; P35f 5c4ea5c7; gate 796.1s/1888; CI 52045956329 4/4; backfill 0dbc5d5b)",
-      "gate": "796.1s/1888 PASS",
-      "ci": "52045956329 success 4/4",
-      "borrow": 156,
-      "tests": 1888,
-      "fixed": "P35e A-E container API field/element sources + R21-1 arg/aggregate field partial moves; no new residual FN",
-      "p35f": "report 5c4ea5c7; passed; no new residual FN; residual ack -> R27+ (HashMap field sources not independently verified)",
-      "r27": "pending"
-    },
-    "r27": {
-      "commit": "5037e4ca",
-      "backfill": "e91b498e",
-      "agents_fix": "5d5b83d3",
-      "status": "clean (D307; verify R27 da260a35; P35g 24efdd55; gate 895.4s/1889; CI 52048421279 4/4; backfill e91b498e)",
-      "gate": "895.4s/1889 PASS",
-      "ci": "52048421279 success 4/4",
-      "borrow": 157,
-      "tests": 1889,
-      "fixed": "vec_get value aggregate elements (E0507) + Format/Print field reads (E0382); no new residual FN",
-      "p35g": "report 24efdd55; passed; no new residual FN; A27_vec_get_ref_ok invalid probe recorded (correct reborrow allowed); FP ack -> R28+",
-      "r28": "fix committed f0c8a803; gate done; CI/backfill pending; not clean"
-    },
-    "r28": {
-      "commit": "f0c8a803",
-      "status": "clean (D313; verify R28 16839a90; P35h 1a0c1830/2A c1318172; gate 929.2s/1890; CI 52055687562 4/4; backfill 5ffd80d2)",
-      "fixed": "vec_extend aggregate slices (E0507/E0508) + closure env field-read boundary; no new residual FN",
-      "p35h_pre": "closure whole-root env FP: target+sibling / arg-move-after read rejected (Rust 2021 disjoint capture allows) -> R29+; vec_extend(v1,v2) value copy conservative; return-ref GAP; R-12 11/11; borrow 158; 10=4+6; b9r28-probe 2",
-      "ci": "cleanup 2f97fb82 -> run 52055687562 (41b8d0ff) success 4/4; f0c8a803 run 52051057658 failure preserved (windows DAP flake + linux-full disk full)",
-      "ci_fix": "2f97fb82 (ci.yml linux-full disk cleanup; D306/D308)",
-      "ci_success_head": "41b8d0ff (run 52055687562 success 4/4; includes f0c8a803 + 2f97fb82)",
-      "report": "docs/l9.5/b9-r28-vec-extend-slice-and-closure-2026-12-27.md",
-      "gate": "929.2s/1890 PASS (QEMU 8/8; contract-all warn=1)",
-      "borrow": 158,
-      "tests": 1890,
-      "backfill": "5ffd80d2",
-      "note": "CI linux-full disk-full root cause fixed by disk-free step + deleting 2.0GB LLVM archive after extract + apt cleanup; repo kept private",
-      "r29": "not started (no WIP observed at 12:35)"
-    },
-    "r29": {
-      "commit": "9f29ef6b",
-      "backfill": "7cad988a",
-      "agents_fix": "77754499",
-      "status": "clean (D313; verify R29 16839a90; P35i 9911e336; gate 928.6s/1891; CI 52059086531 4/4 + f1c06c70 52060732333 4/4; backfill 7cad988a)",
-      "gate": "928.6s/1891 PASS (QEMU 8/8)",
-      "ci": "attempt2 52059086531 4/4 + f1c06c70 run 52060732333 4/4; attempt1 windows DAP flake preserved",
-      "borrow": 159,
-      "tests": 1891,
-      "p35i": "report 9911e336; code-layer pass; no new FN; 37 probes vs Rust consistent; conservative FP -> R30+",
-      "r30": "pending (no WIP observed at 13:34)"
+      "pending": [],
+      "reviews": "P35a–j + final e5dcab73 in origin",
+      "verify": "R21–R30 verified; verify 10/10",
+      "status": "COMPLETE (clean 10/10; final e5dcab73 accepted D317)",
+      "final": "e5dcab73"
     },
     "r30": {
       "commit": "2a3996de",
       "backfill": "2b6f35ea",
-      "hash_fix": "aca2be32",
-      "p35j_2a": "f4b4f19a",
-      "status": "clean (D316; verify R30 ba776101; P35j d82aa4ba/2A f4b4f19a/P35j 2A 1c013655; gate 967.2s/1892; CI 52064220697 4/4; backfill 2b6f35ea)",
-      "gate": "967.2s/1892 PASS (QEMU 8/8; contract-all warn=2)",
-      "ci": "attempt1 windows DAP flake -> attempt2 52064220697 4/4; 0d5d9356/89376923 4/4; borrow 160",
-      "r31": "not started (P36)",
-      "p35": "B9 R21–R30 complete; verify 10/10; P35 final 10/10 pending independent"
+      "status": "closed; clean D316 (verify ba776101)",
+      "note": "vec_get Index read; gate 967.2s/1892; CI attempt2 4/4"
     },
     "r31_40": "pending (P36 next batch; not created); R31 not started",
     "r31": {
       "commit": "4bd0e45c",
-      "status": "closed 31/40; gate 954.0s/1893; CI 52069690900 success 4/4 (pre-billing); backfill 5e65507f; not clean (verify R31 pending)",
-      "p36_pre": "closure env precise capture; P35h/P35j FP fixed; no new FN; new FP: captured-then-move disjoint fields/nested closures/FnMut -> R32+; b9r31-probe 11 (4 changes); old closure FP 5->0",
-      "report": "docs/l9.5/b9-r31-closure-disjoint-capture-2026-12-27.md",
-      "gate": "attempt1 14:35:27-14:51:24 954.0s/1893/0/6/146+QEMU 8/8; TOTAL 34/0; PASSED; evidence OK; contract-all warn=2 (0 fail); orphan 0; open HEAD 4bd0e45c; no commits during gate",
-      "ci": "4bd0e45c run 52069690900 attempt1 success 4/4 (windows/linux-full/ubuntu/arm)",
-      "borrow": 161,
-      "tests": 1893,
       "backfill": "5e65507f",
-      "note": "P36/R31 pre-report D318: no new FN; new FPs captured-then-move disjoint/nested closure/FnMut -> R32+; P35 final e5dcab73 accepted D317; R30 clean D316"
+      "status": "closed; CI 4/4; pending verify R31/P36a",
+      "note": "closure env precise capture; gate 954.0s/1893; CI 52069690900 4/4"
     },
     "p36": {
       "range": "R31–R40",
@@ -226,26 +145,26 @@
       "waves": "D320: P36a=R31–R32; P36b=R33–R36; P36c=R37–R40",
       "clean": [],
       "pending": [
-        "R31/R32 clean (P36a: CI unblock + P36a review/verify + Rust diff matrix)"
+        "R31/R32 clean (P36a: CI unblock + review/verify + Rust diff matrix)"
       ],
-      "reviews": "P36a pre-report D318 (R31); P36a batch R31-R32 pending; verify R31/R32 pending; Rust differential matrix first",
+      "reviews": "P36a pre-report D318 (R31); batch pending; verify pending; matrix first",
       "verify": "R31/R32 pending",
-      "state": "R31/R32 收口；CI 基础设施阻塞；P36a 待 CI+复核/verify+Rust 差分矩阵；R33 WIP（P36b 先交矩阵）；R34–R40 pending"
+      "state": "R31/R32 收口；CI 阻塞；P36a 待 CI+复核/verify+Rust 差分矩阵；R33 WIP（P36b 先交矩阵）"
     },
     "r32": {
       "commit": "e22917c6",
       "report": "docs/l9.5/b9-r32-closure-capture-path-precise-2026-12-27.md",
-      "status": "fix e22917c6; gate done 15:22:40 (borrow 162/1894); CI blocked by GitHub billing (jobs not started); R32 §6 backfill pending; not clean; P36a blocked",
-      "focus": "path-overlap closure capture-after-use (D318 FP fixed)",
+      "status": "closed (gate PASS; CI infra-blocked; backfill TBD); not clean; P36a CI+review/verify+matrix pending",
       "test": "closure_capture_path_precise_after_capture_r32 (4 allow + 5 reject)",
       "borrow": 162,
       "tests": 1894,
       "gate": "attempt1 15:10:01-15:24:18 853.4s/1894/0/6/146+QEMU 8/8; TOTAL 34/0; PASSED; evidence OK; contract-all warn=1 (0 fail); orphan 0; open HEAD e22917c6; no commits during gate",
-      "ci": "INFRA BLOCKED: e22917c6 run 52073235904 attempt1 and attempt2 both 4 jobs failed in 2-8s with no steps; same for docs commits 825d0aff/df48c448/5e65507f/b6ca4251/f17cad11/742e3f64; last success R31 4bd0e45c run 52069690900 4/4 (06:57Z); likely Actions minutes/billing/account or platform outage; needs user/Lead decision (billing/limit or temporarily public); do not skip CI",
+      "ci": "INFRA BLOCKED: e22917c6 run 52073235904 attempt1/2 both 4 jobs failed 2-8s no steps; docs commits same; last success R31 4bd0e45c 4/4; likely Actions billing/account; D321 needs user decision; do not skip CI",
       "backfill": "TBD",
-      "note": "D320 accelerated waves: P36a=R31-R32; P36b=R33-R36 (matrix first); P36c=R37-R40; P35 final e5dcab73 accepted D317; R30 clean D316; R31/R32 pending verify"
+      "note": "D320 waves: P36a=R31-R32; P36b=R33-R36 (matrix first); P36c=R37-R40; CI infra-blocked (D321)"
     },
-    "r33": "not started; blocked pending P36a/CI decision"
+    "r33": "not started; blocked pending P36a/CI decision",
+    "r24_r29": "R24–R29 已收口（详见 B9 台账/P-276–P281/R24–R29 报告）：R24 元素目标←字段来源+路径敏感；R25 字段/元组部分移动+容器 API 裸局部移动；R26 实参/聚合字段部分移动+容器字段/元素/解引用来源；R27 vec_get 聚合元素+格式字段读取；R28 vec_extend 聚合切片+闭包边界；R29 vec_get 值聚合只读链"
   },
   "goal": {
     "id": "goal-84f6ab9d-6827-4038-bbb1-7589d818721e",
