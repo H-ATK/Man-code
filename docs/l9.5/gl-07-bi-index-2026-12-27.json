@@ -1,0 +1,579 @@
+{
+    "kind":  "man-bi-index/1",
+    "authority":  {
+                      "file":  "设计文档/03-关键词、属性、内建名与语法总表.md",
+                      "section":  "5",
+                      "rows":  32,
+                      "ids":  [
+                                  "BI-01",
+                                  "BI-02",
+                                  "BI-03",
+                                  "BI-04",
+                                  "BI-05",
+                                  "BI-06",
+                                  "BI-07",
+                                  "BI-08",
+                                  "BI-09",
+                                  "BI-10",
+                                  "BI-11",
+                                  "BI-12",
+                                  "BI-13",
+                                  "BI-14",
+                                  "BI-15",
+                                  "BI-16",
+                                  "BI-17",
+                                  "BI-18",
+                                  "BI-19",
+                                  "BI-20",
+                                  "BI-21",
+                                  "BI-22",
+                                  "BI-23",
+                                  "BI-24",
+                                  "BI-25",
+                                  "BI-26",
+                                  "BI-27",
+                                  "BI-28",
+                                  "BI-29",
+                                  "BI-30",
+                                  "BI-31",
+                                  "BI-32"
+                              ],
+                      "names":  [
+                                    "!",
+                                    "?",
+                                    "@",
+                                    "align_of",
+                                    "Arc",
+                                    "assert",
+                                    "assert_eq",
+                                    "assert_ne",
+                                    "Atomic",
+                                    "bool",
+                                    "Box",
+                                    "Box::new",
+                                    "box_new",
+                                    "box_take",
+                                    "Cap",
+                                    "cap_from_mmio",
+                                    "cap_mmio_read",
+                                    "cap_mmio_write",
+                                    "Cell",
+                                    "char",
+                                    "critical_section_enter",
+                                    "CriticalSection",
+                                    "CStr",
+                                    "c-str",
+                                    "f32",
+                                    "f64",
+                                    "fmt::write",
+                                    "format",
+                                    "Format",
+                                    "format_into",
+                                    "HashMap",
+                                    "hashmap_capacity",
+                                    "hashmap_clear",
+                                    "hashmap_contains",
+                                    "hashmap_entries",
+                                    "hashmap_get",
+                                    "hashmap_get_or_insert",
+                                    "hashmap_insert",
+                                    "hashmap_keys",
+                                    "hashmap_len",
+                                    "hashmap_new",
+                                    "hashmap_remove",
+                                    "hashmap_reserve",
+                                    "hashmap_shrink_to_fit",
+                                    "hashmap_try_reserve",
+                                    "hashmap_values",
+                                    "hashmap_with_capacity",
+                                    "i16",
+                                    "i32",
+                                    "i64",
+                                    "i8",
+                                    "isize",
+                                    "log",
+                                    "MaybeUninit",
+                                    "mem_replace",
+                                    "mem_swap",
+                                    "Mmio",
+                                    "offset_of",
+                                    "Option",
+                                    "print",
+                                    "Rc",
+                                    "RefCell",
+                                    "Result",
+                                    "Shared",
+                                    "shared_new",
+                                    "shared_read",
+                                    "shared_write",
+                                    "size_of",
+                                    "str",
+                                    "String",
+                                    "u16",
+                                    "u32",
+                                    "u64",
+                                    "u8",
+                                    "user_ptr_addr",
+                                    "user_ptr_from",
+                                    "user_read_bytes_checked",
+                                    "user_slice_addr",
+                                    "user_slice_from",
+                                    "user_write_bytes_checked",
+                                    "UserPtr",
+                                    "UserSlice",
+                                    "usize",
+                                    "Vec",
+                                    "Volatile"
+                                ],
+                      "count_claim":  32
+                  },
+    "target":  {
+                   "file":  "设计文档/18-附录：诊断码、属性、关键字、CLI总表.md",
+                   "section":  "7",
+                   "markers":  [
+                                   "\u003c!-- BI-INDEX:BEGIN generated-by=scripts/contract-bi.ps1 authority=03-section5 do-not-edit --\u003e",
+                                   "\u003c!-- BI-INDEX:END --\u003e"
+                               ],
+                   "generated_block_sha256":  "f79ac4e1b23c680ab8901ba5d54c86c01395e10871b4d2876bf73bd9b8df3319"
+               },
+    "counts":  {
+                   "bi_ids":  32,
+                   "bi_names":  85,
+                   "source_covered":  76,
+                   "source_missing":  9,
+                   "planned_source_missing":  9,
+                   "source_only_functions":  83
+               },
+    "source_missing":  {
+                           "names":  [
+                                         "Arc",
+                                         "Cell",
+                                         "CStr",
+                                         "c-str",
+                                         "fmt::write",
+                                         "log",
+                                         "MaybeUninit",
+                                         "Rc",
+                                         "RefCell"
+                                     ],
+                           "classification":  "planned/not implemented (source-missing); not supported; not added to BI"
+                       },
+    "bi_rows":  [
+                    {
+                        "id":  "BI-01",
+                        "category":  "标量",
+                        "names":  [
+                                      "i16",
+                                      "i32",
+                                      "i64",
+                                      "i8",
+                                      "isize"
+                                  ],
+                        "status_marker":  "✅ 已实现",
+                        "planned_source_missing":  [
+
+                                                   ]
+                    },
+                    {
+                        "id":  "BI-02",
+                        "category":  "标量",
+                        "names":  [
+                                      "u16",
+                                      "u32",
+                                      "u64",
+                                      "u8",
+                                      "usize"
+                                  ],
+                        "status_marker":  "✅ 已实现",
+                        "planned_source_missing":  [
+
+                                                   ]
+                    },
+                    {
+                        "id":  "BI-03",
+                        "category":  "标量",
+                        "names":  [
+                                      "f32",
+                                      "f64"
+                                  ],
+                        "status_marker":  "✅ 已实现",
+                        "planned_source_missing":  [
+
+                                                   ]
+                    },
+                    {
+                        "id":  "BI-04",
+                        "category":  "标量",
+                        "names":  [
+                                      "bool"
+                                  ],
+                        "status_marker":  "✅ 已实现",
+                        "planned_source_missing":  [
+
+                                                   ]
+                    },
+                    {
+                        "id":  "BI-05",
+                        "category":  "标量",
+                        "names":  [
+                                      "char"
+                                  ],
+                        "status_marker":  "✅ 已实现",
+                        "planned_source_missing":  [
+
+                                                   ]
+                    },
+                    {
+                        "id":  "BI-06",
+                        "category":  "复合（胖指针 ptr+len）",
+                        "names":  [
+                                      "str"
+                                  ],
+                        "status_marker":  "🟡 部分可用/有缺口",
+                        "planned_source_missing":  [
+
+                                                   ]
+                    },
+                    {
+                        "id":  "BI-07",
+                        "category":  "编译器内建格式类型",
+                        "names":  [
+                                      "Format"
+                                  ],
+                        "status_marker":  "✅ 已实现",
+                        "planned_source_missing":  [
+
+                                                   ]
+                    },
+                    {
+                        "id":  "BI-08",
+                        "category":  "能力",
+                        "names":  [
+                                      "Cap"
+                                  ],
+                        "status_marker":  "✅ 已实现",
+                        "planned_source_missing":  [
+
+                                                   ]
+                    },
+                    {
+                        "id":  "BI-09",
+                        "category":  "内核用户指针",
+                        "names":  [
+                                      "user_ptr_addr",
+                                      "user_ptr_from",
+                                      "user_read_bytes_checked",
+                                      "user_slice_addr",
+                                      "user_slice_from",
+                                      "user_write_bytes_checked",
+                                      "UserPtr",
+                                      "UserSlice"
+                                  ],
+                        "status_marker":  "🟡 部分可用/有缺口",
+                        "planned_source_missing":  [
+
+                                                   ]
+                    },
+                    {
+                        "id":  "BI-10",
+                        "category":  "类型",
+                        "names":  [
+                                      "!"
+                                  ],
+                        "status_marker":  "✅ 已实现",
+                        "planned_source_missing":  [
+
+                                                   ]
+                    },
+                    {
+                        "id":  "BI-11",
+                        "category":  "库",
+                        "names":  [
+                                      "Arc",
+                                      "Atomic",
+                                      "Box",
+                                      "Cap",
+                                      "Cell",
+                                      "CStr",
+                                      "MaybeUninit",
+                                      "Mmio",
+                                      "Option",
+                                      "Rc",
+                                      "RefCell",
+                                      "Result",
+                                      "Shared",
+                                      "String",
+                                      "UserPtr",
+                                      "Vec",
+                                      "Volatile"
+                                  ],
+                        "status_marker":  "🟡 部分可用/有缺口",
+                        "planned_source_missing":  [
+                                                       "Arc",
+                                                       "Cell",
+                                                       "CStr",
+                                                       "MaybeUninit",
+                                                       "Rc",
+                                                       "RefCell"
+                                                   ]
+                    },
+                    {
+                        "id":  "BI-12",
+                        "category":  "编译期常量",
+                        "names":  [
+                                      "size_of"
+                                  ],
+                        "status_marker":  "✅ 已实现",
+                        "planned_source_missing":  [
+
+                                                   ]
+                    },
+                    {
+                        "id":  "BI-13",
+                        "category":  "编译期常量",
+                        "names":  [
+                                      "align_of"
+                                  ],
+                        "status_marker":  "✅ 已实现",
+                        "planned_source_missing":  [
+
+                                                   ]
+                    },
+                    {
+                        "id":  "BI-14",
+                        "category":  "编译期常量",
+                        "names":  [
+                                      "offset_of"
+                                  ],
+                        "status_marker":  "✅ 已实现",
+                        "planned_source_missing":  [
+
+                                                   ]
+                    },
+                    {
+                        "id":  "BI-15",
+                        "category":  "内建宏形式",
+                        "names":  [
+
+                                  ],
+                        "status_marker":  "✅ 已实现",
+                        "planned_source_missing":  [
+
+                                                   ]
+                    },
+                    {
+                        "id":  "BI-16",
+                        "category":  "平台门面",
+                        "names":  [
+                                      "log",
+                                      "print"
+                                  ],
+                        "status_marker":  "🟡 部分可用/有缺口",
+                        "planned_source_missing":  [
+                                                       "log"
+                                                   ]
+                    },
+                    {
+                        "id":  "BI-17",
+                        "category":  "std/core",
+                        "names":  [
+                                      "format",
+                                      "format_into"
+                                  ],
+                        "status_marker":  "🟡 部分可用/有缺口",
+                        "planned_source_missing":  [
+
+                                                   ]
+                    },
+                    {
+                        "id":  "BI-18",
+                        "category":  "编译器已知原语",
+                        "names":  [
+                                      "fmt::write"
+                                  ],
+                        "status_marker":  "⬜ 规划/未实现",
+                        "planned_source_missing":  [
+                                                       "fmt::write"
+                                                   ]
+                    },
+                    {
+                        "id":  "BI-19",
+                        "category":  "字面量",
+                        "names":  [
+                                      "c-str"
+                                  ],
+                        "status_marker":  "⬜ 规划/未实现",
+                        "planned_source_missing":  [
+                                                       "c-str"
+                                                   ]
+                    },
+                    {
+                        "id":  "BI-20",
+                        "category":  "后缀运算",
+                        "names":  [
+                                      "?"
+                                  ],
+                        "status_marker":  "✅ 已实现",
+                        "planned_source_missing":  [
+
+                                                   ]
+                    },
+                    {
+                        "id":  "BI-21",
+                        "category":  "字符串插值",
+                        "names":  [
+                                      "@"
+                                  ],
+                        "status_marker":  "✅ 已实现",
+                        "planned_source_missing":  [
+
+                                                   ]
+                    },
+                    {
+                        "id":  "BI-22",
+                        "category":  "内建函数",
+                        "names":  [
+                                      "critical_section_enter"
+                                  ],
+                        "status_marker":  "✅ 已实现",
+                        "planned_source_missing":  [
+
+                                                   ]
+                    },
+                    {
+                        "id":  "BI-23",
+                        "category":  "内建函数",
+                        "names":  [
+                                      "shared_new",
+                                      "shared_read",
+                                      "shared_write"
+                                  ],
+                        "status_marker":  "✅ 已实现",
+                        "planned_source_missing":  [
+
+                                                   ]
+                    },
+                    {
+                        "id":  "BI-24",
+                        "category":  "内建类型名",
+                        "names":  [
+                                      "CriticalSection"
+                                  ],
+                        "status_marker":  "✅ 已实现",
+                        "planned_source_missing":  [
+
+                                                   ]
+                    },
+                    {
+                        "id":  "BI-25",
+                        "category":  "内建函数",
+                        "names":  [
+                                      "cap_from_mmio",
+                                      "cap_mmio_read",
+                                      "cap_mmio_write"
+                                  ],
+                        "status_marker":  "✅ 已实现",
+                        "planned_source_missing":  [
+
+                                                   ]
+                    },
+                    {
+                        "id":  "BI-26",
+                        "category":  "内建函数",
+                        "names":  [
+                                      "assert"
+                                  ],
+                        "status_marker":  "✅ 已实现",
+                        "planned_source_missing":  [
+
+                                                   ]
+                    },
+                    {
+                        "id":  "BI-27",
+                        "category":  "内建函数",
+                        "names":  [
+                                      "assert_eq"
+                                  ],
+                        "status_marker":  "✅ 已实现",
+                        "planned_source_missing":  [
+
+                                                   ]
+                    },
+                    {
+                        "id":  "BI-28",
+                        "category":  "内建函数",
+                        "names":  [
+                                      "assert_ne"
+                                  ],
+                        "status_marker":  "✅ 已实现",
+                        "planned_source_missing":  [
+
+                                                   ]
+                    },
+                    {
+                        "id":  "BI-29",
+                        "category":  "内建类型 + 内建函数",
+                        "names":  [
+                                      "Box",
+                                      "Box::new",
+                                      "box_new",
+                                      "box_take"
+                                  ],
+                        "status_marker":  "✅ 已实现",
+                        "planned_source_missing":  [
+
+                                                   ]
+                    },
+                    {
+                        "id":  "BI-30",
+                        "category":  "内建类型 + 内建函数",
+                        "names":  [
+                                      "HashMap",
+                                      "hashmap_capacity",
+                                      "hashmap_clear",
+                                      "hashmap_contains",
+                                      "hashmap_entries",
+                                      "hashmap_get",
+                                      "hashmap_get_or_insert",
+                                      "hashmap_insert",
+                                      "hashmap_keys",
+                                      "hashmap_len",
+                                      "hashmap_new",
+                                      "hashmap_remove",
+                                      "hashmap_reserve",
+                                      "hashmap_shrink_to_fit",
+                                      "hashmap_try_reserve",
+                                      "hashmap_values",
+                                      "hashmap_with_capacity"
+                                  ],
+                        "status_marker":  "✅ 已实现",
+                        "planned_source_missing":  [
+
+                                                   ]
+                    },
+                    {
+                        "id":  "BI-31",
+                        "category":  "内建函数",
+                        "names":  [
+                                      "mem_replace"
+                                  ],
+                        "status_marker":  "✅ 已实现",
+                        "planned_source_missing":  [
+
+                                                   ]
+                    },
+                    {
+                        "id":  "BI-32",
+                        "category":  "内建函数",
+                        "names":  [
+                                      "mem_swap"
+                                  ],
+                        "status_marker":  "✅ 已实现",
+                        "planned_source_missing":  [
+
+                                                   ]
+                    }
+                ],
+    "policy":  "Single source = 03 section 5 BI table. 18 section 7 index block and this JSON are generated by scripts/contract-bi.ps1 -Sync; source sets are used only to classify source-missing names as planned/not implemented. BI is a 32-item concept index, not an exhaustive builtin function list.",
+    "verify":  "powershell -NoProfile -ExecutionPolicy Bypass -File scripts\\\\contract-bi.ps1 -CheckOnly (CI; read-only); -Sync regenerates 18 block + this JSON; -VerifyDrift runs git diff --exit-code on generated files"
+}

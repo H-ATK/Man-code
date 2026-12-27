@@ -1,4 +1,4 @@
-﻿# contract-bi.ps1 -- R-04: read-only BI (builtin name) contract: 03 BI table <-> 18 section 7 <-> source tables.
+﻿# contract-bi.ps1 -- R-04: BI (builtin name) single-source + contract: 03 §5 BI table -> generated 18 §7 index block + JSON; source tables used for planned/source-missing classification.
 #
 # Sources:
 #   03   : 设计文档/03-关键词、属性、内建名与语法总表.md   section 5 (BI-01..BI-32 table)
@@ -8,21 +8,30 @@
 #          crates/l-frontend/src/parser.rs   scalar/builtin type names (str/String/AtomicU32/AtomicU64/Cap), layout builtins
 #          crates/l-frontend/src/ast.rs      ScalarTy::from_keyword, Type::Never
 #          crates/l-types/src/lib.rs         TyData::Format
-# Read-only: never edits 03/18/source; writes only optional -OutDir report.
-# NOTE: this is a *read-only diff/inventory*, not a single-source generator. BI-01..32 is a concept index
-#       (types + functions + forms), not an exhaustive function list; source has 117+ builtin function names.
-#       Severity: FAIL = objective count/BI-id/claim inconsistencies (e.g. 18 §1 vs §7 count);
-#                 WARN = 03<->18 name/index differences; INFO = source coverage / source-only functions.
+# R-04 (2026-12-27): authoritative single source = 03 §5 BI table.
+#   -Sync        : regenerate 18 §7 generated block (between BI-INDEX markers) + docs/l9.5/gl-07-bi-index-2026-12-27.json
+#   -CheckOnly   : read-only verify (CI): 03 §5 -> generated block/JSON drift = FAIL; plus existing checks
+#   -VerifyDrift : run the read-only checks and `git diff --exit-code` on the generated files (anti-drift proof)
+# Never edits 03/source; with -Sync writes ONLY the 18 §7 generated block + the index JSON; default/-CheckOnly stay read-only.
+# NOTE: BI-01..32 is a concept index (types + functions + forms), not an exhaustive function list; source has 117+ builtin
+#       function names. Source sets are used only to classify 9 source-missing names as planned/not implemented.
+#       Severity: FAIL = objective count/BI-id/claim/single-source drift; WARN = 03<->18 name/index differences;
+#                 INFO = source coverage / source-only functions.
 #
 # Usage:
 #   powershell -NoProfile -ExecutionPolicy Bypass -File scripts\contract-bi.ps1
 #   ... -OutDir docs\l9.5 -Label gl-07-bi-contract-2026-12-22
-#   ... -CheckOnly     # exit 1 on any FAIL-severity finding
+#   ... -CheckOnly     # exit 1 on any FAIL-severity finding (CI; includes single-source drift)
+#   ... -Sync          # regenerate 18 §7 BI-INDEX block + index JSON from 03 §5; then git add/commit
+#   ... -VerifyDrift   # read-only checks + git diff --exit-code on 18 + index JSON (0 = no drift)
 param(
     [string]$Root = (Resolve-Path (Join-Path $PSScriptRoot "..")).Path,
     [string]$OutDir = "",
     [string]$Label = "gl-07-bi-contract-2026-12-22",
-    [switch]$CheckOnly
+    [switch]$CheckOnly,
+    [string]$IndexJson = "docs\l9.5\gl-07-bi-index-2026-12-27.json",
+    [switch]$Sync,
+    [switch]$VerifyDrift
 )
 
 $ErrorActionPreference = 'Continue'
@@ -101,6 +110,135 @@ function Get-Names([string]$text) {
         }
     }
     return Get-UniqueOrdinal $out
+}
+
+$script:BiIndexBeginMarker = '<!-- BI-INDEX:BEGIN generated-by=scripts/contract-bi.ps1 authority=03-section5 do-not-edit -->'
+$script:BiIndexEndMarker = '<!-- BI-INDEX:END -->'
+
+function ConvertTo-Lf([string]$s) { return ($s -replace "`r`n", "`n" -replace "`r", "`n") }
+
+function Get-TextSha256([string]$s) {
+    $sha = [System.Security.Cryptography.SHA256]::Create()
+    try {
+        $bytes = [Text.Encoding]::UTF8.GetBytes($s)
+        return (($sha.ComputeHash($bytes) | ForEach-Object { $_.ToString('x2') }) -join '')
+    } finally { $sha.Dispose() }
+}
+
+function Read-TextWithBomInfo([string]$path) {
+    $b = [IO.File]::ReadAllBytes($path)
+    $bom = ($b.Length -ge 3 -and $b[0] -eq 0xEF -and $b[1] -eq 0xBB -and $b[2] -eq 0xBF)
+    $text = [Text.Encoding]::UTF8.GetString($b)
+    if ($bom -and $text.Length -gt 0 -and [int]$text[0] -eq 0xFEFF) { $text = $text.Substring(1) }
+    $eol = if ($text -match "`r`n") { "`r`n" } else { "`n" }
+    return [pscustomobject]@{ Text = $text; HadBom = $bom; Eol = $eol }
+}
+
+function Write-TextPreserve([string]$path, [string]$lfText, [bool]$hadBom, [string]$eol) {
+    $out = if ($eol -eq "`r`n") { $lfText -replace "`n", "`r`n" } else { $lfText }
+    $enc = New-Object Text.UTF8Encoding($hadBom)
+    [IO.File]::WriteAllText($path, $out, $enc)
+}
+
+function Get-BiStatusMarker([string]$status) {
+    if ($status -match '^\s*✅') { return '✅ 已实现' }
+    if ($status -match '^\s*🟡') { return '🟡 部分可用/有缺口' }
+    if ($status -match '^\s*⬜') { return '⬜ 规划/未实现' }
+    return '见 03 §5'
+}
+
+function Get-Bi18Info([string]$path) {
+    $doc = Read-Utf8 $path
+    $s7 = Get-Section $doc '## 7. ' '## 8. '
+    $s1 = Get-Section $doc '## 1. ' '## 2. '
+    if ($null -eq $s7) { Write-Error 'cannot locate 18 section 7'; exit 2 }
+    $names = @(Get-Names $s7)
+    $head = $null; $max = $null
+    $m = [regex]::Match($s7, '内建名索引（(\d+)\s*条：BI-01\.\.BI-(\d+)')
+    if ($m.Success) { $head = [int]$m.Groups[1].Value; $max = [int]$m.Groups[2].Value }
+    $sec1 = $null
+    if ($null -ne $s1) { $m = [regex]::Match($s1, '内建名索引（(\d+)）'); if ($m.Success) { $sec1 = [int]$m.Groups[1].Value } }
+    $ids = @()
+    foreach ($m in [regex]::Matches($s7, 'BI-(\d+)\.\.(\d+)')) {
+        for ($k = [int]$m.Groups[1].Value; $k -le [int]$m.Groups[2].Value; $k++) { $ids += $k }
+    }
+    foreach ($m in [regex]::Matches($s7, 'BI-(\d+)')) { $ids += [int]$m.Groups[1].Value }
+    foreach ($m in [regex]::Matches($s7, '\((\d{2})\)')) { $ids += [int]$m.Groups[1].Value }
+    $ids = @($ids | Sort-Object -Unique)
+    return [pscustomobject]@{ Doc = $doc; Sec7 = $s7; Sec1 = $s1; Names = $names; Head = $head; Max = $max; Sec1Claim = $sec1; Ids = $ids }
+}
+
+function New-BiIndexArtifacts {
+    param($BiRows, $SrcMissing, $SrcOnlyFuncs, $SrcCovered, $Bi03Names)
+    $plannedAll = @()
+    $lines = New-Object System.Collections.Generic.List[string]
+    $lines.Add($script:BiIndexBeginMarker)
+    $lines.Add('> 生成索引（**单一源** = 03 §5 BI 表，即 设计文档/03-关键词、属性、内建名与语法总表.md；由 scripts/contract-bi.ps1 -Sync 生成、-CheckOnly 校验；**勿手改本块**）：**32** 条（BI-01..BI-32）；9 个 source-missing 名保持 **planned/未实现**，不写成已支持。')
+    $lines.Add('')
+    $lines.Add('| BI | 形式/名称（全部；含 planned） | 类别 | 状态/说明（据 03 §5） |')
+    $lines.Add('|---|---|---|---|')
+    $jsonRows = @()
+    foreach ($r in ($BiRows | Sort-Object Id)) {
+        $names = @($r.Names | Sort-Object)
+        $planned = @($names | Where-Object { $SrcMissing -ccontains $_ })
+        if ($planned.Count -gt 0) { $plannedAll += $planned }
+        $nameCell = (@($names | ForEach-Object { '`' + $_ + '`' }) -join ' ')
+        if (@($names).Count -eq 0) { $nameCell = (($r.NameCell -replace '`', '') + '（形式名见 03 §5；未计入 85 个可解析名称）') }
+        $st = Get-BiStatusMarker $r.Status
+        $note = $st + '（详见 03 §5）'
+        if ($planned.Count -gt 0) {
+            $note += '；**planned/未实现（source-missing）**：' + (@($planned | ForEach-Object { '`' + $_ + '`' }) -join ' ')
+        }
+        $lines.Add(('| BI-{0:D2} | {1} | {2} | {3} |' -f $r.Id, $nameCell, $r.Category, $note))
+        $jsonRows += [ordered]@{
+            id = ('BI-{0:D2}' -f $r.Id)
+            category = $r.Category
+            names = $names
+            status_marker = $st
+            planned_source_missing = $planned
+        }
+    }
+    $plannedAll = @($plannedAll | Sort-Object -Unique)
+    $lines.Add('')
+    $lines.Add('> **planned/未实现（source-missing；保持 9 名、不补 BI、不写成已支持）**：' + (@($plannedAll | ForEach-Object { '`' + $_ + '`' }) -join ' ') + '。BI 是 32 项概念索引；源码有 ' + @($SrcOnlyFuncs).Count + ' 个内建函数名不在 BI 表（概念索引 vs 全量函数清单口径差；不因此扩 BI）。')
+    $lines.Add('')
+    $lines.Add($script:BiIndexEndMarker)
+    $block = ($lines -join "`n")
+    $blockSha = Get-TextSha256 $block
+    $jsonObj = [ordered]@{
+        kind = 'man-bi-index/1'
+        authority = [ordered]@{
+            file = '设计文档/03-关键词、属性、内建名与语法总表.md'
+            section = '5'
+            rows = $BiRows.Count
+            ids = @($BiRows | ForEach-Object { 'BI-{0:D2}' -f $_.Id } | Sort-Object)
+            names = @($Bi03Names | Sort-Object)
+            count_claim = 32
+        }
+        target = [ordered]@{
+            file = '设计文档/18-附录：诊断码、属性、关键字、CLI总表.md'
+            section = '7'
+            markers = @($script:BiIndexBeginMarker, $script:BiIndexEndMarker)
+            generated_block_sha256 = $blockSha
+        }
+        counts = [ordered]@{
+            bi_ids = $BiRows.Count
+            bi_names = @($Bi03Names).Count
+            source_covered = @($SrcCovered).Count
+            source_missing = @($SrcMissing).Count
+            planned_source_missing = @($plannedAll).Count
+            source_only_functions = @($SrcOnlyFuncs).Count
+        }
+        source_missing = [ordered]@{
+            names = @($SrcMissing | Sort-Object)
+            classification = 'planned/not implemented (source-missing); not supported; not added to BI'
+        }
+        bi_rows = $jsonRows
+        policy = 'Single source = 03 section 5 BI table. 18 section 7 index block and this JSON are generated by scripts/contract-bi.ps1 -Sync; source sets are used only to classify source-missing names as planned/not implemented. BI is a 32-item concept index, not an exhaustive builtin function list.'
+        verify = 'powershell -NoProfile -ExecutionPolicy Bypass -File scripts\\contract-bi.ps1 -CheckOnly (CI; read-only); -Sync regenerates 18 block + this JSON; -VerifyDrift runs git diff --exit-code on generated files'
+    }
+    $jsonText = ((($jsonObj | ConvertTo-Json -Depth 12) -replace "`r`n", "`n") + "`n")
+    return [pscustomobject]@{ Block = $block; BlockSha = $blockSha; JsonObj = $jsonObj; JsonText = $jsonText; PlannedAll = @($plannedAll) }
 }
 
 $biDocPath = Join-Path $Root '设计文档\03-关键词、属性、内建名与语法总表.md'
@@ -224,6 +362,31 @@ $srcForms = Get-UniqueOrdinal $srcForms
 
 $allSrc = Get-UniqueOrdinal @(@($srcTypes) + @($srcFuncs) + @($srcForms))
 
+# ---------------- single source (R-04): 03 §5 -> 18 §7 generated block + index JSON ----------------
+$srcMissing = @($bi03Names | Where-Object { $allSrc -cnotcontains $_ })
+$srcCovered = @($bi03Names | Where-Object { $allSrc -ccontains $_ })
+$srcOnlyFuncs = @($srcFuncs | Where-Object { $bi03Names -cnotcontains $_ })
+$srcTypeNames = @($srcTypes | Where-Object { $_ -ne '!' })
+$srcOnlyTypes = @($srcTypeNames | Where-Object { $bi03Names -cnotcontains $_ -and $_ -cne 'Atomic' })
+$plannedExpected = @('Arc', 'Cell', 'CStr', 'c-str', 'fmt::write', 'log', 'MaybeUninit', 'Rc', 'RefCell')
+$biIndex = New-BiIndexArtifacts -BiRows $biRows -SrcMissing $srcMissing -SrcOnlyFuncs $srcOnlyFuncs -SrcCovered $srcCovered -Bi03Names $bi03Names
+$indexJsonPath = if ([IO.Path]::IsPathRooted($IndexJson)) { $IndexJson } else { Join-Path $Root $IndexJson }
+if ($Sync) {
+    $bd = Read-TextWithBomInfo $appPath
+    $lf = ConvertTo-Lf $bd.Text
+    $mBlock = [regex]::Match($lf, '(?s)' + [regex]::Escape($script:BiIndexBeginMarker) + '.*?' + [regex]::Escape($script:BiIndexEndMarker))
+    if (-not $mBlock.Success) { Write-Error 'cannot locate BI-INDEX markers in 18 §7 (add markers first)'; exit 2 }
+    $newLf = $lf.Substring(0, $mBlock.Index) + $biIndex.Block + $lf.Substring($mBlock.Index + $mBlock.Length)
+    Write-TextPreserve $appPath $newLf $bd.HadBom $bd.Eol
+    $jdir = Split-Path -Parent $indexJsonPath
+    if ($jdir -and -not (Test-Path $jdir)) { [void](New-Item -ItemType Directory -Force -Path $jdir) }
+    [IO.File]::WriteAllText($indexJsonPath, $biIndex.JsonText, (New-Object Text.UTF8Encoding($false)))
+    Write-Host ("SYNC: wrote 18 §7 BI-INDEX block (sha256=" + $biIndex.BlockSha + ") + " + $IndexJson)
+    $st18 = Get-Bi18Info $appPath
+    $appDoc = $st18.Doc; $sec7 = $st18.Sec7; $sec1 = $st18.Sec1
+    $bi18Names = @($st18.Names); $c18Head = $st18.Head; $c18Max = $st18.Max; $c18Sec1 = $st18.Sec1Claim; $bi18Ids = @($st18.Ids)
+}
+
 # ---------------- comparison ----------------
 $drift = @()
 function Add-Drift([string]$id, [string]$severity, [string]$detail) {
@@ -283,6 +446,34 @@ $srcTypeNames = @($srcTypes | Where-Object { $_ -ne '!' })
 $srcOnlyTypes = @($srcTypeNames | Where-Object { $bi03Names -cnotcontains $_ -and $_ -cne 'Atomic' })
 if ($srcOnlyTypes.Count -gt 0) { Add-Drift 'source_only_types' 'warn' ("source builtin types not in 03 BI table: " + ($srcOnlyTypes -join ', ')) }
 
+# 6. single source: 03 §5 -> 18 §7 generated block + index JSON (R-04; fail = drift)
+$sec7Now = Get-Section (Read-Utf8 $appPath) '## 7. ' '## 8. '
+$mBlockNow = if ($null -ne $sec7Now) { [regex]::Match($sec7Now, '(?s)' + [regex]::Escape($script:BiIndexBeginMarker) + '.*?' + [regex]::Escape($script:BiIndexEndMarker)) } else { $null }
+if ($null -eq $mBlockNow -or -not $mBlockNow.Success) {
+    Add-Drift 'bi_single_source_block_missing' 'fail' '18 §7 lacks BI-INDEX markers (required for generated single source; run -Sync after adding markers)'
+} else {
+    $curBlock = (ConvertTo-Lf $mBlockNow.Value).TrimEnd()
+    $expBlock = (ConvertTo-Lf $biIndex.Block).TrimEnd()
+    if ($curBlock -cne $expBlock) {
+        Add-Drift 'bi_single_source_block_drift' 'fail' ("18 §7 generated block differs from 03 §5-derived block (current sha256=" + (Get-TextSha256 $curBlock) + "; expected=" + $biIndex.BlockSha + "); run scripts\\contract-bi.ps1 -Sync then commit")
+    }
+}
+if (-not (Test-Path $indexJsonPath)) {
+    Add-Drift 'bi_single_source_json_missing' 'fail' ("missing generated BI index JSON: " + $IndexJson + "; run -Sync")
+} else {
+    $curJson = (ConvertTo-Lf (Read-Utf8 $indexJsonPath)).TrimEnd()
+    $expJson = (ConvertTo-Lf $biIndex.JsonText).TrimEnd()
+    if ($curJson -cne $expJson) {
+        Add-Drift 'bi_single_source_json_drift' 'fail' ("BI index JSON differs from 03 §5-derived JSON: " + $IndexJson + "; run -Sync")
+    }
+}
+$plannedAll = @($biIndex.PlannedAll)
+$plannedMissing = @($plannedExpected | Where-Object { $plannedAll -cnotcontains $_ })
+if (@($plannedAll).Count -ne 9 -or $plannedMissing.Count -gt 0) {
+    Add-Drift 'bi_single_source_planned_set' 'warn' ("source-missing planned set != known 9 (planned=" + @($plannedAll).Count + "; missing=" + ($plannedMissing -join ', ') + "); re-review planned list; do not claim supported")
+}
+$ssFail = @($drift | Where-Object { $_.id -like 'bi_single_source_*' -and $_.severity -eq 'fail' }).Count
+
 $failCount = @($drift | Where-Object { $_.severity -eq 'fail' }).Count
 $warnCount = @($drift | Where-Object { $_.severity -eq 'warn' }).Count
 $infoCount = @($drift | Where-Object { $_.severity -eq 'info' }).Count
@@ -292,6 +483,7 @@ Write-Host ("03 rows={0} ids={1}..{2} names={3} | 18 §7 ids={4} names={5} | sou
 Write-Host ("claims: 03=内建名 {0} 个 | 18 §7={1} 条/BI-01..{2} | 18 §1=内建名索引({3})" -f $c03, $c18Head, $c18Max, $c18Sec1)
 Write-Host ("03 names covered by source: {0}/{1}; source-missing: [{2}]" -f $srcCovered.Count, $bi03Names.Count, ($srcMissing -join ', '))
 foreach ($d in $drift) { Write-Host ("  [{0}] {1}: {2}" -f $d.severity.ToUpper(), $d.id, $d.detail) }
+Write-Host ("single-source: 03 §5 -> 18 §7 block + JSON: {0} (block_sha256={1}; planned={2})" -f $(if ($ssFail -eq 0) { 'PASS' } else { 'DRIFT' }), $biIndex.BlockSha, @($plannedAll).Count)
 Write-Host ("RESULT: {0} fail, {1} warn, {2} info  ->  {3}" -f $failCount, $warnCount, $infoCount, $(if ($failCount -eq 0) { 'PASS' } else { 'DRIFT' }))
 
 if ($OutDir) {
@@ -304,11 +496,12 @@ if ($OutDir) {
         generated_at = (Get-Date).ToString('o')
         git_head = $gitHead
         root = $Root
-        scope = 'read-only BI diff: 03 §5 BI-01..32 <-> 18 §7/§1 <-> source builtin tables; not a single-source generator; BI is a concept index, source function list is larger'
+        scope = 'BI single source (R-04): 03 §5 BI-01..32 authoritative -> generated 18 §7 block + index JSON; source sets used for planned/source-missing classification; BI is a concept index, source function list is larger'
         doc03 = [ordered]@{ file = '设计文档/03-关键词、属性、内建名与语法总表.md'; rows = $biRows.Count; ids = $biIds; count_claim = $c03; names = $bi03Names; rows_detail = @($biRows | ForEach-Object { [ordered]@{ id = $_.Id; category = $_.Category; status = $_.Status; names = $_.Names } }) }
         doc18 = [ordered]@{ file = '设计文档/18-附录：诊断码、属性、关键字、CLI总表.md'; section7_count_claim = $c18Head; section7_max_id = $c18Max; section1_claim = $c18Sec1; referenced_ids = $bi18Ids; names = $bi18Names }
         source = [ordered]@{ builtin_functions = $srcFuncs; builtin_types = $srcTypes; forms = $srcForms; source_only_functions = $srcOnlyFuncs; source_only_types = $srcOnlyTypes; names_not_found = $srcMissing; covered = $srcCovered.Count; total = $bi03Names.Count }
         diff = [ordered]@{ only_in_03 = $only03; only_in_18 = $only18; bi18_missing_ids = $bi18Missing; bi18_unknown_ids = $bi18Unknown }
+        single_source = [ordered]@{ authority = '03 §5 BI table'; target_18_block_sha256 = $biIndex.BlockSha; index_json = $IndexJson; planned_source_missing = @($plannedAll); drift = ($ssFail -gt 0) }
         drift = @($drift | ForEach-Object { [ordered]@{ id = $_.id; severity = $_.severity; detail = $_.detail } })
         ok = ($failCount -eq 0)
         fail_count = $failCount; warn_count = $warnCount; info_count = $infoCount
@@ -358,7 +551,7 @@ if ($OutDir) {
     W ''
     W '## 5. 口径/限制（如实）'
     W ''
-    W '- **不是单一源生成器**：03 BI 表是“32 条概念索引”（类型 + 函数 + 形式），18 §7 是压缩索引；源码的 117+ 内建函数名并不都在 BI 表（`vec_*`/`string_*`/`str_*`/`user_*`/`atomic_*`/`volatile_*`/`mmio_*` 等）；因此本脚本只把“源码集”用于覆盖参考，不把“源码有而 BI 无”当 fail。'
+    W '- **R-04 单一源/生成化**：权威源=03 §5 BI 表；18 §7 的 BI-INDEX 生成块与 `docs/l9.5/gl-07-bi-index-2026-12-27.json` 由 `-Sync` 生成；`-CheckOnly` 校验 drift（fail）；`-VerifyDrift` 追加 `git diff --exit-code`。BI 是“32 条概念索引”，源码 117+ 内建函数名并不都在 BI 表（`vec_*`/`string_*`/`str_*`/`user_*`/`atomic_*`/`volatile_*`/`mmio_*` 等）；源码集只用于把 9 个 source-missing 名标为 planned/未实现（不写成已支持、不补 BI）。'
     W '- **抽取是启发式**：源码函数名取自 `resolve.rs` 的 `L8b-3..L9a` match + `Box::new` 别名 + parser 布局内建；类型取自 `ScalarTy::from_keyword`、`lower_generic_type`、parser 特殊名、`CriticalSection`/`Format`/`!` 证据；形式（`asm`/`?`/`@`）按 parser 关键字探测。'
     W '- **fail 仅用于客观不一致**（计数/id/18 §1↔§7 等）；名称粒度差为 warn；源码覆盖为 info。'
     W '- **未修改** 03/18/源码；发现需 Lead/主线决定是否修（18 §1 的“内建名索引（N）”与 §7 不一致属 18 章；R-01 已收口，本轮未改 18）。'
@@ -375,5 +568,13 @@ if ($OutDir) {
     Write-Host "WROTE $jsonPath"
 }
 
-if ($CheckOnly -and $failCount -gt 0) { exit 1 }
+$gitDiffCode = 0
+if ($VerifyDrift) {
+    $rel18 = '设计文档/18-附录：诊断码、属性、关键字、CLI总表.md'
+    $relJson = ($IndexJson -replace '\\', '/')
+    & git -C $Root diff --exit-code -- $rel18 $relJson | Out-Null
+    $gitDiffCode = $LASTEXITCODE
+    Write-Host ("DRIFT: git diff --exit-code -- 18 + index JSON -> exit={0}" -f $gitDiffCode)
+}
+if (($CheckOnly -or $VerifyDrift) -and ($failCount -gt 0 -or $gitDiffCode -ne 0)) { exit 1 }
 exit 0

@@ -378,13 +378,49 @@
 
 > 计数：**32** 条（BI-01..BI-32；**新批 R10（2026-12-20）新增 BI-31 `mem_replace`、BI-32 `mem_swap`**；第 282 轮新增 BI-30 `HashMap`（**B2-R2（2026-12-20）行内 +3 函数名：`hashmap_get_or_insert`/`hashmap_shrink_to_fit`/`hashmap_try_reserve`；行数仍 32**）；第 150 轮新增 BI-22 `critical_section_enter`，第 152 轮新增 BI-23 `shared_new`/`shared_read`/`shared_write`，第 153 轮新增 BI-24 `CriticalSection` 类型名，第 157 轮新增 BI-25 `hashmap_new/insert/get/contains/remove/len/clear/with_capacity/capacity/reserve/keys/values`(30) `cap_from_mmio`/`cap_mmio_read`/`cap_mmio_write`，第 193 轮新增 BI-26 `assert`，第 203 轮新增 BI-27 `assert_eq`，第 233 轮新增 BI-28 `assert_ne`；**2026-12-22 docs-delivery 补 BI-09 的 6 个 `user_*` 函数名索引（与 03 §5 BI-09 一致；行数仍 32）**；**R-11（2026-12-27；docs-delivery；Lead 批准）补 BI-30 `hashmap_entries` 到 §7 索引（03/源码已实现；GL-11c B5-R15；§7 名称 84→85；仅最小索引补全，不改语义/其他）**）。
 
-| 类别 | 名称 |
-|---|---|
-| 标量类型 | `i8 i16 i32 i64 isize u8 u16 u32 u64 usize f32 f64 bool char`（BI-01..05） |
-| 复合/特殊类型 | `str`(06) `Format`(07) `Cap<T>`(08) `UserPtr<T>`/`UserSlice<T>`(09；函数名 `user_ptr_from`/`user_ptr_addr`/`user_slice_from`/`user_slice_addr`/`user_read_bytes_checked`/`user_write_bytes_checked`) `!` never(10) `CriticalSection`(24) `HashMap<K,V>`(30) |
-| 内建函数 | `size_of`(12) `align_of`(13) `offset_of`(14) `critical_section_enter`(22) `shared_new`/`shared_read`/`shared_write`(23) `cap_from_mmio`/`cap_mmio_read`/`cap_mmio_write`(25) `box_new`/`box_take`/`Box::new`(29) `assert`(26) `assert_eq`(27) `assert_ne`(28) `mem_replace`(31) `mem_swap`(32) |
-| 内建形式 | `asm!`(15) `print/log`(16) `format/format_into`(17) `fmt::write`(18) `c"..."`(19) `?`(20) `@` 插值(21) |
-| 库类型（非内建） | `Option/Result/Vec/String/Rc/Arc/Volatile/Mmio/Shared/Atomic/MaybeUninit/Cell/RefCell/CStr`（BI-11；`Box<T>` 第一刀 R25 见 BI-29） |
+> **2026-12-27 R-04（task-132；docs-delivery）**：§7 索引改为由 03 §5（单一源）生成的 BI-INDEX 块 + 索引 JSON docs/l9.5/gl-07-bi-index-2026-12-27.json（scripts/contract-bi.ps1 -Sync 生成；-CheckOnly 只读校验 drift；-VerifyDrift 追加 git diff --exit-code；旧分类表为历史保留在上文/归档）；**9 个 source-missing 名保持 planned/未实现、不写成已支持、不补 BI**；BI 仍是 32 项概念索引；GL-07 未关闭。
+
+<!-- BI-INDEX:BEGIN generated-by=scripts/contract-bi.ps1 authority=03-section5 do-not-edit -->
+> 生成索引（**单一源** = 03 §5 BI 表，即 设计文档/03-关键词、属性、内建名与语法总表.md；由 scripts/contract-bi.ps1 -Sync 生成、-CheckOnly 校验；**勿手改本块**）：**32** 条（BI-01..BI-32）；9 个 source-missing 名保持 **planned/未实现**，不写成已支持。
+
+| BI | 形式/名称（全部；含 planned） | 类别 | 状态/说明（据 03 §5） |
+|---|---|---|---|
+| BI-01 | `i16` `i32` `i64` `i8` `isize` | 标量 | ✅ 已实现（详见 03 §5） |
+| BI-02 | `u16` `u32` `u64` `u8` `usize` | 标量 | ✅ 已实现（详见 03 §5） |
+| BI-03 | `f32` `f64` | 标量 | ✅ 已实现（详见 03 §5） |
+| BI-04 | `bool` | 标量 | ✅ 已实现（详见 03 §5） |
+| BI-05 | `char` | 标量 | ✅ 已实现（详见 03 §5） |
+| BI-06 | `str` | 复合（胖指针 ptr+len） | 🟡 部分可用/有缺口（详见 03 §5） |
+| BI-07 | `Format` | 编译器内建格式类型 | ✅ 已实现（详见 03 §5） |
+| BI-08 | `Cap` | 能力 | ✅ 已实现（详见 03 §5） |
+| BI-09 | `user_ptr_addr` `user_ptr_from` `user_read_bytes_checked` `user_slice_addr` `user_slice_from` `user_write_bytes_checked` `UserPtr` `UserSlice` | 内核用户指针 | 🟡 部分可用/有缺口（详见 03 §5） |
+| BI-10 | `!` | 类型 | ✅ 已实现（详见 03 §5） |
+| BI-11 | `Arc` `Atomic` `Box` `Cap` `Cell` `CStr` `MaybeUninit` `Mmio` `Option` `Rc` `RefCell` `Result` `Shared` `String` `UserPtr` `Vec` `Volatile` | 库 | 🟡 部分可用/有缺口（详见 03 §5）；**planned/未实现（source-missing）**：`Arc` `Cell` `CStr` `MaybeUninit` `Rc` `RefCell` |
+| BI-12 | `size_of` | 编译期常量 | ✅ 已实现（详见 03 §5） |
+| BI-13 | `align_of` | 编译期常量 | ✅ 已实现（详见 03 §5） |
+| BI-14 | `offset_of` | 编译期常量 | ✅ 已实现（详见 03 §5） |
+| BI-15 | asm!(...)（形式名见 03 §5；未计入 85 个可解析名称） | 内建宏形式 | ✅ 已实现（详见 03 §5） |
+| BI-16 | `log` `print` | 平台门面 | 🟡 部分可用/有缺口（详见 03 §5）；**planned/未实现（source-missing）**：`log` |
+| BI-17 | `format` `format_into` | std/core | 🟡 部分可用/有缺口（详见 03 §5） |
+| BI-18 | `fmt::write` | 编译器已知原语 | ⬜ 规划/未实现（详见 03 §5）；**planned/未实现（source-missing）**：`fmt::write` |
+| BI-19 | `c-str` | 字面量 | ⬜ 规划/未实现（详见 03 §5）；**planned/未实现（source-missing）**：`c-str` |
+| BI-20 | `?` | 后缀运算 | ✅ 已实现（详见 03 §5） |
+| BI-21 | `@` | 字符串插值 | ✅ 已实现（详见 03 §5） |
+| BI-22 | `critical_section_enter` | 内建函数 | ✅ 已实现（详见 03 §5） |
+| BI-23 | `shared_new` `shared_read` `shared_write` | 内建函数 | ✅ 已实现（详见 03 §5） |
+| BI-24 | `CriticalSection` | 内建类型名 | ✅ 已实现（详见 03 §5） |
+| BI-25 | `cap_from_mmio` `cap_mmio_read` `cap_mmio_write` | 内建函数 | ✅ 已实现（详见 03 §5） |
+| BI-26 | `assert` | 内建函数 | ✅ 已实现（详见 03 §5） |
+| BI-27 | `assert_eq` | 内建函数 | ✅ 已实现（详见 03 §5） |
+| BI-28 | `assert_ne` | 内建函数 | ✅ 已实现（详见 03 §5） |
+| BI-29 | `Box` `Box::new` `box_new` `box_take` | 内建类型 + 内建函数 | ✅ 已实现（详见 03 §5） |
+| BI-30 | `HashMap` `hashmap_capacity` `hashmap_clear` `hashmap_contains` `hashmap_entries` `hashmap_get` `hashmap_get_or_insert` `hashmap_insert` `hashmap_keys` `hashmap_len` `hashmap_new` `hashmap_remove` `hashmap_reserve` `hashmap_shrink_to_fit` `hashmap_try_reserve` `hashmap_values` `hashmap_with_capacity` | 内建类型 + 内建函数 | ✅ 已实现（详见 03 §5） |
+| BI-31 | `mem_replace` | 内建函数 | ✅ 已实现（详见 03 §5） |
+| BI-32 | `mem_swap` | 内建函数 | ✅ 已实现（详见 03 §5） |
+
+> **planned/未实现（source-missing；保持 9 名、不补 BI、不写成已支持）**：`Arc` `Cell` `CStr` `c-str` `fmt::write` `log` `MaybeUninit` `Rc` `RefCell`。BI 是 32 项概念索引；源码有 83 个内建函数名不在 BI 表（概念索引 vs 全量函数清单口径差；不因此扩 BI）。
+
+<!-- BI-INDEX:END -->
 
 ## 8. CLI 总表（已实现 vs 计划）
 
