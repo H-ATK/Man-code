@@ -1,10 +1,10 @@
 # AGENTS.md — 开工须知（AI 规则唯一入口；2026-12-28 精简版）
 
-> **当前：B13 40/40 完成/自停（`5697b1ba`；非 B9）；B13 clean 0/40（全量门未跑；不称 clean）；B10 28/40、B11 6/40、B12 1/40 保留停；B9 40/40 收口、clean 36/40 不变。** Lead D407：task-163 final `a42244a1` 验收（R28–R36 54/54；累计 84/84）；R35 att1 Windows infra failure（QEMU choco 404；tests skipped；非代码）保留；task-166 verify 做 R35 免费 rerun 一次 + R34/R36 CI 回填 + **终稿 head `5697b1ba` 全量门一次（仅终稿门，不追溯 B13 40/40 clean）**；task-165 independent 终稿审计；**B14 不自动开，等用户**。**GL-07 CLOSED（F1；整体 1/3）；GL-05/06 0/2；GL-04a/GL-04c 未完成；GL-04c M1 task-147 已批准（v2 `eefb0cbb`）但未开始（3 spikes 前置）；Gate-L NOT_PASSED；1.0 未完成；IR-83 OPEN；D398 glibc 边界待用户确认；不发布/P0 不 waiver/L2；无付费。** 详情：19 D407、B13 终稿 `docs/l9.5/b13-final-2026-12-27.md`。
+> **当前：B13 40/40 完成/自停（`5697b1ba`；非 B9）；B13 clean 0/40（全量门未跑；不称 clean）；B10 28/40、B11 6/40、B12 1/40 保留停；B9 40/40 收口、clean 36/40 不变。** Lead D407：task-163 final `a42244a1` 验收（R28–R36 54/54；累计 84/84）；R35 att1 Windows infra failure（QEMU choco 404；tests skipped；非代码）保留；task-166 `770cf09d` 终稿门/R35 rerun 已验收（D410；R35 att2 success、R34/R36 success；clean 仍 0/40）；task-165 `8c4633a6` 终稿审计已验收（D408）；**B14 不自动开，等用户**。**GL-07 CLOSED（F1；整体 1/3）；GL-05/06 0/2；GL-04a/GL-04c 未完成；GL-04c M1 task-147 已批准（v2 `eefb0cbb`）但未开始（3 spikes 前置）；Gate-L NOT_PASSED；1.0 未完成；IR-83 OPEN；D398 glibc 边界待用户确认；不发布/P0 不 waiver/L2；无付费。** 详情：19 D407、B13 终稿 `docs/l9.5/b13-final-2026-12-27.md`。
 >
 > 许可证：**MITNC-1.0（MIT + NO CLAUDE，SPDX `LicenseRef-MITNC-1.0`）**；source-available，非 OSI/FSF；排除 Anthropic。见 `LICENSE`。
 >
-> **B13 终稿**：R1–R40；tests **1932→1963**；miscompile **25→56**；探针 31 目录；矩阵 **129**；borrow 179；R-12 11/11；**A65–A68 FIXED**；**C12 CLOSED/UNVERIFIED 0**；CI：**R1–R33 success**（R9 att2；att1 P-18 仅偶发候选保留）；**R34/R36 in_progress**；**R35 att1 infra failure 保留**；R37–R40 docs-only 自审/终稿（非 verify/independent/clean）；**B13 clean 0/40**。B13 自停，不再自动开新轮。
+> **B13 终稿**：R1–R40；tests **1932→1963**；miscompile **25→56**；探针 31 目录；矩阵 **129**；borrow 179；R-12 11/11；**A65–A68 FIXED**；**C12 CLOSED/UNVERIFIED 0**；CI：**R1–R33 success**（R9 att2；att1 P-18 仅偶发候选保留）；**R34/R36 att1 success**；**R35 att1 infra failure 保留 + 免费 rerun att2 success**；**终稿全量门 PASS（`770cf09d`；GATE_EXIT=0/901s；跑点 265f0e83=5697b1ba+docs/state；contract-all 0 fail/1 warn binary_stale/5；contract-bi 0/0/2；manual-qemu 8/8）仅终稿门证据**；R37–R40 docs-only 自审/终稿；**B13 clean 仍 0/40**。B13 自停，不再自动开新轮。
 >
 > 历史/决策全文：`设计文档/19`、B9 台账、`docs/l9.5`、git。本文件只留规则/当前阶段。
 
