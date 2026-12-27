@@ -159,6 +159,16 @@
 - **回归**：`crates/lanc/tests/const_array_len.rs`（17 负例）、`crates/lanc/tests/const_len_expr.rs`（表达式正例 + 22 负例）、`l-types` 单测、`const_eval_ops.rs`/`const_eval_float_cast.rs`（共享语义）、`grammar_contract`（G-S-27..30）。
 - **证据**：`docs/l9.5/gl-11a-const-array-len-2026-12-19.md`、`docs/l9.5/gl-11a-const-len-expr-2026-12-19.md`、21 §253/§254。
 
+## P-324（B11-R4，GL-04a 收窄（R72；FP 收窄；非新 IR/P0 族）：Box 解引用移动 `drop(*b)` → 允（= drop(Box)）；A64=FIXED；矩阵 125 行）
+- **旧（R46–B11-R3）**：`drop(*b)`（`b: Box<T>`；Rust DerefMove 允）保守拒 E-DROP-REF（b11r3 Q2 记「保守→后续」）。
+- **修（2 处）**：① `crates/l-hir/src/check.rs::is_drop_place` 允许 `Unary Deref` 且被解引用表达式类型 `Box(_)` 且为合法 drop place（`&mut`/`&Box` 解引用仍拒，E0507）；② `crates/l-mir/src/lower.rs` Drop 降级把 `*Box` 归约到 Box 本身（`drop(*b)` ≡ `drop(b)`：释放 Box 分配 + 析构内部值 + 标记已移动；直接 `b.*` 只会析构内部→泄漏/重复析构）。
+- **验证**：D1 `drop(*b)` local→**1**；D2 `drop(*p.b); p.k`→**2**；D3 `drop(*box_new(Q(..)))`→**4**（4 O 级、stderr 空；MIR `drop(_1)`/`drop(_1.b)`/`drop(_8)`）；仍拒 D4 `drop(*r)`（&mut；E0507）/D5 `drop(*rb)`（&Box；E0507）；D6 `drop(*b); b.n` → E-USE-AFTER-MOVE（E0382 同）；Q2（b11r3）→0。
+- **测试**：新 `drop_frontend::drop_box_deref_b11r4`（3 允+3 拒）；`drop_temporary_owned_values_b11r2` box_deref 拒→允；`box_field_move` 负例改 `&Box` 解引用；drop_frontend 12→**13**；总测试 1928→**1929**；borrow **179/0**；real_bench 5/5；checks 406 passed/1 ignored；l-hir/l-mir/l-codegen-llvm 无失败；R-12 11/11（sha `F06F183293A64A27`）；示例 19 正确；clippy 0；evidence OK（129/1933/6/1927/1929）。
+- **矩阵**：**125 行**（`CLOSED 91 / FIXED 23 / FP 2 / FP-STRUCT 1 / N/A 2 / UNVERIFIED 1 / GAP-03 2 / FN-DIFF 3`）；**A64=FIXED B11-R4**；FIXED 22→23；`summary.r72`；探针 `b11r4/`。
+- **CI 回填**：R1–R19、R21 4/4；R20 docs-only [skip ci]；R22–R27 4/4 success；**R28 4/4；B11-R1 4/4；B11-R2 4/4**；B11-R3 `5b44e3d4` in_progress；B11-R4 待；`241cd7dd`（非主线）failure 如实；全量门未跑（锁 busy）。
+- **状态**：**B10 停在 28/40（保留、不混入）**；**B11 4/40**；非 B9；B9 clean 36/40（D355）不变；IR-83 [P0] OPEN；GL-07 CLOSED（F1 限定；Gate-L 仍 NOT_PASSED）；无发布；P0 不 waiver；L2；1.0 未完成；不预判 v57。
+- **位置/证据**：`crates/l-hir/src/check.rs`、`crates/l-mir/src/lower.rs`、`crates/lanc/tests/drop_frontend.rs`、`box_field_move.rs`；`docs/l9.5/b11-r4-gl04a-box-deref-drop-2026-12-27.md`、`p36-rust-diff-probes/b11r4/`、B11 台账、P-324、21 §559。
+
 ## P-323（B11-R3，GL-04a 收窄（R71；FP 收窄；非新 IR/P0 族）：经 Box 字段可 `drop`；A63=FIXED；矩阵 124 行）
 - **旧（R46/B10-R6 起）**：经 Box 字段 `drop(p.b.s)`/`drop(b.s)`/`drop(box_new(..).s)`/`drop(o.p.b.s)` → E-DROP-REF（Rust 允——Box 解引用可移出字段）。
 - **修（`crates/l-hir/src/check.rs::is_drop_place`）**：Field 基允许 `Box(inner)`（inner Struct/Tuple）且 base 为合法 drop place（直接/自有字段/临时 Box）；lowering 的 Box 字段移出/部分移动已支持（R6 后 `let s: String = p.b.s` 可运行）；无 MIR/codegen 改动。

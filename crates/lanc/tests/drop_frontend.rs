@@ -402,5 +402,48 @@ fn drop_box_field_b11r3() {
     assert_eq!(run_exit("s6", &format!("struct Z {{\n    p: B,\n    z: String\n}}\n{st}fn main() i64 {{\n    let o: Z = Z(B(box_new(P(string_from(\"ab\"), 3i64)), 2i64), string_from(\"cd\"))\n    drop(o.p.b.s)\n    return o.p.k + o.p.b.k\n}}\n")), 5, "S6 嵌套 Box 字段");
     rej("s4_drop_box_then_box", &format!("{st}fn main() i64 {{\n    let p: B = B(box_new(P(string_from(\"ab\"), 3i64)), 2i64)\n    drop(p.b.s)\n    drop(p.b)\n    return 0i64\n}}\n"), "E-USE-AFTER-MOVE");
     rej("s5_drop_box_then_whole", &format!("{st}fn main() i64 {{\n    let p: B = B(box_new(P(string_from(\"ab\"), 3i64)), 2i64)\n    drop(p.b.s)\n    drop(p)\n    return 0i64\n}}\n"), "E-USE-AFTER-MOVE");
-    rej("box_deref_conservative", "struct Q {\n    s: String,\n    n: i64\n}\nfn main() i64 {\n    let b: Box<Q> = box_new(Q(string_from(\"aa\"), 1i64))\n    drop(*b)\n    return 0i64\n}\n", "E-DROP-REF");
+    // B11-R4（R72）起 `drop(*b)`（Box 解引用移动；Rust 允）允许（见 drop_box_deref_b11r4）；经 `&Box` 解引用仍拒。
+    assert_eq!(run_exit("box_deref", "struct Q {\n    s: String,\n    n: i64\n}\nfn main() i64 {\n    let b: Box<Q> = box_new(Q(string_from(\"aa\"), 1i64))\n    drop(*b)\n    return 0i64\n}\n"), 0, "B11-R4：drop(*b) 应允");
+}
+
+// ---------------------------------------------------------------- B11-R4（GL-04a 收窄）：Box 解引用移动 `drop(*b)`（`drop(*p.b)` / 临时 Box）→ 允（等价 drop(b)；Rust 允）
+/// B11-R4（P72/B11 第四轮；**GL-04a 收窄（FP 收窄；非新 IR/P0 族）**）：
+/// R46–B11-R3 起 `drop(*b)`（`b: Box<T>`；Rust DerefMove 允）保守拒 E-DROP-REF。
+/// R72：① `l-hir/src/check.rs::is_drop_place` 允许 `Unary Deref` 且被解引用表达式类型为 `Box(_)` 且是合法 drop place；
+/// ② `l-mir/src/lower.rs` Drop 降级把 `*Box` 归约到 **Box 本身**（`drop(*b)` ≡ `drop(b)`：释放 Box 分配 + 析构内部值 +
+/// 标记 Box 已移动；直接 `lower_place(*b)` 只会得 `b.*` → 只析构内部值而不释放 Box → 泄漏/重复析构）。
+/// - **允 + 运行值**：D1 `drop(*b)` local → 1；D2 `drop(*p.b); p.k` → 2；D3 `drop(*box_new(Q(..)))` → 4；Q2（b11r3）→0。
+/// - **仍拒（Rust E0507）**：D4 `drop(*r)`（r: &mut Q）→ E-DROP-REF；D5 `drop(*rb)`（rb: &Box<Q>）→ E-DROP-REF；
+///   D6 `drop(*b); b.n` → E-USE-AFTER-MOVE（Rust E0382 同）。
+///
+/// 不写成已验证/通用安全；不新开 IR/P0 族；IR-83 保持 OPEN；B11 非 B10/B9；不预判 v57。
+#[test]
+fn drop_box_deref_b11r4() {
+    let hdr = "#[panic_handler]\nfn on_panic() ! {\n    loop { }\n}\n";
+    let run_exit = |name: &str, src: &str| -> i32 {
+        let p = source(&format!("b11r4-{name}.man"), &format!("{hdr}{src}"));
+        let out = Command::new(lanc())
+            .args(["--run", p.to_str().expect("utf8")])
+            .output()
+            .expect("跑 lanc --run");
+        assert!(
+            out.stderr.is_empty(),
+            "[{name}] --run 有 stderr：{}",
+            String::from_utf8_lossy(&out.stderr)
+        );
+        out.status.code().unwrap_or(-1)
+    };
+    let rej = |name: &str, src: &str, needle: &str| {
+        let (ok, err) = check(&format!("{hdr}{src}"));
+        assert!(!ok, "[{name}] 应被拒绝：{err}");
+        assert!(err.contains(needle), "[{name}] 应含 {needle}：{err}");
+    };
+    let st =
+        "struct Q {\n    s: String,\n    n: i64\n}\nstruct P {\n    b: Box<Q>,\n    k: i64\n}\n";
+    assert_eq!(run_exit("d1", &format!("{st}fn main() i64 {{\n    let b: Box<Q> = box_new(Q(string_from(\"aa\"), 3i64))\n    drop(*b)\n    return 1i64\n}}\n")), 1, "D1 drop(*b) local");
+    assert_eq!(run_exit("d2", &format!("{st}fn main() i64 {{\n    let p: P = P(box_new(Q(string_from(\"aa\"), 3i64)), 2i64)\n    drop(*p.b)\n    return p.k\n}}\n")), 2, "D2 drop(*p.b)");
+    assert_eq!(run_exit("d3", &format!("{st}fn main() i64 {{\n    drop(*box_new(Q(string_from(\"aa\"), 3i64)))\n    return 4i64\n}}\n")), 4, "D3 临时 Box 解引用");
+    rej("d4_mut_ref", &format!("{st}fn main() i64 {{\n    let mut q: Q = Q(string_from(\"aa\"), 1i64)\n    let r: &mut Q = &mut q\n    drop(*r)\n    return 0i64\n}}\n"), "E-DROP-REF");
+    rej("d5_shared_box_ref", &format!("{st}fn main() i64 {{\n    let b: Box<Q> = box_new(Q(string_from(\"aa\"), 3i64))\n    let rb: &Box<Q> = &b\n    drop(*rb)\n    return 0i64\n}}\n"), "E-DROP-REF");
+    rej("d6_use_after_drop", &format!("{st}fn main() i64 {{\n    let b: Box<Q> = box_new(Q(string_from(\"aa\"), 3i64))\n    drop(*b)\n    return b.n\n}}\n"), "E-USE-AFTER-MOVE");
 }

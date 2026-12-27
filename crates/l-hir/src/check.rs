@@ -859,6 +859,17 @@ impl Checker<'_> {
                                 | HirExprKind::Variant { .. }
                         ))
             }
+            // B11-R4（R72；GL-04a）：**Box 解引用移动** `drop(*b)`（`b: Box<T>` 自有局部/字段/临时 Box；Rust 允——
+            // Box 特殊 DerefMove：移出并释放 Box）。仅限被解引用表达式类型为 `Box(_)` 且其为合法 drop place；
+            // `&mut T`/`&T` 解引用仍拒（Rust E0507；既有 E-DROP-REF）。
+            HirExprKind::Unary {
+                op: UnOp::Deref,
+                expr,
+            } => {
+                expr.ty
+                    .is_some_and(|t| matches!(self.types.data(t), l_types::TyData::Box(_)))
+                    && self.is_drop_place(expr)
+            }
             _ => false,
         }
     }

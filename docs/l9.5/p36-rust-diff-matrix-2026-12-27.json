@@ -32,7 +32,7 @@
       "E5/E6 返回含引用聚合/引用（GAP-03；v1 无生命周期；非 FN）"
     ],
     "ir83": "OPEN（不关闭；不新开）",
-    "note": "v56（D346）；**B11 新批 R3**：A63 经 Box 字段 drop FIXED（R71；GL-04a 收窄；FP 收窄；矩阵 124 行；FIXED 22；borrow 179；总测试 1928）；CI R28/B11-R1 4/4、B11-R2 in_progress；IR-83 OPEN；B9 clean 36/40；不预判 v57",
+    "note": "v56（D346）；**B11 新批 R4**：A64 Box 解引用 drop FIXED（R72；GL-04a 收窄；FP 收窄；矩阵 125 行；FIXED 23；borrow 179；总测试 1929）；CI R28/B11-R1/B11-R2 4/4、B11-R3 in_progress；IR-83 OPEN；B9 clean 36/40；不预判 v57",
     "fn_diff": [
       "C23 循环内字段重借用（Man allow / rustc E0499；rustc-conservative；运行时安全；待 Lead 决定）"
     ],
@@ -274,6 +274,12 @@
       "验证：Q5 `drop(p.b.s); p.k`→**2**；S1 `drop(b.s); b.k`→**3**；S2 `drop(box_new(P(..)).s)`→**4**；S3 `drop(p.b.s); p.b.k + p.k`→**5**；S6 `drop(o.p.b.s); o.p.k + o.p.b.k`→**5**（4 O 级）；仍拒 S4/S5（E-USE-AFTER-MOVE；Rust E0382 同）；`drop(*b)`（Box 解引用；Rust 允）→ E-DROP-REF（保守→后续）",
       "测试：新 `drop_frontend::drop_box_field_b11r3`（6 允+3 拒）；`drop_temporary_owned_values_b11r2` box_field 拒→允；`box_field_move` 负例改 `drop(*b)`；drop_frontend 12/12；box_field_move 6/6；field_moves 3/3；init_flow 11/11；borrow 179/0；real_bench 5/5；checks 406 passed/1 ignored；l-hir/l-mir/l-codegen-llvm 无失败；R-12 11/11（sha `F45560919FBBB60F`）；clippy 0；总测试 1927→1928；evidence OK（129/1932/6/1926/1928）",
       "矩阵 **124 行**：A63=FIXED B11-R3；FIXED 21→22；CLOSED 91；FP 2；GAP-03 2；FN-DIFF 3；CI：R28 4/4 success、B11-R1 4/4 success、B11-R2 in_progress；**B11 3/40；非 B10/B9；B9 clean 36/40；IR-83 OPEN；D363/D365 单次推送**"
+    ],
+    "r72": [
+      "**B11-R4（R72；GL-04a 收窄；FP 收窄；非新 IR/P0 族）**：Box 解引用移动 `drop(*b)` → 允（Rust 允 DerefMove；R46–B11-R3 保守拒 E-DROP-REF）——① `l-hir/src/check.rs::is_drop_place` 允许 `Unary Deref` 且被解引用表达式类型 `Box(_)` 且为合法 drop place；② `l-mir/src/lower.rs` Drop 降级把 `*Box` 归约到 Box 本身（`drop(*b)` ≡ `drop(b)`：释放 Box 分配 + 析构内部值 + 标记已移动；直接 `b.*` 只会析构内部→泄漏/重复析构）",
+      "验证：D1 `drop(*b)` local→**1**；D2 `drop(*p.b); p.k`→**2**；D3 `drop(*box_new(Q(..)))`→**4**（4 O 级、stderr 空；MIR `drop(_1)`/`drop(_1.b)`/`drop(_8)`）；仍拒 D4 `drop(*r)`（&mut；E0507）/D5 `drop(*rb)`（&Box；E0507）→ E-DROP-REF；D6 `drop(*b); b.n` → E-USE-AFTER-MOVE（E0382 同）",
+      "测试：新 `drop_frontend::drop_box_deref_b11r4`（3 允+3 拒）；`drop_temporary_owned_values_b11r2` box_deref 拒→允；`box_field_move` 负例改 `&Box` 解引用；drop_frontend **13/13**；box_field_move 6/6；field_moves 3/3；init_flow 11/11；borrow 179/0；real_bench 5/5；checks 406 passed/1 ignored；l-hir/l-mir/l-codegen-llvm 无失败；R-12 11/11（sha `F06F183293A64A27`）；clippy 0；总测试 1928→1929；evidence OK（129/1933/6/1927/1929）",
+      "矩阵 **125 行**：A64=FIXED B11-R4；FIXED 22→23；CLOSED 91；FP 2；GAP-03 2；FN-DIFF 3；CI：R28/B11-R1/B11-R2 4/4 success、B11-R3 in_progress；**B11 4/40；非 B10/B9；B9 clean 36/40；IR-83 OPEN；D363/D365 单次推送**"
     ]
   },
   "rows": [
@@ -1502,6 +1508,15 @@
       "rust": "Rust 允（Box 解引用移出字段）；部分移出后整根/整 Box 用 E0382",
       "status": "FIXED B11-R3（R71；GL-04a 收窄；FP 收窄；非新 IR/P0 族）",
       "evidence": "B11-R3 test `drop_box_field_b11r3`（6 允+3 拒）；`drop_temporary_owned_values_b11r2` box_field 拒→允；probes b11r3 Q5/S1/S2/S3/S6 + S4/S5/Q2"
+    },
+    {
+      "id": "A64",
+      "category": "GL-04a Box 解引用 drop",
+      "pattern": "**R72/B11-R4（GL-04a 收窄；FP 收窄；非新 IR/P0 族）**：Box 解引用移动 `drop(*b)` → 允（= drop(Box)：释放分配+析构内部+标记 Box 已移动）——`drop(*b)` local→1、`drop(*p.b); p.k`→2、`drop(*box_new(Q(..)))`→4（Rust 允；R46–B11-R3 保守拒 E-DROP-REF）；仍拒 `drop(*r)`（r: &mut Q；E0507）/ `drop(*rb)`（rb: &Box<Q>；E0507）→ E-DROP-REF；`drop(*b); b.n` → E-USE-AFTER-MOVE（E0382 同）",
+      "man_r32": "R46–R71 拒（E-DROP-REF）→ **R72 允（Box DerefMove）**",
+      "rust": "Rust 允（Box 特殊 DerefMove）；&mut/& 解引用 E0507",
+      "status": "FIXED B11-R4（R72；GL-04a 收窄；FP 收窄；非新 IR/P0 族）",
+      "evidence": "B11-R4 test `drop_box_deref_b11r4`（3 允+3 拒）；`drop_temporary_owned_values_b11r2` box_deref 拒→允；probes b11r4 D1–D6 + b11r3 Q2"
     }
   ]
 }

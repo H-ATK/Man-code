@@ -23,3 +23,5 @@
 - `crates/l-hir/src/check.rs::is_drop_place`：Field 基允许 `Box(inner)`（inner Struct/Tuple）且 base 为合法 drop place（直接/自有字段/临时 Box）；lowering 的 Box 字段移出/部分移动已支持（R6 后 `let s: String = p.b.s` 可运行）。
 - 测试：`drop_frontend::drop_box_field_b11r3`（6 允 + 3 拒）；`drop_temporary_owned_values_b11r2` box_field 由拒→允；`box_field_move` 负例 `drop(p.b.s)` → 改为 `drop(*b)`（仍拒）。
 - 回归：drop_frontend 12/12；box_field_move 6/6；field_moves 3/3；init_flow 11/11；borrow 179/0；real_bench 5/5；checks 406 passed/1 ignored；l-hir/l-mir/l-codegen-llvm；R-12 11/11；clippy 0；evidence 见报告。
+
+> **B11-R4 更新（R72；GL-04a 收窄）**：`Q2_box_deref_drop`（`drop(*b)`）现 **允许**（Rust 允；`drop(*b)` ≡ drop(b)；见 `b11r4/` 与 `drop_frontend::drop_box_deref_b11r4`）；经 `&mut`/`&Box` 解引用仍拒（Rust E0507）。

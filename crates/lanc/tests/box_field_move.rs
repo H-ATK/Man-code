@@ -394,7 +394,7 @@ fn main() i64 {
 
 /// B2-R10 续：Box 路径条件 move 后的**覆盖**（内层 `p.b.s = new`、整 Box `p.b = box_new(..)`、Box 根 `b = box_new(..)`）
 /// 旧值按 flag 守卫（不双 free；随后置 true）+ 边界负例：条件 move 后读/整 Box 移出后读/`drop` → E-USE-AFTER-MOVE；
-/// B10-R6（GL-04a）起 `drop(p.b)`（P 的自有字段）允许；**B11-R3（R71）起经 Box 的字段** `drop(p.b.s)` 允许（Rust 允；见 drop_frontend::drop_box_field_b11r3）；`drop(*b)` 仍保守拒 E-DROP-REF。
+/// B10-R6（GL-04a）起 `drop(p.b)`（P 的自有字段）允许；**B11-R3（R71）起经 Box 的字段** `drop(p.b.s)` 允许（Rust 允；见 drop_frontend::drop_box_field_b11r3）；`drop(*b)` 现允许（B11-R4；经 `&Box`/`&mut` 解引用仍拒）。
 #[test]
 fn box_path_conditional_move_overwrite_and_boundaries() {
     prepare("flags2");
@@ -509,13 +509,14 @@ fn main() i64 {
             "E-USE-AFTER-MOVE",
         ),
         (
-            // B11-R3（R71；GL-04a）：`drop(p.b.s)`（经 Box 字段）现允许（见 drop_frontend::drop_box_field_b11r3）；
-            // `drop(*b)`（Box 解引用移动；Rust 允）仍保守拒 E-DROP-REF → 后续。
-            "drop_box_deref_conservative.man",
+            // B11-R3（R71）：`drop(p.b.s)` 经 Box 字段现允许；B11-R4（R72）起 `drop(*b)`（Box 解引用移动；Rust 允）
+            // 也允许（见 drop_frontend::drop_box_deref_b11r4）。经**共享引用 Box** 的解引用仍拒（Rust E0507）。
+            "drop_deref_shared_box_ref_conservative.man",
             r#"struct Q { s: String, t: String, n: i64 }
 fn main() i64 {
     let b: Box<Q> = box_new(Q(string_from("aa"), string_from("bb"), 1i64))
-    drop(*b)
+    let rb: &Box<Q> = &b
+    drop(*rb)
     return 0i64
 }
 "#,

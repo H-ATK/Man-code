@@ -8607,7 +8607,22 @@ impl<'a> FnBuilder<'a> {
                     }
                     // GL-04a：显式 drop(v) —— 发 MIR Drop 语句，结果 unit
                     HirCallee::Drop => {
-                        let place = self.lower_place(&args[0])?;
+                        // B11-R4（R72；GL-04a）：`drop(*b)`（Box 解引用移动；Rust DerefMove）→ 等价于 **drop(b)**
+                        // （释放 Box 分配 + 析构内部值 + 标记 Box 已移动）；lower_place(*b) 只会得到 `b.*`，
+                        // 仅析构内部值而不释放 Box → 泄漏/与作用域末重复析构。故此处把 `*Box` 归约到 Box 本身。
+                        let drop_arg: &HirExpr = match &args[0].kind {
+                            HirExprKind::Unary {
+                                op: UnOp::Deref,
+                                expr,
+                            } if expr.ty.is_some_and(|t| {
+                                matches!(self.types.data(t), l_types::TyData::Box(_))
+                            }) =>
+                            {
+                                expr
+                            }
+                            _ => &args[0],
+                        };
+                        let place = self.lower_place(drop_arg)?;
                         let root = place.local.0 as usize;
                         let root_flag = if place.projections.is_empty() {
                             self.init_flags.get(root).copied().flatten()
