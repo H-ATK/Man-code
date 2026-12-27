@@ -32,7 +32,7 @@
       "E5/E6 返回含引用聚合/引用（GAP-03；v1 无生命周期；非 FN）"
     ],
     "ir83": "OPEN（不关闭；不新开）",
-    "note": "v56（D346）；B10-R25 never-call store void FIXED（R65；Lead D382 P1 codegen；矩阵 120 行；FIXED 18）；CI R22–R24 4/4；IR-83 OPEN；B9 clean 36/40；不预判 v57",
+    "note": "v56（D346）；B10-R26 GAP-25 批 10（Never 边界 4 形状×4 O 级；新 GAP-03 残余 A60 报 Lead；miscompile 19/19；总测试 1923；矩阵 121 行）；IR-83 OPEN；B9 clean 36/40；不预判 v57",
     "fn_diff": [
       "C23 循环内字段重借用（Man allow / rustc E0499；rustc-conservative；运行时安全；待 Lead 决定）"
     ],
@@ -237,6 +237,13 @@
       "验证：`b10r24/A17mut_div_store_void.man` `--check` 允；`--emit-ir` -O0/-O2/-O3/-Os 全部成功、IR 无 `store void`、含 `unreachable`（**不运行**：`wr_sa` 不返回会 hang）；新 `b10_r25_never_call_in_closure_compiles`",
       "回归：`miscompile_probes` 17→**18/18**；`l-codegen-llvm` 16/16；closure/drop/field/init/real_bench/enum_drop/checks 无失败；borrow 179 不变；R-12 11/11（sha `01996AC0CE60B0B2`）；示例 19 正确；clippy 0；总测试 1921→1922；evidence OK（129/1926/6/1920/1922）",
       "矩阵 **120 行**：A59=FIXED B10-R25；FIXED 18；CLOSED 91；FP 2；CI：R22/R23/R24 全部 4/4 success；**B10 25/40；非 B9；B9 clean 36/40；IR-83 OPEN；D363/D365 单次推送**"
+    ],
+    "r66": [
+      "**B10-R26（R66；GAP-25/GL-11j 错编译检测体系化·批 10；Never 边界）**：R25 修复泛化验证——`diverge()` 在 main 语句/if 体内/tuple 前置/`|| -> !` 闭包（N1/N8/N6/N5b）4 形状 × 4 O 级 `--emit-ir` 成功、无 `store void`、含 `unreachable`（**不运行**：不返回→hang）",
+      "**⚠ GAP-03 新残余 A60（报 Lead 判；非新 IR/P0 族；不写成安全/已实现）**：Never 强制转换未实现——`match` never 分支 / `return diverge()` / `let x:i64 = diverge()` → `--check` 报内部 `E-MIR-MISMATCH`（Man 拒 / Rust 允；编译拒绝非静默；非 FN）；探针 b10r26 N3/N4/N7",
+      "设计边界（非 bug）：`let x = if ...` 解析拒（if 非表达式）；闭包须显式 `-> T`（`|| -> !` 可）；实测记录",
+      "测试：`miscompile_probes` 18→**19/19**；`b10_r26_never_codegen_boundaries`；总测试 1922→1923；borrow 179 不变；R-12 11/11（sha `01996AC0CE60B0B2`）；clippy 0；evidence OK（129/1927/6/1921/1923）",
+      "矩阵 **121 行**：A60=GAP-03 新残余；GAP-03 3；**B10 26/40；非 B9；B9 clean 36/40；IR-83 OPEN；D363/D365 单次推送**"
     ]
   },
   "rows": [
@@ -1429,6 +1436,15 @@
       "rust": "Rust 允（`!` 调用作语句）",
       "status": "FIXED B10-R25（R65；GAP-25/GL-11j P1 codegen；Lead D382；非 P0/IR）",
       "evidence": "B10-R25 test `b10_r25_never_call_in_closure_compiles`（--emit-ir 4 O 级：成功/无 store void/含 unreachable）；probes b10r24/A17mut_div_store_void.man"
+    },
+    {
+      "id": "A60",
+      "category": "Never/`!` 强制转换",
+      "pattern": "**R66/B10-R26 新残余（GAP-03；报 Lead 判；非新 IR/P0 族）**：Never 向期望类型强制转换未实现——`match` 的 never 分支（`let x:i64 = match n {0=>diverge(), _=>5}`）、`return diverge()`、`let x: i64 = diverge()` → `--check` 报内部 `E-MIR-MISMATCH`（赋值两边类型不一致）；Rust 允（`!` 强制转换）；Man 拒（编译拒绝非静默；非 FN）",
+      "man_r32": "R66 Man 拒（E-MIR-MISMATCH 内部诊断）",
+      "rust": "Rust 允（`!` coerce）",
+      "status": "GAP-03（R66 新残余；报 Lead 判；不写成已实现/不写成安全）",
+      "evidence": "probes b10r26 N3_match_expr/N4_return_call/N7_let_never"
     }
   ]
 }

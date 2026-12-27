@@ -159,6 +159,16 @@
 - **回归**：`crates/lanc/tests/const_array_len.rs`（17 负例）、`crates/lanc/tests/const_len_expr.rs`（表达式正例 + 22 负例）、`l-types` 单测、`const_eval_ops.rs`/`const_eval_float_cast.rs`（共享语义）、`grammar_contract`（G-S-27..30）。
 - **证据**：`docs/l9.5/gl-11a-const-array-len-2026-12-19.md`、`docs/l9.5/gl-11a-const-len-expr-2026-12-19.md`、21 §253/§254。
 
+## P-318（B10-R26，GAP-25/GL-11j 批 10：Never/`!` 边界（R25 修复泛化）+ **GAP-03 新残余 A60：Never 强制转换未实现（E-MIR-MISMATCH；报 Lead 判）**）
+- **R25 泛化验证（`miscompile_probes::b10_r26_never_codegen_boundaries`）**：`diverge()` 在 main 语句（N1）/tuple 前置（N6）/`if c { diverge() }`（N8）/`|| -> ! { diverge() }`（N5b）→ 4 形状 × 4 O 级 `--emit-ir` 成功、无 `store void`、含 `unreachable`（**不运行**：不返回→hang）；`miscompile_probes` 18→**19/19**。
+- **⚠ A60（GAP-03 新残余；报 Lead 判；非新 IR/P0 族；不写成安全/已实现）**：Never（`!`）向期望类型强制转换未实现——`let x:i64 = match n {0=>diverge(), _=>5}`（N3）、`return diverge()`（N4）、`let x:i64 = diverge()`（N7）→ `--check` 报内部 **`E-MIR-MISMATCH`**（赋值两边类型不一致；Man 拒 / Rust 允；编译拒绝非静默；非 FN）；探针 `b10r26/`；不入断言；矩阵 A60=GAP-03。
+- **设计边界（非 bug）**：`let x = if ...` → E-PARSE-EXPR（if 非表达式）；闭包须显式 `-> T`（`|| -> !` 可）。
+- **测试/计数**：总测试 1922→**1923**；borrow 179 不变；R-12 11/11（sha `01996AC0CE60B0B2`）；示例 19 正确；clippy 0；evidence OK（129/1927/6/1921/1923；B2 179/checks 406）。
+- **矩阵**：**121 行**（`CLOSED 91 / FIXED 18 / FP 2 / FP-STRUCT 1 / N/A 2 / UNVERIFIED 1 / GAP-03 3 / FN-DIFF 3`）；A60=GAP-03（R66 新残余；报 Lead 判）；`summary.r66`；探针 `b10r26/`。
+- **CI 回填**：R1–R19、R21 4/4；R20 docs-only [skip ci]；R22/R23/R24 4/4 success；**R25 `0813ca2e` in_progress**；R26 待；另 `241cd7dd`（非主线轮次）failure 如实记录；全量门未跑（锁 busy）。
+- **状态**：**B9 40/40 收口、clean 36/40（D355）**；**B10 26/40（D380 恢复；非 B9）**；**IR-83 [P0] OPEN**；用户选 C → Gate-L 其他关键块；无发布；P0 不 waiver；L2；Gate-L 未过；1.0 未完成；不预判 v57。
+- **位置/证据**：`crates/lanc/tests/miscompile_probes.rs`；`docs/l9.5/b10-r26-never-boundaries-a60-2026-12-27.md`、`p36-rust-diff-probes/b10r26/`、B10 台账、P-318、21 §553。
+
 ## P-317（B10-R25，GAP-25/GL-11j P1 codegen 修复（Lead D382；task-140；非 P0/IR）：闭包体 never 返回调用不再 `store void`；A59=FIXED；D363/D365 单次推送）
 - **R24 新发现 → R25 修复**：`fn wr_sa(x:&mut SA) ! { x.w.inner.r.a=9; loop{} }`；`let mut f=||{wr_sa(&mut sa); 1}` → `--check` 允，但 codegen 对 never 调用结果生成 `store void` → clang 报 `void type only allowed for function results`（编译失败；非静默错编译；Rust 允）。
 - **修（`crates/l-codegen-llvm/src/emit.rs`）**：Assign 无值跳过条件 `TyData::Unit` → **`TyData::Unit | TyData::Never`**（`llvm_ty(Never)="void"`；Never 与 Unit 同样只发 rvalue，不 store）。

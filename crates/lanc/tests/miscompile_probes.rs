@@ -1071,3 +1071,62 @@ fn b10_r25_never_call_in_closure_compiles() {
         );
     }
 }
+
+// ---------------------------------------------------------------- B10-R26（GAP-25/GL-11j 错编译检测体系化·批 10）：Never/`!` 代码生成边界（R25 修复泛化：非闭包语句/if/元组/`-> !` 闭包）
+/// B10-R26（P66/B10 第二十六轮；**GAP-25/GL-11j 编译器正确性——错编译检测体系化（批 10；Never 边界）**）：
+/// R25 修了「闭包体 never 返回调用 → `store void`」；本轮验证修复对 **非闭包语句调用、if 体内语句、tuple 前置语句、
+/// `|| -> !` 闭包** 同样成立（`b10r26/` 归档）：4 形状 × 4 O 级 `--emit-ir` 成功、IR 无 `store void`、含 `unreachable`。
+/// **不运行**：`diverge()` 不返回，运行会 hang（R24 已记录）。
+/// - 同轮发现 **GAP-03 残余 A60（报 Lead；不新开 IR/P0 族；不写成安全/不写成已实现）**：Never 强制转换未实现——
+///   `match` 的 never 分支、`return diverge()`、`let x: i64 = diverge()` → `--check` 报内部 `E-MIR-MISMATCH`
+///   （Man 拒 / Rust 允；编译拒绝非静默；非 FN）；探针 b10r26/N3/N4/N7；不入断言（避免把缺陷锁成期望）。
+///
+/// 不新开 IR/P0 族；IR-83 保持 OPEN；B10 非 B9；不预判 v57。
+#[test]
+fn b10_r26_never_codegen_boundaries() {
+    let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../../docs/l9.5/p36-rust-diff-probes");
+    let cases = [
+        "b10r26/N1_stmt_call.man",
+        "b10r26/N6_tuple_stmt.man",
+        "b10r26/N8_stmt_in_if.man",
+        "b10r26/N5b_closure_never_ann.man",
+    ];
+    for rel in cases {
+        let path = root.join(rel);
+        assert!(path.is_file(), "归档探针缺失：{}", path.display());
+        let out = Command::new(lanc())
+            .arg("--check")
+            .arg(&path)
+            .output()
+            .expect("跑 lanc --check");
+        assert_eq!(
+            out.status.code(),
+            Some(0),
+            "{rel} --check 应允：{}",
+            String::from_utf8_lossy(&out.stderr)
+        );
+        for opt in ["-O0", "-O2", "-O3", "-Os"] {
+            let out = Command::new(lanc())
+                .args([opt, "--emit-ir"])
+                .arg(&path)
+                .output()
+                .expect("跑 lanc --emit-ir");
+            assert!(
+                out.status.success(),
+                "{rel} {opt} --emit-ir 应成功：{}",
+                String::from_utf8_lossy(&out.stderr)
+            );
+            let ir = String::from_utf8_lossy(&out.stdout);
+            assert!(
+                !ir.contains("store void"),
+                "{rel} {opt}：IR 不应出现 `store void`"
+            );
+            assert!(
+                ir.contains("unreachable"),
+                "{rel} {opt}：noreturn 调用后应有 unreachable"
+            );
+        }
+    }
+    println!("B10_BATCH10_NEVER_BOUNDARIES cases={} opt_levels=4", 4);
+}

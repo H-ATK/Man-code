@@ -1,0 +1,10 @@
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+fn diverge() ! {
+    loop { }
+}
+fn main() i64 {
+    return diverge()
+}

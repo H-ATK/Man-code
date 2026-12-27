@@ -1,8 +1,8 @@
 {
-  "stage": "**B10 25/40（D380 恢复；R1–R4、R8、R11、R14、R15、R22、R25 FIXED；R6 A53；R9 A15、R10 B7、R12 A18 CLOSED；R13 R-03 修复；R16–R21 GAP-25 批 3–7；R23 批 8；R24 批 9；R25 A59 never-call codegen 修复（emit.rs Unit|Never；miscompile 18/18；矩阵 120 行；FIXED 18）；borrow 179；测试 1922；非 B9；无 B10 clean 声明）**；**B9 40/40 收口；clean 36/40（P36a/P36c clean、P36b/P36 不 clean；D355）**；**IR-83 [P0] OPEN**；**GL-07 已 CLOSED（F1 限定；D385/D386；Gate-L 仍 NOT_PASSED）**；**D363/D365：单次推送；docs-only [skip ci]；D367：可能计费先报用户**；**D366：net $0.00、不欠 $300、public 免费**；**D364/D380：R26+ GAP-03 → GAP-07/GL-04d → GL-04c → GL-11j**；**全量门待锁窗口**；**CI：R1–R24（R20 skip）全 4/4；R25 待**；**A57 verify PASS；待 verify：R-03/task-127、task-130**；**Gate-L NOT_PASSED；1.0 未完成**；不发布/P0 不 waiver/L2；不预判 v57。",
-  "updated_at": "2026-12-27T20:25:29+08:00",
-  "tests": 1922,
-  "commit": "B10-R25（本轮单 commit；见 git log）",
+  "stage": "**B10 26/40（D380 恢复；R1–R4、R8、R11、R14、R15、R22、R25 FIXED；R6 A53；R9 A15、R10 B7、R12 A18 CLOSED；R13 R-03 修复；R16–R21 GAP-25 批 3–7；R23 批 8；R24 批 9；R25 A59 never-call codegen 修复；R26 批 10（Never 边界；⚠ A60 GAP-03 新残余报 Lead；miscompile 19/19；矩阵 121 行；GAP-03 3）；borrow 179；测试 1923；非 B9；无 B10 clean 声明）**；**B9 40/40 收口；clean 36/40（P36a/P36c clean、P36b/P36 不 clean；D355）**；**IR-83 [P0] OPEN**；**GL-07 已 CLOSED（F1 限定；D385/D386；Gate-L 仍 NOT_PASSED）**；**D363/D365：单次推送；docs-only [skip ci]；D367：可能计费先报用户**；**D366：net $0.00、不欠 $300、public 免费**；**D364/D380：R27+ GAP-03 → GAP-07/GL-04d → GL-04c → GL-11j；A60 报 Lead**；**全量门待锁窗口**；**CI：R1–R19、R21 4/4；R20 skip；R22–R24 4/4；R25 in_progress；R26 待**；**A57 verify PASS；待 verify：R-03/task-127、task-130**；**Gate-L NOT_PASSED；1.0 未完成**；不发布/P0 不 waiver/L2；不预判 v57。",
+  "updated_at": "2026-12-27T20:29:03+08:00",
+  "tests": 1923,
+  "commit": "B10-R26（本轮单 commit；见 git log）",
   "release_status": "NO_RELEASED_VERSION；Gate-L NOT_PASSED；1.0 未完成；发布仅用户决定",
   "release_policy": {
     "decision": "D121–D125",
@@ -72,10 +72,10 @@
   },
   "tasks": {
     "mainline": "B10 R1–R25 收口（D380 恢复；R26+ 继续）；GL-07 已 CLOSED（F1 限定；D385/D386；Gate-L 仍 NOT_PASSED）",
-    "mainline_b10": "B10 25/40：R1–R4、R8、R11、R14、R15、R22、R25 FIXED；R6 A53；R9/R10/R12 矩阵复核；R13 task-125/R-03；R16–R21 GAP-25 批 3–7 + 半程审计；R23 批 8；R24 批 9；R25 A59 never-call codegen 修；非 B9；R26+ GAP-03 → GAP-07/GL-04d → GL-04c → GL-11j；全量门补跑",
+    "mainline_b10": "B10 R1–R40（26/40，D380 恢复：R1–R4、R8、R11、R14、R15、R22、R25 FIXED；R6 A53；R9/R10/R12 矩阵复核；R13 task-125/R-03；R16–R21 GAP-25 批 3–7 + 半程审计；R23 批 8；R24 批 9；R25 A59 never-call codegen 修；R26 批 10 Never 边界 + A60 报 Lead；非 B9）；R27+：GAP-03 → GAP-07/GL-04d → GL-04c → GL-11j；全量门补跑；D363/D365/D367 成本纪律",
     "gate_l": "task-114/115 已交；B10 复核待；task-118/119 进行中/待；task-127/130 verify 待；task-133 A57 PASS；GL-07 CLOSED（F1）",
     "docs": "task-113/116/117/126/128/135/136/137/138/139 已验收；B5 教程 v0.3.3/HTML 263,565；R-03 修待 verify",
-    "pending": "clean VM/UEFI 需用户；GAP-35 OPEN；B6/B13/B14 冻结（需 Lead 授权）",
+    "pending": "clean VM/UEFI 需用户；GAP-35 OPEN；B6/B13/B14 冻结；**A60 Never 强制转换待 Lead 判**",
     "done": "task-99/100/105–113/115–117/126/128/133/135–140 completed；R-03/task-125 完成（B10-R13）"
   },
   "b7": {
@@ -379,15 +379,12 @@
     "implication": "public standard runners free; code/CI logs visible; LICENSE MITNC-1.0/source-available; no release/tags"
   },
   "b10": {
-    "rounds_done": 25,
-    "rounds_committed": 25,
+    "rounds_done": 26,
+    "rounds_committed": 26,
     "rounds_total": 40,
-    "current_round": 25,
-    "state": "B10 25/40（D380 恢复）；R25 收口（A59 never-call codegen FIXED；非 B9）",
-    "ci_backfill": "R1–R19、R21 4/4 success；R20 docs-only [skip ci]；R22/R23/R24 全部 4/4 success；R25 待",
-    "r22": "R22 a011e36f A55 narrowing (FnMut disjoint access allowed; Rust 2021 disjoint capture; FIXED); borrow 179/test 1919/matrix 119 (CLOSED 91; FP 2; FN-DIFF 3; FIXED 17); non-B9",
-    "r23": "R23 55863092 GAP-25 batch 8 (A55 allowed 7x4 O levels; batch7 rejection 31/allowed 15; miscompile 16/16); borrow 179/test 1920; R24+ GAP-03",
-    "r24": "R24 02610896 GAP-25 batch 9 (A17 &mut call allowed shapes 2x4 O; D1-D5 rejection; miscompile 17/17; new finding never-call store void -> Lead D382 P1 codegen bug, fix R25; full gate not run lock busy; non-B9)"
+    "current_round": 26,
+    "state": "B10 26/40（D380 恢复）；R26 收口（Never 边界；A60 报 Lead；非 B9）",
+    "ci_backfill": "R1–R19、R21 4/4 success；R20 docs-only [skip ci]；R22–R24 4/4 success；R25 0813ca2e in_progress；R26 待；241cd7dd（非主线）failure"
   },
   "ci_status": "D321 账单阻塞（R32–R40 未 clean）→ D352 用户选 B 临时公开 → D353 保持 public；D354：R32/R36/R40 均 4/4 success；D355 clean 36/40（P36a/P36c clean、P36b/P36 不 clean）；B10-R1 run 52088269927 4/4 success；B10-R2 runs 52090083299/52090107261 排队/进行中",
   "p36": {
