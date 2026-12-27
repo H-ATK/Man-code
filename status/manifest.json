@@ -1,6 +1,6 @@
 {
   "stage": "**工作中（D304；goal active/armed；B9 R1–R40）**；**B9 28/40（R1–R28 收口；R21–R26 clean；R27 收口 `5037e4ca`/回填 `e91b498e`（P35g 无新残留 FN；verify R27 待）；R28 收口 `TBD`/回填 `TBD`；门 `TBD`；borrow 158；P35 复核 R28/verify R28 待；R29–R40 待）**；**IR-83 [P0] OPEN（v56：83/OPEN 8；P0 4：IR-01/02/03/83；P2 4；closed 67；P0 45/41）**；**Gate-L NOT_PASSED；Gate-E 被 L 阻塞；Gate-S 被 E 阻塞；1.0 未完成**；**GitHub H-ATK：11 非 fork 私有（含 Man-code；D302/D303）+ 2 公开（dsh-usage、fork awesome-dsh-plugin）；Gitee：`man-lang` 私有、`dsh-usage` 公开（6 releases/11 assets）；PAT 已撤销**；**状态文件已瘦身（D293）；新节奏见 process**；无发布/P0 不 waiver/L2。",
-  "updated_at": "2026-12-27T12:20:00+08:00",
+  "updated_at": "2026-12-27T12:30:00+08:00",
   "tests": 1890,
   "commit": "TBD",
   "release_status": "NO_RELEASED_VERSION；Gate-L NOT_PASSED；1.0 未完成；发布仅用户决定",
@@ -50,7 +50,7 @@
       "open": 4
     },
     "ir83": "OPEN [P0]：含 &mut 嵌套聚合复制/移动别名族；R21–R26 保守收口；R27 修 vec_get 值聚合元素 + 格式字段读取；R28 修 vec_extend 聚合切片；仍 FP/GAP：closure env 整根捕获/vec_get 字段读/return-ref 生命周期→R29+；不新开 IR、不关闭; P35h 预报告：闭包整根 env FP（目标+兄弟/arg-move 后读，Rust 2021 允）→R29+；vec_extend 值传递保守；R28 未 clean（CI/回填待）",
-    "note": "v56（D292/D293/D294/D296/D301/D304）：83 findings；CLOSED 66/CWL 1/FIXED 4/PARTIAL 4/OPEN 8；P0 4；closed 67；P0 45/41；B9 28/40（R21–R26 clean；R27/R28 收口；待 clean）；不预判 v57"
+    "note": "v56（D307）：83 findings；CLOSED 66/CWL 1/FIXED 4/PARTIAL 4/OPEN 8；P0 4；closed 67；P0 45/41；B9 27/40 clean；R27 clean；R28 未 clean（CI 清盘修复运行中）；R29 未起；不预判 v57"
   },
   "c4": {
     "status": "frozen / DEFERRED / not acceptable / not rebuilt",
@@ -71,9 +71,9 @@
     "status": "frozen"
   },
   "tasks": {
-    "mainline": "STALLED at R28: CI linux-full No space left on device; R28 not clean; R29 not started; needs CI free-disk fix/mainline action",
+    "mainline": "B9 R1–R40；R27 clean；R28 修复 f0c8a803（CI linux-full 磁盘满；清盘修复 2f97fb82 运行中；未 clean）；R29 未起",
     "p35_independent": "task-106; P35=R21–R30；R21–R26 clean；P35g 24efdd55；P35h 预报告（待回填后写）；verify R27/R28 待",
-    "p35_verify": "task-107; R21–R26 verified; R27 pending (CI 52048421279 success); R28 blocked by CI failure; use stored GitHub credential for private CI API",
+    "p35_verify": "task-107; R21–R27 已核（R27 da260a35）；R28 待 CI success+回填；用本机凭据查私仓 CI",
     "docs_task105": "completed（4338af84；R20/P34 批次；D288）",
     "docs_task108": "completed/accepted（3c170f08；3 文件 docs-only；R21–R26/P35a–P35f/verify R21–R26；D305）",
     "repair": "standby；GAP-35 OPEN/task-62 待窗口",
@@ -95,11 +95,11 @@
     "state": "ARCHIVED 29/40（R30–R40 未跑）；P32 R22–R29 归档；D234"
   },
   "b9": {
-    "rounds_done": 28,
+    "rounds_done": 27,
     "rounds_committed": 28,
     "rounds_total": 40,
-    "current_round": 29,
-    "state": "B9 28/40（R1–R28 收口；R21–R26 clean（D301；verify R25–R26 7fecac60）；R27 5037e4ca/e91b498e 未 clean（P35g 24efdd55 无新残留 FN；verify R27 待）；R28 收口 TBD（vec_extend 聚合切片 + 闭包边界；borrow 158；测试 1890；门/CI 回填待）；R29 WIP；IR-83 OPEN v56；P35=R21–R30；R29–R40 待",
+    "current_round": 28,
+    "state": "B9 27/40 clean（R1–R27 clean；R28 修复 f0c8a803 门已完、CI linux-full 磁盘满未 clean；清盘修复 2f97fb82 CI 运行中；R29 未起）；IR-83 OPEN v56；P35=R21–R30（R21–R27 clean；P35h 待 R28 CI）；verify R27 da260a35；R28 待 CI",
     "p33": "10/10 archived",
     "p34": "10/10 closed；终稿 c2c632e2；verify R11–R20 10/10（354 checks）",
     "r24": "clean；7948b14d/回填 425bf856；门 871.4s/1886；CI 52039860571 4/4；borrow 154；P35d 7e682e8f；verify 3135f624 58/58；C+CFG 收口；verify 报告：容器 API FN/字段路径 FP/return→R25+",
@@ -124,14 +124,14 @@
         "R23",
         "R24",
         "R25",
-        "R26"
+        "R26",
+        "R27"
       ],
       "pending": [
-        "R27",
         "R28"
       ],
-      "reviews": "P35a–P35g in origin; P35h pre-report; report pending CI/backfill",
-      "verify": "R21 8532d40b; R22 9b5dc63a; R23 18a2c67c; R24 3135f624; R25/R26 7fecac60; R27/R28 pending"
+      "reviews": "P35a–P35g in origin; P35h report 1a0c1830/2A 41b8d0ff; verify R28 pending",
+      "verify": "R21 8532d40b; R22 9b5dc63a; R23 18a2c67c; R24 3135f624; R25/R26 7fecac60; R27 da260a35; R28 pending"
     },
     "r26": {
       "commit": "58bb550b",
@@ -150,7 +150,7 @@
       "commit": "5037e4ca",
       "backfill": "e91b498e",
       "agents_fix": "5d5b83d3",
-      "status": "closed 27/40; not clean (P35g report/verify R27 pending)",
+      "status": "clean (D307; verify R27 da260a35; P35g 24efdd55; gate 895.4s/1889; CI 52048421279 4/4; backfill e91b498e)",
       "gate": "895.4s/1889 PASS",
       "ci": "52048421279 success 4/4",
       "borrow": 157,
@@ -161,7 +161,7 @@
     },
     "r28": {
       "commit": "f0c8a803",
-      "status": "fix f0c8a803; gate done; CI failing (linux-full No space left on device since 90c43bc0/D302); not clean; R29 not started",
+      "status": "fix f0c8a803; gate done; CI linux-full No space left on device; cleanup fix 2f97fb82 CI running; not clean; R29 not started",
       "fixed": "vec_extend aggregate slices (E0507/E0508) + closure env field-read boundary; no new residual FN",
       "p35h_pre": "closure whole-root env FP: target+sibling / arg-move-after read rejected (Rust 2021 disjoint capture allows) -> R29+; vec_extend(v1,v2) value copy conservative; return-ref GAP; R-12 11/11; borrow 158; 10=4+6; b9r28-probe 2",
       "ci": "linux-full fails: No space left on device (runner); windows/ubuntu/arm pass; caches=0; first fail 90c43bc0 11:08; subsequent runs fail; current 52055348136 in_progress"
@@ -331,7 +331,9 @@
       "skip CI (not allowed)"
     ],
     "decision": "pending user/mainline; R28 not clean; R29 not started",
-    "ci_private_note": "CI API requires auth after D302; use local stored GitHub credential or Lead facts"
+    "ci_private_note": "CI API requires auth after D302; use local stored GitHub credential or Lead facts",
+    "mainline_fix": "2f97fb82 fix(ci) linux-full cleanup (free .NET/Android/GHC/Boost/apt; delete 2GB LLVM archive; QEMU apt clean; df -h); CI run 52055653146 in progress; other jobs pass"
   },
-  "d306": "R28 stall: linux-full CI No space left on device since D302; R28 not clean; R29 not started; keep-private + CI free-disk step recommended; user/mainline decision pending; CI API now private (use stored credential)"
+  "d306": "R28 stall: linux-full CI No space left on device since D302; R28 not clean; R29 not started; keep-private + CI free-disk step recommended; user/mainline decision pending; CI API now private (use stored credential)",
+  "d307": "verify R27 da260a35；R27 clean 由 Lead 记；B9 27/40 clean；R28 未 clean（CI 清盘修复 2f97fb82 运行中）；R29 未起；IR-83 OPEN；v56；不预判 v57"
 }

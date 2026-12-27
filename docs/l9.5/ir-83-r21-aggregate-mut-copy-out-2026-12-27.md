@@ -112,3 +112,9 @@
 - **R28 修复**：`f0c8a803`（门已完；CI/回填待；**R28 未 clean**；R29 未动）；`vec_extend(v1,&sa.arr)`/`&sw.arr`（W2/Wn 字段切片）、本地 `[Wn;2]`、`&v2`（Vec<W2>）0→1 拒（E0507/E0508）；`&sa.arr` 忽略亦拒；`vec_extend(v1,v2)`（Vec 值）保守拒（复制语义；Rust extend 移动允）；标量 `&si.a`/`&local [i64;2]`/`&[1,2]` 允；闭包正常读/其他根允；移出后源读/先捕获后移出/arg-move 后源读拒；无新 FN；R-12 11/11；borrow 158/158；R27 gate 11/R26 20/R25 20/R24 12/R23 13/R22 10/R21 13/R20 19/R19 12 0 diff；R28 gate 10=4 允+6 拒（4 变化 0→1）；b9r28-probe 2 变化。
 - **新 FP/边界（→R29+）**：闭包整根 env——`sa.arr[0]=sa.w` 后闭包读**目标** `sa.arr[0]` **及兄弟** `sa.arr[1]` R28 均拒（Rust 2021 不相交捕获允）；报告仅列目标；**兄弟/arg-move 后读同属该 FP 类**；`vec_extend(v1,v2)` 值传递保守拒；`return t.0`/`return w` GAP；Vec-of-agg/复杂重初始化/闭包 env 其余→R29+。
 - **状态**：B9 27/40（R28 未 clean；门已完、CI/回填待；P35h 报告待回填后写）；verify R27/R28 待；R29 未动；IR-83 OPEN v56；不新开/不关闭；不预判 v57。
+
+## verify R27（`da260a35`；D307）：R27 clean 由 Lead 记；R28 仍待 CI；IR-83 保持 OPEN
+
+- **verify R27**：`da260a35`（task-107）——R27 `5037e4ca`/回填 `e91b498e`；门 895.4s/1889 PASS；CI `52048421279` success 4/4 attempt1（私仓后经本机已存 git 凭据查询；令牌未打印/未落盘）；borrow 157/157；R-12 11/11；`real_bench` 1 passed；28 探针×R26/R27=56/56；Rust 28=10 拒+18 允；回归 R26 30/R25 30/R24 29/R23 28/R22 29/R21 21/R20 19/R19 12/R18 13/R17 13/R16 13/R15 22/R14 24/R13 22/R12 20/R11 19/R10..R1、B8 171、B7 55/54/66 全 0 diff。
+- **R27 收口核**：`vec_get` 值聚合元素 4 例（Vec<W2> 忽略/使用、Vec<Wn>、`take_w2(vec_get(vv,0))`；E0507）；Format/Print 字段读取 2 例；合法保持：未移动/目标/兄弟格式读、标量 vec_get、vec_remove/pop、`Vec<&mut i64>` 重借用、`vec_push(vv,sa.w)` 源不用；保守 FP `vec_get(vv,0).inner.r.a` 读→R28+；A27 无效探针已核实。
+- **R27 clean（Lead D307）**：门/CI/回填/P35g `24efdd55`/verify `da260a35` 齐；**B9 27/40 clean**；R28 未 clean（CI linux-full 磁盘满；清盘修复 `2f97fb82` 运行中）；R29 未起；IR-83 OPEN v56；不新开/不关闭；不预判 v57。
