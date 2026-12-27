@@ -9013,3 +9013,56 @@ fn aggregate_vec_get_and_format_field_use_r27() {
     );
     rej("b9r27_format_after_arg_move_rejected", &mk("    let z: i64 = take_wn119(sa.w.inner)\n    print(\"@{sa.w.inner.r.a}\")\n    return z\n"));
 }
+
+// ---------------------------------------------------------------- B9-R28：`vec_extend` 聚合切片复制出（E0507/E0508）+ 闭包字段读取边界
+/// B9-R28（B9 第二十八轮；基线 B9-R27 `5037e4ca`；rustc 1.100.1 对照；**P35=B9 R21–R30**）：
+/// **`vec_extend` 聚合切片复制出收口 + 闭包 env 字段读取边界（IR-83 仍 OPEN，不关闭）**：
+/// - **`vec_extend` 聚合切片（E0507/E0508）**：`let mut v1: Vec<W2> = vec_new(); vec_extend(v1, &sa.arr)`
+///   旧允（FN；rustc E0507/E0508：切片元素不可按值移出；复制 `&mut` 进容器→与源切片元素别名）；
+///   R28 拒「不能按值把含 `&mut` 的聚合从切片复制进容器（`vec_extend`）…（rustc E0507/E0508）」；
+///   标量 `Vec<i64>` 的 `vec_extend(v, &[i64;2])`/字段切片保持允；`Vec<&mut i64>` 的 `vec_extend`
+///   仍由既有规则拒（`不能用 vec_extend 复制 &mut 引用元素`）。
+/// - **闭包字段读取边界（既有规则；本轮探针确认）**：闭包正常读字段（`|| -> i64 { return sa.w.inner.r.a }`）
+///   保持允；字段移出后闭包读源字段 → 拒（字段路径）；闭包先捕获后移出 → 拒（既有闭包 env 规则）。
+///   **FP 边界**：Man 闭包 env 复制**整根**聚合（既有设计）；`sa.arr[0]=sa.w` 后闭包读目标
+///   `sa.arr[0].inner.r.a`（Rust 2021 不相交捕获允）→ Man 因整根拷贝判「已移动字段」拒（保守 FP→R29+）。
+///
+/// 允（rustc 允）：标量 `vec_extend`（本地数组/字段切片）；闭包正常读字段；R7–R27 全部。
+/// 拒（rustc 拒）：`vec_extend` 聚合切片（`&sa.arr`、本地 `[W2;2]`/`[Wn;2]`）；闭包读已移动字段；
+/// 闭包先捕获后移出。
+/// 边界（→R29+）：`return t.0`/`return w`（v1 无生命周期 GAP，非本族 FN）；闭包整根 env 捕获的
+/// 部分移动后目标读取 FP；更细部分重初始化/循环内重初始化；其余未覆盖 Rvalue 变体。
+#[test]
+fn aggregate_vec_extend_slice_and_closure_r28() {
+    let rej = |name: &str, src: &str| {
+        let s = format!("{HEADER}\n{src}");
+        let (ok, err) = check(name, &s);
+        assert!(!ok, "[{name}] 应被拒绝：{err}\n{s}");
+    };
+    let acc = |name: &str, src: &str| {
+        let s = format!("{HEADER}\n{src}");
+        let (ok, err) = check(name, &s);
+        assert!(ok, "[{name}] 不应被拒绝：{err}\n{s}");
+    };
+    let st = "struct P120 {\n    a: i64,\n    b: i64\n}\nimpl P120 {\n    fn bump(&mut self, k: i64) i64 {\n        self.a += k\n        return self.a\n    }\n}\nstruct Wn120 {\n    r: &mut P120,\n    s: &mut P120\n}\nstruct W2120 {\n    inner: Wn120,\n    r: &mut P120,\n    s: &mut P120\n}\nstruct SA120 {\n    arr: [W2120; 2],\n    w: W2120\n}\nstruct SI120 {\n    a: [i64; 2]\n}\n";
+    let mk = |body: &str| {
+        format!("{st}fn main() i64 {{\n    let mut p1: P120 = P120(1i64, 2i64)\n    let mut q1: P120 = P120(3i64, 4i64)\n    let mut p2: P120 = P120(5i64, 6i64)\n    let mut q2: P120 = P120(7i64, 8i64)\n    let mut p3: P120 = P120(11i64, 12i64)\n    let mut q3: P120 = P120(13i64, 14i64)\n    let mut p4: P120 = P120(15i64, 16i64)\n    let mut q4: P120 = P120(17i64, 18i64)\n    let mut p5: P120 = P120(21i64, 22i64)\n    let mut q5: P120 = P120(23i64, 24i64)\n    let mut p6: P120 = P120(25i64, 26i64)\n    let mut q6: P120 = P120(27i64, 28i64)\n    let mut p7: P120 = P120(31i64, 32i64)\n    let mut q7: P120 = P120(33i64, 34i64)\n    let mut p8: P120 = P120(35i64, 36i64)\n    let mut q8: P120 = P120(37i64, 38i64)\n    let mut p9: P120 = P120(41i64, 42i64)\n    let mut q9: P120 = P120(43i64, 44i64)\n    let mut p10: P120 = P120(45i64, 46i64)\n    let mut q10: P120 = P120(47i64, 48i64)\n    let mut sa: SA120 = SA120([W2120(Wn120(&mut p5, &mut q5), &mut p6, &mut q6), W2120(Wn120(&mut p7, &mut q7), &mut p8, &mut q8)], W2120(Wn120(&mut p9, &mut q9), &mut p10, &mut q10))\n    let si: SI120 = SI120([1i64, 2i64])\n{body}}}\n")
+    };
+    // 允：标量 vec_extend（本地数组/字段切片）；闭包正常读字段
+    acc("b9r28_vec_extend_i64_local_allowed", &mk("    let mut v1: Vec<i64> = vec_new()\n    let a: [i64; 2] = [1i64, 2i64]\n    vec_extend(v1, &a)\n    let z: i64 = vec_get(v1, 1usize)\n    return z\n"));
+    acc("b9r28_vec_extend_i64_field_allowed", &mk("    let mut v1: Vec<i64> = vec_new()\n    vec_extend(v1, &si.a)\n    let z: i64 = vec_get(v1, 1usize)\n    return z\n"));
+    acc(
+        "b9r28_closure_read_normal_allowed",
+        &mk(
+            "    let f = || -> i64 { return sa.w.inner.r.a }\n    let z: i64 = f()\n    return z\n",
+        ),
+    );
+    acc("b9r28_vec_push_get_scalar_allowed", &mk("    let mut v1: Vec<i64> = vec_new()\n    vec_push(v1, 3i64)\n    let z: i64 = vec_get(v1, 0usize)\n    return z\n"));
+    // 拒：vec_extend 聚合切片（sa.arr/本地数组；使用/忽略）；闭包读已移动字段；闭包先捕获后移出
+    rej("b9r28_vec_extend_agg_ignored_rejected", &mk("    let mut v1: Vec<W2120> = vec_new()\n    vec_extend(v1, &sa.arr)\n    return 0i64\n"));
+    rej("b9r28_vec_extend_agg_used_rejected", &mk("    let mut v1: Vec<W2120> = vec_new()\n    vec_extend(v1, &sa.arr)\n    let z: i64 = sa.arr[0].inner.r.a\n    return z\n"));
+    rej("b9r28_vec_extend_local_w2_rejected", &mk("    let mut v1: Vec<W2120> = vec_new()\n    let a: [W2120; 1] = [W2120(Wn120(&mut p1, &mut q1), &mut p2, &mut q2)]\n    vec_extend(v1, &a)\n    return 0i64\n"));
+    rej("b9r28_vec_extend_local_wn_rejected", &mk("    let mut v1: Vec<Wn120> = vec_new()\n    let a: [Wn120; 1] = [Wn120(&mut p1, &mut q1)]\n    vec_extend(v1, &a)\n    return 0i64\n"));
+    rej("b9r28_closure_after_field_move_rejected", &mk("    sa.arr[0] = sa.w\n    let f = || -> i64 { return sa.w.inner.r.a }\n    let z: i64 = f()\n    return z\n"));
+    rej("b9r28_closure_capture_then_move_rejected", &mk("    let f = || -> i64 { return sa.w.inner.r.a }\n    sa.arr[0] = sa.w\n    let z: i64 = f()\n    return z\n"));
+}

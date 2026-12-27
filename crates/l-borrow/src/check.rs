@@ -6785,6 +6785,22 @@ fn check_aggregate_move_uses(f: &MirFn, types: &TypeTable, diags: &mut Vec<Diagn
                 // B9-R26（P35e C）：容器 API 值**元素/解引用来源**（`vec_push(vv, sa.arr[0])`、
                 // `vec_push(vv, sa.arr[0].inner)`、`vec_push(vv, *r)`）→ 拒（rustc E0508/E0507；复制 `&mut`
                 // 进容器→别名）；字段/元组来源由字段路径跟踪（移出后源再用拒；源不用允）。
+                // B9-R28：`vec_extend(v, &[T])` 对**含 `&mut` 的聚合**元素从切片按值复制进容器
+                // （`vec_extend(v1, &sa.arr)`、局部 `[W2;2]` 切片）→ 拒（rustc E0507/E0508：切片元素不可
+                // 移出；复制 `&mut` 进容器→与源切片元素别名）。标量 `Vec<i64>` 与 `Vec<&mut i64>`
+                // （既有规则拒）不受影响。
+                if let Rvalue::VecExtend { elem, .. } = value {
+                    if is_agg_val(*elem) {
+                        diags.push(
+                            Diagnostic::error(
+                                codes::BORROW_CONFLICT,
+                                f.span,
+                                "不能按值把含 `&mut` 的聚合从切片复制进容器（`vec_extend`）：会得到两个独占别名（rustc E0507/E0508）",
+                            )
+                            .with_help("改用 `vec_push` 逐个移动/重组聚合，或只借用元素；切片元素不可按值复制进容器"),
+                        );
+                    }
+                }
                 // B9-R27：`vec_get(vv, i)` 对**含 `&mut` 的聚合**元素按值取出 → 拒（rustc E0507：
                 // 不能从容器下标移出非 Copy 值；复制 `&mut` 出容器→别名）。`vec_remove`/`vec_pop`
                 // 移出元素（所有权转出）保持允许；标量 `Vec<i64>` 的 `vec_get` 保持允许。
