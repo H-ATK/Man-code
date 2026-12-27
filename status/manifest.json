@@ -113,7 +113,6 @@
     "fn_open_a43": "D344：R38 残留 FN（FnA/FnB；真实运行时别名）；R39 修复；FN-OPEN 0（待 verify）",
     "r40": {
       "commit": "51cf74d2",
-      "report": "b9-r40-p36-final-2026-12-27.md",
       "status": "B9 40/40; P36 final; clean 31/40",
       "backfill": "51cf74d2"
     }
