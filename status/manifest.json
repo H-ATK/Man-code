@@ -1,8 +1,8 @@
 {
-  "stage": "**工作中（D337；goal active/armed；B9 R1–R40；P36a=R31–R32；P36b=R33–R36；P36c=R37–R40）**；**B9 37/40（R21–R30 clean；R31 clean（D322；verify `50571964`）；R32 收口（CI 阻塞未 clean）；R33 矩阵；R34 A26；R35 A29；R36 波末门 758s PASS/CI 阻塞/FN-2 登记（不 clean）；R37 FN-2 修复（`check_closure_consumption`）；borrow 166；P36b 不 clean（CI+verify 补全）；P36c=R37–R40（R38–R39 矩阵/verify；R40 final）；最后 3 轮；CI 仍受 D321 账单阻塞）**；**IR-83 [P0] OPEN（v56：83/OPEN 8；P0 4：IR-01/02/03/83；P2 4；closed 67；P0 45/41）**；**FN=2 族 R37 全部修复（待 verify；FN-OPEN 0）**；**Gate-L NOT_PASSED；Gate-E 被 L 阻塞；Gate-S 被 E 阻塞；1.0 未完成**；**CI 仍受 D321 账单阻塞**；无发布/P0 不 waiver/L2。",
+  "stage": "**工作中（D337；goal active/armed；B9 R1–R40；P36a=R31–R32；P36b=R33–R36；P36c=R37–R40）**；**B9 37/40（R21–R30 clean；R31 clean（D322；verify `50571964`）；R32 收口（CI 阻塞未 clean）；R33 矩阵；R34 A26；R35 A29；R36 波末门 758s PASS/CI 阻塞/FN-2 登记（不 clean）；R37 收口 `1fa3347d`（FN-2 修复；`check_closure_consumption`）；borrow 166；P36b 不 clean（CI+verify 补全）；P36c=R37–R40（R38–R39 矩阵/verify；R40 final）；最后 3 轮；CI 仍受 D321 账单阻塞）**；**IR-83 [P0] OPEN（v56：83/OPEN 8；P0 4：IR-01/02/03/83；P2 4；closed 67；P0 45/41）**；**FN=2 族 R37 全部修复（待 verify；FN-OPEN 0）**；**Gate-L NOT_PASSED；Gate-E 被 L 阻塞；Gate-S 被 E 阻塞；1.0 未完成**；**CI 仍受 D321 账单阻塞**；无发布/P0 不 waiver/L2。",
   "updated_at": "2026-12-27T16:26:40+08:00",
   "tests": 1898,
-  "commit": "TBD",
+  "commit": "1fa3347d",
   "release_status": "NO_RELEASED_VERSION；Gate-L NOT_PASSED；1.0 未完成；发布仅用户决定",
   "release_policy": {
     "decision": "D121–D125",
@@ -71,7 +71,7 @@
     "status": "frozen"
   },
   "tasks": {
-    "mainline": "B9 R1–R40（P36a R31–R32；P36b R33–R36；P36c R37–R40）；R31 clean；R32–R37 收口未 clean；R36 波末门 758s PASS/CI 阻塞/FN-2；R37 FN-2 修复；P36b 不 clean；R38–R39 矩阵/verify；R40 final；CI 待用户（D321）",
+    "mainline": "B9 R1–R40（P36a R31–R32；P36b R33–R36；P36c R37–R40）；R31 clean；R32–R37 收口未 clean；R36 波末门 758s PASS/CI 阻塞/FN-2；R37 FN-2 修复 1fa3347d；P36b 不 clean；R38–R39 矩阵/verify；R40 final；CI 待用户（D321）",
     "p35_independent": "task-106 COMPLETE: P35 final e5dcab73 accepted; P36 task-110 active (R31–R40; R31 WIP)",
     "p35_verify": "task-107: verify R21–R30 10/10 complete; P36 task-111 active (R31–R40; R31 WIP)",
     "docs_task105": "completed（4338af84；R20/P34 批次；D288）",
@@ -103,7 +103,7 @@
     "rounds_committed": 37,
     "rounds_total": 40,
     "current_round": 38,
-    "state": "B9 37/40（R31 clean；R32–R37 收口未 clean；R37 FN-2 修复；P36b 不 clean；P36c=R37–R40；borrow 166；测试 1898；IR-83 OPEN）",
+    "state": "B9 37/40（R31 clean；R32–R37 收口未 clean；R37 FN-2 修复 1fa3347d；P36b 不 clean；P36c=R37–R40；borrow 166；测试 1898；IR-83 OPEN）",
     "p33": "10/10 archived",
     "p34": "10/10 closed；终稿 c2c632e2；verify R11–R20 10/10（354 checks）",
     "p35": "P35=B9 R21–R30 完成/clean 10/10（终稿 e5dcab73 验收 D317；verify 10/10）",
@@ -142,7 +142,7 @@
       "status": "P36b wave-end; NOT clean"
     },
     "r37": {
-      "commit": "TBD",
+      "commit": "1fa3347d",
       "report": "b9-r37-fn2-closure-consumption-2026-12-27.md",
       "matrix": "p36-rust-diff-matrix (103 rows)",
       "probes": "r37/",
@@ -150,7 +150,7 @@
       "status": "FN-2 fixed R37; D337 gaps rejected; FN-OPEN 0 (verify pending); R37 not clean (CI)",
       "tests": 1898,
       "borrow": 166,
-      "backfill": "TBD"
+      "backfill": "1fa3347d"
     },
     "fn2": "D332/D333 FN-2 → R37 修；N1/N2/N6/N8/N9/N12/N14/L1–L4 拒；只读/共享/单次 move 允；A40 if/else FP；FN=2 族 R37 全部修复；FN-OPEN 0"
   },
