@@ -376,7 +376,7 @@
 
 ## 7. 内建名索引（32 条：BI-01..BI-32，语义见 03 章 §5）
 
-> 计数：**32** 条（BI-01..BI-32；**新批 R10（2026-12-20）新增 BI-31 `mem_replace`、BI-32 `mem_swap`**；第 282 轮新增 BI-30 `HashMap`（**B2-R2（2026-12-20）行内 +3 函数名：`hashmap_get_or_insert`/`hashmap_shrink_to_fit`/`hashmap_try_reserve`；行数仍 32**）；第 150 轮新增 BI-22 `critical_section_enter`，第 152 轮新增 BI-23 `shared_new`/`shared_read`/`shared_write`，第 153 轮新增 BI-24 `CriticalSection` 类型名，第 157 轮新增 BI-25 `hashmap_new/insert/get/contains/remove/len/clear/with_capacity/capacity/reserve/keys/values`(30) `cap_from_mmio`/`cap_mmio_read`/`cap_mmio_write`，第 193 轮新增 BI-26 `assert`，第 203 轮新增 BI-27 `assert_eq`，第 233 轮新增 BI-28 `assert_ne`；**2026-12-22 docs-delivery 补 BI-09 的 6 个 `user_*` 函数名索引（与 03 §5 BI-09 一致；行数仍 32）**）。
+> 计数：**32** 条（BI-01..BI-32；**新批 R10（2026-12-20）新增 BI-31 `mem_replace`、BI-32 `mem_swap`**；第 282 轮新增 BI-30 `HashMap`（**B2-R2（2026-12-20）行内 +3 函数名：`hashmap_get_or_insert`/`hashmap_shrink_to_fit`/`hashmap_try_reserve`；行数仍 32**）；第 150 轮新增 BI-22 `critical_section_enter`，第 152 轮新增 BI-23 `shared_new`/`shared_read`/`shared_write`，第 153 轮新增 BI-24 `CriticalSection` 类型名，第 157 轮新增 BI-25 `hashmap_new/insert/get/contains/remove/len/clear/with_capacity/capacity/reserve/keys/values`(30) `cap_from_mmio`/`cap_mmio_read`/`cap_mmio_write`，第 193 轮新增 BI-26 `assert`，第 203 轮新增 BI-27 `assert_eq`，第 233 轮新增 BI-28 `assert_ne`；**2026-12-22 docs-delivery 补 BI-09 的 6 个 `user_*` 函数名索引（与 03 §5 BI-09 一致；行数仍 32）**；**R-11（2026-12-27；docs-delivery；Lead 批准）补 BI-30 `hashmap_entries` 到 §7 索引（03/源码已实现；GL-11c B5-R15；§7 名称 84→85；仅最小索引补全，不改语义/其他）**）。
 
 | 类别 | 名称 |
 |---|---|

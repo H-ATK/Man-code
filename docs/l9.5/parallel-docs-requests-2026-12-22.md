@@ -643,3 +643,13 @@
 ### task-105：D281 P34 收口/R20 clean/P34j/verify R20/B9-R21 WIP（2026-12-27 08:0x；WIP）
 
 - P34 收口（D281 8e0b9fb1；B9 R11–R20 10/10）：P34 终稿 c2c632e2（R11–R20 全 20 轮复核通过 + verify R11–R20 10/10；354 checks；R16–R19 3bb9b12a、R20 28b211a5；P34a–P34j 入库；R17 过宽更正保持；无新 IR/FN）；R20 clean 由 Lead 记（门 814.9s/1882；CI 52026559901 success 4/4 attempt1；回填 ee41d1e5；P34j 04cba34e（R20 复核通过；仅测试/无代码改动；17 允+2 拒；无新 FP/FN/IR）；verify R20 28b211a5（borrow 150/150；19 探针 38/38；Rust 17 允+2 E0506；回归 0 diff））；P33 10/10 + P34 10/10 收口归档；task-99/100 完成；B9 20/40；B9-R21 WIP（crates/l-borrow/src/check.rs；lock 07:57:25；不写结果）；P35=B9 R21–R30（task-106/107）；R22–R40 待；R13 clean（D261）/R15 clean（D266）保持；R11–R20 收口 11–20/40；B8 归档 29/40/P32 归档完成；task-89 独立 verify 通过/GAP-35 仍 OPEN；教程 v0.3.2/HTML 254,082/6f814e0a/归档 27/27 MATCH；v55 保持（82/OPEN 7；P0 3；P2 4；closed 67；P0 44/41）；D180 语言侧 1f793719 保留；C+4 冻结/C+5=A；不发布/P0 不 waiver/L2；不代签。
+
+## 78. D357 / task-118（B4）：R-11/BI-30 已处理 + 9 source-missing 归类 + contract 证据归档（2026-12-27；GL-07 未关闭）
+
+- **R-11（已处理；Lead D357 批准）**：`设计文档/18-附录` §7 补 BI-30 `hashmap_entries`（03/源码已实现：GL-11c B5-R15 `dfb05d06`；**names 84→85**；仅最小索引补全，不改 18 其他/语义）。
+- **BI-30（已处理；Lead D357 批准）**：`设计文档/03` §5 BI-30 行补第 5 格状态（✅ GL-11c R36 起已实现；第一刀 `HashMap<i64,i64>`；B2-R2/B5-R15 增补；R-11 仅补 18 §7 索引、不改语义）；行数仍 32。
+- **contract 复核（2026-12-27；归档）**：`contract-all -OutDir docs\l9.5 -Label gl-07-contract-all-2026-12-27` → **PASS fail=0 warn=1 info=5**；`contract-bi -OutDir docs\l9.5 -Label gl-07-bi-contract-2026-12-27` → **PASS 0 fail, 0 warn, 2 info**（改前 1 warn `hashmap_entries`/3 info → 改后 0 warn/2 info；03 32 行 names 85；18 §7 names 85；覆盖 76/85；INFO source-missing 9、source_only_functions）。
+- **9 source-missing 归类（均 planned/未实现；不写成已支持；不补 BI）**：Arc/Rc/RefCell/Cell/MaybeUninit/CStr（03 BI-11 未实现；crates 无 Man 实现/仅编译器内部 Rust 类型）；`c-str`/`c"..."`（BI-19 ⬜）；`fmt::write`（BI-18 ⬜ L8）；`log`（BI-16 未实现）。未发现“真实已实现且用户可见”的项→不新增 BI；未发现需单列内部提取缺口（`hashmap_entries` 已由 R-11 补；`source_only_functions` 为 BI 概念索引口径差）。
+- **证据归档**：`docs/l9.5/gl-07-contract-all-2026-12-27.{json,md}`、`gl-07-bi-contract-2026-12-27.{json,md}`、`gl-07-b4-r11-bi30-classification-2026-12-27.md`。
+- **B4 状态**：已交；**GL-07 未关闭**；B5 HTML 重建暂不授权；B6 关闭就绪矩阵待 B2/B3/B4 后；B3 task-119（GL-06 verify 空窗刷新）待领。
+- **不宣称**：GL-05/06/07 关闭；Gate-L 通过；1.0；clean 40/40；P36 clean；IR-83 关闭；R41+/B10 R2+ 结果；发布/P0 waiver；不代签/不预判 v57。
