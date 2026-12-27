@@ -1,6 +1,6 @@
 {
   "stage": "**B10 1/40（R1 收口：A40 族 FIXED（路径敏感闭包消费计数）；A47 仍 FP；borrow 169；测试 1901；B10 非 B9、不混入 B9 clean）**；**B9 40/40 收口；clean 31/40；R32/R36/R40 CI 重跑 4/4 绿（D354）；P36/B9 clean 待 independent/verify 复核（不预判 40/40 clean）**；**IR-83 [P0] OPEN（v56：83/OPEN 8；P0 4；P2 4；closed 67；P0 45/41）**；**Gate-L NOT_PASSED；1.0 未完成**；无发布/P0 不 waiver/L2；不预判 v57。",
-  "updated_at": "2026-12-27T17:28:34+08:00",
+  "updated_at": "2026-12-27T20:00:00+08:00",
   "tests": 1901,
   "commit": "d1ba3023",
   "release_status": "NO_RELEASED_VERSION；Gate-L NOT_PASSED；1.0 未完成；发布仅用户决定",
@@ -49,8 +49,8 @@
       "closed": 41,
       "open": 4
     },
-    "ir83": "OPEN [P0]：&mut 聚合+闭包 env 别名族；R21–R39 收口；A26/A29/A34/A35/A39/A43/A45/A46 修复；A40 族 FIXED B10-R1；FP→B10+；C23/C23b/A32 保守差异；A47 FP；不新开 IR、不关闭",
-    "note": "v56（D346）；IR-83 OPEN；B9 40/40；B10 1/40；不预判 v57"
+    "ir83": "OPEN [P0] D355: FN-OPEN 0; technical preconditions met per independent/verify; Lead holds closure until Gate-L/GAP-03 stage; must scope/caveats/P36b/B9 36/40; P0 no waiver; no v57; v56 unchanged",
+    "note": "v56（D355）：83 findings；P0 4；closed 67；P0 45/41；IR-83 OPEN；B9 clean 36/40；P36b/P36 not clean；B10 1/40；不预判 v57"
   },
   "c4": {
     "status": "frozen / DEFERRED / not acceptable / not rebuilt",
@@ -76,7 +76,11 @@
     "p36_verify": "task-111 completed; post-CI clean re-review requested: CI 4/4 confirm, P36a/b/c, P36b FN-2 timing, P36/B9 clean, IR-83 closure",
     "p36_docs": "completed/accepted: task-112 a7e08890 (3 files docs-only; R31–R40/P36 final/verify; clean 31/40/P36 not clean written; residual 0; D348)",
     "mainline_b10": "B10 R1–R40（R1 收口：A40 族 FIXED；B10 非 B9）；R2+：A47/A16-D10/A13–A18/B6/B7/B13/B14/GAP-03/Gate-L 其他关键块；CI 绿后 B9 clean 复核由 Lead/independent/verify 主导",
-    "done": "task-99/100/105/106/107/108/109/110/111/112 completed（P33–P36/docs）；repair standby/GAP-35 OPEN"
+    "done": "task-99/100/105/106/107/108/109/110/111/112 completed（P33–P36/docs）；repair standby/GAP-35 OPEN",
+    "docs_clean": "task-113: B9 clean 36/40/P36b/P36a/P36c/P36 not clean + B10 1/40 + D355; <=3 files",
+    "gate_l_independent": "task-114: Gate-L other blocks readiness/evidence matrix (GL-04/08/09/10/11/GAP) + B10-R1 review; independent only",
+    "gate_l_verify": "task-115: GL-09/GL-10/GL-11d evidence + GL-01/CI/Linux + B10 CI tracking; verify only",
+    "docs_gl050607": "task-116: GL-05/06/07 next batch after task-113; docs only"
   },
   "b7": {
     "rounds_done": 29,
@@ -93,7 +97,7 @@
     "rounds_committed": 40,
     "rounds_total": 40,
     "current_round": 40,
-    "state": "B9 40/40 收口；clean 31/40；R32–R40 CI 重跑 4/4 绿（D354）；clean 待 independent/verify 复核；P36 终稿 9b03b5a3/verify d2f5814e 验收；FN-OPEN 0；IR-83 OPEN v56",
+    "state": "B9 40/40 closed; clean 36/40; P36a clean/P36b NOT clean/P36c clean/P36 not clean (D355 independent fded4637 + verify cfebe195); CI green R32/R36/R40; IR-83 OPEN; B10 1/40 non-B9",
     "r39": {
       "commit": "da7e29f5",
       "report": "b9-r39-fna-fnb-alias-chain-2026-12-27.md",
@@ -108,7 +112,7 @@
       "status": "B9 40/40 closed; not clean (CI billing D321); P36c not clean; R40 gate 765s/1904 PASS (R39 tree); verify d2f5814e complete",
       "report": "b9-r40-p36-final-2026-12-27.md"
     },
-    "clean": "31/40 before clean review; R32/R36/R40 CI now green; P36a/b/c/P36/B9 clean pending independent/verify ruling (P36b FN-2 timing question)"
+    "clean": "36/40 (R1-R32, R37-R40); not clean 4/40 (R33-R36); P36a clean; P36b not clean; P36c clean; P36 not clean; clean 40/40 not established"
   },
   "goal": {
     "id": "goal-84f6ab9d-6827-4038-bbb1-7589d818721e",
@@ -460,7 +464,7 @@
     "rounds_committed": 1,
     "rounds_total": 40,
     "current_round": 1,
-    "state": "B10 1/40（R1 收口；A40 族 FIXED；A47 FP；borrow 169；测试 1901；非 B9）",
+    "state": "B10 1/40; R1 d1ba3023/backfill 72248415; A40 fixed; A47 FP; B10 non-B9; mainline running; CI in progress; not in B9 clean",
     "r1": {
       "commit": "d1ba3023",
       "report": "b10-r1-path-sensitive-closure-consumption-2026-12-27.md",
@@ -469,5 +473,22 @@
       "backfill": "d1ba3023"
     }
   },
-  "ci_status": "D321 账单阻塞（R32–R40 未 clean）→ D352 用户选 B 临时公开 → D353 保持 public（不转私有）；**D354：R32 52073235904 att3、R36 52080147547 att2、R40 52083678580 att2 均 4/4 success**；**clean 31/40；P36/B9 clean 待 independent/verify 复核（P36b FN-2 时机）；不预判 40/40 clean**"
+  "ci_status": "D321 账单阻塞（R32–R40 未 clean）→ D352 用户选 B 临时公开 → D353 保持 public（不转私有）；**D354：R32 52073235904 att3、R36 52080147547 att2、R40 52083678580 att2 均 4/4 success**；**clean 31/40；P36/B9 clean 待 independent/verify 复核（P36b FN-2 时机）；不预判 40/40 clean**",
+  "p36": {
+    "a": "CLEAN 2/2 (R31-R32)",
+    "b": "NOT CLEAN (R33-R36; R36 tree FN-2 OPEN; R37 fix not retroactive)",
+    "c": "CLEAN 4/4 (R37-R40)",
+    "overall": "NOT CLEAN 6/10; clean 40/40 not established",
+    "evidence": [
+      "fded4637",
+      "cfebe195"
+    ]
+  },
+  "gate_l": {
+    "status": "NOT_PASSED",
+    "next": "D355 plan docs/l9.5/gate-l-other-key-blocks-fast-order-2026-12-27.md; user C; B10 R2+ priority P0 GAP-03/07/25 + GL-04c/04d + GL-11; parallel GL-09/10/11d evidence, GL-05/06/07, GL-01/CI/Linux, COMMON-01; tasks 113-116"
+  },
+  "goal_b9": "completed rev6; B9 40/40 closed; clean 36/40; P36b/P36 not clean; evidence recorded",
+  "goal_current": "goal-32b1ccc8-ee2d-45b7-8eb7-c447461ad924 active; Gate-L other key blocks -> Gate-L acceptance; max 45",
+  "d355": "Clean ruling adopted: P36a clean, P36b not clean (R36 FN-2; R37 fix not retroactive), P36c clean, P36 not clean; B9 40/40 closed, clean 36/40; CI green; IR-83 OPEN (eligible, held to Gate-L/GAP stage); B10 1/40 non-B9; user C -> Gate-L other blocks plan + tasks 113-116; B9 goal completed, new Gate-L goal active; no release/P0 waiver/L2"
 }
