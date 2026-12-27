@@ -1,7 +1,7 @@
 {
   "stage": "**工作中（D292；goal active/armed；B9 R1–R40；Gitee 私有镜像已建）**；**B9 24/40（R1–R24 收口；R24 clean：门 871.4s/1886；CI `52039860571` success 4/4；borrow 154；P35d `7e682e8f`；verify R24 `3135f624` 58/58；R25 WIP）**；**IR-83 [P0] OPEN（v56 不变：83/OPEN 8；P0 4：IR-01/02/03/83；P2 4；closed 67；P0 45/41）——R24 clean；容器 API FN（`vec_push(vv,w2); w2` 源再用 E0382）+ 字段路径线性/复杂路径 + R21 4 FP + `return t.0`/`return w`→R25+；IR-83 保持 OPEN、不新开 IR**；**R25 WIP（不写 R25 结果）；P35=R21–R30（R21/R22/R23/R24 clean；P35e/verify R25 待）；R26–R40 待**；**Gitee 私有镜像 `CopperCoin/man-lang`（显示名 `Man语言`；SHA-1 转换；HEAD `33ee2db7`；2765 commits；快照 `7e682e8f`；仅 main；无 tag/无 Release；origin GitHub 不变；PAT 请撤销；D291）**；**P34 终稿 `c2c632e2`；verify R11–R20 10/10；docs task-105 完成/task-108**；**B8 归档 29/40**；repair 待命；C+4 冻结/C+5=A；GAP-35 OPEN；无发布/P0 不 waiver/L2；Gate-L NOT PASSED；1.0 未完成",
-  "updated_at": "2026-12-27T10:25:00+08:00",
-  "tests": 1886,
+  "updated_at": "2026-12-27T10:15:00+08:00",
+  "tests": 1887,
   "commit": "c5f02341",
   "release_status": "NO_RELEASED_VERSION（尚无任何已发布版本；当前开发主线=未来 1.0 本体；1.0 = Gate-L + 其余设计清单项（服务器线已删除 D108；其余无排除项；Xtensa Tier3 不入 must；D112 默认应用/白名单入 1.0；自研浏览器为后续新项、非既有清单排除）；1.0 是未来目标版本/内部验收名；Gate-L 未过；发布由用户决定）",
   "release_policy": {
@@ -129,7 +129,7 @@
     "p32_verify": "task-91 completed (P32 B8 R22-R29 archive; verify f1df908c; R29 verify 36/36; R30-R31 not run)",
     "p31_docs": "P31/v45 + P30/v44 + tutorial v0.3.2; docs task-87/84 WIP; wait lock window",
     "repair_portable": "task-88 completed (0a999265+58256df1); independent verify task-89 completed d89db2aa: 157/0, 25/0, 19/0, F2P 58/99, manual 5/5; GAP-35 OPEN (real zip/clean VM/editor/runtime edges unverified); docs next batch sync; no close",
-    "mainline": "B9-R24 closed (7948b14d gate 871.4s/1886 + CI 52039860571 success + backfill): IR-83 residual C (element target <- field source) + CFG path-sensitive may-moved (branch/loop/join FP fixed); R21 4 FP + return t.0/w + container APIs -> R25+; IR-83 OPEN not closed; P35=R21-R30 R21/R22/R23 clean + R24 done; P34 closed 10/10; B9 24/40; R25 next; goal active/armed",
+    "mainline": "B9-R25 self-test done (R21 4 FP fixed; container-API moves; P35d a/b/c field CFG; deref/element local reject; R21 arg-projection FP + return-ref lifetime GAP + uncovered variants -> R26+; IR-83 OPEN not closed; borrow 155; tests 1887; P35=R21-R30 R21-R24 clean + R25 done; R25 unreviewed); gate/CI pending; B9 25/40; R26 next; goal active/armed",
     "docs_r21_r24": "task-87 1c62c5d4; PAUSED D233; next batch R29 closure/verify/P32 pause note after resume; tutorial unchanged",
     "p33_independent": "task-92 completed (P33 B9 R1-R10 reviewed; P33j+final 965e2fb8); P34 task-99 pending (B9 R11-R20)",
     "p33_verify": "task-93 completed (P33 B9 R1-R10 verify; final 6a0d9dcd 10/10 PASS); P34 task-100 pending (B9 R11-R20)",
@@ -875,10 +875,10 @@
     "goal": "old goal edited to B9 objective/budget (roundsStarted 59->99) but phase paused; resume requires user"
   },
   "b9": {
-    "rounds_done": 24,
+    "rounds_done": 25,
     "rounds_total": 40,
-    "current_round": 25,
-    "state": "B9 24/40 (R24 clean: 7948b14d/backfill 425bf856; gate 871.4s/1886 PASS; CI 52039860571 success 4/4; borrow 154; P35d 7e682e8f; verify R24 3135f624 (58/58; Rust 29=11+18; C 5 + CFG 6; container API FN remains); R24 clean; IR-83 stays OPEN; R25 WIP); v56 unchanged (83/OPEN 8; P0 4: IR-01/02/03/83; P2 4; closed 67; P0 45/41); no v57",
+    "current_round": 26,
+    "state": "B9-R25 done (gate pending; IR-83 [P0] OPEN D282/D287/D289/D292 v56 83/OPEN 8; P35=B9 R21-R30 R21-R24 clean + R25 done; P34 closed 10/10; P33 archived 10/10): R21 4 FP fixed (field/tuple partial moves allowed; source reuse rejected); P35d container-API moves (vec_push/vec_set/vec_insert/hashmap_insert/get_or_insert default) tracked; P35d a/b/c field-path CFG (branch-exclusive/two-branch/field-reinit fixed); deref move + element local move rejected; R21 arg-projection FP + return-ref lifetime GAP + uncovered Rvalue variants/vec_extend -> R26+; IR-83 not closed; borrow 155; tests 1887; R25 unreviewed; B9 25/40; B8/P32 archived R22-R29",
     "started_at": "2026-12-26T21:1x+08:00",
     "r1": {
       "commit": "f2b1c0c0",
@@ -1166,6 +1166,19 @@
       "gate": "attempt1 09:44:54-09:59:29 871.4s/1886/0/6/146+QEMU 8/8; TOTAL 34/0; PASS; contract-all warn=2 (0 fail); evidence OK; orphan 0; open HEAD 7948b14d; Lead docs-only commits during gate (e09e62d7, aacb3a7c) did not touch code",
       "ci": "7948b14d run 52039860571 success (4/4; attempt1; ci only); later aacb3a7c run 52039911692 success",
       "backfill": "pending close commit"
+    },
+    "r25": {
+      "commit": "pending",
+      "kind": "R21 4 FP (field/tuple partial moves) + P35d container-API moves + P35d a/b/c field-path CFG sensitivity; IR-83 OPEN",
+      "fix": "l-borrow check.rs: R21-2 block removed; check_aggregate_move_uses: container value moves (VecPush/VecSet/VecInsert/HashMapInsert/HashMapGetOrInsert default), Deref move reject, elem source to any target, field moves as CFG may-moved-fields (join union, field/ancestor reinit clears, fixpoint)",
+      "test": "aggregate_move_field_partial_and_container_api_r25 (10 allow + 10 reject); R21 test updated (8 allow + 5 reject)",
+      "borrow": 155,
+      "tests": 1887,
+      "gate": "pending",
+      "ci": "pending",
+      "review": "not independently reviewed; P35e/verify R25 pending",
+      "ir83": "OPEN (D282/D287/D289/D292); not closed; R21 4 FP + container API + P35d a/b/c fixed; R21 arg-projection FP + return-ref lifetime GAP + uncovered variants/vec_extend -> R26+",
+      "notes": "return t.0/return w FP = functions returning ref-containing aggregates rejected by existing lifetime rule (GAP-03 boundary, not this rule); R7-R24 kept; sort_heap/real_bench pass"
     }
   },
   "goal": {

@@ -8563,9 +8563,8 @@ fn nested_sibling_probe_bank_r20() {
 /// 修（`crates/l-borrow/src/check.rs`）：新 `ty_agg_contains_mut_ref`（只沿结构/元组/数组/枚举递归，跳过
 /// Vec/Box/HashMap/闭包）；① 实参/聚合字段：投影来源且类型含 `&mut` → 拒；② 目标为具名局部的含 `&mut` 聚合
 /// ← 投影来源（字段/下标/元组）→ 拒。闭包 env/闭包值、裸局部移动链、字段到字段移动保持既有语义。
-/// 拒（rustc 拒）：`let h: Wn = sa.arr[0].inner`；`let h: W2 = sa.arr[0]`；`let h: Wn = sa.w.inner`；
-/// `let h: W2 = sa.w`；`let h = w2.inner`；`let h = a[0]`；`let h = t.0`（本地元组字段移动 Rust 允，Man 保守拒）；
-/// `take_val(sa.arr[0].inner)`（实参投影来源）。
+/// 拒（rustc 拒）：`let h: Wn = sa.arr[0].inner`；`let h: W2 = sa.arr[0]`；`let h = a[0]`；`take_val(sa.arr[0].inner)`（元素来源/实参投影来源）。
+/// **R25 更新**：`let h = sa.w.inner`、`let h: W2 = sa.w`、`let h = w2.inner`、`let h = t.0`（字段/元组部分移动，源此后不用）**改为允**（rustc 允；原 R21 4 保守 FP）；源再用由字段路径跟踪拒。本测试现 **8 允 + 5 拒**。
 /// 允（保持）：`&sa.arr[0].inner`（共享）、`&mut sa.arr[0].inner`（重借用）、`take_wn(&mut sa.arr[0].inner)`
 /// 连续两次（显式重借用）、`O(w)` 裸局部聚合移入（既有重挂）；闭包捕获/值复制保持（既有测试）。
 /// **残留 FN（→R22+，新 P0 候选边界）**：裸局部同型聚合整体复制 `let h: W2 = w2` / `O(w2)` 移动语义仍是
@@ -8588,7 +8587,7 @@ fn aggregate_mut_copy_out_of_place_rejected_r21() {
     let mk = |body: &str| {
         format!("{st}fn main() i64 {{\n    let mut p: P112 = P112(1i64, 2i64)\n    let mut q: P112 = P112(3i64, 4i64)\n    let mut p4: P112 = P112(21i64, 22i64)\n    let mut q4: P112 = P112(23i64, 24i64)\n    let mut p5: P112 = P112(31i64, 32i64)\n    let mut q5: P112 = P112(33i64, 34i64)\n    let mut p6: P112 = P112(41i64, 42i64)\n    let mut q6: P112 = P112(43i64, 44i64)\n    let mut r7: P112 = P112(51i64, 52i64)\n    let mut s7: P112 = P112(53i64, 54i64)\n    let mut p3: P112 = P112(11i64, 12i64)\n    let mut q3: P112 = P112(13i64, 14i64)\n    let mut p8: P112 = P112(61i64, 62i64)\n    let mut q8: P112 = P112(63i64, 64i64)\n    let mut p9: P112 = P112(71i64, 72i64)\n    let mut q9: P112 = P112(73i64, 74i64)\n    let mut p10: P112 = P112(81i64, 82i64)\n    let mut q10: P112 = P112(83i64, 84i64)\n    let mut p11: P112 = P112(91i64, 92i64)\n    let mut q11: P112 = P112(93i64, 94i64)\n    let mut sa: SA112 = SA112([W2112(Wn112(&mut p, &mut q), &mut r7, &mut s7), W2112(Wn112(&mut p4, &mut q4), &mut p5, &mut q5)], W2112(Wn112(&mut p6, &mut q6), &mut p3, &mut q3))\n{body}}}\n")
     };
-    // 拒：元素/字段/元组/本地数组/实参 复制含 &mut 的嵌套聚合
+    // 拒：元素来源/本地数组/实参 复制含 &mut 的嵌套聚合（字段/元组部分移动 R25 起允；见下）
     rej(
         "b9r21_copy_wn_from_elem_rejected",
         &mk("    let h: Wn112 = sa.arr[0].inner\n    let z: i64 = h.r.bump(1i64)\n    return z\n"),
@@ -8598,16 +8597,17 @@ fn aggregate_mut_copy_out_of_place_rejected_r21() {
         "b9r21_copy_w2_from_elem_rejected",
         &mk("    let h: W2112 = sa.arr[0]\n    let z: i64 = h.inner.r.bump(1i64)\n    return z\n"),
     );
-    rej(
-        "b9r21_copy_wn_from_field_rejected",
+    // R25：字段/元组部分移动（源此后不用）转允（原 R21 4 保守 FP；源再用由 `check_aggregate_move_uses` 字段路径拒）
+    acc(
+        "b9r21_copy_wn_from_field_allowed",
         &mk("    let h: Wn112 = sa.w.inner\n    let z: i64 = h.r.bump(1i64)\n    return z\n"),
     );
-    rej(
-        "b9r21_copy_w2_from_field_rejected",
+    acc(
+        "b9r21_copy_w2_from_field_allowed",
         &mk("    let h: W2112 = sa.w\n    let z: i64 = h.inner.r.bump(1i64)\n    return z\n"),
     );
-    rej("b9r21_copy_wn_tuple_field_rejected", &mk("    let t: (Wn112, i64) = (Wn112(&mut p, &mut q), 5i64)\n    let h: Wn112 = t.0\n    let z: i64 = h.r.bump(1i64)\n    return z\n"));
-    rej("b9r21_copy_wn_local_field_rejected", &mk("    let w2: W2112 = W2112(Wn112(&mut p4, &mut q4), &mut p5, &mut q5)\n    let h: Wn112 = w2.inner\n    let z: i64 = h.r.bump(1i64)\n    return z\n"));
+    acc("b9r21_copy_wn_tuple_field_allowed", &mk("    let t: (Wn112, i64) = (Wn112(&mut p, &mut q), 5i64)\n    let h: Wn112 = t.0\n    let z: i64 = h.r.bump(1i64)\n    return z\n"));
+    acc("b9r21_copy_wn_local_field_allowed", &mk("    let w2: W2112 = W2112(Wn112(&mut p4, &mut q4), &mut p5, &mut q5)\n    let h: Wn112 = w2.inner\n    let z: i64 = h.r.bump(1i64)\n    return z\n"));
     rej("b9r21_copy_wn_local_array_elem_rejected", &mk("    let a: [Wn112; 1] = [Wn112(&mut p, &mut q)]\n    let h: Wn112 = a[0]\n    let z: i64 = h.r.bump(1i64)\n    return z\n"));
     rej(
         "b9r21_call_arg_aggregate_copy_rejected",
@@ -8780,5 +8780,81 @@ fn aggregate_move_path_sensitive_and_field_source_rejected_r24() {
     rej(
         "b9r24_cross_field_source_reuse_rejected",
         &mk("    o.w = sa.w\n    let z: i64 = sa.w.inner.r.a\n    return z\n"),
+    );
+}
+
+// ---------------------------------------------------------------- B9-R25：字段/元组部分移动 FP 修复（R21 4 FP）+ 容器 API 移动（P35d）+ 解引用移出拒
+/// B9-R25（B9 第二十五轮；基线 B9-R24 `7948b14d`；rustc 1.100.1 对照；**P35=B9 R21–R30**）：
+/// **R21 4 保守 FP 修复 + P35d 容器 API FN + P35d a/b/c 字段路径 FP 收口（IR-83 仍 OPEN，不关闭）**：
+/// - **R21 4 FP（→允）**：字段/元组**部分移动**（源此后不用）——`let h: Wn = sa.w.inner`、`let h: W2 = sa.w`、
+///   `let h = w2.inner`、`let h = t.0` 旧 R21 一律拒（rustc 允）；修：移除 R21 ②「具名局部←投影来源」一律拒，
+///   改由 `check_aggregate_move_uses` 字段路径跟踪：移出后源字段再用拒（`sa.w.inner`/`sa.w`/`w2.inner`/`t.0`），
+///   目标/兄弟字段（`w2.r`、`t.1`、`sa.arr`）允；元素来源/经解引用移出/实参投影来源仍拒（E0508/E0507）。
+/// - **P35d 容器 API 移动 FN**：`vec_push(vv, w2); w2.inner.r.bump(1)`、`vec_set(vv, 0, w2); w2…` 旧允（FN；
+///   rustc E0382，元素聚合按值移入容器）；修：`VecPush`/`VecSet`/`VecInsert`/`HashMapInsert`/`HashMapGetOrInsert`
+///   默认值为裸局部值聚合（含 `&mut`）→ 记 moved；合法 `vec_push` 后不再用源 → 允；裸 `&mut` 引用入 Vec 仍由
+///   既有规则拒（`q` 源再用拒）。
+/// - **经解引用移出**：`let h: W2 = *r`（r: `&mut W2`）→ 拒（rustc E0507）；元素来源 `let h = sa.arr[0].inner`、
+///   `let h = sa.arr[0]`、`let h = a[0]` → 拒（E0508；R23 规则扩展到具名局部目标）。
+///
+/// 允（rustc 允）：`let h = sa.w.inner; h…`、`let h: W2 = sa.w; h…`、`let h = w2.inner; w2.r…`（兄弟字段）、
+/// `let h = t.0; t.1…`、`let h: Wn = w`（裸局部移动）、合法 `vec_push(vv, w2)` / `vec_set`（源不再用）；
+/// **P35d a/b/c 修复**：字段移出在分支/另一分支使用、两分支各移一次、字段重初始化后使用（CFG 路径敏感字段跟踪）。
+/// 拒（rustc 拒）：部分移动后源字段再用（`sa.w.inner`/`sa.w`/`w2.inner`/`t.0`）；`vec_push(vv,w2); w2…`、
+/// `vec_set(vv,0,w2); w2…`；`let h = *r`；元素来源局部移动。
+/// 边界（→R26+）：字段跟踪改为 CFG 路径敏感（分支/join/重初始化）；`agg_collect_place_paths` 未覆盖的 Rvalue 变体
+/// （Format/VecGet 等）保守忽略；经 `HashMapInsert` 等值聚合之外的多值容器（`vec_extend`）未跟踪；
+/// `fn f(w: W2) W2 { return w }`/`fn f(t: (W2,i64)) W2 { return t.0 }` 等**返回含引用聚合**函数由
+///「函数不能返回引用（v1 无生命周期）」拒（GAP/语言限制，非本轮 FN；GAP-03 边界）；R21 ①实参投影来源（字段/元组）仍保守拒。
+#[test]
+fn aggregate_move_field_partial_and_container_api_r25() {
+    let rej = |name: &str, src: &str| {
+        let s = format!("{HEADER}\n{src}");
+        let (ok, err) = check(name, &s);
+        assert!(!ok, "[{name}] 应被拒绝：{err}\n{s}");
+    };
+    let acc = |name: &str, src: &str| {
+        let s = format!("{HEADER}\n{src}");
+        let (ok, err) = check(name, &s);
+        assert!(ok, "[{name}] 不应被拒绝：{err}\n{s}");
+    };
+    let st = "struct P117 {\n    a: i64,\n    b: i64\n}\nimpl P117 {\n    fn bump(&mut self, k: i64) i64 {\n        self.a += k\n        return self.a\n    }\n}\nstruct Wn117 {\n    r: &mut P117,\n    s: &mut P117\n}\nstruct W2117 {\n    inner: Wn117,\n    r: &mut P117,\n    s: &mut P117\n}\nstruct SA117 {\n    arr: [W2117; 2],\n    w: W2117\n}\n";
+    let mk = |body: &str| {
+        format!("{st}fn main() i64 {{\n    let mut p1: P117 = P117(1i64, 2i64)\n    let mut q1: P117 = P117(3i64, 4i64)\n    let mut p2: P117 = P117(5i64, 6i64)\n    let mut q2: P117 = P117(7i64, 8i64)\n    let mut p3: P117 = P117(11i64, 12i64)\n    let mut q3: P117 = P117(13i64, 14i64)\n    let mut p4: P117 = P117(15i64, 16i64)\n    let mut q4: P117 = P117(17i64, 18i64)\n    let mut p5: P117 = P117(21i64, 22i64)\n    let mut q5: P117 = P117(23i64, 24i64)\n    let mut p6: P117 = P117(25i64, 26i64)\n    let mut q6: P117 = P117(27i64, 28i64)\n    let mut p7: P117 = P117(31i64, 32i64)\n    let mut q7: P117 = P117(33i64, 34i64)\n    let mut p8: P117 = P117(35i64, 36i64)\n    let mut q8: P117 = P117(37i64, 38i64)\n    let mut p9: P117 = P117(41i64, 42i64)\n    let mut q9: P117 = P117(43i64, 44i64)\n    let mut p10: P117 = P117(45i64, 46i64)\n    let mut q10: P117 = P117(47i64, 48i64)\n    let mut c: i64 = 1i64\n    let mut sa: SA117 = SA117([W2117(Wn117(&mut p5, &mut q5), &mut p6, &mut q6), W2117(Wn117(&mut p7, &mut q7), &mut p8, &mut q8)], W2117(Wn117(&mut p9, &mut q9), &mut p10, &mut q10))\n{body}}}\n")
+    };
+    // 允：字段/元组部分移动（R21 4 FP 修复）；兄弟字段/其余元组元素；裸局部移动
+    acc(
+        "b9r25_field_partial_move_allowed",
+        &mk("    let h: Wn117 = sa.w.inner\n    let z: i64 = h.r.bump(1i64)\n    return z\n"),
+    );
+    acc(
+        "b9r25_field_w2_move_allowed",
+        &mk("    let h: W2117 = sa.w\n    let z: i64 = h.inner.r.bump(1i64)\n    return z\n"),
+    );
+    acc("b9r25_local_field_partial_sibling_allowed", &mk("    let w2: W2117 = W2117(Wn117(&mut p1, &mut q1), &mut p2, &mut q2)\n    let h: Wn117 = w2.inner\n    let z: i64 = w2.r.bump(1i64)\n    let y: i64 = h.r.a\n    return z + y\n"));
+    acc("b9r25_tuple_partial_sibling_allowed", &mk("    let t: (Wn117, i64) = (Wn117(&mut p1, &mut q1), 5i64)\n    let h: Wn117 = t.0\n    let z: i64 = t.1\n    let y: i64 = h.r.a\n    return z + y\n"));
+    acc("b9r25_bare_wn_move_allowed", &mk("    let w: Wn117 = Wn117(&mut p1, &mut q1)\n    let h: Wn117 = w\n    let z: i64 = h.r.bump(1i64)\n    return z\n"));
+    acc("b9r25_vec_push_legal_allowed", &mk("    let mut vv: Vec<W2117> = vec_new()\n    let w2: W2117 = W2117(Wn117(&mut p1, &mut q1), &mut p2, &mut q2)\n    vec_push(vv, w2)\n    return 0i64\n"));
+    acc("b9r25_vec_set_legal_allowed", &mk("    let mut vv: Vec<W2117> = vec_new()\n    let w1: W2117 = W2117(Wn117(&mut p1, &mut q1), &mut p2, &mut q2)\n    vec_push(vv, w1)\n    let w2: W2117 = W2117(Wn117(&mut p3, &mut q3), &mut p4, &mut q4)\n    vec_set(vv, 0usize, w2)\n    return 0i64\n"));
+    // 允（P35d a/b/c 修复）：字段移出在分支/另一分支使用；两分支各移一次；字段重初始化后使用
+    acc("b9r25_field_branch_exclusive_allowed", &mk("    if c == 1i64 {\n        sa.arr[0] = sa.w\n    } else {\n        let z: i64 = sa.w.inner.r.bump(1i64)\n    }\n    return 0i64\n"));
+    acc("b9r25_field_both_branches_move_allowed", &mk("    if c == 1i64 {\n        sa.arr[0] = sa.w\n    } else {\n        sa.arr[0] = sa.w\n    }\n    return 0i64\n"));
+    acc("b9r25_field_reinit_then_use_allowed", &mk("    sa.arr[0] = sa.w\n    sa.w = W2117(Wn117(&mut p1, &mut q1), &mut p2, &mut q2)\n    let z: i64 = sa.w.inner.r.bump(1i64)\n    return z\n"));
+    // 拒：部分移动后源字段再用；容器 API 移动后源再用；解引用移出；元素来源局部移动；分支移出后 join 使用/写子字段
+    rej("b9r25_field_branch_move_join_use_rejected", &mk("    if c == 1i64 {\n        sa.arr[0] = sa.w\n    }\n    let z: i64 = sa.w.inner.r.bump(1i64)\n    return z\n"));
+    rej(
+        "b9r25_field_subfield_write_rejected",
+        &mk("    sa.arr[0] = sa.w\n    sa.w.inner.r.a = 9i64\n    return 0i64\n"),
+    );
+    rej("b9r25_field_partial_source_reuse_rejected", &mk("    let h: Wn117 = sa.w.inner\n    let z: i64 = h.r.a\n    let y: i64 = sa.w.inner.r.bump(1i64)\n    return z + y\n"));
+    rej("b9r25_field_w2_source_reuse_rejected", &mk("    let h: W2117 = sa.w\n    let z: i64 = h.inner.r.a\n    let y: i64 = sa.w.inner.r.bump(1i64)\n    return z + y\n"));
+    rej("b9r25_local_field_source_reuse_rejected", &mk("    let w2: W2117 = W2117(Wn117(&mut p1, &mut q1), &mut p2, &mut q2)\n    let h: Wn117 = w2.inner\n    let z: i64 = h.r.a\n    let y: i64 = w2.inner.r.bump(1i64)\n    return z + y\n"));
+    rej("b9r25_tuple_partial_source_reuse_rejected", &mk("    let t: (Wn117, i64) = (Wn117(&mut p1, &mut q1), 5i64)\n    let h: Wn117 = t.0\n    let z: i64 = t.0.r.bump(1i64)\n    let y: i64 = h.r.a\n    return z + y\n"));
+    rej("b9r25_vec_push_source_reuse_rejected", &mk("    let mut vv: Vec<W2117> = vec_new()\n    let w2: W2117 = W2117(Wn117(&mut p1, &mut q1), &mut p2, &mut q2)\n    vec_push(vv, w2)\n    let z: i64 = w2.inner.r.bump(1i64)\n    return z\n"));
+    rej("b9r25_vec_set_source_reuse_rejected", &mk("    let mut vv: Vec<W2117> = vec_new()\n    let w1: W2117 = W2117(Wn117(&mut p1, &mut q1), &mut p2, &mut q2)\n    vec_push(vv, w1)\n    let w2: W2117 = W2117(Wn117(&mut p3, &mut q3), &mut p4, &mut q4)\n    vec_set(vv, 0usize, w2)\n    let z: i64 = w2.inner.r.a\n    return z\n"));
+    rej("b9r25_deref_move_rejected", &mk("    let mut w2: W2117 = W2117(Wn117(&mut p1, &mut q1), &mut p2, &mut q2)\n    let r: &mut W2117 = &mut w2\n    let h: W2117 = *r\n    let z: i64 = h.inner.r.a\n    return z\n"));
+    rej(
+        "b9r25_elem_local_move_rejected",
+        &mk("    let h: Wn117 = sa.arr[0].inner\n    let z: i64 = h.r.a\n    return z\n"),
     );
 }

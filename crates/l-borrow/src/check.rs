@@ -6294,6 +6294,38 @@ fn check_aggregate_move_uses(f: &MirFn, types: &TypeTable, diags: &mut Vec<Diagn
                 }
                 src_roots.extend(l_mir::rvalue_used_locals(value).into_iter().map(|l| l.0));
             }
+            // B9-R25（P35d）：容器 API 按值接收元素聚合（含 `&mut`）→ 移动源：`vec_push(vv,w2)`、
+            // `vec_set(vv,i,w2)`、`vec_insert`、`hashmap_insert`、`hashmap_get_or_insert` 默认值。
+            // 只记值聚合（裸 `&mut` 引用入 Vec 已由既有规则拒）；Vec/Box 等容器本身不在此（移动语义另管）。
+            Rvalue::VecPush { value: v, .. }
+            | Rvalue::VecSet { value: v, .. }
+            | Rvalue::VecInsert { value: v, .. }
+            | Rvalue::HashMapInsert { value: v, .. } => {
+                if !tgt_env {
+                    if let Operand::Copy(p) | Operand::Move(p) = v {
+                        if p.projections.is_empty()
+                            && user_local(p.local.0)
+                            && local_ty(p.local.0).is_some_and(is_agg_val)
+                        {
+                            moved_srcs.push(p.local.0);
+                        }
+                    }
+                }
+                src_roots.extend(l_mir::rvalue_used_locals(value).into_iter().map(|l| l.0));
+            }
+            Rvalue::HashMapGetOrInsert { default, .. } => {
+                if !tgt_env {
+                    if let Operand::Copy(p) | Operand::Move(p) = default {
+                        if p.projections.is_empty()
+                            && user_local(p.local.0)
+                            && local_ty(p.local.0).is_some_and(is_agg_val)
+                        {
+                            moved_srcs.push(p.local.0);
+                        }
+                    }
+                }
+                src_roots.extend(l_mir::rvalue_used_locals(value).into_iter().map(|l| l.0));
+            }
             _ => {
                 src_roots.extend(l_mir::rvalue_used_locals(value).into_iter().map(|l| l.0));
             }
@@ -6376,7 +6408,6 @@ fn check_aggregate_move_uses(f: &MirFn, types: &TypeTable, diags: &mut Vec<Diagn
                                 && !tgt_env
                                 && user_local(src.local.0)
                                 && place_ty_of(f, src).is_some_and(is_agg_val)
-                                && !tgt_bare
                             {
                                 let src_txt = render_place(src, f);
                                 diags.push(
@@ -6388,6 +6419,29 @@ fn check_aggregate_move_uses(f: &MirFn, types: &TypeTable, diags: &mut Vec<Diagn
                                         ),
                                     )
                                     .with_help("改为显式重借用（`&mut *…`）或整体移动容器；元素不可按值移出"),
+                                );
+                            }
+                            // B9-R25：经**解引用**按值移出含 `&mut` 聚合（`let h = *r`、`o.w = *r`）→ 拒
+                            //（rustc E0507；`r: &mut W` 不可移出被引用值）；字段/元组来源与裸局部由路径/移动跟踪管。
+                            let deref_src = src
+                                .projections
+                                .iter()
+                                .any(|pr| matches!(pr, Projection::Deref { .. }));
+                            if deref_src
+                                && !tgt_env
+                                && user_local(src.local.0)
+                                && place_ty_of(f, src).is_some_and(is_agg_val)
+                            {
+                                let src_txt = render_place(src, f);
+                                diags.push(
+                                    Diagnostic::error(
+                                        codes::BORROW_CONFLICT,
+                                        f.span,
+                                        format!(
+                                            "不能经解引用按值移出含 `&mut` 的聚合（`{src_txt}`）：会得到两个独占别名（rustc E0507）"
+                                        ),
+                                    )
+                                    .with_help("改为显式重借用（`&mut *…`）或整体移动；被引用值不可移出"),
                                 );
                             }
                             if src.projections.is_empty()
@@ -6426,6 +6480,38 @@ fn check_aggregate_move_uses(f: &MirFn, types: &TypeTable, diags: &mut Vec<Diagn
                                         {
                                             moved_srcs.push(p.local.0);
                                         }
+                                    }
+                                }
+                            }
+                            src_roots
+                                .extend(l_mir::rvalue_used_locals(value).into_iter().map(|l| l.0));
+                        }
+                        // B9-R25（P35d）：容器 API 按值接收元素聚合 → 移动源。
+                        Rvalue::VecPush { value: v, .. }
+                        | Rvalue::VecSet { value: v, .. }
+                        | Rvalue::VecInsert { value: v, .. }
+                        | Rvalue::HashMapInsert { value: v, .. } => {
+                            if !tgt_env {
+                                if let Operand::Copy(p) | Operand::Move(p) = v {
+                                    if p.projections.is_empty()
+                                        && user_local(p.local.0)
+                                        && local_ty(p.local.0).is_some_and(is_agg_val)
+                                    {
+                                        moved_srcs.push(p.local.0);
+                                    }
+                                }
+                            }
+                            src_roots
+                                .extend(l_mir::rvalue_used_locals(value).into_iter().map(|l| l.0));
+                        }
+                        Rvalue::HashMapGetOrInsert { default, .. } => {
+                            if !tgt_env {
+                                if let Operand::Copy(p) | Operand::Move(p) = default {
+                                    if p.projections.is_empty()
+                                        && user_local(p.local.0)
+                                        && local_ty(p.local.0).is_some_and(is_agg_val)
+                                    {
+                                        moved_srcs.push(p.local.0);
                                     }
                                 }
                             }
@@ -6526,114 +6612,123 @@ fn check_aggregate_move_uses(f: &MirFn, types: &TypeTable, diags: &mut Vec<Diagn
             _ => {}
         }
     }
-    // B9-R24（P35c C）：**字段来源 → 投影目标（元素/字段）的移动**——`sa.arr[0] = sa.w` 后 `sa.w` 不可再用
-    // （Rust E0382）；按字段路径记录并在后续语句/终结符中按**字段路径前缀**查使用（`sa.arr[0]` 目标/兄弟字段不误拒）。
-    let mut field_moves: Vec<(u32, Vec<String>, (usize, usize))> = Vec::new();
-    for (bi, block) in f.blocks.iter().enumerate() {
-        for (si, stmt) in block.stmts.iter().enumerate() {
+    // B9-R24/R25（P35c C + P35d a/b/c）：**字段路径移动（CFG 路径敏感）**——`sa.arr[0] = sa.w`、
+    // `let h = sa.w.inner` 等字段来源移动后，源字段/整根不可再用（Rust E0382）；目标/兄弟字段不误拒；
+    // 分支互斥的字段移出/使用、两分支各移一次、字段自身重初始化后使用 → 允（P35d a/b/c 修复）。
+    // 状态为 `(root, field_path)` 的 may-moved 集合；join 取前驱并集；重初始化清除被重写字段（含其后代）。
+    let field_source = |place: &Place, value: &Rvalue| -> Option<(u32, Vec<String>)> {
+        if env_target(place) {
+            return None;
+        }
+        let Rvalue::Use(src) = value else {
+            return None;
+        };
+        if src.projections.is_empty()
+            || !src
+                .projections
+                .iter()
+                .all(|pr| matches!(pr, Projection::Field { .. }))
+            || !user_local(src.local.0)
+            || !place_ty_of(f, src).is_some_and(is_agg_val)
+        {
+            return None;
+        }
+        agg_place_key(src).filter(|(_, p)| !p.is_empty())
+    };
+    let field_clear = |state: &mut BTreeSet<(u32, Vec<String>)>, target: &(u32, Vec<String>)| {
+        let (tr, tp) = target;
+        if tp.is_empty() {
+            return;
+        }
+        state.retain(|(mr, mp)| !(mr == tr && (tp == mp || mp.starts_with(tp.as_slice()))));
+    };
+    let transfer_fields = |mut state: BTreeSet<(u32, Vec<String>)>,
+                           block: &l_mir::BasicBlock|
+     -> BTreeSet<(u32, Vec<String>)> {
+        for stmt in &block.stmts {
             if let Statement::Assign { place, value } = stmt {
-                if !place.projections.is_empty() && !env_target(place) {
-                    if let Rvalue::Use(src) = value {
-                        if !src.projections.is_empty()
-                            && src
-                                .projections
-                                .iter()
-                                .all(|pr| matches!(pr, Projection::Field { .. }))
-                            && user_local(src.local.0)
-                            && place_ty_of(f, src).is_some_and(is_agg_val)
-                        {
-                            if let Some((root, path)) = agg_place_key(src) {
-                                if !path.is_empty() {
-                                    field_moves.push((root, path, (bi, si)));
-                                }
-                            }
-                        }
-                    }
+                let target = if env_target(place) {
+                    None
+                } else {
+                    agg_place_key(place)
+                };
+                let moves = field_source(place, value);
+                if let Some(t) = &target {
+                    field_clear(&mut state, t);
+                }
+                if let Some(m) = moves {
+                    state.insert(m);
+                }
+            }
+        }
+        state
+    };
+    let mut fin: Vec<BTreeSet<(u32, Vec<String>)>> = vec![BTreeSet::new(); n];
+    let mut fout: Vec<BTreeSet<(u32, Vec<String>)>> = vec![BTreeSet::new(); n];
+    let mut fwork: VecDeque<usize> = (0..n).collect();
+    let mut fguard = 0usize;
+    while let Some(bi) = fwork.pop_front() {
+        fguard += 1;
+        if fguard > n * 64 + 512 {
+            break;
+        }
+        let out = transfer_fields(fin[bi].clone(), &f.blocks[bi]);
+        if out != fout[bi] {
+            fout[bi] = out.clone();
+            for succ in agg_block_succs(&f.blocks[bi].terminator) {
+                if succ >= n {
+                    continue;
+                }
+                let before = fin[succ].len();
+                fin[succ].extend(out.iter().cloned());
+                if fin[succ].len() != before {
+                    fwork.push_back(succ);
                 }
             }
         }
     }
-    for (mroot, mpath, mpos) in &field_moves {
-        let mname = format!(
+    let fname = |root: u32, path: &[String]| {
+        format!(
             "{}{}",
-            local_name(f, *mroot),
-            mpath.iter().map(|s| format!(".{s}")).collect::<String>()
-        );
-        let mut reported = false;
-        for (bi, block) in f.blocks.iter().enumerate() {
-            for (si, stmt) in block.stmts.iter().enumerate() {
-                if !reported && (bi, si) > *mpos {
-                    let mut paths: Vec<(u32, Vec<String>)> = Vec::new();
-                    let mut target_path: Option<(u32, Vec<String>)> = None;
-                    match stmt {
-                        Statement::Assign { place, value } => {
-                            target_path = agg_place_key(place);
-                            agg_collect_place_paths(value, &mut paths);
-                        }
-                        Statement::Drop { place } => {
-                            if let Some(k) = agg_place_key(place) {
-                                paths.push(k);
-                            }
-                        }
-                        Statement::Asm { args, outputs, .. } => {
-                            for (_, op) in args {
-                                agg_push_op(op, &mut paths);
-                            }
-                            for (_, p) in outputs {
-                                if let Some(k) = agg_place_key(p) {
-                                    paths.push(k);
-                                }
-                            }
-                        }
-                        _ => {}
-                    }
-                    // 写入已移动字段的子字段 → 使用（E0382）；写入**恰为**已移动字段本身 → 重初始化（允许）。
-                    if let Some((tr, tp)) = &target_path {
-                        if tr == mroot && !tp.is_empty() && tp.starts_with(mpath) && tp != mpath {
-                            paths.push((*tr, tp.clone()));
-                        }
-                    }
-                    let hit = paths.iter().any(|(pr, pp)| {
-                        pr == mroot && (pp.is_empty() || pp.starts_with(mpath.as_slice()))
-                    });
-                    if hit {
-                        diags.push(
-                            Diagnostic::error(
-                                codes::BORROW_CONFLICT,
-                                f.span,
-                                format!(
-                                    "不能使用已移动的字段/聚合（`{mname}`）：含 `&mut` 引用；字段移出后源字段不可再用（否则与副本形成两个独占别名）"
-                                ),
-                            )
-                            .with_help("移走后只使用新持有者（目标字段/元素）；源字段若要重新使用，先整字段重初始化"),
-                        );
-                        reported = true;
-                    }
-                }
+            local_name(f, root),
+            path.iter().map(|s| format!(".{s}")).collect::<String>()
+        )
+    };
+    // 命中已移动字段：使用路径为空（整根）或以已移动字段为前缀；目标写其**子字段**（非整字段重初始化）也算使用。
+    let field_hit = |state: &BTreeSet<(u32, Vec<String>)>,
+                     paths: &[(u32, Vec<String>)],
+                     target: Option<&(u32, Vec<String>)>|
+     -> Option<(u32, Vec<String>)> {
+        for (mr, mp) in state {
+            let use_hit = paths
+                .iter()
+                .any(|(ur, up)| ur == mr && (up.is_empty() || up.starts_with(mp.as_slice())));
+            let target_hit = target
+                .is_some_and(|(tr, tp)| tr == mr && tp.starts_with(mp.as_slice()) && tp != mp);
+            if use_hit || target_hit {
+                return Some((*mr, mp.clone()));
             }
-            if !reported {
+        }
+        None
+    };
+    let same_region = |a: &(u32, Vec<String>), b: &(u32, Vec<String>)| {
+        a.0 == b.0
+            && (a.1 == b.1 || a.1.starts_with(b.1.as_slice()) || b.1.starts_with(a.1.as_slice()))
+    };
+    for (bi, block) in f.blocks.iter().enumerate() {
+        let mut state: BTreeSet<(u32, Vec<String>)> = fin[bi].clone();
+        for stmt in &block.stmts {
+            if let Statement::Assign { place, value } = stmt {
+                let target = if env_target(place) {
+                    None
+                } else {
+                    agg_place_key(place)
+                };
+                let moves = field_source(place, value);
                 let mut paths: Vec<(u32, Vec<String>)> = Vec::new();
-                match &block.terminator {
-                    Terminator::SwitchInt {
-                        discriminant: Operand::Copy(p) | Operand::Move(p),
-                        ..
-                    } => {
-                        if let Some(k) = agg_place_key(p) {
-                            paths.push(k);
-                        }
-                    }
-                    Terminator::Return {
-                        value: Some(Operand::Copy(p) | Operand::Move(p)),
-                    } => {
-                        if let Some(k) = agg_place_key(p) {
-                            paths.push(k);
-                        }
-                    }
-                    _ => {}
-                }
-                if paths.iter().any(|(pr, pp)| {
-                    pr == mroot && (pp.is_empty() || pp.starts_with(mpath.as_slice()))
-                }) {
+                agg_collect_place_paths(value, &mut paths);
+                if let Some((mr, mp)) = field_hit(&state, &paths, target.as_ref()) {
+                    let mname = fname(mr, &mp);
                     diags.push(
                         Diagnostic::error(
                             codes::BORROW_CONFLICT,
@@ -6644,9 +6739,61 @@ fn check_aggregate_move_uses(f: &MirFn, types: &TypeTable, diags: &mut Vec<Diagn
                         )
                         .with_help("移走后只使用新持有者（目标字段/元素）；源字段若要重新使用，先整字段重初始化"),
                     );
-                    reported = true;
+                }
+                if let Some(m) = &moves {
+                    if let Some(prev) = state.iter().find(|p| same_region(p, m)).cloned() {
+                        let mname = fname(prev.0, &prev.1);
+                        diags.push(
+                            Diagnostic::error(
+                                codes::BORROW_CONFLICT,
+                                f.span,
+                                format!(
+                                    "不能再次移动已移动的字段/聚合（`{mname}`）：含 `&mut` 引用；移动后源不可再用"
+                                ),
+                            )
+                            .with_help("移走后只使用新持有者；源字段若要重新使用，先整字段重初始化"),
+                        );
+                    }
+                }
+                if let Some(t) = &target {
+                    field_clear(&mut state, t);
+                }
+                if let Some(m) = moves {
+                    state.insert(m);
                 }
             }
+        }
+        let mut paths: Vec<(u32, Vec<String>)> = Vec::new();
+        match &block.terminator {
+            Terminator::SwitchInt {
+                discriminant: Operand::Copy(p) | Operand::Move(p),
+                ..
+            } => {
+                if let Some(k) = agg_place_key(p) {
+                    paths.push(k);
+                }
+            }
+            Terminator::Return {
+                value: Some(Operand::Copy(p) | Operand::Move(p)),
+            } => {
+                if let Some(k) = agg_place_key(p) {
+                    paths.push(k);
+                }
+            }
+            _ => {}
+        }
+        if let Some((mr, mp)) = field_hit(&state, &paths, None) {
+            let mname = fname(mr, &mp);
+            diags.push(
+                Diagnostic::error(
+                    codes::BORROW_CONFLICT,
+                    f.span,
+                    format!(
+                        "不能使用已移动的字段/聚合（`{mname}`）：含 `&mut` 引用；字段移出后源字段不可再用（否则与副本形成两个独占别名）"
+                    ),
+                )
+                .with_help("移走后只使用新持有者（目标字段/元素）；源字段若要重新使用，先整字段重初始化"),
+            );
         }
     }
 }
@@ -6811,39 +6958,9 @@ fn check_mut_ref_copy_out(
         // 仅拦「**具名局部目标 ← 投影来源**」（`let h: Wn = sa.arr[0].inner`、`let h = w2.inner`、
         // `let h = t.0`、`let h = a[0]`、`let h: W2 = sa.w`）；裸局部移动链（`let b = a; c = b`）、
         // 字段到字段移动（`sa.a = sb.a`，既有重挂）与闭包值复制保持既有语义。
-        if place.projections.is_empty()
-            && f.locals
-                .get(place.local.0 as usize)
-                .map(|l| l.name.as_str())
-                .unwrap_or("")
-                != "tmp"
-            && ty_agg_contains_mut_ref(types, target_ty, 0)
-        {
-            if let Rvalue::Use(src) = value {
-                if src.projections.is_empty()
-                    || env_root(src.local.0)
-                    || is_closure_env_temp(f, types, place.local.0)
-                {
-                    return None;
-                }
-                let sty = place_ty_of(f, src)?;
-                if ty_agg_contains_mut_ref(types, sty, 0) && !is_mut_ref(sty) {
-                    let src_txt = render_place(src, f);
-                    return Some(
-                        Diagnostic::error(
-                            codes::BORROW_CONFLICT,
-                            f.span,
-                            format!(
-                                "不能按值复制含 `&mut` 的聚合（`{src_txt}`）：会得到两个独占别名"
-                            ),
-                        )
-                        .with_help(
-                            "改为只借用字段（`&mut *…`/读字段）或重组聚合（`Wn(&mut *…)`）；聚合字面量与闭包捕获保持",
-                        ),
-                    );
-                }
-            }
-        }
+        // B9-R25：原 R21 ②「具名局部目标 ← 投影来源」一律拒（含合法局部部分移动 `let h = sa.w.inner`/
+        // `sa.w`/`w2.inner`/`t.0`，R21 4 保守 FP）已移除——字段/元组来源由 `check_aggregate_move_uses`
+        // 字段路径跟踪（移出后源字段再用拒；目标/兄弟字段允）；元素来源/经解引用移出由该处拒（E0508/E0507）。
         return None;
     }
     let tl = place.local.0;
