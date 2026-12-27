@@ -1,0 +1,152 @@
+[
+  {
+    "name": "B9R28_vec_extend_agg_ignored",
+    "round": "B9R28",
+    "kind": "reject_fix",
+    "role": "vec_extend(v1,&sa.arr) ignored; R27 allow -> R28 reject (Rust E0507/E0508)"
+  },
+  {
+    "name": "B9R28_vec_extend_agg_used",
+    "round": "B9R28",
+    "kind": "reject_fix",
+    "role": "vec_extend(v1,&sa.arr) then read sa.arr; R27 allow -> R28 reject (Rust E0507/E0508)"
+  },
+  {
+    "name": "B9R28_vec_extend_local_w2",
+    "round": "B9R28",
+    "kind": "reject_fix",
+    "role": "vec_extend(v1,&a) local [W2;1]; R27 allow -> R28 reject (Rust E0507/E0508)"
+  },
+  {
+    "name": "B9R28_vec_extend_local_wn",
+    "round": "B9R28",
+    "kind": "reject_fix",
+    "role": "vec_extend(v1,&a) local [Wn;1]; R27 allow -> R28 reject (Rust E0507/E0508)"
+  },
+  {
+    "name": "B9R28_vec_extend_scalar_local",
+    "round": "B9R28",
+    "kind": "allow",
+    "role": "scalar Vec<i64> vec_extend local array; Rust allow"
+  },
+  {
+    "name": "B9R28_vec_extend_scalar_field",
+    "round": "B9R28",
+    "kind": "allow",
+    "role": "scalar Vec<i64> vec_extend &si.a; Rust allow"
+  },
+  {
+    "name": "B9R28_closure_normal_read",
+    "round": "B9R28",
+    "kind": "allow",
+    "role": "closure normal field read; Rust allow"
+  },
+  {
+    "name": "B9R28_vec_push_get_scalar",
+    "round": "B9R28",
+    "kind": "allow",
+    "role": "scalar vec_push/vec_get; Rust allow"
+  },
+  {
+    "name": "B9R28_vec_get_scalar_r27",
+    "round": "B9R28",
+    "kind": "allow",
+    "role": "R27 scalar vec_get keep; Rust allow"
+  },
+  {
+    "name": "B9R28_vec_remove_agg_ok",
+    "round": "B9R28",
+    "kind": "allow",
+    "role": "R27 vec_remove agg keep; Rust allow"
+  },
+  {
+    "name": "B9R28_C_target_use_ok",
+    "round": "B9R28",
+    "kind": "allow",
+    "role": "C target use keep; Rust allow"
+  },
+  {
+    "name": "B9R28_vec_push_field_ok",
+    "round": "B9R28",
+    "kind": "allow",
+    "role": "vec_push(vv,sa.w) source unused keep; Rust allow"
+  },
+  {
+    "name": "B9R28_sort_heap_proxy_ok",
+    "round": "B9R28",
+    "kind": "allow",
+    "role": "sort_heap proxy; Rust allow"
+  },
+  {
+    "name": "B9R28_closure_after_move_rej",
+    "round": "B9R28",
+    "kind": "reject_kept",
+    "role": "closure reads moved source field after move; R27/R28 reject; Rust E0382"
+  },
+  {
+    "name": "B9R28_closure_capture_then_move_rej",
+    "round": "B9R28",
+    "kind": "reject_kept",
+    "role": "closure capture then move; R27/R28 reject; Rust E0505"
+  },
+  {
+    "name": "B9R28_fp_closure_target_read",
+    "round": "B9R28",
+    "kind": "reject_kept",
+    "role": "FP (R29+): closure reads target field after move; R27/R28 reject; Rust allow"
+  },
+  {
+    "name": "B9R28_fp_closure_sibling_read",
+    "round": "B9R28",
+    "kind": "reject_kept",
+    "role": "FP (R29+): closure reads sibling field after move; R27/R28 reject; Rust allow"
+  },
+  {
+    "name": "B9R28_fp_vec_get_field_read",
+    "round": "B9R28",
+    "kind": "reject_kept",
+    "role": "FP (R29+): vec_get(vv,0).inner.r.a field read; R27/R28 reject; Rust allow"
+  },
+  {
+    "name": "B9R28_vec_get_bind_agg_rej",
+    "round": "B9R28",
+    "kind": "reject_kept",
+    "role": "vec_get aggregate bind; R27/R28 reject; Rust E0507"
+  },
+  {
+    "name": "B9R28_arg_field_partial_ok",
+    "round": "B9R28",
+    "kind": "allow",
+    "role": "R26 take_wn(sa.w.inner) keep; Rust allow"
+  },
+  {
+    "name": "B9R28_field_partial_ok",
+    "round": "B9R28",
+    "kind": "allow",
+    "role": "R25 let h=sa.w.inner keep; Rust allow"
+  },
+  {
+    "name": "B9R28_vec_pop_agg_ok",
+    "round": "B9R28",
+    "kind": "allow",
+    "role": "R27 vec_pop agg keep; Rust allow"
+  },
+  {
+    "name": "B9R28_vec_mut_i64_reborrow_ok",
+    "round": "B9R28",
+    "kind": "allow",
+    "role": "R27 Vec<&mut i64> reborrow keep; Rust allow"
+  },
+  {
+    "name": "B9R28_format_normal_ok",
+    "round": "B9R28",
+    "kind": "allow",
+    "role": "R27 format normal keep; Rust allow"
+  },
+  {
+    "name": "B9R28_branch_field_excl_ok",
+    "round": "B9R28",
+    "kind": "allow",
+    "role": "R25 branch field exclusive keep; Rust allow"
+  }
+]

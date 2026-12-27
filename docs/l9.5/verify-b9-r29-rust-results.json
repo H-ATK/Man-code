@@ -1,0 +1,132 @@
+{
+  "B9R29_vec_get_field_read_ok": {
+    "rc": 0,
+    "codes": [],
+    "first_error": ""
+  },
+  "B9R29_vec_get_format_read_ok": {
+    "rc": 0,
+    "codes": [],
+    "first_error": ""
+  },
+  "B9R29_vec_get_add_ok": {
+    "rc": 0,
+    "codes": [],
+    "first_error": ""
+  },
+  "B9R29_vec_get_shared_ref_ok": {
+    "rc": 0,
+    "codes": [],
+    "first_error": ""
+  },
+  "B9R29_vec_get_wn_read_ok": {
+    "rc": 0,
+    "codes": [],
+    "first_error": ""
+  },
+  "B9R29_vec_get_bind_whole_rej": {
+    "rc": 1,
+    "codes": [
+      "E0507"
+    ],
+    "first_error": "error[E0507]: cannot move out of index of `Vec<W2121<'_>>`"
+  },
+  "B9R29_vec_get_bind_wn_rej": {
+    "rc": 1,
+    "codes": [
+      "E0507"
+    ],
+    "first_error": "error[E0507]: cannot move out of index of `Vec<W2121<'_>>`"
+  },
+  "B9R29_vec_get_pass_wn_rej": {
+    "rc": 1,
+    "codes": [
+      "E0507"
+    ],
+    "first_error": "error[E0507]: cannot move out of index of `Vec<W2121<'_>>`"
+  },
+  "B9R29_vec_get_mut_bump_rej": {
+    "rc": 0,
+    "codes": [],
+    "first_error": ""
+  },
+  "B9R29_vec_get_unused_rej": {
+    "rc": 1,
+    "codes": [
+      "E0507"
+    ],
+    "first_error": "error[E0507]: cannot move out of index of `Vec<W2121<'_>>`"
+  },
+  "B9R29_fp_vec_get_index_read": {
+    "rc": 0,
+    "codes": [],
+    "first_error": ""
+  },
+  "B9R29_fp_closure_target_read": {
+    "rc": 0,
+    "codes": [],
+    "first_error": ""
+  },
+  "B9R29_fp_closure_sibling_read": {
+    "rc": 0,
+    "codes": [],
+    "first_error": ""
+  },
+  "B9R29_format_after_move_rej": {
+    "rc": 1,
+    "codes": [
+      "E0382"
+    ],
+    "first_error": "error[E0382]: borrow of moved value: `sa.w`"
+  },
+  "B9R29_format_normal_ok": {
+    "rc": 0,
+    "codes": [],
+    "first_error": ""
+  },
+  "B9R29_vec_get_scalar_ok": {
+    "rc": 0,
+    "codes": [],
+    "first_error": ""
+  },
+  "B9R29_vec_remove_agg_ok": {
+    "rc": 0,
+    "codes": [],
+    "first_error": ""
+  },
+  "B9R29_vec_mut_i64_reborrow_ok": {
+    "rc": 0,
+    "codes": [],
+    "first_error": ""
+  },
+  "B9R29_vec_push_field_ok": {
+    "rc": 0,
+    "codes": [],
+    "first_error": ""
+  },
+  "B9R29_arg_field_partial_ok": {
+    "rc": 0,
+    "codes": [],
+    "first_error": ""
+  },
+  "B9R29_C_target_use_ok": {
+    "rc": 0,
+    "codes": [],
+    "first_error": ""
+  },
+  "B9R29_sort_heap_proxy_ok": {
+    "rc": 0,
+    "codes": [],
+    "first_error": ""
+  },
+  "B9R29_vec_extend_scalar_ok": {
+    "rc": 0,
+    "codes": [],
+    "first_error": ""
+  },
+  "B9R29_closure_normal_read_ok": {
+    "rc": 0,
+    "codes": [],
+    "first_error": ""
+  }
+}

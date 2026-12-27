@@ -1,0 +1,509 @@
+{
+  "schema": "man-verify-verify-b9-r29/v1",
+  "at": "2026-12-27T13:43:45+0800",
+  "tagA": "B9R28",
+  "tagB": "B9R29",
+  "builds": {
+    "B9R28": {
+      "path": "C:\\tmp\\b9-R28-target\\debug\\lanc.exe",
+      "sha256": "e62c0641c060a7362d196b48c0b13ad1f702a84e23e8c03cb2bca236a5802753",
+      "bytes": 8706560
+    },
+    "B9R29": {
+      "path": "C:\\tmp\\b9-R29-target\\debug\\lanc.exe",
+      "sha256": "623697b2e3a40a28c03a87d768607478d2a083edef2cb9b231a0ac8140edf557",
+      "bytes": 8716800
+    }
+  },
+  "cases": [
+    {
+      "name": "B9R29_vec_get_field_read_ok",
+      "round": "B9R29",
+      "kind": "allow_fix",
+      "role": "P35g FP fixed: let z=vec_get(vv,0).inner.r.a; R28 reject -> R29 allow; Rust allow"
+    },
+    {
+      "name": "B9R29_vec_get_format_read_ok",
+      "round": "B9R29",
+      "kind": "allow_fix",
+      "role": "P35g FP fixed: print(\"@{vec_get(vv,0).inner.r.a}\"); R28 reject -> R29 allow; Rust allow"
+    },
+    {
+      "name": "B9R29_vec_get_add_ok",
+      "round": "B9R29",
+      "kind": "allow_fix",
+      "role": "P35g FP fixed: vec_get(vv,0).inner.r.a + 1; R28 reject -> R29 allow; Rust allow"
+    },
+    {
+      "name": "B9R29_vec_get_shared_ref_ok",
+      "round": "B9R29",
+      "kind": "allow_fix",
+      "role": "P35g FP fixed: &vec_get(vv,0).inner.r.a shared scalar ref; R28 reject -> R29 allow; Rust allow"
+    },
+    {
+      "name": "B9R29_vec_get_wn_read_ok",
+      "round": "B9R29",
+      "kind": "allow_fix",
+      "role": "P35g FP fixed: vec_get(vn,0).r.a (Vec<Wn>); R28 reject -> R29 allow; Rust allow"
+    },
+    {
+      "name": "B9R29_vec_get_bind_whole_rej",
+      "round": "B9R29",
+      "kind": "reject_kept",
+      "role": "bind whole let w=vec_get(vv,0); R28/R29 reject; Rust E0507"
+    },
+    {
+      "name": "B9R29_vec_get_bind_wn_rej",
+      "round": "B9R29",
+      "kind": "reject_kept",
+      "role": "bind Wn let h=vec_get(vv,0).inner; R28/R29 reject; Rust E0507"
+    },
+    {
+      "name": "B9R29_vec_get_pass_wn_rej",
+      "round": "B9R29",
+      "kind": "reject_kept",
+      "role": "pass Wn take_wn(vec_get(vv,0).inner); R28/R29 reject; Rust E0507"
+    },
+    {
+      "name": "B9R29_vec_get_mut_bump_rej",
+      "round": "B9R29",
+      "kind": "reject_kept",
+      "role": "mutable method vec_get(vv,0).inner.r.bump(1); R28/R29 reject; Rust allow (conservative FP -> R30+)"
+    },
+    {
+      "name": "B9R29_vec_get_unused_rej",
+      "round": "B9R29",
+      "kind": "reject_kept",
+      "role": "unused bind let w=vec_get(vv,0); R28/R29 reject; Rust E0507"
+    },
+    {
+      "name": "B9R29_fp_vec_get_index_read",
+      "round": "B9R29",
+      "kind": "reject_kept",
+      "role": "FP (R30+): vec_get(vw,0).arr[0].inner.r.a (field then index); R28/R29 reject; Rust allow"
+    },
+    {
+      "name": "B9R29_fp_closure_target_read",
+      "round": "B9R29",
+      "kind": "reject_kept",
+      "role": "FP (R30+): closure target field read after move; R28/R29 reject; Rust allow"
+    },
+    {
+      "name": "B9R29_fp_closure_sibling_read",
+      "round": "B9R29",
+      "kind": "reject_kept",
+      "role": "FP (R30+): closure sibling field read after move; R28/R29 reject; Rust allow"
+    },
+    {
+      "name": "B9R29_format_after_move_rej",
+      "round": "B9R29",
+      "kind": "reject_kept",
+      "role": "format memory: format reads moved field; R28/R29 reject; Rust E0382"
+    },
+    {
+      "name": "B9R29_format_normal_ok",
+      "round": "B9R29",
+      "kind": "allow",
+      "role": "format normal keep; Rust allow"
+    },
+    {
+      "name": "B9R29_vec_get_scalar_ok",
+      "round": "B9R29",
+      "kind": "allow",
+      "role": "scalar vec_get keep; Rust allow"
+    },
+    {
+      "name": "B9R29_vec_remove_agg_ok",
+      "round": "B9R29",
+      "kind": "allow",
+      "role": "vec_remove agg keep; Rust allow"
+    },
+    {
+      "name": "B9R29_vec_mut_i64_reborrow_ok",
+      "round": "B9R29",
+      "kind": "allow",
+      "role": "Vec<&mut i64> reborrow keep; Rust allow"
+    },
+    {
+      "name": "B9R29_vec_push_field_ok",
+      "round": "B9R29",
+      "kind": "allow",
+      "role": "legal vec_push(vv,sa.w) keep; Rust allow"
+    },
+    {
+      "name": "B9R29_arg_field_partial_ok",
+      "round": "B9R29",
+      "kind": "allow",
+      "role": "R26 take_wn(sa.w.inner) keep; Rust allow"
+    },
+    {
+      "name": "B9R29_C_target_use_ok",
+      "round": "B9R29",
+      "kind": "allow",
+      "role": "C target use keep; Rust allow"
+    },
+    {
+      "name": "B9R29_sort_heap_proxy_ok",
+      "round": "B9R29",
+      "kind": "allow",
+      "role": "sort_heap proxy; Rust allow"
+    },
+    {
+      "name": "B9R29_vec_extend_scalar_ok",
+      "round": "B9R29",
+      "kind": "allow",
+      "role": "R28 scalar vec_extend keep; Rust allow"
+    },
+    {
+      "name": "B9R29_closure_normal_read_ok",
+      "round": "B9R29",
+      "kind": "allow",
+      "role": "R28 closure normal read keep; Rust allow"
+    }
+  ],
+  "matrix": {
+    "B9R28": {
+      "B9R29_vec_get_field_read_ok": {
+        "rc": 1,
+        "actual": "reject",
+        "eb": true,
+        "first": "error[E-BORROW-CONFLICT]: 不能按值从容器元素取出含 `&mut` 的聚合（`tmp` = `vec_get`）：会得到两个独占别名（rustc E0507）"
+      },
+      "B9R29_vec_get_format_read_ok": {
+        "rc": 1,
+        "actual": "reject",
+        "eb": true,
+        "first": "error[E-BORROW-CONFLICT]: 不能按值从容器元素取出含 `&mut` 的聚合（`tmp` = `vec_get`）：会得到两个独占别名（rustc E0507）"
+      },
+      "B9R29_vec_get_add_ok": {
+        "rc": 1,
+        "actual": "reject",
+        "eb": true,
+        "first": "error[E-BORROW-CONFLICT]: 不能按值从容器元素取出含 `&mut` 的聚合（`tmp` = `vec_get`）：会得到两个独占别名（rustc E0507）"
+      },
+      "B9R29_vec_get_shared_ref_ok": {
+        "rc": 1,
+        "actual": "reject",
+        "eb": true,
+        "first": "error[E-BORROW-CONFLICT]: 不能按值从容器元素取出含 `&mut` 的聚合（`tmp` = `vec_get`）：会得到两个独占别名（rustc E0507）"
+      },
+      "B9R29_vec_get_wn_read_ok": {
+        "rc": 1,
+        "actual": "reject",
+        "eb": true,
+        "first": "error[E-BORROW-CONFLICT]: 不能按值从容器元素取出含 `&mut` 的聚合（`tmp` = `vec_get`）：会得到两个独占别名（rustc E0507）"
+      },
+      "B9R29_vec_get_bind_whole_rej": {
+        "rc": 1,
+        "actual": "reject",
+        "eb": true,
+        "first": "error[E-BORROW-CONFLICT]: 不能按值从容器元素取出含 `&mut` 的聚合（`w` = `vec_get`）：会得到两个独占别名（rustc E0507）"
+      },
+      "B9R29_vec_get_bind_wn_rej": {
+        "rc": 1,
+        "actual": "reject",
+        "eb": true,
+        "first": "error[E-BORROW-CONFLICT]: 不能按值从容器元素取出含 `&mut` 的聚合（`tmp` = `vec_get`）：会得到两个独占别名（rustc E0507）"
+      },
+      "B9R29_vec_get_pass_wn_rej": {
+        "rc": 1,
+        "actual": "reject",
+        "eb": true,
+        "first": "error[E-BORROW-CONFLICT]: 不能按值从容器元素取出含 `&mut` 的聚合（`tmp` = `vec_get`）：会得到两个独占别名（rustc E0507）"
+      },
+      "B9R29_vec_get_mut_bump_rej": {
+        "rc": 1,
+        "actual": "reject",
+        "eb": true,
+        "first": "error[E-BORROW-CONFLICT]: 不能按值从容器元素取出含 `&mut` 的聚合（`tmp` = `vec_get`）：会得到两个独占别名（rustc E0507）"
+      },
+      "B9R29_vec_get_unused_rej": {
+        "rc": 1,
+        "actual": "reject",
+        "eb": true,
+        "first": "error[E-BORROW-CONFLICT]: 不能按值从容器元素取出含 `&mut` 的聚合（`w` = `vec_get`）：会得到两个独占别名（rustc E0507）"
+      },
+      "B9R29_fp_vec_get_index_read": {
+        "rc": 1,
+        "actual": "reject",
+        "eb": true,
+        "first": "error[E-BORROW-CONFLICT]: 不能按值从容器元素取出含 `&mut` 的聚合（`tmp` = `vec_get`）：会得到两个独占别名（rustc E0507）"
+      },
+      "B9R29_fp_closure_target_read": {
+        "rc": 1,
+        "actual": "reject",
+        "eb": true,
+        "first": "error[E-BORROW-CONFLICT]: 不能使用已移动的字段/聚合（`sa.w`）：含 `&mut` 引用；字段移出后源字段不可再用（否则与副本形成两个独占别名）"
+      },
+      "B9R29_fp_closure_sibling_read": {
+        "rc": 1,
+        "actual": "reject",
+        "eb": true,
+        "first": "error[E-BORROW-CONFLICT]: 不能使用已移动的字段/聚合（`sa.w`）：含 `&mut` 引用；字段移出后源字段不可再用（否则与副本形成两个独占别名）"
+      },
+      "B9R29_format_after_move_rej": {
+        "rc": 1,
+        "actual": "reject",
+        "eb": true,
+        "first": "error[E-BORROW-CONFLICT]: 不能使用已移动的字段/聚合（`sa.w`）：含 `&mut` 引用；字段移出后源字段不可再用（否则与副本形成两个独占别名）"
+      },
+      "B9R29_format_normal_ok": {
+        "rc": 0,
+        "actual": "allow",
+        "eb": false,
+        "first": ""
+      },
+      "B9R29_vec_get_scalar_ok": {
+        "rc": 0,
+        "actual": "allow",
+        "eb": false,
+        "first": ""
+      },
+      "B9R29_vec_remove_agg_ok": {
+        "rc": 0,
+        "actual": "allow",
+        "eb": false,
+        "first": ""
+      },
+      "B9R29_vec_mut_i64_reborrow_ok": {
+        "rc": 0,
+        "actual": "allow",
+        "eb": false,
+        "first": ""
+      },
+      "B9R29_vec_push_field_ok": {
+        "rc": 0,
+        "actual": "allow",
+        "eb": false,
+        "first": ""
+      },
+      "B9R29_arg_field_partial_ok": {
+        "rc": 0,
+        "actual": "allow",
+        "eb": false,
+        "first": ""
+      },
+      "B9R29_C_target_use_ok": {
+        "rc": 0,
+        "actual": "allow",
+        "eb": false,
+        "first": ""
+      },
+      "B9R29_sort_heap_proxy_ok": {
+        "rc": 0,
+        "actual": "allow",
+        "eb": false,
+        "first": ""
+      },
+      "B9R29_vec_extend_scalar_ok": {
+        "rc": 0,
+        "actual": "allow",
+        "eb": false,
+        "first": ""
+      },
+      "B9R29_closure_normal_read_ok": {
+        "rc": 0,
+        "actual": "allow",
+        "eb": false,
+        "first": ""
+      }
+    },
+    "B9R29": {
+      "B9R29_vec_get_field_read_ok": {
+        "rc": 0,
+        "actual": "allow",
+        "eb": false,
+        "first": ""
+      },
+      "B9R29_vec_get_format_read_ok": {
+        "rc": 0,
+        "actual": "allow",
+        "eb": false,
+        "first": ""
+      },
+      "B9R29_vec_get_add_ok": {
+        "rc": 0,
+        "actual": "allow",
+        "eb": false,
+        "first": ""
+      },
+      "B9R29_vec_get_shared_ref_ok": {
+        "rc": 0,
+        "actual": "allow",
+        "eb": false,
+        "first": ""
+      },
+      "B9R29_vec_get_wn_read_ok": {
+        "rc": 0,
+        "actual": "allow",
+        "eb": false,
+        "first": ""
+      },
+      "B9R29_vec_get_bind_whole_rej": {
+        "rc": 1,
+        "actual": "reject",
+        "eb": true,
+        "first": "error[E-BORROW-CONFLICT]: 不能按值从容器元素取出含 `&mut` 的聚合（`w` = `vec_get`）：会得到两个独占别名（rustc E0507）"
+      },
+      "B9R29_vec_get_bind_wn_rej": {
+        "rc": 1,
+        "actual": "reject",
+        "eb": true,
+        "first": "error[E-BORROW-CONFLICT]: 不能按值从容器元素取出含 `&mut` 的聚合（`tmp` = `vec_get`）：会得到两个独占别名（rustc E0507）"
+      },
+      "B9R29_vec_get_pass_wn_rej": {
+        "rc": 1,
+        "actual": "reject",
+        "eb": true,
+        "first": "error[E-BORROW-CONFLICT]: 不能按值从容器元素取出含 `&mut` 的聚合（`tmp` = `vec_get`）：会得到两个独占别名（rustc E0507）"
+      },
+      "B9R29_vec_get_mut_bump_rej": {
+        "rc": 1,
+        "actual": "reject",
+        "eb": true,
+        "first": "error[E-BORROW-CONFLICT]: 不能按值从容器元素取出含 `&mut` 的聚合（`tmp` = `vec_get`）：会得到两个独占别名（rustc E0507）"
+      },
+      "B9R29_vec_get_unused_rej": {
+        "rc": 1,
+        "actual": "reject",
+        "eb": true,
+        "first": "error[E-BORROW-CONFLICT]: 不能按值从容器元素取出含 `&mut` 的聚合（`w` = `vec_get`）：会得到两个独占别名（rustc E0507）"
+      },
+      "B9R29_fp_vec_get_index_read": {
+        "rc": 1,
+        "actual": "reject",
+        "eb": true,
+        "first": "error[E-BORROW-CONFLICT]: 不能按值从容器元素取出含 `&mut` 的聚合（`tmp` = `vec_get`）：会得到两个独占别名（rustc E0507）"
+      },
+      "B9R29_fp_closure_target_read": {
+        "rc": 1,
+        "actual": "reject",
+        "eb": true,
+        "first": "error[E-BORROW-CONFLICT]: 不能使用已移动的字段/聚合（`sa.w`）：含 `&mut` 引用；字段移出后源字段不可再用（否则与副本形成两个独占别名）"
+      },
+      "B9R29_fp_closure_sibling_read": {
+        "rc": 1,
+        "actual": "reject",
+        "eb": true,
+        "first": "error[E-BORROW-CONFLICT]: 不能使用已移动的字段/聚合（`sa.w`）：含 `&mut` 引用；字段移出后源字段不可再用（否则与副本形成两个独占别名）"
+      },
+      "B9R29_format_after_move_rej": {
+        "rc": 1,
+        "actual": "reject",
+        "eb": true,
+        "first": "error[E-BORROW-CONFLICT]: 不能使用已移动的字段/聚合（`sa.w`）：含 `&mut` 引用；字段移出后源字段不可再用（否则与副本形成两个独占别名）"
+      },
+      "B9R29_format_normal_ok": {
+        "rc": 0,
+        "actual": "allow",
+        "eb": false,
+        "first": ""
+      },
+      "B9R29_vec_get_scalar_ok": {
+        "rc": 0,
+        "actual": "allow",
+        "eb": false,
+        "first": ""
+      },
+      "B9R29_vec_remove_agg_ok": {
+        "rc": 0,
+        "actual": "allow",
+        "eb": false,
+        "first": ""
+      },
+      "B9R29_vec_mut_i64_reborrow_ok": {
+        "rc": 0,
+        "actual": "allow",
+        "eb": false,
+        "first": ""
+      },
+      "B9R29_vec_push_field_ok": {
+        "rc": 0,
+        "actual": "allow",
+        "eb": false,
+        "first": ""
+      },
+      "B9R29_arg_field_partial_ok": {
+        "rc": 0,
+        "actual": "allow",
+        "eb": false,
+        "first": ""
+      },
+      "B9R29_C_target_use_ok": {
+        "rc": 0,
+        "actual": "allow",
+        "eb": false,
+        "first": ""
+      },
+      "B9R29_sort_heap_proxy_ok": {
+        "rc": 0,
+        "actual": "allow",
+        "eb": false,
+        "first": ""
+      },
+      "B9R29_vec_extend_scalar_ok": {
+        "rc": 0,
+        "actual": "allow",
+        "eb": false,
+        "first": ""
+      },
+      "B9R29_closure_normal_read_ok": {
+        "rc": 0,
+        "actual": "allow",
+        "eb": false,
+        "first": ""
+      }
+    }
+  },
+  "diffs": {
+    "r28_25": [
+      {
+        "case": "B9R28_fp_vec_get_field_read",
+        "from": "reject",
+        "to": "allow",
+        "first": ""
+      }
+    ],
+    "r27_28": [
+      {
+        "case": "B9R27_fp_vec_get_field_read",
+        "from": "reject",
+        "to": "allow",
+        "first": ""
+      }
+    ],
+    "r26_30": [],
+    "r25_30": [],
+    "r24_29": [],
+    "r23_28": [],
+    "r22_29": [],
+    "r21_21": [],
+    "r20_19": [],
+    "r19_12": [],
+    "r18_13": [],
+    "r17_13": [],
+    "r16_13": [],
+    "r15_22": [],
+    "r14_24": [],
+    "r13_22": [],
+    "r12_20": [],
+    "r11_19": [],
+    "r10_22": [],
+    "r9_22": [],
+    "r8_19": [],
+    "r7_20": [],
+    "r6_24": [],
+    "r5_23": [],
+    "r4_19": [],
+    "r3_19": [],
+    "r2_16": [],
+    "r1_22": [],
+    "b8_171": [],
+    "b7_old55": [],
+    "b7_54": [],
+    "b7_66": []
+  },
+  "checks_passed": 48,
+  "checks_total": 48,
+  "violations": []
+}

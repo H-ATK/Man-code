@@ -1,0 +1,159 @@
+{
+  "schema": "man-verify-b9-r28-r29-batch/v1",
+  "at": "2026-12-27T13:47:42+0800",
+  "task": "task-107 (verify-release; P35 B9 R21-R30; batch R28-R29 per D293/D312; P35h/P35i pending; R30 not started)",
+  "status": "B9-R28 and B9-R29 independently verified as batch: R28 f0c8a803/backfill 5ffd80d2 (gate 929.2s/1890 PASS; CI success run 52055687562 at head 41b8d0ff 4/4 after CI cleanup fix 2f97fb82; earlier linux-full failures preserved: 52051057658 failure att3, 52053463883 failure; borrow 158/158; R-12 11/11; real_bench 17.13s); R29 9f29ef6b/backfill 7cad988a (gate 928.6s/1891 PASS; CI attempt2 52059086531 4/4 + f1c06c70 run 52060732333 4/4; attempt1 windows flake; borrow 159/159; R-12 11/11; real_bench 33.85s); R28 probes 50/50 (Rust 25=7 reject+18 allow; R27..R1/B8/B7 all 0 diff); R29 probes 48/48 (Rust 24=5 reject+19 allow; diff R28 1, R27 1 [vec_get field-read FP fixed], older 0); R28 closes vec_extend aggregate slices (E0507/E0508) + closure field-read boundaries; R29 closes vec_get shared scalar read chain (P35g FP) while bind/whole/pass/mut/reuse/index stay reject; IR-83 [P0] OPEN; residual ack: closure whole-root env FP, vec_get field-then-index read FP, vec_get mut bump, vec_extend(v1,v2), return-ref GAP, nested Vec/HashMapGet -> R30+; R28/R29 not clean; R30 not started; no v57; no signoff/close",
+  "rounds": {
+    "B9_R28": {
+      "fix": "f0c8a803",
+      "backfill": "5ffd80d2",
+      "gate": "attempt1 PASS 11:31:44-11:47:17 (929.2s; 1890 passed/0 failed/6 ignored/146 lines; QEMU 8/8; QUALITY GATE PASSED; evidence OK)",
+      "ci": {
+        "success_run": 52055687562,
+        "success_head": "41b8d0ff",
+        "status": "completed/success",
+        "attempt": 1,
+        "jobs": "4/4",
+        "releases": 0,
+        "earlier_failures": [
+          "f0c8a803 run 52051057658 failure att=3 (linux-full failure; other 3 green)",
+          "39c9800f run 52053463883 failure (linux-full + windows-latest failure)",
+          "5ffd80d2 run 52057533096 failure; 5a5e08cf run 52057556564 failure (docs commit runs during linux-full disk-full)"
+        ],
+        "ci_fix": "2f97fb82 (linux-full cleanup) then 41b8d0ff success; D306/D308"
+      },
+      "scope": {
+        "crates": "l-borrow/check.rs +16/-0; borrow_soundness.rs +53/-0",
+        "fix_files": 11,
+        "backfill_files": 9,
+        "backfill_docs_only": true
+      },
+      "tests": 1890,
+      "borrow": "158/158 (69.13s)",
+      "r12": "11/11",
+      "real_bench": "1 passed/0 failed (17.13s)",
+      "probes": {
+        "count": 25,
+        "checks": "50/50 (B9R27/B9R28)",
+        "rust": "25=7 reject+18 allow",
+        "reject_fix_4": "vec_extend aggregate slice (R27 allow -> R28 reject; Rust E0507 analog): vec_extend(v1,&sa.arr) ignored/used; local [W2;1]; local [Wn;1]",
+        "allow_9": "scalar vec_extend local array; scalar vec_extend &si.a; closure normal read; scalar push/get; scalar vec_get; vec_remove agg; C target; vec_push(vv,sa.w); sort_heap proxy",
+        "reject_kept_6": "closure reads moved source field after move (Rust E0382); closure capture then move (Rust E0505); FP: closure target read after move (Rust allow); FP: closure sibling read after move (Rust allow); FP: vec_get(vv,0).inner.r.a field read (Rust allow); vec_get agg bind (Rust E0507)",
+        "allow_keeps_6": "take_wn(sa.w.inner); let h=sa.w.inner; vec_pop agg; Vec<&mut i64> reborrow; format normal; branch field exclusive"
+      },
+      "diffs": "R27 28: 0; R26 30: 0; R25 30: 0; R24 29: 0; R23 28: 0; R22 29: 0; R21 21: 0; R20 19..R1: 0; B8 171: 0; B7 old55/54/66: 0"
+    },
+    "B9_R29": {
+      "fix": "9f29ef6b",
+      "backfill": "7cad988a",
+      "gate": "attempt1 PASS 12:50:53-13:06:25 (928.6s; 1891 passed/0 failed/6 ignored/146 lines; QEMU 8/8; QUALITY GATE PASSED; evidence OK)",
+      "ci": {
+        "attempt2_run": 52059086531,
+        "attempt2_head": "9f29ef6b",
+        "attempt2_status": "completed/success att=2; 4/4",
+        "f1c06c70_run": 52060732333,
+        "f1c06c70_head": "f1c06c70",
+        "f1c06c70_status": "completed/success att=1; 4/4",
+        "attempt1": "windows-latest DAP flake (D311; per Lead/D312); attempt2 green",
+        "notes": "1a26b2d8 run 52060903034 failure (windows boot.rs:272 QEMU flake; non-code per D311 note); later docs runs in_progress; releases=0",
+        "access": "private repo; queried via local stored git credential; token not printed/persisted"
+      },
+      "scope": {
+        "crates": "l-borrow/check.rs +270/-3; borrow_soundness.rs +76/-0",
+        "fix_files": 12,
+        "backfill_files": 9,
+        "backfill_docs_only": true
+      },
+      "tests": 1891,
+      "borrow": "159/159 (59.59s)",
+      "r12": "11/11",
+      "real_bench": "1 passed/0 failed (33.85s)",
+      "probes": {
+        "count": 24,
+        "checks": "48/48 (B9R28/B9R29)",
+        "rust": "24=5 reject+19 allow",
+        "allow_fix_5": "vec_get shared scalar read chain (P35g FP; R28 reject -> R29 allow; Rust allow): let z=vec_get(vv,0).inner.r.a; print(\"@{vec_get(vv,0).inner.r.a}\"); +1; &... shared scalar ref; Vec<Wn> vec_get(vn,0).r.a",
+        "reject_kept_9": "bind whole let w=vec_get(vv,0) E0507; bind Wn let h=vec_get(vv,0).inner E0507; pass Wn take_wn(vec_get(vv,0).inner) E0507; mut bump vec_get(vv,0).inner.r.bump(1) (Man reject; Rust allow; conservative FP); unused bind E0507; FP: field-then-index read vec_get(vw,0).arr[0].inner.r.a (Rust allow); FP: closure target read after move (Rust allow); FP: closure sibling read after move (Rust allow); format read moved field E0382",
+        "allow_10": "format normal; scalar vec_get; vec_remove agg; Vec<&mut i64> reborrow; vec_push field; take_wn(sa.w.inner); C target; sort_heap proxy; scalar vec_extend; closure normal read"
+      },
+      "diffs": "R28 25: 1 (B9R28_fp_vec_get_field_read reject->allow; vec_get field-read FP fixed); R27 28: 1 (same); R26 30: 0; R25 30: 0; R24 29: 0; R23 28: 0; R22 29: 0; R21 21: 0; R20 19..R1: 0; B8 171: 0; B7 old55/54/66: 0"
+    }
+  },
+  "ir83": {
+    "status": "OPEN [P0]",
+    "v56": {
+      "findings": 83,
+      "open": 8,
+      "open_p0": [
+        "IR-01",
+        "IR-02",
+        "IR-03",
+        "IR-83"
+      ],
+      "open_p2": [
+        "IR-28",
+        "IR-29",
+        "IR-35",
+        "IR-38"
+      ],
+      "closed": 67,
+      "p0_closed": "45/41"
+    },
+    "r28_closed": "vec_extend aggregate slice (E0507/E0508); closure field-read boundaries preserved",
+    "r29_closed": "vec_get value-aggregate shared scalar read chain (P35g FP) while bind/whole/pass/mut/unused/index remain reject",
+    "residual_ack": "closure whole-root env FP (target/sibling after field move); vec_get field-then-index read FP; vec_get mut bump conservative; vec_extend(v1,v2) by-value conservative; return-ref GAP (return t.0/return w); nested Vec<Vec<W2>>/HashMapGet; complex reinit; uncovered Rvalue variants -> R30+",
+    "fp_verified": "closure target/sibling read after move (R27/R28/R29 reject; Rust allow); vec_get field-then-index read (R28/R29 reject; Rust allow); vec_get bump (R29 reject; Rust allow); vec_get field read fixed in R29"
+  },
+  "notes": [
+    "R28: vec_extend aggregate slice rejects (ignored/used; sa.arr & local [W2]/[Wn]); Rust analog v1.push(sa.arr[0]) E0507; scalar vec_extend local &si.a allow; closure normal allow; closure after field move E0382; capture-then-move E0505; closure target/sibling read FP kept (R29+); all regressions 0 diff",
+    "R29: vec_get read-through allows scalar field read/format/+1/shared scalar ref/Vec<Wn> read; bind whole/bind Wn/pass Wn/unused E0507 kept; mut bump/field-then-index/closure target+sibling remain conservative rejects (Rust allow) -> R30+; regression diffs exactly the two vec_get field-read FP probes",
+    "R28 CI: disk-full failures before cleanup preserved; success at head 41b8d0ff (code f0c8a803) run 52055687562 4/4 after 2f97fb82; R29 CI: attempt1 windows flake -> attempt2 52059086531 4/4; f1c06c70 52060732333 4/4; 1a26b2d8 windows boot.rs QEMU flake (non-code)",
+    "R30 not started; R28/R29 not clean; P35h/P35i pending; batch per D293; private CI via stored credential (token not printed/persisted)",
+    "no v57; IR-83 not closed; no signoff/close"
+  ],
+  "v56": {
+    "findings": 83,
+    "open": 8,
+    "open_p0": [
+      "IR-01",
+      "IR-02",
+      "IR-03",
+      "IR-83"
+    ],
+    "open_p2": [
+      "IR-28",
+      "IR-29",
+      "IR-35",
+      "IR-38"
+    ],
+    "closed": 67,
+    "p0_closed": "45/41",
+    "b9": "29/40",
+    "b8_archived": "29/40",
+    "v57": "not predicted"
+  },
+  "verdict": {
+    "b9_r28": "PASS (vec_extend aggregate slices + closure boundaries verified; closure whole-root env FP noted -> R29+; all regressions 0 diff; CI success after disk cleanup verified)",
+    "b9_r29": "PASS (vec_get shared scalar read chain verified; bind/whole/pass/mut/index rejects kept; conservative FP noted -> R30+; regressions expected only)",
+    "batch": "R28-R29 verified (P35 9/10 rounds R21-R29); R30 pending; P35h/P35i pending; R28/R29 not clean; no v57; no signoff/close",
+    "signoff": false
+  },
+  "evidence": {
+    "docs": [
+      "docs/l9.5/verify-b9-r28-r29-2026-12-27.{md,json}",
+      "verify-b9-r28-{matrix-raw,rust-results,r12}.json",
+      "verify-b9-r29-{matrix-raw,rust-results,r12}.json"
+    ],
+    "scripts": [
+      "scripts/verify-b9-r28-*",
+      "scripts/verify-b9-r29-*"
+    ],
+    "archive": "Man大文件/b9-r28-r29-verify-2026-12-27/"
+  },
+  "limits": [
+    "B9-R28/R29 only; IR-83 OPEN; closure whole-root env FP/vec_get index read/vec_get mut bump/vec_extend(v1,v2)/return-ref GAP/nested Vec/HashMapGet -> R30+; R28/R29 not clean; R30 not started; P35h/P35i/P35 final pending; no gate rerun (reused gate/CI records + independent real_bench/R-12/borrow); no signoff/close; no v57"
+  ],
+  "pending": [
+    "P35h/P35i + verify R28-R29 -> R28/R29 clean; R30; P35 final; IR-83 OPEN (closure env, vec_get index/mut, return-ref GAP, nested Vec/HashMapGet -> R30+); v56 unchanged; C+4 frozen/C+5=A; GAP-35 OPEN; no release/P0 no waiver/L2"
+  ]
+}
