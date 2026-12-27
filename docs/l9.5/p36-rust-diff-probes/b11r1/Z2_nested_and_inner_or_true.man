@@ -1,0 +1,13 @@
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+fn diverge() ! {
+    loop { }
+}
+fn main() i64 {
+    let a: bool = true
+    let x: bool = a && (true || diverge())
+    if x { return 1i64 }
+    return 2i64
+}

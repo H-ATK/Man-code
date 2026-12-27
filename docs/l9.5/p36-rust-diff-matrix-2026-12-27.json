@@ -32,7 +32,7 @@
       "E5/E6 返回含引用聚合/引用（GAP-03；v1 无生命周期；非 FN）"
     ],
     "ir83": "OPEN（不关闭；不新开）",
-    "note": "v56（D346）；B10-R28 A61 Never 逻辑运算 FIXED（R68；FP 收窄；矩阵 122 行；FIXED 20；miscompile 21/21；总测试 1925）；CI R22–R27 4/4；IR-83 OPEN；B9 clean 36/40；用户 21:0x 暂停令：R28 后暂停；不预判 v57",
+    "note": "v56（D346）；**B11 新批 R1**（用户“重开40轮”；B10 停在 28/40 保留）；B11-R1 GAP-25 批 11（Never 控制流 6 形状×4 O 级；miscompile 22/22；总测试 1926；矩阵 122 行）；CI R28 in_progress；IR-83 OPEN；B9 clean 36/40；不预判 v57",
     "fn_diff": [
       "C23 循环内字段重借用（Man allow / rustc E0499；rustc-conservative；运行时安全；待 Lead 决定）"
     ],
@@ -256,6 +256,12 @@
       "验证：X1 `c=true; c||diverge()`→**1**；X2 `c=false; c&&diverge()`→**2**（4 O 级；短路保留）；X3/X4（会发散）4 O 级 emit-ir 成功、无 `load void`/`store void`、含 `unreachable`；`miscompile_probes` 20→**21/21**；borrow 179/0；l-mir/l-hir/l-codegen-llvm、closure/drop/field/init/real_bench/enum_drop/checks 无失败；R-12 11/11（sha `88C170AAB2199DFB`）；示例 19 正确；clippy 0；总测试 1924→1925；evidence OK（129/1929/6/1923/1925）",
       "矩阵 **122 行**：A61=FIXED B10-R28；FIXED 19→20；CLOSED 91；FP 2；GAP-03 2；FN-DIFF 3",
       "CI：R1–R19、R21 4/4；R22–R27 全部 4/4 success；R28 待；**B10 28/40；非 B9；B9 clean 36/40；IR-83 OPEN；用户暂停令：R28 后暂停，不开始 R29+**"
+    ],
+    "r69": [
+      "**B11-R1（R69；B11 新批第一轮；GAP-25/GL-11j 批 11：Never 控制流与短路运行值）**：A61 修复泛化——6 形状 × 4 O 级运行值（stderr 空、无 `load void`/`store void`）：Z1 `a=false; a && (b || diverge())`→**2**；Z2 `a=true; a && (true || diverge())`→**1**；Z3 `if c || diverge() {1}`（c=true）→**1**；Z4 `while c { diverge() }`（c=false）→**3**；Z6 闭包体内 `c || diverge()`→**1**；Z7 `match n {1=>true, _=>diverge()}`（n=1）→**1**",
+      "新 `miscompile_probes::b11_r1_never_control_flow_batch11`；`miscompile_probes` 21→**22/22**；borrow 179 不变；R-12 11/11（sha `88C170AAB2199DFB`）；示例 19 正确；clippy 0；总测试 1925→1926；evidence OK（129/1930/6/1924/1926）",
+      "矩阵 122 行不变（CLOSED 91 / FIXED 20 / FP 2 / FP-STRUCT 1 / N/A 2 / UNVERIFIED 1 / GAP-03 2 / FN-DIFF 3）；探针 `b11r1/`（Z1–Z4/Z6/Z7 + README）",
+      "**B11 1/40（新批；B10 28/40 暂停保留、不混入）；非 B9；B9 clean 36/40；IR-83 OPEN；CI：R28 in_progress；D363/D365 单次推送**"
     ]
   },
   "rows": [

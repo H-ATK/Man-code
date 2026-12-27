@@ -159,6 +159,15 @@
 - **回归**：`crates/lanc/tests/const_array_len.rs`（17 负例）、`crates/lanc/tests/const_len_expr.rs`（表达式正例 + 22 负例）、`l-types` 单测、`const_eval_ops.rs`/`const_eval_float_cast.rs`（共享语义）、`grammar_contract`（G-S-27..30）。
 - **证据**：`docs/l9.5/gl-11a-const-array-len-2026-12-19.md`、`docs/l9.5/gl-11a-const-len-expr-2026-12-19.md`、21 §253/§254。
 
+## P-321（B11-R1，B11 新批第一轮；GAP-25/GL-11j 批 11：Never 控制流与短路运行值（A61 修复泛化）；6 形状×4 O 级；miscompile 22/22；矩阵 122 行）
+- **B11 新批**：用户 2026-12-27 21:1x“继续。先清除后台待发送目标轮次。然后重开40轮。每轮结束后自动下一轮。”→ 旧 B10 goal paused/disarmed、旧待发送轮次已清（scheduled tasks 空；无运行中 job）；**B10 停在 28/40（保留、不续 R29+、不混入）**；**B11 R1–R40 新批**；B11 非 B10/B9；B9 40/40、clean 36/40（D355）不变。
+- **新测试** `miscompile_probes::b11_r1_never_control_flow_batch11`：6 形状 × 4 O 级运行值（stderr 空、emit-ir 无 `load void`/`store void`）：Z1 `a=false; a && (b || diverge())`→**2**；Z2 `a=true; a && (true || diverge())`→**1**；Z3 `if c || diverge() {1}`（c=true）→**1**；Z4 `while c { diverge() }`（c=false）→**3**；Z6 闭包体内 `c || diverge()`→**1**；Z7 `match n {1=>true, _=>diverge()}`（n=1）→**1**。
+- **计数**：`miscompile_probes` 21→**22/22**；总测试 1925→**1926**；borrow 179 不变；R-12 11/11（sha `88C170AAB2199DFB`）；示例 19 正确；clippy 0；evidence OK（129/1930/6/1924/1926）。
+- **矩阵**：122 行不变（CLOSED 91 / FIXED 20 / FP 2 / FP-STRUCT 1 / N/A 2 / UNVERIFIED 1 / GAP-03 2 / FN-DIFF 3）；`summary.r69`；探针 `b11r1/`（Z1–Z4/Z6/Z7 + README）；不运行会发散的排列。
+- **CI 回填**：R1–R19、R21 4/4；R20 docs-only [skip ci]；R22–R27 4/4 success；**R28 `f2d7ec00` in_progress**；B11-R1 待；`241cd7dd`（非主线）failure 如实；全量门未跑（锁 busy）。
+- **状态**：**B10 停在 28/40（暂停保留）**；**B11 1/40（新批）**；非 B9；B9 clean 36/40（D355）不变；IR-83 [P0] OPEN；GL-07 CLOSED（F1 限定；Gate-L 仍 NOT_PASSED）；无发布；P0 不 waiver；L2；1.0 未完成；不预判 v57。
+- **位置/证据**：`crates/lanc/tests/miscompile_probes.rs`；`docs/l9.5/b11-r1-never-control-flow-batch11-2026-12-27.md`、`p36-rust-diff-probes/b11r1/`、`docs/l9.5/mainline-40-rounds-2026-12-27-b11.md`、P-321、21 §556。
+
 ## P-320（B10-R28，GAP-03 A61 修复（R68；FP 收窄；非新 IR/P0 族）：`&&`/`||` 操作数 Never → bool 强制转换（短路保留）；A61=FIXED；⏸ R28 后暂停）
 - **R67 前现象**：`c || diverge()` / `c && diverge()` → `E-TYPE-MISMATCH`「逻辑运算两侧需要 `!`，却得到 `bool`」；Rust 允（`!` coerce；短路）。
 - **修（2 处）**：① `crates/l-hir/src/check.rs` `And`/`Or` 允许 Never 操作数（仍走 `lower_short_circuit`）；② `crates/l-codegen-llvm/src/emit.rs` `Rvalue::Use(p)` 当 `llvm_ty=="void"`（Never 局部）不发 `load void`（非法 IR），返回占位值+void；Assign void 跳过 store（R25/R27）。

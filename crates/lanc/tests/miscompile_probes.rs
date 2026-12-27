@@ -1280,3 +1280,59 @@ fn b10_r28_never_logical_a61() {
     }
     println!("B10_R28_NEVER_LOGICAL run=2x4 compile_only=2x4");
 }
+
+// ---------------------------------------------------------------- B11-R1（GAP-25/GL-11j 错编译检测体系化·批 11）：Never/`!` 控制流与短路运行值（A61 修复泛化）
+/// B11-R1（P69/B11 第一轮；**GAP-25/GL-11j 编译器正确性——错编译检测体系化（批 11；Never 控制流运行值）**）：
+/// R68（A61）修了 `&&`/`||` 操作数 Never；本轮验证其在**嵌套短路/if 条件/while 体/闭包/match arm** 的运行值泛化：
+/// Z1 a=false; a && (b || diverge()) → 2（外层短路）；Z2 a=true; a && (true || diverge()) → 1（内层短路）；
+/// Z3 if c || diverge() {1}（c=true）→ 1；Z4 while c { diverge() }（c=false）→ 3；
+/// Z6 闭包体内 `c || diverge()` → 1；Z7 `let b: bool = match n {1=>true, _=>diverge()}`（n=1）→ 1。
+/// 4 O 级运行值一致、stderr 空；`--emit-ir` 无 `load void`/`store void`（4 O 级）。
+/// 不运行任何会发散的排列；不写成“已验证/通用安全”；不新开 IR/P0 族；IR-83 保持 OPEN；B11 非 B10/B9；不预判 v57。
+#[test]
+fn b11_r1_never_control_flow_batch11() {
+    let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../../docs/l9.5/p36-rust-diff-probes");
+    let cases: &[(&str, i32)] = &[
+        ("b11r1/Z1_nested_and_or_short.man", 2),
+        ("b11r1/Z2_nested_and_inner_or_true.man", 1),
+        ("b11r1/Z3_if_cond_or_never.man", 1),
+        ("b11r1/Z4_while_false_never_body.man", 3),
+        ("b11r1/Z6_closure_bool_never.man", 1),
+        ("b11r1/Z7_match_arm_bool_never.man", 1),
+    ];
+    for (rel, want) in cases {
+        let path = root.join(rel);
+        assert!(path.is_file(), "归档探针缺失：{}", path.display());
+        for opt in ["-O0", "-O2", "-O3", "-Os"] {
+            assert_eq!(
+                run_exit(&path, opt),
+                Some(*want),
+                "{rel} {opt}：Never 控制流运行值应恒为 {want}"
+            );
+            let out = Command::new(lanc())
+                .args([opt, "--emit-ir"])
+                .arg(&path)
+                .output()
+                .expect("跑 lanc --emit-ir");
+            assert!(
+                out.status.success(),
+                "{rel} {opt} --emit-ir 应成功：{}",
+                String::from_utf8_lossy(&out.stderr)
+            );
+            let ir = String::from_utf8_lossy(&out.stdout);
+            assert!(
+                !ir.contains("load void"),
+                "{rel} {opt}：IR 不应出现 `load void`"
+            );
+            assert!(
+                !ir.contains("store void"),
+                "{rel} {opt}：IR 不应出现 `store void`"
+            );
+        }
+    }
+    println!(
+        "B11_BATCH11_NEVER_CONTROL cases={} opt_levels=4",
+        cases.len()
+    );
+}
