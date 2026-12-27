@@ -73,3 +73,11 @@
 - **verify R24**：`3135f624`——R24 `7948b14d`/回填 `425bf856`；门 871.4s/1886 PASS；CI `52039860571` success 4/4；borrow 154/154；R-12 11/11；`real_bench` 定向复跑 1 passed；29 探针×R23/R24=**58/58**；Rust **29=11 拒+18 允**；C 收口 5（`sa.arr[0]=sa.w` 后源再用、`o.w=sa.w` 后源再用；跨局部源再用对齐拒）；CFG FP 收窄 6（分支互斥/双分支重初始化/join/`loop`/call 分支/双分支移出）；保持拒 6、合法保持 9；R23 28 探针 5 diff 预期、R22 29 探针 1 diff 预期；R21 21/R20 19/R19 12/R18 13/R17 13/R16 13/R15 22/R14 24/R13 22/R12 20/R11 19/R10..R1、B8 171、B7 55/54/66 全 0 diff。
 - **残留/FP→R25+**：**容器 API FN** `vec_push(vv,w2); w2` 再用（R24 仍允；Rust E0382；合法 `vec_push`+读 `vv[0]` 允）；字段路径线性/复杂路径；R21 FP 保持；`return t.0`/`return w` 结构性 FP；**IR-83 不关闭、不新开 IR**。
 - **R24 clean（Lead D292）**：门/CI/回填/P35d `7e682e8f`/verify R24 `3135f624` 齐；**B9 24/40**；R25 WIP；v56 不变；不预判 v57。
+
+## R25 收口（25/40）与 P35e 追加（D295）：R21 4 FP + a/b/c + 裸局部容器 API 收口；容器 API 字段/元素来源 FN (A–E)→R26+
+
+- **R25 收口**：`c91b5f27`/回填 `5325e630`/AGENTS fix `2f3bc8f6`；门 820.3s/1887 PASS；CI `52043234024` success 4/4；borrow 155/155；R-12 11/11；R24 gate 12/R23 13/R22 10/R20 19/R19 12 0 diff；R21 13 仅 4 变化（4 FP 修复）；b9r25-probe 20:8 变化；**R25 未 clean**（P35e 报告/verify R25 待）；**R26 WIP**；B9 25/40。
+- **R25 已修（P35e 核）**：R21 4 FP（字段/元组部分移动 `let h=sa.w.inner`/`sa.w`/`w2.inner`/`t.0` 允；源再用/祖先/根/二次移出拒）；P35d a/b/c（分支互斥字段/两分支各移/字段重初始化后使用→允；branch join/单分支重初始化→拒）；容器 API 裸局部 `vec_push`/`vec_set`/`vec_insert` 源再用拒；`*r` 移出/元素来源局部移动拒；无新 FN。
+- **P35e 新残留 FN（IR-83 同族；R25 仍允；Rust 拒；→R26+；按 D293 直接写）**：**容器 API 字段/元素来源实参未跟踪**：(A) `vec_push(vv, sa.w); …; sa.w…`（E0382）；(B) `vec_push(vv, sa.w.inner)`（`Vec<Wn>`）后源再用（E0382）；(C) `vec_push(vv, sa.arr[0])`（元素来源入容器；Rust E0508，源不用也拒=FN/别名）；(D) `vec_set(vv,0,sa.w)` 后源再用（E0382）；(E) `vec_insert(vv,0,sa.w)` 后源再用（E0382）。根因：容器 API 仅跟踪裸局部值聚合；字段/元素来源实参未跟踪；R21 ① 不覆盖容器内建调用。源不用时合法 push/set（字段/裸局部）允。
+- **FP（ack）**：R21 ① 实参/聚合字段投影来源 `take_wn(sa.w.inner)`、`(sa.w.inner,5)` 仍拒（Rust 允）；`return t.0`/`return w` 返回引用 GAP。
+- **处置**：A–E 归 IR-83；**IR-83 保持 OPEN、不新开 IR、不关闭**；R26+ 覆盖容器 API 字段/元素来源实参跟踪；R25 未 clean；verify R25/P35e 报告待；v56 不变；不预判 v57。
