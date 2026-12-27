@@ -29,6 +29,14 @@
 - v56：83 发现；OPEN 8（P0 4：IR-01/02/03/83；P2 4；P1 0）；closed 67；P0 45/41；B9 26/40；R26 未 clean；R27 WIP；R28–R40 待；B8 归档 29/40；B7 归档 29/40；不预判 v57；C+4 冻结/D178；C+5=A；D193–D299 仅记录；教程 v0.3.2；verify task-100/101（R25/R26 待）；docs task-105 完成/task-108；R20 HOLD；无发布/P0 不 waiver/L2；Gate-L NOT PASSED；1.0 未完成；task-106 in_progress。
 - **待办**：verify R25/R26 到齐后交叉；R27 收口后 P35g（按 D293 批次/里程碑：剩余 ack、容器/路径 FN、R-12/回归/门/CI/回填）；P35 终稿；不预判 v57；WIP/锁不碰。
 
+## 3A. 补记（2026-12-27 11:0x；verify R25–R26 批次）
+
+- **verify R25–R26 批次（task-107；`verify-b9-r25-r26-2026-12-27.*`；D293 每 2 轮一批）**：
+  - **R25**：30 探针 × R24/R25 = **60/60**；Rust 30=12 拒+18 允；R21 4 FP 修复 7 允许探针、容器裸局部 2 例收口；保持拒 11；合法保持 10；回归 R24 3 diff 预期、R23 3、R22 2、R21 4（4 FP）；R20..R1/B8 171/B7 55/54/66 0 diff；R-12 11/11；`real_bench` 通过；R25 未 clean。
+  - **R26**：30 探针 × R25/R26 = **60/60**；Rust 30=13 拒+17 允；P35e A–E+元素/解引用容器来源 7 例收口；R21 ① 字段/元组部分移动 6 例收口；保持拒 6；合法保持 11；回归 R25 1 diff 预期（R21 ① 字段 FP 修复）；R24..R1/B8/B7 全 0 diff；R-12 11/11；`real_bench` 通过；R26 未 clean。
+  - **残留 ack**：`return t.0`/`return w` 返回引用 GAP；`VecExtend`/`VecGet`/`HashMapGet`；复杂/循环重初始化；闭包 env 字段；`HashMapInsert`/`HashMapGetOrInsert` 字段来源 **verify 亦未独立构造验证（不视为已验证）**；字段跟踪仍为块序/CFG 近似；**无新残留 FN**。
+- **P35e/P35f 与 verify 一致**：R25 的 R21 4 FP/容器裸局部/a-b-c、R26 的 A–E/R21 ①/保持拒/合法/无新 FN 均一致；`HashMapInsert`/`HashMapGetOrInsert` 字段来源待 R27+ 验证；R25/R26 未 clean（verify 已到；待 Lead 记）；R27 WIP 未碰。
+
 ## 4. 签署与限制
 
 - 本意见为独立评审 L2 只读复核（P35f；task-106）：B9-R26 保守部分收口通过；**IR-83 保持 OPEN [P0]**；P35e A–E + R21 ① 收口；无新残留 FN；ack 残留→R27+；R26 未 clean/verify R25–R26 待；v56 83/OPEN 8；B9 26/40；R27 WIP；不预判 v57；C+4 冻结/D178；C+5=A；D193–D299 仅记录；设计 26/27 不在本任务；教程 v0.3.2；verify task-100/101/task-89 不代签；docs task-105/task-108；R20 HOLD；无发布/P0 不 waiver/L2；Gate-L NOT PASSED；1.0 未完成；不代签 C+4 验收/发布或关闭 IR-01/02/03/83/28/29/35/38。

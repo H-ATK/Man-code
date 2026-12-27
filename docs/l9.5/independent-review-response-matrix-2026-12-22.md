@@ -1117,3 +1117,6 @@
 - **收口**：P35e A–E（容器字段/元素/解引用来源；`vec_push/vec_set/vec_insert` 字段源复用；`Vec<Wn>` 字段复用）；R21 ① 实参/聚合字段部分移动（`take_wn(sa.w.inner)`、`(sa.w.inner,5)`、`O2(sa.w)`、`take_w2(t.0)` 允；源再用/祖先/根/同语句重复拒）；元素/解引用进实参/容器保持拒；字段/容器 CFG 重初始化与 Rust 一致；33 例探针无新 FN。
 - **残留 ack（→R27+）**：`return t.0`/`return w` 返回引用 GAP；`VecExtend`/`VecGet`/`HashMapGet`；复杂/循环重初始化；闭包 env 字段；`HashMapInsert`/`HashMapGetOrInsert` 字段来源未独立验证。
 - **状态**：v56 83/OPEN 8（P0 4：IR-01/02/03/83；P2 4；closed 67；P0 45/41）；B9 26/40；R26 未 clean/verify R25–R26 待；R27 WIP 未碰；R28–R40 待；不预判 v57；C+4 冻结/D178；C+5=A；D193–D299；教程 v0.3.2；verify task-100/101（R25/R26 待）；docs task-105 完成/task-108；R20 HOLD；无发布/P0/L2；task-106 in_progress。
+### P35e/P35f 2A / verify R25–R26 批次：R25 60/60、R26 60/60；无新残留 FN；HashMap 字段来源未验证；P35e/P35f 一致；R25/R26 未 clean；R27 WIP；v56
+- **verify R25–R26**：R25 30 探针 60/60（Rust 30=12+18）；R26 30 探针 60/60（Rust 30=13+17）；R21 4 FP+容器裸局部+P35d a/b/c 收口；A–E+R21 ① 收口；保持拒/合法一致；回归 R24 3/R23 3/R22 2/R21 4 diff、R25 1 diff 预期；R20..R1/B8/B7 0 diff；R-12 11/11；`real_bench` 通过；无新残留 FN；`HashMapInsert`/`HashMapGetOrInsert` 字段来源 verify 亦未独立验证；残留 ack→R27+；R25/R26 未 clean。
+- **状态**：v56 83/OPEN 8（P0 4；P2 4；closed 67；P0 45/41）；B9 26/40；R25/R26 未 clean；R27 WIP 未碰；不预判 v57；无发布/P0/L2；task-106 in_progress。
