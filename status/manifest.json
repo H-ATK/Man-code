@@ -1,8 +1,8 @@
 {
-  "stage": "**B13 8/40（新批；B12 停 1/40、B11 停 6/40、B10 停 28/40 保留）**：R1 批15；R2 批16；R3 GL-04c 评估；R4 批17；R5 A65；R6 A66；R7 记录对齐；**R8 GAP-03 A67（match 对象 Never → Unreachable；A67=FIXED；矩阵 128 行/FIXED 26；miscompile 31/31）**；borrow 179；测试 1938；B9 40/40、clean 36/40（D355）；IR-83 OPEN；GL-04c 🟡（M1 spec v2 `eefb0cbb`；task-147 待排期）；GL-07 CLOSED；D363/D365/D366/D367 单次推送/doc-only skip/无付费；全量门待锁窗口；CI R28/B11-R1..R6/B12-R1/B13-R1/R2/R4/R5 4/4，B13-R6 in_progress；Gate-L NOT_PASSED；不发布/P0 不 waiver/L2；1.0 未完成；不预判 v57。",
-  "updated_at": "2026-12-28T03:50:00+08:00",
-  "tests": 1938,
-  "commit": "B13-R8（本轮单 commit；见 git log）",
+  "stage": "**B13 9/40（新批；B12 停 1/40、B11 停 6/40、B10 停 28/40 保留）**：R1 批15；R2 批16；R3 GL-04c 评估；R4 批17；R5 A65；R6 A66；R7 记录对齐；R8 A67；**R9 GAP-03 A68（drop(dive()) 实参 Never → 只求值；A68=FIXED；矩阵 129 行/FIXED 27；miscompile 32/32）**；borrow 179；测试 1939；B9 40/40、clean 36/40（D355）；IR-83 OPEN；GL-04c 🟡（M1 spec v2 `eefb0cbb`；task-147 待排期）；GL-07 CLOSED；D363/D365/D366/D367 单次推送/doc-only skip/无付费；全量门待锁窗口；CI R28/B11-R1..R6/B12-R1/B13-R1/R2/R4/R5/R6 4/4，B13-R8 in_progress；Gate-L NOT_PASSED；不发布/P0 不 waiver/L2；1.0 未完成；不预判 v57。",
+  "updated_at": "2026-12-27T22:39:15+08:00",
+  "tests": 1939,
+  "commit": "B13-R9（本轮单 commit；见 git log）",
   "release_status": "NO_RELEASED_VERSION；Gate-L NOT_PASSED；1.0 未完成；发布仅用户决定",
   "release_policy": {
     "decision": "D121–D125",
@@ -71,7 +71,7 @@
     "status": "frozen"
   },
   "tasks": {
-    "mainline": "B13 R1–R40（8/40；R1 批15；R2 批16；R3 GL-04c 评估；R4 批17；R5 A65；R6 A66；R7 记录对齐；R8 A67）；B12 停 1/40、B11 停 6/40、B10 停 28/40 保留；矩阵 128 行/FIXED 26；后续 GAP-03 Never 边界余项（`drop(dive())`）/GL-11j/GL-04a 收尾 → GAP-07/GL-04d → GL-04c M1；全量门锁窗口",
+    "mainline": "B13 R1–R40（9/40；R1 批15；R2 批16；R3 GL-04c 评估；R4 批17；R5 A65；R6 A66；R7 记录对齐；R8 A67；R9 A68）；B12 停 1/40、B11 停 6/40、B10 停 28/40 保留；矩阵 129 行/FIXED 27；后续 GL-11j/GL-04a 收尾 → GAP-07/GL-04d → GL-04c M1（task-147 待排期）；全量门锁窗口",
     "gate_l": "task-114/115 已交；task-127/130 verify 待；task-133 A57 PASS；GL-07 CLOSED（F1 限定）；B10/B11 复核待",
     "docs": "task-113/116/117/126/128/135–139 已验收；B5 教程 v0.3.3；R-03 修待 verify",
     "done": "task-99/100/105–113/115–117/126/128/133/135–140 completed",
@@ -425,13 +425,13 @@
     "state": "B12 停 1/40（保留；非 B9）"
   },
   "b13": {
-    "rounds_done": 8,
-    "rounds_committed": 8,
+    "rounds_done": 9,
+    "rounds_committed": 9,
     "rounds_total": 40,
-    "current_round": 8,
-    "state": "B13 8/40; R8 A67 match object Never -> Unreachable (FIXED; matrix 128/FIXED 26; miscompile 31/31; tests 1938; R-12 BF288E0FCC3D5108); R9 gate running; R9+ GAP-03 Never boundaries/GL-11j/GL-04a -> GAP-07/GL-04d -> GL-04c M1; non-B9; no clean",
+    "current_round": 9,
+    "state": "B13 9/40（R9 GAP-03 A68 修复；非 B9）",
     "goal_id": "goal-822e53f0-6505-4d69-8b26-fbc6a62b790b",
-    "ci_backfill": "B13-R5 009ee1ce 4/4；B13-R6 aea72f2a in_progress；详见台账"
+    "ci_backfill": "B13-R6 4/4；c7bdeca7 4/4；B13-R8 ff669477 in_progress；详见台账"
   },
   "overnight": {
     "mode": "user sleep acceleration window (2026-12-27 21:53 → wake)",
@@ -446,14 +446,10 @@
     "no_paid": true
   },
   "gl04c": "NOT closed; Lead D390 approved M1 design Q1-Q9; D392: M1 conditionally approved; v2 spec task-152 required; 3 spikes; M1 non-contention scope only (cannot verify mutual exclusion/HB); T must Shared R16 whitelist; guard no calls/alloc/nesting; SL-6 static mandatory; once_is_done/spin_try_lock -> M2; R7 docs; no closure/new IR/P0/safety claim; implementation task-147 blocked_by task-152; after B13 current sequence",
-  "d389": "task-144 d18dabfc accepted (GL-05/06 prep; GL-06 D1-D4 preconditions; B13 trajectory; COMMON-01 prep); B13 3/40 R3 GL-04c assessment; Lead D389: GL-04c not closed, no direct core implementation; task-146 docs minimal SpinLock/Once design; tasks 143/145 running; no paid; GL-07 closed 1/3; Gate-L NOT_PASSED; no release",
-  "d390": "task-146 fad8b2ea accepted (GL-04c M1 design draft); Lead Q1-Q9: approve Copy-only SpinLock<T>/Once<T>, SL-6 static reentrancy prohibition, no guard refs, ISR forbids spin_lock/call_once only once_get, blocking-effect, static const init, no preempt B13 current plan, M1 task-147 after GAP-07/GL-04d; no closure/new IR/P0/safety claim; B13 4/40; no paid; tasks 143/145 running",
   "a61": "GAP-03 Never &&/|| bool fix (B10 R28); Lead D391; non-P0/IR; verify pending",
   "a62_a64": "GL-04a drop FP narrowing (B11 R2-R4; A62 temp owned/field; A63 Box field; A64 Box deref); Lead D391; non-IR/P0; R7 Box<i64> E-DROP-COPY conservative FP accepted documented; verify pending",
   "a65": "GAP-03 if/while condition Never -> allow Unreachable (B13 R5); Lead D391; non-P0/IR; verify pending",
-  "d391": "task-145 6685159d accepted; Lead D391: A61/A62-A64/A65 non-new IR/P0 FP narrowing; R7 conservative FP documented; DAP 241cd7dd run 52107148295 triage task-148 (free rerun once); verify task-149; independent task-150; records task-151; B13 5/40; no full gate/no clean; no paid; IR-83 OPEN; no release",
   "gl04c_design_review": "D392: M1 conditional; v2 task-152; spikes 3; non-contention only; Shared R16 whitelist; guard no calls/alloc/nesting; SL-6; once_is_done/spin_try_lock M2; R7 docs; no closure",
-  "d392": "task-150 c7bdeca7 accepted; B13 R3-R5 consistent + A65 verified; D391 chain complete; R7 conservative FP documented pending README; O1-O10; Lead: M1 conditional go; task-152 v2 spec; task-147 blocked_by 152; 3 spikes; M1 non-contention only; no preempt B13 current; B13 5/40 R6 gate running; no paid; no clean claim; no release",
   "gl04c_spec_v2": "D393 task-152 eefb0cbb accepted; M1 spec v2; 3 spikes prerequisite; non-contention only; Shared R16 whitelist; guard no calls/alloc/nesting; SL-6 mandatory; once_is_done/spin_try_lock M2; R7 docs complete; task-147 ready but after B13 current sequence; GL-04c not closed",
   "d393": "task-152 eefb0cbb accepted (GL-04c M1 spec v2; O1-O10; 3 spikes; M1 non-contention; R7 docs); task-147 unblocked but sequenced after B13 current; GL-04c not closed; B13 5/40 R6 gate running; task-143/148/149 running; no paid; no clean; no release",
   "a66": "GAP-03 tuple element Never -> expected type (B13 R6); Lead D394; non-new IR/P0; FIXED; verify pending; no safety claim",

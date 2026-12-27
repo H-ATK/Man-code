@@ -4017,7 +4017,10 @@ impl Checker<'_> {
                             ));
                             return Some(unit);
                         }
-                        if !data.needs_drop(self.types) {
+                        // B13-R9（R84；GAP-03 A68；FP 收窄；非新 IR/P0 族）：`drop(dive())`（实参类型 Never `!`）→ 允
+                        // （Rust 同：`drop` 接受 `!`；`!` 无值/无堆资源）。`drop` 的「Copy 不能 drop」策略保持不变；
+                        // 仅对永不存在值的 Never 放开——lower 侧只求值实参（发 call），不产生 Drop 语句。
+                        if !data.needs_drop(self.types) && !matches!(data, TyData::Never) {
                             self.diags.push(Diagnostic::error(
                                 codes::DROP_COPY,
                                 args[0].span,

@@ -1813,3 +1813,72 @@ fn b13_r7_match_never() {
     }
     println!("B13_R8_MATCH_NEVER compile=4 reject=2 opt_levels=4");
 }
+
+// ---------------------------------------------------------------- B13-R9（GAP-03 A68）：`drop(dive())`（实参 Never）→ 允（只求值实参；不产生 Drop）；Copy/unit 仍 E-DROP-COPY
+/// B13-R9（P84/B13 第九轮；**GAP-03 A68：`drop` 实参 Never（`!`）→ 允；FP 收窄；非新 IR/P0 族**）：
+/// Rust 允 `drop(dive())`（rc 0；Copy 警告）；R67 前 Man `drop` 的 needs_drop 门 → E-DROP-COPY「这个类型不需要析构」。
+/// R84：`check.rs` needs_drop 门对 `TyData::Never` 放行（其余 Copy/无堆资源仍 E-DROP-COPY）；
+/// `lower.rs` `HirCallee::Drop`：实参类型 Never → `lower_operand(&args[0])`（发 call/副作用）后直接返回 unit，
+/// **不产生 `Statement::Drop`**（Never 无值；verify 的 Drop 目标必须 needs_drop 规则不适用；无新 IR）。
+/// - 编译（4 O 级 `--emit-ir` rc 0、含 `unreachable`、无 `load void`/`store void`）：N4/D1 `drop(dive()); return 2i64`；
+///   D2 `let x: i64 = 7i64; drop(dive()); return x`；D3 两次 `drop(dive())`。
+/// - 拒（保持；`drop` Copy 策略不变）：D4 `drop(x)`（i64）、D5 `drop(c || dive())`（bool）、D6 `drop(u())`（unit）→ E-DROP-COPY。
+///
+/// 边界另记：literal 模式对 Never 仍 E-TYPE-MISMATCH（R83 保守）；`drop(dive())` 运行不可测（发散）→ 编译/emit-ir 证据。
+/// 不写成已验证/通用安全；不新开 IR/P0 族；IR-83 保持 OPEN；B13 非 B12/B11/B10/B9；不预判 v57。
+#[test]
+fn b13_r8_drop_never() {
+    let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../../docs/l9.5/p36-rust-diff-probes");
+    for rel in [
+        "b13r7/N4_drop_never.man",
+        "b13r7/D1_drop_never_stmt.man",
+        "b13r7/D2_drop_never_then_use.man",
+        "b13r7/D3_drop_never_nested_call.man",
+    ] {
+        let path = root.join(rel);
+        assert!(path.is_file(), "归档探针缺失：{}", path.display());
+        let out = Command::new(lanc())
+            .arg("--check")
+            .arg(&path)
+            .output()
+            .expect("跑 lanc --check");
+        assert_eq!(
+            out.status.code(),
+            Some(0),
+            "{rel} --check 应允：{}",
+            String::from_utf8_lossy(&out.stderr)
+        );
+        for opt in ["-O0", "-O2", "-O3", "-Os"] {
+            let ir = emit_ir(&path, opt);
+            assert!(
+                ir.contains("unreachable"),
+                "{rel} {opt}：IR 应含 unreachable"
+            );
+            assert!(
+                !ir.contains("load void") && !ir.contains("store void"),
+                "{rel} {opt}：不得 load/store void"
+            );
+        }
+    }
+    for rel in [
+        "b13r7/D4_drop_copy_i64_reject.man",
+        "b13r7/D5_drop_bool_or_never_reject.man",
+        "b13r7/D6_drop_unit_reject.man",
+    ] {
+        let path = root.join(rel);
+        let out = Command::new(lanc())
+            .arg("--check")
+            .arg(&path)
+            .output()
+            .expect("跑 lanc --check");
+        let err = String::from_utf8_lossy(&out.stderr);
+        assert_eq!(
+            out.status.code(),
+            Some(1),
+            "{rel} 应拒（保持 E-DROP-COPY）：{err}"
+        );
+        assert!(err.contains("E-DROP-COPY"), "{rel} 应报 E-DROP-COPY：{err}");
+    }
+    println!("B13_R9_DROP_NEVER compile=4 reject=3 opt_levels=4");
+}

@@ -8631,6 +8631,16 @@ impl<'a> FnBuilder<'a> {
                         // B11-R4（R72；GL-04a）：`drop(*b)`（Box 解引用移动；Rust DerefMove）→ 等价于 **drop(b)**
                         // （释放 Box 分配 + 析构内部值 + 标记 Box 已移动）；lower_place(*b) 只会得到 `b.*`，
                         // 仅析构内部值而不释放 Box → 泄漏/与作用域末重复析构。故此处把 `*Box` 归约到 Box 本身。
+                        // B13-R9（R84；GAP-03 A68；FP 收窄；非新 IR/P0 族）：`drop(dive())`（实参 Never `!`）——
+                        // 只求值实参（发 call/副作用），不产生 `Statement::Drop`（Never 无值；verify 的 Drop 目标必须
+                        // needs_drop 规则不适用）；结果 unit。`drop(dive())` 求值即发散。
+                        if args[0]
+                            .ty
+                            .is_some_and(|t| matches!(self.types.data(t), l_types::TyData::Never))
+                        {
+                            let _ = self.lower_operand(&args[0]);
+                            return Some(Rvalue::Const(ConstValue::Unit));
+                        }
                         let drop_arg: &HirExpr = match &args[0].kind {
                             HirExprKind::Unary {
                                 op: UnOp::Deref,

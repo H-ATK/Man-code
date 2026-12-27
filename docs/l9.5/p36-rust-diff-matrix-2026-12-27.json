@@ -32,7 +32,7 @@
       "E5/E6 返回含引用聚合/引用（GAP-03；v1 无生命周期；非 FN）"
     ],
     "ir83": "OPEN（不关闭；不新开）",
-    "note": "v56（D346）；**B13 新批 R8**：GAP-03 A67 修复（match 对象 Never → Unreachable；A67=FIXED；矩阵 128 行；FIXED 26；R-12 sha BF288E0FCC3D5108；miscompile 31/31；总测试 1938）；CI B13-R5 4/4、B13-R6 in_progress；IR-83 OPEN；B9 clean 36/40；不预判 v57",
+    "note": "v56（D346）；**B13 新批 R9**：GAP-03 A68 修复（drop(dive()) 实参 Never → 只求值不产生 Drop；A68=FIXED；矩阵 129 行；FIXED 27；R-12 sha AADCC60594F1B8FA；miscompile 32/32；总测试 1939）；CI B13-R6/c7bdeca7 4/4、B13-R8 in_progress；IR-83 OPEN；B9 clean 36/40；不预判 v57",
     "fn_diff": [
       "C23 循环内字段重借用（Man allow / rustc E0499；rustc-conservative；运行时安全；待 Lead 决定）"
     ],
@@ -349,6 +349,13 @@
       "测试：新 `miscompile_probes::b13_r7_match_never`（4 编译×4 O 级 + 2 拒）；`miscompile_probes` 30→**31/31**；init_flow 11/11；field_moves 3/3；drop_frontend 13/13；borrow **179/0**；real_bench 5/5；checks **406 passed/1 ignored**；l-hir/l-mir/l-codegen-llvm 无失败；clippy 0；R-12 11/11（sha `BF288E0FCC3D5108`）；示例 19 正确；总测试 1937→1938；evidence OK（129/1942/6/1936/1938）",
       "矩阵 **128 行**：A67=FIXED B13-R8；FIXED 25→26；CLOSED 91；FP 2；FP-STRUCT 1；GAP-03 2（E5/E6）；FN-DIFF 3；CI：B13-R5 009ee1ce 4/4 success；B13-R6 aea72f2a in_progress；**B13 8/40；非 B12/B11/B10/B9；B9 clean 36/40；IR-83 OPEN；D363/D365 单次推送**",
       "边界另记：literal 模式对 Never 仍 E-TYPE-MISMATCH（Rust 允，保守）；`drop(dive())` E-DROP-COPY 仍另记"
+    ],
+    "r84": [
+      "**B13-R9（R84；GAP-03 A68 修复；FP 收窄；非新 IR/P0 族）**：`drop(dive())`（实参 Never `!`）→ 允（Rust 同：`drop` 接受 `!`；Copy 警告）——R67 前 `drop` 的 needs_drop 门 → E-DROP-COPY「这个类型不需要析构」；R84：`check.rs` needs_drop 门对 `TyData::Never` 放行（其余 Copy/unit 仍 E-DROP-COPY）；`lower.rs` `HirCallee::Drop`：实参类型 Never → `lower_operand(&args[0])`（发 call/副作用）后直接返回 unit，**不产生 `Statement::Drop`**（Never 无值；verify 的 Drop 目标必须 needs_drop 规则不适用；无新 IR）",
+      "验证：N4/D1 `drop(dive()); return 2i64`；D2 `let x: i64 = 7i64; drop(dive()); return x`；D3 两次 `drop(dive())` → `--check` rc0、4 O 级 `--emit-ir` rc0、含 `unreachable`、无 `load void`/`store void`；拒（保持）：D4 `drop(x)`（i64）、D5 `drop(c || dive())`（bool）、D6 `drop(u())`（unit）→ E-DROP-COPY",
+      "测试：新 `miscompile_probes::b13_r8_drop_never`（4 编译×4 O 级 + 3 拒）；`miscompile_probes` 31→**32/32**；init_flow 11/11；field_moves 3/3；drop_frontend 13/13；borrow **179/0**；real_bench 5/5；checks **406 passed/1 ignored**；l-hir/l-mir/l-codegen-llvm 无失败；clippy 0；R-12 11/11（sha `AADCC60594F1B8FA`）；示例 19 正确；总测试 1938→1939；evidence OK（129/1943/6/1937/1939）",
+      "矩阵 **129 行**：A68=FIXED B13-R9；FIXED 26→27；CLOSED 91；FP 2；FP-STRUCT 1；GAP-03 2（E5/E6）；FN-DIFF 3；CI：B13-R6 aea72f2a、c7bdeca7 4/4 success；B13-R8 ff669477 in_progress；**B13 9/40；非 B12/B11/B10/B9；B9 clean 36/40；IR-83 OPEN；D363/D365 单次推送**",
+      "边界另记：literal 模式对 Never 仍 E-TYPE-MISMATCH（R83 保守）；`drop(dive())` 运行不可测（发散）→ 编译/emit-ir 证据"
     ]
   },
   "rows": [
@@ -1613,6 +1620,15 @@
       "rust": "Rust 允（`!` 可匹配任意模式；literal 模式仅 unreachable warning）",
       "status": "FIXED B13-R8（R83；GAP-03 A67 修复；FP 收窄；非新 IR/P0 族）",
       "evidence": "B13-R8 test `b13_r7_match_never`（4 编译×4 O 级 emit-ir + 2 拒；`check.rs` never_match + `lower.rs` lower_match Never→Unreachable）；probes b13r6 N5/K1–K3 + K4/K5"
+    },
+    {
+      "id": "A68",
+      "category": "GAP-03 drop Never 实参",
+      "pattern": "**R84/B13-R9（GAP-03 A68 修复；FP 收窄；非新 IR/P0 族）**：`drop(dive())`（实参 Never `!`）→ 允（Rust 同：`drop` 接受 `!`）——`drop(dive()); return 2i64`、`let x: i64 = 7i64; drop(dive()); return x`、两次 `drop(dive())` 编译（4 O 级 emit-ir rc0、含 `unreachable`、无 `load void`/`store void`；只求值实参、不产生 Drop 语句）；R67 前 E-DROP-COPY「这个类型不需要析构」；`drop` 的 Copy 策略不变：`drop(i64)`/`drop(c || dive())`（bool）/`drop(unit)` 仍 E-DROP-COPY",
+      "man_r32": "R67 前 E-DROP-COPY → **R84 允（只求值实参；不产生 Drop）**",
+      "rust": "Rust 允（`drop(dive())` rc0；Copy 警告）",
+      "status": "FIXED B13-R9（R84；GAP-03 A68 修复；FP 收窄；非新 IR/P0 族）",
+      "evidence": "B13-R9 test `b13_r8_drop_never`（4 编译×4 O 级 emit-ir + 3 拒；`check.rs` needs_drop 门 Never 放行 + `lower.rs` Drop Never → eval only）；probes b13r7 N4/D1–D3 + D4–D6"
     }
   ]
 }

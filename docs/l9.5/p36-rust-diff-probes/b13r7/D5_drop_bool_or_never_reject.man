@@ -1,0 +1,12 @@
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+fn dive() ! {
+    loop { }
+}
+fn main() i64 {
+    let c: bool = true
+    drop(c || dive())
+    return 0i64
+}
