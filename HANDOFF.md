@@ -1,3 +1,5 @@
+- **D291**：Gitee 私有镜像 `CopperCoin/man-lang`（显示名 `Man语言`；私有；SHA-1 转换；HEAD `33ee2db7`；2765 commits；仅 main；无 tag/无 Release；origin GitHub 不变；PAT 请撤销；后续同步需重跑转换；D291）。
+- **D290**：B9-R24 收口 24/40（`7948b14d`/回填 `425bf856`；门 871.4s/1886 PASS；CI `52039860571` 4/4；borrow 154；R24 未 clean）；P35d 新 FP (a)(b)(c)→R25+；IR-83 保持 OPEN；v56 不变；R25 WIP；不预判 v57。
 - **D289**：R23 verify `18a2c67c` + **R23 clean 由 Lead 记**（门 905.1s/1885；CI `52037024022` 4/4；borrow 153；P35c `107cb6fc`；56/56；Rust 28=13+15）；容器 API FN→R25+；R24 修 `7948b14d`（C+CFG 路径敏感；测试 1886/borrow 154；R24 未 clean）；IR-83 OPEN；v56 不变；R24 门/CI 待；不预判 v57。
 - **D288**：docs task-105 验收 `4338af84`（16 文件 docs-only；R20/P34 批次；D280–D281）；task-105 complete；task-108 建（P35 docs）；R23 未 clean；R24 WIP；v56 不变；不预判 v57。
 - **D287**：B9-R23 收口 23/40（`650a1863`→门尝试1 失败 `sort_heap`→`622dd121` 修→门尝试2 905.1s/1885 PASS；CI 尝试1 `52035541707` 失败→`52037024022` success 4/4；回填 `6c0454e1`；borrow 153；测试 1885；R23 未 clean）；P35c 新残留 C（元素目标←字段来源源再用 E0382）→R24+；残留 5/5→6/6；FP→R24+；IR-83 保持 OPEN；v56 不变；R24 WIP；P35c 报告/verify R23 待；不预判 v57。

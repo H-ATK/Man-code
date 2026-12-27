@@ -60,3 +60,10 @@
 - **P35c 更正核实**：`sa.arr[0]=sa.w.inner` 系类型不匹配；干净 `aw[0]=sa.w.inner` 允；跨局部 `sa.arr[0]=sb.w` 源不用允、源再用拒；**C 仅同局部**；残留计数 5/5→6/6。
 - **新确认 FN（→R25+）**：**容器 API 移动未跟踪**——`vec_push(vv,w2); w2` 源再用 R23 仍允（Rust E0382；合法 `vec_push`+读 `vv[0]` 允；R24 报告 ack 为 FP→R25+）；R24 仅覆盖 C（元素目标←字段来源，同/跨局部源再用）+ CFG 路径敏感 may-moved；容器 API（VecPush/VecSet/HashMapInsert 等）仍 FP→R25+。
 - **R24 进展**：fix `7948b14d`；报告 `b9-r24-path-sensitive-field-move-2026-12-27.md`；C 收口 + CFG 路径敏感（分支/循环/join/`loop` 重初始化 FP 收窄）；测试 1886；borrow 154；**R24 未 clean/门/CI 待**；仍 FP：R21 4、`return t.0`/`return w`、容器 API、块序线性/复杂路径、部分 Rvalue 变体保守忽略；IR-83 保持 OPEN、不新开 IR；v56 不变。
+
+## R24 收口（24/40）与 P35d 追加（D290）：C + CFG 路径敏感收口；字段路径线性 FP (a)(b)(c)；IR-83 保持 OPEN
+
+- **R24 收口**：`7948b14d`/回填 `425bf856`；门 **871.4s/1886 PASS**；CI `52039860571` success 4/4；borrow **154/154**；R-12 11/11；`real_bench` 定向通过；R24 gate 12=7 允+5 拒（8 变化）；`b9r24-probe` 5 变化；R23 13/R22 10/R21 13/R20 19/R19 12 0 diff；**R24 未 clean**（P35d 报告/verify R24 待）；B9 **24/40**；R25 WIP。
+- **R24 已修**：C 元素目标←字段来源（同局部源再用）0→1（`sa.arr[0]=sa.w; …; sa.w…`；E0382）；目标/兄弟字段使用保持允；CFG 路径敏感收窄：双分支/join/`loop`/分支互斥（含 call）/`if c { return 1 } else { w2=… } w2…` 等 R23 拒→R24 允；`while`/`loop`/分支移出后 join 使用等仍拒（Rust E0382 一致）；无新 FN。
+- **P35d 新 FP（同族；R24 拒/Rust 允；→R25+）**：字段路径按块序线性/重初始化未清字段——(a) `if c { sa.arr[0]=sa.w } else { sa.w.inner.r.bump(1) }`；(b) `if c { sa.arr[0]=sa.w } else { sa.arr[0]=sa.w }`（两分支各移一次、无再用）；(c) `sa.arr[0]=sa.w; sa.w=W2(…); sa.w.inner.r.bump(1)`（重写已移动字段本身后使用；写入允许但后续使用仍拒）。
+- **处置（D290）**：均为 IR-83 同族 → **IR-83 保持 OPEN [P0]；不新开 IR；不关闭**；R25+ 覆盖字段路径线性/重初始化 FP (a)(b)(c) + 容器 API FN + R21 4 FP + `return t.0`/`return w`；v56 不变；不预判 v57。
