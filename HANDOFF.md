@@ -3,6 +3,7 @@
 > 当前值只认 `status/manifest.json` + 本文件；历史在 19/台账/`docs/l9.5`/git。瘦身前副本：`C:\Users\20823\Desktop\Man大文件\token-slim-2026-12-27\`。
 
 ## 当前状态
+- **D322 进展**：Rust 差分矩阵 `8b4d800a` 已交并验收（FN 截至 R32 无已确认；必修/未验证清单 + 冻结 FP 清单已定）；**R31 clean**（verify `50571964`）；**R32 未 clean（CI 账单）**；P36a 仍阻塞；R33 未起；用户 CI 决定（A 修账单/B 临时公开/C 替代）待。
 - **⚠️ CI 账单阻塞（D321）**：GitHub Actions 自 `f17cad11` 起全部 job 未启动——`recent account payments have failed or your spending limit needs to be increased`（`e22917c6` run `52073235904` 等）；**非 R32 代码/D306 磁盘**；R31 CI `52069690900` 之前已绿；**R32 未 clean；P36a 阻塞；R33 未起**；independent 继续 Rust 差分矩阵。**需用户决定**：① 修 GitHub 账单/提高 Actions spending limit（推荐，保持私有）；② 临时公开 `Man-code`（公开仓 Actions 免费；隐私权衡）；③ 替代 CI；不跳 CI/不 waiver。
 - **P36 加速波次（D320，用户批准）**：`docs/l9.5/p36-accelerated-waves-fast-order-2026-12-27.md`——**P36a=R31–R32**（完成既有收口）；**P36b=R33–R36**（4轮合1波；先交 Rust 差分矩阵；FN/P0/未验证必修+高价值 FP；接受 FP 冻结；一次门/CI/复核/verify）；**P36c/final=R37–R40**（最终门/CI/verify/P36 终稿/B9 40/40）；每波全量门/CI/verify 保留；接受 FP 文档化→R41+/post-Gate-L；IR-83 OPEN；不重写；**全项目顺序：B9 → Gate-L 其他关键块（GL-11 其余/GL-04/GL-08/09/10；并行 GL-01/05/06/07/COMMON-01）→ Gate-L → Gate-E → Gate-S**；下游不提前；P0 不 waiver/L2。
 - **命名决定（D310）**：终端应用 **`ManTerm`**（`manterm`；可选短别名 `mterm`；中文“Man 终端”）；Shell **`ManShell`**（`mansh`）；**`CLI` 仅通用术语**（Command-Line Interface），不作产品/可执行名；**未实现/未冻结**（Pure/Gate-S、编辑器 Gate-E 未过，不写实现）；不新增 Gate/不改 1.0/BOMB。
