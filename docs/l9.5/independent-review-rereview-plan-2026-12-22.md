@@ -785,3 +785,5 @@
 - FnA/FnB 已修并独立确认；R40 final 门/CI/verify 收尾；P36 终稿独立汇总待；B9 40/40 收口、clean 31/40；P36a/b/c 不 clean；IR-83 OPEN；v56 不变；不预判 v57；无发布/P0/L2；task-110 in_progress。
 ### P36 终稿/B9 40/40：技术核通过；P36 不 clean（CI 账单；R40 verify 待）；下一阶段 B9→Gate-L 其他关键块→Gate-L→Gate-E→Gate-S；v56
 - P36 终稿已交；R40 final verify 待；CI 恢复后 R32/R33–R36/R37–R40 重跑 + P36a/b/c 再判；B9 40/40 收口（clean 31/40）；R41+/post-B9 冻结 FP/GAP/未验证；IR-83 OPEN；v56 不变；不预判 v57；无发布/P0/L2；task-110 终稿待 Lead 验收。
+### D346 验收：B9 40/40 收口；task-110 终稿已验收；待用户 CI 方案（A/B/C/D）；CI 恢复后 P36a/b/c 重跑再判；之后 Gate-L 其他关键块；IR-83 OPEN；v56
+- P36 终稿/verify R40 验收；B9 结束；CI 恢复后重跑 R32/P36a、R33–R36/P36b、R37–R40/P36c；IR-83 关闭时机待 CI/P36 clean 后复核；Gate-L 其他关键块待 Lead 分配；v56 不变；不预判 v57；无发布/P0/L2。

@@ -1203,3 +1203,5 @@
 ### P36 终稿 + B9 40/40 复核汇总（独立评审；**技术核通过；B9 40/40 收口；clean 31/40（R1–R31）；R32–R40 未 clean 全因 D321 CI 账单；P36a 阻塞、P36b/P36c 不 clean；FN-OPEN 0 待 R40 verify；IR-83 OPEN；v56**）
 - 报告：`independent-review-p36-final-2026-12-27.md`——P36c（R37–R40）+ R40 final 门 765s PASS（R39 树；evidence 129/1904/6/1898/1900；QEMU 8/8；TOTAL 34；warn=2）；CI run `52083678580` failure billing；FN=2 族（R34/R35/R37/R38/R39）全部修复；R38/R39 verify `27c82fc2`；R37 `014574e8`；矩阵 109 行；FN-DIFF/FP/GAP/未验证清单；B9 40/40 总账（P33/P34/P35/P36）；独立矩阵 2A–2G 与 P36b 复核；R40 final verify 待。
 - 状态：v56 83/OPEN 8（P0 4；P2 4；closed 67；P0 45/41）；B9 40/40 收口、31/40 clean；R40 未 clean；P36a 阻塞；P36b/P36c 不 clean；CI 方案待用户；R41+/post-B9 待 Lead/用户；IR-83 OPEN；不预判 v57；无发布/P0/L2；task-110 终稿待 Lead 验收。
+### D346 验收（`83b7cfe3`）：P36 终稿 `9b03b5a3` + verify R40 `d2f5814e` 验收；**B9 40/40 收口、clean 31/40**；**P36 不 clean**（P36a 阻塞；P36b/P36c 不 clean；R32–R40 未 clean 全因 CI 账单 D321）；**task-110 终稿已验收**；FN-OPEN 0；A40/A47 FP 冻结；**IR-83 保持 OPEN、暂不关闭**；待用户 CI 方案 A/B/C/D；之后 Gate-L 其他关键块；v56
+- B9 结束；CI 恢复后 R32/P36a、R33–R36/P36b、R37–R40/P36c 重跑再判 clean；IR-83 关闭时机待 CI/P36 clean 后独立/verify 复核；R41+/post-B9 冻结 FP/GAP/未验证；不预判 v57；无发布/P0/L2。
