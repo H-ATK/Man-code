@@ -775,3 +775,5 @@
 - D325 FN R34 修（独立 16/16）；2C 更正；C23/C23b 接受；R34 未 clean；R35 WIP；P36b 复核待 R36+门/CI；P36a 待 R32 CI；v56 不变；不预判 v57；无发布/P0/L2；task-110 in_progress。
 ### P36 矩阵 2D/R35/FN-2：FN-2 真实运行时别名（IR-83 同族；必修 R36/P36c）；R36 波末门运行中；P36b/P36a 待；v56
 - FN-2 必修（FnOnce 重复调用/复制；IR-83 同族；不新开 IR/P0 族）；R35 A29 修复独立确认；R36 波末门在 R35 树（未含修）；P36b 不 clean；P36a 待 R32 CI；v56 不变；不预判 v57；无发布/P0/L2；task-110 in_progress。
+### P36b 复核：技术核通过、P36b 不 clean；P36c=R37–R40（R37 FN-2 必修；R40 P36 终稿+B9 40/40 汇总）；v56
+- P36b 复核已交；P36b 不 clean（CI/FN-2/verify）；P36c R37–R40；R37 FN-2 修复核待；R32/P36a 待 CI；IR-83 OPEN；v56 不变；不预判 v57；无发布/P0/L2；task-110 in_progress。

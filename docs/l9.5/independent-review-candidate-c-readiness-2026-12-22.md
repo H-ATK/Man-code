@@ -831,3 +831,5 @@
 - FN 修复独立确认 16/16；零回归；IR-83 OPEN；C23 无真实别名；R34 borrow 164/1896；R34 未 clean；R35 WIP；R32/P36a 阻塞；v56 83/OPEN 8；不预判 v57。
 ### P36 矩阵 2D/R35/FN-2：**FN-2 真实运行时别名（FnOnce 重复调用/复制；IR-83 同族；必修 R36/P36c；预存 R24–R35）**；FN=2 族更正；R35 A29 修复独立确认；R36 波末门运行中；P36b 不 clean；v56
 - FN-2：`--run` 实测 a0=33 a1=33 b1=99（两 W2 共享 &mut Pair）；Rust E0382；R24–R35 预存；根因/修建议；IR-83 OPEN；必修；R36 波末门在 R35 树（未含修）→P36b 不 clean；R35 修复零回归；R32/P36a 阻塞；v56 83/OPEN 8；不预判 v57。
+### P36b 复核：技术核通过；**P36b 不 clean**（CI 账单 + FN-2 OPEN 必修 R37 + R35/R36 verify 待）；B9 36/40；R37–R40=P36c；v56
+- R33–R36 技术核（矩阵/HashMap N/A；A26 16/16；A29 零回归；R36 门 758s PASS）；P36b 不 clean；FN-2 OPEN/R37 必修；R31 clean；R32/P36a 阻塞；B9 36/40、31/40 clean；v56 83/OPEN 8；不预判 v57；无发布/P0/L2。

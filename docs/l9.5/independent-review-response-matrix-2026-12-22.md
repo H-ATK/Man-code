@@ -1184,3 +1184,6 @@
 - **FN-2（新确认；真实运行时别名；IR-83 同族；不新开 IR/P0 族；必修）**：`let f=|| { vec_push(vv,sa.w); 0i64 }; f(); f()` 与 `let g=f; f(); g()`：Man `--check` 0、`--run` **`a0=33 a1=33 b1=99`**（vv[0]/vv[1] 共享同一 `&mut Pair`）；Rust E0382；单次调用正常；R24–R35 预存；根因=调用不消费闭包+`let g=f` 复制闭包/env+env 字段重复移出；修建议=闭包线性化（调用消费/赋值移动/已移或已消费拒）；FN=2 族（FN-1 已修 R34）；IR-83 OPEN；不写成已验证。
 - **R35 复核**：A29 修复独立确认（G1/G2 + 8 变体 R34=0→R35=1）；零回归；对齐/保守差异如 2D。
 - **状态**：v56 83/OPEN 8（P0 4；P2 4；closed 67；P0 45/41）；B9 35/40；R35 未 clean；**R36 波末初稿 `92fdbcb6`；门 16:01:20 在 R35 树运行**；FN-2 不在 R36 代码内→P36b 不 clean；CI 账单阻塞；R32 未 clean/P36a 阻塞；R33/R34/R35 收口；R31 clean；不预判 v57；无发布/P0/L2；task-110 in_progress。
+### P36b 复核（R33–R36；**技术核通过；P36b 不 clean**：CI 账单 + FN-2 OPEN 必修 R37 + R35/R36 verify 待；B9 36/40 收口、31/40 clean；R31 clean；R32/P36a 阻塞；R37–R40=P36c；v56）
+- 报告：`independent-review-p36b-b9-r33-r36-2026-12-27.md`——R33 矩阵/HashMap N/A 复核；R34 A26 修复 16/16、零回归；R35 A29 修复 G1/G2+8 变体、零回归；R36 波末门 758s PASS（R35 树；QEMU 8/8；TOTAL 34；contract-all warn=1）；CI 账单阻塞（`52078613675` 等；最后成功 R31）；FN-2 OPEN（A34/A35；`--run` 真实别名；必修 R37）；矩阵 R36 版 99 行；FN=2 族；FN-DIFF C23/C23b/H7/H8 接受；无新 P0/新 IR；IR-83 OPEN。
+- 状态：v56 83/OPEN 8（P0 4；P2 4；closed 67；P0 45/41）；B9 36/40；R31 clean；R32–R36 未 clean；P36a 阻塞；**P36c=R37–R40（R37 FN-2 必修；R40 P36 终稿+B9 40/40 汇总）**；不预判 v57；无发布/P0/L2；task-110 in_progress。
