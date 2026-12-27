@@ -18,6 +18,7 @@
 | B10-R8 | 2026-12-27 | **GAP-03 FP 收窄：嵌套只读闭包深捕获路径（A14）修复**——`closure_capture_paths_deep` + `closure_capture_moves_deep`（递归内层闭包路径/移出；喂内层 env 复制不记 moved；写入捕获路径计入）；`closure_paths`/`env_cap_paths`/`env_cap_moves` 用 deep；允 N1/N2/N3（→23）、R2 FnMut arr+移 w（→30）、R4（→23）、Q4 NLL（→11）；拒 Q1 写捕获/Q2 移捕获/Q3 直接捕获后移/R1 FnMut 写 w+移 w/R3 FnMut arr 写+读 arr[1]；Rust 对照 R1 E0505/R2 允/R3 E0503/R4 允；新 `nested_readonly_closure_capture_b10r8`（5 允+5 拒）；borrow 172→**173**；总测试 **1908**；矩阵 115 行（FP 5；FIXED 14；CLOSED 86）；探针 `b10r8/`；**D363/D365 单次推送** | borrow 173/0；closure/drop/field/init/real_bench/miscompile 10/10 无失败；R-12 11/11（sha `F413AD210324015A`）；clippy 0；evidence OK（129/1912/6/1906/1908）；**CI 回填：R6 4/4；R7 53ca27c6 in_progress；R8 待** | 待回填（B10 第八轮） | 报告 `b10-r8-nested-closure-deep-capture-2026-12-27.md`；提交哈希见 git log |
 | B10-R9 | 2026-12-27 | **GAP-03 矩阵复核/回归锁（非新修复）：A15 FnMut 写 env 字段当前实测已允**——矩阵 A15 由 FP 更正为 CLOSED（R31 时点滞后；R7 探针首见；非 R49 新修）；新增 **A55**（FnMut 存活期访问不相交 `sa.w` 仍保守拒；Rust 允）；新 `fmut_env_write_b10r9`（4 允+1 拒）；允 A15_1→9/A15_2→9/A15_3→5/A15_4→18；拒 A15_5 闭包存活期外部读同路径；A15_6/A15_7 保守；borrow 173→**174**；总测试 **1909**；矩阵 116 行（CLOSED 87；FP 5）；探针 `b10r9/`；**D363/D365 单次推送** | borrow 174/0；R-12 11/11（sha `F413AD210324015A`）；示例 19 正确；clippy 0；evidence OK（129/1913/6/1907/1909）；**CI 回填：R7 in_progress；R8 queued；R9 待** | 待回填（B10 第九轮） | 报告 `b10-r9-a15-fmut-matrix-recheck-2026-12-27.md`；D366 账单核对（net $0；不欠 $300）；提交哈希见 git log |
 | B10-R10 | 2026-12-27 | **GAP-03 矩阵复核/回归锁（非新修复）：B7 `vec_extend(vv, &[i64])` 当前实测已允**——矩阵 B7 由 FP 更正为 CLOSED（R27/R32 时点滞后）；允 B7a→2/B7b→3/B7c→1/B7d→1（Rust extend_from_slice 允）；B6 值传递 Vec 仍 FP（E-TYPE-MISMATCH）；B8 W2 切片保守拒（E-BORROW-CONFLICT）；B13/B14/A17/A18 保持；新 `vec_extend_i64_slice_b10r10`（4 允+2 拒）；borrow 174→**175**；总测试 **1910**；矩阵 116 行（CLOSED 88；FP 4）；探针 `b10r10/`；**D363/D365 单次推送** | borrow 175/0；R-12 11/11（sha `F413AD210324015A`）；示例 19 正确；clippy 0；evidence OK（129/1914/6/1908/1910）；**CI 回填：R7 4/4；R8 in_progress；R9 in_progress；R10 待** | 待回填（B10 第十轮） | 报告 `b10-r10-b7-vec-extend-matrix-recheck-2026-12-27.md`；提交哈希见 git log |
+| B10-R11 | 2026-12-27 | **GAP-03 FP 收窄：A17 闭包经共享引用调用（间接读 env）修复**——`closure_body_is_pure_read` 扩展（共享引用 + 只读派生值调用参数；`ro` 集；仍拒可变引用/聚合/投影写/移出）；允 A17a→22/A17d→22/A17e→42；拒 A17b 写（E0506）/A17c 移 w（E0505）；Rust 对照对齐；新 `indirect_env_shared_ref_b10r11`（3 允+2 拒）；borrow 175→**176**；总测试 **1911**；矩阵 117 行（FP 4；FIXED 15；CLOSED 89）；探针 `b10r11/`；**D363/D365 单次推送** | borrow 176/0；R-12 11/11（sha `3B1B8AAED74B439F`）；示例 19 正确；clippy 0；evidence OK（129/1915/6/1909/1911）；**CI 回填：R8/R9 in_progress；R10 待；R11 待** | 待回填（B10 第十一轮） | 报告 `b10-r11-indirect-env-shared-ref-2026-12-27.md`；提交哈希见 git log |
 
 ## B10-R1（2026-12-27，B10 第一轮；R41+）— A40 族保守 FP 修复（闭包消费路径敏感计数）；CI R32/R36/R40 重跑 4/4 绿（D354；clean 待复核）
 
@@ -111,3 +112,13 @@
 - **矩阵**：116 行（`CLOSED 88 / FP 4 / FP+UNVERIFIED 1 / FP-STRUCT 1 / N/A 2 / UNVERIFIED 1 / GAP-03 2 / FN-DIFF 3 / FIXED 14`）；B7=CLOSED B10-R10；探针 `b10r10/`。
 - **D363/D365/D366/D367**：本轮 1 次推送（public 免费；无计费动作）；提交哈希见 git log（下轮回填）。
 - **状态**：**B9 40/40 收口、clean 36/40（D355）**；**B10 10/40（非 B9）**；**IR-83 [P0] OPEN**；用户选 C → Gate-L 其他关键块；无发布；P0 不 waiver；L2；Gate-L 未过；1.0 未完成；不预判 v57。
+
+## B10-R11（2026-12-27，B10 第十一轮；GAP-03 FP 收窄）— A17 闭包经共享引用调用（间接读 env）——纯只读体扩展
+- **旧**：`let f = || rd_sa(&sa);` 捕获路径整根 → 闭包存活期外部读 `sa.arr[0].inner.r.a`/`sa.w.inner.r.a` 被拒（A17 FP）。
+- **修（`crates/l-borrow/src/check.rs`）**：`closure_body_is_pure_read` 扩展——允许共享引用与只读派生值调用参数（`ro` 集）；仍拒可变引用/聚合/投影写/移出；纯只读闭包+外部标量只读读放行（A13 守卫复用）。
+- **验证**：允 A17a→22/A17d→22/A17e→42；拒 A17b 写（Rust E0506）/A17c 移 w（E0505）；Rust 对照对齐。
+- **测试/计数**：新 `indirect_env_shared_ref_b10r11`（3 允+2 拒）；`borrow_soundness` 175→**176**；总测试 **1911**；R-12 11/11（sha `3B1B8AAED74B439F`）；示例 19 正确；clippy 0；evidence OK（129/1915/6/1909/1911；B2 176/checks 406）。
+- **矩阵**：117 行（`CLOSED 89 / FP 4 / FP-STRUCT 1 / N/A 2 / UNVERIFIED 1 / GAP-03 2 / FN-DIFF 3 / FIXED 15`）；A17=FIXED B10-R11；A56=CLOSED B10-R11；探针 `b10r11/`。
+- **CI 回填**：R1/R3–R7 4/4；R2 hash-fix windows audit flake 如实；R8/R9 in_progress；R10 待；R11 待。
+- **D363/D365/D366/D367**：本轮 1 次推送（public 免费；无计费动作）；提交哈希见 git log（下轮回填）。
+- **状态**：**B9 40/40 收口、clean 36/40（D355）**；**B10 11/40（非 B9）**；**IR-83 [P0] OPEN**；用户选 C → Gate-L 其他关键块；无发布；P0 不 waiver；L2；Gate-L 未过；1.0 未完成；不预判 v57。

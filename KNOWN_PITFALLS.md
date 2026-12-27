@@ -159,6 +159,16 @@
 - **回归**：`crates/lanc/tests/const_array_len.rs`（17 负例）、`crates/lanc/tests/const_len_expr.rs`（表达式正例 + 22 负例）、`l-types` 单测、`const_eval_ops.rs`/`const_eval_float_cast.rs`（共享语义）、`grammar_contract`（G-S-27..30）。
 - **证据**：`docs/l9.5/gl-11a-const-array-len-2026-12-19.md`、`docs/l9.5/gl-11a-const-len-expr-2026-12-19.md`、21 §253/§254。
 
+## P-303（B10-R11，GAP-03 FP 收窄：A17 闭包经共享引用调用——纯只读体扩展；D363/D365 单次推送）
+- **旧**：`let f = || rd_sa(&sa)`（闭包体只把捕获聚合取共享引用传给函数）→ 捕获路径整根 → 闭包存活期外部读 `sa.arr[0].inner.r.a`/`sa.w.inner.r.a` 误拒（A17 FP；Rust 允）。
+- **修（`crates/l-borrow/src/check.rs`）**：`closure_body_is_pure_read` 扩展——允许共享引用（`Ref mutable:false`）与只读派生值调用参数（`ro` 集：env cap 载入/只读派生/共享引用/调用结果；仍拒可变引用、聚合构造、投影赋值、移出）；纯只读闭包+外部标量只读读放行（A13 守卫复用）；外部写/移出仍拒。
+- **验证**：允 A17a→22/A17d→22/A17e→42；拒 A17b 写（Rust E0506）/A17c 移 w（Rust E0505）；Rust 对照对齐；A13/A14/R32 回归保持。
+- **测试/计数**：新 `indirect_env_shared_ref_b10r11`（3 允+2 拒）；`borrow_soundness` 175→**176**；总测试 **1911**；R-12 11/11（sha `3B1B8AAED74B439F`）；示例 19 正确；clippy 0；evidence OK（129/1915/6/1909/1911；B2 176/checks 406）。
+- **CI 回填**：R1/R3–R7 4/4；R2 hash-fix windows audit flake（如实）；R8/R9 in_progress；R10 待；R11 待。
+- **矩阵**：117 行（`CLOSED 89 / FP 4 / FP-STRUCT 1 / N/A 2 / UNVERIFIED 1 / GAP-03 2 / FN-DIFF 3 / FIXED 15`）；A17=FIXED B10-R11；A56=CLOSED B10-R11；探针 `b10r11/`。
+- **状态**：**B9 40/40 收口、clean 36/40（D355）**；**B10 11/40（非 B9）**；**IR-83 [P0] OPEN（v56 83/OPEN 8；P0 4：IR-01/02/03/83；P2 4；closed 67；P0 45/41）**；用户选 C → Gate-L 其他关键块；无发布；P0 不 waiver；L2；Gate-L 未过；1.0 未完成；不预判 v57。
+- **位置/证据**：`crates/l-borrow/src/check.rs`、`crates/lanc/tests/borrow_soundness.rs`；`docs/l9.5/b10-r11-indirect-env-shared-ref-2026-12-27.md`、矩阵、`p36-rust-diff-probes/b10r11/`、B10 台账、P-303；21 §538。
+
 ## P-302（B10-R10，GAP-03 矩阵复核：B7 `vec_extend(vv, &[i64])` 当前已允——矩阵更正 + 回归锁；B6 值传递仍 FP；D363/D365 单次推送）
 - **复核（非新修复）**：矩阵 B7「`vec_extend(vv, &[inner])`（Vec<i64>）拒/FP」为 R27/R32 时点；当前实测已允（`&[i64;N]` 变量/字面量/`&Vec<i64>`/单元素；Rust extend_from_slice 允；Rust 编译 OK）→ B7=CLOSED B10-R10（归因未逐轮溯源）。
 - **保持**：B6 值传递 `Vec<P>` → E-TYPE-MISMATCH（Rust extend(v2) 移动允 → 仍 FP）；B8 `W2` 切片 → E-BORROW-CONFLICT（保守对齐）；B13 `&mut *vec_get` → E-TYPE-MISMATCH；B14 写 → E-NOT-A-PLACE；A17 间接 env → 拒（FP）；A18 根写 → 拒（Rust 亦 E0506）。

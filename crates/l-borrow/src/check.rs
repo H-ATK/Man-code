@@ -7391,6 +7391,19 @@ fn closure_body_is_pure_read(body: &MirFn, types: &TypeTable) -> bool {
     if !closure_capture_moves(body, types).is_empty() {
         return false;
     }
+    // B10-R11（A17）：纯只读体扩展——允许对捕获值取**共享引用**并把它/只读派生值传给函数
+    // （`let f=|| rd_sa(&sa); ...`：被调函数只拿 `&SA`，不能改捕获值）；`ro` 记录只读派生的局部：
+    // 由 env cap 载入/只读局部派生/共享引用/调用结果得到。仍拒：可变引用、聚合构造、投影赋值、移出。
+    let env_param = body.params.first().map(|l| l.0);
+    let mut ro: std::collections::HashSet<u32> = std::collections::HashSet::new();
+    let allow_call_arg = |op: &Operand, ro: &std::collections::HashSet<u32>| -> bool {
+        match op {
+            Operand::Constant(_) => true,
+            Operand::Copy(p) | Operand::Move(p) => {
+                p.projections.is_empty() && ro.contains(&p.local.0)
+            }
+        }
+    };
     for block in &body.blocks {
         for stmt in &block.stmts {
             match stmt {
@@ -7398,15 +7411,29 @@ fn closure_body_is_pure_read(body: &MirFn, types: &TypeTable) -> bool {
                     if !place.projections.is_empty() {
                         return false;
                     }
-                    match value {
-                        Rvalue::Use(_)
-                        | Rvalue::Unary { .. }
+                    let ti = place.local.0;
+                    let ok = match value {
+                        Rvalue::Use(src) => {
+                            Some(src.local.0) == env_param || ro.contains(&src.local.0)
+                        }
+                        Rvalue::Unary { .. }
                         | Rvalue::Binary { .. }
                         | Rvalue::BinaryUnchecked { .. }
                         | Rvalue::OverflowFlag { .. }
-                        | Rvalue::Cast { .. } => {}
-                        _ => return false,
+                        | Rvalue::Cast { .. } => true,
+                        Rvalue::Const(_) => true,
+                        Rvalue::Ref {
+                            place: rp,
+                            mutable: false,
+                            ..
+                        } => Some(rp.local.0) == env_param || ro.contains(&rp.local.0),
+                        Rvalue::Call { args, .. } => args.iter().all(|op| allow_call_arg(op, &ro)),
+                        _ => false,
+                    };
+                    if !ok {
+                        return false;
                     }
+                    ro.insert(ti);
                 }
                 Statement::StorageLive(_) | Statement::StorageDead(_) => {}
                 _ => return false,

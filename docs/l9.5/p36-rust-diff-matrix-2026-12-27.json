@@ -32,7 +32,7 @@
       "E5/E6 返回含引用聚合/引用（GAP-03；v1 无生命周期；非 FN）"
     ],
     "ir83": "OPEN（不关闭；不新开）",
-    "note": "v56（D346）；B10-R10 B7 矩阵更正（CLOSED；矩阵 116 行）；IR-83 OPEN；B9 clean 36/40；D363/D365 单次推送；不预判 v57",
+    "note": "v56（D346）；B10-R11 A17 FIXED（纯只读体共享引用调用；FP 3；FIXED 15；矩阵 117 行）；IR-83 OPEN；B9 clean 36/40；D363/D365 单次推送；不预判 v57",
     "fn_diff": [
       "C23 循环内字段重借用（Man allow / rustc E0499；rustc-conservative；运行时安全；待 Lead 决定）"
     ],
@@ -146,6 +146,12 @@
       "允 B7a→2/B7b→3/B7c→1/B7d→1（Rust extend_from_slice 允）；拒 B6（E-TYPE-MISMATCH）/B8（E-BORROW-CONFLICT）；B13/B14/A17/A18 保持",
       "回归 `vec_extend_i64_slice_b10r10`（4 允+2 拒）；borrow 174→175；总测试 1909→1910；R-12 11/11（F413AD210324015A）",
       "矩阵 116 行：B7=CLOSED B10-R10；CLOSED 88；FP 4；FIXED 14；**B10 10/40；非 B9；B9 clean 36/40；D363/D365 单次推送**"
+    ],
+    "r51": [
+      "**B10-R11（R51+；GAP-03 FP 收窄）A17 闭包经共享引用调用（间接读 env）**：`closure_body_is_pure_read` 扩展（共享引用 + 只读派生值调用参数；仍拒可变引用/聚合/投影写/移出）",
+      "允 A17a→22 / A17d→22 / A17e→42；拒 A17b 写（E0506）/A17c 移 w（E0505）；Rust 对照对齐",
+      "回归 `indirect_env_shared_ref_b10r11`（3 允+2 拒）；borrow 175→176；总测试 1910→1911；R-12 11/11（3B1B8AAED74B439F）",
+      "矩阵 117 行：A17=FIXED B10-R11；A56=CLOSED B10-R11；FP 3；FIXED 15；CLOSED 89；**B10 11/40；非 B9；B9 clean 36/40；D363/D365 单次推送**"
     ]
   },
   "rows": [
@@ -313,11 +319,11 @@
       "id": "A17",
       "category": "闭包捕获/路径",
       "pattern": "闭包体经函数/间接读 env（字段路径未见→整根保守）",
-      "man_r32": "保守拒",
-      "rust": "视函数",
-      "status": "FP/UNVERIFIED（冻结候选）",
-      "evidence": "R31 报告 §4",
-      "note": ""
+      "man_r32": "R31–R50 拒 → **R51/B10-R11 允**（纯只读+共享引用调用；外部标量读）",
+      "rust": "允（共享借用下读；写/移出仍拒）",
+      "status": "FIXED B10-R11（R51；纯只读体扩展：共享引用调用；FP 收窄）",
+      "evidence": "B10-R11 test `indirect_env_shared_ref_b10r11`；probes b10r11 A17a/A17d/A17e",
+      "note": "闭包 `let f=|| rd_sa(&sa)`：R31–R50 捕获路径=[] 整根 → 外部读误拒；R51 纯只读体扩展（共享引用+只读调用参数）→ 外部标量读允；写/移出仍拒（A17b/A17c）；经函数改捕获值不视为纯只读"
     },
     {
       "id": "A18",
@@ -1300,6 +1306,15 @@
       "rust": "不相交访问允；同路径读 E0502/E0503",
       "status": "FP（A15 残留；保守；→B10+）",
       "evidence": "probes b10r9 A15_6/A15_7"
+    },
+    {
+      "id": "A56",
+      "category": "闭包捕获/间接",
+      "pattern": "**R51/B10-R11 A17 边界**：只读闭包（`rd_sa(&sa)`）存活期外部写 `sa.arr[0].inner.r.a`（E0506）/移出 `sa.w`（E0505）→ 拒；闭包体经函数改捕获值不视为纯只读；经函数读非标量/聚合路径外部使用仍保守",
+      "man_r32": "R51 按 Rust 拒/保守",
+      "rust": "写 E0506/移 E0505；读允",
+      "status": "CLOSED B10-R11（R51）",
+      "evidence": "B10-R11 test；probes b10r11 A17b/A17c"
     }
   ]
 }

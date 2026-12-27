@@ -9931,3 +9931,40 @@ fn vec_extend_i64_slice_b10r10() {
         "E-BORROW-CONFLICT",
     );
 }
+
+// ---------------------------------------------------------------- B10-R11（GAP-03 FP 收窄）：A17 闭包经共享引用调用（间接读 env）——纯只读体扩展
+/// B10-R11（P51/B10 第十一轮；**IR-83 同族保守 FP 收窄；非 FN/P0 族修复**）：
+/// `let f = || rd_sa(&sa);`（闭包体只把捕获聚合取**共享引用**传给函数；未见字段路径 → 旧捕获路径整根保守）
+/// → 闭包存活期间外部读 `sa.arr[0].inner.r.a` / `sa.w.inner.r.a` 被误拒（A17 保守 FP；Rust 允）。
+/// B10-R11：`closure_body_is_pure_read` 扩展——允许对捕获值取共享引用并把它/只读派生值传给函数
+/// （`ro` 只读派生局部集：env cap 载入/只读派生/共享引用/调用结果；仍拒可变引用、聚合构造、投影赋值、移出）；
+/// 纯只读闭包 + 外部标量只读读 → 放行（A13 守卫复用）；外部写/移出仍拒。
+/// - **允（Rust 允）**：A17a `rd_sa(&sa)` + 外部读 `sa.arr[0].inner.r.a`；A17d 调用后读；A17e 外部读 `sa.w.inner.r.a`。
+/// - **拒（Rust 拒）**：A17b 闭包存活期外部写 `sa.arr[0].inner.r.a`（Rust E0506）；A17c 闭包存活期移出 `sa.w`
+///   （Rust E0505）。
+/// - **仍保守（→B10+）**：闭包体经函数**改**捕获值（&mut 参数/可变方法）不视为纯只读；闭包体经函数读
+///   **非标量/聚合**路径外部使用仍拒；嵌套闭包+调用组合（A14/A17 混合）待评估。
+/// - 不新开 IR/P0 族；IR-83 保持 OPEN；B10 非 B9；不预判 v57。
+#[test]
+fn indirect_env_shared_ref_b10r11() {
+    let rej = |name: &str, src: &str| {
+        let s = format!("{HEADER}\n{src}");
+        let (ok, err) = check(name, &s);
+        assert!(!ok, "[{name}] 应被拒绝：{err}\n{s}");
+    };
+    let acc = |name: &str, src: &str| {
+        let s = format!("{HEADER}\n{src}");
+        let (ok, err) = check(name, &s);
+        assert!(ok, "[{name}] 不应被拒绝：{err}\n{s}");
+    };
+    let mk = |body: &str| {
+        format!("fn rd_sa(x: &SA220) i64 {{\n    return x.w.inner.r.a\n}}\nstruct P220 {{\n    a: i64,\n    b: i64\n}}\nstruct Wn220 {{\n    r: &mut P220,\n    s: &mut P220\n}}\nstruct W2220 {{\n    inner: Wn220,\n    r: &mut P220,\n    s: &mut P220\n}}\nstruct SA220 {{\n    arr: [W2220; 2],\n    w: W2220\n}}\nfn main() i64 {{\n    let mut p1: P220 = P220(1i64, 2i64)\n    let mut q1: P220 = P220(3i64, 4i64)\n    let mut p2: P220 = P220(5i64, 6i64)\n    let mut q2: P220 = P220(7i64, 8i64)\n    let mut p3: P220 = P220(11i64, 12i64)\n    let mut q3: P220 = P220(13i64, 14i64)\n    let mut p4: P220 = P220(15i64, 16i64)\n    let mut q4: P220 = P220(17i64, 18i64)\n    let mut p5: P220 = P220(21i64, 22i64)\n    let mut q5: P220 = P220(23i64, 24i64)\n    let mut p6: P220 = P220(25i64, 26i64)\n    let mut q6: P220 = P220(27i64, 28i64)\n    let mut sa: SA220 = SA220([W2220(Wn220(&mut p1, &mut q1), &mut p2, &mut q2), W2220(Wn220(&mut p3, &mut q3), &mut p4, &mut q4)], W2220(Wn220(&mut p5, &mut q5), &mut p6, &mut q6))\n{body}}}\n")
+    };
+    // 允（Rust 允）
+    acc("b10r11_a17a_read_outside", &mk("    let f = || -> i64 { return rd_sa(&sa) }\n    let t: i64 = sa.arr[0].inner.r.a\n    let z: i64 = f()\n    return z + t\n"));
+    acc("b10r11_a17d_after_call", &mk("    let f = || -> i64 { return rd_sa(&sa) }\n    let z: i64 = f()\n    let t: i64 = sa.arr[0].inner.r.a\n    return z + t\n"));
+    acc("b10r11_a17e_read_w", &mk("    let f = || -> i64 { return rd_sa(&sa) }\n    let t: i64 = sa.w.inner.r.a\n    let z: i64 = f()\n    return z + t\n"));
+    // 拒（Rust 拒）
+    rej("b10r11_a17b_write_outside", &mk("    let f = || -> i64 { return rd_sa(&sa) }\n    sa.arr[0].inner.r.a = 9i64\n    let z: i64 = f()\n    return z\n"));
+    rej("b10r11_a17c_move_w_outside", &mk("    let f = || -> i64 { return rd_sa(&sa) }\n    let w: W2220 = sa.w\n    let z: i64 = f()\n    return z + w.inner.r.a\n"));
+}
