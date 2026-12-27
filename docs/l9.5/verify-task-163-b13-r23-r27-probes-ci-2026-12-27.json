@@ -1,0 +1,11 @@
+{
+  "schema": "man-verify-task-163-b13-r23-r27-probes-ci/v1",
+  "at": "2026-12-27T23:45:00+08:00",
+  "task": "task-163 (verify-release; night continuation; interim part): R23-R27 representative probes (30/30); CI backfill R23-R27+ (R23/R24/R25 att1 success; R26-R29 in_progress; R30+ pending); R28-R40 final batch pending B13 40/40; no full gate -> no clean; B13 non-B9; not safety; no Gate close/signoff; no paid",
+  "snapshot": {"at": "23:43 +08", "head": "39e05846 (R30)", "b13": "30/40 at snapshot", "binary": "target/debug/lanc.exe sha aadcc60594f1b8fa (R9)", "source_diff_r9_to_head_excl_tests": "empty (tests-only; R9 binary valid for R10-R30 code)"},
+  "probes": {"dirs": "b13r18 (R23), b13r19 (R24), b13r20 (R25), b13r21 (R26), b13r22 (R27)", "results": {"b13r18": "Q1=14,Q2=1,Q3=123,Q4=0(stdout 1),Q5=0(stdout 2),Q6=5", "b13r19": "R1=5,R2=6,R3=5,R4=2,R5=1,R6=3", "b13r20": "S1=120,S2=55,S3=1,S4=20,S5=34,S6=63", "b13r21": "T1=60,T2=11,T3=60,T4=95,T5=27,T6=65", "b13r22": "U1=5,U2=4,U3=6,U4=43,U5=10,U6=25"}, "total": "30/30 match"},
+  "ci_snapshot": {"R23": "52129239911 att1 success", "R24": "52129661031 att1 success", "R25": "52130014430 att1 success", "R26": "52130358843 att1 in_progress", "R27": "52130739845 att1 in_progress", "R28": "52131163281 att1 in_progress", "R29": "52131558200 att1 in_progress", "R30": "39e05846 run not yet queried/pending"},
+  "verdict": {"task_163_interim": "R23-R27 probes 30/30 match (R9 binary; code unchanged R9..R30 excl tests); CI R23/R24/R25 att1 success; R26-R29 in_progress; B13 30/40; R28-R40 final batch pending B13 40/40; no full gate -> no clean; B13 non-B9", "clean": false, "signoff": false},
+  "residuals": ["R26-R29 CI in_progress; R30+ CI pending; R28-R40 final batch not yet done (B13 30/40)", "R23-R27 probes on R9 cumulative binary (source unchanged R9..R30 excl tests)", "R9 att1 P-18 candidate preserved (not confirmed flaky)", "no full gate -> no clean; B13 non-B9; not safety; GL-04a/GL-04c incomplete; IR-83 OPEN; GL-07 CLOSED F1; Gate-L NOT_PASSED; 1.0 unfinished; no paid"],
+  "evidence": {"docs": ["docs/l9.5/verify-task-163-b13-r23-r27-probes-ci-2026-12-27.md", "docs/l9.5/verify-task-163-b13-r23-r27-probes-ci-2026-12-27.json"], "archive": "Man大文件/task-163-b13-r23-r27-probes-2026-12-27/"}
+}
