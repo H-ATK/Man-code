@@ -32,7 +32,7 @@
       "E5/E6 返回含引用聚合/引用（GAP-03；v1 无生命周期；非 FN）"
     ],
     "ir83": "OPEN（不关闭；不新开）",
-    "note": "v56（D346）；B10-R22 A55 FIXED（R62；FP 2；FIXED 17；矩阵 119 行）；R22 后暂停（D379）；IR-83 OPEN；B9 clean 36/40；不预判 v57",
+    "note": "v56（D346）；B10-R23 GAP-25 批 8（A55 运行值 7×4 O 级 + batch7 拒绝侧 31/允许侧 15；miscompile 16/16；总测试 1920；D380 恢复）；CI R1–R19/R21 4/4、R22 in_progress；IR-83 OPEN；B9 clean 36/40；不预判 v57",
     "fn_diff": [
       "C23 循环内字段重借用（Man allow / rustc E0499；rustc-conservative；运行时安全；待 Lead 决定）"
     ],
@@ -219,6 +219,12 @@
       "修：closure_capture_paths/_deep 记录 FnMut 写路径（跳过 Deref、Index 截断）；捕获窗口 cap_paths 接受映射到具名聚合的临时 &mut 条目；跳过 env 捕获 &mut 聚合临时引用的整根 &mut sa 事实（路径窗口 + 根规则 p1..p6 覆盖）",
       "测试：borrow 178→**179**；`fmut_disjoint_capture_a55_b10r22`（3 允+2 拒）；`fmut_env_write_b10r9` +4 允；`b10_probe_archive_reject_side_batch7` 拒绝侧 27 + 允许侧 12；总测试 1918→1919；R-12 11/11（06FA7FE956B3A8E9）；clippy 0；evidence OK（129/1923/6/1917/1919）",
       "矩阵 119 行：A55=FIXED B10-R22；FP 3→2（B6/B13）；FIXED 16→17；A58 更新（B2/B6 允）；**B10 22/40；非 B9；B9 clean 36/40；**用户暂停令（D379）：R22 后暂停，不开始 R23+**"
+    ],
+    "r63": [
+      "**B10-R23（R63；GAP-25/GL-11j 错编译检测体系化·批 8；A55 运行值）**：A55 允许形状归档（b10r22 A55a/b/c + b10r9 A15_6/A15_7 + b10r15 B2/B6）在 -O0/-O2/-O3/-Os 运行值（30/30/10/30/30/16/16）全部相符、stderr 空",
+      "`b10_probe_archive_reject_side_batch7` 增补：拒绝侧 +4（b10r22 A55d/A55e、b10r15 B3/B5）+ 允许侧 +3（b10r22 A55a/b/c）→ 拒绝侧 31 + 允许侧 15",
+      "测试：`miscompile_probes` 15→**16/16**；`b10_a55_disjoint_probes_batch8_across_opt_levels`；总测试 1919→1920；borrow 179 不变；R-12 11/11（06FA7FE956B3A8E9）；clippy 0；evidence OK（129/1924/6/1918/1920）",
+      "CI 回填（D380 恢复后）：R1–R19、R21 全部 4/4 success；R20 docs-only [skip ci]；R22 a011e36f in_progress；**B10 23/40；非 B9；B9 clean 36/40；IR-83 OPEN；D363/D365 单次推送**"
     ]
   },
   "rows": [

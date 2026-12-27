@@ -22,3 +22,7 @@
 - `crates/l-borrow/src/check.rs`：① `closure_capture_paths`/`_deep` 记录 FnMut 对 cap 子字段的**写路径**（`_1.*.arr…` 跳过 Deref 取字段前缀；Index 处截断）；② 捕获窗口 cap_paths 接受「映射到具名聚合 q 的临时 `&mut` 条目」；③ 跳过闭包 env 捕获的 `&mut` 聚合临时引用的整根 `&mut sa` 事实（窗口由路径规则 + 根规则 p1..p6 覆盖）。
 - 回归：`fmut_disjoint_capture_a55_b10r22`（3 允+2 拒）；`fmut_env_write_b10r9` 增 4 允；`b10_probe_archive_reject_side_batch7`（拒绝侧 27 + 允许侧 12）；borrow **179/0**；总测试 **1919**；R-12 11/11（sha `06FA7FE956B3A8E9`）；示例 19 正确；closure/drop/field/init/real_bench/enum_drop/checks 无失败；clippy 0；evidence OK（129/1923/6/1917/1919）。
 - 复跑：`Get-ChildItem docs\l9.5\p36-rust-diff-probes\b10r22\*.man | % { & target\debug\lanc.exe --check $_.FullName }`
+
+## 4. 运行值与批次（B10-R23 更新）
+- 4 O 级（-O0/-O2/-O3/-Os）运行值：A55a=30、A55b=30、A55c=**10**（9+1）、A15_6=30、A15_7=30、B2=16、B6=16；stderr 空（`miscompile_probes::b10_a55_disjoint_probes_batch8_across_opt_levels`）。
+- `b10_probe_archive_reject_side_batch7` 增补：拒绝侧 A55d/A55e/B3/B5（E-BORROW-CONFLICT）；允许侧 A55a/A55b/A55c。

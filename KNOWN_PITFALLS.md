@@ -159,6 +159,16 @@
 - **回归**：`crates/lanc/tests/const_array_len.rs`（17 负例）、`crates/lanc/tests/const_len_expr.rs`（表达式正例 + 22 负例）、`l-types` 单测、`const_eval_ops.rs`/`const_eval_float_cast.rs`（共享语义）、`grammar_contract`（G-S-27..30）。
 - **证据**：`docs/l9.5/gl-11a-const-array-len-2026-12-19.md`、`docs/l9.5/gl-11a-const-len-expr-2026-12-19.md`、21 §253/§254。
 
+## P-315（B10-R23，GAP-25/GL-11j 错编译检测体系化·批 8：A55 允许形状 7×4 O 级运行值 + batch7 拒绝侧 31/允许侧 15；D380 恢复后首轮）
+- **新测试（`crates/lanc/tests/miscompile_probes.rs`）**：`b10_a55_disjoint_probes_batch8_across_opt_levels`——以归档（b10r22/b10r9/b10r15）为输入，`-O0/-O2/-O3/-Os`：A55a=30、A55b=30、A55c=**10**（9+1）、A15_6=30、A15_7=30、B2=16、B6=16（**7 形状 × 4 O 级全部相符、stderr 空**）；`miscompile_probes` 15→**16/16**。
+- **batch7 增补**：拒绝侧 +4（b10r22 A55d/A55e、b10r15 B3/B5 → exit 1 + `E-BORROW-CONFLICT`）；允许侧 +3（b10r22 A55a/b/c → `--check` exit 0）→ 拒绝侧 31、允许侧 15。
+- **CI 回填（D380 恢复后查询）**：**R1–R19、R21 全部 4/4 success**（R17 ecd2c9e7、R18 53b16cb4、R19 00e51043、R21 0b1b329e 均 success）；R20 docs-only `[skip ci]`；R22 `a011e36f` in_progress；R23 待。
+- **测试/计数**：总测试 1919→**1920**；borrow 179 不变；R-12 11/11（sha `06FA7FE956B3A8E9`）；示例 19 正确；clippy 0；evidence OK（129/1924/6/1918/1920；B2 179/checks 406）。
+- **矩阵**：119 行不变（`CLOSED 91 / FIXED 17 / FP 2 / FP-STRUCT 1 / N/A 2 / UNVERIFIED 1 / GAP-03 2 / FN-DIFF 3`）；`summary.r63`；b10r22 README 注记。
+- **全量门**：ai-write.lock 仍被其他 agent 持有（主机无 cargo/rustc/lanc/qemu）→ 本轮仍**未跑 `scripts\check.cmd`**；B10 clean 待全量门+CI+verify。
+- **状态**：**B9 40/40 收口、clean 36/40（D355）**；**B10 23/40（D380 恢复；非 B9）**；**IR-83 [P0] OPEN**；用户选 C → Gate-L 其他关键块；无发布；P0 不 waiver；L2；Gate-L 未过；1.0 未完成；不预判 v57。
+- **位置/证据**：`crates/lanc/tests/miscompile_probes.rs`；`docs/l9.5/b10-r23-gap25-batch8-a55-runtime-2026-12-27.md`、`p36-rust-diff-probes/b10r22/README.md`、B10 台账、P-315、21 §550。
+
 ## P-314（B10-R22，A55 收窄：FnMut 闭包存活期外部访问不相交字段 → 允（对齐 Rust 2021 不相交捕获）；R22 后暂停（D379））
 - **旧（R49–R61）**：`let mut f = || { sa.arr[0]...=9; ... }; let w = sa.w; f()` 等「闭包只写 `sa.arr…`、外部移出/读/写不相交 `sa.w`」被拒（A55 保守；Rust 2021 不相交捕获允）。
 - **根因**：FnMut 写 env 时 env 捕获源为临时 `&mut sa`；① closure_capture_paths 未记录 cap 子字段写路径；② 捕获窗口 cap_paths 以 temp 为键、映射后 q=sa 取不到 → 退化整根；③ env 捕获 `&mut sa` 临时引用经传递得整根 `&mut sa` 事实阻断 `sa.w` 移出/读/写。

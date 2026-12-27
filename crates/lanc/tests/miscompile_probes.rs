@@ -847,6 +847,11 @@ fn b10_probe_archive_reject_side_batch7() {
         ("b10r1/C10_if_then_else_use_reject.man", "C10"),
         ("b10r1/C11_if_else_once_same_branch_twice_reject.man", "C11"),
         ("b10r1/C12_alias_each_twice_branch.man", "C12"),
+        // R63/B10-R23：A55 拒绝侧（b10r22 归档）
+        ("b10r22/A55d_fmut_arr_read_arr.man", "A55d"),
+        ("b10r22/A55e_fmut_w_write_w.man", "A55e"),
+        ("b10r15/B3_fmut_w_borrow_mut_p5.man", "B3"),
+        ("b10r15/B5_fmut_w_write_p5_while.man", "B5"),
     ];
     for (rel, tag) in rejects {
         let path = root.join(rel);
@@ -885,6 +890,10 @@ fn b10_probe_archive_reject_side_batch7() {
         ("b10r9/A15_7_fmut_write_then_read_w.man", "A15_7"),
         ("b10r15/B2_fmut_arr_write_sa_w_field.man", "B2"),
         ("b10r15/B6_fmut_arr_move_sa_w_then_use.man", "B6"),
+        // R63/B10-R23：A55 允许侧（b10r22 归档）
+        ("b10r22/A55a_fmut_arr_move_w.man", "A55a"),
+        ("b10r22/A55b_fmut_arr_read_w.man", "A55b"),
+        ("b10r22/A55c_fmut_w_read_arr.man", "A55c"),
     ];
     for (rel, tag) in allows {
         let path = root.join(rel);
@@ -905,5 +914,48 @@ fn b10_probe_archive_reject_side_batch7() {
         "B10_BATCH7_ARCHIVE rejects={} allows={}",
         rejects.len(),
         allows.len()
+    );
+}
+
+// ---------------------------------------------------------------- B10-R23（GAP-25/GL-11j 错编译检测体系化·批 8）：A55 允许形状归档 多 O 级运行值 + batch7 归档拒绝侧增补
+/// B10-R23（P63/B10 第二十三轮；**GAP-25/GL-11j 编译器正确性——错编译检测体系化（批 8；A55 运行值）**）：
+/// 以 B10-R22 归档（`b10r22/`）与同族归档（`b10r9/A15_6..`、`b10r15/B2/B6`）为输入，在 `-O0/-O2/-O3/-Os`
+/// 断言 A55 收窄后的**允许形状运行值**（stderr 空）：
+/// - A55a 移出 `sa.w` → 30；A55b 读 `sa.w` → 30；A55c 写 `sa.w` 时读 `sa.arr` → 10（9+1，b10r22）；
+/// - A15_6 移出不相交 `sa.w` → 30；A15_7 读不相交 `sa.w` → 30（b10r9）；
+/// - B2 写不相交 `sa.w` → 16；B6 移 `sa.w` 后写 w → 16（b10r15）。
+///
+/// 同轮 `b10_probe_archive_reject_side_batch7` 增补：拒绝侧 +4（b10r22 A55d/A55e、b10r15 B3/B5）；
+/// 允许侧 +3（b10r22 A55a/b/c）。
+///
+/// 目的：A55 的「拒→允」不仅有编译期/运行值单点证据，还在全部优化级一致（防错编译/错值）。
+/// 不新开 IR/P0 族；IR-83 保持 OPEN；B10 非 B9；不预判 v57。
+#[test]
+fn b10_a55_disjoint_probes_batch8_across_opt_levels() {
+    let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../../docs/l9.5/p36-rust-diff-probes");
+    let cases: &[(&str, i32)] = &[
+        ("b10r22/A55a_fmut_arr_move_w.man", 30),
+        ("b10r22/A55b_fmut_arr_read_w.man", 30),
+        ("b10r22/A55c_fmut_w_read_arr.man", 10),
+        ("b10r9/A15_6_fmut_arr_write_move_w.man", 30),
+        ("b10r9/A15_7_fmut_write_then_read_w.man", 30),
+        ("b10r15/B2_fmut_arr_write_sa_w_field.man", 16),
+        ("b10r15/B6_fmut_arr_move_sa_w_then_use.man", 16),
+    ];
+    for (rel, want) in cases {
+        let path = root.join(rel);
+        assert!(path.is_file(), "归档探针缺失：{}", path.display());
+        for opt in ["-O0", "-O2", "-O3", "-Os"] {
+            assert_eq!(
+                run_exit(&path, opt),
+                Some(*want),
+                "{rel} {opt}：A55 允许形状运行值应恒为 {want}（错编译检测）"
+            );
+        }
+    }
+    println!(
+        "B10_BATCH8_A55_OPT_PROBES cases={} opt_levels=4",
+        cases.len()
     );
 }
