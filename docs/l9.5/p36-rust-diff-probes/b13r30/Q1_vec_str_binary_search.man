@@ -1,0 +1,13 @@
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+fn main() i64 {
+    let mut v: Vec<&str> = vec_new()
+    vec_push(v, "pear")
+    vec_push(v, "apple")
+    vec_push(v, "kiwi")
+    vec_sort(v)
+    let i = vec_binary_search(v, "pear")
+    return i as i64
+}

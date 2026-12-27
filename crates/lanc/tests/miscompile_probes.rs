@@ -2768,3 +2768,40 @@ fn b13_r30_vec_mutation_loops_opt_levels() {
         cases.len()
     );
 }
+
+// ---------------------------------------------------------------- B13-R35（GAP-25/GL-11j 批 39）：Vec<&str> 排序后二分/position、String push 循环、Vec<i64> 二分索引和、replace+push 链、reverse 后 position 4 O 级
+/// B13-R35（P109/B13 第三十五轮；**GAP-25/GL-11j 编译器正确性——错编译检测体系化（批 39；搜索/String 链 4 O 级）**）：
+/// 6 形状×4 O 级、stderr 空（归档 b13r30；exit code=返回值低 8 位）：Q1 `Vec<&str>` ["pear","apple","kiwi"] sort；`vec_binary_search(v,"pear")`→**2**；
+/// Q2 未排序 `vec_position(v,"kiwi")`→**2**；Q3 `while i<3 { string_push_str(s,"ab") }`；len→**6**；
+/// Q4 `Vec<i64>` [40,10,30,20] sort；bs(20)=1、bs(40)=3；1+3→**4**；Q5 `string_replace(&s,"-","+")`→"a+b"；push "!"=="a+b!"；len→**4**；
+/// Q6 [1,2,3,4] reverse；`vec_position(v,2)`→**2**。
+///
+/// 不写成已验证/通用安全；不新开 IR/P0 族；IR-83 保持 OPEN；B13 非 B12/B11/B10/B9；不预判 v57。
+#[test]
+fn b13_r31_vec_str_search_string_chains_opt_levels() {
+    let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../../docs/l9.5/p36-rust-diff-probes");
+    let cases: &[(&str, i32)] = &[
+        ("b13r30/Q1_vec_str_binary_search.man", 2),
+        ("b13r30/Q2_vec_str_position.man", 2),
+        ("b13r30/Q3_string_push_loop.man", 6),
+        ("b13r30/Q4_vec_binary_search_sum.man", 4),
+        ("b13r30/Q5_replace_push_chain.man", 4),
+        ("b13r30/Q6_vec_i64_reverse_then_search.man", 2),
+    ];
+    for (rel, want) in cases {
+        let path = root.join(rel);
+        assert!(path.is_file(), "归档探针缺失：{}", path.display());
+        for opt in ["-O0", "-O2", "-O3", "-Os"] {
+            assert_eq!(
+                run_exit(&path, opt),
+                Some(*want),
+                "{rel} {opt}：搜索/String 链运行值应恒为 {want}"
+            );
+        }
+    }
+    println!(
+        "B13_BATCH39_SEARCH_STRING_CHAINS cases={} opt_levels=4",
+        cases.len()
+    );
+}

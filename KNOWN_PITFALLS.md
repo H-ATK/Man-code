@@ -159,6 +159,15 @@
 - **回归**：`crates/lanc/tests/const_array_len.rs`（17 负例）、`crates/lanc/tests/const_len_expr.rs`（表达式正例 + 22 负例）、`l-types` 单测、`const_eval_ops.rs`/`const_eval_float_cast.rs`（共享语义）、`grammar_contract`（G-S-27..30）。
 - **证据**：`docs/l9.5/gl-11a-const-array-len-2026-12-19.md`、`docs/l9.5/gl-11a-const-len-expr-2026-12-19.md`、21 §253/§254。
 
+## P-361（B13-R35，GAP-25/GL-11j 批 39：搜索/String 链 6 形状×4 O 级；miscompile 55/55；**CI：B13-R30 4/4 success**）
+- **新测试** `miscompile_probes::b13_r31_vec_str_search_string_chains_opt_levels`（归档 b13r30）：Q1 `Vec<&str>` ["pear","apple","kiwi"] sort；`vec_binary_search(v,"pear")`→**2**；Q2 未排序 `vec_position(v,"kiwi")`→**2**；Q3 `while i<3 { string_push_str(s,"ab") }`；len→**6**；Q4 `Vec<i64>` [40,10,30,20] sort；bs(20)=1、bs(40)=3；1+3→**4**；Q5 `string_replace(&s,"-","+")`→"a+b"；push "!"=="a+b!"；len→**4**；Q6 [1,2,3,4] reverse；`vec_position(v,2)`→**2**（6×4 O 级、stderr 空）。
+- **记录**：`vec_binary_search`/`vec_position` 对 `Vec<&str>` 可用（返回索引，`as i64` 可）；`string_push_str` 循环可用（String 增长）；`string_replace` 返回新 String 可再 push。
+- **计数**：`miscompile_probes` 54→**55/55**；clippy 0；tests 1961→**1962**；evidence OK（129/1966/6/1960/1962）；R-12 11/11（sha `AADCC60594F1B8FA` 沿用）。
+- **矩阵**：129 行不变（`summary.r110`）；探针 `b13r30/`。
+- **CI 回填**：**B13-R30 `39e05846` 4/4 success**；B13-R31 `de021a99`、B13-R32 `ddf89416`、B13-R33 `0ecdd89d`、B13-R34 `1ab156fb` in_progress；B13-R29 `90ec61fb` 4/4；B13-R28 `8ccec292` 4/4；B13-R27 `cfd1cb62` 4/4；B13-R26 `611a4daf` 4/4；B13-R25 a5b76d5a/R24 3eaf3014/R23 10251c33 4/4；B13-R22/R21/R19/R18/R16/R17/R14/R15 4/4；B13-R10/R12/R13 4/4；B13-R9 att2 success（att1=P-18 偶发；att1 保留）；B13-R8 4/4；B13-R6 4/4；c7bdeca7 4/4；R28/B11-R1..R6/B12-R1/B13-R1/R2/R4/R5 4/4；B13-R3/R7 docs skip；B13-R35 待；`241cd7dd` failure 如实；全量门未跑（锁 busy）。
+- **状态**：**B12 停 1/40、B11 停 6/40、B10 停 28/40（保留、不混入）**；**B13 35/40**；非 B9；B9 clean 36/40（D355）不变；IR-83 [P0] OPEN；GL-04a/GL-04c 🟡 未完成（不关闭）；GL-07 CLOSED（F1 限定；Gate-L 仍 NOT_PASSED）；无发布；P0 不 waiver；L2；1.0 未完成；不预判 v57。
+- **位置/证据**：`crates/lanc/tests/miscompile_probes.rs`、`docs/l9.5/p36-rust-diff-probes/b13r30/`、`docs/l9.5/b13-r35-vec-str-search-string-chains-opt-levels-2026-12-27.md`、B13 台账、P-361、21 §597。
+
 ## P-360（B13-R34，GAP-25/GL-11j 批 38：Vec 变更循环 6 形状×4 O 级；miscompile 54/54；CI B13-R30–R33 in_progress 队列延迟）
 - **新测试** `miscompile_probes::b13_r30_vec_mutation_loops_opt_levels`（归档 b13r29）：P1 `while i<5 { vec_push(v,i*i) }` + 索引求和→**30**；P2 `while vec_len(v)>0 { x=vec_pop(v); acc=acc*10+x }`=321→exit **65**；P3 `vec_set(v,1,9)`；1+9→**10**；P4 `while i<3 { vec_insert(v,0,i as i64) }`→[2,1,0]→**210**；P5 `while vec_len(v)>0 { x=vec_remove(v,0); acc+=x }`（4+5+6）→**15**；P6 `for s in v`（Vec<&str>）；add→+10、sub→+1；21（6×4 O 级、stderr 空）。
 - **计数**：`miscompile_probes` 53→**54/54**；clippy 0；tests 1960→**1961**；evidence OK（129/1965/6/1959/1961）；R-12 11/11（sha `AADCC60594F1B8FA` 沿用）。
