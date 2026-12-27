@@ -2695,3 +2695,39 @@ fn b13_r28_tuple_destructure_opt_levels() {
         cases.len()
     );
 }
+
+// ---------------------------------------------------------------- B13-R33（GAP-25/GL-11j 批 37）：控制流 4 O 级——函数调用作条件、早返回分级、while 内嵌套 if、for 内早返回、while+continue、布尔取反
+/// B13-R33（P107/B13 第三十三轮；**GAP-25/GL-11j 编译器正确性——错编译检测体系化（批 37；控制流 4 O 级）**）：
+/// 6 形状×4 O 级、stderr 空（归档 b13r28；记录：if/else-if/else 各分支均 return 仍 E-MISSING-RETURN（需尾部 return）；`for i in 0..10` 循环变量为 i32；`!(a==b)` 可用）：
+/// E1 `if inc(1)==2 && inc(3)==4`→**1**；E2 grade(50)=1、grade(70)=2、grade(90)=3；1+20+300→**65**；E3 while 内嵌套 if→**16**；
+/// E4 for 内早返回；find(4)→**8**；E5 `while i<6 { i+=1; if i%2==1 { continue }; acc+=i }`→**12**；E6 `(a<b) && !(a==b)`→**1**。
+///
+/// 不写成已验证/通用安全；不新开 IR/P0 族；IR-83 保持 OPEN；B13 非 B12/B11/B10/B9；不预判 v57。
+#[test]
+fn b13_r29_control_flow_opt_levels() {
+    let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../../docs/l9.5/p36-rust-diff-probes");
+    let cases: &[(&str, i32)] = &[
+        ("b13r28/E1_fn_calls_in_cond.man", 1),
+        ("b13r28/E2_else_if_chain.man", 65),
+        ("b13r28/E3_nested_if_in_while.man", 16),
+        ("b13r28/E4_early_return_in_for.man", 8),
+        ("b13r28/E5_while_continue.man", 12),
+        ("b13r28/E6_bool_negation.man", 1),
+    ];
+    for (rel, want) in cases {
+        let path = root.join(rel);
+        assert!(path.is_file(), "归档探针缺失：{}", path.display());
+        for opt in ["-O0", "-O2", "-O3", "-Os"] {
+            assert_eq!(
+                run_exit(&path, opt),
+                Some(*want),
+                "{rel} {opt}：控制流运行值应恒为 {want}"
+            );
+        }
+    }
+    println!(
+        "B13_BATCH37_CONTROL_FLOW cases={} opt_levels=4",
+        cases.len()
+    );
+}

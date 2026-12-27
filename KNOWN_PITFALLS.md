@@ -159,6 +159,15 @@
 - **回归**：`crates/lanc/tests/const_array_len.rs`（17 负例）、`crates/lanc/tests/const_len_expr.rs`（表达式正例 + 22 负例）、`l-types` 单测、`const_eval_ops.rs`/`const_eval_float_cast.rs`（共享语义）、`grammar_contract`（G-S-27..30）。
 - **证据**：`docs/l9.5/gl-11a-const-array-len-2026-12-19.md`、`docs/l9.5/gl-11a-const-len-expr-2026-12-19.md`、21 §253/§254。
 
+## P-359（B13-R33，GAP-25/GL-11j 批 37：控制流 6 形状×4 O 级；miscompile 53/53；**CI：B13-R29 4/4 success；Lead `1a2504f2` 4/4 success（确认）**）
+- **新测试** `miscompile_probes::b13_r29_control_flow_opt_levels`（归档 b13r28）：E1 `if inc(1)==2 && inc(3)==4`→**1**；E2 grade(50)=1、grade(70)=2、grade(90)=3；1+20+300→**65**；E3 while 内嵌套 if→**16**；E4 for 内早返回；find(4)→**8**；E5 `while i<6 { i+=1; if i%2==1 { continue }; acc+=i }`→**12**；E6 `(a<b) && !(a==b)`→**1**（6×4 O 级、stderr 空）。
+- **记录（v1 边界）**：**if/else-if/else 各分支均 `return` 仍 E-MISSING-RETURN**（需尾部 `return`）；`if` 不是表达式；`for i in 0..10` 循环变量为 i32（需 `i as i64`）；`!(a==b)` 可用。
+- **计数**：`miscompile_probes` 52→**53/53**；clippy 0；tests 1959→**1960**；evidence OK（129/1964/6/1958/1960）；R-12 11/11（sha `AADCC60594F1B8FA` 沿用）。
+- **矩阵**：129 行不变（`summary.r108`）；探针 `b13r28/`。
+- **CI 回填**：**B13-R29 `90ec61fb` 4/4 success**；B13-R30 `39e05846`、B13-R31 `de021a99`、B13-R32 `ddf89416` in_progress；B13-R28 `8ccec292` 4/4；B13-R27 `cfd1cb62` 4/4；B13-R26 `611a4daf` 4/4；B13-R25 a5b76d5a/R24 3eaf3014/R23 10251c33 4/4；B13-R22/R21/R19/R18/R16/R17/R14/R15 4/4；B13-R10/R12/R13 4/4；B13-R9 att2 success（att1=P-18 偶发；att1 保留）；B13-R8 4/4；B13-R6 4/4；c7bdeca7 4/4；R28/B11-R1..R6/B12-R1/B13-R1/R2/R4/R5 4/4；B13-R3/R7 docs skip；B13-R33 待；`241cd7dd` failure 如实；全量门未跑（锁 busy）。**Lead `1a2504f2` 4/4 success（本轮确认；R29 报告 in_progress 状态更新）**；`193cbc77` 4/4。
+- **状态**：**B12 停 1/40、B11 停 6/40、B10 停 28/40（保留、不混入）**；**B13 33/40**；非 B9；B9 clean 36/40（D355）不变；IR-83 [P0] OPEN；GL-04a/GL-04c 🟡 未完成（不关闭）；GL-07 CLOSED（F1 限定；Gate-L 仍 NOT_PASSED）；无发布；P0 不 waiver；L2；1.0 未完成；不预判 v57。
+- **位置/证据**：`crates/lanc/tests/miscompile_probes.rs`、`docs/l9.5/p36-rust-diff-probes/b13r28/`、`docs/l9.5/b13-r33-control-flow-opt-levels-2026-12-27.md`、B13 台账、P-359、21 §595。
+
 ## P-358（B13-R32，GAP-25/GL-11j 批 36：`let` 元组解构 6 形状×4 O 级；miscompile 52/52；**记录 v1 语法边界 E-PARSE-***）
 - **新测试** `miscompile_probes::b13_r28_tuple_destructure_opt_levels`（归档 b13r27）：D1 `let (x,y)=(5,6)`；x*10+y→**56**；D2 `fn pair()` 元组；`let (a,b)=pair()`→**34**；D3 嵌套 `let ((a,b),c)=((1,2),3)`→**123**；D4 `if c { t=(1,2) } else { t=(3,4) }`；解构 t→**12**；D5 `let (a,_)=(7,8)`→**7**；D6 `while i<2 { let (a,b)=(i,i+1); acc += a*10+b; i+=1 }`→**13**（6×4 O 级、stderr 空）。
 - **记录（v1 语法边界；E-PARSE-*；不写成已支持）**：match 不支持元组/结构体模式（`(a,b) =>` E-PARSE-TOKEN「需要模式，却看到 `(`」；`P { a, b } =>` E-PARSE-TOKEN）；match 块 arm 语句位 `1 => { acc = ... }` → E-PARSE-EXPR；结构体解构 let `let P { a, b } = p` → E-PARSE-EXPR；match 字符串字面量模式 → E-PARSE-TOKEN；`let (a,b)=vec_get(v,1)` 可（BB10 探针 34，未归档）。

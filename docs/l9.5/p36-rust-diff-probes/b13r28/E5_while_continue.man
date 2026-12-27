@@ -1,0 +1,28 @@
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+fn inc(x: i64) i64 {
+    return x + 1i64
+}
+fn grade(n: i64) i64 {
+    if n < 60i64 { return 1i64 }
+    if n < 80i64 { return 2i64 }
+    return 3i64
+}
+fn find(n: i64) i64 {
+    for i in 0..10 {
+        if i as i64 == n { return i as i64 * 2i64 }
+    }
+    return 0i64 - 1i64
+}
+fn main() i64 {
+    let mut i: i64 = 0i64
+    let mut acc: i64 = 0i64
+    while i < 6i64 {
+        i = i + 1i64
+        if i % 2i64 == 1i64 { continue }
+        acc = acc + i
+    }
+    return acc
+}
