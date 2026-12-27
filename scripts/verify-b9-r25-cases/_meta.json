@@ -1,0 +1,182 @@
+[
+  {
+    "name": "B9R25_vec_push_reuse",
+    "round": "B9R25",
+    "kind": "reject_fix",
+    "role": "container API fixed: vec_push(vv,w2); w2 reuse; R24 allow -> R25 reject (Rust E0382)"
+  },
+  {
+    "name": "B9R25_vec_set_reuse",
+    "round": "B9R25",
+    "kind": "reject_fix",
+    "role": "container API fixed: vec_set(vv,0,w2); w2 reuse; R24 allow -> R25 reject (Rust E0382)"
+  },
+  {
+    "name": "B9R25_field_partial_ok",
+    "round": "B9R25",
+    "kind": "allow_fix",
+    "role": "R21 FP fixed: let h = sa.w.inner; h used; source unused; R24 reject -> R25 allow; Rust allow"
+  },
+  {
+    "name": "B9R25_field_w2_ok",
+    "round": "B9R25",
+    "kind": "allow_fix",
+    "role": "R21 FP fixed: let h = sa.w; h used; R24 reject -> R25 allow; Rust allow"
+  },
+  {
+    "name": "B9R25_local_field_sibling_ok",
+    "round": "B9R25",
+    "kind": "allow_fix",
+    "role": "R21 FP fixed: let h = w2.inner; sibling w2.r used; R24 reject -> R25 allow; Rust allow"
+  },
+  {
+    "name": "B9R25_tuple_sibling_ok",
+    "round": "B9R25",
+    "kind": "allow_fix",
+    "role": "R21 FP fixed: let h = t.0; sibling t.1 used; R24 reject -> R25 allow; Rust allow"
+  },
+  {
+    "name": "B9R25_p35d_a_branch_field",
+    "round": "B9R25",
+    "kind": "allow_fix",
+    "role": "P35d (a): branch field move / else field use; R24 reject -> R25 allow; Rust allow"
+  },
+  {
+    "name": "B9R25_p35d_b_both_move",
+    "round": "B9R25",
+    "kind": "allow_fix",
+    "role": "P35d (b): both branches move sa.w; R24 reject -> R25 allow; Rust allow"
+  },
+  {
+    "name": "B9R25_p35d_c_field_reinit",
+    "round": "B9R25",
+    "kind": "allow_fix",
+    "role": "P35d (c): field reinit after move then use; R24 reject -> R25 allow; Rust allow"
+  },
+  {
+    "name": "B9R25_field_source_reuse_rej",
+    "round": "B9R25",
+    "kind": "reject_kept",
+    "role": "source field reuse after partial move; R24/R25 reject; Rust E0382"
+  },
+  {
+    "name": "B9R25_w2_source_reuse_rej",
+    "round": "B9R25",
+    "kind": "reject_kept",
+    "role": "sa.w source reuse; R24/R25 reject; Rust E0382"
+  },
+  {
+    "name": "B9R25_local_field_reuse_rej",
+    "round": "B9R25",
+    "kind": "reject_kept",
+    "role": "local field source reuse; R24/R25 reject; Rust E0382"
+  },
+  {
+    "name": "B9R25_tuple_reuse_rej",
+    "round": "B9R25",
+    "kind": "reject_kept",
+    "role": "tuple t.0 source reuse; R24/R25 reject; Rust E0382"
+  },
+  {
+    "name": "B9R25_branch_move_join_rej",
+    "round": "B9R25",
+    "kind": "reject_kept",
+    "role": "field move in branch then join use; R24/R25 reject; Rust E0382"
+  },
+  {
+    "name": "B9R25_subfield_write_rej",
+    "round": "B9R25",
+    "kind": "reject_kept",
+    "role": "write subfield after field move; R24/R25 reject; Rust E0382"
+  },
+  {
+    "name": "B9R25_deref_move_rej",
+    "round": "B9R25",
+    "kind": "reject_kept",
+    "role": "deref move let h = *r; R24 reject -> R25 reject (E0507); Rust E0507"
+  },
+  {
+    "name": "B9R25_elem_local_move_rej",
+    "round": "B9R25",
+    "kind": "reject_kept",
+    "role": "element source local move let h = sa.arr[0].inner; R24/R25 reject; Rust E0508"
+  },
+  {
+    "name": "B9R25_cross_local_reuse_rej",
+    "round": "B9R25",
+    "kind": "reject_kept",
+    "role": "cross-local sa.arr[0]=sb.w; sb.w reuse; R24/R25 reject (E-BORROW-CONFLICT); Rust E0382"
+  },
+  {
+    "name": "B9R25_r21_arg_field_fp",
+    "round": "B9R25",
+    "kind": "reject_kept",
+    "role": "R21 ① FP kept: take_wn(sa.w.inner) rejected; R24/R25 reject; Rust allow (FP -> R26+)"
+  },
+  {
+    "name": "B9R25_r21_arg_elem_rej",
+    "round": "B9R25",
+    "kind": "reject_kept",
+    "role": "element arg projection take_wn(sa.arr[0].inner); R24/R25 reject; Rust E0508"
+  },
+  {
+    "name": "B9R25_vec_push_legal_ok",
+    "round": "B9R25",
+    "kind": "allow",
+    "role": "legal vec_push; source unused; Rust allow"
+  },
+  {
+    "name": "B9R25_vec_set_legal_ok",
+    "round": "B9R25",
+    "kind": "allow",
+    "role": "legal vec_set; source unused; Rust allow"
+  },
+  {
+    "name": "B9R25_C_target_use_ok",
+    "round": "B9R25",
+    "kind": "allow",
+    "role": "C target use allowed; Rust allow"
+  },
+  {
+    "name": "B9R25_C_target_sibling_ok",
+    "round": "B9R25",
+    "kind": "allow",
+    "role": "C target+sibling allowed; Rust allow"
+  },
+  {
+    "name": "B9R25_field_target_sibling_ok",
+    "round": "B9R25",
+    "kind": "allow",
+    "role": "field target+sibling allowed; Rust allow"
+  },
+  {
+    "name": "B9R25_branch_excl_local_ok",
+    "round": "B9R25",
+    "kind": "allow",
+    "role": "CFG branch exclusive local move; Rust allow"
+  },
+  {
+    "name": "B9R25_branch_move_only_ok",
+    "round": "B9R25",
+    "kind": "allow",
+    "role": "branch move, no later use; Rust allow"
+  },
+  {
+    "name": "B9R25_sort_heap_proxy_ok",
+    "round": "B9R25",
+    "kind": "allow",
+    "role": "sort_heap fix proxy: &mut Vec<i64> param index read/write; Rust allow"
+  },
+  {
+    "name": "B9R25_legal_call_move_ok",
+    "round": "B9R25",
+    "kind": "allow",
+    "role": "legal call move; Rust allow"
+  },
+  {
+    "name": "B9R25_entry_reinit_ok",
+    "round": "B9R25",
+    "kind": "allow",
+    "role": "entry reinit; Rust allow"
+  }
+]

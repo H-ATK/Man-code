@@ -1,0 +1,176 @@
+{
+  "B9R25_vec_push_reuse": {
+    "rc": 1,
+    "codes": [
+      "E0382"
+    ],
+    "first_error": "error[E0382]: borrow of moved value: `w2`"
+  },
+  "B9R25_vec_set_reuse": {
+    "rc": 1,
+    "codes": [
+      "E0382"
+    ],
+    "first_error": "error[E0382]: use of moved value: `w2`"
+  },
+  "B9R25_field_partial_ok": {
+    "rc": 0,
+    "codes": [],
+    "first_error": ""
+  },
+  "B9R25_field_w2_ok": {
+    "rc": 0,
+    "codes": [],
+    "first_error": ""
+  },
+  "B9R25_local_field_sibling_ok": {
+    "rc": 0,
+    "codes": [],
+    "first_error": ""
+  },
+  "B9R25_tuple_sibling_ok": {
+    "rc": 0,
+    "codes": [],
+    "first_error": ""
+  },
+  "B9R25_p35d_a_branch_field": {
+    "rc": 0,
+    "codes": [],
+    "first_error": ""
+  },
+  "B9R25_p35d_b_both_move": {
+    "rc": 0,
+    "codes": [],
+    "first_error": ""
+  },
+  "B9R25_p35d_c_field_reinit": {
+    "rc": 0,
+    "codes": [],
+    "first_error": ""
+  },
+  "B9R25_field_source_reuse_rej": {
+    "rc": 1,
+    "codes": [
+      "E0382"
+    ],
+    "first_error": "error[E0382]: borrow of moved value: `sa.w.inner`"
+  },
+  "B9R25_w2_source_reuse_rej": {
+    "rc": 1,
+    "codes": [
+      "E0382"
+    ],
+    "first_error": "error[E0382]: borrow of moved value: `sa.w`"
+  },
+  "B9R25_local_field_reuse_rej": {
+    "rc": 1,
+    "codes": [
+      "E0382"
+    ],
+    "first_error": "error[E0382]: borrow of moved value: `w2.inner`"
+  },
+  "B9R25_tuple_reuse_rej": {
+    "rc": 1,
+    "codes": [
+      "E0382"
+    ],
+    "first_error": "error[E0382]: borrow of moved value: `t.0`"
+  },
+  "B9R25_branch_move_join_rej": {
+    "rc": 1,
+    "codes": [
+      "E0382"
+    ],
+    "first_error": "error[E0382]: borrow of moved value: `sa.w`"
+  },
+  "B9R25_subfield_write_rej": {
+    "rc": 1,
+    "codes": [
+      "E0382"
+    ],
+    "first_error": "error[E0382]: use of moved value: `sa.w.inner.r`"
+  },
+  "B9R25_deref_move_rej": {
+    "rc": 1,
+    "codes": [
+      "E0507"
+    ],
+    "first_error": "error[E0507]: cannot move out of `*r` which is behind a mutable reference"
+  },
+  "B9R25_elem_local_move_rej": {
+    "rc": 1,
+    "codes": [
+      "E0508"
+    ],
+    "first_error": "error[E0508]: cannot move out of type `[W2117<'_>; 2]`, a non-copy array"
+  },
+  "B9R25_cross_local_reuse_rej": {
+    "rc": 1,
+    "codes": [
+      "E0382"
+    ],
+    "first_error": "error[E0382]: borrow of moved value: `sb.w`"
+  },
+  "B9R25_r21_arg_field_fp": {
+    "rc": 0,
+    "codes": [],
+    "first_error": ""
+  },
+  "B9R25_r21_arg_elem_rej": {
+    "rc": 1,
+    "codes": [
+      "E0508"
+    ],
+    "first_error": "error[E0508]: cannot move out of type `[W2117<'_>; 2]`, a non-copy array"
+  },
+  "B9R25_vec_push_legal_ok": {
+    "rc": 0,
+    "codes": [],
+    "first_error": ""
+  },
+  "B9R25_vec_set_legal_ok": {
+    "rc": 0,
+    "codes": [],
+    "first_error": ""
+  },
+  "B9R25_C_target_use_ok": {
+    "rc": 0,
+    "codes": [],
+    "first_error": ""
+  },
+  "B9R25_C_target_sibling_ok": {
+    "rc": 0,
+    "codes": [],
+    "first_error": ""
+  },
+  "B9R25_field_target_sibling_ok": {
+    "rc": 0,
+    "codes": [],
+    "first_error": ""
+  },
+  "B9R25_branch_excl_local_ok": {
+    "rc": 0,
+    "codes": [],
+    "first_error": ""
+  },
+  "B9R25_branch_move_only_ok": {
+    "rc": 0,
+    "codes": [],
+    "first_error": ""
+  },
+  "B9R25_sort_heap_proxy_ok": {
+    "rc": 0,
+    "codes": [],
+    "first_error": ""
+  },
+  "B9R25_legal_call_move_ok": {
+    "rc": 0,
+    "codes": [],
+    "first_error": ""
+  },
+  "B9R25_entry_reinit_ok": {
+    "rc": 0,
+    "codes": [],
+    "first_error": ""
+  }
+}

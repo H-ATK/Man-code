@@ -1,0 +1,151 @@
+{
+  "schema": "man-verify-b9-r25-r26-batch/v1",
+  "at": "2026-12-27T11:01:04+0800",
+  "task": "task-107 (verify-release; P35 B9 R21-R30; batch R25-R26 per D293; P35e/P35f pending; R27 WIP)",
+  "status": "B9-R25 and B9-R26 independently verified as batch (D293 cadence): R25 c91b5f27/backfill 5325e630 (gate 820.3s/1887 PASS; CI 52043234024 success 4/4; borrow 155/155; R-12 11/11; real_bench 1 passed 16.51s); R26 58bb550b/backfill 0dbc5d5b (gate 796.1s/1888 PASS; CI 52045956329 success 4/4; borrow 156/156; R-12 11/11; real_bench 1 passed 25.00s); R25 probes 60/60 (Rust 30=12 rej+18 allow; diffs R24 3, R23 3, R22 2, R21 4, older 0); R26 probes 60/60 (Rust 30=13 rej+17 allow; diff R25 1, older 0); R25 closes R21 4 FP (field/tuple partial move), P35d container bare-local FN, P35d a/b/c field-path CFG; R26 closes P35e A-E container field/inner/element/deref sources and R21 (1) field/tuple arg+aggregate partial-move FP; IR-83 [P0] OPEN; residual return-ref GAP/VecExtend/VecGet/HashMapGet/complex reinit/closure env field -> R27+; R25/R26 not clean; R27 WIP untouched; no v57; no signoff/close",
+  "rounds": {
+    "B9_R25": {
+      "fix": "c91b5f27",
+      "backfill": "5325e630",
+      "gate": "attempt1 PASS 10:17:00-10:30:44 (820.3s; 1887 passed/0 failed/6 ignored/146 lines; QEMU 8/8; QUALITY GATE PASSED; evidence OK)",
+      "ci": {
+        "run": 52043234024,
+        "head": "c91b5f27",
+        "status": "completed/success",
+        "attempt": 1,
+        "jobs": "4/4",
+        "releases": 0
+      },
+      "scope": {
+        "crates": "l-borrow/check.rs +252/-135; borrow_soundness.rs +86/-10",
+        "fix_files": 12,
+        "backfill_files": 9,
+        "backfill_docs_only": true
+      },
+      "tests": 1887,
+      "borrow": "155/155 (53.62s)",
+      "r12": "11/11",
+      "real_bench": "1 passed/0 failed (16.51s)",
+      "probes": {
+        "count": 30,
+        "checks": "60/60 (B9R24/B9R25)",
+        "rust": "30=12 reject+18 allow",
+        "reject_fix_2": "container bare-local FN fixed: vec_push(vv,w2) then w2 reuse; vec_set(vv,0,w2) then w2 reuse (R24 allow -> R25 reject; Rust E0382)",
+        "allow_fix_7": "R21 4 FP fixed (let h=sa.w.inner; let h=sa.w; let h=w2.inner + sibling w2.r; let h=t.0 + sibling t.1) + P35d a/b/c (branch field move/else use; both branches move; field reinit after move) (R24 reject -> R25 allow; Rust allow)",
+        "reject_kept_11": "field/tuple source reuse (4); branch field move then join use; subfield write after move; deref move let h=*r (E0507); element local move let h=sa.arr[0].inner (E0508); cross-local reuse (E-BORROW-CONFLICT vs Rust E0382); R21 (1) arg field FP kept take_wn(sa.w.inner); arg element reject take_wn(sa.arr[0].inner)",
+        "allow_10": "vec_push legal; vec_set legal; C target use; C target+sibling; field target+sibling; CFG branch exclusive local move; branch move only; sort_heap proxy; legal call move; entry reinit"
+      },
+      "diffs": "R24 3 (2 R21 FP + vec push reuse fixed); R23 3; R22 2; R21 4 (4 FP); R20..R1+B8+B7 0"
+    },
+    "B9_R26": {
+      "fix": "58bb550b",
+      "backfill": "0dbc5d5b",
+      "gate": "attempt1 PASS 10:42:34-10:55:54 (796.1s; 1888 passed/0 failed/6 ignored/146 lines; QEMU 8/8; QUALITY GATE PASSED; evidence OK)",
+      "ci": {
+        "run": 52045956329,
+        "head": "58bb550b",
+        "status": "completed/success",
+        "attempt": 1,
+        "jobs": "4/4",
+        "releases": 0
+      },
+      "scope": {
+        "crates": "l-borrow/check.rs +119/-36; borrow_soundness.rs +93/-0",
+        "fix_files": 11,
+        "backfill_files": 9,
+        "backfill_docs_only": true
+      },
+      "tests": 1888,
+      "borrow": "156/156 (34.33s)",
+      "r12": "11/11",
+      "real_bench": "1 passed/0 failed (25.00s)",
+      "probes": {
+        "count": 30,
+        "checks": "60/60 (B9R25/B9R26)",
+        "rust": "30=13 reject+17 allow",
+        "reject_fix_7": "P35e A-E + element/deref container sources (R25 allow -> R26 reject): vec_push(vv,sa.w) reuse E0382; vec_push(vv,sa.w.inner) reuse E0382; vec_push(vv,sa.arr[0]) E0508; vec_set(vv,0,sa.w) reuse E0382; vec_insert(vv,0,sa.w) reuse E0382; vec_push(vv,sa.arr[0].inner) E0508; vec_push(vv,*r) E0507",
+        "allow_fix_6": "R21 (1) field/tuple arg+aggregate partial moves (R25 reject -> R26 allow; Rust allow): take_wn(sa.w.inner); take_w2(sa.w); O(sa.w); take_w2(t.0)+t.1; (sa.w,5); take_wn(w2.inner)",
+        "reject_kept_6": "arg field move then source reuse; take_two(sa.w,sa.w); (sa.w,sa.w); element arg take_wn(sa.arr[0].inner); O(sa.arr[0]); deref arg take_w2(*r)",
+        "allow_11": "vec_push(sa.w); vec_push(sa.w.inner); vec_set(sa.w); vec_insert(sa.w); vec_push(w2); C target; branch field exclusive; legal call; sort_heap proxy; R21 FP partial field; tuple sibling"
+      },
+      "diffs": "R25 1 (R21 (1) arg field FP fixed: B9R25_r21_arg_field_fp reject->allow); R24/R23/R22/R21/R20..R1+B8+B7 0"
+    }
+  },
+  "ir83": {
+    "status": "OPEN [P0]",
+    "v56": {
+      "findings": 83,
+      "open": 8,
+      "open_p0": [
+        "IR-01",
+        "IR-02",
+        "IR-03",
+        "IR-83"
+      ],
+      "open_p2": [
+        "IR-28",
+        "IR-29",
+        "IR-35",
+        "IR-38"
+      ],
+      "closed": 67,
+      "p0_closed": "45/41"
+    },
+    "r25_closed": "R21 4 FP (field/tuple partial move); P35d container bare-local moves; P35d a/b/c field-path CFG",
+    "r26_closed": "P35e A-E container field/inner/element/deref sources; R21 (1) arg/aggregate field+tuple partial moves",
+    "residual_ack": "return-ref GAP (no lifetime; return t.0/return w); VecExtend/VecGet/HashMapGet untracked; complex/loop reinit combos; closure env field capture (existing closure rules); HashMapInsert/HashMapGetOrInsert field sources claimed tracked by R26 but P35f did not independently construct probes (syntax unconfirmed; NOT treated as verified by this batch) -> R27+",
+    "fp_kept": "R21 (1) arg element/deref (correct rejects E0508/E0507); return-ref structural FP (GAP)"
+  },
+  "notes": [
+    "R25 probes: R21 4 FP fixed verified on R21/R22/R23/R24 probe sets (4/2/2/3 diffs expected); P35d a/b/c fixed; container bare-local vec_push/vec_set reuse now rejects; element-source to named local and deref move reject kept",
+    "R26 probes: P35e A-E fixed; R21 (1) arg/aggregate field+tuple partial moves now allow; same-statement double moves reject; element+deref args/container sources reject E0508/E0507; source reuse after arg move rejects",
+    "Regression: R26 matrix compared R25 build vs R26 build; R25 probes 60/60 with 1 expected diff (B9R25_r21_arg_field_fp reject->allow); R24/R23/R22/R21/R20..R1+B8+B7 0 diff",
+    "R27 WIP observed (check.rs, borrow_soundness.rs; P35f report 10:57) — not touched, no R27 result",
+    "no v57; IR-83 not closed; R25/R26 not clean; P35e/P35f pending; batch per D293; P35 final after R30"
+  ],
+  "v56": {
+    "findings": 83,
+    "open": 8,
+    "open_p0": [
+      "IR-01",
+      "IR-02",
+      "IR-03",
+      "IR-83"
+    ],
+    "open_p2": [
+      "IR-28",
+      "IR-29",
+      "IR-35",
+      "IR-38"
+    ],
+    "closed": 67,
+    "p0_closed": "45/41",
+    "b9": "26/40",
+    "b8_archived": "29/40",
+    "v57": "not predicted"
+  },
+  "verdict": {
+    "b9_r25": "PASS (R21 4 FP + P35d container bare-local + a/b/c verified; R21 (1) arg FP kept; regressions expected only)",
+    "b9_r26": "PASS (P35e A-E + R21 (1) arg/aggregate field/tuple partial moves verified; regressions expected only)",
+    "batch": "R25-R26 verified (P35 6/10 rounds R21-R26); R27-R30 pending; P35e/P35f pending; R25/R26 not clean; R27 WIP untouched; no v57; no signoff/close",
+    "signoff": false
+  },
+  "evidence": {
+    "docs": [
+      "docs/l9.5/verify-b9-r25-r26-2026-12-27.{md,json}",
+      "verify-b9-r25-{matrix-raw,rust-results,r12}.json",
+      "verify-b9-r26-{matrix-raw,rust-results,r12}.json"
+    ],
+    "scripts": [
+      "scripts/verify-b9-r25-*",
+      "scripts/verify-b9-r26-*"
+    ],
+    "archive": "Man大文件/b9-r25-r26-verify-2026-12-27/"
+  },
+  "limits": [
+    "B9-R25/R26 only; IR-83 OPEN; return-ref GAP/VecExtend/VecGet/HashMapGet/complex reinit/closure env field -> R27+; HashMap field sources not independently verified; R27 WIP untouched; R25/R26 not clean; P35e/P35f/P35 final pending; no gate rerun (reused gate/CI records + independent real_bench tests); no signoff/close; no v57"
+  ],
+  "pending": [
+    "P35e/P35f + verify R25-R26 -> R25/R26 clean; R27-R30; P35 final after R30; IR-83 OPEN (return-ref GAP, VecExtend/VecGet/HashMapGet, complex reinit, closure env field, HashMap field sources -> R27+); v56 unchanged; C+4 frozen/C+5=A; GAP-35 OPEN; no release/P0 no waiver/L2"
+  ]
+}

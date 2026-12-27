@@ -1,0 +1,178 @@
+{
+  "B9R26_A_vec_push_field_reuse": {
+    "rc": 1,
+    "codes": [
+      "E0382"
+    ],
+    "first_error": "error[E0382]: borrow of moved value: `sa.w`"
+  },
+  "B9R26_B_vec_push_inner_reuse": {
+    "rc": 1,
+    "codes": [
+      "E0382"
+    ],
+    "first_error": "error[E0382]: borrow of moved value: `sa.w.inner`"
+  },
+  "B9R26_C_vec_push_elem": {
+    "rc": 1,
+    "codes": [
+      "E0508"
+    ],
+    "first_error": "error[E0508]: cannot move out of type `[W2118<'_>; 2]`, a non-copy array"
+  },
+  "B9R26_D_vec_set_field_reuse": {
+    "rc": 1,
+    "codes": [
+      "E0382"
+    ],
+    "first_error": "error[E0382]: use of moved value: `sa.w`"
+  },
+  "B9R26_E_vec_insert_field_reuse": {
+    "rc": 1,
+    "codes": [
+      "E0382"
+    ],
+    "first_error": "error[E0382]: use of moved value: `sa.w`"
+  },
+  "B9R26_vec_push_elem_inner": {
+    "rc": 1,
+    "codes": [
+      "E0508"
+    ],
+    "first_error": "error[E0508]: cannot move out of type `[W2118<'_>; 2]`, a non-copy array"
+  },
+  "B9R26_vec_push_deref": {
+    "rc": 1,
+    "codes": [
+      "E0507"
+    ],
+    "first_error": "error[E0507]: cannot move out of `*r` which is behind a mutable reference"
+  },
+  "B9R26_arg_field_partial_ok": {
+    "rc": 0,
+    "codes": [],
+    "first_error": ""
+  },
+  "B9R26_arg_field_w2_ok": {
+    "rc": 0,
+    "codes": [],
+    "first_error": ""
+  },
+  "B9R26_agg_field_move_ok": {
+    "rc": 0,
+    "codes": [],
+    "first_error": ""
+  },
+  "B9R26_arg_tuple_partial_ok": {
+    "rc": 0,
+    "codes": [],
+    "first_error": ""
+  },
+  "B9R26_tuple_agg_field_move_ok": {
+    "rc": 0,
+    "codes": [],
+    "first_error": ""
+  },
+  "B9R26_local_field_arg_ok": {
+    "rc": 0,
+    "codes": [],
+    "first_error": ""
+  },
+  "B9R26_arg_field_reuse_rej": {
+    "rc": 1,
+    "codes": [
+      "E0382"
+    ],
+    "first_error": "error[E0382]: borrow of moved value: `sa.w.inner`"
+  },
+  "B9R26_take_two_same_rej": {
+    "rc": 1,
+    "codes": [
+      "E0382"
+    ],
+    "first_error": "error[E0382]: use of moved value: `sa.w`"
+  },
+  "B9R26_tuple_same_rej": {
+    "rc": 1,
+    "codes": [
+      "E0382"
+    ],
+    "first_error": "error[E0382]: use of moved value: `sa.w`"
+  },
+  "B9R26_arg_elem_rej": {
+    "rc": 1,
+    "codes": [
+      "E0508"
+    ],
+    "first_error": "error[E0508]: cannot move out of type `[W2118<'_>; 2]`, a non-copy array"
+  },
+  "B9R26_agg_elem_rej": {
+    "rc": 1,
+    "codes": [
+      "E0508"
+    ],
+    "first_error": "error[E0508]: cannot move out of type `[W2118<'_>; 2]`, a non-copy array"
+  },
+  "B9R26_arg_deref_rej": {
+    "rc": 1,
+    "codes": [
+      "E0507"
+    ],
+    "first_error": "error[E0507]: cannot move out of `*r` which is behind a mutable reference"
+  },
+  "B9R26_vec_push_field_ok": {
+    "rc": 0,
+    "codes": [],
+    "first_error": ""
+  },
+  "B9R26_vec_push_inner_ok": {
+    "rc": 0,
+    "codes": [],
+    "first_error": ""
+  },
+  "B9R26_vec_set_field_ok": {
+    "rc": 0,
+    "codes": [],
+    "first_error": ""
+  },
+  "B9R26_vec_insert_field_ok": {
+    "rc": 0,
+    "codes": [],
+    "first_error": ""
+  },
+  "B9R26_vec_push_bare_ok": {
+    "rc": 0,
+    "codes": [],
+    "first_error": ""
+  },
+  "B9R26_C_target_use_ok": {
+    "rc": 0,
+    "codes": [],
+    "first_error": ""
+  },
+  "B9R26_branch_field_excl_ok": {
+    "rc": 0,
+    "codes": [],
+    "first_error": ""
+  },
+  "B9R26_legal_call_bare_ok": {
+    "rc": 0,
+    "codes": [],
+    "first_error": ""
+  },
+  "B9R26_sort_heap_proxy_ok": {
+    "rc": 0,
+    "codes": [],
+    "first_error": ""
+  },
+  "B9R26_field_partial_ok": {
+    "rc": 0,
+    "codes": [],
+    "first_error": ""
+  },
+  "B9R26_tuple_sibling_ok": {
+    "rc": 0,
+    "codes": [],
+    "first_error": ""
+  }
+}

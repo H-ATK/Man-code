@@ -1,0 +1,607 @@
+{
+  "schema": "man-verify-verify-b9-r26/v1",
+  "at": "2026-12-27T10:59:25+0800",
+  "tagA": "B9R25",
+  "tagB": "B9R26",
+  "builds": {
+    "B9R25": {
+      "path": "C:\\tmp\\b9-R25-target\\debug\\lanc.exe",
+      "sha256": "661fa1ede85dc146c0e11d8489e8764310adef36b07d37c9e57555632ec9033e",
+      "bytes": 8699904
+    },
+    "B9R26": {
+      "path": "C:\\tmp\\b9-R26-target\\debug\\lanc.exe",
+      "sha256": "4eb397d029e168a832d6f1decc265ce29c26950fbba9372fcb9bb5268e740f14",
+      "bytes": 8704000
+    }
+  },
+  "cases": [
+    {
+      "name": "B9R26_A_vec_push_field_reuse",
+      "round": "B9R26",
+      "kind": "reject_fix",
+      "role": "P35e A: vec_push(vv,sa.w); sa.w reuse; R25 allow -> R26 reject (Rust E0382)"
+    },
+    {
+      "name": "B9R26_B_vec_push_inner_reuse",
+      "round": "B9R26",
+      "kind": "reject_fix",
+      "role": "P35e B: vec_push(vv,sa.w.inner); reuse; R25 allow -> R26 reject (Rust E0382)"
+    },
+    {
+      "name": "B9R26_C_vec_push_elem",
+      "round": "B9R26",
+      "kind": "reject_fix",
+      "role": "P35e C: vec_push(vv,sa.arr[0]) (source unused); R25 allow -> R26 reject (Rust E0508)"
+    },
+    {
+      "name": "B9R26_D_vec_set_field_reuse",
+      "round": "B9R26",
+      "kind": "reject_fix",
+      "role": "P35e D: vec_set(vv,0,sa.w); reuse; R25 allow -> R26 reject (Rust E0382)"
+    },
+    {
+      "name": "B9R26_E_vec_insert_field_reuse",
+      "round": "B9R26",
+      "kind": "reject_fix",
+      "role": "P35e E: vec_insert(vv,0,sa.w); reuse; R25 allow -> R26 reject (Rust E0382)"
+    },
+    {
+      "name": "B9R26_vec_push_elem_inner",
+      "round": "B9R26",
+      "kind": "reject_fix",
+      "role": "vec_push(vv,sa.arr[0].inner); R25 allow -> R26 reject (Rust E0508)"
+    },
+    {
+      "name": "B9R26_vec_push_deref",
+      "round": "B9R26",
+      "kind": "reject_fix",
+      "role": "vec_push(vv,*r) deref source; R25 allow -> R26 reject (Rust E0507)"
+    },
+    {
+      "name": "B9R26_arg_field_partial_ok",
+      "round": "B9R26",
+      "kind": "allow_fix",
+      "role": "R21 ① FP fixed: take_wn(sa.w.inner) source unused; R25 reject -> R26 allow; Rust allow"
+    },
+    {
+      "name": "B9R26_arg_field_w2_ok",
+      "round": "B9R26",
+      "kind": "allow_fix",
+      "role": "R21 ① FP fixed: take_w2(sa.w) source unused; R25 reject -> R26 allow; Rust allow"
+    },
+    {
+      "name": "B9R26_agg_field_move_ok",
+      "round": "B9R26",
+      "kind": "allow_fix",
+      "role": "R21 ① FP fixed: O2118(sa.w) aggregate field move; R25 reject -> R26 allow; Rust allow"
+    },
+    {
+      "name": "B9R26_arg_tuple_partial_ok",
+      "round": "B9R26",
+      "kind": "allow_fix",
+      "role": "R21 ① FP fixed: take_w2(t.0) then t.1; R25 reject -> R26 allow; Rust allow"
+    },
+    {
+      "name": "B9R26_tuple_agg_field_move_ok",
+      "round": "B9R26",
+      "kind": "allow_fix",
+      "role": "R21 ① FP fixed: (sa.w,5) tuple agg; R25 reject -> R26 allow; Rust allow"
+    },
+    {
+      "name": "B9R26_local_field_arg_ok",
+      "round": "B9R26",
+      "kind": "allow_fix",
+      "role": "R21 ① FP fixed: take_wn(w2.inner) local; R25 reject -> R26 allow; Rust allow"
+    },
+    {
+      "name": "B9R26_arg_field_reuse_rej",
+      "round": "B9R26",
+      "kind": "reject_kept",
+      "role": "arg field move then source reuse; R25/R26 reject; Rust E0382"
+    },
+    {
+      "name": "B9R26_take_two_same_rej",
+      "round": "B9R26",
+      "kind": "reject_kept",
+      "role": "same-statement double move take_two(sa.w, sa.w); R25/R26 reject; Rust E0382"
+    },
+    {
+      "name": "B9R26_tuple_same_rej",
+      "round": "B9R26",
+      "kind": "reject_kept",
+      "role": "same-statement tuple double move (sa.w, sa.w); R25/R26 reject; Rust E0382"
+    },
+    {
+      "name": "B9R26_arg_elem_rej",
+      "round": "B9R26",
+      "kind": "reject_kept",
+      "role": "element arg take_wn(sa.arr[0].inner); R25/R26 reject; Rust E0508"
+    },
+    {
+      "name": "B9R26_agg_elem_rej",
+      "round": "B9R26",
+      "kind": "reject_kept",
+      "role": "element aggregate O2118(sa.arr[0]); R25/R26 reject; Rust E0508"
+    },
+    {
+      "name": "B9R26_arg_deref_rej",
+      "round": "B9R26",
+      "kind": "reject_kept",
+      "role": "deref arg take_w2(*r); R25/R26 reject; Rust E0507"
+    },
+    {
+      "name": "B9R26_vec_push_field_ok",
+      "round": "B9R26",
+      "kind": "allow",
+      "role": "legal vec_push(vv,sa.w), source unused; Rust allow"
+    },
+    {
+      "name": "B9R26_vec_push_inner_ok",
+      "round": "B9R26",
+      "kind": "allow",
+      "role": "legal vec_push(vv,sa.w.inner), source unused; Rust allow"
+    },
+    {
+      "name": "B9R26_vec_set_field_ok",
+      "round": "B9R26",
+      "kind": "allow",
+      "role": "legal vec_set(vv,0,sa.w), source unused; Rust allow"
+    },
+    {
+      "name": "B9R26_vec_insert_field_ok",
+      "round": "B9R26",
+      "kind": "allow",
+      "role": "legal vec_insert(vv,0,sa.w), source unused; Rust allow"
+    },
+    {
+      "name": "B9R26_vec_push_bare_ok",
+      "round": "B9R26",
+      "kind": "allow",
+      "role": "legal vec_push(vv,w2) bare local; Rust allow"
+    },
+    {
+      "name": "B9R26_C_target_use_ok",
+      "round": "B9R26",
+      "kind": "allow",
+      "role": "C target use allowed; Rust allow"
+    },
+    {
+      "name": "B9R26_branch_field_excl_ok",
+      "round": "B9R26",
+      "kind": "allow",
+      "role": "branch field move/else use allowed; Rust allow"
+    },
+    {
+      "name": "B9R26_legal_call_bare_ok",
+      "round": "B9R26",
+      "kind": "allow",
+      "role": "legal take_w2(w2) bare local; Rust allow"
+    },
+    {
+      "name": "B9R26_sort_heap_proxy_ok",
+      "round": "B9R26",
+      "kind": "allow",
+      "role": "sort_heap proxy: &mut Vec<i64> param index; Rust allow"
+    },
+    {
+      "name": "B9R26_field_partial_ok",
+      "round": "B9R26",
+      "kind": "allow",
+      "role": "R21 4 FP: let h = sa.w.inner; h used; Rust allow"
+    },
+    {
+      "name": "B9R26_tuple_sibling_ok",
+      "round": "B9R26",
+      "kind": "allow",
+      "role": "R21 4 FP: let h = t.0; t.1 used; Rust allow"
+    }
+  ],
+  "matrix": {
+    "B9R25": {
+      "B9R26_A_vec_push_field_reuse": {
+        "rc": 0,
+        "actual": "allow",
+        "eb": false,
+        "first": ""
+      },
+      "B9R26_B_vec_push_inner_reuse": {
+        "rc": 0,
+        "actual": "allow",
+        "eb": false,
+        "first": ""
+      },
+      "B9R26_C_vec_push_elem": {
+        "rc": 0,
+        "actual": "allow",
+        "eb": false,
+        "first": ""
+      },
+      "B9R26_D_vec_set_field_reuse": {
+        "rc": 0,
+        "actual": "allow",
+        "eb": false,
+        "first": ""
+      },
+      "B9R26_E_vec_insert_field_reuse": {
+        "rc": 0,
+        "actual": "allow",
+        "eb": false,
+        "first": ""
+      },
+      "B9R26_vec_push_elem_inner": {
+        "rc": 0,
+        "actual": "allow",
+        "eb": false,
+        "first": ""
+      },
+      "B9R26_vec_push_deref": {
+        "rc": 0,
+        "actual": "allow",
+        "eb": false,
+        "first": ""
+      },
+      "B9R26_arg_field_partial_ok": {
+        "rc": 1,
+        "actual": "reject",
+        "eb": true,
+        "first": "error[E-BORROW-CONFLICT]: 不能按值复制含 `&mut` 的聚合（`sa.w.inner`）到实参/聚合字段：会得到两个独占别名"
+      },
+      "B9R26_arg_field_w2_ok": {
+        "rc": 1,
+        "actual": "reject",
+        "eb": true,
+        "first": "error[E-BORROW-CONFLICT]: 不能按值复制含 `&mut` 的聚合（`sa.w`）到实参/聚合字段：会得到两个独占别名"
+      },
+      "B9R26_agg_field_move_ok": {
+        "rc": 1,
+        "actual": "reject",
+        "eb": true,
+        "first": "error[E-BORROW-CONFLICT]: 不能按值复制含 `&mut` 的聚合（`sa.w`）到实参/聚合字段：会得到两个独占别名"
+      },
+      "B9R26_arg_tuple_partial_ok": {
+        "rc": 1,
+        "actual": "reject",
+        "eb": true,
+        "first": "error[E-BORROW-CONFLICT]: 不能按值复制含 `&mut` 的聚合（`t.0`）到实参/聚合字段：会得到两个独占别名"
+      },
+      "B9R26_tuple_agg_field_move_ok": {
+        "rc": 1,
+        "actual": "reject",
+        "eb": true,
+        "first": "error[E-BORROW-CONFLICT]: 不能按值复制含 `&mut` 的聚合（`sa.w`）到实参/聚合字段：会得到两个独占别名"
+      },
+      "B9R26_local_field_arg_ok": {
+        "rc": 1,
+        "actual": "reject",
+        "eb": true,
+        "first": "error[E-BORROW-CONFLICT]: 不能按值复制含 `&mut` 的聚合（`w2.inner`）到实参/聚合字段：会得到两个独占别名"
+      },
+      "B9R26_arg_field_reuse_rej": {
+        "rc": 1,
+        "actual": "reject",
+        "eb": true,
+        "first": "error[E-BORROW-CONFLICT]: 不能按值复制含 `&mut` 的聚合（`sa.w.inner`）到实参/聚合字段：会得到两个独占别名"
+      },
+      "B9R26_take_two_same_rej": {
+        "rc": 1,
+        "actual": "reject",
+        "eb": true,
+        "first": "error[E-BORROW-CONFLICT]: 不能按值复制含 `&mut` 的聚合（`sa.w`）到实参/聚合字段：会得到两个独占别名"
+      },
+      "B9R26_tuple_same_rej": {
+        "rc": 1,
+        "actual": "reject",
+        "eb": true,
+        "first": "error[E-BORROW-CONFLICT]: 不能按值复制含 `&mut` 的聚合（`sa.w`）到实参/聚合字段：会得到两个独占别名"
+      },
+      "B9R26_arg_elem_rej": {
+        "rc": 1,
+        "actual": "reject",
+        "eb": true,
+        "first": "error[E-BORROW-CONFLICT]: 不能按值复制含 `&mut` 的聚合（`sa.arr[…].inner`）到实参/聚合字段：会得到两个独占别名"
+      },
+      "B9R26_agg_elem_rej": {
+        "rc": 1,
+        "actual": "reject",
+        "eb": true,
+        "first": "error[E-BORROW-CONFLICT]: 不能按值复制含 `&mut` 的聚合（`sa.arr[…]`）到实参/聚合字段：会得到两个独占别名"
+      },
+      "B9R26_arg_deref_rej": {
+        "rc": 1,
+        "actual": "reject",
+        "eb": true,
+        "first": "error[E-BORROW-CONFLICT]: 不能按值复制含 `&mut` 的聚合（`r.*`）到实参/聚合字段：会得到两个独占别名"
+      },
+      "B9R26_vec_push_field_ok": {
+        "rc": 0,
+        "actual": "allow",
+        "eb": false,
+        "first": ""
+      },
+      "B9R26_vec_push_inner_ok": {
+        "rc": 0,
+        "actual": "allow",
+        "eb": false,
+        "first": ""
+      },
+      "B9R26_vec_set_field_ok": {
+        "rc": 0,
+        "actual": "allow",
+        "eb": false,
+        "first": ""
+      },
+      "B9R26_vec_insert_field_ok": {
+        "rc": 0,
+        "actual": "allow",
+        "eb": false,
+        "first": ""
+      },
+      "B9R26_vec_push_bare_ok": {
+        "rc": 0,
+        "actual": "allow",
+        "eb": false,
+        "first": ""
+      },
+      "B9R26_C_target_use_ok": {
+        "rc": 0,
+        "actual": "allow",
+        "eb": false,
+        "first": ""
+      },
+      "B9R26_branch_field_excl_ok": {
+        "rc": 0,
+        "actual": "allow",
+        "eb": false,
+        "first": ""
+      },
+      "B9R26_legal_call_bare_ok": {
+        "rc": 0,
+        "actual": "allow",
+        "eb": false,
+        "first": ""
+      },
+      "B9R26_sort_heap_proxy_ok": {
+        "rc": 0,
+        "actual": "allow",
+        "eb": false,
+        "first": ""
+      },
+      "B9R26_field_partial_ok": {
+        "rc": 0,
+        "actual": "allow",
+        "eb": false,
+        "first": ""
+      },
+      "B9R26_tuple_sibling_ok": {
+        "rc": 0,
+        "actual": "allow",
+        "eb": false,
+        "first": ""
+      }
+    },
+    "B9R26": {
+      "B9R26_A_vec_push_field_reuse": {
+        "rc": 1,
+        "actual": "reject",
+        "eb": true,
+        "first": "error[E-BORROW-CONFLICT]: 不能使用已移动的字段/聚合（`sa.w`）：含 `&mut` 引用；字段移出后源字段不可再用（否则与副本形成两个独占别名）"
+      },
+      "B9R26_B_vec_push_inner_reuse": {
+        "rc": 1,
+        "actual": "reject",
+        "eb": true,
+        "first": "error[E-BORROW-CONFLICT]: 不能使用已移动的字段/聚合（`sa.w.inner`）：含 `&mut` 引用；字段移出后源字段不可再用（否则与副本形成两个独占别名）"
+      },
+      "B9R26_C_vec_push_elem": {
+        "rc": 1,
+        "actual": "reject",
+        "eb": true,
+        "first": "error[E-BORROW-CONFLICT]: 不能从元素/解引用按值移出含 `&mut` 的聚合（`sa.arr[…]`）到容器（vec_push/vec_set/vec_insert/hashmap_insert）：会得到两个独占别名（rustc E0508/E0507）"
+      },
+      "B9R26_D_vec_set_field_reuse": {
+        "rc": 1,
+        "actual": "reject",
+        "eb": true,
+        "first": "error[E-BORROW-CONFLICT]: 不能使用已移动的字段/聚合（`sa.w`）：含 `&mut` 引用；字段移出后源字段不可再用（否则与副本形成两个独占别名）"
+      },
+      "B9R26_E_vec_insert_field_reuse": {
+        "rc": 1,
+        "actual": "reject",
+        "eb": true,
+        "first": "error[E-BORROW-CONFLICT]: 不能使用已移动的字段/聚合（`sa.w`）：含 `&mut` 引用；字段移出后源字段不可再用（否则与副本形成两个独占别名）"
+      },
+      "B9R26_vec_push_elem_inner": {
+        "rc": 1,
+        "actual": "reject",
+        "eb": true,
+        "first": "error[E-BORROW-CONFLICT]: 不能从元素/解引用按值移出含 `&mut` 的聚合（`sa.arr[…].inner`）到容器（vec_push/vec_set/vec_insert/hashmap_insert）：会得到两个独占别名（rustc E0508/E0507）"
+      },
+      "B9R26_vec_push_deref": {
+        "rc": 1,
+        "actual": "reject",
+        "eb": true,
+        "first": "error[E-BORROW-CONFLICT]: 不能从元素/解引用按值移出含 `&mut` 的聚合（`r.*`）到容器（vec_push/vec_set/vec_insert/hashmap_insert）：会得到两个独占别名（rustc E0508/E0507）"
+      },
+      "B9R26_arg_field_partial_ok": {
+        "rc": 0,
+        "actual": "allow",
+        "eb": false,
+        "first": ""
+      },
+      "B9R26_arg_field_w2_ok": {
+        "rc": 0,
+        "actual": "allow",
+        "eb": false,
+        "first": ""
+      },
+      "B9R26_agg_field_move_ok": {
+        "rc": 0,
+        "actual": "allow",
+        "eb": false,
+        "first": ""
+      },
+      "B9R26_arg_tuple_partial_ok": {
+        "rc": 0,
+        "actual": "allow",
+        "eb": false,
+        "first": ""
+      },
+      "B9R26_tuple_agg_field_move_ok": {
+        "rc": 0,
+        "actual": "allow",
+        "eb": false,
+        "first": ""
+      },
+      "B9R26_local_field_arg_ok": {
+        "rc": 0,
+        "actual": "allow",
+        "eb": false,
+        "first": ""
+      },
+      "B9R26_arg_field_reuse_rej": {
+        "rc": 1,
+        "actual": "reject",
+        "eb": true,
+        "first": "error[E-BORROW-CONFLICT]: 不能使用已移动的字段/聚合（`sa.w.inner`）：含 `&mut` 引用；字段移出后源字段不可再用（否则与副本形成两个独占别名）"
+      },
+      "B9R26_take_two_same_rej": {
+        "rc": 1,
+        "actual": "reject",
+        "eb": true,
+        "first": "error[E-BORROW-CONFLICT]: 不能再次移动已移动的字段/聚合（`sa.w`）：含 `&mut` 引用；移动后源不可再用"
+      },
+      "B9R26_tuple_same_rej": {
+        "rc": 1,
+        "actual": "reject",
+        "eb": true,
+        "first": "error[E-BORROW-CONFLICT]: 不能再次移动已移动的字段/聚合（`sa.w`）：含 `&mut` 引用；移动后源不可再用"
+      },
+      "B9R26_arg_elem_rej": {
+        "rc": 1,
+        "actual": "reject",
+        "eb": true,
+        "first": "error[E-BORROW-CONFLICT]: 不能按值复制含 `&mut` 的聚合（`sa.arr[…].inner`）到实参/聚合字段：会得到两个独占别名"
+      },
+      "B9R26_agg_elem_rej": {
+        "rc": 1,
+        "actual": "reject",
+        "eb": true,
+        "first": "error[E-BORROW-CONFLICT]: 不能按值复制含 `&mut` 的聚合（`sa.arr[…]`）到实参/聚合字段：会得到两个独占别名"
+      },
+      "B9R26_arg_deref_rej": {
+        "rc": 1,
+        "actual": "reject",
+        "eb": true,
+        "first": "error[E-BORROW-CONFLICT]: 不能按值复制含 `&mut` 的聚合（`r.*`）到实参/聚合字段：会得到两个独占别名"
+      },
+      "B9R26_vec_push_field_ok": {
+        "rc": 0,
+        "actual": "allow",
+        "eb": false,
+        "first": ""
+      },
+      "B9R26_vec_push_inner_ok": {
+        "rc": 0,
+        "actual": "allow",
+        "eb": false,
+        "first": ""
+      },
+      "B9R26_vec_set_field_ok": {
+        "rc": 0,
+        "actual": "allow",
+        "eb": false,
+        "first": ""
+      },
+      "B9R26_vec_insert_field_ok": {
+        "rc": 0,
+        "actual": "allow",
+        "eb": false,
+        "first": ""
+      },
+      "B9R26_vec_push_bare_ok": {
+        "rc": 0,
+        "actual": "allow",
+        "eb": false,
+        "first": ""
+      },
+      "B9R26_C_target_use_ok": {
+        "rc": 0,
+        "actual": "allow",
+        "eb": false,
+        "first": ""
+      },
+      "B9R26_branch_field_excl_ok": {
+        "rc": 0,
+        "actual": "allow",
+        "eb": false,
+        "first": ""
+      },
+      "B9R26_legal_call_bare_ok": {
+        "rc": 0,
+        "actual": "allow",
+        "eb": false,
+        "first": ""
+      },
+      "B9R26_sort_heap_proxy_ok": {
+        "rc": 0,
+        "actual": "allow",
+        "eb": false,
+        "first": ""
+      },
+      "B9R26_field_partial_ok": {
+        "rc": 0,
+        "actual": "allow",
+        "eb": false,
+        "first": ""
+      },
+      "B9R26_tuple_sibling_ok": {
+        "rc": 0,
+        "actual": "allow",
+        "eb": false,
+        "first": ""
+      }
+    }
+  },
+  "diffs": {
+    "r25_30": [
+      {
+        "case": "B9R25_r21_arg_field_fp",
+        "from": "reject",
+        "to": "allow",
+        "first": ""
+      }
+    ],
+    "r24_29": [],
+    "r23_28": [],
+    "r22_29": [],
+    "r21_21": [],
+    "r20_19": [],
+    "r19_12": [],
+    "r18_13": [],
+    "r17_13": [],
+    "r16_13": [],
+    "r15_22": [],
+    "r14_24": [],
+    "r13_22": [],
+    "r12_20": [],
+    "r11_19": [],
+    "r10_22": [],
+    "r9_22": [],
+    "r8_19": [],
+    "r7_20": [],
+    "r6_24": [],
+    "r5_23": [],
+    "r4_19": [],
+    "r3_19": [],
+    "r2_16": [],
+    "r1_22": [],
+    "b8_171": [],
+    "b7_old55": [],
+    "b7_54": [],
+    "b7_66": []
+  },
+  "checks_passed": 60,
+  "checks_total": 60,
+  "violations": []
+}

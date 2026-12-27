@@ -1,0 +1,77 @@
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+struct P117 { a: i64, b: i64 }
+impl P117 {
+    fn bump(&mut self, k: i64) i64 {
+        self.a += k
+        return self.a
+    }
+}
+struct Wn117 { r: &mut P117, s: &mut P117 }
+struct W2117 { inner: Wn117, r: &mut P117, s: &mut P117 }
+struct O2117 { w: W2117 }
+struct SA117 { arr: [W2117; 2], w: W2117 }
+fn take_w2(x: W2117) i64 {
+    return x.inner.r.a
+}
+fn take_wn(x: Wn117) i64 {
+    return x.r.a
+}
+fn vget(v: &mut Vec<i64>) i64 {
+    return v[0]
+}
+fn vset(v: &mut Vec<i64>, x: i64) {
+    v[0] = x
+}
+fn main() i64 {
+    let mut r1: P117 = P117(10i64, 11i64)
+    let mut r2: P117 = P117(20i64, 21i64)
+    let mut r3: P117 = P117(30i64, 31i64)
+    let mut r4: P117 = P117(40i64, 41i64)
+    let mut r5: P117 = P117(50i64, 51i64)
+    let mut r6: P117 = P117(60i64, 61i64)
+    let mut r7: P117 = P117(70i64, 71i64)
+    let mut r8: P117 = P117(80i64, 81i64)
+    let mut r9: P117 = P117(90i64, 91i64)
+    let mut r10: P117 = P117(100i64, 101i64)
+    let mut r11: P117 = P117(110i64, 111i64)
+    let mut r12: P117 = P117(120i64, 121i64)
+    let mut r13: P117 = P117(130i64, 131i64)
+    let mut r14: P117 = P117(140i64, 141i64)
+    let mut r15: P117 = P117(150i64, 151i64)
+    let mut r16: P117 = P117(160i64, 161i64)
+    let mut r17: P117 = P117(170i64, 171i64)
+    let mut r18: P117 = P117(180i64, 181i64)
+    let mut r19: P117 = P117(190i64, 191i64)
+    let mut r20: P117 = P117(200i64, 201i64)
+    let mut r21: P117 = P117(210i64, 211i64)
+    let mut r22: P117 = P117(220i64, 221i64)
+    let mut r23: P117 = P117(230i64, 231i64)
+    let mut r24: P117 = P117(240i64, 241i64)
+    let mut r25: P117 = P117(250i64, 251i64)
+    let mut r26: P117 = P117(260i64, 261i64)
+    let mut r27: P117 = P117(270i64, 271i64)
+    let mut r28: P117 = P117(280i64, 281i64)
+    let mut r29: P117 = P117(290i64, 291i64)
+    let mut r30: P117 = P117(300i64, 301i64)
+    let mut r31: P117 = P117(310i64, 311i64)
+    let mut r32: P117 = P117(320i64, 321i64)
+    let mut r33: P117 = P117(330i64, 331i64)
+    let mut r34: P117 = P117(340i64, 341i64)
+    let mut r35: P117 = P117(350i64, 351i64)
+    let mut r36: P117 = P117(360i64, 361i64)
+    let mut r37: P117 = P117(370i64, 371i64)
+    let mut r38: P117 = P117(380i64, 381i64)
+    let mut r39: P117 = P117(390i64, 391i64)
+    let mut r40: P117 = P117(400i64, 401i64)
+    let c: i64 = 1i64
+    let mut sa: SA117 = SA117([W2117(Wn117(&mut r1, &mut r2), &mut r3, &mut r4), W2117(Wn117(&mut r5, &mut r6), &mut r7, &mut r8)], W2117(Wn117(&mut r9, &mut r10), &mut r11, &mut r12))
+    let mut o: O2117 = O2117(W2117(Wn117(&mut r13, &mut r14), &mut r15, &mut r16))
+    let mut w2: W2117 = W2117(Wn117(&mut r17, &mut r18), &mut r19, &mut r20)
+    let h: W2117 = w2
+    w2 = W2117(Wn117(&mut r21, &mut r22), &mut r23, &mut r24)
+    let z: i64 = w2.inner.r.bump(1i64)
+    return z
+}
