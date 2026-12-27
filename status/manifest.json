@@ -1,6 +1,6 @@
 {
   "stage": "**B10 23/40（D380 恢复；R1–R4、R8、R11、R14、R15、R22 FIXED；R6 A53；R9 A15、R10 B7、R12 A18 CLOSED；R13 R-03 修复；R16–R21 GAP-25 批 3–7；R23 GAP-25 批 8（A55 运行值 7×4 O 级；miscompile 16/16；batch7 拒绝侧 31/允许侧 15）；borrow 179；测试 1920；非 B9；无 B10 clean 声明）**；**B9 40/40 收口；clean 36/40；P36a/P36c clean、P36b/P36 不 clean（D355）**；**IR-83 [P0] OPEN**；**用户选 C → Gate-L 其他关键块**；**D363/D365：单次推送；docs-only [skip ci]；D367：可能计费先报用户**；**D366：net $0.00、不欠 $300、public 免费**；**D364/D380：R24+ GAP-03 → GAP-07/GL-04d → GL-04c → GL-11j**；**全量门待锁窗口/波次补跑**；**CI：R1–R19、R21 4/4；R22 in_progress；R23 待**；**A57 verify PASS（task-133）；待 verify：R-03/task-127、task-130**；**Gate-L NOT_PASSED；1.0 未完成**；无发布/P0 不 waiver/L2；不预判 v57。",
-  "updated_at": "2026-12-27T20:04:41+08:00",
+  "updated_at": "2026-12-28T01:15:00+08:00",
   "tests": 1920,
   "commit": "B10-R23（本轮单 commit；见 git log）",
   "release_status": "NO_RELEASED_VERSION；Gate-L NOT_PASSED；1.0 未完成；发布仅用户决定",
@@ -78,9 +78,10 @@
     "pending": "clean VM 需用户；UEFI 范围待用户；GAP-35 OPEN；B6/B13/B14 冻结（需 Lead 授权）",
     "done": "task-99/100/105–113/115–117/126/128/133 completed；R-03/task-125 完成（B10-R13）",
     "pause": "暂停已解除（D380，用户 20:01 继续）；B10 R23+ 继续",
-    "gl07_closure_record": "task-137 in_progress (docs): GL-07 closure record preparation + B6/18 update; R-04/R-03/A57 verified; F1 scope; B10 22/40; task-134/CI pending; GL-07 not closed; [skip ci]",
+    "gl07_closure_record": "task-137 COMPLETED/accepted: 5adf1eda (4 docs-only; closure record prep; F1 scope; R-04/R-03/fresh/A57; B10 23/40; GL-07 conditional signoff ready but NOT closed; [skip ci]; no paid)",
     "gl07_final_verify": "task-138 in_progress (verify): post-R-04 full CI verification + GL-07 pre-closure final check; contract-all 0/0/5, contract-bi 0/0/2, VerifyDrift 0; R23 CI contract-bi step; no closure",
-    "p36_matrix_sync": "task-134 pending (mainline/Lead): p36 matrix A57 row wording + B10 22/40/R22; resume mainline R23+"
+    "p36_matrix_sync": "task-134 COMPLETED (Lead sync A57 row wording in p36 matrix md/json: FIXED B10-R14; verify task-133 PASS; bounded; not general safety; IR-83 OPEN; B10 totals remain mainline reports)",
+    "indep_gl07_final": "task-139 pending (independent; blocked_by task-137/138): GL-07 pre-closure final audit; task-137 done, task-138 in progress"
   },
   "b7": {
     "rounds_done": 29,
@@ -395,9 +396,10 @@
     "rounds_committed": 23,
     "rounds_total": 40,
     "current_round": 23,
-    "state": "B10 23/40（D380 恢复）；R23 收口（GAP-25 批 8；非 B9）",
+    "state": "B10 23/40; R23 GAP-25 batch 8; R24+ GAP-03->GAP-07/GL-04d->GL-04c->GL-11j; non-B9; no B10 clean",
     "ci_backfill": "R1–R19、R21 全部 4/4 success；R20 docs-only [skip ci]；R22 a011e36f in_progress；R23 待",
-    "r22": "R22 a011e36f A55 narrowing (FnMut disjoint access allowed; Rust 2021 disjoint capture; FIXED); borrow 179/test 1919/matrix 119 (CLOSED 91; FP 2; FN-DIFF 3; FIXED 17); non-B9"
+    "r22": "R22 a011e36f A55 narrowing (FnMut disjoint access allowed; Rust 2021 disjoint capture; FIXED); borrow 179/test 1919/matrix 119 (CLOSED 91; FP 2; FN-DIFF 3; FIXED 17); non-B9",
+    "r23": "R23 55863092 GAP-25 batch 8 (A55 allowed 7x4 O levels; batch7 rejection 31/allowed 15; miscompile 16/16); borrow 179/test 1920; R24+ GAP-03"
   },
   "ci_status": "D321 账单阻塞（R32–R40 未 clean）→ D352 用户选 B 临时公开 → D353 保持 public；D354：R32/R36/R40 均 4/4 success；D355 clean 36/40（P36a/P36c clean、P36b/P36 不 clean）；B10-R1 run 52088269927 4/4 success；B10-R2 runs 52090083299/52090107261 排队/进行中",
   "p36": {
@@ -469,5 +471,6 @@
     "status": "GL-07 NOT closed; pending task-134/p36 A57 row, post-R-04 CI, task-137 docs, task-138 verify, final independent"
   },
   "d380": "User 20:01 继续; pause lifted; goal tool paused rev4 (model cannot resume; user UI needed for auto); F1 decision: GL-07 scope BI generation + rest read-only + CI; GL-07 still not closed (task-134/post-R-04 CI/task-137/138/independent); task-137 docs, task-138 verify; B10 22/40 R22 A55; mainline R23+ GAP-03; no paid; IR-83 OPEN; no release",
-  "resume": "D380（用户 20:01 继续）：暂停解除；B10 R23+ 继续；R23+ core-first（GAP-03→GAP-07/GL-04d→GL-04c→GL-11j）；无付费"
+  "resume": "D380（用户 20:01 继续）：暂停解除；B10 R23+ 继续；R23+ core-first（GAP-03→GAP-07/GL-04d→GL-04c→GL-11j）；无付费",
+  "d381": "task-137 5adf1eda accepted (GL-07 closure record prep; F1; R-04/R-03/A57/fresh; B10 23/40); task-136 complete; task-134 A57 row synced by Lead (md/json); task-138 verify in progress; task-139 independent blocked; GL-07 still not closed; GL-05/06 0/3; no paid; IR-83 OPEN; no release"
 }

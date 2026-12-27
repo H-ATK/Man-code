@@ -3,6 +3,7 @@
 > 当前值只认 `status/manifest.json` + 本文件；历史/决策全文见 `设计文档/19`、B9/B10 台账、`docs/l9.5`、git。许可证 MITNC-1.0；Gate-L **NOT_PASSED**；1.0 未完成；无发布；P0 不 waiver；L2；C+4 冻结/C+5=A；GAP-35 OPEN。
 
 ## 当前状态
+- **D381 task-137 `5adf1eda` 验收**：GL-07 关闭记录筹备（F1 口径；R-04 verified；R-03；fresh 0/0/5；A57 限定；9 planned/83 source-only/外部审计待）；B10 **23/40**（R23 `55863092` GAP-25 批 8；R24+ GAP-03；非 B9）；**Lead 已同步 p36 A57 行**（task-134：FIXED B10-R14；verify task-133 PASS；限定/非通用安全；IR-83 OPEN）；task-136 complete；**GL-07 仍未关闭**（task-138 verify 进行中；task-139 independent 待 138；Lead 关闭签核；外部审计）；GL-05/06 0/3；无付费；不发布/P0 不 waiver/L2。
 - **▶ D380 用户 20:01 “继续”恢复**：暂停解除；F1 决定 **GL-07 关闭口径=BI 生成化（03→18 §7+JSON）+attrs/CLI/诊断码/关键字只读+CI**（不要求全生成化；关闭记录列 9 planned、83 source-only、范围、外部审计待、A57 限定）；**GL-07 仍未关闭**（task-134 p36 A57 行、post-R-04 CI、task-137 关闭记录、task-138 verify、independent 终核）；task-137 docs、task-138 verify 启动；B10 **22/40**（R22 `a011e36f` A55；R23+ GAP-03；非 B9）；goal 工具仍 paused/模型不能 resume→如需自动续轮请界面恢复；无付费/不发布/P0 不 waiver/L2。
 - **⏸ D379 用户暂停令（19:51）**：所有 AI 本轮结束后暂停；goal paused；B10 R22 本轮收尾后停、不开始 R23+；verify task-135/independent task-136 当前轮收尾；docs/repair 不唤醒；task-134/24/62/73/115/122 暂停；不发布/不关 IR/P0 不 waiver/无付费；恢复仅等用户指令；见 `status/PAUSE.md`。
 - **D378 task-132 `fae1046c` 验收**：**R-04 BI 单一源/生成化实现**（03 §5→18 §7 BI-INDEX+JSON；`-Sync`/`-CheckOnly`/`-VerifyDrift`；0/0/2 PASS；漂移负向；9 source-missing planned；`[skip ci]`/无付费）；**待 verify task-135 + independent task-136**；**GL-07 未关闭**（生成化仅 BI；属性/CLI/诊断码只读；p36 矩阵 A57 行 task-134 待主线；external audit）；GL-05/06/07 仍 0/3；B10 21/40（R22 构建中）；无付费；不发布/P0 不 waiver/L2。
