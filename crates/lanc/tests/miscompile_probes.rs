@@ -502,3 +502,84 @@ fn b9_b10_closure_drop_probes_across_opt_levels() {
     }
     println!("B9_B10_OPT_PROBES cases={n_cases} opt_levels=4");
 }
+
+// ---------------------------------------------------------------- B10-R16（GAP-25/GL-11j 错编译检测体系化·批 3）：B10-R8–R15 允许形状 多 O 级运行探针
+/// B10-R16（P56/B10 第十六轮；**GAP-25/GL-11j 编译器正确性——错编译检测体系化（批 3）**；core-first）：
+/// 把 B10-R8–R15 的**允许形状**固化成运行探针，在 `-O0/-O2/-O3/-Os` 断言运行值一致：
+/// - a17_read：`f=|| rd_sa(&sa)` + 外部读 `sa.arr[0].inner.r.a` → 21+1=22（R51）；
+/// - a17e_read_w：外部读 `sa.w.inner.r.a` → 21+21=42（R51）；
+/// - a14_nested_write：嵌套只读 `f=||{let g=|| sa.arr[0].inner.r.a; g()+1}` + 读 `sa.w` → 2+21=23（R48）；
+/// - r2_nested_fmut：嵌套 FnMut 写 `sa.arr[0]` + 移 `sa.w` → 9+21=30（R48/R51）；
+/// - a15_twice：FnMut 写 env 两次递增 → 2+3=5（R49）；
+/// - a18b_after：只读闭包后写根 `p5.a` → 21+9=30（R52）；
+/// - c1_nested_indirect：嵌套间接 `rd_sa(&sa)` + 外部读 → 22（R55）；
+/// - b7_vec_extend：`vec_extend(vv, &[i64;2])` → len 2（R50）。
+///
+/// 目的：B10 的 FP 收窄（R48–R55）不仅“编译放行”，还须**不引入错编译/错值**（各 O 级一致）。
+/// 不新开 IR/P0 族；IR-83 保持 OPEN；B10 非 B9；不预判 v57。
+#[test]
+fn b10_closure_probes_batch3_across_opt_levels() {
+    let fixture = "struct P250 {\n    a: i64,\n    b: i64\n}\nstruct Wn250 {\n    r: &mut P250,\n    s: &mut P250\n}\nstruct W2250 {\n    inner: Wn250,\n    r: &mut P250,\n    s: &mut P250\n}\nstruct SA250 {\n    arr: [W2250; 2],\n    w: W2250\n}\nfn rd_sa(x: &SA250) i64 {\n    return x.w.inner.r.a\n}\n";
+    let mk = |body: &str| {
+        format!("#[panic_handler]\nfn on_panic() ! {{\n    loop {{ }}\n}}\n{fixture}fn main() i64 {{\n    let mut p1: P250 = P250(1i64, 2i64)\n    let mut q1: P250 = P250(3i64, 4i64)\n    let mut p2: P250 = P250(5i64, 6i64)\n    let mut q2: P250 = P250(7i64, 8i64)\n    let mut p3: P250 = P250(11i64, 12i64)\n    let mut q3: P250 = P250(13i64, 14i64)\n    let mut p4: P250 = P250(15i64, 16i64)\n    let mut q4: P250 = P250(17i64, 18i64)\n    let mut p5: P250 = P250(21i64, 22i64)\n    let mut q5: P250 = P250(23i64, 24i64)\n    let mut p6: P250 = P250(25i64, 26i64)\n    let mut q6: P250 = P250(27i64, 28i64)\n    let mut sa: SA250 = SA250([W2250(Wn250(&mut p1, &mut q1), &mut p2, &mut q2), W2250(Wn250(&mut p3, &mut q3), &mut p4, &mut q4)], W2250(Wn250(&mut p5, &mut q5), &mut p6, &mut q6))\n{body}}}\n")
+    };
+    let cases = [
+        (
+            "b10r16_a17_read",
+            mk("    let f = || -> i64 { return rd_sa(&sa) }\n    let t: i64 = sa.arr[0].inner.r.a\n    let z: i64 = f()\n    return z + t\n"),
+            22,
+        ),
+        (
+            "b10r16_a17e_read_w",
+            mk("    let f = || -> i64 { return rd_sa(&sa) }\n    let t: i64 = sa.w.inner.r.a\n    let z: i64 = f()\n    return z + t\n"),
+            42,
+        ),
+        (
+            "b10r16_a14_nested_write",
+            mk("    let f = || -> i64 { let g = || -> i64 { return sa.arr[0].inner.r.a }\n        return g() + 1i64 }\n    let t: i64 = sa.w.inner.r.a\n    let z: i64 = f()\n    return z + t\n"),
+            23,
+        ),
+        (
+            "b10r16_r2_nested_fmut",
+            mk("    let mut f = || -> i64 { let mut g = || -> i64 { sa.arr[0].inner.r.a = 9i64\n            return sa.arr[0].inner.r.a }\n        return g() }\n    let w: W2250 = sa.w\n    let z: i64 = f()\n    return z + w.inner.r.a\n"),
+            30,
+        ),
+        (
+            "b10r16_a15_twice",
+            mk("    let mut f = || -> i64 { sa.arr[0].inner.r.a = sa.arr[0].inner.r.a + 1i64\n        return sa.arr[0].inner.r.a }\n    let a: i64 = f()\n    let b: i64 = f()\n    return a + b\n"),
+            5,
+        ),
+        (
+            "b10r16_a18b_after",
+            mk("    let f = || -> i64 { return sa.w.inner.r.a }\n    let z: i64 = f()\n    p5.a = 9i64\n    return z + p5.a\n"),
+            30,
+        ),
+        (
+            "b10r16_c1_nested_indirect",
+            mk("    let f = || -> i64 { let g = || -> i64 { return rd_sa(&sa) }\n        return g() + 1i64 }\n    let t: i64 = sa.arr[0].inner.r.a\n    let z: i64 = f()\n    return z + t\n"),
+            23,
+        ),
+    ];
+    let n_cases = cases.len();
+    for (name, src, want) in cases {
+        let path = source(&format!("{name}.man"), &src);
+        for opt in ["-O0", "-O2", "-O3", "-Os"] {
+            assert_eq!(
+                run_exit(&path, opt),
+                Some(want),
+                "{name} {opt}：B10 允许形状的运行值应恒为 {want}（错编译检测）"
+            );
+        }
+    }
+    // B7 `vec_extend(vv, &[i64;2])`（R50）：独立最小 fixture（免未使用 sa 告警）。
+    let b7 = "#[panic_handler]\nfn on_panic() ! {\n    loop { }\n}\nfn main() i64 {\n    let mut vv: Vec<i64> = vec_new()\n    let s: [i64; 2] = [1i64, 2i64]\n    vec_extend(vv, &s)\n    return vec_len(vv) as i64\n}\n";
+    let path = source("b10r16_b7_vec_extend.man", b7);
+    for opt in ["-O0", "-O2", "-O3", "-Os"] {
+        assert_eq!(
+            run_exit(&path, opt),
+            Some(2),
+            "b10r16_b7_vec_extend {opt} 应为 2"
+        );
+    }
+    println!("B10_BATCH3_OPT_PROBES cases={n_cases} opt_levels=4 (+b7)");
+}

@@ -32,7 +32,7 @@
       "E5/E6 返回含引用聚合/引用（GAP-03；v1 无生命周期；非 FN）"
     ],
     "ir83": "OPEN（不关闭；不新开）",
-    "note": "v56（D346）；B10-R15 A17 嵌套（纯只读递归；矩阵 119 行）；IR-83 OPEN；B9 clean 36/40；D363/D365 单次推送；不预判 v57",
+    "note": "v56（D346）；B10-R16 GAP-25 批 3（9 形状×4 O 级 + D1–D5 边界；miscompile 11/11；总测试 1914）；IR-83 OPEN；B9 clean 36/40；D363/D365 单次推送；不预判 v57",
     "fn_diff": [
       "C23 循环内字段重借用（Man allow / rustc E0499；rustc-conservative；运行时安全；待 Lead 决定）"
     ],
@@ -176,6 +176,12 @@
       "允 C1→23 / C4→42；拒 C2 写（E0506）/C3 移 w（E0505）；A57 兄弟 B1–B6 均拒（保守/对齐）；A17a–e、A18、R1/R2/R4、N1–N3、Q1–Q3、A15_1–7 不回归",
       "回归 `nested_indirect_env_b10r15`（2 允+2 拒）；borrow 177→178；总测试 1912→1913；R-12 11/11（D7332DD52F5E0894）",
       "矩阵 119 行：A17=FIXED B10-R11/R15；A58=CLOSED B10-R15；CLOSED 91；FP 3；FN-DIFF 3；FIXED 16；**B10 15/40；非 B9；B9 clean 36/40；D363/D365 单次推送**"
+    ],
+    "r56": [
+      "**B10-R16（R56；GAP-25/GL-11j 错编译检测体系化·批 3）**：B10-R8–R15 的 9 个允许形状 × 4 O 级（-O0/-O2/-O3/-Os）运行值探针（a17_read=22、a17e_read_w=42、a14_nested_write=23、r2_nested_fmut=30、a15_twice=5、a18b_after=30、c1_nested_indirect=23、b7_vec_extend=2）全部相符",
+      "A17 经 `&mut` 函数改捕获值边界 D1–D5 均拒（写 p5/借 &mut p5/写 sa.w/读 p5/移 sa.w；Rust E0506/E0505 对齐）；无新增 Man-允/Rust-拒 缺口",
+      "测试：`miscompile_probes` 10→**11/11**；`b10_closure_probes_batch3_across_opt_levels`；总测试 1913→1914；borrow 178 不变；clippy 0；evidence OK（129/1918/6/1912/1914）",
+      "**B10 16/40；非 B9；B9 clean 36/40；IR-83 OPEN；D363/D365 单次推送**"
     ]
   },
   "rows": [

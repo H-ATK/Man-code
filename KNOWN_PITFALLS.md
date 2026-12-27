@@ -159,6 +159,16 @@
 - **回归**：`crates/lanc/tests/const_array_len.rs`（17 负例）、`crates/lanc/tests/const_len_expr.rs`（表达式正例 + 22 负例）、`l-types` 单测、`const_eval_ops.rs`/`const_eval_float_cast.rs`（共享语义）、`grammar_contract`（G-S-27..30）。
 - **证据**：`docs/l9.5/gl-11a-const-array-len-2026-12-19.md`、`docs/l9.5/gl-11a-const-len-expr-2026-12-19.md`、21 §253/§254。
 
+## P-308（B10-R16，GAP-25/GL-11j 错编译检测体系化·批 3：B10-R8–R15 允许形状 9×4 O 级运行值探针 + A17 经 &mut 函数调用边界 D1–D5；D363/D365 单次推送）
+- **新探针（`crates/lanc/tests/miscompile_probes.rs`）**：`b10_closure_probes_batch3_across_opt_levels`——a17_read=22、a17e_read_w=42、a14_nested_write=23、r2_nested_fmut=30、a15_twice=5、a18b_after=30、c1_nested_indirect=23、b7_vec_extend=2（独立最小 fixture）；**9 形状 × 4 O 级（-O0/-O2/-O3/-Os）全部相符**；`miscompile_probes` 10→**11/11**。
+- **A17 经 `&mut` 函数调用边界（probes `b10r16/`）**：`f=||{wr_sa(&mut sa); 1}` + 外部写 `p5.a`（D1）/`&mut p5`（D2）/写 `sa.w…`（D3）/读 `p5.a`（D4）/移 `sa.w`（D5）→ 均拒（Rust E0506/E0505 对齐）；闭包经 `&mut` 函数改捕获值不视为纯只读；无新增 Man-允/Rust-拒 缺口。
+- **测试/计数**：总测试 1913→**1914**；borrow 178 不变；R-12 11/11（sha `D7332DD52F5E0894`）；示例 19 正确；clippy 0；evidence OK（129/1918/6/1912/1914；B2 178/checks 406）。
+- **矩阵**：119 行不变（`CLOSED 91 / FP 3 / FP-STRUCT 1 / N/A 2 / UNVERIFIED 1 / GAP-03 2 / FN-DIFF 3 / FIXED 16`）；`summary.r56`；探针 `b10r16/`。
+- **A57/D372**：Lead 判 A57 为 FN（非 FN-DIFF；IR-83 同族；R14 必修）；B10-R14 已收紧（A18d/A18h 拒，对齐 Rust E0506；FN-DIFF 4→3；FIXED 15→16）；task-129 verify 可据 R14/R15 复核。
+- **CI 回填**：R1/R3–R13 4/4；R2 hash-fix windows audit flake（如实）；R14 in_progress；R15 待；R16 待。
+- **状态**：**B9 40/40 收口、clean 36/40（D355）**；**B10 16/40（非 B9）**；**IR-83 [P0] OPEN（v56 83/OPEN 8；P0 4：IR-01/02/03/83；P2 4；closed 67；P0 45/41）**；用户选 C → Gate-L 其他关键块；无发布；P0 不 waiver；L2；Gate-L 未过；1.0 未完成；不预判 v57。
+- **位置/证据**：`crates/lanc/tests/miscompile_probes.rs`；`docs/l9.5/b10-r16-gap25-batch3-opt-probes-2026-12-27.md`、`p36-rust-diff-probes/b10r16/`、B10 台账、P-308、21 §543。
+
 ## P-307（B10-R15，GAP-03 FP 收窄：A17 嵌套间接闭包纯只读体递归；deep moves 判移出；D363/D365 单次推送）
 - **旧**：`let f=||{let g=|| rd_sa(&sa); g()+1};`（嵌套+间接）→ `closure_body_is_pure_read` 遇内层闭包构造/调用/`Statement::Panic` 即 false → 捕获路径整根 → 外部读 `sa.arr[0].inner.r.a` 被拒（A17 嵌套 FP；Rust 允）。
 - **修（`crates/l-borrow/src/check.rs`）**：`closure_body_is_pure_read(body, fns, types, depth)` 递归：允许内层闭包构造（`Aggregate` closure；内层体纯只读递归）与只读 env 复制（字段常量/只读派生）；`Statement::Panic` 视为纯只读；`allow_call_arg` 允许 `ro` 局部（含投影如 `_5.code`/`_5.env`）；移出判定用 `closure_capture_moves_deep`（喂内层 env 复制不计）；嵌套只读闭包 → 外部标量读放行（A13 守卫复用）；写/移出仍拒。
