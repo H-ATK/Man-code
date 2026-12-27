@@ -461,7 +461,7 @@
     "rounds_committed": 2,
     "rounds_total": 40,
     "current_round": 2,
-    "state": "B10 2/40；R2 收口（A47 FIXED；borrow 170；测试 1902；非 B9）",
+    "state": "B10 2/40；R2 收口（A47 FIXED；borrow 170；非 B9）；R1 CI 4/4 success；R2 CI 排队/进行中",
     "r1": {
       "commit": "d1ba3023",
       "ledger": "mainline-40-rounds-2026-12-27-b10.md",
@@ -475,7 +475,7 @@
       "backfill": "4c3b5cb6"
     }
   },
-  "ci_status": "D321 账单阻塞（R32–R40 未 clean）→ D352 用户选 B 临时公开 → D353 保持 public（不转私有）；**D354：R32 52073235904 att3、R36 52080147547 att2、R40 52083678580 att2 均 4/4 success**；**D355 clean 36/40（R1–R32、R37–R40）；P36a/P36c clean、P36b/P36 不 clean**；B10-R1 CI run 52088269927（ubuntu/arm success；linux-full/windows 运行中）",
+  "ci_status": "D321 账单阻塞（R32–R40 未 clean）→ D352 用户选 B 临时公开 → D353 保持 public；D354：R32/R36/R40 均 4/4 success；D355 clean 36/40（P36a/P36c clean、P36b/P36 不 clean）；B10-R1 run 52088269927 4/4 success；B10-R2 runs 52090083299/52090107261 排队/进行中",
   "p36": {
     "a": "CLEAN 2/2 (R31-R32)",
     "b": "NOT CLEAN (R33-R36; R36 tree FN-2 OPEN; R37 fix not retroactive)",

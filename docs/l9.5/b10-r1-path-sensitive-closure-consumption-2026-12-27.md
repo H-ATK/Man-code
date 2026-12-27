@@ -16,7 +16,7 @@
 - **拒（Rust E0382）**：C4 顺序两次；C5/C10 分支后 join 再用；C6 先用后分支再用；C8 `while i<2 { f() }`；C9 alias 分支各一次后再用；C11 同分支两次；C12 分支内 alias 两次。
 - **回归**：r37 25 例、r38 13 例、r39 25 例全部保持预期（仅 L7/M7 = A40 由拒→允，即本轮修复；P7 仍拒 = A47）；`borrow_soundness` **169/169**（新 `fn_once_path_sensitive_consumption_b10r1` 4 允+7 拒）；`closure_owned_capture` 7/7；`checks ref` 32/0；R-12 **11/11**（sha `FE522860B20647BC`）；示例 19 正确；`real_bench` 通过；17 套件无失败；`l-borrow` 6/6；`clippy --all-targets -- -D warnings` 通过；`evidence -Update`（129/1905/6/1899/1901）+ `-CheckOnly` OK（B2 169/checks 406）。
 - **CI 重跑（D354；Man-code 公开 D353）**：R32 `52073235904` att3 success 4/4（`test ubuntu/windows/arm` + `linux-full`）；R36 `52080147547` att2 success 4/4；R40 `52083678580` att2 success 4/4；**B10-R1 自身 head CI**：本轮 push 后 run 见回填（若失败保留、按 D352 处理）。
-- **clean 口径（D355 更新）**：**B9 clean 36/40**（R1–R32、R37–R40）；P36a clean / P36b 不 clean（R36 树 FN-2；R37 修复不追溯）/ P36c clean / P36 不 clean；**clean 40/40 不成立**；本报告不自行宣告 clean；B10-R1 非 B9、不入 B9 clean；**B10-R1 的 CI 结果见回填**（run `52088269927`，ubuntu/arm 已 success、linux-full/windows 运行中/结果见台账）。
+- **clean 口径（D355 更新）**：**B9 clean 36/40**（R1–R32、R37–R40）；P36a clean / P36b 不 clean（R36 树 FN-2；R37 修复不追溯）/ P36c clean / P36 不 clean；**clean 40/40 不成立**；本报告不自行宣告 clean；B10-R1 非 B9、不入 B9 clean；**B10-R1 head CI：run `52088269927`（`d1ba3023`）4/4 success**（ubuntu/windows/arm/linux-full 全部 success）。
 
 ## 3. 矩阵/B10（`docs/l9.5/p36-rust-diff-matrix-2026-12-27.{md,json}`）
 - 110 行：`CLOSED 81 / FP 10 / FP+UNVERIFIED 1 / FP-STRUCT 1 / N/A 2 / UNVERIFIED 1 / GAP-03 2 / FN-DIFF 3 / FIXED 9`；**A40 族=FIXED B10-R1**；A47=FP（R41 仍保守拒）；A49=CLOSED B10-R1（非法形状仍拒）；探针 `p36-rust-diff-probes/b10r1/`（C1–C12 + README）。

@@ -14,7 +14,7 @@
 - **拒（Rust E0382）**：Q5 可消费内层两次（FnA/P2）；Q6 可消费内层循环（P1）；Q7 可消费 alias 两次（P6）；Q8 外层 h 内 g 两次（P5）；Q9 可消费别名链重复（FnB 同族）；Q10 可消费内层单次+外层两次（K1/N12 同族）。
 - **回归**：r37 25 例、r38 13 例、r39 25 例、b10r1 探针全部保持预期（b10r1：C1/C2/C3/C7 允、C4/C5/C6/C8/C9/C10/C11/C12 拒；r39：P7 现允=A47 修复，其余 FN-2 全拒，P3/P4/P8/P9/chain2/chain3 允）。
 - **测试/计数**：新 `readonly_nested_closure_twice_b10r2`（**4 允+6 拒**）；`borrow_soundness` 169→**170**；总测试 1901→**1902**；`closure_owned_capture` 7/7；`checks ref` 32/0；R-12 **11/11**（sha `9C0F06712078DD95`）；示例 19 正确；`real_bench` 通过；17 套件无失败；`l-borrow` 6/6；`clippy --all-targets -- -D warnings` 通过；`evidence -Update`（129/1906/6/1900/1902）+ `-CheckOnly` OK（B2 170/checks 406）。
-- **CI**：B10-R2 head CI run 见回填（B10-R1 run `52088269927`：ubuntu/arm/linux-full success；windows 待/见回填；B10 非 B9）；B9 R32/R36/R40 4/4 绿（D354）；D355 clean 36/40。
+- **CI**：**B10-R1 head run `52088269927`（`d1ba3023`）4/4 success**；**B10-R2 head runs `52090083299`（`4c3b5cb6`）与 `52090107261`（`ca25ee99`）排队/进行中**（B10 非 B9；结果待下一轮回填）；B9 R32/R36/R40 4/4 绿（D354）；D355 clean 36/40。
 
 ## 3. 矩阵/B10（`docs/l9.5/p36-rust-diff-matrix-2026-12-27.{md,json}`）
 - 111 行：`CLOSED 82 / FP 9 / FP+UNVERIFIED 1 / FP-STRUCT 1 / N/A 2 / UNVERIFIED 1 / GAP-03 2 / FN-DIFF 3 / FIXED 10`；**A47=FIXED B10-R2**；A50=CLOSED B10-R2（可消费内层保持拒）；探针 `p36-rust-diff-probes/b10r2/`（Q1–Q10 + README）。
