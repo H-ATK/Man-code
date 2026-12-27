@@ -1,7 +1,7 @@
 # AGENTS.md — 开工须知（AI 规则唯一入口；2026-12-25 瘦身版）
 
 > 许可证：**MITNC-1.0（MIT + NO CLAUDE，SPDX `LicenseRef-MITNC-1.0`）**；source-available，非 OSI/FSF；排除 Anthropic。见 `LICENSE`。
-> **当前阶段（2026-12-27 08:1x）**：**工作中（D282；goal active/armed；B9 R1–R40）**；**B9 20/40（R1–R20 收口；P33 10/10 + P34 10/10；R20 clean；B9-R21 WIP）**；**IR-83 [P0] OPEN（v56：83/OPEN 8；P0 4：IR-01/02/03/83；P2 4；closed 67；P0 45/41）——含 `&mut` 嵌套聚合按值复制出地点→双独占别名（Rust E0508/E0507/E0382）；R21 WIP 保守部分收口（元素/字段/元组/数组/实参投影）；残留裸局部 FN + 保守 FP→R22+；R21 未提交/未 clean；IR-83 不关闭**；**R21 WIP（`crates/l-borrow/src/check.rs`；lock 07:57:25；不写 R21 结果）；P35=B9 R21–R30（task-106/107）；R22–R40 待**；**P34 终稿 `c2c632e2`；verify R11–R20 10/10（354 checks）；docs task-105 R20/P34 批次在途**；**B8 归档 29/40**；repair 待命；C+4 冻结/C+5=A；GAP-35 OPEN；无发布/P0 不 waiver/L2；Gate-L NOT PASSED；1.0 未完成。**
+> **当前阶段（2026-12-27 08:1x）**：**工作中（D282；goal active/armed；B9 R1–R40）**；**B9 21/40（R1–R21 收口；P33 10/10 + P34 10/10；R20 clean；R21 收口 `968b7b7c`/回填 `TBD`；门 905.3s/1883；CI `52029651798` success 4/4；borrow 151；B9-R22 WIP）**；**IR-83 [P0] OPEN（v56：83/OPEN 8；P0 4：IR-01/02/03/83；P2 4；closed 67；P0 45/41）——含 `&mut` 嵌套聚合按值复制出地点→双独占别名（Rust E0508/E0507/E0382）；R21 保守部分收口（元素/字段/元组/数组/实参投影）；残留裸局部 FN + 保守 FP→R22+；R21 已提交/门绿/CI success；未 clean/未独立复核；IR-83 不关闭**；**R21 已收口（`968b7b7c`/回填 `TBD`）；P35=B9 R21–R30（task-106/107；R21 完成）；B9-R22–R40 待（R22 WIP）**；**P34 终稿 `c2c632e2`；verify R11–R20 10/10（354 checks）；docs task-105 R20/P34 批次在途**；**B8 归档 29/40**；repair 待命；C+4 冻结/C+5=A；GAP-35 OPEN；无发布/P0 不 waiver/L2；Gate-L NOT PASSED；1.0 未完成。**
 > **决策全文在 `设计文档/19`；历史/长报告在 19/台账/`docs/l9.5`/git；旧版归档 `Man大文件\token-slim-2026-12-25\`。本文件只留规则/当前阶段。**
 
 
