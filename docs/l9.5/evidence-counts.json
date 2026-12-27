@@ -1,7 +1,7 @@
 {
     "schema":  "man-evidence-counts/v1",
-    "generated_at":  "2026-12-28T00:01:05+08:00",
-    "commit":  "62b64c5a4dc8ed6bc2ce5f1a6019fcf83d46edc69b8bd2fd7723925780ab401e",
+    "generated_at":  "2026-12-28T00:12:40+08:00",
+    "commit":  "5697b1bae5592324c84dda561c19632f549133d2c842019b35612666df89d41f",
     "method":  "cargo test -p \u003cpkg\u003e --test \u003cbin\u003e -- --list (tests); #[ignore] lines in source (ignored)",
     "totals":  {
                    "tests":  1967,
