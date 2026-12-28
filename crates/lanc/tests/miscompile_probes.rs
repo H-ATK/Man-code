@@ -9353,3 +9353,40 @@ fn b20_r2_grid_simulation_opt_levels() {
         cases.len()
     );
 }
+
+/// B20-R3（B20 第三轮；GAP-25/GL-11j 错编译检测体系化（批 208；排队与离散事件模拟（银行窗口/打印机/电梯/医院分诊/收费站/咖啡店/流水线/餐厅翻台/停车场） 4 O 级））：
+/// 9 形状×4 O 级。stderr 空（归档 b20r3；exit code=返回值低 8 位）：
+/// Q1 `银行 2 窗口 5 客户：总等待 4、末完成时刻 7 → 47`→**47**；Q2 `打印机（2 页/分）作业 6/4/10 页到达 0/1/2：完成 3/5/10，和 18 → 190`→**190**；Q3 `电梯从 0 层依次到 3→1→4→2→5：总行程 13、终层 5 → 135`→**135**；Q4 `医院 3 医生 6 患者服务 5/3/4/2/6/1 → 负载 6/5/10，最大 10、总 21 → 121`→**121**；Q5 `收费站 2 车道 5 车：总等待 4、两车道末完成 7/7 → (4*100+7*10+7)%256=221`→**221**；Q6 `咖啡店单窗口到达 0/1/2/4/6 服务 2/3/1/2/1：等待和 8、等待 4 人 → 84`→**84**；Q7 `两阶段流水线 A=[2,3,1,4,2] B=[3,2,4,1,2]：makespan 14、A 完工 12 → 152`→**152**；Q8 `餐厅 3 桌 6 批客人：入座 6、等待和 3、拒绝 0 → 63`→**63**；Q9 `停车场容量 3、12 条进出事件：峰值 3、拒绝 1 → 31（终占用 3）`→**31**。
+///
+/// 不写成已验证/通用安全；不新开 IR/P0 族；IR-83 保持 OPEN；B20 非 B19/B18/B17/B16/B15/B13/B12/B11/B10/B9；不预判 v57。
+#[test]
+fn b20_r3_queue_event_simulation_opt_levels() {
+    let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../../docs/l9.5/p36-rust-diff-probes");
+    let cases: &[(&str, i32)] = &[
+        ("b20r3/Q1_bank_queue.man", 47),
+        ("b20r3/Q2_printer.man", 190),
+        ("b20r3/Q3_elevator.man", 135),
+        ("b20r3/Q4_hospital.man", 121),
+        ("b20r3/Q5_toll.man", 221),
+        ("b20r3/Q6_coffee.man", 84),
+        ("b20r3/Q7_factory.man", 152),
+        ("b20r3/Q8_restaurant.man", 63),
+        ("b20r3/Q9_parking.man", 31),
+    ];
+    for (rel, want) in cases {
+        let path = root.join(rel);
+        assert!(path.is_file(), "归档探针缺失：{}", path.display());
+        for opt in ["-O0", "-O2", "-O3", "-Os"] {
+            assert_eq!(
+                run_exit(&path, opt),
+                Some(*want),
+                "{rel} {opt}：排队与离散事件模拟运行值应恒为 {want}"
+            );
+        }
+    }
+    println!(
+        "B20_BATCH208_QUEUE_EVENT_SIMULATION cases={} opt_levels=4",
+        cases.len()
+    );
+}

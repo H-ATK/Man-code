@@ -1,0 +1,59 @@
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+fn main() i64 {
+    let arr: [i64; 6] = [0i64, 1i64, 2i64, 3i64, 4i64, 5i64]
+    let size: [i64; 6] = [2i64, 4i64, 2i64, 3i64, 2i64, 4i64]
+    let dur: [i64; 6] = [5i64, 3i64, 4i64, 3i64, 2i64, 2i64]
+    let mut f0: i64 = 0i64
+    let mut f1: i64 = 0i64
+    let mut f2: i64 = 0i64
+    let mut seated: i64 = 0i64
+    let mut waits: i64 = 0i64
+    let mut i: usize = 0usize
+    while i < 6usize {
+        let a: i64 = arr[i]
+        let d: i64 = dur[i]
+        let sz: i64 = size[i]
+        let mut chosen: i64 = 0i64 - 1i64
+        if f0 <= a {
+            chosen = 0i64
+        } else if f1 <= a {
+            chosen = 1i64
+        } else if f2 <= a {
+            chosen = 2i64
+        }
+        if chosen >= 0i64 {
+            if chosen == 0i64 {
+                f0 = a + d
+            } else if chosen == 1i64 {
+                f1 = a + d
+            } else {
+                f2 = a + d
+            }
+            seated = seated + 1i64
+        } else {
+            let mut m: i64 = f0
+            if f1 < m {
+                m = f1
+            }
+            if f2 < m {
+                m = f2
+            }
+            if m - a <= 2i64 && sz <= 4i64 {
+                waits = waits + (m - a)
+                if f0 == m {
+                    f0 = m + d
+                } else if f1 == m {
+                    f1 = m + d
+                } else {
+                    f2 = m + d
+                }
+                seated = seated + 1i64
+            }
+        }
+        i = i + 1usize
+    }
+    return seated * 10i64 + waits
+}
