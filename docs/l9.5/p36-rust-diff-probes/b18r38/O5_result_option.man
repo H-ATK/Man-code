@@ -1,0 +1,42 @@
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+fn get(x: i64) Result<Option<i64>, i64> {
+    if x < 0i64 {
+        let e: Result<Option<i64>, i64> = Result::Err(2i64)
+        return e
+    }
+    if x == 0i64 {
+        let n: Option<i64> = Option::None
+        let r: Result<Option<i64>, i64> = Result::Ok(n)
+        return r
+    }
+    let s: Option<i64> = Option::Some(x)
+    let r2: Result<Option<i64>, i64> = Result::Ok(s)
+    return r2
+}
+fn main() i64 {
+    let a: i64 = match get(5i64) {
+        Result::Ok(o) => match o {
+            Option::Some(v) => v,
+            Option::None => 7i64,
+        },
+        Result::Err(e) => e,
+    }
+    let b: i64 = match get(0i64) {
+        Result::Ok(o) => match o {
+            Option::Some(v) => v,
+            Option::None => 7i64,
+        },
+        Result::Err(e) => e,
+    }
+    let c: i64 = match get(-1i64) {
+        Result::Ok(o) => match o {
+            Option::Some(v) => v,
+            Option::None => 7i64,
+        },
+        Result::Err(e) => e,
+    }
+    return a + b + c
+}

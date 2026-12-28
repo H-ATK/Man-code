@@ -1,0 +1,24 @@
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+fn div(a: i64, b: i64) Result<i64, i64> {
+    if b == 0i64 {
+        return Result::Err(1i64)
+    }
+    return Result::Ok(a / b)
+}
+fn is_ok(r: Result<i64, i64>) bool {
+    return match r {
+        Result::Ok(v) => v == v,
+        Result::Err(e) => e == 0i64 - 1i64,
+    }
+}
+fn main() i64 {
+    let a: bool = is_ok(div(6i64, 2i64))
+    let b: bool = is_ok(div(6i64, 0i64))
+    if a && !b {
+        return 7i64
+    }
+    return 0i64
+}

@@ -1,0 +1,25 @@
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+fn half(x: i64) Option<i64> {
+    if x % 2i64 == 0i64 {
+        return Option::Some(x / 2i64)
+    }
+    return Option::None
+}
+fn main() i64 {
+    let a: i64 = match half(20i64) {
+        Option::Some(v) => v,
+        Option::None => 9i64,
+    }
+    let b: i64 = match half(a) {
+        Option::Some(v) => v,
+        Option::None => 9i64,
+    }
+    let c: i64 = match half(5i64) {
+        Option::Some(v) => v,
+        Option::None => 9i64,
+    }
+    return b * 10i64 + c
+}

@@ -1030,6 +1030,10 @@
     "r235": [
       "**B18-R37（R235；GAP-25/GL-11j 批 164：函数指针/高阶回调（双参 fnptr/struct 字段/Vec 元素/数组表/谓词/fold/pick/三层链））**：N1→42；N2→16；N3→6；N4→16；N5→29；N6→12；N7→34；N8→20；N9→36（9 形×4 O 级、stderr 空）；记录：`fn(...) -> ...` 作参数/返回值；双参 `fn(i64,i64)->i64`；struct 字段 `f: fn(i64)->i64` + `&self` 方法里 `let g= self.f; g(x)`；**`Vec<fn(i64)->i64>` 元素**（取元素赋局部变量后调用）；**`[fn(i64)->i64;3]` 数组函数表**；谓词 `fn(i64)->bool` + `&[i64]` 过滤；高阶 fold（`fn(i64,i64)->i64`）；`pick(bool) -> fn(i64)->i64`；三层链 `chain(sq,dbl,inc,2)`；限制：**数组元素直接调用 `ops[i](x)` → E-RESOLVE-NOT-CALLABLE「只能调用函数名」**；须先 `let f: fn(...) = ops[i]` 再 `f(x)`（本批 N5 首版实测）；fn 指针字段经 `&self` 读出需先赋局部变量；未测闭包转 fn 指针/higher-order generic",
       "新 `miscompile_probes::b18_r37_fnptr_higher_order_opt_levels`；`miscompile_probes` 180→**181/181**；探针 `b18r37/`（9 `.man` + README）；clippy 0；borrow 179 不变；R-12 11/11；tests 2106→**2107**；矩阵 129 行不变"
+    ],
+    "r236": [
+      "**B18-R38（R236；GAP-25/GL-11j 批 165：错误处理组合（`?` 链/Err 提前返回/循环内 `?`/嵌套 Result/Option/Err 载荷/fallback））**：O1→24；O2→76；O3→59；O4→10；O5→14；O6→36；O7→7；O8→131；O9→135（9 形×4 O 级、stderr 空）；记录：`?` 两步链/遇 Err 提前返回/循环内 `?`（`let v = check(x)?`）；`Result<Result<i64,i64>,i64>` 嵌套（逐层 match 解包）；`Result<Option<i64>,i64>` 嵌套（Result→Option 两层 match）；Err 带载荷（`Result::Err(0 - x)` / `100 + x`）；match fallback（`Err(e) => e + 100`）；`is_ok` 谓词 `match r { Ok(v)=>..., Err(e)=>... }` → bool；`&&`/`!` 组合；限制：**嵌套泛型需显式标注**：`Result::Err(3)` 作 `Result<Result<i64,i64>,i64>` 内层 / `Result::Ok(Option::None)` → **E-INFER-AMBIGUOUS**；须 `let inner: Result<i64,i64> = ...` / `let n: Option<i64> = Option::None`；无内建 `is_ok`/`map`/`unwrap_or` 方法（用 `match` 手写 helper）；错误码为 i64 值；未测错误消息字符串",
+      "新 `miscompile_probes::b18_r38_error_handling_opt_levels`；`miscompile_probes` 181→**182/182**；探针 `b18r38/`（9 `.man` + README）；clippy 0；borrow 179 不变；R-12 11/11；tests 2107→**2108**；矩阵 129 行不变"
     ]
   },
   "rows": [

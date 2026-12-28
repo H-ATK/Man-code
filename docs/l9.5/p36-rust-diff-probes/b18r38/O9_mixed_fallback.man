@@ -1,0 +1,26 @@
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+fn need_pos(x: i64) Result<i64, i64> {
+    if x <= 0i64 {
+        return Result::Err(1i64)
+    }
+    return Result::Ok(x)
+}
+fn compute(a: i64, b: i64) Result<i64, i64> {
+    let x: i64 = need_pos(a)?
+    let y: i64 = need_pos(b)?
+    return Result::Ok(x * 10i64 + y)
+}
+fn main() i64 {
+    let a: i64 = match compute(3i64, 4i64) {
+        Result::Ok(v) => v,
+        Result::Err(e) => e + 100i64,
+    }
+    let b: i64 = match compute(0i64, 4i64) {
+        Result::Ok(v) => v,
+        Result::Err(e) => e + 100i64,
+    }
+    return a + b
+}

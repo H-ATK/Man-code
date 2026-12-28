@@ -1,0 +1,42 @@
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+fn wrap(x: i64) Result<Result<i64, i64>, i64> {
+    if x == 0i64 {
+        let e: Result<Result<i64, i64>, i64> = Result::Err(3i64)
+        return e
+    }
+    if x < 0i64 {
+        let inner: Result<i64, i64> = Result::Err(2i64)
+        let outer: Result<Result<i64, i64>, i64> = Result::Ok(inner)
+        return outer
+    }
+    let okv: Result<i64, i64> = Result::Ok(x)
+    let o: Result<Result<i64, i64>, i64> = Result::Ok(okv)
+    return o
+}
+fn main() i64 {
+    let a: i64 = match wrap(5i64) {
+        Result::Ok(inner) => match inner {
+            Result::Ok(v) => v,
+            Result::Err(e) => e,
+        },
+        Result::Err(e) => e,
+    }
+    let b: i64 = match wrap(-1i64) {
+        Result::Ok(inner) => match inner {
+            Result::Ok(v) => v,
+            Result::Err(e) => e,
+        },
+        Result::Err(e) => e,
+    }
+    let c: i64 = match wrap(0i64) {
+        Result::Ok(inner) => match inner {
+            Result::Ok(v) => v,
+            Result::Err(e) => e,
+        },
+        Result::Err(e) => e,
+    }
+    return a + b + c
+}

@@ -565,6 +565,17 @@
 - **B18 进度**：**B18 37/40**（Lead D431 派 `b18-mainline` 接 B17 40/40；B17 停手；B18 40/40 后停手报 Lead）。
 - **位置/证据**：`crates/lanc/tests/miscompile_probes.rs`、`docs/l9.5/p36-rust-diff-probes/b18r37/`、`docs/l9.5/p36-rust-diff-matrix-2026-12-27.{json,md}`、`docs/l9.5/b18-r37-fnptr-higher-order-opt-levels-2026-12-29.md`、B18 台账 R37、P-529、21 §764。
 
+## P-530（B18-R38，GAP-25/GL-11j 批 165：错误处理组合（`?` 链/Err 提前返回/循环内 `?`/嵌套 Result/Option/Err 载荷/fallback）4 O 级；B18 38/40）
+- **报告** `docs/l9.5/b18-r38-error-handling-opt-levels-2026-12-29.md`；探针 `docs/l9.5/p36-rust-diff-probes/b18r38/`（9 `.man` + README）；新 `miscompile_probes::b18_r38_error_handling_opt_levels`。
+- **实测（9 形×4 O 级；stderr 空）**：O1→24；O2→76；O3→59；O4→10；O5→14；O6→36；O7→7；O8→131；O9→135。
+- **可用**：`?` 两步链/遇 Err 提前返回/循环内 `?`（`let v = check(x)?`）；`Result<Result<i64,i64>,i64>` 嵌套（逐层 match 解包）；`Result<Option<i64>,i64>` 嵌套（Result→Option 两层 match）；Err 带载荷（`Result::Err(0 - x)` / `100 + x`）；match fallback（`Err(e) => e + 100`）；`is_ok` 谓词 `match r { Ok(v)=>..., Err(e)=>... }` → bool；`&&`/`!` 组合。
+- **注意**：**嵌套泛型需显式标注**：`Result::Err(3)` 作 `Result<Result<i64,i64>,i64>` 内层 / `Result::Ok(Option::None)` → **E-INFER-AMBIGUOUS**；须 `let inner: Result<i64,i64> = ...` / `let n: Option<i64> = Option::None`；无内建 `is_ok`/`map`/`unwrap_or` 方法（用 `match` 手写 helper）；错误码为 i64 值；未测错误消息字符串。
+- **矩阵**：JSON `summary.r236` + MD `批 165`；行数 129 不变；`miscompile_probes` **182/182**（181→182）；tests 2107→**2108**；evidence OK（131/2112/6/2106/2108）；clippy 0；contract-bi PASS（sha 58cd568f… 未变）；borrow 179；R-12 11/11。
+- **CI（读数 local 03:03–03:05）**：**B17**：37/37 runs success（全绿；att1 R11/R12/R22 保留、att2 success）；clean 仍 0/40（全量门未跑）。**B18**：success 23 轮（R5–R23、R25、R26、R28、R29；R26 本轮新 success）；R1–R4 failure @ Format 步（保留）；R24/R27 att2 rerun in_progress（D438；task-177）；R30–R36 in_progress；R37/R38 queued。
+- **P-462**：B17-R35 已修 l-mir+V1–V7（`c2f4d960`）；D434：task-175 verify + task-176 accepted（FIXED 限定；不关 P-462/IR-83；未 waiver）；B18 不重开 P0/IR。
+- **B18 进度**：**B18 38/40**（Lead D431 派 `b18-mainline` 接 B17 40/40；B17 停手；B18 40/40 后停手报 Lead）。
+- **位置/证据**：`crates/lanc/tests/miscompile_probes.rs`、`docs/l9.5/p36-rust-diff-probes/b18r38/`、`docs/l9.5/p36-rust-diff-matrix-2026-12-27.{json,md}`、`docs/l9.5/b18-r38-error-handling-opt-levels-2026-12-29.md`、B18 台账 R38、P-530、21 §765。
+
 ## P-492（B17-R40 终稿，2026-12-29：**B17 40/40 收口**；GL-11j 批 90–127 + P-462 修复；停手交 Lead、不自动开 B18）
 - **终稿** `docs/l9.5/b17-final-2026-12-29.md`；台账 `docs/l9.5/mainline-40-rounds-2026-12-29-b17.md`（R1–R40）。
 - **B17 实绩**：R1–R40（38 批测轮 批 90–127 + R35 P-462 修复 + R40 终稿）；探针 **39 入套件目录 / 349 `.man` + 39 README**（b17r1–b17r34、b17r35-p462 7、b17r36–b17r39）+ 归档 b17r9-defect（2）；`miscompile_probes` 105→**144/144**（+39 个 b17 `#[test]`）；tests 2031→**2070**；矩阵 summary 数字键 125→**163**（r161–r198）/MD 批 72→**110**（批 90–127）；行 **129 不变**；evidence 131/2074/6/2068/2070；P-454…P-491 + P-492；borrow 179；R-12 11/11；clippy 0；contract-bi PASS（sha `58cd568f…`）。

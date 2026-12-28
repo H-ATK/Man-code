@@ -1,0 +1,25 @@
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+fn div(a: i64, b: i64) Result<i64, i64> {
+    if b == 0i64 {
+        return Result::Err(7i64)
+    }
+    return Result::Ok(a / b)
+}
+fn f(a: i64, b: i64) Result<i64, i64> {
+    let x: i64 = div(a, b)?
+    return Result::Ok(x + 1i64)
+}
+fn main() i64 {
+    let p: i64 = match f(10i64, 0i64) {
+        Result::Ok(v) => v,
+        Result::Err(e) => e,
+    }
+    let q: i64 = match f(10i64, 2i64) {
+        Result::Ok(v) => v,
+        Result::Err(e) => e,
+    }
+    return p * 10i64 + q
+}

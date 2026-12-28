@@ -1,0 +1,28 @@
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+fn parse(x: i64) Result<i64, i64> {
+    if x < 0i64 {
+        return Result::Err(0i64 - x)
+    }
+    if x > 10i64 {
+        return Result::Err(100i64 + x)
+    }
+    return Result::Ok(x * 2i64)
+}
+fn main() i64 {
+    let a: i64 = match parse(-5i64) {
+        Result::Ok(v) => v,
+        Result::Err(e) => e,
+    }
+    let b: i64 = match parse(20i64) {
+        Result::Ok(v) => v,
+        Result::Err(e) => e,
+    }
+    let c: i64 = match parse(3i64) {
+        Result::Ok(v) => v,
+        Result::Err(e) => e,
+    }
+    return a + b + c
+}

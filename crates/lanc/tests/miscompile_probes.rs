@@ -7757,3 +7757,45 @@ fn b18_r37_fnptr_higher_order_opt_levels() {
         cases.len()
     );
 }
+
+/// B18-R38（B18 第三十八轮；GAP-25/GL-11j 错编译检测体系化（批 165；错误处理组合 4 O 级））：
+/// 9 形状×4 O 级、stderr 空（归档 b18r38；exit code=返回值低 8 位）：
+/// O1 `?` 两步链 `step1→step2→*2`（x=3）→**24**；O2 `?` 遇 Err(7) 提前返回 + Ok 路径 → 7*10+6=**76**；
+/// O3 `half` Option 链（20→10→5；5→None→9）→ 5*10+9=**59**；O4 嵌套 `Result<Result<i64,i64>,i64>` 三层 match → 5+2+3=**10**；
+/// O5 `Result<Option<i64>,i64>` 三层 match → 5+7+2=**14**；O6 循环内 `?` 传播（-3 → Err(3)；全正 → 6）→ 3*10+6=**36**；
+/// O7 `is_ok(match)` 谓词（Ok/Err）→**7**；O8 Err 载荷（-5→5；20→120；3→6）→**131**；O9 `?` 链 + match fallback（34 + 101）→**135**。
+/// 记录：`?` 链/遇错提前返回/循环内 `?`；`Result<Result<…>>`/`Result<Option<…>>` 嵌套需逐层显式标注类型（否则 E-INFER-AMBIGUOUS）；
+/// `is_ok` 用 `match` 全臂返回 bool；Err 带载荷；match fallback 模式。
+///
+/// 不写成已验证/通用安全；不新开 IR/P0 族；IR-83 保持 OPEN；B18 非 B17/B16/B15/B13/B12/B11/B10/B9；不预判 v57。
+#[test]
+fn b18_r38_error_handling_opt_levels() {
+    let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../../docs/l9.5/p36-rust-diff-probes");
+    let cases: &[(&str, i32)] = &[
+        ("b18r38/O1_question_chain.man", 24),
+        ("b18r38/O2_question_err.man", 76),
+        ("b18r38/O3_option_halve.man", 59),
+        ("b18r38/O4_nested_result.man", 10),
+        ("b18r38/O5_result_option.man", 14),
+        ("b18r38/O6_question_in_loop.man", 36),
+        ("b18r38/O7_result_is_ok.man", 7),
+        ("b18r38/O8_result_err_values.man", 131),
+        ("b18r38/O9_mixed_fallback.man", 135),
+    ];
+    for (rel, want) in cases {
+        let path = root.join(rel);
+        assert!(path.is_file(), "归档探针缺失：{}", path.display());
+        for opt in ["-O0", "-O2", "-O3", "-Os"] {
+            assert_eq!(
+                run_exit(&path, opt),
+                Some(*want),
+                "{rel} {opt}：错误处理组合运行值应恒为 {want}"
+            );
+        }
+    }
+    println!(
+        "B18_BATCH165_ERROR_HANDLING cases={} opt_levels=4",
+        cases.len()
+    );
+}
