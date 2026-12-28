@@ -3401,3 +3401,41 @@ fn b15_r4_box_combinations_opt_levels() {
         cases.len()
     );
 }
+
+/// B15-R5（B15 第五轮；GAP-25/GL-11j 编译器正确性——错编译检测体系化（批 56；trait 对象多实现/字段/传递 4 O 级））：
+/// 8 形状×4 O 级、stderr 空（归档 b15r5；exit code=返回值低 8 位）：
+/// T1 A(10).run(2)→**12**；T2 B(3).run(4)→**12**；T3 Holder(&a as &dyn Op).op.run(5)→**15**；T4 apply(A,1)+apply(B,2)→**17**；
+/// T5 B(5).run(2)+tag→**12**；T6 Holder(B(4)): run(3)+tag→**14**；T7 A(10) 改 a=15→dyn run(1)→**16**；T8 apply(A(10),7)→**17**。
+/// 记录：&dyn T 须显式 `as &dyn T`（同 B14-R36）；trait 默认方法/泛型方法/多 trait 对象/VTable 细节未测。
+///
+/// 不写成已验证/通用安全；不新开 IR/P0 族；IR-83 保持 OPEN；B15 非 B13/B12/B11/B10/B9；不预判 v57。
+#[test]
+fn b15_r5_trait_objects_opt_levels() {
+    let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../../docs/l9.5/p36-rust-diff-probes");
+    let cases: &[(&str, i32)] = &[
+        ("b15r5/T1_a_dyn.man", 12),
+        ("b15r5/T2_b_dyn.man", 12),
+        ("b15r5/T3_holder_dyn.man", 15),
+        ("b15r5/T4_two_calls.man", 17),
+        ("b15r5/T5_two_methods.man", 12),
+        ("b15r5/T6_holder_b.man", 14),
+        ("b15r5/T7_inherent_mut.man", 16),
+        ("b15r5/T8_dyn_param.man", 17),
+    ];
+    for (rel, want) in cases {
+        let path = root.join(rel);
+        assert!(path.is_file(), "归档探针缺失：{}", path.display());
+        for opt in ["-O0", "-O2", "-O3", "-Os"] {
+            assert_eq!(
+                run_exit(&path, opt),
+                Some(*want),
+                "{rel} {opt}：trait 对象运行值应恒为 {want}"
+            );
+        }
+    }
+    println!(
+        "B15_BATCH56_TRAIT_OBJECTS cases={} opt_levels=4",
+        cases.len()
+    );
+}

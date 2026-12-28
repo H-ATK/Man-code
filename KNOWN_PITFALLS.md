@@ -159,6 +159,17 @@
 - **回归**：`crates/lanc/tests/const_array_len.rs`（17 负例）、`crates/lanc/tests/const_len_expr.rs`（表达式正例 + 22 负例）、`l-types` 单测、`const_eval_ops.rs`/`const_eval_float_cast.rs`（共享语义）、`grammar_contract`（G-S-27..30）。
 - **证据**：`docs/l9.5/gl-11a-const-array-len-2026-12-19.md`、`docs/l9.5/gl-11a-const-len-expr-2026-12-19.md`、21 §253/§254。
 
+## P-411（B15-R5，GAP-25/GL-11j 批 56：trait 对象多实现/字段/传递 4 O 级；测试/探针轮；B15 5/40；未关闭 GL-04c）
+- **报告** `docs/l9.5/b15-r5-trait-objects-opt-levels-2026-12-29.md`；探针 `docs/l9.5/p36-rust-diff-probes/b15r5/`（8 `.man` + README）；新 `miscompile_probes::b15_r5_trait_objects_opt_levels`。
+- **实测（8 形×4 O 级；stderr 空）**：T1 A(10).run(2)→12；T2 B(3).run(4)→12；T3 Holder(&a as &dyn Op).op.run(5)→15；T4 apply(A,1)+apply(B,2)→17；T5 B(5).run(2)+tag→12；T6 Holder(B(4)): run(3)+tag→14；T7 A(10) 改 a=15→dyn run(1)→16；T8 apply(A(10),7)→17。
+- **记录**：`&dyn T` 须显式 `as &dyn T`（隐式 `&x` → E-TYPE-MISMATCH）；trait 默认方法/泛型方法/多 trait 对象/VTable 布局细节未测；`&&dyn`/`Vec<&dyn>` 未测。
+- **矩阵**：JSON `summary.r127` + MD `批 56`；行数 129 不变；`miscompile_probes` 71→**72/72**；tests 1995→**1996**（evidence 总数 **2000**）；evidence OK（129/2000/6/1994/1996）；clippy 0；contract-bi PASS（sha `58cd568f…` 未变）；borrow 179；R-12 11/11。
+- **CI**：success R1–R4/R8/R9/R15–R26/R28/R30–R34；failure 保留 R10–R14（BI 漂移）、**R35 主 1336f02f（探针缺失；补 19b3afc2 in_progress）**；in_progress R27/R29/R35–R36/R38–R39/B15-R2/R3/R4；R37/R40/B15-R1 skip。
+- **门**：锁 busy（句柄被占）→ 全量门未跑；不称 clean；B14 0/40、B15 0/5。
+- 状态：**B15 5/40**（D413 连续制）；B13 40/40 自停（`5697b1ba`；clean 0/40）；B10 28、B11 6、B12 1 停；B9 clean 36/40 不变；IR-83 OPEN；GL-04a/GL-04c 🟡；GL-07 F1；Gate-L NOT_PASSED；1.0 未完成；不发布/P0 不 waiver/L2；不预判 v57。
+- 下一步：回填 CI（R35 补提交等）；多核/QEMU 真竞争实测；SL-2 一般 borrow（P-384；待 Lead）；GL-11j 批 57+；锁窗口全量门；交 Lead/task-147 独立 verify；D398 等用户项。
+- **位置/证据**：`crates/lanc/tests/miscompile_probes.rs`、`docs/l9.5/p36-rust-diff-probes/b15r5/`、`docs/l9.5/p36-rust-diff-matrix-2026-12-27.{json,md}`、`docs/l9.5/b15-r5-trait-objects-opt-levels-2026-12-29.md`、B15 台账 R5、P-411、21 §647。
+
 ## P-410（B15-R4，GAP-25/GL-11j 批 55：Box 组合 4 O 级；测试/探针轮；B15 4/40；未关闭 GL-04c）
 - **报告** `docs/l9.5/b15-r4-box-combinations-opt-levels-2026-12-29.md`；探针 `docs/l9.5/p36-rust-diff-probes/b15r4/`（8 `.man` + README）；新 `miscompile_probes::b15_r4_box_combinations_opt_levels`。
 - **实测（8 形×4 O 级；stderr 空）**：H1 Box<Option<i64>>→3；H2 Option<Box<i64>>→4；H3 Box<Result<i64,i64>>→5；H4 Vec<Box<i64>> vec_pop→7；H6 Box<Pt>→5；H8 Box<[i64;3]>→4；H9 Box<(i64,i64)>→5；H10 Vec<i64> for 对照→5。

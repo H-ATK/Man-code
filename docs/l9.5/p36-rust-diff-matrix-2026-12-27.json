@@ -594,6 +594,10 @@
     "r126": [
       "**B15-R4（R126；GAP-25/GL-11j 批 55：Box 组合 4 O 级）**：H1 Box<Option<i64>> Some(3)→**3**；H2 Option<Box<i64>>→*b→**4**；H3 Box<Result<i64,i64>> Ok(5)→**5**；H4 Vec<Box<i64>> vec_pop→*b→**7**；H6 Box<Pt>→(*b).x+(*b).y→**5**；H8 Box<[i64;3]>→a[0]+a[2]→**4**；H9 Box<(i64,i64)>→t.0+t.1→**5**；H10 Vec<i64> for 对照→**5**（8 形×4 O 级、stderr 空）；记录：vec_pop 返回元素值（非 Option）；Vec<Box<i64>> vec_get 不支持；Box<Box<Option<i64>>> 移出非 Copy 值不支持",
       "新 `miscompile_probes::b15_r4_box_combinations_opt_levels`；`miscompile_probes` 70→**71/71**；探针 `b15r4/`（8 `.man` + README）；clippy 0；borrow 179 不变；R-12 11/11；tests 1994→**1995**；矩阵 129 行不变"
+    ],
+    "r127": [
+      "**B15-R5（R127；GAP-25/GL-11j 批 56：trait 对象多实现/字段/传递 4 O 级）**：T1 A(10).run(2)→**12**；T2 B(3).run(4)→**12**；T3 Holder(&a as &dyn Op).op.run(5)→**15**；T4 apply(A,1)+apply(B,2)→**17**；T5 B(5).run(2)+tag→**12**；T6 Holder(B(4)): run(3)+tag→**14**；T7 A(10) 改 a=15→dyn run(1)→**16**；T8 apply(A(10),7)→**17**（8 形×4 O 级、stderr 空）；记录：&dyn T 须显式 `as &dyn T`；trait 默认方法/泛型方法/多 trait 对象/VTable 细节未测",
+      "新 `miscompile_probes::b15_r5_trait_objects_opt_levels`；`miscompile_probes` 71→**72/72**；探针 `b15r5/`（8 `.man` + README）；clippy 0；borrow 179 不变；R-12 11/11；tests 1995→**1996**；矩阵 129 行不变"
     ]
   },
   "rows": [

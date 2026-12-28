@@ -1,0 +1,41 @@
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+trait Op {
+    fn run(&self, x: i64) i64
+    fn tag(&self) i64
+}
+struct A {
+    a: i64
+}
+impl Op for A {
+    fn run(&self, x: i64) i64 {
+        return self.a + x
+    }
+    fn tag(&self) i64 {
+        return 1i64
+    }
+}
+struct B {
+    b: i64
+}
+impl Op for B {
+    fn run(&self, x: i64) i64 {
+        return self.b * x
+    }
+    fn tag(&self) i64 {
+        return 2i64
+    }
+}
+struct Holder {
+    op: &dyn Op
+}
+fn apply(t: &dyn Op, x: i64) i64 {
+    return t.run(x)
+}
+fn main() i64 {
+    let b: B = B(4i64)
+    let h: Holder = Holder(&b as &dyn Op)
+    return h.op.run(3i64) + h.op.tag()
+}
