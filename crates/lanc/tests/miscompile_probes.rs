@@ -8687,3 +8687,40 @@ fn b19_r23_parsers_expression_eval_opt_levels() {
         cases.len()
     );
 }
+
+/// B19-R24（B19 第二十四轮；GAP-25/GL-11j 错编译检测体系化（批 190；矩阵进阶（转置/对称判断/单位阵判断/主副对角和/旋转 90°/矩阵加法缩放/2×2 行列式/稀疏非零计数/行最大值） 4 O 级））：
+/// 9 形状×4 O 级。stderr 空（归档 b19r24；exit code=返回值低 8 位）：
+/// M1 `转置 2×3 → 3×2，加权校验和 → 86`→**86**；M2 `对称判断：[[1,2],[2,3]] 真、[[1,2],[3,4]] 假、[[5,0],[0,5]] 真 → 21`→**21**；M3 `单位阵判断：I3 真、换位阵假 → 11`→**11**；M4 `主对角和 16、副对角和 13（[[2,3,1],[4,5,6],[7,8,9]]）→ 173`→**173**；M5 `顺时针旋转 90°（1..9 矩阵）→ 加权校验和 225`→**225**；M6 `矩阵加法缩放 A+2B：[[1,2],[3,4]]+2[[5,6],[7,8]] → 和 62`→**62**；M7 `2×2 行列式：[[3,2],[1,4]]=10、[[5,3],[2,1]]=−1 → 10*10+|−1|=101`→**101**；M8 `稀疏矩阵 [[0,1,0],[2,0,3],[0,0,4]] → 非零 4、行和合计 10 → 50`→**50**；M9 `行最大值 [[1,5,3],[9,2,8],[4,7,6]] → 5+9+7=21、3 行 → 213`→**213**。
+///
+/// 不写成已验证/通用安全；不新开 IR/P0 族；IR-83 保持 OPEN；B19 非 B18/B17/B16/B15/B13/B12/B11/B10/B9；不预判 v57。
+#[test]
+fn b19_r24_matrix_advanced_opt_levels() {
+    let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../../docs/l9.5/p36-rust-diff-probes");
+    let cases: &[(&str, i32)] = &[
+        ("b19r24/M1_transpose.man", 86),
+        ("b19r24/M2_symmetric.man", 21),
+        ("b19r24/M3_identity.man", 11),
+        ("b19r24/M4_diagonal_sums.man", 173),
+        ("b19r24/M5_rotate90.man", 225),
+        ("b19r24/M6_add_scale.man", 62),
+        ("b19r24/M7_determinant2x2.man", 101),
+        ("b19r24/M8_sparse_row_sums.man", 50),
+        ("b19r24/M9_row_maxima.man", 213),
+    ];
+    for (rel, want) in cases {
+        let path = root.join(rel);
+        assert!(path.is_file(), "归档探针缺失：{}", path.display());
+        for opt in ["-O0", "-O2", "-O3", "-Os"] {
+            assert_eq!(
+                run_exit(&path, opt),
+                Some(*want),
+                "{rel} {opt}：矩阵进阶运行值应恒为 {want}"
+            );
+        }
+    }
+    println!(
+        "B19_BATCH190_MATRIX_ADVANCED cases={} opt_levels=4",
+        cases.len()
+    );
+}

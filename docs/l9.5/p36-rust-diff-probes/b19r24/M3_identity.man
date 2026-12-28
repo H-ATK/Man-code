@@ -1,0 +1,42 @@
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+fn ident(a: &[i64]) bool {
+    let mut i: usize = 0usize
+    while i < 3usize {
+        let mut j: usize = 0usize
+        while j < 3usize {
+            let want: i64 = 0i64
+            if i == j {
+                if a[i * 3usize + j] != 1i64 {
+                    return false
+                }
+            } else {
+                if a[i * 3usize + j] != want {
+                    return false
+                }
+            }
+            j = j + 1usize
+        }
+        i = i + 1usize
+    }
+    return true
+}
+fn main() i64 {
+    let a: [i64; 9] = [1i64, 0i64, 0i64, 0i64, 1i64, 0i64, 0i64, 0i64, 1i64]
+    let b: [i64; 9] = [0i64, 1i64, 0i64, 1i64, 0i64, 0i64, 0i64, 0i64, 1i64]
+    let mut yes: i64 = 0i64
+    let mut no: i64 = 0i64
+    if ident(&a) {
+        yes = yes + 1i64
+    } else {
+        no = no + 1i64
+    }
+    if ident(&b) {
+        yes = yes + 1i64
+    } else {
+        no = no + 1i64
+    }
+    return yes * 10i64 + no
+}
