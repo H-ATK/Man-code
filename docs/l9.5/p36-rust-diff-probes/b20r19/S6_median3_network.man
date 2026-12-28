@@ -1,0 +1,24 @@
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+fn cx(a: &mut [i64], i: usize, j: usize) {
+    if a[i] > a[j] {
+        let t: i64 = a[i]
+        a[i] = a[j]
+        a[j] = t
+    }
+}
+fn mn3(x: i64, y: i64, z: i64) i64 {
+    let mut a: [i64; 3] = [x, y, z]
+    cx(&mut a, 0usize, 1usize)
+    cx(&mut a, 1usize, 2usize)
+    cx(&mut a, 0usize, 1usize)
+    return a[1usize]
+}
+fn main() i64 {
+    let a: i64 = mn3(9i64, 1i64, 5i64)
+    let b: i64 = mn3(3i64, 3i64, 2i64)
+    let c: i64 = mn3(7i64, 2i64, 6i64)
+    return (a * 100i64 + b * 10i64 + c) % 256i64
+}

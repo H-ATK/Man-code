@@ -1,0 +1,46 @@
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+fn merge(a: &mut [i64], lo: usize, cnt: usize, asc: i64, cc: &mut i64) {
+    if cnt > 1usize {
+        let k: usize = cnt / 2usize
+        let mut i: usize = 0usize
+        while i < k {
+            *cc = *cc + 1i64
+            let x: i64 = a[lo + i]
+            let y: i64 = a[lo + i + k]
+            let mut sw: i64 = 0i64
+            if asc == 1i64 {
+                if x > y {
+                    sw = 1i64
+                }
+            } else {
+                if x < y {
+                    sw = 1i64
+                }
+            }
+            if sw == 1i64 {
+                a[lo + i] = y
+                a[lo + i + k] = x
+            }
+            i = i + 1usize
+        }
+        merge(a, lo, k, asc, cc)
+        merge(a, lo + k, k, asc, cc)
+    }
+}
+fn bsort(a: &mut [i64], lo: usize, cnt: usize, asc: i64, cc: &mut i64) {
+    if cnt > 1usize {
+        let k: usize = cnt / 2usize
+        bsort(a, lo, k, 1i64, cc)
+        bsort(a, lo + k, k, 0i64, cc)
+        merge(a, lo, cnt, asc, cc)
+    }
+}
+fn main() i64 {
+    let mut a: [i64; 8] = [3i64, 7i64, 4i64, 8i64, 6i64, 2i64, 1i64, 5i64]
+    let mut cc: i64 = 0i64
+    bsort(&mut a, 0usize, 8usize, 1i64, &mut cc)
+    return cc * 10i64 + 8i64
+}

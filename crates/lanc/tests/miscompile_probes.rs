@@ -9939,3 +9939,40 @@ fn b20_r18_dynamic_arrays_linked_structures_opt_levels() {
         cases.len()
     );
 }
+
+/// B20-R19（B20 第十九轮；GAP-25/GL-11j 错编译检测体系化（批 224；排序网络与比较器（4 输入排序网络/奇偶转置排序/插入排序比较计数/双调排序/冒泡交换计数/3 元素中位数网络/0-1 原理验证/选择 vs 插入比较数/5 输入网络） 4 O 级））：
+/// 9 形状×4 O 级。stderr 空（归档 b20r19；exit code=返回值低 8 位）：
+/// S1 `4 输入排序网络（5 比较器）[4,1,3,2] → [1,2,3,4]，加权和 30 → 30`→**30**；S2 `奇偶转置排序 [5,1,4,2,3] → 比较 12 次、交换 6 次 → 126`→**126**；S3 `插入排序 [5,2,4,1,3]：比较 9 次、5 元素 → 95`→**95**；S4 `双调排序 8 元素 [3,7,4,8,6,2,1,5] → 排序、比较 24 次、8 个 → 248`→**248**；S5 `冒泡排序 [5,1,4,2,8]：交换次数 4（逆序对）→ 4*10+5=45`→**45**；S6 `3 元素中位数网络：[9,1,5]→5、[3,3,2]→3、[7,2,6]→6 → 536%256=24`→**24**；S7 `0-1 原理：4 输入网络对 16 个二进制输入全部有序 → 16*10+4=164`→**164**；S8 `选择排序比较 10 次 vs 插入排序 8 次（[4,2,5,1,3]）→ 108`→**108**；S9 `5 输入 9 比较器网络：反序 [5,4,3,2,1] → 升序；加权和 55 → 55`→**55**。
+///
+/// 不写成已验证/通用安全；不新开 IR/P0 族；IR-83 保持 OPEN；B20 非 B19/B18/B17/B16/B15/B13/B12/B11/B10/B9；不预判 v57。
+#[test]
+fn b20_r19_sorting_networks_comparators_opt_levels() {
+    let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../../docs/l9.5/p36-rust-diff-probes");
+    let cases: &[(&str, i32)] = &[
+        ("b20r19/S1_network4.man", 30),
+        ("b20r19/S2_odd_even_transposition.man", 126),
+        ("b20r19/S3_insertion_count.man", 95),
+        ("b20r19/S4_bitonic_sort.man", 248),
+        ("b20r19/S5_bubble_swaps.man", 45),
+        ("b20r19/S6_median3_network.man", 24),
+        ("b20r19/S7_zero_one_principle.man", 164),
+        ("b20r19/S8_selection_vs_insertion.man", 108),
+        ("b20r19/S9_network5.man", 55),
+    ];
+    for (rel, want) in cases {
+        let path = root.join(rel);
+        assert!(path.is_file(), "归档探针缺失：{}", path.display());
+        for opt in ["-O0", "-O2", "-O3", "-Os"] {
+            assert_eq!(
+                run_exit(&path, opt),
+                Some(*want),
+                "{rel} {opt}：排序网络与比较器运行值应恒为 {want}"
+            );
+        }
+    }
+    println!(
+        "B20_BATCH224_SORTING_NETWORKS_COMPARATORS cases={} opt_levels=4",
+        cases.len()
+    );
+}
