@@ -7990,3 +7990,40 @@ fn b19_r4_word_processing_opt_levels() {
         cases.len()
     );
 }
+
+/// B19-R5（B19 第五轮；GAP-25/GL-11j 错编译检测体系化（批 171；二分答案（整数 sqrt/最小速率/分割数组/运载能力/首个坏版本/插入位置/计数≤x/旋转数组最小/峰值下标） 4 O 级））：
+/// 9 形状×4 O 级。stderr 空（归档 b19r5；exit code=返回值低 8 位）：
+/// B1 `二分整数 sqrt(50) → 7（7²=49≤50，8²>50）`→**7**；B2 `最低吃香蕉速率（piles [3,6,7,11]、h=8）→ 速率 4、总时 8 → 48`→**48**；B3 `分割数组最小最大和（[7,2,5,10,8]、m=2）→ 18、首段 3 个 → 183`→**183**；B4 `运载能力（[1..10]、D=5）→ 容量 15、天数 5 → 155`→**155**；B5 `首个坏版本（good 1..6、bad 7..10）→ 7`→**7**；B6 `lower_bound [1,3,5,6]：target 5→2、2→1、7→4 → 2*100+1*10+4=214`→**214**；B7 `计数 ≤x（[1,2,2,3,5,8,13]：x=2→3、x=5→5）→ 35`→**35**；B8 `旋转有序数组 [4,5,6,7,0,1,2] 最小值下标 → 4`→**4**；B9 `峰值下标（[1,2,1,3,5,6,4]）→ 下标 5、值 6 → 56`→**56**。
+///
+/// 不写成已验证/通用安全；不新开 IR/P0 族；IR-83 保持 OPEN；B19 非 B18/B17/B16/B15/B13/B12/B11/B10/B9；不预判 v57。
+#[test]
+fn b19_r5_binary_search_answer_opt_levels() {
+    let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../../docs/l9.5/p36-rust-diff-probes");
+    let cases: &[(&str, i32)] = &[
+        ("b19r5/B1_integer_sqrt.man", 7),
+        ("b19r5/B2_min_eating_speed.man", 48),
+        ("b19r5/B3_split_array.man", 183),
+        ("b19r5/B4_ship_capacity.man", 155),
+        ("b19r5/B5_first_bad_version.man", 7),
+        ("b19r5/B6_search_insert.man", 214),
+        ("b19r5/B7_count_le.man", 35),
+        ("b19r5/B8_rotated_min_index.man", 4),
+        ("b19r5/B9_peak_index.man", 56),
+    ];
+    for (rel, want) in cases {
+        let path = root.join(rel);
+        assert!(path.is_file(), "归档探针缺失：{}", path.display());
+        for opt in ["-O0", "-O2", "-O3", "-Os"] {
+            assert_eq!(
+                run_exit(&path, opt),
+                Some(*want),
+                "{rel} {opt}：二分答案运行值应恒为 {want}"
+            );
+        }
+    }
+    println!(
+        "B19_BATCH171_BINARY_SEARCH_ANSWER cases={} opt_levels=4",
+        cases.len()
+    );
+}

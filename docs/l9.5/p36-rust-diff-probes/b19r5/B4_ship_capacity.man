@@ -1,0 +1,32 @@
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+fn days(ws: &[i64], cap: i64) i64 {
+    let mut d: i64 = 1i64
+    let mut cur: i64 = 0i64
+    for w in ws {
+        if cur + w > cap {
+            d = d + 1i64
+            cur = w
+        } else {
+            cur = cur + w
+        }
+    }
+    return d
+}
+fn main() i64 {
+    let ws: [i64; 10] = [1i64, 2i64, 3i64, 4i64, 5i64, 6i64, 7i64, 8i64, 9i64, 10i64]
+    let d: i64 = 5i64
+    let mut lo: i64 = 10i64
+    let mut hi: i64 = 55i64
+    while lo < hi {
+        let mid: i64 = (lo + hi) / 2i64
+        if days(&ws, mid) <= d {
+            hi = mid
+        } else {
+            lo = mid + 1i64
+        }
+    }
+    return lo * 10i64 + days(&ws, lo)
+}

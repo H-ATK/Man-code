@@ -1,0 +1,20 @@
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+fn is_bad(x: i64) bool {
+    return x >= 7i64
+}
+fn main() i64 {
+    let mut lo: i64 = 1i64
+    let mut hi: i64 = 10i64
+    while lo < hi {
+        let mid: i64 = (lo + hi) / 2i64
+        if is_bad(mid) {
+            hi = mid
+        } else {
+            lo = mid + 1i64
+        }
+    }
+    return lo
+}

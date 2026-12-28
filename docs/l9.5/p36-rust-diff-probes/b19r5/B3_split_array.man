@@ -1,0 +1,46 @@
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+fn parts(a: &[i64], cap: i64) i64 {
+    let mut cnt: i64 = 1i64
+    let mut cur: i64 = 0i64
+    for x in a {
+        if cur + x > cap {
+            cnt = cnt + 1i64
+            cur = x
+        } else {
+            cur = cur + x
+        }
+    }
+    return cnt
+}
+fn main() i64 {
+    let a: [i64; 5] = [7i64, 2i64, 5i64, 10i64, 8i64]
+    let m: i64 = 2i64
+    let mut lo: i64 = 10i64
+    let mut hi: i64 = 32i64
+    while lo < hi {
+        let mid: i64 = (lo + hi) / 2i64
+        if parts(&a, mid) <= m {
+            hi = mid
+        } else {
+            lo = mid + 1i64
+        }
+    }
+    let mut k: i64 = 1i64
+    let mut cur: i64 = 0i64
+    let mut first: i64 = 0i64
+    for x in a {
+        if cur + x > lo {
+            k = k + 1i64
+            cur = x
+        } else {
+            cur = cur + x
+            if k == 1i64 {
+                first = first + 1i64
+            }
+        }
+    }
+    return lo * 10i64 + first
+}

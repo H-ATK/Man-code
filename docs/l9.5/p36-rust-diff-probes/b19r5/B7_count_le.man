@@ -1,0 +1,21 @@
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+fn upper_bound(a: &[i64], x: i64) i64 {
+    let mut lo: usize = 0usize
+    let mut hi: usize = 7usize
+    while lo < hi {
+        let mid: usize = (lo + hi) / 2usize
+        if a[mid] <= x {
+            lo = mid + 1usize
+        } else {
+            hi = mid
+        }
+    }
+    return lo as i64
+}
+fn main() i64 {
+    let a: [i64; 7] = [1i64, 2i64, 2i64, 3i64, 5i64, 8i64, 13i64]
+    return upper_bound(&a, 2i64) * 10i64 + upper_bound(&a, 5i64)
+}

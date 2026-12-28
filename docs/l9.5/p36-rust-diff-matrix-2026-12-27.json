@@ -1054,6 +1054,10 @@
     "r241": [
       "**B19-R4（R241；GAP-25/GL-11j 批 170：字符串分词与词处理（词数/元音计数/首字母前缀/反序词/词长统计/回文词/公共前缀/字符计数/词频/字符分类））**：T1→56；T2→21；T3→31；T4→125；T5→35；T6→23；T7→32；T8→33；T9→222（9 形×4 O 级、stderr 空）；记录：`string_pop(s)` 逐字符扫描（`let mut s`）；`string_len(s)`；`string_from(&str)`；`string_push_char`；`string_reverse(&s)` 返回新 String；`string_eq(String,String)`；`str_eq(&String,&str)` / `str_eq(&str,&str)`；`&str` 数组 + `for w in words`；`str_find(word, prefix) == 0` 判前缀；`first[0..l]` 字节切片；`char` 比较（`'A'..'Z'`/`'a'..'z'`/`'0'..'9'`）；限制：ASCII 仅（未测多字节 UTF-8）；单词以单个空格分隔（未测多空格/标点）；词频用 `&str` 数组 O(n²)（未用 HashMap）；字符串切片按字节；未测空串分词",
       "新 `miscompile_probes::b19_r4_word_processing_opt_levels`；`miscompile_probes` 186→**187/187**；探针 `b19r4/`（9 `.man` + README）；clippy 0；borrow 179 不变；R-12 11/11；tests 2112→**2113**；矩阵 129 行不变"
+    ],
+    "r242": [
+      "**B19-R5（R242；GAP-25/GL-11j 批 171：二分答案（整数 sqrt/最小速率/分割数组/运载能力/首个坏版本/插入位置/计数≤x/旋转数组最小/峰值下标））**：B1→7；B2→48；B3→183；B4→155；B5→7；B6→214；B7→35；B8→4；B9→56（9 形×4 O 级、stderr 空）；记录：二分答案模板（`lo`/`hi` 闭区间 + `while lo < hi` + `mid = (lo + hi) / 2i64` + 单调 `feasible` 辅助函数）；`&[i64]` 切片 + for-in；`(p + speed - 1i64) / speed` 上取整；贪心计数；`lo = mid + 1i64` / `hi = mid` 分支；旋转数组/峰值 `a[mid]` 比较；限制：数组长度写死；二分答案单调性由题目保证；未测溢出（lo+hi 在 i64 内）；未测 x<0 的 sqrt；`hours`/`days` 辅助函数按值切片；未测重复峰值",
+      "新 `miscompile_probes::b19_r5_binary_search_answer_opt_levels`；`miscompile_probes` 187→**188/188**；探针 `b19r5/`（9 `.man` + README）；clippy 0；borrow 179 不变；R-12 11/11；tests 2113→**2114**；矩阵 129 行不变"
     ]
   },
   "rows": [
