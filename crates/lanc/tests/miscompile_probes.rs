@@ -10161,3 +10161,40 @@ fn b20_r24_bitwise_applications_ii_opt_levels() {
         cases.len()
     );
 }
+
+/// B20-R25（B20 第二十五轮；GAP-25/GL-11j 错编译检测体系化（批 230；双指针与滑动窗口 II（三数之和/最小覆盖窗口/翻转 K 个 0/盛水容器/最长无重复/去重双指针/两数和 II/荷兰旗/最短子数组和） 4 O 级））：
+/// 9 形状×4 O 级。stderr 空（归档 b20r25；exit code=返回值低 8 位）：
+/// W1 `三数之和计数 [-1,0,1,2,-1,−4]：下标三元组和 0 共 3 组、6 元素 → 36`→**36**；W2 `最小覆盖窗口 "ADOBECODEBANC" target "ABC" → "BANC" 长 4 → 4`→**4**；W3 `至多翻 2 个 0：[1,1,0,0,1,1,1,0,1]→7；k=1 的 [1,0,1,0,1]→3 → 73`→**73**；W4 `盛水容器 [1,8,6,2,5,4,8,3,7] → 面积 49`→**49**；W5 `最长无重复子串：abcabcbb→3、pwwkew→3、bbbbb→1 → 331%256=75`→**75**；W6 `有序去重双指针 [1,1,2,2,3,3,4] → [1,2,3,4] 4 个、和 10 → 50`→**50**；W7 `有序两数和 II [2,7,11,15] target 9 → 下标 (1,2) → 12`→**12**；W8 `荷兰旗 [2,0,2,1,1,0] → [0,0,1,1,2,2]，加权和 29 → 29`→**29**；W9 `最短子数组和 ≥7：[2,3,1,2,4,3] → [4,3] 长 2 → 2`→**2**。
+///
+/// 不写成已验证/通用安全；不新开 IR/P0 族；IR-83 保持 OPEN；B20 非 B19/B18/B17/B16/B15/B13/B12/B11/B10/B9；不预判 v57。
+#[test]
+fn b20_r25_two_pointers_sliding_window_ii_opt_levels() {
+    let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../../docs/l9.5/p36-rust-diff-probes");
+    let cases: &[(&str, i32)] = &[
+        ("b20r25/W1_three_sum_count.man", 36),
+        ("b20r25/W2_min_window.man", 4),
+        ("b20r25/W3_max_ones_k_flips.man", 73),
+        ("b20r25/W4_container_water.man", 49),
+        ("b20r25/W5_longest_no_repeat.man", 75),
+        ("b20r25/W6_remove_duplicates.man", 50),
+        ("b20r25/W7_two_sum_sorted.man", 12),
+        ("b20r25/W8_dutch_flag.man", 29),
+        ("b20r25/W9_min_subarray_len.man", 2),
+    ];
+    for (rel, want) in cases {
+        let path = root.join(rel);
+        assert!(path.is_file(), "归档探针缺失：{}", path.display());
+        for opt in ["-O0", "-O2", "-O3", "-Os"] {
+            assert_eq!(
+                run_exit(&path, opt),
+                Some(*want),
+                "{rel} {opt}：双指针与滑动窗口 II运行值应恒为 {want}"
+            );
+        }
+    }
+    println!(
+        "B20_BATCH230_TWO_POINTERS_SLIDING_WINDOW_II cases={} opt_levels=4",
+        cases.len()
+    );
+}

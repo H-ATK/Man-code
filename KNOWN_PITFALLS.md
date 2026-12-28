@@ -1273,6 +1273,17 @@
 - **B20 进度**：**B20 24/40**（Lead D447 派 `b20-mainline` 接 B19 40/40；B19 停手；B20 40/40 后停手报 Lead）。
 - **位置/证据**：`crates/lanc/tests/miscompile_probes.rs`、`docs/l9.5/p36-rust-diff-probes/b20r24/`、`docs/l9.5/p36-rust-diff-matrix-2026-12-27.{json,md}`、`docs/l9.5/b20-r24-bitwise-applications-ii-opt-levels-2026-12-29.md`、B20 台账 R24、P-596、21 §831。
 
+## P-597（B20-R25，GAP-25/GL-11j 批 230：双指针与滑动窗口 II（三数之和/最小覆盖窗口/翻转 K 个 0/盛水容器/最长无重复/去重双指针/两数和 II/荷兰旗/最短子数组和） 4 O 级；B20 25/40）
+- **报告** `docs/l9.5/b20-r25-two-pointers-sliding-window-ii-opt-levels-2026-12-29.md`；探针 `docs/l9.5/p36-rust-diff-probes/b20r25/`（9 `.man` + README）；新 `miscompile_probes::b20_r25_two_pointers_sliding_window_ii_opt_levels`。
+- **实测（9 形×4 O 级；stderr 空）**：W1→36；W2→4；W3→73；W4→49；W5→75；W6→50；W7→12；W8→29；W9→2。
+- **可用**：排序 + 双指针（i<j 收缩/盛水/两数和 II）；滑动窗口 `l/r` + 计数（最小覆盖 `formed==need` 收缩、至多 K 个 0 的最长、最短子数组和 ≥s）；`last[128]` 最近出现 + 左界跳转（最长无重复）；同向双指针原地去重 `a[k]=a[i]`；三路划分 Dutch flag（`lo/mid/hi`）；三数之和三重循环计数
+- **注意**：数组/字符串 ≤12；整数；未测重复三元组去重（计下标三元组）；未测负权滑窗；未测超长串/大 K；最小覆盖仅大写；输入写死
+- **矩阵**：JSON `summary.r301` + MD `批 230`；行数 129 不变；`miscompile_probes` **247/247**（246→247）；tests 2172→**2173**；evidence OK（131/2177/6/2171/2173）；clippy 0；contract-bi PASS（sha 58cd568f… 未变）；borrow 179；R-12 11/11。
+- **CI（读数 local 06:59–06:59）**：**B20**：success 14 轮（R1–R14）；in_progress/queued R15–R25；**B19**：success 39 轮（R1–R39）；R40 skip；**B18**：success 35 轮（R5–R39；R24/R27 att2）；failure 保留 R1–R4（Format）；R40 skip；**B17**：37/37 runs success（全绿；att1 R11/R12/R22 保留、att2 success）；clean 仍 0/40（全量门未跑）。
+- **P-462**：B17-R35 已修 l-mir+V1–V7（`c2f4d960`）；D434：task-175 verify + task-176 accepted（FIXED 限定；不关 P-462/IR-83；未 waiver）；B20 不重开 P0/IR。
+- **B20 进度**：**B20 25/40**（Lead D447 派 `b20-mainline` 接 B19 40/40；B19 停手；B20 40/40 后停手报 Lead）。
+- **位置/证据**：`crates/lanc/tests/miscompile_probes.rs`、`docs/l9.5/p36-rust-diff-probes/b20r25/`、`docs/l9.5/p36-rust-diff-matrix-2026-12-27.{json,md}`、`docs/l9.5/b20-r25-two-pointers-sliding-window-ii-opt-levels-2026-12-29.md`、B20 台账 R25、P-597、21 §832。
+
 ## P-572（B19-R40 终稿，2026-12-29：**B19 40/40 收口**；GL-11j 批 167–205；停手报 Lead、不自行开 B20）
 - **终稿** `docs/l9.5/b19-final-2026-12-29.md`；台账 `docs/l9.5/mainline-40-rounds-2026-12-29-b19.md`（R1–R40）。
 - **B19 实绩**：R1–R40（39 批测轮 批 167–205 + R40 终稿）；探针 **39 入套件目录 / 351 `.man` + 39 README**（b19r1–b19r39）；`miscompile_probes` 183→**222/222**（+39 个 b19 `#[test]`）；tests 2109→**2148**；矩阵 summary 202→276（r238–r276）/MD 批 149→205、行 129 不变；evidence 131/2152/6/2146/2148；P-533…P-571 + P-572；borrow 179；R-12 11/11；clippy 0；contract-bi PASS（sha 58cd568f…）。

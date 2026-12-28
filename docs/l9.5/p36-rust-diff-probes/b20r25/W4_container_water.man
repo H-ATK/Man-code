@@ -1,0 +1,26 @@
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+fn main() i64 {
+    let h: [i64; 9] = [1i64, 8i64, 6i64, 2i64, 5i64, 4i64, 8i64, 3i64, 7i64]
+    let mut l: usize = 0usize
+    let mut r: usize = 8usize
+    let mut best: i64 = 0i64
+    while l < r {
+        let mut mn: i64 = h[l]
+        if h[r] < mn {
+            mn = h[r]
+        }
+        let area: i64 = (r - l) as i64 * mn
+        if area > best {
+            best = area
+        }
+        if h[l] < h[r] {
+            l = l + 1usize
+        } else {
+            r = r - 1usize
+        }
+    }
+    return best
+}
