@@ -265,3 +265,13 @@
 - 状态：**B17 26/40**；B16 6/40（暂停时）；B15 40/40 收口；B13 40/40 自停；B9 clean 36/40 不变；IR-83 OPEN；GL-04c 未关闭；GL-07 F1；Gate-L NOT_PASSED；1.0 未完成；不发布/P0 不 waiver/L2；不预判 v57。
 - **⚠ 未决**：P-462 缺陷候选待 Lead 定级/归族；未新开 IR/P0、未修复。
 - 下一步（B17-R27+）：等 Lead 对 P-462 定级；回填 CI（R17–R26）；锁窗口全量门；GL-11j 批 116+；SL-2（待 Lead）；§9-7 verify；23 章同步；B17 40/40 后停手。
+| B17-R27 | 2026-12-29 | **GAP-25/GL-11j 批 116：嵌套循环 + 二维数组/矩阵 4 O 级**：`b17-r27-nested-loops-matrix-opt-levels-2026-12-29.md`——新探针 `b17r27/`（9 `.man` + README）+ 新 `miscompile_probes::b17_r27_nested_loops_matrix_opt_levels`：N1→21；N2→22；N3→3；N4→130（1922 低 8 位）；N5→12；N6→3；N7→32；N8→6；N9→14（9 形×4 O 级、stderr 空）；记录：双 Vec 嵌套 for-in、嵌套范围、`[[i64;2];2]` 二维数组/矩阵乘、三重 while、内层 break、vec_get 点积、内层上界依赖外层、for (k,x) 解构可用；矩阵 JSON `summary.r187` + MD 批 116；行数 129 不变；`miscompile_probes` 131→**132/132**；tests 2057→**2058**；evidence OK（131/2062/6/2056/2058）；clippy 0；contract-bi PASS；**CI：无新完成结果（B17 success 14 轮 R1/R3/R5/R6/R7/R8/R9/R10/R11-att2/R12-att2/R13/R14/R15/R16；B17-R17–R26 in_progress）**；锁 busy 全量门未跑；B17 27/40 | miscompile 132/132；clippy 0；tests 2058；evidence 131/2062/6/2056/2058；borrow 179；矩阵 129；R-12 11/11 | **CI：B17 success 14 轮；B17-R11/R12 att1 failure 保留；B16 6/6 success；B15 success 33 轮；R25–27 att1 failure 保留；B17-R17–R26 in_progress**；全量门未跑 | `b17-r27-nested-loops-matrix-opt-levels-2026-12-29.md`；`b17r27/` |
+
+## B17-R27（2026-12-29，B17 第二十七轮；GAP-25/GL-11j 批 116：嵌套循环 + 二维数组/矩阵 4 O 级）
+- 报告 `b17-r27-nested-loops-matrix-opt-levels-2026-12-29.md`；探针 `b17r27/`（9 `.man` + README）；新 `miscompile_probes::b17_r27_nested_loops_matrix_opt_levels`（9 形：21/22/3/130/12/3/32/6/14；4 O 级 stderr 空）。
+- 可用：双 Vec 嵌套 for-in；嵌套范围；`[[i64;2];2]` 二维数组/矩阵乘；三重 while；嵌套 for+内层 break；Vec 点积；内层上界依赖外层；`for (k,x)` 解构；exit code 低 8 位（1922→130）。
+- 矩阵 JSON r187 + MD 批116；行数 129 不变；`miscompile_probes` 131→**132/132**；tests **2058**；evidence OK（131/2062/6/2056/2058）；clippy 0；contract-bi PASS（sha 58cd568f…）；borrow 179；R-12 11/11。
+- CI：无新完成结果；B17 success 14 轮；B17-R17–R26 in_progress。
+- 状态：**B17 27/40**；B16 6/40（暂停时）；B15 40/40 收口；B13 40/40 自停；B9 clean 36/40 不变；IR-83 OPEN；GL-04c 未关闭；GL-07 F1；Gate-L NOT_PASSED；1.0 未完成；不发布/P0 不 waiver/L2；不预判 v57。
+- **⚠ 未决**：P-462 缺陷候选待 Lead 定级/归族；未新开 IR/P0、未修复。
+- 下一步（B17-R28+）：等 Lead 对 P-462 定级；回填 CI（R17–R27）；锁窗口全量门；GL-11j 批 117+；SL-2（待 Lead）；§9-7 verify；23 章同步；B17 40/40 后停手。

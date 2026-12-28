@@ -159,6 +159,19 @@
 - **回归**：`crates/lanc/tests/const_array_len.rs`（17 负例）、`crates/lanc/tests/const_len_expr.rs`（表达式正例 + 22 负例）、`l-types` 单测、`const_eval_ops.rs`/`const_eval_float_cast.rs`（共享语义）、`grammar_contract`（G-S-27..30）。
 - **证据**：`docs/l9.5/gl-11a-const-array-len-2026-12-19.md`、`docs/l9.5/gl-11a-const-len-expr-2026-12-19.md`、21 §253/§254。
 
+## P-480（B17-R27，GAP-25/GL-11j 批 116：嵌套循环 + 二维数组/矩阵 4 O 级；**待 Lead：P-462 未决**；B17 27/40）
+- **报告** `docs/l9.5/b17-r27-nested-loops-matrix-opt-levels-2026-12-29.md`；探针 `docs/l9.5/p36-rust-diff-probes/b17r27/`（9 `.man` + README）；新 `miscompile_probes::b17_r27_nested_loops_matrix_opt_levels`。
+- **实测（9 形×4 O 级；stderr 空）**：N1 双 Vec for-in 交叉积→21；N2 嵌套范围→22；N3 `[[i64;2];2]` 索引→3；N4 2×2 矩阵乘 1922→130（低 8 位）；N5 三重 while→12；N6 嵌套 for+break→3；N7 Vec 点积→32；N8 内层上界依赖外层→6；N9 嵌套 for 解构元组→14。
+- **可用**：双 Vec 嵌套 `for-in`；嵌套范围 `for i in 0..2`；**二维数组 `[[i64;2];2]`**（`m[1][0]`、矩阵乘）；三重 while；嵌套 for + 内层 `break`；Vec 点积（vec_len + vec_get）；内层上界依赖外层循环变量；嵌套 for 解构元组 `for (k,x) in ...`。
+- **注意**：exit code=返回值低 8 位（N4 1922→130）；嵌套范围变量是 usize（`i as i64` 用于算术）。
+- **矩阵**：JSON `summary.r187` + MD `批 116`；行数 129 不变；`miscompile_probes` 131→**132/132**；tests 2057→**2058**；evidence OK（131/2062/6/2056/2058）；clippy 0；contract-bi PASS（sha `58cd568f…` 未变）；borrow 179；R-12 11/11。
+- **CI（读数 local 23:34:21–23:36:05）**：无新完成结果——B17 success 14 轮（R1、R3、R5、R6、R7、R8、R9、R10、R11-att2、R12-att2、R13、R14、R15、R16）；in_progress R17 `f8984819`（52321794196；~39min）、R18 `c5c1e2d8`（52322346513）、R19 `d1602875`（52323101149）、R20 `cbfaa564`（52323677104）、R21 `d6a08211`（52324377129）、R22 `da05e6cc`（52324908979）、R23 `d5ec377d`（52325476313）、R24 `682a6e10`（52326074866）、R25 `edfb58e3`（52326657846）、R26 `514b6639`（52327167362）；B17-R27 queued；B17-R4 无独立 run。
+- **门**：锁 busy → 全量门未跑；B14 clean 0/40、B15 clean 0/40、B16 0/6、B17 0/27；不称 clean。
+- 状态：**B17 27/40**；B16 6/40（暂停时）；B15 40/40 收口；B13 40/40 自停；B9 clean 36/40 不变；IR-83 OPEN；GL-04c 未关闭；GL-07 F1；Gate-L NOT_PASSED；1.0 未完成；不发布/P0 不 waiver/L2；不预判 v57。
+- **⚠ 未决**：P-462 待 Lead 定级/归族；未新开 IR/P0、未修复。
+- 下一步：等 Lead 对 P-462 定级；回填 CI（B17-R17–R27）；锁窗口全量门；GL-11j 批 117+；SL-2；§9-7 verify；23 章同步。
+- **位置/证据**：`crates/lanc/tests/miscompile_probes.rs`、`docs/l9.5/p36-rust-diff-probes/b17r27/`、`docs/l9.5/p36-rust-diff-matrix-2026-12-27.{json,md}`、`docs/l9.5/b17-r27-nested-loops-matrix-opt-levels-2026-12-29.md`、B17 台账 R27、P-480、21 §714。
+
 ## P-479（B17-R26，GAP-25/GL-11j 批 115：容器组合 4 O 级；**CI：B17-R16 success → B17 14 轮**；**待 Lead：P-462 未决**；B17 26/40）
 - **报告** `docs/l9.5/b17-r26-container-combo-opt-levels-2026-12-29.md`；探针 `docs/l9.5/p36-rust-diff-probes/b17r26/`（9 `.man` + README）；新 `miscompile_probes::b17_r26_container_combo_opt_levels`。
 - **实测（9 形×4 O 级；stderr 空）**：X1 `Vec<Option<i64>>` for-in match→3；X10 `Vec<Option<i64>>` vec_get→8；X2 `Option<Vec<i64>>`→2；X3 `Result<Vec<i64>,i64>`→5；X4 struct 持 `[i64;3]`→12；X8 `b.a[1]=20`→34；X5 `[(i64,i64);2]`→14；X6 `(Vec<i64>, i64)`→9；X9 函数返回 `Vec<i64>`→9。

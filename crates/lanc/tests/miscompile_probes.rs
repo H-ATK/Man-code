@@ -5734,3 +5734,44 @@ fn b17_r26_container_combo_opt_levels() {
         cases.len()
     );
 }
+
+/// B17-R27（B17 第二十七轮；GAP-25/GL-11j 错编译检测体系化（批 116；嵌套循环 + 二维数组/矩阵 4 O 级））：
+/// 9 形状×4 O 级、stderr 空（归档 b17r27；exit code=返回值低 8 位）：
+/// N1 双 Vec for-in 交叉积→**21**；N2 嵌套范围→**22**；N3 `[[i64;2];2]` 索引→**3**；
+/// N4 2×2 矩阵乘 1922→**130**（低 8 位）；N5 三重 while→**12**；N6 嵌套 for+break→**3**；
+/// N7 Vec 点积→**32**；N8 内层上界依赖外层→**6**；N9 嵌套 for 解构元组→**14**。
+/// 记录：双 Vec 嵌套 for-in、嵌套范围、二维数组 `[[i64;2];2]`、矩阵乘、三重 while、内层 break、
+/// vec_get 点积、内层上界依赖外层、for (k,x) 解构可用；exit code 低 8 位截断（1922→130）。
+///
+/// 不写成已验证/通用安全；不新开 IR/P0 族；IR-83 保持 OPEN；B17 非 B16/B15/B13/B12/B11/B10/B9；不预判 v57。
+#[test]
+fn b17_r27_nested_loops_matrix_opt_levels() {
+    let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../../docs/l9.5/p36-rust-diff-probes");
+    let cases: &[(&str, i32)] = &[
+        ("b17r27/N1_nested_for_vec.man", 21),
+        ("b17r27/N2_nested_range.man", 22),
+        ("b17r27/N3_matrix_index.man", 3),
+        ("b17r27/N4_matrix_mul.man", 130),
+        ("b17r27/N5_triple.man", 12),
+        ("b17r27/N6_nested_break.man", 3),
+        ("b17r27/N7_dot.man", 32),
+        ("b17r27/N8_nested_cond.man", 6),
+        ("b17r27/N9_nested_tuple.man", 14),
+    ];
+    for (rel, want) in cases {
+        let path = root.join(rel);
+        assert!(path.is_file(), "归档探针缺失：{}", path.display());
+        for opt in ["-O0", "-O2", "-O3", "-Os"] {
+            assert_eq!(
+                run_exit(&path, opt),
+                Some(*want),
+                "{rel} {opt}：嵌套循环/二维数组运行值应恒为 {want}"
+            );
+        }
+    }
+    println!(
+        "B17_BATCH116_NESTED_LOOPS_MATRIX cases={} opt_levels=4",
+        cases.len()
+    );
+}

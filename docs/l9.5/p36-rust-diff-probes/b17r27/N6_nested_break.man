@@ -1,0 +1,16 @@
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+fn main() i64 {
+    let mut s: i64 = 0i64
+    for i in 0..3 {
+        for j in 0..3 {
+            if j as i64 == i as i64 {
+                break
+            }
+            s = s + 1i64
+        }
+    }
+    return s
+}
