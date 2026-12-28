@@ -578,6 +578,10 @@
     "r122": [
       "**B14-R38（R122；GAP-25/GL-11j 批 51：整数宽度与符号语义 4 O 级）**：W1 30000i32*20000i32→as i64/10000000→**60**；W2 -7i32/2=-3、-7%2=-1→q*10+r=-31→低 8 位 **225**；W3 4000000000u32/1000000=4000→**100**；W4 300u32 as u8→**44**；W5 -100i32 as i8→+200→**100**；W6 123456789012u64/1000000000→**123**；W7 -1i32 as u32→>4000000000→**8**；W8 (-8i32)>>1=-4→+10→**6**；W9 9876543210i64%1000→**210**（9 形×4 O 级、stderr 空）；记录：`-9223372036854775808i64` 字面量 E-LIT-RANGE（i64::MIN 写不出）；`wrapping_*` 未实现；溢出/除零 panic 路径未测",
       "新 `miscompile_probes::b14_r38_int_width_opt_levels`；`miscompile_probes` 66→**67/67**；探针 `b14r38/`（9 `.man` + README）；clippy 0；borrow 179 不变；R-12 11/11；tests 1990→**1991**；矩阵 129 行不变"
+    ],
+    "r123": [
+      "**B14-R39（R123；GAP-25/GL-11j 批 52：enum/Option/Result + match 4 O 级）**：E1 Option Some(5)→x+2→**7**；E2 None→**9**；E3 Result::Ok(3)→**3**；E4 Option<Option<i64>> Some(Some(4))→**4**；E5 Color::Blue(4)→n+3→**7**；E6 Holder(Color::Green)→**20**；E7 [Red,Green,Blue(1)] cs[2]→**4**；E8 match 3i64 {1=>10,2=>20,_=>30}→**30**；E9 choose(5)→Blue(5)→v+2→**7**；E10 pick(4)→Some(5)→**5**（10 形×4 O 级、stderr 空）；记录：嵌套 Option 需类型注解（E-INFER-AMBIGUOUS）；match guards（`n if …`）不支持（E-PARSE-TOKEN）；整数 match 绑定模式不支持；`_` 通配可",
+      "新 `miscompile_probes::b14_r39_enum_match_opt_levels`；`miscompile_probes` 67→**68/68**；探针 `b14r39/`（10 `.man` + README）；clippy 0；borrow 179 不变；R-12 11/11；tests 1991→**1992**；矩阵 129 行不变"
     ]
   },
   "rows": [

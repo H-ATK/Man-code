@@ -1,0 +1,29 @@
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+enum Color {
+    Red,
+    Green,
+    Blue(i64)
+}
+struct Holder {
+    c: Color
+}
+fn choose(n: i64) Color {
+    if n > 2i64 {
+        return Color::Blue(n)
+    }
+    return Color::Red
+}
+fn main() i64 {
+    let inner: Option<i64> = Option::Some(4i64)
+    let o: Option<Option<i64>> = Option::Some(inner)
+    return match o {
+        Option::Some(v) => match v {
+            Option::Some(x) => x,
+            Option::None => 0i64,
+        },
+        Option::None => 0i64,
+    }
+}

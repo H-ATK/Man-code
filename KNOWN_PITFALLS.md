@@ -159,6 +159,18 @@
 - **回归**：`crates/lanc/tests/const_array_len.rs`（17 负例）、`crates/lanc/tests/const_len_expr.rs`（表达式正例 + 22 负例）、`l-types` 单测、`const_eval_ops.rs`/`const_eval_float_cast.rs`（共享语义）、`grammar_contract`（G-S-27..30）。
 - **证据**：`docs/l9.5/gl-11a-const-array-len-2026-12-19.md`、`docs/l9.5/gl-11a-const-len-expr-2026-12-19.md`、21 §253/§254。
 
+## P-405（B14-R39，GAP-25/GL-11j 批 52：enum/Option/Result + match 4 O 级；测试/探针轮；B14 39/40；未关闭 GL-04c）
+- **报告** `docs/l9.5/b14-r39-enum-match-opt-levels-2026-12-28.md`；探针 `docs/l9.5/p36-rust-diff-probes/b14r39/`（10 `.man` + README）；新 `miscompile_probes::b14_r39_enum_match_opt_levels`。
+- **实测（10 形×4 O 级；stderr 空）**：E1 Option Some(5)→x+2→7；E2 None→9；E3 Result::Ok(3)→3；E4 Option<Option<i64>> Some(Some(4))→4；E5 Color::Blue(4)→n+3→7；E6 Holder(Color::Green)→20；E7 [Red,Green,Blue(1)] cs[2]→4；E8 match 3i64 {1=>10,2=>20,_=>30}→30；E9 choose(5)→Blue(5)→v+2→7；E10 pick(4)→Some(5)→5。
+- **记录（不支持/限制）**：`Option<Option<i64>>` 内层 `Option::Some(4)` 需**类型注解**（E-INFER-AMBIGUOUS）；**match guards（`n if …`）不支持**（E-PARSE-TOKEN）；**整数 match 绑定模式 `other =>` 不支持**（E-VARIANT-UNKNOWN/E-RESOLVE-UNDEFINED）；`_` 通配可。
+- **矩阵**：JSON `summary.r123` + MD `批 52`；行数 129 不变；`miscompile_probes` 67→**68/68**；tests 1991→**1992**；evidence OK（129/1996/6/1990/1992）；clippy 0；contract-bi PASS（sha `58cd568f…` 未变）；borrow 179；R-12 11/11。
+- **教训**：本轮 `--only` 列表含全部 10 个 `.man` + README（`git show --stat` 核）。
+- **未做**：GL-04c M1 真竞争/多核/QEMU 实测（不称多核安全）；OC-5 panic；SL-2 一般 borrow（P-384）；E-STATIC-NOT-SYNC 负例；性能数字；CS 单独负例；Result::Err、String/Vec 载荷枚举、guard 模式。
+- CI：R28 success；R1–R4/R8/R9/R15–R26 success；R10–R14 failure 保留（BI 漂移；修复前）；R27/R29–R38 in_progress；R39 待回填；门：锁句柄被占 → 全量门未跑；不称 clean；clean 0/39。
+- 状态：**B14 39/40**（连续制 D413）；B13 40/40 自停（`5697b1ba`；clean 0/40）；B10 28、B11 6、B12 1 停；B9 clean 36/40 不变；IR-83 OPEN；GL-04a/GL-04c 🟡；GL-07 F1；Gate-L NOT_PASSED；1.0 未完成；不发布/P0 不 waiver/L2；不预判 v57。
+- 下一步：回填 R27–R39 CI；B14 40/40 收口盘点；锁窗口全量门尝试；交 Lead 独立 verify；B14 40/40 后按连续制 D413 自动接下一批。
+- **位置/证据**：`crates/lanc/tests/miscompile_probes.rs`、`docs/l9.5/p36-rust-diff-probes/b14r39/`、`docs/l9.5/p36-rust-diff-matrix-2026-12-27.{json,md}`、`docs/l9.5/b14-r39-enum-match-opt-levels-2026-12-28.md`、B14 台账 R39、P-405、21 §641。
+
 ## P-404（B14-R38，GAP-25/GL-11j 批 51：整数宽度与符号语义 4 O 级；测试/探针轮；B14 38/40；未关闭 GL-04c）
 - **报告** `docs/l9.5/b14-r38-int-width-opt-levels-2026-12-28.md`；探针 `docs/l9.5/p36-rust-diff-probes/b14r38/`（9 `.man` + README）；新 `miscompile_probes::b14_r38_int_width_opt_levels`。
 - **实测（9 形×4 O 级；stderr 空）**：W1 30000i32*20000i32→as i64/10000000→60；W2 -7i32/2=-3、-7%2=-1→q*10+r=-31→低 8 位 225；W3 4000000000u32/1000000=4000→100；W4 300u32 as u8→44；W5 -100i32 as i8→+200→100；W6 123456789012u64/1000000000→123；W7 -1i32 as u32→>4000000000→8；W8 (-8i32)>>1=-4→+10→6；W9 9876543210i64%1000→210。

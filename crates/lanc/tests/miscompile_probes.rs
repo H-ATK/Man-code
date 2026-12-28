@@ -3245,3 +3245,41 @@ fn b14_r38_int_width_opt_levels() {
     }
     println!("B14_BATCH51_INT_WIDTH cases={} opt_levels=4", cases.len());
 }
+
+/// B14-R39（B14 第三十九轮；GAP-25/GL-11j 编译器正确性——错编译检测体系化（批 52；enum/Option/Result + match 4 O 级））：
+/// 10 形状×4 O 级、stderr 空（归档 b14r39；exit code=返回值低 8 位）：
+/// E1 Option Some(5)→x+2→**7**；E2 None→**9**；E3 Result::Ok(3)→**3**；E4 Option<Option<i64>> Some(Some(4))→**4**；
+/// E5 Color::Blue(4)→n+3→**7**；E6 Holder(Color::Green)→**20**；E7 [Red,Green,Blue(1)] cs[2]→1+3→**4**；
+/// E8 match 3i64 {1=>10,2=>20,_=>30}→**30**；E9 choose(5)→Blue(5)→v+2→**7**；E10 pick(4)→Some(5)→**5**。
+/// 记录：嵌套 Option 需类型注解（E-INFER-AMBIGUOUS）；match guards（`n if …`）不支持（E-PARSE-TOKEN）；整数 match 绑定模式不支持；`_` 通配可。
+///
+/// 不写成已验证/通用安全；不新开 IR/P0 族；IR-83 保持 OPEN；B14 非 B13/B12/B11/B10/B9；不预判 v57。
+#[test]
+fn b14_r39_enum_match_opt_levels() {
+    let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../../docs/l9.5/p36-rust-diff-probes");
+    let cases: &[(&str, i32)] = &[
+        ("b14r39/E1_option_some.man", 7),
+        ("b14r39/E2_option_none.man", 9),
+        ("b14r39/E3_result_ok.man", 3),
+        ("b14r39/E4_nested_option.man", 4),
+        ("b14r39/E5_user_enum.man", 7),
+        ("b14r39/E6_enum_in_struct.man", 20),
+        ("b14r39/E7_enum_array.man", 4),
+        ("b14r39/E8_match_wild.man", 30),
+        ("b14r39/E9_enum_fn.man", 7),
+        ("b14r39/E10_fn_return_option.man", 5),
+    ];
+    for (rel, want) in cases {
+        let path = root.join(rel);
+        assert!(path.is_file(), "归档探针缺失：{}", path.display());
+        for opt in ["-O0", "-O2", "-O3", "-Os"] {
+            assert_eq!(
+                run_exit(&path, opt),
+                Some(*want),
+                "{rel} {opt}：enum/match 运行值应恒为 {want}"
+            );
+        }
+    }
+    println!("B14_BATCH52_ENUM_MATCH cases={} opt_levels=4", cases.len());
+}
