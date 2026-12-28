@@ -532,6 +532,17 @@
 - **B18 进度**：**B18 34/40**（Lead D431 派 `b18-mainline` 接 B17 40/40；B17 停手；B18 40/40 后停手报 Lead）。
 - **位置/证据**：`crates/lanc/tests/miscompile_probes.rs`、`docs/l9.5/p36-rust-diff-probes/b18r34/`、`docs/l9.5/p36-rust-diff-matrix-2026-12-27.{json,md}`、`docs/l9.5/b18-r34-advanced-algorithms-opt-levels-2026-12-29.md`、B18 台账 R34、P-526、21 §761。
 
+## P-527（B18-R35，GAP-25/GL-11j 批 162：边界/数值边界（负除模/MAX-MIN/u64max/i32边界/算术右移/u8边界/负模归一/abs）4 O 级；B18 35/40）
+- **报告** `docs/l9.5/b18-r35-numeric-boundaries-opt-levels-2026-12-29.md`；探针 `docs/l9.5/p36-rust-diff-probes/b18r35/`（9 `.man` + README）；新 `miscompile_probes::b18_r35_numeric_boundaries_opt_levels`。
+- **实测（9 形×4 O 级；stderr 空）**：K1→89；K2→1；K3→1；K4→1；K5→1；K6→1；K7→1；K8→2；K9→9。
+- **可用**：负被除数 `%`/`/` **截断向零**：`-7/3=-2`、`-7%3=-1`；i64::MAX `9223372036854775807i64` / i64::MIN `-...5807 - 1` 字面量与比较；i32::MIN/MAX（`-2147483647i32 - 1i32`）；u64::MAX `18446744073709551615u64`；u8 0/255；算术右移负数保号 `-8 >> 1 == -4`；负模归一 `((n%m)+m)%m`；手写 `abs`（`0i64 - x`）。
+- **注意**：**不触发溢出**：i64::MIN+1、MAX-1、i32 边界等均界内；溢出 trap 已在 R20 观测（checked overflow defined failure）；未测 `i64::MIN / -1`、`MIN % -1`（溢出 trap）；未测浮点边界/NaN。
+- **矩阵**：JSON `summary.r233` + MD `批 162`；行数 129 不变；`miscompile_probes` **179/179**（178→179）；tests 2104→**2105**；evidence OK（131/2109/6/2103/2105）；clippy 0；contract-bi PASS（sha 58cd568f… 未变）；borrow 179；R-12 11/11。
+- **CI（读数 local 02:56–02:58）**：**B17**：37/37 runs success（全绿；att1 R11/R12/R22 保留、att2 success）；clean 仍 0/40（全量门未跑）。**B18**：success 20 轮（R5–R23、R25）；R1–R4 failure @ Format 步（保留）；R24/R27 att2 rerun in_progress（D438；task-177）；R26、R28–R34 in_progress；R35 提交后 queued。
+- **P-462**：B17-R35 已修 l-mir+V1–V7（`c2f4d960`）；D434：task-175 verify + task-176 accepted（FIXED 限定；不关 P-462/IR-83；未 waiver）；B18 不重开 P0/IR。
+- **B18 进度**：**B18 35/40**（Lead D431 派 `b18-mainline` 接 B17 40/40；B17 停手；B18 40/40 后停手报 Lead）。
+- **位置/证据**：`crates/lanc/tests/miscompile_probes.rs`、`docs/l9.5/p36-rust-diff-probes/b18r35/`、`docs/l9.5/p36-rust-diff-matrix-2026-12-27.{json,md}`、`docs/l9.5/b18-r35-numeric-boundaries-opt-levels-2026-12-29.md`、B18 台账 R35、P-527、21 §762。
+
 ## P-492（B17-R40 终稿，2026-12-29：**B17 40/40 收口**；GL-11j 批 90–127 + P-462 修复；停手交 Lead、不自动开 B18）
 - **终稿** `docs/l9.5/b17-final-2026-12-29.md`；台账 `docs/l9.5/mainline-40-rounds-2026-12-29-b17.md`（R1–R40）。
 - **B17 实绩**：R1–R40（38 批测轮 批 90–127 + R35 P-462 修复 + R40 终稿）；探针 **39 入套件目录 / 349 `.man` + 39 README**（b17r1–b17r34、b17r35-p462 7、b17r36–b17r39）+ 归档 b17r9-defect（2）；`miscompile_probes` 105→**144/144**（+39 个 b17 `#[test]`）；tests 2031→**2070**；矩阵 summary 数字键 125→**163**（r161–r198）/MD 批 72→**110**（批 90–127）；行 **129 不变**；evidence 131/2074/6/2068/2070；P-454…P-491 + P-492；borrow 179；R-12 11/11；clippy 0；contract-bi PASS（sha `58cd568f…`）。

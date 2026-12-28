@@ -1,0 +1,12 @@
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+fn main() i64 {
+    let m: i64 = 9223372036854775807i64
+    let x: i64 = m - 1i64
+    if m > x {
+        return 1i64
+    }
+    return 0i64
+}

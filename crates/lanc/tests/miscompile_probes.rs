@@ -7631,3 +7631,44 @@ fn b18_r34_advanced_algorithms_opt_levels() {
         cases.len()
     );
 }
+
+/// B18-R35（B18 第三十五轮；GAP-25/GL-11j 错编译检测体系化（批 162；边界/数值边界 4 O 级））：
+/// 9 形状×4 O 级、stderr 空（归档 b18r35；exit code=返回值低 8 位）：
+/// K1 `-7/3=-2`、`-7%3=-1`（截断向零）→ (q+10)*10+(r+10)=**89**；K2 i64::MAX 比较→**1**；K3 i64::MIN（`-MAX-1`）比较+`m+1`→**1**；
+/// K4 i32 边界 `-2147483648 < 2147483647`→**1**；K5 u64::MAX 比较→**1**；K6 `-8 >> 1 = -4`（算术右移）→**1**；
+/// K7 u8 0/255 比较→**1**；K8 负模归一 `((n%m)+m)%m` = **2**；K9 手写 `abs(-42)+abs(7)-40` → **9**。
+/// 记录：负被除数 `%`/`/` 截断向零（`-7%3=-1`，非 Python 模）；i64::MAX/MIN/i32::MIN/u64::MAX 字面量与比较；
+/// 算术右移负数保号；u8 边界比较；负模归一技巧；`abs` 用 `0i64 - x`。
+///
+/// 不写成已验证/通用安全；不新开 IR/P0 族；IR-83 保持 OPEN；B18 非 B17/B16/B15/B13/B12/B11/B10/B9；不预判 v57。
+#[test]
+fn b18_r35_numeric_boundaries_opt_levels() {
+    let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../../docs/l9.5/p36-rust-diff-probes");
+    let cases: &[(&str, i32)] = &[
+        ("b18r35/K1_neg_div_mod.man", 89),
+        ("b18r35/K2_i64_max.man", 1),
+        ("b18r35/K3_i64_min.man", 1),
+        ("b18r35/K4_i32_bounds.man", 1),
+        ("b18r35/K5_u64_max.man", 1),
+        ("b18r35/K6_shift_neg.man", 1),
+        ("b18r35/K7_u8_bounds.man", 1),
+        ("b18r35/K8_mod_normalize.man", 2),
+        ("b18r35/K9_abs.man", 9),
+    ];
+    for (rel, want) in cases {
+        let path = root.join(rel);
+        assert!(path.is_file(), "归档探针缺失：{}", path.display());
+        for opt in ["-O0", "-O2", "-O3", "-Os"] {
+            assert_eq!(
+                run_exit(&path, opt),
+                Some(*want),
+                "{rel} {opt}：数值边界运行值应恒为 {want}"
+            );
+        }
+    }
+    println!(
+        "B18_BATCH162_NUMERIC_BOUNDARIES cases={} opt_levels=4",
+        cases.len()
+    );
+}
