@@ -664,6 +664,17 @@
 - **B19 进度**：**B19 8/40**（Lead D441 派 `b19-mainline` 接 B18 40/40；B18 停手；B19 40/40 后停手报 Lead）。
 - **位置/证据**：`crates/lanc/tests/miscompile_probes.rs`、`docs/l9.5/p36-rust-diff-probes/b19r8/`、`docs/l9.5/p36-rust-diff-matrix-2026-12-27.{json,md}`、`docs/l9.5/b19-r8-backtracking-enumeration-opt-levels-2026-12-29.md`、B19 台账 R8、P-540、21 §775。
 
+## P-541（B19-R9，GAP-25/GL-11j 批 175：贪心进阶（跳跃游戏/加油站/分发饼干/区间调度/柠檬水找零/股票买卖/严格递增/分发糖果/盛水容器） 4 O 级；B19 9/40）
+- **报告** `docs/l9.5/b19-r9-greedy-algorithms-opt-levels-2026-12-29.md`；探针 `docs/l9.5/p36-rust-diff-probes/b19r9/`（9 `.man` + README）；新 `miscompile_probes::b19_r9_greedy_algorithms_opt_levels`。
+- **实测（9 形×4 O 级；stderr 空）**：Y1→24；Y2→45；Y3→36；Y4→38；Y5→21；Y6→57；Y7→31；Y8→54；Y9→49。
+- **可用**：贪心跳跃（当前层可达 `end` + 下一层 `far`）；加油站（累计油量 <0 重置起点）；排序 + 双指针分发；`Vec<(i64,i64)>` 按 `.1` 结束时间冒泡排序 + 贪心选；`[i64;2]/[i64;3]` 找零计数；单次扫描股票最低价；严格递增补齐；左右两遍糖果；双指针盛水（`min(h[l],h[r])*(r-l)`）
+- **注意**：输入规模写死；区间调度仅 6 个活动（按 end 排序）；股票未测多次交易费用；跳跃假设总能到达末尾；未测贪心反例/大数
+- **矩阵**：JSON `summary.r246` + MD `批 175`；行数 129 不变；`miscompile_probes` **192/192**（191→192）；tests 2117→**2118**；evidence OK（131/2122/6/2116/2118）；clippy 0；contract-bi PASS（sha 58cd568f… 未变）；borrow 179；R-12 11/11。
+- **CI（读数 local 03:43–03:43）**：**B19**：in_progress/queued R1–R9；**B18**：success 35 轮（R5–R39；R24/R27 att2）；failure 保留 R1–R4（Format）；R40 skip；**B17**：37/37 runs success（全绿；att1 R11/R12/R22 保留、att2 success）；clean 仍 0/40（全量门未跑）。
+- **P-462**：B17-R35 已修 l-mir+V1–V7（`c2f4d960`）；D434：task-175 verify + task-176 accepted（FIXED 限定；不关 P-462/IR-83；未 waiver）；B19 不重开 P0/IR。
+- **B19 进度**：**B19 9/40**（Lead D441 派 `b19-mainline` 接 B18 40/40；B18 停手；B19 40/40 后停手报 Lead）。
+- **位置/证据**：`crates/lanc/tests/miscompile_probes.rs`、`docs/l9.5/p36-rust-diff-probes/b19r9/`、`docs/l9.5/p36-rust-diff-matrix-2026-12-27.{json,md}`、`docs/l9.5/b19-r9-greedy-algorithms-opt-levels-2026-12-29.md`、B19 台账 R9、P-541、21 §776。
+
 ## P-532（B18-R40 终稿，2026-12-29：**B18 40/40 收口**；GL-11j 批 128–166；停手报 Lead、不自行开 B19）
 - **终稿** `docs/l9.5/b18-final-2026-12-29.md`；台账 `docs/l9.5/mainline-40-rounds-2026-12-29-b18.md`（R1–R40）。
 - **B18 实绩**：R1–R40（39 批测轮 批 128–166 + R40 终稿）；探针 **39 入套件目录 / 351 `.man` + 39 README**（b18r1–b18r39）；`miscompile_probes` 144→**183/183**（+39 个 b18 `#[test]`）；tests 2070→**2109**；矩阵 summary 数字键 163→**202**（r199–r237）/MD 批 110→**149**（批 128–166）；行 **129 不变**；evidence 131/2113/6/2107/2109；P-493…P-531 + P-532；borrow 179；R-12 11/11；clippy 0；contract-bi PASS（sha `58cd568f…`）。

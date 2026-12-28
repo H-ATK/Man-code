@@ -1,0 +1,24 @@
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+fn min_ops(a: &mut [i64], n: usize) i64 {
+    let mut ops: i64 = 0i64
+    let mut i: usize = 1usize
+    while i < n {
+        if a[i] <= a[i - 1usize] {
+            let need: i64 = a[i - 1usize] + 1i64 - a[i]
+            ops = ops + need
+            a[i] = a[i - 1usize] + 1i64
+        }
+        i = i + 1usize
+    }
+    return ops
+}
+fn main() i64 {
+    let mut a: [i64; 3] = [1i64, 1i64, 1i64]
+    let mut b: [i64; 3] = [1i64, 2i64, 2i64]
+    let x: i64 = min_ops(&mut a, 3usize)
+    let y: i64 = min_ops(&mut b, 3usize)
+    return x * 10i64 + y
+}

@@ -1,0 +1,28 @@
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+fn main() i64 {
+    let gas: [i64; 5] = [1i64, 2i64, 3i64, 4i64, 5i64]
+    let cost: [i64; 5] = [3i64, 4i64, 5i64, 1i64, 2i64]
+    let mut total: i64 = 0i64
+    let mut sumg: i64 = 0i64
+    let mut tank: i64 = 0i64
+    let mut start: i64 = 0i64
+    let mut i: i64 = 0i64
+    while i < 5i64 {
+        let diff: i64 = gas[i as usize] - cost[i as usize]
+        sumg = sumg + gas[i as usize]
+        total = total + diff
+        tank = tank + diff
+        if tank < 0i64 {
+            tank = 0i64
+            start = i + 1i64
+        }
+        i = i + 1i64
+    }
+    if total < 0i64 {
+        return 0i64
+    }
+    return start * 10i64 + sumg
+}

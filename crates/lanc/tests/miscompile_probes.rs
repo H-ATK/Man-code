@@ -8135,3 +8135,40 @@ fn b19_r8_backtracking_enumeration_opt_levels() {
         cases.len()
     );
 }
+
+/// B19-R9（B19 第九轮；GAP-25/GL-11j 错编译检测体系化（批 175；贪心进阶（跳跃游戏/加油站/分发饼干/区间调度/柠檬水找零/股票买卖/严格递增/分发糖果/盛水容器） 4 O 级））：
+/// 9 形状×4 O 级。stderr 空（归档 b19r9；exit code=返回值低 8 位）：
+/// Y1 `最少跳跃次数（[2,3,1,1,4]）→ 2 跳、到末尾 4 → 24`→**24**；Y2 `加油站（gas [1,2,3,4,5]、cost [3,4,5,1,2]）→ 起点 3、总油 15 → 45`→**45**；Y3 `分发饼干（g [1,2,3]、s [1,1,2,3]）→ 满足 3 个、饼干和 6 → 36`→**36**；Y4 `活动选择（6 个区间按结束排序贪心）→ 选 3 个、终时 8 → 38`→**38**；Y5 `柠檬水找零 3 组：真、假、真 → 2*10+1=21`→**21**；Y6 `股票（[7,1,5,3,6,4]）：单次最大 5、多次合计 7 → 57`→**57**；Y7 `严格递增最少操作（[1,1,1]→3；[1,2,2]→1）→ 31`→**31**；Y8 `分发糖果（[1,0,2]→5；[1,2,2]→4）→ 5*10+4=54`→**54**；Y9 `盛水容器（[1,8,6,2,5,4,8,3,7]）→ 最大面积 7*7=49`→**49**。
+///
+/// 不写成已验证/通用安全；不新开 IR/P0 族；IR-83 保持 OPEN；B19 非 B18/B17/B16/B15/B13/B12/B11/B10/B9；不预判 v57。
+#[test]
+fn b19_r9_greedy_algorithms_opt_levels() {
+    let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../../docs/l9.5/p36-rust-diff-probes");
+    let cases: &[(&str, i32)] = &[
+        ("b19r9/Y1_jump_game.man", 24),
+        ("b19r9/Y2_gas_station.man", 45),
+        ("b19r9/Y3_assign_cookies.man", 36),
+        ("b19r9/Y4_interval_schedule.man", 38),
+        ("b19r9/Y5_lemonade_change.man", 21),
+        ("b19r9/Y6_stock_profit.man", 57),
+        ("b19r9/Y7_strict_increasing.man", 31),
+        ("b19r9/Y8_candy.man", 54),
+        ("b19r9/Y9_container_water.man", 49),
+    ];
+    for (rel, want) in cases {
+        let path = root.join(rel);
+        assert!(path.is_file(), "归档探针缺失：{}", path.display());
+        for opt in ["-O0", "-O2", "-O3", "-Os"] {
+            assert_eq!(
+                run_exit(&path, opt),
+                Some(*want),
+                "{rel} {opt}：贪心进阶运行值应恒为 {want}"
+            );
+        }
+    }
+    println!(
+        "B19_BATCH175_GREEDY_ALGORITHMS cases={} opt_levels=4",
+        cases.len()
+    );
+}

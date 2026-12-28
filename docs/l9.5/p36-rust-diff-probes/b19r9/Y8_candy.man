@@ -1,0 +1,33 @@
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+fn candy(r: &[i64], n: usize) i64 {
+    let mut c: [i64; 4] = [1i64, 1i64, 1i64, 1i64]
+    let mut i: usize = 1usize
+    while i < n {
+        if r[i] > r[i - 1usize] {
+            c[i] = c[i - 1usize] + 1i64
+        }
+        i = i + 1usize
+    }
+    let mut j: usize = n - 1usize
+    while j > 0usize {
+        if r[j - 1usize] > r[j] && c[j - 1usize] <= c[j] {
+            c[j - 1usize] = c[j] + 1i64
+        }
+        j = j - 1usize
+    }
+    let mut s: i64 = 0i64
+    let mut k: usize = 0usize
+    while k < n {
+        s = s + c[k]
+        k = k + 1usize
+    }
+    return s
+}
+fn main() i64 {
+    let a: [i64; 3] = [1i64, 0i64, 2i64]
+    let b: [i64; 3] = [1i64, 2i64, 2i64]
+    return candy(&a, 3usize) * 10i64 + candy(&b, 3usize)
+}

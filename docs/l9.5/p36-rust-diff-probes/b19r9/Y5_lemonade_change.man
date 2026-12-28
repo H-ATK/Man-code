@@ -1,0 +1,54 @@
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+fn ok(bills: &[i64], n: usize) bool {
+    let mut five: i64 = 0i64
+    let mut ten: i64 = 0i64
+    let mut i: usize = 0usize
+    while i < n {
+        if bills[i] == 5i64 {
+            five = five + 1i64
+        } else if bills[i] == 10i64 {
+            if five == 0i64 {
+                return false
+            }
+            five = five - 1i64
+            ten = ten + 1i64
+        } else {
+            if ten > 0i64 && five > 0i64 {
+                ten = ten - 1i64
+                five = five - 1i64
+            } else if five >= 3i64 {
+                five = five - 3i64
+            } else {
+                return false
+            }
+        }
+        i = i + 1usize
+    }
+    return true
+}
+fn main() i64 {
+    let a: [i64; 5] = [5i64, 5i64, 5i64, 10i64, 20i64]
+    let b: [i64; 5] = [5i64, 5i64, 10i64, 10i64, 20i64]
+    let c: [i64; 4] = [5i64, 10i64, 5i64, 20i64]
+    let mut yes: i64 = 0i64
+    let mut no: i64 = 0i64
+    if ok(&a, 5usize) {
+        yes = yes + 1i64
+    } else {
+        no = no + 1i64
+    }
+    if ok(&b, 5usize) {
+        yes = yes + 1i64
+    } else {
+        no = no + 1i64
+    }
+    if ok(&c, 4usize) {
+        yes = yes + 1i64
+    } else {
+        no = no + 1i64
+    }
+    return yes * 10i64 + no
+}

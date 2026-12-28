@@ -1,0 +1,37 @@
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+fn main() i64 {
+    let mut acts: Vec<(i64, i64)> = vec_new()
+    vec_push(acts, (1i64, 3i64))
+    vec_push(acts, (2i64, 4i64))
+    vec_push(acts, (3i64, 5i64))
+    vec_push(acts, (0i64, 6i64))
+    vec_push(acts, (5i64, 8i64))
+    vec_push(acts, (7i64, 9i64))
+    let mut i: usize = 0usize
+    while i < vec_len(acts) {
+        let mut j: usize = i + 1usize
+        while j < vec_len(acts) {
+            if acts[j].1 < acts[i].1 {
+                let t: (i64, i64) = acts[i]
+                acts[i] = acts[j]
+                acts[j] = t
+            }
+            j = j + 1usize
+        }
+        i = i + 1usize
+    }
+    let mut cnt: i64 = 0i64
+    let mut last: i64 = 0i64 - 1i64
+    i = 0usize
+    while i < vec_len(acts) {
+        if acts[i].0 >= last {
+            cnt = cnt + 1i64
+            last = acts[i].1
+        }
+        i = i + 1usize
+    }
+    return cnt * 10i64 + last
+}
