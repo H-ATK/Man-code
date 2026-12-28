@@ -1,0 +1,22 @@
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+struct P {
+    x: i64,
+    y: i64
+}
+fn grade(n: i64) i64 {
+    let mut g: i64 = 1i64
+    if n >= 90i64 {
+        g = 4i64
+    } else if n >= 75i64 {
+        g = 3i64
+    } else if n >= 60i64 {
+        g = 2i64
+    }
+    return g
+}
+fn main() i64 {
+    return grade(80i64) * 10i64 + grade(95i64)
+}

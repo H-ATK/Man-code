@@ -1,0 +1,15 @@
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+struct P {
+    x: i64,
+    y: i64
+}
+fn main() i64 {
+    let f = |x: i64| -> bool { return x > 5i64 }
+    if f(7i64) {
+        return 1i64
+    }
+    return 0i64
+}

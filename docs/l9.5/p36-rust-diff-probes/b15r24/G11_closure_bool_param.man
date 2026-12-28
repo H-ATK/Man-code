@@ -1,0 +1,12 @@
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+struct P {
+    x: i64,
+    y: i64
+}
+fn main() i64 {
+    let f = |b: bool| -> i64 { if b { return 10i64 } return 20i64 }
+    return f(true) + f(false)
+}

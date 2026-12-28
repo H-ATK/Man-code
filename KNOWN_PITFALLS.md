@@ -159,6 +159,18 @@
 - **回归**：`crates/lanc/tests/const_array_len.rs`（17 负例）、`crates/lanc/tests/const_len_expr.rs`（表达式正例 + 22 负例）、`l-types` 单测、`const_eval_ops.rs`/`const_eval_float_cast.rs`（共享语义）、`grammar_contract`（G-S-27..30）。
 - **证据**：`docs/l9.5/gl-11a-const-array-len-2026-12-19.md`、`docs/l9.5/gl-11a-const-len-expr-2026-12-19.md`、21 §253/§254。
 
+## P-430（B15-R24，GAP-25/GL-11j 批 70：闭包返回复合类型 + else-if 链 4 O 级；测试/探针轮；B15 24/40；未关闭 GL-04c）
+- **报告** `docs/l9.5/b15-r24-closure-elseif-opt-levels-2026-12-29.md`；探针 `docs/l9.5/p36-rust-diff-probes/b15r24/`（9 `.man` + README）；新 `miscompile_probes::b15_r24_closure_elseif_opt_levels`。
+- **实测（9 形×4 O 级；stderr 空）**：G2 数组捕获→10；G3 tuple 返回→56；G4 struct 返回→18；G7 capture var→31；G8 bool 闭包→1；G5b else-if 语句链→34；G9 两捕获→89；G10 Vec 捕获→7；G11 bool 参数→30。
+- **记录**：闭包须显式 `-> T` + 块体（省略报 E-PARSE-TYPE）；`|| -> i64 { … }` 空参可用；`else if` 语句链（赋值 + 末尾 return）可用。
+- **不支持/限制**：`if/else if/else` 各分支 `return` → E-MISSING-RETURN（改赋值+末尾 return 可用）；match 元组模式 `(1i64, 2i64) =>`/`(x, y) =>` → E-PARSE-TOKEN；`match (a, b)` 元组 scrutinee 不支持。
+- **矩阵**：JSON `summary.r141` + MD `批 70`；行数 129 不变；`miscompile_probes` 85→**86/86**；tests 2011→**2012**；evidence OK（131/2016/6/2010/2012）；clippy 0；contract-bi PASS（sha `58cd568f…` 未变）；borrow 179；R-12 11/11。
+- **CI**：success R1–R4/R8/R9/R15–R26/R28/R30–R34/R35补/R36/R38/R39/B15-R2–R5/R7–R9/R11–R16；failure 保留 R10–R14（BI 漂移）、R35 主 1336f02f（探针缺失；不追溯）；in_progress R27/R29/B15-R17–R21/R23；R37/R40/B15-R1/R6/R10/R22 skip。
+- **门**：锁 busy（句柄被占）→ 全量门未跑；不称 clean；B14 0/40、B15 0/24。
+- 状态：**B15 24/40**（D413 连续制）；B13 40/40 自停（`5697b1ba`；clean 0/40）；B10 28、B11 6、B12 1 停；B9 clean 36/40 不变；IR-83 OPEN；GL-04a/GL-04c 🟡；GL-07 F1；Gate-L NOT_PASSED；1.0 未完成；不发布/P0 不 waiver/L2；不预判 v57。
+- 下一步：回填 CI；锁窗口全量门；GL-11j 批 71+；SL-2 一般 borrow（待 Lead）；Lead/task-147 verify（§9-7）；23 章/文档同步。
+- **位置/证据**：`crates/lanc/tests/miscompile_probes.rs`、`docs/l9.5/p36-rust-diff-probes/b15r24/`、`docs/l9.5/p36-rust-diff-matrix-2026-12-27.{json,md}`、`docs/l9.5/b15-r24-closure-elseif-opt-levels-2026-12-29.md`、B15 台账 R24、P-430、21 §666。
+
 ## P-429（B15-R23，GAP-25/GL-11j 批 69：enum trait impl + `&dyn` + owned 载荷 4 O 级；测试/探针轮；B15 23/40；未关闭 GL-04c）
 - **报告** `docs/l9.5/b15-r23-enum-trait-owned-opt-levels-2026-12-29.md`；探针 `docs/l9.5/p36-rust-diff-probes/b15r23/`（9 `.man` + README）；新 `miscompile_probes::b15_r23_enum_trait_owned_opt_levels`。
 - **实测（9 形×4 O 级；stderr 空）**：X1a trait-for-enum→3；X1b `&dyn` 强转→2；X2c twice→4；X2d `&Color` 调 trait→3；X3a owned Text→104；X3c owned Nums→203；X3d Box→15；X3e roundtrip→112；X3f struct 载荷→34。

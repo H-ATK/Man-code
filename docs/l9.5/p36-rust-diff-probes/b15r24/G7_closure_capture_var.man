@@ -1,0 +1,14 @@
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+struct P {
+    x: i64,
+    y: i64
+}
+fn main() i64 {
+    let base: i64 = 10i64
+    let f = |x: i64| -> i64 { return base + x }
+    let g = |x: i64| -> i64 { return base * x }
+    return f(1i64) + g(2i64)
+}

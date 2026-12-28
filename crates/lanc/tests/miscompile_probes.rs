@@ -3944,3 +3944,42 @@ fn b15_r23_enum_trait_owned_opt_levels() {
         cases.len()
     );
 }
+
+/// B15-R24（B15 第二十四轮；GAP-25/GL-11j 编译器正确性——错编译检测体系化（批 70；闭包复合类型 + else-if 4 O 级））：
+/// 9 形状×4 O 级、stderr 空（归档 b15r24；exit code=返回值低 8 位）：
+/// G2 数组捕获→**10**；G3 tuple 返回→**56**；G4 struct 返回→**18**；G7 capture var→**31**；G8 bool 闭包→**1**；
+/// G5b else-if→**34**；G9 两捕获→**89**；G10 Vec 捕获→**7**；G11 bool 参数→**30**。
+/// 记录：闭包须显式 `-> T` + 块体；`else if` 语句链可用；分支 return 链 → E-MISSING-RETURN；match 元组模式不支持。
+///
+/// 不写成已验证/通用安全；不新开 IR/P0 族；IR-83 保持 OPEN；B15 非 B13/B12/B11/B10/B9；不预判 v57。
+#[test]
+fn b15_r24_closure_elseif_opt_levels() {
+    let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../../docs/l9.5/p36-rust-diff-probes");
+    let cases: &[(&str, i32)] = &[
+        ("b15r24/G2_closure_array.man", 10),
+        ("b15r24/G3_closure_tuple.man", 56),
+        ("b15r24/G4_closure_struct.man", 18),
+        ("b15r24/G7_closure_capture_var.man", 31),
+        ("b15r24/G8_closure_bool.man", 1),
+        ("b15r24/G5b_elseif_stmt.man", 34),
+        ("b15r24/G9_closure_2capture.man", 89),
+        ("b15r24/G10_closure_vec.man", 7),
+        ("b15r24/G11_closure_bool_param.man", 30),
+    ];
+    for (rel, want) in cases {
+        let path = root.join(rel);
+        assert!(path.is_file(), "归档探针缺失：{}", path.display());
+        for opt in ["-O0", "-O2", "-O3", "-Os"] {
+            assert_eq!(
+                run_exit(&path, opt),
+                Some(*want),
+                "{rel} {opt}：闭包/else-if 运行值应恒为 {want}"
+            );
+        }
+    }
+    println!(
+        "B15_BATCH70_CLOSURE_ELSEIF cases={} opt_levels=4",
+        cases.len()
+    );
+}

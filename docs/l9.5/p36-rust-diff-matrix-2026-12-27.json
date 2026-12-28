@@ -650,6 +650,10 @@
     "r140": [
       "**B15-R23（R140；GAP-25/GL-11j 批 69：enum 上 trait impl + `&dyn` + owned 载荷按值 match 4 O 级）**：X1a trait-for-enum→**3**；X1b &dyn 强转→**2**；X2c twice→**4**；X2d &Color 调 trait→**3**；X3a owned Text→**104**；X3c owned Nums→**203**；X3d Box→**15**；X3e roundtrip→**112**；X3f struct 载荷→**34**（9 形×4 O 级、stderr 空）；记录（不支持）：`match *self` 解引用 owned 载荷 → E-MOVE-OUT-OF-REF；`match self` 引用 owned 绑定 → E-UNSUPPORTED；泛型 `<T: Size>` → E-PARSE-TOKEN；owned Option 需 `Option::Some` 限定",
       "新 `miscompile_probes::b15_r23_enum_trait_owned_opt_levels`；`miscompile_probes` 84→**85/85**；探针 `b15r23/`（9 `.man` + README）；clippy 0；borrow 179 不变；R-12 11/11；tests 2010→**2011**；矩阵 129 行不变"
+    ],
+    "r141": [
+      "**B15-R24（R141；GAP-25/GL-11j 批 70：闭包返回复合类型 + else-if 链 4 O 级）**：G2 数组捕获→**10**；G3 tuple 返回→**56**；G4 struct 返回→**18**；G7 capture var→**31**；G8 bool 闭包→**1**；G5b else-if 语句链→**34**；G9 两捕获→**89**；G10 Vec 捕获→**7**；G11 bool 参数→**30**（9 形×4 O 级、stderr 空）；记录：闭包须显式 `-> T` + 块体；分支 return 链 → E-MISSING-RETURN；match 元组模式/元组 scrutinee 不支持（E-PARSE-TOKEN）",
+      "新 `miscompile_probes::b15_r24_closure_elseif_opt_levels`；`miscompile_probes` 85→**86/86**；探针 `b15r24/`（9 `.man` + README）；clippy 0；borrow 179 不变；R-12 11/11；tests 2011→**2012**；矩阵 129 行不变"
     ]
   },
   "rows": [
