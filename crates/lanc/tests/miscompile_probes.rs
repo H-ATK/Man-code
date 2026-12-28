@@ -6056,3 +6056,42 @@ fn b17_r34_char_cast_opt_levels() {
     }
     println!("B17_BATCH123_CHAR_CAST cases={} opt_levels=4", cases.len());
 }
+
+/// B17-R35（B17 第三十五轮；**P-462 修复回归（D429：GAP-25/GL-11j P1 codegen bug 必修）**）：
+/// V1–V7（7 形×4 O 级、stderr 空；归档 `b17r35-p462/`）——**带投影的裸字段作 Vec 下标**：
+/// V1 `v[s.n]`→**20**；V2 `v[tt.0]`→**20**；V3 `v[s.i.n]`→**20**；V4 `v[a[1]]`→**20**；
+/// V5 `v[s.n] = 99i64` 后读→**99**；V6 `while s.n < 2` 累加 `v[s.n]`→**30**；V7 `v[s.n].x`（`Vec<Pt>`）→**20**。
+/// 修前 7 形均 `--check` 通过、clang invalid IR（exit 1）；修复后 4 O 级一致。
+/// 修复点：`crates/l-mir/src/lower.rs` Vec/切片下标两处改用 `lower_array_index(index)` 物化带投影下标，
+/// 边界检查与 `Projection::Index.index` 用 `idx_local`（旧代码用 `idx_place.local` 根局部）。
+///
+/// 不写成已验证/通用安全；不新开 IR/P0 族；IR-83 保持 OPEN；不关 IR-83、不 waiver；B17 非 B16/B15/B13/B12/B11/B10/B9；不预判 v57。
+#[test]
+fn b17_r35_p462_field_index_regression() {
+    let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../../docs/l9.5/p36-rust-diff-probes");
+    let cases: &[(&str, i32)] = &[
+        ("b17r35-p462/V1_simple_struct_index.man", 20),
+        ("b17r35-p462/V2_tuple_field_index.man", 20),
+        ("b17r35-p462/V3_nested_struct_field.man", 20),
+        ("b17r35-p462/V4_array_elem_index.man", 20),
+        ("b17r35-p462/V5_write_field_index.man", 99),
+        ("b17r35-p462/V6_loop_field_index.man", 30),
+        ("b17r35-p462/V7_struct_elem_field.man", 20),
+    ];
+    for (rel, want) in cases {
+        let path = root.join(rel);
+        assert!(path.is_file(), "归档探针缺失：{}", path.display());
+        for opt in ["-O0", "-O2", "-O3", "-Os"] {
+            assert_eq!(
+                run_exit(&path, opt),
+                Some(*want),
+                "{rel} {opt}：P-462 投影下标回归值应恒为 {want}"
+            );
+        }
+    }
+    println!(
+        "B17_R35_P462_FIELD_INDEX_REGRESSION cases={} opt_levels=4",
+        cases.len()
+    );
+}

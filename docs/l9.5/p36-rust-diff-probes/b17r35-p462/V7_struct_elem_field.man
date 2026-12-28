@@ -1,0 +1,17 @@
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+struct Pt {
+    x: i64
+}
+struct S {
+    n: usize
+}
+fn main() i64 {
+    let mut v: Vec<Pt> = vec_new()
+    vec_push(v, Pt(10i64))
+    vec_push(v, Pt(20i64))
+    let s: S = S(1usize)
+    return v[s.n].x
+}

@@ -1,0 +1,19 @@
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+struct S {
+    n: usize
+}
+fn main() i64 {
+    let mut v: Vec<i64> = vec_new()
+    vec_push(v, 10i64)
+    vec_push(v, 20i64)
+    let mut s: S = S(0usize)
+    let mut sum: i64 = 0i64
+    while s.n < 2usize {
+        sum = sum + v[s.n]
+        s.n = s.n + 1usize
+    }
+    return sum
+}

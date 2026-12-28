@@ -10002,8 +10002,11 @@ impl<'a> FnBuilder<'a> {
                 }
                 if let Some((elem_ty, ptr_off, len_off)) = seq {
                     let stride = self.types.layout_of(elem_ty).size;
-                    let idx_place = self.lower_place(index)?;
-                    let idx_ty = index.ty?;
+                    // P-462（B17-R35；GAP-25/GL-11j P1 codegen bug）：下标表达式若是带投影的
+                    // 地点（`v[s.n]`/`v[tt.0]`/`v[a[0]]`…），必须先读进临时局部再参与边界检查
+                    // 与 Index 投影；旧代码用 `idx_place.local`（根局部），会把整个 struct/tuple
+                    // 值当 usize（clang: `icmp ult %struct.0 %t5, %t6` invalid IR）。
+                    let (idx_local, idx_ty) = self.lower_array_index(index)?;
                     // len = 胖指针后半 / Vec 的 len 字段
                     let mut len_place = self.lower_place(base)?;
                     if !self.uninit_read_ok(&len_place, base.span) {
@@ -10027,7 +10030,7 @@ impl<'a> FnBuilder<'a> {
                         place: Place::local(ok),
                         value: Rvalue::Binary {
                             op: BinOp::Lt,
-                            lhs: Operand::Copy(Place::local(idx_place.local)),
+                            lhs: Operand::Copy(Place::local(idx_local)),
                             rhs: Operand::Copy(Place::local(len_tmp)),
                             ty: self.bool_ty,
                         },
@@ -10051,7 +10054,7 @@ impl<'a> FnBuilder<'a> {
                     place.projections.push(Projection::Index {
                         elem: elem_ty,
                         stride,
-                        index: idx_place.local,
+                        index: idx_local,
                         const_index: None,
                     });
                     return Some(Rvalue::Use(place));
@@ -11511,8 +11514,11 @@ impl<'a> FnBuilder<'a> {
                 }
                 if let Some((elem_ty, ptr_off, len_off)) = seq {
                     let stride = self.types.layout_of(elem_ty).size;
-                    let idx_place = self.lower_place(index)?;
-                    let idx_ty = index.ty?;
+                    // P-462（B17-R35；GAP-25/GL-11j P1 codegen bug）：下标表达式若是带投影的
+                    // 地点（`v[s.n]`/`v[tt.0]`/`v[a[0]]`…），必须先读进临时局部再参与边界检查
+                    // 与 Index 投影；旧代码用 `idx_place.local`（根局部），会把整个 struct/tuple
+                    // 值当 usize（clang: `icmp ult %struct.0 %t5, %t6` invalid IR）。
+                    let (idx_local, idx_ty) = self.lower_array_index(index)?;
                     let mut len_place = self.lower_place(base)?;
                     for vt in &vec_derefs {
                         len_place.projections.push(Projection::Deref { ty: *vt });
@@ -11532,7 +11538,7 @@ impl<'a> FnBuilder<'a> {
                         place: Place::local(ok),
                         value: Rvalue::Binary {
                             op: BinOp::Lt,
-                            lhs: Operand::Copy(Place::local(idx_place.local)),
+                            lhs: Operand::Copy(Place::local(idx_local)),
                             rhs: Operand::Copy(Place::local(len_tmp)),
                             ty: self.bool_ty,
                         },
@@ -11552,7 +11558,7 @@ impl<'a> FnBuilder<'a> {
                     place.projections.push(Projection::Index {
                         elem: elem_ty,
                         stride,
-                        index: idx_place.local,
+                        index: idx_local,
                         const_index: None,
                     });
                     return Some(place);

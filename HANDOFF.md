@@ -7,7 +7,7 @@
 > **▶ 用户 2026-12-29 21:53（D423）**：**B17 40/40 收口后主线停手、不自动开 B18；Lead 在 B17 终稿后立刻派新 AI（DSH subagent；deepseek-official；连接器未启用/不付费）开 B18 40 轮，接续 B17 进度。** 当前 B17 1/40（`b6ad95f6`）；B16 6/40 暂停；B15 40/40 收口。Lead 新 goal `goal-af1efcc3…` active（监控；不自行 complete；不提前换人）；防止双写；无付费。
 
 > **▶ 已恢复（2026-12-28 11:54 用户：“主线ai去跑主线了。能并行的直接开。”；D416）**：暂停解除；主线外部已去跑（11:54 HEAD 15324e4e；B14 R1 未落）；Lead 并行 task-170/171/172；**goal 仍 paused（需用户恢复）**；不代写 core；无付费。
-> **▶ B15 进行中（2026-12-29；mainline；D423：B17 40/40 后停手、不自动开 B18；不自行 complete goal）：** **B17 34/40**（B16 6/40 暂停）。B15 40/40；B16-R1–R6；B17-R1–R34；tests 2065；**⚠ 待 Lead：`v[s.n]` 裸字段作 Vec 下标 → invalid IR（b17r9-defect/；P-462；未新开 IR/P0）**；仅剩 verify+gate+CI → M1 未达退出；不关闭 GL-04c；**锁 busy → 全量门未跑；不称 clean；B14/B15 0/40、B16 0/6、B17 0/34**；**CI：B15 success 33 轮；B16 6/6 success；B17-R1/R3/R5/R6/R7/R8/R9/R10/R13/R14/R15/R16/R17/R18/R19 success + B17-R11/R12 att2 success（att1 failure 保留：R11 旧 manc audit P-18 同族；R12 QEMU choco）；B17-R22/R24–R33 in_progress**；B13 40/40 自停；B9 clean 36/40；IR-83 OPEN；GL-07 F1；GL-04a/GL-04c 未完成；Gate-L NOT_PASSED；1.0 未完成；D398 待用户；无付费。
+> **▶ B15 进行中（2026-12-29；mainline；D423：B17 40/40 后停手、不自动开 B18；不自行 complete goal）：** **B17 35/40**（B16 6/40 暂停）。B15 40/40；B16-R1–R6；B17-R1–R35；tests 2066；**⚠ P-462（D429 P1 codegen bug）：`v[s.n]` 裸字段作 Vec 下标 → invalid IR；B17-R35 已修 l-mir+V1–V7（未关 IR-83/未 waiver；待独立复核）**；仅剩 verify+gate+CI → M1 未达退出；不关闭 GL-04c；**锁 busy → 全量门未跑；不称 clean；B14/B15 0/40、B16 0/6、B17 0/35**；**CI：B15 success 33 轮；B16 6/6 success；B17 success 22 轮（R1、R3、R5–R10、R11-att2、R12-att2、R13–R21、R23–R25；att1 保留：R11 manc audit P-18、R12 QEMU choco）；B17-R22/R24–R34 in_progress**；B13 40/40 自停；B9 clean 36/40；IR-83 OPEN；GL-07 F1；GL-04a/GL-04c 未完成；Gate-L NOT_PASSED；1.0 未完成；D398 待用户；无付费。
 >
 # HANDOFF — 当前状态（2026-12-28 12:04；B14 1/40 进行中，连续制）
 
@@ -21,13 +21,6 @@
 - **B13 终稿计数**：tests **1932→1963**；miscompile **25→56**；探针 **31 目录**；矩阵 **129**；borrow 179；R-12 11/11；**A65–A68 FIXED**；**C12 CLOSED/UNVERIFIED 0**；evidence 129/1967/6/1961/1963。
 - **CI**：B13 R1–R33 success（R9 att2；att1 P-18 候选保留）；R34/R36 success；R35 att1 Windows infra failure 保留 + 免费 rerun att2 success；R37–R40 docs-only skip。
 - **B13 clean 0/40 保留**（全期锁 busy；终稿全量门 PASS 仅终稿门证据、不追溯 clean）。task-166 `770cf09d` 终稿门 GATE_EXIT=0/901s（contract-all 0/1/5；contract-bi 0/0/2；manual-qemu 8/8）。
-- **task-173 `e1a6045e` 已验收（D422）**：B14 R1–R8 探针 34/34；CI R1–R4 4/4、R8 in_progress；无全量门→clean 0/8 未证。
-- **task-174 `151fd5a0` 已验收（D421）**：B14 R1–R8 独立审计 34/34；M1 就绪=可启动实现（条件通过）；clean 0/8 未证。
-- **task-170 `2b2f8cac` 已验收（D420）**：Ubuntu strict air-gap=ENV/未完成；Debian12 ENV；锁释放。
-- **task-172 `43b05c4b` 已验收（D418）**：D398 证据/选项；Option A 精确边界建议；D412 收紧；D398 待用户。
-- **task-171 `94959683` 已验收（D417）**：GL-01 Rocky10.3 当前 PASS；Rocky9.9 不支持；D398 待用户。
-- **task-167 `65bce345` 已验收（D411）**：终稿门核实 PASS；R1–R36 产品轮 32/32 success；B13 clean 0/40；0 过度声明。
-- **task-165 `8c4633a6` 已验收（D408）**：终稿独立审计 84/84 复跑；无新 FN/P0/IR。
 - 体量：本轮已裁 AGENTS≤14KB、HANDOFF≤8KB、manifest≤30KB；历史留 19/台账。
 
 ## 门况（不变）
@@ -40,11 +33,11 @@
 - **DAP**：task-148 历史 flaky 候选（att1 fail→免费 att2 success；根因未证；att1 保留；task-153 加固已完成 R10；不称 clean）。
 
 ## 下一步 / 待用户
-1. **B15 继续（R30+）**：回填 CI（B15-R25 att2/R28/R27…）；锁窗口全量门；GL-11j 批 76+；Lead verify（§9-7）。
+1. **B17 继续（R36+）**：回填 CI（R22 att2、R26–R35）；锁窗口全量门；GL-11j 批 124+；Lead 独立复核 P-462；Lead verify（§9-7）。
 2. **D398 待用户确认**：接受“完整工具链 glibc≥2.38 / Rocky9 整体不通过”边界，还是另做旧 glibc LLVM 工具链（后续可选；不现在做）。
 3. **D398 待用户**；B15 不自行停。
 4. 后续 Gate-L core 队列（不自动启动）：**GL-11j 批（GAP-25 余项）→ GAP-07/GL-04d → GL-04c M1（task-147，先 3 spikes）→ GL-11j**；GAP-03 余项、GL-04a/GL-04c 收尾；GL-05/06 0/2；GL-01/GL-10 缺口；COMMON-01 外部用户。
-5. **wake-up**：B15 29/40（91/91；tests 2017）；B13 自停/clean 0/40；D398 待定；无付费；未发布。
+5. **wake-up**：B17 35/40（tests 2066；miscompile 140/140）；B13 自停/clean 0/40；D398 待定；无付费；未发布。
 
 ## 成本
 - **无付费**；公开仓/本地/$0；无支付方式、$0 预算、无欠款（D367）；docs/state `[skip ci]`；code/fix 不 skip；无 Release/tag；Gitee 无付费操作。
