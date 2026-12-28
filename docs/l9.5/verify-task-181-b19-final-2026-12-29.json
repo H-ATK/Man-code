@@ -1,0 +1,18 @@
+{
+  "schema": "man-verify-task-181-b19-final/v1",
+  "at": "2026-12-29T06:15:00+08:00",
+  "task": "task-181 (verify-release): B19 final batch verify — CI backfill R30-R39 + R7 att2; representative probes (all 351) + counts; final records cross-check; B19 clean 0/40 not retroactive; not clean; no Gate; B20 untouched; no paid",
+  "snapshot": {"at": "05:35 +08", "head": "ed8db801", "b19": "40/40 closed at 910f778f; final doc b19-final-2026-12-29.md; B20 started (untouched)", "binary": "target/debug/lanc.exe sha A663570B97F1AF14 mtime 2026-12-29 00:04:21 (B17 final build); source diff 4e70c0ec..910f778f excl crates/lanc/tests = empty and 910f778f..HEAD excl tests = empty -> B19 tests/docs-only; binary valid", "no_lock": "ai-write.lock owner none; no lock taken; B20 untouched"},
+  "probes": {"result": "351/351 match on current binary (39 dirs b19r1..b19r39 x 9 shapes; README expectations auto-parsed; elapsed 212.8s; mismatch=0; bad=0)", "record": "C:\\tmp\\t181-b19-probes.txt"},
+  "counts": {"tests": "manifest 2148; evidence gate_expected 2148 (tests 2152/ignored 6/cargo_passed 2146)", "miscompile": "manifest 222; evidence bins lanc/miscompile_probes=222; final doc 222/222; R40 full 222 passed/0 failed/706.63s (record; not rerun)", "probe_dirs": "39 dirs / 351 .man (b19r1..b19r39; +README); all ran 351/351", "matrix": "rows 129 unchanged; summary numeric 276 (r238-r276); MD 205 (批167-205); latest r276/批205", "borrow": "179 (evidence lanc/borrow_soundness=179; unchanged)", "r12": "11/11 (same binary A663570B rerun in task-175; unchanged)", "bi_sha": "58cd568f9d7941095e5550511c79bbdb0454f3003c2e8bc159e159f5a3cf5194 unchanged"},
+  "ci": {
+    "success": ["R30 f9b4fa2e run 52384351115", "R31 1f2912df run 52384544930", "R32 da383725 run 52384744293", "R33 0b38847e run 52385381599"],
+    "in_progress": ["R34 079238a7 run 52385584042", "R35 e5b22b53 run 52386001948", "R36 855cb944 run 52386615643", "R37 d0b3553e run 52386799855", "R38 668d3e33 run 52387141250", "R39 6baeff11 run 52387330571"],
+    "R7": "run 52370982628 att1 failure (linux-full manc e2e flake; preserved) -> att2 completed/success 4/4 (verified)",
+    "R40": "910f778f docs-only [skip ci] no run",
+    "summary": "B19 success 33 rounds (R1-R6, R8-R9, R7-att2, R10-R33); in_progress 6 (R34-R39); R40 docs-only; B19 CI not all green -> not clean"
+  },
+  "verdict": {"task_181": "B19 final batch verify done (limited): 351/351 probes match; counts confirmed tests 2148/miscompile 222/probes 39 dirs 351/matrix rows 129 (r276, 批205)/borrow 179/R-12 11/11/BI sha unchanged; R40 full 222 passed/706.63s per final record (not rerun); CI: R30-R33 success, R34-R39 in_progress, R7 att2 success (att1 preserved) -> B19 33 success / 6 in_progress; B19 clean 0/40 not retroactive; not clean; no Gate close/signoff; B20 untouched; no paid", "clean": false, "signoff": false},
+  "residuals": ["R34-R39 CI in_progress at 05:35 snapshot; B19 CI not all green -> not clean", "R40 full 222-passed checkpoint not rerun (record from final doc); cargo suite not rerun", "B19 clean 0/40 (lock busy whole B19; full gate not run) not retroactive; B19 40/40 closed at 910f778f; B20 started untouched", "R7 att1 failure preserved (att2 success); R40 docs-only", "Probes on current binary A663570B (B19 tests/docs-only; source diff excl tests empty)", "B19 non-B18/B17/B9; IR-83 OPEN; GL-07 F1; GL-04a/GL-04c open; Gate-L NOT_PASSED; 1.0 unfinished; D398 pending user"],
+  "evidence": {"docs": ["docs/l9.5/verify-task-181-b19-final-2026-12-29.md", "docs/l9.5/verify-task-181-b19-final-2026-12-29.json"], "archive": "Man大文件/task-181-b19-final-2026-12-29/"}
+}
