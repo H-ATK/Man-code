@@ -159,6 +159,16 @@
 - **回归**：`crates/lanc/tests/const_array_len.rs`（17 负例）、`crates/lanc/tests/const_len_expr.rs`（表达式正例 + 22 负例）、`l-types` 单测、`const_eval_ops.rs`/`const_eval_float_cast.rs`（共享语义）、`grammar_contract`（G-S-27..30）。
 - **证据**：`docs/l9.5/gl-11a-const-array-len-2026-12-19.md`、`docs/l9.5/gl-11a-const-len-expr-2026-12-19.md`、21 §253/§254。
 
+## P-381（B14-R15，CI 红修复：BI 单源漂移（SpinLock/Once 新增内置类型/函数未同步 03→18 §7+JSON）；`contract-bi -Sync`；R10–R12 Windows step13 failure 保留；B14 15/40）
+- **报告** `docs/l9.5/b14-r15-ci-fix-bi-single-source-2026-12-28.md`。
+- **CI 红（如实）**：**B14-R10 `32f2d220`、R11 `c462c129`、R12 `f2b9f61d` Windows job step 13「Docs contracts + manual examples (GL-05/07)」failure（exit 1）**；其余 3 job success；**非测试失败/非代码回归**；R13/R14 同因待回填；R9 4/4 success。
+- **根因**：`contract-bi.ps1 -CheckOnly` → `[WARN] source_only_types: Once, SpinLock` + `[FAIL] bi_single_source_block_drift` + `[FAIL] bi_single_source_json_drift`（B14-R9/R10 新增内置类型/函数后 source 派生 BI 索引变化，03→18 §7/JSON 未同步）。
+- **修复**：`scripts\contract-bi.ps1 -Sync` → 18 §7 BI-INDEX 块（sha256 `06792994cb063ec4b18d30b2eacdd6fc2fcfea4561556e7da56bac69d549be51`）+ `docs\l9.5\gl-07-bi-index-2026-12-27.json`；本地 **contract-bi PASS（0 fail/1 warn/2 info；warn 仍为 source_only_types Once/SpinLock——建议 docs/Lead 在 03 §5 补列）**、contract-all PASS、manual-verify **34/0 PASS**、manual-tutorial-check PASS。
+- **无 Rust 源码/测试改动**：tests 1974；evidence OK（129/1978/6/1972/1974）；borrow 179；矩阵 129；R-12 11/11。**本轮不加 `[skip ci]`（需 CI 验证 Windows 修复）**；R10–R12 失败保留不追溯。
+- **教训**：新增内置类型/构造器（SpinLock/Once/spin_new/once_new/spin_lock 等）须同步 **BI single-source**（03 §5 → 18 §7 + JSON）；每轮 code 改内置 API 后跑 `contract-bi.ps1 -CheckOnly`（或 -Sync）。
+- 状态：**B14 15/40**（连续制 D413）；B13 40/40 自停（`5697b1ba`；clean 0/40）；B10 28、B11 6、B12 1 停；B9 clean 36/40 不变；IR-83 OPEN；GL-04a/GL-04c 🟡；GL-07 F1；Gate-L NOT_PASSED；1.0 未完成；不发布/P0 不 waiver/L2；不预判 v57；门：锁 busy → 全量门未跑；不称 clean。
+- **位置/证据**：`设计文档/18-附录：诊断码、属性、关键字、CLI总表.md`、`docs/l9.5/gl-07-bi-index-2026-12-27.json`、`docs/l9.5/b14-r15-ci-fix-bi-single-source-2026-12-28.md`、B14 台账 R15、P-381、21 §617。
+
 ## P-380（B14-R14，task-147 GL-04c M1 第三刀：spin_lock/SpinGuard 读+release；代码轮；B14 14/40；未关闭 GL-04c）
 - **报告** `docs/l9.5/b14-r14-gl04c-m1-spin-lock-guard-2026-12-28.md`。
 - **改动**：`TyData::SpinGuard(TyId)`（隐藏表示=锁地址 ptr 8/8；非 Copy；needs_drop=true；!Send/!Sync）；`Callee::SpinLock`/resolve `"spin_lock"`/checker（1 参须 `&SpinLock<T>` 共享借用；`spin_lock(&*LOCK)` static、`spin_lock(&l)` 本地可；**`spin_lock(&L)` 不接受**（`&*const SpinLock<T>`）；arity E-CALL-ARITY）；`*g` 读 payload（Unary Deref → T）；MIR `Rvalue::SpinAcquire{ptr,ty}`；emit **CAS 自旋** `cmpxchg ptr %p, i32 0, i32 1 acq_rel acquire` + `extractvalue` + br loop；drop helper **`store atomic i32 0, ptr %g release`**；`place_addr` SpinGuard deref → 锁地址 +8；**static SpinLock/Once 改发 `internal global`（可写；原 constant 写只读段会 fault——修复前实测 run 5/崩溃）**；R10 测试 IR 期望 constant→global。

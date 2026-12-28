@@ -134,7 +134,7 @@
                                    "\u003c!-- BI-INDEX:BEGIN generated-by=scripts/contract-bi.ps1 authority=03-section5 do-not-edit --\u003e",
                                    "\u003c!-- BI-INDEX:END --\u003e"
                                ],
-                   "generated_block_sha256":  "f79ac4e1b23c680ab8901ba5d54c86c01395e10871b4d2876bf73bd9b8df3319"
+                   "generated_block_sha256":  "06792994cb063ec4b18d30b2eacdd6fc2fcfea4561556e7da56bac69d549be51"
                },
     "counts":  {
                    "bi_ids":  32,
@@ -142,7 +142,7 @@
                    "source_covered":  76,
                    "source_missing":  9,
                    "planned_source_missing":  9,
-                   "source_only_functions":  83
+                   "source_only_functions":  86
                },
     "source_missing":  {
                            "names":  [

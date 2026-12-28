@@ -418,7 +418,7 @@
 | BI-31 | `mem_replace` | 内建函数 | ✅ 已实现（详见 03 §5） |
 | BI-32 | `mem_swap` | 内建函数 | ✅ 已实现（详见 03 §5） |
 
-> **planned/未实现（source-missing；保持 9 名、不补 BI、不写成已支持）**：`Arc` `Cell` `CStr` `c-str` `fmt::write` `log` `MaybeUninit` `Rc` `RefCell`。BI 是 32 项概念索引；源码有 83 个内建函数名不在 BI 表（概念索引 vs 全量函数清单口径差；不因此扩 BI）。
+> **planned/未实现（source-missing；保持 9 名、不补 BI、不写成已支持）**：`Arc` `Cell` `CStr` `c-str` `fmt::write` `log` `MaybeUninit` `Rc` `RefCell`。BI 是 32 项概念索引；源码有 86 个内建函数名不在 BI 表（概念索引 vs 全量函数清单口径差；不因此扩 BI）。
 
 <!-- BI-INDEX:END -->
 
