@@ -1,0 +1,24 @@
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+struct Point {
+    x: i64,
+    y: i64
+}
+fn main() i64 {
+    let p: Point = Point(1i64, 2i64)
+    let q: Point = Point(4i64, 6i64)
+    let mut dx: i64 = q.x - p.x
+    if dx < 0i64 {
+        dx = 0i64 - dx
+    }
+    let mut dy: i64 = q.y - p.y
+    if dy < 0i64 {
+        dy = 0i64 - dy
+    }
+    let man: i64 = dx + dy
+    let ddx: i64 = q.x - p.x
+    let ddy: i64 = q.y - p.y
+    return man * 10i64 + ddx * ddx + ddy * ddy
+}

@@ -1,0 +1,20 @@
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+fn side(ax: i64, ay: i64, bx: i64, by: i64, px: i64, py: i64) i64 {
+    let c: i64 = (bx - ax) * (py - ay) - (by - ay) * (px - ax)
+    if c > 0i64 {
+        return 1i64
+    }
+    if c < 0i64 {
+        return 2i64
+    }
+    return 3i64
+}
+fn main() i64 {
+    let a: i64 = side(0i64, 0i64, 4i64, 0i64, 2i64, 1i64)
+    let b: i64 = side(0i64, 0i64, 4i64, 0i64, 2i64, 0i64 - 1i64)
+    let c: i64 = side(0i64, 0i64, 4i64, 0i64, 3i64, 0i64)
+    return a * 100i64 + b * 10i64 + c
+}

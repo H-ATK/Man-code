@@ -1,0 +1,97 @@
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+struct Point {
+    x: i64,
+    y: i64
+}
+fn cross(o: Point, a: Point, b: Point) i64 {
+    return (a.x - o.x) * (b.y - o.y) - (a.y - o.y) * (b.x - o.x)
+}
+fn main() i64 {
+    let mut p: Vec<Point> = vec_new()
+    vec_push(p, Point(0i64, 0i64))
+    vec_push(p, Point(2i64, 0i64))
+    vec_push(p, Point(2i64, 2i64))
+    vec_push(p, Point(0i64, 2i64))
+    vec_push(p, Point(1i64, 1i64))
+    let n: usize = vec_len(p)
+    let mut i: usize = 1usize
+    while i < n {
+        let mut j: usize = 0usize
+        while j + 1usize < n - i + 1usize {
+            if p[j + 1usize].x < p[j].x || (p[j + 1usize].x == p[j].x && p[j + 1usize].y < p[j].y) {
+                let t: Point = p[j]
+                p[j] = p[j + 1usize]
+                p[j + 1usize] = t
+            }
+            j = j + 1usize
+        }
+        i = i + 1usize
+    }
+    let mut hull: Vec<Point> = vec_new()
+    let mut k: usize = 0usize
+    while k < n {
+        while vec_len(hull) >= 2usize {
+            let m: usize = vec_len(hull)
+            let a: Point = hull[m - 2usize]
+            let b: Point = hull[m - 1usize]
+            if cross(a, b, p[k]) <= 0i64 {
+                let gone: Point = vec_pop(hull)
+                if gone.x == 999999i64 {
+                    return 0i64
+                }
+            } else {
+                break
+            }
+        }
+        vec_push(hull, p[k])
+        k = k + 1usize
+    }
+    let lower: usize = vec_len(hull)
+    let mut t: usize = n - 2usize
+    let mut go2: bool = true
+    while go2 {
+        while vec_len(hull) > lower {
+            let m: usize = vec_len(hull)
+            let a: Point = hull[m - 2usize]
+            let b: Point = hull[m - 1usize]
+            if cross(a, b, p[t]) <= 0i64 {
+                let gone2: Point = vec_pop(hull)
+                if gone2.x == 999999i64 {
+                    return 0i64
+                }
+            } else {
+                break
+            }
+        }
+        vec_push(hull, p[t])
+        if t == 0usize {
+            go2 = false
+        } else {
+            t = t - 1usize
+        }
+    }
+    let gone3: Point = vec_pop(hull)
+    if gone3.x == 999999i64 {
+        return 0i64
+    }
+    let hn: usize = vec_len(hull)
+    let mut per: i64 = 0i64
+    let mut q: usize = 0usize
+    while q < hn {
+        let nx: usize = (q + 1usize) % hn
+        let mut dx: i64 = hull[nx].x - hull[q].x
+        if dx < 0i64 {
+            dx = 0i64 - dx
+        }
+        let mut dy: i64 = hull[nx].y - hull[q].y
+        if dy < 0i64 {
+            dy = 0i64 - dy
+        }
+        per = per + dx + dy
+        q = q + 1usize
+    }
+    return (hn as i64) * 10i64 + per
+}

@@ -1,0 +1,46 @@
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+struct Rect {
+    x: i64,
+    y: i64,
+    w: i64,
+    h: i64
+}
+fn overlap(a: Rect, b: Rect) bool {
+    if a.x < b.x + b.w && a.x + a.w > b.x && a.y < b.y + b.h && a.y + a.h > b.y {
+        return true
+    }
+    return false
+}
+fn main() i64 {
+    let r1: Rect = Rect(0i64, 0i64, 4i64, 4i64)
+    let r2: Rect = Rect(2i64, 2i64, 4i64, 4i64)
+    let r3: Rect = Rect(1i64, 1i64, 2i64, 2i64)
+    let r4: Rect = Rect(5i64, 5i64, 2i64, 2i64)
+    let r5: Rect = Rect(4i64, 2i64, 2i64, 2i64)
+    let mut yes: i64 = 0i64
+    let mut no: i64 = 0i64
+    if overlap(r1, r2) {
+        yes = yes + 1i64
+    } else {
+        no = no + 1i64
+    }
+    if overlap(r1, r3) {
+        yes = yes + 1i64
+    } else {
+        no = no + 1i64
+    }
+    if overlap(r1, r4) {
+        yes = yes + 1i64
+    } else {
+        no = no + 1i64
+    }
+    if overlap(r1, r5) {
+        yes = yes + 1i64
+    } else {
+        no = no + 1i64
+    }
+    return yes * 10i64 + no
+}

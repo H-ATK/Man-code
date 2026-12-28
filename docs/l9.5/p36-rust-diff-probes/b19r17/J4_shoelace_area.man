@@ -1,0 +1,35 @@
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+struct Point {
+    x: i64,
+    y: i64
+}
+fn area2(p: &[Point], n: usize) i64 {
+    let mut s: i64 = 0i64
+    let mut i: usize = 0usize
+    while i < n {
+        let j: usize = (i + 1usize) % n
+        s = s + p[i].x * p[j].y - p[j].x * p[i].y
+        i = i + 1usize
+    }
+    if s < 0i64 {
+        s = 0i64 - s
+    }
+    return s
+}
+fn main() i64 {
+    let mut r: Vec<Point> = vec_new()
+    vec_push(r, Point(0i64, 0i64))
+    vec_push(r, Point(4i64, 0i64))
+    vec_push(r, Point(4i64, 3i64))
+    vec_push(r, Point(0i64, 3i64))
+    let mut t: Vec<Point> = vec_new()
+    vec_push(t, Point(0i64, 0i64))
+    vec_push(t, Point(4i64, 0i64))
+    vec_push(t, Point(0i64, 3i64))
+    let a: i64 = area2(&r, 4usize) / 2i64
+    let b: i64 = area2(&t, 3usize) / 2i64
+    return a * 10i64 + b
+}

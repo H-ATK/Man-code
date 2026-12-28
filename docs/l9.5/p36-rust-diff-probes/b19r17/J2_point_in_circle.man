@@ -1,0 +1,37 @@
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+struct Point {
+    x: i64,
+    y: i64
+}
+fn inside(p: Point, r: i64) i64 {
+    if p.x * p.x + p.y * p.y <= r * r {
+        return 1i64
+    }
+    return 0i64
+}
+fn main() i64 {
+    let a: Point = Point(2i64, 2i64)
+    let b: Point = Point(1i64, 1i64)
+    let c: Point = Point(3i64, 3i64)
+    let mut ins: i64 = 0i64
+    let mut out: i64 = 0i64
+    if inside(a, 3i64) == 1i64 {
+        ins = ins + 1i64
+    } else {
+        out = out + 1i64
+    }
+    if inside(b, 3i64) == 1i64 {
+        ins = ins + 1i64
+    } else {
+        out = out + 1i64
+    }
+    if inside(c, 3i64) == 1i64 {
+        ins = ins + 1i64
+    } else {
+        out = out + 1i64
+    }
+    return ins * 10i64 + out
+}

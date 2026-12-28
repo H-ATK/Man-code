@@ -1,0 +1,25 @@
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+fn tri2(ax: i64, ay: i64, bx: i64, by: i64, px: i64, py: i64) i64 {
+    return (bx - ax) * (py - ay) - (by - ay) * (px - ax)
+}
+fn classify(px: i64, py: i64) i64 {
+    let a: i64 = tri2(0i64, 0i64, 4i64, 0i64, px, py)
+    let b: i64 = tri2(4i64, 0i64, 0i64, 4i64, px, py)
+    let c: i64 = tri2(0i64, 4i64, 0i64, 0i64, px, py)
+    if a < 0i64 || b < 0i64 || c < 0i64 {
+        return 3i64
+    }
+    if a == 0i64 || b == 0i64 || c == 0i64 {
+        return 2i64
+    }
+    return 1i64
+}
+fn main() i64 {
+    let a: i64 = classify(1i64, 1i64)
+    let b: i64 = classify(2i64, 2i64)
+    let c: i64 = classify(3i64, 3i64)
+    return a * 100i64 + b * 10i64 + c
+}

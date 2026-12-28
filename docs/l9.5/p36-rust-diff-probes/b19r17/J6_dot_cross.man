@@ -1,0 +1,13 @@
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+fn main() i64 {
+    let ux: i64 = 3i64
+    let uy: i64 = 4i64
+    let vx: i64 = 1i64
+    let vy: i64 = 2i64
+    let dot: i64 = ux * vx + uy * vy
+    let cr: i64 = ux * vy - uy * vx
+    return dot * 10i64 + cr
+}

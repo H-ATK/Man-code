@@ -8431,3 +8431,37 @@ fn b19_r16_number_theory_counting_opt_levels() {
         cases.len()
     );
 }
+
+/// B19-R17（B19 第十七轮；GAP-25/GL-11j 错编译检测体系化（批 183；计算几何（曼哈顿/欧氏平方距离/圆内判断/矩形相交/鞋带面积/凸包单调链/点积叉积/直线侧/最近点对/点在三角形） 4 O 级））：
+/// 9 形状×4 O 级。stderr 空（归档 b19r17；exit code=返回值低 8 位）：
+/// J1 `P(1,2) Q(4,6)：曼哈顿 7、欧氏平方 25 → 7*10+25=95`→**95**；J2 `圆内判断（圆心 0,0 r=3）：(2,2) 内、(1,1) 内、(3,3) 外 → 21`→**21**；J3 `矩形相交 4 例：重叠真、包含真、分离假、相切假 → 22`→**22**；J4 `鞋带面积：矩形 (0,0)(4,0)(4,3)(0,3) → 12；三角形 → 6 → 126`→**126**；J5 `单调链凸包（(0,0),(2,0),(2,2),(0,2),(1,1)）→ 4 顶点、周长 8 → 48`→**48**；J6 `向量 u(3,4)·v(1,2)：点积 11、叉积 2 → 112`→**112**；J7 `有向直线 (0,0)→(4,0)：(2,1) 左、(2,-1) 右、(3,0) 线上 → 123`→**123**；J8 `最近点对（5 点）→ 最小距离平方 5、n=5 → 55`→**55**；J9 `点在三角形 (0,0)(4,0)(0,4)：(1,1) 内→1、(2,2) 边上→2、(3,3) 外→3 → 123`→**123**。
+///
+/// 不写成已验证/通用安全；不新开 IR/P0 族；IR-83 保持 OPEN；B19 非 B18/B17/B16/B15/B13/B12/B11/B10/B9；不预判 v57。
+#[test]
+fn b19_r17_geometry_opt_levels() {
+    let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../../docs/l9.5/p36-rust-diff-probes");
+    let cases: &[(&str, i32)] = &[
+        ("b19r17/J1_distances.man", 95),
+        ("b19r17/J2_point_in_circle.man", 21),
+        ("b19r17/J3_rect_overlap.man", 22),
+        ("b19r17/J4_shoelace_area.man", 126),
+        ("b19r17/J5_convex_hull.man", 48),
+        ("b19r17/J6_dot_cross.man", 112),
+        ("b19r17/J7_line_side.man", 123),
+        ("b19r17/J8_closest_pair.man", 55),
+        ("b19r17/J9_point_in_triangle.man", 123),
+    ];
+    for (rel, want) in cases {
+        let path = root.join(rel);
+        assert!(path.is_file(), "归档探针缺失：{}", path.display());
+        for opt in ["-O0", "-O2", "-O3", "-Os"] {
+            assert_eq!(
+                run_exit(&path, opt),
+                Some(*want),
+                "{rel} {opt}：计算几何运行值应恒为 {want}"
+            );
+        }
+    }
+    println!("B19_BATCH183_GEOMETRY cases={} opt_levels=4", cases.len());
+}
