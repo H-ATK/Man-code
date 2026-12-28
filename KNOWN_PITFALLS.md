@@ -159,6 +159,19 @@
 - **回归**：`crates/lanc/tests/const_array_len.rs`（17 负例）、`crates/lanc/tests/const_len_expr.rs`（表达式正例 + 22 负例）、`l-types` 单测、`const_eval_ops.rs`/`const_eval_float_cast.rs`（共享语义）、`grammar_contract`（G-S-27..30）。
 - **证据**：`docs/l9.5/gl-11a-const-array-len-2026-12-19.md`、`docs/l9.5/gl-11a-const-len-expr-2026-12-19.md`、21 §253/§254。
 
+## P-438（B15-R31，GAP-25/GL-11j 批 77：按位/移位/一元负号 4 O 级；测试/探针轮；B15 31/40；未关闭 GL-04c）
+- **报告** `docs/l9.5/b15-r31-bitwise-ops-opt-levels-2026-12-29.md`；探针 `docs/l9.5/p36-rust-diff-probes/b15r31/`（9 `.man` + README）；新 `miscompile_probes::b15_r31_bitwise_ops_opt_levels`。
+- **实测（9 形×4 O 级；stderr 空）**：B1 `&`→2；B2 `|`→7；B3 `^`→5；B4 `<<`→16；B5 `>>`→8；B6 一元-→5；B7b 优先级→14；B8 变量移位→14；B9 掩码→20。
+- **可用**：按位 `& | ^`、移位 `<< >>`（常量/变量移位量）、一元负号、掩码。
+- **优先级实测**：`&` 高于 `|`（B7b=14；B12 `7 & 4 | 2` = 6 → +10=16 另验）；`+` 高于 `<<`（B10 `1 + 2 << 2` = 12）；`+` 高于 `>>`（B11 `12 >> 1 + 1` = 3）。
+- **对照 R14**：复合赋值 `&=`/`|=`/`^=`/`<<=`/`>>=` 不支持（E-PARSE-EXPR）；普通按位/移位运算符支持。
+- **矩阵**：JSON `summary.r148` + MD `批 77`；行数 129 不变；`miscompile_probes` 92→**93/93**；tests 2018→**2019**；evidence OK（131/2023/6/2017/2019）；clippy 0；contract-bi PASS（sha `58cd568f…` 未变）；borrow 179；R-12 11/11。
+- **CI**：**B15-R23 `4dbf1bf2` 新 success**；success R1–R4/R8/R9/R15–R26/R28/R30–R34/R35补/R36/R38/R39/B15-R2–R5/R7–R9/R11–R21/R23/R24；failure 保留 R10–R14（BI 漂移）、R35 主 1336f02f（探针缺失；不追溯）、B15-R25/R26 att1（Windows QEMU choco failure；非代码；rerun att2）；in_progress R27/R29/B15-R25-att2/R26-att2/R27/R28/R29/R30；R37/R40/B15-R1/R6/R10/R22 skip。
+- **门**：锁 busy（句柄被占）→ 全量门未跑；不称 clean；B14 0/40、B15 0/31。
+- 状态：**B15 31/40**（D413 连续制）；B13 40/40 自停（`5697b1ba`；clean 0/40）；B10 28、B11 6、B12 1 停；B9 clean 36/40 不变；IR-83 OPEN；GL-04a/GL-04c 🟡；GL-07 F1；Gate-L NOT_PASSED；1.0 未完成；不发布/P0 不 waiver/L2；不预判 v57。
+- 下一步：回填 CI（R25/R26 att2、R28、R27、R29、R30）；锁窗口全量门；GL-11j 批 78+；SL-2 一般 borrow（待 Lead）；Lead/task-147 verify（§9-7）；23 章/文档同步。
+- **位置/证据**：`crates/lanc/tests/miscompile_probes.rs`、`docs/l9.5/p36-rust-diff-probes/b15r31/`、`docs/l9.5/p36-rust-diff-matrix-2026-12-27.{json,md}`、`docs/l9.5/b15-r31-bitwise-ops-opt-levels-2026-12-29.md`、B15 台账 R31、P-438、21 §673。
+
 ## P-437（B15-R30，GAP-25/GL-11j 批 76：match 进阶 4 O 级；测试/探针轮；B15 30/40；未关闭 GL-04c）
 - **报告** `docs/l9.5/b15-r30-match-patterns-opt-levels-2026-12-29.md`；探针 `docs/l9.5/p36-rust-diff-probes/b15r30/`（9 `.man` + README）；新 `miscompile_probes::b15_r30_match_patterns_opt_levels`。
 - **实测（9 形×4 O 级；stderr 空）**：Q1 负字面量→21；Q3 返回 tuple→34；Q4 arm 调用→12；Q5 嵌套 match→44；Q6 enum→21；Q7 负值→7；Q2b bool(带_)→10；Q9 char→11；Q11 返回 struct→12。

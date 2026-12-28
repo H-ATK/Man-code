@@ -4214,3 +4214,38 @@ fn b15_r30_match_patterns_opt_levels() {
         cases.len()
     );
 }
+
+/// B15-R31（B15 第三十一轮；GAP-25/GL-11j 编译器正确性——错编译检测体系化（批 77；按位/移位/一元负号 4 O 级））：
+/// 9 形状×4 O 级、stderr 空（归档 b15r31；exit code=返回值低 8 位）：
+/// B1 &→**2**；B2 |→**7**；B3 ^→**5**；B4 <<→**16**；B5 >>→**8**；B6 一元-→**5**；B7b 优先级→**14**；B8 变量移位→**14**；B9 掩码→**20**。
+/// 记录：`&` 高于 `|`；`+` 高于 `<<`/`>>`；复合赋值 `&=` 等不支持（R14）。
+///
+/// 不写成已验证/通用安全；不新开 IR/P0 族；IR-83 保持 OPEN；B15 非 B13/B12/B11/B10/B9；不预判 v57。
+#[test]
+fn b15_r31_bitwise_ops_opt_levels() {
+    let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../../docs/l9.5/p36-rust-diff-probes");
+    let cases: &[(&str, i32)] = &[
+        ("b15r31/B1_and.man", 2),
+        ("b15r31/B2_or.man", 7),
+        ("b15r31/B3_xor.man", 5),
+        ("b15r31/B4_shl.man", 16),
+        ("b15r31/B5_shr.man", 8),
+        ("b15r31/B6_unary_minus.man", 5),
+        ("b15r31/B7b_prec.man", 14),
+        ("b15r31/B8_shift_var.man", 14),
+        ("b15r31/B9_mask.man", 20),
+    ];
+    for (rel, want) in cases {
+        let path = root.join(rel);
+        assert!(path.is_file(), "归档探针缺失：{}", path.display());
+        for opt in ["-O0", "-O2", "-O3", "-Os"] {
+            assert_eq!(
+                run_exit(&path, opt),
+                Some(*want),
+                "{rel} {opt}：按位/移位运行值应恒为 {want}"
+            );
+        }
+    }
+    println!("B15_BATCH77_BITWISE_OPS cases={} opt_levels=4", cases.len());
+}
