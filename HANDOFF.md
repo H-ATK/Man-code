@@ -1,7 +1,7 @@
 > **▶ 已恢复（2026-12-28 11:54 用户：“主线ai去跑主线了。能并行的直接开。”；D416）**：暂停解除；主线外部已去跑（11:54 HEAD 15324e4e；B14 R1 未落）；Lead 并行 task-170/171/172；**goal 仍 paused（需用户恢复）**；不代写 core；无付费。
 > **▶ B14 进行中（2026-12-28；mainline；连续制 D413）：B14 1/40。** B14-R1：GAP-25/GL-11j 批 41 HashMap<i64,i64> 基础操作 4 O 级（6 形×4 O；`b14r1/`；miscompile 57/57；tests 1964；evidence 129/1968/6/1962/1964；报告 `docs/l9.5/b14-r1-hashmap-opt-levels-2026-12-28.md`；台账 `docs/l9.5/mainline-40-rounds-2026-12-28-b14.md`；commit 见 git log）；**锁 busy（task-170 verify 占锁）→ 全量门未跑；不称 clean**；CI 待回填；B13 40/40 自停（`5697b1ba`；clean 0/40）；B10 28/B11 6/B12 1 停；B9 clean 36/40 不变；IR-83 OPEN；GL-07 F1；GL-04a/GL-04c 未完成；Gate-L NOT_PASSED；1.0 未完成；D398 待用户；无付费。
 >
-# HANDOFF — 当前状态（2026-12-28 08:54；B14 启动，连续制）
+# HANDOFF — 当前状态（2026-12-28 12:04；B14 1/40 进行中，连续制）
 
 > **08:54 用户纠正：“我的意思是晚上别停。”** Lead 00:40 把夜间 goal 误标 complete → 00:40–08:54 空档约 8h14m（无新提交/B14）；**纠正：不再以一批 40 轮为停点；B14 已宣告（40轮）；B14 40/40 后自动接下一批/下一 Gate-L 块；Lead 连续 goal `goal-522f0f38…` active（max 100），不自行 complete；D398 仍待用户；无付费。** **但 08:55 45s 无 B14 R1：外部主线（唯一 core writer）未自动接；需用户发“重开40轮/继续”启动主线；Lead 不写 Man 代码/不启动第二 core writer。** Lead 已派 task-170（Ubuntu strict air-gap/Debian 资产）并行。
 
@@ -14,7 +14,7 @@
 - **CI**：**R1–R33 success**（R9 att2 success；att1 P-18 仅“偶发候选”、att1 保留，不写已确认 flaky）；**R34 `1ab156fb` `52133601110`、R36 `49d3c6a8` `52134385792` in_progress**；**R35 `62b64c5a` `52133979373` att1 Windows infra failure 保留**（choco QEMU 下载 404→QEMU not found；tests skipped；非代码回归；另 3 job success）；**Lead 决定：公开仓免费 rerun failed job 一次**；若仍 403 → 记 infra/ENV 保留，不改代码、不称 clean。
 - **B13 clean 0/40 保留**（全期锁 busy、全量门未逐轮跑；**终稿全量门 PASS 仅终稿门证据，不追溯 clean**）。**task-166 `770cf09d` 已验收（D410）**：`scripts\check.cmd` **GATE_EXIT=0 / 901s / QUALITY GATE PASSED**（跑点 `265f0e83` = 5697b1ba + docs/state；crates/tests diff 空）；contract-all 0 fail/1 warn `binary_stale`/5 info；contract-bi 0/0/2；manual-qemu 8/8；H1 fuzz 1/1；lock 已释放。R34/R36 att1 success；**R35 att1 infra failure 保留 + 免费 rerun att2 success**；R1–R36 产品轮 CI 全成功（R9/R35 用 att2）。
 - **task-172 `43b05c4b` 已验收（D418）**：D398 证据/选项独立复核；**建议 Option A 精确边界**（lanc 无 glibc；完整工具链≥2.38；Ubuntu/Fedora/Rocky10.3 支持带限定；Rocky9.9/RHEL9 整体不支持；旧 glibc LLVM 后置）；**D412 收紧**：完整工具链=LLVM/doctor/--check 通过、`--run` ENV；RHEL9 未单测；Rocky10 glibc≥2.39 未实测；**D398 仍待你四问**；GL-01/GL-10 未关。
-- **task-171 `94959683` 已验收（D417）**：GL-01 矩阵/README/18 同步 Rocky 10.3 当前 PASS（task-168）、Ubuntu/Fedora 通过、Rocky9.9 整体不通过；D398 仍待用户。**主线 11:56 仍无 B14 R1**；task-170 verify（QEMU 在跑）/task-172 independent 进行中。
+- **task-171 `94959683` 已验收（D417）**：GL-01 矩阵/README/18 同步 Rocky 10.3 当前 PASS（task-168）、Ubuntu/Fedora 通过、Rocky9.9 整体不通过；D398 仍待用户。**B14 已启动 1/40（`ac5ed915`；R1 GAP-25 批41 HashMap；miscompile 57/57；tests 1964；全量门因 task-170 占锁未跑；不称 clean）**；task-170 verify（QEMU 在跑）/task-172 independent 已验收（D418）。
 - **task-167 `65bce345` 已验收（D411）**：终稿门核实（GATE_EXIT=0/901s；crates/tests diff 空；SHA 8/8；CI R34/R36 att1 success、R35 att2 success/att1 infra 保留；**R1–R36 产品轮 32/32 success**；0 过度声明）；**B13 clean 0/40**；**task-169 `d50b702f` durable 夜间摘要**（`docs/l9.5/overnight-2026-12-28.md`）。
 - **task-165 `8c4633a6` 已验收（D408）**：终稿独立审计确认计数/84/84 独立复跑/0 过度声明/无新 FN·P0·IR；R34/R36 in_progress、R35 att1 infra 保留/att2 in_progress；B13 clean 0/40 保留。**O5 evidence 时点→task-151 `0d2a5420` 已验收**（commit→5697b1ba；totals 1967/6/1961/1963；records doc；CI 快照据 D408）。
 - 体量：本轮已裁 AGENTS≤14KB、HANDOFF≤8KB、manifest≤30KB；历史留 19/台账。
