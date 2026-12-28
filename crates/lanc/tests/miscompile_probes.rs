@@ -3283,3 +3283,43 @@ fn b14_r39_enum_match_opt_levels() {
     }
     println!("B14_BATCH52_ENUM_MATCH cases={} opt_levels=4", cases.len());
 }
+
+/// B15-R2（B15 第二轮；GAP-25/GL-11j 编译器正确性——错编译检测体系化（批 53；嵌套容器 4 O 级））：
+/// 9 形状×4 O 级、stderr 空（归档 b15r2；exit code=返回值低 8 位）：
+/// N2 Vec<Option<i64>> for+match→**7**；N3 Vec<Pt> for→**14**；N4 [Vec<i64>;2]→**5**；N5 Vec<(i64,i64)> for→**14**；
+/// N8 Vec<Option<Pt>>→**14**；N9 Option<Vec<i64>>→**5**；N11 Vec<Pt> vec_get 索引→**7**；N12 [Option<i64>;3] for→**7**；N13 Vec<Option<i64>> while+vec_get→**7**。
+/// 记录（不支持）：Vec<Vec<i64>> vec_get（owned 非 Copy）；for 遇 Vec<Vec<…>>；HashMap<i64,Vec<i64>>（第一刀仅 i64/i64）。
+/// 异常观察（未定性）：首次批跑 N2 -Os 一次返回 1（未捕获 stderr）；复跑 24× -Os + 8× 其他 + 2 轮全批均 7、stderr 空；不能定性 miscompile；不登记 FN；待观察。
+///
+/// 不写成已验证/通用安全；不新开 IR/P0 族；IR-83 保持 OPEN；B15 非 B13/B12/B11/B10/B9；不预判 v57。
+#[test]
+fn b15_r2_nested_container_opt_levels() {
+    let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../../docs/l9.5/p36-rust-diff-probes");
+    let cases: &[(&str, i32)] = &[
+        ("b15r2/N2_vec_option_for.man", 7),
+        ("b15r2/N3_vec_struct_for.man", 14),
+        ("b15r2/N4_array_of_vec.man", 5),
+        ("b15r2/N5_vec_tuple_for.man", 14),
+        ("b15r2/N8_vec_option_struct.man", 14),
+        ("b15r2/N9_option_vec.man", 5),
+        ("b15r2/N11_vec_struct_index.man", 7),
+        ("b15r2/N12_array_option_for.man", 7),
+        ("b15r2/N13_vec_option_while_idx.man", 7),
+    ];
+    for (rel, want) in cases {
+        let path = root.join(rel);
+        assert!(path.is_file(), "归档探针缺失：{}", path.display());
+        for opt in ["-O0", "-O2", "-O3", "-Os"] {
+            assert_eq!(
+                run_exit(&path, opt),
+                Some(*want),
+                "{rel} {opt}：嵌套容器运行值应恒为 {want}"
+            );
+        }
+    }
+    println!(
+        "B15_BATCH53_NESTED_CONTAINERS cases={} opt_levels=4",
+        cases.len()
+    );
+}

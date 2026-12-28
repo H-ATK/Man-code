@@ -1,0 +1,22 @@
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+struct Pt {
+    x: i64,
+    y: i64
+}
+fn main() i64 {
+    let mut v: Vec<Option<i64>> = vec_new()
+    vec_push(v, Option::Some(3i64))
+    vec_push(v, Option::None)
+    vec_push(v, Option::Some(4i64))
+    let mut s: i64 = 0i64
+    for o in v {
+        s = s + match o {
+            Option::Some(x) => x,
+            Option::None => 0i64,
+        }
+    }
+    return s
+}

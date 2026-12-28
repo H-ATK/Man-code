@@ -15,3 +15,14 @@
 - 门：`ai-write.lock` 1B/旧 mtime 但打不开（句柄被占）；无 cargo/lanc/qemu 进程 → 不回收；全量门未跑；**B15 不称 clean**（B14 终 clean 0/40）。
 - 状态：**B15 1/40**（D413 连续制）；B13 40/40 自停（clean 0/40）；B9 clean 36/40 不变；IR-83 OPEN；GL-04a/GL-04c 🟡；GL-07 F1；Gate-L NOT_PASSED；1.0 未完成；不发布/P0 不 waiver/L2；不预判 v57。
 - 下一步（B15-R2+）：回填 B14/B15 CI；**多核/QEMU 真竞争实测**（如可行）；**SL-2 一般 borrow**（P-384；待 Lead）；GL-11j 批 53+；锁窗口全量门；交 Lead/task-147 独立 verify；D398 等用户项。
+| B15-R2 | 2026-12-29 | **GAP-25/GL-11j 批 53：嵌套容器 4 O 级**：`b15-r2-nested-containers-opt-levels-2026-12-29.md`——新探针 `b15r2/`（9 `.man` + README）+ 新 `miscompile_probes::b15_r2_nested_container_opt_levels`：N2 `Vec<Option<i64>>` for+match→7；N3 `Vec<Pt>` for→14；N4 `[Vec<i64>;2]`→5；N5 `Vec<(i64,i64)>` for→14；N8 `Vec<Option<Pt>>`→14；N9 `Option<Vec<i64>>`→5；N11 `Vec<Pt>` vec_get→7；N12 `[Option<i64>;3]` for→7；N13 `Vec<Option<i64>>` while+vec_get→7（9 形×4 O 级、stderr 空）；不支持：`Vec<Vec<i64>>` vec_get / for 遇 `Vec<Vec<…>>` / `HashMap<i64,Vec<i64>>`；**异常观察（未定性）**：首跑 N2 -Os 一次返回 1（未捕获 stderr）；复跑 24×-Os+8×其他+2 轮全批均 7、stderr 空 → 不能定性 miscompile、不登记 FN、待观察；矩阵 JSON `summary.r124` + MD 批 53；**行数 129 不变**；`miscompile_probes` 68→**69/69**；tests 1992→**1993**；evidence OK（129/1997/6/1991/1993）；clippy 0；contract-bi PASS；本轮 `--only` 含全部 9 `.man`+README；**CI 新 success：R30 `7508f62e`、R32 `92b7e41c`**；R27/R29/R33–R36/R38–R39 in_progress；锁 busy 全量门未跑；B15 2/40 | miscompile_probes 69/69；clippy 0；tests 1993；evidence OK（129/1997/6/1991/1993）；borrow 179；矩阵 129 行不变；R-12 11/11 | **CI：R1–R4/R8/R9/R15–R26/R28/R30–R32 success；R10–R14 failure 保留；R27/R29/R33–R36/R38–R39 in_progress；R37/R40/B15-R1 skip**；全量门未跑（锁 busy） | `b15-r2-nested-containers-opt-levels-2026-12-29.md`；`b15r2/` |
+
+## B15-R2（2026-12-29，B15 第二轮；GAP-25/GL-11j 批 53：嵌套容器 4 O 级）
+- 报告 `b15-r2-nested-containers-opt-levels-2026-12-29.md`；探针 `b15r2/`（9 `.man` + README）；新 `miscompile_probes::b15_r2_nested_container_opt_levels`（9 形：7/14/5/14/14/5/7/7/7；4 O 级 stderr 空）。
+- 不支持：`Vec<Vec<i64>>` vec_get、for 遇 `Vec<Vec<…>>`、`HashMap<i64,Vec<i64>>`。
+- **异常观察（未定性）**：首跑 N2 -Os 一次返回 1（未捕获 stderr）；复跑 24×-Os+8×其他+2 轮全批均 7、stderr 空 → 不能定性 miscompile、不登记 FN、待观察。
+- 矩阵 JSON r124 + MD 批53；行数 129 不变；`miscompile_probes` 68→**69/69**；tests 1992→**1993**；evidence OK（129/1997/6/1991/1993）；clippy 0；contract-bi PASS（sha 58cd568f…）；borrow 179；R-12 11/11。
+- 本轮 `--only` 含全部 9 `.man`+README（git show --stat 核）。
+- CI：**新 success R30 `7508f62e`、R32 `92b7e41c`**；R1–R4/R8/R9/R15–R26/R28/R30–R32 success；R10–R14 failure 保留；R27/R29/R33–R36/R38–R39 in_progress；R37/R40/B15-R1 skip；门：锁 busy → 全量门未跑；不称 clean；B14 0/40、B15 0/2。
+- 状态：**B15 2/40**（D413 连续制）；B13 40/40 自停（clean 0/40）；B9 clean 36/40 不变；IR-83 OPEN；GL-04a/GL-04c 🟡；GL-07 F1；Gate-L NOT_PASSED；1.0 未完成；不发布/P0 不 waiver/L2；不预判 v57。
+- 下一步（B15-R3+）：回填 CI；多核/QEMU 真竞争实测；SL-2 一般 borrow（P-384；待 Lead）；GL-11j 批 54+；锁窗口全量门；交 Lead/task-147 独立 verify；D398 等用户项。

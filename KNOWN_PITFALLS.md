@@ -159,6 +159,18 @@
 - **回归**：`crates/lanc/tests/const_array_len.rs`（17 负例）、`crates/lanc/tests/const_len_expr.rs`（表达式正例 + 22 负例）、`l-types` 单测、`const_eval_ops.rs`/`const_eval_float_cast.rs`（共享语义）、`grammar_contract`（G-S-27..30）。
 - **证据**：`docs/l9.5/gl-11a-const-array-len-2026-12-19.md`、`docs/l9.5/gl-11a-const-len-expr-2026-12-19.md`、21 §253/§254。
 
+## P-408（B15-R2，GAP-25/GL-11j 批 53：嵌套容器 4 O 级；测试/探针轮；**含一次未定性 -Os 异常观察**；B15 2/40；未关闭 GL-04c）
+- **报告** `docs/l9.5/b15-r2-nested-containers-opt-levels-2026-12-29.md`；探针 `docs/l9.5/p36-rust-diff-probes/b15r2/`（9 `.man` + README）；新 `miscompile_probes::b15_r2_nested_container_opt_levels`。
+- **实测（9 形×4 O 级；stderr 空）**：N2 Vec<Option<i64>> for+match→7；N3 Vec<Pt> for→14；N4 [Vec<i64>;2]→5；N5 Vec<(i64,i64)> for→14；N8 Vec<Option<Pt>>→14；N9 Option<Vec<i64>>→5；N11 Vec<Pt> vec_get→7；N12 [Option<i64>;3] for→7；N13 Vec<Option<i64>> while+vec_get→7。
+- **不支持（记录）**：`Vec<Vec<i64>>` vec_get（owned 元素非 Copy → E-UNSUPPORTED）；for 遇 `Vec<Vec<…>>`（for-each 元素复制，非 Copy）；`HashMap<i64, Vec<i64>>`（HashMap 第一刀仅 i64/i64）。
+- **异常观察（未定性；不登记 FN）**：首次批跑 N2 `-Os` 一次返回 1（仅一次；未捕获 stderr）；复跑 24× `-Os` + 8× `-O0/-O2/-O3` + 2 轮全批均 7、stderr 空；**不能定性 miscompile**（疑 `--run` 临时构建/执行失败）；**不新开 IR/P0**；记录待观察（后续 probe 统一捕获 stderr；测试 `assert_eq!(run_exit, 7)` 会捕获复现）。
+- **矩阵**：JSON `summary.r124` + MD `批 53`；行数 129 不变；`miscompile_probes` 68→**69/69**；tests 1992→**1993**；evidence OK（129/1997/6/1991/1993）；clippy 0；contract-bi PASS（sha `58cd568f…` 未变）；borrow 179；R-12 11/11。
+- **CI**：**新 success R30 `7508f62e`、R32 `92b7e41c`**；R1–R4/R8/R9/R15–R26/R28/R30–R32 success；R10–R14 failure 保留（BI 漂移；修复前）；R27/R29/R33–R36/R38–R39 in_progress；R37/R40/B15-R1 skip。
+- **门**：锁 busy（句柄被占）→ 全量门未跑；不称 clean；B14 0/40、B15 0/2。
+- 状态：**B15 2/40**（D413 连续制）；B13 40/40 自停（`5697b1ba`；clean 0/40）；B10 28、B11 6、B12 1 停；B9 clean 36/40 不变；IR-83 OPEN；GL-04a/GL-04c 🟡；GL-07 F1；Gate-L NOT_PASSED；1.0 未完成；不发布/P0 不 waiver/L2；不预判 v57。
+- 下一步：回填 CI；多核/QEMU 真竞争实测；SL-2 一般 borrow（P-384；待 Lead）；GL-11j 批 54+；锁窗口全量门；交 Lead/task-147 独立 verify；D398 等用户项。
+- **位置/证据**：`crates/lanc/tests/miscompile_probes.rs`、`docs/l9.5/p36-rust-diff-probes/b15r2/`、`docs/l9.5/p36-rust-diff-matrix-2026-12-27.{json,md}`、`docs/l9.5/b15-r2-nested-containers-opt-levels-2026-12-29.md`、B15 台账 R2、P-408、21 §644。
+
 ## P-407（B15-R1，GL-04c M1 OC-5 探测：init panic → fail-stop / 挂起；探测证据非 cargo 测试；B15 1/40；未关闭 GL-04c）
 - **报告** `docs/l9.5/b15-r1-gl04c-m1-oc5-probe-2026-12-29.md`；探针 `docs/l9.5/gl-04c-m1-oc5-probe-2026-12-29/`（`P0_control.man`、`P1_init_divzero_panic.man`、README）；矩阵 v3 追加 B15-R1 更新节。
 - **实测**：`P0_control`（`init()->7`）→ `lanc -O0 --run` exit 0；`P1_init_divzero_panic`（`init` 内 `5u64 / 0u64` → panic；`#[panic_handler] fn on_panic() ! { loop { } }`）→ `call_once` 永不返回（Popen+poll 0.5s×12；>6s 判挂起 → kill 本进程；无孤儿 `lanc` 进程）。

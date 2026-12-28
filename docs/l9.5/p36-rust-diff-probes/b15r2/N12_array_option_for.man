@@ -1,0 +1,19 @@
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+struct Pt {
+    x: i64,
+    y: i64
+}
+fn main() i64 {
+    let a: [Option<i64>; 3] = [Option::Some(3i64), Option::None, Option::Some(4i64)]
+    let mut s: i64 = 0i64
+    for o in a {
+        s = s + match o {
+            Option::Some(x) => x,
+            Option::None => 0i64,
+        }
+    }
+    return s
+}
