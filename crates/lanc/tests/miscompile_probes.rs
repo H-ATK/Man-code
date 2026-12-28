@@ -3208,3 +3208,40 @@ fn b14_r36_impl_trait_opt_levels() {
     }
     println!("B14_BATCH50_IMPL_TRAIT cases={} opt_levels=4", cases.len());
 }
+
+/// B14-R38（B14 第三十八轮；GAP-25/GL-11j 编译器正确性——错编译检测体系化（批 51；整数宽度与符号语义 4 O 级））：
+/// 9 形状×4 O 级、stderr 空（归档 b14r38；exit code=返回值低 8 位）：
+/// W1 30000i32*20000i32→as i64/10000000→**60**；W2 -7i32/2=-3、-7%2=-1→q*10+r=-31→低 8 位 **225**；
+/// W3 4000000000u32/1000000=4000→(4000-3900)&0xFF→**100**；W4 300u32 as u8→**44**；W5 -100i32 as i8→+200→**100**；
+/// W6 123456789012u64/1000000000→**123**；W7 -1i32 as u32→>4000000000→**8**；W8 (-8i32)>>1=-4→+10→**6**；W9 9876543210i64%1000→**210**。
+/// 记录：`-9223372036854775808i64` 字面量 E-LIT-RANGE（i64::MIN 写不出；未改）；`wrapping_*` 未实现；溢出/除零 panic 路径未测。
+///
+/// 不写成已验证/通用安全；不新开 IR/P0 族；IR-83 保持 OPEN；B14 非 B13/B12/B11/B10/B9；不预判 v57。
+#[test]
+fn b14_r38_int_width_opt_levels() {
+    let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../../docs/l9.5/p36-rust-diff-probes");
+    let cases: &[(&str, i32)] = &[
+        ("b14r38/W1_i32_mul.man", 60),
+        ("b14r38/W2_i32_neg_div_mod.man", 225),
+        ("b14r38/W3_u32_div.man", 100),
+        ("b14r38/W4_u8_trunc.man", 44),
+        ("b14r38/W5_i8_cast.man", 100),
+        ("b14r38/W6_u64_div.man", 123),
+        ("b14r38/W7_u32_cast_neg.man", 8),
+        ("b14r38/W8_i32_sign_shift.man", 6),
+        ("b14r38/W9_i64_large_mod.man", 210),
+    ];
+    for (rel, want) in cases {
+        let path = root.join(rel);
+        assert!(path.is_file(), "归档探针缺失：{}", path.display());
+        for opt in ["-O0", "-O2", "-O3", "-Os"] {
+            assert_eq!(
+                run_exit(&path, opt),
+                Some(*want),
+                "{rel} {opt}：整数宽度/符号运行值应恒为 {want}"
+            );
+        }
+    }
+    println!("B14_BATCH51_INT_WIDTH cases={} opt_levels=4", cases.len());
+}
