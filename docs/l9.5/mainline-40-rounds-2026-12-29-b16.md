@@ -31,3 +31,4 @@
 - CI：未变（B15 28 轮 success；R27 att2、R34/R35、R37/R38、B16-R1–R2 in_progress）。
 - 状态：**B16 3/40**（D413 连续制）；B15 40/40 收口；B13 40/40 自停；IR-83 OPEN；GL-04c 未关闭；GL-07 F1；Gate-L NOT_PASSED；1.0 未完成；不发布/P0 不 waiver/L2；不预判 v57。
 - 下一步（B16-R4+）：回填 CI；锁窗口全量门；GL-11j 批 87+；SL-2（待 Lead）；§9-7 verify；23 章同步。
+- **CI 补记（R3 后）**：**B15-R34 `ec65837a` → success（B15 success 29 轮）**；in_progress B15-R27 att2、R35、R37/R38、B16-R1–R2；B16-R3 queued。
