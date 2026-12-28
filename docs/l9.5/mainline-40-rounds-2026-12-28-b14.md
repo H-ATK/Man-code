@@ -171,3 +171,14 @@
 - CI：B14-R1–R4/R8/R9 4/4 success；R10–R13 Windows step13 failure（BI 漂移；保留）；R14–R16 in_progress（R15 修复验证中）；R17 待回填；门：锁 busy → 全量门未跑；不称 clean。
 - 状态：**B14 17/40**（连续制 D413）；B13 40/40 自停（clean 0/40）；B9 clean 36/40 不变；IR-83 OPEN；GL-04a/GL-04c 🟡；GL-07 F1；Gate-L NOT_PASSED；1.0 未完成；不发布/P0 不 waiver/L2；不预判 v57。
 - 下一步（B14-R18+）：回填 R14–R17 CI；SL-3 效果禁令 + SL-6 重入；call_once/once_get；ISR/CS/#[no_alloc]；QEMU/4 O 探针；锁窗口全量门。
+| B14-R18 | 2026-12-29 | **task-147 GL-04c M1（test-only）：SL-2 边界探查——已知缺口**：`b14-r18-gl04c-m1-sl2-boundaries-2026-12-28.md`——**`let g = spin_lock(&l); let l2 = l` 当前 `--check` 通过（guard 存活期移动 lock 不被拒；SL-2 未强制）**；一般形态 `let r: &SpinLock = &l; let l2 = l` 及 String/Vec 同形也通过 → **v1 借用检查不拦「借用后移动整个本地」**（非 SpinLock 专属；交 Lead/task-147 决策）；允许形态已验证：经函数借用后 move（1+1=2）/move 后加锁（7）/同函数两次经函数获取（7+7=14，先 release）；新 `const_static::gl04c_m1_sl2_borrow_move_boundaries`（钉缺口：修复后应改 !ok）；无核心 src 改动；const_static **13 passed**（7 M1）；clippy 0；contract-bi PASS；tests 1976→**1977**；evidence OK（129/1981/6/1975/1977）；**未做：SL-2 强制、SL-3 效果禁令、SL-6 重入、call_once/once_get**；锁 busy 全量门未跑；不关闭 GL-04c；B14 18/40 | const_static 13 passed；clippy 0；contract-bi PASS；tests 1977；evidence OK（129/1981/6/1975/1977）；borrow 179；矩阵 129 不变；R-12 11/11 | **CI：R1–R4/R8/R9 4/4 success；R10–R13 Windows step13 failure（BI 漂移；保留）；R14–R17 in_progress/queued（R15 修复验证中）；R18 本轮 push 待回填**；全量门未跑（锁 busy） | `b14-r18-gl04c-m1-sl2-boundaries-2026-12-28.md` |
+
+## B14-R18（2026-12-29，B14 第十八轮；task-147 GL-04c M1：SL-2 边界探查；**test-only**）
+- 报告 `b14-r18-gl04c-m1-sl2-boundaries-2026-12-28.md`；新 `const_static::gl04c_m1_sl2_borrow_move_boundaries`。
+- **已知缺口（未修；如实）**：`let g = spin_lock(&l); let l2 = l;` 当前 `--check` 通过（guard 存活期移动 lock 不被拒 → **SL-2 未强制**）；一般形态 `let r: &SpinLock = &l; let l2 = l` 及 String/Vec 同形也通过 → **v1 借用检查不拦「借用后移动整个本地」**（非 SpinLock 专属；交 Lead/task-147 决策；本轮不改一般 borrow 规则）。
+- 允许且已验证：经函数借用后 move（2）/move 后加锁（7）/同函数两次经函数获取（14）。
+- 结果：const_static **13 passed**；clippy 0；contract-bi PASS；tests **1977**；evidence OK（129/1981/6/1975/1977）；borrow 179；矩阵 129 不变；R-12 11/11；无核心 src 改动。
+- **未做（M1 仍进行中；不关闭 GL-04c）**：SL-2 强制；SL-3 guard 内禁调用/分配/嵌套/CS；SL-6 重入；call_once/once_get；ISR/CS；blocking-effect；#[no_alloc]。
+- CI：B14-R1–R4/R8/R9 4/4 success；R10–R13 Windows step13 failure（BI 漂移；保留）；R14–R17 in_progress/queued（R15 修复验证中）；R18 待回填；门：锁 busy → 全量门未跑；不称 clean。
+- 状态：**B14 18/40**（连续制 D413）；B13 40/40 自停（clean 0/40）；B9 clean 36/40 不变；IR-83 OPEN；GL-04a/GL-04c 🟡；GL-07 F1；Gate-L NOT_PASSED；1.0 未完成；不发布/P0 不 waiver/L2；不预判 v57。
+- 下一步（B14-R19+）：确认 R14–R18 CI；SL-2 决策/尝试 或 SL-3 效果禁令 或 call_once/once_get；锁窗口全量门。

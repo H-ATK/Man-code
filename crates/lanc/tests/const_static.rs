@@ -755,3 +755,45 @@ fn main() i64 {
         "spin_lock(&h.lock) 读 payload 3 / pad 11 应 --run（exit 0，不 fault）：{stderr}"
     );
 }
+
+// ---------------------------------------------------------------- GL-04c M1（B14-R18；task-147）：SL-2 边界探查——guard 存活期移动 lock（已知缺口）；先释放再 move / 重复经函数获取（允）
+/// GL-04c M1（B14-R18；task-147；**test-only / SL-2 边界探查**）：
+/// **已知缺口（未修；如实记录）**：`let g = spin_lock(&l); let l2 = l;`（及 `let r: &SpinLock<u64> = &l; let l2 = l;`、String/Vec 同形）当前 `--check` 通过——**v1 借用检查不拦「借用后移动整个本地」**（`&l` 的借用不阻止 `l` 被 move；R11 的 `&*L`/`&l` 也同）。→ **SL-2「lock 在 guard 存活期间不可 move」当前未强制**；本测试钉住现状（修复后应改为拒）。已报 Lead/task-147；不在本轮改一般借用规则（影响面大）。
+/// **允许且已验证**：经函数借用后 move（`let r = hold(&l); let l2 = l; let r2 = hold(&l2)` → 2）；move 后加锁（7）；同函数两次经函数获取（先 drop 后 release）→ 14。
+/// 不关闭 GL-04c；不称安全；不新开 IR/P0；不预判 v57。
+#[test]
+fn gl04c_m1_sl2_borrow_move_boundaries() {
+    let hdr = "#[panic_handler]\nfn on_panic() ! {\n    loop { }\n}\nfn hold(l: &SpinLock<u64>) i64 {\n    let g = spin_lock(l)\n    let v: u64 = *g\n    return v as i64\n}\n";
+    // 允：经函数借用后 move；move 后加锁；同函数两次经函数获取
+    let ok_src = format!(
+        "{hdr}fn main() i64 {{\n    let l: SpinLock<u64> = spin_new(1u64)\n    let r: i64 = hold(&l)\n    let l2: SpinLock<u64> = l\n    let r2: i64 = hold(&l2)\n    let l3: SpinLock<u64> = spin_new(7u64)\n    let l4: SpinLock<u64> = l3\n    let r3: i64 = hold(&l4)\n    let l5: SpinLock<u64> = spin_new(7u64)\n    let r4: i64 = hold(&l5)\n    let r5: i64 = hold(&l5)\n    if r + r2 != 2i64 {{ return 90i64 }}\n    if r3 != 7i64 {{ return 91i64 }}\n    if r4 + r5 != 14i64 {{ return 92i64 }}\n    return 0i64\n}}\n"
+    );
+    let src = source("gl04c_m1_sl2_allowed.man", &ok_src);
+    let (ok, stderr) = compile(&["--run"], &src);
+    assert!(
+        ok,
+        "SL-2 允许形态（先释放再 move/两次经函数获取）应可 --run：{stderr}"
+    );
+
+    // 已知缺口（未修）：guard 存活期移动 lock 当前 --check 通过；修复后应改为 !ok（最小形态）
+    // 注：上面用了不存在的方法以防误当正例；改为最小缺口形态
+    let gap = source(
+        "gl04c_m1_sl2_known_gap_move_while_guard.man",
+        "#[panic_handler]\nfn on_panic() ! {\n    loop { }\n}\nfn main() i64 {\n    let l: SpinLock<u64> = spin_new(1u64)\n    let g = spin_lock(&l)\n    let l2: SpinLock<u64> = l\n    let v: u64 = *g\n    let _ = l2\n    return v as i64\n}\n",
+    );
+    let (ok, stderr) = compile(&["--check"], &gap);
+    assert!(
+        ok,
+        "已知缺口：guard 存活期移动 lock 当前应通过 --check（SL-2 未强制；修复后反过来断言 !ok）：{stderr}"
+    );
+    // 一般借用后移动整个本地（非 SpinLock 专属；String 同形）
+    let general = source(
+        "gl04c_m1_borrow_then_move_general.man",
+        "#[panic_handler]\nfn on_panic() ! {\n    loop { }\n}\nfn main() i64 {\n    let x: String = string_from(\"hi\")\n    let r: &String = &x\n    let y: String = x\n    return 0i64\n}\n",
+    );
+    let (ok, stderr) = compile(&["--check"], &general);
+    assert!(
+        ok,
+        "一般借用后移动整个本地当前也通过（v1 借用检查边界，非 SpinLock 专属）：{stderr}"
+    );
+}

@@ -159,6 +159,18 @@
 - **回归**：`crates/lanc/tests/const_array_len.rs`（17 负例）、`crates/lanc/tests/const_len_expr.rs`（表达式正例 + 22 负例）、`l-types` 单测、`const_eval_ops.rs`/`const_eval_float_cast.rs`（共享语义）、`grammar_contract`（G-S-27..30）。
 - **证据**：`docs/l9.5/gl-11a-const-array-len-2026-12-19.md`、`docs/l9.5/gl-11a-const-len-expr-2026-12-19.md`、21 §253/§254。
 
+## P-384（B14-R18，task-147 GL-04c M1：SL-2 边界探查；**test-only**；**已知缺口：guard 存活期移动 lock 不被拒**（一般「借用后移动整个本地」缺口；非 SpinLock 专属）；B14 18/40）
+- **报告** `docs/l9.5/b14-r18-gl04c-m1-sl2-boundaries-2026-12-28.md`；新 `const_static::gl04c_m1_sl2_borrow_move_boundaries`。
+- **⚠ 已知缺口（未修；如实；交 Lead/task-147 决策）**：`let l = spin_new(1u64); let g = spin_lock(&l); let l2 = l; *g` 当前 **`--check` 通过**（--run 得 1）——**guard 存活期移动 lock 不被拒 → SL-2「lock 在 guard 存活期间不可 move」当前未强制**。一般形态同：`let r: &SpinLock<u64> = &l; let l2 = l` ✓；**String/Vec 同形**（`let r: &String = &x; let y: String = x` ✓）→ **v1 借用检查不拦「借用后移动整个本地」**（与 KNOWN_PITFALLS 中「`&b.s` 借用期间移出 `b.s` 会报」不同——整本地 move 不被拦；**非 SpinLock 专属**）。本轮**不改一般 borrow 规则**（影响面大；须 Lead 决策专项）。
+- 测试以「已知缺口」钉住现状（`assert!(ok)` + 修复后应改 `!ok`）；另有一般 String 形态断言。
+- **允许且已验证**：经函数借用后 move（1+1=2）；move 后加锁（7）；同函数两次经函数获取（7+7=14，先 drop→release 不死锁）。
+- 结果：const_static **13 passed**；clippy 0；contract-bi PASS；tests **1977**；evidence OK（129/1981/6/1975/1977）；borrow 179；矩阵 129 不变；R-12 11/11；无核心 src 改动。
+- **未做（M1 仍进行中；不关闭 GL-04c）**：SL-2 强制；SL-3 guard 内禁调用/分配/嵌套/CS；SL-6 重入；call_once/once_get（OC-1..7）；ISR/CS；blocking-effect；#[no_alloc]；无 contention/多核/ARM。
+- CI：B14-R1–R4/R8/R9 4/4 success；R10–R13 Windows step13 failure（BI 漂移；保留）；R14–R17 in_progress/queued（R15 修复验证中）；R18 待回填；门：锁 busy → 全量门未跑；不称 clean。
+- 状态：**B14 18/40**（连续制 D413）；B13 40/40 自停（`5697b1ba`；clean 0/40）；B10 28、B11 6、B12 1 停；B9 clean 36/40 不变；IR-83 OPEN；GL-04a/GL-04c 🟡；GL-07 F1；Gate-L NOT_PASSED；1.0 未完成；不发布/P0 不 waiver/L2；不预判 v57。
+- 下一步：确认 R14–R18 CI；SL-2 决策/尝试 或 SL-3 效果禁令 或 call_once/once_get；锁窗口全量门。
+- **位置/证据**：`crates/lanc/tests/const_static.rs`、`docs/l9.5/b14-r18-gl04c-m1-sl2-boundaries-2026-12-28.md`、B14 台账 R18、P-384、21 §620。
+
 ## P-383（B14-R17，task-147 GL-04c M1 第五刀：聚合 static 可写 global（递归 interior-mut）；B14 17/40；未关闭 GL-04c）
 - **报告** `docs/l9.5/b14-r17-gl04c-m1-nested-static-2026-12-28.md`。
 - **改动**：`crates/l-codegen-llvm/src/emit.rs` 新 `type_has_interior_mut`（struct/tuple/array/enum/Box 递归含 SpinLock/Once）；global `kw` = `g.mutable || type_has_interior_mut(types, g.ty)`；修复 R14「含 SpinLock 字段的 static struct/数组仍发 constant（加锁会 fault）」限制。

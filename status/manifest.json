@@ -1,8 +1,8 @@
 {
   "stage": "**B13 40/40 完成/自停（2026-12-27；新批）**：R1–R36 产品/修复/测试（A65–A68 FIXED；C12 CLOSED；批 15–40；tests 1963；miscompile 56/56；矩阵 129 行）；R37–R39 收尾审计（docs-only）；**R40 终稿/自停（`b13-final-2026-12-27.md`）**；borrow 179；探针 b13r1–b13r31；**B9 40/40、clean 36/40（D355）**；B12 停 1/40、B11 停 6/40、B10 停 28/40 保留；**CI：29 轮 4/4（R1–R33；R9 att2=P-18）；R34/R36 in_progress；R35 att1 Windows infra failure（QEMU 未安装；tests skipped；rerun 403 待 Lead）**；**B13 0 clean（锁全期 busy；全量门未跑；不宣称 clean）**；IR-83 OPEN；GL-04a/GL-04c 🟡；GL-07 CLOSED（F1）；Gate-L NOT_PASSED；1.0 未完成；不发布/P0 不 waiver/L2；不预判 v57；**自停**；未完成/交接见终稿 §4/§6；⚠AGENTS 22,997B>14KB/HANDOFF 73KB>8KB 待 Lead。",
-  "updated_at": "2026-12-28T13:22:00+08:00",
-  "tests": 1976,
-  "commit": "B14-R17（task-147 M1 第五刀：聚合 static 可写 global；见 git log）",
+  "updated_at": "2026-12-28T13:24:28+08:00",
+  "tests": 1977,
+  "commit": "B14-R18（task-147 M1 test-only：SL-2 边界/已知缺口；见 git log）",
   "release_status": "NO_RELEASED_VERSION；Gate-L NOT_PASSED；1.0 未完成；发布仅用户决定",
   "release_policy": {
     "decision": "D121–D125",
@@ -40,7 +40,7 @@
     "status": "frozen"
   },
   "tasks": {
-    "mainline": "B14 R17/40（连续制 D413；B13 40/40 自停 clean 0/40）；R1–R4 批41–44（CI 4/4）；R5–R7 spikes；R8 批45（CI 4/4）；R9 M1（CI 4/4）；R10–R13；R14 spin_lock/SpinGuard 读+release；R15 CI 修复 BI 单源（R10–R13 failure 保留；本地四步 PASS）；R16 `*g = v` 写；**R17 M1 第五刀 聚合 static 可写 global（递归 interior-mut；@H = internal global；spin_lock(&h.lock) 读 3；const_static 12 passed；clippy 0；contract-bi PASS；tests 1976；evidence 129/1980/6/1974/1976）**；M1 进行中（未实现 SL-3 效果禁令/SL-6 重入/call_once/once_get；未关闭 GL-04c）；锁 busy → 全量门未跑；CI R10–R13 failure 保留、R14–R17 待回填；B12 1/B11 6/B10 28 停；B9 clean 36/40；D398 待用户",
+    "mainline": "B14 R18/40（连续制 D413；B13 40/40 自停 clean 0/40）；R1–R4 批41–44（CI 4/4）；R5–R7 spikes；R8 批45（CI 4/4）；R9 M1（CI 4/4）；R10–R13；R14 spin_lock/SpinGuard 读+release；R15 CI 修复 BI 单源；R16 `*g = v` 写；R17 聚合 static 可写 global；**R18 M1 test-only：SL-2 边界探查——已知缺口 guard 存活期移动 lock 不被拒（v1 不拦「借用后移动整个本地」；String/Vec 同形；交 Lead）；const_static 13 passed；clippy 0；contract-bi PASS；tests 1977；evidence 129/1981/6/1975/1977**；M1 进行中（未实现 SL-2 强制/SL-3 效果禁令/SL-6 重入/call_once/once_get；未关闭 GL-04c）；锁 busy → 全量门未跑；CI R10–R13 failure 保留、R14–R18 待回填；B12 1/B11 6/B10 28 停；B9 clean 36/40；D398 待用户",
     "gate_l": "task-114/115 已交；task-127/130 verify 待；task-133 A57 PASS；GL-07 CLOSED（F1 限定）；B10/B11 复核待",
     "docs": "task-113/116/117/126/128/135–139 已验收；B5 教程 v0.3.3；R-03 修待 verify",
     "done": "task-99/100/105–113/115–117/126/128/133/135–140 completed",
@@ -394,15 +394,15 @@
   "gl01_glibc": "D412: Rocky 10.3 current bundle clean VM strict air-gap 62/0/3 PASS (task-168 092760f3; full toolchain pass; doctor 0/0; LLVM found; tar/rpm/D180/rollback; --run ENV crt/gcc; deb untested). Ubuntu 24.04 pass, Fedora 43 pass, Rocky 10.3 pass; Rocky 9.9 overall fail 52/10/3 (glibc 2.34 lacks GLIBC_2.38; lanc/install/rpm/rollback run). lanc=musl static-pie no glibc; full toolchain min glibc >=2.38. Old F-04 33/0/1 kept; current Rocky10 evidence=task-168. D398 minimum-glibc boundary still pending user; not close GL-01/GL-10/Gate-L; no clean; no release",
   "goal": "goal-522f0f38-5b14-4af2-8b2f-887af6b36120 paused/disarmed rev2 (system refused model resume; create duplicate rejected); user may resume goal in UI if auto-continuation desired; Lead operating via user instruction/tasks",
   "b14": {
-    "state": "B14 17/40 ACTIVE（R17 task-147 GL-04c M1 第五刀：聚合 static 可写 global（递归 interior-mut）；const_static 12 passed；tests 1976；M1 进行中；CI R10–R13 failure 保留/R14–R17 待回填；锁 busy 全量门未跑；连续制 D413）",
-    "rounds_done": 17,
+    "state": "B14 18/40 ACTIVE（R18 task-147 GL-04c M1：SL-2 边界探查（test-only）；已知缺口 guard 存活期移动 lock 不被拒（一般 borrow 缺口；交 Lead）；const_static 13 passed；tests 1977；M1 进行中；CI R10–R13 failure 保留/R14–R18 待回填；锁 busy 全量门未跑；连续制 D413）",
+    "rounds_done": 18,
     "rounds_total": 40,
     "mainline_started": true,
-    "rounds_committed": 17,
-    "current_round": 17,
+    "rounds_committed": 18,
+    "current_round": 18,
     "ledger": "docs/l9.5/mainline-40-rounds-2026-12-28-b14.md",
-    "report": "docs/l9.5/b14-r17-gl04c-m1-nested-static-2026-12-28.md",
-    "ci_backfill": "B14-R1–R4/R8/R9 4/4 success；R10–R13 Windows step13 failure（BI 漂移；保留）；R14–R17 待回填；R5–R7 docs-only skip"
+    "report": "docs/l9.5/b14-r18-gl04c-m1-sl2-boundaries-2026-12-28.md",
+    "ci_backfill": "B14-R1–R4/R8/R9 4/4 success；R10–R13 Windows step13 failure（BI 漂移；保留）；R14–R18 待回填；R5–R7 docs-only skip"
   },
   "paused": false,
   "resumed": {
