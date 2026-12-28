@@ -1,0 +1,37 @@
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+fn main() i64 {
+    let mut q: [i64; 4] = [0i64, 0i64, 0i64, 0i64]
+    let mut head: i64 = 0i64
+    let mut tail: i64 = 0i64
+    let mut sum: i64 = 0i64
+    let mut outs: i64 = 0i64
+    q[tail as usize] = 10i64
+    tail = (tail + 1i64) % 4i64
+    q[tail as usize] = 20i64
+    tail = (tail + 1i64) % 4i64
+    q[tail as usize] = 30i64
+    tail = (tail + 1i64) % 4i64
+    sum = sum + q[head as usize]
+    head = (head + 1i64) % 4i64
+    outs = outs + 1i64
+    q[tail as usize] = 40i64
+    tail = (tail + 1i64) % 4i64
+    sum = sum + q[head as usize]
+    head = (head + 1i64) % 4i64
+    outs = outs + 1i64
+    q[tail as usize] = 50i64
+    tail = (tail + 1i64) % 4i64
+    sum = sum + q[head as usize]
+    head = (head + 1i64) % 4i64
+    outs = outs + 1i64
+    sum = sum + q[head as usize]
+    head = (head + 1i64) % 4i64
+    outs = outs + 1i64
+    sum = sum + q[head as usize]
+    head = (head + 1i64) % 4i64
+    outs = outs + 1i64
+    return sum + outs
+}

@@ -1,0 +1,52 @@
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+fn cycle_start(nxt: &[i64]) i64 {
+    let mut slow: i64 = 0i64
+    let mut fast: i64 = 0i64
+    let mut cyc: i64 = 0i64
+    let mut guard: i64 = 0i64
+    while guard < 20i64 && cyc == 0i64 {
+        let mut f: i64 = fast
+        let mut st: i64 = 0i64
+        while st < 2i64 && f >= 0i64 {
+            f = nxt[f as usize]
+            st = st + 1i64
+        }
+        if f < 0i64 {
+            break
+        }
+        fast = f
+        slow = nxt[slow as usize]
+        if slow == fast {
+            cyc = 1i64
+        }
+        guard = guard + 1i64
+    }
+    if cyc == 0i64 {
+        return 0i64 - 1i64
+    }
+    slow = 0i64
+    while slow != fast {
+        slow = nxt[slow as usize]
+        fast = nxt[fast as usize]
+    }
+    return slow
+}
+fn main() i64 {
+    let val: [i64; 5] = [10i64, 20i64, 30i64, 40i64, 50i64]
+    let n1: [i64; 5] = [1i64, 2i64, 3i64, 4i64, 2i64]
+    let n2: [i64; 5] = [1i64, 2i64, 3i64, 4i64, 0i64 - 1i64]
+    let s1: i64 = cycle_start(&n1)
+    let s2: i64 = cycle_start(&n2)
+    let mut a: i64 = 0i64
+    let mut b: i64 = 0i64
+    if s1 >= 0i64 {
+        a = val[s1 as usize]
+    }
+    if s2 >= 0i64 {
+        b = val[s2 as usize]
+    }
+    return (a * 10i64 + b) % 256i64
+}

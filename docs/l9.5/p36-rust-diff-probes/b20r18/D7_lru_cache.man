@@ -1,0 +1,45 @@
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+fn main() i64 {
+    let seq: [i64; 7] = [1i64, 2i64, 3i64, 1i64, 4i64, 2i64, 5i64]
+    let mut cache: [i64; 4] = [0i64, 0i64, 0i64, 0i64]
+    let mut cnt: i64 = 0i64
+    let mut hits: i64 = 0i64
+    let mut miss: i64 = 0i64
+    let mut s: usize = 0usize
+    while s < 7usize {
+        let x: i64 = seq[s]
+        let mut pos: i64 = 0i64 - 1i64
+        let mut j: i64 = 0i64
+        while j < cnt {
+            if cache[j as usize] == x {
+                pos = j
+            }
+            j = j + 1i64
+        }
+        if pos >= 0i64 {
+            hits = hits + 1i64
+            let mut k: i64 = pos
+            while k > 0i64 {
+                cache[k as usize] = cache[(k - 1i64) as usize]
+                k = k - 1i64
+            }
+            cache[0usize] = x
+        } else {
+            miss = miss + 1i64
+            if cnt < 3i64 {
+                cnt = cnt + 1i64
+            }
+            let mut k: i64 = cnt - 1i64
+            while k > 0i64 {
+                cache[k as usize] = cache[(k - 1i64) as usize]
+                k = k - 1i64
+            }
+            cache[0usize] = x
+        }
+        s = s + 1usize
+    }
+    return hits * 10i64 + miss
+}

@@ -9902,3 +9902,40 @@ fn b20_r17_finance_calculations_opt_levels() {
         cases.len()
     );
 }
+
+/// B20-R18（B20 第十八轮；GAP-25/GL-11j 错编译检测体系化（批 223；手写动态数组与链式结构（扩容/环形缓冲/双向链表/最小栈/环形队列/数组增删/LRU/合并有序链表/Floyd 判环） 4 O 级））：
+/// 9 形状×4 O 级。stderr 空（归档 b20r18；exit code=返回值低 8 位）：
+/// D1 `动态数组 cap 2→4→8 推 7 个（1..7）→ 容量 8、和 28 → 108`→**108**；D2 `环形缓冲 cap4 写 1..6 → 覆盖 2 次、读回 [3,4,5,6] 和 18 → 182`→**182**；D3 `双向链表：尾插 1,2,3；头插 0；删 2；尾插 9 → [0,1,3,9]，和 13、4 个 → 134`→**134**；D4 `最小栈：push 5,2,7 → min 2；pop → min 2；pop → min 5 → 225`→**225**；D5 `环形队列 cap4：入 10,20,30,40,50 → 出队 10,20,30,40,50；和 150、5 次 → 155`→**155**；D6 `动态数组：insert 99@2、remove@1、insert 7@0 → [7,1,99,3,4,5]，和 119 → 119`→**119**；D7 `LRU cap3 访问 [1,2,3,1,4,2,5] → 命中 1、未中 6 → 16`→**16**；D8 `合并两有序链表 [1,3,5]+[2,4,6] → [1..6] 和 21、6 个 → 216`→**216**；D9 `Floyd 判环：链尾→节点 3（值 30）环起点值 30；无环链 0 → 300%256=44`→**44**。
+///
+/// 不写成已验证/通用安全；不新开 IR/P0 族；IR-83 保持 OPEN；B20 非 B19/B18/B17/B16/B15/B13/B12/B11/B10/B9；不预判 v57。
+#[test]
+fn b20_r18_dynamic_arrays_linked_structures_opt_levels() {
+    let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../../docs/l9.5/p36-rust-diff-probes");
+    let cases: &[(&str, i32)] = &[
+        ("b20r18/D1_dynamic_array_grow.man", 108),
+        ("b20r18/D2_ring_buffer.man", 182),
+        ("b20r18/D3_doubly_linked.man", 134),
+        ("b20r18/D4_min_stack.man", 225),
+        ("b20r18/D5_circular_queue.man", 155),
+        ("b20r18/D6_array_insert_remove.man", 119),
+        ("b20r18/D7_lru_cache.man", 16),
+        ("b20r18/D8_merge_sorted_lists.man", 216),
+        ("b20r18/D9_floyd_cycle.man", 44),
+    ];
+    for (rel, want) in cases {
+        let path = root.join(rel);
+        assert!(path.is_file(), "归档探针缺失：{}", path.display());
+        for opt in ["-O0", "-O2", "-O3", "-Os"] {
+            assert_eq!(
+                run_exit(&path, opt),
+                Some(*want),
+                "{rel} {opt}：手写动态数组与链式结构运行值应恒为 {want}"
+            );
+        }
+    }
+    println!(
+        "B20_BATCH223_DYNAMIC_ARRAYS_LINKED_STRUCTURES cases={} opt_levels=4",
+        cases.len()
+    );
+}
