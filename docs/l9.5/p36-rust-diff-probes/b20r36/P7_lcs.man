@@ -1,0 +1,41 @@
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+fn lcs(a: &str, b: &str) i64 {
+    let mut sa: String = string_from(a)
+    let mut sb: String = string_from(b)
+    let mut ca: [i64; 12] = [0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64]
+    let mut cb: [i64; 12] = [0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64]
+    let mut na: usize = 0usize
+    while string_len(sa) > 0usize {
+        ca[na] = string_remove(sa, 0usize) as i64
+        na = na + 1usize
+    }
+    let mut nb: usize = 0usize
+    while string_len(sb) > 0usize {
+        cb[nb] = string_remove(sb, 0usize) as i64
+        nb = nb + 1usize
+    }
+    let mut dp: [i64; 169] = [0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64]
+    let mut i: usize = 1usize
+    while i <= na {
+        let mut j: usize = 1usize
+        while j <= nb {
+            let mut v: i64 = dp[(i - 1usize) * 13usize + j]
+            if dp[i * 13usize + j - 1usize] > v {
+                v = dp[i * 13usize + j - 1usize]
+            }
+            if ca[i - 1usize] == cb[j - 1usize] && dp[(i - 1usize) * 13usize + j - 1usize] + 1i64 > v {
+                v = dp[(i - 1usize) * 13usize + j - 1usize] + 1i64
+            }
+            dp[i * 13usize + j] = v
+            j = j + 1usize
+        }
+        i = i + 1usize
+    }
+    return dp[na * 13usize + nb]
+}
+fn main() i64 {
+    return lcs("abcde", "ace") * 10i64 + lcs("abc", "def")
+}

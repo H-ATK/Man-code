@@ -1,0 +1,25 @@
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+fn rob(a: &[i64], n: usize) i64 {
+    let mut p2: i64 = 0i64
+    let mut p1: i64 = 0i64
+    let mut i: usize = 0usize
+    while i < n {
+        let mut cur: i64 = p1
+        let take: i64 = p2 + a[i]
+        if take > cur {
+            cur = take
+        }
+        p2 = p1
+        p1 = cur
+        i = i + 1usize
+    }
+    return p1
+}
+fn main() i64 {
+    let a: [i64; 5] = [2i64, 7i64, 9i64, 3i64, 1i64]
+    let b: [i64; 4] = [2i64, 1i64, 1i64, 2i64]
+    return rob(&a, 5usize) * 10i64 + rob(&b, 4usize)
+}

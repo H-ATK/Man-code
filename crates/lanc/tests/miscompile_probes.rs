@@ -10568,3 +10568,40 @@ fn b20_r35_recursive_descent_calculator_opt_levels() {
         cases.len()
     );
 }
+
+/// B20-R36（B20 第三十六轮；GAP-25/GL-11j 错编译检测体系化（批 241；动态规划 III（打家劫舍/买卖股票一次/多次/LIS/零钱兑换/零钱组合数/LCS/01 背包/三角形最小路径和） 4 O 级））：
+/// 9 形状×4 O 级。stderr 空（归档 b20r36；exit code=返回值低 8 位）：
+/// P1 `打家劫舍：[2,7,9,3,1]→12、[2,1,1,2]→4 → 124`→**124**；P2 `买卖股票一次：[7,1,5,3,6,4]→5、[7,6,4,3,1]→0 → 50`→**50**；P3 `买卖股票多次：[7,1,5,3,6,4]→7、[1,2,3,4,5]→4 → 74`→**74**；P4 `最长递增子序列 [10,9,2,5,3,7,101,18] → 长 4、8 元素 → 48`→**48**；P5 `零钱兑换 coins[1,2,5] amount 11 → 3 枚、11 → 41`→**41**；P6 `零钱组合数 coins[1,2,5] amount 5 → 4 种、5 → 45`→**45**；P7 `LCS：abcde/ace→3、abc/def→0 → 30`→**30**；P8 `01 背包 weights[1,3,4,5] values[1,4,5,7] cap7 → 最优 9、cap 7 → 97`→**97**；P9 `三角形最小路径和 [[2],[3,4],[6,5,7],[4,1,8,3]] → 11、4 层 → 114`→**114**。
+///
+/// 不写成已验证/通用安全；不新开 IR/P0 族；IR-83 保持 OPEN；B20 非 B19/B18/B17/B16/B15/B13/B12/B11/B10/B9；不预判 v57。
+#[test]
+fn b20_r36_dynamic_programming_iii_opt_levels() {
+    let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../../docs/l9.5/p36-rust-diff-probes");
+    let cases: &[(&str, i32)] = &[
+        ("b20r36/P1_house_robber.man", 124),
+        ("b20r36/P2_stock_once.man", 50),
+        ("b20r36/P3_stock_multi.man", 74),
+        ("b20r36/P4_lis.man", 48),
+        ("b20r36/P5_coin_change_min.man", 41),
+        ("b20r36/P6_coin_combinations.man", 45),
+        ("b20r36/P7_lcs.man", 30),
+        ("b20r36/P8_knapsack01.man", 97),
+        ("b20r36/P9_triangle_min_path.man", 114),
+    ];
+    for (rel, want) in cases {
+        let path = root.join(rel);
+        assert!(path.is_file(), "归档探针缺失：{}", path.display());
+        for opt in ["-O0", "-O2", "-O3", "-Os"] {
+            assert_eq!(
+                run_exit(&path, opt),
+                Some(*want),
+                "{rel} {opt}：动态规划 III运行值应恒为 {want}"
+            );
+        }
+    }
+    println!(
+        "B20_BATCH241_DYNAMIC_PROGRAMMING_III cases={} opt_levels=4",
+        cases.len()
+    );
+}
