@@ -97,3 +97,12 @@
 - CI：R1–R4/R8/R9/R15–R26/R28/R30–R34/R35补/R36/R39 success；R10–R14/R35主 failure 保留；R27/R29/R38/B15-R2–R5/R7/R8 in_progress；R37/R40/B15-R1/R6 skip；门：锁 busy → 全量门未跑；不称 clean；B14 0/40、B15 0/9。
 - 状态：**B15 9/40**（D413 连续制）；B13 40/40 自停（clean 0/40）；B9 clean 36/40 不变；IR-83 OPEN；GL-04a/GL-04c 🟡；GL-07 F1；Gate-L NOT_PASSED；1.0 未完成；不发布/P0 不 waiver/L2；不预判 v57。
 - 下一步（B15-R10+）：回填 CI；锁窗口全量门；GL-11j 批 58+；SL-2 一般 borrow（待 Lead）；Lead/task-147 verify（§9-7）；23 章/文档同步。
+| B15-R10 | 2026-12-29 | **B15 中期盘点（R1–R10；docs-only）**：`b15-midpoint-2026-12-29.md`——10 轮一览（R1 OC-5；R2–R5 批 53–56；R6 M1 退出审计；R7 QEMU 单核 4 O；R8 asm 断言；R9 批 57；R10 盘点）；数值 B14 终→R10：tests 1992→**1999**（+7）；miscompile 68→**73/73**；const_static 23；矩阵 129；borrow 179；R-12 11/11；evidence 131/2003/6/1997/1999；BI sha 58cd568f…；**M1 §9：§9-2/§9-4 缺口已关闭（R7/R8）；仅剩 §9-7 verify+independent+全量门+CI 4/4（+§9-6 Lead 文档同步）；M1 未达退出标准；不关闭 GL-04c**；**CI 回填：R38 `9bd2a952` 新 success**；success：R1–R4/R8/R9/R15–R26/R28/R30–R34/R35补/R36/R38/R39；failure 保留 R10–R14/R35主；in_progress R27/R29/B15-R2–R5/R7–R9；锁 busy 全量门未跑；B14 clean 0/40、B15 0/10；不称 clean；B15 10/40 | docs-only；tests 1999；miscompile 73/73；矩阵 129 | **CI：R38 新 success；R15–R26/R28/R30–R34/R35补/R36/R38/R39 success；R10–R14/R35主 failure 保留；R27/R29/B15-R2–R5/R7–R9 in_progress**；全量门未跑（锁 busy） | `b15-midpoint-2026-12-29.md` |
+
+## B15-R10（2026-12-29，B15 第十轮；B15 中期盘点（R1–R10；docs-only））
+- 盘点 `b15-midpoint-2026-12-29.md`（10 轮一览、数值、M1 §9 状态、CI/门/锁、继续项）。
+- 数值：tests 1992→**1999**（+7：miscompile 5 + qemu 1 + asm 1）；miscompile **73/73**；const_static 23；矩阵 129；borrow 179；R-12 11/11；evidence 131/2003/6/1997/1999；BI 58cd568f…。
+- M1 §9：§9-2 QEMU 单核 4 O ✅（R7）；§9-4 asm ✅（R8）；**仅剩 §9-7 verify+independent+全量门+CI 4/4**（+§9-6 Lead 文档同步）；M1 未达退出标准；不关闭 GL-04c。
+- CI：**R38 新 success**；success R1–R4/R8/R9/R15–R26/R28/R30–R34/R35补/R36/R38/R39；failure 保留 R10–R14/R35主；in_progress R27/R29/B15-R2–R5/R7–R9；锁 busy → 全量门未跑；B14 0/40、B15 0/10。
+- 状态：**B15 10/40**（D413 连续制）；B13 40/40 自停（clean 0/40）；B9 clean 36/40 不变；IR-83 OPEN；GL-04a/GL-04c 🟡；GL-07 F1；Gate-L NOT_PASSED；1.0 未完成；不发布/P0 不 waiver/L2；不预判 v57。
+- 下一步（B15-R11+）：回填 CI；锁窗口全量门；GL-11j 批 58+；SL-2 一般 borrow（待 Lead）；Lead/task-147 verify（§9-7）；23 章/文档同步。
