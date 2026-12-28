@@ -3439,3 +3439,42 @@ fn b15_r5_trait_objects_opt_levels() {
         cases.len()
     );
 }
+
+/// B15-R9（B15 第九轮；GAP-25/GL-11j 编译器正确性——错编译检测体系化（批 57；trait 进阶 4 O 级））：
+/// 9 形状×4 O 级、stderr 空（归档 b15r9；exit code=返回值低 8 位）：
+/// D5 两 trait static→**30**；D6 两 trait dyn→**30**；D7 pair 多参数元组→**23**；D8 B/A dbl→**123**；D9 &dyn Pair→**23**；
+/// D10 &mut self bump→**15**；D12 Holder(&dyn Base)→**6**；D13 Pair for B→**10**；D14 trait 返回 struct→**32**。
+/// 记录（不支持）：trait 默认方法（E-PARSE-ITEM）；trait 关联函数（E-METHOD-NOT-FOUND）。
+///
+/// 不写成已验证/通用安全；不新开 IR/P0 族；IR-83 保持 OPEN；B15 非 B13/B12/B11/B10/B9；不预判 v57。
+#[test]
+fn b15_r9_trait_advanced_opt_levels() {
+    let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../../docs/l9.5/p36-rust-diff-probes");
+    let cases: &[(&str, i32)] = &[
+        ("b15r9/D5_two_traits.man", 30),
+        ("b15r9/D6_two_traits_dyn.man", 30),
+        ("b15r9/D7_pair_multiarg.man", 23),
+        ("b15r9/D8_b_double.man", 123),
+        ("b15r9/D9_dyn_pair.man", 23),
+        ("b15r9/D10_mut_self.man", 15),
+        ("b15r9/D12_holder.man", 6),
+        ("b15r9/D13_pair_b.man", 10),
+        ("b15r9/D14_trait_returns_struct.man", 32),
+    ];
+    for (rel, want) in cases {
+        let path = root.join(rel);
+        assert!(path.is_file(), "归档探针缺失：{}", path.display());
+        for opt in ["-O0", "-O2", "-O3", "-Os"] {
+            assert_eq!(
+                run_exit(&path, opt),
+                Some(*want),
+                "{rel} {opt}：trait 进阶运行值应恒为 {want}"
+            );
+        }
+    }
+    println!(
+        "B15_BATCH58_TRAIT_ADVANCED cases={} opt_levels=4",
+        cases.len()
+    );
+}

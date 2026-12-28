@@ -159,6 +159,17 @@
 - **回归**：`crates/lanc/tests/const_array_len.rs`（17 负例）、`crates/lanc/tests/const_len_expr.rs`（表达式正例 + 22 负例）、`l-types` 单测、`const_eval_ops.rs`/`const_eval_float_cast.rs`（共享语义）、`grammar_contract`（G-S-27..30）。
 - **证据**：`docs/l9.5/gl-11a-const-array-len-2026-12-19.md`、`docs/l9.5/gl-11a-const-len-expr-2026-12-19.md`、21 §253/§254。
 
+## P-415（B15-R9，GAP-25/GL-11j 批 57：trait 进阶 4 O 级；测试/探针轮；B15 9/40；未关闭 GL-04c）
+- **报告** `docs/l9.5/b15-r9-trait-advanced-opt-levels-2026-12-29.md`；探针 `docs/l9.5/p36-rust-diff-probes/b15r9/`（9 `.man` + README）；新 `miscompile_probes::b15_r9_trait_advanced_opt_levels`。
+- **实测（9 形×4 O 级；stderr 空）**：D5 两 trait static→30；D6 两 trait dyn→30；D7 pair 多参数元组→23；D8 B/A dbl→123；D9 &dyn Pair→23；D10 &mut self bump→15；D12 Holder(&dyn Base)→6；D13 Pair for B→10；D14 trait 返回 struct→32。
+- **记录（不支持）**：trait 默认方法（E-PARSE-ITEM「trait 里目前只支持 fn 方法签名」）；trait 关联函数（`A::make()` → E-METHOD-NOT-FOUND）；`impl` 固有方法见 B14-R36。
+- **矩阵**：JSON `summary.r128` + MD `批 57`；行数 129 不变；`miscompile_probes` 72→**73/73**；tests 1998→**1999**；evidence OK（131/2003/6/1997/1999）；clippy 0；contract-bi PASS（sha `58cd568f…` 未变）；borrow 179；R-12 11/11。
+- **CI**：success R1–R4/R8/R9/R15–R26/R28/R30–R34/R35补/R36/R39；failure 保留 R10–R14（BI 漂移）、R35 主 1336f02f（探针缺失）；in_progress R27/R29/R38/B15-R2–R5/R7/R8；R37/R40/B15-R1/R6 skip。
+- **门**：锁 busy（句柄被占）→ 全量门未跑；不称 clean；B14 0/40、B15 0/9。
+- 状态：**B15 9/40**（D413 连续制）；B13 40/40 自停（`5697b1ba`；clean 0/40）；B10 28、B11 6、B12 1 停；B9 clean 36/40 不变；IR-83 OPEN；GL-04a/GL-04c 🟡；GL-07 F1；Gate-L NOT_PASSED；1.0 未完成；不发布/P0 不 waiver/L2；不预判 v57。
+- 下一步：回填 CI；锁窗口全量门；GL-11j 批 58+；SL-2 一般 borrow（待 Lead）；Lead/task-147 verify（§9-7）；23 章/文档同步。
+- **位置/证据**：`crates/lanc/tests/miscompile_probes.rs`、`docs/l9.5/p36-rust-diff-probes/b15r9/`、`docs/l9.5/p36-rust-diff-matrix-2026-12-27.{json,md}`、`docs/l9.5/b15-r9-trait-advanced-opt-levels-2026-12-29.md`、B15 台账 R9、P-415、21 §651。
+
 ## P-414（B15-R8，GL-04c M1 §9-4：x86_64 asm 断言；新测试 gl04c_m1_asm；**§9-4 缺口关闭**；B15 8/40；未关闭 GL-04c）
 - **报告** `docs/l9.5/b15-r8-gl04c-m1-asm-evidence-2026-12-29.md`；新测试 `crates/lanc/tests/gl04c_m1_asm.rs::gl04c_m1_asm_x86_64_atomic_evidence`；audit/matrix v3 追加 R8 更新。
 - **实测**：`lanc --target x86_64-unknown-none --emit-asm`（4 O；与宿主架构无关）——断言：`lock cmpxchgl`（L/O/T 三处 CAS）四档皆有；聚合 `#MEMBARRIER` ≥2；无 `lfence`/`sfence`；无 `malloc`/`calloc`/`pthread`；`l.init`；`-O2/-O3/-Os`：`movl $0, L(%rip)`（guard drop release）、`movl $2, O(%rip)`/`T(%rip)`（Done）、`L+8(%rip)`（payload）；`-O0` 走 GOT 仅通用断言。实跑 `GL04C_M1_ASM_X86_64`（1 passed；1.43s）。
