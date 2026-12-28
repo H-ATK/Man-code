@@ -4139,3 +4139,39 @@ fn b15_r28_string_ownership_opt_levels() {
         cases.len()
     );
 }
+
+/// B15-R29（B15 第二十九轮；GAP-25/GL-11j 编译器正确性——错编译检测体系化（批 75；普通函数递归 4 O 级））：
+/// 9 形状×4 O 级、stderr 空（归档 b15r29；exit code=返回值低 8 位）：
+/// R1 fact→**120**；R2 fib→**55**；R3 gcd→**6**；R4 sum_to→**55**；R5 pow→**243**；R6 ack→**9**；
+/// R7 hanoi→**15**；R8 互递归→**10**；R9 递归数组求和→**10**。
+/// 对照 R12：递归 Box<List>/Box<Tree> 枚举不支持；普通函数递归可用。
+///
+/// 不写成已验证/通用安全；不新开 IR/P0 族；IR-83 保持 OPEN；B15 非 B13/B12/B11/B10/B9；不预判 v57。
+#[test]
+fn b15_r29_recursion_opt_levels() {
+    let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../../docs/l9.5/p36-rust-diff-probes");
+    let cases: &[(&str, i32)] = &[
+        ("b15r29/R1_fact.man", 120),
+        ("b15r29/R2_fib.man", 55),
+        ("b15r29/R3_gcd.man", 6),
+        ("b15r29/R4_sum_to.man", 55),
+        ("b15r29/R5_pow.man", 243),
+        ("b15r29/R6_ack.man", 9),
+        ("b15r29/R7_hanoi.man", 15),
+        ("b15r29/R8_mutual.man", 10),
+        ("b15r29/R9_rec_array_sum.man", 10),
+    ];
+    for (rel, want) in cases {
+        let path = root.join(rel);
+        assert!(path.is_file(), "归档探针缺失：{}", path.display());
+        for opt in ["-O0", "-O2", "-O3", "-Os"] {
+            assert_eq!(
+                run_exit(&path, opt),
+                Some(*want),
+                "{rel} {opt}：递归运行值应恒为 {want}"
+            );
+        }
+    }
+    println!("B15_BATCH75_RECURSION cases={} opt_levels=4", cases.len());
+}

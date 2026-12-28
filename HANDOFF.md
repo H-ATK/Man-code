@@ -1,5 +1,5 @@
 > **▶ 已恢复（2026-12-28 11:54 用户：“主线ai去跑主线了。能并行的直接开。”；D416）**：暂停解除；主线外部已去跑（11:54 HEAD 15324e4e；B14 R1 未落）；Lead 并行 task-170/171/172；**goal 仍 paused（需用户恢复）**；不代写 core；无付费。
-> **▶ B15 进行中（2026-12-29；mainline；D413 连续制；B14 40/40 已收口 → B15 R1 起；不自行 complete goal）：** B15 28/40（B14 终稿）。R1 OC-5；R2–R5 批 53–56；R6 审计；**R7 QEMU 4 O（§9-2）；R8 asm（§9-4）；R9–R12 批 57–59/盘点；R13–R16 批 60–63；R17 批 64 enum；R18 批 65 嵌套元组；R19–R22 批 66–68/盘点；R23–R28 批 69–74（b15r23–r28/；90/90）；tests 2016；仅剩 verify+gate+CI → M1 未达退出标准；不关闭 GL-04c**；B14 终值：tests 1992；miscompile 68/68；矩阵 129；BI sha `58cd568f…`；**未落：SL-2 一般 borrow、性能数字**；**锁 busy（句柄被占）→ 全量门未跑；不称 clean；B14 0/40、B15 0/28**；**CI：R15–R34/R35补/R36/R38/R39/B15-R2–R5/R7–R9 success；R10–R14/R35主 failure 保留；余 in_progress**；B13 40/40 自停（clean 0/40）；B9 clean 36/40；IR-83 OPEN；GL-07 F1；GL-04a/GL-04c 未完成；Gate-L NOT_PASSED；1.0 未完成；D398 待用户；无付费。
+> **▶ B15 进行中（2026-12-29；mainline；D413 连续制；B14 40/40 已收口 → B15 R1 起；不自行 complete goal）：** B15 29/40（B14 终稿）。R1 OC-5；R2–R5 批 53–56；R6 审计；**R7 QEMU 4 O（§9-2）；R8 asm（§9-4）；R9–R28 批 57–74+盘点（b15r9–r28/）；R29 批 75 递归 4 O（b15r29/；91/91；tests 2017）；仅剩 verify+gate+CI → M1 未达退出标准；不关闭 GL-04c**；B14 终值：tests 1992；miscompile 68/68；矩阵 129；BI `58cd568f…`；**未落：SL-2 borrow、性能**；**锁 busy → 全量门未跑；不称 clean；B14 0/40、B15 0/29**；**CI：R15–R26/R28/R30–R34/R35补/R36/R38/R39/B15-R2–R5/R7–R9/R11–R20 success；R10–R14/R35主/B15-R25 att1（Windows QEMU choco；non-code；保留）→ rerun att2 in_progress；B15-R21/R23/R24/R26/R27/R28 in_progress**；B13 40/40 自停（clean 0/40）；B9 clean 36/40；IR-83 OPEN；GL-07 F1；GL-04a/GL-04c 未完成；Gate-L NOT_PASSED；1.0 未完成；D398 待用户；无付费。
 >
 # HANDOFF — 当前状态（2026-12-28 12:04；B14 1/40 进行中，连续制）
 
@@ -26,17 +26,17 @@
 - **Gate-L NOT_PASSED**；Gate-E BLOCKED_BY_GATE_L；Gate-S BLOCKED_BY_GATE_E；**1.0 未完成**；无 Release/tag。
 - **GL-05/06/07=1/3（仅 GL-07 CLOSED，F1 限定，D385/D386）**；**GL-05/06 0/2 未关**；GL-04a、GL-04c 未完成。
 - **GAP-03 2 / GAP-07 / GAP-25 / FP 2 / FP-STRUCT 1 / FN-DIFF 3 仍开**；**IR-83 [P0] OPEN**；P0 不 waiver；L2；不宣称安全。
-- **GL-04c M1**：设计 v2 `eefb0cbb` 已批准；**task-147 未开始**（3 spikes S1–S3 前置；M1 仅非拷贝/非竞争验收；不自动关闭 GL-04c；不新开 IR/P0）。
+- **GL-04c M1**：设计 v2 `eefb0cbb` 已批准；**进行中（§9-2 QEMU 单核 4 O ✅ R7、§9-4 asm ✅ R8；仅剩 §9-7 verify+independent+全量门+CI 4/4）**；不自动关闭 GL-04c；不新开 IR/P0。
 - **GL-01 glibc 边界（D398/D402/D403，待用户确认）**：**lanc 本体=musl static-pie，无 glibc 动态依赖**；**完整工具链最低 glibc ≥2.38**（libstdc++.so.6 2.38/2.36、libgcc_s 2.35）；**Rocky 9.9：lanc/安装/rpm/回滚可运行；完整工具链（doctor/--run）不支持；整体不通过**；Ubuntu 24.04（deb 32/0/2）、Fedora 43（strict air-gap 62/0/3）通过；Rocky 10 当前 bundle 未复测（旧 F-04 33/0/1 旧证据保留不当当前已验）；Debian 12 镜像占位；旧 lanc≥2.39 历史化。**GL-01 未关；GL-10 未过**。
 - **EFI/UEFI**：仅可行性（app-level OVMF 已有；kernel loader stub 未实现；task-122 未做；物理 UEFI ENV/用户）。**Windows clean VM/UAC、真机、外部审计、发布、Gitee 付费=用户项**。
 - **DAP**：task-148 历史 flaky 候选（att1 fail→免费 att2 success；根因未证；att1 保留；task-153 加固已完成 R10；不称 clean）。
 
 ## 下一步 / 待用户
-1. **先收 task-165/166**：终稿独立审计 + R35 rerun/CI 回填/终稿门（只作终稿证据；不追溯 clean）。
+1. **B15 继续（R30+）**：回填 CI（B15-R25 att2/R28/R27…）；锁窗口全量门；GL-11j 批 76+；Lead verify（§9-7）。
 2. **D398 待用户确认**：接受“完整工具链 glibc≥2.38 / Rocky9 整体不通过”边界，还是另做旧 glibc LLVM 工具链（后续可选；不现在做）。
-3. **B14 是否/何时开**：B13 已 40/40 自停，**需用户明确指令**；不自动开新批。
+3. **D398 待用户**；B15 不自行停。
 4. 后续 Gate-L core 队列（不自动启动）：**GL-11j 批（GAP-25 余项）→ GAP-07/GL-04d → GL-04c M1（task-147，先 3 spikes）→ GL-11j**；GAP-03 余项、GL-04a/GL-04c 收尾；GL-05/06 0/2；GL-01/GL-10 缺口；COMMON-01 外部用户。
-5. **wake-up 摘要**：B13 40/40 自停、0 clean、84/84 探针、CI 状态、R35 infra、D398 待定、B14 待指令；无付费；未发布。
+5. **wake-up**：B15 29/40（91/91；tests 2017）；B13 自停/clean 0/40；D398 待定；无付费；未发布。
 
 ## 成本
 - **无付费**；公开仓/本地/$0；无支付方式、$0 预算、无欠款（D367）；docs/state `[skip ci]`；code/fix 不 skip；无 Release/tag；Gitee 无付费操作。
