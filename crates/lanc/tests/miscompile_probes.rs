@@ -2842,3 +2842,38 @@ fn b13_r32_integrated_programs_opt_levels() {
         cases.len()
     );
 }
+
+// ---------------------------------------------------------------- B14-R1（GAP-25/GL-11j 批 41）：HashMap<i64,i64> 基础操作 4 O 级——insert/get/覆盖、contains/len、remove、get_or_insert、entries for 解构、clear+复插
+/// B14-R1（B14 首轮；**GAP-25/GL-11j 编译器正确性——错编译检测体系化（批 41；HashMap<i64,i64> 4 O 级）**）：
+/// 6 形状×4 O 级、stderr 空（归档 b14r1；exit code=返回值低 8 位）：M1 insert(1,10),(2,20),insert(1,11)；get(1)*10+get(2)→**130**；
+/// M2 3 键；len=3；contains(2) 真；contains(9) 假→**31**；M3 remove(1) 真、remove(9) 假；len*10+get(2)→**30**；
+/// M4 get_or_insert(5,50)=50；get_or_insert(5,999)=50（不覆盖）；len=1；a+b+len*100→**200**；
+/// M5 `for (k,v) in hashmap_entries(m)`；acc+=k*10+v（(1,10),(2,20)）→**60**；M6 insert(3,30)；clear；len=0；insert(7,70)；len*100+get(7)→**170**。
+/// 记录：HashMap 仅 i64 键/值（非 i64 E-UNSUPPORTED；B18/B19 值聚合 N/A）；`hashmap_get` 缺键=有定义失败/panic（本批不取缺键）。
+///
+/// 不写成已验证/通用安全；不新开 IR/P0 族；IR-83 保持 OPEN；B14 非 B12/B11/B10/B9；不预判 v57。
+#[test]
+fn b14_r1_hashmap_ops_opt_levels() {
+    let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../../docs/l9.5/p36-rust-diff-probes");
+    let cases: &[(&str, i32)] = &[
+        ("b14r1/M1_insert_get_overwrite.man", 130),
+        ("b14r1/M2_contains_len.man", 31),
+        ("b14r1/M3_remove_len_get.man", 30),
+        ("b14r1/M4_get_or_insert.man", 200),
+        ("b14r1/M5_entries_for.man", 60),
+        ("b14r1/M6_clear_reinsert.man", 170),
+    ];
+    for (rel, want) in cases {
+        let path = root.join(rel);
+        assert!(path.is_file(), "归档探针缺失：{}", path.display());
+        for opt in ["-O0", "-O2", "-O3", "-Os"] {
+            assert_eq!(
+                run_exit(&path, opt),
+                Some(*want),
+                "{rel} {opt}：HashMap 运行值应恒为 {want}"
+            );
+        }
+    }
+    println!("B14_BATCH41_HASHMAP_OPS cases={} opt_levels=4", cases.len());
+}

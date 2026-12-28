@@ -1,8 +1,8 @@
 {
   "stage": "**B13 40/40 完成/自停（2026-12-27；新批）**：R1–R36 产品/修复/测试（A65–A68 FIXED；C12 CLOSED；批 15–40；tests 1963；miscompile 56/56；矩阵 129 行）；R37–R39 收尾审计（docs-only）；**R40 终稿/自停（`b13-final-2026-12-27.md`）**；borrow 179；探针 b13r1–b13r31；**B9 40/40、clean 36/40（D355）**；B12 停 1/40、B11 停 6/40、B10 停 28/40 保留；**CI：29 轮 4/4（R1–R33；R9 att2=P-18）；R34/R36 in_progress；R35 att1 Windows infra failure（QEMU 未安装；tests skipped；rerun 403 待 Lead）**；**B13 0 clean（锁全期 busy；全量门未跑；不宣称 clean）**；IR-83 OPEN；GL-04a/GL-04c 🟡；GL-07 CLOSED（F1）；Gate-L NOT_PASSED；1.0 未完成；不发布/P0 不 waiver/L2；不预判 v57；**自停**；未完成/交接见终稿 §4/§6；⚠AGENTS 22,997B>14KB/HANDOFF 73KB>8KB 待 Lead。",
-  "updated_at": "2026-12-28T12:00:00+08:00",
-  "tests": 1963,
-  "commit": "B13-R40（终稿/自停 docs-only [skip ci]；见 git log）",
+  "updated_at": "2026-12-28T12:01:13+08:00",
+  "tests": 1964,
+  "commit": "B14-R1（本轮单 commit；见 git log）",
   "release_status": "NO_RELEASED_VERSION；Gate-L NOT_PASSED；1.0 未完成；发布仅用户决定",
   "release_policy": {
     "decision": "D121–D125",
@@ -40,7 +40,7 @@
     "status": "frozen"
   },
   "tasks": {
-    "mainline": "B13 R1–R40 完成/自停（40/40；R40 终稿 `docs/l9.5/b13-final-2026-12-27.md`）；A65–A68 FIXED；C12 CLOSED；tests 1932→1963；miscompile 25→56；探针 31；矩阵 129；CI 29 轮 4/4；R34/R36 in_progress；R35 att1 Windows infra failure（QEMU 未安装；tests skipped；rerun 403 待 Lead）；B13 0 clean（锁 busy；全量门未跑）；Lead verify task-159 R9–R20（28/28）、task-163 阶段1 验收；task-164 4/4；**待办交接**：全量门/clean 锁窗口；CI R34–R36 回填；R35 rerun（Lead）；R28–R40 final verify batch；AGENTS/HANDOFF 裁剪（Lead）；GAP-03 E5/E6 → GAP-07/GL-04d → GL-04c M1（task-147）→ GL-11j；不发布/P0 不 waiver/L2",
+    "mainline": "B14 R1/40（连续制 D413；B13 40/40 自停 clean 0/40）；B14-R1 GAP-25 批 41 HashMap 4 O（b14r1；miscompile 57/57；tests 1964；evidence 129/1968/6/1962/1964）；锁 busy（task-170）→ 全量门未跑；CI 待回填；B12 1/B11 6/B10 28 停；B9 clean 36/40；Lead 并行 task-170/171/172；D398 待用户",
     "gate_l": "task-114/115 已交；task-127/130 verify 待；task-133 A57 PASS；GL-07 CLOSED（F1 限定）；B10/B11 复核待",
     "docs": "task-113/116/117/126/128/135–139 已验收；B5 教程 v0.3.3；R-03 修待 verify",
     "done": "task-99/100/105–113/115–117/126/128/133/135–140 completed",
@@ -62,15 +62,15 @@
     "b13_batch_verify_2": "COMPLETED/accepted（详见 B13 台账/19）",
     "b13_independent_audit_2": "COMPLETED/accepted（详见 B13 台账/19）",
     "glibc_boundary_docs": "COMPLETED/accepted（详见 B13 台账/19）",
-    "b13_ci_followup": "task-161 COMPLETED/accepted: 2c10270f (R18/R19/R21/R22 CI att1 success; R23-R26 in_progress; R21 6/6 and R22 6/6 probes = 12/12; R9 att1 P-18 candidate retained; no full gate/no clean; non-B9)",
-    "glibc_docs_correction": "task-162 COMPLETED/accepted: d7a7d1f1 (3 docs-only; GL-01 matrix/README/18 corrected per readelf D402: lanc musl static-pie no glibc; full toolchain >=2.38; Rocky9 lanc/install/rpm run but full toolchain unsupported/overall fail; Rocky10 current untested; old lanc>=2.39 historic; D398 pending user; contract-bi 0/0/2; [skip ci])",
-    "b13_batch_verify_3": "task-163 COMPLETED/accepted: a42244a1 (final batch: R28-R36 54/54 + prior 30/30 = 84/84; R37-R40 docs-only self-audit/final; CI R28-R33 success; R34/R36 in_progress; R35 att1 Windows infra failure retained; B13 clean 0/40; no clean claim)",
-    "b13_independent_audit_3": "task-164 COMPLETED/accepted: 1a2504f2 (B13 R21-R27 consistent; R27 rebuild 42/42; no new FN/P0/IR; 0 overclaim; R23-R27 CI in_progress; close-out risks O1-O8; no clean)",
-    "b13_final_independent": "task-165 COMPLETED/accepted: 8c4633a6 (B13 final independent audit; tests 1963; miscompile 56; probes 31; matrix 129; R28-R36 rerun 54/54; 84/84 total; 0 overclaim; no new FN/P0/IR; R37-R40 self-audit not verify; R34/R36 in_progress; R35 att1 infra retained/att2 in_progress; B13 clean 0/40)",
-    "b13_final_gate": "task-166 COMPLETED/accepted: 770cf09d (final gate PASS: GATE_EXIT=0 901s QUALITY GATE PASSED on 265f0e83 = 5697b1ba + docs/state only; crates/tests diff empty; contract-all 0 fail/1 warn binary_stale/5 info; contract-bi 0/0/2; manual-qemu 8/8; H1 fuzz 1/1; R35 att1 infra failure retained + free rerun HTTP 201 att2 success; R34/R36 att1 success; B13 clean remains 0/40; final gate evidence only; lock released)",
-    "b13_final_audit_2": "task-167 COMPLETED/accepted: 65bce345 (final gate verified: GATE_EXIT=0/901s; crates/tests diff empty; SHA256SUMS 8/8; contract-all 0/1warn binary_stale/5; contract-bi 0/0/2; manual-qemu 8/8; H1 1/1; CI R34/R36 att1 success; R35 att2 success/att1 infra retained; R9 att1 P-18 retained; R1-R36 product rounds 32/32 success; B13 clean remains 0/40; 0 overclaim; task-151 aligned)",
-    "overnight_summary": "task-169 COMPLETED/accepted: d50b702f (docs/l9.5/overnight-2026-12-28.md durable overnight summary; D388-D410; B13 final; no paid; [skip ci])",
-    "rocky10_retest": "task-168 COMPLETED/accepted: 092760f3 (Rocky 10.3 current bundle clean VM strict air-gap 62 PASS/0 FAIL/3 NOTE; full toolchain pass; doctor 0/0; LLVM 23.1.7; tar/rpm/D180/rollback pass; --run ENV crt/gcc; deb untested; D398 evidence updated; GL-01 not closed; no clean)",
+    "b13_ci_followup": "done（见 19/台账）",
+    "glibc_docs_correction": "done（见 19/台账）",
+    "b13_batch_verify_3": "done（见 19/台账）",
+    "b13_independent_audit_3": "done（见 19/台账）",
+    "b13_final_independent": "done（见 19/台账）",
+    "b13_final_gate": "done（见 19/台账）",
+    "b13_final_audit_2": "done（见 19/台账）",
+    "overnight_summary": "done（见 19/台账）",
+    "rocky10_retest": "done（见 19/台账）",
     "ubuntu_airgap": "task-170 in_progress (verify, resumed): Ubuntu 24.04 strict air-gap retry (phase1 previously passed; phase2 terminated at pause) + Debian 12 asset check; GL-01/GL-10 matrix; no closure/no clean; D398 pending user",
     "glibc_docs_rocky10": "task-171 COMPLETED/accepted: 94959683 (GL-01 matrix/README/18 synced with Rocky 10.3 current bundle PASS task-168; Ubuntu/Fedora/Rocky10 pass; Rocky9.9 overall fail; D398 pending user; contract-bi 0/0/2; [skip ci])",
     "d398_independent": "task-172 COMPLETED/accepted: 43b05c4b (D398 evidence audit; Option A precise boundary recommended; D412 3 wording tightenings: LLVM/doctor/--check pass + --run ENV; Rocky10 glibc>=2.39 not measured; RHEL9 not separately tested; 0 overclaim; D398 still pending user 4 questions; GL-01/GL-10 not closed; no clean)"
@@ -345,7 +345,7 @@
     "rounds_total": 40,
     "current_round": 40,
     "final_commit": "5697b1ba",
-    "state": "B13 40/40 COMPLETED/self-stopped; final report b13-final-2026-12-27.md; non-B9; B10 28/B11 6/B12 1 stopped; B9 clean 36/40 unchanged; tests 1932->1963; miscompile 25->56; 31 probe dirs; matrix 129; borrow 179; R-12 11/11; A65-A68 FIXED; C12 CLOSED/UNVERIFIED 0; B13 clean 0/40 (no full gate/lock busy); R34/R36 CI in_progress; R35 att1 Windows infra failure (QEMU choco 404; tests skipped; non-code) retained; R37-R40 docs-only self-audit/final not verify; B14 not started",
+    "state": "B13 40/40 自停（5697b1ba；clean 0/40；终稿门 PASS 仅终稿证据；见 b13-final）",
     "clean": "0/40 (final-head gate PASS is final-gate evidence only; not retroactive clean)",
     "ci": "R1-R36 product rounds 32/32 success (R9/R35 via att2; R35 att1 Windows infra failure retained; R9 att1 P-18 candidate retained); R3/R7/R11/R20/R37-R40 docs-only skip",
     "counts": {
@@ -391,10 +391,15 @@
   "gl01_glibc": "D412: Rocky 10.3 current bundle clean VM strict air-gap 62/0/3 PASS (task-168 092760f3; full toolchain pass; doctor 0/0; LLVM found; tar/rpm/D180/rollback; --run ENV crt/gcc; deb untested). Ubuntu 24.04 pass, Fedora 43 pass, Rocky 10.3 pass; Rocky 9.9 overall fail 52/10/3 (glibc 2.34 lacks GLIBC_2.38; lanc/install/rpm/rollback run). lanc=musl static-pie no glibc; full toolchain min glibc >=2.38. Old F-04 33/0/1 kept; current Rocky10 evidence=task-168. D398 minimum-glibc boundary still pending user; not close GL-01/GL-10/Gate-L; no clean; no release",
   "goal": "goal-522f0f38-5b14-4af2-8b2f-887af6b36120 paused/disarmed rev2 (system refused model resume; create duplicate rejected); user may resume goal in UI if auto-continuation desired; Lead operating via user instruction/tasks",
   "b14": {
-    "state": "mainline external said to run (user 11:54); at 11:54 HEAD 15324e4e no R1 yet; Lead does not write core; monitor R1+; no stop at batch boundary when running",
-    "rounds_done": 0,
+    "state": "B14 1/40（R1 GAP-25 批 41 HashMap<i64,i64> 4 O 级；连续制 D413；B13 40/40 自停 clean 0/40；锁 busy 全量门未跑；非 B9）",
+    "rounds_done": 1,
     "rounds_total": 40,
-    "mainline_started": "unknown (user says running; no R1 at 11:54)"
+    "mainline_started": true,
+    "rounds_committed": 1,
+    "current_round": 1,
+    "ledger": "docs/l9.5/mainline-40-rounds-2026-12-28-b14.md",
+    "report": "docs/l9.5/b14-r1-hashmap-opt-levels-2026-12-28.md",
+    "ci_backfill": "B14-R1 CI 本轮 push 待回填"
   },
   "paused": false,
   "resumed": {

@@ -159,6 +159,15 @@
 - **回归**：`crates/lanc/tests/const_array_len.rs`（17 负例）、`crates/lanc/tests/const_len_expr.rs`（表达式正例 + 22 负例）、`l-types` 单测、`const_eval_ops.rs`/`const_eval_float_cast.rs`（共享语义）、`grammar_contract`（G-S-27..30）。
 - **证据**：`docs/l9.5/gl-11a-const-array-len-2026-12-19.md`、`docs/l9.5/gl-11a-const-len-expr-2026-12-19.md`、21 §253/§254。
 
+## P-367（B14-R1，GAP-25/GL-11j 批 41：HashMap<i64,i64> 基础操作 6 形状×4 O 级；miscompile 57/57；B14 首轮；锁 busy 全量门未跑）
+- **新测试** `miscompile_probes::b14_r1_hashmap_ops_opt_levels`（归档 b14r1）：M1 insert/get/覆盖→**130**；M2 contains/len→**31**；M3 remove/len/get→**30**；M4 get_or_insert（不覆盖）→**200**；M5 `for (k,v) in hashmap_entries(m)`→**60**；M6 clear+复插→**170**（6 形×4 O 级、stderr 空）。
+- **记录**：HashMap 仅 `i64` 键/值（非 i64 E-UNSUPPORTED；B18/B19 值聚合 N/A）；`hashmap_get` 缺键=有定义失败/panic（本批不取缺键）；`hashmap_remove` 返回 bool；`get_or_insert` 已存在返回旧值不覆盖；entries 元组解构可用；`hashmap_keys/values` 亦可。
+- **计数**：`miscompile_probes` 56→**57/57**；clippy 0；tests 1963→**1964**；evidence OK（129/1968/6/1962/1964）；R-12 11/11（sha `AADCC60594F1B8FA` 沿用）；borrow 179 不变。
+- **矩阵**：129 行不变（`summary.r112`）；探针 `b14r1/`；B14 台账 `docs/l9.5/mainline-40-rounds-2026-12-28-b14.md`。
+- **锁/门**：`ai-write.lock` busy（Lead 并行 task-170 verify 占锁）→ 全量门未跑；**B14-R1 clean 不宣称**；CI 本轮 push 待回填。
+- **状态**：**B14 1/40**（新批；连续制 D413）；非 B13/B12/B11/B10/B9；B13 40/40 自停（`5697b1ba`；clean 0/40；终稿门 PASS 仅终稿证据）；B10 28/40、B11 6/40、B12 1/40 停；B9 clean 36/40 不变；IR-83 OPEN；GL-04a/GL-04c 🟡；GL-07 F1；Gate-L NOT_PASSED；1.0 未完成；不发布/P0 不 waiver/L2；不预判 v57。
+- **位置/证据**：`crates/lanc/tests/miscompile_probes.rs`、`docs/l9.5/p36-rust-diff-probes/b14r1/`、`docs/l9.5/b14-r1-hashmap-opt-levels-2026-12-28.md`、B14 台账 R1、P-367、21 §603。
+
 ## P-366（B13-R40，B13 终稿/自停 40/40；docs-only；**自审汇总非 verify/全量门/clean；不宣称 clean；不预判 v57**）
 - **终稿** `docs/l9.5/b13-final-2026-12-27.md`：成果/计数/CI/门/clean/verify/残余/交接/自停声明。
 - **成果**：**A65–A68 FIXED**（R5/R6/R8/R9；矩阵 125→129；FIXED 23→27）；**C12 CLOSED**（R12；CLOSED 92/UNVERIFIED 0）；**GAP-25/GL-11j 批 15–40（26 批；4 O 级运行值）**；tests **1932→1963**；`miscompile_probes` **25→56**；探针 **31 目录**（b13r1–b13r31）；borrow 179；R-12 11/11（sha `AADCC60594F1B8FA` 自 R9）；evidence OK（129/1967/6/1961/1963）；矩阵 129 行（CLOSED 92/FIXED 27/FP 2/FP-STRUCT 1/N/A 2/GAP-03 2/FN-DIFF 3）。

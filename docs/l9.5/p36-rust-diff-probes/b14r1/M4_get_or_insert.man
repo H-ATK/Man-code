@@ -1,0 +1,11 @@
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+fn main() i64 {
+    let mut m: HashMap<i64, i64> = hashmap_new()
+    let a: i64 = hashmap_get_or_insert(m, 5i64, 50i64)
+    let b: i64 = hashmap_get_or_insert(m, 5i64, 999i64)
+    let n: usize = hashmap_len(m)
+    return a + b + n as i64 * 100i64
+}

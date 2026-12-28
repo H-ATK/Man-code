@@ -1,4 +1,5 @@
 > **▶ 已恢复（2026-12-28 11:54 用户：“主线ai去跑主线了。能并行的直接开。”；D416）**：解除 09:00 高峰暂停；主线（外部 core writer）已去跑主线（11:54 HEAD 15324e4e；B14 R1 未落）；Lead 并行：task-170 verify（Ubuntu strict air-gap/Debian）、task-171 docs（GL-01 Rocky10 同步）、task-172 independent（D398 证据/选项）；**goal 仍 paused（系统不允许模型自恢复；需用户在 goal 恢复）**；不代写 core；无付费。
+> **▶ B14 进行中（2026-12-28；连续制 D413：不因 40 轮/批次停；B14 40/40 后自动接下一批/下一 Gate-L 关键块）：B14 1/40。** **B14-R1（mainline）**：GAP-25/GL-11j 批 41 HashMap<i64,i64> 基础操作 4 O 级（6 形×4 O；`b14r1/`；`miscompile_probes` 57/57；tests 1964；evidence 129/1968/6/1962/1964；报告 `docs/l9.5/b14-r1-hashmap-opt-levels-2026-12-28.md`；B14 台账 `docs/l9.5/mainline-40-rounds-2026-12-28-b14.md`）；**锁 busy（Lead task-170 verify 占锁）→ 全量门未跑；B14-R1 不称 clean**；CI 待回填；B13 40/40 自停（`5697b1ba`；clean 0/40；终稿门 PASS 仅终稿证据）；B10 28/B11 6/B12 1 停；B9 clean 36/40 不变；B14 非 B13/B12/B11/B10/B9；IR-83 OPEN；GL-07 F1；GL-04a/GL-04c 未完成；Gate-L NOT_PASSED；1.0 未完成；D398 待用户；无付费。
 >
 # AGENTS.md — 开工须知（AI 规则唯一入口；2026-12-28 精简版）
 
