@@ -1,0 +1,20 @@
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+struct Frac {
+    num: i64,
+    den: i64
+}
+fn main() i64 {
+    let mut num: i64 = 1i64
+    let mut den: i64 = 1i64
+    let mut i: i64 = 0i64
+    while i < 3i64 {
+        num = num * 2i64
+        den = den * 3i64
+        i = i + 1i64
+    }
+    let f: Frac = Frac(num, den)
+    return f.num * 10i64 + f.den
+}

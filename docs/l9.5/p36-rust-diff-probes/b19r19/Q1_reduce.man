@@ -1,0 +1,36 @@
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+struct Frac {
+    num: i64,
+    den: i64
+}
+fn gcd(a: i64, b: i64) i64 {
+    let mut x: i64 = a
+    let mut y: i64 = b
+    while y != 0i64 {
+        let t: i64 = x % y
+        x = y
+        y = t
+    }
+    return x
+}
+fn mk(n: i64, d: i64) Frac {
+    let mut nn: i64 = n
+    let mut dd: i64 = d
+    if dd < 0i64 {
+        nn = 0i64 - nn
+        dd = 0i64 - dd
+    }
+    let mut an: i64 = nn
+    if an < 0i64 {
+        an = 0i64 - an
+    }
+    let g: i64 = gcd(an, dd)
+    return Frac(nn / g, dd / g)
+}
+fn main() i64 {
+    let f: Frac = mk(18i64, 24i64)
+    return f.num * 10i64 + f.den
+}

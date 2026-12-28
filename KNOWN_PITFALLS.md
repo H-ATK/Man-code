@@ -775,6 +775,18 @@
 - **B19 进度**：**B19 18/40**（Lead D441 派 `b19-mainline` 接 B18 40/40；B18 停手；B19 40/40 后停手报 Lead）。
 - **位置/证据**：`crates/lanc/tests/miscompile_probes.rs`、`docs/l9.5/p36-rust-diff-probes/b19r18/`、`docs/l9.5/p36-rust-diff-matrix-2026-12-27.{json,md}`、`docs/l9.5/b19-r18-calendar-date-opt-levels-2026-12-29.md`、B19 台账 R18、P-550、21 §785。
 
+## P-551（B19-R19，GAP-25/GL-11j 批 185：分数与有理数（约分/加法/减法/乘法/除法/比较/小数转分数/连分数求和/幂） 4 O 级；B19 19/40）
+- **报告** `docs/l9.5/b19-r19-rational-arithmetic-opt-levels-2026-12-29.md`；探针 `docs/l9.5/p36-rust-diff-probes/b19r19/`（9 `.man` + README）；新 `miscompile_probes::b19_r19_rational_arithmetic_opt_levels`。
+- **实测（9 形×4 O 级；stderr 空）**：Q1→34；Q2→56；Q3→82；Q4→32；Q5→23；Q6→123；Q7→34；Q8→54；Q9→107。
+- **可用**：struct `Frac { num: i64, den: i64 }` + 归一（gcd 约分、`den<0` 翻号）；`gcd(abs)`；加法 `n1*d2+n2*d1` / 乘法 / 除法 `n1*d2/(d1*n2)`；比较交叉乘 `n1*d2` vs `n2*d1`（返回 greater/less/equal 编码）；小数转分数 `75/100` 约分；连分数通分求和；分数幂（分子分母各自乘方）
+- **注意**：小整数分子分母（≤100），未测 i64 溢出保护（乘法交叉积可能越界）；分母恒正（归一保证）；未测负数小数/循环小数；比较用交叉乘未用 i128；未测大分母/浮点误差
+- **矩阵**：JSON `summary.r256` + MD `批 185`；行数 129 不变；`miscompile_probes` **202/202**（201→202）；tests 2127→**2128**；evidence OK（131/2132/6/2126/2128）；clippy 0；contract-bi PASS（sha 58cd568f… 未变）；borrow 179；R-12 11/11。
+- **⚠ B19-R7 failure（旧 `manc` e2e 偶发，非代码/非 B19 探针；att1 保留；Lead D444 授权免费 att2 rerun，verify task-180）**：`45c2db47` run `52370982628`；linux-full「cargo test --workspace (linux full v1)」失败，FAILNAMES `end_to_end_functions,end_to_end_for_and_break`（`crates/manc/tests/cli.rs:260/335`；`cli.rs:351`「编译失败」）；**Windows/ubuntu/ubuntu-arm 3 job success**；**R8/R9 同树含 R7 探针均 success（R10 全量 checkpoint 193/0）→ 非 R7 探针/代码回归**；未改 manc/lanc 编译器；**att1 failure 保留；D444 授权 att2 rerun（仅 failed job；$0；task-180）**；不称 clean。
+- **CI（读数 local 04:15–04:15）**：**B19**：success 8 轮（R1–R6、R8–R9）；in_progress/queued R7、R10–R19；**B18**：success 35 轮（R5–R39；R24/R27 att2）；failure 保留 R1–R4（Format）；R40 skip；**B17**：37/37 runs success（全绿；att1 R11/R12/R22 保留、att2 success）；clean 仍 0/40（全量门未跑）。
+- **P-462**：B17-R35 已修 l-mir+V1–V7（`c2f4d960`）；D434：task-175 verify + task-176 accepted（FIXED 限定；不关 P-462/IR-83；未 waiver）；B19 不重开 P0/IR。
+- **B19 进度**：**B19 19/40**（Lead D441 派 `b19-mainline` 接 B18 40/40；B18 停手；B19 40/40 后停手报 Lead）。
+- **位置/证据**：`crates/lanc/tests/miscompile_probes.rs`、`docs/l9.5/p36-rust-diff-probes/b19r19/`、`docs/l9.5/p36-rust-diff-matrix-2026-12-27.{json,md}`、`docs/l9.5/b19-r19-rational-arithmetic-opt-levels-2026-12-29.md`、B19 台账 R19、P-551、21 §786。
+
 ## P-532（B18-R40 终稿，2026-12-29：**B18 40/40 收口**；GL-11j 批 128–166；停手报 Lead、不自行开 B19）
 - **终稿** `docs/l9.5/b18-final-2026-12-29.md`；台账 `docs/l9.5/mainline-40-rounds-2026-12-29-b18.md`（R1–R40）。
 - **B18 实绩**：R1–R40（39 批测轮 批 128–166 + R40 终稿）；探针 **39 入套件目录 / 351 `.man` + 39 README**（b18r1–b18r39）；`miscompile_probes` 144→**183/183**（+39 个 b18 `#[test]`）；tests 2070→**2109**；矩阵 summary 数字键 163→**202**（r199–r237）/MD 批 110→**149**（批 128–166）；行 **129 不变**；evidence 131/2113/6/2107/2109；P-493…P-531 + P-532；borrow 179；R-12 11/11；clippy 0；contract-bi PASS（sha `58cd568f…`）。

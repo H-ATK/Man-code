@@ -8502,3 +8502,40 @@ fn b19_r18_calendar_date_opt_levels() {
         cases.len()
     );
 }
+
+/// B19-R19（B19 第十九轮；GAP-25/GL-11j 错编译检测体系化（批 185；分数与有理数（约分/加法/减法/乘法/除法/比较/小数转分数/连分数求和/幂） 4 O 级））：
+/// 9 形状×4 O 级。stderr 空（归档 b19r19；exit code=返回值低 8 位）：
+/// Q1 `约分 18/24 → gcd 6 → 3/4 → 34`→**34**；Q2 `分数加法 1/2 + 1/3 = 5/6 → 56`→**56**；Q3 `分数减法 3/4 - 1/6 = 7/12 → 82`→**82**；Q4 `分数乘法 2/3 × 9/4 = 3/2 → 32`→**32**；Q5 `分数除法 (3/4) ÷ (9/8) = 2/3 → 23`→**23**；Q6 `分数比较（2/3 vs 3/5 大；7/12 vs 3/5 小；1/2 vs 2/4 等）→ 123`→**123**；Q7 `小数转分数 0.75 = 75/100 → 3/4 → 34（另 0.125 → 1/8）`→**34**；Q8 `分数求和 1/2 + 1/3 + 1/4 + 1/6 = 5/4 → 54`→**54**；Q9 `分数幂 (2/3)^3 = 8/27 → 107`→**107**。
+///
+/// 不写成已验证/通用安全；不新开 IR/P0 族；IR-83 保持 OPEN；B19 非 B18/B17/B16/B15/B13/B12/B11/B10/B9；不预判 v57。
+#[test]
+fn b19_r19_rational_arithmetic_opt_levels() {
+    let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../../docs/l9.5/p36-rust-diff-probes");
+    let cases: &[(&str, i32)] = &[
+        ("b19r19/Q1_reduce.man", 34),
+        ("b19r19/Q2_add.man", 56),
+        ("b19r19/Q3_sub.man", 82),
+        ("b19r19/Q4_mul.man", 32),
+        ("b19r19/Q5_div.man", 23),
+        ("b19r19/Q6_compare.man", 123),
+        ("b19r19/Q7_decimal_to_fraction.man", 34),
+        ("b19r19/Q8_harmonic_sum.man", 54),
+        ("b19r19/Q9_rational_power.man", 107),
+    ];
+    for (rel, want) in cases {
+        let path = root.join(rel);
+        assert!(path.is_file(), "归档探针缺失：{}", path.display());
+        for opt in ["-O0", "-O2", "-O3", "-Os"] {
+            assert_eq!(
+                run_exit(&path, opt),
+                Some(*want),
+                "{rel} {opt}：分数与有理数运行值应恒为 {want}"
+            );
+        }
+    }
+    println!(
+        "B19_BATCH185_RATIONAL_ARITHMETIC cases={} opt_levels=4",
+        cases.len()
+    );
+}

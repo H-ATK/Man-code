@@ -1,0 +1,27 @@
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+struct Frac {
+    num: i64,
+    den: i64
+}
+fn cmp(a: Frac, b: Frac) i64 {
+    let l: i64 = a.num * b.den
+    let r: i64 = b.num * a.den
+    if l > r {
+        return 1i64
+    }
+    if l < r {
+        return 2i64
+    }
+    return 3i64
+}
+fn main() i64 {
+    let a: Frac = Frac(2i64, 3i64)
+    let b: Frac = Frac(3i64, 5i64)
+    let c: Frac = Frac(7i64, 12i64)
+    let d: Frac = Frac(1i64, 2i64)
+    let e: Frac = Frac(2i64, 4i64)
+    return cmp(a, b) * 100i64 + cmp(c, b) * 10i64 + cmp(d, e)
+}
