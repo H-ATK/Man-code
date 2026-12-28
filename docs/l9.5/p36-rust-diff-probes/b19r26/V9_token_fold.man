@@ -1,0 +1,25 @@
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+enum Token {
+    Num(i64),
+    Plus,
+    Minus
+}
+fn eval(v: &[Token], n: usize, i: usize, acc: i64, sign: i64) i64 {
+    if i == n {
+        return acc
+    }
+    let t: Token = v[i]
+    return match t {
+        Token::Num(x) => eval(v, n, i + 1usize, acc + sign * x, sign),
+        Token::Plus => eval(v, n, i + 1usize, acc, 1i64),
+        Token::Minus => eval(v, n, i + 1usize, acc, 0i64 - 1i64),
+    }
+}
+fn main() i64 {
+    let arr: [Token; 5] = [Token::Num(3i64), Token::Plus, Token::Num(4i64), Token::Minus, Token::Num(2i64)]
+    let r: i64 = eval(&arr, 5usize, 0usize, 0i64, 1i64)
+    return r * 10i64 + 5i64
+}

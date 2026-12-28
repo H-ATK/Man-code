@@ -8761,3 +8761,40 @@ fn b19_r25_char_classification_opt_levels() {
         cases.len()
     );
 }
+
+/// B19-R26（B19 第二十六轮；GAP-25/GL-11j 错编译检测体系化（批 192；enum 模式匹配进阶（载荷面积/多载荷消息/自定义错误 Result/嵌套 enum 两层 match/enum 方法/vec Option/单位变体编码/分类返回 enum/Token 折叠） 4 O 级））：
+/// 9 形状×4 O 级。stderr 空（归档 b19r26；exit code=返回值低 8 位）：
+/// V1 `enum Shape 面积（Circle(2)=4、Rect(3,4)=12、Square(5)=25）→ 41`→**41**；V2 `多载荷消息（Move(2,3)=5、Color(1,2,3)=6、Quit=0、Write("hi")=2）→ 13`→**13**；V3 `自定义 Err（parse(5)=5、parse(0)→NotFound=99、parse(−3)→Invalid→3）→ 107`→**107**；V4 `嵌套 enum：One(A3)=3、One(B4)=8、Two(A2,5)=7、Two(B3,4)=12 → 30`→**30**；V5 `enum 方法链：x=2 → Add(3)=5 → Mul(2)=10 → Sub(4)=6；3 步 → 63`→**63**；V6 `Vec<Option<i64>>（[Some(1), None, Some(4), Some(9)]）→ Some 和 14、None 1 → 141`→**141**；V7 `单位变体编码 [Red, Blue, Blue, Green] → 1+3+3+2=9、4 个 → 94`→**94**；V8 `分类返回 enum（[-3,0,5,0,-1,7] → 负 2、零 2、正 2）→ 222`→**222**；V9 `Token 折叠 [Num3, Plus, Num4, Minus, Num2] → 3+4−2=5、5 token → 55`→**55**。
+///
+/// 不写成已验证/通用安全；不新开 IR/P0 族；IR-83 保持 OPEN；B19 非 B18/B17/B16/B15/B13/B12/B11/B10/B9；不预判 v57。
+#[test]
+fn b19_r26_enum_pattern_matching_opt_levels() {
+    let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../../docs/l9.5/p36-rust-diff-probes");
+    let cases: &[(&str, i32)] = &[
+        ("b19r26/V1_shape_area.man", 41),
+        ("b19r26/V2_messages.man", 13),
+        ("b19r26/V3_custom_error.man", 107),
+        ("b19r26/V4_nested_enums.man", 30),
+        ("b19r26/V5_enum_method_chain.man", 63),
+        ("b19r26/V6_vec_option.man", 141),
+        ("b19r26/V7_unit_variants.man", 94),
+        ("b19r26/V8_classify_returns_enum.man", 222),
+        ("b19r26/V9_token_fold.man", 55),
+    ];
+    for (rel, want) in cases {
+        let path = root.join(rel);
+        assert!(path.is_file(), "归档探针缺失：{}", path.display());
+        for opt in ["-O0", "-O2", "-O3", "-Os"] {
+            assert_eq!(
+                run_exit(&path, opt),
+                Some(*want),
+                "{rel} {opt}：enum 模式匹配进阶运行值应恒为 {want}"
+            );
+        }
+    }
+    println!(
+        "B19_BATCH192_ENUM_PATTERN_MATCHING cases={} opt_levels=4",
+        cases.len()
+    );
+}

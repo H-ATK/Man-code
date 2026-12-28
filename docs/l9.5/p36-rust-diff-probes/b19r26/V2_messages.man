@@ -1,0 +1,25 @@
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+enum Msg {
+    Quit,
+    Move(i64, i64),
+    Write(String),
+    Color(i64, i64, i64)
+}
+fn score(m: Msg) i64 {
+    return match m {
+        Msg::Quit => 0i64,
+        Msg::Move(x, y) => x + y,
+        Msg::Write(s) => string_len(s) as i64,
+        Msg::Color(r, g, b) => r + g + b,
+    }
+}
+fn main() i64 {
+    let a: i64 = score(Msg::Move(2i64, 3i64))
+    let b: i64 = score(Msg::Write(string_from("hi")))
+    let c: i64 = score(Msg::Color(1i64, 2i64, 3i64))
+    let d: i64 = score(Msg::Quit)
+    return a + b + c + d
+}

@@ -1138,6 +1138,10 @@
     "r262": [
       "**B19-R25（R262；GAP-25/GL-11j 批 191：字符分类与统计（类别计数/数字和/ASCII 校验/忽略大小写回文/元音辅音/空白裁剪/词数/相邻重复/最大频次））**：C1→122；C2→104；C3→38；C4→11；C5→53；C6→221；C7→49；C8→37；C9→55（9 形×4 O 级、stderr 空）；记录：`string_pop` 扫描 `char`；`c as i64`（char→i64 允许；**i64 as char 不允许 E-CAST-INVALID**）；大小写折叠用整数比较（`c as i64 + 32`）；`c >= 'A' && c <= 'Z'`；空白/标点分类；`[i64; 26]` 字符频次（`c as i64 - 97`）；左右扫描首尾空白；相邻字符比较（run 计数）；`continue`/`break`；限制：ASCII 仅；字符串小样例（≤11 字符）；未测多字节 UTF-8/Unicode 大小写；不做字符构造（`i64 as char` 不支持）；未测正则/分词标点边界",
       "新 `miscompile_probes::b19_r25_char_classification_opt_levels`；`miscompile_probes` 207→**208/208**；探针 `b19r25/`（9 `.man` + README）；clippy 0；borrow 179 不变；R-12 11/11；tests 2133→**2134**；矩阵 129 行不变"
+    ],
+    "r263": [
+      "**B19-R26（R263；GAP-25/GL-11j 批 192：enum 模式匹配进阶（载荷面积/多载荷消息/自定义错误 Result/嵌套 enum 两层 match/enum 方法/vec Option/单位变体编码/分类返回 enum/Token 折叠））**：V1→41；V2→13；V3→107；V4→30；V5→63；V6→141；V7→94；V8→222；V9→55（9 形×4 O 级、stderr 空）；记录：enum 元组载荷（多字段 `Rect(i64,i64)`）与 String 载荷；`match` 嵌套（`Outer::O(i) => match i { Inner::I(x) => ... }`）；`Result<i64, Fail>` + 自定义 `Fail::NotFound`/`Fail::Invalid(i64)`；`impl E { fn val(&self) i64 { match self {...} } }`；`Vec<Option<i64>>` + for-in match；单位变体 `Color::Red`；`match` 臂作返回表达式；Token 折叠累加器；限制：枚举种类/载荷字段 1–3；未测枚举递归载荷/Box/泛型 enum；未测 match 守卫/绑定 @/or 模式（嵌套模式见 B18 限制）；未测跨模块 enum；Option 嵌套需显式类型",
+      "新 `miscompile_probes::b19_r26_enum_pattern_matching_opt_levels`；`miscompile_probes` 208→**209/209**；探针 `b19r26/`（9 `.man` + README）；clippy 0；borrow 179 不变；R-12 11/11；tests 2134→**2135**；矩阵 129 行不变"
     ]
   },
   "rows": [

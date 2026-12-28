@@ -1,0 +1,38 @@
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+enum Fail {
+    NotFound,
+    Invalid(i64)
+}
+fn parse(x: i64) Result<i64, Fail> {
+    if x == 0i64 {
+        return Result::Err(Fail::NotFound)
+    }
+    if x < 0i64 {
+        return Result::Err(Fail::Invalid(x))
+    }
+    return Result::Ok(x)
+}
+fn absv(v: i64) i64 {
+    if v < 0i64 {
+        return 0i64 - v
+    }
+    return v
+}
+fn escore(e: Fail) i64 {
+    return match e {
+        Fail::NotFound => 99i64,
+        Fail::Invalid(v) => absv(v),
+    }
+}
+fn score(r: Result<i64, Fail>) i64 {
+    return match r {
+        Result::Ok(v) => v,
+        Result::Err(e) => escore(e),
+    }
+}
+fn main() i64 {
+    return score(parse(5i64)) + score(parse(0i64)) + score(parse(0i64 - 3i64))
+}

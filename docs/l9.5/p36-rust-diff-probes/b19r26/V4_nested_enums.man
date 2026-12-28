@@ -1,0 +1,31 @@
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+enum Inner {
+    A(i64),
+    B(i64)
+}
+enum Outer {
+    One(Inner),
+    Two(Inner, i64)
+}
+fn val(o: Outer) i64 {
+    return match o {
+        Outer::One(i) => match i {
+            Inner::A(x) => x,
+            Inner::B(x) => x * 2i64,
+        },
+        Outer::Two(i, y) => match i {
+            Inner::A(x) => x + y,
+            Inner::B(x) => x * y,
+        },
+    }
+}
+fn main() i64 {
+    let a: i64 = val(Outer::One(Inner::A(3i64)))
+    let b: i64 = val(Outer::One(Inner::B(4i64)))
+    let c: i64 = val(Outer::Two(Inner::A(2i64), 5i64))
+    let d: i64 = val(Outer::Two(Inner::B(3i64), 4i64))
+    return a + b + c + d
+}

@@ -1,0 +1,33 @@
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+enum Kind {
+    Neg,
+    Zero,
+    Pos
+}
+fn classify(n: i64) Kind {
+    if n < 0i64 {
+        return Kind::Neg
+    }
+    if n == 0i64 {
+        return Kind::Zero
+    }
+    return Kind::Pos
+}
+fn kcode(k: Kind) i64 {
+    return match k {
+        Kind::Neg => 100i64,
+        Kind::Zero => 10i64,
+        Kind::Pos => 1i64,
+    }
+}
+fn main() i64 {
+    let a: [i64; 6] = [0i64 - 3i64, 0i64, 5i64, 0i64, 0i64 - 1i64, 7i64]
+    let mut total: i64 = 0i64
+    for x in a {
+        total = total + kcode(classify(x))
+    }
+    return total
+}

@@ -1,0 +1,29 @@
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+enum Op {
+    Add(i64),
+    Mul(i64),
+    Sub(i64)
+}
+impl Op {
+    fn apply(&self, x: i64) i64 {
+        return match self {
+            Op::Add(v) => x + v,
+            Op::Mul(v) => x * v,
+            Op::Sub(v) => x - v,
+        }
+    }
+}
+fn main() i64 {
+    let mut v: Vec<Op> = vec_new()
+    vec_push(v, Op::Add(3i64))
+    vec_push(v, Op::Mul(2i64))
+    vec_push(v, Op::Sub(4i64))
+    let mut x: i64 = 2i64
+    for o in v {
+        x = o.apply(x)
+    }
+    return x * 10i64 + 3i64
+}

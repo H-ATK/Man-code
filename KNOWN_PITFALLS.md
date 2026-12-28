@@ -854,6 +854,17 @@
 - **B19 进度**：**B19 25/40**（Lead D441 派 `b19-mainline` 接 B18 40/40；B18 停手；B19 40/40 后停手报 Lead）。
 - **位置/证据**：`crates/lanc/tests/miscompile_probes.rs`、`docs/l9.5/p36-rust-diff-probes/b19r25/`、`docs/l9.5/p36-rust-diff-matrix-2026-12-27.{json,md}`、`docs/l9.5/b19-r25-char-classification-opt-levels-2026-12-29.md`、B19 台账 R25、P-557、21 §792。
 
+## P-558（B19-R26，GAP-25/GL-11j 批 192：enum 模式匹配进阶（载荷面积/多载荷消息/自定义错误 Result/嵌套 enum 两层 match/enum 方法/vec Option/单位变体编码/分类返回 enum/Token 折叠） 4 O 级；B19 26/40）
+- **报告** `docs/l9.5/b19-r26-enum-pattern-matching-opt-levels-2026-12-29.md`；探针 `docs/l9.5/p36-rust-diff-probes/b19r26/`（9 `.man` + README）；新 `miscompile_probes::b19_r26_enum_pattern_matching_opt_levels`。
+- **实测（9 形×4 O 级；stderr 空）**：V1→41；V2→13；V3→107；V4→30；V5→63；V6→141；V7→94；V8→222；V9→55。
+- **可用**：enum 元组载荷（多字段 `Rect(i64,i64)`）与 String 载荷；`match` 嵌套（`Outer::O(i) => match i { Inner::I(x) => ... }`）；`Result<i64, Fail>` + 自定义 `Fail::NotFound`/`Fail::Invalid(i64)`；`impl E { fn val(&self) i64 { match self {...} } }`；`Vec<Option<i64>>` + for-in match；单位变体 `Color::Red`；`match` 臂作返回表达式；Token 折叠累加器
+- **注意**：枚举种类/载荷字段 1–3；未测枚举递归载荷/Box/泛型 enum；未测 match 守卫/绑定 @/or 模式（嵌套模式见 B18 限制）；未测跨模块 enum；Option 嵌套需显式类型
+- **矩阵**：JSON `summary.r263` + MD `批 192`；行数 129 不变；`miscompile_probes` **209/209**（208→209）；tests 2134→**2135**；evidence OK（131/2139/6/2133/2135）；clippy 0；contract-bi PASS（sha 58cd568f… 未变）；borrow 179；R-12 11/11。
+- **CI（读数 local 04:38–04:38）**：**B19**：success 14 轮（R1–R14）；in_progress/queued R15–R26；**B18**：success 35 轮（R5–R39；R24/R27 att2）；failure 保留 R1–R4（Format）；R40 skip；**B17**：37/37 runs success（全绿；att1 R11/R12/R22 保留、att2 success）；clean 仍 0/40（全量门未跑）。
+- **P-462**：B17-R35 已修 l-mir+V1–V7（`c2f4d960`）；D434：task-175 verify + task-176 accepted（FIXED 限定；不关 P-462/IR-83；未 waiver）；B19 不重开 P0/IR。
+- **B19 进度**：**B19 26/40**（Lead D441 派 `b19-mainline` 接 B18 40/40；B18 停手；B19 40/40 后停手报 Lead）。
+- **位置/证据**：`crates/lanc/tests/miscompile_probes.rs`、`docs/l9.5/p36-rust-diff-probes/b19r26/`、`docs/l9.5/p36-rust-diff-matrix-2026-12-27.{json,md}`、`docs/l9.5/b19-r26-enum-pattern-matching-opt-levels-2026-12-29.md`、B19 台账 R26、P-558、21 §793。
+
 ## P-532（B18-R40 终稿，2026-12-29：**B18 40/40 收口**；GL-11j 批 128–166；停手报 Lead、不自行开 B19）
 - **终稿** `docs/l9.5/b18-final-2026-12-29.md`；台账 `docs/l9.5/mainline-40-rounds-2026-12-29-b18.md`（R1–R40）。
 - **B18 实绩**：R1–R40（39 批测轮 批 128–166 + R40 终稿）；探针 **39 入套件目录 / 351 `.man` + 39 README**（b18r1–b18r39）；`miscompile_probes` 144→**183/183**（+39 个 b18 `#[test]`）；tests 2070→**2109**；矩阵 summary 数字键 163→**202**（r199–r237）/MD 批 110→**149**（批 128–166）；行 **129 不变**；evidence 131/2113/6/2107/2109；P-493…P-531 + P-532；borrow 179；R-12 11/11；clippy 0；contract-bi PASS（sha `58cd568f…`）。
