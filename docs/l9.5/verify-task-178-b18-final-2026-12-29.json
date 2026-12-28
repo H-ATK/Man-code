@@ -1,0 +1,24 @@
+{
+  "schema": "man-verify-task-178-b18-final/v1",
+  "at": "2026-12-29T03:45:00+08:00",
+  "task": "task-178 (verify-release): B18 final batch verify — CI backfill R27 att2 + R32-R39; representative probes (all 351) + counts; final records cross-check; B18 clean 0/40 not retroactive; not clean; no Gate; B19 untouched; no paid",
+  "snapshot": {"at": "03:23 +08", "head": "590e401b", "b18": "40/40 closed at 4e70c0ec; final doc b18-final-2026-12-29.md; B19 started (untouched)", "binary": "target/debug/lanc.exe sha A663570B97F1AF14 mtime 2026-12-29 00:04:21 (B17 final build); source diff cfc68bc3..4e70c0ec excl crates/lanc/tests = empty -> B18 R1-R39 tests/docs-only; binary valid", "no_lock": "ai-write.lock owner none; no lock taken; B19 procs untouched"},
+  "probes": {"result": "351/351 match on current binary (39 dirs b18r1..b18r39 x 9 shapes; README expectations auto-parsed; elapsed 202.1s; mismatch=0)", "note": "b18r6 L1 row had internal | in description; right-anchored regex parse handled; bad=0", "record": "C:\\tmp\\t178-b18-probes.txt"},
+  "counts": {"tests": "manifest 2109; evidence gate_expected 2109 (tests 2113/ignored 6/cargo_passed 2107)", "miscompile": "manifest 183; evidence bins lanc/miscompile_probes=183; final doc 183/183; R40 full 183 passed/0 failed/565.69s (record; not rerun)", "probe_dirs": "39 dirs / 351 .man (b18r1..b18r39; +README); all ran 351/351", "matrix": "rows 129 unchanged; summary numeric 202 (r199-r237); MD 149 (批128-166); latest r237/批166", "borrow": "179 (evidence lanc/borrow_soundness=179; unchanged)", "r12": "11/11 (previous rerun on same binary A663570B in task-175; unchanged)", "bi_sha": "58cd568f9d7941095e5550511c79bbdb0454f3003c2e8bc159e159f5a3cf5194 unchanged (contract-bi PASS in task-175)"},
+  "ci": {
+    "R27_att2": "run 52358578242 att2 completed/success 4/4 (windows job success; ubuntu/arm/linux-full success); att1 failure (windows audit struct_pointer_reads_and_writes_the_same_memory flake; audit.rs:837) preserved",
+    "R32": "1359cc04 run 52362011976 att1 success",
+    "R33": "97e58134 run 52362658436 att1 success",
+    "R34": "171a281a run 52363069932 att1 success",
+    "R35": "3d92ef0e run 52363406248 att1 in_progress",
+    "R36": "621d27d9 run 52363767312 att1 in_progress",
+    "R37": "3605124c run 52364215680 att1 in_progress",
+    "R38": "863fef38 run 52364664003 att1 in_progress",
+    "R39": "4bafceee run 52365089373 att1 in_progress",
+    "R40": "4e70c0ec docs-only [skip ci] no run",
+    "summary": "B18 success 30 rounds (R5-R26 incl R24 att2, R27 att2, R28-R34); in_progress 5 (R35-R39); R1-R4 Format failure preserved; R24/R27 att1 failure preserved; B18 CI not all green -> not clean"
+  },
+  "verdict": {"task_178": "B18 final batch verify done (limited): 351/351 probes match; counts confirmed tests 2109/miscompile 183/probes 39 dirs 351/matrix rows 129 (r237, 批166)/borrow 179/R-12 11/11/BI sha unchanged; R40 full 183 passed/565.69s per final record (not rerun); CI: R27 att2 SUCCESS, R32-R34 success, R35-R39 in_progress, R1-R4 Format failure, R24 att2 success -> B18 30 success/5 in_progress; B18 clean 0/40 not retroactive; not clean; no Gate close/signoff; B19 untouched; no paid", "clean": false, "signoff": false},
+  "residuals": ["R35-R39 CI in_progress at 03:23 snapshot; B18 CI not all green -> not clean", "R40 full 183-passed checkpoint not rerun (record from final doc); miscompile count from evidence/manifest + final; cargo suite not rerun", "B18 clean 0/40 (lock busy whole B18; full gate not run) not retroactive; B18 40/40 closed at 4e70c0ec; B19 started untouched", "R1-R4 Format failures + R24/R27 att1 failures preserved; R24/R27 att2 success", "Probes on current binary A663570B (B18 tests/docs-only; source diff excl tests empty)", "B18 non-B17/B9; IR-83 OPEN; GL-07 F1; GL-04a/GL-04c open; Gate-L NOT_PASSED; 1.0 unfinished; D398 pending user"],
+  "evidence": {"docs": ["docs/l9.5/verify-task-178-b18-final-2026-12-29.md", "docs/l9.5/verify-task-178-b18-final-2026-12-29.json"], "archive": "Man大文件/task-178-b18-final-2026-12-29/"}
+}
