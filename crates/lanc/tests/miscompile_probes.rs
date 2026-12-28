@@ -5775,3 +5775,44 @@ fn b17_r27_nested_loops_matrix_opt_levels() {
         cases.len()
     );
 }
+
+/// B17-R28（B17 第二十八轮；GAP-25/GL-11j 错编译检测体系化（批 117；Vec/String 容量·保留·交换删除 4 O 级））：
+/// 9 形状×4 O 级、stderr 空（归档 b17r28；exit code=返回值低 8 位）：
+/// R1 `vec_retain` 偶数→**6**；R2 `vec_swap_remove(v,1)`→**24**；R3 `vec_truncate`→**22**；
+/// R4 `vec_with_capacity(8)`→**1**；R5 `vec_reserve(v,100)`→**1**；R6 `vec_clear`→**0**；
+/// R7 truncate+`vec_shrink_to_fit`→**1**；R8 `vec_try_reserve(v,10)`→**1**；R9 `string_reserve`/`string_capacity`→**1**。
+/// 记录：`vec_retain` 闭包须写 `|x: i64| -> bool { … }`（不写返回类型 → E-PARSE-TYPE）；swap_remove 返回被删元素；
+/// truncate/with_capacity/capacity/reserve/try_reserve/clear/shrink_to_fit/string_reserve/string_capacity 可用。
+///
+/// 不写成已验证/通用安全；不新开 IR/P0 族；IR-83 保持 OPEN；B17 非 B16/B15/B13/B12/B11/B10/B9；不预判 v57。
+#[test]
+fn b17_r28_vec_string_capacity_opt_levels() {
+    let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../../docs/l9.5/p36-rust-diff-probes");
+    let cases: &[(&str, i32)] = &[
+        ("b17r28/R1_retain.man", 6),
+        ("b17r28/R2_swap_remove.man", 24),
+        ("b17r28/R3_truncate.man", 22),
+        ("b17r28/R4_with_capacity.man", 1),
+        ("b17r28/R5_reserve.man", 1),
+        ("b17r28/R6_clear.man", 0),
+        ("b17r28/R7_shrink.man", 1),
+        ("b17r28/R8_try_reserve.man", 1),
+        ("b17r28/R9_str_capacity.man", 1),
+    ];
+    for (rel, want) in cases {
+        let path = root.join(rel);
+        assert!(path.is_file(), "归档探针缺失：{}", path.display());
+        for opt in ["-O0", "-O2", "-O3", "-Os"] {
+            assert_eq!(
+                run_exit(&path, opt),
+                Some(*want),
+                "{rel} {opt}：Vec/String 容量/保留运行值应恒为 {want}"
+            );
+        }
+    }
+    println!(
+        "B17_BATCH117_VEC_STRING_CAPACITY cases={} opt_levels=4",
+        cases.len()
+    );
+}

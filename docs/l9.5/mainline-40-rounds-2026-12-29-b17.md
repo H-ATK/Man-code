@@ -275,3 +275,14 @@
 - 状态：**B17 27/40**；B16 6/40（暂停时）；B15 40/40 收口；B13 40/40 自停；B9 clean 36/40 不变；IR-83 OPEN；GL-04c 未关闭；GL-07 F1；Gate-L NOT_PASSED；1.0 未完成；不发布/P0 不 waiver/L2；不预判 v57。
 - **⚠ 未决**：P-462 缺陷候选待 Lead 定级/归族；未新开 IR/P0、未修复。
 - 下一步（B17-R28+）：等 Lead 对 P-462 定级；回填 CI（R17–R27）；锁窗口全量门；GL-11j 批 117+；SL-2（待 Lead）；§9-7 verify；23 章同步；B17 40/40 后停手。
+| B17-R28 | 2026-12-29 | **GAP-25/GL-11j 批 117：Vec/String 容量·保留·交换删除 4 O 级**：`b17-r28-vec-string-capacity-opt-levels-2026-12-29.md`——新探针 `b17r28/`（9 `.man` + README）+ 新 `miscompile_probes::b17_r28_vec_string_capacity_opt_levels`：R1→6；R2→24；R3→22；R4→1；R5→1；R6→0；R7→1；R8→1；R9→1（9 形×4 O 级、stderr 空）；记录：`vec_retain` 闭包须写 `|x: i64| -> bool { … }`（不写返回类型 → E-PARSE-TYPE）；swap_remove 返回被删元素；truncate/with_capacity/capacity/reserve/try_reserve/clear/shrink_to_fit/string_reserve/string_capacity 可用；矩阵 JSON `summary.r188` + MD 批 117；行数 129 不变；`miscompile_probes` 132→**133/133**；tests 2058→**2059**；evidence OK（131/2063/6/2057/2059）；clippy 0；contract-bi PASS；**CI：无新完成结果（B17 success 14 轮 R1/R3/R5/R6/R7/R8/R9/R10/R11-att2/R12-att2/R13/R14/R15/R16；B17-R17–R27 in_progress）**；锁 busy 全量门未跑；B17 28/40 | miscompile 133/133；clippy 0；tests 2059；evidence 131/2063/6/2057/2059；borrow 179；矩阵 129；R-12 11/11 | **CI：B17 success 14 轮；B17-R11/R12 att1 failure 保留；B16 6/6 success；B15 success 33 轮；R25–27 att1 failure 保留；B17-R17–R27 in_progress**；全量门未跑 | `b17-r28-vec-string-capacity-opt-levels-2026-12-29.md`；`b17r28/` |
+
+## B17-R28（2026-12-29，B17 第二十八轮；GAP-25/GL-11j 批 117：Vec/String 容量·保留·交换删除 4 O 级）
+- 报告 `b17-r28-vec-string-capacity-opt-levels-2026-12-29.md`；探针 `b17r28/`（9 `.man` + README）；新 `miscompile_probes::b17_r28_vec_string_capacity_opt_levels`（9 形：6/24/22/1/1/0/1/1/1；4 O 级 stderr 空）。
+- 可用：`vec_retain(v, |x: i64| -> bool {…})`（闭包须写 `-> bool`）；`vec_swap_remove` 返回被删元素；truncate/with_capacity/capacity/reserve/try_reserve/clear/shrink_to_fit；string_reserve/string_capacity/string_clear/string_truncate/string_shrink_to_fit。
+- **限制**：闭包不写返回类型（`|x: i64| x % 2i64 == 0i64`）→ E-PARSE-TYPE（闭包必须写返回类型）。
+- 矩阵 JSON r188 + MD 批117；行数 129 不变；`miscompile_probes` 132→**133/133**；tests **2059**；evidence OK（131/2063/6/2057/2059）；clippy 0；contract-bi PASS（sha 58cd568f…）；borrow 179；R-12 11/11。
+- CI：无新完成结果；B17 success 14 轮；B17-R17–R27 in_progress。
+- 状态：**B17 28/40**；B16 6/40（暂停时）；B15 40/40 收口；B13 40/40 自停；B9 clean 36/40 不变；IR-83 OPEN；GL-04c 未关闭；GL-07 F1；Gate-L NOT_PASSED；1.0 未完成；不发布/P0 不 waiver/L2；不预判 v57。
+- **⚠ 未决**：P-462 缺陷候选待 Lead 定级/归族；未新开 IR/P0、未修复。
+- 下一步（B17-R29+）：等 Lead 对 P-462 定级；回填 CI（R17–R28）；锁窗口全量门；GL-11j 批 118+；SL-2（待 Lead）；§9-7 verify；23 章同步；B17 40/40 后停手。

@@ -1,0 +1,13 @@
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+fn main() i64 {
+    let mut v: Vec<i64> = vec_new()
+    vec_reserve(v, 100usize)
+    vec_push(v, 5i64)
+    if vec_capacity(v) >= 100usize {
+        return 1i64
+    }
+    return 0i64
+}

@@ -159,6 +159,19 @@
 - **回归**：`crates/lanc/tests/const_array_len.rs`（17 负例）、`crates/lanc/tests/const_len_expr.rs`（表达式正例 + 22 负例）、`l-types` 单测、`const_eval_ops.rs`/`const_eval_float_cast.rs`（共享语义）、`grammar_contract`（G-S-27..30）。
 - **证据**：`docs/l9.5/gl-11a-const-array-len-2026-12-19.md`、`docs/l9.5/gl-11a-const-len-expr-2026-12-19.md`、21 §253/§254。
 
+## P-481（B17-R28，GAP-25/GL-11j 批 117：Vec/String 容量·保留·交换删除 4 O 级；**待 Lead：P-462 未决**；B17 28/40）
+- **报告** `docs/l9.5/b17-r28-vec-string-capacity-opt-levels-2026-12-29.md`；探针 `docs/l9.5/p36-rust-diff-probes/b17r28/`（9 `.man` + README）；新 `miscompile_probes::b17_r28_vec_string_capacity_opt_levels`。
+- **实测（9 形×4 O 级；stderr 空）**：R1 `vec_retain` 偶数→6；R2 `vec_swap_remove(v,1)`→24；R3 `vec_truncate`→22；R4 `vec_with_capacity(8)`→1；R5 `vec_reserve(v,100)`→1；R6 `vec_clear`→0；R7 truncate+`vec_shrink_to_fit`→1；R8 `vec_try_reserve(v,10)`→1；R9 `string_reserve`/`string_capacity`→1；另验 string_clear→0、string_truncate(2)+shrink→2、retain x>1 len=4。
+- **可用**：`vec_retain(v, |x: i64| -> bool { return … })`（**闭包须写返回类型 `-> bool`**）；`vec_swap_remove(v, i)` 返回被删元素（末元素移入）；`vec_truncate`；`vec_with_capacity`/`vec_capacity`/`vec_reserve`/`vec_try_reserve`；`vec_clear`；`vec_shrink_to_fit`；`string_reserve`/`string_capacity`/`string_clear`/`string_truncate`/`string_shrink_to_fit`。
+- **限制**：闭包不写返回类型（`|x: i64| x % 2i64 == 0i64`）→ **E-PARSE-TYPE**（「闭包必须写返回类型：`|x: i64| -> i64 { ... }`」）。
+- **矩阵**：JSON `summary.r188` + MD `批 117`；行数 129 不变；`miscompile_probes` 132→**133/133**；tests 2058→**2059**；evidence OK（131/2063/6/2057/2059）；clippy 0；contract-bi PASS（sha `58cd568f…` 未变）；borrow 179；R-12 11/11。
+- **CI（读数 local 23:37:10–23:38:54）**：无新完成结果——B17 success 14 轮（R1、R3、R5、R6、R7、R8、R9、R10、R11-att2、R12-att2、R13、R14、R15、R16）；in_progress R17 `f8984819`（52321794196；~41min）、R18 `c5c1e2d8`（52322346513）、R19 `d1602875`（52323101149）、R20 `cbfaa564`（52323677104）、R21 `d6a08211`（52324377129）、R22 `da05e6cc`（52324908979）、R23 `d5ec377d`（52325476313）、R24 `682a6e10`（52326074866）、R25 `edfb58e3`（52326657846）、R26 `514b6639`（52327167362）、R27 `bf73f9d9`（52327700871）；B17-R28 queued；B17-R4 无独立 run。
+- **门**：锁 busy → 全量门未跑；B14 clean 0/40、B15 clean 0/40、B16 0/6、B17 0/28；不称 clean。
+- 状态：**B17 28/40**；B16 6/40（暂停时）；B15 40/40 收口；B13 40/40 自停；B9 clean 36/40 不变；IR-83 OPEN；GL-04c 未关闭；GL-07 F1；Gate-L NOT_PASSED；1.0 未完成；不发布/P0 不 waiver/L2；不预判 v57。
+- **⚠ 未决**：P-462 待 Lead 定级/归族；未新开 IR/P0、未修复。
+- 下一步：等 Lead 对 P-462 定级；回填 CI（B17-R17–R28）；锁窗口全量门；GL-11j 批 118+；SL-2；§9-7 verify；23 章同步。
+- **位置/证据**：`crates/lanc/tests/miscompile_probes.rs`、`docs/l9.5/p36-rust-diff-probes/b17r28/`、`docs/l9.5/p36-rust-diff-matrix-2026-12-27.{json,md}`、`docs/l9.5/b17-r28-vec-string-capacity-opt-levels-2026-12-29.md`、B17 台账 R28、P-481、21 §715。
+
 ## P-480（B17-R27，GAP-25/GL-11j 批 116：嵌套循环 + 二维数组/矩阵 4 O 级；**待 Lead：P-462 未决**；B17 27/40）
 - **报告** `docs/l9.5/b17-r27-nested-loops-matrix-opt-levels-2026-12-29.md`；探针 `docs/l9.5/p36-rust-diff-probes/b17r27/`（9 `.man` + README）；新 `miscompile_probes::b17_r27_nested_loops_matrix_opt_levels`。
 - **实测（9 形×4 O 级；stderr 空）**：N1 双 Vec for-in 交叉积→21；N2 嵌套范围→22；N3 `[[i64;2];2]` 索引→3；N4 2×2 矩阵乘 1922→130（低 8 位）；N5 三重 while→12；N6 嵌套 for+break→3；N7 Vec 点积→32；N8 内层上界依赖外层→6；N9 嵌套 for 解构元组→14。

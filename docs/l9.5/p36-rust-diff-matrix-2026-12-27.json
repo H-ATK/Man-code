@@ -838,6 +838,10 @@
     "r187": [
       "**B17-R27（R187；GAP-25/GL-11j 批 116：嵌套循环 + 二维数组/矩阵 4 O 级）**：N1 双 Vec for-in 交叉积→**21**；N2 嵌套范围→**22**；N3 `[[i64;2];2]` 索引→**3**；N4 2×2 矩阵乘 1922→**130**（低 8 位）；N5 三重 while→**12**；N6 嵌套 for+break→**3**；N7 Vec 点积→**32**；N8 内层上界依赖外层→**6**；N9 嵌套 for 解构元组→**14**（9 形×4 O 级、stderr 空）；记录：双 Vec 嵌套 for-in、嵌套范围、二维数组 `[[i64;2];2]`、矩阵乘、三重 while、内层 break、vec_get 点积、内层上界依赖外层、for (k,x) 解构可用",
       "新 `miscompile_probes::b17_r27_nested_loops_matrix_opt_levels`；`miscompile_probes` 131→**132/132**；探针 `b17r27/`（9 `.man` + README）；clippy 0；borrow 179 不变；R-12 11/11；tests 2057→**2058**；矩阵 129 行不变"
+    ],
+    "r188": [
+      "**B17-R28（R188；GAP-25/GL-11j 批 117：Vec/String 容量·保留·交换删除 4 O 级）**：R1 `vec_retain` 偶数→**6**；R2 `vec_swap_remove(v,1)`→**24**；R3 `vec_truncate`→**22**；R4 `vec_with_capacity(8)`→**1**；R5 `vec_reserve(v,100)`→**1**；R6 `vec_clear`→**0**；R7 truncate+`vec_shrink_to_fit`→**1**；R8 `vec_try_reserve(v,10)`→**1**；R9 `string_reserve`/`string_capacity`→**1**（9 形×4 O 级、stderr 空）；记录：`vec_retain` 闭包须写 `|x: i64| -> bool { … }`（不写返回类型 → E-PARSE-TYPE）；swap_remove 返回被删元素；truncate/with_capacity/capacity/reserve/try_reserve/clear/shrink_to_fit/string_reserve/string_capacity 可用",
+      "新 `miscompile_probes::b17_r28_vec_string_capacity_opt_levels`；`miscompile_probes` 132→**133/133**；探针 `b17r28/`（9 `.man` + README）；clippy 0；borrow 179 不变；R-12 11/11；tests 2058→**2059**；矩阵 129 行不变"
     ]
   },
   "rows": [
