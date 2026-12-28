@@ -1,3 +1,5 @@
+> **▶ D452（07:52）：B20 40/40 终稿 `c933bed3` 已验收（tests 2187；miscompile 261/261；CI 29 success；R37 DAP flake；clean 0/40；台账重建待核）；B20 停手；Lead 续派 B21 `b21-mainline`（GL-11j/GAP-25 批 245+；brief `b21-handoff-brief-2026-12-29.md`）；B20-R37 免费 att2 rerun 已授权（task-184）；B20 verify/independent 并行；不称 clean；无付费。**
+
 > **▶ D447（05:32）：Lead 已派新 AI `b20-mainline` 开 B20 R1–R40（GL-11j/GAP-25 批 206+；DSH subagent；无付费）；B19 40/40 已收口（`910f778f`；tests 2148；miscompile 222/222；clean 0/40）并停手；B20 唯一 core writer；B20 40/40 后停手报 Lead（不自行开 B21）；不称 clean；D398 待用户。**
 > **▶ D446（05:30）：B19 40/40 终稿 `910f778f` 已验收并收口（tests 2148；miscompile 222/222；CI 29 success/8 in_progress/2 queued；clean 0/40）；B19 已停手；Lead 续派新 AI `b20-mainline` 开 B20 R1–R40（GL-11j/GAP-25 批 206+；brief `b20-handoff-brief-2026-12-29.md`）；不称 clean；无付费。**
 > **▶ D441/D440/D431/D434**
