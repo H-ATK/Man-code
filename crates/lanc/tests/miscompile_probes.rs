@@ -3829,3 +3829,39 @@ fn b15_r19_control_flow_opt_levels() {
         cases.len()
     );
 }
+
+/// B15-R20（B15 第二十轮；GAP-25/GL-11j 编译器正确性——错编译检测体系化（批 67；String 操作 4 O 级））：
+/// 9 形状×4 O 级、stderr 空（归档 b15r20；exit code=返回值低 8 位）：
+/// W1 len→**3**；W2 push_str→**4**；W3 reverse+eq→**7**；W4 replace+eq→**16**；W5 pop→**2**；
+/// W6 truncate→**13**；W7 insert→**13**；W8 remove→**12**；W9 empty→**3**。
+/// 记录：string_pop/remove 返回 char（须绑定；否则 E-UNUSED-RESULT）；string_insert 第三参数是 char；string_replace 第二/三参数 &str。
+///
+/// 不写成已验证/通用安全；不新开 IR/P0 族；IR-83 保持 OPEN；B15 非 B13/B12/B11/B10/B9；不预判 v57。
+#[test]
+fn b15_r20_string_ops_opt_levels() {
+    let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../../docs/l9.5/p36-rust-diff-probes");
+    let cases: &[(&str, i32)] = &[
+        ("b15r20/W1_len.man", 3),
+        ("b15r20/W2_push_str.man", 4),
+        ("b15r20/W3_reverse_eq.man", 7),
+        ("b15r20/W4_replace.man", 16),
+        ("b15r20/W5_pop.man", 2),
+        ("b15r20/W6_truncate.man", 13),
+        ("b15r20/W7_insert.man", 13),
+        ("b15r20/W8_remove.man", 12),
+        ("b15r20/W9_empty.man", 3),
+    ];
+    for (rel, want) in cases {
+        let path = root.join(rel);
+        assert!(path.is_file(), "归档探针缺失：{}", path.display());
+        for opt in ["-O0", "-O2", "-O3", "-Os"] {
+            assert_eq!(
+                run_exit(&path, opt),
+                Some(*want),
+                "{rel} {opt}：String 操作运行值应恒为 {want}"
+            );
+        }
+    }
+    println!("B15_BATCH67_STRING_OPS cases={} opt_levels=4", cases.len());
+}

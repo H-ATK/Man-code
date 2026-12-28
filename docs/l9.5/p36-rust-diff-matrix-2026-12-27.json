@@ -638,6 +638,10 @@
     "r137": [
       "**B15-R19（R137；GAP-25/GL-11j 批 66：控制流组合 4 O 级）**：C1 while+continue→**25**；C2 loop+break→**10**；C3 嵌套 for 搜索→**13**；C4 for+break→**15**；C5 嵌套 while+break→**6**；C6 early return→**5**；C8 for+continue→**18**；C9 嵌套 while+continue+break→**8**；C10 while &&→**21**（9 形×4 O 级、stderr 空）；记录：`if` 表达式 E-PARSE-EXPR 不支持；C9 首次 -O2 rc=1 系瞬态（复跑 4× 各 O 全 8；非错编译；不登记 FN；累计第 3 次瞬态）",
       "新 `miscompile_probes::b15_r19_control_flow_opt_levels`；`miscompile_probes` 81→**82/82**；探针 `b15r19/`（9 `.man` + README）；clippy 0；borrow 179 不变；R-12 11/11；tests 2007→**2008**；矩阵 129 行不变"
+    ],
+    "r138": [
+      "**B15-R20（R138；GAP-25/GL-11j 批 67：String 操作 4 O 级）**：W1 len→**3**；W2 push_str→**4**；W3 reverse+eq→**7**；W4 replace+eq→**16**；W5 pop→**2**；W6 truncate→**13**；W7 insert→**13**；W8 remove→**12**；W9 empty→**3**（9 形×4 O 级、stderr 空）；记录：string_pop/remove 返回 char 须绑定（E-UNUSED-RESULT）；string_insert 第三参数 char；string_replace 参数 &str",
+      "新 `miscompile_probes::b15_r20_string_ops_opt_levels`；`miscompile_probes` 82→**83/83**；探针 `b15r20/`（9 `.man` + README）；clippy 0；borrow 179 不变；R-12 11/11；tests 2008→**2009**；矩阵 129 行不变"
     ]
   },
   "rows": [
