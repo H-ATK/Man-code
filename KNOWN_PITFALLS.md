@@ -159,6 +159,17 @@
 - **回归**：`crates/lanc/tests/const_array_len.rs`（17 负例）、`crates/lanc/tests/const_len_expr.rs`（表达式正例 + 22 负例）、`l-types` 单测、`const_eval_ops.rs`/`const_eval_float_cast.rs`（共享语义）、`grammar_contract`（G-S-27..30）。
 - **证据**：`docs/l9.5/gl-11a-const-array-len-2026-12-19.md`、`docs/l9.5/gl-11a-const-len-expr-2026-12-19.md`、21 §253/§254。
 
+## P-393（B14-R27，task-147 GL-04c M1 第十一刀：call_once init 调用图效果 OC-2/OC-3；代码轮；B14 27/40；未关闭 GL-04c）
+- **报告** `docs/l9.5/b14-r27-gl04c-m1-init-effects-2026-12-28.md`。
+- **改动**：`l-mir/verify.rs` 新 `call_once_forbidden_usage`（Rvalue allowlist：纯计算/读/原子/聚合/部分 Vec、Str 只读内建/Call 分类；allowlist 外=副作用/分配/未分类；`Call::Fn` 记边+不动点；Lib/Indirect/Dyn/Closure=间接/外部）+ `check_call_once_init_effects`（仅存在 `Rvalue::CallOnce` 站点时运行；复用 ISR 事实：forbidden/alloc_usage/blocking_usage/critical_section_usage/indirect_usage/unknown_external_usage/isr_static_usage(only_non_atomic)；命中 → E-UNSUPPORTED「`call_once` 的 init `NAME` 违反 OC-2/OC-3 效果约束：…」）；`verify_after_dce` hook；`drop_glue_allocs` 把 SpinLock/Once/SpinGuard 视为不分配（drop 为空/release；不再误当 alloc 效果）。
+- **实测**：正例 `init → helper → helper2`（纯计算）→ 7（run 0）；负例 5（helper `spin_lock` / `box_new` / `#[blocking]` / 传递 `spin_lock` / init 内 `call_once`）→ E-UNSUPPORTED OC-2/OC-3；R24 runs-once init 改 `static mut CALLS: AtomicU64 = 0` + `atomic_fetch_add_u64`（原子允许）→ 4 O 级 exit 0（a=1/b=1/read_calls=1）。
+- **测试**：新 `const_static::gl04c_m1_call_once_init_effects`；R24 `gl04c_m1_call_once` runs-once 改原子计数；const_static **18 passed**（12 M1）；l-hir/l-borrow/l-mir/l-types 测试过；clippy 0；contract-bi PASS；tests 1982→**1983**；evidence OK（129/1987/6/1981/1983）
+- **未做（M1 仍进行中；不关闭 GL-04c）**：once_get（缺 Option 类型；待 Lead）；OC-4..7/ISR/CS；#[no_alloc]；print/format/CS/static mut 单独负例未测（分类已在代码）；一般 borrow 边界（P-384）；多核/contention/ARM。
+- **CI 回填**：暂停期间队列已清——**R15–R26 全部 success（R20–R26 新确认）**；R1–R4/R8/R9 success；R10–R14 failure 保留（BI 漂移；修复前；R15 修复 4/4 success）；R27 待回填；R5–R7/R22 docs-only skip。
+- 门：锁 busy → 全量门未跑；不称 clean。状态：**B14 27/40**（连续制 D413；goal 恢复 active）；B13 40/40 自停（`5697b1ba`；clean 0/40）；B10 28、B11 6、B12 1 停；B9 clean 36/40 不变；IR-83 OPEN；GL-04a/GL-04c 🟡；GL-07 F1；Gate-L NOT_PASSED；1.0 未完成；不发布/P0 不 waiver/L2；不预判 v57。
+- 下一步：回填 R27 CI；once_get/Option 决策；OC-4..7/ISR/CS；锁窗口全量门。
+- **位置/证据**：`crates/l-mir/src/verify.rs`、`crates/lanc/tests/const_static.rs`、`docs/l9.5/b14-r27-gl04c-m1-init-effects-2026-12-28.md`、B14 台账 R27、P-393、21 §629。
+
 ## P-392（B14-R26，task-147 GL-04c M1 第十刀：call_once 聚合 T（tuple/struct）；代码轮；B14 26/40；**用户「本轮结束后先暂停」→ R26 后暂停**；未关闭 GL-04c）
 - **报告** `docs/l9.5/b14-r26-gl04c-m1-call-once-aggregate-2026-12-28.md`。
 - **改动**：`l-hir/check.rs` CallOnce arm 移除「仅标量 T」限制（T 由 Once<T> 决定；signature/FnRef/!is_decl/#[blocking] 仍检查）；`l-codegen-llvm/emit.rs` CallOnce：标量 T（Int/Bool/Char）payload 读仍 `load atomic <T> acquire`；**聚合 T：`fence acquire` + 普通 `load <T>`**（LLVM 原子 load 不支持聚合；fence acquire + load 等价 acquire）；state publish 仍 `store atomic i32 2 release`；phi 汇合。

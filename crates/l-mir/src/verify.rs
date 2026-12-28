@@ -77,6 +77,8 @@ pub fn verify_after_dce(
     if need_cs {
         critical_section_effects(mir, types, &alloc_uses, &blocking, &indirect, &mut diags);
     }
+    // GL-04c M1（B14-R27；OC-2/OC-3）：`call_once` init 调用图效果（仅存在 CallOnce 站点时才算）。
+    check_call_once_init_effects(mir, types, &mut diags);
 
     for (i, f) in mir.fns.iter().enumerate() {
         if f.is_decl {
@@ -402,6 +404,183 @@ fn isr_static_usage(
 /// 返回"可达的第一个 `#[blocking]` 函数名"；`None` = 不会阻塞。`#[blocking]` 标在
 /// 可能阻塞/睡眠的函数上（等 I/O、等锁、轮询睡眠），未来 `Mutex::lock` 会自带它。
 /// 只追 `Callee::Fn`（静态调用）；间接调用由 `indirect_usage` 在 ISR 调用图内拒绝（第 154 轮）。
+/// GL-04c M1（B14-R27；OC-2/OC-3）：`call_once` init 调用图内**禁用内置**——`spin_lock`（`SpinAcquire`）/`call_once`/`print`/`format`/分配内建（直接使用，沿直接调用图传播）。
+fn call_once_forbidden_usage(mir: &Mir) -> Vec<Option<String>> {
+    use crate::mir::{Callee, Rvalue, Statement};
+    let n = mir.fns.len();
+    let mut direct: Vec<Option<String>> = vec![None; n];
+    let mut calls: Vec<Vec<usize>> = vec![Vec::new(); n];
+    for (i, f) in mir.fns.iter().enumerate() {
+        for block in &f.blocks {
+            for stmt in &block.stmts {
+                let Statement::Assign { value, .. } = stmt else {
+                    continue;
+                };
+                // 允许表：纯计算/读/原子/聚合/调用（调用再分类）；其余一律视为副作用/分配/未分类操作。
+                let allowed = matches!(
+                    value,
+                    Rvalue::Use(_)
+                        | Rvalue::Const(_)
+                        | Rvalue::Binary { .. }
+                        | Rvalue::BinaryUnchecked { .. }
+                        | Rvalue::Unary { .. }
+                        | Rvalue::Cast { .. }
+                        | Rvalue::PtrOffset { .. }
+                        | Rvalue::GlobalAddr { .. }
+                        | Rvalue::NullPtr
+                        | Rvalue::Repeat { .. }
+                        | Rvalue::AtomicLoad { .. }
+                        | Rvalue::AtomicRmw { .. }
+                        | Rvalue::AtomicCmpxchg { .. }
+                        | Rvalue::AtomicStore { .. }
+                        | Rvalue::MemReplace { .. }
+                        | Rvalue::MemSwap { .. }
+                        | Rvalue::Fence { .. }
+                        | Rvalue::Transparent { .. }
+                        | Rvalue::MakeHidden { .. }
+                        | Rvalue::Aggregate { .. }
+                        | Rvalue::Ref { .. }
+                        | Rvalue::OverflowFlag { .. }
+                        | Rvalue::EnumTag { .. }
+                        | Rvalue::EnumPayload { .. }
+                        | Rvalue::StrLit { .. }
+                        | Rvalue::AssertSeq { .. }
+                        | Rvalue::VecGet { .. }
+                        | Rvalue::VecLen { .. }
+                        | Rvalue::VecCapacity { .. }
+                        | Rvalue::VecContains { .. }
+                        | Rvalue::VecPosition { .. }
+                        | Rvalue::VecBinarySearch { .. }
+                        | Rvalue::StrEq { .. }
+                        | Rvalue::StrCmp { .. }
+                        | Rvalue::StrPred { .. }
+                        | Rvalue::StrFind { .. }
+                        | Rvalue::StrRfind { .. }
+                        | Rvalue::StrTrim { .. }
+                        | Rvalue::StrReverse { .. }
+                        | Rvalue::StringEq { .. }
+                        | Rvalue::StringEqStr { .. }
+                        | Rvalue::Call { .. }
+                );
+                let label: Option<&str> = if allowed {
+                    match value {
+                        Rvalue::Call { callee, .. } => match callee {
+                            Callee::Fn(id) => {
+                                let c = id.0 as usize;
+                                if c < n {
+                                    calls[i].push(c);
+                                }
+                                None
+                            }
+                            _ => Some("间接调用/外部/库函数"),
+                        },
+                        _ => None,
+                    }
+                } else {
+                    Some("副作用/分配/未分类操作")
+                };
+                if let Some(l) = label {
+                    if direct[i].is_none() {
+                        direct[i] = Some(l.to_string());
+                    }
+                }
+            }
+        }
+    }
+    // 不动点：谁（直接/间接）调到含禁用效果的函数，谁就算违反。
+    let mut changed = true;
+    while changed {
+        changed = false;
+        for i in 0..n {
+            if direct[i].is_some() {
+                continue;
+            }
+            if let Some(c) = calls[i].iter().find(|c| direct[**c].is_some()) {
+                direct[i] = direct[*c].clone();
+                changed = true;
+            }
+        }
+    }
+    direct
+}
+
+/// GL-04c M1（B14-R27；OC-2/OC-3）：对每个 `Rvalue::CallOnce { init, .. }` 站点，检查 init 的**调用图效果**（复用 ISR 效果事实）：
+/// 不得含 spin_lock/call_once/print/format/分配内建、分配/释放、`#[blocking]`/阻塞、临界区、间接调用/闭包/fn 指针/dyn、
+/// 未知外部/库函数/extern、`static mut`/非原子可变静态。纯直接 helper / 原子 / 只读 immutable static 允许。
+fn check_call_once_init_effects(mir: &Mir, types: &TypeTable, diags: &mut Vec<Diagnostic>) {
+    use crate::mir::{Rvalue, Statement};
+    let mut sites: Vec<(Span, u32)> = Vec::new();
+    for f in &mir.fns {
+        for b in &f.blocks {
+            for st in &b.stmts {
+                if let Statement::Assign {
+                    value: Rvalue::CallOnce { init, .. },
+                    ..
+                } = st
+                {
+                    sites.push((f.span, init.0));
+                }
+            }
+        }
+    }
+    if sites.is_empty() {
+        return;
+    }
+    let n = mir.fns.len();
+    let forbidden = call_once_forbidden_usage(mir);
+    let alloc_uses = alloc_usage(mir, types);
+    let blocking = blocking_usage(mir);
+    let indirect = indirect_usage(mir, types);
+    let cs_uses = critical_section_usage(mir);
+    let unknown = unknown_external_usage(mir);
+    let unsafe_statics = isr_static_usage(mir, types, true, false);
+    for (span, init) in sites {
+        let i = init as usize;
+        if i >= n {
+            continue;
+        }
+        let mut parts: Vec<String> = Vec::new();
+        if let Some(v) = forbidden.get(i).and_then(|x| x.as_deref()) {
+            parts.push(format!("禁用内置 `{v}`"));
+        }
+        if alloc_uses.get(i).copied().unwrap_or(false) {
+            parts.push("分配/释放（alloc/free 或 Drop 堆类型）".to_string());
+        }
+        if let Some(v) = blocking.get(i).and_then(|x| x.as_deref()) {
+            parts.push(format!("阻塞 `#[blocking]`/`{v}`"));
+        }
+        if cs_uses.get(i).copied().unwrap_or(false) {
+            parts.push("临界区 `critical_section_enter`".to_string());
+        }
+        if let Some(v) = indirect.get(i).and_then(|x| x.as_deref()) {
+            parts.push(format!("间接调用（{v}）"));
+        }
+        if let Some(v) = unknown.get(i).and_then(|x| x.as_deref()) {
+            parts.push(format!("未知外部/库函数（{v}）"));
+        }
+        if let Some(v) = unsafe_statics.get(i).and_then(|x| x.as_deref()) {
+            parts.push(format!("可变静态/`static mut`（{v}）"));
+        }
+        if parts.is_empty() {
+            continue;
+        }
+        let iname = &mir.fns[i].name;
+        diags.push(
+            Diagnostic::error(
+                codes::UNSUPPORTED,
+                span,
+                format!(
+                    "`call_once` 的 init `{iname}` 违反 OC-2/OC-3 效果约束：{}",
+                    parts.join("；")
+                ),
+            )
+            .with_help(
+                "init 调用图只能：纯计算 / 直接纯 helper / 原子 / 只读 immutable static；不得 spin_lock/call_once/alloc/print/blocking/CS/间接/未知外部/static mut",
+            ),
+        );
+    }
+}
+
 fn blocking_usage(mir: &Mir) -> Vec<Option<String>> {
     use crate::mir::{Callee, Rvalue, Statement};
     let n = mir.fns.len();
@@ -2564,6 +2743,8 @@ fn drop_glue_allocs(types: &TypeTable, ty: TyId) -> bool {
         TyData::String | TyData::Vec(_) | TyData::Box(_) | TyData::HashMap { .. } => true,
         // 第 157 轮：`Cap<T>` 的析构是空操作（needs_drop=true 只用于 move 追踪），不算分配。
         TyData::Shared(_) | TyData::Cap(_) => false,
+        // GL-04c M1（B14-R27）：SpinLock/Once 析构为空操作、SpinGuard 析构为 release store——都不分配，不算 alloc 效果。
+        TyData::SpinLock(_) | TyData::Once(_) | TyData::SpinGuard(_) => false,
         TyData::Array { elem, .. } => drop_glue_allocs(types, *elem),
         TyData::Tuple(items) => items.iter().any(|t| drop_glue_allocs(types, *t)),
         TyData::Struct(id) => types

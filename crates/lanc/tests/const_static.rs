@@ -928,7 +928,7 @@ fn gl04c_m1_guard_loop_scope_and_sl6() {
 // ---------------------------------------------------------------- GL-04c M1（B14-R24 第八刀；task-147）：`call_once(&ONCE, init) -> T`（init 须直接函数项；state acquire→Done? 读 payload : call init→store payload→release Done；标量 T 切片）
 /// GL-04c M1 第八刀（B14-R24；task-147；**call_once 第一版（标量 T）**）：
 /// `call_once(&*O, init)` → T：state acquire load → Done(2)? 读 payload : `call init()` → store payload → release store Done；IR 有 `load atomic i32 acquire` / `call i64 @l.init()` / `store atomic i32 2 release` / `phi i64`。
-/// **runs-once 验证（无 static mut）**：`init` 用 `spin_lock(&*L)` 读 payload v、写回 v+1、返回 v+1；`call_once` 两次 → a=1、b=1；`peek()` → L payload=1（init 仅跑一次；第二次走 Done 读 payload）。`--run` exit 0。
+/// **runs-once 验证**：`static mut CALLS: AtomicU64 = 0`；`init` 用 `atomic_fetch_add_u64(CALLS, 1, 4)` 计数（old+1）；`call_once` 两次 → a=1、b=1；`read_calls()` → 1（init 仅跑一次；第二次走 Done 读 payload）。`--run` exit 0。R27 起 init 内 spin_lock 被 OC-2/OC-3 拒，故改用原子计数。
 /// 本地 `Once<u64>`：`call_once(&o, init)` 可。
 /// 拒绝：`call_once(O, init)` / `call_once(&O, init)`（E-UNSUPPORTED：需 `&Once<T>`，static 用 `&*ONCE`）；`let f = init; call_once(&*O, f)`（init 须直接函数项；E-UNSUPPORTED）；`call_once(&*O, 5u64)`；`call_once(&*O)`（E-CALL-ARITY）；`fn bad(x: i64) u64` 签名不符（E-TYPE-MISMATCH `fn() -> u64`）。
 /// 未做：`once_get`（缺 Option 语言类型）；聚合 T 的 call_once（下一刀）；`#[blocking]`/`#[no_alloc]` 的 init 约束、ISR/CS、OC-1..7 完整规则；extern init 负例未测（`is_decl` 分支已实现）。
@@ -940,22 +940,22 @@ fn on_panic() ! {
     loop { }
 }
 static O: Once<u64> = once_new()
-static L: SpinLock<u64> = spin_new(0u64)
+static mut CALLS: AtomicU64 = 0
 fn init() u64 {
-    let mut g = spin_lock(&*L)
-    let v: u64 = *g
-    *g = v + 1u64
-    return v + 1u64
+    unsafe {
+        let old: u64 = atomic_fetch_add_u64(CALLS, 1u64, 4u32)
+        return old + 1u64
+    }
 }
-fn peek() u64 {
-    let g = spin_lock(&*L)
-    let v: u64 = *g
-    return v
+fn read_calls() u64 {
+    unsafe {
+        return atomic_load_u64(CALLS, 0u32)
+    }
 }
 fn main() i64 {
     let a: u64 = call_once(&*O, init)
     let b: u64 = call_once(&*O, init)
-    let n: u64 = peek()
+    let n: u64 = read_calls()
     if a != 1u64 { return 1i64 }
     if b != 1u64 { return 2i64 }
     if n != 1u64 { return 3i64 }
@@ -1116,4 +1116,55 @@ fn gl04c_m1_call_once_aggregate() {
         ok,
         "struct call_once 两次应 --run（Pt(3,4) / Pt(3,4)；exit 0）：{stderr}"
     );
+}
+
+// ---------------------------------------------------------------- GL-04c M1（B14-R27 第十一刀；task-147）：`call_once` init 调用图效果（OC-2/OC-3）——禁 spin_lock/call_once/alloc/print/blocking/CS/间接/外部/static mut；纯 helper 允许
+/// GL-04c M1 第十一刀（B14-R27；task-147）：**init 调用图效果检查（OC-2/OC-3）**实现于 `l-mir/verify.rs`：
+/// 对每个 `Rvalue::CallOnce { init }` 站点，复用 ISR 效果事实检查 init **直接调用图**：禁 `spin_lock`/`call_once`/print/format/分配内建（Rvalue allowlist 外一律视为副作用）、分配/释放（alloc/free/Drop 堆类型）、`#[blocking]`/阻塞、临界区、间接调用/闭包/fn 指针/dyn、未知外部/库函数/extern、`static mut`/非原子可变静态；`static mut AtomicU64` 原子允许（仅 README/OC：可读 immutable static/原子）。
+/// 正例：`init → helper → helper2`（纯计算）→ `call_once` 得 7，`--run` exit 0。
+/// 负例（均 `E-UNSUPPORTED`「init `init` 违反 OC-2/OC-3 效果约束」）：helper 内 `spin_lock`；helper 内 `box_new`；helper 为 `#[blocking]`；`init→helper→helper2`（传递 `spin_lock`）；helper 内 `call_once`（重入禁）。
+/// 另：`drop_glue_allocs` 把 SpinLock/Once/SpinGuard 视为不分配（drop 为空/release；不计 alloc 效果）。
+/// 未做：print/format/CS/static mut 的单独负例（分类已含）；once_get（缺 Option）；ISR/CS；不关闭 GL-04c；不称安全；不新开 IR/P0；不预判 v57。
+#[test]
+fn gl04c_m1_call_once_init_effects() {
+    let hdr = "#[panic_handler]\nfn on_panic() ! {\n    loop { }\n}\nstatic O: Once<u64> = once_new()\nstatic L: SpinLock<u64> = spin_new(0u64)\n";
+    // 正例：纯 helper 链
+    let ok_src = format!(
+        "{hdr}fn helper2() u64 {{\n    return 3u64\n}}\nfn helper() u64 {{\n    return helper2() + 4u64\n}}\nfn init() u64 {{\n    return helper()\n}}\nfn main() i64 {{\n    let a: u64 = call_once(&*O, init)\n    if a != 7u64 {{ return 1i64 }}\n    return 0i64\n}}\n"
+    );
+    let src = source("gl04c_m1_call_once_init_effects_ok.man", &ok_src);
+    let (ok, stderr) = compile(&["--run"], &src);
+    assert!(ok, "init→纯 helper 链应可 --run（7，exit 0）：{stderr}");
+
+    let bad_cases: &[(&str, &str)] = &[
+        (
+            "gl04c_m1_init_effect_spin.man",
+            "fn helper() u64 {\n    let g = spin_lock(&*L)\n    let v: u64 = *g\n    return v\n}\nfn init() u64 {\n    return helper()\n}\nfn main() i64 {\n    let a: u64 = call_once(&*O, init)\n    return 0i64\n}\n",
+        ),
+        (
+            "gl04c_m1_init_effect_alloc.man",
+            "fn helper() u64 {\n    let b: Box<i64> = box_new(7i64)\n    return box_take(b) as u64\n}\nfn init() u64 {\n    return helper()\n}\nfn main() i64 {\n    let a: u64 = call_once(&*O, init)\n    return 0i64\n}\n",
+        ),
+        (
+            "gl04c_m1_init_effect_blocking.man",
+            "#[blocking]\nfn helper() u64 {\n    return 7u64\n}\nfn init() u64 {\n    return helper()\n}\nfn main() i64 {\n    let a: u64 = call_once(&*O, init)\n    return 0i64\n}\n",
+        ),
+        (
+            "gl04c_m1_init_effect_transitive.man",
+            "fn helper2() u64 {\n    let g = spin_lock(&*L)\n    let v: u64 = *g\n    return v\n}\nfn helper() u64 {\n    return helper2()\n}\nfn init() u64 {\n    return helper()\n}\nfn main() i64 {\n    let a: u64 = call_once(&*O, init)\n    return 0i64\n}\n",
+        ),
+        (
+            "gl04c_m1_init_effect_reentry.man",
+            "fn helper() u64 {\n    let x: u64 = call_once(&*O, init2)\n    return x\n}\nfn init2() u64 {\n    return 9u64\n}\nfn init() u64 {\n    return helper()\n}\nfn main() i64 {\n    let a: u64 = call_once(&*O, init)\n    return 0i64\n}\n",
+        ),
+    ];
+    for (name, body) in bad_cases {
+        let bad = source(name, &format!("{hdr}{body}"));
+        let (ok, stderr) = compile(&["--check"], &bad);
+        assert!(!ok, "{name} 应被 OC-2/OC-3 拒");
+        assert!(
+            stderr.contains("E-UNSUPPORTED") && stderr.contains("OC-2/OC-3"),
+            "{name} 应报 E-UNSUPPORTED（OC-2/OC-3）：{stderr}"
+        );
+    }
 }
