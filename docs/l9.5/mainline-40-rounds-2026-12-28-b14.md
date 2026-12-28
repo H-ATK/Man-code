@@ -211,3 +211,14 @@
 - 门：锁 busy → 全量门未跑；B14-R21 不称 clean。
 - 状态：**B14 21/40**（连续制 D413）；非 B13/B12/B11/B10/B9；B13 40/40 自停（clean 0/40）；B9 clean 36/40 不变；IR-83 OPEN；GL-04a/GL-04c 🟡；GL-07 F1；Gate-L NOT_PASSED；1.0 未完成；不发布/P0 不 waiver/L2；不预判 v57。
 - 下一步（B14-R22+）：回填 R17–R21 CI；按 Lead 决策处理 Option（once_get 前置）/SL-2，或先做 call_once HIR 检查；ISR/CS/#[no_alloc]；锁窗口全量门。
+| B14-R22 | 2026-12-29 | **GL-04c M1 阶段盘点 + 待 Lead 决策（docs-only `[skip ci]`）**：`gl-04c-m1-status-and-decisions-2026-12-29.md`——已落 R9–R11/R14/R16–R20（类型/布局/白名单、构造器、spin_lock CAS acquire+guard 读/写/drop release、static 可写 global（直接+聚合）、SL-3 禁调用、循环作用域、SL-6 由 SL-3 覆盖、BI 同步）；**未落：SL-2 强制（P-384 已知缺口）、call_once/once_get（缺 Option 语言类型；待 Lead 决策）、OC-1..7、ISR/CS、blocking-effect、#[no_alloc]、contention/多核/ARM**；待决策 D-M1-A（Option/once_get 返回形态）、B（SL-2 borrow 专项 vs 记录未强制）、C（ISR/CS/effects 范围）、D（static `&LOCK` 便利性）；建议 M1 第一里程碑=非竞争单线程 x86_64（不关闭 GL-04c、不称安全）；无代码/测试改动（tests 1980；evidence 129/1984/6/1978/1980）；**CI：R1–R4/R8/R9/R15/R16 success；R10–R14 failure 保留；R17–R21 in_progress；R22 docs-only skip**；锁 busy 全量门未跑；B14 22/40 | 无测试改动；tests 1980；evidence OK（129/1984/6/1978/1980）不变；borrow 179；矩阵 129；R-12 11/11 | **CI：R1–R4/R8/R9/R15/R16 4/4 success；R10–R14 failure（BI 漂移；保留）；R17–R21 in_progress**；全量门未跑（锁 busy） | `gl-04c-m1-status-and-decisions-2026-12-29.md` |
+
+## B14-R22（2026-12-29，B14 第二十二轮；GL-04c M1 阶段盘点 + 待 Lead 决策；docs-only）
+- 报告 `gl-04c-m1-status-and-decisions-2026-12-29.md`。
+- 已落：R9 类型/布局/白名单；R10 构造器+MakeHidden+static/IR；R11 move/borrow；R14 spin_lock CAS acquire + guard 读 + drop release + static 发 global；R16 `*g=` 写；R17 聚合 static global；R19 SL-3 效果禁令；R20 循环作用域 + SL-6 由 SL-3 覆盖；R15 BI 同步（CI 4/4 success 确认）。
+- **未落（不关闭 GL-04c；不称 M1 完成/安全）**：SL-2 强制（P-384 已知缺口）；call_once/once_get（**Option 语言类型缺失→待 Lead 决策**）；OC-1..7；ISR/CS；blocking-effect；#[no_alloc]；contention/多核/ARM；SL-3 近似（仅 let 绑定/块作用域/Struct 放行）；`spin_lock(&L)` 不接受（须 `&*LOCK`）；`H.lock` 直接访问不支持。
+- **待 Lead 决策**：D-M1-A Option/once_get 返回形态；D-M1-B SL-2 borrow 专项 vs 记录未强制；D-M1-C ISR/CS/effects 范围；D-M1-D static `&LOCK` 便利性。
+- 建议 M1 第一里程碑口径 = 非竞争、单线程、x86_64（R9–R20）；call_once/once_get/OC/ISR/CS 留 M2 或加时；**不写 1.0 就绪、不关闭 GL-04c**。
+- 无代码/测试改动：tests **1980**；evidence OK（129/1984/6/1978/1980）；borrow 179；矩阵 129；R-12 11/11。CI：R1–R4/R8/R9/R15/R16 success；R10–R14 failure 保留；R17–R21 in_progress；R22 docs-only `[skip ci]`。门：锁 busy → 全量门未跑；不称 clean。
+- 状态：**B14 22/40**（连续制 D413）；B13 40/40 自停（clean 0/40）；B9 clean 36/40 不变；IR-83 OPEN；GL-04a/GL-04c 🟡；GL-07 F1；Gate-L NOT_PASSED；1.0 未完成；不发布/P0 不 waiver/L2；不预判 v57。
+- 下一步（B14-R23+）：等 Lead 决策；回填 R17–R21 CI；若未决可先做 call_once HIR 检查层或 GL-11j 批 49；锁窗口全量门。

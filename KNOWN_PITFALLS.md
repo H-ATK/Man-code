@@ -159,6 +159,16 @@
 - **回归**：`crates/lanc/tests/const_array_len.rs`（17 负例）、`crates/lanc/tests/const_len_expr.rs`（表达式正例 + 22 负例）、`l-types` 单测、`const_eval_ops.rs`/`const_eval_float_cast.rs`（共享语义）、`grammar_contract`（G-S-27..30）。
 - **证据**：`docs/l9.5/gl-11a-const-array-len-2026-12-19.md`、`docs/l9.5/gl-11a-const-len-expr-2026-12-19.md`、21 §253/§254。
 
+## P-388（B14-R22，GL-04c M1 阶段盘点 + 待 Lead 决策；docs-only；B14 22/40；未关闭 GL-04c）
+- **报告** `docs/l9.5/gl-04c-m1-status-and-decisions-2026-12-29.md`（已落/未落/待决策/建议口径）。
+- **已落**：R9 类型/布局/T 白名单；R10 spin_new/once_new + MakeHidden + static/IR；R11 move/borrow/`&*LOCK`；R14 spin_lock CAS acquire + guard 读 + drop release + static `internal global`；R16 `*g=` 写（`let mut g`）；R17 聚合 static 递归 global；R19 SL-3（guard 存活期禁调用/分配/嵌套锁/CS → E-UNSUPPORTED；作用域=块）；R20 循环体作用域 + SL-6 由 SL-3 覆盖；R15 BI 同步（CI 4/4 success）。
+- **未落（不称 M1 完成/安全；不关闭 GL-04c）**：**SL-2 强制**（P-384 已知缺口：借用后移动整本地不被拦；String/Vec 同形）；**call_once/once_get**（**无 Option 语言类型→once_get 前置；待 Lead 决策**）；OC-1..7；ISR/CS；blocking-effect；#[no_alloc]；contention/多核/ARM；SL-3 近似（仅 let 绑定/块作用域/Struct 放行）；`spin_lock(&L)` 不接受（须 `&*LOCK`）；`H.lock` 直接访问不支持。
+- **待 Lead 决策**：D-M1-A Option/once_get 返回形态；D-M1-B SL-2 borrow 专项 vs 记录未强制；D-M1-C ISR/CS/effects 范围；D-M1-D static `&LOCK` 便利性。建议 M1 第一里程碑=非竞争单线程 x86_64（R9–R20）。
+- 无代码/测试改动：tests **1980**；evidence OK（129/1984/6/1978/1980）；borrow 179；矩阵 129；R-12 11/11。CI：R1–R4/R8/R9/R15/R16 success；R10–R14 failure 保留；R17–R21 in_progress；R22 docs-only skip。门：锁 busy → 全量门未跑；不称 clean。
+- 状态：**B14 22/40**（连续制 D413）；B13 40/40 自停（`5697b1ba`；clean 0/40）；B10 28、B11 6、B12 1 停；B9 clean 36/40 不变；IR-83 OPEN；GL-04a/GL-04c 🟡；GL-07 F1；Gate-L NOT_PASSED；1.0 未完成；不发布/P0 不 waiver/L2；不预判 v57。
+- 下一步：等 Lead 决策；回填 R17–R21 CI；可先 call_once HIR 检查层或 GL-11j 批 49；锁窗口全量门。
+- **位置/证据**：`docs/l9.5/gl-04c-m1-status-and-decisions-2026-12-29.md`、B14 台账 R22、P-388、21 §624。
+
 ## P-387（B14-R21，GAP-25/GL-11j 批 48：数组 `[T; N]` 4 O 级；miscompile 64/64；**CI R15 修复 4/4 success、R16 success**；B14 21/40）
 - **新测试** `miscompile_probes::b14_r21_array_opt_levels`（归档 b14r21）：A1→**12**；A2→**12**；A3→**10**；A4→**5**；A5→**5**；A6→**14**；A7→**60**（7×4 O 级、stderr 空）。
 - **记录**：数组字面量/重复 `[v;N]`/下标读/下标赋值/嵌套数组/结构体数组/`usize` 下标（while `i:usize`；for `i as usize`）均正确、4 O 一致。

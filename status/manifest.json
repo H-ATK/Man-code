@@ -1,8 +1,8 @@
 {
   "stage": "**B13 40/40 完成/自停（2026-12-27；新批）**：R1–R36 产品/修复/测试（A65–A68 FIXED；C12 CLOSED；批 15–40；tests 1963；miscompile 56/56；矩阵 129 行）；R37–R39 收尾审计（docs-only）；**R40 终稿/自停（`b13-final-2026-12-27.md`）**；borrow 179；探针 b13r1–b13r31；**B9 40/40、clean 36/40（D355）**；B12 停 1/40、B11 停 6/40、B10 停 28/40 保留；**CI：29 轮 4/4（R1–R33；R9 att2=P-18）；R34/R36 in_progress；R35 att1 Windows infra failure（QEMU 未安装；tests skipped；rerun 403 待 Lead）**；**B13 0 clean（锁全期 busy；全量门未跑；不宣称 clean）**；IR-83 OPEN；GL-04a/GL-04c 🟡；GL-07 CLOSED（F1）；Gate-L NOT_PASSED；1.0 未完成；不发布/P0 不 waiver/L2；不预判 v57；**自停**；未完成/交接见终稿 §4/§6；⚠AGENTS 22,997B>14KB/HANDOFF 73KB>8KB 待 Lead。",
-  "updated_at": "2026-12-28T13:38:32+08:00",
+  "updated_at": "2026-12-28T13:39:39+08:00",
   "tests": 1980,
-  "commit": "B14-R21（本轮单 commit；见 git log）",
+  "commit": "B14-R22（GL-04c M1 阶段盘点 + 待 Lead 决策；docs-only）",
   "release_status": "NO_RELEASED_VERSION；Gate-L NOT_PASSED；1.0 未完成；发布仅用户决定",
   "release_policy": {
     "decision": "D121–D125",
@@ -40,7 +40,7 @@
     "status": "frozen"
   },
   "tasks": {
-    "mainline": "B14 R21/40（连续制 D413；B13 40/40 自停 clean 0/40）；R1–R4 批41–44（CI 4/4）；R8 批45（CI 4/4）；R9 M1（CI 4/4）；R14 spin_lock/SpinGuard 读+release；R15 CI 修复 BI 单源（4/4 success）；R16 `*g = v` 写（CI success）；R17 聚合 static global；R18 SL-2 边界（P-384 缺口）；R19 SL-3 效果禁令；R20 guard 循环作用域/SL-6 覆盖；**R21 批48 数组（b14r21；64/64；tests 1980；evidence 129/1984/6/1978/1980）**；M1 进行中（未实现 SL-2 强制/call_once/once_get（Option 前置待 Lead）/ISR/CS；未关闭 GL-04c）；锁 busy → 全量门未跑；CI R10–R14 failure 保留、R17–R21 待回填；B12 1/B11 6/B10 28 停；B9 clean 36/40；D398 待用户",
+    "mainline": "B14 R22/40（连续制 D413；B13 40/40 自停 clean 0/40）；已落 R9–R11/R14/R16–R20（M1 类型/构造器/spin_lock 读+写+drop release/static global/SL-3/循环作用域/SL-6 覆盖）；R21 批48 数组（64/64；tests 1980）；**R22 M1 阶段盘点 + 待 Lead 决策（docs-only）：未落 SL-2 强制（P-384）、call_once/once_get（缺 Option 语言类型）、OC-1..7、ISR/CS、#[no_alloc]；待决策 D-M1-A/B/C/D；建议 M1 第一里程碑=非竞争单线程 x86_64**；M1 进行中（未关闭 GL-04c）；锁 busy → 全量门未跑；CI R10–R14 failure 保留、R17–R21 in_progress；B12 1/B11 6/B10 28 停；B9 clean 36/40；D398 待用户",
     "gate_l": "task-114/115 已交；task-127/130 verify 待；task-133 A57 PASS；GL-07 CLOSED（F1 限定）；B10/B11 复核待",
     "docs": "task-113/116/117/126/128/135–139 已验收；B5 教程 v0.3.3；R-03 修待 verify",
     "done": "task-99/100/105–113/115–117/126/128/133/135–140 completed",
@@ -394,15 +394,15 @@
   "gl01_glibc": "D412: Rocky 10.3 current bundle clean VM strict air-gap 62/0/3 PASS (task-168 092760f3; full toolchain pass; doctor 0/0; LLVM found; tar/rpm/D180/rollback; --run ENV crt/gcc; deb untested). Ubuntu 24.04 pass, Fedora 43 pass, Rocky 10.3 pass; Rocky 9.9 overall fail 52/10/3 (glibc 2.34 lacks GLIBC_2.38; lanc/install/rpm/rollback run). lanc=musl static-pie no glibc; full toolchain min glibc >=2.38. Old F-04 33/0/1 kept; current Rocky10 evidence=task-168. D398 minimum-glibc boundary still pending user; not close GL-01/GL-10/Gate-L; no clean; no release",
   "goal": "goal-522f0f38-5b14-4af2-8b2f-887af6b36120 paused/disarmed rev2 (system refused model resume; create duplicate rejected); user may resume goal in UI if auto-continuation desired; Lead operating via user instruction/tasks",
   "b14": {
-    "state": "B14 21/40 ACTIVE（R21 GAP-25 批48 数组 7 形；miscompile 64/64；tests 1980；CI R15/R16 success、R17–R20 in_progress；GL-04c M1 进行中；连续制 D413；锁 busy 全量门未跑；B13 40/40 自停 clean 0/40；非 B9）",
-    "rounds_done": 21,
+    "state": "B14 22/40 ACTIVE（R22 GL-04c M1 阶段盘点 + 待 Lead 决策（docs-only）；未落 SL-2 强制/call_once/once_get（缺 Option）/OC/ISR/CS；CI R1–R4/R8/R9/R15/R16 success；R10–R14 failure 保留；R17–R21 in_progress；锁 busy 全量门未跑；连续制 D413）",
+    "rounds_done": 22,
     "rounds_total": 40,
     "mainline_started": true,
-    "rounds_committed": 21,
-    "current_round": 21,
+    "rounds_committed": 22,
+    "current_round": 22,
     "ledger": "docs/l9.5/mainline-40-rounds-2026-12-28-b14.md",
-    "report": "docs/l9.5/b14-r21-array-opt-levels-2026-12-28.md",
-    "ci_backfill": "B14-R1–R4/R8/R9/R15/R16 4/4 success；R10–R14 Windows step13 failure（BI 漂移；保留）；R17–R20 in_progress；R21 待回填；R5–R7 docs-only skip"
+    "report": "docs/l9.5/gl-04c-m1-status-and-decisions-2026-12-29.md",
+    "ci_backfill": "B14-R1–R4/R8/R9/R15/R16 success；R10–R14 Windows step13 failure（BI 漂移；保留）；R17–R21 in_progress；R22 docs-only skip；R5–R7 docs-only skip"
   },
   "paused": false,
   "resumed": {
