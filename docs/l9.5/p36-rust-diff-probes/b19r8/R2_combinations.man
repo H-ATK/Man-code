@@ -1,0 +1,34 @@
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+fn choose(a: &[i64], start: usize, need: usize, cur: &mut Vec<i64>, out: &mut [i64]) {
+    if need == 0usize {
+        out[0] = out[0] + 1i64
+        let mut s: i64 = 0i64
+        let mut i: usize = 0usize
+        while i < vec_len(cur) {
+            s = s + cur[i]
+            i = i + 1usize
+        }
+        out[1] = out[1] + s
+        return
+    }
+    let mut i: usize = start
+    while i < 5usize {
+        vec_push(cur, a[i])
+        choose(a, i + 1usize, need - 1usize, cur, out)
+        let gone: i64 = vec_pop(cur)
+        if gone == 999999i64 {
+            out[0] = 0i64
+        }
+        i = i + 1usize
+    }
+}
+fn main() i64 {
+    let a: [i64; 5] = [1i64, 2i64, 3i64, 4i64, 5i64]
+    let mut cur: Vec<i64> = vec_new()
+    let mut out: [i64; 2] = [0i64, 0i64]
+    choose(&a, 0usize, 2usize, &mut cur, &mut out)
+    return out[0] * 10i64 + out[1]
+}

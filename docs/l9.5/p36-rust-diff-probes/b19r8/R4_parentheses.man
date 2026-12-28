@@ -1,0 +1,22 @@
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+fn gen(open: i64, close: i64, n: i64, out: &mut [i64]) {
+    if open == n && close == n {
+        out[0] = out[0] + 1i64
+        out[1] = out[1] + open
+        return
+    }
+    if open < n {
+        gen(open + 1i64, close, n, out)
+    }
+    if close < open {
+        gen(open, close + 1i64, n, out)
+    }
+}
+fn main() i64 {
+    let mut out: [i64; 2] = [0i64, 0i64]
+    gen(0i64, 0i64, 3i64, &mut out)
+    return out[0] * 10i64 + out[1]
+}

@@ -1,0 +1,24 @@
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+fn ways(a: &[i64], start: usize, rem: i64, used: i64, out: &mut [i64]) {
+    if rem == 0i64 {
+        out[0] = out[0] + 1i64
+        out[1] = out[1] + used
+        return
+    }
+    let mut i: usize = start
+    while i < 3usize {
+        if a[i] <= rem {
+            ways(a, i, rem - a[i], used + 1i64, out)
+        }
+        i = i + 1usize
+    }
+}
+fn main() i64 {
+    let a: [i64; 3] = [2i64, 3i64, 5i64]
+    let mut out: [i64; 2] = [0i64, 0i64]
+    ways(&a, 0usize, 8i64, 0i64, &mut out)
+    return out[0] * 10i64 + out[1]
+}

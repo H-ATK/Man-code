@@ -1,0 +1,42 @@
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+fn safe(q: &[i64], row: usize, col: i64) bool {
+    let mut i: usize = 0usize
+    while i < row {
+        if q[i] == col {
+            return false
+        }
+        let d1: i64 = q[i] - col
+        let dr: i64 = (row as i64) - (i as i64)
+        if d1 == dr || d1 == 0i64 - dr {
+            return false
+        }
+        i = i + 1usize
+    }
+    return true
+}
+fn solve(n: i64, row: usize, q: &mut [i64], out: &mut [i64]) {
+    if row as i64 == n {
+        out[0] = out[0] + 1i64
+        return
+    }
+    let mut c: i64 = 0i64
+    while c < n {
+        if safe(q, row, c) {
+            q[row] = c
+            solve(n, row + 1usize, q, out)
+        }
+        c = c + 1i64
+    }
+}
+fn main() i64 {
+    let mut q: [i64; 6] = [0i64, 0i64, 0i64, 0i64, 0i64, 0i64]
+    let mut out: [i64; 1] = [0i64]
+    solve(4i64, 0usize, &mut q, &mut out)
+    let a: i64 = out[0]
+    out[0] = 0i64
+    solve(6i64, 0usize, &mut q, &mut out)
+    return a * 10i64 + out[0]
+}

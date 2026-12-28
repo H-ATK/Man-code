@@ -1,0 +1,28 @@
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+fn permute(a: &mut [i64], k: usize, n: usize, out: &mut [i64]) {
+    if k == n {
+        out[0] = out[0] + 1i64
+        out[1] = out[1] + a[0usize]
+        return
+    }
+    let mut i: usize = k
+    while i < n {
+        let t: i64 = a[k]
+        a[k] = a[i]
+        a[i] = t
+        permute(a, k + 1usize, n, out)
+        let t2: i64 = a[k]
+        a[k] = a[i]
+        a[i] = t2
+        i = i + 1usize
+    }
+}
+fn main() i64 {
+    let mut a: [i64; 3] = [1i64, 2i64, 3i64]
+    let mut out: [i64; 2] = [0i64, 0i64]
+    permute(&mut a, 0usize, 3usize, &mut out)
+    return out[0] * 10i64 + out[1]
+}

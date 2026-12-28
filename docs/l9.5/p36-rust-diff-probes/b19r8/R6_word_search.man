@@ -1,0 +1,71 @@
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+fn search(g: &[i64], r: usize, c: usize, target: &[i64], idx: usize, tlen: usize, seen: &mut [bool]) bool {
+    let pos: usize = r * 3usize + c
+    if seen[pos] || g[pos] != target[idx] {
+        return false
+    }
+    if idx + 1usize == tlen {
+        return true
+    }
+    seen[pos] = true
+    if r > 0usize && search(g, r - 1usize, c, target, idx + 1usize, tlen, seen) {
+        seen[pos] = false
+        return true
+    }
+    if r < 2usize && search(g, r + 1usize, c, target, idx + 1usize, tlen, seen) {
+        seen[pos] = false
+        return true
+    }
+    if c > 0usize && search(g, r, c - 1usize, target, idx + 1usize, tlen, seen) {
+        seen[pos] = false
+        return true
+    }
+    if c < 2usize && search(g, r, c + 1usize, target, idx + 1usize, tlen, seen) {
+        seen[pos] = false
+        return true
+    }
+    seen[pos] = false
+    return false
+}
+fn exists(g: &[i64], target: &[i64], tlen: usize) bool {
+    let mut seen: [bool; 9] = [false, false, false, false, false, false, false, false, false]
+    let mut r: usize = 0usize
+    while r < 3usize {
+        let mut c: usize = 0usize
+        while c < 3usize {
+            if search(g, r, c, target, 0usize, tlen, &mut seen) {
+                return true
+            }
+            c = c + 1usize
+        }
+        r = r + 1usize
+    }
+    return false
+}
+fn main() i64 {
+    let g: [i64; 9] = [1i64, 2i64, 3i64, 4i64, 5i64, 6i64, 7i64, 8i64, 9i64]
+    let t1: [i64; 4] = [1i64, 2i64, 5i64, 6i64]
+    let t2: [i64; 2] = [1i64, 5i64]
+    let t3: [i64; 3] = [7i64, 8i64, 5i64]
+    let mut yes: i64 = 0i64
+    let mut no: i64 = 0i64
+    if exists(&g, &t1, 4usize) {
+        yes = yes + 1i64
+    } else {
+        no = no + 1i64
+    }
+    if exists(&g, &t2, 2usize) {
+        yes = yes + 1i64
+    } else {
+        no = no + 1i64
+    }
+    if exists(&g, &t3, 3usize) {
+        yes = yes + 1i64
+    } else {
+        no = no + 1i64
+    }
+    return yes * 10i64 + no
+}

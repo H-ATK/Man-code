@@ -1,0 +1,48 @@
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+fn flood(g: &[i64], r: usize, c: usize, seen: &mut [bool]) i64 {
+    let pos: usize = r * 3usize + c
+    if seen[pos] || g[pos] == 0i64 {
+        return 0i64
+    }
+    seen[pos] = true
+    let mut s: i64 = 1i64
+    if r > 0usize {
+        s = s + flood(g, r - 1usize, c, seen)
+    }
+    if r < 2usize {
+        s = s + flood(g, r + 1usize, c, seen)
+    }
+    if c > 0usize {
+        s = s + flood(g, r, c - 1usize, seen)
+    }
+    if c < 2usize {
+        s = s + flood(g, r, c + 1usize, seen)
+    }
+    return s
+}
+fn main() i64 {
+    let g: [i64; 9] = [1i64, 1i64, 0i64, 0i64, 1i64, 0i64, 1i64, 0i64, 1i64]
+    let mut seen: [bool; 9] = [false, false, false, false, false, false, false, false, false]
+    let mut count: i64 = 0i64
+    let mut best: i64 = 0i64
+    let mut r: usize = 0usize
+    while r < 3usize {
+        let mut c: usize = 0usize
+        while c < 3usize {
+            let pos: usize = r * 3usize + c
+            if !seen[pos] && g[pos] == 1i64 {
+                let sz: i64 = flood(&g, r, c, &mut seen)
+                count = count + 1i64
+                if sz > best {
+                    best = sz
+                }
+            }
+            c = c + 1usize
+        }
+        r = r + 1usize
+    }
+    return count * 10i64 + best
+}

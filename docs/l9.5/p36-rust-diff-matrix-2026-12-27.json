@@ -1066,6 +1066,10 @@
     "r244": [
       "**B19-R7（R244；GAP-25/GL-11j 批 173：图最短路与可达性（Floyd 全源/传递闭包/三色环检测/二分图/Kahn 拓扑/朴素 Dijkstra/Bellman-Ford/最短路计数/不可达对））**：G1→64；G2→10；G3→11；G4→31；G5→52；G6→23；G7→13；G8→48；G9→102（9 形×4 O 级、stderr 空）；记录：`[[i64; 4]; 4]` 邻接矩阵 + Floyd 三重循环（`999` INF）；`[i64; 16]` 扁平邻接矩阵作 `&[i64]` 参数；递归 DFS 三色（0/1/2）+ `&mut [i64]` color；BFS 二分图着色（`Vec<i64>` 队列 + `&mut [i64]` color）；Kahn 入度数组 + 队列；朴素 Dijkstra（`vis` 数组 + 松弛）；Bellman-Ford 边表 `&[i64]`；DAG 路径计数按拓扑序 DP；限制：节点 4–6 写死；Floyd INF=999 小规模；未测负环/溢出；Dijkstra 未用堆；二分图用矩阵对称边；拓扑序队列顺序决定（返回校验和）；未测多源/大图",
       "新 `miscompile_probes::b19_r7_graph_shortest_paths_opt_levels`；`miscompile_probes` 189→**190/190**；探针 `b19r7/`（9 `.man` + README）；clippy 0；borrow 179 不变；R-12 11/11；tests 2115→**2116**；矩阵 129 行不变"
+    ],
+    "r245": [
+      "**B19-R8（R245；GAP-25/GL-11j 批 174：回溯与枚举（全排列/组合/子集和/括号生成/N 皇后/网格单词搜索/组合总和/排列求和/岛屿计数））**：R1→72；R2→160；R3→62；R4→65；R5→24；R6→21；R7→39；R8→100；R9→33（9 形×4 O 级、stderr 空）；记录：递归回溯（`fn f(..., out: &mut [i64])` 输出累加）；`&mut [i64]` 数组 in-place 交换/还原；`&mut Vec<i64>` 路径 push/pop（`vec_pop` 结果须接住）；`&mut [bool]` 访问表；3×3 扁平网格 `[i64;9]` + 4 邻接递归；DFS 面积累加；`% 256` 校验；`out[0]` 计数 / `out[1]` 累加；限制：规模写死（排列 3/4、组合 5 选 2、网格 3×3）；未测剪枝/记忆化；N 皇后 n=4/6；未测大 n 回溯爆炸；递归深度浅（≤6）；未测重复元素去重排列",
+      "新 `miscompile_probes::b19_r8_backtracking_enumeration_opt_levels`；`miscompile_probes` 190→**191/191**；探针 `b19r8/`（9 `.man` + README）；clippy 0；borrow 179 不变；R-12 11/11；tests 2116→**2117**；矩阵 129 行不变"
     ]
   },
   "rows": [

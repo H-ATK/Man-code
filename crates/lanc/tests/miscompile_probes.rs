@@ -8098,3 +8098,40 @@ fn b19_r7_graph_shortest_paths_opt_levels() {
         cases.len()
     );
 }
+
+/// B19-R8（B19 第八轮；GAP-25/GL-11j 错编译检测体系化（批 174；回溯与枚举（全排列/组合/子集和/括号生成/N 皇后/网格单词搜索/组合总和/排列求和/岛屿计数） 4 O 级））：
+/// 9 形状×4 O 级。stderr 空（归档 b19r8；exit code=返回值低 8 位）：
+/// R1 `全排列 [1,2,3] → 6 个、首元素和 12 → 6*10+12=72`→**72**；R2 `组合 C(5,2) → 10 个、元素总和 60 → 10*10+60=160`→**160**；R3 `子集和 [1..5]：和为 7 的子集 3 个、全部子集 32 → 62`→**62**；R4 `括号生成 n=3 → 5 个合法序列、总左括号 15 → 65`→**65**；R5 `N 皇后 n=4 → 2 解、n=6 → 4 解 → 24`→**24**；R6 `3×3 网格单词搜索：3 查询命中 2、未命中 1 → 21`→**21**；R7 `组合总和 [2,3,5] 目标和 8 → 3 种、硬币总数 9 → 39`→**39**；R8 `[1,2,3,4] 全排列数值总和 66660 % 256 → 100`→**100**；R9 `3×3 网格岛屿计数 → 3 个岛、最大 3 → 33`→**33**。
+///
+/// 不写成已验证/通用安全；不新开 IR/P0 族；IR-83 保持 OPEN；B19 非 B18/B17/B16/B15/B13/B12/B11/B10/B9；不预判 v57。
+#[test]
+fn b19_r8_backtracking_enumeration_opt_levels() {
+    let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../../docs/l9.5/p36-rust-diff-probes");
+    let cases: &[(&str, i32)] = &[
+        ("b19r8/R1_permutations.man", 72),
+        ("b19r8/R2_combinations.man", 160),
+        ("b19r8/R3_subset_sums.man", 62),
+        ("b19r8/R4_parentheses.man", 65),
+        ("b19r8/R5_n_queens.man", 24),
+        ("b19r8/R6_word_search.man", 21),
+        ("b19r8/R7_combination_sum.man", 39),
+        ("b19r8/R8_permutation_sum.man", 100),
+        ("b19r8/R9_islands.man", 33),
+    ];
+    for (rel, want) in cases {
+        let path = root.join(rel);
+        assert!(path.is_file(), "归档探针缺失：{}", path.display());
+        for opt in ["-O0", "-O2", "-O3", "-Os"] {
+            assert_eq!(
+                run_exit(&path, opt),
+                Some(*want),
+                "{rel} {opt}：回溯与枚举运行值应恒为 {want}"
+            );
+        }
+    }
+    println!(
+        "B19_BATCH174_BACKTRACKING_ENUMERATION cases={} opt_levels=4",
+        cases.len()
+    );
+}
