@@ -1,0 +1,20 @@
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+fn main() i64 {
+    let d: [i64; 4] = [120i64, 80i64, 200i64, 150i64]
+    let mut mx: i64 = 0i64
+    let mut idx: i64 = 0i64
+    let mut total: i64 = 0i64
+    let mut i: usize = 0usize
+    while i < 4usize {
+        total = total + d[i]
+        if d[i] > mx {
+            mx = d[i]
+            idx = i as i64
+        }
+        i = i + 1usize
+    }
+    return (mx * 10i64 + idx) % 256i64
+}

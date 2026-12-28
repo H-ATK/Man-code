@@ -1,0 +1,21 @@
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+fn main() i64 {
+    let mut st: [i64; 3] = [8i64, 2i64, 5i64]
+    let sell: [i64; 3] = [3i64, 2i64, 1i64]
+    let mut i: usize = 0usize
+    while i < 3usize {
+        st[i] = st[i] - sell[i]
+        i = i + 1usize
+    }
+    st[0usize] = st[0usize] + 1i64
+    let mut sum: i64 = 0i64
+    i = 0usize
+    while i < 3usize {
+        sum = sum + st[i]
+        i = i + 1usize
+    }
+    return sum * 10i64 + 3i64
+}

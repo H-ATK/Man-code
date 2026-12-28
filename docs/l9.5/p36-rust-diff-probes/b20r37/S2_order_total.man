@@ -1,0 +1,16 @@
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+fn main() i64 {
+    let price: [i64; 3] = [12i64, 30i64, 8i64]
+    let qty: [i64; 3] = [2i64, 1i64, 5i64]
+    let mut sub: i64 = 0i64
+    let mut i: usize = 0usize
+    while i < 3usize {
+        sub = sub + price[i] * qty[i]
+        i = i + 1usize
+    }
+    let tax: i64 = sub * 8i64 / 100i64
+    return sub + tax
+}

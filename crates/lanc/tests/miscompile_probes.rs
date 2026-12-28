@@ -10605,3 +10605,40 @@ fn b20_r36_dynamic_programming_iii_opt_levels() {
         cases.len()
     );
 }
+
+/// B20-R37（B20 第三十七轮；GAP-25/GL-11j 错编译检测体系化（批 242；综合大程序 III：库存与订单（库存扣减/订单金额税/低库存/销量排行/退货回补/加权平均成本/订单状态机/阶梯折扣/日销汇总） 4 O 级））：
+/// 9 形状×4 O 级。stderr 空（归档 b20r37；exit code=返回值低 8 位）：
+/// S1 `库存扣减 [10,5,3]−[4,5,2]→[6,0,1]：余量和 7、缺货 1 种 → 71`→**71**；S2 `订单金额 [12,30,8]×[2,1,5]=94、税 8% 取整 7 → 101`→**101**；S3 `低库存（阈值 5）[10,5,3,8,0] → 2 种、5 种 → 25`→**25**；S4 `销量排行 [30,45,20,45] → 最大 45、首个下标 1 → 451%256=195`→**195**；S5 `退货回补：库存 [8,2,5]−售[3,2,1]=[5,0,4]，退首项 1 → [6,0,4] 和 10、3 种 → 103`→**103**；S6 `加权平均成本 (10×5+20×8)/30=7、30 件 → 100`→**100**；S7 `订单状态机 4 状态：6 转换中合法 3（0→1,1→2,2→3）、非法 3 → 33`→**33**；S8 `阶梯折扣 [80,150,300,600] → 80+142+270+510=1002 → %256=234`→**234**；S9 `日销 [120,80,200,150] → 最大 200（下标 2）→ 200*10+2=2002%256=210`→**210**。
+///
+/// 不写成已验证/通用安全；不新开 IR/P0 族；IR-83 保持 OPEN；B20 非 B19/B18/B17/B16/B15/B13/B12/B11/B10/B9；不预判 v57。
+#[test]
+fn b20_r37_inventory_order_system_opt_levels() {
+    let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../../docs/l9.5/p36-rust-diff-probes");
+    let cases: &[(&str, i32)] = &[
+        ("b20r37/S1_stock_deduct.man", 71),
+        ("b20r37/S2_order_total.man", 101),
+        ("b20r37/S3_low_stock.man", 25),
+        ("b20r37/S4_top_seller.man", 195),
+        ("b20r37/S5_return_restock.man", 103),
+        ("b20r37/S6_weighted_avg_cost.man", 100),
+        ("b20r37/S7_order_state_machine.man", 33),
+        ("b20r37/S8_tiered_discount.man", 234),
+        ("b20r37/S9_daily_sales.man", 210),
+    ];
+    for (rel, want) in cases {
+        let path = root.join(rel);
+        assert!(path.is_file(), "归档探针缺失：{}", path.display());
+        for opt in ["-O0", "-O2", "-O3", "-Os"] {
+            assert_eq!(
+                run_exit(&path, opt),
+                Some(*want),
+                "{rel} {opt}：综合大程序 III：库存与订单运行值应恒为 {want}"
+            );
+        }
+    }
+    println!(
+        "B20_BATCH242_INVENTORY_ORDER_SYSTEM cases={} opt_levels=4",
+        cases.len()
+    );
+}
