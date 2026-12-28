@@ -694,6 +694,10 @@
     "r151": [
       "**B15-R34（R151；GAP-25/GL-11j 批 80：作用域与遮蔽 4 O 级）**：S4b if 块内同名→**22**；S5 while 局部→**12**；S6 for 局部→**10**；S7 参数重绑→**12**；S10 while 遮蔽→**30**；S11 for 遮蔽→**18**；S12 嵌套 if 局部→**11**；S14 循环体多局部→**18**；S15 嵌套 while 局部→**15**（9 形×4 O 级、stderr 空）；记录（限制）：同作用域重复 `let x` → E-RESOLVE-DUPLICATE；裸块 `{...}` → E-PARSE-EXPR；循环变量被内层 let 遮蔽后赋值 → E-ASSIGN-IMMUTABLE；**首次运行遇瞬态 lld-link permission denied（lanc-30152；同 R18；重跑全过；非错编译）**",
       "新 `miscompile_probes::b15_r34_scope_shadow_opt_levels`；`miscompile_probes` 95→**96/96**；探针 `b15r34/`（9 `.man` + README）；clippy 0；borrow 179 不变；R-12 11/11；tests 2021→**2022**；矩阵 129 行不变"
+    ],
+    "r152": [
+      "**B15-R35（R152；GAP-25/GL-11j 批 81：循环 + match 4 O 级）**：L1 整数状态机→**10**；L2 for match→**18**；L3 循环 Option→**22**；L4 break+match→**4**；L5 match+continue→**6**；L6 递减 while→**30**；L7 enum 状态机→**3**；L8 bool match→**22**；L9 嵌套循环 match→**13**（9 形×4 O 级、stderr 空）；记录：`c = match c` enum 状态机可用；for/while 内 break/continue+match 可用",
+      "新 `miscompile_probes::b15_r35_loop_match_opt_levels`；`miscompile_probes` 96→**97/97**；探针 `b15r35/`（9 `.man` + README）；clippy 0；borrow 179 不变；R-12 11/11；tests 2022→**2023**；矩阵 129 行不变"
     ]
   },
   "rows": [

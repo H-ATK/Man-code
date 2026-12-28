@@ -159,6 +159,19 @@
 - **回归**：`crates/lanc/tests/const_array_len.rs`（17 负例）、`crates/lanc/tests/const_len_expr.rs`（表达式正例 + 22 负例）、`l-types` 单测、`const_eval_ops.rs`/`const_eval_float_cast.rs`（共享语义）、`grammar_contract`（G-S-27..30）。
 - **证据**：`docs/l9.5/gl-11a-const-array-len-2026-12-19.md`、`docs/l9.5/gl-11a-const-len-expr-2026-12-19.md`、21 §253/§254。
 
+## P-442（B15-R35，GAP-25/GL-11j 批 81：循环 + match 4 O 级；测试/探针轮；**⚠ CI Windows runner `Tests` 步骤异常挂起（>2.5h；基线 9min）**；B15 35/40；未关闭 GL-04c）
+- **报告** `docs/l9.5/b15-r35-loop-match-opt-levels-2026-12-29.md`；探针 `docs/l9.5/p36-rust-diff-probes/b15r35/`（9 `.man` + README）；新 `miscompile_probes::b15_r35_loop_match_opt_levels`。
+- **实测（9 形×4 O 级；stderr 空）**：L1 整数状态机→10；L2 for match→18；L3 循环 Option→22；L4 break+match→4；L5 match+continue→6；L6 递减 while→30；L7 enum 状态机→3；L8 bool match→22；L9 嵌套循环 match→13。
+- **可用**：`state = match state` 整数状态机；`c = match c` enum 状态机（返回 enum）；for/while 内 match/`break`/`continue`；循环内 `Option` 构造与 match；递减 while；bool match（带 `_`）；嵌套循环 match。
+- **⚠ CI 挂起调查（本轮关键）**：自 ~**12:52Z（20:52 本地）**起 Windows job `Tests` 步骤长时间 in_progress：B15-R25 att2（`1b384509`；job 161735305194；Tests started 13:00:25Z）、R26 att2（`31711dcc`；161738107233；13:01:53Z）、R28 `83a5691f`（161740306973；13:03:54Z）…… 至 16:00Z 查询已 ~2h50m 未完成。**基线**：B15-R24 `fa0605b9`（161727874366）QEMU 步骤 7min、**Tests 9min**（12:37:05Z→12:45:58Z）、整 job 22min；R20–R24 均 20–27min → 现 >2.5h 为异常。**另一证据**：B15-R27 att2（`6799493c`；161748721575）**卡在 step「LLVM 23.1.7 + QEMU (Windows test oracle)」**（13:07:44Z 起 in_progress 数小时）；att1 同一步失败（`QEMU not found at C:\Program Files\qemu after choco install`）。→ **choco/QEMU 安装与 Windows runner 测试环境疑似退化（挂起/失败交替）**；B15-R25/R26/R27 att1 失败同因。**判外部 GitHub Windows runner 环境退化（非代码/非错编译）**；本地 `b15_r35` 23.99s、`b15_r25` 44.70s 全过。**未取消任何 run**；att1 failure 保留、att2 等待；**不称成功**；不登记 FN/P0。
+- **建议（Lead）**：①ci.yml jobs 加 `timeout-minutes`（如 45–60；当前无 timeout，可挂至 GitHub 6h 上限）；②Windows Tests 内 QEMU 测试加总超时；③等 runner 恢复回填 att2；④必要时重跑 R28–R35；不付费、不恢复私有 CI。
+- **矩阵**：JSON `summary.r152` + MD `批 81`；行数 129 不变；`miscompile_probes` 96→**97/97**；tests 2022→**2023**；evidence OK（131/2027/6/2021/2023）；clippy 0；contract-bi PASS（sha `58cd568f…` 未变）；borrow 179；R-12 11/11。
+- **CI**：success R15–R26/R28/R30–R34/R35补/R36/R38/R39/B15-R2–R5/R7–R9/R11–R21/R23/R24；failure 保留 R10–R14（BI 漂移）、R35 主 1336f02f（探针缺失；不追溯）、B15-R25/R26/R27 att1（Windows QEMU choco failure；非代码）；in_progress R27/R29/B15-R25–R27 att2/R27/R28/R29/R30/R31/R32/R33/R34/R35（Windows Tests 挂起）；R37/R40/B15-R1/R6/R10/R22 skip。
+- **门**：锁 busy（句柄被占）→ 全量门未跑；不称 clean；B14 0/40、B15 0/35。
+- 状态：**B15 35/40**（D413 连续制）；B13 40/40 自停（`5697b1ba`；clean 0/40）；B10 28、B11 6、B12 1 停；B9 clean 36/40 不变；IR-83 OPEN；GL-04a/GL-04c 🟡；GL-07 F1；Gate-L NOT_PASSED；1.0 未完成；不发布/P0 不 waiver/L2；不预判 v57。
+- 下一步：盯 CI 恢复（R25/R26/R27 att2；R28–R35）；锁窗口全量门；GL-11j 批 82+；SL-2 一般 borrow（待 Lead）；Lead/task-147 verify（§9-7）；23 章/文档同步。
+- **位置/证据**：`crates/lanc/tests/miscompile_probes.rs`、`docs/l9.5/p36-rust-diff-probes/b15r35/`、`docs/l9.5/p36-rust-diff-matrix-2026-12-27.{json,md}`、`docs/l9.5/b15-r35-loop-match-opt-levels-2026-12-29.md`、B15 台账 R35、P-442、21 §677、GitHub API runs/jobs 时间戳（R24 161727874366 vs R25/R26/R27 att2 R28）。
+
 ## P-441（B15-R34，GAP-25/GL-11j 批 80：作用域与遮蔽 4 O 级；测试/探针轮；**首次运行瞬态 lld-link permission denied（lanc-30152；重跑全过）**；B15 34/40；未关闭 GL-04c）
 - **报告** `docs/l9.5/b15-r34-scope-shadow-opt-levels-2026-12-29.md`；探针 `docs/l9.5/p36-rust-diff-probes/b15r34/`（9 `.man` + README）；新 `miscompile_probes::b15_r34_scope_shadow_opt_levels`。
 - **实测（9 形×4 O 级；stderr 空）**：S4b if 块内同名→22；S5 while 局部→12；S6 for 局部→10；S7 参数重绑→12；S10 while 遮蔽→30；S11 for 遮蔽→18；S12 嵌套 if 局部→11；S14 循环体多局部→18；S15 嵌套 while 局部→15。

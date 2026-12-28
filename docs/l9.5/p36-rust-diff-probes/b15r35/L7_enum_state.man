@@ -1,0 +1,26 @@
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+enum Color {
+    Red,
+    Green,
+    Blue
+}
+fn main() i64 {
+    let mut c: Color = Color::Red
+    let mut i: i64 = 0i64
+    while i < 5i64 {
+        c = match c {
+            Color::Red => Color::Green,
+            Color::Green => Color::Blue,
+            Color::Blue => Color::Red,
+        }
+        i = i + 1i64
+    }
+    return match c {
+        Color::Red => 1i64,
+        Color::Green => 2i64,
+        Color::Blue => 3i64,
+    }
+}

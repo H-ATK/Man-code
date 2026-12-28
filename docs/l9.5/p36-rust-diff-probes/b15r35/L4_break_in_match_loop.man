@@ -1,0 +1,24 @@
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+enum Color {
+    Red,
+    Green,
+    Blue
+}
+fn main() i64 {
+    let mut s: i64 = 0i64
+    let mut i: i64 = 0i64
+    while i < 10i64 {
+        i = i + 1i64
+        if i == 4i64 {
+            break
+        }
+        s = s + match i % 2i64 {
+            0i64 => 2i64,
+            _ => 1i64,
+        }
+    }
+    return s
+}

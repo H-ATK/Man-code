@@ -4360,3 +4360,39 @@ fn b15_r34_scope_shadow_opt_levels() {
         cases.len()
     );
 }
+
+/// B15-R35（B15 第三十五轮；GAP-25/GL-11j 编译器正确性——错编译检测体系化（批 81；循环 + match 4 O 级））：
+/// 9 形状×4 O 级、stderr 空（归档 b15r35；exit code=返回值低 8 位）：
+/// L1 整数状态机→**10**；L2 for match→**18**；L3 循环 Option→**22**；L4 break+match→**4**；L5 match+continue→**6**；
+/// L6 递减 while→**30**；L7 enum 状态机→**3**；L8 bool match→**22**；L9 嵌套循环 match→**13**。
+/// 记录：`c = match c` enum 状态机可用；for/while 内 break/continue+match 可用；bool match 需 `_`。
+///
+/// 不写成已验证/通用安全；不新开 IR/P0 族；IR-83 保持 OPEN；B15 非 B13/B12/B11/B10/B9；不预判 v57。
+#[test]
+fn b15_r35_loop_match_opt_levels() {
+    let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../../docs/l9.5/p36-rust-diff-probes");
+    let cases: &[(&str, i32)] = &[
+        ("b15r35/L1_state_machine.man", 10),
+        ("b15r35/L2_for_match_mod.man", 18),
+        ("b15r35/L3_option_loop.man", 22),
+        ("b15r35/L4_break_in_match_loop.man", 4),
+        ("b15r35/L5_match_then_continue.man", 6),
+        ("b15r35/L6_reverse_loop.man", 30),
+        ("b15r35/L7_enum_state.man", 3),
+        ("b15r35/L8_bool_match_loop.man", 22),
+        ("b15r35/L9_nested_loop_match.man", 13),
+    ];
+    for (rel, want) in cases {
+        let path = root.join(rel);
+        assert!(path.is_file(), "归档探针缺失：{}", path.display());
+        for opt in ["-O0", "-O2", "-O3", "-Os"] {
+            assert_eq!(
+                run_exit(&path, opt),
+                Some(*want),
+                "{rel} {opt}：循环+match 运行值应恒为 {want}"
+            );
+        }
+    }
+    println!("B15_BATCH81_LOOP_MATCH cases={} opt_levels=4", cases.len());
+}
