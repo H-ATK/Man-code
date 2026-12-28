@@ -1,0 +1,15 @@
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+fn main() i64 {
+    let total: i64 = 1000i64
+    let n: i64 = 3i64
+    let base: i64 = total / n
+    let rem: i64 = total - base * n
+    let mut mx: i64 = base
+    if rem > 0i64 {
+        mx = mx + 1i64
+    }
+    return mx % 256i64
+}

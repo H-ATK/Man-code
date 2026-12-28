@@ -1,0 +1,12 @@
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+fn main() i64 {
+    let cost: i64 = 10000i64
+    let salvage: i64 = 1000i64
+    let life: i64 = 5i64
+    let annual: i64 = (cost - salvage) / life
+    let book: i64 = cost - 3i64 * annual
+    return book % 256i64
+}

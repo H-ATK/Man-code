@@ -1,0 +1,11 @@
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+fn main() i64 {
+    let usd: i64 = 100i64
+    let cny: i64 = usd * 72i64 / 10i64
+    let fee: i64 = cny / 100i64
+    let net: i64 = cny - fee
+    return net % 256i64
+}

@@ -9865,3 +9865,40 @@ fn b20_r16_games_combinatorial_opt_levels() {
         cases.len()
     );
 }
+
+/// B20-R17（B20 第十七轮；GAP-25/GL-11j 错编译检测体系化（批 222；财务计算（复利/等额本金/直线折旧/折扣税费/汇率手续费/分期余额/AA 分摊/贷款余额/单复利差） 4 O 级））：
+/// 9 形状×4 O 级。stderr 空（归档 b20r17；exit code=返回值低 8 位）：
+/// F1 `复利：本金 10000、年 5%、3 年 → 11576 → %256=56`→**56**；F2 `等额本金：12000/12 月/月息 1% → 总利息 780、总还 12780 → %256=236`→**236**；F3 `直线折旧：成本 10000、残值 1000、5 年 → 年 1800、3 年后 4600 → %256=248`→**248**；F4 `折扣+税：200 打 9 折 → 180；6% 税 → 190（截断）→ 190`→**190**；F5 `汇率：100 USD × 7.2 = 720 CNY；1% 手续费 7 → 713 → %256=201`→**201**；F6 `分期：1200 分 12 期 → 月 100；3 期后余 900 → %256=132`→**132**；F7 `AA 分摊：1000/3 → 333 余 1；最大份额 334 → %256=78`→**78**；F8 `贷款余额：借 10000、月息 1%、月还 1000 → 两期后 8191 → %256=255`→**255**；F9 `单利 1000×10%×3=300；复利 3 年 1331；差 31 → 31`→**31**。
+///
+/// 不写成已验证/通用安全；不新开 IR/P0 族；IR-83 保持 OPEN；B20 非 B19/B18/B17/B16/B15/B13/B12/B11/B10/B9；不预判 v57。
+#[test]
+fn b20_r17_finance_calculations_opt_levels() {
+    let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../../docs/l9.5/p36-rust-diff-probes");
+    let cases: &[(&str, i32)] = &[
+        ("b20r17/F1_compound.man", 56),
+        ("b20r17/F2_equal_principal.man", 236),
+        ("b20r17/F3_depreciation.man", 248),
+        ("b20r17/F4_discount_tax.man", 190),
+        ("b20r17/F5_exchange.man", 201),
+        ("b20r17/F6_installment.man", 132),
+        ("b20r17/F7_split_bill.man", 78),
+        ("b20r17/F8_loan_balance.man", 255),
+        ("b20r17/F9_simple_vs_compound.man", 31),
+    ];
+    for (rel, want) in cases {
+        let path = root.join(rel);
+        assert!(path.is_file(), "归档探针缺失：{}", path.display());
+        for opt in ["-O0", "-O2", "-O3", "-Os"] {
+            assert_eq!(
+                run_exit(&path, opt),
+                Some(*want),
+                "{rel} {opt}：财务计算运行值应恒为 {want}"
+            );
+        }
+    }
+    println!(
+        "B20_BATCH222_FINANCE_CALCULATIONS cases={} opt_levels=4",
+        cases.len()
+    );
+}

@@ -1,0 +1,13 @@
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+fn main() i64 {
+    let mut bal: i64 = 10000i64
+    let mut m: i64 = 0i64
+    while m < 2i64 {
+        bal = bal + bal / 100i64 - 1000i64
+        m = m + 1i64
+    }
+    return bal % 256i64
+}
