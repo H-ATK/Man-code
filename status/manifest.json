@@ -1,8 +1,8 @@
 {
   "stage": "**B13 40/40 完成/自停（2026-12-27；新批）**：R1–R36 产品/修复/测试（A65–A68 FIXED；C12 CLOSED；批 15–40；tests 1963；miscompile 56/56；矩阵 129 行）；R37–R39 收尾审计（docs-only）；**R40 终稿/自停（`b13-final-2026-12-27.md`）**；borrow 179；探针 b13r1–b13r31；**B9 40/40、clean 36/40（D355）**；B12 停 1/40、B11 停 6/40、B10 停 28/40 保留；**CI：29 轮 4/4（R1–R33；R9 att2=P-18）；R34/R36 in_progress；R35 att1 Windows infra failure（QEMU 未安装；tests skipped；rerun 403 待 Lead）**；**B13 0 clean（锁全期 busy；全量门未跑；不宣称 clean）**；IR-83 OPEN；GL-04a/GL-04c 🟡；GL-07 CLOSED（F1）；Gate-L NOT_PASSED；1.0 未完成；不发布/P0 不 waiver/L2；不预判 v57；**自停**；未完成/交接见终稿 §4/§6；⚠AGENTS 22,997B>14KB/HANDOFF 73KB>8KB 待 Lead。",
-  "updated_at": "2026-12-29T00:37:00+08:00",
-  "tests": 2070,
-  "commit": "B17-R40 终稿（docs-only [skip ci]；B17 40/40 收口；停手交 Lead、不自动开 B18；见 docs/l9.5/b17-final-2026-12-29.md）",
+  "updated_at": "2026-12-29T00:45:00+08:00",
+  "tests": 2071,
+  "commit": "B18-R1（GL-11j 批 128 Vec 排序 + 二分查找 + 查找/位置 + 排序后去重；miscompile 145/145；tests 2071；见 git log）",
   "release_status": "NO_RELEASED_VERSION；Gate-L NOT_PASSED；1.0 未完成；发布仅用户决定",
   "release_policy": {
     "decision": "D121–D125",
@@ -40,8 +40,9 @@
     "status": "frozen"
   },
   "tasks": {
-    "b17_verify": "task-175 COMPLETED/accepted: 2bebf2a0 (P-462 verify FIXED limited/pending independent; V1-V7 28/28; l-mir pass; target test pass; miscompile 144; B17 probes 109/109; CI 31 success/6 in_progress; no clean; no IR closure)",
-    "b17_independent": "task-176 in_progress (independent): B17 final + P-462 fix + handoff/B18 boundary; read-only"
+    "b17_verify": "task-175 COMPLETED/accepted: 2bebf2a0 (P-462 verify FIXED limited; V1-V7 28/28; B17 probes 109/109; CI 31/6 at 00:33; no clean)",
+    "b17_independent": "task-176 COMPLETED/accepted: 8093565b (B17 final + P-462 independent; P-462 FIXED limited; miscompile 144; V1-V7 28/28; l-mir 54 passed; 0 overclaim; 3 record corrections D434; no IR closure)",
+    "mainline": "B18 1/40（Lead D431 派 `b18-mainline`；唯一 core writer）；GL-11j/GAP-25 批 128（Vec 排序 + 二分查找 + 查找/位置 + 排序后去重）；tests 2071；miscompile 145/145；B17 40/40 收口；B17 CI 回填 R30–R34 success → 32 轮、R35–R39 in_progress；§9-7 未完成 → M1 未达退出；锁 busy 全量门未跑；B14 0/40、B15 0/40、B16 0/6、B17 0/40、B18 0/1；不称 clean"
   },
   "b7": {
     "rounds_done": 29,
@@ -353,7 +354,7 @@
   "gl04c_design_review": "D392: M1 conditional; v2 task-152; spikes 3; non-contention only; Shared R16 whitelist; guard no calls/alloc/nesting; SL-6; once_is_done/spin_try_lock M2; R7 docs; no closure",
   "gl04c_spec_v2": "D393 task-152 eefb0cbb accepted; M1 spec v2; 3 spikes prerequisite; non-contention only; Shared R16 whitelist; guard no calls/alloc/nesting; SL-6 mandatory; once_is_done/spin_try_lock M2; R7 docs complete; task-147 ready but after B13 current sequence; GL-04c not closed",
   "efi_feasibility": "app-level UEFI boot already exists (tier2_uefi_boots_in_ovmf/tier2_uefi_pe_link); missing kernel loader stub; thin EFI loader S0-S3 candidate; risks 0x200000/identity map/ExitBootServices; not implemented; task-122 pending; physical UEFI ENV/user; no Gate/UEFI completion claim",
-  "evidence_counts": "commit 5697b1ba…（B13-R40 终稿对齐；generated_at 00:12:40+08:00；totals 1967/6/1961/1963（129 bins）；声明 31 处 OK）",
+  "evidence_counts": "B18-R1 aligned; totals 131/2075/6/2069/2071 (131 bins); snapshot docs/l9.5/evidence-counts.json",
   "gl01_glibc": "D412: Rocky 10.3 current bundle clean VM strict air-gap 62/0/3 PASS (task-168 092760f3; full toolchain pass; doctor 0/0; LLVM found; tar/rpm/D180/rollback; --run ENV crt/gcc; deb untested). Ubuntu 24.04 pass, Fedora 43 pass, Rocky 10.3 pass; Rocky 9.9 overall fail 52/10/3 (glibc 2.34 lacks GLIBC_2.38; lanc/install/rpm/rollback run). lanc=musl static-pie no glibc; full toolchain min glibc >=2.38. Old F-04 33/0/1 kept; current Rocky10 evidence=task-168. D398 minimum-glibc boundary still pending user; not close GL-01/GL-10/Gate-L; no clean; no release",
   "goal": "goal-af1efcc3-b290-45b9-9a58-764f8f148ad8 paused/disarmed rev2 (user: do not watch every round; wait until B17 ends then dispatch new AI); handoff brief ready",
   "b14": {
@@ -372,7 +373,7 @@
     "state": "pause lifted; mainline external running (HEAD 15324e4e at 11:54; no B14 R1 yet); Lead parallel tasks 170/171/172 active; goal remains paused (system: model cannot resume paused goal; user must resume); no paid"
   },
   "m1_readiness": "S1-S3 conditional pass -> task-147 M1 implementation may start (not proof/acceptance/safety); S1 HIR FnRef; S2 builtin generic/const init/Sync/zero-init+state gate; S3 acq_rel cmpxchg/acquire load/release store/lock cmpxchg retained; payload must atomic acquire/volatile in impl; x86_64 single-core only; SpinLock/Once not implemented; M1 non-contention only; M1 exit unmet; GL-04c not closed",
-  "miscompile_probes": 144,
+  "miscompile_probes": 145,
   "b15": {
     "rounds_done": 40,
     "rounds_committed": 40,
@@ -386,13 +387,13 @@
   },
   "b17": {
     "rounds_done": 40,
-    "state": "B17 40/40 CLOSED at cfc68bc3 (00:24); final b17-final-2026-12-29.md; tests 2070; miscompile 144/144; matrix 129; borrow 179; R-12 11/11; CI 28 success/9 in_progress; clean 0/40; P-462 fixed R35 (FIXED-pending independent); mainline stopped; handoff to B18 in progress"
+    "state": "B17 40/40 CLOSED cfc68bc3; clean 0/40; tests 2070; miscompile 144/144; CI 32 success/5 in_progress at 00:41; P-462 FIXED limited (verify+independent); D434 corrections appended to final; mainline stopped; no dual writer"
   },
-  "state": "B17 40/40 收口（2026-12-29；主线停手交 Lead；D423/D428 不自动开 B18）；P-462 已修 R35（FIXED-待独立复核）；tests 2070；miscompile 144/144；B17 success 28 轮；B15 success 33 轮；§9-7 未完成 → M1 未达退出；GL-04c 未关闭；IR-83 OPEN；锁 busy 全量门未跑；B14 0/40、B15 0/40、B16 0/6、B17 0/40；不称 clean",
+  "state": "B18 1/40（B17 40/40 收口 `cfc68bc3`；Lead D431 派 b18-mainline；唯一 core writer）；tests 2071；miscompile 145/145；B17 CI 回填 R30–R34 success（32 轮 success；R35–R39 in_progress）；§9-7 未完成 → M1 未达退出；GL-04c 未关闭；IR-83 OPEN；锁 busy 全量门未跑；B14 0/40、B15 0/40、B16 0/6、B17 0/40、B18 0/1；不称 clean",
   "handoff": {
     "status": "DONE 00:32 D431",
     "b17": "40/40 cfc68bc3 accepted D430; clean 0/40",
-    "b18": "dispatched to b18-mainline; B18 0/40; 40 rounds; stop/report Lead at 40/40; unique core writer; no dual writer",
+    "b18": "dispatched to b18-mainline; B18 1/40; 40 rounds; stop/report Lead at 40/40; unique core writer; no dual writer",
     "schedule": "schedule-85a871a4 deleted; no more automatic checks",
     "watcher_goal": "goal-af1efcc3 paused (model cannot resume); no per-round Lead watching"
   },
@@ -401,16 +402,17 @@
   },
   "d427": "User 22:05: check every 30 min; schedule-85a871a4 updated to DTSTART 22:30, INTERVAL=30, COUNT=16 (until ~06:00); silent until B17 40/40; then verify/dispatch B18; watcher goal paused; B17 4/40; D398 pending; no paid; no release",
   "d428": "User 22:07: start checking at 00:00; schedule-85a871a4 updated DTSTART 2026-12-29T00:00 Asia/Shanghai, INTERVAL=30, COUNT=16 (until ~07:30); no 22:30-23:30 checks; silent until B17 40/40 then verify/dispatch B18; B17 4/40; D398 pending; no paid; no release",
-  "p462": "P-462 verify task-175 2bebf2a0 = FIXED (limited; pending independent); V1-V7 4-O 28/28; l-mir pass; target test pass; miscompile 144; B17-R35 c2f4d960; b17r9-defect preserved/out of suite; no IR-83 closure; no GL-04c closure",
+  "p462": "P-462 FIXED (limited; verify task-175 2bebf2a0 + independent task-176 8093565b agree; pre-fix R34 7/7 clang invalid IR; post-fix V1-V7 4-O 28/28; l-mir 54 passed; miscompile 144; no full workspace/gate/CI 4/4; no IR-83/P-462 closure; no waiver)",
   "d429": "00:00 auto-check: B17 34/40; no dispatch; P-462 triaged as GAP-25/GL-11j P1 codegen bug mandatory fix (not new IR/P0; not IR-83; no waiver; fix B17 R35+ or B18 first; V1-V7 regression); D423/D428 unchanged; D398 pending; no paid; no release",
   "d430": "B17 40/40 final cfc68bc3 accepted (40/40; tests 2070; miscompile 144/144; matrix 129; CI 28 success/9 in_progress; clean 0/40; P-462 fixed R35 pending independent; M1 not exit; GL-11j/GAP-25 open); mainline stopped; B18 handoff next; no paid; no release",
   "b18": {
-    "state": "ACTIVE 0/40; b18-mainline dispatched D431, observed working at 00:34 (cargo/lanc processes, no commit yet); unique core writer; GL-11j/GAP-25 batch 128+; stop/report Lead at 40/40",
-    "rounds_done": 0,
+    "state": "ACTIVE 1/40 at 00:42; b18-mainline; R1 batch 128 Vec sort/search; tests 2071; miscompile 145/145; probes 40 dirs/358 .man; WIP at 00:44; stops/reports Lead at 40/40",
+    "rounds_done": 1,
     "rounds_total": 40,
     "owner": "b18-mainline"
   },
   "d431": "B17 40/40 accepted; handoff done: new DSH subagent b18-mainline dispatched for B18 R1-R40 (GL-11j/GAP-25 batch 128+; continuous from B17); B17 mainline stopped; schedule-85a871a4 deleted; watcher goal paused; no dual writer; no paid; D398 pending; no release",
   "d432": "B18 new AI b18-mainline observed working (cargo/lanc; first commit pending); task-175 verify (B17/P-462/CI) + task-176 independent (B17 final/P-462/handoff) dispatched in parallel; schedule deleted; no paid; no release; D398 pending",
-  "d433": "task-175 2bebf2a0 accepted: P-462 verify FIXED limited (pending independent); V1-V7 28/28; B17 probes 109/109; CI 31 success/6 in_progress; clean 0/40 untraced; B18 b18-mainline running (no commit yet at 00:36); task-176 in progress; no paid; no release"
+  "d433": "task-175 2bebf2a0 accepted: P-462 verify FIXED limited (pending independent); V1-V7 28/28; B17 probes 109/109; CI 31 success/6 in_progress; clean 0/40 untraced; B18 b18-mainline running (no commit yet at 00:36); task-176 in progress; no paid; no release",
+  "d434": "task-176 8093565b accepted (P-462 independent FIXED limited; miscompile 144; V1-V7 28/28; l-mir 54; 0 overclaim; 3 record corrections D434 appended B17 final §7); B17 CI 32 success/5 in_progress at 00:41; B18 1/40; no clean; no closure; no paid; no release"
 }
