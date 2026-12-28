@@ -159,6 +159,18 @@
 - **回归**：`crates/lanc/tests/const_array_len.rs`（17 负例）、`crates/lanc/tests/const_len_expr.rs`（表达式正例 + 22 负例）、`l-types` 单测、`const_eval_ops.rs`/`const_eval_float_cast.rs`（共享语义）、`grammar_contract`（G-S-27..30）。
 - **证据**：`docs/l9.5/gl-11a-const-array-len-2026-12-19.md`、`docs/l9.5/gl-11a-const-len-expr-2026-12-19.md`、21 §253/§254。
 
+## P-446（B15-R39，**B15 末段盘点/核对** docs-only；实绩核对 + 补台账 R36 行；CI：B15 已确认 success 25 轮、R27 att2/R31–R35/R37–R38 in_progress；§9-7 未完成 → M1 未达退出标准；B15 39/40）
+- **报告** `docs/l9.5/b15-r39-status-checkpoint-2026-12-29.md`。
+- **实绩核对（脚本）**：31 批测轮（R2–R5、R9、R11–R21、R23–R35、R37–R38）= 31 个 `b15_*` 测试 = 31 个 `b15r*` 探针目录（31/31 有 README）= `.man` **277**（`b15r4`/`b15r5` 各 8，其余 29 各 9）；其他 8 轮（R1 OC-5、R6 审计、R7 QEMU §9-2、R8 asm §9-4、R10/R22/R36/R39 盘点/更正）。`miscompile_probes.rs` `#[test]` 99（b15 31）。
+- **数值**：tests **2025**（1992+31+2）；miscompile **99/99**；矩阵 MD 合计 129 不变（summary 数字键 r35–r154 共 119；r41–r123 历史空缺）；evidence **131/2029/6/2023/2025**（commit 2ff46224；bins 131）；borrow 179；R-12 11/11；BI `58cd568f…`；clippy 0；P 共 283（P-163…P-446）。
+- **修正**：**台账补 `B15-R36` 表行**（此前仅章节）；R35 误判已由 R36/P-443 更正（时间基准误读；实际 21:03–21:13 本地 = 1–31 分钟；正常 in_progress）。
+- **CI（读数 local 21:22:05）**：**B15 success 25 轮**：R2–R5、R7–R9、R11–R21、R23–R26（R25/R26 att2）、R28–R30；**failure 保留**：R25/R26/R27 att1（Windows QEMU choco failure；非代码）；**in_progress**：R27 att2、R31–R35、R37、R38（另历史 run R27 cd032b6d、R29 207cfcb8）；R1/R6/R10/R22/R36/R39 skip；B13 终稿产品轮 32/32（R9/R35 att2）。
+- **§9/开放项**：§9-2 ✅ R7；§9-4 ✅ R8；**§9-7（verify+independent+全量门+CI 4/4）未完成 → M1 未达退出标准**；§9-6 待；IR-83 OPEN；GAP-25/GL-11j 仍开；GAP-07/GL-04d 未开始；GAP-03/GL-04a 余项未动；SL-2 一般 borrow（P-384）待 Lead；D398 待用户。
+- **门**：锁 busy（句柄被占）→ 全量门未跑；B14 clean 0/40、B15 0/39；不称 clean。
+- 状态：**B15 39/40**（D413 连续制）；B13 40/40 自停（`5697b1ba`；clean 0/40）；B10 28、B11 6、B12 1 停；B9 clean 36/40 不变；GL-07 F1；Gate-L NOT_PASSED；1.0 未完成；不发布/P0 不 waiver/L2；不预判 v57。
+- 下一步：R40 B15 终稿/收口 + 连续制接下一批（B16 R1）；不自行 complete goal。
+- **位置/证据**：`docs/l9.5/b15-r39-status-checkpoint-2026-12-29.md`、B15 台账 R39（含补 R36 行）、P-446、21 §680、17/三环 R39。
+
 ## P-445（B15-R38，GAP-25/GL-11j 批 83：`str_*` 谓词 + String/Vec 容量操作 4 O 级；测试/探针轮；**CI：B15-R29/R30 新 success**；B15 38/40；未关闭 GL-04c）
 - **报告** `docs/l9.5/b15-r38-str-predicates-opt-levels-2026-12-29.md`；探针 `docs/l9.5/p36-rust-diff-probes/b15r38/`（9 `.man` + README）；新 `miscompile_probes::b15_r38_str_predicates_opt_levels`。
 - **实测（9 形×4 O 级；stderr 空）**：T1 str_contains→1；T2 str_starts_with→1；T3 str_ends_with→1；T4 contains 假→1；T5 starts 假→1；T6 ends 假→1；T7c string_push_char→len 4；T8b string_reserve+push_str→len 5；T9c vec_drain(0,2)→len 1。

@@ -353,6 +353,7 @@
 - att1 `QEMU not found` failure 仍成立（R25/R26/R27；非代码）；rerun att2 等待中；无新回填、不称成功。
 - **B15 36/40**（docs-only；tests 2023；miscompile 97/97；矩阵 129；evidence 131/2027/6/2021/2023；clippy 0；contract-bi PASS；borrow 179；R-12 11/11；BI 58cd568f…）。
 - CI：R25/R26/R27 att2、R27/R29、B15-R28–R35 in_progress（正常等待）；R37/R40/B15-R1/R6/R10/R22 skip；门：锁 busy → 全量门未跑；不称 clean；B14 0/40、B15 0/36。
+| B15-R36 | 2026-12-29 | **docs-only 更正**：`b15-r36-ci-observation-correction-2026-12-29.md`——撤回 R35「CI Windows Tests 挂起 >2.5h」判断：系**时间基准误读**（实际 21:03–21:13 本地 = 13:03–13:13Z；run 启动 1–31 分钟；基线 20–27min → 正常 in_progress）；**无挂起证据**；att1 `QEMU not found` failure 保留；新增 CI 读数规则（打印本地+UTC，与 run started/updated 同基准）；P-443；tests 2023/矩阵 129/evidence 131/2027/6/2021/2023 不变；B15 36/40 |
 | B15-R37 | 2026-12-29 | **GAP-25/GL-11j 批 82：`usize` 算术/索引/转换 4 O 级**：`b15-r37-usize-opt-levels-2026-12-29.md`——新探针 `b15r37/`（9 `.man` + README）+ 新 `miscompile_probes::b15_r37_usize_opt_levels`：U1→40；U2→7；U3→15；U4→4；U5→20；U6→10；U7→1；U8→14；U9→16（9 形×4 O 级、stderr 空）；记录：`a[i]`/`v[i]` 变量下标（usize）；`i64 as usize`/`usize as i64`；usize `+ * / << == <`；矩阵 JSON `summary.r153` + MD 批 82；**行数 129 不变**；`miscompile_probes` 97→**98/98**；tests 2023→**2024**；evidence OK（131/2028/6/2022/2024）；clippy 0；contract-bi PASS；本轮 `--only` 含全部 9 `.man`+README；**CI：B15-R28 `83a5691f` 新 success（21:14:49 本地；33min；印证 R36 更正非挂起）；R25/R26/R27 att2、R29–R35 in_progress**；锁 busy 全量门未跑；B15 37/40 | miscompile_probes 98/98；clippy 0；tests 2024；evidence OK（131/2028/6/2022/2024）；borrow 179；矩阵 129 行不变；R-12 11/11 | **CI：B15-R28 新 success；R15–R26/R28/R30–R34/R35补/R36/R38/R39/B15-R2–R5/R7–R9/R11–R21/R23/R24/R28 success；R10–R14/R35主/B15-R25–R27 att1 failure 保留；R25–R27 att2、R27/R29/B15-R29–R35 in_progress**；全量门未跑（锁 busy） | `b15-r37-usize-opt-levels-2026-12-29.md`；`b15r37/` |
 
 ## B15-R37（2026-12-29，B15 第三十七轮；GAP-25/GL-11j 批 82：usize 4 O 级；**CI：B15-R28 success；非挂起印证**）
@@ -371,3 +372,12 @@
 - 矩阵 JSON r154 + MD 批83；行数 129 不变；`miscompile_probes` 98→**99/99**；tests 2024→**2025**；evidence OK（131/2029/6/2023/2025）；clippy 0；contract-bi PASS（sha 58cd568f…）；borrow 179；R-12 11/11。
 - 状态：**B15 38/40**（D413 连续制）；B13 40/40 自停（clean 0/40）；B9 clean 36/40 不变；IR-83 OPEN；GL-04a/GL-04c 🟡；GL-07 F1；Gate-L NOT_PASSED；1.0 未完成；不发布/P0 不 waiver/L2；不预判 v57。
 - 下一步（B15-R39+）：回填 CI；锁窗口全量门；GL-11j 批 84+；B15 末段盘点；SL-2 一般 borrow（待 Lead）；Lead/task-147 verify（§9-7）；23 章/文档同步。
+| B15-R39 | 2026-12-29 | **B15 末段盘点/核对**（docs-only）：`b15-r39-status-checkpoint-2026-12-29.md`——核对 R1–R38：**31 批测轮 + 8 其他（R1/R6/R7/R8/R10/R22/R36/R39）**；探针 **31 目录 / 277 `.man` / 31 README**；`miscompile_probes.rs` 99 `#[test]`（`b15_*` 31）；tests **2025**（=1992+31+R7/R8 2）、miscompile **99/99**、矩阵 129 不变、evidence **131/2029/6/2023/2025**、borrow 179、R-12 11/11、BI `58cd568f…`、clippy 0；**发现并补台账 R36 行**；CI：B15 已确认 success **25 轮**（R2–R5、R7–R9、R11–R21、R23–R26、R28–R30；R25/R26 为 att2）；failure 保留 R25/R26/R27 att1；in_progress R27 att2、R31–R35、R37/R38；§9-2 ✅ R7、§9-4 ✅ R8、**§9-7 未完成 → M1 未达退出标准**；锁 busy 全量门未跑；B15 39/40 | tests 2025；miscompile 99/99；evidence 131/2029/6/2023/2025；矩阵 129；探针 31/277 | **CI：B15 success 25（R2–R5、R7–R9、R11–R21、R23–R26、R28–R30）；R25/R26/R27 att1 failure 保留；R27 att2、R31–R35、R37/R38 in_progress**；全量门未跑（锁 busy） | `b15-r39-status-checkpoint-2026-12-29.md` |
+
+## B15-R39（2026-12-29，B15 第三十九轮；末段盘点/核对；docs-only）
+- 报告 `b15-r39-status-checkpoint-2026-12-29.md`；实绩核对：31 批测轮（b15_* 测试 31=探针目录 31=README 31/31；.man 277）、8 其他轮；tests 2025、miscompile 99/99、矩阵 129、evidence 131/2029/6/2023/2025、borrow 179、R-12 11/11、BI 58cd568f…、clippy 0。
+- **修正**：台账补 `B15-R36` 表行（此前仅章节）；R35 误判已由 R36/P-443 更正。
+- CI（读数 local 21:22）：B15 success 25 轮（R2–R5、R7–R9、R11–R21、R23–R26、R28–R30；R25/R26 att2）；failure 保留 R25/R26/R27 att1；in_progress R27 att2、R31–R35、R37/R38。
+- §9：§9-2 ✅ R7、§9-4 ✅ R8、**§9-7 未完成 → M1 未达退出标准**；不关闭 GL-04c；IR-83 OPEN；GAP-25/GL-11j 仍开；GAP-07/GL-04d 未开始；SL-2 待 Lead。
+- 锁 busy → 全量门未跑；不称 clean；B14 0/40、B15 0/39；B13 40/40 自停（clean 0/40）；B9 clean 36/40；GL-07 F1；Gate-L NOT_PASSED；1.0 未完成；不发布/P0 不 waiver/L2；不预判 v57。
+- 下一步（R40）：B15 终稿/收口 + 连续制接下一批（B16 R1：GL-11j 批 84+ / SL-2 / §9-7 verify / 锁窗口全量门）；不自行 complete goal。
