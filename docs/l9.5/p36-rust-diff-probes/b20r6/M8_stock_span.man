@@ -1,0 +1,25 @@
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+fn main() i64 {
+    let sp: [i64; 7] = [100i64, 80i64, 60i64, 70i64, 60i64, 75i64, 85i64]
+    let mut st: [i64; 7] = [0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64]
+    let mut top: usize = 0usize
+    let mut sum: i64 = 0i64
+    let mut i: usize = 0usize
+    while i < 7usize {
+        while top > 0usize && sp[st[top - 1usize] as usize] <= sp[i] {
+            top = top - 1usize
+        }
+        let mut span: i64 = (i as i64) + 1i64
+        if top > 0usize {
+            span = (i as i64) - st[top - 1usize]
+        }
+        sum = sum + span
+        st[top] = i as i64
+        top = top + 1usize
+        i = i + 1usize
+    }
+    return sum
+}

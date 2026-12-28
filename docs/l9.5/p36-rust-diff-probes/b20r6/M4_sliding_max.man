@@ -1,0 +1,27 @@
+#[panic_handler]
+fn on_panic() ! {
+    loop { }
+}
+fn main() i64 {
+    let a: [i64; 8] = [1i64, 3i64, 0i64 - 1i64, 0i64 - 3i64, 5i64, 3i64, 6i64, 7i64]
+    let mut dq: [i64; 8] = [0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64]
+    let mut head: usize = 0usize
+    let mut tail: usize = 0usize
+    let mut sum: i64 = 0i64
+    let mut i: usize = 0usize
+    while i < 8usize {
+        while tail > head && a[dq[tail - 1usize] as usize] <= a[i] {
+            tail = tail - 1usize
+        }
+        dq[tail] = i as i64
+        tail = tail + 1usize
+        if dq[head] <= (i as i64) - 3i64 {
+            head = head + 1usize
+        }
+        if i >= 2usize {
+            sum = sum + a[dq[head] as usize]
+        }
+        i = i + 1usize
+    }
+    return sum
+}

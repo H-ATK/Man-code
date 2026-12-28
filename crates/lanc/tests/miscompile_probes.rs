@@ -9464,3 +9464,40 @@ fn b20_r5_fenwick_segment_tree_opt_levels() {
         cases.len()
     );
 }
+
+/// B20-R6（B20 第六轮；GAP-25/GL-11j 错编译检测体系化（批 211；单调栈与单调队列（下一个更大/每日温度/最大矩形/滑动窗口最大/去 k 位/接雨水/下一个更小/股票跨度/子数组最小和） 4 O 级））：
+/// 9 形状×4 O 级。stderr 空（归档 b20r6；exit code=返回值低 8 位）：
+/// M1 `下一个更大 [2,1,2,4,3] → [4,2,4,−1,−1]：和 10、找到 3 个 → 103`→**103**；M2 `每日温度 [73,74,75,71,69,72,76,73] → 等待 [1,1,4,2,1,1,0,0]：和 10、6 天 → 106`→**106**；M3 `柱状图最大矩形 heights [2,1,5,6,2,3] → 面积 10`→**10**；M4 `单调队列滑窗最大 [1,3,−1,−3,5,3,6,7] k=3 → [3,3,5,5,6,7] 和 29`→**29**；M5 `单调栈去 3 位：1432219 → 1219（数位和 13、4 位）→ 134`→**134**；M6 `接雨水 [0,1,0,2,1,0,1,3,2,1,2,1] → 6`→**6**；M7 `下一个更小 [3,1,4,1,5,9,2,6] → [1,−1,1,−1,2,2,−1,−1]：和 6、4 个 → 64`→**64**；M8 `股票跨度 [100,80,60,70,60,75,85] → [1,1,1,2,1,4,6] 和 16`→**16**；M9 `子数组最小值之和 [3,1,2,4]：各元素贡献 3+6+4+4 = 17`→**17**。
+///
+/// 不写成已验证/通用安全；不新开 IR/P0 族；IR-83 保持 OPEN；B20 非 B19/B18/B17/B16/B15/B13/B12/B11/B10/B9；不预判 v57。
+#[test]
+fn b20_r6_monotonic_stack_queue_opt_levels() {
+    let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../../docs/l9.5/p36-rust-diff-probes");
+    let cases: &[(&str, i32)] = &[
+        ("b20r6/M1_next_greater.man", 103),
+        ("b20r6/M2_daily_temps.man", 106),
+        ("b20r6/M3_largest_rect.man", 10),
+        ("b20r6/M4_sliding_max.man", 29),
+        ("b20r6/M5_remove_k_digits.man", 134),
+        ("b20r6/M6_trap_rain.man", 6),
+        ("b20r6/M7_next_smaller.man", 64),
+        ("b20r6/M8_stock_span.man", 16),
+        ("b20r6/M9_sum_subarray_mins.man", 17),
+    ];
+    for (rel, want) in cases {
+        let path = root.join(rel);
+        assert!(path.is_file(), "归档探针缺失：{}", path.display());
+        for opt in ["-O0", "-O2", "-O3", "-Os"] {
+            assert_eq!(
+                run_exit(&path, opt),
+                Some(*want),
+                "{rel} {opt}：单调栈与单调队列运行值应恒为 {want}"
+            );
+        }
+    }
+    println!(
+        "B20_BATCH211_MONOTONIC_STACK_QUEUE cases={} opt_levels=4",
+        cases.len()
+    );
+}
