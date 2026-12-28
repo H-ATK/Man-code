@@ -4586,3 +4586,42 @@ fn b16_r3_cmp_bool_opt_levels() {
     }
     println!("B16_BATCH86_CMP_BOOL cases={} opt_levels=4", cases.len());
 }
+
+/// B16-R4（B16 第四轮；GAP-25/GL-11j 编译器正确性——错编译检测体系化（批 87；早返回/嵌套循环 break/continue 4 O 级））：
+/// 9 形状×4 O 级、stderr 空（归档 b16r4；exit code=返回值低 8 位）：
+/// E1 while 早返回→**4**；E2 for 早返回→**50**；E3 嵌套 while 早返回→**12**；E4 内层 break→**8**；E5b continue→**8**；
+/// E7 gcd→**6**；E8 多早返回→**9**；E10 for continue 奇数和→**9**；E11 嵌套 break+continue→**12**。
+/// 记录：while/for/嵌套循环内 return 早返回可用；`for _i in` 可用；外层 break 用标志变量（E9 另验 4）。
+///
+/// 不写成已验证/通用安全；不新开 IR/P0 族；IR-83 保持 OPEN；B16 非 B15/B13/B12/B11/B10/B9；不预判 v57。
+#[test]
+fn b16_r4_early_return_loops_opt_levels() {
+    let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../../docs/l9.5/p36-rust-diff-probes");
+    let cases: &[(&str, i32)] = &[
+        ("b16r4/E1_early_while.man", 4),
+        ("b16r4/E2_early_for.man", 50),
+        ("b16r4/E3_return_nested.man", 12),
+        ("b16r4/E4_break_inner.man", 8),
+        ("b16r4/E5b_continue_nested.man", 8),
+        ("b16r4/E7_gcd.man", 6),
+        ("b16r4/E8_two_returns.man", 9),
+        ("b16r4/E10_continue_for.man", 9),
+        ("b16r4/E11_nested_break_continue.man", 12),
+    ];
+    for (rel, want) in cases {
+        let path = root.join(rel);
+        assert!(path.is_file(), "归档探针缺失：{}", path.display());
+        for opt in ["-O0", "-O2", "-O3", "-Os"] {
+            assert_eq!(
+                run_exit(&path, opt),
+                Some(*want),
+                "{rel} {opt}：早返回/循环控制运行值应恒为 {want}"
+            );
+        }
+    }
+    println!(
+        "B16_BATCH87_EARLY_RETURN cases={} opt_levels=4",
+        cases.len()
+    );
+}

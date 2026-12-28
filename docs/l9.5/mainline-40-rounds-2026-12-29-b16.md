@@ -32,3 +32,13 @@
 - 状态：**B16 3/40**（D413 连续制）；B15 40/40 收口；B13 40/40 自停；IR-83 OPEN；GL-04c 未关闭；GL-07 F1；Gate-L NOT_PASSED；1.0 未完成；不发布/P0 不 waiver/L2；不预判 v57。
 - 下一步（B16-R4+）：回填 CI；锁窗口全量门；GL-11j 批 87+；SL-2（待 Lead）；§9-7 verify；23 章同步。
 - **CI 补记（R3 后）**：**B15-R34 `ec65837a` → success（B15 success 29 轮）**；in_progress B15-R27 att2、R35、R37/R38、B16-R1–R2；B16-R3 queued。
+| B16-R4 | 2026-12-29 | **GAP-25/GL-11j 批 87：早返回/嵌套循环 break/continue 4 O 级**：`b16-r4-early-return-loops-opt-levels-2026-12-29.md`——新探针 `b16r4/`（9 `.man` + README）+ 新 `miscompile_probes::b16_r4_early_return_loops_opt_levels`：E1→4；E2→50；E3→12；E4→8；E5b→8；E7→6；E8→9；E10→9；E11→12（9 形×4 O 级、stderr 空）；记录：早返回/嵌套 break/continue；`for _i in`；首次运行瞬态 lld-link permission denied（lanc-30152；同 R18/R34）重跑全过；矩阵 JSON `summary.r158` + MD 批 87；行数 129 不变；`miscompile_probes` 102→**103/103**；tests 2028→**2029**；evidence OK（131/2033/6/2027/2029）；clippy 0；contract-bi PASS；**CI：B15-R27 att2 新 success（R25/R26/R27 att2 均 success；B15 success 30 轮）；R35、R37/R38、B16-R1–R3 in_progress**；锁 busy 全量门未跑；B16 4/40 | miscompile 103/103；clippy 0；tests 2029；evidence 131/2033/6/2027/2029；borrow 179；矩阵 129；R-12 11/11 | **CI：B15-R27 att2 success（B15 success 30 轮）；R25/R26/R27 att1 failure 保留；R35、R37/R38、B16-R1–R3 in_progress**；全量门未跑 | `b16-r4-early-return-loops-opt-levels-2026-12-29.md`；`b16r4/` |
+
+## B16-R4（2026-12-29，B16 第四轮；GAP-25/GL-11j 批 87：早返回/嵌套循环 break/continue 4 O 级；**CI：B15-R27 att2 success**；瞬态 lld-link）
+- 报告 `b16-r4-early-return-loops-opt-levels-2026-12-29.md`；探针 `b16r4/`（9 `.man` + README）；新 `miscompile_probes::b16_r4_early_return_loops_opt_levels`（9 形：4/50/12/8/8/6/9/9/12；4 O 级 stderr 空）。
+- 可用：while/for/嵌套循环内 return 早返回；内层 break/continue；`for _i in`；外层 break 标志变量（E9 另验 4）。
+- **瞬态**：首次运行 lld-link permission denied（`lanc-30152`；同 R18/R34）→ 重跑 24.06s 全过；非错编译；不登记 FN/P0。
+- **CI**：**B15-R27 `6799493c` att2 → success**（R25/R26/R27 att2 均 success；**B15 success 30 轮**：R2–R5、R7–R9、R11–R21、R23–R27、R28–R34）；R35、R37/R38、B16-R1–R3 in_progress。
+- 矩阵 JSON r158 + MD 批87；行数 129 不变；`miscompile_probes` 102→**103/103**；tests **2029**；evidence OK（131/2033/6/2027/2029）；clippy 0；contract-bi PASS（sha 58cd568f…）；borrow 179；R-12 11/11。
+- 状态：**B16 4/40**（D413 连续制）；B13 40/40 自停；B9 clean 36/40 不变；IR-83 OPEN；GL-04c 未关闭；GL-07 F1；Gate-L NOT_PASSED；1.0 未完成；不发布/P0 不 waiver/L2；不预判 v57。
+- 下一步（B16-R5+）：回填 CI；锁窗口全量门；GL-11j 批 88+；SL-2（待 Lead）；§9-7 verify；23 章同步。
